@@ -22,13 +22,14 @@ import {
   JeugdwerkVerdelen,
   ToewijzenGeweigerd,
 } from '../../application/jeugdwerk-verdelen.js';
+import { GeenJeugdrol, JeugdaanvraagNietGevonden } from '../../application/jeugdmedewerker.js';
 import {
-  GeenJeugdrol,
-  JeugdaanvraagNietGevonden,
   type JeugdwerkRegel,
   type JeugdzaakVoorDeConsulent,
   JeugdzakenBehandelen,
 } from '../../application/jeugdzaken-behandelen.js';
+import { JeugdinvoerGeweigerd, JeugdstandPastNiet } from '../../application/eigen-aanvraag.js';
+import { GezagBehandelen } from '../../application/gezag-behandelen.js';
 import type { Jeugdstand } from '../../domain/toewijzen.js';
 
 const idSchema = z.string().regex(/^[A-Za-z0-9-]{1,64}$/);
@@ -39,6 +40,17 @@ const toewijsSchema = z.strictObject({
   reden: z.string().max(100).optional(),
   toelichting: z.string().max(2000).optional(),
 });
+
+const keuze = z.string().trim().max(100).default('');
+const andereOuderSchema = z.strictObject({ uitkomst: keuze, dag: keuze, manier: keuze });
+const blokkadeSchema = z.strictObject({ reden: keuze });
+
+/** De vorm van het verzoek; wat er inhoudelijk niet klopt, zegt de use case met een reden (422). */
+function lees<T>(schema: z.ZodType<T>, body: unknown): T {
+  const invoer = schema.safeParse(body);
+  if (!invoer.success) throw new BadRequestException('Ongeldig verzoek');
+  return invoer.data;
+}
 
 function leesId(waarde: unknown): string {
   const id = idSchema.safeParse(waarde);
@@ -55,10 +67,10 @@ const metReden = (fout: ConflictException | UnprocessableEntityException, reden:
 function alsHttpFout(fout: unknown): unknown {
   if (fout instanceof GeenJeugdrol) return new ForbiddenException();
   if (fout instanceof JeugdaanvraagNietGevonden) return new NotFoundException();
-  if (fout instanceof JeugdtoewijzingVeranderd) {
+  if (fout instanceof JeugdtoewijzingVeranderd || fout instanceof JeugdstandPastNiet) {
     return new ConflictException(metReden(new ConflictException(fout.message), fout.reden));
   }
-  if (fout instanceof ToewijzenGeweigerd) {
+  if (fout instanceof ToewijzenGeweigerd || fout instanceof JeugdinvoerGeweigerd) {
     return new UnprocessableEntityException(metReden(new UnprocessableEntityException(fout.message), fout.reden));
   }
   return fout;
@@ -73,6 +85,7 @@ export class JeugdWerkplekController {
   constructor(
     @Inject(JeugdzakenBehandelen) private readonly zaken: JeugdzakenBehandelen,
     @Inject(JeugdwerkVerdelen) private readonly werk: JeugdwerkVerdelen,
+    @Inject(GezagBehandelen) private readonly gezag: GezagBehandelen,
   ) {}
 
   @Get('werkvoorraad')
@@ -115,9 +128,47 @@ export class JeugdWerkplekController {
     @Body() body: unknown,
   ): Promise<JeugdaanvraagToegewezen> {
     const aanvraag = leesId(id);
-    const invoer = toewijsSchema.safeParse(body);
-    if (!invoer.success) throw new BadRequestException('Ongeldig verzoek');
-    return this.#metHttpFout(() => this.werk.wijsToe(gebruiker, aanvraag, invoer.data));
+    const invoer = lees(toewijsSchema, body);
+    return this.#metHttpFout(() => this.werk.wijsToe(gebruiker, aanvraag, invoer));
+  }
+
+  /** Wat er over de andere ouder met gezag bekend is (R-040); de laatste vastlegging telt. */
+  @Post('aanvragen/:id/andere-ouder')
+  @HttpCode(200)
+  @ToegangInUseCase()
+  legAndereOuderVast(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('id') id: unknown,
+    @Body() body: unknown,
+  ): Promise<{ readonly id: string; readonly uitkomst: string }> {
+    const aanvraag = leesId(id);
+    const invoer = lees(andereOuderSchema, body);
+    return this.#metHttpFout(() => this.gezag.legAndereOuderVast(gebruiker, aanvraag, invoer));
+  }
+
+  /** De aanvrager mag vanaf het volgende verzoek niets meer voor dit kind (R-039). */
+  @Post('aanvragen/:id/blokkade')
+  @HttpCode(200)
+  @ToegangInUseCase()
+  blokkeer(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('id') id: unknown,
+    @Body() body: unknown,
+  ): Promise<{ readonly id: string; readonly geblokkeerd: boolean }> {
+    const aanvraag = leesId(id);
+    const invoer = lees(blokkadeSchema, body);
+    return this.#metHttpFout(() => this.gezag.blokkeer(gebruiker, aanvraag, invoer));
+  }
+
+  @Post('aanvragen/:id/blokkade/opheffen')
+  @HttpCode(200)
+  @ToegangInUseCase()
+  hefBlokkadeOp(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('id') id: unknown,
+  ): Promise<{ readonly id: string; readonly geblokkeerd: boolean }> {
+    const aanvraag = leesId(id);
+    return this.#metHttpFout(() => this.gezag.hefBlokkadeOp(gebruiker, aanvraag));
   }
 
   async #metHttpFout<T>(werk: () => Promise<T>): Promise<T> {

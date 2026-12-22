@@ -107,6 +107,34 @@ async function aangevraagd(): Promise<{ id: string; ouder: string; jeugdige: str
 const regels = () => opslag.audit.map(({ regel }) => regel);
 const uitkomsten = () => opslag.vaststellingen.map((v) => [v.handeling, v.antwoord, v.uitkomst]);
 
+describe('een blokkade (V-J6)', () => {
+  it('Karolien krijgt op elke route hetzelfde als bij iets dat niet bestaat, terwijl de bron haar nog noemt', async () => {
+    const { id, ouder, jeugdige } = await aangevraagd();
+    const sleutel = await sleutelVanKyona();
+    opslag.blokkades = [[ouder, jeugdige]];
+    opslag.vaststellingen = [];
+
+    expect(await kinderen.toon(KAROLIEN)).toEqual([]);
+    expect(await eigen.bekijk(KAROLIEN)).toEqual([]);
+    const weigering = await eigen.inzien(KAROLIEN, id).catch((f: unknown) => f);
+    expect(weigering).toEqual(await eigen.inzien(KAROLIEN, 'JA-bestaat-niet').catch((f: unknown) => f));
+    expect(String(weigering)).not.toMatch(/blok/i);
+    await expect(aanvragen.vraagAan(KAROLIEN, invoer(sleutel))).rejects.toThrow(NietBeschikbaar);
+
+    expect(new Set(uitkomsten().map(([, antwoord, uitkomst]) => `${antwoord}: ${uitkomst}`))).toEqual(
+      new Set(['eenhoofdig ouderlijk gezag: niet bevoegd']),
+    );
+    expect(opslag.aanvragen).toHaveLength(1);
+  });
+
+  it('na het opheffen mag ze weer, en een blokkade voor Karel zegt niets over haar', async () => {
+    const { id, jeugdige } = await aangevraagd();
+    opslag.blokkades = [['p-karel', jeugdige]];
+
+    expect((await eigen.inzien(KAROLIEN, id)).voornaam).toBe('Kyona');
+  });
+});
+
 describe('de kinderen van een ouder', () => {
   it('Karolien ziet Kyona met voornaam en leeftijd, en verder niets', async () => {
     const [kind, ...rest] = await kinderen.toon(KAROLIEN);

@@ -13,9 +13,9 @@ import {
   persoonMetBsn,
 } from './kinderen-toetsen.js';
 
-// R-037 tot en met R-039 De eigen aanvragen jeugdhulp van een ouder (docs/context/jeugd/regels.md). [P] In deze stap ziet
-// alleen de aanvrager de aanvraag, en alleen zolang de bron nu zegt dat hij bevoegd is; wat de andere ouder met gezag ziet,
-// komt bij R-040 in stap J5. Elke weigering is hetzelfde antwoord als een nummer dat niet bestaat, met een auditregel.
+// R-037 tot en met R-040 De eigen aanvragen jeugdhulp van een ouder (docs/context/jeugd/regels.md). [P] Alleen de aanvrager ziet
+// de aanvraag, en alleen zolang de bron nu zegt dat hij bevoegd is en er geen blokkade is. De andere ouder met gezag ziet haar
+// hier niet, en de aanvrager ziet niets van wat er over de andere ouder is vastgelegd (JG-I3). Elke weigering is hetzelfde antwoord als een nummer dat niet bestaat, met een auditregel.
 
 const DOEL: Doel = 'jeugd zaak volgen';
 const OBJECTTYPE = 'jeugdaanvraag';
@@ -75,7 +75,9 @@ export class EigenJeugdaanvragen {
       const persoon = await persoonMetBsn(opslag, ouder.bsn);
       const aanvragen = persoon === undefined ? [] : await opslag.aanvragenVan(persoon);
       const kinderen = [];
-      for (const kind of new Set(aanvragen.map((a) => a.jeugdige))) kinderen.push(await bekendKind(opslag, kind));
+      for (const kind of new Set(aanvragen.map((a) => a.jeugdige))) {
+        kinderen.push(await bekendKind(opslag, kind, persoon));
+      }
       return { persoon, aanvragen, kinderen };
     });
     if (gevonden.aanvragen.length === 0) return [];
@@ -118,10 +120,11 @@ export class EigenJeugdaanvragen {
     const tijdstip = this.nu();
     const { persoon, aanvraag, kind } = await this.transacties.binnen(ouder.gemeente, async (opslag) => {
       const gevonden = await opslag.aanvraag(id);
+      const wie = await persoonMetBsn(opslag, ouder.bsn);
       return {
-        persoon: await persoonMetBsn(opslag, ouder.bsn),
+        persoon: wie,
         aanvraag: gevonden,
-        kind: gevonden && (await bekendKind(opslag, gevonden.jeugdige)),
+        kind: gevonden && (await bekendKind(opslag, gevonden.jeugdige, wie)),
       };
     });
     // Ook voor wie niet de aanvrager is: dan legt de toets vast wat de bron over deze ouder zei (V-J5).

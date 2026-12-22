@@ -6,6 +6,7 @@ import { JEUGDVOORZIENINGEN } from '../jeugd/domain/voorziening.js';
 import { beheerdatabase } from '../testhulp/jeugd.testhulp.js';
 import * as m0045 from './migraties/0045-jeugdaanvraag.js';
 import * as m0046 from './migraties/0046-jeugd-toewijzen.js';
+import * as m0047 from './migraties/0047-jeugd-andere-ouder.js';
 import type { Schema } from './schema.js';
 
 // Migratie 0045 (R-037 en R-039 in docs/context/jeugd/regels.md; ADR-0042, ADR-0043): de rechten per rol, de grenzen van de
@@ -185,11 +186,12 @@ describe('migratie 0045: de tabellen van Jeugd', () => {
 
   it('down en up op lege tabellen, twee keer', async () => {
     await inTerugdraaiendeTransactie(async (trx) => {
-      // De tabellen van 0046 verwijzen naar die van 0045: die migratie gaat eerst terug.
+      // De tabellen van 0046 en 0047 verwijzen naar die van 0045: die migraties gaan eerst terug.
       await sql`delete from teamlid where rol like 'jeugd%'`.execute(trx);
-      await sql`truncate jeugdoppakking, jeugdtoewijzing, jeugdbevoegdheid, jeugdbetrokkenheid, jeugdaanvraag`.execute(
+      await sql`truncate jeugdblokkade, jeugdandereouder, jeugdoppakking, jeugdtoewijzing, jeugdbevoegdheid, jeugdbetrokkenheid, jeugdaanvraag`.execute(
         trx,
       );
+      await m0047.down(trx);
       await m0046.down(trx);
       await m0045.down(trx);
       await m0045.down(trx);

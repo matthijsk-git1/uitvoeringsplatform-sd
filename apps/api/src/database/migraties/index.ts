@@ -45,6 +45,7 @@ import * as m0043 from './0043-namens-in-audit.js';
 import * as m0044 from './0044-domein-bij-team.js';
 import * as m0045 from './0045-jeugdaanvraag.js';
 import * as m0046 from './0046-jeugd-toewijzen.js';
+import * as m0047 from './0047-jeugd-andere-ouder.js';
 
 // Statisch geïmporteerd, zodat de migraties ook na tsc werken (geen bestanden lezen van schijf).
 const alle: Record<string, Migration> = {
@@ -94,6 +95,7 @@ const alle: Record<string, Migration> = {
   '0044-domein-bij-team': m0044,
   '0045-jeugdaanvraag': m0045,
   '0046-jeugd-toewijzen': m0046,
+  '0047-jeugd-andere-ouder': m0047,
 };
 
 export const migraties: MigrationProvider = {

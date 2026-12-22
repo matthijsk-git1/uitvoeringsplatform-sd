@@ -10,6 +10,7 @@ import { JeugdPortaalController } from './adapters/http/jeugd-portaal.controller
 import { JeugdWerkplekController } from './adapters/http/jeugd-werkplek.controller.js';
 import { HmacKindsleutels, leesKindsleutelGeheim } from './adapters/kindsleutel.js';
 import { EigenJeugdaanvragen } from './application/eigen-jeugdaanvragen.js';
+import { GezagBehandelen } from './application/gezag-behandelen.js';
 import { JeugdhulpAanvragen } from './application/jeugdhulp-aanvragen.js';
 import { JeugdwerkVerdelen } from './application/jeugdwerk-verdelen.js';
 import { JeugdzakenBehandelen } from './application/jeugdzaken-behandelen.js';
@@ -35,6 +36,11 @@ import { KinderenTonen } from './application/kinderen-tonen.js';
     {
       provide: JeugdwerkVerdelen,
       useFactory: (opslag: JeugdwerkOpslag) => new JeugdwerkVerdelen(opslag, () => nuAlsTijdstip()),
+      inject: [JeugdwerkOpslag],
+    },
+    {
+      provide: GezagBehandelen,
+      useFactory: (opslag: JeugdwerkOpslag) => new GezagBehandelen(opslag, () => nuAlsTijdstip()),
       inject: [JeugdwerkOpslag],
     },
     { provide: HmacKindsleutels, useFactory: () => new HmacKindsleutels(leesKindsleutelGeheim(process.env)) },

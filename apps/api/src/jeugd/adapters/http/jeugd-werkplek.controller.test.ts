@@ -17,6 +17,7 @@ import { parseGemeente } from '../../../gemeente/gemeente.js';
 import { LogModule } from '../../../log/log.module.js';
 import { TESTBSN_A } from '../../../testhulp/bsn.testhulp.js';
 import { GeheugenJeugdwerk, jeugdaanvraag } from '../../application/geheugen-jeugdwerk.testhulp.js';
+import { GezagBehandelen } from '../../application/gezag-behandelen.js';
 import { JeugdwerkVerdelen } from '../../application/jeugdwerk-verdelen.js';
 import { JeugdzakenBehandelen } from '../../application/jeugdzaken-behandelen.js';
 import { JeugdWerkplekController } from './jeugd-werkplek.controller.js';
@@ -35,6 +36,7 @@ const transacties: Pick<GeheugenJeugdwerk, 'binnen'> = { binnen: (gemeente, werk
   providers: [
     { provide: JeugdzakenBehandelen, useValue: new JeugdzakenBehandelen(transacties, () => NU) },
     { provide: JeugdwerkVerdelen, useValue: new JeugdwerkVerdelen(transacties, () => NU) },
+    { provide: GezagBehandelen, useValue: new GezagBehandelen(transacties, () => NU) },
   ],
 })
 class TestModule {}
@@ -97,6 +99,9 @@ const OP_EEN_AANVRAAG: [string, string, unknown?][] = [
   ['GET', ''],
   ['POST', '/oppakken'],
   ['POST', '/toewijzen', { van: 'u-jasmijn', naar: 'u-jelle', reden: 'afwezig' }],
+  ['POST', '/andere-ouder', { uitkomst: 'bezwaar', dag: '2027-02-10', manier: 'telefoon' }],
+  ['POST', '/blokkade', { reden: 'uitspraak nog niet in de bron' }],
+  ['POST', '/blokkade/opheffen'],
 ];
 const ROUTES: [string, string, unknown?][] = [
   ['GET', '/werkvoorraad'],
@@ -135,6 +140,26 @@ describe('de route van de medewerkers van Jeugd', () => {
       status: 422,
       body: { reden: 'reden ontbreekt' },
     });
+  });
+
+  it('de andere ouder en de blokkade: pas na het oppakken, met de reden als het niet past', async () => {
+    const wie = await jasmijn();
+    const doe = (pad: string, body?: unknown) => vraag('POST', `/aanvragen/JA-1${pad}`, wie, body);
+    const uitkomst = { uitkomst: 'niet bereikt', dag: '2027-02-10', manier: 'brief' };
+    await vraag('POST', '/aanvragen/JA-1/toewijzen', await joost(), EERSTE);
+    expect(await doe('/andere-ouder', uitkomst)).toMatchObject({ status: 409, body: { reden: 'nog niet opgepakt' } });
+
+    await doe('/oppakken');
+    expect(await doe('/andere-ouder', uitkomst)).toMatchObject({ status: 200, body: { uitkomst: 'niet bereikt' } });
+    expect(await doe('/andere-ouder', {})).toMatchObject({ status: 422, body: { reden: 'uitkomst ontbreekt' } });
+    expect((await doe('/andere-ouder', { ...uitkomst, naam: 'x' })).status).toBe(400);
+    expect(await doe('/blokkade/opheffen')).toMatchObject({ status: 409, body: { reden: 'geen blokkade' } });
+    const blokkade = { reden: 'onduidelijk wie het gezag heeft' };
+    expect(await doe('/blokkade', blokkade)).toMatchObject({ status: 200, body: { geblokkeerd: true } });
+    expect(await vraag('GET', '/aanvragen/JA-1', wie)).toMatchObject({
+      body: { blokkade, andereOuder: { uitkomsten: [uitkomst] } },
+    });
+    expect(await doe('/blokkade/opheffen')).toMatchObject({ status: 200, body: { geblokkeerd: false } });
   });
 
   it.each([{ van: null }, { van: null, naar: ' ' }])('zonder consulent: 422 met de reden (%j)', async (body) => {
@@ -201,6 +226,7 @@ describe('elke route met elke rol (V-J21, V-J23)', () => {
       ]);
     }
     expect(opslag.toewijzingen).toHaveLength(1);
+    expect([opslag.uitkomsten, opslag.blokkades]).toEqual([[], []]);
   });
 
   it('een nummer met andere tekens: 400', async () => {

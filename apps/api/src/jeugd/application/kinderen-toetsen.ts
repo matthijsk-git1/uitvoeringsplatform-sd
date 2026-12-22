@@ -34,6 +34,8 @@ export interface BekendKind {
   readonly bsn: Bsn;
   /** JJJJ-MM-DD */
   readonly geboortedatum: string;
+  /** Geldt er een blokkade voor deze ouder en dit kind? Los van een aanvraag van een andere ouder. */
+  readonly geblokkeerd: boolean;
 }
 
 /** Het antwoord van de bron over één kind, en wat dat voor deze ouder betekent. */
@@ -49,14 +51,20 @@ export async function persoonMetBsn(opslag: Jeugdopslag, bsn: Bsn): Promise<stri
   return (await opslag.personen.metBsn(bsn))[0]?.id;
 }
 
-/** Het kind van een aanvraag. Het heeft altijd een BSN en een geboortedatum: het kwam uit de BRP. */
-export async function bekendKind(opslag: Jeugdopslag, persoon: string): Promise<BekendKind> {
+/** Het kind van een aanvraag, voor deze ouder. Het heeft altijd een BSN en een geboortedatum: het kwam uit de BRP. */
+export async function bekendKind(
+  opslag: Jeugdopslag,
+  persoon: string,
+  /** De ouder die nu handelt; undefined als de gemeente hem niet kent, en dan is er ook geen blokkade. */
+  ouder: string | undefined,
+): Promise<BekendKind> {
   const bsn = await opslag.personen.bsnVan(persoon);
   const rij = bsn === null ? undefined : (await opslag.personen.metBsn(bsn))[0];
   if (bsn === null || rij === undefined || rij.geboortedatum === null) {
     throw new Error('Een jeugdige zonder BSN of geboortedatum in de administratie');
   }
-  return { persoon, bsn, geboortedatum: rij.geboortedatum };
+  const geblokkeerd = ouder !== undefined && (await opslag.isGeblokkeerd(ouder, persoon));
+  return { persoon, bsn, geboortedatum: rij.geboortedatum, geblokkeerd };
 }
 
 const STIL: Bronantwoord = 'bron niet bereikbaar';
@@ -79,7 +87,7 @@ export class KinderenToetsen {
       over = undefined;
     }
     const gegevens = await this.brp.bevraag(ouder.gemeente, kind.bsn);
-    return this.#oordeel(ouder, kind.bsn, kind.geboortedatum, over, gegevens, tijdstip);
+    return this.#oordeel(ouder, kind, over, gegevens, tijdstip);
   }
 
   /**
@@ -92,7 +100,7 @@ export class KinderenToetsen {
       if (persoon === undefined) return [];
       const kinderen = new Set((await opslag.aanvragenVan(persoon)).map((a) => a.jeugdige));
       const bekend: BekendKind[] = [];
-      for (const kind of kinderen) bekend.push(await bekendKind(opslag, kind));
+      for (const kind of kinderen) bekend.push(await bekendKind(opslag, kind, persoon));
       return bekend;
     });
     let genoemd: readonly GezagOverKind[];
@@ -106,9 +114,12 @@ export class KinderenToetsen {
     for (const over of genoemd) {
       const gegevens = await this.brp.bevraag(ouder.gemeente, over.kind);
       // Een kind dat niet in de BRP van deze gemeente staat, kennen we niet: ook geen geboortedatum om op te toetsen.
-      const geboortedatum = gegevens?.geboortedatum ?? eerder.find((k) => k.bsn === over.kind)?.geboortedatum;
+      const bekend = eerder.find((k) => k.bsn === over.kind);
+      const geboortedatum = gegevens?.geboortedatum ?? bekend?.geboortedatum;
       if (geboortedatum === undefined) continue;
-      getoetst.push(this.#oordeel(ouder, over.kind, geboortedatum, over, gegevens, tijdstip));
+      // Een blokkade hoort bij een aanvraag van deze ouder, dus zonder eerdere aanvraag is er geen.
+      const kind = { bsn: over.kind, geboortedatum, geblokkeerd: bekend?.geblokkeerd ?? false };
+      getoetst.push(this.#oordeel(ouder, kind, over, gegevens, tijdstip));
     }
     for (const kind of eerder.filter((k) => !genoemd.some((over) => over.kind === k.bsn))) {
       getoetst.push(await this.voorKind(ouder, kind, tijdstip));
@@ -140,8 +151,7 @@ export class KinderenToetsen {
 
   #oordeel(
     ouder: Inwoner,
-    bsn: Bsn,
-    geboortedatum: string,
+    { bsn, geboortedatum, geblokkeerd }: Omit<BekendKind, 'persoon'>,
     /** Geen antwoord over dit kind telt als een bron die zwijgt: dicht bij twijfel. */
     over: GezagOverKind | undefined,
     gegevens: BrpPersoon | undefined,
@@ -153,6 +163,7 @@ export class KinderenToetsen {
       antwoord,
       gegevens,
       bevoegdheid: toetsBevoegdheid({
+        geblokkeerd,
         antwoord,
         ouderHeeftGezag: over?.gezagsdragers.includes(ouder.bsn) ?? false,
         geboortedatum: kalenderdatum(geboortedatum),

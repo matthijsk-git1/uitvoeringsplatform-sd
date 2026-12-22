@@ -1,6 +1,9 @@
 import type { AuditRegel } from '../../audit/audittrail.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
 import type { PersoonInHetKort } from '../../personen/application/personenopslag.js';
+import type { UitkomstOverDeAndereOuder } from '../domain/andere-ouder.js';
+import type { Bronantwoord } from '../domain/bevoegdheid.js';
+import type { Blokkade, Blokkadereden } from '../domain/blokkade.js';
 import type { Herverdeelreden, HuidigeToewijzing } from '../domain/toewijzen.js';
 import type { Jeugdaanvraag } from './jeugdopslag.js';
 
@@ -19,6 +22,33 @@ export interface NieuweToewijzing {
   /** Null bij de eerste toewijzing. */
   readonly reden: Herverdeelreden | null;
   readonly toelichting: string | null;
+  readonly actor: string;
+  /** ISO-tijdstip. */
+  readonly tijdstip: string;
+}
+
+/** De ouder die aanvroeg en het kind: een blokkade hoort bij die twee samen. */
+export interface OuderEnKind {
+  readonly ouder: string;
+  readonly jeugdige: string;
+}
+
+export interface UitkomstRij extends UitkomstOverDeAndereOuder {
+  readonly nummer: number;
+  /** ISO-tijdstip. */
+  readonly tijdstip: string;
+}
+
+export interface NieuweUitkomst extends UitkomstRij {
+  readonly aanvraag: string;
+  readonly actor: string;
+}
+
+export interface NieuweBlokkade extends OuderEnKind {
+  readonly nummer: number;
+  /** Null heft de blokkade op. */
+  readonly reden: Blokkadereden | null;
+  readonly aanvraag: string;
   readonly actor: string;
   /** ISO-tijdstip. */
   readonly tijdstip: string;
@@ -55,6 +85,20 @@ export interface Jeugdwerkopslag {
   wieIs(persoon: string): Promise<PersoonInHetKort | null>;
   voegToewijzingToe(toewijzing: NieuweToewijzing): Promise<void>;
   voegOppakkingToe(aanvraag: string, nummer: number, tijdstip: string): Promise<void>;
+  /** Het laatste antwoord van de bron over dit gezag; een keer dat ze zweeg, telt niet. */
+  laatsteAntwoordOverGezag(
+    wie: OuderEnKind,
+  ): Promise<{ readonly antwoord: Bronantwoord; readonly op: string } | undefined>;
+  /** Elke uitkomst over de andere ouder bij deze aanvraag. */
+  uitkomstenAndereOuder(aanvraag: string): Promise<readonly UitkomstRij[]>;
+  voegUitkomstAndereOuderToe(uitkomst: NieuweUitkomst): Promise<void>;
+  /** De lock op deze ouder en dit kind; altijd na de lock op de aanvraag. */
+  vergrendelBlokkade(wie: OuderEnKind): Promise<void>;
+  /** De laatste vastlegging: het nummer, en de blokkade of null als ze is opgeheven. */
+  laatsteBlokkade(
+    wie: OuderEnKind,
+  ): Promise<{ readonly nummer: number; readonly blokkade: Blokkade | null } | undefined>;
+  voegBlokkadeToe(blokkade: NieuweBlokkade): Promise<void>;
   schrijfAudit(regel: AuditRegel): Promise<void>;
 }
 

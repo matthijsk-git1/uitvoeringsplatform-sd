@@ -60,6 +60,8 @@ export interface Jeugdopslag {
   voegAanvraagToe(aanvraag: NieuweJeugdaanvraag): Promise<void>;
   voegBetrokkenheidToe(betrokkenheid: NieuweJeugdbetrokkenheid): Promise<void>;
   voegVaststellingToe(vaststelling: Bevoegdheidsvaststelling): Promise<void>;
+  /** Geldt er nu een blokkade voor deze ouder en dit kind (R-039)? */
+  isGeblokkeerd(ouder: string, jeugdige: string): Promise<boolean>;
   aanvraag(id: string): Promise<Jeugdaanvraag | undefined>;
   /** De aanvragen die deze persoon deed, nieuwste eerst. */
   aanvragenVan(aanvrager: string): Promise<readonly Jeugdaanvraag[]>;

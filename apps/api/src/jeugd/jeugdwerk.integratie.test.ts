@@ -8,14 +8,14 @@ import { leesConfiguratie, leesTeambeheerConfiguratie } from '../gemeente/config
 import { type GemeenteId, parseGemeente } from '../gemeente/gemeente.js';
 import { GemeenteDatabases } from '../gemeente/gemeente-databases.js';
 import { beheerdatabase } from '../testhulp/jeugd.testhulp.js';
+import { JeugdOpslag } from './adapters/database/jeugd-opslag.js';
 import { JeugdwerkOpslag } from './adapters/database/jeugdwerk-opslag.js';
 import { jeugdOpenWerk } from './adapters/database/open-werk.js';
+import { JeugdstandPastNiet } from './application/eigen-aanvraag.js';
+import { GezagBehandelen } from './application/gezag-behandelen.js';
 import { JeugdtoewijzingVeranderd, JeugdwerkVerdelen } from './application/jeugdwerk-verdelen.js';
-import {
-  JeugdaanvraagNietGevonden,
-  type Jeugdmedewerker,
-  JeugdzakenBehandelen,
-} from './application/jeugdzaken-behandelen.js';
+import { JeugdaanvraagNietGevonden, type Jeugdmedewerker } from './application/jeugdmedewerker.js';
+import { JeugdzakenBehandelen } from './application/jeugdzaken-behandelen.js';
 
 // Behandelen en verdelen bij Jeugd op een echte database (R-041 in docs/context/jeugd/regels.md; migratie 0046), met de
 // rechten van de app-rol en van het teambeheer. Eigen team, medewerkers en aanvraag per test (LES-0011).
@@ -30,6 +30,7 @@ let teambeheer: GemeenteDatabases;
 let beheer: Kysely<Schema>;
 let zaken: JeugdzakenBehandelen;
 let werk: JeugdwerkVerdelen;
+let gezag: GezagBehandelen;
 let teams: TeamsBeheren;
 
 let run: string;
@@ -47,6 +48,7 @@ beforeAll(() => {
   const opslag = new JeugdwerkOpslag(databases);
   zaken = new JeugdzakenBehandelen(opslag, () => NU);
   werk = new JeugdwerkVerdelen(opslag, () => NU);
+  gezag = new GezagBehandelen(opslag, () => NU);
   teams = new TeamsBeheren(new BeheerOpslag(teambeheer), randomUUID);
 });
 
@@ -223,6 +225,75 @@ describe('behandelen en verdelen op een echte database', () => {
     door();
     await herverdeling;
     expect(await oppakken).toBeInstanceOf(JeugdaanvraagNietGevonden);
+  });
+
+  describe('het gezag (R-039 en R-040; migratie 0047)', () => {
+    const vaststelling = (antwoord: string, tijdstip: string, uitkomst = 'niet bevoegd') =>
+      databases
+        .voor(VLIETDORP)
+        .insertInto('jeugdbevoegdheid')
+        .values({
+          id: randomUUID(),
+          ouder: `ouder-${run}`,
+          jeugdige: `kind-${run}`,
+          aanvraag: null,
+          handeling: 'inzien',
+          bron: 'proef',
+          antwoord,
+          uitkomst,
+          tijdstip,
+        })
+        .execute();
+    const opgepakt = async () => {
+      await geefAan(JASMIJN);
+      await zaken.pakOp(JASMIJN, aanvraag);
+    };
+    const geblokkeerd = () =>
+      new JeugdOpslag(databases).binnen(VLIETDORP, (o) => o.isGeblokkeerd(`ouder-${run}`, `kind-${run}`));
+
+    it('het laatste antwoord telt, niet een storing daarna; elke uitkomst over de andere ouder blijft staan (V-J10)', async () => {
+      await opgepakt();
+      await vaststelling('eenhoofdig ouderlijk gezag', '2027-02-08T09:15:00Z', 'bevoegd');
+      await vaststelling('gezamenlijk ouderlijk gezag', '2027-02-09T09:15:00Z', 'bevoegd');
+      await vaststelling('bron niet bereikbaar', '2027-02-10T09:15:00Z', 'bron niet bereikbaar');
+      await gezag.legAndereOuderVast(JASMIJN, aanvraag, {
+        uitkomst: 'geen bezwaar gebleken',
+        dag: '2027-02-10',
+        manier: 'telefoon',
+      });
+      await gezag.legAndereOuderVast(JASMIJN, aanvraag, { uitkomst: 'bezwaar', dag: '2027-02-12', manier: 'e-mail' });
+
+      expect(await zaken.inzien(JASMIJN, aanvraag)).toMatchObject({
+        gezag: { antwoord: 'gezamenlijk ouderlijk gezag', op: '2027-02-09T09:15:00.000Z' },
+        andereOuder: {
+          nodig: true,
+          houdtTegen: 'bezwaar van de andere ouder',
+          uitkomsten: [
+            { uitkomst: 'bezwaar', dag: '2027-02-12', manier: 'e-mail', vastgelegdOp: NU },
+            { uitkomst: 'geen bezwaar gebleken', dag: '2027-02-10', manier: 'telefoon', vastgelegdOp: NU },
+          ],
+        },
+        taken: ['andere ouder'],
+      });
+    });
+
+    it('een blokkade geldt meteen voor de route van de ouder, en opheffen ook; twee tegelijk geeft er één (V-J6)', async () => {
+      await opgepakt();
+      expect(await geblokkeerd()).toBe(false);
+      const blokkeer = () => gezag.blokkeer(JASMIJN, aanvraag, { reden: 'uitspraak nog niet in de bron' });
+      const uitkomsten = await Promise.allSettled([blokkeer(), blokkeer()]);
+      expect(uitkomsten.map((u) => u.status).sort()).toEqual(['fulfilled', 'rejected']);
+      expect(uitkomsten.find((u) => u.status === 'rejected')?.reason).toEqual(new JeugdstandPastNiet('al geblokkeerd'));
+      expect(await geblokkeerd()).toBe(true);
+
+      await gezag.hefBlokkadeOp(JASMIJN, aanvraag);
+      expect(await geblokkeerd()).toBe(false);
+      expect((await auditOver()).slice(-3).map(([, handeling]) => handeling)).toEqual([
+        'blokkeren',
+        'blokkeren geweigerd',
+        'blokkade opheffen',
+      ]);
+    });
   });
 
   it('het beheer houdt een jeugdconsulent met een aanvraag vast, en laat hem gaan na het herverdelen (BH8)', async () => {

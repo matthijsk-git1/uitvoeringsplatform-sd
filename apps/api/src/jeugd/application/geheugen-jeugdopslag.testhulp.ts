@@ -17,6 +17,8 @@ export class GeheugenJeugdopslag implements Jeugdtransacties {
   aanvragen: NieuweJeugdaanvraag[] = [];
   betrokkenheden: NieuweJeugdbetrokkenheid[] = [];
   vaststellingen: Bevoegdheidsvaststelling[] = [];
+  /** Paren van ouder en kind met een blokkade. */
+  blokkades: (readonly [ouder: string, jeugdige: string])[] = [];
   audit: { gemeente: GemeenteId; regel: AuditRegel }[] = [];
   team: string | undefined = 'team-jeugd';
   /** Een ander maakt deze persoon aan terwijl de eerste poging loopt (RG2). */
@@ -77,6 +79,7 @@ export class GeheugenJeugdopslag implements Jeugdtransacties {
       voegAanvraagToe: async (aanvraag) => void this.aanvragen.push(aanvraag),
       voegBetrokkenheidToe: async (betrokkenheid) => void this.betrokkenheden.push(betrokkenheid),
       voegVaststellingToe: async (vaststelling) => void this.vaststellingen.push(vaststelling),
+      isGeblokkeerd: async (ouder, jeugdige) => this.blokkades.some(([o, j]) => o === ouder && j === jeugdige),
       aanvraag: async (id) => this.aanvragen.filter((a) => a.id === id).map(heel)[0],
       aanvragenVan: async (aanvrager) =>
         this.aanvragen

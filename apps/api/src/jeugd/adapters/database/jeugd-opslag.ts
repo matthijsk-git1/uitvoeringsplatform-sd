@@ -58,6 +58,17 @@ export const aanvragenVanJeugd = (trx: Transaction<Schema>) =>
       'o.persoon as aanvrager',
     ]);
 
+/** De laatste vastlegging over een blokkade; opgeheven telt als geen blokkade. */
+export const blokkadeVan = (trx: Transaction<Schema>, ouder: string, jeugdige: string) =>
+  trx
+    .selectFrom('jeugdblokkade')
+    .select(['nummer', 'soort', 'reden', 'tijdstip'])
+    .where('ouder', '=', ouder)
+    .where('jeugdige', '=', jeugdige)
+    .orderBy('nummer', 'desc')
+    .limit(1)
+    .executeTakeFirst();
+
 function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdopslag {
   return {
     personen: personenopslagIn(trx),
@@ -114,6 +125,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdopslag {
         })
         .execute();
     },
+    isGeblokkeerd: async (ouder, jeugdige) => (await blokkadeVan(trx, ouder, jeugdige))?.soort === 'geblokkeerd',
     aanvraag: async (id) => {
       const rij = await aanvragenVanJeugd(trx).where('a.id', '=', id).executeTakeFirst();
       return rij && aanvraagUit(rij);

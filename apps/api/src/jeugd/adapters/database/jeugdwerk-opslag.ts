@@ -3,10 +3,14 @@ import { auditrij } from '../../../audit/audittrail.js';
 import type { Schema } from '../../../database/schema.js';
 import type { GemeenteId } from '../../../gemeente/gemeente.js';
 import type { GemeenteDatabases } from '../../../gemeente/gemeente-databases.js';
+import { kalenderdatum } from '../../../kalender/domain/kalenderdatum.js';
 import { personenopslagIn } from '../../../personen/adapters/database/personen-opslag.js';
+import { GEZAGSANTWOORDEN } from '../../../personen/domain/gezag.js';
 import type { Jeugdwerkopslag, Jeugdwerktransacties } from '../../application/jeugdwerkopslag.js';
+import { ANDERE_OUDER_UITKOMSTEN, CONTACTMANIEREN } from '../../domain/andere-ouder.js';
+import { BLOKKADEREDENEN } from '../../domain/blokkade.js';
 import { JEUGD_TEAMROLLEN } from '../../domain/jeugdteam.js';
-import { aanvragenVanJeugd, aanvraagUit, zonderDatabasefout } from './jeugd-opslag.js';
+import { aanvraagUit, aanvragenVanJeugd, blokkadeVan, zonderDatabasefout } from './jeugd-opslag.js';
 
 // De tabellen van Jeugd voor de medewerkers (migratie 0045 en 0046; R-041) in één transactie per gemeente. De app-rol leest
 // en voegt toe. Een `select ... for update` vraagt het recht om te wijzigen, en dat heeft ze hier niet; daarom een
@@ -40,6 +44,13 @@ const uitRij = (rij: Rij) => ({
       ? null
       : { nummer: rij.toewijzing, consulent: rij.consulent, opgepakt: rij.opgepakt !== null },
 });
+
+/** De waarde uit de vaste lijst; de database bewaakt dezelfde lijst met een check. */
+function uitLijst<T extends string>(lijst: readonly T[], waarde: string | null): T {
+  const gevonden = lijst.find((w) => w === waarde);
+  if (gevonden === undefined) throw new Error('Onbekende waarde in een tabel van Jeugd');
+  return gevonden;
+}
 
 function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdwerkopslag {
   const vergrendel = async (sleutel: string) => {
@@ -90,6 +101,53 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdwerkopsl
     },
     voegOppakkingToe: async (aanvraag, nummer, tijdstip) => {
       await trx.insertInto('jeugdoppakking').values({ aanvraag, nummer, tijdstip }).execute();
+    },
+    laatsteAntwoordOverGezag: async ({ ouder, jeugdige }) => {
+      const rij = await trx
+        .selectFrom('jeugdbevoegdheid')
+        .select(['antwoord', 'tijdstip'])
+        .where('ouder', '=', ouder)
+        .where('jeugdige', '=', jeugdige)
+        .where('antwoord', '<>', 'bron niet bereikbaar')
+        .orderBy('tijdstip', 'desc')
+        .orderBy('id', 'desc')
+        .limit(1)
+        .executeTakeFirst();
+      return rij && { antwoord: uitLijst(GEZAGSANTWOORDEN, rij.antwoord), op: rij.tijdstip.toISOString() };
+    },
+    uitkomstenAndereOuder: async (aanvraag) =>
+      (
+        await trx
+          .selectFrom('jeugdandereouder')
+          .select(['nummer', 'uitkomst', 'dag', 'manier', 'tijdstip'])
+          .where('aanvraag', '=', aanvraag)
+          .orderBy('nummer')
+          .execute()
+      ).map((r) => ({
+        nummer: r.nummer,
+        uitkomst: uitLijst(ANDERE_OUDER_UITKOMSTEN, r.uitkomst),
+        dag: kalenderdatum(r.dag),
+        manier: uitLijst(CONTACTMANIEREN, r.manier),
+        tijdstip: r.tijdstip.toISOString(),
+      })),
+    voegUitkomstAndereOuderToe: async (u) => {
+      await trx.insertInto('jeugdandereouder').values(u).execute();
+    },
+    vergrendelBlokkade: ({ ouder, jeugdige }) => vergrendel(`jeugdblokkade:${ouder}:${jeugdige}`),
+    laatsteBlokkade: async ({ ouder, jeugdige }) => {
+      const rij = await blokkadeVan(trx, ouder, jeugdige);
+      if (rij === undefined) return undefined;
+      const blokkade =
+        rij.soort === 'geblokkeerd'
+          ? { reden: uitLijst(BLOKKADEREDENEN, rij.reden), sinds: rij.tijdstip.toISOString() }
+          : null;
+      return { nummer: rij.nummer, blokkade };
+    },
+    voegBlokkadeToe: async (b) => {
+      await trx
+        .insertInto('jeugdblokkade')
+        .values({ ...b, soort: b.reden === null ? 'opgeheven' : 'geblokkeerd' })
+        .execute();
     },
     schrijfAudit: async (regel) => {
       await trx.insertInto('audit').values(auditrij(gemeente, regel)).execute();

@@ -1,8 +1,9 @@
 # Plan: Jeugd als tweede domein
 
 - Datum: 2026-12-22
-- **Status: voorstel.** Eerste ronde: onderzoek en plan. Er is geen productiecode geschreven. Matthijs beslist over de
-  route, de domeingrenzen en de architectuur; zie "Beslissingen voor Matthijs".
+- **Status: akkoord van Matthijs op JB1 tot en met JB7 (2026-12-22).** Er is geen productiecode geschreven. Stap J1 levert de
+  regels, concept-cases, ADR's, het dreigingsmodel en een concept-feature. ADR-0042, ADR-0043 en ADR-0044 zijn voorgesteld en
+  vragen elk een eigen akkoord; code komt daarna.
 - Onderzochte commit: `d623f2f` (`main` na #520). Gelezen in een cloudcontainer; er is niets gedraaid tegen een
   database, Keycloak of cluster.
 - Peildatum van de wetteksten: 2026-12-21. Wat per 2027-01-01 verandert, staat apart.
@@ -507,10 +508,17 @@ domeinen), **eigen Jeugd** en **onbewezen**.
 | --- | --- | --- | --- |
 | O1 | Is een verse gezagstoets bij elk verzoek snel en bruikbaar genoeg? | Nagebootste bron met een instelbare vertraging, één route, meten | het scherm merkbaar traag wordt: dan één vraag per scherm, nooit per sessie |
 | O2 | Blijft het verzendproces hetzelfde als je de Wmo-imports eruit haalt? | Alleen `ketenverzender.ts` op een lokale branch verplaatsen en de bestaande tests draaien | de Wmo-tests moeten veranderen: dan een eigen verzender voor Jeugd |
-| O3 | Past de JW301 met een gezagsdrager door de XSD met onze XML-code? | Eén voorbeeldbericht als test, zonder database | de adapter meer dan de relatie en het product moet wijzigen |
-| O4 | Overleeft het herstel de kolom `namens`? | Alleen de migratie, met `scripts/ci/test-herstel-schema.sh` op een back-up van ervoor | het herstel faalt: dan een aparte tabel naast `audit` |
+| O3 | Past de JW301 met een gezagsdrager door de XSD met onze XML-code? | Eén voorbeeldbericht als test, zonder database | de adapter meer dan de relatie en het product moet wijzigen. **Gedaan op 2026-12-22, gelukt**; zie onder de tabel |
+| O4 | Overleeft het herstel de kolom `namens`? | Alleen de migratie, met `scripts/ci/test-herstel-schema.sh` op een back-up van ervoor | het herstel faalt: dan een aparte tabel naast `audit`. **Gedaan op 2026-12-22, gelukt**; zie onder de tabel |
 | O5 | Kunnen twee domeinen één persoon delen zonder iets te verraden? | De persoon-met-twee-zaken als integratietest, vóór het eerste scherm | tijd, foutcode of audit verschilt |
 | O6 | Hoeveel van de aanvraag en het besluit is echt gelijk? | Na stap J6 de twee use cases naast elkaar leggen | meer dan de Awb-rekenregels gelijk is: dan pas extraheren |
+
+**Uitkomst O3** [F]: een JW301 uit onze eigen XML-code, met een ouder als relatie, is geldig volgens de XSD van iJw 3.2.0. Naast de
+relatie en het product veranderen alleen de namespaces en de berichtcode. De XSD laat ook een bericht **zonder** gezagsdrager door, en
+een gezagsdrager zonder adres of telefoonnummer. Die eisen (B-061 OP002 en OP130) toetsen we dus zelf (R-044).
+
+**Uitkomst O4** [F]: met een extra kolom `namens` in `audit` slaagt `scripts/ci/test-herstel-schema.sh`, ook voor back-ups van vóór die
+kolom. Een waarde in `namens` van na de back-up staat er na het herstel nog. Beide proeven waren lokaal; er staat niets van in de repository.
 
 ## Dreigingsmodel
 
@@ -802,7 +810,7 @@ Deze blokkeren alleen het genoemde onderdeel. Met synthetische gegevens kan de P
 - [F] Van de Wet verbetering beschikbaarheid jeugdzorg treden dan de regionale taken in werking (B-070). In art. 7.4.0 lid 1 komt "de
   Jeugdregio" naast het college. Raakt de route niet; wel later de vraag wie contracteert.
 - [F] Awb art. 2:10 lid 2 over de inhoud van de kennisgeving (B-007), en de Archiefwet 2026 (B-022). Beide gelden al voor de Wmo in deze repository.
-- [P] In J1 lees ik deze artikelen opnieuw, in de versie die dan geldt.
+- [P] In de eerste bouwstap na 2027-01-01 lees ik deze artikelen opnieuw, in de versie die dan geldt. J1 is van vóór die datum.
 
 ## Wat het bewijsrapport straks moet zeggen
 
@@ -821,3 +829,6 @@ Voorlopige hypothesen, niet onderzocht en niet gebouwd [A]:
 | Datum | Wat | Door |
 | --- | --- | --- |
 | 2026-12-22 | Plan opgesteld, wacht op akkoord | Claude Code |
+| 2026-12-22 | Akkoord op alle adviezen, JB1 tot en met JB7; J1 mag starten, elk ADR vraagt nog een eigen akkoord | Matthijs |
+| 2026-12-22 | Proeven O3 en O4 gedaan, beide gelukt. Gevolg: een eigen toets op de gezagsdrager in het bericht (R-044) | Claude Code |
+| 2026-12-22 | Kind kiezen met een uitgerekende sleutel in plaats van een opgeslagen persoon: voorstel in ADR-0043, optie 2A | Claude Code |

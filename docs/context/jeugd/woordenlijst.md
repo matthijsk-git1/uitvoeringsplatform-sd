@@ -1,0 +1,31 @@
+# Woordenlijst: jeugd
+
+Gebruik deze begrippen ook in code. Wijzigingen via een pull request met bron. Een begrip uit de Wmo geldt hier niet
+vanzelf: een aanvraag jeugdhulp is geen melding, en een ouder is geen cliënt.
+
+Stand 2026-12-22: voorstel bij de regels R-037 tot en met R-046; nog niets gebouwd. De namen in de kolom Code zijn een
+voorstel [P] tot ADR-0042, ADR-0043 en ADR-0044 besloten zijn.
+
+| Begrip | Code | Betekenis | Bron |
+| --- | --- | --- | --- |
+| Jeugdige | `jeugdige` | Het kind voor wie hulp wordt gevraagd. In deze route jonger dan twaalf. | B-024 art. 1.1 [F]; JB6 |
+| Ouder | `ouder` | Een ouder volgens de Jeugdwet. Dat kan ook een stiefouder of andere verzorger zijn. Zegt niets over gezag. | B-024 art. 1.1 [F] |
+| Gezag | `gezag` | Ouderlijk gezag of voogdij over een minderjarige. | B-057 art. 1:245 [F] |
+| Gezagsdrager | `gezagsdrager` | Wie op dit moment gezag heeft. | B-057 [F]; B-061 OP002 |
+| Aanvrager | `aanvrager` | De gezagsdrager die de aanvraag deed. | B-007 art. 1:3 lid 3 [F]; R-037 |
+| Andere ouder | `andereOuder` | Bij gezamenlijk gezag de gezagsdrager die niet aanvroeg. | B-057 art. 1:253i [F]; R-040 |
+| Gezagsbron | `Gezagsbron` | De bron die zegt wie gezag heeft. In de PoC nagebootst, met de zes antwoorden van de BRP API. | B-067 [F]; R-039 |
+| Bevoegdheid | `bevoegdheid` | Of deze ouder deze handeling nu voor dit kind mag doen. Geldt alleen voor die handeling. | R-039 [P] |
+| Vaststelling | `Bevoegdheidsvaststelling` | De vastgelegde uitkomst van één toets. Bewijs, geen toegang. | R-039 [P] |
+| Blokkade | `blokkade` | Een vastlegging van een medewerker dat een ouder voor dit kind niet mag handelen, wat de bron ook zegt. | R-039 [P] |
+| Aanvraag jeugdhulp | `Jeugdaanvraag` | Het verzoek om een besluit over één individuele voorziening. De zaak van dit domein. | B-007 art. 1:3 lid 3 [F]; R-037 |
+| Datum van ontvangst | `ontvangenOp` | De dag waarop de aanvraag binnenkwam, in Nederlandse tijd. Dag 0 van de beslistermijn. | B-007 art. 4:13 [F]; R-038 |
+| Uiterste beslisdatum | `uitersteBeslisdatum` | Acht weken na de datum van ontvangst, zo nodig verschoven naar een werkdag. | R-038 |
+| Beoordeling | `Beoordeling` | Het vastgelegde onderzoek in zes onderdelen. Geen verslag zoals in de Wmo. | B-063 [F]; R-042 |
+| Beschikking | `Jeugdbesluit` | Het bekendgemaakte besluit op de aanvraag. | B-007 art. 1:3 lid 2 [F]; R-043 |
+| Toewijzing | `Jeugdtoewijzing` | De opdracht aan de aanbieder om de voorziening te leveren. Niet verwarren met een zaak toewijzen aan een consulent. | B-061 [F]; R-044 |
+| Toewijzingsbericht | `JW301` | Het iJw-bericht met de toewijzing. | B-061, B-062 [F] |
+| Retourbericht | `JW302` | Het antwoord van de aanbieder op het toewijzingsbericht. | B-061 IV028 [F]; R-045 |
+| Geaccepteerd | `geaccepteerd` | Er is een retourbericht zonder retourcodes. Zegt niet dat de hulp is begonnen. | B-061 IV028 [F]; R-045 |
+| Dossier | `Jeugddossier` | De aanvraag met alles wat erbij is vastgelegd. De eenheid van bewaren. | R-046 [P] |
+| Sluiten | `sluit` | De handeling waarmee een consulent vastlegt dat er niets meer openstaat. | R-046 [P] |

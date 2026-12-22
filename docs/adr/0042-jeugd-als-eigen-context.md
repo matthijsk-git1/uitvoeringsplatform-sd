@@ -1,0 +1,106 @@
+# ADR-0042: Jeugd als eigen context, met eigen rollen, doelen en teams
+
+- Status: voorgesteld
+- Datum: 2026-12-22
+- Beslisser: Matthijs (nog te besluiten). JB2 en JB3 zijn akkoord in `docs/ontwerp/plan-jeugd-als-tweede-domein.md`; dit
+  ADR werkt ze uit tot wat er in de code en de database verandert.
+
+## Context
+
+Jeugd wordt het tweede domein. De vraag is waar de grens loopt, en wat er in het gedeelde deel moet veranderen zodat twee
+domeinen naast elkaar kunnen bestaan zonder elkaar te zien (R-041, R-046).
+
+- [F] De zaak ís nu een `melding`. `taak`, `document`, `aanvraag` en `toewijzing_aanbieder` verwijzen er verplicht naar
+  (`apps/api/src/database/schema.ts`).
+- [F] Rollen en doelen staan in `wmo-melding/domain/rol-doel.ts` en `doel.ts`, en `audit/audittrail.ts` leest de doelen
+  daar. `toetser` en `besluitvormer` gelden voor de hele gemeente, los van een team.
+- [F] Een rol staat op meer plekken dan de routes: de realms, `MEDEWERKERSROLLEN` in `authenticatie/token-controle.ts`,
+  `scripts/ci/controleer-realms.mjs` en `GET /ik`, waar de BFF bij het inloggen op toetst (LES-0019).
+- [F] `team` heeft geen domein. De beheerder kan een lid niet verwijderen als hij nog werk heeft, maar die telling kent
+  alleen meldingen (`beheer/adapters/database/beheer-opslag.ts`).
+- [F] Het vernietigen van een Wmo-zaak verwijdert een persoon als geen Wmo-tabel meer naar hem wijst
+  (`verwijderPersoonZonderZaak` in `archief/adapters/database/vernietig-opslag.ts`). Wijst een Jeugdtabel met een
+  verwijzende sleutel naar die persoon, dan mislukt de hele vernietiging.
+- [F] P6 en P7 (`docs/context/wmo-melding/besluiten-personen-en-doelen.md`): rollen splitsen per domein zodra er een tweede is,
+  en over de grens standaard niets.
+
+## Opties
+
+### 1. Waar staat een Jeugdzaak?
+
+#### Optie 1A: een eigen module `apps/api/src/jeugd/` met eigen tabellen
+- Voor: een vergeten filter in een Wmo-query kan geen Jeugdzaak tonen, want die staat er niet. [F]
+- Voor: eigen termijn, betrokkenen, stand en eindpunt, zonder uitzonderingen in de Wmo-code. [P]
+- Tegen: wat hetzelfde lijkt (taken, oppakken, versies) wordt eerst dubbel geschreven. [F]
+
+#### Optie 1B: `melding` met een kolom `domein`
+- Voor: taken, documenten en berichten werken meteen. [P]
+- Tegen: elke bestaande query moet erop filteren, en één vergeten filter is een lek. Checks en verplichte kolommen van de Wmo
+  gelden dan ook voor Jeugd. [F]
+
+#### Optie 1C: een gemeenschappelijke tabel `zaak` boven beide
+- Voor: taken en documenten wijzen naar één plek. [P]
+- Tegen: verbouwt de hele Wmo voordat er een tweede werkend domein is; de opdracht vraagt juist dat niet te doen. [F]
+
+### 2. Hoe scheiden we de medewerkers?
+
+#### Optie 2A: eigen rollen, `jeugdconsulent`, `jeugdteamleider` en `jeugdbesluitvormer`
+- Voor: dicht vanaf het begin; geen bestaande route laat een Jeugdrol toe. [F]
+- Tegen: drie rollen erbij op alle plekken die rollen kennen; bij een derde domein weer. [F]
+
+#### Optie 2B: dezelfde rollen, met het domein uit het team
+- Voor: geen nieuwe rollen in Keycloak. [P]
+- Tegen: `besluitvormer` hangt niet aan een team, dus die ziet dan beide tot elke query is aangepast. [F]
+
+### 3. Waar staan de doelen?
+
+#### Optie 3A: elk domein zijn eigen lijst; het gedeelde deel telt ze op
+Een nieuwe map `apps/api/src/autorisatie/` met het type `Doel` en de toets rol en doel. Elk domein levert zijn doelen met
+grondslag, en welke rol ze mag gebruiken. Het domein volgt uit het doel.
+- Voor: `audit` hangt niet meer aan de Wmo, en Jeugd evenmin. [P]
+- Tegen: verplaatst code die elke use case gebruikt; de namen blijven gelijk, zodat alleen imports veranderen. [P]
+
+#### Optie 3B: de Jeugddoelen toevoegen aan de lijst van `wmo-melding`
+- Voor: het kleinst. [F]
+- Tegen: Jeugd importeert dan Wmo-domeincode, en dat mag niet. [F]
+
+### 4. Hoe weet het gedeelde deel van een ander domein?
+
+#### Optie 4A: een poort per vraag, waarvoor elk domein een adapter levert
+Twee vragen in J2: "wijst er bij jou nog iets naar deze persoon?" (voor het vernietigen, binnen dezelfde transactie) en
+"heeft deze medewerker nog werk in dit team?" (voor beheer).
+- Voor: het gedeelde deel noemt geen tabellen van een domein. Een nieuw domein levert een adapter. [P]
+- Voor: het antwoord is ja of nee; wie het vraagt, leert niet welk domein het is. [P]
+- Tegen: een vergeten adapter telt niet mee. Een test eist dat elke tabel met een verwijzing naar `persoon` in een adapter
+  staat. [P]
+
+#### Optie 4B: de Jeugdtabellen toevoegen aan de bestaande SQL
+- Voor: twee regels per plek. [F]
+- Tegen: `archief` en `beheer` groeien met elk domein mee, en zonder test vergeet je er een. [F]
+
+## Besluit
+
+**Voorstel: 1A, 2A, 3A en 4A.**
+
+- Jeugd krijgt een eigen module, eigen tabellen met het voorvoegsel `jeugd`, en eigen routes onder `/jeugd` en
+  `/portaal/jeugd`. Een test bewaakt dat `jeugd` niets uit `wmo-*` importeert en geen Wmo-tabel in SQL noemt, en andersom.
+- Wat nu in `wmo-melding` staat maar niet van de Wmo is, verhuist als Jeugd het nodig heeft: de kalender, de feestdagen, de
+  doelen, de toets rol en doel, en het wachten op een lock. Zonder ander gedrag, in een eigen commit.
+- `team` krijgt een kolom `domein` met de standaard `wmo`. Een lid van een Jeugdteam kan alleen een Jeugdrol in dat team hebben.
+- Er komt geen tabel `zaak`. Na J6 leggen we de use cases van beide domeinen naast elkaar en meten we wat echt gelijk is.
+
+## Gevolgen
+
+- Positief: de scheiding rust op tabellen, rollen en modules en niet op een filter per query.
+- Positief: `audit`, `archief` en `beheer` worden los van de Wmo.
+- Negatief: dubbele code voor taken, oppakken en versies. Het bewijsrapport telt hoeveel.
+- Negatief: J2 raakt veel Wmo-bestanden (imports). De Wmo-tests veranderen niet in verwachting; dat is de toets.
+- Negatief: de uitvoer van het vernietigen telt verwijderde personen. Bij een run van één zaak is dus te zien dat iemand bleef,
+  niet waarom. [P] Dat accepteren we: een tweede Wmo-zaak of een contactmoment geeft hetzelfde beeld.
+- Omkeerbaarheid: goed tot J3 (geen gegevens). Daarna is 1A naar 1C een migratie van echte rijen.
+
+## Open punten
+
+- [Q] Het portaal heet nu "Mijn Wmo". De nieuwe naam stelt Matthijs vast in J3.
+- [Q] "Wie zag mijn gegevens" (R-024) kent alleen Wmo-objecten. [P] Het scherm zegt vanaf J3 dat het alleen de Wmo toont; Jeugd
+  erbij is een eigen besluit (vraag 7 in het plan).

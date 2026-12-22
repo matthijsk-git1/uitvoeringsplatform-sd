@@ -166,6 +166,16 @@ voorgesteld, nog niet besloten. Het bestand is gelezen met de Gherkin-parser van
 Nieuw bij deze concepten: Tara krijgt in Vlietdorp ook de rollen `toetser` en `besluitvormer`, Hanna in Heuvelstad
 `besluitvormer` (besluit 5 en 7; stap B1). Er komen geen nieuwe testgebruikers bij.
 
+**Stand 2026-12-22:** één nieuw concept in deze map, van stap J1 van Jeugd (`../plan-jeugd-als-tweede-domein.md`). Er is nog
+niets gebouwd: de regels R-037 tot en met R-046 staan in `docs/context/jeugd/regels.md`, de concept-cases V-J1 tot en met V-J24
+in `docs/context/jeugd/wacht-op-plan/`, en ADR-0042, ADR-0043 en ADR-0044 zijn voorgesteld, nog niet besloten. Het
+bestand is gelezen met de Gherkin-parser van het project. De personen in dit bestand zijn nieuw; welke testgebruikers het worden, kiest
+stap J3.
+
+| Bestand (in deze map) | Handeling | Regels | Scenario's | Stand |
+| --- | --- | --- | --- | --- |
+| `jeugdhulp-aanvragen.feature` | Jeugdhulp aanvragen voor een kind, van de aanvraag tot het gesloten dossier, met de weigeringen | R-037 tot en met R-046 | 16 | Concept ter goedkeuring |
+
 ## Overnemen
 
 1. Matthijs leest elk scenario na: klopt het gedrag, ontbreekt er iets, staat er iets dat niet hoort?

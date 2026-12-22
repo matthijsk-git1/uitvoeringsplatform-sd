@@ -11,6 +11,8 @@ import type { RedenWoonplaats } from './woonplaats.js';
 // - B-007 art. 6:7 en 6:8 lid 1 [F]: zes weken bezwaar, vanaf de dag na de bekendmaking. [A] De laatste dag schuift volgens
 //   B-006, Atw art. 1 lid 1, zoals bij de Wmo; [Q] juridische toets.
 // - De eenheden en frequenties: B-062, basisschema iJw 3.2.0 [F].
+// - B-061 OP003 [F]: geen berichtenverkeer als dat de veiligheid ernstig in gevaar brengt; OP130 [F]: een telefoonnummer van de
+//   ouder is als contactgegeven genoeg (R-044).
 // - Alleen toekennen, in natura, en twee mensen voor voorbereiden en vaststellen: eigen productregel [P].
 
 /** De versie van de vaste tekst; ze gaat mee in het besluit. */
@@ -26,6 +28,7 @@ export type Frequentie = (typeof FREQUENTIES)[number];
 
 /** [P] Grenzen tegen misbruik. */
 export const MOTIVERING_MAX = 10_000;
+export const REDEN_MAX = 500;
 const VOLUME_MAX = 9999;
 
 /** Wat de jeugdconsulent invult; een concept mag onvolledig zijn. */
@@ -40,6 +43,10 @@ export interface Besluitinhoud {
     readonly eenheid: Eenheid | null;
     readonly frequentie: Frequentie | null;
   };
+  /** Niet null: de toewijzing gaat niet via het berichtenverkeer, met waarom. Vrije tekst: nooit loggen. */
+  readonly redenNietViaBerichtenverkeer: string | null;
+  /** Tien cijfers; alleen als de consulent dit het juiste contactgegeven vindt. Nooit loggen. */
+  readonly telefoonOuder: string | null;
 }
 
 export const LEGE_BESLUITINHOUD: Besluitinhoud = {
@@ -48,6 +55,8 @@ export const LEGE_BESLUITINHOUD: Besluitinhoud = {
   ingangsdatum: null,
   einddatum: null,
   omvang: { volume: null, eenheid: null, frequentie: null },
+  redenNietViaBerichtenverkeer: null,
+  telefoonOuder: null,
 };
 
 export interface Besluitinvoer {
@@ -60,6 +69,10 @@ export interface Besluitinvoer {
     readonly eenheid?: string | undefined;
     readonly frequentie?: string | undefined;
   };
+  readonly nietViaBerichtenverkeer?: boolean | undefined;
+  /** Verplicht als `nietViaBerichtenverkeer` waar is; anders telt ze niet. */
+  readonly redenNietViaBerichtenverkeer?: string | undefined;
+  readonly telefoonOuder?: string | undefined;
 }
 
 /** De invoerfouten, als vaste waarden (422 met `reden`). */
@@ -71,7 +84,11 @@ export type Besluitfout =
   | 'einddatum voor de ingangsdatum'
   | 'volume is geen positief geheel getal'
   | 'eenheid staat niet in de lijst'
-  | 'frequentie staat niet in de lijst';
+  | 'frequentie staat niet in de lijst'
+  | Berichtkeuzefout;
+
+/** De fouten in de keuzes over het bericht aan de aanbieder (R-044). */
+export type Berichtkeuzefout = 'reden ontbreekt' | 'reden te lang' | 'geen Nederlands telefoonnummer';
 
 const tekst = (waarde: string | undefined): string | null => waarde?.trim() || null;
 
@@ -89,6 +106,17 @@ function leesDag(waarde: string): Kalenderdatum | null | undefined {
 function kies<T extends string>(lijst: readonly T[], waarde: string | undefined): T | null | undefined {
   const keuze = tekst(waarde);
   return keuze === null ? null : lijst.find((w) => w === keuze);
+}
+
+/**
+ * Een Nederlands nummer als tien cijfers, zonder spaties, streepjes en +31. Null als er niets is ingevuld, undefined als het
+ * geen Nederlands nummer is.
+ */
+export function leesTelefoonnummer(waarde: string | undefined): string | null | undefined {
+  const ingevuld = tekst(waarde);
+  if (ingevuld === null) return null;
+  const cijfers = ingevuld.replaceAll(/[\s().-]/g, '').replace(/^(?:\+|00)31/, '0');
+  return /^0[1-9]\d{8}$/.test(cijfers) ? cijfers : undefined;
 }
 
 /** De vorm van een concept: leeg mag, fout niet. */
@@ -117,9 +145,22 @@ export function toetsBesluitinvoer(
   if (eenheid === undefined) return fout('eenheid staat niet in de lijst');
   const frequentie = kies(FREQUENTIES, invoer.omvang.frequentie);
   if (frequentie === undefined) return fout('frequentie staat niet in de lijst');
+  const reden = invoer.nietViaBerichtenverkeer ? tekst(invoer.redenNietViaBerichtenverkeer) : null;
+  if (invoer.nietViaBerichtenverkeer && reden === null) return fout('reden ontbreekt');
+  if (reden !== null && reden.length > REDEN_MAX) return fout('reden te lang');
+  const telefoonOuder = leesTelefoonnummer(invoer.telefoonOuder);
+  if (telefoonOuder === undefined) return fout('geen Nederlands telefoonnummer');
   return {
     geldig: true,
-    inhoud: { aanbieder, motivering, ingangsdatum, einddatum, omvang: { volume, eenheid, frequentie } },
+    inhoud: {
+      aanbieder,
+      motivering,
+      ingangsdatum,
+      einddatum,
+      omvang: { volume, eenheid, frequentie },
+      redenNietViaBerichtenverkeer: reden,
+      telefoonOuder,
+    },
   };
 }
 

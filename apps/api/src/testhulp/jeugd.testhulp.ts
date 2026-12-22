@@ -54,6 +54,12 @@ export async function laatGezagsbronZeggen(
 const JEUGDTABELLEN = [
   'jeugdkennisgeving',
   'jeugdtaakafsluiting',
+  'jeugdketen_aanwijzing',
+  'jeugdtoewijzingstaak',
+  'jeugdretourbericht',
+  'jeugdverzendpoging',
+  'jeugduitgaandbericht',
+  'jeugdaanbiedertoewijzing',
   'jeugdbericht',
   'jeugdbesluit',
   'jeugdaanbieding',
@@ -75,4 +81,75 @@ const JEUGDTABELLEN = [
 export async function maakJeugdLeeg(trx: Transaction<Schema>): Promise<void> {
   await sql`delete from teamlid where rol like 'jeugd%'`.execute(trx);
   await sql`truncate ${sql.join(JEUGDTABELLEN.map((tabel) => sql.table(tabel)))}`.execute(trx);
+}
+
+/**
+ * Een aanvraag jeugdhulp `JA-<run>` in een eigen team `jeugd-<run>`, van `ouder-<run>` (Olga) voor `kind-<run>` (Kai, geboren op
+ * 2019-05-01). Met een BSN alleen als de test er een nodig heeft.
+ */
+export async function zetJeugdaanvraagKlaar(
+  trx: Kysely<Schema>,
+  run: string,
+  {
+    bsnKind = null,
+    bsnOuder = null,
+    instemmingPortaalOp = null,
+  }: Partial<Record<'bsnKind' | 'bsnOuder' | 'instemmingPortaalOp', string | null>> = {},
+): Promise<void> {
+  await trx
+    .insertInto('team')
+    .values({ id: `jeugd-${run}`, naam: 'Proef Jeugd', domein: 'jeugd' })
+    .execute();
+  /* eslint-disable no-restricted-syntax -- testgegevens als beheerrol; de poort Personenopslag is voor de API zelf */
+  await sql`insert into herkomst (id, soort) values (${`h-${run}`}, 'brp')`.execute(trx);
+  await sql`insert into persoon (id, bsn, bsn_herkomst, voornamen, achternaam, geboortedatum, gegevens_herkomst) values
+    (${`kind-${run}`}, ${bsnKind}, ${bsnKind && `h-${run}`}, 'Kai', 'Synthetisch', '2019-05-01', ${`h-${run}`}),
+    (${`ouder-${run}`}, ${bsnOuder}, ${bsnOuder && `h-${run}`}, 'Olga', 'Synthetisch', '1990-01-01', ${`h-${run}`})`.execute(
+    trx,
+  );
+  /* eslint-enable no-restricted-syntax */
+  const aanvraag = `JA-${run}`;
+  await trx
+    .insertInto('jeugdaanvraag')
+    .values({
+      id: aanvraag,
+      team: `jeugd-${run}`,
+      weg: 'portaal',
+      ontvangen_op: '2027-02-08T09:15:00Z',
+      datum_van_ontvangst: '2027-02-08',
+      voorziening: 'jeugdhulp-ambulant',
+      hulpvraag: 'Synthetische hulpvraag',
+      instemming_portaal_op: instemmingPortaalOp,
+    })
+    .execute();
+  for (const [rol, persoon] of [
+    ['jeugdige', `kind-${run}`],
+    ['aanvrager', `ouder-${run}`],
+  ] as const) {
+    await trx
+      .insertInto('jeugdbetrokkenheid')
+      .values({ aanvraag, rol, persoon, koppelgrond: 'bsn', koppelherkomst: `h-${run}` })
+      .execute();
+  }
+}
+
+/** Dezelfde aanvraag, met een leeg concept en een bekendgemaakt besluit: genoeg voor wat naar een besluit verwijst. */
+export async function zetJeugdbesluitKlaar(trx: Kysely<Schema>, run: string): Promise<void> {
+  await zetJeugdaanvraagKlaar(trx, run);
+  const aanvraag = `JA-${run}`;
+  const op = '2027-03-15T10:00:00Z';
+  await sql`insert into jeugdbesluitconcept (aanvraag, versie, actor, tijdstip) values (${aanvraag}, 1, 'u-proef', ${op})`.execute(
+    trx,
+  );
+  await trx
+    .insertInto('jeugdbesluit')
+    .values({
+      aanvraag,
+      concept: 1,
+      inhoud: '{}',
+      dagtekening: '2027-03-15',
+      bekendgemaakt_op: op,
+      vastgesteld_door: 'u-proef',
+    })
+    .execute();
 }

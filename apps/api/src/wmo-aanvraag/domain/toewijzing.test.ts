@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { TESTBSN_A } from '../../testhulp/bsn.testhulp.js';
 import type { Conceptinhoud } from './conceptbeschikking.js';
-import { maakToewijzing, stelToewijzingsberichtOp, tijdInNederland } from './toewijzing.js';
+import { maakToewijzing, stelToewijzingsberichtOp } from './toewijzing.js';
+import { tijdInNederland } from '../../kalender/domain/dag-in-nederland.js';
 
 // R-031; concept-cases GC-158, GC-160 en GC-161 (docs/context/wmo-aanvraag/golden-cases/). Synthetische gegevens.
 const inhoud: Conceptinhoud = {

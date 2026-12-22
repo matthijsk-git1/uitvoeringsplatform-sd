@@ -30,6 +30,7 @@ import type {
   Jeugdwerktransacties,
   LaatsteGezag,
 } from './jeugdwerkopslag.js';
+import { type ToewijzingVoorDeConsulent, toewijzingVoorDeConsulent } from './toewijzing-volgen.js';
 
 // R-041 Behandelen (docs/context/jeugd/regels.md): de jeugdconsulent ziet en behandelt alleen de aanvragen die nu aan hem
 // zijn toegewezen. Rol, doel en toewijzing samen, bij elk verzoek opnieuw en in dezelfde transactie als het werk. Elke
@@ -76,6 +77,8 @@ export interface JeugdzaakVoorDeConsulent extends JeugdwerkRegel {
     readonly houdtTegen: RedenWoonplaats | null;
     readonly vastgelegd: (Woonplaats & { readonly vastgelegdOp: string }) | null;
   };
+  /** De toewijzing aan de aanbieder (R-044, R-045), of null zolang er geen besluit is. */
+  readonly toewijzing: ToewijzingVoorDeConsulent | null;
 }
 
 /** Vaste velden, ook genest (ADR-0024 P6): een test bewaakt dat er geen veld bij komt. Nooit een BSN. */
@@ -97,6 +100,7 @@ export const JEUGDZAAK_VELDEN = [
   'andereOuder',
   'blokkade',
   'woonplaats',
+  'toewijzing',
 ] as const satisfies readonly (keyof JeugdzaakVoorDeConsulent)[];
 
 export type Zaakdeel = Omit<JeugdzaakVoorDeConsulent, 'hulpvraag'>;
@@ -116,6 +120,8 @@ export async function zaakdeelVan(
   const laatsteUitkomst = uitkomsten[0]?.uitkomst;
   const woonplaats = await opslag.laatsteWoonplaats(aanvraag.id);
   const besluit = (await leesBesluit(opslag, aanvraag.id)).stand;
+  const afgesloten = await opslag.taakafsluitingen(aanvraag.id);
+  const naarAanbieder = toewijzingVoorDeConsulent(await opslag.aanbiedertoewijzing(aanvraag.id), afgesloten);
   return {
     id: aanvraag.id,
     datumVanOntvangst: aanvraag.datumVanOntvangst,
@@ -129,7 +135,8 @@ export async function zaakdeelVan(
       leeftijd,
       bekendgemaakt: besluit === 'bekendgemaakt',
       toetsen: await opslag.toetsenBijHandelingen(aanvraag.id),
-      afgesloten: await opslag.taakafsluitingen(aanvraag.id),
+      toewijzing: naarAanbieder.reden,
+      afgesloten,
     }),
     kind: { naam: naam(kind), leeftijd },
     aanvrager: { naam: naam(ouder) },
@@ -151,6 +158,7 @@ export async function zaakdeelVan(
         ? { uitkomst: woonplaats.uitkomst, grond: woonplaats.grond, vastgelegdOp: woonplaats.tijdstip }
         : null,
     },
+    toewijzing: naarAanbieder.toewijzing,
   };
 }
 

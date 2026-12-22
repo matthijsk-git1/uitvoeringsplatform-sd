@@ -9,6 +9,7 @@ import type { Blokkade, Blokkadereden } from '../domain/blokkade.js';
 import type { AfTeSluitenTaak, ToetsBijHandeling } from '../domain/taken.js';
 import type { Woonplaats } from '../domain/woonplaats.js';
 import type { Herverdeelreden, HuidigeToewijzing } from '../domain/toewijzen.js';
+import type { Aanbiedertoewijzingsopslag } from './aanbiedertoewijzingsopslag.js';
 import type { Jeugddocument } from './jeugddocument.js';
 import type { Jeugdbericht } from './jeugdbericht.js';
 import type { Bevoegdheidsvaststelling, Jeugdaanvraag } from './jeugdopslag.js';
@@ -120,6 +121,8 @@ export interface Besluitstukken {
 
 export interface Taakafsluiting {
   readonly taak: AfTeSluitenTaak;
+  /** Welke taak over de toewijzing is afgesloten; null bij een andere soort taak. */
+  readonly toewijzingstaak: string | null;
   /** ISO-tijdstip. */
   readonly tijdstip: string;
 }
@@ -136,7 +139,7 @@ export interface ConsulentVanEenTeam {
   readonly naam: string | null;
 }
 
-export interface Jeugdwerkopslag {
+export interface Jeugdwerkopslag extends Aanbiedertoewijzingsopslag {
   /**
    * De lock op het team, dezelfde als die van het beheer: een lidmaatschap eindigt niet terwijl iemand toewijst (ADR-0033;
    * R-023, BH8). Altijd vóór de lock op een aanvraag.

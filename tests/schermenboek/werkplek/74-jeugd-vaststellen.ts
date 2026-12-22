@@ -4,6 +4,7 @@ import { jeugdbesluitBekendgemaakt } from '../../../apps/werkplek/src/voorbeelde
 import {
   terVaststelling,
   terVaststellingMetBezwaar,
+  terVaststellingZonderBericht,
 } from '../../../apps/werkplek/src/voorbeelden/jeugdbesluit-ter-vaststelling.ts';
 import { ok, type Scherm } from '../scherm.ts';
 
@@ -45,6 +46,13 @@ export const scherm: Scherm = {
       bff: { [EEN]: ok(terVaststelling), [VASTSTELLEN]: ok(jeugdbesluitBekendgemaakt) },
       handeling: stelVast,
       klaar: (pagina) => pagina.getByRole('status').getByText(/^Het besluit is vastgesteld/),
+    },
+    {
+      naam: 'zonder-bericht',
+      beschrijving: 'De consulent koos voor geen bericht naar de aanbieder: de besluitvormer leest de reden',
+      adres: ADRES,
+      bff: { [EEN]: ok(terVaststellingZonderBericht) },
+      klaar: (pagina) => pagina.getByText(/^Zonder bericht\. Reden van de consulent/),
     },
     {
       naam: 'bezwaar',

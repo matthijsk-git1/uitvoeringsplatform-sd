@@ -6,13 +6,14 @@ import {
   ANDERE_OUDER_UITKOMSTEN,
   BLOKKADEREDENEN,
   CONTACTMANIEREN,
+  TOEWIJZINGSSTANDEN,
   WOONPLAATS_GRONDEN,
   WOONPLAATS_UITKOMSTEN,
 } from './bff/jeugd';
 import { BEOORDELINGSDELEN, MAX_ONDERDEEL, MAX_VERANTWOORDELIJKE } from './bff/jeugdbeoordeling';
-import { EENHEDEN, FREQUENTIES } from './bff/jeugdbesluit';
+import { EENHEDEN, FREQUENTIES, MOTIVERING_MAX, REDEN_MAX } from './bff/jeugdbesluit';
 import { JEUGDDOCUMENTSOORTEN } from './bff/jeugddocumenten';
-import { veldfoutBij, waaromNietVaststellen } from './jeugdeisen';
+import { veldfoutBij, waaromNietVaststellen, watOntbreekt } from './jeugdeisen';
 
 // De keuzes en grenzen van de werkplek zijn die van de API. Als tekst gelezen, niet geïmporteerd: de werkplek hangt niet aan
 // de code van de API.
@@ -36,7 +37,18 @@ describe('de keuzes en grenzen van Jeugd in de werkplek', () => {
     expect(lijst(domein('document'), 'JEUGDDOCUMENTSOORTEN')).toEqual([...JEUGDDOCUMENTSOORTEN]);
     expect(lijst(domein('woonplaats'), 'WOONPLAATS_UITKOMSTEN')).toEqual([...WOONPLAATS_UITKOMSTEN]);
     expect(lijst(domein('woonplaats'), 'WOONPLAATS_GRONDEN')).toEqual([...WOONPLAATS_GRONDEN]);
-    expect(lijst(domein('taken'), 'AF_TE_SLUITEN_TAKEN')).toEqual([...AF_TE_SLUITEN_TAKEN]);
+    // Een taak over de toewijzing draagt haar reden in de naam.
+    const redenen = lijst(domein('aanbiedertoewijzing'), 'TOEWIJZINGSREDENEN').map((reden) => `toewijzing: ${reden}`);
+    expect(redenen).toHaveLength(8);
+    expect(
+      lijst(domein('taken'), 'AF_TE_SLUITEN_TAKEN').flatMap((taak) => (taak === 'toewijzing' ? redenen : [taak])),
+    ).toEqual([...AF_TE_SLUITEN_TAKEN]);
+    expect(lijst(domein('aanbiedertoewijzing'), 'TOEWIJZINGSSTANDEN')).toEqual([...TOEWIJZINGSSTANDEN]);
+    const getal = (naam: string) => new RegExp(`export const ${naam} = ([\\d_]+);`).exec(domein('besluit'))?.[1];
+    expect([getal('MOTIVERING_MAX'), getal('REDEN_MAX')].map((g) => Number(g?.replace('_', '')))).toEqual([
+      MOTIVERING_MAX,
+      REDEN_MAX,
+    ]);
     expect(lijst(domein('besluit'), 'EENHEDEN')).toEqual([...EENHEDEN]);
     expect(lijst(domein('besluit'), 'FREQUENTIES')).toEqual([...FREQUENTIES]);
     expect(beoordeling).toContain(`export const MAX_ONDERDEEL = ${MAX_ONDERDEEL};`);
@@ -52,6 +64,17 @@ describe('de keuzes en grenzen van Jeugd in de werkplek', () => {
     expect(fouten.length).toBeGreaterThan(5);
     for (const fout of fouten) expect(veldfoutBij(fout), fout).toBeDefined();
     for (const reden of ['iets nieuws', '', 'toString', 'constructor']) expect(veldfoutBij(reden)).toBeUndefined();
+  });
+
+  it('wat er voor een bericht aan de aanbieder mist, heeft elk een eigen zin; de rest staat als veld in een rij', () => {
+    const gebreken = lijst(domein('aanbiedertoewijzing'), 'BERICHTGEBREKEN');
+
+    expect(gebreken).toHaveLength(9);
+    expect(new Set(gebreken.map((g) => watOntbreekt([g]))).size).toBe(gebreken.length);
+    for (const gebrek of gebreken) expect(watOntbreekt([gebrek]), gebrek).not.toMatch(/^Nog niet ingevuld/);
+    expect(watOntbreekt(['omvang', 'ouder niet in de BRP', 'motivering'])).toBe(
+      'Nog niet ingevuld: omvang, motivering. De BRP kent de ouder niet.',
+    );
   });
 
   it('elke reden waarom een besluit niet kan worden vastgesteld, heeft een eigen zin', () => {

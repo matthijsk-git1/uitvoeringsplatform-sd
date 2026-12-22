@@ -74,6 +74,13 @@ export interface Schema {
   jeugdkennisgeving: JeugdkennisgevingTabel;
   jeugdbericht_voor_kennisgeving: JeugdberichtVoorKennisgevingView;
   jeugdtaakafsluiting: JeugdtaakafsluitingTabel;
+  jeugdaanbiedertoewijzing: JeugdaanbiedertoewijzingTabel;
+  jeugduitgaandbericht: Omit<UitgaandBerichtTabel, 'id' | 'soort'> & { id: string };
+  jeugdverzendpoging: VerzendpogingTabel;
+  jeugdretourbericht: RetourberichtTabel;
+  jeugdtoewijzingstaak: JeugdtoewijzingstaakTabel;
+  jeugdketen_aanwijzing: NagebootsteKetenAanwijzingTabel;
+  jeugdbericht_te_verzenden: JeugdberichtTeVerzendenView;
   nagebootste_gezagsbron_aanwijzing: NagebootsteGezagsbronAanwijzingTabel;
 }
 
@@ -929,6 +936,10 @@ export interface JeugdbesluitconceptTabel {
   omvang_volume: number | null;
   omvang_eenheid: string | null;
   omvang_frequentie: string | null;
+  /** Niet null: de toewijzing gaat niet via het berichtenverkeer (R-044; migratie 0052). */
+  reden_niet_via_berichtenverkeer: string | null;
+  /** Het contactgegeven van de ouder als het geen adres is: tien cijfers. Nooit loggen. */
+  telefoon_ouder: string | null;
   actor: string;
   tijdstip: ColumnType<Date, string, never>;
 }
@@ -990,10 +1001,58 @@ export interface JeugdberichtVoorKennisgevingView {
   geblokkeerd: ColumnType<boolean, never, never>;
 }
 
+/** De toewijzing van jeugdhulp aan de aanbieder (R-044 van jeugd; migratie 0052); hoogstens één per besluit. */
+export interface JeugdaanbiedertoewijzingTabel {
+  id: string;
+  aanvraag: string;
+  /** Uit `jeugdtoewijzingsnummer_reeks`: uniek binnen de gemeente en Jeugd. */
+  toewijzingsnummer: number;
+  aanbieder: string;
+  categorie: string;
+  code: string;
+  toegewezen_op: ColumnType<Date, string, never>;
+  ingangsdatum: string;
+  einddatum: string;
+  omvang_volume: number;
+  omvang_eenheid: string;
+  omvang_frequentie: string;
+  reden_niet_via_berichtenverkeer: string | null;
+}
+
+/** Waarom een toewijzing van Jeugd een mens nodig heeft (R-044, R-045 van jeugd); of de taak openstaat, wordt afgeleid. */
+export interface JeugdtoewijzingstaakTabel {
+  id: Generated<string>;
+  toewijzing: string;
+  /** Het bericht waar het om gaat, of null als er geen bericht kon of mocht komen. */
+  bericht: string | null;
+  reden: string;
+  tijdstip: ColumnType<Date, string, never>;
+}
+
+/** Wat de ketenverzender leest van een bericht van Jeugd dat nog niet is aangenomen (migratie 0052); een view. */
+export interface JeugdberichtTeVerzendenView {
+  id: ColumnType<string, never, never>;
+  toewijzing: ColumnType<string, never, never>;
+  gemaakt_op: ColumnType<Date, never, never>;
+  aanvraag: ColumnType<string, never, never>;
+  toegewezen_op: ColumnType<Date, never, never>;
+  ouder: ColumnType<string, never, never>;
+  bsn_ouder: ColumnType<string, never, never>;
+  jeugdige: ColumnType<string, never, never>;
+  bsn_jeugdige: ColumnType<string, never, never>;
+  geboortedatum: ColumnType<string, never, never>;
+  geblokkeerd: ColumnType<boolean, never, never>;
+  /** Wanneer het gezag voor een verzending het laatst is getoetst. */
+  getoetst_op: ColumnType<Date | null, never, never>;
+  getoetste_uitkomst: ColumnType<string | null, never, never>;
+}
+
 /** De consulent sloot een taak af (ADR-0029). */
 export interface JeugdtaakafsluitingTabel {
   aanvraag: string;
   taak: string;
+  /** Bij de taak `toewijzing`: welke rij uit `jeugdtoewijzingstaak` dicht is (migratie 0052). */
+  toewijzingstaak: string | null;
   tijdstip: ColumnType<Date, string, never>;
   actor: string;
 }

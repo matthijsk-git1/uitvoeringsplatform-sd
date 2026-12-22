@@ -8,6 +8,7 @@ const zaak = {
   leeftijd: 10,
   toetsen: [],
   bekendgemaakt: false,
+  toewijzing: null,
   afgesloten: [],
 } as const;
 const toets = (

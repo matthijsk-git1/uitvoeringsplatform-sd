@@ -5,7 +5,7 @@ import { TESTBSN_A } from '../../testhulp/bsn.testhulp.js';
 import { MeldingBezet } from '../../bezet/melding-bezet.js';
 import { MeldingNietGevonden } from '../../wmo-melding/application/melding-inzien.js';
 import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
-import type { Toewijzingsbericht } from '../domain/toewijzingsbericht.js';
+import type { Toewijzingsbericht } from '../../berichtenverkeer/domain/toewijzingsbericht.js';
 import { OngeldigBericht } from '../../berichtenverkeer/application/berichtenformaat.js';
 import type { Berichtenformaat } from './berichtenformaat.js';
 import { BeschikkingGeweigerd } from './dossier.js';

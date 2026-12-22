@@ -269,7 +269,9 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   taak `retourbericht` bij de melding, hoogstens één per bericht (migratie 0034). Is een bericht na die termijn, gerekend
   vanaf zijn dagtekening, nog door geen keten aangenomen (alleen transportfouten), dan een taak met de aanleiding
   `niet verzonden` (migratie 0042); opnieuw versturen kan vanuit die taak niet (409), afhandelen met een reden wel. Leest de XSD's bij de start (eerst
-  `bash scripts/ci/iwmo-xsd.sh`). Stopt netjes bij SIGTERM; optioneel `KETENVERZENDER_HARTSLAG` met de probe
+  `bash scripts/ci/iwmo-xsd.sh` en `bash scripts/ci/ijw-xsd.sh`). Verzendt ook de toewijzingen van Jeugd (JW301, R-044 en R-045 van
+  jeugd, ADR-0044; eigen wachtrij, migratie 0052, doel `jeugdhulp laten leveren`): vlak voor elke poging toetst ze het gezag opnieuw,
+  dus ze start niet zonder `GEZAGSBRON=nagebootst`; mag het niet, dan blijft het bericht liggen met een taak die de reden noemt. Stopt netjes bij SIGTERM; optioneel `KETENVERZENDER_HARTSLAG` met de probe
   `dist/ketenverzender/probe.js`. In het cluster een eigen Deployment met het image van de API, alleen naar postgres
   (ADR-0038, aanvulling C7)
 - `pnpm --filter @uitvoeringsplatform/api vernietig <gemeente> [--voer-uit] [--zaak=<nummer> ...]`: het beheercommando
@@ -382,7 +384,7 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   uitgaande wachtrij, getoetst tegen de XSD, met de cliënt uit de gesimuleerde BRP, en schrijft de auditregel
   `toewijzen` met het doel `levering door aanbieder`; met "niet via het berichtenverkeer" een toewijzing zonder
   bericht; 422 `cliënt zonder BSN`, `cliënt niet in de BRP` of `gemeente niet ingesteld`. De API leest de XSD's bij de
-  start: zonder `bash scripts/ci/iwmo-xsd.sh` start ze niet (`pnpm lokaal` en `pnpm controle:omgeving` roepen het aan). Na
+  start: zonder `bash scripts/ci/iwmo-xsd.sh` en `bash scripts/ci/ijw-xsd.sh` start ze niet (`pnpm lokaal` en `pnpm controle:omgeving` roepen ze aan). Na
   `POST /portaal/meldingen` verdeelt de systeemactor met de verdeelregel van het team (R-009). Portaal (rol `inwoner`, BSN uit
   de claim `bsn` van de gesimuleerde DigiD, ADR-0025): `GET /portaal/mijn-gegevens` (eigen gegevens uit
   de gesimuleerde BRP, zonder BSN, met een auditregel; 404 als de BRP het BSN niet kent),
@@ -434,7 +436,11 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   migraties 0049 tot en met 0051): `POST .../woonplaats` (`uitkomst`, `grond`), `GET` en `PUT .../besluit` (met `versie`), `POST .../besluit/aanbieden`
   (422 met `ontbreekt` of met `reden` zonder woonplaats in deze gemeente, 409 als het concept veranderde) en `POST .../taken/afhandelen`, voor de
   consulent van de aanvraag; `GET /jeugd/besluiten`, `GET /jeugd/besluiten/:id` en `POST /jeugd/besluiten/:id/vaststellen` (met `versie` en `beoordelingsversie`; rol `jeugdbesluitvormer`; nooit wie
-  voorbereidde; het gezag opnieuw getoetst; in één transactie het besluit en het bericht voor de aanvrager). `GET /portaal/berichten` geeft de berichten
+  voorbereidde; het gezag opnieuw getoetst; in één transactie het besluit, het bericht voor de aanvrager en de toewijzing met één JW301).
+  Aanbieden weigert (422 met `ontbreekt`) als er nu geen geldige JW301 te maken is; het concept heeft daarvoor optioneel `telefoonOuder` en
+  `redenNietViaBerichtenverkeer` (dan geen bericht, wel een taak). `POST /jeugd/aanvragen/:id/toewijzing/opnieuw-versturen` (`telefoon`, mag
+  leeg; de consulent van de aanvraag, vanuit een open taak: een nieuw bericht met hetzelfde toewijzingsnummer; 409 `niets te versturen` of
+  `bericht nog niet verzonden`, 422; R-045 van jeugd). `GET /portaal/berichten` geeft de berichten
   van beide domeinen, elk met `domein`; een bericht van Jeugd opent alleen wie nu bevoegd is. Gezag dat volgens de bron in onderzoek is, telt als niet
   bevoegd (R-039 van jeugd). Testinwoners `kees`, `marieke`, `karolien` (heeft als enige het gezag over haar kind Kyona) en
   `karel` (de andere ouder, zonder gezag), `edwina` en `ewald` (samen het gezag over Esmee) (Vlietdorp) en
@@ -448,6 +454,9 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   de XSD's falen ze met deze aanwijzing), voor de API zelf (ze leest ze bij de start) en voor het image van de API; `pnpm controle` en `scripts/ci/images.sh` roepen
   het aan. Ligt de zip er al met de juiste checksum, dan haalt het niets op. Vereist curl en unzip (getest in
   `scripts/ci/test-iwmo-xsd.sh`, in `pnpm controle`)
+- `bash scripts/ci/ijw-xsd.sh`: hetzelfde voor iJw 3.2 (B-062, ADR-0044): `basisschema.xsd`, `JW301.xsd` en `JW302.xsd` van
+  repository.istandaarden.nl op een vaste tag, elk op checksum, in `apps/api/ijw-xsd/` (in `.gitignore`). Nodig voor de unittests van
+  `apps/api/src/jeugd/adapters/ijw/`, de API, de ketenverzender en het image. Vereist curl (getest in `scripts/ci/test-ijw-xsd.sh`)
 - `bash scripts/ci/sast.sh`: SAST met Semgrep CE (ADR-0017, CI-job `sast`); faalt op ernst
   ERROR, HIGH of CRITICAL; eigen regels in `scripts/ci/semgrep/regels/`; vereist Docker en jq
 - `bash scripts/ci/images.sh`: bouwt de images van API, BFF, werkplek en portaal uit

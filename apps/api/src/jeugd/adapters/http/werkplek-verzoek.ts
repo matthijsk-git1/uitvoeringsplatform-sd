@@ -6,7 +6,7 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { z } from 'zod';
-import { JeugdbesluitOnvolledig } from '../../application/besluit-voorbereiden.js';
+import { JeugdbesluitOnvolledig } from '../../application/besluitstukken.js';
 import { JeugdinvoerGeweigerd, JeugdstandPastNiet } from '../../application/eigen-aanvraag.js';
 import { GeenJeugdrol, JeugdaanvraagNietGevonden } from '../../application/jeugdmedewerker.js';
 import { JeugdtoewijzingVeranderd, ToewijzenGeweigerd } from '../../application/jeugdwerk-verdelen.js';

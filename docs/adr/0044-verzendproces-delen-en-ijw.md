@@ -102,8 +102,26 @@ opslag, het formaat, de toets vlak voor het verzenden, en wat er gebeurt bij afk
   het slot, wordt weggehaald.
 - [P] De XML-code en de toets tegen de XSD staan nog bij de Wmo. Ze verhuizen in J8, als iJw ze voor het eerst gebruikt.
 
+## Uitgewerkt in J8 (2026-12-22)
+
+- [F] De XML-code en de toets tegen de XSD staan nu in `apps/api/src/berichtenverkeer/adapters/istandaard/`, en de nagebootste keten in
+  `adapters/keten/`. Per domein blijft over wat de standaard zelf anders wil: `wmo-aanvraag/adapters/iwmo/` en `jeugd/adapters/ijw/`.
+- [F] Jeugd heeft eigen tabellen voor toewijzing, berichten, pogingen, retourberichten en taken, en twee eigen reeksen (migratie 0052).
+  Bij een herstel uit een back-up gaan die reeksen nooit terug, net als bij de Wmo (`scripts/ci/test-herstel-schema.sh`).
+- [F] `scripts/ci/ijw-xsd.sh` haalt de XSD's van iJw 3.2 op (B-062) en toetst elk bestand op zijn checksum.
+- [F] Eén proces verzendt voor beide domeinen, met één databaserol per gemeente. Van een gezin leest die rol alleen de view
+  `jeugdbericht_te_verzenden`: wie de ouder en het kind zijn, en alleen zolang het bericht nog niet is aangenomen.
+- [F] Het proces start niet zonder `GEZAGSBRON=nagebootst`, want het toetst het gezag vlak voor elke poging. De instelling bestond al; in
+  compose en het cluster hoeft er niets bij.
+- [F] De proef bij het aanbieden, het bericht bij het bekendmaken en het opnieuw versturen gebruiken dezelfde code
+  (`toewijzingsberichten.ts`).
+- [P] De proef weigert het aanbieden, het bekendmaken niet: is er intussen iets veranderd, dan staat het besluit en krijgt de consulent
+  een taak.
+- [P] De nagebootste keten kent geen dubbelen en keurt goed tenzij een aanwijzing iets anders zegt, zoals bij de Wmo.
+
 ## Open punten
 
 - [Q] Bij gezamenlijk gezag: één gezagsdrager als relatie of beide? Servicedesk iStandaarden.
+- [Q] Welk nummer hoort bij een relatie in de JW301? Nu `1`, geen BSN. Servicedesk iStandaarden.
 - [Q] Is B-024 art. 7.4.0 genoeg grondslag om gegevens van kind en ouder te verstrekken? Privacy officer (vraag 4 in het plan). Blokkeert
   echt berichtenverkeer, niet de nagebootste keten.

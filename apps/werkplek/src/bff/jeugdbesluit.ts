@@ -23,6 +23,7 @@ export const EENHEDEN = ['minuut', 'uur', 'etmaal', 'dagdeel', 'stuks (output)',
 export const FREQUENTIES = ['per dag', 'per week', 'per maand', 'totaal'] as const;
 /** De grens van de API, hier alleen voor de uitleg. */
 export const MOTIVERING_MAX = 10_000;
+export const REDEN_MAX = 500;
 
 const inhoud = {
   aanbieder: z.string().nullable(),
@@ -36,6 +37,8 @@ const inhoud = {
       frequentie: z.enum(FREQUENTIES).nullable(),
     })
     .strict(),
+  /** Niet null: na het besluit gaat er geen bericht naar de aanbieder (R-044). */
+  redenNietViaBerichtenverkeer: z.string().nullable(),
 };
 
 /** Wat het systeem invult; niemand verandert het in de werkplek. */
@@ -81,6 +84,8 @@ export const jeugdbesluitVoorbereidenSchema = z
     opgeslagenOp: z.string().nullable(),
     aanbieders: z.array(z.object({ id: z.string(), naam: z.string() }).strict()),
     ...inhoud,
+    /** Alleen voor het bericht aan de aanbieder; de besluitvormer ziet het niet. */
+    telefoonOuder: z.string().nullable(),
     vast: vastSchema,
     ontbreekt: z.array(z.string()),
     beoordelingOntbreekt: z.array(z.string()),
@@ -135,6 +140,9 @@ export interface Besluitinvoer {
   ingangsdatum: string;
   einddatum: string;
   omvang: { volume: number | null; eenheid: string; frequentie: string };
+  telefoonOuder: string;
+  /** Leeg: de toewijzing gaat als bericht naar de aanbieder. */
+  redenNietViaBerichtenverkeer: string;
 }
 
 const pad = (aanvraag: string) => `${jeugdaanvraagPad(aanvraag)}/besluit`;
@@ -153,7 +161,12 @@ export const slaBesluitOp = (
   versie: number,
   invoer: Besluitinvoer,
 ): Promise<Jeugdhandeling<JeugdbesluitVoorbereiden>> =>
-  stuurHandeling('PUT', pad(aanvraag), { versie, ...invoer }, jeugdbesluitVoorbereidenSchema);
+  stuurHandeling(
+    'PUT',
+    pad(aanvraag),
+    { versie, ...invoer, nietViaBerichtenverkeer: invoer.redenNietViaBerichtenverkeer.trim() !== '' },
+    jeugdbesluitVoorbereidenSchema,
+  );
 
 export const biedBesluitAan = (aanvraag: string, versie: number): Promise<Jeugdhandeling<JeugdbesluitVoorbereiden>> =>
   stuurHandeling('POST', `${pad(aanvraag)}/aanbieden`, { versie }, jeugdbesluitVoorbereidenSchema);

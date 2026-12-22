@@ -109,6 +109,7 @@ node scripts/ci/controleer-adr-status.mjs
 
 stap "XSD's van iWmo op checksum (ADR-0039)" "Een andere zip, een pagina zonder download of een zip zonder de XSD laat het script falen, en laat niets achter"
 bash scripts/ci/test-iwmo-xsd.sh
+bash scripts/ci/test-ijw-xsd.sh
 
 stap "Feestdagentabel op tijd aangevuld (#505)" "De tabel dekt nog minstens acht weken, en er is geen jaar uit gehaald"
 node scripts/ci/controleer-feestdagentabel.mjs
@@ -127,6 +128,7 @@ pnpm typecheck
 
 stap "XSD's van iWmo ophalen (ADR-0039)" "De XSD's van iWmo 3.2 staan niet in de repository; de zip komt van istandaarden.nl en past op de checksum van B-056"
 bash scripts/ci/iwmo-xsd.sh
+bash scripts/ci/ijw-xsd.sh
 
 # Per pakket, zodat elke tabel van Vitest in de samenvatting een kop heeft.
 pakketten=$(pnpm m ls --json --depth -1 | node -e '

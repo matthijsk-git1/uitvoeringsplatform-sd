@@ -173,7 +173,7 @@ Code verwijst naar het regel-ID.
       (R-015), `persoonlijk plan indienen` (R-020), `aanvraag doen` (R-025), en van Jeugd `jeugdhulp aanvragen` en
       `jeugd zaak volgen` (R-037 en R-039 van jeugd; ADR-0042, optie 3A)
     - beheerder: `toegang inrichten` (R-023)
-    - systeemactor: `persoon koppelen`, `werk verdelen` (R-009), `kennisgeving sturen` (R-021) en `levering door aanbieder` (R-031 van wmo-aanvraag; ADR-0038, optie 1A)
+    - systeemactor: `persoon koppelen`, `werk verdelen` (R-009), `kennisgeving sturen` (R-021) en `levering door aanbieder` (R-031 van wmo-aanvraag; ADR-0038, optie 1A), en van Jeugd `jeugdhulp laten leveren` (R-044 van jeugd; ADR-0044)
     - beheerrol: `toegang inrichten`, `gegevens veiligstellen` en `bewaartermijn bewaken` (vernietigen als beheercommando, R-036 van archief; ADR-0041, optie 6A)
 
     De teamleider koppelt niet. De toetser en de besluitvormer zijn rollen per gemeente, los van het team; ze hebben

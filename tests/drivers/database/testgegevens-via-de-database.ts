@@ -436,6 +436,29 @@ export async function zetJeugdaanvraagKlaarAlsTestgegeven(
   return aanvraag;
 }
 
+/**
+ * Het aangeboden besluit van zo'n aanvraag is bekendgemaakt, met een toewijzing waar nog geen bericht bij is omdat het
+ * contactgegeven van de ouder beoordeeld moet worden (R-043 en R-044 van jeugd). Als testgegeven voor de toegankelijkheidscheck:
+ * vaststellen via de API vraagt een ouder en een kind die de gezagsbron kent. Geen auditregel, net als de andere testgegevens.
+ */
+export async function maakJeugdbesluitBekendAlsTestgegeven(aanvraag: string, gemeente: string): Promise<void> {
+  const toewijzing = randomUUID();
+  const tijdstip = '2026-11-30T10:00:00.000Z';
+  await alsBeheerder(gemeentecode(gemeente))
+    .transaction()
+    .execute(async (trx) => {
+      await sql`insert into jeugdbesluit (aanvraag, concept, inhoud, dagtekening, bekendgemaakt_op, vastgesteld_door)
+        select aanvraag, max(concept), '{}', '2026-11-30', ${tijdstip}, 'u-testgegeven'
+        from jeugdaanbieding where aanvraag = ${aanvraag} group by aanvraag`.execute(trx);
+      await sql`insert into jeugdaanbiedertoewijzing (id, aanvraag, toewijzingsnummer, aanbieder, categorie, code, toegewezen_op,
+          ingangsdatum, einddatum, omvang_volume, omvang_eenheid, omvang_frequentie)
+        values (${toewijzing}, ${aanvraag}, nextval('jeugdtoewijzingsnummer_reeks'), 'aanbieder-vlietdorp', '45', 'VJ45',
+          ${tijdstip}, '2027-02-01', '2027-07-31', 2, 'uur', 'per week')`.execute(trx);
+      await sql`insert into jeugdtoewijzingstaak (toewijzing, reden, tijdstip)
+        values (${toewijzing}, 'contactgegeven beoordelen', ${tijdstip})`.execute(trx);
+    });
+}
+
 /** Wat `zetGedeeldVerslagKlaar` erbij zet: alleen het verslag, een open correctieverzoek, of een verwerkt verzoek. */
 type Correctie = { tekst: string; verwerkt: boolean } | undefined;
 

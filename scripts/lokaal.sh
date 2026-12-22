@@ -76,6 +76,7 @@ pnpm --silent --filter @uitvoeringsplatform/api migreer
 # De API leest ze bij de start (ADR-0039); ze staan niet in de repository. Ligt de zip er al, dan haalt het niets op.
 stap "XSD's van iWmo 3.2 (istandaarden.nl, op checksum)"
 bash scripts/ci/iwmo-xsd.sh
+bash scripts/ci/ijw-xsd.sh
 
 stap "Keycloak: secrets van de clients werkplek en portaal en wachtwoorden van de testgebruikers"
 beheertoken=$(curl -sf -X POST "$KEYCLOAK_URL/realms/master/protocol/openid-connect/token" \

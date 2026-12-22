@@ -7,7 +7,7 @@ import { NAAMGENOTEN, type Testinwoner, TESTINWONERS } from '../../../personen/a
 import { kalenderdatum } from '../../../kalender/domain/kalenderdatum.js';
 import { OngeldigBericht } from '../../../berichtenverkeer/application/berichtenformaat.js';
 import { maakToewijzing, stelToewijzingsberichtOp } from '../../domain/toewijzing.js';
-import type { Toewijzingsbericht } from '../../domain/toewijzingsbericht.js';
+import type { Toewijzingsbericht } from '../../../berichtenverkeer/domain/toewijzingsbericht.js';
 import { IwmoBerichten } from './iwmo-berichten.js';
 import { BERICHT_MAX_BYTES, IwmoXsd, IwmoXsdOntbreekt } from './xsd.js';
 

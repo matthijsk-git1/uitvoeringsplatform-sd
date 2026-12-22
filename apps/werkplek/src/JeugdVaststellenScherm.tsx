@@ -178,6 +178,14 @@ function TerVaststelling({
           <dd>{omvangInWoorden(concept.omvang)}</dd>
           <dt>Motivering</dt>
           <dd className="uitvoeringsplatform-vrije-tekst">{concept.motivering ?? 'niet ingevuld'}</dd>
+          <dt>Toewijzing aan de aanbieder</dt>
+          {concept.redenNietViaBerichtenverkeer === null ? (
+            <dd>Na het vaststellen als bericht naar de aanbieder.</dd>
+          ) : (
+            <dd className="uitvoeringsplatform-vrije-tekst">
+              Zonder bericht. Reden van de consulent: {concept.redenNietViaBerichtenverkeer}
+            </dd>
+          )}
         </dl>
       </Kaart>
       <Kaart titel="Beoordeling">
@@ -212,8 +220,9 @@ function TerVaststelling({
               focusNa(KNOP);
             }}
           >
-            De ouder krijgt het besluit als bericht in het portaal, met de dag van vandaag als dagtekening. Dit kan niet
-            worden teruggedraaid.
+            De ouder krijgt het besluit als bericht in het portaal, met de dag van vandaag als dagtekening.{' '}
+            {concept.redenNietViaBerichtenverkeer === null && 'De toewijzing gaat daarna naar de aanbieder. '}
+            Dit kan niet worden teruggedraaid.
           </Bevestiging>
         ) : (
           <>

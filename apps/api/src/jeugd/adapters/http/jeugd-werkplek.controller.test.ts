@@ -25,6 +25,8 @@ import { Jeugdbesluiten } from '../../application/jeugdbesluiten.js';
 import { JeugddocumentenBehandelen } from '../../application/jeugddocumenten-consulent.js';
 import { JeugdwerkVerdelen } from '../../application/jeugdwerk-verdelen.js';
 import { JeugdzakenBehandelen } from '../../application/jeugdzaken-behandelen.js';
+import { toewijzingsberichtenInDeTest } from '../../application/geheugen-toewijzing.testhulp.js';
+import { ToewijzingOpnieuwVersturen } from '../../application/toewijzing-volgen.js';
 import { WoonplaatsVastleggen } from '../../application/woonplaats-vastleggen.js';
 import { JeugdbesluitController } from './jeugdbesluit.controller.js';
 import { JeugddocumentenController } from './jeugddocumenten.controller.js';
@@ -40,6 +42,7 @@ let opslag = new GeheugenJeugdwerk();
 const transacties: Pick<GeheugenJeugdwerk, 'binnen'> = { binnen: (gemeente, werk) => opslag.binnen(gemeente, werk) };
 
 const inhoud = new GeheugenInhoudsopslag();
+const berichten = toewijzingsberichtenInDeTest();
 
 @Module({
   controllers: [JeugdWerkplekController, JeugdbesluitController, JeugddocumentenController],
@@ -57,7 +60,11 @@ const inhoud = new GeheugenInhoudsopslag();
       ),
     },
     { provide: WoonplaatsVastleggen, useValue: new WoonplaatsVastleggen(transacties, () => NU) },
-    { provide: BesluitVoorbereiden, useValue: new BesluitVoorbereiden(transacties, () => NU) },
+    { provide: BesluitVoorbereiden, useValue: new BesluitVoorbereiden(transacties, berichten, () => NU) },
+    {
+      provide: ToewijzingOpnieuwVersturen,
+      useValue: new ToewijzingOpnieuwVersturen(transacties, berichten, () => NU),
+    },
     {
       provide: Jeugdbesluiten,
       useValue: new Jeugdbesluiten(
@@ -68,6 +75,7 @@ const inhoud = new GeheugenInhoudsopslag();
             legVast: async () => undefined,
           }),
         },
+        berichten,
         () => NU,
         () => 'bericht-1',
       ),
@@ -146,6 +154,7 @@ const OP_EEN_AANVRAAG: [string, string, unknown?][] = [
   ['PUT', '/besluit', { versie: 0 }],
   ['POST', '/besluit/aanbieden', { versie: 0 }],
   ['POST', '/taken/afhandelen', { taak: 'bevoegdheid veranderd' }],
+  ['POST', '/toewijzing/opnieuw-versturen', {}],
   ['GET', '/documenten'],
   ['POST', '/documenten', { soort: 'ander stuk', inhoud: PDF }],
   ['GET', '/documenten/JD-1'],
@@ -304,6 +313,27 @@ describe('de route van de medewerkers van Jeugd', () => {
       status: 409,
       body: { reden: 'al bekendgemaakt' },
     });
+    expect(await doe('GET', '')).toMatchObject({
+      body: { toewijzing: { toewijzingsnummer: 1, stand: 'klaargezet', magOpnieuwVersturen: false } },
+    });
+    const opnieuw = (body: unknown) => doe('POST', '/toewijzing/opnieuw-versturen', body);
+    expect(await opnieuw({ telefoon: '' })).toMatchObject({
+      status: 409,
+      body: { reden: 'bericht nog niet verzonden' },
+    });
+    const bericht = opslag.aanbieder.berichten[0]?.id ?? '';
+    opslag.aanbieder.voegTaakToe({
+      toewijzing: opslag.aanbieder.toewijzingen[0]?.id ?? '',
+      bericht,
+      reden: 'afgekeurd',
+      tijdstip: NU,
+    });
+    expect(await opnieuw({ telefoon: '112' })).toMatchObject({
+      status: 422,
+      body: { reden: 'geen Nederlands telefoonnummer' },
+    });
+    expect((await opnieuw({ telefoon: '', nummer: 3 })).status).toBe(400);
+    expect(await opnieuw({ telefoon: '' })).toMatchObject({ status: 200, body: { id: 'JA-1', stand: 'klaargezet' } });
     expect(await doe('POST', '/taken/afhandelen', { taak: 'iets' })).toMatchObject({
       status: 422,
       body: { reden: 'onbekende taak' },

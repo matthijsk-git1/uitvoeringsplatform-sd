@@ -4,9 +4,10 @@ import { JEUGDBERICHTSOORTEN } from '../jeugd/application/jeugdbericht.js';
 import { AF_TE_SLUITEN_TAKEN } from '../jeugd/domain/taken.js';
 import { WOONPLAATS_GRONDEN, WOONPLAATS_UITKOMSTEN } from '../jeugd/domain/woonplaats.js';
 import { UITKOMSTEN } from '../kennisgeving/domain/kennisgeving.js';
-import { beheerdatabase } from '../testhulp/jeugd.testhulp.js';
+import { beheerdatabase, maakJeugdLeeg, zetJeugdaanvraagKlaar } from '../testhulp/jeugd.testhulp.js';
 import * as m0049 from './migraties/0049-jeugdbesluit.js';
 import * as m0050 from './migraties/0050-jeugdkennisgeving.js';
+import * as m0052 from './migraties/0052-jeugdtoewijzing-aan-aanbieder.js';
 import type { Schema } from './schema.js';
 
 // Migraties 0049 en 0050 (R-037, R-043 en R-047 in docs/context/jeugd/regels.md; ADR-0031, aanvulling 2026-12-22): de rechten
@@ -56,35 +57,7 @@ const TABELLEN_0049 = [
 const TABELLEN_0050 = ['jeugdbericht_voor_kennisgeving', 'jeugdkennisgeving'];
 
 /** Een aanvraag met ouder en kind, alleen binnen de transactie. */
-async function aanvraag(trx: Transaction<Schema>): Promise<void> {
-  await trx.insertInto('team').values({ id: 'proef-0049', naam: 'Proef', domein: 'jeugd' }).execute();
-  await sql`insert into herkomst (id, soort) values ('h-0049', 'brp')`.execute(trx);
-  await sql`insert into persoon (id, voornamen, achternaam, geboortedatum, gegevens_herkomst) values
-    ('kind-0049', 'Kai', 'Synthetisch', '2019-05-01', 'h-0049'),
-    ('ouder-0049', 'Olga', 'Synthetisch', '1990-01-01', 'h-0049')`.execute(trx);
-  await trx
-    .insertInto('jeugdaanvraag')
-    .values({
-      id: 'JA-0049',
-      team: 'proef-0049',
-      weg: 'portaal',
-      ontvangen_op: '2027-02-08T09:15:00Z',
-      datum_van_ontvangst: '2027-02-08',
-      voorziening: 'jeugdhulp-ambulant',
-      hulpvraag: 'Synthetische hulpvraag',
-      instemming_portaal_op: null,
-    })
-    .execute();
-  for (const [rol, persoon] of [
-    ['jeugdige', 'kind-0049'],
-    ['aanvrager', 'ouder-0049'],
-  ] as const) {
-    await trx
-      .insertInto('jeugdbetrokkenheid')
-      .values({ aanvraag: 'JA-0049', rol, persoon, koppelgrond: 'bsn', koppelherkomst: 'h-0049' })
-      .execute();
-  }
-}
+const aanvraag = (trx: Transaction<Schema>) => zetJeugdaanvraagKlaar(trx, '0049');
 
 const bericht = (trx: Transaction<Schema>, anders: Record<string, unknown> = {}) =>
   trx
@@ -276,7 +249,9 @@ describe('migraties 0049 en 0050: het besluit, het bericht en de kennisgeving', 
           .insertInto('jeugdtaakafsluiting')
           .values({ aanvraag: 'JA-0049', taak: naam, tijdstip: TIJDSTIP, actor: 'u-proef' })
           .execute();
-      for (const naam of AF_TE_SLUITEN_TAKEN) expect(await fout(taak(naam)), naam).toBe('');
+      // `toewijzing` hoort bij een taakrij: `migratie-0052.integratie.test.ts`.
+      for (const naam of AF_TE_SLUITEN_TAKEN.filter((t) => t !== 'toewijzing'))
+        expect(await fout(taak(naam)), naam).toBe('');
       expect(await fout(taak('andere ouder'))).toMatch(/taak_geldig/);
       await bericht(trx);
       expect(await fout(() => bericht(trx, { id: 'JB-0049-2' }))).toMatch(/een_per_soort/);
@@ -297,9 +272,9 @@ describe('migraties 0049 en 0050: het besluit, het bericht en de kennisgeving', 
 
   it('up mag twee keer; down weigert zolang er iets is vastgelegd, en mag daarna twee keer', async () => {
     await inTerugdraaiendeTransactie(async (trx) => {
-      const leeg = sql`truncate jeugdkennisgeving, jeugdtaakafsluiting, jeugdbericht, jeugdbesluit, jeugdaanbieding,
-        jeugdbesluitconcept, jeugdwoonplaats`;
-      await leeg.execute(trx);
+      // Alles van na 0049 eerst weg: 0052 verwijst naar deze tabellen.
+      await maakJeugdLeeg(trx);
+      await m0052.down(trx);
       await aanvraag(trx);
       await voorkeur(trx);
       await m0049.up(trx);
@@ -307,7 +282,7 @@ describe('migraties 0049 en 0050: het besluit, het bericht en de kennisgeving', 
       await bericht(trx);
       await poging(trx, 'verstuurd', null);
       expect(await foutVan(trx, () => m0050.down(trx))).toContain('de tabel gaat niet weg');
-      await leeg.execute(trx);
+      await sql`truncate jeugdkennisgeving, jeugdbericht`.execute(trx);
       await m0050.down(trx);
       await m0050.down(trx);
       for (const leg of [bericht, woonplaats, concept]) {

@@ -11,9 +11,10 @@ import {
   toetsBesluitinvoer,
   type VasteTekst,
 } from '../domain/besluit.js';
-import { type AfTeSluitenTaak, AF_TE_SLUITEN_TAKEN } from '../domain/taken.js';
+import { openToewijzingstaak } from '../domain/aanbiedertoewijzing.js';
+import { afTeSluiten, type Jeugdtaak } from '../domain/taken.js';
 import { type RedenWoonplaats, woonplaatsHoudtTegen } from '../domain/woonplaats.js';
-import { JEUGDBESLUIT, leesBesluit, vasteTekstVan } from './besluitstukken.js';
+import { JEUGDBESLUIT, JeugdbesluitOnvolledig, leesBesluit, vasteTekstVan } from './besluitstukken.js';
 import {
   BEOORDELEN,
   eigenAanvraag,
@@ -25,10 +26,13 @@ import { auditregelVanMedewerker, JeugdaanvraagNietGevonden, type Jeugdmedewerke
 import type { Jeugdaanvraag } from './jeugdopslag.js';
 import type { Jeugdwerkopslag, Jeugdwerktransacties } from './jeugdwerkopslag.js';
 import { takenVan } from './jeugdzaken-behandelen.js';
+import type { Toewijzingsberichten } from './toewijzingsberichten.js';
 
 // R-043 Het besluit voorbereiden en aanbieden, door de jeugdconsulent met de zaak (docs/context/jeugd/regels.md). Elke keer
 // opslaan is een nieuwe versie. Aanbieden geldt voor precies die versie en voor de beoordeling van dat moment: verandert een
 // van beide, dan staat het concept weer bij de consulent. De inhoud staat nooit in de audit.
+// Aanbieden kan pas als er ook een geldig bericht voor de aanbieder te maken is (R-044): na het besluit is het te laat om te
+// merken dat er iets mist.
 
 /** Het besluit zoals de consulent het voorbereidt; versie 0 en lege delen als er nog niets is. */
 export interface BesluitVoorDeConsulent extends Besluitinhoud {
@@ -60,6 +64,8 @@ export const BESLUIT_VOORBEREIDEN_VELDEN = [
   'ingangsdatum',
   'einddatum',
   'omvang',
+  'redenNietViaBerichtenverkeer',
+  'telefoonOuder',
   'vast',
   'ontbreekt',
   'beoordelingOntbreekt',
@@ -89,17 +95,17 @@ async function voorDeConsulent(
   };
 }
 
-/** Aanbieden kan pas als het concept en de beoordeling volledig zijn: 422 met precies wat ontbreekt (V-J12). */
-export class JeugdbesluitOnvolledig extends JeugdinvoerGeweigerd {
-  constructor(readonly ontbreekt: readonly (Besluitdeel | NaamVanDeel)[]) {
-    super('onvolledig');
-    this.name = 'JeugdbesluitOnvolledig';
-  }
+/** Het ID van de open taak over de toewijzing: precies die gaat dicht, ook als er tegelijk een nieuwe bij komt. */
+async function openTaakBij(opslag: Jeugdwerkopslag, aanvraag: string): Promise<string | null> {
+  const vastgelegd = await opslag.aanbiedertoewijzing(aanvraag);
+  const afgesloten = (await opslag.taakafsluitingen(aanvraag)).flatMap((a) => a.toewijzingstaak ?? []);
+  return (vastgelegd && openToewijzingstaak(vastgelegd, afgesloten)?.id) ?? null;
 }
 
 export class BesluitVoorbereiden {
   constructor(
     private readonly transacties: Jeugdwerktransacties,
+    private readonly berichten: Pick<Toewijzingsberichten, 'proef'>,
     /** Het tijdstip van nu, ISO met tijdzone. */
     private readonly nu: () => string,
   ) {}
@@ -146,6 +152,13 @@ export class BesluitVoorbereiden {
           tijdstip: this.nu(),
           actor: consulent.id,
         });
+        // Een keuze met gevolgen voor de aanbieder: een eigen auditregel, zonder de reden (B-061 OP003).
+        const reden = toets.inhoud.redenNietViaBerichtenverkeer;
+        if (reden !== null && reden !== (stukken.laatste?.inhoud.redenNietViaBerichtenverkeer ?? null)) {
+          await opslag.schrijfAudit(
+            auditregelVanMedewerker(consulent, 'niet via het berichtenverkeer', id, BEOORDELEN, JEUGDBESLUIT),
+          );
+        }
         return { klaar: await voorDeConsulent(opslag, consulent.gemeente, aanvraag) };
       },
       JEUGDBESLUIT,
@@ -171,11 +184,14 @@ export class BesluitVoorbereiden {
         }
         const woonplaats = woonplaatsHoudtTegen((await opslag.laatsteWoonplaats(id))?.uitkomst);
         if (woonplaats !== null) return { weigering: new JeugdinvoerGeweigerd(woonplaats) };
+        const tijdstip = this.nu();
+        const gebreken = await this.berichten.proef(opslag, consulent.gemeente, aanvraag, laatste.inhoud, tijdstip);
+        if (gebreken.length > 0) return { weigering: new JeugdbesluitOnvolledig(gebreken) };
         await opslag.voegAanbiedingToe({
           aanvraag: id,
           concept: laatste.versie,
           beoordeling: beoordeling.versie,
-          tijdstip: this.nu(),
+          tijdstip,
           actor: consulent.id,
         });
         return { klaar: await voorDeConsulent(opslag, consulent.gemeente, aanvraag) };
@@ -189,16 +205,17 @@ export class BesluitVoorbereiden {
     consulent: Jeugdmedewerker,
     id: string,
     welke: string,
-  ): Promise<{ readonly id: string; readonly taak: AfTeSluitenTaak }> {
+  ): Promise<{ readonly id: string; readonly taak: string }> {
     return werkAanEigenAanvraag(this.transacties, consulent, id, 'taak afhandelen', async (opslag, aanvraag) => {
-      const taak = AF_TE_SLUITEN_TAKEN.find((t) => t === welke);
+      const taak = afTeSluiten(welke);
       if (taak === undefined) return { weigering: new JeugdinvoerGeweigerd('onbekende taak') };
       const tijdstip = this.nu();
-      if (!(await takenVan(opslag, aanvraag, tijdstip)).includes(taak)) {
+      if (!(await takenVan(opslag, aanvraag, tijdstip)).includes(welke as Jeugdtaak)) {
         return { weigering: new JeugdstandPastNiet('taak staat niet open') };
       }
-      await opslag.voegTaakafsluitingToe({ aanvraag: id, taak, tijdstip, actor: consulent.id });
-      return { klaar: { id, taak } };
+      const toewijzingstaak = taak === 'toewijzing' ? await openTaakBij(opslag, id) : null;
+      await opslag.voegTaakafsluitingToe({ aanvraag: id, taak, toewijzingstaak, tijdstip, actor: consulent.id });
+      return { klaar: { id, taak: welke } };
     });
   }
 }

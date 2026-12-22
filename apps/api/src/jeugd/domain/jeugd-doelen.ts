@@ -35,6 +35,13 @@ export const JEUGD_DOELEN = [
     grondslag: 'B-007, art. 3:41, 3:46 en 10:3; B-024, art. 2.3',
     omschrijving: 'De jeugdbesluitvormer stelt een aangeboden besluit vast en maakt het bekend.',
   },
+  {
+    code: 'jeugdhulp laten leveren',
+    domein: 'jeugd',
+    // [Q] Of dit genoeg is om gegevens aan de aanbieder te verstrekken: de privacy officer toetst (R-044).
+    grondslag: 'B-024, art. 7.4.0 lid 1 onder a en c; B-060, art. 6c.1',
+    omschrijving: 'De gemeente geeft de aanbieder wat hij nodig heeft om de toegekende jeugdhulp te leveren.',
+  },
 ] as const satisfies readonly Doelomschrijving[];
 
 type JeugdDoel = (typeof JEUGD_DOELEN)[number]['code'];
@@ -45,4 +52,5 @@ export const JEUGD_DOELEN_PER_ROL = {
   jeugdconsulent: ['jeugdhulp beoordelen'],
   jeugdteamleider: ['jeugd werk verdelen'],
   jeugdbesluitvormer: ['jeugdbesluit nemen'],
+  systeem: ['jeugdhulp laten leveren'],
 } as const satisfies Readonly<Record<string, readonly JeugdDoel[]>>;

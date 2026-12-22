@@ -94,6 +94,7 @@ export const DOEL_TEKST: Readonly<Record<Doel, string>> = {
   'jeugdhulp beoordelen': 'een aanvraag voor jeugdhulp beoordelen',
   'jeugd werk verdelen': 'een aanvraag voor jeugdhulp aan een consulent toewijzen, zonder de inhoud',
   'jeugdbesluit nemen': 'een besluit over jeugdhulp nemen',
+  'jeugdhulp laten leveren': 'de aanbieder laten weten welke jeugdhulp is toegekend',
   // De doelen van beheer (R-023, ADR-0035, BH7). Voorstel van spoor 9; Matthijs stelt de teksten vast (WZ9). De
   // regels van `toegang inrichten` gaan over teams en medewerkers en zijn niet naar een inwoner te herleiden.
   'toegang inrichten': 'vastleggen welke medewerkers in welk team werken',

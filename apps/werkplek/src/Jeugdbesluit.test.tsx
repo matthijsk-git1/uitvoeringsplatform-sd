@@ -10,7 +10,11 @@ import {
   leegJeugdbesluit,
 } from './voorbeelden/jeugdbesluit';
 import { jeugdbesluitBekendgemaakt } from './voorbeelden/jeugdbesluit-bekendgemaakt';
-import { terVaststelling, terVaststellingMetBezwaar } from './voorbeelden/jeugdbesluit-ter-vaststelling';
+import {
+  terVaststelling,
+  terVaststellingMetBezwaar,
+  terVaststellingZonderBericht,
+} from './voorbeelden/jeugdbesluit-ter-vaststelling';
 import { geenJeugdbesluiten, jeugdbesluiten } from './voorbeelden/jeugdbesluiten';
 import {
   jeugdzaak,
@@ -18,6 +22,10 @@ import {
   jeugdzaakInBehandeling,
   jeugdzaakMetWoonplaats,
   jeugdzaakNaHetBesluit,
+  jeugdzaakToewijzingAfgekeurd,
+  jeugdzaakToewijzingOpnieuw,
+  jeugdzaakToewijzingWacht,
+  jeugdzaakZonderBericht,
 } from './voorbeelden/jeugdzaak';
 
 // Het besluit op een aanvraag voor jeugdhulp (R-043 en R-047 van jeugd): de woonplaats, het concept, aanbieden, vaststellen en de
@@ -139,6 +147,107 @@ describe('de taken na het besluit (R-039, R-043)', () => {
   });
 });
 
+describe('de toewijzing aan de aanbieder (R-044, R-045)', () => {
+  const OPNIEUW = `POST ${PAD}/toewijzing/opnieuw-versturen`;
+  const OPENEN = 'Toewijzing opnieuw versturen';
+  const KLAARZETTEN = 'Nieuw bericht klaarzetten';
+  const zaak = () => open('/jeugd/aanvragen/JA-1');
+  const berichten = async () =>
+    within(await screen.findByRole('list', { name: 'Berichten naar de aanbieder' }))
+      .getAllByRole('listitem')
+      .map((regel) => regel.textContent);
+  beforeEach(() => bff.ingelogd(jeugdconsulent));
+
+  it('voor het besluit is er geen toewijzing te zien', async () => {
+    bff.routes[ZAAK] = ok(jeugdzaakInBehandeling);
+    zaak();
+    await screen.findByText('Hulpvraag');
+    expect(screen.queryByText('Toewijzing aan de aanbieder')).toBeNull();
+  });
+
+  it('geaccepteerd: dat staat er, en dat het systeem niet weet of de hulp is begonnen', async () => {
+    bff.routes[ZAAK] = ok(jeugdzaakNaHetBesluit);
+    zaak();
+    expect(await screen.findByText('De aanbieder heeft de toewijzing geaccepteerd.')).toBeTruthy();
+    expect(screen.getByText('Of de hulp is begonnen, weet dit systeem niet.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: OPENEN })).toBeNull();
+  });
+
+  it('afgekeurd: de taak zegt waarom; opnieuw versturen zet een nieuw bericht klaar met hetzelfde nummer', async () => {
+    bff.routes[ZAAK] = ok(jeugdzaakToewijzingAfgekeurd);
+    bff.routes[OPNIEUW] = () => {
+      bff.routes[ZAAK] = ok(jeugdzaakToewijzingOpnieuw);
+      return { status: 200, lichaam: { id: 'JA-1', stand: 'klaargezet' } };
+    };
+    zaak();
+    expect(await screen.findByText('Toewijzing afgekeurd.')).toBeTruthy();
+    expect(await berichten()).toEqual([
+      'Toewijzingsbericht van 22 februari 2027 om 11:00: afgekeurd door de aanbieder (retourcode 0001).',
+    ]);
+    await klik(OPENEN);
+    await klik(KLAARZETTEN);
+
+    expect(await screen.findByText(/^Er staat een nieuw bericht voor de aanbieder klaar/)).toBeTruthy();
+    expect(verstuurd(OPNIEUW).map((v) => v.body)).toEqual([{ telefoon: '' }]);
+    expect((await berichten())[0]).toBe(
+      'Opnieuw verstuurd van 23 februari 2027 om 10:30: staat klaar om te versturen.',
+    );
+    expect(screen.queryByRole('button', { name: OPENEN })).toBeNull();
+  });
+
+  it.each([
+    [422, 'geen Nederlands telefoonnummer', {}, /Kijk bij het veld wat er mis is\.$/],
+    [
+      422,
+      'onvolledig',
+      { ontbreekt: ['ouder niet in de BRP'] },
+      /^Er is geen nieuw bericht gemaakt\. De BRP kent de ouder/,
+    ],
+  ])('geweigerd (%i, %s): waarom, en het formulier blijft open', async (status, reden, extra, tekst) => {
+    bff.routes[ZAAK] = ok(jeugdzaakToewijzingAfgekeurd);
+    bff.routes[OPNIEUW] = geweigerd(status, reden, extra);
+    zaak();
+    await klik(OPENEN);
+    vul('Telefoonnummer van de ouder (optioneel)', ' 112 ');
+    await klik(KLAARZETTEN);
+
+    expect(await alarm()).toMatch(tekst);
+    expect(verstuurd(OPNIEUW)[0]?.body).toEqual({ telefoon: '112' });
+    expect(screen.getByRole('button', { name: KLAARZETTEN })).toBeTruthy();
+  });
+
+  it('intussen al opnieuw verstuurd (409): dat zegt het scherm, en het haalt de aanvraag opnieuw op', async () => {
+    bff.routes[ZAAK] = ok(jeugdzaakToewijzingAfgekeurd);
+    bff.routes[OPNIEUW] = geweigerd(409, 'bericht nog niet verzonden');
+    zaak();
+    await klik(OPENEN);
+    await klik(KLAARZETTEN);
+
+    expect(await screen.findByText(/Er staat al een bericht klaar\. Het systeem verstuurt het zelf\.$/)).toBeTruthy();
+    expect(verstuurd(ZAAK)).toHaveLength(2);
+  });
+
+  it('het gezag klopt niet meer: het bericht wacht, en opnieuw versturen kan niet', async () => {
+    bff.routes[ZAAK] = ok(jeugdzaakToewijzingWacht);
+    zaak();
+    expect(await screen.findByText('Toewijzing wacht op het gezag.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: OPENEN })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Taak afhandelen: Toewijzing wacht op het gezag' })).toBeTruthy();
+  });
+
+  it('zonder bericht: de reden staat er, en de consulent sluit de taak af als de aanbieder het weet', async () => {
+    const taak = 'toewijzing: niet via het berichtenverkeer';
+    bff.routes[ZAAK] = ok(jeugdzaakZonderBericht);
+    bff.routes[AFHANDELEN] = ok({ id: 'JA-1', taak });
+    zaak();
+    expect(await screen.findByText('Het adres moet geheim blijven. (synthetisch)')).toBeTruthy();
+    expect(screen.queryByRole('list', { name: 'Berichten naar de aanbieder' })).toBeNull();
+    await klik('Taak afhandelen: Aanbieder zelf laten weten');
+    expect(await screen.findByText('De taak "Aanbieder zelf laten weten" is afgehandeld.')).toBeTruthy();
+    expect(verstuurd(AFHANDELEN)[0]?.body).toEqual({ taak });
+  });
+});
+
 describe('het besluit voorbereiden (R-043)', () => {
   const besluit = () => open('/jeugd/aanvragen/JA-1/besluit');
   beforeEach(() => bff.ingelogd(jeugdconsulent));
@@ -176,9 +285,31 @@ describe('het besluit voorbereiden (R-043)', () => {
       einddatum: '',
       motivering: '',
       omvang: { volume: 2, eenheid: 'uur', frequentie: '' },
+      telefoonOuder: '',
+      nietViaBerichtenverkeer: false,
+      redenNietViaBerichtenverkeer: '',
     });
     expect(verstuurd(OPSLAAN)[0]?.headers.get('x-werkplek')).toBe('1');
     expect(screen.getByRole('button', { name: 'Aanbieden om vast te stellen' })).toBeTruthy();
+  });
+
+  it('geen bericht naar de aanbieder: de reden gaat mee, en een fout in het telefoonnummer staat bij het veld', async () => {
+    const TELEFOON = 'Telefoonnummer van de ouder voor de aanbieder (optioneel)';
+    bff.routes[BESLUIT] = ok(conceptJeugdbesluit);
+    bff.routes[OPSLAAN] = geweigerd(422, 'geen Nederlands telefoonnummer');
+    besluit();
+    await screen.findByRole('form', { name: 'Besluit' });
+    vul(TELEFOON, '112');
+    vul('Reden om geen bericht naar de aanbieder te sturen (optioneel)', 'Synthetische reden');
+    await klik('Concept opslaan');
+
+    expect(await screen.findByText(/^Vul een Nederlands telefoonnummer in/)).toBeTruthy();
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText(TELEFOON)));
+    expect(verstuurd(OPSLAAN)[0]?.body).toMatchObject({
+      telefoonOuder: '112',
+      nietViaBerichtenverkeer: true,
+      redenNietViaBerichtenverkeer: 'Synthetische reden',
+    });
   });
 
   it('een volume dat geen getal is, gaat niet naar de API', async () => {
@@ -243,6 +374,11 @@ describe('het besluit voorbereiden (R-043)', () => {
 
   it.each([
     ['onvolledig', { ontbreekt: ['betrokkenheid van het kind'] }, /Nog niet ingevuld: betrokkenheid van het kind\.$/],
+    [
+      'onvolledig',
+      { ontbreekt: ['contactgegeven van de ouder'] },
+      /aangeboden\. De ouder deelt volgens de BRP geen adres met het kind\. .* vul het in\.$/,
+    ],
     ['woonplaats in een andere gemeente', {}, /Het kind heeft zijn woonplaats in een andere gemeente\.$/],
   ])('aanbieden geweigerd (422, %s): waarom', async (reden, extra, tekst) => {
     bff.routes[BESLUIT] = ok(conceptJeugdbesluit);
@@ -327,6 +463,17 @@ describe('vaststellen en bekendmaken (R-043)', () => {
       beoordelingsversie: terVaststelling.beoordelingsversie,
     });
     expect(verstuurd(EEN)).toHaveLength(1);
+  });
+
+  it('zonder bericht aan de aanbieder: de besluitvormer leest de reden, en de vraag belooft geen bericht', async () => {
+    bff.routes[EEN] = ok(terVaststellingZonderBericht);
+    een();
+    expect(
+      await screen.findByText(/^Zonder bericht\. Reden van de consulent: Het adres moet geheim blijven/),
+    ).toBeTruthy();
+    await klik(VRAAG);
+    expect(screen.queryByText(/De toewijzing gaat daarna naar de aanbieder/)).toBeNull();
+    expect(screen.getByText(/Dit kan niet worden teruggedraaid\./)).toBeTruthy();
   });
 
   it('staat er iets in de weg, dan is er geen knop', async () => {

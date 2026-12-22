@@ -1,5 +1,5 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
 import { gebruikNepBff, ok } from './test/nep-bff';
 import { consulentC15 } from './voorbeelden/medewerker';
@@ -39,6 +39,39 @@ beforeEach(() => {
   bff.routes['GET /api/meldingen/M-6'] = ok(meldingMetAanvraag);
   bff.routes['GET /api/meldingen/M-10'] = ok(afgerondeMeldingMetBewaring);
   bff.routes['GET /api/ik'] = ok(consulentC15);
+});
+
+it('geeft op smalle schermen de hulpvraag en de links voorrang op het zaakverloop', async () => {
+  const media = Object.assign(new EventTarget(), { matches: false });
+  vi.stubGlobal('matchMedia', (query: string) => {
+    expect(query).toBe('(max-width: 62rem)');
+    return media;
+  });
+  await open('M-1');
+  function wissel(smal: boolean) {
+    act(() => {
+      media.matches = smal;
+      media.dispatchEvent(Object.assign(new Event('change'), { matches: smal }));
+    });
+  }
+  const koppen = () => screen.getAllByRole('heading', { level: 2 }).map((kop) => kop.textContent);
+  const documenten = () => screen.getByRole('link', { name: 'Documenten' });
+  const breed = ['Termijnen', 'Taken', 'Zaakverloop', 'Hulpvraag', 'Zaakonderdelen', 'Bewaren en vernietigen'];
+  expect(koppen()).toEqual(breed);
+  documenten().focus();
+  wissel(true);
+  expect(document.activeElement).toBe(documenten());
+  expect(koppen()).toEqual([
+    'Termijnen',
+    'Taken',
+    'Hulpvraag',
+    'Zaakonderdelen',
+    'Zaakverloop',
+    'Bewaren en vernietigen',
+  ]);
+  wissel(false);
+  expect(koppen()).toEqual(breed);
+  expect(document.activeElement).toBe(documenten());
 });
 
 describe('de aanvraag en het besluit (R-027, W6)', () => {

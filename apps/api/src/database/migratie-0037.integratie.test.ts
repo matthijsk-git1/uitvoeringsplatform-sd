@@ -99,6 +99,8 @@ describe('migratie 0037: de bewaarcategorieën van de gemeente', () => {
         bewaartermijn_jaren: 15,
         grondslag: 'Wmo 2015 art. 5.3.4',
         resultaat: 'verstrekt',
+        // Migratie 0053: elke categorie hoort bij een domein.
+        domein: 'wmo',
       });
     });
   });
@@ -124,7 +126,11 @@ describe('migratie 0037: de bewaarcategorieën van de gemeente', () => {
       await trx.updateTable('bewaarcategorie').set({ bewaartermijn_jaren: 20 }).where('nummer', '=', '8.1.1').execute();
       await m0037.up(trx);
       await m0037.up(trx);
-      const rijen = await trx.selectFrom('bewaarcategorie').select(['nummer', 'bewaartermijn_jaren']).execute();
+      const rijen = await trx
+        .selectFrom('bewaarcategorie')
+        .select(['nummer', 'bewaartermijn_jaren'])
+        .where('domein', '=', 'wmo')
+        .execute();
       expect(rijen).toEqual([{ nummer: '8.1.1', bewaartermijn_jaren: 20 }]);
       await m0037.down(trx);
       await m0037.down(trx);

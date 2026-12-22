@@ -2,13 +2,18 @@ import type { Toewijzingsreden } from './aanbiedertoewijzing.js';
 import type { AndereOuderUitkomst } from './andere-ouder.js';
 import { type Bevoegdheidsuitkomst, type Bronantwoord, LEEFTIJDSGRENS } from './bevoegdheid.js';
 
-// R-039, R-040, R-043 en R-044 De taken van de jeugdconsulent (docs/context/jeugd/regels.md). Een taak volgt uit wat er is
+// R-039, R-040, R-043, R-044 en R-046 De taken van de jeugdconsulent (docs/context/jeugd/regels.md). Een taak volgt uit wat er is
 // vastgelegd en staat nergens opgeslagen (ADR-0029): hoogstens één per soort, ze horen vanzelf bij wie de zaak nu heeft
-// (V-J11), en ze verdwijnen zodra er is gedaan wat nodig was. Twee taken vragen een oordeel dat het systeem niet kan zien;
-// die sluit de consulent zelf af, en alleen dat afsluiten is een rij.
+// (V-J11), en ze verdwijnen zodra er is gedaan wat nodig was. Sommige taken vragen een oordeel dat het systeem niet kan
+// zien; die sluit de consulent zelf af, en alleen dat afsluiten is een rij.
 
 /** Wat de consulent zelf afsluit. */
-export const AF_TE_SLUITEN_TAKEN = ['bevoegdheid veranderd', 'bekendmaking aan de andere ouder', 'toewijzing'] as const;
+export const AF_TE_SLUITEN_TAKEN = [
+  'bevoegdheid veranderd',
+  'bekendmaking aan de andere ouder',
+  'toewijzing',
+  'retourbericht na sluiten',
+] as const;
 export type AfTeSluitenTaak = (typeof AF_TE_SLUITEN_TAKEN)[number];
 
 /** Een taak over de toewijzing noemt meteen waarom, zodat de consulent niet hoeft te zoeken (R-044). */
@@ -32,6 +37,20 @@ export interface ToetsBijHandeling {
   readonly tijdstip: string;
 }
 
+interface Afsluiting {
+  readonly taak: AfTeSluitenTaak;
+  /** ISO-tijdstip. */
+  readonly tijdstip: string;
+}
+
+/** Wat na het afsluiten opnieuw gebeurt, is een nieuwe taak. */
+const isOpen = (
+  afgesloten: readonly Afsluiting[],
+  taak: Exclude<AfTeSluitenTaak, 'toewijzing'>,
+  sinds: string,
+): boolean => !afgesloten.some((a) => a.taak === taak && Date.parse(a.tijdstip) >= Date.parse(sinds));
+
+/** De taken van een open dossier; na het sluiten geldt `takenNaSluiten`. */
 export function openTaken(zaak: {
   /** Heeft volgens het laatste antwoord van de bron ook een andere ouder het gezag? */
   readonly andereOuderNodig: boolean;
@@ -43,8 +62,8 @@ export function openTaken(zaak: {
   readonly bekendgemaakt: boolean;
   /** Waarom de toewijzing nu iemand nodig heeft, of null (R-044, R-045). */
   readonly toewijzing: Toewijzingsreden | null;
-  /** Wat de consulent afsloot, met het ISO-tijdstip. */
-  readonly afgesloten: readonly { readonly taak: AfTeSluitenTaak; readonly tijdstip: string }[];
+  /** Wat de consulent afsloot. */
+  readonly afgesloten: readonly Afsluiting[];
 }): Jeugdtaak[] {
   const taken: Jeugdtaak[] = [];
   const { andereOuderNodig, laatsteUitkomst, leeftijd, toetsen } = zaak;
@@ -52,21 +71,33 @@ export function openTaken(zaak: {
     taken.push('andere ouder');
   }
   if (leeftijd !== null && leeftijd >= LEEFTIJDSGRENS) taken.push('kind twaalf geworden');
-  // Wat na het afsluiten opnieuw gebeurt, is een nieuwe taak.
-  const open = (taak: Exclude<AfTeSluitenTaak, 'toewijzing'>, sinds: string) =>
-    !zaak.afgesloten.some((a) => a.taak === taak && Date.parse(a.tijdstip) >= Date.parse(sinds));
   const laatste = toetsen.at(-1);
-  if (laatste?.uitkomst === 'niet bevoegd' && open('bevoegdheid veranderd', laatste.tijdstip)) {
+  if (laatste?.uitkomst === 'niet bevoegd' && isOpen(zaak.afgesloten, 'bevoegdheid veranderd', laatste.tijdstip)) {
     taken.push('bevoegdheid veranderd');
   }
   const besluit = toetsen.filter((t) => t.handeling === 'vaststellen').at(-1);
   if (
     zaak.bekendgemaakt &&
     besluit?.antwoord === 'gezamenlijk ouderlijk gezag' &&
-    open('bekendmaking aan de andere ouder', besluit.tijdstip)
+    isOpen(zaak.afgesloten, 'bekendmaking aan de andere ouder', besluit.tijdstip)
   ) {
     taken.push('bekendmaking aan de andere ouder');
   }
   if (zaak.toewijzing !== null) taken.push(`toewijzing: ${zaak.toewijzing}`);
   return taken;
+}
+
+/**
+ * R-046 Een gesloten dossier gaat niet vanzelf weer open. Komt er toch nog een antwoord van de aanbieder binnen, dan is dat één taak:
+ * iemand moet het lezen. Andere taken heeft een gesloten dossier niet.
+ */
+export function takenNaSluiten(
+  /** ISO-tijdstip. */
+  geslotenOp: string,
+  /** Wanneer elk antwoord van de aanbieder binnenkwam, als ISO-tijdstip. */
+  retouren: readonly string[],
+  afgesloten: readonly Afsluiting[],
+): Jeugdtaak[] {
+  const later = retouren.filter((op) => Date.parse(op) > Date.parse(geslotenOp));
+  return later.some((op) => isOpen(afgesloten, 'retourbericht na sluiten', op)) ? ['retourbericht na sluiten'] : [];
 }

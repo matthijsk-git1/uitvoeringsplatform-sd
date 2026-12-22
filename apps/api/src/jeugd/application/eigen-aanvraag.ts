@@ -48,6 +48,12 @@ export class JeugdstandPastNiet extends Error {
 }
 
 /**
+ * [P] Aan een gesloten dossier verandert niets meer (R-046), behalve wat de ouder nog kan zien en een antwoord van de aanbieder dat te
+ * laat kwam.
+ */
+const OOK_NA_SLUITEN: readonly string[] = ['blokkeren', 'blokkade opheffen', 'taak afhandelen'];
+
+/**
  * De aanvraag als deze consulent er nu aan mag werken, of waarom niet. [P] Eerst bewust oppakken (R-041): zo staat vast wie
  * de zaak behandelt voordat er iets wordt vastgelegd.
  */
@@ -55,9 +61,16 @@ export async function teBehandelen(
   opslag: Pick<Jeugdwerkopslag, 'aanvraag'>,
   consulent: Jeugdmedewerker,
   id: string,
+  handeling: string,
 ): Promise<{ readonly aanvraag: EigenAanvraag } | { readonly weigering: Error }> {
   const aanvraag = await eigenAanvraag(opslag, consulent, id);
   if (aanvraag === undefined) return { weigering: new JeugdaanvraagNietGevonden() };
+  // Een gesloten dossier behandelt niemand meer: daar hoeft het oppakken niet voor.
+  if (aanvraag.geslotenOp !== null) {
+    return OOK_NA_SLUITEN.includes(handeling)
+      ? { aanvraag }
+      : { weigering: new JeugdstandPastNiet('dossier gesloten') };
+  }
   return aanvraag.toewijzing.opgepakt ? { aanvraag } : { weigering: new JeugdstandPastNiet('nog niet opgepakt') };
 }
 
@@ -84,7 +97,7 @@ export async function werkAanEigenAanvraag<T>(
     () =>
       transacties.binnen(consulent.gemeente, async (opslag): Promise<Werkuitkomst<T>> => {
         await opslag.vergrendelAanvraag(id);
-        const mag = await teBehandelen(opslag, consulent, id);
+        const mag = await teBehandelen(opslag, consulent, id, handeling);
         const gedaan: Werkuitkomst<T> = 'weigering' in mag ? mag : await werk(opslag, mag.aanvraag);
         await opslag.schrijfAudit({
           ...regel('klaar' in gedaan ? handeling : `${handeling} geweigerd`),

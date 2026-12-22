@@ -185,8 +185,8 @@ const bericht = (id: string, anders: Partial<BerichtMetVerloop> = {}): BerichtMe
 const OP = '2027-03-15T10:00:00.000Z';
 const LATER = '2027-03-15T10:05:00.000Z';
 const weg = { aangenomen: true, laatstePogingOp: LATER };
-const GOED = { uitkomst: 'goedgekeurd', codes: [] } as const;
-const FOUT = { uitkomst: 'afgekeurd', codes: ['0001'] } as const;
+const GOED = { uitkomst: 'goedgekeurd', codes: [], ontvangenOp: LATER } as const;
+const FOUT = { uitkomst: 'afgekeurd', codes: ['0001'], ontvangenOp: LATER } as const;
 const taak = (id: string, bij: string | null, reden: Toewijzingsreden): Toewijzingstaak => ({
   id,
   bericht: bij,

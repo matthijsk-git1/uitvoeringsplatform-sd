@@ -18,11 +18,16 @@ export interface HuidigeToewijzing {
   readonly opgepakt: boolean;
 }
 
-export const JEUGDSTANDEN = ['nog niet toegewezen', 'toegewezen', 'in behandeling'] as const;
+export const JEUGDSTANDEN = ['nog niet toegewezen', 'toegewezen', 'in behandeling', 'gesloten'] as const;
 
 export type Jeugdstand = (typeof JEUGDSTANDEN)[number];
 
-export function standVan(toewijzing: HuidigeToewijzing | null): Jeugdstand {
+export function standVan(
+  toewijzing: HuidigeToewijzing | null,
+  /** Wanneer het dossier is gesloten (R-046), of null. */
+  geslotenOp: string | null,
+): Jeugdstand {
+  if (geslotenOp !== null) return 'gesloten';
   if (toewijzing === null) return 'nog niet toegewezen';
   return toewijzing.opgepakt ? 'in behandeling' : 'toegewezen';
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { openTaken, type ToetsBijHandeling } from './taken.js';
+import { openTaken, type ToetsBijHandeling, takenNaSluiten } from './taken.js';
 
 // R-039 en R-040 De open taken van een aanvraag: afgeleid, nooit opgeslagen (ADR-0029).
 const zaak = {
@@ -69,5 +69,23 @@ describe('de open taken van een aanvraag', () => {
     expect(openTaken({ ...zaak, toetsen: alleen, bekendgemaakt: true })).toEqual([]);
     const afgesloten = [{ taak: 'bekendmaking aan de andere ouder', tijdstip: '2027-03-15T10:00:00.000Z' }] as const;
     expect(openTaken({ ...zaak, toetsen, bekendgemaakt: true, afgesloten })).toEqual([]);
+  });
+});
+
+describe('na het sluiten (R-046)', () => {
+  const GESLOTEN = '2027-03-22T10:00:00.000Z';
+  const LAAT = '2027-03-24T08:00:00.000Z';
+  const afgesloten = (tijdstip: string) => [{ taak: 'retourbericht na sluiten', tijdstip }] as const;
+
+  it('alleen een antwoord van de aanbieder dat later kwam, is een taak', () => {
+    expect(takenNaSluiten(GESLOTEN, [], [])).toEqual([]);
+    expect(takenNaSluiten(GESLOTEN, ['2027-03-16T08:00:00.000Z'], [])).toEqual([]);
+    expect(takenNaSluiten(GESLOTEN, ['2027-03-16T08:00:00.000Z', LAAT], [])).toEqual(['retourbericht na sluiten']);
+  });
+
+  it('is weg na het afsluiten, tot er weer een antwoord komt', () => {
+    expect(takenNaSluiten(GESLOTEN, [LAAT], afgesloten('2027-03-24T09:00:00.000Z'))).toEqual([]);
+    const nogEen = [LAAT, '2027-03-25T08:00:00.000Z'];
+    expect(takenNaSluiten(GESLOTEN, nogEen, afgesloten('2027-03-24T09:00:00.000Z'))).toHaveLength(1);
   });
 });

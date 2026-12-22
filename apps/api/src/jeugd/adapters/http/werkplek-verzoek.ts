@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { z } from 'zod';
 import { JeugdbesluitOnvolledig } from '../../application/besluitstukken.js';
+import { DossierNietTeSluiten } from '../../application/dossier-sluiten.js';
 import { JeugdinvoerGeweigerd, JeugdstandPastNiet } from '../../application/eigen-aanvraag.js';
 import { GeenJeugdrol, JeugdaanvraagNietGevonden } from '../../application/jeugdmedewerker.js';
 import { JeugdtoewijzingVeranderd, ToewijzenGeweigerd } from '../../application/jeugdwerk-verdelen.js';
@@ -36,6 +37,10 @@ const metReden = (fout: ConflictException | UnprocessableEntityException, reden:
 function alsHttpFout(fout: unknown): unknown {
   if (fout instanceof GeenJeugdrol) return new ForbiddenException();
   if (fout instanceof JeugdaanvraagNietGevonden) return new NotFoundException();
+  if (fout instanceof DossierNietTeSluiten) {
+    const antwoord = metReden(new ConflictException(fout.message), fout.reden);
+    return new ConflictException({ ...antwoord, openstaand: fout.openstaand });
+  }
   if (fout instanceof JeugdtoewijzingVeranderd || fout instanceof JeugdstandPastNiet) {
     return new ConflictException(metReden(new ConflictException(fout.message), fout.reden));
   }

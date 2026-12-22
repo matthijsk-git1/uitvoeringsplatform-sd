@@ -16,6 +16,7 @@ import { IjwXsd } from './adapters/ijw/xsd.js';
 import { HmacKindsleutels, leesKindsleutelGeheim } from './adapters/kindsleutel.js';
 import { Beoordelen } from './application/beoordelen.js';
 import { BesluitVoorbereiden } from './application/besluit-voorbereiden.js';
+import { DossierSluiten } from './application/dossier-sluiten.js';
 import { EigenJeugdaanvragen } from './application/eigen-jeugdaanvragen.js';
 import { GezagBehandelen } from './application/gezag-behandelen.js';
 import { Jeugdberichten } from './application/jeugdberichten.js';
@@ -66,6 +67,11 @@ import { WoonplaatsVastleggen } from './application/woonplaats-vastleggen.js';
     {
       provide: WoonplaatsVastleggen,
       useFactory: (opslag: JeugdwerkOpslag) => new WoonplaatsVastleggen(opslag, () => nuAlsTijdstip()),
+      inject: [JeugdwerkOpslag],
+    },
+    {
+      provide: DossierSluiten,
+      useFactory: (opslag: JeugdwerkOpslag) => new DossierSluiten(opslag, () => nuAlsTijdstip()),
       inject: [JeugdwerkOpslag],
     },
     {

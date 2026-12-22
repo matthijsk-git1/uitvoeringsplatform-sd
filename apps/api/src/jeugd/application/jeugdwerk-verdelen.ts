@@ -11,7 +11,9 @@ import {
   JeugdaanvraagNietGevonden,
   type Jeugdmedewerker,
 } from './jeugdmedewerker.js';
-import type { Jeugdwerktransacties } from './jeugdwerkopslag.js';
+import { JeugdstandPastNiet } from './eigen-aanvraag.js';
+import { isAfgedaan } from './jeugddossier.js';
+import type { JeugdaanvraagMetToewijzing, Jeugdwerktransacties } from './jeugdwerkopslag.js';
 
 // R-041 Verdelen (docs/context/jeugd/regels.md): de jeugdteamleider ziet van de aanvragen van het eigen team vaste velden
 // zonder de inhoud, en wijst toe. In één transactie met een lock op het team en op de aanvraag.
@@ -96,7 +98,10 @@ export class JeugdwerkVerdelen {
       const teams = [...(await opslag.teamsGeleidDoor(teamleider.id))].sort(opNaamDanId);
       const ids = teams.map((t) => t.id);
       const consulenten = [...(await opslag.consulentenVan(ids))].sort(opNaamDanId);
-      const aanvragen = await opslag.aanvragenInTeams(ids);
+      const aanvragen: JeugdaanvraagMetToewijzing[] = [];
+      for (const aanvraag of await opslag.aanvragenInTeams(ids)) {
+        if (!(await isAfgedaan(opslag, aanvraag))) aanvragen.push(aanvraag);
+      }
       const bekendgemaakt = new Set<string>();
       for (const { id } of aanvragen) {
         if ((await opslag.besluitstukken(id)).bekendmaking !== undefined) bekendgemaakt.add(id);
@@ -111,7 +116,7 @@ export class JeugdwerkVerdelen {
             id: a.id,
             datumVanOntvangst: a.datumVanOntvangst,
             beslissing: beslissingVoor(a.datumVanOntvangst),
-            stand: standVan(a.toewijzing),
+            stand: standVan(a.toewijzing, a.geslotenOp),
             bekendgemaakt: bekendgemaakt.has(a.id),
             consulent: a.toewijzing?.consulent ?? null,
           }))
@@ -144,7 +149,10 @@ export class JeugdwerkVerdelen {
           await opslag.vergrendelTeam(team);
           await opslag.vergrendelAanvraag(id);
           if (!(await opslag.teamsGeleidDoor(teamleider.id)).some((t) => t.id === team)) return nietGevonden();
-          const huidig = (await opslag.aanvraag(id))?.toewijzing ?? null;
+          const aanvraag = await opslag.aanvraag(id);
+          if (aanvraag === undefined) return nietGevonden();
+          if (await isAfgedaan(opslag, aanvraag)) return weiger(new JeugdstandPastNiet('dossier gesloten'));
+          const huidig = aanvraag.toewijzing;
           if ((huidig?.consulent ?? null) !== verzoek.van) return weiger(new JeugdtoewijzingVeranderd());
           const toets = toetsToewijzing(huidig?.consulent ?? null, verzoek);
           if (!toets.geldig) return weiger(new ToewijzenGeweigerd(toets.fout));

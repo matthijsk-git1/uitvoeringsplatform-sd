@@ -3,9 +3,9 @@ import type { Schema } from '../../../database/schema.js';
 
 /**
  * Het open werk van een jeugdconsulent in een Jeugdteam (R-023, BH8; ADR-0042, optie 4A): de aanvragen van het team die nu aan
- * hem zijn toegewezen. Een aanvraag blijft open tot het dossier sluit (R-046, stap J9). Voor het beheer, als
+ * hem zijn toegewezen. Een aanvraag blijft open tot het dossier sluit (R-046). Voor het beheer, als
  * teambeheer_<gemeente>: die rol leest van een aanvraag alleen het nummer en het team, en van een toewijzing ook de consulent
- * (migratie 0046).
+ * (migratie 0046); van een sluiting alleen welke aanvraag (migratie 0053).
  */
 export async function jeugdOpenWerk(trx: Transaction<Schema>, team: string, medewerker: string): Promise<number> {
   const rij = await trx
@@ -14,6 +14,7 @@ export async function jeugdOpenWerk(trx: Transaction<Schema>, team: string, mede
     .select((eb) => eb.fn.countAll<string>().as('aantal'))
     .where('a.team', '=', team)
     .where('t.consulent', '=', medewerker)
+    .where('a.id', 'not in', (eb) => eb.selectFrom('jeugdsluiting').select('aanvraag'))
     .where((eb) =>
       eb.not(
         eb.exists(

@@ -8,7 +8,8 @@ describe('R-041 de stand van een aanvraag volgt uit de laatste toewijzing', () =
     ['toegewezen en niet opgepakt', { nummer: 1, consulent: 'u-jasmijn', opgepakt: false }, 'toegewezen'],
     ['opgepakt', { nummer: 2, consulent: 'u-jelle', opgepakt: true }, 'in behandeling'],
   ] as const)('%s', (_omschrijving, toewijzing, stand) => {
-    expect(standVan(toewijzing)).toBe(stand);
+    expect(standVan(toewijzing, null)).toBe(stand);
+    expect(standVan(toewijzing, '2027-03-22T10:00:00.000Z')).toBe('gesloten');
   });
 });
 

@@ -16,7 +16,8 @@ import { type RedenWoonplaats, type Woonplaats, woonplaatsHoudtTegen } from '../
 import { JEUGDVOORZIENINGEN } from '../domain/voorziening.js';
 import { type Beslissing, beslissingVoor } from './beslissing.js';
 import { leesBesluit } from './besluitstukken.js';
-import { BEOORDELEN, eigenAanvraag } from './eigen-aanvraag.js';
+import { BEOORDELEN, eigenAanvraag, JeugdstandPastNiet } from './eigen-aanvraag.js';
+import { type DossierVoorDeConsulent, dossierVan, isAfgedaan, takenVanGesloten } from './jeugddossier.js';
 import {
   auditregelVanMedewerker,
   GeenJeugdrol,
@@ -79,6 +80,8 @@ export interface JeugdzaakVoorDeConsulent extends JeugdwerkRegel {
   };
   /** De toewijzing aan de aanbieder (R-044, R-045), of null zolang er geen besluit is. */
   readonly toewijzing: ToewijzingVoorDeConsulent | null;
+  /** Of het dossier dicht kan of is, en hoe lang het dan bewaard blijft (R-046). */
+  readonly dossier: DossierVoorDeConsulent;
 }
 
 /** Vaste velden, ook genest (ADR-0024 P6): een test bewaakt dat er geen veld bij komt. Nooit een BSN. */
@@ -101,6 +104,7 @@ export const JEUGDZAAK_VELDEN = [
   'blokkade',
   'woonplaats',
   'toewijzing',
+  'dossier',
 ] as const satisfies readonly (keyof JeugdzaakVoorDeConsulent)[];
 
 export type Zaakdeel = Omit<JeugdzaakVoorDeConsulent, 'hulpvraag'>;
@@ -119,25 +123,36 @@ export async function zaakdeelVan(
   const uitkomsten = [...(await opslag.uitkomstenAndereOuder(aanvraag.id))].sort((a, b) => b.nummer - a.nummer);
   const laatsteUitkomst = uitkomsten[0]?.uitkomst;
   const woonplaats = await opslag.laatsteWoonplaats(aanvraag.id);
-  const besluit = (await leesBesluit(opslag, aanvraag.id)).stand;
+  const { stand: besluit, stukken } = await leesBesluit(opslag, aanvraag.id);
   const afgesloten = await opslag.taakafsluitingen(aanvraag.id);
-  const naarAanbieder = toewijzingVoorDeConsulent(await opslag.aanbiedertoewijzing(aanvraag.id), afgesloten);
+  const vastgelegd = await opslag.aanbiedertoewijzing(aanvraag.id);
+  const naarAanbieder = toewijzingVoorDeConsulent(vastgelegd, afgesloten);
+  const { geslotenOp } = aanvraag;
+  const taken =
+    geslotenOp !== null
+      ? takenVanGesloten(geslotenOp, vastgelegd, afgesloten)
+      : openTaken({
+          andereOuderNodig: nodig,
+          laatsteUitkomst,
+          leeftijd,
+          bekendgemaakt: besluit === 'bekendgemaakt',
+          toetsen: await opslag.toetsenBijHandelingen(aanvraag.id),
+          toewijzing: naarAanbieder.reden,
+          afgesloten,
+        });
+  const toewijzing = naarAanbieder.toewijzing && {
+    ...naarAanbieder.toewijzing,
+    // Een gesloten dossier stuurt niets meer.
+    magOpnieuwVersturen: geslotenOp === null && naarAanbieder.toewijzing.magOpnieuwVersturen,
+  };
   return {
     id: aanvraag.id,
     datumVanOntvangst: aanvraag.datumVanOntvangst,
     voorziening: JEUGDVOORZIENINGEN.find((v) => v.id === aanvraag.voorziening)?.naam ?? aanvraag.voorziening,
     beslissing: beslissingVoor(aanvraag.datumVanOntvangst),
-    stand: standVan(aanvraag.toewijzing),
+    stand: standVan(aanvraag.toewijzing, geslotenOp),
     besluit,
-    taken: openTaken({
-      andereOuderNodig: nodig,
-      laatsteUitkomst,
-      leeftijd,
-      bekendgemaakt: besluit === 'bekendgemaakt',
-      toetsen: await opslag.toetsenBijHandelingen(aanvraag.id),
-      toewijzing: naarAanbieder.reden,
-      afgesloten,
-    }),
+    taken,
     kind: { naam: naam(kind), leeftijd },
     aanvrager: { naam: naam(ouder) },
     gezag,
@@ -158,7 +173,13 @@ export async function zaakdeelVan(
         ? { uitkomst: woonplaats.uitkomst, grond: woonplaats.grond, vastgelegdOp: woonplaats.tijdstip }
         : null,
     },
-    toewijzing: naarAanbieder.toewijzing,
+    toewijzing,
+    dossier: await dossierVan(
+      opslag,
+      aanvraag,
+      { bekendmaking: stukken.bekendmaking, toewijzing: toewijzing?.stand ?? null, taken },
+      vandaag,
+    ),
   };
 }
 
@@ -194,13 +215,17 @@ export class JeugdzakenBehandelen {
     private readonly nu: () => string,
   ) {}
 
-  /** De eigen aanvragen, wat het eerst besloten moet zijn bovenaan; een auditregel per aanvraag. */
+  /**
+   * De eigen aanvragen, wat het eerst besloten moet zijn bovenaan; een auditregel per aanvraag. Een gesloten dossier staat er alleen
+   * bij zolang er een antwoord van de aanbieder te lezen is.
+   */
   async werkvoorraad(consulent: Jeugdmedewerker): Promise<JeugdwerkRegel[]> {
     if (!heeftDoel(consulent, 'jeugdconsulent', DOEL)) throw new GeenJeugdrol();
     return this.transacties.binnen(consulent.gemeente, async (opslag) => {
       const vandaag = this.#vandaag();
       const regels: JeugdwerkRegel[] = [];
       for (const aanvraag of await opslag.aanvragenBij(consulent.id)) {
+        if (await isAfgedaan(opslag, aanvraag)) continue;
         regels.push(alsRegel(await zaakdeelVan(opslag, aanvraag, vandaag)));
       }
       regels.sort(opVolgorde);
@@ -227,24 +252,27 @@ export class JeugdzakenBehandelen {
   /** Bewust oppakken. Nog een keer verandert niets en geeft geen auditregel, zoals bij de Wmo (R-004, S4). */
   async pakOp(consulent: Jeugdmedewerker, id: string): Promise<{ readonly id: string; readonly stand: Jeugdstand }> {
     const regel = (handeling: string) => auditregelVanMedewerker(consulent, handeling, id, DOEL);
-    const gelukt = await metAuditBijBezet(
+    const weigering = await metAuditBijBezet(
       () =>
-        this.transacties.binnen(consulent.gemeente, async (opslag) => {
+        this.transacties.binnen(consulent.gemeente, async (opslag): Promise<Error | undefined> => {
           await opslag.vergrendelAanvraag(id);
-          const toewijzing = (await eigenAanvraag(opslag, consulent, id))?.toewijzing;
-          if (!toewijzing) {
+          const aanvraag = await eigenAanvraag(opslag, consulent, id);
+          if (aanvraag === undefined || aanvraag.geslotenOp !== null) {
             await opslag.schrijfAudit(regel('oppakken geweigerd'));
-            return false;
+            return aanvraag === undefined
+              ? new JeugdaanvraagNietGevonden()
+              : new JeugdstandPastNiet('dossier gesloten');
           }
+          const { toewijzing } = aanvraag;
           if (!toewijzing.opgepakt) {
             await opslag.voegOppakkingToe(id, toewijzing.nummer, this.nu());
             await opslag.schrijfAudit(regel('oppakken'));
           }
-          return true;
+          return undefined;
         }),
       auditInNieuweTransactie(this.transacties, consulent.gemeente, regel('oppakken bezet')),
     );
-    if (!gelukt) throw new JeugdaanvraagNietGevonden();
+    if (weigering !== undefined) throw weigering;
     return { id, stand: 'in behandeling' };
   }
 

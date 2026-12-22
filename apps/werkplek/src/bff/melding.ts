@@ -27,7 +27,7 @@ const taakSchema = z.object({
 
 /**
  * Eén melding (`GET /api/meldingen/:id`, `MeldingDetail` in de API): de regel van de werkvoorraad, met de
- * hulpvraag, het onderzoek en de taken (R-011, R-013). Het schema van de regel zelf blijft in `./werkvoorraad.ts`.
+ * hulpvraag, de aanvraagdatum, het onderzoek en de taken (R-011, R-013). Het schema van de regel zelf blijft in `./werkvoorraad.ts`.
  */
 /** De categorie uit het selectiebesluit van de gemeente (R-034 van archief), zoals 8.1.1. */
 export const bewaarcategorieSchema = z.object({ nummer: z.string(), omschrijving: z.string() });
@@ -47,6 +47,7 @@ export type Bewaring = z.infer<typeof bewaringSchema>;
 export const meldingSchema = werkvoorraadregelSchema.extend({
   hulpvraag: z.string().nullable(),
   /** Het einde van de onderzoekstermijn (R-001), ook als de beslistermijn loopt (R-027); null als het niet te bepalen is. */
+  aanvraagdatum: z.string().nullable(),
   eindeOnderzoekstermijn: z.string().nullable(),
   onderzoek: onderzoekSchema,
   taken: z.array(taakSchema),

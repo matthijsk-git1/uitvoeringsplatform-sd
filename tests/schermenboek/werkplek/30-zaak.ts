@@ -118,7 +118,7 @@ export const scherm: Scherm = {
     },
     {
       naam: 'met-aanvraag',
-      beschrijving: 'Met een aanvraag: het einde van het onderzoek en van de beslistermijn (R-027)',
+      beschrijving: 'Aanvraag ontvangen in het zaakverloop en beide termijnen (R-025, R-027)',
       adres: adres(meldingMetAanvraag.id, '2026-11-23'),
       bff: { [`GET /api/meldingen/${meldingMetAanvraag.id}`]: ok(meldingMetAanvraag) },
       klaar: (pagina) => pagina.getByText('beslistermijn: ruim, nog 8 dagen'),

@@ -157,31 +157,31 @@ export function ZaakScherm({
   );
 }
 
-// R-013: alleen de meldingsdatum en de eerste verstrekking zijn als gedateerde feiten beschikbaar.
-// De einddatums zijn termijnen. Uit de termijnuitleg leiden we geen aanvraagdatum af.
+// De aanvraag kan ook vóór de eerste verstrekking binnenkomen (R-025).
 function Zaakverloop({ melding: m }: { melding: Melding }) {
+  const mijlpalen = [
+    { dag: m.aanvraagdatum, titel: 'Aanvraag ontvangen', uitleg: 'De beslistermijn begint bij de aanvraag.' },
+    { dag: m.onderzoek.dag, titel: 'Verslag verstrekt', uitleg: 'Het onderzoek is uitgevoerd.' },
+    { dag: m.meldingsdatum, titel: 'Melding ontvangen', uitleg: 'Start van de melding bij de gemeente.' },
+  ].flatMap(({ dag, titel, uitleg }) => (dag === null ? [] : [{ dag, titel, uitleg }]));
+  mijlpalen.sort((a, b) => b.dag.localeCompare(a.dag));
   return (
     <Kaart variant="overzicht" titel="Zaakverloop">
       <p className="zaak__toelichting">Mijlpalen uit deze melding, nieuwste eerst</p>
       <ol className="zaak__verloop">
-        {m.onderzoek.dag !== null && (
-          <li>
-            <time dateTime={m.onderzoek.dag}>{datum(m.onderzoek.dag)}</time>
-            <strong>Verslag verstrekt</strong>
-            <span>Het onderzoek is uitgevoerd.</span>
+        {mijlpalen.map(({ dag, titel, uitleg }) => (
+          <li key={titel}>
+            <time dateTime={dag}>{datum(dag)}</time>
+            <strong>{titel}</strong>
+            <span>{uitleg}</span>
           </li>
-        )}
-        <li>
-          <time dateTime={m.meldingsdatum}>{datum(m.meldingsdatum)}</time>
-          <strong>Melding ontvangen</strong>
-          <span>Start van de melding bij de gemeente.</span>
-        </li>
+        ))}
       </ol>
       <details>
         <summary>Welke gebeurtenissen zie ik?</summary>
         <Paragraph>
-          De melding geeft de ontvangstdatum en, zodra het onderzoek is uitgevoerd, de dag van de eerste verstrekking
-          van het verslag. De einddatums staan apart bij Termijnen.
+          Je ziet wanneer de gemeente de melding en een eventuele aanvraag ontving. Bij een verstrekt verslag zie je de
+          dag van de eerste verstrekking. De einddatums staan apart bij Termijnen.
         </Paragraph>
       </details>
     </Kaart>

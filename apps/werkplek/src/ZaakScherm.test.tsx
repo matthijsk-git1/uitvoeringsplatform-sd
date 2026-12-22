@@ -260,7 +260,7 @@ describe('een melding in behandeling', () => {
     expect(bff.verzoeken.some((v) => v.methode === 'POST')).toBe(false);
   });
 
-  it('het zaakverloop toont alleen de meldingsdatum en de eerste verstrekking, geen berekende aanvraagdatum of deadline', async () => {
+  it('het zaakverloop toont de ontvangen aanvraag zonder deadline of extra verzoek', async () => {
     await open('M-6', '?peildatum=2026-11-23');
     const verloop = within(screen.getByRole('region', { name: 'Zaakverloop' }));
     expect(
@@ -268,6 +268,7 @@ describe('een melding in behandeling', () => {
         .getAllByRole('listitem')
         .map((item) => [item.querySelector('strong')?.textContent, item.querySelector('time')?.dateTime]),
     ).toEqual([
+      ['Aanvraag ontvangen', '2026-11-17'],
       ['Verslag verstrekt', '2026-11-12'],
       ['Melding ontvangen', '2026-10-20'],
     ]);
@@ -276,6 +277,21 @@ describe('een melding in behandeling', () => {
     );
     expect(bff.verzoeken.filter((v) => v.pad.startsWith('/api/')).map((v) => v.pad)).toEqual([
       '/api/meldingen/M-6?peildatum=2026-11-23',
+    ]);
+  });
+
+  it('een later verstrekt verslag staat boven de aanvraag', async () => {
+    bff.routes['GET /api/meldingen/M-6'] = ok({
+      ...meldingMetAanvraag,
+      onderzoek: { uitgevoerdOp: '2026-12-04T10:00:00.000Z', dag: '2026-12-04', binnenTermijn: 'nee' },
+      aanvraagdatum: '2026-12-02',
+    });
+    await open('M-6');
+    const verloop = within(screen.getByRole('region', { name: 'Zaakverloop' }));
+    expect(verloop.getAllByRole('listitem').map((item) => item.querySelector('time')?.dateTime)).toEqual([
+      '2026-12-04',
+      '2026-12-02',
+      '2026-10-20',
     ]);
   });
 

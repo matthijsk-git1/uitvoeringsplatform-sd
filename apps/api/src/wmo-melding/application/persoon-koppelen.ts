@@ -2,8 +2,8 @@ import type { AuditRegel } from '../../audit/audittrail.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
 import type { Brp } from '../../personen/application/brp.js';
 import { beslisKoppeling, type Bsn, type GegevensZonderBsn } from '../../personen/domain/koppelen.js';
-import type { Doel } from '../domain/doel.js';
-import { eisDoel } from '../domain/rol-doel.js';
+import type { Doel } from '../../autorisatie/domain/doel.js';
+import { eisDoel } from '../../autorisatie/domain/rol-doel.js';
 import type { Herkomstsoort } from '../../personen/application/personenopslag.js';
 import type { Betrokkenheidsrol, Zaakopslag } from './zaakopslag.js';
 

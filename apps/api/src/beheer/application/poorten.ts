@@ -43,10 +43,10 @@ export interface Beheeropslag {
   medewerkers(): Promise<MedewerkerRij[]>;
   medewerker(id: string): Promise<MedewerkerRij | undefined>;
   /**
-   * Het aantal meldingen in het team, toegewezen aan de medewerker, met een status anders dan `afgerond` of met een
-   * open taak (BH8; ADR-0038, optie 6A).
+   * Hoeveel zaken in het team nog werk zijn van deze medewerker, in elk domein (BH8; ADR-0042, optie 4A). Bij de Wmo: de
+   * meldingen met een status anders dan `afgerond` of met een open taak (ADR-0038, optie 6A).
    */
-  openMeldingen(team: string, medewerker: string): Promise<number>;
+  openWerk(team: string, medewerker: string): Promise<number>;
   maakTeam(team: TeamRij): Promise<void>;
   hernoemTeam(team: TeamRij): Promise<void>;
   voegLidToe(team: string, medewerker: string, rol: Teamrol): Promise<void>;

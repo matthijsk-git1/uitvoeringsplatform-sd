@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { DOELEN } from './doel.js';
-import { DOELEN_PER_ROL } from './rol-doel.js';
+import { DOELEN } from '../../autorisatie/domain/doel.js';
+import { DOELEN_PER_ROL } from '../../autorisatie/domain/rol-doel.js';
 import {
   type Auditspoor,
   DOEL_TEKST,

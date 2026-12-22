@@ -4,8 +4,8 @@ import type { PortaalLezer } from '../../wmo-melding/application/eigen-zaak-inzi
 import { auditInNieuweTransactie, metAuditBijBezet } from '../../wmo-melding/application/melding-bezet.js';
 import type { Inwoner } from '../../wmo-melding/application/melding-indienen.js';
 import { MeldingNietGevonden } from '../../wmo-melding/application/melding-inzien.js';
-import type { Doel } from '../../wmo-melding/domain/doel.js';
-import { toetsDoel } from '../../wmo-melding/domain/rol-doel.js';
+import type { Doel } from '../../autorisatie/domain/doel.js';
+import { toetsDoel } from '../../autorisatie/domain/rol-doel.js';
 import { aanvraagdatumUit } from '../domain/aanvraagdatum.js';
 import { type Aangevraagd, alAangevraagd, legAanvraagVast, type Uitkomst } from './aanvraag-vastleggen.js';
 import type { Aanvraagtransacties } from './aanvraagopslag.js';

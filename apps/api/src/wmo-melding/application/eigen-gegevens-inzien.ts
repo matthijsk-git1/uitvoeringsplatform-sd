@@ -1,6 +1,6 @@
 import type { Brp } from '../../personen/application/brp.js';
-import type { Doel } from '../domain/doel.js';
-import { toetsDoel } from '../domain/rol-doel.js';
+import type { Doel } from '../../autorisatie/domain/doel.js';
+import { toetsDoel } from '../../autorisatie/domain/rol-doel.js';
 import { actorVanInwoner, inwonerAlsObject } from './actor-van-inwoner.js';
 import type { PortaalLezer } from './eigen-zaak-inzien.js';
 import { GeenInwoner, type Inwoner } from './melding-indienen.js';

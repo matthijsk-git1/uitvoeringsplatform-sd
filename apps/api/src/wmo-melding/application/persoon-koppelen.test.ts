@@ -4,7 +4,7 @@ import { GesimuleerdeBrp } from '../../personen/adapters/gesimuleerde-brp.js';
 import type { BrpPersoon } from '../../personen/application/brp.js';
 import { parseBsn } from '../../personen/domain/koppelen.js';
 import { GeheugenZaakopslag, volgnummers } from './geheugen-zaakopslag.testhulp.js';
-import { DoelNietToegestaan, type eisDoel } from '../domain/rol-doel.js';
+import { DoelNietToegestaan, type eisDoel } from '../../autorisatie/domain/rol-doel.js';
 import { BsnNietBevestigd, PersoonKoppelen, SYSTEEMACTOR, type Ontvangen } from './persoon-koppelen.js';
 import type { NieuwePersoon } from '../../personen/application/personenopslag.js';
 import {

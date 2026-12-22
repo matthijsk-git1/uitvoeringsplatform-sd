@@ -99,7 +99,7 @@ describe('wijzigingen als teambeheer_<gemeente>, met de beheerder als actor', ()
     await beheren().hernoemTeam(BRAM, team, { naam: 'Team Oost-West' });
 
     expect(await vd.selectFrom('team').selectAll().where('id', '=', team).execute()).toEqual([
-      { id: team, naam: 'Team Oost-West' },
+      { id: team, naam: 'Team Oost-West', domein: 'wmo' },
     ]);
     expect(
       await vd

@@ -15,7 +15,7 @@ import {
   type Voorkeursrij,
 } from './kennisgever.js';
 import { MeldingIndienen } from './melding-indienen.js';
-import { DoelNietToegestaan, type eisDoel } from '../domain/rol-doel.js';
+import { DoelNietToegestaan, type eisDoel } from '../../autorisatie/domain/rol-doel.js';
 import { PersoonKoppelen } from './persoon-koppelen.js';
 import { KEES_GEGEVENS, TESTBSN_A } from '../../testhulp/bsn.testhulp.js';
 

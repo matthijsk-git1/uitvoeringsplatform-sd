@@ -4,7 +4,7 @@ import type { Schema } from '../../../database/schema.js';
 import type { GemeenteId } from '../../../gemeente/gemeente.js';
 import type { GemeenteDatabases } from '../../../gemeente/gemeente-databases.js';
 import { vertaalLockTimeout } from '../../../wmo-melding/adapters/database/lock-timeout.js';
-import { TAAKSOORTEN } from '../../../wmo-melding/domain/taak.js';
+import { wmoOpenWerk } from '../../../wmo-melding/adapters/database/open-werk.js';
 import { parseTeamrol } from '../../../wmo-melding/domain/team.js';
 import type { Beheeropslag, Beheertransacties } from '../../application/poorten.js';
 
@@ -12,6 +12,16 @@ import type { Beheeropslag, Beheertransacties } from '../../application/poorten.
 // `leesTeambeheerConfiguratie`), niet als de app-rol: die mag teams alleen lezen. Elke transactie zet eerst de
 // beheerder als actor voor de trigger van migratie 0026 (`set_config(..., true)` geldt alleen voor deze transactie);
 // zonder die instelling weigert de trigger elke wijziging van deze rol.
+
+/**
+ * Het open werk van een medewerker in een team, per domein (ADR-0042, optie 4A). Het beheer telt ze op en zegt alleen "nog
+ * werk in dit team", nooit van welk domein (dreigingsmodel `jeugd.md` JG-I7).
+ */
+const OPEN_WERK_PER_DOMEIN: readonly ((
+  trx: Transaction<Schema>,
+  team: string,
+  medewerker: string,
+) => Promise<number>)[] = [wmoOpenWerk];
 
 function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Beheeropslag {
   return {
@@ -52,30 +62,10 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Beheeropslag 
         .executeTakeFirst();
       return rij && { id: rij.id, naam: rij.weergavenaam };
     },
-    openMeldingen: async (team, medewerker) => {
-      const rij = await trx
-        .selectFrom('melding')
-        .select((eb) => eb.fn.countAll<string>().as('aantal'))
-        .where('team', '=', team)
-        .where('toegewezen_aan', '=', medewerker)
-        // Niet afgerond, of afgerond met een open taak (ADR-0038, optie 6A): beide zijn nog werk van deze consulent.
-        // De rol leest van een taak alleen het ID, de melding en de soort, en van de afhandeling de taak (migratie 0036).
-        .where((eb) =>
-          eb.or([
-            eb('status', '<>', 'afgerond'),
-            eb.exists(
-              eb
-                .selectFrom('taak')
-                .leftJoin('taakafhandeling', 'taakafhandeling.taak', 'taak.id')
-                .select('taak.id')
-                .whereRef('taak.melding', '=', 'melding.id')
-                .where('taakafhandeling.taak', 'is', null)
-                .where('taak.soort', 'in', TAAKSOORTEN),
-            ),
-          ]),
-        )
-        .executeTakeFirst();
-      return Number(rij?.aantal ?? 0);
+    openWerk: async (team, medewerker) => {
+      let aantal = 0;
+      for (const tel of OPEN_WERK_PER_DOMEIN) aantal += await tel(trx, team, medewerker);
+      return aantal;
     },
     maakTeam: async (team) => {
       await trx.insertInto('team').values(team).execute();

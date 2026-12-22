@@ -2,8 +2,8 @@ import type { AuditRegel } from '../../audit/audittrail.js';
 import { auditInNieuweTransactie, metAuditBijBezet } from '../../wmo-melding/application/melding-bezet.js';
 import { MeldingNietGevonden } from '../../wmo-melding/application/melding-inzien.js';
 import type { Medewerker } from '../../wmo-melding/application/poorten.js';
-import type { Doel } from '../../wmo-melding/domain/doel.js';
-import { toetsDoel } from '../../wmo-melding/domain/rol-doel.js';
+import type { Doel } from '../../autorisatie/domain/doel.js';
+import { toetsDoel } from '../../autorisatie/domain/rol-doel.js';
 import type { Onderwerp } from '../../wmo-melding/domain/verslag.js';
 import {
   isEigenZaak,

@@ -12,7 +12,8 @@ import { Objectopslag } from '../objectopslag/objectopslag.js';
 import { Objectvernietiger } from '../objectopslag/objectvernietiger.js';
 import type { Medewerker } from '../wmo-melding/application/poorten.js';
 import { ObjectWachtrij } from './adapters/database/object-wachtrij.js';
-import { VernietigOpslag } from './adapters/database/vernietig-opslag.js';
+import { DOMEINEN_MET_PERSONEN, GAAT_MEE_MET_PERSOON } from './adapters/database/persoon-in-gebruik.js';
+import { VernietigOpslag, verwijderZaakMetPersonen } from './adapters/database/vernietig-opslag.js';
 import { VernietigingslijstOpslag } from './adapters/database/vernietigingslijst-opslag.js';
 import { ObjectenOpruimen, type Objectverwijderaar } from './application/objecten-opruimen.js';
 import { Vernietigen } from './application/vernietigen.js';
@@ -369,6 +370,19 @@ describe('de tabellen van een zaak (migratie 0039)', () => {
 
     expect(rows).toEqual([]);
   });
+
+  it('elke kolom die naar een persoon verwijst, kijkt een domein na, of ze gaat met de persoon mee (ADR-0042)', async () => {
+    // Een tabel die hier ontbreekt, houdt een persoon niet zichtbaar vast: dan mislukt het vernietigen op de sleutel.
+    const { rows } = await sql<{ kolom: string }>`
+      select c.conrelid::regclass::text || '.' || a.attname as kolom
+      from pg_constraint c
+      join pg_attribute a on a.attrelid = c.conrelid and a.attnum = any(c.conkey)
+      where c.contype = 'f' and c.confrelid = 'persoon'::regclass
+      order by 1`.execute(vd);
+
+    const bekend = [...DOMEINEN_MET_PERSONEN.flatMap((d) => d.verwijzingen), ...GAAT_MEE_MET_PERSOON];
+    expect(rows.map((r) => r.kolom)).toEqual([...bekend].sort());
+  });
 });
 
 describe('vernietigen tegen de database (R-036, ADR-0041)', () => {
@@ -538,6 +552,37 @@ describe('vernietigen tegen de database (R-036, ADR-0041)', () => {
       .where('id', 'in', [metMelding.herkomst, eerste.koppelherkomst, metContact.herkomst])
       .execute();
     expect(herkomsten.map((h) => h.id).sort()).toEqual([metMelding.herkomst, metContact.herkomst].sort());
+  });
+
+  it('de persoon blijft als alleen een ander domein hem kent, en gaat mee als geen domein hem kent (ADR-0042, V-J22)', async () => {
+    // Een nagebootst domein: Jeugd heeft nog geen tabellen (J3). De transactie gaat terug.
+    const { persoon, herkomst } = await maakPersoon();
+    const zaak = await maakKaleZaak();
+    await sql`insert into betrokkenheid (melding, persoon, rol, koppelgrond, koppelherkomst)
+      values (${zaak.melding}, ${persoon}, 'cliënt', 'zonder BSN', ${herkomst})`.execute(vd);
+    const terug = new Error('terugdraaien');
+    const staatEr = async (db: Kysely<Schema>) =>
+      (await db.selectFrom('persoon').select('id').where('id', '=', persoon).execute()).length;
+
+    for (const [kent, blijft] of [
+      [true, 1],
+      [false, 0],
+    ] as const) {
+      const gevraagd: string[] = [];
+      await expect(
+        vd.transaction().execute(async (trx) => {
+          const uitkomst = await verwijderZaakMetPersonen(trx, zaak.melding, async (_trx, wie) => {
+            gevraagd.push(wie);
+            return kent;
+          });
+          expect(uitkomst).toEqual({ personen: 1 - blijft });
+          expect(await staatEr(trx)).toBe(blijft);
+          throw terug;
+        }),
+      ).rejects.toBe(terug);
+      expect(gevraagd).toEqual([persoon]);
+    }
+    expect(await staatEr(vd)).toBe(1);
   });
 
   it('een zaak met hetzelfde nummer in een andere gemeente blijft ongemoeid (GC-190)', async () => {

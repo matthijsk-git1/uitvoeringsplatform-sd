@@ -95,6 +95,13 @@ aanvragen vraagt de API de gezagsbron opnieuw en zoekt het kind waarvan de sleut
 - Omkeerbaarheid: 1A en 2A goed, het is code. De kolom `namens` gaat er niet meer uit zodra er waarden in staan: de audit groeit
   alleen.
 
+## Uitgewerkt in J2 (2026-12-22)
+
+- Optie 3A: de kolom in migratie 0043 en `namens` in `AuditRegel`. Terugdraaien weigert zodra er een waarde in staat. De rol
+  `vernietiger_<gemeente>` leest de kolom niet. `scripts/ci/test-herstel-schema.sh` schrijft een regel met `namens` na de
+  back-up en toetst dat ze er na het herstel nog staat.
+- De poort `Gezagsbron` komt in J3, samen met de eerste route die haar gebruikt.
+
 ## Open punten
 
 - [Q] Mag een gemeente het gezag bevragen voordat er een aanvraag is? Privacy officer (vraag 2 in het plan).

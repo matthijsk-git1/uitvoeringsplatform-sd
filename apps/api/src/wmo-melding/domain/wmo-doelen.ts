@@ -1,18 +1,9 @@
-// R-005 Doel van een raadpleging of handeling (docs/context/wmo-melding/regels.md).
-// Eigen productregel [P] op wettelijke grondslagen: ADR-0024, besluiten P5 in
-// docs/context/wmo-melding/besluiten-personen-en-doelen.md. Een doel zegt waarvoor iemand gegevens
-// ziet of wijzigt, niet wat die doet; de handeling staat in een eigen kolom van de audit.
+import type { Doelomschrijving } from '../../autorisatie/domain/doelomschrijving.js';
 
-export interface Doelomschrijving {
-  readonly code: string;
-  /** Het domein waarvoor het doel geldt; null als het doel bij geen domein hoort. */
-  readonly domein: 'wmo' | null;
-  /** Een bron uit docs/bronnen/bronregister.md, of uitdrukkelijk een eigen productregel. */
-  readonly grondslag: string;
-  readonly omschrijving: string;
-}
+// R-005 De doelen van de Wmo, en welke rol ze mag gebruiken (docs/context/wmo-melding/regels.md; ADR-0042, optie 3A). De
+// lijst over alle domeinen staat in `autorisatie/domain/doel.ts`, de toets in `autorisatie/domain/rol-doel.ts`.
 
-export const DOELEN = [
+export const WMO_DOELEN = [
   {
     code: 'onderzoek',
     domein: 'wmo',
@@ -47,14 +38,6 @@ export const DOELEN = [
     omschrijving: 'Bewaken dat de wettelijke termijnen worden gehaald; zonder de inhoud.',
   },
   {
-    code: 'bewaartermijn bewaken',
-    domein: null,
-    // [A] Eigen lezing van de grondslag (ADR-0041, optie 2A; R-035 en R-036 in docs/context/archief/regels.md):
-    // vernietigen als de bewaartermijn voorbij is (B-022), en de termijn van de Wmo zelf (B-001).
-    grondslag: 'B-022, art. 5.3; B-001, art. 5.3.4',
-    omschrijving: 'Controleren welke zaken voorbij hun bewaartermijn zijn, en ze vernietigen; zonder de inhoud.',
-  },
-  {
     code: 'werk verdelen',
     domein: 'wmo',
     // [Q] Voorstel: B-001 art. 5.1.1 voor art. 2.3.2, met AVG (B-020) art. 6 lid 1 onder e; niet nagelezen.
@@ -63,22 +46,10 @@ export const DOELEN = [
     omschrijving: 'Meldingen toewijzen en herverdelen binnen een team.',
   },
   {
-    code: 'persoon koppelen',
-    domein: null,
-    grondslag: 'B-001, art. 5.2.9 lid 3; B-028, art. 10',
-    omschrijving: 'Vaststellen om welke persoon het gaat.',
-  },
-  {
     code: 'levering door aanbieder',
     domein: 'wmo',
     grondslag: 'B-001, art. 5.2.1 lid 1 en 2',
     omschrijving: 'Gegevens aan de aanbieder geven die nodig zijn om een maatwerkvoorziening te leveren.',
-  },
-  {
-    code: 'eigen zaak volgen',
-    domein: null,
-    grondslag: 'B-001, art. 5.3.2',
-    omschrijving: 'De betrokkene ziet de eigen gegevens en de raadplegingen ervan.',
   },
   {
     code: 'melden',
@@ -130,28 +101,6 @@ export const DOELEN = [
     omschrijving: 'Een medewerker legt een melding vast, zoals een contactmoment dat al een melding was.',
   },
   {
-    code: 'kennisgeving sturen',
-    domein: null,
-    grondslag: 'B-007, art. 2:10 lid 1',
-    omschrijving: 'De inwoner per e-mail laten weten dat er een bericht in het portaal klaarstaat (ADR-0031).',
-  },
-  {
-    code: 'toegang inrichten',
-    domein: null,
-    // [Q] Voorstel: B-020 (AVG) art. 32 lid 1 onder b en lid 4; de privacy officer toetst (ADR-0035, BH7; actie BE-A2
-    // in docs/dreigingsmodel/beheer.md). Ook open: valt het verwerken van de namen van medewerkers daaronder, of onder
-    // een andere grond uit art. 6 lid 1. Tot dan een eigen productregel, zoals `werk verdelen`.
-    grondslag: 'Eigen productregel (R-023; ADR-0035, BH7)',
-    omschrijving: 'Teams, medewerkers en lidmaatschappen inrichten: wie in welk team zit, met welke rol.',
-  },
-  {
-    code: 'gegevens veiligstellen',
-    domein: null,
-    // [Q] Voorstel: B-020 (AVG) art. 32 lid 1 onder c; de privacy officer toetst (ADR-0035, BH7; actie BE-A2).
-    grondslag: 'Eigen productregel (ADR-0035, BH7)',
-    omschrijving: 'Een back-up maken van de database van een gemeente, of hem terugzetten.',
-  },
-  {
     code: 'afstemmen met ander domein',
     domein: 'wmo',
     grondslag: 'B-001, art. 5.1.1 lid 4: alleen met uitdrukkelijke toestemming',
@@ -159,4 +108,17 @@ export const DOELEN = [
   },
 ] as const satisfies readonly Doelomschrijving[];
 
-export type Doel = (typeof DOELEN)[number]['code'];
+type WmoDoel = (typeof WMO_DOELEN)[number]['code'];
+
+/** De doelen van de Wmo per rol. Een rol die ook gedeelde doelen heeft, krijgt die in `rol-doel.ts` erbij. */
+export const WMO_DOELEN_PER_ROL = {
+  consulent: ['onderzoek', 'besluit voorbereiden', 'contact vastleggen', 'melding ontvangen'],
+  teamleider: ['termijnen bewaken', 'werk verdelen'],
+  // Elk één doel, en geen doel van een ander: wie toetst of besluit, bereidt daarmee niet voor (besluit 5 en 7).
+  toetser: ['besluit toetsen'],
+  besluitvormer: ['besluit nemen'],
+  inwoner: ['melden', 'eigen melding volgen', 'reageren op eigen zaak', 'persoonlijk plan indienen', 'aanvraag doen'],
+  // Het verdelen (besluiten-briefing-c.md punt 11; ADR-0027), en de toewijzing voor de aanbieder (ADR-0038, optie 1A;
+  // R-031 in docs/context/wmo-aanvraag/regels.md).
+  systeem: ['werk verdelen', 'levering door aanbieder'],
+} as const satisfies Readonly<Record<string, readonly WmoDoel[]>>;

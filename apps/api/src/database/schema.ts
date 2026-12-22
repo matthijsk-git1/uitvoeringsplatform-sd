@@ -183,6 +183,8 @@ export interface VerslagversieTabel {
 export interface TeamTabel {
   id: string;
   naam: string;
+  /** wmo | jeugd, met een check in de database; zonder opgave wmo. Verandert nooit (ADR-0042, migratie 0044). */
+  domein: ColumnType<string, string | undefined, never>;
 }
 
 /** Lidmaatschap met een rol in het team; alleen-lezen voor de app-rol (ADR-0020). */
@@ -253,6 +255,8 @@ export interface AuditTabel {
   objecttype: string;
   object_id: string;
   doel: string;
+  /** Het interne ID van het kind voor wie een ouder handelde; anders null (ADR-0043, migratie 0043). */
+  namens: ColumnType<string | null, string | undefined, never>;
 }
 
 /** Verdeelregel met een versie per team; alleen-lezen voor de app-rol (ADR-0027). */

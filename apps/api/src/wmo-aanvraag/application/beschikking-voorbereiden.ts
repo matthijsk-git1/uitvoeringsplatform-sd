@@ -2,7 +2,7 @@ import type { AuditRegel } from '../../audit/audittrail.js';
 import { auditInNieuweTransactie, metAuditBijBezet } from '../../wmo-melding/application/melding-bezet.js';
 import { MeldingNietGevonden } from '../../wmo-melding/application/melding-inzien.js';
 import { magBehandelen, type Medewerker } from '../../wmo-melding/application/poorten.js';
-import type { Doel } from '../../wmo-melding/domain/doel.js';
+import type { Doel } from '../../autorisatie/domain/doel.js';
 import type { Voorziening } from '../domain/aanvraag.js';
 import {
   type Conceptinvoer,

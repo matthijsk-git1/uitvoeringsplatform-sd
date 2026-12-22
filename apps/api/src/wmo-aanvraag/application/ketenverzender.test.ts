@@ -3,11 +3,11 @@ import type { AuditRegel } from '../../audit/audittrail.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
 import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { taakVan } from '../../wmo-melding/domain/taak.js';
-import { bepaalRetourtermijn } from '../domain/retourtermijn.js';
-import type { Retourbericht } from '../domain/toewijzingsbericht.js';
-import type { Verzendpoging } from '../domain/verzending.js';
-import { OngeldigBericht } from './berichtenformaat.js';
-import type { Aanbieding, BerichtVoorDeKeten, Keten } from './keten.js';
+import { bepaalRetourtermijn } from '../../berichtenverkeer/domain/retourtermijn.js';
+import type { Retourbericht } from '../../berichtenverkeer/domain/retourbericht.js';
+import type { Verzendpoging } from '../../berichtenverkeer/domain/verzending.js';
+import { OngeldigBericht } from '../../berichtenverkeer/application/berichtenformaat.js';
+import type { Aanbieding, BerichtVoorDeKeten, Keten } from '../../berichtenverkeer/application/keten.js';
 import {
   type BerichtInWachtrij,
   Ketenverzender,

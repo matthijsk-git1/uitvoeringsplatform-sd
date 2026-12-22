@@ -1,5 +1,6 @@
 // R-033 Het versturen van een bericht uit de wachtrij, en R-032 het retourbericht dat erbij hoort
-// (docs/context/wmo-aanvraag/regels.md; ADR-0038, optie 2A en 4A).
+// (docs/context/wmo-aanvraag/regels.md; ADR-0038, optie 2A en 4A). Voor Jeugd dezelfde rekenregels, in R-045
+// (docs/context/jeugd/regels.md); daarom gedeeld (ADR-0044, optie 1A).
 // - [P] De stand van een bericht wordt afgeleid uit de pogingen en het retourbericht; er is geen kolom voor.
 // - [P] R-033: na een transportfout biedt de verzender hetzelfde bericht opnieuw aan, na een wachttijd. [A] Vijf
 //   minuten, zoals de kennisgever (ADR-0031); geen bron.

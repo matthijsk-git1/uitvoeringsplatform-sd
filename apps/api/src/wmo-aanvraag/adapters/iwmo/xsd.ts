@@ -9,7 +9,7 @@ import {
   XsdValidator,
   xmlRegisterInputProvider,
 } from 'libxml2-wasm';
-import type { Formaatfout } from '../../application/berichtenformaat.js';
+import type { Formaatfout } from '../../../berichtenverkeer/application/berichtenformaat.js';
 
 // De XSD's van iWmo 3.2 (B-056) en de toets ertegen (ADR-0039). De bestanden staan niet in de repository:
 // `scripts/ci/iwmo-xsd.sh` haalt ze op en toetst de zip op haar checksum. Hier nog eens per bestand, zodat de API nooit

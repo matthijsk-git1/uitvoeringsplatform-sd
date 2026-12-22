@@ -420,3 +420,37 @@ describe('peildatum in de URL', () => {
     expect(bff.verzoeken.find((v) => v.pad.startsWith('/api/werkvoorraad'))?.pad).toBe('/api/werkvoorraad');
   });
 });
+
+it('combineert status en termijnsoort, verbreedt tijdelijk en hervat zonder zoektekst', async () => {
+  bff.ingelogd();
+  bff.routes['GET /api/werkvoorraad'] = ok(werkvoorraadMetBeslistermijn);
+  window.history.replaceState({}, '', '/?peildatum=2026-11-23');
+  const app = render(<App />);
+  const zoek = await screen.findByRole('searchbox');
+  const aantal = bff.verzoeken.length;
+  const kies = (name: string, value: string) =>
+    fireEvent.change(screen.getByRole('combobox', { name }), { target: { value } });
+  kies('Status', 'nieuw');
+  expect(screen.queryByRole('table')).toBeNull();
+  kies('Status', 'in behandeling');
+  kies('Termijnsoort', 'beslistermijn');
+  expect(within(screen.getByRole('table')).getByRole('link').textContent).toBe('M-6');
+  const selectie = window.location.hash;
+  expect(selectie).not.toBe('');
+  fireEvent.change(zoek, { target: { value: 'M-1' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Zoek in alle meldingen' }));
+  expect(screen.getByRole('link', { name: 'M-1' }).getAttribute('href')).toBe(
+    '/meldingen/M-1?peildatum=2026-11-23' + selectie,
+  );
+  fireEvent.click(screen.getByRole('button', { name: /Terug naar In behandeling.*Beslistermijn/ }));
+  expect(screen.getByDisplayValue('Beslistermijn')).toBeDefined();
+  expect(bff.verzoeken).toHaveLength(aantal);
+  app.unmount();
+  render(<App />);
+  await screen.findByRole('table');
+  expect(screen.getByDisplayValue('In behandeling')).toBeDefined();
+  expect(screen.getByDisplayValue('Beslistermijn')).toBeDefined();
+  fireEvent.click(screen.getByRole('button', { name: 'Alles wissen' }));
+  expect(window.location.hash).toBe('');
+  expect(within(screen.getByRole('table')).getAllByRole('link')).toHaveLength(2);
+});

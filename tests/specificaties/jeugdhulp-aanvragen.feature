@@ -1,6 +1,5 @@
 # language: nl
-# CONCEPT van Claude Code (2026-12-22, bijgewerkt bij stap J10), ter goedkeuring door Matthijs.
-#   niet goedgekeurd: Matthijs zet dit bestand zelf in tests/specificaties/, met het script dat Claude daarvoor maakt.
+# Goedgekeurd door Matthijs op 2026-12-22 (concept van Claude Code, 2026-12-22, stap J10).
 # Bron: docs/context/jeugd/regels.md (R-037 tot en met R-047), met per regel de openbare bron; ADR-0042 tot en met
 #   ADR-0044. Concept-cases: V-J1 tot en met V-J25 in docs/context/jeugd/wacht-op-plan/. Elk scenario noemt de zijne.
 # De mensen: Karolien, Karel, Edwina en Ewald (ouders) en Kyona en Esmee (kinderen) zijn gefingeerde personen uit de

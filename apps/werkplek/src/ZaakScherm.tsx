@@ -157,8 +157,18 @@ export function ZaakScherm({
   );
 }
 
-function documentMijlpalen(momenten: Melding['documentmomenten']) {
-  const groepen = new Map<string, { dag: string; soort: 'toegevoegd' | 'vrijgegeven'; aantal: number }>();
+type Moment = Melding['documentmomenten'][number] | Melding['verslagmomenten'][number];
+
+const titels = {
+  toegevoegd: ['Document toegevoegd', 'documenten toegevoegd'],
+  vrijgegeven: ['Document vrijgegeven aan de inwoner', 'documenten vrijgegeven aan de inwoner'],
+  reactie: ['Reactie op verslag ontvangen', 'reacties op verslag ontvangen'],
+  correctieverzoek: ['Correctieverzoek ontvangen', 'correctieverzoeken ontvangen'],
+  afhandeling: ['Correctieverzoek afgehandeld', 'correctieverzoeken afgehandeld'],
+} satisfies Record<Moment['soort'], [string, string]>;
+
+function gegroepeerdeMijlpalen(momenten: Moment[]) {
+  const groepen = new Map<string, Moment & { aantal: number }>();
   for (const { dag, soort } of momenten) {
     const sleutel = dag + soort;
     const groep = groepen.get(sleutel);
@@ -166,9 +176,8 @@ function documentMijlpalen(momenten: Melding['documentmomenten']) {
     else groepen.set(sleutel, { dag, soort, aantal: 1 });
   }
   return Array.from(groepen.values(), ({ dag, soort, aantal }) => {
-    const onderwerp = aantal === 1 ? 'Document' : `${aantal} documenten`;
-    const actie = soort === 'toegevoegd' ? 'toegevoegd' : 'vrijgegeven aan de inwoner';
-    return { dag, titel: `${onderwerp} ${actie}`, uitleg: null };
+    const [enkelvoud, meervoud] = titels[soort];
+    return { dag, titel: aantal === 1 ? enkelvoud : `${aantal} ${meervoud}`, uitleg: null };
   });
 }
 
@@ -178,7 +187,7 @@ function Zaakverloop({ melding: m }: { melding: Melding }) {
     { dag: m.aanvraagdatum, titel: 'Aanvraag ontvangen', uitleg: 'De beslistermijn begint bij de aanvraag.' },
     { dag: m.onderzoek.dag, titel: 'Verslag verstrekt', uitleg: 'Het onderzoek is uitgevoerd.' },
     { dag: m.meldingsdatum, titel: 'Melding ontvangen', uitleg: 'Start van de melding bij de gemeente.' },
-    ...documentMijlpalen(m.documentmomenten),
+    ...gegroepeerdeMijlpalen([...m.documentmomenten, ...m.verslagmomenten]),
   ].flatMap(({ dag, titel, uitleg }) => (dag === null ? [] : [{ dag, titel, uitleg }]));
   mijlpalen.sort((a, b) => b.dag.localeCompare(a.dag));
   return (
@@ -197,7 +206,8 @@ function Zaakverloop({ melding: m }: { melding: Melding }) {
         <summary>Welke gebeurtenissen zie ik?</summary>
         <Paragraph>
           Je ziet wanneer de gemeente de melding en een eventuele aanvraag ontving. Bij een verstrekt verslag zie je de
-          dag van de eerste verstrekking. Per dag zie je hoeveel documenten zijn toegevoegd of vrijgegeven aan de
+          dag van de eerste verstrekking en de laatste reactie per versie tot en met de peildatum. Je ziet ook wanneer
+          correctieverzoeken zijn ontvangen en afgehandeld en wanneer documenten zijn toegevoegd of vrijgegeven aan de
           inwoner. De einddatums staan apart bij Termijnen.
         </Paragraph>
       </details>

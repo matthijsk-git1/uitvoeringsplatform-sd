@@ -71,6 +71,8 @@ function opzet(nu: string) {
     () => kalenderdatum('2026-11-16'),
     {
       inhoud: async () => ({
+        reactietijden: [],
+        correctietijden: [],
         documenttijden: [],
         hulpvraag: null,
         eersteVerstrekking: opslag.versies.get('V-1')?.[0]?.verstrektOp ?? null,

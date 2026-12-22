@@ -260,7 +260,7 @@ describe('een melding in behandeling', () => {
     expect(bff.verzoeken.some((v) => v.methode === 'POST')).toBe(false);
   });
 
-  it('groepeert documentmomenten per dag en soort zonder de documentenlijst te raadplegen', async () => {
+  it('toont verslag- en documentmomenten per dag zonder extra raadpleging', async () => {
     await open('M-1', '?peildatum=2026-11-16');
     const verloop = within(screen.getByRole('region', { name: 'Zaakverloop' }));
     expect(
@@ -269,12 +269,28 @@ describe('een melding in behandeling', () => {
         .map((item) => [item.querySelector('strong')?.textContent, item.querySelector('time')?.dateTime]),
     ).toEqual([
       ['Document vrijgegeven aan de inwoner', '2026-11-16'],
+      ['Correctieverzoek ontvangen', '2026-11-15'],
+      ['Reactie op verslag ontvangen', '2026-11-15'],
+      ['Correctieverzoek afgehandeld', '2026-11-14'],
+      ['Correctieverzoek ontvangen', '2026-11-13'],
+      ['Reactie op verslag ontvangen', '2026-11-13'],
       ['Verslag verstrekt', '2026-11-12'],
       ['Document toegevoegd', '2026-11-12'],
       ['2 documenten toegevoegd', '2026-11-05'],
       ['Melding ontvangen', '2026-11-02'],
     ]);
     expect(bff.verzoeken.some((v) => v.pad.includes('/documenten'))).toBe(false);
+  });
+
+  it('telt reacties en correctieverzoeken op dezelfde dag afzonderlijk per soort', async () => {
+    const dag = '2026-11-15';
+    const momenten = ['reactie', 'correctieverzoek', 'afhandeling'].map((soort) => ({ dag, soort }));
+    bff.routes['GET /api/meldingen/M-1'] = ok({ ...meldingInBehandeling, verslagmomenten: [...momenten, ...momenten] });
+    await open('M-1');
+    const verloop = within(screen.getByRole('region', { name: 'Zaakverloop' }));
+    expect(verloop.getByText('2 reacties op verslag ontvangen')).toBeDefined();
+    expect(verloop.getByText('2 correctieverzoeken ontvangen')).toBeDefined();
+    expect(verloop.getByText('2 correctieverzoeken afgehandeld')).toBeDefined();
   });
 
   it('het zaakverloop toont de ontvangen aanvraag zonder deadline of extra verzoek', async () => {
@@ -499,7 +515,7 @@ it('toont de bron en de aanleiding zonder extra zaakonderdelen te raadplegen', a
   const verloop = within(screen.getByRole('region', { name: 'Zaakverloop' }));
   fireEvent.click(verloop.getByText('Welke gebeurtenissen zie ik?'));
   expect(verloop.getByText(/eerste verstrekking/)).toBeDefined();
-  expect(verloop.getAllByRole('listitem')).toHaveLength(5);
+  expect(verloop.getByText(/laatste reactie per versie/)).toBeDefined();
   expect(bff.verzoeken.filter((v) => v.pad.startsWith('/api/')).map((v) => v.pad)).toEqual([
     '/api/meldingen/M-1?peildatum=2026-11-16',
     '/api/ik',

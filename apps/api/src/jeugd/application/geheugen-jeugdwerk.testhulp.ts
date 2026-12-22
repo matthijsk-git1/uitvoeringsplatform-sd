@@ -123,6 +123,7 @@ export class GeheugenJeugdwerk implements Jeugdwerktransacties {
         const laatste = this.toewijzingen
           .filter((t) => t.aanvraag === aanvraag.id)
           .sort((a, b) => b.nummer - a.nummer)[0];
+        const sluiting = this.sluitingen.find((s) => s.aanvraag === aanvraag.id);
         return {
           ...aanvraag,
           toewijzing: laatste
@@ -132,7 +133,8 @@ export class GeheugenJeugdwerk implements Jeugdwerktransacties {
                 opgepakt: this.oppakkingen.some((o) => o.aanvraag === aanvraag.id && o.nummer === laatste.nummer),
               }
             : null,
-          geslotenOp: this.sluitingen.find((s) => s.aanvraag === aanvraag.id)?.tijdstip ?? null,
+          geslotenOp: sluiting?.tijdstip ?? null,
+          retourenBijSluiten: sluiting?.retourenGezien ?? null,
         };
       });
     return {

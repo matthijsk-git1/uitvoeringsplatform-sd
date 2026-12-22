@@ -346,7 +346,7 @@ Namen zijn voorlopig. Elke tabel groeit alleen (ADR-0029); de rechten per databa
 | `jeugdbericht` | aanvraag, geadresseerde, soort, momentopname | openen vraagt een verse toets |
 | `jeugdtoewijzing`, `jeugd_uitgaand_bericht`, `jeugdretour` | toewijzingsnummer, identificatie, XML, stand | [F] het nummer is uniek per gemeente per domein (B-061 TR332) |
 | `jeugdtaak` | aanvraag, soort, aanleiding, afgehandeld | |
-| `jeugdsluiting` | aanvraag, medewerker, tijdstip | |
+| `jeugdsluiting` | aanvraag, medewerker, tijdstip, aantal antwoorden van de aanbieder | meer antwoorden dan toen: een taak |
 
 Bestaande tabellen die veranderen: `audit` krijgt een kolom `namens` (leeg toegestaan), `team` een kolom `domein` (standaard `wmo`), en
 `bewaarcategorie` een kolom `domein`, met één categorie per domein en resultaat. `persoon` verandert niet, zoals ADR-0024

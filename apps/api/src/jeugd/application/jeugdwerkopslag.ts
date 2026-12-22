@@ -31,6 +31,8 @@ export interface JeugdaanvraagMetToewijzing extends Jeugdaanvraag {
   readonly toewijzing: HuidigeToewijzing | null;
   /** Wanneer het dossier is gesloten (R-046), als ISO-tijdstip; null zolang het open is. */
   readonly geslotenOp: string | null;
+  /** Hoeveel antwoorden van de aanbieder er bij het sluiten waren; null zolang het dossier open is. */
+  readonly retourenBijSluiten: number | null;
 }
 
 export interface NieuweToewijzing {
@@ -126,6 +128,8 @@ export interface Taakafsluiting {
   readonly taak: AfTeSluitenTaak;
   /** Welke taak over de toewijzing is afgesloten; null bij een andere soort taak. */
   readonly toewijzingstaak: string | null;
+  /** Bij `retourbericht na sluiten`: hoeveel antwoorden van de aanbieder er toen waren; null bij een andere soort taak. */
+  readonly retourenGezien: number | null;
   /** ISO-tijdstip. */
   readonly tijdstip: string;
 }

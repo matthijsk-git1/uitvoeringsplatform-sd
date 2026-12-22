@@ -90,14 +90,13 @@ export function openTaken(zaak: {
 /**
  * R-046 Een gesloten dossier gaat niet vanzelf weer open. Komt er toch nog een antwoord van de aanbieder binnen, dan is dat één taak:
  * iemand moet het lezen. Andere taken heeft een gesloten dossier niet.
+ * Aantallen en geen tijdstippen: de verzender werkt naast het sluiten, en een antwoord draagt het tijdstip waarop zijn ronde begon.
  */
 export function takenNaSluiten(
-  /** ISO-tijdstip. */
-  geslotenOp: string,
-  /** Wanneer elk antwoord van de aanbieder binnenkwam, als ISO-tijdstip. */
-  retouren: readonly string[],
-  afgesloten: readonly Afsluiting[],
+  /** Hoeveel antwoorden van de aanbieder er nu zijn; dat aantal wordt nooit kleiner. */
+  retouren: number,
+  /** Hoeveel er waren bij het sluiten, en bij elke keer dat de consulent deze taak afsloot. */
+  gezien: readonly number[],
 ): Jeugdtaak[] {
-  const later = retouren.filter((op) => Date.parse(op) > Date.parse(geslotenOp));
-  return later.some((op) => isOpen(afgesloten, 'retourbericht na sluiten', op)) ? ['retourbericht na sluiten'] : [];
+  return retouren > Math.max(0, ...gezien) ? ['retourbericht na sluiten'] : [];
 }

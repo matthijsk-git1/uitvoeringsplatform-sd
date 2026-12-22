@@ -43,8 +43,8 @@ async function foutVan(trx: Transaction<Schema>, opdracht: () => Promise<unknown
 }
 
 const TIJDSTIP = '2027-03-22T10:00:00Z';
-const sluit = (trx: Transaction<Schema>) =>
-  trx.insertInto('jeugdsluiting').values({ aanvraag: 'JA-0053', actor: 'u-proef', tijdstip: TIJDSTIP }).execute();
+const SLUITING = { aanvraag: 'JA-0053', actor: 'u-proef', tijdstip: TIJDSTIP, retouren_gezien: 0 };
+const sluit = (trx: Transaction<Schema>) => trx.insertInto('jeugdsluiting').values(SLUITING).execute();
 
 describe('migratie 0053: het dossier van Jeugd sluiten en bewaren', () => {
   it('de app-rol leest en sluit; teambeheer ziet alleen welke aanvraag dicht is; de andere rollen niets', async () => {
@@ -52,7 +52,7 @@ describe('migratie 0053: het dossier van Jeugd sluiten en bewaren', () => {
       const { rows } = await sql<{ recht: string }>`
         select rol || ' ' || kolom || ' ' || lower(p) as recht
         from unnest(array['app', 'kennisgever', 'ketenverzender', 'teambeheer', 'vernietiger']) rol,
-          unnest(array['aanvraag', 'actor', 'tijdstip']) kolom, unnest(array['SELECT', 'INSERT', 'UPDATE']) p
+          unnest(array['aanvraag', 'actor', 'tijdstip', 'retouren_gezien']) kolom, unnest(array['SELECT', 'INSERT', 'UPDATE']) p
         where has_column_privilege(rol || '_vlietdorp', 'jeugdsluiting', kolom, p)
           or has_table_privilege(rol || '_vlietdorp', 'jeugdsluiting', 'DELETE')
         order by 1`.execute(trx);
@@ -61,6 +61,8 @@ describe('migratie 0053: het dossier van Jeugd sluiten en bewaren', () => {
         'app aanvraag select',
         'app actor insert',
         'app actor select',
+        'app retouren_gezien insert',
+        'app retouren_gezien select',
         'app tijdstip insert',
         'app tijdstip select',
         'teambeheer aanvraag select',
@@ -83,7 +85,7 @@ describe('migratie 0053: het dossier van Jeugd sluiten en bewaren', () => {
     await inTerugdraaiendeTransactie(async (trx) => {
       await sluit(trx);
       expect(await foutVan(trx, () => sluit(trx))).toMatch(/jeugdsluiting_pkey/);
-      const onbekend = { aanvraag: 'JA-onbekend', actor: 'u-proef', tijdstip: TIJDSTIP };
+      const onbekend = { ...SLUITING, aanvraag: 'JA-onbekend' };
       expect(await foutVan(trx, () => trx.insertInto('jeugdsluiting').values(onbekend).execute())).toMatch(/fkey/);
     });
   });
@@ -118,16 +120,28 @@ describe('migratie 0053: het dossier van Jeugd sluiten en bewaren', () => {
 
   it('elke taak die het domein laat afsluiten, kan ook in de tabel', async () => {
     await inTerugdraaiendeTransactie(async (trx) => {
-      const afsluiten = (taak: string) =>
+      const afsluiten = (taak: string, retouren_gezien: number | null) =>
         foutVan(trx, () =>
           trx
             .insertInto('jeugdtaakafsluiting')
-            .values({ aanvraag: 'JA-0053', taak, toewijzingstaak: null, tijdstip: TIJDSTIP, actor: 'u-proef' })
+            .values({
+              aanvraag: 'JA-0053',
+              taak,
+              toewijzingstaak: null,
+              retouren_gezien,
+              tijdstip: TIJDSTIP,
+              actor: 'u-proef',
+            })
             .execute(),
         );
       // De taak over een toewijzing vraagt ook welke; die toetst migratie 0052.
-      for (const taak of AF_TE_SLUITEN_TAKEN.filter((t) => t !== 'toewijzing')) expect(await afsluiten(taak)).toBe('');
-      expect(await afsluiten('iets anders')).toMatch(/taak_geldig/);
+      for (const taak of AF_TE_SLUITEN_TAKEN.filter((t) => t !== 'toewijzing')) {
+        // Alleen bij een laat antwoord hoort het aantal antwoorden, en daar altijd.
+        const [goed, fout] = taak === 'retourbericht na sluiten' ? [1, null] : [null, 1];
+        expect(await afsluiten(taak, goed)).toBe('');
+        expect(await afsluiten(taak, fout)).toMatch(/retouren_gezien_klopt/);
+      }
+      expect(await afsluiten('iets anders', null)).toMatch(/taak_geldig/);
     });
   });
 

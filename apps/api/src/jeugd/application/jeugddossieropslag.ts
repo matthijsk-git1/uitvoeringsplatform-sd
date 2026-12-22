@@ -9,6 +9,8 @@ export interface Jeugddossieropslag {
     readonly actor: string;
     /** ISO-tijdstip. */
     readonly tijdstip: string;
+    /** Hoeveel antwoorden van de aanbieder er waren toen het systeem keek wat er openstond. */
+    readonly retourenGezien: number;
   }): Promise<void>;
   /** Is er een bericht aan de ouder waarover de kennisgever nog niet klaar is? */
   heeftOpenMail(aanvraag: string): Promise<boolean>;

@@ -20,8 +20,11 @@ export const OBJECTTYPES_VAN_HET_DOSSIER = [
 ] as const;
 
 export const jeugddossieropslagIn = (trx: Transaction<Schema>, gemeente: GemeenteId): Jeugddossieropslag => ({
-  voegSluitingToe: async (sluiting) => {
-    await trx.insertInto('jeugdsluiting').values(sluiting).execute();
+  voegSluitingToe: async ({ retourenGezien, ...sluiting }) => {
+    await trx
+      .insertInto('jeugdsluiting')
+      .values({ ...sluiting, retouren_gezien: retourenGezien })
+      .execute();
   },
   heeftOpenMail: async (aanvraag) =>
     (await trx

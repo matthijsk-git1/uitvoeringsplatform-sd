@@ -409,7 +409,8 @@ describe('van besluit tot antwoord van de aanbieder op een echte database', () =
     }
 
     await zetGedrag('goedkeuren');
-    await ronde('2027-03-24T08:00:00.000Z');
+    // Ook als de ronde vóór het sluiten begon en het antwoord pas daarna ophaalde.
+    await ronde('2027-03-22T09:59:30.000Z');
     expect(await zaken.werkvoorraad(JASMIJN)).toMatchObject([
       { id: aanvraag, stand: 'gesloten', taken: ['retourbericht na sluiten'] },
     ]);

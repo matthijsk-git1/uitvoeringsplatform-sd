@@ -20,26 +20,29 @@ export interface DossierVoorDeConsulent {
   readonly bewaring: BewaringVanDossier | typeof GEEN_CATEGORIE | null;
 }
 
-/** De taak die een gesloten dossier nog kan hebben: een antwoord van de aanbieder dat pas daarna kwam. */
+/** Hoeveel antwoorden van de aanbieder er zijn. */
+export const aantalRetouren = (toewijzing: VastgelegdeToewijzing | undefined): number =>
+  (toewijzing?.berichten ?? []).filter((b) => b.retour !== null).length;
+
+/** De taak die een gesloten dossier nog kan hebben: een antwoord van de aanbieder dat er bij het sluiten nog niet was. */
 export const takenVanGesloten = (
-  geslotenOp: string,
+  retourenBijSluiten: number,
   toewijzing: VastgelegdeToewijzing | undefined,
   afgesloten: readonly Taakafsluiting[],
 ): Jeugdtaak[] =>
-  takenNaSluiten(
-    geslotenOp,
-    (toewijzing?.berichten ?? []).flatMap((b) => b.retour?.ontvangenOp ?? []),
-    afgesloten,
-  );
+  takenNaSluiten(aantalRetouren(toewijzing), [
+    retourenBijSluiten,
+    ...afgesloten.flatMap((a) => (a.taak === 'retourbericht na sluiten' ? (a.retourenGezien ?? []) : [])),
+  ]);
 
 /** Is dit dossier dicht en is er ook niets meer mee te doen? Dan staat het in geen enkele lijst met werk. */
 export async function isAfgedaan(
   opslag: Pick<Jeugdwerkopslag, 'aanbiedertoewijzing' | 'taakafsluitingen'>,
-  { id, geslotenOp }: Pick<JeugdaanvraagMetToewijzing, 'id' | 'geslotenOp'>,
+  { id, retourenBijSluiten }: Pick<JeugdaanvraagMetToewijzing, 'id' | 'retourenBijSluiten'>,
 ): Promise<boolean> {
-  if (geslotenOp === null) return false;
+  if (retourenBijSluiten === null) return false;
   const [toewijzing, afgesloten] = [await opslag.aanbiedertoewijzing(id), await opslag.taakafsluitingen(id)];
-  return takenVanGesloten(geslotenOp, toewijzing, afgesloten).length === 0;
+  return takenVanGesloten(retourenBijSluiten, toewijzing, afgesloten).length === 0;
 }
 
 export async function dossierVan(

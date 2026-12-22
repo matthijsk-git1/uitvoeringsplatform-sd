@@ -1056,6 +1056,8 @@ export interface JeugdtaakafsluitingTabel {
   taak: string;
   /** Bij de taak `toewijzing`: welke rij uit `jeugdtoewijzingstaak` dicht is (migratie 0052). */
   toewijzingstaak: string | null;
+  /** Bij de taak `retourbericht na sluiten`: hoeveel antwoorden van de aanbieder er toen waren (migratie 0053). */
+  retouren_gezien: ColumnType<number | null, number | null | undefined, never>;
   tijdstip: ColumnType<Date, string, never>;
   actor: string;
 }
@@ -1065,6 +1067,8 @@ export interface JeugdsluitingTabel {
   aanvraag: string;
   actor: string;
   tijdstip: ColumnType<Date, string, never>;
+  /** Hoeveel antwoorden van de aanbieder er bij het sluiten waren; wat er later bij komt, is een taak. */
+  retouren_gezien: number;
 }
 
 /** Wat de nagebootste gezagsbron over een testkind zegt (ADR-0043). Alleen de beheerrol schrijft. */

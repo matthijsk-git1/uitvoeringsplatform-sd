@@ -474,7 +474,7 @@ describe('het dossier sluiten (R-046, V-J20)', () => {
     opslag.audit = [];
   };
   /** Gesloten terwijl de aanbieder zweeg, en dan komt er toch een antwoord. */
-  const laatAntwoord = async (codes: string[]) => {
+  const laatAntwoord = async (codes: string[], begonOp = LAAT) => {
     await bekend();
     opslag.gemaild.add('bericht-1');
     await ronde('2027-03-15T10:01:00.000Z');
@@ -483,7 +483,7 @@ describe('het dossier sluiten (R-046, V-J20)', () => {
     expect(await sluit('2027-03-22T10:00:00.000Z')).toEqual([]);
     expect(await zaken.werkvoorraad(JASMIJN)).toEqual([]);
     retour = { '41': codes };
-    await ronde(LAAT);
+    await ronde(begonOp);
   };
 
   it('kan pas als er niets meer openstaat, en noemt wat dat is', async () => {
@@ -559,6 +559,14 @@ describe('het dossier sluiten (R-046, V-J20)', () => {
       expect((await zaken.inzien(JELLE, 'JA-1')).dossier).toMatchObject({ geslotenOp: '2027-03-22T10:00:00.000Z' });
     },
   );
+
+  it('ook een antwoord uit een ronde die vóór het sluiten begon, is een taak', async () => {
+    // De ronde begon om 09:59:30 en haalde het antwoord pas op na het sluiten van 10:00.
+    await laatAntwoord(['0001'], '2027-03-22T09:59:30.000Z');
+    expect(await zaken.werkvoorraad(JASMIJN)).toMatchObject([{ id: 'JA-1', taken: ['retourbericht na sluiten'] }]);
+    await voorbereiden.sluitTaakAf(JASMIJN, 'JA-1', 'retourbericht na sluiten');
+    expect(await zaken.werkvoorraad(JASMIJN)).toEqual([]);
+  });
 
   it('alleen de consulent met de zaak sluit', async () => {
     await klaarOmTeSluiten();

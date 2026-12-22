@@ -429,6 +429,8 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - Die twee schuiven de laatste wijziging op, net als het late antwoord zelf. De dag wordt dus hoogstens later, nooit eerder.
   - Een gesloten dossier staat in geen lijst met werk en telt niet als open werk bij het beheer van teams. Komt er een laat antwoord, dan staat
     het weer in de lijst van de consulent en van het team, tot de taak dicht is.
+  - Laat is elk antwoord dat er bij het sluiten nog niet was. Het systeem telt de antwoorden en vergelijkt geen tijdstippen: de verzender
+    werkt naast het sluiten, en zijn ronde kan eerder zijn begonnen.
   - De ouder ziet in het portaal niets van het sluiten; het besluit en de gedeelde documenten blijven te zien zolang hij bevoegd is.
 - [Q] Wie leest een gesloten dossier als de consulent uit het team gaat? Herverdelen kan alleen met een open taak. Voor de PoC niet geregeld.
 - Concept-cases: V-J14, V-J20, V-J22.

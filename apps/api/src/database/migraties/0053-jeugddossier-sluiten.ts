@@ -8,6 +8,8 @@ import { type Kysely, sql } from 'kysely';
 //   de Wmo. De twee testgemeenten krijgen 8.1.2 met twintig jaar (B-052); een andere gemeente krijgt geen rij, en dan heeft een
 //   dossier van Jeugd geen categorie. Een rij die er al staat, blijft zoals hij is.
 // - `jeugdtaakafsluiting`: ook een antwoord van de aanbieder dat na het sluiten kwam, sluit de consulent af.
+// - `retouren_gezien`, bij het sluiten en bij dat afsluiten: hoeveel antwoorden van de aanbieder er toen waren. Zijn het er meer, dan is
+//   er een nieuw. Een tijdstip vergelijken kan niet: de verzender werkt ernaast, en zijn ronde kan vóór het sluiten zijn begonnen.
 // - `jeugdkennisgeving`: de app-rol ziet per bericht alleen de uitkomst, om te weten of er nog een mail openstaat.
 //
 // Herhaalbaar en zonder eigen transactie (LES-0014).
@@ -16,7 +18,9 @@ const OPDRACHTEN = [
   `create table if not exists jeugdsluiting (
     aanvraag text primary key references jeugdaanvraag (id),
     actor text not null,
-    tijdstip timestamptz not null
+    tijdstip timestamptz not null,
+    retouren_gezien integer not null,
+    constraint jeugdsluiting_retouren_gezien_geldig check (retouren_gezien >= 0)
   )`,
   `alter table bewaarcategorie add column if not exists domein text not null default 'wmo'`,
   `alter table bewaarcategorie drop constraint if exists bewaarcategorie_domein_geldig`,
@@ -35,6 +39,10 @@ const OPDRACHTEN = [
   `alter table jeugdtaakafsluiting drop constraint if exists jeugdtaakafsluiting_taak_geldig`,
   `alter table jeugdtaakafsluiting add constraint jeugdtaakafsluiting_taak_geldig check (taak in
     ('bevoegdheid veranderd', 'bekendmaking aan de andere ouder', 'toewijzing', 'retourbericht na sluiten'))`,
+  `alter table jeugdtaakafsluiting add column if not exists retouren_gezien integer`,
+  `alter table jeugdtaakafsluiting drop constraint if exists jeugdtaakafsluiting_retouren_gezien_klopt`,
+  `alter table jeugdtaakafsluiting add constraint jeugdtaakafsluiting_retouren_gezien_klopt
+    check ((taak = 'retourbericht na sluiten') = (retouren_gezien is not null))`,
   `do $$
    declare
      gemeente text := substring(current_database() from '^gemeente_(.+)$');
@@ -65,6 +73,7 @@ const TERUG = [
    end
    $$`,
   `drop table if exists jeugdsluiting`,
+  `alter table jeugdtaakafsluiting drop column if exists retouren_gezien`,
   `alter table bewaarcategorie drop constraint if exists bewaarcategorie_een_per_resultaat`,
   `alter table bewaarcategorie drop column if exists domein`,
   `alter table bewaarcategorie add constraint bewaarcategorie_een_per_resultaat unique (resultaat)`,

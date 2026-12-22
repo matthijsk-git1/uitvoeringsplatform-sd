@@ -127,10 +127,10 @@ export async function zaakdeelVan(
   const afgesloten = await opslag.taakafsluitingen(aanvraag.id);
   const vastgelegd = await opslag.aanbiedertoewijzing(aanvraag.id);
   const naarAanbieder = toewijzingVoorDeConsulent(vastgelegd, afgesloten);
-  const { geslotenOp } = aanvraag;
+  const { geslotenOp, retourenBijSluiten } = aanvraag;
   const taken =
-    geslotenOp !== null
-      ? takenVanGesloten(geslotenOp, vastgelegd, afgesloten)
+    retourenBijSluiten !== null
+      ? takenVanGesloten(retourenBijSluiten, vastgelegd, afgesloten)
       : openTaken({
           andereOuderNodig: nodig,
           laatsteUitkomst,

@@ -1,6 +1,7 @@
 import { dagInNederland } from '../../kalender/domain/dag-in-nederland.js';
 import type { Dossierpunt } from '../domain/dossier.js';
 import { JeugdstandPastNiet, werkAanEigenAanvraag } from './eigen-aanvraag.js';
+import { aantalRetouren } from './jeugddossier.js';
 import type { Jeugdmedewerker } from './jeugdmedewerker.js';
 import type { Jeugdwerktransacties } from './jeugdwerkopslag.js';
 import { zaakdeelVan } from './jeugdzaken-behandelen.js';
@@ -26,9 +27,11 @@ export class DossierSluiten {
   sluit(consulent: Jeugdmedewerker, id: string): Promise<{ readonly id: string; readonly stand: 'gesloten' }> {
     return werkAanEigenAanvraag(this.transacties, consulent, id, 'dossier sluiten', async (opslag, aanvraag) => {
       const tijdstip = this.nu();
+      // Eerst tellen, dan toetsen: komt er daartussen een antwoord binnen, dan is dat een taak te veel en nooit een te weinig.
+      const retourenGezien = aantalRetouren(await opslag.aanbiedertoewijzing(id));
       const { openstaand } = (await zaakdeelVan(opslag, aanvraag, dagInNederland(tijdstip))).dossier;
       if (openstaand.length > 0) return { weigering: new DossierNietTeSluiten(openstaand) };
-      await opslag.voegSluitingToe({ aanvraag: id, actor: consulent.id, tijdstip });
+      await opslag.voegSluitingToe({ aanvraag: id, actor: consulent.id, tijdstip, retourenGezien });
       return { klaar: { id, stand: 'gesloten' as const } };
     });
   }

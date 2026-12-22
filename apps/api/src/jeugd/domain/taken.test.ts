@@ -73,19 +73,15 @@ describe('de open taken van een aanvraag', () => {
 });
 
 describe('na het sluiten (R-046)', () => {
-  const GESLOTEN = '2027-03-22T10:00:00.000Z';
-  const LAAT = '2027-03-24T08:00:00.000Z';
-  const afgesloten = (tijdstip: string) => [{ taak: 'retourbericht na sluiten', tijdstip }] as const;
-
-  it('alleen een antwoord van de aanbieder dat later kwam, is een taak', () => {
-    expect(takenNaSluiten(GESLOTEN, [], [])).toEqual([]);
-    expect(takenNaSluiten(GESLOTEN, ['2027-03-16T08:00:00.000Z'], [])).toEqual([]);
-    expect(takenNaSluiten(GESLOTEN, ['2027-03-16T08:00:00.000Z', LAAT], [])).toEqual(['retourbericht na sluiten']);
+  it('alleen een antwoord van de aanbieder dat er bij het sluiten nog niet was, is een taak', () => {
+    expect(takenNaSluiten(0, [0])).toEqual([]);
+    expect(takenNaSluiten(1, [1])).toEqual([]);
+    expect(takenNaSluiten(2, [1])).toEqual(['retourbericht na sluiten']);
   });
 
   it('is weg na het afsluiten, tot er weer een antwoord komt', () => {
-    expect(takenNaSluiten(GESLOTEN, [LAAT], afgesloten('2027-03-24T09:00:00.000Z'))).toEqual([]);
-    const nogEen = [LAAT, '2027-03-25T08:00:00.000Z'];
-    expect(takenNaSluiten(GESLOTEN, nogEen, afgesloten('2027-03-24T09:00:00.000Z'))).toHaveLength(1);
+    expect(takenNaSluiten(1, [0, 1])).toEqual([]);
+    expect(takenNaSluiten(2, [0, 1])).toEqual(['retourbericht na sluiten']);
+    expect(takenNaSluiten(2, [0, 1, 2])).toEqual([]);
   });
 });

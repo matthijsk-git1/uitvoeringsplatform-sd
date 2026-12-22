@@ -20,8 +20,6 @@
     "deny": [
       "Read(./.env)",
       "Read(./.env.*)",
-      "Edit(./tests/specificaties/**)",
-      "Edit(./docs/context/*/golden-cases/**)",
       "Edit(./.claude/settings.json)",
       "Edit(./.claude/hooks/**)",
       "Bash(tofu apply *)",

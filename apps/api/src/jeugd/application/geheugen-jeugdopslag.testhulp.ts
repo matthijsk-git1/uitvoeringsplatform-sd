@@ -1,6 +1,7 @@
 import type { AuditRegel } from '../../audit/audittrail.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
 import { BsnBestaatAl, type Herkomstsoort, type NieuwePersoon } from '../../personen/application/personenopslag.js';
+import type { Jeugddocument } from './jeugddocument.js';
 import type {
   Bevoegdheidsvaststelling,
   Jeugdaanvraag,
@@ -17,6 +18,9 @@ export class GeheugenJeugdopslag implements Jeugdtransacties {
   aanvragen: NieuweJeugdaanvraag[] = [];
   betrokkenheden: NieuweJeugdbetrokkenheid[] = [];
   vaststellingen: Bevoegdheidsvaststelling[] = [];
+  /** Paren van ouder en kind met een blokkade. */
+  blokkades: (readonly [ouder: string, jeugdige: string])[] = [];
+  documenten: Jeugddocument[] = [];
   audit: { gemeente: GemeenteId; regel: AuditRegel }[] = [];
   team: string | undefined = 'team-jeugd';
   /** Een ander maakt deze persoon aan terwijl de eerste poging loopt (RG2). */
@@ -77,12 +81,14 @@ export class GeheugenJeugdopslag implements Jeugdtransacties {
       voegAanvraagToe: async (aanvraag) => void this.aanvragen.push(aanvraag),
       voegBetrokkenheidToe: async (betrokkenheid) => void this.betrokkenheden.push(betrokkenheid),
       voegVaststellingToe: async (vaststelling) => void this.vaststellingen.push(vaststelling),
+      isGeblokkeerd: async (ouder, jeugdige) => this.blokkades.some(([o, j]) => o === ouder && j === jeugdige),
       aanvraag: async (id) => this.aanvragen.filter((a) => a.id === id).map(heel)[0],
       aanvragenVan: async (aanvrager) =>
         this.aanvragen
           .map(heel)
           .filter((a) => a.aanvrager === aanvrager)
           .reverse(),
+      documenten: async (aanvraag) => this.documenten.filter((d) => d.aanvraag === aanvraag),
       schrijfAudit: async (regel) => void this.audit.push({ gemeente, regel }),
     };
   }

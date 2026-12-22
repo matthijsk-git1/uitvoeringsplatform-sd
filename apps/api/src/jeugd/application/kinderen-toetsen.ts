@@ -9,7 +9,7 @@ import type { Gezagsbron, GezagOverKind } from '../../personen/application/gezag
 import { GeenInwoner, type Inwoner } from '../../personen/application/inwoner.js';
 import type { Bsn } from '../../personen/domain/koppelen.js';
 import { type Bevoegdheid, type Bronantwoord, toetsBevoegdheid } from '../domain/bevoegdheid.js';
-import type { GetoetsteHandeling, Jeugdopslag, Jeugdtransacties } from './jeugdopslag.js';
+import type { GetoetsteHandeling, Jeugdaanvraag, Jeugdopslag, Jeugdtransacties } from './jeugdopslag.js';
 
 // R-039 De bevoegdheid van een ouder, bij elke handeling opnieuw (docs/context/jeugd/regels.md; ADR-0043). Elke use case voor
 // een ouder begint hier: eerst lezen wat we weten, dan de bron vragen buiten een transactie, zodat niemand op een lock
@@ -34,6 +34,8 @@ export interface BekendKind {
   readonly bsn: Bsn;
   /** JJJJ-MM-DD */
   readonly geboortedatum: string;
+  /** Geldt er een blokkade voor deze ouder en dit kind? Los van een aanvraag van een andere ouder. */
+  readonly geblokkeerd: boolean;
 }
 
 /** Het antwoord van de bron over één kind, en wat dat voor deze ouder betekent. */
@@ -45,18 +47,36 @@ export interface GetoetstKind {
   readonly gegevens: BrpPersoon | undefined;
 }
 
+/** Of deze ouder nu bij één eigen aanvraag mag, en wat er over de toets moet worden vastgelegd. */
+export interface ToegangTotAanvraag {
+  /** Het interne ID van de ouder, als de gemeente hem kent. */
+  readonly persoon: string | undefined;
+  /** Het kind van de aanvraag; undefined als de aanvraag niet bestaat. */
+  readonly jeugdige: string | undefined;
+  /** De aanvraag, alleen als deze ouder haar deed en nu bevoegd is. */
+  readonly aanvraag: Jeugdaanvraag | undefined;
+  /** Legt de toets vast, in de transactie van het werk. */
+  readonly legVast: (opslag: Jeugdopslag) => Promise<void>;
+}
+
 export async function persoonMetBsn(opslag: Jeugdopslag, bsn: Bsn): Promise<string | undefined> {
   return (await opslag.personen.metBsn(bsn))[0]?.id;
 }
 
-/** Het kind van een aanvraag. Het heeft altijd een BSN en een geboortedatum: het kwam uit de BRP. */
-export async function bekendKind(opslag: Jeugdopslag, persoon: string): Promise<BekendKind> {
+/** Het kind van een aanvraag, voor deze ouder. Het heeft altijd een BSN en een geboortedatum: het kwam uit de BRP. */
+export async function bekendKind(
+  opslag: Jeugdopslag,
+  persoon: string,
+  /** De ouder die nu handelt; undefined als de gemeente hem niet kent, en dan is er ook geen blokkade. */
+  ouder: string | undefined,
+): Promise<BekendKind> {
   const bsn = await opslag.personen.bsnVan(persoon);
   const rij = bsn === null ? undefined : (await opslag.personen.metBsn(bsn))[0];
   if (bsn === null || rij === undefined || rij.geboortedatum === null) {
     throw new Error('Een jeugdige zonder BSN of geboortedatum in de administratie');
   }
-  return { persoon, bsn, geboortedatum: rij.geboortedatum };
+  const geblokkeerd = ouder !== undefined && (await opslag.isGeblokkeerd(ouder, persoon));
+  return { persoon, bsn, geboortedatum: rij.geboortedatum, geblokkeerd };
 }
 
 const STIL: Bronantwoord = 'bron niet bereikbaar';
@@ -79,7 +99,33 @@ export class KinderenToetsen {
       over = undefined;
     }
     const gegevens = await this.brp.bevraag(ouder.gemeente, kind.bsn);
-    return this.#oordeel(ouder, kind.bsn, kind.geboortedatum, over, gegevens, tijdstip);
+    return this.#oordeel(ouder, kind, over, gegevens, tijdstip);
+  }
+
+  /** De toegang tot één eigen aanvraag, op dit moment (V-J24). De bron wordt buiten een transactie gevraagd. */
+  async voorAanvraag(ouder: Inwoner, id: string, tijdstip: string): Promise<ToegangTotAanvraag> {
+    const { persoon, gevonden, kind } = await this.transacties.binnen(ouder.gemeente, async (opslag) => {
+      const aanvraag = await opslag.aanvraag(id);
+      const wie = await persoonMetBsn(opslag, ouder.bsn);
+      return {
+        persoon: wie,
+        gevonden: aanvraag,
+        kind: aanvraag && (await bekendKind(opslag, aanvraag.jeugdige, wie)),
+      };
+    });
+    // Ook voor wie niet de aanvrager is: dan legt de toets vast wat de bron over deze ouder zei (V-J5).
+    const getoetst = kind && (await this.voorKind(ouder, kind, tijdstip));
+    const mag = gevonden?.aanvrager === persoon && getoetst?.bevoegdheid.uitkomst === 'bevoegd';
+    return {
+      persoon,
+      jeugdige: kind?.persoon,
+      aanvraag: mag ? gevonden : undefined,
+      legVast: async (opslag) => {
+        if (getoetst === undefined) return;
+        const wie = { ouder: persoon, jeugdige: kind?.persoon };
+        await this.legVast(opslag, getoetst, wie, { aanvraag: id, handeling: 'raadplegen', tijdstip });
+      },
+    };
   }
 
   /**
@@ -92,7 +138,7 @@ export class KinderenToetsen {
       if (persoon === undefined) return [];
       const kinderen = new Set((await opslag.aanvragenVan(persoon)).map((a) => a.jeugdige));
       const bekend: BekendKind[] = [];
-      for (const kind of kinderen) bekend.push(await bekendKind(opslag, kind));
+      for (const kind of kinderen) bekend.push(await bekendKind(opslag, kind, persoon));
       return bekend;
     });
     let genoemd: readonly GezagOverKind[];
@@ -106,9 +152,12 @@ export class KinderenToetsen {
     for (const over of genoemd) {
       const gegevens = await this.brp.bevraag(ouder.gemeente, over.kind);
       // Een kind dat niet in de BRP van deze gemeente staat, kennen we niet: ook geen geboortedatum om op te toetsen.
-      const geboortedatum = gegevens?.geboortedatum ?? eerder.find((k) => k.bsn === over.kind)?.geboortedatum;
+      const bekend = eerder.find((k) => k.bsn === over.kind);
+      const geboortedatum = gegevens?.geboortedatum ?? bekend?.geboortedatum;
       if (geboortedatum === undefined) continue;
-      getoetst.push(this.#oordeel(ouder, over.kind, geboortedatum, over, gegevens, tijdstip));
+      // Een blokkade hoort bij een aanvraag van deze ouder, dus zonder eerdere aanvraag is er geen.
+      const kind = { bsn: over.kind, geboortedatum, geblokkeerd: bekend?.geblokkeerd ?? false };
+      getoetst.push(this.#oordeel(ouder, kind, over, gegevens, tijdstip));
     }
     for (const kind of eerder.filter((k) => !genoemd.some((over) => over.kind === k.bsn))) {
       getoetst.push(await this.voorKind(ouder, kind, tijdstip));
@@ -140,8 +189,7 @@ export class KinderenToetsen {
 
   #oordeel(
     ouder: Inwoner,
-    bsn: Bsn,
-    geboortedatum: string,
+    { bsn, geboortedatum, geblokkeerd }: Omit<BekendKind, 'persoon'>,
     /** Geen antwoord over dit kind telt als een bron die zwijgt: dicht bij twijfel. */
     over: GezagOverKind | undefined,
     gegevens: BrpPersoon | undefined,
@@ -153,6 +201,7 @@ export class KinderenToetsen {
       antwoord,
       gegevens,
       bevoegdheid: toetsBevoegdheid({
+        geblokkeerd,
         antwoord,
         ouderHeeftGezag: over?.gezagsdragers.includes(ouder.bsn) ?? false,
         geboortedatum: kalenderdatum(geboortedatum),

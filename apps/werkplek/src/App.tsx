@@ -9,6 +9,8 @@ import { BesluitVoorbereidenScherm } from './BesluitVoorbereidenScherm';
 import { ContactmomentScherm } from './ContactmomentScherm';
 import { type Doel, Doelbalk, DOELEN } from './Doelbalk';
 import { DocumentenScherm } from './DocumentenScherm';
+import { JeugdbeoordelingScherm } from './JeugdbeoordelingScherm';
+import { JeugddocumentenScherm } from './JeugddocumentenScherm';
 import { JeugdteamScherm } from './JeugdteamScherm';
 import { JeugdwerkvoorraadScherm } from './JeugdwerkvoorraadScherm';
 import { JeugdzaakScherm } from './JeugdzaakScherm';
@@ -132,6 +134,12 @@ const SCHERMEN: readonly Scherm[] = [
   scherm('/', 'jeugdteamleider', DOELEN.jeugdteam, () => <JeugdteamScherm />, '/jeugd/team'),
   scherm('/jeugd/team', 'jeugdteamleider', DOELEN.jeugdteam, () => <JeugdteamScherm />),
   scherm('/jeugd/aanvragen/:id', null, DOELEN.jeugdzaak, ({ parameters }) => <JeugdzaakScherm id={parameters.id} />),
+  scherm('/jeugd/aanvragen/:id/beoordeling', null, DOELEN.jeugdbeoordeling, ({ parameters }) => (
+    <JeugdbeoordelingScherm id={parameters.id} />
+  )),
+  scherm('/jeugd/aanvragen/:id/documenten', null, DOELEN.jeugddocumenten, ({ parameters }) => (
+    <JeugddocumentenScherm id={parameters.id} />
+  )),
   // Met de rol beheerder (en nooit een andere, BH2) is Beheer het startscherm (R-023, ADR-0035).
   scherm('/', 'beheerder', DOELEN.beheer, () => <BeheerScherm />, '/beheer'),
   scherm('/beheer', 'beheerder', DOELEN.beheer, () => <BeheerScherm />),

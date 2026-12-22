@@ -13,12 +13,17 @@ import {
   type TestSleutels,
 } from '../../../authenticatie/sleutels.testhulp.js';
 import { TokenControle } from '../../../authenticatie/token-controle.js';
+import { GeheugenInhoudsopslag } from '../../../documentinhoud/application/geheugen-inhoudsopslag.testhulp.js';
 import { parseGemeente } from '../../../gemeente/gemeente.js';
 import { LogModule } from '../../../log/log.module.js';
 import { TESTBSN_A } from '../../../testhulp/bsn.testhulp.js';
 import { GeheugenJeugdwerk, jeugdaanvraag } from '../../application/geheugen-jeugdwerk.testhulp.js';
+import { Beoordelen } from '../../application/beoordelen.js';
+import { GezagBehandelen } from '../../application/gezag-behandelen.js';
+import { JeugddocumentenBehandelen } from '../../application/jeugddocumenten-consulent.js';
 import { JeugdwerkVerdelen } from '../../application/jeugdwerk-verdelen.js';
 import { JeugdzakenBehandelen } from '../../application/jeugdzaken-behandelen.js';
+import { JeugddocumentenController } from './jeugddocumenten.controller.js';
 import { JeugdWerkplekController } from './jeugd-werkplek.controller.js';
 
 // De routes van Jeugd in de werkplek over HTTP (R-041 in docs/context/jeugd/regels.md), met de echte guards en
@@ -30,11 +35,24 @@ const NU = '2027-02-22T10:00:00.000Z';
 let opslag = new GeheugenJeugdwerk();
 const transacties: Pick<GeheugenJeugdwerk, 'binnen'> = { binnen: (gemeente, werk) => opslag.binnen(gemeente, werk) };
 
+const inhoud = new GeheugenInhoudsopslag();
+
 @Module({
-  controllers: [JeugdWerkplekController],
+  controllers: [JeugdWerkplekController, JeugddocumentenController],
   providers: [
     { provide: JeugdzakenBehandelen, useValue: new JeugdzakenBehandelen(transacties, () => NU) },
     { provide: JeugdwerkVerdelen, useValue: new JeugdwerkVerdelen(transacties, () => NU) },
+    { provide: Beoordelen, useValue: new Beoordelen(transacties, () => NU) },
+    {
+      provide: JeugddocumentenBehandelen,
+      useValue: new JeugddocumentenBehandelen(
+        transacties,
+        inhoud,
+        () => NU,
+        () => 'JD-1',
+      ),
+    },
+    { provide: GezagBehandelen, useValue: new GezagBehandelen(transacties, () => NU) },
   ],
 })
 class TestModule {}
@@ -92,11 +110,21 @@ async function vraag(methode: string, pad: string, bearer?: string, body?: unkno
   return { status: antwoord.status, body: (await antwoord.json()) as unknown, kop: antwoord.headers };
 }
 
+const PDF = Buffer.from('%PDF-1.7 synthetisch').toString('base64');
 const EERSTE = { van: null, naar: 'u-jasmijn' };
 const OP_EEN_AANVRAAG: [string, string, unknown?][] = [
   ['GET', ''],
   ['POST', '/oppakken'],
   ['POST', '/toewijzen', { van: 'u-jasmijn', naar: 'u-jelle', reden: 'afwezig' }],
+  ['POST', '/andere-ouder', { uitkomst: 'bezwaar', dag: '2027-02-10', manier: 'telefoon' }],
+  ['POST', '/blokkade', { reden: 'uitspraak nog niet in de bron' }],
+  ['POST', '/blokkade/opheffen'],
+  ['GET', '/beoordeling'],
+  ['PUT', '/beoordeling', { versie: 0 }],
+  ['GET', '/documenten'],
+  ['POST', '/documenten', { soort: 'ander stuk', inhoud: PDF }],
+  ['GET', '/documenten/JD-1'],
+  ['POST', '/documenten/JD-1/vrijgeven'],
 ];
 const ROUTES: [string, string, unknown?][] = [
   ['GET', '/werkvoorraad'],
@@ -134,6 +162,84 @@ describe('de route van de medewerkers van Jeugd', () => {
     expect(await vraag('POST', '/aanvragen/JA-1/toewijzen', await joost(), zonderReden)).toMatchObject({
       status: 422,
       body: { reden: 'reden ontbreekt' },
+    });
+  });
+
+  it('de andere ouder en de blokkade: pas na het oppakken, met de reden als het niet past', async () => {
+    const wie = await jasmijn();
+    const doe = (pad: string, body?: unknown) => vraag('POST', `/aanvragen/JA-1${pad}`, wie, body);
+    const uitkomst = { uitkomst: 'niet bereikt', dag: '2027-02-10', manier: 'brief' };
+    await vraag('POST', '/aanvragen/JA-1/toewijzen', await joost(), EERSTE);
+    expect(await doe('/andere-ouder', uitkomst)).toMatchObject({ status: 409, body: { reden: 'nog niet opgepakt' } });
+
+    await doe('/oppakken');
+    expect(await doe('/andere-ouder', uitkomst)).toMatchObject({ status: 200, body: { uitkomst: 'niet bereikt' } });
+    expect(await doe('/andere-ouder', {})).toMatchObject({ status: 422, body: { reden: 'uitkomst ontbreekt' } });
+    expect((await doe('/andere-ouder', { ...uitkomst, naam: 'x' })).status).toBe(400);
+    expect(await doe('/blokkade/opheffen')).toMatchObject({ status: 409, body: { reden: 'geen blokkade' } });
+    const blokkade = { reden: 'onduidelijk wie het gezag heeft' };
+    expect(await doe('/blokkade', blokkade)).toMatchObject({ status: 200, body: { geblokkeerd: true } });
+    expect(await vraag('GET', '/aanvragen/JA-1', wie)).toMatchObject({
+      body: { blokkade, andereOuder: { uitkomsten: [uitkomst] } },
+    });
+    expect(await doe('/blokkade/opheffen')).toMatchObject({ status: 200, body: { geblokkeerd: false } });
+  });
+
+  it('de beoordeling: opslaan, wat er ontbreekt, een oude versie 409 en een fout 422', async () => {
+    const wie = await jasmijn();
+    await vraag('POST', '/aanvragen/JA-1/toewijzen', await joost(), EERSTE);
+    await vraag('POST', '/aanvragen/JA-1/oppakken', wie);
+    const slaOp = (body: unknown) => vraag('PUT', '/aanvragen/JA-1/beoordeling', wie, body);
+    expect(await slaOp({ versie: 0, hulpvraag: 'x' })).toMatchObject({ status: 200, body: { versie: 1 } });
+    expect(await vraag('GET', '/aanvragen/JA-1/beoordeling', wie)).toMatchObject({
+      status: 200,
+      body: { versie: 1, hulpvraag: 'x', ontbreekt: expect.arrayContaining(['betrokkenheid van het kind']) },
+    });
+    expect(await slaOp({ versie: 0 })).toMatchObject({ status: 409, body: { reden: 'beoordeling veranderd' } });
+    // Zes volle onderdelen in tekens van drie bytes passen in de standaardgrens van een verzoek.
+    const vol = '€'.repeat(4000);
+    const delen = ['hulpvraag', 'problemen', 'nodigeHulp', 'eigenMogelijkheden', 'andereWet', 'betrokkenheidKind'];
+    const volleBody = { versie: 1, ...Object.fromEntries(delen.map((d) => [d, vol])) };
+    expect(await slaOp(volleBody)).toMatchObject({ status: 200, body: { versie: 2 } });
+    expect(await slaOp({ versie: 2, problemen: `${vol}x` })).toMatchObject({
+      status: 422,
+      body: { reden: 'tekst te lang' },
+    });
+    for (const body of [{}, { versie: 1, onbekend: 'x' }, { versie: -1 }]) expect((await slaOp(body)).status).toBe(400);
+  });
+
+  it('een document: toevoegen, ophalen als bijlage en vrijgeven', async () => {
+    const wie = await jasmijn();
+    await vraag('POST', '/aanvragen/JA-1/toewijzen', await joost(), EERSTE);
+    await vraag('POST', '/aanvragen/JA-1/oppakken', wie);
+    const pad = '/aanvragen/JA-1/documenten';
+    expect(await vraag('POST', pad, wie, { soort: 'ander stuk', inhoud: PDF })).toMatchObject({
+      status: 201,
+      body: { id: 'JD-1', soort: 'ander stuk', vrijgegevenOp: null },
+    });
+    const bijlage = await fetch(`${basis}/jeugd${pad}/JD-1`, { headers: { authorization: `Bearer ${wie}` } });
+    expect(bijlage.headers.get('content-disposition')).toBe('attachment; filename="document-JD-1.pdf"');
+    expect(Buffer.from(await bijlage.arrayBuffer()).toString('base64')).toBe(PDF);
+    expect(await vraag('POST', `${pad}/JD-1/vrijgeven`, wie)).toMatchObject({
+      status: 200,
+      body: { vrijgegevenOp: NU },
+    });
+    expect(await vraag('POST', `${pad}/JD-1/vrijgeven`, wie)).toMatchObject({
+      status: 409,
+      body: { reden: 'al vrijgegeven' },
+    });
+    expect(await vraag('POST', pad, wie, { inhoud: PDF })).toMatchObject({
+      status: 422,
+      body: { reden: 'soort ontbreekt' },
+    });
+    for (const body of [{ soort: 'ander stuk' }, { soort: 'ander stuk', inhoud: '%' }, { inhoud: PDF, naam: 'x' }]) {
+      expect((await vraag('POST', pad, wie, body)).status).toBe(400);
+    }
+    // Groter dan 5 MB, maar binnen de 7 MB die deze route mag lezen: 422 met de reden, geen 413.
+    const teGroot = Buffer.concat([Buffer.from('%PDF-1.7'), Buffer.alloc(5 * 1024 * 1024)]).toString('base64');
+    expect(await vraag('POST', pad, wie, { soort: 'ander stuk', inhoud: teGroot })).toMatchObject({
+      status: 422,
+      body: { reden: 'het document is groter dan 5 MB' },
     });
   });
 
@@ -201,6 +307,7 @@ describe('elke route met elke rol (V-J21, V-J23)', () => {
       ]);
     }
     expect(opslag.toewijzingen).toHaveLength(1);
+    expect([opslag.uitkomsten, opslag.blokkades, opslag.beoordelingen, opslag.documenten]).toEqual([[], [], [], []]);
   });
 
   it('een nummer met andere tekens: 400', async () => {

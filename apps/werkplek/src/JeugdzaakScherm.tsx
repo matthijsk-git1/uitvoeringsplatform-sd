@@ -9,13 +9,16 @@ import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { useCallback, useEffect, useState } from 'react';
 import { haalJeugdzaak, type Jeugdzaak, pakJeugdaanvraagOp } from './bff/jeugd';
 import { useFocusNa } from './focus-na';
+import { JeugdGezag, JEUGDTAAK, JeugdToegang } from './JeugdGezag';
 import { datum, datumOfOnbekend } from './opmaak';
 import './overzicht.css';
 import './zaak.css';
 
 // Eén aanvraag voor jeugdhulp, voor de jeugdconsulent bij wie ze ligt (R-041 van jeugd). `GET /api/jeugd/aanvragen/:id`:
 // één verzoek, dus één auditregel per keer openen. Openen is geen oppakken. Wie geen toegang heeft, ziet hetzelfde als bij
-// een nummer dat niet bestaat; ook een teamleider en een medewerker van de Wmo.
+// een nummer dat niet bestaat; ook een teamleider en een medewerker van de Wmo. Na elke handeling haalt het scherm de
+// aanvraag opnieuw op: wat er openstaat en wat het besluit tegenhoudt, leidt de API af. De beoordeling en de documenten zijn
+// eigen schermen, want elk schrijft bij het openen een eigen auditregel.
 
 type Stand =
   { soort: 'laden' } | { soort: 'gevonden'; zaak: Jeugdzaak } | { soort: 'niet gevonden' } | { soort: 'fout' };
@@ -24,7 +27,7 @@ const STATUS_ID = 'jeugdzaak-bericht';
 
 export function JeugdzaakScherm({ id }: { id: string }) {
   const [stand, zetStand] = useState<Stand>({ soort: 'laden' });
-  const [bericht, zetBericht] = useState('');
+  const [bericht, zetBericht] = useState<{ soort: 'info' | 'fout'; tekst: string }>();
   const [bezig, zetBezig] = useState(false);
   const focusNa = useFocusNa();
 
@@ -44,10 +47,14 @@ export function JeugdzaakScherm({ id }: { id: string }) {
   async function oppakken() {
     if (bezig) return;
     zetBezig(true);
-    zetBericht('');
-    zetBericht(await pakJeugdaanvraagOp(id));
-    await laad();
+    zetBericht(undefined);
+    await naHandeling({ soort: 'info', tekst: await pakJeugdaanvraagOp(id) });
     zetBezig(false);
+  }
+
+  async function naHandeling(nieuw: { soort: 'info' | 'fout'; tekst: string }) {
+    zetBericht(nieuw);
+    await laad();
     focusNa(STATUS_ID);
   }
 
@@ -77,7 +84,7 @@ export function JeugdzaakScherm({ id }: { id: string }) {
         )}
       </div>
       <div role="status" id={STATUS_ID} tabIndex={-1}>
-        {bericht && <Mededeling soort="info">{bericht}</Mededeling>}
+        {bericht && <Mededeling soort={bericht.soort}>{bericht.tekst}</Mededeling>}
       </div>
       {stand.soort === 'laden' && <Paragraph>Bezig met laden…</Paragraph>}
       {stand.soort === 'niet gevonden' && (
@@ -93,6 +100,15 @@ export function JeugdzaakScherm({ id }: { id: string }) {
       {zaak && (
         <div className="zaak__overzicht">
           <div className="zaak__kolom">
+            {zaak.taken.length > 0 && (
+              <Kaart variant="overzicht" titel="Taken">
+                {zaak.taken.map((taak) => (
+                  <Paragraph key={taak}>
+                    <strong>{JEUGDTAAK[taak].naam}.</strong> {JEUGDTAAK[taak].uitleg}
+                  </Paragraph>
+                ))}
+              </Kaart>
+            )}
             <Kaart variant="overzicht" titel="Hulpvraag">
               <Paragraph className="uitvoeringsplatform-vrije-tekst">{zaak.hulpvraag}</Paragraph>
             </Kaart>
@@ -106,6 +122,7 @@ export function JeugdzaakScherm({ id }: { id: string }) {
                 <dd>{zaak.aanvrager.naam}</dd>
               </dl>
             </Kaart>
+            <JeugdGezag zaak={zaak} onAfloop={(b) => void naHandeling(b)} />
           </div>
           <div className="zaak__kolom">
             <Kaart variant="overzicht" titel="Aanvraag">
@@ -119,6 +136,17 @@ export function JeugdzaakScherm({ id }: { id: string }) {
               </dl>
               <p className="uitvoeringsplatform-uitleg">{zaak.beslissing.uitleg}</p>
             </Kaart>
+            <Kaart variant="overzicht" titel="Beoordelen">
+              <ul className="zaak__links">
+                <li>
+                  <Link href={`/jeugd/aanvragen/${encodeURIComponent(id)}/beoordeling`}>Beoordeling</Link>
+                </li>
+                <li>
+                  <Link href={`/jeugd/aanvragen/${encodeURIComponent(id)}/documenten`}>Documenten</Link>
+                </li>
+              </ul>
+            </Kaart>
+            <JeugdToegang zaak={zaak} onAfloop={(b) => void naHandeling(b)} />
           </div>
         </div>
       )}

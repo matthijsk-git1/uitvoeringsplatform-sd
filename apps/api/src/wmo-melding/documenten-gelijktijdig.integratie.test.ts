@@ -1,13 +1,13 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { type Kysely, sql, type Transaction } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { Inhoudsopslag } from '../documentinhoud/application/inhoudsopslag.js';
 import type { Schema } from '../database/schema.js';
 import { leesBeheerConfiguratie, leesConfiguratie } from '../gemeente/configuratie.js';
 import { type GemeenteId, parseGemeente } from '../gemeente/gemeente.js';
 import { GemeenteDatabases, maakPostgresDatabase } from '../gemeente/gemeente-databases.js';
 import { DocumentOpslag } from './adapters/database/document-opslag.js';
 import { AlVrijgegeven, DocumentToevoegen, DocumentVrijgeven } from './application/documenten-consulent.js';
-import type { Inhoudsopslag } from './application/documentopslag.js';
 import type { PortaalLezer } from './application/eigen-zaak-inzien.js';
 import { MeldingNietGevonden } from './application/melding-inzien.js';
 import { PersoonlijkPlanIndienen } from './application/persoonlijk-plan.js';

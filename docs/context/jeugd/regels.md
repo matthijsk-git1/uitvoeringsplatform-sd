@@ -3,7 +3,7 @@
 Elke regel heeft een ID, een bron, een geldigheidsperiode en minstens één concept-case. Code verwijst naar het
 regel-ID. De nummers lopen door na die van `docs/context/archief/regels.md` (R-034 tot en met R-036).
 
-Stand 2026-12-22: concept. Gebouwd zijn R-037, R-038 en het deel van R-039 voor de aanvrager (J3); de rest nog niet. De tekst volgt de besluiten JB1 tot en met JB7 in
+Stand 2026-12-22: concept. Gebouwd zijn R-037 tot en met R-042 (J3 tot en met J5), behalve wat bij vaststellen, mailen en verzenden hoort; R-043 en verder nog niet. De tekst volgt de besluiten JB1 tot en met JB7 in
 `docs/ontwerp/plan-jeugd-als-tweede-domein.md` (akkoord van Matthijs op 2026-12-22). De concept-cases V-J1 tot en met
 V-J24 staan in `wacht-op-plan/`. Waar deze regels een bestaande regel raken (R-005, R-023, R-034 en R-036), verandert
 die tekst pas in de pull request van de bouwstap.
@@ -128,15 +128,21 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     besluit over welk bewijs volstaat.
 - Keuzes bij het bouwen (J3) [P]:
   - Noemt de bron een kind helemaal niet, dan telt dat als `bron niet bereikbaar`: dicht bij twijfel.
-  - Alleen de aanvrager ziet de aanvraag, zolang de bron nu zegt dat hij bevoegd is. Wat de andere ouder met gezag ziet,
-    komt bij R-040 (J5).
+  - Alleen de aanvrager ziet de aanvraag, zolang de bron nu zegt dat hij bevoegd is. De andere ouder ziet haar niet (R-040).
   - De kinderen tonen geeft één auditregel `kinderen raadplegen` met de ouder als object, en per kind dat al in de administratie
     staat een regel met `namens` en een vaststelling.
   - De bron krijgt twee seconden. Te laat telt als `bron niet bereikbaar`.
+- Keuzes bij het bouwen (J5) [P]:
+  - De redenen voor een blokkade zijn `uitspraak nog niet in de bron` en `onduidelijk wie het gezag heeft`. Geen vrije tekst.
+  - Blokkeren kan zodra de consulent de zaak heeft opgepakt. Een tweede blokkade over een die al geldt, wordt geweigerd.
+  - Een blokkade geldt voor deze ouder en dit kind, dus voor elke aanvraag van die ouder voor dat kind.
+  - De consulent ziet het laatste echte antwoord van de bron met het tijdstip. Zweeg de bron daarna, dan blijft dat antwoord staan.
 - Concept-cases: V-J1, V-J3 tot en met V-J8, V-J15, V-J17, V-J24.
 - Code: `namens` in de audit in `apps/api/src/audit/audittrail.ts` en migratie `0043-namens-in-audit` (J2). De poort in
   `apps/api/src/personen/application/gezagsbron.ts`, de regel in `apps/api/src/jeugd/domain/bevoegdheid.ts` en de toets bij elke
-  handeling in `jeugd/application/kinderen-toetsen.ts` (J3). De blokkade en de taken: nog niet gebouwd (J5).
+  handeling in `jeugd/application/kinderen-toetsen.ts` (J3). De blokkade in
+  `jeugd/domain/blokkade.ts` en `application/gezag-behandelen.ts`, de taken in `jeugd/domain/taken.ts`, migratie `0047-jeugd-andere-ouder`
+  (J5). De taak `bevoegdheid veranderd`: nog niet gebouwd (J6).
 
 ## R-040 De andere ouder met gezag
 
@@ -165,8 +171,16 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     bereiken? Jurist (vraag 1 in het plan).
   - [Q] Moet de beschikking ook aan de andere ouder worden bekendgemaakt (B-007 art. 3:41)? Jurist (vraag 3). [P] Tot dan
     krijgt de consulent bij gezamenlijk gezag na het vaststellen een taak om dat te beoordelen.
+  - [Q] Mag of moet de andere ouder met gezag de aanvraag in het portaal zien? Nu niet: hij krijgt hetzelfde antwoord als bij een
+    zaak die niet bestaat. Privacy officer.
+- Keuzes bij het bouwen (J5) [P]:
+  - Vastleggen kan zodra de consulent de zaak heeft opgepakt. De dag ligt niet vóór de aanvraag en niet in de toekomst.
+  - De manier komt uit een vaste lijst: `telefoon`, `brief`, `e-mail` of `gesprek`. Wat de andere ouder zei, legt het systeem niet vast.
+  - Is er nog niets vastgelegd, dan staat dat op het scherm van de zaak en houdt het het besluit tegen, maar er is geen taak: die
+    ontstaat pas bij `bezwaar` of `niet bereikt`.
 - Concept-cases: V-J9, V-J10.
-- Code: nog niet gebouwd (J5).
+- Code: `apps/api/src/jeugd/domain/andere-ouder.ts`, `domain/taken.ts` en `application/gezag-behandelen.ts`, migratie
+  `0047-jeugd-andere-ouder`; in de werkplek `JeugdGezag.tsx` (J5). Dat het vaststellen erop stuit: nog niet gebouwd (J6).
 
 ## R-041 Behandelen: wie de zaak heeft en wie haar ziet
 
@@ -214,14 +228,24 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - Ze noemt onder wiens verantwoordelijkheid ze is gemaakt, met de functie en niet met een registratienummer.
   - Een beoordeling mag onvolledig worden opgeslagen, als versie. **Aanbieden** kan pas als alle onderdelen en de
     verantwoordelijke zijn ingevuld.
-  - Eén document hoort erbij: een stuk dat voor deze beoordeling nodig is, met een soort uit een vaste lijst voor Jeugd. De
+  - Een document kan erbij: een stuk dat voor deze beoordeling nodig is, met een soort uit een vaste lijst voor Jeugd. De
     ouder ziet het alleen als het is vrijgegeven en R-039 slaagt.
   - De beoordeling is niet zichtbaar in het portaal. [P] De motivering in de beschikking wel.
 - Open vragen:
   - [Q] Welke afwegingen een gemeente over eigen mogelijkheden maakt, hoort in de verordening (B-024 art. 2.9; B-065). Die
     is er niet; daarom kent de PoC alleen toe en wijst ze niet af.
+- Keuzes bij het bouwen (J5) [P]:
+  - De soorten: `informatie van school`, `verslag van een hulpverlener`, `stuk van de ouder` en `ander stuk`. Geen vrije omschrijving.
+    Het plan noemde één document; het systeem staat er meer toe.
+  - Een onderdeel heeft hoogstens 4000 tekens, de verantwoordelijke 100 en geen cijfers: een functie heeft die niet, een
+    registratienummer wel.
+  - Slaat een ander scherm intussen op, dan wordt opslaan geweigerd en blijft de eigen tekst staan.
+  - Vrijgeven kan niet terug, net als bij de Wmo (R-018).
 - Concept-cases: V-J12, V-J24.
-- Code: nog niet gebouwd (J5).
+- Code: `apps/api/src/jeugd/domain/beoordeling.ts` en `domain/document.ts`, `application/beoordelen.ts`, `jeugddocumenten-consulent.ts` en
+  `jeugddocumenten-ouder.ts`, migratie `0048-jeugd-beoordeling`; wat voor elk domein gelijk is aan een document staat in
+  `apps/api/src/documentinhoud/`. De schermen `JeugdbeoordelingScherm.tsx` en `JeugddocumentenScherm.tsx` in de werkplek, en
+  `GedeeldeDocumenten.tsx` in het portaal (J5). Aanbieden: nog niet gebouwd (J6).
 
 ## R-043 Het besluit
 

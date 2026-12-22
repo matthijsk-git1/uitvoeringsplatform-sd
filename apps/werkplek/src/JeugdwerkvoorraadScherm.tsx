@@ -9,6 +9,7 @@ import { Tabel } from '@uitvoeringsplatform/design-system/tabel';
 import { useEffect, useState } from 'react';
 import { haalJeugdwerkvoorraad, type Jeugdwerkvoorraad, pakJeugdaanvraagOp } from './bff/jeugd';
 import { useFocusNa } from './focus-na';
+import { JEUGDTAAK } from './JeugdGezag';
 import { datum, datumOfOnbekend } from './opmaak';
 import './overzicht.css';
 import './werkvoorraad.css';
@@ -23,6 +24,7 @@ const KOLOMMEN = [
   { kop: 'Ontvangen op' },
   { kop: 'Besluit uiterlijk' },
   { kop: 'Stand' },
+  { kop: 'Taken' },
   { kop: 'Actie', verborgen: true, smal: 'acties' },
 ] as const;
 
@@ -102,6 +104,7 @@ export function JeugdwerkvoorraadScherm() {
                     <span key="stand" className="werkvoorraad__status">
                       {a.stand}
                     </span>,
+                    a.taken.length === 0 ? 'geen' : a.taken.map((taak) => JEUGDTAAK[taak].naam).join(', '),
                     a.stand === 'toegewezen' && (
                       <Button
                         key="oppakken"

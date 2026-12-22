@@ -75,8 +75,17 @@ describe('dekking van de routes', () => {
       'DocumentenController.voegToe',
       // R-041 van jeugd: één aanvraag jeugdhulp, alleen voor de rollen van Jeugd (ADR-0042).
       'JeugdWerkplekController.aanvraag',
+      'JeugdWerkplekController.beoordeling',
+      'JeugdWerkplekController.blokkeer',
+      'JeugdWerkplekController.hefBlokkadeOp',
+      'JeugdWerkplekController.legAndereOuderVast',
       'JeugdWerkplekController.pakOp',
+      'JeugdWerkplekController.slaBeoordelingOp',
       'JeugdWerkplekController.wijsToe',
+      'JeugddocumentenController.geefVrij',
+      'JeugddocumentenController.haal',
+      'JeugddocumentenController.lijst',
+      'JeugddocumentenController.voegToe',
       'TakenController.handelAf',
       // R-033: opnieuw versturen vanuit een taak bij één melding (ADR-0038, optie 7A).
       'ToewijzingController.handelAfZonderVersturen',

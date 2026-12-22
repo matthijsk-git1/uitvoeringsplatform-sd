@@ -13,12 +13,14 @@ import {
   type TestSleutels,
 } from '../../../authenticatie/sleutels.testhulp.js';
 import { TokenControle } from '../../../authenticatie/token-controle.js';
+import { GeheugenInhoudsopslag } from '../../../documentinhoud/application/geheugen-inhoudsopslag.testhulp.js';
 import { parseGemeente } from '../../../gemeente/gemeente.js';
 import { GesimuleerdeBrp, SYNTHETISCHE_BRP } from '../../../personen/adapters/gesimuleerde-brp.js';
 import { type Gezagsaanwijzing, NagebootsteGezagsbron } from '../../../personen/adapters/nagebootste-gezagsbron.js';
 import { TESTINWONERS, TESTKINDEREN } from '../../../personen/adapters/testinwoners.js';
 import { EIGEN_JEUGDAANVRAAG_VELDEN, EigenJeugdaanvragen } from '../../application/eigen-jeugdaanvragen.js';
 import { GeheugenJeugdopslag } from '../../application/geheugen-jeugdopslag.testhulp.js';
+import { JeugddocumentenVoorDeOuder } from '../../application/jeugddocumenten-ouder.js';
 import { JeugdhulpAanvragen } from '../../application/jeugdhulp-aanvragen.js';
 import { KinderenToetsen } from '../../application/kinderen-toetsen.js';
 import { KIND_VELDEN, KinderenTonen } from '../../application/kinderen-tonen.js';
@@ -42,6 +44,7 @@ let teller = 0;
 const nieuwId = () => String((teller += 1));
 const brp = new GesimuleerdeBrp(SYNTHETISCHE_BRP);
 const sleutelmaker = new HmacKindsleutels('een synthetisch geheim van genoeg tekens');
+const inhoud = new GeheugenInhoudsopslag();
 const toets = new KinderenToetsen(new NagebootsteGezagsbron(async () => aanwijzingen), brp, transacties, nieuwId);
 
 @Module({
@@ -53,6 +56,10 @@ const toets = new KinderenToetsen(new NagebootsteGezagsbron(async () => aanwijzi
       useValue: new JeugdhulpAanvragen(toets, transacties, sleutelmaker, brp, () => NU, nieuwId),
     },
     { provide: EigenJeugdaanvragen, useValue: new EigenJeugdaanvragen(toets, transacties, () => NU) },
+    {
+      provide: JeugddocumentenVoorDeOuder,
+      useValue: new JeugddocumentenVoorDeOuder(toets, transacties, inhoud, () => NU),
+    },
   ],
 })
 class TestModule {}
@@ -192,7 +199,58 @@ describe('/portaal/jeugd', () => {
     });
   });
 
-  it.each(['/kinderen', '/aanvragen', '/aanvragen/JA-1'])('%s: zonder token 401, een medewerker 403', async (pad) => {
+  it('een gedeeld document: in de lijst, en als bijlage; niet voor een ander en niet zonder vrijgave (R-042)', async () => {
+    const token = await ouder('karolien');
+    const { id } = (await vraag('/aanvragen', token, aanvraag(await sleutelVanKyona()))).body as { id: string };
+    const PDF = new TextEncoder().encode('%PDF-1.7 synthetisch');
+    const bewaard = await inhoud.bewaar(parseGemeente('vlietdorp', namen), PDF);
+    const document = {
+      id: 'JD-1',
+      aanvraag: id,
+      soort: 'informatie van school' as const,
+      mediatype: 'application/pdf' as const,
+      grootte: bewaard.grootte,
+      sha256: bewaard.sha256,
+      objectsleutel: bewaard.sleutel,
+      objectversie: bewaard.versie,
+      toegevoegdOp: NU,
+    };
+    opslag.documenten = [
+      { ...document, vrijgegevenOp: NU },
+      { ...document, id: 'JD-2', vrijgegevenOp: null },
+    ];
+    const lijst = await vraag(`/aanvragen/${id}/documenten`, token);
+    expect(lijst).toMatchObject({ status: 200, body: [{ id: 'JD-1', soort: 'informatie van school' }] });
+    expect(JSON.stringify(lijst.body)).not.toMatch(/JD-2|obj-|v1|sha256/);
+
+    const haal = (nummer: string, wie: string) =>
+      fetch(`${basis}/portaal/jeugd/aanvragen/${id}/documenten/${nummer}`, {
+        headers: { authorization: `Bearer ${wie}` },
+      });
+    const bijlage = await haal('JD-1', token);
+    expect(bijlage.status).toBe(200);
+    expect(bijlage.headers.get('content-disposition')).toBe('attachment; filename="document-JD-1.pdf"');
+    expect(bijlage.headers.get('cache-control')).toBe('no-store');
+    expect(new Uint8Array(await bijlage.arrayBuffer())).toEqual(PDF);
+
+    const bestaatNiet = await (await haal('JD-9', token)).json();
+    for (const [nummer, wie] of [
+      ['JD-2', token],
+      ['JD-1', await ouder('karel')],
+      ['JD-1', await ouder('karolien', 'heuvelstad')],
+    ] as const) {
+      const geweigerd = await haal(nummer, wie);
+      expect([geweigerd.status, await geweigerd.json()]).toEqual([404, bestaatNiet]);
+    }
+  });
+
+  it.each([
+    '/kinderen',
+    '/aanvragen',
+    '/aanvragen/JA-1',
+    '/aanvragen/JA-1/documenten',
+    '/aanvragen/JA-1/documenten/JD-1',
+  ])('%s: zonder token 401, een medewerker 403', async (pad) => {
     expect((await vraag(pad, undefined)).status).toBe(401);
     for (const rol of ['consulent', 'teamleider', 'toetser', 'besluitvormer', 'beheerder']) {
       const token = await maakToken(sleutels, { realm: 'vlietdorp', sub: 'u-1', rollen: [rol] });

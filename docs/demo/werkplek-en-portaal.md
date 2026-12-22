@@ -226,7 +226,18 @@ Vlietdorp.
    `jelle`, een collega in hetzelfde Jeugdteam, krijgt hetzelfde. Elke poging staat in de audit.
 7. Laat `joost` de aanvraag herverdelen naar Jelle, met een reden. Jasmijn ziet haar daarna niet meer, ook niet via het oude adres.
 
-Het beoordelen, het bericht en het besluit zijn nog niet gebouwd (J5 en J6). In de audit staat wel elke poging, met
+Met twee ouders die samen het gezag hebben (R-040 en R-042):
+
+8. Log in het portaal in als `edwina` en vraag jeugdhulp aan voor Esmee. `ewald`, de andere ouder, kan ook voor Esmee aanvragen, maar ziet
+   de aanvraag van Edwina niet.
+9. Laat `joost` haar toewijzen aan Jasmijn, en laat `jasmijn` haar oppakken. De zaak zegt dat er nog niets over de andere ouder is vastgelegd.
+   Leg **niet bereikt** vast: er ontstaat een taak. Leg daarna **geen bezwaar gebleken** vast: de taak verdwijnt en beide uitkomsten
+   blijven staan. Edwina ziet hier niets van.
+10. **Beoordeling**: vul een deel in en sla op. Het scherm noemt wat er nog ontbreekt.
+11. **Documenten**: voeg een PDF toe. Edwina ziet het document pas in haar aanvraag nadat Jasmijn het heeft vrijgegeven.
+12. Blokkeer Edwina op de zaak. Ververs haar scherm in het portaal: de aanvraag en het document zijn weg. Hef de blokkade op en ze zijn terug.
+
+Het besluit en het bericht zijn nog niet gebouwd (J6). In de audit staat wel elke poging, met
 `namens` als de gemeente het kind kent.
 
 ### Bewaren en vernietigen (werkplek, portaal en de opdrachtregel)

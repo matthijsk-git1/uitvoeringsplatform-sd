@@ -202,13 +202,16 @@ export const berichtSchema = z.discriminatedUnion('soort', [
 const voorkeurSchema = z.object({ adres: z.string().nullable(), wilKennisgeving: z.boolean() });
 /** Zoals de API hem geeft: met `opnieuwInstellen` na een herstel (KG9). */
 export const voorkeurVanDeApiSchema = voorkeurSchema.extend({ opnieuwInstellen: z.boolean() });
-const eigenDocumentSchema = z.object({
+/** Wat elk gedeeld document heeft, bij een melding en bij een aanvraag voor jeugdhulp. */
+const gedeeldDocumentSchema = z.object({
   id: z.string(),
-  soort: z.enum(['medisch advies', 'offerte', 'persoonlijk plan', 'overig']),
-  onderwerp: z.string(),
   mediatype: z.enum(['application/pdf', 'image/jpeg', 'image/png']),
   grootte: z.number().int(),
   gedeeldOp: z.string(),
+});
+const eigenDocumentSchema = gedeeldDocumentSchema.extend({
+  soort: z.enum(['medisch advies', 'offerte', 'persoonlijk plan', 'overig']),
+  onderwerp: z.string(),
 });
 export const eigenVerslagSchema = z.object({
   melding: z.string(),
@@ -282,6 +285,11 @@ export const jeugdaanvraagSchema = eigenJeugdaanvraagSchema.extend({
   vertrouwenspersoon: uitlegSchema,
   acuteNood: uitlegSchema,
 });
+/** Een document dat de gemeente bij een aanvraag voor jeugdhulp deelde (R-042): alleen een soort, geen omschrijving. */
+const eigenJeugddocumentSchema = gedeeldDocumentSchema.extend({
+  soort: z.enum(['informatie van school', 'verslag van een hulpverlener', 'stuk van de ouder', 'ander stuk']),
+});
+export const eigenJeugddocumentenSchema = z.array(eigenJeugddocumentSchema);
 export const jeugdhulpAangevraagdSchema = z.object({
   id: z.string(),
   ontvangstbevestiging: z.object({
@@ -305,6 +313,8 @@ export type EigenVerslag = z.infer<typeof eigenVerslagSchema>;
 export type Reactie = z.infer<typeof reactieSchema>;
 export type CorrectieInHetVerslag = z.infer<typeof correctieInHetVerslagSchema>;
 export type Correctie = z.infer<typeof correctieSchema>;
+export type GedeeldDocument = z.infer<typeof gedeeldDocumentSchema>;
+export type EigenJeugddocument = z.infer<typeof eigenJeugddocumentSchema>;
 export type EigenDocument = z.infer<typeof eigenDocumentSchema>;
 export type BerichtInDeLijst = z.infer<typeof berichtInDeLijstSchema>;
 export type Bericht = z.infer<typeof berichtSchema>;
@@ -550,6 +560,17 @@ export async function haalJeugdaanvraag(id: string): Promise<Jeugdaanvraag | und
   if (antwoord.status === 404) return undefined;
   return json(antwoord, jeugdaanvraagSchema);
 }
+
+/** De documenten die de gemeente deelde; undefined als deze ouder nu niet mag meekijken (404). */
+export async function haalJeugddocumenten(aanvraag: string): Promise<EigenJeugddocument[] | undefined> {
+  const antwoord = await fetch(`/api/portaal/jeugd/aanvragen/${encodeURIComponent(aanvraag)}/documenten`);
+  if (antwoord.status === 404) return undefined;
+  return json(antwoord, eigenJeugddocumentenSchema);
+}
+
+/** Waar de browser zo'n document ophaalt; de API toetst elke keer opnieuw of deze ouder het mag. */
+export const jeugddocumentUrl = (aanvraag: string, document: string): string =>
+  `/api/portaal/jeugd/aanvragen/${encodeURIComponent(aanvraag)}/documenten/${encodeURIComponent(document)}`;
 
 export async function logUit(): Promise<string> {
   const antwoord = await fetch('/auth/uitloggen', { method: 'POST', headers: CSRF });

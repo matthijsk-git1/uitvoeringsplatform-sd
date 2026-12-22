@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto';
 import type { AuditRegel } from '../../audit/audittrail.js';
+import type { Inhoudsopslag } from '../../documentinhoud/application/inhoudsopslag.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
-import type { Documentopslag, Documenttransacties, Inhoudsopslag, OpgeslagenDocument } from './documentopslag.js';
+import type { Documentopslag, Documenttransacties, OpgeslagenDocument } from './documentopslag.js';
 import { MeldingBezet } from '../../bezet/melding-bezet.js';
 import type { MeldingGegevens } from './poorten.js';
 import type { Betrokkenheidsrol } from './zaakopslag.js';

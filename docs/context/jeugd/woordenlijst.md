@@ -3,7 +3,7 @@
 Gebruik deze begrippen ook in code. Wijzigingen via een pull request met bron. Een begrip uit de Wmo geldt hier niet
 vanzelf: een aanvraag jeugdhulp is geen melding, en een ouder is geen cliënt.
 
-Stand 2026-12-22: voorstel bij de regels R-037 tot en met R-046; nog niets gebouwd. De namen in de kolom Code zijn een
+Stand 2026-12-22: voorstel bij de regels R-037 tot en met R-046; gebouwd tot en met R-042. De namen in de kolom Code zijn een
 voorstel [P] tot ze in de code staan; ADR-0042 en ADR-0043 zijn besloten.
 
 | Begrip | Code | Betekenis | Bron |
@@ -18,6 +18,7 @@ voorstel [P] tot ze in de code staan; ADR-0042 en ADR-0043 zijn besloten.
 | Bevoegdheid | `bevoegdheid` | Of deze ouder deze handeling nu voor dit kind mag doen. Geldt alleen voor die handeling. | R-039 [P] |
 | Vaststelling | `Bevoegdheidsvaststelling` | De vastgelegde uitkomst van één toets. Bewijs, geen toegang. | R-039 [P] |
 | Blokkade | `blokkade` | Een vastlegging van een medewerker dat een ouder voor dit kind niet mag handelen, wat de bron ook zegt. | R-039 [P] |
+| Uitkomst over de andere ouder | `AndereOuderUitkomst` | Wat de consulent vastlegde na contact: geen bezwaar gebleken, bezwaar of niet bereikt. De laatste telt. | B-057 art. 1:253i [F]; R-040 |
 | Aanvraag jeugdhulp | `Jeugdaanvraag` | Het verzoek om een besluit over één individuele voorziening. De zaak van dit domein. | B-007 art. 1:3 lid 3 [F]; R-037 |
 | Datum van ontvangst | `ontvangenOp` | De dag waarop de aanvraag binnenkwam, in Nederlandse tijd. Dag 0 van de beslistermijn. | B-007 art. 4:13 [F]; R-038 |
 | Uiterste beslisdatum | `uitersteBeslisdatum` | Acht weken na de datum van ontvangst, zo nodig verschoven naar een werkdag. | R-038 |

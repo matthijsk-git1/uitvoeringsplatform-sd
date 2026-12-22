@@ -116,6 +116,14 @@ aanvragen vraagt de API de gezagsbron opnieuw en zoekt het kind waarvan de sleut
   2,3 ms (mediaan) antwoord en op een onbekend nummer in 1,4 ms. Het antwoord is gelijk, de tijd niet (dreigingsmodel, "Wat blijft
   over").
 
+## Uitgewerkt in J5 (2026-12-22)
+
+- De blokkade is een rij in `jeugdblokkade`, en opheffen is een nieuwe rij (migratie 0047). De toets leest haar vóór het antwoord van de
+  bron, bij elk verzoek, dus ze werkt meteen: ook voor een lijst die al open stond en voor een download.
+- Gezamenlijk gezag: beide ouders zijn bevoegd om aan te vragen. De ene ziet de aanvraag van de andere niet.
+- Of een uitkomst over de andere ouder nodig is, volgt uit het laatste echte antwoord van de bron. Een storing daarna verandert dat niet.
+- De bevoegdheid van een medewerker staat hier los van: die volgt uit de toewijzing (ADR-0042). Zwijgt de bron, dan werkt de werkplek door.
+
 ## Open punten
 
 - [Q] Mag een gemeente het gezag bevragen voordat er een aanvraag is? Privacy officer (vraag 2 in het plan).

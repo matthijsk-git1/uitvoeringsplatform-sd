@@ -423,8 +423,13 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   aan jou is toegewezen), `GET /jeugd/teams` (rol `jeugdteamleider`: de eigen Jeugdteams met consulenten en aanvragen, zonder inhoud), en op
   één aanvraag `GET /jeugd/aanvragen/:id`, `POST .../oppakken` (de consulent van nu) en `POST .../toewijzen` (de teamleider, met `van`,
   `naar` en bij herverdelen `reden`; 409 `toewijzing veranderd`, 422 met `reden`); elke weigering daar is een 404 met een auditregel, voor
-  een inwoner 403. Een rol past bij het domein van het team (migratie 0046). Testinwoners `kees`, `marieke`, `karolien` (heeft als enige het gezag over haar kind Kyona) en
-  `karel` (de andere ouder, zonder gezag) (Vlietdorp) en
+  een inwoner 403. Een rol past bij het domein van het team (migratie 0046). Op dezelfde aanvraag, na het oppakken (anders 409 `nog niet
+  opgepakt`): `POST .../andere-ouder` (`uitkomst`, `dag`, `manier`; R-040), `POST .../blokkade` (`reden`) en `.../blokkade/opheffen` (R-039;
+  migratie 0047), `GET` en `PUT .../beoordeling` (met `versie`; 409 `beoordeling veranderd`; R-042, migratie 0048), en `POST` en
+  `GET .../documenten`, `GET .../documenten/:doc` en `POST .../documenten/:doc/vrijgeven` (`soort` uit de lijst van Jeugd; 409 `al
+  vrijgegeven`); de ouder ziet wat is vrijgegeven via `GET /portaal/jeugd/aanvragen/:id/documenten` en `.../documenten/:doc`. De taken
+  `andere ouder` en `kind twaalf geworden` zijn afgeleid en staan in de werkvoorraad en bij de aanvraag. Testinwoners `kees`, `marieke`, `karolien` (heeft als enige het gezag over haar kind Kyona) en
+  `karel` (de andere ouder, zonder gezag), `edwina` en `ewald` (samen het gezag over Esmee) (Vlietdorp) en
   `anita` (Heuvelstad): personen uit de testset van RvIG, op één plek in `apps/api/src/personen/adapters/testinwoners.ts`
   (ADR-0025, aanvulling 2026-12-02), met het BSN dat geen gemeente kent; een verzonnen persoon in een test krijgt een
   gereserveerd testnummer uit `apps/api/src/testhulp/bsn.testhulp.ts`, nooit een zelfbedacht nummer dat de elfproef
@@ -484,7 +489,7 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   toewijzen en herverdelen (`/team`, rol `teamleider`; met alleen die rol ook op `/`), werk overdragen
   (`/team/overdragen`), de vernietigingslijst met akkoord geven en uitzonderen (`/vernietigingslijst`, rol `teamleider`, R-035; vernietigt niets), het contactmoment (`/contactmoment`, rol `consulent`), teams en medewerkers beheren (`/beheer`,
   rol `beheerder`; met die rol ook op `/`; R-023, ADR-0035), Jeugd met de eigen werkvoorraad (`/jeugd`, rol `jeugdconsulent`), één aanvraag
-  (`/jeugd/aanvragen/:id`) en het team (`/jeugd/team`, rol `jeugdteamleider`; R-041 van jeugd; wie ook voor de Wmo werkt, wisselt in de kop), besluit voorbereiden met een aanvraag registreren, het
+  (`/jeugd/aanvragen/:id`, met de andere ouder en de blokkade; `.../beoordeling` en `.../documenten`) en het team (`/jeugd/team`, rol `jeugdteamleider`; R-041 van jeugd; wie ook voor de Wmo werkt, wisselt in de kop), besluit voorbereiden met een aanvraag registreren, het
   concept opslaan en aanbieden, en na het bekendmaken de toewijzing aan de aanbieder (`/meldingen/:id/besluit`, W6, R-025, R-028 en R-031) en Besluiten met toetsen en vaststellen
   (`/besluiten` en `/besluiten/:aanvraag`, rol `toetser` of `besluitvormer`, R-029 en R-030, ADR-0037). De kop toont per
   rol de links (Mijn werkvoorraad, Mijn taken en Contactmoment vastleggen; Teamwerkvoorraad, Werk overdragen en Vernietigingslijst;

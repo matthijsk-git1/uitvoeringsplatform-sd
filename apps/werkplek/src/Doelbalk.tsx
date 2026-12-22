@@ -185,6 +185,22 @@ export const DOELEN = {
     uitleg:
       'Je ziet wat je nodig hebt om deze aanvraag voor jeugdhulp te beoordelen (Jeugdwet, art. 7.4.0 lid 1, voor ' +
       'art. 2.3).',
+    audit: 'Deze raadpleging komt met dit doel in de audittrail; wat je over het gezag vastlegt en een blokkade ook.',
+  },
+  // R-042 van jeugd: `GET` en `PUT /jeugd/aanvragen/:id/beoordeling` (beoordelen.ts) en de routes onder
+  // `/jeugd/aanvragen/:id/documenten` (jeugddocumenten-consulent.ts), ook bij een weigering. Nagekeken op 2026-12-22.
+  jeugdbeoordeling: {
+    code: 'jeugdhulp beoordelen',
+    uitleg:
+      'Je ziet en schrijft de beoordeling van deze aanvraag voor jeugdhulp (Jeugdwet, art. 7.4.0 lid 1, voor art. 2.3).',
+    audit: 'Openen en elke keer opslaan komen met dit doel in de audittrail, zonder wat je schreef.',
+  },
+  jeugddocumenten: {
+    code: 'jeugdhulp beoordelen',
+    uitleg:
+      'Je ziet de documenten bij deze aanvraag voor jeugdhulp (Jeugdwet, art. 7.4.0 lid 1, voor art. 2.3). Elk document ' +
+      'in de lijst telt als een raadpleging.',
+    audit: 'Deze raadpleging komt met dit doel in de audittrail; toevoegen, ophalen en vrijgeven ook.',
   },
   jeugdteam: {
     code: 'jeugd werk verdelen',

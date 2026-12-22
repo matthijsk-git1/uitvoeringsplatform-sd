@@ -29,6 +29,7 @@ export async function controleerJeugdhulp(
   await controleer(karolien, 'jeugdhulp aangevraagd');
   await karolien.getByRole('link', { name: 'Bekijk uw aanvraag' }).click();
   await karolien.getByRole('heading', { level: 1, name: 'Jeugdhulp voor Kyona' }).waitFor();
+  await karolien.getByText('Er zijn nog geen documenten met u gedeeld.').waitFor();
   await controleer(karolien, 'een aanvraag voor jeugdhulp');
   await karolien.getByRole('link', { name: 'Terug naar mijn zaken' }).click();
   await karolien.getByRole('list', { name: 'Uw aanvragen voor jeugdhulp' }).waitFor();

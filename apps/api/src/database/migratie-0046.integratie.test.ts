@@ -176,7 +176,7 @@ describe('migratie 0046: behandelen bij Jeugd', () => {
       await m0046.up(trx);
       await m0046.up(trx);
       await sql`delete from teamlid where rol like 'jeugd%'`.execute(trx);
-      await sql`truncate jeugdoppakking, jeugdtoewijzing, jeugdbevoegdheid, jeugdbetrokkenheid, jeugdaanvraag`.execute(
+      await sql`truncate jeugddocumentvrijgave, jeugddocument, jeugdbeoordeling, jeugdblokkade, jeugdandereouder, jeugdoppakking, jeugdtoewijzing, jeugdbevoegdheid, jeugdbetrokkenheid, jeugdaanvraag`.execute(
         trx,
       );
       const lid = { team: 'jeugd-0046', medewerker: 'proef-0046', rol: 'jeugdconsulent' };

@@ -60,6 +60,11 @@ export interface Schema {
   jeugdbevoegdheid: JeugdbevoegdheidTabel;
   jeugdtoewijzing: JeugdtoewijzingTabel;
   jeugdoppakking: JeugdoppakkingTabel;
+  jeugdandereouder: JeugdandereouderTabel;
+  jeugdblokkade: JeugdblokkadeTabel;
+  jeugdbeoordeling: JeugdbeoordelingTabel;
+  jeugddocument: JeugddocumentTabel;
+  jeugddocumentvrijgave: JeugddocumentvrijgaveTabel;
   nagebootste_gezagsbron_aanwijzing: NagebootsteGezagsbronAanwijzingTabel;
 }
 
@@ -812,6 +817,73 @@ export interface JeugdtoewijzingTabel {
 export interface JeugdoppakkingTabel {
   aanvraag: string;
   nummer: number;
+  tijdstip: ColumnType<Date, string, never>;
+}
+
+/** Wat de consulent over de andere ouder vastlegde (R-040 van jeugd; migratie 0047). Het hoogste nummer geldt. Alleen toevoegen. */
+export interface JeugdandereouderTabel {
+  aanvraag: string;
+  nummer: number;
+  /** geen bezwaar gebleken | bezwaar | niet bereikt */
+  uitkomst: string;
+  /** Kalenderdatum JJJJ-MM-DD van het contact. */
+  dag: ColumnType<string, string, never>;
+  manier: string;
+  /** Intern ID van de jeugdconsulent. */
+  actor: string;
+  tijdstip: ColumnType<Date, string, never>;
+}
+
+/** Een blokkade voor een ouder en een kind, of het opheffen ervan (R-039 van jeugd; migratie 0047). Alleen toevoegen. */
+export interface JeugdblokkadeTabel {
+  ouder: string;
+  jeugdige: string;
+  nummer: number;
+  /** geblokkeerd | opgeheven */
+  soort: string;
+  /** Uit een vaste lijst; null bij opheffen. */
+  reden: string | null;
+  /** De aanvraag waarbij de consulent dit vastlegde. */
+  aanvraag: string;
+  actor: string;
+  tijdstip: ColumnType<Date, string, never>;
+}
+
+/** Een versie van de beoordeling (R-042 van jeugd; migratie 0048). Vrije tekst over een kind: nooit loggen. */
+export interface JeugdbeoordelingTabel {
+  aanvraag: string;
+  versie: number;
+  hulpvraag: string;
+  problemen: string;
+  nodige_hulp: string;
+  eigen_mogelijkheden: string;
+  andere_wet: string;
+  betrokkenheid_kind: string;
+  /** De functie, zonder cijfers. */
+  verantwoordelijke: string;
+  actor: string;
+  tijdstip: ColumnType<Date, string, never>;
+}
+
+/** Een document bij een aanvraag jeugdhulp; de inhoud staat in de objectopslag (migratie 0048; ADR-0030). */
+export interface JeugddocumentTabel {
+  id: string;
+  aanvraag: string;
+  /** Uit een vaste lijst. */
+  soort: string;
+  mediatype: string;
+  grootte: number;
+  sha256: string;
+  objectsleutel: string;
+  objectversie: string;
+  actor: string;
+  tijdstip: ColumnType<Date, string, never>;
+}
+
+/** Hoogstens één per document: vanaf dan ziet de ouder het, zolang R-039 slaagt. */
+export interface JeugddocumentvrijgaveTabel {
+  document: string;
+  actor: string;
   tijdstip: ColumnType<Date, string, never>;
 }
 

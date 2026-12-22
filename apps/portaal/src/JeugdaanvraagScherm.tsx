@@ -4,7 +4,14 @@ import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
 import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { useEffect, useState } from 'react';
-import { haalJeugdaanvraag, type Jeugdaanvraag } from './bff';
+import {
+  type EigenJeugddocument,
+  haalJeugdaanvraag,
+  haalJeugddocumenten,
+  type Jeugdaanvraag,
+  jeugddocumentUrl,
+} from './bff';
+import { GedeeldeDocumenten } from './GedeeldeDocumenten';
 import { datum, datumOfOnbekend } from './opmaak';
 
 // Eén aanvraag voor jeugdhulp (R-039). Bestaat ze niet, of mag deze ouder nu niet meekijken, dan staat er hetzelfde:
@@ -47,6 +54,8 @@ export function JeugdaanvraagScherm({ id }: { id: string }) {
   );
 }
 
+const naamVanDocument = ({ soort }: EigenJeugddocument) => soort.charAt(0).toUpperCase() + soort.slice(1);
+
 function Aanvraag({ aanvraag }: { aanvraag: Jeugdaanvraag }) {
   return (
     <>
@@ -64,6 +73,12 @@ function Aanvraag({ aanvraag }: { aanvraag: Jeugdaanvraag }) {
       <Kaart titel="Uw hulpvraag">
         <Paragraph className="uitvoeringsplatform-vrije-tekst">{aanvraag.hulpvraag}</Paragraph>
       </Kaart>
+      <GedeeldeDocumenten
+        zaak={aanvraag.id}
+        haal={haalJeugddocumenten}
+        naam={naamVanDocument}
+        adres={jeugddocumentUrl}
+      />
       <Vervolg {...aanvraag} />
     </>
   );

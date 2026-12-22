@@ -154,6 +154,17 @@ interface Schema {
     hulpvraag: string;
     instemming_portaal_op: string | null;
   };
+  jeugdbevoegdheid: {
+    id: string;
+    ouder: string;
+    jeugdige: string;
+    aanvraag: string;
+    handeling: string;
+    bron: string;
+    antwoord: string;
+    uitkomst: string;
+    tijdstip: string;
+  };
   jeugdbetrokkenheid: {
     aanvraag: string;
     rol: string;
@@ -402,6 +413,21 @@ export async function zetJeugdaanvraagKlaarAlsTestgegeven(
             { rol: 'aanvrager', persoon: ouder },
           ].map((b) => ({ ...b, aanvraag, koppelgrond: 'bsn', koppelherkomst: herkomst })),
         )
+        .execute();
+      // Twee ouders met gezag, zoals de API het bij het aanvragen vastlegt: zo is er iets over de andere ouder vast te leggen.
+      await trx
+        .insertInto('jeugdbevoegdheid')
+        .values({
+          id: randomUUID(),
+          ouder,
+          jeugdige: kind,
+          aanvraag,
+          handeling: 'aanvragen',
+          bron: 'nagebootste gezagsbron',
+          antwoord: 'gezamenlijk ouderlijk gezag',
+          uitkomst: 'bevoegd',
+          tijdstip: '2026-11-02T09:15:00.000Z',
+        })
         .execute();
     });
   for (const naam of Object.keys(leden)) await geefMedewerkerEenNaamAlsTestgegeven(naam, `${naam} Synthetisch`);

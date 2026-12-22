@@ -39,6 +39,8 @@ export const OBJECTTYPES_VAN_DE_ZAAK = [
 export const GEEN_ZAAK = [
   // Een aanvraag jeugdhulp is een zaak van een ander domein, met een eigen bewaring (R-046 van jeugd; stap J9).
   'jeugdaanvraag',
+  'jeugdbeoordeling',
+  'jeugddocument',
   'persoon',
   'kennisgeving',
   'contactmoment',

@@ -3,12 +3,18 @@ import { MeldingBezet } from '../../bezet/melding-bezet.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
 import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import type { PersoonInHetKort } from '../../personen/application/personenopslag.js';
+import type { Bronantwoord } from '../domain/bevoegdheid.js';
+import type { Jeugddocument } from './jeugddocument.js';
 import type { Jeugdaanvraag } from './jeugdopslag.js';
 import type {
   JeugdaanvraagMetToewijzing,
   Jeugdwerkopslag,
   Jeugdwerktransacties,
+  NieuweBeoordeling,
+  NieuweBlokkade,
   NieuweToewijzing,
+  NieuweUitkomst,
+  OuderEnKind,
 } from './jeugdwerkopslag.js';
 
 /** Een aanvraag jeugdhulp met verzonnen inhoud. */
@@ -25,11 +31,19 @@ export const jeugdaanvraag = (id: string, anders: Partial<Jeugdaanvraag> = {}): 
   ...anders,
 });
 
+const paar = ({ ouder, jeugdige }: OuderEnKind): string => `${ouder} ${jeugdige}`;
+
 /** Het werk van Jeugd per gemeente in het geheugen: alles of niets, en schrijven zonder lock faalt (LES-0015). */
 export class GeheugenJeugdwerk implements Jeugdwerktransacties {
   aanvragen: { gemeente: string; aanvraag: Jeugdaanvraag }[] = [];
   toewijzingen: NieuweToewijzing[] = [];
   oppakkingen: { aanvraag: string; nummer: number }[] = [];
+  uitkomsten: NieuweUitkomst[] = [];
+  blokkades: NieuweBlokkade[] = [];
+  beoordelingen: NieuweBeoordeling[] = [];
+  documenten: Jeugddocument[] = [];
+  /** Wat de bron het laatst zei, per ouder en kind ("p-ouder p-kind"). */
+  gezag: Record<string, { antwoord: Bronantwoord; op: string }> = {};
   teams: { gemeente: string; id: string; naam: string; leiders: string[]; consulenten: string[] }[] = [];
   namen: Record<string, string> = {};
   personen: Record<string, PersoonInHetKort> = {};
@@ -40,6 +54,10 @@ export class GeheugenJeugdwerk implements Jeugdwerktransacties {
     const kopie = {
       toewijzingen: [...this.toewijzingen],
       oppakkingen: [...this.oppakkingen],
+      uitkomsten: [...this.uitkomsten],
+      blokkades: [...this.blokkades],
+      beoordelingen: [...this.beoordelingen],
+      documenten: [...this.documenten],
       audit: [...this.audit],
     };
     try {
@@ -98,6 +116,41 @@ export class GeheugenJeugdwerk implements Jeugdwerktransacties {
       voegOppakkingToe: async (aanvraag, nummer) => {
         eis(`aanvraag:${aanvraag}`);
         this.oppakkingen.push({ aanvraag, nummer });
+      },
+      laatsteAntwoordOverGezag: async (wie) => this.gezag[paar(wie)],
+      uitkomstenAndereOuder: async (aanvraag) => this.uitkomsten.filter((u) => u.aanvraag === aanvraag),
+      voegUitkomstAndereOuderToe: async (u) => {
+        eis(`aanvraag:${u.aanvraag}`);
+        this.uitkomsten.push(u);
+      },
+      vergrendelBlokkade: (wie) => vergrendel(`blokkade:${paar(wie)}`),
+      laatsteBlokkade: async (wie) => {
+        const laatste = this.blokkades.filter((b) => paar(b) === paar(wie)).at(-1);
+        return (
+          laatste && {
+            nummer: laatste.nummer,
+            blokkade: laatste.reden === null ? null : { reden: laatste.reden, sinds: laatste.tijdstip },
+          }
+        );
+      },
+      voegBlokkadeToe: async (b) => {
+        eis(`blokkade:${paar(b)}`);
+        this.blokkades.push(b);
+      },
+      laatsteBeoordeling: async (aanvraag) => this.beoordelingen.filter((b) => b.aanvraag === aanvraag).at(-1),
+      voegBeoordelingToe: async (b) => {
+        eis(`aanvraag:${b.aanvraag}`);
+        this.beoordelingen.push(b);
+      },
+      documenten: async (aanvraag) => this.documenten.filter((d) => d.aanvraag === aanvraag),
+      document: async (id) => this.documenten.find((d) => d.id === id),
+      voegDocumentToe: async (document) => {
+        eis(`aanvraag:${document.aanvraag}`);
+        this.documenten.push(document);
+      },
+      geefDocumentVrij: async ({ document, tijdstip }) => {
+        eis(`aanvraag:${this.documenten.find((d) => d.id === document)?.aanvraag ?? ''}`);
+        this.documenten = this.documenten.map((d) => (d.id === document ? { ...d, vrijgegevenOp: tijdstip } : d));
       },
       schrijfAudit: async (regel) => void this.audit.push({ gemeente, regel }),
     };

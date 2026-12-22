@@ -10,7 +10,7 @@ import {
   heeftDoel,
   JeugdaanvraagNietGevonden,
   type Jeugdmedewerker,
-} from './jeugdzaken-behandelen.js';
+} from './jeugdmedewerker.js';
 import type { Jeugdwerktransacties } from './jeugdwerkopslag.js';
 
 // R-041 Verdelen (docs/context/jeugd/regels.md): de jeugdteamleider ziet van de aanvragen van het eigen team vaste velden

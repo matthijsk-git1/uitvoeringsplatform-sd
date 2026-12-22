@@ -842,3 +842,9 @@ Voorlopige hypothesen, niet onderzocht en niet gebouwd [A]:
 | 2026-12-22 | J4: de eerste toewijzing vraagt geen reden, herverdelen wel, met de redenen van R-010 | Claude Code |
 | 2026-12-22 | J4: geen gezamenlijke lijst; wie in beide domeinen werkt, wisselt in de kop | Claude Code |
 | 2026-12-22 | J4: het formulier om te herverdelen is gedeeld; de bestaande tests van de Wmo-schermen zijn daarvoor niet aangepast | Claude Code |
+| 2026-12-22 | J5: testgezin met gezamenlijk gezag: Edwina, Ewald en Esmee uit de testset van RvIG | Claude Code |
+| 2026-12-22 | J5: de andere ouder met gezag ziet de aanvraag niet in het portaal; of dat mag of moet, is een vraag voor de privacy officer. Dit vervangt de regel van J3 hierboven | Claude Code |
+| 2026-12-22 | J5: vastleggen, blokkeren en beoordelen kan pas na het oppakken | Claude Code |
+| 2026-12-22 | J5: meer dan één document per aanvraag mag; het plan noemde er één | Claude Code |
+| 2026-12-22 | J5: wat voor elk domein gelijk is aan een document is gedeeld (inhoud en bestandscontrole in de API, de lijst en het vrijgeven in werkplek en portaal). De regels, de tabellen en de soorten zijn per domein | Claude Code |
+| 2026-12-22 | J5: de integratietest van de bewaring (Wmo) ving dat twee nieuwe objecttypes in de audit nergens waren ingedeeld. Dat is bewust werk per domein: elk objecttype krijgt een plek | Claude Code |

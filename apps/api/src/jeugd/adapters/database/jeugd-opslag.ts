@@ -2,12 +2,15 @@ import type { Transaction } from 'kysely';
 import { auditrij } from '../../../audit/audittrail.js';
 import { vertaalLockTimeout } from '../../../bezet/lock-timeout.js';
 import type { Schema } from '../../../database/schema.js';
+import { MEDIATYPEN } from '../../../documentinhoud/domain/inhoud.js';
 import type { GemeenteId } from '../../../gemeente/gemeente.js';
 import type { GemeenteDatabases } from '../../../gemeente/gemeente-databases.js';
 import { kalenderdatum } from '../../../kalender/domain/kalenderdatum.js';
 import { isDubbelBsn, personenopslagIn } from '../../../personen/adapters/database/personen-opslag.js';
 import { BsnBestaatAl } from '../../../personen/application/personenopslag.js';
 import type { Jeugdaanvraag, Jeugdopslag, Jeugdtransacties } from '../../application/jeugdopslag.js';
+import type { Jeugddocument } from '../../application/jeugddocument.js';
+import { JEUGDDOCUMENTSOORTEN } from '../../domain/document.js';
 import { jeugdvoorziening } from '../../domain/voorziening.js';
 
 // De tabellen van Jeugd (migratie 0045; ADR-0042, optie 1A) in één transactie per gemeente. De app-rol leest en voegt toe.
@@ -57,6 +60,56 @@ export const aanvragenVanJeugd = (trx: Transaction<Schema>) =>
       'j.persoon as jeugdige',
       'o.persoon as aanvrager',
     ]);
+
+/** De laatste vastlegging over een blokkade; opgeheven telt als geen blokkade. */
+export const blokkadeVan = (trx: Transaction<Schema>, ouder: string, jeugdige: string) =>
+  trx
+    .selectFrom('jeugdblokkade')
+    .select(['nummer', 'soort', 'reden', 'tijdstip'])
+    .where('ouder', '=', ouder)
+    .where('jeugdige', '=', jeugdige)
+    .orderBy('nummer', 'desc')
+    .limit(1)
+    .executeTakeFirst();
+
+/** De documenten met hun vrijgave, in volgorde van toevoegen (migratie 0048). */
+export const documentenVanJeugd = (trx: Transaction<Schema>) =>
+  trx
+    .selectFrom('jeugddocument as d')
+    .leftJoin('jeugddocumentvrijgave as v', 'v.document', 'd.id')
+    .select([
+      'd.id',
+      'd.aanvraag',
+      'd.soort',
+      'd.mediatype',
+      'd.grootte',
+      'd.sha256',
+      'd.objectsleutel',
+      'd.objectversie',
+      'd.tijdstip',
+      'v.tijdstip as vrijgegeven',
+    ])
+    .orderBy('d.tijdstip')
+    .orderBy('d.id');
+
+export const documentUit = ({
+  tijdstip,
+  vrijgegeven,
+  ...rij
+}: Awaited<ReturnType<ReturnType<typeof documentenVanJeugd>['execute']>>[number]): Jeugddocument => ({
+  ...rij,
+  soort: uitLijst(JEUGDDOCUMENTSOORTEN, rij.soort),
+  mediatype: uitLijst(MEDIATYPEN, rij.mediatype),
+  toegevoegdOp: tijdstip.toISOString(),
+  vrijgegevenOp: vrijgegeven?.toISOString() ?? null,
+});
+
+/** De waarde uit de vaste lijst; de database bewaakt dezelfde lijst met een check. */
+export function uitLijst<T extends string>(lijst: readonly T[], waarde: string | null): T {
+  const gevonden = lijst.find((w) => w === waarde);
+  if (gevonden === undefined) throw new Error('Onbekende waarde in een tabel van Jeugd');
+  return gevonden;
+}
 
 function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdopslag {
   return {
@@ -114,6 +167,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdopslag {
         })
         .execute();
     },
+    isGeblokkeerd: async (ouder, jeugdige) => (await blokkadeVan(trx, ouder, jeugdige))?.soort === 'geblokkeerd',
     aanvraag: async (id) => {
       const rij = await aanvragenVanJeugd(trx).where('a.id', '=', id).executeTakeFirst();
       return rij && aanvraagUit(rij);
@@ -126,6 +180,8 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdopslag {
           .orderBy('a.id')
           .execute()
       ).map(aanvraagUit),
+    documenten: async (aanvraag) =>
+      (await documentenVanJeugd(trx).where('d.aanvraag', '=', aanvraag).execute()).map(documentUit),
     schrijfAudit: async (regel) => {
       await trx.insertInto('audit').values(auditrij(gemeente, regel)).execute();
     },

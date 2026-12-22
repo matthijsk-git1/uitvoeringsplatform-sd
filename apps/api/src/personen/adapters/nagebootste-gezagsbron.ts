@@ -19,12 +19,17 @@ export interface Gezagsaanwijzing {
 /** De aanwijzingen van één gemeente; alleen de beheerrol schrijft ze. */
 export type Gezagsaanwijzingen = (gemeente: GemeenteId) => Promise<readonly Gezagsaanwijzing[]>;
 
-/** Het gezag zonder aanwijzing. [F] B-030, Lg01_064: de moeder heeft het gezag. */
+/** Het gezag zonder aanwijzing. [F] B-030: bij Lg01_064 heeft de moeder het gezag, bij Lg01_129 hebben beide ouders het. */
 export const GEZAG_IN_DE_TESTSET: readonly Gezagsaanwijzing[] = [
   {
     kind: TESTKINDEREN.kyona.persoonslijst,
     antwoord: 'eenhoofdig ouderlijk gezag',
     gezagsdragers: [TESTINWONERS.karolien.persoonslijst],
+  },
+  {
+    kind: TESTKINDEREN.esmee.persoonslijst,
+    antwoord: 'gezamenlijk ouderlijk gezag',
+    gezagsdragers: [TESTINWONERS.edwina.persoonslijst, TESTINWONERS.ewald.persoonslijst],
   },
 ];
 

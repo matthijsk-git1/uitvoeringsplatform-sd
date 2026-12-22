@@ -29,6 +29,7 @@ voorstel [P] tot ze in de code staan; ADR-0042 en ADR-0043 zijn besloten.
 | Beschikking | `Jeugdbesluit` | Het bekendgemaakte besluit op de aanvraag. | B-007 art. 1:3 lid 2 [F]; R-043 |
 | Toewijzing | `Jeugdtoewijzing` | De opdracht aan de aanbieder om de voorziening te leveren. Niet verwarren met een zaak toewijzen aan een consulent. | B-061 [F]; R-044 |
 | Toewijzingsbericht | `JW301` | Het iJw-bericht met de toewijzing. | B-061, B-062 [F] |
+| Gezagsdrager in het bericht | `Relatie` | De ouder die aanvroeg, zoals hij in de JW301 staat: naam, soort `ouder` en één contactgegeven. | B-061 OP001, OP002 en OP130 [F]; R-044 |
 | Retourbericht | `JW302` | Het antwoord van de aanbieder op het toewijzingsbericht. | B-061 IV028 [F]; R-045 |
 | Geaccepteerd | `geaccepteerd` | Er is een retourbericht zonder retourcodes. Zegt niet dat de hulp is begonnen. | B-061 IV028 [F]; R-045 |
 | Dossier | `Jeugddossier` | De aanvraag met alles wat erbij is vastgelegd. De eenheid van bewaren. | R-046 [P] |

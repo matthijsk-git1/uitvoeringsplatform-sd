@@ -1,6 +1,6 @@
 # Dreigingsmodel: jeugd
 
-Stand 2026-12-22, bij ADR-0042 en ADR-0043 (besloten) en ADR-0044 (voorgesteld) en de regels R-037 tot en met R-047
+Stand 2026-12-22, bij ADR-0042, ADR-0043 en ADR-0044 (besloten) en de regels R-037 tot en met R-047
 (`docs/context/jeugd/regels.md`). Een maatregel met
 "gebouwd" bij de stap staat in de code met een test; elke andere is een voorstel [P], met de stap erbij uit
 `docs/ontwerp/plan-jeugd-als-tweede-domein.md`.
@@ -34,18 +34,22 @@ voorstel, [A] aanname, [Q] open vraag.
 | --- | --- | --- | --- | --- | --- |
 | JG-S1 | G1 | Iemand doet zich voor als vertegenwoordiger | De gezagsbron beslist, niet wat de ouder invult; geen veld voor een BSN | J3, gebouwd | V-J3, V-J5; een extra veld geeft 400 |
 | JG-S2 | G1 | Een sleutel van een kind wordt door een ander gebruikt of nagerekend | HMAC met een geheim, gebonden aan ouder en gemeente; altijd een verse toets | J3, gebouwd | sleutel van O bij Z; zelfde kind in een andere gemeente |
-| JG-S3 | G5 | Een vals of verwisseld retourbericht | Koppelen op identificatie, afzender en gemeente; anders negeren met een auditregel | J8 | V-J19; retour van een andere aanbieder |
+| JG-S3 | G5 | Een vals of verwisseld retourbericht | Alleen verwerken als het de identificatie en de dagtekening van een eigen bericht noemt dat op antwoord wacht, en hoogstens één keer; anders niets doen en melden in de log. In de PoC komt het antwoord uit het eigen proces; wie het echt stuurde, is een vraag bij een echte aansluiting (KB-S2) | J7, J8, gebouwd | V-J19; `verzendproces.test.ts` |
 | JG-T1 | G3 | Een medewerker blokkeert een ouder of legt "geen bezwaar" vast zonder contact | Reden, dag en manier verplicht; rij blijft; besluitvormer ziet ze | J5, J6, gebouwd | V-J6, V-J10 |
 | JG-T2 | G3 | Voorbereider stelt zelf vast | Weigeren op de versies van het concept, niet op de rol | J6, gebouwd | V-J13; `besluitroute.test.ts` |
 | JG-T3 | G3 | Een besluit op naam van een gemeente die niet verantwoordelijk is | De woonplaats met de grond vastleggen; zonder, of met een andere gemeente, geen aanbieding en geen besluit | J6, gebouwd | R-047; `woonplaats.test.ts` |
 | JG-T4 | G2 | Gezag dat ter discussie staat, telt als gewoon gezag | In onderzoek is dicht, ook in de database (een check); de consulent ziet waarom | J6, gebouwd | V-J25; `migratie-0051.integratie.test.ts` |
+| JG-T5 | G5 | De aanbieder krijgt twee toewijzingen voor één besluit | Eén toewijzing per aanvraag (uniek), een slot per bericht, en opnieuw versturen alleen vanuit een open taak | J8, gebouwd | V-J18, met twee verzoeken tegelijk |
 | JG-R1 | G1, G3 | Achteraf is niet te zien wie namens wie handelde | `namens` in de audit; vaststelling met bron en antwoord | J2, J3, gebouwd | V-J1, V-J5 |
 | JG-R2 | G2 | De audit zegt dat iemand bevoegd was, maar de bron had het mis | Het antwoord en het tijdstip van de bron bewaren, en zo noemen | J3, gebouwd | V-J3 |
 | JG-I1 | G1 | Een ouder zonder gezag ziet dat er een zaak is | Eén antwoord voor "bestaat niet" en "mag niet"; reden alleen in de audit | J3, gebouwd | V-J5 op elke route |
 | JG-I2 | G1 | Toegang blijft na het einde van het gezag: sessie, link, terugknop, download | Bij elke handeling opnieuw; `no-store`; geen downloadadres dat los werkt | J3, J5, gebouwd | V-J7, V-J24; Terug na uitloggen |
 | JG-I3 | G1 | De aanvrager ziet iets van de andere ouder | Portaal kent alleen "in behandeling"; geen naam, adres of uitkomst in een antwoord | J5, gebouwd | V-J9, V-J10; lijst van velden per antwoord |
 | JG-I4 | G4 | Een huisgenoot of ex leest de mail | Geen kind, zaak of "Jeugd" in onderwerp of tekst; toets vóór elke poging. De kennisgever leest de BSN's alleen van berichten die nog open staan, via een view | J6, gebouwd | V-J14, V-J15; lijst van woorden die niet mogen; `jeugdkennisgeving.test.ts` |
-| JG-I5 | G5 | Een geheim adres gaat naar de aanbieder en via die naar de andere ouder | Adres van de gezagsdrager alleen als het gelijk is aan dat van het kind; anders een mens; OP003 | J8 | V-J16 |
+| JG-I5 | G5 | Een geheim adres gaat naar de aanbieder en via die naar de andere ouder | Adres van de gezagsdrager alleen als het gelijk is aan dat van het kind; anders vult een mens een telefoonnummer in; bij gevaar geen bericht (OP003). De consulent leest alleen dat de adressen verschillen, niet welke | J8, gebouwd | V-J16; `aanbiedertoewijzing.test.ts` |
+| JG-I10 | G5 | Het bericht zegt meer dan de aanbieder nodig heeft | Alleen kind, product en één ouder; geen BSN van de ouder, geen hulpvraag, beoordeling of motivering, niets over de andere ouder | J8, gebouwd | V-J16; `ijw-berichten.test.ts`, `jeugdverzending.integratie.test.ts` |
+| JG-I11 | G5 | Via de verzender lekt het gezin uit de database | De rol leest alleen een view, en die is leeg zodra het bericht is aangenomen; geen BSN in log, taak of audit | J8, gebouwd | `migratie-0052.integratie.test.ts` |
+| JG-I12 | G5 | Het bericht noemt een ouder die geen gezag meer heeft | Vlak voor elke poging een verse toets; anders blijft het liggen, met een taak | J8, gebouwd | V-J17 |
 | JG-I6 | G3 | Een Wmo-collega ziet een Jeugdzaak via zoeken, teller, taak of `/besluiten` | Eigen rollen, tabellen en routes; geen telling over domeinen heen | J4, gebouwd | V-J21, elke route met elke rol; `jeugd-werkplek.integratie.test.ts` |
 | JG-I7 | G6 | Beheer of vernietigen verraadt een Jeugdzaak | Antwoord alleen ja of nee, zonder domein; geen reden in de uitvoer | J2, gebouwd | V-J22; tekst van de weigering bij beheer |
 | JG-I8 | G1, G3 | Een aanvraag voor een al bekende persoon gaat merkbaar anders | Zelfde antwoord en zelfde stappen | J3, gebouwd | met en zonder bestaande Wmo-persoon |
@@ -65,4 +69,5 @@ voorstel, [A] aanname, [Q] open vraag.
 - [A] Wie met een ouder meekijkt op diens scherm, ziet wat die ouder ziet.
 - [A] Verandert het gezag, dan merkt het systeem dat pas bij de volgende handeling. Het krijgt geen bericht uit de BRP.
 - [Q] Een gezagsbron die achterloopt op een uitspraak van de rechter. De blokkade helpt alleen als de gemeente het hoort.
+- [Q] Is een bericht eenmaal weg, dan haalt het systeem het niet terug, ook niet als het gezag daarna verandert.
 - [Q] Een DPIA is nodig voor echt gebruik (B-020 art. 35 lid 3). Voor de PoC met verzonnen gegevens niet.

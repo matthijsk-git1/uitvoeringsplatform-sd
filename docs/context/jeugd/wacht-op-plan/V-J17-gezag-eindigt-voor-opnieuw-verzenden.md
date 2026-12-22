@@ -7,7 +7,7 @@
   gezag van Olga volgens de bron.
 - Verwacht:
   1. Het bericht gaat niet weg.
-  2. `JT-1` blijft `klaargezet` en Jasmijn krijgt één taak `bevoegdheid veranderd`.
+  2. `JT-1` blijft `klaargezet` en Jasmijn krijgt één taak `gezagsdrager veranderd`.
   3. Er is geen tweede toewijzingsnummer.
 - Toelichting:
   - Concept, opgesteld door Claude Code voor de eigenaar. Alle personen en nummers zijn verzonnen.

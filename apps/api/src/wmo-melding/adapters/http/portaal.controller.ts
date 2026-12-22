@@ -61,7 +61,7 @@ import { MeldingNietGevonden } from '../../application/melding-inzien.js';
 import { type Gereageerd, VerslagReageren } from '../../application/verslag-reageren.js';
 import { RaadplegingenBekijken } from '../../application/raadplegingen-bekijken.js';
 import type { Raadpleging } from '../../domain/raadpleging.js';
-import { alsBijlage, type DownloadAntwoord } from './documenten.controller.js';
+import { alsBijlage, type DownloadAntwoord } from '../../../documentinhoud/adapters/http/bijlage.js';
 import { bsnInvoer } from './bsn-invoer.js';
 import { alsHttpFout } from './werkvoorraad.controller.js';
 import { BsnNietBevestigd } from '../../../personen/application/koppel-op-bsn.js';

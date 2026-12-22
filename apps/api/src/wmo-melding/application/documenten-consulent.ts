@@ -1,15 +1,15 @@
 import type { AuditRegel } from '../../audit/audittrail.js';
 import type { Doel } from '../../autorisatie/domain/doel.js';
+import type { Documentinhoud, Inhoudsopslag } from '../../documentinhoud/application/inhoudsopslag.js';
+import { type Mediatype, toetsInhoud } from '../../documentinhoud/domain/inhoud.js';
 import {
   type Documentgegevens,
   type DocumentInvoer,
   type Documentsoort,
   type Herkomst,
-  type Mediatype,
   toetsDocument,
-  toetsInhoud,
 } from '../domain/document.js';
-import type { Documentopslag, Documenttransacties, Inhoudsopslag, OpgeslagenDocument } from './documentopslag.js';
+import type { Documentopslag, Documenttransacties, OpgeslagenDocument } from './documentopslag.js';
 import { InvoerMetReden } from './melding-herverdelen.js';
 import { auditInNieuweTransactie, metAuditBijBezet } from '../../bezet/melding-bezet.js';
 import { MeldingNietGevonden } from './melding-inzien.js';
@@ -52,12 +52,6 @@ export interface DocumentVoorDeConsulent {
   readonly toegevoegdOp: string;
   /** Afgeleid uit de vrijgave (ADR-0029). */
   readonly zichtbaarVoorDeInwoner: 'ja' | 'nee';
-}
-
-export interface Documentinhoud {
-  readonly id: string;
-  readonly mediatype: Mediatype;
-  readonly inhoud: Uint8Array;
 }
 
 type Uitkomst<T> = { readonly gelukt: T } | { readonly weigering: Error };

@@ -45,7 +45,7 @@ blijft: het scherm gebruikt de grote route zoals bedoeld en toetst 5 MB vooraf, 
 scherm om nog steeds 7 MB per verzoek laten lezen. Een toegestaan bestand past, in twee grenzen:
 
 - het veld `inhoud`: 5 MiB als base64 is 6.990.508 tekens, onder de grens van 7.000.000 op `inhoud` in
-  `documenten.controller.ts` (marge 9.492 tekens);
+  `documentinhoud/adapters/http/bijlage.ts` (marge 9.492 tekens);
 - de hele body: die 6.990.508 plus soort, herkomst en een omschrijving van 200 tekens (ook volledig ge-escaped
   minder dan 1,3 kB) blijft onder 7 MiB = 7.340.032 bytes in nginx (`client_max_body_size 7m`), BFF en API (marge
   ruim 349 kB).

@@ -13,46 +13,31 @@ import {
 import { z } from 'zod';
 import { HuidigeGebruiker, ToegangInUseCase } from '../../../authenticatie/decorators.js';
 import type { Gebruiker } from '../../../authenticatie/token-controle.js';
+import {
+  alsBijlage,
+  type DownloadAntwoord,
+  inhoudInBase64,
+  uitBase64,
+} from '../../../documentinhoud/adapters/http/bijlage.js';
 import { type BewaringBijEenDocument, bewaringBijEenDocument, Bewaringlezer } from '../../application/bewaring.js';
 import {
-  type Documentinhoud,
   DocumentenBekijken,
   DocumentToevoegen,
   type DocumentVoorDeConsulent,
   DocumentVrijgeven,
 } from '../../application/documenten-consulent.js';
-import type { Mediatype } from '../../domain/document.js';
 import { alsHttpFout, leesMeldingId } from './werkvoorraad.controller.js';
 
 // Documenten bij een melding voor de consulent (R-018; ADR-0030). Zod controleert alleen de vorm; of soort,
 // herkomst, onderwerp en inhoud kloppen, toetst de use case, zodat een invoerfout 422 met een auditregel
 // geeft en geen 400 zonder (besluiten-briefing-c.md punt 9). De inhoud komt als base64 in JSON; de grote
 // body mag alleen op deze route (grote-json.ts). De grenzen hier zijn ruimer dan die van het domein.
-const base64 = /^[A-Za-z0-9+/]*={0,2}$/;
 const documentSchema = z.strictObject({
   soort: z.string().max(40).optional(),
   herkomst: z.string().max(40).optional(),
   onderwerp: z.string().max(400).optional(),
-  inhoud: z.string().max(7_000_000).regex(base64),
+  inhoud: inhoudInBase64,
 });
-
-const EXTENSIE: Record<Mediatype, string> = { 'application/pdf': 'pdf', 'image/jpeg': 'jpg', 'image/png': 'png' };
-
-export interface DownloadAntwoord {
-  setHeader(naam: string, waarde: string): unknown;
-}
-
-/** De inhoud altijd als bijlage: nooit getoond in de pagina, niet geraden als ander type, niet bewaard. */
-export function alsBijlage(antwoord: DownloadAntwoord, gevonden: Documentinhoud): StreamableFile {
-  antwoord.setHeader('X-Content-Type-Options', 'nosniff');
-  antwoord.setHeader('Content-Security-Policy', "sandbox; default-src 'none'");
-  antwoord.setHeader('Cache-Control', 'no-store');
-  return new StreamableFile(gevonden.inhoud, {
-    type: gevonden.mediatype,
-    disposition: `attachment; filename="document-${gevonden.id}.${EXTENSIE[gevonden.mediatype]}"`,
-    length: gevonden.inhoud.byteLength,
-  });
-}
 
 /** Alleen de consulent aan wie de melding is toegewezen; elke weigering is 404 of 422 met een auditregel. */
 @Controller()
@@ -79,7 +64,7 @@ export class DocumentenController {
     try {
       return await this.toevoegen.toevoegen(gebruiker, meldingId, {
         ...gegevens,
-        inhoud: new Uint8Array(Buffer.from(inhoud, 'base64')),
+        inhoud: uitBase64(inhoud),
       });
     } catch (fout) {
       throw alsHttpFout(fout);

@@ -124,6 +124,28 @@ export const scherm: Scherm = {
       klaar: (pagina) => pagina.getByText('beslistermijn: ruim, nog 8 dagen'),
     },
     {
+      naam: 'afgerond-met-retourtaak',
+      beschrijving: 'Na afronding blijft de retourtaak bereikbaar. De eerdere termijnen zijn op verzoek te bekijken.',
+      adres: adres(afgerondeMeldingMetBewaring.id, '2027-02-19'),
+      bff: {
+        'GET /api/meldingen/M-10': ok({
+          ...afgerondeMeldingMetBewaring,
+          taken: [
+            {
+              id: 'T-6',
+              soort: 'retourbericht',
+              status: 'open',
+              eigenaar: 'C-15',
+              correctieverzoek: null,
+              retourbericht: { aanleiding: 'niet verzonden', retourcodes: [] },
+            },
+          ],
+        }),
+        'GET /api/ik': ok(consulentC15),
+      },
+      klaar: (pagina) => pagina.getByRole('link', { name: /Open in Mijn taken/ }),
+    },
+    {
       naam: 'afgerond-met-bewaring',
       beschrijving:
         'Afgehandeld met een toekenning: de categorie, de grondslag, de laatste wijziging en de vroegste dag van vernietigen (R-034)',

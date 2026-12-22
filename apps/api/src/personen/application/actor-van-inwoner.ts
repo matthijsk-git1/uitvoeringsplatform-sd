@@ -1,5 +1,5 @@
 import type { Actortype } from '../../audit/audittrail.js';
-import type { Inwoner } from './melding-indienen.js';
+import type { Inwoner } from './inwoner.js';
 
 /** Wie de inwoner is in een auditregel: het ID en wat voor ID het is. */
 export interface ActorVanInwoner {

@@ -151,12 +151,20 @@ standaardteam() { # soort verdeelregel, dan per lid: ID van de medewerker (gecon
     insert into verdeelregel (id, versie, team, soort)
       select 'demo-standaard', coalesce(max(versie), 0) + 1, 'standaard', '$soort' from verdeelregel where team = 'standaard';"
 }
-# Het Jeugdteam waar een aanvraag jeugdhulp uit het portaal terechtkomt (R-037 van jeugd, ADR-0042). Het blijft staan als
-# het er al is: aanvragen verwijzen ernaar, en het domein van een team verandert nooit (migratie 0044). Nog zonder leden:
-# de rollen van Jeugd komen in een volgende stap.
-jeugdteam() {
+# Het Jeugdteam waar een aanvraag jeugdhulp uit het portaal terechtkomt (R-037 en R-041 van jeugd, ADR-0042). Het blijft
+# staan als het er al is: aanvragen verwijzen ernaar, en het domein van een team verandert nooit (migratie 0044). De
+# testmedewerkers van Jeugd gaan er bij elke start uit en weer in, zoals bij het standaardteam.
+jeugdteam() { # per lid: ID van de medewerker (gecontroleerd hierboven) en rol
+  local ids="" leden=""
+  while [ $# -ge 2 ]; do
+    ids="$ids${ids:+, }'$1'"
+    leden="$leden${leden:+, }$(lidmaatschap jeugd "$1" "$2")"
+    shift 2
+  done
   echo "insert into team (id, naam, domein) values ('jeugd', 'Team Jeugd', 'jeugd') on conflict (id) do nothing;
-    update gemeente_instelling set jeugdteam = 'jeugd';"
+    update gemeente_instelling set jeugdteam = 'jeugd';
+    delete from teamlid where team = 'jeugd' and medewerker in ($ids);
+    insert into teamlid (team, medewerker, rol) values $leden;"
 }
 # De testmedewerkers met hun synthetische naam uit de realm in de tabel medewerker (ADR-0034), zodat een teamleider
 # een collega op naam ziet (GET /mijn-teams). Een naam die er al staat, krijgt de naam uit de realm. Alleen letters,
@@ -194,8 +202,10 @@ for gemeente in $gemeenten; do
     vlietdorp)
       [ -n "${ID_TARA:-}" ] && [ -n "${ID_FATIMA:-}" ] && [ -n "${ID_DAAN:-}" ] ||
         fout "testgebruiker tara, fatima of daan ontbreekt in vlietdorp"
+      [ -n "${ID_JOOST:-}" ] && [ -n "${ID_JASMIJN:-}" ] && [ -n "${ID_JELLE:-}" ] ||
+        fout "testgebruiker joost, jasmijn of jelle ontbreekt in vlietdorp"
       # Als toewijzing, zodat een fout in medewerkers het script stopt (set -e).
-      namen=$(medewerkers tara fatima daan)
+      namen=$(medewerkers tara fatima daan joost jasmijn jelle)
       laad_demogegevens vlietdorp \
         "insert into team (id, naam) values ('demo-noord', 'Team Noord');
          insert into teamlid (team, medewerker, rol) values
@@ -203,7 +213,7 @@ for gemeente in $gemeenten; do
          $(lidmaatschap demo-noord "$ID_FATIMA" consulent),
          $(lidmaatschap demo-noord "$ID_DAAN" consulent);
          $(standaardteam wijk "$ID_TARA" teamleider "$ID_FATIMA" consulent "$ID_DAAN" consulent)
-         $(jeugdteam)
+         $(jeugdteam "$ID_JOOST" jeugdteamleider "$ID_JASMIJN" jeugdconsulent "$ID_JELLE" jeugdconsulent)
          $namen" \
         "$(demomelding DEMO-VD-001 2 "${ID_FATIMA:-}" nieuw demo-noord)" \
         "$(demomelding DEMO-VD-002 12 "${ID_FATIMA:-}" 'in behandeling' demo-noord)" \
@@ -214,7 +224,7 @@ for gemeente in $gemeenten; do
         "$(demomelding DEMO-VD-007 10 "${ID_DAAN:-}" nieuw demo-noord)" \
         "$(demomelding DEMO-VD-008 38 "${ID_DAAN:-}" nieuw demo-noord)" \
         "$(demomelding DEMO-VD-009 5 '' nieuw demo-noord)"
-      echo "ok: vlietdorp (Team Noord: fatima 6, daan 2, niet toegewezen 1; tara teamleider, ook van het standaardteam, met een regel op wijk, en fatima en daan als consulent; namen van tara, fatima en daan)"
+      echo "ok: vlietdorp (Team Noord: fatima 6, daan 2, niet toegewezen 1; tara teamleider, ook van het standaardteam, met een regel op wijk, en fatima en daan als consulent; namen van tara, fatima en daan; Team Jeugd: joost teamleider, jasmijn en jelle als consulent)"
       verwachting="$verwachting  vlietdorp    fatima     6 meldingen: DEMO-VD-001 tot en met 006
   vlietdorp    daan       2 meldingen: DEMO-VD-007 en 008
   vlietdorp    tara       teamleider van Team Noord en van het standaardteam: in de werkplek de teamwerkvoorraad,
@@ -224,27 +234,32 @@ for gemeente in $gemeenten; do
                           GET /api/mijn-teams geeft het Standaardteam en Team Noord, elk met Daan en Fatima op naam;
                           ook toetser en besluitvormer (ADR-0037; Vlietdorp toetst elke beschikking), nog zonder scherm
   (DEMO-VD-009 is aan niemand toegewezen en hoort bij geen consulent te staan)
+  vlietdorp    joost      teamleider van Team Jeugd: in de werkplek elke aanvraag voor jeugdhulp uit het portaal, zonder
+                          de inhoud, om toe te wijzen of te herverdelen; geen melding van de Wmo
+  vlietdorp    jasmijn    jeugdconsulent in Team Jeugd: ziet een aanvraag pas als joost haar toewijst; jelle ook
   vlietdorp    karolien   inwoner: in het portaal jeugdhulp aanvragen voor haar kind Kyona (zij heeft als enige het gezag)
   vlietdorp    karel      inwoner: ook ouder van Kyona, zonder gezag; ziet in het portaal geen kind en geen aanvraag
   vlietdorp    bram       beheerder (ADR-0035): in de werkplek Teams en medewerkers (/beheer), geen werkvoorraad
 " ;;
     heuvelstad)
       [ -n "${ID_HANNA:-}" ] && [ -n "${ID_IRIS:-}" ] || fout "testgebruiker hanna of iris ontbreekt in heuvelstad"
-      namen=$(medewerkers hanna iris)
+      [ -n "${ID_JORIEN:-}" ] || fout "testgebruiker jorien ontbreekt in heuvelstad"
+      namen=$(medewerkers hanna iris jorien)
       laad_demogegevens heuvelstad \
         "$(standaardteam caseload "$ID_HANNA" teamleider "$ID_IRIS" consulent)
-         $(jeugdteam)
+         $(jeugdteam "$ID_JORIEN" jeugdconsulent)
          $namen" \
         "$(demomelding DEMO-HS-001 7 "${ID_IRIS:-}" nieuw standaard)" \
         "$(demomelding DEMO-HS-002 30 "${ID_IRIS:-}" nieuw standaard)" \
         "$(demomelding DEMO-HS-003 40 "${ID_IRIS:-}" 'in behandeling' standaard)" \
         "$(demomelding DEMO-HS-004 46 "${ID_IRIS:-}" nieuw standaard)"
-      echo "ok: heuvelstad (iris 4; hanna teamleider van het standaardteam, met een regel op caseload; namen van hanna en iris)"
+      echo "ok: heuvelstad (iris 4; hanna teamleider van het standaardteam, met een regel op caseload; namen van hanna, iris en jorien; Team Jeugd: jorien als consulent, nog zonder teamleider)"
       verwachting="$verwachting  heuvelstad   iris       4 meldingen: DEMO-HS-001 tot en met 004, niets uit vlietdorp
   heuvelstad   iris       krijgt ook elke nieuwe portaalmelding van Heuvelstad (regel op caseload, de enige consulent)
   heuvelstad   hanna      teamleider van het standaardteam: GET /api/teamwerkvoorraad geeft de 4 DEMO-HS-*
                           en de portaalmeldingen van Heuvelstad; GET /api/mijn-teams het Standaardteam met Iris op naam;
                           ook besluitvormer (ADR-0037; Heuvelstad toetst niet), nog zonder scherm
+  heuvelstad   jorien     jeugdconsulent in Team Jeugd, met een lege werkvoorraad: niets uit vlietdorp
   heuvelstad   lotte      beheerder (ADR-0035): in de werkplek Teams en medewerkers (/beheer), geen werkvoorraad
 " ;;
     *) echo "geen demomeldingen voor $gemeente" ;;

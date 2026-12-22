@@ -1,0 +1,79 @@
+.teamfilters,
+.teambladeren {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 1rem;
+  margin: 1.25rem 0;
+  padding: 0;
+  border: 0;
+  min-inline-size: 0;
+}
+.teamfilters .uitvoeringsplatform-veld {
+  flex: 1 1 13rem;
+  min-inline-size: 0;
+  margin: 0;
+}
+.teambladeren {
+  align-items: center;
+  justify-content: space-between;
+}
+.teamwerkvoorraad summary {
+  font-size: 0.875rem;
+  cursor: pointer;
+  padding-block: 0.25rem;
+  font-weight: 600;
+  color: var(--uitvoeringsplatform-color-ondersteunend);
+}
+.teamwerkvoorraad details {
+  max-inline-size: 22rem;
+  font-size: 0.875rem;
+}
+.teamwerkvoorraad form {
+  max-inline-size: 39rem;
+  padding: 1rem;
+  background-color: var(--uitvoeringsplatform-color-vlak);
+}
+.teamwerkvoorraad form h2 {
+  margin-block-start: 0;
+  font-size: 1.2rem;
+}
+.teamwerkvoorraad .uitvoeringsplatform-termijn {
+  white-space: normal;
+}
+@media (max-width: 26rem) {
+  .teamwerkvoorraad h1.nl-heading {
+    font-size: clamp(1.25rem, 7.6vw, 2rem);
+    overflow-wrap: anywhere;
+    min-inline-size: 0;
+  }
+}
+@container tabel (max-width:56rem) {
+  .teamwerkvoorraad .uitvoeringsplatform-tabel__acties {
+    grid-column: 1/-1;
+    justify-self: start;
+  }
+  .teamwerkvoorraad .uitvoeringsplatform-tabel__onder td {
+    border: none;
+    padding-inline: 0;
+  }
+  .teamwerkvoorraad .uitvoeringsplatform-tabel__accent {
+    max-inline-size: 58cqi;
+  }
+}
+
+@container tabel (min-width:64rem) {
+  .teamwerkvoorraad .teamnaam {
+    min-inline-size: 6rem;
+  }
+  .teamwerkvoorraad .teamconsulent {
+    max-inline-size: 12rem;
+  }
+  .teamwerkvoorraad .uitvoeringsplatform-tabel__accent {
+    min-inline-size: 14rem;
+  }
+}
+
+.teamfilters .uitvoeringsplatform-keuzelijst:not(:disabled) {
+  background-color: var(--uitvoeringsplatform-color-achtergrond, white);
+}

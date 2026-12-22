@@ -22,7 +22,7 @@ export const teamwerkvoorraad: Handeling<'teamwerkvoorraad'> = async (ingelogd, 
   // De teamleider ziet ook meldingen van eerdere scenario's en van de demo: alle cellen in twee keer lezen, en dan
   // alleen die van dit scenario. De kolommen op hun kop, niet op hun plek.
   const koppen = (await tabel.getByRole('columnheader').allInnerTexts()).map((k) => k.trim());
-  const cellen = await tabel.getByRole('cell').allInnerTexts();
+
   const kolom = (kop: string): number => {
     const index = koppen.indexOf(kop);
     if (index < 0) throw new Error(`De teamwerkvoorraad heeft geen kolom ${kop}`);
@@ -31,19 +31,29 @@ export const teamwerkvoorraad: Handeling<'teamwerkvoorraad'> = async (ingelogd, 
   const [id, einde, termijn] = [kolom('Melding'), kolom('Einde termijn'), kolom('Termijn')];
 
   const regels: Werkvoorraadregel[] = [];
-  for (let start = 0; start < cellen.length; start += koppen.length) {
-    const rij = cellen.slice(start, start + koppen.length).map((c) => c.trim());
-    const melding = rij[id] ?? '';
-    if (!isVanDitScenario(melding)) continue;
-    const tekst = rij[termijn] ?? '';
-    regels.push({
-      melding: idUitSpecificatie(melding),
-      termijnstatus: TERMIJNSTATUS.exec(tekst)?.[2] ?? null,
-      uitleg: tekst,
-      einddatum: rij[einde] === 'onbekend' ? null : kalenderdatum(rij[einde] ?? ''),
-      termijn: TERMIJNSTATUS.exec(tekst)?.[1] ? 'beslistermijn' : null,
-      tekst: rij.join('\n'),
-    });
-  }
+  const volgende = pagina.getByRole('button', { name: 'Volgende', exact: true });
+  let meer: boolean;
+  do {
+    const cellen = await tabel.getByRole('cell').allInnerTexts();
+    for (let start = 0; start < cellen.length; start += koppen.length) {
+      const rij = cellen.slice(start, start + koppen.length).map((c) => c.trim());
+      const melding = rij[id] ?? '';
+      if (!isVanDitScenario(melding)) continue;
+      const cel = tabel.getByRole('cell').nth(start + termijn);
+      await cel.locator('summary').click();
+      const tekst = (await cel.innerText()).trim();
+      rij[termijn] = tekst;
+      regels.push({
+        melding: idUitSpecificatie(melding),
+        termijnstatus: TERMIJNSTATUS.exec(tekst)?.[2] ?? null,
+        uitleg: tekst,
+        einddatum: rij[einde] === 'onbekend' || rij[einde] === 'Geen termijn' ? null : kalenderdatum(rij[einde] ?? ''),
+        termijn: TERMIJNSTATUS.exec(tekst)?.[1] ? 'beslistermijn' : null,
+        tekst: rij.join('\n'),
+      });
+    }
+    meer = (await volgende.isVisible()) && (await volgende.isEnabled());
+    if (meer) await volgende.click();
+  } while (meer);
   return regels;
 };

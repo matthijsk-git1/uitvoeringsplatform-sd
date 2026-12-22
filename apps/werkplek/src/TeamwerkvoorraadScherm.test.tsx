@@ -1,10 +1,15 @@
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { App } from './App';
 import { gebruikNepBff, ok } from './test/nep-bff';
 import { teamleider } from './voorbeelden/ik';
 import { mijnTeams } from './voorbeelden/mijn-teams';
-import { legeTeamwerkvoorraad, teamwerkvoorraad, teamwerkvoorraadMetEenMelding } from './voorbeelden/teamwerkvoorraad';
+import {
+  legeTeamwerkvoorraad,
+  metOpenTaak,
+  teamwerkvoorraad,
+  teamwerkvoorraadMetEenMelding,
+} from './voorbeelden/teamwerkvoorraad';
 
 // De teamwerkvoorraad van de teamleider (T1, ADR-0020): de meldingen van de eigen teams met termijn, status, team
 // en aan wie ze zijn toegewezen, op naam uit `GET /api/mijn-teams` (ADR-0034, beslispunt C). Geen inhoud, geen link
@@ -24,7 +29,7 @@ const kolom = async (kop: string) => {
     .getAllByRole('columnheader')
     .findIndex((k) => k.textContent === kop);
   expect(index).toBeGreaterThanOrEqual(0);
-  return (await rijen()).map((r) => within(r).getAllByRole('cell')[index]?.textContent);
+  return (await rijen()).map((r) => within(r).getAllByRole('cell')[index]?.lastChild?.textContent);
 };
 
 describe('teamwerkvoorraad (ingelogd als teamleider)', () => {
@@ -43,7 +48,7 @@ describe('teamwerkvoorraad (ingelogd als teamleider)', () => {
       within(await tabel())
         .getAllByRole('columnheader')
         .map((k) => k.textContent),
-    ).toEqual(['Melding', 'Meldingsdatum', 'Einde termijn', 'Termijn', 'Status', 'Team', 'Toegewezen', 'Actie']);
+    ).toEqual(['Melding', 'Team', 'Termijn', 'Einde termijn', 'Status', 'Toegewezen', 'Actie']);
   });
 
   it('de meldingen in de volgorde van de API, met termijn, uitleg, status en de naam van het team', async () => {
@@ -119,6 +124,15 @@ describe('teamwerkvoorraad (ingelogd als teamleider)', () => {
     expect(within(await tabel()).queryAllByRole('button')).toHaveLength(0);
   });
 
+  it('afgerond met een open taak heeft geen lopende termijn, ook in het formulier', async () => {
+    bff.routes['GET /api/teamwerkvoorraad'] = ok(metOpenTaak);
+    render(<App />);
+    fireEvent.change(await screen.findByRole('combobox', { name: 'Termijn' }), { target: { value: 'afgerond' } });
+    expect(await kolom('Melding')).toEqual(['M-10']);
+    expect(await kolom('Einde termijn')).toEqual(['Geen termijn']);
+    fireEvent.click(await screen.findByRole('button', { name: 'Herverdelen melding M-10' }));
+    expect(screen.getByText(/De melding blijft afgerond/)).toBeDefined();
+  });
   it('noemt de peildatum', async () => {
     render(<App />);
 
@@ -190,4 +204,32 @@ describe('peildatum in de URL van de teamwerkvoorraad', () => {
     await tabel();
     expect(bff.verzoeken.find((v) => v.pad.startsWith('/api/teamwerkvoorraad'))?.pad).toBe('/api/teamwerkvoorraad');
   });
+});
+
+it('bladert door 312 meldingen en combineert drie filters zonder extra raadpleging', async () => {
+  bff.ingelogd(teamleider);
+  window.history.replaceState({}, '', '/team');
+  bff.routes['GET /api/mijn-teams'] = ok(mijnTeams);
+  bff.routes['GET /api/teamwerkvoorraad'] = ok({
+    ...teamwerkvoorraad,
+    meldingen: [
+      ...Array.from({ length: 308 }, (_, i) => ({ ...teamwerkvoorraad.meldingen[0], id: 'T-' + i })),
+      ...teamwerkvoorraad.meldingen,
+    ],
+  });
+  render(<App />);
+  expect(await rijen()).toHaveLength(15);
+  fireEvent.click(screen.getByRole('button', { name: 'Volgende' }));
+  expect((await kolom('Melding'))[0]).toBe('T-15');
+  const kies = (name: string, value: string) =>
+    fireEvent.change(screen.getByRole('combobox', { name }), { target: { value } });
+  kies('Team', 'zuid');
+  kies('Termijn', 'vandaag');
+  kies('Toewijzing', 'nee');
+  expect(await kolom('Melding')).toEqual(['M-4']);
+  kies('Toewijzing', 'ja');
+  expect(screen.getByText(/Geen meldingen met deze filters/)).toBeDefined();
+  fireEvent.click(screen.getByRole('button', { name: 'Filters wissen' }));
+  expect((await kolom('Melding'))[0]).toBe('T-0');
+  expect(bff.verzoeken.filter((v) => v.pad.startsWith('/api/'))).toHaveLength(2);
 });

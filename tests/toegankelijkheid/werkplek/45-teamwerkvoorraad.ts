@@ -1,5 +1,5 @@
 import type { Page } from 'playwright';
-import { uniekId } from '../../drivers/context.ts';
+import { teamnaam, uniekId } from '../../drivers/context.ts';
 import { PEILDATUM, type Scherm, TESTGEBRUIKERS, url } from './scherm.ts';
 
 // De teamwerkvoorraad (T1): een teamleider ziet de meldingen van de eigen teams, toegewezen of niet. Elk een eigen
@@ -49,6 +49,7 @@ export const scherm: Scherm = {
       naam: 'teamwerkvoorraad, toegewezen en niet toegewezen',
       async zet(pagina) {
         await pagina.goto(url(`/team?peildatum=${PEILDATUM}`));
+        await pagina.getByRole('combobox', { name: 'Team', exact: true }).selectOption({ label: teamnaam(TEAM_NOORD) });
         const tabel = pagina.getByRole('table', { name: /^Teamwerkvoorraad/ });
         await tabel.getByRole('cell', { name: uniekId(TOEGEWEZEN), exact: true }).waitFor();
         await tabel.getByRole('cell', { name: uniekId(NIET_TOEGEWEZEN), exact: true }).waitFor();
@@ -98,6 +99,7 @@ export const scherm: Scherm = {
       wie: 'consulent en teamleider',
       async zet(pagina) {
         await pagina.goto(url(`/team?peildatum=${PEILDATUM}`));
+        await pagina.getByRole('combobox', { name: 'Team', exact: true }).selectOption({ label: teamnaam(TEAM_WEST) });
         await pagina
           .getByRole('table', { name: /^Teamwerkvoorraad/ })
           .getByRole('cell', { name: uniekId(BIJ_WEST), exact: true })

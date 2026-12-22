@@ -178,14 +178,13 @@ describe('migraties 0049 en 0050: het besluit, het bericht en de kennisgeving', 
   it('de kennisgever leest geen BSN en geen inhoud buiten de view (JG-I4)', async () => {
     await inTerugdraaiendeTransactie(async (trx) => {
       await sql`set local role kennisgever_vlietdorp`.execute(trx);
-      for (const kolom of [
-        'persoon.bsn',
-        'persoon.geboortedatum',
-        'jeugdbericht.inhoud',
-        'jeugdbetrokkenheid.persoon',
-      ]) {
-        const [tabel, naam] = kolom.split('.') as [string, string];
-        const vraag = () => sql`select ${sql.ref(naam)} from ${sql.table(tabel)}`.execute(trx);
+      const vragen = {
+        'persoon.bsn': () => trx.selectFrom('persoon').select('bsn').execute(),
+        'persoon.geboortedatum': () => trx.selectFrom('persoon').select('geboortedatum').execute(),
+        'jeugdbericht.inhoud': () => trx.selectFrom('jeugdbericht').select('inhoud').execute(),
+        'jeugdbetrokkenheid.persoon': () => trx.selectFrom('jeugdbetrokkenheid').select('persoon').execute(),
+      };
+      for (const [kolom, vraag] of Object.entries(vragen)) {
         expect(await foutVan(trx, vraag), kolom).toMatch(/permission denied/);
       }
       expect(await foutVan(trx, () => trx.selectFrom('jeugdbevoegdheid').selectAll().execute())).toMatch(/denied/);

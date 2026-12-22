@@ -645,3 +645,24 @@ hand ophogen van postgres, Mailpit en SeaweedFS binnen de wachttijd van Dependab
   basisimage nog steeds.
 - [F] Met de negen meldt de nagedane scan weer 73 bevindingen met HIGH of CRITICAL, geen ervan met een fix. In het
   basisimage van API en BFF vindt Trivy ook met deze database geen HIGH of CRITICAL.
+
+## Aanvulling (2026-12-22, glibc in het basisimage van API en BFF)
+
+- [F] Sinds 2026-12-22 meldt Trivy CVE-2026-146838 (HIGH, zonder fix) in `libc6` 2.41-12+deb13u6 in
+  `gcr.io/distroless/nodejs24-debian13`. De jobs `images` en `cluster` blokkeren daarop, op elke branch. De gepinde
+  digest (`5fdb66b6...`) is de nieuwste, dus ophogen kan niet. Debian heeft de fix alleen in sid; Debian 12 is ook
+  kwetsbaar (Debian-tracker, gelezen 2026-12-22).
+- [F] De fout zit in `wcrtomb` en `wcsrtombs` van glibc, onder een locale met de tekenset CP1255. Debian noemt het een
+  klein probleem (`no-dsa`).
+- [F] Nagegaan in de lagen van de gepinde digest, amd64 en arm64: er staat geen localebestand in het image en het zet geen
+  `LANG` of `LC_*`. Alleen de omzetter van glibc zelf (`gconv/CP1255.so`) is er. Node roept `wcrtomb` en
+  `wcsrtombs` niet aan; `libstdc++` noemt `wcrtomb` en `wcsnrtombs` wel. Zonder localebestand kan geen proces een locale met
+  CP1255 kiezen, dus het kwetsbare deel wordt niet bereikt.
+- [F] Een uitzondering onder `# Eigen images`, met `expired_at: 2027-01-05`: ze geldt tot en met 4 januari. Akkoord van de
+  eigenaar (Matthijs, 2026-12-22, #527). Daarna telt de bevinding weer mee.
+- [F] Getoetst met Trivy 0.77.0 op de SBOM van het basisimage: met de purl op deze versie valt de bevinding weg, met een
+  andere versie in de purl blijft ze staan.
+- [F] `postgres:19.0` heeft dezelfde versie van `libc6`; daar verdwijnt de bevinding op dat ene pakket ook uit het rapport.
+  Bij `libc-bin`, `libc-l10n` en `locales` blijft ze staan, dus het rapport noemt haar nog. Ze blokkeert daar niet, want er is
+  geen fix.
+- Omkeerbaarheid: hoog. Komt er een digest met een nieuwere `libc6`, dan ophogen en de uitzondering weghalen.

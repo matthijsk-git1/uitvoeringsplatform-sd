@@ -43,6 +43,8 @@ export interface MeldingenLezer {
 
 /** De inhoud van één melding (GC-052; ADR-0028): alleen te lezen ná de toegangscontrole. */
 export interface MeldingInhoud {
+  /** Alleen tijdstippen voor het zaakverloop, zonder documentkenmerken of inhoud. */
+  readonly documenttijden: readonly { readonly toegevoegdOp: string; readonly vrijgegevenOp: string | null }[];
   /** Synthetische vrije tekst; kan gezondheidsgegevens bevatten (V13). Nooit loggen. */
   readonly hulpvraag: string | null;
   /** ISO-tijdstip van de eerste verstrekte versie van het verslag, of null. */

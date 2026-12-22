@@ -50,7 +50,7 @@ function opzet(lidmaatschappen: Record<string, Lidmaatschap[]>) {
     audit,
     teamwerkvoorraad: new TeamwerkvoorraadBekijken(teams, lezer, schrijver, () => peildatum),
     inzien: new MeldingInzien(lezer, schrijver, () => peildatum, {
-      inhoud: async () => ({ hulpvraag: null, eersteVerstrekking: null, taken: [] }),
+      inhoud: async () => ({ documenttijden: [], hulpvraag: null, eersteVerstrekking: null, taken: [] }),
     }),
   };
 }

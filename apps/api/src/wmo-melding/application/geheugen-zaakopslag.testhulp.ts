@@ -76,6 +76,7 @@ export class GeheugenZaakopslag implements Transacties {
           this.personen.push(persoon);
         },
         bsnVan: async (persoon) => this.personen.find((p) => p.id === persoon)?.bsn ?? null,
+        voornamenVan: async (persoon) => this.personen.find((p) => p.id === persoon)?.voornamen ?? null,
       },
       voegBetrokkenheidToe: async (betrokkenheid) => {
         const dubbeleCliënt =

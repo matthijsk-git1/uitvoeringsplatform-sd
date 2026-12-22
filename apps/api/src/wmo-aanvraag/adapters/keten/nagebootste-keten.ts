@@ -1,6 +1,6 @@
 import type { GemeenteId } from '../../../gemeente/gemeente.js';
 import type { GemeenteDatabases } from '../../../gemeente/gemeente-databases.js';
-import type { Aanbieding, BerichtVoorDeKeten, Keten } from '../../application/keten.js';
+import type { Aanbieding, BerichtVoorDeKeten, Keten } from '../../../berichtenverkeer/application/keten.js';
 import type { IwmoBerichten } from '../iwmo/iwmo-berichten.js';
 import { leesHeaderWmo301 } from '../iwmo/wmo301.js';
 import type { IwmoXsd } from '../iwmo/xsd.js';

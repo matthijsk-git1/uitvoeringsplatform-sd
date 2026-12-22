@@ -12,6 +12,9 @@ const MODULES: Readonly<Record<Domein, readonly string[]>> = {
   jeugd: ['jeugd'],
 };
 
+/** Gedeelde modules die geen enkel domein kennen: een domein sluit zich bij ze aan, niet andersom (ADR-0044, optie 1A). */
+const GEDEELDE_MODULES = ['berichtenverkeer', 'kennisgeving', 'kalender'];
+
 /** Tabellen die bij geen domein horen. Een tabel van Jeugd begint met `jeugd`; elke andere is van de Wmo. */
 const GEDEELDE_TABELLEN = [
   'audit',
@@ -28,6 +31,7 @@ const GEDEELDE_TABELLEN = [
   'aanbieder',
   'instemming_portaal',
   'kennisgevingvoorkeur',
+  'kennisgeving_opnieuw_instellen',
   'bewaarcategorie',
   'vernietigingsoordeel',
   'vernietigingsverklaring',
@@ -52,8 +56,8 @@ interface Bestand {
   readonly tekst: string;
 }
 
-/** Wat in dit bestand over de grens gaat: een import uit, of een tabel van, een ander domein dan het eigen. */
-function overtredingen(domein: Domein, { pad, tekst }: Bestand, alleTabellen: readonly string[]): string[] {
+/** Wat in dit bestand over de grens gaat: een import uit, of een tabel van, een ander domein dan het eigen (null: elk domein). */
+function overtredingen(domein: Domein | null, { pad, tekst }: Bestand, alleTabellen: readonly string[]): string[] {
   const ander = DOMEINEN.filter((d) => d !== domein);
   const imports = [...tekst.matchAll(/(?:from|import|mock)\s*\(?\s*'(\.[^']+)'/g)]
     .map((m) => join(dirname(pad), m[1] ?? '').replaceAll('\\', '/'))
@@ -75,15 +79,16 @@ function overtredingen(domein: Domein, { pad, tekst }: Bestand, alleTabellen: re
   ];
 }
 
+const lees = (map: string): Bestand[] =>
+  readdirSync(map, { withFileTypes: true }).flatMap((e) => {
+    const pad = join(map, e.name);
+    if (e.isDirectory()) return lees(pad);
+    return e.name.endsWith('.ts')
+      ? [{ pad: relative(hier, pad).replaceAll('\\', '/'), tekst: readFileSync(pad, 'utf8') }]
+      : [];
+  });
+
 function bestandenVan(domein: Domein): Bestand[] {
-  const lees = (map: string): Bestand[] =>
-    readdirSync(map, { withFileTypes: true }).flatMap((e) => {
-      const pad = join(map, e.name);
-      if (e.isDirectory()) return lees(pad);
-      return e.name.endsWith('.ts')
-        ? [{ pad: relative(hier, pad).replaceAll('\\', '/'), tekst: readFileSync(pad, 'utf8') }]
-        : [];
-    });
   return MODULES[domein]
     .map((module) => join(hier, module))
     .filter((map) => existsSync(map))
@@ -102,6 +107,15 @@ describe('de grens tussen de domeinen (ADR-0042)', () => {
   it.each(DOMEINEN)('%s importeert niets van een ander domein en noemt er geen tabel van', (domein) => {
     expect(bestandenVan(domein).flatMap((b) => overtredingen(domein, b, tabellen))).toEqual([]);
   });
+
+  it.each(GEDEELDE_MODULES)(
+    'de gedeelde module %s importeert van geen enkel domein iets en noemt er geen tabel van',
+    (module) => {
+      const bestanden = lees(join(hier, module));
+      expect(bestanden.length).toBeGreaterThan(0);
+      expect(bestanden.flatMap((b) => overtredingen(null, b, tabellen))).toEqual([]);
+    },
+  );
 
   describe('de regel zelf, op verzonnen bestanden', () => {
     const alle = [...tabellen, 'jeugdaanvraag'];

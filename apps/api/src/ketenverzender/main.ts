@@ -1,3 +1,4 @@
+import { rondeLangsDomeinen } from '../berichtenverkeer/application/langs-domeinen.js';
 import { leesKetenverzenderConfiguratie } from '../gemeente/configuratie.js';
 import { GemeenteDatabases } from '../gemeente/gemeente-databases.js';
 import { stopregel } from '../kennisgever/foutregel.js';
@@ -28,9 +29,12 @@ const berichten = new IwmoBerichten(xsd);
 const keten = new NagebootsteKeten(xsd, berichten, aanwijzingUitDatabase(databases), () =>
   meldingsdatumUit(nuAlsTijdstip()),
 );
-const verzender = new Ketenverzender(new VerzendOpslag(databases), keten, berichten, {
-  opnieuwNaSeconden: instellingen.opnieuwNaSeconden,
-});
+// De domeinen met berichtenverkeer, na elkaar in elke ronde (ADR-0044, optie 2A).
+const verzenders = [
+  new Ketenverzender(new VerzendOpslag(databases), keten, berichten, {
+    opnieuwNaSeconden: instellingen.opnieuwNaSeconden,
+  }),
+];
 
 // Een fout buiten een ronde (zoals een event zonder luisteraar) stopt het proces. Dan eerst in de log wat het
 // was: de soort en de plek, niet de melding zelf, want die kan iets uit een bericht bevatten.
@@ -78,7 +82,7 @@ let eerste = true;
 while (!stoppen) {
   for (const { gemeente } of configuratie.gemeenten) {
     try {
-      const verslag = await verzender.ronde(gemeente, nuAlsTijdstip(), klop);
+      const verslag = await rondeLangsDomeinen(verzenders, gemeente, nuAlsTijdstip(), klop);
       const iets =
         verslag.aangenomen +
           verslag.transportfouten +

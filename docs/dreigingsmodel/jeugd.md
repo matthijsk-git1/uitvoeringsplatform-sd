@@ -52,7 +52,7 @@ voorstel, [A] aanname, [Q] open vraag.
 | JG-I9 | alle | De hulpvraag of het antwoord over gezag staat in een log of foutmelding | Vaste foutteksten; geen invoer in excepties | J3, gebouwd | een merkwoord in elk vrij veld, daarna zoeken in log, audit, mail en XML |
 | JG-D1 | G2 | De bron ligt stil en niemand kan meer iets | Portaal dicht, werkplek open; mail en verzending blijven klaarstaan | J3, gebouwd | V-J4 |
 | JG-D2 | G1 | Veel verzoeken om kinderen of nummers te raden | De bestaande inloglimiet; geen verschil tussen antwoorden | J3, gebouwd | V-J5 |
-| JG-D3 | G5 | Een fout in de verzending van Jeugd houdt de Wmo tegen, of andersom | Elk domein een eigen ronde; een fout stopt alleen die | J7 | een domein dat faalt |
+| JG-D3 | G5 | Een fout in de verzending van Jeugd houdt de Wmo tegen, of andersom | Elk domein een eigen ronde; een fout stopt alleen die | J7, gebouwd | `verzendproces.test.ts`: een domein dat faalt |
 | JG-E1 | G3 | Een dubbelrol geeft samen meer dan elk apart | Het doel bepaalt het domein; elke query blijft binnen één domein | J4, gebouwd | V-J21; wie in beide werkt, ziet per lijst één domein |
 | JG-E2 | G2 | Iemand zet de toets uit bij een storing of voor een demo | Geen instelling om hem uit te zetten; de nagebootste bron start niet zonder expliciete keuze | J3, gebouwd | configuratie zonder bron: API start niet |
 

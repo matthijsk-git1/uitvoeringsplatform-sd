@@ -104,6 +104,14 @@ export const scherm: Scherm = {
       },
     },
     {
+      naam: 'zaakverloop na het aanbieden met beide raadpleegdoelen',
+      async zet(pagina) {
+        await pagina.goto(url(`/meldingen/${uniekId(MELDING)}`));
+        await pagina.getByRole('button', { name: 'Toon besluitmomenten' }).click();
+        await pagina.getByText('Conceptbesluit aangeboden', { exact: true }).waitFor();
+      },
+    },
+    {
       naam: 'besluiten: de lijst van de toetser en besluitvormer, met de link in de kop',
       wie: 'teamleider',
       async zet(pagina) {

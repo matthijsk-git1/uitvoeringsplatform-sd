@@ -10,13 +10,19 @@ import {
   Param,
   Post,
   Put,
+  Query,
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { z } from 'zod';
 import { HuidigeGebruiker, Rollen, ToegangInUseCase } from '../../../authenticatie/decorators.js';
 import type { Gebruiker } from '../../../authenticatie/token-controle.js';
-import { alsHttpFout, leesMeldingId } from '../../../wmo-melding/adapters/http/werkvoorraad.controller.js';
 import {
+  alsHttpFout,
+  leesMeldingId,
+  leesPeildatum,
+} from '../../../wmo-melding/adapters/http/werkvoorraad.controller.js';
+import {
+  type Besluitmoment,
   type BeschikkingVoorDeConsulent,
   BeschikkingVoorbereiden,
 } from '../../application/beschikking-voorbereiden.js';
@@ -103,6 +109,16 @@ async function uitvoeren<T>(werk: () => Promise<T>): Promise<T> {
 @Controller('meldingen/:id/beschikking')
 export class BeschikkingController {
   constructor(@Inject(BeschikkingVoorbereiden) private readonly voorbereiden: BeschikkingVoorbereiden) {}
+
+  @Get('momenten')
+  @ToegangInUseCase()
+  async momenten(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('id') id: unknown,
+    @Query('peildatum') peildatum: unknown,
+  ): Promise<Besluitmoment[]> {
+    return uitvoeren(() => this.voorbereiden.momenten(gebruiker, leesMeldingId(id), leesPeildatum(peildatum)));
+  }
 
   @Get()
   @ToegangInUseCase()

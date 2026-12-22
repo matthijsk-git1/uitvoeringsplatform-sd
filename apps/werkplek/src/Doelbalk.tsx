@@ -46,7 +46,10 @@ export const DOELEN = {
       'Deze raadpleging komt met dit doel in de audittrail; een overdracht afhandelen ook. ' +
       'Een toewijzing opnieuw versturen of een taak retourbericht afhandelen komt erin met het doel besluit voorbereiden.',
   },
+  // GET /meldingen/:id/beschikking/momenten is een afzonderlijke raadpleging op verzoek (ADR-0037).
   zaak: {
+    audit:
+      'Deze raadpleging komt met dit doel in de audittrail. Besluitmomenten bekijken wordt apart vastgelegd met het doel besluit voorbereiden.',
     code: 'onderzoek',
     uitleg: 'Je ziet wat je nodig hebt voor het onderzoek na deze melding (Wmo 2015, art. 5.1.1 lid 1).',
   },

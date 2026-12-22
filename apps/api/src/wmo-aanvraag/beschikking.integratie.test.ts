@@ -5,6 +5,7 @@ import type { Schema } from '../database/schema.js';
 import { leesBeheerConfiguratie, leesConfiguratie } from '../gemeente/configuratie.js';
 import { type GemeenteId, parseGemeente } from '../gemeente/gemeente.js';
 import { GemeenteDatabases, maakPostgresDatabase } from '../gemeente/gemeente-databases.js';
+import { kalenderdatum } from '../kalender/domain/kalenderdatum.js';
 import type { Brp, BrpPersoon } from '../personen/application/brp.js';
 import { willekeurigTestnummer } from '../testhulp/bsn.testhulp.js';
 import { RaadplegingenOpslag } from '../wmo-melding/adapters/database/raadplegingen-opslag.js';
@@ -332,6 +333,11 @@ describe('Vlietdorp: voorbereiden, aanbieden en toetsen (toets altijd)', () => {
       teruggestuurd: { reden: 'Synthetisch: de einddatum ontbreekt' },
     });
     expect(opnieuw).toMatchObject({ stand: 'wacht op toets', concept: { versie: 2 } });
+    expect(await voorbereiden().momenten(FATIMA, melding)).toEqual([
+      { dag: '2027-02-09', soort: 'aangeboden' },
+      { dag: '2027-02-09', soort: 'teruggestuurd' },
+      { dag: '2027-02-09', soort: 'aangeboden' },
+    ]);
     const versies = await vd
       .selectFrom('conceptbeschikking')
       .select(['volgnummer', 'opgeslagen_door'])
@@ -621,6 +627,11 @@ describe('vaststellen en bekendmaken (R-030)', () => {
     // De lijst en de consulent zien de nieuwe stand.
     expect((await besluiten().lijst(TARA)).besluiten.find((b) => b.aanvraag === aanvraag)).toBeUndefined();
     expect(await voorbereiden().inzien(FATIMA, melding)).toMatchObject({ stand: 'bekendgemaakt' });
+    expect(await voorbereiden().momenten(FATIMA, melding, kalenderdatum('2027-02-15'))).toEqual([
+      { dag: '2027-02-09', soort: 'aangeboden' },
+      { dag: '2027-02-09', soort: 'goedgekeurd' },
+      { dag: '2027-02-15', soort: 'bekendgemaakt' },
+    ]);
     // Wat "mijn zaak" in het portaal over het besluit toont (R-030): de dagtekening en het tijdstip, uit de rij zelf.
     const opslag = new AanvraagOpslag(databases);
     expect(await opslag.binnen(vlietdorp, (o) => o.bekendmaking(aanvraag))).toEqual({

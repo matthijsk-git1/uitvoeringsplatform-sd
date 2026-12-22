@@ -176,6 +176,10 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Zaak, Met een aanvraag: het einde van het onderzoek en van de beslistermijn (R-027)](werkplek/zaak--met-aanvraag.png)
 
+#### Na afronding blijft de retourtaak bereikbaar. De eerdere termijnen zijn op verzoek te bekijken.
+
+![Zaak, Na afronding blijft de retourtaak bereikbaar. De eerdere termijnen zijn op verzoek te bekijken.](werkplek/zaak--afgerond-met-retourtaak.png)
+
 #### Afgehandeld met een toekenning: de categorie, de grondslag, de laatste wijziging en de vroegste dag van vernietigen (R-034)
 
 ![Zaak, Afgehandeld met een toekenning: de categorie, de grondslag, de laatste wijziging en de vroegste dag van vernietigen (R-034)](werkplek/zaak--afgerond-met-bewaring.png)

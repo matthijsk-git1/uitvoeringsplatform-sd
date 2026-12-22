@@ -21,7 +21,8 @@ export type Gebruiker =
   | 'consulent en teamleider'
   | 'beheerder'
   | 'jeugdconsulent'
-  | 'jeugdteamleider';
+  | 'jeugdteamleider'
+  | 'jeugdbesluitvormer';
 
 interface Testgebruiker {
   naam: string;
@@ -43,6 +44,7 @@ export const TESTGEBRUIKERS = {
   // De medewerkers van Jeugd in Vlietdorp, elk met alleen de eigen rol (R-041 van jeugd, ADR-0042).
   jeugdconsulent: { naam: 'Jasmijn', gemeente: 'Vlietdorp' },
   jeugdteamleider: { naam: 'Joost', gemeente: 'Vlietdorp' },
+  jeugdbesluitvormer: { naam: 'Jamila', gemeente: 'Vlietdorp' },
 } as const satisfies Record<Exclude<Gebruiker, 'anoniem'>, Testgebruiker>;
 
 export interface Toestand {

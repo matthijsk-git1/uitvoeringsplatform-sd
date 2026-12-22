@@ -402,7 +402,9 @@ export async function zetJeugdaanvraagKlaarAlsTestgegeven(
           datum_van_ontvangst: '2026-11-02',
           voorziening: 'jeugdhulp-ambulant',
           hulpvraag: 'Synthetische hulpvraag voor de toegankelijkheidscheck.',
-          instemming_portaal_op: null,
+          // Met instemming, zodat het scherm van de jeugdbesluitvormer de knop om vast te stellen toont (R-043). De check drukt
+          // er niet op: zonder BSN kan de API de gezagsbron niet bevragen.
+          instemming_portaal_op: '2026-11-02T09:15:00.000Z',
         })
         .execute();
       await trx

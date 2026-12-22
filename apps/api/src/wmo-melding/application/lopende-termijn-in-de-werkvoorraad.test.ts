@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { AuditRegel } from '../../audit/audittrail.js';
 import { type GemeenteId, parseGemeente } from '../../gemeente/gemeente.js';
 import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
-import { MeldingInzien } from './melding-inzien.js';
+import { MeldingInzien, MeldingNietGevonden } from './melding-inzien.js';
 import type { MeldingGegevens } from './poorten.js';
 import { TEAMWERKVOORRAAD_VELDEN, TeamwerkvoorraadBekijken } from './teamwerkvoorraad-bekijken.js';
 import { WerkvoorraadBekijken } from './werkvoorraad-bekijken.js';
@@ -71,6 +71,35 @@ function opzet(meldingen: MeldingGegevens[], eersteVerstrekking: string | null =
 }
 
 describe('R-027 de lopende termijn in de werkvoorraad', () => {
+  it('alleen het detail geeft de aanvraagdatum vanaf de ontvangstdag, ook zonder berekenbare einddatum', async () => {
+    const ver = { ...M1, id: 'M-9', meldingsdatum: '2028-10-02', aanvraagdatum: '2028-12-20' };
+    const { inzien, werkvoorraad } = opzet([M1, M2, ver]);
+    expect(await inzien.inzien(FATIMA, 'M-1', d('2027-02-07'))).toMatchObject({ aanvraagdatum: null });
+    expect(await inzien.inzien(FATIMA, 'M-1', d('2027-02-08'))).toMatchObject({ aanvraagdatum: '2027-02-08' });
+    expect(await inzien.inzien(FATIMA, 'M-2')).toMatchObject({ aanvraagdatum: null });
+    expect(await inzien.inzien(FATIMA, 'M-9', d('2028-12-21'))).toMatchObject({
+      aanvraagdatum: '2028-12-20',
+      einddatum: null,
+    });
+    for (const regel of (await werkvoorraad.voor(FATIMA, d('2027-02-09'))).meldingen) {
+      expect(regel).not.toHaveProperty('aanvraagdatum');
+    }
+  });
+
+  it('ook met een aanvraag blijft de melding afgeschermd en bevat de audit alleen de raadpleging', async () => {
+    const { inzien, audit } = opzet([M1]);
+    for (const medewerker of [TARA, { ...FATIMA, id: 'C-16' }]) {
+      await expect(inzien.inzien(medewerker, 'M-1')).rejects.toBeInstanceOf(MeldingNietGevonden);
+    }
+    expect(await inzien.inzien(FATIMA, 'M-1')).toMatchObject({ aanvraagdatum: '2027-02-08' });
+    const vast = { actortype: 'medewerker', objecttype: 'melding', objectId: 'M-1', doel: 'onderzoek' };
+    expect(audit.map((a) => a.regel)).toEqual([
+      { ...vast, actor: TARA.id, handeling: 'raadplegen geweigerd' },
+      { ...vast, actor: 'C-16', handeling: 'raadplegen geweigerd' },
+      { ...vast, actor: FATIMA.id, handeling: 'raadplegen' },
+    ]);
+  });
+
   it('GC-141: de termijnstatus van de beslistermijn op de vijf grenzen', async () => {
     const { werkvoorraad } = opzet([M1]);
     const grenzen = [

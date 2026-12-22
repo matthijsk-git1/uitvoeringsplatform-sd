@@ -32,6 +32,13 @@ describe('R-041 toewijzen en herverdelen', () => {
     });
   });
 
+  it.each([null, 'u-jasmijn'])('zonder consulent, nu bij %s: weigeren', (huidig) => {
+    expect(toetsToewijzing(huidig, { naar: '', reden: 'afwezig' })).toEqual({
+      geldig: false,
+      fout: 'consulent ontbreekt',
+    });
+  });
+
   it('een lege toelichting telt niet, behalve bij anders: daar is ze verplicht', () => {
     expect(toetsToewijzing('u-jasmijn', { naar: 'u-jelle', reden: 'afwezig', toelichting: ' ' })).toEqual({
       geldig: true,

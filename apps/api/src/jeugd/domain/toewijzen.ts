@@ -29,6 +29,7 @@ export function standVan(toewijzing: HuidigeToewijzing | null): Jeugdstand {
 
 /** De invoerfouten bij toewijzen, als vaste waarden (422 met `reden`). */
 export type Toewijsfout =
+  | 'consulent ontbreekt'
   | 'reden ontbreekt'
   | 'onbekende reden'
   | 'toelichting ontbreekt'
@@ -37,6 +38,7 @@ export type Toewijsfout =
   | 'nieuwe consulent is dezelfde als de huidige';
 
 export interface Toewijsinvoer {
+  /** Leeg als er niemand is gekozen. */
   readonly naar: string;
   readonly reden?: string | undefined;
   readonly toelichting?: string | undefined;
@@ -50,6 +52,7 @@ export type Toewijstoets =
 export function toetsToewijzing(huidig: string | null, invoer: Toewijsinvoer): Toewijstoets {
   const reden = invoer.reden?.trim() ?? '';
   const toelichting = invoer.toelichting?.trim() ?? '';
+  if (invoer.naar === '') return { geldig: false, fout: 'consulent ontbreekt' };
   if (huidig === null) {
     if (reden !== '' || toelichting !== '') {
       return { geldig: false, fout: 'reden hoort niet bij een eerste toewijzing' };

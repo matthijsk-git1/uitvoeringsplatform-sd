@@ -68,6 +68,10 @@ export class GeheugenJeugdopslag implements Jeugdtransacties {
         },
         bsnVan: async (persoon) => this.personen.find((p) => p.id === persoon)?.bsn ?? null,
         voornamenVan: async (persoon) => this.personen.find((p) => p.id === persoon)?.voornamen ?? null,
+        wieIs: async (persoon) => {
+          const p = this.personen.find((x) => x.id === persoon);
+          return p ? { voornamen: p.voornamen, achternaam: p.achternaam, geboortedatum: p.geboortedatum } : null;
+        },
       },
       jeugdteam: async () => this.team,
       voegAanvraagToe: async (aanvraag) => void this.aanvragen.push(aanvraag),

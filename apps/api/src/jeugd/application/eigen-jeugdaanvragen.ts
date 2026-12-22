@@ -1,10 +1,8 @@
 import type { Doel } from '../../autorisatie/domain/doel.js';
-import { binnenDeTabel } from '../../kalender/domain/feestdagen.js';
-import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import type { Inwoner } from '../../personen/application/inwoner.js';
-import { bepaalBeslistermijn } from '../domain/beslistermijn.js';
 import { ACUTE_NOOD, VERTROUWENSPERSOON } from '../domain/ontvangstbevestiging.js';
 import { JEUGDVOORZIENINGEN } from '../domain/voorziening.js';
+import { type Beslissing, beslissingVoor } from './beslissing.js';
 import type { Jeugdaanvraag, Jeugdtransacties } from './jeugdopslag.js';
 import {
   auditregelVanOuder,
@@ -29,7 +27,7 @@ export interface EigenJeugdaanvraag {
   readonly voorziening: string;
   /** JJJJ-MM-DD */
   readonly datumVanOntvangst: string;
-  readonly beslissing: { readonly einddatum: Kalenderdatum | null; readonly uitleg: string };
+  readonly beslissing: Beslissing;
 }
 
 /** Een aanvraag met wat de ouder zelf schreef. */
@@ -52,21 +50,13 @@ export const EIGEN_JEUGDAANVRAAG_VELDEN = [
   'acuteNood',
 ] as const satisfies readonly (keyof EigenJeugdaanvraagDetail)[];
 
-const ONBEKENDE_TERMIJN = 'De uiterste datum van het besluit is voor deze aanvraag niet te berekenen.';
-
 function kort(aanvraag: Jeugdaanvraag, voornaam: string): EigenJeugdaanvraag {
   return {
     id: aanvraag.id,
     voornaam,
     voorziening: JEUGDVOORZIENINGEN.find((v) => v.id === aanvraag.voorziening)?.naam ?? aanvraag.voorziening,
     datumVanOntvangst: aanvraag.datumVanOntvangst,
-    beslissing: binnenDeTabel(
-      () => {
-        const { einddatum, uitleg } = bepaalBeslistermijn(aanvraag.datumVanOntvangst);
-        return { einddatum, uitleg };
-      },
-      () => ({ einddatum: null, uitleg: ONBEKENDE_TERMIJN }),
-    ),
+    beslissing: beslissingVoor(aanvraag.datumVanOntvangst),
   };
 }
 

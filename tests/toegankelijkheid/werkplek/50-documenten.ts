@@ -22,11 +22,20 @@ const adres = (melding: string) => url(`/meldingen/${uniekId(melding)}/documente
 export const scherm: Scherm = {
   wie: 'consulent',
   async testgegevens(beheer) {
-    await beheer.wijsMeldingToe(gemeente, MET_DOCUMENT, '2026-11-02', consulent);
+    await beheer.wijsMeldingToe(gemeente, MET_DOCUMENT, '2026-10-19', consulent);
     await deelDocumentAlsTestgegeven(gemeente, uniekId(MET_DOCUMENT));
     await beheer.wijsMeldingToe(gemeente, LEEG, '2026-11-02', consulent);
   },
   toestanden: [
+    {
+      naam: 'zaakverloop met toevoeging en vrijgave van een document',
+      async zet(pagina) {
+        await pagina.goto(url(`/meldingen/${uniekId(MET_DOCUMENT)}?peildatum=${PEILDATUM}`));
+        const verloop = pagina.getByRole('region', { name: 'Zaakverloop' });
+        await verloop.getByText('Document toegevoegd', { exact: true }).waitFor();
+        await verloop.getByText('Document vrijgegeven aan de inwoner', { exact: true }).waitFor();
+      },
+    },
     {
       naam: 'documenten met een vrijgegeven document',
       async zet(pagina) {

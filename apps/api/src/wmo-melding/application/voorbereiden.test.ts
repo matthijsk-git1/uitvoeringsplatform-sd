@@ -33,7 +33,12 @@ function opzet() {
     {
       inhoud: async (_g, id) => {
         gelezenInhoud.push(id);
-        return { hulpvraag: hulpvragen[id] ?? null, eersteVerstrekking: null, taken: [] };
+        return {
+          documenttijden: [{ toegevoegdOp: '2026-10-19T12:00:00Z', vrijgegevenOp: null }],
+          hulpvraag: hulpvragen[id] ?? null,
+          eersteVerstrekking: null,
+          taken: [],
+        };
       },
     },
   );
@@ -56,6 +61,7 @@ describe('voorbereiden: alleen de eigen melding (golden cases GC-052 en GC-053)'
     const antwoord = await inzien.inzien(C15, 'M-1');
 
     expect(antwoord).toMatchObject({ id: 'M-1', hulpvraag: 'HV-1', status: 'in behandeling' });
+    expect(antwoord.documentmomenten).toEqual([{ dag: '2026-10-19', soort: 'toegevoegd' }]);
     expect(antwoord.onderzoek).toEqual({ uitgevoerdOp: null, dag: null, binnenTermijn: null });
     const tekst = JSON.stringify(antwoord);
     for (const iets of ['M-2', 'HV-2', 'afgerond', 'C-20']) expect(tekst).not.toContain(iets);

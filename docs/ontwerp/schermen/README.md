@@ -132,9 +132,9 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Zaak, Vanuit de gevonden zaak M-550 terug naar de eerdere termijnkeuze Vandaag](werkplek/zaak--terug-naar-vandaag.png)
 
-#### In behandeling, met hulpvraag, een uitgevoerd onderzoek en taken: van jou of van een collega, een correctieverzoek als link
+#### In behandeling met documentmomenten per dag, een verstrekt verslag en een open correctieverzoek
 
-![Zaak, In behandeling, met hulpvraag, een uitgevoerd onderzoek en taken: van jou of van een collega, een correctieverzoek als link](werkplek/zaak--hulpvraag-taken-onderzoek-uitgevoerd.png)
+![Zaak, In behandeling met documentmomenten per dag, een verstrekt verslag en een open correctieverzoek](werkplek/zaak--hulpvraag-taken-onderzoek-uitgevoerd.png)
 
 #### Ook het eerdere correctieverzoek blijft te openen bij de afgehandelde taken
 

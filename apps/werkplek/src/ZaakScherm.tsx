@@ -157,12 +157,28 @@ export function ZaakScherm({
   );
 }
 
+function documentMijlpalen(momenten: Melding['documentmomenten']) {
+  const groepen = new Map<string, { dag: string; soort: 'toegevoegd' | 'vrijgegeven'; aantal: number }>();
+  for (const { dag, soort } of momenten) {
+    const sleutel = dag + soort;
+    const groep = groepen.get(sleutel);
+    if (groep) groep.aantal++;
+    else groepen.set(sleutel, { dag, soort, aantal: 1 });
+  }
+  return Array.from(groepen.values(), ({ dag, soort, aantal }) => {
+    const onderwerp = aantal === 1 ? 'Document' : `${aantal} documenten`;
+    const actie = soort === 'toegevoegd' ? 'toegevoegd' : 'vrijgegeven aan de inwoner';
+    return { dag, titel: `${onderwerp} ${actie}`, uitleg: null };
+  });
+}
+
 // De aanvraag kan ook vóór de eerste verstrekking binnenkomen (R-025).
 function Zaakverloop({ melding: m }: { melding: Melding }) {
   const mijlpalen = [
     { dag: m.aanvraagdatum, titel: 'Aanvraag ontvangen', uitleg: 'De beslistermijn begint bij de aanvraag.' },
     { dag: m.onderzoek.dag, titel: 'Verslag verstrekt', uitleg: 'Het onderzoek is uitgevoerd.' },
     { dag: m.meldingsdatum, titel: 'Melding ontvangen', uitleg: 'Start van de melding bij de gemeente.' },
+    ...documentMijlpalen(m.documentmomenten),
   ].flatMap(({ dag, titel, uitleg }) => (dag === null ? [] : [{ dag, titel, uitleg }]));
   mijlpalen.sort((a, b) => b.dag.localeCompare(a.dag));
   return (
@@ -170,10 +186,10 @@ function Zaakverloop({ melding: m }: { melding: Melding }) {
       <p className="zaak__toelichting">Mijlpalen uit deze melding, nieuwste eerst</p>
       <ol className="zaak__verloop">
         {mijlpalen.map(({ dag, titel, uitleg }) => (
-          <li key={titel}>
+          <li key={dag + titel}>
             <time dateTime={dag}>{datum(dag)}</time>
             <strong>{titel}</strong>
-            <span>{uitleg}</span>
+            {uitleg && <span>{uitleg}</span>}
           </li>
         ))}
       </ol>
@@ -181,7 +197,8 @@ function Zaakverloop({ melding: m }: { melding: Melding }) {
         <summary>Welke gebeurtenissen zie ik?</summary>
         <Paragraph>
           Je ziet wanneer de gemeente de melding en een eventuele aanvraag ontving. Bij een verstrekt verslag zie je de
-          dag van de eerste verstrekking. De einddatums staan apart bij Termijnen.
+          dag van de eerste verstrekking. Per dag zie je hoeveel documenten zijn toegevoegd of vrijgegeven aan de
+          inwoner. De einddatums staan apart bij Termijnen.
         </Paragraph>
       </details>
     </Kaart>

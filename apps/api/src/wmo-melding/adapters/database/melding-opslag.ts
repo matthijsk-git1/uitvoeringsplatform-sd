@@ -118,12 +118,19 @@ export class MeldingOpslag implements MeldingenSchrijver, MeldingInhoudLezer, Op
   }
 
   /**
-   * Hulpvraag, eerste verstrekking van het verslag en de taken; de use case leest dit pas na de
+   * Hulpvraag, documenttijden, eerste verstrekking van het verslag en de taken; de use case leest dit pas na de
    * toegangscontrole. De eigenaar van een taak leidt de use case af (ADR-0029).
    */
   async inhoud(gemeente: GemeenteId, id: string): Promise<MeldingInhoud> {
     const db = this.#databases.voor(gemeente);
     const melding = await db.selectFrom('melding').select('hulpvraag').where('id', '=', id).executeTakeFirst();
+    // Alleen de twee tijdstippen voor het zaakverloop. De documentenlijst heeft een eigen raadpleging.
+    const tijden = await db
+      .selectFrom('document')
+      .leftJoin('documentvrijgave', 'documentvrijgave.document', 'document.id')
+      .select(['document.toegevoegd_op', 'documentvrijgave.tijdstip'])
+      .where('document.melding', '=', id)
+      .execute();
     const eerste = await db
       .selectFrom('verslagversie')
       .innerJoin('verslag', 'verslag.id', 'verslagversie.verslag')
@@ -149,6 +156,10 @@ export class MeldingOpslag implements MeldingenSchrijver, MeldingInhoudLezer, Op
       .orderBy('taak.id')
       .execute();
     return {
+      documenttijden: tijden.map((t) => ({
+        toegevoegdOp: new Date(t.toegevoegd_op).toISOString(),
+        vrijgegevenOp: t.tijdstip === null ? null : new Date(t.tijdstip).toISOString(),
+      })),
       hulpvraag: melding?.hulpvraag ?? null,
       eersteVerstrekking: eerste?.eerste ? new Date(eerste.eerste).toISOString() : null,
       taken: taken.map((t) => ({

@@ -14,6 +14,7 @@ const nogNietUitgevoerd = { uitgevoerdOp: null, dag: null, binnenTermijn: null }
 export const nieuweMelding: Melding = {
   bewaring: null,
   ...nieuweRegel,
+  documentmomenten: [],
   aanvraagdatum: null,
   eindeOnderzoekstermijn: nieuweRegel.einddatum,
   hulpvraag: 'Synthetisch: ik kan mijn huis niet meer zelf schoonhouden sinds mijn heupoperatie.',
@@ -31,6 +32,12 @@ export const meldingInBehandeling: Melding = {
   ...regelInBehandeling,
   termijnstatus: 'onderzoek uitgevoerd',
   resterendeDagen: null,
+  documentmomenten: [
+    { dag: '2026-11-05', soort: 'toegevoegd' },
+    { dag: '2026-11-05', soort: 'toegevoegd' },
+    { dag: '2026-11-12', soort: 'toegevoegd' },
+    { dag: '2026-11-16', soort: 'vrijgegeven' },
+  ],
   aanvraagdatum: null,
   eindeOnderzoekstermijn: regelInBehandeling.einddatum,
   hulpvraag:
@@ -47,6 +54,7 @@ export const meldingInBehandeling: Melding = {
 export const meldingZonderHulpvraag: Melding = {
   bewaring: null,
   ...regelInBehandeling,
+  documentmomenten: [],
   aanvraagdatum: null,
   eindeOnderzoekstermijn: regelInBehandeling.einddatum,
   id: 'M-5',
@@ -70,6 +78,7 @@ export const meldingNaDeTermijn: Melding = {
   resterendeDagen: null,
   uitleg:
     'Het onderzoek moet uiterlijk op 9 november 2026 klaar zijn: zes weken na de melding van 28 september 2026 (Wmo 2015, art. 2.3.2).',
+  documentmomenten: [],
   aanvraagdatum: null,
   eindeOnderzoekstermijn: '2026-11-09',
   hulpvraag: 'Synthetisch: ik heb hulp nodig bij het aankleden.',
@@ -90,6 +99,7 @@ export const meldingZonderEinddatum: Melding = {
   bewaring: null,
   ...regelZonderEinddatum,
   termijnstatus: 'onderzoek uitgevoerd',
+  documentmomenten: [],
   aanvraagdatum: null,
   eindeOnderzoekstermijn: null,
   status: 'in behandeling',
@@ -106,6 +116,7 @@ export const meldingMetAanvraag: Melding = {
   bewaring: null,
   ...regelMetBeslistermijn,
   hulpvraag: 'Synthetisch: hulp bij het huishouden',
+  documentmomenten: [],
   aanvraagdatum: '2026-11-17',
   eindeOnderzoekstermijn: '2026-12-01',
   onderzoek: { uitgevoerdOp: '2026-11-12T10:15:00.000Z', dag: '2026-11-12', binnenTermijn: 'ja' },
@@ -127,6 +138,7 @@ export const afgerondeMeldingMetBewaring: Melding = {
   uitleg:
     'De gemeente beslist uiterlijk op 22 februari 2027: twee weken na de aanvraag van 8 februari 2027 (Wmo 2015, art. 2.3.5 lid 2).',
   hulpvraag: 'Synthetisch: hulp bij het huishouden',
+  documentmomenten: [],
   aanvraagdatum: '2027-02-08',
   eindeOnderzoekstermijn: '2027-02-22',
   onderzoek: { uitgevoerdOp: '2027-02-01T09:00:00.000Z', dag: '2027-02-01', binnenTermijn: 'ja' },

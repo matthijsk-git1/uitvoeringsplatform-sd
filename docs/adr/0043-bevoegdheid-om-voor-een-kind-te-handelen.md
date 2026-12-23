@@ -137,6 +137,17 @@ aanvragen vraagt de API de gezagsbron opnieuw en zoekt het kind waarvan de sleut
   ze past alleen op de API.
 - Grens [P]: verandert het gezag, dan merkt het systeem dat pas bij de volgende handeling. Het krijgt geen bericht uit de BRP.
 
+## Uitgewerkt na issue 545 (2026-12-23)
+
+- [F] De verzender van Jeugd schreef bij een bericht dat niet weg mocht alleen een auditregel als er een nieuwe taak kwam. Nagespeeld over
+  een etmaal: 24 bevragingen zonder gezag en 288 bij een bron die zwijgt, met elk één auditregel.
+- Besluit (Matthijs, 2026-12-23): elke toets een auditregel, zoals dit ADR al zei. De rij in `jeugdbevoegdheid` is daarvoor niet genoeg: het
+  herstel bewaart alleen de auditregels van na de back-up, die rijen niet.
+- [F] De regel heet `verstrekken aan aanbieder tegengehouden`, op het bericht, zonder `namens`: de verzender handelt voor niemand. Mag het
+  bericht weg, dan is de auditregel van de poging genoeg.
+- [F] De wachttijden bleven gelijk: een uur zonder gezag, vijf minuten als de bron zwijgt. Dat is hoogstens 24 of 288 regels per bericht
+  per etmaal.
+
 ## Open punten
 
 - [Q] Mag een gemeente het gezag bevragen voordat er een aanvraag is? Privacy officer (vraag 2 in het plan).

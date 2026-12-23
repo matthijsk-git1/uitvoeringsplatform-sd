@@ -8,10 +8,10 @@ import { halveBeoordeling, legeBeoordeling, volledigeBeoordeling } from './voorb
 import { geenJeugddocumenten, jeugddocumenten } from './voorbeelden/jeugddocumenten';
 import {
   jeugdzaak,
+  jeugdzaakBijnaTwaalfZonderPortaal,
   jeugdzaakGeblokkeerd,
   jeugdzaakInBehandeling,
   jeugdzaakInOnderzoek,
-  jeugdzaakBijnaTwaalfZonderPortaal,
   jeugdzaakMetAndereOuder,
   jeugdzaakMetBezwaar,
   jeugdzaakZonderBezwaar,
@@ -193,12 +193,12 @@ describe('wat het besluit straks tegenhoudt (AUD-002, AUD-004)', () => {
     expect(tekst).toMatch(TWAALF);
   });
 
-  it('ingestemd en nog lang geen twaalf: de gegevens staan er, zonder waarschuwing', async () => {
+  it('ingestemd en nog lang geen twaalf: geen waarschuwing, en geen verjaardag', async () => {
     bff.routes[ZAAK] = ok(jeugdzaakInBehandeling);
     open();
 
     const tekst = await kaart();
-    expect(tekst).toMatch(/Wordt twaalf op1 mei 2031/);
+    expect(tekst).not.toMatch(/Wordt twaalf op/);
     expect(tekst).toMatch(/Berichten via het portaalja/);
     expect(tekst).not.toMatch(PER_POST);
     expect(tekst).not.toMatch(TWAALF);

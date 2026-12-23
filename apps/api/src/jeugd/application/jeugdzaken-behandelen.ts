@@ -9,7 +9,8 @@ import {
 } from '../domain/andere-ouder.js';
 import type { Besluitstand } from '../domain/besluit.js';
 import type { Blokkade } from '../domain/blokkade.js';
-import { leeftijdOp } from '../domain/leeftijd.js';
+import { LEEFTIJDSGRENS } from '../domain/bevoegdheid.js';
+import { leeftijdOp, verjaardag } from '../domain/leeftijd.js';
 import { type Jeugdtaak, openTaken } from '../domain/taken.js';
 import { type Jeugdstand, opBeslisdatum, standVan } from '../domain/toewijzen.js';
 import { type RedenWoonplaats, type Woonplaats, woonplaatsHoudtTegen } from '../domain/woonplaats.js';
@@ -59,8 +60,18 @@ export interface VastgelegdeUitkomst extends UitkomstOverDeAndereOuder {
 
 export interface JeugdzaakVoorDeConsulent extends JeugdwerkRegel {
   readonly hulpvraag: string;
-  readonly kind: { readonly naam: string; readonly leeftijd: number | null };
+  readonly kind: {
+    readonly naam: string;
+    readonly leeftijd: number | null;
+    /**
+     * De dag waarop het kind twaalf wordt, en alleen in het jaar ervoor: dan kan het de behandeling raken (R-039). Daarbuiten
+     * null, want de dag verraadt de geboortedatum en die heeft de consulent hier niet nodig.
+     */
+    readonly wordtTwaalfOp: Kalenderdatum | null;
+  };
   readonly aanvrager: { readonly naam: string };
+  /** Stemde de ouder in met berichten over deze aanvraag via het portaal (B-007 art. 2:8)? */
+  readonly instemmingPortaal: boolean;
   /** Wat de bron het laatst over dit gezag zei; null als ze nog nooit antwoordde. */
   readonly gezag: LaatsteGezag | null;
   readonly andereOuder: {
@@ -99,6 +110,7 @@ export const JEUGDZAAK_VELDEN = [
   'hulpvraag',
   'kind',
   'aanvrager',
+  'instemmingPortaal',
   'gezag',
   'andereOuder',
   'blokkade',
@@ -117,7 +129,9 @@ export async function zaakdeelVan(
 ): Promise<Zaakdeel> {
   const paar = { ouder: aanvraag.aanvrager, jeugdige: aanvraag.jeugdige };
   const [kind, ouder] = [await opslag.wieIs(paar.jeugdige), await opslag.wieIs(paar.ouder)];
-  const leeftijd = kind?.geboortedatum ? leeftijdOp(kalenderdatum(kind.geboortedatum), vandaag) : null;
+  const geboren = kind?.geboortedatum ? kalenderdatum(kind.geboortedatum) : null;
+  const leeftijd = geboren && leeftijdOp(geboren, vandaag);
+  const wordtTwaalfOp = geboren && leeftijd === LEEFTIJDSGRENS - 1 ? verjaardag(geboren, LEEFTIJDSGRENS) : null;
   const gezag = (await opslag.laatsteAntwoordOverGezag(paar)) ?? null;
   const nodig = gezag !== null && andereOuderNodig(gezag.antwoord);
   const uitkomsten = [...(await opslag.uitkomstenAndereOuder(aanvraag.id))].sort((a, b) => b.nummer - a.nummer);
@@ -153,8 +167,9 @@ export async function zaakdeelVan(
     stand: standVan(aanvraag.toewijzing, geslotenOp),
     besluit,
     taken,
-    kind: { naam: naam(kind), leeftijd },
+    kind: { naam: naam(kind), leeftijd, wordtTwaalfOp },
     aanvrager: { naam: naam(ouder) },
+    instemmingPortaal: aanvraag.instemmingPortaalOp !== null,
     gezag,
     andereOuder: {
       nodig,

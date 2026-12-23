@@ -1,6 +1,7 @@
 import { jeugdconsulent } from '../../../apps/werkplek/src/voorbeelden/ik.ts';
 import {
   jeugdzaak,
+  jeugdzaakBijnaTwaalfZonderPortaal,
   jeugdzaakGeblokkeerd,
   jeugdzaakGesloten,
   jeugdzaakGeslotenZonderCategorie,
@@ -122,6 +123,13 @@ export const scherm: Scherm = {
       bff: { [ZAAK]: ok(jeugdzaakInBehandeling) },
       handeling: (pagina) => pagina.getByRole('button', { name: 'Ouder blokkeren' }).click(),
       klaar: (pagina) => pagina.getByRole('form', { name: 'Ouder blokkeren' }),
+    },
+    {
+      naam: 'bijna-twaalf-zonder-portaal',
+      beschrijving: 'Wat het besluit straks tegenhoudt: geen berichten via het portaal, en een kind van elf',
+      adres: ADRES,
+      bff: { [ZAAK]: ok(jeugdzaakBijnaTwaalfZonderPortaal) },
+      klaar: (pagina) => pagina.getByText(/^De ouder stemde niet in met berichten via het portaal\./),
     },
     {
       naam: 'geblokkeerd',

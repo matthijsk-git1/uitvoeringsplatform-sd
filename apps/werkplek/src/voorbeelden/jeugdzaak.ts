@@ -19,7 +19,7 @@ export const jeugdzaak: Jeugdzaak = {
   besluit: 'geen concept',
   taken: [],
   hulpvraag: 'Mijn kind slaapt slecht en wil niet naar school. (synthetisch)',
-  kind: { naam: 'Kai Synthetisch', leeftijd: 7, wordtTwaalfOp: '2031-05-01' },
+  kind: { naam: 'Kai Synthetisch', leeftijd: 7, wordtTwaalfOp: null },
   aanvrager: { naam: 'Olga Synthetisch' },
   instemmingPortaal: true,
   gezag: { antwoord: 'eenhoofdig ouderlijk gezag', inOnderzoek: false, op: '2027-02-08T09:15:00.000Z' },

@@ -84,7 +84,7 @@ describe('de route: toewijzen, zien, oppakken', () => {
       stand: 'toegewezen',
       hulpvraag: 'Synthetische hulpvraag MERKWOORD',
       // Kai wordt pas morgen acht.
-      kind: { naam: 'Kai Synthetisch', leeftijd: 7, wordtTwaalfOp: '2031-02-23' },
+      kind: { naam: 'Kai Synthetisch', leeftijd: 7, wordtTwaalfOp: null },
       aanvrager: { naam: 'Olga Synthetisch' },
       instemmingPortaal: false,
       // Over dit gezin is de bron hier nooit bevraagd; dat staat er dan ook (gezag-behandelen.test.ts toetst de rest).
@@ -132,6 +132,9 @@ describe('de route: toewijzen, zien, oppakken', () => {
 
 describe('wat het besluit straks tegenhoudt, staat er al bij het toewijzen (AUD-002, AUD-004)', () => {
   it.each([
+    // De dag verraadt de geboortedatum: ze staat er alleen als ze de behandeling kan raken.
+    ['2016-02-23', 10, null],
+    ['2016-02-22', 11, '2028-02-22'],
     ['2015-02-23', 11, '2027-02-23'],
     ['2015-02-22', 12, null],
     [null, null, null],

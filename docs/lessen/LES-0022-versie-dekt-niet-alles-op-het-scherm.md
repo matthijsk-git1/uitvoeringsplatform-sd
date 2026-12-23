@@ -2,7 +2,7 @@
 
 - Context: API en werkplek, besluit van Jeugd vaststellen (R-043)
 - Categorie: ontbrekende-test
-- Herhaling van: nee
+- Herhaling van: nee; kwam zelf terug bij de Wmo (2026-12-23, onderaan)
 - Status: voorstel
 
 ## Wat ging er mis
@@ -33,3 +33,19 @@ veranderd en opnieuw aangeboden.
 ## Borging
 
 - `besluitroute.test.ts` (use case), `jeugd-werkplek.controller.test.ts` (route) en `Jeugdbesluit.test.tsx` (scherm).
+
+## Herhaling, 2026-12-23: de Wmo (#533)
+
+Dezelfde fout zat al langer in de Wmo: goedkeuren en vaststellen stuurden alleen de versie van het concept mee. Werd na het openen of
+na de goedkeuring een nieuwe versie van het verslag verstrekt, dan kwam er een beschikking die een verslag noemt dat de toetser en de
+besluitvormer niet hadden gelezen. Bij het oplossen voor Jeugd is de fout in de Wmo gezien en als issue gemeld.
+
+De versie op het scherm vergelijken was hier niet genoeg: na opnieuw openen staat de nieuwe versie er wel, met een goedkeuring die over
+de oude ging. Daarom legt de aanbieding zelf de versie van het verslag vast, en telt een goedkeuring alleen op die versie (ADR-0037,
+aanvulling 2026-12-23).
+
+Aanvulling op de les: leg de versie ook vast bij elke tussenstap waarop het besluit steunt, en test het vaststellen na opnieuw openen.
+
+Borging: `besluit-op-verslagversie.test.ts` (use cases), `beschikking.controller.test.ts` (route), `beschikking.integratie.test.ts`
+(postgres, ook met twee transacties tegelijk), `BesluitenScherm.test.tsx` (scherm) en twee scenario's in
+`aanvragen-en-beschikken.feature`.

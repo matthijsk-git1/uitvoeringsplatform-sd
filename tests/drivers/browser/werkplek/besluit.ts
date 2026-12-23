@@ -145,6 +145,8 @@ export const biedConceptAan: Handeling<'biedConceptAan'> = async (ingelogd, meld
   }
   if (zin === 'Deze versie is al aangeboden.') return { geweigerd: 'al aangeboden', ontbreekt: [] };
   if (zin.startsWith('Het concept is intussen veranderd')) return { geweigerd: 'concept veranderd', ontbreekt: [] };
+  if (zin.startsWith('Er is een nieuwe versie van het verslag'))
+    return { geweigerd: 'verslag veranderd', ontbreekt: [] };
   throw new Error(`Aanbieden: ${zin}`);
 };
 
@@ -160,13 +162,15 @@ async function leesStand(pagina: Page): Promise<{ stand: string | null; terugges
       ? 'concept'
       : zin.startsWith('Teruggestuurd')
         ? 'teruggestuurd'
-        : zin.includes('wacht op de toets')
-          ? 'wacht op toets'
-          : zin.includes('wacht op vaststellen')
-            ? 'wacht op vaststellen'
-            : zin.includes('vastgesteld en bekendgemaakt')
-              ? 'bekendgemaakt'
-              : undefined;
+        : zin.startsWith('Aanbieding vervallen')
+          ? 'aanbieding vervallen'
+          : zin.includes('wacht op de toets')
+            ? 'wacht op toets'
+            : zin.includes('wacht op vaststellen')
+              ? 'wacht op vaststellen'
+              : zin.includes('vastgesteld en bekendgemaakt')
+                ? 'bekendgemaakt'
+                : undefined;
   if (stand === undefined) throw new Error(`Een onbekende stand op Besluit voorbereiden: ${zin}`);
   // De reden staat in de alinea na "Reden van het terugsturen, op …:".
   const kop = alineas.findIndex((a) => a.startsWith('Reden van het terugsturen'));
@@ -250,6 +254,7 @@ function redenUit(zin: string, wat: string): UitkomstBesluit {
     ['bekendmaken per post is nog niet mogelijk', 'bekendmaken per post is nog niet mogelijk'],
     ['nog niet goedgekeurd bij de toets', 'toets ontbreekt'],
     ['Het concept is intussen veranderd', 'concept veranderd'],
+    ['Er is een nieuwe versie van het verslag', 'verslag veranderd'],
     ['is al vastgesteld en bekendgemaakt', 'al bekendgemaakt'],
     ['wacht hier niet meer op', 'niet in deze stand'],
   ];
@@ -294,7 +299,23 @@ export const stuurTerug: Handeling<'stuurTerug'> = async (ingelogd, aanvraag, re
 
 export const stelVastEnMaakBekend: Handeling<'stelVastEnMaakBekend'> = async (ingelogd, aanvraag) => {
   const pagina = await openBesluit(ingelogd, aanvraag);
-  if (pagina === null) return NIET_GEVONDEN;
+  return pagina === null ? NIET_GEVONDEN : stelVastOp(pagina);
+};
+
+export const openOmVastTeStellen: Handeling<'openOmVastTeStellen'> = async (ingelogd, aanvraag) => {
+  const pagina = await openBesluit(ingelogd, aanvraag);
+  if (pagina === null) throw new Error('Besluiten toont deze beschikking niet');
+};
+
+/** De pagina van deze medewerker staat nog op het besluit; opnieuw openen zou de nieuwe versie tonen. */
+export const stelVastVanafHetOpenScherm: Handeling<'stelVastVanafHetOpenScherm'> = async (ingelogd, aanvraag) => {
+  const pagina = await ingelogd();
+  if (new URL(pagina.url()).pathname !== `/besluiten/${encodeURIComponent(aanvraag)}`)
+    throw new Error('Het scherm met de beschikking staat niet meer open');
+  return stelVastOp(pagina);
+};
+
+async function stelVastOp(pagina: Page): Promise<UitkomstBesluit> {
   const knop = pagina.getByRole('button', { name: 'Vaststellen en bekendmaken', exact: true });
   // Zonder knop (vóór de toets, of zonder de rol) valt er niets vast te stellen; die weigeringen toetst de API-driver.
   if (!(await knop.isVisible())) throw new Error('Besluiten toont geen knop Vaststellen en bekendmaken');
@@ -305,4 +326,4 @@ export const stelVastEnMaakBekend: Handeling<'stelVastEnMaakBekend'> = async (in
   await gelukt.or(fout).first().waitFor();
   if (await gelukt.isVisible()) return { stand: 'bekendgemaakt' };
   return redenUit(await fout.innerText(), 'Vaststellen en bekendmaken');
-};
+}

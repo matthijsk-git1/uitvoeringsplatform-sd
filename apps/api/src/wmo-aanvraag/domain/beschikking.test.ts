@@ -64,6 +64,7 @@ describe('R-030 punt 2 en 3: wanneer vaststellen kan', () => {
     expect(redenNietVaststellen('wacht op vaststellen')).toBeNull();
     expect(redenNietVaststellen('wacht op toets')).toBe('toets ontbreekt');
     expect(redenNietVaststellen('teruggestuurd')).toBe('teruggestuurd');
+    expect(redenNietVaststellen('aanbieding vervallen')).toBe('aanbieding vervallen');
     expect(redenNietVaststellen('concept')).toBe('niet aangeboden');
     expect(redenNietVaststellen(null)).toBe('niet aangeboden');
   });

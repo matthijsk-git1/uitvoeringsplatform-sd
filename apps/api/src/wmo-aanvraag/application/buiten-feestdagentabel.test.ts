@@ -101,7 +101,7 @@ function opzet(nu = '2027-02-15T10:00:00.000Z') {
 
 async function biedAan(t: ReturnType<typeof opzet>, melding: string): Promise<void> {
   await t.voorbereiden.opslaan(FATIMA, melding, CONCEPT);
-  await t.voorbereiden.aanbieden(FATIMA, melding, { versie: 1 });
+  await t.voorbereiden.aanbieden(FATIMA, melding, { versie: 1, verslagversie: 1 });
 }
 
 describe('#505 een aanvraag met een datum buiten de feestdagentabel', () => {
@@ -145,7 +145,7 @@ describe('#505 een aanvraag met een datum buiten de feestdagentabel', () => {
     const t = opzet();
     await biedAan(t, 'M-1');
 
-    expect(await t.vaststellen.stelVast(TARA, 'A-1', { versie: 1 })).toMatchObject({
+    expect(await t.vaststellen.stelVast(TARA, 'A-1', { versie: 1, verslagversie: 1 })).toMatchObject({
       stand: 'bekendgemaakt',
       dagtekening: '2027-02-15',
       uitersteDatum: null,
@@ -157,7 +157,9 @@ describe('#505 een aanvraag met een datum buiten de feestdagentabel', () => {
     const t = opzet('2028-11-18T10:00:00.000Z');
     await biedAan(t, 'M-2');
 
-    await expect(t.vaststellen.stelVast(TARA, 'A-2', { versie: 1 })).rejects.toThrow(BuitenFeestdagentabel);
+    await expect(t.vaststellen.stelVast(TARA, 'A-2', { versie: 1, verslagversie: 1 })).rejects.toThrow(
+      BuitenFeestdagentabel,
+    );
     expect(t.opslag.berichten).toEqual([]);
     expect(t.opslag.meldingen[1]?.status).toBe('in behandeling');
   });

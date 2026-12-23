@@ -410,6 +410,14 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Besluit voorbereiden, De toetser stuurde terug: de reden bij de stand](werkplek/besluit-voorbereiden--teruggestuurd.png)
 
+#### Na het aanbieden kwam er een nieuwe versie van het verslag: opnieuw aanbieden (R-028)
+
+![Besluit voorbereiden, Na het aanbieden kwam er een nieuwe versie van het verslag: opnieuw aanbieden (R-028)](werkplek/besluit-voorbereiden--aanbieding-vervallen.png)
+
+#### Aanbieden terwijl er intussen een nieuwe versie van het verslag is (409)
+
+![Besluit voorbereiden, Aanbieden terwijl er intussen een nieuwe versie van het verslag is (409)](werkplek/besluit-voorbereiden--aanbieden-verslag-veranderd.png)
+
 #### Goedgekeurd bij de toets: wacht op vaststellen
 
 ![Besluit voorbereiden, Goedgekeurd bij de toets: wacht op vaststellen](werkplek/besluit-voorbereiden--wacht-op-vaststellen.png)
@@ -629,6 +637,10 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 #### Na het vaststellen: de dagtekening en of het binnen de beslistermijn was
 
 ![Besluiten, Na het vaststellen: de dagtekening en of het binnen de beslistermijn was](werkplek/besluiten--bekendgemaakt.png)
+
+#### Vaststellen geweigerd (409): er is intussen een nieuwe versie van het verslag (R-030)
+
+![Besluiten, Vaststellen geweigerd (409): er is intussen een nieuwe versie van het verslag (R-030)](werkplek/besluiten--verslag-veranderd.png)
 
 #### Vaststellen geweigerd (422): de inwoner stemde niet in met het portaal, per post kan nog niet
 

@@ -213,6 +213,15 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - Het concept mag onvolledig worden opgeslagen, zoals het concept van het verslag (R-012). **Aanbieden** (aan de
     toets of, zonder toets, aan de besluitvormer) kan alleen als elk verplicht deel er is; anders `422` met wat
     ontbreekt. Vaststellen toetst hetzelfde nog eens (R-030).
+  - **Een aanbieding geldt voor één versie van het verslag.** [P] (eigen productregel, besloten door Matthijs op
+    2026-12-23, ADR-0037; geen bron schrijft dit voor. Achtergrond: het college houdt rekening met de uitkomsten van
+    het onderzoek, B-001 art. 2.3.5 lid 3 [F].) Het systeem legt bij het aanbieden vast welke versie van het verslag de
+    laatst verstrekte was, of dat er geen was. Wordt daarna een nieuwe versie verstrekt, dan vervalt de aanbieding, met
+    de goedkeuring als die er was. Elke nieuwe versie telt, ook een kleine correctie. Een open correctieverzoek of een
+    correctie die niet wordt overgenomen verandert niets (R-017).
+  - De consulent biedt daarna **opnieuw aan**, met dezelfde of een aangepaste tekst; de toets begint dan opnieuw. Het
+    systeem doet dat nooit zelf. Zag de consulent bij het aanbieden een andere versie van het verslag dan de laatst
+    verstrekte, dan weigert het systeem met `409` en de reden `verslag veranderd`.
   - De audit: `beschikking voorbereiden`, met de geweigerde variant, objecttype `beschikking` (besluit 11).
 - Open vragen:
   - [F] Besloten door Matthijs op 2026-12-10 (akkoord op ADR-0037): stap 8 kent alleen de aangevraagde voorziening
@@ -226,7 +235,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     juridische toets.
   - [Q] Het verslag is geen advies in de zin van B-007 art. 3:49 [A] (besluit 7).
   - [Q] Sjablonen per gemeente en per voorziening (I-013): een wens zonder bron.
-- Golden cases: GC-144, GC-145 en GC-146
+- Golden cases: GC-144, GC-145 en GC-146; GC-192, GC-194 en GC-195
 - Code: het sjabloon, de vorm en wat ontbreekt in `apps/api/src/wmo-aanvraag/domain/conceptbeschikking.ts`; opslaan en
   aanbieden in `application/beschikking-voorbereiden.ts` (`GET /meldingen/:id/beschikking`,
   `PUT /meldingen/:id/beschikking/concept` en `POST /meldingen/:id/beschikking/aanbieden`, stap B6). Eenheid en
@@ -258,21 +267,25 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
       consulent ziet de reden, past het concept aan en biedt het opnieuw aan.
   - De toets gaat over het concept zoals het is aangeboden. Verandert de consulent het concept na het goedkeuren,
     dan vervalt de goedkeuring en moet het opnieuw worden aangeboden en getoetst.
+  - De toets gaat ook over de versie van het verslag waarop is aangeboden. Komt er een nieuwe versie, dan vervallen de
+    aanbieding en de goedkeuring (R-028) [P]. Goedkeuren of terugsturen vanaf een scherm met de oude versie weigert het
+    systeem met `409`, de reden `verslag veranderd` en een auditregel met `geweigerd`.
   - **Wat de toetser ziet:** de aanvraag, de laatst verstrekte versie van het verslag en de conceptbeschikking. Niet
     de documenten en niet de werkaantekeningen. Elke raadpleging schrijft een auditregel met het doel `besluit
     toetsen`.
   - De toetser en de besluitvormer vinden hun werk in één lijst (PL6): wat wacht op toetsen of op vaststellen, met
     vaste velden zonder inhoud (zaaknummer, voorziening, uiterste datum; onbekend staat onderaan), en een auditregel per getoonde zaak.
   - De stand van een conceptbeschikking wordt afgeleid uit wat er is gebeurd, niet apart bijgehouden (ADR-0029): [P]
-    `concept`, `wacht op toets`, `teruggestuurd`, `wacht op vaststellen` en `bekendgemaakt`. De namen en de opslag
-    komen in ADR-0037.
+    `concept`, `wacht op toets`, `teruggestuurd`, `aanbieding vervallen`, `wacht op vaststellen` en `bekendgemaakt`.
+    De namen en de opslag staan in ADR-0037. `aanbieding vervallen` is iets anders dan `teruggestuurd`: niemand
+    beoordeelde het concept, het verslag eronder veranderde. Een vervallen aanbieding staat niet in de lijst.
 - Open vragen:
   - [Q] Voor het klantpanel of Centric: op welke kenmerken gemeenten laten toetsen (besluit 5, optie C).
   - [Q] Voor de privacy officer: is wat de toetser ziet genoeg, bijvoorbeeld als het besluit op een medisch advies
     steunt?
   - [Q] De flows zeiden: "wil de consulent afwijken van de standaardroute, dan vraagt het systeem een motivering".
     Dat vervalt in stap 8: de instelling is altijd of nooit (plan, aannames).
-- Golden cases: GC-144; GC-147 tot en met GC-150
+- Golden cases: GC-144; GC-147 tot en met GC-150; GC-192 en GC-195
 - Code: de stand en "eigen zaak" in `apps/api/src/wmo-aanvraag/domain/conceptbeschikking.ts`; de lijst, inzien,
   goedkeuren en terugsturen in `application/besluiten.ts` (`GET /besluiten`, `GET /besluiten/:aanvraag`,
   `POST /besluiten/:aanvraag/goedkeuren` en `.../terugsturen`, stap B6). De rollen in de tokencontrole (stap B1). Het scherm Besluiten
@@ -307,7 +320,9 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     `vaststellen en bekendmaken geweigerd`:
     1. de rol `besluitvormer`: zonder die rol `403`;
     2. er is een aangeboden conceptbeschikking, en bij de instelling `altijd` is ze goedgekeurd en daarna niet
-       veranderd (R-029): anders `422`;
+       veranderd (R-029): anders `422`. Is de aanbieding vervallen door een nieuwe versie van het verslag, of zag
+       de besluitvormer een andere versie dan die waarop is aangeboden, dan `409` met de reden `verslag veranderd`
+       (R-028) [P];
     3. elk verplicht deel is er (R-028): anders `422` met wat ontbreekt;
     4. de cliënt stemde in met berichten via het portaal: anders `422` met "bekendmaken per post is nog niet
        mogelijk". De beslistermijn loopt door en blijft in de werkvoorraad staan.
@@ -340,7 +355,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     instemming van art. 2:8 de beschikking dekt (besluit 9).
   - [Q] Bekendmaken per post: later.
   - [Q] Hoe een zaak met "ziet af" de werkvoorraad uit kan zonder een latere aanvraag te blokkeren (besluit 4).
-- Golden cases: GC-144, GC-145 en GC-151 tot en met GC-157
+- Golden cases: GC-144, GC-145 en GC-151 tot en met GC-157; GC-192 tot en met GC-194
 - Code: het domein in `apps/api/src/wmo-aanvraag/domain/beschikking.ts` (de tekst van de beschikking, wat ontbreekt
   en de laatste dag van de bezwaartermijn); de use case in `apps/api/src/wmo-aanvraag/application/vaststellen.ts`
   (`POST /besluiten/:aanvraag/vaststellen`, stap B7); het bericht `beschikking` met `bezwaar_tot` in migratie 0031 en

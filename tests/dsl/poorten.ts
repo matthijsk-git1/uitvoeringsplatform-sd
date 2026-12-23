@@ -477,6 +477,10 @@ export abstract class WerkMetHetPlatform extends Ability {
   /** Stuurt terug met een reden; null is zonder reden. */
   abstract stuurTerug(aanvraag: string, reden: string | null): Promise<UitkomstBesluit>;
   abstract stelVastEnMaakBekend(aanvraag: string): Promise<UitkomstBesluit>;
+  /** Opent de beschikking en laat haar open staan; wat er daarna verandert, staat niet op dat scherm. */
+  abstract openOmVastTeStellen(aanvraag: string): Promise<void>;
+  /** Vaststellen en bekendmaken vanaf het scherm van `openOmVastTeStellen`, zonder opnieuw te openen. */
+  abstract stelVastVanafHetOpenScherm(aanvraag: string): Promise<UitkomstBesluit>;
   // De toewijzing naar de aanbieder (toewijzing-naar-aanbieder.feature).
   /**
    * Een toekenning voorbereiden met "niet via het berichtenverkeer" (R-031); zonder reden is `reden` null. De stand
@@ -824,6 +828,8 @@ export abstract class BeheerTestgegevens extends Ability {
   abstract berichtBij(gemeente: string, melding: string, soort: string): Promise<string | null>;
   /** Welke toets er gold toen de beschikking werd vastgesteld (`altijd` of `nooit`), of null zonder beschikking. */
   abstract toetsBijDeBeschikking(gemeente: string, aanvraag: string): Promise<string | null>;
+  /** De versie van het verslag die de vastgestelde beschikking noemt; null zonder verslag. */
+  abstract verslagversieInDeBeschikking(gemeente: string, aanvraag: string): Promise<number | null>;
   // De toewijzing naar de aanbieder (R-031 tot en met R-033; toewijzing-naar-aanbieder.feature).
   /** Zegt de nagebootste keten wat ze met de berichten van deze aanvraag doet; als testgegeven, als beheerrol. */
   abstract stuurDeNagebootsteKeten(gemeente: string, aanvraag: string, gedrag: Ketengedrag): Promise<void>;

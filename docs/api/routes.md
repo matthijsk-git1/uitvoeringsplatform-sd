@@ -138,23 +138,31 @@ De conceptbeschikking (R-028), voor de consulent van de melding:
 - `PUT /meldingen/:id/beschikking/concept` (een versie opslaan, onvolledig mag; de eenheid en de frequentie van de
   omvang uit de lijsten van iWmo, anders 422; optioneel `nietViaBerichtenverkeer` met een verplichte
   `redenNietViaBerichtenverkeer` en een eigen auditregel, R-031)
-- `POST /meldingen/:id/beschikking/aanbieden` (met `versie`; 422 met `ontbreekt`, 409 met `reden` als het concept
-  veranderde)
+- `POST /meldingen/:id/beschikking/aanbieden` (met `versie` en `verslagversie`, null zonder verslag; 422 met
+  `ontbreekt`, 409 met `reden` `concept veranderd` of `verslag veranderd`). Kan ook in de stand `aanbieding vervallen`:
+  dezelfde inhoud wordt dan een nieuwe versie van het concept
+
+Aanbieden, goedkeuren, terugsturen en vaststellen dragen `versie` (het concept) en `verslagversie` (het verslag) zoals ze
+op het scherm stonden; `verslagversie` is `null` als er geen verslag stond. Is er intussen een andere versie van het
+verslag, of ontbreekt het veld, dan volgt 409 `verslag veranderd` met een auditregel en verandert er niets. Een nieuwe
+versie van het verslag laat een open aanbieding en haar goedkeuring vervallen (ADR-0037, aanvulling 2026-12-23).
 
 De toets (R-029; rollen `toetser` en `besluitvormer`, op rol en doel zonder toewijzing):
 
-- `GET /besluiten` (wat wacht op toetsen of vaststellen, vaste velden zonder inhoud, een auditregel per zaak)
+- `GET /besluiten` (wat wacht op toetsen of vaststellen, vaste velden zonder inhoud, een auditregel per zaak; een
+  vervallen aanbieding staat er niet in, en `GET /besluiten/:aanvraag` geeft er 404 op)
 - `GET /besluiten/:aanvraag` (de aanvraag, het laatst verstrekte verslag en het concept)
-- `POST /besluiten/:aanvraag/goedkeuren` en `.../terugsturen` (met `versie`, terugsturen ook `reden`; 422 `eigen zaak`
-  voor wie voorbereidde, 422 in een gemeente zonder toets, 403 met een auditregel zonder de rol)
+- `POST /besluiten/:aanvraag/goedkeuren` en `.../terugsturen` (met `versie` en `verslagversie`, terugsturen ook
+  `reden`; 409 `verslag veranderd`; 422 `eigen zaak` voor wie voorbereidde, 422 in een gemeente zonder toets, 403 met een
+  auditregel zonder de rol)
 
 Vaststellen en bekendmaken (R-030):
 
-- `POST /besluiten/:aanvraag/vaststellen` (rol `besluitvormer`, met `versie`; in één transactie de beschikking, het
-  bericht `beschikking` voor de cliënt met de laatste dag voor bezwaar, en de melding naar `afgerond`; 422 met `reden`
+- `POST /besluiten/:aanvraag/vaststellen` (rol `besluitvormer`, met `versie` en `verslagversie`; in één transactie de
+  beschikking, het bericht `beschikking` voor de cliënt met de laatste dag voor bezwaar, en de melding naar `afgerond`; 422 met `reden`
   zonder aanbieding, zonder goedkeuring waar de gemeente toetst, bij een ontbrekend deel (`ontbreekt`) of zonder
-  instemming met het portaal; 409 als ze al is bekendgemaakt of het concept veranderde; 403 met een auditregel zonder
-  de rol)
+  instemming met het portaal; 409 als ze al is bekendgemaakt of het concept of het verslag veranderde; 403 met
+  een auditregel zonder de rol)
 
 In dezelfde transactie de toewijzing voor de aanbieder (R-031, ADR-0038): de systeemactor `ketenverzender` maakt één
 toewijzing met een toewijzingsnummer en zet één WMO301 in de uitgaande wachtrij, getoetst tegen de XSD, met de cliënt

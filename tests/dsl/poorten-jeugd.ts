@@ -131,6 +131,8 @@ export abstract class BeheerJeugdtestgegevens extends Ability {
   /** Het Jeugdteam waar aanvragen terechtkomen, met deze leden. */
   abstract zetJeugdteam(gemeente: string, teamleider: string, consulenten: readonly string[]): Promise<void>;
   abstract laatDeGezagsbronZeggen(kind: string, gezag: Gezag): Promise<void>;
+  /** Zet in de administratie van de gemeente een andere geboortedatum (JJJJ-MM-DD); `ruimOp` zet de oude terug. */
+  abstract geefGeboortedatum(kind: string, geboortedatum: string): Promise<void>;
   abstract wijsToe(gemeente: string, aanvraag: string, consulent: string): Promise<void>;
   abstract aantalAanvragenVoor(kind: string): Promise<number>;
   abstract stuurDeNagebootsteKeten(gemeente: string, aanvraag: string, gedrag: Jeugdketengedrag): Promise<void>;
@@ -151,6 +153,6 @@ export abstract class BeheerJeugdtestgegevens extends Ability {
     wie: string,
   ): Promise<readonly { readonly handeling: string; readonly doel: string }[]>;
   abstract persoon(naam: string): PersoonInHetBericht;
-  /** Haalt weg wat een scenario veranderde: wat de bron zegt en de toegevoegde teamleden. */
+  /** Haalt weg wat een scenario veranderde: wat de bron zegt, een geboortedatum en de toegevoegde teamleden. */
   abstract ruimOp(): Promise<void>;
 }

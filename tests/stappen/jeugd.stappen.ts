@@ -30,6 +30,7 @@ import {
   laatsteDagVoorBezwaar,
   LaatDeGezagsbronZeggen,
   LaatDeJeugdhulpaanbieder,
+  LaatVandaagJarigZijn,
   LegUitkomstAndereOuderVast,
   MailsOverDeAanvraag,
   nummerVanDeAanvraag,
@@ -180,6 +181,10 @@ Given('{string} heeft bij die aanvraag jeugdhulp een document gedeeld', VOORGESC
   await testbeheer().attemptsTo(WijsDeAanvraagJeugdhulpToe(gemeente(), consulent));
   await actorCalled(consulent).attemptsTo(PakDeAanvraagJeugdhulpOp(), DeelEenDocument());
 });
+
+Given('{string} is intussen twaalf geworden', (kind: string) =>
+  testbeheer().attemptsTo(LaatVandaagJarigZijn(kind, 12)),
+);
 
 Given('{string} heeft vastgelegd dat {string} bezwaar heeft', (consulent: string, andereOuder: string) =>
   actorCalled(consulent).attemptsTo(LegUitkomstAndereOuderVast(andereOuder, 'bezwaar')),

@@ -7,6 +7,7 @@ import {
 import {
   terVaststelling,
   terVaststellingMetBezwaar,
+  terVaststellingNaTwaalf,
   terVaststellingPerPost,
   terVaststellingZonderBericht,
 } from '../../../apps/werkplek/src/voorbeelden/jeugdbesluit-ter-vaststelling.ts';
@@ -58,6 +59,13 @@ export const scherm: Scherm = {
       bff: { [EEN]: ok(terVaststellingPerPost) },
       handeling: (pagina) => pagina.getByRole('button', { name: 'Vaststellen', exact: true }).click(),
       klaar: (pagina) => pagina.getByRole('button', { name: 'Ja, vaststellen' }),
+    },
+    {
+      naam: 'per-post-na-twaalf',
+      beschrijving: 'De ouder stemde in, maar het kind is intussen twaalf: het besluit gaat toch per post',
+      adres: ADRES,
+      bff: { [EEN]: ok(terVaststellingNaTwaalf) },
+      klaar: (pagina) => pagina.getByText(/^Het kind is twaalf of ouder/),
     },
     {
       naam: 'vastgesteld-per-post',

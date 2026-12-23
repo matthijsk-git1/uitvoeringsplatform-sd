@@ -289,7 +289,7 @@ besloten.
   `apps/api/src/database/herstel-cli.ts` naast `migreer-cli.ts`. De SQL rond het terugzetten
   (`scripts/cluster/herstel-sql.sh`) is weg. De CLI leest de SQL van de back-up van stdin.
 - [F] node-pg kan geen `COPY ... FROM stdin`. `back-up.sh` maakt de back-up daarom met
-  `pg_dump -Fc --inserts --rows-per-insert=1000`. Een back-up van vóór deze aanvulling (met `COPY`) weigert
+  `pg_dump -Fc --inserts --rows-per-insert=1000` (honderd rijen sinds 2026-12-23, zie de aanvulling). Een back-up van vóór deze aanvulling (met `COPY`) weigert
   `herstel.sh` met een melding; maak dan eerst een nieuwe back-up. De stand van de back-up (de laatste migratie)
   staat in de uitvoer van `back-up.sh` en in de auditregel (tot 2026-12-07 in het doel, daarna in de handeling met het
   doel `gegevens veiligstellen`, ADR-0035).
@@ -372,7 +372,8 @@ besloten.
   controle op het schema tegen: de grants van de gemeente ontbreken dan.
 - [F] Getoetst in `test-herstel-schema.sh` (geval 5): een back-up van wegwerpgemeente A in wegwerpgemeente B, met en
   zonder grants, geeft de melding, en audit, schema en gegevens van B zijn niet veranderd. Zonder de twee controles
-  faalt dat geval (de melding ontbreekt). De unittests van `eisGrantsVanGemeente` staan in `herstel.test.ts`.
+  faalt dat geval (de melding ontbreekt). De unittests van `eisGrantsVanGemeente` staan in `herstel.test.ts` (sinds 2026-12-23 zit
+  die controle in `opdrachtenUit`, binnen de transactie, met de unittests in `back-up-sql.test.ts`; zie de laatste aanvulling).
 
 ## Aanvulling (2026-12-08, een pull request met alleen documentatie slaat `omgeving` en `images` over)
 
@@ -789,4 +790,30 @@ Keuze van Matthijs op het voorstel, 2026-12-21: eerst korter maken, niet de limi
 - [F] Getoetst in `scripts/ci/test-herstel-toegang.sh` (in `pnpm controle`): lezen en handelen via de use cases, de stand, de audit,
   de uitvoer, een tweede herstel, een tweede gemeente en wat het herstel moet weigeren (GC-196, GC-197).
 - De ruil: de beheerder voegt leden van na de back-up zelf opnieuw toe. Dat is de prijs van dicht bij twijfel.
+- Omkeerbaarheid: hoog; er is geen migratie.
+
+## Aanvulling (2026-12-23, het herstel leest de back-up als stroom)
+
+- [F] Platformaudit, AUD-006, nagespeeld op de code van daarvóór: herstel-cli las de hele back-up in het geheugen. Binnen de limiet van
+  de herstelpod (256 MiB) lukte een herstel met 100.000 auditregels, en werd het proces bij 300.000 gestopt. De database bleef zoals
+  ze was, maar terugzetten kon niet meer. Het besluit over back-up en herstel verandert niet: één transactie, als beheerrol.
+- [F] herstel-cli voert de SQL nu opdracht voor opdracht uit, zoals ze binnenkomt (`apps/api/src/database/back-up-sql.ts`), in dezelfde
+  transactie als eerst. Het piekgebruik hangt niet meer af van de grootte van de back-up, alleen van de grootste INSERT. Dezelfde invoer
+  als eerst wordt geweigerd, met dezelfde meldingen.
+- [F] Gevolg voor de volgorde: dat het slot van pg_dump ontbreekt, een grant aan een rol van een andere gemeente en een verdwaald
+  psql-commando blijken pas onderweg, binnen de transactie, en niet meer ervóór. Dan gaat de transactie terug. Een opdracht over de
+  transactie zelf (`COMMIT`) weigert het herstel daarom ook; pg_dump schrijft die niet.
+- [P] De audit staat op slot terwijl de back-up binnenkomt. Daarom begint de transactie pas als de eerste opdracht er is, en stopt het
+  herstel met een fout als er 60 seconden niets komt.
+- [F] `back-up.sh` zet honderd in plaats van duizend rijen in een INSERT. Met duizend rijen van 54.000 tekens kwam het piekgebruik boven
+  de limiet. Een back-up van vóór deze aanvulling blijft bruikbaar; alleen met duizend van zulke lange teksten achter elkaar past hij
+  niet in de herstelpod.
+- [F] Getoetst in `scripts/ci/test-herstel-geheugen.sh` (in `pnpm controle`): 500.000 auditregels binnen de limiet uit
+  `migratie.yaml`, met tekst over meer regels en lange teksten; afgebroken, mislukt en gestopt halverwege verandert geen tabel, reeks of
+  schema. Met `5000000` als argument draait dezelfde proef met vijf miljoen. De job `cluster` zet 500.000 auditregels terug in de echte
+  herstelpod (`OEFEN_AUDITREGELS`).
+- [F] De alternatieven: een ruimere limiet verschuift de grens alleen, en boven 512 MiB SQL past de back-up niet meer in één
+  JavaScript-string. `psql` in plaats van node-pg kan een stroom lezen, maar het herstel, de migraties en het terugzetten van de audit
+  delen één transactie in node.
+- Buiten deze aanvulling: het SQL-bestand staat in de postgres-pod in `/tmp`, zonder eigen limiet. Het neemt ruimte van de node in.
 - Omkeerbaarheid: hoog; er is geen migratie.

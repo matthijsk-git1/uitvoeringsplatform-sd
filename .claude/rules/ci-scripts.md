@@ -36,6 +36,11 @@ paths:
   bij kon (AUD-005). Vraagt het aan de use cases van de API (`herstel-toegang-proef.mjs`), met een ouder die na de back-up is
   geblokkeerd, een beëindigd lidmaatschap en een overgedragen zaak. Komt er een nieuwe manier om toegang in te trekken, dan hoort
   ze ook hier en in `apps/api/src/database/herstel-toegang.ts` (LES-0025; in `pnpm controle`, vereist de binaries van postgres)
+- `bash scripts/ci/test-herstel-geheugen.sh [aantal]`: zet 500.000 auditregels terug binnen de geheugenlimiet van de herstelpod (uit
+  `infra/k8s/base/platform/migratie.yaml`) en toetst dat een back-up die is afgebroken, een opdracht die faalt en een proces dat
+  halverwege stopt niets veranderen (AUD-006). Op Linux een echte limiet (cgroup v1 als root, anders `systemd-run` via sudo), in CI
+  verplicht; op macOS alleen gemeten. Met `5000000` duurt het ongeveer een kwartier (LES-0027; in `pnpm controle`, vereist de binaries
+  van postgres)
 - `bash scripts/ci/cluster.sh`: de CI-job `cluster`: `cluster:op`, `controleer-afscherming.sh`,
   `cluster:specificaties`, `controleer-inloglimiet.sh`, `cluster:oefen-herstel` en `cluster:af`; in CI met
   `scripts/ci/cluster-tools.sh` (kind, flux, cosign, kubectl als release-binary met vaste checksum).

@@ -42,7 +42,8 @@ Uitsluitend naar de context `kind-uitvoeringsplatform`. De CI-job `cluster` staa
   geweigerd (dreigingsmodel `verslag.md` I7, VS3). `pnpm cluster:oefen-herstel [gemeente]` oefent dat met een merkteken en
   controleert ook de audit en dat de andere gemeenten ongemoeid blijven, dat een Jeugdzaak met een rij in elke tabel onder
   `jeugdaanvraag` terug is (een tabel die ze mist, laat de oefening falen; `herstelzaken.sh`), en dat een document met een echt
-  object na het herstel terug en op te halen is (herstel zet alleen de database terug, ADR-0030)
+  object na het herstel terug en op te halen is (herstel zet alleen de database terug, ADR-0030). Met `OEFEN_AUDITREGELS=<aantal>`
+  ook met zoveel extra auditregels, die daarna blijven staan; de job `cluster` doet dat met een half miljoen (AUD-006)
 - `pnpm cluster:vernietig <gemeente> [--voer-uit] [--zaak=<nummer> ...]`: het beheercommando dat vernietigt in het
   cluster (R-036, ADR-0041 optie 6A; `scripts/cluster/vernietig.sh`): een kortlevende pod met het image van de API op
   digest, met alleen het wachtwoord van `vernietiger_<gemeente>` van die gemeente en, alleen met `--voer-uit`, de

@@ -468,6 +468,34 @@ export async function maakJeugdbesluitBekendAlsTestgegeven(aanvraag: string, gem
     });
 }
 
+/** De aanvraag ligt bij deze jeugdconsulent (R-041 van jeugd), zonder de weg via de teamleider. */
+export async function geefJeugdaanvraagAanAlsTestgegeven(
+  aanvraag: string,
+  gemeente: string,
+  consulent: string,
+): Promise<void> {
+  await sql`insert into jeugdtoewijzing (aanvraag, nummer, consulent, actor, tijdstip)
+    values (${aanvraag}, 1, ${await medewerkerId(consulent)}, 'u-testgegeven', '2026-11-03T09:00:00.000Z')`.execute(
+    alsBeheerder(gemeentecode(gemeente)),
+  );
+}
+
+/**
+ * De ouder trok zo'n aanvraag in, en het dossier is dicht (R-049 van jeugd). Als testgegeven voor de toegankelijkheidscheck:
+ * intrekken via de API vraagt een ouder en een kind die de gezagsbron kent. Geen auditregel, net als de andere testgegevens.
+ */
+export async function trekJeugdaanvraagInAlsTestgegeven(aanvraag: string, gemeente: string): Promise<void> {
+  const tijdstip = '2026-11-10T10:00:00.000Z';
+  await alsBeheerder(gemeentecode(gemeente))
+    .transaction()
+    .execute(async (trx) => {
+      await sql`insert into jeugdintrekking (aanvraag, ingetrokken_op, weg, actor, tijdstip)
+        values (${aanvraag}, '2026-11-09', 'telefoon', 'u-testgegeven', ${tijdstip})`.execute(trx);
+      await sql`insert into jeugdsluiting (aanvraag, actor, tijdstip, retouren_gezien)
+        values (${aanvraag}, 'u-testgegeven', ${tijdstip}, 0)`.execute(trx);
+    });
+}
+
 /** Wat `zetGedeeldVerslagKlaar` erbij zet: alleen het verslag, een open correctieverzoek, of een verwerkt verzoek. */
 type Correctie = { tekst: string; verwerkt: boolean } | undefined;
 

@@ -2,6 +2,8 @@ import { inwoner } from '../../../apps/portaal/src/voorbeelden/ik.ts';
 import {
   jeugdaanvraag,
   jeugdaanvraagBesluitPerPost,
+  jeugdaanvraagIngetrokken,
+  jeugdaanvraagIngetrokkenPerPost,
   jeugdaanvraagMetBesluit,
   jeugdaanvraagTeLaatVoorInstemmen,
   jeugdaanvraagZonderInstemming,
@@ -59,6 +61,20 @@ export const scherm: Scherm = {
       adres,
       bff: { [AANVRAAG]: ok(jeugdaanvraagBesluitPerPost), [DOCUMENTEN]: ok(geenJeugddocumenten) },
       klaar: (pagina) => pagina.getByText('Per post verstuurd op'),
+    },
+    {
+      naam: 'ingetrokken',
+      beschrijving: 'De ouder trok de aanvraag in: de dag, en een link naar de bevestiging (R-049)',
+      adres,
+      bff: { [AANVRAAG]: ok(jeugdaanvraagIngetrokken), [DOCUMENTEN]: ok(geenJeugddocumenten) },
+      klaar: (pagina) => pagina.getByText(/^U heeft deze aanvraag ingetrokken\./),
+    },
+    {
+      naam: 'ingetrokken-per-post',
+      beschrijving: 'Ingetrokken zonder instemming met het portaal: de bevestiging komt per post (R-049)',
+      adres,
+      bff: { [AANVRAAG]: ok(jeugdaanvraagIngetrokkenPerPost), [DOCUMENTEN]: ok(geenJeugddocumenten) },
+      klaar: (pagina) => pagina.getByText(/^U heeft deze aanvraag ingetrokken\./),
     },
     {
       naam: 'niet-gevonden',

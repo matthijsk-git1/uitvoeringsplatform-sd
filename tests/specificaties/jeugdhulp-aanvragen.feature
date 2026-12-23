@@ -1,6 +1,6 @@
 # language: nl
 # Goedgekeurd door Matthijs op 2026-12-22 (concept van Claude Code, 2026-12-22, stap J10).
-# Bron: docs/context/jeugd/regels.md (R-037 tot en met R-047), met per regel de openbare bron; ADR-0042 tot en met
+# Bron: docs/context/jeugd/regels.md (R-037 tot en met R-049), met per regel de openbare bron; ADR-0042 tot en met
 #   ADR-0044. Concept-cases: V-J1 tot en met V-J25 in docs/context/jeugd/wacht-op-plan/. Elk scenario noemt de zijne.
 # De mensen: Karolien, Karel, Edwina en Ewald (ouders) en Kyona en Esmee (kinderen) zijn gefingeerde personen uit de
 #   testset van RvIG (B-030). Jasmijn en Jelle zijn jeugdconsulent, Joost is teamleider van het Jeugdteam, Jamila is
@@ -155,6 +155,28 @@ Functionaliteit: Jeugdhulp aanvragen voor een kind
     En krijgt de jeugdhulpaanbieder één bericht met "Kyona" als cliënt en "Karolien" als gezagsdrager
     En heeft "Karolien" geen besluit bij de berichten
     En kan "Karolien" de aanvraag jeugdhulp niet meer openen
+
+  # --- Intrekken (R-049) ------------------------------------------------------------------
+
+  # R-049, R-043, R-046; B-007 art. 1:3 lid 3 en 2:8, B-057 art. 1:253i [F]; ADR-0045, aanvulling Jeugd [P]. GC-204.
+  Scenario: Een ouder trekt de aanvraag jeugdhulp in voordat het besluit er is
+    Gegeven "Jasmijn" heeft een toekenning aangeboden op de aanvraag van "Karolien" voor "Kyona"
+    Als "Jasmijn" vastlegt dat "Karolien" de aanvraag jeugdhulp vandaag per telefoon introk
+    Dan heeft "Karolien" een bericht dat de aanvraag jeugdhulp voor "Kyona" vandaag is ingetrokken
+    En ziet "Karolien" bij haar aanvraag jeugdhulp dat ze vandaag is ingetrokken
+    En heeft "Karolien" geen besluit bij de berichten
+    En is het jeugddossier gesloten zonder bewaartermijn
+    En heeft "Jasmijn" bij de aanvraag jeugdhulp geen taken
+    En heeft de jeugdhulpaanbieder nog geen toewijzing voor die aanvraag
+    En staat in de audittrail van gemeente "Vlietdorp" dat "Jasmijn" het intrekken van de aanvraag jeugdhulp vastlegde
+
+  # R-049, R-040; B-057 art. 1:253i lid 1 [F]; ADR-0045, aanvulling Jeugd [P]. GC-204.
+  Scenario: Een van twee ouders met gezag kan de aanvraag jeugdhulp niet alleen intrekken
+    Gegeven "Jasmijn" heeft een toekenning aangeboden op de aanvraag van "Edwina" voor "Esmee"
+    Als "Jasmijn" probeert vast te leggen dat "Edwina" de aanvraag jeugdhulp introk
+    Dan wordt dat geweigerd omdat de andere ouder ook het gezag heeft
+    En is het jeugddossier nog open
+    En heeft "Edwina" geen bericht dat de aanvraag jeugdhulp is ingetrokken
 
   # --- De aanbieder (R-044, R-045) --------------------------------------------------------
 

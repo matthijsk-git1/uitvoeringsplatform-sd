@@ -16,7 +16,7 @@ import { hoortBij } from './portaal.ts';
 import { vandaag } from './raadplegingen.ts';
 import { WACHT_OP_DE_VERZENDER_MS } from './toewijzing.ts';
 
-// Taken en vragen voor jeugdhulp-aanvragen.feature (R-037 tot en met R-047 van jeugd; ADR-0042 tot en met ADR-0044), in
+// Taken en vragen voor jeugdhulp-aanvragen.feature (R-037 tot en met R-049 van jeugd; ADR-0042 tot en met ADR-0044), in
 // domeintaal (screenplay). Een scenario gaat over één aanvraag; die onthoudt dit bestand, met wie wat probeerde. Geen
 // HTTP-, browser- of databasedetails (.claude/rules/testen.md).
 
@@ -39,6 +39,7 @@ let eerdereToewijzing: JeugdtoewijzingInDeWachtrij | undefined;
 let vastgesteld: { readonly bezwaarTot: string | null } | undefined;
 let berichtenViaHetPortaal = true;
 let verstuurd: { readonly dag: string; readonly brief: string } | undefined;
+let ingetrokken: string | undefined;
 let weigering: (Geweigerd & { readonly openstaand?: readonly string[] }) | undefined;
 export function nieuwScenario(): void {
   aanvraag = undefined;
@@ -49,6 +50,7 @@ export function nieuwScenario(): void {
   vastgesteld = undefined;
   berichtenViaHetPortaal = true;
   verstuurd = undefined;
+  ingetrokken = undefined;
   weigering = undefined;
 }
 
@@ -224,6 +226,21 @@ export const VerstuurHetBesluitPerPost = () =>
     verstuurd = { dag, ...(await WerkMetJeugd.as(actor).verstuurBesluitPerPost(nummerVanDeAanvraag(), dag)) };
   });
 
+/** De ouder belde vandaag; onthoudt de dag, want die staat in de bevestiging. */
+export const LegIntrekkenVanJeugdhulpVast = () =>
+  Interaction.where(`#actor legt vast dat de ouder de aanvraag jeugdhulp introk`, async (actor) => {
+    const dag = vandaag();
+    const uitkomst = await WerkMetJeugd.as(actor).legIntrekkenVast(nummerVanDeAanvraag(), dag);
+    if (uitkomst !== 'ingetrokken') throw new Error(`Intrekken is geweigerd: ${uitkomst.geweigerd}`);
+    ingetrokken = dag;
+  });
+
+export const ProbeerIntrekkenVanJeugdhulpVastTeLeggen = () =>
+  Interaction.where(`#actor probeert vast te leggen dat de ouder de aanvraag jeugdhulp introk`, async (actor) => {
+    const uitkomst = await WerkMetJeugd.as(actor).legIntrekkenVast(nummerVanDeAanvraag(), vandaag());
+    weigering = uitkomst === 'ingetrokken' ? { geweigerd: '(niet geweigerd)' } : uitkomst;
+  });
+
 export const VerstuurDeJeugdtoewijzingOpnieuw = () =>
   Interaction.where(`#actor verstuurt de toewijzing van jeugdhulp opnieuw`, (actor) =>
     WerkMetJeugd.as(actor).verstuurToewijzingOpnieuw(nummerVanDeAanvraag()),
@@ -344,6 +361,23 @@ export const HetBesluitInHetBericht = () =>
     const besluit = await VraagJeugdhulpInHetPortaal.as(actor).besluitBij(nummerVanDeAanvraag());
     return besluit === null ? null : { kind: besluit.kind.split(' ')[0], bezwaarTot: besluit.bezwaarTot };
   });
+
+/** De bevestiging van het intrekken in het bericht van de ouder: het kind (de voornaam) en de dag. */
+export const HetIntrekkenInHetBericht = () =>
+  Question.about('het intrekken bij de berichten', async (actor) => {
+    const intrekking = await VraagJeugdhulpInHetPortaal.as(actor).intrekkingBij(nummerVanDeAanvraag());
+    return intrekking === null
+      ? null
+      : { kind: intrekking.kind.split(' ')[0], ingetrokkenOp: intrekking.ingetrokkenOp };
+  });
+
+export const DagWaaropDeAanvraagIsIngetrokken = () =>
+  Question.about('wanneer de aanvraag volgens de eigen aanvraag is ingetrokken', (actor) =>
+    VraagJeugdhulpInHetPortaal.as(actor).ingetrokkenOp(nummerVanDeAanvraag()),
+  );
+
+/** De dag die bij het vastleggen is ingevuld. */
+export const deDagVanIntrekken = (): string => uitEenEerdereStap(ingetrokken, 'aanvraag die is ingetrokken');
 
 /** De laatste dag voor bezwaar zoals het vaststellen hem gaf. */
 export const laatsteDagVoorBezwaar = (): string =>

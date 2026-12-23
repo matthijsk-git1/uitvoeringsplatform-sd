@@ -1,4 +1,6 @@
+import type { Page } from 'playwright';
 import { jeugdconsulent } from '../../../apps/werkplek/src/voorbeelden/ik.ts';
+import { jeugdintrekkingsbrief } from '../../../apps/werkplek/src/voorbeelden/jeugdintrekkingsbrief.ts';
 import {
   jeugdzaak,
   jeugdzaakBesluitTeVersturen,
@@ -7,6 +9,8 @@ import {
   jeugdzaakGesloten,
   jeugdzaakGeslotenZonderCategorie,
   jeugdzaakInAndereGemeente,
+  jeugdzaakIngetrokken,
+  jeugdzaakIngetrokkenPerPost,
   jeugdzaakInBehandeling,
   jeugdzaakInOnderzoek,
   jeugdzaakLaatAntwoord,
@@ -38,8 +42,19 @@ const OPNIEUW = 'Toewijzing opnieuw versturen';
 const KLAARZETTEN = 'Nieuw bericht klaarzetten';
 const AFHANDELEN = `POST /api/jeugd/aanvragen/${jeugdzaak.id}/taken/afhandelen`;
 const BEKENDMAKING = 'bekendmaking aan de andere ouder';
+const INTREKKEN = `POST /api/jeugd/aanvragen/${jeugdzaak.id}/intrekking`;
+const INTREKKINGSBRIEF = `${INTREKKEN}/brief`;
 const DOSSIER_SLUITEN = 'Dossier sluiten';
 const VASTLEGGEN = 'Uitkomst over de andere ouder vastleggen';
+
+const INGETROKKEN = 'Ja, de aanvraag is ingetrokken';
+const TWEE_OUDERS = 'andere ouder heeft ook het gezag';
+
+async function vulIntrekkenIn(pagina: Page): Promise<void> {
+  await pagina.getByLabel('Dag waarop de ouder dit liet weten').fill('2027-03-12');
+  await pagina.getByRole('radio', { name: 'Per telefoon' }).check();
+  await pagina.getByRole('button', { name: 'Intrekken vastleggen' }).click();
+}
 
 export const scherm: Scherm = {
   titel: 'Aanvraag jeugdhulp',
@@ -88,7 +103,7 @@ export const scherm: Scherm = {
       async handeling(pagina) {
         await pagina.getByRole('button', { name: VASTLEGGEN }).click();
         await pagina.getByRole('radio', { name: 'Niet bereikt' }).check();
-        await pagina.getByRole('radio', { name: 'Telefoon' }).check();
+        await pagina.getByRole('radio', { name: 'Telefoon', exact: true }).check();
         await pagina.getByRole('button', { name: 'Vastleggen', exact: true }).click();
       },
       klaar: (pagina) => pagina.getByText('Vul de dag van het contact in.'),
@@ -105,7 +120,7 @@ export const scherm: Scherm = {
         await pagina.getByRole('button', { name: VASTLEGGEN }).click();
         await pagina.getByRole('radio', { name: 'Geen bezwaar gebleken' }).check();
         await pagina.getByLabel('Dag van het contact').fill('2027-02-18');
-        await pagina.getByRole('radio', { name: 'Telefoon' }).check();
+        await pagina.getByRole('radio', { name: 'Telefoon', exact: true }).check();
         await pagina.getByRole('button', { name: 'Vastleggen', exact: true }).click();
       },
       klaar: (pagina) => pagina.getByText('Geen bezwaar gebleken (telefoon)'),
@@ -288,6 +303,46 @@ export const scherm: Scherm = {
       adres: ADRES,
       bff: { [ZAAK]: ok(jeugdzaakLaatAntwoord) },
       klaar: (pagina) => pagina.getByRole('button', { name: 'Taak afhandelen: Antwoord na het sluiten' }),
+    },
+    {
+      naam: 'intrekken-bevestigen',
+      beschrijving: 'De ouder trekt de aanvraag in: de dag, de manier en de vraag met het gevolg (R-049)',
+      adres: ADRES,
+      bff: { [ZAAK]: ok(jeugdzaakInBehandeling) },
+      handeling: vulIntrekkenIn,
+      klaar: (pagina) => pagina.getByRole('button', { name: INGETROKKEN }),
+    },
+    {
+      naam: 'intrekken-geweigerd',
+      beschrijving: 'De andere ouder heeft ook het gezag (422): er is niets vastgelegd, en het systeem zegt waarom',
+      adres: ADRES,
+      bff: {
+        [ZAAK]: ok(jeugdzaakMetAndereOuder),
+        [INTREKKEN]: {
+          status: 422,
+          lichaam: { message: TWEE_OUDERS, error: 'Unprocessable Entity', statusCode: 422, reden: TWEE_OUDERS },
+        },
+      },
+      async handeling(pagina) {
+        await vulIntrekkenIn(pagina);
+        await pagina.getByRole('button', { name: INGETROKKEN }).click();
+      },
+      klaar: (pagina) => pagina.getByText(/^Het intrekken is niet vastgelegd/),
+    },
+    {
+      naam: 'ingetrokken',
+      beschrijving: 'Ingetrokken: de dag, de manier en de bevestiging, en het dossier is dicht zonder categorie',
+      adres: ADRES,
+      bff: { [ZAAK]: ok(jeugdzaakIngetrokken) },
+      klaar: (pagina) => pagina.getByRole('heading', { name: 'Aanvraag ingetrokken' }),
+    },
+    {
+      naam: 'intrekking-brief',
+      beschrijving: 'Zonder instemming met het portaal: de bevestiging om af te drukken, zonder adres',
+      adres: ADRES,
+      bff: { [ZAAK]: ok(jeugdzaakIngetrokkenPerPost), [INTREKKINGSBRIEF]: ok(jeugdintrekkingsbrief) },
+      handeling: (pagina) => pagina.getByRole('button', { name: 'Brief openen' }).click(),
+      klaar: (pagina) => pagina.getByRole('article', { name: 'Uw aanvraag voor jeugdhulp is ingetrokken' }),
     },
     {
       naam: 'niet-gevonden',

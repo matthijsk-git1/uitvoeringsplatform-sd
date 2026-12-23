@@ -13,6 +13,8 @@ import {
   BiedEenToekenningVanJeugdhulpAan,
   DagVanOntvangstIsVandaag,
   DagWaaropHetBesluitIsVerstuurd,
+  DagWaaropDeAanvraagIsIngetrokken,
+  deDagVanIntrekken,
   DeelEenDocument,
   DeJeugdtoewijzing,
   deVerstuurdeBrief,
@@ -26,12 +28,14 @@ import {
   HetAntwoordOpEenOnbekendeMelding,
   HetBesluitInHetBericht,
   HetGedeeldeDocumentOphalen,
+  HetIntrekkenInHetBericht,
   HetJeugddossier,
   laatsteDagVoorBezwaar,
   LaatDeGezagsbronZeggen,
   LaatDeJeugdhulpaanbieder,
   KiesAlsnogVoorBerichtenInHetPortaal,
   LaatVandaagJarigZijn,
+  LegIntrekkenVanJeugdhulpVast,
   LegUitkomstAndereOuderVast,
   MailsOverDeAanvraag,
   nummerVanDeAanvraag,
@@ -41,6 +45,7 @@ import {
   PersoonInHetBerichtVan,
   ProbeerDeToekenningVanJeugdhulpVastTeStellen,
   ProbeerHetJeugddossierTeSluiten,
+  ProbeerIntrekkenVanJeugdhulpVastTeLeggen,
   RedenVanDeWeigering,
   RondDeEmailsAf,
   SluitHetJeugddossier,
@@ -71,7 +76,7 @@ import { gemeenteVan } from './aanvraag.stappen.ts';
 import { bekend, laatste } from './gedeeld.ts';
 import { TESTBEHEER, TIMEOUT_PER_INLOG_MS } from './serenity.ts';
 
-// Stappen voor jeugdhulp-aanvragen.feature (R-037 tot en met R-047 van jeugd; ADR-0042 tot en met ADR-0044). De gemeenten,
+// Stappen voor jeugdhulp-aanvragen.feature (R-037 tot en met R-049 van jeugd; ADR-0042 tot en met ADR-0044). De gemeenten,
 // inwoners en consulenten uit de achtergrond staan in werkvoorraad- en melden.stappen.ts, het eigen e-mailadres in
 // berichten.stappen.ts. Alleen de DSL; geen HTTP, browser of database. Een scenario gaat over één aanvraag: "de aanvraag
 // jeugdhulp", "het jeugddossier" en "de toewijzing van jeugdhulp" zonder naam horen daarbij.
@@ -543,6 +548,61 @@ Then('heeft de jeugdhulpaanbieder een tweede bericht met hetzelfde toewijzingsnu
 
 Then('ziet {string} dat de toewijzing van jeugdhulp is geaccepteerd', (wie: string) =>
   actorCalled(wie).attemptsTo(Ensure.that(StandVanDeJeugdtoewijzing(), equals('geaccepteerd'))),
+);
+
+// --- Intrekken (R-049; ADR-0045, aanvulling Jeugd) ---
+
+When('{string} vastlegt dat {string} de aanvraag jeugdhulp vandaag per telefoon introk', (wie: string) =>
+  actorCalled(wie).attemptsTo(LegIntrekkenVanJeugdhulpVast()),
+);
+
+When('{string} probeert vast te leggen dat {string} de aanvraag jeugdhulp introk', (wie: string) => {
+  wieProbeerde = wie;
+  return actorCalled(wie).attemptsTo(ProbeerIntrekkenVanJeugdhulpVastTeLeggen());
+});
+
+Then('wordt dat geweigerd omdat de andere ouder ook het gezag heeft', () =>
+  geweigerdOmdat('andere ouder heeft ook het gezag'),
+);
+
+Then(
+  'heeft {string} een bericht dat de aanvraag jeugdhulp voor {string} vandaag is ingetrokken',
+  (ouder: string, kind: string) =>
+    actorCalled(ouder).attemptsTo(
+      Ensure.that(HetIntrekkenInHetBericht(), equals({ kind, ingetrokkenOp: deDagVanIntrekken() })),
+    ),
+);
+
+Then('heeft {string} geen bericht dat de aanvraag jeugdhulp is ingetrokken', (ouder: string) =>
+  actorCalled(ouder).attemptsTo(Ensure.that(HetIntrekkenInHetBericht(), equals(null))),
+);
+
+Then('ziet {string} bij haar/zijn aanvraag jeugdhulp dat ze vandaag is ingetrokken', (ouder: string) =>
+  actorCalled(ouder).attemptsTo(Ensure.that(DagWaaropDeAanvraagIsIngetrokken(), equals(deDagVanIntrekken()))),
+);
+
+Then('is het jeugddossier gesloten zonder bewaartermijn', () =>
+  actorCalled(behandelaar()).attemptsTo(
+    Ensure.that(
+      HetJeugddossier().as((d) => d.gesloten),
+      isTrue(),
+    ),
+    Ensure.that(
+      HetJeugddossier().as((d) => d.bewaartermijnJaren),
+      equals(null),
+    ),
+  ),
+);
+
+Then(
+  'staat in de audittrail van gemeente {string} dat {string} het intrekken van de aanvraag jeugdhulp vastlegde',
+  (naam: string, wie: string) =>
+    testbeheer().attemptsTo(
+      Ensure.that(
+        AuditOverDeAanvraagJeugdhulp(naam, wie),
+        contain({ handeling: 'aanvraag intrekken', doel: 'jeugdhulp beoordelen' }),
+      ),
+    ),
 );
 
 // --- Het dossier (R-046) ---

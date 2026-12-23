@@ -75,6 +75,12 @@ export interface BesluitPerPostVerzonden {
   readonly verzondenOp: string;
 }
 
+/** De intrekking van een aanvraag (R-049), voor de ouder: alleen de dag. */
+export interface IngetrokkenAanvraag {
+  /** JJJJ-MM-DD */
+  readonly ingetrokkenOp: string;
+}
+
 export interface Jeugdopslag {
   readonly personen: Personenopslag;
   /** Het Jeugdteam waar een aanvraag terechtkomt, of undefined als de gemeente er geen heeft ingesteld. */
@@ -100,6 +106,8 @@ export interface Jeugdopslag {
   vergrendelBlokkade(wie: { readonly ouder: string; readonly jeugdige: string }): Promise<void>;
   /** Staat het besluit al vast, ook als het nog op de post moet? */
   isVastgesteld(aanvraag: string): Promise<boolean>;
+  /** Undefined zolang de aanvraag niet is ingetrokken. */
+  intrekking(aanvraag: string): Promise<IngetrokkenAanvraag | undefined>;
   voegInstemmingToe(instemming: LatereInstemming): Promise<void>;
   voegBerichtToe(bericht: Jeugdbericht): Promise<void>;
   schrijfAudit(regel: AuditRegel): Promise<void>;

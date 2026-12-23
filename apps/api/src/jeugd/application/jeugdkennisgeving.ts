@@ -7,14 +7,23 @@ import type { Jeugdberichtsoort } from './jeugdbericht.js';
 import type { Jeugdopslag } from './jeugdopslag.js';
 import { gezagVolgens, oordeelOver } from './kinderen-toetsen.js';
 
-// R-037, R-039 en R-043 De kennisgeving bij een bericht van Jeugd (docs/context/jeugd/regels.md; ADR-0031, aanvulling
+// R-037, R-039, R-043 en R-049 De kennisgeving bij een bericht van Jeugd (docs/context/jeugd/regels.md; ADR-0031, aanvulling
 // 2026-12-22). Wanneer en hoe ze gaat, is voor elk domein gelijk (`kennisgeving/`); hier staat wat Jeugd anders doet.
 // - Vlak voor elke mail een verse toets van het gezag. Mag de ouder niet meer, dan gaat er geen mail, en ook later niet; zwijgt de
 //   bron, dan gaat er nu geen en probeert de kennisgever het later opnieuw (V-J15).
 // - De mail noemt geen kind, geen nummer en niet dat het om jeugdhulp gaat: wie meeleest, leert er niets uit [P].
 
 /** Wat de mail vanaf 2027-01-01 over het bericht zegt (B-007 art. 2:10 lid 2). */
-export function tekstBij(soort: Jeugdberichtsoort, datum: Kalenderdatum): Kennisgevingstekst {
+export function tekstBij(soort: Jeugdberichtsoort, datum: Kalenderdatum | null): Kennisgevingstekst {
+  // R-049 [P]: de mail zegt niet dat er is ingetrokken; dat leest de ouder na het inloggen.
+  if (soort === 'aanvraag ingetrokken') {
+    return {
+      watHetIs: 'Een bevestiging bij een aanvraag van u.',
+      watHetBetekent: 'In het bericht leest u wat de gemeente heeft vastgelegd. U hoeft niets te doen.',
+      termijn: null,
+    };
+  }
+  if (datum === null) throw new Error('Een bericht van Jeugd zonder de datum voor de mail');
   switch (soort) {
     case 'ontvangstbevestiging':
       return {

@@ -37,13 +37,15 @@ export interface EigenJeugdaanvraag {
     | { readonly dagtekening: string; readonly bericht: string; readonly verzondenOp: null }
     | { readonly dagtekening: string; readonly bericht: null; readonly verzondenOp: string }
     | null;
+  /** De ouder trok de aanvraag in (R-049): de dag, en het bericht met de bevestiging als dat er is. */
+  readonly intrekking: { readonly ingetrokkenOp: string; readonly bericht: string | null } | null;
 }
 
 /** Een aanvraag met wat de ouder zelf schreef. */
 export interface EigenJeugdaanvraagDetail extends EigenJeugdaanvraag {
   readonly hulpvraag: string;
   readonly instemmingPortaal: boolean;
-  /** Kan de ouder nog alsnog instemmen? Tot het besluit is vastgesteld. */
+  /** Kan de ouder nog alsnog instemmen? Tot het besluit is vastgesteld of de aanvraag is ingetrokken. */
   readonly kanNogInstemmen: boolean;
   readonly vertrouwenspersoon: { readonly uitleg: string };
   readonly acuteNood: { readonly uitleg: string };
@@ -56,6 +58,7 @@ export const EIGEN_JEUGDAANVRAAG_VELDEN = [
   'datumVanOntvangst',
   'beslissing',
   'besluit',
+  'intrekking',
   'hulpvraag',
   'instemmingPortaal',
   'kanNogInstemmen',
@@ -75,14 +78,17 @@ async function kort(
   aanvraag: Jeugdaanvraag,
   berichten: readonly Jeugdbericht[],
 ): Promise<EigenJeugdaanvraag> {
-  const bericht = berichten.find((b) => b.aanvraag === aanvraag.id && b.soort === 'besluit');
+  const vanSoort = (soort: Jeugdbericht['soort']) =>
+    berichten.find((b) => b.aanvraag === aanvraag.id && b.soort === soort);
+  const intrekking = await opslag.intrekking(aanvraag.id);
   return {
     id: aanvraag.id,
     voornaam: (await opslag.personen.voornamenVan(aanvraag.jeugdige)) ?? '',
     voorziening: JEUGDVOORZIENINGEN.find((v) => v.id === aanvraag.voorziening)?.naam ?? aanvraag.voorziening,
     datumVanOntvangst: aanvraag.datumVanOntvangst,
     beslissing: beslissingVoor(aanvraag.datumVanOntvangst),
-    besluit: besluitBij(bericht, await opslag.besluitPerPost(aanvraag.id)),
+    besluit: besluitBij(vanSoort('besluit'), await opslag.besluitPerPost(aanvraag.id)),
+    intrekking: intrekking ? { ...intrekking, bericht: vanSoort('aanvraag ingetrokken')?.id ?? null } : null,
   };
 }
 
@@ -157,12 +163,10 @@ export class EigenJeugdaanvragen {
           namens: jeugdige,
         }),
       );
-      return (
-        aanvraag && {
-          ...(await kort(opslag, aanvraag, await opslag.berichtenVan(aanvraag.aanvrager))),
-          kanNogInstemmen: aanvraag.instemmingPortaalOp === null && !(await opslag.isVastgesteld(id)),
-        }
-      );
+      if (aanvraag === undefined) return undefined;
+      const regel = await kort(opslag, aanvraag, await opslag.berichtenVan(aanvraag.aanvrager));
+      const staatVast = regel.intrekking !== null || (await opslag.isVastgesteld(id));
+      return { ...regel, kanNogInstemmen: aanvraag.instemmingPortaalOp === null && !staatVast };
     });
     if (aanvraag === undefined || gevonden === undefined) throw new NietBeschikbaar();
     return {

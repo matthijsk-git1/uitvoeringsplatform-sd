@@ -52,6 +52,7 @@ export class GeheugenJeugdwerk implements Jeugdwerktransacties {
   aanbiedingen: Parameters<Jeugdwerkopslag['voegAanbiedingToe']>[0][] = [];
   besluiten: Parameters<Jeugdwerkopslag['voegBesluitToe']>[0][] = [];
   verzendingen: Parameters<Jeugdwerkopslag['voegVerzendingToe']>[0][] = [];
+  intrekkingen: Parameters<Jeugdwerkopslag['voegIntrekkingToe']>[0][] = [];
   berichten: Jeugdbericht[] = [];
   vaststellingen: Bevoegdheidsvaststelling[] = [];
   afsluitingen: Parameters<Jeugdwerkopslag['voegTaakafsluitingToe']>[0][] = [];
@@ -89,6 +90,7 @@ export class GeheugenJeugdwerk implements Jeugdwerktransacties {
       aanbiedingen: [...this.aanbiedingen],
       besluiten: [...this.besluiten],
       verzendingen: [...this.verzendingen],
+      intrekkingen: [...this.intrekkingen],
       berichten: [...this.berichten],
       vaststellingen: [...this.vaststellingen],
       afsluitingen: [...this.afsluitingen],
@@ -210,6 +212,8 @@ export class GeheugenJeugdwerk implements Jeugdwerktransacties {
         const aanbiedingen = this.aanbiedingen.filter((a) => a.aanvraag === aanvraag);
         const besluit = this.besluiten.find((b) => b.aanvraag === aanvraag);
         const verzending = this.verzendingen.find((v) => v.aanvraag === aanvraag);
+        const intrekking = this.intrekkingen.find((i) => i.aanvraag === aanvraag);
+        const bevestigd = this.berichten.some((b) => b.aanvraag === aanvraag && b.soort === 'aanvraag ingetrokken');
         return {
           laatste: concepten.at(-1),
           voorbereiders: [...concepten, ...aanbiedingen].map((x) => x.actor),
@@ -220,6 +224,12 @@ export class GeheugenJeugdwerk implements Jeugdwerktransacties {
               ? verzending && maakBekend(besluit.besluit, verzending.verzondenOp)
               : (besluit?.besluit as Jeugdbesluit | undefined),
           verzondenOp: verzending?.verzondenOp,
+          intrekking: intrekking && {
+            ingetrokkenOp: intrekking.ingetrokkenOp,
+            weg: intrekking.weg,
+            vastgelegdOp: intrekking.tijdstip,
+            kanaal: bevestigd ? 'portaal' : 'post',
+          },
         };
       },
       aanvragenMetAanbieding: async () =>
@@ -242,6 +252,10 @@ export class GeheugenJeugdwerk implements Jeugdwerktransacties {
       voegVerzendingToe: async (verzending) => {
         eis(`aanvraag:${verzending.aanvraag}`);
         this.verzendingen.push(verzending);
+      },
+      voegIntrekkingToe: async (intrekking) => {
+        eis(`aanvraag:${intrekking.aanvraag}`);
+        this.intrekkingen.push(intrekking);
       },
       voegBerichtToe: async (bericht) => {
         eis(`aanvraag:${bericht.aanvraag}`);

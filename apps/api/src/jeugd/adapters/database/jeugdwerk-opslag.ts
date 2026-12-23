@@ -3,6 +3,7 @@ import { auditrij } from '../../../audit/audittrail.js';
 import type { JeugdbesluitconceptTabel, Schema } from '../../../database/schema.js';
 import type { GemeenteId } from '../../../gemeente/gemeente.js';
 import type { GemeenteDatabases } from '../../../gemeente/gemeente-databases.js';
+import { INTREKWEGEN } from '../../../intrekking/domain/intrekking.js';
 import { kalenderdatum } from '../../../kalender/domain/kalenderdatum.js';
 import { personenopslagIn } from '../../../personen/adapters/database/personen-opslag.js';
 import { GEZAGSANTWOORDEN } from '../../../personen/domain/gezag.js';
@@ -332,6 +333,14 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdwerkopsl
         .select(['b.inhoud', 'b.kanaal', 'v.verzonden_op'])
         .where('b.aanvraag', '=', aanvraag)
         .executeTakeFirst();
+      const intrekking = await trx
+        .selectFrom('jeugdintrekking as i')
+        .leftJoin('jeugdbericht as b', (join) =>
+          join.onRef('b.aanvraag', '=', 'i.aanvraag').on('b.soort', '=', 'aanvraag ingetrokken'),
+        )
+        .select(['i.ingetrokken_op', 'i.weg', 'i.tijdstip', 'b.id as bericht'])
+        .where('i.aanvraag', '=', aanvraag)
+        .executeTakeFirst();
       const laatste = concepten.at(-1);
       return {
         laatste: laatste && conceptUit(laatste),
@@ -345,7 +354,25 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdwerkopsl
         vastgesteld: besluit?.inhoud as VastgesteldJeugdbesluit | undefined,
         bekendmaking: besluit && bekendgemaakt(besluit),
         verzondenOp: besluit?.verzonden_op ? kalenderdatum(besluit.verzonden_op) : undefined,
+        intrekking: intrekking && {
+          ingetrokkenOp: kalenderdatum(intrekking.ingetrokken_op),
+          weg: uitLijst(INTREKWEGEN, intrekking.weg),
+          vastgelegdOp: intrekking.tijdstip.toISOString(),
+          kanaal: intrekking.bericht === null ? 'post' : 'portaal',
+        },
       };
+    },
+    voegIntrekkingToe: async (i) => {
+      await trx
+        .insertInto('jeugdintrekking')
+        .values({
+          aanvraag: i.aanvraag,
+          ingetrokken_op: i.ingetrokkenOp,
+          weg: i.weg,
+          actor: i.actor,
+          tijdstip: i.tijdstip,
+        })
+        .execute();
     },
     aanvragenMetAanbieding: async () =>
       (

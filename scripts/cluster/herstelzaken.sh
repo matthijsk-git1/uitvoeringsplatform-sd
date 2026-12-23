@@ -8,7 +8,7 @@
 # Eén afgesloten Jeugdzaak met een rij in elke tabel die aan jeugdaanvraag hangt. In elke rij staat het merkteken. Het bericht
 # aan de aanbieder heeft een retour en het besluitbericht een kennisgeving: de ketenverzender en de kennisgever, die in het
 # cluster doordraaien, hebben er dus niets mee te doen. Een echte zaak heeft een bericht in het portaal of een verzending per
-# post; hier staan ze er allebei, omdat elke tabel een rij krijgt.
+# post, en na een besluit geen intrekking; hier staan ze er allemaal, omdat elke tabel een rij krijgt.
 jeugdzaak_sql() { # merkteken, aanbieder die al bestaat
   local m="$1" aanbieder="$2"
   cat <<SQL
@@ -78,6 +78,8 @@ insert into jeugdtoewijzingstaak (id, toewijzing, bericht, reden, tijdstip)
   values ('$m-JTT', '$m-JAT', '$m-JU', 'afgekeurd', '2027-02-16T10:03:00Z');
 insert into jeugdtaakafsluiting (aanvraag, taak, tijdstip, actor, toewijzingstaak)
   values ('$m-JA', 'toewijzing', '2027-02-17T09:00:00Z', '$m-U2', '$m-JTT');
+insert into jeugdintrekking (aanvraag, ingetrokken_op, weg, actor, tijdstip)
+  values ('$m-JA', '2027-02-18', 'telefoon', '$m-U2', '2027-02-18T09:00:00Z');
 insert into jeugdsluiting (aanvraag, actor, tijdstip, retouren_gezien) values ('$m-JA', '$m-U2', '2027-02-18T09:00:00Z', 1);
 SQL
 }
@@ -85,7 +87,8 @@ SQL
 # Haalt de Jeugdzaak van dit merkteken weer weg, en verder niets.
 jeugdzaak_weg_sql() { # merkteken
   local m="$1" tabel
-  echo "delete from jeugdsluiting where aanvraag = '$m-JA'; delete from jeugdtaakafsluiting where aanvraag = '$m-JA';
+  echo "delete from jeugdsluiting where aanvraag = '$m-JA'; delete from jeugdintrekking where aanvraag = '$m-JA';
+    delete from jeugdtaakafsluiting where aanvraag = '$m-JA';
     delete from jeugdtoewijzingstaak where id = '$m-JTT'; delete from jeugdretourbericht where bericht = '$m-JU';
     delete from jeugdverzendpoging where bericht = '$m-JU'; delete from jeugduitgaandbericht where id = '$m-JU';
     delete from jeugdkennisgeving where bericht = '$m-JB'; delete from jeugddocumentvrijgave where document = '$m-JD';"

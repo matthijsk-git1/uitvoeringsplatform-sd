@@ -15,6 +15,11 @@ import {
 import { Beoordelen, type BeoordelingVoorDeConsulent } from '../../application/beoordelen.js';
 import { DossierSluiten } from '../../application/dossier-sluiten.js';
 import { GezagBehandelen } from '../../application/gezag-behandelen.js';
+import {
+  type JeugdaanvraagIngetrokken,
+  JeugdaanvraagIntrekken,
+  type Jeugdintrekkingsbrief,
+} from '../../application/jeugdaanvraag-intrekken.js';
 import { WoonplaatsVastleggen } from '../../application/woonplaats-vastleggen.js';
 import type { Jeugdstand } from '../../domain/toewijzen.js';
 import { lees, leesId, metHttpFout } from './werkplek-verzoek.js';
@@ -42,6 +47,7 @@ const beoordelingSchema = z.strictObject({
   verantwoordelijke: onderdeel,
 });
 const woonplaatsSchema = z.strictObject({ uitkomst: keuze, grond: keuze });
+const intrekkingSchema = z.strictObject({ dag: keuze, weg: keuze });
 const blokkadeSchema = z.strictObject({ reden: keuze });
 
 /**
@@ -57,6 +63,7 @@ export class JeugdWerkplekController {
     @Inject(Beoordelen) private readonly beoordelen: Beoordelen,
     @Inject(WoonplaatsVastleggen) private readonly woonplaats: WoonplaatsVastleggen,
     @Inject(DossierSluiten) private readonly dossier: DossierSluiten,
+    @Inject(JeugdaanvraagIntrekken) private readonly intrekken: JeugdaanvraagIntrekken,
   ) {}
 
   @Get('werkvoorraad')
@@ -187,5 +194,34 @@ export class JeugdWerkplekController {
   ): Promise<{ readonly id: string; readonly stand: Jeugdstand }> {
     const aanvraag = leesId(id);
     return metHttpFout(() => this.dossier.sluit(gebruiker, aanvraag));
+  }
+
+  /**
+   * R-049: de ouder die aanvroeg, wil niet verder. Het gezag wordt nu opnieuw opgevraagd. Eén keer, en daarna is het dossier dicht; 409 na
+   * het vaststellen, 422 als de invoer of het gezag het niet toelaat.
+   */
+  @Post('aanvragen/:id/intrekking')
+  @HttpCode(200)
+  @ToegangInUseCase()
+  trekIn(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('id') id: unknown,
+    @Body() body: unknown,
+  ): Promise<JeugdaanvraagIngetrokken> {
+    const aanvraag = leesId(id);
+    const invoer = lees(intrekkingSchema, body);
+    return metHttpFout(() => this.intrekken.trekIn(gebruiker, aanvraag, invoer));
+  }
+
+  /** De bevestiging om af te drukken, voor een ouder zonder bericht in het portaal. POST, want de toets wordt vastgelegd. */
+  @Post('aanvragen/:id/intrekking/brief')
+  @HttpCode(200)
+  @ToegangInUseCase()
+  openIntrekkingsbrief(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('id') id: unknown,
+  ): Promise<Jeugdintrekkingsbrief> {
+    const aanvraag = leesId(id);
+    return metHttpFout(() => this.intrekken.openBrief(gebruiker, aanvraag));
   }
 }

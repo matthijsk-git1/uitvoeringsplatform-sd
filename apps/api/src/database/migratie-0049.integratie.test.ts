@@ -245,7 +245,11 @@ describe('migraties 0049 en 0050: het besluit, het bericht en de kennisgeving', 
       for (const grond of WOONPLAATS_GRONDEN) expect(await fout(() => woonplaats(trx, { grond })), grond).toBe('');
       expect(await fout(() => woonplaats(trx, { uitkomst: 'onbekend' }))).toMatch(/uitkomst_geldig/);
       expect(await fout(() => woonplaats(trx, { grond: 'gevoel' }))).toMatch(/grond_geldig/);
-      for (const soort of JEUGDBERICHTSOORTEN) expect(await fout(() => bericht(trx, { soort })), soort).toBe('');
+      // Zonder datum bij een intrekking: daar begint geen termijn (`migratie-0062.integratie.test.ts`).
+      for (const soort of JEUGDBERICHTSOORTEN) {
+        const datum = soort === 'aanvraag ingetrokken' ? { datum: null } : {};
+        expect(await fout(() => bericht(trx, { soort, ...datum })), soort).toBe('');
+      }
       expect(await fout(() => bericht(trx, { soort: 'verslag' }))).toMatch(/soort_geldig/);
       const taak = (naam: string) => () =>
         trx

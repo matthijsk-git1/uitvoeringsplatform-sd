@@ -21,6 +21,7 @@ import { DossierSluiten } from './application/dossier-sluiten.js';
 import { EigenJeugdaanvragen } from './application/eigen-jeugdaanvragen.js';
 import { GezagBehandelen } from './application/gezag-behandelen.js';
 import { JeugdInstemmen } from './application/jeugd-instemmen.js';
+import { JeugdaanvraagIntrekken } from './application/jeugdaanvraag-intrekken.js';
 import { Jeugdberichten } from './application/jeugdberichten.js';
 import { Jeugdbesluiten } from './application/jeugdbesluiten.js';
 import { JeugddocumentenBehandelen } from './application/jeugddocumenten-consulent.js';
@@ -106,6 +107,12 @@ import { WoonplaatsVastleggen } from './application/woonplaats-vastleggen.js';
       useFactory: (opslag: JeugdwerkOpslag, toets: KinderenToetsen, berichten: Toewijzingsberichten) =>
         new BesluitPerPost(opslag, toets, berichten, () => nuAlsTijdstip()),
       inject: [JeugdwerkOpslag, KinderenToetsen, Toewijzingsberichten],
+    },
+    {
+      provide: JeugdaanvraagIntrekken,
+      useFactory: (opslag: JeugdwerkOpslag, toets: KinderenToetsen) =>
+        new JeugdaanvraagIntrekken(opslag, toets, () => nuAlsTijdstip(), randomUUID),
+      inject: [JeugdwerkOpslag, KinderenToetsen],
     },
     {
       provide: Jeugdberichten,

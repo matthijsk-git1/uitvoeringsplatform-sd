@@ -184,7 +184,8 @@ aanvragen vraagt de API de gezagsbron opnieuw en zoekt het kind waarvan de sleut
 - Het besluit gaat naar de ouder met gezag, per post, ook als die instemde met het portaal: daar kan hij het niet meer lezen. De leeftijd op de
   dag van vaststellen beslist. Is de geboortedatum niet bekend, dan ook per post.
 - De taak `kind twaalf geworden` vraagt de consulent de aanvraag met het kind en de ouder te bespreken. Dat is een aanwijzing, geen eis aan het
-  vaststellen: er is geen bron die zegt hoe het moet.
+  vaststellen: er is geen bron die zegt hoe het moet. [F] Voor de hulp zelf vraagt de hulpverlener vanaf twaalf ook de toestemming van het
+  kind (B-024 art. 7.3.4); dat valt buiten dit systeem.
 - Gevolg: de verzender en de brief lezen de geboortedatum niet meer; dat zijn minder persoonsgegevens. Het datamodel verandert niet.
 - Open:
   - [Q] Jurist: krijgt een kind vanaf twaalf het besluit ook zelf, en moet de gemeente het horen?

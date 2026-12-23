@@ -239,6 +239,11 @@ export function VerslagScherm({ id, peildatum }: { id: string; peildatum: string
     );
   }
 
+  function sluitFormulier() {
+    zetAfhandeling(null);
+    zetStand({ soort: 'gesloten' });
+  }
+
   async function opslaan(gebeurtenis: FormEvent) {
     gebeurtenis.preventDefault();
     if (stand.soort !== 'gevonden' || alleenLezen || nieuw) return;
@@ -263,9 +268,9 @@ export function VerslagScherm({ id, peildatum }: { id: string; peildatum: string
       try {
         const actueel = await haalVerslag(id);
         if (actueel) zetNieuw(actueel);
-        else zetStand({ soort: 'gesloten' });
+        else sluitFormulier();
       } catch (fout) {
-        if (toegangVerloren(fout)) zetStand({ soort: 'gesloten' });
+        if (toegangVerloren(fout)) sluitFormulier();
         else
           zetBericht({
             soort: 'fout',
@@ -274,7 +279,7 @@ export function VerslagScherm({ id, peildatum }: { id: string; peildatum: string
           });
       }
     } else if (uitkomst.uitkomst === 'niet gevonden' || uitkomst.uitkomst === 'sessie verlopen') {
-      zetStand({ soort: 'gesloten' });
+      sluitFormulier();
     } else {
       zetBericht({ soort: 'fout', tekst: foutbij(uitkomst) });
     }

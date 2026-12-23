@@ -42,7 +42,11 @@ import './verslag.css';
 // Stap 8 kent alleen toe, in natura, en alleen de aangevraagde voorziening (besluit 7; ADR-0037, optie 1A).
 
 type Stand =
-  { soort: 'laden' } | { soort: 'gevonden'; beschikking: Beschikking } | { soort: 'niet gevonden' } | { soort: 'fout' };
+  | { soort: 'gesloten' }
+  | { soort: 'laden' }
+  | { soort: 'gevonden'; beschikking: Beschikking }
+  | { soort: 'niet gevonden' }
+  | { soort: 'fout' };
 
 const WEGNAMEN: Record<Weg, string> = { post: 'Per post', 'e-mail': 'Per e-mail', balie: 'Aan de balie' };
 
@@ -140,6 +144,11 @@ export function BesluitVoorbereidenScherm({ id, peildatum }: { id: string; peild
       <Heading level={1}>Besluit bij melding {id}</Heading>
       <div role="status">{bericht && <Mededeling soort="info">{bericht}</Mededeling>}</div>
       {stand.soort === 'laden' && <Paragraph>Bezig met laden…</Paragraph>}
+      {stand.soort === 'gesloten' && (
+        <Mededeling soort="fout" rol="alert">
+          Je sessie is verlopen of je hebt geen toegang meer. Het concept is niet opgeslagen.
+        </Mededeling>
+      )}
       {stand.soort === 'niet gevonden' && (
         <Mededeling soort="fout" rol="alert">
           Deze melding is niet gevonden of niet aan jou toegewezen.
@@ -164,6 +173,10 @@ export function BesluitVoorbereidenScherm({ id, peildatum }: { id: string; peild
         <Voorbereiden
           melding={id}
           beschikking={stand.beschikking}
+          onSluiten={() => {
+            zetBericht('');
+            zetStand({ soort: 'gesloten' });
+          }}
           onVeranderd={(beschikking, tekst) => {
             zetBericht(tekst);
             zetStand({ soort: 'gevonden', beschikking });
@@ -345,15 +358,16 @@ function standInWoorden(b: BeschikkingMetAanvraag): string {
 function Voorbereiden({
   melding,
   beschikking: b,
+  onSluiten,
   onVeranderd,
 }: {
   melding: string;
   beschikking: BeschikkingMetAanvraag;
+  onSluiten: () => void;
   onVeranderd: (beschikking: Beschikking, tekst: string) => void;
 }) {
   const focusNa = useFocusNa();
   const [nieuw, zetNieuw] = useState<BeschikkingMetAanvraag>();
-  const [gesloten, sluit] = useState(false);
   const opgeslagen = formulierVan(b.concept);
   const [formulier, zetFormulier] = useState<Formulier>(opgeslagen);
   const [fout, zetFout] = useState<string | null>(null);
@@ -376,14 +390,14 @@ function Voorbereiden({
       if (uitkomst.gelukt.aanvraag !== null) zetFormulier(formulierVan(uitkomst.gelukt.concept));
       onVeranderd(uitkomst.gelukt, 'Het concept is opgeslagen.');
     } else if ([401, 403, 404].includes(uitkomst.status)) {
-      sluit(true);
+      onSluiten();
     } else if (uitkomst.status === 409 && uitkomst.reden === 'concept veranderd') {
       try {
         const actueel = await haalBeschikking(melding);
-        if (!actueel || !actueel.aanvraag) sluit(true);
+        if (!actueel || !actueel.aanvraag) onSluiten();
         else zetNieuw(actueel);
       } catch (fout) {
-        if (toegangVerloren(fout)) sluit(true);
+        if (toegangVerloren(fout)) onSluiten();
         else
           zetFout(
             'Het concept is gewijzigd. Vergelijken lukt nu niet. Je invoer is niet opgeslagen. Probeer het opnieuw.',
@@ -424,12 +438,6 @@ function Voorbereiden({
     zetBezig(false);
   }
 
-  if (gesloten)
-    return (
-      <Mededeling soort="fout" rol="alert">
-        Je sessie is verlopen of je hebt geen toegang meer. Het concept is niet opgeslagen.
-      </Mededeling>
-    );
   function gaVerder(actueel: BeschikkingMetAanvraag, behoud: boolean) {
     if (!behoud) zetFormulier(formulierVan(actueel.concept));
     zetNieuw(undefined);

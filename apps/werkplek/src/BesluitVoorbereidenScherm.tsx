@@ -96,6 +96,8 @@ function conceptfout(
     if (u.reden === 'al aangeboden') return 'Deze versie is al aangeboden.';
     if (u.reden === 'concept veranderd')
       return 'Het concept is intussen veranderd. Vernieuw de pagina om de laatste versie te zien; daarna kun je aanbieden.';
+    if (u.reden === 'verslag veranderd')
+      return `Er is een nieuwe versie van het verslag. ${niet} Vernieuw de pagina, lees het verslag en controleer het concept; daarna kun je aanbieden.`;
     return niet;
   }
   if (u.status === 422) {
@@ -331,6 +333,8 @@ function standInWoorden(b: BeschikkingMetAanvraag): string {
       return b.toets === 'altijd'
         ? `Goedgekeurd bij de toets (${versie}). De conceptbeschikking wacht op vaststellen.`
         : `Aangeboden (${versie}). De conceptbeschikking wacht op vaststellen; deze gemeente toetst niet vooraf.`;
+    case 'aanbieding vervallen':
+      return `Aanbieding vervallen (${versie}). Na het aanbieden is een nieuwe versie van het verslag verstrekt. Lees het verslag, controleer het concept en bied het opnieuw aan.`;
     case 'bekendgemaakt':
       return 'De beschikking is vastgesteld en bekendgemaakt aan de inwoner.';
   }
@@ -384,7 +388,10 @@ function Voorbereiden({
     }
     zetBezig(true);
     zetFout(null);
-    const uitkomst = await biedAan(melding, b.concept.versie);
+    const uitkomst = await biedAan(melding, {
+      versie: b.concept.versie,
+      verslagversie: b.vast.verslag?.versie ?? null,
+    });
     if ('gelukt' in uitkomst) {
       onVeranderd(
         uitkomst.gelukt,
@@ -547,7 +554,7 @@ function Voorbereiden({
               <Button type="submit" purpose="secondary" disabled={bezig}>
                 Concept opslaan
               </Button>
-              {(b.stand === null || b.stand === 'concept') && (
+              {(b.stand === null || b.stand === 'concept' || b.stand === 'aanbieding vervallen') && (
                 <Button type="button" purpose="primary" disabled={bezig} onClick={() => void aanbieden()}>
                   {b.toets === 'altijd' ? 'Aanbieden voor de toets' : 'Aanbieden om vast te stellen'}
                 </Button>

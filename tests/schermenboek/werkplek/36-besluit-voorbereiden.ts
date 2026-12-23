@@ -1,5 +1,6 @@
 import type { Page } from 'playwright';
 import {
+  aanbiedingVervallen,
   aanvraagPerPost,
   bekendgemaakt,
   bekendgemaaktNaAfkeur,
@@ -159,6 +160,24 @@ export const scherm: Scherm = {
       adres,
       bff: { [BESCHIKKING]: ok(teruggestuurd) },
       klaar: (pagina) => pagina.getByText(/^Teruggestuurd na de toets/),
+    },
+    {
+      naam: 'aanbieding-vervallen',
+      beschrijving: 'Na het aanbieden kwam er een nieuwe versie van het verslag: opnieuw aanbieden (R-028)',
+      adres,
+      bff: { [BESCHIKKING]: ok(aanbiedingVervallen) },
+      klaar: (pagina) => pagina.getByText(/^Aanbieding vervallen/),
+    },
+    {
+      naam: 'aanbieden-verslag-veranderd',
+      beschrijving: 'Aanbieden terwijl er intussen een nieuwe versie van het verslag is (409)',
+      adres,
+      bff: {
+        [BESCHIKKING]: ok(conceptVolledig),
+        [AANBIEDEN]: { status: 409, lichaam: { reden: 'verslag veranderd' } },
+      },
+      handeling: aanbieden,
+      klaar: (pagina) => pagina.getByRole('alert').getByText(/^Er is een nieuwe versie van het verslag/),
     },
     {
       naam: 'wacht-op-vaststellen',

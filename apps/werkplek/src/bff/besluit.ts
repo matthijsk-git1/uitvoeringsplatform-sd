@@ -59,7 +59,15 @@ const vastSchema = z.object({
   verslag: z.object({ versie: z.number().int(), verstrektOp: z.string() }).nullable(),
 });
 
-const standSchema = z.enum(['concept', 'wacht op toets', 'teruggestuurd', 'wacht op vaststellen', 'bekendgemaakt']);
+const standSchema = z.enum([
+  'concept',
+  'wacht op toets',
+  'teruggestuurd',
+  'wacht op vaststellen',
+  /** Na het aanbieden is een nieuwe versie van het verslag verstrekt: opnieuw aanbieden (R-028). */
+  'aanbieding vervallen',
+  'bekendgemaakt',
+]);
 export type Stand = z.infer<typeof standSchema>;
 
 /** De afgeleide stand van een bericht voor de aanbieder (ADR-0038, optie 2A). */
@@ -190,9 +198,19 @@ export function slaConceptOp(melding: string, invoer: Conceptinvoer): Promise<Ui
   );
 }
 
-/** De versie aanbieden die de consulent zag (`POST /api/meldingen/:id/beschikking/aanbieden`). */
-export function biedAan(melding: string, versie: number): Promise<Uitkomst<Beschikking>> {
-  return uitkomst(post(`${vanMelding(melding)}/beschikking/aanbieden`, { versie }), beschikkingSchema);
+/**
+ * Wat er op het scherm stond: de versie van het concept en die van het verslag (null: er stond geen verslag). Beide gaan
+ * mee met elke handeling; is er intussen een andere versie, dan weigert de API (R-028 tot en met R-030). Het scherm
+ * haalt nooit stil een nieuwere versie op.
+ */
+export interface GezieneVersies {
+  versie: number;
+  verslagversie: number | null;
+}
+
+/** De versies aanbieden die de consulent zag (`POST /api/meldingen/:id/beschikking/aanbieden`). */
+export function biedAan(melding: string, gezien: GezieneVersies): Promise<Uitkomst<Beschikking>> {
+  return uitkomst(post(`${vanMelding(melding)}/beschikking/aanbieden`, gezien), beschikkingSchema);
 }
 
 /** Eén regel van de lijst Besluiten: vaste velden zonder inhoud (`BESLUIT_IN_DE_LIJST_VELDEN` in de API). */
@@ -254,16 +272,16 @@ export async function haalBesluit(aanvraag: string): Promise<Besluit | undefined
   return json(antwoord, besluitSchema);
 }
 
-export function keurGoed(aanvraag: string, versie: number): Promise<Uitkomst<Besluit>> {
-  return uitkomst(post(`${vanAanvraag(aanvraag)}/goedkeuren`, { versie }), besluitSchema);
+export function keurGoed(aanvraag: string, gezien: GezieneVersies): Promise<Uitkomst<Besluit>> {
+  return uitkomst(post(`${vanAanvraag(aanvraag)}/goedkeuren`, gezien), besluitSchema);
 }
 
-export function stuurTerug(aanvraag: string, versie: number, reden: string): Promise<Uitkomst<Besluit>> {
-  return uitkomst(post(`${vanAanvraag(aanvraag)}/terugsturen`, { versie, reden }), besluitSchema);
+export function stuurTerug(aanvraag: string, gezien: GezieneVersies, reden: string): Promise<Uitkomst<Besluit>> {
+  return uitkomst(post(`${vanAanvraag(aanvraag)}/terugsturen`, { ...gezien, reden }), besluitSchema);
 }
 
-export function stelVast(aanvraag: string, versie: number): Promise<Uitkomst<Bekendgemaakt>> {
-  return uitkomst(post(`${vanAanvraag(aanvraag)}/vaststellen`, { versie }), bekendgemaaktSchema);
+export function stelVast(aanvraag: string, gezien: GezieneVersies): Promise<Uitkomst<Bekendgemaakt>> {
+  return uitkomst(post(`${vanAanvraag(aanvraag)}/vaststellen`, gezien), bekendgemaaktSchema);
 }
 
 // Alleen dag en soort voor het zaakverloop. Elke klik is een afzonderlijke raadpleging.

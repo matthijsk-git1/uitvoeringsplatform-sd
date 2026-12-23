@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
 import { gebruikNepBff, ok } from './test/nep-bff';
 import {
+  aanbiedingVervallen,
   aanvraagPerPost,
   bekendgemaakt,
   bekendgemaaktNaAfkeur,
@@ -370,7 +371,7 @@ describe('de conceptbeschikking (R-028)', () => {
     expect((await screen.findByRole('alert')).textContent).toBe(tekst);
   });
 
-  it('aanbieden: de versie die je zag; daarna wacht ze op de toets', async () => {
+  it('aanbieden: de versies van het concept en het verslag die je zag; daarna wacht ze op de toets', async () => {
     bff.routes[BESCHIKKING] = ok(conceptVolledig);
     bff.routes[AANBIEDEN] = ok(wachtOpToets);
     open();
@@ -379,7 +380,7 @@ describe('de conceptbeschikking (R-028)', () => {
     expect((await screen.findByRole('status')).textContent).toContain(
       'De conceptbeschikking is aangeboden voor de toets.',
     );
-    expect(verzoekenNaar(AANBIEDEN)[0]?.body).toEqual({ versie: 2 });
+    expect(verzoekenNaar(AANBIEDEN)[0]?.body).toEqual({ versie: 2, verslagversie: 1 });
     expect(within(await kaart('Stand')).getByText(/De conceptbeschikking wacht op de toets\.$/)).toBeDefined();
     // Aangeboden: geen knop om nog eens aan te bieden; opslaan maakt een nieuwe versie.
     expect(screen.queryByRole('button', { name: 'Aanbieden voor de toets' })).toBeNull();
@@ -425,6 +426,10 @@ describe('de conceptbeschikking (R-028)', () => {
   it.each([
     ['concept veranderd', 'Het concept is intussen veranderd.'],
     ['al aangeboden', 'Deze versie is al aangeboden.'],
+    [
+      'verslag veranderd',
+      'Er is een nieuwe versie van het verslag. Het concept is niet aangeboden. Vernieuw de pagina',
+    ],
   ])('aanbieden geweigerd (409 %s)', async (reden, tekst) => {
     bff.routes[BESCHIKKING] = ok(conceptVolledig);
     bff.routes[AANBIEDEN] = () => ({ status: 409, lichaam: { reden } });
@@ -432,6 +437,31 @@ describe('de conceptbeschikking (R-028)', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Aanbieden voor de toets' }));
 
     expect((await screen.findByRole('alert')).textContent).toContain(tekst);
+  });
+
+  it('aanbieden zonder verslag: dat gaat mee als null (GC-194)', async () => {
+    bff.routes[BESCHIKKING] = ok({ ...conceptVolledig, vast: { ...conceptVolledig.vast, verslag: null } });
+    bff.routes[AANBIEDEN] = ok(wachtOpToets);
+    open();
+    fireEvent.click(await screen.findByRole('button', { name: 'Aanbieden voor de toets' }));
+
+    await screen.findByText(/is aangeboden voor de toets/);
+    expect(verzoekenNaar(AANBIEDEN)[0]?.body).toEqual({ versie: 2, verslagversie: null });
+  });
+
+  it('aanbieding vervallen: waarom, en opnieuw aanbieden zonder iets te wijzigen (GC-192)', async () => {
+    bff.routes[BESCHIKKING] = ok(aanbiedingVervallen);
+    bff.routes[AANBIEDEN] = ok(wachtOpToets);
+    open();
+
+    const uitleg = within(await kaart('Stand')).getByText(/^Aanbieding vervallen \(versie 2/);
+    expect(uitleg.textContent).toContain('een nieuwe versie van het verslag verstrekt');
+    // Het scherm biedt niet uit zichzelf aan.
+    expect(verzoekenNaar(AANBIEDEN)).toHaveLength(0);
+    fireEvent.click(screen.getByRole('button', { name: 'Aanbieden voor de toets' }));
+
+    await screen.findByText(/is aangeboden voor de toets/);
+    expect(verzoekenNaar(AANBIEDEN).map((v) => v.body)).toEqual([{ versie: 2, verslagversie: 2 }]);
   });
 
   it('teruggestuurd: de reden van de toetser, en geen knop Aanbieden tot er een nieuwe versie is', async () => {

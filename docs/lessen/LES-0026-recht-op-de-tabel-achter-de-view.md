@@ -3,7 +3,7 @@
 - Context: jeugd, ketenverzender (R-044; ADR-0044, JG-I11)
 - Categorie: autorisatie
 - Herhaling van: nee
-- Status: voorstel
+- Status: goedgekeurd (Matthijs, 2026-12-23)
 
 ## Wat ging er mis
 

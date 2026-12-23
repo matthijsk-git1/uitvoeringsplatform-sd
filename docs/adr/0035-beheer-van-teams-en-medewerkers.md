@@ -224,3 +224,15 @@ en krijgen hetzelfde doel.
 - Auditregels van vóór deze stap houden het oude doel; de audit groeit alleen. `tekstVoorDoel` (R-024) kent de oude
   teksten nog.
 - Getest in `scripts/ci/test-herstel-schema.sh`, `scripts/ci/test-herstel-audit.sh` en `scripts/cluster/oefen-herstel.sh`.
+
+## Aanvulling (2026-12-23, toegang na een herstel)
+
+- Status: besloten. Akkoord van Matthijs op 2026-12-23 (AUD-005; ADR-0021, aanvulling van dezelfde dag).
+- Het terugzetten zelf slaat de trigger nog steeds over: de geschiedenis staat zoals in de back-up. Daarna beëindigt het herstel elk
+  lidmaatschap dat er vlak vóór het herstel niet meer was. Dat gaat gewoon via de trigger: een rij `verwijderen` in de geschiedenis en
+  een auditregel, met actortype `beheer` en het doel `toegang inrichten`. Wie het lidmaatschap de eerste keer beëindigde en wanneer,
+  staat in de auditregel van toen, die blijft.
+- Een lidmaatschap van na de back-up komt niet vanzelf terug. De uitvoer noemt team, medewerker en rol, zodat de beheerder het
+  opnieuw toevoegt, en elk team dat door het herstel geen teamleider meer heeft. Per getoond team een auditregel `raadplegen`.
+- [F] De regel "een team houdt een teamleider" (R-023) geldt voor de beheerroutes, niet voor het herstel: dat laat liever een team
+  zonder teamleider achter dan een teamleider met toegang die was ingetrokken.

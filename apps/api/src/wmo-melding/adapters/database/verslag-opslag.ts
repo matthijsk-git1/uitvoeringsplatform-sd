@@ -178,13 +178,11 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Verslagopslag
         .insertInto('verslagconcept')
         .values({ verslag, bijgewerkt, bijgewerkt_door: door })
         .onConflict((oc) =>
-          oc
-            .column('verslag')
-            .doUpdateSet((eb) => ({
-              conceptversie: eb('verslagconcept.conceptversie', '+', 1),
-              bijgewerkt,
-              bijgewerkt_door: door,
-            })),
+          oc.column('verslag').doUpdateSet((eb) => ({
+            conceptversie: eb('verslagconcept.conceptversie', '+', 1),
+            bijgewerkt,
+            bijgewerkt_door: door,
+          })),
         )
         .execute();
       await trx

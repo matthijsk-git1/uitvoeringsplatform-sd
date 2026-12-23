@@ -42,7 +42,7 @@ paths:
   verplicht; op macOS alleen gemeten. Met `5000000` duurt het ongeveer een kwartier (LES-0027; in `pnpm controle`, vereist de binaries
   van postgres)
 - `bash scripts/ci/cluster.sh`: de CI-job `cluster`: `cluster:op`, `controleer-afscherming.sh`,
-  `cluster:specificaties`, `controleer-inloglimiet.sh`, `cluster:oefen-herstel` en `cluster:af`; in CI met
+  `cluster:specificaties`, `controleer-inloglimiet.sh`, `cluster:oefen-herstel`, `cluster:oefen-uitval` en `cluster:af`; in CI met
   `scripts/ci/cluster-tools.sh` (kind, flux, cosign, kubectl als release-binary met vaste checksum).
   Op een PR draait de job alleen als `scripts/ci/cluster-nodig.sh` `ja` zegt of met het label
   `cluster`; op main als de PR hem oversloeg (niet na een push met alleen documentatie), en in de wekelijkse schedule en handmatig altijd (ADR-0021; getest in

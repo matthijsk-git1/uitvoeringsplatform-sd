@@ -684,3 +684,18 @@ hand ophogen van postgres, Mailpit en SeaweedFS binnen de wachttijd van Dependab
 - [F] Getoetst met Trivy 0.77.0 op de SBOM van het nieuwe image: met de twee uitzonderingen blijft geen bevinding met
   HIGH of CRITICAL en een fix over. De omgeving en het cluster met dit image toetst de CI.
 - Omkeerbaarheid: hoog. Komt er een image met de nieuwe `sqlite-libs`, dan ophogen en de twee uitzonderingen weghalen.
+
+## Aanvulling (2026-12-23, Keycloak 26.8.4-2)
+
+- [F] De job `images-van-anderen` blokkeert sinds 2026-12-23 op `quay.io/keycloak/keycloak:26.8.4-0`: CVE-2026-149235
+  (HIGH) in `nspr` 4.39.0-7.el9_8 en in `nss`, `nss-softokn`, `nss-softokn-freebl`, `nss-sysinit` en `nss-util`
+  3.124.0-7.el9_8. Red Hat heeft de fix in 4.39.0-8.el9_8 en 3.124.0-8.el9_8.
+- [F] Keycloak gaat naar 26.8.4-2 (quay.io, 2026-12-23), in compose en k8s met dezelfde tag en digest. Het is een ophoging
+  binnen de wachttijd van zeven dagen uit ADR-0009; akkoord van de eigenaar (Matthijs, 2026-12-23, #556).
+- [F] Nagegaan in de pakketlijst van het image, amd64 en arm64: de zes pakketten hebben de versie met de fix, en
+  `sqlite-libs` staat op 3.34.1-13.el9_9. Dat is de versie met de fix voor CVE-2026-154739 en CVE-2026-154740, dus de
+  twee uitzonderingen van 2026-12-22 zijn weg.
+- [F] Niet getoetst in de cloudsessie: een scan van dit image met Trivy, en de omgeving en het cluster met dit image. De
+  jobs `images-van-anderen`, `omgeving`, `omgeving-browser` en `cluster` zijn de toets.
+- Omkeerbaarheid: hoog. Terug zijn de oude tag en digest op drie regels en de twee uitzonderingen; dan blokkeert de scan
+  weer op CVE-2026-149235.

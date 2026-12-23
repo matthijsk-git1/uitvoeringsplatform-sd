@@ -44,6 +44,9 @@ Uitsluitend naar de context `kind-uitvoeringsplatform`. De CI-job `cluster` staa
   `jeugdaanvraag` terug is (een tabel die ze mist, laat de oefening falen; `herstelzaken.sh`), en dat een document met een echt
   object na het herstel terug en op te halen is (herstel zet alleen de database terug, ADR-0030). Met `OEFEN_AUDITREGELS=<aantal>`
   ook met zoveel extra auditregels, die daarna blijven staan; de job `cluster` doet dat met een half miljoen (AUD-006)
+- `pnpm cluster:oefen-uitval`: sluit de database van vlietdorp af, zet haar schema een migratie terug en sluit daarna elke database
+  af, en meet langs nginx, BFF en Service dat heuvelstad blijft werken en de API alleen bij het laatste uit dienst gaat (ADR-0014,
+  aanvulling 2026-12-23). Zet alles terug, ook als een controle faalt. Zet nieuwe wachtwoorden voor fatima en iris
 - `pnpm cluster:vernietig <gemeente> [--voer-uit] [--zaak=<nummer> ...]`: het beheercommando dat vernietigt in het
   cluster (R-036, ADR-0041 optie 6A; `scripts/cluster/vernietig.sh`): een kortlevende pod met het image van de API op
   digest, met alleen het wachtwoord van `vernietiger_<gemeente>` van die gemeente en, alleen met `--voer-uit`, de

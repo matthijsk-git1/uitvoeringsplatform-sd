@@ -711,6 +711,19 @@ describe('niet overnemen, met een uitleg', () => {
     verstuurd = [];
   });
 
+  it('waarschuwt bij vertrek met een uitleg tot de consulent die annuleert', async () => {
+    await open();
+    nietOvernemen();
+    const vraagt = () => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
+    expect(vraagt()).toBe(false);
+    fireEvent.change(uitleg(), { target: { value: 'Synthetische uitleg' } });
+    expect(vraagt()).toBe(true);
+    expect(document.activeElement).toBe(uitleg());
+    expect(uitleg().value).toBe('Synthetische uitleg');
+    fireEvent.click(verzoek().getByRole('button', { name: 'Annuleren' }));
+    expect(vraagt()).toBe(false);
+  });
+
   it('een veld voor de uitleg, met de focus erop; annuleren stuurt niets', async () => {
     neemtNietOver(ok(nietOvergenomen));
     await open();

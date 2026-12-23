@@ -16,6 +16,7 @@ import { AanvraagOpslag } from './adapters/database/aanvraag-opslag.js';
 import { AanvraagRegistreren } from './application/aanvraag-registreren.js';
 import { AanvraagGeweigerd, AlAangevraagd } from './application/aanvraag-vastleggen.js';
 import { AanvraagDoen } from './application/aanvragen.js';
+import { AlsnogInstemmen } from './application/alsnog-instemmen.js';
 
 // Aanvragen en registreren (R-025; ADR-0037) tegen de echte database, met de app-rol: de aanvraag, het bericht met
 // de uiterste beslisdatum en de auditregel in één transactie; een weigering met een auditregel; een andere gemeente
@@ -428,6 +429,63 @@ describe('een aanvraag registreren (R-025)', () => {
     expect(await aanvragenBij(vd, melding)).toEqual([]);
     expect(await auditOp(vd, melding)).toEqual([]);
     expect((await auditOp(hs, melding)).map((a) => a.handeling)).toEqual(['aanvraag registreren geweigerd']);
+  });
+});
+
+describe('later alsnog instemmen (R-025)', () => {
+  const instemmen = () => new AlsnogInstemmen(new PortaalOpslag(databases), new AanvraagOpslag(databases), () => NU);
+  const instemmingenVan = (persoon: string) =>
+    vd.selectFrom('instemming_portaal').select('herkomst').where('persoon', '=', persoon).execute();
+
+  /** Een aanvraag van een verse inwoner die nog niet instemde. */
+  async function aangevraagd() {
+    const bekend = new Set((await vd.selectFrom('persoon').select('bsn').execute()).map((p) => p.bsn));
+    const bsn = vrijeTestnummers().find((nummer) => !bekend.has(nummer));
+    if (bsn === undefined) throw new Error('Geen vrij testnummer meer in deze database');
+    const { melding, kees: cliënt } = await maakMelding({ cliëntMetBsn: bsn });
+    const inwoner = { id: id('u-later'), gemeente: vlietdorp, rollen: ['inwoner'], bsn: parseBsn(bsn) };
+    const { id: aanvraag } = await doen().aanvragen(inwoner, melding, { voorziening: 'begeleiding' });
+    return { melding, cliënt, inwoner, aanvraag };
+  }
+
+  it('twee keer tegelijk geeft één instemming met de herkomst, zonder bericht achteraf; Marieke kan het niet', async () => {
+    const { melding, cliënt, inwoner, aanvraag } = await aangevraagd();
+    const marieke = { ...inwoner, id: id('u-marieke'), bsn: parseBsn(TESTBSN_B) };
+    expect(await fout(instemmen().stemIn(marieke, melding))).toBeInstanceOf(MeldingNietGevonden);
+    expect(await instemmingenVan(cliënt)).toEqual([]);
+
+    const uitkomsten = await Promise.all([1, 2].map(() => fout(instemmen().stemIn(inwoner, melding))));
+
+    expect(uitkomsten.filter((u) => u === undefined)).toHaveLength(1);
+    expect(uitkomsten.find((u) => u !== undefined)).toMatchObject({ reden: 'al ingestemd' });
+    expect(await instemmingenVan(cliënt)).toEqual([{ herkomst: 'later in het portaal' }]);
+    expect(await berichtenBij(melding)).toEqual([]);
+    expect((await auditOp(vd, aanvraag)).map((a) => a.handeling).sort()).toEqual([
+      'aanvragen',
+      'instemmen met het portaal',
+      'instemmen met het portaal geweigerd',
+    ]);
+  });
+
+  it('terwijl de besluitvormer vaststelt: instemmen wacht, ziet het besluit en verandert niets', async () => {
+    const { melding, cliënt, inwoner, aanvraag } = await aangevraagd();
+    const uitkomst = await terwijlDeEersteVasthoudt(
+      async (trx) => {
+        await vergrendel(trx, melding);
+        await sql`insert into conceptbeschikking (aanvraag, volgnummer, motivering, opgeslagen_door, opgeslagen_op)
+          values (${aanvraag}, 1, 'Synthetisch', ${FATIMA.id}, ${NU})`.execute(trx);
+        await sql`insert into aanbieding (aanvraag, volgnummer, verslagversie, aangeboden_door, aangeboden_op)
+          values (${aanvraag}, 1, 1, ${FATIMA.id}, ${NU})`.execute(trx);
+        await sql`insert into beschikking (aanvraag, volgnummer, inhoud, sjabloonversie, toets, kanaal, dagtekening,
+            vastgesteld_op, vastgesteld_door)
+          values (${aanvraag}, 1, '{"synthetisch": true}', '1', 'nooit', 'post', '2027-02-08', ${NU}, 'u-proef')`.execute(
+          trx,
+        );
+      },
+      () => instemmen().stemIn(inwoner, melding),
+    );
+    expect(weigering(uitkomst)).toMatchObject({ reden: 'al vastgesteld' });
+    expect(await instemmingenVan(cliënt)).toEqual([]);
   });
 });
 

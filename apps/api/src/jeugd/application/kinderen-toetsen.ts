@@ -202,7 +202,12 @@ export class KinderenToetsen {
   }
 
   /** De toegang tot één eigen aanvraag, op dit moment (V-J24). De bron wordt buiten een transactie gevraagd. */
-  async voorAanvraag(ouder: Inwoner, id: string, tijdstip: string): Promise<ToegangTotAanvraag> {
+  async voorAanvraag(
+    ouder: Inwoner,
+    id: string,
+    tijdstip: string,
+    handeling: 'raadplegen' | 'instemmen' = 'raadplegen',
+  ): Promise<ToegangTotAanvraag> {
     const { persoon, gevonden, kind } = await this.transacties.binnen(ouder.gemeente, async (opslag) => {
       const aanvraag = await opslag.aanvraag(id);
       const wie = await persoonMetBsn(opslag, ouder.bsn);
@@ -222,7 +227,7 @@ export class KinderenToetsen {
       legVast: async (opslag) => {
         if (getoetst === undefined) return;
         const wie = { ouder: persoon, jeugdige: kind?.persoon };
-        await this.legVast(opslag, getoetst, wie, { aanvraag: id, handeling: 'raadplegen', tijdstip });
+        await this.legVast(opslag, getoetst, wie, { aanvraag: id, handeling, tijdstip });
       },
     };
   }

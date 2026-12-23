@@ -42,11 +42,13 @@ export interface EigenAanvraag {
   readonly voorzieningen: readonly Voorziening[];
   /** Stemde de cliënt in met berichten via het portaal (B-007 art. 2:8)? */
   readonly instemmingPortaal: boolean;
+  /** Kan de cliënt na het aanvragen nog alsnog instemmen? Tot het besluit is vastgesteld (R-025). */
+  readonly kanNogInstemmen: boolean;
 }
 
 /** Vaste velden, ook genest; een test bewaakt dat er niets bij komt (zoals ADR-0024 P6). */
 export const EIGEN_AANVRAAG_VELDEN = {
-  antwoord: ['aanvraag', 'voorzieningen', 'instemmingPortaal'],
+  antwoord: ['aanvraag', 'voorzieningen', 'instemmingPortaal', 'kanNogInstemmen'],
   aanvraag: ['id', 'aanvraagdatum', 'voorziening', 'beslistermijn', 'besluit'],
   besluit: ['dagtekening', 'bekendgemaaktOp', 'kanaal'],
 } as const;
@@ -88,6 +90,7 @@ export class EigenAanvraagInzien {
       async function lees(cliënt: string): Promise<EigenAanvraag> {
         const aanvraag = await opslag.aanvraagBij(melding);
         const vaststelling = aanvraag && (await opslag.vaststelling(aanvraag.id));
+        const instemmingPortaal = await opslag.heeftInstemming(cliënt);
         const termijn =
           aanvraag &&
           binnenDeTabel(
@@ -106,7 +109,8 @@ export class EigenAanvraagInzien {
                   besluit: besluitVoorDeCliënt(vaststelling),
                 },
           voorzieningen: (await opslag.voorzieningen()).map(({ id, naam }) => ({ id, naam })),
-          instemmingPortaal: await opslag.heeftInstemming(cliënt),
+          instemmingPortaal,
+          kanNogInstemmen: aanvraag !== undefined && !instemmingPortaal && vaststelling === undefined,
         };
       }
     });

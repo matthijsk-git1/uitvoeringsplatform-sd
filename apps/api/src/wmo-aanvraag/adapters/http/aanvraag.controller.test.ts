@@ -19,6 +19,7 @@ import { TESTBSN_A, TESTBSN_B } from '../../../testhulp/bsn.testhulp.js';
 import type { PortaalLezer } from '../../../wmo-melding/application/eigen-zaak-inzien.js';
 import { AanvraagRegistreren } from '../../application/aanvraag-registreren.js';
 import { AanvraagDoen } from '../../application/aanvragen.js';
+import { AlsnogInstemmen } from '../../application/alsnog-instemmen.js';
 import { EIGEN_AANVRAAG_VELDEN, EigenAanvraagInzien } from '../../application/eigen-aanvraag.js';
 import { GeheugenAanvraagopslag } from '../../application/geheugen-aanvraagopslag.testhulp.js';
 import { AanvraagController } from './aanvraag.controller.js';
@@ -62,6 +63,7 @@ const nieuwId = () => String((teller += 1));
   providers: [
     { provide: AanvraagDoen, useValue: new AanvraagDoen(portaal, perGemeente, () => NU, nieuwId) },
     { provide: AanvraagRegistreren, useValue: new AanvraagRegistreren(perGemeente, () => NU, nieuwId) },
+    { provide: AlsnogInstemmen, useValue: new AlsnogInstemmen(portaal, perGemeente, () => NU) },
     { provide: EigenAanvraagInzien, useValue: new EigenAanvraagInzien(portaal, perGemeente) },
   ],
 })
@@ -309,6 +311,43 @@ describe('POST /meldingen/:id/aanvraag (R-025, registreren door de consulent)', 
   });
 });
 
+describe('POST /portaal/meldingen/:id/aanvraag/instemming (R-025)', () => {
+  const pad = '/portaal/meldingen/M-1/aanvraag/instemming';
+  beforeEach(async () => {
+    opslag.instemmingen = new Set();
+    await post('/portaal/meldingen/M-1/aanvraag', await inwoner(TESTBSN_A), AANVRAAG);
+    opslag.audit = [];
+  });
+
+  it('de cliënt: 204 zonder inhoud; een tweede keer 409 met de reden', async () => {
+    const antwoord = await post(pad, await inwoner(TESTBSN_A));
+    expect(antwoord.status).toBe(204);
+    expect(await antwoord.text()).toBe('');
+    expect(opslag.instemmingen).toEqual(new Set(['P-1']));
+
+    const nogEens = await post(pad, await inwoner(TESTBSN_A));
+    expect(nogEens.status).toBe(409);
+    expect(await nogEens.json()).toMatchObject({ reden: 'al ingestemd' });
+  });
+
+  it('wie namens de cliënt meldde en een andere gemeente: 404 met een auditregel', async () => {
+    expect((await post(pad, await inwoner(TESTBSN_B))).status).toBe(404);
+    expect((await post(pad, await inwoner(TESTBSN_A, 'heuvelstad'))).status).toBe(404);
+    expect(handelingen()).toEqual([
+      'vlietdorp: instemmen met het portaal geweigerd M-1',
+      'heuvelstad: instemmen met het portaal geweigerd M-1',
+    ]);
+    expect(opslag.instemmingen).toEqual(new Set());
+  });
+
+  it('een consulent: 403; zonder token: 401; een ongeldig ID: 400; alle zonder auditregel', async () => {
+    expect((await post(pad, await medewerker('u-fatima', ['consulent']))).status).toBe(403);
+    expect((await post(pad, undefined)).status).toBe(401);
+    expect((await post('/portaal/meldingen/M%201/aanvraag/instemming', await inwoner(TESTBSN_A))).status).toBe(400);
+    expect(handelingen()).toEqual([]);
+  });
+});
+
 describe('GET /portaal/meldingen/:id/aanvraag (R-025, R-030)', () => {
   const pad = '/portaal/meldingen/M-1/aanvraag';
   const get = async (p: string, token: string | undefined) =>
@@ -327,6 +366,7 @@ describe('GET /portaal/meldingen/:id/aanvraag (R-025, R-030)', () => {
         { id: 'hulp-bij-het-huishouden', naam: 'hulp bij het huishouden' },
       ],
       instemmingPortaal: true,
+      kanNogInstemmen: false,
     });
     expect(Object.keys(lichaam).sort()).toEqual([...EIGEN_AANVRAAG_VELDEN.antwoord].sort());
     expect(

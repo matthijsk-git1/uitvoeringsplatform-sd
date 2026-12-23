@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import { MeldingBezet } from '../../bezet/melding-bezet.js';
 import { GeheugenInhoudsopslag } from '../../documentinhoud/application/geheugen-inhoudsopslag.testhulp.js';
 import { parseGemeente } from '../../gemeente/gemeente.js';
 import { GesimuleerdeBrp, SYNTHETISCHE_BRP } from '../../personen/adapters/gesimuleerde-brp.js';
@@ -16,6 +17,7 @@ import { GeheugenJeugdopslag } from './geheugen-jeugdopslag.testhulp.js';
 import type { Jeugddocument } from './jeugddocument.js';
 import { JeugddocumentenVoorDeOuder } from './jeugddocumenten-ouder.js';
 import { JEUGDBERICHT_IN_DE_LIJST_VELDEN, Jeugdberichten } from './jeugdberichten.js';
+import { JeugdInstemmen } from './jeugd-instemmen.js';
 import { JeugdaanvraagGeweigerd, JeugdhulpAanvragen } from './jeugdhulp-aanvragen.js';
 import { KinderenToetsen, NietBeschikbaar } from './kinderen-toetsen.js';
 import { KIND_VELDEN, KinderenTonen } from './kinderen-tonen.js';
@@ -47,6 +49,7 @@ let toets: KinderenToetsen;
 let kinderen: KinderenTonen;
 let aanvragen: JeugdhulpAanvragen;
 let eigen: EigenJeugdaanvragen;
+let instemmen: JeugdInstemmen;
 let inhoud: GeheugenInhoudsopslag;
 let documenten: JeugddocumentenVoorDeOuder;
 let berichten: Jeugdberichten;
@@ -96,6 +99,7 @@ beforeEach(() => {
   kinderen = new KinderenTonen(toets, opslag, sleutels, () => nu);
   aanvragen = new JeugdhulpAanvragen(toets, opslag, sleutels, brp, () => nu, nieuwId);
   eigen = new EigenJeugdaanvragen(toets, opslag, () => nu);
+  instemmen = new JeugdInstemmen(toets, opslag, () => nu);
   inhoud = new GeheugenInhoudsopslag();
   documenten = new JeugddocumentenVoorDeOuder(toets, opslag, inhoud, () => nu);
   berichten = new Jeugdberichten(toets, opslag, () => nu);
@@ -712,5 +716,106 @@ describe('wat nergens terechtkomt', () => {
     for (const geheim of ['MERKWOORD', KYONA.bsn, KAROLIEN.bsn, KAREL.bsn, 'Kyona', 'Kozijn', 'Kornelissen']) {
       expect(alles).not.toContain(geheim);
     }
+  });
+});
+
+describe('later alsnog instemmen met berichten via het portaal (R-037; AUD-004)', () => {
+  const zonderInstemming = async () => {
+    const wie = await aangevraagd();
+    opslag.aanvragen = opslag.aanvragen.map((a) => ({ ...a, instemmingPortaalOp: null }));
+    opslag.berichten = [];
+    nu = '2027-02-10T09:00:00.000Z';
+    return wie;
+  };
+  const geweigerd = (id: string) => ({
+    handeling: 'instemmen met het portaal geweigerd',
+    objecttype: 'jeugdaanvraag',
+    objectId: id,
+    doel: 'jeugdhulp aanvragen',
+  });
+
+  it('GC-202: de ouder die aanvroeg stemt tot het vaststellen alsnog in, na een verse toets van het gezag', async () => {
+    const { id, ouder, jeugdige } = await zonderInstemming();
+    expect(await eigen.inzien(KAROLIEN, id)).toMatchObject({ instemmingPortaal: false, kanNogInstemmen: true });
+    opslag.audit = [];
+    opslag.vaststellingen = [];
+
+    // 4. Zonder gezag, met een stille bron, vanaf twaalf jaar en voor de andere ouder bestaat de aanvraag niet.
+    const dicht = async (wie: Inwoner, uitkomst: string) => {
+      await expect(instemmen.stemIn(wie, id)).rejects.toEqual(new NietBeschikbaar());
+      expect(regels()).toMatchObject([geweigerd(id)]);
+      expect(opslag.vaststellingen.map((v) => v.uitkomst)).toEqual(uitkomst === '' ? [] : [uitkomst]);
+      expect(opslag.instemmingen).toEqual([]);
+      opslag.audit = [];
+      opslag.vaststellingen = [];
+    };
+    zeg('eenhoofdig ouderlijk gezag', 'karel');
+    await dicht(KAROLIEN, 'niet bevoegd');
+    await dicht(KAREL, '');
+    zeg('niet bereikbaar');
+    await dicht(KAROLIEN, 'bron niet bereikbaar');
+    aanwijzing = undefined;
+    nu = '2031-04-01T09:00:00.000Z';
+    await dicht(KAROLIEN, 'niet ondersteund');
+
+    // 1. Op 2027-02-10 stemt Karolien in.
+    nu = '2027-02-10T09:00:00.000Z';
+    await instemmen.stemIn(KAROLIEN, id);
+    expect(opslag.instemmingen).toEqual([{ aanvraag: id, ouder, tijdstip: '2027-02-10T09:00:00.000Z' }]);
+    expect(opslag.vaststellingen).toMatchObject([{ aanvraag: id, handeling: 'instemmen', uitkomst: 'bevoegd' }]);
+    expect(regels()).toEqual([
+      {
+        actor: ouder,
+        actortype: 'persoon',
+        handeling: 'instemmen met het portaal',
+        objecttype: 'jeugdaanvraag',
+        objectId: id,
+        doel: 'jeugdhulp aanvragen',
+        namens: jeugdige,
+      },
+    ]);
+    expect(opslag.berichten).toEqual([]);
+    expect(await eigen.inzien(KAROLIEN, id)).toMatchObject({ instemmingPortaal: true, kanNogInstemmen: false });
+    opslag.audit = [];
+
+    // 2. Een tweede keer verandert er niets.
+    await expect(instemmen.stemIn(KAROLIEN, id)).rejects.toMatchObject({ reden: 'al ingestemd' });
+    expect(regels()).toMatchObject([{ ...geweigerd(id), handeling: 'instemmen met het portaal geweigerd' }]);
+    expect(opslag.instemmingen).toHaveLength(1);
+
+    // 3. Staat het besluit vast, dan gaat het per post.
+    opslag.instemmingen = [];
+    opslag.vastgesteld.add(id);
+    expect(await eigen.inzien(KAROLIEN, id)).toMatchObject({ instemmingPortaal: false, kanNogInstemmen: false });
+    opslag.audit = [];
+    await expect(instemmen.stemIn(KAROLIEN, id)).rejects.toMatchObject({ reden: 'al vastgesteld' });
+    expect(regels()).toMatchObject([geweigerd(id)]);
+    expect(opslag.instemmingen).toEqual([]);
+  });
+
+  it('een blokkade, een andere gemeente en een onbekend nummer: hetzelfde antwoord', async () => {
+    const { id, ouder, jeugdige } = await zonderInstemming();
+    await expect(instemmen.stemIn(KAROLIEN, 'JA-onbekend')).rejects.toEqual(new NietBeschikbaar());
+    await expect(instemmen.stemIn(inwoner('karolien', HEUVELSTAD), 'JA-onbekend')).rejects.toEqual(
+      new NietBeschikbaar(),
+    );
+    opslag.blokkades = [[ouder, jeugdige]];
+    await expect(instemmen.stemIn(KAROLIEN, id)).rejects.toEqual(new NietBeschikbaar());
+    expect(regels().map((r) => r.handeling)).toEqual(Array(3).fill('instemmen met het portaal geweigerd'));
+    expect(opslag.instemmingen).toEqual([]);
+  });
+
+  it('zonder de rol inwoner niet, en dan is er ook niets getoetst', async () => {
+    const { id } = await zonderInstemming();
+    await expect(instemmen.stemIn({ ...KAROLIEN, rollen: ['jeugdconsulent'] }, id)).rejects.toBeInstanceOf(GeenInwoner);
+    expect(opslag.vaststellingen).toEqual([]);
+  });
+
+  it('de aanvraag is even bezet: een eigen auditregel, en niets veranderd', async () => {
+    const { id } = await zonderInstemming();
+    opslag.bezet.add(id);
+    await expect(instemmen.stemIn(KAROLIEN, id)).rejects.toBeInstanceOf(MeldingBezet);
+    expect(regels()).toMatchObject([{ handeling: 'instemmen met het portaal bezet', objectId: id }]);
+    expect(opslag.instemmingen).toEqual([]);
   });
 });

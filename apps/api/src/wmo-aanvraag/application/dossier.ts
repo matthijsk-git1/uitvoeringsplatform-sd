@@ -54,7 +54,9 @@ export class StandVeranderd extends Error {
       | 'niet in deze stand'
       | 'al vastgesteld'
       | 'nog niet vastgesteld'
-      | 'al bekendgemaakt',
+      | 'al bekendgemaakt'
+      /** Alsnog instemmen met berichten via het portaal: de cliënt deed dat al (R-025). */
+      | 'al ingestemd',
   ) {
     super(reden);
     this.name = 'StandVeranderd';

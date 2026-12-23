@@ -31,13 +31,14 @@ import { BesluitVoorbereiden } from './application/besluit-voorbereiden.js';
 import { DossierNietTeSluiten, DossierSluiten } from './application/dossier-sluiten.js';
 import { JeugdstandPastNiet } from './application/eigen-aanvraag.js';
 import { gezin } from './application/geheugen-toewijzing.testhulp.js';
+import { JeugdInstemmen } from './application/jeugd-instemmen.js';
 import { Jeugdbesluiten } from './application/jeugdbesluiten.js';
 import type { Jeugdmedewerker } from './application/jeugdmedewerker.js';
 import { Jeugdverzender } from './application/jeugdverzender.js';
 import { JeugdwerkVerdelen } from './application/jeugdwerk-verdelen.js';
 import { JeugdzakenBehandelen } from './application/jeugdzaken-behandelen.js';
 import { ToewijzingOpnieuwVersturen } from './application/toewijzing-volgen.js';
-import type { KinderenToetsen } from './application/kinderen-toetsen.js';
+import { KinderenToetsen } from './application/kinderen-toetsen.js';
 import { Toewijzingsberichten } from './application/toewijzingsberichten.js';
 import { WoonplaatsVastleggen } from './application/woonplaats-vastleggen.js';
 
@@ -415,6 +416,47 @@ describe('van besluit tot antwoord van de aanbieder op een echte database', () =
       `${JASMIJN.id}: verzending vastleggen (${DOEL})`,
       `${JASMIJN.id}: verzending vastleggen geweigerd (${DOEL})`,
     ]);
+  });
+
+  it('later alsnog instemmen: tegelijk met het vaststellen bepaalt één van beide de weg; twee keer geeft er één (R-037)', async () => {
+    await sql`update jeugdaanvraag set instemming_portaal_op = null where id = ${aanvraag}`.execute(beheer);
+    const ouder = { id: `u-ouder-${run}`, gemeente: VLIETDORP, rollen: ['inwoner'], bsn: parseBsn(bsnOuder) };
+    const opslag = new JeugdOpslag(databases);
+    const toets = new KinderenToetsen(bron, { bevraag: async () => undefined }, opslag, randomUUID);
+    const instemmen = new JeugdInstemmen(toets, opslag, klok);
+    const rijen = () => beheer.selectFrom('jeugdinstemming').selectAll().where('aanvraag', '=', aanvraag).execute();
+    expect(await zaken.inzien(JASMIJN, aanvraag)).toMatchObject({ instemmingPortaal: false });
+
+    const twee = await Promise.allSettled([instemmen.stemIn(ouder, aanvraag), instemmen.stemIn(ouder, aanvraag)]);
+    expect(twee.map((u) => u.status).sort()).toEqual(['fulfilled', 'rejected']);
+    expect(twee.find((u) => u.status === 'rejected')?.reason).toEqual(new JeugdstandPastNiet('al ingestemd'));
+    expect(await rijen()).toEqual([{ aanvraag, ouder: `ouder-${run}`, tijdstip: new Date(nu) }]);
+    expect(await zaken.inzien(JASMIJN, aanvraag)).toMatchObject({ instemmingPortaal: true });
+
+    // Instemmen wacht op de lock van het werk van de gemeente aan deze aanvraag.
+    await beheer.deleteFrom('jeugdinstemming').where('aanvraag', '=', aanvraag).execute();
+    let klaar = false;
+    const wachtend = await beheer.transaction().execute(async (trx) => {
+      await sql`select pg_advisory_xact_lock(hashtextextended(${`jeugdaanvraag:${aanvraag}`}, 0))`.execute(trx);
+      const bezig = instemmen.stemIn(ouder, aanvraag).then(() => (klaar = true));
+      await new Promise((verder) => setTimeout(verder, 300));
+      expect(klaar).toBe(false);
+      return { bezig };
+    });
+    await wachtend.bezig;
+    expect(await rijen()).toHaveLength(1);
+
+    await beheer.deleteFrom('jeugdinstemming').where('aanvraag', '=', aanvraag).execute();
+    const [vastgesteld, ingestemd] = await Promise.allSettled([maakBekend(), instemmen.stemIn(ouder, aanvraag)]);
+    expect(vastgesteld.status).toBe('fulfilled');
+    const { kanaal } = await beheer
+      .selectFrom('jeugdbesluit')
+      .select('kanaal')
+      .where('aanvraag', '=', aanvraag)
+      .executeTakeFirstOrThrow();
+    expect({ kanaal, rijen: (await rijen()).length }).toEqual(
+      ingestemd.status === 'fulfilled' ? { kanaal: 'portaal', rijen: 1 } : { kanaal: 'post', rijen: 0 },
+    );
   });
 
   it('twee verzendrondes tegelijk: het bericht gaat één keer weg, met één toets en één poging', async () => {

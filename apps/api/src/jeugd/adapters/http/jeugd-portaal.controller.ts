@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   Body,
+  ConflictException,
   Controller,
   ForbiddenException,
   Get,
@@ -24,6 +25,8 @@ import {
   type EigenJeugdaanvraagDetail,
   EigenJeugdaanvragen,
 } from '../../application/eigen-jeugdaanvragen.js';
+import { JeugdstandPastNiet } from '../../application/eigen-aanvraag.js';
+import { JeugdInstemmen } from '../../application/jeugd-instemmen.js';
 import {
   type JeugdhulpAangevraagd,
   JeugdaanvraagGeweigerd,
@@ -54,6 +57,12 @@ function leesId(waarde: unknown): string {
 function alsHttpFout(fout: unknown): unknown {
   if (fout instanceof GeenInwoner) return new ForbiddenException();
   if (fout instanceof NietBeschikbaar) return new NotFoundException();
+  if (fout instanceof JeugdstandPastNiet) {
+    return new ConflictException({
+      ...(new ConflictException(fout.message).getResponse() as object),
+      reden: fout.reden,
+    });
+  }
   if (fout instanceof JeugdaanvraagGeweigerd) {
     return new UnprocessableEntityException({
       ...(new UnprocessableEntityException(fout.message).getResponse() as object),
@@ -73,6 +82,7 @@ export class JeugdPortaalController {
     @Inject(KinderenTonen) private readonly kinderen: KinderenTonen,
     @Inject(JeugdhulpAanvragen) private readonly aanvragen: JeugdhulpAanvragen,
     @Inject(EigenJeugdaanvragen) private readonly eigen: EigenJeugdaanvragen,
+    @Inject(JeugdInstemmen) private readonly instemmen: JeugdInstemmen,
     @Inject(JeugddocumentenVoorDeOuder) private readonly documenten: JeugddocumentenVoorDeOuder,
   ) {}
 
@@ -108,6 +118,15 @@ export class JeugdPortaalController {
   eigenAanvraag(@HuidigeGebruiker() gebruiker: Gebruiker, @Param('id') id: unknown): Promise<EigenJeugdaanvraagDetail> {
     const aanvraag = leesId(id);
     return this.#metHttpFout(() => this.eigen.inzien(alsInwoner(gebruiker), aanvraag));
+  }
+
+  /** Later alsnog instemmen met berichten via het portaal. 204; 404 als het niet mag; 409 met de reden als het besluit vaststaat of de ouder al instemde. */
+  @Post('aanvragen/:id/instemming')
+  @HttpCode(204)
+  @Rollen('inwoner')
+  stemIn(@HuidigeGebruiker() gebruiker: Gebruiker, @Param('id') id: unknown): Promise<void> {
+    const aanvraag = leesId(id);
+    return this.#metHttpFout(() => this.instemmen.stemIn(alsInwoner(gebruiker), aanvraag));
   }
 
   /** Alleen wat de gemeente vrijgaf (R-042). */

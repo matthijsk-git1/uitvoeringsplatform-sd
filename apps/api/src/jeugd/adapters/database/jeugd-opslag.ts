@@ -1,4 +1,4 @@
-import type { Transaction } from 'kysely';
+import { sql, type Transaction } from 'kysely';
 import { auditrij } from '../../../audit/audittrail.js';
 import { vertaalLockTimeout } from '../../../bezet/lock-timeout.js';
 import type { Schema } from '../../../database/schema.js';
@@ -55,17 +55,24 @@ export const aanvragenVanJeugd = (trx: Transaction<Schema>) =>
     .selectFrom('jeugdaanvraag as a')
     .innerJoin('jeugdbetrokkenheid as j', (join) => join.onRef('j.aanvraag', '=', 'a.id').on('j.rol', '=', 'jeugdige'))
     .innerJoin('jeugdbetrokkenheid as o', (join) => join.onRef('o.aanvraag', '=', 'a.id').on('o.rol', '=', 'aanvrager'))
-    .select([
+    .leftJoin('jeugdinstemming as i', 'i.aanvraag', 'a.id')
+    .select((eb) => [
       'a.id',
       'a.team',
       'a.ontvangen_op',
       'a.datum_van_ontvangst',
       'a.voorziening',
       'a.hulpvraag',
-      'a.instemming_portaal_op',
+      // Bij het aanvragen gegeven, of later alsnog (R-037).
+      eb.fn.coalesce('a.instemming_portaal_op', 'i.tijdstip').as('instemming_portaal_op'),
       'j.persoon as jeugdige',
       'o.persoon as aanvrager',
     ]);
+
+/** De lock van elke schrijvende handeling op een aanvraag. De app-rol wijzigt hier niets, dus geen rij-lock. */
+export async function vergrendelJeugdaanvraag(trx: Transaction<Schema>, aanvraag: string): Promise<void> {
+  await sql`select pg_advisory_xact_lock(hashtextextended(${`jeugdaanvraag:${aanvraag}`}, 0))`.execute(trx);
+}
 
 /** De laatste vastlegging over een blokkade; opgeheven telt als geen blokkade. */
 export const blokkadeVan = (trx: Transaction<Schema>, ouder: string, jeugdige: string) =>
@@ -236,6 +243,13 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdopslag {
         .where('b.aanvraag', '=', aanvraag)
         .executeTakeFirst();
       return rij && { dagtekening: rij.dagtekening, verzondenOp: rij.verzonden_op };
+    },
+    vergrendelAanvraag: (aanvraag) => vergrendelJeugdaanvraag(trx, aanvraag),
+    isVastgesteld: async (aanvraag) =>
+      (await trx.selectFrom('jeugdbesluit').select('aanvraag').where('aanvraag', '=', aanvraag).executeTakeFirst()) !==
+      undefined,
+    voegInstemmingToe: async (instemming) => {
+      await trx.insertInto('jeugdinstemming').values(instemming).execute();
     },
     voegBerichtToe: (b) => voegBerichtToe(trx, b),
     schrijfAudit: async (regel) => {

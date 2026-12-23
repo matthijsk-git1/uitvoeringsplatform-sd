@@ -1,4 +1,5 @@
 import type { AuditRegel } from '../../audit/audittrail.js';
+import { MeldingBezet } from '../../bezet/melding-bezet.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
 import { BsnBestaatAl, type Herkomstsoort, type NieuwePersoon } from '../../personen/application/personenopslag.js';
 import type { Jeugdbericht } from './jeugdbericht.js';
@@ -9,6 +10,7 @@ import type {
   Jeugdaanvraag,
   Jeugdopslag,
   Jeugdtransacties,
+  LatereInstemming,
   NieuweJeugdaanvraag,
   NieuweJeugdbetrokkenheid,
 } from './jeugdopslag.js';
@@ -26,6 +28,11 @@ export class GeheugenJeugdopslag implements Jeugdtransacties {
   berichten: Jeugdbericht[] = [];
   /** De besluiten die per post zijn verstuurd, per aanvraag. */
   verzondenBesluiten = new Map<string, BesluitPerPostVerzonden>();
+  /** De aanvragen waarvan het besluit vaststaat. */
+  vastgesteld = new Set<string>();
+  instemmingen: LatereInstemming[] = [];
+  /** Aanvragen waarvan de lock bezet blijft: `vergrendelAanvraag` geeft dan `MeldingBezet`. */
+  bezet = new Set<string>();
   audit: { gemeente: GemeenteId; regel: AuditRegel }[] = [];
   team: string | undefined = 'team-jeugd';
   /** Een ander maakt deze persoon aan terwijl de eerste poging loopt (RG2). */
@@ -41,6 +48,7 @@ export class GeheugenJeugdopslag implements Jeugdtransacties {
       betrokkenheden: [...this.betrokkenheden],
       vaststellingen: [...this.vaststellingen],
       berichten: [...this.berichten],
+      instemmingen: [...this.instemmingen],
       audit: [...this.audit],
     };
     this.inTransactie = true;
@@ -63,6 +71,8 @@ export class GeheugenJeugdopslag implements Jeugdtransacties {
       this.betrokkenheden.find((b) => b.aanvraag === aanvraag && b.rol === welke)?.persoon ?? '';
     const heel = (a: NieuweJeugdaanvraag): Jeugdaanvraag => ({
       ...a,
+      instemmingPortaalOp:
+        a.instemmingPortaalOp ?? this.instemmingen.find((i) => i.aanvraag === a.id)?.tijdstip ?? null,
       jeugdige: rol(a.id, 'jeugdige'),
       aanvrager: rol(a.id, 'aanvrager'),
     });
@@ -98,6 +108,11 @@ export class GeheugenJeugdopslag implements Jeugdtransacties {
       berichtenVan: async (persoon) => this.berichten.filter((b) => b.persoon === persoon).reverse(),
       bericht: async (id) => this.berichten.find((b) => b.id === id),
       besluitPerPost: async (aanvraag) => this.verzondenBesluiten.get(aanvraag),
+      vergrendelAanvraag: async (aanvraag) => {
+        if (this.bezet.has(aanvraag)) throw new MeldingBezet();
+      },
+      isVastgesteld: async (aanvraag) => this.vastgesteld.has(aanvraag),
+      voegInstemmingToe: async (instemming) => void this.instemmingen.push(instemming),
       voegBerichtToe: async (bericht) => void this.berichten.push(bericht),
       schrijfAudit: async (regel) => void this.audit.push({ gemeente, regel }),
     };

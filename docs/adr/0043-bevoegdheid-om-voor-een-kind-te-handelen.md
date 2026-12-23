@@ -137,6 +137,28 @@ aanvragen vraagt de API de gezagsbron opnieuw en zoekt het kind waarvan de sleut
   ze past alleen op de API.
 - Grens [P]: verandert het gezag, dan merkt het systeem dat pas bij de volgende handeling. Het krijgt geen bericht uit de BRP.
 
+## Uitgewerkt na issue 545 (2026-12-23)
+
+- [F] De verzender van Jeugd schreef bij een bericht dat niet weg mocht alleen een auditregel als er een nieuwe taak kwam. Nagespeeld over
+  een etmaal: 24 bevragingen zonder gezag en 288 bij een bron die zwijgt, met elk één auditregel.
+- Besluit (Matthijs, 2026-12-23): elke toets een auditregel, zoals dit ADR al zei. De rij in `jeugdbevoegdheid` is daarvoor niet genoeg: het
+  herstel bewaart alleen de auditregels van na de back-up, die rijen niet.
+- [F] De regel heet `verstrekken aan aanbieder tegengehouden`, op het bericht, zonder `namens`: de verzender handelt voor niemand. Mag het
+  bericht weg, dan is de auditregel van de poging genoeg.
+- [F] De wachttijden bleven gelijk: een uur zonder gezag, vijf minuten als de bron zwijgt. Dat is hoogstens 24 of 288 regels per bericht
+  per etmaal.
+
+## Aanvulling: een blokkade na een herstel (2026-12-23)
+
+- Status: besloten. Akkoord van Matthijs op 2026-12-23 (AUD-005; ADR-0021, aanvulling van dezelfde dag).
+- [F] Zonder deze aanvulling verdween een blokkade van na de back-up bij een herstel, terwijl de bron nog achterliep: de ouder zag de
+  aanvraag weer en was bevoegd bij het vaststellen. Een opgeheven blokkade stond er weer.
+- Besluit: het herstel zet elke vastlegging in `jeugdblokkade` van na de back-up terug, met dezelfde reden, medewerker en datum. Het
+  hoogste nummer geldt, zoals altijd; een opheffing blijft dus ook staan. Per rij een auditregel.
+- De blokkade hoort bij de ouder en het kind. Kent de back-up de aanvraag niet waar ze is vastgelegd, dan hangt het herstel haar aan de
+  laatste andere aanvraag van dezelfde ouder voor hetzelfde kind. Is die er niet, dan weigert het herstel, tot de beheerder bevestigt
+  dat ze vervalt. Doet de ouder daarna opnieuw een aanvraag, dan beslist de bron.
+
 ## Open punten
 
 - [Q] Mag een gemeente het gezag bevragen voordat er een aanvraag is? Privacy officer (vraag 2 in het plan).

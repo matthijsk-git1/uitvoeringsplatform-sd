@@ -3,7 +3,7 @@
 # rooktest), de afscherming controleren (TLS naar postgres, NetworkPolicies, Pod Security,
 # cosign), de specificaties via de browser en axe tegen het cluster, de inloglimiet achter nginx
 # (dreigingsmodel D1), herstel van één gemeente
-# oefenen en alles weer weggooien. Een groene build bewijst zo ook dat het cluster opkomt
+# oefenen, de uitval van één gemeente oefenen (ADR-0014) en alles weer weggooien. Een groene build bewijst zo ook dat het cluster opkomt
 # (LES-0003). Vereist wat scripts/cluster/op.sh en scripts/cluster/specificaties.sh vereisen.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
@@ -43,4 +43,8 @@ echo
 # Na de specificaties: deze controle gebruikt de inloglimiet van die minuut op.
 bash scripts/cluster/controleer-inloglimiet.sh
 echo
-bash scripts/cluster/oefen-herstel.sh vlietdorp
+# Met een half miljoen auditregels: past het herstel in de echte herstelpod (AUD-006)?
+OEFEN_AUDITREGELS=500000 bash scripts/cluster/oefen-herstel.sh vlietdorp
+echo
+# Eén gemeente valt uit, langs nginx, BFF en Service (AUD-007). Als laatste: hij sluit databases af.
+bash scripts/cluster/oefen-uitval.sh

@@ -35,13 +35,17 @@ class Proefdomein implements Verzenddomein<Proefopslag>, Verzendtransacties<Proe
   readonly taken: string[] = [];
   readonly audit: AuditRegel[] = [];
   readonly aangeboden: string[] = [];
+  /** Hoe vaak de inhoud, met de persoonsgegevens, uit de wachtrij is gelezen. */
+  inhoudGelezen = 0;
+  /** Undefined: de opslag geeft de inhoud niet meer. */
+  inhoud: string | undefined = '<Bericht/>';
   readonly bericht: BerichtInWachtrij;
   antwoord: 'aangenomen' | 'transportfout' = 'aangenomen';
   retour: string | undefined;
   wachtrijStuk = false;
 
   constructor(readonly objecttype: string) {
-    this.bericht = { id: `${objecttype}-1`, identificatie: '41', dagtekening: '2027-02-15', inhoud: '<Bericht/>' };
+    this.bericht = { id: `${objecttype}-1`, identificatie: '41', dagtekening: '2027-02-15' };
   }
 
   readonly keten: Keten = {
@@ -69,6 +73,10 @@ class Proefdomein implements Verzenddomein<Proefopslag>, Verzendtransacties<Proe
     return werk({
       taken: this.taken,
       bericht: async () => this.bericht,
+      inhoud: async () => {
+        this.inhoudGelezen += 1;
+        return this.inhoud;
+      },
       pogingen: async () => [...this.pogingen],
       heeftRetourbericht: async () => this.retouren.length > 0,
       voegPogingToe: async ({ uitkomst, tijdstip }) => {
@@ -161,11 +169,34 @@ describe('het verzendproces met wat een domein levert (ADR-0044, optie 1A)', () 
     expect(domein.pogingen).toEqual([]);
     expect(domein.audit).toEqual([]);
     expect(domein.taken).toEqual(['proefbericht-1: gezagsdrager veranderd']);
+    expect(domein.inhoudGelezen).toBe(0);
 
     // Mag het later wel, dan gaat hetzelfde bericht alsnog weg.
     domein.mag = true;
     expect(await proces.ronde(vlietdorp, NA_DE_TERMIJN)).toMatchObject({ aangenomen: 1, tegengehouden: 0 });
     expect(domein.aangeboden).toEqual(['proefbericht-1']);
+  });
+
+  it('leest de inhoud alleen om het bericht aan te bieden, niet voor het retourbericht (#545, punt 2)', async () => {
+    const domein = new Proefdomein('proefbericht');
+    const proces = new Verzendproces(domein);
+    await proces.ronde(vlietdorp, MAANDAG);
+    expect(domein.inhoudGelezen).toBe(1);
+    domein.inhoud = undefined;
+    domein.retour = JSON.stringify(RETOUR);
+
+    expect(await proces.ronde(vlietdorp, MAANDAG)).toMatchObject({ aangenomen: 0, afgekeurd: 1 });
+    expect(domein.inhoudGelezen).toBe(1);
+  });
+
+  it('een te versturen bericht zonder inhoud is een fout: geen poging en geen verstrekking in de audit', async () => {
+    const domein = new Proefdomein('proefbericht');
+    domein.inhoud = undefined;
+
+    await expect(new Verzendproces(domein).ronde(vlietdorp, MAANDAG)).rejects.toThrow(/zonder inhoud/);
+    expect(domein.aangeboden).toEqual([]);
+    expect(domein.pogingen).toEqual([]);
+    expect(domein.audit).toEqual([]);
   });
 
   it('toetst vlak voor elke poging opnieuw, ook na een transportfout', async () => {

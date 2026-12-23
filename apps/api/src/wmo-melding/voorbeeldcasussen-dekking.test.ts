@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
 // nog een voorstel is (herstelplan 3.4 en 3.5). Dit bestand leest alleen.
 //
 // De golden cases van elke context tellen mee, en de GC-nummers lopen door over de contexten heen
-// (docs/ontwerp/plan-stap-8-en-9.md). De map van wmo-aanvraag of archief bestaat pas als de eerste concept-case
+// (docs/ontwerp/plan-stap-8-en-9.md). De map van wmo-aanvraag, archief of jeugd bestaat pas als de eerste concept-case
 // daar is goedgekeurd; tot dan valt ze hier weg. De tests worden in heel apps/api/src gezocht, zodat
 // een test in de module van de andere context ook telt.
 //
@@ -18,9 +18,16 @@ import { describe, expect, it } from 'vitest';
 // `geval "GC-NNN: ...`; daar geldt dezelfde eis, tot het volgende geval of de volgende echo. Een test in apps/api/src
 // gaat voor.
 const contexten = new URL('../../../../docs/context/', import.meta.url);
-const MAPPEN = ['wmo-melding/golden-cases/', 'wmo-aanvraag/golden-cases/', 'archief/golden-cases/'];
+const MAPPEN = [
+  'wmo-melding/golden-cases/',
+  'wmo-aanvraag/golden-cases/',
+  'archief/golden-cases/',
+  'jeugd/golden-cases/',
+];
 const hier = new URL('../', import.meta.url);
-const SHELLTESTS = ['scripts/ci/test-herstel-schema.sh'].map((pad) => new URL(`../../../../${pad}`, import.meta.url));
+const SHELLTESTS = ['scripts/ci/test-herstel-schema.sh', 'scripts/ci/test-herstel-toegang.sh'].map(
+  (pad) => new URL(`../../../../${pad}`, import.meta.url),
+);
 
 const casussen = MAPPEN.map((pad) => new URL(pad, contexten))
   .filter((map) => existsSync(map))

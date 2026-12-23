@@ -16,6 +16,13 @@
 # nooit een adres of BSN; per getoonde persoon een auditregel 'raadplegen' (besluit B8, LES-0009). Elk van hen krijgt in dezelfde transactie een bericht in het portaal en een markering:
 # de kennisgever mailt niet tot de persoon de voorkeur opnieuw instelt (dreigingsmodel kennisgeving KG9; ADR-0031,
 # aanvulling 2026-11-14).
+# Niemand krijgt door een herstel meer toegang dan vlak ervoor (AUD-005; aanvulling 2026-12-23): blokkades van ouders en
+# overgedragen zaken van na de back-up komen terug, en lidmaatschappen die na de back-up eindigden, eindigen opnieuw. Wie er na
+# de back-up bij kwam, staat op een lijst: die voegt de beheerder zelf opnieuw toe. Twee keer weigert het herstel, tot de
+# beheerder het bevestigt:
+#   - een blokkade hoort bij een aanvraag die na de back-up ontstond, en kan dus niet terug: --blokkade-vervalt=<aanvraag>;
+#   - de database kent deze back-up niet (leeg of opnieuw begonnen), en weet dus niet wat er daarna is ingetrokken:
+#     --toegang-uit-back-up.
 #
 # Zo gaat het:
 #   1. pg_restore maakt in de postgres-pod eerst een SQL-bestand (/tmp, een emptyDir). Een kapotte back-up faalt
@@ -23,18 +30,29 @@
 #   2. Een back-up met COPY (van vóór --inserts in back-up.sh) weigert het script: node-pg kan geen COPY.
 #   3. De SQL gaat via een pipe naar herstel-cli in een kortlevende pod (kubectl run -i --rm), met het image van
 #      deploy/api op digest en de secrets en securityContext van de Job migratie (gedeeld.sh). herstel-cli doet
-#      alles in één transactie, als beheerrol (apps/api/src/database/herstel.ts).
+#      alles in één transactie, als beheerrol (apps/api/src/database/herstel.ts), en leest de SQL als stroom (AUD-006).
 # Lukt het niet, ook bij een kapotte back-up of een migratie die faalt, dan blijft alles zoals het was. De andere
 # gemeenten blijven ongemoeid. Een back-up van een andere gemeente weigert herstel-cli: op de grants (een rol van een
 # andere gemeente) en op de audit (een auditregel van een andere gemeente); ADR-0021, aanvulling 2026-12-04. Gebruik:
-#   bash scripts/cluster/herstel.sh <gemeente> <bestand>
+#   bash scripts/cluster/herstel.sh <gemeente> <bestand> [--blokkade-vervalt=<aanvraag> ...] [--toegang-uit-back-up]
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 . scripts/cluster/gedeeld.sh
 
+GEBRUIK="gebruik: herstel.sh <gemeente> <bestand> [--blokkade-vervalt=<aanvraag> ...] [--toegang-uit-back-up]"
 gemeente="${1:-}"
 bestand="${2:-}"
-[ -n "$gemeente" ] && [ -n "$bestand" ] || fout "gebruik: herstel.sh <gemeente> <bestand>"
+[ -n "$gemeente" ] && [ -n "$bestand" ] || fout "$GEBRUIK"
+for argument in "${@:3}"; do
+  case "$argument" in
+    --toegang-uit-back-up) ;;
+    --blokkade-vervalt=?*)
+      # Alleen de tekens van een intern ID: het nummer komt in de argumenten van de pod.
+      [[ "${argument#*=}" =~ ^[A-Za-z0-9._-]+$ ]] || fout "ongeldig nummer van een aanvraag: ${argument#*=}"
+      ;;
+    *) fout "$GEBRUIK" ;;
+  esac
+done
 [ -s "$bestand" ] || fout "geen back-up in $bestand"
 naam=$(basename "$bestand")
 [[ "$naam" =~ ^[A-Za-z0-9._-]+$ ]] || fout "bestandsnaam alleen met letters, cijfers, punt, - en _: $naam"
@@ -58,7 +76,9 @@ lezen. Niets veranderd. Maak eerst een nieuwe back-up met back-up.sh (die gebrui
 # 3. herstel-cli in een kortlevende pod. De SQL gaat via stdin; de uitvoer is per regel "<gemeente>: <tekst>".
 pod="herstel-$gemeente-$achtervoegsel"
 pod="${pod//_/-}"
-overrides=$(herstelpod_overrides "$pod" "$image" "[\"dist/database/herstel-cli.js\",\"$gemeente\",\"$naam\"]")
+# Als JSON-lijst, een per regel gelezen: jq leest een argument dat met -- begint anders als eigen optie.
+argumenten=$(printf '%s\n' dist/database/herstel-cli.js "$gemeente" "$naam" "${@:3}" | jq -Rnc '[inputs]')
+overrides=$(herstelpod_overrides "$pod" "$image" "$argumenten")
 uitvoer=$(in_postgres cat "$sql" | k -n "$NS" run "$pod" -i --rm --quiet --restart=Never --image="$image" \
   --override-type=strategic --overrides="$overrides" 2>&1) || {
   echo "$uitvoer" >&2 # kubectl en herstel-cli; herstel-cli logt alleen ID's en soorten fouten (ADR-0003)
@@ -96,6 +116,38 @@ if [ "${opnieuw_vernietigd:-0}" != 0 ]; then
   echo "LET OP: de back-up bevatte $opnieuw_vernietigd zaak/zaken die daarna zijn vernietigd. Het herstel heeft ze opnieuw"
   echo "vernietigd; de verklaringen van vernietiging en de oordelen staan er zoals vóór het herstel (R-036, ADR-0041)."
   echo "De back-up zelf bevat die zaken nog."
+fi
+blokkades=$(regel 'blokkades teruggezet ')
+toewijzingen=$(regel 'toewijzingen teruggezet ')
+beeindigd=$(regel 'lidmaatschappen beëindigd ')
+if echo "$uitvoer" | grep -qx "$gemeente: toegang uit de back-up"; then
+  echo "LET OP: de database wist niet wat er na de back-up is ingetrokken. De toegang uit de back-up geldt, zoals bevestigd."
+  echo "Loop de teams, de toewijzingen en de blokkades van ouders na."
+else
+  echo "ok: niemand heeft meer toegang dan vlak voor het herstel: ${blokkades:-?} blokkade(s) of opheffing(en) en de toewijzing"
+  echo "van ${toewijzingen:-?} zaak/zaken teruggezet, ${beeindigd:-?} lidmaatschap(pen) opnieuw beëindigd"
+fi
+vervallen=$(regel 'blokkades vervallen ')
+if [ "${vervallen:-0}" != 0 ]; then
+  echo "LET OP: $vervallen blokkade(s) zijn vervallen, zoals bevestigd. Doet die ouder opnieuw een aanvraag, dan beslist de"
+  echo "gezagsbron, tot de consulent opnieuw blokkeert."
+fi
+toevoegen=$(regel 'lid opnieuw toevoegen ')
+if [ -n "$toevoegen" ]; then
+  echo "LET OP: deze leden kwamen na de back-up in een team en staan er nu niet in. Klopt het nog, voeg ze dan opnieuw toe in"
+  echo "het beheer (team, medewerker, rol); bestaat het team niet meer, maak dat dan eerst:"
+  echo "$toevoegen" | sed 's/^/  - /'
+fi
+zonder_teamleider=$(regel 'team zonder teamleider ')
+if [ -n "$zonder_teamleider" ]; then
+  echo "LET OP: deze teams hebben nu geen teamleider; niemand kan er werk verdelen:"
+  echo "$zonder_teamleider" | sed 's/^/  - /'
+fi
+nagaan=$(regel 'toewijzing nagaan ')
+if [ -n "$nagaan" ]; then
+  echo "LET OP: deze zaken gingen na de back-up naar een ander, en de database weet niet meer naar wie. Niemand heeft ze nu; de"
+  echo "teamleider wijst ze opnieuw toe:"
+  echo "$nagaan" | sed 's/^/  - /'
 fi
 if [ -n "$voorkeuren" ]; then
   echo "LET OP: $(echo "$voorkeuren" | wc -l | tr -d ' ') persoon/personen veranderden na de back-up hun voorkeur voor de"

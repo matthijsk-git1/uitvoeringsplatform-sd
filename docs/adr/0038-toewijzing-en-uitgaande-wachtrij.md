@@ -392,7 +392,8 @@ officer en het klantpanel in R-031 en R-032.
 - [Q] De reden is nog op geen scherm terug te lezen (niet bij de zaak, niet voor de teamleider). Voorstel: bij de zaak
   tonen bij de afgehandelde taak, in een volgende stap.
 - [Q] Er is geen scenario in `tests/specificaties/` voor deze handeling; de unittests, de integratietest en de
-  componenttests dekken haar. Een scenario schrijft Matthijs.
+  componenttests dekken haar. Een scenario schrijft Claude Code; de merge door Matthijs is de goedkeuring (ADR-0006, aanvulling
+  2026-12-22).
 
 ### Gebouwd: een taak als het bericht na de retourtermijn nog niet verzonden is (2026-12-20)
 

@@ -24,13 +24,13 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Verzendopslag
     bericht: async (id) => {
       const rij = await trx
         .selectFrom('uitgaand_bericht')
-        .select(['id', 'identificatie', 'dagtekening', 'inhoud'])
+        .select(['id', 'identificatie', 'dagtekening'])
         .where('id', '=', id)
         .executeTakeFirst();
-      return (
-        rij && { id: rij.id, identificatie: rij.identificatie, dagtekening: dag(rij.dagtekening), inhoud: rij.inhoud }
-      );
+      return rij && { id: rij.id, identificatie: rij.identificatie, dagtekening: dag(rij.dagtekening) };
     },
+    inhoud: async (id) =>
+      (await trx.selectFrom('uitgaand_bericht').select('inhoud').where('id', '=', id).executeTakeFirst())?.inhoud,
     pogingen: async (bericht) =>
       (
         await trx

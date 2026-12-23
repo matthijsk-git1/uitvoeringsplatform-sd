@@ -178,6 +178,11 @@ stap J3.
 | --- | --- | --- | --- | --- |
 | `jeugdhulp-aanvragen.feature` | Jeugdhulp aanvragen voor een kind, van de aanvraag tot het gesloten dossier, met de weigeringen | R-037 tot en met R-046 | 16 | Concept ter goedkeuring |
 
+**Stand 2026-12-23:** deze map is leeg op deze README na. De laatste drie concepten zijn goedgekeurd door Matthijs en staan in
+`tests/specificaties/`: `toewijzing-naar-aanbieder.feature` (2026-12-16, 13 scenario's), `bewaren-en-vernietigen.feature`
+(2026-12-21, 15 scenario's) en `jeugdhulp-aanvragen.feature` (2026-12-22). ADR-0040, ADR-0041 en ADR-0044 zijn besloten, en wat
+hierboven "nog niets gebouwd" en "Concept ter goedkeuring" heet, is gebouwd en goedgekeurd.
+
 ## Overnemen
 
 1. Matthijs leest elk scenario na: klopt het gedrag, ontbreekt er iets, staat er iets dat niet hoort?

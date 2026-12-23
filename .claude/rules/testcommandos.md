@@ -11,7 +11,8 @@ paths:
 Hoe je een test schrijft, staat in `.claude/rules/testen.md`.
 
 - `pnpm controle`: alle controles die de pipeline ook draait, behalve de omgevingstest; vereist kubectl en de
-  binaries van postgres (`initdb`, `pg_ctl`, `psql`, `pg_dump`, `pg_restore`; voor `scripts/ci/test-herstel-audit.sh`)
+  binaries van postgres (`initdb`, `pg_ctl`, `psql`, `pg_dump`, `pg_restore`; voor `scripts/ci/test-herstel-audit.sh`,
+  `test-herstel-zaken.sh`, `test-herstel-toegang.sh` en `test-herstel-geheugen.sh`)
 - `pnpm controle:omgeving`: start postgres en Keycloak met wegwerpwachtwoorden, controleert
   gezondheid en de scheiding tussen gemeenten, draait de migraties en de integratietests van de
   API, start de gebouwde API en voert de specificaties uit (Cucumber en Serenity/JS,

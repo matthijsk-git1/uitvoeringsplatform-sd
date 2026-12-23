@@ -23,7 +23,7 @@ import { jeugdOpenWerk } from './adapters/database/open-werk.js';
 import { JeugdwerkOpslag } from './adapters/database/jeugdwerk-opslag.js';
 import { IjwBerichten } from './adapters/ijw/ijw-berichten.js';
 import { IjwXsd } from './adapters/ijw/xsd.js';
-import { jeugdaanwijzingUitDatabase } from './adapters/keten/aanwijzing.js';
+import { jeugdaanwijzingUitDatabase, jeugdkopUitDatabase } from './adapters/keten/aanwijzing.js';
 import { Beoordelen } from './application/beoordelen.js';
 import { BesluitVoorbereiden } from './application/besluit-voorbereiden.js';
 import { DossierNietTeSluiten, DossierSluiten } from './application/dossier-sluiten.js';
@@ -183,7 +183,12 @@ const zetGedrag = (gedrag: Gedrag) =>
     .onConflict((c) => c.column('aanvraag').doUpdateSet({ gedrag }))
     .execute();
 const echteKeten = () =>
-  new NagebootsteKeten(formaat, jeugdaanwijzingUitDatabase(verzenddatabases), () => '2027-03-17');
+  new NagebootsteKeten(
+    formaat,
+    jeugdaanwijzingUitDatabase(verzenddatabases),
+    jeugdkopUitDatabase(verzenddatabases),
+    () => '2027-03-17',
+  );
 /** Een ronde met alleen de berichten van deze test, zoals de wachtrij ze op dat moment geeft. */
 const ronde = async (op: string, keten: Keten = echteKeten(), gezag: Gezagsbron = bron) => {
   nu = op;
@@ -223,9 +228,15 @@ describe('van besluit tot antwoord van de aanbieder op een echte database', () =
     expect(bericht.inhoud).not.toContain(bsnOuder);
     expect(await zaak()).toEqual({ stand: 'klaargezet', mag: false, taken: [] });
 
+    const inhoudVoorDeVerzender = () => wachtrij.metSlot(VLIETDORP, bericht.id, (o) => o.inhoud(bericht.id));
+    expect(await inhoudVoorDeVerzender()).toBe(bericht.inhoud);
     expect(await ronde('2027-03-15T10:01:00.000Z')).toMatchObject({ aangenomen: 1, goedgekeurd: 1, tegengehouden: 0 });
     expect(await zaak()).toEqual({ stand: 'geaccepteerd', mag: false, taken: [] });
     expect(await wachtrij.metSlot(VLIETDORP, bericht.id, (o) => o.teToetsen(bericht.id))).toBeUndefined();
+    // Ook de XML met het BSN en het adres van het kind niet meer, en niet langs de view om (JG-I11).
+    expect(await inhoudVoorDeVerzender()).toBeUndefined();
+    const langsDeView = verzenddatabases.voor(VLIETDORP).selectFrom('jeugduitgaandbericht').select('inhoud');
+    await expect(langsDeView.execute()).rejects.toThrow(/permission denied/);
     const DOEL = 'jeugdhulp laten leveren';
     expect(await auditOver(bericht.toewijzing)).toEqual([`ketenverzender: toewijzen (${DOEL})`]);
     expect(await auditOver(bericht.id)).toEqual([
@@ -252,15 +263,26 @@ describe('van besluit tot antwoord van de aanbieder op een echte database', () =
       false,
       true,
     ]);
+    // Nog steeds geen gezag: geen nieuwe taak, wel een nieuwe bevraging en dus een eigen auditregel (ADR-0043, LES-0024).
+    expect(await ronde('2027-03-15T11:10:00.000Z')).toMatchObject({ tegengehouden: 1 });
+    expect((await zaak()).taken).toEqual(['toewijzing: gezagsdrager veranderd']);
     gezagsdragers = [bsnOuder];
     await zetGedrag('goedkeuren');
-    await ronde('2027-03-15T11:10:00.000Z');
+    await ronde('2027-03-15T12:10:00.000Z');
     expect(await zaak()).toEqual({ stand: 'geaccepteerd', mag: false, taken: [] });
     const { rows } = await sql<{ uitkomst: string }>`
       select uitkomst from jeugdbevoegdheid where aanvraag = ${aanvraag} and handeling = 'verzenden' order by tijdstip`.execute(
       beheer,
     );
-    expect(rows.map((r) => r.uitkomst)).toEqual(['bevoegd', 'niet bevoegd', 'bevoegd']);
+    expect(rows.map((r) => r.uitkomst)).toEqual(['bevoegd', 'niet bevoegd', 'niet bevoegd', 'bevoegd']);
+    const DOEL = 'jeugdhulp laten leveren';
+    expect(await auditOver(id)).toEqual([
+      `ketenverzender: verstrekken aan aanbieder mislukt (${DOEL})`,
+      `ketenverzender: verstrekken aan aanbieder tegengehouden (${DOEL})`,
+      `ketenverzender: verstrekken aan aanbieder tegengehouden (${DOEL})`,
+      `ketenverzender: verstrekken aan aanbieder (${DOEL})`,
+      `ketenverzender: retourbericht verwerken (${DOEL})`,
+    ]);
   });
 
   it('de verzender leest de aanwijzing voor de gezagsbron zelf; een onbekend kind houdt het bericht tegen', async () => {

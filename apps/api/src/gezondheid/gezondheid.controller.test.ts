@@ -3,31 +3,34 @@ import { Global, type INestApplication, Module } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type GemeenteId, parseGemeente } from '../gemeente/gemeente.js';
-import { GemeenteDatabases } from '../gemeente/gemeente-databases.js';
+import { Beschikbaarheid, type Stand } from '../gemeente/beschikbaarheid.js';
 import { log } from '../log/log.js';
 import { GezondheidModule } from './gezondheid.module.js';
 
-// /health (liveness) en /gereed (readiness, besluit 3; ADR-0014, aanvulling 2026-12-05). Beide zonder token; de
-// databases zijn hier nagebootst: `nietBereikbaar` geeft wat de test zet.
-const vlietdorp = parseGemeente('vlietdorp', ['vlietdorp']);
-let nietBereikbaar: GemeenteId[] = [];
+// /health (liveness) en /gereed (readiness; ADR-0014, aanvullingen 2026-12-05 en 2026-12-23). Beide zonder token; de stand per
+// gemeente is hier nagebootst: `standen` geeft wat de test zet.
+const [vlietdorp, heuvelstad] = ['vlietdorp', 'heuvelstad'].map((g) => parseGemeente(g, [g])) as [
+  GemeenteId,
+  GemeenteId,
+];
+let standen: Record<string, Stand>;
 let gevraagd = 0;
 
-/** Zoals `GemeenteModule` (globaal), met nagebootste databases. */
+/** Zoals `GemeenteModule` (globaal), met een nagebootste stand. */
 @Global()
 @Module({
   providers: [
     {
-      provide: GemeenteDatabases,
+      provide: Beschikbaarheid,
       useValue: {
-        nietBereikbaar: async () => {
+        standen: async () => {
           gevraagd += 1;
-          return nietBereikbaar;
+          return new Map(Object.entries(standen));
         },
       },
     },
   ],
-  exports: [GemeenteDatabases],
+  exports: [Beschikbaarheid],
 })
 class NepGemeenteModule {}
 
@@ -47,7 +50,7 @@ describe('gezondheid', () => {
   });
 
   beforeEach(() => {
-    nietBereikbaar = [];
+    standen = { [vlietdorp]: 'beschikbaar', [heuvelstad]: 'beschikbaar' };
     gevraagd = 0;
     vi.restoreAllMocks();
   });
@@ -60,7 +63,7 @@ describe('gezondheid', () => {
     expect(gevraagd).toBe(0);
   });
 
-  it('GET /gereed geeft 200 als de database van elke gemeente antwoordt, zonder token', async () => {
+  it('GET /gereed geeft 200 als elke gemeente te bedienen is, zonder token', async () => {
     const antwoord = await fetch(`${basis}/gereed`);
 
     expect(antwoord.status).toBe(200);
@@ -68,26 +71,37 @@ describe('gezondheid', () => {
     expect(gevraagd).toBe(1);
   });
 
-  it('GET /gereed geeft 503 als een database niet antwoordt, zonder te zeggen welke; de log noemt de gemeente één keer', async () => {
-    const waarschuwingen: string[] = [];
-    const meldingen: string[] = [];
-    vi.spyOn(log, 'waarschuwing').mockImplementation((g, t) => void waarschuwingen.push(`${g}: ${t}`));
-    vi.spyOn(log, 'info').mockImplementation((g, t) => void meldingen.push(`${g}: ${t}`));
-    nietBereikbaar = [vlietdorp];
+  it.each<Stand>(['onbereikbaar', 'schema loopt achter'])(
+    'GET /gereed blijft 200 als één gemeente niet te bedienen is (%s), en zegt daar niets over (AUD-007)',
+    async (stand) => {
+      const gewoon = await (await fetch(`${basis}/gereed`)).text();
+      standen[vlietdorp] = stand;
+      const antwoord = await fetch(`${basis}/gereed`);
+
+      expect(antwoord.status).toBe(200);
+      expect(await antwoord.text()).toBe(gewoon);
+    },
+  );
+
+  it('GET /gereed geeft 503 als geen enkele gemeente te bedienen is, zonder te zeggen waarom; de log meldt het één keer', async () => {
+    const regels: string[] = [];
+    vi.spyOn(log, 'fout').mockImplementation((...a) => void regels.push(`fout ${a[0]}: ${a[1]}`));
+    vi.spyOn(log, 'info').mockImplementation((g, t) => void regels.push(`info ${g}: ${t}`));
+    standen = { [vlietdorp]: 'onbereikbaar', [heuvelstad]: 'schema loopt achter' };
 
     const eerste = await fetch(`${basis}/gereed`);
-    const tweede = await fetch(`${basis}/gereed`);
-
     expect(eerste.status).toBe(503);
-    const tekst = await eerste.text();
-    expect(JSON.parse(tekst)).toEqual({ status: 'niet gereed' });
-    expect(tekst).not.toContain('vlietdorp');
-    expect(tweede.status).toBe(503);
-    expect(waarschuwingen).toEqual(['vlietdorp: gereedheid: de database antwoordt niet']);
+    expect(await eerste.json()).toEqual({ status: 'niet gereed' });
+    expect((await fetch(`${basis}/gereed`)).status).toBe(503);
+    expect((await fetch(`${basis}/health`)).status).toBe(200);
 
-    nietBereikbaar = [];
+    standen[heuvelstad] = 'beschikbaar';
     expect((await fetch(`${basis}/gereed`)).status).toBe(200);
-    expect(meldingen).toEqual(['vlietdorp: gereedheid: de database antwoordt weer']);
+    expect((await fetch(`${basis}/gereed`)).status).toBe(200);
+    expect(regels).toEqual([
+      'fout -: gereedheid: geen enkele gemeente is te bedienen',
+      'info -: gereedheid: er is weer een gemeente te bedienen',
+    ]);
   });
 
   it('GET /gereed met een token of een header gemeente geeft hetzelfde: de route kijkt er niet naar', async () => {

@@ -318,13 +318,14 @@ if pnpm --silent --filter @uitvoeringsplatform/api build; then
   api_pid=$!
   if curl -s -o /dev/null --max-time 5 --retry 30 --retry-connrefused --retry-delay 1 "http://127.0.0.1:$api_poort/health"; then
     export API_URL="http://127.0.0.1:$api_poort"
-    # Gereedheid (ADR-0014, aanvulling 2026-12-05): zonder token 200 als elke gemeentedatabase antwoordt, en alleen
-    # de status in het antwoord.
+    # Gereedheid (ADR-0014, aanvullingen 2026-12-05 en 2026-12-23): zonder token 200 als minstens één gemeente te bedienen
+    # is, en alleen de status in het antwoord. Of dat voor elke gemeente geldt, staat alleen in de log: daar meldt de
+    # API een gemeente die niet antwoordt of een schema dat achterloopt.
     gereed=$(curl -s --max-time 10 -w ' %{http_code}' "http://127.0.0.1:$api_poort/gereed")
-    if [ "$gereed" = '{"status":"gereed"} 200' ]; then
-      ok "API gereed: de database van elke gemeente antwoordt"
+    if [ "$gereed" = '{"status":"gereed"} 200' ] && ! grep -q 'gereedheid:' "$envbestand.api.log"; then
+      ok "API gereed: elke gemeente is te bedienen"
     else
-      nok "API gereed: de database van elke gemeente antwoordt (kreeg: $gereed)"
+      nok "API gereed: elke gemeente is te bedienen (kreeg: $gereed; log: $(grep 'gereedheid:' "$envbestand.api.log" | tail -3))"
     fi
     teamleden_voor=$(teamleden_buiten_standaard)
     if in_basis; then

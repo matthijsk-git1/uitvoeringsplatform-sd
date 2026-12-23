@@ -8,6 +8,8 @@
 #   - de audittrail alleen gegroeid is: de regels van na de back-up blijven, ook een met actortype
 #     `inlog` (ADR-0025, aanvulling 2026-11-12), met een regel voor de back-up en een voor het herstel
 #     (security.md: append-only), en een auditregel die sinds de back-up is veranderd, gemeld wordt;
+#   - een hele Jeugdzaak terug is, met dezelfde rijen in elke tabel die aan jeugdaanvraag hangt. Komt er zo'n tabel bij en
+#     raakt de oefening haar niet, dan faalt de oefening nog vóór de back-up (AUD-040, LES-0010; herstelzaken.sh);
 #   - een voorkeur voor de kennisgeving per e-mail die na de back-up veranderde, gemeld wordt met het
 #     persoons-ID en zonder adres; het herstel zet de voorkeur uit de back-up terug, maar de persoon krijgt een
 #     bericht in het portaal en de kennisgever mailt niet: "niet verstuurd" met de reden "opnieuw instellen". Na het
@@ -29,14 +31,20 @@
 #   - de back-up alleen voor de eigenaar is: het bestand 600, de map 700 (dreigingsmodel verslag, VS3);
 #   - de andere gemeenten niets gemerkt hebben.
 # Meldt hoe lang het herstel duurde. Gebruik: bash scripts/cluster/oefen-herstel.sh [gemeente]
+# Met OEFEN_AUDITREGELS=<aantal> zet de oefening er eerst zoveel synthetische auditregels bij, om het herstel onder de echte
+# geheugenlimiet van de herstelpod en van postgres te toetsen (AUD-006). Die regels blijven staan, want de audittrail groeit alleen.
+# De job cluster doet dat; lokaal staat het uit.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 . scripts/cluster/gedeeld.sh
+. scripts/cluster/herstelzaken.sh
 
 gemeente="${1:-vlietdorp}"
 controleer_context
 controleer_gemeente "$gemeente"
 merkteken="OEFEN-HERSTEL-$(date +%Y%m%d%H%M%S)"
+auditregels="${OEFEN_AUDITREGELS:-0}"
+[[ "$auditregels" =~ ^[0-9]+$ ]] || fout "OEFEN_AUDITREGELS is geen aantal: $auditregels"
 
 sql() { # database, SQL; als beheerrol
   in_postgres sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$1" -tAc "$2"' _ "$1" "$2"
@@ -126,12 +134,23 @@ sql "gemeente_$gemeente" "insert into document (id, melding, soort, herkomst, on
     objectsleutel, objectversie, toegevoegd_door, toegevoegd_op)
   values ('$merkteken-D', '$merkteken', 'overig', 'consulent', 'oefen-herstel', 'application/pdf', $object_grootte,
     '$object_sha', '$object_sleutel', '$object_versie', 'oefen-herstel', now())" >/dev/null
+# Een Jeugdzaak met een rij in elke tabel onder jeugdaanvraag, bij een aanbieder die de gemeente al heeft.
+aanbieder=$(sql "gemeente_$gemeente" "select id from aanbieder order by id limit 1")
+[ -n "$aanbieder" ] || fout "gemeente_$gemeente heeft geen aanbieder voor de Jeugdzaak van het merkteken"
+sql "gemeente_$gemeente" "$(jeugdzaak_sql "$merkteken" "$aanbieder")" >/dev/null
+jeugd_voor=$(sql "gemeente_$gemeente" "$(rijen_per_tabel_sql "$merkteken" jeugdaanvraag)")
+ongedekt=$(ongedekte_tabellen "$jeugd_voor")
+[ -z "$ongedekt" ] || fout "de oefening mist een tabel van Jeugd; vul jeugdzaak_sql in scripts/cluster/herstelzaken.sh aan:
+$ongedekt"
+jeugdtabellen=$(wc -l <<<"$jeugd_voor" | tr -d ' ')
+echo "   ok: de Jeugdzaak van het merkteken staat in alle $jeugdtabellen tabellen onder jeugdaanvraag"
 # De kennisgeving per e-mail aan, met een synthetisch adres (example.org). Er is geen bericht voor deze
 # persoon, dus de kennisgever stuurt niets.
 voorkeur aan oefen-herstel@example.org
 [ "$(laatste_voorkeur)" = aan ] || fout "de kennisgeving van het merkteken staat niet aan"
 meldingen_voor=$(telling melding)
 betrokkenheden_voor=$(telling betrokkenheid)
+jeugdaanvragen_voor=$(telling jeugdaanvraag)
 anderen_voor=$(tellingen | grep -v "^$gemeente " || true)
 
 echo "== Een zaak om te vernietigen: $merkteken-V, bekendgemaakt in 2011, met een akkoord"
@@ -170,6 +189,18 @@ sql "gemeente_$gemeente" "insert into herkomst (id, soort) values ('$merkteken-V
       '$merkteken-VA', 'besluit nemen');
   insert into vernietigingsoordeel (zaak, oordeel, door, tijdstip, laatste_wijziging)
     values ('$merkteken-V', 'akkoord', 'oefen-herstel', now(), '2011-02-15')" >/dev/null
+
+audit_oefening() { # aantal en vingerafdruk van de auditregels van OEFEN_AUDITREGELS, op volgorde van id
+  sql "gemeente_$gemeente" "select count(*) || ' ' || coalesce(md5(string_agg(md5(a::text), '' order by id)), '-')
+    from audit a where actor = '$merkteken-A'"
+}
+if [ "$auditregels" != 0 ]; then
+  echo "== $auditregels synthetische auditregels erbij"
+  sql "gemeente_$gemeente" "insert into audit (gemeente, actor, handeling, objecttype, object_id, doel)
+    select '$gemeente', '$merkteken-A', 'raadplegen', 'melding', md5(n::text), 'oefening met veel auditregels'
+    from generate_series(1, $auditregels) n" >/dev/null
+fi
+audit_oefening_voor=$(audit_oefening)
 
 echo "== Back-up"
 stand_db=$(sql "gemeente_$gemeente" "select max(name) from kysely_migration")
@@ -235,13 +266,15 @@ if in_api "$opslag_js
 fi
 echo "   ok: de zaak, haar persoon en de inhoud van haar document zijn weg; de verklaring is compleet en de audit staat er"
 
-echo "== Gegevensverlies nabootsen: alle meldingen van $gemeente weg, met alles wat ernaar verwijst"
-# cascade volgt elke foreign key naar melding, ook van tabellen die er later bij komen (LES-0010).
-sql "gemeente_$gemeente" "truncate melding cascade" >/dev/null
+echo "== Gegevensverlies nabootsen: alle meldingen en aanvragen jeugdhulp van $gemeente weg, met alles wat ernaar verwijst"
+# cascade volgt elke foreign key naar melding en jeugdaanvraag, ook van tabellen die er later bij komen (LES-0010).
+sql "gemeente_$gemeente" "truncate melding, jeugdaanvraag cascade" >/dev/null
 # De medewerker van het merkteken ook: die tabel hangt niet aan melding (ADR-0034).
 sql "gemeente_$gemeente" "delete from medewerker where id = '$merkteken-M'" >/dev/null
 [ "$(telling melding)" = 0 ] || fout "meldingen niet weg"
 [ "$(telling betrokkenheid)" = 0 ] || fout "betrokkenheden niet weg"
+[ "$(sql "gemeente_$gemeente" "$(rijen_per_tabel_sql "$merkteken" jeugdaanvraag)" | grep -c ' 0 ')" = "$jeugdtabellen" ] ||
+  fout "de Jeugdzaak van het merkteken is niet overal weg"
 voor_herstel=$(stand)
 [ "$(telling document)" = 0 ] || fout "documenten niet weg"
 versies_voor=$(versies)
@@ -273,6 +306,12 @@ echo "== Controle"
 [ "$(sql "gemeente_$gemeente" "select count(*) from betrokkenheid where melding = '$merkteken' and persoon = '$merkteken-P'")" = 1 ] ||
   fout "de betrokkenheid van het merkteken is niet terug"
 echo "   ok: merkteken, alle $meldingen_voor meldingen en alle $betrokkenheden_voor betrokkenheden terug"
+jeugd_na=$(sql "gemeente_$gemeente" "$(rijen_per_tabel_sql "$merkteken" jeugdaanvraag)")
+[ "$jeugd_na" = "$jeugd_voor" ] || fout "de Jeugdzaak van het merkteken is niet terug zoals ze was (tabel, aantal, vingerafdruk):
+$(diff <(echo "$jeugd_voor") <(echo "$jeugd_na") || true)"
+[ "$(telling jeugdaanvraag)" = "$jeugdaanvragen_voor" ] ||
+  fout "aanvragen jeugdhulp na herstel: $(telling jeugdaanvraag), verwacht $jeugdaanvragen_voor"
+echo "   ok: alle $jeugdaanvragen_voor aanvragen jeugdhulp terug, en de Jeugdzaak van het merkteken met dezelfde rijen in alle $jeugdtabellen tabellen"
 [ "$(sql "gemeente_$gemeente" "select count(*) from audit where object_id = '$merkteken' and doel = 'oefening na de back-up'")" = 1 ] ||
   fout "de auditregel van na de back-up is weg"
 [ "$(sql "gemeente_$gemeente" "select count(*) from audit where object_id = '$merkteken' and actortype = 'inlog'
@@ -299,6 +338,11 @@ audit_verwacht=$(($(echo "$voor_herstel" | cut -d' ' -f2) + 1 + gevraagd + getoo
 audit_na=$(sql "gemeente_$gemeente" "select count(*) from audit where not (id > $max_voor and actor in ('kennisgever', 'ketenverzender'))")
 [ "$audit_na" = "$audit_verwacht" ] || fout "auditregels na herstel: $audit_na, verwacht $audit_verwacht"
 echo "   ok: audittrail alleen gegroeid ($audit_verwacht regels zonder de kennisgever en de ketenverzender): de regel van na de back-up staat er nog, plus het herstel, $gevraagd regel(s) per bericht en $getoond per getoonde persoon"
+[ "$(audit_oefening)" = "$audit_oefening_voor" ] || fout "de auditregels van de oefening zijn veranderd door het herstel"
+if [ "$auditregels" != 0 ]; then
+  limiet=$(k -n "$NS" get job migratie -o jsonpath='{.spec.template.spec.containers[0].resources.limits.memory}')
+  echo "   ok: $auditregels auditregels teruggezet met dezelfde inhoud en volgorde, in ${duur}s, in een herstelpod met een limiet van $limiet"
+fi
 [ "$(sql "gemeente_$gemeente" "select count(*) from audit where handeling = '$handeling_back_up' and doel = 'gegevens veiligstellen'")" = 1 ] ||
   fout "de veranderde auditregel staat niet weer zoals in de back-up"
 echo "$uitvoer" | grep -q "1 auditregel(s) wijken af van de back-up" || fout "herstel meldt de veranderde auditregel niet"
@@ -411,5 +455,6 @@ sql "gemeente_$gemeente" "delete from document where melding = '$merkteken';
   delete from medewerker where id = '$merkteken-M';
   delete from persoon where id = '$merkteken-P';
   delete from herkomst where id = '$merkteken-H'" >/dev/null
+sql "gemeente_$gemeente" "$(jeugdzaak_weg_sql "$merkteken")" >/dev/null
 echo
 echo "Herstel van gemeente_$gemeente geoefend; herstel duurde ${duur}s. Back-up: $bestand"

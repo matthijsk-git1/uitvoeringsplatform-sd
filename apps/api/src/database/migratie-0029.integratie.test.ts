@@ -11,6 +11,7 @@ import * as m0034 from './migraties/0034-taak-retourbericht.js';
 import * as m0049 from './migraties/0049-jeugdbesluit.js';
 import * as m0050 from './migraties/0050-jeugdkennisgeving.js';
 import * as m0052 from './migraties/0052-jeugdtoewijzing-aan-aanbieder.js';
+import * as m0055 from './migraties/0055-ketenverzender-leest-tot-aangenomen.js';
 import type { Schema } from './schema.js';
 
 // Migratie 0029 (R-025, R-028, R-029, R-030; ADR-0037, optie 2A en 4A): de tabellen van aanvraag en beschikking en de
@@ -422,6 +423,7 @@ describe('migratie 0029: aanvraag en beschikking', () => {
       // De taak `retourbericht` (migratie 0034) verwijst naar het uitgaande bericht van migratie 0032.
       // Een product van Jeugd verwijst naar een aanbieder.
       await maakJeugdLeeg(trx);
+      await m0055.down(trx);
       await m0052.down(trx);
       await m0050.down(trx);
       await m0049.down(trx);

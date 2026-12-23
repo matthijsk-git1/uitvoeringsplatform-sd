@@ -12,6 +12,7 @@ import { Keuzelijst } from '@uitvoeringsplatform/design-system/keuzelijst';
 import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { Veld } from '@uitvoeringsplatform/design-system/veld';
 import { type FormEvent, useCallback, useEffect, useState } from 'react';
+import { useWaarschuwBijVertrek } from './useWaarschuwBijVertrek';
 import { metPeildatum } from './adres';
 import { BffFout } from './bff/basis';
 import {
@@ -372,6 +373,7 @@ function Voorbereiden({
   const [formulier, zetFormulier] = useState<Formulier>(opgeslagen);
   const [fout, zetFout] = useState<string | null>(null);
   const [bezig, zetBezig] = useState(false);
+  useWaarschuwBijVertrek(!zelfde(formulier, opgeslagen));
   const afgerond = b.stand === 'bekendgemaakt';
   const zet = (veld: keyof Formulier) => (waarde: string) => zetFormulier((f) => ({ ...f, [veld]: waarde }));
 

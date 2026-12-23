@@ -360,8 +360,8 @@ fi
 selectie="needs.wijzigingen.outputs.cluster_scenarios == 'cluster' && !contains(github.event.pull_request.labels.*.name, 'cluster')"
 if ! blok wijzigingen | grep -qxF '      cluster_scenarios: ${{ steps.besluit.outputs.cluster_scenarios }}'; then
   echo "FOUT: de job wijzigingen in ci.yml geeft de output cluster_scenarios niet door"; fouten=$((fouten + 1))
-elif ! blok cluster | grep -qxF "    timeout-minutes: \${{ ($selectie) && 20 || 30 }}"; then
-  echo "FOUT: de job cluster heeft niet de limiet van 20 minuten met de selectie en 30 met alles"; fouten=$((fouten + 1))
+elif ! blok cluster | grep -qxF "    timeout-minutes: \${{ ($selectie) && 25 || 35 }}"; then
+  echo "FOUT: de job cluster heeft niet de limiet van 25 minuten met de selectie en 35 met alles"; fouten=$((fouten + 1))
 elif ! blok cluster | grep -qxF "          SCENARIOS: \${{ ($selectie) && 'cluster' || 'alle' }}"; then
   echo "FOUT: de job cluster geeft SCENARIOS niet door op de output cluster_scenarios en het label cluster"; fouten=$((fouten + 1))
 else

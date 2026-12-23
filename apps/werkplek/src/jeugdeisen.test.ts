@@ -4,8 +4,16 @@ import { describe, expect, it } from 'vitest';
 import {
   AF_TE_SLUITEN_TAKEN,
   ANDERE_OUDER_UITKOMSTEN,
+  BERICHTAANLEIDINGEN,
+  BESLUITSTANDEN,
   BLOKKADEREDENEN,
   CONTACTMANIEREN,
+  DOSSIERPUNTEN,
+  GEZAGSANTWOORDEN,
+  JEUGDSTANDEN,
+  JEUGDTAKEN,
+  REDENEN_ANDERE_OUDER,
+  REDENEN_WOONPLAATS,
   TOEWIJZINGSSTANDEN,
   WOONPLAATS_GRONDEN,
   WOONPLAATS_UITKOMSTEN,
@@ -17,12 +25,18 @@ import { veldfoutBij, waaromNietVaststellen, watOntbreekt } from './jeugdeisen';
 
 // De keuzes en grenzen van de werkplek zijn die van de API. Als tekst gelezen, niet geïmporteerd: de werkplek hangt niet aan
 // de code van de API.
-const domein = (bestand: string) =>
-  readFileSync(new URL(`../../api/src/jeugd/domain/${bestand}.ts`, import.meta.url), 'utf8');
+const api = (pad: string) => readFileSync(new URL(`../../api/src/${pad}.ts`, import.meta.url), 'utf8');
+const domein = (bestand: string) => api(`jeugd/domain/${bestand}`);
 
 /** De waarden tussen aanhalingstekens in `export const <naam> = [...]`. */
 const lijst = (bron: string, naam: string): string[] =>
   [...(new RegExp(`export const ${naam} = \\[([^\\]]*)\\]`).exec(bron)?.[1] ?? '').matchAll(/'([^']*)'/g)].map(
+    (m) => m[1] ?? '',
+  );
+
+/** De waarden tussen aanhalingstekens in `export type <naam> = ...;`. */
+const typewaarden = (bron: string, type: string): string[] =>
+  [...(new RegExp(`export type ${type} =([^;]*);`).exec(bron)?.[1] ?? '').matchAll(/'([^']+)'/g)].map(
     (m) => m[1] ?? '',
   );
 
@@ -56,6 +70,21 @@ describe('de keuzes en grenzen van Jeugd in de werkplek', () => {
     for (const deel of BEOORDELINGSDELEN) expect(beoordeling).toContain(`['${deel}', `);
   });
 
+  // Het schema is streng: een waarde die de API erbij krijgt en de werkplek niet kent, laat het hele scherm vallen (ADR-0028, #545).
+  it('elke vaste waarde in het antwoord van de API kent de werkplek', () => {
+    expect(lijst(domein('toewijzen'), 'JEUGDSTANDEN')).toEqual([...JEUGDSTANDEN]);
+    expect(lijst(domein('besluit'), 'BESLUITSTANDEN')).toEqual([...BESLUITSTANDEN]);
+    expect(lijst(domein('dossier'), 'DOSSIERPUNTEN')).toEqual([...DOSSIERPUNTEN]);
+    expect(lijst(api('personen/domain/gezag'), 'GEZAGSANTWOORDEN')).toEqual([...GEZAGSANTWOORDEN]);
+    expect(typewaarden(domein('andere-ouder'), 'RedenAndereOuder')).toEqual([...REDENEN_ANDERE_OUDER]);
+    expect(typewaarden(domein('woonplaats'), 'RedenWoonplaats')).toEqual([...REDENEN_WOONPLAATS]);
+    const opslag = api('jeugd/application/aanbiedertoewijzingsopslag');
+    expect(typewaarden(opslag, 'Berichtaanleiding')).toEqual([...BERICHTAANLEIDINGEN]);
+    // De eigen taken staan los in het type; `toewijzing` is daar de soort zonder reden. De rest komt uit AF_TE_SLUITEN_TAKEN hierboven.
+    const eigen = typewaarden(domein('taken'), 'Jeugdtaak').filter((taak) => taak !== 'toewijzing');
+    expect([...eigen, ...AF_TE_SLUITEN_TAKEN]).toEqual([...JEUGDTAKEN]);
+  });
+
   it('elke invoerfout over de andere ouder, de blokkade en de woonplaats heeft een tekst bij een veld', () => {
     const fouten = [domein('andere-ouder'), domein('blokkade'), domein('woonplaats')].flatMap((bron) =>
       [...bron.matchAll(/(?:fout\(|fout: )'([^']+)'/g)].map((m) => m[1] ?? ''),
@@ -78,10 +107,7 @@ describe('de keuzes en grenzen van Jeugd in de werkplek', () => {
   });
 
   it('elke reden waarom een besluit niet kan worden vastgesteld, heeft een eigen zin', () => {
-    const redenen = (bestand: string, type: string) =>
-      [...(new RegExp(`export type ${type} =([^;]*);`).exec(domein(bestand))?.[1] ?? '').matchAll(/'([^']+)'/g)].map(
-        (m) => m[1] ?? '',
-      );
+    const redenen = (bestand: string, type: string) => typewaarden(domein(bestand), type);
     const alle = [
       ...redenen('besluit', 'RedenNietVaststellen'),
       ...redenen('andere-ouder', 'RedenAndereOuder'),

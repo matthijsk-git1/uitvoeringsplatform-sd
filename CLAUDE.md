@@ -84,6 +84,7 @@ Lokaal cluster (`.claude/rules/cluster.md`, `infra/k8s/README.md`). Uitsluitend 
 - `pnpm cluster:specificaties`: de specificaties en axe via de browser tegen het cluster
 - `pnpm cluster:back-up <gemeente> [bestand]`, `pnpm cluster:herstel <gemeente> <bestand>` en
   `pnpm cluster:oefen-herstel [gemeente]`: de audittrail groeit bij een herstel alleen, en vernietigd blijft vernietigd
+- `pnpm cluster:oefen-uitval`: één gemeente valt uit en de andere blijft werken
 - `pnpm cluster:vernietig <gemeente> [--voer-uit]`: hetzelfde beheercommando, in het cluster; niet terug te draaien
 
 Controleren en testen (`.claude/rules/testcommandos.md`, `.claude/rules/ci-scripts.md`):
@@ -103,49 +104,8 @@ Controleren en testen (`.claude/rules/testcommandos.md`, `.claude/rules/ci-scrip
 
 ## Bekende valkuilen
 
-(Hier komen goedgekeurde lessen uit `docs/lessen/`, kort. Lessen die in een test geborgd
-zijn, gaan er elk kwartaal weer uit.)
+(Hier komen goedgekeurde lessen uit `docs/lessen/` die nog niet in een test zitten, kort. Lessen die in een test
+geborgd zijn, gaan er elk kwartaal weer uit; het record blijft in `docs/lessen/`. Laatste keer: 2026-12-23, #545.)
 
-- Dependencies toevoegen met pnpm 12.11.2 zelf, niet via de versiewissel (LES-0002).
-- Geef een script geen naam die ook een pnpm- of npm-commando is (`ci`, `install`, ...);
-  `pnpm ci` voert het script niet uit (LES-0001; geborgd doordat CI `pnpm controle` aanroept).
-- Een groene check bewijst alleen iets over wat hij uitvoert. Wijzigingen in `infra/compose/`
-  (ook van Dependabot) pas mergen als de jobs `omgeving` en `omgeving-browser` groen zijn (LES-0003; geborgd in
-  `scripts/ci/test-omgeving.sh`).
-- Test een securityheader zoals hij uitgerold wordt: de browsertests draaien onder de headers van
-  het nginx-template en elke CSP-schending faalt (LES-0006; geborgd in de browserdriver).
-- Test een veiligheidscontrole vooral op wat hij moet weigeren, en op wat het commando echt
-  gebruikt: `kubectl --context X` gaat naar het cluster van die context, niet naar een cluster dat
-  ook X heet (LES-0007; geborgd in `scripts/ci/test-contextcontrole.sh`).
-- Loop bij een uitrol in een nieuwe vorm (achter een proxy, in een cluster) de [A]'s van het
-  dreigingsmodel na. Vertrouw een proxy op het aantal hops, niet op een adresbereik: in kind ziet
-  nginx verkeer van buiten als een pod-adres (LES-0008; geborgd in de unittests van de BFF en
-  `scripts/cluster/controleer-inloglimiet.sh`).
-- Een harde regel over de audittrail geldt voor elk pad naar de gegevens, ook voor beheerscripts;
-  toets een herstel op "de audit is alleen gegroeid" (LES-0009; geborgd in
-  `scripts/cluster/oefen-herstel.sh`).
-- Een langlopend proces luistert op `error` van elke pool, socket of transport: een verbinding die wegvalt is
-  normaal, en zonder luisteraar stopt het hele proces (LES-0012; geborgd in de unittest van `maakPool`).
-- Een back-up bevat ook het schema; het herstel zet hem terug en migreert daarna. Een migratie moet daarom ook slagen
-  op een database die net uit een back-up is teruggezet, neemt geen eigen transactie, en slaagt ook op een schema dat
-  al nieuw is. Een herstel dat auditregels van na de back-up bewaart, faalt als een latere migratie `audit` veranderde
-  (een check, een kolom); toets zo'n migratie met een herstel uit een back-up van daarvóór (LES-0014; geborgd in
-  `scripts/ci/test-herstel-schema.sh`, ook voor een back-up van vóór 0006).
-- Playwright zet de back/forward-cache (bfcache) van Chromium standaard uit, en de headless shell kent hem niet.
-  Een toets van wat Terug na uitloggen laat zien, start de volledige Chromium zonder
-  `--disable-back-forward-cache`. Een scherm met persoonsgegevens krijgt `no-store`, niet `no-cache` (#212,
-  dreigingsmodel `verslag.md` VS8; geborgd in `tests/veiligheid/terug-na-uitloggen.ts`).
 - Lijn Markdown-tabellen niet uit en draai geen Prettier op `.md` (het staat in `.prettierignore`): een opnieuw
   uitgelijnde tabel laat elke andere PR op hetzelfde bestand botsen (ADR-0019, aanvulling 2026-11-13).
-- Een unieke sleutel houdt de gegevens juist, maar geeft bij twee verzoeken tegelijk een 500 zonder auditregel.
-  Een schrijvende use case op een melding neemt eerst de lock (`vergrendelMelding`) en toetst daarna; test
-  gelijktijdigheid met twee echte transacties en `pg_blocking_pids`, niet met `pg_sleep` (LES-0015, ADR-0033;
-  geborgd in de `*-gelijktijdig`-tests en de geheugenopslag, die schrijven zonder lock weigert).
-- Een wachttijd in een driver past binnen de time-out van de stap, en een gedeelde limiet groeit mee met elk scenario
-  dat naar de browser gaat. Leid de time-out van een stap via de browser af van de langste wachttijd op de
-  inloglimiet, niet van het aantal scenario's van nu (LES-0016; geborgd doordat `tests/stappen/serenity.ts`
-  `LANGSTE_WACHT_OP_INLOGLIMIET_MS` uit de browserdriver optelt bij de time-out).
-- Een teken dat ontbreekt in de uitvoer van `ls`, bewijst niet dat het ding ontbreekt: macOS toont bij extended
-  attributes alleen de `@` en verbergt dan de `+` van een ACL, en een map krijgt daar vanzelf
-  `com.apple.provenance`. Lees een ACL apart (`ls -lde`), en toets een veiligheidscontrole op het platform waar hij
-  draait (LES-0017; geborgd in `scripts/ci/test-back-upmap.sh`).

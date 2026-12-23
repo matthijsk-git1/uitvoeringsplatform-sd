@@ -73,6 +73,12 @@ describe('van een fout alleen de naam en de code, nooit de melding (security.md)
     expect(regel).not.toContain('recipients');
   });
 
+  it('een fout zonder eigen code: de code van de oorzaak, en ook daarvan niet de melding', () => {
+    const oorzaak = Object.assign(new Error(`connect ${ADRES}`), { code: 'ECONNREFUSED' });
+    expect(soortVan(new Error('x', { cause: oorzaak }))).toBe('Error (ECONNREFUSED)');
+    expect(soortVan(new Error('x', { cause: new Error(ADRES) }))).toBe('Error');
+  });
+
   it('een databasefout met een waarde in de melding: alleen de naam en de SQLSTATE', () => {
     // Zo ziet een fout van pg eruit: de naam is `error`, de waarde staat in de melding.
     const fout = Object.assign(new Error(`duplicate key value violates unique constraint (bsn)=(${BSN})`), {

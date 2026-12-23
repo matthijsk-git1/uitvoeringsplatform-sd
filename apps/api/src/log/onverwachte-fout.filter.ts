@@ -9,6 +9,8 @@ import {
 import { BaseExceptionFilter } from '@nestjs/core';
 import type { VerzoekMetGebruiker } from '../authenticatie/decorators.js';
 import { MeldingBezet } from '../bezet/melding-bezet.js';
+import { SchemaLooptAchter } from '../gemeente/beschikbaarheid.js';
+import { DatabaseOnbereikbaar } from '../gemeente/gemeente-databases.js';
 import { GEEN_GEMEENTE, log } from './log.js';
 
 // De tekst die NestJS bij een onverwachte fout naar de client stuurt (`MESSAGES.UNKNOWN_EXCEPTION_MESSAGE`). De
@@ -22,6 +24,8 @@ interface Verzoek extends VerzoekMetGebruiker {
 
 /** Na hoeveel seconden een client het opnieuw kan proberen bij `MeldingBezet` (ADR-0033, aanvulling 2026-11-14). */
 const OPNIEUW_NA_SECONDEN = 2;
+/** Na hoeveel seconden een client het opnieuw kan proberen als de gemeente niet te bedienen is. */
+const NIET_BESCHIKBAAR_SECONDEN = 30;
 
 // De route als patroon (`/meldingen/:id`), niet de URL: die kan een ID of een zoekterm bevatten.
 const routeVan = (verzoek: Verzoek): string =>
@@ -32,13 +36,18 @@ const routeVan = (verzoek: Verzoek): string =>
  * (401, 403, 404, 422, ...) gaat ongewijzigd naar NestJS en komt niet in de log. Voor de rest stuurt het filter
  * hetzelfde antwoord als NestJS, maar logt het zelf: NestJS zou de melding en de stack loggen, en een databasefout
  * kan daarin een waarde bevatten. Het filter logt dus dezelfde fouten als NestJS, alleen zonder inhoud.
- * Eén uitzondering: `MeldingBezet` (een lock_timeout) wordt 503 met `Retry-After` (ADR-0033, aanvulling 2026-11-14).
+ * Twee uitzonderingen, allebei 503 met `Retry-After`: `MeldingBezet` (een lock_timeout; ADR-0033, aanvulling 2026-11-14) en
+ * `DatabaseOnbereikbaar` en `SchemaLooptAchter` (deze gemeente is nu niet te bedienen; ADR-0014, aanvulling 2026-12-23).
  */
 @Catch()
 export class OnverwachteFoutFilter extends BaseExceptionFilter {
   override catch(fout: unknown, host: ArgumentsHost): void {
     if (fout instanceof MeldingBezet && host.getType() === 'http') {
       this.bezet(host);
+      return;
+    }
+    if ((fout instanceof DatabaseOnbereikbaar || fout instanceof SchemaLooptAchter) && host.getType() === 'http') {
+      this.nietBeschikbaar(fout, host);
       return;
     }
     if (fout instanceof HttpException || host.getType() !== 'http') {
@@ -59,19 +68,36 @@ export class OnverwachteFoutFilter extends BaseExceptionFilter {
    * schreef de auditregel al; in de log alleen een waarschuwing met de gemeente en de route.
    */
   private bezet(host: ArgumentsHost): void {
-    const verzoek = host.switchToHttp().getRequest<Verzoek>();
-    const antwoord = host.switchToHttp().getResponse<{
-      setHeader(naam: string, waarde: string): unknown;
-      status(code: number): { json(body: unknown): unknown };
-    }>();
-    antwoord.setHeader('Retry-After', String(OPNIEUW_NA_SECONDEN));
-    antwoord
-      .status(HttpStatus.SERVICE_UNAVAILABLE)
-      .json({ statusCode: HttpStatus.SERVICE_UNAVAILABLE, message: 'Even bezet, probeer het zo opnieuw' });
+    const verzoek = this.antwoord503(host, OPNIEUW_NA_SECONDEN, 'Even bezet, probeer het zo opnieuw');
     log.waarschuwing(
       verzoek.gebruiker?.gemeente ?? GEEN_GEMEENTE,
       `melding bezet (lock_timeout) bij ${verzoek.method ?? '?'} ${routeVan(verzoek)}`,
     );
+  }
+
+  /**
+   * De database van deze gemeente geeft geen verbinding, of haar schema loopt achter (AUD-007, AUD-048). Alleen wie met een geldig
+   * token van die gemeente komt, krijgt dit antwoord, en het zegt niet waarom. Een schema dat achterloopt staat al in de log
+   * (`Beschikbaarheid`), dus daar komt geen regel per verzoek bij.
+   */
+  private nietBeschikbaar(fout: DatabaseOnbereikbaar | SchemaLooptAchter, host: ArgumentsHost): void {
+    const verzoek = this.antwoord503(host, NIET_BESCHIKBAAR_SECONDEN, 'Nu niet beschikbaar, probeer het later opnieuw');
+    if (fout instanceof SchemaLooptAchter) return;
+    log.fout(
+      verzoek.gebruiker?.gemeente ?? GEEN_GEMEENTE,
+      `database onbereikbaar bij ${verzoek.method ?? '?'} ${routeVan(verzoek)}`,
+      fout,
+    );
+  }
+
+  private antwoord503(host: ArgumentsHost, opnieuwNa: number, message: string): Verzoek {
+    const antwoord = host.switchToHttp().getResponse<{
+      setHeader(naam: string, waarde: string): unknown;
+      status(code: number): { json(body: unknown): unknown };
+    }>();
+    antwoord.setHeader('Retry-After', String(opnieuwNa));
+    antwoord.status(HttpStatus.SERVICE_UNAVAILABLE).json({ statusCode: HttpStatus.SERVICE_UNAVAILABLE, message });
+    return host.switchToHttp().getRequest<Verzoek>();
   }
 
   /** Hetzelfde antwoord als `BaseExceptionFilter.handleUnknownError`; alleen de log is anders. */

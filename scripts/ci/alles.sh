@@ -147,6 +147,15 @@ pnpm build
 stap "Herstel vergrendelt de audit (ADR-0021)" "Een auditregel die de app tijdens een herstel schrijft, wacht en gaat niet verloren; herstel-cli op een wegwerp-postgres"
 bash scripts/ci/test-herstel-audit.sh
 
+stap "Herstel brengt een hele zaak terug (ADR-0021, LES-0010)" "Een zaak van de Wmo en een van Jeugd met een rij in elke tabel; een tabel die de proef niet raakt en niet met reden is uitgezonderd, laat de controle falen"
+bash scripts/ci/test-herstel-zaken.sh
+
+stap "Herstel geeft niemand meer toegang dan vlak ervoor (AUD-005, ADR-0021)" "Een blokkade, een beëindigd lidmaatschap en een overgedragen zaak van na de back-up blijven gelden; gevraagd aan de use cases van de API"
+bash scripts/ci/test-herstel-toegang.sh
+
+stap "Herstel past in het geheugen van de herstelpod (AUD-006, ADR-0021)" "Een half miljoen auditregels binnen de limiet van de pod; afgebroken, mislukt of gestopt halverwege verandert niets"
+bash scripts/ci/test-herstel-geheugen.sh
+
 if [ -f pnpm-lock.yaml ]; then
   stap "Kwetsbaarheden in dependencies (hoog en kritiek)" "\`pnpm audit\` op HIGH en CRITICAL"
   pnpm audit --audit-level high

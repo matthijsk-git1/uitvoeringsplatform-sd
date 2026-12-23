@@ -123,9 +123,10 @@ pnpm cluster:oefen-herstel vlietdorp      # merkteken, back-up, verlies, kapotte
   had (ADR-0021, aanvulling 2026-11-14; LES-0014).
 - Het herstel zelf draait herstel-cli in een kortlevende pod (`kubectl run --rm`) met het image van de API op
   digest, als beheerrol, met de securityContext en de secrets van de Job `migratie` (zonder de beheersleutel van de
-  objectopslag).
+  objectopslag). Het leest de back-up als stroom, dus de geheugenlimiet van de pod hangt niet aan het aantal rijen. Komt er 60
+  seconden niets binnen, dan stopt het en verandert er niets (ADR-0021, aanvulling 2026-12-23).
 - De rollen en de database zelf staan niet in de back-up (init-script), de grants wel.
-- Een back-up van een andere gemeente weigert het herstel, vóór er iets verandert: op een grant aan een rol van een
+- Een back-up van een andere gemeente weigert het herstel, en er verandert niets: op een grant aan een rol van een
   andere gemeente, en zonder grants (`--no-acl`) op een auditregel van een andere gemeente (ADR-0021, aanvulling
   2026-12-04).
 - Een back-up is alleen voor de eigenaar: het bestand 600, de map 700. Een map die niet van jou is of

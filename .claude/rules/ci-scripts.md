@@ -27,8 +27,22 @@ paths:
   (`scripts/cluster/herstel-sonde.mjs`) tegen poorten op 127.0.0.1: ze herhaalt de ronde tot het netwerkbeleid van de
   verse pod actief is (na tien seconden geen nieuwe ronde meer; klaar na hoogstens ongeveer veertien), en meldt een
   doel dat open blijft, zodat de controle dan faalt (ADR-0021, aanvulling 2026-12-02; in `pnpm controle`, vereist node)
+- `bash scripts/ci/test-herstel-zaken.sh`: zet in een wegwerpgemeente een hele zaak van de Wmo en van Jeugd neer, met een
+  rij in elke tabel, en toetst dat back-up en herstel ze met dezelfde inhoud terugbrengen. Een tabel die de proef niet raakt
+  en niet met een reden is uitgezonderd, laat hem falen: een migratie met een nieuwe tabel vult dus ook de proefzaak aan,
+  voor Jeugd in `scripts/cluster/herstelzaken.sh` (gedeeld met `cluster:oefen-herstel`), anders in het script zelf
+  (LES-0010; in `pnpm controle`, vereist de binaries van postgres)
+- `bash scripts/ci/test-herstel-toegang.sh`: toetst dat niemand na een herstel bij een zaak kan waar hij er vlak ervoor niet
+  bij kon (AUD-005). Vraagt het aan de use cases van de API (`herstel-toegang-proef.mjs`), met een ouder die na de back-up is
+  geblokkeerd, een beëindigd lidmaatschap en een overgedragen zaak. Komt er een nieuwe manier om toegang in te trekken, dan hoort
+  ze ook hier en in `apps/api/src/database/herstel-toegang.ts` (LES-0025; in `pnpm controle`, vereist de binaries van postgres)
+- `bash scripts/ci/test-herstel-geheugen.sh [aantal]`: zet 500.000 auditregels terug binnen de geheugenlimiet van de herstelpod (uit
+  `infra/k8s/base/platform/migratie.yaml`) en toetst dat een back-up die is afgebroken, een opdracht die faalt en een proces dat
+  halverwege stopt niets veranderen (AUD-006). Op Linux een echte limiet (cgroup v1 als root, anders `systemd-run` via sudo), in CI
+  verplicht; op macOS alleen gemeten. Met `5000000` duurt het ongeveer een kwartier (LES-0027; in `pnpm controle`, vereist de binaries
+  van postgres)
 - `bash scripts/ci/cluster.sh`: de CI-job `cluster`: `cluster:op`, `controleer-afscherming.sh`,
-  `cluster:specificaties`, `controleer-inloglimiet.sh`, `cluster:oefen-herstel` en `cluster:af`; in CI met
+  `cluster:specificaties`, `controleer-inloglimiet.sh`, `cluster:oefen-herstel`, `cluster:oefen-uitval` en `cluster:af`; in CI met
   `scripts/ci/cluster-tools.sh` (kind, flux, cosign, kubectl als release-binary met vaste checksum).
   Op een PR draait de job alleen als `scripts/ci/cluster-nodig.sh` `ja` zegt of met het label
   `cluster`; op main als de PR hem oversloeg (niet na een push met alleen documentatie), en in de wekelijkse schedule en handmatig altijd (ADR-0021; getest in

@@ -289,7 +289,7 @@ besloten.
   `apps/api/src/database/herstel-cli.ts` naast `migreer-cli.ts`. De SQL rond het terugzetten
   (`scripts/cluster/herstel-sql.sh`) is weg. De CLI leest de SQL van de back-up van stdin.
 - [F] node-pg kan geen `COPY ... FROM stdin`. `back-up.sh` maakt de back-up daarom met
-  `pg_dump -Fc --inserts --rows-per-insert=1000`. Een back-up van vóór deze aanvulling (met `COPY`) weigert
+  `pg_dump -Fc --inserts --rows-per-insert=1000` (honderd rijen sinds 2026-12-23, zie de aanvulling). Een back-up van vóór deze aanvulling (met `COPY`) weigert
   `herstel.sh` met een melding; maak dan eerst een nieuwe back-up. De stand van de back-up (de laatste migratie)
   staat in de uitvoer van `back-up.sh` en in de auditregel (tot 2026-12-07 in het doel, daarna in de handeling met het
   doel `gegevens veiligstellen`, ADR-0035).
@@ -372,7 +372,8 @@ besloten.
   controle op het schema tegen: de grants van de gemeente ontbreken dan.
 - [F] Getoetst in `test-herstel-schema.sh` (geval 5): een back-up van wegwerpgemeente A in wegwerpgemeente B, met en
   zonder grants, geeft de melding, en audit, schema en gegevens van B zijn niet veranderd. Zonder de twee controles
-  faalt dat geval (de melding ontbreekt). De unittests van `eisGrantsVanGemeente` staan in `herstel.test.ts`.
+  faalt dat geval (de melding ontbreekt). De unittests van `eisGrantsVanGemeente` staan in `herstel.test.ts` (sinds 2026-12-23 zit
+  die controle in `opdrachtenUit`, binnen de transactie, met de unittests in `back-up-sql.test.ts`; zie de laatste aanvulling).
 
 ## Aanvulling (2026-12-08, een pull request met alleen documentatie slaat `omgeving` en `images` over)
 
@@ -743,3 +744,76 @@ Keuze van Matthijs op het voorstel, 2026-12-21: eerst korter maken, niet de limi
   draaien. Het opzetten kost twee keer tijd, en er is een check meer om op te wachten.
 - Omkeerbaarheid: hoog. `OMGEVING_DEEL` uit de job `omgeving` weg en de job `omgeving-browser`, de output en de
   regels in `wijzigingen.sh` weg: dan draait `omgeving` weer alles.
+
+## Aanvulling (2026-12-23, de herstelproef vraagt het schema welke tabellen er zijn)
+
+- [F] Platformaudit, AUD-040: geen herstelproef zette een rij in een van de 24 tabellen van Jeugd, en niets merkte dat op
+  (LES-0010). Het besluit over back-up en herstel verandert niet; deze aanvulling gaat alleen over het bewijs.
+- [F] `scripts/ci/test-herstel-zaken.sh` draait in `pnpm controle`, op een wegwerpgemeente in een eigen wegwerp-postgres. Eén
+  Wmo-zaak en één Jeugdzaak hebben samen een rij in elke tabel; na back-up, verlies en herstel is per tabel de inhoud gelijk.
+  De uitvoer noemt welke tabellen de proef raakt en welke zijn uitgezonderd, met de reden.
+- [F] De proef leest de tabellen uit het schema. Een nieuwe tabel zonder rij, een uitzondering zonder reden en een uitzondering
+  die niet meer klopt, laten hem falen; het script toetst dat zelf met een tabel die alleen in de wegwerpgemeente bestaat.
+- [F] `oefen-herstel.sh` zet dezelfde Jeugdzaak neer (`scripts/cluster/herstelzaken.sh`), bootst het verlies ook na voor
+  `jeugdaanvraag`, en haalt daarna alleen de eigen zaak weg.
+- Buiten deze proef: de volledige zaak in een back-up van vóór een migratie (`test-herstel-schema.sh` toetst dat met een
+  kleiner merkteken), en het volledige verlies van de database (AUD-038).
+- De ruil: wie een tabel toevoegt, vult ook de proefzaak aan. Dat is de bedoeling.
+- Omkeerbaarheid: hoog; de stap uit `scripts/ci/alles.sh` en de Jeugdzaak uit de oefening weg.
+
+## Aanvulling (2026-12-23, na een herstel heeft niemand meer toegang dan vlak ervoor)
+
+- Status: besloten. Akkoord van Matthijs op 2026-12-23 ("Nooit meer toegang dan vlak ervoor").
+- [F] Platformaudit, AUD-005, nagespeeld op `f2a31df` met de use cases van de API: een ouder die na de back-up was geblokkeerd,
+  een teamleider van wie het lidmaatschap was beëindigd en een consulent van wie de zaken waren overgedragen, konden na het
+  herstel weer bij de zaak. De uitvoer van het herstel zei daar niets over.
+- Besluit: na een herstel kan niemand bij een zaak waar hij er vlak vóór het herstel niet bij kon. `herstel-toegang.ts` doet dat in
+  de transactie van het herstel, na de migraties en het opnieuw vernietigen:
+  - blokkades en opheffingen van na de back-up komen terug (ADR-0043, aanvulling);
+  - lidmaatschappen van na de back-up beëindigd, eindigen opnieuw (ADR-0035, aanvulling);
+  - een zaak die daarna naar een ander ging, staat weer bij die ander (R-010, R-041 van jeugd).
+- **Het herstel weigert** en verandert niets als het de toegang niet kan bewaken. De beheerder bevestigt dan uitdrukkelijk:
+  - een blokkade hoort bij een aanvraag die na de back-up ontstond, en dezelfde ouder heeft voor dat kind geen andere aanvraag. De
+    melding noemt de nummers; per aanvraag `--blokkade-vervalt=<aanvraag>`.
+  - [P] de database kent de back-up niet: de laatste auditregel van de back-up staat er niet in, omdat de database leeg is of opnieuw
+    begon. Ze weet dan niet wat er na de back-up is ingetrokken. Met `--toegang-uit-back-up` geldt de toegang uit de back-up. Dit
+    lost het volledige verlies van een database niet op (AUD-038); het maakt de keuze alleen zichtbaar.
+- [P] Waren de zaken vóór het herstel kwijt en de audittrail niet, dan beslist de audittrail: een blokkade die daarin het laatst
+  staat, geldt weer, en een zaak die na de back-up naar een ander ging, heeft niemand tot de teamleider haar toewijst. Een opheffing
+  leidt het herstel nooit alleen uit de audittrail af.
+- **Audit** (actortype `beheer`, doel `gegevens veiligstellen`): een regel per teruggezette blokkade of opheffing, per zaak met een
+  teruggezette of ingetrokken toewijzing, per vervallen blokkade, en een `raadplegen` per getoond team en per getoonde aanvraag. Het
+  opnieuw beëindigen van een lidmaatschap houdt het doel `toegang inrichten`, via de trigger van migratie 0026.
+- De uitvoer noemt aantallen en interne nummers, geen naam en geen reden.
+- Buiten dit besluit: wat verder na de back-up is vastgelegd, is na een herstel weg, ook als het een handeling tegenhield. Een
+  ingetrokken aanbieding ligt dan weer bij de besluitvormer, en een gesloten Jeugddossier is weer open voor wie het had.
+- [F] Getoetst in `scripts/ci/test-herstel-toegang.sh` (in `pnpm controle`): lezen en handelen via de use cases, de stand, de audit,
+  de uitvoer, een tweede herstel, een tweede gemeente en wat het herstel moet weigeren (GC-196, GC-197).
+- De ruil: de beheerder voegt leden van na de back-up zelf opnieuw toe. Dat is de prijs van dicht bij twijfel.
+- Omkeerbaarheid: hoog; er is geen migratie.
+
+## Aanvulling (2026-12-23, het herstel leest de back-up als stroom)
+
+- [F] Platformaudit, AUD-006, nagespeeld op de code van daarvóór: herstel-cli las de hele back-up in het geheugen. Binnen de limiet van
+  de herstelpod (256 MiB) lukte een herstel met 100.000 auditregels, en werd het proces bij 300.000 gestopt. De database bleef zoals
+  ze was, maar terugzetten kon niet meer. Het besluit over back-up en herstel verandert niet: één transactie, als beheerrol.
+- [F] herstel-cli voert de SQL nu opdracht voor opdracht uit, zoals ze binnenkomt (`apps/api/src/database/back-up-sql.ts`), in dezelfde
+  transactie als eerst. Het piekgebruik hangt niet meer af van de grootte van de back-up, alleen van de grootste INSERT. Dezelfde invoer
+  als eerst wordt geweigerd, met dezelfde meldingen.
+- [F] Gevolg voor de volgorde: dat het slot van pg_dump ontbreekt, een grant aan een rol van een andere gemeente en een verdwaald
+  psql-commando blijken pas onderweg, binnen de transactie, en niet meer ervóór. Dan gaat de transactie terug. Een opdracht over de
+  transactie zelf (`COMMIT`) weigert het herstel daarom ook; pg_dump schrijft die niet.
+- [P] De audit staat op slot terwijl de back-up binnenkomt. Daarom begint de transactie pas als de eerste opdracht er is, en stopt het
+  herstel met een fout als er 60 seconden niets komt.
+- [F] `back-up.sh` zet honderd in plaats van duizend rijen in een INSERT. Met duizend rijen van 54.000 tekens kwam het piekgebruik boven
+  de limiet. Een back-up van vóór deze aanvulling blijft bruikbaar; alleen met duizend van zulke lange teksten achter elkaar past hij
+  niet in de herstelpod.
+- [F] Getoetst in `scripts/ci/test-herstel-geheugen.sh` (in `pnpm controle`): 500.000 auditregels binnen de limiet uit
+  `migratie.yaml`, met tekst over meer regels en lange teksten; afgebroken, mislukt en gestopt halverwege verandert geen tabel, reeks of
+  schema. Met `5000000` als argument draait dezelfde proef met vijf miljoen. De job `cluster` zet 500.000 auditregels terug in de echte
+  herstelpod (`OEFEN_AUDITREGELS`).
+- [F] De alternatieven: een ruimere limiet verschuift de grens alleen, en boven 512 MiB SQL past de back-up niet meer in één
+  JavaScript-string. `psql` in plaats van node-pg kan een stroom lezen, maar het herstel, de migraties en het terugzetten van de audit
+  delen één transactie in node.
+- Buiten deze aanvulling: het SQL-bestand staat in de postgres-pod in `/tmp`, zonder eigen limiet. Het neemt ruimte van de node in.
+- Omkeerbaarheid: hoog; er is geen migratie.

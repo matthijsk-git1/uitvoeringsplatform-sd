@@ -347,6 +347,30 @@ describe('de conceptbeschikking (R-028)', () => {
     });
   });
 
+  it('waarschuwt bij vertrek tot terugzetten of geslaagd opslaan, ook na een fout', async () => {
+    bff.routes[BESCHIKKING] = ok(zonderConcept);
+    bff.routes[OPSLAAN] = () => ({ status: 422, lichaam: { reden: 'motivering te lang' } });
+    open();
+    await kaart('Wat je invult');
+    const vraagt = () => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
+    const wijzig = (value: string) => fireEvent.change(veld('Motivering'), { target: { value } });
+    const bewaar = () => fireEvent.click(screen.getByRole('button', { name: 'Concept opslaan' }));
+    expect(vraagt()).toBe(false);
+    wijzig('Synthetische tekst');
+    expect(vraagt()).toBe(true);
+    wijzig('');
+    expect(vraagt()).toBe(false);
+    wijzig('Synthetische tekst');
+    bewaar();
+    await screen.findByRole('alert');
+    expect(veld('Motivering').value).toBe('Synthetische tekst');
+    expect(vraagt()).toBe(true);
+    bff.routes[OPSLAAN] = ok(conceptOnvolledig);
+    bewaar();
+    await screen.findByText('Het concept is opgeslagen.');
+    await waitFor(() => expect(vraagt()).toBe(false));
+  });
+
   it('een volume dat geen getal is: een fout, geen verzoek', async () => {
     bff.routes[BESCHIKKING] = ok(zonderConcept);
     open();

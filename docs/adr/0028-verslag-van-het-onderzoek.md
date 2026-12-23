@@ -242,7 +242,7 @@ de dag van verstrekken bepaalt of het onderzoek op tijd was (punt 1). [P]
   Weglaten of een ongeldige vorm geeft 400. De API controleert onder de lock op de melding eerst de toegang
   en daarna het nummer. Bij verschil volgt 409 met reden `concept veranderd` en één auditregel
   `verslag bijwerken geweigerd` op de melding. Er wordt niets overschreven.
-- Migratie 0055 start bestaande concepten op 1. Iedere opslag, ook bij het verwerken van een correctie, verhoogt
+- Migratie 0057 start bestaande concepten op 1. Iedere opslag, ook bij het verwerken van een correctie, verhoogt
   het nummer. Zo blijven twee wijzigingen met dezelfde kloktijd te onderscheiden. De verstrekte versies en de
   bestaande toets op `bijgewerkt` bij delen en verwerken blijven apart.
 - De werkplek haalt na dit conflict de actuele inhoud opnieuw op met de gebruikelijke autorisatie en audit.

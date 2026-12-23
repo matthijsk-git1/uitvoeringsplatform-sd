@@ -2,12 +2,13 @@ import 'reflect-metadata';
 import { readdirSync, readFileSync } from 'node:fs';
 import { Controller, Get, Global, type INestApplication, Module } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { pasInstellingenToe } from '../app-instellingen.js';
 import { parseGemeente } from '../gemeente/gemeente.js';
-import { GemeenteDatabases } from '../gemeente/gemeente-databases.js';
+import { Beschikbaarheid } from '../gemeente/beschikbaarheid.js';
 import { GezondheidModule } from '../gezondheid/gezondheid.module.js';
 import { IkModule } from '../ik/ik.module.js';
+import { LogModule } from '../log/log.module.js';
 import { AuthenticatieModule } from './authenticatie.module.js';
 import { leesAuthenticatieConfiguratie } from './configuratie.js';
 import { Rollen, ToegangInUseCase } from './decorators.js';
@@ -56,11 +57,22 @@ class TestController {
 @Module({ controllers: [TestController] })
 class TestModule {}
 
-/** Zoals `GemeenteModule` (globaal) voor `/gereed`: elke database antwoordt. */
+/** De gemeenten waarvan het schema in een test achterloopt. */
+const schemaLooptAchter = new Set<string>();
+
+/** Zoals `GemeenteModule` (globaal): elke gemeente is te bedienen, tenzij de test iets anders zegt. */
 @Global()
 @Module({
-  providers: [{ provide: GemeenteDatabases, useValue: { nietBereikbaar: async () => [] } }],
-  exports: [GemeenteDatabases],
+  providers: [
+    {
+      provide: Beschikbaarheid,
+      useValue: {
+        standen: async () => new Map([['vlietdorp', 'beschikbaar']]),
+        schemaPast: async (gemeente: string) => !schemaLooptAchter.has(gemeente),
+      },
+    },
+  ],
+  exports: [Beschikbaarheid],
 })
 class NepGemeenteModule {}
 
@@ -77,7 +89,7 @@ beforeAll(async () => {
     sleutels.bron,
   );
   const module = await Test.createTestingModule({
-    imports: [AuthenticatieModule, NepGemeenteModule, GezondheidModule, IkModule, TestModule],
+    imports: [AuthenticatieModule, NepGemeenteModule, GezondheidModule, IkModule, LogModule, TestModule],
   })
     .overrideProvider(TokenControle)
     .useValue(controle)
@@ -180,6 +192,33 @@ describe('guards', () => {
     const tekst = await antwoord.text();
     expect(JSON.parse(tekst)).toEqual({ id: 'u-kees', gemeente: 'vlietdorp', rollen: ['inwoner'] });
     expect(tekst).not.toContain(TESTBSN_A);
+  });
+
+  // AUD-048 (ADR-0014, aanvulling 2026-12-23): niet half werken met een schema dat ouder is dan de code.
+  describe('het schema van een gemeente loopt achter op de code', () => {
+    beforeEach(() => void schemaLooptAchter.add('vlietdorp'));
+    afterEach(() => schemaLooptAchter.clear());
+
+    it('elk verzoek van die gemeente: 503 met Retry-After, zonder reden; de andere gemeente werkt', async () => {
+      const antwoord = await vraag('/ik', await maakToken(sleutels, { realm: 'vlietdorp', rollen: ['consulent'] }));
+
+      expect(antwoord.status).toBe(503);
+      expect(antwoord.headers.get('retry-after')).toBe('30');
+      expect(await antwoord.json()).toEqual({
+        statusCode: 503,
+        message: 'Nu niet beschikbaar, probeer het later opnieuw',
+      });
+      const ander = await vraag('/ik', await maakToken(sleutels, { realm: 'heuvelstad', rollen: ['consulent'] }));
+      expect(ander.status).toBe(200);
+    });
+
+    it('zonder token of met de verkeerde rol blijft het 401 en 403, en de openbare routes blijven 200', async () => {
+      const zonderRol = await maakToken(sleutels, { realm: 'vlietdorp', rollen: ['offline_access'] });
+      expect((await vraag('/ik')).status).toBe(401);
+      expect((await vraag('/ik', zonderRol)).status).toBe(403);
+      expect((await vraag('/health')).status).toBe(200);
+      expect((await vraag('/gereed')).status).toBe(200);
+    });
   });
 
   it('een route met @ToegangInUseCase zonder token: 401', async () => {

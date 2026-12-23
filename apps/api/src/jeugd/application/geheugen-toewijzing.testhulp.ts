@@ -133,6 +133,9 @@ export class GeheugenJeugdwachtrij implements Verzendtransacties<Jeugdverzendops
     if (bericht === undefined || toewijzing === undefined) throw new Error('onbekend bericht in de test');
     return werk({
       bericht: async (): Promise<BerichtInWachtrij> => bericht,
+      // Zoals de view van migratie 0055: na de aanname leest de verzender de inhoud niet meer.
+      inhoud: async () =>
+        aanbieder.pogingen.some((p) => p.bericht === id && p.uitkomst === 'aangenomen') ? undefined : bericht.inhoud,
       pogingen: async () => aanbieder.pogingen.filter((p) => p.bericht === id),
       heeftRetourbericht: async () => aanbieder.retouren.some((r) => r.bericht === id),
       teToetsen: async () => ({

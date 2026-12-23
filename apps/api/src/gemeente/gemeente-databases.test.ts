@@ -1,11 +1,17 @@
 import pg from 'pg';
-import type { Kysely } from 'kysely';
+import { type Kysely, sql } from 'kysely';
 import { describe, expect, it } from 'vitest';
 import type { Schema } from '../database/schema.js';
 import { Log } from '../log/log.js';
 import { leesConfiguratie, leesLockTimeout } from './configuratie.js';
 import { parseGemeente } from './gemeente.js';
-import { GemeenteDatabases, maakPool, type Verbinding } from './gemeente-databases.js';
+import {
+  DatabaseOnbereikbaar,
+  GemeenteDatabases,
+  maakPool,
+  maakPostgresDatabase,
+  type Verbinding,
+} from './gemeente-databases.js';
 
 const configuratie = leesConfiguratie({
   DB_HOST: 'db.lokaal',
@@ -64,50 +70,8 @@ describe('GemeenteDatabases', () => {
     expect(() => databases.voor(parseGemeente('elders', ['elders']))).toThrow(/Geen database voor gemeente elders/);
   });
 
-  it('nietBereikbaar: de gemeenten waarvan de database niet of te laat antwoordt, elk met de eigen verbinding', async () => {
-    const { databases } = nepDatabases();
-    const gevraagd: string[] = [];
-    const antwoordt = async (database: Kysely<Schema>) => {
-      const { verbinding } = database as unknown as { verbinding: Verbinding };
-      gevraagd.push(`${verbinding.gebruiker}@${verbinding.database}`);
-      if (verbinding.database === 'gemeente_heuvelstad') throw new Error('verbinding geweigerd');
-    };
-
-    expect(await databases.nietBereikbaar(50, antwoordt)).toEqual(['heuvelstad']);
-    expect(gevraagd.sort()).toEqual(['app_heuvelstad@gemeente_heuvelstad', 'app_vlietdorp@gemeente_vlietdorp']);
-    expect(await databases.nietBereikbaar(50, async () => undefined)).toEqual([]);
-    // Antwoordt een database niet, dan wacht de controle niet langer dan de wachttijd.
-    const hangt = (database: Kysely<Schema>) =>
-      (database as unknown as { verbinding: Verbinding }).verbinding.database === 'gemeente_vlietdorp'
-        ? new Promise(() => undefined)
-        : Promise.resolve();
-    expect(await databases.nietBereikbaar(50, hangt)).toEqual(['vlietdorp']);
-  });
-
-  it('nietBereikbaar: zolang een vraag hangt, start een volgende controle geen nieuwe; daarna wel', async () => {
-    const { databases } = nepDatabases();
-    let gesteld = 0;
-    let antwoord: () => void = () => undefined;
-    const traag = (database: Kysely<Schema>) => {
-      if ((database as unknown as { verbinding: Verbinding }).verbinding.database !== 'gemeente_vlietdorp') {
-        return Promise.resolve();
-      }
-      gesteld += 1;
-      return new Promise<void>((klaar) => {
-        antwoord = klaar;
-      });
-    };
-
-    expect(await databases.nietBereikbaar(20, traag)).toEqual(['vlietdorp']);
-    expect(await databases.nietBereikbaar(20, traag)).toEqual(['vlietdorp']);
-    expect(gesteld).toBe(1);
-
-    antwoord();
-    expect(await databases.nietBereikbaar(20, traag)).toEqual([]);
-    expect(gesteld).toBe(1);
-    // De vorige vraag is klaar: een nieuwe controle stelt een nieuwe vraag.
-    const snel = await databases.nietBereikbaar(20, async () => undefined);
-    expect(snel).toEqual([]);
+  it('gemeenten: alleen de namen, op volgorde van de configuratie', () => {
+    expect(nepDatabases().databases.gemeenten).toEqual(['vlietdorp', 'heuvelstad']);
   });
 
   it('sluit alle verbindingen bij afsluiten', async () => {
@@ -219,5 +183,33 @@ describe('maakPool: lock_timeout (ADR-0033, aanvulling 2026-11-14)', () => {
 
   it.each([0, -5, 1.5, Number.NaN])('maakPool weigert een lock_timeout van %s', (waarde) => {
     expect(() => maakPool(verbinding, vlietdorp, undefined, waarde)).toThrow(/lock_timeout/);
+  });
+});
+
+describe('een database die geen verbinding geeft (AUD-007)', () => {
+  // Poort 1 op deze machine: daar luistert niets.
+  const verbinding: Verbinding = {
+    host: '127.0.0.1',
+    poort: 1,
+    database: 'gemeente_vlietdorp',
+    gebruiker: 'app_vlietdorp',
+    wachtwoord: 'geheim-v',
+  };
+  const vlietdorp = parseGemeente('vlietdorp', ['vlietdorp']);
+
+  it('geeft DatabaseOnbereikbaar, met de oorzaak en zonder adres of wachtwoord in de melding', async () => {
+    const database = maakPostgresDatabase(verbinding, vlietdorp);
+    const fout = await sql`select 1`.execute(database).catch((f: unknown) => f);
+    await database.destroy();
+
+    expect(fout).toBeInstanceOf(DatabaseOnbereikbaar);
+    expect((fout as Error).message).toBe('Geen verbinding met de database van de gemeente');
+    expect((fout as Error).cause).toMatchObject({ code: 'ECONNREFUSED' });
+  });
+
+  it('een verzoek wacht hoogstens 7 seconden op een verbinding: korter dan de BFF op de API wacht', async () => {
+    const pool = maakPool(verbinding, vlietdorp);
+    expect(pool.options.connectionTimeoutMillis).toBe(7000);
+    await pool.end();
   });
 });

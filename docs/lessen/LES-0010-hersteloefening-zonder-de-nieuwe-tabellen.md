@@ -47,3 +47,16 @@ niet op wat er toevallig staat; anders ziet ze een schemawijziging pas als ieman
 - Waar: `scripts/cluster/oefen-herstel.sh`
 - [P] Voorstel voor later: bij een migratie die een tabel met een foreign key naar `melding` of
   `persoon` toevoegt, ook het merkteken uitbreiden; daar bestaat nog geen automatische controle.
+
+## Aanvulling (2026-12-23, opnieuw gebeurd bij Jeugd)
+
+- [F] Het voorstel hierboven bleef liggen, en het patroon kwam terug: Jeugd bracht 24 tabellen onder `jeugdaanvraag`, en
+  geen herstelproef zette daar een rij in (platformaudit, AUD-040). Het herstel van Jeugd werkte wel; niets bewees het.
+- [F] De controle die ontbrak, is er nu. `scripts/ci/test-herstel-zaken.sh` (in `pnpm controle`) zet van elk domein een
+  zaak neer met een rij in elke tabel en vergelijkt per tabel de inhoud na het herstel. Een tabel zonder rij die niet met een
+  reden is uitgezonderd, laat hem falen. Hij kijkt naar het hele schema, niet alleen naar foreign keys: een tabel als
+  `medewerker` verwijst nergens naar en werd eerder ook gemist.
+- [F] `oefen-herstel.sh` zet dezelfde Jeugdzaak neer en weigert vóór de back-up als er een tabel onder `jeugdaanvraag`
+  ontbreekt.
+- Aangescherpte les: een lijst die iemand moet bijhouden, is geen borging. Laat de proef zelf aan het schema vragen welke
+  tabellen er zijn.

@@ -396,8 +396,8 @@ staat in de stand.
   bericht via de link uit de mail, één melding met documenten en het persoonlijk plan, het verslag met reactie en een
   correctieverzoek.
 - **Gereedheid van de API** (`GET /gereed`, #361): zonder token, `curl http://127.0.0.1:3000/gereed` geeft 200 en
-  `{"status":"gereed"}` zolang de database van elke gemeente antwoordt, anders 503. `GET /health` zegt alleen of de API
-  leeft. Doorlopen op 2026-12-06.
+  `{"status":"gereed"}` zolang minstens één gemeente te bedienen is, anders 503 (sinds 2026-12-23; daarvoor pas als elke
+  database antwoordde). `GET /health` zegt alleen of de API leeft. Doorlopen op 2026-12-06.
 - **Even bezet** (503 met `Retry-After`, #356, ADR-0033): wacht een verzoek te lang op een lock, dan zegt het scherm
   dat het even bezet is en over hoeveel seconden je het opnieuw kunt proberen; in het portaal bij melden "Het portaal
   is even bezet. Uw melding is niet verstuurd; probeer het over … seconden opnieuw." (#383). In een demo met één

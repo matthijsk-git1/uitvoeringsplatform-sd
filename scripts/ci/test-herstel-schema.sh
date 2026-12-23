@@ -269,7 +269,9 @@ aanvraag_met_concept() { # melding en aanvraag met dit ID
     insert into aanvraag (id, melding, voorziening, aanvraagdatum, weg, ontvangen_op)
     values ('$1', '$1', 'proefvoorziening', '2027-02-08', 'portaal', '2027-02-08T09:15:00Z');
     insert into conceptbeschikking (aanvraag, volgnummer, opgeslagen_door, opgeslagen_op)
-    values ('$1', 1, 'proef', '2027-02-09T09:00:00Z')"
+    values ('$1', 1, 'proef', '2027-02-09T09:00:00Z');
+    insert into aanbieding (aanvraag, volgnummer, verslagversie, aangeboden_door, aangeboden_op)
+    values ('$1', 1, 2, 'proef', '2027-02-09T10:00:00Z')"
 }
 sql_proef "insert into gemeente_instelling (toets, functie) values ('altijd', 'proeffunctie');
   insert into voorziening (id, naam) values ('proefvoorziening', 'Proefvoorziening')"
@@ -300,6 +302,8 @@ geval "de audit is alleen gegroeid: alleen het herstel erbij, geen regel van het
 geval "de aanvraag en haar conceptbeschikking uit de back-up staan er, die van na de back-up niet" \
   "$(sql_proef "select string_agg(a.id || ' ' || c.volgnummer, ',' order by a.id) from aanvraag a
     join conceptbeschikking c on c.aanvraag = a.id")" "$merkteken-A 1"
+geval "de aanbieding uit de back-up houdt haar versie van het verslag (ADR-0037, migratie 0054)" \
+  "$(sql_proef "select string_agg(aanvraag || ' ' || verslagversie, ',') from aanbieding")" "$merkteken-A 2"
 geval "de instelling van de gemeente staat zoals in de back-up, als één rij" \
   "$(sql_proef "select string_agg(toets || ' ' || functie, ',') from gemeente_instelling")" "altijd proeffunctie"
 geval "de app-rol voegt na het herstel toe aan aanvraag en leest de instelling, en schrijft die niet" \

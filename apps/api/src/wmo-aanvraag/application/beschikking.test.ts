@@ -103,7 +103,7 @@ const fout = async (belofte: Promise<unknown>): Promise<unknown> =>
 /** Fatima slaat het volledige concept op en biedt versie 1 aan. */
 async function aangeboden(o: ReturnType<typeof opzet>, wie = FATIMA) {
   await o.voorbereiden.opslaan(wie, 'M-1', CONCEPT);
-  return o.voorbereiden.aanbieden(wie, 'M-1', { versie: 1 });
+  return o.voorbereiden.aanbieden(wie, 'M-1', { versie: 1, verslagversie: 1 });
 }
 
 describe('R-028 de conceptbeschikking voorbereiden', () => {
@@ -152,7 +152,11 @@ describe('R-028 de conceptbeschikking voorbereiden', () => {
   it('alleen de vaste velden, ook genest; niets van de melding of van wie opsloeg', async () => {
     const o = opzet();
     await aangeboden(o);
-    await o.besluiten.stuurTerug(TARA, 'A-1', { versie: 1, reden: 'Synthetisch: de einddatum ontbreekt' });
+    await o.besluiten.stuurTerug(TARA, 'A-1', {
+      versie: 1,
+      verslagversie: 1,
+      reden: 'Synthetisch: de einddatum ontbreekt',
+    });
 
     const beeld = await o.voorbereiden.inzien(FATIMA, 'M-1');
 
@@ -182,7 +186,7 @@ describe('R-028 de conceptbeschikking voorbereiden', () => {
     const o = opzet();
     await o.voorbereiden.opslaan(FATIMA, 'M-1', { ...CONCEPT, motivering: '' });
 
-    const f = await fout(o.voorbereiden.aanbieden(FATIMA, 'M-1', { versie: 1 }));
+    const f = await fout(o.voorbereiden.aanbieden(FATIMA, 'M-1', { versie: 1, verslagversie: 1 }));
 
     expect(f).toBeInstanceOf(BeschikkingGeweigerd);
     expect(f).toMatchObject({ reden: 'onvolledig', ontbreekt: ['motivering'] });
@@ -288,7 +292,9 @@ describe('R-028 de conceptbeschikking voorbereiden', () => {
 
     expect(await fout(o.voorbereiden.inzien(wie, 'M-1'))).toBeInstanceOf(MeldingNietGevonden);
     expect(await fout(o.voorbereiden.opslaan(wie, 'M-1', CONCEPT))).toBeInstanceOf(MeldingNietGevonden);
-    expect(await fout(o.voorbereiden.aanbieden(wie, 'M-1', { versie: 1 }))).toBeInstanceOf(MeldingNietGevonden);
+    expect(await fout(o.voorbereiden.aanbieden(wie, 'M-1', { versie: 1, verslagversie: 1 }))).toBeInstanceOf(
+      MeldingNietGevonden,
+    );
 
     expect(o.opslag.versies).toHaveLength(1);
     expect(o.opslag.aanbiedingen).toEqual([]);
@@ -305,7 +311,7 @@ describe('R-028 de conceptbeschikking voorbereiden', () => {
     await o.voorbereiden.opslaan(FATIMA, 'M-1', CONCEPT);
     await o.voorbereiden.opslaan(FATIMA, 'M-1', { ...CONCEPT, einddatum: '2027-09-30' });
 
-    const f = await fout(o.voorbereiden.aanbieden(FATIMA, 'M-1', { versie: 1 }));
+    const f = await fout(o.voorbereiden.aanbieden(FATIMA, 'M-1', { versie: 1, verslagversie: 1 }));
 
     expect(f).toBeInstanceOf(StandVeranderd);
     expect(f).toMatchObject({ reden: 'concept veranderd' });
@@ -316,7 +322,7 @@ describe('R-028 de conceptbeschikking voorbereiden', () => {
     const o = opzet();
     await aangeboden(o);
 
-    expect(await fout(o.voorbereiden.aanbieden(FATIMA, 'M-1', { versie: 1 }))).toMatchObject({
+    expect(await fout(o.voorbereiden.aanbieden(FATIMA, 'M-1', { versie: 1, verslagversie: 1 }))).toMatchObject({
       reden: 'al aangeboden',
     });
     expect(o.opslag.aanbiedingen).toHaveLength(1);
@@ -338,7 +344,7 @@ describe('R-029 aanbieden, toetsen en terugsturen', () => {
     const o = opzet();
 
     const naAanbieden = await aangeboden(o);
-    const naToets = await o.besluiten.keurGoed(TARA, 'A-1', { versie: 1 });
+    const naToets = await o.besluiten.keurGoed(TARA, 'A-1', { versie: 1, verslagversie: 1 });
 
     expect(naAanbieden.aanvraag && naAanbieden.stand).toBe('wacht op toets');
     expect(naToets.stand).toBe('wacht op vaststellen');
@@ -357,7 +363,7 @@ describe('R-029 aanbieden, toetsen en terugsturen', () => {
     const HANNA = { id: 'T-2', gemeente: vlietdorp, rollen: ['teamleider', 'toetser', 'besluitvormer'] };
 
     const naAanbieden = await aangeboden(o);
-    const f = await fout(o.besluiten.keurGoed(HANNA, 'A-1', { versie: 1 }));
+    const f = await fout(o.besluiten.keurGoed(HANNA, 'A-1', { versie: 1, verslagversie: 1 }));
 
     expect(naAanbieden.aanvraag && naAanbieden.stand).toBe('wacht op vaststellen');
     expect(f).toBeInstanceOf(BeschikkingGeweigerd);
@@ -372,7 +378,7 @@ describe('R-029 aanbieden, toetsen en terugsturen', () => {
     await aangeboden(o, fatimaOokToetser);
     o.opslag.audit = [];
 
-    const f = await fout(o.besluiten.keurGoed(fatimaOokToetser, 'A-1', { versie: 1 }));
+    const f = await fout(o.besluiten.keurGoed(fatimaOokToetser, 'A-1', { versie: 1, verslagversie: 1 }));
 
     expect(f).toMatchObject({ reden: 'eigen zaak' });
     expect(o.opslag.toetsen).toEqual([]);
@@ -395,6 +401,7 @@ describe('R-029 aanbieden, toetsen en terugsturen', () => {
 
     const terug = await o.besluiten.stuurTerug(TARA, 'A-1', {
       versie: 1,
+      verslagversie: 1,
       reden: ' de einddatum ontbreekt in de motivering ',
     });
     const gezien = await o.voorbereiden.inzien(FATIMA, 'M-1');
@@ -402,8 +409,8 @@ describe('R-029 aanbieden, toetsen en terugsturen', () => {
       ...CONCEPT,
       motivering: `${MOTIVERING} Tot en met 31 augustus 2027.`,
     });
-    const opnieuw = await o.voorbereiden.aanbieden(FATIMA, 'M-1', { versie: 2 });
-    const goed = await o.besluiten.keurGoed(TARA, 'A-1', { versie: 2 });
+    const opnieuw = await o.voorbereiden.aanbieden(FATIMA, 'M-1', { versie: 2, verslagversie: 1 });
+    const goed = await o.besluiten.keurGoed(TARA, 'A-1', { versie: 2, verslagversie: 1 });
 
     expect(terug.stand).toBe('teruggestuurd');
     expect(gezien).toMatchObject({
@@ -440,7 +447,7 @@ describe('R-029 aanbieden, toetsen en terugsturen', () => {
     await aangeboden(o);
     o.opslag.audit = [];
 
-    const f = await fout(o.besluiten.stuurTerug(TARA, 'A-1', { versie: 1, reden: '   ' }));
+    const f = await fout(o.besluiten.stuurTerug(TARA, 'A-1', { versie: 1, verslagversie: 1, reden: '   ' }));
 
     expect(f).toBeInstanceOf(BeschikkingGeweigerd);
     expect(o.opslag.toetsen).toEqual([]);
@@ -459,7 +466,7 @@ describe('R-029 aanbieden, toetsen en terugsturen', () => {
   it('verandert de consulent het concept na het goedkeuren, dan vervalt de goedkeuring', async () => {
     const o = opzet();
     await aangeboden(o);
-    await o.besluiten.keurGoed(TARA, 'A-1', { versie: 1 });
+    await o.besluiten.keurGoed(TARA, 'A-1', { versie: 1, verslagversie: 1 });
 
     const beeld = await o.voorbereiden.opslaan(FATIMA, 'M-1', { ...CONCEPT, einddatum: '2027-09-30' });
 
@@ -471,7 +478,9 @@ describe('R-029 aanbieden, toetsen en terugsturen', () => {
     const o = opzet();
     await aangeboden(o);
 
-    expect(await fout(o.besluiten.keurGoed(TARA, 'A-1', { versie: 2 }))).toMatchObject({ reden: 'concept veranderd' });
+    expect(await fout(o.besluiten.keurGoed(TARA, 'A-1', { versie: 2, verslagversie: 1 }))).toMatchObject({
+      reden: 'concept veranderd',
+    });
     expect(await fout(o.besluiten.keurGoed(TARA, 'A-1', {}))).toMatchObject({ reden: 'concept veranderd' });
     expect(o.opslag.toetsen).toEqual([]);
   });
@@ -479,9 +488,9 @@ describe('R-029 aanbieden, toetsen en terugsturen', () => {
   it('twee keer toetsen: de tweede 409, niet in deze stand', async () => {
     const o = opzet();
     await aangeboden(o);
-    await o.besluiten.keurGoed(TARA, 'A-1', { versie: 1 });
+    await o.besluiten.keurGoed(TARA, 'A-1', { versie: 1, verslagversie: 1 });
 
-    const f = await fout(o.besluiten.stuurTerug(TARA, 'A-1', { versie: 1, reden: 'Synthetisch' }));
+    const f = await fout(o.besluiten.stuurTerug(TARA, 'A-1', { versie: 1, verslagversie: 1, reden: 'Synthetisch' }));
 
     expect(f).toBeInstanceOf(StandVeranderd);
     expect(o.opslag.toetsen).toHaveLength(1);
@@ -494,8 +503,12 @@ describe('R-029 aanbieden, toetsen en terugsturen', () => {
     o.opslag.audit = [];
     const alleenBesluitvormer = { id: 'T-9', gemeente: vlietdorp, rollen: ['teamleider', 'besluitvormer'] };
 
-    expect(await fout(o.besluiten.keurGoed(alleenBesluitvormer, 'A-1', { versie: 1 }))).toBeInstanceOf(GeenRol);
-    expect(await fout(o.besluiten.stuurTerug(DAAN, 'A-1', { versie: 1, reden: 'x' }))).toBeInstanceOf(GeenRol);
+    expect(
+      await fout(o.besluiten.keurGoed(alleenBesluitvormer, 'A-1', { versie: 1, verslagversie: 1 })),
+    ).toBeInstanceOf(GeenRol);
+    expect(await fout(o.besluiten.stuurTerug(DAAN, 'A-1', { versie: 1, verslagversie: 1, reden: 'x' }))).toBeInstanceOf(
+      GeenRol,
+    );
 
     expect(o.opslag.toetsen).toEqual([]);
     expect(o.audit()).toEqual([
@@ -507,7 +520,9 @@ describe('R-029 aanbieden, toetsen en terugsturen', () => {
   it('een onbekende aanvraag: niet gevonden, met een auditregel', async () => {
     const o = opzet();
 
-    expect(await fout(o.besluiten.keurGoed(TARA, 'A-9', { versie: 1 }))).toBeInstanceOf(MeldingNietGevonden);
+    expect(await fout(o.besluiten.keurGoed(TARA, 'A-9', { versie: 1, verslagversie: 1 }))).toBeInstanceOf(
+      MeldingNietGevonden,
+    );
     expect(o.audit()).toEqual(['T-1: toetsen geweigerd beschikking A-9 (besluit toetsen)']);
   });
 
@@ -517,7 +532,7 @@ describe('R-029 aanbieden, toetsen en terugsturen', () => {
     o.opslag.audit = [];
     o.opslag.bezet.add('M-1');
 
-    expect(await fout(o.besluiten.keurGoed(TARA, 'A-1', { versie: 1 }))).toBeInstanceOf(MeldingBezet);
+    expect(await fout(o.besluiten.keurGoed(TARA, 'A-1', { versie: 1, verslagversie: 1 }))).toBeInstanceOf(MeldingBezet);
     expect(o.opslag.toetsen).toEqual([]);
     expect(o.audit()).toEqual(['T-1: toetsen bezet beschikking A-1 (besluit toetsen)']);
   });
@@ -556,7 +571,7 @@ describe('R-029 wat de toetser en de besluitvormer zien (PL6, GC-150)', () => {
   it('na de goedkeuring opent de besluitvormer haar met het doel besluit nemen', async () => {
     const o = opzet();
     await aangeboden(o);
-    await o.besluiten.keurGoed(TARA, 'A-1', { versie: 1 });
+    await o.besluiten.keurGoed(TARA, 'A-1', { versie: 1, verslagversie: 1 });
     o.opslag.audit = [];
 
     expect((await o.besluiten.inzien(TARA, 'A-1')).stand).toBe('wacht op vaststellen');
@@ -575,7 +590,7 @@ describe('R-029 wat de toetser en de besluitvormer zien (PL6, GC-150)', () => {
   it('alleen toetser: wat wacht op vaststellen is niet voor haar', async () => {
     const o = opzet();
     await aangeboden(o);
-    await o.besluiten.keurGoed(TARA, 'A-1', { versie: 1 });
+    await o.besluiten.keurGoed(TARA, 'A-1', { versie: 1, verslagversie: 1 });
     const alleenToetser = { id: 'T-8', gemeente: vlietdorp, rollen: ['toetser'] };
 
     expect(await fout(o.besluiten.inzien(alleenToetser, 'A-1'))).toBeInstanceOf(MeldingNietGevonden);
@@ -614,7 +629,7 @@ describe('R-029 wat de toetser en de besluitvormer zien (PL6, GC-150)', () => {
   it('de lijst na de goedkeuring: wacht op vaststellen, met het doel besluit nemen', async () => {
     const o = opzet();
     await aangeboden(o);
-    await o.besluiten.keurGoed(TARA, 'A-1', { versie: 1 });
+    await o.besluiten.keurGoed(TARA, 'A-1', { versie: 1, verslagversie: 1 });
     o.opslag.audit = [];
 
     expect((await o.besluiten.lijst(TARA)).besluiten).toMatchObject([
@@ -628,8 +643,8 @@ describe('R-029 wat de toetser en de besluitvormer zien (PL6, GC-150)', () => {
     await o.voorbereiden.opslaan(FATIMA, 'M-1', CONCEPT);
     expect((await o.besluiten.lijst(TARA)).besluiten).toEqual([]);
 
-    await o.voorbereiden.aanbieden(FATIMA, 'M-1', { versie: 1 });
-    await o.besluiten.stuurTerug(TARA, 'A-1', { versie: 1, reden: 'Synthetisch' });
+    await o.voorbereiden.aanbieden(FATIMA, 'M-1', { versie: 1, verslagversie: 1 });
+    await o.besluiten.stuurTerug(TARA, 'A-1', { versie: 1, verslagversie: 1, reden: 'Synthetisch' });
     expect((await o.besluiten.lijst(TARA)).besluiten).toEqual([]);
 
     // Bekendgemaakt (R-030; de handeling zelf staat in vaststellen.test.ts).

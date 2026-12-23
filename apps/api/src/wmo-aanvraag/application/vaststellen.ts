@@ -15,6 +15,7 @@ import {
   redenNietVaststellen,
   stelBeschikkingOp,
 } from '../domain/beschikking.js';
+import { zagLaatsteVerslag } from '../domain/conceptbeschikking.js';
 import { binnenBeslistermijn } from '../domain/beslistermijn.js';
 import { type CliëntVoorBericht, maakToewijzing, stelToewijzingsberichtOp } from '../domain/toewijzing.js';
 import type { Berichtenformaat } from './berichtenformaat.js';
@@ -26,6 +27,7 @@ import {
   beslistermijnOmTeTonen,
   blokkenVoor,
   GeenRol,
+  type GezieneVersies,
   inhoudVan,
   leesDossier,
   StandVeranderd,
@@ -42,8 +44,9 @@ import {
 //   3. elk verplicht deel is er, ook de functie en het mandaatbesluit uit de configuratie (422 met wat ontbreekt);
 //   4. de cliënt stemde in met berichten via het portaal (422 `bekendmaken per post is nog niet mogelijk`; B-007 art.
 //      2:8).
-// Een onbekende aanvraag is 404; een beschikking die al is bekendgemaakt, of een andere versie dan de besluitvormer
-// zag, is 409. Slaagt het, dan in één transactie, na de lock op de melding (ADR-0033): de beschikking als
+// Een onbekende aanvraag is 404; een beschikking die al is bekendgemaakt, een aanbieding die is vervallen door een
+// nieuwe versie van het verslag (R-028), of een andere versie van het concept of het verslag dan de besluitvormer zag,
+// is 409. Slaagt het, dan in één transactie, na de lock op de melding (ADR-0033): de beschikking als
 // momentopname, het bericht `beschikking` voor de cliënt, de melding naar `afgerond` (R-004) en precies één
 // auditregel van de besluitvormer.
 //
@@ -112,11 +115,7 @@ export class BeschikkingVaststellen {
     eis(KETENVERZENDER, DOEL_TOEWIJZEN);
   }
 
-  async stelVast(
-    medewerker: Medewerker,
-    aanvraagId: string,
-    invoer: { readonly versie?: number | undefined },
-  ): Promise<Bekendgemaakt> {
+  async stelVast(medewerker: Medewerker, aanvraagId: string, invoer: GezieneVersies): Promise<Bekendgemaakt> {
     const tijdstip = this.nu();
     const { gemeente } = medewerker;
     const regel = (handeling: string): AuditRegel => ({
@@ -148,6 +147,7 @@ export class BeschikkingVaststellen {
             const dossier = await leesDossier(opslag, bekend);
             if (dossier === undefined) return { weigering: new BeschikkingGeweigerd('gemeente niet ingesteld') };
             if (dossier.stand === 'bekendgemaakt') return { weigering: new StandVeranderd('al bekendgemaakt') };
+            if (dossier.stand === 'aanbieding vervallen') return { weigering: new StandVeranderd('verslag veranderd') };
             // 2. Aangeboden, en waar de gemeente toetst goedgekeurd en daarna niet veranderd.
             const reden = redenNietVaststellen(dossier.stand);
             if (reden !== null || dossier.laatste === undefined) {
@@ -155,6 +155,9 @@ export class BeschikkingVaststellen {
             }
             if (invoer.versie !== dossier.laatste.volgnummer) {
               return { weigering: new StandVeranderd('concept veranderd') };
+            }
+            if (!zagLaatsteVerslag(invoer.verslagversie, dossier.verslag?.versie)) {
+              return { weigering: new StandVeranderd('verslag veranderd') };
             }
             // 3. Elk verplicht deel.
             const inhoud = inhoudVan(dossier.laatste);
@@ -197,8 +200,7 @@ export class BeschikkingVaststellen {
             }
 
             const dagtekening = meldingsdatumUit(tijdstip);
-            const verslag = await opslag.laatsteVerstrekteVersie(bekend.melding);
-            const tekst = stelBeschikkingOp(blokkenVoor(gemeente, dossier, verslag), inhoud, dagtekening);
+            const tekst = stelBeschikkingOp(blokkenVoor(gemeente, dossier), inhoud, dagtekening);
             if (tekst === undefined) throw new Error('Een volledige conceptbeschikking gaf geen beschikking');
             // De inwoner krijgt deze datum: buiten de feestdagentabel een fout, geen gok, en er verandert niets (ADR-0015).
             const bezwaarTot = bepaalBezwaartermijn(dagtekening).laatsteDag;

@@ -85,6 +85,17 @@ export function meldingpoortIn(trx: Transaction<Schema>): Meldingpoort {
         onderwerpen: await onderwerpenVan(trx, kop.id, laatste.versie),
       };
     },
+    laatsteVerslagversies: async (meldingen) => {
+      if (meldingen.length === 0) return new Map();
+      const rijen = await trx
+        .selectFrom('verslagversie')
+        .innerJoin('verslag', 'verslag.id', 'verslagversie.verslag')
+        .select(['verslag.melding', (eb) => eb.fn.max('verslagversie.versie').as('versie')])
+        .where('verslag.melding', 'in', meldingen)
+        .groupBy('verslag.melding')
+        .execute();
+      return new Map(rijen.map((r) => [r.melding, r.versie]));
+    },
     retourtaak: async (melding, taak) => {
       const rij = await trx
         .selectFrom('taak')

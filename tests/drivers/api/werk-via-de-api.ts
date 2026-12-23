@@ -92,6 +92,7 @@ const bewaringUit = (b: BewaringVanDeApi): BewaringVanDeZaak => ({
 interface BeschikkingVanDeApi {
   stand: string | null;
   concept: { versie: number } | null;
+  vast: { verslag: { versie: number } | null };
   teruggestuurd: { reden: string } | null;
 }
 
@@ -704,10 +705,11 @@ export class WerkMetHetPlatformViaDeApi extends WerkMetHetPlatform {
   }
 
   async biedConceptAan(melding: string): Promise<UitkomstBesluit> {
-    // De versie die de consulent zag, zoals het scherm haar meestuurt.
-    const { concept } = await this.#beschikking(melding);
+    // De versies van het concept en het verslag die de consulent zag, zoals het scherm ze meestuurt.
+    const { concept, vast } = await this.#beschikking(melding);
     const pad = `/meldingen/${encodeURIComponent(melding)}/beschikking/aanbieden`;
-    return uitkomstVanHetBesluit(pad, await this.#vraag(pad, 'POST', { versie: concept?.versie }));
+    const gezien = { versie: concept?.versie, verslagversie: vast.verslag?.versie ?? null };
+    return uitkomstVanHetBesluit(pad, await this.#vraag(pad, 'POST', gezien));
   }
 
   async conceptbeschikking(melding: string): Promise<Conceptstand> {
@@ -748,16 +750,24 @@ export class WerkMetHetPlatformViaDeApi extends WerkMetHetPlatform {
   }
 
   /**
-   * Een handeling op één besluit, met de versie van het concept zoals de toetser of besluitvormer haar ziet als hij het
-   * besluit opent. Wie het besluit niet mag zien, stuurt geen versie mee; de API weigert dan op de rol.
+   * De versies van het concept en het verslag zoals de toetser of besluitvormer ze ziet als hij het besluit opent. Wie
+   * het besluit niet mag zien, heeft geen versies; de API weigert dan op de rol.
    */
+  async #gezienOpHetBesluit(aanvraag: string): Promise<object> {
+    const antwoord = await this.#vraag(`/besluiten/${encodeURIComponent(aanvraag)}`);
+    if (antwoord.status !== 200) return {};
+    const { concept, verslag } = (await antwoord.json()) as {
+      concept: { versie: number };
+      verslag: { versie: number } | null;
+    };
+    return { versie: concept.versie, verslagversie: verslag?.versie ?? null };
+  }
+
+  /** Een handeling op één besluit, met de versies die op het scherm staan. */
   async #opHetBesluit(aanvraag: string, handeling: string, extra: object = {}): Promise<UitkomstBesluit> {
-    const basis = `/besluiten/${encodeURIComponent(aanvraag)}`;
-    const gezien = await this.#vraag(basis);
-    const versie =
-      gezien.status === 200 ? ((await gezien.json()) as { concept: { versie: number } }).concept.versie : undefined;
-    const pad = `${basis}/${handeling}`;
-    return uitkomstVanHetBesluit(pad, await this.#vraag(pad, 'POST', { versie, ...extra }));
+    const gezien = await this.#gezienOpHetBesluit(aanvraag);
+    const pad = `/besluiten/${encodeURIComponent(aanvraag)}/${handeling}`;
+    return uitkomstVanHetBesluit(pad, await this.#vraag(pad, 'POST', { ...gezien, ...extra }));
   }
 
   keurGoed(aanvraag: string): Promise<UitkomstBesluit> {
@@ -770,6 +780,20 @@ export class WerkMetHetPlatformViaDeApi extends WerkMetHetPlatform {
 
   stelVastEnMaakBekend(aanvraag: string): Promise<UitkomstBesluit> {
     return this.#opHetBesluit(aanvraag, 'vaststellen');
+  }
+
+  /** Per aanvraag wat het scherm toonde toen de besluitvormer het opende. */
+  readonly #openBesluiten = new Map<string, object>();
+
+  async openOmVastTeStellen(aanvraag: string): Promise<void> {
+    this.#openBesluiten.set(aanvraag, await this.#gezienOpHetBesluit(aanvraag));
+  }
+
+  async stelVastVanafHetOpenScherm(aanvraag: string): Promise<UitkomstBesluit> {
+    const gezien = this.#openBesluiten.get(aanvraag);
+    if (gezien === undefined) throw new Error('De beschikking is niet eerst geopend om haar vast te stellen');
+    const pad = `/besluiten/${encodeURIComponent(aanvraag)}/vaststellen`;
+    return uitkomstVanHetBesluit(pad, await this.#vraag(pad, 'POST', gezien));
   }
 
   // De vernietigingslijst en de controle (R-035; ADR-0041). Een zaak bij haar nummer zoals de gemeente het kent.

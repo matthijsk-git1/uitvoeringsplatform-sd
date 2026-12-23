@@ -13,7 +13,9 @@ import {
   type Toetsinstelling,
   toetsConceptinvoer,
   type VasteBlokken,
+  zagLaatsteVerslag,
   zelfdeInhoud,
+  ZONDER_VERSLAG,
 } from '../domain/conceptbeschikking.js';
 import type { BerichtInOverzicht, Beschikkingopslag, Beschikkingtransacties } from './beschikkingopslag.js';
 import {
@@ -24,6 +26,7 @@ import {
   type ConceptInBeschikking,
   conceptInBeschikking,
   type Dossier,
+  type GezieneVersies,
   inhoudVan,
   leesDossier,
   StandVeranderd,
@@ -32,8 +35,9 @@ import {
 // R-028 Besluit voorbereiden (docs/context/wmo-aanvraag/regels.md; besluiten-briefing-e.md punt 7; ADR-0037).
 // De consulent aan wie de melding is toegewezen, met het doel `besluit voorbereiden`; alleen als er een aanvraag is.
 // Opslaan mag onvolledig en voegt een versie toe; aanbieden kan alleen als elk verplicht deel er is, en gaat over de
-// versie die de consulent zag. Beide schrijven `beschikking voorbereiden` (ADR-0037 kent geen eigen handeling voor
-// aanbieden), een weigering `beschikking voorbereiden geweigerd`, een bezette melding `... bezet` (ADR-0033).
+// versie die de consulent zag, op de laatst verstrekte versie van het verslag. Beide schrijven `beschikking
+// voorbereiden` (ADR-0037 kent geen eigen handeling voor aanbieden), een weigering `beschikking voorbereiden
+// geweigerd`, een bezette melding `... bezet` (ADR-0033).
 // Het object in de audit is de beschikking, met het ID van de aanvraag (ADR-0037, aanvulling 2026-12-10); zonder
 // aanvraag of zonder toegang de melding. Eerst de lock op de melding, dan toetsen, dan schrijven.
 
@@ -205,22 +209,40 @@ export class BeschikkingVoorbereiden {
 
   /**
    * Biedt de versie aan die de consulent zag: aan de toets, of zonder toets aan de besluitvormer (R-029). 422 met wat
-   * ontbreekt als een verplicht deel leeg is; 409 als het concept intussen is veranderd of al is aangeboden.
+   * ontbreekt als een verplicht deel leeg is; 409 als het concept of het verslag intussen is veranderd, of als het al
+   * is aangeboden. Is een eerdere aanbieding vervallen door een nieuwe versie van het verslag, dan wordt dezelfde
+   * inhoud als nieuwe versie van het concept aangeboden: een versie wordt hoogstens één keer aangeboden (ADR-0037,
+   * aanvulling 2026-12-23).
    */
   async aanbieden(
     medewerker: Medewerker,
     melding: string,
-    invoer: { readonly versie?: number | undefined },
+    invoer: GezieneVersies,
   ): Promise<BeschikkingVoorDeConsulent> {
     const tijdstip = this.nu();
     return this.#schrijvend(medewerker, melding, async (opslag, dossier) => {
       if (dossier.laatste === undefined) return { weigering: new BeschikkingGeweigerd('geen concept') };
       if (invoer.versie !== dossier.laatste.volgnummer) return { weigering: new StandVeranderd('concept veranderd') };
-      if (dossier.aanbieding !== undefined) return { weigering: new StandVeranderd('al aangeboden') };
+      const vervallen = dossier.stand === 'aanbieding vervallen';
+      if (dossier.aanbieding !== undefined && !vervallen) return { weigering: new StandVeranderd('al aangeboden') };
+      if (!zagLaatsteVerslag(invoer.verslagversie, dossier.verslag?.versie)) {
+        return { weigering: new StandVeranderd('verslag veranderd') };
+      }
       const ontbreekt = ontbrekendeDelen(inhoudVan(dossier.laatste));
       if (ontbreekt.length > 0) return { weigering: new BeschikkingGeweigerd('onvolledig', ontbreekt) };
+      let { volgnummer } = dossier.laatste;
+      if (vervallen) {
+        volgnummer += 1;
+        await opslag.voegConceptversieToe(melding, dossier.aanvraag.id, {
+          ...inhoudVan(dossier.laatste),
+          volgnummer,
+          opgeslagenDoor: medewerker.id,
+          opgeslagenOp: tijdstip,
+        });
+      }
       await opslag.voegAanbiedingToe(melding, dossier.aanvraag.id, {
-        volgnummer: dossier.laatste.volgnummer,
+        volgnummer,
+        verslagversie: dossier.verslag?.versie ?? ZONDER_VERSLAG,
         door: medewerker.id,
         op: tijdstip,
       });
@@ -280,12 +302,11 @@ export class BeschikkingVoorbereiden {
     opslag: Beschikkingopslag,
     dossier: Dossier,
   ): Promise<BeschikkingVoorDeConsulent> {
-    const verslag = await opslag.laatsteVerstrekteVersie(dossier.aanvraag.melding);
     return {
       aanvraag: aanvraagInBeschikking(dossier.aanvraag),
       toets: dossier.instelling.toets,
       stand: dossier.stand,
-      vast: blokkenVoor(medewerker.gemeente, dossier, verslag),
+      vast: blokkenVoor(medewerker.gemeente, dossier),
       concept: dossier.laatste === undefined ? null : conceptInBeschikking(dossier.laatste),
       teruggestuurd:
         dossier.teruggestuurd === undefined

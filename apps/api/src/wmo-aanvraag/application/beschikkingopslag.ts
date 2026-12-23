@@ -49,6 +49,11 @@ export interface Conceptversie extends Conceptinhoud {
 
 export interface Aanbieding {
   readonly volgnummer: number;
+  /**
+   * De versie van het verslag waarop is aangeboden (R-028); `ZONDER_VERSLAG` als er geen verstrekt verslag was. Null
+   * alleen bij een aanbieding van vóór migratie 0054.
+   */
+  readonly verslagversie: number | null;
   readonly door: string;
   readonly op: string;
 }
@@ -86,7 +91,12 @@ export interface AangebodenAanvraag {
   readonly aanvraagdatum: Kalenderdatum;
   /** De uitkomst van de toets op die aanbieding, of null. */
   readonly uitkomst: Toetsuitkomst | null;
+  /** De versie van het verslag waarop is aangeboden, zoals in `Aanbieding`. */
+  readonly verslagversie: number | null;
 }
+
+/** Een nieuwe aanbieding weet altijd op welke versie van het verslag zij rust. */
+export type NieuweAanbieding = Aanbieding & { readonly verslagversie: number };
 
 /** Eén bericht van een toewijzing zoals de consulent het ziet (R-032, R-033): geen inhoud, geen kenmerk. */
 export interface BerichtInOverzicht {
@@ -128,7 +138,7 @@ export interface Beschikkingopslag extends Aanvraagopslag {
   /** Voor de lijst Besluiten (PL6): in één query, zonder inhoud. */
   aangebodenAanvragen(): Promise<AangebodenAanvraag[]>;
   voegConceptversieToe(melding: string, aanvraag: string, versie: Conceptversie): Promise<void>;
-  voegAanbiedingToe(melding: string, aanvraag: string, aanbieding: Aanbieding): Promise<void>;
+  voegAanbiedingToe(melding: string, aanvraag: string, aanbieding: NieuweAanbieding): Promise<void>;
   voegToetsToe(melding: string, aanvraag: string, toets: Toets): Promise<void>;
   /** Eén beschikking per aanvraag (primaire sleutel). */
   voegBeschikkingToe(melding: string, aanvraag: string, beschikking: VastgesteldeBeschikking): Promise<void>;

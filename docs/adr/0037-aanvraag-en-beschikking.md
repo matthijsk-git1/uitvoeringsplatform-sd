@@ -324,6 +324,45 @@ Aanvulling (2026-12-20, alsnog instemmen bij het aanvragen):
 Wat wacht op een antwoord van buiten, en dus [Q] blijft: de vragen voor de privacy officer, de juridische toets en het
 klantpanel in R-028, R-029 en R-030. Een eigen veld voor de officiële naam van de gemeente is uitgesteld (een issue).
 
+Aanvulling (2026-12-23, een nieuwe versie van het verslag laat de aanbieding vervallen; AUD-001, #533):
+
+[F] Besloten door Matthijs op 2026-12-23. Aanleiding: de toets en het vaststellen keken alleen naar de versie van het
+concept. Werd het verslag na het aanbieden of na de goedkeuring gecorrigeerd, dan stelde de besluitvormer zonder
+waarschuwing vast, en noemde de beschikking een versie van het verslag die niemand bij de toets had gezien.
+
+Overwogen:
+
+- A (gekozen): de aanbieding, met haar goedkeuring, geldt voor één versie van het verslag en vervalt bij een nieuwe
+  versie. De consulent biedt opnieuw aan, ook met dezelfde tekst; de toets begint opnieuw. Nadeel: ook een kleine
+  correctie kost een nieuwe toets.
+- B: de goedkeuring blijft staan en de beschikking noemt de versie die is getoetst. Afgewezen: de inwoner krijgt dan
+  een beschikking op een verslag dat al is gecorrigeerd, terwijl het college rekening houdt met de uitkomsten van het
+  onderzoek (B-001 art. 2.3.5 lid 3).
+- C: alleen de besluitvormer waarschuwen. Afgewezen: de toets gaat dan nog steeds over een ander verslag.
+
+Wat daarmee vastligt [F]:
+
+- Het moment dat telt is het verstrekken van een nieuwe versie van het verslag: het verwerken van een correctie, of de
+  eerste verstrekking als er zonder verslag was aangeboden. Een open correctieverzoek of "niet overnemen" verandert
+  niets. Elke nieuwe versie telt; het systeem beoordeelt niet of de wijziging ertoe doet.
+- `aanbieding` krijgt de kolom `verslagversie` (migratie 0054): de versie waarop is aangeboden, `0` als er geen
+  verstrekt verslag was, en `null` voor een aanbieding van vóór de migratie. Van die laatste is niet vast te stellen
+  welke versie de consulent zag (een tijdstip bewijst dat niet, LES-0023). Zo'n open aanbieding vervalt daarom één
+  keer; wat al is bekendgemaakt, verandert niet.
+- Een zesde stand, `aanbieding vervallen`, afgeleid zoals de andere (optie 2A): aangeboden, niet teruggestuurd en niet
+  bekendgemaakt, op een andere versie van het verslag dan de laatst verstrekte. Het is iets anders dan
+  `teruggestuurd`: er is geen toetser die iets vond en er is geen reden om te lezen.
+- Wie aanbiedt, goedkeurt, terugstuurt of vaststelt, stuurt naast `versie` ook `verslagversie` mee: de versie die op
+  het scherm stond, of `null` als er geen verslag stond. Klopt ze niet, ontbreekt ze, of is de aanbieding vervallen,
+  dan `409` met de reden `verslag veranderd` en een auditregel `... geweigerd`. De toets valt na de lock op de melding
+  (ADR-0033), die ook het verwerken van een correctie neemt.
+- Opnieuw aanbieden is één handeling: in de stand `aanbieding vervallen` voegt aanbieden een kopie van de laatste
+  versie van het concept toe en biedt die aan. De regel "een versie wordt hoogstens één keer aangeboden" blijft zo
+  staan, en de oude aanbieding en goedkeuring blijven bewaard.
+- Een vervallen aanbieding staat niet in de lijst Besluiten en is er niet te openen (`404`, zoals elke stand die niet
+  op de toetser of besluitvormer wacht). De consulent ziet de stand op Besluit voorbereiden.
+- [Q] Een signaal aan de consulent in de werkvoorraad is er nog niet; dat hoort bij AUD-020.
+
 ## Gevolgen
 
 - Positief:

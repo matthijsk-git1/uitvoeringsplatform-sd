@@ -7,9 +7,11 @@ import {
   frequentieUitOpslag,
   ontbrekendeDelen,
   REDEN_NIET_VIA_BERICHTENVERKEER_MAX,
+  isOpLaatsteVerslag,
   standVan,
   toetsConceptinvoer,
   vasteBlokken,
+  zagLaatsteVerslag,
   zelfdeInhoud,
 } from './conceptbeschikking.js';
 
@@ -129,7 +131,14 @@ describe('R-028 de vorm van het concept', () => {
 });
 
 describe('R-029 de stand, afgeleid', () => {
-  const basis = { toets: 'altijd', bekendgemaakt: false, aangeboden: false, uitkomst: null } as const;
+  const basis = {
+    toets: 'altijd',
+    bekendgemaakt: false,
+    aangeboden: false,
+    uitkomst: null,
+    opLaatsteVerslag: true,
+  } as const;
+  const nieuwVerslag = { ...basis, aangeboden: true, opLaatsteVerslag: false } as const;
 
   it.each([
     ['opgeslagen, niet aangeboden', basis, 'concept'],
@@ -138,8 +147,41 @@ describe('R-029 de stand, afgeleid', () => {
     ['GC-148: teruggestuurd', { ...basis, aangeboden: true, uitkomst: 'teruggestuurd' }, 'teruggestuurd'],
     ['GC-144: goedgekeurd', { ...basis, aangeboden: true, uitkomst: 'goedgekeurd' }, 'wacht op vaststellen'],
     ['bekendgemaakt', { ...basis, aangeboden: true, uitkomst: 'goedgekeurd', bekendgemaakt: true }, 'bekendgemaakt'],
+    ['GC-195: aangeboden, daarna een nieuw verslag', nieuwVerslag, 'aanbieding vervallen'],
+    [
+      'GC-192: goedgekeurd, daarna een nieuw verslag',
+      { ...nieuwVerslag, uitkomst: 'goedgekeurd' },
+      'aanbieding vervallen',
+    ],
+    ['GC-193: zonder toets, daarna een nieuw verslag', { ...nieuwVerslag, toets: 'nooit' }, 'aanbieding vervallen'],
+    ['teruggestuurd blijft teruggestuurd', { ...nieuwVerslag, uitkomst: 'teruggestuurd' }, 'teruggestuurd'],
+    ['niet aangeboden blijft concept', { ...nieuwVerslag, aangeboden: false }, 'concept'],
+    ['bekendgemaakt blijft bekendgemaakt', { ...nieuwVerslag, bekendgemaakt: true }, 'bekendgemaakt'],
   ] as const)('%s: %j is %s', (_naam, verloop, stand) => {
     expect(standVan(verloop)).toBe(stand);
+  });
+
+  it.each([
+    ['dezelfde versie', 1, 1, true],
+    ['een nieuwere versie', 1, 2, false],
+    ['zonder verslag aangeboden en nog steeds zonder', 0, undefined, true],
+    ['zonder verslag aangeboden, daarna het eerste', 0, 1, false],
+    ['van vóór migratie 0054, met een verslag', null, 1, false],
+    ['van vóór migratie 0054, zonder verslag', null, undefined, false],
+  ])('een aanbieding geldt voor één versie van het verslag: %s', (_naam, aangebodenOp, laatste, geldt) => {
+    expect(isOpLaatsteVerslag(aangebodenOp, laatste)).toBe(geldt);
+  });
+
+  it.each([
+    ['de laatste versie', 2, 2, true],
+    ['een oudere versie', 1, 2, false],
+    ['geen verslag, en er is er geen', null, undefined, true],
+    ['geen verslag, terwijl er een is', null, 1, false],
+    ['een versie, terwijl er geen is', 1, undefined, false],
+    ['niets meegestuurd, met een verslag', undefined, 1, false],
+    ['niets meegestuurd, zonder verslag', undefined, undefined, false],
+  ])('wat er op het scherm stond: %s', (_naam, gezien, laatste, goed) => {
+    expect(zagLaatsteVerslag(gezien, laatste)).toBe(goed);
   });
 
   it('wie een versie opsloeg of aanbood, toetst haar niet (GC-147)', () => {

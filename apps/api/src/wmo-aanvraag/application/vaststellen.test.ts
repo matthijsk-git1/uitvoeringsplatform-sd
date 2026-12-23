@@ -144,8 +144,9 @@ const fout = async (belofte: Promise<unknown>): Promise<unknown> =>
 /** Fatima biedt versie 1 aan en (waar de gemeente toetst) Tara keurt goed; daarna is het de dag van bekendmaken. */
 async function klaarVoorVaststellen(o: ReturnType<typeof opzet>, concept: object = CONCEPT) {
   await o.voorbereiden.opslaan(FATIMA, 'M-1', concept);
-  await o.voorbereiden.aanbieden(FATIMA, 'M-1', { versie: 1 });
-  if (o.opslag.instelling?.toets === 'altijd') await o.besluiten.keurGoed(ALLEEN_TOETSER, 'A-1', { versie: 1 });
+  await o.voorbereiden.aanbieden(FATIMA, 'M-1', { versie: 1, verslagversie: 1 });
+  if (o.opslag.instelling?.toets === 'altijd')
+    await o.besluiten.keurGoed(ALLEEN_TOETSER, 'A-1', { versie: 1, verslagversie: 1 });
   o.opslag.audit = [];
   o.klok.nu = BEKENDMAKEN;
 }
@@ -155,7 +156,7 @@ describe('R-030 vaststellen en bekendmaken', () => {
     const o = opzet();
     await klaarVoorVaststellen(o);
 
-    const antwoord = await o.vaststellen.stelVast(TARA, 'A-1', { versie: 1 });
+    const antwoord = await o.vaststellen.stelVast(TARA, 'A-1', { versie: 1, verslagversie: 1 });
 
     // 1. De beschikking met dagtekening 2027-02-15 en stand `bekendgemaakt`.
     expect(antwoord).toEqual({
@@ -217,7 +218,7 @@ describe('R-030 vaststellen en bekendmaken', () => {
   it('daarna staat ze niet meer in de lijst Besluiten en kan de consulent het concept niet meer veranderen (GC-151)', async () => {
     const o = opzet();
     await klaarVoorVaststellen(o);
-    await o.vaststellen.stelVast(TARA, 'A-1', { versie: 1 });
+    await o.vaststellen.stelVast(TARA, 'A-1', { versie: 1, verslagversie: 1 });
 
     expect((await o.besluiten.lijst(TARA)).besluiten).toEqual([]);
     expect(await o.voorbereiden.inzien(FATIMA, 'M-1')).toMatchObject({ stand: 'bekendgemaakt' });
@@ -230,10 +231,10 @@ describe('R-030 vaststellen en bekendmaken', () => {
   it('een tweede keer vaststellen: al bekendgemaakt (409), geen tweede beschikking of bericht', async () => {
     const o = opzet();
     await klaarVoorVaststellen(o);
-    await o.vaststellen.stelVast(TARA, 'A-1', { versie: 1 });
+    await o.vaststellen.stelVast(TARA, 'A-1', { versie: 1, verslagversie: 1 });
     o.opslag.audit = [];
 
-    const tweede = await fout(o.vaststellen.stelVast(TARA, 'A-1', { versie: 1 }));
+    const tweede = await fout(o.vaststellen.stelVast(TARA, 'A-1', { versie: 1, verslagversie: 1 }));
 
     expect(tweede).toBeInstanceOf(StandVeranderd);
     expect(tweede).toMatchObject({ reden: 'al bekendgemaakt' });
@@ -248,11 +249,11 @@ describe('R-030 vaststellen en bekendmaken', () => {
     o.opslag.audit = [];
 
     // 1. Na het aanbieden wacht de beschikking op de toets.
-    const naAanbieden = await o.voorbereiden.aanbieden(FATIMA, 'M-1', { versie: 1 });
+    const naAanbieden = await o.voorbereiden.aanbieden(FATIMA, 'M-1', { versie: 1, verslagversie: 1 });
     expect(naAanbieden).toMatchObject({ stand: 'wacht op toets' });
 
     // 2. Vaststellen zonder toets: geweigerd, niets bekendgemaakt, de melding blijft in behandeling.
-    const zonderToets = await fout(o.vaststellen.stelVast(TARA, 'A-1', { versie: 1 }));
+    const zonderToets = await fout(o.vaststellen.stelVast(TARA, 'A-1', { versie: 1, verslagversie: 1 }));
     expect(zonderToets).toBeInstanceOf(BeschikkingGeweigerd);
     expect(zonderToets).toMatchObject({ reden: 'toets ontbreekt' });
     expect(o.opslag.beschikkingen).toEqual([]);
@@ -267,20 +268,28 @@ describe('R-030 vaststellen en bekendmaken', () => {
     for (const regel of o.regels()) expect(regel).toMatchObject({ objecttype: 'beschikking', objectId: 'A-1' });
 
     // 4. Na het goedkeuren wacht ze op vaststellen, en dan slaagt het.
-    const naToets = await o.besluiten.keurGoed(TARA, 'A-1', { versie: 1 });
+    const naToets = await o.besluiten.keurGoed(TARA, 'A-1', { versie: 1, verslagversie: 1 });
     expect(naToets.stand).toBe('wacht op vaststellen');
     expect(o.regels().at(-1)).toMatchObject({ actor: 'T-1', handeling: 'toetsen', doel: 'besluit toetsen' });
     o.klok.nu = BEKENDMAKEN;
-    expect(await o.vaststellen.stelVast(TARA, 'A-1', { versie: 1 })).toMatchObject({ stand: 'bekendgemaakt' });
+    expect(await o.vaststellen.stelVast(TARA, 'A-1', { versie: 1, verslagversie: 1 })).toMatchObject({
+      stand: 'bekendgemaakt',
+    });
   });
 
   it('na terugsturen wordt vaststellen ook geweigerd (GC-144)', async () => {
     const o = opzet();
     await o.voorbereiden.opslaan(FATIMA, 'M-1', CONCEPT);
-    await o.voorbereiden.aanbieden(FATIMA, 'M-1', { versie: 1 });
+    await o.voorbereiden.aanbieden(FATIMA, 'M-1', { versie: 1, verslagversie: 1 });
 
-    await o.besluiten.stuurTerug(ALLEEN_TOETSER, 'A-1', { versie: 1, reden: 'Synthetisch: de motivering is te kort' });
-    expect(await fout(o.vaststellen.stelVast(TARA, 'A-1', { versie: 1 }))).toMatchObject({ reden: 'teruggestuurd' });
+    await o.besluiten.stuurTerug(ALLEEN_TOETSER, 'A-1', {
+      versie: 1,
+      verslagversie: 1,
+      reden: 'Synthetisch: de motivering is te kort',
+    });
+    expect(await fout(o.vaststellen.stelVast(TARA, 'A-1', { versie: 1, verslagversie: 1 }))).toMatchObject({
+      reden: 'teruggestuurd',
+    });
 
     expect(o.opslag.beschikkingen).toEqual([]);
     expect(o.opslag.meldingen.map((m) => m.status)).toEqual(['in behandeling']);
@@ -292,20 +301,24 @@ describe('R-030 vaststellen en bekendmaken', () => {
     await o.voorbereiden.opslaan(FATIMA, 'M-1', { ...CONCEPT, motivering: 'Synthetisch: aangepast na de toets' });
     o.opslag.audit = [];
 
-    expect(await fout(o.vaststellen.stelVast(TARA, 'A-1', { versie: 2 }))).toMatchObject({ reden: 'niet aangeboden' });
+    expect(await fout(o.vaststellen.stelVast(TARA, 'A-1', { versie: 2, verslagversie: 1 }))).toMatchObject({
+      reden: 'niet aangeboden',
+    });
     expect(o.audit()).toEqual(['T-1: vaststellen en bekendmaken geweigerd beschikking A-1 (besluit nemen)']);
   });
 
   it('zonder concept: niet aangeboden', async () => {
     const o = opzet();
-    expect(await fout(o.vaststellen.stelVast(TARA, 'A-1', { versie: 1 }))).toMatchObject({ reden: 'niet aangeboden' });
+    expect(await fout(o.vaststellen.stelVast(TARA, 'A-1', { versie: 1, verslagversie: 1 }))).toMatchObject({
+      reden: 'niet aangeboden',
+    });
   });
 
   it('een andere versie dan de besluitvormer zag: concept veranderd (409)', async () => {
     const o = opzet();
     await klaarVoorVaststellen(o);
 
-    const antwoord = await fout(o.vaststellen.stelVast(TARA, 'A-1', { versie: 2 }));
+    const antwoord = await fout(o.vaststellen.stelVast(TARA, 'A-1', { versie: 2, verslagversie: 1 }));
 
     expect(antwoord).toBeInstanceOf(StandVeranderd);
     expect(antwoord).toMatchObject({ reden: 'concept veranderd' });
@@ -319,18 +332,18 @@ describe('R-030 vaststellen en bekendmaken', () => {
     await o.voorbereiden.opslaan(FATIMA, 'M-1', CONCEPT);
 
     // 1. Na het aanbieden wacht ze meteen op vaststellen; er is geen toets.
-    expect(await o.voorbereiden.aanbieden(FATIMA, 'M-1', { versie: 1 })).toMatchObject({
+    expect(await o.voorbereiden.aanbieden(FATIMA, 'M-1', { versie: 1, verslagversie: 1 })).toMatchObject({
       stand: 'wacht op vaststellen',
     });
     // 3. Toetsen wordt geweigerd.
-    const toetsen = await fout(o.besluiten.keurGoed(TARA, 'A-1', { versie: 1 }));
+    const toetsen = await fout(o.besluiten.keurGoed(TARA, 'A-1', { versie: 1, verslagversie: 1 }));
     expect(toetsen).toBeInstanceOf(BeschikkingGeweigerd);
     expect(toetsen).toMatchObject({ reden: 'geen toets in deze gemeente' });
     o.opslag.audit = [];
 
     // 2. Vaststellen en bekendmaken op 10 februari 2027 slaagt.
     o.klok.nu = '2027-02-10T10:00:00.000Z';
-    const antwoord = await o.vaststellen.stelVast(TARA, 'A-1', { versie: 1 });
+    const antwoord = await o.vaststellen.stelVast(TARA, 'A-1', { versie: 1, verslagversie: 1 });
 
     expect(antwoord).toMatchObject({ stand: 'bekendgemaakt', dagtekening: '2027-02-10' });
     expect(o.opslag.meldingen).toMatchObject([{ id: 'M-1', status: 'afgerond' }]);
@@ -342,11 +355,13 @@ describe('R-030 vaststellen en bekendmaken', () => {
   it('PL5: wie toetste, mag ook vaststellen', async () => {
     const o = opzet();
     await o.voorbereiden.opslaan(FATIMA, 'M-1', CONCEPT);
-    await o.voorbereiden.aanbieden(FATIMA, 'M-1', { versie: 1 });
-    await o.besluiten.keurGoed(TARA, 'A-1', { versie: 1 });
+    await o.voorbereiden.aanbieden(FATIMA, 'M-1', { versie: 1, verslagversie: 1 });
+    await o.besluiten.keurGoed(TARA, 'A-1', { versie: 1, verslagversie: 1 });
     o.klok.nu = BEKENDMAKEN;
 
-    expect(await o.vaststellen.stelVast(TARA, 'A-1', { versie: 1 })).toMatchObject({ stand: 'bekendgemaakt' });
+    expect(await o.vaststellen.stelVast(TARA, 'A-1', { versie: 1, verslagversie: 1 })).toMatchObject({
+      stand: 'bekendgemaakt',
+    });
   });
 
   it('zonder functie of mandaatbesluit in de configuratie geweigerd, met wat ontbreekt (GC-146)', async () => {
@@ -354,7 +369,7 @@ describe('R-030 vaststellen en bekendmaken', () => {
     await klaarVoorVaststellen(o);
     o.opslag.instelling = { toets: 'altijd', functie: null, mandaatbesluit: null, gemeentecode: '0518' };
 
-    const antwoord = await fout(o.vaststellen.stelVast(TARA, 'A-1', { versie: 1 }));
+    const antwoord = await fout(o.vaststellen.stelVast(TARA, 'A-1', { versie: 1, verslagversie: 1 }));
 
     expect(antwoord).toBeInstanceOf(BeschikkingGeweigerd);
     expect(antwoord).toMatchObject({ reden: 'onvolledig', ontbreekt: ['functie', 'mandaatbesluit'] });
@@ -367,7 +382,7 @@ describe('R-030 vaststellen en bekendmaken', () => {
     await klaarVoorVaststellen(o);
     o.opslag.instemmingen.clear();
 
-    const antwoord = await fout(o.vaststellen.stelVast(TARA, 'A-1', { versie: 1 }));
+    const antwoord = await fout(o.vaststellen.stelVast(TARA, 'A-1', { versie: 1, verslagversie: 1 }));
 
     // 1. 422 met de reden.
     expect(antwoord).toBeInstanceOf(BeschikkingGeweigerd);
@@ -398,16 +413,22 @@ describe('R-030 vaststellen en bekendmaken', () => {
     });
 
     o.opslag.instemmingen.add('P-1');
-    expect(await o.vaststellen.stelVast(TARA, 'A-1', { versie: 1 })).toMatchObject({ stand: 'bekendgemaakt' });
+    expect(await o.vaststellen.stelVast(TARA, 'A-1', { versie: 1, verslagversie: 1 })).toMatchObject({
+      stand: 'bekendgemaakt',
+    });
   });
 
   it('GC-153: zonder de rol besluitvormer geweigerd (GeenRol) met een auditregel; ook een toetser en een consulent', async () => {
     const o = opzet();
     await klaarVoorVaststellen(o);
 
-    expect(await fout(o.vaststellen.stelVast(FATIMA, 'A-1', { versie: 1 }))).toBeInstanceOf(GeenRol);
-    expect(await fout(o.vaststellen.stelVast(ALLEEN_TEAMLEIDER, 'A-1', { versie: 1 }))).toBeInstanceOf(GeenRol);
-    expect(await fout(o.vaststellen.stelVast(ALLEEN_TOETSER, 'A-1', { versie: 1 }))).toBeInstanceOf(GeenRol);
+    expect(await fout(o.vaststellen.stelVast(FATIMA, 'A-1', { versie: 1, verslagversie: 1 }))).toBeInstanceOf(GeenRol);
+    expect(
+      await fout(o.vaststellen.stelVast(ALLEEN_TEAMLEIDER, 'A-1', { versie: 1, verslagversie: 1 })),
+    ).toBeInstanceOf(GeenRol);
+    expect(await fout(o.vaststellen.stelVast(ALLEEN_TOETSER, 'A-1', { versie: 1, verslagversie: 1 }))).toBeInstanceOf(
+      GeenRol,
+    );
 
     // 1 en 2. Niets bekendgemaakt: de beschikking wacht op vaststellen en de melding blijft in behandeling.
     expect(o.opslag.beschikkingen).toEqual([]);
@@ -428,7 +449,9 @@ describe('R-030 vaststellen en bekendmaken', () => {
   it('een onbekende aanvraag: niet gevonden, met een auditregel', async () => {
     const o = opzet();
 
-    expect(await fout(o.vaststellen.stelVast(TARA, 'A-9', { versie: 1 }))).toBeInstanceOf(MeldingNietGevonden);
+    expect(await fout(o.vaststellen.stelVast(TARA, 'A-9', { versie: 1, verslagversie: 1 }))).toBeInstanceOf(
+      MeldingNietGevonden,
+    );
     expect(o.audit()).toEqual(['T-1: vaststellen en bekendmaken geweigerd beschikking A-9 (besluit nemen)']);
   });
 
@@ -436,7 +459,7 @@ describe('R-030 vaststellen en bekendmaken', () => {
     const opDeLaatsteDag = opzet();
     await klaarVoorVaststellen(opDeLaatsteDag);
     opDeLaatsteDag.klok.nu = '2027-02-22T22:30:00.000Z'; // 23:30 Nederlandse tijd
-    expect(await opDeLaatsteDag.vaststellen.stelVast(TARA, 'A-1', { versie: 1 })).toMatchObject({
+    expect(await opDeLaatsteDag.vaststellen.stelVast(TARA, 'A-1', { versie: 1, verslagversie: 1 })).toMatchObject({
       dagtekening: '2027-02-22',
       uitersteDatum: '2027-02-22',
       binnenBeslistermijn: true,
@@ -445,7 +468,7 @@ describe('R-030 vaststellen en bekendmaken', () => {
     const eenDagLater = opzet();
     await klaarVoorVaststellen(eenDagLater);
     eenDagLater.klok.nu = '2027-02-22T23:30:00.000Z'; // 00:30 Nederlandse tijd op 23 februari
-    expect(await eenDagLater.vaststellen.stelVast(TARA, 'A-1', { versie: 1 })).toMatchObject({
+    expect(await eenDagLater.vaststellen.stelVast(TARA, 'A-1', { versie: 1, verslagversie: 1 })).toMatchObject({
       dagtekening: '2027-02-23',
       uitersteDatum: '2027-02-22',
       binnenBeslistermijn: false,
@@ -455,7 +478,7 @@ describe('R-030 vaststellen en bekendmaken', () => {
   it('GC-155: alleen de cliënt leest de beschikking als bericht; een ander krijgt niets, met een auditregel', async () => {
     const o = opzet();
     await klaarVoorVaststellen(o);
-    await o.vaststellen.stelVast(TARA, 'A-1', { versie: 1 });
+    await o.vaststellen.stelVast(TARA, 'A-1', { versie: 1, verslagversie: 1 });
     // De berichten zoals het portaal ze leest (R-021): de use case van de berichten boven wat het bekendmaken schreef.
     const gelezen: AuditRegel[] = [];
     const personen: Record<string, string> = { [TESTBSN_A]: 'P-1', [TESTBSN_B]: 'P-2' };
@@ -517,7 +540,7 @@ describe('R-030 vaststellen en bekendmaken', () => {
     const o = opzet();
     await klaarVoorVaststellen(o);
 
-    await o.vaststellen.stelVast(TARA, 'A-1', { versie: 1 });
+    await o.vaststellen.stelVast(TARA, 'A-1', { versie: 1, verslagversie: 1 });
 
     const beschikking = o.opslag.beschikkingen[0];
     // 1. De ondertekening.
@@ -543,7 +566,9 @@ describe('R-030 vaststellen en bekendmaken', () => {
     await klaarVoorVaststellen(o);
     o.opslag.bezet.add('M-1');
 
-    expect(await fout(o.vaststellen.stelVast(TARA, 'A-1', { versie: 1 }))).toBeInstanceOf(MeldingBezet);
+    expect(await fout(o.vaststellen.stelVast(TARA, 'A-1', { versie: 1, verslagversie: 1 }))).toBeInstanceOf(
+      MeldingBezet,
+    );
     expect(o.opslag.beschikkingen).toEqual([]);
     expect(o.audit()).toEqual(['T-1: vaststellen en bekendmaken bezet beschikking A-1 (besluit nemen)']);
   });
@@ -553,8 +578,8 @@ describe('R-030 vaststellen en bekendmaken', () => {
     await klaarVoorVaststellen(o);
 
     const uitkomsten = await Promise.all([
-      fout(o.vaststellen.stelVast(TARA, 'A-1', { versie: 1 })),
-      fout(o.vaststellen.stelVast(TARA, 'A-1', { versie: 1 })),
+      fout(o.vaststellen.stelVast(TARA, 'A-1', { versie: 1, verslagversie: 1 })),
+      fout(o.vaststellen.stelVast(TARA, 'A-1', { versie: 1, verslagversie: 1 })),
     ]);
 
     expect(uitkomsten.filter((u) => u === undefined)).toHaveLength(1);
@@ -569,7 +594,7 @@ describe('R-031 de toewijzing bij het bekendmaken', () => {
     const o = opzet();
     await klaarVoorVaststellen(o);
 
-    await o.vaststellen.stelVast(TARA, 'A-1', { versie: 1 });
+    await o.vaststellen.stelVast(TARA, 'A-1', { versie: 1, verslagversie: 1 });
 
     // 1. De toewijzing bij de beschikking, voor de aangevraagde voorziening van P-1.
     expect(o.opslag.aanvragen[0]).toMatchObject({ id: 'A-1', voorziening: { naam: 'hulp bij het huishouden' } });
@@ -617,7 +642,7 @@ describe('R-031 de toewijzing bij het bekendmaken', () => {
   it('stap C6: de consulent ziet daarna de toewijzing met de aanbieder en de stand van het bericht, zonder kenmerk of inhoud', async () => {
     const o = opzet();
     await klaarVoorVaststellen(o);
-    await o.vaststellen.stelVast(TARA, 'A-1', { versie: 1 });
+    await o.vaststellen.stelVast(TARA, 'A-1', { versie: 1, verslagversie: 1 });
 
     const voor = await o.voorbereiden.inzien(FATIMA, 'M-1');
     if (voor.aanvraag === null) throw new Error('Geen aanvraag');
@@ -644,7 +669,7 @@ describe('R-031 de toewijzing bij het bekendmaken', () => {
     const o = opzet();
     await klaarVoorVaststellen(o);
 
-    await o.vaststellen.stelVast(TARA, 'A-1', { versie: 1 });
+    await o.vaststellen.stelVast(TARA, 'A-1', { versie: 1, verslagversie: 1 });
 
     expect(o.formaat.gemaakt).toEqual([
       {
@@ -685,7 +710,9 @@ describe('R-031 de toewijzing bij het bekendmaken', () => {
     expect(o.opslag.uitgaand).toEqual([]);
 
     o.opslag.instemmingen.delete('P-1');
-    expect(await fout(o.vaststellen.stelVast(TARA, 'A-1', { versie: 1 }))).toBeInstanceOf(BeschikkingGeweigerd);
+    expect(await fout(o.vaststellen.stelVast(TARA, 'A-1', { versie: 1, verslagversie: 1 }))).toBeInstanceOf(
+      BeschikkingGeweigerd,
+    );
 
     expect(o.opslag.toewijzingen).toEqual([]);
     expect(o.opslag.uitgaand).toEqual([]);
@@ -719,15 +746,15 @@ describe('R-031 de toewijzing bij het bekendmaken', () => {
       objectId: 'A-1',
       doel: 'besluit voorbereiden',
     });
-    await o.voorbereiden.aanbieden(FATIMA, 'M-1', { versie: 1 });
-    await o.besluiten.keurGoed(ALLEEN_TOETSER, 'A-1', { versie: 1 });
+    await o.voorbereiden.aanbieden(FATIMA, 'M-1', { versie: 1, verslagversie: 1 });
+    await o.besluiten.keurGoed(ALLEEN_TOETSER, 'A-1', { versie: 1, verslagversie: 1 });
     o.opslag.audit = [];
     o.klok.nu = BEKENDMAKEN;
     // Zonder de persoon in de BRP en zonder BSN: zonder bericht doet dat er niet toe.
     o.brp.personen = { vlietdorp: {} };
     o.opslag.bsns.clear();
 
-    await o.vaststellen.stelVast(TARA, 'A-1', { versie: 1 });
+    await o.vaststellen.stelVast(TARA, 'A-1', { versie: 1, verslagversie: 1 });
 
     // 2. (a) De beschikking en het bericht voor P-1 zijn er; in de uitgaande wachtrij staat niets.
     expect(o.opslag.beschikkingen).toHaveLength(1);
@@ -775,7 +802,7 @@ describe('R-031 de toewijzing bij het bekendmaken', () => {
       await klaarVoorVaststellen(o);
       breek(o);
 
-      const antwoord = await fout(o.vaststellen.stelVast(TARA, 'A-1', { versie: 1 }));
+      const antwoord = await fout(o.vaststellen.stelVast(TARA, 'A-1', { versie: 1, verslagversie: 1 }));
 
       expect(antwoord).toBeInstanceOf(BeschikkingGeweigerd);
       expect(antwoord).toMatchObject({ reden });
@@ -793,7 +820,9 @@ describe('R-031 de toewijzing bij het bekendmaken', () => {
     await klaarVoorVaststellen(o);
     o.formaat.weiger = true;
 
-    expect(await fout(o.vaststellen.stelVast(TARA, 'A-1', { versie: 1 }))).toBeInstanceOf(OngeldigBericht);
+    expect(await fout(o.vaststellen.stelVast(TARA, 'A-1', { versie: 1, verslagversie: 1 }))).toBeInstanceOf(
+      OngeldigBericht,
+    );
 
     expect(o.opslag.beschikkingen).toEqual([]);
     expect(o.opslag.berichten).toEqual([]);
@@ -804,7 +833,7 @@ describe('R-031 de toewijzing bij het bekendmaken', () => {
 
     // Daarna kan het alsnog; het toewijzingsnummer van de mislukte poging komt niet terug (TR332: uniek).
     o.formaat.weiger = false;
-    await o.vaststellen.stelVast(TARA, 'A-1', { versie: 1 });
+    await o.vaststellen.stelVast(TARA, 'A-1', { versie: 1, verslagversie: 1 });
     expect(o.opslag.toewijzingen.map((t) => t.toewijzingsnummer)).toEqual([2]);
   });
 
@@ -818,11 +847,11 @@ describe('R-031 de toewijzing bij het bekendmaken', () => {
     o.opslag.aanvragen = [aanvraag, { ...aanvraag, id: 'A-2', melding: 'M-2' }];
     await klaarVoorVaststellen(o);
     await o.voorbereiden.opslaan(FATIMA, 'M-2', CONCEPT);
-    await o.voorbereiden.aanbieden(FATIMA, 'M-2', { versie: 1 });
-    await o.besluiten.keurGoed(ALLEEN_TOETSER, 'A-2', { versie: 1 });
+    await o.voorbereiden.aanbieden(FATIMA, 'M-2', { versie: 1, verslagversie: null });
+    await o.besluiten.keurGoed(ALLEEN_TOETSER, 'A-2', { versie: 1, verslagversie: null });
 
-    await o.vaststellen.stelVast(TARA, 'A-1', { versie: 1 });
-    await o.vaststellen.stelVast(TARA, 'A-2', { versie: 1 });
+    await o.vaststellen.stelVast(TARA, 'A-1', { versie: 1, verslagversie: 1 });
+    await o.vaststellen.stelVast(TARA, 'A-2', { versie: 1, verslagversie: null });
 
     expect(o.opslag.toewijzingen.map((t) => [t.aanvraag, t.toewijzingsnummer])).toEqual([
       ['A-1', 1],

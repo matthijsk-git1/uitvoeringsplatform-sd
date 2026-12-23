@@ -7,13 +7,15 @@ import { toetsDoel } from '../../autorisatie/domain/rol-doel.js';
 import type { Onderwerp } from '../../wmo-melding/domain/verslag.js';
 import {
   isEigenZaak,
+  isOpLaatsteVerslag,
   type Stand,
   standVan,
   type Toetsuitkomst,
   type VasteBlokken,
+  zagLaatsteVerslag,
 } from '../domain/conceptbeschikking.js';
 import type { OpgeslagenAanvraag } from './aanvraagopslag.js';
-import type { Beschikkingopslag, Beschikkingtransacties } from './beschikkingopslag.js';
+import type { Beschikkingtransacties } from './beschikkingopslag.js';
 import {
   type AanvraagInBeschikking,
   aanvraagInBeschikking,
@@ -24,6 +26,7 @@ import {
   conceptInBeschikking,
   type Dossier,
   GeenRol,
+  type GezieneVersies,
   leesDossier,
   StandVeranderd,
 } from './dossier.js';
@@ -110,12 +113,15 @@ export class Besluiten {
       const instelling = await opslag.instelling();
       if (instelling === undefined) return { besluiten: [] };
       const regels: (BesluitInDeLijst & { readonly doel: Doel })[] = [];
-      for (const a of await opslag.aangebodenAanvragen()) {
+      const aangeboden = await opslag.aangebodenAanvragen();
+      const verslagversies = await opslag.laatsteVerslagversies(aangeboden.map((a) => a.melding));
+      for (const a of aangeboden) {
         const stand = standVan({
           toets: instelling.toets,
           bekendgemaakt: false,
           aangeboden: true,
           uitkomst: a.uitkomst,
+          opLaatsteVerslag: isOpLaatsteVerslag(a.verslagversie, verslagversies.get(a.melding)),
         });
         const doel = doelBij(medewerker, stand);
         if (doel === undefined || (stand !== 'wacht op toets' && stand !== 'wacht op vaststellen')) continue;
@@ -167,40 +173,37 @@ export class Besluiten {
       const doel = dossier && doelBij(medewerker, dossier.stand);
       if (dossier === undefined || doel === undefined) return weiger(new MeldingNietGevonden());
       await opslag.schrijfAudit(this.#regel(medewerker, doel)('raadplegen', aanvraagId));
-      return { gelukt: await this.#beeld(medewerker, opslag, dossier) };
+      return { gelukt: this.#beeld(medewerker, dossier) };
     });
     if ('gelukt' in uitkomst) return uitkomst.gelukt;
     throw uitkomst.weigering;
   }
 
   /** Goedkeuren (handeling `toetsen`): daarna wacht de conceptbeschikking op vaststellen. */
-  async keurGoed(
-    medewerker: Medewerker,
-    aanvraagId: string,
-    invoer: { readonly versie?: number | undefined },
-  ): Promise<Besluit> {
-    return this.#toets(medewerker, aanvraagId, 'toetsen', invoer.versie, 'goedgekeurd', null);
+  async keurGoed(medewerker: Medewerker, aanvraagId: string, invoer: GezieneVersies): Promise<Besluit> {
+    return this.#toets(medewerker, aanvraagId, 'toetsen', invoer, 'goedgekeurd', null);
   }
 
   /** Terugsturen, met een reden die niet leeg mag zijn (GC-149). De beslistermijn loopt door (GC-148). */
   async stuurTerug(
     medewerker: Medewerker,
     aanvraagId: string,
-    invoer: { readonly versie?: number | undefined; readonly reden?: string | undefined },
+    invoer: GezieneVersies & { readonly reden?: string | undefined },
   ): Promise<Besluit> {
-    return this.#toets(medewerker, aanvraagId, 'terugsturen', invoer.versie, 'teruggestuurd', invoer.reden ?? '');
+    return this.#toets(medewerker, aanvraagId, 'terugsturen', invoer, 'teruggestuurd', invoer.reden ?? '');
   }
 
   /**
    * De volgorde (R-029): de rol (403); de aanvraag bestaat (404); de gemeente toetst (422 `geen toets in deze
-   * gemeente`); de stand is `wacht op toets` en de versie is die de toetser zag (409); niet de eigen zaak (422 `eigen
-   * zaak`); bij terugsturen een reden (422). Elke weigering met `<handeling> geweigerd`.
+   * gemeente`); de stand is `wacht op toets`, en de versies van het concept en het verslag zijn die de toetser zag
+   * (409); niet de eigen zaak (422 `eigen zaak`); bij terugsturen een reden (422). Elke weigering met `<handeling>
+   * geweigerd`.
    */
   async #toets(
     medewerker: Medewerker,
     aanvraagId: string,
     handeling: 'toetsen' | 'terugsturen',
-    versie: number | undefined,
+    gezien: GezieneVersies,
     uitkomst: Toetsuitkomst,
     reden: string | null,
   ): Promise<Besluit> {
@@ -234,10 +237,17 @@ export class Besluiten {
             if (dossier.instelling.toets === 'nooit') {
               return { weigering: new BeschikkingGeweigerd('geen toets in deze gemeente') };
             }
+            // Vóór de andere standen: de toetser hoort dat het verslag veranderde, en niet alleen "niet in deze stand".
+            if (dossier.stand === 'aanbieding vervallen') return { weigering: new StandVeranderd('verslag veranderd') };
             if (dossier.stand !== 'wacht op toets' || dossier.laatste === undefined) {
               return { weigering: new StandVeranderd('niet in deze stand') };
             }
-            if (versie !== dossier.laatste.volgnummer) return { weigering: new StandVeranderd('concept veranderd') };
+            if (gezien.versie !== dossier.laatste.volgnummer) {
+              return { weigering: new StandVeranderd('concept veranderd') };
+            }
+            if (!zagLaatsteVerslag(gezien.verslagversie, dossier.verslag?.versie)) {
+              return { weigering: new StandVeranderd('verslag veranderd') };
+            }
             if (isEigenZaak(medewerker.id, dossier.voorbereiders)) {
               return { weigering: new BeschikkingGeweigerd('eigen zaak') };
             }
@@ -255,7 +265,7 @@ export class Besluiten {
             await opslag.schrijfAudit(regel(handeling, bekend.id));
             const opnieuw = await leesDossier(opslag, bekend);
             if (opnieuw === undefined) throw new Error('De instelling van de gemeente verdween in de transactie');
-            return { gelukt: await this.#beeld(medewerker, opslag, opnieuw) };
+            return { gelukt: this.#beeld(medewerker, opnieuw) };
           })();
           if ('weigering' in gedaan) await opslag.schrijfAudit(regel(`${handeling} geweigerd`, bekend.id));
           return gedaan;
@@ -266,13 +276,13 @@ export class Besluiten {
     throw resultaat.weigering;
   }
 
-  async #beeld(medewerker: Medewerker, opslag: Beschikkingopslag, dossier: Dossier): Promise<Besluit> {
+  #beeld(medewerker: Medewerker, dossier: Dossier): Besluit {
     if (dossier.laatste === undefined || dossier.stand === null) throw new Error('Een besluit zonder concept');
-    const verslag = await opslag.laatsteVerstrekteVersie(dossier.aanvraag.melding);
+    const { verslag } = dossier;
     return {
       aanvraag: aanvraagInBeschikking(dossier.aanvraag),
       stand: dossier.stand,
-      vast: blokkenVoor(medewerker.gemeente, dossier, verslag),
+      vast: blokkenVoor(medewerker.gemeente, dossier),
       concept: conceptInBeschikking(dossier.laatste),
       verslag:
         verslag === undefined

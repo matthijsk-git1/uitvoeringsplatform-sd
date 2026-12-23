@@ -20,7 +20,7 @@ import {
 import { standVan } from '../../../berichtenverkeer/domain/verzending.js';
 
 // De aanvraag, de conceptbeschikking en de toets in één transactie per gemeente (R-025, R-028, R-029; ADR-0037). De
-// app-rol voegt alleen toe (migratie 0029); de stand wordt afgeleid in de applicatielaag. De
+// app-rol voegt alleen toe (migraties 0029 en 0054); de stand wordt afgeleid in de applicatielaag. De
 // melding, de cliënt, de instemming en het bericht gaan via de poort van wmo-melding, in dezelfde transactie; deze
 // adapter raakt de tabellen van de melding niet zelf aan. Bij het bekendmaken ook de toewijzing voor de aanbieder en
 // het bericht in de uitgaande wachtrij (R-031; ADR-0038, optie 2A en 3A; migratie 0032).
@@ -184,12 +184,13 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Beschikkingop
     aanbiedingen: async (aanvraag) => {
       const rijen = await trx
         .selectFrom('aanbieding')
-        .select(['volgnummer', 'aangeboden_door', 'aangeboden_op'])
+        .select(['volgnummer', 'verslagversie', 'aangeboden_door', 'aangeboden_op'])
         .where('aanvraag', '=', aanvraag)
         .orderBy('volgnummer')
         .execute();
       return rijen.map((r) => ({
         volgnummer: r.volgnummer,
+        verslagversie: r.verslagversie,
         door: r.aangeboden_door,
         op: new Date(r.aangeboden_op).toISOString(),
       }));
@@ -235,7 +236,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Beschikkingop
         .leftJoin('toets as t', (join) =>
           join.onRef('t.aanvraag', '=', 'ab.aanvraag').onRef('t.volgnummer', '=', 'ab.volgnummer'),
         )
-        .select(['a.id', 'a.melding', 'a.aanvraagdatum', 'v.naam', 't.uitkomst'])
+        .select(['a.id', 'a.melding', 'a.aanvraagdatum', 'v.naam', 't.uitkomst', 'ab.verslagversie'])
         .where('ab.volgnummer', '=', (eb) =>
           eb
             .selectFrom('conceptbeschikking as c')
@@ -253,6 +254,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Beschikkingop
         voorziening: r.naam,
         aanvraagdatum: kalenderdatum(r.aanvraagdatum),
         uitkomst: r.uitkomst === null ? null : alsUitkomst(r.uitkomst),
+        verslagversie: r.verslagversie,
       }));
     },
     voegConceptversieToe: async (_melding, aanvraag, v) => {
@@ -277,7 +279,13 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Beschikkingop
     voegAanbiedingToe: async (_melding, aanvraag, a) => {
       await trx
         .insertInto('aanbieding')
-        .values({ aanvraag, volgnummer: a.volgnummer, aangeboden_door: a.door, aangeboden_op: a.op })
+        .values({
+          aanvraag,
+          volgnummer: a.volgnummer,
+          verslagversie: a.verslagversie,
+          aangeboden_door: a.door,
+          aangeboden_op: a.op,
+        })
         .execute();
     },
     voegToetsToe: async (_melding, aanvraag, t) => {

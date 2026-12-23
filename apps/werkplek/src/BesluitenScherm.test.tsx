@@ -178,7 +178,7 @@ describe('één zaak', () => {
 });
 
 describe('toetsen (R-029)', () => {
-  it('goedkeuren: de versie die je zag; daarna wacht ze op vaststellen', async () => {
+  it('goedkeuren: de versies die je zag; daarna wacht ze op vaststellen', async () => {
     bff.routes[ZAAK] = ok(besluitWachtOpToets);
     bff.routes[GOEDKEUREN] = ok(besluitWachtOpVaststellen);
     open('/besluiten/A-6', toetser);
@@ -186,7 +186,7 @@ describe('toetsen (R-029)', () => {
 
     expect((await screen.findByRole('status')).textContent).toContain('De conceptbeschikking is goedgekeurd.');
     const [verzoek] = verzoekenNaar(GOEDKEUREN);
-    expect(verzoek?.body).toEqual({ versie: 2 });
+    expect(verzoek?.body).toEqual({ versie: 2, verslagversie: 1 });
     expect(verzoek?.headers.get('X-Werkplek')).toBe('1');
     expect(within(await kaart('Aanvraag')).getByText('wacht op vaststellen')).toBeDefined();
     expect(screen.queryByRole('button', { name: 'Goedkeuren' })).toBeNull();
@@ -202,7 +202,7 @@ describe('toetsen (R-029)', () => {
     expect(verzoekenNaar(TERUGSTUREN)).toHaveLength(0);
   });
 
-  it('terugsturen met een reden: de versie en de reden; daarna een bevestiging', async () => {
+  it('terugsturen met een reden: de versies en de reden; daarna een bevestiging', async () => {
     bff.routes[ZAAK] = ok(besluitWachtOpToets);
     bff.routes[TERUGSTUREN] = ok({ ...besluitWachtOpToets, stand: 'teruggestuurd' });
     open('/besluiten/A-6', toetser);
@@ -215,6 +215,7 @@ describe('toetsen (R-029)', () => {
     expect((await screen.findByRole('status')).textContent).toContain('is teruggestuurd naar de consulent');
     expect(verzoekenNaar(TERUGSTUREN)[0]?.body).toEqual({
       versie: 2,
+      verslagversie: 1,
       reden: 'Synthetisch: de omvang is niet gemotiveerd.',
     });
     expect(screen.queryByRole('button', { name: 'Goedkeuren' })).toBeNull();
@@ -233,6 +234,7 @@ describe('toetsen (R-029)', () => {
     [422, 'eigen zaak', 'Je hebt deze beschikking zelf voorbereid. Een ander toetst haar (R-029).'],
     [422, 'geen toets in deze gemeente', 'Deze gemeente toetst niet vooraf.'],
     [409, 'concept veranderd', 'Het concept is intussen veranderd.'],
+    [409, 'verslag veranderd', 'Er is een nieuwe versie van het verslag.'],
     [409, 'niet in deze stand', 'De conceptbeschikking wacht hier niet meer op.'],
     [403, '', 'Alleen wie de rol toetser heeft, toetst een conceptbeschikking.'],
     [503, '', 'De melding is even bezet. Probeer het zo opnieuw.'],
@@ -264,7 +266,7 @@ describe('vaststellen en bekendmaken (R-030)', () => {
     expect(verzoekenNaar(VASTSTELLEN)).toHaveLength(0);
   });
 
-  it('ja: de versie die je zag; daarna de dagtekening en of het binnen de beslistermijn was', async () => {
+  it('ja: de versies die je zag; daarna de dagtekening en of het binnen de beslistermijn was', async () => {
     bff.routes[ZAAK] = ok(besluitWachtOpVaststellen);
     bff.routes[VASTSTELLEN] = ok(bekendgemaaktBinnenTermijn);
     open('/besluiten/A-6', toetserEnBesluitvormer);
@@ -275,7 +277,7 @@ describe('vaststellen en bekendmaken (R-030)', () => {
       'De beschikking is vastgesteld en bekendgemaakt.',
     );
     const [verzoek] = verzoekenNaar(VASTSTELLEN);
-    expect(verzoek?.body).toEqual({ versie: 2 });
+    expect(verzoek?.body).toEqual({ versie: 2, verslagversie: 1 });
     expect(verzoek?.headers.get('X-Werkplek')).toBe('1');
     const uitkomst = await kaart('Bekendgemaakt');
     expect(within(uitkomst).getByText('24 november 2026')).toBeDefined();
@@ -297,6 +299,11 @@ describe('vaststellen en bekendmaken (R-030)', () => {
     ],
     [409, { reden: 'al bekendgemaakt' }, 'De beschikking is al vastgesteld en bekendgemaakt.'],
     [409, { reden: 'concept veranderd' }, 'Het concept is intussen veranderd.'],
+    [
+      409,
+      { reden: 'verslag veranderd' },
+      'Er is een nieuwe versie van het verslag. De conceptbeschikking is niet vastgesteld. De consulent controleert het concept en biedt het opnieuw aan',
+    ],
     [403, {}, 'Alleen wie de rol besluitvormer heeft, stelt een beschikking vast.'],
   ])('geweigerd (%i %o): de reden in gewone taal, en de knop komt terug', async (status, lichaam, tekst) => {
     bff.routes[ZAAK] = ok(besluitWachtOpVaststellen);
@@ -307,6 +314,18 @@ describe('vaststellen en bekendmaken (R-030)', () => {
 
     expect((await screen.findByRole('alert')).textContent).toContain(tekst);
     expect(screen.getByRole('button', { name: 'Vaststellen en bekendmaken' })).toBeDefined();
+  });
+
+  it('geweigerd om een nieuw verslag: het scherm haalt niets stil op en probeert het niet opnieuw (GC-192)', async () => {
+    bff.routes[ZAAK] = ok(besluitWachtOpVaststellen);
+    bff.routes[VASTSTELLEN] = () => ({ status: 409, lichaam: { reden: 'verslag veranderd' } });
+    open('/besluiten/A-6', besluitvormer);
+    fireEvent.click(await screen.findByRole('button', { name: 'Vaststellen en bekendmaken' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Ja, vaststellen en bekendmaken' }));
+
+    await screen.findByRole('alert');
+    expect(apiVerzoeken()).toEqual([ZAAK, VASTSTELLEN]);
+    expect(within(await kaart('Verslag van het onderzoek')).getByText(/^Versie 1,/)).toBeDefined();
   });
 
   it('zonder te bepalen einde van de beslistermijn: bekendgemaakt, en of het op tijd was is onbekend (#505)', async () => {

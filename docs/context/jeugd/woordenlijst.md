@@ -32,6 +32,7 @@ voorstel [P] tot ze in de code staan; ADR-0042 en ADR-0043 zijn besloten.
 | Gezagsdrager in het bericht | `Relatie` | De ouder die aanvroeg, zoals hij in de JW301 staat: naam, soort `ouder` en één contactgegeven. | B-061 OP001, OP002 en OP130 [F]; R-044 |
 | Retourbericht | `JW302` | Het antwoord van de aanbieder op het toewijzingsbericht. | B-061 IV028 [F]; R-045 |
 | Geaccepteerd | `geaccepteerd` | Er is een retourbericht zonder retourcodes. Zegt niet dat de hulp is begonnen. | B-061 IV028 [F]; R-045 |
+| Aanvraag intrekken | `trekIn` | De ouder die aanvroeg, laat weten dat hij niet verder wil; de consulent legt de dag en de manier vast. Er komt dan geen besluit, en het dossier gaat dicht. | B-007 art. 1:3 lid 3 [F]; R-049 [P] |
 | Dossier | `Jeugddossier` | De aanvraag met alles wat erbij is vastgelegd. De eenheid van bewaren. | R-046 [P] |
 | Sluiten | `sluit` | De handeling waarmee een consulent vastlegt dat er niets meer openstaat. Kan niet terug. | R-046 [P] |
-| Gesloten | `gesloten` | De stand van een dossier na het sluiten. Pas dan heeft het een bewaarcategorie. | R-046 [P] |
+| Gesloten | `gesloten` | De stand van een dossier na het sluiten. Pas dan heeft het een bewaarcategorie, behalve na een intrekking. | R-046 [P] |

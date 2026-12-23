@@ -3,7 +3,7 @@
 - Status: besloten
 - Datum: 2026-12-23
 - Beslisser: Matthijs (akkoord op 2026-12-23 op het plan "alsnog instemmen en intrekken", deel 2). Dit ADR werkt dat plan uit voor de
-  Wmo. Voor Jeugd volgt een aanvulling in een eigen pull request.
+  Wmo. Voor Jeugd staat het in de aanvulling onderaan.
 
 ## Context
 
@@ -81,3 +81,29 @@ Open:
 - [Q] Jurist: is een telefoontje genoeg, of moet intrekken schriftelijk?
 - [Q] Archivaris: geldt voor een ingetrokken aanvraag zes weken (8.4.1) of de vijftien jaar van de Wmo?
 - [Q] Een cliënt die na het onderzoek geen aanvraag doet, valt hierbuiten: er is niets om in te trekken (R-030, "ziet af").
+
+## Aanvulling (2026-12-23, Jeugd)
+
+Deel van hetzelfde akkoord van Matthijs op 2026-12-23. Ook voor Jeugd gelden 1A, 2A en 3A. Wat anders is:
+
+- [F] Wie het gezag heeft, vertegenwoordigt het kind: samen, of alleen als er één gezagsouder is (B-057 art. 1:245 en 1:253i).
+- **Wie trekt in** [P]: de ouder die aanvroeg, en alleen als hij op dat moment als enige het gezag heeft. Het systeem toetst dat opnieuw
+  (ADR-0043). Heeft een andere ouder ook het gezag, dan weigert het, tot de jurist antwoordt.
+- **Wie legt vast** [P]: de jeugdconsulent met de zaak, na het oppakken, met het bestaande doel `jeugdhulp beoordelen`.
+- **Het einde** [P]: het dossier gaat in dezelfde transactie dicht (R-046). Daarmee vervallen alle taken. Het krijgt geen categorie.
+- **De bevestiging** [P]: een bericht in het portaal als de ouder instemde en het kind jonger is dan twaalf, en anders een brief. Het openen van
+  de brief toetst het gezag opnieuw.
+- De intrekking staat in `jeugdintrekking` (migratie 0062), hoogstens één rij per aanvraag. Beide domeinen delen alleen de regel over de dag en
+  de manier (`apps/api/src/intrekking/`).
+
+Bij het bouwen gekozen, binnen het akkoord [P]:
+
+- De leeftijd van het kind telt niet: intrekken is een handeling van de gemeente (ADR-0043, aanvulling "beslissen na de twaalfde verjaardag").
+- Verliest de ouder het gezag na het intrekken, dan opent de brief niet meer. Er komt geen taak, want het dossier is dicht.
+- Na een vergissing doet de ouder een nieuwe aanvraag. Bij Jeugd is er geen melding, dus dat kan meteen in het portaal.
+
+Open:
+
+- [Q] Jurist: mag één van twee ouders met gezag alleen intrekken? Tot dan blijft zo'n aanvraag open.
+- [Q] Archivaris: geldt voor een ingetrokken aanvraag jeugdhulp zes weken (8.4.1), of een langere termijn?
+- Omkeerbaarheid: hoog zolang er niets is ingetrokken. Daarna weigert het terugdraaien van migratie 0062.

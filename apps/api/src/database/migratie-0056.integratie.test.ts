@@ -1,4 +1,4 @@
-import { type Kysely, sql, type Transaction } from 'kysely';
+import { type Kysely, type RawBuilder, sql, type Transaction } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { leesBeheerConfiguratie, leesConfiguratie } from '../gemeente/configuratie.js';
 import { Beschikbaarheid } from '../gemeente/beschikbaarheid.js';
@@ -45,11 +45,11 @@ async function inTerugdraaiendeTransactie(stappen: (trx: Transaction<Schema>) =>
 }
 
 /** Doet de vraag met de rol van de app, en geeft de foutcode of `ja`. */
-async function mag(trx: Transaction<Schema>, vraag: string): Promise<string> {
+async function mag(trx: Transaction<Schema>, vraag: RawBuilder<unknown>): Promise<string> {
   await sql`savepoint proef`.execute(trx);
   try {
     await sql`set local role app_vlietdorp`.execute(trx);
-    await sql.raw(vraag).execute(trx);
+    await vraag.execute(trx);
     return 'ja';
   } catch (fout) {
     return String((fout as { code?: unknown }).code);
@@ -63,14 +63,14 @@ describe('migratie 0056: de app leest de stand van de migraties', () => {
   it('up geeft alleen het lezen van de naam, en kan nog een keer; down haalt het weg', async () => {
     await inTerugdraaiendeTransactie(async (trx) => {
       await m0056.down(trx);
-      expect(await mag(trx, 'select max(name) from kysely_migration')).toBe(GEWEIGERD);
+      expect(await mag(trx, sql`select max(name) from kysely_migration`)).toBe(GEWEIGERD);
       await m0056.up(trx);
       await m0056.up(trx);
-      expect(await mag(trx, 'select max(name) from kysely_migration')).toBe('ja');
-      expect(await mag(trx, 'select * from kysely_migration')).toBe(GEWEIGERD);
-      expect(await mag(trx, `update kysely_migration set name = 'x'`)).toBe(GEWEIGERD);
-      expect(await mag(trx, 'delete from kysely_migration')).toBe(GEWEIGERD);
-      expect(await mag(trx, `insert into kysely_migration values ('x', 'y')`)).toBe(GEWEIGERD);
+      expect(await mag(trx, sql`select max(name) from kysely_migration`)).toBe('ja');
+      expect(await mag(trx, sql`select * from kysely_migration`)).toBe(GEWEIGERD);
+      expect(await mag(trx, sql`update kysely_migration set name = 'x'`)).toBe(GEWEIGERD);
+      expect(await mag(trx, sql`delete from kysely_migration`)).toBe(GEWEIGERD);
+      expect(await mag(trx, sql`insert into kysely_migration values ('x', 'y')`)).toBe(GEWEIGERD);
     });
   });
 

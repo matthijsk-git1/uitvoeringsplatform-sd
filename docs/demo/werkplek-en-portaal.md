@@ -200,11 +200,12 @@ Ook te zien:
 
 - **Een aanvraag op papier:** zolang er geen aanvraag is, toont Besluit voorbereiden het formulier **Aanvraag
   registreren** (voorziening, hoe ze binnenkwam, dag van ontvangst). Een dag in de toekomst weigert de API.
-- **Zonder instemming met het portaal** (Marieke): vaststellen weigert met "bekendmaken per post is nog niet
-  mogelijk"; de beslistermijn loopt door (besluit 9 van briefing E). Zonder instemming is er ook geen verstrekt
-  verslag, dus een aanvraag kan daar pas als de zes weken van het onderzoek voorbij zijn (R-016); met `pnpm lokaal`
-  is dat niet zomaar na te spelen. Op het scherm Aanvraag doen kan wie nog niet instemde dat alsnog doen met een
-  keuzevakje; daarna kan het besluit wel worden bekendgemaakt.
+- **Zonder instemming met het portaal** (Marieke) gaat de beschikking per post. Tara kiest **Vaststellen**; de
+  beslistermijn loopt door. Fatima krijgt de taak **Besluit versturen**: ze opent de brief, drukt hem af en legt vast
+  wanneer hij is verstuurd. Pas dan is de melding afgerond en gaat de toewijzing weg (R-030). Zonder instemming is er
+  ook geen verstrekt verslag, dus een aanvraag kan daar pas als de zes weken van het onderzoek voorbij zijn (R-016);
+  met `pnpm lokaal` is dat niet zomaar na te spelen. Op het scherm Aanvraag doen kan wie nog niet instemde dat alsnog doen met een
+  keuzevakje; dan komt het besluit als bericht.
 - **Heuvelstad toetst niet:** Iris biedt aan "om vast te stellen" en Hanna (besluitvormer) stelt vast zonder toets.
 
 ### Jeugdhulp aanvragen voor een kind (portaal)

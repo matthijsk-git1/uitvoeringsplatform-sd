@@ -4,6 +4,7 @@ import { verwijderZaakMetPersonen } from '../archief/adapters/database/vernietig
 import type { GemeenteId } from '../gemeente/gemeente.js';
 import { VOORKEUR_OPNIEUW_INSTELLEN } from '../wmo-melding/domain/bericht.js';
 import type { Doel } from '../autorisatie/domain/doel.js';
+import { opdrachtenUit } from './back-up-sql.js';
 import { DOEL_HERSTEL, HerstelGeweigerd, INTERN_ID, magGetoond } from './herstel-gedeeld.js';
 import {
   bewaarToegang,
@@ -110,54 +111,6 @@ async function volgendeVan(trx: Transaction<unknown>, reeks: string): Promise<bi
     select (case when is_called then last_value + 1 else last_value end)::text as volgende
     from ${naam}`.execute(trx);
   return BigInt(rows[0]?.volgende ?? '1');
-}
-
-const KOP = '-- PostgreSQL database dump';
-const SLOT = '-- PostgreSQL database dump complete';
-// Een grant (of revoke) aan een rol van een gemeente: app_<gemeente> of kennisgever_<gemeente> (ADR-0012). pg_dump
-// schrijft per rol een eigen regel.
-const ROL_VAN_GEMEENTE =
-  /^(?:GRANT|REVOKE)\b.*\b(?:TO|FROM)\s+"?((?:app|kennisgever)_[A-Za-z0-9_]+)"?\s*(?:WITH GRANT OPTION)?;$/;
-
-/**
- * Controleert de SQL van `pg_restore -f` en maakt hem klaar voor node-pg. Weigert lege of afgebroken invoer (de
- * kop of het slot van pg_dump ontbreekt), `COPY ... FROM stdin` (een back-up zonder `--inserts`: node-pg kan dat
- * niet) en elk ander psql-commando. Haalt alleen `\restrict` en `\unrestrict` weg: die zet pg_dump er sinds
- * 16.10 en 18 omheen, voor psql.
- */
-export function maakSqlKlaar(invoer: string): string {
-  const regels = invoer.split('\n');
-  const tekst = regels.map((r) => r.trimEnd());
-  if (!tekst.includes(KOP)) throw new HerstelGeweigerd('geen SQL van pg_restore: de kop ontbreekt');
-  if (!tekst.includes(SLOT)) throw new HerstelGeweigerd('de SQL van de back-up is niet compleet: het slot ontbreekt');
-  if (tekst.some((r) => /^COPY .* FROM stdin;$/.test(r))) {
-    throw new HerstelGeweigerd(
-      'de back-up bevat COPY: een back-up van vóór --inserts; maak eerst een nieuwe back-up met back-up.sh',
-    );
-  }
-  const zonder = regels.filter((r) => !/^\\(un)?restrict [A-Za-z0-9]+\s*$/.test(r));
-  if (zonder.some((r) => r.startsWith('\\'))) {
-    throw new HerstelGeweigerd('de SQL van de back-up bevat een psql-commando');
-  }
-  return zonder.join('\n');
-}
-
-/**
- * Weigert een back-up van een andere gemeente op de grants in de SQL, vóór er iets verandert (#281; ADR-0003: de
- * scheiding geldt ook voor back-ups). Een back-up geeft rechten aan `app_<gemeente>` en `kennisgever_<gemeente>`;
- * noemt een grant een rol van een andere gemeente, dan is de back-up niet van deze gemeente. Alleen regels die met
- * GRANT of REVOKE beginnen; een gegeven dat toevallig zo begint (tekst over meer regels) geeft hoogstens een
- * weigering te veel, nooit een herstel te veel. Een back-up zonder grants (`--no-acl`) toetst `herstel` na stap 4 op
- * de audit.
- */
-export function eisGrantsVanGemeente(sqlBackUp: string, gemeente: GemeenteId): void {
-  const eigen = new Set([`app_${gemeente}`, `kennisgever_${gemeente}`]);
-  for (const regel of sqlBackUp.split('\n')) {
-    const rol = ROL_VAN_GEMEENTE.exec(regel.trimEnd())?.[1];
-    if (rol !== undefined && !eigen.has(rol)) {
-      throw new HerstelGeweigerd(`de back-up is van een andere gemeente: een grant aan ${rol}`);
-    }
-  }
 }
 
 // Het schema public als regels: eigenaar, grants en commentaar van het schema, en van elke relatie,
@@ -428,8 +381,8 @@ export interface HerstelOpties extends ToegangOpties {
   gemeente: GemeenteId;
   /** De naam van het bestand van de back-up, voor de auditregel; alleen letters, cijfers, punt, - en _. */
   naam: string;
-  /** De SQL van `pg_restore -f`, zoals hij binnenkomt; `maakSqlKlaar` controleert hem. */
-  sqlBackUp: string;
+  /** De SQL van `pg_restore -f`, in stukken zoals hij binnenkomt. `opdrachtenUit` controleert hem onderweg. */
+  sqlBackUp: AsyncIterable<Uint8Array | string>;
   /** De migraties; in productie dezelfde als `migreer`. Een test geeft een provider met een migratie die faalt. */
   provider: MigrationProvider;
 }
@@ -442,12 +395,13 @@ export interface HerstelOpties extends ToegangOpties {
 export async function herstel(db: Kysely<any>, opties: HerstelOpties): Promise<HerstelUitkomst> {
   if (!INTERN_ID.test(opties.naam))
     throw new HerstelGeweigerd('bestandsnaam alleen met letters, cijfers, punt, - en _');
-  const backUp = maakSqlKlaar(opties.sqlBackUp);
-  eisGrantsVanGemeente(backUp, opties.gemeente);
   const alle = Object.keys(await opties.provider.getMigrations()).sort();
+  // De eerste opdracht al hier: de transactie, en dus het slot op de audit, wacht zo niet tot de back-up binnenkomt.
+  const opdrachten = opdrachtenUit(opties.sqlBackUp, opties.gemeente);
+  const eerste = await opdrachten.next();
 
   try {
-    return await db.transaction().execute((trx) => herstelIn(trx, opties, backUp, alle));
+    return await db.transaction().execute((trx) => herstelIn(trx, opties, eerste.value ?? '', opdrachten, alle));
   } catch (fout) {
     // De melding noemt de aanvragen, dus elk van hen krijgt een auditregel (B8). De transactie van het herstel is terug;
     // daarom een eigen.
@@ -457,13 +411,16 @@ export async function herstel(db: Kysely<any>, opties: HerstelOpties): Promise<H
         .execute((trx) => legRaadplegingVast(trx, opties.gemeente, 'jeugdaanvraag', fout.aanvragen));
     }
     throw fout;
+  } finally {
+    await opdrachten.return();
   }
 }
 
 async function herstelIn(
   trx: Transaction<unknown>,
   opties: HerstelOpties,
-  backUp: string,
+  eersteOpdracht: string,
+  opdrachten: AsyncIterable<string>,
   alle: readonly string[],
 ): Promise<HerstelUitkomst> {
   const { rows: database } = await sql<{ naam: string }>`select current_database() as naam`.execute(trx);
@@ -500,16 +457,19 @@ async function herstelIn(
   // nosemgrep: scripts.ci.semgrep.regels.kysely-sql-zonder-parameters -- de statements komen uit de catalogus van deze database (schemaOpnieuw), niet uit invoer
   for (const statement of opnieuw) await sql.raw(statement).execute(trx);
 
-  // 4. De SQL van de back-up, zonder --clean. Alleen hier SQL als tekst: het is de back-up zelf.
+  // 4. De SQL van de back-up, zonder --clean, opdracht voor opdracht: in het geheugen staat er nooit meer dan één (AUD-006).
+  // Klopt er iets niet, ook pas aan het eind, dan gaat de transactie terug. Alleen hier SQL als tekst: het is de back-up zelf.
   // pg_dump zet de triggers na de gegevens. Het terugzetten vuurt de trigger op team, teamlid en medewerker dus
   // niet af: geen geschiedenis en geen auditregel van het herstel zelf, en de geschiedenis staat zoals in de
   // back-up (ADR-0035, migratie 0026; getoetst in test-herstel-schema.sh, geval 6, en oefen-herstel.sh).
   // nosemgrep: scripts.ci.semgrep.regels.kysely-sql-zonder-parameters -- de SQL is de back-up zelf, van de beheerder via herstel.sh (ADR-0021); niet uit een verzoek
-  await sql.raw(backUp).execute(trx);
+  await sql.raw(eersteOpdracht).execute(trx);
+  // nosemgrep: scripts.ci.semgrep.regels.kysely-sql-zonder-parameters -- zie hierboven: de rest van dezelfde back-up
+  for await (const opdracht of opdrachten) await sql.raw(opdracht).execute(trx);
   // 5. De SQL van pg_restore zet search_path leeg; zonder reset vinden de migraties hun tabellen niet.
   await sql`reset search_path`.execute(trx);
   // 5b. Elke auditregel uit de back-up is van deze gemeente (#281). Vangt een back-up zonder grants, die
-  // eisGrantsVanGemeente niet ziet. Nog in de transactie: er verandert niets.
+  // `opdrachtenUit` niet ziet. Nog in de transactie: er verandert niets.
   const { rows: andereGemeente } = await sql<{ aantal: string }>`
     select count(*) as aantal from public.audit where gemeente <> ${opties.gemeente}`.execute(trx);
   if (Number(andereGemeente[0]?.aantal ?? 0) > 0) {

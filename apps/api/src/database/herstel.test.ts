@@ -1,78 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { parseGemeente } from '../gemeente/gemeente.js';
 import {
   databaseBezet,
-  eisGrantsVanGemeente,
   magGetoond,
   HerstelGeweigerd,
-  maakSqlKlaar,
   MigratieMislukt,
   platteGroepering,
   verschilInSchema,
 } from './herstel.js';
 import { BlokkadeNietTerug } from './herstel-toegang.js';
-
-// Synthetische SQL, zoals pg_restore -f hem schrijft (ADR-0021, aanvulling 2026-11-14).
-const kop = '--\n-- PostgreSQL database dump\n--\n';
-const slot = '\n--\n-- PostgreSQL database dump complete\n--\n';
-const insert = "INSERT INTO public.team VALUES ('T-1', 'Proefteam');";
-
-describe('maakSqlKlaar', () => {
-  it('laat SQL met inserts door en haalt \\restrict en \\unrestrict weg', () => {
-    const klaar = maakSqlKlaar(`\\restrict abc123\n${kop}${insert}${slot}\\unrestrict abc123\n`);
-    expect(klaar).toContain(insert);
-    expect(klaar).not.toContain('restrict abc123');
-  });
-
-  it('weigert lege invoer en invoer zonder slot (een afgebroken back-up)', () => {
-    expect(() => maakSqlKlaar('')).toThrow(HerstelGeweigerd);
-    expect(() => maakSqlKlaar(`${kop}${insert}`)).toThrow(/niet compleet/);
-  });
-
-  it('weigert een back-up met COPY, met een melding die naar een nieuwe back-up wijst', () => {
-    const copy = `${kop}COPY public.team (id, naam) FROM stdin;\nT-1\tProefteam\n\\.\n${slot}`;
-    expect(() => maakSqlKlaar(copy)).toThrow(/COPY.*nieuwe back-up/);
-  });
-
-  it('weigert elk ander psql-commando', () => {
-    expect(() => maakSqlKlaar(`${kop}\\! echo hallo\n${slot}`)).toThrow(/psql-commando/);
-    expect(() => maakSqlKlaar(`${kop}\\connect beheer\n${slot}`)).toThrow(/psql-commando/);
-  });
-});
-
-describe('eisGrantsVanGemeente (#281)', () => {
-  const vlietdorp = parseGemeente('vlietdorp', ['vlietdorp', 'vliet', 'heuvelstad']);
-  const grants = (rol: string): string =>
-    `${kop}GRANT SELECT,INSERT ON TABLE public.audit TO ${rol};\nGRANT USAGE ON SEQUENCE public.audit_id_seq TO ${rol};${slot}`;
-
-  it('laat een back-up met grants aan de eigen rollen door', () => {
-    expect(() => eisGrantsVanGemeente(grants('app_vlietdorp'), vlietdorp)).not.toThrow();
-    expect(() => eisGrantsVanGemeente(grants('kennisgever_vlietdorp'), vlietdorp)).not.toThrow();
-    expect(() => eisGrantsVanGemeente(`${kop}${insert}${slot}`, vlietdorp)).not.toThrow();
-  });
-
-  it('weigert een grant aan de rol van een andere gemeente, met die rol in de melding', () => {
-    expect(() => eisGrantsVanGemeente(grants('app_heuvelstad'), vlietdorp)).toThrow(HerstelGeweigerd);
-    expect(() => eisGrantsVanGemeente(grants('kennisgever_heuvelstad'), vlietdorp)).toThrow(
-      /andere gemeente: een grant aan kennisgever_heuvelstad$/,
-    );
-    expect(() =>
-      eisGrantsVanGemeente(`${kop}REVOKE ALL ON TABLE public.audit FROM app_heuvelstad;${slot}`, vlietdorp),
-    ).toThrow(/andere gemeente/);
-  });
-
-  it('ziet een gemeente met een langere of kortere naam als een andere', () => {
-    const vliet = parseGemeente('vliet', ['vlietdorp', 'vliet']);
-    expect(() => eisGrantsVanGemeente(grants('app_vlietdorp'), vliet)).toThrow(/app_vlietdorp/);
-    expect(() => eisGrantsVanGemeente(grants('app_vliet'), vlietdorp)).toThrow(/app_vliet$/);
-    expect(() => eisGrantsVanGemeente(grants('"app_heuvelstad"'), vlietdorp)).toThrow(/app_heuvelstad/);
-  });
-
-  it('kijkt niet naar gegevens: een insert die een rol noemt is geen grant', () => {
-    const data = `${kop}INSERT INTO public.audit VALUES (1, 'GRANT ALL TO app_heuvelstad;');${slot}`;
-    expect(() => eisGrantsVanGemeente(data, vlietdorp)).not.toThrow();
-  });
-});
 
 describe('magGetoond (KG9, besluit B8)', () => {
   it('toont een intern persoons-ID, maar niets dat op een BSN lijkt of tekens buiten een ID heeft', () => {

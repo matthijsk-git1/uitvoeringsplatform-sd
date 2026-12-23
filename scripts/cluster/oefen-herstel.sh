@@ -31,6 +31,9 @@
 #   - de back-up alleen voor de eigenaar is: het bestand 600, de map 700 (dreigingsmodel verslag, VS3);
 #   - de andere gemeenten niets gemerkt hebben.
 # Meldt hoe lang het herstel duurde. Gebruik: bash scripts/cluster/oefen-herstel.sh [gemeente]
+# Met OEFEN_AUDITREGELS=<aantal> zet de oefening er eerst zoveel synthetische auditregels bij, om het herstel onder de echte
+# geheugenlimiet van de herstelpod en van postgres te toetsen (AUD-006). Die regels blijven staan, want de audittrail groeit alleen.
+# De job cluster doet dat; lokaal staat het uit.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 . scripts/cluster/gedeeld.sh
@@ -40,6 +43,8 @@ gemeente="${1:-vlietdorp}"
 controleer_context
 controleer_gemeente "$gemeente"
 merkteken="OEFEN-HERSTEL-$(date +%Y%m%d%H%M%S)"
+auditregels="${OEFEN_AUDITREGELS:-0}"
+[[ "$auditregels" =~ ^[0-9]+$ ]] || fout "OEFEN_AUDITREGELS is geen aantal: $auditregels"
 
 sql() { # database, SQL; als beheerrol
   in_postgres sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$1" -tAc "$2"' _ "$1" "$2"
@@ -185,6 +190,18 @@ sql "gemeente_$gemeente" "insert into herkomst (id, soort) values ('$merkteken-V
   insert into vernietigingsoordeel (zaak, oordeel, door, tijdstip, laatste_wijziging)
     values ('$merkteken-V', 'akkoord', 'oefen-herstel', now(), '2011-02-15')" >/dev/null
 
+audit_oefening() { # aantal en vingerafdruk van de auditregels van OEFEN_AUDITREGELS, op volgorde van id
+  sql "gemeente_$gemeente" "select count(*) || ' ' || coalesce(md5(string_agg(md5(a::text), '' order by id)), '-')
+    from audit a where actor = '$merkteken-A'"
+}
+if [ "$auditregels" != 0 ]; then
+  echo "== $auditregels synthetische auditregels erbij"
+  sql "gemeente_$gemeente" "insert into audit (gemeente, actor, handeling, objecttype, object_id, doel)
+    select '$gemeente', '$merkteken-A', 'raadplegen', 'melding', md5(n::text), 'oefening met veel auditregels'
+    from generate_series(1, $auditregels) n" >/dev/null
+fi
+audit_oefening_voor=$(audit_oefening)
+
 echo "== Back-up"
 stand_db=$(sql "gemeente_$gemeente" "select max(name) from kysely_migration")
 bestand=$(bash scripts/cluster/back-up.sh "$gemeente")
@@ -321,6 +338,11 @@ audit_verwacht=$(($(echo "$voor_herstel" | cut -d' ' -f2) + 1 + gevraagd + getoo
 audit_na=$(sql "gemeente_$gemeente" "select count(*) from audit where not (id > $max_voor and actor in ('kennisgever', 'ketenverzender'))")
 [ "$audit_na" = "$audit_verwacht" ] || fout "auditregels na herstel: $audit_na, verwacht $audit_verwacht"
 echo "   ok: audittrail alleen gegroeid ($audit_verwacht regels zonder de kennisgever en de ketenverzender): de regel van na de back-up staat er nog, plus het herstel, $gevraagd regel(s) per bericht en $getoond per getoonde persoon"
+[ "$(audit_oefening)" = "$audit_oefening_voor" ] || fout "de auditregels van de oefening zijn veranderd door het herstel"
+if [ "$auditregels" != 0 ]; then
+  limiet=$(k -n "$NS" get job migratie -o jsonpath='{.spec.template.spec.containers[0].resources.limits.memory}')
+  echo "   ok: $auditregels auditregels teruggezet met dezelfde inhoud en volgorde, in ${duur}s, in een herstelpod met een limiet van $limiet"
+fi
 [ "$(sql "gemeente_$gemeente" "select count(*) from audit where handeling = '$handeling_back_up' and doel = 'gegevens veiligstellen'")" = 1 ] ||
   fout "de veranderde auditregel staat niet weer zoals in de back-up"
 echo "$uitvoer" | grep -q "1 auditregel(s) wijken af van de back-up" || fout "herstel meldt de veranderde auditregel niet"

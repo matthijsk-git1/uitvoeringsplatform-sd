@@ -4,7 +4,8 @@
 #   bash scripts/cluster/back-up.sh <gemeente> [bestand]
 # Zonder bestand komt de back-up in $STAAT/back-ups/. Drukt het pad af op stdout, en de stand (de laatste
 # migratie) op stderr. Met --inserts in plaats van COPY: herstel-cli voert de SQL uit met node-pg, en dat kan geen
-# COPY (aanvulling 2026-11-14, LES-0014).
+# COPY (aanvulling 2026-11-14, LES-0014). Hoogstens honderd rijen per INSERT: het herstel heeft één INSERT tegelijk in het
+# geheugen, en in de herstelpod past geen INSERT met duizend lange teksten (AUD-006).
 # Alleen voor de eigenaar (dreigingsmodel verslag, VS3 stap 1): het bestand 600 vanaf het begin (umask),
 # de map 700. Een map die niet van jou is of ruimer dan 700, weigert het script vóór er iets geschreven is.
 set -euo pipefail
@@ -34,7 +35,7 @@ in_postgres sh -c 'psql -X -q -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$1" -c 
    values ('$gemeente', current_user, 'back-up naar $naam, stand $stand', 'database', 'gemeente_$gemeente',
      'gegevens veiligstellen')" ||
   fout "auditregel voor de back-up van gemeente_$gemeente; geen back-up gemaakt"
-in_postgres sh -c 'pg_dump -Fc --inserts --rows-per-insert=1000 -U "$POSTGRES_USER" -d "$1"' _ "gemeente_$gemeente" \
+in_postgres sh -c 'pg_dump -Fc --inserts --rows-per-insert=100 -U "$POSTGRES_USER" -d "$1"' _ "gemeente_$gemeente" \
   >"$bestand.deel" ||
   { rm -f "$bestand.deel"; fout "pg_dump van gemeente_$gemeente"; }
 mv "$bestand.deel" "$bestand"

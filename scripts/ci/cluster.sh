@@ -43,4 +43,5 @@ echo
 # Na de specificaties: deze controle gebruikt de inloglimiet van die minuut op.
 bash scripts/cluster/controleer-inloglimiet.sh
 echo
-bash scripts/cluster/oefen-herstel.sh vlietdorp
+# Met een half miljoen auditregels: past het herstel in de echte herstelpod (AUD-006)?
+OEFEN_AUDITREGELS=500000 bash scripts/cluster/oefen-herstel.sh vlietdorp

@@ -2,7 +2,7 @@ import { cleanup, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { App } from './App';
 import { gebruikNepBff } from './test/nep-bff';
-import { jeugdaanvraag, jeugdaanvraagMetBesluit } from './voorbeelden/jeugdaanvraag';
+import { jeugdaanvraag, jeugdaanvraagBesluitPerPost, jeugdaanvraagMetBesluit } from './voorbeelden/jeugdaanvraag';
 import { geenJeugddocumenten, jeugddocumenten } from './voorbeelden/jeugddocumenten';
 
 // Eén eigen aanvraag voor jeugdhulp (`/jeugd/aanvragen/:id`, R-039).
@@ -41,17 +41,17 @@ describe('mijn aanvraag voor jeugdhulp (R-039)', () => {
     }
   });
 
-  it('zonder berichten via het portaal: het portaal zegt dat het besluit hier niet komt (AUD-004)', async () => {
+  it('zonder berichten via het portaal: het portaal zegt dat het besluit per post komt (AUD-004)', async () => {
     opAanvraag(200, { ...jeugdaanvraag, instemmingPortaal: false });
 
-    expect(await screen.findByText(/^U krijgt het besluit niet via dit portaal\./)).toBeTruthy();
+    expect(await screen.findByText(/^U krijgt het besluit per post, niet via dit portaal\./)).toBeTruthy();
   });
 
   it('met berichten via het portaal staat die zin er niet', async () => {
     opAanvraag(200, jeugdaanvraag);
 
     await screen.findByRole('heading', { level: 1, name: 'Jeugdhulp voor Kyona' });
-    expect(screen.queryByText(/^U krijgt het besluit niet via dit portaal\./)).toBeNull();
+    expect(screen.queryByText(/^U krijgt het besluit per post/)).toBeNull();
   });
 
   it('na het besluit: de dag en een link naar het besluit, en geen uiterste datum meer (R-043)', async () => {
@@ -63,6 +63,17 @@ describe('mijn aanvraag voor jeugdhulp (R-039)', () => {
     expect(screen.queryByText('Beslissing uiterlijk op')).toBeNull();
     expect(screen.queryByText(jeugdaanvraag.beslissing.uitleg)).toBeNull();
     expect(screen.getByText(jeugdaanvraag.vertrouwenspersoon.uitleg)).toBeTruthy();
+  });
+
+  it('een besluit per post: de dag van verzending, en geen link naar een bericht (R-043)', async () => {
+    opAanvraag(200, jeugdaanvraagBesluitPerPost);
+
+    expect(
+      await screen.findByText(/^U krijgt het besluit per post\. Daarin staat ook hoe u bezwaar kunt maken/),
+    ).toBeTruthy();
+    expect(screen.getByText('Besluit van').nextElementSibling?.textContent).toBe('14 december 2026');
+    expect(screen.getByText('Per post verstuurd op').nextElementSibling?.textContent).toBe('15 december 2026');
+    expect(screen.queryByRole('link', { name: 'Lees het besluit' })).toBeNull();
   });
 
   it('de documenten die de gemeente deelde: de soort, en ophalen als bijlage (R-042)', async () => {

@@ -95,6 +95,15 @@ describe('de keuzes en grenzen van Jeugd in de werkplek', () => {
     for (const reden of ['iets nieuws', '', 'toString', 'constructor']) expect(veldfoutBij(reden)).toBeUndefined();
   });
 
+  it('elke fout over de verzenddag heeft een tekst bij het veld', () => {
+    const fouten = [
+      ...(/export type Verzenddagfout =([^;]*);/.exec(domein('besluit'))?.[1] ?? '').matchAll(/'([^']+)'/g),
+    ].map((m) => m[1] ?? '');
+
+    expect(fouten).toHaveLength(4);
+    for (const fout of fouten) expect(veldfoutBij(fout)?.veld, fout).toBe('dag');
+  });
+
   it('wat er voor een bericht aan de aanbieder mist, heeft elk een eigen zin; de rest staat als veld in een rij', () => {
     const gebreken = lijst(domein('aanbiedertoewijzing'), 'BERICHTGEBREKEN');
 
@@ -109,12 +118,13 @@ describe('de keuzes en grenzen van Jeugd in de werkplek', () => {
   it('elke reden waarom een besluit niet kan worden vastgesteld, heeft een eigen zin', () => {
     const redenen = (bestand: string, type: string) => typewaarden(domein(bestand), type);
     const alle = [
+      ...redenen('besluit', 'RedenBevoegdheid'),
       ...redenen('besluit', 'RedenNietVaststellen'),
       ...redenen('andere-ouder', 'RedenAndereOuder'),
       ...redenen('woonplaats', 'RedenWoonplaats'),
     ];
 
-    expect(alle.length).toBe(11);
+    expect(alle.length).toBe(10);
     expect(new Set(alle.map(waaromNietVaststellen)).size).toBe(alle.length);
     for (const reden of alle) expect(waaromNietVaststellen(reden), reden).not.toBe(waaromNietVaststellen('x'));
   });

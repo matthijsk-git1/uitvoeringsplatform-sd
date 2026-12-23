@@ -5,6 +5,7 @@ import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { JEUGDBESLUIT_VELDEN } from '../domain/besluit.js';
 import type { Bronantwoord } from '../domain/bevoegdheid.js';
 import { Beoordelen } from './beoordelen.js';
+import { BesluitPerPost, BRIEF_VELDEN } from './besluit-per-post.js';
 import { BESLUIT_VOORBEREIDEN_VELDEN, BesluitVoorbereiden } from './besluit-voorbereiden.js';
 import { JeugdbesluitOnvolledig } from './besluitstukken.js';
 import { JeugdinvoerGeweigerd, JeugdstandPastNiet } from './eigen-aanvraag.js';
@@ -61,6 +62,7 @@ let beoordelen: Beoordelen;
 let woonplaats: WoonplaatsVastleggen;
 let voorbereiden: BesluitVoorbereiden;
 let besluiten: Jeugdbesluiten;
+let perPost: BesluitPerPost;
 /** Wat de bron nu zegt; en wat er gebeurt terwijl ze nadenkt. */
 let bron: { antwoord: Bronantwoord; uitkomst: GetoetsteAanvrager['bevoegdheid']['uitkomst'] };
 let terwijlDeBronNadenkt: () => Promise<unknown>;
@@ -104,6 +106,7 @@ beforeEach(async () => {
   const berichten = toewijzingsberichtenInDeTest();
   voorbereiden = new BesluitVoorbereiden(opslag, berichten, klok);
   besluiten = new Jeugdbesluiten(opslag, toets, berichten, klok, () => 'bericht-1');
+  perPost = new BesluitPerPost(opslag, toets, berichten, klok);
   opslag.personen = {
     'p-kind': { voornamen: 'Kai', achternaam: 'Synthetisch', geboortedatum: '2016-05-01' },
     'p-ouder': { voornamen: 'Olga', achternaam: 'Synthetisch', geboortedatum: '1990-01-01' },
@@ -296,6 +299,7 @@ describe('wat de jeugdbesluitvormer ziet', () => {
       beoordeling: BEOORDELING,
       kind: { naam: 'Kai Synthetisch', leeftijd: 10 },
       woonplaats: { houdtTegen: null },
+      kanaal: 'portaal',
       houdtTegen: null,
     });
     // Niet meer over het kind dan hij nodig heeft.
@@ -419,9 +423,7 @@ describe('vaststellen en bekendmaken', () => {
     },
   );
 
-  it('zonder instemming met het portaal of zonder mandaat: geweigerd zonder de bron te vragen', async () => {
-    await aangeboden('JA-2');
-    expect(await weigering(stelVast(JAMILA, 1, 'JA-2'))).toBe('bekendmaken per post is nog niet mogelijk');
+  it('zonder mandaat: geweigerd zonder de bron te vragen', async () => {
     await aangeboden('JA-1');
     opslag.ondertekening = { functie: 'teammanager', mandaatbesluit: null };
     expect(await weigering(stelVast())).toBe('gemeente niet ingesteld');
@@ -469,6 +471,262 @@ describe('vaststellen en bekendmaken', () => {
     });
     await expect(stelVast()).rejects.toThrow('synthetische fout');
     expect(opslag.besluiten).toEqual([]);
+  });
+});
+
+// R-043; ADR-0031, aanvulling 2026-12-23. De ouder van JA-2 stemde niet in met berichten via het portaal.
+describe('een besluit per post', () => {
+  const BEOORDEELT = 'jeugdhulp beoordelen';
+  const NOG_TE_VERSTUREN = 'vastgesteld, nog te versturen';
+  const VERSTUREN = 'besluit versturen';
+  const open = (wie = JASMIJN) => perPost.openBrief(wie, 'JA-2');
+  const verstuurd = (dag: string, wie = JASMIJN) => perPost.legVerzendingVast(wie, 'JA-2', dag);
+  const naarAanbieder = () => opslag.aanbieder.toewijzingen.length;
+
+  /** Vastgesteld op maandag 15 maart; een dag later opent de consulent de brief. */
+  async function vastgesteld(): Promise<void> {
+    await aangeboden('JA-2');
+    await stelVast(JAMILA, 1, 'JA-2');
+    opslag.audit = [];
+    nu = '2027-03-16T10:00:00.000Z';
+  }
+
+  it('vaststellen legt de tekst vast en maakt nog niets bekend: geen bericht, geen bezwaartermijn, geen toewijzing', async () => {
+    await aangeboden('JA-2');
+    expect(await besluiten.inzien(JAMILA, 'JA-2')).toMatchObject({ kanaal: 'post', houdtTegen: null });
+    opslag.audit = [];
+    expect(await stelVast(JAMILA, 1, 'JA-2')).toEqual({ id: 'JA-2', dagtekening: '2027-03-15', bezwaarTot: null });
+
+    expect(opslag.besluiten).toMatchObject([{ aanvraag: 'JA-2', kanaal: 'post', bekendgemaaktOp: null }]);
+    expect(opslag.besluiten[0]?.besluit).not.toHaveProperty('bezwaarTot');
+    expect([opslag.berichten, naarAanbieder()]).toEqual([[], 0]);
+    expect(audit()).toEqual([['u-jamila', 'vaststellen', 'jeugdbesluit', 'JA-2', NEMEN]]);
+
+    expect(await besluiten.lijst(JAMILA)).toEqual([]);
+    const zaak = await zaken.inzien(JASMIJN, 'JA-2');
+    expect(zaak).toMatchObject({ besluit: NOG_TE_VERSTUREN, taken: [VERSTUREN] });
+    expect(zaak.dossier).toMatchObject({
+      openstaand: ['besluit niet bekendgemaakt', 'open taak'],
+      bezwaarTot: null,
+    });
+    expect(await voorbereiden.inzien(JASMIJN, 'JA-2')).toMatchObject({ stand: NOG_TE_VERSTUREN, besluit: null });
+    // De beslistermijn loopt nog: de zaak staat niet bij wat klaar is.
+    expect((await zaken.werkvoorraad(JASMIJN)).map((r) => r.id)).toEqual(['JA-2', 'JA-1']);
+  });
+
+  it('GC-198: vastgesteld op 8 maart, geopend op 9 maart, verstuurd op 10 maart, bezwaar tot en met 21 april', async () => {
+    nu = '2027-03-08T10:00:00.000Z';
+    await aangeboden('JA-2');
+    expect(await stelVast(JAMILA, 1, 'JA-2')).toMatchObject({ dagtekening: '2027-03-08', bezwaarTot: null });
+    const zaak = async () => zaken.inzien(JASMIJN, 'JA-2');
+    expect(await zaak()).toMatchObject({ besluit: 'vastgesteld, nog te versturen', taken: ['besluit versturen'] });
+    expect([opslag.berichten, naarAanbieder()]).toEqual([[], 0]);
+
+    // 5. Geen gezag meer volgens de bron: geen brief, wel een taak. Daarna klopt de bron weer.
+    nu = '2027-03-09T10:00:00.000Z';
+    const bronKlopt = bron;
+    bron = { antwoord: 'tijdelijk geen gezag', uitkomst: 'niet bevoegd' };
+    expect(await weigering(open())).toBe('aanvrager niet bevoegd');
+    expect((await zaak()).taken).toContain('bevoegdheid veranderd');
+    bron = bronKlopt;
+
+    // 2. De tekst van het vaststellen, zonder adres en zonder laatste dag voor bezwaar.
+    const brief = await open();
+    expect(brief).toMatchObject(opslag.besluiten[0]?.besluit ?? {});
+    expect(Object.keys(brief)).not.toContain('bezwaarTot');
+
+    // 4. Verzenddagen die niet kunnen.
+    nu = '2027-03-10T15:00:00.000Z';
+    expect(await weigering(verstuurd('2027-03-07'))).toBe('verzenddag voor het vaststellen');
+    expect(await weigering(verstuurd('2027-03-08'))).toBe('brief nog niet geopend');
+    expect(await weigering(verstuurd('2027-03-11'))).toBe('verzenddag in de toekomst');
+    expect([opslag.verzendingen, naarAanbieder()]).toEqual([[], 0]);
+
+    // 3. De verzenddag maakt het besluit bekend.
+    expect(await verstuurd('2027-03-10')).toMatchObject({ verzondenOp: '2027-03-10', bezwaarTot: '2027-04-21' });
+    expect(naarAanbieder()).toBe(1);
+    expect((await zaak()).taken).toEqual([]);
+    expect(await weigering(verstuurd('2027-03-10'))).toBe('al bekendgemaakt');
+  });
+
+  it('na het vaststellen verandert niemand de tekst nog', async () => {
+    await vastgesteld();
+    const na = 'al vastgesteld';
+    expect(await weigering(stelVast(JAMILA, 1, 'JA-2'))).toBe(na);
+    expect(await weigering(voorbereiden.slaOp(JASMIJN, 'JA-2', 1, CONCEPT))).toBe(na);
+    expect(await weigering(voorbereiden.biedAan(JASMIJN, 'JA-2', 1))).toBe(na);
+    expect(await weigering(beoordelen.slaOp(JASMIJN, 'JA-2', 1, BEOORDELING))).toBe(na);
+    const elders = { uitkomst: 'in een andere gemeente', grond: 'woonadres' };
+    expect(await weigering(woonplaats.legVast(JASMIJN, 'JA-2', elders))).toBe(na);
+  });
+
+  it('de brief: de vastgestelde tekst voor de aanvrager, met een verse toets van het gezag en één auditregel', async () => {
+    await vastgesteld();
+    const brief = await open();
+    expect(Object.keys(brief).sort()).toEqual([...BRIEF_VELDEN].sort());
+    expect(brief).toMatchObject({
+      aanvraag: 'JA-2',
+      aan: 'Olga Synthetisch',
+      dagtekening: '2027-03-15',
+      kind: 'Kai Synthetisch',
+      motivering: CONCEPT.motivering,
+      rechtsmiddelen: expect.stringContaining('binnen zes weken na de dag waarop dit besluit is bekendgemaakt'),
+    });
+    expect(opslag.vaststellingen.at(-1)).toMatchObject({ handeling: 'brief openen', uitkomst: 'bevoegd' });
+    expect(audit()).toEqual([['u-jasmijn', 'brief openen', 'jeugdbesluit', 'JA-2', BEOORDEELT]]);
+    expect(JSON.stringify(opslag.audit)).not.toContain('MERKWOORD');
+    // Openen is niet versturen; nog een keer afdrukken mag.
+    expect((await zaken.inzien(JASMIJN, 'JA-2')).taken).toEqual([VERSTUREN]);
+    expect(await open()).toEqual(brief);
+  });
+
+  it('de dag van verzending maakt bekend: de bezwaartermijn loopt vanaf die dag en de aanbieder krijgt zijn bericht', async () => {
+    await vastgesteld();
+    await open();
+    nu = '2027-03-18T10:00:00.000Z';
+    opslag.audit = [];
+    // Zes weken na 17 maart is woensdag 28 april.
+    expect(await verstuurd('2027-03-17')).toEqual({
+      id: 'JA-2',
+      verzondenOp: '2027-03-17',
+      bezwaarTot: '2027-04-28',
+    });
+    expect(opslag.verzendingen).toEqual([
+      { aanvraag: 'JA-2', verzondenOp: '2027-03-17', actor: 'u-jasmijn', tijdstip: nu },
+    ]);
+    expect([opslag.berichten, naarAanbieder()]).toEqual([[], 1]);
+    expect(audit().map(([wie, handeling]) => [wie, handeling])).toEqual([
+      ['ketenverzender', 'toewijzen'],
+      ['u-jasmijn', 'verzending vastleggen'],
+    ]);
+    const zaak = await zaken.inzien(JASMIJN, 'JA-2');
+    expect(zaak).toMatchObject({ besluit: 'bekendgemaakt', taken: [] });
+    expect(zaak.dossier.bezwaarTot).toBe('2027-04-28');
+    expect(await voorbereiden.inzien(JASMIJN, 'JA-2')).toMatchObject({
+      besluit: { dagtekening: '2027-03-15', bezwaarTot: '2027-04-28' },
+      verzondenOp: '2027-03-17',
+    });
+    expect((await zaken.werkvoorraad(JASMIJN)).map((r) => r.id)).toEqual(['JA-1', 'JA-2']);
+  });
+
+  it('valt het einde van de zes weken op een feestdag, dan schuift de laatste dag op', async () => {
+    await vastgesteld();
+    await open();
+    // 16 maart plus zes weken is Koningsdag.
+    expect(await verstuurd('2027-03-16')).toMatchObject({ bezwaarTot: '2027-04-28' });
+  });
+
+  it.each([
+    ['geen dag', '2027-02-30', 'verzenddag is geen datum'],
+    ['morgen', '2027-03-20', 'verzenddag in de toekomst'],
+    ['voor het vaststellen', '2027-03-14', 'verzenddag voor het vaststellen'],
+    ['voordat de brief is geopend', '2027-03-15', 'brief nog niet geopend'],
+  ])('%s: geweigerd, en er is niets bekendgemaakt', async (_wat, dag, reden) => {
+    await vastgesteld();
+    await open();
+    nu = '2027-03-19T10:00:00.000Z';
+    opslag.audit = [];
+    expect(await weigering(verstuurd(dag))).toBe(reden);
+    expect([opslag.verzendingen, naarAanbieder()]).toEqual([[], 0]);
+    expect(audit()).toEqual([['u-jasmijn', 'verzending vastleggen geweigerd', 'jeugdbesluit', 'JA-2', BEOORDEELT]]);
+  });
+
+  it('de dag in Nederland telt: net na middernacht is het hier al morgen', async () => {
+    await vastgesteld();
+    nu = '2027-03-16T23:30:00.000Z';
+    await open();
+    expect(await verstuurd('2027-03-17')).toMatchObject({ verzondenOp: '2027-03-17' });
+  });
+
+  it('een tweede keer versturen, en een brief na het versturen: geweigerd', async () => {
+    await vastgesteld();
+    await open();
+    await verstuurd('2027-03-16');
+    expect(await weigering(verstuurd('2027-03-16'))).toBe('al bekendgemaakt');
+    const eerder = gevraagd;
+    expect(await weigering(open())).toBe('al bekendgemaakt');
+    expect([opslag.verzendingen.length, naarAanbieder(), gevraagd]).toEqual([1, 1, eerder]);
+  });
+
+  it('wat nog niet is vastgesteld, of via het portaal gaat, heeft geen brief', async () => {
+    await aangeboden('JA-2');
+    expect(await weigering(open())).toBe('nog niet vastgesteld');
+    expect(await weigering(verstuurd('2027-03-15'))).toBe('nog niet vastgesteld');
+    await aangeboden('JA-1');
+    await stelVast();
+    const voor = gevraagd;
+    expect(await weigering(perPost.openBrief(JASMIJN, 'JA-1'))).toBe('al bekendgemaakt');
+    expect(gevraagd).toBe(voor);
+  });
+
+  it.each([
+    ['niet bevoegd', 'aanvrager niet bevoegd', ['bevoegdheid veranderd', VERSTUREN]],
+    ['niet ondersteund', 'kind twaalf geworden', [VERSTUREN]],
+    ['bron niet bereikbaar', 'gezagsbron niet bereikbaar', [VERSTUREN]],
+  ] as const)('zegt de toets "%s", dan is er geen brief', async (uitkomst, reden, taken) => {
+    await vastgesteld();
+    bron = { antwoord: 'eenhoofdig ouderlijk gezag', uitkomst };
+    expect(await weigering(open())).toBe(reden);
+    expect(opslag.vaststellingen.at(-1)).toMatchObject({ handeling: 'brief openen', uitkomst });
+    expect(audit()).toEqual([['u-jasmijn', 'brief openen geweigerd', 'jeugdbesluit', 'JA-2', BEOORDEELT]]);
+    expect([...(await zaken.inzien(JASMIJN, 'JA-2')).taken].sort()).toEqual([...taken].sort());
+    // Zonder brief is er niets verstuurd.
+    expect(await weigering(verstuurd('2027-03-16'))).toBe('brief nog niet geopend');
+  });
+
+  it('een blokkade terwijl de bron nadenkt, telt mee', async () => {
+    await vastgesteld();
+    terwijlDeBronNadenkt = async () => {
+      terwijlDeBronNadenkt = async () => undefined;
+      await gezag.blokkeer(JASMIJN, 'JA-2', { reden: 'uitspraak nog niet in de bron' });
+    };
+    expect(await weigering(open())).toBe('aanvrager niet bevoegd');
+  });
+
+  it.each([
+    ['een andere consulent', JELLE],
+    ['de jeugdbesluitvormer', JAMILA],
+    ['een medewerker met alleen Wmo-rollen', TARA],
+    ['een andere gemeente', { ...JASMIJN, gemeente: HEUVELSTAD }],
+  ])('voor %s bestaat het niet', async (_wie, medewerker) => {
+    await vastgesteld();
+    const eerder = gevraagd;
+    await expect(open(medewerker)).rejects.toBeInstanceOf(JeugdaanvraagNietGevonden);
+    await expect(verstuurd('2027-03-16', medewerker)).rejects.toBeInstanceOf(JeugdaanvraagNietGevonden);
+    expect(opslag.audit.map(({ regel }) => regel.handeling)).toEqual([
+      'brief openen geweigerd',
+      'verzending vastleggen geweigerd',
+    ]);
+    expect([opslag.verzendingen, gevraagd]).toEqual([[], eerder]);
+  });
+
+  it('bij gezamenlijk gezag komt de taak over de andere ouder pas na het versturen', async () => {
+    bron = { antwoord: 'gezamenlijk ouderlijk gezag', uitkomst: 'bevoegd' };
+    opslag.gezag['p-ouder p-kind'] = { antwoord: 'gezamenlijk ouderlijk gezag', inOnderzoek: false, op: nu };
+    await gezag.legAndereOuderVast(JASMIJN, 'JA-2', {
+      uitkomst: 'geen bezwaar gebleken',
+      dag: '2027-03-12',
+      manier: 'telefoon',
+    });
+    await vastgesteld();
+    expect((await zaken.inzien(JASMIJN, 'JA-2')).taken).toEqual([VERSTUREN]);
+    await open();
+    await verstuurd('2027-03-16');
+    expect((await zaken.inzien(JASMIJN, 'JA-2')).taken).toEqual(['bekendmaking aan de andere ouder']);
+  });
+
+  it('een lock die te lang wacht: niets veranderd, wel een auditregel', async () => {
+    await vastgesteld();
+    await open();
+    opslag.audit = [];
+    opslag.bezet = true;
+    await expect(verstuurd('2027-03-16')).rejects.toBeInstanceOf(MeldingBezet);
+    await expect(open()).rejects.toBeInstanceOf(MeldingBezet);
+    expect(opslag.verzendingen).toEqual([]);
+    expect(opslag.audit.map(({ regel }) => regel.handeling)).toEqual([
+      'verzending vastleggen bezet',
+      'brief openen bezet',
+    ]);
   });
 });
 

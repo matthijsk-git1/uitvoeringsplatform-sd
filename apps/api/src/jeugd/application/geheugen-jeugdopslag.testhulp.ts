@@ -4,6 +4,7 @@ import { BsnBestaatAl, type Herkomstsoort, type NieuwePersoon } from '../../pers
 import type { Jeugdbericht } from './jeugdbericht.js';
 import type { Jeugddocument } from './jeugddocument.js';
 import type {
+  BesluitPerPostVerzonden,
   Bevoegdheidsvaststelling,
   Jeugdaanvraag,
   Jeugdopslag,
@@ -23,6 +24,8 @@ export class GeheugenJeugdopslag implements Jeugdtransacties {
   blokkades: (readonly [ouder: string, jeugdige: string])[] = [];
   documenten: Jeugddocument[] = [];
   berichten: Jeugdbericht[] = [];
+  /** De besluiten die per post zijn verstuurd, per aanvraag. */
+  verzondenBesluiten = new Map<string, BesluitPerPostVerzonden>();
   audit: { gemeente: GemeenteId; regel: AuditRegel }[] = [];
   team: string | undefined = 'team-jeugd';
   /** Een ander maakt deze persoon aan terwijl de eerste poging loopt (RG2). */
@@ -94,6 +97,7 @@ export class GeheugenJeugdopslag implements Jeugdtransacties {
       documenten: async (aanvraag) => this.documenten.filter((d) => d.aanvraag === aanvraag),
       berichtenVan: async (persoon) => this.berichten.filter((b) => b.persoon === persoon).reverse(),
       bericht: async (id) => this.berichten.find((b) => b.id === id),
+      besluitPerPost: async (aanvraag) => this.verzondenBesluiten.get(aanvraag),
       voegBerichtToe: async (bericht) => void this.berichten.push(bericht),
       schrijfAudit: async (regel) => void this.audit.push({ gemeente, regel }),
     };

@@ -586,6 +586,14 @@ describe('de eigen aanvragen', () => {
     );
   });
 
+  it('een besluit per post: pas na de verzending ziet de ouder dat het er is, en niet wat erin staat', async () => {
+    const { id } = await aangevraagd();
+    opslag.verzondenBesluiten.set(id, { dagtekening: '2027-03-15', verzondenOp: '2027-03-17' });
+    const besluit = { dagtekening: '2027-03-15', bericht: null, verzondenOp: '2027-03-17' };
+    expect(await eigen.bekijk(KAROLIEN)).toMatchObject([{ id, besluit }]);
+    expect(await eigen.inzien(KAROLIEN, id)).toMatchObject({ id, besluit });
+  });
+
   it('wie niets aanvroeg, krijgt een lege lijst zonder dat de bron iets gevraagd wordt', async () => {
     expect(await eigen.bekijk(KAREL)).toEqual([]);
     expect(opslag.audit).toEqual([]);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { openTaken, type ToetsBijHandeling, takenNaSluiten } from './taken.js';
+import { afTeSluiten, openTaken, type ToetsBijHandeling, takenNaSluiten } from './taken.js';
 
 // R-039 en R-040 De open taken van een aanvraag: afgeleid, nooit opgeslagen (ADR-0029).
 const zaak = {
@@ -7,6 +7,7 @@ const zaak = {
   laatsteUitkomst: undefined,
   leeftijd: 10,
   toetsen: [],
+  teVersturen: false,
   bekendgemaakt: false,
   toewijzing: null,
   afgesloten: [],
@@ -59,6 +60,16 @@ describe('de open taken van een aanvraag', () => {
       const later = toets('vaststellen', 'niet bevoegd', '2027-03-16T09:00:00.000Z');
       expect(openTaken({ ...zaak, toetsen: [gestopt, later], afgesloten })).toEqual(['bevoegdheid veranderd']);
     });
+  });
+
+  it('vastgesteld voor de post: een taak tot het besluit is verstuurd, die niemand met de hand dichtdoet', () => {
+    expect(openTaken({ ...zaak, teVersturen: true })).toEqual(['besluit versturen']);
+    expect(afTeSluiten('besluit versturen')).toBeUndefined();
+  });
+
+  it('een geweigerde brief telt als een veranderde bevoegdheid', () => {
+    const geweigerd = toets('brief openen', 'niet bevoegd', '2027-03-16T09:00:00.000Z');
+    expect(openTaken({ ...zaak, toetsen: [geweigerd] })).toEqual(['bevoegdheid veranderd']);
   });
 
   it('bekendgemaakt bij gezamenlijk gezag: beoordelen of ook de andere ouder het besluit krijgt', () => {

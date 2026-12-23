@@ -24,8 +24,8 @@ import { kiesGezagsbron } from './personen/adapters/gezagsbron-keuze.js';
 import { TESTINWONERS, TESTKINDEREN } from './personen/adapters/testinwoners.js';
 import type { Inwoner } from './personen/application/inwoner.js';
 import { koppelOpBsn, type Koppelopslag } from './personen/application/koppel-op-bsn.js';
-import { parseBsn } from './personen/domain/koppelen.js';
-import { willekeurigTestnummer } from './testhulp/bsn.testhulp.js';
+import { type Bsn, parseBsn } from './personen/domain/koppelen.js';
+import { vrijeTestnummers } from './testhulp/bsn.testhulp.js';
 import { beheerdatabase, laatGezagsbronZeggen, TESTTEAM_JEUGD, zetJeugdteam } from './testhulp/jeugd.testhulp.js';
 import { MeldingOpslag } from './wmo-melding/adapters/database/melding-opslag.js';
 import { TeamOpslag } from './wmo-melding/adapters/database/team-opslag.js';
@@ -94,6 +94,14 @@ const vraagAan = async (sleutel: string, wie = KAROLIEN, hulpvraag = 'Synthetisc
   aanvragen.vraagAan(wie, { kind: sleutel, voorziening: 'jeugdhulp-ambulant', hulpvraag, instemmingPortaal: false });
 const personenMet = (bsn: string) =>
   databases.voor(VLIETDORP).selectFrom('persoon').select('id').where('bsn', '=', bsn).execute();
+/** Een gereserveerd testnummer dat Vlietdorp nog niet als persoon kent; andere tests nemen er ook uit deze reeks (LES-0011). */
+async function nieuwBsn(): Promise<Bsn> {
+  const personen = await databases.voor(VLIETDORP).selectFrom('persoon').select('bsn').execute();
+  const bekend = new Set(personen.map((p) => p.bsn));
+  const nummer = vrijeTestnummers().find((n) => !bekend.has(n));
+  if (nummer === undefined) throw new Error('Geen vrij testnummer meer in deze database; gooi het volume weg');
+  return parseBsn(nummer);
+}
 const auditOver = (objectId: string, gemeente = VLIETDORP) =>
   databases
     .voor(gemeente)
@@ -308,7 +316,7 @@ describe('Wmo en Jeugd naast elkaar', () => {
   });
 
   it('maken Wmo en Jeugd dezelfde nieuwe persoon tegelijk aan, dan vindt de tweede poging hem (RG2)', async () => {
-    const bsn = parseBsn(willekeurigTestnummer());
+    const bsn = await nieuwBsn();
     const gegevens = await new GesimuleerdeBrp(SYNTHETISCHE_BRP).bevraag(VLIETDORP, KAREL.bsn);
     // De twee transacties wachten op elkaar bij de BRP: dan heeft geen van beide de persoon gevonden.
     let bezig = 0;

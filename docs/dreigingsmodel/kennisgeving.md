@@ -9,7 +9,8 @@ data.
 ## Wat er beschermd wordt
 
 - Het e-mailadres van de inwoner: een persoonsgegeven, door de inwoner zelf opgegeven.
-- Alles in de gemeentedatabase dat de kennisgever niet nodig heeft: meldingen, hulpvragen, verslagen, BSN's.
+- Alles in de gemeentedatabase dat de kennisgever niet nodig heeft: meldingen, hulpvragen, verslagen en
+  BSN's, behalve die van ouder en kind bij open Jeugdberichten, via een view (KG2).
 - Het bewijs dat en wanneer een kennisgeving is verstuurd (B-007 art. 2:25).
 
 ## Dreigingen en maatregelen

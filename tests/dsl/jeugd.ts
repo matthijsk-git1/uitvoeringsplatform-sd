@@ -227,16 +227,16 @@ export const VerstuurHetBesluitPerPost = () =>
   });
 
 /** De ouder belde vandaag; onthoudt de dag, want die staat in de bevestiging. */
-export const LegIntrekkenVanJeugdhulpVast = () =>
-  Interaction.where(`#actor legt vast dat de ouder de aanvraag jeugdhulp introk`, async (actor) => {
+export const LegIntrekkenVanJeugdhulpVast = (ouder: string) =>
+  Interaction.where(`#actor legt vast dat ${ouder} de aanvraag jeugdhulp introk`, async (actor) => {
     const dag = vandaag();
     const uitkomst = await WerkMetJeugd.as(actor).legIntrekkenVast(nummerVanDeAanvraag(), dag);
     if (uitkomst !== 'ingetrokken') throw new Error(`Intrekken is geweigerd: ${uitkomst.geweigerd}`);
     ingetrokken = dag;
   });
 
-export const ProbeerIntrekkenVanJeugdhulpVastTeLeggen = () =>
-  Interaction.where(`#actor probeert vast te leggen dat de ouder de aanvraag jeugdhulp introk`, async (actor) => {
+export const ProbeerIntrekkenVanJeugdhulpVastTeLeggen = (ouder: string) =>
+  Interaction.where(`#actor probeert vast te leggen dat ${ouder} de aanvraag jeugdhulp introk`, async (actor) => {
     const uitkomst = await WerkMetJeugd.as(actor).legIntrekkenVast(nummerVanDeAanvraag(), vandaag());
     weigering = uitkomst === 'ingetrokken' ? { geweigerd: '(niet geweigerd)' } : uitkomst;
   });

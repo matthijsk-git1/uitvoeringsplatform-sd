@@ -552,13 +552,13 @@ Then('ziet {string} dat de toewijzing van jeugdhulp is geaccepteerd', (wie: stri
 
 // --- Intrekken (R-049; ADR-0045, aanvulling Jeugd) ---
 
-When('{string} vastlegt dat {string} de aanvraag jeugdhulp vandaag per telefoon introk', (wie: string) =>
-  actorCalled(wie).attemptsTo(LegIntrekkenVanJeugdhulpVast()),
+When('{string} vastlegt dat {string} de aanvraag jeugdhulp vandaag per telefoon introk', (wie: string, ouder: string) =>
+  actorCalled(wie).attemptsTo(LegIntrekkenVanJeugdhulpVast(ouder)),
 );
 
-When('{string} probeert vast te leggen dat {string} de aanvraag jeugdhulp introk', (wie: string) => {
+When('{string} probeert vast te leggen dat {string} de aanvraag jeugdhulp introk', (wie: string, ouder: string) => {
   wieProbeerde = wie;
-  return actorCalled(wie).attemptsTo(ProbeerIntrekkenVanJeugdhulpVastTeLeggen());
+  return actorCalled(wie).attemptsTo(ProbeerIntrekkenVanJeugdhulpVastTeLeggen(ouder));
 });
 
 Then('wordt dat geweigerd omdat de andere ouder ook het gezag heeft', () =>

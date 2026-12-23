@@ -1,4 +1,5 @@
 import type { Page } from 'playwright';
+import { trekJeugdaanvraagInAlsTestgegeven } from '../../drivers/database/testgegevens-via-de-database.ts';
 
 // Jeugdhulp voor een kind (R-037 tot en met R-039 van jeugd) in de toegankelijkheidscheck van het portaal
 // (`../portaal.ts`), in een eigen bestand. Karolien is een testinwoner van Vlietdorp met als enige het gezag over Kyona
@@ -31,9 +32,15 @@ export async function controleerJeugdhulp(
   await karolien.getByRole('heading', { level: 1, name: 'Jeugdhulp voor Kyona' }).waitFor();
   await karolien.getByText('Er zijn nog geen documenten met u gedeeld.').waitFor();
   await controleer(karolien, 'een aanvraag voor jeugdhulp');
+  const aanvraag = new URL(karolien.url()).pathname.split('/').at(-1) ?? '';
   await karolien.getByRole('link', { name: 'Terug naar mijn zaken' }).click();
   await karolien.getByRole('list', { name: 'Uw aanvragen voor jeugdhulp' }).waitFor();
   await controleer(karolien, 'mijn zaken met een aanvraag voor jeugdhulp');
+  // Ingetrokken (R-049 van jeugd; ADR-0045): de consulent legt het vast in de werkplek, dus hier als testgegeven.
+  await trekJeugdaanvraagInAlsTestgegeven(aanvraag, 'Vlietdorp');
+  await karolien.goto(url(`/jeugd/aanvragen/${aanvraag}`));
+  await karolien.getByText('Ingetrokken op', { exact: true }).waitFor();
+  await controleer(karolien, 'een ingetrokken aanvraag voor jeugdhulp');
 
   await niemand.goto(url('/jeugd/aanvragen'));
   await niemand.getByText('U kunt nu niet via dit portaal jeugdhulp aanvragen.').waitFor();

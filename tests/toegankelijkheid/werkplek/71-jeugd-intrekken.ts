@@ -16,7 +16,12 @@ let aanvraag = '';
 export const scherm: Scherm = {
   wie: 'jeugdconsulent',
   async testgegevens() {
-    aanvraag = await zetJeugdaanvraagKlaarAlsTestgegeven(TEAM, gemeente, { [consulent]: 'jeugdconsulent' });
+    aanvraag = await zetJeugdaanvraagKlaarAlsTestgegeven(
+      TEAM,
+      gemeente,
+      { [consulent]: 'jeugdconsulent' },
+      'JA-intrekken',
+    );
     await geefJeugdaanvraagAanAlsTestgegeven(aanvraag, gemeente, consulent);
   },
   toestanden: [

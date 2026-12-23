@@ -367,10 +367,12 @@ export async function zetJeugdaanvraagKlaarAlsTestgegeven(
   team: string,
   gemeente: string,
   leden: Readonly<Record<string, 'jeugdteamleider' | 'jeugdconsulent'>>,
+  /** Het begin van het nummer; een tweede aanvraag in dezelfde run heeft een eigen begin. */
+  nummer = 'JA-axe',
 ): Promise<string> {
   legTeamVast(team, gemeente);
   const id = idVanTeam(team);
-  const aanvraag = uniekId('JA-axe');
+  const aanvraag = uniekId(nummer);
   const [herkomst, kind, ouder] = [randomUUID(), randomUUID(), randomUUID()];
   const teamleden = await Promise.all(
     Object.entries(leden).map(async ([naam, rol]) => ({ team: id, medewerker: await medewerkerId(naam), rol })),

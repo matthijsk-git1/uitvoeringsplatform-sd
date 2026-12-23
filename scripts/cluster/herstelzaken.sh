@@ -1,0 +1,128 @@
+# Een Jeugdzaak voor een herstelproef, en de controle dat een proef geen tabel mist (AUD-040, LES-0010). Gedeeld door
+# scripts/ci/test-herstel-zaken.sh en scripts/cluster/oefen-herstel.sh. Elke functie geeft alleen SQL; wie haar aanroept,
+# voert die uit als beheerrol. Alleen synthetische gegevens, personen zonder BSN.
+#
+# Komt er een tabel onder `jeugdaanvraag` bij, dan faalt de controle. Zet dan hier een rij in die tabel neer.
+# shellcheck shell=bash
+
+# Eén afgesloten Jeugdzaak met een rij in elke tabel die aan jeugdaanvraag hangt. In elke rij staat het merkteken. Het bericht
+# aan de aanbieder heeft een retour en het besluitbericht een kennisgeving: de ketenverzender en de kennisgever, die in het
+# cluster doordraaien, hebben er dus niets mee te doen.
+jeugdzaak_sql() { # merkteken, aanbieder die al bestaat
+  local m="$1" aanbieder="$2"
+  cat <<SQL
+insert into team (id, naam, domein) values ('$m-JT', 'Proefteam Jeugd', 'jeugd');
+insert into herkomst (id, soort) values ('$m-JH', 'brp');
+insert into persoon (id, voornamen, achternaam, geboortedatum, gegevens_herkomst) values
+  ('$m-KIND', 'Kai', 'Synthetisch', '2019-05-01', '$m-JH'), ('$m-OUDER', 'Olga', 'Synthetisch', '1990-01-01', '$m-JH');
+insert into jeugdaanvraag (id, team, weg, ontvangen_op, datum_van_ontvangst, voorziening, hulpvraag, instemming_portaal_op)
+  values ('$m-JA', '$m-JT', 'portaal', '2027-02-08T09:15:00Z', '2027-02-08', 'jeugdhulp-ambulant', 'Synthetische hulpvraag',
+    '2027-02-08T09:15:00Z');
+insert into jeugdbetrokkenheid (aanvraag, rol, persoon, koppelgrond, koppelherkomst) values
+  ('$m-JA', 'jeugdige', '$m-KIND', 'bsn', '$m-JH'), ('$m-JA', 'aanvrager', '$m-OUDER', 'bsn', '$m-JH');
+insert into jeugdbevoegdheid (id, ouder, jeugdige, aanvraag, handeling, bron, antwoord, uitkomst, tijdstip, in_onderzoek) values
+  ('$m-JV1', '$m-OUDER', '$m-KIND', '$m-JA', 'aanvragen', 'nagebootste gezagsbron', 'gezamenlijk ouderlijk gezag', 'bevoegd',
+    '2027-02-08T09:15:00Z', false),
+  ('$m-JV2', '$m-OUDER', '$m-KIND', '$m-JA', 'raadplegen', 'nagebootste gezagsbron', 'gezamenlijk ouderlijk gezag',
+    'niet bevoegd', '2027-02-09T09:15:00Z', true);
+insert into jeugdtoewijzing (aanvraag, nummer, consulent, reden, toelichting, actor, tijdstip) values
+  ('$m-JA', 1, '$m-U1', null, null, '$m-U0', '2027-02-08T10:00:00Z'),
+  ('$m-JA', 2, '$m-U2', 'anders', 'Synthetische toelichting', '$m-U0', '2027-02-09T10:00:00Z');
+insert into jeugdoppakking (aanvraag, nummer, tijdstip) values ('$m-JA', 2, '2027-02-09T11:00:00Z');
+insert into jeugdblokkade (ouder, jeugdige, nummer, soort, reden, aanvraag, actor, tijdstip) values
+  ('$m-OUDER', '$m-KIND', 1, 'geblokkeerd', 'uitspraak nog niet in de bron', '$m-JA', '$m-U2', '2027-02-09T12:00:00Z'),
+  ('$m-OUDER', '$m-KIND', 2, 'opgeheven', null, '$m-JA', '$m-U2', '2027-02-10T12:00:00Z');
+insert into jeugdandereouder (aanvraag, nummer, uitkomst, dag, manier, actor, tijdstip)
+  values ('$m-JA', 1, 'geen bezwaar gebleken', '2027-02-10', 'telefoon', '$m-U2', '2027-02-10T13:00:00Z');
+insert into jeugddocument (id, aanvraag, soort, mediatype, grootte, sha256, objectsleutel, objectversie, actor, tijdstip)
+  values ('$m-JD', '$m-JA', 'stuk van de ouder', 'application/pdf', 10, repeat('a', 64), '$m-JD-sleutel', 'v1', '$m-U2',
+    '2027-02-11T09:00:00Z');
+insert into jeugddocumentvrijgave (document, actor, tijdstip) values ('$m-JD', '$m-U2', '2027-02-11T10:00:00Z');
+insert into jeugdbeoordeling (aanvraag, versie, hulpvraag, problemen, nodige_hulp, eigen_mogelijkheden, andere_wet,
+    betrokkenheid_kind, verantwoordelijke, actor, tijdstip)
+  values ('$m-JA', 1, 'Synthetisch', 'Synthetisch', 'Synthetisch', 'Synthetisch', 'Synthetisch', 'Synthetisch',
+    'Proefdeskundige', '$m-U2', '2027-02-12T09:00:00Z');
+insert into jeugdwoonplaats (aanvraag, nummer, uitkomst, grond, actor, tijdstip)
+  values ('$m-JA', 1, 'in deze gemeente', 'woonadres', '$m-U2', '2027-02-12T10:00:00Z');
+insert into jeugdbesluitconcept (aanvraag, versie, aanbieder, motivering, ingangsdatum, einddatum, omvang_volume, omvang_eenheid,
+    omvang_frequentie, actor, tijdstip)
+  values ('$m-JA', 1, '$aanbieder', 'Synthetisch', '2027-04-01', '2028-03-31', 120, 'minuut', 'per week', '$m-U2',
+    '2027-02-15T09:00:00Z');
+insert into jeugdaanbieding (aanvraag, concept, beoordeling, actor, tijdstip)
+  values ('$m-JA', 1, 1, '$m-U2', '2027-02-15T10:00:00Z');
+insert into jeugdbesluit (aanvraag, concept, inhoud, dagtekening, bekendgemaakt_op, vastgesteld_door)
+  values ('$m-JA', 1, '{"synthetisch": true}', '2027-02-16', '2027-02-16T10:00:00Z', '$m-U3');
+insert into jeugdbericht (id, aanvraag, persoon, soort, inhoud, datum, toegankelijk_op) values
+  ('$m-JB', '$m-JA', '$m-OUDER', 'besluit', '{"synthetisch": true}', '2027-02-16', '2027-02-16T10:00:00Z');
+insert into kennisgevingvoorkeur (id, persoon, adres, wil_kennisgeving, tijdstip)
+  values ('$m-JVK', '$m-OUDER', 'proef-jeugd@example.org', true, '2027-02-08T09:15:00Z');
+insert into jeugdkennisgeving (bericht, tijdstip, uitkomst, voorkeur)
+  values ('$m-JB', '2027-02-16T10:01:00Z', 'verstuurd', '$m-JVK');
+insert into jeugdketen_aanwijzing (aanvraag, gedrag) values ('$m-JA', 'afkeuren');
+insert into jeugdaanbiedertoewijzing (id, aanvraag, toewijzingsnummer, aanbieder, categorie, code, toegewezen_op, ingangsdatum,
+    einddatum, omvang_volume, omvang_eenheid, omvang_frequentie)
+  values ('$m-JAT', '$m-JA', nextval('jeugdtoewijzingsnummer_reeks'), '$aanbieder', '45', 'PROEF', '2027-02-16T10:00:00Z',
+    '2027-04-01', '2028-03-31', 120, 'minuut', 'per week');
+insert into jeugduitgaandbericht (id, toewijzing, identificatie, dagtekening, aanleiding, inhoud, gemaakt_op)
+  values ('$m-JU', '$m-JAT', nextval('jeugdberichtidentificatie_reeks')::text, '2027-02-16', 'bekendmaking', '<proef/>',
+    '2027-02-16T10:00:00Z');
+insert into jeugdverzendpoging (bericht, volgnummer, tijdstip, uitkomst)
+  values ('$m-JU', 1, '2027-02-16T10:02:00Z', 'aangenomen');
+insert into jeugdretourbericht (bericht, uitkomst, retourcodes, identificatie_retour, dagtekening_retour, ontvangen_op)
+  values ('$m-JU', 'afgekeurd', '{PROEF}', 'PROEF', '2027-02-16', '2027-02-16T10:03:00Z');
+insert into jeugdtoewijzingstaak (id, toewijzing, bericht, reden, tijdstip)
+  values ('$m-JTT', '$m-JAT', '$m-JU', 'afgekeurd', '2027-02-16T10:03:00Z');
+insert into jeugdtaakafsluiting (aanvraag, taak, tijdstip, actor, toewijzingstaak)
+  values ('$m-JA', 'toewijzing', '2027-02-17T09:00:00Z', '$m-U2', '$m-JTT');
+insert into jeugdsluiting (aanvraag, actor, tijdstip, retouren_gezien) values ('$m-JA', '$m-U2', '2027-02-18T09:00:00Z', 1);
+SQL
+}
+
+# Haalt de Jeugdzaak van dit merkteken weer weg, en verder niets.
+jeugdzaak_weg_sql() { # merkteken
+  local m="$1" tabel
+  echo "delete from jeugdsluiting where aanvraag = '$m-JA'; delete from jeugdtaakafsluiting where aanvraag = '$m-JA';
+    delete from jeugdtoewijzingstaak where id = '$m-JTT'; delete from jeugdretourbericht where bericht = '$m-JU';
+    delete from jeugdverzendpoging where bericht = '$m-JU'; delete from jeugduitgaandbericht where id = '$m-JU';
+    delete from jeugdkennisgeving where bericht = '$m-JB'; delete from jeugddocumentvrijgave where document = '$m-JD';"
+  for tabel in jeugdaanbiedertoewijzing jeugdketen_aanwijzing jeugdbericht jeugdbesluit jeugdaanbieding jeugdbesluitconcept \
+    jeugdwoonplaats jeugdbeoordeling jeugddocument jeugdandereouder jeugdblokkade jeugdoppakking jeugdtoewijzing \
+    jeugdbevoegdheid jeugdbetrokkenheid; do
+    echo "delete from $tabel where aanvraag = '$m-JA';"
+  done
+  echo "delete from jeugdaanvraag where id = '$m-JA'; delete from kennisgevingvoorkeur where id = '$m-JVK';
+    delete from persoon where id in ('$m-KIND', '$m-OUDER'); delete from herkomst where id = '$m-JH';
+    delete from team where id = '$m-JT'"
+}
+
+# Per tabel een regel `<tabel> <aantal> <vingerafdruk>` over de rijen waar het merkteken in staat. Zonder tweede argument elke
+# tabel van de gemeente; met een tabel als tweede argument alleen die, en alles wat er direct of via een andere tabel aan hangt.
+rijen_per_tabel_sql() { # merkteken, [tabel]
+  local welke="true"
+  if [ -n "${2:-}" ]; then
+    welke="c.oid in (with recursive onder(tabel) as (select 'public.$2'::regclass::oid
+      union select k.conrelid from pg_constraint k join onder on k.confrelid = onder.tabel where k.contype = 'f')
+      select tabel from onder)"
+  fi
+  # query_to_xml voert per tabel een eigen query uit: zo is er geen functie nodig in de database van de gemeente.
+  echo "select naam || ' ' || (xpath('/row/n/text()', x))[1] || ' ' || (xpath('/row/v/text()', x))[1] from (
+    select c.relname as naam, query_to_xml(format('select count(*) as n, md5(coalesce(string_agg(t::text, chr(10)
+      order by t::text), %L)) as v from public.%I t where strpos(t::text, %L) > 0', '', c.relname, '$1'), false, true, '') as x
+    from pg_class c where c.relkind in ('r', 'p') and c.relnamespace = 'public'::regnamespace and $welke) per_tabel order by naam"
+}
+
+# De tabellen zonder rij die niet zijn uitgezonderd, en de uitzonderingen die niet meer kloppen. Leeg is goed.
+ongedekte_tabellen() { # uitvoer van rijen_per_tabel_sql, uitzonderingen als regels `<tabel>|<reden>`
+  local naam aantal rest reden
+  while read -r naam aantal rest; do
+    [ -n "$naam" ] || continue
+    if [ "$aantal" = 0 ]; then
+      grep -q "^$naam|." <<<"${2:-}" || echo "$naam: geen rij in de proef en niet uitgezonderd"
+    elif grep -q "^$naam|" <<<"${2:-}"; then
+      echo "$naam: uitgezonderd, maar de proef raakt haar wel"
+    fi
+  done <<<"$1"
+  while IFS='|' read -r naam reden; do
+    [ -z "$naam" ] || grep -q "^$naam " <<<"$1" || echo "$naam: uitgezonderd, maar de tabel bestaat niet"
+  done <<<"${2:-}"
+}

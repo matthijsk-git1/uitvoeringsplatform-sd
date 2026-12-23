@@ -51,7 +51,7 @@ afterAll(() => {
   xsd?.sluit();
 });
 
-function keten(gedrag: Gedrag) {
+function keten(gedrag: Gedrag, xml = inhoud) {
   const gevraagd: string[] = [];
   const nagebootst = new NagebootsteKeten(
     berichten,
@@ -59,6 +59,7 @@ function keten(gedrag: Gedrag) {
       gevraagd.push(bericht);
       return gedrag;
     },
+    async () => berichten.headerVanToewijzing(xml),
     () => '2027-02-16',
   );
   return { nagebootst, gevraagd };
@@ -123,9 +124,9 @@ describe('de nagebootste keten (ADR-0038, optie 5A)', () => {
     ['geen XML', 'dit is geen XML'],
     ['XML die niet in de XSD past', '<Bericht xmlns="http://www.istandaarden.nl/iwmo/3_2/wmo301/schema"/>'],
   ])('%s is een technische fout, zoals bij VECOZO (B-046)', async (_, kapot) => {
-    const { nagebootst } = keten('goedkeuren');
+    const { nagebootst } = keten('goedkeuren', kapot);
 
     expect(await nagebootst.biedAan(vlietdorp, { ...bericht(), inhoud: kapot })).toBe('transportfout');
-    expect(await nagebootst.haalRetourOp(vlietdorp, { ...bericht(), inhoud: kapot })).toBeUndefined();
+    expect(await nagebootst.haalRetourOp(vlietdorp, bericht())).toBeUndefined();
   });
 });

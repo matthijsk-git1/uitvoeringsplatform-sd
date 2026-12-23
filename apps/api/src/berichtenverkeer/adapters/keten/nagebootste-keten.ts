@@ -1,12 +1,13 @@
 import type { GemeenteId } from '../../../gemeente/gemeente.js';
-import type { Aanbieding, BerichtVoorDeKeten, Keten } from '../../application/keten.js';
+import type { AangenomenBericht, Aanbieding, BerichtVoorDeKeten, Keten } from '../../application/keten.js';
+import type { Berichtheader } from '../istandaard/bericht-301.js';
 import type { Standaardberichten } from '../istandaard/standaardberichten.js';
 
 // De nagebootste keten (ADR-0038, optie 5A): een adapter in het proces van de verzender. Er gaat niets naar buiten.
 // Ze doet wat het berichtenverkeer doet, voor zover de PoC dat nodig heeft:
 // - bij het aanbieden toetst ze de XML tegen de XSD van het toewijzingsbericht, zoals VECOZO (B-046); een bericht dat niet past,
 //   is een technische fout;
-// - het retourbericht heeft de header van het heenbericht, zonder retourcodes (goedgekeurd) of met een
+// - het retourbericht heeft de header van het heenbericht (het domein levert hem, zonder persoonsgegevens), zonder retourcodes (goedgekeurd) of met een
 //   retourcode op de header (afgekeurd), getoetst tegen de XSD (B-002 en B-061, IV028).
 // Zonder aanwijzing: aannemen en goedkeuren. De aanwijzing per aanvraag levert het domein uit zijn eigen tabel
 // (migratie 0033 en 0052; alleen de beheerrol schrijft): `afkeuren`, `geen antwoord` of `transportfout`. Ze wordt gelezen op
@@ -25,10 +26,14 @@ export const RETOURCODE_BIJ_AFKEUR = '0001';
 /** Leest wat de nagebootste keten met de berichten van de aanvraag bij dit bericht moet doen. */
 export type LeesAanwijzing = (gemeente: GemeenteId, bericht: string) => Promise<Gedrag>;
 
+/** Leest de header van dit bericht, die het retourbericht overneemt; undefined als er geen geldig heenbericht is. */
+export type LeesKop = (gemeente: GemeenteId, bericht: string) => Promise<Berichtheader | undefined>;
+
 export class NagebootsteKeten implements Keten {
   constructor(
     private readonly berichten: Standaardberichten,
     private readonly aanwijzing: LeesAanwijzing,
+    private readonly kop: LeesKop,
     /** De dag van vandaag in Nederland (JJJJ-MM-DD): de dagtekening van het retourbericht. */
     private readonly vandaag: () => string,
   ) {}
@@ -38,10 +43,10 @@ export class NagebootsteKeten implements Keten {
     return this.berichten.headerVanToewijzing(bericht.inhoud) === undefined ? 'transportfout' : 'aangenomen';
   }
 
-  async haalRetourOp(gemeente: GemeenteId, bericht: BerichtVoorDeKeten): Promise<string | undefined> {
+  async haalRetourOp(gemeente: GemeenteId, bericht: AangenomenBericht): Promise<string | undefined> {
     const gedrag = await this.aanwijzing(gemeente, bericht.id);
     if (gedrag === 'geen antwoord' || gedrag === 'transportfout') return undefined;
-    const header = this.berichten.headerVanToewijzing(bericht.inhoud);
+    const header = await this.kop(gemeente, bericht.id);
     if (header === undefined) return undefined;
     return this.berichten.maakRetourbericht({
       ...header,

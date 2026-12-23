@@ -15,7 +15,7 @@ import {
   volgendVolgnummer,
 } from '../domain/verzending.js';
 import { OngeldigBericht, type Retourlezer } from './berichtenformaat.js';
-import type { Aanbieding, BerichtVoorDeKeten, Keten } from './keten.js';
+import type { Aanbieding, AangenomenBericht, Keten } from './keten.js';
 
 // Het verzendproces voor elk domein met berichtenverkeer (ADR-0044, optie 1A; R-032 en R-033 in
 // docs/context/wmo-aanvraag/regels.md, R-045 in docs/context/jeugd/regels.md). Per gemeente loopt het de wachtrij van één domein af:
@@ -46,7 +46,7 @@ export const KETENVERZENDER = { id: 'ketenverzender', rollen: ['systeem'] } as c
 /** [A] Zo lang wacht de verzender op één antwoord van de keten; daarna telt het als transportfout (KB-D1). */
 export const KETEN_TIMEOUT_MS = 10_000;
 
-export interface BerichtInWachtrij extends BerichtVoorDeKeten {
+export interface BerichtInWachtrij extends AangenomenBericht {
   /** JJJJ-MM-DD: de dagtekening in het bericht. */
   readonly dagtekening: string;
 }
@@ -76,6 +76,11 @@ export type Aanleiding = 'afgekeurd' | 'uitgebleven' | 'niet verzonden';
 /** Binnen de transactie met het slot op één bericht. Een domein voegt toe wat het voor zijn taak nodig heeft. */
 export interface Verzendopslag {
   bericht(id: string): Promise<BerichtInWachtrij | undefined>;
+  /**
+   * De inhoud, met persoonsgegevens: alleen gelezen om het bericht aan te bieden. Een domein mag hem na de aanname weigeren
+   * (undefined); Jeugd doet dat (R-044 van jeugd, migratie 0055).
+   */
+  inhoud(id: string): Promise<string | undefined>;
   pogingen(bericht: string): Promise<Verzendpoging[]>;
   heeftRetourbericht(bericht: string): Promise<boolean>;
   voegPogingToe(poging: NieuwePoging): Promise<void>;
@@ -208,10 +213,14 @@ export class Verzendproces<O extends Verzendopslag> {
     const pogingen = await opslag.pogingen(id);
     if (!aanDeBeurt(pogingen, nu, this.#opnieuwNaSeconden)) return undefined;
     if ((await this.#domein.magWeg?.(gemeente, id, nu, opslag)) === false) return 'tegengehouden';
+    const inhoud = await opslag.inhoud(id);
+    if (inhoud === undefined) throw new Error('Een te versturen bericht zonder inhoud in de database');
 
     let uitkomst: Aanbieding;
     try {
-      uitkomst = await this.#binnenDeTijd(this.#domein.keten.biedAan(gemeente, bericht));
+      uitkomst = await this.#binnenDeTijd(
+        this.#domein.keten.biedAan(gemeente, { id, identificatie: bericht.identificatie, inhoud }),
+      );
     } catch {
       // Bewust zonder de fout: die kan gegevens uit het bericht bevatten (KB-I3).
       uitkomst = 'transportfout';

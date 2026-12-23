@@ -10,9 +10,10 @@ import type { Jeugdverzendopslag } from '../../application/jeugdverzender.js';
 import { berichtenMetVerloop, toewijzingstaakUit, toewijzingstaken, verloopUit } from './aanbiedertoewijzing-opslag.js';
 import { uitLijst, voegVaststellingToe } from './jeugd-opslag.js';
 
-// De uitgaande wachtrij van Jeugd voor de verzender (R-044 en R-045; ADR-0044, optie 2A; migratie 0052). Draait als de rol
-// ketenverzender_<gemeente>. Over het gezin leest ze alleen de view `jeugdbericht_te_verzenden`: wat de toets van het gezag nodig heeft,
-// en alleen zolang het bericht niet is aangenomen. Een BSN gaat niet verder dan de gezagsbron.
+// De uitgaande wachtrij van Jeugd voor de verzender (R-044 en R-045; ADR-0044, optie 2A; migratie 0052 en 0055). Draait als de
+// rol ketenverzender_<gemeente>. Over het gezin leest ze alleen twee views, en alleen zolang het bericht niet is aangenomen:
+// `jeugdbericht_te_verzenden` met wat de toets van het gezag nodig heeft, en `jeugdberichtinhoud_te_verzenden` met de JW301 zelf. Een
+// BSN gaat niet verder dan de gezagsbron en de keten.
 // Twee verzenders tegelijk: elk bericht pas na een eigen slot; wie het niet krijgt, slaat het bericht over.
 
 /** [P] Hoogstens zoveel berichten per gemeente per ronde, per soort werk; de rest volgt in de volgende ronde. */
@@ -29,9 +30,12 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdverzendo
     bericht: (id) =>
       trx
         .selectFrom('jeugduitgaandbericht')
-        .select(['id', 'identificatie', 'dagtekening', 'inhoud'])
+        .select(['id', 'identificatie', 'dagtekening'])
         .where('id', '=', id)
         .executeTakeFirst(),
+    inhoud: async (id) =>
+      (await trx.selectFrom('jeugdberichtinhoud_te_verzenden').select('inhoud').where('id', '=', id).executeTakeFirst())
+        ?.inhoud,
     pogingen: async (bericht) =>
       (
         await trx

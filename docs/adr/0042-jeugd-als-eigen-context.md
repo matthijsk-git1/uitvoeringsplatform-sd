@@ -140,6 +140,10 @@ Twee vragen in J2: "wijst er bij jou nog iets naar deze persoon?" (voor het vern
 ## Uitgewerkt in J6 (2026-12-22)
 
 - Optie 2A: `jeugdbesluitvormer` ziet alleen wat is aangeboden, op `GET /jeugd/besluiten`. Een `besluitvormer` van de Wmo ziet dat niet, en andersom.
+- [P] Besloten door Matthijs op 2026-12-23: de jeugdbesluitvormer werkt op rol en doel, zonder toewijzing, zoals de besluitvormer van de Wmo
+  (ADR-0037, optie 3A). Hij ziet wat nu ter vaststelling ligt, van de hele gemeente, en verder niets. Elke inzage en elke weigering op een
+  nummer schrijft een auditregel. Niet gekozen: alleen besluiten van het eigen team. Zo werkte het al sinds J6; het stond er niet (#545,
+  punt 6).
 - Gedeeld gemaakt; van de Wmo-tests veranderde de opzet, geen verwachting: de kennisgever (`kennisgeving/`), de lijst met berichten in het portaal
   (`berichten/`) en de weergave van een besluittekst in het portaal. Elk domein levert de bron.
 - Use cases naast elkaar gelegd (O6 in het plan): de opzet is gelijk, letterlijk gelijk zijn 9 van 139, 12 van 203 en 30 van 204 regels. [P] Er komt

@@ -8,6 +8,7 @@ import * as m0048 from './migraties/0048-jeugd-beoordeling.js';
 import * as m0049 from './migraties/0049-jeugdbesluit.js';
 import * as m0050 from './migraties/0050-jeugdkennisgeving.js';
 import * as m0052 from './migraties/0052-jeugdtoewijzing-aan-aanbieder.js';
+import * as m0055 from './migraties/0055-ketenverzender-leest-tot-aangenomen.js';
 import type { Schema } from './schema.js';
 
 // Migratie 0048 (R-042 in docs/context/jeugd/regels.md; ADR-0030): de rechten per rol, de grenzen van de tabellen, en
@@ -162,6 +163,7 @@ describe('migratie 0048: de beoordeling en de documenten', () => {
     await inTerugdraaiendeTransactie(async (trx) => {
       const leeg = sql`truncate jeugddocumentvrijgave, jeugddocument, jeugdbeoordeling`;
       await maakJeugdLeeg(trx);
+      await m0055.down(trx);
       await m0052.down(trx);
       await m0050.down(trx);
       await m0049.down(trx);

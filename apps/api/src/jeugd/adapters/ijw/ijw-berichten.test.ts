@@ -129,6 +129,7 @@ describe('de JW302 (R-045)', () => {
     new NagebootsteKeten(
       berichten,
       async () => gedrag,
+      async () => berichten.headerVanToewijzing(berichten.maakToewijzingsbericht(VJ16)),
       () => '2027-03-17',
     );
   const gemeente = 'vlietdorp' as GemeenteId;

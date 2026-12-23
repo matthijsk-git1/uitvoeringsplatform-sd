@@ -252,15 +252,26 @@ describe('van besluit tot antwoord van de aanbieder op een echte database', () =
       false,
       true,
     ]);
+    // Nog steeds geen gezag: geen nieuwe taak, wel een nieuwe bevraging en dus een eigen auditregel (ADR-0043, LES-0024).
+    expect(await ronde('2027-03-15T11:10:00.000Z')).toMatchObject({ tegengehouden: 1 });
+    expect((await zaak()).taken).toEqual(['toewijzing: gezagsdrager veranderd']);
     gezagsdragers = [bsnOuder];
     await zetGedrag('goedkeuren');
-    await ronde('2027-03-15T11:10:00.000Z');
+    await ronde('2027-03-15T12:10:00.000Z');
     expect(await zaak()).toEqual({ stand: 'geaccepteerd', mag: false, taken: [] });
     const { rows } = await sql<{ uitkomst: string }>`
       select uitkomst from jeugdbevoegdheid where aanvraag = ${aanvraag} and handeling = 'verzenden' order by tijdstip`.execute(
       beheer,
     );
-    expect(rows.map((r) => r.uitkomst)).toEqual(['bevoegd', 'niet bevoegd', 'bevoegd']);
+    expect(rows.map((r) => r.uitkomst)).toEqual(['bevoegd', 'niet bevoegd', 'niet bevoegd', 'bevoegd']);
+    const DOEL = 'jeugdhulp laten leveren';
+    expect(await auditOver(id)).toEqual([
+      `ketenverzender: verstrekken aan aanbieder mislukt (${DOEL})`,
+      `ketenverzender: verstrekken aan aanbieder tegengehouden (${DOEL})`,
+      `ketenverzender: verstrekken aan aanbieder tegengehouden (${DOEL})`,
+      `ketenverzender: verstrekken aan aanbieder (${DOEL})`,
+      `ketenverzender: retourbericht verwerken (${DOEL})`,
+    ]);
   });
 
   it('de verzender leest de aanwijzing voor de gezagsbron zelf; een onbekend kind houdt het bericht tegen', async () => {

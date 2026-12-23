@@ -42,6 +42,7 @@ voorstel, [A] aanname, [Q] open vraag.
 | JG-T5 | G5 | De aanbieder krijgt twee toewijzingen voor één besluit | Eén toewijzing per aanvraag (uniek), een slot per bericht, en opnieuw versturen alleen vanuit een open taak | J8, gebouwd | V-J18, met twee verzoeken tegelijk |
 | JG-R1 | G1, G3 | Achteraf is niet te zien wie namens wie handelde | `namens` in de audit; vaststelling met bron en antwoord | J2, J3, gebouwd | V-J1, V-J5 |
 | JG-R2 | G2 | De audit zegt dat iemand bevoegd was, maar de bron had het mis | Het antwoord en het tijdstip van de bron bewaren, en zo noemen | J3, gebouwd | V-J3 |
+| JG-R3 | G2 | De gezagsbron is over een gezin bevraagd zonder dat de audit het zegt | Elke toets een auditregel, ook als de verzender een bericht opnieuw tegenhoudt | issue 545, gebouwd | V-J17; `toewijzingroute.test.ts` telt de bevragingen |
 | JG-I1 | G1 | Een ouder zonder gezag ziet dat er een zaak is | Eén antwoord voor "bestaat niet" en "mag niet"; reden alleen in de audit | J3, gebouwd | V-J5 op elke route |
 | JG-I2 | G1 | Toegang blijft na het einde van het gezag: sessie, link, terugknop, download | Bij elke handeling opnieuw; `no-store`; geen downloadadres dat los werkt | J3, J5, gebouwd | V-J7, V-J24; Terug na uitloggen |
 | JG-I3 | G1 | De aanvrager ziet iets van de andere ouder | Portaal kent alleen "in behandeling"; geen naam, adres of uitkomst in een antwoord | J5, gebouwd | V-J9, V-J10; lijst van velden per antwoord |

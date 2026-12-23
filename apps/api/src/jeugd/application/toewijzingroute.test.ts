@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { Bewaarcategorie } from '../../archief/domain/bewaartermijn.js';
 import type { Aanbieding, Keten } from '../../berichtenverkeer/application/keten.js';
 import type { Toewijzingsbericht } from '../../berichtenverkeer/domain/toewijzingsbericht.js';
@@ -64,6 +64,8 @@ let retour: Record<string, readonly string[]>;
 let aangeboden: string[];
 /** Wie volgens de bron het gezag heeft; null: ze zwijgt. */
 let gezagsdragers: string[] | null;
+/** Hoe vaak de verzender de gezagsbron iets vroeg. */
+let bevragingen: number;
 let formaat: typeof alsJson;
 
 beforeEach(async () => {
@@ -75,6 +77,7 @@ beforeEach(async () => {
   retour = {};
   aangeboden = [];
   gezagsdragers = [TESTBSN_A];
+  bevragingen = 0;
   formaat = alsJson;
   const klok = () => nu;
   opslag.nu = klok;
@@ -121,6 +124,7 @@ beforeEach(async () => {
   const bron: Pick<Gezagsbron, 'naam' | 'gezagOver'> = {
     naam: 'test',
     gezagOver: async (_, kind) => {
+      bevragingen += 1;
       if (gezagsdragers === null) throw new Error('stil');
       return {
         kind,
@@ -282,6 +286,14 @@ describe('bij het besluit', () => {
 });
 
 describe('verzenden (V-J17)', () => {
+  // ADR-0043: elke bevraging van de gezagsbron is een verwerking, met een auditregel. Dat geldt in elk geval hieronder (LES-0024).
+  afterEach(() => {
+    expect(bevragingen).toBeGreaterThan(0);
+    expect(handelingen().filter((h) => h.startsWith('ketenverzender: verstrekken aan aanbieder'))).toHaveLength(
+      bevragingen,
+    );
+  });
+
   it('toetst eerst het gezag en legt dat vast, en verstuurt dan', async () => {
     await bekend();
     expect(await ronde('2027-03-15T10:01:00.000Z')).toMatchObject({ aangenomen: 1, tegengehouden: 0 });
@@ -312,7 +324,8 @@ describe('verzenden (V-J17)', () => {
     expect(aangeboden).toHaveLength(1);
     expect(await zaak()).toEqual({ stand: 'klaargezet', mag: false, taken: [VERANDERD] });
     expect(opslag.aanbieder.toewijzingen).toHaveLength(1);
-    expect(handelingen().filter((h) => h.includes('tegengehouden'))).toHaveLength(1);
+    // Eén taak, maar twee toetsen: elke toets is een bevraging over het gezin en krijgt een eigen auditregel.
+    expect(handelingen().filter((h) => h.includes('tegengehouden'))).toHaveLength(2);
     expect(await weigering(opnieuw.verstuurOpnieuw(JASMIJN, 'JA-1', ''))).toBe('bericht nog niet verzonden');
   });
 
@@ -330,6 +343,27 @@ describe('verzenden (V-J17)', () => {
     gezagsdragers = [TESTBSN_A];
     await ronde('2027-03-15T10:30:00.000Z');
     expect(await zaak()).toEqual({ stand: 'verzonden', mag: false, taken: [] });
+  });
+
+  it('zwijgt de bron steeds opnieuw, dan krijgt elke toets een auditregel, ook na het afsluiten van de taak', async () => {
+    await bekend();
+    gezagsdragers = null;
+    await ronde('2027-03-15T10:01:00.000Z');
+    await ronde('2027-03-15T10:10:00.000Z');
+    await voorbereiden.sluitTaakAf(JASMIJN, 'JA-1', 'toewijzing: bron niet bereikbaar');
+    await ronde('2027-03-15T10:20:00.000Z');
+    expect((await zaak()).taken).toEqual([]);
+    const regels = opslag.audit.map(({ regel }) => regel).filter((r) => r.actor === 'ketenverzender');
+    expect(regels).toEqual(
+      Array.from({ length: 3 }, () => ({
+        actor: 'ketenverzender',
+        actortype: 'systeem',
+        handeling: 'verstrekken aan aanbieder tegengehouden',
+        objecttype: 'jeugduitgaandbericht',
+        objectId: opslag.aanbieder.berichten[0]?.id,
+        doel: 'jeugdhulp laten leveren',
+      })),
+    );
   });
 
   it('een blokkade houdt het bericht ook tegen', async () => {

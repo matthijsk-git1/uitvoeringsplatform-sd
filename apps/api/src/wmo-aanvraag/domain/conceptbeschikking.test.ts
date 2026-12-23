@@ -133,6 +133,7 @@ describe('R-028 de vorm van het concept', () => {
 describe('R-029 de stand, afgeleid', () => {
   const basis = {
     toets: 'altijd',
+    ingetrokken: false,
     vastgesteld: false,
     bekendgemaakt: false,
     aangeboden: false,
@@ -164,6 +165,11 @@ describe('R-029 de stand, afgeleid', () => {
     ['niet aangeboden blijft concept', { ...nieuwVerslag, aangeboden: false }, 'concept'],
     ['vastgesteld blijft vastgesteld', { ...nieuwVerslag, vastgesteld: true }, 'vastgesteld, nog te versturen'],
     ['bekendgemaakt blijft bekendgemaakt', { ...nieuwVerslag, bekendgemaakt: true }, 'bekendgemaakt'],
+    [
+      'GC-203: ingetrokken, wat er ook al lag',
+      { ...nieuwVerslag, ingetrokken: true, uitkomst: 'teruggestuurd' },
+      'ingetrokken',
+    ],
   ] as const)('%s: %j is %s', (_naam, verloop, stand) => {
     expect(standVan(verloop)).toBe(stand);
   });

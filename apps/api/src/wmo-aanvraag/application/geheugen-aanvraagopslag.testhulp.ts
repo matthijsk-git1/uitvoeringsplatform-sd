@@ -4,6 +4,7 @@ import { MeldingBezet } from '../../bezet/melding-bezet.js';
 import type {
   NieuwAanvraagbericht,
   NieuwBeschikkingbericht,
+  NieuwIntrekkingsbericht,
   VerstrektVerslag,
 } from '../../wmo-melding/application/meldingpoort.js';
 import type { MeldingGegevens } from '../../wmo-melding/application/poorten.js';
@@ -20,6 +21,7 @@ import type {
   Instelling,
   NieuwUitgaandBericht,
   Toets,
+  VastgelegdeIntrekking,
   VastgesteldeBeschikking,
   Vaststelling,
   Verzending,
@@ -93,11 +95,12 @@ export class GeheugenAanvraagopslag implements Beschikkingtransacties {
   toetsen: (Toets & { readonly aanvraag: string })[] = [];
   beschikkingen: (VastgesteldeBeschikking & { readonly aanvraag: string })[] = [];
   verzendingen: (Verzending & { readonly aanvraag: string })[] = [];
+  intrekkingen: (VastgelegdeIntrekking & { readonly aanvraag: string })[] = [];
   /** Persoon naar voornamen en achternaam. */
   namen = new Map<string, string>();
   /** Melding naar de laatst verstrekte versie van het verslag. */
   verslagen = new Map<string, VerstrektVerslag>();
-  berichten: (NieuwAanvraagbericht | NieuwBeschikkingbericht)[] = [];
+  berichten: (NieuwAanvraagbericht | NieuwBeschikkingbericht | NieuwIntrekkingsbericht)[] = [];
   audit: { gemeente: GemeenteId; regel: AuditRegel }[] = [];
   /** Meldingen waarvan de lock bezet blijft: `vergrendelMelding` geeft dan `MeldingBezet`. */
   bezet = new Set<string>();
@@ -119,6 +122,7 @@ export class GeheugenAanvraagopslag implements Beschikkingtransacties {
       toetsen: [...this.toetsen],
       beschikkingen: [...this.beschikkingen],
       verzendingen: [...this.verzendingen],
+      intrekkingen: [...this.intrekkingen],
       meldingen: [...this.meldingen],
       berichten: [...this.berichten],
       toewijzingen: [...this.toewijzingen],
@@ -170,6 +174,8 @@ export class GeheugenAanvraagopslag implements Beschikkingtransacties {
         eisLock(bericht.melding);
         this.berichten.push(bericht);
       },
+      heeftIntrekkingsbericht: async (melding) =>
+        this.berichten.some((b) => b.melding === melding && b.soort === 'aanvraag ingetrokken'),
       laatsteVerstrekteVersie: async (melding) => this.verslagen.get(melding),
       laatsteVerslagversies: async (meldingen) =>
         new Map(
@@ -196,11 +202,18 @@ export class GeheugenAanvraagopslag implements Beschikkingtransacties {
               return { op: x.op, toets: toets ? { op: toets.op, uitkomst: toets.uitkomst } : null };
             }),
           vaststelling: this.#vaststelling(a.id) ?? null,
+          intrekking: this.intrekkingen.find((i) => i.aanvraag === a.id) ?? null,
         };
       },
       aanbiedingen: async (aanvraag) => this.aanbiedingen.filter((a) => a.aanvraag === aanvraag),
       toetsen: async (aanvraag) => this.toetsen.filter((t) => t.aanvraag === aanvraag),
       vaststelling: async (aanvraag) => this.#vaststelling(aanvraag),
+      intrekking: async (aanvraag) => {
+        const gevonden = this.intrekkingen.find((i) => i.aanvraag === aanvraag);
+        if (gevonden === undefined) return undefined;
+        const { ingetrokkenOp, weg, door, op } = gevonden;
+        return { ingetrokkenOp, weg, door, op };
+      },
       vastgesteldeTekst: async (aanvraag) => this.beschikkingen.find((b) => b.aanvraag === aanvraag)?.inhoud,
       naamVan: async (persoon) => this.namen.get(persoon) ?? '',
       aangebodenAanvragen: async () =>
@@ -214,7 +227,8 @@ export class GeheugenAanvraagopslag implements Beschikkingtransacties {
           if (
             laatste === undefined ||
             aanbieding === undefined ||
-            this.beschikkingen.some((b) => b.aanvraag === a.id)
+            this.beschikkingen.some((b) => b.aanvraag === a.id) ||
+            this.intrekkingen.some((i) => i.aanvraag === a.id)
           ) {
             return [];
           }
@@ -268,6 +282,13 @@ export class GeheugenAanvraagopslag implements Beschikkingtransacties {
           throw new Error('deze beschikking is al verstuurd (primaire sleutel in de database)');
         }
         this.verzendingen.push({ ...verzending, aanvraag });
+      },
+      voegIntrekkingToe: async (melding, aanvraag, intrekking) => {
+        eisLock(melding);
+        if (this.intrekkingen.some((i) => i.aanvraag === aanvraag)) {
+          throw new Error('deze aanvraag is al ingetrokken (primaire sleutel in de database)');
+        }
+        this.intrekkingen.push({ aanvraag, ...intrekking });
       },
       productBij: async (voorziening) => this.producten.get(voorziening),
       bsnVan: async (persoon) => this.bsns.get(persoon),
@@ -357,6 +378,7 @@ export class GeheugenAanvraagopslag implements Beschikkingtransacties {
       this.toetsen = kopie.toetsen;
       this.beschikkingen = kopie.beschikkingen;
       this.verzendingen = kopie.verzendingen;
+      this.intrekkingen = kopie.intrekkingen;
       this.meldingen = kopie.meldingen;
       this.berichten = kopie.berichten;
       this.toewijzingen = kopie.toewijzingen;

@@ -4,6 +4,7 @@ import type { Voorziening } from '../domain/aanvraag.js';
 import type { Bekendmakingskanaal, Beschikkingtekst } from '../domain/beschikking.js';
 import type { Conceptinhoud, Toetsinstelling, Toetsuitkomst } from '../domain/conceptbeschikking.js';
 import type { BerichtVanToewijzing } from '../domain/opnieuw-versturen.js';
+import type { Intrekking } from '../domain/intrekking.js';
 import type { ProductVanGemeente, Toewijzing } from '../domain/toewijzing.js';
 import type { Berichtstand } from '../../berichtenverkeer/domain/verzending.js';
 import type { Aanvraagopslag, OpgeslagenAanvraag } from './aanvraagopslag.js';
@@ -103,7 +104,15 @@ export interface Verzending {
   readonly op: string;
 }
 
-/** Een aanvraag waarvan de laatste versie van het concept is aangeboden en die nog niet is vastgesteld. */
+/** Dat de cliënt de aanvraag introk (R-048), en wie dat wanneer vastlegde. */
+export interface VastgelegdeIntrekking extends Intrekking {
+  /** Intern ID van de consulent. */
+  readonly door: string;
+  /** ISO-tijdstip. */
+  readonly op: string;
+}
+
+/** Een aanvraag waarvan de laatste versie van het concept is aangeboden en die nog niet is vastgesteld of ingetrokken. */
 export interface AangebodenAanvraag {
   readonly aanvraag: string;
   readonly melding: string;
@@ -136,6 +145,7 @@ export interface Besluitverloop {
     readonly toets: { readonly op: string; readonly uitkomst: Toetsuitkomst } | null;
   }[];
   readonly vaststelling: Vaststelling | null;
+  readonly intrekking: Intrekking | null;
 }
 
 export interface Beschikkingopslag extends Aanvraagopslag {
@@ -152,6 +162,8 @@ export interface Beschikkingopslag extends Aanvraagopslag {
   toetsen(aanvraag: string): Promise<Toets[]>;
   /** Undefined zolang er niet is vastgesteld; zonder de tekst. */
   vaststelling(aanvraag: string): Promise<Vaststelling | undefined>;
+  /** Undefined zolang de aanvraag niet is ingetrokken (R-048). */
+  intrekking(aanvraag: string): Promise<VastgelegdeIntrekking | undefined>;
   /** De vastgestelde tekst, met persoonsgegevens: nooit loggen. */
   vastgesteldeTekst(aanvraag: string): Promise<Beschikkingtekst | undefined>;
   /** Voornamen en achternaam, voor op de brief. */
@@ -165,6 +177,8 @@ export interface Beschikkingopslag extends Aanvraagopslag {
   voegBeschikkingToe(melding: string, aanvraag: string, beschikking: VastgesteldeBeschikking): Promise<void>;
   /** Eén verzending per beschikking (primaire sleutel). */
   voegVerzendingToe(melding: string, aanvraag: string, verzending: Verzending): Promise<void>;
+  /** Eén intrekking per aanvraag (primaire sleutel). */
+  voegIntrekkingToe(melding: string, aanvraag: string, intrekking: VastgelegdeIntrekking): Promise<void>;
   /** Het product en de aanbieder bij een voorziening uit de lijst van de gemeente (K8), of undefined. */
   productBij(voorziening: string): Promise<ProductVanGemeente | undefined>;
   /** Het BSN van de persoon, of undefined als hij er geen heeft. Alleen voor de bevraging van de BRP: nooit loggen. */

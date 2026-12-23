@@ -19,7 +19,6 @@ import type { OpgeslagenAanvraag } from './aanvraagopslag.js';
 import type { Beschikkingtransacties } from './beschikkingopslag.js';
 import { isBesluitvormer } from './besluiten.js';
 import {
-  alVastgesteld,
   BeschikkingGeweigerd,
   beslistermijnOmTeTonen,
   blokkenVoor,
@@ -28,6 +27,7 @@ import {
   inhoudVan,
   kanaalVan,
   leesDossier,
+  nietMeerTeWijzigen,
   opTijd,
   StandVeranderd,
 } from './dossier.js';
@@ -134,7 +134,7 @@ export class BeschikkingVaststellen {
           const gedaan = await (async (): Promise<Uitkomst> => {
             const dossier = await leesDossier(opslag, bekend);
             if (dossier === undefined) return { weigering: new BeschikkingGeweigerd('gemeente niet ingesteld') };
-            const vast = alVastgesteld(dossier);
+            const vast = nietMeerTeWijzigen(dossier);
             if (vast !== undefined) return { weigering: vast };
             if (dossier.stand === 'aanbieding vervallen') return { weigering: new StandVeranderd('verslag veranderd') };
             // 2. Aangeboden, en waar de gemeente toetst goedgekeurd en daarna niet veranderd.

@@ -32,7 +32,7 @@ export const jeugdzaak: Jeugdzaak = {
 
 export const jeugdzaakInBehandeling: Jeugdzaak = { ...jeugdzaak, stand: 'in behandeling' };
 
-/** Twee dingen die het besluit straks tegenhouden: geen berichten via het portaal, en een kind dat bijna twaalf is. */
+/** Twee redenen waarom het besluit straks per post gaat: geen berichten via het portaal, en een kind dat bijna twaalf is. */
 export const jeugdzaakBijnaTwaalfZonderPortaal: Jeugdzaak = {
   ...jeugdzaak,
   kind: { naam: 'Kai Synthetisch', leeftijd: 11, wordtTwaalfOp: '2027-03-15' },

@@ -19,7 +19,7 @@ export const JEUGDTAAK: Record<Jeugdtaak, { naam: string; uitleg: string }> = {
   'kind twaalf geworden': {
     naam: 'Kind twaalf geworden',
     uitleg:
-      'De ouder kan de aanvraag niet meer in het portaal bekijken. Is er nog geen besluit, dan kan dat nu niet worden vastgesteld. Bespreek de aanvraag met het kind en de ouder.',
+      'De ouder kan de aanvraag niet meer in het portaal bekijken. Is er nog geen besluit, dan gaat het straks per post, ook als de ouder berichten via het portaal wilde. Bespreek de aanvraag met het kind en de ouder.',
   },
   'besluit versturen': {
     naam: 'Besluit versturen',

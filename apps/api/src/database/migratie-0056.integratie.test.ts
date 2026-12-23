@@ -44,8 +44,6 @@ async function inTerugdraaiendeTransactie(stappen: (trx: Transaction<Schema>) =>
   ).rejects.toBeInstanceOf(TerugDraaien);
 }
 
-const AANVRAAG = 'A-M0054';
-
 /** Doet de vraag met de rol van de app, en geeft de foutcode of `ja`. */
 async function mag(trx: Transaction<Schema>, vraag: string): Promise<string> {
   await sql`savepoint proef`.execute(trx);

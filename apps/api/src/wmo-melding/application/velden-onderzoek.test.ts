@@ -12,7 +12,7 @@ import type { MeldingGegevens } from './poorten.js';
 import { CONCEPT_VELDEN, ConceptInzien } from './verslag-opstellen.js';
 import type { Verslagopslag } from './verslagopslag.js';
 import { VERSCHILLEN_VELDEN, VersieVerschillenInzien } from './versie-verschillen.js';
-import { WerkvoorraadBekijken } from './werkvoorraad-bekijken.js';
+import { VELDEN_BIJ_TERUGSTUREN, WerkvoorraadBekijken } from './werkvoorraad-bekijken.js';
 import { WERKVOORRAAD_VELDEN } from './werkvoorraad-regel.js';
 
 // ADR-0024 P6 voor het doel `onderzoek` (issue #311 punt 1; aanvulling 2026-12-03): per antwoord liggen de velden vast,
@@ -97,6 +97,13 @@ describe('ADR-0024 P6: de velden per antwoord van het doel onderzoek', () => {
 
     expect(werkvoorraad.meldingen).toHaveLength(1);
     for (const regel of werkvoorraad.meldingen) expect(sleutels(regel)).toEqual(gesorteerd(WERKVOORRAAD_VELDEN));
+    const terug = await new WerkvoorraadBekijken(
+      { ...lezer, toegewezenAan: async () => [{ ...melding, besluitTeruggestuurd: true, reden: 'privé' }] },
+      schrijver,
+      () => peildatum,
+    ).voor(C15);
+    expect(sleutels(terug.meldingen[0] ?? {})).toEqual(gesorteerd(VELDEN_BIJ_TERUGSTUREN));
+    expect(VELDEN_BIJ_TERUGSTUREN).toEqual([...WERKVOORRAAD_VELDEN, 'besluitTeruggestuurd']);
     expect(sleutels(detail)).toEqual(gesorteerd(MELDING_DETAIL_VELDEN.melding));
     // R-015: alleen de laatste reactie per versie tot en met de Nederlandse peildag.
     expect(detail.verslagmomenten).toEqual([

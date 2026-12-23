@@ -168,6 +168,16 @@ export function TakenScherm({ peildatum }: { peildatum: string | undefined }) {
   }
 
   function actieBij(t: MijnTaak): ReactNode {
+    if (t.soort === 'besluit teruggestuurd')
+      return (
+        <Link
+          key="besluit"
+          href={metPeildatum(`/meldingen/${encodeURIComponent(t.melding)}/besluit`, peildatum)}
+          aria-label={`Bekijk besluit bij melding ${t.melding}`}
+        >
+          Bekijk besluit
+        </Link>
+      );
     if (t.soort === 'mogelijke dubbele persoon') return 'Beoordelen kan nog niet.';
     if (t.soort === 'correctieverzoek' && t.correctieverzoek !== null) {
       const adres = metPeildatum(`/meldingen/${encodeURIComponent(t.melding)}/verslag`, peildatum);

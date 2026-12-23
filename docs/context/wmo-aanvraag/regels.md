@@ -265,6 +265,8 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     - **goedkeuren** (handeling `toetsen`): de conceptbeschikking wacht daarna op vaststellen;
     - **terugsturen** (handeling `terugsturen`), met een reden die niet leeg mag zijn (`422` zonder reden). De
       consulent ziet de reden, past het concept aan en biedt het opnieuw aan.
+      [P] Tot opnieuw aanbieden blijft bij de toegewezen consulent de taak `besluit teruggestuurd` open,
+      ook na opslaan. De werkvoorraad toont het signaal zonder de reden (ADR-0037, AUD-020).
   - De toets gaat over het concept zoals het is aangeboden. Verandert de consulent het concept na het goedkeuren,
     dan vervalt de goedkeuring en moet het opnieuw worden aangeboden en getoetst.
   - De toets gaat ook over de versie van het verslag waarop is aangeboden. Komt er een nieuwe versie, dan vervallen de

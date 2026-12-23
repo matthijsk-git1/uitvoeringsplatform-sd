@@ -79,6 +79,10 @@ export function ZaakTaken({ melding, ik, peildatum }: { melding: Melding; ik: Ik
 // V4: ook een afgehandeld correctieverzoek blijft te lezen op het verslag.
 // De consulent handelt een eigen overdracht of retourtaak af in de actuele lijst van Mijn taken.
 function actieBij(t: Taak, melding: string, peildatum: string | undefined, vanMij: boolean) {
+  if (t.soort === 'besluit teruggestuurd')
+    return (
+      <Link href={metPeildatum(`/meldingen/${encodeURIComponent(melding)}/besluit`, peildatum)}>Bekijk besluit</Link>
+    );
   if (t.soort === 'correctieverzoek' && t.correctieverzoek !== null) {
     const adres = metPeildatum(`/meldingen/${encodeURIComponent(melding)}/verslag`, peildatum);
     return <Link href={`${adres}#${correctieverzoekAnker(t.correctieverzoek)}`}>Bekijk correctieverzoek</Link>;

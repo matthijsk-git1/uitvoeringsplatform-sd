@@ -295,6 +295,12 @@ export class GebruikHetPortaalViaDeApi extends GebruikHetPortaal {
     return { aanvraagdatum, voorziening: voorziening.naam, besluitVerstuurdOp };
   }
 
+  async stemAlsnogIn(melding: string): Promise<void> {
+    const pad = `/portaal/meldingen/${encodeURIComponent(melding)}/aanvraag/instemming`;
+    const antwoord = await this.#vraag(pad, {});
+    if (antwoord.status !== 204) throw new Error(`POST ${pad}: ${antwoord.status}`);
+  }
+
   /** Het bericht van deze soort bij de melding: het ID en het antwoord als tekst, of null als het er niet is. */
   async #bericht(melding: string, soort: string): Promise<{ id: string; tekst: string } | null> {
     const lijst = await this.#vraag('/portaal/berichten');

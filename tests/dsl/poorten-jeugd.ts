@@ -86,6 +86,8 @@ export abstract class VraagJeugdhulpInHetPortaal extends Ability {
   abstract vraagAan(kind: string, instemming: boolean): Promise<JeugdaanvraagBevestigd>;
   /** Een poging voor een kind dat het portaal deze ouder misschien niet aanbiedt. */
   abstract probeerAanTeVragen(kind: string): Promise<'aangevraagd' | 'geweigerd'>;
+  /** Bij de eigen aanvraag later alsnog kiezen voor berichten in het portaal (R-037). */
+  abstract stemAlsnogIn(aanvraag: string): Promise<void>;
   abstract staatBijDeZaken(aanvraag: string): Promise<boolean>;
   /** Alles wat er op dit nummer terugkomt, als tekst. */
   abstract antwoordOpAanvraag(aanvraag: string): Promise<string>;

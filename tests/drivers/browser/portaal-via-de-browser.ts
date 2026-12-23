@@ -616,6 +616,13 @@ export class GebruikHetPortaalViaDeBrowser extends GebruikHetPortaal {
     };
   }
 
+  async stemAlsnogIn(melding: string): Promise<void> {
+    const pagina = await this.#inwonerPagina();
+    await pagina.goto(this.#url(`/meldingen/${encodeURIComponent(melding)}`));
+    await pagina.getByRole('button', { name: 'Ik wil berichten in dit portaal krijgen' }).click();
+    await pagina.getByRole('status').getByText('Uw keuze is opgeslagen.').waitFor();
+  }
+
   /**
    * Opent het bericht met deze titel dat bij de melding hoort (de link "Bekijk uw melding"), en geeft zijn ID; null
    * als er geen is. De inwoner heeft ook berichten uit eerdere scenario's (LES-0011).
@@ -624,8 +631,11 @@ export class GebruikHetPortaalViaDeBrowser extends GebruikHetPortaal {
     const pagina = await this.#inwonerPagina();
     await pagina.goto(this.#url('/berichten'));
     await pagina.getByRole('heading', { level: 1, name: 'Berichten van de gemeente' }).waitFor();
+    // Elk soort bericht: wie later instemde, heeft een beschikking en geen ontvangstbevestiging (R-025).
     await pagina
-      .getByRole('link', { name: /^Ontvangstbevestiging van / })
+      .getByRole('main')
+      .getByRole('listitem')
+      .getByRole('link')
       .first()
       .or(pagina.getByText('Er zijn nog geen berichten.'))
       .first()

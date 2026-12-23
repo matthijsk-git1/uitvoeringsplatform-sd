@@ -44,6 +44,9 @@
 #   - "Nog in behandeling" is "nog niet afgerond": zonder oppakken is de status van de melding `nieuw` (R-004).
 # Toegevoegd op 2026-12-23 (AUD-001, #533; ADR-0037, aanvulling; GC-192 tot en met GC-195): de twee scenario's over een
 #   nieuwe versie van het verslag na de goedkeuring. De bestaande scenario's zijn niet veranderd.
+# Toegevoegd op 2026-12-23 (AUD-004; ADR-0037, aanvulling "later alsnog instemmen"; GC-201): "Alsnog kiezen voor het
+#   portaal voordat het besluit er is". Marieke mag nooit instemmen; dit scenario gebruikt daarom Karel. Een instemming
+#   blijft staan, dus de eerste stap haalt weg wat een eerdere run bij Karel vastlegde.
 # [Q] Open bij dit concept, voor Matthijs:
 #   1. Het doel `aanvraag doen` voor de inwoner (R-025) is een voorstel.
 #   2. Of de kennisgeving de laatste dag van de bezwaartermijn noemt of alleen "zes weken" (R-030). Het scenario
@@ -239,6 +242,19 @@ Functionaliteit: Aanvragen en beschikken
     En is de melding van "Marieke" afgerond en staat ze niet meer in de werkvoorraad van "Fatima"
     En is er één toewijzing bij de beschikking, met één toewijzingsnummer
     En staat in de audittrail van gemeente "Vlietdorp" dat "Fatima" de verzending heeft vastgelegd, met doel "besluit voorbereiden"
+
+  # R-025, R-030; B-007 art. 2:8 en 3:41 [F]; ADR-0037, aanvulling "later alsnog instemmen" [P]. GC-201. API en browser.
+  Scenario: Alsnog kiezen voor het portaal voordat het besluit er is
+    Gegeven inwoner "Karel" woont in gemeente "Vlietdorp"
+    En "Karel" heeft nog nooit ingestemd met berichten via het portaal
+    En "Karel" heeft zich gemeld zonder in te stemmen met berichten via het portaal
+    En de melding van "Karel" is toegewezen aan "Fatima"
+    En de onderzoekstermijn bij de melding van "Karel" is verstreken zonder verslag
+    En voor "Karel" is een aanvraag geregistreerd en een conceptbeschikking goedgekeurd
+    Als "Karel" bij zijn aanvraag alsnog kiest voor berichten in het portaal
+    En "Tara" de beschikking vaststelt en bekendmaakt
+    Dan heeft "Karel" een bericht "beschikking"
+    En staat in de audittrail van gemeente "Vlietdorp" dat "Karel" alsnog instemde met het portaal, met doel "aanvraag doen"
 
   # R-028, R-029, R-030; ADR-0037, aanvulling 2026-12-23 [P]. GC-192. API en browser: Tara heeft het scherm al open.
   Scenario: Een nieuwe versie van het verslag laat de goedkeuring vervallen

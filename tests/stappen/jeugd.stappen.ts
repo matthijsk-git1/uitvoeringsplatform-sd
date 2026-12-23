@@ -30,6 +30,7 @@ import {
   laatsteDagVoorBezwaar,
   LaatDeGezagsbronZeggen,
   LaatDeJeugdhulpaanbieder,
+  KiesAlsnogVoorBerichtenInHetPortaal,
   LaatVandaagJarigZijn,
   LegUitkomstAndereOuderVast,
   MailsOverDeAanvraag,
@@ -400,6 +401,21 @@ Then(
 
 Given('{string} wil over haar/zijn aanvraag jeugdhulp geen berichten in het portaal', (ouder: string) =>
   actorCalled(ouder).attemptsTo(WilGeenBerichtenInHetPortaal()),
+);
+
+When('{string} alsnog kiest voor berichten over haar/zijn aanvraag jeugdhulp in het portaal', (ouder: string) =>
+  actorCalled(ouder).attemptsTo(KiesAlsnogVoorBerichtenInHetPortaal()),
+);
+
+Then(
+  'staat in de audittrail van gemeente {string} dat {string} alsnog instemde met berichten over de aanvraag jeugdhulp',
+  (naam: string, ouder: string) =>
+    testbeheer().attemptsTo(
+      Ensure.that(
+        AuditOverDeAanvraagJeugdhulp(naam, ouder),
+        contain({ handeling: 'instemmen met het portaal', doel: 'jeugdhulp aanvragen' }),
+      ),
+    ),
 );
 
 Given('{string} heeft die toekenning van jeugdhulp vastgesteld', (wie: string) =>

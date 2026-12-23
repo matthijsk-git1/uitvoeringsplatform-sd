@@ -1407,6 +1407,13 @@ export class BeheerTestgegevensViaDeDatabase extends BeheerTestgegevens {
     return rij.toegewezen_aan === (await medewerkerId(consulent));
   }
 
+  async heeftNooitIngestemd(inwoner: string): Promise<void> {
+    await sql`delete from instemming_portaal
+      where persoon in (select id from persoon where bsn = ${bsnVan(inwoner)})`.execute(
+      alsBeheerder(gemeenteVan(inwoner)),
+    );
+  }
+
   async wijsGemeldeMeldingToe(melding: string, consulent: string): Promise<void> {
     // Als beheerrol, zoals de andere testgegevens voor teams; zonder auditregel en zonder toewijzingsgeschiedenis.
     const gewijzigd = await alsBeheerder(gemeenteVan(consulent))

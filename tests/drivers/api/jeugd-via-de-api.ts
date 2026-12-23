@@ -252,6 +252,12 @@ export class VraagJeugdhulpInHetPortaalViaDeApi extends VraagJeugdhulpInHetPorta
     throw new Error(`POST /portaal/jeugd/aanvragen: onverwacht ${status}`);
   }
 
+  async stemAlsnogIn(aanvraag: string): Promise<void> {
+    const pad = `/portaal/jeugd/aanvragen/${encodeURIComponent(aanvraag)}/instemming`;
+    const { status } = await this.#verzoek('POST', pad, {});
+    if (status !== 204) throw new Error(`POST ${pad}: onverwacht ${status}`);
+  }
+
   async staatBijDeZaken(aanvraag: string): Promise<boolean> {
     const eigen = await gelukt<{ id: string }[]>(this.#verzoek, 'GET', '/portaal/jeugd/aanvragen');
     return eigen.some((a) => a.id === aanvraag);

@@ -50,8 +50,10 @@ export abstract class WerkMetJeugd extends Ability {
   abstract deelDocument(aanvraag: string): Promise<string>;
   /** De woonplaats, een volledige beoordeling en een volledig concept, en dan aanbieden. */
   abstract bereidToekenningVoorEnBiedAan(aanvraag: string): Promise<void>;
-  /** Geeft de laatste dag voor bezwaar (JJJJ-MM-DD), of waarom het niet mag. */
-  abstract stelVast(aanvraag: string): Promise<{ readonly bezwaarTot: string } | Geweigerd>;
+  /** Geeft de laatste dag voor bezwaar (JJJJ-MM-DD; null als het besluit nog op de post moet), of waarom het niet mag. */
+  abstract stelVast(aanvraag: string): Promise<{ readonly bezwaarTot: string | null } | Geweigerd>;
+  /** Opent de brief met het vastgestelde besluit, en legt vast dat hij op `dag` (JJJJ-MM-DD) is verstuurd. */
+  abstract verstuurBesluitPerPost(aanvraag: string, dag: string): Promise<{ readonly brief: string }>;
   abstract verstuurToewijzingOpnieuw(aanvraag: string): Promise<void>;
   abstract sluitDossier(
     aanvraag: string,
@@ -80,8 +82,8 @@ export interface JeugdbesluitVoorDeOuder {
 export abstract class VraagJeugdhulpInHetPortaal extends Ability {
   /** Voor welke kinderen het portaal nu een aanvraag aanbiedt, op voornaam. */
   abstract kinderen(): Promise<readonly string[]>;
-  /** Vraagt aan, met instemming met berichten via het portaal. */
-  abstract vraagAan(kind: string): Promise<JeugdaanvraagBevestigd>;
+  /** Vraagt aan, met of zonder instemming met berichten via het portaal. */
+  abstract vraagAan(kind: string, instemming: boolean): Promise<JeugdaanvraagBevestigd>;
   /** Een poging voor een kind dat het portaal deze ouder misschien niet aanbiedt. */
   abstract probeerAanTeVragen(kind: string): Promise<'aangevraagd' | 'geweigerd'>;
   abstract staatBijDeZaken(aanvraag: string): Promise<boolean>;
@@ -90,6 +92,8 @@ export abstract class VraagJeugdhulpInHetPortaal extends Ability {
   /** De soorten berichten over deze aanvraag, de nieuwste eerst. */
   abstract berichtenOver(aanvraag: string): Promise<readonly string[]>;
   abstract besluitBij(aanvraag: string): Promise<JeugdbesluitVoorDeOuder | null>;
+  /** De dag waarop het besluit volgens de eigen aanvraag op de post ging (JJJJ-MM-DD), of null. */
+  abstract besluitVerstuurdOp(aanvraag: string): Promise<string | null>;
   /** De ID's van de gedeelde documenten bij de aanvraag. */
   abstract gedeeldeDocumenten(aanvraag: string): Promise<readonly string[]>;
   abstract haalDocumentOp(aanvraag: string, document: string): Promise<'opgehaald' | 'geweigerd'>;

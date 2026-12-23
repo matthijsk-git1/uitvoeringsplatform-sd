@@ -60,9 +60,13 @@ describe('jeugdhulp aanvragen voor een kind (R-037)', () => {
     bff.routes[AANVRAGEN] = () => ({ status: 201, lichaam: jeugdhulpAangevraagd });
     opAanvragen();
 
-    fireEvent.click(
-      await screen.findByRole('checkbox', { name: 'Ik ontvang berichten over deze aanvraag via dit portaal' }),
-    );
+    const vakje = await screen.findByRole('checkbox', {
+      name: 'Ik ontvang berichten over deze aanvraag via dit portaal',
+    });
+    // Wat er gebeurt zonder kruisje, staat erbij vóór de keuze (AUD-004).
+    const uitleg = document.getElementById(vakje.getAttribute('aria-describedby') ?? '')?.textContent;
+    expect(uitleg).toMatch(/Zonder uw instemming kan de gemeente het besluit nog niet aan u bekendmaken/);
+    fireEvent.click(vakje);
     await vulInEnVerstuur();
 
     await screen.findByRole('heading', { level: 1, name: 'Uw aanvraag is ontvangen' });

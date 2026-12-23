@@ -8,7 +8,7 @@ import { jeugdzaakMetBezwaar, jeugdzaakMetWoonplaats, jeugdzaakZonderBezwaar } f
 
 export const schema = jeugdbesluitTerVaststellingSchema;
 
-const { id, voorziening, datumVanOntvangst, beslissing, kind, aanvrager, gezag, andereOuder } = jeugdzaakZonderBezwaar;
+const { id, voorziening, datumVanOntvangst, beslissing, aanvrager, gezag, andereOuder } = jeugdzaakZonderBezwaar;
 const { motivering, ingangsdatum, einddatum, omvang, redenNietViaBerichtenverkeer, vast } = conceptJeugdbesluit;
 const { hulpvraag, problemen, nodigeHulp, eigenMogelijkheden, andereWet, betrokkenheidKind, verantwoordelijke } =
   volledigeBeoordeling;
@@ -39,7 +39,7 @@ export const terVaststelling: JeugdbesluitTerVaststelling = {
     betrokkenheidKind,
     verantwoordelijke,
   },
-  kind,
+  kind: { naam: 'Kai Synthetisch', leeftijd: 7 },
   aanvrager,
   gezag,
   andereOuder,

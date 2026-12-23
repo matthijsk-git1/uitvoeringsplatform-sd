@@ -189,12 +189,13 @@ const dossierSchema = z
   })
   .strict();
 
-/** Eén aanvraag met de inhoud, voor de jeugdconsulent bij wie ze ligt. Nooit een BSN of geboortedatum. */
+/** Eén aanvraag met de inhoud, voor de jeugdconsulent bij wie ze ligt. Nooit een BSN, en de verjaardag alleen in het jaar voor de twaalfde. */
 export const jeugdzaakSchema = jeugdwerkregelSchema
   .extend({
     hulpvraag: z.string(),
-    kind: kindSchema,
+    kind: kindSchema.extend({ wordtTwaalfOp: z.string().nullable() }).strict(),
     aanvrager: aanvragerSchema,
+    instemmingPortaal: z.boolean(),
     gezag: gezagSchema,
     andereOuder: andereOuderSchema,
     blokkade: z

@@ -19,8 +19,9 @@ export const jeugdzaak: Jeugdzaak = {
   besluit: 'geen concept',
   taken: [],
   hulpvraag: 'Mijn kind slaapt slecht en wil niet naar school. (synthetisch)',
-  kind: { naam: 'Kai Synthetisch', leeftijd: 7 },
+  kind: { naam: 'Kai Synthetisch', leeftijd: 7, wordtTwaalfOp: null },
   aanvrager: { naam: 'Olga Synthetisch' },
+  instemmingPortaal: true,
   gezag: { antwoord: 'eenhoofdig ouderlijk gezag', inOnderzoek: false, op: '2027-02-08T09:15:00.000Z' },
   andereOuder: { nodig: false, houdtTegen: null, uitkomsten: [] },
   blokkade: null,
@@ -30,6 +31,13 @@ export const jeugdzaak: Jeugdzaak = {
 };
 
 export const jeugdzaakInBehandeling: Jeugdzaak = { ...jeugdzaak, stand: 'in behandeling' };
+
+/** Twee dingen die het besluit straks tegenhouden: geen berichten via het portaal, en een kind dat bijna twaalf is. */
+export const jeugdzaakBijnaTwaalfZonderPortaal: Jeugdzaak = {
+  ...jeugdzaak,
+  kind: { naam: 'Kai Synthetisch', leeftijd: 11, wordtTwaalfOp: '2027-03-15' },
+  instemmingPortaal: false,
+};
 
 /** De bron noemt het gezag, maar zegt erbij dat het in onderzoek is: de ouder kan in het portaal nu niets. */
 export const jeugdzaakInOnderzoek: Jeugdzaak = {
@@ -79,7 +87,7 @@ export const jeugdzaakZonderBezwaar: Jeugdzaak = {
 export const jeugdzaakGeblokkeerd: Jeugdzaak = {
   ...jeugdzaakInBehandeling,
   taken: ['kind twaalf geworden'],
-  kind: { naam: 'Kai Synthetisch', leeftijd: 12 },
+  kind: { naam: 'Kai Synthetisch', leeftijd: 12, wordtTwaalfOp: null },
   blokkade: { reden: 'uitspraak nog niet in de bron', sinds: '2027-02-12T14:20:00.000Z' },
 };
 

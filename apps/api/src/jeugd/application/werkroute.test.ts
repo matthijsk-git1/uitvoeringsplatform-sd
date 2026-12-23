@@ -84,8 +84,9 @@ describe('de route: toewijzen, zien, oppakken', () => {
       stand: 'toegewezen',
       hulpvraag: 'Synthetische hulpvraag MERKWOORD',
       // Kai wordt pas morgen acht.
-      kind: { naam: 'Kai Synthetisch', leeftijd: 7 },
+      kind: { naam: 'Kai Synthetisch', leeftijd: 7, wordtTwaalfOp: null },
       aanvrager: { naam: 'Olga Synthetisch' },
+      instemmingPortaal: false,
       // Over dit gezin is de bron hier nooit bevraagd; dat staat er dan ook (gezag-behandelen.test.ts toetst de rest).
       gezag: null,
       andereOuder: { nodig: false, houdtTegen: null, uitkomsten: [] },
@@ -124,8 +125,31 @@ describe('de route: toewijzen, zien, oppakken', () => {
     expect(Object.keys(regel ?? {})).toEqual(JEUGDWERK_VELDEN);
     const zaak = await zaken.inzien(JASMIJN, 'JA-1');
     expect(Object.keys(zaak).sort()).toEqual([...JEUGDZAAK_VELDEN].sort());
-    expect(Object.keys(zaak.kind)).toEqual(['naam', 'leeftijd']);
+    expect(Object.keys(zaak.kind)).toEqual(['naam', 'leeftijd', 'wordtTwaalfOp']);
     expect(Object.keys(zaak.aanvrager)).toEqual(['naam']);
+  });
+});
+
+describe('wat het besluit straks tegenhoudt, staat er al bij het toewijzen (AUD-002, AUD-004)', () => {
+  it.each([
+    // De dag verraadt de geboortedatum: ze staat er alleen als ze de behandeling kan raken.
+    ['2016-02-23', 10, null],
+    ['2016-02-22', 11, '2028-02-22'],
+    ['2015-02-23', 11, '2027-02-23'],
+    ['2015-02-22', 12, null],
+    [null, null, null],
+  ])('geboren op %s: %s jaar, en wordt twaalf op %s', async (geboortedatum, leeftijd, wordtTwaalfOp) => {
+    opslag.personen['p-kind'] = { voornamen: 'Kai', achternaam: 'Synthetisch', geboortedatum };
+    await geefAan('u-jasmijn');
+    expect((await zaken.inzien(JASMIJN, 'JA-1')).kind).toEqual({ naam: 'Kai Synthetisch', leeftijd, wordtTwaalfOp });
+  });
+
+  it('of de ouder instemde met berichten via het portaal', async () => {
+    opslag.aanvragen = [
+      { gemeente: 'vlietdorp', aanvraag: jeugdaanvraag('JA-1', { instemmingPortaalOp: '2027-02-08T09:15:00.000Z' }) },
+    ];
+    await geefAan('u-jasmijn');
+    expect((await zaken.inzien(JASMIJN, 'JA-1')).instemmingPortaal).toBe(true);
   });
 });
 

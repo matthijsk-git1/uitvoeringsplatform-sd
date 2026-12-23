@@ -41,6 +41,19 @@ describe('mijn aanvraag voor jeugdhulp (R-039)', () => {
     }
   });
 
+  it('zonder berichten via het portaal: het portaal zegt dat het besluit hier niet komt (AUD-004)', async () => {
+    opAanvraag(200, { ...jeugdaanvraag, instemmingPortaal: false });
+
+    expect(await screen.findByText(/^U krijgt het besluit niet via dit portaal\./)).toBeTruthy();
+  });
+
+  it('met berichten via het portaal staat die zin er niet', async () => {
+    opAanvraag(200, jeugdaanvraag);
+
+    await screen.findByRole('heading', { level: 1, name: 'Jeugdhulp voor Kyona' });
+    expect(screen.queryByText(/^U krijgt het besluit niet via dit portaal\./)).toBeNull();
+  });
+
   it('na het besluit: de dag en een link naar het besluit, en geen uiterste datum meer (R-043)', async () => {
     opAanvraag(200, jeugdaanvraagMetBesluit);
 

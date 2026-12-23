@@ -8,6 +8,7 @@ import { halveBeoordeling, legeBeoordeling, volledigeBeoordeling } from './voorb
 import { geenJeugddocumenten, jeugddocumenten } from './voorbeelden/jeugddocumenten';
 import {
   jeugdzaak,
+  jeugdzaakBijnaTwaalfZonderPortaal,
   jeugdzaakGeblokkeerd,
   jeugdzaakInBehandeling,
   jeugdzaakInOnderzoek,
@@ -176,6 +177,43 @@ describe('de andere ouder met gezag (R-040)', () => {
   });
 });
 
+describe('wat het besluit straks tegenhoudt (AUD-002, AUD-004)', () => {
+  const kaart = async () => (await screen.findByRole('region', { name: 'Kind en aanvrager' })).textContent;
+  const PER_POST = /per post kan nog niet/;
+  const TWAALF = /Vanaf die dag kan het besluit nog niet worden vastgesteld/;
+
+  it('nog vóór het oppakken: de ouder stemde niet in met het portaal, en het kind wordt binnenkort twaalf', async () => {
+    bff.routes[ZAAK] = ok(jeugdzaakBijnaTwaalfZonderPortaal);
+    open();
+
+    const tekst = await kaart();
+    expect(tekst).toMatch(/Wordt twaalf op15 maart 2027/);
+    expect(tekst).toMatch(/Berichten via het portaalnee/);
+    expect(tekst).toMatch(PER_POST);
+    expect(tekst).toMatch(TWAALF);
+  });
+
+  it('ingestemd en nog lang geen twaalf: geen waarschuwing, en geen verjaardag', async () => {
+    bff.routes[ZAAK] = ok(jeugdzaakInBehandeling);
+    open();
+
+    const tekst = await kaart();
+    expect(tekst).not.toMatch(/Wordt twaalf op/);
+    expect(tekst).toMatch(/Berichten via het portaalja/);
+    expect(tekst).not.toMatch(PER_POST);
+    expect(tekst).not.toMatch(TWAALF);
+  });
+
+  it('na het besluit valt er niets meer te waarschuwen', async () => {
+    bff.routes[ZAAK] = ok({ ...jeugdzaakBijnaTwaalfZonderPortaal, besluit: 'bekendgemaakt' });
+    open();
+
+    const tekst = await kaart();
+    expect(tekst).not.toMatch(PER_POST);
+    expect(tekst).not.toMatch(TWAALF);
+  });
+});
+
 describe('een blokkade voor de ouder (R-039)', () => {
   it('blokkeren met een reden uit de lijst; daarna staat erbij sinds wanneer', async () => {
     bff.routes[ZAAK] = ok(jeugdzaakInBehandeling);
@@ -192,7 +230,9 @@ describe('een blokkade voor de ouder (R-039)', () => {
     expect(await screen.findByText(/^12 februari 2027/)).toBeTruthy();
     expect(verstuurd(BLOKKADE)[0]?.body).toEqual({ reden: 'uitspraak nog niet in de bron' });
     // Het kind is twaalf: de taak zegt wat dat voor de ouder betekent.
-    expect(screen.getByRole('region', { name: 'Taken' }).textContent).toMatch(/Kind twaalf geworden/);
+    expect(screen.getByRole('region', { name: 'Taken' }).textContent).toMatch(
+      /Kind twaalf geworden.*Is er nog geen besluit, dan kan dat nu niet worden vastgesteld\./,
+    );
   });
 
   it('zonder reden: de API weigert (422) en dat staat bij het veld', async () => {

@@ -79,6 +79,12 @@ function Aanvraag({ aanvraag }: { aanvraag: Jeugdaanvraag }) {
         <dt>Berichten via dit portaal</dt>
         <dd>{aanvraag.instemmingPortaal ? 'ja' : 'nee'}</dd>
       </dl>
+      {aanvraag.besluit === null && !aanvraag.instemmingPortaal && (
+        <Paragraph>
+          U krijgt het besluit niet via dit portaal. Per post kan in deze proef nog niet. Neem contact op met de
+          gemeente als u vragen heeft over uw aanvraag.
+        </Paragraph>
+      )}
       {aanvraag.besluit !== null && (
         <Paragraph>
           <Link href={`/berichten/${encodeURIComponent(aanvraag.besluit.bericht)}`}>Lees het besluit</Link>

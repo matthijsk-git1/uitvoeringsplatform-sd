@@ -121,7 +121,9 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     "uitspraak nog niet in de bron". Opheffen is een nieuwe rij. Een blokkade werkt vanaf het volgende verzoek. Een
     medewerker kan de bron alleen strenger maken, nooit ruimer.
   - De leeftijd wordt bij elke toets uitgerekend uit de geboortedatum. Wordt het kind twaalf terwijl de zaak loopt, dan
-    gaat de zaak bij de gemeente gewoon door, en krijgt de consulent een taak `kind twaalf geworden`.
+    krijgt de consulent een taak `kind twaalf geworden`. Het vaststellen weigert dan nog (R-043, AUD-002); de taak zegt dat ook.
+  - Is het kind elf, dan ziet de consulent vanaf het toewijzen op welke dag het twaalf wordt. Bij jongere kinderen niet: de dag
+    verraadt de geboortedatum, en die is dan nog niet nodig (B-020, AVG art. 5 lid 1 onder c [F]). [P]
   - Vervalt de bevoegdheid van de aanvrager terwijl de zaak loopt, en merkt het systeem dat bij het vaststellen, mailen of
     verzenden, dan gaat die handeling niet door en krijgt de consulent een taak `bevoegdheid veranderd`, hoogstens één
     tegelijk.
@@ -280,6 +282,8 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - Het systeem weigert vaststellen, met een auditregel, bij: geen aangeboden concept; een ontbrekend deel; een concept
     of een beoordeling die veranderde sinds de besluitvormer haar las [P]; geen bevoegde aanvrager (R-039); geen uitkomst
     `geen bezwaar gebleken` waar die nodig is (R-040); of geen instemming met het portaal.
+  - Of de ouder instemde met het portaal, ziet de consulent vanaf het toewijzen, met wat dat voor het besluit betekent. Het portaal
+    zegt het de ouder vóór de keuze en bij de aanvraag. [P] (AUD-004)
   - Slaagt het, dan ontstaan in één transactie het besluit met de dagtekening, een bericht voor de aanvrager en de toewijzing
     (R-044). De beschikking noemt de laatste dag voor bezwaar.
   - Het dossier gaat daarmee **niet** dicht (R-046).

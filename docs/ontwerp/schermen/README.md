@@ -1398,6 +1398,16 @@ Laptop:
 
 ![Eén eigen melding, De aanvraag is gedaan: wat is aangevraagd en de uiterste beslisdatum (R-025) (laptop)](portaal/zaak--aanvraag-gedaan--laptop.png)
 
+#### Aangevraagd zonder instemming: alsnog kiezen voor het portaal, tot het besluit is vastgesteld (R-025)
+
+Telefoon:
+
+![Eén eigen melding, Aangevraagd zonder instemming: alsnog kiezen voor het portaal, tot het besluit is vastgesteld (R-025) (telefoon)](portaal/zaak--alsnog-instemmen--telefoon.png)
+
+Laptop:
+
+![Eén eigen melding, Aangevraagd zonder instemming: alsnog kiezen voor het portaal, tot het besluit is vastgesteld (R-025) (laptop)](portaal/zaak--alsnog-instemmen--laptop.png)
+
 #### Het besluit is bekendgemaakt en de melding is afgerond: de link naar de berichten (R-030)
 
 Telefoon:
@@ -2154,15 +2164,25 @@ Laptop:
 
 ![Aanvraag voor jeugdhulp, Voor wie, wat, de hulpvraag en de uiterste beslisdatum (laptop)](portaal/jeugdaanvraag--aanvraag--laptop.png)
 
-#### De ouder stemde niet in met berichten via het portaal: het besluit komt per post
+#### De ouder stemde niet in: alsnog kiezen voor het portaal, tot het besluit is vastgesteld (R-037)
 
 Telefoon:
 
-![Aanvraag voor jeugdhulp, De ouder stemde niet in met berichten via het portaal: het besluit komt per post (telefoon)](portaal/jeugdaanvraag--zonder-instemming--telefoon.png)
+![Aanvraag voor jeugdhulp, De ouder stemde niet in: alsnog kiezen voor het portaal, tot het besluit is vastgesteld (R-037) (telefoon)](portaal/jeugdaanvraag--alsnog-instemmen--telefoon.png)
 
 Laptop:
 
-![Aanvraag voor jeugdhulp, De ouder stemde niet in met berichten via het portaal: het besluit komt per post (laptop)](portaal/jeugdaanvraag--zonder-instemming--laptop.png)
+![Aanvraag voor jeugdhulp, De ouder stemde niet in: alsnog kiezen voor het portaal, tot het besluit is vastgesteld (R-037) (laptop)](portaal/jeugdaanvraag--alsnog-instemmen--laptop.png)
+
+#### De ouder stemde niet in en het besluit is vastgesteld: het komt per post
+
+Telefoon:
+
+![Aanvraag voor jeugdhulp, De ouder stemde niet in en het besluit is vastgesteld: het komt per post (telefoon)](portaal/jeugdaanvraag--zonder-instemming--telefoon.png)
+
+Laptop:
+
+![Aanvraag voor jeugdhulp, De ouder stemde niet in en het besluit is vastgesteld: het komt per post (laptop)](portaal/jeugdaanvraag--zonder-instemming--laptop.png)
 
 #### De gemeente deelde een document (R-042)
 

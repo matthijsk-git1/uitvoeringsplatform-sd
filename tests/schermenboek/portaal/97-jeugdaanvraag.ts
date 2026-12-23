@@ -3,6 +3,8 @@ import {
   jeugdaanvraag,
   jeugdaanvraagBesluitPerPost,
   jeugdaanvraagMetBesluit,
+  jeugdaanvraagTeLaatVoorInstemmen,
+  jeugdaanvraagZonderInstemming,
 } from '../../../apps/portaal/src/voorbeelden/jeugdaanvraag.ts';
 import { geenJeugddocumenten, jeugddocumenten } from '../../../apps/portaal/src/voorbeelden/jeugddocumenten.ts';
 import { nietGevonden, ok, type Scherm } from '../scherm.ts';
@@ -24,10 +26,17 @@ export const scherm: Scherm = {
       klaar: (pagina) => pagina.getByText('Er zijn nog geen documenten met u gedeeld.'),
     },
     {
-      naam: 'zonder-instemming',
-      beschrijving: 'De ouder stemde niet in met berichten via het portaal: het besluit komt per post',
+      naam: 'alsnog-instemmen',
+      beschrijving: 'De ouder stemde niet in: alsnog kiezen voor het portaal, tot het besluit is vastgesteld (R-037)',
       adres,
-      bff: { [AANVRAAG]: ok({ ...jeugdaanvraag, instemmingPortaal: false }), [DOCUMENTEN]: ok(geenJeugddocumenten) },
+      bff: { [AANVRAAG]: ok(jeugdaanvraagZonderInstemming), [DOCUMENTEN]: ok(geenJeugddocumenten) },
+      klaar: (pagina) => pagina.getByRole('button', { name: 'Ik wil berichten in dit portaal krijgen' }),
+    },
+    {
+      naam: 'zonder-instemming',
+      beschrijving: 'De ouder stemde niet in en het besluit is vastgesteld: het komt per post',
+      adres,
+      bff: { [AANVRAAG]: ok(jeugdaanvraagTeLaatVoorInstemmen), [DOCUMENTEN]: ok(geenJeugddocumenten) },
       klaar: (pagina) => pagina.getByText(/^U krijgt het besluit per post, niet via dit portaal\./),
     },
     {

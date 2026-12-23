@@ -62,7 +62,7 @@ lezen wat het daarvoor niet nodig heeft, en niets aan `audit` veranderen of verw
 alleen in de pod van het commando.
 - Voor: de minste rechten; de rol kan de audit niet aantasten, wat de eigenaar wel kan. [P]
 - Voor: zoals `kennisgever_`, `teambeheer_` en `ketenverzender_` (ADR-0031, ADR-0035, ADR-0038). [F]
-- Tegen: een vierde rol per gemeente; een volume van daarvoor moet weg (`pnpm infra:down`), en het herstel moet de
+- Tegen: een vijfde rol per gemeente; een volume van daarvoor moet weg (`pnpm infra:down`), en het herstel moet de
   rol kennen. [F]
 
 #### Optie 3B: de beheerrol, zoals het herstel
@@ -161,7 +161,7 @@ het alleen wat het zou doen.
 - Positief: twee partijen en drie toetsen (de lijst, het akkoord, opnieuw bij het vernietigen); de API krijgt geen
   recht om te verwijderen en geen sleutel die de lock omzeilt.
 - Positief: de harde regel over de audit verandert niet.
-- Negatief: een vierde databaserol per gemeente, een nieuw commando in het cluster met eigen netwerkbeleid (alleen
+- Negatief: een vijfde databaserol per gemeente, een nieuw commando in het cluster met eigen netwerkbeleid (alleen
   naar postgres en de objectopslag), en een herstel dat meer doet.
 - Negatief: na het vernietigen wijzen de auditregels van de zaak naar niets. "Wie zag mijn gegevens" toont ze dan
   niet meer, want de afleiding loopt via de zaak (ADR-0036). De inwoner ziet de zaak en haar raadplegingen
@@ -203,6 +203,7 @@ het alleen wat het zou doen.
   meer openen. [P] Het portaal en het besluitscherm tonen dan ook "onbekend", of bij een afgeronde zaak geen termijn.
   Vastgelegd in issue #505; niet in deze stap. Opgelost op 2026-12-22: overal "onbekend" (ADR-0015, aanvulling).
   Daarom hebben de zaken uit het verleden in de specificatie geen testinwoner als cliënt.
-- [P] Niet in deze stap: de concept-cases van deze stap (nu GC-172 tot en met GC-191) als golden case (een eigen
-  stap met een script voor Matthijs, zoals bij stap 8 en 9).
+- [F] Gedaan op 2026-12-21, na deze stap: de concept-cases van deze stap zijn golden cases, GC-172 tot en met GC-191 in
+  `docs/context/archief/golden-cases/`, goedgekeurd door Matthijs. Een script is daarvoor niet meer nodig (ADR-0006, aanvulling
+  2026-12-22).
 

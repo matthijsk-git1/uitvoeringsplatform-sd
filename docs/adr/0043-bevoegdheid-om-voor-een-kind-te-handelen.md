@@ -148,6 +148,17 @@ aanvragen vraagt de API de gezagsbron opnieuw en zoekt het kind waarvan de sleut
 - [F] De wachttijden bleven gelijk: een uur zonder gezag, vijf minuten als de bron zwijgt. Dat is hoogstens 24 of 288 regels per bericht
   per etmaal.
 
+## Aanvulling: een blokkade na een herstel (2026-12-23)
+
+- Status: besloten. Akkoord van Matthijs op 2026-12-23 (AUD-005; ADR-0021, aanvulling van dezelfde dag).
+- [F] Zonder deze aanvulling verdween een blokkade van na de back-up bij een herstel, terwijl de bron nog achterliep: de ouder zag de
+  aanvraag weer en was bevoegd bij het vaststellen. Een opgeheven blokkade stond er weer.
+- Besluit: het herstel zet elke vastlegging in `jeugdblokkade` van na de back-up terug, met dezelfde reden, medewerker en datum. Het
+  hoogste nummer geldt, zoals altijd; een opheffing blijft dus ook staan. Per rij een auditregel.
+- De blokkade hoort bij de ouder en het kind. Kent de back-up de aanvraag niet waar ze is vastgelegd, dan hangt het herstel haar aan de
+  laatste andere aanvraag van dezelfde ouder voor hetzelfde kind. Is die er niet, dan weigert het herstel, tot de beheerder bevestigt
+  dat ze vervalt. Doet de ouder daarna opnieuw een aanvraag, dan beslist de bron.
+
 ## Open punten
 
 - [Q] Mag een gemeente het gezag bevragen voordat er een aanvraag is? Privacy officer (vraag 2 in het plan).

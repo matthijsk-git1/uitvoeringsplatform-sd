@@ -1,11 +1,13 @@
 # Concept-cases: jeugd
 
-Voorstellen van Claude Code (2026-12-22) bij de regels R-037 tot en met R-046. Het zijn geen golden cases: Matthijs
-beoordeelt ze en verplaatst ze naar `golden-cases/`, met het eerstvolgende GC-nummer. Er is nog niets gebouwd.
+Voorstellen van Claude Code (2026-12-22) bij de regels R-037 tot en met R-047. Alle regels zijn gebouwd (J3 tot en met J9) en
+de specificatie staat in `tests/specificaties/jeugdhulp-aanvragen.feature`, goedgekeurd door Matthijs op 2026-12-22. Deze
+cases zijn nog geen golden cases. Claude Code zet ze over naar `golden-cases/`, met het eerstvolgende GC-nummer; de merge door
+Matthijs is de goedkeuring (ADR-0006, aanvulling 2026-12-22).
 
 De personen zijn verzonnen: Olga, Pim en Zeger (ouders), Kai (het kind), Jasmijn en Jelle (jeugdconsulenten), Joost
 (jeugdteamleider), Jamila (jeugdbesluitvormer) en Jorien (jeugdconsulent in Heuvelstad). De testpersonen met een
-test-BSN kiest stap J3, uit de testset van RvIG (B-030).
+test-BSN komen uit de testset van RvIG (B-030); welke, staat in de kop van de specificatie.
 
 | Case | Wat ze toont | Regels |
 | --- | --- | --- |

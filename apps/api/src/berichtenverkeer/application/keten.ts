@@ -4,12 +4,16 @@ import type { GemeenteId } from '../../gemeente/gemeente.js';
 // ophalen. In de PoC zit er een nagebootste keten achter, in het proces van de verzender; hier komt later een echte
 // aansluiting. Er gaat niets echt naar buiten.
 
-/** Wat de keten van een bericht krijgt. De inhoud bevat persoonsgegevens: nooit loggen. */
-export interface BerichtVoorDeKeten {
+/** Een bericht dat de keten al heeft: genoeg om het antwoord erbij te vinden. Geen persoonsgegevens. */
+export interface AangenomenBericht {
   /** Het interne ID van het bericht in de wachtrij. */
   readonly id: string;
   /** De berichtidentificatie in het bericht zelf (TR056). */
   readonly identificatie: string;
+}
+
+/** Wat de keten van een bericht krijgt. De inhoud bevat persoonsgegevens: nooit loggen. */
+export interface BerichtVoorDeKeten extends AangenomenBericht {
   readonly inhoud: string;
 }
 
@@ -20,5 +24,5 @@ export interface Keten {
   /** Biedt het bericht aan. Een fout (ook een exceptie) telt als transportfout; de reden komt nergens terecht. */
   biedAan(gemeente: GemeenteId, bericht: BerichtVoorDeKeten): Promise<Aanbieding>;
   /** Het retourbericht op een aangenomen bericht, in het formaat van de keten; undefined als er (nog) geen is. */
-  haalRetourOp(gemeente: GemeenteId, bericht: BerichtVoorDeKeten): Promise<string | undefined>;
+  haalRetourOp(gemeente: GemeenteId, bericht: AangenomenBericht): Promise<string | undefined>;
 }

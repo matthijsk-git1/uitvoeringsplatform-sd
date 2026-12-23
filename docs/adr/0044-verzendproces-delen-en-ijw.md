@@ -112,6 +112,7 @@ opslag, het formaat, de toets vlak voor het verzenden, en wat er gebeurt bij afk
 - [F] `scripts/ci/ijw-xsd.sh` haalt de XSD's van iJw 3.2 op (B-062) en toetst elk bestand op zijn checksum.
 - [F] Eén proces verzendt voor beide domeinen, met één databaserol per gemeente. Van een gezin leest die rol alleen de view
   `jeugdbericht_te_verzenden`: wie de ouder en het kind zijn, en alleen zolang het bericht nog niet is aangenomen.
+  Tot 2026-12-23 klopte dat niet voor het bericht zelf; zie "Aanvulling 2026-12-23".
 - [F] Het proces start niet zonder `GEZAGSBRON=nagebootst`, want het toetst het gezag vlak voor elke poging. De instelling bestond al; in
   compose en het cluster hoeft er niets bij.
 - [F] De proef bij het aanbieden, het bericht bij het bekendmaken en het opnieuw versturen gebruiken dezelfde code
@@ -119,6 +120,19 @@ opslag, het formaat, de toets vlak voor het verzenden, en wat er gebeurt bij afk
 - [P] De proef weigert het aanbieden, het bekendmaken niet: is er intussen iets veranderd, dan staat het besluit en krijgt de consulent
   een taak.
 - [P] De nagebootste keten kent geen dubbelen en keurt goed tenzij een aanwijzing iets anders zegt, zoals bij de Wmo.
+
+## Aanvulling 2026-12-23: de verzender leest de JW301 alleen tot de aanname
+
+- [F] Migratie 0052 gaf de verzender de hele tabel `jeugduitgaandbericht`. Daar staat ook de JW301 in, met BSN, naam, geboortedatum en
+  adres van het kind, en die bleef leesbaar na de aanname (#545, punt 2).
+- [P] Besloten door Matthijs op 2026-12-23: de verzender leest het bericht tot de aanbieder het heeft, en daarna niet meer. Niet gekozen: tot
+  het antwoord er is, want blijft het antwoord uit, dan blijft het bericht leesbaar.
+- [F] Migratie 0055: de inhoud staat voor de verzender alleen in de view `jeugdberichtinhoud_te_verzenden`, en die is leeg na de aanname. Van
+  de tabel leest hij alleen de kolommen zonder inhoud; een retourbericht hoort daarmee bij het juiste bericht.
+- [F] Het verzendproces leest de inhoud pas als het bericht weg mag. Een bericht dat het domein tegenhoudt, leest het niet.
+- [F] De nagebootste keten maakte haar retourbericht uit de JW301. Voor Jeugd krijgt ze nu alleen de header: de gemeentecode, de AGB-code
+  van de aanbieder, de identificatie en de dagtekening. Een echte keten heeft dat niet nodig.
+- [F] Voor de Wmo verandert er niets: ADR-0038 (optie 4A) geeft de verzender daar de hele wachtrij.
 
 ## Open punten
 

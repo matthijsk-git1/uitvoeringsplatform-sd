@@ -112,7 +112,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     7. elk ander antwoord (`gezamenlijk gezag`, `voogdij`, `niet te bepalen`, `tijdelijk geen gezag`), of gezag van
        iemand anders: niet bevoegd in het portaal.
   - Opnieuw getoetst wordt bij: de kinderen tonen, aanvragen, instemmen, de zaak, een bericht of een document openen,
-    een document downloaden, vaststellen, elke poging om te mailen en elke poging om de toewijzing te verzenden.
+    een document downloaden, vaststellen, de brief met het besluit openen, elke poging om te mailen en elke poging om de toewijzing te verzenden.
   - **Niet bevoegd** geeft de ouder altijd hetzelfde antwoord als een zaak die niet bestaat, met een vaste zin die naar
     de gemeente verwijst. Er ontstaat geen aanvraag, persoon, taak, bericht of mail. De reden staat alleen in de audit.
   - Elke toets legt een **vaststelling** vast zodra de ouder en het kind in de administratie bekend zijn: ouder, kind,
@@ -277,21 +277,35 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
 - Regel:
   - De jeugdconsulent bereidt een toekenning voor: de voorziening in natura, de aanbieder, de periode, de omvang en de
     motivering. De eenheid en de frequentie komen uit de lijsten van iJw (B-062).
-  - De jeugdbesluitvormer stelt vast en maakt bekend, in één handeling. Wie een versie van dit concept opsloeg of aanbood, stelt
+  - De jeugdbesluitvormer stelt vast. Stemde de ouder in met berichten via het portaal, dan maakt diezelfde handeling het besluit ook
+    bekend; anders gaat het per post (hieronder). Wie een versie van dit concept opsloeg of aanbood, stelt
     het niet vast.
   - Het systeem weigert vaststellen, met een auditregel, bij: geen aangeboden concept; een ontbrekend deel; een concept
     of een beoordeling die veranderde sinds de besluitvormer haar las [P]; geen bevoegde aanvrager (R-039); geen uitkomst
-    `geen bezwaar gebleken` waar die nodig is (R-040); of geen instemming met het portaal.
+    `geen bezwaar gebleken` waar die nodig is (R-040).
   - Of de ouder instemde met het portaal, ziet de consulent vanaf het toewijzen, met wat dat voor het besluit betekent. Het portaal
     zegt het de ouder vóór de keuze en bij de aanvraag. [P] (AUD-004)
   - Slaagt het, dan ontstaan in één transactie het besluit met de dagtekening, een bericht voor de aanvrager en de toewijzing
     (R-044). De beschikking noemt de laatste dag voor bezwaar.
+  - **Per post** [P] (akkoord 2026-12-23; AUD-004), voor een ouder die niet instemde met berichten via het portaal:
+    - Vaststellen legt de tekst en de dagtekening vast. Het besluit is dan `vastgesteld, nog te versturen`: nog niet bekendgemaakt (B-007
+      art. 3:41 [F]), dus zonder laatste dag voor bezwaar, zonder bericht en zonder toewijzing.
+    - De consulent van de aanvraag krijgt de taak `besluit versturen`. Hij opent de brief en drukt hem af. Het openen toetst R-039 opnieuw; is
+      de ouder niet bevoegd, dan is er geen brief en ontstaat de taak `bevoegdheid veranderd`.
+    - Hij legt vast op welke dag de brief op de post ging. Die dag is de dag van bekendmaken: de zes weken lopen vanaf de dag erna (art. 6:8
+      [F]), en in dezelfde transactie ontstaat de toewijzing (R-044).
+    - De dag ligt niet vóór de dagtekening, niet in de toekomst, en niet vóór de dag waarop de brief voor het eerst met gezag is geopend. Hij
+      wordt één keer vastgelegd en verandert niet.
+    - Het systeem verstuurt en drukt zelf niets af. In de brief en op het scherm staat geen adres.
+    - De ouder ziet in het portaal de dag van het besluit en de dag van versturen, niet de tekst.
   - Het dossier gaat daarmee **niet** dicht (R-046).
   - De mail zegt dat er een bericht van de gemeente klaarstaat. Ze noemt het kind, de zaak en het woord Jeugd niet. Vlak
     voor elke poging geldt R-039; is de ouder niet meer bevoegd, dan gaat er geen mail en ontstaat een taak.
 - Open vragen:
   - [Q] Noemt "een besluit op een aanvraag van u" genoeg over de aard en de gevolgen (vraag 6 in het plan)? De link gaat naar het
     bericht zelf.
+  - [Q] Welk bewijs van verzending is genoeg als de ouder zegt dat er niets kwam (aangetekend, een verzendlijst)? Jurist.
+  - [Q] Moet het adres op de brief, en wie mag het dan zien? Een geheim adres mag niet uitlekken (JG-I5). Privacy officer.
   - [Q] De functie en het mandaatbesluit waarmee de gemeente ondertekent, zijn nu dezelfde als bij de Wmo. Een gemeente kan voor Jeugd
     een ander mandaat hebben.
 - Keuzes bij het bouwen (J6) [P]:
@@ -301,10 +315,12 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     zelf af; wat hij besloot, legt het systeem niet vast.
   - Eén e-mailadres en één keuze per persoon, voor beide domeinen; de instemming per aanvraag (ADR-0031, aanvulling 2026-12-22, optie 3A).
   - De ontvangstbevestiging geeft ook een mail. De tekst staat in de aanvulling op ADR-0031.
-- Concept-cases: V-J10, V-J13, V-J14, V-J15.
-- Code: `apps/api/src/jeugd/domain/besluit.ts`, `application/besluit-voorbereiden.ts`, `jeugdbesluiten.ts` en `jeugdkennisgeving.ts`,
-  migraties `0049-jeugdbesluit` en `0050-jeugdkennisgeving`; de kennisgever voor alle domeinen in `apps/api/src/kennisgeving/`; in de
-  werkplek `JeugdbesluitScherm.tsx`, `JeugdbesluitenScherm.tsx` en `JeugdVaststellenScherm.tsx` (J6). De toewijzing: R-044.
+  - Verliest de ouder het gezag of wordt het kind twaalf tussen vaststellen en versturen, dan blijft het besluit liggen, met een taak. Wat dan
+    moet, is nog niet gebouwd (AUD-002, AUD-003).
+- Golden case: GC-198. Concept-cases: V-J10, V-J13, V-J14, V-J15.
+- Code: `apps/api/src/jeugd/domain/besluit.ts`, `application/besluit-voorbereiden.ts`, `jeugdbesluiten.ts`, `besluit-per-post.ts` en `jeugdkennisgeving.ts`,
+  migraties `0049-jeugdbesluit`, `0050-jeugdkennisgeving` en `0057-jeugdbesluit-per-post`; de kennisgever voor alle domeinen in `apps/api/src/kennisgeving/`; in de
+  werkplek `JeugdbesluitScherm.tsx`, `JeugdBesluitVersturen.tsx`, `JeugdbesluitenScherm.tsx` en `JeugdVaststellenScherm.tsx`. De toewijzing: R-044.
 
 ## R-044 De toewijzing aan de aanbieder
 
@@ -320,7 +336,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     verstrekken: privacy officer (vraag 4 in het plan).
 - Geldig: zie boven.
 - Regel:
-  - Een toekenning in natura geeft precies één toewijzing met één toewijzingsnummer uit de reeks van Jeugd, en één
+  - Een toekenning in natura geeft, zodra ze is bekendgemaakt, precies één toewijzing met één toewijzingsnummer uit de reeks van Jeugd, en één
     JW301 in de wachtrij.
   - In het bericht staan het kind als cliënt, het product, de periode, de omvang en **de aanvrager als gezagsdrager**, met
     relatiesoort `ouder`. Meer niet: geen hulpvraag, beoordeling of motivering, en niets over de andere ouder.

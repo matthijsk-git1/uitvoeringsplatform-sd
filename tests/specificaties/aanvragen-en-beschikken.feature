@@ -22,9 +22,8 @@
 #   werkvoorraad en de teamwerkvoorraad bekijken, berichten bekijken, de kennisgeving, en de stappen over de audittrail.
 # [F] Besloten met ADR-0037 (Matthijs, 2026-12-10): stap 8 kent alleen de aangevraagde voorziening toe (R-028).
 # Veranderd na de bouw:
-#   - Bij "De toetser stuurt het concept terug" is de regel "En heeft Fatima een open taak bij de melding" weg: R-029
-#     kent geen taak bij terugsturen; de consulent ziet de stand en de reden op het scherm Besluit voorbereiden.
-#     [Q] Wil Matthijs wel een taak, dan is dat een wijziging van R-029 en ADR-0029.
+#   - AUD-020 (R-029): terugsturen geeft de toegewezen consulent een afgeleide open taak tot opnieuw
+#     aanbieden. De integratietest bij GC-148 controleert ook tussentijds opslaan en herverdelen.
 #   - De kennisgeving noemt "binnen zes weken" en de laatste dag (R-030, [A] voor de juridische toets).
 # Veranderd bij de acceptatielaag (stap B10, 2026-12-10); zonder deze wijzigingen kan het scenario niet slagen:
 #   - Marieke stemt niet in, en zonder instemming wordt een verslag niet verstrekt (R-014, Awb 2:8). Een aanvraag voor

@@ -485,3 +485,24 @@ describe('mijn taken zonder rol consulent', () => {
     expect(bff.verzoeken.some((v) => v.pad === '/api/taken')).toBe(false);
   });
 });
+
+it('AUD-020: een teruggestuurd besluit leidt naar het besluit zonder losse afhandelknop', async () => {
+  bff.routes['GET /api/taken'] = ok({
+    taken: [
+      {
+        id: 'terug-1',
+        soort: 'besluit teruggestuurd',
+        melding: 'M-1',
+        correctieverzoek: null,
+        sinds: '2027-02-09T09:00:00.000Z',
+      },
+    ],
+  });
+  open('?peildatum=2027-02-09');
+  expect((await screen.findByRole('link', { name: /Bekijk besluit/ })).getAttribute('href')).toBe(
+    '/meldingen/M-1/besluit?peildatum=2027-02-09',
+  );
+  expect(screen.getByText('Besluit teruggestuurd')).toBeDefined();
+  expect(screen.queryByRole('button', { name: /afhandelen/i })).toBeNull();
+  expect(bff.verzoeken.some((v) => v.pad.includes('beschikking'))).toBe(false);
+});

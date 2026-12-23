@@ -6,8 +6,9 @@ import type { Doel } from '../../autorisatie/domain/doel.js';
 import { binnenDeTabel } from '../../kalender/domain/feestdagen.js';
 import { toetsDoel } from '../../autorisatie/domain/rol-doel.js';
 import type { Voorziening } from '../domain/aanvraag.js';
+import type { Bekendmakingskanaal } from '../domain/beschikking.js';
 import { bepaalBeslistermijn } from '../domain/beslistermijn.js';
-import type { Beschikkingtransacties } from './beschikkingopslag.js';
+import type { Beschikkingtransacties, Vaststelling } from './beschikkingopslag.js';
 
 // R-025 en R-030 in het portaal (docs/context/wmo-aanvraag/regels.md): wat de cliënt bij "mijn zaak" over de
 // aanvraag ziet. Zonder aanvraag de lijst met voorzieningen waaruit hij kiest (PL3) en of hij instemde met berichten
@@ -27,8 +28,15 @@ export interface EigenAanvraag {
     readonly voorziening: { readonly naam: string };
     /** De einddatum is null als ze niet te bepalen is (ADR-0015, aanvulling 2026-12-22). */
     readonly beslistermijn: { readonly einddatum: string | null; readonly uitleg: string };
-    /** De dagtekening van de beschikking (JJJJ-MM-DD), of null zolang ze niet is bekendgemaakt. */
-    readonly besluitBekendgemaaktOp: string | null;
+    /**
+     * De beschikking, of null zolang ze niet is bekendgemaakt. Per post is `bekendgemaaktOp` de dag van verzending; ze
+     * staat dan niet bij de berichten. Beide JJJJ-MM-DD.
+     */
+    readonly besluit: {
+      readonly dagtekening: string;
+      readonly bekendgemaaktOp: string;
+      readonly kanaal: Bekendmakingskanaal;
+    } | null;
   } | null;
   /** De lijst van de gemeente, op naam (PL3). */
   readonly voorzieningen: readonly Voorziening[];
@@ -39,11 +47,19 @@ export interface EigenAanvraag {
 /** Vaste velden, ook genest; een test bewaakt dat er niets bij komt (zoals ADR-0024 P6). */
 export const EIGEN_AANVRAAG_VELDEN = {
   antwoord: ['aanvraag', 'voorzieningen', 'instemmingPortaal'],
-  aanvraag: ['id', 'aanvraagdatum', 'voorziening', 'beslistermijn', 'besluitBekendgemaaktOp'],
+  aanvraag: ['id', 'aanvraagdatum', 'voorziening', 'beslistermijn', 'besluit'],
+  besluit: ['dagtekening', 'bekendgemaaktOp', 'kanaal'],
 } as const;
 
 /** [P] De tekst voor de inwoner, zonder de reden in het systeem. */
 const ONBEKENDE_TERMIJN = 'De uiterste datum voor het besluit is voor deze aanvraag niet te berekenen.';
+
+/** [P] Een besluit dat nog op de post moet, is nog niet bekendgemaakt (B-007 art. 3:41): het portaal noemt het niet. */
+function besluitVoorDeCliënt(vaststelling: Vaststelling | undefined) {
+  if (vaststelling === undefined || vaststelling.bekendgemaaktOp === null) return null;
+  const { dagtekening, bekendgemaaktOp, kanaal } = vaststelling;
+  return { dagtekening, bekendgemaaktOp, kanaal };
+}
 
 export class EigenAanvraagInzien {
   constructor(
@@ -71,7 +87,7 @@ export class EigenAanvraagInzien {
 
       async function lees(cliënt: string): Promise<EigenAanvraag> {
         const aanvraag = await opslag.aanvraagBij(melding);
-        const bekendmaking = aanvraag && (await opslag.bekendmaking(aanvraag.id));
+        const vaststelling = aanvraag && (await opslag.vaststelling(aanvraag.id));
         const termijn =
           aanvraag &&
           binnenDeTabel(
@@ -87,7 +103,7 @@ export class EigenAanvraagInzien {
                   aanvraagdatum: aanvraag.aanvraagdatum,
                   voorziening: { naam: aanvraag.voorziening.naam },
                   beslistermijn: { einddatum: termijn.einddatum, uitleg: termijn.uitleg },
-                  besluitBekendgemaaktOp: bekendmaking?.dagtekening ?? null,
+                  besluit: besluitVoorDeCliënt(vaststelling),
                 },
           voorzieningen: (await opslag.voorzieningen()).map(({ id, naam }) => ({ id, naam })),
           instemmingPortaal: await opslag.heeftInstemming(cliënt),

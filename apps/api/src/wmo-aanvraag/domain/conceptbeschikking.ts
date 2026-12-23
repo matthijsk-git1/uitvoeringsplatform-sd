@@ -29,6 +29,7 @@ export const STANDEN = [
   'teruggestuurd',
   'aanbieding vervallen',
   'wacht op vaststellen',
+  'vastgesteld, nog te versturen',
   'bekendgemaakt',
 ] as const;
 export type Stand = (typeof STANDEN)[number];
@@ -184,7 +185,8 @@ export function zelfdeInhoud(a: Conceptinhoud, b: Conceptinhoud): boolean {
 /** Wat er met de laatste versie van het concept is gebeurd. */
 export interface Verloop {
   readonly toets: Toetsinstelling;
-  /** Is de beschikking vastgesteld en bekendgemaakt (R-030)? */
+  /** Is de beschikking vastgesteld (R-030)? Zonder bekendmaking moet ze nog op de post. */
+  readonly vastgesteld: boolean;
   readonly bekendgemaakt: boolean;
   /** Is de laatste versie aangeboden? Een nieuwe versie is dat nog niet, ook niet na een goedkeuring (R-029). */
   readonly aangeboden: boolean;
@@ -217,10 +219,11 @@ export function zagLaatsteVerslag(gezien: number | null | undefined, laatsteVers
  * De stand van de conceptbeschikking (R-029), afgeleid. Bij de instelling `nooit` wacht een aangeboden versie meteen
  * op vaststellen. De toets gaat over de versie zoals ze is aangeboden: een nieuwe versie is weer `concept`. Komt er
  * na het aanbieden een nieuwe versie van het verslag, dan vervalt de aanbieding met haar goedkeuring (R-028); wat de
- * toetser terugstuurde, blijft teruggestuurd.
+ * toetser terugstuurde, blijft teruggestuurd. Wat vaststaat, verandert niet meer.
  */
 export function standVan(verloop: Verloop): Stand {
   if (verloop.bekendgemaakt) return 'bekendgemaakt';
+  if (verloop.vastgesteld) return 'vastgesteld, nog te versturen';
   if (!verloop.aangeboden) return 'concept';
   if (verloop.uitkomst === 'teruggestuurd') return 'teruggestuurd';
   if (!verloop.opLaatsteVerslag) return 'aanbieding vervallen';

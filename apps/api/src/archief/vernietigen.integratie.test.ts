@@ -253,6 +253,10 @@ async function maakVolleZaak(persoon: string): Promise<Zaak> {
 
   await sql`insert into toets (aanvraag, volgnummer, uitkomst, getoetst_door, getoetst_op)
     values (${aanvraag}, 1, 'goedgekeurd', ${id('T-1')}, ${OP})`.execute(vd);
+  await sql`update beschikking set kanaal = 'post', vastgesteld_op = bekendgemaakt_op, bekendgemaakt_op = null
+    where aanvraag = ${aanvraag}`.execute(vd);
+  await sql`insert into beschikking_verzending (aanvraag, verzonden_op, actor, tijdstip)
+    values (${aanvraag}, '2011-02-15', ${id('C-15')}, ${OP})`.execute(vd);
   await sql`insert into nagebootste_keten_aanwijzing (aanvraag, gedrag) values (${aanvraag}, 'afkeuren')`.execute(vd);
   await sql`insert into toewijzing_aanbieder (id, aanvraag, melding, toewijzingsnummer, aanbieder, categorie, code,
       toegewezen_op, ingangsdatum, einddatum, omvang_volume, omvang_eenheid, omvang_frequentie)
@@ -322,6 +326,7 @@ async function rijenVan(z: Zaak, persoon: string): Promise<Record<string, number
     union all select 'aanbieding', count(*) from aanbieding where aanvraag = ${z.aanvraag}
     union all select 'toets', count(*) from toets where aanvraag = ${z.aanvraag}
     union all select 'beschikking', count(*) from beschikking where aanvraag = ${z.aanvraag}
+    union all select 'beschikking_verzending', count(*) from beschikking_verzending where aanvraag = ${z.aanvraag}
     union all select 'nagebootste_keten_aanwijzing', count(*) from nagebootste_keten_aanwijzing
       where aanvraag = ${z.aanvraag}
     union all select 'toewijzing_aanbieder', count(*) from toewijzing_aanbieder where id = ${z.toewijzing}

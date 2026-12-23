@@ -22,6 +22,11 @@ import {
   leesPeildatum,
 } from '../../../wmo-melding/adapters/http/werkvoorraad.controller.js';
 import {
+  type Beschikkingbrief,
+  BeschikkingPerPost,
+  type BeschikkingVerzonden,
+} from '../../application/beschikking-per-post.js';
+import {
   type Besluitmoment,
   type BeschikkingVoorDeConsulent,
   BeschikkingVoorbereiden,
@@ -33,7 +38,7 @@ import {
   OpnieuwVersturenKanNiet,
   ToewijzingOpnieuwVersturen,
 } from '../../application/opnieuw-versturen.js';
-import { type Bekendgemaakt, BeschikkingVaststellen } from '../../application/vaststellen.js';
+import { BeschikkingVaststellen, type Vastgesteld } from '../../application/vaststellen.js';
 import { MOTIVERING_MAX, REDEN_NIET_VIA_BERICHTENVERKEER_MAX } from '../../domain/conceptbeschikking.js';
 import { REDEN_NIET_OPNIEUW_VERSTUREN_MAX } from '../../domain/opnieuw-versturen.js';
 
@@ -62,6 +67,8 @@ const terugSchema = z.strictObject({
   ...gezieneVersies,
   reden: z.string().max(4000).optional(),
 });
+// Of de dag kan, toetst de use case (422 met een auditregel).
+const verzendingSchema = z.strictObject({ dag: z.string().max(100) });
 // Ruimer dan de grens van het domein, zodat "te lang" een 422 met een auditregel is.
 const nietOpnieuwSchema = z.strictObject({ reden: tekst(REDEN_NIET_OPNIEUW_VERSTUREN_MAX * 2) });
 const aanvraagIdSchema = z.string().regex(/^[A-Za-z0-9-]{1,64}$/);
@@ -115,7 +122,10 @@ async function uitvoeren<T>(werk: () => Promise<T>): Promise<T> {
  */
 @Controller('meldingen/:id/beschikking')
 export class BeschikkingController {
-  constructor(@Inject(BeschikkingVoorbereiden) private readonly voorbereiden: BeschikkingVoorbereiden) {}
+  constructor(
+    @Inject(BeschikkingVoorbereiden) private readonly voorbereiden: BeschikkingVoorbereiden,
+    @Inject(BeschikkingPerPost) private readonly perPost: BeschikkingPerPost,
+  ) {}
 
   @Get('momenten')
   @ToegangInUseCase()
@@ -165,6 +175,35 @@ export class BeschikkingController {
     const melding = leesMeldingId(id);
     const invoer = leesBody(versieSchema, body);
     return uitvoeren(() => this.voorbereiden.aanbieden(gebruiker, melding, invoer));
+  }
+
+  /**
+   * De brief met de vastgestelde beschikking, om af te drukken (R-030). POST, zodat er geen brief in een cache of een
+   * geschiedenis staat. 409 met `reden` als er niets te versturen is.
+   */
+  @Post('brief')
+  @HttpCode(200)
+  @ToegangInUseCase()
+  async openBrief(@HuidigeGebruiker() gebruiker: Gebruiker, @Param('id') id: unknown): Promise<Beschikkingbrief> {
+    const melding = leesMeldingId(id);
+    return uitvoeren(() => this.perPost.openBrief(gebruiker, melding));
+  }
+
+  /**
+   * De dag waarop de brief op de post ging: die maakt de beschikking bekend (R-030). Eén keer; 422 met `reden` als de dag
+   * niet kan of er geen bericht voor de aanbieder kan, 409 als er niets te versturen is.
+   */
+  @Post('verzending')
+  @HttpCode(200)
+  @ToegangInUseCase()
+  async legVerzendingVast(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('id') id: unknown,
+    @Body() body: unknown,
+  ): Promise<BeschikkingVerzonden> {
+    const melding = leesMeldingId(id);
+    const { dag } = leesBody(verzendingSchema, body);
+    return uitvoeren(() => this.perPost.legVerzendingVast(gebruiker, melding, dag));
   }
 }
 
@@ -222,10 +261,11 @@ export class BesluitenController {
   }
 
   /**
-   * Vaststellen en bekendmaken (R-030): één handeling, voor de besluitvormer. 403 met een auditregel zonder de rol;
-   * 422 met `reden` als het concept niet is aangeboden of (waar de gemeente toetst) niet is goedgekeurd, als een
-   * verplicht deel ontbreekt (`ontbreekt`) of als de cliënt niet instemde met het portaal; 409 als de beschikking al
-   * is bekendgemaakt, of als het concept of het verslag veranderde.
+   * Vaststellen (R-030), voor de besluitvormer. Stemde de cliënt in met het portaal, dan is de beschikking meteen
+   * bekendgemaakt; anders is `stand` `vastgesteld, nog te versturen` en verstuurt de consulent haar per post. 403 met een
+   * auditregel zonder de rol; 422 met `reden` als het concept niet is aangeboden of (waar de gemeente toetst) niet is
+   * goedgekeurd, als een verplicht deel ontbreekt (`ontbreekt`) of als de toewijzing niet kan; 409 als de beschikking al
+   * is vastgesteld, of als het concept of het verslag veranderde.
    */
   @Post(':aanvraag/vaststellen')
   @HttpCode(200)
@@ -234,7 +274,7 @@ export class BesluitenController {
     @HuidigeGebruiker() gebruiker: Gebruiker,
     @Param('aanvraag') id: unknown,
     @Body() body: unknown,
-  ): Promise<Bekendgemaakt> {
+  ): Promise<Vastgesteld> {
     const aanvraag = leesAanvraagId(id);
     const invoer = leesBody(versieSchema, body);
     return uitvoeren(() => this.vaststellen.stelVast(gebruiker, aanvraag, invoer));

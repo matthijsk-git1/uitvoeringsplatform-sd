@@ -111,6 +111,21 @@ function teruggestuurd(db: Kysely<Schema>) {
     );
 }
 
+// R-030: een vastgestelde beschikking die nog op de post moet. Afgeleid, zoals het teruggestuurde besluit.
+function teVersturen(db: Kysely<Schema>) {
+  return db
+    .selectFrom('beschikking as b')
+    .innerJoin('aanvraag as a', 'a.id', 'b.aanvraag')
+    .leftJoin('beschikking_verzending as v', 'v.aanvraag', 'b.aanvraag')
+    .select(['a.melding', 'b.volgnummer', 'b.vastgesteld_op'])
+    .where('b.kanaal', '=', 'post')
+    .where('v.aanvraag', 'is', null);
+}
+
+function versturenTaak(rij: { melding: string; volgnummer: number }) {
+  return { ...besluitTaak(rij), soort: 'besluit versturen' as const };
+}
+
 function besluitTaak(rij: { melding: string; volgnummer: number }) {
   return {
     id: `besluit-${rij.melding}-${rij.volgnummer}`,
@@ -186,6 +201,7 @@ export class MeldingOpslag implements MeldingenSchrijver, MeldingInhoudLezer, Op
       .where('verslag.melding', '=', id)
       .execute();
     const terug = await teruggestuurd(db).where('a.melding', '=', id).executeTakeFirst();
+    const versturen = await teVersturen(db).where('a.melding', '=', id).executeTakeFirst();
     const taken = await db
       .selectFrom('taak')
       .leftJoin('taakafhandeling', 'taakafhandeling.taak', 'taak.id')
@@ -218,6 +234,7 @@ export class MeldingOpslag implements MeldingenSchrijver, MeldingInhoudLezer, Op
       eersteVerstrekking: eerste?.eerste ? new Date(eerste.eerste).toISOString() : null,
       taken: [
         ...(terug ? [{ ...besluitTaak(terug), afgehandeld: null }] : []),
+        ...(versturen ? [{ ...versturenTaak(versturen), afgehandeld: null }] : []),
         ...taken.map((t) => ({
           id: t.id,
           soort: alsTaaksoort(t.soort),
@@ -242,6 +259,11 @@ export class MeldingOpslag implements MeldingenSchrijver, MeldingInhoudLezer, Op
       .innerJoin('melding', 'melding.id', 'a.melding')
       .where('melding.toegewezen_aan', '=', consulentId)
       .execute();
+    const versturen = await teVersturen(db)
+      .innerJoin('melding', 'melding.id', 'a.melding')
+      .where('melding.toegewezen_aan', '=', consulentId)
+      .orderBy('b.vastgesteld_op')
+      .execute();
     const rijen = await db
       .selectFrom('taak')
       .innerJoin('melding', 'melding.id', 'taak.melding')
@@ -264,6 +286,12 @@ export class MeldingOpslag implements MeldingenSchrijver, MeldingInhoudLezer, Op
       .execute();
     return [
       ...terug.map((t) => ({ ...besluitTaak(t), melding: t.melding, sinds: new Date(t.getoetst_op).toISOString() })),
+      ...versturen.flatMap((t) =>
+        // De check in migratie 0059 laat per post geen beschikking zonder tijdstip toe.
+        t.vastgesteld_op === null
+          ? []
+          : [{ ...versturenTaak(t), melding: t.melding, sinds: new Date(t.vastgesteld_op).toISOString() }],
+      ),
       ...rijen.map((t) => ({
         id: t.id,
         soort: alsTaaksoort(t.soort),

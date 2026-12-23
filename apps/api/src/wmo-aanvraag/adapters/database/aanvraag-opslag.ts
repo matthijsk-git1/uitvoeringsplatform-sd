@@ -8,8 +8,9 @@ import { vertaalLockTimeout } from '../../../bezet/lock-timeout.js';
 import { meldingpoortIn } from '../../../wmo-melding/adapters/database/meldingpoort.js';
 import { kalenderdatum } from '../../../kalender/domain/kalenderdatum.js';
 import type { OpgeslagenAanvraag } from '../../application/aanvraagopslag.js';
-import type { Beschikkingopslag, Beschikkingtransacties } from '../../application/beschikkingopslag.js';
+import type { Beschikkingopslag, Beschikkingtransacties, Vaststelling } from '../../application/beschikkingopslag.js';
 import { WEGEN_BIJ_REGISTREREN, type Weg } from '../../domain/aanvraag.js';
+import type { Bekendmakingskanaal, Beschikkingtekst } from '../../domain/beschikking.js';
 import {
   eenheidUitOpslag,
   frequentieUitOpslag,
@@ -20,7 +21,7 @@ import {
 import { standVan } from '../../../berichtenverkeer/domain/verzending.js';
 
 // De aanvraag, de conceptbeschikking en de toets in één transactie per gemeente (R-025, R-028, R-029; ADR-0037). De
-// app-rol voegt alleen toe (migraties 0029 en 0054); de stand wordt afgeleid in de applicatielaag. De
+// app-rol voegt alleen toe (migraties 0029, 0054 en 0059); de stand wordt afgeleid in de applicatielaag. De
 // melding, de cliënt, de instemming en het bericht gaan via de poort van wmo-melding, in dezelfde transactie; deze
 // adapter raakt de tabellen van de melding niet zelf aan. Bij het bekendmaken ook de toewijzing voor de aanbieder en
 // het bericht in de uitgaande wachtrij (R-031; ADR-0038, optie 2A en 3A; migratie 0032).
@@ -84,6 +85,28 @@ const aanvragen = (trx: Transaction<Schema>) =>
       'v.id as voorziening_id',
       'v.naam as voorziening_naam',
     ]);
+
+function alsKanaal(waarde: string): Bekendmakingskanaal {
+  if (waarde !== 'portaal' && waarde !== 'post') throw new Error('Onbekend kanaal van een beschikking in de database');
+  return waarde;
+}
+
+/** Per post maakt de verzending bekend (migratie 0059), via het portaal de dagtekening. */
+async function vaststelling(trx: Transaction<Schema>, aanvraag: string): Promise<Vaststelling | undefined> {
+  const rij = await trx
+    .selectFrom('beschikking as b')
+    .leftJoin('beschikking_verzending as v', 'v.aanvraag', 'b.aanvraag')
+    .select(['b.dagtekening', 'b.kanaal', 'v.verzonden_op'])
+    .where('b.aanvraag', '=', aanvraag)
+    .executeTakeFirst();
+  if (rij === undefined) return undefined;
+  const kanaal = alsKanaal(rij.kanaal);
+  return {
+    dagtekening: kalenderdatum(rij.dagtekening),
+    kanaal,
+    bekendgemaaktOp: datumOfNull(kanaal === 'post' ? rij.verzonden_op : rij.dagtekening),
+  };
+}
 
 function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Beschikkingopslag {
   return {
@@ -152,8 +175,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Beschikkingop
         .leftJoin('toets as t', (join) =>
           join.onRef('t.aanvraag', '=', 'ab.aanvraag').onRef('t.volgnummer', '=', 'ab.volgnummer'),
         )
-        .leftJoin('beschikking as b', 'b.aanvraag', 'a.id')
-        .select(['a.id', 'a.aanvraagdatum', 'ab.aangeboden_op', 't.getoetst_op', 't.uitkomst', 'b.bekendgemaakt_op'])
+        .select(['a.id', 'a.aanvraagdatum', 'ab.aangeboden_op', 't.getoetst_op', 't.uitkomst'])
         .where('a.melding', '=', melding)
         .orderBy('ab.volgnummer')
         .execute();
@@ -178,7 +200,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Beschikkingop
                 },
               ],
         ),
-        bekendgemaaktOp: eerste.bekendgemaakt_op === null ? null : new Date(eerste.bekendgemaakt_op).toISOString(),
+        vaststelling: (await vaststelling(trx, eerste.id)) ?? null,
       };
     },
     aanbiedingen: async (aanvraag) => {
@@ -210,24 +232,17 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Beschikkingop
         op: new Date(r.getoetst_op).toISOString(),
       }));
     },
-    isBekendgemaakt: async (aanvraag) =>
-      (await trx.selectFrom('beschikking').select('aanvraag').where('aanvraag', '=', aanvraag).executeTakeFirst()) !==
-      undefined,
-    bekendmaking: async (aanvraag) => {
-      const rij = await trx
-        .selectFrom('beschikking')
-        .select(['dagtekening', 'bekendgemaakt_op'])
-        .where('aanvraag', '=', aanvraag)
-        .executeTakeFirst();
-      return (
-        rij && {
-          dagtekening: kalenderdatum(rij.dagtekening),
-          bekendgemaaktOp: new Date(rij.bekendgemaakt_op).toISOString(),
-        }
-      );
+    vaststelling: (aanvraag) => vaststelling(trx, aanvraag),
+    vastgesteldeTekst: async (aanvraag) =>
+      // Een momentopname die deze code zelf schreef en die niemand verandert.
+      (await trx.selectFrom('beschikking').select('inhoud').where('aanvraag', '=', aanvraag).executeTakeFirst())
+        ?.inhoud as Beschikkingtekst | undefined,
+    naamVan: async (persoon) => {
+      const wie = await personenopslagIn(trx).wieIs(persoon);
+      return [wie?.voornamen, wie?.achternaam].filter(Boolean).join(' ');
     },
     // De lijst Besluiten (PL6): de aanvragen waarvan de laatste versie van het concept is aangeboden en die nog niet
-    // zijn bekendgemaakt, met de uitkomst van de toets op die aanbieding. Eén query, zonder inhoud.
+    // zijn vastgesteld, met de uitkomst van de toets op die aanbieding. Eén query, zonder inhoud.
     aangebodenAanvragen: async () => {
       const rijen = await trx
         .selectFrom('aanvraag as a')
@@ -310,10 +325,18 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Beschikkingop
           inhoud: JSON.stringify(b.inhoud),
           sjabloonversie: b.sjabloonversie,
           toets: b.toets,
+          kanaal: b.kanaal,
           dagtekening: b.dagtekening,
+          vastgesteld_op: b.vastgesteldOp,
           bekendgemaakt_op: b.bekendgemaaktOp,
           vastgesteld_door: b.vastgesteldDoor,
         })
+        .execute();
+    },
+    voegVerzendingToe: async (_melding, aanvraag, v) => {
+      await trx
+        .insertInto('beschikking_verzending')
+        .values({ aanvraag, verzonden_op: v.verzondenOp, actor: v.door, tijdstip: v.op })
         .execute();
     },
     productBij: async (voorziening) => {

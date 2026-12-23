@@ -9,6 +9,7 @@ import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
 import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { Veld } from '@uitvoeringsplatform/design-system/veld';
 import { type FormEvent, type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
+import { useWaarschuwBijVertrek } from './useWaarschuwBijVertrek';
 import { metPeildatum } from './adres';
 import { correctieverzoekAnker } from './anker';
 import { BffFout } from './bff/basis';
@@ -212,20 +213,8 @@ export function VerslagScherm({ id, peildatum }: { id: string; peildatum: string
   const opSlot = stand.soort === 'gevonden' && naHetDelen(stand.verslag) && !heeftOpenVerzoek(stand.verslag);
   const alleenLezen = bezig || opSlot;
 
-  // #272: wie wegklikt met wijzigingen die nog niet zijn opgeslagen, krijgt de vraag van de browser of hij de pagina
-  // wil verlaten. Elke link en Uitloggen laden een nieuwe pagina (App.tsx heeft geen router), dus dit vangt ze allemaal,
-  // ook herladen en het tabblad sluiten. De tekst van die vraag kiest de browser. Dezelfde toets als "eerst opslaan".
   const wijzigingen = stand.soort === 'gevonden' && !opSlot && nietOpgeslagen(stand.verslag, stand.invoer);
-  useEffect(() => {
-    if (!wijzigingen) return;
-    const waarschuw = (gebeurtenis: BeforeUnloadEvent) => {
-      gebeurtenis.preventDefault();
-      // Oudere browsers vragen het pas met een `returnValue` die geen undefined is.
-      gebeurtenis.returnValue = true;
-    };
-    window.addEventListener('beforeunload', waarschuw);
-    return () => window.removeEventListener('beforeunload', waarschuw);
-  }, [wijzigingen]);
+  useWaarschuwBijVertrek(wijzigingen || Boolean(afhandeling?.uitleg));
 
   function wijzig(letter: Letter, wijziging: Partial<Invoer>) {
     if (alleenLezen) return;

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { kalenderdatum, plusDagen } from '../../kalender/domain/kalenderdatum.js';
 import { GEZAGSANTWOORDEN } from '../../personen/domain/gezag.js';
-import { type Bevoegdheidsvraag, toetsBevoegdheid } from './bevoegdheid.js';
+import { type Bevoegdheidsvraag, toetsBevoegdheid, toetsGezag } from './bevoegdheid.js';
 import { leeftijdOp, verjaardag } from './leeftijd.js';
 
 // R-039 (docs/context/jeugd/regels.md), concept-cases V-J3, V-J4, V-J7 en V-J8. Kai is geboren op 2016-05-01.
@@ -77,6 +77,43 @@ describe('toetsBevoegdheid (R-039)', () => {
   it('V-J8: op de dag dat het kind twaalf wordt, is het niet ondersteund; de dag ervoor nog wel', () => {
     expect(toetsBevoegdheid(vraag({ dag: kalenderdatum('2028-04-30') })).uitkomst).toBe('bevoegd');
     expect(toetsBevoegdheid(vraag({ dag: kalenderdatum('2028-05-01') })).uitkomst).toBe('niet ondersteund');
+  });
+});
+
+describe('toetsGezag: de gemeente beslist, verstuurt of wijst toe (R-039, R-043)', () => {
+  it('kent geen leeftijdsgrens: het gezag houdt niet op bij twaalf (BW art. 1:245)', () => {
+    const twaalf = vraag({ dag: kalenderdatum('2028-05-01') });
+    expect(toetsGezag(twaalf).uitkomst).toBe('bevoegd');
+    expect(toetsGezag({ ...twaalf, antwoord: 'gezamenlijk ouderlijk gezag' })).toMatchObject({
+      uitkomst: 'bevoegd',
+      andereOuderNodig: true,
+    });
+  });
+
+  it('elke andere twijfel houdt ook dan tegen', () => {
+    const twaalf = vraag({ dag: kalenderdatum('2028-05-01') });
+    for (const anders of [
+      { geblokkeerd: true },
+      { inOnderzoek: true },
+      { ouderHeeftGezag: false },
+      { antwoord: 'voogdij' },
+    ] as const) {
+      expect(toetsGezag({ ...twaalf, ...anders }).uitkomst, JSON.stringify(anders)).toBe('niet bevoegd');
+    }
+    expect(toetsGezag({ ...twaalf, antwoord: 'bron niet bereikbaar' }).uitkomst).toBe('bron niet bereikbaar');
+  });
+
+  it('is onder de twaalf precies gelijk aan de toets in het portaal', () => {
+    for (const antwoord of [...GEZAGSANTWOORDEN, 'bron niet bereikbaar'] as const) {
+      for (const geblokkeerd of [true, false]) {
+        for (const inOnderzoek of [true, false]) {
+          for (const ouderHeeftGezag of [true, false]) {
+            const v = vraag({ antwoord, geblokkeerd, inOnderzoek, ouderHeeftGezag });
+            expect(toetsGezag(v)).toEqual(toetsBevoegdheid(v));
+          }
+        }
+      }
+    }
   });
 });
 

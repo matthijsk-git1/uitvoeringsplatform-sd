@@ -3,6 +3,7 @@ import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import {
   type Besluitinhoud,
   JEUGDBESLUIT_VELDEN,
+  kanaalVoor,
   LEGE_BESLUITINHOUD,
   maakBekend,
   laatsteDagVoorBezwaar,
@@ -83,6 +84,21 @@ describe('de stand', () => {
   });
 });
 
+describe('hoe het besluit de ouder bereikt', () => {
+  it.each([
+    [true, 11, 'portaal'],
+    // Het portaal is dicht voor de ouder zodra het kind twaalf is (R-039); instemming helpt dan niet.
+    [true, 12, 'post'],
+    [true, 17, 'post'],
+    [false, 11, 'post'],
+    [false, 12, 'post'],
+    // Zonder geboortedatum weten we niet of de ouder het bericht kan openen.
+    [true, null, 'post'],
+  ] as const)('instemming %s en leeftijd %s: %s', (instemming, leeftijd, kanaal) => {
+    expect(kanaalVoor({ instemming, leeftijd })).toBe(kanaal);
+  });
+});
+
 describe('wat vaststellen tegenhoudt', () => {
   const GOED = {
     eigenZaak: false,
@@ -100,7 +116,6 @@ describe('wat vaststellen tegenhoudt', () => {
     [{ eigenZaak: true }, 'eigen zaak'],
     [{ ondertekend: false }, 'gemeente niet ingesteld'],
     [{ bevoegdheid: 'niet bevoegd' }, 'aanvrager niet bevoegd'],
-    [{ bevoegdheid: 'niet ondersteund' }, 'kind twaalf geworden'],
     [{ bevoegdheid: 'bron niet bereikbaar' }, 'gezagsbron niet bereikbaar'],
     [{ andereOuder: 'bezwaar van de andere ouder' }, 'bezwaar van de andere ouder'],
     [{ andereOuder: 'andere ouder niet vastgelegd' }, 'andere ouder niet vastgelegd'],

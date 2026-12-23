@@ -50,13 +50,28 @@ export function JeugdaanvragenLijst() {
               <dl className="uitvoeringsplatform-gegevens">
                 <dt>Aangevraagd</dt>
                 <dd>{a.voorziening}</dd>
-                <dt>{a.besluit === null ? 'Beslissing uiterlijk op' : 'Besluit van'}</dt>
-                <dd>{a.besluit === null ? datumOfOnbekend(a.beslissing.einddatum) : datum(a.besluit.dagtekening)}</dd>
+                <Uitkomst {...a} />
               </dl>
             </li>
           ))}
         </ul>
       )}
     </section>
+  );
+}
+
+/** De dag die er nu toe doet: van het intrekken (R-049), van het besluit (R-043), of anders tot wanneer de gemeente beslist (R-038). */
+function Uitkomst({ intrekking, besluit, beslissing }: EigenJeugdaanvraag) {
+  const [wat, dag] =
+    intrekking !== null
+      ? ['Ingetrokken op', datum(intrekking.ingetrokkenOp)]
+      : besluit !== null
+        ? ['Besluit van', datum(besluit.dagtekening)]
+        : ['Beslissing uiterlijk op', datumOfOnbekend(beslissing.einddatum)];
+  return (
+    <>
+      <dt>{wat}</dt>
+      <dd>{dag}</dd>
+    </>
   );
 }

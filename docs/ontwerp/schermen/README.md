@@ -854,6 +854,22 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Aanvraag jeugdhulp, De aanbieder antwoordde pas na het sluiten: één taak, en het dossier blijft dicht](werkplek/jeugd-aanvraag--dossier-laat-antwoord.png)
 
+#### De ouder trekt de aanvraag in: de dag, de manier en de vraag met het gevolg (R-049)
+
+![Aanvraag jeugdhulp, De ouder trekt de aanvraag in: de dag, de manier en de vraag met het gevolg (R-049)](werkplek/jeugd-aanvraag--intrekken-bevestigen.png)
+
+#### De andere ouder heeft ook het gezag (422): er is niets vastgelegd, en het systeem zegt waarom
+
+![Aanvraag jeugdhulp, De andere ouder heeft ook het gezag (422): er is niets vastgelegd, en het systeem zegt waarom](werkplek/jeugd-aanvraag--intrekken-geweigerd.png)
+
+#### Ingetrokken: de dag, de manier en de bevestiging, en het dossier is dicht zonder categorie
+
+![Aanvraag jeugdhulp, Ingetrokken: de dag, de manier en de bevestiging, en het dossier is dicht zonder categorie](werkplek/jeugd-aanvraag--ingetrokken.png)
+
+#### Zonder instemming met het portaal: de bevestiging om af te drukken, zonder adres
+
+![Aanvraag jeugdhulp, Zonder instemming met het portaal: de bevestiging om af te drukken, zonder adres](werkplek/jeugd-aanvraag--intrekking-brief.png)
+
 #### Niet aan jou toegewezen, of het nummer bestaat niet: dezelfde zin
 
 ![Aanvraag jeugdhulp, Niet aan jou toegewezen, of het nummer bestaat niet: dezelfde zin](werkplek/jeugd-aanvraag--niet-gevonden.png)
@@ -1009,6 +1025,10 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 #### Per post verstuurd: de dag, en vanaf wanneer bezwaar kan
 
 ![Besluit voorbereiden (jeugd), Per post verstuurd: de dag, en vanaf wanneer bezwaar kan](werkplek/jeugd-besluit--per-post-verstuurd.png)
+
+#### De ouder trok de aanvraag in: alleen lezen, en er komt geen besluit (R-049)
+
+![Besluit voorbereiden (jeugd), De ouder trok de aanvraag in: alleen lezen, en er komt geen besluit (R-049)](werkplek/jeugd-besluit--ingetrokken.png)
 
 #### Niet aan jou toegewezen, of het nummer bestaat niet: dezelfde zin
 
@@ -2030,6 +2050,16 @@ Laptop:
 
 ![Bericht, Het besluit op een aanvraag voor jeugdhulp, met voor wie, de aanbieder en bezwaar (R-043 van jeugd) (laptop)](portaal/bericht--jeugd-besluit--laptop.png)
 
+#### De bevestiging dat de aanvraag voor jeugdhulp is ingetrokken (R-049 van jeugd)
+
+Telefoon:
+
+![Bericht, De bevestiging dat de aanvraag voor jeugdhulp is ingetrokken (R-049 van jeugd) (telefoon)](portaal/bericht--jeugd-aanvraag-ingetrokken--telefoon.png)
+
+Laptop:
+
+![Bericht, De bevestiging dat de aanvraag voor jeugdhulp is ingetrokken (R-049 van jeugd) (laptop)](portaal/bericht--jeugd-aanvraag-ingetrokken--laptop.png)
+
 #### Na een herstel uit een back-up: stel uw keuze voor e-mail opnieuw in
 
 Telefoon:
@@ -2255,6 +2285,26 @@ Telefoon:
 Laptop:
 
 ![Aanvraag voor jeugdhulp, Het besluit ging per post: de dag van versturen, en geen link naar een bericht (R-043) (laptop)](portaal/jeugdaanvraag--besluit-per-post--laptop.png)
+
+#### De ouder trok de aanvraag in: de dag, en een link naar de bevestiging (R-049)
+
+Telefoon:
+
+![Aanvraag voor jeugdhulp, De ouder trok de aanvraag in: de dag, en een link naar de bevestiging (R-049) (telefoon)](portaal/jeugdaanvraag--ingetrokken--telefoon.png)
+
+Laptop:
+
+![Aanvraag voor jeugdhulp, De ouder trok de aanvraag in: de dag, en een link naar de bevestiging (R-049) (laptop)](portaal/jeugdaanvraag--ingetrokken--laptop.png)
+
+#### Ingetrokken zonder instemming met het portaal: de bevestiging komt per post (R-049)
+
+Telefoon:
+
+![Aanvraag voor jeugdhulp, Ingetrokken zonder instemming met het portaal: de bevestiging komt per post (R-049) (telefoon)](portaal/jeugdaanvraag--ingetrokken-per-post--telefoon.png)
+
+Laptop:
+
+![Aanvraag voor jeugdhulp, Ingetrokken zonder instemming met het portaal: de bevestiging komt per post (R-049) (laptop)](portaal/jeugdaanvraag--ingetrokken-per-post--laptop.png)
 
 #### Bestaat niet, of deze ouder mag nu niet meekijken (404)
 

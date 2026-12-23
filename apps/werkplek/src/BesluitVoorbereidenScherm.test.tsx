@@ -10,7 +10,9 @@ import {
   bekendgemaaktNietViaBerichtenverkeer,
   conceptOnvolledig,
   conceptVolledig,
+  perPostVerstuurd,
   teruggestuurd,
+  vastgesteldTeVersturen,
   wachtOpToets,
   wachtOpVaststellen,
   zonderAanvraag,
@@ -20,6 +22,8 @@ import {
   zonderToets,
   zonderVoorzieningen,
 } from './voorbeelden/beschikking';
+import { beschikkingBrief } from './voorbeelden/beschikking-brief';
+import { beschikkingVerzonden } from './voorbeelden/beschikking-verzonden';
 
 // Besluit voorbereiden (W6) op `/meldingen/:id/besluit`: een aanvraag registreren (R-025) en de conceptbeschikking
 // invullen en aanbieden (R-028), in elke toestand.
@@ -635,5 +639,151 @@ describe('de conceptbeschikking (R-028)', () => {
     const aanvraag = await kaart('Aanvraag');
     expect(within(aanvraag).getByText('onbekend')).toBeDefined();
     expect(within(aanvraag).getByText(/feestdagentabel dekt 2010 niet volledig/)).toBeDefined();
+  });
+});
+
+describe('een beschikking per post versturen (R-030)', () => {
+  const BRIEF = 'POST /api/meldingen/M-6/beschikking/brief';
+  const VERZENDING = 'POST /api/meldingen/M-6/beschikking/verzending';
+  const DAG = 'Dag waarop de brief is verstuurd';
+  const VASTLEGGEN = 'Verzending vastleggen';
+  const JA = 'Ja, de beschikking is verstuurd';
+  const klik = async (naam: string) => fireEvent.click(await screen.findByRole('button', { name: naam }));
+  const geweigerd = (status: number, reden: string) => () => ({ status, lichaam: { message: 'een zin', reden } });
+
+  beforeEach(() => {
+    bff.routes[BESCHIKKING] = ok(vastgesteldTeVersturen);
+    bff.routes[BRIEF] = ok(beschikkingBrief);
+  });
+
+  async function legVast(dag: string): Promise<void> {
+    await screen.findByRole('button', { name: VASTLEGGEN });
+    fireEvent.change(screen.getByLabelText(DAG), { target: { value: dag } });
+    await klik(VASTLEGGEN);
+    await klik(JA);
+  }
+
+  it('vóór het vaststellen staat er al dat het besluit per post gaat', async () => {
+    bff.routes[BESCHIKKING] = ok({ ...conceptVolledig, kanaal: 'post' });
+    open();
+
+    const waarde = (await screen.findByText('Besluit naar de inwoner')).nextElementSibling;
+    expect(waarde?.textContent).toBe('Per post: de inwoner stemde niet in met berichten via Mijn Wmo');
+    expect(screen.queryByRole('button', { name: 'Brief openen' })).toBeNull();
+  });
+
+  it('vastgesteld: niets meer te bewerken, de termijn loopt door, en de brief komt pas na een klik', async () => {
+    open();
+
+    expect(await screen.findByRole('button', { name: 'Brief openen' })).toBeDefined();
+    expect(within(await kaart('Stand')).getByText(/^De beschikking is vastgesteld op 24 november 2026/)).toBeDefined();
+    expect(screen.queryByRole('button', { name: 'Concept opslaan' })).toBeNull();
+    expect(screen.queryByText(beschikkingBrief.motivering)).toBeNull();
+    expect(verzoekenNaar(BRIEF)).toHaveLength(0);
+  });
+
+  it('de brief: aan wie, de tekst en hoe bezwaar kan, zonder adres en zonder laatste dag; afdrukken kan', async () => {
+    const afdrukken = vi.fn();
+    window.print = afdrukken;
+    open();
+    await klik('Brief openen');
+
+    const brief = await screen.findByRole('article', { name: 'Besluit op uw aanvraag' });
+    expect(brief.textContent).toMatch(/Aan: Marieke Synthetisch/);
+    expect(brief.textContent).toMatch(/Dagtekening: 24 november 2026/);
+    expect(brief.textContent).toContain(beschikkingBrief.motivering);
+    expect(brief.textContent).toMatch(/binnen zes weken na de dag waarop dit besluit is bekendgemaakt/);
+    expect(brief.textContent).not.toMatch(/Bezwaar kan tot en met/);
+    expect(screen.getByText(/^In de brief staat geen adres/)).toBeDefined();
+    expect(document.activeElement).toBe(brief);
+    expect(verzoekenNaar(BRIEF)[0]?.headers.get('X-Werkplek')).toBe('1');
+    await klik('Brief afdrukken');
+    expect(afdrukken).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    [409, 'al bekendgemaakt', 'De verzending is al vastgelegd.'],
+    [404, '', 'Deze melding is niet gevonden of niet (meer) aan jou toegewezen.'],
+    [503, '', 'De melding is even bezet. Probeer het zo opnieuw.'],
+  ])('geen brief (%i %s): waarom, en een eerder geopende brief gaat weg', async (status, reden, tekst) => {
+    open();
+    await klik('Brief openen');
+    await screen.findByRole('article');
+    bff.routes[BRIEF] = geweigerd(status, reden);
+    await klik('Brief openen');
+
+    expect((await screen.findByRole('alert')).textContent).toBe(`De brief is niet geopend. ${tekst}`);
+    expect(screen.queryByRole('article')).toBeNull();
+  });
+
+  it('de verzending: de dag, dan bevestigen, en daarna de bekendgemaakte beschikking met de laatste dag voor bezwaar (GC-199)', async () => {
+    open();
+    await screen.findByRole('button', { name: VASTLEGGEN });
+    fireEvent.change(screen.getByLabelText(DAG), { target: { value: '2026-11-25' } });
+    await klik(VASTLEGGEN);
+    expect(verzoekenNaar(VERZENDING)).toHaveLength(0);
+    expect(screen.getByText(/Dit kan niet worden teruggedraaid\./)).toBeDefined();
+    bff.routes[VERZENDING] = () => {
+      bff.routes[BESCHIKKING] = ok(perPostVerstuurd);
+      return { status: 200, lichaam: beschikkingVerzonden };
+    };
+    await klik(JA);
+
+    expect((await screen.findByText(/^Vastgelegd:/)).textContent).toBe(
+      'Vastgelegd: de beschikking is verstuurd op 25 november 2026. Daarmee is ze bekendgemaakt.',
+    );
+    expect(verzoekenNaar(VERZENDING)[0]?.body).toEqual({ dag: '2026-11-25' });
+    expect(
+      screen.getByText(/per post verstuurd op 25 november 2026\. Bezwaar kan tot en met 6 januari 2027\.$/),
+    ).toBeDefined();
+    expect(await kaart('Toewijzing aan de aanbieder')).toBeDefined();
+    expect(screen.queryByRole('button', { name: VASTLEGGEN })).toBeNull();
+  });
+
+  it('zonder dag: een fout bij het veld, met de focus erop, en er gaat niets naar de API', async () => {
+    open();
+    await klik(VASTLEGGEN);
+
+    expect(await screen.findByText('Vul de dag in waarop de brief op de post ging.')).toBeDefined();
+    expect(document.activeElement).toBe(screen.getByLabelText(DAG));
+    expect(verzoekenNaar(VERZENDING)).toHaveLength(0);
+  });
+
+  it.each([
+    ['verzenddag in de toekomst', 'De dag ligt in de toekomst. Leg de verzending pas vast als de brief op de post is.'],
+    ['verzenddag voor het vaststellen', 'Op die dag was de beschikking nog niet vastgesteld.'],
+  ])('geweigerd (422, %s): bij het veld', async (reden, tekst) => {
+    bff.routes[VERZENDING] = geweigerd(422, reden);
+    open();
+    await legVast('2026-11-25');
+
+    expect(await screen.findByText(tekst)).toBeDefined();
+    expect(screen.getByLabelText(DAG).getAttribute('aria-invalid')).toBe('true');
+  });
+
+  it.each([
+    [422, 'cliënt niet in de BRP', /niet gevonden in de BRP/],
+    [404, '', /niet \(meer\) aan jou toegewezen/],
+    [500, '', /Probeer het opnieuw\.$/],
+  ])('geweigerd (%i %s): niets vastgelegd, en waarom', async (status, reden, tekst) => {
+    bff.routes[VERZENDING] = geweigerd(status, reden);
+    open();
+    await legVast('2026-11-25');
+
+    const fout = await screen.findByRole('alert');
+    expect(fout.textContent).toMatch(/^De verzending is niet vastgelegd\./);
+    expect(fout.textContent).toMatch(tekst);
+  });
+
+  it('intussen al verstuurd (409): dat staat er, en het scherm toont wat er nu geldt', async () => {
+    bff.routes[VERZENDING] = () => {
+      bff.routes[BESCHIKKING] = ok(perPostVerstuurd);
+      return { status: 409, lichaam: { message: 'x', reden: 'al bekendgemaakt' } };
+    };
+    open();
+    await legVast('2026-11-25');
+
+    expect(await screen.findByText('De verzending is al vastgelegd.')).toBeDefined();
+    expect(screen.getByText(/per post verstuurd op 25 november 2026/)).toBeDefined();
   });
 });

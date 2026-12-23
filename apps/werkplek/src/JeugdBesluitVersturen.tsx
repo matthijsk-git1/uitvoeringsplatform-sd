@@ -2,17 +2,16 @@ import { Button } from '@nl-design-system-candidate/button-react';
 import '@nl-design-system-candidate/button-css/button.css';
 import { Heading } from '@nl-design-system-candidate/heading-react/css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
-import { Bevestiging } from '@uitvoeringsplatform/design-system/bevestiging';
 import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
 import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
-import { Veld } from '@uitvoeringsplatform/design-system/veld';
-import { type FormEvent, useState } from 'react';
+import { useState } from 'react';
 import { type Besluitbrief, legVerzendingVast, openBesluitbrief } from './bff/jeugdbesluit';
 import { useFocusNa } from './focus-na';
 import { omvangInWoorden } from './Jeugdbesluitdelen';
 import { type Handelprops, useHandeling } from './Jeugdhandeling';
 import { waaromNietVaststellen, weigering } from './jeugdeisen';
 import { datum } from './opmaak';
+import { Verzendingformulier } from './Verzendingformulier';
 import './besluitbrief.css';
 
 // Een vastgesteld besluit per post versturen (R-043 van jeugd), voor een ouder die niet instemde met berichten via het portaal. De
@@ -22,7 +21,6 @@ import './besluitbrief.css';
 
 const BRIEF = 'besluitbrief';
 const OPENEN = 'brief-openen';
-const DAG = 'verzenddag';
 
 type Versturenprops = { aanvraag: string; onAfloop: Handelprops['onAfloop'] };
 
@@ -129,70 +127,26 @@ function Besluitbriefpapier({ brief }: { brief: Besluitbrief }) {
 }
 
 function Verzending({ aanvraag, onAfloop }: Versturenprops) {
-  const [dag, zetDag] = useState('');
-  const [vraag, zetVraag] = useState(false);
   const { bezig, doe, foutBij, melding, formulier } = useHandeling(aanvraag, onAfloop);
-  const focusNa = useFocusNa();
   const nietGedaan = 'De verzending is niet vastgelegd';
-
-  function vastleggen(gebeurtenis: FormEvent) {
-    gebeurtenis.preventDefault();
-    if (dag !== '') return zetVraag(true);
-    const reden = 'verzenddag is geen datum';
-    void doe(() => Promise.resolve({ soort: 'ongeldig', reden, ontbreekt: [] }), { gedaan: '', nietGedaan });
-  }
-
-  async function ja() {
-    await doe(() => legVerzendingVast(aanvraag, dag), {
-      gedaan: `Vastgelegd: het besluit is verstuurd op ${datum(dag)}. Daarmee is het bekendgemaakt.`,
-      nietGedaan,
-    });
-    zetVraag(false);
-  }
+  const reden = 'verzenddag is geen datum';
 
   return (
-    <Kaart titel="Verzending vastleggen">
-      <Paragraph>
-        Leg dit vast als de brief op de post is. Vanaf de dag erna loopt de termijn van zes weken voor bezwaar, en de
-        aanbieder krijgt dan pas de toewijzing.
-      </Paragraph>
-      {melding}
-      <form ref={formulier} noValidate onSubmit={vastleggen} aria-label="Verzending">
-        <div data-veld="dag">
-          <Veld id={DAG} label="Dag waarop de brief is verstuurd" fout={foutBij('dag')}>
-            {(koppeling) => (
-              <input
-                type="date"
-                className="uitvoeringsplatform-veld__kort"
-                {...koppeling}
-                value={dag}
-                readOnly={bezig || vraag}
-                onChange={(e) => zetDag(e.target.value)}
-              />
-            )}
-          </Veld>
-        </div>
-        {!vraag && (
-          <Button type="submit" purpose="primary" disabled={bezig}>
-            Verzending vastleggen
-          </Button>
-        )}
-      </form>
-      {vraag && (
-        <Bevestiging
-          kop="Is het besluit verstuurd?"
-          niveau={3}
-          ja="Ja, het besluit is verstuurd"
-          bezig={bezig}
-          onJa={() => void ja()}
-          onAnnuleren={() => {
-            zetVraag(false);
-            focusNa(DAG);
-          }}
-        >
-          Je legt vast dat de brief op {datum(dag)} op de post ging. Dit kan niet worden teruggedraaid.
-        </Bevestiging>
-      )}
-    </Kaart>
+    <Verzendingformulier
+      verstuurd="het besluit"
+      bezig={bezig}
+      fout={foutBij('dag')}
+      mededeling={melding}
+      formulier={formulier}
+      onLeeg={() =>
+        void doe(() => Promise.resolve({ soort: 'ongeldig', reden, ontbreekt: [] }), { gedaan: '', nietGedaan })
+      }
+      onVastleggen={(dag) =>
+        doe(() => legVerzendingVast(aanvraag, dag), {
+          gedaan: `Vastgelegd: het besluit is verstuurd op ${datum(dag)}. Daarmee is het bekendgemaakt.`,
+          nietGedaan,
+        })
+      }
+    />
   );
 }

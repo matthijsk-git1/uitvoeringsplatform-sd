@@ -60,6 +60,8 @@ export const zonderConcept: BeschikkingMetAanvraag = {
   stand: null,
   vast,
   concept: null,
+  kanaal: 'portaal',
+  vastgesteld: null,
   teruggestuurd: null,
 };
 
@@ -113,9 +115,18 @@ export const aanbiedingVervallen: BeschikkingMetAanvraag = {
 /** Een gemeente zonder toets vooraf: na het aanbieden wacht de beschikking meteen op vaststellen. */
 export const zonderToets: BeschikkingMetAanvraag = { ...conceptVolledig, toets: 'nooit' };
 
+/** De inwoner stemde niet in met berichten via het portaal: vastgesteld, en de brief moet nog op de post (R-030). */
+export const vastgesteldTeVersturen: BeschikkingMetAanvraag = {
+  ...conceptVolledig,
+  stand: 'vastgesteld, nog te versturen',
+  kanaal: 'post',
+  vastgesteld: { dagtekening: '2026-11-24', bekendgemaaktOp: null, bezwaarTot: null },
+};
+
 export const bekendgemaakt: BeschikkingMetAanvraag = {
   ...conceptVolledig,
   stand: 'bekendgemaakt',
+  vastgesteld: { dagtekening: '2026-11-24', bekendgemaaktOp: '2026-11-24', bezwaarTot: '2027-01-05' },
   // R-031: de toewijzing voor de aanbieder, met het eerste bericht onderweg. Synthetisch.
   toewijzing: {
     toewijzingsnummer: 7,
@@ -175,4 +186,11 @@ export const zonderEinddatum: BeschikkingMetAanvraag = {
     },
   },
   vast: { ...vast, aanvraagdatum: '2010-06-01' },
+};
+
+/** Per post bekendgemaakt: op 25 november op de post, een dag na het vaststellen. */
+export const perPostVerstuurd: BeschikkingMetAanvraag = {
+  ...bekendgemaakt,
+  kanaal: 'post',
+  vastgesteld: { dagtekening: '2026-11-24', bekendgemaaktOp: '2026-11-25', bezwaarTot: '2027-01-06' },
 };

@@ -168,7 +168,7 @@ export function TakenScherm({ peildatum }: { peildatum: string | undefined }) {
   }
 
   function actieBij(t: MijnTaak): ReactNode {
-    if (t.soort === 'besluit teruggestuurd')
+    if (t.soort === 'besluit teruggestuurd' || t.soort === 'besluit versturen')
       return (
         <Link
           key="besluit"

@@ -33,6 +33,7 @@ import {
   WEGEN,
 } from './bff/besluit';
 import { Beschikkingdelen, DEELNAMEN } from './Beschikkingdelen';
+import { BesluitVersturen } from './BesluitVersturen';
 import { datum, datumOfOnbekend, tijdstip } from './opmaak';
 import './verslag.css';
 
@@ -100,6 +101,7 @@ function conceptfout(
   if (u.status === 503) return `${bezet(u.opnieuwNa)} ${niet}`;
   if (u.status === 409) {
     if (u.reden === 'al bekendgemaakt') return `De beschikking is al vastgesteld en bekendgemaakt. ${niet}`;
+    if (u.reden === 'al vastgesteld') return `De beschikking is al vastgesteld. ${niet} Vernieuw de pagina.`;
     if (u.reden === 'al aangeboden') return 'Deze versie is al aangeboden.';
     if (u.reden === 'concept veranderd')
       return 'Het concept is intussen veranderd. Vernieuw de pagina om de laatste versie te zien; daarna kun je aanbieden.';
@@ -181,6 +183,10 @@ export function BesluitVoorbereidenScherm({ id, peildatum }: { id: string; peild
           onVeranderd={(beschikking, tekst) => {
             zetBericht(tekst);
             zetStand({ soort: 'gevonden', beschikking });
+          }}
+          onVerstuurd={async (tekst) => {
+            await laad();
+            zetBericht(tekst);
           }}
         />
       )}
@@ -351,8 +357,12 @@ function standInWoorden(b: BeschikkingMetAanvraag): string {
         : `Aangeboden (${versie}). De conceptbeschikking wacht op vaststellen; deze gemeente toetst niet vooraf.`;
     case 'aanbieding vervallen':
       return `Aanbieding vervallen (${versie}). Na het aanbieden is een nieuwe versie van het verslag verstrekt. Lees het verslag, controleer het concept en bied het opnieuw aan.`;
+    case 'vastgesteld, nog te versturen':
+      return `De beschikking is vastgesteld op ${datumOfOnbekend(b.vastgesteld?.dagtekening ?? null)}, en moet nog per post naar de inwoner. Tot die dag is ze niet bekendgemaakt, en loopt de beslistermijn door.`;
     case 'bekendgemaakt':
-      return 'De beschikking is vastgesteld en bekendgemaakt aan de inwoner.';
+      if (b.kanaal !== 'post' || b.vastgesteld === null)
+        return 'De beschikking is vastgesteld en bekendgemaakt aan de inwoner.';
+      return `De beschikking is vastgesteld op ${datum(b.vastgesteld.dagtekening)} en per post verstuurd op ${datumOfOnbekend(b.vastgesteld.bekendgemaaktOp)}. Bezwaar kan tot en met ${datumOfOnbekend(b.vastgesteld.bezwaarTot)}.`;
   }
 }
 
@@ -361,11 +371,13 @@ function Voorbereiden({
   beschikking: b,
   onSluiten,
   onVeranderd,
+  onVerstuurd,
 }: {
   melding: string;
   beschikking: BeschikkingMetAanvraag;
   onSluiten: () => void;
   onVeranderd: (beschikking: Beschikking, tekst: string) => void;
+  onVerstuurd: (tekst: string) => Promise<void>;
 }) {
   const focusNa = useFocusNa();
   const [nieuw, zetNieuw] = useState<BeschikkingMetAanvraag>();
@@ -374,7 +386,7 @@ function Voorbereiden({
   const [fout, zetFout] = useState<string | null>(null);
   const [bezig, zetBezig] = useState(false);
   useWaarschuwBijVertrek(!zelfde(formulier, opgeslagen));
-  const afgerond = b.stand === 'bekendgemaakt';
+  const afgerond = b.vastgesteld !== null;
   const zet = (veld: keyof Formulier) => (waarde: string) => zetFormulier((f) => ({ ...f, [veld]: waarde }));
 
   async function opslaan(gebeurtenis: FormEvent) {
@@ -472,6 +484,12 @@ function Voorbereiden({
           <dd>{b.aanvraag.weg === 'portaal' ? 'Via Mijn Wmo' : (WEGNAMEN[b.aanvraag.weg as Weg] ?? b.aanvraag.weg)}</dd>
           <dt>Uiterste beslisdatum</dt>
           <dd>{datumOfOnbekend(b.aanvraag.beslistermijn.einddatum)}</dd>
+          <dt>Besluit naar de inwoner</dt>
+          <dd>
+            {b.kanaal === 'portaal'
+              ? 'Als bericht in Mijn Wmo'
+              : 'Per post: de inwoner stemde niet in met berichten via Mijn Wmo'}
+          </dd>
         </dl>
         <p className="uitvoeringsplatform-uitleg">{b.aanvraag.beslistermijn.uitleg}</p>
       </Kaart>
@@ -488,6 +506,8 @@ function Voorbereiden({
           <Paragraph>Nog niet ingevuld: {b.concept.ontbreekt.map((d) => DEELNAMEN[d]).join(', ')}.</Paragraph>
         )}
       </Kaart>
+
+      {b.stand === 'vastgesteld, nog te versturen' && <BesluitVersturen melding={melding} onVerstuurd={onVerstuurd} />}
 
       {b.toewijzing && <ToewijzingAanAanbieder toewijzing={b.toewijzing} />}
 

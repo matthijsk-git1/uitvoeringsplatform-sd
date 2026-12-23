@@ -57,7 +57,10 @@ export const eigenAanvraagSchema = z.object({
       aanvraagdatum: z.string(),
       voorziening: z.object({ naam: z.string() }),
       beslistermijn: leestermijnSchema,
-      besluitBekendgemaaktOp: z.string().nullable(),
+      /** Null zolang het besluit niet is bekendgemaakt. Per post is `bekendgemaaktOp` de dag van verzending (R-030). */
+      besluit: z
+        .object({ dagtekening: z.string(), bekendgemaaktOp: z.string(), kanaal: z.enum(['portaal', 'post']) })
+        .nullable(),
     })
     .nullable(),
   voorzieningen: z.array(z.object({ id: z.string(), naam: z.string() })),

@@ -13,6 +13,7 @@ import {
   onderzoekNogOpen,
   nieuweMelding,
 } from './voorbeelden/melding';
+import { perPost } from './voorbeelden/besluitmomenten';
 
 // De zaak (W2) in elke toestand, op `/meldingen/:id`.
 
@@ -113,6 +114,16 @@ describe('de aanvraag en het besluit (R-027, W6)', () => {
     expect(bff.verzoeken.filter((v) => v.pad.includes('/beschikking')).map((v) => v.pad)).toEqual([
       pad + '?peildatum=2026-11-23',
     ]);
+  });
+
+  it('een beschikking per post: vaststellen en versturen zijn twee momenten (R-030)', async () => {
+    await open('M-6');
+    const verloop = within(await screen.findByRole('region', { name: 'Zaakverloop' }));
+    bff.routes['GET /api/meldingen/M-6/beschikking/momenten'] = ok(perPost);
+    fireEvent.click(verloop.getByRole('button', { name: 'Toon besluitmomenten' }));
+    expect(await verloop.findByText('Beschikking per post verstuurd')).toBeDefined();
+    expect(verloop.getByText('Beschikking vastgesteld')).toBeDefined();
+    expect(verloop.queryByText('Beschikking vastgesteld en bekendgemaakt')).toBeNull();
   });
 
   it('bij geweigerde toegang blijft het zaakverloop leesbaar en een leeg antwoord is herkenbaar', async () => {

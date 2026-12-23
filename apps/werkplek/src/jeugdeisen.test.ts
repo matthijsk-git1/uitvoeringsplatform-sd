@@ -97,7 +97,10 @@ describe('de keuzes en grenzen van Jeugd in de werkplek', () => {
 
   it('elke fout over de verzenddag heeft een tekst bij het veld', () => {
     const fouten = [
-      ...(/export type Verzenddagfout =([^;]*);/.exec(domein('besluit'))?.[1] ?? '').matchAll(/'([^']+)'/g),
+      ...(/export type Verzenddagfout =([^;]*);/.exec(api('kalender/domain/verzenddag'))?.[1] ?? '').matchAll(
+        /'([^']+)'/g,
+      ),
+      ...domein('besluit').matchAll(/fout: Verzenddagfout \| '([^']+)'/g),
     ].map((m) => m[1] ?? '');
 
     expect(fouten).toHaveLength(4);

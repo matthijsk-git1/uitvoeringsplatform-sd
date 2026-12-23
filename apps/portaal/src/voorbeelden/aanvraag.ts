@@ -29,7 +29,7 @@ export const aanvraagGedaan: EigenAanvraag = {
       uitleg:
         'De gemeente beslist uiterlijk op 1 december 2026: twee weken na de aanvraag van 17 november 2026 (Wmo 2015, art. 2.3.5 lid 2).',
     },
-    besluitBekendgemaaktOp: null,
+    besluit: null,
   },
   voorzieningen,
   instemmingPortaal: true,
@@ -38,7 +38,20 @@ export const aanvraagGedaan: EigenAanvraag = {
 /** Het besluit is bekendgemaakt; de beschikking staat bij de berichten (R-030). */
 export const aanvraagMetBesluit: EigenAanvraag = {
   ...aanvraagGedaan,
-  aanvraag: aanvraagGedaan.aanvraag && { ...aanvraagGedaan.aanvraag, besluitBekendgemaaktOp: '2026-11-24' },
+  aanvraag: aanvraagGedaan.aanvraag && {
+    ...aanvraagGedaan.aanvraag,
+    besluit: { dagtekening: '2026-11-24', bekendgemaaktOp: '2026-11-24', kanaal: 'portaal' },
+  },
+};
+
+/** Zonder instemming met het portaal: het besluit ging per post, een dag na het vaststellen (R-030). */
+export const aanvraagMetBesluitPerPost: EigenAanvraag = {
+  ...aanvraagGedaan,
+  aanvraag: aanvraagGedaan.aanvraag && {
+    ...aanvraagGedaan.aanvraag,
+    besluit: { dagtekening: '2026-11-24', bekendgemaaktOp: '2026-11-25', kanaal: 'post' },
+  },
+  instemmingPortaal: false,
 };
 
 /** De aanvraag bij een oude zaak: de uiterste beslisdatum is niet te bepalen (#505). */

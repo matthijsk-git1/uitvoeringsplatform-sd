@@ -125,7 +125,10 @@ beforeAll(async () => {
   expect(gemeld.status).toBe(201);
   melding = ((await gemeld.json()) as { id: string }).id;
   await wijsToe('fatima');
-  expect((await vraag('PUT', `/meldingen/${melding}/verslag`, 'fatima', verslag('woont alleen'))).status).toBe(200);
+  expect(
+    (await vraag('PUT', `/meldingen/${melding}/verslag`, 'fatima', { ...verslag('woont alleen'), conceptversie: null }))
+      .status,
+  ).toBe(200);
   const verstrekt = await vraag('POST', `/meldingen/${melding}/verslag/verstrekken`, 'fatima', {
     bijgewerkt: await gezien(),
   });
@@ -235,7 +238,10 @@ describe('verwerken (R-017, GC-059)', () => {
     const cv = correctieIds[0] ?? '';
     const zag = await teVerwerken('woont samen');
     // Een ander tabblad slaat het concept op; de inhoud blijft die van versie 1.
-    expect((await vraag('PUT', `/meldingen/${melding}/verslag`, 'fatima', verslag('woont alleen'))).status).toBe(200);
+    expect(
+      (await vraag('PUT', `/meldingen/${melding}/verslag`, 'fatima', { ...verslag('woont alleen'), conceptversie: 1 }))
+        .status,
+    ).toBe(200);
     const versies = async () =>
       (await databases.voor(vlietdorp).selectFrom('verslagversie').select('versie').execute()).length;
     const voor = await versies();
@@ -561,7 +567,14 @@ describe('een verzoek via een andere melding (S3 in het dreigingsmodel, ADR-0020
     expect(gemeld.status).toBe(201);
     andere = ((await gemeld.json()) as { id: string }).id;
     await wijsToe('fatima', andere);
-    expect((await vraag('PUT', `/meldingen/${andere}/verslag`, 'fatima', verslag('woont alleen'))).status).toBe(200);
+    expect(
+      (
+        await vraag('PUT', `/meldingen/${andere}/verslag`, 'fatima', {
+          ...verslag('woont alleen'),
+          conceptversie: null,
+        })
+      ).status,
+    ).toBe(200);
     expect(
       (await vraag('POST', `/meldingen/${andere}/verslag/verstrekken`, 'fatima', { bijgewerkt: await gezien(andere) }))
         .status,

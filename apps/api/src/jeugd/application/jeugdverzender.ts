@@ -26,7 +26,7 @@ import { LEVEREN } from './toewijzingsberichten.js';
 // - vlak voor elke poging een verse toets van het gezag (R-039, V-J17). Het bericht noemt de ouder als gezagsdrager; klopt dat niet meer,
 //   of zwijgt de bron, dan blijft het bericht klaarstaan en krijgt de consulent een taak die zegt waarom;
 // - [P] de leeftijd telt op de dag van het besluit: een kind dat daarna twaalf wordt, krijgt de hulp waarover al is besloten;
-// - een taak noemt een nieuwe reden, en alleen dan komt er een bij.
+// - een taak noemt een nieuwe reden, en alleen dan komt er een bij. De auditregel komt er bij elke toets.
 
 export const JEUGDBERICHT_NAAR_AANBIEDER = 'jeugduitgaandbericht';
 
@@ -106,16 +106,17 @@ export class Jeugdverzender extends Verzendproces<Jeugdverzendopslag> {
           });
           if (uitkomst === 'bevoegd') return true;
           const reden = uitkomst === 'bron niet bereikbaar' ? uitkomst : 'gezagsdrager veranderd';
-          if (await meldTaak(opslag, id, reden, tijdstip)) {
-            await opslag.schrijfAudit({
-              actor: KETENVERZENDER.id,
-              actortype: 'systeem',
-              handeling: 'verstrekken aan aanbieder tegengehouden',
-              objecttype: JEUGDBERICHT_NAAR_AANBIEDER,
-              objectId: id,
-              doel: LEVEREN,
-            });
-          }
+          await meldTaak(opslag, id, reden, tijdstip);
+          // Ook zonder nieuwe taak: elke toets vraagt de bron iets over het gezin (ADR-0043, LES-0024). Mag het bericht weg, dan volgt er
+          // altijd een poging, en die heeft haar eigen auditregel.
+          await opslag.schrijfAudit({
+            actor: KETENVERZENDER.id,
+            actortype: 'systeem',
+            handeling: 'verstrekken aan aanbieder tegengehouden',
+            objecttype: JEUGDBERICHT_NAAR_AANBIEDER,
+            objectId: id,
+            doel: LEVEREN,
+          });
           return false;
         },
       },

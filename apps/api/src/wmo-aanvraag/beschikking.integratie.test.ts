@@ -376,9 +376,9 @@ describe('Vlietdorp: voorbereiden, aanbieden en toetsen (toets altijd)', () => {
       return werk[0]?.id;
     }
     await voorbereiden().opslaan(FATIMA, melding, CONCEPT);
-    await voorbereiden().aanbieden(FATIMA, melding, { versie: 1 });
+    await voorbereiden().aanbieden(FATIMA, melding, { versie: 1, verslagversie: 1 });
     await controle(false);
-    await besluiten().stuurTerug(TARA, aanvraag, { versie: 1, reden: 'Synthetische reden' });
+    await besluiten().stuurTerug(TARA, aanvraag, { versie: 1, verslagversie: 1, reden: 'Synthetische reden' });
     const eerste = await controle(true);
     await expect(detail.inzien(IRIS, melding)).rejects.toBeInstanceOf(MeldingNietGevonden);
     await expect(detail.inzien(TARA, melding)).rejects.toBeInstanceOf(MeldingNietGevonden);
@@ -389,9 +389,9 @@ describe('Vlietdorp: voorbereiden, aanbieden en toetsen (toets altijd)', () => {
     expect((await lijst.voor(FATIMA)).meldingen.some((m) => m.id === melding)).toBe(false);
     await expect(detail.inzien(FATIMA, melding)).rejects.toBeInstanceOf(MeldingNietGevonden);
     expect(await controle(true, ander)).toBe(eerste);
-    await voorbereiden().aanbieden(ander, melding, { versie: 2 });
+    await voorbereiden().aanbieden(ander, melding, { versie: 2, verslagversie: 1 });
     await controle(false, ander);
-    await besluiten().stuurTerug(TARA, aanvraag, { versie: 2, reden: 'Synthetische reden' });
+    await besluiten().stuurTerug(TARA, aanvraag, { versie: 2, verslagversie: 1, reden: 'Synthetische reden' });
     expect(await controle(true, ander)).not.toBe(eerste);
   });
 

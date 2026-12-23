@@ -6,6 +6,8 @@ import { aangevraagd } from './voorbeelden/aangevraagd';
 import {
   aanvraagGedaan,
   aanvraagMetBesluit,
+  aanvraagIngetrokken,
+  aanvraagIngetrokkenPerPost,
   aanvraagMetBesluitPerPost,
   nogGeenAanvraag,
   nogGeenAanvraagZonderInstemming,
@@ -154,6 +156,14 @@ describe('een aanvraag doen (R-025)', () => {
     expect(screen.queryByRole('button', { name: 'Aanvraag bevestigen' })).toBeNull();
   });
 
+  it('de aanvraag is ingetrokken: geen beslisdatum en geen formulier, wel hoe het verder kan (R-048)', async () => {
+    opAanvragen(aanvraagIngetrokken);
+
+    expect(await screen.findByText(/^Deze aanvraag is ingetrokken\. .+ een nieuwe melding doen\.$/)).toBeTruthy();
+    expect(screen.queryByText(/De gemeente beslist uiterlijk/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Aanvraag bevestigen' })).toBeNull();
+  });
+
   it('intussen al aangevraagd (409): het scherm laat zien wat er ligt', async () => {
     let gedaan = false;
     bff.routes[`POST ${AANVRAAG}`] = () => {
@@ -238,6 +248,24 @@ describe('het blok Aanvraag bij "mijn zaak" (R-025, R-030)', () => {
     expect(await screen.findByText(/^De gemeente heeft op 24 november 2026 een besluit genomen/)).toBeTruthy();
     expect(screen.getByText(/op 25 november 2026 per post naar u verstuurd\./)).toBeTruthy();
     expect(screen.queryByRole('link', { name: 'Lees het besluit bij uw berichten' })).toBeNull();
+  });
+
+  it('ingetrokken (R-048): de dag, dat er geen besluit komt, en waar de bevestiging staat; geen beslisdatum', async () => {
+    opDeZaak({ ...zaak, status: 'afgerond' }, aanvraagIngetrokken);
+
+    expect(
+      await screen.findByText(/^U heeft deze aanvraag op 20 november 2026 ingetrokken\. U krijgt er/),
+    ).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Lees de bevestiging bij uw berichten' })).toBeTruthy();
+    expect(screen.queryByText(/De gemeente beslist uiterlijk/)).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Aanvraag doen' })).toBeNull();
+  });
+
+  it('ingetrokken zonder instemming met het portaal: de bevestiging komt per brief', async () => {
+    opDeZaak({ ...zaak, status: 'afgerond' }, aanvraagIngetrokkenPerPost);
+
+    expect(await screen.findByText(/De gemeente stuurt u hierover een brief\.$/)).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Lees de bevestiging bij uw berichten' })).toBeNull();
   });
 
   it('de aanvraag kon niet worden opgehaald: een melding in het blok, de rest van de zaak blijft', async () => {

@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { App } from './App';
 import { gebruikNepBff } from './test/nep-bff';
 import {
+  aanvraagIngetrokken,
   beschikking,
   jeugdbesluit,
   jeugdontvangstbevestiging,
@@ -11,7 +12,12 @@ import {
   verslagVersie1Vervangen,
   verslagVersie2,
 } from './voorbeelden/bericht';
-import { berichtenMetAanvraag, berichtenMetBeschikking, berichtenVanTweeDomeinen } from './voorbeelden/berichten';
+import {
+  berichtenMetAanvraag,
+  berichtenMetBeschikking,
+  berichtenMetIntrekking,
+  berichtenVanTweeDomeinen,
+} from './voorbeelden/berichten';
 
 // De berichten (`/berichten`, `/berichten/:id`) en de keuze voor de kennisgeving per e-mail.
 
@@ -387,5 +393,43 @@ describe('berichten van Jeugd in dezelfde lijst (R-037 en R-043 van jeugd; ADR-0
       expect(screen.getByText(tekst)).toBeTruthy();
     }
     expect(screen.queryByRole('link', { name: 'Bekijk uw melding' })).toBeNull();
+  });
+});
+
+describe('de bevestiging dat de aanvraag is ingetrokken (R-048, GC-203)', () => {
+  beforeEach(() => bff.ingelogd());
+
+  it('in de lijst, met de dag', async () => {
+    window.history.replaceState({}, '', '/berichten');
+    bff.routes['GET /api/portaal/berichten'] = () => ({ status: 200, lichaam: berichtenMetIntrekking });
+    bff.routes['GET /api/portaal/kennisgeving'] = () => ({
+      status: 200,
+      lichaam: { adres: null, wilKennisgeving: true, opnieuwInstellen: false },
+    });
+    render(<App />);
+
+    const link = await screen.findByRole('link', {
+      name: 'Bevestiging: uw aanvraag is ingetrokken van 23 november 2026',
+    });
+    expect(link.getAttribute('href')).toBe(`/berichten/${aanvraagIngetrokken.id}`);
+  });
+
+  it('het bericht: wat, wanneer en hoe, dat er geen besluit komt, en wat te doen als het niet klopt', async () => {
+    window.history.replaceState({}, '', `/berichten/${aanvraagIngetrokken.id}`);
+    bff.routes[`GET /api/portaal/berichten/${aanvraagIngetrokken.id}`] = () => ({
+      status: 200,
+      lichaam: aanvraagIngetrokken,
+    });
+    render(<App />);
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Uw aanvraag is ingetrokken' })).toBeTruthy();
+    const waarde = (naam: string) => screen.getByText(naam).nextElementSibling?.textContent;
+    expect(waarde('Aangevraagd')).toBe('hulp bij het huishouden');
+    expect(waarde('Aanvraagdatum')).toBe('17 november 2026');
+    expect(waarde('Ingetrokken op')).toBe('20 november 2026');
+    expect(waarde('Hoe u dat liet weten')).toBe('Per telefoon');
+    expect(screen.getByText(aanvraagIngetrokken.inhoud.gevolg)).toBeTruthy();
+    expect(screen.getByText(aanvraagIngetrokken.inhoud.daarna)).toBeTruthy();
+    expect(screen.queryByText(/bezwaar/i)).toBeNull();
   });
 });

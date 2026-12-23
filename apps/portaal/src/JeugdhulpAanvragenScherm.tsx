@@ -141,7 +141,7 @@ export function JeugdhulpAanvragenScherm() {
           </Veld>
           <Veld
             id="instemming"
-            uitleg="De gemeente mag u alleen via dit portaal berichten sturen als u dat zelf aangeeft, zoals het besluit op deze aanvraag (Awb, art. 2:8). Zonder uw instemming kan de gemeente het besluit nog niet aan u bekendmaken: per post kan in deze proef nog niet. Uw keuze geldt alleen voor deze aanvraag."
+            uitleg="De gemeente mag u alleen via dit portaal berichten sturen als u dat zelf aangeeft, zoals het besluit op deze aanvraag (Awb, art. 2:8). Zonder uw instemming krijgt u het besluit per post. Uw keuze geldt alleen voor deze aanvraag."
           >
             {/* Het keuzevakje binnen zijn eigen label; geen ID nodig. */}
             {({ 'aria-describedby': beschrijving }) => (

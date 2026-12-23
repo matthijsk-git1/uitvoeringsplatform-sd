@@ -252,3 +252,11 @@ export const jeugdzaakLaatAntwoord = gesloten(
     ],
   }),
 );
+
+/** Vastgesteld voor een ouder die niet instemde met het portaal: de consulent moet het besluit nog versturen. */
+export const jeugdzaakBesluitTeVersturen: Jeugdzaak = {
+  ...jeugdzaakMetWoonplaats,
+  besluit: 'vastgesteld, nog te versturen',
+  taken: ['besluit versturen'],
+  instemmingPortaal: false,
+};

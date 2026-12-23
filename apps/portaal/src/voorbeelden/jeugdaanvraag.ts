@@ -27,5 +27,12 @@ export const jeugdaanvraag: Jeugdaanvraag = {
 /** Het besluit is bekendgemaakt (R-043): de dag, en het bericht waar het in staat. */
 export const jeugdaanvraagMetBesluit: Jeugdaanvraag = {
   ...jeugdaanvraag,
-  besluit: { dagtekening: '2026-12-14', bericht: 'JB-2' },
+  besluit: { dagtekening: '2026-12-14', bericht: 'JB-2', verzondenOp: null },
+};
+
+/** Zonder instemming met berichten via het portaal: het besluit ging per post. */
+export const jeugdaanvraagBesluitPerPost: Jeugdaanvraag = {
+  ...jeugdaanvraag,
+  instemmingPortaal: false,
+  besluit: { dagtekening: '2026-12-14', bericht: null, verzondenOp: '2026-12-15' },
 };

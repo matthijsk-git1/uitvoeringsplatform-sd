@@ -23,6 +23,16 @@ const VELDFOUTEN: Readonly<Record<string, Veldfout>> = {
     veld: 'dag',
     tekst: 'De dag ligt voor de aanvraag. Contact van daarvoor ging niet over deze aanvraag.',
   },
+  'verzenddag is geen datum': { veld: 'dag', tekst: 'Vul de dag in waarop de brief op de post ging.' },
+  'verzenddag in de toekomst': {
+    veld: 'dag',
+    tekst: 'De dag ligt in de toekomst. Leg de verzending pas vast als de brief op de post is.',
+  },
+  'verzenddag voor het vaststellen': { veld: 'dag', tekst: 'Op die dag was het besluit nog niet vastgesteld.' },
+  'brief nog niet geopend': {
+    veld: 'dag',
+    tekst: 'Op die dag was de brief nog niet geopend. Open de brief eerst, en druk hem dan af.',
+  },
   'manier ontbreekt': { veld: 'manier', tekst: 'Kies hoe het contact was.' },
   'onbekende manier': { veld: 'manier', tekst: 'Kies een manier uit de lijst.' },
   'grond ontbreekt': { veld: 'grond', tekst: 'Kies waarop dat rust.' },
@@ -53,8 +63,6 @@ const NIET_VASTSTELLEN: Readonly<Record<string, string>> = {
   'bezwaar van de andere ouder': 'De andere ouder met gezag heeft bezwaar.',
   'woonplaats niet vastgelegd': 'Er is nog niet vastgelegd in welke gemeente het kind zijn woonplaats heeft.',
   'woonplaats in een andere gemeente': 'Het kind heeft zijn woonplaats in een andere gemeente.',
-  'bekendmaken per post is nog niet mogelijk':
-    'De ouder stemde niet in met berichten via het portaal, en bekendmaken per post is nog niet mogelijk.',
 };
 
 export const waaromNietVaststellen = (reden: string): string =>
@@ -90,6 +98,8 @@ const STAND_PAST_NIET: Readonly<Record<string, string>> = {
   'concept veranderd':
     'Het concept is intussen veranderd. Kopieer wat je hier schreef en vernieuw de pagina om de laatste versie te zien.',
   'al aangeboden': 'Deze versie was al aangeboden.',
+  'al vastgesteld': 'Het besluit is al vastgesteld. Het moet nog per post worden verstuurd.',
+  'nog niet vastgesteld': 'Het besluit is nog niet vastgesteld.',
   'al bekendgemaakt': 'Het besluit is al vastgesteld en bekendgemaakt.',
   'taak staat niet open': 'De taak was al afgehandeld of is niet meer nodig.',
   'bericht nog niet verzonden': 'Er staat al een bericht klaar. Het systeem verstuurt het zelf.',

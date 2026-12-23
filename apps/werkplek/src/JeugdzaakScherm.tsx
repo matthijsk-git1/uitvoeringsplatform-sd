@@ -7,7 +7,7 @@ import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
 import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { useCallback, useEffect, useState } from 'react';
-import { haalJeugdzaak, type Jeugdzaak, pakJeugdaanvraagOp } from './bff/jeugd';
+import { haalJeugdzaak, isVastgesteld, type Jeugdzaak, pakJeugdaanvraagOp } from './bff/jeugd';
 import { useFocusNa } from './focus-na';
 import { JeugdDossier } from './JeugdDossier';
 import { JeugdGezag, JeugdToegang } from './JeugdGezag';
@@ -169,13 +169,13 @@ export function JeugdzaakScherm({ id }: { id: string }) {
 
 /** Wat het vaststellen straks tegenhoudt, zodat de consulent het niet pas op het eind hoort (R-039 en R-043 van jeugd). */
 function StaatHetBesluitStraksInDeWeg({ zaak }: { zaak: Jeugdzaak }) {
-  if (zaak.besluit === 'bekendgemaakt') return null;
+  if (isVastgesteld(zaak.besluit)) return null;
   return (
     <>
       {!zaak.instemmingPortaal && (
         <p className="uitvoeringsplatform-uitleg">
-          De ouder stemde niet in met berichten via het portaal. Het besluit kan daarom nog niet worden bekendgemaakt:
-          per post kan nog niet.
+          De ouder stemde niet in met berichten via het portaal. Het besluit gaat daarom per post: na het vaststellen
+          druk je de brief af en leg je vast wanneer hij is verstuurd.
         </p>
       )}
       {zaak.kind.wordtTwaalfOp !== null && (

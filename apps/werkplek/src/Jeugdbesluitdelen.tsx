@@ -35,13 +35,25 @@ export function VasteDelen({ vast }: { vast: VasteTekst }) {
 }
 
 /** Het besluit zoals de ouder het kreeg. */
-export function BekendgemaaktJeugdbesluit({ besluit }: { besluit: BekendgemaaktBesluit }) {
+export function BekendgemaaktJeugdbesluit({
+  besluit,
+  verzondenOp,
+}: {
+  besluit: BekendgemaaktBesluit;
+  verzondenOp: string | null;
+}) {
   return (
     <Kaart titel="Het besluit">
       <Paragraph>{besluit.besluit}</Paragraph>
       <dl className="uitvoeringsplatform-gegevens">
         <dt>Dagtekening</dt>
         <dd>{datum(besluit.dagtekening)}</dd>
+        {verzondenOp !== null && (
+          <>
+            <dt>Per post verstuurd op</dt>
+            <dd>{datum(verzondenOp)}</dd>
+          </>
+        )}
         <dt>Bezwaar kan tot en met</dt>
         <dd>{datum(besluit.bezwaarTot)}</dd>
         <dt>Aanbieder</dt>

@@ -44,6 +44,7 @@ export const terVaststelling: JeugdbesluitTerVaststelling = {
   gezag,
   andereOuder,
   woonplaats: jeugdzaakMetWoonplaats.woonplaats,
+  kanaal: 'portaal',
   houdtTegen: null,
 };
 
@@ -59,3 +60,6 @@ export const terVaststellingZonderBericht: JeugdbesluitTerVaststelling = {
   ...terVaststelling,
   concept: { ...terVaststelling.concept, redenNietViaBerichtenverkeer: 'Het adres moet geheim blijven. (synthetisch)' },
 };
+
+/** De ouder stemde niet in met berichten via het portaal. */
+export const terVaststellingPerPost: JeugdbesluitTerVaststelling = { ...terVaststelling, kanaal: 'post' };

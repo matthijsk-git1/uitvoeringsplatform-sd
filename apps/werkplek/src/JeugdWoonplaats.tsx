@@ -51,7 +51,13 @@ export function JeugdWoonplaats({ zaak, onAfloop }: Handelprops) {
   const KNOP = 'woonplaats-vastleggen';
   return (
     <Kaart variant="overzicht" titel="Woonplaats van het kind">
-      <Woonplaatsgegevens woonplaats={zaak.woonplaats} />
+      {zaak.intrekking === null ? (
+        <Woonplaatsgegevens woonplaats={zaak.woonplaats} />
+      ) : (
+        // Er komt geen besluit meer dat de woonplaats kan tegenhouden (R-049).
+        <Woonplaatsgegevens woonplaats={{ ...zaak.woonplaats, houdtTegen: null }} />
+      )}
+      {zaak.intrekking !== null && zaak.woonplaats.vastgelegd === null && <Paragraph>Niet vastgelegd.</Paragraph>}
       {zaak.stand === 'in behandeling' && !isVastgesteld(zaak.besluit) && !open && (
         <Button id={KNOP} purpose="secondary" onClick={() => zetOpen(true)}>
           {zaak.woonplaats.vastgelegd === null ? 'Woonplaats vastleggen' : 'Woonplaats opnieuw vastleggen'}

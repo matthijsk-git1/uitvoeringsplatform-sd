@@ -345,6 +345,8 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - Heeft de ouder volgens de bron geen gezag meer, dan toetst de verzender opnieuw na een uur in plaats van na vijf minuten; zweeg de
     bron, dan na vijf minuten. Klopt het gezag weer, dan gaat het bericht vanzelf weg en vervalt de taak.
   - Dezelfde reden geeft geen tweede taak, ook niet als de consulent de eerste al afsloot.
+  - Elke toets die het bericht tegenhoudt, geeft wel een eigen auditregel `verstrekken aan aanbieder tegengehouden` (ADR-0043,
+    akkoord 2026-12-23).
 - Concept-cases: V-J14, V-J16, V-J17.
 - Code: `apps/api/src/jeugd/domain/aanbiedertoewijzing.ts` (het bericht, de redenen en de standen), `application/toewijzingsberichten.ts`
   (de proef bij het aanbieden, de toewijzing bij het bekendmaken), `application/jeugdverzender.ts` (de toets vlak voor het verzenden),

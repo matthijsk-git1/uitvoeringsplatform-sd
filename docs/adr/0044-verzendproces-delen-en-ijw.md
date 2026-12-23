@@ -94,7 +94,8 @@ opslag, het formaat, de toets vlak voor het verzenden, en wat er gebeurt bij afk
   nodig de toets vlak voor het verzenden. Voor de Wmo is dat `apps/api/src/wmo-aanvraag/application/ketenverzender.ts`, van 321 naar
   ongeveer 60 regels. De Wmo levert geen toets: haar berichten mogen altijd weg.
 - [F] Mag een bericht van zijn domein niet weg, dan telt de ronde het als `tegengehouden`: geen aanbieding, geen poging en geen
-  verstrekking in de audit. Het domein maakt zelf de taak met de reden.
+  verstrekking in de audit. Het domein maakt zelf de taak met de reden. Vroeg de toets iets over personen, dan schrijft het domein
+  daar elke keer een auditregel van, ook zonder nieuwe taak (ADR-0043, 2026-12-23).
 - [F] In de bestaande tests van de Wmo veranderden alleen de paden van imports, geen verwachting. Dat was de voorwaarde voor 1A.
 - [F] Een ronde loopt de domeinen na elkaar af (`application/langs-domeinen.ts`). Faalt er een, dan gaan de berichten van het andere
   toch weg en faalt de ronde daarna alsnog. Getoetst met twee verzonnen domeinen; de kennisgever doet het net zo.

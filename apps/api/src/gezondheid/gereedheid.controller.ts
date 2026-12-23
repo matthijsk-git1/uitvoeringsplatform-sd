@@ -1,33 +1,29 @@
 import { Controller, Get, Inject, ServiceUnavailableException } from '@nestjs/common';
 import { Publiek } from '../authenticatie/decorators.js';
-import type { GemeenteId } from '../gemeente/gemeente.js';
-import { GemeenteDatabases } from '../gemeente/gemeente-databases.js';
-import { log } from '../log/log.js';
+import { Beschikbaarheid } from '../gemeente/beschikbaarheid.js';
+import { GEEN_GEMEENTE, log } from '../log/log.js';
 
 /**
- * Readiness-check (besluit 3 van plan-vervolg-in-sporen.md; ADR-0014, aanvulling 2026-12-05). Bewust publiek: geen
- * token en geen gemeente, en het antwoord zegt alleen gereed of niet. Welke gemeente niet antwoordt, staat alleen in
- * de log, en alleen als het verandert, zodat een probe elke paar seconden de log niet vult. `GET /health` blijft de
- * liveness-check zonder databasecontact.
+ * Readiness-check (ADR-0014, aanvullingen 2026-12-05 en 2026-12-23). Bewust publiek: geen token en geen gemeente, en het antwoord
+ * zegt alleen gereed of niet. Gereed zolang minstens één gemeente te bedienen is: elke pod deelt dezelfde databases, dus een pod
+ * uit dienst nemen helpt de gemeente met de storing niet en sluit alle andere af (AUD-007). Ook een gedeeltelijke storing staat
+ * daarom niet in het antwoord, alleen in de log (`Beschikbaarheid`). `GET /health` blijft de liveness-check zonder databasecontact.
  */
 @Controller('gereed')
 export class GereedheidController {
-  #nietBereikbaar = new Set<GemeenteId>();
+  #centraal = false;
 
-  constructor(@Inject(GemeenteDatabases) private readonly databases: GemeenteDatabases) {}
+  constructor(@Inject(Beschikbaarheid) private readonly beschikbaarheid: Beschikbaarheid) {}
 
   @Get()
   @Publiek()
   async gereed(): Promise<{ status: 'gereed' }> {
-    const nu = new Set(await this.databases.nietBereikbaar());
-    for (const gemeente of nu) {
-      if (!this.#nietBereikbaar.has(gemeente)) log.waarschuwing(gemeente, 'gereedheid: de database antwoordt niet');
-    }
-    for (const gemeente of this.#nietBereikbaar) {
-      if (!nu.has(gemeente)) log.info(gemeente, 'gereedheid: de database antwoordt weer');
-    }
-    this.#nietBereikbaar = nu;
-    if (nu.size > 0) throw new ServiceUnavailableException({ status: 'niet gereed' });
+    const standen = [...(await this.beschikbaarheid.standen()).values()];
+    const centraal = !standen.includes('beschikbaar');
+    if (centraal && !this.#centraal) log.fout(GEEN_GEMEENTE, 'gereedheid: geen enkele gemeente is te bedienen');
+    if (!centraal && this.#centraal) log.info(GEEN_GEMEENTE, 'gereedheid: er is weer een gemeente te bedienen');
+    this.#centraal = centraal;
+    if (centraal) throw new ServiceUnavailableException({ status: 'niet gereed' });
     return { status: 'gereed' };
   }
 }

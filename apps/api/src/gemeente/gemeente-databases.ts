@@ -1,4 +1,4 @@
-import { Kysely, PostgresDialect, sql } from 'kysely';
+import { Kysely, PostgresDialect } from 'kysely';
 import pg from 'pg';
 import type { Schema } from '../database/schema.js';
 import { log, type Log, type LogGemeente } from '../log/log.js';
@@ -17,6 +17,21 @@ export type MaakDatabase = (verbinding: Verbinding, gemeente: GemeenteId) => Kys
 
 // DATE (OID 1082) als tekst JJJJ-MM-DD laten, zodat geen tijdzone een datum verschuift.
 pg.types.setTypeParser(pg.types.builtins.DATE, (waarde) => waarde);
+
+/**
+ * Hoe lang een verzoek op een verbinding wacht, ook als alle vijf in gebruik zijn (AUD-007). Langer dan `lock_timeout` (5 seconden),
+ * want dan komt een verbinding vanzelf vrij. Samen met de controle van het schema (`Beschikbaarheid`, 2 seconden) korter dan de
+ * 10 seconden die de BFF op de API wacht.
+ */
+const WACHT_OP_VERBINDING_MS = 7000;
+
+/** Er is geen verbinding met de database van de gemeente te krijgen. De API antwoordt dan 503 (ADR-0014, aanvulling 2026-12-23). */
+export class DatabaseOnbereikbaar extends Error {
+  constructor(oorzaak: unknown) {
+    super('Geen verbinding met de database van de gemeente', { cause: oorzaak });
+    this.name = 'DatabaseOnbereikbaar';
+  }
+}
 
 /**
  * Een pool voor één gemeentedatabase. Valt een verbinding weg die in de pool op werk wacht, dan geeft de pool een
@@ -45,6 +60,7 @@ export function maakPool(
     user: verbinding.gebruiker,
     password: verbinding.wachtwoord,
     max: 5,
+    connectionTimeoutMillis: WACHT_OP_VERBINDING_MS,
   });
   pool.on('error', (fout) =>
     logboek.fout(gemeente, `verbinding met ${verbinding.database} in de pool verbroken`, fout),
@@ -60,8 +76,24 @@ export function maakPool(
   return pool;
 }
 
-export const maakPostgresDatabase: MaakDatabase = (verbinding, gemeente) =>
-  new Kysely<Schema>({ dialect: new PostgresDialect({ pool: maakPool(verbinding, gemeente) }) });
+export const maakPostgresDatabase: MaakDatabase = (verbinding, gemeente) => {
+  const pool = maakPool(verbinding, gemeente);
+  return new Kysely<Schema>({
+    dialect: new PostgresDialect({
+      pool: {
+        connect: async () => {
+          try {
+            return await pool.connect();
+          } catch (fout) {
+            throw new DatabaseOnbereikbaar(fout);
+          }
+        },
+        end: () => pool.end(),
+        options: pool.options,
+      },
+    }),
+  });
+};
 
 /**
  * De enige weg naar een gemeentedatabase (ADR-0003, ADR-0012). Elke gemeente heeft een eigen
@@ -97,48 +129,9 @@ export class GemeenteDatabases {
     return database;
   }
 
-  /** Per gemeente de controle die nog loopt (`nietBereikbaar`). */
-  readonly #lopend = new Map<GemeenteId, Promise<boolean>>();
-
-  /**
-   * Gereedheid (besluit 3 van plan-vervolg-in-sporen.md; ADR-0014, aanvulling 2026-12-05): de gemeenten waarvan de
-   * database niet binnen `wachttijdMs` op `select 1` antwoordt. Leest geen gegevens; elke vraag gaat naar de eigen
-   * database van die gemeente, met de eigen rol. Geeft de gemeenten terug, nooit een verbinding.
-   *
-   * Per gemeente loopt hoogstens één controle tegelijk: hangt de database, dan wacht een volgende probe op dezelfde
-   * vraag en start hij geen nieuwe. Zo houden probes hoogstens één verbinding uit de pool van vijf vast, en blijft
-   * de rest voor de verzoeken.
-   */
-  async nietBereikbaar(
-    wachttijdMs = 2000,
-    antwoordt: (database: Kysely<Schema>) => Promise<unknown> = (database) => sql`select 1`.execute(database),
-  ): Promise<GemeenteId[]> {
-    const uitkomsten = await Promise.all(
-      [...this.#databases].map(async ([gemeente, database]) => {
-        let op = this.#lopend.get(gemeente);
-        if (op === undefined) {
-          op = antwoordt(database).then(
-            () => true,
-            () => false,
-          );
-          const deze = op;
-          this.#lopend.set(gemeente, deze);
-          void deze.finally(() => {
-            if (this.#lopend.get(gemeente) === deze) this.#lopend.delete(gemeente);
-          });
-        }
-        let wekker: ReturnType<typeof setTimeout> | undefined;
-        const telaat = new Promise<false>((klaar) => {
-          wekker = setTimeout(() => klaar(false), wachttijdMs);
-        });
-        try {
-          return { gemeente, bereikbaar: await Promise.race([op, telaat]) };
-        } finally {
-          clearTimeout(wekker);
-        }
-      }),
-    );
-    return uitkomsten.filter((u) => !u.bereikbaar).map((u) => u.gemeente);
+  /** De namen van de gemeenten, op volgorde van de configuratie. Geen verbindingen. */
+  get gemeenten(): readonly GemeenteId[] {
+    return [...this.#databases.keys()];
   }
 
   /** Wordt door NestJS aangeroepen bij het afsluiten; sluit alle pools. */

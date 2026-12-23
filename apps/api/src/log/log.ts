@@ -32,14 +32,19 @@ export function gemeenteVanDatabase(database: string | undefined): LogGemeente {
 // Een naam of code ziet eruit als een woord (`SmtpFout`, `EENVELOPE`, `57P01`). Anders laten we hem weg.
 const WOORD = /^[\w.-]{1,64}$/;
 
-/** De naam van de fout en een eventuele code, zoals `SmtpFout (EENVELOPE)`. Bij een niet-Error de soort. */
+const codeVan = (fout: unknown): string | undefined =>
+  typeof fout === 'object' && fout !== null && 'code' in fout && WOORD.test(String(fout.code))
+    ? String(fout.code)
+    : undefined;
+
+/**
+ * De naam van de fout en een eventuele code, zoals `SmtpFout (EENVELOPE)`. Heeft een fout zelf geen code, dan die van de oorzaak
+ * (`DatabaseOnbereikbaar (ECONNREFUSED)`). Bij een niet-Error de soort.
+ */
 export function soortVan(fout: unknown): string {
   const naam = fout instanceof Error ? (WOORD.test(fout.name) ? fout.name : 'Error') : typeof fout;
-  const code =
-    typeof fout === 'object' && fout !== null && 'code' in fout && WOORD.test(String(fout.code))
-      ? ` (${String(fout.code)})`
-      : '';
-  return `${naam}${code}`;
+  const code = codeVan(fout) ?? (fout instanceof Error ? codeVan(fout.cause) : undefined);
+  return code === undefined ? naam : `${naam} (${code})`;
 }
 
 /** De regel: de gemeente, de tekst en bij een fout de soort ervan. */

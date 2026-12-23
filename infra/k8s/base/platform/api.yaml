@@ -56,8 +56,9 @@ spec:
           ports:
             - name: http
               containerPort: 3000
-          # Gereed pas als de database van elke gemeente antwoordt (GET /gereed, ADR-0014, aanvulling 2026-12-05);
-          # levend zolang het proces antwoordt (GET /health, zonder databasecontact).
+          # Gereed zolang minstens één gemeente te bedienen is (GET /gereed, ADR-0014, aanvulling 2026-12-23): elke pod deelt
+          # dezelfde databases, dus uit dienst gaan helpt de gemeente met een storing niet en sluit de andere af. Levend
+          # zolang het proces antwoordt (GET /health, zonder databasecontact).
           readinessProbe:
             httpGet:
               path: /gereed

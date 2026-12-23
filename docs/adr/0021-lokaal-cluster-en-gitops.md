@@ -743,3 +743,19 @@ Keuze van Matthijs op het voorstel, 2026-12-21: eerst korter maken, niet de limi
   draaien. Het opzetten kost twee keer tijd, en er is een check meer om op te wachten.
 - Omkeerbaarheid: hoog. `OMGEVING_DEEL` uit de job `omgeving` weg en de job `omgeving-browser`, de output en de
   regels in `wijzigingen.sh` weg: dan draait `omgeving` weer alles.
+
+## Aanvulling (2026-12-23, de herstelproef vraagt het schema welke tabellen er zijn)
+
+- [F] Platformaudit, AUD-040: geen herstelproef zette een rij in een van de 24 tabellen van Jeugd, en niets merkte dat op
+  (LES-0010). Het besluit over back-up en herstel verandert niet; deze aanvulling gaat alleen over het bewijs.
+- [F] `scripts/ci/test-herstel-zaken.sh` draait in `pnpm controle`, op een wegwerpgemeente in een eigen wegwerp-postgres. Eén
+  Wmo-zaak en één Jeugdzaak hebben samen een rij in elke tabel; na back-up, verlies en herstel is per tabel de inhoud gelijk.
+  De uitvoer noemt welke tabellen de proef raakt en welke zijn uitgezonderd, met de reden.
+- [F] De proef leest de tabellen uit het schema. Een nieuwe tabel zonder rij, een uitzondering zonder reden en een uitzondering
+  die niet meer klopt, laten hem falen; het script toetst dat zelf met een tabel die alleen in de wegwerpgemeente bestaat.
+- [F] `oefen-herstel.sh` zet dezelfde Jeugdzaak neer (`scripts/cluster/herstelzaken.sh`), bootst het verlies ook na voor
+  `jeugdaanvraag`, en haalt daarna alleen de eigen zaak weg.
+- Buiten deze proef: de volledige zaak in een back-up van vóór een migratie (`test-herstel-schema.sh` toetst dat met een
+  kleiner merkteken), en het volledige verlies van de database (AUD-038).
+- De ruil: wie een tabel toevoegt, vult ook de proefzaak aan. Dat is de bedoeling.
+- Omkeerbaarheid: hoog; de stap uit `scripts/ci/alles.sh` en de Jeugdzaak uit de oefening weg.

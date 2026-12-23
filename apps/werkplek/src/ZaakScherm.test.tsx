@@ -612,3 +612,22 @@ it('toont de bron en de aanleiding zonder extra zaakonderdelen te raadplegen', a
     '/api/ik',
   ]);
 });
+
+it('AUD-020: toont de taak zonder de reden of besluitmomenten op te vragen', async () => {
+  bff.routes['GET /api/meldingen/M-1'] = ok({
+    ...meldingInBehandeling,
+    taken: [
+      {
+        id: 'terug-1',
+        soort: 'besluit teruggestuurd',
+        status: 'open',
+        eigenaar: consulentC15.id,
+        correctieverzoek: null,
+      },
+    ],
+  });
+  await open('M-1');
+  expect(await screen.findByText('Besluit teruggestuurd')).toBeDefined();
+  expect(screen.getByRole('link', { name: 'Bekijk besluit' }).getAttribute('href')).toBe('/meldingen/M-1/besluit');
+  expect(bff.verzoeken.some((v) => v.pad.includes('beschikking'))).toBe(false);
+});

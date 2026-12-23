@@ -79,6 +79,6 @@ Labels: [F] feit, [P] voorstel, [A] aanname, [Q] open vraag.
 
 ## Buiten dit model
 
-- Afwijzen, de zienswijze, een pgb, opschorten en intrekken: buiten stap 8.
+- Afwijzen, de zienswijze, een pgb en opschorten: buiten stap 8. Intrekken door de cliënt: BS-S6 (ADR-0045).
 - Het ketenbericht: `ketenbericht.md`.
 - Bewaren en vernietigen: stap 10.

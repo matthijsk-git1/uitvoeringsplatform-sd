@@ -66,8 +66,11 @@ export interface ToegangTotAanvraag {
 /** De verse toets van de aanvrager bij een handeling van de gemeente. */
 export interface GetoetsteAanvrager {
   readonly bevoegdheid: Bevoegdheid;
-  /** Legt de toets vast, in de transactie van de handeling. */
-  readonly legVast: (opslag: Pick<Jeugdopslag, 'voegVaststellingToe'>) => Promise<void>;
+  /** Legt de toets vast, in de transactie van de handeling. `uitkomst` als die onder de lock anders is dan de toets zei. */
+  readonly legVast: (
+    opslag: Pick<Jeugdopslag, 'voegVaststellingToe'>,
+    uitkomst?: Bevoegdheid['uitkomst'],
+  ) => Promise<void>;
 }
 
 export async function persoonMetBsn(opslag: Jeugdopslag, bsn: Bsn): Promise<string | undefined> {
@@ -168,10 +171,10 @@ export class KinderenToetsen {
     const getoetst = oordeelOver(bsn, kind, over, tijdstip);
     return {
       bevoegdheid: getoetst.bevoegdheid,
-      legVast: (opslag) =>
+      legVast: (opslag, uitkomst = getoetst.bevoegdheid.uitkomst) =>
         this.legVast(
           opslag,
-          getoetst,
+          { ...getoetst, bevoegdheid: { uitkomst } },
           { ouder: gevonden.aanvrager, jeugdige: gevonden.jeugdige },
           { aanvraag, handeling, tijdstip },
         ),
@@ -247,7 +250,9 @@ export class KinderenToetsen {
    */
   async legVast(
     opslag: Pick<Jeugdopslag, 'voegVaststellingToe'>,
-    getoetst: Pick<GetoetstKind, 'antwoord' | 'inOnderzoek' | 'bevoegdheid'>,
+    getoetst: Pick<GetoetstKind, 'antwoord' | 'inOnderzoek'> & {
+      readonly bevoegdheid: Pick<Bevoegdheid, 'uitkomst'>;
+    },
     wie: { readonly ouder: string | undefined; readonly jeugdige: string | undefined },
     bij: { readonly aanvraag: string | null; readonly handeling: GetoetsteHandeling; readonly tijdstip: string },
   ): Promise<void> {

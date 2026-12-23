@@ -83,7 +83,7 @@ beforeEach(async () => {
       const andereOuderNodig = antwoord === 'gezamenlijk ouderlijk gezag';
       return {
         bevoegdheid: { regel: 'R-039', uitkomst, andereOuderNodig },
-        legVast: (o) =>
+        legVast: (o, onderDeLock = uitkomst) =>
           o.voegVaststellingToe({
             id: `JV-${gevraagd}`,
             ouder: 'p-ouder',
@@ -93,7 +93,7 @@ beforeEach(async () => {
             bron: 'test',
             antwoord,
             inOnderzoek: false,
-            uitkomst,
+            uitkomst: onderDeLock,
             tijdstip,
           }),
       };
@@ -681,6 +681,10 @@ describe('een besluit per post', () => {
       await gezag.blokkeer(JASMIJN, 'JA-2', { reden: 'uitspraak nog niet in de bron' });
     };
     expect(await weigering(open())).toBe('aanvrager niet bevoegd');
+    // De bron zei "bevoegd", maar er was geen brief: dat telt niet als geopend.
+    expect(opslag.vaststellingen.at(-1)).toMatchObject({ handeling: 'brief openen', uitkomst: 'niet bevoegd' });
+    expect(await weigering(verstuurd('2027-03-16'))).toBe('brief nog niet geopend');
+    expect([opslag.verzendingen, naarAanbieder()]).toEqual([[], 0]);
   });
 
   it.each([

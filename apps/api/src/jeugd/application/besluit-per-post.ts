@@ -103,10 +103,12 @@ export class BesluitPerPost {
         if ('weigering' in ligt) return ligt;
         const paar = { ouder: aanvraag.aanvrager, jeugdige: aanvraag.jeugdige };
         await opslag.vergrendelBlokkade(paar);
-        await aanvrager.legVast(opslag);
-        // Een blokkade die er net bij kwam, gaat voor wat de bron zei (V-J6).
+        // Een blokkade die er net bij kwam, gaat voor wat de bron zei (V-J6). Ook in wat er wordt vastgelegd: alleen "bevoegd" telt
+        // straks als een geopende brief.
         const geblokkeerd = (await opslag.laatsteBlokkade(paar))?.blokkade;
-        const reden = redenVoorBevoegdheid(geblokkeerd ? 'niet bevoegd' : aanvrager.bevoegdheid.uitkomst);
+        const uitkomst = geblokkeerd ? 'niet bevoegd' : aanvrager.bevoegdheid.uitkomst;
+        await aanvrager.legVast(opslag, uitkomst);
+        const reden = redenVoorBevoegdheid(uitkomst);
         if (reden !== null) return { weigering: new JeugdinvoerGeweigerd(reden) };
         return { klaar: { aanvraag: id, aan: naamVan(await opslag.wieIs(paar.ouder)), ...ligt.besluit } };
       },

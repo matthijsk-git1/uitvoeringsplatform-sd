@@ -1034,6 +1034,10 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Besluit vaststellen (jeugd), De ouder stemde niet in met het portaal: vaststellen maakt het besluit nog niet bekend](werkplek/jeugd-vaststellen--per-post.png)
 
+#### De ouder stemde in, maar het kind is intussen twaalf: het besluit gaat toch per post
+
+![Besluit vaststellen (jeugd), De ouder stemde in, maar het kind is intussen twaalf: het besluit gaat toch per post](werkplek/jeugd-vaststellen--per-post-na-twaalf.png)
+
 #### Vastgesteld; de consulent verstuurt het besluit per post
 
 ![Besluit vaststellen (jeugd), Vastgesteld; de consulent verstuurt het besluit per post](werkplek/jeugd-vaststellen--vastgesteld-per-post.png)

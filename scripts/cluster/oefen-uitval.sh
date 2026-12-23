@@ -76,17 +76,18 @@ werkvoorraad() { # gemeente: "status seconden", via nginx, BFF en Service
   curl_als "$1" -o /dev/null -w '%{http_code} %{time_total}' "$WERKPLEK/api/werkvoorraad" || echo "geen 20"
 }
 wacht_tot() { # wat, hoogstens seconden, commando...: tot het commando slaagt
-  local wat=$1 seconden=$2 begin
+  local wat=$1 seconden=$2 start
   shift 2
-  begin=$(date +%s)
+  start=$(date +%s)
   until "$@"; do
-    if [ $(($(date +%s) - begin)) -ge "$seconden" ]; then nok "$wat (niet binnen $seconden seconden)"; return 0; fi
+    if [ $(($(date +%s) - start)) -ge "$seconden" ]; then nok "$wat (niet binnen $seconden seconden)"; return 0; fi
     sleep 1
   done
-  ok "$wat (na $(($(date +%s) - begin)) s)"
+  ok "$wat (na $(($(date +%s) - start)) s)"
 }
 geeft() { [[ "$(werkvoorraad "$1")" == "$2 "* ]]; }
 api_is() { [[ "$(pod_stand)" == "$1 "* ]]; }
+log_meldt() { grep -q "$2" <<<"$(log_sinds "$1")"; } # sinds (nu), tekst
 
 meet() { # wat, seconden: elke seconde heuvelstad en vlietdorp
   local einde uit traagst_b=0 traagst_a=0 a="" b="" keer=0 dienst=ja
@@ -139,7 +140,7 @@ wacht_tot "vlietdorp krijgt 503" 15 geeft vlietdorp 503
 meet "uitval van vlietdorp" 30
 open vlietdorp
 wacht_tot "vlietdorp werkt weer" 15 geeft vlietdorp 200
-wacht_tot "de log meldt het herstel" 15 eval 'grep -q "vlietdorp: gereedheid: weer beschikbaar" <<<"$(log_sinds "$begin")"'
+wacht_tot "de log meldt het herstel" 15 log_meldt "$begin" 'vlietdorp: gereedheid: weer beschikbaar'
 log=$(log_sinds "$begin")
 if [ "$(grep -c 'vlietdorp: gereedheid: de database antwoordt niet' <<<"$log")" = 1 ] && ! grep -q 'heuvelstad:' <<<"$log"; then
   ok "de log meldt de uitval één keer, met de gemeente"

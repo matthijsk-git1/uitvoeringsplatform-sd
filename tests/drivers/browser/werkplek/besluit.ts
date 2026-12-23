@@ -251,7 +251,6 @@ function redenUit(zin: string, wat: string): UitkomstBesluit {
   const redenen: readonly (readonly [string, string])[] = [
     ['Je hebt deze beschikking zelf voorbereid', 'eigen zaak'],
     ['Alleen wie de rol', 'geen rol'],
-    ['bekendmaken per post is nog niet mogelijk', 'bekendmaken per post is nog niet mogelijk'],
     ['nog niet goedgekeurd bij de toets', 'toets ontbreekt'],
     ['Het concept is intussen veranderd', 'concept veranderd'],
     ['Er is een nieuwe versie van het verslag', 'verslag veranderd'],
@@ -297,7 +296,7 @@ export const stuurTerug: Handeling<'stuurTerug'> = async (ingelogd, aanvraag, re
   return redenUit(await fout.innerText(), 'Terugsturen');
 };
 
-export const stelVastEnMaakBekend: Handeling<'stelVastEnMaakBekend'> = async (ingelogd, aanvraag) => {
+export const stelVast: Handeling<'stelVast'> = async (ingelogd, aanvraag) => {
   const pagina = await openBesluit(ingelogd, aanvraag);
   return pagina === null ? NIET_GEVONDEN : stelVastOp(pagina);
 };
@@ -316,14 +315,34 @@ export const stelVastVanafHetOpenScherm: Handeling<'stelVastVanafHetOpenScherm'>
 };
 
 async function stelVastOp(pagina: Page): Promise<UitkomstBesluit> {
-  const knop = pagina.getByRole('button', { name: 'Vaststellen en bekendmaken', exact: true });
+  // De knop zegt of de beschikking meteen is bekendgemaakt, of nog per post naar de inwoner gaat.
+  const kaart = pagina.getByRole('region', { name: /^Vaststellen( en bekendmaken)?$/ });
+  const knop = kaart.getByRole('button', { name: /^Vaststellen( en bekendmaken)?$/ });
   // Zonder knop (vóór de toets, of zonder de rol) valt er niets vast te stellen; die weigeringen toetst de API-driver.
-  if (!(await knop.isVisible())) throw new Error('Besluiten toont geen knop Vaststellen en bekendmaken');
+  if (!(await knop.isVisible())) throw new Error('Besluiten toont geen knop om vast te stellen');
   await knop.click();
-  await pagina.getByRole('button', { name: 'Ja, vaststellen en bekendmaken' }).click();
-  const gelukt = pagina.getByRole('region', { name: 'Bekendgemaakt' });
-  const fout = pagina.getByRole('region', { name: 'Vaststellen en bekendmaken' }).getByRole('alert').first();
-  await gelukt.or(fout).first().waitFor();
-  if (await gelukt.isVisible()) return { stand: 'bekendgemaakt' };
-  return redenUit(await fout.innerText(), 'Vaststellen en bekendmaken');
+  await kaart.getByRole('button', { name: /^Ja, vaststellen/ }).click();
+  const bekendgemaakt = pagina.getByRole('region', { name: 'Bekendgemaakt', exact: true });
+  const vastgesteld = pagina.getByRole('region', { name: 'Vastgesteld', exact: true });
+  const fout = kaart.getByRole('alert').first();
+  await bekendgemaakt.or(vastgesteld).or(fout).first().waitFor();
+  if (await bekendgemaakt.isVisible()) return { stand: 'bekendgemaakt' };
+  if (await vastgesteld.isVisible()) return { stand: 'vastgesteld, nog te versturen' };
+  return redenUit(await fout.innerText(), 'Vaststellen');
 }
+
+export const verstuurBeschikkingPerPost: Handeling<'verstuurBeschikkingPerPost'> = async (ingelogd, melding, dag) => {
+  const pagina = await openVoorbereiden(ingelogd, melding);
+  await pagina.getByRole('button', { name: 'Brief openen' }).click();
+  const brief = pagina.getByRole('article', { name: 'Besluit op uw aanvraag' });
+  await brief.waitFor();
+  const tekst = await brief.innerText();
+  await pagina.getByLabel('Dag waarop de brief is verstuurd').fill(dag);
+  await pagina.getByRole('button', { name: 'Verzending vastleggen' }).click();
+  await pagina.getByRole('button', { name: 'Ja, de beschikking is verstuurd' }).click();
+  await pagina
+    .getByRole('status')
+    .getByText(/^Vastgelegd: de beschikking is verstuurd op/)
+    .waitFor();
+  return tekst;
+};

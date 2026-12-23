@@ -786,8 +786,17 @@ export class WerkMetHetPlatformViaDeApi extends WerkMetHetPlatform {
     return this.#opHetBesluit(aanvraag, 'terugsturen', { reden: reden ?? '' });
   }
 
-  stelVastEnMaakBekend(aanvraag: string): Promise<UitkomstBesluit> {
+  stelVast(aanvraag: string): Promise<UitkomstBesluit> {
     return this.#opHetBesluit(aanvraag, 'vaststellen');
+  }
+
+  async verstuurBeschikkingPerPost(melding: string, dag: string): Promise<string> {
+    const pad = `/meldingen/${encodeURIComponent(melding)}/beschikking`;
+    const brief = await this.#vraag(`${pad}/brief`, 'POST', {});
+    if (brief.status !== 200) throw new Error(`POST ${pad}/brief: ${brief.status}`);
+    const verzending = await this.#vraag(`${pad}/verzending`, 'POST', { dag });
+    if (verzending.status !== 200) throw new Error(`POST ${pad}/verzending: ${verzending.status}`);
+    return brief.text();
   }
 
   /** Per aanvraag wat het scherm toonde toen de besluitvormer het opende. */

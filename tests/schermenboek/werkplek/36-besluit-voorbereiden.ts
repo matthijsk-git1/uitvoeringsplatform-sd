@@ -7,7 +7,9 @@ import {
   bekendgemaaktNietViaBerichtenverkeer,
   conceptOnvolledig,
   conceptVolledig,
+  perPostVerstuurd,
   teruggestuurd,
+  vastgesteldTeVersturen,
   wachtOpToets,
   wachtOpVaststellen,
   zonderAanvraag,
@@ -16,6 +18,7 @@ import {
   zonderMandaat,
   zonderToets,
 } from '../../../apps/werkplek/src/voorbeelden/beschikking.ts';
+import { beschikkingBrief } from '../../../apps/werkplek/src/voorbeelden/beschikking-brief.ts';
 import { consulent } from '../../../apps/werkplek/src/voorbeelden/ik.ts';
 import { type Antwoord, nietGevonden, ok, type Scherm } from '../scherm.ts';
 
@@ -26,6 +29,7 @@ const BESCHIKKING = 'GET /api/meldingen/M-6/beschikking';
 const REGISTREREN = 'POST /api/meldingen/M-6/aanvraag';
 const OPSLAAN = 'PUT /api/meldingen/M-6/beschikking/concept';
 const AANBIEDEN = 'POST /api/meldingen/M-6/beschikking/aanbieden';
+const BRIEF = 'POST /api/meldingen/M-6/beschikking/brief';
 
 async function registreer(pagina: Page): Promise<void> {
   await pagina.getByRole('radio', { name: 'hulp bij het huishouden' }).check();
@@ -213,6 +217,40 @@ export const scherm: Scherm = {
       adres,
       bff: { [BESCHIKKING]: ok(bekendgemaakt) },
       klaar: (pagina) => pagina.getByText('De beschikking is vastgesteld en bekendgemaakt aan de inwoner.'),
+    },
+    {
+      naam: 'nog-te-versturen',
+      beschrijving:
+        'Vastgesteld voor een inwoner zonder instemming met het portaal: de brief moet nog op de post (R-030)',
+      adres,
+      bff: { [BESCHIKKING]: ok(vastgesteldTeVersturen) },
+      klaar: (pagina) => pagina.getByRole('button', { name: 'Brief openen' }),
+    },
+    {
+      naam: 'brief',
+      beschrijving: 'De brief om af te drukken, zonder adres; op papier staat alleen de brief',
+      adres,
+      bff: { [BESCHIKKING]: ok(vastgesteldTeVersturen), [BRIEF]: ok(beschikkingBrief) },
+      handeling: (pagina) => pagina.getByRole('button', { name: 'Brief openen' }).click(),
+      klaar: (pagina) => pagina.getByRole('article', { name: 'Besluit op uw aanvraag' }),
+    },
+    {
+      naam: 'verzending-bevestigen',
+      beschrijving: 'De vraag of de brief echt is verstuurd: vastleggen kan niet terug',
+      adres,
+      bff: { [BESCHIKKING]: ok(vastgesteldTeVersturen) },
+      handeling: async (pagina) => {
+        await pagina.getByLabel('Dag waarop de brief is verstuurd').fill('2026-11-25');
+        await pagina.getByRole('button', { name: 'Verzending vastleggen' }).click();
+      },
+      klaar: (pagina) => pagina.getByRole('button', { name: 'Ja, de beschikking is verstuurd' }),
+    },
+    {
+      naam: 'per-post-bekendgemaakt',
+      beschrijving: 'Per post verstuurd: de dag, en tot wanneer bezwaar kan',
+      adres,
+      bff: { [BESCHIKKING]: ok(perPostVerstuurd) },
+      klaar: (pagina) => pagina.getByText(/per post verstuurd op 25 november 2026/),
     },
     {
       naam: 'bekendgemaakt-na-afkeur',

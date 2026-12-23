@@ -729,14 +729,6 @@ export async function laatDeKetenAfkeurenAlsTestgegeven(gemeente: string, meldin
   return (gezet.numAffectedRows ?? 0n) > 0n;
 }
 
-/** Of er bij de aanvraag van deze melding een toewijzing voor de aanbieder is: het besluit is dan bekendgemaakt. */
-export async function heeftToewijzingAlsTestgegeven(gemeente: string, melding: string): Promise<boolean> {
-  const { rows } = await sql<{ aantal: string }>`
-    select count(*) as aantal from toewijzing_aanbieder t join aanvraag a on a.id = t.aanvraag
-    where a.melding = ${melding}`.execute(alsBeheerder(gemeentecode(gemeente)));
-  return Number(rows[0]?.aantal ?? 0) > 0;
-}
-
 /**
  * Wacht tot de ketenverzender een open taak `retourbericht` bij deze melding maakte, hoogstens `wachtMs`. Geeft false
  * als ze er dan nog niet is: de verzender draait niet naast de check, of de keten keurde niet af.

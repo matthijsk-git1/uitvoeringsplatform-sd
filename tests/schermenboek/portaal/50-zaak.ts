@@ -2,6 +2,7 @@ import type { Page } from 'playwright';
 import {
   aanvraagGedaan,
   aanvraagMetBesluit,
+  aanvraagMetBesluitPerPost,
   nogGeenAanvraag,
   oudeAanvraag,
 } from '../../../apps/portaal/src/voorbeelden/aanvraag.ts';
@@ -95,6 +96,17 @@ export const scherm: Scherm = {
         [DOCUMENTEN]: ok(documenten),
       },
       klaar: (pagina) => pagina.getByRole('link', { name: 'Lees het besluit bij uw berichten' }),
+    },
+    {
+      naam: 'besluit-per-post',
+      beschrijving: 'Zonder instemming met het portaal: wanneer het besluit per post is verstuurd (R-030)',
+      adres,
+      bff: {
+        [ZAAK]: ok({ ...zaak, status: 'afgerond' }),
+        [AANVRAAG]: ok(aanvraagMetBesluitPerPost),
+        [DOCUMENTEN]: ok(documenten),
+      },
+      klaar: (pagina) => pagina.getByText(/op 25 november 2026 per post naar u verstuurd/),
     },
     {
       naam: 'plan-al-ontvangen',

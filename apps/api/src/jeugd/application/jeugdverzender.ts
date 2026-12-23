@@ -18,14 +18,14 @@ import {
   type Toewijzingstaak,
 } from '../domain/aanbiedertoewijzing.js';
 import type { Jeugdopslag } from './jeugdopslag.js';
-import { gezagVolgens, oordeelOver } from './kinderen-toetsen.js';
+import { gezagsoordeelOver, gezagVolgens } from './kinderen-toetsen.js';
 import { LEVEREN } from './toewijzingsberichten.js';
 
 // R-044 en R-045 Het verzendproces voor Jeugd (docs/context/jeugd/regels.md; ADR-0044, optie 1A en 2A). Hoe een bericht weggaat en
 // hoe het antwoord erbij komt, staat in `berichtenverkeer`, voor elk domein gelijk. Hier alleen wat van Jeugd is:
 // - vlak voor elke poging een verse toets van het gezag (R-039, V-J17). Het bericht noemt de ouder als gezagsdrager; klopt dat niet meer,
 //   of zwijgt de bron, dan blijft het bericht klaarstaan en krijgt de consulent een taak die zegt waarom;
-// - [P] de leeftijd telt op de dag van het besluit: een kind dat daarna twaalf wordt, krijgt de hulp waarover al is besloten;
+// - [P] de leeftijd telt niet: ook een kind dat twaalf is of wordt, krijgt de hulp waarover is besloten (AUD-002);
 // - een taak noemt een nieuwe reden, en alleen dan komt er een bij. De auditregel komt er bij elke toets.
 
 export const JEUGDBERICHT_NAAR_AANBIEDER = 'jeugduitgaandbericht';
@@ -37,11 +37,7 @@ export interface BerichtOmTeVerzenden {
   readonly bsnOuder: Bsn;
   readonly jeugdige: string;
   readonly bsnJeugdige: Bsn;
-  /** JJJJ-MM-DD */
-  readonly geboortedatum: string;
   readonly geblokkeerd: boolean;
-  /** ISO-tijdstip van het besluit. */
-  readonly toegewezenOp: string;
 }
 
 /** Binnen de transactie met het slot op één bericht. */
@@ -90,7 +86,7 @@ export class Jeugdverzender extends Verzendproces<Jeugdverzendopslag> {
           const bericht = await opslag.teToetsen(id);
           if (bericht === undefined) throw new Error('Een bericht van Jeugd zonder ouder en kind in de database');
           const over = await gezagVolgens(bron, gemeente, bericht.bsnJeugdige);
-          const getoetst = oordeelOver(bericht.bsnOuder, bericht, over, bericht.toegewezenOp);
+          const getoetst = gezagsoordeelOver(bericht.bsnOuder, bericht, over);
           const { uitkomst } = getoetst.bevoegdheid;
           await opslag.voegVaststellingToe({
             id: `JV-${nieuwId()}`,

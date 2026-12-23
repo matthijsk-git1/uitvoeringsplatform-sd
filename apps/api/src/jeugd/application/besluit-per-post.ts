@@ -21,7 +21,7 @@ import { naamVan } from './jeugdzaken-behandelen.js';
 import type { KinderenToetsen } from './kinderen-toetsen.js';
 import type { Toewijzingsberichten } from './toewijzingsberichten.js';
 
-// R-043 Een besluit per post, voor de ouder die niet instemde met berichten via het portaal (docs/context/jeugd/regels.md; ADR-0031,
+// R-043 Een besluit per post, voor de ouder die niet instemde met berichten via het portaal of van wie het kind twaalf is (docs/context/jeugd/regels.md; ADR-0031,
 // aanvulling 2026-12-23). De jeugdbesluitvormer stelde vast; de consulent met de zaak drukt de brief af en legt vast op welke
 // dag hij is verstuurd. Pas die dag maakt het besluit bekend (B-007 art. 3:41 lid 1): dan loopt de termijn voor bezwaar en
 // krijgt de aanbieder zijn bericht (R-044). Het systeem verstuurt zelf niets.

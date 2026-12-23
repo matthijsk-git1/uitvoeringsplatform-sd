@@ -92,7 +92,7 @@ beforeEach(async () => {
   const vanDeAanvrager: KinderenToetsen['vanDeAanvrager'] = async (_gemeente, aanvraag, handeling, tijdstip) => ({
     bevoegdheid: { regel: 'R-039', uitkomst: 'bevoegd', andereOuderNodig: false } as const,
     // De brief telt pas als geopend als de toets bij het openen is vastgelegd.
-    legVast: async (o: Pick<GeheugenJeugdwerk, 'voegVaststellingToe'>) => {
+    legVast: async (o) => {
       if (handeling !== 'brief openen') return;
       const toets = { id: 'JV-1', ouder: 'p-ouder', jeugdige: 'p-kind', aanvraag, handeling, tijdstip, bron: 'test' };
       const zei = { antwoord: 'eenhoofdig ouderlijk gezag', inOnderzoek: false, uitkomst: 'bevoegd' } as const;

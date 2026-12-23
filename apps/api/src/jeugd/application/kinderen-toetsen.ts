@@ -9,7 +9,14 @@ import type { Brp, BrpPersoon } from '../../personen/application/brp.js';
 import type { Gezagsbron, GezagOverKind } from '../../personen/application/gezagsbron.js';
 import { GeenInwoner, type Inwoner } from '../../personen/application/inwoner.js';
 import type { Bsn } from '../../personen/domain/koppelen.js';
-import { type Bevoegdheid, type Bronantwoord, toetsBevoegdheid } from '../domain/bevoegdheid.js';
+import {
+  type Bevoegdheid,
+  type Bronantwoord,
+  type Gezagsuitkomst,
+  type Gezagsvraag,
+  toetsBevoegdheid,
+  toetsGezag,
+} from '../domain/bevoegdheid.js';
 import type { GetoetsteGemeentehandeling } from '../domain/taken.js';
 import type { GetoetsteHandeling, Jeugdaanvraag, Jeugdopslag, Jeugdtransacties } from './jeugdopslag.js';
 
@@ -65,12 +72,9 @@ export interface ToegangTotAanvraag {
 
 /** De verse toets van de aanvrager bij een handeling van de gemeente. */
 export interface GetoetsteAanvrager {
-  readonly bevoegdheid: Bevoegdheid;
+  readonly bevoegdheid: Bevoegdheid<Gezagsuitkomst>;
   /** Legt de toets vast, in de transactie van de handeling. `uitkomst` als die onder de lock anders is dan de toets zei. */
-  readonly legVast: (
-    opslag: Pick<Jeugdopslag, 'voegVaststellingToe'>,
-    uitkomst?: Bevoegdheid['uitkomst'],
-  ) => Promise<void>;
+  readonly legVast: (opslag: Pick<Jeugdopslag, 'voegVaststellingToe'>, uitkomst?: Gezagsuitkomst) => Promise<void>;
 }
 
 export async function persoonMetBsn(opslag: Jeugdopslag, bsn: Bsn): Promise<string | undefined> {
@@ -108,28 +112,44 @@ export async function gezagVolgens(
   }
 }
 
-/** Wat het antwoord van de bron nu voor deze ouder betekent. */
+type Oordeel<B extends Bevoegdheid = Bevoegdheid> = Pick<GetoetstKind, 'antwoord' | 'inOnderzoek'> & {
+  readonly bevoegdheid: B;
+};
+
+function gezagsvraag(ouder: Bsn, geblokkeerd: boolean, over: GezagOverKind | undefined): Gezagsvraag {
+  return {
+    geblokkeerd,
+    antwoord: over?.antwoord ?? STIL,
+    ouderHeeftGezag: over?.gezagsdragers.includes(ouder) ?? false,
+    inOnderzoek: over?.inOnderzoek ?? false,
+  };
+}
+
+/** Wat het antwoord van de bron nu betekent voor wat de gemeente aan deze ouder toekent, stuurt of over hem doorgeeft. */
+export function gezagsoordeelOver(
+  ouder: Bsn,
+  { geblokkeerd }: Pick<BekendKind, 'geblokkeerd'>,
+  over: GezagOverKind | undefined,
+): Oordeel<Bevoegdheid<Gezagsuitkomst>> {
+  const vraag = gezagsvraag(ouder, geblokkeerd, over);
+  return { antwoord: vraag.antwoord, inOnderzoek: vraag.inOnderzoek, bevoegdheid: toetsGezag(vraag) };
+}
+
+/** Wat het antwoord van de bron nu voor deze ouder in het portaal betekent. */
 export function oordeelOver(
   ouder: Bsn,
   { geboortedatum, geblokkeerd }: Pick<BekendKind, 'geboortedatum' | 'geblokkeerd'>,
   /** Geen antwoord over dit kind telt als een bron die zwijgt: dicht bij twijfel. */
   over: GezagOverKind | undefined,
   tijdstip: string,
-): Pick<GetoetstKind, 'antwoord' | 'inOnderzoek' | 'bevoegdheid'> {
-  const antwoord = over?.antwoord ?? STIL;
-  const inOnderzoek = over?.inOnderzoek ?? false;
-  return {
-    antwoord,
-    inOnderzoek,
-    bevoegdheid: toetsBevoegdheid({
-      geblokkeerd,
-      antwoord,
-      ouderHeeftGezag: over?.gezagsdragers.includes(ouder) ?? false,
-      inOnderzoek,
-      geboortedatum: kalenderdatum(geboortedatum),
-      dag: dagInNederland(tijdstip),
-    }),
-  };
+): Oordeel {
+  const vraag = gezagsvraag(ouder, geblokkeerd, over);
+  const bevoegdheid = toetsBevoegdheid({
+    ...vraag,
+    geboortedatum: kalenderdatum(geboortedatum),
+    dag: dagInNederland(tijdstip),
+  });
+  return { antwoord: vraag.antwoord, inOnderzoek: vraag.inOnderzoek, bevoegdheid };
 }
 
 export class KinderenToetsen {
@@ -149,7 +169,7 @@ export class KinderenToetsen {
   }
 
   /**
-   * De bevoegdheid van de aanvrager, nu, voor een handeling van de gemeente (R-043). Undefined als de aanvraag niet bestaat.
+   * Of de aanvrager nu het gezag heeft, voor een handeling van de gemeente (R-043); zonder de leeftijdsgrens van het portaal. Undefined als de aanvraag niet bestaat.
    * Het BSN komt niet verder dan hier.
    */
   async vanDeAanvrager(
@@ -168,7 +188,7 @@ export class KinderenToetsen {
     if (wie === undefined) return undefined;
     const { gevonden, bsn, kind } = wie;
     const over = await gezagVolgens(this.bron, gemeente, kind.bsn);
-    const getoetst = oordeelOver(bsn, kind, over, tijdstip);
+    const getoetst = gezagsoordeelOver(bsn, kind, over);
     return {
       bevoegdheid: getoetst.bevoegdheid,
       legVast: (opslag, uitkomst = getoetst.bevoegdheid.uitkomst) =>
@@ -250,9 +270,7 @@ export class KinderenToetsen {
    */
   async legVast(
     opslag: Pick<Jeugdopslag, 'voegVaststellingToe'>,
-    getoetst: Pick<GetoetstKind, 'antwoord' | 'inOnderzoek'> & {
-      readonly bevoegdheid: Pick<Bevoegdheid, 'uitkomst'>;
-    },
+    getoetst: Omit<Oordeel, 'bevoegdheid'> & { readonly bevoegdheid: Pick<Bevoegdheid, 'uitkomst'> },
     wie: { readonly ouder: string | undefined; readonly jeugdige: string | undefined },
     bij: { readonly aanvraag: string | null; readonly handeling: GetoetsteHandeling; readonly tijdstip: string },
   ): Promise<void> {

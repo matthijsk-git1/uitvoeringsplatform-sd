@@ -98,6 +98,8 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     [P] (JB4, JB6).
 - Geldig: zie boven.
 - Regel:
+  - Een herstel uit een back-up heft geen blokkade op: wat vlak vóór het herstel gold, geldt erna (ADR-0043, aanvulling
+    2026-12-23). Kan een blokkade niet terug, dan weigert het herstel tot de beheerder dat bevestigt. [P] (akkoord 2026-12-23)
   - De bevoegdheid hoort bij één ouder, één kind en één handeling, op het moment van die handeling. Ze staat niet in de
     sessie, in het token of in een cache. Een eerdere vaststelling geeft nooit toegang.
   - Het systeem vraagt de gezagsbron en beslist, in deze volgorde:
@@ -213,6 +215,8 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     heeft opgepakt. Oppakken hoort bij één toewijzing: na herverdelen pakt de nieuwe consulent haar zelf op.
   - Na herverdelen heeft de vorige consulent direct geen toegang meer; opslaan wat nog openstond, wordt geweigerd. Open
     taken horen bij de nieuwe consulent (afgeleid, ADR-0029).
+  - Na een herstel uit een back-up blijft een herverdeelde zaak bij wie haar vlak ervoor had, en heeft een oud-lid geen toegang tot het
+    team (ADR-0021 en ADR-0035, aanvullingen 2026-12-23). [P] (akkoord 2026-12-23)
   - De jeugdbesluitvormer ziet alleen wat ter vaststelling is aangeboden.
 - Open vragen: geen.
 - Concept-cases: V-J11, V-J21, V-J23.

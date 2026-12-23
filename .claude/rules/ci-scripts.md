@@ -32,6 +32,10 @@ paths:
   en niet met een reden is uitgezonderd, laat hem falen: een migratie met een nieuwe tabel vult dus ook de proefzaak aan,
   voor Jeugd in `scripts/cluster/herstelzaken.sh` (gedeeld met `cluster:oefen-herstel`), anders in het script zelf
   (LES-0010; in `pnpm controle`, vereist de binaries van postgres)
+- `bash scripts/ci/test-herstel-toegang.sh`: toetst dat niemand na een herstel bij een zaak kan waar hij er vlak ervoor niet
+  bij kon (AUD-005). Vraagt het aan de use cases van de API (`herstel-toegang-proef.mjs`), met een ouder die na de back-up is
+  geblokkeerd, een beëindigd lidmaatschap en een overgedragen zaak. Komt er een nieuwe manier om toegang in te trekken, dan hoort
+  ze ook hier en in `apps/api/src/database/herstel-toegang.ts` (LES-0025; in `pnpm controle`, vereist de binaries van postgres)
 - `bash scripts/ci/cluster.sh`: de CI-job `cluster`: `cluster:op`, `controleer-afscherming.sh`,
   `cluster:specificaties`, `controleer-inloglimiet.sh`, `cluster:oefen-herstel` en `cluster:af`; in CI met
   `scripts/ci/cluster-tools.sh` (kind, flux, cosign, kubectl als release-binary met vaste checksum).

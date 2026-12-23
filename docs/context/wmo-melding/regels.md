@@ -873,9 +873,11 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   - Teamleider van een team ben je met de rol `teamleider` in het token én een lidmaatschap met de rol
     `teamleider` in dát team. Lid zijn met een andere rol is niet genoeg (T5).
   - Teamleiderschap geeft geen toegang tot de inhoud van een melding (T4, R-005).
+  - Na een herstel uit een back-up geldt geen lidmaatschap dat er vlak vóór het herstel niet meer was (ADR-0035, aanvulling
+    2026-12-23; besluit van Matthijs). [P]
 - Gebruikt door: de teamwerkvoorraad (T4), herverdelen en overdragen (R-010), en de eigen teams met hun consulenten
   (`GET /mijn-teams`, ADR-0034).
-- Golden cases: GC-016 en GC-017; GC-096 tot en met GC-099 (mijn teams); GC-044 t/m GC-046 via R-010; de scenario's in
+- Golden cases: GC-016 en GC-017; GC-197 (na een herstel); GC-096 tot en met GC-099 (mijn teams); GC-044 t/m GC-046 via R-010; de scenario's in
   `tests/specificaties/teamwerkvoorraad.feature`, en voor de eigen teams `tests/specificaties/mijn-teams.feature`
   (goedgekeurd door Matthijs op 2026-12-08, zonder golden case; uitgevoerd sinds 2026-12-08, via de API, en op één
   scenario na ook via de werkplek)

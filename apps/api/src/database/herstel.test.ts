@@ -10,6 +10,7 @@ import {
   platteGroepering,
   verschilInSchema,
 } from './herstel.js';
+import { BlokkadeNietTerug } from './herstel-toegang.js';
 
 // Synthetische SQL, zoals pg_restore -f hem schrijft (ADR-0021, aanvulling 2026-11-14).
 const kop = '--\n-- PostgreSQL database dump\n--\n';
@@ -80,6 +81,16 @@ describe('magGetoond (KG9, besluit B8)', () => {
     expect(magGetoond('999990019')).toBe(false);
     expect(magGetoond('P 1')).toBe(false);
     expect(magGetoond('')).toBe(false);
+  });
+});
+
+describe('BlokkadeNietTerug (AUD-005)', () => {
+  it('noemt de aanvragen en de bevestiging, maar niets dat op een BSN lijkt', () => {
+    const fout = new BlokkadeNietTerug(['JA-8', '999990019']);
+    expect(fout).toBeInstanceOf(HerstelGeweigerd);
+    expect(fout.message).toContain('JA-8, (ID niet getoond)');
+    expect(fout.message).toContain('--blokkade-vervalt=<aanvraag>');
+    expect(fout.message).not.toContain('999990019');
   });
 });
 

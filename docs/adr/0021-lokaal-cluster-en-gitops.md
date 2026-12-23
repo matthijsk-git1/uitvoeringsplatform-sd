@@ -759,3 +759,34 @@ Keuze van Matthijs op het voorstel, 2026-12-21: eerst korter maken, niet de limi
   kleiner merkteken), en het volledige verlies van de database (AUD-038).
 - De ruil: wie een tabel toevoegt, vult ook de proefzaak aan. Dat is de bedoeling.
 - Omkeerbaarheid: hoog; de stap uit `scripts/ci/alles.sh` en de Jeugdzaak uit de oefening weg.
+
+## Aanvulling (2026-12-23, na een herstel heeft niemand meer toegang dan vlak ervoor)
+
+- Status: besloten. Akkoord van Matthijs op 2026-12-23 ("Nooit meer toegang dan vlak ervoor").
+- [F] Platformaudit, AUD-005, nagespeeld op `f2a31df` met de use cases van de API: een ouder die na de back-up was geblokkeerd,
+  een teamleider van wie het lidmaatschap was beëindigd en een consulent van wie de zaken waren overgedragen, konden na het
+  herstel weer bij de zaak. De uitvoer van het herstel zei daar niets over.
+- Besluit: na een herstel kan niemand bij een zaak waar hij er vlak vóór het herstel niet bij kon. `herstel-toegang.ts` doet dat in
+  de transactie van het herstel, na de migraties en het opnieuw vernietigen:
+  - blokkades en opheffingen van na de back-up komen terug (ADR-0043, aanvulling);
+  - lidmaatschappen van na de back-up beëindigd, eindigen opnieuw (ADR-0035, aanvulling);
+  - een zaak die daarna naar een ander ging, staat weer bij die ander (R-010, R-041 van jeugd).
+- **Het herstel weigert** en verandert niets als het de toegang niet kan bewaken. De beheerder bevestigt dan uitdrukkelijk:
+  - een blokkade hoort bij een aanvraag die na de back-up ontstond, en dezelfde ouder heeft voor dat kind geen andere aanvraag. De
+    melding noemt de nummers; per aanvraag `--blokkade-vervalt=<aanvraag>`.
+  - [P] de database kent de back-up niet: de laatste auditregel van de back-up staat er niet in, omdat de database leeg is of opnieuw
+    begon. Ze weet dan niet wat er na de back-up is ingetrokken. Met `--toegang-uit-back-up` geldt de toegang uit de back-up. Dit
+    lost het volledige verlies van een database niet op (AUD-038); het maakt de keuze alleen zichtbaar.
+- [P] Waren de zaken vóór het herstel kwijt en de audittrail niet, dan beslist de audittrail: een blokkade die daarin het laatst
+  staat, geldt weer, en een zaak die na de back-up naar een ander ging, heeft niemand tot de teamleider haar toewijst. Een opheffing
+  leidt het herstel nooit alleen uit de audittrail af.
+- **Audit** (actortype `beheer`, doel `gegevens veiligstellen`): een regel per teruggezette blokkade of opheffing, per zaak met een
+  teruggezette of ingetrokken toewijzing, per vervallen blokkade, en een `raadplegen` per getoond team en per getoonde aanvraag. Het
+  opnieuw beëindigen van een lidmaatschap houdt het doel `toegang inrichten`, via de trigger van migratie 0026.
+- De uitvoer noemt aantallen en interne nummers, geen naam en geen reden.
+- Buiten dit besluit: wat verder na de back-up is vastgelegd, is na een herstel weg, ook als het een handeling tegenhield. Een
+  ingetrokken aanbieding ligt dan weer bij de besluitvormer, en een gesloten Jeugddossier is weer open voor wie het had.
+- [F] Getoetst in `scripts/ci/test-herstel-toegang.sh` (in `pnpm controle`): lezen en handelen via de use cases, de stand, de audit,
+  de uitvoer, een tweede herstel, een tweede gemeente en wat het herstel moet weigeren (GC-196, GC-197).
+- De ruil: de beheerder voegt leden van na de back-up zelf opnieuw toe. Dat is de prijs van dicht bij twijfel.
+- Omkeerbaarheid: hoog; er is geen migratie.

@@ -143,9 +143,9 @@ De conceptbeschikking (R-028), voor de consulent van de melding:
   dezelfde inhoud wordt dan een nieuwe versie van het concept
 
 Aanbieden, goedkeuren, terugsturen en vaststellen dragen `versie` (het concept) en `verslagversie` (het verslag) zoals ze
-op het scherm stonden. Is er intussen een andere versie van het verslag, of ontbreekt `verslagversie` terwijl er een
-verslag is, dan volgt 409 `verslag veranderd` met een auditregel en verandert er niets. Een nieuwe versie van het verslag
-laat een open aanbieding en haar goedkeuring vervallen (ADR-0037, aanvulling 2026-12-23).
+op het scherm stonden; `verslagversie` is `null` als er geen verslag stond. Is er intussen een andere versie van het
+verslag, of ontbreekt het veld, dan volgt 409 `verslag veranderd` met een auditregel en verandert er niets. Een nieuwe
+versie van het verslag laat een open aanbieding en haar goedkeuring vervallen (ADR-0037, aanvulling 2026-12-23).
 
 De toets (R-029; rollen `toetser` en `besluitvormer`, op rol en doel zonder toewijzing):
 

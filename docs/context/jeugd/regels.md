@@ -105,7 +105,8 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - Het systeem vraagt de gezagsbron en beslist, in deze volgorde:
     1. er geldt een blokkade voor deze ouder en dit kind: niet bevoegd;
     2. de bron antwoordt niet: niet bevoegd, met de uitkomst `bron niet bereikbaar`;
-    3. het kind is twaalf of ouder op de dag van de handeling: niet ondersteund;
+    3. het kind is twaalf of ouder op de dag van de handeling: niet ondersteund. Deze stap geldt alleen voor wat de ouder in het
+       portaal doet en voor de mail die daarheen wijst, niet voor wat de gemeente doet (hieronder);
     4. de bron zegt dat het gezag in onderzoek is, wat het antwoord ook is: niet bevoegd;
     5. `eenhoofdig ouderlijk gezag` en deze ouder heeft het: bevoegd;
     6. `gezamenlijk ouderlijk gezag` en deze ouder is een van de twee: bevoegd, met R-040 voor het besluit;
@@ -113,6 +114,9 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
        iemand anders: niet bevoegd in het portaal.
   - Opnieuw getoetst wordt bij: de kinderen tonen, aanvragen, instemmen, de zaak, een bericht of een document openen,
     een document downloaden, vaststellen, de brief met het besluit openen, elke poging om te mailen en elke poging om de toewijzing te verzenden.
+  - Vaststellen, de brief openen en de toewijzing verzenden zijn handelingen van de gemeente. Daarbij telt de leeftijd niet: het gezag
+    kent geen grens bij twaalf (B-057 art. 1:245 en 1:253i [F]), en de grens in het portaal is een eigen keuze. De andere stappen
+    blijven gelden. [P] (akkoord 2026-12-23; ADR-0043, aanvulling "beslissen na de twaalfde verjaardag"; AUD-002)
   - **Niet bevoegd** geeft de ouder altijd hetzelfde antwoord als een zaak die niet bestaat, met een vaste zin die naar
     de gemeente verwijst. Er ontstaat geen aanvraag, persoon, taak, bericht of mail. De reden staat alleen in de audit.
   - Elke toets legt een **vaststelling** vast zodra de ouder en het kind in de administratie bekend zijn: ouder, kind,
@@ -121,7 +125,9 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     "uitspraak nog niet in de bron". Opheffen is een nieuwe rij. Een blokkade werkt vanaf het volgende verzoek. Een
     medewerker kan de bron alleen strenger maken, nooit ruimer.
   - De leeftijd wordt bij elke toets uitgerekend uit de geboortedatum. Wordt het kind twaalf terwijl de zaak loopt, dan
-    krijgt de consulent een taak `kind twaalf geworden`. Het vaststellen weigert dan nog (R-043, AUD-002); de taak zegt dat ook.
+    krijgt de consulent een taak `kind twaalf geworden`. De ouder ziet de aanvraag niet meer in het portaal en het besluit gaat per
+    post (R-043). De taak vraagt de consulent de aanvraag met het kind en de ouder te bespreken [P]; het systeem legt daar niets
+    over vast.
   - Is het kind elf, dan ziet de consulent vanaf het toewijzen op welke dag het twaalf wordt. Bij jongere kinderen niet: de dag
     verraadt de geboortedatum, en die is dan nog niet nodig (B-020, AVG art. 5 lid 1 onder c [F]). [P]
   - Vervalt de bevoegdheid van de aanvrager terwijl de zaak loopt, en merkt het systeem dat bij het vaststellen, mailen of
@@ -130,6 +136,10 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
 - Open vragen:
   - [Q] Is digitaal vertegenwoordigen van een kind beschikbaar, en met welk betrouwbaarheidsniveau? Niet bevestigd
     (B-068). De PoC simuleert het.
+  - [Q] Krijgt een kind vanaf twaalf het besluit ook zelf, en moet de gemeente het horen? Jurist. Nu gaat het besluit alleen naar de
+    ouder die aanvroeg.
+  - [Q] Een besluit dat vlak voor de verjaardag in het portaal kwam, ziet de ouder daarna niet meer terwijl de bezwaartermijn loopt
+    (AUD-029).
   - [Q] Een verzoek van een ouder zonder gezag om informatie (1:377c) is mensenwerk; het portaal verwijst alleen.
   - [Q] Mag een consulent bij "niet te bepalen" na eigen onderzoek toch toegang geven? Nu niet; dat vraagt een eigen
     besluit over welk bewijs volstaat.
@@ -150,7 +160,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - Zwijgt de bron of is het kind twaalf, dan ontstaat deze taak niet: het eerste gaat over, het tweede heeft een eigen taak.
   - Of het gezag in onderzoek was, staat bij de vaststelling. De consulent en de jeugdbesluitvormer zien het bij het gezag; de ouder krijgt
     hetzelfde antwoord als altijd. Het besluit kan dan niet worden vastgesteld.
-- Concept-cases: V-J1, V-J3 tot en met V-J8, V-J15, V-J17, V-J24, V-J25.
+- Golden case: GC-200. Concept-cases: V-J1, V-J3 tot en met V-J8, V-J15, V-J17, V-J24, V-J25.
 - Code: `namens` in de audit in `apps/api/src/audit/audittrail.ts` en migratie `0043-namens-in-audit` (J2). De poort in
   `apps/api/src/personen/application/gezagsbron.ts`, de regel in `apps/api/src/jeugd/domain/bevoegdheid.ts` en de toets bij elke
   handeling in `jeugd/application/kinderen-toetsen.ts` (J3). De blokkade in
@@ -277,8 +287,8 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
 - Regel:
   - De jeugdconsulent bereidt een toekenning voor: de voorziening in natura, de aanbieder, de periode, de omvang en de
     motivering. De eenheid en de frequentie komen uit de lijsten van iJw (B-062).
-  - De jeugdbesluitvormer stelt vast. Stemde de ouder in met berichten via het portaal, dan maakt diezelfde handeling het besluit ook
-    bekend; anders gaat het per post (hieronder). Wie een versie van dit concept opsloeg of aanbood, stelt
+  - De jeugdbesluitvormer stelt vast. Stemde de ouder in met berichten via het portaal en is het kind jonger dan twaalf, dan
+    maakt diezelfde handeling het besluit ook bekend; anders gaat het per post (hieronder). Wie een versie van dit concept opsloeg of aanbood, stelt
     het niet vast.
   - Het systeem weigert vaststellen, met een auditregel, bij: geen aangeboden concept; een ontbrekend deel; een concept
     of een beoordeling die veranderde sinds de besluitvormer haar las [P]; geen bevoegde aanvrager (R-039); geen uitkomst
@@ -287,7 +297,8 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     zegt het de ouder vóór de keuze en bij de aanvraag. [P] (AUD-004)
   - Slaagt het, dan ontstaan in één transactie het besluit met de dagtekening, een bericht voor de aanvrager en de toewijzing
     (R-044). De beschikking noemt de laatste dag voor bezwaar.
-  - **Per post** [P] (akkoord 2026-12-23; AUD-004), voor een ouder die niet instemde met berichten via het portaal:
+  - **Per post** [P] (akkoord 2026-12-23; AUD-004, AUD-002), voor een ouder die niet instemde met berichten via het portaal, en voor
+    elke ouder van een kind dat op de dag van vaststellen twaalf of ouder is of van wie de geboortedatum niet bekend is:
     - Vaststellen legt de tekst en de dagtekening vast. Het besluit is dan `vastgesteld, nog te versturen`: nog niet bekendgemaakt (B-007
       art. 3:41 [F]), dus zonder laatste dag voor bezwaar, zonder bericht en zonder toewijzing.
     - De consulent van de aanvraag krijgt de taak `besluit versturen`. Hij opent de brief en drukt hem af. Het openen toetst R-039 opnieuw; is
@@ -297,7 +308,8 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     - De dag ligt niet vóór de dagtekening, niet in de toekomst, en niet vóór de dag waarop de brief voor het eerst met gezag is geopend. Hij
       wordt één keer vastgelegd en verandert niet.
     - Het systeem verstuurt en drukt zelf niets af. In de brief en op het scherm staat geen adres.
-    - De ouder ziet in het portaal de dag van het besluit en de dag van versturen, niet de tekst.
+    - De ouder ziet in het portaal de dag van het besluit en de dag van versturen, niet de tekst. Is het kind twaalf, dan ziet hij de
+      aanvraag daar niet meer (R-039).
   - Het dossier gaat daarmee **niet** dicht (R-046).
   - De mail zegt dat er een bericht van de gemeente klaarstaat. Ze noemt het kind, de zaak en het woord Jeugd niet. Vlak
     voor elke poging geldt R-039; is de ouder niet meer bevoegd, dan gaat er geen mail en ontstaat een taak.
@@ -315,9 +327,11 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     zelf af; wat hij besloot, legt het systeem niet vast.
   - Eén e-mailadres en één keuze per persoon, voor beide domeinen; de instemming per aanvraag (ADR-0031, aanvulling 2026-12-22, optie 3A).
   - De ontvangstbevestiging geeft ook een mail. De tekst staat in de aanvulling op ADR-0031.
-  - Verliest de ouder het gezag of wordt het kind twaalf tussen vaststellen en versturen, dan blijft het besluit liggen, met een taak. Wat dan
-    moet, is nog niet gebouwd (AUD-002, AUD-003).
-- Golden case: GC-198. Concept-cases: V-J10, V-J13, V-J14, V-J15.
+  - Wordt het kind twaalf tussen vaststellen en versturen, dan gaat de brief gewoon weg. Verliest de ouder het gezag, dan blijft het besluit
+    liggen, met een taak. Wat dan moet, is nog niet gebouwd (AUD-003).
+  - Stond het besluit al in het portaal voordat het kind twaalf werd, en is de mail nog niet weg, dan gaat er geen mail meer: die wijst
+    naar een bericht dat de ouder niet meer kan openen.
+- Golden cases: GC-198 en GC-200. Concept-cases: V-J10, V-J13, V-J14, V-J15.
 - Code: `apps/api/src/jeugd/domain/besluit.ts`, `application/besluit-voorbereiden.ts`, `jeugdbesluiten.ts`, `besluit-per-post.ts` en `jeugdkennisgeving.ts`,
   migraties `0049-jeugdbesluit`, `0050-jeugdkennisgeving` en `0058-jeugdbesluit-per-post`; de kennisgever voor alle domeinen in `apps/api/src/kennisgeving/`; in de
   werkplek `JeugdbesluitScherm.tsx`, `JeugdBesluitVersturen.tsx`, `JeugdbesluitenScherm.tsx` en `JeugdVaststellenScherm.tsx`. De toewijzing: R-044.
@@ -365,7 +379,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     besluit staat ze niet.
   - Lukt het bericht bij het bekendmaken toch niet, bijvoorbeeld omdat de ouder na het aanbieden verhuisde, dan is het besluit genomen en
     ontstaat de toewijzing zonder bericht, met een taak.
-  - De leeftijd telt op het moment van het besluit. Wordt het kind daarna twaalf, dan gaat het bericht gewoon weg.
+  - De leeftijd telt niet, ook niet op het moment van het besluit (R-039, akkoord 2026-12-23): de ouder met gezag gaat als relatie mee.
   - Heeft de ouder volgens de bron geen gezag meer, dan toetst de verzender opnieuw na een uur in plaats van na vijf minuten; zweeg de
     bron, dan na vijf minuten. Klopt het gezag weer, dan gaat het bericht vanzelf weg en vervalt de taak.
   - Dezelfde reden geeft geen tweede taak, ook niet als de consulent de eerste al afsloot.

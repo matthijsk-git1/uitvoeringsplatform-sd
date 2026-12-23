@@ -285,8 +285,8 @@ Het besluit (R-043 en R-047 van jeugd, migraties 0049 tot en met 0051), voor de 
 - `POST .../besluit/aanbieden` (422 met `ontbreekt` of met `reden` zonder woonplaats in deze gemeente, 409 als het
   concept veranderde)
 - `POST .../taken/afhandelen`
-- `POST .../besluit/brief`: de brief van een vastgesteld besluit, voor een ouder zonder berichten via het portaal. Toetst het gezag
-  opnieuw (422 met de reden; dan geen brief). 409 `nog niet vastgesteld` of `al bekendgemaakt`; zo vaak als nodig
+- `POST .../besluit/brief`: de brief van een vastgesteld besluit, als dat per post gaat. Toetst het gezag opnieuw
+  (422 met de reden; dan geen brief). 409 `nog niet vastgesteld` of `al bekendgemaakt`; zo vaak als nodig
 - `POST .../besluit/verzending` (`dag`): de dag waarop de brief op de post ging. Daarmee is het besluit bekendgemaakt en gaat de
   toewijzing naar de aanbieder. Eén keer, niet terug te draaien; 422 `verzenddag is geen datum`, `verzenddag in de toekomst`,
   `verzenddag voor het vaststellen` of `brief nog niet geopend` (migratie 0058)
@@ -295,8 +295,8 @@ Vaststellen:
 
 - `GET /jeugd/besluiten`, `GET /jeugd/besluiten/:id` en `POST /jeugd/besluiten/:id/vaststellen` (met `versie` en
   `beoordelingsversie`; rol `jeugdbesluitvormer`; nooit wie voorbereidde; het gezag opnieuw getoetst; in één
-  transactie het besluit, het bericht voor de aanvrager en de toewijzing met één JW301). Stemde de ouder niet in met het portaal, dan
-  alleen het besluit, en is `bezwaarTot` null: de consulent verstuurt het per post
+  transactie het besluit, het bericht voor de aanvrager en de toewijzing met één JW301). Stemde de ouder niet in met het portaal,
+  of is het kind twaalf of ouder, dan alleen het besluit, en is `bezwaarTot` null: de consulent verstuurt het per post
 
 Aanbieden weigert (422 met `ontbreekt`) als er nu geen geldige JW301 te maken is; het concept heeft daarvoor optioneel
 `telefoonOuder` en `redenNietViaBerichtenverkeer` (dan geen bericht, wel een taak).

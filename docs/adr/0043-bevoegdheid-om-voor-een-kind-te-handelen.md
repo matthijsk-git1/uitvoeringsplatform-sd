@@ -165,8 +165,31 @@ aanvragen vraagt de API de gezagsbron opnieuw en zoekt het kind waarvan de sleut
 - Besluit: `brief openen` is een handeling waarbij het gezag opnieuw wordt getoetst, zoals mailen en verzenden. Tussen vaststellen en
   versturen kunnen dagen zitten. Is de ouder niet bevoegd, geblokkeerd of zwijgt de bron, dan is er geen brief, met een taak zoals bij R-039.
 - De dag van versturen vastleggen toetst het gezag niet opnieuw: de brief is dan al weg, en de toewijzing toetst zelf vlak voor elke poging.
-- Gevolg: is het gezag voorgoed weg of is het kind twaalf, dan blijft het vastgestelde besluit liggen. De route daarvoor hoort bij AUD-002
-  en AUD-003.
+- Gevolg: is het gezag voorgoed weg, dan blijft het vastgestelde besluit liggen. De route daarvoor hoort bij AUD-003. Voor een kind dat
+  twaalf is geworden, geldt de aanvulling hieronder.
+
+## Aanvulling: beslissen na de twaalfde verjaardag (2026-12-23)
+
+- Status: besloten. Akkoord van Matthijs op 2026-12-23 (AUD-002; het beslisdocument over vastgelopen zaken).
+- [F] Tot nu toe weigerde het vaststellen zodra het kind twaalf was, en de brief en het bericht aan de aanbieder ook. De consulent kreeg
+  een taak, maar geen enkele handeling hielp: de aanvraag bleef zonder besluit, ook na de uiterste beslisdatum.
+- [F] De wet kent hier geen grens bij twaalf. Een minderjarige staat onder gezag, en wie het gezag heeft, vertegenwoordigt hem (B-057, BW art.
+  1:245 en 1:253i). De grens in het portaal is onze eigen keuze (JB6), omdat een kind vanaf twaalf ook zelf rechten heeft (B-058, UAVG
+  art. 5 lid 4) en het portaal die nog niet aankan.
+- Besluit: er zijn twee toetsen in `jeugd/domain/bevoegdheid.ts`.
+  - `toetsBevoegdheid` geldt voor wat de ouder in het portaal doet en voor de mail die daarheen wijst. Vanaf twaalf is het antwoord nee, zoals
+    het was.
+  - `toetsGezag` geldt voor vaststellen, de brief openen en de toewijzing verzenden. De leeftijd telt niet; de blokkade, de bron die zwijgt,
+    gezag in onderzoek en het antwoord van de bron wel.
+- Het besluit gaat naar de ouder met gezag, per post, ook als die instemde met het portaal: daar kan hij het niet meer lezen. De leeftijd op de
+  dag van vaststellen beslist. Is de geboortedatum niet bekend, dan ook per post.
+- De taak `kind twaalf geworden` vraagt de consulent de aanvraag met het kind en de ouder te bespreken. Dat is een aanwijzing, geen eis aan het
+  vaststellen: er is geen bron die zegt hoe het moet.
+- Gevolg: de verzender en de brief lezen de geboortedatum niet meer; dat zijn minder persoonsgegevens. Het datamodel verandert niet.
+- Open:
+  - [Q] Jurist: krijgt een kind vanaf twaalf het besluit ook zelf, en moet de gemeente het horen?
+  - [Q] Een besluit dat vlak voor de verjaardag in het portaal kwam, ziet de ouder daarna niet meer terwijl de bezwaartermijn loopt
+    (AUD-029).
 
 ## Open punten
 

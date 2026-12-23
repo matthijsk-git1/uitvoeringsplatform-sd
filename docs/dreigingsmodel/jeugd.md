@@ -76,5 +76,7 @@ voorstel, [A] aanname, [Q] open vraag.
 - [A] Verandert het gezag, dan merkt het systeem dat pas bij de volgende handeling. Het krijgt geen bericht uit de BRP.
 - [Q] Een gezagsbron die achterloopt op een uitspraak van de rechter. De blokkade helpt alleen als de gemeente het hoort.
 - [A] Een brief die is afgedrukt, is buiten het systeem: wie hem ziet of kwijtraakt, blijft onbekend.
+- [Q] Wordt het kind tijdens de behandeling twaalf, dan gaat het besluit per post naar de ouder met gezag (ADR-0043, aanvulling
+  2026-12-23, GC-200). Het kind heeft dan ook eigen rechten; of het zelf bericht moet krijgen, is een vraag voor de jurist.
 - [Q] Is een bericht eenmaal weg, dan haalt het systeem het niet terug, ook niet als het gezag daarna verandert.
 - [Q] Een DPIA is nodig voor echt gebruik (B-020 art. 35 lid 3). Voor de PoC met verzonnen gegevens niet.

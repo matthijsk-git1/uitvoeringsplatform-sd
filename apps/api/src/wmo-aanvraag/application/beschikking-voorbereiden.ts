@@ -35,8 +35,9 @@ import {
 // R-028 Besluit voorbereiden (docs/context/wmo-aanvraag/regels.md; besluiten-briefing-e.md punt 7; ADR-0037).
 // De consulent aan wie de melding is toegewezen, met het doel `besluit voorbereiden`; alleen als er een aanvraag is.
 // Opslaan mag onvolledig en voegt een versie toe; aanbieden kan alleen als elk verplicht deel er is, en gaat over de
-// versie die de consulent zag, op de laatst verstrekte versie van het verslag. Beide schrijven `beschikking voorbereiden` (ADR-0037 kent geen eigen handeling voor
-// aanbieden), een weigering `beschikking voorbereiden geweigerd`, een bezette melding `... bezet` (ADR-0033).
+// versie die de consulent zag, op de laatst verstrekte versie van het verslag. Beide schrijven `beschikking
+// voorbereiden` (ADR-0037 kent geen eigen handeling voor aanbieden), een weigering `beschikking voorbereiden
+// geweigerd`, een bezette melding `... bezet` (ADR-0033).
 // Het object in de audit is de beschikking, met het ID van de aanvraag (ADR-0037, aanvulling 2026-12-10); zonder
 // aanvraag of zonder toegang de melding. Eerst de lock op de melding, dan toetsen, dan schrijven.
 

@@ -149,7 +149,10 @@ export class BeschikkingController {
     return uitvoeren(() => this.voorbereiden.opslaan(gebruiker, melding, invoer));
   }
 
-  /** Biedt de versie aan die de consulent zag. 422 met `ontbreekt` als een verplicht deel leeg is; 409 als zij of het verslag veranderde. */
+  /**
+   * Biedt de versie aan die de consulent zag. 422 met `ontbreekt` als een verplicht deel leeg is; 409 als het concept of
+   * het verslag veranderde.
+   */
   @Post('aanbieden')
   @HttpCode(200)
   @ToegangInUseCase()

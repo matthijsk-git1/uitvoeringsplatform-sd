@@ -33,7 +33,10 @@ export class BeschikkingGeweigerd extends OngeldigeInvoer {
   }
 }
 
-/** De conceptbeschikking of het verslag is intussen veranderd, of de beschikking staat niet meer in de stand die de handeling vraagt: 409. */
+/**
+ * De conceptbeschikking of het verslag is intussen veranderd, of de beschikking staat niet meer in de stand die de
+ * handeling vraagt: 409.
+ */
 export class StandVeranderd extends Error {
   constructor(
     readonly reden:

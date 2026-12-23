@@ -195,8 +195,9 @@ export class Besluiten {
 
   /**
    * De volgorde (R-029): de rol (403); de aanvraag bestaat (404); de gemeente toetst (422 `geen toets in deze
-   * gemeente`); de stand is `wacht op toets`, en de versies van het concept en het verslag zijn die de toetser zag (409); niet de eigen zaak (422 `eigen
-   * zaak`); bij terugsturen een reden (422). Elke weigering met `<handeling> geweigerd`.
+   * gemeente`); de stand is `wacht op toets`, en de versies van het concept en het verslag zijn die de toetser zag
+   * (409); niet de eigen zaak (422 `eigen zaak`); bij terugsturen een reden (422). Elke weigering met `<handeling>
+   * geweigerd`.
    */
   async #toets(
     medewerker: Medewerker,

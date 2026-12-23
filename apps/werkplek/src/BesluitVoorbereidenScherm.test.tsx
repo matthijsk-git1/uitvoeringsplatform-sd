@@ -233,6 +233,7 @@ describe('de conceptbeschikking (R-028)', () => {
     expect((await screen.findByRole('status')).textContent).toContain('Het concept is opgeslagen.');
     const [verzoek] = verzoekenNaar(OPSLAAN);
     expect(verzoek?.body).toEqual({
+      conceptversie: null,
       motivering: 'Synthetisch: een motivering.',
       ingangsdatum: '2026-12-07',
       einddatum: null,
@@ -369,6 +370,39 @@ describe('de conceptbeschikking (R-028)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Concept opslaan' }));
 
     expect((await screen.findByRole('alert')).textContent).toBe(tekst);
+  });
+
+  it('vergelijkt na een conflict en slaat pas na opnieuw klikken op met de geziene versie', async () => {
+    bff.routes[BESCHIKKING] = ok(zonderConcept);
+    bff.routes[OPSLAAN] = () => ({ status: 409, lichaam: { reden: 'concept veranderd' } });
+    open();
+    await kaart('Wat je invult');
+    bff.routes[BESCHIKKING] = ok(conceptOnvolledig);
+    fireEvent.change(veld('Motivering'), { target: { value: 'Mijn synthetische tekst' } });
+    const bewaar = () => fireEvent.click(screen.getByRole('button', { name: 'Concept opslaan' }));
+    bewaar();
+    const hervat = await screen.findByRole('button', { name: 'Verder met mijn invoer' });
+    expect(veld('Motivering').value).toBe('Mijn synthetische tekst');
+    expect(verzoekenNaar(OPSLAAN)[0]?.body).toMatchObject({ conceptversie: null });
+    fireEvent.click(hervat);
+    expect(verzoekenNaar(OPSLAAN)).toHaveLength(1);
+    bff.routes[OPSLAAN] = ok(conceptVolledig);
+    bewaar();
+    await screen.findByText('Het concept is opgeslagen.');
+    expect(verzoekenNaar(OPSLAAN)[1]?.body).toMatchObject({ conceptversie: 1, motivering: 'Mijn synthetische tekst' });
+  });
+
+  it.each([401, 403, 404])('vergelijking geweigerd (%i): toon geen dossiergegevens', async (status) => {
+    bff.routes[BESCHIKKING] = ok(zonderConcept);
+    bff.routes[OPSLAAN] = () => ({ status: 409, lichaam: { reden: 'concept veranderd' } });
+    open();
+    await kaart('Wat je invult');
+    bff.routes[BESCHIKKING] = () => ({ status });
+    fireEvent.change(veld('Motivering'), { target: { value: 'Mijn synthetische tekst' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Concept opslaan' }));
+    expect((await screen.findByRole('alert')).textContent).toContain('geen toegang meer');
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(verzoekenNaar(OPSLAAN)).toHaveLength(1);
   });
 
   it('aanbieden: de versies van het concept en het verslag die je zag; daarna wacht ze op de toets', async () => {

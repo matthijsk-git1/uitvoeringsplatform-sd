@@ -1,3 +1,5 @@
+import { useFocusNa } from './focus-na';
+import { ConceptVergelijken, toegangVerloren } from './ConceptVergelijken';
 import { Button } from '@nl-design-system-candidate/button-react';
 import '@nl-design-system-candidate/button-css/button.css';
 import { Heading } from '@nl-design-system-candidate/heading-react/css';
@@ -349,6 +351,9 @@ function Voorbereiden({
   beschikking: BeschikkingMetAanvraag;
   onVeranderd: (beschikking: Beschikking, tekst: string) => void;
 }) {
+  const focusNa = useFocusNa();
+  const [nieuw, zetNieuw] = useState<BeschikkingMetAanvraag>();
+  const [gesloten, sluit] = useState(false);
   const opgeslagen = formulierVan(b.concept);
   const [formulier, zetFormulier] = useState<Formulier>(opgeslagen);
   const [fout, zetFout] = useState<string | null>(null);
@@ -358,7 +363,7 @@ function Voorbereiden({
 
   async function opslaan(gebeurtenis: FormEvent) {
     gebeurtenis.preventDefault();
-    if (bezig) return;
+    if (bezig || nieuw) return;
     const invoer = invoerVan(formulier);
     if (invoer === undefined) {
       zetFout(`${CONCEPTFOUTEN['volume is geen positief geheel getal']} Het concept is niet opgeslagen.`);
@@ -366,10 +371,24 @@ function Voorbereiden({
     }
     zetBezig(true);
     zetFout(null);
-    const uitkomst = await slaConceptOp(melding, invoer);
+    const uitkomst = await slaConceptOp(melding, invoer, b.concept?.versie ?? null);
     if ('gelukt' in uitkomst) {
       if (uitkomst.gelukt.aanvraag !== null) zetFormulier(formulierVan(uitkomst.gelukt.concept));
       onVeranderd(uitkomst.gelukt, 'Het concept is opgeslagen.');
+    } else if ([401, 403, 404].includes(uitkomst.status)) {
+      sluit(true);
+    } else if (uitkomst.status === 409 && uitkomst.reden === 'concept veranderd') {
+      try {
+        const actueel = await haalBeschikking(melding);
+        if (!actueel || !actueel.aanvraag) sluit(true);
+        else zetNieuw(actueel);
+      } catch (fout) {
+        if (toegangVerloren(fout)) sluit(true);
+        else
+          zetFout(
+            'Het concept is gewijzigd. Vergelijken lukt nu niet. Je invoer is niet opgeslagen. Probeer het opnieuw.',
+          );
+      }
     } else {
       zetFout(conceptfout(uitkomst, 'opgeslagen'));
     }
@@ -377,7 +396,7 @@ function Voorbereiden({
   }
 
   async function aanbieden() {
-    if (bezig) return;
+    if (bezig || nieuw) return;
     if (b.concept === null) {
       zetFout('Er is nog geen concept opgeslagen. Sla het concept eerst op.');
       return;
@@ -405,6 +424,32 @@ function Voorbereiden({
     zetBezig(false);
   }
 
+  if (gesloten)
+    return (
+      <Mededeling soort="fout" rol="alert">
+        Je sessie is verlopen of je hebt geen toegang meer. Het concept is niet opgeslagen.
+      </Mededeling>
+    );
+  function gaVerder(actueel: BeschikkingMetAanvraag, behoud: boolean) {
+    if (!behoud) zetFormulier(formulierVan(actueel.concept));
+    zetNieuw(undefined);
+    focusNa('concept-motivering');
+    onVeranderd(
+      actueel,
+      behoud
+        ? 'Je eigen invoer staat klaar. Controleer de verschillen en sla daarna op.'
+        : 'Je ziet het opgeslagen concept.',
+    );
+  }
+  const namen: Record<keyof Formulier, string> = {
+    motivering: 'Motivering',
+    ingangsdatum: 'Ingangsdatum',
+    einddatum: 'Einddatum',
+    volume: 'Volume',
+    eenheid: 'Eenheid',
+    frequentie: 'Frequentie',
+    redenNietVia: 'Reden buiten berichtenverkeer',
+  };
   return (
     <>
       <Kaart titel="Aanvraag">
@@ -550,12 +595,23 @@ function Voorbereiden({
                 {fout}
               </Mededeling>
             )}
+            {nieuw && (
+              <ConceptVergelijken
+                velden={(Object.keys(namen) as (keyof Formulier)[]).map((k) => ({
+                  naam: namen[k],
+                  eigen: formulier[k],
+                  actueel: formulierVan(nieuw.concept)[k],
+                }))}
+                hervat={nieuw.stand === 'bekendgemaakt' ? undefined : () => gaVerder(nieuw, true)}
+                overnemen={() => gaVerder(nieuw, false)}
+              />
+            )}
             <div className="uitvoeringsplatform-verslag__knoppen">
-              <Button type="submit" purpose="secondary" disabled={bezig}>
+              <Button type="submit" purpose="secondary" disabled={bezig || !!nieuw}>
                 Concept opslaan
               </Button>
               {(b.stand === null || b.stand === 'concept' || b.stand === 'aanbieding vervallen') && (
-                <Button type="button" purpose="primary" disabled={bezig} onClick={() => void aanbieden()}>
+                <Button type="button" purpose="primary" disabled={bezig || !!nieuw} onClick={() => void aanbieden()}>
                   {b.toets === 'altijd' ? 'Aanbieden voor de toets' : 'Aanbieden om vast te stellen'}
                 </Button>
               )}

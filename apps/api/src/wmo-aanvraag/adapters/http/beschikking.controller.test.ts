@@ -174,6 +174,7 @@ const handelingen = () =>
   );
 
 const CONCEPT = {
+  conceptversie: null,
   motivering: 'Synthetische motivering.',
   ingangsdatum: '2027-03-01',
   einddatum: '2027-08-31',
@@ -288,6 +289,16 @@ describe('de conceptbeschikking voorbereiden over HTTP (R-028)', () => {
       toets: 'altijd',
     });
     expect(handelingen()).toEqual(['vlietdorp: u-fatima raadplegen beschikking A-1']);
+  });
+
+  it('opslaan vereist de bewerkte versie en weigert een verouderde eerste opslag', async () => {
+    const pad = '/meldingen/M-1/beschikking/concept';
+    const token = await fatima();
+    expect((await vraag('PUT', pad, token, {})).status).toBe(400);
+    expect((await vraag('PUT', pad, token, CONCEPT)).status).toBe(200);
+    const tweede = await vraag('PUT', pad, token, { ...CONCEPT, motivering: 'Synthetische andere inhoud' });
+    expect(tweede.status).toBe(409);
+    expect(await tweede.json()).toMatchObject({ reden: 'concept veranderd' });
   });
 
   it('PUT en POST: opslaan en aanbieden; daarna wacht de beschikking op de toets', async () => {

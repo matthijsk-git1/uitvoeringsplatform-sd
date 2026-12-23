@@ -143,7 +143,7 @@ const fout = async (belofte: Promise<unknown>): Promise<unknown> =>
 
 /** Fatima biedt versie 1 aan en (waar de gemeente toetst) Tara keurt goed; daarna is het de dag van bekendmaken. */
 async function klaarVoorVaststellen(o: ReturnType<typeof opzet>, concept: object = CONCEPT) {
-  await o.voorbereiden.opslaan(FATIMA, 'M-1', concept);
+  await o.voorbereiden.opslaan(FATIMA, 'M-1', concept, null);
   await o.voorbereiden.aanbieden(FATIMA, 'M-1', { versie: 1, verslagversie: 1 });
   if (o.opslag.instelling?.toets === 'altijd')
     await o.besluiten.keurGoed(ALLEEN_TOETSER, 'A-1', { versie: 1, verslagversie: 1 });
@@ -222,9 +222,9 @@ describe('R-030 vaststellen en bekendmaken', () => {
 
     expect((await o.besluiten.lijst(TARA)).besluiten).toEqual([]);
     expect(await o.voorbereiden.inzien(FATIMA, 'M-1')).toMatchObject({ stand: 'bekendgemaakt' });
-    expect(await fout(o.voorbereiden.opslaan(FATIMA, 'M-1', { ...CONCEPT, motivering: 'Anders' }))).toBeInstanceOf(
-      StandVeranderd,
-    );
+    expect(
+      await fout(o.voorbereiden.opslaan(FATIMA, 'M-1', { ...CONCEPT, motivering: 'Anders' }, null)),
+    ).toBeInstanceOf(StandVeranderd);
     expect(o.opslag.versies).toHaveLength(1);
   });
 
@@ -245,7 +245,7 @@ describe('R-030 vaststellen en bekendmaken', () => {
 
   it('GC-144: in Vlietdorp gaat het concept naar de toets; zonder goedkeuring geweigerd, daarna slaagt het', async () => {
     const o = opzet();
-    await o.voorbereiden.opslaan(FATIMA, 'M-1', CONCEPT);
+    await o.voorbereiden.opslaan(FATIMA, 'M-1', CONCEPT, null);
     o.opslag.audit = [];
 
     // 1. Na het aanbieden wacht de beschikking op de toets.
@@ -279,7 +279,7 @@ describe('R-030 vaststellen en bekendmaken', () => {
 
   it('na terugsturen wordt vaststellen ook geweigerd (GC-144)', async () => {
     const o = opzet();
-    await o.voorbereiden.opslaan(FATIMA, 'M-1', CONCEPT);
+    await o.voorbereiden.opslaan(FATIMA, 'M-1', CONCEPT, null);
     await o.voorbereiden.aanbieden(FATIMA, 'M-1', { versie: 1, verslagversie: 1 });
 
     await o.besluiten.stuurTerug(ALLEEN_TOETSER, 'A-1', {
@@ -298,7 +298,7 @@ describe('R-030 vaststellen en bekendmaken', () => {
   it('R-029: na een goedkeuring is het concept veranderd: weer niet aangeboden, dus geweigerd', async () => {
     const o = opzet();
     await klaarVoorVaststellen(o);
-    await o.voorbereiden.opslaan(FATIMA, 'M-1', { ...CONCEPT, motivering: 'Synthetisch: aangepast na de toets' });
+    await o.voorbereiden.opslaan(FATIMA, 'M-1', { ...CONCEPT, motivering: 'Synthetisch: aangepast na de toets' }, 1);
     o.opslag.audit = [];
 
     expect(await fout(o.vaststellen.stelVast(TARA, 'A-1', { versie: 2, verslagversie: 1 }))).toMatchObject({
@@ -329,7 +329,7 @@ describe('R-030 vaststellen en bekendmaken', () => {
   it('GC-145: zonder toets (Heuvelstad) wacht het concept na het aanbieden op vaststellen; bekendmaken slaagt', async () => {
     // De instelling `nooit` is die van Heuvelstad; de zaak in deze opzet is verder dezelfde.
     const o = opzet('nooit');
-    await o.voorbereiden.opslaan(FATIMA, 'M-1', CONCEPT);
+    await o.voorbereiden.opslaan(FATIMA, 'M-1', CONCEPT, null);
 
     // 1. Na het aanbieden wacht ze meteen op vaststellen; er is geen toets.
     expect(await o.voorbereiden.aanbieden(FATIMA, 'M-1', { versie: 1, verslagversie: 1 })).toMatchObject({
@@ -354,7 +354,7 @@ describe('R-030 vaststellen en bekendmaken', () => {
 
   it('PL5: wie toetste, mag ook vaststellen', async () => {
     const o = opzet();
-    await o.voorbereiden.opslaan(FATIMA, 'M-1', CONCEPT);
+    await o.voorbereiden.opslaan(FATIMA, 'M-1', CONCEPT, null);
     await o.voorbereiden.aanbieden(FATIMA, 'M-1', { versie: 1, verslagversie: 1 });
     await o.besluiten.keurGoed(TARA, 'A-1', { versie: 1, verslagversie: 1 });
     o.klok.nu = BEKENDMAKEN;
@@ -730,14 +730,14 @@ describe('R-031 de toewijzing bij het bekendmaken', () => {
 
     // 3. (b) Zonder reden weigert het opslaan (422 in de controller); er verandert niets.
     const zonderReden = await fout(
-      o.voorbereiden.opslaan(FATIMA, 'M-1', { ...CONCEPT, nietViaBerichtenverkeer: true }),
+      o.voorbereiden.opslaan(FATIMA, 'M-1', { ...CONCEPT, nietViaBerichtenverkeer: true }, null),
     );
     expect(zonderReden).toBeInstanceOf(BeschikkingGeweigerd);
     expect(o.opslag.versies).toEqual([]);
 
     // 1. (a) Het zetten slaagt, met een eigen auditregel van de consulent.
     o.opslag.audit = [];
-    await o.voorbereiden.opslaan(FATIMA, 'M-1', NIET_VIA);
+    await o.voorbereiden.opslaan(FATIMA, 'M-1', NIET_VIA, null);
     expect(o.regels()).toContainEqual({
       actor: 'C-15',
       actortype: 'medewerker',
@@ -846,7 +846,7 @@ describe('R-031 de toewijzing bij het bekendmaken', () => {
     o.opslag.cliënten.set('M-2', 'P-1');
     o.opslag.aanvragen = [aanvraag, { ...aanvraag, id: 'A-2', melding: 'M-2' }];
     await klaarVoorVaststellen(o);
-    await o.voorbereiden.opslaan(FATIMA, 'M-2', CONCEPT);
+    await o.voorbereiden.opslaan(FATIMA, 'M-2', CONCEPT, null);
     await o.voorbereiden.aanbieden(FATIMA, 'M-2', { versie: 1, verslagversie: null });
     await o.besluiten.keurGoed(ALLEEN_TOETSER, 'A-2', { versie: 1, verslagversie: null });
 

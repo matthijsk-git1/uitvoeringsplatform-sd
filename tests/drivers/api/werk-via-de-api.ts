@@ -201,7 +201,10 @@ export class WerkMetHetPlatformViaDeApi extends WerkMetHetPlatform {
 
   async vulVerslagIn(melding: string, letters: readonly string[]): Promise<void> {
     const pad = `/meldingen/${encodeURIComponent(melding)}/verslag`;
-    const antwoord = await this.#vraag(pad, 'PUT', { onderwerpen: letters.map((l) => onderwerp(l)) });
+    const geopend = await this.#vraag(pad);
+    if (geopend.status !== 200) throw new Error(`GET ${pad}: ${geopend.status}`);
+    const { conceptversie } = (await geopend.json()) as { conceptversie: number | null };
+    const antwoord = await this.#vraag(pad, 'PUT', { conceptversie, onderwerpen: letters.map((l) => onderwerp(l)) });
     if (antwoord.status !== 200) throw new Error(`PUT ${pad}: ${antwoord.status}`);
   }
 
@@ -646,7 +649,11 @@ export class WerkMetHetPlatformViaDeApi extends WerkMetHetPlatform {
 
   async bereidToekenningVoor(melding: string, motivering: string | null): Promise<void> {
     const pad = `/meldingen/${encodeURIComponent(melding)}/beschikking/concept`;
-    const antwoord = await this.#vraag(pad, 'PUT', { ...TOEKENNING, motivering });
+    const antwoord = await this.#vraag(pad, 'PUT', {
+      ...TOEKENNING,
+      motivering,
+      conceptversie: (await this.#beschikking(melding)).concept?.versie ?? null,
+    });
     if (antwoord.status !== 200) throw new Error(`PUT ${pad}: ${antwoord.status}`);
   }
 
@@ -658,6 +665,7 @@ export class WerkMetHetPlatformViaDeApi extends WerkMetHetPlatform {
     const pad = `/meldingen/${encodeURIComponent(melding)}/beschikking/concept`;
     const antwoord = await this.#vraag(pad, 'PUT', {
       ...TOEKENNING,
+      conceptversie: (await this.#beschikking(melding)).concept?.versie ?? null,
       motivering,
       nietViaBerichtenverkeer: true,
       ...(reden === null ? {} : { redenNietViaBerichtenverkeer: reden }),

@@ -97,7 +97,13 @@ export class GeheugenVerslagopslag implements Verslagtransacties, PortaalVerslag
       concept: async (verslag) => this.concepten.get(verslag),
       bewaarConcept: async (verslag, bijgewerkt, bijgewerktDoor, onderwerpen) => {
         eisLock(meldingVan(verslag));
-        this.concepten.set(verslag, { verslag, bijgewerkt, bijgewerktDoor, onderwerpen });
+        this.concepten.set(verslag, {
+          verslag,
+          conceptversie: (this.concepten.get(verslag)?.conceptversie ?? 0) + 1,
+          bijgewerkt,
+          bijgewerktDoor,
+          onderwerpen,
+        });
       },
       versies: async (verslag) =>
         (this.versies.get(verslag) ?? []).map(({ versie, verstrektOp, verstrektAan }) => ({
@@ -191,6 +197,12 @@ export class GeheugenVerslagopslag implements Verslagtransacties, PortaalVerslag
   /** Een concept met deze onderwerpen klaarzetten, zoals de consulent het opsloeg. */
   zetConcept(melding: string, verslag: string, onderwerpen: readonly Onderwerp[], door = 'C-15'): void {
     this.verslagen.set(melding, verslag);
-    this.concepten.set(verslag, { verslag, bijgewerkt: CONCEPT_BIJGEWERKT, bijgewerktDoor: door, onderwerpen });
+    this.concepten.set(verslag, {
+      verslag,
+      conceptversie: 1,
+      bijgewerkt: CONCEPT_BIJGEWERKT,
+      bijgewerktDoor: door,
+      onderwerpen,
+    });
   }
 }

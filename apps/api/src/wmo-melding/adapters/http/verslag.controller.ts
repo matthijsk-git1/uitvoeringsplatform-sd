@@ -39,6 +39,7 @@ const onderwerpSchema = z
   })
   .strict();
 const conceptSchema = z.object({ onderwerpen: z.array(onderwerpSchema).max(20) }).strict();
+const opslaanSchema = conceptSchema.extend({ conceptversie: z.number().int().positive().nullable() });
 // Besluit B5 (#257; ADR-0028, aanvulling 2026-12-04): het `bijgewerkt` van het concept zoals de consulent het zag,
 // of null als er toen nog niets was opgeslagen. Verplicht; of het klopt, toetst de use case (409 met een auditregel).
 const bijgewerktSchema = z.string().max(40).nullable();
@@ -91,12 +92,17 @@ export class VerslagController {
     @Body() body: unknown,
   ): Promise<ConceptVoorDeConsulent> {
     const meldingId = leesMeldingId(id);
-    const invoer = conceptSchema.safeParse(body ?? {});
+    const invoer = opslaanSchema.safeParse(body ?? {});
     if (!invoer.success) throw new BadRequestException('Ongeldig verzoek');
     try {
-      return await this.conceptBijwerken.bijwerken(gebruiker, meldingId, invoer.data.onderwerpen);
+      return await this.conceptBijwerken.bijwerken(
+        gebruiker,
+        meldingId,
+        invoer.data.onderwerpen,
+        invoer.data.conceptversie,
+      );
     } catch (fout) {
-      throw alsHttpFout(fout);
+      throw alsVerslagFout(fout);
     }
   }
 

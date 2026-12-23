@@ -41,6 +41,7 @@ import { REDEN_NIET_OPNIEUW_VERSTUREN_MAX } from '../../domain/opnieuw-versturen
 // klopt, toetst de use case, zodat een fout in de inhoud 422 met een auditregel geeft en geen 400 zonder.
 const tekst = (max: number) => z.string().max(max).nullish();
 const conceptSchema = z.strictObject({
+  conceptversie: z.number().int().positive().nullable(),
   // Ruimer dan de grens van het domein, zodat "te lang" een 422 met een auditregel is.
   motivering: tekst(MOTIVERING_MAX * 2),
   ingangsdatum: tekst(10),
@@ -145,8 +146,8 @@ export class BeschikkingController {
     @Body() body: unknown,
   ): Promise<BeschikkingVoorDeConsulent> {
     const melding = leesMeldingId(id);
-    const invoer = leesBody(conceptSchema, body);
-    return uitvoeren(() => this.voorbereiden.opslaan(gebruiker, melding, invoer));
+    const { conceptversie, ...invoer } = leesBody(conceptSchema, body);
+    return uitvoeren(() => this.voorbereiden.opslaan(gebruiker, melding, invoer, conceptversie));
   }
 
   /**

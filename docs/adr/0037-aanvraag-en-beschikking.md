@@ -391,3 +391,16 @@ De eerdere keuze om alleen de stand op het besluitscherm te tonen vervalt.
   op het besluitscherm nog zichtbaar is. Een nieuwe terugsturing levert een nieuwe taak op.
 - De actuele toewijzing bepaalt wie de taak ziet (ADR-0029). Er is geen aparte opslag of afhandelknop.
   De historische terugsturing blijft een besluitmoment. De reden blijft achter de bestaande doelcontrole (ADR-0024).
+
+## Aanvulling 2026-12-23 · gelijktijdig opslaan (AUD-021)
+
+- Besluit van Matthijs [P]. Bij het opslaan van een conceptbeschikking is `conceptversie` verplicht.
+  De waarde is de gelezen `concept.versie`, of null vóór de eerste opslag. Ontbrekend of ongeldig geeft 400.
+  Onder de bestaande lock en na de toegangscontrole vergelijkt de API dit met het laatste volgnummer.
+  Een verschil geeft 409 met reden `concept veranderd` en de bestaande auditregel voor geweigerd voorbereiden,
+  zonder tekst. Ook bij twee eerste schrijvers slaagt er maar één. Ongewijzigde inhoud met de juiste versie
+  voegt nog steeds geen rij toe.
+- Na een conflict vergelijkt de consulent de eigen invoer met een opnieuw opgevraagde beschikking.
+  Dezelfde regels voor hervatten en ingetrokken toegang gelden als bij het verslag (ADR-0028).
+  Een bekendgemaakte beschikking kan niet worden hervat. Het aanbieden en vaststellen blijven de versies
+  van het besluit én het verstrekte verslag controleren volgens AUD-001.

@@ -107,6 +107,10 @@ en de auditregel met de beheerder als actor.
   (migratie 0035); een auditregel `taak afhandelen`; 404 en 409 zoals hierboven, 422 met `reden` zonder reden of met
   een te lange)
 
+Bij een teruggestuurde laatste aanbieding bevat de eigen regel in `GET /werkvoorraad` ook
+`besluitTeruggestuurd: true`. In `GET /taken` en `GET /meldingen/:id` staat dan een afgeleide taak
+`besluit teruggestuurd` tot opnieuw aanbieden. De reden staat alleen bij het besluit (ADR-0037, AUD-020).
+
 Een taak `retourbericht` noemt in `GET /taken` en bij de zaak de aanleiding en de retourcodes; een afgeronde melding
 met een open taak staat in `GET /teamwerkvoorraad` (onderaan, zonder termijn) en kan worden herverdeeld en
 overgedragen (ADR-0038, optie 6A).

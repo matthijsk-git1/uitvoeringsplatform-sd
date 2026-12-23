@@ -30,6 +30,7 @@ export interface MeldingRecord {
   aanvraagdatum: string | null;
   /** Heeft de melding een open taak? Voor de teamwerkvoorraad bij een afgeronde melding (ADR-0038, optie 6A). */
   openTaak?: boolean;
+  besluitTeruggestuurd?: boolean;
 }
 
 type MeldingRij = Selectable<MeldingTabel> & {
@@ -85,6 +86,39 @@ const meldingen = (db: Kysely<Schema>) =>
         )
         .as('open_taak'),
     );
+
+// AUD-020: alleen de toets van de hoogste aangeboden versie telt. Een tussentijds
+// opgeslagen concept laat het werk open. De reden blijft achter de aparte raadpleging.
+function teruggestuurd(db: Kysely<Schema>) {
+  return db
+    .selectFrom('aanvraag as a')
+    .innerJoin('aanbieding as ab', 'ab.aanvraag', 'a.id')
+    .innerJoin('toets as t', (j) =>
+      j.onRef('t.aanvraag', '=', 'ab.aanvraag').onRef('t.volgnummer', '=', 'ab.volgnummer'),
+    )
+    .select(['a.melding', 'ab.volgnummer', 't.getoetst_op'])
+    .where('t.uitkomst', '=', 'teruggestuurd')
+    .where((eb) =>
+      eb.not(
+        eb.exists(
+          eb
+            .selectFrom('aanbieding as later')
+            .select('later.volgnummer')
+            .whereRef('later.aanvraag', '=', 'ab.aanvraag')
+            .whereRef('later.volgnummer', '>', 'ab.volgnummer'),
+        ),
+      ),
+    );
+}
+
+function besluitTaak(rij: { melding: string; volgnummer: number }) {
+  return {
+    id: `besluit-${rij.melding}-${rij.volgnummer}`,
+    soort: 'besluit teruggestuurd' as const,
+    correctieverzoek: null,
+    retourbericht: null,
+  };
+}
 
 /** Opslag van meldingen; elke aanroep is gebonden aan één gemeente (ADR-0012). */
 export class MeldingOpslag implements MeldingenSchrijver, MeldingInhoudLezer, OpenTakenLezer {
@@ -151,6 +185,7 @@ export class MeldingOpslag implements MeldingenSchrijver, MeldingInhoudLezer, Op
       .select(['v.ingediend_op', 'a.tijdstip'])
       .where('verslag.melding', '=', id)
       .execute();
+    const terug = await teruggestuurd(db).where('a.melding', '=', id).executeTakeFirst();
     const taken = await db
       .selectFrom('taak')
       .leftJoin('taakafhandeling', 'taakafhandeling.taak', 'taak.id')
@@ -181,16 +216,19 @@ export class MeldingOpslag implements MeldingenSchrijver, MeldingInhoudLezer, Op
       })),
       hulpvraag: melding?.hulpvraag ?? null,
       eersteVerstrekking: eerste?.eerste ? new Date(eerste.eerste).toISOString() : null,
-      taken: taken.map((t) => ({
-        id: t.id,
-        soort: alsTaaksoort(t.soort),
-        correctieverzoek: t.correctieverzoek,
-        retourbericht: alsRetourtaak(t.aanleiding, t.retourcodes),
-        afgehandeld:
-          t.afgehandeld_door === null || t.tijdstip === null
-            ? null
-            : { door: t.afgehandeld_door, tijdstip: new Date(t.tijdstip).toISOString() },
-      })),
+      taken: [
+        ...(terug ? [{ ...besluitTaak(terug), afgehandeld: null }] : []),
+        ...taken.map((t) => ({
+          id: t.id,
+          soort: alsTaaksoort(t.soort),
+          correctieverzoek: t.correctieverzoek,
+          retourbericht: alsRetourtaak(t.aanleiding, t.retourcodes),
+          afgehandeld:
+            t.afgehandeld_door === null || t.tijdstip === null
+              ? null
+              : { door: t.afgehandeld_door, tijdstip: new Date(t.tijdstip).toISOString() },
+        })),
+      ],
     };
   }
 
@@ -199,8 +237,12 @@ export class MeldingOpslag implements MeldingenSchrijver, MeldingInhoudLezer, Op
    * de bekende soorten; niets van persoon of kandidaat (besluit 4).
    */
   async openTakenVan(gemeente: GemeenteId, consulentId: string): Promise<OpenTaak[]> {
-    const rijen = await this.#databases
-      .voor(gemeente)
+    const db = this.#databases.voor(gemeente);
+    const terug = await teruggestuurd(db)
+      .innerJoin('melding', 'melding.id', 'a.melding')
+      .where('melding.toegewezen_aan', '=', consulentId)
+      .execute();
+    const rijen = await db
       .selectFrom('taak')
       .innerJoin('melding', 'melding.id', 'taak.melding')
       .leftJoin('taakafhandeling', 'taakafhandeling.taak', 'taak.id')
@@ -220,22 +262,31 @@ export class MeldingOpslag implements MeldingenSchrijver, MeldingInhoudLezer, Op
       .orderBy('taak.aangemaakt')
       .orderBy('taak.id')
       .execute();
-    return rijen.map((t) => ({
-      id: t.id,
-      soort: alsTaaksoort(t.soort),
-      melding: t.melding,
-      correctieverzoek: t.correctieverzoek,
-      retourbericht: alsRetourtaak(t.aanleiding, t.retourcodes),
-      sinds: new Date(t.aangemaakt).toISOString(),
-    }));
+    return [
+      ...terug.map((t) => ({ ...besluitTaak(t), melding: t.melding, sinds: new Date(t.getoetst_op).toISOString() })),
+      ...rijen.map((t) => ({
+        id: t.id,
+        soort: alsTaaksoort(t.soort),
+        melding: t.melding,
+        correctieverzoek: t.correctieverzoek,
+        retourbericht: alsRetourtaak(t.aanleiding, t.retourcodes),
+        sinds: new Date(t.aangemaakt).toISOString(),
+      })),
+    ];
   }
 
   /** De meldingen die aan deze consulent zijn toegewezen, in de database van de eigen gemeente. */
   async toegewezenAan(gemeente: GemeenteId, consulentId: string): Promise<MeldingRecord[]> {
-    const rijen = await meldingen(this.#databases.voor(gemeente))
+    const db = this.#databases.voor(gemeente);
+    const rijen = await meldingen(db)
+      .leftJoin(teruggestuurd(db).as('terug'), 'terug.melding', 'melding.id')
+      .select('terug.volgnummer as terugversie')
       .where('melding.toegewezen_aan', '=', consulentId)
       .execute();
-    return rijen.map(naarRecord);
+    return rijen.map((rij) => ({
+      ...naarRecord(rij),
+      ...(rij.terugversie !== null ? { besluitTeruggestuurd: true } : {}),
+    }));
   }
 
   /** De meldingen die bij een van deze teams liggen, in de database van de eigen gemeente (ADR-0020). */

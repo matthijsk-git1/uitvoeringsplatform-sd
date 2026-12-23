@@ -454,3 +454,17 @@ it('combineert status en termijnsoort, verbreedt tijdelijk en hervat zonder zoek
   expect(window.location.hash).toBe('');
   expect(within(screen.getByRole('table')).getAllByRole('link')).toHaveLength(2);
 });
+
+it('AUD-020: toont alleen het signaal en de link op de eigen werkvoorraadregel', async () => {
+  bff.ingelogd();
+  bff.routes['GET /api/werkvoorraad'] = ok({
+    ...werkvoorraad,
+    meldingen: werkvoorraad.meldingen.map((m) => (m.id === 'M-1' ? { ...m, besluitTeruggestuurd: true } : m)),
+  });
+  render(<App />);
+  expect(await screen.findByText('Besluit teruggestuurd')).toBeDefined();
+  expect(screen.getByRole('link', { name: 'Bekijk besluit bij melding M-1' }).getAttribute('href')).toBe(
+    '/meldingen/M-1/besluit',
+  );
+  expect(bff.verzoeken.some((v) => v.pad.includes('beschikking'))).toBe(false);
+});

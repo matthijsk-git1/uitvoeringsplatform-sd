@@ -3,11 +3,17 @@ import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { toetsDoel } from '../../autorisatie/domain/rol-doel.js';
 import { inWerkvoorraad } from '../domain/status.js';
 import type { AuditSchrijver, MeldingenLezer, Medewerker } from './poorten.js';
-import { regelVoor, sorteer, type WerkvoorraadRegel } from './werkvoorraad-regel.js';
+import { WERKVOORRAAD_VELDEN, regelVoor, sorteer, type WerkvoorraadRegel } from './werkvoorraad-regel.js';
+
+type EigenRegel = WerkvoorraadRegel & { readonly besluitTeruggestuurd?: true };
+export const VELDEN_BIJ_TERUGSTUREN = [
+  ...WERKVOORRAAD_VELDEN,
+  'besluitTeruggestuurd',
+] as const satisfies readonly (keyof EigenRegel)[];
 
 export interface Werkvoorraad {
   readonly peildatum: Kalenderdatum;
-  readonly meldingen: readonly WerkvoorraadRegel[];
+  readonly meldingen: readonly EigenRegel[];
 }
 
 /** Geen rol consulent, of het doel `onderzoek` past niet bij de rollen (R-005): 403 zonder auditregel (B1, zoals T6). */
@@ -40,7 +46,12 @@ export class WerkvoorraadBekijken {
     }
     const meldingen = await this.lezer.toegewezenAan(consulent.gemeente, consulent.id);
     const regels = sorteer(
-      meldingen.filter((melding) => inWerkvoorraad(melding.status)).map((melding) => regelVoor(melding, peildatum)),
+      meldingen
+        .filter((melding) => inWerkvoorraad(melding.status))
+        .map((melding) => ({
+          ...regelVoor(melding, peildatum),
+          ...(melding.besluitTeruggestuurd ? { besluitTeruggestuurd: true as const } : {}),
+        })),
     );
     for (const regel of regels) {
       await this.audit.schrijf(consulent.gemeente, {

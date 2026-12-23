@@ -300,17 +300,33 @@ function Werkvoorraadtabel({
             <Termijn key="termijn" melding={m} />,
             <span key="status" className="werkvoorraad__status">
               {m.status}
+              {m.besluitTeruggestuurd && (
+                <>
+                  <br />
+                  <strong>Besluit teruggestuurd</strong>
+                </>
+              )}
             </span>,
-            m.status === 'nieuw' && (
-              <Button
-                key="oppakken"
-                purpose="secondary"
-                aria-label={`Oppakken melding ${m.id}`}
-                disabled={bezig}
-                onClick={(event) => onOppakken(m.id, event.currentTarget)}
+            m.besluitTeruggestuurd ? (
+              <Link
+                key="besluit"
+                href={metPeildatum(`/meldingen/${encodeURIComponent(m.id)}/besluit`, peildatum)}
+                aria-label={`Bekijk besluit bij melding ${m.id}`}
               >
-                Oppakken
-              </Button>
+                Bekijk besluit
+              </Link>
+            ) : (
+              m.status === 'nieuw' && (
+                <Button
+                  key="oppakken"
+                  purpose="secondary"
+                  aria-label={`Oppakken melding ${m.id}`}
+                  disabled={bezig}
+                  onClick={(event) => onOppakken(m.id, event.currentTarget)}
+                >
+                  Oppakken
+                </Button>
+              )
             ),
           ],
         }))}

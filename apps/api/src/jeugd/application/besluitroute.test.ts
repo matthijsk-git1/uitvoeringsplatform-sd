@@ -298,6 +298,8 @@ describe('wat de jeugdbesluitvormer ziet', () => {
       woonplaats: { houdtTegen: null },
       houdtTegen: null,
     });
+    // Niet meer over het kind dan hij nodig heeft.
+    expect(Object.keys(besluit.kind)).toEqual(['naam', 'leeftijd']);
     expect(gevraagd).toBe(0);
   });
 

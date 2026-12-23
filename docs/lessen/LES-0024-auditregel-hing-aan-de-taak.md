@@ -3,7 +3,7 @@
 - Context: jeugd, ketenverzender (R-039, R-044; ADR-0043)
 - Categorie: audit
 - Herhaling van: nee. Verwant aan LES-0009: een regel over de audit geldt voor elk pad naar de gegevens.
-- Status: voorstel
+- Status: goedgekeurd (Matthijs, 2026-12-23)
 
 ## Wat ging er mis
 

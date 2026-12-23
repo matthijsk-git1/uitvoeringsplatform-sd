@@ -88,8 +88,8 @@ termijnenwet veranderen per die datum niet.
     rechtsgevolg is en, als die er is, de datum van de termijn. Daarvoor is een aanvulling op ADR-0031 nodig, en een
     herziening van `kennisgeving.md` in het dreigingsmodel, omdat een datum en de soort zaak dan in de mailbox staan.
 
-  Daarna R-021 aanpassen met een geldigheid vanaf 2027-01-01, een golden case laten opstellen voor een kennisgeving in
-  2027 (alleen door de eigenaar; de map golden-cases is alleen-lezen), en `kennisgevingsmail` aanpassen, met de
+  Daarna R-021 aanpassen met een geldigheid vanaf 2027-01-01, een golden case schrijven voor een kennisgeving in
+  2027 (door Claude Code; de merge door de eigenaar is de goedkeuring, ADR-0006, aanvulling 2026-12-22), en `kennisgevingsmail` aanpassen, met de
   peildatum als parameter, want een bericht van vóór 2027-01-01 valt onder de oude regel.
 
 ## 2. Awb art. 2:13: lid 4 vervalt

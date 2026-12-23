@@ -579,6 +579,8 @@ export interface ConceptbeschikkingTabel {
 export interface AanbiedingTabel {
   aanvraag: string;
   volgnummer: number;
+  /** De versie van het verslag waarop is aangeboden; 0 zonder verslag, null van vóór migratie 0054. */
+  verslagversie: number | null;
   aangeboden_door: string;
   aangeboden_op: ColumnType<Date, string, never>;
 }

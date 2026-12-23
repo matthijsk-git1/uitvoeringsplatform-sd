@@ -63,13 +63,13 @@ export function ontbreektVoorVaststellen(
   ];
 }
 
-export type RedenNietVaststellen = 'niet aangeboden' | 'toets ontbreekt' | 'teruggestuurd';
+export type RedenNietVaststellen = 'niet aangeboden' | 'toets ontbreekt' | 'teruggestuurd' | 'aanbieding vervallen';
 
 /**
  * R-030 punt 2: vaststellen kan alleen als de laatste versie is aangeboden en, waar de gemeente toetst, is
  * goedgekeurd en daarna niet veranderd. Dat is precies de stand `wacht op vaststellen` (R-029). Geeft de reden
- * waarom het niet kan, of null. `bekendgemaakt` is geen weigering op de inhoud maar een conflict; dat toetst de
- * use case eerder.
+ * waarom het niet kan, of null. `bekendgemaakt` en `aanbieding vervallen` zijn geen weigering op de inhoud maar een
+ * conflict; die toetst de use case eerder.
  */
 export function redenNietVaststellen(stand: Stand | null): RedenNietVaststellen | null {
   switch (stand) {
@@ -80,6 +80,8 @@ export function redenNietVaststellen(stand: Stand | null): RedenNietVaststellen 
       return 'toets ontbreekt';
     case 'teruggestuurd':
       return 'teruggestuurd';
+    case 'aanbieding vervallen':
+      return 'aanbieding vervallen';
     case 'concept':
     case null:
       return 'niet aangeboden';

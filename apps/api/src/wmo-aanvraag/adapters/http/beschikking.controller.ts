@@ -50,9 +50,15 @@ const conceptSchema = z.strictObject({
   nietViaBerichtenverkeer: z.boolean().nullish(),
   redenNietViaBerichtenverkeer: tekst(REDEN_NIET_VIA_BERICHTENVERKEER_MAX * 2),
 });
-const versieSchema = z.strictObject({ versie: z.number().int().positive().optional() });
-const terugSchema = z.strictObject({
+// Wat er op het scherm stond (`GezieneVersies`): ontbreekt een van beide of klopt ze niet, dan weigert de use case met
+// 409 en een auditregel. `verslagversie` is null als er geen verslag stond.
+const gezieneVersies = {
   versie: z.number().int().positive().optional(),
+  verslagversie: z.number().int().positive().nullish(),
+};
+const versieSchema = z.strictObject(gezieneVersies);
+const terugSchema = z.strictObject({
+  ...gezieneVersies,
   reden: z.string().max(4000).optional(),
 });
 // Ruimer dan de grens van het domein, zodat "te lang" een 422 met een auditregel is.
@@ -143,7 +149,7 @@ export class BeschikkingController {
     return uitvoeren(() => this.voorbereiden.opslaan(gebruiker, melding, invoer));
   }
 
-  /** Biedt de versie aan die de consulent zag. 422 met `ontbreekt` als een verplicht deel leeg is; 409 als ze veranderde. */
+  /** Biedt de versie aan die de consulent zag. 422 met `ontbreekt` als een verplicht deel leeg is; 409 als zij of het verslag veranderde. */
   @Post('aanbieden')
   @HttpCode(200)
   @ToegangInUseCase()
@@ -215,7 +221,7 @@ export class BesluitenController {
    * Vaststellen en bekendmaken (R-030): één handeling, voor de besluitvormer. 403 met een auditregel zonder de rol;
    * 422 met `reden` als het concept niet is aangeboden of (waar de gemeente toetst) niet is goedgekeurd, als een
    * verplicht deel ontbreekt (`ontbreekt`) of als de cliënt niet instemde met het portaal; 409 als de beschikking al
-   * is bekendgemaakt of het concept veranderde.
+   * is bekendgemaakt, of als het concept of het verslag veranderde.
    */
   @Post(':aanvraag/vaststellen')
   @HttpCode(200)

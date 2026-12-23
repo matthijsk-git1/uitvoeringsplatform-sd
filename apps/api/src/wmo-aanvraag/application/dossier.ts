@@ -7,6 +7,7 @@ import { bepaalBeslistermijn } from '../domain/beslistermijn.js';
 import type { OntbrekendDeel } from '../domain/beschikking.js';
 import {
   type Conceptinhoud,
+  isOpLaatsteVerslag,
   ontbrekendeDelen,
   type Stand,
   standVan,
@@ -32,9 +33,17 @@ export class BeschikkingGeweigerd extends OngeldigeInvoer {
   }
 }
 
-/** De conceptbeschikking is intussen veranderd of staat niet meer in de stand die de handeling vraagt: 409. */
+/** De conceptbeschikking of het verslag is intussen veranderd, of de beschikking staat niet meer in de stand die de handeling vraagt: 409. */
 export class StandVeranderd extends Error {
-  constructor(readonly reden: 'concept veranderd' | 'al aangeboden' | 'niet in deze stand' | 'al bekendgemaakt') {
+  constructor(
+    readonly reden:
+      | 'concept veranderd'
+      /** Een nieuwe versie van het verslag: de aanbieding is vervallen, of de handeling ging uit van een andere versie. */
+      | 'verslag veranderd'
+      | 'al aangeboden'
+      | 'niet in deze stand'
+      | 'al bekendgemaakt',
+  ) {
     super(reden);
     this.name = 'StandVeranderd';
   }
@@ -48,6 +57,15 @@ export class GeenRol extends Error {
   }
 }
 
+/**
+ * Wat er op het scherm stond van wie aanbiedt, toetst of vaststelt: de versie van het concept, en de versie van het
+ * verslag (null als er geen verslag stond). De handeling gaat alleen door als beide nog de laatste zijn.
+ */
+export interface GezieneVersies {
+  readonly versie?: number | undefined;
+  readonly verslagversie?: number | null | undefined;
+}
+
 export interface Dossier {
   readonly aanvraag: OpgeslagenAanvraag;
   readonly instelling: Instelling;
@@ -57,6 +75,8 @@ export interface Dossier {
   /** De aanbieding en de toets van die laatste versie. */
   readonly aanbieding: Aanbieding | undefined;
   readonly toets: Toets | undefined;
+  /** De laatst verstrekte versie van het verslag, in dezelfde transactie gelezen als de rest; undefined zonder. */
+  readonly verslag: VerstrektVerslag | undefined;
   /** Null zolang er geen concept is. */
   readonly stand: Stand | null;
   /** Wie een versie opsloeg of aanbood (R-029). */
@@ -76,6 +96,7 @@ export async function leesDossier(
   const aanbiedingen = await opslag.aanbiedingen(aanvraag.id);
   const toetsen = await opslag.toetsen(aanvraag.id);
   const bekendgemaakt = await opslag.isBekendgemaakt(aanvraag.id);
+  const verslag = await opslag.laatsteVerstrekteVersie(aanvraag.melding);
   const laatste = versies.at(-1);
   const aanbieding = laatste && aanbiedingen.find((a) => a.volgnummer === laatste.volgnummer);
   const toets = laatste && toetsen.find((t) => t.volgnummer === laatste.volgnummer);
@@ -87,6 +108,7 @@ export async function leesDossier(
     laatste,
     aanbieding,
     toets,
+    verslag,
     stand:
       laatste === undefined
         ? null
@@ -95,6 +117,7 @@ export async function leesDossier(
             bekendgemaakt,
             aangeboden: aanbieding !== undefined,
             uitkomst: toets?.uitkomst ?? null,
+            opLaatsteVerslag: aanbieding !== undefined && isOpLaatsteVerslag(aanbieding.verslagversie, verslag?.versie),
           }),
     voorbereiders: [...new Set([...versies.map((v) => v.opgeslagenDoor), ...aanbiedingen.map((a) => a.door)])],
     teruggestuurd: laatsteToets?.uitkomst === 'teruggestuurd' ? laatsteToets : undefined,
@@ -165,11 +188,8 @@ export function conceptInBeschikking(versie: Conceptversie): ConceptInBeschikkin
   };
 }
 
-export function blokkenVoor(
-  gemeente: GemeenteId,
-  dossier: Dossier,
-  verslag: VerstrektVerslag | undefined,
-): VasteBlokken {
+export function blokkenVoor(gemeente: GemeenteId, dossier: Dossier): VasteBlokken {
+  const { verslag } = dossier;
   return vasteBlokken({
     aanvraagdatum: dossier.aanvraag.aanvraagdatum,
     voorziening: dossier.aanvraag.voorziening,

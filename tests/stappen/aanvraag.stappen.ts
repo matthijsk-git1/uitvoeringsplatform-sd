@@ -15,11 +15,13 @@ import {
   GemeenteVan,
   HetBekekenBesluit,
   InDeLijstBesluiten,
+  IngetrokkenVolgensHetBericht,
   KennisgeverOverDeBeschikking,
   HeeftNooitIngestemd,
   KiesAlsnogVoorHetPortaal,
   KeurDeConceptbeschikkingGoed,
   LaatDeOnderzoekstermijnVerstrijken,
+  LegVastDatDeAanvraagIsIngetrokken,
   MOTIVERING,
   OpenDeBeschikkingOmVastTeStellen,
   ProbeerAanTeVragen,
@@ -364,6 +366,7 @@ Then('blijft de eerste aanvraag ongewijzigd, met dezelfde aanvraagdatum', () => 
         aanvraagdatum: aanvraagdatumVan(inwoner),
         voorziening: voorzieningVan(inwoner),
         besluitVerstuurdOp: null,
+        ingetrokkenOp: null,
       }),
     ),
   );
@@ -587,6 +590,31 @@ Then(
   'staat in de audittrail van gemeente {string} dat {string} de verzending heeft vastgelegd, met doel {string}',
   (gemeente: string, behandelaar: string, doel: string) =>
     opDeBeschikking(gemeente, behandelaar, 'verzending vastleggen', doel),
+);
+
+// --- Een aanvraag intrekken (R-048; ADR-0045) ---
+
+When('{string} vastlegt dat {string} de aanvraag vandaag per telefoon introk', (wie: string, inwoner: string) =>
+  actorCalled(wie).attemptsTo(LegVastDatDeAanvraagIsIngetrokken(inwoner)),
+);
+
+Then('ziet {string} bij haar/zijn melding dat de aanvraag vandaag is ingetrokken', (inwoner: string) =>
+  actorCalled(inwoner).attemptsTo(
+    Ensure.that(
+      DeEigenAanvraag().as((a) => a?.ingetrokkenOp),
+      equals(vandaag()),
+    ),
+  ),
+);
+
+Then('heeft {string} een bericht "aanvraag ingetrokken" met vandaag als dag', (inwoner: string) =>
+  actorCalled(inwoner).attemptsTo(Ensure.that(IngetrokkenVolgensHetBericht(), equals(vandaag()))),
+);
+
+Then(
+  'staat in de audittrail van gemeente {string} dat {string} het intrekken heeft vastgelegd, met doel {string}',
+  (gemeente: string, behandelaar: string, doel: string) =>
+    opDeBeschikking(gemeente, behandelaar, 'aanvraag intrekken', doel),
 );
 
 When('{string} probeert de beschikking vast te stellen en bekend te maken', (wie: string) => {

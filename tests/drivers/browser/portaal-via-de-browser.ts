@@ -620,11 +620,14 @@ export class GebruikHetPortaalViaDeBrowser extends GebruikHetPortaal {
     await gedaan.waitFor();
     const delen = /^U heeft op (\d{1,2} \p{L}+ \d{4}) (.+) aangevraagd\.$/u.exec((await gedaan.innerText()).trim());
     if (!delen) throw new Error('De kaart Aanvraag noemt de aanvraag niet zoals verwacht');
-    const verstuurd = /is op (\d{1,2} \p{L}+ \d{4}) per post naar u verstuurd\./u.exec(await kaart.innerText())?.[1];
+    const tekst = await kaart.innerText();
+    const verstuurd = /is op (\d{1,2} \p{L}+ \d{4}) per post naar u verstuurd\./u.exec(tekst)?.[1];
+    const ingetrokken = /^U heeft deze aanvraag op (\d{1,2} \p{L}+ \d{4}) ingetrokken\./mu.exec(tekst)?.[1];
     return {
       aanvraagdatum: kalenderdatum(delen[1] ?? ''),
       voorziening: delen[2] ?? '',
       besluitVerstuurdOp: verstuurd === undefined ? null : kalenderdatum(verstuurd),
+      ingetrokkenOp: ingetrokken === undefined ? null : kalenderdatum(ingetrokken),
     };
   }
 
@@ -675,6 +678,11 @@ export class GebruikHetPortaalViaDeBrowser extends GebruikHetPortaal {
       voorziening: (await waardeBij(pagina, 'Aangevraagd').innerText()).trim(),
       uitersteDatum: kalenderdatum(await waardeBij(pagina, 'Beslissing uiterlijk op').innerText()),
     };
+  }
+
+  async ingetrokkenVolgensHetBericht(melding: string): Promise<string | null> {
+    const geopend = await this.#openBerichtBij(melding, /^Bevestiging: uw aanvraag is ingetrokken van /);
+    return geopend === null ? null : kalenderdatum(await waardeBij(geopend.pagina, 'Ingetrokken op').innerText());
   }
 
   /** Het bericht "Besluit op uw aanvraag": de beslissing, de motivering, de rechtsmiddelen en namens wie. */

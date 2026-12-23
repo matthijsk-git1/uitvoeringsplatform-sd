@@ -332,6 +332,8 @@ export interface EigenAanvraag {
   readonly voorziening: string;
   /** De dag waarop het besluit per post is verstuurd (JJJJ-MM-DD); null als dat niet zo is. */
   readonly besluitVerstuurdOp: string | null;
+  /** De dag waarop de inwoner de aanvraag introk (JJJJ-MM-DD); null als dat niet zo is. */
+  readonly ingetrokkenOp: string | null;
 }
 
 /** Het bericht `ontvangstbevestiging aanvraag` zoals de inwoner het leest. */
@@ -482,6 +484,8 @@ export abstract class WerkMetHetPlatform extends Ability {
   abstract stelVast(aanvraag: string): Promise<UitkomstBesluit>;
   /** Opent de brief met de vastgestelde beschikking en legt vast dat hij op deze dag op de post ging; geeft de brief. */
   abstract verstuurBeschikkingPerPost(melding: string, dag: string): Promise<string>;
+  /** Legt vast dat de inwoner de aanvraag op deze dag per telefoon introk (R-048). */
+  abstract trekAanvraagIn(melding: string, dag: string): Promise<void>;
   /** Opent de beschikking en laat haar open staan; wat er daarna verandert, staat niet op dat scherm. */
   abstract openOmVastTeStellen(aanvraag: string): Promise<void>;
   /** Vaststellen en bekendmaken vanaf het scherm van `openOmVastTeStellen`, zonder opnieuw te openen. */
@@ -606,6 +610,8 @@ export abstract class GebruikHetPortaal extends Ability {
   abstract stemAlsnogIn(melding: string): Promise<void>;
   abstract bevestigingVanDeAanvraag(melding: string): Promise<BevestigingVanDeAanvraag | null>;
   abstract beschikkingBij(melding: string): Promise<BeschikkingVoorDeInwoner | null>;
+  /** De dag van intrekken (JJJJ-MM-DD) in het bericht `aanvraag ingetrokken`; null als dat bericht er niet is (R-048). */
+  abstract ingetrokkenVolgensHetBericht(melding: string): Promise<string | null>;
   /** Wat "mijn zaak" zegt over hoe lang de gemeente bewaart (R-034); null zolang de zaak geen categorie heeft. */
   abstract bewaartermijnBij(melding: string): Promise<BewaartermijnVoorDeInwoner | null>;
 }

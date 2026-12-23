@@ -287,12 +287,14 @@ export class GebruikHetPortaalViaDeApi extends GebruikHetPortaal {
         aanvraagdatum: string;
         voorziening: { naam: string };
         besluit: { bekendgemaaktOp: string; kanaal: 'portaal' | 'post' } | null;
+        intrekking: { ingetrokkenOp: string } | null;
       } | null;
     };
     if (aanvraag === null) return null;
-    const { aanvraagdatum, voorziening, besluit } = aanvraag;
+    const { aanvraagdatum, voorziening, besluit, intrekking } = aanvraag;
     const besluitVerstuurdOp = besluit?.kanaal === 'post' ? besluit.bekendgemaaktOp : null;
-    return { aanvraagdatum, voorziening: voorziening.naam, besluitVerstuurdOp };
+    const ingetrokkenOp = intrekking?.ingetrokkenOp ?? null;
+    return { aanvraagdatum, voorziening: voorziening.naam, besluitVerstuurdOp, ingetrokkenOp };
   }
 
   async stemAlsnogIn(melding: string): Promise<void> {
@@ -337,6 +339,12 @@ export class GebruikHetPortaalViaDeApi extends GebruikHetPortaal {
       ondertekening: inhoud.namens,
       tekst: bericht.tekst,
     };
+  }
+
+  async ingetrokkenVolgensHetBericht(melding: string): Promise<string | null> {
+    const bericht = await this.#bericht(melding, 'aanvraag ingetrokken');
+    if (bericht === null) return null;
+    return (JSON.parse(bericht.tekst) as { inhoud: { ingetrokkenOp: string } }).inhoud.ingetrokkenOp;
   }
 
   async staatBevestigingBijDeBerichten(melding: string): Promise<boolean> {

@@ -180,9 +180,10 @@ async function gezagOnderSlot(
   getoetst: GetoetsteAanvrager,
 ): Promise<Gezagsuitkomst> {
   await opslag.vergrendelBlokkade({ ouder, jeugdige });
-  await getoetst.legVast(opslag);
   const geblokkeerd = (await opslag.laatsteBlokkade({ ouder, jeugdige }))?.blokkade;
-  return geblokkeerd ? 'niet bevoegd' : getoetst.bevoegdheid.uitkomst;
+  const uitkomst = geblokkeerd ? 'niet bevoegd' : getoetst.bevoegdheid.uitkomst;
+  await getoetst.legVast(opslag, uitkomst);
+  return uitkomst;
 }
 
 const overAanvraag = (zaak: Awaited<ReturnType<typeof zaakdeelVan>>) => ({

@@ -61,7 +61,8 @@ beforeEach(async () => {
       const rij = { id: `JV-${gevraagd}`, ouder: 'p-ouder', jeugdige: 'p-kind', aanvraag, handeling, tijdstip };
       return {
         bevoegdheid: { regel: 'R-039', uitkomst, andereOuderNodig },
-        legVast: (o) => o.voegVaststellingToe({ ...rij, bron: 'test', antwoord, inOnderzoek: false, uitkomst }),
+        legVast: (o, onderDeLock = uitkomst) =>
+          o.voegVaststellingToe({ ...rij, bron: 'test', antwoord, inOnderzoek: false, uitkomst: onderDeLock }),
       };
     },
   };
@@ -231,6 +232,7 @@ describe('R-049 een aanvraag jeugdhulp intrekken', () => {
   it('een blokkade terwijl de bron nadenkt, telt mee', async () => {
     terwijlDeBronNadenkt = () => gezag.blokkeer(JASMIJN, 'JA-1', { reden: 'uitspraak nog niet in de bron' });
     expect(await reden(trekIn())).toBe('aanvrager niet bevoegd');
+    expect(opslag.vaststellingen.at(-1)).toMatchObject({ handeling: 'intrekken', uitkomst: 'niet bevoegd' });
     niets();
   });
 

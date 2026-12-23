@@ -49,10 +49,17 @@ export async function leesBesluit(
     stand: standVanBesluit({
       versie,
       aangeboden: stukken.aanbiedingen.some((a) => a.concept === versie && a.beoordeling === beoordeling?.versie),
+      vastgesteld: stukken.vastgesteld !== undefined,
       bekendgemaakt: stukken.bekendmaking !== undefined,
     }),
   };
 }
+
+/** Waarom er aan een vastgesteld besluit niets meer verandert, of null zolang het nog kan. */
+export const redenNietMeerTeWijzigen = (stand: Besluitstand): string | null => {
+  if (stand === 'bekendgemaakt') return 'al bekendgemaakt';
+  return stand === 'vastgesteld, nog te versturen' ? 'al vastgesteld' : null;
+};
 
 export const vasteTekstVan = async (
   opslag: Pick<Jeugdwerkopslag, 'ondertekening'>,

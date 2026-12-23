@@ -10,7 +10,13 @@ import type { Besluitconcept, Jeugdwerkopslag, Jeugdwerktransacties } from '../.
 import { ANDERE_OUDER_UITKOMSTEN, CONTACTMANIEREN } from '../../domain/andere-ouder.js';
 import { BEVOEGDHEIDSUITKOMSTEN, BRONANTWOORDEN } from '../../domain/bevoegdheid.js';
 import { BLOKKADEREDENEN } from '../../domain/blokkade.js';
-import { EENHEDEN, FREQUENTIES, type Jeugdbesluit } from '../../domain/besluit.js';
+import {
+  EENHEDEN,
+  FREQUENTIES,
+  type Jeugdbesluit,
+  maakBekend,
+  type VastgesteldJeugdbesluit,
+} from '../../domain/besluit.js';
 import { JEUGD_TEAMROLLEN } from '../../domain/jeugdteam.js';
 import { AF_TE_SLUITEN_TAKEN, GETOETSTE_GEMEENTEHANDELINGEN } from '../../domain/taken.js';
 import { WOONPLAATS_GRONDEN, WOONPLAATS_UITKOMSTEN } from '../../domain/woonplaats.js';
@@ -69,6 +75,17 @@ const uitRij = (rij: Rij) => ({
   geslotenOp: rij.gesloten?.toISOString() ?? null,
   retourenBijSluiten: rij.retouren_gezien,
 });
+
+/** De inhoud is precies wat `voegBesluitToe` schreef; per post zonder laatste dag voor bezwaar, want die volgt uit de verzending. */
+function bekendgemaakt(rij: {
+  readonly inhoud: unknown;
+  readonly kanaal: string;
+  readonly verzonden_op: string | null;
+}): Jeugdbesluit | undefined {
+  if (rij.kanaal !== 'post') return rij.inhoud as Jeugdbesluit;
+  if (rij.verzonden_op === null) return undefined;
+  return maakBekend(rij.inhoud as VastgesteldJeugdbesluit, kalenderdatum(rij.verzonden_op));
+}
 
 const conceptUit = (rij: Selectable<JeugdbesluitconceptTabel>): Besluitconcept => ({
   versie: rij.versie,
@@ -308,9 +325,10 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdwerkopsl
         .orderBy('tijdstip')
         .execute();
       const besluit = await trx
-        .selectFrom('jeugdbesluit')
-        .select(['inhoud', 'bekendgemaakt_op'])
-        .where('aanvraag', '=', aanvraag)
+        .selectFrom('jeugdbesluit as b')
+        .leftJoin('jeugdbesluit_verzending as v', 'v.aanvraag', 'b.aanvraag')
+        .select(['b.inhoud', 'b.kanaal', 'v.verzonden_op'])
+        .where('b.aanvraag', '=', aanvraag)
         .executeTakeFirst();
       const laatste = concepten.at(-1);
       return {
@@ -322,10 +340,9 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdwerkopsl
           tijdstip: a.tijdstip.toISOString(),
         })),
         // De inhoud is precies wat `voegBesluitToe` schreef; de app-rol kan haar niet wijzigen.
-        bekendmaking: besluit && {
-          besluit: besluit.inhoud as Jeugdbesluit,
-          bekendgemaaktOp: besluit.bekendgemaakt_op.toISOString(),
-        },
+        vastgesteld: besluit?.inhoud as VastgesteldJeugdbesluit | undefined,
+        bekendmaking: besluit && bekendgemaakt(besluit),
+        verzondenOp: besluit?.verzonden_op ? kalenderdatum(besluit.verzonden_op) : undefined,
       };
     },
     aanvragenMetAanbieding: async () =>
@@ -366,9 +383,16 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdwerkopsl
           concept: b.concept,
           inhoud: JSON.stringify(b.besluit),
           dagtekening: b.besluit.dagtekening,
+          kanaal: b.kanaal,
           bekendgemaakt_op: b.bekendgemaaktOp,
           vastgesteld_door: b.actor,
         })
+        .execute();
+    },
+    voegVerzendingToe: async (v) => {
+      await trx
+        .insertInto('jeugdbesluit_verzending')
+        .values({ aanvraag: v.aanvraag, verzonden_op: v.verzondenOp, actor: v.actor, tijdstip: v.tijdstip })
         .execute();
     },
     voegBerichtToe: (bericht) => voegBerichtToe(trx, bericht),

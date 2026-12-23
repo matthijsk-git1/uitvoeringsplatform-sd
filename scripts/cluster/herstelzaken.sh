@@ -7,7 +7,8 @@
 
 # Eén afgesloten Jeugdzaak met een rij in elke tabel die aan jeugdaanvraag hangt. In elke rij staat het merkteken. Het bericht
 # aan de aanbieder heeft een retour en het besluitbericht een kennisgeving: de ketenverzender en de kennisgever, die in het
-# cluster doordraaien, hebben er dus niets mee te doen.
+# cluster doordraaien, hebben er dus niets mee te doen. Een echte zaak heeft een bericht in het portaal of een verzending per
+# post; hier staan ze er allebei, omdat elke tabel een rij krijgt.
 jeugdzaak_sql() { # merkteken, aanbieder die al bestaat
   local m="$1" aanbieder="$2"
   cat <<SQL
@@ -52,6 +53,8 @@ insert into jeugdaanbieding (aanvraag, concept, beoordeling, actor, tijdstip)
   values ('$m-JA', 1, 1, '$m-U2', '2027-02-15T10:00:00Z');
 insert into jeugdbesluit (aanvraag, concept, inhoud, dagtekening, bekendgemaakt_op, vastgesteld_door)
   values ('$m-JA', 1, '{"synthetisch": true}', '2027-02-16', '2027-02-16T10:00:00Z', '$m-U3');
+insert into jeugdbesluit_verzending (aanvraag, verzonden_op, actor, tijdstip)
+  values ('$m-JA', '2027-02-16', '$m-U2', '2027-02-16T10:00:00Z');
 insert into jeugdbericht (id, aanvraag, persoon, soort, inhoud, datum, toegankelijk_op) values
   ('$m-JB', '$m-JA', '$m-OUDER', 'besluit', '{"synthetisch": true}', '2027-02-16', '2027-02-16T10:00:00Z');
 insert into kennisgevingvoorkeur (id, persoon, adres, wil_kennisgeving, tijdstip)
@@ -85,9 +88,9 @@ jeugdzaak_weg_sql() { # merkteken
     delete from jeugdtoewijzingstaak where id = '$m-JTT'; delete from jeugdretourbericht where bericht = '$m-JU';
     delete from jeugdverzendpoging where bericht = '$m-JU'; delete from jeugduitgaandbericht where id = '$m-JU';
     delete from jeugdkennisgeving where bericht = '$m-JB'; delete from jeugddocumentvrijgave where document = '$m-JD';"
-  for tabel in jeugdaanbiedertoewijzing jeugdketen_aanwijzing jeugdbericht jeugdbesluit jeugdaanbieding jeugdbesluitconcept \
-    jeugdwoonplaats jeugdbeoordeling jeugddocument jeugdandereouder jeugdblokkade jeugdoppakking jeugdtoewijzing \
-    jeugdbevoegdheid jeugdbetrokkenheid; do
+  for tabel in jeugdaanbiedertoewijzing jeugdketen_aanwijzing jeugdbericht jeugdbesluit_verzending jeugdbesluit \
+    jeugdaanbieding jeugdbesluitconcept jeugdwoonplaats jeugdbeoordeling jeugddocument jeugdandereouder jeugdblokkade \
+    jeugdoppakking jeugdtoewijzing jeugdbevoegdheid jeugdbetrokkenheid; do
     echo "delete from $tabel where aanvraag = '$m-JA';"
   done
   echo "delete from jeugdaanvraag where id = '$m-JA'; delete from kennisgevingvoorkeur where id = '$m-JVK';

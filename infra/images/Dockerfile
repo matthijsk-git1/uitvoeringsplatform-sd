@@ -5,7 +5,7 @@
 
 # Bouwen met dezelfde Node en pnpm als lokaal en in CI. Corepack haalt de pnpm uit
 # packageManager zelf, zonder versiewissel (LES-0002).
-FROM node:24.22.2-alpine3.24@sha256:a34ab6d7f6f4813f4d0c5469d74685604b962fbdbf5793a7bc7b4998ecb867c8 AS bouw
+FROM node:24.24.0-alpine3.24@sha256:0a86784c21bbebb1d901d01fcfb06659da580c0d7e81a712d93e4fa2fb3a89f0 AS bouw
 ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0
 RUN corepack enable
 WORKDIR /bron

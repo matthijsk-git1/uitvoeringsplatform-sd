@@ -24,5 +24,5 @@
   - Kruist `P-1` niets aan, dan slaagt de aanvraag zonder instemming en zonder bericht, zoals voorheen; het besluit
     gaat dan per post (R-030, GC-152 en GC-199).
   - Wordt de aanvraag geweigerd (R-016, een tweede aanvraag), dan wordt de instemming niet vastgelegd.
-  - [Q] Wie al aanvroeg zonder in te stemmen, kan daarna niet alsnog instemmen: daar is geen scherm voor.
+  - Wie al aanvroeg zonder in te stemmen, kan dat later alsnog doen: GC-201 (AUD-004).
 - Opgesteld door / datum: Matthijs / 2026-12-21

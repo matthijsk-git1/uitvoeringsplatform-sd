@@ -84,6 +84,7 @@ Lokaal cluster (`.claude/rules/cluster.md`, `infra/k8s/README.md`). Uitsluitend 
 - `pnpm cluster:specificaties`: de specificaties en axe via de browser tegen het cluster
 - `pnpm cluster:back-up <gemeente> [bestand]`, `pnpm cluster:herstel <gemeente> <bestand>` en
   `pnpm cluster:oefen-herstel [gemeente]`: de audittrail groeit bij een herstel alleen, en vernietigd blijft vernietigd
+- `pnpm cluster:oefen-uitval`: één gemeente valt uit en de andere blijft werken
 - `pnpm cluster:vernietig <gemeente> [--voer-uit]`: hetzelfde beheercommando, in het cluster; niet terug te draaien
 
 Controleren en testen (`.claude/rules/testcommandos.md`, `.claude/rules/ci-scripts.md`):

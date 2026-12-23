@@ -8,8 +8,10 @@ route hier toe, niet in `CLAUDE.md`. De routes van de BFF staan in `.claude/rule
 `pnpm --filter @uitvoeringsplatform/api start`: API na `pnpm build`, op `127.0.0.1:3000` (`HOST`, `PORT`); elke
 databaseverbinding krijgt `lock_timeout` (`DB_LOCK_TIMEOUT_MS`, standaard 5000, ook voor `migreer`); wacht een verzoek
 te lang op een lock, dan 503 met `Retry-After: 2` en een auditregel `<handeling> bezet` (ADR-0033, aanvulling
-2026-11-14); `GET /health` geeft 200 zonder token (liveness, zonder database), `GET /gereed` zonder token 200 als de
-database van elke gemeente antwoordt en anders 503, met alleen de status (readiness, ADR-0014, aanvulling 2026-12-05);
+2026-11-14); `GET /health` geeft 200 zonder token (liveness, zonder database), `GET /gereed` zonder token 200 zolang
+minstens één gemeente te bedienen is en anders 503, met alleen de status (readiness, ADR-0014, aanvulling 2026-12-23);
+geeft de database van een gemeente geen verbinding, of loopt haar schema achter op de code, dan krijgt elke route met een
+token van die gemeente 503 met `Retry-After: 30`; de log noemt de gemeente en de reden, het antwoord niet;
 elke andere route vereist een token uit de realm van een gemeente (ADR-0014); vereist de databasevariabelen,
 `KEYCLOAK_URL` en `API_AUDIENCE` in `.env`.
 

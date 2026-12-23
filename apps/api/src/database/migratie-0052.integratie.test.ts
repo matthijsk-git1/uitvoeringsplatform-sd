@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { TOEWIJZINGSREDENEN } from '../jeugd/domain/aanbiedertoewijzing.js';
 import { beheerdatabase, maakJeugdLeeg, zetJeugdbesluitKlaar } from '../testhulp/jeugd.testhulp.js';
 import * as m0052 from './migraties/0052-jeugdtoewijzing-aan-aanbieder.js';
+import * as m0055 from './migraties/0055-ketenverzender-leest-tot-aangenomen.js';
 import type { Schema } from './schema.js';
 
 // Migratie 0052 (R-044 en R-045 in docs/context/jeugd/regels.md; ADR-0044): de rechten van de app-rol en de verzender, de grenzen van
@@ -158,7 +159,7 @@ describe('migratie 0052: de toewijzing van jeugdhulp aan de aanbieder', () => {
         'jeugdretourbericht:select',
         'jeugdtoewijzingstaak:insert',
         'jeugdtoewijzingstaak:select',
-        'jeugduitgaandbericht:select',
+        // `jeugduitgaandbericht` sinds migratie 0055 alleen per kolom, zonder de XML.
         'jeugdverzendpoging:insert',
         'jeugdverzendpoging:select',
       ]);
@@ -316,6 +317,8 @@ describe('migratie 0052: de toewijzing van jeugdhulp aan de aanbieder', () => {
       await toewijzing(trx);
       expect(await foutVan(trx, () => m0052.down(trx))).toContain('de tabellen gaan niet weg');
       await sql`delete from jeugdaanbiedertoewijzing`.execute(trx);
+      // De view van 0055 hangt aan de tabel; terug gaat in omgekeerde volgorde.
+      await m0055.down(trx);
       await m0052.down(trx);
       await m0052.down(trx);
       await m0052.up(trx);

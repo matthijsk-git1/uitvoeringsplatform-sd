@@ -82,6 +82,7 @@ export interface Schema {
   jeugdtoewijzingstaak: JeugdtoewijzingstaakTabel;
   jeugdketen_aanwijzing: NagebootsteKetenAanwijzingTabel;
   jeugdbericht_te_verzenden: JeugdberichtTeVerzendenView;
+  jeugdberichtinhoud_te_verzenden: JeugdberichtinhoudTeVerzendenView;
   nagebootste_gezagsbron_aanwijzing: NagebootsteGezagsbronAanwijzingTabel;
 }
 
@@ -1050,6 +1051,12 @@ export interface JeugdberichtTeVerzendenView {
   /** Wanneer het gezag voor een verzending het laatst is getoetst. */
   getoetst_op: ColumnType<Date | null, never, never>;
   getoetste_uitkomst: ColumnType<string | null, never, never>;
+}
+
+/** De JW301 van een bericht van Jeugd dat nog niet is aangenomen, voor de ketenverzender (migratie 0055); een view. */
+export interface JeugdberichtinhoudTeVerzendenView {
+  id: ColumnType<string, never, never>;
+  inhoud: ColumnType<string, never, never>;
 }
 
 /** De consulent sloot een taak af (ADR-0029). */

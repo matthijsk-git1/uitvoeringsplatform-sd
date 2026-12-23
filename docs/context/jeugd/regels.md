@@ -217,7 +217,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     taken horen bij de nieuwe consulent (afgeleid, ADR-0029).
   - Na een herstel uit een back-up blijft een herverdeelde zaak bij wie haar vlak ervoor had, en heeft een oud-lid geen toegang tot het
     team (ADR-0021 en ADR-0035, aanvullingen 2026-12-23). [P] (akkoord 2026-12-23)
-  - De jeugdbesluitvormer ziet alleen wat ter vaststelling is aangeboden.
+  - De jeugdbesluitvormer ziet alleen wat ter vaststelling is aangeboden, van de hele gemeente en zonder toewijzing (ADR-0042, J6).
 - Open vragen: geen.
 - Concept-cases: V-J11, V-J21, V-J23.
 - Code: het domein van een team in migratie `0044-domein-bij-team`; welke rol bij welk domein past, het Jeugdteam bij een aanvraag, de
@@ -354,7 +354,8 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
 - Concept-cases: V-J14, V-J16, V-J17.
 - Code: `apps/api/src/jeugd/domain/aanbiedertoewijzing.ts` (het bericht, de redenen en de standen), `application/toewijzingsberichten.ts`
   (de proef bij het aanbieden, de toewijzing bij het bekendmaken), `application/jeugdverzender.ts` (de toets vlak voor het verzenden),
-  `adapters/ijw/` (de JW301, getoetst tegen de XSD) en migratie `0052-jeugdtoewijzing-aan-aanbieder`; in de werkplek
+  `adapters/ijw/` (de JW301, getoetst tegen de XSD) en de migraties `0052-jeugdtoewijzing-aan-aanbieder` en
+  `0055-ketenverzender-leest-tot-aangenomen` (de verzender leest de JW301 tot de aanname); in de werkplek
   `JeugdbesluitScherm.tsx` en `JeugdToewijzing.tsx` (J8).
 
 ## R-045 Het retourbericht en opnieuw versturen

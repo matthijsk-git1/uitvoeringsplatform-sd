@@ -23,7 +23,7 @@ import {
 
 const vlietdorp = 'vlietdorp' as GemeenteId;
 const NU = '2027-02-15T10:00:00.000Z';
-const UB1: BerichtInWachtrij = { id: 'UB-1', identificatie: '41', dagtekening: '2027-02-15', inhoud: '<Bericht/>' };
+const UB1: BerichtInWachtrij = { id: 'UB-1', identificatie: '41', dagtekening: '2027-02-15' };
 
 class Wachtrij implements Verzendtransacties {
   readonly berichten = new Map<string, BerichtInWachtrij>([[UB1.id, UB1]]);
@@ -56,6 +56,7 @@ class Wachtrij implements Verzendtransacties {
     if (this.bezet.has(bericht)) return undefined;
     return werk({
       bericht: async (id) => this.berichten.get(id),
+      inhoud: async () => '<Bericht/>',
       pogingen: async (id) => [...(this.pogingen.get(id) ?? [])],
       heeftRetourbericht: async (id) => this.retouren.some((r) => r.bericht === id),
       meldingBij: async () => 'M-1',
@@ -142,7 +143,7 @@ describe('R-033 de verzender biedt een bericht uit de wachtrij aan', () => {
     const verslag = await verzender.ronde(vlietdorp, NU);
 
     expect(verslag).toMatchObject({ aangenomen: 1, transportfouten: 0 });
-    expect(keten.aangeboden).toEqual([UB1]);
+    expect(keten.aangeboden).toEqual([{ id: 'UB-1', identificatie: '41', inhoud: '<Bericht/>' }]);
     expect(wachtrij.pogingen.get('UB-1')).toEqual([{ uitkomst: 'aangenomen', tijdstip: NU }]);
     expect(wachtrij.audit).toEqual([VERSTREKT]);
   });

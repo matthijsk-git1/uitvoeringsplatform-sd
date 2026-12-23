@@ -7,7 +7,7 @@ import { stopregel } from '../kennisgever/foutregel.js';
 import { JeugdverzendOpslag } from '../jeugd/adapters/database/jeugdverzend-opslag.js';
 import { IjwBerichten } from '../jeugd/adapters/ijw/ijw-berichten.js';
 import { IjwXsd } from '../jeugd/adapters/ijw/xsd.js';
-import { jeugdaanwijzingUitDatabase } from '../jeugd/adapters/keten/aanwijzing.js';
+import { jeugdaanwijzingUitDatabase, jeugdkopUitDatabase } from '../jeugd/adapters/keten/aanwijzing.js';
 import { Jeugdverzender } from '../jeugd/application/jeugdverzender.js';
 import { schrijfHartslag } from '../kennisgever/hartslag.js';
 import { nuAlsTijdstip } from '../klok.js';
@@ -16,7 +16,7 @@ import { kiesGezagsbron } from '../personen/adapters/gezagsbron-keuze.js';
 import { VerzendOpslag } from '../wmo-aanvraag/adapters/database/verzend-opslag.js';
 import { IwmoBerichten } from '../wmo-aanvraag/adapters/iwmo/iwmo-berichten.js';
 import { IwmoXsd } from '../wmo-aanvraag/adapters/iwmo/xsd.js';
-import { aanwijzingUitDatabase } from '../wmo-aanvraag/adapters/keten/aanwijzing.js';
+import { aanwijzingUitDatabase, kopUitDatabase } from '../wmo-aanvraag/adapters/keten/aanwijzing.js';
 import { Ketenverzender } from '../wmo-aanvraag/application/ketenverzender.js';
 import { meldingsdatumUit } from '../wmo-melding/domain/meldingsdatum.js';
 import { leesKetenverzenderInstellingen } from './instellingen.js';
@@ -42,14 +42,14 @@ const verzendinstellingen = { opnieuwNaSeconden: instellingen.opnieuwNaSeconden 
 const verzenders = [
   new Ketenverzender(
     new VerzendOpslag(databases),
-    new NagebootsteKeten(berichten, aanwijzingUitDatabase(databases), vandaag),
+    new NagebootsteKeten(berichten, aanwijzingUitDatabase(databases), kopUitDatabase(databases, berichten), vandaag),
     berichten,
     verzendinstellingen,
   ),
   // Jeugd toetst vlak voor elke poging het gezag (R-044 van jeugd): zonder `GEZAGSBRON` start de verzender niet.
   new Jeugdverzender(
     new JeugdverzendOpslag(databases),
-    new NagebootsteKeten(ijwBerichten, jeugdaanwijzingUitDatabase(databases), vandaag),
+    new NagebootsteKeten(ijwBerichten, jeugdaanwijzingUitDatabase(databases), jeugdkopUitDatabase(databases), vandaag),
     ijwBerichten,
     kiesGezagsbron(process.env, databases),
     randomUUID,

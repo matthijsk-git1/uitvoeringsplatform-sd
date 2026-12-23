@@ -10,9 +10,12 @@ import { collegaSchema } from './mijn-teams';
 
 /** De uiterste beslisdatum met uitleg (R-038 van jeugd); null als ze niet te berekenen is (ADR-0015). */
 export const beslissingSchema = z.object({ einddatum: z.string().nullable(), uitleg: z.string() }).strict();
-const standSchema = z.enum(['nog niet toegewezen', 'toegewezen', 'in behandeling', 'gesloten']);
+// De vaste waarden hieronder zijn die van de API; `jeugdeisen.test.ts` legt ze ernaast (ADR-0028).
+export const JEUGDSTANDEN = ['nog niet toegewezen', 'toegewezen', 'in behandeling', 'gesloten'] as const;
+const standSchema = z.enum(JEUGDSTANDEN);
 /** Hoe ver het besluit is (R-043 van jeugd). */
-export const besluitstandSchema = z.enum(['geen concept', 'concept', 'wacht op vaststellen', 'bekendgemaakt']);
+export const BESLUITSTANDEN = ['geen concept', 'concept', 'wacht op vaststellen', 'bekendgemaakt'] as const;
+export const besluitstandSchema = z.enum(BESLUITSTANDEN);
 /** Een taak over de toewijzing noemt meteen waarom (R-044 en R-045 van jeugd; `TOEWIJZINGSREDENEN` in de API). */
 const TOEWIJZINGSTAKEN = [
   'toewijzing: afgekeurd',
@@ -32,7 +35,8 @@ export const AF_TE_SLUITEN_TAKEN = [
   'retourbericht na sluiten',
 ] as const;
 /** Wat er voor de consulent openstaat (R-039, R-040, R-043 en R-044 van jeugd); de API leidt het af. */
-const taakSchema = z.enum(['andere ouder', 'kind twaalf geworden', ...AF_TE_SLUITEN_TAKEN]);
+export const JEUGDTAKEN = ['andere ouder', 'kind twaalf geworden', ...AF_TE_SLUITEN_TAKEN] as const;
+const taakSchema = z.enum(JEUGDTAKEN);
 
 /** De keuzes bij het vastleggen (`apps/api/src/jeugd/domain/andere-ouder.ts` en `blokkade.ts`); de API toetst ze. */
 export const ANDERE_OUDER_UITKOMSTEN = ['geen bezwaar gebleken', 'bezwaar', 'niet bereikt'] as const;
@@ -63,29 +67,35 @@ export const jeugdwerkvoorraadSchema = z.array(jeugdwerkregelSchema);
 // Wat over het kind, het gezag en de woonplaats is vastgelegd: de consulent en de jeugdbesluitvormer zien hetzelfde.
 export const kindSchema = z.object({ naam: z.string(), leeftijd: z.number().nullable() }).strict();
 export const aanvragerSchema = z.object({ naam: z.string() }).strict();
+export const GEZAGSANTWOORDEN = [
+  'eenhoofdig ouderlijk gezag',
+  'gezamenlijk ouderlijk gezag',
+  'gezamenlijk gezag',
+  'voogdij',
+  'niet te bepalen',
+  'tijdelijk geen gezag',
+] as const;
 /** Het laatste antwoord van de gezagsbron over de aanvrager; null als de bron nog nooit antwoordde. */
 export const gezagSchema = z
   .object({
-    antwoord: z.enum([
-      'eenhoofdig ouderlijk gezag',
-      'gezamenlijk ouderlijk gezag',
-      'gezamenlijk gezag',
-      'voogdij',
-      'niet te bepalen',
-      'tijdelijk geen gezag',
-    ]),
+    antwoord: z.enum(GEZAGSANTWOORDEN),
     /** Zei de bron erbij dat het gezag in onderzoek is? Dan mag de ouder in het portaal nu niets (R-039). */
     inOnderzoek: z.boolean(),
     op: z.string(),
   })
   .strict()
   .nullable();
+/** Waarom vaststellen niet kan (R-040 en R-047 van jeugd). */
+export const REDENEN_ANDERE_OUDER = [
+  'andere ouder niet vastgelegd',
+  'andere ouder niet bereikt',
+  'bezwaar van de andere ouder',
+] as const;
+export const REDENEN_WOONPLAATS = ['woonplaats niet vastgelegd', 'woonplaats in een andere gemeente'] as const;
 export const andereOuderSchema = z
   .object({
     nodig: z.boolean(),
-    houdtTegen: z
-      .enum(['andere ouder niet vastgelegd', 'andere ouder niet bereikt', 'bezwaar van de andere ouder'])
-      .nullable(),
+    houdtTegen: z.enum(REDENEN_ANDERE_OUDER).nullable(),
     /** De nieuwste eerst; de nieuwste geldt. */
     uitkomsten: z.array(
       z
@@ -101,7 +111,7 @@ export const andereOuderSchema = z
   .strict();
 export const woonplaatsSchema = z
   .object({
-    houdtTegen: z.enum(['woonplaats niet vastgelegd', 'woonplaats in een andere gemeente']).nullable(),
+    houdtTegen: z.enum(REDENEN_WOONPLAATS).nullable(),
     vastgelegd: z
       .object({
         uitkomst: z.enum(WOONPLAATS_UITKOMSTEN),
@@ -121,6 +131,8 @@ export const TOEWIJZINGSSTANDEN = [
   'afgekeurd',
   'uitgebleven',
 ] as const;
+/** Waarom er een bericht aan de aanbieder is (R-044 en R-045 van jeugd). */
+export const BERICHTAANLEIDINGEN = ['bekendmaking', 'opnieuw versturen'] as const;
 const toewijzingsstandSchema = z.enum(TOEWIJZINGSSTANDEN);
 /** De toewijzing aan de aanbieder na het bekendmaken (R-044 en R-045 van jeugd); niets uit het bericht zelf. */
 const toewijzingSchema = z
@@ -134,7 +146,7 @@ const toewijzingSchema = z
     berichten: z.array(
       z
         .object({
-          aanleiding: z.enum(['bekendmaking', 'opnieuw versturen']),
+          aanleiding: z.enum(BERICHTAANLEIDINGEN),
           gemaaktOp: z.string(),
           stand: toewijzingsstandSchema,
           retourcodes: z.array(z.string()),
@@ -145,12 +157,13 @@ const toewijzingSchema = z
   .strict();
 
 /** Wat het sluiten van een dossier tegenhoudt (`DOSSIERPUNTEN` in de API). */
-const dossierpuntSchema = z.enum([
+export const DOSSIERPUNTEN = [
   'besluit niet bekendgemaakt',
   'toewijzing onderweg',
   'mail niet verstuurd',
   'open taak',
-]);
+] as const;
+const dossierpuntSchema = z.enum(DOSSIERPUNTEN);
 /** Hoe het met het dossier staat (R-046 van jeugd): wat het sluiten tegenhoudt, en na het sluiten hoe lang het blijft. */
 const dossierSchema = z
   .object({

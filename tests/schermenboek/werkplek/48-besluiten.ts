@@ -147,6 +147,18 @@ export const scherm: Scherm = {
       klaar: (pagina) => pagina.getByRole('region', { name: 'Bekendgemaakt' }),
     },
     {
+      naam: 'verslag-veranderd',
+      beschrijving: 'Vaststellen geweigerd (409): er is intussen een nieuwe versie van het verslag (R-030)',
+      wie: besluitvormer,
+      adres: zaak,
+      bff: {
+        [ZAAK]: ok(besluitWachtOpVaststellen),
+        [VASTSTELLEN]: { status: 409, lichaam: { reden: 'verslag veranderd' } },
+      },
+      handeling: stelVast,
+      klaar: (pagina) => pagina.getByRole('alert').getByText(/^Er is een nieuwe versie van het verslag/),
+    },
+    {
       naam: 'zonder-instemming',
       beschrijving: 'Vaststellen geweigerd (422): de inwoner stemde niet in met het portaal, per post kan nog niet',
       wie: besluitvormer,

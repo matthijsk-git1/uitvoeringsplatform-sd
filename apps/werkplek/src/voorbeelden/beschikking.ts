@@ -103,6 +103,13 @@ export const teruggestuurd: BeschikkingMetAanvraag = {
 
 export const wachtOpVaststellen: BeschikkingMetAanvraag = { ...conceptVolledig, stand: 'wacht op vaststellen' };
 
+/** Na het aanbieden is versie 2 van het verslag verstrekt: de aanbieding en de goedkeuring gelden niet meer (R-028). */
+export const aanbiedingVervallen: BeschikkingMetAanvraag = {
+  ...conceptVolledig,
+  stand: 'aanbieding vervallen',
+  vast: { ...vast, verslag: { versie: 2, verstrektOp: '2026-11-20T08:40:00.000Z' } },
+};
+
 /** Een gemeente zonder toets vooraf: na het aanbieden wacht de beschikking meteen op vaststellen. */
 export const zonderToets: BeschikkingMetAanvraag = { ...conceptVolledig, toets: 'nooit' };
 

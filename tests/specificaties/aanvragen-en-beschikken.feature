@@ -5,7 +5,8 @@
 #   artikelen uit B-001 (Wmo 2015) en B-007 (Awb); de besluiten 1 tot en met 11 in
 #   docs/context/wmo-aanvraag/besluiten-briefing-e.md en PL1 tot en met PL9 in docs/ontwerp/plan-stap-8-en-9.md [P].
 #   ADR-0037 (besloten 2026-12-10).
-# Golden cases: GC-129 tot en met GC-157 in docs/context/wmo-aanvraag/golden-cases/. Elk scenario noemt de zijne.
+# Golden cases: GC-129 tot en met GC-157, en GC-192 tot en met GC-195, in docs/context/wmo-aanvraag/golden-cases/. Elk
+#   scenario noemt de zijne.
 # Voorstel voor de bouw: via de API en via portaal en werkplek in de browser. De datums zijn "vandaag": de API leest
 #   de echte klok (ADR-0015). De vaste datums, het weekend en de feestdagen (GC-137 tot en met GC-141) blijven in de
 #   unittests. Een verstrekt verslag is nodig voor elke aanvraag; een onderzoekstermijn die verstreken is (GC-132) kan
@@ -42,6 +43,8 @@
 #   - "Kees wil een e-mail" gebruikt de bestaande stap "krijgt een e-mail op een eigen adres als er een bericht
 #     klaarstaat".
 #   - "Nog in behandeling" is "nog niet afgerond": zonder oppakken is de status van de melding `nieuw` (R-004).
+# Toegevoegd op 2026-12-23 (AUD-001, #533; ADR-0037, aanvulling; GC-192 tot en met GC-195): de twee scenario's over een
+#   nieuwe versie van het verslag na de goedkeuring. De bestaande scenario's zijn niet veranderd.
 # [Q] Open bij dit concept, voor Matthijs:
 #   1. Het doel `aanvraag doen` voor de inwoner (R-025) is een voorstel.
 #   2. Of de kennisgeving de laatste dag van de bezwaartermijn noemt of alleen "zes weken" (R-030). Het scenario
@@ -222,6 +225,31 @@ Functionaliteit: Aanvragen en beschikken
     En heeft "Marieke" geen bericht "beschikking"
     En staat de melding van "Marieke" nog in de werkvoorraad met de termijn "beslistermijn"
     En staat de geweigerde poging van "Tara" in de audittrail van gemeente "Vlietdorp"
+
+  # R-028, R-029, R-030; ADR-0037, aanvulling 2026-12-23 [P]. GC-192. API en browser: Tara heeft het scherm al open.
+  Scenario: Een nieuwe versie van het verslag laat de goedkeuring vervallen
+    Gegeven een conceptbeschikking voor "Kees" van "Fatima" is goedgekeurd door "Tara"
+    En "Tara" heeft de beschikking open om haar vast te stellen
+    En "Kees" heeft om een correctie gevraagd
+    En "Fatima" heeft de correctie verwerkt in een onderwerp
+    Als "Tara" vanaf dat scherm probeert de beschikking vast te stellen en bekend te maken
+    Dan wordt dat geweigerd omdat het verslag is veranderd
+    En heeft "Kees" geen bericht "beschikking"
+    En is de melding van "Kees" nog niet afgerond
+    En is de aanbieding van de conceptbeschikking vervallen
+    En ziet "Tara" de zaak van "Kees" niet in de lijst Besluiten
+    En staat de geweigerde poging van "Tara" in de audittrail van gemeente "Vlietdorp"
+
+  # R-028, R-029, R-030; ADR-0037, aanvulling 2026-12-23 [P]. GC-192. Alleen via de API: het scherm toetsen de
+  # componenttests, en de stappen via de browser staan in de scenario's hierboven.
+  Scenario: Na een nieuwe versie van het verslag biedt de consulent opnieuw aan
+    Gegeven een conceptbeschikking voor "Kees" van "Fatima" is goedgekeurd door "Tara"
+    En "Kees" heeft om een correctie gevraagd
+    En "Fatima" heeft de correctie verwerkt in een onderwerp
+    Als "Fatima" de conceptbeschikking aanbiedt
+    Dan wacht de conceptbeschikking op de toets
+    En kan "Tara" haar goedkeuren, vaststellen en bekendmaken
+    En noemt de beschikking voor "Kees" versie 2 van het verslag
 
   # R-030, R-005; besluit 7 [P]. GC-153. Voorstel: alleen via de API.
   Scenario: Zonder de rol besluitvormer kan niemand een beschikking vaststellen

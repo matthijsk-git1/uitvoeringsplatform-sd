@@ -275,6 +275,14 @@ export class WerkMetHetPlatformViaDeBrowser extends WerkMetHetPlatform {
     return besluitscherm.stelVastEnMaakBekend(this.#ingelogd, aanvraag);
   }
 
+  openOmVastTeStellen(aanvraag: string): Promise<void> {
+    return besluitscherm.openOmVastTeStellen(this.#ingelogd, aanvraag);
+  }
+
+  stelVastVanafHetOpenScherm(aanvraag: string): Promise<UitkomstBesluit> {
+    return besluitscherm.stelVastVanafHetOpenScherm(this.#ingelogd, aanvraag);
+  }
+
   vernietigingslijst(): Promise<readonly ZaakOpDeVernietigingslijst[] | 'geweigerd'> {
     return vernietigingslijstscherm.vernietigingslijst(this.#ingelogd);
   }

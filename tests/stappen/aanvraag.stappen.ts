@@ -19,12 +19,14 @@ import {
   KeurDeConceptbeschikkingGoed,
   LaatDeOnderzoekstermijnVerstrijken,
   MOTIVERING,
+  OpenDeBeschikkingOmVastTeStellen,
   ProbeerAanTeVragen,
   ProbeerDeConceptbeschikkingAanTeBieden,
   ProbeerDeConceptbeschikkingGoedTeKeuren,
   ProbeerEenAanvraagTeRegistrerenDieMorgenKomt,
   ProbeerTerugTeSturenZonderReden,
   ProbeerVastTeStellen,
+  ProbeerVastTeStellenVanafHetOpenScherm,
   RedenVanDeGeweigerdeAanvraag,
   RedenVanDeGeweigerdeHandeling,
   RegistreerEenAanvraagVan,
@@ -33,6 +35,7 @@ import {
   StuurDeConceptbeschikkingTerug,
   ToetsBijDeBeschikkingVan,
   UitersteDatumHoortBijDeAanvraagdatum,
+  VerslagversieInDeBeschikkingVan,
   VraagAan,
   WatErOntbreekt,
   aanvraagVan,
@@ -517,6 +520,42 @@ When('{string} probeert de beschikking vast te stellen en bekend te maken', (wie
   probeer(wie, 'vaststellen');
   return actorCalled(wie).attemptsTo(ProbeerVastTeStellen(cliënt()));
 });
+
+// Een nieuwe versie van het verslag na het aanbieden (ADR-0037, aanvulling 2026-12-23; GC-192). Het scherm staat al
+// open als de versie verandert; de API-driver onthoudt daarvoor wat het scherm toonde.
+Given('{string} heeft de beschikking open om haar vast te stellen', (besluitvormer: string) =>
+  actorCalled(besluitvormer).attemptsTo(OpenDeBeschikkingOmVastTeStellen(cliënt())),
+);
+
+When('{string} vanaf dat scherm probeert de beschikking vast te stellen en bekend te maken', (wie: string) => {
+  probeer(wie, 'vaststellen');
+  return actorCalled(wie).attemptsTo(ProbeerVastTeStellenVanafHetOpenScherm(cliënt()));
+});
+
+Then('wordt dat geweigerd omdat het verslag is veranderd', () => handelingGeweigerdOmdat('verslag veranderd'));
+
+Then('is de aanbieding van de conceptbeschikking vervallen', () =>
+  actorCalled(consulent()).attemptsTo(
+    Ensure.that(
+      StandVanDeConceptbeschikking(cliënt()),
+      equals({ stand: 'aanbieding vervallen', teruggestuurdMet: null }),
+    ),
+  ),
+);
+
+Then('ziet {string} de zaak van {string} niet in de lijst Besluiten', (wie: string, inwoner: string) =>
+  actorCalled(wie).attemptsTo(BekijkDeLijstBesluiten(), Ensure.that(InDeLijstBesluiten(inwoner), equals(null))),
+);
+
+Then('kan {string} haar goedkeuren, vaststellen en bekendmaken', VOORGESCHIEDENIS, (wie: string) =>
+  actorCalled(wie).attemptsTo(KeurDeConceptbeschikkingGoed(cliënt()), StelVastEnMaakBekend(cliënt())),
+);
+
+Then('noemt de beschikking voor {string} versie {int} van het verslag', (inwoner: string, versie: number) =>
+  actorCalled(TESTBEHEER).attemptsTo(
+    Ensure.that(VerslagversieInDeBeschikkingVan(gemeenteVan(inwoner), inwoner), equals(versie)),
+  ),
+);
 
 Then('wordt dat geweigerd omdat de toets ontbreekt', () => handelingGeweigerdOmdat('toets ontbreekt'));
 Then('wordt dat geweigerd omdat bekendmaken per post nog niet mogelijk is', () =>

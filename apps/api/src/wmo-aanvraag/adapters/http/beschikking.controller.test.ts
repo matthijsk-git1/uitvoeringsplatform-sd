@@ -126,6 +126,7 @@ beforeEach(() => {
   opslag.bsns = new Map([['P-1', TESTINWONERS.kees.bsn]]);
   opslag.instemmingen = new Set(['P-1']);
   opslag.cliënten = new Map([['M-1', 'P-1']]);
+  verstrek(1);
   opslag.instelling = {
     toets: 'altijd',
     functie: 'teammanager Wmo',
@@ -179,10 +180,14 @@ const CONCEPT = {
   omvang: { volume: 2, eenheid: 'uur', frequentie: 'per week' },
 };
 
+/** De laatst verstrekte versie van het verslag wordt deze (R-014, R-017). */
+const verstrek = (versie: number) =>
+  opslag.verslagen.set('M-1', { verslag: 'V-1', versie, verstrektOp: NU, onderwerpen: [] });
+
 /** Fatima slaat op en biedt versie 1 aan; de audit begint daarna leeg. */
 async function aangeboden() {
   await vraag('PUT', '/meldingen/M-1/beschikking/concept', await fatima(), CONCEPT);
-  await vraag('POST', '/meldingen/M-1/beschikking/aanbieden', await fatima(), { versie: 1 });
+  await vraag('POST', '/meldingen/M-1/beschikking/aanbieden', await fatima(), { versie: 1, verslagversie: 1 });
   opslag.audit = [];
 }
 
@@ -199,7 +204,13 @@ describe('besluitmomenten in het zaakverloop', () => {
       uitkomst: 'teruggestuurd',
       reden: 'Synthetische reden',
     });
-    opslag.aanbiedingen.push({ aanvraag: 'A-1', volgnummer: 2, door: 'u-fatima', op: '2027-02-11T09:00:00Z' });
+    opslag.aanbiedingen.push({
+      aanvraag: 'A-1',
+      volgnummer: 2,
+      verslagversie: 1,
+      door: 'u-fatima',
+      op: '2027-02-11T09:00:00Z',
+    });
     const antwoord = await vraag('GET', momentenPad + '?peildatum=2027-02-10', await fatima());
     expect(antwoord.status).toBe(200);
     expect(antwoord.headers.get('cache-control')).toBe('no-store');
@@ -283,6 +294,7 @@ describe('de conceptbeschikking voorbereiden over HTTP (R-028)', () => {
     const opgeslagen = await vraag('PUT', '/meldingen/M-1/beschikking/concept', await fatima(), CONCEPT);
     const aangebodenAntwoord = await vraag('POST', '/meldingen/M-1/beschikking/aanbieden', await fatima(), {
       versie: 1,
+      verslagversie: 1,
     });
 
     expect(opgeslagen.status).toBe(200);
@@ -294,7 +306,10 @@ describe('de conceptbeschikking voorbereiden over HTTP (R-028)', () => {
   it('aanbieden zonder motivering: 422 met reden en wat ontbreekt', async () => {
     await vraag('PUT', '/meldingen/M-1/beschikking/concept', await fatima(), { ...CONCEPT, motivering: null });
 
-    const antwoord = await vraag('POST', '/meldingen/M-1/beschikking/aanbieden', await fatima(), { versie: 1 });
+    const antwoord = await vraag('POST', '/meldingen/M-1/beschikking/aanbieden', await fatima(), {
+      versie: 1,
+      verslagversie: 1,
+    });
 
     expect(antwoord.status).toBe(422);
     expect(await antwoord.json()).toMatchObject({ statusCode: 422, reden: 'onvolledig', ontbreekt: ['motivering'] });
@@ -303,7 +318,10 @@ describe('de conceptbeschikking voorbereiden over HTTP (R-028)', () => {
   it('een verouderde versie aanbieden: 409 met de reden', async () => {
     await vraag('PUT', '/meldingen/M-1/beschikking/concept', await fatima(), CONCEPT);
 
-    const antwoord = await vraag('POST', '/meldingen/M-1/beschikking/aanbieden', await fatima(), { versie: 7 });
+    const antwoord = await vraag('POST', '/meldingen/M-1/beschikking/aanbieden', await fatima(), {
+      versie: 7,
+      verslagversie: 1,
+    });
 
     expect(antwoord.status).toBe(409);
     expect(await antwoord.json()).toMatchObject({ reden: 'concept veranderd' });
@@ -371,7 +389,9 @@ describe('de conceptbeschikking voorbereiden over HTTP (R-028)', () => {
 
     expect((await vraag('GET', '/meldingen/M-1/beschikking', t)).status).toBe(404);
     expect((await vraag('PUT', '/meldingen/M-1/beschikking/concept', t, CONCEPT)).status).toBe(404);
-    expect((await vraag('POST', '/meldingen/M-1/beschikking/aanbieden', t, { versie: 1 })).status).toBe(404);
+    expect(
+      (await vraag('POST', '/meldingen/M-1/beschikking/aanbieden', t, { versie: 1, verslagversie: 1 })).status,
+    ).toBe(404);
 
     expect(opslag.versies).toEqual([]);
     expect(handelingen()).toEqual([
@@ -386,7 +406,9 @@ describe('de conceptbeschikking voorbereiden over HTTP (R-028)', () => {
     expect((await vraag('PUT', '/meldingen/M-1/beschikking/concept', await inwoner(), CONCEPT)).status).toBe(403);
     expect((await vraag('GET', '/meldingen/M-1/beschikking', undefined)).status).toBe(401);
     expect((await vraag('PUT', '/meldingen/M-1/beschikking/concept', undefined, CONCEPT)).status).toBe(401);
-    expect((await vraag('POST', '/meldingen/M-1/beschikking/aanbieden', undefined, { versie: 1 })).status).toBe(401);
+    expect(
+      (await vraag('POST', '/meldingen/M-1/beschikking/aanbieden', undefined, { versie: 1, verslagversie: 1 })).status,
+    ).toBe(401);
     expect(handelingen()).toEqual([]);
   });
 });
@@ -455,8 +477,8 @@ describe('de lijst Besluiten en de toets over HTTP (R-029, PL6)', () => {
   it('goedkeuren: 200, daarna wacht op vaststellen; een tweede keer 409', async () => {
     await aangeboden();
 
-    const eerste = await vraag('POST', '/besluiten/A-1/goedkeuren', await tara(), { versie: 1 });
-    const tweede = await vraag('POST', '/besluiten/A-1/goedkeuren', await tara(), { versie: 1 });
+    const eerste = await vraag('POST', '/besluiten/A-1/goedkeuren', await tara(), { versie: 1, verslagversie: 1 });
+    const tweede = await vraag('POST', '/besluiten/A-1/goedkeuren', await tara(), { versie: 1, verslagversie: 1 });
 
     expect(eerste.status).toBe(200);
     expect(await eerste.json()).toMatchObject({ stand: 'wacht op vaststellen' });
@@ -468,8 +490,12 @@ describe('de lijst Besluiten en de toets over HTTP (R-029, PL6)', () => {
   it('terugsturen zonder reden: 422 met een auditregel; met een reden: 200 en teruggestuurd', async () => {
     await aangeboden();
 
-    const zonder = await vraag('POST', '/besluiten/A-1/terugsturen', await tara(), { versie: 1 });
-    const met = await vraag('POST', '/besluiten/A-1/terugsturen', await tara(), { versie: 1, reden: 'Synthetisch' });
+    const zonder = await vraag('POST', '/besluiten/A-1/terugsturen', await tara(), { versie: 1, verslagversie: 1 });
+    const met = await vraag('POST', '/besluiten/A-1/terugsturen', await tara(), {
+      versie: 1,
+      verslagversie: 1,
+      reden: 'Synthetisch',
+    });
 
     expect(zonder.status).toBe(422);
     expect(await zonder.json()).toMatchObject({ reden: 'reden ontbreekt' });
@@ -488,9 +514,7 @@ describe('de lijst Besluiten en de toets over HTTP (R-029, PL6)', () => {
       'POST',
       '/besluiten/A-1/goedkeuren',
       await token('u-fatima', ['consulent', 'toetser']),
-      {
-        versie: 1,
-      },
+      { versie: 1, verslagversie: 1 },
     );
 
     expect(antwoord.status).toBe(422);
@@ -503,8 +527,10 @@ describe('de lijst Besluiten en de toets over HTTP (R-029, PL6)', () => {
     const t = await fatima();
 
     expect((await vraag('GET', '/besluiten/A-1', t)).status).toBe(403);
-    expect((await vraag('POST', '/besluiten/A-1/goedkeuren', t, { versie: 1 })).status).toBe(403);
-    expect((await vraag('POST', '/besluiten/A-1/terugsturen', t, { versie: 1, reden: 'x' })).status).toBe(403);
+    expect((await vraag('POST', '/besluiten/A-1/goedkeuren', t, { versie: 1, verslagversie: 1 })).status).toBe(403);
+    expect(
+      (await vraag('POST', '/besluiten/A-1/terugsturen', t, { versie: 1, verslagversie: 1, reden: 'x' })).status,
+    ).toBe(403);
 
     expect(opslag.toetsen).toEqual([]);
     expect(handelingen()).toEqual([
@@ -519,7 +545,7 @@ describe('de lijst Besluiten en de toets over HTTP (R-029, PL6)', () => {
     const t = await token('u-x', ['toetser'], 'heuvelstad');
 
     expect((await vraag('GET', '/besluiten/A-1', t)).status).toBe(404);
-    expect((await vraag('POST', '/besluiten/A-1/goedkeuren', t, { versie: 1 })).status).toBe(404);
+    expect((await vraag('POST', '/besluiten/A-1/goedkeuren', t, { versie: 1, verslagversie: 1 })).status).toBe(404);
 
     expect(opslag.toetsen).toEqual([]);
     expect(handelingen()).toEqual([
@@ -532,14 +558,21 @@ describe('de lijst Besluiten en de toets over HTTP (R-029, PL6)', () => {
     await aangeboden();
 
     expect((await vraag('GET', '/besluiten/A-1', await inwoner())).status).toBe(403);
-    expect((await vraag('POST', '/besluiten/A-1/goedkeuren', await inwoner(), { versie: 1 })).status).toBe(403);
+    expect(
+      (await vraag('POST', '/besluiten/A-1/goedkeuren', await inwoner(), { versie: 1, verslagversie: 1 })).status,
+    ).toBe(403);
     expect((await vraag('GET', '/besluiten/A-1', undefined)).status).toBe(401);
-    expect((await vraag('POST', '/besluiten/A-1/goedkeuren', undefined, { versie: 1 })).status).toBe(401);
-    expect((await vraag('POST', '/besluiten/A-1/terugsturen', undefined, { versie: 1 })).status).toBe(401);
-    expect((await vraag('GET', '/besluiten/A%201', await tara())).status).toBe(400);
-    expect((await vraag('POST', '/besluiten/A-1/goedkeuren', await tara(), { versie: 1, reden: 'x' })).status).toBe(
-      400,
+    expect((await vraag('POST', '/besluiten/A-1/goedkeuren', undefined, { versie: 1, verslagversie: 1 })).status).toBe(
+      401,
     );
+    expect((await vraag('POST', '/besluiten/A-1/terugsturen', undefined, { versie: 1, verslagversie: 1 })).status).toBe(
+      401,
+    );
+    expect((await vraag('GET', '/besluiten/A%201', await tara())).status).toBe(400);
+    expect(
+      (await vraag('POST', '/besluiten/A-1/goedkeuren', await tara(), { versie: 1, verslagversie: 1, reden: 'x' }))
+        .status,
+    ).toBe(400);
     expect((await vraag('POST', '/besluiten/A-1/goedkeuren', await tara(), { versie: 'een' })).status).toBe(400);
     expect(handelingen()).toEqual([]);
   });
@@ -551,13 +584,15 @@ describe('vaststellen en bekendmaken over HTTP (R-030)', () => {
   /** Aangeboden en door Tara goedgekeurd; de audit begint daarna leeg. */
   async function goedgekeurd() {
     await aangeboden();
-    await vraag('POST', '/besluiten/A-1/goedkeuren', await tara(), { versie: 1 });
+    await vraag('POST', '/besluiten/A-1/goedkeuren', await tara(), { versie: 1, verslagversie: 1 });
     opslag.audit = [];
   }
 
   it('toont één gezamenlijke mijlpaal voor vaststellen en bekendmaken', async () => {
     await goedgekeurd();
-    expect((await vraag('POST', '/besluiten/A-1/vaststellen', await hanna(), { versie: 1 })).status).toBe(200);
+    expect(
+      (await vraag('POST', '/besluiten/A-1/vaststellen', await hanna(), { versie: 1, verslagversie: 1 })).status,
+    ).toBe(200);
     expect(await (await vraag('GET', momentenPad, await fatima())).json()).toEqual([
       { dag: '2027-02-09', soort: 'aangeboden' },
       { dag: '2027-02-09', soort: 'goedgekeurd' },
@@ -568,7 +603,7 @@ describe('vaststellen en bekendmaken over HTTP (R-030)', () => {
   it('de besluitvormer stelt vast: 200 met vaste velden zonder tekst; no-store; bericht, afgerond en één auditregel', async () => {
     await goedgekeurd();
 
-    const antwoord = await vraag('POST', '/besluiten/A-1/vaststellen', await hanna(), { versie: 1 });
+    const antwoord = await vraag('POST', '/besluiten/A-1/vaststellen', await hanna(), { versie: 1, verslagversie: 1 });
 
     expect(antwoord.status).toBe(200);
     expect(antwoord.headers.get('cache-control')).toBe('no-store');
@@ -594,21 +629,62 @@ describe('vaststellen en bekendmaken over HTTP (R-030)', () => {
 
   it('een tweede keer: 409 al bekendgemaakt; een verouderde versie: 409 concept veranderd', async () => {
     await goedgekeurd();
-    const verouderd = await vraag('POST', '/besluiten/A-1/vaststellen', await hanna(), { versie: 2 });
+    const verouderd = await vraag('POST', '/besluiten/A-1/vaststellen', await hanna(), { versie: 2, verslagversie: 1 });
     expect(verouderd.status).toBe(409);
     expect(await verouderd.json()).toMatchObject({ reden: 'concept veranderd' });
 
-    expect((await vraag('POST', '/besluiten/A-1/vaststellen', await hanna(), { versie: 1 })).status).toBe(200);
-    const tweede = await vraag('POST', '/besluiten/A-1/vaststellen', await hanna(), { versie: 1 });
+    expect(
+      (await vraag('POST', '/besluiten/A-1/vaststellen', await hanna(), { versie: 1, verslagversie: 1 })).status,
+    ).toBe(200);
+    const tweede = await vraag('POST', '/besluiten/A-1/vaststellen', await hanna(), { versie: 1, verslagversie: 1 });
     expect(tweede.status).toBe(409);
     expect(await tweede.json()).toMatchObject({ reden: 'al bekendgemaakt' });
     expect(opslag.beschikkingen).toHaveLength(1);
   });
 
+  it('GC-192 over HTTP: na een nieuwe versie van het verslag 409 `verslag veranderd`, 404 bij openen, niet in de lijst', async () => {
+    await goedgekeurd();
+    verstrek(2);
+    opslag.audit = [];
+
+    const oudScherm = await vraag('POST', '/besluiten/A-1/vaststellen', await hanna(), { versie: 1, verslagversie: 1 });
+    expect(oudScherm.status).toBe(409);
+    expect(await oudScherm.json()).toEqual(expect.objectContaining({ statusCode: 409, reden: 'verslag veranderd' }));
+    expect(handelingen()).toEqual(['vlietdorp: u-hanna vaststellen en bekendmaken geweigerd beschikking A-1']);
+    expect(opslag.beschikkingen).toEqual([]);
+
+    expect((await vraag('GET', '/besluiten/A-1', await hanna())).status).toBe(404);
+    expect(await (await vraag('GET', '/besluiten', await hanna())).json()).toEqual({ besluiten: [] });
+    expect(await (await vraag('GET', '/meldingen/M-1/beschikking', await fatima())).json()).toMatchObject({
+      stand: 'aanbieding vervallen',
+    });
+
+    const opnieuw = { versie: 1, verslagversie: 2 };
+    const aanbieden = await vraag('POST', '/meldingen/M-1/beschikking/aanbieden', await fatima(), opnieuw);
+    expect(aanbieden.status).toBe(200);
+    expect(await aanbieden.json()).toMatchObject({ stand: 'wacht op toets', concept: { versie: 2 } });
+  });
+
+  it('zonder `verslagversie` 409 met een auditregel; een waarde die geen versie kan zijn 400', async () => {
+    await goedgekeurd();
+    opslag.audit = [];
+
+    const zonder = await vraag('POST', '/besluiten/A-1/vaststellen', await hanna(), { versie: 1 });
+    expect(zonder.status).toBe(409);
+    expect(await zonder.json()).toMatchObject({ reden: 'verslag veranderd' });
+    expect(handelingen()).toEqual(['vlietdorp: u-hanna vaststellen en bekendmaken geweigerd beschikking A-1']);
+
+    for (const verslagversie of [0, -1, 1.5, '1']) {
+      const fout = await vraag('POST', '/besluiten/A-1/vaststellen', await hanna(), { versie: 1, verslagversie });
+      expect(fout.status).toBe(400);
+    }
+    expect(opslag.beschikkingen).toEqual([]);
+  });
+
   it('zonder goedkeuring in een gemeente die toetst: 422 toets ontbreekt, met een auditregel', async () => {
     await aangeboden();
 
-    const antwoord = await vraag('POST', '/besluiten/A-1/vaststellen', await hanna(), { versie: 1 });
+    const antwoord = await vraag('POST', '/besluiten/A-1/vaststellen', await hanna(), { versie: 1, verslagversie: 1 });
 
     expect(antwoord.status).toBe(422);
     expect(await antwoord.json()).toMatchObject({ reden: 'toets ontbreekt' });
@@ -620,7 +696,7 @@ describe('vaststellen en bekendmaken over HTTP (R-030)', () => {
     await goedgekeurd();
     opslag.instemmingen = new Set();
 
-    const antwoord = await vraag('POST', '/besluiten/A-1/vaststellen', await hanna(), { versie: 1 });
+    const antwoord = await vraag('POST', '/besluiten/A-1/vaststellen', await hanna(), { versie: 1, verslagversie: 1 });
 
     expect(antwoord.status).toBe(422);
     expect(await antwoord.json()).toMatchObject({ reden: 'bekendmaken per post is nog niet mogelijk' });
@@ -631,9 +707,16 @@ describe('vaststellen en bekendmaken over HTTP (R-030)', () => {
   it('zonder de rol besluitvormer (consulent, toetser): 403 met een auditregel, niets geschreven', async () => {
     await goedgekeurd();
 
-    expect((await vraag('POST', '/besluiten/A-1/vaststellen', await fatima(), { versie: 1 })).status).toBe(403);
     expect(
-      (await vraag('POST', '/besluiten/A-1/vaststellen', await token('u-t', ['toetser']), { versie: 1 })).status,
+      (await vraag('POST', '/besluiten/A-1/vaststellen', await fatima(), { versie: 1, verslagversie: 1 })).status,
+    ).toBe(403);
+    expect(
+      (
+        await vraag('POST', '/besluiten/A-1/vaststellen', await token('u-t', ['toetser']), {
+          versie: 1,
+          verslagversie: 1,
+        })
+      ).status,
     ).toBe(403);
 
     expect(opslag.beschikkingen).toEqual([]);
@@ -650,7 +733,7 @@ describe('vaststellen en bekendmaken over HTTP (R-030)', () => {
       'POST',
       '/besluiten/A-1/vaststellen',
       await token('u-h', ['besluitvormer'], 'heuvelstad'),
-      { versie: 1 },
+      { versie: 1, verslagversie: 1 },
     );
 
     expect(antwoord.status).toBe(404);
@@ -661,9 +744,15 @@ describe('vaststellen en bekendmaken over HTTP (R-030)', () => {
   it('een inwoner: 403; zonder token: 401; een ongeldig ID of een onbekend veld: 400; alle zonder auditregel', async () => {
     await goedgekeurd();
 
-    expect((await vraag('POST', '/besluiten/A-1/vaststellen', await inwoner(), { versie: 1 })).status).toBe(403);
-    expect((await vraag('POST', '/besluiten/A-1/vaststellen', undefined, { versie: 1 })).status).toBe(401);
-    expect((await vraag('POST', '/besluiten/A%201/vaststellen', await hanna(), { versie: 1 })).status).toBe(400);
+    expect(
+      (await vraag('POST', '/besluiten/A-1/vaststellen', await inwoner(), { versie: 1, verslagversie: 1 })).status,
+    ).toBe(403);
+    expect((await vraag('POST', '/besluiten/A-1/vaststellen', undefined, { versie: 1, verslagversie: 1 })).status).toBe(
+      401,
+    );
+    expect(
+      (await vraag('POST', '/besluiten/A%201/vaststellen', await hanna(), { versie: 1, verslagversie: 1 })).status,
+    ).toBe(400);
     expect((await vraag('POST', '/besluiten/A-1/vaststellen', await hanna(), { versie: 1, door: 'x' })).status).toBe(
       400,
     );

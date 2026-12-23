@@ -17,6 +17,7 @@ import {
   type Bekendgemaakt,
   type Besluit,
   type Besluiten,
+  type GezieneVersies,
   haalBesluit,
   haalBesluiten,
   keurGoed,
@@ -94,6 +95,12 @@ type Zaakstand =
   | { soort: 'geen rol' }
   | { soort: 'fout' };
 
+/** De versies die op dit scherm staan; ze gaan mee met goedkeuren, terugsturen en vaststellen. */
+const gezienOp = (besluit: Besluit): GezieneVersies => ({
+  versie: besluit.concept.versie,
+  verslagversie: besluit.verslag?.versie ?? null,
+});
+
 type Geweigerd = Exclude<Uitkomst<unknown>, { gelukt: unknown }>;
 
 const bezet = (opnieuwNa: number | null): string =>
@@ -113,6 +120,8 @@ function weigering(u: Geweigerd, handeling: 'goedgekeurd' | 'teruggestuurd' | 'v
   if (u.status === 409) {
     if (u.reden === 'concept veranderd')
       return `Het concept is intussen veranderd. ${niet} Vernieuw de pagina om de laatste versie te zien.`;
+    if (u.reden === 'verslag veranderd')
+      return `Er is een nieuwe versie van het verslag. ${niet} De consulent controleert het concept en biedt het opnieuw aan; daarna staat de zaak weer bij Besluiten.`;
     if (u.reden === 'al bekendgemaakt') return 'De beschikking is al vastgesteld en bekendgemaakt.';
     return `De conceptbeschikking wacht hier niet meer op. ${niet} Vernieuw de pagina om de stand te zien.`;
   }
@@ -177,7 +186,7 @@ export function BesluitScherm({ aanvraag, ik }: { aanvraag: string; ik: Ik }) {
     if (bezig || besluit === undefined) return;
     zetBezig(true);
     zetFout(null);
-    const uitkomst = await keurGoed(aanvraag, besluit.concept.versie);
+    const uitkomst = await keurGoed(aanvraag, gezienOp(besluit));
     if ('gelukt' in uitkomst) {
       zetStand({ soort: 'gevonden', besluit: uitkomst.gelukt });
       zetBericht('De conceptbeschikking is goedgekeurd. Ze wacht nu op vaststellen.');
@@ -197,7 +206,7 @@ export function BesluitScherm({ aanvraag, ik }: { aanvraag: string; ik: Ik }) {
     zetRedenFout(undefined);
     zetBezig(true);
     zetFout(null);
-    const uitkomst = await stuurTerug(aanvraag, besluit.concept.versie, reden);
+    const uitkomst = await stuurTerug(aanvraag, gezienOp(besluit), reden);
     if ('gelukt' in uitkomst) {
       zetStand({ soort: 'gevonden', besluit: uitkomst.gelukt });
       zetStap('geen');
@@ -213,7 +222,7 @@ export function BesluitScherm({ aanvraag, ik }: { aanvraag: string; ik: Ik }) {
     if (bezig || besluit === undefined) return;
     zetBezig(true);
     zetFout(null);
-    const uitkomst = await stelVast(aanvraag, besluit.concept.versie);
+    const uitkomst = await stelVast(aanvraag, gezienOp(besluit));
     if ('gelukt' in uitkomst) {
       zetStand({ soort: 'bekendgemaakt', uitkomst: uitkomst.gelukt });
       zetBericht('De beschikking is vastgesteld en bekendgemaakt.');

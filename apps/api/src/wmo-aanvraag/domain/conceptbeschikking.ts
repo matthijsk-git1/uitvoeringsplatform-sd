@@ -23,7 +23,14 @@ export const SJABLOONVERSIE = '2026-12';
 export const TOETSINSTELLINGEN = ['altijd', 'nooit'] as const;
 export type Toetsinstelling = (typeof TOETSINSTELLINGEN)[number];
 
-export const STANDEN = ['concept', 'wacht op toets', 'teruggestuurd', 'wacht op vaststellen', 'bekendgemaakt'] as const;
+export const STANDEN = [
+  'concept',
+  'wacht op toets',
+  'teruggestuurd',
+  'aanbieding vervallen',
+  'wacht op vaststellen',
+  'bekendgemaakt',
+] as const;
 export type Stand = (typeof STANDEN)[number];
 
 export type Toetsuitkomst = 'goedgekeurd' | 'teruggestuurd';
@@ -183,16 +190,40 @@ export interface Verloop {
   readonly aangeboden: boolean;
   /** De uitkomst van de toets op die aanbieding, of null. */
   readonly uitkomst: Toetsuitkomst | null;
+  /** Is er op de laatst verstrekte versie van het verslag aangeboden (`isOpLaatsteVerslag`)? */
+  readonly opLaatsteVerslag: boolean;
+}
+
+/** In een aanbieding: er was geen verstrekt verslag (R-028, GC-194). Een versie van het verslag begint bij 1. */
+export const ZONDER_VERSLAG = 0;
+
+/**
+ * Een aanbieding geldt voor één versie van het verslag (R-028; ADR-0037, aanvulling 2026-12-23). Null is een
+ * aanbieding van vóór migratie 0054: op welke versie zij rust, is niet bekend, en dan geldt zij niet.
+ */
+export function isOpLaatsteVerslag(aangebodenOp: number | null, laatsteVersie: number | undefined): boolean {
+  return aangebodenOp === (laatsteVersie ?? ZONDER_VERSLAG);
+}
+
+/**
+ * Zag wie de handeling doet de laatst verstrekte versie van het verslag? Null is "er stond geen verslag"; undefined is
+ * niet meegestuurd, en dat is nooit goed.
+ */
+export function zagLaatsteVerslag(gezien: number | null | undefined, laatsteVersie: number | undefined): boolean {
+  return gezien !== undefined && gezien === (laatsteVersie ?? null);
 }
 
 /**
  * De stand van de conceptbeschikking (R-029), afgeleid. Bij de instelling `nooit` wacht een aangeboden versie meteen
- * op vaststellen. De toets gaat over de versie zoals ze is aangeboden: een nieuwe versie is weer `concept`.
+ * op vaststellen. De toets gaat over de versie zoals ze is aangeboden: een nieuwe versie is weer `concept`. Komt er
+ * na het aanbieden een nieuwe versie van het verslag, dan vervalt de aanbieding met haar goedkeuring (R-028); wat de
+ * toetser terugstuurde, blijft teruggestuurd.
  */
 export function standVan(verloop: Verloop): Stand {
   if (verloop.bekendgemaakt) return 'bekendgemaakt';
   if (!verloop.aangeboden) return 'concept';
   if (verloop.uitkomst === 'teruggestuurd') return 'teruggestuurd';
+  if (!verloop.opLaatsteVerslag) return 'aanbieding vervallen';
   if (verloop.toets === 'nooit' || verloop.uitkomst === 'goedgekeurd') return 'wacht op vaststellen';
   return 'wacht op toets';
 }

@@ -1694,6 +1694,16 @@ export class BeheerTestgegevensViaDeDatabase extends BeheerTestgegevens {
     return rows[0]?.toets ?? null;
   }
 
+  async verslagversieInDeBeschikking(gemeente: string, aanvraag: string): Promise<number | null> {
+    // Uit de momentopname van de tekst (ADR-0037), met SQL zoals hierboven. Zonder beschikking een fout, geen null.
+    const { rows } = await sql<{ versie: number | null }>`
+      select (inhoud->'verslag'->>'versie')::int as versie from beschikking where aanvraag = ${aanvraag}`.execute(
+      database(gemeentecode(gemeente)),
+    );
+    if (rows.length !== 1) throw new Error(`Verwacht één beschikking, gevonden: ${rows.length}`);
+    return rows[0]?.versie ?? null;
+  }
+
   // De toewijzing naar de aanbieder (ADR-0038). Als beheerrol en met SQL: de app-rol leest de XML niet (optie 3A), en
   // zo verandert het schema van deze driver niet.
 

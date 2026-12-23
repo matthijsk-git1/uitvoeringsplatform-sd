@@ -151,6 +151,13 @@ export class GeheugenAanvraagopslag implements Beschikkingtransacties {
         this.berichten.push(bericht);
       },
       laatsteVerstrekteVersie: async (melding) => this.verslagen.get(melding),
+      laatsteVerslagversies: async (meldingen) =>
+        new Map(
+          meldingen.flatMap((m) => {
+            const verslag = this.verslagen.get(m);
+            return verslag === undefined ? [] : [[m, verslag.versie] as const];
+          }),
+        ),
       aanvraag: async (id) => this.aanvragen.find((a) => a.id === id),
       voorzieningen: async () => [...this.voorzieningen].sort((a, b) => a.naam.localeCompare(b.naam, 'nl')),
       instelling: async () => this.instelling,
@@ -184,9 +191,13 @@ export class GeheugenAanvraagopslag implements Beschikkingtransacties {
             .filter((v) => v.aanvraag === a.id)
             .sort((x, y) => x.volgnummer - y.volgnummer)
             .at(-1);
-          const aangeboden =
-            laatste && this.aanbiedingen.some((b) => b.aanvraag === a.id && b.volgnummer === laatste.volgnummer);
-          if (laatste === undefined || !aangeboden || this.beschikkingen.some((b) => b.aanvraag === a.id)) {
+          const aanbieding =
+            laatste && this.aanbiedingen.find((b) => b.aanvraag === a.id && b.volgnummer === laatste.volgnummer);
+          if (
+            laatste === undefined ||
+            aanbieding === undefined ||
+            this.beschikkingen.some((b) => b.aanvraag === a.id)
+          ) {
             return [];
           }
           const toets = this.toetsen.find((t) => t.aanvraag === a.id && t.volgnummer === laatste.volgnummer);
@@ -197,6 +208,7 @@ export class GeheugenAanvraagopslag implements Beschikkingtransacties {
               voorziening: a.voorziening.naam,
               aanvraagdatum: a.aanvraagdatum,
               uitkomst: toets?.uitkomst ?? null,
+              verslagversie: aanbieding.verslagversie,
             },
           ];
         }),

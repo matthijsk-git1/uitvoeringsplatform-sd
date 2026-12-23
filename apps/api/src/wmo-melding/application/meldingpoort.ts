@@ -89,6 +89,11 @@ export interface Meldingpoort {
    */
   laatsteVerstrekteVersie(melding: string): Promise<VerstrektVerslag | undefined>;
   /**
+   * Het nummer van de laatst verstrekte versie van het verslag per melding, zonder inhoud, voor de lijst Besluiten
+   * (R-029). Een melding zonder verstrekt verslag staat er niet in.
+   */
+  laatsteVerslagversies(meldingen: readonly string[]): Promise<ReadonlyMap<string, number>>;
+  /**
    * De taak `retourbericht` met dit ID bij deze melding (R-032 van wmo-aanvraag), of undefined als ze er niet is of
    * van een andere soort is.
    */

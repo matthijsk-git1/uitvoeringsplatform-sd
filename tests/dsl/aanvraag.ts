@@ -188,6 +188,23 @@ export const ProbeerVastTeStellen = (inwoner: string) =>
     besluitpogingen.set(actor.name, await WerkMetHetPlatform.as(actor).stelVastEnMaakBekend(aanvraagVan(inwoner)));
   });
 
+export const OpenDeBeschikkingOmVastTeStellen = (inwoner: string) =>
+  Interaction.where(`#actor opent de beschikking voor ${inwoner} om haar vast te stellen`, (actor) =>
+    WerkMetHetPlatform.as(actor).openOmVastTeStellen(aanvraagVan(inwoner)),
+  );
+
+/** Vanaf het scherm dat al open stond: wat er intussen veranderde, ziet de besluitvormer daar niet. */
+export const ProbeerVastTeStellenVanafHetOpenScherm = (inwoner: string) =>
+  Interaction.where(
+    `#actor probeert vanaf het open scherm de beschikking voor ${inwoner} vast te stellen`,
+    async (actor) => {
+      besluitpogingen.set(
+        actor.name,
+        await WerkMetHetPlatform.as(actor).stelVastVanafHetOpenScherm(aanvraagVan(inwoner)),
+      );
+    },
+  );
+
 // Vragen: de aanvraag
 
 /** Of de aanvraagdatum de dag van het aanvragen is, in Nederlandse tijd (R-025). */
@@ -290,6 +307,12 @@ export const BerichtMetDeBeschikkingVan = (gemeente: string, inwoner: string) =>
 export const ToetsBijDeBeschikkingVan = (gemeente: string, inwoner: string) =>
   Question.about(`welke toets er gold bij de beschikking voor ${inwoner}`, (actor) =>
     BeheerTestgegevens.as(actor).toetsBijDeBeschikking(gemeente, aanvraagVan(inwoner)),
+  );
+
+/** Met Testbeheer: welke versie van het verslag de beschikking noemt. */
+export const VerslagversieInDeBeschikkingVan = (gemeente: string, inwoner: string) =>
+  Question.about(`welke versie van het verslag de beschikking voor ${inwoner} noemt`, (actor) =>
+    BeheerTestgegevens.as(actor).verslagversieInDeBeschikking(gemeente, aanvraagVan(inwoner)),
   );
 
 /** Met Testbeheer: wat de kennisgever over het bericht met de beschikking schreef; wacht op een ronde. */

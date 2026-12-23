@@ -33,7 +33,8 @@ export function alsRetourtaak(aanleiding: string | null, retourcodes: readonly s
   return bekend === undefined ? null : { aanleiding: bekend, retourcodes: [...(retourcodes ?? [])] };
 }
 
-export type Taaksoort = (typeof TAAKSOORTEN)[number];
+// Een teruggestuurd besluit wordt afgeleid, nooit opgeslagen in taak.
+export type Taaksoort = (typeof TAAKSOORTEN)[number] | 'besluit teruggestuurd';
 
 export interface OpgeslagenTaak {
   readonly id: string;

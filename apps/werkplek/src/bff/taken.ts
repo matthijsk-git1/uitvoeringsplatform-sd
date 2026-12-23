@@ -6,7 +6,13 @@ import { CSRF, json, opnieuwNa } from './basis';
 
 const mijnTaakSchema = z.object({
   id: z.string(),
-  soort: z.enum(['mogelijke dubbele persoon', 'overdracht', 'correctieverzoek', 'retourbericht']),
+  soort: z.enum([
+    'mogelijke dubbele persoon',
+    'overdracht',
+    'correctieverzoek',
+    'retourbericht',
+    'besluit teruggestuurd',
+  ]),
   melding: z.string(),
   correctieverzoek: z.string().nullable(),
   /** Bij een taak `retourbericht` (R-032): waarom ze ontstond, en bij een afkeur de retourcodes van de keten. */

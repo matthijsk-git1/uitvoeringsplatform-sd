@@ -124,3 +124,15 @@ Wat de wet zegt (uitgewerkt in het besluitendocument, "Wat de bronnen zeggen"):
   zijn, op elk niveau, en dat die gegevens niet in het antwoord staan; de lijst zelf ligt in de test vast, zodat een
   extra veld een bewuste wijziging van de test vraagt. Verstrekken, de correcties en oppakken toetsen de sleutels in
   hun eigen tests. Er viel geen veld weg: werkplek en portaal merken niets.
+
+## Aanvulling 2026-12-23 • Minimaal taaksignaal (AUD-020)
+
+Besloten door Matthijs. Voor het doel `onderzoek` ziet de toegewezen Wmo-consulent in de eigen werkvoorraad
+bij een open terugsturing één extra veld, `besluitTeruggestuurd: true` (VELDEN_BIJ_TERUGSTUREN).
+Mijn taken en het zaakoverzicht gebruiken de bestaande taakvelden met de soort `besluit teruggestuurd`.
+Zo kan de consulent de lopende beslistermijn bewaken en het werk hervatten. De bestaande raadpleging per
+melding blijft gelden. De teamlijst en het portaal krijgen geen signaal.
+
+De reden, de toetser en de inhoud van het besluit worden hiervoor niet geselecteerd. Alleen na afzonderlijk
+openen van het besluit volgt een nieuwe controle van toewijzing, rol en doel `besluit voorbereiden`, met
+een eigen auditregel. Zie ADR-0037 voor de afleiding.

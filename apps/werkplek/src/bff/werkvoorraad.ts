@@ -20,9 +20,12 @@ export const werkvoorraadregelSchema = z.object({
   uitleg: z.string(),
 });
 
-export const werkvoorraadSchema = z.object({ peildatum: z.string(), meldingen: z.array(werkvoorraadregelSchema) });
+export const werkvoorraadSchema = z.object({
+  peildatum: z.string(),
+  meldingen: z.array(werkvoorraadregelSchema.extend({ besluitTeruggestuurd: z.literal(true).optional() })),
+});
 
-export type Werkvoorraadregel = z.infer<typeof werkvoorraadregelSchema>;
+export type Werkvoorraadregel = Werkvoorraad['meldingen'][number];
 export type Werkvoorraad = z.infer<typeof werkvoorraadSchema>;
 
 export async function haalWerkvoorraad(peildatum?: string): Promise<Werkvoorraad> {

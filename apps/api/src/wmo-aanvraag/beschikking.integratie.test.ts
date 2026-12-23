@@ -1,3 +1,7 @@
+import { Audittrail } from '../audit/audittrail.js';
+import { MeldingOpslag } from '../wmo-melding/adapters/database/melding-opslag.js';
+import { WerkvoorraadBekijken } from '../wmo-melding/application/werkvoorraad-bekijken.js';
+import { TakenBekijken } from '../wmo-melding/application/taken-bekijken.js';
 import { randomUUID } from 'node:crypto';
 import { type Kysely, sql, type Transaction } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -9,7 +13,7 @@ import { kalenderdatum } from '../kalender/domain/kalenderdatum.js';
 import type { Brp, BrpPersoon } from '../personen/application/brp.js';
 import { willekeurigTestnummer } from '../testhulp/bsn.testhulp.js';
 import { RaadplegingenOpslag } from '../wmo-melding/adapters/database/raadplegingen-opslag.js';
-import { MeldingNietGevonden } from '../wmo-melding/application/melding-inzien.js';
+import { MeldingInzien, MeldingNietGevonden } from '../wmo-melding/application/melding-inzien.js';
 import { AanvraagOpslag } from './adapters/database/aanvraag-opslag.js';
 import { IwmoBerichten } from './adapters/iwmo/iwmo-berichten.js';
 import { IwmoXsd } from './adapters/iwmo/xsd.js';
@@ -341,6 +345,54 @@ describe('Vlietdorp: voorbereiden, aanbieden en toetsen (toets altijd)', () => {
       'tara: raadplegen (besluit nemen)',
     ]);
     expect((await auditOp(vd, aanvraag)).every((a) => a.objecttype === 'beschikking')).toBe(true);
+  });
+
+  it('AUD-020: de laatste aanbieding bepaalt de taak, ook bij opslaan en herverdelen', async () => {
+    const { melding, aanvraag } = await maakZaak(vd, FATIMA.id, 'begeleiding');
+    const opslag = new MeldingOpslag(databases);
+    const audit = new Audittrail(databases);
+    const lijst = new WerkvoorraadBekijken(opslag, audit, () => kalenderdatum('2027-02-09'));
+    const detail = new MeldingInzien(opslag, audit, () => kalenderdatum('2027-02-09'), opslag);
+    const taken = new TakenBekijken(opslag, audit);
+    const ander = { ...FATIMA, id: id('andere-consulent') };
+    async function controle(open: boolean, wie = FATIMA) {
+      const regel = (await lijst.voor(wie)).meldingen.find((m) => m.id === melding);
+      const werk = (await taken.voor(wie)).taken.filter((t) => t.melding === melding);
+      const zaak = (await detail.inzien(wie, melding)).taken;
+      expect(regel).toBeDefined();
+      expect(Boolean(regel?.besluitTeruggestuurd)).toBe(open);
+      expect(werk).toHaveLength(open ? 1 : 0);
+      expect(zaak).toHaveLength(werk.length);
+      expect(JSON.stringify({ regel, werk, zaak })).not.toContain('Synthetische reden');
+      if (open) {
+        expect(werk[0]).toMatchObject({ soort: 'besluit teruggestuurd', sinds: NU });
+        expect(zaak[0]).toMatchObject({
+          id: werk[0]?.id,
+          soort: 'besluit teruggestuurd',
+          status: 'open',
+          eigenaar: wie.id,
+        });
+      }
+      return werk[0]?.id;
+    }
+    await voorbereiden().opslaan(FATIMA, melding, CONCEPT);
+    await voorbereiden().aanbieden(FATIMA, melding, { versie: 1, verslagversie: 1 });
+    await controle(false);
+    await besluiten().stuurTerug(TARA, aanvraag, { versie: 1, verslagversie: 1, reden: 'Synthetische reden' });
+    const eerste = await controle(true);
+    await expect(detail.inzien(IRIS, melding)).rejects.toBeInstanceOf(MeldingNietGevonden);
+    await expect(detail.inzien(TARA, melding)).rejects.toBeInstanceOf(MeldingNietGevonden);
+    await voorbereiden().opslaan(FATIMA, melding, { ...CONCEPT, motivering: CONCEPT.motivering + ' Andere tekst.' });
+    expect(await controle(true)).toBe(eerste);
+    await vd.updateTable('melding').set({ toegewezen_aan: ander.id }).where('id', '=', melding).execute();
+    expect((await taken.voor(FATIMA)).taken.some((t) => t.melding === melding)).toBe(false);
+    expect((await lijst.voor(FATIMA)).meldingen.some((m) => m.id === melding)).toBe(false);
+    await expect(detail.inzien(FATIMA, melding)).rejects.toBeInstanceOf(MeldingNietGevonden);
+    expect(await controle(true, ander)).toBe(eerste);
+    await voorbereiden().aanbieden(ander, melding, { versie: 2, verslagversie: 1 });
+    await controle(false, ander);
+    await besluiten().stuurTerug(TARA, aanvraag, { versie: 2, verslagversie: 1, reden: 'Synthetische reden' });
+    expect(await controle(true, ander)).not.toBe(eerste);
   });
 
   it('terugsturen met een reden, een nieuwe versie, opnieuw aanbieden; elke versie blijft een rij (GC-148)', async () => {

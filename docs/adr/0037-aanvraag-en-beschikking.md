@@ -301,7 +301,7 @@ Matthijs gaf op 2026-12-20 akkoord op het voorstel bij de open punten van fase B
 - Een melding zonder cliënt kan geen aanvraag krijgen (stap B4): een eigen productregel, zonder bron.
 - De doelen in de audit blijven zoals gebouwd: `aanvraag doen` voor de inwoner en `besluit voorbereiden` voor de
   consulent die registreert (optie 6A; de open vraag in R-025 vervalt).
-- Na terugsturen door de toetser komt er geen taak voor de consulent. De stand `teruggestuurd` en de reden staan bij
+- Oorspronkelijk kwam er na terugsturen geen taak voor de consulent (vervangen door de aanvulling AUD-020). De stand `teruggestuurd` en de reden staan bij
   de zaak en op het scherm Besluit voorbereiden; dat is genoeg in de PoC.
 
 Wat wordt opgelost, in een eigen pull request [P]: alsnog instemmen met het portaal bij het aanvragen (de [Q] van
@@ -379,3 +379,15 @@ Wat daarmee vastligt [F]:
     (LES-0014). [F]
 - Omkeerbaarheid: 1 en 3 zijn code en kunnen later anders. 2 is duur na de eerste echte beschikking: de tabellen zijn
   dan bewijs. 5A laat B later toe, voor nieuwe regels. 4A naar B kan altijd; andersom ook.
+
+## Aanvulling 2026-12-23 • Teruggestuurd besluit (AUD-020)
+
+Besloten door Matthijs. De consulent moet bij de dagstart zien dat een besluit opnieuw werk vraagt.
+De eerdere keuze om alleen de stand op het besluitscherm te tonen vervalt.
+
+- De toets bij de hoogste **aangeboden** versie bepaalt het signaal. Bij terugsturen ontstaat één afgeleide
+  open taak met het tijdstip van de toets. De sleutel is stabiel per melding en aangeboden volgnummer.
+- Opslaan van een nieuw concept laat de taak staan. Opnieuw aanbieden beëindigt haar, ook als de oude reden
+  op het besluitscherm nog zichtbaar is. Een nieuwe terugsturing levert een nieuwe taak op.
+- De actuele toewijzing bepaalt wie de taak ziet (ADR-0029). Er is geen aparte opslag of afhandelknop.
+  De historische terugsturing blijft een besluitmoment. De reden blijft achter de bestaande doelcontrole (ADR-0024).

@@ -32,6 +32,7 @@ export interface MeldingGegevens {
    * optie 6A): de teamwerkvoorraad toont haar dan nog. De opslag vult het altijd.
    */
   readonly openTaak?: boolean;
+  readonly besluitTeruggestuurd?: boolean;
 }
 
 export interface MeldingenLezer {

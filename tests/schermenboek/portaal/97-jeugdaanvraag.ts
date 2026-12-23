@@ -20,6 +20,13 @@ export const scherm: Scherm = {
       klaar: (pagina) => pagina.getByText('Er zijn nog geen documenten met u gedeeld.'),
     },
     {
+      naam: 'zonder-instemming',
+      beschrijving: 'De ouder stemde niet in met berichten via het portaal: het besluit komt hier niet',
+      adres,
+      bff: { [AANVRAAG]: ok({ ...jeugdaanvraag, instemmingPortaal: false }), [DOCUMENTEN]: ok(geenJeugddocumenten) },
+      klaar: (pagina) => pagina.getByText(/^U krijgt het besluit niet via dit portaal\./),
+    },
+    {
       naam: 'met-document',
       beschrijving: 'De gemeente deelde een document (R-042)',
       adres,

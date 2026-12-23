@@ -115,9 +115,18 @@ export function JeugdzaakScherm({ id }: { id: string }) {
                 <dd>{zaak.kind.naam}</dd>
                 <dt>Leeftijd</dt>
                 <dd>{zaak.kind.leeftijd === null ? 'onbekend' : `${zaak.kind.leeftijd} jaar`}</dd>
+                {zaak.kind.wordtTwaalfOp !== null && (
+                  <>
+                    <dt>Wordt twaalf op</dt>
+                    <dd>{datum(zaak.kind.wordtTwaalfOp)}</dd>
+                  </>
+                )}
                 <dt>Aangevraagd door</dt>
                 <dd>{zaak.aanvrager.naam}</dd>
+                <dt>Berichten via het portaal</dt>
+                <dd>{zaak.instemmingPortaal ? 'ja' : 'nee'}</dd>
               </dl>
+              <StaatHetBesluitStraksInDeWeg zaak={zaak} />
             </Kaart>
             <JeugdGezag zaak={zaak} onAfloop={(b) => void naHandeling(b)} />
             <JeugdWoonplaats zaak={zaak} onAfloop={(b) => void naHandeling(b)} />
@@ -155,5 +164,26 @@ export function JeugdzaakScherm({ id }: { id: string }) {
         </div>
       )}
     </div>
+  );
+}
+
+/** Wat het vaststellen straks tegenhoudt, zodat de consulent het niet pas op het eind hoort (R-039 en R-043 van jeugd). */
+function StaatHetBesluitStraksInDeWeg({ zaak }: { zaak: Jeugdzaak }) {
+  if (zaak.besluit === 'bekendgemaakt') return null;
+  return (
+    <>
+      {!zaak.instemmingPortaal && (
+        <p className="uitvoeringsplatform-uitleg">
+          De ouder stemde niet in met berichten via het portaal. Het besluit kan daarom nog niet worden bekendgemaakt:
+          per post kan nog niet.
+        </p>
+      )}
+      {zaak.kind.wordtTwaalfOp !== null && (
+        <p className="uitvoeringsplatform-uitleg">
+          Het kind wordt twaalf op {datum(zaak.kind.wordtTwaalfOp)}. Vanaf die dag kan het besluit nog niet worden
+          vastgesteld, en ziet de ouder de aanvraag niet meer in het portaal.
+        </p>
+      )}
+    </>
   );
 }

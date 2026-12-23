@@ -18,7 +18,7 @@ export const JEUGDTAAK: Record<Jeugdtaak, { naam: string; uitleg: string }> = {
   'kind twaalf geworden': {
     naam: 'Kind twaalf geworden',
     uitleg:
-      'De ouder kan de aanvraag niet meer in het portaal bekijken. De aanvraag gaat bij de gemeente gewoon door; bespreek haar met het kind en de ouder.',
+      'De ouder kan de aanvraag niet meer in het portaal bekijken. Is er nog geen besluit, dan kan dat nu niet worden vastgesteld. Bespreek de aanvraag met het kind en de ouder.',
   },
   'bevoegdheid veranderd': {
     naam: 'Bevoegdheid veranderd',

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
+import { kalenderdatum, plusDagen } from '../../kalender/domain/kalenderdatum.js';
 import { GEZAGSANTWOORDEN } from '../../personen/domain/gezag.js';
 import { type Bevoegdheidsvraag, toetsBevoegdheid } from './bevoegdheid.js';
-import { leeftijdOp } from './leeftijd.js';
+import { leeftijdOp, verjaardag } from './leeftijd.js';
 
 // R-039 (docs/context/jeugd/regels.md), concept-cases V-J3, V-J4, V-J7 en V-J8. Kai is geboren op 2016-05-01.
 const KAI = kalenderdatum('2016-05-01');
@@ -90,5 +90,17 @@ describe('leeftijdOp', () => {
     ['2027-03-01', '2027-02-28', -1],
   ])('geboren op %s, op %s: %i', (geboren, dag, jaren) => {
     expect(leeftijdOp(kalenderdatum(geboren), kalenderdatum(dag))).toBe(jaren);
+  });
+});
+
+describe('verjaardag', () => {
+  it.each([
+    ['2016-05-01', 12, '2028-05-01'],
+    ['2016-02-29', 12, '2028-02-29'],
+    ['2016-02-29', 11, '2027-03-01'],
+  ])('geboren op %s, wordt %i op %s: precies de eerste dag met die leeftijd', (geboren, jaren, dag) => {
+    expect(verjaardag(kalenderdatum(geboren), jaren)).toBe(dag);
+    expect(leeftijdOp(kalenderdatum(geboren), kalenderdatum(dag))).toBe(jaren);
+    expect(leeftijdOp(kalenderdatum(geboren), plusDagen(kalenderdatum(dag), -1))).toBe(jaren - 1);
   });
 });

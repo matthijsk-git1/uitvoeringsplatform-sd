@@ -70,7 +70,7 @@ export interface JeugdbesluitTerVaststelling extends JeugdbesluitInDeLijst {
   readonly concept: Omit<Besluitinhoud, 'aanbieder' | 'telefoonOuder'> & { readonly aanbieder: string };
   readonly vast: VasteTekst;
   readonly beoordeling: Beoordeling;
-  readonly kind: JeugdzaakVoorDeConsulent['kind'];
+  readonly kind: Pick<JeugdzaakVoorDeConsulent['kind'], 'naam' | 'leeftijd'>;
   readonly aanvrager: JeugdzaakVoorDeConsulent['aanvrager'];
   readonly gezag: JeugdzaakVoorDeConsulent['gezag'];
   readonly andereOuder: JeugdzaakVoorDeConsulent['andereOuder'];
@@ -204,7 +204,7 @@ export class Jeugdbesluiten {
         },
         vast: await vasteTekstVan(opslag, besluitvormer.gemeente),
         beoordeling: beoordeling.beoordeling,
-        kind: zaak.kind,
+        kind: { naam: zaak.kind.naam, leeftijd: zaak.kind.leeftijd },
         aanvrager: zaak.aanvrager,
         gezag: zaak.gezag,
         andereOuder: zaak.andereOuder,

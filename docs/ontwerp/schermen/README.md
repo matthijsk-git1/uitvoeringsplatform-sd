@@ -754,6 +754,10 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Aanvraag jeugdhulp, De ouder blokkeren: een reden uit een vaste lijst, geen vrije tekst](werkplek/jeugd-aanvraag--blokkeren.png)
 
+#### Wat het besluit straks tegenhoudt: geen berichten via het portaal, en een kind van elf
+
+![Aanvraag jeugdhulp, Wat het besluit straks tegenhoudt: geen berichten via het portaal, en een kind van elf](werkplek/jeugd-aanvraag--bijna-twaalf-zonder-portaal.png)
+
 #### De ouder is geblokkeerd, en het kind is intussen twaalf
 
 ![Aanvraag jeugdhulp, De ouder is geblokkeerd, en het kind is intussen twaalf](werkplek/jeugd-aanvraag--geblokkeerd.png)
@@ -2079,6 +2083,16 @@ Telefoon:
 Laptop:
 
 ![Aanvraag voor jeugdhulp, Voor wie, wat, de hulpvraag en de uiterste beslisdatum (laptop)](portaal/jeugdaanvraag--aanvraag--laptop.png)
+
+#### De ouder stemde niet in met berichten via het portaal: het besluit komt hier niet
+
+Telefoon:
+
+![Aanvraag voor jeugdhulp, De ouder stemde niet in met berichten via het portaal: het besluit komt hier niet (telefoon)](portaal/jeugdaanvraag--zonder-instemming--telefoon.png)
+
+Laptop:
+
+![Aanvraag voor jeugdhulp, De ouder stemde niet in met berichten via het portaal: het besluit komt hier niet (laptop)](portaal/jeugdaanvraag--zonder-instemming--laptop.png)
 
 #### De gemeente deelde een document (R-042)
 

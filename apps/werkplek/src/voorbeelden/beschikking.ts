@@ -193,4 +193,13 @@ export const perPostVerstuurd: BeschikkingMetAanvraag = {
   ...bekendgemaakt,
   kanaal: 'post',
   vastgesteld: { dagtekening: '2026-11-24', bekendgemaaktOp: '2026-11-25', bezwaarTot: '2027-01-06' },
+  // De toewijzing ontstaat pas bij het vastleggen van de verzending (R-031).
+  toewijzing: {
+    toewijzingsnummer: 7,
+    aanbieder: 'Aanbieder Vlietdorp (synthetisch)',
+    redenNietViaBerichtenverkeer: null,
+    berichten: [
+      { aanleiding: 'bekendmaking', gemaaktOp: '2026-11-25T10:00:00.000Z', stand: 'wacht op retour', retourcodes: [] },
+    ],
+  },
 };

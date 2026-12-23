@@ -461,10 +461,8 @@ uitkomst=$(pg pg_restore -f - <"$bestand" | node --input-type=module -e "
   const g = c.gemeenten[0];
   const db = maakPostgresDatabase({ host: c.host, poort: c.poort, database: g.database, gebruiker: b.gebruiker,
     wachtwoord: b.wachtwoord }, g.gemeente);
-  const delen = [];
-  for await (const d of process.stdin) delen.push(d);
   try {
-    await herstel(db, { gemeente: g.gemeente, naam: 'proef.dump', sqlBackUp: Buffer.concat(delen).toString('utf8'), provider });
+    await herstel(db, { gemeente: g.gemeente, naam: 'proef.dump', sqlBackUp: process.stdin, provider });
     console.log('gelukt');
   } catch (fout) {
     console.log(fout instanceof MigratieMislukt ? 'mislukt ' + fout.migratie : 'anders ' + fout.name);
@@ -499,7 +497,7 @@ sql_proef "insert into team (id, naam) values ('PROEF-ANDERE', 'Team van een and
 met_grants="$map/andere-gemeente.dump"
 zonder_grants="$map/andere-gemeente-zonder-grants.dump"
 proef_back_up "$met_grants"
-pg pg_dump -Fc --inserts --rows-per-insert=1000 --no-acl -d "gemeente_$proef_gemeente" >"$zonder_grants" ||
+pg pg_dump -Fc --inserts "$proef_rijen" --no-acl -d "gemeente_$proef_gemeente" >"$zonder_grants" ||
   proef_fout "pg_dump zonder grants"
 proef_gemeente="" # de andere gemeente blijft staan tot ruim_andere_op
 proef_maak_gemeente

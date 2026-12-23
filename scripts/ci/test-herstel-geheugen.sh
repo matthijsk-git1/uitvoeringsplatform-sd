@@ -2,7 +2,7 @@
 # Toetst dat een herstel met veel auditregels past in het geheugen van de herstelpod, en dat een fout onderweg niets verandert
 # (AUD-006; ADR-0021, aanvulling 2026-12-23). herstel-cli leest de back-up als stroom; de controle op het slot komt dus pas aan het
 # eind, als alles al in de transactie staat. Een wegwerpgemeente krijgt een zaak van Jeugd en veel auditregels, ook met tekst over
-# meer regels die op SQL lijkt. Na de back-up komen er auditregels bij. Daarna, steeds met herstel-cli:
+# meer regels die op SQL lijkt en met lange teksten. Na de back-up komen er auditregels bij. Daarna, steeds met herstel-cli:
 #   - afgebroken halverwege, afgebroken vlak vóór het slot, een opdracht die halverwege faalt, en een proces dat halverwege
 #     wordt gestopt: elk geeft een fout, en elke tabel, elke reeks en het schema zijn zoals ervoor;
 #   - dan de hele back-up, twee keer: elke auditregel van ervoor staat er nog, met dezelfde inhoud en op dezelfde volgorde.
@@ -90,6 +90,9 @@ proef_migreer_tot "$(proef_migraties | tail -1)"
 sql_proef "insert into aanbieder (id, naam, agb_code) values ('proef-ab', 'Proefaanbieder', '00000009')"
 sql_proef "$(jeugdzaak_sql PROEF proef-ab)" >/dev/null
 audit_erbij "$aantal" ervoor 2027-01-01
+# Lange teksten, langer dan een verslag (20.000 tekens per onderdeel): een INSERT mag niet te veel rijen krijgen (back-up.sh).
+sql_proef "insert into audit (gemeente, actor, handeling, objecttype, object_id, doel)
+  select '$proef_gemeente', 'breed', 'raadplegen', 'melding', md5(n::text), repeat('synthetisch ', 4500) from generate_series(1, 1000) n"
 proef_back_up "$map/groot.dump"
 pg pg_restore -f - <"$map/groot.dump" >"$map/groot.sql"
 audit_erbij 2500 erna 2042-01-01

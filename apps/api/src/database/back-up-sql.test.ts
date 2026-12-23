@@ -37,6 +37,15 @@ describe('opdrachtenUit: knippen', () => {
     expect(await lees(invoer, bytes)).toEqual(lastig);
   });
 
+  it('leest een opdracht van tientallen MiB in één keer door, niet steeds opnieuw vanaf het begin', async () => {
+    const rij = `(1, '${'synthetisch '.repeat(2000)}')`;
+    const breed = `INSERT INTO public.x VALUES\n\t${Array.from({ length: 1000 }, () => rij).join(',\n\t')}`;
+    const begin = performance.now();
+    expect((await lees(`${kop}${breed};${slot}`))[0] === breed).toBe(true);
+    // Lineair kost dit ruim onder een seconde; per stuk van 64 KiB opnieuw beginnen kostte er tien of meer.
+    expect(performance.now() - begin).toBeLessThan(4000);
+  });
+
   it('geeft een opdracht zodra ze compleet is, en leest dan pas verder', async () => {
     let gelezen = 0;
     async function* bron(): AsyncGenerator<string> {
@@ -80,6 +89,26 @@ describe('opdrachtenUit: weigeren', () => {
     await expect(lees(`${kop}\\! echo hallo\n${slot}`)).rejects.toThrow(/psql-commando/);
     await expect(lees(`${kop}\\connect beheer\n${slot}`)).rejects.toThrow(/psql-commando/);
     await expect(lees(`${kop}\\restrict a; b\n${slot}`)).rejects.toThrow(/psql-commando/);
+  });
+});
+
+describe('opdrachtenUit: invoer die stokt', () => {
+  it('geeft een fout in plaats van te blijven wachten met de audit op slot', async () => {
+    async function* bron(): AsyncGenerator<string> {
+      yield await Promise.resolve(`${kop}${insert};\n`);
+      await new Promise(() => undefined);
+    }
+    const opdrachten = opdrachtenUit(bron(), vlietdorp, 20);
+    expect((await opdrachten.next()).value).toBe(insert);
+    await expect(opdrachten.next()).rejects.toThrow(/stokt/);
+  });
+
+  it('telt de tijd niet die het uitvoeren van een opdracht kost', async () => {
+    const opdrachten = opdrachtenUit(inStukken(`${kop}${insert};\n${insert};${slot}`, 50), vlietdorp, 20);
+    await opdrachten.next();
+    await new Promise((klaar) => setTimeout(klaar, 60));
+    expect((await opdrachten.next()).value).toBe(insert);
+    expect((await opdrachten.next()).done).toBe(true);
   });
 });
 

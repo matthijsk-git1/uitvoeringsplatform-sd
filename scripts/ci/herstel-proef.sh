@@ -97,9 +97,10 @@ proef_migraties() { # alle namen, op volgorde
 proef_migreer_tot() { node apps/api/dist/database/migreer-cli.js --tot "$1" >/dev/null || proef_fout "migreren tot $1"; }
 proef_stand() { sql_proef "select max(name) from kysely_migration"; }
 
-# Zoals back-up.sh: eigen formaat, met inserts (node-pg kan geen COPY).
+# Zoals back-up.sh: eigen formaat, met inserts (node-pg kan geen COPY) en hetzelfde aantal rijen per INSERT.
+proef_rijen=$(grep -o -- '--rows-per-insert=[0-9]*' scripts/cluster/back-up.sh)
 proef_back_up() { # bestand
-  pg pg_dump -Fc --inserts --rows-per-insert=1000 -d "gemeente_$proef_gemeente" >"$1" || proef_fout "pg_dump"
+  pg pg_dump -Fc --inserts "$proef_rijen" -d "gemeente_$proef_gemeente" >"$1" || proef_fout "pg_dump"
 }
 # Zoals herstel.sh: de SQL van pg_restore via een pipe naar herstel-cli. Geeft de uitvoer van herstel-cli.
 proef_herstel() { # bestand, extra argumenten van herstel-cli

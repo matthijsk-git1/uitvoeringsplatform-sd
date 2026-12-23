@@ -30,7 +30,7 @@
 #   2. Een back-up met COPY (van vóór --inserts in back-up.sh) weigert het script: node-pg kan geen COPY.
 #   3. De SQL gaat via een pipe naar herstel-cli in een kortlevende pod (kubectl run -i --rm), met het image van
 #      deploy/api op digest en de secrets en securityContext van de Job migratie (gedeeld.sh). herstel-cli doet
-#      alles in één transactie, als beheerrol (apps/api/src/database/herstel.ts).
+#      alles in één transactie, als beheerrol (apps/api/src/database/herstel.ts), en leest de SQL als stroom (AUD-006).
 # Lukt het niet, ook bij een kapotte back-up of een migratie die faalt, dan blijft alles zoals het was. De andere
 # gemeenten blijven ongemoeid. Een back-up van een andere gemeente weigert herstel-cli: op de grants (een rol van een
 # andere gemeente) en op de audit (een auditregel van een andere gemeente); ADR-0021, aanvulling 2026-12-04. Gebruik:

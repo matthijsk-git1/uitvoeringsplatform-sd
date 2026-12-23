@@ -7,7 +7,7 @@ import { MigratieGeweigerd } from './migratie-geweigerd.js';
 import { migraties } from './migraties/index.js';
 
 // Herstel van één gemeente uit een back-up (ADR-0021, aanvulling 2026-11-14): leest de SQL van `pg_restore -f` van
-// stdin en zet die terug als beheerrol, met dezelfde migraties als `migreer` (ADR-0012). Gebruik:
+// stdin en zet die terug, opdracht voor opdracht, als beheerrol, met dezelfde migraties als `migreer` (ADR-0012). Gebruik:
 //   node dist/database/herstel-cli.js <gemeente> <bestandsnaam> [--blokkade-vervalt=<aanvraag> ...]
 //     [--toegang-uit-back-up] < herstel.sql
 // De twee bevestigingen zijn voor de beheerder die weet dat er toegang opengaat (AUD-005, herstel-toegang.ts).
@@ -39,10 +39,6 @@ if (verbinding === undefined) {
 const { gemeente } = verbinding;
 const beheer = leesBeheerConfiguratie(process.env);
 
-const delen: Buffer[] = [];
-for await (const deel of process.stdin) delen.push(Buffer.from(deel as Uint8Array));
-const sqlBackUp = Buffer.concat(delen).toString('utf8');
-
 const db = maakPostgresDatabase(
   {
     host: configuratie.host,
@@ -57,7 +53,7 @@ try {
   const uitkomst = await herstel(db, {
     gemeente,
     naam,
-    sqlBackUp,
+    sqlBackUp: process.stdin,
     provider: migraties,
     blokkadeVervalt: bevestigingen.filter((b) => b.startsWith(VERVALT)).map((b) => b.slice(VERVALT.length)),
     toegangUitBackUp: bevestigingen.includes(UIT_BACK_UP),
@@ -107,5 +103,7 @@ try {
   }
   process.exitCode = 1;
 } finally {
+  // Na een weigering kan er nog invoer openstaan; die zou het proces laten wachten.
+  process.stdin.destroy();
   await db.destroy();
 }

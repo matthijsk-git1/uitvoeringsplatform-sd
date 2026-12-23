@@ -6,6 +6,7 @@ import { Button } from '@nl-design-system-candidate/button-react';
 import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
 import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { Veld } from '@uitvoeringsplatform/design-system/veld';
+import { AlsnogInstemmen, Ingestemd } from './AlsnogInstemmen';
 import {
   BffFout,
   bezetTekst,
@@ -17,6 +18,7 @@ import {
   haalEigenAanvraag,
   haalEigenDocumenten,
   haalEigenZaak,
+  stemInVoorWmo,
 } from './bff';
 import { GedeeldeDocumenten } from './GedeeldeDocumenten';
 import { datum, datumOfOnbekend, dagVan } from './opmaak';
@@ -117,35 +119,49 @@ function Bewaren({ bewaartermijn }: { bewaartermijn: EigenZaak['bewaartermijn'] 
 // bekendmaken, de verwijzing naar het besluit bij de berichten. Zonder aanvraag de link om haar te doen.
 function Aanvraag({ id, mogelijk }: { id: string; mogelijk: boolean }) {
   const [aanvraag, zetAanvraag] = useState<EigenAanvraag['aanvraag'] | 'laden' | 'fout'>('laden');
+  const [instemmen, zetInstemmen] = useState<'kan' | 'gedaan' | null>(null);
 
   useEffect(() => {
     haalEigenAanvraag(id).then(
-      (antwoord) => zetAanvraag(antwoord?.aanvraag ?? null),
+      (antwoord) => {
+        zetAanvraag(antwoord?.aanvraag ?? null);
+        zetInstemmen(antwoord?.kanNogInstemmen ? 'kan' : null);
+      },
       () => zetAanvraag('fout'),
     );
   }, [id]);
 
   if (aanvraag !== null && typeof aanvraag === 'object') {
     return (
-      <Kaart titel="Aanvraag">
-        <Paragraph>
-          U heeft op {datum(aanvraag.aanvraagdatum)} {aanvraag.voorziening.naam} aangevraagd.
-        </Paragraph>
-        {aanvraag.besluit === null && <Paragraph>{aanvraag.beslistermijn.uitleg}</Paragraph>}
-        {aanvraag.besluit?.kanaal === 'post' && (
+      <>
+        <Kaart titel="Aanvraag">
           <Paragraph>
-            De gemeente heeft op {datum(aanvraag.besluit.dagtekening)} een besluit genomen op uw aanvraag. Het besluit
-            is op {datum(aanvraag.besluit.bekendgemaaktOp)} per post naar u verstuurd. In de brief staat ook hoe u
-            bezwaar kunt maken.
+            U heeft op {datum(aanvraag.aanvraagdatum)} {aanvraag.voorziening.naam} aangevraagd.
           </Paragraph>
+          {aanvraag.besluit === null && <Paragraph>{aanvraag.beslistermijn.uitleg}</Paragraph>}
+          {aanvraag.besluit?.kanaal === 'post' && (
+            <Paragraph>
+              De gemeente heeft op {datum(aanvraag.besluit.dagtekening)} een besluit genomen op uw aanvraag. Het besluit
+              is op {datum(aanvraag.besluit.bekendgemaaktOp)} per post naar u verstuurd. In de brief staat ook hoe u
+              bezwaar kunt maken.
+            </Paragraph>
+          )}
+          {aanvraag.besluit?.kanaal === 'portaal' && (
+            <Paragraph>
+              De gemeente heeft op {datum(aanvraag.besluit.bekendgemaaktOp)} een besluit genomen op uw aanvraag.{' '}
+              <Link href="/berichten">Lees het besluit bij uw berichten</Link>
+            </Paragraph>
+          )}
+          {instemmen === 'gedaan' && <Ingestemd />}
+        </Kaart>
+        {instemmen === 'kan' && (
+          <AlsnogInstemmen
+            gevolg="Dit geldt voor alle berichten over uw meldingen en aanvragen bij de Wmo."
+            stemIn={() => stemInVoorWmo(id)}
+            naAfloop={() => zetInstemmen('gedaan')}
+          />
         )}
-        {aanvraag.besluit?.kanaal === 'portaal' && (
-          <Paragraph>
-            De gemeente heeft op {datum(aanvraag.besluit.bekendgemaaktOp)} een besluit genomen op uw aanvraag.{' '}
-            <Link href="/berichten">Lees het besluit bij uw berichten</Link>
-          </Paragraph>
-        )}
-      </Kaart>
+      </>
     );
   }
   return (

@@ -4,12 +4,14 @@ import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
 import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { useEffect, useState } from 'react';
+import { AlsnogInstemmen, Ingestemd } from './AlsnogInstemmen';
 import {
   type EigenJeugddocument,
   haalJeugdaanvraag,
   haalJeugddocumenten,
   type Jeugdaanvraag,
   jeugddocumentUrl,
+  stemInVoorJeugd,
 } from './bff';
 import { GedeeldeDocumenten } from './GedeeldeDocumenten';
 import { datum, datumOfOnbekend } from './opmaak';
@@ -57,6 +59,7 @@ export function JeugdaanvraagScherm({ id }: { id: string }) {
 const naamVanDocument = ({ soort }: EigenJeugddocument) => soort.charAt(0).toUpperCase() + soort.slice(1);
 
 function Aanvraag({ aanvraag }: { aanvraag: Jeugdaanvraag }) {
+  const [ingestemd, zetIngestemd] = useState(false);
   return (
     <>
       <Heading level={1}>Jeugdhulp voor {aanvraag.voornaam}</Heading>
@@ -83,9 +86,17 @@ function Aanvraag({ aanvraag }: { aanvraag: Jeugdaanvraag }) {
           </>
         )}
         <dt>Berichten via dit portaal</dt>
-        <dd>{aanvraag.instemmingPortaal ? 'ja' : 'nee'}</dd>
+        <dd>{aanvraag.instemmingPortaal || ingestemd ? 'ja' : 'nee'}</dd>
       </dl>
-      {aanvraag.besluit === null && !aanvraag.instemmingPortaal && (
+      {ingestemd && <Ingestemd />}
+      {aanvraag.kanNogInstemmen && !ingestemd && (
+        <AlsnogInstemmen
+          gevolg="Dit geldt alleen voor deze aanvraag."
+          stemIn={() => stemInVoorJeugd(aanvraag.id)}
+          naAfloop={() => zetIngestemd(true)}
+        />
+      )}
+      {aanvraag.besluit === null && !aanvraag.instemmingPortaal && !aanvraag.kanNogInstemmen && (
         <Paragraph>
           U krijgt het besluit per post, niet via dit portaal. Neem contact op met de gemeente als u vragen heeft over
           uw aanvraag.

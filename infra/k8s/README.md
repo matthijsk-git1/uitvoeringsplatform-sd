@@ -129,6 +129,8 @@ pnpm cluster:oefen-herstel vlietdorp      # merkteken, back-up, verlies, kapotte
 - Een back-up van een andere gemeente weigert het herstel, en er verandert niets: op een grant aan een rol van een
   andere gemeente, en zonder grants (`--no-acl`) op een auditregel van een andere gemeente (ADR-0021, aanvulling
   2026-12-04).
+- Kapt `kubectl` een overdracht af, dan proberen `back-up.sh` en `herstel.sh` het opnieuw, hoogstens drie keer. De back-up
+  heeft dezelfde SHA-256 als in de postgres-pod, anders is er geen back-up en een fout (LES-0029).
 - Een back-up is alleen voor de eigenaar: het bestand 600, de map 700. Een map die niet van jou is of
   ruimer dan 700, weigert `back-up.sh` vóór er iets geschreven is. Nog niet versleuteld (dreigingsmodel
   `verslag.md`, VS3).

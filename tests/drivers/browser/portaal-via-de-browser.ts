@@ -600,12 +600,24 @@ export class GebruikHetPortaalViaDeBrowser extends GebruikHetPortaal {
   /** De kaart Aanvraag bij "mijn zaak": "U heeft op … … aangevraagd." */
   async eigenAanvraag(melding: string): Promise<EigenAanvraag | null> {
     const pagina = await this.#inwonerPagina();
-    await pagina.goto(this.#url(`/meldingen/${encodeURIComponent(melding)}`));
+    const pad = `/meldingen/${encodeURIComponent(melding)}`;
+    // Tot de aanvraag is opgehaald, toont de kaart dezelfde zin als zonder aanvraag ("U kunt nu een aanvraag doen").
+    // Het antwoord van de BFF bepaalt daarom op welke zin we wachten; wat we teruggeven, komt van het scherm (LES-0030).
+    const [antwoord] = await Promise.all([
+      pagina.waitForResponse(
+        (r) => r.request().method() === 'GET' && new URL(r.url()).pathname === `/api/portaal${pad}/aanvraag`,
+      ),
+      pagina.goto(this.#url(pad)),
+    ]);
+    if (!antwoord.ok()) throw new Error(`Het portaal kon de aanvraag niet ophalen: ${antwoord.status()}`);
+    const { aanvraag } = (await antwoord.json()) as { aanvraag: unknown };
     const kaart = pagina.getByRole('region', { name: 'Aanvraag', exact: true });
     const gedaan = kaart.getByText(/^U heeft op .+ aangevraagd\.$/);
-    const geen = kaart.getByText(/^U kunt (nu een aanvraag doen|een aanvraag doen zodra)/);
-    await gedaan.or(geen).first().waitFor();
-    if (!(await gedaan.isVisible())) return null;
+    if (aanvraag === null) {
+      await kaart.getByText(/^U kunt (nu een aanvraag doen|een aanvraag doen zodra)/).waitFor();
+      return null;
+    }
+    await gedaan.waitFor();
     const delen = /^U heeft op (\d{1,2} \p{L}+ \d{4}) (.+) aangevraagd\.$/u.exec((await gedaan.innerText()).trim());
     if (!delen) throw new Error('De kaart Aanvraag noemt de aanvraag niet zoals verwacht');
     const verstuurd = /is op (\d{1,2} \p{L}+ \d{4}) per post naar u verstuurd\./u.exec(await kaart.innerText())?.[1];

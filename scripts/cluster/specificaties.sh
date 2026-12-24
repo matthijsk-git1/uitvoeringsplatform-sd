@@ -24,7 +24,6 @@ ca="$STAAT/tls/ca.crt"
 node -e "require('dns').lookup('keycloak.localhost',(e,a)=>process.exit(!e&&a==='127.0.0.1'?0:1))" ||
   fout "keycloak.localhost wijst voor Node niet naar 127.0.0.1; zet die regel in /etc/hosts (infra/k8s/README.md)"
 
-geheim_uit() { k -n "$NS" get secret "$1" -o jsonpath="{.data.$2}" | base64 -d; }
 KEYCLOAK_ADMIN_USER=$(geheim_uit keycloak-beheer KEYCLOAK_ADMIN_USER)
 KEYCLOAK_ADMIN_PASSWORD=$(geheim_uit keycloak-beheer KEYCLOAK_ADMIN_PASSWORD)
 POSTGRES_ADMIN_USER=$(geheim_uit postgres-beheer POSTGRES_ADMIN_USER)

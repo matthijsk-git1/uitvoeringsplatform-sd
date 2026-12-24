@@ -817,3 +817,23 @@ Keuze van Matthijs op het voorstel, 2026-12-21: eerst korter maken, niet de limi
   delen één transactie in node.
 - Buiten deze aanvulling: het SQL-bestand staat in de postgres-pod in `/tmp`, zonder eigen limiet. Het neemt ruimte van de node in.
 - Omkeerbaarheid: hoog; er is geen migratie.
+
+## Aanvulling (2026-12-24, een overdracht via kubectl wordt gecontroleerd)
+
+- Status: besloten. Akkoord van Matthijs op 2026-12-24 ("Ja, in een eigen PR", op het voorstel om de back-up na elke overdracht te
+  controleren).
+- [F] In run 51467653263 miste herstel-cli het einde van de SQL, terwijl het SQL-bestand in de postgres-pod uit een geslaagde
+  `pg_restore` kwam en geen van beide kubectl-opdrachten in de pipe een fout meldde. Het herstel weigerde en er veranderde niets. In
+  de zes andere runs met 500.000 auditregels ging het goed.
+- [A] De oorzaak is kubernetes#124571: `kubectl exec` kan uitvoer afkappen en toch met 0 eindigen. Niet nagespeeld: ruim 900
+  overdrachten in een eigen kind-cluster, ook onder belasting en met een lezer die stilstaat, kwamen compleet aan.
+- [F] `back-up.sh` haalde de back-up op dezelfde manier op en vergeleek niets. Een afgekapte back-up kreeg dan "gelukt", en de fout bleek
+  pas bij het terugzetten.
+- Besluit: `pg_dump` schrijft eerst in de postgres-pod (`/tmp`, alleen voor de eigenaar, daarna weg). Het bestand hier moet dezelfde
+  SHA-256 hebben, anders volgt een nieuwe poging. Na drie pogingen is er een fout en geen bestand.
+- `herstel.sh` begint pas als het slot in het SQL-bestand in de postgres-pod staat. Mist herstel-cli het slot daarna toch, dan volgt een
+  nieuwe poging in een nieuwe pod, hoogstens drie. Elke andere weigering stopt meteen. De melding noemt hoeveel bytes er uit de
+  postgres-pod kwamen, zodat de volgende keer blijkt welke helft van de pipe het einde kwijtraakte.
+- De ruil: de back-up staat kort ook in de postgres-pod en neemt daar ruimte in. De SQL van een herstel deed dat al.
+- [F] Getoetst in `scripts/ci/test-overdracht.sh` (in `pnpm controle`), met een nep-kubectl die afkapt.
+- Omkeerbaarheid: hoog; er is geen migratie.

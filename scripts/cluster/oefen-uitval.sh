@@ -110,22 +110,10 @@ meet() { # wat, seconden: elke seconde heuvelstad en vlietdorp
   if [ "$dienst" = ja ]; then ok "$1: de API bleef in dienst, zonder herstart"; else nok "$1: de API bleef niet in dienst: $dienst"; fi
 }
 
-geheim_uit() { k -n "$NS" get secret "$1" -o jsonpath="{.data.$2}" | base64 -d; }
-beheertoken=$(keycloak_beheertoken "$(geheim_uit keycloak-beheer KEYCLOAK_ADMIN_USER)" "$(geheim_uit keycloak-beheer KEYCLOAK_ADMIN_PASSWORD)")
-wachtwoord_voor() { # gemeente, gebruiker: een vers wachtwoord voor deze oefening
-  local id wachtwoord
-  id=$(kc "$KEYCLOAK/admin/realms/$1/users?exact=true&username=$2" | jq -r '.[0].id // empty')
-  [ -n "$id" ] || fout "testgebruiker $2 ontbreekt in $1"
-  wachtwoord=$(openssl rand -base64 12 | tr -d '/+=')
-  kc -X PUT "$KEYCLOAK/admin/realms/$1/users/$id/reset-password" \
-    -d "{\"type\":\"password\",\"value\":\"$wachtwoord\",\"temporary\":false}" >/dev/null || fout "wachtwoord zetten voor $2"
-  echo "$wachtwoord"
-}
-
 echo "== Vooraf"
-wachtwoord=$(wachtwoord_voor vlietdorp fatima)
+wachtwoord=$(vers_wachtwoord vlietdorp fatima)
 log_in vlietdorp fatima "$wachtwoord"
-wachtwoord=$(wachtwoord_voor heuvelstad iris)
+wachtwoord=$(vers_wachtwoord heuvelstad iris)
 log_in heuvelstad iris "$wachtwoord"
 for gemeente in vlietdorp heuvelstad; do geeft "$gemeente" 200 || fout "vooraf geen 200 voor $gemeente"; done
 stand=$(pod_stand)

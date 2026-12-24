@@ -20,17 +20,19 @@ Nagespeeld met de echte driver en een nagebootste BFF: antwoordt die 300 ms late
 De kaart Aanvraag toont "U kunt nu een aanvraag doen" ook zolang de aanvraag nog wordt opgehaald. De driver wachtte op die zin of op "U
 heeft op … aangevraagd" en nam de eerste die er stond.
 
+Voor de inwoner was dat ook onjuist: wie al een aanvraag had, las even dat het nog kon, en bleef dat lezen als het ophalen mislukte.
+
 ## Oplossing
 
-De driver wacht op het antwoord van de BFF en daarna op de zin die bij dat antwoord hoort. Wat hij teruggeeft, leest hij nog steeds van
-het scherm. Kan de aanvraag niet worden opgehaald, dan is dat nu een fout en niet "geen aanvraag" (PR #561).
+Eerst wachtte alleen de driver op het antwoord van de BFF (PR #561). Daarna het scherm zelf: tijdens het laden staat er "Bezig met
+laden…", bij een fout alleen de foutmelding, en pas als vaststaat dat er geen aanvraag is of aanvragen kan. De driver kan daardoor weer
+gewoon op het scherm wachten.
 
 ## Les
 
-Wacht in een browserdriver alleen op iets dat er tijdens het laden niet kan staan.
+Zeg op een scherm pas dat iets er niet is als dat vaststaat, en niet tijdens het laden of na een fout.
 
 ## Borging
 
-- Gekozen borging: regel in `.claude/rules/`. Een test van de driver zelf vraagt een eigen browserrun met een nagebootste BFF; die is er
-  niet.
-- Waar: `.claude/rules/testen.md`; de wachtstap zelf in `eigenAanvraag` in `tests/drivers/browser/portaal-via-de-browser.ts`.
+- Gekozen borging: test of invariant, en een regel voor de browserdrivers.
+- Waar: `apps/portaal/src/AanvraagScherm.test.tsx` (tijdens het laden, bij een fout en bij een 404) en `.claude/rules/testen.md`.

@@ -163,6 +163,13 @@ export const scherm: Scherm = {
       klaar: (pagina) => pagina.getByRole('alert').getByText(/De documenten konden niet worden opgehaald/),
     },
     {
+      naam: 'aanvraag-fout',
+      beschrijving: 'De melding wel, de aanvraag niet opgehaald: niets over of aanvragen kan',
+      adres,
+      bff: { [AANVRAAG]: { status: 500 }, [ZAAK]: ok(zaak), [DOCUMENTEN]: ok(documenten) },
+      klaar: (pagina) => pagina.getByRole('alert').getByText(/Of u al een aanvraag heeft gedaan/),
+    },
+    {
       naam: 'niet-gevonden',
       beschrijving: 'Niet gevonden, of niet van u (404)',
       adres,

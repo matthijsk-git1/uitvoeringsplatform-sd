@@ -110,6 +110,8 @@ export interface MeldingTabel {
   hulpvraag: ColumnType<string | null, string | null | undefined, string | null>;
   /** Wijkcode die de gemeente beheert (R-009, C-R01); null als die onbekend is. */
   wijkcode: ColumnType<string | null, string | null | undefined, never>;
+  /** De sleutel van de inzending uit het portaal (ADR-0046; migratie 0063); uniek, of null. Zegt niets over de inwoner. */
+  inzending: ColumnType<string | null, string | null | undefined, never>;
 }
 
 /** Waar een persoonsgegeven vandaan komt (ADR-0024 P2); zonder kopie van het BSN. */
@@ -827,6 +829,8 @@ export interface JeugdaanvraagTabel {
   hulpvraag: string;
   /** Wanneer de aanvrager bij het aanvragen instemde met berichten via het portaal (B-007 art. 2:8); null als niet. */
   instemming_portaal_op: ColumnType<Date | null, string | null, never>;
+  /** De sleutel van de inzending uit het portaal (ADR-0046; migratie 0063); uniek, of null. */
+  inzending: ColumnType<string | null, string | null | undefined, never>;
 }
 
 /** De ouder stemde na het aanvragen alsnog in met berichten via het portaal (migratie 0060); hoogstens één per aanvraag. */

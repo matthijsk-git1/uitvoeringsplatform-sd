@@ -6,9 +6,11 @@ import { Keuzegroep } from '@uitvoeringsplatform/design-system/keuzegroep';
 import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { Veld } from '@uitvoeringsplatform/design-system/veld';
 import { useEffect, useRef, useState } from 'react';
+import { AlOntvangen } from './AlOntvangen';
 import { BffFout, bezetTekst, haalKinderen, type JeugdhulpAangevraagd, type Kind, vraagJeugdhulpAan } from './bff';
 import { Vervolg } from './JeugdaanvraagScherm';
 import { datum } from './opmaak';
+import { useInzending } from './useInzending';
 import { useVerzending } from './useVerzending';
 
 // Een ouder vraagt jeugdhulp aan voor een kind (R-037, R-038; ADR-0043). De lijst bevat alleen de kinderen voor wie de
@@ -27,7 +29,7 @@ type Stand =
   | { soort: 'formulier'; kinderen: Kind[] }
   | { soort: 'ontvangen'; voornaam: string; aangevraagd: JeugdhulpAangevraagd };
 
-type Verzendfout = 'niet ingesteld' | 'fout' | { bezet: string } | null;
+type Verzendfout = 'niet ingesteld' | 'al ontvangen' | 'fout' | { bezet: string } | null;
 
 export function JeugdhulpAanvragenScherm() {
   const [stand, zetStand] = useState<Stand>({ soort: 'laden' });
@@ -37,6 +39,7 @@ export function JeugdhulpAanvragenScherm() {
   const [geprobeerd, zetGeprobeerd] = useState(false);
   const [verzendfout, zetVerzendfout] = useState<Verzendfout>(null);
   const { bezig, verzend } = useVerzending();
+  const inzending = useInzending();
   const kop = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -71,6 +74,7 @@ export function JeugdhulpAanvragenScherm() {
           voorziening: VOORZIENING.id,
           hulpvraag: hulpvraag.trim(),
           instemmingPortaal: instemming,
+          inzending,
         });
         zetStand({ soort: 'ontvangen', voornaam: gekozen.voornaam, aangevraagd });
       } catch (fout) {
@@ -78,6 +82,7 @@ export function JeugdhulpAanvragenScherm() {
         if (bezet !== null) zetVerzendfout({ bezet });
         // Het mag intussen niet meer: hetzelfde scherm als wanneer het nooit mocht.
         else if (fout instanceof BffFout && fout.status === 404) zetStand({ soort: 'geen kind' });
+        else if (fout instanceof BffFout && fout.status === 409) zetVerzendfout('al ontvangen');
         else zetVerzendfout(fout instanceof BffFout && fout.status === 422 ? 'niet ingesteld' : 'fout');
       }
     });
@@ -157,7 +162,8 @@ export function JeugdhulpAanvragenScherm() {
               </label>
             )}
           </Veld>
-          {verzendfout !== null && (
+          {verzendfout === 'al ontvangen' && <AlOntvangen wat="aanvraag" />}
+          {verzendfout !== null && verzendfout !== 'al ontvangen' && (
             <Mededeling soort="fout" rol="alert">
               {verzendfout === 'niet ingesteld'
                 ? 'Bij uw gemeente kunt u nog geen jeugdhulp aanvragen via dit portaal. Neem contact op met de gemeente.'

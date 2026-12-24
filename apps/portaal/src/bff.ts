@@ -483,13 +483,16 @@ export async function haalEigenGegevens(): Promise<EigenGegevens | undefined> {
   return json(antwoord, eigenGegevensSchema);
 }
 
-/** Een melding voor zichzelf (keuze 2 van het plan: namens een ander nog niet in de schermen). */
-/** Melden voor zichzelf; `instemmingPortaal` alleen als de inwoner het vakje aanvinkte (Awb art. 2:8). */
-export async function meld(hulpvraag: string, instemmingPortaal = false): Promise<Ingediend> {
+/**
+ * Een melding voor zichzelf (keuze 2 van het plan: namens een ander nog niet in de schermen). `instemmingPortaal` alleen als de
+ * inwoner het vakje aanvinkte (Awb art. 2:8). `inzending` is bij elke poging dezelfde (ADR-0046); 409 als er met die sleutel al
+ * iets anders is ontvangen.
+ */
+export async function meld(hulpvraag: string, instemmingPortaal: boolean, inzending: string): Promise<Ingediend> {
   const antwoord = await fetch('/api/portaal/meldingen', {
     method: 'POST',
     headers: { ...CSRF, 'content-type': 'application/json' },
-    body: JSON.stringify({ hulpvraag, melding: { voor: 'zichzelf' }, instemmingPortaal }),
+    body: JSON.stringify({ hulpvraag, melding: { voor: 'zichzelf', inzending }, instemmingPortaal }),
   });
   return json(antwoord, ingediendSchema);
 }
@@ -658,6 +661,8 @@ export async function vraagJeugdhulpAan(aanvraag: {
   voorziening: string;
   hulpvraag: string;
   instemmingPortaal: boolean;
+  /** Bij elke poging dezelfde (ADR-0046); 409 als er met die sleutel al iets anders is ontvangen. */
+  inzending: string;
 }): Promise<JeugdhulpAangevraagd> {
   const antwoord = await fetch('/api/portaal/jeugd/aanvragen', {
     method: 'POST',

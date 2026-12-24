@@ -16,9 +16,10 @@ insert into team (id, naam, domein) values ('$m-JT', 'Proefteam Jeugd', 'jeugd')
 insert into herkomst (id, soort) values ('$m-JH', 'brp');
 insert into persoon (id, voornamen, achternaam, geboortedatum, gegevens_herkomst) values
   ('$m-KIND', 'Kai', 'Synthetisch', '2019-05-01', '$m-JH'), ('$m-OUDER', 'Olga', 'Synthetisch', '1990-01-01', '$m-JH');
-insert into jeugdaanvraag (id, team, weg, ontvangen_op, datum_van_ontvangst, voorziening, hulpvraag, instemming_portaal_op)
+insert into jeugdaanvraag (id, team, weg, ontvangen_op, datum_van_ontvangst, voorziening, hulpvraag, instemming_portaal_op,
+    inzending)
   values ('$m-JA', '$m-JT', 'portaal', '2027-02-08T09:15:00Z', '2027-02-08', 'jeugdhulp-ambulant', 'Synthetische hulpvraag',
-    '2027-02-08T09:15:00Z');
+    '2027-02-08T09:15:00Z', gen_random_uuid());
 insert into jeugdbetrokkenheid (aanvraag, rol, persoon, koppelgrond, koppelherkomst) values
   ('$m-JA', 'jeugdige', '$m-KIND', 'bsn', '$m-JH'), ('$m-JA', 'aanvrager', '$m-OUDER', 'bsn', '$m-JH');
 insert into jeugdbevoegdheid (id, ouder, jeugdige, aanvraag, handeling, bron, antwoord, uitkomst, tijdstip, in_onderzoek) values

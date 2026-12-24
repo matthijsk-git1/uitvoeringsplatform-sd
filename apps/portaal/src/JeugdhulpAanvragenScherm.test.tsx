@@ -53,6 +53,7 @@ describe('jeugdhulp aanvragen voor een kind (R-037)', () => {
       voorziening: 'jeugdhulp-ambulant',
       hulpvraag: HULPVRAAG,
       instemmingPortaal: false,
+      inzending: expect.stringMatching(/^[0-9a-f-]{36}$/),
     });
   });
 

@@ -67,10 +67,10 @@ describe('melden (P1) en de ontvangstbevestiging (P2)', () => {
     expect(post?.headers.get('X-Werkplek')).toBe('1');
     expect(JSON.parse(post?.lichaam ?? '')).toEqual({
       hulpvraag: 'Synthetisch: hulp bij het koken',
-      melding: { voor: 'zichzelf' },
+      melding: { voor: 'zichzelf', inzending: expect.stringMatching(/^[0-9a-f-]{36}$/) },
       instemmingPortaal: false,
     });
-    expect(post?.lichaam).not.toMatch(/\d{9}/);
+    expect(post?.lichaam).not.toMatch(/\b\d{9}\b/);
   });
 
   it('instemming met berichten via het portaal: standaard uit; alleen als de inwoner het aanvinkt (Awb 2:8)', async () => {

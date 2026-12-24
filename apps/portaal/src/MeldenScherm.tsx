@@ -7,9 +7,11 @@ import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
 import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { Veld } from '@uitvoeringsplatform/design-system/veld';
 import { useEffect, useRef, useState } from 'react';
+import { AlOntvangen } from './AlOntvangen';
 import { BevestigingScherm } from './BevestigingScherm';
-import { bezetTekst, type EigenGegevens, haalEigenGegevens, type Ingediend, meld } from './bff';
+import { BffFout, bezetTekst, type EigenGegevens, haalEigenGegevens, type Ingediend, meld } from './bff';
 import { datum } from './opmaak';
+import { useInzending } from './useInzending';
 import { useVerzending } from './useVerzending';
 
 // P1 Melden (flows stap 1; lo-fi P1): drie stappen met voortgang. De eigen gegevens komen uit de
@@ -35,7 +37,8 @@ export function MeldenScherm() {
   const [instemming, zetInstemming] = useState(false);
   const [invoerfout, zetInvoerfout] = useState<string | undefined>();
   // Bij een 503 de tekst "even bezet" (ADR-0033), anders de algemene fout.
-  const [verzendfout, zetVerzendfout] = useState<'fout' | { bezet: string } | null>(null);
+  const [verzendfout, zetVerzendfout] = useState<'fout' | 'al ontvangen' | { bezet: string } | null>(null);
+  const inzending = useInzending();
   const { bezig, verzend } = useVerzending();
   const [ingediend, zetIngediend] = useState<Ingediend | undefined>();
   const kop = useRef<HTMLDivElement>(null);
@@ -77,10 +80,11 @@ export function MeldenScherm() {
   async function versturen() {
     zetVerzendfout(null);
     try {
-      zetIngediend(await meld(hulpvraag.trim(), instemming));
+      zetIngediend(await meld(hulpvraag.trim(), instemming, inzending));
     } catch (fout) {
       const bezet = bezetTekst(fout, 'Uw melding is niet verstuurd', 'Het portaal');
-      zetVerzendfout(bezet === null ? 'fout' : { bezet });
+      if (bezet !== null) zetVerzendfout({ bezet });
+      else zetVerzendfout(fout instanceof BffFout && fout.status === 409 ? 'al ontvangen' : 'fout');
     }
   }
 
@@ -188,6 +192,7 @@ export function MeldenScherm() {
               Uw melding kon niet worden verstuurd. Probeer het opnieuw.
             </Mededeling>
           )}
+          {verzendfout === 'al ontvangen' && <AlOntvangen wat="melding" />}
           {typeof verzendfout === 'object' && verzendfout !== null && (
             <Mededeling soort="fout" rol="alert">
               {verzendfout.bezet}

@@ -19,6 +19,7 @@ import { alsInwoner } from '../../../authenticatie/als-inwoner.js';
 import { HuidigeGebruiker, Rollen } from '../../../authenticatie/decorators.js';
 import type { Gebruiker } from '../../../authenticatie/token-controle.js';
 import { alsBijlage, type DownloadAntwoord } from '../../../documentinhoud/adapters/http/bijlage.js';
+import { InzendingAlOntvangen } from '../../../inzending/inzending.js';
 import { GeenInwoner } from '../../../personen/application/inwoner.js';
 import {
   type EigenJeugdaanvraag,
@@ -44,6 +45,8 @@ const aanvraagSchema = z.strictObject({
   hulpvraag: z.string().trim().min(1).max(4000),
   /** Uitdrukkelijk ingestemd met berichten via het portaal, voor deze aanvraag (B-007 art. 2:8). */
   instemmingPortaal: z.boolean().optional(),
+  /** Dezelfde sleutel nog een keer is hetzelfde verzoek (ADR-0046). */
+  inzending: z.uuid().optional(),
 });
 const idSchema = z.string().regex(/^[A-Za-z0-9-]{1,64}$/);
 
@@ -57,7 +60,7 @@ function leesId(waarde: unknown): string {
 function alsHttpFout(fout: unknown): unknown {
   if (fout instanceof GeenInwoner) return new ForbiddenException();
   if (fout instanceof NietBeschikbaar) return new NotFoundException();
-  if (fout instanceof JeugdstandPastNiet) {
+  if (fout instanceof JeugdstandPastNiet || fout instanceof InzendingAlOntvangen) {
     return new ConflictException({
       ...(new ConflictException(fout.message).getResponse() as object),
       reden: fout.reden,
@@ -93,7 +96,10 @@ export class JeugdPortaalController {
     return this.#metHttpFout(() => this.kinderen.toon(alsInwoner(gebruiker)));
   }
 
-  /** 201 met de ontvangstbevestiging; 404 als het niet mag; 422 met de reden als het zo niet kan. */
+  /**
+   * 201 met de ontvangstbevestiging, ook als dezelfde inzending nog een keer komt; 404 als het niet mag; 409 als er met die
+   * sleutel al iets anders is ontvangen (ADR-0046); 422 met de reden als het zo niet kan.
+   */
   @Post('aanvragen')
   @HttpCode(201)
   @Rollen('inwoner')

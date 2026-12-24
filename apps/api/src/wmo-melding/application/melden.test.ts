@@ -18,6 +18,7 @@ import {
 import { GeheugenZaakopslag, volgnummers } from './geheugen-zaakopslag.testhulp.js';
 import { MeldingIndienen, NamensZichzelf } from './melding-indienen.js';
 import { GeenInwoner, type Inwoner } from '../../personen/application/inwoner.js';
+import { InzendingAlOntvangen } from '../../inzending/inzending.js';
 import { MeldingNietGevonden } from './melding-inzien.js';
 import { PersoonKoppelen } from './persoon-koppelen.js';
 import { BsnNietBevestigd } from '../../personen/application/koppel-op-bsn.js';
@@ -331,6 +332,118 @@ function portaal(rollen: Record<string, Betrokkenheidsrol[]>, personen: Record<s
     schrijver,
   };
 }
+
+describe('dezelfde inzending nog een keer (GC-205; RG13, ADR-0046)', () => {
+  const INZENDING = '3f2c1a90-7c55-4c1e-9a53-0d8f1f6f2b11';
+  const HULPVRAAG = 'Synthetische hulpvraag: hulp bij het huishouden';
+  const kees = persoon('P-1', BSN['BSN-A'], 'DIGID-1', KEES_GEGEVENS);
+  const marieke = persoon('P-2', BSN['BSN-B'], 'DIGID-2', MARIEKE_GEGEVENS);
+  const invoer = (inzending: string | undefined, hulpvraag = HULPVRAAG, instemmingPortaal = true) => ({
+    melding: { voor: 'zichzelf', inzending } as const,
+    hulpvraag,
+    instemmingPortaal,
+  });
+  /** Kees meldde al één keer met `INZENDING`; dit staat er dan. */
+  async function gemeld() {
+    let i = 0;
+    const o = opzet([kees, marieke], []);
+    const volgende = () => `M-${(i += 1)}`;
+    const melden = new MeldingIndienen(
+      o.opslag,
+      new PersoonKoppelen(new GesimuleerdeBrp({}), volgende),
+      volgende,
+      () => testtijdstip,
+      'standaard',
+      async (gemeente, melding) => void o.naOntvangst.push({ gemeente, melding, vastgelegd: true }),
+    );
+    const eerste = await melden.indienen(inwoner(BSN['BSN-A']), invoer(INZENDING));
+    const { opslag, naOntvangst } = o;
+    const stand = () => ({
+      meldingen: opslag.meldingen,
+      betrokkenheden: opslag.betrokkenheden,
+      berichten: opslag.berichten,
+      instemmingen: opslag.instemmingen,
+      taken: opslag.taken,
+      personen: opslag.personen,
+      verdeeld: [...naOntvangst],
+    });
+    const nadien = structuredClone(stand());
+    const nieuweRegels = (sinds: number) => opslag.audit.slice(sinds).map(({ regel }) => regel);
+    return { opslag, melden, eerste, stand, nadien, nieuweRegels, auditlengte: opslag.audit.length };
+  }
+
+  it('GC-205: hetzelfde antwoord, geen tweede melding, bericht of verdeling, en een eigen auditregel; anders geweigerd', async () => {
+    const { melden, eerste, stand, nadien, nieuweRegels, auditlengte } = await gemeld();
+    expect(eerste).toMatchObject({ id: 'M-1', meldingsdatum: '2026-10-20' });
+    expect(nadien.meldingen).toHaveLength(1);
+    expect(nadien.berichten).toHaveLength(1);
+
+    expect(await melden.indienen(inwoner(BSN['BSN-A']), invoer(INZENDING))).toEqual(eerste);
+
+    expect(stand()).toEqual(nadien);
+    expect(nieuweRegels(auditlengte)).toEqual([
+      {
+        actor: 'P-1',
+        actortype: 'persoon',
+        handeling: 'melding indienen herhaald',
+        objecttype: 'melding',
+        objectId: 'M-1',
+        doel: 'melden',
+      },
+    ]);
+
+    // Wat Kees verandert, komt er niet in: hij krijgt een weigering, en M-1 blijft zoals ze was.
+    await expect(melden.indienen(inwoner(BSN['BSN-A']), invoer(INZENDING, 'anders'))).rejects.toMatchObject({
+      reden: 'al ontvangen',
+    });
+    expect(stand()).toEqual(nadien);
+    expect(nieuweRegels(auditlengte + 1)).toMatchObject([
+      { actor: 'P-1', handeling: 'melding indienen geweigerd', objectId: 'M-1', doel: 'melden' },
+    ]);
+  });
+
+  it.each([
+    ['een andere hulpvraag', invoer(INZENDING, 'Synthetisch: iets anders')],
+    ['een andere keuze voor berichten', invoer(INZENDING, HULPVRAAG, false)],
+  ])('%s: geweigerd, niets gewijzigd, en een auditregel op de bestaande melding', async (_naam, anders) => {
+    const { melden, eerste, stand, nadien, nieuweRegels, auditlengte } = await gemeld();
+
+    await expect(melden.indienen(inwoner(BSN['BSN-A']), anders)).rejects.toBeInstanceOf(InzendingAlOntvangen);
+
+    expect(stand()).toEqual(nadien);
+    expect(nieuweRegels(auditlengte)).toMatchObject([
+      { actor: 'P-1', handeling: 'melding indienen geweigerd', objectId: eerste.id },
+    ]);
+  });
+
+  it('de sleutel van een ander: dezelfde weigering, en de audit noemt de melding van die ander niet', async () => {
+    const { melden, eerste, stand, nadien, nieuweRegels, auditlengte } = await gemeld();
+    const eigen = await melden.indienen(inwoner(BSN['BSN-A']), invoer(INZENDING, 'x')).catch((f: unknown) => f);
+
+    const vreemd = await melden.indienen(inwoner(BSN['BSN-B']), invoer(INZENDING)).catch((f: unknown) => f);
+
+    expect(vreemd).toEqual(eigen);
+    expect(stand()).toEqual(nadien);
+    const regel = nieuweRegels(auditlengte + 1)[0];
+    expect(regel).toMatchObject({ actor: 'P-2', actortype: 'persoon', handeling: 'melding indienen geweigerd' });
+    expect(regel?.objectId).not.toBe(eerste.id);
+  });
+
+  it('een andere sleutel, of geen sleutel: een nieuwe melding, ook met dezelfde tekst', async () => {
+    const { opslag, melden } = await gemeld();
+    await melden.indienen(inwoner(BSN['BSN-A']), invoer('9b1d7c34-52aa-4f0e-8d0c-6f3f0f1d2c22'));
+    await melden.indienen(inwoner(BSN['BSN-A']), invoer(undefined));
+    await melden.indienen(inwoner(BSN['BSN-A']), invoer(undefined));
+    expect(new Set(opslag.meldingen.map((m) => m.id)).size).toBe(4);
+  });
+
+  it('twee keer tegelijk: de verliezer vindt de melding van de winnaar', async () => {
+    const { opslag, melden, eerste, stand, nadien } = await gemeld();
+    opslag.zietInzendingenPasNaBotsing = true;
+    expect(await melden.indienen(inwoner(BSN['BSN-A']), invoer(INZENDING))).toEqual(eerste);
+    expect(stand()).toEqual(nadien);
+  });
+});
 
 describe('de eigen zaak in het portaal (golden case GC-026)', () => {
   const betrokken = { 'P-1': ['melder namens'], 'P-2': ['cliënt'] } satisfies Record<string, Betrokkenheidsrol[]>;

@@ -271,6 +271,10 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   - Bij het melden kan de inwoner uitdrukkelijk instemmen met berichten via het portaal (B-007 art.
     2:8; R-014). Standaard niet; de instemming geldt voor de inwoner zelf, nooit voor de cliënt namens
     wie hij meldt, en hoort bij de handeling `melding indienen`.
+  - Dezelfde inzending twee keer geeft één melding (projectbesluit RG13; ADR-0046 [P], akkoord 2026-12-24). Het formulier stuurt bij
+    elke poging dezelfde sleutel mee. Is alles gelijk, dan komt het antwoord van de eerste keer terug, met een auditregel `melding
+    indienen herhaald`. Is de inhoud anders, of is de sleutel van een ander: `409` met `al ontvangen` en een auditregel
+    `melding indienen geweigerd`. Alleen bij een melding voor zichzelf.
   - Het meldformulier wordt vooraf ingevuld met de eigen gegevens uit de BRP: naam, geboortedatum en
     adres, met de herkomst, zonder BSN (ADR-0026). Dat is een raadpleging: een auditregel
     `raadplegen` met objecttype `persoon` en doel `melden`, ook als de BRP het BSN niet kent (K4).
@@ -285,7 +289,7 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
     (nagegaan 2026-12-05). Bestaat het bestand nog ergens?
   - [Q] Hoe een melder aantoont namens een ander te mogen melden (P3).
   - [Q] Een opgegeven BSN dat de BRP niet bevestigt (RG10).
-- Golden cases: GC-023, GC-024 en GC-026; GC-109 tot en met GC-111. Melden namens een ander, wat de melder daarna niet ziet en dat de
+- Golden cases: GC-023, GC-024 en GC-026; GC-109 tot en met GC-111; GC-205 (dezelfde melding nog een keer). Melden namens een ander, wat de melder daarna niet ziet en dat de
   instemming van de melder niet voor de cliënt geldt, in `tests/specificaties/melden-namens-een-ander.feature` (goedgekeurd door
   Matthijs op 2026-12-08, uitgevoerd sinds 2026-12-09, alleen via de API: het portaal biedt melden namens niet aan)
 - Code: `apps/api/src/wmo-melding/application/melding-indienen.ts`, `eigen-zaak-inzien.ts` en

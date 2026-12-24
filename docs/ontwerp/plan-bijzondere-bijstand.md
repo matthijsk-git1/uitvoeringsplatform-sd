@@ -1,8 +1,8 @@
 # Plan: een smalle route bijzondere bijstand
 
 - Datum: 2026-12-24
-- **Status: akkoord op hoofdlijnen (Matthijs, 2026-12-24, IB1 tot en met IB8).** De vier voorstellen worden ADR-0047 tot en met ADR-0050, elk met een
-  eigen akkoord. Dit is geen besluit om te bouwen; dat blijft een aparte vraag.
+- **Status: akkoord op hoofdlijnen (Matthijs, 2026-12-24, IB1 tot en met IB8).** De vier voorstellen zijn uitgewerkt en besloten in ADR-0047
+  tot en met ADR-0050. Dit is geen besluit om te bouwen; dat blijft een aparte vraag.
 - Aanleiding: AUD-102 uit de platformaudit, met de ontwerpkant van AUD-099 tot en met AUD-101 en AUD-105.
 - Onderzochte commit: `9dbd8d5` (`main` na #563). Er is niets gedraaid tegen een database, Keycloak of cluster.
 - Peildatum van de bronnen: 2026-12-24. Het recht dat telt, is dat vanaf 2027-01-01.
@@ -66,7 +66,7 @@ Wat niet in de route zit, staat in [`docs/context/inkomen/README.md`](../context
 
 ## Vier ontwerpvoorstellen, op hoofdlijnen
 
-Elk voorstel wordt een eigen ADR, met een eigen akkoord: O1 is ADR-0047, O2 ADR-0048, O3 ADR-0049 en O4 ADR-0050. Wijkt een ADR af van de hoofdlijn
+Elk voorstel is een eigen ADR, met een eigen akkoord: O1 is ADR-0047, O2 ADR-0048, O3 ADR-0049 en O4 ADR-0050. Wijkt een ADR af van de hoofdlijn
 hieronder, dan geldt het ADR. Alle keuzes hieronder zijn [P].
 
 ### O1. Besluiten in een reeks, en twee data bij een feit
@@ -185,7 +185,7 @@ AUD-103 (partner en huishouden) hoeft niet voor deze route: die is er alleen voo
 | IB7 | O3, betaalopdracht met een eigen proces: optie B | **Ja, uitwerken tot ADR** | C kan dubbel betalen |
 | IB8 | O4, eigen databaserollen voor Inkomen en het betaalproces: optie B | **Ja, uitwerken tot ADR** | A leunt op code die geen filter vergeet |
 
-Eén "akkoord" op alle adviezen is genoeg om de vier ADR's uit te schrijven. Elk ADR krijgt daarna een eigen akkoord. Intussen kunnen de vragen naar de deskundigen: ze staan per persoon in
+De vragen kunnen nu naar de deskundigen: ze staan per persoon in
 [`docs/context/inkomen/open-vragen.md`](../context/inkomen/open-vragen.md). De eerste drie voor een jurist zijn J4, J7 en J10.
 
 ## Wat ik niet heb kunnen vaststellen
@@ -201,3 +201,4 @@ Eén "akkoord" op alle adviezen is genoeg om de vier ADR's uit te schrijven. Elk
 | --- | --- | --- |
 | 2026-12-24 | Bronnen, regels, concept-cases en dit plan opgesteld; wacht op IB1 tot en met IB8 | Claude Code |
 | 2026-12-24 | Akkoord op alle adviezen, IB1 tot en met IB8. Geen besluit om te bouwen | Matthijs |
+| 2026-12-24 | ADR-0047 tot en met ADR-0050 besloten, elk met een eigen akkoord. Geen besluit om te bouwen | Matthijs |

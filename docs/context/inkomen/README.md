@@ -28,6 +28,6 @@ invordering en beslag, Suwinet en andere bronnen, loonheffing en statistiek. Kom
 
 1. Matthijs kiest over de beslispunten IB1 tot en met IB8 in het plan.
 2. Een jurist en een uitkeringsadministrateur lezen `regels.md` en de rekenvoorbeelden na.
-3. Elk van de vier ontwerpvoorstellen wordt een eigen ADR, met een eigen akkoord.
+3. De vier ontwerpvoorstellen zijn uitgewerkt en besloten: ADR-0047 tot en met ADR-0050 (2026-12-24).
 4. Pas daarna een apart besluit over bouwen. Bij de eerste bouwstap komt `inkomen/regels.md` in de lijst van
    `apps/api/src/regel-ids.test.ts`, en worden de artikelen opnieuw gelezen in de versie van 2027.

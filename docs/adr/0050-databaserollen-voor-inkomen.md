@@ -1,9 +1,9 @@
 # ADR-0050: Inkomen: eigen databaserollen voor het domein en voor het betaalproces
 
-- Status: voorgesteld
+- Status: besloten
 - Datum: 2026-12-24
-- Beslisser: Matthijs. De richting is akkoord (IB8 in `docs/ontwerp/plan-bijzondere-bijstand.md`, 2026-12-24); dit ADR werkt haar uit en
-  vraagt een eigen akkoord. Een akkoord is geen besluit om te bouwen.
+- Beslisser: Matthijs (akkoord op 2026-12-24). Dit ADR werkt IB8 uit `docs/ontwerp/plan-bijzondere-bijstand.md` uit. Het is geen besluit
+  om te bouwen.
 
 ## Context
 
@@ -68,9 +68,9 @@ De app-rol ziet geen regels met een objecttype van Inkomen, en de rol van Inkome
 - Voor: genoeg voor een lokale PoC. [F]
 - Tegen: we bewijzen dan nooit dat het platform kan groeien zonder opnieuw te beginnen. [P]
 
-## Voorstel
+## Besluit
 
-**1B, 2A, 3A en 4A.**
+**1B, 2A, 3A en 4A.** Akkoord van Matthijs op 2026-12-24.
 
 ### Wat elke rol mag
 

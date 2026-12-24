@@ -91,7 +91,10 @@ async function verwijderPersoonZonderZaak(
 
   await sql`delete from kennisgeving_opnieuw_instellen where persoon = ${persoon}`.execute(trx);
   await sql`delete from kennisgevingverzending
-    where voorkeur in (select k.id from kennisgevingvoorkeur k where k.persoon = ${persoon})`.execute(trx);
+    where voorkeur in (select k.id from kennisgevingvoorkeur k where k.persoon = ${persoon})
+      or bericht in (select b.id from bericht b where b.persoon = ${persoon} and b.melding is null)`.execute(trx);
+  // Een bericht bij een zaak houdt de persoon vast; hier staat er dus hoogstens een zonder zaak (KG9, AUD-039).
+  await sql`delete from bericht where persoon = ${persoon} and melding is null`.execute(trx);
   await sql`delete from kennisgevingvoorkeur where persoon = ${persoon}`.execute(trx);
   await sql`delete from instemming_portaal where persoon = ${persoon}`.execute(trx);
   return personen.verwijder(persoon);

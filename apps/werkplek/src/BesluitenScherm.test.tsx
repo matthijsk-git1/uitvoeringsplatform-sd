@@ -16,6 +16,7 @@ import {
   besluitZonderEinddatum,
   besluitZonderInstemming,
   besluitZonderVerslag,
+  vaststellenMetCorrectieverzoek,
 } from './voorbeelden/besluit';
 import { besluiten, geenBesluiten, metOnbekendeDatum } from './voorbeelden/besluiten';
 import { besluitvormer, consulent, toetser, toetserEnBesluitvormer } from './voorbeelden/ik';
@@ -145,6 +146,36 @@ describe('één zaak', () => {
     expect(apiVerzoeken()).toEqual([ZAAK]);
     // De link in de kop blijft Besluiten.
     expect(screen.getByRole('link', { name: 'Besluiten' }).getAttribute('aria-current')).toBe('page');
+  });
+
+  it.each([
+    [1, 'Er staat nog 1 correctieverzoek van de inwoner bij het verslag open. De consulent handelt het af.'],
+    [2, 'Er staan nog 2 correctieverzoeken van de inwoner bij het verslag open. De consulent handelt ze af.'],
+  ])('AUD-022: %i open correctieverzoek(en) staat bij het verslag', async (openCorrectieverzoeken, tekst) => {
+    bff.routes[ZAAK] = ok({ ...besluitWachtOpToets, openCorrectieverzoeken });
+    open('/besluiten/A-6', toetser);
+
+    expect(within(await kaart('Verslag van het onderzoek')).getByText(tekst)).toBeDefined();
+  });
+
+  it('zonder open correctieverzoek staat er niets over', async () => {
+    bff.routes[ZAAK] = ok(besluitWachtOpToets);
+    open('/besluiten/A-6', toetser);
+
+    await kaart('Verslag van het onderzoek');
+    expect(screen.queryByText(/correctieverzoek/)).toBeNull();
+  });
+
+  it('AUD-022: de vraag vóór het vaststellen noemt een open correctieverzoek ook; vaststellen kan', async () => {
+    bff.routes[ZAAK] = ok(vaststellenMetCorrectieverzoek);
+    open('/besluiten/A-6', besluitvormer);
+    fireEvent.click(await screen.findByRole('button', { name: 'Vaststellen en bekendmaken' }));
+
+    const vraag = await screen.findByRole('region', { name: 'De beschikking vaststellen en bekendmaken?' });
+    expect(
+      within(vraag).getByText(/^Er staat nog 1 correctieverzoek van de inwoner bij het verslag open\./),
+    ).toBeDefined();
+    expect(within(vraag).getByRole('button', { name: 'Ja, vaststellen en bekendmaken' })).toBeDefined();
   });
 
   it('zonder verstrekt verslag: dat staat er', async () => {

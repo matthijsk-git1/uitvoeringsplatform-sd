@@ -298,6 +298,10 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - **Wat de toetser ziet:** de aanvraag, de laatst verstrekte versie van het verslag en de conceptbeschikking. Niet
     de documenten en niet de werkaantekeningen. Elke raadpleging schrijft een auditregel met het doel `besluit
     toetsen`.
+  - Ook ziet de toetser **hoeveel correctieverzoeken** van de cliënt bij het verslag nog openstaan (R-017), zonder de tekst [P] (GC-221; AUD-022,
+    akkoord van Matthijs op 2026-12-24). Het houdt het toetsen niet tegen: of een open verzoek ertoe doet voor dit besluit, weegt de toetser
+    (B-007 art. 3:2 [F]: de relevante feiten verzamelen). Het aantal is er zonder de tekst, omdat die niet nodig is om te weten dat de
+    consulent nog iets moet afhandelen (B-020 art. 5 lid 1 onder c [F]).
   - De toetser en de besluitvormer vinden hun werk in één lijst (PL6): wat wacht op toetsen of op vaststellen, met
     vaste velden zonder inhoud (zaaknummer, voorziening, uiterste datum; onbekend staat onderaan), en een auditregel per getoonde zaak.
   - De stand van een conceptbeschikking wordt afgeleid uit wat er is gebeurd, niet apart bijgehouden (ADR-0029): [P]
@@ -311,7 +315,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     steunt?
   - [Q] De flows zeiden: "wil de consulent afwijken van de standaardroute, dan vraagt het systeem een motivering".
     Dat vervalt in stap 8: de instelling is altijd of nooit (plan, aannames).
-- Golden cases: GC-144; GC-147 tot en met GC-150; GC-192 en GC-195
+- Golden cases: GC-144; GC-147 tot en met GC-150; GC-192 en GC-195; GC-221
 - Code: de stand en "eigen zaak" in `apps/api/src/wmo-aanvraag/domain/conceptbeschikking.ts`; de lijst, inzien,
   goedkeuren en terugsturen in `application/besluiten.ts` (`GET /besluiten`, `GET /besluiten/:aanvraag`,
   `POST /besluiten/:aanvraag/goedkeuren` en `.../terugsturen`, stap B6). De rollen in de tokencontrole (stap B1). Het scherm Besluiten
@@ -342,7 +346,8 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - Via het portaal is het één handeling, `vaststellen en bekendmaken`; per post heet ze `vaststellen` en volgt het
     bekendmaken later (hieronder). Ze gebeurt door een medewerker met de rol `besluitvormer`, met het doel
     `besluit nemen` (PL4; grondslag B-001 art. 5.1.1 lid 1, voor art. 2.3.5 [A]). De toegang volgt uit rol en doel,
-    zonder toewijzing. De besluitvormer ziet hetzelfde als de toetser (R-029).
+    zonder toewijzing. De besluitvormer ziet hetzelfde als de toetser (R-029). Staan er nog correctieverzoeken open, dan zegt ook de
+    vraag vóór het vaststellen dat; vaststellen blijft mogelijk [P] (AUD-022).
   - Geen extra regel over wie voorbereidde of toetste: alleen de rollen bepalen wie vaststelt (PL5). De toetser mag
     dus dezelfde beschikking vaststellen.
   - Het systeem toetst, in deze volgorde, en weigert bij de eerste die niet klopt, elk met een auditregel

@@ -574,6 +574,7 @@ describe('R-029 wat de toetser en de besluitvormer zien (PL6, GC-150)', () => {
       stand: 'wacht op toets',
       concept: { versie: 1, motivering: MOTIVERING, ontbreekt: [] },
       verslag: { versie: 1, verstrektOp: '2027-02-01T09:00:00.000Z' },
+      openCorrectieverzoeken: 0,
     });
     expect(besluit.verslag?.onderwerpen.map((x) => x.letter)).toEqual(['a', 'b']);
     const sleutels = (x: object) => Object.keys(x).sort();
@@ -589,6 +590,22 @@ describe('R-029 wat de toetser en de besluitvormer zien (PL6, GC-150)', () => {
     expect(o.regels()).toMatchObject([
       { actor: 'T-1', handeling: 'raadplegen', objecttype: 'beschikking', objectId: 'A-1', doel: 'besluit toetsen' },
     ]);
+  });
+
+  it('GC-221: staat er een correctieverzoek open, dan zien de toetser en de besluitvormer hoeveel, zonder de tekst; het besluit kan door', async () => {
+    const o = opzet();
+    await aangeboden(o);
+    o.opslag.openCorrectieverzoeken.set('M-1', 1);
+    o.opslag.audit = [];
+
+    // 1. De toetser ziet het aantal, met dezelfde ene auditregel als anders.
+    const bijDeToets = await o.besluiten.inzien(TARA, 'A-1');
+    expect(bijDeToets).toMatchObject({ stand: 'wacht op toets', openCorrectieverzoeken: 1 });
+    expect(o.regels()).toMatchObject([{ handeling: 'raadplegen', objecttype: 'beschikking', objectId: 'A-1' }]);
+
+    // 2. Goedkeuren kan, en de besluitvormer ziet het aantal ook.
+    const goedgekeurd = await o.besluiten.keurGoed(TARA, 'A-1', { versie: 1, verslagversie: 1 });
+    expect(goedgekeurd).toMatchObject({ stand: 'wacht op vaststellen', openCorrectieverzoeken: 1 });
   });
 
   it('na de goedkeuring opent de besluitvormer haar met het doel besluit nemen', async () => {

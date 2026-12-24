@@ -519,6 +519,54 @@ describe('Vlietdorp: voorbereiden, aanbieden en toetsen (toets altijd)', () => {
     expect(sporen.filter((s) => s.objecttype === 'beschikking').every((s) => s.melding?.id === melding)).toBe(true);
   });
 
+  it('AUD-022: de toetser ziet hoeveel correctieverzoeken bij deze zaak nog openstaan (GC-221)', async () => {
+    const { melding, aanvraag, persoon } = await maakZaak(vd, FATIMA.id, 'begeleiding');
+    const ander = await maakZaak(vd, FATIMA.id, 'begeleiding');
+    await voorbereiden().opslaan(FATIMA, melding, CONCEPT, null);
+    await voorbereiden().aanbieden(FATIMA, melding, { versie: 1, verslagversie: 1 });
+    const vraagCorrectie = async (zaak: string, van: string) => {
+      const verzoek = randomUUID();
+      const { id: verslag } = await vd
+        .selectFrom('verslag')
+        .select('id')
+        .where('melding', '=', zaak)
+        .executeTakeFirstOrThrow();
+      await vd
+        .insertInto('correctieverzoek')
+        .values({
+          id: verzoek,
+          verslag,
+          versie: 1,
+          persoon: van,
+          tekst: 'Synthetisch: dit klopt niet.',
+          ingediend_op: '2027-02-10T09:00:00.000Z',
+        })
+        .execute();
+      return { verzoek, verslag };
+    };
+    const { verzoek, verslag } = await vraagCorrectie(melding, persoon);
+    await vraagCorrectie(melding, persoon);
+    await vraagCorrectie(ander.melding, ander.persoon);
+
+    const besluit = await besluiten().inzien(TARA, aanvraag);
+    expect(besluit.openCorrectieverzoeken).toBe(2);
+    expect(JSON.stringify(besluit)).not.toContain('dit klopt niet');
+
+    await vd
+      .insertInto('correctieafhandeling')
+      .values({
+        correctieverzoek: verzoek,
+        verslag,
+        uitkomst: 'niet overgenomen',
+        nieuwe_versie: null,
+        uitleg: 'Synthetische uitleg.',
+        afgehandeld_door: FATIMA.id,
+        tijdstip: '2027-02-10T10:00:00.000Z',
+      })
+      .execute();
+    expect((await besluiten().inzien(TARA, aanvraag)).openCorrectieverzoeken).toBe(1);
+  });
+
   it('een toetser van Heuvelstad: niet gevonden, de auditregel in Heuvelstad, niets in Vlietdorp', async () => {
     const { melding, aanvraag } = await maakZaak(vd, FATIMA.id, 'begeleiding');
     await voorbereiden().opslaan(FATIMA, melding, CONCEPT, null);

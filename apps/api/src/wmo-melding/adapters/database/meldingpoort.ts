@@ -110,6 +110,17 @@ export function meldingpoortIn(trx: Transaction<Schema>): Meldingpoort {
         .execute();
       return new Map(rijen.map((r) => [r.melding, r.versie]));
     },
+    aantalOpenCorrectieverzoeken: async (melding) => {
+      const { aantal } = await trx
+        .selectFrom('correctieverzoek')
+        .innerJoin('verslag', 'verslag.id', 'correctieverzoek.verslag')
+        .leftJoin('correctieafhandeling', 'correctieafhandeling.correctieverzoek', 'correctieverzoek.id')
+        .select((eb) => eb.fn.countAll<string>().as('aantal'))
+        .where('verslag.melding', '=', melding)
+        .where('correctieafhandeling.correctieverzoek', 'is', null)
+        .executeTakeFirstOrThrow();
+      return Number(aantal);
+    },
     retourtaak: async (melding, taak) => {
       const rij = await trx
         .selectFrom('taak')

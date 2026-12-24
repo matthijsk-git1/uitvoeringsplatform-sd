@@ -177,7 +177,8 @@ De toets (R-029; rollen `toetser` en `besluitvormer`, op rol en doel zonder toew
 
 - `GET /besluiten` (wat wacht op toetsen of vaststellen, vaste velden zonder inhoud, een auditregel per zaak; een
   vervallen aanbieding staat er niet in, en `GET /besluiten/:aanvraag` geeft er 404 op)
-- `GET /besluiten/:aanvraag` (de aanvraag, het laatst verstrekte verslag, het concept, en voor de besluitvormer `kanaal`)
+- `GET /besluiten/:aanvraag` (de aanvraag, het laatst verstrekte verslag, het concept, `openCorrectieverzoeken` (alleen het aantal), en voor de
+  besluitvormer `kanaal`)
 - `POST /besluiten/:aanvraag/goedkeuren` en `.../terugsturen` (met `versie` en `verslagversie`, terugsturen ook
   `reden`; 409 `verslag veranderd`; 422 `eigen zaak` voor wie voorbereidde, 422 in een gemeente zonder toets, 403 met een
   auditregel zonder de rol)

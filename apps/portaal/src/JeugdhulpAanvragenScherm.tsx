@@ -10,6 +10,7 @@ import { AlOntvangen } from './AlOntvangen';
 import { BffFout, bezetTekst, haalKinderen, type JeugdhulpAangevraagd, type Kind, vraagJeugdhulpAan } from './bff';
 import { Vervolg } from './JeugdaanvraagScherm';
 import { datum } from './opmaak';
+import { useFocusOpInvoer } from './useFocusOpInvoer';
 import { useInzending } from './useInzending';
 import { useVerzending } from './useVerzending';
 
@@ -40,6 +41,7 @@ export function JeugdhulpAanvragenScherm() {
   const [verzendfout, zetVerzendfout] = useState<Verzendfout>(null);
   const { bezig, verzend } = useVerzending();
   const [inzending] = useInzending();
+  const focusOpInvoer = useFocusOpInvoer();
   const kop = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -66,7 +68,10 @@ export function JeugdhulpAanvragenScherm() {
     zetGeprobeerd(true);
     zetVerzendfout(null);
     const gekozen = kinderen.find((k) => k.sleutel === kind);
-    if (gekozen === undefined || hulpvraagfout !== undefined) return;
+    if (gekozen === undefined || hulpvraagfout !== undefined) {
+      focusOpInvoer(gekozen === undefined ? 'kind' : 'hulpvraag');
+      return;
+    }
     await verzend(async () => {
       try {
         const aangevraagd = await vraagJeugdhulpAan({

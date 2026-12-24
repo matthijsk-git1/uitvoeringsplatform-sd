@@ -18,6 +18,7 @@ import {
   vraagAan,
 } from './bff';
 import { dagEnTijdVan, datum } from './opmaak';
+import { useFocusOpInvoer } from './useFocusOpInvoer';
 
 // Een aanvraag doen bij een eigen melding (R-025; besluit 1 en 9 van briefing E): de inwoner kiest de voorziening uit
 // de lijst van de gemeente, ziet zijn naam en adres uit de BRP en of hij instemde met berichten via het portaal, en
@@ -43,6 +44,7 @@ export function AanvraagScherm({ id }: { id: string }) {
   const [melding, zetMelding] = useState<Melding>(null);
   const [instemming, zetInstemming] = useState(false);
   const [bezig, zetBezig] = useState(false);
+  const focusOpInvoer = useFocusOpInvoer();
   const kop = useRef<HTMLDivElement>(null);
   const terug = `/meldingen/${encodeURIComponent(id)}`;
 
@@ -65,6 +67,7 @@ export function AanvraagScherm({ id }: { id: string }) {
   async function bevestigen() {
     if (gekozen === undefined) {
       zetMelding('kies');
+      focusOpInvoer('voorziening');
       return;
     }
     zetBezig(true);

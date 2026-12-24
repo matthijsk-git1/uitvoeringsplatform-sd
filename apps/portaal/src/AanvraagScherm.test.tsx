@@ -1,6 +1,7 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { App } from './App';
+import { beschrijvingVan } from './test/beschrijving';
 import { gebruikNepBff, type NepAntwoord } from './test/nep-bff';
 import { aangevraagd } from './voorbeelden/aangevraagd';
 import {
@@ -105,6 +106,20 @@ describe('een aanvraag doen (R-025)', () => {
 
     expect(await screen.findByText('Kies wat u aanvraagt.')).toBeTruthy();
     expect(bff.verzoeken.filter((v) => v.methode === 'POST')).toEqual([]);
+  });
+
+  // Een schermlezer leest bij de focus de fout voor, als beschrijving van de groep (WCAG 4.1.3, AUD-057).
+  it('bevestigen zonder keuze zet de focus op de eerste keuze, met de fout erbij, ook bij een tweede poging', async () => {
+    opAanvragen();
+    const knop = await screen.findByRole('button', { name: 'Aanvraag bevestigen' });
+    const groep = screen.getByRole('group', { name: 'Wat vraagt u aan?' });
+
+    for (let poging = 0; poging < 2; poging += 1) {
+      knop.focus();
+      fireEvent.click(knop);
+      await waitFor(() => expect(document.activeElement).toBe(within(groep).getAllByRole('radio')[0]));
+      expect(beschrijvingVan(groep)).toContain('Kies wat u aanvraagt.');
+    }
   });
 
   it('bevestigen: de voorziening met de CSRF-header; daarna de ontvangstbevestiging met tijdstip en uiterste datum', async () => {

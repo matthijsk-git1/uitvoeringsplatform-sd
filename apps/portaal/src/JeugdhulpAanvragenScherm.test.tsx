@@ -1,6 +1,7 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { App } from './App';
+import { beschrijvingVan } from './test/beschrijving';
 import { gebruikNepBff } from './test/nep-bff';
 import { jeugdhulpAangevraagd } from './voorbeelden/jeugdhulp-aangevraagd';
 import { eenKind, geenKinderen } from './voorbeelden/kinderen';
@@ -83,6 +84,28 @@ describe('jeugdhulp aanvragen voor een kind (R-037)', () => {
     expect(screen.getByText('Kies voor wie u hulp vraagt.')).toBeTruthy();
     expect(screen.getByText('Vul in waar uw kind hulp bij nodig heeft.')).toBeTruthy();
     expect(verstuurd()).toEqual([]);
+  });
+
+  // Een schermlezer leest bij de focus de fout voor, als beschrijving van de groep of het veld (WCAG 4.1.3, AUD-057).
+  it('na versturen zonder invoer staat de focus op het eerste foute veld, met de fout erbij', async () => {
+    opAanvragen();
+    const groep = await screen.findByRole('group', { name: 'Voor wie vraagt u hulp?' });
+    const kind = screen.getByRole('radio', { name: 'Kyona (7 jaar)' });
+
+    verstuur();
+
+    await waitFor(() => expect(document.activeElement).toBe(kind));
+    expect(beschrijvingVan(groep)).toContain('Kies voor wie u hulp vraagt.');
+
+    // Het kind is gekozen; nu is de hulpvraag het eerste foute veld. Ook een tweede poging zet de focus terug.
+    fireEvent.click(kind);
+    const hulpvraag = screen.getByRole('textbox', { name: 'Waar heeft uw kind hulp bij nodig?' });
+    for (let poging = 0; poging < 2; poging += 1) {
+      screen.getByRole('button', { name: 'Aanvraag versturen' }).focus();
+      verstuur();
+      await waitFor(() => expect(document.activeElement).toBe(hulpvraag));
+      expect(beschrijvingVan(hulpvraag)).toContain('Vul in waar uw kind hulp bij nodig heeft.');
+    }
   });
 
   it('een te lange hulpvraag: een fout bij het veld, en geen verzoek', async () => {

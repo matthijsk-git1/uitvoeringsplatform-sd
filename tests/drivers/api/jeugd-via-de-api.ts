@@ -170,6 +170,21 @@ export class WerkMetJeugdViaDeApi extends WerkMetJeugd {
     throw new Error(`POST ${pad}/vaststellen: onverwacht ${status}`);
   }
 
+  async stuurBesluitTerug(aanvraag: string, reden: string): Promise<void> {
+    const pad = `/jeugd/besluiten/${encodeURIComponent(aanvraag)}`;
+    const { versie, beoordelingsversie } = await gelukt<{ versie: number; beoordelingsversie: number }>(
+      this.#verzoek,
+      'GET',
+      pad,
+    );
+    await gelukt(this.#verzoek, 'POST', `${pad}/terugsturen`, { versie, beoordelingsversie, reden });
+  }
+
+  async redenVanHetTerugsturen(aanvraag: string): Promise<string | null> {
+    const { teruggestuurd } = await this.#doe<{ teruggestuurd: { reden: string } | null }>('GET', aanvraag, '/besluit');
+    return teruggestuurd?.reden ?? null;
+  }
+
   async verstuurBesluitPerPost(aanvraag: string, dag: string): Promise<{ readonly brief: string }> {
     const brief = await this.#doe<unknown>('POST', aanvraag, '/besluit/brief', {});
     await this.#doe('POST', aanvraag, '/besluit/verzending', { dag });

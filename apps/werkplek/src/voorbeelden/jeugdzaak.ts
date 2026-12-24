@@ -349,6 +349,13 @@ export const jeugdzaakBesluitTeVersturen: Jeugdzaak = {
   instemmingPortaal: false,
 };
 
+/** De jeugdbesluitvormer stuurde het aangeboden besluit terug (R-043, AUD-066): de consulent is aan zet. */
+export const jeugdzaakBesluitTeruggestuurd: Jeugdzaak = {
+  ...jeugdzaakMetWoonplaats,
+  besluit: 'teruggestuurd',
+  taken: ['besluit teruggestuurd'],
+};
+
 /** De ouder trok de aanvraag in (R-049): geen besluit, het dossier dicht zonder categorie, en een bericht in het portaal. */
 export const jeugdzaakIngetrokken: Jeugdzaak = {
   ...gesloten(jeugdzaakMetWoonplaats, {

@@ -277,6 +277,117 @@ describe('aanbieden', () => {
   });
 });
 
+describe('R-043: terugsturen, met een reden (AUD-066)', () => {
+  const REDEN = 'Leg uit waarom twee uur genoeg is MERKWOORD';
+  const stuurTerug = (door = JAMILA, reden = REDEN, versie = 1, beoordelingsversie = 1, id = 'JA-1') =>
+    besluiten.stuurTerug(door, id, { versie, beoordelingsversie }, reden);
+
+  it('GC-232: de reden komt bij de consulent, met een taak tot er opnieuw is aangeboden', async () => {
+    await aangeboden();
+
+    // 1.
+    await expect(stuurTerug()).resolves.toEqual({ id: 'JA-1' });
+    expect(audit()).toEqual([['u-jamila', 'terugsturen', 'jeugdbesluit', 'JA-1', NEMEN]]);
+    expect(JSON.stringify(opslag.audit)).not.toContain('MERKWOORD');
+    expect(await besluiten.lijst(JAMILA)).toEqual([]);
+    expect([opslag.besluiten, opslag.berichten, gevraagd]).toEqual([[], [], 0]);
+    expect(await weigering(stelVast())).toBe('teruggestuurd');
+
+    // 2.
+    expect(await voorbereiden.inzien(JASMIJN, 'JA-1')).toMatchObject({
+      stand: 'teruggestuurd',
+      teruggestuurd: { reden: REDEN, tijdstip: nu },
+    });
+    expect((await zaken.inzien(JASMIJN, 'JA-1')).taken).toEqual(['besluit teruggestuurd']);
+    expect(await zaken.werkvoorraad(JASMIJN)).toContainEqual(
+      expect.objectContaining({ id: 'JA-1', besluit: 'teruggestuurd', taken: ['besluit teruggestuurd'] }),
+    );
+
+    // 3. Opslaan is nog geen antwoord: de taak en de reden blijven tot er opnieuw is aangeboden.
+    expect(await voorbereiden.slaOp(JASMIJN, 'JA-1', 1, { ...CONCEPT, motivering: 'Uitgelegd' })).toMatchObject({
+      stand: 'concept',
+      versie: 2,
+      teruggestuurd: { reden: REDEN },
+    });
+    expect((await zaken.inzien(JASMIJN, 'JA-1')).taken).toEqual(['besluit teruggestuurd']);
+    expect(await voorbereiden.biedAan(JASMIJN, 'JA-1', 2)).toMatchObject({
+      stand: 'wacht op vaststellen',
+      teruggestuurd: null,
+    });
+    expect((await zaken.inzien(JASMIJN, 'JA-1')).taken).toEqual([]);
+    await expect(stelVast(JAMILA, 2)).resolves.toMatchObject({ id: 'JA-1' });
+  });
+
+  it('zonder iets te wijzigen opnieuw aanbieden is een nieuwe versie, en een nieuwe beoordeling telt ook', async () => {
+    await aangeboden();
+    await stuurTerug();
+    expect(await voorbereiden.biedAan(JASMIJN, 'JA-1', 1)).toMatchObject({ stand: 'wacht op vaststellen', versie: 2 });
+    await stuurTerug(JAMILA, REDEN, 2);
+    await beoordelen.slaOp(JASMIJN, 'JA-1', 1, { ...BEOORDELING, andereWet: 'Toch wel MERKWOORD' });
+    expect(await voorbereiden.inzien(JASMIJN, 'JA-1')).toMatchObject({
+      stand: 'concept',
+      teruggestuurd: { reden: REDEN },
+    });
+    expect((await zaken.inzien(JASMIJN, 'JA-1')).taken).toEqual(['besluit teruggestuurd']);
+    expect(await voorbereiden.biedAan(JASMIJN, 'JA-1', 2)).toMatchObject({ stand: 'wacht op vaststellen', versie: 2 });
+    expect(opslag.terugsturingen).toHaveLength(2);
+  });
+
+  it('daarna wijzigt de gemeente de ondertekening: het blijft teruggestuurd, met één taak', async () => {
+    await aangeboden();
+    await stuurTerug();
+    opslag.ondertekening = { functie: 'afdelingshoofd Jeugd', mandaatbesluit: 'Mandaatbesluit 2027 (synthetisch)' };
+    expect(await voorbereiden.inzien(JASMIJN, 'JA-1')).toMatchObject({
+      stand: 'teruggestuurd',
+      inrichtingVeranderd: false,
+    });
+    await voorbereiden.slaOp(JASMIJN, 'JA-1', 1, CONCEPT);
+    expect((await zaken.inzien(JASMIJN, 'JA-1')).taken).toEqual(['besluit teruggestuurd']);
+  });
+
+  it.each([
+    ['zonder reden', () => stuurTerug(JAMILA, ' \n '), 'reden ontbreekt'],
+    ['met een te lange reden', () => stuurTerug(JAMILA, 'x'.repeat(2001)), 'reden te lang'],
+    ['de eigen zaak', () => stuurTerug(JASMIJN_MET_TWEE_ROLLEN), 'eigen zaak'],
+    ['een andere versie van het concept dan hij zag', () => stuurTerug(JAMILA, REDEN, 2), 'concept veranderd'],
+    ['een andere beoordeling dan hij zag', () => stuurTerug(JAMILA, REDEN, 1, 2), 'beoordeling veranderd'],
+  ])('%s: geweigerd, met een auditregel en zonder gevolgen', async (_wat, doe, reden) => {
+    await aangeboden();
+    expect(await weigering(doe())).toBe(reden);
+    expect(opslag.audit.map(({ regel }) => regel.handeling)).toEqual(['terugsturen geweigerd']);
+    expect(opslag.terugsturingen).toEqual([]);
+    expect(await besluiten.lijst(JAMILA)).toHaveLength(1);
+  });
+
+  it('twee keer terugsturen kan niet, en na het vaststellen ook niet', async () => {
+    await aangeboden();
+    await stuurTerug();
+    expect(await weigering(stuurTerug())).toBe('teruggestuurd');
+    await voorbereiden.biedAan(JASMIJN, 'JA-1', 1);
+    await stelVast(JAMILA, 2);
+    expect(await weigering(stuurTerug(JAMILA, REDEN, 2))).toBe('al bekendgemaakt');
+    expect(opslag.terugsturingen).toHaveLength(1);
+  });
+
+  it.each([
+    ['de consulent', JASMIJN],
+    ['een medewerker met alleen Wmo-rollen', TARA],
+    ['een andere gemeente', HEUVELSTADSE],
+  ])('voor %s bestaat het niet', async (_wie, medewerker) => {
+    await aangeboden();
+    await expect(stuurTerug(medewerker)).rejects.toBeInstanceOf(JeugdaanvraagNietGevonden);
+    expect(opslag.audit.map(({ regel }) => regel.handeling)).toEqual(['terugsturen geweigerd']);
+    expect(opslag.terugsturingen).toEqual([]);
+  });
+
+  it('is de aanvraag bezet, dan een auditregel en geen gevolg', async () => {
+    await aangeboden();
+    opslag.bezet = true;
+    await expect(stuurTerug()).rejects.toBeInstanceOf(MeldingBezet);
+    expect(opslag.audit.map(({ regel }) => regel.handeling)).toEqual(['terugsturen bezet']);
+  });
+});
+
 describe('R-043: een andere ondertekening laat de aanbieding vervallen', () => {
   const NIEUW = { functie: 'afdelingshoofd Jeugd', mandaatbesluit: 'Mandaatbesluit 2027 (synthetisch)' };
 

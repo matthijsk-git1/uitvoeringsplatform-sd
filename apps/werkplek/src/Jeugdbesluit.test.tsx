@@ -5,12 +5,14 @@ import { gebruikNepBff, ok, type Route } from './test/nep-bff';
 import { jeugdbesluitvormer, jeugdconsulent } from './voorbeelden/ik';
 import {
   aangebodenJeugdbesluit,
+  aangepastNaTerugsturenJeugdbesluit,
   bekendgemaaktJeugdbesluit,
   conceptJeugdbesluit,
   jeugdbesluitZonderOndertekening,
   leegJeugdbesluit,
   opnieuwAanTeBiedenJeugdbesluit,
   perPostVerstuurdJeugdbesluit,
+  teruggestuurdJeugdbesluit,
   teVersturenJeugdbesluit,
 } from './voorbeelden/jeugdbesluit';
 import { jeugdbesluitBrief } from './voorbeelden/jeugdbesluit-brief';
@@ -26,6 +28,7 @@ import {
 import { geenJeugdbesluiten, jeugdbesluiten } from './voorbeelden/jeugdbesluiten';
 import {
   jeugdzaak,
+  jeugdzaakBesluitTeruggestuurd,
   jeugdzaakBesluitTeVersturen,
   jeugdzaakInAndereGemeente,
   jeugdzaakInBehandeling,
@@ -56,6 +59,7 @@ const AANBIEDEN = `POST ${PAD}/besluit/aanbieden`;
 const LIJST = 'GET /api/jeugd/besluiten';
 const EEN = 'GET /api/jeugd/besluiten/JA-1';
 const VASTSTELLEN = 'POST /api/jeugd/besluiten/JA-1/vaststellen';
+const TERUGSTUREN = 'POST /api/jeugd/besluiten/JA-1/terugsturen';
 
 const open = (adres: string) => {
   window.history.replaceState({}, '', adres);
@@ -147,6 +151,16 @@ describe('de taken na het besluit (R-039, R-043)', () => {
     await waitFor(() => expect(screen.getAllByRole('button', { name: /^Taak afhandelen/ })).toHaveLength(1));
     // Na het bekendmaken verandert de woonplaats niet meer.
     expect(screen.queryByRole('button', { name: /^Woonplaats/ })).toBeNull();
+  });
+
+  it('teruggestuurd: een taak met een link naar het besluit, die niemand met de hand dichtdoet (GC-232)', async () => {
+    bff.routes[ZAAK] = ok(jeugdzaakBesluitTeruggestuurd);
+    open('/jeugd/aanvragen/JA-1');
+    expect(await screen.findByText('Besluit teruggestuurd.')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Naar het besluit' }).getAttribute('href')).toBe(
+      '/jeugd/aanvragen/JA-1/besluit',
+    );
+    expect(screen.queryByRole('button', { name: /^Taak afhandelen/ })).toBeNull();
   });
 
   it('al afgehandeld (409): dat zegt het scherm, en het haalt de aanvraag opnieuw op', async () => {
@@ -516,6 +530,25 @@ describe('het besluit voorbereiden (R-043)', () => {
     expect(screen.getByRole('button', { name: 'Aanbieden om vast te stellen' })).toBeTruthy();
   });
 
+  it('teruggestuurd: de reden staat er, ook na het opslaan, tot er opnieuw is aangeboden (GC-232)', async () => {
+    bff.routes[BESLUIT] = ok(teruggestuurdJeugdbesluit);
+    bff.routes[OPSLAAN] = ok(aangepastNaTerugsturenJeugdbesluit);
+    bff.routes[AANBIEDEN] = ok({ ...aangebodenJeugdbesluit, versie: 3 });
+    besluit();
+    expect(await screen.findByText(/^De jeugdbesluitvormer stuurde het besluit terug\./)).toBeTruthy();
+    expect(screen.getByText(/^Reden van het terugsturen, op 19 februari 2027/)).toBeTruthy();
+    expect(screen.getByText(/^Leg uit waarom twee uur per week genoeg is\./)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Aanbieden om vast te stellen' })).toBeTruthy();
+
+    fireEvent.change(screen.getByLabelText('Motivering'), { target: { value: 'Uitgelegd. (synthetisch)' } });
+    await klik('Concept opslaan');
+    expect(await screen.findByText(/^Het concept is opgeslagen en nog niet aangeboden\./)).toBeTruthy();
+    expect(screen.getByText(/^Leg uit waarom twee uur per week genoeg is\./)).toBeTruthy();
+
+    await klik('Aanbieden om vast te stellen');
+    await waitFor(() => expect(screen.queryByText(/^Reden van het terugsturen/)).toBeNull());
+  });
+
   it('geen functie of mandaatbesluit voor Jeugd: dat staat er al vóór het aanbieden, en waarom het niet kan (GC-225)', async () => {
     bff.routes[BESLUIT] = ok(jeugdbesluitZonderOndertekening);
     bff.routes[AANBIEDEN] = geweigerd(422, 'gemeente niet ingesteld');
@@ -835,6 +868,118 @@ describe('vaststellen en bekendmaken (R-043)', () => {
     expect(await alarm()).toMatch(tekst);
     await waitFor(() => expect(verstuurd(EEN)).toHaveLength(2));
     expect(screen.queryByText(/bekendgemaakt, met als dagtekening/)).toBeNull();
+  });
+
+  describe('terugsturen (AUD-066)', () => {
+    const REDEN = 'Reden van het terugsturen';
+    const STUUR = 'Terugsturen naar de consulent';
+    const schrijf = (tekst: string) => fireEvent.change(screen.getByLabelText(REDEN), { target: { value: tekst } });
+
+    it('met een reden en de versies die het scherm toonde; daarna is de consulent aan zet', async () => {
+      bff.routes[EEN] = ok(terVaststelling);
+      bff.routes[TERUGSTUREN] = ok({ id: 'JA-1' });
+      een();
+      await klik('Terugsturen');
+      await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText(REDEN)));
+      expect(screen.queryByRole('button', { name: VRAAG })).toBeNull();
+      schrijf('Leg uit waarom twee uur genoeg is.');
+      await klik(STUUR);
+
+      const melding = await screen.findByText(/^Het besluit is teruggestuurd naar de consulent\./);
+      expect(melding.textContent).toMatch(/De beslistermijn loopt door\./);
+      expect(document.activeElement?.contains(melding)).toBe(true);
+      expect(verstuurd(TERUGSTUREN).map((v) => v.body)).toEqual([
+        {
+          versie: terVaststelling.versie,
+          beoordelingsversie: terVaststelling.beoordelingsversie,
+          reden: 'Leg uit waarom twee uur genoeg is.',
+        },
+      ]);
+      expect(screen.queryByRole('button', { name: 'Terugsturen' })).toBeNull();
+      expect(verstuurd(VASTSTELLEN)).toEqual([]);
+    });
+
+    it('zonder reden gaat er niets naar de API; annuleren wist wat er stond en zet de focus terug', async () => {
+      bff.routes[EEN] = ok(terVaststelling);
+      een();
+      await klik('Terugsturen');
+      schrijf('  ');
+      await klik(STUUR);
+      expect(await screen.findByText(/^Vul een reden in/)).toBeTruthy();
+      expect(document.activeElement).toBe(screen.getByLabelText(REDEN));
+      expect(verstuurd(TERUGSTUREN)).toEqual([]);
+      schrijf('Toch niet.');
+      await klik('Annuleren');
+      await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Terugsturen' })));
+      await klik('Terugsturen');
+      expect((screen.getByLabelText(REDEN) as HTMLTextAreaElement).value).toBe('');
+    });
+
+    it('te lang (422): de fout staat bij het veld en de tekst blijft', async () => {
+      bff.routes[EEN] = ok(terVaststelling);
+      bff.routes[TERUGSTUREN] = geweigerd(422, 'reden te lang');
+      een();
+      await klik('Terugsturen');
+      schrijf('Een lange reden.');
+      await klik(STUUR);
+      expect(await screen.findByText(/^De reden is te lang: hoogstens 2000 tekens\./)).toBeTruthy();
+      expect((screen.getByLabelText(REDEN) as HTMLTextAreaElement).value).toBe('Een lange reden.');
+    });
+
+    it('intussen veranderd (409): niet teruggestuurd, en de getypte reden blijft staan', async () => {
+      bff.routes[EEN] = ok(terVaststelling);
+      bff.routes[TERUGSTUREN] = geweigerd(409, 'beoordeling veranderd');
+      een();
+      await klik('Terugsturen');
+      schrijf('Leg uit.');
+      await klik(STUUR);
+      expect(await alarm()).toMatch(/^Het besluit is niet teruggestuurd: de consulent heeft de beoordeling intussen/);
+      await waitFor(() => expect(verstuurd(EEN)).toHaveLength(2));
+      expect((screen.getByLabelText(REDEN) as HTMLTextAreaElement).value).toBe('Leg uit.');
+    });
+
+    it('het wacht hier niet meer (409): de reden blijft staan om over te nemen', async () => {
+      bff.routes[EEN] = ok(terVaststelling);
+      bff.routes[TERUGSTUREN] = () => {
+        bff.routes[EEN] = geweigerd(409, 'concept veranderd');
+        return { status: 409, lichaam: { message: 'x', statusCode: 409, reden: 'concept veranderd' } };
+      };
+      een();
+      await klik('Terugsturen');
+      schrijf('Leg uit.');
+      await klik(STUUR);
+      expect(await alarm()).toMatch(/^Het besluit is niet teruggestuurd: de consulent heeft het concept intussen/);
+      await waitFor(() => expect(verstuurd(EEN)).toHaveLength(2));
+      expect((screen.getByLabelText(REDEN) as HTMLTextAreaElement).value).toBe('Leg uit.');
+    });
+
+    it('ook als vaststellen niet kan', async () => {
+      bff.routes[EEN] = ok(terVaststellingMetBezwaar);
+      een();
+      expect(await screen.findByRole('button', { name: 'Terugsturen' })).toBeTruthy();
+    });
+
+    it('niet bij een besluit dat de besluitvormer zelf voorbereidde', async () => {
+      bff.routes[EEN] = ok({ ...terVaststelling, houdtTegen: 'eigen zaak' });
+      een();
+      expect(await screen.findByText(/^Vaststellen kan nu niet\. Je hebt dit besluit zelf voorbereid\./)).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'Terugsturen' })).toBeNull();
+    });
+
+    it('vaststellen terwijl een ander het terugstuurde (409): dat staat er', async () => {
+      bff.routes[EEN] = ok(terVaststelling);
+      bff.routes[VASTSTELLEN] = () => {
+        bff.routes[EEN] = geweigerd(409, 'teruggestuurd');
+        return { status: 409, lichaam: { message: 'x', statusCode: 409, reden: 'teruggestuurd' } };
+      };
+      een();
+      await klik(VRAAG);
+      await klik(JA);
+      expect(await alarm()).toMatch(
+        /^Het besluit is niet vastgesteld: het is intussen teruggestuurd naar de consulent\./,
+      );
+      expect(await screen.findByText(/^Dit besluit wacht niet meer op vaststellen/)).toBeTruthy();
+    });
   });
 
   it('intussen veranderd (409): niets vastgesteld, en het wacht hier niet meer', async () => {

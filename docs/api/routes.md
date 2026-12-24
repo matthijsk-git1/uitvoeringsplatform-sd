@@ -328,6 +328,10 @@ Vaststellen:
   transactie het besluit, het bericht voor de aanvrager en de toewijzing met één JW301). Stemde de ouder niet in met het portaal,
   of is het kind twaalf of ouder, dan alleen het besluit, en is `bezwaarTot` null: de consulent verstuurt het per post. 409
   `inrichting veranderd` als de gemeente na het aanbieden wijzigde wie er ondertekent; de consulent leest dat in `inrichtingVeranderd`
+- `POST /jeugd/besluiten/:id/terugsturen` (`versie`, `beoordelingsversie` en `reden`; rol `jeugdbesluitvormer`; nooit wie voorbereidde):
+  terug naar de consulent, 200 met `id`. 422 `reden ontbreekt`, `reden te lang` of `eigen zaak`; 409 als het niet meer wacht of een
+  versie veranderde, met `teruggestuurd` als een ander het al terugstuurde. De consulent leest de reden in `teruggestuurd` bij `GET
+  .../besluit`, tot hij opnieuw aanbiedt (R-043 van jeugd, migratie 0073)
 
 Aanbieden weigert (422 met `ontbreekt`) als er nu geen geldige JW301 te maken is; het concept heeft daarvoor optioneel
 `telefoonOuder` en `redenNietViaBerichtenverkeer` (dan geen bericht, wel een taak).

@@ -20,6 +20,7 @@ export const BESLUITSTANDEN = [
   'geen concept',
   'concept',
   'wacht op vaststellen',
+  'teruggestuurd',
   'vastgesteld, nog te versturen',
   'bekendgemaakt',
   'ingetrokken',
@@ -50,6 +51,7 @@ export const AF_TE_SLUITEN_TAKEN = [
 export const JEUGDTAKEN = [
   'andere ouder',
   'kind twaalf geworden',
+  'besluit teruggestuurd',
   'besluit opnieuw aanbieden',
   'besluit versturen',
   ...TAKEN_DIE_VANZELF_VERDWIJNEN,

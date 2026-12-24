@@ -88,6 +88,8 @@ export const jeugdbesluitVoorbereidenSchema = z
     stand: besluitstandSchema,
     /** Het concept was aangeboden, maar daarna wijzigde de gemeente wie er ondertekent: opnieuw aanbieden (R-043). */
     inrichtingVeranderd: z.boolean(),
+    /** Waarom de besluitvormer het terugstuurde, en wanneer; null als dat niet gebeurde of er opnieuw is aangeboden (R-043). */
+    teruggestuurd: z.object({ reden: z.string(), tijdstip: z.string() }).strict().nullable(),
     /** 0 als er nog niets is opgeslagen. */
     versie: z.number().int().nonnegative(),
     opgeslagenOp: z.string().nullable(),
@@ -140,6 +142,8 @@ export const jeugdbesluitVastgesteldSchema = z
   .object({ id: z.string(), dagtekening: z.string(), bezwaarTot: z.string().nullable() })
   .strict();
 
+export const jeugdbesluitTeruggestuurdSchema = z.object({ id: z.string() }).strict();
+
 export const jeugdbesluitVerzondenSchema = z
   .object({ id: z.string(), verzondenOp: z.string(), bezwaarTot: z.string() })
   .strict();
@@ -148,6 +152,7 @@ export type JeugdbesluitVoorbereiden = z.infer<typeof jeugdbesluitVoorbereidenSc
 export type Jeugdbesluiten = z.infer<typeof jeugdbesluitenSchema>;
 export type JeugdbesluitTerVaststelling = z.infer<typeof jeugdbesluitTerVaststellingSchema>;
 export type JeugdbesluitVastgesteld = z.infer<typeof jeugdbesluitVastgesteldSchema>;
+export type JeugdbesluitTeruggestuurd = z.infer<typeof jeugdbesluitTeruggestuurdSchema>;
 export type JeugdbesluitVerzonden = z.infer<typeof jeugdbesluitVerzondenSchema>;
 export type Besluitbrief = z.infer<typeof besluitbriefSchema>;
 export type BekendgemaaktBesluit = z.infer<typeof bekendgemaaktBesluitSchema>;
@@ -228,4 +233,17 @@ export const stelJeugdbesluitVast = (
     `${terVaststelling(aanvraag)}/vaststellen`,
     { versie, beoordelingsversie },
     jeugdbesluitVastgesteldSchema,
+  );
+
+/** Terug naar de consulent, met waarom en met dezelfde versies; niet bij een zaak die de besluitvormer zelf voorbereidde (R-043). */
+export const stuurJeugdbesluitTerug = (
+  aanvraag: string,
+  { versie, beoordelingsversie }: Pick<JeugdbesluitTerVaststelling, 'versie' | 'beoordelingsversie'>,
+  reden: string,
+): Promise<Jeugdhandeling<JeugdbesluitTeruggestuurd>> =>
+  stuurHandeling(
+    'POST',
+    `${terVaststelling(aanvraag)}/terugsturen`,
+    { versie, beoordelingsversie, reden },
+    jeugdbesluitTeruggestuurdSchema,
   );

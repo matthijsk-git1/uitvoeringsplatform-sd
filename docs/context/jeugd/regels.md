@@ -314,6 +314,13 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - Het systeem weigert vaststellen, met een auditregel, bij: geen aangeboden concept; een ontbrekend deel; een concept
     of een beoordeling die veranderde sinds de besluitvormer haar las [P]; geen bevoegde aanvrager (R-039); geen uitkomst
     `geen bezwaar gebleken` waar die nodig is (R-040).
+  - De jeugdbesluitvormer kan een aangeboden besluit **terugsturen** naar de consulent, met een verplichte reden van hoogstens 2000 tekens
+    (`reden ontbreekt`, `reden te lang`), ook als vaststellen op dat moment niet kan (AUD-066, akkoord 2026-12-24; GC-232). [P]
+    - Net als bij vaststellen noemt hij de versies die hij las, en doet hij het niet als hij zelf voorbereidde. Het gezag wordt niet opnieuw
+      opgevraagd: er gaat niets naar de ouder.
+    - Het besluit gaat van zijn lijst. De consulent krijgt de taak `besluit teruggestuurd` en leest de reden bij het besluit. Beide blijven
+      staan tot hij opnieuw aanbiedt; dezelfde inhoud opnieuw aanbieden mag, en maakt een nieuwe versie van het concept.
+    - De beslistermijn loopt door. De auditregel noemt de reden niet. De ouder ziet er niets van.
   - Of de ouder instemde met het portaal, ziet de consulent vanaf het toewijzen, met wat dat voor het besluit betekent. Het portaal
     zegt het de ouder vóór de keuze en bij de aanvraag. [P] (AUD-004)
   - Slaagt het, dan ontstaan in één transactie het besluit met de dagtekening, een bericht voor de aanvrager en de toewijzing
@@ -343,8 +350,8 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - [Q] Vóór migratie 0068 stond onder een jeugdbesluit de functie van de Wmo. Wat dat voor zo'n besluit betekent, als het mandaat daar niet
     gold, is een vraag voor de jurist. In de PoC gaat het alleen om synthetische besluiten.
 - Keuzes bij het bouwen (J6) [P]:
-  - Een nieuwe versie van het concept of van de beoordeling trekt de aanbieding in: de consulent biedt opnieuw aan. De
-    jeugdbesluitvormer heeft geen knop om terug te sturen.
+  - Een nieuwe versie van het concept of van de beoordeling trekt de aanbieding in: de consulent biedt opnieuw aan. Een
+    knop om terug te sturen was er eerst niet; sinds 2026-12-24 wel (AUD-066).
   - Wijzigt de gemeente na het aanbieden wie er ondertekent of het mandaatbesluit, dan vervalt de aanbieding ook (besloten door Matthijs op
     2026-12-24; ADR-0037, aanvulling 2026-12-24; AUD-016). Vaststellen geeft `409`, `inrichting veranderd`. De consulent krijgt de taak
     `besluit opnieuw aanbieden`, die vanzelf verdwijnt. Dezelfde inhoud opnieuw aanbieden maakt een nieuwe versie van het concept.
@@ -356,9 +363,10 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     liggen, met een taak. Wat dan moet, is nog niet gebouwd (AUD-003).
   - Stond het besluit al in het portaal voordat het kind twaalf werd, en is de mail nog niet weg, dan gaat er geen mail meer: die wijst
     naar een bericht dat de ouder niet meer kan openen.
-- Golden cases: GC-198, GC-200, GC-214, GC-219, GC-224 en GC-225. Concept-cases: V-J10, V-J13, V-J14, V-J15.
+- Golden cases: GC-198, GC-200, GC-214, GC-219, GC-224, GC-225 en GC-232. Concept-cases: V-J10, V-J13, V-J14, V-J15.
 - Code: `apps/api/src/jeugd/domain/besluit.ts`, `application/besluit-voorbereiden.ts`, `jeugdbesluiten.ts`, `besluit-per-post.ts` en `jeugdkennisgeving.ts`,
-  migraties `0049-jeugdbesluit`, `0050-jeugdkennisgeving`, `0058-jeugdbesluit-per-post` en `0068-ondertekening-per-domein`; de kennisgever voor alle domeinen in `apps/api/src/kennisgeving/`; in de
+  migraties `0049-jeugdbesluit`, `0050-jeugdkennisgeving`, `0058-jeugdbesluit-per-post`, `0068-ondertekening-per-domein` en
+  `0073-jeugdbesluit-terugsturen`; de kennisgever voor alle domeinen in `apps/api/src/kennisgeving/`; in de
   werkplek `JeugdbesluitScherm.tsx`, `JeugdBesluitVersturen.tsx`, `JeugdbesluitenScherm.tsx` en `JeugdVaststellenScherm.tsx`. De toewijzing: R-044.
 
 ## R-044 De toewijzing aan de aanbieder

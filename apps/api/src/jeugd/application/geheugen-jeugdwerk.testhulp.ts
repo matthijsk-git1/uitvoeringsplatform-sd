@@ -51,6 +51,7 @@ export class GeheugenJeugdwerk implements Jeugdwerktransacties {
   woonplaatsen: Parameters<Jeugdwerkopslag['voegWoonplaatsToe']>[0][] = [];
   concepten: Parameters<Jeugdwerkopslag['voegBesluitconceptToe']>[0][] = [];
   aanbiedingen: (Aanbieding & { readonly aanvraag: string; readonly actor: string })[] = [];
+  terugsturingen: Parameters<Jeugdwerkopslag['voegTerugsturingToe']>[0][] = [];
   besluiten: Parameters<Jeugdwerkopslag['voegBesluitToe']>[0][] = [];
   verzendingen: Parameters<Jeugdwerkopslag['voegVerzendingToe']>[0][] = [];
   intrekkingen: Parameters<Jeugdwerkopslag['voegIntrekkingToe']>[0][] = [];
@@ -89,6 +90,7 @@ export class GeheugenJeugdwerk implements Jeugdwerktransacties {
       woonplaatsen: [...this.woonplaatsen],
       concepten: [...this.concepten],
       aanbiedingen: [...this.aanbiedingen],
+      terugsturingen: [...this.terugsturingen],
       besluiten: [...this.besluiten],
       verzendingen: [...this.verzendingen],
       intrekkingen: [...this.intrekkingen],
@@ -220,7 +222,13 @@ export class GeheugenJeugdwerk implements Jeugdwerktransacties {
         return {
           laatste: concepten.at(-1),
           voorbereiders: [...beoordelingen, ...concepten, ...aanbiedingen].map((x) => x.actor),
-          aanbiedingen,
+          aanbiedingen: aanbiedingen.map((a) => ({
+            ...a,
+            teruggestuurd:
+              this.terugsturingen
+                .filter((t) => t.aanvraag === aanvraag && t.concept === a.concept && t.beoordeling === a.beoordeling)
+                .map(({ reden, tijdstip }) => ({ reden, tijdstip }))[0] ?? null,
+          })),
           vastgesteld: besluit?.besluit,
           bekendmaking:
             besluit?.kanaal === 'post'
@@ -247,6 +255,10 @@ export class GeheugenJeugdwerk implements Jeugdwerktransacties {
       voegAanbiedingToe: async (aanbieding) => {
         eis(`aanvraag:${aanbieding.aanvraag}`);
         this.aanbiedingen.push(aanbieding);
+      },
+      voegTerugsturingToe: async (terugsturing) => {
+        eis(`aanvraag:${terugsturing.aanvraag}`);
+        this.terugsturingen.push(terugsturing);
       },
       voegBesluitToe: async (besluit) => {
         eis(`aanvraag:${besluit.aanvraag}`);

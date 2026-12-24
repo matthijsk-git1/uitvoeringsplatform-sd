@@ -235,6 +235,7 @@ const ROUTES: [string, string, unknown?][] = [
   ['GET', '/besluiten'],
   ['GET', '/besluiten/JA-1'],
   ['POST', '/besluiten/JA-1/vaststellen', { versie: 1, beoordelingsversie: 1 }],
+  ['POST', '/besluiten/JA-1/terugsturen', { versie: 1, beoordelingsversie: 1, reden: 'x' }],
   ...OP_EEN_AANVRAAG.map(([m, p, b]): [string, string, unknown?] => [m, `/aanvragen/JA-1${p}`, b]),
 ];
 
@@ -380,21 +381,41 @@ describe('de route van de medewerkers van Jeugd', () => {
       status: 200,
       body: { versie: 2, beoordelingsversie: 1 },
     });
+    // Terugsturen met een reden (AUD-066); daarna biedt de consulent versie 2 nog eens aan, als versie 3.
+    const stuurTerug = (body: unknown) => vraag('POST', '/besluiten/JA-1/terugsturen', jamila, body);
+    for (const body of [{}, { versie: 2, reden: 'x' }, { versie: 2, beoordelingsversie: 1, reden: 'x', wie: 'y' }]) {
+      expect((await stuurTerug(body)).status).toBe(400);
+    }
+    expect(await stuurTerug({ versie: 2, beoordelingsversie: 1 })).toMatchObject({
+      status: 422,
+      body: { reden: 'reden ontbreekt' },
+    });
+    expect(await stuurTerug({ versie: 2, beoordelingsversie: 1, reden: 'Leg uit.' })).toEqual({
+      status: 200,
+      kop: expect.anything(),
+      body: { id: 'JA-1' },
+    });
+    expect(await doe('GET', '/besluit')).toMatchObject({
+      body: { stand: 'teruggestuurd', teruggestuurd: { reden: 'Leg uit.' } },
+    });
+    expect(await vraag('GET', '/besluiten/JA-1', jamila)).toMatchObject({ status: 404 });
+    expect((await doe('POST', '/besluit/aanbieden', { versie: 2 })).body).toMatchObject({ versie: 3 });
+
     const stelVast = (body: unknown) => vraag('POST', '/besluiten/JA-1/vaststellen', jamila, body);
     expect(await stelVast({ versie: 1, beoordelingsversie: 1 })).toMatchObject({
       status: 409,
       body: { reden: 'concept veranderd' },
     });
-    expect(await stelVast({ versie: 2, beoordelingsversie: 0 })).toMatchObject({
+    expect(await stelVast({ versie: 3, beoordelingsversie: 0 })).toMatchObject({
       status: 409,
       body: { reden: 'beoordeling veranderd' },
     });
     for (const body of [{}, { versie: 2 }, { beoordelingsversie: 1 }]) expect((await stelVast(body)).status).toBe(400);
-    expect(await stelVast({ versie: 2, beoordelingsversie: 1 })).toMatchObject({
+    expect(await stelVast({ versie: 3, beoordelingsversie: 1 })).toMatchObject({
       status: 200,
       body: { id: 'JA-1', dagtekening: '2027-02-22', bezwaarTot: '2027-04-05' },
     });
-    expect(await stelVast({ versie: 2, beoordelingsversie: 1 })).toMatchObject({
+    expect(await stelVast({ versie: 3, beoordelingsversie: 1 })).toMatchObject({
       status: 409,
       body: { reden: 'al bekendgemaakt' },
     });
@@ -615,6 +636,7 @@ describe('elke route met elke rol (V-J21, V-J23)', () => {
     for (const [methode, pad, body] of [
       ['GET', '', undefined],
       ['POST', '/vaststellen', { versie: 1, beoordelingsversie: 1 }],
+      ['POST', '/terugsturen', { versie: 1, beoordelingsversie: 1, reden: 'x' }],
     ] as const) {
       const vanaf = opslag.audit.length;
       const bestaat = await vraag(methode, `/besluiten/JA-1${pad}`, wie, body);
@@ -623,7 +645,7 @@ describe('elke route met elke rol (V-J21, V-J23)', () => {
       expect(bestaat.body).toEqual(bestaatNiet.body);
       expect(opslag.audit.slice(vanaf).map((a) => a.regel.objectId)).toEqual(['JA-1', 'JA-9']);
     }
-    expect(opslag.besluiten).toEqual([]);
+    expect([opslag.besluiten, opslag.terugsturingen]).toEqual([[], []]);
   });
 
   it('een nummer met andere tekens: 400', async () => {

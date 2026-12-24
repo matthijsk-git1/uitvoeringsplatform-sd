@@ -247,7 +247,8 @@ stap 8, en zet op **Berichten** een e-mailadres op `example.nl` aan voor de mail
 14. Vul de **Beoordeling** helemaal in, open **Besluit**, vul alles in, sla op en kies **Aanbieden om vast te stellen**. Jasmijn kan het zelf niet
     vaststellen.
 15. Log in als `jamila`. Onder **Besluiten** staat de aanvraag, zonder naam van het kind. Open haar en kies **Vaststellen en bekendmaken**. `tara`,
-    besluitvormer van de Wmo, ziet haar niet.
+    besluitvormer van de Wmo, ziet haar niet. Met **Terugsturen** gaat het besluit met een reden terug naar Jasmijn: zij krijgt de taak
+    **Besluit teruggestuurd**, leest de reden bij **Besluit** en biedt het opnieuw aan.
 16. In Mailpit staat een mail aan Edwina, zonder de naam van het kind en zonder het woord Jeugd. In het portaal staat het besluit bij **Berichten** en
     bij de aanvraag, met de laatste dag voor bezwaar.
 17. Bij Jasmijn staat nu de taak **bekendmaking aan de andere ouder**, want Ewald heeft ook gezag. Ze sluit haar zelf af.

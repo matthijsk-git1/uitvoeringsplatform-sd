@@ -53,6 +53,8 @@ insert into jeugdbesluitconcept (aanvraag, versie, aanbieder, motivering, ingang
     '2027-02-15T09:00:00Z');
 insert into jeugdaanbieding (aanvraag, concept, beoordeling, actor, tijdstip)
   values ('$m-JA', 1, 1, '$m-U2', '2027-02-15T10:00:00Z');
+insert into jeugdterugsturing (aanvraag, concept, beoordeling, reden, actor, tijdstip)
+  values ('$m-JA', 1, 1, 'Synthetische reden', '$m-U3', '2027-02-15T11:00:00Z');
 insert into jeugdbesluit (aanvraag, concept, inhoud, dagtekening, bekendgemaakt_op, vastgesteld_door)
   values ('$m-JA', 1, '{"synthetisch": true}', '2027-02-16', '2027-02-16T10:00:00Z', '$m-U3');
 insert into jeugdbesluit_verzending (aanvraag, verzonden_op, actor, tijdstip)
@@ -94,7 +96,8 @@ jeugdzaak_weg_sql() { # merkteken
     delete from jeugdverzendpoging where bericht = '$m-JU'; delete from jeugduitgaandbericht where id = '$m-JU';
     delete from jeugdkennisgeving where bericht = '$m-JB'; delete from jeugddocumentvrijgave where document = '$m-JD';"
   for tabel in jeugdaanbiedertoewijzing jeugdketen_aanwijzing jeugdbericht jeugdbesluit_verzending jeugdbesluit \
-    jeugdaanbieding jeugdbesluitconcept jeugdwoonplaats jeugdbeoordeling jeugddocument jeugdandereouder jeugdblokkade \
+    jeugdterugsturing jeugdaanbieding jeugdbesluitconcept jeugdwoonplaats jeugdbeoordeling jeugddocument \
+    jeugdandereouder jeugdblokkade \
     jeugdoppakking jeugdtoewijzing jeugdinstemming jeugdbevoegdheid jeugdbetrokkenheid; do
     echo "delete from $tabel where aanvraag = '$m-JA';"
   done

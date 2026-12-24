@@ -165,14 +165,15 @@ fi
 case "$*" in *'users?exact=true'*) echo '[{"id":"00000000-0000-0000-0000-000000000001"}]' ;; esac
 EOF2
 chmod +x "$map/bin/curl"
-wachtwoorden=$(
+twee_wachtwoorden() ( # een subshell: gedeeld.sh en geheim_uit blijven hierbinnen
   . scripts/cluster/gedeeld.sh
   geheim_uit() { echo synthetisch; }
   een=$(vers_wachtwoord vlietdorp fatima)
   touch "$map/verlopen.$(cat "$map/token")" # er gaat meer dan een minuut voorbij
   twee=$(vers_wachtwoord heuvelstad iris)
   [ -n "$een" ] && [ -n "$twee" ] && [ "$een" != "$twee" ] && echo twee
-) 2>"$map/fout" || true
+)
+wachtwoorden=$(twee_wachtwoorden 2>"$map/fout" || true)
 geval "wachtwoord: een verlopen beheertoken houdt het volgende wachtwoord niet tegen" "$wachtwoorden" twee
 geval "oefen-uitval.sh bewaart geen beheertoken" "$(grep -c '^beheertoken=' scripts/cluster/oefen-uitval.sh || true)" 0
 

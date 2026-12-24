@@ -1,6 +1,7 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { App } from './App';
+import { beschrijvingVan } from './test/beschrijving';
 import { gebruikNepBff } from './test/nep-bff';
 import { kees } from './voorbeelden/eigen-gegevens';
 import { ingediend } from './voorbeelden/ingediend';
@@ -88,6 +89,96 @@ describe('melden (P1) en de ontvangstbevestiging (P2)', () => {
 
     const post = bff.verzoeken.find((v) => v.methode === 'POST');
     expect(JSON.parse(post?.lichaam ?? '')).toMatchObject({ instemmingPortaal: true });
+  });
+
+  describe('het e-mailadres bij de eerste melding (R-021, AUD-046)', () => {
+    const VAKJE = { name: 'Ik ontvang berichten van de gemeente via dit portaal' };
+    const VELD = { name: 'E-mailadres (niet verplicht)' };
+    const voorkeur = (adres: string | null, wilKennisgeving: boolean) => {
+      bff.routes['GET /api/portaal/kennisgeving'] = () => ({
+        status: 200,
+        lichaam: { adres, wilKennisgeving, opnieuwInstellen: false },
+      });
+    };
+    async function naarNakijken() {
+      render(<App />);
+      await screen.findByText('Kees de Hoop');
+      volgende();
+      fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Synthetisch' } });
+      volgende();
+    }
+    const verstuur = () => fireEvent.click(screen.getByRole('button', { name: 'Melding versturen' }));
+    const verstuurd = () =>
+      bff.verzoeken.filter((v) => v.methode === 'POST').map((v) => JSON.parse(v.lichaam ?? '') as { melding: object });
+
+    it.each([
+      ['nog geen zaak (404)', undefined],
+      ['wel een zaak, maar nog niets gekozen', () => voorkeur(null, true)],
+    ])('%s: het veld komt bij het vakje, en het adres gaat met de melding mee', async (_naam, zet) => {
+      zet?.();
+      await naarNakijken();
+      expect(screen.queryByRole('textbox', VELD)).toBeNull();
+      fireEvent.click(screen.getByRole('checkbox', VAKJE));
+
+      const veld = screen.getByRole('textbox', VELD);
+      expect(beschrijvingVan(veld)).toContain('Wij mailen u als er een bericht voor u klaarstaat.');
+      expect(beschrijvingVan(veld)).toContain('Dat geldt voor al uw berichten van de gemeente in dit portaal.');
+      fireEvent.change(veld, { target: { value: ' kees@example.org ' } });
+      verstuur();
+
+      await screen.findByRole('heading', { name: 'Uw melding is ontvangen' });
+      expect(verstuurd()[0]).toMatchObject({ instemmingPortaal: true, melding: { emailadres: 'kees@example.org' } });
+    });
+
+    it('niet verplicht: leeg gelaten, of het vakje weer uit, dan gaat er geen adres mee', async () => {
+      await naarNakijken();
+      const vakje = screen.getByRole('checkbox', VAKJE);
+      fireEvent.click(vakje);
+      fireEvent.change(screen.getByRole('textbox', VELD), { target: { value: 'kees@example.org' } });
+      fireEvent.click(vakje);
+      expect(screen.queryByRole('textbox', VELD)).toBeNull();
+      verstuur();
+      await screen.findByRole('heading', { name: 'Uw melding is ontvangen' });
+      expect(verstuurd()[0]?.melding).not.toHaveProperty('emailadres');
+    });
+
+    it.each([
+      ['een adres opgegeven', () => voorkeur('kees@example.org', true)],
+      ['zich afgemeld', () => voorkeur(null, false)],
+      [
+        'ophalen lukt niet',
+        () => {
+          bff.routes['GET /api/portaal/kennisgeving'] = () => ({ status: 500 });
+        },
+      ],
+    ])('%s: het portaal vraagt er niet om', async (_naam, zet) => {
+      zet();
+      await naarNakijken();
+      fireEvent.click(screen.getByRole('checkbox', VAKJE));
+      expect(screen.queryByRole('textbox', VELD)).toBeNull();
+    });
+
+    it('geen geldig adres: de fout bij het veld, met de focus; alles blijft staan en na verbeteren lukt het', async () => {
+      bff.routes['POST /api/portaal/meldingen'] = () => ({
+        status: 422,
+        lichaam: { reden: 'geen geldig e-mailadres' },
+      });
+      await naarNakijken();
+      fireEvent.click(screen.getByRole('checkbox', VAKJE));
+      const veld = screen.getByRole('textbox', VELD);
+      fireEvent.change(veld, { target: { value: 'kees@' } });
+      verstuur();
+
+      await waitFor(() => expect(document.activeElement).toBe(veld));
+      expect(beschrijvingVan(veld)).toContain('Vul een geldig e-mailadres in, of laat het veld leeg.');
+      expect(veld.getAttribute('aria-invalid')).toBe('true');
+      expect(screen.queryByRole('alert')).toBeNull();
+
+      bff.routes['POST /api/portaal/meldingen'] = () => ({ status: 201, lichaam: ingediend });
+      fireEvent.change(veld, { target: { value: 'kees@example.org' } });
+      verstuur();
+      expect(await screen.findByRole('heading', { name: 'Uw melding is ontvangen' })).toBeTruthy();
+    });
   });
 
   it('de bevestiging: meldingsdatum, uiterste datum, persoonlijk plan en cliëntondersteuning (R-008)', async () => {

@@ -835,6 +835,15 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
     de laatste telt. Een kennisgeving willen zonder geldig adres: `422`. Zonder keuze geldt de wettelijke
     standaard (wel een kennisgeving), die zonder adres niet te versturen is. Het adres komt nooit in de
     audit, een log of een foutmelding.
+  - **Het e-mailadres bij de eerste melding of aanvraag** [P] (AUD-046, akkoord van Matthijs op 2026-12-24; ADR-0031, aanvulling 2026-12-25).
+    Koos de inwoner nog niets, dan vraagt het formulier om een adres zodra hij instemt met berichten via het portaal; niet verplicht. Ook
+    bij een aanvraag jeugdhulp (R-037 van jeugd). Het adres komt er in dezelfde transactie bij, met een eigen auditregel `kennisgeving
+    instellen`, dus de ontvangstbevestiging geeft al een mail (GC-233).
+    - Een eerdere keuze, ook een afmelding, blijft gelden.
+    - Geen geldige vorm: `422` met reden `geen geldig e-mailadres` en een auditregel van de weigering; er ontstaat geen melding of aanvraag.
+    - Een adres zonder instemming geeft `400`: zonder berichten komt er geen mail.
+    - Het adres hoort bij de inhoud van een inzending (RG13): dezelfde sleutel met een ander adres is een andere inzending.
+    - Zonder zaak bewaart de gemeente geen adres. De pagina Berichten zegt dat het bij de eerste melding of aanvraag wordt gevraagd.
   - De kennisgeving: binnen 48 uur nadat een bericht toegankelijk werd een e-mail op het opgegeven adres, dat
     er een bericht klaarstaat (art. 2:10 lid 1). De 48 uur lopen door het weekend (B-006 art. 4 onder a) [F];
     [A] als verstreken tijd, ook bij de overgang naar wintertijd. De mail noemt de gemeente en de link naar het
@@ -889,12 +898,13 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   - [Q] Het adres laten bevestigen voordat de eerste kennisgeving gaat (dreigingsmodel KG6). Met optie b staat de soort
     bericht met twee datums in de mailbox; daarom dringender. Niet gebouwd.
   - [Q] Na een herstel niet mailen tot de inwoner kiest: past dat bij art. 2:10 lid 1? Juridisch niet getoetst.
-- Golden cases: GC-051; concepten V-KG1 (een kennisgeving in 2027), V-KG2 (een bericht van 31 december, de
+- Golden cases: GC-051; GC-233 (het adres bij de eerste melding); concepten V-KG1 (een kennisgeving in 2027), V-KG2 (een bericht van 31 december, de
   kennisgeving op 1 januari), V-KG5 (het bericht bij het verslag) in `wacht-op-plan/`, tot de juridische toets; GC-104
   tot en met GC-108, GC-120 tot en met GC-123. De specificatie: `tests/specificaties/berichten-en-kennisgeving.feature`,
   goedgekeurd door Matthijs op 2026-12-08, uitgevoerd sinds 2026-12-09: alle zes via de API, met de kennisgever naast
   de API-run van de omgevingstest en de mail in Mailpit; vier ook via het portaal (besluit van Matthijs, 2026-12-09)
-- Code: `apps/api/src/wmo-melding/domain/bericht.ts` en `kennisgeving.ts` (`linkNaarBericht`, `KENNISGEVINGSTEKST`, `kennisgevingsmail`); de use cases `berichten.ts` en
+- Code: `apps/api/src/kennisgeving/application/eerste-voorkeur.ts` (het adres bij de eerste melding of aanvraag) en in het portaal
+  `EersteEmailadres.tsx`; `apps/api/src/wmo-melding/domain/bericht.ts` en `kennisgeving.ts` (`linkNaarBericht`, `KENNISGEVINGSTEKST`, `kennisgevingsmail`); de use cases `berichten.ts` en
   `kennisgever.ts`; het bericht ontstaat in `melding-indienen.ts`, `contactmoment.ts`, `verslag-verstrekken.ts` en
   `correctie-afhandelen.ts`; de routes in `portaal.controller.ts`; de
   kennisgever in `apps/api/src/kennisgever/main.ts`; migraties `0016-bericht.ts`,

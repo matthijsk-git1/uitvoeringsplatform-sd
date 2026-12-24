@@ -97,7 +97,7 @@ export function BerichtenScherm() {
 }
 
 function Kennisgeving() {
-  const [voorkeur, zetVoorkeur] = useState<VoorkeurVanDeApi | 'laden' | 'fout'>('laden');
+  const [voorkeur, zetVoorkeur] = useState<VoorkeurVanDeApi | 'laden' | 'geen zaak' | 'fout'>('laden');
   const [adres, zetAdres] = useState('');
   const [wil, zetWil] = useState(true);
   const [melding, zetMelding] = useState<'opgeslagen' | 'adres' | 'fout' | null>(null);
@@ -110,7 +110,7 @@ function Kennisgeving() {
         zetAdres(v.adres ?? '');
         zetWil(v.wilKennisgeving);
       },
-      () => zetVoorkeur('fout'),
+      (fout: unknown) => zetVoorkeur(fout instanceof BffFout && fout.status === 404 ? 'geen zaak' : 'fout'),
     );
   }, []);
 
@@ -129,6 +129,17 @@ function Kennisgeving() {
   }
 
   if (voorkeur === 'laden') return null;
+  // Zonder zaak bewaart de gemeente geen adres: dat komt er bij de eerste melding of aanvraag (ADR-0031, aanvulling 2026-12-25).
+  if (voorkeur === 'geen zaak') {
+    return (
+      <Kaart titel="E-mail als er een bericht klaarstaat" id="kennisgeving">
+        <Paragraph>
+          U heeft nog geen melding of aanvraag bij de gemeente. Bij uw eerste melding of aanvraag vragen wij uw
+          e-mailadres. Daarna kunt u het hier wijzigen.
+        </Paragraph>
+      </Kaart>
+    );
+  }
   return (
     <Kaart titel="E-mail als er een bericht klaarstaat" id="kennisgeving">
       {voorkeur === 'fout' ? (

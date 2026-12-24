@@ -8,7 +8,7 @@ import {
 } from '../../../apps/portaal/src/voorbeelden/berichten.ts';
 import { inwoner } from '../../../apps/portaal/src/voorbeelden/ik.ts';
 import { kennisgeving, kennisgevingNaHerstel } from '../../../apps/portaal/src/voorbeelden/kennisgeving.ts';
-import { type Antwoord, ok, type Scherm } from '../scherm.ts';
+import { type Antwoord, nietGevonden, ok, type Scherm } from '../scherm.ts';
 
 // De berichten van de gemeente (R-021) en de e-mail als er een bericht klaarstaat (Awb 2:10, ADR-0031). Na een herstel
 // uit een back-up vraagt het portaal de keuze voor e-mail opnieuw in te stellen (KG9).
@@ -50,6 +50,13 @@ export const scherm: Scherm = {
       adres: '/berichten',
       bff: { [BERICHTEN]: ok(geenBerichten), [VOORKEUR]: ok(kennisgeving) },
       klaar: (pagina) => pagina.getByText('Er zijn nog geen berichten.'),
+    },
+    {
+      naam: 'nog-geen-zaak',
+      beschrijving: 'Nog geen melding of aanvraag: waar en wanneer het e-mailadres gevraagd wordt',
+      adres: '/berichten',
+      bff: { [BERICHTEN]: ok(geenBerichten), [VOORKEUR]: nietGevonden },
+      klaar: (pagina) => pagina.getByText(/Bij uw eerste melding of aanvraag vragen wij uw e-mailadres/),
     },
     {
       naam: 'na-herstel',

@@ -1,5 +1,6 @@
 import { sql, type Transaction } from 'kysely';
 import type { Schema } from '../../../database/schema.js';
+import type { Voorkeuropslag } from '../../application/eerste-voorkeur.js';
 import type { Kennisgevingopslag } from '../../application/kennisgever.js';
 import { type Poging, UITKOMSTEN } from '../../domain/kennisgeving.js';
 import { moetOpnieuwInstellen } from './opnieuw-instellen.js';
@@ -38,3 +39,31 @@ export const voorkeurIn = (
   },
   moetOpnieuwInstellen: async (persoon) => moetOpnieuwInstellen(trx, persoon),
 });
+
+/** De app-rol voegt alleen toe; de laatste voorkeur telt. */
+export const nieuweVoorkeurIn = (trx: Transaction<Schema>): Pick<Voorkeuropslag, 'voegVoorkeurToe'> => ({
+  voegVoorkeurToe: async (persoon, voorkeur, tijdstip) => {
+    await trx
+      .insertInto('kennisgevingvoorkeur')
+      .values({ persoon, adres: voorkeur.adres, wil_kennisgeving: voorkeur.wilKennisgeving, tijdstip })
+      .execute();
+  },
+});
+
+/**
+ * Het e-mailadres dat bij een inzending is vastgelegd: de voorkeur kreeg dan het tijdstip van ontvangst
+ * (`legEersteVoorkeurVast`; ADR-0046).
+ */
+export async function adresVanInzending(
+  trx: Transaction<Schema>,
+  persoon: string,
+  ontvangenOp: Date,
+): Promise<string | undefined> {
+  const rij = await trx
+    .selectFrom('kennisgevingvoorkeur')
+    .select('adres')
+    .where('persoon', '=', persoon)
+    .where('tijdstip', '=', ontvangenOp)
+    .executeTakeFirst();
+  return rij?.adres ?? undefined;
+}

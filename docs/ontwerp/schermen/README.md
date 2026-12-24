@@ -1444,6 +1444,26 @@ Laptop:
 
 ![Melden, Stap 3: nakijken, met de keuze voor berichten via het portaal (laptop)](portaal/melden--nakijken--laptop.png)
 
+#### Stap 3: wie nog niets koos voor de mail, krijgt bij het vakje de vraag naar een e-mailadres (R-021)
+
+Telefoon:
+
+![Melden, Stap 3: wie nog niets koos voor de mail, krijgt bij het vakje de vraag naar een e-mailadres (R-021) (telefoon)](portaal/melden--emailadres--telefoon.png)
+
+Laptop:
+
+![Melden, Stap 3: wie nog niets koos voor de mail, krijgt bij het vakje de vraag naar een e-mailadres (R-021) (laptop)](portaal/melden--emailadres--laptop.png)
+
+#### Stap 3: geen geldig e-mailadres (422); de fout staat bij het veld en er is niets verstuurd
+
+Telefoon:
+
+![Melden, Stap 3: geen geldig e-mailadres (422); de fout staat bij het veld en er is niets verstuurd (telefoon)](portaal/melden--emailadres-ongeldig--telefoon.png)
+
+Laptop:
+
+![Melden, Stap 3: geen geldig e-mailadres (422); de fout staat bij het veld en er is niets verstuurd (laptop)](portaal/melden--emailadres-ongeldig--laptop.png)
+
 #### Stap 3: de melding kon niet worden verstuurd
 
 Telefoon:
@@ -2046,6 +2066,16 @@ Laptop:
 
 ![Berichten, Nog geen berichten (laptop)](portaal/berichten--geen-berichten--laptop.png)
 
+#### Nog geen melding of aanvraag: waar en wanneer het e-mailadres gevraagd wordt
+
+Telefoon:
+
+![Berichten, Nog geen melding of aanvraag: waar en wanneer het e-mailadres gevraagd wordt (telefoon)](portaal/berichten--nog-geen-zaak--telefoon.png)
+
+Laptop:
+
+![Berichten, Nog geen melding of aanvraag: waar en wanneer het e-mailadres gevraagd wordt (laptop)](portaal/berichten--nog-geen-zaak--laptop.png)
+
 #### Na een herstel uit een back-up: stel uw keuze voor e-mail opnieuw in (KG9)
 
 Telefoon:
@@ -2301,6 +2331,16 @@ Telefoon:
 Laptop:
 
 ![Jeugdhulp aanvragen, Een ouder met gezag kiest het kind en beschrijft wat er speelt (laptop)](portaal/jeugdhulp-aanvragen--formulier--laptop.png)
+
+#### Koos de ouder nog niets voor de mail, dan staat bij het vakje de vraag naar een e-mailadres
+
+Telefoon:
+
+![Jeugdhulp aanvragen, Koos de ouder nog niets voor de mail, dan staat bij het vakje de vraag naar een e-mailadres (telefoon)](portaal/jeugdhulp-aanvragen--emailadres--telefoon.png)
+
+Laptop:
+
+![Jeugdhulp aanvragen, Koos de ouder nog niets voor de mail, dan staat bij het vakje de vraag naar een e-mailadres (laptop)](portaal/jeugdhulp-aanvragen--emailadres--laptop.png)
 
 #### Versturen zonder keuze en zonder hulpvraag: een fout bij elk veld
 

@@ -1,6 +1,7 @@
 import type { Page } from 'playwright';
 import { inwoner } from '../../../apps/portaal/src/voorbeelden/ik.ts';
 import { jeugdhulpAangevraagd } from '../../../apps/portaal/src/voorbeelden/jeugdhulp-aangevraagd.ts';
+import { kennisgeving } from '../../../apps/portaal/src/voorbeelden/kennisgeving.ts';
 import { eenKind, geenKinderen } from '../../../apps/portaal/src/voorbeelden/kinderen.ts';
 import { type Antwoord, nietGevonden, ok, type Scherm } from '../scherm.ts';
 
@@ -9,8 +10,12 @@ import { type Antwoord, nietGevonden, ok, type Scherm } from '../scherm.ts';
 const adres = '/jeugd/aanvragen';
 const KINDEREN = 'GET /api/portaal/jeugd/kinderen';
 
+const VOORKEUR = 'GET /api/portaal/kennisgeving';
+
+/** De ouder koos al voor de mail; dan vraagt het formulier er niet om. */
 const formulier = (aanvragen?: Antwoord) => ({
   [KINDEREN]: ok(eenKind),
+  [VOORKEUR]: ok(kennisgeving),
   ...(aanvragen === undefined ? {} : { 'POST /api/portaal/jeugd/aanvragen': aanvragen }),
 });
 
@@ -34,6 +39,16 @@ export const scherm: Scherm = {
       klaar: (pagina) => pagina.getByRole('group', { name: 'Voor wie vraagt u hulp?' }),
     },
     {
+      naam: 'emailadres',
+      beschrijving: 'Koos de ouder nog niets voor de mail, dan staat bij het vakje de vraag naar een e-mailadres',
+      adres,
+      bff: { ...formulier(), [VOORKEUR]: nietGevonden },
+      async handeling(pagina) {
+        await pagina.getByRole('checkbox', { name: 'Ik ontvang berichten over deze aanvraag via dit portaal' }).check();
+      },
+      klaar: (pagina) => pagina.getByRole('textbox', { name: 'E-mailadres (niet verplicht)' }),
+    },
+    {
       naam: 'niet-ingevuld',
       beschrijving: 'Versturen zonder keuze en zonder hulpvraag: een fout bij elk veld',
       adres,
@@ -53,7 +68,7 @@ export const scherm: Scherm = {
       naam: 'geen-kind',
       beschrijving: 'Geen kind voor wie deze ouder nu mag aanvragen: geen formulier en geen reden',
       adres,
-      bff: { [KINDEREN]: ok(geenKinderen) },
+      bff: { [KINDEREN]: ok(geenKinderen), [VOORKEUR]: nietGevonden },
       klaar: (pagina) => pagina.getByText('U kunt nu niet via dit portaal jeugdhulp aanvragen.'),
     },
     {
@@ -92,7 +107,7 @@ export const scherm: Scherm = {
       naam: 'fout',
       beschrijving: 'De kinderen konden niet worden opgehaald',
       adres,
-      bff: { [KINDEREN]: { status: 500 } },
+      bff: { [KINDEREN]: { status: 500 }, [VOORKEUR]: ok(kennisgeving) },
       klaar: (pagina) => pagina.getByRole('alert').getByText(/konden niet worden opgehaald/),
     },
   ],

@@ -20,6 +20,7 @@ import { HuidigeGebruiker, Rollen } from '../../../authenticatie/decorators.js';
 import type { Gebruiker } from '../../../authenticatie/token-controle.js';
 import { alsBijlage, type DownloadAntwoord } from '../../../documentinhoud/adapters/http/bijlage.js';
 import { InzendingAlOntvangen } from '../../../inzending/inzending.js';
+import { OngeldigEmailadres } from '../../../kennisgeving/application/eerste-voorkeur.js';
 import { GeenInwoner } from '../../../personen/application/inwoner.js';
 import {
   type EigenJeugdaanvraag,
@@ -39,15 +40,22 @@ import { type KindVoorDeOuder, KinderenTonen } from '../../application/kinderen-
 
 // Invoer aan de grens altijd met Zod (security.md). Het kind is een sleutel uit de lijst van deze ouder, nooit een BSN
 // (R-037; JG-S1): een extra veld geeft 400. De fout noemt nooit een waarde.
-const aanvraagSchema = z.strictObject({
-  kind: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
-  voorziening: z.string().min(1).max(64),
-  hulpvraag: z.string().trim().min(1).max(4000),
-  /** Uitdrukkelijk ingestemd met berichten via het portaal, voor deze aanvraag (B-007 art. 2:8). */
-  instemmingPortaal: z.boolean().optional(),
-  /** Dezelfde sleutel nog een keer is hetzelfde verzoek (ADR-0046). */
-  inzending: z.uuid().optional(),
-});
+const aanvraagSchema = z
+  .strictObject({
+    kind: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
+    voorziening: z.string().min(1).max(64),
+    hulpvraag: z.string().trim().min(1).max(4000),
+    /** Uitdrukkelijk ingestemd met berichten via het portaal, voor deze aanvraag (B-007 art. 2:8). */
+    instemmingPortaal: z.boolean().optional(),
+    /** Dezelfde sleutel nog een keer is hetzelfde verzoek (ADR-0046). */
+    inzending: z.uuid().optional(),
+    /** Alleen de lengte; de use case toetst de vorm (422 met een auditregel, R-021 van wmo-melding). */
+    emailadres: z.string().trim().min(1).max(400).optional(),
+  })
+  .refine(
+    ({ emailadres, instemmingPortaal }) => emailadres === undefined || instemmingPortaal === true,
+    'een e-mailadres vraagt instemming met berichten',
+  );
 const idSchema = z.string().regex(/^[A-Za-z0-9-]{1,64}$/);
 
 function leesId(waarde: unknown): string {
@@ -66,7 +74,7 @@ function alsHttpFout(fout: unknown): unknown {
       reden: fout.reden,
     });
   }
-  if (fout instanceof JeugdaanvraagGeweigerd) {
+  if (fout instanceof JeugdaanvraagGeweigerd || fout instanceof OngeldigEmailadres) {
     return new UnprocessableEntityException({
       ...(new UnprocessableEntityException(fout.message).getResponse() as object),
       reden: fout.reden,

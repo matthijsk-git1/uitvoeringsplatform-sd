@@ -2,6 +2,11 @@ import type { AuditRegel } from '../../audit/audittrail.js';
 import type { Doel } from '../../autorisatie/domain/doel.js';
 import { InzendingAlOntvangen } from '../../inzending/inzending.js';
 import { dagInNederland } from '../../kalender/domain/dag-in-nederland.js';
+import {
+  legEersteVoorkeurVast,
+  OngeldigEmailadres,
+  opgegevenAdres,
+} from '../../kennisgeving/application/eerste-voorkeur.js';
 import type { Brp } from '../../personen/application/brp.js';
 import type { Inwoner } from '../../personen/application/inwoner.js';
 import { koppelOpBsn } from '../../personen/application/koppel-op-bsn.js';
@@ -43,6 +48,8 @@ export interface Aanvraaginvoer {
   readonly instemmingPortaal: boolean;
   /** De sleutel waarmee het portaal hetzelfde verzoek nog een keer kan sturen (ADR-0046). */
   readonly inzending?: string | undefined;
+  /** Voor een mail als er een bericht klaarstaat (R-021 van wmo-melding); alleen samen met `instemmingPortaal`. */
+  readonly emailadres?: string | undefined;
 }
 
 export interface JeugdhulpAangevraagd {
@@ -96,12 +103,14 @@ export class JeugdhulpAanvragen {
     if (voorziening === undefined) {
       return this.#weiger(ouder, kind, tijdstip, new JeugdaanvraagGeweigerd('onbekende voorziening'));
     }
+    const adres = opgegevenAdres(invoer.emailadres, invoer.instemmingPortaal);
+    if (adres instanceof OngeldigEmailadres) return this.#weiger(ouder, kind, tijdstip, adres);
     const datumVanOntvangst = dagInNederland(tijdstip);
     const ontvangstbevestiging = bevestigOntvangst(datumVanOntvangst);
 
     const uitkomst = await metNieuwePogingBijBotsing(this.transacties, gemeente, async (opslag): Promise<Uitkomst> => {
       const eerder = invoer.inzending === undefined ? undefined : await opslag.aanvraagBijInzending(invoer.inzending);
-      if (eerder !== undefined) return this.#herhaald(opslag, ouder, kind, invoer, eerder, tijdstip);
+      if (eerder !== undefined) return this.#herhaald(opslag, ouder, kind, invoer, adres, eerder, tijdstip);
       const team = await opslag.jeugdteam();
       if (team === undefined) return { weigering: new JeugdaanvraagGeweigerd('gemeente niet ingesteld') };
       const koppel = (bsn: typeof kind.bsn, herkomst: 'digid' | 'brp') =>
@@ -137,6 +146,7 @@ export class JeugdhulpAanvragen {
           toegankelijkOp: tijdstip,
         });
       }
+      await legEersteVoorkeurVast(opslag, ouder, aanvrager.persoon, adres, tijdstip);
       await this.toets.legVast(
         opslag,
         kind,
@@ -168,6 +178,7 @@ export class JeugdhulpAanvragen {
     ouder: Inwoner,
     kind: GetoetstKind,
     invoer: Aanvraaginvoer,
+    adres: string | undefined,
     eerder: EerdereJeugdinzending,
     tijdstip: string,
   ): Promise<Uitkomst> {
@@ -179,7 +190,8 @@ export class JeugdhulpAanvragen {
       (await persoonMetBsn(opslag, kind.bsn)) === eerder.jeugdige &&
       eerder.voorziening === invoer.voorziening &&
       eerder.hulpvraag === invoer.hulpvraag &&
-      eerder.instemmingPortaal === invoer.instemmingPortaal;
+      eerder.instemmingPortaal === invoer.instemmingPortaal &&
+      eerder.emailadres === adres;
     if (!zelfde) return { weigering, aanvraag: eerder.id };
     const { id, jeugdige } = eerder;
     await this.toets.legVast(

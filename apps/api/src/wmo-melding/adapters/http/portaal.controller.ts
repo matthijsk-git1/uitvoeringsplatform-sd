@@ -62,6 +62,7 @@ import type { Raadpleging } from '../../domain/raadpleging.js';
 import { alsBijlage, type DownloadAntwoord } from '../../../documentinhoud/adapters/http/bijlage.js';
 import { bsnInvoer } from './bsn-invoer.js';
 import { alsHttpFout } from './werkvoorraad.controller.js';
+import { OngeldigEmailadres } from '../../../kennisgeving/application/eerste-voorkeur.js';
 import { BsnNietBevestigd } from '../../../personen/application/koppel-op-bsn.js';
 
 // Invoer aan de grens altijd met Zod (security.md). Het BSN alleen in de body, nooit in de URL; een
@@ -74,19 +75,30 @@ const gegevensZonderBsn = z.strictObject({
   postcode: z.string().regex(/^\d{4} ?[A-Z]{2}$/),
   huisnummer: z.string().regex(/^\d{1,5}[A-Za-z0-9 -]{0,10}$/),
 });
-const meldingSchema = z.strictObject({
-  hulpvraag: tekst(4000),
-  /** Uitdrukkelijk ingestemd met berichten via het portaal (B-007 art. 2:8; ADR-0028). */
-  instemmingPortaal: z.boolean().optional(),
-  melding: z.discriminatedUnion('voor', [
-    // `inzending`: dezelfde sleutel nog een keer is hetzelfde verzoek (ADR-0046). Namens een ander kent het portaal nog niet.
-    z.strictObject({ voor: z.literal('zichzelf'), inzending: z.uuid().optional() }),
-    z.strictObject({
-      voor: z.literal('ander'),
-      cliënt: z.union([z.strictObject({ bsn: bsnInvoer }), z.strictObject({ gegevens: gegevensZonderBsn })]),
-    }),
-  ]),
-});
+const meldingSchema = z
+  .strictObject({
+    hulpvraag: tekst(4000),
+    /** Uitdrukkelijk ingestemd met berichten via het portaal (B-007 art. 2:8; ADR-0028). */
+    instemmingPortaal: z.boolean().optional(),
+    melding: z.discriminatedUnion('voor', [
+      // `inzending`: dezelfde sleutel nog een keer is hetzelfde verzoek (ADR-0046). Namens een ander kent het portaal nog niet.
+      // `emailadres`: hier alleen de lengte; de use case toetst de vorm (422 met een auditregel, R-021).
+      z.strictObject({
+        voor: z.literal('zichzelf'),
+        inzending: z.uuid().optional(),
+        emailadres: tekst(400).optional(),
+      }),
+      z.strictObject({
+        voor: z.literal('ander'),
+        cliënt: z.union([z.strictObject({ bsn: bsnInvoer }), z.strictObject({ gegevens: gegevensZonderBsn })]),
+      }),
+    ]),
+  })
+  .refine(
+    ({ melding, instemmingPortaal }) =>
+      instemmingPortaal === true || melding.voor === 'ander' || melding.emailadres === undefined,
+    'een e-mailadres vraagt instemming met berichten',
+  );
 const meldingIdSchema = z.string().regex(/^[A-Za-z0-9-]{1,64}$/);
 // Alleen de vorm; of de antwoorden kloppen, toetst de use case (422 met een auditregel, R-015).
 /** De versie van het verslag die de inwoner las (GC-209); een andere dan de laatste geeft 409. */
@@ -187,7 +199,7 @@ export class PortaalController {
   /**
    * 201 met het ID van de melding, ook als dezelfde inzending nog een keer komt; 409 als er met die sleutel al iets anders is
    * ontvangen (ADR-0046); 422 als een opgegeven BSN niet te gebruiken is (RG10, RG12), of met een `reden` als de gemeente melden namens
-   * een ander niet aanzette (R-007).
+   * een ander niet aanzette (R-007) of het e-mailadres geen geldige vorm heeft (R-021).
    */
   @Post('meldingen')
   @Rollen('inwoner')
@@ -199,7 +211,7 @@ export class PortaalController {
       if (fout instanceof BsnNietBevestigd || fout instanceof NamensZichzelf) {
         throw new UnprocessableEntityException('Het BSN van de cliënt is niet te gebruiken');
       }
-      if (fout instanceof NamensEenAnderUit) {
+      if (fout instanceof NamensEenAnderUit || fout instanceof OngeldigEmailadres) {
         throw new UnprocessableEntityException({ message: fout.message, reden: fout.reden });
       }
       if (fout instanceof InzendingAlOntvangen) throw alOntvangen(fout);

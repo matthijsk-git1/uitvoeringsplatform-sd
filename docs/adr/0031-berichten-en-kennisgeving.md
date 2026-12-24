@@ -688,3 +688,43 @@ de bouw bijkwam, staat onder "Bij de bouw".
 - Wie de instemming leest, neemt het tijdstip uit een van beide. Instemmen en vaststellen nemen dezelfde lock op de aanvraag.
 - Een herstel van de gemeentedatabase neemt de tabel mee zoals de andere van Jeugd (ADR-0041); vernietigen haalt de rij weg met de aanvraag.
 - Omkeerbaarheid: hoog zolang er geen rij is. Daarna weigert het terugdraaien van de migratie.
+
+## Aanvulling (2026-12-25): het e-mailadres bij de eerste melding of aanvraag (AUD-046)
+
+- Status: besloten. Akkoord van Matthijs op 2026-12-24 op het voorstel "inwoner en consulent".
+
+### Aanleiding
+
+- [F] De gemeente stuurt binnen 48 uur een kennisgeving, tenzij de inwoner die niet wil (B-007 art. 2:10 lid 1).
+- [F] Een voorkeur hoort bij een persoon, en een persoon ontstaat pas bij de eerste melding of aanvraag. Wie nog geen zaak had, kreeg onder
+  Berichten "Probeer het later opnieuw" en kon geen adres opgeven. De mail over de ontvangstbevestiging kwam dan nooit.
+
+### Opties
+
+- **Het adres vragen bij de eerste melding of aanvraag** [P]: het wordt samen met de zaak opgeslagen. Eén vraag erbij in het formulier.
+- **Een adres opslaan zonder zaak**: de pagina Berichten werkt dan altijd. Maar een persoon zonder zaak heeft geen bewaartermijn en gaat dus
+  nooit weg.
+- **Alleen de tekst onder Berichten verbeteren**: eerlijker, maar de eerste mail komt er nog steeds niet.
+
+### Besluit
+
+- Het adres vragen bij de eerste melding of aanvraag, bij de Wmo en bij Jeugd. Niet verplicht. Het veld staat bij het vakje voor berichten via het
+  portaal en verschijnt pas als dat is aangekruist: zonder berichten komt er geen mail.
+- De tekst: "E-mailadres (niet verplicht). Wij mailen u als er een bericht voor u klaarstaat. Dat geldt voor al uw berichten van de gemeente in
+  dit portaal."
+- Het portaal vraagt het alleen als de inwoner nog niets koos. De API bewaakt dat zelf: is er al een voorkeur, ook een afmelding, dan blijft die
+  gelden.
+- De voorkeur komt er in dezelfde transactie bij als de melding of de aanvraag, met het tijdstip van ontvangst en een eigen auditregel
+  `kennisgeving instellen` zonder het adres. Geen nieuwe tabel of kolom.
+- Een ongeldig adres geeft 422 en er ontstaat niets. De inwoner staat nog in het formulier en kan het meteen verbeteren.
+- Het adres hoort bij de inhoud van een inzending (ADR-0046). Een nieuwe poging met een ander adres krijgt 409, zodat een verbeterd adres niet
+  ongemerkt verdwijnt. Het adres van de eerste poging is te herkennen aan het tijdstip van ontvangst.
+- De pagina Berichten zegt bij iemand zonder zaak dat het adres bij de eerste melding of aanvraag wordt gevraagd.
+
+### Gevolgen
+
+- Positief: de ontvangstbevestiging van de eerste zaak geeft al een mail.
+- Negatief: de eerste mail gaat meteen naar een adres dat niemand heeft bevestigd (dreigingsmodel KG6, open).
+- Negatief: gaf iemand in een ander tabblad net een ander adres op, dan krijgt een herhaling van dezelfde inzending 409 in plaats van het eerste
+  antwoord. De melding of aanvraag staat er dan wel.
+- Omkeerbaarheid: hoog. Het veld kan weg; de voorkeuren die er zijn, blijven gewone voorkeuren.

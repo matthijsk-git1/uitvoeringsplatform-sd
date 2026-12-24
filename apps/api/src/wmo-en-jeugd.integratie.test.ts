@@ -7,6 +7,7 @@ import type { Schema } from './database/schema.js';
 import { leesConfiguratie } from './gemeente/configuratie.js';
 import { type GemeenteId, parseGemeente } from './gemeente/gemeente.js';
 import { GemeenteDatabases } from './gemeente/gemeente-databases.js';
+import { InzendingAlOntvangen } from './inzending/inzending.js';
 import { JeugdOpslag } from './jeugd/adapters/database/jeugd-opslag.js';
 import { JeugdwerkOpslag } from './jeugd/adapters/database/jeugdwerk-opslag.js';
 import { HmacKindsleutels } from './jeugd/adapters/kindsleutel.js';
@@ -22,6 +23,7 @@ import { nuAlsTijdstip, vandaagInNederland } from './klok.js';
 import { GesimuleerdeBrp, SYNTHETISCHE_BRP } from './personen/adapters/gesimuleerde-brp.js';
 import { kiesGezagsbron } from './personen/adapters/gezagsbron-keuze.js';
 import { TESTINWONERS, TESTKINDEREN } from './personen/adapters/testinwoners.js';
+import type { Gezagsbron } from './personen/application/gezagsbron.js';
 import type { Inwoner } from './personen/application/inwoner.js';
 import { koppelOpBsn, type Koppelopslag } from './personen/application/koppel-op-bsn.js';
 import { type Bsn, parseBsn } from './personen/domain/koppelen.js';
@@ -339,6 +341,93 @@ describe('Wmo en Jeugd naast elkaar', () => {
     expect(jeugd.persoon).toBe(wmo.persoon);
     expect([wmo.nieuw, jeugd.nieuw].sort()).toEqual([false, true]);
     expect(await personenMet(bsn)).toEqual([{ id: wmo.persoon }]);
+  });
+
+  it('het e-mailadres bij de eerste melding of aanvraag geldt daarna voor beide domeinen (R-021; ADR-0031, ADR-0046)', async () => {
+    const run = randomUUID().slice(0, 8);
+    const opslag = new JeugdOpslag(databases);
+    const voorkeurenVan = async (bsn: Bsn) =>
+      databases
+        .voor(VLIETDORP)
+        .selectFrom('kennisgevingvoorkeur')
+        .select(['adres', 'wil_kennisgeving'])
+        .where('persoon', '=', (await personenMet(bsn))[0]?.id ?? '')
+        .execute();
+    /** Een ouder die Vlietdorp nog niet kent, met het gezag over Kyona. */
+    const nieuweOuder = async () => {
+      const bsn = await nieuwBsn();
+      const wie: Inwoner = { ...KAROLIEN, id: `sub-nieuw-${run}`, bsn };
+      const vlietdorp = SYNTHETISCHE_BRP['vlietdorp'];
+      const karolien = vlietdorp?.[KAROLIEN.bsn];
+      if (vlietdorp === undefined || karolien === undefined) throw new Error('Karolien staat niet in de testset');
+      const brp = new GesimuleerdeBrp({ vlietdorp: { ...vlietdorp, [bsn]: karolien } });
+      const vanKyona = {
+        kind: parseBsn(TESTKINDEREN.kyona.bsn),
+        antwoord: 'eenhoofdig ouderlijk gezag',
+        gezagsdragers: [bsn],
+        inOnderzoek: false,
+      } as const;
+      const bron: Gezagsbron = {
+        naam: 'nagebootste gezagsbron',
+        gezagOver: async () => vanKyona,
+        kinderenVan: async () => [vanKyona],
+      };
+      const sleutels = new HmacKindsleutels('een synthetisch geheim van genoeg tekens');
+      const toets = new KinderenToetsen(bron, brp, opslag, randomUUID);
+      const [kind] = await new KinderenTonen(toets, opslag, sleutels, () => nuAlsTijdstip()).toon(wie);
+      const bijJeugd = new JeugdhulpAanvragen(toets, opslag, sleutels, brp, () => nuAlsTijdstip(), randomUUID);
+      const bijDeWmo = new MeldingIndienen(
+        new ZaakOpslag(databases),
+        new PersoonKoppelen(brp, randomUUID),
+        randomUUID,
+        () => nuAlsTijdstip(),
+        'standaard',
+      );
+      const inzendingen = { jeugd: randomUUID(), wmo: randomUUID() };
+      return {
+        bsn,
+        vraagAan: (emailadres: string) =>
+          bijJeugd.vraagAan(wie, {
+            kind: kind?.sleutel ?? '',
+            voorziening: 'jeugdhulp-ambulant',
+            hulpvraag: 'Synthetische hulpvraag',
+            instemmingPortaal: true,
+            inzending: inzendingen.jeugd,
+            emailadres,
+          }),
+        meld: (emailadres: string) =>
+          bijDeWmo.indienen(wie, {
+            hulpvraag: 'Synthetische hulpvraag',
+            melding: { voor: 'zichzelf', inzending: inzendingen.wmo, emailadres },
+            instemmingPortaal: true,
+          }),
+      };
+    };
+
+    for (const [eerst, daarna] of [
+      ['vraagAan', 'meld'],
+      ['meld', 'vraagAan'],
+    ] as const) {
+      const ouder = await nieuweOuder();
+      const adres = `${eerst}.${run}@example.org`;
+      const eerste = await ouder[eerst](adres);
+      expect(await voorkeurenVan(ouder.bsn)).toEqual([{ adres, wil_kennisgeving: true }]);
+      const [persoon] = await personenMet(ouder.bsn);
+      expect(await auditOver(persoon?.id ?? '')).toContainEqual(
+        expect.objectContaining({
+          actor: persoon?.id,
+          handeling: 'kennisgeving instellen',
+          objecttype: 'kennisgeving',
+        }),
+      );
+
+      // Dezelfde inzending met hetzelfde adres is een herhaling; met een ander adres is het iets anders.
+      expect(await ouder[eerst](adres)).toEqual(eerste);
+      await expect(ouder[eerst](`tikfout.${adres}`)).rejects.toBeInstanceOf(InzendingAlOntvangen);
+      // In het andere domein blijft de keuze van de eerste keer gelden.
+      await ouder[daarna](`later.${adres}`);
+      expect(await voorkeurenVan(ouder.bsn)).toEqual([{ adres, wil_kennisgeving: true }]);
+    }
   });
 
   it('een fout uit de database noemt geen BSN en geen hulpvraag (JG-I9)', async () => {

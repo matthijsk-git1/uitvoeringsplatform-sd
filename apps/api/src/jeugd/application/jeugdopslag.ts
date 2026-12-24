@@ -2,6 +2,7 @@ import type { AuditRegel } from '../../audit/audittrail.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
 import { InzendingBestaatAl } from '../../inzending/inzending.js';
 import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
+import type { Voorkeuropslag } from '../../kennisgeving/application/eerste-voorkeur.js';
 import { BsnBestaatAl, type Personenopslag } from '../../personen/application/personenopslag.js';
 import type { Koppelgrond } from '../../personen/domain/koppelen.js';
 import type { Bevoegdheidsuitkomst, Bronantwoord } from '../domain/bevoegdheid.js';
@@ -37,6 +38,8 @@ export interface EerdereJeugdinzending {
   readonly hulpvraag: string;
   /** Stemde de ouder bij het aanvragen in? Later alsnog instemmen telt hier niet. */
   readonly instemmingPortaal: boolean;
+  /** Het e-mailadres dat bij deze aanvraag is vastgelegd (R-021 van wmo-melding), of undefined. */
+  readonly emailadres: string | undefined;
 }
 
 export interface Jeugdaanvraag extends Omit<NieuweJeugdaanvraag, 'inzending'> {
@@ -96,7 +99,7 @@ export interface IngetrokkenAanvraag {
   readonly ingetrokkenOp: string;
 }
 
-export interface Jeugdopslag {
+export interface Jeugdopslag extends Voorkeuropslag {
   readonly personen: Personenopslag;
   /** Het Jeugdteam waar een aanvraag terechtkomt, of undefined als de gemeente er geen heeft ingesteld. */
   jeugdteam(): Promise<string | undefined>;

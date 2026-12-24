@@ -1,6 +1,7 @@
 import type { AuditRegel } from '../../audit/audittrail.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
 import { InzendingBestaatAl } from '../../inzending/inzending.js';
+import type { Voorkeuropslag } from '../../kennisgeving/application/eerste-voorkeur.js';
 import { BsnBestaatAl, type Personenopslag } from '../../personen/application/personenopslag.js';
 import type { Koppelgrond } from '../../personen/domain/koppelen.js';
 import type { Contactonderwerp, Kanaal } from '../domain/contactmoment.js';
@@ -50,6 +51,8 @@ export interface EerdereInzending {
   readonly hulpvraag: string | null;
   /** Stemde de cliënt bij deze melding in met berichten via het portaal? */
   readonly instemmingPortaal: boolean;
+  /** Het e-mailadres dat bij deze melding is vastgelegd (R-021), of undefined. */
+  readonly emailadres: string | undefined;
 }
 
 /**
@@ -78,7 +81,7 @@ export interface Contactmoment {
   readonly vastgelegdDoor: string;
 }
 
-export interface Zaakopslag {
+export interface Zaakopslag extends Voorkeuropslag {
   /** De personen, binnen dezelfde transactie. */
   readonly personen: Personenopslag;
   voegBetrokkenheidToe(betrokkenheid: NieuweBetrokkenheid): Promise<void>;

@@ -41,6 +41,8 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - De ouder krijgt een ontvangstbevestiging met de datum van ontvangst, de uiterste beslisdatum (R-038), de
     vertrouwenspersoon en wat te doen bij acute nood. Stemt de ouder in met berichten via het portaal, dan staat ze ook als bericht klaar. De
     instemming geldt voor deze aanvraag.
+  - Koos de ouder nog niets voor de mail, dan kan hij bij het instemmen ook een e-mailadres opgeven [P] (AUD-046; R-021 van wmo-melding,
+    ADR-0031, aanvulling 2026-12-25). Het geldt voor de ouder, voor al zijn berichten in dit portaal, en komt er alleen samen met de aanvraag bij.
   - **Later alsnog instemmen** [P] (akkoord 2026-12-23; AUD-004): stemde de ouder niet in, dan kan dat bij de eigen aanvraag alsnog, tot
     het besluit is vastgesteld (B-007 art. 2:8 [F]: de geadresseerde maakt zelf kenbaar dat hij zo bereikbaar is).
     - Alleen de ouder die aanvroeg, na dezelfde toets als bij elke handeling (R-039). Is hij niet bevoegd of is het kind twaalf, dan is het

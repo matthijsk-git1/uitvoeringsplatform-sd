@@ -428,7 +428,7 @@ export class BffFout extends Error {
   constructor(
     readonly status: number,
     opnieuwNa: number | null = null,
-    /** De vaste reden bij een 409, zoals `verslag veranderd`; null als die ontbreekt. */
+    /** De vaste reden bij een 409 of 422, zoals `verslag veranderd`; null als die ontbreekt. */
     readonly reden: string | null = null,
   ) {
     super(`BFF antwoordde ${status}`);
@@ -456,9 +456,9 @@ export function bezetTekst(fout: unknown, wat: string, wie = 'Uw melding'): stri
 
 async function alsBffFout(antwoord: Response): Promise<BffFout> {
   if (antwoord.status === 503) return new BffFout(503, opnieuwNa(antwoord));
-  if (antwoord.status !== 409) return new BffFout(antwoord.status);
+  if (antwoord.status !== 409 && antwoord.status !== 422) return new BffFout(antwoord.status);
   const lichaam = z.object({ reden: z.string() }).safeParse(await antwoord.json().catch(() => null));
-  return new BffFout(409, null, lichaam.success ? lichaam.data.reden : null);
+  return new BffFout(antwoord.status, null, lichaam.success ? lichaam.data.reden : null);
 }
 
 async function json<T>(antwoord: Response, schema: z.ZodType<T>): Promise<T> {
@@ -489,11 +489,17 @@ export async function haalEigenGegevens(): Promise<EigenGegevens | undefined> {
  * inwoner het vakje aanvinkte (Awb art. 2:8). `inzending` is bij elke poging dezelfde (ADR-0046); 409 als er met die sleutel al
  * iets anders is ontvangen.
  */
-export async function meld(hulpvraag: string, instemmingPortaal: boolean, inzending: string): Promise<Ingediend> {
+export async function meld(
+  hulpvraag: string,
+  instemmingPortaal: boolean,
+  inzending: string,
+  /** Alleen samen met `instemmingPortaal`; 422 met een reden als het geen geldig adres is (R-021). */
+  emailadres?: string,
+): Promise<Ingediend> {
   const antwoord = await haal('/api/portaal/meldingen', {
     method: 'POST',
     headers: { ...CSRF, 'content-type': 'application/json' },
-    body: JSON.stringify({ hulpvraag, melding: { voor: 'zichzelf', inzending }, instemmingPortaal }),
+    body: JSON.stringify({ hulpvraag, melding: { voor: 'zichzelf', inzending, emailadres }, instemmingPortaal }),
   });
   return json(antwoord, ingediendSchema);
 }
@@ -675,6 +681,8 @@ export async function vraagJeugdhulpAan(aanvraag: {
   instemmingPortaal: boolean;
   /** Bij elke poging dezelfde (ADR-0046); 409 als er met die sleutel al iets anders is ontvangen. */
   inzending: string;
+  /** Alleen samen met `instemmingPortaal`; 422 met een reden als het geen geldig adres is (R-021 van wmo-melding). */
+  emailadres?: string | undefined;
 }): Promise<JeugdhulpAangevraagd> {
   const antwoord = await haal('/api/portaal/jeugd/aanvragen', {
     method: 'POST',

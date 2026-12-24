@@ -30,6 +30,7 @@ import { MeldingIndienen, type Meldinginvoer, NamensEenAnderUit } from '../../ap
 import { type Inwoner } from '../../../personen/application/inwoner.js';
 import { OngeldigeInvoer } from '../../application/melding-herverdelen.js';
 import { InzendingAlOntvangen } from '../../../inzending/inzending.js';
+import { OngeldigEmailadres } from '../../../kennisgeving/application/eerste-voorkeur.js';
 import { MeldingNietGevonden } from '../../application/melding-inzien.js';
 import { BsnNietBevestigd } from '../../../personen/application/koppel-op-bsn.js';
 import { PortaalController } from './portaal.controller.js';
@@ -51,6 +52,9 @@ const melden = {
       invoer.melding.cliënt.bsn === ONBEKEND_BSN
     ) {
       throw new BsnNietBevestigd();
+    }
+    if (invoer.melding.voor === 'zichzelf' && invoer.melding.emailadres === 'geen-adres') {
+      throw new OngeldigEmailadres();
     }
     ingediend.push({ inwoner, invoer });
     return { id: 'M-1', domein: 'wmo', status: 'nieuw', meldingsdatum: '2026-10-20' };
@@ -298,6 +302,26 @@ describe('routes van het portaal (ADR-0025)', () => {
     expect(ingediend.map((i) => i.inwoner.gemeente)).toEqual(['heuvelstad']);
   });
 
+  it('een e-mailadres bij de melding (R-021): naar de use case; 422 met een vaste reden als de vorm niet klopt', async () => {
+    const meld = async (emailadres: string) =>
+      post(
+        JSON.stringify({
+          hulpvraag: 'x',
+          instemmingPortaal: true,
+          melding: { voor: 'zichzelf', emailadres },
+        }),
+        await inwonerToken(),
+      );
+
+    expect((await meld('kees@example.org')).status).toBe(201);
+    expect(ingediend[0]?.invoer.melding).toEqual({ voor: 'zichzelf', emailadres: 'kees@example.org' });
+    const geweigerd = await meld('geen-adres');
+    expect(geweigerd.status).toBe(422);
+    const tekst = await geweigerd.text();
+    expect(JSON.parse(tekst)).toMatchObject({ reden: 'geen geldig e-mailadres' });
+    expect(tekst + log.join('\n')).not.toContain('geen-adres');
+  });
+
   it('namens een ander met een BSN: het BSN gaat in de body naar de use case', async () => {
     const antwoord = await post(
       JSON.stringify({ hulpvraag: 'x', melding: { voor: 'ander', cliënt: { bsn: BSN_CLIËNT } } }),
@@ -335,6 +359,18 @@ describe('routes van het portaal (ADR-0025)', () => {
     ['een BSN van acht cijfers', { hulpvraag: 'x', melding: { voor: 'ander', cliënt: { bsn: '22222222' } } }],
     ['geen hulpvraag', { melding: { voor: 'zichzelf' } }],
     ['een onbekend soort melding', { hulpvraag: 'x', melding: { voor: 'buurman' } }],
+    [
+      'een e-mailadres zonder instemming met berichten',
+      { hulpvraag: 'x', melding: { voor: 'zichzelf', emailadres: '22222222@example.org' } },
+    ],
+    [
+      'een e-mailadres bij een melding namens een ander',
+      {
+        hulpvraag: 'x',
+        instemmingPortaal: true,
+        melding: { voor: 'ander', cliënt: { bsn: BSN_CLIËNT }, emailadres: '22222222@example.org' },
+      },
+    ],
   ])('ongeldige invoer (%s): 400 met een vaste melding', async (_omschrijving, body) => {
     const antwoord = await post(JSON.stringify(body), await inwonerToken());
 

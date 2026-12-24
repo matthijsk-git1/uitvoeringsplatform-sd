@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { App } from './App';
 import { gebruikNepBff, ok, type Route } from './test/nep-bff';
@@ -73,7 +73,7 @@ describe('een aanvraag voor jeugdhulp intrekken (R-049)', () => {
     expect(bericht.textContent).toBe(
       'Vastgelegd: de aanvraag is ingetrokken op 12 maart 2027. De ouder krijgt de bevestiging als bericht in het portaal.',
     );
-    expect(document.activeElement?.contains(bericht)).toBe(true);
+    await waitFor(() => expect(document.activeElement?.contains(bericht)).toBe(true));
     expect(verstuurd(INTREKKING).map((v) => v.body)).toEqual([{ dag: '2027-03-12', weg: 'telefoon' }]);
     expect(await screen.findByRole('heading', { name: 'Aanvraag ingetrokken' })).toBeTruthy();
     expect([gegeven('Ingetrokken op'), gegeven('Hoe de ouder dat liet weten'), gegeven('Bevestiging')]).toEqual([
@@ -183,7 +183,7 @@ describe('de bevestiging per brief (R-049)', () => {
     expect(brief.textContent).toContain(jeugdintrekkingsbrief.gevolg);
     expect(brief.textContent).toContain(jeugdintrekkingsbrief.daarna);
     expect(screen.getByText('In de brief staat geen adres. Zoek het adres van de ouder op in de BRP.')).toBeTruthy();
-    expect(document.activeElement).toBe(brief);
+    await waitFor(() => expect(document.activeElement).toBe(brief));
   });
 
   it('geen gezag meer: geen brief, en de vorige verdwijnt', async () => {

@@ -1,11 +1,12 @@
 import type { Page } from 'playwright';
 import { naarDaan } from '../../../apps/werkplek/src/voorbeelden/herverdelen.ts';
 import { consulentEnTeamleider, teamleider } from '../../../apps/werkplek/src/voorbeelden/ik.ts';
-import { mijnTeams } from '../../../apps/werkplek/src/voorbeelden/mijn-teams.ts';
+import { mijnTeams, teamsEchteLengte } from '../../../apps/werkplek/src/voorbeelden/mijn-teams.ts';
 import {
   legeTeamwerkvoorraad,
   metOpenTaak,
   teamwerkvoorraad,
+  tweePaginasEchteLengte,
 } from '../../../apps/werkplek/src/voorbeelden/teamwerkvoorraad.ts';
 import { werkvoorraadMetAlleTermijnstatussen } from '../../../apps/werkplek/src/voorbeelden/werkvoorraad.ts';
 import { type Antwoord, ok, PEILDATUM, type Scherm } from '../scherm.ts';
@@ -63,6 +64,14 @@ export const scherm: Scherm = {
       adres: `/?peildatum=${PEILDATUM}`,
       bff: { [LIJST]: ok(teamwerkvoorraad), [TEAMS]: ok(mijnTeams) },
       klaar: (pagina) => pagina.getByRole('button', { name: 'Herverdelen melding M-1' }),
+    },
+    {
+      naam: 'echte-lengte',
+      beschrijving:
+        'Een nummer en een teamnaam van echte lengte, en bladeren: Vorige kan nog niet en oogt lichter dan Volgende',
+      adres: `/team?peildatum=${PEILDATUM}`,
+      bff: { [LIJST]: ok(tweePaginasEchteLengte), [TEAMS]: ok(teamsEchteLengte) },
+      klaar: (pagina) => pagina.getByText('Pagina 1 van 2'),
     },
     {
       naam: 'vandaag-te-verdelen',

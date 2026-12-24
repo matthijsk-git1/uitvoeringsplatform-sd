@@ -63,8 +63,9 @@
 }
 
 @container tabel (min-width:64rem) {
+  /* "Standaardteam", de naam van het eerste team van een gemeente, breekt hier niet af. */
   .teamwerkvoorraad .teamnaam {
-    min-inline-size: 6rem;
+    min-inline-size: 7.5rem;
   }
   .teamwerkvoorraad .teamconsulent {
     max-inline-size: 12rem;

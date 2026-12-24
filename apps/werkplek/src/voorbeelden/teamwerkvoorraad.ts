@@ -52,3 +52,14 @@ export const metOpenTaak: Teamwerkvoorraad = {
     },
   ],
 };
+
+/** Zestien meldingen met een nummer en een teamnaam van echte lengte: een pagina vol en een tweede (AUD-096). */
+export const tweePaginasEchteLengte: Teamwerkvoorraad = {
+  peildatum,
+  meldingen: Array.from({ length: 16 }, (_, i) => ({
+    ...nieuweRegel,
+    id: `4f1c2a7e-9b3d-4c58-8e16-7a2d5f0b9c${(i + 10).toString(16).padStart(2, '0')}`,
+    team: 'standaard',
+    toegewezenAan: null,
+  })),
+};

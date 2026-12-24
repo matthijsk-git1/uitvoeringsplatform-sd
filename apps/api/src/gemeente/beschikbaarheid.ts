@@ -49,8 +49,8 @@ export class Beschikbaarheid {
   readonly #lopend = new Map<GemeenteId, Promise<Bevinding>>();
   /** Per gemeente wat er het laatst gemeld is. */
   readonly #gemeld = new Map<GemeenteId, string>();
-  /** De gemeenten waarvan het schema paste, de laatste keer dat het te lezen was. */
-  readonly #schemaPast = new Set<GemeenteId>();
+  /** Per gemeente of het schema paste, de laatste keer dat het te lezen was. Een controle die mislukt, verandert dit niet. */
+  readonly #schemaPast = new Map<GemeenteId, boolean>();
 
   /** `verwacht`: de laatste migratie die deze code kent. */
   constructor(
@@ -74,11 +74,14 @@ export class Beschikbaarheid {
   /**
    * Mag een verzoek van deze gemeente door? Nee als het schema achterloopt op de code: dan zou de gemeente half werken. Vraagt de
    * database alleen zolang er geen passend schema gezien is; daarna houdt `standen` het bij (de probe, elke vijf seconden). Zo wacht
-   * bij een storing niet elk verzoek ook nog op deze controle. Antwoordt de database niet, dan ja: het verzoek merkt dat zelf.
+   * bij een storing niet elk verzoek ook nog op deze controle. Is de stand niet te lezen, dan geldt wat er het laatst gelezen is: een
+   * vastgestelde achterstand blijft gelden tot een controle een passend schema leest. Is er nog nooit iets gelezen, dan ja: het
+   * verzoek merkt de storing zelf.
    */
   async schemaPast(gemeente: GemeenteId): Promise<boolean> {
-    if (this.#schemaPast.has(gemeente)) return true;
-    return (await this.#controleer(gemeente)).stand !== 'schema loopt achter';
+    if (this.#schemaPast.get(gemeente) === true) return true;
+    await this.#controleer(gemeente);
+    return this.#schemaPast.get(gemeente) ?? true;
   }
 
   async #controleer(gemeente: GemeenteId): Promise<Bevinding> {
@@ -88,8 +91,6 @@ export class Beschikbaarheid {
     });
     try {
       const bevinding = await Promise.race([this.#vraag(gemeente), telaat]);
-      if (bevinding.stand === 'beschikbaar') this.#schemaPast.add(gemeente);
-      if (bevinding.stand === 'schema loopt achter') this.#schemaPast.delete(gemeente);
       this.#meld(gemeente, bevinding);
       return bevinding;
     } finally {
@@ -115,6 +116,11 @@ export class Beschikbaarheid {
           stand: SCHEMA_TE_OUD.has((fout as { code?: unknown } | null)?.code) ? 'schema loopt achter' : 'onbereikbaar',
         }),
       )
+      .then((bevinding) => {
+        // Hier en niet in #controleer: ook een antwoord dat na de wachttijd komt, telt.
+        if (bevinding.stand !== 'onbereikbaar') this.#schemaPast.set(gemeente, bevinding.stand === 'beschikbaar');
+        return bevinding;
+      })
       .finally(() => this.#lopend.delete(gemeente));
     this.#lopend.set(gemeente, vraag);
     return vraag;

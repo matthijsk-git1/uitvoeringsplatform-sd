@@ -9,6 +9,7 @@ import { useEffect, useRef, useState } from 'react';
 import { BffFout, bezetTekst, haalKinderen, type JeugdhulpAangevraagd, type Kind, vraagJeugdhulpAan } from './bff';
 import { Vervolg } from './JeugdaanvraagScherm';
 import { datum } from './opmaak';
+import { useVerzending } from './useVerzending';
 
 // Een ouder vraagt jeugdhulp aan voor een kind (R-037, R-038; ADR-0043). De lijst bevat alleen de kinderen voor wie de
 // API nu vaststelt dat deze ouder mag handelen; bij het versturen toetst ze dat opnieuw. Mag het niet, dan zegt het
@@ -35,7 +36,7 @@ export function JeugdhulpAanvragenScherm() {
   const [instemming, zetInstemming] = useState(false);
   const [geprobeerd, zetGeprobeerd] = useState(false);
   const [verzendfout, zetVerzendfout] = useState<Verzendfout>(null);
-  const [bezig, zetBezig] = useState(false);
+  const { bezig, verzend } = useVerzending();
   const kop = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -63,24 +64,23 @@ export function JeugdhulpAanvragenScherm() {
     zetVerzendfout(null);
     const gekozen = kinderen.find((k) => k.sleutel === kind);
     if (gekozen === undefined || hulpvraagfout !== undefined) return;
-    zetBezig(true);
-    try {
-      const aangevraagd = await vraagJeugdhulpAan({
-        kind: gekozen.sleutel,
-        voorziening: VOORZIENING.id,
-        hulpvraag: hulpvraag.trim(),
-        instemmingPortaal: instemming,
-      });
-      zetStand({ soort: 'ontvangen', voornaam: gekozen.voornaam, aangevraagd });
-    } catch (fout) {
-      const bezet = bezetTekst(fout, 'Uw aanvraag is niet verstuurd', 'Het portaal');
-      if (bezet !== null) zetVerzendfout({ bezet });
-      // Het mag intussen niet meer: hetzelfde scherm als wanneer het nooit mocht.
-      else if (fout instanceof BffFout && fout.status === 404) zetStand({ soort: 'geen kind' });
-      else zetVerzendfout(fout instanceof BffFout && fout.status === 422 ? 'niet ingesteld' : 'fout');
-    } finally {
-      zetBezig(false);
-    }
+    await verzend(async () => {
+      try {
+        const aangevraagd = await vraagJeugdhulpAan({
+          kind: gekozen.sleutel,
+          voorziening: VOORZIENING.id,
+          hulpvraag: hulpvraag.trim(),
+          instemmingPortaal: instemming,
+        });
+        zetStand({ soort: 'ontvangen', voornaam: gekozen.voornaam, aangevraagd });
+      } catch (fout) {
+        const bezet = bezetTekst(fout, 'Uw aanvraag is niet verstuurd', 'Het portaal');
+        if (bezet !== null) zetVerzendfout({ bezet });
+        // Het mag intussen niet meer: hetzelfde scherm als wanneer het nooit mocht.
+        else if (fout instanceof BffFout && fout.status === 404) zetStand({ soort: 'geen kind' });
+        else zetVerzendfout(fout instanceof BffFout && fout.status === 422 ? 'niet ingesteld' : 'fout');
+      }
+    });
   }
 
   return (

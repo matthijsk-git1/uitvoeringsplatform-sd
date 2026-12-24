@@ -10,6 +10,7 @@ import { useEffect, useRef, useState } from 'react';
 import { BevestigingScherm } from './BevestigingScherm';
 import { bezetTekst, type EigenGegevens, haalEigenGegevens, type Ingediend, meld } from './bff';
 import { datum } from './opmaak';
+import { useVerzending } from './useVerzending';
 
 // P1 Melden (flows stap 1; lo-fi P1): drie stappen met voortgang. De eigen gegevens komen uit de
 // gesimuleerde BRP en zijn hier niet te wijzigen; de hulpvraag is het enige antwoord. Daarna nakijken,
@@ -35,7 +36,7 @@ export function MeldenScherm() {
   const [invoerfout, zetInvoerfout] = useState<string | undefined>();
   // Bij een 503 de tekst "even bezet" (ADR-0033), anders de algemene fout.
   const [verzendfout, zetVerzendfout] = useState<'fout' | { bezet: string } | null>(null);
-  const [bezig, zetBezig] = useState(false);
+  const { bezig, verzend } = useVerzending();
   const [ingediend, zetIngediend] = useState<Ingediend | undefined>();
   const kop = useRef<HTMLDivElement>(null);
   const veld = useRef<HTMLTextAreaElement>(null);
@@ -74,15 +75,12 @@ export function MeldenScherm() {
   }
 
   async function versturen() {
-    zetBezig(true);
     zetVerzendfout(null);
     try {
       zetIngediend(await meld(hulpvraag.trim(), instemming));
     } catch (fout) {
       const bezet = bezetTekst(fout, 'Uw melding is niet verstuurd', 'Het portaal');
       zetVerzendfout(bezet === null ? 'fout' : { bezet });
-    } finally {
-      zetBezig(false);
     }
   }
 
@@ -195,7 +193,7 @@ export function MeldenScherm() {
               {verzendfout.bezet}
             </Mededeling>
           )}
-          <Button purpose="primary" disabled={bezig} onClick={() => void versturen()}>
+          <Button purpose="primary" disabled={bezig} onClick={() => void verzend(versturen)}>
             Melding versturen
           </Button>
         </>

@@ -238,6 +238,18 @@ describe('toevoegen', () => {
     expect(vraagt()).toBe(false);
   });
 
+  it('twee keer klikken terwijl het antwoord uitblijft: één verzoek (AUD-026)', async () => {
+    bff.routes[TOEVOEGEN] = () => ({ status: 201, lichaam: fotoVanDeConsulent });
+    await open();
+
+    vulIn({ bestand: pdf(), soort: 'Overig', herkomst: 'Consulent', omschrijving: 'foto' });
+    voegToe();
+    fireEvent.click(screen.getByRole('button', { name: /^(Document toevoegen|Bezig met toevoegen…)$/ }));
+
+    expect(await status()).toContain('is toegevoegd');
+    expect(bff.verzoeken.filter((v) => v.methode === 'POST')).toHaveLength(1);
+  });
+
   it('de omschrijving zonder spaties eromheen', async () => {
     let lichaam: { onderwerp?: string } = {};
     bff.routes[TOEVOEGEN] = (init) => {

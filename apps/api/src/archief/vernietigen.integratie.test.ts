@@ -496,6 +496,18 @@ describe('vernietigen tegen de database (R-036, ADR-0041)', () => {
     );
   });
 
+  it('AUD-085: een akkoord terwijl de toekenning nog loopt: `toekenning loopt nog`, en de zaak blijft (GC-227)', async () => {
+    const { persoon } = await maakPersoon();
+    const zaak = await maakVolleZaak(persoon);
+    await geefAkkoord(zaak.melding);
+    await sql`update toewijzing_aanbieder set einddatum = '2099-12-31' where id = ${zaak.toewijzing}`.execute(vd);
+
+    const verslag = await vernietigen().ronde(vlietdorp, { voerUit: true, zaken: [zaak.melding] });
+
+    expect(verslag.geweigerd).toEqual([{ zaak: zaak.melding, reden: 'toekenning loopt nog', zonderTeamleider: false }]);
+    expect(await bestaat(vd, zaak.melding)).toBe(true);
+  });
+
   it('een lopende zaak met een akkoord van eerder: `niet aan de beurt`, en de zaak blijft', async () => {
     const zaak = await maakKaleZaak();
     await geefAkkoord(zaak.melding);

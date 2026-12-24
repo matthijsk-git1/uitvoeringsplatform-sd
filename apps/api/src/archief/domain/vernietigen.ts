@@ -10,7 +10,7 @@ import { laatsteOordeel, plaatsOpDeLijst, type Vernietigingsoordeel } from './ve
 //   docs/ontwerp/plan-stap-10.md; ADR-0041).
 
 /** Waarom het commando een zaak weigert te vernietigen. */
-export type Weigerreden = 'geen akkoord' | 'niet aan de beurt';
+export type Weigerreden = 'geen akkoord' | 'niet aan de beurt' | 'toekenning loopt nog';
 
 /**
  * De handeling in de audit bij een weigering, zoals elke weigering met ` geweigerd` aan het eind. De audit heeft geen
@@ -28,18 +28,20 @@ export type Vernietigbesluit =
  * R-036: een zaak wordt alleen vernietigd als ze vandaag op de vernietigingslijst staat, het laatste oordeel een
  * akkoord is en dat akkoord niet is vervallen (R-035). Staat ze op de lijst zonder zo'n akkoord, dan weigert het
  * commando met `geen akkoord`. Staat ze er niet op terwijl het laatste oordeel een akkoord is (de zaak veranderde
- * daarna, of ze heeft geen categorie meer), dan met `niet aan de beurt`.
+ * daarna, of ze heeft geen categorie meer), dan met `niet aan de beurt`. Loopt de toekenning nog, dan met
+ * `toekenning loopt nog`: een akkoord van vóór die regel telt niet (AUD-085).
  */
 export function besluitOverVernietigen(
   bewaring: BewaringVanZaak | typeof GEEN_CATEGORIE,
+  toegekendTot: Kalenderdatum | null,
   oordelen: readonly Vernietigingsoordeel[],
   vandaag: Kalenderdatum,
 ): Vernietigbesluit {
-  const plaats = plaatsOpDeLijst(bewaring, oordelen, vandaag);
+  const plaats = plaatsOpDeLijst(bewaring, toegekendTot, oordelen, vandaag);
   if (!plaats.opDeLijst) {
-    return laatsteOordeel(oordelen, vandaag)?.oordeel === 'akkoord'
-      ? { besluit: 'weigeren', reden: 'niet aan de beurt' }
-      : { besluit: 'overslaan' };
+    if (laatsteOordeel(oordelen, vandaag)?.oordeel !== 'akkoord') return { besluit: 'overslaan' };
+    const reden = plaats.reden === 'toekenning loopt nog' ? plaats.reden : 'niet aan de beurt';
+    return { besluit: 'weigeren', reden };
   }
   // Op de lijst staat een zaak alleen met een categorie.
   if (plaats.akkoord === null || bewaring === GEEN_CATEGORIE) return { besluit: 'weigeren', reden: 'geen akkoord' };

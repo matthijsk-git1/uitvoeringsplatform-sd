@@ -30,7 +30,7 @@ export interface Vernietigingsoordeel {
 export type StandVanDeControle = 'wacht op controle' | 'akkoord';
 
 /** Waarom een zaak niet op de lijst staat. */
-export type NietOpDeLijst = 'geen categorie' | 'termijn loopt nog' | 'uitgezonderd';
+export type NietOpDeLijst = 'geen categorie' | 'termijn loopt nog' | 'toekenning loopt nog' | 'uitgezonderd';
 
 export type PlaatsOpDeLijst =
   | { readonly opDeLijst: true; readonly stand: StandVanDeControle; readonly akkoord: Vernietigingsoordeel | null }
@@ -51,17 +51,20 @@ export function laatsteOordeel(
 
 /**
  * R-035: een zaak staat op de vernietigingslijst als ze een categorie heeft, de vroegste dag van vernietigen vóór de
- * peildatum ligt, en ze niet is uitgezonderd. Op de vroegste dag zelf nog niet; de dag erna wel. Een uitzondering
- * geldt tot en met haar einddatum; daarna staat de zaak er weer, zonder akkoord. Een akkoord geldt voor de zaak
- * zoals ze toen was: is de laatste wijziging sindsdien een andere, dan is het vervallen.
+ * peildatum ligt, de toekenning voorbij is, en ze niet is uitgezonderd. Op de vroegste dag zelf nog niet; de dag erna
+ * wel. Een uitzondering geldt tot en met haar einddatum; daarna staat de zaak er weer, zonder akkoord. Een akkoord
+ * geldt voor de zaak zoals ze toen was: is de laatste wijziging sindsdien een andere, dan is het vervallen.
  */
 export function plaatsOpDeLijst(
   bewaring: BewaringVanZaak | typeof GEEN_CATEGORIE,
+  /** Tot en met wanneer de voorziening is toegekend (AUD-085), of null als dat niet vastligt: dan oordeelt de teamleider [P]. */
+  toegekendTot: Kalenderdatum | null,
   oordelen: readonly Vernietigingsoordeel[],
   peildatum: Kalenderdatum,
 ): PlaatsOpDeLijst {
   if (bewaring === GEEN_CATEGORIE) return { opDeLijst: false, reden: 'geen categorie' };
   if (bewaring.vroegsteDagVanVernietigen >= peildatum) return { opDeLijst: false, reden: 'termijn loopt nog' };
+  if (toegekendTot !== null && toegekendTot >= peildatum) return { opDeLijst: false, reden: 'toekenning loopt nog' };
   const oordeel = laatsteOordeel(oordelen, peildatum);
   if (oordeel?.oordeel === 'uitzondering' && oordeel.einddatum !== null && peildatum <= oordeel.einddatum) {
     return { opDeLijst: false, reden: 'uitgezonderd' };

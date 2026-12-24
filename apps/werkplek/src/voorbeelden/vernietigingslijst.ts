@@ -9,7 +9,8 @@ export const schema = vernietigingslijstSchema;
 const CATEGORIE = { nummer: '8.1.1', omschrijving: 'Wmo-voorziening verstrekt' };
 const GRONDSLAG = 'Wmo 2015 art. 5.3.4';
 
-/** Twee zaken voorbij de vroegste dag, de vroegste eerst: één wacht op controle, één heeft akkoord. */
+/** Twee zaken voorbij de vroegste dag, de vroegste eerst: één wacht op controle, één heeft akkoord en geen
+ * vastgelegde einddatum. */
 export const tweeZaken: Vernietigingslijst = {
   peildatum: '2042-03-02',
   zaken: [
@@ -19,6 +20,7 @@ export const tweeZaken: Vernietigingslijst = {
       grondslag: GRONDSLAG,
       laatsteWijziging: '2026-12-18',
       vroegsteDagVanVernietigen: '2041-12-18',
+      toegekendTot: '2027-12-17',
       stand: 'wacht op controle',
     },
     {
@@ -27,6 +29,7 @@ export const tweeZaken: Vernietigingslijst = {
       grondslag: GRONDSLAG,
       laatsteWijziging: '2027-02-01',
       vroegsteDagVanVernietigen: '2042-02-01',
+      toegekendTot: null,
       stand: 'akkoord',
     },
   ],

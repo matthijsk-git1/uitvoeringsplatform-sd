@@ -114,6 +114,7 @@ export function MetDeInwoner({ melding, verslag }: { melding: string; verslag: V
   return (
     <Kaart titel="Met de inwoner">
       <Tabel
+        variant="overzicht"
         bijschrift="Versies van het verslag"
         bijschriftVerborgen
         kolommen={[{ kop: 'Versie' }, { kop: 'Gedeeld op' }, { kop: 'Stand' }, { kop: 'Reactie van de inwoner' }]}

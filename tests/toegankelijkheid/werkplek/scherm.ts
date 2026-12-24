@@ -47,6 +47,32 @@ export const TESTGEBRUIKERS = {
   jeugdbesluitvormer: { naam: 'Jamila', gemeente: 'Vlietdorp' },
 } as const satisfies Record<Exclude<Gebruiker, 'anoniem'>, Testgebruiker>;
 
+/**
+ * Wacht op de uitkomst van een handeling, en eist dat de gebruiker haar ziet (AUD-056): de focus staat op de melding en niet op
+ * `body`, en de melding staat helemaal in het venster (1280 × 720). Axe ziet dit niet.
+ */
+export async function uitkomstInBeeld(pagina: Page, tekst: string | RegExp): Promise<void> {
+  const melding = pagina.getByRole('status').filter({ hasText: tekst });
+  await melding.waitFor();
+  const gezien = async () => {
+    const vak = await melding.boundingBox();
+    const hoogte = pagina.viewportSize()?.height ?? 0;
+    return {
+      focus: (await pagina.locator(':focus').filter({ has: melding }).count()) === 1,
+      inBeeld: vak !== null && vak.y >= 0 && vak.y + vak.height <= hoogte,
+    };
+  };
+  // De focus komt een render na de melding.
+  const tot = Date.now() + 2000;
+  let stand = await gezien();
+  while (!(stand.focus && stand.inBeeld) && Date.now() < tot) {
+    await pagina.waitForTimeout(50);
+    stand = await gezien();
+  }
+  if (!stand.focus) throw new Error(`De focus staat niet op de melding ${String(tekst)}`);
+  if (!stand.inBeeld) throw new Error(`De melding ${String(tekst)} valt buiten beeld`);
+}
+
 export interface Toestand {
   /** Zoals hij in de uitvoer staat. */
   naam: string;

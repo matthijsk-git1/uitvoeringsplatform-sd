@@ -20,6 +20,12 @@ import { alleSchermen, type Gebruiker, TESTGEBRUIKERS } from './werkplek/scherm.
 // op de volgorde van hun nummer, en per scherm de toestanden op volgorde.
 
 const NORMEN = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
+// Medewerkers werken op een groot scherm, maar 400% vergroten maakt van 1280 pixels een venster van 320 (WCAG 1.4.10, AUD-058).
+// De laptop als laatste: op dat formaat gaat de volgende toestand verder.
+const FORMATEN = [
+  { naam: 'smal', breedte: 320, hoogte: 800 },
+  { naam: 'laptop', breedte: 1280, hoogte: 800 },
+];
 
 let overtredingen = 0;
 
@@ -83,16 +89,23 @@ async function vergelijkDoelbalk(
 }
 
 async function controleer(pagina: Page, naam: string): Promise<void> {
-  const { violations } = await new AxeBuilder({ page: pagina }).withTags(NORMEN).analyze();
-  if (violations.length === 0) {
-    console.log(`ok: ${naam}`);
-    return;
-  }
-  overtredingen += violations.length;
-  console.log(`FOUT: ${naam}: ${violations.length} overtreding(en)`);
-  for (const v of violations) {
-    console.log(`  - ${v.id} (${v.impact ?? 'onbekend'}): ${v.help}`);
-    for (const n of v.nodes) console.log(`      ${n.target.join(' ')}`);
+  for (const formaat of FORMATEN) {
+    await pagina.setViewportSize({ width: formaat.breedte, height: formaat.hoogte });
+    const { violations } = await new AxeBuilder({ page: pagina }).withTags(NORMEN).analyze();
+    // Als tekst: de tests hebben geen DOM-typen; de browser voert het uit.
+    const teBreed = (await pagina.evaluate('document.documentElement.scrollWidth > window.innerWidth')) === true;
+    if (violations.length === 0 && !teBreed) {
+      console.log(`ok: ${naam} (${formaat.naam})`);
+      continue;
+    }
+    overtredingen += violations.length + (teBreed ? 1 : 0);
+    console.log(
+      `FOUT: ${naam} (${formaat.naam}): ${violations.length} overtreding(en)${teBreed ? ', breder dan het scherm' : ''}`,
+    );
+    for (const v of violations) {
+      console.log(`  - ${v.id} (${v.impact ?? 'onbekend'}): ${v.help}`);
+      for (const n of v.nodes) console.log(`      ${n.target.join(' ')}`);
+    }
   }
 }
 

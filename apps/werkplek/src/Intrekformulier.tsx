@@ -86,9 +86,10 @@ export function Intrekformulier({
     zetVraag(false);
     if (geweigerd === undefined) return;
     const bijVeld = intrekveldfout(geweigerd.reden, wie);
+    // De vraag om een bevestiging is weg: terug naar het formulier, met de fout erboven of bij het veld.
+    focusNa(DAG);
     if (bijVeld === undefined) return zetFout(geweigerd.tekst);
     zetVelden(bijVeld);
-    if (bijVeld.dag !== undefined) focusNa(DAG);
   }
 
   return (

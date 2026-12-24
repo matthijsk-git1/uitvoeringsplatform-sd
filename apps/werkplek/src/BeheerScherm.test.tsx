@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { App } from './App';
+import { celtekst } from './test/celtekst';
 import { gebruikNepBff, ok, type Route } from './test/nep-bff';
 import { beheerTeams, geenTeams, teamsVanTweeDomeinen } from './voorbeelden/beheer';
 import { beheerMedewerkers } from './voorbeelden/beheer-medewerkers';
@@ -89,14 +90,7 @@ describe('de teams', () => {
 
     const noord = await screen.findByRole('region', { name: 'Team Noord' });
     const rijen = within(within(noord).getByRole('table', { name: 'Leden van Team Noord' })).getAllByRole('row');
-    expect(
-      rijen.slice(1).map((r) =>
-        within(r)
-          .getAllByRole('cell')
-          .slice(0, 3)
-          .map((c) => c.textContent),
-      ),
-    ).toEqual([
+    expect(rijen.slice(1).map((r) => within(r).getAllByRole('cell').slice(0, 3).map(celtekst))).toEqual([
       ['Fatima Synthetisch', FATIMA, 'consulent'],
       ['Tara Synthetisch', TARA, 'teamleider'],
       ['(geen naam)', ZONDER_NAAM, 'consulent'],
@@ -128,6 +122,16 @@ describe('de teams', () => {
     expect(lichaamVan('POST', '/api/beheer/teams')).toEqual({ naam: 'Team Oost', domein: 'wmo' });
     expect(bff.verzoeken.filter((v) => v.methode === 'GET' && v.pad === '/api/beheer/teams').length).toBe(voor + 1);
     await waitFor(() => expect(document.activeElement?.contains(screen.getByRole('status'))).toBe(true));
+  });
+
+  it('AUD-017: het scherm zegt vooraf dat een nieuw team nog geen zaken krijgt', async () => {
+    render(<App />);
+    await formulier('Team aanmaken');
+    const kaart = screen.getByRole('region', { name: 'Team aanmaken' });
+
+    expect(within(kaart).getByText(/Een nieuw team krijgt nog geen zaken/).textContent).toBe(
+      'Een nieuw team krijgt nog geen zaken. Nieuwe meldingen en aanvragen komen altijd bij het vaste team van de Wmo of van Jeugd, en een zaak kan nog niet naar een ander team.',
+    );
   });
 
   it('een team van Jeugd aanmaken: het domein gaat mee (ADR-0042)', async () => {

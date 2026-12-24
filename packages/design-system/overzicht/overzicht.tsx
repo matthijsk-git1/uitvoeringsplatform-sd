@@ -75,8 +75,9 @@ function Overzicht() {
 
         <Bouwsteen naam="Tabel" waarvoor="Rijen met dezelfde kolommen, met een bijschrift als naam.">
           <Tabel
+            variant="overzicht"
             bijschrift="Meldingen"
-            kolommen={[{ kop: 'Melding' }, { kop: 'Status' }, { kop: 'Uiterlijk klaar' }]}
+            kolommen={[{ kop: 'Melding', smal: 'vrij' }, { kop: 'Status', smal: 'accent' }, { kop: 'Uiterlijk klaar' }]}
             rijen={[
               { sleutel: 'M-1', cellen: ['Melding van 20 oktober 2026', 'in behandeling', '1 december 2026'] },
               { sleutel: 'M-2', cellen: ['Melding van 7 november 2026', 'nieuw', '21 december 2026'] },

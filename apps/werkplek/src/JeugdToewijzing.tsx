@@ -32,6 +32,7 @@ const BERICHT: Record<Jeugdtoewijzing['stand'], string> = {
 };
 
 const KNOP = 'toewijzing-opnieuw';
+const FORMULIER = 'toewijzing-opnieuw-formulier';
 
 export function JeugdToewijzing({ zaak, onAfloop }: Handelprops) {
   const [open, zetOpen] = useState(false);
@@ -67,7 +68,14 @@ export function JeugdToewijzing({ zaak, onAfloop }: Handelprops) {
       )}
       <p className="uitvoeringsplatform-uitleg">Of de hulp is begonnen, weet dit systeem niet.</p>
       {toewijzing.magOpnieuwVersturen && !open && (
-        <Button id={KNOP} purpose="secondary" onClick={() => zetOpen(true)}>
+        <Button
+          id={KNOP}
+          purpose="secondary"
+          onClick={() => {
+            zetOpen(true);
+            focusNa(FORMULIER);
+          }}
+        >
           Toewijzing opnieuw versturen
         </Button>
       )}
@@ -101,7 +109,14 @@ function OpnieuwFormulier({ zaak, onAfloop, onAnnuleren }: Handelprops & { onAnn
   }
 
   return (
-    <form ref={formulier} noValidate onSubmit={verstuur} aria-label="Toewijzing opnieuw versturen">
+    <form
+      id={FORMULIER}
+      tabIndex={-1}
+      ref={formulier}
+      noValidate
+      onSubmit={verstuur}
+      aria-label="Toewijzing opnieuw versturen"
+    >
       <Paragraph>
         Het systeem maakt een nieuw bericht met de gegevens van nu uit de BRP. Het toewijzingsnummer blijft hetzelfde.
       </Paragraph>

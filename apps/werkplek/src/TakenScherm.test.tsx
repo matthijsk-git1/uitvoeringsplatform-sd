@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { App } from './App';
+import { celtekst } from './test/celtekst';
 import { gebruikNepBff, ok, type Route } from './test/nep-bff';
 import { teamleider } from './voorbeelden/ik';
 import { geenTaken, takenMetRetourbericht, takenNietVerzonden, takenVanElkeSoort } from './voorbeelden/taken';
@@ -20,16 +21,7 @@ async function rijen(): Promise<string[][]> {
   return within(tabel)
     .getAllByRole('row')
     .slice(1)
-    .map((r) =>
-      within(r)
-        .getAllByRole('cell')
-        .map((c) => {
-          // De zichtbare kopjes op een smal scherm herhalen de kolomnaam.
-          const kopie = c.cloneNode(true) as HTMLElement;
-          kopie.querySelector('[aria-hidden="true"]')?.remove();
-          return kopie.textContent ?? '';
-        }),
-    );
+    .map((r) => within(r).getAllByRole('cell').map(celtekst));
 }
 
 beforeEach(() => {

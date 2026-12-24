@@ -924,6 +924,9 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   - Een team hoort bij één domein, zonder opgave de Wmo, en dat verandert nooit (ADR-0042, migratie 0044). "Nog werk in
     dit team" telt elk domein mee en noemt er geen. De beheerder kiest het domein bij het aanmaken, en een lid krijgt een rol van
     dat domein; een andere rol wordt geweigerd (R-041 van jeugd, migratie 0046).
+  - Een nieuw team krijgt nog geen zaken: elke melding komt bij het standaardteam (migratie 0004) en elke aanvraag voor Jeugd bij
+    het team in de instelling van de gemeente, en een zaak kan niet naar een ander team. Het scherm zegt dat bij het aanmaken
+    [P] (AUD-017). [Q] Een ontvangend team per domein kiezen, en een zaak aan een ander team overdragen.
   - Elke wijziging komt in de geschiedenis en in de audit; de stand van nu bepaalt de toegang (BH5, BH6).
 - Golden cases: nog geen. De specificatie: `tests/specificaties/beheer.feature`, goedgekeurd door Matthijs op 2026-12-07, uitgevoerd sinds 2026-12-08 (via de API, en op drie scenario's na ook via de werkplek). Dat een beheerder geen andere rol
   heeft, regelt ADR-0035 (BH2), niet deze regel.

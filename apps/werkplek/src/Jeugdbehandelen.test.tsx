@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { beforeEach, describe, expect, it } from 'vitest';
 import { App } from './App';
 import type { Jeugddocument } from './bff/jeugddocumenten';
+import { celtekst } from './test/celtekst';
 import { gebruikNepBff, ok, type Route } from './test/nep-bff';
 import { jeugdconsulent } from './voorbeelden/ik';
 import { halveBeoordeling, legeBeoordeling, volledigeBeoordeling } from './voorbeelden/jeugdbeoordeling';
@@ -384,11 +385,7 @@ describe('de documenten (R-042)', () => {
       within(tabel)
         .getAllByRole('row')
         .slice(1)
-        .map((r) =>
-          within(r)
-            .getAllByRole('cell')
-            .map((c) => c.textContent),
-        ),
+        .map((r) => within(r).getAllByRole('cell').map(celtekst)),
     ).toEqual([
       ['1. Informatie van school', '12 februari 2027', 'PDF, 240\u00a0kB', 'ja, sinds 13 februari 2027', ''],
       ['2. Verslag van een hulpverlener', '15 februari 2027', 'PDF, 1,5\u00a0MB', 'nee', 'Vrijgeven'],

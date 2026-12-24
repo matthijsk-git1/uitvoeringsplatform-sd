@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
 import type { OnderwerpInvoer } from './bff/verslag';
+import { celtekst } from './test/celtekst';
 import { gebruikNepBff, ok, type Route } from './test/nep-bff';
 import { conceptVeranderd } from './voorbeelden/concept-veranderd';
 import { nietOvergenomen } from './voorbeelden/niet-overgenomen';
@@ -182,11 +183,7 @@ describe('met de inwoner: de versies en de reactie (R-014, R-015)', () => {
       tabel
         .getAllByRole('row')
         .slice(1)
-        .map((r) =>
-          within(r)
-            .getAllByRole('cell')
-            .map((c) => c.textContent),
-        ),
+        .map((r) => within(r).getAllByRole('cell').map(celtekst)),
     ).toEqual([
       [
         '2',
@@ -209,7 +206,11 @@ describe('met de inwoner: de versies en de reactie (R-014, R-015)', () => {
     await open();
 
     const rij = within(screen.getByRole('table', { name: 'Versies van het verslag' })).getAllByRole('row')[1];
-    expect(within(rij as HTMLElement).getAllByRole('cell')[3]?.textContent).toBe('Nog geen reactie.');
+    expect(
+      within(rij as HTMLElement)
+        .getAllByRole('cell')
+        .map(celtekst)[3],
+    ).toBe('Nog geen reactie.');
   });
 
   it('een concept heeft nog geen blok met de inwoner en geen correcties', async () => {

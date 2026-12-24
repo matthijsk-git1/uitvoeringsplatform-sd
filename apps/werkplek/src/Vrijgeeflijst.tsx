@@ -3,7 +3,7 @@ import '@nl-design-system-candidate/button-css/button.css';
 import { Link } from '@nl-design-system-candidate/link-react/css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 import { Bevestiging } from '@uitvoeringsplatform/design-system/bevestiging';
-import { Tabel } from '@uitvoeringsplatform/design-system/tabel';
+import { type Kolom, Tabel } from '@uitvoeringsplatform/design-system/tabel';
 import { type ReactNode, useState } from 'react';
 import type { Vrijgave } from './bff/documentinhoud';
 import { bezet, type Zaakwoord } from './documentweergave';
@@ -30,7 +30,7 @@ export interface VrijgeeflijstProps<D extends { id: string }> extends Vrijgeefaf
   uitleg: string;
   bijschrift: string;
   /** Zonder de kolom met de knop; de eerste is de link naar het document. */
-  kolommen: readonly { kop: string }[];
+  kolommen: readonly Kolom[];
   /** Hoe het document heet, in de link en op de knop. */
   naam: (document: D) => string;
   adres: (document: D) => string;
@@ -118,9 +118,10 @@ export function Vrijgeeflijst<D extends { id: string }>({
         <>
           <Paragraph>{uitleg}</Paragraph>
           <Tabel
+            variant="overzicht"
             bijschrift={bijschrift}
             bijschriftVerborgen
-            kolommen={[...kolommen, { kop: 'Vrijgeven', verborgen: true }]}
+            kolommen={[...kolommen, { kop: 'Vrijgeven', verborgen: true, smal: 'acties' }]}
             rijen={documenten.map((d) => ({
               sleutel: d.id,
               cellen: [

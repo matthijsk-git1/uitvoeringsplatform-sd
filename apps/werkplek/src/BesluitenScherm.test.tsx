@@ -1,8 +1,10 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { App } from './App';
 import type { Ik } from './bff/ik';
+import { celtekst } from './test/celtekst';
 import { gebruikNepBff, ok } from './test/nep-bff';
+import { uitkomstMetFocus } from './test/uitkomst';
 import {
   bekendgemaaktBinnenTermijn,
   bekendgemaaktZonderEinddatum,
@@ -47,11 +49,7 @@ describe('de lijst Besluiten', () => {
     const rijen = within(tabel)
       .getAllByRole('row')
       .slice(1)
-      .map((r) =>
-        within(r)
-          .getAllByRole('cell')
-          .map((c) => c.textContent),
-      );
+      .map((r) => within(r).getAllByRole('cell').map(celtekst));
     expect(rijen).toEqual([
       ['M-4', 'begeleiding', '27 november 2026', 'wacht op vaststellen'],
       ['M-6', 'hulp bij het huishouden', '1 december 2026', 'wacht op de toets'],
@@ -109,11 +107,12 @@ describe('de lijst Besluiten', () => {
 
     const tabel = await screen.findByRole('table', { name: /^Besluiten/ });
     const laatste = within(tabel).getAllByRole('row').at(-1) as HTMLElement;
-    expect(
-      within(laatste)
-        .getAllByRole('cell')
-        .map((c) => c.textContent),
-    ).toEqual(['M-0', 'begeleiding', 'onbekend', 'wacht op vaststellen']);
+    expect(within(laatste).getAllByRole('cell').map(celtekst)).toEqual([
+      'M-0',
+      'begeleiding',
+      'onbekend',
+      'wacht op vaststellen',
+    ]);
   });
 });
 
@@ -189,7 +188,7 @@ describe('toetsen (R-029)', () => {
     open('/besluiten/A-6', toetser);
     fireEvent.click(await screen.findByRole('button', { name: 'Goedkeuren' }));
 
-    expect((await screen.findByRole('status')).textContent).toContain('De conceptbeschikking is goedgekeurd.');
+    await uitkomstMetFocus('De conceptbeschikking is goedgekeurd.');
     const [verzoek] = verzoekenNaar(GOEDKEUREN);
     expect(verzoek?.body).toEqual({ versie: 2, verslagversie: 1 });
     expect(verzoek?.headers.get('X-Werkplek')).toBe('1');
@@ -201,9 +200,15 @@ describe('toetsen (R-029)', () => {
     bff.routes[ZAAK] = ok(besluitWachtOpToets);
     open('/besluiten/A-6', toetser);
     fireEvent.click(await screen.findByRole('button', { name: 'Terugsturen' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Terugsturen naar de consulent' }));
+    // De knop is weg: de focus gaat naar het veld dat ervoor in de plaats komt.
+    const reden = screen.getByLabelText('Reden van het terugsturen');
+    await waitFor(() => expect(document.activeElement).toBe(reden));
+    const versturen = screen.getByRole('button', { name: 'Terugsturen naar de consulent' });
+    versturen.focus();
+    fireEvent.click(versturen);
 
     expect(await screen.findByText(/^Vul een reden in/)).toBeDefined();
+    await waitFor(() => expect(document.activeElement).toBe(reden));
     expect(verzoekenNaar(TERUGSTUREN)).toHaveLength(0);
   });
 
@@ -217,7 +222,7 @@ describe('toetsen (R-029)', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: 'Terugsturen naar de consulent' }));
 
-    expect((await screen.findByRole('status')).textContent).toContain('is teruggestuurd naar de consulent');
+    await uitkomstMetFocus('is teruggestuurd naar de consulent');
     expect(verzoekenNaar(TERUGSTUREN)[0]?.body).toEqual({
       versie: 2,
       verslagversie: 1,
@@ -226,13 +231,48 @@ describe('toetsen (R-029)', () => {
     expect(screen.queryByRole('button', { name: 'Goedkeuren' })).toBeNull();
   });
 
-  it('annuleren bij terugsturen: de knoppen komen terug', async () => {
+  it('de getypte reden: een waarschuwing bij vertrek tot annuleren of versturen, ook na een fout (AUD-021)', async () => {
+    bff.routes[ZAAK] = ok(besluitWachtOpToets);
+    bff.routes[TERUGSTUREN] = () => ({ status: 503 });
+    open('/besluiten/A-6', toetser);
+    const waarschuwt = () => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
+    const typ = (tekst: string) =>
+      fireEvent.change(screen.getByLabelText('Reden van het terugsturen'), { target: { value: tekst } });
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Terugsturen' }));
+    expect(waarschuwt()).toBe(false);
+    typ('Synthetisch: de omvang is niet gemotiveerd.');
+    expect(waarschuwt()).toBe(true);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Terugsturen naar de consulent' }));
+    await screen.findByRole('alert');
+    expect((screen.getByLabelText('Reden van het terugsturen') as HTMLTextAreaElement).value).toBe(
+      'Synthetisch: de omvang is niet gemotiveerd.',
+    );
+    expect(waarschuwt()).toBe(true);
+
+    // Annuleren wist de reden bewust, en de fout die erbij hoorde.
+    fireEvent.click(screen.getByRole('button', { name: 'Annuleren' }));
+    expect(waarschuwt()).toBe(false);
+    expect(screen.queryByRole('alert')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Terugsturen' }));
+    expect((screen.getByLabelText('Reden van het terugsturen') as HTMLTextAreaElement).value).toBe('');
+
+    typ('Synthetisch: nog een keer.');
+    bff.routes[TERUGSTUREN] = ok({ ...besluitWachtOpToets, stand: 'teruggestuurd' });
+    fireEvent.click(screen.getByRole('button', { name: 'Terugsturen naar de consulent' }));
+    await uitkomstMetFocus('is teruggestuurd naar de consulent');
+    expect(waarschuwt()).toBe(false);
+  });
+
+  it('annuleren bij terugsturen: de knoppen komen terug, met de focus op Terugsturen', async () => {
     bff.routes[ZAAK] = ok(besluitWachtOpToets);
     open('/besluiten/A-6', toetser);
     fireEvent.click(await screen.findByRole('button', { name: 'Terugsturen' }));
     fireEvent.click(screen.getByRole('button', { name: 'Annuleren' }));
 
     expect(screen.getByRole('button', { name: 'Goedkeuren' })).toBeDefined();
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Terugsturen' })));
   });
 
   it.each([
@@ -267,7 +307,8 @@ describe('vaststellen en bekendmaken (R-030)', () => {
     ).toBeDefined();
     expect(screen.getByText(/Dit kan niet worden teruggedraaid\.$/)).toBeDefined();
     fireEvent.click(screen.getByRole('button', { name: 'Annuleren' }));
-    expect(screen.getByRole('button', { name: 'Vaststellen en bekendmaken' })).toBeDefined();
+    const knop = screen.getByRole('button', { name: 'Vaststellen en bekendmaken' });
+    await waitFor(() => expect(document.activeElement).toBe(knop));
     expect(verzoekenNaar(VASTSTELLEN)).toHaveLength(0);
   });
 
@@ -278,9 +319,7 @@ describe('vaststellen en bekendmaken (R-030)', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Vaststellen en bekendmaken' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Ja, vaststellen en bekendmaken' }));
 
-    expect((await screen.findByRole('status')).textContent).toContain(
-      'De beschikking is vastgesteld en bekendgemaakt.',
-    );
+    await uitkomstMetFocus('De beschikking is vastgesteld en bekendgemaakt.');
     const [verzoek] = verzoekenNaar(VASTSTELLEN);
     expect(verzoek?.body).toEqual({ versie: 2, verslagversie: 1 });
     expect(verzoek?.headers.get('X-Werkplek')).toBe('1');
@@ -315,7 +354,8 @@ describe('vaststellen en bekendmaken (R-030)', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Ja, vaststellen en bekendmaken' }));
 
     expect((await screen.findByRole('alert')).textContent).toContain(tekst);
-    expect(screen.getByRole('button', { name: 'Vaststellen en bekendmaken' })).toBeDefined();
+    const knop = screen.getByRole('button', { name: 'Vaststellen en bekendmaken' });
+    await waitFor(() => expect(document.activeElement).toBe(knop));
   });
 
   it('geweigerd om een nieuw verslag: het scherm haalt niets stil op en probeert het niet opnieuw (GC-192)', async () => {
@@ -341,7 +381,7 @@ describe('vaststellen en bekendmaken (R-030)', () => {
     expect(screen.queryByText(/als bericht in Mijn Wmo/)).toBeNull();
     fireEvent.click(await screen.findByRole('button', { name: 'Ja, vaststellen' }));
 
-    expect((await screen.findByRole('status')).textContent).toBe(
+    expect((await uitkomstMetFocus('is vastgesteld')).textContent).toBe(
       'De beschikking is vastgesteld. De consulent verstuurt haar per post.',
     );
     expect(screen.queryByRole('region', { name: 'Bekendgemaakt' })).toBeNull();

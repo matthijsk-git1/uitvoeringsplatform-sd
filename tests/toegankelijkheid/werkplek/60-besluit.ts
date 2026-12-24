@@ -5,7 +5,7 @@ import {
   wachtOpRetourtaakAlsTestgegeven,
 } from '../../drivers/database/testgegevens-via-de-database.ts';
 import { vandaag } from '../../dsl/raadplegingen.ts';
-import { type Scherm, TESTGEBRUIKERS, url } from './scherm.ts';
+import { type Scherm, TESTGEBRUIKERS, uitkomstInBeeld, url } from './scherm.ts';
 
 // De aanvraag en het besluit (R-025, R-028 tot en met R-030): Besluit voorbereiden (W6) van de consulent en Besluiten
 // (PL6) van de toetser en besluitvormer. Een eigen melding per run, met Kees als cliënt en een verslag dat op
@@ -60,10 +60,7 @@ export const scherm: Scherm = {
         await pagina.getByRole('radio', { name: 'Per post' }).check();
         await pagina.getByLabel('Dag van ontvangst').fill('2026-11-17');
         await pagina.getByRole('button', { name: 'Aanvraag registreren' }).click();
-        await pagina
-          .getByRole('status')
-          .getByText(/De aanvraag is geregistreerd/)
-          .waitFor();
+        await uitkomstInBeeld(pagina, /De aanvraag is geregistreerd/);
         await pagina.getByRole('region', { name: 'Vaste delen van de beschikking' }).waitFor();
         if (!(await laatDeKetenAfkeurenAlsTestgegeven(gemeente, uniekId(MELDING)))) {
           throw new Error('De aanvraag is geregistreerd, maar staat niet in de database');
@@ -75,7 +72,7 @@ export const scherm: Scherm = {
       async zet(pagina) {
         await pagina.getByLabel('Motivering').fill('Synthetisch: uit het onderzoek blijkt dat hulp nodig is.');
         await pagina.getByRole('button', { name: 'Concept opslaan' }).click();
-        await pagina.getByRole('status').getByText('Het concept is opgeslagen.').waitFor();
+        await uitkomstInBeeld(pagina, 'Het concept is opgeslagen.');
         await pagina.getByRole('button', { name: 'Aanbieden voor de toets' }).click();
         await pagina
           .getByRole('alert')
@@ -97,10 +94,7 @@ export const scherm: Scherm = {
           .getByText(/^Concept \(versie 2/)
           .waitFor();
         await pagina.getByRole('button', { name: 'Aanbieden voor de toets' }).click();
-        await pagina
-          .getByRole('status')
-          .getByText(/aangeboden voor de toets/)
-          .waitFor();
+        await uitkomstInBeeld(pagina, /aangeboden voor de toets/);
       },
     },
     {
@@ -150,10 +144,7 @@ export const scherm: Scherm = {
       async zet(pagina) {
         await pagina.getByRole('button', { name: 'Annuleren' }).click();
         await pagina.getByRole('button', { name: 'Goedkeuren' }).click();
-        await pagina
-          .getByRole('status')
-          .getByText(/is goedgekeurd/)
-          .waitFor();
+        await uitkomstInBeeld(pagina, /is goedgekeurd/);
       },
     },
     {
@@ -170,6 +161,7 @@ export const scherm: Scherm = {
       async zet(pagina) {
         await pagina.getByRole('button', { name: /^Ja, vaststellen/ }).click();
         await pagina.getByRole('region', { name: /^(Bekendgemaakt|Vastgesteld)$/ }).waitFor();
+        await uitkomstInBeeld(pagina, /^De beschikking is vastgesteld/);
       },
     },
     {
@@ -205,7 +197,10 @@ export const scherm: Scherm = {
       naam: 'besluit voorbereiden na het bekendmaken: de kaart Toewijzing aan de aanbieder',
       async zet(pagina) {
         const verstuurd = pagina.getByRole('button', { name: 'Ja, de beschikking is verstuurd' });
-        if ((await verstuurd.count()) === 1) await verstuurd.click();
+        if ((await verstuurd.count()) === 1) {
+          await verstuurd.click();
+          await uitkomstInBeeld(pagina, /^Vastgelegd: de beschikking is verstuurd/);
+        }
         await pagina.getByRole('region', { name: 'Toewijzing aan de aanbieder' }).waitFor();
       },
     },

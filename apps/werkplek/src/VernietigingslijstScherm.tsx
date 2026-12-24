@@ -30,14 +30,14 @@ import './verslag.css';
 // alleen-lezen.
 
 const KOLOMMEN = [
-  { kop: 'Zaak' },
+  { kop: 'Zaak', smal: 'vrij' },
   { kop: 'Categorie' },
   { kop: 'Grondslag' },
   { kop: 'Laatste wijziging' },
   { kop: 'Vernietigen vanaf' },
   { kop: 'Controle' },
-  { kop: 'Actie', verborgen: true },
-];
+  { kop: 'Actie', verborgen: true, smal: 'acties' },
+] as const;
 
 const STAND: Record<Lijstregel['stand'], string> = {
   'wacht op controle': 'Wacht op controle',
@@ -175,6 +175,7 @@ export function VernietigingslijstScherm({ peildatum }: { peildatum: string | un
       )}
       {stand.soort === 'gevonden' && stand.lijst.zaken.length > 0 && (
         <Tabel
+          variant="overzicht"
           bijschrift="Vernietigingslijst: de zaken van jouw teams voorbij de bewaartermijn, de vroegste eerst"
           kolommen={KOLOMMEN}
           rijen={stand.lijst.zaken.map((z) => ({

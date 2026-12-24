@@ -548,7 +548,7 @@ export interface GemeenteInstellingTabel {
   enig: Generated<boolean>;
   /** altijd | nooit (R-029) */
   toets: string;
-  /** De functie voor de ondertekening (R-030); null als ze niet is ingesteld. Geen naam van een medewerker. */
+  /** De functie voor de ondertekening bij de Wmo (R-030); null als ze niet is ingesteld. Geen naam van een medewerker. */
   functie: string | null;
   /** De verwijzing naar het mandaatbesluit (R-030); null als ze ontbreekt, en dan weigert vaststellen. */
   mandaatbesluit: string | null;
@@ -560,6 +560,9 @@ export interface GemeenteInstellingTabel {
   voorbereider_mag_vaststellen: Generated<boolean>;
   /** Mag een inwoner melden namens een ander (R-007; migratie 0067)? Standaard niet. */
   melden_namens_ander: Generated<boolean>;
+  /** De functie en het mandaatbesluit voor de ondertekening bij Jeugd (R-043 van jeugd; migratie 0068); null als de gemeente ze niet instelde. */
+  jeugd_functie: ColumnType<string | null, string | null | undefined, string | null>;
+  jeugd_mandaatbesluit: ColumnType<string | null, string | null | undefined, string | null>;
 }
 
 /** De lijst met voorzieningen van de gemeente (R-025, R-028; PL3). Alleen de beheerrol schrijft. */

@@ -151,7 +151,8 @@ Twee vragen in J2: "wijst er bij jou nog iets naar deze persoon?" (voor het vern
   (`berichten/`) en de weergave van een besluittekst in het portaal. Elk domein levert de bron.
 - Use cases naast elkaar gelegd (O6 in het plan): de opzet is gelijk, letterlijk gelijk zijn 9 van 139, 12 van 203 en 30 van 204 regels. [P] Er komt
   dus geen gedeelde besluitvorming en geen tabel `zaak`.
-- [Q] De functie en het mandaatbesluit voor de ondertekening zijn gedeeld met de Wmo (`gemeente_instelling`).
+- De functie en het mandaatbesluit voor de ondertekening waren hier nog gedeeld met de Wmo. Sinds 2026-12-24 heeft Jeugd eigen velden (aanvulling
+  onderaan).
 
 ## Uitgewerkt in J9 (2026-12-22)
 
@@ -168,3 +169,17 @@ Twee vragen in J2: "wijst er bij jou nog iets naar deze persoon?" (voor het vern
 - [Q] "Wie zag mijn gegevens" (R-024) kent alleen Wmo-objecten. [P] Het scherm zei sinds J3 dat jeugdhulp er nog niet volledig in staat; sinds
   2026-12-24 zegt het dat wie een aanvraag voor jeugdhulp bekeek of behandelde, er niet in staat (AUD-035). Jeugd erbij is een eigen besluit (vraag 7 in
   het plan): ook een ouder leest dan mee, en wat die ziet over het kind is een vraag aan de privacy officer.
+
+## Aanvulling 2026-12-24 • Jeugd ondertekent met een eigen functie en mandaatbesluit (AUD-030, migratie 0068)
+
+- Aanleiding: onder een besluit over jeugdhulp stond de functie van de Wmo, omdat beide domeinen dezelfde twee velden lazen. [F] Wie namens het college
+  besluit, doet dat op grond van een mandaat (B-007 art. 10:3), en het besluit noemt namens wie het is genomen (art. 10:10). Of één mandaat voor beide
+  wetten geldt, verschilt per gemeente [A].
+- Besloten door Matthijs op 2026-12-24: elk domein heeft een eigen functie en een eigen mandaatbesluit. `gemeente_instelling` krijgt `jeugd_functie` en
+  `jeugd_mandaatbesluit`; `functie` en `mandaatbesluit` blijven die van de Wmo.
+- Zonder allebei kan Jeugd niet aanbieden en niet vaststellen (`422`, `gemeente niet ingesteld`). De migratie neemt niets over van de Wmo: of dat
+  mandaat ook voor Jeugd geldt, weet alleen de gemeente.
+- Een jeugdbesluit dat al was aangeboden toen de ondertekening nog die van de Wmo was, moet één keer opnieuw worden aangeboden. Dat volgt uit de regel
+  dat een aanbieding geldt voor de ondertekening van toen (R-043; ADR-0037, aanvulling 2026-12-24; AUD-016).
+- [P] Kolommen met `jeugd_` ervoor, en geen aparte tabel per domein. Komt er een derde domein bij, dan is een tabel per domein de volgende stap; die
+  keuze hoort bij dat domein.

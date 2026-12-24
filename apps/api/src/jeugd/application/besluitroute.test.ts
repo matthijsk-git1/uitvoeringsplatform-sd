@@ -503,9 +503,39 @@ describe('vaststellen en bekendmaken', () => {
     },
   );
 
-  it('zonder mandaat: geweigerd zonder de bron te vragen', async () => {
-    opslag.ondertekening = { functie: 'teammanager', mandaatbesluit: null };
+  it('GC-225: zonder functie en mandaatbesluit voor Jeugd kan aanbieden niet; daarna noemt het besluit die van Jeugd', async () => {
+    const vanJeugd = { functie: 'teammanager Jeugd', mandaatbesluit: 'Mandaatbesluit Jeugd 2027 (synthetisch)' };
+    await beoordelen.slaOp(JASMIJN, 'JA-1', 0, BEOORDELING);
+    await woonplaats.legVast(JASMIJN, 'JA-1', { uitkomst: 'in deze gemeente', grond: 'woonadres' });
+    await voorbereiden.slaOp(JASMIJN, 'JA-1', 0, CONCEPT);
+
+    // 1. Een van de twee is niet genoeg.
+    for (const ondertekening of [
+      { functie: null, mandaatbesluit: null },
+      { ...vanJeugd, functie: null },
+      { ...vanJeugd, mandaatbesluit: null },
+    ]) {
+      opslag.ondertekening = ondertekening;
+      opslag.audit = [];
+      expect(await weigering(voorbereiden.biedAan(JASMIJN, 'JA-1', 1))).toBe('gemeente niet ingesteld');
+      expect(audit()).toEqual([['u-jasmijn', 'aanbieden geweigerd', 'jeugdbesluit', 'JA-1', 'jeugdhulp beoordelen']]);
+    }
+    expect(opslag.aanbiedingen).toEqual([]);
+    expect(await voorbereiden.inzien(JASMIJN, 'JA-1')).toMatchObject({ stand: 'concept', versie: 1 });
+
+    // 2.
+    opslag.ondertekening = vanJeugd;
+    expect(await voorbereiden.biedAan(JASMIJN, 'JA-1', 1)).toMatchObject({ stand: 'wacht op vaststellen' });
+    await stelVast();
+    const besluit = JSON.stringify(opslag.besluiten);
+    expect(besluit).toContain('teammanager Jeugd');
+    expect(besluit).toContain('Mandaatbesluit Jeugd 2027 (synthetisch)');
+  });
+
+  it('aangeboden vóór migratie 0066 en zonder mandaat voor Jeugd: geweigerd zonder de bron te vragen', async () => {
     await aangeboden('JA-1');
+    opslag.aanbiedingen = opslag.aanbiedingen.map((a) => ({ ...a, ondertekening: null }));
+    opslag.ondertekening = { functie: 'teammanager Jeugd', mandaatbesluit: null };
     expect(await weigering(stelVast())).toBe('gemeente niet ingesteld');
     expect(gevraagd).toBe(0);
   });

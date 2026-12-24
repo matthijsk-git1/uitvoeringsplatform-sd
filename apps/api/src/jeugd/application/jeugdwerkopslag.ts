@@ -240,7 +240,7 @@ export interface Jeugdwerkopslag extends Aanbiedertoewijzingsopslag, Jeugddossie
   voegWoonplaatsToe(rij: Woonplaatsrij & { readonly aanvraag: string; readonly actor: string }): Promise<void>;
   /** De aanbieders met een product bij deze voorziening. */
   aanbiedersVoor(voorziening: string): Promise<readonly { readonly id: string; readonly naam: string }[]>;
-  /** Namens wie de gemeente besluit (B-007 art. 10:3 en 10:10); null wat niet is ingesteld. */
+  /** Namens wie de gemeente over jeugdhulp besluit, los van de Wmo (B-007 art. 10:3 en 10:10; AUD-030); null wat niet is ingesteld. */
   ondertekening(): Promise<Ondertekening>;
   besluitstukken(aanvraag: string): Promise<Besluitstukken>;
   /** Hoogstens één per aanvraag, en alleen zolang er geen besluit is vastgesteld. */

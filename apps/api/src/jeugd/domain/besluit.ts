@@ -197,11 +197,15 @@ export const BESLUITSTANDEN = [
 ] as const;
 export type Besluitstand = (typeof BESLUITSTANDEN)[number];
 
-/** Namens wie de gemeente besluit (B-007 art. 10:3 en 10:10); null wat niet is ingesteld. */
+/** Namens wie de gemeente over jeugdhulp besluit (B-007 art. 10:3 en 10:10); null wat niet is ingesteld. */
 export interface Ondertekening {
   readonly functie: string | null;
   readonly mandaatbesluit: string | null;
 }
+
+/** Zonder allebei biedt niemand iets aan en stelt niemand iets vast (R-043). */
+export const isIngesteld = ({ functie, mandaatbesluit }: Ondertekening): boolean =>
+  functie !== null && mandaatbesluit !== null;
 
 /**
  * Wat is aangeboden, wordt vastgesteld (R-043): een aanbieding geldt voor de ondertekening van toen. Null is een aanbieding van vóór
@@ -246,7 +250,7 @@ export const redenVoorBevoegdheid = (uitkomst: Gezagsuitkomst): RedenBevoegdheid
 export function redenNietVaststellen(feiten: {
   /** Sloeg deze medewerker een versie van het concept op, of bood hij er een aan (V-J13)? */
   readonly eigenZaak: boolean;
-  /** Heeft de gemeente een functie en een mandaatbesluit ingesteld (B-007 art. 10:3 en 10:10)? */
+  /** Heeft de gemeente voor Jeugd een functie en een mandaatbesluit ingesteld (B-007 art. 10:3 en 10:10)? */
   readonly ondertekend: boolean;
   /** De bevoegdheid van de aanvrager, op dit moment (R-039). */
   readonly bevoegdheid: Gezagsuitkomst;

@@ -1034,6 +1034,10 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Besluit voorbereiden (jeugd), Aanbieden geweigerd: het kind heeft zijn woonplaats in een andere gemeente](werkplek/jeugd-besluit--niet-aangeboden.png)
 
+#### De gemeente stelde voor Jeugd geen functie en mandaatbesluit in: aanbieden kan niet (R-043)
+
+![Besluit voorbereiden (jeugd), De gemeente stelde voor Jeugd geen functie en mandaatbesluit in: aanbieden kan niet (R-043)](werkplek/jeugd-besluit--zonder-ondertekening.png)
+
 #### Een ingangsdatum ver na de aanvraag: het scherm noemt dat, en opslaan kan gewoon
 
 ![Besluit voorbereiden (jeugd), Een ingangsdatum ver na de aanvraag: het scherm noemt dat, en opslaan kan gewoon](werkplek/jeugd-besluit--datum-valt-op.png)

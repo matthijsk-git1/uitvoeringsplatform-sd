@@ -509,9 +509,21 @@ describe('van besluit tot antwoord van de aanbieder op een echte database', () =
       omvang: { volume: 2, eenheid: 'uur', frequentie: 'per week' },
     });
     await voorbereiden.biedAan(JASMIJN, aanvraag, 1);
-    const { functie } = await beheer.selectFrom('gemeente_instelling').select('functie').executeTakeFirstOrThrow();
+    const eerst = await beheer
+      .selectFrom('gemeente_instelling')
+      .select(['functie', 'mandaatbesluit', 'jeugd_functie', 'jeugd_mandaatbesluit'])
+      .executeTakeFirstOrThrow();
     try {
-      await beheer.updateTable('gemeente_instelling').set({ functie: 'afdelingshoofd (synthetisch)' }).execute();
+      // Een andere ondertekening voor de Wmo raakt Jeugd niet (AUD-030).
+      await beheer
+        .updateTable('gemeente_instelling')
+        .set({ functie: 'proeffunctie Wmo', mandaatbesluit: 'proefmandaat Wmo' })
+        .execute();
+      expect(await voorbereiden.inzien(JASMIJN, aanvraag)).toMatchObject({
+        stand: 'wacht op vaststellen',
+        inrichtingVeranderd: false,
+      });
+      await beheer.updateTable('gemeente_instelling').set({ jeugd_functie: 'afdelingshoofd (synthetisch)' }).execute();
       await expect(besluiten.stelVast(JAMILA, aanvraag, { versie: 1, beoordelingsversie: 1 })).rejects.toMatchObject({
         reden: 'inrichting veranderd',
       });
@@ -523,11 +535,14 @@ describe('van besluit tot antwoord van de aanbieder op een echte database', () =
       });
       await besluiten.stelVast(JAMILA, aanvraag, { versie: 2, beoordelingsversie: 1 });
     } finally {
-      await beheer.updateTable('gemeente_instelling').set({ functie }).execute();
+      await beheer.updateTable('gemeente_instelling').set(eerst).execute();
     }
     const { rows } = await sql<{ inhoud: unknown }>`
       select inhoud from jeugdbesluit where aanvraag = ${aanvraag}`.execute(beheer);
-    expect(JSON.stringify(rows)).toContain('afdelingshoofd (synthetisch)');
+    const besluit = JSON.stringify(rows);
+    expect(besluit).toContain('afdelingshoofd (synthetisch)');
+    expect(besluit).toContain(eerst.jeugd_mandaatbesluit);
+    expect(besluit).not.toMatch(/proeffunctie Wmo|proefmandaat Wmo/);
     expect((await zaken.inzien(JASMIJN, aanvraag)).taken).toEqual([]);
   });
 

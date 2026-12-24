@@ -51,7 +51,7 @@ export const veldfoutBij = (reden: string): Veldfout | undefined => uit(VELDFOUT
 const NIET_VASTSTELLEN: Readonly<Record<string, string>> = {
   'eigen zaak': 'Je hebt dit besluit zelf voorbereid. Een ander stelt het vast.',
   'gemeente niet ingesteld':
-    'Voor deze gemeente is nog niet ingesteld wie namens het college besluit, of met welk mandaatbesluit.',
+    'Voor Jeugd is in deze gemeente nog niet ingesteld wie namens het college besluit, of met welk mandaatbesluit.',
   'aanvrager niet bevoegd':
     'De ouder die aanvroeg heeft volgens de gezagsbron nu geen gezag over het kind, het gezag is in onderzoek, of de ouder is geblokkeerd.',
   'gezagsbron niet bereikbaar':

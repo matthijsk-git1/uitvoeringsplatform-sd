@@ -613,12 +613,15 @@ function alsBase64(bytes: Uint8Array): string {
   return btoa(tekens);
 }
 
-/** Een persoonlijk plan indienen (R-020); geeft het tijdstip van ontvangst. 422 of 413 bij een verkeerd bestand. */
-export async function dienPlanIn(id: string, bestand: Blob): Promise<string> {
+/**
+ * Een persoonlijk plan indienen (R-020); geeft het tijdstip van ontvangst. 422 of 413 bij een verkeerd bestand. `inzending` is bij
+ * elke poging dezelfde (ADR-0046); 409 als er met die sleutel al een ander bestand is ontvangen.
+ */
+export async function dienPlanIn(id: string, bestand: Blob, inzending: string): Promise<string> {
   const antwoord = await fetch(`/api/portaal/meldingen/${encodeURIComponent(id)}/persoonlijk-plan`, {
     method: 'POST',
     headers: { ...CSRF, 'content-type': 'application/json' },
-    body: JSON.stringify({ inhoud: alsBase64(new Uint8Array(await bestand.arrayBuffer())) }),
+    body: JSON.stringify({ inhoud: alsBase64(new Uint8Array(await bestand.arrayBuffer())), inzending }),
   });
   return (await json(antwoord, planOntvangenSchema)).ontvangenOp;
 }

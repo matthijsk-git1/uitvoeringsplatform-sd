@@ -692,7 +692,7 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   - Hetzelfde document nog een keer toevoegen, bijvoorbeeld na een 504, geeft geen tweede document (projectbesluit RG13; ADR-0046 [P],
     akkoord 2026-12-24). De werkplek stuurt bij elke poging dezelfde sleutel mee. Zijn bestand, soort, herkomst en onderwerp gelijk,
     dan is het antwoord het bestaande document, met een auditregel `toevoegen herhaald`. Anders `409` met `al ontvangen` en
-    `toevoegen geweigerd`. Het persoonlijk plan (R-020) heeft deze sleutel nog niet.
+    `toevoegen geweigerd`. Het persoonlijk plan (R-020) werkt net zo.
   - Een nieuw document is niet zichtbaar voor de inwoner. De consulent geeft het één keer vrij, met een
     auditregel `vrijgeven`; daarna `409`. Intrekken bestaat nog niet.
   - Auditregels: `toevoegen` op het document; de lijst een regel `raadplegen` per document; ophalen
@@ -768,6 +768,10 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
     na het verslag (GC-037). De meldingsdatum, de plangelegenheid en de onderzoekstermijn veranderen niet.
   - "Mijn zaak" toont het einde van de wettelijke plangelegenheid en wanneer de eigen plannen binnenkwamen;
     het plan valt buiten het vrijgeven van R-018. De consulent ziet het in de lijst van documenten.
+  - Hetzelfde plan nog een keer versturen, bijvoorbeeld na een 504, geeft geen tweede plan (projectbesluit RG13; ADR-0046 [P], akkoord
+    2026-12-24). Het portaal stuurt bij elke poging dezelfde sleutel mee. Is het bestand gelijk, dan is het antwoord dat van de eerste
+    keer, met een auditregel `toevoegen herhaald`. Een ander bestand met die sleutel: `409` met `al ontvangen` en `toevoegen
+    geweigerd`; het portaal zegt dat het vorige plan is ontvangen en verstuurt dit bij een volgende klik (GC-217).
   - Weigeren: niet de cliënt `404`; een ander type of te groot `422`; met een auditregel `toevoegen
     geweigerd`.
 - Open vragen:
@@ -776,7 +780,7 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   - [Q] Wanneer start het onderzoek (`twijfels-briefing-b.md` punt 4); met R-VB3 is dat voor het product
     minder dringend.
   - [Q] De herkomst bij een onderwerp in het verslag laten verwijzen naar het plan (punt 9 van briefing D).
-- Golden cases: GC-037; GC-119
+- Golden cases: GC-037; GC-119; GC-217
 - Code: `apps/api/src/wmo-melding/application/persoonlijk-plan.ts`; de route
   `POST /portaal/meldingen/:id/persoonlijk-plan` in `portaal.controller.ts`; het scherm in
   `apps/portaal/src/ZaakScherm.tsx`

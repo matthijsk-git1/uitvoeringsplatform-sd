@@ -1,7 +1,9 @@
+import { createHash } from 'node:crypto';
 import type { AuditRegel } from '../../audit/audittrail.js';
 import type { Doel } from '../../autorisatie/domain/doel.js';
 import type { Inhoudsopslag } from '../../documentinhoud/application/inhoudsopslag.js';
 import { type Mediatype, toetsInhoud } from '../../documentinhoud/domain/inhoud.js';
+import { InzendingAlOntvangen } from '../../inzending/inzending.js';
 import type { ActorVanInwoner } from '../../personen/application/actor-van-inwoner.js';
 import { alsCliënt } from './correctie-vragen.js';
 import type { Documentopslag, Documenttransacties } from './documentopslag.js';
@@ -24,6 +26,9 @@ import { MeldingNietGevonden } from './melding-inzien.js';
 // Weigeren: niet de cliënt `404`; geen PDF, JPEG of PNG, of groter dan 5 MB `422`; met een auditregel. Nooit
 // om de datum (R-VB3). Is de persoon na de eerste toets geen cliënt meer, dan `404`; het object blijft los
 // in de bucket, dat accepteert ADR-0030.
+// Hetzelfde plan nog een keer (RG13, ADR-0046), bijvoorbeeld na een 504: dezelfde sleutel en hetzelfde bestand geven het antwoord van
+// de eerste keer, met een auditregel `toevoegen herhaald`; een ander bestand `409`. Zoals bij een document van de consulent: al vóór de
+// objectopslag, en onder de lock nog een keer.
 
 const DOEL: Doel = 'persoonlijk plan indienen';
 
@@ -59,7 +64,13 @@ export class PersoonlijkPlanIndienen {
     private readonly nieuwId: () => string,
   ) {}
 
-  async indienen(inwoner: Inwoner, melding: string, inhoud: Uint8Array): Promise<PlanOntvangen> {
+  async indienen(
+    inwoner: Inwoner,
+    melding: string,
+    inhoud: Uint8Array,
+    /** De sleutel van de inzending (ADR-0046); zonder sleutel is elk plan een nieuw plan. */
+    inzending?: string,
+  ): Promise<PlanOntvangen> {
     const tijdstip = this.nu();
     const { gemeente } = inwoner;
     const { persoon, wie } = await alsCliënt(this.portaal, inwoner, melding, DOEL);
@@ -71,18 +82,39 @@ export class PersoonlijkPlanIndienen {
         return { weigering };
       };
 
+    /** Wat er al is met deze sleutel: hetzelfde plan, een weigering, of niets. */
+    const eerder = async (opslag: Documentopslag, indiener: string): Promise<Uitkomst<PlanOntvangen> | undefined> => {
+      const document = inzending === undefined ? undefined : await opslag.documentBijInzending(inzending);
+      if (document === undefined) return undefined;
+      const weigering = new InzendingAlOntvangen();
+      // De audit koppelt het document van een ander, of bij een andere melding, niet aan dit verzoek.
+      if (document.melding !== melding || document.toegevoegdDoor !== indiener) return weiger(opslag)(weigering);
+      const zelfde =
+        document.soort === 'persoonlijk plan' && document.sha256 === createHash('sha256').update(inhoud).digest('hex');
+      const handeling = zelfde ? 'toevoegen herhaald' : 'toevoegen geweigerd';
+      await opslag.schrijfAudit(regel(wie, handeling, 'document', document.id));
+      return zelfde
+        ? { gelukt: { melding, document: document.id, ontvangenOp: document.toegevoegdOp } }
+        : { weigering };
+    };
+
     // 1. De toegang en de inhoud, zonder lock.
     const getoetst = uit(
       await this.transacties.binnen(
         gemeente,
-        async (opslag): Promise<Uitkomst<{ persoon: string; mediatype: Mediatype }>> => {
+        async (
+          opslag,
+        ): Promise<Uitkomst<{ persoon: string; mediatype: Mediatype } | { readonly eerder: PlanOntvangen }>> => {
           if (persoon === undefined) return weiger(opslag)(new MeldingNietGevonden());
           const toets = toetsInhoud(inhoud);
           if (!toets.geldig) return weiger(opslag)(new OngeldigeInvoer(toets.fout));
+          const al = await eerder(opslag, persoon);
+          if (al !== undefined) return 'gelukt' in al ? { gelukt: { eerder: al.gelukt } } : al;
           return { gelukt: { persoon, mediatype: toets.mediatype } };
         },
       ),
     );
+    if ('eerder' in getoetst) return getoetst.eerder;
 
     // 2. De inhoud naar de objectopslag, buiten de transactie en dus buiten de lock (ADR-0033).
     const bewaard = await this.inhoudsopslag.bewaar(gemeente, inhoud, getoetst.mediatype);
@@ -102,6 +134,8 @@ export class PersoonlijkPlanIndienen {
             if (!(await opslag.rollenBij(melding, getoetst.persoon)).includes('cliënt')) {
               return weiger(opslag)(new MeldingNietGevonden());
             }
+            const al = await eerder(opslag, getoetst.persoon);
+            if (al !== undefined) return al;
             const id = this.nieuwId();
             await opslag.voegDocumentToe({
               id,
@@ -117,6 +151,7 @@ export class PersoonlijkPlanIndienen {
               objectversie: bewaard.versie,
               toegevoegdDoor: getoetst.persoon,
               toegevoegdOp: tijdstip,
+              inzending,
             });
             await opslag.schrijfAudit(regel(wie, 'toevoegen', 'document', id));
             return { gelukt: { melding, document: id, ontvangenOp: tijdstip } };

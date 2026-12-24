@@ -699,7 +699,7 @@ describe('een beschikking per post versturen (R-030)', () => {
     expect(brief.textContent).toMatch(/binnen zes weken na de dag waarop dit besluit is bekendgemaakt/);
     expect(brief.textContent).not.toMatch(/Bezwaar kan tot en met/);
     expect(screen.getByText(/^In de brief staat geen adres/)).toBeDefined();
-    expect(document.activeElement).toBe(brief);
+    await waitFor(() => expect(document.activeElement).toBe(brief));
     expect(verzoekenNaar(BRIEF)[0]?.headers.get('X-Werkplek')).toBe('1');
     await klik('Brief afdrukken');
     expect(afdrukken).toHaveBeenCalledOnce();
@@ -749,7 +749,7 @@ describe('een beschikking per post versturen (R-030)', () => {
     await klik(VASTLEGGEN);
 
     expect(await screen.findByText('Vul de dag in waarop de brief op de post ging.')).toBeDefined();
-    expect(document.activeElement).toBe(screen.getByLabelText(DAG));
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText(DAG)));
     expect(verzoekenNaar(VERZENDING)).toHaveLength(0);
   });
 
@@ -844,7 +844,7 @@ describe('een aanvraag intrekken (R-048)', () => {
 
     expect(verzoekenNaar(INTREKKING)).toHaveLength(0);
     expect((screen.getByLabelText(DAG) as HTMLInputElement).value).toBe('2026-11-20');
-    expect(document.activeElement).toBe(screen.getByLabelText(DAG));
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText(DAG)));
   });
 
   it('zonder dag en manier: een fout bij elk veld, de focus op de dag, en niets naar de API', async () => {
@@ -853,7 +853,7 @@ describe('een aanvraag intrekken (R-048)', () => {
 
     expect(await screen.findByText('Vul de dag in waarop de inwoner dit liet weten.')).toBeDefined();
     expect(screen.getByText('Kies hoe de inwoner dit liet weten.')).toBeDefined();
-    expect(document.activeElement).toBe(screen.getByLabelText(DAG));
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText(DAG)));
     expect(screen.queryByRole('button', { name: JA })).toBeNull();
   });
 
@@ -926,7 +926,7 @@ describe('een aanvraag intrekken (R-048)', () => {
     expect(brief.textContent).toContain(intrekkingsbrief.gevolg);
     expect(brief.textContent).toContain(intrekkingsbrief.daarna);
     expect(screen.getByText(/^In de brief staat geen adres/)).toBeDefined();
-    expect(document.activeElement).toBe(brief);
+    await waitFor(() => expect(document.activeElement).toBe(brief));
   });
 
   it('opslaan nadat de aanvraag elders is ingetrokken (409): dat staat er', async () => {

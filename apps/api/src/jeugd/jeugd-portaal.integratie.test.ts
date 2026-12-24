@@ -1,4 +1,5 @@
 import 'reflect-metadata';
+import { randomUUID } from 'node:crypto';
 import type { INestApplication, LoggerService } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import type { Kysely } from 'kysely';
@@ -84,6 +85,32 @@ describe('jeugdhulp aanvragen in het portaal', () => {
       expect(await vraag('/aanvragen', wie, aanvraag(sleutel))).toEqual(bestaatNiet);
     }
     expect((await vraag(`/aanvragen/${id}`, 'fatima')).status).toBe(403);
+  });
+
+  it('dezelfde inzending vijf keer tegelijk en daarna nog eens: één aanvraag, met de herhalingen in de audit (GC-206, ADR-0046)', async () => {
+    const [kind] = (await vraag('/kinderen', 'karolien')).body as { sleutel: string }[];
+    const inzending = randomUUID();
+    const body = { ...aanvraag(kind?.sleutel ?? ''), instemmingPortaal: true, inzending };
+    const antwoorden = await Promise.all(Array.from({ length: 5 }, () => vraag('/aanvragen', 'karolien', body)));
+    antwoorden.push(await vraag('/aanvragen', 'karolien', body));
+
+    for (const antwoord of antwoorden) expect(antwoord).toEqual({ status: 201, body: antwoorden[0]?.body });
+    const { id } = antwoorden[0]?.body as { id: string };
+    expect(await beheer.selectFrom('jeugdaanvraag').select('id').where('inzending', '=', inzending).execute()).toEqual([
+      { id },
+    ]);
+    expect(await beheer.selectFrom('jeugdbericht').select('id').where('aanvraag', '=', id).execute()).toHaveLength(1);
+    const regels = await beheer.selectFrom('audit').select('handeling').where('object_id', '=', id).execute();
+    expect(regels.map((r) => r.handeling).sort()).toEqual([
+      'aanvragen',
+      ...Array<string>(5).fill('aanvragen herhaald'),
+    ]);
+
+    expect(await vraag('/aanvragen', 'karolien', { ...body, hulpvraag: 'Synthetisch: iets anders' })).toMatchObject({
+      status: 409,
+      body: { reden: 'al ontvangen' },
+    });
+    expect((await vraag('/aanvragen', 'karolien', { ...body, inzending: 'geen-uuid' })).status).toBe(400);
   });
 
   it('zwijgt de gezagsbron, dan ziet ook Karolien niets', async () => {

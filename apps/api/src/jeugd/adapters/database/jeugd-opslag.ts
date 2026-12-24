@@ -5,6 +5,8 @@ import type { Schema } from '../../../database/schema.js';
 import { MEDIATYPEN } from '../../../documentinhoud/domain/inhoud.js';
 import type { GemeenteId } from '../../../gemeente/gemeente.js';
 import type { GemeenteDatabases } from '../../../gemeente/gemeente-databases.js';
+import { isDubbeleInzending } from '../../../inzending/dubbele-inzending.js';
+import { InzendingBestaatAl } from '../../../inzending/inzending.js';
 import { kalenderdatum } from '../../../kalender/domain/kalenderdatum.js';
 import { isDubbelBsn, personenopslagIn } from '../../../personen/adapters/database/personen-opslag.js';
 import { BsnBestaatAl } from '../../../personen/application/personenopslag.js';
@@ -204,8 +206,16 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdopslag {
           voorziening: a.voorziening,
           hulpvraag: a.hulpvraag,
           instemming_portaal_op: a.instemmingPortaalOp,
+          inzending: a.inzending ?? null,
         })
         .execute();
+    },
+    aanvraagBijInzending: async (inzending) => {
+      const rij = await aanvragenVanJeugd(trx)
+        .select('a.instemming_portaal_op as bij_het_aanvragen')
+        .where('a.inzending', '=', inzending)
+        .executeTakeFirst();
+      return rij && { ...aanvraagUit(rij), instemmingPortaal: rij.bij_het_aanvragen !== null };
     },
     voegBetrokkenheidToe: async (b) => {
       await trx
@@ -277,13 +287,14 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdopslag {
 
 /**
  * Geen databasefout doorgeven: het detail kan de rij noemen, met een BSN of de hulpvraag (JG-I9). Daarom ook geen `cause`.
- * Een lock die te lang wacht wordt `MeldingBezet`, een dubbel BSN `BsnBestaatAl`.
+ * Een lock die te lang wacht wordt `MeldingBezet`, een dubbel BSN `BsnBestaatAl`, een dubbele sleutel `InzendingBestaatAl`.
  */
 export async function zonderDatabasefout<T>(werk: () => Promise<T>): Promise<T> {
   try {
     return await vertaalLockTimeout(werk);
   } catch (fout) {
     if (isDubbelBsn(fout)) throw new BsnBestaatAl();
+    if (isDubbeleInzending(fout, 'jeugdaanvraag')) throw new InzendingBestaatAl();
     if (typeof fout === 'object' && fout !== null && 'code' in fout && 'severity' in fout) {
       const { code, constraint } = fout as { code?: unknown; constraint?: unknown };
       // eslint-disable-next-line preserve-caught-error -- zie hierboven

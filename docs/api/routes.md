@@ -226,6 +226,8 @@ Portaal (rol `inwoner`, BSN uit de claim `bsn` van de gesimuleerde DigiD, ADR-00
   zonder naam, ID, team of tijd; een bericht dat de aanbieder kreeg als `verstrekt` met de naam van de aanbieder,
   R-031; afgeleid uit de audit met de index van migratie 0028; één auditregel per opvraging; R-024, ADR-0036)
 
+Bij `POST /portaal/meldingen` voor zichzelf optioneel `inzending` in `melding` (een UUID, bij elke poging dezelfde; ADR-0046, migratie
+0063): dezelfde inzending nog een keer geeft 201 met het antwoord van de eerste keer, een andere inhoud 409 met `reden` `al ontvangen`.
 Bij `POST /portaal/meldingen` optioneel `instemmingPortaal` (Awb 2:8); "mijn zaak" geeft `aanvragenMogelijk` (R-016).
 Na `POST /portaal/meldingen` verdeelt de systeemactor met de verdeelregel van het team (R-009).
 
@@ -254,7 +256,7 @@ elk verzoek opnieuw uit de gezagsbron):
   nooit een BSN; leeg als er geen zijn of de bron zwijgt)
 - `POST /portaal/jeugd/aanvragen` (`kind` als sleutel, `voorziening`, `hulpvraag`, optioneel `instemmingPortaal`; 201
   met de ontvangstbevestiging en de uiterste beslisdatum, 404 als het niet mag, 422 met `reden` zonder Jeugdteam of
-  bij een onbekende voorziening, 400 bij een extra veld)
+  bij een onbekende voorziening, 400 bij een extra veld; optioneel `inzending` zoals bij een melding, met 409 `al ontvangen`)
 - `GET /portaal/jeugd/aanvragen` en `GET /portaal/jeugd/aanvragen/:id` (alleen de aanvrager, zolang hij nu bevoegd is;
   anders 404, zonder reden, met een auditregel; `kanNogInstemmen` zegt of instemmen nog kan)
 - `POST /portaal/jeugd/aanvragen/:id/instemming` (zonder inhoud: later alsnog instemmen met berichten over deze aanvraag; 204,

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { App } from './App';
 import { gebruikNepBff, type Route } from './test/nep-bff';
@@ -103,5 +103,57 @@ describe('twee keer klikken terwijl het antwoord uitblijft (AUD-026)', () => {
     fireEvent.click(knop(naam));
     expect(await screen.findByText(bevestiging)).toBeTruthy();
     expect(posts()).toHaveLength(2);
+  });
+});
+
+describe('opnieuw versturen na een verloren antwoord (AUD-026; ADR-0046)', () => {
+  beforeEach(() => bff.ingelogd());
+
+  const FORMULIEREN = [
+    ['melding', klaarOmTeMelden, 'Melding versturen', 'POST /api/portaal/meldingen', ok(ingediend, 201)],
+    [
+      'aanvraag',
+      klaarOmJeugdhulpAanTeVragen,
+      'Aanvraag versturen',
+      'POST /api/portaal/jeugd/aanvragen',
+      ok(jeugdhulpAangevraagd, 201),
+    ],
+  ] as const;
+  const inzendingen = () =>
+    posts().map(({ lichaam }) => /"inzending":"([0-9a-f-]{36})"/.exec(lichaam ?? '')?.[1] ?? 'geen');
+
+  it.each(FORMULIEREN)('%s: dezelfde sleutel bij elke poging, een nieuwe bij een nieuw formulier', async (...f) => {
+    const [, klaar, naam, route, gelukt] = f;
+    bff.routes[route] = () => ({ status: 504 });
+    await klaar();
+    fireEvent.click(knop(naam));
+    await screen.findByRole('alert');
+    bff.routes[route] = gelukt;
+    fireEvent.click(knop(naam));
+    await screen.findByRole('heading', { name: /is ontvangen$/ });
+
+    cleanup();
+    await klaar();
+    fireEvent.click(knop(naam));
+    await screen.findByRole('heading', { name: /is ontvangen$/ });
+
+    const [eerste, tweede, nieuw] = inzendingen();
+    expect(eerste).not.toBe('geen');
+    expect(tweede).toBe(eerste);
+    expect(nieuw).not.toBe(eerste);
+    expect(window.location.href).not.toContain(eerste);
+    expect(JSON.stringify([{ ...localStorage }, { ...sessionStorage }])).not.toContain(eerste);
+  });
+
+  it.each(FORMULIEREN)('%s: na een wijziging is de eerste al ontvangen (409), met waar die staat', async (...f) => {
+    const [wat, klaar, naam, route] = f;
+    bff.routes[route] = () => ({ status: 409, lichaam: { reden: 'al ontvangen' } });
+    await klaar();
+    fireEvent.click(knop(naam));
+
+    const melding = await screen.findByRole('alert');
+    expect(melding.textContent).toContain(`Uw ${wat} was al ontvangen`);
+    expect(melding.textContent).toContain('niet verwerkt');
+    expect(within(melding).getByRole('link', { name: 'mijn zaken' }).getAttribute('href')).toBe('/');
   });
 });

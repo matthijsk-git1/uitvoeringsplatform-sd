@@ -58,8 +58,8 @@ wmozaak_sql() { # merkteken
   cat <<SQL
 insert into herkomst (id, soort) values ('$m-H', 'invoer');
 insert into persoon (id, achternaam, gegevens_herkomst) values ('$m-P', 'Proefpersoon', '$m-H'), ('$m-P2', 'Proefpersoon', '$m-H');
-insert into melding (id, meldingsdatum, toegewezen_aan, status, team, hulpvraag)
-  values ('$m-M', '2027-01-11', '$m-U1', 'afgerond', '$m-T', 'Synthetische hulpvraag');
+insert into melding (id, meldingsdatum, toegewezen_aan, status, team, hulpvraag, inzending)
+  values ('$m-M', '2027-01-11', '$m-U1', 'afgerond', '$m-T', 'Synthetische hulpvraag', gen_random_uuid());
 insert into betrokkenheid (melding, persoon, rol, koppelgrond, koppelherkomst) values ('$m-M', '$m-P', 'cliënt', 'zonder BSN', '$m-H');
 insert into toewijzing (melding, consulent, tijdstip, soort, verdeelregel, verdeelregel_versie, actor)
   values ('$m-M', '$m-U1', '2027-01-11T09:00:00Z', 'verdeelregel', '$m-R', 1, 'verdeling');
@@ -72,9 +72,9 @@ insert into instemming_portaal (persoon, tijdstip, herkomst) values ('$m-P', '20
 insert into kennisgevingvoorkeur (id, persoon, adres, wil_kennisgeving, tijdstip)
   values ('$m-VK', '$m-P', 'proef@example.org', true, '2027-01-11T09:00:00Z');
 insert into document (id, melding, soort, herkomst, onderwerp, mediatype, grootte, sha256, objectsleutel, objectversie,
-    toegevoegd_door, toegevoegd_op)
+    toegevoegd_door, toegevoegd_op, inzending)
   values ('$m-D', '$m-M', 'offerte', 'consulent', 'Synthetische offerte', 'application/pdf', 10, repeat('a', 64), '$m-sleutel',
-    'v1', '$m-U1', '2027-01-12T09:00:00Z');
+    'v1', '$m-U1', '2027-01-12T09:00:00Z', gen_random_uuid());
 insert into documentvrijgave (document, vrijgegeven_door, tijdstip) values ('$m-D', '$m-U1', '2027-01-12T10:00:00Z');
 insert into verslag (id, melding) values ('$m-V', '$m-M');
 insert into verslagconcept (verslag, bijgewerkt, bijgewerkt_door) values ('$m-V', '2027-01-20T09:00:00Z', '$m-U1');
@@ -84,8 +84,8 @@ insert into verslagversie (verslag, versie, verstrekt_op, verstrekt_aan, verstre
 insert into versieonderwerp (verslag, versie, letter, inhoud) values ('$m-V', 1, 'a', 'Synthetisch'), ('$m-V', 2, 'a', 'Anders');
 insert into reactie (verslag, versie, persoon, tijdstip, over_verslag, over_oplossing, over_aanvraag)
   values ('$m-V', 2, '$m-P', '2027-01-26T09:00:00Z', 'klopt', 'eens', 'wil aanvragen');
-insert into correctieverzoek (id, verslag, versie, persoon, tekst, ingediend_op)
-  values ('$m-CV', '$m-V', 1, '$m-P', 'Synthetisch', '2027-01-22T09:00:00Z');
+insert into correctieverzoek (id, verslag, versie, persoon, tekst, ingediend_op, inzending)
+  values ('$m-CV', '$m-V', 1, '$m-P', 'Synthetisch', '2027-01-22T09:00:00Z', gen_random_uuid());
 insert into correctieafhandeling (correctieverzoek, verslag, uitkomst, nieuwe_versie, afgehandeld_door, tijdstip)
   values ('$m-CV', '$m-V', 'verwerkt', 2, '$m-U1', '2027-01-25T09:00:00Z');
 insert into taak (id, soort, melding, persoon, kandidaat) values ('$m-TK', 'mogelijke dubbele persoon', '$m-M', '$m-P', '$m-P2');

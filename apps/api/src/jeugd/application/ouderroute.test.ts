@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { MeldingBezet } from '../../bezet/melding-bezet.js';
 import { GeheugenInhoudsopslag } from '../../documentinhoud/application/geheugen-inhoudsopslag.testhulp.js';
 import { parseGemeente } from '../../gemeente/gemeente.js';
+import { InzendingAlOntvangen } from '../../inzending/inzending.js';
 import { GesimuleerdeBrp, SYNTHETISCHE_BRP } from '../../personen/adapters/gesimuleerde-brp.js';
 import { type Gezagsaanwijzing, NagebootsteGezagsbron } from '../../personen/adapters/nagebootste-gezagsbron.js';
 import { TESTINWONERS, TESTKINDEREN } from '../../personen/adapters/testinwoners.js';
@@ -580,6 +581,122 @@ describe('jeugdhulp aanvragen', () => {
       'aanvragen geweigerd',
       'aanvragen geweigerd',
     ]);
+  });
+});
+
+describe('dezelfde aanvraag nog een keer (GC-206; RG13, ADR-0046)', () => {
+  const INZENDING = '3f2c1a90-7c55-4c1e-9a53-0d8f1f6f2b11';
+  const inzendingVan = async (anders: Partial<Parameters<JeugdhulpAanvragen['vraagAan']>[1]> = {}) => ({
+    ...invoer(await sleutelVanKyona()),
+    inzending: INZENDING,
+    ...anders,
+  });
+  const stand = () =>
+    structuredClone({
+      aanvragen: opslag.aanvragen,
+      betrokkenheden: opslag.betrokkenheden,
+      berichten: opslag.berichten,
+      personen: opslag.personen,
+    });
+  async function verzonden() {
+    const eerste = await aanvragen.vraagAan(KAROLIEN, await inzendingVan());
+    const wie = (bsn: string) => opslag.personen.find((p) => p.bsn === bsn)?.id ?? '';
+    return { eerste, ouder: wie(KAROLIEN.bsn), jeugdige: wie(KYONA.bsn), nadien: stand() };
+  }
+  const leegDeSporen = () => {
+    opslag.audit = [];
+    opslag.vaststellingen = [];
+  };
+
+  it('GC-206: hetzelfde antwoord en geen tweede aanvraag of bericht; de toets en de herhaling zijn vastgelegd; anders geweigerd', async () => {
+    const { eerste, ouder, jeugdige, nadien } = await verzonden();
+    expect(eerste.ontvangstbevestiging.beslissing.uitleg).toContain('de aanvraag van 8 februari 2027');
+    const opnieuw = await inzendingVan();
+    const gewijzigd = await inzendingVan({ hulpvraag: 'Synthetisch: iets anders' });
+    leegDeSporen();
+    nu = '2027-02-09T09:00:00.000Z';
+
+    expect(await aanvragen.vraagAan(KAROLIEN, opnieuw)).toEqual(eerste);
+
+    expect(stand()).toEqual(nadien);
+    expect(opslag.vaststellingen).toMatchObject([{ aanvraag: eerste.id, handeling: 'aanvragen', uitkomst: 'bevoegd' }]);
+    expect(regels()).toEqual([
+      {
+        actor: ouder,
+        actortype: 'persoon',
+        handeling: 'aanvragen herhaald',
+        objecttype: 'jeugdaanvraag',
+        objectId: eerste.id,
+        doel: 'jeugdhulp aanvragen',
+        namens: jeugdige,
+      },
+    ]);
+
+    // Wat Karolien verandert, komt er niet in: ze krijgt een weigering, en de aanvraag blijft zoals ze was.
+    leegDeSporen();
+    await expect(aanvragen.vraagAan(KAROLIEN, gewijzigd)).rejects.toMatchObject({ reden: 'al ontvangen' });
+    expect(stand()).toEqual(nadien);
+    expect(regels()).toMatchObject([{ handeling: 'aanvragen geweigerd', objectId: eerste.id }]);
+  });
+
+  it.each([
+    ['een andere hulpvraag', { hulpvraag: 'Synthetisch: iets anders' }],
+    ['een andere keuze voor berichten', { instemmingPortaal: false }],
+  ])('%s: geweigerd, niets gewijzigd, en een auditregel op de bestaande aanvraag', async (_naam, anders) => {
+    const { eerste, ouder, jeugdige, nadien } = await verzonden();
+    const gewijzigd = await inzendingVan(anders);
+    leegDeSporen();
+
+    await expect(aanvragen.vraagAan(KAROLIEN, gewijzigd)).rejects.toBeInstanceOf(InzendingAlOntvangen);
+
+    expect(stand()).toEqual(nadien);
+    expect(regels()).toMatchObject([
+      { actor: ouder, handeling: 'aanvragen geweigerd', objectId: eerste.id, namens: jeugdige },
+    ]);
+  });
+
+  it('later alsnog instemmen verandert niet wat er is ingezonden', async () => {
+    const eerste = await aanvragen.vraagAan(KAROLIEN, await inzendingVan({ instemmingPortaal: false }));
+    await instemmen.stemIn(KAROLIEN, eerste.id);
+    expect(await aanvragen.vraagAan(KAROLIEN, await inzendingVan({ instemmingPortaal: false }))).toEqual(eerste);
+  });
+
+  it('de sleutel van een andere ouder: dezelfde weigering, en de audit noemt die aanvraag niet', async () => {
+    const { eerste, nadien } = await verzonden();
+    zeg('gezamenlijk ouderlijk gezag', 'karolien', 'karel');
+    const eigen = await aanvragen.vraagAan(KAROLIEN, await inzendingVan({ hulpvraag: 'x' })).catch((f: unknown) => f);
+    const kind = (await kinderen.toon(KAREL))[0]?.sleutel ?? '';
+    const vanKarel = await inzendingVan({ kind });
+    leegDeSporen();
+
+    const vreemd = await aanvragen.vraagAan(KAREL, vanKarel).catch((f: unknown) => f);
+
+    expect(vreemd).toBeInstanceOf(InzendingAlOntvangen);
+    expect(vreemd).toEqual(eigen);
+    expect(stand()).toEqual(nadien);
+    expect(regels()).toMatchObject([{ handeling: 'aanvragen geweigerd' }]);
+    expect(JSON.stringify([opslag.audit, opslag.vaststellingen])).not.toContain(eerste.id);
+  });
+
+  it('is de ouder intussen niet meer bevoegd, dan krijgt hij ook de eerste bevestiging niet meer', async () => {
+    await verzonden();
+    const opnieuw = await inzendingVan();
+    zeg('eenhoofdig ouderlijk gezag', 'karel');
+    await expect(aanvragen.vraagAan(KAROLIEN, opnieuw)).rejects.toEqual(new NietBeschikbaar());
+  });
+
+  it('een andere sleutel, of geen sleutel: een nieuwe aanvraag', async () => {
+    await verzonden();
+    await aanvragen.vraagAan(KAROLIEN, await inzendingVan({ inzending: '9b1d7c34-52aa-4f0e-8d0c-6f3f0f1d2c22' }));
+    await aanvragen.vraagAan(KAROLIEN, await inzendingVan({ inzending: undefined }));
+    expect(opslag.aanvragen).toHaveLength(3);
+  });
+
+  it('twee keer tegelijk: de verliezer vindt de aanvraag van de winnaar', async () => {
+    const { eerste, nadien } = await verzonden();
+    opslag.zietInzendingenPasNaBotsing = true;
+    expect(await aanvragen.vraagAan(KAROLIEN, await inzendingVan())).toEqual(eerste);
+    expect(stand()).toEqual(nadien);
   });
 });
 

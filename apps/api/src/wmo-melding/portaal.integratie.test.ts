@@ -1,4 +1,5 @@
 import 'reflect-metadata';
+import { randomUUID } from 'node:crypto';
 import type { INestApplication, LoggerService } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -118,6 +119,50 @@ describe('portaal (ADR-0025, R-007)', () => {
 
     expect(melding.ontvangen_op).toBeInstanceOf(Date);
     expect(vandaagInNederland(melding.ontvangen_op ?? undefined)).toBe(melding.meldingsdatum);
+  });
+
+  it('dezelfde inzending vijf keer tegelijk en daarna nog eens: één melding, met de herhalingen in de audit (GC-205, ADR-0046)', async () => {
+    const inzending = randomUUID();
+    const body = {
+      hulpvraag: 'Synthetische hulpvraag: hulp bij het huishouden',
+      melding: { voor: 'zichzelf', inzending },
+      instemmingPortaal: true,
+    };
+    const antwoorden = await Promise.all(Array.from({ length: 5 }, () => vraag('/portaal/meldingen', 'kees', body)));
+    antwoorden.push(await vraag('/portaal/meldingen', 'kees', body));
+
+    expect(antwoorden.map((a) => a.status)).toEqual(antwoorden.map(() => 201));
+    const lichamen = (await Promise.all(antwoorden.map((a) => a.json()))) as { id: string }[];
+    const id = lichamen[0]?.id ?? '';
+    for (const lichaam of lichamen) expect(lichaam).toEqual(lichamen[0]);
+    const db = databases.voor(vlietdorp);
+    expect(await db.selectFrom('melding').select('id').where('inzending', '=', inzending).execute()).toEqual([{ id }]);
+    expect(await db.selectFrom('bericht').select('id').where('melding', '=', id).execute()).toHaveLength(1);
+    const regels = (await auditVan(id)).map((r) => r.handeling).filter((h) => h.startsWith('melding indienen'));
+    expect(regels.sort()).toEqual(['melding indienen', ...Array<string>(5).fill('melding indienen herhaald')]);
+
+    const anders = await vraag('/portaal/meldingen', 'kees', { ...body, hulpvraag: 'Synthetisch: iets anders' });
+    const vanMarieke = await vraag('/portaal/meldingen', 'marieke', body);
+    expect([anders.status, vanMarieke.status]).toEqual([409, 409]);
+    const weigering = await anders.json();
+    expect(weigering).toMatchObject({ reden: 'al ontvangen' });
+    expect(await vanMarieke.json()).toEqual(weigering);
+    expect((await auditVan(id)).filter((r) => r.handeling === 'melding indienen geweigerd')).toHaveLength(1);
+
+    // In de andere gemeente zegt de sleutel niets: daar is het een nieuwe melding.
+    const inHeuvelstad = await vraag('/portaal/meldingen', 'anita', body);
+    expect(inHeuvelstad.status).toBe(201);
+    expect(((await inHeuvelstad.json()) as { id: string }).id).not.toBe(id);
+  });
+
+  it('een sleutel die geen UUID is, of een sleutel bij een melding namens een ander: 400', async () => {
+    const hulpvraag = 'Synthetisch';
+    for (const melding of [
+      { voor: 'zichzelf', inzending: 'geen-uuid' },
+      { voor: 'ander', inzending: randomUUID(), cliënt: { bsn: BSN_KEES } },
+    ]) {
+      expect((await vraag('/portaal/meldingen', 'marieke', { hulpvraag, melding })).status).toBe(400);
+    }
   });
 
   it('Marieke meldt namens Kees: Marieke is melder namens, Kees de cliënt, er komt niemand bij', async () => {

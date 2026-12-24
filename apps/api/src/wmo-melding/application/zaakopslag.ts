@@ -1,5 +1,6 @@
 import type { AuditRegel } from '../../audit/audittrail.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
+import { InzendingBestaatAl } from '../../inzending/inzending.js';
 import { BsnBestaatAl, type Personenopslag } from '../../personen/application/personenopslag.js';
 import type { Koppelgrond } from '../../personen/domain/koppelen.js';
 import type { Contactonderwerp, Kanaal } from '../domain/contactmoment.js';
@@ -37,6 +38,18 @@ export interface NieuweMelding {
   readonly team: string;
   /** Null bij een melding uit een contactmoment: dat heeft geen vrije tekst (R-019). */
   readonly hulpvraag: string | null;
+  /** De sleutel van de inzending uit het portaal (ADR-0046); zonder sleutel leeg. */
+  readonly inzending?: string | undefined;
+}
+
+/** Wat er al binnen is met dezelfde sleutel: genoeg om te zien of het hetzelfde verzoek van dezelfde persoon is (ADR-0046). */
+export interface EerdereInzending {
+  readonly id: string;
+  readonly cliënt: string;
+  readonly meldingsdatum: string;
+  readonly hulpvraag: string | null;
+  /** Stemde de cliënt bij deze melding in met berichten via het portaal? */
+  readonly instemmingPortaal: boolean;
 }
 
 /**
@@ -71,6 +84,8 @@ export interface Zaakopslag {
   voegBetrokkenheidToe(betrokkenheid: NieuweBetrokkenheid): Promise<void>;
   voegTaakToe(taak: NieuweTaak): Promise<void>;
   voegMeldingToe(melding: NieuweMelding): Promise<void>;
+  /** De melding die met deze sleutel binnenkwam, of undefined (ADR-0046). */
+  meldingBijInzending(inzending: string): Promise<EerdereInzending | undefined>;
   /** De persoon stemt in met berichten via het portaal (B-007 art. 2:8; ADR-0028). */
   voegInstemmingToe(persoon: string, tijdstip: string): Promise<void>;
   /** Heeft de persoon ooit ingestemd met berichten via het portaal (B-007 art. 2:8)? */
@@ -97,16 +112,17 @@ export class ContactmomentTegelijkGeregistreerd extends Error {
 
 export interface Transacties {
   /**
-   * Alles of niets. Faalt met BsnBestaatAl als een gelijktijdige transactie dezelfde persoon aanmaakte, en met
-   * ContactmomentTegelijkGeregistreerd als die hetzelfde contactmoment als melding registreerde.
+   * Alles of niets. Faalt met BsnBestaatAl als een gelijktijdige transactie dezelfde persoon aanmaakte, met
+   * ContactmomentTegelijkGeregistreerd als die hetzelfde contactmoment als melding registreerde, en met
+   * InzendingBestaatAl als die dezelfde sleutel vastlegde.
    */
   binnen<T>(gemeente: GemeenteId, werk: (opslag: Zaakopslag) => Promise<T>): Promise<T>;
 }
 
 /**
  * Voert het werk uit, en bij een gelijktijdige botsing nog één keer, in een nieuwe transactie. Een gelijktijdig
- * aangemaakte persoon vindt de tweede poging dan (RG2); een gelijktijdig geregistreerd contactmoment ziet ze
- * dan als geregistreerd (ADR-0033).
+ * aangemaakte persoon vindt de tweede poging dan (RG2), net als een melding met dezelfde sleutel (ADR-0046); een
+ * gelijktijdig geregistreerd contactmoment ziet ze dan als geregistreerd (ADR-0033).
  */
 export async function metNieuwePoging<T>(
   transacties: Transacties,
@@ -116,7 +132,11 @@ export async function metNieuwePoging<T>(
   try {
     return await transacties.binnen(gemeente, werk);
   } catch (fout) {
-    if (!(fout instanceof BsnBestaatAl || fout instanceof ContactmomentTegelijkGeregistreerd)) throw fout;
+    const botsing =
+      fout instanceof BsnBestaatAl ||
+      fout instanceof InzendingBestaatAl ||
+      fout instanceof ContactmomentTegelijkGeregistreerd;
+    if (!botsing) throw fout;
     return transacties.binnen(gemeente, werk);
   }
 }

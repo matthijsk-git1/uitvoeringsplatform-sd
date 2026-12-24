@@ -61,6 +61,7 @@ voorstel, [A] aanname, [Q] open vraag.
 | JG-I6 | G3 | Een Wmo-collega ziet een Jeugdzaak via zoeken, teller, taak of `/besluiten` | Eigen rollen, tabellen en routes; geen telling over domeinen heen | J4, gebouwd | V-J21, elke route met elke rol; `jeugd-werkplek.integratie.test.ts` |
 | JG-I7 | G6 | Beheer of vernietigen verraadt een Jeugdzaak | Antwoord alleen ja of nee, zonder domein; geen reden in de uitvoer | J2, gebouwd | V-J22; tekst van de weigering bij beheer |
 | JG-I8 | G1, G3 | Een aanvraag voor een al bekende persoon gaat merkbaar anders | Zelfde antwoord en zelfde stappen | J3, gebouwd | met en zonder bestaande Wmo-persoon |
+| JG-I15 | G1 | Met de sleutel van een inzending ziet een ouder het antwoord op een aanvraag van een ander, of zonder gezag dat op de eigen aanvraag | Eerst de verse toets, daarna de vergelijking met de aanvrager en de inhoud; anders dezelfde 409 zonder gegevens, en de audit noemt de aanvraag van een ander niet (ADR-0046) | gebouwd | GC-206 |
 | JG-I9 | alle | De hulpvraag of het antwoord over gezag staat in een log of foutmelding | Vaste foutteksten; geen invoer in excepties | J3, gebouwd | een merkwoord in elk vrij veld, daarna zoeken in log, audit, mail en XML |
 | JG-D1 | G2 | De bron ligt stil en niemand kan meer iets | Portaal dicht, werkplek open; mail en verzending blijven klaarstaan | J3, gebouwd | V-J4 |
 | JG-D2 | G1 | Veel verzoeken om kinderen of nummers te raden | De bestaande inloglimiet; geen verschil tussen antwoorden | J3, gebouwd | V-J5 |

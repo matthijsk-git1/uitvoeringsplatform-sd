@@ -49,6 +49,10 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     - Elke poging schrijft een auditregel `instemmen met het portaal`, ook geweigerd. Te laat, al ingestemd of ingetrokken (R-049): `409` met de
       reden.
     - [Q] De instemming intrekken kan niet; het portaal zegt dat vóór de keuze. Jurist.
+  - **Dezelfde aanvraag nog een keer versturen** [P] (projectbesluit RG13; ADR-0046, akkoord 2026-12-24; AUD-026) geeft één aanvraag. Het
+    formulier stuurt bij elke poging dezelfde sleutel mee. De bevoegdheid wordt eerst opnieuw getoetst en vastgelegd (R-039). Is alles
+    gelijk, dan komt het antwoord van de eerste keer terug, met een auditregel `aanvragen herhaald`. Is de inhoud anders, of is de
+    sleutel van een ander: `409` met `al ontvangen` en een auditregel `aanvragen geweigerd`.
   - [P] Het kind moet volgens de BRP in de gemeente wonen. Anders verwijst het portaal naar de gemeente. [F] De
     Jeugdwet heeft een eigen begrip woonplaats (B-024 art. 1.1), dat niet altijd het adres van inschrijving is; dat beoordeelt
     een mens.
@@ -61,7 +65,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - Zonder ingesteld Jeugdteam kan niemand aanvragen: 422 met een reden, en er ontstaat niets.
   - De instemming met berichten wordt vastgelegd bij de aanvraag. Zonder instemming staat de ontvangstbevestiging alleen op het scherm.
   - "Wie zag mijn gegevens" (R-024) zegt dat jeugdhulp er nog niet volledig in staat.
-- Golden case: GC-202. Concept-cases: V-J1, V-J5, V-J23.
+- Golden cases: GC-202 en GC-206. Concept-cases: V-J1, V-J5, V-J23.
 - Code: `apps/api/src/jeugd/application/kinderen-tonen.ts`, `jeugdhulp-aanvragen.ts` en `jeugd-instemmen.ts` (migratie `0060-alsnog-instemmen`),
   `jeugd/domain/voorziening.ts` en `ontvangstbevestiging.ts`, `jeugd/adapters/kindsleutel.ts`, migratie `0045-jeugdaanvraag`;
   in het portaal `JeugdhulpAanvragenScherm.tsx` (J3). Het bericht in

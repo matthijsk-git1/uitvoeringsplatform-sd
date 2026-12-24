@@ -1366,6 +1366,16 @@ Laptop:
 
 ![Melden, Stap 3: even bezet (503); niets verstuurd, de invoer blijft staan (ADR-0033) (laptop)](portaal/melden--versturen-bezet--laptop.png)
 
+#### Stap 3: de eerste poging kwam aan, en daarna veranderde de inwoner nog iets (409, ADR-0046)
+
+Telefoon:
+
+![Melden, Stap 3: de eerste poging kwam aan, en daarna veranderde de inwoner nog iets (409, ADR-0046) (telefoon)](portaal/melden--al-ontvangen--telefoon.png)
+
+Laptop:
+
+![Melden, Stap 3: de eerste poging kwam aan, en daarna veranderde de inwoner nog iets (409, ADR-0046) (laptop)](portaal/melden--al-ontvangen--laptop.png)
+
 ### Ontvangstbevestiging
 
 #### Na het versturen van een melding
@@ -2223,6 +2233,16 @@ Telefoon:
 Laptop:
 
 ![Jeugdhulp aanvragen, De aanvraag kon niet worden verstuurd; wat is ingevuld blijft staan (laptop)](portaal/jeugdhulp-aanvragen--fout-bij-versturen--laptop.png)
+
+#### De eerste poging kwam aan, en daarna veranderde de ouder nog iets (409, ADR-0046)
+
+Telefoon:
+
+![Jeugdhulp aanvragen, De eerste poging kwam aan, en daarna veranderde de ouder nog iets (409, ADR-0046) (telefoon)](portaal/jeugdhulp-aanvragen--al-ontvangen--telefoon.png)
+
+Laptop:
+
+![Jeugdhulp aanvragen, De eerste poging kwam aan, en daarna veranderde de ouder nog iets (409, ADR-0046) (laptop)](portaal/jeugdhulp-aanvragen--al-ontvangen--laptop.png)
 
 #### De kinderen konden niet worden opgehaald
 

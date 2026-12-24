@@ -1,9 +1,9 @@
 # ADR-0049: Inkomen: de betaalopdracht, het betaaljournaal en herstel
 
-- Status: voorgesteld
+- Status: besloten
 - Datum: 2026-12-24
-- Beslisser: Matthijs. De richting is akkoord (IB7 in `docs/ontwerp/plan-bijzondere-bijstand.md`, 2026-12-24); dit ADR werkt haar uit en
-  vraagt een eigen akkoord. Een akkoord is geen besluit om te bouwen, en er gaat niets naar een echt financieel systeem.
+- Beslisser: Matthijs (akkoord op 2026-12-24). Dit ADR werkt IB7 uit `docs/ontwerp/plan-bijzondere-bijstand.md` uit. Het is geen besluit
+  om te bouwen, en er gaat niets naar een echt financieel systeem.
 
 ## Context
 
@@ -68,9 +68,9 @@ Een toekenning moet één keer tot een betaling leiden (R-069). Twee dingen kunn
 #### Optie 5B: in het proces zelf, zoals de nagebootste keten
 - Tegen: de telling verdwijnt met het proces of met het herstel. Dan bewijst V-I10 niets. [P]
 
-## Voorstel
+## Besluit
 
-**1B, 2A, 3A, 4A en 5A.**
+**1B, 2A, 3A, 4A en 5A.** Akkoord van Matthijs op 2026-12-24.
 
 ### De opdracht
 

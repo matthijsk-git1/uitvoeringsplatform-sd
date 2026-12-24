@@ -13,6 +13,7 @@ import * as m0050 from './migraties/0050-jeugdkennisgeving.js';
 import * as m0052 from './migraties/0052-jeugdtoewijzing-aan-aanbieder.js';
 import * as m0055 from './migraties/0055-ketenverzender-leest-tot-aangenomen.js';
 import * as m0058 from './migraties/0058-jeugdbesluit-per-post.js';
+import * as m0059 from './migraties/0059-beschikking-per-post.js';
 import type { Schema } from './schema.js';
 
 // Migratie 0029 (R-025, R-028, R-029, R-030; ADR-0037, optie 2A en 4A): de tabellen van aanvraag en beschikking en de
@@ -387,9 +388,7 @@ describe('migratie 0029: aanvraag en beschikking', () => {
       // Een versie die niet is aangeboden.
       expect(String(await stelVast(2, '2027-02-15', '2027-02-15T10:00:00Z'))).toMatch(/beschikking_aanbieding_fk/);
       // De dagtekening in Nederlandse tijd: 23:30 UTC op 14 februari is 15 februari in Nederland.
-      expect(String(await stelVast(1, '2027-02-14', '2027-02-14T23:30:00Z'))).toMatch(
-        /beschikking_dagtekening_is_dag_van_bekendmaken/,
-      );
+      expect(String(await stelVast(1, '2027-02-14', '2027-02-14T23:30:00Z'))).toMatch(/beschikking_kanaal_klopt/);
       expect(await stelVast(1, '2027-02-15', '2027-02-14T23:30:00Z')).toBeUndefined();
       await trx
         .insertInto('beschikking')
@@ -424,6 +423,9 @@ describe('migratie 0029: aanvraag en beschikking', () => {
       // De taak `retourbericht` (migratie 0034) verwijst naar het uitgaande bericht van migratie 0032.
       // Een product van Jeugd verwijst naar een aanbieder.
       await maakJeugdLeeg(trx);
+      // Een beschikking per post houdt migratie 0059 tegen.
+      await sql`truncate beschikking cascade`.execute(trx);
+      await m0059.down(trx);
       await m0058.down(trx);
       await m0055.down(trx);
       await m0052.down(trx);

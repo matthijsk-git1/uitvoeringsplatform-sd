@@ -99,8 +99,10 @@ insert into aanbieding (aanvraag, volgnummer, verslagversie, aangeboden_door, aa
   values ('$m-A', 1, 2, '$m-U1', '2027-02-09T10:00:00Z');
 insert into toets (aanvraag, volgnummer, uitkomst, getoetst_door, getoetst_op)
   values ('$m-A', 1, 'goedgekeurd', '$m-U2', '2027-02-10T09:00:00Z');
-insert into beschikking (aanvraag, volgnummer, inhoud, sjabloonversie, toets, dagtekening, bekendgemaakt_op, vastgesteld_door)
-  values ('$m-A', 1, '{"synthetisch": true}', 'proef', 'altijd', '2027-02-15', '2027-02-15T10:00:00Z', '$m-U3');
+insert into beschikking (aanvraag, volgnummer, inhoud, sjabloonversie, toets, kanaal, dagtekening, vastgesteld_op, vastgesteld_door)
+  values ('$m-A', 1, '{"synthetisch": true}', 'proef', 'altijd', 'post', '2027-02-15', '2027-02-15T10:00:00Z', '$m-U3');
+insert into beschikking_verzending (aanvraag, verzonden_op, actor, tijdstip)
+  values ('$m-A', '2027-02-16', '$m-U1', '2027-02-17T10:00:00Z');
 insert into bericht (id, persoon, melding, soort, inhoud, toegankelijk_op, bezwaar_tot) values
   ('$m-B', '$m-P', '$m-M', 'beschikking', '{"synthetisch": true}', '2027-02-15T10:00:00Z', '2027-03-29'),
   ('$m-B2', '$m-P', null, 'voorkeur opnieuw instellen', '{"synthetisch": true}', '2027-02-15T10:00:00Z', null);

@@ -11,12 +11,14 @@ import {
 
 // R-030 Vaststellen en bekendmaken (docs/context/wmo-aanvraag/regels.md; ADR-0037).
 // - B-007, Awb art. 3:40 en 3:41 lid 1 [F]: een besluit werkt pas na bekendmaking, door toezending aan de aanvrager.
-//   Daarom één handeling [P] (besluit 4): wat is vastgesteld, is ook bekendgemaakt.
+//   Via het portaal is dat één handeling [P] (besluit 4): wat is vastgesteld, is ook bekendgemaakt. Stemde de cliënt
+//   daar niet mee in (art. 2:8 [F]), dan gaat de beschikking per post: vaststellen legt de tekst vast, en de dag van
+//   verzending maakt haar bekend [P] (besluit van 2026-12-23; ADR-0037, aanvulling).
 // - B-007, Awb art. 3:45, 3:46, 3:47 lid 1 en 10:10 [F]: de rechtsmiddelen, de motivering, het wettelijk voorschrift
 //   en namens wie staan in het besluit. Geen naam van een medewerker [P] (besluit 6).
 // - B-007, Awb art. 6:7 en 6:8 lid 1 [F]: de bezwaartermijn is zes weken en begint de dag na de bekendmaking.
-// - De dagtekening is de dag van bekendmaken in Nederlandse tijd [P]. De laatste dag van de bezwaartermijn voor de
-//   kennisgeving [A]: de dagtekening plus 42 dagen, verschoven volgens B-006, Atw art. 1 lid 1; [Q] voor de
+// - De dagtekening is de dag van vaststellen in Nederlandse tijd [P]. De laatste dag van de bezwaartermijn voor de
+//   kennisgeving [A]: de dag van bekendmaken plus 42 dagen, verschoven volgens B-006, Atw art. 1 lid 1; [Q] voor de
 //   juridische toets (R-030).
 // Het domein leest de klok niet: de dag van bekendmaken komt binnen als parameter.
 
@@ -68,12 +70,13 @@ export type RedenNietVaststellen = 'niet aangeboden' | 'toets ontbreekt' | 'teru
 /**
  * R-030 punt 2: vaststellen kan alleen als de laatste versie is aangeboden en, waar de gemeente toetst, is
  * goedgekeurd en daarna niet veranderd. Dat is precies de stand `wacht op vaststellen` (R-029). Geeft de reden
- * waarom het niet kan, of null. `bekendgemaakt` en `aanbieding vervallen` zijn geen weigering op de inhoud maar een
- * conflict; die toetst de use case eerder.
+ * waarom het niet kan, of null. Al vastgesteld, `bekendgemaakt` en `aanbieding vervallen` zijn geen weigering op de
+ * inhoud maar een conflict; die toetst de use case eerder.
  */
 export function redenNietVaststellen(stand: Stand | null): RedenNietVaststellen | null {
   switch (stand) {
     case 'wacht op vaststellen':
+    case 'vastgesteld, nog te versturen':
     case 'bekendgemaakt':
       return null;
     case 'wacht op toets':
@@ -88,13 +91,16 @@ export function redenNietVaststellen(stand: Stand | null): RedenNietVaststellen 
   }
 }
 
+/** [F] B-007 art. 2:8 en 3:41: via het portaal alleen met instemming van de cliënt, en anders per post. */
+export type Bekendmakingskanaal = 'portaal' | 'post';
+
 /**
- * De beschikking zoals ze is vastgesteld en bekendgemaakt: de volledige tekst uit het sjabloon als momentopname. Ze
+ * De beschikking zoals ze is vastgesteld: de volledige tekst uit het sjabloon als momentopname. Ze
  * verandert daarna nooit (R-030). Zonder naam of ID van een medewerker (besluit 6; concept-case GC-156).
  */
 export interface Beschikkingtekst {
   readonly sjabloonversie: string;
-  /** De dag van bekendmaken, in Nederlandse tijd. */
+  /** De dag van vaststellen, in Nederlandse tijd; via het portaal ook de dag van bekendmaken. */
   readonly dagtekening: Kalenderdatum;
   readonly aanvraagdatum: Kalenderdatum;
   readonly voorziening: Voorziening;

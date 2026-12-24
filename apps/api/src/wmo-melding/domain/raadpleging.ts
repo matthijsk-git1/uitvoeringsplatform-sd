@@ -138,9 +138,12 @@ export function rolInLijst(spoor: Auditspoor): RolInLijst {
   }
 }
 
+/** Een brief openen toont wat er al vastligt (R-030 van wmo-aanvraag). */
+const BEKIJKEN: readonly string[] = ['raadplegen', 'brief openen'];
+
 /** "bekeken" bij raadplegen, "verstrekt" bij een bericht aan de aanbieder (R-031), anders "vastgelegd" (WZ3 B). */
 export function watGebeurde(handeling: string): Wat {
-  if (handeling === 'raadplegen') return 'bekeken';
+  if (BEKIJKEN.includes(handeling)) return 'bekeken';
   return handeling === VERSTREKKEN_AAN_AANBIEDER ? 'verstrekt' : 'vastgelegd';
 }
 

@@ -131,11 +131,17 @@ function Aanvraag({ id, mogelijk }: { id: string; mogelijk: boolean }) {
         <Paragraph>
           U heeft op {datum(aanvraag.aanvraagdatum)} {aanvraag.voorziening.naam} aangevraagd.
         </Paragraph>
-        {aanvraag.besluitBekendgemaaktOp === null ? (
-          <Paragraph>{aanvraag.beslistermijn.uitleg}</Paragraph>
-        ) : (
+        {aanvraag.besluit === null && <Paragraph>{aanvraag.beslistermijn.uitleg}</Paragraph>}
+        {aanvraag.besluit?.kanaal === 'post' && (
           <Paragraph>
-            De gemeente heeft op {datum(aanvraag.besluitBekendgemaaktOp)} een besluit genomen op uw aanvraag.{' '}
+            De gemeente heeft op {datum(aanvraag.besluit.dagtekening)} een besluit genomen op uw aanvraag. Het besluit
+            is op {datum(aanvraag.besluit.bekendgemaaktOp)} per post naar u verstuurd. In de brief staat ook hoe u
+            bezwaar kunt maken.
+          </Paragraph>
+        )}
+        {aanvraag.besluit?.kanaal === 'portaal' && (
+          <Paragraph>
+            De gemeente heeft op {datum(aanvraag.besluit.bekendgemaaktOp)} een besluit genomen op uw aanvraag.{' '}
             <Link href="/berichten">Lees het besluit bij uw berichten</Link>
           </Paragraph>
         )}

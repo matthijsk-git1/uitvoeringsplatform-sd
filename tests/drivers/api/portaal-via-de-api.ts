@@ -283,9 +283,16 @@ export class GebruikHetPortaalViaDeApi extends GebruikHetPortaal {
     const antwoord = await this.#vraag(pad);
     if (antwoord.status !== 200) throw new Error(`GET ${pad}: ${antwoord.status}`);
     const { aanvraag } = (await antwoord.json()) as {
-      aanvraag: { aanvraagdatum: string; voorziening: { naam: string } } | null;
+      aanvraag: {
+        aanvraagdatum: string;
+        voorziening: { naam: string };
+        besluit: { bekendgemaaktOp: string; kanaal: 'portaal' | 'post' } | null;
+      } | null;
     };
-    return aanvraag === null ? null : { aanvraagdatum: aanvraag.aanvraagdatum, voorziening: aanvraag.voorziening.naam };
+    if (aanvraag === null) return null;
+    const { aanvraagdatum, voorziening, besluit } = aanvraag;
+    const besluitVerstuurdOp = besluit?.kanaal === 'post' ? besluit.bekendgemaaktOp : null;
+    return { aanvraagdatum, voorziening: voorziening.naam, besluitVerstuurdOp };
   }
 
   /** Het bericht van deze soort bij de melding: het ID en het antwoord als tekst, of null als het er niet is. */

@@ -3,8 +3,8 @@ import type { VerstrektVerslag } from '../../wmo-melding/application/meldingpoor
 import type { GemeenteId } from '../../gemeente/gemeente.js';
 import { binnenDeTabel, uitlegBuitenDeTabel } from '../../kalender/domain/feestdagen.js';
 import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
-import { bepaalBeslistermijn } from '../domain/beslistermijn.js';
-import type { OntbrekendDeel } from '../domain/beschikking.js';
+import { bepaalBeslistermijn, binnenBeslistermijn } from '../domain/beslistermijn.js';
+import { type Bekendmakingskanaal, bepaalBezwaartermijn, type OntbrekendDeel } from '../domain/beschikking.js';
 import {
   type Conceptinhoud,
   isOpLaatsteVerslag,
@@ -16,7 +16,14 @@ import {
   type VerplichtDeel,
 } from '../domain/conceptbeschikking.js';
 import type { OpgeslagenAanvraag } from './aanvraagopslag.js';
-import type { Aanbieding, Beschikkingopslag, Conceptversie, Instelling, Toets } from './beschikkingopslag.js';
+import type {
+  Aanbieding,
+  Beschikkingopslag,
+  Conceptversie,
+  Instelling,
+  Toets,
+  Vaststelling,
+} from './beschikkingopslag.js';
 
 // Wat voorbereiden, toetsen en (in stap B7) vaststellen delen: het dossier van één aanvraag, gelezen binnen de
 // transactie, met de afgeleide stand (R-029; ADR-0037, optie 2A), en de weigeringen.
@@ -45,6 +52,8 @@ export class StandVeranderd extends Error {
       | 'verslag veranderd'
       | 'al aangeboden'
       | 'niet in deze stand'
+      | 'al vastgesteld'
+      | 'nog niet vastgesteld'
       | 'al bekendgemaakt',
   ) {
     super(reden);
@@ -80,6 +89,8 @@ export interface Dossier {
   readonly toets: Toets | undefined;
   /** De laatst verstrekte versie van het verslag, in dezelfde transactie gelezen als de rest; undefined zonder. */
   readonly verslag: VerstrektVerslag | undefined;
+  /** Undefined zolang er niet is vastgesteld. */
+  readonly vaststelling: Vaststelling | undefined;
   /** Null zolang er geen concept is. */
   readonly stand: Stand | null;
   /** Wie een versie opsloeg of aanbood (R-029). */
@@ -98,7 +109,7 @@ export async function leesDossier(
   const versies = await opslag.conceptversies(aanvraag.id);
   const aanbiedingen = await opslag.aanbiedingen(aanvraag.id);
   const toetsen = await opslag.toetsen(aanvraag.id);
-  const bekendgemaakt = await opslag.isBekendgemaakt(aanvraag.id);
+  const vaststelling = await opslag.vaststelling(aanvraag.id);
   const verslag = await opslag.laatsteVerstrekteVersie(aanvraag.melding);
   const laatste = versies.at(-1);
   const aanbieding = laatste && aanbiedingen.find((a) => a.volgnummer === laatste.volgnummer);
@@ -112,12 +123,14 @@ export async function leesDossier(
     aanbieding,
     toets,
     verslag,
+    vaststelling,
     stand:
       laatste === undefined
         ? null
         : standVan({
             toets: instelling.toets,
-            bekendgemaakt,
+            vastgesteld: vaststelling !== undefined,
+            bekendgemaakt: vaststelling?.bekendgemaaktOp != null,
             aangeboden: aanbieding !== undefined,
             uitkomst: toets?.uitkomst ?? null,
             opLaatsteVerslag: aanbieding !== undefined && isOpLaatsteVerslag(aanbieding.verslagversie, verslag?.versie),
@@ -125,6 +138,41 @@ export async function leesDossier(
     voorbereiders: [...new Set([...versies.map((v) => v.opgeslagenDoor), ...aanbiedingen.map((a) => a.door)])],
     teruggestuurd: laatsteToets?.uitkomst === 'teruggestuurd' ? laatsteToets : undefined,
   };
+}
+
+/** Wat de consulent van een vastgestelde beschikking ziet, naast haar tekst (R-030). */
+export interface VastgesteldInBeschikking {
+  /** De dag van vaststellen. */
+  readonly dagtekening: Kalenderdatum;
+  /** De dag van bekendmaken; null als de brief nog op de post moet. */
+  readonly bekendgemaaktOp: Kalenderdatum | null;
+  /** De laatste dag voor bezwaar; null zonder bekendmaking, of als ze niet te bepalen is (ADR-0015). */
+  readonly bezwaarTot: Kalenderdatum | null;
+}
+
+export function vastgesteldOmTeTonen({ dagtekening, bekendgemaaktOp }: Vaststelling): VastgesteldInBeschikking {
+  const bezwaarTot =
+    bekendgemaaktOp === null
+      ? null
+      : binnenDeTabel(
+          () => bepaalBezwaartermijn(bekendgemaaktOp).laatsteDag,
+          () => null,
+        );
+  return { dagtekening, bekendgemaaktOp, bezwaarTot };
+}
+
+/** [F] B-007 art. 2:8: zonder instemming van de cliënt niet via het portaal. Wat is vastgesteld, verandert niet meer. */
+export async function kanaalVan(opslag: Beschikkingopslag, dossier: Dossier): Promise<Bekendmakingskanaal> {
+  if (dossier.vaststelling !== undefined) return dossier.vaststelling.kanaal;
+  const cliënt = await opslag.cliëntVan(dossier.aanvraag.melding);
+  return cliënt !== undefined && (await opslag.heeftInstemming(cliënt)) ? 'portaal' : 'post';
+}
+
+/** Waarom er aan een vastgestelde beschikking niets meer verandert, of undefined. */
+export function alVastgesteld(dossier: Dossier): StandVeranderd | undefined {
+  if (dossier.stand === 'bekendgemaakt') return new StandVeranderd('al bekendgemaakt');
+  if (dossier.stand === 'vastgesteld, nog te versturen') return new StandVeranderd('al vastgesteld');
+  return undefined;
 }
 
 /** [A] De naam van de gemeente op de beschikking: de naam uit de configuratie met een hoofdletter. */
@@ -162,6 +210,10 @@ export const beslistermijnOmTeTonen = (aanvraagdatum: Kalenderdatum): Beslisterm
     },
     (fout) => ({ einddatum: null, uitleg: uitlegBuitenDeTabel(fout) }),
   );
+
+/** GC-154: is er op de dag van bekendmaken binnen de termijn beslist? Null zonder einddatum. */
+export const opTijd = (bekendgemaaktOp: Kalenderdatum, einddatum: Kalenderdatum | null): boolean | null =>
+  einddatum === null ? null : binnenBeslistermijn(bekendgemaaktOp, einddatum).binnenTermijn;
 
 export function aanvraagInBeschikking(aanvraag: OpgeslagenAanvraag): AanvraagInBeschikking {
   return {

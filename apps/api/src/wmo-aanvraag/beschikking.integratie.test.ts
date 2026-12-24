@@ -17,6 +17,7 @@ import { MeldingInzien, MeldingNietGevonden } from '../wmo-melding/application/m
 import { AanvraagOpslag } from './adapters/database/aanvraag-opslag.js';
 import { IwmoBerichten } from './adapters/iwmo/iwmo-berichten.js';
 import { IwmoXsd } from './adapters/iwmo/xsd.js';
+import { BeschikkingPerPost } from './application/beschikking-per-post.js';
 import { BeschikkingVoorbereiden } from './application/beschikking-voorbereiden.js';
 import { Besluiten } from './application/besluiten.js';
 import { BeschikkingGeweigerd, GeenRol, StandVeranderd } from './application/dossier.js';
@@ -196,6 +197,10 @@ const besluiten = () => new Besluiten(new AanvraagOpslag(databases), () => NU);
 const BEKENDMAKEN = '2027-02-15T10:00:00.000Z';
 const vaststellen = () =>
   new BeschikkingVaststellen(new AanvraagOpslag(databases), () => BEKENDMAKEN, randomUUID, brp, new IwmoBerichten(xsd));
+/** 2027-02-17 om 11:00 Nederlandse tijd: twee dagen na het vaststellen (GC-199). */
+const VERSTUREN = '2027-02-17T10:00:00.000Z';
+const perPost = () =>
+  new BeschikkingPerPost(new AanvraagOpslag(databases), () => VERSTUREN, randomUUID, brp, new IwmoBerichten(xsd));
 const toewijzingenBij = (db: Kysely<Schema>, aanvraag: string) =>
   db.selectFrom('toewijzing_aanbieder').selectAll().where('aanvraag', '=', aanvraag).execute();
 const uitgaandBij = (db: Kysely<Schema>, toewijzing: string) =>
@@ -848,14 +853,15 @@ describe('vaststellen en bekendmaken (R-030)', () => {
       { dag: '2027-02-09', soort: 'goedgekeurd' },
       { dag: '2027-02-15', soort: 'bekendgemaakt' },
     ]);
-    // Wat "mijn zaak" in het portaal over het besluit toont (R-030): de dagtekening en het tijdstip, uit de rij zelf.
+    // Wat "mijn zaak" in het portaal over het besluit toont (R-030), uit de rij zelf.
     const opslag = new AanvraagOpslag(databases);
-    expect(await opslag.binnen(vlietdorp, (o) => o.bekendmaking(aanvraag))).toEqual({
+    expect(await opslag.binnen(vlietdorp, (o) => o.vaststelling(aanvraag))).toEqual({
       dagtekening: '2027-02-15',
-      bekendgemaaktOp: BEKENDMAKEN,
+      kanaal: 'portaal',
+      bekendgemaaktOp: '2027-02-15',
     });
     const { aanvraag: zonderBesluit } = await maakZaak(vd, FATIMA.id, 'begeleiding');
-    expect(await opslag.binnen(vlietdorp, (o) => o.bekendmaking(zonderBesluit))).toBeUndefined();
+    expect(await opslag.binnen(vlietdorp, (o) => o.vaststelling(zonderBesluit))).toBeUndefined();
     // Een tweede keer: al bekendgemaakt, en niets erbij.
     const tweede = await fout(vaststellen().stelVast(TARA, aanvraag, { versie: 1, verslagversie: 1 }));
     expect(tweede).toBeInstanceOf(StandVeranderd);
@@ -955,21 +961,6 @@ describe('vaststellen en bekendmaken (R-030)', () => {
     ]);
   });
 
-  it('zonder instemming met het portaal 422; niets verandert (GC-152)', async () => {
-    const { melding, aanvraag } = await maakZaak(vd, FATIMA.id, 'begeleiding');
-    await voorbereiden().opslaan(FATIMA, melding, CONCEPT, null);
-    await voorbereiden().aanbieden(FATIMA, melding, { versie: 1, verslagversie: 1 });
-    await besluiten().keurGoed(TARA, aanvraag, { versie: 1, verslagversie: 1 });
-
-    const f = await fout(vaststellen().stelVast(TARA, aanvraag, { versie: 1, verslagversie: 1 }));
-
-    expect(f).toBeInstanceOf(BeschikkingGeweigerd);
-    expect(f).toMatchObject({ reden: 'bekendmaken per post is nog niet mogelijk' });
-    expect(await berichtenBij(vd, melding)).toEqual([]);
-    expect(await statusVan(vd, melding)).toBe('in behandeling');
-    expect((await auditOp(vd, aanvraag)).at(-1)?.handeling).toBe('vaststellen en bekendmaken geweigerd');
-  });
-
   it('GC-145 in Heuvelstad: zonder toets vaststellen; de beschikking bewaart de instelling `nooit`', async () => {
     const { melding, aanvraag, persoon } = await maakZaak(hs, IRIS.id, 'begeleiding', true);
     await stemIn(hs, persoon);
@@ -1006,6 +997,98 @@ describe('vaststellen en bekendmaken (R-030)', () => {
     // De weigering van Tara staat in Vlietdorp, niet in Heuvelstad.
     expect((await auditOp(hs, aanvraag)).map((a) => a.actor)).not.toContain(TARA.id);
     expect((await auditOp(vd, aanvraag)).map((a) => a.handeling)).toEqual(['vaststellen en bekendmaken geweigerd']);
+  });
+
+  it('per post: vaststellen, de taak, de brief, en pas met de verzenddag bekendgemaakt (GC-152, GC-199)', async () => {
+    const { melding, aanvraag, persoon, bsn } = await maakZaak(vd, FATIMA.id, 'begeleiding', true);
+    await vd
+      .updateTable('persoon')
+      .set({ voornamen: 'Sam', achternaam: 'van Voorbeeld' })
+      .where('id', '=', persoon)
+      .execute();
+    await voorbereiden().opslaan(FATIMA, melding, CONCEPT, null);
+    await voorbereiden().aanbieden(FATIMA, melding, { versie: 1, verslagversie: 1 });
+    await besluiten().keurGoed(TARA, aanvraag, { versie: 1, verslagversie: 1 });
+    const opslag = new MeldingOpslag(databases);
+    const audit = new Audittrail(databases);
+    const taken = async (wie = FATIMA) =>
+      (await new TakenBekijken(opslag, audit).voor(wie)).taken.filter((t) => t.melding === melding);
+    const takenBijDeZaak = async () =>
+      (await new MeldingInzien(opslag, audit, () => kalenderdatum('2027-02-16'), opslag).inzien(FATIMA, melding)).taken;
+    expect(await taken()).toEqual([]);
+
+    expect(await vaststellen().stelVast(TARA, aanvraag, { versie: 1, verslagversie: 1 })).toMatchObject({
+      stand: 'vastgesteld, nog te versturen',
+      bekendgemaaktOp: null,
+    });
+    expect(await statusVan(vd, melding)).toBe('in behandeling');
+    expect(await berichtenBij(vd, melding)).toEqual([]);
+    expect(await toewijzingenBij(vd, aanvraag)).toEqual([]);
+    expect(await inDeLijst(TARA, aanvraag)).toBeUndefined();
+    expect(await taken()).toMatchObject([{ soort: 'besluit versturen', sinds: BEKENDMAKEN }]);
+    expect(await takenBijDeZaak()).toMatchObject([{ soort: 'besluit versturen', status: 'open', eigenaar: FATIMA.id }]);
+    const tweede = await fout(vaststellen().stelVast(TARA, aanvraag, { versie: 1, verslagversie: 1 }));
+    expect(tweede).toMatchObject({ reden: 'al vastgesteld' });
+
+    const brief = await perPost().openBrief(FATIMA, melding);
+    expect(brief).toMatchObject({
+      aan: 'Sam van Voorbeeld',
+      dagtekening: '2027-02-15',
+      motivering: CONCEPT.motivering,
+    });
+    expect(JSON.stringify(brief)).not.toContain(bsn);
+    expect(await fout(perPost().openBrief(IRIS, melding))).toBeInstanceOf(MeldingNietGevonden);
+
+    expect(await perPost().legVerzendingVast(FATIMA, melding, '2027-02-16')).toMatchObject({
+      verzondenOp: '2027-02-16',
+      bezwaarTot: '2027-03-30',
+      binnenBeslistermijn: true,
+    });
+    expect(await statusVan(vd, melding)).toBe('afgerond');
+    expect(await taken()).toEqual([]);
+    expect(await takenBijDeZaak()).toEqual([]);
+    expect(await berichtenBij(vd, melding)).toEqual([]);
+    const [toewijzing] = await toewijzingenBij(vd, aanvraag);
+    if (toewijzing === undefined) throw new Error('Geen toewijzing');
+    expect(await uitgaandBij(vd, toewijzing.id)).toMatchObject([
+      { aanleiding: 'bekendmaking', dagtekening: '2027-02-17' },
+    ]);
+    expect(await voorbereiden().inzien(FATIMA, melding)).toMatchObject({
+      stand: 'bekendgemaakt',
+      kanaal: 'post',
+      vastgesteld: { dagtekening: '2027-02-15', bekendgemaaktOp: '2027-02-16', bezwaarTot: '2027-03-30' },
+    });
+    expect((await auditOp(vd, aanvraag)).slice(-5).map((a) => a.handeling)).toEqual([
+      'vaststellen',
+      'vaststellen en bekendmaken geweigerd',
+      'brief openen',
+      'verzending vastleggen',
+      'raadplegen',
+    ]);
+  });
+
+  it('twee keer tegelijk de verzending vastleggen (ADR-0033): de tweede wacht, ziet de eerste en krijgt 409', async () => {
+    const { melding, aanvraag } = await maakZaak(vd, FATIMA.id, 'begeleiding', true);
+    await voorbereiden().opslaan(FATIMA, melding, CONCEPT, null);
+    await voorbereiden().aanbieden(FATIMA, melding, { versie: 1, verslagversie: 1 });
+    await besluiten().keurGoed(TARA, aanvraag, { versie: 1, verslagversie: 1 });
+    await vaststellen().stelVast(TARA, aanvraag, { versie: 1, verslagversie: 1 });
+
+    const f = await terwijlDeEersteVasthoudt(
+      async (trx) => {
+        await vergrendel(trx, melding);
+        await trx
+          .insertInto('beschikking_verzending')
+          .values({ aanvraag, verzonden_op: '2027-02-16', actor: FATIMA.id, tijdstip: VERSTUREN })
+          .execute();
+      },
+      () => perPost().legVerzendingVast(FATIMA, melding, '2027-02-17'),
+    );
+
+    expect(f).toBeInstanceOf(StandVeranderd);
+    expect(f).toMatchObject({ reden: 'al bekendgemaakt' });
+    expect(await toewijzingenBij(vd, aanvraag)).toEqual([]);
+    expect((await auditOp(vd, aanvraag)).at(-1)?.handeling).toBe('verzending vastleggen geweigerd');
   });
 
   it('twee keer tegelijk vaststellen (ADR-0033): de tweede wacht, ziet de eerste en krijgt 409', async () => {

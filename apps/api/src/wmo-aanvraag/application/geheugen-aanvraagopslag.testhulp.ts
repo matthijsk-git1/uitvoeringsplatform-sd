@@ -21,6 +21,8 @@ import type {
   NieuwUitgaandBericht,
   Toets,
   VastgesteldeBeschikking,
+  Vaststelling,
+  Verzending,
 } from './beschikkingopslag.js';
 
 /**
@@ -88,6 +90,9 @@ export class GeheugenAanvraagopslag implements Beschikkingtransacties {
   aanbiedingen: (Aanbieding & { readonly aanvraag: string })[] = [];
   toetsen: (Toets & { readonly aanvraag: string })[] = [];
   beschikkingen: (VastgesteldeBeschikking & { readonly aanvraag: string })[] = [];
+  verzendingen: (Verzending & { readonly aanvraag: string })[] = [];
+  /** Persoon naar voornamen en achternaam. */
+  namen = new Map<string, string>();
   /** Melding naar de laatst verstrekte versie van het verslag. */
   verslagen = new Map<string, VerstrektVerslag>();
   berichten: (NieuwAanvraagbericht | NieuwBeschikkingbericht)[] = [];
@@ -96,6 +101,14 @@ export class GeheugenAanvraagopslag implements Beschikkingtransacties {
   bezet = new Set<string>();
   readonly #locks = new Map<string, Promise<void>>();
 
+  #vaststelling(aanvraag: string): Vaststelling | undefined {
+    const b = this.beschikkingen.find((x) => x.aanvraag === aanvraag);
+    if (b === undefined) return undefined;
+    const { dagtekening, kanaal } = b;
+    const verzonden = this.verzendingen.find((v) => v.aanvraag === aanvraag)?.verzondenOp ?? null;
+    return { dagtekening, kanaal, bekendgemaaktOp: kanaal === 'post' ? verzonden : dagtekening };
+  }
+
   async binnen<T>(gemeente: GemeenteId, werk: (opslag: Beschikkingopslag) => Promise<T>): Promise<T> {
     const momentopname = () => ({
       aanvragen: [...this.aanvragen],
@@ -103,6 +116,7 @@ export class GeheugenAanvraagopslag implements Beschikkingtransacties {
       aanbiedingen: [...this.aanbiedingen],
       toetsen: [...this.toetsen],
       beschikkingen: [...this.beschikkingen],
+      verzendingen: [...this.verzendingen],
       meldingen: [...this.meldingen],
       berichten: [...this.berichten],
       toewijzingen: [...this.toewijzingen],
@@ -175,16 +189,14 @@ export class GeheugenAanvraagopslag implements Beschikkingtransacties {
               const toets = this.toetsen.find((t) => t.aanvraag === a.id && t.volgnummer === x.volgnummer);
               return { op: x.op, toets: toets ? { op: toets.op, uitkomst: toets.uitkomst } : null };
             }),
-          bekendgemaaktOp: this.beschikkingen.find((b) => b.aanvraag === a.id)?.bekendgemaaktOp ?? null,
+          vaststelling: this.#vaststelling(a.id) ?? null,
         };
       },
       aanbiedingen: async (aanvraag) => this.aanbiedingen.filter((a) => a.aanvraag === aanvraag),
       toetsen: async (aanvraag) => this.toetsen.filter((t) => t.aanvraag === aanvraag),
-      isBekendgemaakt: async (aanvraag) => this.beschikkingen.some((b) => b.aanvraag === aanvraag),
-      bekendmaking: async (aanvraag) => {
-        const b = this.beschikkingen.find((x) => x.aanvraag === aanvraag);
-        return b && { dagtekening: b.dagtekening, bekendgemaaktOp: b.bekendgemaaktOp };
-      },
+      vaststelling: async (aanvraag) => this.#vaststelling(aanvraag),
+      vastgesteldeTekst: async (aanvraag) => this.beschikkingen.find((b) => b.aanvraag === aanvraag)?.inhoud,
+      naamVan: async (persoon) => this.namen.get(persoon) ?? '',
       aangebodenAanvragen: async () =>
         this.aanvragen.flatMap((a) => {
           const laatste = this.versies
@@ -240,6 +252,16 @@ export class GeheugenAanvraagopslag implements Beschikkingtransacties {
           throw new Error('deze aanvraag heeft al een beschikking (primaire sleutel in de database)');
         }
         this.beschikkingen.push({ ...beschikking, aanvraag });
+      },
+      voegVerzendingToe: async (melding, aanvraag, verzending) => {
+        eisLock(melding);
+        if (!this.beschikkingen.some((b) => b.aanvraag === aanvraag)) {
+          throw new Error('een verzending zonder beschikking (foreign key in de database)');
+        }
+        if (this.verzendingen.some((v) => v.aanvraag === aanvraag)) {
+          throw new Error('deze beschikking is al verstuurd (primaire sleutel in de database)');
+        }
+        this.verzendingen.push({ ...verzending, aanvraag });
       },
       productBij: async (voorziening) => this.producten.get(voorziening),
       bsnVan: async (persoon) => this.bsns.get(persoon),
@@ -328,6 +350,7 @@ export class GeheugenAanvraagopslag implements Beschikkingtransacties {
       this.aanbiedingen = kopie.aanbiedingen;
       this.toetsen = kopie.toetsen;
       this.beschikkingen = kopie.beschikkingen;
+      this.verzendingen = kopie.verzendingen;
       this.meldingen = kopie.meldingen;
       this.berichten = kopie.berichten;
       this.toewijzingen = kopie.toewijzingen;

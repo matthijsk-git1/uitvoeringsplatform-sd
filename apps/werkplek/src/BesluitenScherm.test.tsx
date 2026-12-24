@@ -3,11 +3,16 @@ import { describe, expect, it } from 'vitest';
 import { App } from './App';
 import type { Ik } from './bff/ik';
 import { gebruikNepBff, ok } from './test/nep-bff';
-import { bekendgemaaktBinnenTermijn, bekendgemaaktZonderEinddatum } from './voorbeelden/bekendgemaakt';
+import {
+  bekendgemaaktBinnenTermijn,
+  bekendgemaaktZonderEinddatum,
+  vastgesteldVoorDePost,
+} from './voorbeelden/bekendgemaakt';
 import {
   besluitWachtOpToets,
   besluitWachtOpVaststellen,
   besluitZonderEinddatum,
+  besluitZonderInstemming,
   besluitZonderVerslag,
 } from './voorbeelden/besluit';
 import { besluiten, geenBesluiten, metOnbekendeDatum } from './voorbeelden/besluiten';
@@ -292,11 +297,7 @@ describe('vaststellen en bekendmaken (R-030)', () => {
       { reden: 'onvolledig', ontbreekt: ['omvang', 'functie'] },
       'Er ontbreekt nog iets: de omvang (volume, eenheid en frequentie), de functie van wie namens het college besluit (instelling van de gemeente).',
     ],
-    [
-      422,
-      { reden: 'bekendmaken per post is nog niet mogelijk' },
-      'De inwoner stemde niet in met berichten via Mijn Wmo, en bekendmaken per post is nog niet mogelijk.',
-    ],
+    [409, { reden: 'al vastgesteld' }, 'De beschikking is al vastgesteld. De consulent verstuurt haar per post.'],
     [409, { reden: 'al bekendgemaakt' }, 'De beschikking is al vastgesteld en bekendgemaakt.'],
     [409, { reden: 'concept veranderd' }, 'Het concept is intussen veranderd.'],
     [
@@ -326,6 +327,28 @@ describe('vaststellen en bekendmaken (R-030)', () => {
     await screen.findByRole('alert');
     expect(apiVerzoeken()).toEqual([ZAAK, VASTSTELLEN]);
     expect(within(await kaart('Verslag van het onderzoek')).getByText(/^Versie 1,/)).toBeDefined();
+  });
+
+  it('zonder instemming met het portaal: vaststellen, en pas de consulent maakt bekend, per post (GC-152)', async () => {
+    bff.routes[ZAAK] = ok(besluitZonderInstemming);
+    bff.routes[VASTSTELLEN] = ok(vastgesteldVoorDePost);
+    open('/besluiten/A-6', besluitvormer);
+
+    expect(await screen.findByText(/^De inwoner stemde niet in met berichten via Mijn Wmo\./)).toBeDefined();
+    expect(screen.queryByRole('button', { name: 'Vaststellen en bekendmaken' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Vaststellen' }));
+    expect(screen.queryByText(/als bericht in Mijn Wmo/)).toBeNull();
+    fireEvent.click(await screen.findByRole('button', { name: 'Ja, vaststellen' }));
+
+    expect((await screen.findByRole('status')).textContent).toBe(
+      'De beschikking is vastgesteld. De consulent verstuurt haar per post.',
+    );
+    expect(screen.queryByRole('region', { name: 'Bekendgemaakt' })).toBeNull();
+    const uitkomst = await kaart('Vastgesteld');
+    expect(within(uitkomst).getByText('24 november 2026')).toBeDefined();
+    // Of het op tijd is, blijkt pas bij het versturen.
+    expect(within(uitkomst).getByText('1 december 2026')).toBeDefined();
+    expect(uitkomst.textContent).not.toMatch(/beslistermijn/);
   });
 
   it('zonder te bepalen einde van de beslistermijn: bekendgemaakt, en of het op tijd was is onbekend (#505)', async () => {

@@ -330,6 +330,8 @@ export type UitkomstAanvragen =
 export interface EigenAanvraag {
   readonly aanvraagdatum: string;
   readonly voorziening: string;
+  /** De dag waarop het besluit per post is verstuurd (JJJJ-MM-DD); null als dat niet zo is. */
+  readonly besluitVerstuurdOp: string | null;
 }
 
 /** Het bericht `ontvangstbevestiging aanvraag` zoals de inwoner het leest. */
@@ -476,7 +478,10 @@ export abstract class WerkMetHetPlatform extends Ability {
   abstract keurGoed(aanvraag: string): Promise<UitkomstBesluit>;
   /** Stuurt terug met een reden; null is zonder reden. */
   abstract stuurTerug(aanvraag: string, reden: string | null): Promise<UitkomstBesluit>;
-  abstract stelVastEnMaakBekend(aanvraag: string): Promise<UitkomstBesluit>;
+  /** Stelt vast; de stand zegt of de beschikking daarmee ook is bekendgemaakt, of nog op de post moet (R-030). */
+  abstract stelVast(aanvraag: string): Promise<UitkomstBesluit>;
+  /** Opent de brief met de vastgestelde beschikking en legt vast dat hij op deze dag op de post ging; geeft de brief. */
+  abstract verstuurBeschikkingPerPost(melding: string, dag: string): Promise<string>;
   /** Opent de beschikking en laat haar open staan; wat er daarna verandert, staat niet op dat scherm. */
   abstract openOmVastTeStellen(aanvraag: string): Promise<void>;
   /** Vaststellen en bekendmaken vanaf het scherm van `openOmVastTeStellen`, zonder opnieuw te openen. */

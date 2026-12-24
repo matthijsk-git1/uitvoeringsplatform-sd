@@ -105,7 +105,11 @@ export async function statusVan(ingelogd: IngelogdePagina, melding: string): Pro
 }
 
 /** De soort van een taak zoals de zaak hem noemt, terug naar de waarde van de API (ADR-0029). */
-const SOORT: Readonly<Record<string, string>> = { Overdracht: 'overdracht', Correctieverzoek: 'correctieverzoek' };
+const SOORT: Readonly<Record<string, string>> = {
+  Overdracht: 'overdracht',
+  Correctieverzoek: 'correctieverzoek',
+  'Besluit versturen': 'besluit versturen',
+};
 
 /**
  * De taken bij de melding, van de kaart Taken op de zaak (V4): per rij de soort, de status en van wie. "Van jou" is

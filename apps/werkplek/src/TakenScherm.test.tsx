@@ -486,6 +486,27 @@ describe('mijn taken zonder rol consulent', () => {
   });
 });
 
+it('een vastgestelde beschikking die nog op de post moet: een taak met de weg naar de brief, zonder afhandelknop (R-030)', async () => {
+  bff.routes['GET /api/taken'] = ok({
+    taken: [
+      {
+        id: 'versturen-1',
+        soort: 'besluit versturen',
+        melding: 'M-1',
+        correctieverzoek: null,
+        sinds: '2027-02-15T09:00:00.000Z',
+      },
+    ],
+  });
+  open();
+  expect((await screen.findByRole('link', { name: 'Bekijk besluit bij melding M-1' })).getAttribute('href')).toBe(
+    '/meldingen/M-1/besluit',
+  );
+  expect(screen.getByText('Besluit versturen')).toBeDefined();
+  expect(screen.getByText(/^De beschikking is vastgesteld\. Druk de brief af/)).toBeDefined();
+  expect(screen.queryByRole('button', { name: /afhandelen/i })).toBeNull();
+});
+
 it('AUD-020: een teruggestuurd besluit leidt naar het besluit zonder losse afhandelknop', async () => {
   bff.routes['GET /api/taken'] = ok({
     taken: [

@@ -608,7 +608,12 @@ export class GebruikHetPortaalViaDeBrowser extends GebruikHetPortaal {
     if (!(await gedaan.isVisible())) return null;
     const delen = /^U heeft op (\d{1,2} \p{L}+ \d{4}) (.+) aangevraagd\.$/u.exec((await gedaan.innerText()).trim());
     if (!delen) throw new Error('De kaart Aanvraag noemt de aanvraag niet zoals verwacht');
-    return { aanvraagdatum: kalenderdatum(delen[1] ?? ''), voorziening: delen[2] ?? '' };
+    const verstuurd = /is op (\d{1,2} \p{L}+ \d{4}) per post naar u verstuurd\./u.exec(await kaart.innerText())?.[1];
+    return {
+      aanvraagdatum: kalenderdatum(delen[1] ?? ''),
+      voorziening: delen[2] ?? '',
+      besluitVerstuurdOp: verstuurd === undefined ? null : kalenderdatum(verstuurd),
+    };
   }
 
   /**

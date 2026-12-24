@@ -1,5 +1,6 @@
 import { eersteWerkdagVanaf } from '../../kalender/domain/feestdagen.js';
 import { formatteerLang, type Kalenderdatum, kalenderdatum, plusDagen } from '../../kalender/domain/kalenderdatum.js';
+import { toetsVerzenddag as toetsVerzenddagVanBrief, type Verzenddagfout } from '../../kalender/domain/verzenddag.js';
 import type { RedenAndereOuder } from './andere-ouder.js';
 import type { Bevoegdheidsuitkomst } from './bevoegdheid.js';
 import type { RedenWoonplaats } from './woonplaats.js';
@@ -320,13 +321,9 @@ export const maakBekend = (besluit: VastgesteldJeugdbesluit, dag: Kalenderdatum)
   bezwaarTot: laatsteDagVoorBezwaar(dag),
 });
 
-export type Verzenddagfout =
-  | 'verzenddag is geen datum'
-  | 'verzenddag in de toekomst'
-  | 'verzenddag voor het vaststellen'
-  | 'brief nog niet geopend';
-
-/** De dag waarop de brief op de post ging. [P] Niet voordat iemand de brief kon afdrukken: anders is het gezag niet getoetst. */
+/**
+ * De dag waarop de brief op de post ging. [P] Niet voordat iemand de brief kon afdrukken: anders is het gezag niet getoetst.
+ */
 export function toetsVerzenddag(
   invoer: string,
   feiten: {
@@ -335,14 +332,14 @@ export function toetsVerzenddag(
     readonly briefGeopendOp: readonly Kalenderdatum[];
     readonly vandaag: Kalenderdatum;
   },
-): { readonly geldig: true; readonly dag: Kalenderdatum } | { readonly geldig: false; readonly fout: Verzenddagfout } {
-  const fout = (f: Verzenddagfout) => ({ geldig: false, fout: f }) as const;
-  const dag = leesDag(invoer);
-  if (!dag) return fout('verzenddag is geen datum');
-  if (dag > feiten.vandaag) return fout('verzenddag in de toekomst');
-  if (dag < feiten.dagtekening) return fout('verzenddag voor het vaststellen');
-  if (!feiten.briefGeopendOp.some((geopend) => geopend <= dag)) return fout('brief nog niet geopend');
-  return { geldig: true, dag };
+):
+  | { readonly geldig: true; readonly dag: Kalenderdatum }
+  | { readonly geldig: false; readonly fout: Verzenddagfout | 'brief nog niet geopend' } {
+  const toets = toetsVerzenddagVanBrief(invoer, feiten);
+  if (toets.geldig && !feiten.briefGeopendOp.some((geopend) => geopend <= toets.dag)) {
+    return { geldig: false, fout: 'brief nog niet geopend' };
+  }
+  return toets;
 }
 
 /** Undefined als een verplicht deel of de ondertekening ontbreekt; de use case weigert dan eerder met de reden. */

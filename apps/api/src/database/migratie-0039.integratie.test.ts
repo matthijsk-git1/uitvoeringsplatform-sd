@@ -91,13 +91,21 @@ const VAN_0038: Record<string, string> = {
   vernietigingsverklaring: 'SI',
 };
 
+/** De rechten van migratie 0059: de dag waarop een beschikking per post is bekendgemaakt. */
+const VAN_0059: Record<string, string> = { beschikking_verzending: 'D' };
+const KOLOMMEN_VAN_0059: Record<string, string> = {
+  beschikking: 'kanaal',
+  beschikking_verzending: 'aanvraag,verzonden_op',
+};
+
 /** Per tabel de kolommen die de vernietiger mag lezen zonder de hele tabel te mogen lezen. */
 const LEESBARE_KOLOMMEN: Record<string, string> = {
   aanbieding: 'aanvraag',
   aanvraag: 'id,melding',
   audit: 'actortype,doel,gemeente,handeling,id,object_id,objecttype,tijdstip',
   bericht: 'id,melding,persoon',
-  beschikking: 'aanvraag,dagtekening',
+  beschikking: 'aanvraag,dagtekening,kanaal',
+  beschikking_verzending: 'aanvraag,verzonden_op',
   betrokkenheid: 'koppelherkomst,melding,persoon',
   conceptbeschikking: 'aanvraag',
   conceptonderwerp: 'verslag',
@@ -179,9 +187,9 @@ async function alsVernietiger(trx: Transaction<Schema>, opdracht: string): Promi
 }
 
 describe('migratie 0039: wat de vernietiger mag', () => {
-  it('verwijderen alleen uit de tabellen van een zaak en van een persoon; verder alleen wat migratie 0038 gaf', async () => {
+  it('verwijderen alleen uit de tabellen van een zaak en van een persoon; verder alleen wat 0038 en 0059 gaven', async () => {
     await inTerugdraaiendeTransactie(async (trx) => {
-      const verwacht = { ...Object.fromEntries(VAN_ZAAK_OF_PERSOON.map((t) => [t, 'D'])), ...VAN_0038 };
+      const verwacht = { ...Object.fromEntries(VAN_ZAAK_OF_PERSOON.map((t) => [t, 'D'])), ...VAN_0038, ...VAN_0059 };
 
       expect(await tabelrechten(trx, ROL)).toEqual(verwacht);
     });
@@ -319,8 +327,8 @@ describe('migratie 0039: herhaalbaar (LES-0014)', () => {
 
       await m0039.down(trx);
       await m0039.down(trx);
-      expect(await tabelrechten(trx, ROL)).toEqual(VAN_0038);
-      expect(await kolomrechten(trx, ROL, 'SELECT')).toEqual({});
+      expect(await tabelrechten(trx, ROL)).toEqual({ ...VAN_0038, ...VAN_0059 });
+      expect(await kolomrechten(trx, ROL, 'SELECT')).toEqual(KOLOMMEN_VAN_0059);
       const { rows } = await sql<{ aantal: string }>`
         select count(*) as aantal from pg_proc where proname = 'vergrendel_melding_voor_vernietigen'`.execute(trx);
       expect(Number(rows[0]?.aantal)).toBe(0);

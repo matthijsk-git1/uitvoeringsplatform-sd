@@ -245,7 +245,8 @@ Aanvulling (2026-12-10, vaststellen en bekendmaken, stap B7) [F]:
   (403 met een auditregel); de aanvraag bestaat (404); al bekendgemaakt (409); de stand is `wacht op vaststellen`,
   anders 422 met de reden `niet aangeboden`, `toets ontbreekt` of `teruggestuurd`; de versie (409 `concept
   veranderd`); de verplichte delen, ook de functie en het mandaatbesluit uit de instelling (422 `onvolledig` met
-  `ontbreekt`); de instemming (422 `bekendmaken per post is nog niet mogelijk`).
+  `ontbreekt`); de instemming (422 `bekendmaken per post is nog niet mogelijk`; vervallen op 2026-12-23, zie de aanvulling over een beschikking per
+  post).
 - In één transactie, na de lock op de melding: de rij in `beschikking` met de volledige tekst als momentopname, het
   bericht `beschikking` voor de cliënt, de melding naar `afgerond` en één auditregel. De status zet `wmo-aanvraag` via
   de poort van `wmo-melding` (`rondAf`, optie 1A); de aanvraag schrijft niet zelf in `melding`.
@@ -404,3 +405,42 @@ De eerdere keuze om alleen de stand op het besluitscherm te tonen vervalt.
   Dezelfde regels voor hervatten en ingetrokken toegang gelden als bij het verslag (ADR-0028).
   Een bekendgemaakte beschikking kan niet worden hervat. Het aanbieden en vaststellen blijven de versies
   van het besluit én het verstrekte verslag controleren volgens AUD-001.
+
+## Aanvulling 2026-12-23 • Een beschikking per post (AUD-004, migratie 0059)
+
+- Status: besloten. Akkoord van Matthijs op 2026-12-23 op het plan "besluit per post", in twee handelingen. Voor Jeugd staat het in
+  ADR-0031, aanvulling 2026-12-23; de opties zijn dezelfde. Vervangt besluit 9 van briefing E waar dat zegt dat een beschikking zonder
+  instemming niet kan worden bekendgemaakt.
+
+Aanleiding:
+
+- [F] Zonder instemming mag een beschikking niet via het portaal (B-007 art. 2:8). Vaststellen weigerde, en de zaak kon niet verder terwijl
+  de beslistermijn doorliep.
+- [F] Een besluit werkt pas na bekendmaking, door toezending of uitreiking (art. 3:40 en 3:41 lid 1).
+
+Besluit:
+
+- Vaststellen en bekendmaken zijn per post twee handelingen. De besluitvormer stelt vast; de consulent van de melding drukt de brief af en legt
+  de dag van verzending vast. Via het portaal blijft het één handeling.
+- `beschikking` krijgt `kanaal` (`portaal` of `post`) en `vastgesteld_op`. Bij `portaal` staat `bekendgemaakt_op` er altijd, bij `post` nooit: de
+  bekendmaking is dan de rij in `beschikking_verzending`, hoogstens één per aanvraag. Geen van beide rijen verandert nog.
+- [P] `vastgesteld_op` stond niet in het plan. Zonder die kolom had een beschikking per post geen tijdstip, want `bekendgemaakt_op` is er dan
+  leeg.
+- Een zevende stand, `vastgesteld, nog te versturen`, afgeleid zoals de andere (optie 2A). Zolang die geldt, blijft de melding `in behandeling`,
+  loopt de beslistermijn door en heeft de zaak nog geen bewaarcategorie (R-034 van archief).
+- De taak `besluit versturen` is afgeleid, zoals `besluit teruggestuurd`: ze verdwijnt met het vastleggen van de verzending.
+- De toewijzing aan de aanbieder ontstaat bij het vastleggen van de verzending. Of ze gemaakt kan worden, toetst het systeem ook al bij het
+  vaststellen, zodat de brief niet weggaat en het vastleggen daarna strandt.
+- Anders dan bij Jeugd is er geen toets op gezag bij het openen van de brief, en dus geen eis dat de brief eerst is geopend.
+- Het systeem drukt niets af en verstuurt niets. De brief heeft geen adres.
+
+Gevolgen:
+
+- Positief: een cliënt zonder instemming krijgt een beschikking, en de bezwaartermijn begint op de echte dag.
+- Negatief: de verzenddag rust op wat de consulent vastlegt. Een vergissing is niet te herstellen in het systeem.
+- Omkeerbaarheid: hoog zolang er geen beschikking per post is. Daarna weigert het terugdraaien van de migratie.
+
+Open:
+
+- [Q] Aangetekend versturen of ander bewijs van verzending: jurist.
+- [Q] Het adres op de brief, ook bij een geheim adres: privacy officer.

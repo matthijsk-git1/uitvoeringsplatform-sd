@@ -14,7 +14,13 @@ import {
 import { openToewijzingstaak } from '../domain/aanbiedertoewijzing.js';
 import { afTeSluiten, type Jeugdtaak } from '../domain/taken.js';
 import { type RedenWoonplaats, woonplaatsHoudtTegen } from '../domain/woonplaats.js';
-import { JEUGDBESLUIT, JeugdbesluitOnvolledig, leesBesluit, vasteTekstVan } from './besluitstukken.js';
+import {
+  JEUGDBESLUIT,
+  JeugdbesluitOnvolledig,
+  leesBesluit,
+  redenNietMeerTeWijzigen,
+  vasteTekstVan,
+} from './besluitstukken.js';
 import {
   BEOORDELEN,
   eigenAanvraag,
@@ -52,6 +58,8 @@ export interface BesluitVoorDeConsulent extends Besluitinhoud {
   readonly woonplaatsHoudtTegen: RedenWoonplaats | null;
   /** Zoals het is bekendgemaakt, of null. */
   readonly besluit: Jeugdbesluit | null;
+  /** De dag waarop het op de post ging, of null. */
+  readonly verzondenOp: string | null;
 }
 
 export const BESLUIT_VOORBEREIDEN_VELDEN = [
@@ -72,6 +80,7 @@ export const BESLUIT_VOORBEREIDEN_VELDEN = [
   'beoordelingOntbreekt',
   'woonplaatsHoudtTegen',
   'besluit',
+  'verzondenOp',
 ] as const satisfies readonly (keyof BesluitVoorDeConsulent)[];
 
 async function voorDeConsulent(
@@ -92,7 +101,8 @@ async function voorDeConsulent(
     ontbreekt: ontbreektInBesluit(inhoud),
     beoordelingOntbreekt,
     woonplaatsHoudtTegen: woonplaatsHoudtTegen((await opslag.laatsteWoonplaats(aanvraag.id))?.uitkomst),
-    besluit: stukken.bekendmaking?.besluit ?? null,
+    besluit: stukken.bekendmaking ?? null,
+    verzondenOp: stukken.verzondenOp ?? null,
   };
 }
 
@@ -137,7 +147,8 @@ export class BesluitVoorbereiden {
       'opslaan',
       async (opslag, aanvraag) => {
         const { stukken, stand } = await leesBesluit(opslag, id);
-        if (stand === 'bekendgemaakt') return { weigering: new JeugdstandPastNiet('al bekendgemaakt') };
+        const vast = redenNietMeerTeWijzigen(stand);
+        if (vast !== null) return { weigering: new JeugdstandPastNiet(vast) };
         const aanbieders = await opslag.aanbiedersVoor(aanvraag.voorziening);
         const toets = toetsBesluitinvoer(
           invoer,
@@ -175,7 +186,8 @@ export class BesluitVoorbereiden {
       'aanbieden',
       async (opslag, aanvraag) => {
         const { stukken, stand, beoordeling, beoordelingOntbreekt } = await leesBesluit(opslag, id);
-        if (stand === 'bekendgemaakt') return { weigering: new JeugdstandPastNiet('al bekendgemaakt') };
+        const vast = redenNietMeerTeWijzigen(stand);
+        if (vast !== null) return { weigering: new JeugdstandPastNiet(vast) };
         const { laatste } = stukken;
         if ((laatste?.versie ?? 0) !== gezien) return { weigering: new JeugdstandPastNiet('concept veranderd') };
         if (stand === 'wacht op vaststellen') return { weigering: new JeugdstandPastNiet('al aangeboden') };

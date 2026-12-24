@@ -1,6 +1,7 @@
 import { jeugdconsulent } from '../../../apps/werkplek/src/voorbeelden/ik.ts';
 import {
   jeugdzaak,
+  jeugdzaakBesluitTeVersturen,
   jeugdzaakBijnaTwaalfZonderPortaal,
   jeugdzaakGeblokkeerd,
   jeugdzaakGesloten,
@@ -168,6 +169,13 @@ export const scherm: Scherm = {
       adres: ADRES,
       bff: { [ZAAK]: ok(jeugdzaakInAndereGemeente) },
       klaar: (pagina) => pagina.getByText(/^Het kind heeft zijn woonplaats in een andere gemeente\./),
+    },
+    {
+      naam: 'besluit-versturen',
+      beschrijving: 'Vastgesteld voor een ouder zonder berichten via het portaal: de taak om het besluit te versturen',
+      adres: ADRES,
+      bff: { [ZAAK]: ok(jeugdzaakBesluitTeVersturen) },
+      klaar: (pagina) => pagina.getByRole('link', { name: 'Naar het besluit' }),
     },
     {
       naam: 'na-het-besluit',

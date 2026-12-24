@@ -1,9 +1,13 @@
 import type { Page } from 'playwright';
 import { jeugdbesluitvormer } from '../../../apps/werkplek/src/voorbeelden/ik.ts';
-import { jeugdbesluitBekendgemaakt } from '../../../apps/werkplek/src/voorbeelden/jeugdbesluit-bekendgemaakt.ts';
+import {
+  jeugdbesluitBekendgemaakt,
+  jeugdbesluitVastgesteldVoorPost,
+} from '../../../apps/werkplek/src/voorbeelden/jeugdbesluit-vastgesteld.ts';
 import {
   terVaststelling,
   terVaststellingMetBezwaar,
+  terVaststellingPerPost,
   terVaststellingZonderBericht,
 } from '../../../apps/werkplek/src/voorbeelden/jeugdbesluit-ter-vaststelling.ts';
 import { ok, type Scherm } from '../scherm.ts';
@@ -46,6 +50,25 @@ export const scherm: Scherm = {
       bff: { [EEN]: ok(terVaststelling), [VASTSTELLEN]: ok(jeugdbesluitBekendgemaakt) },
       handeling: stelVast,
       klaar: (pagina) => pagina.getByRole('status').getByText(/^Het besluit is vastgesteld/),
+    },
+    {
+      naam: 'per-post',
+      beschrijving: 'De ouder stemde niet in met het portaal: vaststellen maakt het besluit nog niet bekend',
+      adres: ADRES,
+      bff: { [EEN]: ok(terVaststellingPerPost) },
+      handeling: (pagina) => pagina.getByRole('button', { name: 'Vaststellen', exact: true }).click(),
+      klaar: (pagina) => pagina.getByRole('button', { name: 'Ja, vaststellen' }),
+    },
+    {
+      naam: 'vastgesteld-per-post',
+      beschrijving: 'Vastgesteld; de consulent verstuurt het besluit per post',
+      adres: ADRES,
+      bff: { [EEN]: ok(terVaststellingPerPost), [VASTSTELLEN]: ok(jeugdbesluitVastgesteldVoorPost) },
+      async handeling(pagina) {
+        await pagina.getByRole('button', { name: 'Vaststellen', exact: true }).click();
+        await pagina.getByRole('button', { name: 'Ja, vaststellen' }).click();
+      },
+      klaar: (pagina) => pagina.getByRole('status').getByText(/De consulent verstuurt het per post/),
     },
     {
       naam: 'zonder-bericht',

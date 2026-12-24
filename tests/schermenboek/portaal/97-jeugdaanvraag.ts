@@ -1,5 +1,9 @@
 import { inwoner } from '../../../apps/portaal/src/voorbeelden/ik.ts';
-import { jeugdaanvraag, jeugdaanvraagMetBesluit } from '../../../apps/portaal/src/voorbeelden/jeugdaanvraag.ts';
+import {
+  jeugdaanvraag,
+  jeugdaanvraagBesluitPerPost,
+  jeugdaanvraagMetBesluit,
+} from '../../../apps/portaal/src/voorbeelden/jeugdaanvraag.ts';
 import { geenJeugddocumenten, jeugddocumenten } from '../../../apps/portaal/src/voorbeelden/jeugddocumenten.ts';
 import { nietGevonden, ok, type Scherm } from '../scherm.ts';
 
@@ -21,10 +25,10 @@ export const scherm: Scherm = {
     },
     {
       naam: 'zonder-instemming',
-      beschrijving: 'De ouder stemde niet in met berichten via het portaal: het besluit komt hier niet',
+      beschrijving: 'De ouder stemde niet in met berichten via het portaal: het besluit komt per post',
       adres,
       bff: { [AANVRAAG]: ok({ ...jeugdaanvraag, instemmingPortaal: false }), [DOCUMENTEN]: ok(geenJeugddocumenten) },
-      klaar: (pagina) => pagina.getByText(/^U krijgt het besluit niet via dit portaal\./),
+      klaar: (pagina) => pagina.getByText(/^U krijgt het besluit per post, niet via dit portaal\./),
     },
     {
       naam: 'met-document',
@@ -39,6 +43,13 @@ export const scherm: Scherm = {
       adres,
       bff: { [AANVRAAG]: ok(jeugdaanvraagMetBesluit), [DOCUMENTEN]: ok(jeugddocumenten) },
       klaar: (pagina) => pagina.getByRole('link', { name: 'Lees het besluit' }),
+    },
+    {
+      naam: 'besluit-per-post',
+      beschrijving: 'Het besluit ging per post: de dag van versturen, en geen link naar een bericht (R-043)',
+      adres,
+      bff: { [AANVRAAG]: ok(jeugdaanvraagBesluitPerPost), [DOCUMENTEN]: ok(geenJeugddocumenten) },
+      klaar: (pagina) => pagina.getByText('Per post verstuurd op'),
     },
     {
       naam: 'niet-gevonden',

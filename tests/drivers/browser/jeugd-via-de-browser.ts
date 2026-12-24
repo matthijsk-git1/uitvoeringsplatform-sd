@@ -71,11 +71,13 @@ export class VraagJeugdhulpInHetPortaalViaDeBrowser extends VraagJeugdhulpInHetP
     return pagina;
   }
 
-  override async vraagAan(kind: string): Promise<JeugdaanvraagBevestigd> {
+  override async vraagAan(kind: string, instemming: boolean): Promise<JeugdaanvraagBevestigd> {
     const pagina = await this.#formulier();
     await pagina.getByRole('radio', { name: new RegExp(`^${kind} `) }).check();
     await pagina.getByRole('textbox', { name: 'Waar heeft uw kind hulp bij nodig?' }).fill(TEKSTEN.hulpvraag);
-    await pagina.getByRole('checkbox', { name: 'Ik ontvang berichten over deze aanvraag via dit portaal' }).check();
+    await pagina
+      .getByRole('checkbox', { name: 'Ik ontvang berichten over deze aanvraag via dit portaal' })
+      .setChecked(instemming);
     await pagina.getByRole('button', { name: 'Aanvraag versturen' }).click();
     await pagina.getByRole('heading', { level: 1, name: 'Uw aanvraag is ontvangen' }).waitFor();
     const link = await pagina.getByRole('link', { name: 'Bekijk uw aanvraag' }).getAttribute('href');
@@ -96,7 +98,7 @@ export class VraagJeugdhulpInHetPortaalViaDeBrowser extends VraagJeugdhulpInHetP
   override async probeerAanTeVragen(kind: string): Promise<'aangevraagd' | 'geweigerd'> {
     const pagina = await this.#formulier();
     if ((await pagina.getByRole('radio', { name: new RegExp(`^${kind} `) }).count()) === 0) return 'geweigerd';
-    await this.vraagAan(kind);
+    await this.vraagAan(kind, true);
     return 'aangevraagd';
   }
 

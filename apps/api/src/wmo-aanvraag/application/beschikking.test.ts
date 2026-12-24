@@ -102,7 +102,7 @@ const fout = async (belofte: Promise<unknown>): Promise<unknown> =>
 
 /** Fatima slaat het volledige concept op en biedt versie 1 aan. */
 async function aangeboden(o: ReturnType<typeof opzet>, wie = FATIMA) {
-  await o.voorbereiden.opslaan(wie, 'M-1', CONCEPT);
+  await o.voorbereiden.opslaan(wie, 'M-1', CONCEPT, null);
   return o.voorbereiden.aanbieden(wie, 'M-1', { versie: 1, verslagversie: 1 });
 }
 
@@ -172,7 +172,7 @@ describe('R-028 de conceptbeschikking voorbereiden', () => {
   it('GC-146: opslaan mag onvolledig; de stand is concept en het beeld noemt wat ontbreekt', async () => {
     const o = opzet();
 
-    const beeld = await o.voorbereiden.opslaan(FATIMA, 'M-1', { ...CONCEPT, motivering: '  ' });
+    const beeld = await o.voorbereiden.opslaan(FATIMA, 'M-1', { ...CONCEPT, motivering: '  ' }, null);
 
     expect(beeld).toMatchObject({
       stand: 'concept',
@@ -184,7 +184,7 @@ describe('R-028 de conceptbeschikking voorbereiden', () => {
 
   it('aanbieden zonder motivering: 422 met wat ontbreekt, een auditregel, niets aangeboden (GC-146)', async () => {
     const o = opzet();
-    await o.voorbereiden.opslaan(FATIMA, 'M-1', { ...CONCEPT, motivering: '' });
+    await o.voorbereiden.opslaan(FATIMA, 'M-1', { ...CONCEPT, motivering: '' }, null);
 
     const f = await fout(o.voorbereiden.aanbieden(FATIMA, 'M-1', { versie: 1, verslagversie: 1 }));
 
@@ -196,9 +196,9 @@ describe('R-028 de conceptbeschikking voorbereiden', () => {
 
   it('elke keer opslaan met andere inhoud geeft een nieuwe versie; dezelfde inhoud niet (ADR-0037, optie 2A)', async () => {
     const o = opzet();
-    await o.voorbereiden.opslaan(FATIMA, 'M-1', CONCEPT);
-    await o.voorbereiden.opslaan(FATIMA, 'M-1', CONCEPT);
-    const beeld = await o.voorbereiden.opslaan(FATIMA, 'M-1', { ...CONCEPT, einddatum: '2027-09-30' });
+    await o.voorbereiden.opslaan(FATIMA, 'M-1', CONCEPT, null);
+    await o.voorbereiden.opslaan(FATIMA, 'M-1', CONCEPT, 1);
+    const beeld = await o.voorbereiden.opslaan(FATIMA, 'M-1', { ...CONCEPT, einddatum: '2027-09-30' }, 1);
 
     expect(o.opslag.versies.map((v) => v.volgnummer)).toEqual([1, 2]);
     expect(beeld).toMatchObject({ concept: { versie: 2, einddatum: '2027-09-30' } });
@@ -208,7 +208,7 @@ describe('R-028 de conceptbeschikking voorbereiden', () => {
   it('een fout in de vorm: 422 met de reden, geen versie', async () => {
     const o = opzet();
 
-    const f = await fout(o.voorbereiden.opslaan(FATIMA, 'M-1', { ...CONCEPT, einddatum: '2027-02-28' }));
+    const f = await fout(o.voorbereiden.opslaan(FATIMA, 'M-1', { ...CONCEPT, einddatum: '2027-02-28' }, null));
 
     expect(f).toMatchObject({ reden: 'einddatum voor de ingangsdatum' });
     expect(o.opslag.versies).toEqual([]);
@@ -218,11 +218,18 @@ describe('R-028 de conceptbeschikking voorbereiden', () => {
     const o = opzet();
 
     expect(
-      await fout(o.voorbereiden.opslaan(FATIMA, 'M-1', { ...CONCEPT, omvang: { ...CONCEPT.omvang, eenheid: 'uren' } })),
+      await fout(
+        o.voorbereiden.opslaan(FATIMA, 'M-1', { ...CONCEPT, omvang: { ...CONCEPT.omvang, eenheid: 'uren' } }, null),
+      ),
     ).toMatchObject({ reden: 'eenheid staat niet in de lijst' });
     expect(
       await fout(
-        o.voorbereiden.opslaan(FATIMA, 'M-1', { ...CONCEPT, omvang: { ...CONCEPT.omvang, frequentie: 'wekelijks' } }),
+        o.voorbereiden.opslaan(
+          FATIMA,
+          'M-1',
+          { ...CONCEPT, omvang: { ...CONCEPT.omvang, frequentie: 'wekelijks' } },
+          null,
+        ),
       ),
     ).toMatchObject({ reden: 'frequentie staat niet in de lijst' });
     expect(o.opslag.versies).toEqual([]);
@@ -232,11 +239,16 @@ describe('R-028 de conceptbeschikking voorbereiden', () => {
     const o = opzet();
     const REDEN = 'Synthetische reden: veiligheid van de cliënt.';
 
-    const beeld = await o.voorbereiden.opslaan(FATIMA, 'M-1', {
-      ...CONCEPT,
-      nietViaBerichtenverkeer: true,
-      redenNietViaBerichtenverkeer: REDEN,
-    });
+    const beeld = await o.voorbereiden.opslaan(
+      FATIMA,
+      'M-1',
+      {
+        ...CONCEPT,
+        nietViaBerichtenverkeer: true,
+        redenNietViaBerichtenverkeer: REDEN,
+      },
+      null,
+    );
 
     expect(beeld).toMatchObject({ concept: { versie: 1, redenNietViaBerichtenverkeer: REDEN, ontbreekt: [] } });
     expect(o.opslag.versies).toMatchObject([{ volgnummer: 1, redenNietViaBerichtenverkeer: REDEN }]);
@@ -248,13 +260,18 @@ describe('R-028 de conceptbeschikking voorbereiden', () => {
 
     // Een andere wijziging met dezelfde reden schrijft die regel niet nog eens; het vinkje weghalen ook niet.
     o.opslag.audit = [];
-    await o.voorbereiden.opslaan(FATIMA, 'M-1', {
-      ...CONCEPT,
-      einddatum: '2027-09-30',
-      nietViaBerichtenverkeer: true,
-      redenNietViaBerichtenverkeer: REDEN,
-    });
-    const zonder = await o.voorbereiden.opslaan(FATIMA, 'M-1', { ...CONCEPT, einddatum: '2027-09-30' });
+    await o.voorbereiden.opslaan(
+      FATIMA,
+      'M-1',
+      {
+        ...CONCEPT,
+        einddatum: '2027-09-30',
+        nietViaBerichtenverkeer: true,
+        redenNietViaBerichtenverkeer: REDEN,
+      },
+      1,
+    );
+    const zonder = await o.voorbereiden.opslaan(FATIMA, 'M-1', { ...CONCEPT, einddatum: '2027-09-30' }, 2);
     expect(zonder).toMatchObject({ concept: { versie: 3, redenNietViaBerichtenverkeer: null } });
     expect(o.audit()).toEqual([
       'C-15: beschikking voorbereiden beschikking A-1 (besluit voorbereiden)',
@@ -265,7 +282,7 @@ describe('R-028 de conceptbeschikking voorbereiden', () => {
   it('niet via het berichtenverkeer zonder reden: 422, er verandert niets, één auditregel van de weigering (GC-160)', async () => {
     const o = opzet();
 
-    const f = await fout(o.voorbereiden.opslaan(FATIMA, 'M-1', { ...CONCEPT, nietViaBerichtenverkeer: true }));
+    const f = await fout(o.voorbereiden.opslaan(FATIMA, 'M-1', { ...CONCEPT, nietViaBerichtenverkeer: true }, null));
 
     expect(f).toBeInstanceOf(BeschikkingGeweigerd);
     expect(f).toMatchObject({ reden: 'reden niet via het berichtenverkeer ontbreekt' });
@@ -276,7 +293,7 @@ describe('R-028 de conceptbeschikking voorbereiden', () => {
   it('zonder aanvraag: opslaan geweigerd met 422, een auditregel op de melding', async () => {
     const o = opzet();
 
-    const f = await fout(o.voorbereiden.opslaan(FATIMA, 'M-2', CONCEPT));
+    const f = await fout(o.voorbereiden.opslaan(FATIMA, 'M-2', CONCEPT, null));
 
     expect(f).toMatchObject({ reden: 'geen aanvraag' });
     expect(o.audit()).toEqual(['C-15: beschikking voorbereiden geweigerd melding M-2 (besluit voorbereiden)']);
@@ -287,11 +304,11 @@ describe('R-028 de conceptbeschikking voorbereiden', () => {
     ['de teamleider, toetser en besluitvormer', TARA],
   ])('%s: niet gevonden bij inzien, opslaan en aanbieden, elk met een auditregel', async (_naam, wie) => {
     const o = opzet();
-    await o.voorbereiden.opslaan(FATIMA, 'M-1', CONCEPT);
+    await o.voorbereiden.opslaan(FATIMA, 'M-1', CONCEPT, null);
     o.opslag.audit = [];
 
     expect(await fout(o.voorbereiden.inzien(wie, 'M-1'))).toBeInstanceOf(MeldingNietGevonden);
-    expect(await fout(o.voorbereiden.opslaan(wie, 'M-1', CONCEPT))).toBeInstanceOf(MeldingNietGevonden);
+    expect(await fout(o.voorbereiden.opslaan(wie, 'M-1', CONCEPT, null))).toBeInstanceOf(MeldingNietGevonden);
     expect(await fout(o.voorbereiden.aanbieden(wie, 'M-1', { versie: 1, verslagversie: 1 }))).toBeInstanceOf(
       MeldingNietGevonden,
     );
@@ -308,8 +325,8 @@ describe('R-028 de conceptbeschikking voorbereiden', () => {
 
   it('aanbieden van een oudere versie dan de laatste: 409 concept veranderd', async () => {
     const o = opzet();
-    await o.voorbereiden.opslaan(FATIMA, 'M-1', CONCEPT);
-    await o.voorbereiden.opslaan(FATIMA, 'M-1', { ...CONCEPT, einddatum: '2027-09-30' });
+    await o.voorbereiden.opslaan(FATIMA, 'M-1', CONCEPT, null);
+    await o.voorbereiden.opslaan(FATIMA, 'M-1', { ...CONCEPT, einddatum: '2027-09-30' }, 1);
 
     const f = await fout(o.voorbereiden.aanbieden(FATIMA, 'M-1', { versie: 1, verslagversie: 1 }));
 
@@ -332,7 +349,7 @@ describe('R-028 de conceptbeschikking voorbereiden', () => {
     const o = opzet();
     o.opslag.bezet.add('M-1');
 
-    expect(await fout(o.voorbereiden.opslaan(FATIMA, 'M-1', CONCEPT))).toBeInstanceOf(MeldingBezet);
+    expect(await fout(o.voorbereiden.opslaan(FATIMA, 'M-1', CONCEPT, null))).toBeInstanceOf(MeldingBezet);
 
     expect(o.opslag.versies).toEqual([]);
     expect(o.audit()).toEqual(['C-15: beschikking voorbereiden bezet melding M-1 (besluit voorbereiden)']);
@@ -405,10 +422,15 @@ describe('R-029 aanbieden, toetsen en terugsturen', () => {
       reden: ' de einddatum ontbreekt in de motivering ',
     });
     const gezien = await o.voorbereiden.inzien(FATIMA, 'M-1');
-    const aangepast = await o.voorbereiden.opslaan(FATIMA, 'M-1', {
-      ...CONCEPT,
-      motivering: `${MOTIVERING} Tot en met 31 augustus 2027.`,
-    });
+    const aangepast = await o.voorbereiden.opslaan(
+      FATIMA,
+      'M-1',
+      {
+        ...CONCEPT,
+        motivering: `${MOTIVERING} Tot en met 31 augustus 2027.`,
+      },
+      1,
+    );
     const opnieuw = await o.voorbereiden.aanbieden(FATIMA, 'M-1', { versie: 2, verslagversie: 1 });
     const goed = await o.besluiten.keurGoed(TARA, 'A-1', { versie: 2, verslagversie: 1 });
 
@@ -468,7 +490,7 @@ describe('R-029 aanbieden, toetsen en terugsturen', () => {
     await aangeboden(o);
     await o.besluiten.keurGoed(TARA, 'A-1', { versie: 1, verslagversie: 1 });
 
-    const beeld = await o.voorbereiden.opslaan(FATIMA, 'M-1', { ...CONCEPT, einddatum: '2027-09-30' });
+    const beeld = await o.voorbereiden.opslaan(FATIMA, 'M-1', { ...CONCEPT, einddatum: '2027-09-30' }, 1);
 
     expect(beeld).toMatchObject({ stand: 'concept', concept: { versie: 2 } });
     expect((await o.besluiten.lijst(TARA)).besluiten).toEqual([]);
@@ -580,7 +602,7 @@ describe('R-029 wat de toetser en de besluitvormer zien (PL6, GC-150)', () => {
 
   it('een beschikking die niet wacht (nog een concept): niet gevonden, met een auditregel', async () => {
     const o = opzet();
-    await o.voorbereiden.opslaan(FATIMA, 'M-1', CONCEPT);
+    await o.voorbereiden.opslaan(FATIMA, 'M-1', CONCEPT, null);
     o.opslag.audit = [];
 
     expect(await fout(o.besluiten.inzien(TARA, 'A-1'))).toBeInstanceOf(MeldingNietGevonden);
@@ -640,7 +662,7 @@ describe('R-029 wat de toetser en de besluitvormer zien (PL6, GC-150)', () => {
 
   it('de lijst: een concept, een teruggestuurde en een bekendgemaakte beschikking staan er niet in', async () => {
     const o = opzet();
-    await o.voorbereiden.opslaan(FATIMA, 'M-1', CONCEPT);
+    await o.voorbereiden.opslaan(FATIMA, 'M-1', CONCEPT, null);
     expect((await o.besluiten.lijst(TARA)).besluiten).toEqual([]);
 
     await o.voorbereiden.aanbieden(FATIMA, 'M-1', { versie: 1, verslagversie: 1 });

@@ -438,9 +438,18 @@ export async function zetJeugdaanvraagKlaarAlsTestgegeven(
 }
 
 /**
- * Het aangeboden besluit van zo'n aanvraag is bekendgemaakt, met een toewijzing waar nog geen bericht bij is omdat het
- * contactgegeven van de ouder beoordeeld moet worden (R-043 en R-044 van jeugd). Als testgegeven voor de toegankelijkheidscheck:
- * vaststellen via de API vraagt een ouder en een kind die de gezagsbron kent. Geen auditregel, net als de andere testgegevens.
+ * Het aangeboden besluit van zo'n aanvraag is vastgesteld, en moet nog per post naar de ouder (R-043 van jeugd). Als testgegeven
+ * voor de toegankelijkheidscheck: vaststellen via de API vraagt een ouder en een kind die de gezagsbron kent.
+ */
+export async function stelJeugdbesluitVastPerPostAlsTestgegeven(aanvraag: string, gemeente: string): Promise<void> {
+  await sql`insert into jeugdbesluit (aanvraag, concept, inhoud, dagtekening, kanaal, bekendgemaakt_op, vastgesteld_door)
+    select aanvraag, max(concept), '{}', '2026-11-27', 'post', null, 'u-testgegeven'
+    from jeugdaanbieding where aanvraag = ${aanvraag} group by aanvraag`.execute(alsBeheerder(gemeentecode(gemeente)));
+}
+
+/**
+ * Dat besluit is per post verstuurd, met een toewijzing waar nog geen bericht bij is omdat het
+ * contactgegeven van de ouder beoordeeld moet worden (R-043 en R-044 van jeugd). Geen auditregel, net als de andere testgegevens.
  */
 export async function maakJeugdbesluitBekendAlsTestgegeven(aanvraag: string, gemeente: string): Promise<void> {
   const toewijzing = randomUUID();
@@ -448,9 +457,8 @@ export async function maakJeugdbesluitBekendAlsTestgegeven(aanvraag: string, gem
   await alsBeheerder(gemeentecode(gemeente))
     .transaction()
     .execute(async (trx) => {
-      await sql`insert into jeugdbesluit (aanvraag, concept, inhoud, dagtekening, bekendgemaakt_op, vastgesteld_door)
-        select aanvraag, max(concept), '{}', '2026-11-30', ${tijdstip}, 'u-testgegeven'
-        from jeugdaanbieding where aanvraag = ${aanvraag} group by aanvraag`.execute(trx);
+      await sql`insert into jeugdbesluit_verzending (aanvraag, verzonden_op, actor, tijdstip)
+        values (${aanvraag}, '2026-11-30', 'u-testgegeven', ${tijdstip})`.execute(trx);
       await sql`insert into jeugdaanbiedertoewijzing (id, aanvraag, toewijzingsnummer, aanbieder, categorie, code, toegewezen_op,
           ingangsdatum, einddatum, omvang_volume, omvang_eenheid, omvang_frequentie)
         values (${toewijzing}, ${aanvraag}, nextval('jeugdtoewijzingsnummer_reeks'), 'aanbieder-vlietdorp', '45', 'VJ45',

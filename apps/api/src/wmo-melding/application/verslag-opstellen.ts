@@ -1,3 +1,4 @@
+import { ConceptVeranderd } from './concept-veranderd.js';
 import type { AuditRegel } from '../../audit/audittrail.js';
 import { type Correctiestatus, correctiestatus } from '../domain/correctie.js';
 import type { Doel } from '../../autorisatie/domain/doel.js';
@@ -65,6 +66,7 @@ export interface ConceptVoorDeConsulent {
   readonly verslag: string | null;
   /** `concept` zolang er niets is verstrekt; afgeleid, niet opgeslagen (ADR-0028). */
   readonly status: 'concept' | 'verstrekt';
+  readonly conceptversie: number | null;
   readonly bijgewerkt: string | null;
   readonly onderwerpen: readonly ConceptOnderwerp[];
   readonly versies: readonly VersieVoorDeConsulent[];
@@ -75,7 +77,7 @@ export interface ConceptVoorDeConsulent {
  * genest: wat de opslag nog meer meegeeft, komt niet in het antwoord. Een test bewaakt dat er geen veld bij komt.
  */
 export const CONCEPT_VELDEN = {
-  concept: ['melding', 'verslag', 'status', 'bijgewerkt', 'onderwerpen', 'versies'],
+  concept: ['melding', 'verslag', 'status', 'conceptversie', 'bijgewerkt', 'onderwerpen', 'versies'],
   onderwerp: ['letter', 'wettekst', 'stand', 'inhoud', 'nietVanToepassingReden', 'herkomst'],
   versie: ['versie', 'verstrektOp', 'verstrektAan', 'reactie', 'correctieverzoeken', 'status'],
   reactie: ['verslag', 'oplossing', 'aanvraag', 'tijdstip'],
@@ -98,6 +100,7 @@ function alleZeven(
     melding,
     verslag: opgeslagen?.verslag ?? null,
     status: versies.length === 0 ? 'concept' : 'verstrekt',
+    conceptversie: opgeslagen?.conceptversie ?? null,
     bijgewerkt: opgeslagen?.bijgewerkt ?? null,
     onderwerpen: ONDERWERPEN.map(({ letter, wettekst }) => {
       const inhoud = per.get(letter)?.inhoud ?? null;
@@ -189,6 +192,7 @@ export class ConceptBijwerken {
     medewerker: Medewerker,
     melding: string,
     invoer: readonly OnderwerpInvoer[],
+    gezien: number | null,
   ): Promise<ConceptVoorDeConsulent> {
     const tijdstip = this.nu();
     // ADR-0033, aanvulling 2026-11-14: bij een lock_timeout een auditregel in een nieuwe transactie.
@@ -201,7 +205,7 @@ export class ConceptBijwerken {
       () =>
         this.transacties.binnen(
           medewerker.gemeente,
-          async (opslag): Promise<ConceptVoorDeConsulent | 'niet gevonden' | OngeldigeInvoer> => {
+          async (opslag): Promise<ConceptVoorDeConsulent | 'niet gevonden' | OngeldigeInvoer | ConceptVeranderd> => {
             const weiger = async <T>(weigering: T): Promise<T> => {
               await opslag.schrijfAudit(regel(medewerker, 'verslag bijwerken geweigerd', 'melding', melding));
               return weigering;
@@ -210,13 +214,22 @@ export class ConceptBijwerken {
             if (!magBehandelen(medewerker, await opslag.vergrendelMelding(melding), DOEL)) {
               return weiger('niet gevonden' as const);
             }
+            const bestaand = await opslag.verslagVan(melding);
+            const huidig = bestaand === undefined ? undefined : await opslag.concept(bestaand);
+            if ((huidig?.conceptversie ?? null) !== gezien) return weiger(new ConceptVeranderd());
             const toets = toetsConcept(invoer);
             if (!toets.geldig) return weiger(new OngeldigeInvoer(toets.fout));
 
-            const verslag = await opslag.maakVerslag(this.nieuwId(), melding);
+            const verslag = bestaand ?? (await opslag.maakVerslag(this.nieuwId(), melding));
             const zeven = alleZeven(
               melding,
-              { verslag, bijgewerkt: tijdstip, bijgewerktDoor: medewerker.id, onderwerpen: toets.onderwerpen },
+              {
+                verslag,
+                conceptversie: (gezien ?? 0) + 1,
+                bijgewerkt: tijdstip,
+                bijgewerktDoor: medewerker.id,
+                onderwerpen: toets.onderwerpen,
+              },
               await versiesMetReactie(opslag, verslag),
             );
             await opslag.bewaarConcept(
@@ -237,7 +250,7 @@ export class ConceptBijwerken {
       bezet,
     );
     if (uitkomst === 'niet gevonden') throw new MeldingNietGevonden();
-    if (uitkomst instanceof OngeldigeInvoer) throw uitkomst;
+    if (uitkomst instanceof ConceptVeranderd || uitkomst instanceof OngeldigeInvoer) throw uitkomst;
     return uitkomst;
   }
 }

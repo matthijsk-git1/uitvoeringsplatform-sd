@@ -59,6 +59,14 @@ export interface Bevoegdheidsvaststelling {
   readonly tijdstip: string;
 }
 
+/** Een besluit dat per post is bekendgemaakt (R-043): alleen de dagen, niet wat erin staat. */
+export interface BesluitPerPostVerzonden {
+  /** JJJJ-MM-DD */
+  readonly dagtekening: string;
+  /** JJJJ-MM-DD */
+  readonly verzondenOp: string;
+}
+
 export interface Jeugdopslag {
   readonly personen: Personenopslag;
   /** Het Jeugdteam waar een aanvraag terechtkomt, of undefined als de gemeente er geen heeft ingesteld. */
@@ -76,6 +84,8 @@ export interface Jeugdopslag {
   /** De berichten voor deze persoon, nieuwste eerst. */
   berichtenVan(persoon: string): Promise<readonly Jeugdbericht[]>;
   bericht(id: string): Promise<Jeugdbericht | undefined>;
+  /** Undefined zolang het besluit er niet is, nog niet is verstuurd, of als bericht in het portaal staat. */
+  besluitPerPost(aanvraag: string): Promise<BesluitPerPostVerzonden | undefined>;
   voegBerichtToe(bericht: Jeugdbericht): Promise<void>;
   schrijfAudit(regel: AuditRegel): Promise<void>;
 }

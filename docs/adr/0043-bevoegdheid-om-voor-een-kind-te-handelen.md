@@ -159,6 +159,15 @@ aanvragen vraagt de API de gezagsbron opnieuw en zoekt het kind waarvan de sleut
   laatste andere aanvraag van dezelfde ouder voor hetzelfde kind. Is die er niet, dan weigert het herstel, tot de beheerder bevestigt
   dat ze vervalt. Doet de ouder daarna opnieuw een aanvraag, dan beslist de bron.
 
+## Aanvulling: de brief met een besluit (2026-12-23)
+
+- Status: besloten. Akkoord van Matthijs op 2026-12-23 (AUD-004; ADR-0031, aanvulling van dezelfde dag).
+- Besluit: `brief openen` is een handeling waarbij het gezag opnieuw wordt getoetst, zoals mailen en verzenden. Tussen vaststellen en
+  versturen kunnen dagen zitten. Is de ouder niet bevoegd, geblokkeerd of zwijgt de bron, dan is er geen brief, met een taak zoals bij R-039.
+- De dag van versturen vastleggen toetst het gezag niet opnieuw: de brief is dan al weg, en de toewijzing toetst zelf vlak voor elke poging.
+- Gevolg: is het gezag voorgoed weg of is het kind twaalf, dan blijft het vastgestelde besluit liggen. De route daarvoor hoort bij AUD-002
+  en AUD-003.
+
 ## Open punten
 
 - [Q] Mag een gemeente het gezag bevragen voordat er een aanvraag is? Privacy officer (vraag 2 in het plan).

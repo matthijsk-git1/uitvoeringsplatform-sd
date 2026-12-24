@@ -155,7 +155,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Verslagopslag
     concept: async (verslag) => {
       const kop = await trx
         .selectFrom('verslagconcept')
-        .select(['bijgewerkt', 'bijgewerkt_door'])
+        .select(['conceptversie', 'bijgewerkt', 'bijgewerkt_door'])
         .where('verslag', '=', verslag)
         .executeTakeFirst();
       if (kop === undefined) return undefined;
@@ -167,6 +167,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Verslagopslag
         .execute();
       return {
         verslag,
+        conceptversie: kop.conceptversie,
         bijgewerkt: new Date(kop.bijgewerkt).toISOString(),
         bijgewerktDoor: kop.bijgewerkt_door,
         onderwerpen: onderwerpen.map(onderwerpUit),
@@ -176,7 +177,13 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Verslagopslag
       await trx
         .insertInto('verslagconcept')
         .values({ verslag, bijgewerkt, bijgewerkt_door: door })
-        .onConflict((oc) => oc.column('verslag').doUpdateSet({ bijgewerkt, bijgewerkt_door: door }))
+        .onConflict((oc) =>
+          oc.column('verslag').doUpdateSet((eb) => ({
+            conceptversie: eb('verslagconcept.conceptversie', '+', 1),
+            bijgewerkt,
+            bijgewerkt_door: door,
+          })),
+        )
         .execute();
       await trx
         .insertInto('conceptonderwerp')

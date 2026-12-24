@@ -122,7 +122,7 @@ const fout = async (belofte: Promise<unknown>): Promise<unknown> =>
 
 /** Fatima bereidt voor en biedt aan op versie 1 van het verslag. */
 async function aangeboden(o: Opzet): Promise<void> {
-  await o.voorbereiden.opslaan(FATIMA, 'M-1', CONCEPT);
+  await o.voorbereiden.opslaan(FATIMA, 'M-1', CONCEPT, null);
   await o.voorbereiden.aanbieden(FATIMA, 'M-1', V1);
 }
 
@@ -226,7 +226,7 @@ describe('R-028, R-029 en R-030: een nieuwe versie van het verslag laat de aanbi
   it('GC-194: aangeboden en goedgekeurd zonder verslag; het eerste verslag laat de aanbieding vervallen', async () => {
     const ZONDER = { versie: 1, verslagversie: null };
     const o = opzet('altijd', 'zonder verslag');
-    await o.voorbereiden.opslaan(FATIMA, 'M-1', CONCEPT);
+    await o.voorbereiden.opslaan(FATIMA, 'M-1', CONCEPT, null);
     expect(await o.voorbereiden.aanbieden(FATIMA, 'M-1', ZONDER)).toMatchObject({ stand: 'wacht op toets' });
     expect(o.opslag.aanbiedingen).toMatchObject([{ verslagversie: 0 }]);
     await o.besluiten.keurGoed(TOETSER, 'A-1', ZONDER);
@@ -247,7 +247,7 @@ describe('R-028, R-029 en R-030: een nieuwe versie van het verslag laat de aanbi
   it('zonder verstrekt verslag, en zonder dat er een komt, kan de hele weg zoals altijd (GC-194)', async () => {
     const ZONDER = { versie: 1, verslagversie: null };
     const o = opzet('altijd', 'zonder verslag');
-    await o.voorbereiden.opslaan(FATIMA, 'M-1', CONCEPT);
+    await o.voorbereiden.opslaan(FATIMA, 'M-1', CONCEPT, null);
     await o.voorbereiden.aanbieden(FATIMA, 'M-1', ZONDER);
     await o.besluiten.keurGoed(TOETSER, 'A-1', ZONDER);
     await o.vaststellen.stelVast(BESLUITVORMER, 'A-1', ZONDER);
@@ -286,7 +286,7 @@ describe('R-028, R-029 en R-030: een nieuwe versie van het verslag laat de aanbi
 
   it('ook de eerste keer aanbieden kan niet op een versie die niet meer de laatste is (GC-195)', async () => {
     const o = opzet('altijd');
-    await o.voorbereiden.opslaan(FATIMA, 'M-1', CONCEPT);
+    await o.voorbereiden.opslaan(FATIMA, 'M-1', CONCEPT, null);
     o.verstrek(2);
 
     expect(await fout(o.voorbereiden.aanbieden(FATIMA, 'M-1', V1))).toMatchObject(VERSLAG_VERANDERD);
@@ -307,7 +307,7 @@ describe('R-028, R-029 en R-030: een nieuwe versie van het verslag laat de aanbi
     o.verstrek(2);
 
     const anders = { ...CONCEPT, motivering: 'Synthetisch: aangepast aan versie 2.' };
-    expect(await o.voorbereiden.opslaan(FATIMA, 'M-1', anders)).toMatchObject({
+    expect(await o.voorbereiden.opslaan(FATIMA, 'M-1', anders, 1)).toMatchObject({
       stand: 'concept',
       concept: { versie: 2 },
     });
@@ -325,7 +325,7 @@ describe('wat de consulent, de toetser en de besluitvormer meesturen', () => {
     ['met een andere versie van het verslag', { versie: 1, verslagversie: 2 }],
   ])('%s: 409 `verslag veranderd` bij elke handeling, zonder dat er iets wordt vastgelegd', async (_naam, invoer) => {
     const o = opzet('altijd');
-    await o.voorbereiden.opslaan(FATIMA, 'M-1', CONCEPT);
+    await o.voorbereiden.opslaan(FATIMA, 'M-1', CONCEPT, null);
     expect(await fout(o.voorbereiden.aanbieden(FATIMA, 'M-1', invoer))).toMatchObject(VERSLAG_VERANDERD);
     expect(o.opslag.aanbiedingen).toEqual([]);
 

@@ -129,7 +129,7 @@ async function verstrektMetVerzoeken(
   melding: string,
   aantal: number,
 ): Promise<{ verslag: string; verzoeken: string[] }> {
-  await bijwerken().bijwerken(C1, melding, onderwerpen('Synthetisch: woont alleen.'));
+  await bijwerken().bijwerken(C1, melding, onderwerpen('Synthetisch: woont alleen.'), null);
   const { verslag } = await verstrekken().verstrekken(C1, melding, NU);
   const persoon = (
     await db.selectFrom('betrokkenheid').select('persoon').where('melding', '=', melding).executeTakeFirstOrThrow()
@@ -246,9 +246,31 @@ const versiesVan = async (verslag: string) =>
   ).map((r) => r.versie);
 
 describe('gelijktijdig op één melding tegen postgres (ADR-0033)', () => {
+  it('AUD-021: twee eerste schrijvers, ook bij exact hetzelfde tijdstip', async () => {
+    const melding = await nieuweMelding();
+    const a = metPoort();
+    const eerste = bijwerken(a.transacties).bijwerken(C1, melding, onderwerpen('Synthetisch A'), null);
+    await a.isGedaan;
+    const { stand, uitkomst } = await laatBotsen(a.ga, () =>
+      bijwerken().bijwerken(C1, melding, onderwerpen('Synthetisch B'), null),
+    );
+    expect(stand).toBe('wacht op A');
+    const { verslag } = await eerste;
+    expect(await uitkomst).toBe(new ConceptVeranderd().name);
+    if (!verslag) throw new Error('Geen verslag');
+    expect((await auditVan(C1, melding, verslag)).slice(-1)).toEqual([
+      { handeling: 'verslag bijwerken geweigerd', objecttype: 'melding' },
+    ]);
+    const tweede = await bijwerken().bijwerken(C1, melding, onderwerpen('Synthetisch C'), 1);
+    expect(tweede.conceptversie).toBe(2);
+    await expect(bijwerken().bijwerken(C1, melding, onderwerpen('Synthetisch D'), 1)).rejects.toBeInstanceOf(
+      ConceptVeranderd,
+    );
+  });
+
   it('twee keer verstrekken: B wacht op A en krijgt daarna 409 met één auditregel', async () => {
     const melding = await nieuweMelding();
-    await bijwerken().bijwerken(C1, melding, onderwerpen('Synthetisch: woont alleen.'));
+    await bijwerken().bijwerken(C1, melding, onderwerpen('Synthetisch: woont alleen.'), null);
 
     const a = metPoort();
     const eerste = verstrekken(a.transacties).verstrekken(C1, melding, NU);
@@ -395,12 +417,12 @@ describe('gelijktijdig op één melding tegen postgres (ADR-0033)', () => {
 
     it('het concept bijwerken: B wacht, krijgt daarna 404 met een auditregel; het concept blijft', async () => {
       const melding = await nieuweMelding();
-      const { verslag } = await bijwerken().bijwerken(C1, melding, onderwerpen('Synthetisch: oud.'));
+      const { verslag } = await bijwerken().bijwerken(C1, melding, onderwerpen('Synthetisch: oud.'), null);
       if (verslag === null) throw new Error('geen verslag');
 
       const a = await herverdeelOpen(melding);
       const { stand, uitkomst: b } = await laatBotsen(a.ga, () =>
-        bijwerken().bijwerken(C1, melding, onderwerpen('Synthetisch: nieuw.')),
+        bijwerken().bijwerken(C1, melding, onderwerpen('Synthetisch: nieuw.'), null),
       );
       expect(stand).toBe('wacht op A');
       await a.klaar;
@@ -420,7 +442,7 @@ describe('gelijktijdig op één melding tegen postgres (ADR-0033)', () => {
 
     it('verstrekken: B wacht, krijgt daarna 404 met een auditregel; er is geen versie', async () => {
       const melding = await nieuweMelding();
-      const { verslag } = await bijwerken().bijwerken(C1, melding, onderwerpen('Synthetisch: oud.'));
+      const { verslag } = await bijwerken().bijwerken(C1, melding, onderwerpen('Synthetisch: oud.'), null);
       if (verslag === null) throw new Error('geen verslag');
 
       const a = await herverdeelOpen(melding);

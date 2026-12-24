@@ -234,3 +234,18 @@ de dag van verstrekken bepaalt of het onderzoek op tijd was (punt 1). [P]
   blijven gelijk. [P]
 - **Gevolgen:** verstrekken en verwerken schrijven ook in `bericht`; de app-rol had daar al `INSERT`. Een unieke index
   op (`verslag`, `versie`) houdt het op één bericht per versie. Omkeerbaar: het bericht niet meer maken. [P]
+
+## Aanvulling 2026-12-23 · gelijktijdig opslaan (AUD-021)
+
+- Besluit van Matthijs [P]. De uitzondering voor PUT uit besluit B5 vervalt. Een consulent stuurt bij opslaan
+  de `conceptversie` uit het gelezen verslag mee. Null betekent dat er nog geen opgeslagen concept was.
+  Weglaten of een ongeldige vorm geeft 400. De API controleert onder de lock op de melding eerst de toegang
+  en daarna het nummer. Bij verschil volgt 409 met reden `concept veranderd` en één auditregel
+  `verslag bijwerken geweigerd` op de melding. Er wordt niets overschreven.
+- Migratie 0057 start bestaande concepten op 1. Iedere opslag, ook bij het verwerken van een correctie, verhoogt
+  het nummer. Zo blijven twee wijzigingen met dezelfde kloktijd te onderscheiden. De verstrekte versies en de
+  bestaande toets op `bijgewerkt` bij delen en verwerken blijven apart.
+- De werkplek haalt na dit conflict de actuele inhoud opnieuw op met de gebruikelijke autorisatie en audit.
+  De consulent vergelijkt de verschillen en verwerpt de eigen invoer of hervat de bewerking. Alleen een nieuwe
+  opdracht tot opslaan vervangt het hele concept. Ook die opdracht controleert de versie. Bij 401, 403 of 404
+  tijdens opslaan of vergelijken verdwijnt het formulier. De invoer blijft alleen tijdens het bewerken in geheugen.

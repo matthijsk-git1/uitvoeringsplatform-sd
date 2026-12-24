@@ -7,7 +7,7 @@ import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
 import { Keuzelijst } from '@uitvoeringsplatform/design-system/keuzelijst';
 import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { Veld, type Veldkoppeling } from '@uitvoeringsplatform/design-system/veld';
-import { type FormEvent, type ReactNode, useEffect, useState } from 'react';
+import { type FormEvent, type ReactNode, useCallback, useEffect, useState } from 'react';
 import type { Besluitstand } from './bff/jeugd';
 import {
   biedBesluitAan,
@@ -23,12 +23,13 @@ import {
 import type { Jeugdhandeling } from './bff/jeugdhandeling';
 import { useFocusNa } from './focus-na';
 import { BekendgemaaktJeugdbesluit, VasteDelen } from './Jeugdbesluitdelen';
+import { JeugdBesluitVersturen } from './JeugdBesluitVersturen';
 import { TELEFOON_FOUT, waaromNietVaststellen, watOntbreekt, weigering } from './jeugdeisen';
 import { tijdstip } from './opmaak';
 import './verslag.css';
 
 // Het besluit voorbereiden (R-043 van jeugd): de jeugdconsulent vult het concept in, slaat het op en biedt het aan. Een ander
-// stelt het vast (`./JeugdVaststellenScherm.tsx`). Een nieuwe versie trekt een eerdere aanbieding in. De API zegt wat ontbreekt
+// stelt het vast (`./JeugdVaststellenScherm.tsx`). Gaat het per post, dan verstuurt de consulent het (`./JeugdBesluitVersturen.tsx`). Een nieuwe versie trekt een eerdere aanbieding in. De API zegt wat ontbreekt
 // en wat er in de weg staat; het scherm rekent niets uit. Vrije tekst over een kind: niets in browseropslag of in een log.
 
 type Stand =
@@ -38,12 +39,14 @@ type Stand =
   | { soort: 'fout' };
 
 const BERICHT = 'jeugdbesluit-bericht';
+const VERSTUURD = 'jeugdbesluit-verstuurd';
 
 const STANDEN: Record<Besluitstand, string> = {
   'geen concept': 'Er is nog niets opgeslagen.',
   concept: 'Het concept is opgeslagen en nog niet aangeboden.',
   'wacht op vaststellen':
     'Het besluit is aangeboden en wacht op vaststellen. Sla je iets anders op, dan bied je het daarna opnieuw aan.',
+  'vastgesteld, nog te versturen': 'Het besluit is vastgesteld, en moet nog per post naar de ouder.',
   bekendgemaakt: 'Het besluit is vastgesteld en bekendgemaakt.',
 };
 
@@ -83,17 +86,31 @@ const VOLUME_FOUT = 'volume is geen positief geheel getal';
 
 export function JeugdbesluitScherm({ id }: { id: string }) {
   const [stand, zetStand] = useState<Stand>({ soort: 'laden' });
+  const [verstuurd, zetVerstuurd] = useState<{ soort: 'info' | 'fout'; tekst: string }>();
+  const focusNa = useFocusNa();
+
+  const laad = useCallback(
+    (nogActief: () => boolean = () => true) =>
+      haalBesluitVoorbereiden(id).then(
+        (b) => nogActief() && zetStand(b ? { soort: 'gevonden', besluit: b } : { soort: 'niet gevonden' }),
+        () => nogActief() && zetStand({ soort: 'fout' }),
+      ),
+    [id],
+  );
 
   useEffect(() => {
     let actief = true;
-    haalBesluitVoorbereiden(id).then(
-      (b) => actief && zetStand(b ? { soort: 'gevonden', besluit: b } : { soort: 'niet gevonden' }),
-      () => actief && zetStand({ soort: 'fout' }),
-    );
+    void laad(() => actief);
     return () => {
       actief = false;
     };
-  }, [id]);
+  }, [laad]);
+
+  async function naVersturen(bericht: { soort: 'info' | 'fout'; tekst: string }) {
+    await laad();
+    zetVerstuurd(bericht);
+    focusNa(VERSTUURD);
+  }
 
   return (
     <>
@@ -112,17 +129,46 @@ export function JeugdbesluitScherm({ id }: { id: string }) {
           Het besluit kon niet worden opgehaald. Vernieuw de pagina om het opnieuw te proberen.
         </Mededeling>
       )}
-      {stand.soort === 'gevonden' &&
-        (stand.besluit.besluit ? (
-          <>
-            <Paragraph>{STANDEN.bekendgemaakt}</Paragraph>
-            <BekendgemaaktJeugdbesluit besluit={stand.besluit.besluit} />
-          </>
-        ) : (
-          <Voorbereiden besluit={stand.besluit} onVeranderd={(besluit) => zetStand({ soort: 'gevonden', besluit })} />
-        ))}
+      <div role="status" id={VERSTUURD} tabIndex={-1}>
+        {verstuurd && <Mededeling soort={verstuurd.soort}>{verstuurd.tekst}</Mededeling>}
+      </div>
+      {stand.soort === 'gevonden' && (
+        <Besluit
+          besluit={stand.besluit}
+          onVeranderd={(besluit) => zetStand({ soort: 'gevonden', besluit })}
+          onVerstuurd={(bericht) => void naVersturen(bericht)}
+        />
+      )}
     </>
   );
+}
+
+function Besluit({
+  besluit,
+  onVeranderd,
+  onVerstuurd,
+}: {
+  besluit: JeugdbesluitVoorbereiden;
+  onVeranderd: (besluit: JeugdbesluitVoorbereiden) => void;
+  onVerstuurd: (bericht: { soort: 'info' | 'fout'; tekst: string }) => void;
+}) {
+  if (besluit.besluit) {
+    return (
+      <>
+        <Paragraph>{STANDEN.bekendgemaakt}</Paragraph>
+        <BekendgemaaktJeugdbesluit besluit={besluit.besluit} verzondenOp={besluit.verzondenOp} />
+      </>
+    );
+  }
+  if (besluit.stand === 'vastgesteld, nog te versturen') {
+    return (
+      <>
+        <Paragraph>{STANDEN[besluit.stand]}</Paragraph>
+        <JeugdBesluitVersturen aanvraag={besluit.aanvraag} onAfloop={onVerstuurd} />
+      </>
+    );
+  }
+  return <Voorbereiden besluit={besluit} onVeranderd={onVeranderd} />;
 }
 
 function Voorbereiden({

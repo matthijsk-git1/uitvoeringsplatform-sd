@@ -49,6 +49,8 @@ voorstel, [A] aanname, [Q] open vraag.
 | JG-I3 | G1 | De aanvrager ziet iets van de andere ouder | Portaal kent alleen "in behandeling"; geen naam, adres of uitkomst in een antwoord | J5, gebouwd | V-J9, V-J10; lijst van velden per antwoord |
 | JG-I4 | G4 | Een huisgenoot of ex leest de mail | Geen kind, zaak of "Jeugd" in onderwerp of tekst; toets vóór elke poging. De kennisgever leest de BSN's alleen van berichten die nog open staan, via een view | J6, gebouwd | V-J14, V-J15; lijst van woorden die niet mogen; `jeugdkennisgeving.test.ts` |
 | JG-I5 | G5 | Een geheim adres gaat naar de aanbieder en via die naar de andere ouder | Adres van de gezagsdrager alleen als het gelijk is aan dat van het kind; anders vult een mens een telefoonnummer in; bij gevaar geen bericht (OP003). De consulent leest alleen dat de adressen verschillen, niet welke | J8, gebouwd | V-J16; `aanbiedertoewijzing.test.ts` |
+| JG-I14 | G2, G5 | Een brief met het besluit gaat naar een ouder die geen gezag meer heeft, of naar een adres dat geheim moet blijven | Het openen toetst het gezag opnieuw; daarvoor kan er geen verzenddag zijn. Geen adres in de brief of op het scherm; de consulent zoekt het op in de BRP | AUD-004, gebouwd | GC-198; `besluitroute.test.ts` |
+| JG-R4 | G3 | Achteraf is niet te zien of en wanneer een besluit is verstuurd | De verzenddag met wie en wanneer, één keer en niet te wijzigen; elke keer openen een auditregel | AUD-004, gebouwd; bewijs van de post zelf: [Q] jurist | GC-198; `migratie-0058.integratie.test.ts` |
 | JG-I10 | G5 | Het bericht zegt meer dan de aanbieder nodig heeft | Alleen kind, product en één ouder; geen BSN van de ouder, geen hulpvraag, beoordeling of motivering, niets over de andere ouder | J8, gebouwd | V-J16; `ijw-berichten.test.ts`, `jeugdverzending.integratie.test.ts` |
 | JG-I11 | G5 | Via de verzender lekt het gezin uit de database | De rol leest over het gezin alleen twee views, een voor de toets van het gezag en een voor de JW301; allebei leeg zodra het bericht is aangenomen; geen BSN in log, taak of audit | J8, gebouwd; de JW301 sinds issue 545 | `migratie-0052.integratie.test.ts`, `migratie-0055.integratie.test.ts`, `jeugdverzending.integratie.test.ts` |
 | JG-I12 | G5 | Het bericht noemt een ouder die geen gezag meer heeft | Vlak voor elke poging een verse toets; anders blijft het liggen, met een taak | J8, gebouwd | V-J17 |
@@ -73,5 +75,6 @@ voorstel, [A] aanname, [Q] open vraag.
 - [A] Wie met een ouder meekijkt op diens scherm, ziet wat die ouder ziet.
 - [A] Verandert het gezag, dan merkt het systeem dat pas bij de volgende handeling. Het krijgt geen bericht uit de BRP.
 - [Q] Een gezagsbron die achterloopt op een uitspraak van de rechter. De blokkade helpt alleen als de gemeente het hoort.
+- [A] Een brief die is afgedrukt, is buiten het systeem: wie hem ziet of kwijtraakt, blijft onbekend.
 - [Q] Is een bericht eenmaal weg, dan haalt het systeem het niet terug, ook niet als het gezag daarna verandert.
 - [Q] Een DPIA is nodig voor echt gebruik (B-020 art. 35 lid 3). Voor de PoC met verzonnen gegevens niet.

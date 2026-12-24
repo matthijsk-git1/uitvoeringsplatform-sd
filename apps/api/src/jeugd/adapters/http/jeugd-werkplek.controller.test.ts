@@ -15,6 +15,7 @@ import {
 import { TokenControle } from '../../../authenticatie/token-controle.js';
 import { GeheugenInhoudsopslag } from '../../../documentinhoud/application/geheugen-inhoudsopslag.testhulp.js';
 import { parseGemeente } from '../../../gemeente/gemeente.js';
+import { kalenderdatum } from '../../../kalender/domain/kalenderdatum.js';
 import { LogModule } from '../../../log/log.module.js';
 import { TESTBSN_A } from '../../../testhulp/bsn.testhulp.js';
 import { GeheugenJeugdwerk, jeugdaanvraag } from '../../application/geheugen-jeugdwerk.testhulp.js';
@@ -24,11 +25,14 @@ import { GezagBehandelen } from '../../application/gezag-behandelen.js';
 import { Jeugdbesluiten } from '../../application/jeugdbesluiten.js';
 import { JeugddocumentenBehandelen } from '../../application/jeugddocumenten-consulent.js';
 import { JeugdwerkVerdelen } from '../../application/jeugdwerk-verdelen.js';
+import type { KinderenToetsen } from '../../application/kinderen-toetsen.js';
+import { BesluitPerPost } from '../../application/besluit-per-post.js';
 import { JeugdzakenBehandelen } from '../../application/jeugdzaken-behandelen.js';
 import { toewijzingsberichtenInDeTest } from '../../application/geheugen-toewijzing.testhulp.js';
 import { ToewijzingOpnieuwVersturen } from '../../application/toewijzing-volgen.js';
 import { DossierSluiten } from '../../application/dossier-sluiten.js';
 import { WoonplaatsVastleggen } from '../../application/woonplaats-vastleggen.js';
+import { type Besluitinhoud, stelBesluitOp, vasteTekst } from '../../domain/besluit.js';
 import { JeugdbesluitController } from './jeugdbesluit.controller.js';
 import { JeugddocumentenController } from './jeugddocumenten.controller.js';
 import { JeugdWerkplekController } from './jeugd-werkplek.controller.js';
@@ -44,6 +48,26 @@ const transacties: Pick<GeheugenJeugdwerk, 'binnen'> = { binnen: (gemeente, werk
 
 const inhoud = new GeheugenInhoudsopslag();
 const berichten = toewijzingsberichtenInDeTest();
+
+/** De bron zegt altijd "bevoegd"; elke toets wordt vastgelegd, zoals in het echt. */
+const toets: Pick<KinderenToetsen, 'vanDeAanvrager'> = {
+  vanDeAanvrager: async (_gemeente, aanvraag, handeling, tijdstip) => ({
+    bevoegdheid: { regel: 'R-039', uitkomst: 'bevoegd', andereOuderNodig: false },
+    legVast: (o) =>
+      o.voegVaststellingToe({
+        id: `JV-${opslag.vaststellingen.length + 1}`,
+        ouder: 'p-ouder',
+        jeugdige: 'p-kind',
+        aanvraag,
+        handeling,
+        bron: 'test',
+        antwoord: 'eenhoofdig ouderlijk gezag',
+        inOnderzoek: false,
+        uitkomst: 'bevoegd',
+        tijdstip,
+      }),
+  }),
+};
 
 @Module({
   controllers: [JeugdWerkplekController, JeugdbesluitController, JeugddocumentenController],
@@ -70,17 +94,13 @@ const berichten = toewijzingsberichtenInDeTest();
       provide: Jeugdbesluiten,
       useValue: new Jeugdbesluiten(
         transacties,
-        {
-          vanDeAanvrager: async () => ({
-            bevoegdheid: { regel: 'R-039', uitkomst: 'bevoegd', andereOuderNodig: false },
-            legVast: async () => undefined,
-          }),
-        },
+        toets,
         berichten,
         () => NU,
         () => 'bericht-1',
       ),
     },
+    { provide: BesluitPerPost, useValue: new BesluitPerPost(transacties, toets, berichten, () => NU) },
     { provide: GezagBehandelen, useValue: new GezagBehandelen(transacties, () => NU) },
     { provide: DossierSluiten, useValue: new DossierSluiten(transacties, () => NU) },
   ],
@@ -140,6 +160,36 @@ async function vraag(methode: string, pad: string, bearer?: string, body?: unkno
   return { status: antwoord.status, body: (await antwoord.json()) as unknown, kop: antwoord.headers };
 }
 
+/** Jamila stelde het besluit van JA-1 vast, voor een ouder die niet instemde met het portaal. */
+function zetVastgesteldBesluitNeer(): void {
+  const inhoud: Besluitinhoud = {
+    aanbieder: 'aanbieder-a',
+    motivering: 'x',
+    ingangsdatum: kalenderdatum('2027-04-01'),
+    einddatum: kalenderdatum('2027-09-30'),
+    omvang: { volume: 2, eenheid: 'uur', frequentie: 'per week' },
+    redenNietViaBerichtenverkeer: null,
+    telefoonOuder: null,
+  };
+  const besluit = stelBesluitOp(
+    vasteTekst({ gemeente: 'Vlietdorp', functie: 'teammanager', mandaatbesluit: 'Mandaatbesluit (synthetisch)' }),
+    { datumVanOntvangst: kalenderdatum('2027-02-08'), voorziening: 'x', kind: 'Kai', aanbieder: 'Aanbieder A' },
+    inhoud,
+    kalenderdatum('2027-02-22'),
+  );
+  if (besluit === undefined) throw new Error('geen besluit');
+  const bij = { aanvraag: 'JA-1', tijdstip: NU, actor: 'u-jasmijn' };
+  opslag.concepten.push({ ...bij, versie: 1, inhoud });
+  opslag.besluiten.push({
+    aanvraag: 'JA-1',
+    concept: 1,
+    actor: 'u-jamila',
+    besluit,
+    kanaal: 'post',
+    bekendgemaaktOp: null,
+  });
+}
+
 const PDF = Buffer.from('%PDF-1.7 synthetisch').toString('base64');
 const EERSTE = { van: null, naar: 'u-jasmijn' };
 const OP_EEN_AANVRAAG: [string, string, unknown?][] = [
@@ -155,6 +205,8 @@ const OP_EEN_AANVRAAG: [string, string, unknown?][] = [
   ['GET', '/besluit'],
   ['PUT', '/besluit', { versie: 0 }],
   ['POST', '/besluit/aanbieden', { versie: 0 }],
+  ['POST', '/besluit/brief'],
+  ['POST', '/besluit/verzending', { dag: '2027-02-22' }],
   ['POST', '/taken/afhandelen', { taak: 'bevoegdheid veranderd' }],
   ['POST', '/toewijzing/opnieuw-versturen', {}],
   ['GET', '/documenten'],
@@ -354,6 +406,35 @@ describe('de route van de medewerkers van Jeugd', () => {
     expect(await doe('POST', '/taken/afhandelen', { taak: 'iets' })).toMatchObject({
       status: 422,
       body: { reden: 'onbekende taak' },
+    });
+  });
+
+  it('een besluit per post: de brief, en de dag van verzending, elk met de reden als het niet kan', async () => {
+    const wie = await jasmijn();
+    const doe = (pad: string, body?: unknown) => vraag('POST', `/aanvragen/JA-1/besluit${pad}`, wie, body);
+    await vraag('POST', '/aanvragen/JA-1/toewijzen', await joost(), EERSTE);
+    await vraag('POST', '/aanvragen/JA-1/oppakken', wie);
+    expect(await doe('/brief')).toMatchObject({ status: 409, body: { reden: 'nog niet vastgesteld' } });
+    zetVastgesteldBesluitNeer();
+
+    expect(await doe('/verzending', { dag: '2027-02-22' })).toMatchObject({
+      status: 422,
+      body: { reden: 'brief nog niet geopend' },
+    });
+    const brief = await doe('/brief');
+    expect(brief).toMatchObject({ status: 200, body: { aanvraag: 'JA-1', dagtekening: '2027-02-22' } });
+    expect(brief.kop.get('cache-control')).toBe('no-store');
+    for (const body of [{ dag: 3 }, { dag: '2027-02-22', adres: 'x' }]) {
+      expect((await doe('/verzending', body)).status).toBe(400);
+    }
+    expect(await doe('/verzending', {})).toMatchObject({ status: 422, body: { reden: 'verzenddag is geen datum' } });
+    expect(await doe('/verzending', { dag: '2027-02-22' })).toMatchObject({
+      status: 200,
+      body: { id: 'JA-1', verzondenOp: '2027-02-22', bezwaarTot: '2027-04-05' },
+    });
+    expect(await doe('/verzending', { dag: '2027-02-22' })).toMatchObject({
+      status: 409,
+      body: { reden: 'al bekendgemaakt' },
     });
   });
 

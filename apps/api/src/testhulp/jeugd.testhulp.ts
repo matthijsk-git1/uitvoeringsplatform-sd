@@ -62,6 +62,7 @@ const JEUGDTABELLEN = [
   'jeugduitgaandbericht',
   'jeugdaanbiedertoewijzing',
   'jeugdbericht',
+  'jeugdbesluit_verzending',
   'jeugdbesluit',
   'jeugdaanbieding',
   'jeugdbesluitconcept',

@@ -463,6 +463,8 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
     inhoud, of `niet van toepassing` met een reden, nooit beide; een concept mag onvolledig zijn. De
     herkomst is vrije tekst tot de documenten er zijn (D4). Grenzen [P]: inhoud 10.000, reden 1.000,
     herkomst 200 tekens.
+  - [P] Bij opslaan vereist `conceptversie` de gelezen `conceptversie` of null bij de eerste opslag.
+    Een andere versie geeft 409 met reden `concept veranderd` en een auditregel voor de weigering.
   - Bijwerken vervangt het hele concept. Eén auditregel `verslag bijwerken` per keer opslaan; lezen is
     `raadplegen`; beide met objecttype `verslag`. Zonder verslag ziet de consulent alleen de lege
     onderwerpen, zonder auditregel.

@@ -187,12 +187,16 @@ export function registreerAanvraag(
 }
 
 /** Een versie van het concept opslaan; onvolledig mag (`PUT /api/meldingen/:id/beschikking/concept`, R-028). */
-export function slaConceptOp(melding: string, invoer: Conceptinvoer): Promise<Uitkomst<Beschikking>> {
+export function slaConceptOp(
+  melding: string,
+  invoer: Conceptinvoer,
+  conceptversie: number | null,
+): Promise<Uitkomst<Beschikking>> {
   return uitkomst(
     fetch(`${vanMelding(melding)}/beschikking/concept`, {
       method: 'PUT',
       headers: { ...CSRF, 'Content-Type': 'application/json' },
-      body: JSON.stringify(invoer),
+      body: JSON.stringify({ ...invoer, conceptversie }),
     }),
     beschikkingSchema,
   );

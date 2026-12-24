@@ -182,9 +182,16 @@ export class BeschikkingVoorbereiden {
   }
 
   /** Slaat een versie van het concept op; onvolledig mag (GC-146). Dezelfde inhoud nog eens voegt geen versie toe. */
-  async opslaan(medewerker: Medewerker, melding: string, invoer: Conceptinvoer): Promise<BeschikkingVoorDeConsulent> {
+  async opslaan(
+    medewerker: Medewerker,
+    melding: string,
+    invoer: Conceptinvoer,
+    gezien: number | null,
+  ): Promise<BeschikkingVoorDeConsulent> {
     const tijdstip = this.nu();
     return this.#schrijvend(medewerker, melding, async (opslag, dossier) => {
+      if ((dossier.laatste?.volgnummer ?? null) !== gezien)
+        return { weigering: new StandVeranderd('concept veranderd') };
       const toets = toetsConceptinvoer(invoer);
       if (!toets.geldig) return { weigering: new BeschikkingGeweigerd(toets.fout) };
       if (dossier.laatste === undefined || !zelfdeInhoud(inhoudVan(dossier.laatste), toets.inhoud)) {

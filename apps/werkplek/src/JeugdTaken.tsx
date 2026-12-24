@@ -1,5 +1,6 @@
 import { Button } from '@nl-design-system-candidate/button-react';
 import '@nl-design-system-candidate/button-css/button.css';
+import { Link } from '@nl-design-system-candidate/link-react/css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
 import { AF_TE_SLUITEN_TAKEN, type Jeugdtaak } from './bff/jeugd';
@@ -19,6 +20,11 @@ export const JEUGDTAAK: Record<Jeugdtaak, { naam: string; uitleg: string }> = {
     naam: 'Kind twaalf geworden',
     uitleg:
       'De ouder kan de aanvraag niet meer in het portaal bekijken. Is er nog geen besluit, dan kan dat nu niet worden vastgesteld. Bespreek de aanvraag met het kind en de ouder.',
+  },
+  'besluit versturen': {
+    naam: 'Besluit versturen',
+    uitleg:
+      'Het besluit is vastgesteld en gaat per post naar de ouder. Druk de brief af, en leg vast wanneer hij is verstuurd. Pas dan is het besluit bekendgemaakt.',
   },
   'bevoegdheid veranderd': {
     naam: 'Bevoegdheid veranderd',
@@ -92,6 +98,11 @@ export function JeugdTaken({ zaak, onAfloop }: Handelprops) {
             <Paragraph>
               <strong>{naam}.</strong> {uitleg}
             </Paragraph>
+            {taak === 'besluit versturen' && (
+              <Paragraph>
+                <Link href={`/jeugd/aanvragen/${encodeURIComponent(zaak.id)}/besluit`}>Naar het besluit</Link>
+              </Paragraph>
+            )}
             {zelf && (zaak.stand === 'in behandeling' || zaak.stand === 'gesloten') && (
               <Button
                 purpose="secondary"

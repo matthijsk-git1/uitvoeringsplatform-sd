@@ -185,6 +185,7 @@ describe('lock_timeout tegen postgres (ADR-0033, aanvulling 2026-11-14)', () => 
         inhoud: `Synthetisch: onderwerp ${letter}`,
         herkomst: 'gesprek',
       })),
+      null,
     );
     if (verslag === null) throw new Error('geen verslag');
 

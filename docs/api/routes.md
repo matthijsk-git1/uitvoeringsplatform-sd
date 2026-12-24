@@ -33,7 +33,9 @@ Elk antwoord van API en BFF heeft `Cache-Control: no-store`, op één plek in `p
   laatste wijziging en de vroegste dag van vernietigen, afgeleid uit de audit, of null bij "geen categorie" (R-034,
   ADR-0040; migratie 0037); optioneel `?peildatum=JJJJ-MM-DD`, ADR-0015)
 - `POST /meldingen/:id/oppakken` (consulent, R-004; 409 als de melding niet meer kan worden opgepakt)
-- `GET` en `PUT /meldingen/:id/verslag` (het concept van het verslag, consulent met toewijzing, R-012, ADR-0028)
+- `GET` en `PUT /meldingen/:id/verslag` (het concept van het verslag, consulent met toewijzing, R-012, ADR-0028).
+  PUT vereist de gelezen `conceptversie` of null bij eerste opslag. Ontbrekend geeft 400, verouderd 409
+  met reden `concept veranderd`.
 - `POST /meldingen/:id/verslag/verstrekken` (R-014; met `bijgewerkt` van het concept zoals opgehaald; 422 zonder
   volledig verslag of zonder instemming van de cliënt met het portaal, 409 als het al verstrekt is, of met de reden
   `concept veranderd` als het concept intussen is opgeslagen, B5)
@@ -141,7 +143,9 @@ De conceptbeschikking (R-028), voor de consulent van de melding:
 - `GET /meldingen/:id/beschikking/momenten` (de besluitmomenten met `dag` en `soort`:
   aangeboden, goedgekeurd, teruggestuurd of bekendgemaakt; leeg zonder aanvraag; een auditregel per opvraging;
   optioneel `?peildatum=JJJJ-MM-DD`)
-- `PUT /meldingen/:id/beschikking/concept` (een versie opslaan, onvolledig mag; de eenheid en de frequentie van de
+- `PUT /meldingen/:id/beschikking/concept` (een versie opslaan, onvolledig mag).
+  Verplicht veld `conceptversie` met de gelezen `concept.versie` of null bij eerste opslag. Ontbrekend geeft
+  400, verouderd 409 met reden `concept veranderd`. Voor de inhoud gelden de volgende regels (de eenheid en de frequentie van de
   omvang uit de lijsten van iWmo, anders 422; optioneel `nietViaBerichtenverkeer` met een verplichte
   `redenNietViaBerichtenverkeer` en een eigen auditregel, R-031)
 - `POST /meldingen/:id/beschikking/aanbieden` (met `versie` en `verslagversie`, null zonder verslag; 422 met
@@ -273,12 +277,18 @@ Het besluit (R-043 en R-047 van jeugd, migraties 0049 tot en met 0051), voor de 
 - `POST .../besluit/aanbieden` (422 met `ontbreekt` of met `reden` zonder woonplaats in deze gemeente, 409 als het
   concept veranderde)
 - `POST .../taken/afhandelen`
+- `POST .../besluit/brief`: de brief van een vastgesteld besluit, voor een ouder zonder berichten via het portaal. Toetst het gezag
+  opnieuw (422 met de reden; dan geen brief). 409 `nog niet vastgesteld` of `al bekendgemaakt`; zo vaak als nodig
+- `POST .../besluit/verzending` (`dag`): de dag waarop de brief op de post ging. Daarmee is het besluit bekendgemaakt en gaat de
+  toewijzing naar de aanbieder. Eén keer, niet terug te draaien; 422 `verzenddag is geen datum`, `verzenddag in de toekomst`,
+  `verzenddag voor het vaststellen` of `brief nog niet geopend` (migratie 0058)
 
 Vaststellen:
 
 - `GET /jeugd/besluiten`, `GET /jeugd/besluiten/:id` en `POST /jeugd/besluiten/:id/vaststellen` (met `versie` en
   `beoordelingsversie`; rol `jeugdbesluitvormer`; nooit wie voorbereidde; het gezag opnieuw getoetst; in één
-  transactie het besluit, het bericht voor de aanvrager en de toewijzing met één JW301)
+  transactie het besluit, het bericht voor de aanvrager en de toewijzing met één JW301). Stemde de ouder niet in met het portaal, dan
+  alleen het besluit, en is `bezwaarTot` null: de consulent verstuurt het per post
 
 Aanbieden weigert (422 met `ontbreekt`) als er nu geen geldige JW301 te maken is; het concept heeft daarvoor optioneel
 `telefoonOuder` en `redenNietViaBerichtenverkeer` (dan geen bericht, wel een taak).

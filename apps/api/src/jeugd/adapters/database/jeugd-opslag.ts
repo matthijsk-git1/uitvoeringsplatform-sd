@@ -228,6 +228,15 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdopslag {
       const rij = await berichten(trx).where('id', '=', id).executeTakeFirst();
       return rij && berichtUit(rij);
     },
+    besluitPerPost: async (aanvraag) => {
+      const rij = await trx
+        .selectFrom('jeugdbesluit as b')
+        .innerJoin('jeugdbesluit_verzending as v', 'v.aanvraag', 'b.aanvraag')
+        .select(['b.dagtekening', 'v.verzonden_op'])
+        .where('b.aanvraag', '=', aanvraag)
+        .executeTakeFirst();
+      return rij && { dagtekening: rij.dagtekening, verzondenOp: rij.verzonden_op };
+    },
     voegBerichtToe: (b) => voegBerichtToe(trx, b),
     schrijfAudit: async (regel) => {
       await trx.insertInto('audit').values(auditrij(gemeente, regel)).execute();

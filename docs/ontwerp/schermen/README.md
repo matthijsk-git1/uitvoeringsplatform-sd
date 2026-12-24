@@ -774,6 +774,10 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Aanvraag jeugdhulp, Het kind heeft zijn woonplaats in een andere gemeente: deze gemeente kan niet besluiten](werkplek/jeugd-aanvraag--andere-gemeente.png)
 
+#### Vastgesteld voor een ouder zonder berichten via het portaal: de taak om het besluit te versturen
+
+![Aanvraag jeugdhulp, Vastgesteld voor een ouder zonder berichten via het portaal: de taak om het besluit te versturen](werkplek/jeugd-aanvraag--besluit-versturen.png)
+
 #### Het besluit is bekendgemaakt en de toewijzing geaccepteerd: twee taken die de consulent zelf afsluit
 
 ![Aanvraag jeugdhulp, Het besluit is bekendgemaakt en de toewijzing geaccepteerd: twee taken die de consulent zelf afsluit](werkplek/jeugd-aanvraag--na-het-besluit.png)
@@ -950,6 +954,30 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Besluit voorbereiden (jeugd), Het besluit zoals de ouder het kreeg, om te lezen](werkplek/jeugd-besluit--bekendgemaakt.png)
 
+#### Vastgesteld voor een ouder zonder berichten via het portaal: het besluit moet nog op de post
+
+![Besluit voorbereiden (jeugd), Vastgesteld voor een ouder zonder berichten via het portaal: het besluit moet nog op de post](werkplek/jeugd-besluit--nog-te-versturen.png)
+
+#### De brief om af te drukken, zonder adres; op papier staat alleen de brief
+
+![Besluit voorbereiden (jeugd), De brief om af te drukken, zonder adres; op papier staat alleen de brief](werkplek/jeugd-besluit--brief.png)
+
+#### De ouder heeft nu geen gezag meer (422): geen brief
+
+![Besluit voorbereiden (jeugd), De ouder heeft nu geen gezag meer (422): geen brief](werkplek/jeugd-besluit--brief-geweigerd.png)
+
+#### De vraag vooraf: de verzending vastleggen kan niet worden teruggedraaid
+
+![Besluit voorbereiden (jeugd), De vraag vooraf: de verzending vastleggen kan niet worden teruggedraaid](werkplek/jeugd-besluit--verzending-bevestigen.png)
+
+#### Op die dag was de brief nog niet geopend (422): bij het veld
+
+![Besluit voorbereiden (jeugd), Op die dag was de brief nog niet geopend (422): bij het veld](werkplek/jeugd-besluit--verzenddag-geweigerd.png)
+
+#### Per post verstuurd: de dag, en vanaf wanneer bezwaar kan
+
+![Besluit voorbereiden (jeugd), Per post verstuurd: de dag, en vanaf wanneer bezwaar kan](werkplek/jeugd-besluit--per-post-verstuurd.png)
+
 #### Niet aan jou toegewezen, of het nummer bestaat niet: dezelfde zin
 
 ![Besluit voorbereiden (jeugd), Niet aan jou toegewezen, of het nummer bestaat niet: dezelfde zin](werkplek/jeugd-besluit--niet-gevonden.png)
@@ -981,6 +1009,14 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 #### Vastgesteld en bekendgemaakt, met de dagtekening en de laatste dag voor bezwaar
 
 ![Besluit vaststellen (jeugd), Vastgesteld en bekendgemaakt, met de dagtekening en de laatste dag voor bezwaar](werkplek/jeugd-vaststellen--bekendgemaakt.png)
+
+#### De ouder stemde niet in met het portaal: vaststellen maakt het besluit nog niet bekend
+
+![Besluit vaststellen (jeugd), De ouder stemde niet in met het portaal: vaststellen maakt het besluit nog niet bekend](werkplek/jeugd-vaststellen--per-post.png)
+
+#### Vastgesteld; de consulent verstuurt het besluit per post
+
+![Besluit vaststellen (jeugd), Vastgesteld; de consulent verstuurt het besluit per post](werkplek/jeugd-vaststellen--vastgesteld-per-post.png)
 
 #### De consulent koos voor geen bericht naar de aanbieder: de besluitvormer leest de reden
 
@@ -2084,15 +2120,15 @@ Laptop:
 
 ![Aanvraag voor jeugdhulp, Voor wie, wat, de hulpvraag en de uiterste beslisdatum (laptop)](portaal/jeugdaanvraag--aanvraag--laptop.png)
 
-#### De ouder stemde niet in met berichten via het portaal: het besluit komt hier niet
+#### De ouder stemde niet in met berichten via het portaal: het besluit komt per post
 
 Telefoon:
 
-![Aanvraag voor jeugdhulp, De ouder stemde niet in met berichten via het portaal: het besluit komt hier niet (telefoon)](portaal/jeugdaanvraag--zonder-instemming--telefoon.png)
+![Aanvraag voor jeugdhulp, De ouder stemde niet in met berichten via het portaal: het besluit komt per post (telefoon)](portaal/jeugdaanvraag--zonder-instemming--telefoon.png)
 
 Laptop:
 
-![Aanvraag voor jeugdhulp, De ouder stemde niet in met berichten via het portaal: het besluit komt hier niet (laptop)](portaal/jeugdaanvraag--zonder-instemming--laptop.png)
+![Aanvraag voor jeugdhulp, De ouder stemde niet in met berichten via het portaal: het besluit komt per post (laptop)](portaal/jeugdaanvraag--zonder-instemming--laptop.png)
 
 #### De gemeente deelde een document (R-042)
 
@@ -2113,6 +2149,16 @@ Telefoon:
 Laptop:
 
 ![Aanvraag voor jeugdhulp, Het besluit is bekendgemaakt: de dag en een link naar het bericht (R-043) (laptop)](portaal/jeugdaanvraag--met-besluit--laptop.png)
+
+#### Het besluit ging per post: de dag van versturen, en geen link naar een bericht (R-043)
+
+Telefoon:
+
+![Aanvraag voor jeugdhulp, Het besluit ging per post: de dag van versturen, en geen link naar een bericht (R-043) (telefoon)](portaal/jeugdaanvraag--besluit-per-post--telefoon.png)
+
+Laptop:
+
+![Aanvraag voor jeugdhulp, Het besluit ging per post: de dag van versturen, en geen link naar een bericht (R-043) (laptop)](portaal/jeugdaanvraag--besluit-per-post--laptop.png)
 
 #### Bestaat niet, of deze ouder mag nu niet meekijken (404)
 

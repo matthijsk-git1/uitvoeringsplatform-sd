@@ -9,12 +9,16 @@ import {
   BekijkDeAanvraagJeugdhulp,
   BeoordeelDeAanvraag,
   BerichtenOverDeAanvraag,
+  BezwaartermijnHoortBijHetVersturen,
   BiedEenToekenningVanJeugdhulpAan,
   DagVanOntvangstIsVandaag,
+  DagWaaropHetBesluitIsVerstuurd,
   DeelEenDocument,
   DeJeugdtoewijzing,
+  deVerstuurdeBrief,
   eerdereJeugdtoewijzing,
   EigenWerk,
+  HeeftEenJeugdtoewijzing,
   HerverdeelDeAanvraagJeugdhulp,
   HetAntwoordOpDeAanvraag,
   HetAntwoordOpDeMelding,
@@ -46,11 +50,13 @@ import {
   UitersteBeslisdatumHoortBijDeOntvangst,
   VertrouwenspersoonInDeBevestiging,
   VerstuurDeJeugdtoewijzingOpnieuw,
+  VerstuurHetBesluitPerPost,
   VerwijzingNaarHetBesluit,
   VraagJeugdhulpAan,
   WachtOpHetRetourbericht,
   WatErOpenstaat,
   WijsDeAanvraagJeugdhulpToe,
+  WilGeenBerichtenInHetPortaal,
   WilJeugdhulpAanvragen,
   ZetHetJeugdteam,
   ZieHetGedeeldeDocument,
@@ -383,6 +389,48 @@ Then(
     actorCalled(ouder).attemptsTo(
       Ensure.that(HetBesluitInHetBericht(), equals({ kind, bezwaarTot: laatsteDagVoorBezwaar() })),
     ),
+);
+
+// Een besluit per post (R-043; ADR-0031, aanvulling 2026-12-23)
+
+Given('{string} wil over haar/zijn aanvraag jeugdhulp geen berichten in het portaal', (ouder: string) =>
+  actorCalled(ouder).attemptsTo(WilGeenBerichtenInHetPortaal()),
+);
+
+Given('{string} heeft die toekenning van jeugdhulp vastgesteld', (wie: string) =>
+  actorCalled(wie).attemptsTo(StelDeToekenningVanJeugdhulpVast()),
+);
+
+When('{string} de brief met het besluit opent en vastlegt dat hij vandaag is verstuurd', (wie: string) =>
+  actorCalled(wie).attemptsTo(VerstuurHetBesluitPerPost()),
+);
+
+Then('staat bij het jeugddossier nog geen laatste dag voor bezwaar', () =>
+  actorCalled(behandelaar()).attemptsTo(
+    Ensure.that(
+      HetJeugddossier().as((d) => d.bezwaarTot),
+      equals(null),
+    ),
+  ),
+);
+
+Then('heeft de jeugdhulpaanbieder nog geen toewijzing voor die aanvraag', () =>
+  testbeheer().attemptsTo(Ensure.that(HeeftEenJeugdtoewijzing(gemeente()), isFalse())),
+);
+
+Then(
+  'ziet {string} bij haar/zijn aanvraag jeugdhulp dat het besluit vandaag per post is verstuurd',
+  (ouder: string) => {
+    const { dag, brief } = deVerstuurdeBrief();
+    return actorCalled(ouder).attemptsTo(
+      Ensure.that(brief, includes(TEKSTEN.motivering)),
+      Ensure.that(DagWaaropHetBesluitIsVerstuurd(), equals(dag)),
+    );
+  },
+);
+
+Then('kan er tot zes weken na het versturen bezwaar tegen het besluit worden gemaakt', () =>
+  actorCalled(behandelaar()).attemptsTo(Ensure.that(BezwaartermijnHoortBijHetVersturen(), isTrue())),
 );
 
 Then('krijgt {string} een e-mail die naar het besluit verwijst', async (ouder: string) => {

@@ -232,6 +232,7 @@ describe('/api/* via de BFF naar de echte API (ADR-0018)', () => {
     const pot = await logIn('vlietdorp', 'fatima');
     const regel = `Synthetisch: één café, ’s ochtends geëvalueerd — ${'€'.repeat(40)}\n`;
     const vol = {
+      conceptversie: null,
       onderwerpen: ['a', 'b', 'c', 'd', 'e', 'f', 'g'].map((letter) => ({
         letter,
         inhoud: regel.repeat(200).slice(0, 10_000),

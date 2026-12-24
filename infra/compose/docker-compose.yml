@@ -5,7 +5,7 @@ name: uitvoeringsplatform-sd
 services:
   postgres:
     # Tag plus digest; Dependabot houdt beide bij.
-    image: postgres:18.7@sha256:c699303802144847d238196173655dbbecf7a96aeca1565f2b02eb671a1f0b6b
+    image: postgres:19.0@sha256:ffa9a6909478743bc0d0ad74a0540bba05b2986730665aa4ad8b092ec0422553
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_ADMIN_USER:?zet POSTGRES_ADMIN_USER in .env}
@@ -17,6 +17,15 @@ services:
       # De eigen rol van de kennisgever per gemeente (ADR-0031).
       KENNISGEVER_VLIETDORP_PASSWORD: ${KENNISGEVER_VLIETDORP_PASSWORD:?zet KENNISGEVER_VLIETDORP_PASSWORD in .env}
       KENNISGEVER_HEUVELSTAD_PASSWORD: ${KENNISGEVER_HEUVELSTAD_PASSWORD:?zet KENNISGEVER_HEUVELSTAD_PASSWORD in .env}
+      # De eigen rol van de beheerroutes per gemeente (ADR-0035).
+      TEAMBEHEER_VLIETDORP_PASSWORD: ${TEAMBEHEER_VLIETDORP_PASSWORD:?zet TEAMBEHEER_VLIETDORP_PASSWORD in .env}
+      TEAMBEHEER_HEUVELSTAD_PASSWORD: ${TEAMBEHEER_HEUVELSTAD_PASSWORD:?zet TEAMBEHEER_HEUVELSTAD_PASSWORD in .env}
+      # De eigen rol van de ketenverzender per gemeente (ADR-0038).
+      KETENVERZENDER_VLIETDORP_PASSWORD: ${KETENVERZENDER_VLIETDORP_PASSWORD:?zet KETENVERZENDER_VLIETDORP_PASSWORD in .env}
+      KETENVERZENDER_HEUVELSTAD_PASSWORD: ${KETENVERZENDER_HEUVELSTAD_PASSWORD:?zet KETENVERZENDER_HEUVELSTAD_PASSWORD in .env}
+      # De eigen rol van het beheercommando dat vernietigt, per gemeente (ADR-0041).
+      VERNIETIGER_VLIETDORP_PASSWORD: ${VERNIETIGER_VLIETDORP_PASSWORD:?zet VERNIETIGER_VLIETDORP_PASSWORD in .env}
+      VERNIETIGER_HEUVELSTAD_PASSWORD: ${VERNIETIGER_HEUVELSTAD_PASSWORD:?zet VERNIETIGER_HEUVELSTAD_PASSWORD in .env}
     ports:
       - '127.0.0.1:5432:5432'
     volumes:
@@ -32,7 +41,7 @@ services:
 
   keycloak:
     # Versie vastgelegd in ADR-0004. Tag plus digest; Dependabot houdt beide bij.
-    image: quay.io/keycloak/keycloak:26.8.2-3@sha256:7e66a96e4739239070aeaf72e4c5decf0f7f682cfc725b9f7ea2b336eaba38b3
+    image: quay.io/keycloak/keycloak:26.8.4-2@sha256:d6fa62cdbf02f731d58ecc23d26dc90d3696a7bd839d6452189ad19b454bb165
     # Realm per gemeente, als code (ADR-0014), gedeeld met infra/k8s (ADR-0021). Een bestaande
     # realm wordt niet overschreven.
     command: ['start-dev', '--import-realm']
@@ -62,7 +71,7 @@ services:
     # SeaweedFS (ADR-0030): de inhoud van documenten, per gemeente een bucket met Object Lock.
     # Tag plus digest; Dependabot houdt beide bij. Het image is keyless ondertekend door de
     # release-workflow van seaweedfs/seaweedfs (scripts/cluster/op.sh controleert dat).
-    image: chrislusf/seaweedfs:4.54@sha256:4b42c212543a0acd4c0e675215ecdcaf62a186ef98def76c7e12701871222d15
+    image: chrislusf/seaweedfs:4.58@sha256:f26673b1a6c7545d8b68f70513ebe07b71d2c5d1173357039e5b679bcb5ea168
     restart: unless-stopped
     # Niet als root: de gebruiker seaweed uit het image, eigenaar van /data (een nieuw volume neemt
     # dat over).
@@ -88,7 +97,7 @@ services:
   mailpit:
     # Mailpit (ADR-0031): vangt alle mail van de kennisgever op en stuurt niets door. Tag plus digest;
     # Dependabot houdt beide bij. Niet ondertekend: in het cluster alleen op deze digest (ADR-0023).
-    image: axllent/mailpit:v1.34.0@sha256:23a2ef85bc50853ab3093645d1d64679afd8887e89da5e48a88940c172591a4e
+    image: axllent/mailpit:v1.35.1@sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721
     restart: unless-stopped
     # Niet als root (het image zet geen gebruiker); de mail staat alleen in /tmp, weg bij een herstart.
     user: '65532:65532'

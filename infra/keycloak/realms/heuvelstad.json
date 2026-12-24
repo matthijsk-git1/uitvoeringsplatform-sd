@@ -24,6 +24,30 @@
         "description": "Medewerker met zicht op de werkvoorraad van een team (woordenlijst)"
       },
       {
+        "name": "toetser",
+        "description": "Medewerker die een voorbereide beschikking toetst; een rol per gemeente, los van het team (ADR-0037)"
+      },
+      {
+        "name": "besluitvormer",
+        "description": "Medewerker die namens het college een beschikking vaststelt en bekendmaakt (ADR-0037)"
+      },
+      {
+        "name": "jeugdconsulent",
+        "description": "Medewerker die aanvragen jeugdhulp behandelt; geeft geen toegang tot de Wmo (ADR-0042)"
+      },
+      {
+        "name": "jeugdteamleider",
+        "description": "Medewerker die het werk van een Jeugdteam verdeelt, zonder de inhoud te zien (ADR-0042)"
+      },
+      {
+        "name": "jeugdbesluitvormer",
+        "description": "Medewerker die namens het college een besluit over jeugdhulp vaststelt (ADR-0042)"
+      },
+      {
+        "name": "beheerder",
+        "description": "Medewerker die teams, medewerkers en lidmaatschappen inricht; geen andere rol (ADR-0035)"
+      },
+      {
         "name": "inwoner",
         "description": "Inwoner in het portaal, ingelogd met de gesimuleerde DigiD (ADR-0025)"
       }
@@ -132,7 +156,17 @@
       "firstName": "Hanna",
       "lastName": "Synthetisch",
       "email": "hanna@heuvelstad.example",
-      "realmRoles": ["teamleider"],
+      "realmRoles": ["teamleider", "besluitvormer"],
+      "requiredActions": []
+    },
+    {
+      "username": "jorien",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Jorien",
+      "lastName": "Synthetisch",
+      "email": "jorien@heuvelstad.example",
+      "realmRoles": ["jeugdconsulent"],
       "requiredActions": []
     },
     {
@@ -140,10 +174,20 @@
       "enabled": true,
       "emailVerified": true,
       "firstName": "Lotte",
-      "lastName": "de Vries",
+      "lastName": "Synthetisch",
       "email": "lotte@heuvelstad.example",
+      "realmRoles": ["beheerder"],
+      "requiredActions": []
+    },
+    {
+      "username": "anita",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Anita",
+      "lastName": "van Buren",
+      "email": "anita@heuvelstad.example",
       "attributes": {
-        "bsn": ["333333333"]
+        "bsn": ["999992958"]
       },
       "realmRoles": ["inwoner"],
       "requiredActions": []

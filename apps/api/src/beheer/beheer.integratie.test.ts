@@ -1,0 +1,345 @@
+import { randomUUID } from 'node:crypto';
+import { Kysely, PostgresDialect, sql, type Transaction } from 'kysely';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { Schema } from '../database/schema.js';
+import { leesBeheerConfiguratie, leesConfiguratie, leesTeambeheerConfiguratie } from '../gemeente/configuratie.js';
+import { type GemeenteId, parseGemeente } from '../gemeente/gemeente.js';
+import { GemeenteDatabases, maakPool, maakPostgresDatabase } from '../gemeente/gemeente-databases.js';
+import { log } from '../log/log.js';
+import { MeldingBezet } from '../bezet/melding-bezet.js';
+import { BeheerOpslag } from './adapters/database/beheer-opslag.js';
+import type { Beheerder } from './application/poorten.js';
+import { BeheerGeweigerd, NietGevonden, TeamsBeheren } from './application/teams-beheren.js';
+
+// Het beheer tegen de echte database (R-023, ADR-0035), als teambeheer_<gemeente> (migratie 0027): elke wijziging laat
+// via de trigger (migratie 0026) een rij in de geschiedenis en een auditregel na met de beheerder als actor; de
+// weigeringen en het raadplegen schrijft de use case. Twee transacties tegelijk met pg_blocking_pids, niet met
+// pg_sleep (LES-0015). Eigen teams en medewerkers per run (LES-0011); synthetische ID's en namen. De gemeente komt
+// uit de beheerder; Heuvelstad ziet niets van Vlietdorp (BE-S2).
+const run = randomUUID().slice(0, 8);
+const id = (naam: string) => `${naam}-${run}`;
+const uuid = () => randomUUID();
+
+const configuratie = leesConfiguratie(process.env);
+const teambeheer = leesTeambeheerConfiguratie(process.env);
+const beheer = leesBeheerConfiguratie(process.env);
+const namen = configuratie.gemeenten.map((g) => g.gemeente);
+const vlietdorp: GemeenteId = parseGemeente('vlietdorp', namen);
+const heuvelstad: GemeenteId = parseGemeente('heuvelstad', namen);
+const BRAM: Beheerder = { id: id('u-bram'), gemeente: vlietdorp, rollen: ['beheerder'] };
+const LOTTE: Beheerder = { id: id('u-lotte'), gemeente: heuvelstad, rollen: ['beheerder'] };
+
+function alsBeheerrol(gemeente: GemeenteId): Kysely<Schema> {
+  const verbinding = configuratie.gemeenten.find((g) => g.gemeente === gemeente);
+  if (!verbinding) throw new Error(`Geen verbinding voor ${gemeente}`);
+  return maakPostgresDatabase(
+    {
+      host: configuratie.host,
+      poort: configuratie.poort,
+      database: verbinding.database,
+      gebruiker: beheer.gebruiker,
+      wachtwoord: beheer.wachtwoord,
+    },
+    gemeente,
+  );
+}
+
+let databases: GemeenteDatabases;
+let kort: GemeenteDatabases;
+let vd: Kysely<Schema>;
+let hs: Kysely<Schema>;
+let teller = 0;
+const teams: string[] = [];
+
+beforeAll(() => {
+  databases = new GemeenteDatabases(teambeheer);
+  // Een lock_timeout van 300 ms, voor "bezet" (ADR-0033).
+  kort = new GemeenteDatabases(
+    teambeheer,
+    (v, g) => new Kysely<Schema>({ dialect: new PostgresDialect({ pool: maakPool(v, g, log, 300) }) }),
+  );
+  vd = alsBeheerrol(vlietdorp);
+  hs = alsBeheerrol(heuvelstad);
+});
+
+afterAll(async () => {
+  // Alleen de lidmaatschappen van deze run weg; de teams blijven (de geschiedenis groeit alleen).
+  if (teams.length > 0) await vd?.deleteFrom('teamlid').where('team', 'in', teams).execute();
+  await vd?.destroy();
+  await hs?.destroy();
+  await databases?.onModuleDestroy();
+  await kort?.onModuleDestroy();
+});
+
+const beheren = (d: GemeenteDatabases = databases) => new TeamsBeheren(new BeheerOpslag(d), () => id(`T-${++teller}`));
+
+async function nieuwTeam(naam = 'Team Proef'): Promise<string> {
+  const team = await beheren().maakTeam(BRAM, { naam });
+  teams.push(team.id);
+  return team.id;
+}
+
+async function nieuweMedewerker(naam = 'Proef Synthetisch'): Promise<string> {
+  const m = uuid();
+  await beheren().voegMedewerkerToe(BRAM, { id: m, naam });
+  return m;
+}
+
+const auditOver = (db: Kysely<Schema>, objectId: string) =>
+  db
+    .selectFrom('audit')
+    .select(['actor', 'actortype', 'handeling', 'objecttype', 'doel'])
+    .where('object_id', '=', objectId)
+    .orderBy('id')
+    .execute();
+
+describe('wijzigingen als teambeheer_<gemeente>, met de beheerder als actor', () => {
+  it('een team aanmaken en hernoemen: geschiedenis en audit met de beheerder, doel toegang inrichten', async () => {
+    const team = await nieuwTeam('Team Oost');
+    await beheren().hernoemTeam(BRAM, team, { naam: 'Team Oost-West' });
+
+    expect(await vd.selectFrom('team').selectAll().where('id', '=', team).execute()).toEqual([
+      { id: team, naam: 'Team Oost-West', domein: 'wmo' },
+    ]);
+    expect(
+      await vd
+        .selectFrom('team_geschiedenis')
+        .select(['soort', 'naam', 'actor', 'actortype'])
+        .where('team', '=', team)
+        .orderBy('id')
+        .execute(),
+    ).toEqual([
+      { soort: 'toevoegen', naam: 'Team Oost', actor: BRAM.id, actortype: 'medewerker' },
+      { soort: 'wijzigen', naam: 'Team Oost-West', actor: BRAM.id, actortype: 'medewerker' },
+    ]);
+    const metBram = { actor: BRAM.id, actortype: 'medewerker', objecttype: 'team', doel: 'toegang inrichten' };
+    expect(await auditOver(vd, team)).toEqual([
+      { ...metBram, handeling: 'toevoegen' },
+      { ...metBram, handeling: 'wijzigen' },
+    ]);
+  });
+
+  it('een medewerker toevoegen, lid maken en het lidmaatschap beëindigen', async () => {
+    const team = await nieuwTeam();
+    const m = await nieuweMedewerker('Mila Synthetisch');
+    await beheren().voegLidToe(BRAM, team, { medewerker: m, rol: 'teamleider' });
+    await beheren().voegLidToe(BRAM, team, { medewerker: m, rol: 'consulent' });
+    const na = await beheren().beeindigLid(BRAM, team, { medewerker: m, rol: 'consulent' });
+
+    expect(na.leden).toEqual([{ medewerker: m, naam: 'Mila Synthetisch', rol: 'teamleider' }]);
+    expect(
+      await vd
+        .selectFrom('teamlid_geschiedenis')
+        .select(['soort', 'rol', 'actor'])
+        .where('team', '=', team)
+        .orderBy('id')
+        .execute(),
+    ).toEqual([
+      { soort: 'toevoegen', rol: 'teamleider', actor: BRAM.id },
+      { soort: 'toevoegen', rol: 'consulent', actor: BRAM.id },
+      { soort: 'verwijderen', rol: 'consulent', actor: BRAM.id },
+    ]);
+    // De naam alleen in de geschiedenis, niet in de audit (BE-I2).
+    expect(await auditOver(vd, m)).toEqual([
+      {
+        actor: BRAM.id,
+        actortype: 'medewerker',
+        handeling: 'toevoegen',
+        objecttype: 'medewerker',
+        doel: 'toegang inrichten',
+      },
+    ]);
+  });
+
+  it('lezen: een auditregel raadplegen per team en per medewerker in het antwoord', async () => {
+    const team = await nieuwTeam('Team Lezen');
+    const m = await nieuweMedewerker('Lena Synthetisch');
+
+    const { teams: gezien } = await beheren().teams(BRAM);
+    const { medewerkers } = await beheren().medewerkers(BRAM);
+
+    expect(gezien.map((t) => t.id)).toContain(team);
+    expect(medewerkers).toContainEqual({ id: m, naam: 'Lena Synthetisch' });
+    expect((await auditOver(vd, team)).filter((r) => r.handeling === 'raadplegen')).toEqual([
+      {
+        actor: BRAM.id,
+        actortype: 'medewerker',
+        handeling: 'raadplegen',
+        objecttype: 'team',
+        doel: 'toegang inrichten',
+      },
+    ]);
+    expect((await auditOver(vd, m)).filter((r) => r.handeling === 'raadplegen')).toHaveLength(1);
+  });
+});
+
+describe('weigeringen, met een auditregel (BE-R2, BH8)', () => {
+  it('een consulent met een open melding in het team: 422 nog werk in dit team; het lid blijft', async () => {
+    const team = await nieuwTeam();
+    const m = await nieuweMedewerker();
+    await beheren().voegLidToe(BRAM, team, { medewerker: m, rol: 'consulent' });
+    await vd
+      .insertInto('melding')
+      .values({ id: id(`M-${++teller}`), meldingsdatum: '2026-12-01', toegewezen_aan: m, team, status: 'nieuw' })
+      .execute();
+
+    await expect(beheren().beeindigLid(BRAM, team, { medewerker: m, rol: 'consulent' })).rejects.toEqual(
+      new BeheerGeweigerd('nog werk in dit team'),
+    );
+    expect(await vd.selectFrom('teamlid').select('rol').where('team', '=', team).execute()).toEqual([
+      { rol: 'consulent' },
+    ]);
+    expect((await auditOver(vd, team)).at(-1)).toEqual({
+      actor: BRAM.id,
+      actortype: 'medewerker',
+      handeling: 'lidmaatschap beeindigen geweigerd',
+      objecttype: 'team',
+      doel: 'toegang inrichten',
+    });
+  });
+
+  it('een consulent met een afgeronde melding met een open taak: 422 nog werk in dit team; na het afhandelen van de taak eindigt het lidmaatschap (ADR-0038, optie 6A)', async () => {
+    const team = await nieuwTeam();
+    const m = await nieuweMedewerker();
+    await beheren().voegLidToe(BRAM, team, { medewerker: m, rol: 'consulent' });
+    const melding = id(`M-${++teller}`);
+    await vd
+      .insertInto('melding')
+      .values({ id: melding, meldingsdatum: '2026-12-01', toegewezen_aan: m, team, status: 'afgerond' })
+      .execute();
+    const taak = (
+      await vd.insertInto('taak').values({ soort: 'overdracht', melding }).returning('id').executeTakeFirstOrThrow()
+    ).id;
+
+    await expect(beheren().beeindigLid(BRAM, team, { medewerker: m, rol: 'consulent' })).rejects.toEqual(
+      new BeheerGeweigerd('nog werk in dit team'),
+    );
+    expect(await vd.selectFrom('teamlid').select('rol').where('team', '=', team).execute()).toEqual([
+      { rol: 'consulent' },
+    ]);
+
+    // De taak is afgehandeld: de afgeronde melding is geen werk meer.
+    await vd
+      .insertInto('taakafhandeling')
+      .values({ taak, afgehandeld_door: m, tijdstip: '2026-12-02T09:00:00.000Z' })
+      .execute();
+    await beheren().beeindigLid(BRAM, team, { medewerker: m, rol: 'consulent' });
+    expect(await vd.selectFrom('teamlid').select('rol').where('team', '=', team).execute()).toEqual([]);
+  });
+
+  it('een consulent met alleen een afgeronde melding zonder taak: het lidmaatschap eindigt', async () => {
+    const team = await nieuwTeam();
+    const m = await nieuweMedewerker();
+    await beheren().voegLidToe(BRAM, team, { medewerker: m, rol: 'consulent' });
+    await vd
+      .insertInto('melding')
+      .values({ id: id(`M-${++teller}`), meldingsdatum: '2026-12-01', toegewezen_aan: m, team, status: 'afgerond' })
+      .execute();
+
+    await beheren().beeindigLid(BRAM, team, { medewerker: m, rol: 'consulent' });
+
+    expect(await vd.selectFrom('teamlid').select('rol').where('team', '=', team).execute()).toEqual([]);
+  });
+
+  it('een team van Vlietdorp bestaat niet voor de beheerder van Heuvelstad: 404, de auditregel in Heuvelstad', async () => {
+    const team = await nieuwTeam('Team Alleen Vlietdorp');
+
+    await expect(beheren().hernoemTeam(LOTTE, team, { naam: 'Overgenomen' })).rejects.toBeInstanceOf(NietGevonden);
+
+    expect(await vd.selectFrom('team').select('naam').where('id', '=', team).execute()).toEqual([
+      { naam: 'Team Alleen Vlietdorp' },
+    ]);
+    expect((await auditOver(hs, team)).map((r) => [r.actor, r.handeling])).toEqual([
+      [LOTTE.id, 'team hernoemen geweigerd'],
+    ]);
+  });
+});
+
+/** Wacht tot een andere backend op `pid` wacht. Na vijf seconden: de tweede wacht niet, dus geen lock. */
+async function wachtTotGeblokkeerd(pid: number): Promise<void> {
+  const tot = Date.now() + 5_000;
+  while (Date.now() < tot) {
+    const { rows } = await sql<{ aantal: number }>`
+      select count(*)::int as aantal from pg_stat_activity where ${pid} = any(pg_blocking_pids(pid))
+    `.execute(vd);
+    if ((rows[0]?.aantal ?? 0) > 0) return;
+    await new Promise((klaar) => setTimeout(klaar, 20));
+  }
+  throw new Error('De tweede transactie wacht niet op de eerste');
+}
+
+/** De beheerrol doet `eerst` in een open transactie; pas als `tweede` daarop wacht, commit de eerste. */
+async function terwijlDeEersteVasthoudt<T>(
+  eerst: (trx: Transaction<Schema>) => Promise<void>,
+  tweede: () => Promise<T>,
+): Promise<PromiseSettledResult<T>> {
+  let uitkomst: Promise<PromiseSettledResult<T>> | undefined;
+  await vd.transaction().execute(async (trx) => {
+    await eerst(trx);
+    const { rows } = await sql<{ pid: number }>`select pg_backend_pid() as pid`.execute(trx);
+    const pid = rows[0]?.pid;
+    if (pid === undefined) throw new Error('Geen pid');
+    uitkomst = tweede().then(
+      (value): PromiseSettledResult<T> => ({ status: 'fulfilled', value }),
+      (reason: unknown): PromiseSettledResult<T> => ({ status: 'rejected', reason }),
+    );
+    await wachtTotGeblokkeerd(pid);
+  });
+  if (uitkomst === undefined) throw new Error('De tweede is niet gestart');
+  return uitkomst;
+}
+
+const lockOpTeam = (trx: Transaction<Schema>, team: string) =>
+  sql`select pg_advisory_xact_lock(hashtextextended(${`verdelen:${team}`}, 0))`.execute(trx);
+
+describe('tegelijk (ADR-0033, BE-T3, LES-0015)', () => {
+  it('twee keer hetzelfde lidmaatschap tegelijk: de tweede wacht op de lock en krijgt 422 al lid, geen 500', async () => {
+    const team = await nieuwTeam();
+    const m = await nieuweMedewerker();
+
+    const uitkomst = await terwijlDeEersteVasthoudt(
+      async (trx) => {
+        await lockOpTeam(trx, team);
+        await trx.insertInto('teamlid').values({ team, medewerker: m, rol: 'consulent' }).execute();
+      },
+      () => beheren().voegLidToe(BRAM, team, { medewerker: m, rol: 'consulent' }),
+    );
+
+    expect(uitkomst.status === 'rejected' ? uitkomst.reason : undefined).toEqual(new BeheerGeweigerd('al lid'));
+    expect((await auditOver(vd, team)).at(-1)?.handeling).toBe('lid toevoegen geweigerd');
+  });
+
+  it('verdelen houdt het team vast: het beheer wacht, en gaat daarna door', async () => {
+    const team = await nieuwTeam('Team Wacht');
+
+    const uitkomst = await terwijlDeEersteVasthoudt(
+      (trx) => lockOpTeam(trx, team).then(() => undefined),
+      () => beheren().hernoemTeam(BRAM, team, { naam: 'Team Gewacht' }),
+    );
+
+    expect(uitkomst.status).toBe('fulfilled');
+    expect(await vd.selectFrom('team').select('naam').where('id', '=', team).execute()).toEqual([
+      { naam: 'Team Gewacht' },
+    ]);
+  });
+
+  it('wacht de lock te lang: bezet, een auditregel bezet, niets veranderd', async () => {
+    const team = await nieuwTeam('Team Bezet');
+    let fout: unknown;
+    await vd.transaction().execute(async (trx) => {
+      await lockOpTeam(trx, team);
+      fout = await beheren(kort)
+        .hernoemTeam(BRAM, team, { naam: 'Te laat' })
+        .then(
+          () => undefined,
+          (f: unknown) => f,
+        );
+    });
+
+    expect(fout).toBeInstanceOf(MeldingBezet);
+    expect(await vd.selectFrom('team').select('naam').where('id', '=', team).execute()).toEqual([
+      { naam: 'Team Bezet' },
+    ]);
+    expect((await auditOver(vd, team)).at(-1)?.handeling).toBe('team hernoemen bezet');
+  });
+});

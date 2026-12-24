@@ -1,0 +1,52 @@
+import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
+import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
+import type { OntbrekendDeel, VasteBlokken } from './bff/besluit';
+import { datum, tijdstip } from './opmaak';
+
+// De vaste delen van het sjabloon van de beschikking (R-028): de API vult ze uit de aanvraag, het verstrekte verslag
+// en de instelling van de gemeente. Niemand vult ze in de werkplek in; consulent, toetser en besluitvormer lezen ze.
+
+export const DEELNAMEN: Record<OntbrekendDeel, string> = {
+  functie: 'de functie van wie namens het college besluit (instelling van de gemeente)',
+  mandaatbesluit: 'het mandaatbesluit (instelling van de gemeente)',
+  motivering: 'de motivering',
+  ingangsdatum: 'de ingangsdatum',
+  einddatum: 'de einddatum',
+  omvang: 'de omvang (volume, eenheid en frequentie)',
+};
+
+export function Beschikkingdelen({ vast }: { vast: VasteBlokken }) {
+  return (
+    <Kaart titel="Vaste delen van de beschikking">
+      <Paragraph>
+        Deze delen komen uit de aanvraag, het verslag en de instelling van de gemeente (sjabloon {vast.sjabloonversie}).
+      </Paragraph>
+      <dl className="uitvoeringsplatform-gegevens">
+        <dt>Besluit</dt>
+        <dd>
+          {vast.uitkomst}: {vast.voorziening.naam}
+        </dd>
+        <dt>Aanvraag van</dt>
+        <dd>{datum(vast.aanvraagdatum)}</dd>
+        <dt>Wettelijk voorschrift</dt>
+        <dd>{vast.wettelijkVoorschrift}</dd>
+        <dt>Verslag</dt>
+        <dd>
+          {vast.verslag
+            ? `versie ${vast.verslag.versie}, verstrekt op ${tijdstip(vast.verslag.verstrektOp)}`
+            : 'Er is geen verstrekt verslag bij deze melding.'}
+        </dd>
+        <dt>Rechtsmiddelen</dt>
+        <dd>{vast.rechtsmiddelen}</dd>
+        <dt>Ondertekening</dt>
+        <dd>
+          {vast.namens === null
+            ? 'De functie van wie namens het college besluit, is voor deze gemeente nog niet ingesteld. Vaststellen kan dan niet.'
+            : vast.namens}
+        </dd>
+        <dt>Mandaatbesluit</dt>
+        <dd>{vast.mandaatbesluit ?? 'Nog niet ingesteld.'}</dd>
+      </dl>
+    </Kaart>
+  );
+}

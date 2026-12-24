@@ -6,16 +6,17 @@ import { type GemeenteId, parseGemeente } from '../gemeente/gemeente.js';
 import { GemeenteDatabases } from '../gemeente/gemeente-databases.js';
 import { GesimuleerdeBrp } from '../personen/adapters/gesimuleerde-brp.js';
 import { parseBsn } from '../personen/domain/koppelen.js';
-import { synthetischNummer } from '../testhulp/bsn.testhulp.js';
+import { TESTBSN_ZONDER_PERSOON } from '../testhulp/bsn.testhulp.js';
 import { PortaalOpslag } from './adapters/database/portaal-opslag.js';
 import { EigenGegevensInzien } from './application/eigen-gegevens-inzien.js';
 import { EigenZaakInzien } from './application/eigen-zaak-inzien.js';
-import { kalenderdatum } from './domain/kalenderdatum.js';
+import { kalenderdatum } from '../kalender/domain/kalenderdatum.js';
 
 // Een inwoner die nog geen persoon is in de gemeente, tegen de echte database als app-rol (ADR-0025, aanvulling
 // 2026-11-12; migratie 0019). De auditregel noemt de inlog, met actortype `inlog`, en de check in de database neemt
-// hem aan. Zonder Keycloak: geen gedeelde testinwoner is zeker nog geen persoon, want elke test die met Sam, Noor of
-// Lotte meldt, maakt er een (LES-0011). Daarom een eigen synthetisch BSN dat nooit meldde, en een eigen inlog-ID.
+// hem aan. Zonder Keycloak: geen gedeelde testinwoner is zeker nog geen persoon, want elke test die met Kees, Marieke of
+// Anita meldt, maakt er een (LES-0011). Daarom het testnummer van een verzonnen inwoner die nooit meldt
+// (`TESTBSN_ZONDER_PERSOON`: geen test maakt daar een persoon mee), en een eigen inlog-ID.
 const configuratie = leesConfiguratie(process.env);
 const vlietdorp: GemeenteId = parseGemeente(
   'vlietdorp',
@@ -33,9 +34,13 @@ afterAll(async () => {
 const brpPersoon = {
   voornamen: 'Lotte',
   achternaam: 'de Vries',
+  voorvoegsel: 'de',
+  geslachtsnaam: 'Vries',
+  geslacht: 'vrouw' as const,
   geboortedatum: '1990-06-01',
   straat: 'Voorbeeldstraat',
   huisnummer: '3',
+  huisnummerGetal: 3,
   postcode: '0000 ZZ',
   woonplaats: 'Vlietdorp',
 };
@@ -51,7 +56,7 @@ const auditVan = (actor: string) =>
 
 describe('actortype inlog in de database (ADR-0025, migratie 0019)', () => {
   it('eigen gegevens en een eigen zaak zonder persoon: auditregels met de inlog als actor en actortype inlog', async () => {
-    const bsn = parseBsn(synthetischNummer());
+    const bsn = parseBsn(TESTBSN_ZONDER_PERSOON);
     const inwoner = { id: `u-test-${randomUUID()}`, gemeente: vlietdorp, rollen: ['inwoner'], bsn };
     const portaal = new PortaalOpslag(databases);
     const audit = new Audittrail(databases);

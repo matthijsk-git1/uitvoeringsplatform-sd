@@ -99,9 +99,16 @@ export const LegMeldingBijTeam = (
   team: string,
   consulent: string | null,
   meldingsdatum?: string | null,
+  afgerond = false,
 ) =>
-  Interaction.where(`#actor legt ${melding} bij ${team}`, (actor) =>
-    BeheerTestgegevens.as(actor).legMeldingBijTeam(melding, meldingsdatum ?? STANDAARD_MELDINGSDATUM, team, consulent),
+  Interaction.where(`#actor legt ${melding} bij ${team}${afgerond ? ', afgerond' : ''}`, (actor) =>
+    BeheerTestgegevens.as(actor).legMeldingBijTeam(
+      melding,
+      meldingsdatum ?? STANDAARD_MELDINGSDATUM,
+      team,
+      consulent,
+      afgerond,
+    ),
   );
 
 export const BekijkDeTeamwerkvoorraad = () =>
@@ -164,6 +171,14 @@ export const EinddatumVan = (melding: string) =>
     `de uiterste datum van het onderzoek van ${melding}`,
     (actor) => regel(actor, melding).einddatum ?? '(geen)',
   );
+
+/** Welke termijn loopt: `beslistermijn` met een aanvraag (R-027). */
+export const TermijnVan = (melding: string) =>
+  Question.about(`de termijn die loopt bij ${melding}`, (actor) => regel(actor, melding).termijn ?? '(geen)');
+
+/** Alles wat de regel van de melding toont. */
+export const TekstVanDeRegel = (melding: string) =>
+  Question.about(`wat de regel van ${melding} toont`, (actor) => regel(actor, melding).tekst);
 
 export const UitlegBij = (melding: string) =>
   Question.about(`de uitleg bij ${melding}`, (actor) => regel(actor, melding).uitleg);

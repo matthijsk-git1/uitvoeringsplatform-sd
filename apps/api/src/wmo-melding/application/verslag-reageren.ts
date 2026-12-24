@@ -1,11 +1,11 @@
-import type { Doel } from '../domain/doel.js';
+import type { Doel } from '../../autorisatie/domain/doel.js';
 import { type ReactieInvoer, toetsReactie } from '../domain/reactie.js';
-import { toetsDoel } from '../domain/rol-doel.js';
-import { actorVanInwoner } from './actor-van-inwoner.js';
+import { toetsDoel } from '../../autorisatie/domain/rol-doel.js';
+import { actorVanInwoner } from '../../personen/application/actor-van-inwoner.js';
 import type { PortaalLezer } from './eigen-zaak-inzien.js';
 import { OngeldigeInvoer } from './melding-herverdelen.js';
-import type { Inwoner } from './melding-indienen.js';
-import { auditInNieuweTransactie, metAuditBijBezet } from './melding-bezet.js';
+import type { Inwoner } from '../../personen/application/inwoner.js';
+import { auditInNieuweTransactie, metAuditBijBezet } from '../../bezet/melding-bezet.js';
 import { MeldingNietGevonden } from './melding-inzien.js';
 import type { GegevenReactie, Verslagtransacties } from './verslagopslag.js';
 

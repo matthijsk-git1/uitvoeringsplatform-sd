@@ -1,9 +1,17 @@
 import type { AuditRegel } from '../../audit/audittrail.js';
-import type { Doel } from '../domain/doel.js';
-import { toetsReden } from '../domain/herverdelen.js';
-import { toetsDoel } from '../domain/rol-doel.js';
+import type { Doel } from '../../autorisatie/domain/doel.js';
+import type { Inhoudfout } from '../../documentinhoud/domain/inhoud.js';
+import type { Documentfout } from '../domain/document.js';
+import {
+  type Consulentfout,
+  naarHuidigeConsulent,
+  type Redenfout,
+  toetsReden,
+  zelfdeToewijzing,
+} from '../domain/herverdelen.js';
+import { toetsDoel } from '../../autorisatie/domain/rol-doel.js';
 import { isTeamleiderVanTeam } from '../domain/team.js';
-import { auditInNieuweTransactie, metAuditBijBezet } from './melding-bezet.js';
+import { auditInNieuweTransactie, metAuditBijBezet } from '../../bezet/melding-bezet.js';
 import { MeldingNietGevonden } from './melding-inzien.js';
 import type { Medewerker } from './poorten.js';
 import type { Verdeeltransacties } from './verdeelopslag.js';
@@ -15,6 +23,9 @@ import type { Verdeeltransacties } from './verdeelopslag.js';
 // Weigeringen (ADR-0020, punt 9):
 // - geen teamleider van dit team, de melding bestaat niet, of de nieuwe consulent is geen consulent in
 //   het team: 404, zodat het antwoord niets verraadt (GC-046);
+// - de melding ligt niet meer bij wie het verzoek noemt (`van`, zoals de teamleider de lijst zag): 409 met de reden
+//   `toewijzing veranderd` (besluit 11; ADR-0027, aanvulling 2026-12-06; V-HV1). Na de 404 en vóór de 422, zodat een
+//   verzoek op een verouderde lijst altijd deze reden krijgt;
 // - de invoer klopt niet (reden, toelichting, geen consulent, of de consulent die de melding al heeft): 422
 //   (GC-045).
 // Elke weigering schrijft `herverdelen geweigerd` en verder niets (GC-045, GC-046).
@@ -29,7 +40,37 @@ export class OngeldigeInvoer extends Error {
   }
 }
 
+/**
+ * De invoerfouten van een document toevoegen (R-018), herverdelen en overdragen (R-010) als vaste waarden (ADR-0028,
+ * aanvulling 2026-12-04; #255). Productkeuze, geen wettelijke eis: spoor 4, stap 1 van
+ * docs/ontwerp/plan-achterstand-in-sporen.md, met akkoord van Matthijs op 2026-12-03.
+ */
+export type Invoerreden = Documentfout | Inhoudfout | Redenfout | Consulentfout;
+
+/**
+ * Een invoerfout (422) waarvan de API de fout ook als veld `reden` geeft, naast de zin in `message`. Zo hoeft de
+ * werkplek de zin niet te ontleden. `message` blijft `Ongeldige invoer: <reden>`.
+ */
+export class InvoerMetReden extends OngeldigeInvoer {
+  constructor(readonly reden: Invoerreden) {
+    super(reden);
+    this.name = 'InvoerMetReden';
+  }
+}
+
+/** De melding ligt intussen bij een ander dan het verzoek noemde: 409, er is niets gewijzigd (besluit 11). */
+export class ToewijzingVeranderd extends Error {
+  readonly reden = 'toewijzing veranderd';
+
+  constructor() {
+    super('De melding is intussen aan een ander toegewezen');
+    this.name = 'ToewijzingVeranderd';
+  }
+}
+
 export interface Herverdeelinvoer {
+  /** Bij wie de melding lag toen de teamleider de lijst zag, of null (niemand). Verplicht (besluit 11). */
+  readonly van: string | null;
   readonly naar?: string | undefined;
   readonly reden?: string | undefined;
   readonly toelichting?: string | undefined;
@@ -40,7 +81,8 @@ export interface Herverdeeld {
   readonly consulent: string;
 }
 
-type Uitkomst = { readonly herverdeeld: Herverdeeld } | { readonly weigering: 'niet gevonden' | OngeldigeInvoer };
+type Weigering = 'niet gevonden' | OngeldigeInvoer | ToewijzingVeranderd;
+type Uitkomst = { readonly herverdeeld: Herverdeeld } | { readonly weigering: Weigering };
 
 export class MeldingHerverdelen {
   constructor(
@@ -65,7 +107,7 @@ export class MeldingHerverdelen {
     const uitkomst = await metAuditBijBezet(
       () =>
         this.transacties.binnen(teamleider.gemeente, async (opslag): Promise<Uitkomst> => {
-          const weiger = async (weigering: 'niet gevonden' | OngeldigeInvoer): Promise<Uitkomst> => {
+          const weiger = async (weigering: Weigering): Promise<Uitkomst> => {
             await opslag.schrijfAudit(audit('herverdelen geweigerd'));
             return { weigering };
           };
@@ -80,16 +122,17 @@ export class MeldingHerverdelen {
           if (!isTeamleiderVanTeam(await opslag.teamrollenVan(melding.team, teamleider.id))) {
             return weiger('niet gevonden');
           }
+          // Besluit 11: de toewijzing zoals de teamleider haar zag, vergeleken met die na de lock op het team.
+          if (!zelfdeToewijzing(invoer.van, melding.toegewezenAan)) return weiger(new ToewijzingVeranderd());
 
           const reden = toetsReden(invoer.reden, invoer.toelichting);
-          if (!reden.geldig) return weiger(new OngeldigeInvoer(reden.fout));
+          if (!reden.geldig) return weiger(new InvoerMetReden(reden.fout));
           const naar = invoer.naar?.trim() ?? '';
-          if (naar === '') return weiger(new OngeldigeInvoer('consulent ontbreekt'));
-          // [P] Herverdelen naar wie de melding al heeft verandert niets; dat is een invoerfout, zoals overdragen
-          // met `van` gelijk aan `naar` (R-010, besluit eigenaar 2026-11-13; T4, W5). De toewijzing is hier
-          // betrouwbaar: gelezen na de lock op het team. Een melding zonder toewijzing valt hier niet onder.
-          if (melding.toegewezenAan === naar) {
-            return weiger(new OngeldigeInvoer('nieuwe consulent is dezelfde als de huidige'));
+          if (naar === '') return weiger(new InvoerMetReden('consulent ontbreekt'));
+          // R-010 (domein): naar wie de melding al heeft is een invoerfout. De toewijzing is hier betrouwbaar:
+          // gelezen na de lock op het team.
+          if (naarHuidigeConsulent(melding.toegewezenAan, naar)) {
+            return weiger(new InvoerMetReden('nieuwe consulent is dezelfde als de huidige'));
           }
           // T3: alleen een consulent in het team waar de melding ligt. Een afwezige mag (ADR-0027).
           if (!(await opslag.teamrollenVan(melding.team, naar)).includes('consulent')) return weiger('niet gevonden');

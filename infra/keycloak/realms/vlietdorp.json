@@ -24,6 +24,30 @@
         "description": "Medewerker met zicht op de werkvoorraad van een team (woordenlijst)"
       },
       {
+        "name": "toetser",
+        "description": "Medewerker die een voorbereide beschikking toetst; een rol per gemeente, los van het team (ADR-0037)"
+      },
+      {
+        "name": "besluitvormer",
+        "description": "Medewerker die namens het college een beschikking vaststelt en bekendmaakt (ADR-0037)"
+      },
+      {
+        "name": "jeugdconsulent",
+        "description": "Medewerker die aanvragen jeugdhulp behandelt; geeft geen toegang tot de Wmo (ADR-0042)"
+      },
+      {
+        "name": "jeugdteamleider",
+        "description": "Medewerker die het werk van een Jeugdteam verdeelt, zonder de inhoud te zien (ADR-0042)"
+      },
+      {
+        "name": "jeugdbesluitvormer",
+        "description": "Medewerker die namens het college een besluit over jeugdhulp vaststelt (ADR-0042)"
+      },
+      {
+        "name": "beheerder",
+        "description": "Medewerker die teams, medewerkers en lidmaatschappen inricht; geen andere rol (ADR-0035)"
+      },
+      {
         "name": "inwoner",
         "description": "Inwoner in het portaal, ingelogd met de gesimuleerde DigiD (ADR-0025)"
       }
@@ -142,31 +166,133 @@
       "firstName": "Tara",
       "lastName": "Synthetisch",
       "email": "tara@vlietdorp.example",
-      "realmRoles": ["teamleider"],
+      "realmRoles": ["teamleider", "toetser", "besluitvormer"],
       "requiredActions": []
     },
     {
-      "username": "sam",
+      "username": "jasmijn",
       "enabled": true,
       "emailVerified": true,
-      "firstName": "Sam",
-      "lastName": "Jansen",
-      "email": "sam@vlietdorp.example",
+      "firstName": "Jasmijn",
+      "lastName": "Synthetisch",
+      "email": "jasmijn@vlietdorp.example",
+      "realmRoles": ["jeugdconsulent"],
+      "requiredActions": []
+    },
+    {
+      "username": "jelle",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Jelle",
+      "lastName": "Synthetisch",
+      "email": "jelle@vlietdorp.example",
+      "realmRoles": ["jeugdconsulent"],
+      "requiredActions": []
+    },
+    {
+      "username": "joost",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Joost",
+      "lastName": "Synthetisch",
+      "email": "joost@vlietdorp.example",
+      "realmRoles": ["jeugdteamleider"],
+      "requiredActions": []
+    },
+    {
+      "username": "jamila",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Jamila",
+      "lastName": "Synthetisch",
+      "email": "jamila@vlietdorp.example",
+      "realmRoles": ["jeugdbesluitvormer"],
+      "requiredActions": []
+    },
+    {
+      "username": "bram",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Bram",
+      "lastName": "Synthetisch",
+      "email": "bram@vlietdorp.example",
+      "realmRoles": ["beheerder"],
+      "requiredActions": []
+    },
+    {
+      "username": "kees",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Kees",
+      "lastName": "de Hoop",
+      "email": "kees@vlietdorp.example",
       "attributes": {
-        "bsn": ["111111111"]
+        "bsn": ["999990329"]
       },
       "realmRoles": ["inwoner"],
       "requiredActions": []
     },
     {
-      "username": "noor",
+      "username": "marieke",
       "enabled": true,
       "emailVerified": true,
-      "firstName": "Noor",
-      "lastName": "Meijer",
-      "email": "noor@vlietdorp.example",
+      "firstName": "Marieke",
+      "lastName": "Zaal",
+      "email": "marieke@vlietdorp.example",
       "attributes": {
-        "bsn": ["222222222"]
+        "bsn": ["999995236"]
+      },
+      "realmRoles": ["inwoner"],
+      "requiredActions": []
+    },
+    {
+      "username": "karolien",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Karolien",
+      "lastName": "Kozijn",
+      "email": "karolien@vlietdorp.example",
+      "attributes": {
+        "bsn": ["999999011"]
+      },
+      "realmRoles": ["inwoner"],
+      "requiredActions": []
+    },
+    {
+      "username": "karel",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Karel",
+      "lastName": "Kornelissen",
+      "email": "karel@vlietdorp.example",
+      "attributes": {
+        "bsn": ["999998900"]
+      },
+      "realmRoles": ["inwoner"],
+      "requiredActions": []
+    },
+    {
+      "username": "edwina",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Edwina",
+      "lastName": "Ederveen",
+      "email": "edwina@vlietdorp.example",
+      "attributes": {
+        "bsn": ["999999904"]
+      },
+      "realmRoles": ["inwoner"],
+      "requiredActions": []
+    },
+    {
+      "username": "ewald",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Ewald",
+      "lastName": "Egberts",
+      "email": "ewald@vlietdorp.example",
+      "attributes": {
+        "bsn": ["999999898"]
       },
       "realmRoles": ["inwoner"],
       "requiredActions": []

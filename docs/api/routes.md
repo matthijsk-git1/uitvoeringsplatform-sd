@@ -1,0 +1,303 @@
+# Routes van de API
+
+Elke route van `apps/api`, met de rol, de weigeringen en de regel of het ADR erachter. Voeg een nieuwe of gewijzigde
+route hier toe, niet in `CLAUDE.md`. De routes van de BFF staan in `.claude/rules/bff.md`.
+
+## Starten
+
+`pnpm --filter @uitvoeringsplatform/api start`: API na `pnpm build`, op `127.0.0.1:3000` (`HOST`, `PORT`); elke
+databaseverbinding krijgt `lock_timeout` (`DB_LOCK_TIMEOUT_MS`, standaard 5000, ook voor `migreer`); wacht een verzoek
+te lang op een lock, dan 503 met `Retry-After: 2` en een auditregel `<handeling> bezet` (ADR-0033, aanvulling
+2026-11-14); `GET /health` geeft 200 zonder token (liveness, zonder database), `GET /gereed` zonder token 200 zolang
+minstens één gemeente te bedienen is en anders 503, met alleen de status (readiness, ADR-0014, aanvulling 2026-12-23);
+geeft de database van een gemeente geen verbinding, of loopt haar schema achter op de code, dan krijgt elke route met een
+token van die gemeente 503 met `Retry-After: 30`; de log noemt de gemeente en de reden, het antwoord niet;
+elke andere route vereist een token uit de realm van een gemeente (ADR-0014); vereist de databasevariabelen,
+`KEYCLOAK_URL` en `API_AUDIENCE` in `.env`.
+
+Elk antwoord van API en BFF heeft `Cache-Control: no-store`, op één plek in `pasInstellingenToe` (VS1). nginx zet ook
+`no-store` op de HTML van werkplek en portaal (niet op `/assets/`), zodat geen scherm in de back/forward-cache komt
+(VS8).
+
+## Algemeen
+
+- `GET /ik`: ook voor een inwoner, zonder BSN (ADR-0026), en voor de beheerder (ADR-0035)
+
+## Wmo: meldingen en verslag
+
+- `GET /werkvoorraad` en `GET /meldingen/:id` (consulent, alleen toegewezen meldingen, audit per melding; na de eerste
+  verstrekking van het verslag de termijnstatus `onderzoek uitgevoerd`, in de werkvoorraad onderaan, besluit 9; met
+  een aanvraag loopt de beslistermijn: het veld `termijn` noemt welke termijn `einddatum` en `termijnstatus`
+  beschrijven, R-027; de detailroute geeft ook de hulpvraag, of het onderzoek is uitgevoerd en de taken met hun
+  afgeleide eigenaar, R-011, R-013, ADR-0029, en `bewaring`: de categorie uit het selectiebesluit, de grondslag, de
+  laatste wijziging en de vroegste dag van vernietigen, afgeleid uit de audit, of null bij "geen categorie" (R-034,
+  ADR-0040; migratie 0037); optioneel `?peildatum=JJJJ-MM-DD`, ADR-0015)
+- `POST /meldingen/:id/oppakken` (consulent, R-004; 409 als de melding niet meer kan worden opgepakt)
+- `GET` en `PUT /meldingen/:id/verslag` (het concept van het verslag, consulent met toewijzing, R-012, ADR-0028).
+  PUT vereist de gelezen `conceptversie` of null bij eerste opslag. Ontbrekend geeft 400, verouderd 409
+  met reden `concept veranderd`.
+- `POST /meldingen/:id/verslag/verstrekken` (R-014; met `bijgewerkt` van het concept zoals opgehaald; 422 zonder
+  volledig verslag of zonder instemming van de cliënt met het portaal, 409 als het al verstrekt is, of met de reden
+  `concept veranderd` als het concept intussen is opgeslagen, B5)
+- `POST /meldingen/:id/verslag/correcties/:correctie/verwerken` (met de onderwerpen en `bijgewerkt`: een nieuwe
+  versie) en `.../niet-overnemen` (met uitleg) (R-017; 422 bij een invoerfout of zonder wijziging, 409 als het verzoek
+  al is afgehandeld of met de reden `concept veranderd`)
+- `GET /meldingen/:id/verslag/versies/:versie/verschillen` (wat er veranderde ten opzichte van de vorige versie, per
+  onderwerp, met een auditregel per opvraging; versie 1 of een onbekende versie 404, R-017, #273)
+
+## Wmo: documenten
+
+- `POST /meldingen/:id/documenten` (soort, herkomst, onderwerp en de inhoud als base64; PDF, JPEG of PNG tot 5 MB; met
+  het persoonlijk plan de routes met een body tot 7 MB, één per app, R-018, ADR-0030; het concept van het verslag en
+  verwerken tot 1 MB, `VERSLAG_JSON_LIMIET` in API en BFF; elke andere route de standaard)
+- `GET /meldingen/:id/documenten` (audit per document; elk document met `bewaring`: de categorie, de grondslag en de
+  vroegste dag van vernietigen van de zaak, R-034)
+- `GET /meldingen/:id/documenten/:doc` (de inhoud als bijlage)
+- `POST /meldingen/:id/documenten/:doc/vrijgeven` (409 als het al vrijgegeven is)
+
+## Contactmomenten
+
+- `POST /contactmomenten` (consulent; anoniem of aan een bekende persoon, R-019; 400 als een opgegeven BSN geen negen
+  cijfers heeft of de elfproef niet haalt, R-006)
+- `POST /contactmomenten/:id/melding` (registreren als melding met het tijdstip van het contactmoment, en de
+  ontvangstbevestiging als bericht als de cliënt al instemde met het portaal, besluit 10; 404, 409 of 422)
+
+Op de meldingroutes is elke weigering 404 met een auditregel, ook zonder rol consulent (`@ToegangInUseCase`,
+ADR-0020), behalve voor een inwoner: 403.
+
+## Teams, verdelen en overdragen
+
+- `GET /teamwerkvoorraad` (teamleider, alleen de teams waarvan je teamleider bent, audit per melding; optioneel
+  `?peildatum=JJJJ-MM-DD`, ADR-0020)
+- `POST /meldingen/:id/herverdelen` (teamleider van het team, met `van` (verplicht: bij wie de melding lag in de
+  lijst, of null), `naar`, `reden`, `toelichting`; 404 of 422 met een auditregel, ook 422 als `naar` de huidige
+  consulent is, R-010; 409 met de reden `toewijzing veranderd` en een auditregel als de melding niet meer bij `van`
+  ligt, besluit 11)
+- `POST /teams/:team/overdragen` (`van`, `naar`, `reden`; zonder rol teamleider 403, 422 als `van` gelijk is aan
+  `naar`, ADR-0027)
+- `GET /mijn-teams` (teamleider): de eigen teams met hun consulenten op naam, een auditregel per team (ADR-0034)
+
+## Beheer van teams en medewerkers
+
+Beheer (rol `beheerder`, R-023, ADR-0035; als `teambeheer_<gemeente>`, `TEAMBEHEER_<NAAM>_PASSWORD`):
+
+- `GET /beheer/teams` (alle teams met de leden op naam en rol, een auditregel per team)
+- `GET /beheer/medewerkers` (een auditregel per medewerker)
+- `POST /beheer/teams` (`naam`, optioneel `domein`: `wmo` of `jeugd`; het ID maakt het systeem)
+- `PUT /beheer/teams/:team/naam`
+- `POST /beheer/teams/:team/leden` en `.../leden/beeindigen` (`medewerker`, `rol`; 422 `nog werk in dit team` of
+  `laatste teamleider`, BH8; een afgeronde melding met een open taak telt als werk, migratie 0036)
+- `POST /beheer/medewerkers` (`id` in de vorm van een UUID, `naam`)
+- `PUT /beheer/medewerkers/:medewerker/naam`
+
+Zonder de rol 403 zonder auditregel, een vormfout 400, onbekend 404 en een fout in de inhoud 422 met `reden`, beide
+met een auditregel `<handeling> geweigerd`; elke wijziging schrijft via de trigger van migratie 0026 de geschiedenis
+en de auditregel met de beheerder als actor.
+
+## Taken
+
+- `GET /taken` (consulent): de open taken van de meldingen die nu aan jou zijn toegewezen, de oudste eerst, met een
+  auditregel `raadplegen` per getoonde melding (W7, ADR-0029, aanvulling 2026-12-05)
+- `POST /meldingen/:id/taken/:taak/afhandelen` (de consulent van de melding handelt een taak `overdracht` af, met een
+  auditregel `taak afhandelen`; 404 met een auditregel bij geen toegang of een andere soort, 409 als ze al is
+  afgehandeld; R-010, besluit 6)
+- `POST /meldingen/:id/taken/:taak/opnieuw-versturen` (de consulent van de melding verstuurt de toewijzing opnieuw
+  vanuit een open taak `retourbericht`: een nieuw bericht met een nieuwe identificatie en hetzelfde toewijzingsnummer,
+  de taak afgehandeld en een auditregel `opnieuw versturen`; 404 met een auditregel bij geen toegang of een andere
+  soort taak, 409 met `reden` als de taak al is afgehandeld of er al een later bericht is, 422 met `reden` zonder BSN
+  of buiten de BRP; R-033, ADR-0038)
+- `POST /meldingen/:id/taken/:taak/niet-opnieuw-versturen` (dezelfde consulent handelt de taak af zonder nieuw
+  bericht, met een verplichte `reden` van hoogstens 500 tekens; de reden staat bij de afhandeling, niet in de audit
+  (migratie 0035); een auditregel `taak afhandelen`; 404 en 409 zoals hierboven, 422 met `reden` zonder reden of met
+  een te lange)
+
+Bij een teruggestuurde laatste aanbieding bevat de eigen regel in `GET /werkvoorraad` ook
+`besluitTeruggestuurd: true`. In `GET /taken` en `GET /meldingen/:id` staat dan een afgeleide taak
+`besluit teruggestuurd` tot opnieuw aanbieden. De reden staat alleen bij het besluit (ADR-0037, AUD-020).
+
+Een taak `retourbericht` noemt in `GET /taken` en bij de zaak de aanleiding en de retourcodes; een afgeronde melding
+met een open taak staat in `GET /teamwerkvoorraad` (onderaan, zonder termijn) en kan worden herverdeeld en
+overgedragen (ADR-0038, optie 6A).
+
+## Wmo: aanvraag en beschikking
+
+De aanvraag (R-025, ADR-0037; module `wmo-aanvraag`):
+
+- `POST /portaal/meldingen/:id/aanvraag` (alleen de cliënt, met `voorziening`; 201 met de ontvangstbevestiging en de
+  uiterste beslisdatum, en die als bericht; optioneel `instemmingPortaal: true`: alsnog instemmen met berichten via
+  het portaal, vastgelegd als de aanvraag slaagt, migratie 0040)
+- `GET /portaal/meldingen/:id/aanvraag` (alleen de cliënt: de voorzieningen, de instemming met het portaal, en met een
+  aanvraag wat is aangevraagd, de uiterste beslisdatum en of het besluit is bekendgemaakt; anders 404 met een
+  auditregel)
+- `POST /meldingen/:id/aanvraag` (de consulent van de melding registreert een aanvraag per post, e-mail of balie:
+  `voorziening`, `weg`, `dagVanOntvangst`)
+
+409 bij een tweede aanvraag, 422 met `reden` bij een fout in de inhoud of als aanvragen nog niet kan (R-016), 404 als
+het niet mag, elk met een auditregel.
+
+De conceptbeschikking (R-028), voor de consulent van de melding:
+
+- `GET /meldingen/:id/beschikking` (de aanvraag, de vaste blokken van het sjabloon, het concept en de afgeleide stand;
+  zonder aanvraag de lijst met voorzieningen; na het bekendmaken ook `toewijzing`: het toewijzingsnummer, de aanbieder
+  en per bericht de aanleiding, de stand en de retourcodes, zonder XML)
+- `GET /meldingen/:id/beschikking/momenten` (de besluitmomenten met `dag` en `soort`:
+  aangeboden, goedgekeurd, teruggestuurd of bekendgemaakt; leeg zonder aanvraag; een auditregel per opvraging;
+  optioneel `?peildatum=JJJJ-MM-DD`)
+- `PUT /meldingen/:id/beschikking/concept` (een versie opslaan, onvolledig mag).
+  Verplicht veld `conceptversie` met de gelezen `concept.versie` of null bij eerste opslag. Ontbrekend geeft
+  400, verouderd 409 met reden `concept veranderd`. Voor de inhoud gelden de volgende regels (de eenheid en de frequentie van de
+  omvang uit de lijsten van iWmo, anders 422; optioneel `nietViaBerichtenverkeer` met een verplichte
+  `redenNietViaBerichtenverkeer` en een eigen auditregel, R-031)
+- `POST /meldingen/:id/beschikking/aanbieden` (met `versie` en `verslagversie`, null zonder verslag; 422 met
+  `ontbreekt`, 409 met `reden` `concept veranderd` of `verslag veranderd`). Kan ook in de stand `aanbieding vervallen`:
+  dezelfde inhoud wordt dan een nieuwe versie van het concept
+
+Aanbieden, goedkeuren, terugsturen en vaststellen dragen `versie` (het concept) en `verslagversie` (het verslag) zoals ze
+op het scherm stonden; `verslagversie` is `null` als er geen verslag stond. Is er intussen een andere versie van het
+verslag, of ontbreekt het veld, dan volgt 409 `verslag veranderd` met een auditregel en verandert er niets. Een nieuwe
+versie van het verslag laat een open aanbieding en haar goedkeuring vervallen (ADR-0037, aanvulling 2026-12-23).
+
+De toets (R-029; rollen `toetser` en `besluitvormer`, op rol en doel zonder toewijzing):
+
+- `GET /besluiten` (wat wacht op toetsen of vaststellen, vaste velden zonder inhoud, een auditregel per zaak; een
+  vervallen aanbieding staat er niet in, en `GET /besluiten/:aanvraag` geeft er 404 op)
+- `GET /besluiten/:aanvraag` (de aanvraag, het laatst verstrekte verslag en het concept)
+- `POST /besluiten/:aanvraag/goedkeuren` en `.../terugsturen` (met `versie` en `verslagversie`, terugsturen ook
+  `reden`; 409 `verslag veranderd`; 422 `eigen zaak` voor wie voorbereidde, 422 in een gemeente zonder toets, 403 met een
+  auditregel zonder de rol)
+
+Vaststellen en bekendmaken (R-030):
+
+- `POST /besluiten/:aanvraag/vaststellen` (rol `besluitvormer`, met `versie` en `verslagversie`; in één transactie de
+  beschikking, het bericht `beschikking` voor de cliënt met de laatste dag voor bezwaar, en de melding naar `afgerond`; 422 met `reden`
+  zonder aanbieding, zonder goedkeuring waar de gemeente toetst, bij een ontbrekend deel (`ontbreekt`) of zonder
+  instemming met het portaal; 409 als ze al is bekendgemaakt of het concept of het verslag veranderde; 403 met
+  een auditregel zonder de rol)
+
+In dezelfde transactie de toewijzing voor de aanbieder (R-031, ADR-0038): de systeemactor `ketenverzender` maakt één
+toewijzing met een toewijzingsnummer en zet één WMO301 in de uitgaande wachtrij, getoetst tegen de XSD, met de cliënt
+uit de gesimuleerde BRP, en schrijft de auditregel `toewijzen` met het doel `levering door aanbieder`; met "niet via
+het berichtenverkeer" een toewijzing zonder bericht; 422 `cliënt zonder BSN`, `cliënt niet in de BRP` of `gemeente
+niet ingesteld`.
+
+De API leest de XSD's bij de start: zonder `bash scripts/ci/iwmo-xsd.sh` en `bash scripts/ci/ijw-xsd.sh` start ze niet
+(`pnpm lokaal` en `pnpm controle:omgeving` roepen ze aan).
+
+## Portaal van de inwoner
+
+Portaal (rol `inwoner`, BSN uit de claim `bsn` van de gesimuleerde DigiD, ADR-0025):
+
+- `GET /portaal/mijn-gegevens` (eigen gegevens uit de gesimuleerde BRP, zonder BSN, met een auditregel; 404 als de BRP
+  het BSN niet kent)
+- `POST /portaal/meldingen` (voor zichzelf of namens een ander, met de ontvangstbevestiging, R-008; 422 als de BRP een
+  opgegeven BSN niet kent, 400 als het de elfproef niet haalt)
+- `GET /portaal/meldingen` (de eigen meldingen als cliënt, audit per melding)
+- `GET /portaal/meldingen/:id` (alleen de cliënt; anders 404 met een auditregel; met `bewaartermijn`: hoe lang de
+  gemeente bewaart en op grond waarvan, zonder datum, of null zolang de zaak geen categorie heeft, R-034)
+- `GET /portaal/meldingen/:id/verslag` (alleen de cliënt, alleen de laatste verstrekte versie, R-014)
+- `POST /portaal/meldingen/:id/verslag/reactie` (de cliënt reageert, R-015)
+- `POST /portaal/meldingen/:id/verslag/correcties` (de cliënt vraagt een correctie, met een taak voor de consulent)
+- `GET /portaal/meldingen/:id/verslag/correcties/:correctie` (de afhandeling, R-017)
+- `GET /portaal/meldingen/:id/documenten` en `.../documenten/:doc` (alleen de cliënt, alleen wat is vrijgegeven, de
+  inhoud als bijlage; anders 404, R-018)
+- `POST /portaal/meldingen/:id/persoonlijk-plan` (alleen de cliënt; nooit geweigerd om de datum, R-020, R-VB3)
+- `GET /portaal/berichten` en `GET /portaal/berichten/:id` (de eigen berichten, zoals de ontvangstbevestiging en het
+  bericht bij elke verstrekte versie van het verslag, met `nieuwereVersie`; R-014, R-021)
+- `GET` en `PUT /portaal/kennisgeving` (e-mailadres en aan of uit voor de kennisgeving, Awb 2:10, ADR-0031)
+- `GET /portaal/raadplegingen` (wie zag mijn gegevens: per dag datum, rol, bekeken of vastgelegd, doel en aantal,
+  zonder naam, ID, team of tijd; een bericht dat de aanbieder kreeg als `verstrekt` met de naam van de aanbieder,
+  R-031; afgeleid uit de audit met de index van migratie 0028; één auditregel per opvraging; R-024, ADR-0036)
+
+Bij `POST /portaal/meldingen` optioneel `instemmingPortaal` (Awb 2:8); "mijn zaak" geeft `aanvragenMogelijk` (R-016).
+Na `POST /portaal/meldingen` verdeelt de systeemactor met de verdeelregel van het team (R-009).
+
+## Vernietigingslijst
+
+De vernietigingslijst (R-035, ADR-0041; module `archief`, rol `teamleider`, doel `bewaartermijn bewaken`):
+
+- `GET /vernietigingslijst` (de afgeronde zaken van de eigen teams die voorbij de vroegste dag van vernietigen zijn en
+  niet zijn uitgezonderd, met vaste velden zonder inhoud en de stand `wacht op controle` of `akkoord`, een auditregel
+  per zaak; optioneel `?peildatum=JJJJ-MM-DD`)
+- `POST /vernietigingslijst/:zaak/akkoord` en `POST /vernietigingslijst/:zaak/uitzonderen` (`reden` van hoogstens 500
+  tekens en `einddatum` in de toekomst; 422 met `reden` zonder een van beide)
+
+Altijd op de echte klok, 404 met een auditregel voor wie geen teamleider van het team is, 409 met `reden` (`niet op de
+lijst`, `al akkoord`), zonder de rol 403.
+
+Een oordeel is een rij in `vernietigingsoordeel` (migratie 0038) en geen vastlegging bij de zaak; een akkoord vervalt
+als de zaak daarna verandert. De API vernietigt niets (R-036).
+
+## Jeugd: portaal
+
+Jeugd (R-037 tot en met R-039 van jeugd, ADR-0042 en ADR-0043; module `jeugd`, rol `inwoner`, met de bevoegdheid bij
+elk verzoek opnieuw uit de gezagsbron):
+
+- `GET /portaal/jeugd/kinderen` (de kinderen voor wie deze ouder nu mag aanvragen: sleutel, voornaam en leeftijd,
+  nooit een BSN; leeg als er geen zijn of de bron zwijgt)
+- `POST /portaal/jeugd/aanvragen` (`kind` als sleutel, `voorziening`, `hulpvraag`, optioneel `instemmingPortaal`; 201
+  met de ontvangstbevestiging en de uiterste beslisdatum, 404 als het niet mag, 422 met `reden` zonder Jeugdteam of
+  bij een onbekende voorziening, 400 bij een extra veld)
+- `GET /portaal/jeugd/aanvragen` en `GET /portaal/jeugd/aanvragen/:id` (alleen de aanvrager, zolang hij nu bevoegd is;
+  anders 404, zonder reden, met een auditregel)
+
+De auditregel noemt in `namens` het kind. De API start niet zonder `GEZAGSBRON=nagebootst` en `KINDSLEUTEL_GEHEIM`
+(minstens 32 tekens); een rij in `nagebootste_gezagsbron_aanwijzing` (alleen de beheerrol schrijft; migratie 0045)
+laat de bron over een kind iets anders zeggen of zwijgen, en `gemeente_instelling.jeugdteam` noemt het team waar een
+aanvraag terechtkomt.
+
+## Jeugd: werkplek
+
+In de werkplek (R-041 van jeugd):
+
+- `GET /jeugd/werkvoorraad` (rol `jeugdconsulent`, alleen wat aan jou is toegewezen)
+- `GET /jeugd/teams` (rol `jeugdteamleider`: de eigen Jeugdteams met consulenten en aanvragen, zonder inhoud)
+- op één aanvraag `GET /jeugd/aanvragen/:id`, `POST .../oppakken` (de consulent van nu) en `POST .../toewijzen` (de
+  teamleider, met `van`, `naar` en bij herverdelen `reden`; 409 `toewijzing veranderd`, 422 met `reden`); elke
+  weigering daar is een 404 met een auditregel, voor een inwoner 403.
+
+Een rol past bij het domein van het team (migratie 0046).
+
+Op dezelfde aanvraag, na het oppakken (anders 409 `nog niet opgepakt`):
+
+- `POST .../andere-ouder` (`uitkomst`, `dag`, `manier`; R-040)
+- `POST .../blokkade` (`reden`) en `.../blokkade/opheffen` (R-039; migratie 0047)
+- `GET` en `PUT .../beoordeling` (met `versie`; 409 `beoordeling veranderd`; R-042, migratie 0048)
+- `POST` en `GET .../documenten`, `GET .../documenten/:doc` en `POST .../documenten/:doc/vrijgeven` (`soort` uit de
+  lijst van Jeugd; 409 `al vrijgegeven`)
+- de ouder ziet wat is vrijgegeven via `GET /portaal/jeugd/aanvragen/:id/documenten` en `.../documenten/:doc`.
+
+De taken `andere ouder` en `kind twaalf geworden` zijn afgeleid en staan in de werkvoorraad en bij de aanvraag.
+
+## Jeugd: besluit, toewijzing en sluiten
+
+Het besluit (R-043 en R-047 van jeugd, migraties 0049 tot en met 0051), voor de consulent van de aanvraag:
+
+- `POST .../woonplaats` (`uitkomst`, `grond`)
+- `GET` en `PUT .../besluit` (met `versie`)
+- `POST .../besluit/aanbieden` (422 met `ontbreekt` of met `reden` zonder woonplaats in deze gemeente, 409 als het
+  concept veranderde)
+- `POST .../taken/afhandelen`
+
+Vaststellen:
+
+- `GET /jeugd/besluiten`, `GET /jeugd/besluiten/:id` en `POST /jeugd/besluiten/:id/vaststellen` (met `versie` en
+  `beoordelingsversie`; rol `jeugdbesluitvormer`; nooit wie voorbereidde; het gezag opnieuw getoetst; in één
+  transactie het besluit, het bericht voor de aanvrager en de toewijzing met één JW301)
+
+Aanbieden weigert (422 met `ontbreekt`) als er nu geen geldige JW301 te maken is; het concept heeft daarvoor optioneel
+`telefoonOuder` en `redenNietViaBerichtenverkeer` (dan geen bericht, wel een taak).
+
+- `POST /jeugd/aanvragen/:id/toewijzing/opnieuw-versturen` (`telefoon`, mag leeg; de consulent van de aanvraag, vanuit
+  een open taak: een nieuw bericht met hetzelfde toewijzingsnummer; 409 `niets te versturen` of `bericht nog niet
+  verzonden`, 422; R-045 van jeugd)
+- `POST /jeugd/aanvragen/:id/sluiten` (de consulent van de aanvraag; 409 `er staat nog iets open` met `openstaand`;
+  niet terug te draaien): daarna geeft elke andere handeling 409 `dossier gesloten`, behalve de blokkade en de taak
+  `retourbericht na sluiten`
+- `GET /jeugd/aanvragen/:id` geeft in `dossier` wat er openstaat, tot wanneer bezwaar kan, en na het sluiten de
+  bewaring (8.1.2, twintig jaar, nooit eerder begonnen dan de einddatum van de toekenning; R-046 van jeugd, migratie
+  0053: `bewaarcategorie` per domein)
+
+`GET /portaal/berichten` geeft de berichten van beide domeinen, elk met `domein`; een bericht van Jeugd opent alleen
+wie nu bevoegd is.
+
+Gezag dat volgens de bron in onderzoek is, telt als niet bevoegd (R-039 van jeugd).

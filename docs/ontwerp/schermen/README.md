@@ -2,13 +2,17 @@
 
 Gemaakt door `pnpm schermenboek` (`tests/schermenboek/`); niet met de hand aanpassen. Elk scherm in elke
 toestand, met een nagebootste BFF en alleen synthetische gegevens. De werkplek op laptopformaat (1280 breed,
-peildatum 2026-11-16), het portaal op een telefoon (390 breed) en een laptop (1280 breed). Een nieuw scherm
-is een nieuw bestand in `tests/schermenboek/<app>/`; een nieuwe toestand een regel in dat bestand.
+peildatum 2026-11-16), het portaal en de bouwstenen uit `packages/design-system/` op een telefoon (390 breed)
+en een laptop (1280 breed). Een laptop op schaal 1; een telefoon op schaal 2, want anders is de tekst te klein.
+Een nieuw scherm is een nieuw bestand in `tests/schermenboek/<app>/`; een nieuwe toestand een regel in dat
+bestand.
 
 Een pull request legt alleen de eigen schermen vast, met `pnpm schermenboek <app>/<scherm>`: het lettertype
 verschilt per machine, en een volledige run maakt dan elke afbeelding opnieuw. Alle schermen alleen als de kop
 of een gedeelde bouwsteen verandert. De afbeeldingen hier komen van Linux met de Chromium van Playwright, zoals
 in de cloudomgeving; een volledige run hoort daar ook, anders wisselt een scherm bij elke PR van lettertype.
+Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies dan de volledige Chromium met
+`SCHERMENBOEK_CHROMIUM`, niet de headless shell: die negeert de taal, en dan staat er "Choose File".
 
 ## Werkplek
 
@@ -28,19 +32,113 @@ in de cloudomgeving; een volledige run hoort daar ook, anders wisselt een scherm
 
 ### Werkvoorraad
 
-#### Vier meldingen, elk met een andere termijnstatus
+#### Vijf meldingen, elk met een andere termijnstatus
 
-![Werkvoorraad, Vier meldingen, elk met een andere termijnstatus](werkplek/werkvoorraad--vol.png)
+![Werkvoorraad, Vijf meldingen, elk met een andere termijnstatus](werkplek/werkvoorraad--vol.png)
+
+#### Alleen meldingen in behandeling met een beslistermijn
+
+![Werkvoorraad, Alleen meldingen in behandeling met een beslistermijn](werkplek/werkvoorraad--in-behandeling-beslistermijn.png)
+
+#### Vandaag geselecteerd, alleen M-4 met de volledige termijnuitleg
+
+![Werkvoorraad, Vandaag geselecteerd, alleen M-4 met de volledige termijnuitleg](werkplek/werkvoorraad--vandaag.png)
+
+#### M-550 valt buiten Vandaag. De consulent kan de zoekopdracht uitbreiden
+
+![Werkvoorraad, M-550 valt buiten Vandaag. De consulent kan de zoekopdracht uitbreiden](werkplek/werkvoorraad--zoeken-in-selectie.png)
+
+#### M-550 gevonden in de eigen werkvoorraad, met de mogelijkheid om Vandaag te hervatten
+
+![Werkvoorraad, M-550 gevonden in de eigen werkvoorraad, met de mogelijkheid om Vandaag te hervatten](werkplek/werkvoorraad--zoeken-in-alle.png)
+
+#### Wel meldingen toegewezen, geen met de gekozen termijnstatus
+
+![Werkvoorraad, Wel meldingen toegewezen, geen met de gekozen termijnstatus](werkplek/werkvoorraad--lege-selectie.png)
+
+#### De einddatum is onbekend, de uitleg blijft zichtbaar
+
+![Werkvoorraad, De einddatum is onbekend, de uitleg blijft zichtbaar](werkplek/werkvoorraad--zonder-einddatum.png)
+
+#### Een melding met een aanvraag: de beslistermijn loopt en de badge noemt haar (R-027)
+
+![Werkvoorraad, Een melding met een aanvraag: de beslistermijn loopt en de badge noemt haar (R-027)](werkplek/werkvoorraad--met-beslistermijn.png)
 
 #### Niets aan jou toegewezen
 
 ![Werkvoorraad, Niets aan jou toegewezen](werkplek/werkvoorraad--leeg.png)
 
+#### De werkvoorraad kon niet worden opgehaald
+
+![Werkvoorraad, De werkvoorraad kon niet worden opgehaald](werkplek/werkvoorraad--fout.png)
+
+#### Oppakken terwijl de melding even bezet is (503): niet gelukt, opnieuw proberen
+
+![Werkvoorraad, Oppakken terwijl de melding even bezet is (503): niet gelukt, opnieuw proberen](werkplek/werkvoorraad--oppakken-even-bezet.png)
+
+#### Oppakken gelukt, opnieuw ophalen mislukt. De oude lijst is weg
+
+![Werkvoorraad, Oppakken gelukt, opnieuw ophalen mislukt. De oude lijst is weg](werkplek/werkvoorraad--herladen-mislukt.png)
+
+### Mijn taken
+
+#### Overdracht en correctieverzoek bij dezelfde melding, en een mogelijke dubbele persoon
+
+![Mijn taken, Overdracht en correctieverzoek bij dezelfde melding, en een mogelijke dubbele persoon](werkplek/taken--vol.png)
+
+#### Na het afhandelen van de overdracht: de bevestiging en de lijst zonder die taak
+
+![Mijn taken, Na het afhandelen van de overdracht: de bevestiging en de lijst zonder die taak](werkplek/taken--overdracht-afgehandeld.png)
+
+#### Taken retourbericht: de aanbieder keurde af, en de aanbieder reageerde niet (R-032)
+
+![Mijn taken, Taken retourbericht: de aanbieder keurde af, en de aanbieder reageerde niet (R-032)](werkplek/taken--retourbericht.png)
+
+#### Een taak retourbericht omdat het versturen steeds mislukt: geen Opnieuw versturen, wel afhandelen (R-032)
+
+![Mijn taken, Een taak retourbericht omdat het versturen steeds mislukt: geen Opnieuw versturen, wel afhandelen (R-032)](werkplek/taken--niet-verzonden.png)
+
+#### De taak afhandelen met een reden terwijl het systeem blijft proberen te versturen (R-032)
+
+![Mijn taken, De taak afhandelen met een reden terwijl het systeem blijft proberen te versturen (R-032)](werkplek/taken--niet-verzonden-afhandelen.png)
+
+#### Na opnieuw versturen: de bevestiging en de lijst zonder die taak (R-033)
+
+![Mijn taken, Na opnieuw versturen: de bevestiging en de lijst zonder die taak (R-033)](werkplek/taken--opnieuw-verstuurd.png)
+
+#### Het formulier om een taak retourbericht af te handelen zonder opnieuw te versturen, met de reden (R-033)
+
+![Mijn taken, Het formulier om een taak retourbericht af te handelen zonder opnieuw te versturen, met de reden (R-033)](werkplek/taken--niet-opnieuw-versturen.png)
+
+#### Afhandelen zonder reden: de fout bij het veld (R-033)
+
+![Mijn taken, Afhandelen zonder reden: de fout bij het veld (R-033)](werkplek/taken--niet-opnieuw-versturen-zonder-reden.png)
+
+#### Na afhandelen zonder opnieuw te versturen: de bevestiging en de lijst zonder die taak (R-033)
+
+![Mijn taken, Na afhandelen zonder opnieuw te versturen: de bevestiging en de lijst zonder die taak (R-033)](werkplek/taken--niet-opnieuw-verstuurd.png)
+
+#### Geen open taken
+
+![Mijn taken, Geen open taken](werkplek/taken--leeg.png)
+
+#### De taken konden niet worden opgehaald
+
+![Mijn taken, De taken konden niet worden opgehaald](werkplek/taken--fout.png)
+
 ### Zaak
 
-#### In behandeling, met hulpvraag, een uitgevoerd onderzoek en taken: van jou of van een collega, een correctieverzoek als link
+#### Vanuit de gevonden zaak M-550 terug naar de eerdere termijnkeuze Vandaag
 
-![Zaak, In behandeling, met hulpvraag, een uitgevoerd onderzoek en taken: van jou of van een collega, een correctieverzoek als link](werkplek/zaak--hulpvraag-taken-onderzoek-uitgevoerd.png)
+![Zaak, Vanuit de gevonden zaak M-550 terug naar de eerdere termijnkeuze Vandaag](werkplek/zaak--terug-naar-vandaag.png)
+
+#### In behandeling met documentmomenten, reacties op het verslag en een afgehandeld en een open correctieverzoek
+
+![Zaak, In behandeling met documentmomenten, reacties op het verslag en een afgehandeld en een open correctieverzoek](werkplek/zaak--hulpvraag-taken-onderzoek-uitgevoerd.png)
+
+#### Ook het eerdere correctieverzoek blijft te openen bij de afgehandelde taken
+
+![Zaak, Ook het eerdere correctieverzoek blijft te openen bij de afgehandelde taken](werkplek/zaak--afgehandelde-taken.png)
 
 #### Een nieuwe melding, met de knop Oppakken
 
@@ -50,6 +148,14 @@ in de cloudomgeving; een volledige run hoort daar ook, anders wisselt een scherm
 
 ![Zaak, Na het oppakken: in behandeling, met een bevestiging](werkplek/zaak--opgepakt.png)
 
+#### Oppakken terwijl de melding even bezet is (503): niet gelukt, opnieuw proberen
+
+![Zaak, Oppakken terwijl de melding even bezet is (503): niet gelukt, opnieuw proberen](werkplek/zaak--oppakken-even-bezet.png)
+
+#### De melding kon niet worden opgehaald
+
+![Zaak, De melding kon niet worden opgehaald](werkplek/zaak--fout.png)
+
 #### Zonder hulpvraag, onderzoek of taken
 
 ![Zaak, Zonder hulpvraag, onderzoek of taken](werkplek/zaak--zonder-hulpvraag.png)
@@ -58,9 +164,29 @@ in de cloudomgeving; een volledige run hoort daar ook, anders wisselt een scherm
 
 ![Zaak, Het onderzoek is uitgevoerd na het einde van de termijn](werkplek/zaak--na-de-termijn.png)
 
+#### De onderzoekstermijn is verstreken en er is nog geen verslag verstrekt
+
+![Zaak, De onderzoekstermijn is verstreken en er is nog geen verslag verstrekt](werkplek/zaak--onderzoek-nog-open.png)
+
 #### De einddatum is nog niet te bepalen
 
 ![Zaak, De einddatum is nog niet te bepalen](werkplek/zaak--zonder-einddatum.png)
+
+#### Aanvraag ontvangen in het zaakverloop en beide termijnen (R-025, R-027)
+
+![Zaak, Aanvraag ontvangen in het zaakverloop en beide termijnen (R-025, R-027)](werkplek/zaak--met-aanvraag.png)
+
+#### Na afronding blijft de retourtaak bereikbaar. De eerdere termijnen zijn op verzoek te bekijken.
+
+![Zaak, Na afronding blijft de retourtaak bereikbaar. De eerdere termijnen zijn op verzoek te bekijken.](werkplek/zaak--afgerond-met-retourtaak.png)
+
+#### Afgehandeld met een toekenning: de categorie, de grondslag, de laatste wijziging en de vroegste dag van vernietigen (R-034)
+
+![Zaak, Afgehandeld met een toekenning: de categorie, de grondslag, de laatste wijziging en de vroegste dag van vernietigen (R-034)](werkplek/zaak--afgerond-met-bewaring.png)
+
+#### Na afzonderlijke raadpleging staan beide aanbiedingen, de toetsmomenten en de bekendmaking in het zaakverloop
+
+![Zaak, Na afzonderlijke raadpleging staan beide aanbiedingen, de toetsmomenten en de bekendmaking in het zaakverloop](werkplek/zaak--besluitmomenten.png)
 
 #### Niet gevonden of niet aan jou toegewezen
 
@@ -71,6 +197,10 @@ in de cloudomgeving; een volledige run hoort daar ook, anders wisselt een scherm
 #### Een offerte, een vrijgegeven medisch advies en het persoonlijk plan van de inwoner
 
 ![Documenten, Een offerte, een vrijgegeven medisch advies en het persoonlijk plan van de inwoner](werkplek/documenten--drie-documenten.png)
+
+#### Bij een afgehandelde zaak: de documenten volgen de zaak, met de categorie, de grondslag en de vroegste dag van vernietigen (R-034)
+
+![Documenten, Bij een afgehandelde zaak: de documenten volgen de zaak, met de categorie, de grondslag en de vroegste dag van vernietigen (R-034)](werkplek/documenten--met-bewaring.png)
 
 #### Nog geen documenten, met het formulier
 
@@ -95,6 +225,18 @@ in de cloudomgeving; een volledige run hoort daar ook, anders wisselt een scherm
 #### De API herkent het bestand niet als PDF, JPEG of PNG
 
 ![Documenten, De API herkent het bestand niet als PDF, JPEG of PNG](werkplek/documenten--geweigerd-type.png)
+
+#### Toevoegen terwijl de melding even bezet is (503): niet toegevoegd, met wanneer opnieuw
+
+![Documenten, Toevoegen terwijl de melding even bezet is (503): niet toegevoegd, met wanneer opnieuw](werkplek/documenten--toevoegen-even-bezet.png)
+
+#### Vrijgeven terwijl de melding even bezet is (503): niet vrijgegeven, met wanneer opnieuw
+
+![Documenten, Vrijgeven terwijl de melding even bezet is (503): niet vrijgegeven, met wanneer opnieuw](werkplek/documenten--vrijgeven-even-bezet.png)
+
+#### De documenten konden niet worden opgehaald
+
+![Documenten, De documenten konden niet worden opgehaald](werkplek/documenten--fout.png)
 
 #### Niet gevonden of niet aan jou toegewezen
 
@@ -154,6 +296,10 @@ in de cloudomgeving; een volledige run hoort daar ook, anders wisselt een scherm
 
 ![Verslag, Al gedeeld, bijvoorbeeld in een ander tabblad (409): opnieuw opgehaald, op slot](werkplek/verslag--al-gedeeld.png)
 
+#### Niet gedeeld: intussen opgeslagen in een ander tabblad (409, B5); opnieuw opgehaald
+
+![Verslag, Niet gedeeld: intussen opgeslagen in een ander tabblad (409, B5); opnieuw opgehaald](werkplek/verslag--delen-concept-veranderd.png)
+
 #### Al gedeeld met de inwoner: te lezen, op slot
 
 ![Verslag, Al gedeeld met de inwoner: te lezen, op slot](werkplek/verslag--gedeeld.png)
@@ -174,6 +320,14 @@ in de cloudomgeving; een volledige run hoort daar ook, anders wisselt een scherm
 
 ![Verslag, Niet verwerkt: het verslag is niet veranderd sinds de laatste versie (reden uit de API)](werkplek/verslag--niet-verwerkt-geen-wijziging.png)
 
+#### Niet verwerkt: intussen opgeslagen in een ander tabblad (409, B5); de invoer blijft staan
+
+![Verslag, Niet verwerkt: intussen opgeslagen in een ander tabblad (409, B5); de invoer blijft staan](werkplek/verslag--niet-verwerkt-concept-veranderd.png)
+
+#### Niet verwerkt: onderwerp d klopt niet, met de fout aan dat veld en de focus erop (#256)
+
+![Verslag, Niet verwerkt: onderwerp d klopt niet, met de fout aan dat veld en de focus erop (#256)](werkplek/verslag--niet-verwerkt-ongeldig-onderwerp.png)
+
 #### Niet overnemen zonder uitleg: de fout aan het veld
 
 ![Verslag, Niet overnemen zonder uitleg: de fout aan het veld](werkplek/verslag--niet-overnemen-uitleg-ontbreekt.png)
@@ -186,9 +340,119 @@ in de cloudomgeving; een volledige run hoort daar ook, anders wisselt een scherm
 
 ![Verslag, Twee versies met de reactie, een verzoek verwerkt in versie 2 en een niet overgenomen](werkplek/verslag--na-correcties.png)
 
+#### Wat veranderde in versie 2: het blok open, onderwerp a was en werd, de rest ongewijzigd (#273)
+
+![Verslag, Wat veranderde in versie 2: het blok open, onderwerp a was en werd, de rest ongewijzigd (#273)](werkplek/verslag--na-correcties-verschillen.png)
+
+#### Wat veranderde in versie 2, maar de verschillen konden niet worden opgehaald: sluiten en opnieuw
+
+![Verslag, Wat veranderde in versie 2, maar de verschillen konden niet worden opgehaald: sluiten en opnieuw](werkplek/verslag--na-correcties-verschillen-fout.png)
+
 #### Niet gevonden of niet aan jou toegewezen
 
 ![Verslag, Niet gevonden of niet aan jou toegewezen](werkplek/verslag--niet-gevonden.png)
+
+### Besluit voorbereiden
+
+#### Nog geen aanvraag: het formulier om een aanvraag per post, e-mail of balie te registreren
+
+![Besluit voorbereiden, Nog geen aanvraag: het formulier om een aanvraag per post, e-mail of balie te registreren](werkplek/besluit-voorbereiden--zonder-aanvraag.png)
+
+#### Registreren zonder invoer: een fout per veld
+
+![Besluit voorbereiden, Registreren zonder invoer: een fout per veld](werkplek/besluit-voorbereiden--registreren-zonder-invoer.png)
+
+#### Na het registreren: de aanvraag met de uiterste beslisdatum, en een leeg concept
+
+![Besluit voorbereiden, Na het registreren: de aanvraag met de uiterste beslisdatum, en een leeg concept](werkplek/besluit-voorbereiden--geregistreerd.png)
+
+#### De API weigert (422): de dag van ontvangst ligt in de toekomst
+
+![Besluit voorbereiden, De API weigert (422): de dag van ontvangst ligt in de toekomst](werkplek/besluit-voorbereiden--registreren-in-de-toekomst.png)
+
+#### De API weigert (422): aanvragen kan pas na het onderzoek of na zes weken (R-016)
+
+![Besluit voorbereiden, De API weigert (422): aanvragen kan pas na het onderzoek of na zes weken (R-016)](werkplek/besluit-voorbereiden--registreren-nog-niet-mogelijk.png)
+
+#### De melding is even bezet (503): niet geregistreerd
+
+![Besluit voorbereiden, De melding is even bezet (503): niet geregistreerd](werkplek/besluit-voorbereiden--registreren-bezet.png)
+
+#### Een aanvraag via het portaal, nog geen concept: de vaste delen en een leeg formulier
+
+![Besluit voorbereiden, Een aanvraag via het portaal, nog geen concept: de vaste delen en een leeg formulier](werkplek/besluit-voorbereiden--zonder-concept.png)
+
+#### Een opgeslagen concept waarin nog iets ontbreekt
+
+![Besluit voorbereiden, Een opgeslagen concept waarin nog iets ontbreekt](werkplek/besluit-voorbereiden--concept-onvolledig.png)
+
+#### Na het opslaan: een bevestiging en de nieuwe versie
+
+![Besluit voorbereiden, Na het opslaan: een bevestiging en de nieuwe versie](werkplek/besluit-voorbereiden--opgeslagen.png)
+
+#### De API weigert het opslaan (422): de einddatum ligt vóór de ingangsdatum
+
+![Besluit voorbereiden, De API weigert het opslaan (422): de einddatum ligt vóór de ingangsdatum](werkplek/besluit-voorbereiden--opslaan-geweigerd.png)
+
+#### Aanbieden terwijl een verplicht deel ontbreekt (422): wat ontbreekt
+
+![Besluit voorbereiden, Aanbieden terwijl een verplicht deel ontbreekt (422): wat ontbreekt](werkplek/besluit-voorbereiden--aanbieden-onvolledig.png)
+
+#### Aanbieden terwijl het concept intussen is veranderd (409)
+
+![Besluit voorbereiden, Aanbieden terwijl het concept intussen is veranderd (409)](werkplek/besluit-voorbereiden--aanbieden-concept-veranderd.png)
+
+#### Na het aanbieden: de conceptbeschikking wacht op de toets
+
+![Besluit voorbereiden, Na het aanbieden: de conceptbeschikking wacht op de toets](werkplek/besluit-voorbereiden--aangeboden.png)
+
+#### De toetser stuurde terug: de reden bij de stand
+
+![Besluit voorbereiden, De toetser stuurde terug: de reden bij de stand](werkplek/besluit-voorbereiden--teruggestuurd.png)
+
+#### Na het aanbieden kwam er een nieuwe versie van het verslag: opnieuw aanbieden (R-028)
+
+![Besluit voorbereiden, Na het aanbieden kwam er een nieuwe versie van het verslag: opnieuw aanbieden (R-028)](werkplek/besluit-voorbereiden--aanbieding-vervallen.png)
+
+#### Aanbieden terwijl er intussen een nieuwe versie van het verslag is (409)
+
+![Besluit voorbereiden, Aanbieden terwijl er intussen een nieuwe versie van het verslag is (409)](werkplek/besluit-voorbereiden--aanbieden-verslag-veranderd.png)
+
+#### Goedgekeurd bij de toets: wacht op vaststellen
+
+![Besluit voorbereiden, Goedgekeurd bij de toets: wacht op vaststellen](werkplek/besluit-voorbereiden--wacht-op-vaststellen.png)
+
+#### Een gemeente die niet vooraf toetst: aanbieden om vast te stellen
+
+![Besluit voorbereiden, Een gemeente die niet vooraf toetst: aanbieden om vast te stellen](werkplek/besluit-voorbereiden--zonder-toets.png)
+
+#### De functie en het mandaatbesluit zijn voor de gemeente niet ingesteld
+
+![Besluit voorbereiden, De functie en het mandaatbesluit zijn voor de gemeente niet ingesteld](werkplek/besluit-voorbereiden--zonder-mandaat.png)
+
+#### De uiterste beslisdatum is niet te bepalen: "onbekend", met de reden (#505)
+
+![Besluit voorbereiden, De uiterste beslisdatum is niet te bepalen: "onbekend", met de reden (#505)](werkplek/besluit-voorbereiden--zonder-einddatum.png)
+
+#### Vastgesteld en bekendgemaakt: alleen lezen
+
+![Besluit voorbereiden, Vastgesteld en bekendgemaakt: alleen lezen](werkplek/besluit-voorbereiden--bekendgemaakt.png)
+
+#### De aanbieder keurde het eerste bericht af; opnieuw verstuurd en goedgekeurd (R-032, R-033)
+
+![Besluit voorbereiden, De aanbieder keurde het eerste bericht af; opnieuw verstuurd en goedgekeurd (R-032, R-033)](werkplek/besluit-voorbereiden--bekendgemaakt-na-afkeur.png)
+
+#### Een toewijzing die niet via het berichtenverkeer gaat, met de reden (R-031, OP003)
+
+![Besluit voorbereiden, Een toewijzing die niet via het berichtenverkeer gaat, met de reden (R-031, OP003)](werkplek/besluit-voorbereiden--bekendgemaakt-niet-via-berichtenverkeer.png)
+
+#### Niet gevonden of niet aan jou toegewezen (404)
+
+![Besluit voorbereiden, Niet gevonden of niet aan jou toegewezen (404)](werkplek/besluit-voorbereiden--niet-gevonden.png)
+
+#### De aanvraag en het besluit konden niet worden opgehaald
+
+![Besluit voorbereiden, De aanvraag en het besluit konden niet worden opgehaald](werkplek/besluit-voorbereiden--fout.png)
 
 ### Teamleider en zonder rol
 
@@ -210,6 +474,14 @@ in de cloudomgeving; een volledige run hoort daar ook, anders wisselt een scherm
 
 ![Teamwerkvoorraad, Startscherm van een teamleider: vier meldingen van twee teams, twee toegewezen en twee niet, met de namen uit de eigen teams en per regel toewijzen of herverdelen](werkplek/teamwerkvoorraad--vol.png)
 
+#### De nog niet toegewezen melding van Team Zuid waarvan de termijn vandaag afloopt
+
+![Teamwerkvoorraad, De nog niet toegewezen melding van Team Zuid waarvan de termijn vandaag afloopt](werkplek/teamwerkvoorraad--vandaag-te-verdelen.png)
+
+#### Afgeronde melding met een open taak zonder lopende termijn
+
+![Teamwerkvoorraad, Afgeronde melding met een open taak zonder lopende termijn](werkplek/teamwerkvoorraad--open-taak.png)
+
 #### Herverdelen: onder de regel de consulenten van het team van die melding op naam, de reden en de toelichting
 
 ![Teamwerkvoorraad, Herverdelen: onder de regel de consulenten van het team van die melding op naam, de reden en de toelichting](werkplek/teamwerkvoorraad--herverdelen-formulier.png)
@@ -226,9 +498,17 @@ in de cloudomgeving; een volledige run hoort daar ook, anders wisselt een scherm
 
 ![Teamwerkvoorraad, Herverdeeld: de lijst opnieuw opgehaald, en het scherm zegt naar wie de melding ging](werkplek/teamwerkvoorraad--herverdeeld.png)
 
+#### Na een gelijktijdige toewijzing valt de melding buiten de selectie. De teamleider kan naar de actuele regel springen.
+
+![Teamwerkvoorraad, Na een gelijktijdige toewijzing valt de melding buiten de selectie. De teamleider kan naar de actuele regel springen.](werkplek/teamwerkvoorraad--collega-eerder.png)
+
 #### Geweigerd op toegang (404): de melding ligt niet meer bij jouw team, of de consulent niet
 
 ![Teamwerkvoorraad, Geweigerd op toegang (404): de melding ligt niet meer bij jouw team, of de consulent niet](werkplek/teamwerkvoorraad--herverdelen-geweigerd.png)
+
+#### Herverdelen terwijl de melding even bezet is (503): niet herverdeeld, met wanneer opnieuw
+
+![Teamwerkvoorraad, Herverdelen terwijl de melding even bezet is (503): niet herverdeeld, met wanneer opnieuw](werkplek/teamwerkvoorraad--herverdelen-even-bezet.png)
 
 #### De eigen teams zijn niet op te halen: de lijst zonder namen, en zonder toewijzen of herverdelen
 
@@ -304,11 +584,423 @@ in de cloudomgeving; een volledige run hoort daar ook, anders wisselt een scherm
 
 ![Werk overdragen, De eigen teams zijn niet op te halen: geen formulier](werkplek/overdragen--teams-niet-opgehaald.png)
 
+### Besluiten
+
+#### Toetser en besluitvormer: wat wacht op de toets en op vaststellen, zonder inhoud
+
+![Besluiten, Toetser en besluitvormer: wat wacht op de toets en op vaststellen, zonder inhoud](werkplek/besluiten--lijst.png)
+
+#### Een uiterste beslisdatum die niet te bepalen is: "onbekend", onderaan (#505)
+
+![Besluiten, Een uiterste beslisdatum die niet te bepalen is: "onbekend", onderaan (#505)](werkplek/besluiten--lijst-met-onbekende-datum.png)
+
+#### Er wacht niets; een besluitvormer zonder de rol toetser ziet het doel besluit nemen
+
+![Besluiten, Er wacht niets; een besluitvormer zonder de rol toetser ziet het doel besluit nemen](werkplek/besluiten--lijst-leeg.png)
+
+#### De besluiten konden niet worden opgehaald
+
+![Besluiten, De besluiten konden niet worden opgehaald](werkplek/besluiten--lijst-fout.png)
+
+#### Eén zaak die op de toets wacht: de aanvraag, het verslag, de vaste delen en het concept
+
+![Besluiten, Eén zaak die op de toets wacht: de aanvraag, het verslag, de vaste delen en het concept](werkplek/besluiten--toetsen.png)
+
+#### Na het goedkeuren: de zaak wacht op vaststellen
+
+![Besluiten, Na het goedkeuren: de zaak wacht op vaststellen](werkplek/besluiten--goedgekeurd.png)
+
+#### Goedkeuren van een beschikking die je zelf voorbereidde (422): een ander toetst haar
+
+![Besluiten, Goedkeuren van een beschikking die je zelf voorbereidde (422): een ander toetst haar](werkplek/besluiten--eigen-zaak.png)
+
+#### Terugsturen: het veld voor de reden
+
+![Besluiten, Terugsturen: het veld voor de reden](werkplek/besluiten--terugsturen.png)
+
+#### Terugsturen zonder reden: een fout bij het veld
+
+![Besluiten, Terugsturen zonder reden: een fout bij het veld](werkplek/besluiten--terugsturen-zonder-reden.png)
+
+#### Na het terugsturen: een bevestiging; de beslistermijn loopt door
+
+![Besluiten, Na het terugsturen: een bevestiging; de beslistermijn loopt door](werkplek/besluiten--teruggestuurd.png)
+
+#### Eén zaak die op vaststellen wacht, voor de besluitvormer
+
+![Besluiten, Eén zaak die op vaststellen wacht, voor de besluitvormer](werkplek/besluiten--vaststellen.png)
+
+#### De vraag of je het zeker weet: vaststellen en bekendmaken kan niet terug
+
+![Besluiten, De vraag of je het zeker weet: vaststellen en bekendmaken kan niet terug](werkplek/besluiten--vaststellen-bevestigen.png)
+
+#### Na het vaststellen: de dagtekening en of het binnen de beslistermijn was
+
+![Besluiten, Na het vaststellen: de dagtekening en of het binnen de beslistermijn was](werkplek/besluiten--bekendgemaakt.png)
+
+#### Vaststellen geweigerd (409): er is intussen een nieuwe versie van het verslag (R-030)
+
+![Besluiten, Vaststellen geweigerd (409): er is intussen een nieuwe versie van het verslag (R-030)](werkplek/besluiten--verslag-veranderd.png)
+
+#### Vaststellen geweigerd (422): de inwoner stemde niet in met het portaal, per post kan nog niet
+
+![Besluiten, Vaststellen geweigerd (422): de inwoner stemde niet in met het portaal, per post kan nog niet](werkplek/besluiten--zonder-instemming.png)
+
+#### Een zaak zonder verstrekt verslag
+
+![Besluiten, Een zaak zonder verstrekt verslag](werkplek/besluiten--zonder-verslag.png)
+
+#### De zaak is niet gevonden, of wacht niet (meer) op jouw rol (404)
+
+![Besluiten, De zaak is niet gevonden, of wacht niet (meer) op jouw rol (404)](werkplek/besluiten--niet-gevonden.png)
+
+### Vernietigingslijst
+
+#### Twee zaken voorbij de bewaartermijn, de vroegste eerst: één wacht op controle, één heeft akkoord
+
+![Vernietigingslijst, Twee zaken voorbij de bewaartermijn, de vroegste eerst: één wacht op controle, één heeft akkoord](werkplek/vernietigingslijst--vol.png)
+
+#### Na een akkoord: de bevestiging, en de zaak heeft akkoord; vernietigen doet beheer
+
+![Vernietigingslijst, Na een akkoord: de bevestiging, en de zaak heeft akkoord; vernietigen doet beheer](werkplek/vernietigingslijst--akkoord.png)
+
+#### Het formulier om een zaak uit te zonderen, met de reden en de einddatum
+
+![Vernietigingslijst, Het formulier om een zaak uit te zonderen, met de reden en de einddatum](werkplek/vernietigingslijst--uitzonderen.png)
+
+#### Uitzonderen zonder reden en zonder einddatum: de fout bij elk veld
+
+![Vernietigingslijst, Uitzonderen zonder reden en zonder einddatum: de fout bij elk veld](werkplek/vernietigingslijst--uitzonderen-leeg.png)
+
+#### Na het uitzonderen: de bevestiging met de einddatum, en de zaak staat niet meer op de lijst
+
+![Vernietigingslijst, Na het uitzonderen: de bevestiging met de einddatum, en de zaak staat niet meer op de lijst](werkplek/vernietigingslijst--uitgezonderd.png)
+
+#### Met een peildatum in het adres: de lijst van die dag, zonder knoppen
+
+![Vernietigingslijst, Met een peildatum in het adres: de lijst van die dag, zonder knoppen](werkplek/vernietigingslijst--peildatum.png)
+
+#### Geen zaak voorbij de bewaartermijn
+
+![Vernietigingslijst, Geen zaak voorbij de bewaartermijn](werkplek/vernietigingslijst--leeg.png)
+
+#### De lijst kon niet worden opgehaald
+
+![Vernietigingslijst, De lijst kon niet worden opgehaald](werkplek/vernietigingslijst--fout.png)
+
 ### Onbekend adres
 
 #### Pagina niet gevonden, met de kop
 
 ![Onbekend adres, Pagina niet gevonden, met de kop](werkplek/onbekend-adres--pagina-niet-gevonden.png)
+
+### Werkvoorraad Jeugd
+
+#### Drie aanvragen: in behandeling, nog op te pakken, en één zonder te berekenen beslisdatum
+
+![Werkvoorraad Jeugd, Drie aanvragen: in behandeling, nog op te pakken, en één zonder te berekenen beslisdatum](werkplek/jeugd-werkvoorraad--vol.png)
+
+#### JA-1 opgepakt: het bericht erboven, en de aanvraag is in behandeling, zonder knop
+
+![Werkvoorraad Jeugd, JA-1 opgepakt: het bericht erboven, en de aanvraag is in behandeling, zonder knop](werkplek/jeugd-werkvoorraad--opgepakt.png)
+
+#### Een aanvraag waarover al is besloten staat onderaan, met de taken die nog open zijn
+
+![Werkvoorraad Jeugd, Een aanvraag waarover al is besloten staat onderaan, met de taken die nog open zijn](werkplek/jeugd-werkvoorraad--besloten.png)
+
+#### Er is geen aanvraag aan jou toegewezen
+
+![Werkvoorraad Jeugd, Er is geen aanvraag aan jou toegewezen](werkplek/jeugd-werkvoorraad--leeg.png)
+
+#### De lijst is niet op te halen: een fout, geen lege lijst
+
+![Werkvoorraad Jeugd, De lijst is niet op te halen: een fout, geen lege lijst](werkplek/jeugd-werkvoorraad--niet-opgehaald.png)
+
+#### Een consulent die ook voor de Wmo werkt: in de kop de weg naar de Wmo, nooit één gezamenlijke lijst
+
+![Werkvoorraad Jeugd, Een consulent die ook voor de Wmo werkt: in de kop de weg naar de Wmo, nooit één gezamenlijke lijst](werkplek/jeugd-werkvoorraad--twee-domeinen.png)
+
+### Aanvraag jeugdhulp
+
+#### Toegewezen en nog niet opgepakt: openen pakt niet op, daarvoor is de knop
+
+![Aanvraag jeugdhulp, Toegewezen en nog niet opgepakt: openen pakt niet op, daarvoor is de knop](werkplek/jeugd-aanvraag--toegewezen.png)
+
+#### Opgepakt: in behandeling, zonder knop
+
+![Aanvraag jeugdhulp, Opgepakt: in behandeling, zonder knop](werkplek/jeugd-aanvraag--in-behandeling.png)
+
+#### De bron zegt dat het gezag in onderzoek is: de ouder kan in het portaal niets, en de consulent ziet waarom
+
+![Aanvraag jeugdhulp, De bron zegt dat het gezag in onderzoek is: de ouder kan in het portaal niets, en de consulent ziet waarom](werkplek/jeugd-aanvraag--gezag-in-onderzoek.png)
+
+#### Twee ouders hebben samen het gezag, en er is nog niets over de andere ouder vastgelegd
+
+![Aanvraag jeugdhulp, Twee ouders hebben samen het gezag, en er is nog niets over de andere ouder vastgelegd](werkplek/jeugd-aanvraag--andere-ouder-nodig.png)
+
+#### Vastleggen zonder dag: de API weigert (422) en dat staat bij het veld
+
+![Aanvraag jeugdhulp, Vastleggen zonder dag: de API weigert (422) en dat staat bij het veld](werkplek/jeugd-aanvraag--andere-ouder-fout.png)
+
+#### Vastgelegd dat er geen bezwaar is gebleken: niets houdt het besluit nog tegen
+
+![Aanvraag jeugdhulp, Vastgelegd dat er geen bezwaar is gebleken: niets houdt het besluit nog tegen](werkplek/jeugd-aanvraag--andere-ouder-vastgelegd.png)
+
+#### De andere ouder heeft bezwaar: een taak, en elke eerdere uitkomst blijft staan
+
+![Aanvraag jeugdhulp, De andere ouder heeft bezwaar: een taak, en elke eerdere uitkomst blijft staan](werkplek/jeugd-aanvraag--bezwaar.png)
+
+#### De ouder blokkeren: een reden uit een vaste lijst, geen vrije tekst
+
+![Aanvraag jeugdhulp, De ouder blokkeren: een reden uit een vaste lijst, geen vrije tekst](werkplek/jeugd-aanvraag--blokkeren.png)
+
+#### Wat het besluit straks tegenhoudt: geen berichten via het portaal, en een kind van elf
+
+![Aanvraag jeugdhulp, Wat het besluit straks tegenhoudt: geen berichten via het portaal, en een kind van elf](werkplek/jeugd-aanvraag--bijna-twaalf-zonder-portaal.png)
+
+#### De ouder is geblokkeerd, en het kind is intussen twaalf
+
+![Aanvraag jeugdhulp, De ouder is geblokkeerd, en het kind is intussen twaalf](werkplek/jeugd-aanvraag--geblokkeerd.png)
+
+#### De woonplaats van het kind vastleggen: waar, en waarop dat rust (R-047)
+
+![Aanvraag jeugdhulp, De woonplaats van het kind vastleggen: waar, en waarop dat rust (R-047)](werkplek/jeugd-aanvraag--woonplaats-vastleggen.png)
+
+#### De woonplaats vastgelegd in deze gemeente: niets houdt het aanbieden daarop nog tegen
+
+![Aanvraag jeugdhulp, De woonplaats vastgelegd in deze gemeente: niets houdt het aanbieden daarop nog tegen](werkplek/jeugd-aanvraag--woonplaats-vastgelegd.png)
+
+#### Het kind heeft zijn woonplaats in een andere gemeente: deze gemeente kan niet besluiten
+
+![Aanvraag jeugdhulp, Het kind heeft zijn woonplaats in een andere gemeente: deze gemeente kan niet besluiten](werkplek/jeugd-aanvraag--andere-gemeente.png)
+
+#### Het besluit is bekendgemaakt en de toewijzing geaccepteerd: twee taken die de consulent zelf afsluit
+
+![Aanvraag jeugdhulp, Het besluit is bekendgemaakt en de toewijzing geaccepteerd: twee taken die de consulent zelf afsluit](werkplek/jeugd-aanvraag--na-het-besluit.png)
+
+#### Eén taak afgehandeld: de bevestiging, en de andere blijft staan
+
+![Aanvraag jeugdhulp, Eén taak afgehandeld: de bevestiging, en de andere blijft staan](werkplek/jeugd-aanvraag--taak-afgehandeld.png)
+
+#### De aanbieder keurde de toewijzing af: de taak zegt waarom, en opnieuw versturen kan
+
+![Aanvraag jeugdhulp, De aanbieder keurde de toewijzing af: de taak zegt waarom, en opnieuw versturen kan](werkplek/jeugd-aanvraag--toewijzing-afgekeurd.png)
+
+#### Opnieuw versturen geweigerd (422): de ouder deelt geen adres met het kind
+
+![Aanvraag jeugdhulp, Opnieuw versturen geweigerd (422): de ouder deelt geen adres met het kind](werkplek/jeugd-aanvraag--toewijzing-geen-contactgegeven.png)
+
+#### Opnieuw verstuurd: een nieuw bericht staat klaar, met hetzelfde toewijzingsnummer
+
+![Aanvraag jeugdhulp, Opnieuw verstuurd: een nieuw bericht staat klaar, met hetzelfde toewijzingsnummer](werkplek/jeugd-aanvraag--toewijzing-opnieuw.png)
+
+#### Vlak voor het versturen klopte het gezag niet meer: het bericht blijft liggen, met een taak
+
+![Aanvraag jeugdhulp, Vlak voor het versturen klopte het gezag niet meer: het bericht blijft liggen, met een taak](werkplek/jeugd-aanvraag--toewijzing-wacht-op-gezag.png)
+
+#### Geen bericht naar de aanbieder, met de reden: de consulent laat het zelf weten
+
+![Aanvraag jeugdhulp, Geen bericht naar de aanbieder, met de reden: de consulent laat het zelf weten](werkplek/jeugd-aanvraag--toewijzing-zonder-bericht.png)
+
+#### Niets meer open: de vraag voor het sluiten, dat niet terug kan (R-046)
+
+![Aanvraag jeugdhulp, Niets meer open: de vraag voor het sluiten, dat niet terug kan (R-046)](werkplek/jeugd-aanvraag--dossier-sluiten.png)
+
+#### Gesloten: de categorie, de grondslag en de vroegste dag van vernietigen
+
+![Aanvraag jeugdhulp, Gesloten: de categorie, de grondslag en de vroegste dag van vernietigen](werkplek/jeugd-aanvraag--dossier-gesloten.png)
+
+#### Gesloten, maar de gemeente heeft voor Jeugd geen categorie: geen termijn
+
+![Aanvraag jeugdhulp, Gesloten, maar de gemeente heeft voor Jeugd geen categorie: geen termijn](werkplek/jeugd-aanvraag--dossier-zonder-categorie.png)
+
+#### De aanbieder antwoordde pas na het sluiten: één taak, en het dossier blijft dicht
+
+![Aanvraag jeugdhulp, De aanbieder antwoordde pas na het sluiten: één taak, en het dossier blijft dicht](werkplek/jeugd-aanvraag--dossier-laat-antwoord.png)
+
+#### Niet aan jou toegewezen, of het nummer bestaat niet: dezelfde zin
+
+![Aanvraag jeugdhulp, Niet aan jou toegewezen, of het nummer bestaat niet: dezelfde zin](werkplek/jeugd-aanvraag--niet-gevonden.png)
+
+#### De aanvraag is niet op te halen
+
+![Aanvraag jeugdhulp, De aanvraag is niet op te halen](werkplek/jeugd-aanvraag--niet-opgehaald.png)
+
+### Teamwerkvoorraad Jeugd
+
+#### Eén team: JA-2 in behandeling bij Jasmijn, JA-1 nog niet toegewezen
+
+![Teamwerkvoorraad Jeugd, Eén team: JA-2 in behandeling bij Jasmijn, JA-1 nog niet toegewezen](werkplek/jeugd-team--vol.png)
+
+#### Het formulier onder JA-1: alleen de consulent, geen reden
+
+![Teamwerkvoorraad Jeugd, Het formulier onder JA-1: alleen de consulent, geen reden](werkplek/jeugd-team--toewijzen.png)
+
+#### JA-1 toegewezen aan Jelle: de bevestiging, en de lijst opnieuw opgehaald
+
+![Teamwerkvoorraad Jeugd, JA-1 toegewezen aan Jelle: de bevestiging, en de lijst opnieuw opgehaald](werkplek/jeugd-team--toegewezen.png)
+
+#### Het formulier onder JA-2: met een reden, uit dezelfde lijst als bij de Wmo
+
+![Teamwerkvoorraad Jeugd, Het formulier onder JA-2: met een reden, uit dezelfde lijst als bij de Wmo](werkplek/jeugd-team--herverdelen.png)
+
+#### Herverdelen zonder reden: de API weigert (422) en dat staat bij het veld
+
+![Teamwerkvoorraad Jeugd, Herverdelen zonder reden: de API weigert (422) en dat staat bij het veld](werkplek/jeugd-team--zonder-reden.png)
+
+#### Geweigerd op toegang (404): geen teamleider meer van het team, of de consulent zit er niet meer in
+
+![Teamwerkvoorraad Jeugd, Geweigerd op toegang (404): geen teamleider meer van het team, of de consulent zit er niet meer in](werkplek/jeugd-team--geweigerd.png)
+
+#### Er liggen geen aanvragen bij het team
+
+![Teamwerkvoorraad Jeugd, Er liggen geen aanvragen bij het team](werkplek/jeugd-team--zonder-werk.png)
+
+#### Van geen Jeugdteam teamleider
+
+![Teamwerkvoorraad Jeugd, Van geen Jeugdteam teamleider](werkplek/jeugd-team--geen-team.png)
+
+#### De lijst is niet op te halen
+
+![Teamwerkvoorraad Jeugd, De lijst is niet op te halen](werkplek/jeugd-team--niet-opgehaald.png)
+
+### Beoordeling jeugdhulp
+
+#### Nog niets opgeslagen: alle onderdelen, en wat er ontbreekt
+
+![Beoordeling jeugdhulp, Nog niets opgeslagen: alle onderdelen, en wat er ontbreekt](werkplek/jeugd-beoordeling--leeg.png)
+
+#### Onvolledig opgeslagen als versie 1, met wat er nog ontbreekt
+
+![Beoordeling jeugdhulp, Onvolledig opgeslagen als versie 1, met wat er nog ontbreekt](werkplek/jeugd-beoordeling--opgeslagen.png)
+
+#### Alle onderdelen ingevuld
+
+![Beoordeling jeugdhulp, Alle onderdelen ingevuld](werkplek/jeugd-beoordeling--volledig.png)
+
+#### Een registratienummer bij de verantwoordelijke: de API weigert (422)
+
+![Beoordeling jeugdhulp, Een registratienummer bij de verantwoordelijke: de API weigert (422)](werkplek/jeugd-beoordeling--met-nummer.png)
+
+#### Een ander scherm sloeg intussen op (409): niets gaat verloren
+
+![Beoordeling jeugdhulp, Een ander scherm sloeg intussen op (409): niets gaat verloren](werkplek/jeugd-beoordeling--veranderd.png)
+
+#### Niet aan jou toegewezen, of het nummer bestaat niet
+
+![Beoordeling jeugdhulp, Niet aan jou toegewezen, of het nummer bestaat niet](werkplek/jeugd-beoordeling--niet-gevonden.png)
+
+### Documenten jeugdhulp
+
+#### Eén document gedeeld met de ouder, één nog niet
+
+![Documenten jeugdhulp, Eén document gedeeld met de ouder, één nog niet](werkplek/jeugd-documenten--vol.png)
+
+#### Nog geen documenten
+
+![Documenten jeugdhulp, Nog geen documenten](werkplek/jeugd-documenten--leeg.png)
+
+#### Vrijgeven kan niet terug: eerst de vraag
+
+![Documenten jeugdhulp, Vrijgeven kan niet terug: eerst de vraag](werkplek/jeugd-documenten--bevestigen.png)
+
+#### Vrijgegeven aan de ouder die aanvroeg
+
+![Documenten jeugdhulp, Vrijgegeven aan de ouder die aanvroeg](werkplek/jeugd-documenten--vrijgegeven.png)
+
+#### Toevoegen zonder bestand en soort: de fouten bij de velden
+
+![Documenten jeugdhulp, Toevoegen zonder bestand en soort: de fouten bij de velden](werkplek/jeugd-documenten--zonder-invoer.png)
+
+#### Niet aan jou toegewezen, of het nummer bestaat niet
+
+![Documenten jeugdhulp, Niet aan jou toegewezen, of het nummer bestaat niet](werkplek/jeugd-documenten--niet-gevonden.png)
+
+### Besluit voorbereiden (jeugd)
+
+#### Nog niets opgeslagen: wat er nog moet, ook in de beoordeling en bij de woonplaats
+
+![Besluit voorbereiden (jeugd), Nog niets opgeslagen: wat er nog moet, ook in de beoordeling en bij de woonplaats](werkplek/jeugd-besluit--leeg.png)
+
+#### Alles ingevuld en opgeslagen: aanbieden kan
+
+![Besluit voorbereiden (jeugd), Alles ingevuld en opgeslagen: aanbieden kan](werkplek/jeugd-besluit--concept.png)
+
+#### De einddatum ligt voor de ingangsdatum: de API weigert (422) en dat staat bij het veld
+
+![Besluit voorbereiden (jeugd), De einddatum ligt voor de ingangsdatum: de API weigert (422) en dat staat bij het veld](werkplek/jeugd-besluit--fout-bij-veld.png)
+
+#### Aanbieden geweigerd (422): zonder contactgegeven van de ouder is er geen bericht voor de aanbieder
+
+![Besluit voorbereiden (jeugd), Aanbieden geweigerd (422): zonder contactgegeven van de ouder is er geen bericht voor de aanbieder](werkplek/jeugd-besluit--geen-bericht-mogelijk.png)
+
+#### Aangeboden: een ander stelt het vast
+
+![Besluit voorbereiden (jeugd), Aangeboden: een ander stelt het vast](werkplek/jeugd-besluit--aangeboden.png)
+
+#### Aanbieden geweigerd: het kind heeft zijn woonplaats in een andere gemeente
+
+![Besluit voorbereiden (jeugd), Aanbieden geweigerd: het kind heeft zijn woonplaats in een andere gemeente](werkplek/jeugd-besluit--niet-aangeboden.png)
+
+#### Intussen in een ander scherm opgeslagen (409): wat hier is geschreven blijft staan
+
+![Besluit voorbereiden (jeugd), Intussen in een ander scherm opgeslagen (409): wat hier is geschreven blijft staan](werkplek/jeugd-besluit--veranderd.png)
+
+#### Het besluit zoals de ouder het kreeg, om te lezen
+
+![Besluit voorbereiden (jeugd), Het besluit zoals de ouder het kreeg, om te lezen](werkplek/jeugd-besluit--bekendgemaakt.png)
+
+#### Niet aan jou toegewezen, of het nummer bestaat niet: dezelfde zin
+
+![Besluit voorbereiden (jeugd), Niet aan jou toegewezen, of het nummer bestaat niet: dezelfde zin](werkplek/jeugd-besluit--niet-gevonden.png)
+
+### Besluiten Jeugd
+
+#### Twee besluiten, wat het eerst besloten moet zijn bovenaan
+
+![Besluiten Jeugd, Twee besluiten, wat het eerst besloten moet zijn bovenaan](werkplek/jeugd-besluiten--vol.png)
+
+#### Er wacht niets
+
+![Besluiten Jeugd, Er wacht niets](werkplek/jeugd-besluiten--leeg.png)
+
+#### De lijst is niet op te halen: een fout, geen lege lijst
+
+![Besluiten Jeugd, De lijst is niet op te halen: een fout, geen lege lijst](werkplek/jeugd-besluiten--niet-opgehaald.png)
+
+### Besluit vaststellen (jeugd)
+
+#### Wat de consulent voorstelt, de beoordeling, het gezag en de woonplaats
+
+![Besluit vaststellen (jeugd), Wat de consulent voorstelt, de beoordeling, het gezag en de woonplaats](werkplek/jeugd-vaststellen--te-lezen.png)
+
+#### De vraag vooraf: vaststellen kan niet worden teruggedraaid
+
+![Besluit vaststellen (jeugd), De vraag vooraf: vaststellen kan niet worden teruggedraaid](werkplek/jeugd-vaststellen--bevestigen.png)
+
+#### Vastgesteld en bekendgemaakt, met de dagtekening en de laatste dag voor bezwaar
+
+![Besluit vaststellen (jeugd), Vastgesteld en bekendgemaakt, met de dagtekening en de laatste dag voor bezwaar](werkplek/jeugd-vaststellen--bekendgemaakt.png)
+
+#### De consulent koos voor geen bericht naar de aanbieder: de besluitvormer leest de reden
+
+![Besluit vaststellen (jeugd), De consulent koos voor geen bericht naar de aanbieder: de besluitvormer leest de reden](werkplek/jeugd-vaststellen--zonder-bericht.png)
+
+#### Na het aanbieden kwam er bezwaar van de andere ouder: geen knop
+
+![Besluit vaststellen (jeugd), Na het aanbieden kwam er bezwaar van de andere ouder: geen knop](werkplek/jeugd-vaststellen--bezwaar.png)
+
+#### De gezagsbron zegt nu dat de ouder geen gezag heeft (422): niets vastgesteld
+
+![Besluit vaststellen (jeugd), De gezagsbron zegt nu dat de ouder geen gezag heeft (422): niets vastgesteld](werkplek/jeugd-vaststellen--geen-gezag-meer.png)
+
+#### Intussen bekendgemaakt, of weer bij de consulent (409)
+
+![Besluit vaststellen (jeugd), Intussen bekendgemaakt, of weer bij de consulent (409)](werkplek/jeugd-vaststellen--wacht-niet-meer.png)
+
+#### Niet aangeboden, of het nummer bestaat niet: dezelfde zin
+
+![Besluit vaststellen (jeugd), Niet aangeboden, of het nummer bestaat niet: dezelfde zin](werkplek/jeugd-vaststellen--niet-gevonden.png)
 
 ### Contactmoment
 
@@ -332,13 +1024,67 @@ in de cloudomgeving; een volledige run hoort daar ook, anders wisselt een scherm
 
 ![Contactmoment, Een BSN dat de gemeente niet kent: de vaste zin, het veld leeg, het kanaal blijft](werkplek/contactmoment--bsn-geweigerd.png)
 
+#### Negen cijfers die geen BSN zijn (de elfproef): de API weigert de invoer, het veld is leeg
+
+![Contactmoment, Negen cijfers die geen BSN zijn (de elfproef): de API weigert de invoer, het veld is leeg](werkplek/contactmoment--bsn-ongeldig.png)
+
 #### Geregistreerd als melding: nummer, meldingsdatum en dat de melding wordt verdeeld
 
 ![Contactmoment, Geregistreerd als melding: nummer, meldingsdatum en dat de melding wordt verdeeld](werkplek/contactmoment--geregistreerd.png)
 
+#### Vastleggen terwijl het even bezet is (503): niet vastgelegd, met wanneer opnieuw; het veld leeg
+
+![Contactmoment, Vastleggen terwijl het even bezet is (503): niet vastgelegd, met wanneer opnieuw; het veld leeg](werkplek/contactmoment--vastleggen-even-bezet.png)
+
+#### Registreren als melding terwijl het even bezet is (503): de knop blijft, met wanneer opnieuw
+
+![Contactmoment, Registreren als melding terwijl het even bezet is (503): de knop blijft, met wanneer opnieuw](werkplek/contactmoment--registreren-even-bezet.png)
+
 #### Registreren als melding, maar het contactmoment is al een melding: geen knop meer
 
 ![Contactmoment, Registreren als melding, maar het contactmoment is al een melding: geen knop meer](werkplek/contactmoment--al-een-melding.png)
+
+### Teams en medewerkers
+
+#### De teams met hun leden op naam en rol (Anker nog zonder leden), en de medewerkers met het ID
+
+![Teams en medewerkers, De teams met hun leden op naam en rol (Anker nog zonder leden), en de medewerkers met het ID](werkplek/beheer--lijsten.png)
+
+#### Een team van Jeugd en een team van de Wmo, elk met de rollen van het eigen domein (ADR-0042)
+
+![Teams en medewerkers, Een team van Jeugd en een team van de Wmo, elk met de rollen van het eigen domein (ADR-0042)](werkplek/beheer--twee-domeinen.png)
+
+#### Nog geen teams: alleen team aanmaken
+
+![Teams en medewerkers, Nog geen teams: alleen team aanmaken](werkplek/beheer--geen-teams.png)
+
+#### Een team aangemaakt: de bevestiging bovenaan, de lijsten opnieuw opgehaald
+
+![Teams en medewerkers, Een team aangemaakt: de bevestiging bovenaan, de lijsten opnieuw opgehaald](werkplek/beheer--team-aangemaakt.png)
+
+#### Een team zonder naam: de API weigert (422), de reden in woorden bovenaan
+
+![Teams en medewerkers, Een team zonder naam: de API weigert (422), de reden in woorden bovenaan](werkplek/beheer--naam-ongeldig.png)
+
+#### Een consulent met open meldingen in het team: beëindigen geweigerd (422, BH8)
+
+![Teams en medewerkers, Een consulent met open meldingen in het team: beëindigen geweigerd (422, BH8)](werkplek/beheer--nog-werk.png)
+
+#### Een lidmaatschap beëindigd: de bevestiging bovenaan
+
+![Teams en medewerkers, Een lidmaatschap beëindigd: de bevestiging bovenaan](werkplek/beheer--lid-beeindigd.png)
+
+#### Een medewerker met een ID dat geen account-ID is: de API weigert (400), de vorm in woorden
+
+![Teams en medewerkers, Een medewerker met een ID dat geen account-ID is: de API weigert (400), de vorm in woorden](werkplek/beheer--id-geen-account.png)
+
+#### Het team is even bezet (503): niets veranderd, met wanneer opnieuw
+
+![Teams en medewerkers, Het team is even bezet (503): niets veranderd, met wanneer opnieuw](werkplek/beheer--even-bezet.png)
+
+#### De lijsten zijn niet op te halen: geen formulieren
+
+![Teams en medewerkers, De lijsten zijn niet op te halen: geen formulieren](werkplek/beheer--niet-opgehaald.png)
 
 ## Portaal
 
@@ -354,6 +1100,46 @@ Laptop:
 
 ![Startscherm, Uitgelogd: kies uw gemeente (laptop)](portaal/startscherm--uitgelogd--laptop.png)
 
+#### Terug na een inlog die niet lukte
+
+Telefoon:
+
+![Startscherm, Terug na een inlog die niet lukte (telefoon)](portaal/startscherm--inloggen-mislukt--telefoon.png)
+
+Laptop:
+
+![Startscherm, Terug na een inlog die niet lukte (laptop)](portaal/startscherm--inloggen-mislukt--laptop.png)
+
+#### Terug na een inlog met een account dat geen inwoner is
+
+Telefoon:
+
+![Startscherm, Terug na een inlog met een account dat geen inwoner is (telefoon)](portaal/startscherm--inloggen-geweigerd--telefoon.png)
+
+Laptop:
+
+![Startscherm, Terug na een inlog met een account dat geen inwoner is (laptop)](portaal/startscherm--inloggen-geweigerd--laptop.png)
+
+#### De gemeenten konden niet worden opgehaald
+
+Telefoon:
+
+![Startscherm, De gemeenten konden niet worden opgehaald (telefoon)](portaal/startscherm--gemeenten-fout--telefoon.png)
+
+Laptop:
+
+![Startscherm, De gemeenten konden niet worden opgehaald (laptop)](portaal/startscherm--gemeenten-fout--laptop.png)
+
+#### Het portaal is niet bereikbaar: de BFF weet niet of er een sessie is
+
+Telefoon:
+
+![Startscherm, Het portaal is niet bereikbaar: de BFF weet niet of er een sessie is (telefoon)](portaal/startscherm--niet-bereikbaar--telefoon.png)
+
+Laptop:
+
+![Startscherm, Het portaal is niet bereikbaar: de BFF weet niet of er een sessie is (laptop)](portaal/startscherm--niet-bereikbaar--laptop.png)
+
 ### Mijn zaken
 
 #### Twee eigen meldingen
@@ -366,6 +1152,56 @@ Laptop:
 
 ![Mijn zaken, Twee eigen meldingen (laptop)](portaal/mijn-zaken--twee-meldingen--laptop.png)
 
+#### Een oude melding waarvan de uiterste datum niet te bepalen is: "onbekend" (#505)
+
+Telefoon:
+
+![Mijn zaken, Een oude melding waarvan de uiterste datum niet te bepalen is: "onbekend" (#505) (telefoon)](portaal/mijn-zaken--met-oude-melding--telefoon.png)
+
+Laptop:
+
+![Mijn zaken, Een oude melding waarvan de uiterste datum niet te bepalen is: "onbekend" (#505) (laptop)](portaal/mijn-zaken--met-oude-melding--laptop.png)
+
+#### Een Wmo-melding van de ouder zelf en een aanvraag voor jeugdhulp voor een kind
+
+Telefoon:
+
+![Mijn zaken, Een Wmo-melding van de ouder zelf en een aanvraag voor jeugdhulp voor een kind (telefoon)](portaal/mijn-zaken--met-jeugdhulp--telefoon.png)
+
+Laptop:
+
+![Mijn zaken, Een Wmo-melding van de ouder zelf en een aanvraag voor jeugdhulp voor een kind (laptop)](portaal/mijn-zaken--met-jeugdhulp--laptop.png)
+
+#### De aanvragen voor jeugdhulp konden niet worden opgehaald; de meldingen staan er wel
+
+Telefoon:
+
+![Mijn zaken, De aanvragen voor jeugdhulp konden niet worden opgehaald; de meldingen staan er wel (telefoon)](portaal/mijn-zaken--jeugdhulp-niet-bereikbaar--telefoon.png)
+
+Laptop:
+
+![Mijn zaken, De aanvragen voor jeugdhulp konden niet worden opgehaald; de meldingen staan er wel (laptop)](portaal/mijn-zaken--jeugdhulp-niet-bereikbaar--laptop.png)
+
+#### Nog geen meldingen
+
+Telefoon:
+
+![Mijn zaken, Nog geen meldingen (telefoon)](portaal/mijn-zaken--geen-meldingen--telefoon.png)
+
+Laptop:
+
+![Mijn zaken, Nog geen meldingen (laptop)](portaal/mijn-zaken--geen-meldingen--laptop.png)
+
+#### De zaken konden niet worden opgehaald
+
+Telefoon:
+
+![Mijn zaken, De zaken konden niet worden opgehaald (telefoon)](portaal/mijn-zaken--fout--telefoon.png)
+
+Laptop:
+
+![Mijn zaken, De zaken konden niet worden opgehaald (laptop)](portaal/mijn-zaken--fout--laptop.png)
+
 ### Melden
 
 #### Stap 1: uw gegevens
@@ -377,6 +1213,66 @@ Telefoon:
 Laptop:
 
 ![Melden, Stap 1: uw gegevens (laptop)](portaal/melden--stap-1--laptop.png)
+
+#### Stap 1: de BRP kent de inwoner niet; melden via het portaal kan dan niet
+
+Telefoon:
+
+![Melden, Stap 1: de BRP kent de inwoner niet; melden via het portaal kan dan niet (telefoon)](portaal/melden--niet-in-de-brp--telefoon.png)
+
+Laptop:
+
+![Melden, Stap 1: de BRP kent de inwoner niet; melden via het portaal kan dan niet (laptop)](portaal/melden--niet-in-de-brp--laptop.png)
+
+#### Stap 1: de gegevens konden niet worden opgehaald
+
+Telefoon:
+
+![Melden, Stap 1: de gegevens konden niet worden opgehaald (telefoon)](portaal/melden--gegevens-fout--telefoon.png)
+
+Laptop:
+
+![Melden, Stap 1: de gegevens konden niet worden opgehaald (laptop)](portaal/melden--gegevens-fout--laptop.png)
+
+#### Stap 2: verder zonder hulpvraag geeft een fout bij het veld
+
+Telefoon:
+
+![Melden, Stap 2: verder zonder hulpvraag geeft een fout bij het veld (telefoon)](portaal/melden--hulpvraag-leeg--telefoon.png)
+
+Laptop:
+
+![Melden, Stap 2: verder zonder hulpvraag geeft een fout bij het veld (laptop)](portaal/melden--hulpvraag-leeg--laptop.png)
+
+#### Stap 3: nakijken, met de keuze voor berichten via het portaal
+
+Telefoon:
+
+![Melden, Stap 3: nakijken, met de keuze voor berichten via het portaal (telefoon)](portaal/melden--nakijken--telefoon.png)
+
+Laptop:
+
+![Melden, Stap 3: nakijken, met de keuze voor berichten via het portaal (laptop)](portaal/melden--nakijken--laptop.png)
+
+#### Stap 3: de melding kon niet worden verstuurd
+
+Telefoon:
+
+![Melden, Stap 3: de melding kon niet worden verstuurd (telefoon)](portaal/melden--versturen-fout--telefoon.png)
+
+Laptop:
+
+![Melden, Stap 3: de melding kon niet worden verstuurd (laptop)](portaal/melden--versturen-fout--laptop.png)
+
+#### Stap 3: even bezet (503); niets verstuurd, de invoer blijft staan (ADR-0033)
+
+Telefoon:
+
+![Melden, Stap 3: even bezet (503); niets verstuurd, de invoer blijft staan (ADR-0033) (telefoon)](portaal/melden--versturen-bezet--telefoon.png)
+
+Laptop:
+
+![Melden, Stap 3: even bezet (503); niets verstuurd, de invoer blijft staan (ADR-0033) (laptop)](portaal/melden--versturen-bezet--laptop.png)
 
 ### Ontvangstbevestiging
 
@@ -402,6 +1298,258 @@ Laptop:
 
 ![Eén eigen melding, Met een verstrekt verslag en een gedeeld document (laptop)](portaal/zaak--met-verslag-en-document--laptop.png)
 
+#### Afgehandeld met een besluit: hoe lang de gemeente de gegevens bewaart en op grond waarvan, zonder datum (R-034)
+
+Telefoon:
+
+![Eén eigen melding, Afgehandeld met een besluit: hoe lang de gemeente de gegevens bewaart en op grond waarvan, zonder datum (R-034) (telefoon)](portaal/zaak--afgerond-met-bewaartermijn--telefoon.png)
+
+Laptop:
+
+![Eén eigen melding, Afgehandeld met een besluit: hoe lang de gemeente de gegevens bewaart en op grond waarvan, zonder datum (R-034) (laptop)](portaal/zaak--afgerond-met-bewaartermijn--laptop.png)
+
+#### Een oude zaak waarvan de termijnen niet te bepalen zijn: "onbekend" met uitleg (#505)
+
+Telefoon:
+
+![Eén eigen melding, Een oude zaak waarvan de termijnen niet te bepalen zijn: "onbekend" met uitleg (#505) (telefoon)](portaal/zaak--termijn-onbekend--telefoon.png)
+
+Laptop:
+
+![Eén eigen melding, Een oude zaak waarvan de termijnen niet te bepalen zijn: "onbekend" met uitleg (#505) (laptop)](portaal/zaak--termijn-onbekend--laptop.png)
+
+#### Nog geen verslag en nog geen gedeelde documenten; een aanvraag kan pas later
+
+Telefoon:
+
+![Eén eigen melding, Nog geen verslag en nog geen gedeelde documenten; een aanvraag kan pas later (telefoon)](portaal/zaak--zonder-verslag-en-documenten--telefoon.png)
+
+Laptop:
+
+![Eén eigen melding, Nog geen verslag en nog geen gedeelde documenten; een aanvraag kan pas later (laptop)](portaal/zaak--zonder-verslag-en-documenten--laptop.png)
+
+#### De aanvraag is gedaan: wat is aangevraagd en de uiterste beslisdatum (R-025)
+
+Telefoon:
+
+![Eén eigen melding, De aanvraag is gedaan: wat is aangevraagd en de uiterste beslisdatum (R-025) (telefoon)](portaal/zaak--aanvraag-gedaan--telefoon.png)
+
+Laptop:
+
+![Eén eigen melding, De aanvraag is gedaan: wat is aangevraagd en de uiterste beslisdatum (R-025) (laptop)](portaal/zaak--aanvraag-gedaan--laptop.png)
+
+#### Het besluit is bekendgemaakt en de melding is afgerond: de link naar de berichten (R-030)
+
+Telefoon:
+
+![Eén eigen melding, Het besluit is bekendgemaakt en de melding is afgerond: de link naar de berichten (R-030) (telefoon)](portaal/zaak--besluit-bekendgemaakt--telefoon.png)
+
+Laptop:
+
+![Eén eigen melding, Het besluit is bekendgemaakt en de melding is afgerond: de link naar de berichten (R-030) (laptop)](portaal/zaak--besluit-bekendgemaakt--laptop.png)
+
+#### Een persoonlijk plan is al ontvangen, na de wettelijke plangelegenheid (R-VB3)
+
+Telefoon:
+
+![Eén eigen melding, Een persoonlijk plan is al ontvangen, na de wettelijke plangelegenheid (R-VB3) (telefoon)](portaal/zaak--plan-al-ontvangen--telefoon.png)
+
+Laptop:
+
+![Eén eigen melding, Een persoonlijk plan is al ontvangen, na de wettelijke plangelegenheid (R-VB3) (laptop)](portaal/zaak--plan-al-ontvangen--laptop.png)
+
+#### Het persoonlijk plan is verstuurd
+
+Telefoon:
+
+![Eén eigen melding, Het persoonlijk plan is verstuurd (telefoon)](portaal/zaak--plan-verstuurd--telefoon.png)
+
+Laptop:
+
+![Eén eigen melding, Het persoonlijk plan is verstuurd (laptop)](portaal/zaak--plan-verstuurd--laptop.png)
+
+#### Plan versturen zonder bestand: een fout bij het veld
+
+Telefoon:
+
+![Eén eigen melding, Plan versturen zonder bestand: een fout bij het veld (telefoon)](portaal/zaak--plan-zonder-bestand--telefoon.png)
+
+Laptop:
+
+![Eén eigen melding, Plan versturen zonder bestand: een fout bij het veld (laptop)](portaal/zaak--plan-zonder-bestand--laptop.png)
+
+#### De API weigert het bestand (422): alleen PDF, JPEG of PNG tot 5 MB
+
+Telefoon:
+
+![Eén eigen melding, De API weigert het bestand (422): alleen PDF, JPEG of PNG tot 5 MB (telefoon)](portaal/zaak--plan-geweigerd--telefoon.png)
+
+Laptop:
+
+![Eén eigen melding, De API weigert het bestand (422): alleen PDF, JPEG of PNG tot 5 MB (laptop)](portaal/zaak--plan-geweigerd--laptop.png)
+
+#### De melding is even bezet (503 met Retry-After): het plan is niet verstuurd
+
+Telefoon:
+
+![Eén eigen melding, De melding is even bezet (503 met Retry-After): het plan is niet verstuurd (telefoon)](portaal/zaak--plan-bezet--telefoon.png)
+
+Laptop:
+
+![Eén eigen melding, De melding is even bezet (503 met Retry-After): het plan is niet verstuurd (laptop)](portaal/zaak--plan-bezet--laptop.png)
+
+#### Het plan kon niet worden verstuurd
+
+Telefoon:
+
+![Eén eigen melding, Het plan kon niet worden verstuurd (telefoon)](portaal/zaak--plan-fout--telefoon.png)
+
+Laptop:
+
+![Eén eigen melding, Het plan kon niet worden verstuurd (laptop)](portaal/zaak--plan-fout--laptop.png)
+
+#### De melding wel, de documenten niet opgehaald
+
+Telefoon:
+
+![Eén eigen melding, De melding wel, de documenten niet opgehaald (telefoon)](portaal/zaak--documenten-fout--telefoon.png)
+
+Laptop:
+
+![Eén eigen melding, De melding wel, de documenten niet opgehaald (laptop)](portaal/zaak--documenten-fout--laptop.png)
+
+#### Niet gevonden, of niet van u (404)
+
+Telefoon:
+
+![Eén eigen melding, Niet gevonden, of niet van u (404) (telefoon)](portaal/zaak--niet-gevonden--telefoon.png)
+
+Laptop:
+
+![Eén eigen melding, Niet gevonden, of niet van u (404) (laptop)](portaal/zaak--niet-gevonden--laptop.png)
+
+#### De melding kon niet worden opgehaald
+
+Telefoon:
+
+![Eén eigen melding, De melding kon niet worden opgehaald (telefoon)](portaal/zaak--fout--telefoon.png)
+
+Laptop:
+
+![Eén eigen melding, De melding kon niet worden opgehaald (laptop)](portaal/zaak--fout--laptop.png)
+
+### Aanvraag doen
+
+#### De voorziening kiezen, met de gegevens uit de BRP en de instemming met het portaal
+
+Telefoon:
+
+![Aanvraag doen, De voorziening kiezen, met de gegevens uit de BRP en de instemming met het portaal (telefoon)](portaal/aanvragen--formulier--telefoon.png)
+
+Laptop:
+
+![Aanvraag doen, De voorziening kiezen, met de gegevens uit de BRP en de instemming met het portaal (laptop)](portaal/aanvragen--formulier--laptop.png)
+
+#### De inwoner stemde nog niet in met berichten via het portaal: hij kan dat hier alsnog doen
+
+Telefoon:
+
+![Aanvraag doen, De inwoner stemde nog niet in met berichten via het portaal: hij kan dat hier alsnog doen (telefoon)](portaal/aanvragen--zonder-instemming--telefoon.png)
+
+Laptop:
+
+![Aanvraag doen, De inwoner stemde nog niet in met berichten via het portaal: hij kan dat hier alsnog doen (laptop)](portaal/aanvragen--zonder-instemming--laptop.png)
+
+#### De inwoner kruist aan dat hij berichten via Mijn Wmo wil ontvangen
+
+Telefoon:
+
+![Aanvraag doen, De inwoner kruist aan dat hij berichten via Mijn Wmo wil ontvangen (telefoon)](portaal/aanvragen--alsnog-instemmen--telefoon.png)
+
+Laptop:
+
+![Aanvraag doen, De inwoner kruist aan dat hij berichten via Mijn Wmo wil ontvangen (laptop)](portaal/aanvragen--alsnog-instemmen--laptop.png)
+
+#### Bevestigen zonder keuze: een fout bij de groep
+
+Telefoon:
+
+![Aanvraag doen, Bevestigen zonder keuze: een fout bij de groep (telefoon)](portaal/aanvragen--zonder-keuze--telefoon.png)
+
+Laptop:
+
+![Aanvraag doen, Bevestigen zonder keuze: een fout bij de groep (laptop)](portaal/aanvragen--zonder-keuze--laptop.png)
+
+#### De ontvangstbevestiging: wat is aangevraagd, wanneer, en de uiterste beslisdatum
+
+Telefoon:
+
+![Aanvraag doen, De ontvangstbevestiging: wat is aangevraagd, wanneer, en de uiterste beslisdatum (telefoon)](portaal/aanvragen--ontvangen--telefoon.png)
+
+Laptop:
+
+![Aanvraag doen, De ontvangstbevestiging: wat is aangevraagd, wanneer, en de uiterste beslisdatum (laptop)](portaal/aanvragen--ontvangen--laptop.png)
+
+#### De API weigert (422): aanvragen kan pas na het onderzoek of na zes weken (R-016)
+
+Telefoon:
+
+![Aanvraag doen, De API weigert (422): aanvragen kan pas na het onderzoek of na zes weken (R-016) (telefoon)](portaal/aanvragen--nog-niet-mogelijk--telefoon.png)
+
+Laptop:
+
+![Aanvraag doen, De API weigert (422): aanvragen kan pas na het onderzoek of na zes weken (R-016) (laptop)](portaal/aanvragen--nog-niet-mogelijk--laptop.png)
+
+#### De melding is even bezet (503 met Retry-After): de aanvraag is niet verstuurd
+
+Telefoon:
+
+![Aanvraag doen, De melding is even bezet (503 met Retry-After): de aanvraag is niet verstuurd (telefoon)](portaal/aanvragen--bezet--telefoon.png)
+
+Laptop:
+
+![Aanvraag doen, De melding is even bezet (503 met Retry-After): de aanvraag is niet verstuurd (laptop)](portaal/aanvragen--bezet--laptop.png)
+
+#### De aanvraag kon niet worden verstuurd
+
+Telefoon:
+
+![Aanvraag doen, De aanvraag kon niet worden verstuurd (telefoon)](portaal/aanvragen--fout-bij-versturen--telefoon.png)
+
+Laptop:
+
+![Aanvraag doen, De aanvraag kon niet worden verstuurd (laptop)](portaal/aanvragen--fout-bij-versturen--laptop.png)
+
+#### Er is al een aanvraag bij deze melding: geen formulier
+
+Telefoon:
+
+![Aanvraag doen, Er is al een aanvraag bij deze melding: geen formulier (telefoon)](portaal/aanvragen--al-aangevraagd--telefoon.png)
+
+Laptop:
+
+![Aanvraag doen, Er is al een aanvraag bij deze melding: geen formulier (laptop)](portaal/aanvragen--al-aangevraagd--laptop.png)
+
+#### Niet gevonden, of niet van u (404)
+
+Telefoon:
+
+![Aanvraag doen, Niet gevonden, of niet van u (404) (telefoon)](portaal/aanvragen--niet-gevonden--telefoon.png)
+
+Laptop:
+
+![Aanvraag doen, Niet gevonden, of niet van u (404) (laptop)](portaal/aanvragen--niet-gevonden--laptop.png)
+
+#### De aanvraag kon niet worden opgehaald
+
+Telefoon:
+
+![Aanvraag doen, De aanvraag kon niet worden opgehaald (telefoon)](portaal/aanvragen--fout--telefoon.png)
+
+Laptop:
+
+![Aanvraag doen, De aanvraag kon niet worden opgehaald (laptop)](portaal/aanvragen--fout--laptop.png)
+
 ### Verslag
 
 #### Het verstrekte verslag, met een correctieverzoek
@@ -414,6 +1562,56 @@ Laptop:
 
 ![Verslag, Het verstrekte verslag, met een correctieverzoek (laptop)](portaal/verslag--verstrekt--laptop.png)
 
+#### De inwoner reageerde al: de laatste reactie staat erboven
+
+Telefoon:
+
+![Verslag, De inwoner reageerde al: de laatste reactie staat erboven (telefoon)](portaal/verslag--met-reactie--telefoon.png)
+
+Laptop:
+
+![Verslag, De inwoner reageerde al: de laatste reactie staat erboven (laptop)](portaal/verslag--met-reactie--laptop.png)
+
+#### Gereageerd op de drie vragen
+
+Telefoon:
+
+![Verslag, Gereageerd op de drie vragen (telefoon)](portaal/verslag--reactie-opgeslagen--telefoon.png)
+
+Laptop:
+
+![Verslag, Gereageerd op de drie vragen (laptop)](portaal/verslag--reactie-opgeslagen--laptop.png)
+
+#### Reageren zonder te zeggen of het verslag klopt
+
+Telefoon:
+
+![Verslag, Reageren zonder te zeggen of het verslag klopt (telefoon)](portaal/verslag--reactie-zonder-keuze--telefoon.png)
+
+Laptop:
+
+![Verslag, Reageren zonder te zeggen of het verslag klopt (laptop)](portaal/verslag--reactie-zonder-keuze--laptop.png)
+
+#### Reageren terwijl de melding even bezet is (503 met Retry-After): niet opgeslagen
+
+Telefoon:
+
+![Verslag, Reageren terwijl de melding even bezet is (503 met Retry-After): niet opgeslagen (telefoon)](portaal/verslag--reactie-bezet--telefoon.png)
+
+Laptop:
+
+![Verslag, Reageren terwijl de melding even bezet is (503 met Retry-After): niet opgeslagen (laptop)](portaal/verslag--reactie-bezet--laptop.png)
+
+#### De reactie kon niet worden opgeslagen
+
+Telefoon:
+
+![Verslag, De reactie kon niet worden opgeslagen (telefoon)](portaal/verslag--reactie-fout--telefoon.png)
+
+Laptop:
+
+![Verslag, De reactie kon niet worden opgeslagen (laptop)](portaal/verslag--reactie-fout--laptop.png)
+
 #### Een correctie gevraagd: het nieuwe verzoek staat open in de lijst
 
 Telefoon:
@@ -423,6 +1621,56 @@ Telefoon:
 Laptop:
 
 ![Verslag, Een correctie gevraagd: het nieuwe verzoek staat open in de lijst (laptop)](portaal/verslag--correctie-gevraagd--laptop.png)
+
+#### Een correctie vragen zonder tekst: een fout bij het veld
+
+Telefoon:
+
+![Verslag, Een correctie vragen zonder tekst: een fout bij het veld (telefoon)](portaal/verslag--correctie-leeg--telefoon.png)
+
+Laptop:
+
+![Verslag, Een correctie vragen zonder tekst: een fout bij het veld (laptop)](portaal/verslag--correctie-leeg--laptop.png)
+
+#### Een correctie vragen terwijl de melding even bezet is (503 met Retry-After): niet verstuurd
+
+Telefoon:
+
+![Verslag, Een correctie vragen terwijl de melding even bezet is (503 met Retry-After): niet verstuurd (telefoon)](portaal/verslag--correctie-bezet--telefoon.png)
+
+Laptop:
+
+![Verslag, Een correctie vragen terwijl de melding even bezet is (503 met Retry-After): niet verstuurd (laptop)](portaal/verslag--correctie-bezet--laptop.png)
+
+#### Het correctieverzoek kon niet worden verstuurd
+
+Telefoon:
+
+![Verslag, Het correctieverzoek kon niet worden verstuurd (telefoon)](portaal/verslag--correctie-fout--telefoon.png)
+
+Laptop:
+
+![Verslag, Het correctieverzoek kon niet worden verstuurd (laptop)](portaal/verslag--correctie-fout--laptop.png)
+
+#### Nog geen verstrekt verslag, of niet van u (404)
+
+Telefoon:
+
+![Verslag, Nog geen verstrekt verslag, of niet van u (404) (telefoon)](portaal/verslag--niet-gevonden--telefoon.png)
+
+Laptop:
+
+![Verslag, Nog geen verstrekt verslag, of niet van u (404) (laptop)](portaal/verslag--niet-gevonden--laptop.png)
+
+#### Het verslag kon niet worden opgehaald
+
+Telefoon:
+
+![Verslag, Het verslag kon niet worden opgehaald (telefoon)](portaal/verslag--fout--telefoon.png)
+
+Laptop:
+
+![Verslag, Het verslag kon niet worden opgehaald (laptop)](portaal/verslag--fout--laptop.png)
 
 ### Correctieverzoek
 
@@ -456,6 +1704,26 @@ Laptop:
 
 ![Correctieverzoek, Niet overgenomen, met de uitleg van de consulent (laptop)](portaal/correctie--niet-overgenomen--laptop.png)
 
+#### Niet gevonden, of niet van u (404)
+
+Telefoon:
+
+![Correctieverzoek, Niet gevonden, of niet van u (404) (telefoon)](portaal/correctie--niet-gevonden--telefoon.png)
+
+Laptop:
+
+![Correctieverzoek, Niet gevonden, of niet van u (404) (laptop)](portaal/correctie--niet-gevonden--laptop.png)
+
+#### Het correctieverzoek kon niet worden opgehaald
+
+Telefoon:
+
+![Correctieverzoek, Het correctieverzoek kon niet worden opgehaald (telefoon)](portaal/correctie--fout--telefoon.png)
+
+Laptop:
+
+![Correctieverzoek, Het correctieverzoek kon niet worden opgehaald (laptop)](portaal/correctie--fout--laptop.png)
+
 ### Berichten
 
 #### Eén bericht, met een e-mailadres voor de kennisgeving
@@ -468,6 +1736,96 @@ Laptop:
 
 ![Berichten, Eén bericht, met een e-mailadres voor de kennisgeving (laptop)](portaal/berichten--een-bericht--laptop.png)
 
+#### Met een bericht bij elke verstrekte versie van het verslag (R-014)
+
+Telefoon:
+
+![Berichten, Met een bericht bij elke verstrekte versie van het verslag (R-014) (telefoon)](portaal/berichten--met-verslag--telefoon.png)
+
+Laptop:
+
+![Berichten, Met een bericht bij elke verstrekte versie van het verslag (R-014) (laptop)](portaal/berichten--met-verslag--laptop.png)
+
+#### Berichten van de Wmo en van Jeugd in één lijst, zonder naam van het kind
+
+Telefoon:
+
+![Berichten, Berichten van de Wmo en van Jeugd in één lijst, zonder naam van het kind (telefoon)](portaal/berichten--twee-domeinen--telefoon.png)
+
+Laptop:
+
+![Berichten, Berichten van de Wmo en van Jeugd in één lijst, zonder naam van het kind (laptop)](portaal/berichten--twee-domeinen--laptop.png)
+
+#### Nog geen berichten
+
+Telefoon:
+
+![Berichten, Nog geen berichten (telefoon)](portaal/berichten--geen-berichten--telefoon.png)
+
+Laptop:
+
+![Berichten, Nog geen berichten (laptop)](portaal/berichten--geen-berichten--laptop.png)
+
+#### Na een herstel uit een back-up: stel uw keuze voor e-mail opnieuw in (KG9)
+
+Telefoon:
+
+![Berichten, Na een herstel uit een back-up: stel uw keuze voor e-mail opnieuw in (KG9) (telefoon)](portaal/berichten--na-herstel--telefoon.png)
+
+Laptop:
+
+![Berichten, Na een herstel uit een back-up: stel uw keuze voor e-mail opnieuw in (KG9) (laptop)](portaal/berichten--na-herstel--laptop.png)
+
+#### De keuze voor e-mail opgeslagen
+
+Telefoon:
+
+![Berichten, De keuze voor e-mail opgeslagen (telefoon)](portaal/berichten--voorkeur-opgeslagen--telefoon.png)
+
+Laptop:
+
+![Berichten, De keuze voor e-mail opgeslagen (laptop)](portaal/berichten--voorkeur-opgeslagen--laptop.png)
+
+#### De API weigert het e-mailadres (422): een fout bij het veld
+
+Telefoon:
+
+![Berichten, De API weigert het e-mailadres (422): een fout bij het veld (telefoon)](portaal/berichten--adres-geweigerd--telefoon.png)
+
+Laptop:
+
+![Berichten, De API weigert het e-mailadres (422): een fout bij het veld (laptop)](portaal/berichten--adres-geweigerd--laptop.png)
+
+#### De keuze voor e-mail kon niet worden opgeslagen
+
+Telefoon:
+
+![Berichten, De keuze voor e-mail kon niet worden opgeslagen (telefoon)](portaal/berichten--opslaan-fout--telefoon.png)
+
+Laptop:
+
+![Berichten, De keuze voor e-mail kon niet worden opgeslagen (laptop)](portaal/berichten--opslaan-fout--laptop.png)
+
+#### De berichten wel, de keuze voor e-mail niet opgehaald
+
+Telefoon:
+
+![Berichten, De berichten wel, de keuze voor e-mail niet opgehaald (telefoon)](portaal/berichten--voorkeur-fout--telefoon.png)
+
+Laptop:
+
+![Berichten, De berichten wel, de keuze voor e-mail niet opgehaald (laptop)](portaal/berichten--voorkeur-fout--laptop.png)
+
+#### De berichten konden niet worden opgehaald
+
+Telefoon:
+
+![Berichten, De berichten konden niet worden opgehaald (telefoon)](portaal/berichten--berichten-fout--telefoon.png)
+
+Laptop:
+
+![Berichten, De berichten konden niet worden opgehaald (laptop)](portaal/berichten--berichten-fout--laptop.png)
+
 ### Bericht
 
 #### De ontvangstbevestiging als bericht
@@ -479,3 +1837,345 @@ Telefoon:
 Laptop:
 
 ![Bericht, De ontvangstbevestiging als bericht (laptop)](portaal/bericht--ontvangstbevestiging--laptop.png)
+
+#### Het verslag van het onderzoek staat klaar (versie 1)
+
+Telefoon:
+
+![Bericht, Het verslag van het onderzoek staat klaar (versie 1) (telefoon)](portaal/bericht--verslag--telefoon.png)
+
+Laptop:
+
+![Bericht, Het verslag van het onderzoek staat klaar (versie 1) (laptop)](portaal/bericht--verslag--laptop.png)
+
+#### Het bericht bij versie 1, terwijl er intussen een nieuwere versie is
+
+Telefoon:
+
+![Bericht, Het bericht bij versie 1, terwijl er intussen een nieuwere versie is (telefoon)](portaal/bericht--verslag-nieuwere-versie--telefoon.png)
+
+Laptop:
+
+![Bericht, Het bericht bij versie 1, terwijl er intussen een nieuwere versie is (laptop)](portaal/bericht--verslag-nieuwere-versie--laptop.png)
+
+#### Er is een nieuwe versie van het verslag, na een verzoek om correctie (versie 2)
+
+Telefoon:
+
+![Bericht, Er is een nieuwe versie van het verslag, na een verzoek om correctie (versie 2) (telefoon)](portaal/bericht--verslag-nieuwe-versie--telefoon.png)
+
+Laptop:
+
+![Bericht, Er is een nieuwe versie van het verslag, na een verzoek om correctie (versie 2) (laptop)](portaal/bericht--verslag-nieuwe-versie--laptop.png)
+
+#### De ontvangstbevestiging van de aanvraag, met de uiterste beslisdatum (R-025)
+
+Telefoon:
+
+![Bericht, De ontvangstbevestiging van de aanvraag, met de uiterste beslisdatum (R-025) (telefoon)](portaal/bericht--ontvangstbevestiging-aanvraag--telefoon.png)
+
+Laptop:
+
+![Bericht, De ontvangstbevestiging van de aanvraag, met de uiterste beslisdatum (R-025) (laptop)](portaal/bericht--ontvangstbevestiging-aanvraag--laptop.png)
+
+#### De beschikking: het besluit, de motivering, bezwaar en namens wie (R-030)
+
+Telefoon:
+
+![Bericht, De beschikking: het besluit, de motivering, bezwaar en namens wie (R-030) (telefoon)](portaal/bericht--beschikking--telefoon.png)
+
+Laptop:
+
+![Bericht, De beschikking: het besluit, de motivering, bezwaar en namens wie (R-030) (laptop)](portaal/bericht--beschikking--laptop.png)
+
+#### De ontvangstbevestiging van een aanvraag voor jeugdhulp (R-037 van jeugd)
+
+Telefoon:
+
+![Bericht, De ontvangstbevestiging van een aanvraag voor jeugdhulp (R-037 van jeugd) (telefoon)](portaal/bericht--jeugd-ontvangstbevestiging--telefoon.png)
+
+Laptop:
+
+![Bericht, De ontvangstbevestiging van een aanvraag voor jeugdhulp (R-037 van jeugd) (laptop)](portaal/bericht--jeugd-ontvangstbevestiging--laptop.png)
+
+#### Het besluit op een aanvraag voor jeugdhulp, met voor wie, de aanbieder en bezwaar (R-043 van jeugd)
+
+Telefoon:
+
+![Bericht, Het besluit op een aanvraag voor jeugdhulp, met voor wie, de aanbieder en bezwaar (R-043 van jeugd) (telefoon)](portaal/bericht--jeugd-besluit--telefoon.png)
+
+Laptop:
+
+![Bericht, Het besluit op een aanvraag voor jeugdhulp, met voor wie, de aanbieder en bezwaar (R-043 van jeugd) (laptop)](portaal/bericht--jeugd-besluit--laptop.png)
+
+#### Na een herstel uit een back-up: stel uw keuze voor e-mail opnieuw in
+
+Telefoon:
+
+![Bericht, Na een herstel uit een back-up: stel uw keuze voor e-mail opnieuw in (telefoon)](portaal/bericht--voorkeur-opnieuw-instellen--telefoon.png)
+
+Laptop:
+
+![Bericht, Na een herstel uit een back-up: stel uw keuze voor e-mail opnieuw in (laptop)](portaal/bericht--voorkeur-opnieuw-instellen--laptop.png)
+
+#### Niet gevonden, of niet van u (404)
+
+Telefoon:
+
+![Bericht, Niet gevonden, of niet van u (404) (telefoon)](portaal/bericht--niet-gevonden--telefoon.png)
+
+Laptop:
+
+![Bericht, Niet gevonden, of niet van u (404) (laptop)](portaal/bericht--niet-gevonden--laptop.png)
+
+#### Het bericht kon niet worden opgehaald
+
+Telefoon:
+
+![Bericht, Het bericht kon niet worden opgehaald (telefoon)](portaal/bericht--fout--telefoon.png)
+
+Laptop:
+
+![Bericht, Het bericht kon niet worden opgehaald (laptop)](portaal/bericht--fout--laptop.png)
+
+### Wie zag mijn gegevens
+
+#### Per dag: consulent, teamleider en automatisch, bij een melding en zonder
+
+Telefoon:
+
+![Wie zag mijn gegevens, Per dag: consulent, teamleider en automatisch, bij een melding en zonder (telefoon)](portaal/raadplegingen--gevuld--telefoon.png)
+
+Laptop:
+
+![Wie zag mijn gegevens, Per dag: consulent, teamleider en automatisch, bij een melding en zonder (laptop)](portaal/raadplegingen--gevuld--laptop.png)
+
+#### Na een besluit: wie het voorbereidde, controleerde en nam, zonder naam (R-029, R-030)
+
+Telefoon:
+
+![Wie zag mijn gegevens, Na een besluit: wie het voorbereidde, controleerde en nam, zonder naam (R-029, R-030) (telefoon)](portaal/raadplegingen--met-besluit--telefoon.png)
+
+Laptop:
+
+![Wie zag mijn gegevens, Na een besluit: wie het voorbereidde, controleerde en nam, zonder naam (R-029, R-030) (laptop)](portaal/raadplegingen--met-besluit--laptop.png)
+
+#### Na het bekendmaken: de gegevens gingen automatisch naar de aanbieder, met diens naam (R-031)
+
+Telefoon:
+
+![Wie zag mijn gegevens, Na het bekendmaken: de gegevens gingen automatisch naar de aanbieder, met diens naam (R-031) (telefoon)](portaal/raadplegingen--met-verstrekking--telefoon.png)
+
+Laptop:
+
+![Wie zag mijn gegevens, Na het bekendmaken: de gegevens gingen automatisch naar de aanbieder, met diens naam (R-031) (laptop)](portaal/raadplegingen--met-verstrekking--laptop.png)
+
+#### Nog niets in de lijst
+
+Telefoon:
+
+![Wie zag mijn gegevens, Nog niets in de lijst (telefoon)](portaal/raadplegingen--leeg--telefoon.png)
+
+Laptop:
+
+![Wie zag mijn gegevens, Nog niets in de lijst (laptop)](portaal/raadplegingen--leeg--laptop.png)
+
+#### De lijst kon niet worden opgehaald
+
+Telefoon:
+
+![Wie zag mijn gegevens, De lijst kon niet worden opgehaald (telefoon)](portaal/raadplegingen--fout--telefoon.png)
+
+Laptop:
+
+![Wie zag mijn gegevens, De lijst kon niet worden opgehaald (laptop)](portaal/raadplegingen--fout--laptop.png)
+
+### Jeugdhulp aanvragen
+
+#### Een ouder met gezag kiest het kind en beschrijft wat er speelt
+
+Telefoon:
+
+![Jeugdhulp aanvragen, Een ouder met gezag kiest het kind en beschrijft wat er speelt (telefoon)](portaal/jeugdhulp-aanvragen--formulier--telefoon.png)
+
+Laptop:
+
+![Jeugdhulp aanvragen, Een ouder met gezag kiest het kind en beschrijft wat er speelt (laptop)](portaal/jeugdhulp-aanvragen--formulier--laptop.png)
+
+#### Versturen zonder keuze en zonder hulpvraag: een fout bij elk veld
+
+Telefoon:
+
+![Jeugdhulp aanvragen, Versturen zonder keuze en zonder hulpvraag: een fout bij elk veld (telefoon)](portaal/jeugdhulp-aanvragen--niet-ingevuld--telefoon.png)
+
+Laptop:
+
+![Jeugdhulp aanvragen, Versturen zonder keuze en zonder hulpvraag: een fout bij elk veld (laptop)](portaal/jeugdhulp-aanvragen--niet-ingevuld--laptop.png)
+
+#### De ontvangstbevestiging, met de uiterste beslisdatum en de vertrouwenspersoon
+
+Telefoon:
+
+![Jeugdhulp aanvragen, De ontvangstbevestiging, met de uiterste beslisdatum en de vertrouwenspersoon (telefoon)](portaal/jeugdhulp-aanvragen--ontvangen--telefoon.png)
+
+Laptop:
+
+![Jeugdhulp aanvragen, De ontvangstbevestiging, met de uiterste beslisdatum en de vertrouwenspersoon (laptop)](portaal/jeugdhulp-aanvragen--ontvangen--laptop.png)
+
+#### Geen kind voor wie deze ouder nu mag aanvragen: geen formulier en geen reden
+
+Telefoon:
+
+![Jeugdhulp aanvragen, Geen kind voor wie deze ouder nu mag aanvragen: geen formulier en geen reden (telefoon)](portaal/jeugdhulp-aanvragen--geen-kind--telefoon.png)
+
+Laptop:
+
+![Jeugdhulp aanvragen, Geen kind voor wie deze ouder nu mag aanvragen: geen formulier en geen reden (laptop)](portaal/jeugdhulp-aanvragen--geen-kind--laptop.png)
+
+#### De API weigert bij het versturen (404): hetzelfde als zonder kind
+
+Telefoon:
+
+![Jeugdhulp aanvragen, De API weigert bij het versturen (404): hetzelfde als zonder kind (telefoon)](portaal/jeugdhulp-aanvragen--geweigerd--telefoon.png)
+
+Laptop:
+
+![Jeugdhulp aanvragen, De API weigert bij het versturen (404): hetzelfde als zonder kind (laptop)](portaal/jeugdhulp-aanvragen--geweigerd--laptop.png)
+
+#### De gemeente heeft nog geen Jeugdteam ingesteld (422)
+
+Telefoon:
+
+![Jeugdhulp aanvragen, De gemeente heeft nog geen Jeugdteam ingesteld (422) (telefoon)](portaal/jeugdhulp-aanvragen--niet-ingesteld--telefoon.png)
+
+Laptop:
+
+![Jeugdhulp aanvragen, De gemeente heeft nog geen Jeugdteam ingesteld (422) (laptop)](portaal/jeugdhulp-aanvragen--niet-ingesteld--laptop.png)
+
+#### De aanvraag kon niet worden verstuurd; wat is ingevuld blijft staan
+
+Telefoon:
+
+![Jeugdhulp aanvragen, De aanvraag kon niet worden verstuurd; wat is ingevuld blijft staan (telefoon)](portaal/jeugdhulp-aanvragen--fout-bij-versturen--telefoon.png)
+
+Laptop:
+
+![Jeugdhulp aanvragen, De aanvraag kon niet worden verstuurd; wat is ingevuld blijft staan (laptop)](portaal/jeugdhulp-aanvragen--fout-bij-versturen--laptop.png)
+
+#### De kinderen konden niet worden opgehaald
+
+Telefoon:
+
+![Jeugdhulp aanvragen, De kinderen konden niet worden opgehaald (telefoon)](portaal/jeugdhulp-aanvragen--fout--telefoon.png)
+
+Laptop:
+
+![Jeugdhulp aanvragen, De kinderen konden niet worden opgehaald (laptop)](portaal/jeugdhulp-aanvragen--fout--laptop.png)
+
+### Aanvraag voor jeugdhulp
+
+#### Voor wie, wat, de hulpvraag en de uiterste beslisdatum
+
+Telefoon:
+
+![Aanvraag voor jeugdhulp, Voor wie, wat, de hulpvraag en de uiterste beslisdatum (telefoon)](portaal/jeugdaanvraag--aanvraag--telefoon.png)
+
+Laptop:
+
+![Aanvraag voor jeugdhulp, Voor wie, wat, de hulpvraag en de uiterste beslisdatum (laptop)](portaal/jeugdaanvraag--aanvraag--laptop.png)
+
+#### De ouder stemde niet in met berichten via het portaal: het besluit komt hier niet
+
+Telefoon:
+
+![Aanvraag voor jeugdhulp, De ouder stemde niet in met berichten via het portaal: het besluit komt hier niet (telefoon)](portaal/jeugdaanvraag--zonder-instemming--telefoon.png)
+
+Laptop:
+
+![Aanvraag voor jeugdhulp, De ouder stemde niet in met berichten via het portaal: het besluit komt hier niet (laptop)](portaal/jeugdaanvraag--zonder-instemming--laptop.png)
+
+#### De gemeente deelde een document (R-042)
+
+Telefoon:
+
+![Aanvraag voor jeugdhulp, De gemeente deelde een document (R-042) (telefoon)](portaal/jeugdaanvraag--met-document--telefoon.png)
+
+Laptop:
+
+![Aanvraag voor jeugdhulp, De gemeente deelde een document (R-042) (laptop)](portaal/jeugdaanvraag--met-document--laptop.png)
+
+#### Het besluit is bekendgemaakt: de dag en een link naar het bericht (R-043)
+
+Telefoon:
+
+![Aanvraag voor jeugdhulp, Het besluit is bekendgemaakt: de dag en een link naar het bericht (R-043) (telefoon)](portaal/jeugdaanvraag--met-besluit--telefoon.png)
+
+Laptop:
+
+![Aanvraag voor jeugdhulp, Het besluit is bekendgemaakt: de dag en een link naar het bericht (R-043) (laptop)](portaal/jeugdaanvraag--met-besluit--laptop.png)
+
+#### Bestaat niet, of deze ouder mag nu niet meekijken (404)
+
+Telefoon:
+
+![Aanvraag voor jeugdhulp, Bestaat niet, of deze ouder mag nu niet meekijken (404) (telefoon)](portaal/jeugdaanvraag--niet-gevonden--telefoon.png)
+
+Laptop:
+
+![Aanvraag voor jeugdhulp, Bestaat niet, of deze ouder mag nu niet meekijken (404) (laptop)](portaal/jeugdaanvraag--niet-gevonden--laptop.png)
+
+#### De aanvraag kon niet worden opgehaald
+
+Telefoon:
+
+![Aanvraag voor jeugdhulp, De aanvraag kon niet worden opgehaald (telefoon)](portaal/jeugdaanvraag--fout--telefoon.png)
+
+Laptop:
+
+![Aanvraag voor jeugdhulp, De aanvraag kon niet worden opgehaald (laptop)](portaal/jeugdaanvraag--fout--laptop.png)
+
+## Bouwstenen
+
+### Overzicht
+
+#### Alle bouwstenen, met een voorbeeld
+
+Telefoon:
+
+![Overzicht, Alle bouwstenen, met een voorbeeld (telefoon)](bouwstenen/overzicht--alle--telefoon.png)
+
+Laptop:
+
+![Overzicht, Alle bouwstenen, met een voorbeeld (laptop)](bouwstenen/overzicht--alle--laptop.png)
+
+### Mijn werkvoorraad als voorbeeld
+
+#### Vijf fictieve meldingen in het huidige thema
+
+Telefoon:
+
+![Mijn werkvoorraad als voorbeeld, Vijf fictieve meldingen in het huidige thema (telefoon)](bouwstenen/werkvoorraad--huidig--telefoon.png)
+
+Laptop:
+
+![Mijn werkvoorraad als voorbeeld, Vijf fictieve meldingen in het huidige thema (laptop)](bouwstenen/werkvoorraad--huidig--laptop.png)
+
+#### Dezelfde meldingen in variant A met vier zichtbare termijnkeuzes
+
+Telefoon:
+
+![Mijn werkvoorraad als voorbeeld, Dezelfde meldingen in variant A met vier zichtbare termijnkeuzes (telefoon)](bouwstenen/werkvoorraad--variant-a--telefoon.png)
+
+Laptop:
+
+![Mijn werkvoorraad als voorbeeld, Dezelfde meldingen in variant A met vier zichtbare termijnkeuzes (laptop)](bouwstenen/werkvoorraad--variant-a--laptop.png)
+
+#### Een nummer zoeken binnen Vandaag en de keuze om breder te zoeken
+
+Telefoon:
+
+![Mijn werkvoorraad als voorbeeld, Een nummer zoeken binnen Vandaag en de keuze om breder te zoeken (telefoon)](bouwstenen/werkvoorraad--geen-treffer--telefoon.png)
+
+Laptop:
+
+![Mijn werkvoorraad als voorbeeld, Een nummer zoeken binnen Vandaag en de keuze om breder te zoeken (laptop)](bouwstenen/werkvoorraad--geen-treffer--laptop.png)

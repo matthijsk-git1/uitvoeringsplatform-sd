@@ -1,0 +1,305 @@
+import { z } from 'zod';
+import { metPeildatum } from '../adres';
+import { CSRF, json, opnieuwNa } from './basis';
+
+// De aanvraag en de beschikking (R-025, R-028 tot en met R-030; ADR-0037): het scherm Besluit voorbereiden (W6) van
+// de consulent, en het scherm Besluiten van de toetser en de besluitvormer (PL6). De API leidt de stand af en zegt
+// wat ontbreekt; de werkplek rekent niets uit.
+
+const voorzieningSchema = z.object({ id: z.string(), naam: z.string() });
+
+/** De aanvraag zoals voorbereider, toetser en besluitvormer haar zien (`AanvraagInBeschikking` in de API). */
+const aanvraagSchema = z.object({
+  id: z.string(),
+  melding: z.string(),
+  aanvraagdatum: z.string(),
+  weg: z.string(),
+  voorziening: voorzieningSchema,
+  /** De einddatum is null als ze niet te bepalen is (ADR-0015, aanvulling 2026-12-22). */
+  beslistermijn: z.object({ einddatum: z.string().nullable(), uitleg: z.string() }),
+});
+
+export const VERPLICHTE_DELEN = ['motivering', 'ingangsdatum', 'einddatum', 'omvang'] as const;
+const deelSchema = z.enum(VERPLICHTE_DELEN);
+export type VerplichtDeel = z.infer<typeof deelSchema>;
+
+/**
+ * De eenheden en frequenties van een omvang: de lijsten van de API (R-028, R-031; iWmo 3.2). Een andere waarde weigert
+ * de API met 422.
+ */
+export const EENHEDEN = ['minuut', 'uur', 'etmaal', 'dagdeel', 'stuks (output)', 'euro', 'stuks (inspanning)'] as const;
+export const FREQUENTIES = ['per dag', 'per week', 'per maand', 'totaal'] as const;
+
+const conceptSchema = z.object({
+  versie: z.number().int(),
+  motivering: z.string().nullable(),
+  ingangsdatum: z.string().nullable(),
+  einddatum: z.string().nullable(),
+  omvang: z.object({
+    volume: z.number().nullable(),
+    eenheid: z.string().nullable(),
+    frequentie: z.string().nullable(),
+  }),
+  /** Niet null: de toewijzing gaat niet via het berichtenverkeer (R-031). Het scherm daarvoor volgt (stap C6). */
+  redenNietViaBerichtenverkeer: z.string().nullable(),
+  opgeslagenOp: z.string(),
+  ontbreekt: z.array(deelSchema),
+});
+
+/** De vaste blokken van het sjabloon (R-028): de consulent leest ze, en vult ze niet in. */
+const vastSchema = z.object({
+  sjabloonversie: z.string(),
+  aanvraagdatum: z.string(),
+  voorziening: voorzieningSchema,
+  uitkomst: z.string(),
+  wettelijkVoorschrift: z.string(),
+  rechtsmiddelen: z.string(),
+  namens: z.string().nullable(),
+  mandaatbesluit: z.string().nullable(),
+  verslag: z.object({ versie: z.number().int(), verstrektOp: z.string() }).nullable(),
+});
+
+const standSchema = z.enum([
+  'concept',
+  'wacht op toets',
+  'teruggestuurd',
+  'wacht op vaststellen',
+  /** Na het aanbieden is een nieuwe versie van het verslag verstrekt: opnieuw aanbieden (R-028). */
+  'aanbieding vervallen',
+  'bekendgemaakt',
+]);
+export type Stand = z.infer<typeof standSchema>;
+
+/** De afgeleide stand van een bericht voor de aanbieder (ADR-0038, optie 2A). */
+const berichtSchema = z.object({
+  aanleiding: z.enum(['bekendmaking', 'opnieuw versturen']),
+  gemaaktOp: z.string(),
+  stand: z.enum(['te versturen', 'wacht op retour', 'goedgekeurd', 'afgekeurd']),
+  retourcodes: z.array(z.string()),
+});
+
+const toewijzingSchema = z.object({
+  toewijzingsnummer: z.number().int(),
+  aanbieder: z.string(),
+  redenNietViaBerichtenverkeer: z.string().nullable(),
+  berichten: z.array(berichtSchema),
+});
+
+export type Toewijzing = z.infer<typeof toewijzingSchema>;
+export type BerichtVoorAanbieder = z.infer<typeof berichtSchema>;
+
+const metAanvraagSchema = z.object({
+  aanvraag: aanvraagSchema,
+  toets: z.enum(['altijd', 'nooit']),
+  /** Null zolang er geen concept is opgeslagen. */
+  stand: standSchema.nullable(),
+  vast: vastSchema,
+  concept: conceptSchema.nullable(),
+  /** De reden van de laatste toets, als die terugstuurde (R-029). */
+  teruggestuurd: z.object({ reden: z.string(), op: z.string() }).nullable(),
+  /** Na het bekendmaken: de toewijzing voor de aanbieder en de stand van haar berichten (R-031, R-032). */
+  toewijzing: toewijzingSchema.nullish(),
+});
+
+/**
+ * `GET /api/meldingen/:id/beschikking`: zonder aanvraag alleen de lijst met voorzieningen (om een aanvraag te
+ * registreren, R-025); met een aanvraag de vaste blokken, het concept en de afgeleide stand.
+ */
+export const beschikkingSchema = z.union([
+  z.object({ aanvraag: z.null(), voorzieningen: z.array(voorzieningSchema) }),
+  metAanvraagSchema,
+]);
+
+export type Beschikking = z.infer<typeof beschikkingSchema>;
+export type BeschikkingMetAanvraag = z.infer<typeof metAanvraagSchema>;
+export type Aanvraag = z.infer<typeof aanvraagSchema>;
+export type Concept = z.infer<typeof conceptSchema>;
+export type VasteBlokken = z.infer<typeof vastSchema>;
+export type Voorziening = z.infer<typeof voorzieningSchema>;
+
+export const WEGEN = ['post', 'e-mail', 'balie'] as const;
+export type Weg = (typeof WEGEN)[number];
+
+/** Wat de consulent in het concept invult; leeg is null. */
+export interface Conceptinvoer {
+  motivering: string | null;
+  ingangsdatum: string | null;
+  einddatum: string | null;
+  omvang: { volume: number | null; eenheid: string | null; frequentie: string | null };
+  /** R-031: alleen met een reden; het scherm geeft door wat er al stond. */
+  nietViaBerichtenverkeer?: boolean;
+  redenNietViaBerichtenverkeer?: string | null;
+}
+
+/**
+ * De uitkomst van een wijzigend verzoek: gelukt met het antwoord, of geweigerd met de status, de vaste reden van een
+ * 409 of 422 (het scherm leest de reden, nooit de zin; ADR-0028), wat ontbreekt, en bij een 503 na hoeveel seconden
+ * opnieuw. Zonder antwoord is de status 0.
+ */
+export type Uitkomst<T> =
+  { gelukt: T } | { status: number; reden: string; ontbreekt: OntbrekendDeel[]; opnieuwNa: number | null };
+
+/** Bij vaststellen kan ook de instelling van de gemeente ontbreken (R-030). */
+const ontbrekendSchema = z.enum([...VERPLICHTE_DELEN, 'functie', 'mandaatbesluit']);
+export type OntbrekendDeel = z.infer<typeof ontbrekendSchema>;
+
+const weigeringSchema = z.object({ reden: z.string().optional(), ontbreekt: z.array(ontbrekendSchema).optional() });
+
+async function uitkomst<T>(verzoek: Promise<Response>, schema: z.ZodType<T>): Promise<Uitkomst<T>> {
+  let antwoord: Response;
+  try {
+    antwoord = await verzoek;
+  } catch {
+    return { status: 0, reden: '', ontbreekt: [], opnieuwNa: null };
+  }
+  if (antwoord.ok) return { gelukt: schema.parse(await antwoord.json()) };
+  const lichaam = weigeringSchema.safeParse(await antwoord.json().catch(() => null));
+  return {
+    status: antwoord.status,
+    reden: (lichaam.success && lichaam.data.reden) || '',
+    ontbreekt: (lichaam.success && lichaam.data.ontbreekt) || [],
+    opnieuwNa: antwoord.status === 503 ? opnieuwNa(antwoord) : null,
+  };
+}
+
+const post = (pad: string, body: unknown): Promise<Response> =>
+  fetch(pad, { method: 'POST', headers: { ...CSRF, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+
+const vanMelding = (melding: string) => `/api/meldingen/${encodeURIComponent(melding)}`;
+const vanAanvraag = (aanvraag: string) => `/api/besluiten/${encodeURIComponent(aanvraag)}`;
+
+/** De beschikking bij een melding; undefined als de melding niet bestaat of niet aan jou is toegewezen (404). */
+export async function haalBeschikking(melding: string): Promise<Beschikking | undefined> {
+  const antwoord = await fetch(`${vanMelding(melding)}/beschikking`);
+  if (antwoord.status === 404) return undefined;
+  return json(antwoord, beschikkingSchema);
+}
+
+/**
+ * Een aanvraag registreren die per post, e-mail of aan de balie binnenkwam (`POST /api/meldingen/:id/aanvraag`,
+ * R-025). Het antwoord (de ontvangstbevestiging) leest het scherm niet: het haalt de beschikking opnieuw op.
+ */
+export function registreerAanvraag(
+  melding: string,
+  invoer: { voorziening: string; weg: Weg; dagVanOntvangst: string },
+): Promise<Uitkomst<unknown>> {
+  return uitkomst(post(`${vanMelding(melding)}/aanvraag`, invoer), z.unknown());
+}
+
+/** Een versie van het concept opslaan; onvolledig mag (`PUT /api/meldingen/:id/beschikking/concept`, R-028). */
+export function slaConceptOp(
+  melding: string,
+  invoer: Conceptinvoer,
+  conceptversie: number | null,
+): Promise<Uitkomst<Beschikking>> {
+  return uitkomst(
+    fetch(`${vanMelding(melding)}/beschikking/concept`, {
+      method: 'PUT',
+      headers: { ...CSRF, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...invoer, conceptversie }),
+    }),
+    beschikkingSchema,
+  );
+}
+
+/**
+ * Wat er op het scherm stond: de versie van het concept en die van het verslag (null: er stond geen verslag). Beide gaan
+ * mee met elke handeling; is er intussen een andere versie, dan weigert de API (R-028 tot en met R-030). Het scherm
+ * haalt nooit stil een nieuwere versie op.
+ */
+export interface GezieneVersies {
+  versie: number;
+  verslagversie: number | null;
+}
+
+/** De versies aanbieden die de consulent zag (`POST /api/meldingen/:id/beschikking/aanbieden`). */
+export function biedAan(melding: string, gezien: GezieneVersies): Promise<Uitkomst<Beschikking>> {
+  return uitkomst(post(`${vanMelding(melding)}/beschikking/aanbieden`, gezien), beschikkingSchema);
+}
+
+/** Eén regel van de lijst Besluiten: vaste velden zonder inhoud (`BESLUIT_IN_DE_LIJST_VELDEN` in de API). */
+const besluitInDeLijstSchema = z.object({
+  aanvraag: z.string(),
+  melding: z.string(),
+  voorziening: z.string(),
+  uitersteDatum: z.string().nullable(),
+  stand: z.enum(['wacht op toets', 'wacht op vaststellen']),
+});
+
+export const besluitenSchema = z.object({ besluiten: z.array(besluitInDeLijstSchema) });
+export type Besluiten = z.infer<typeof besluitenSchema>;
+
+/** Wat de toetser en de besluitvormer van één zaak zien: de aanvraag, het laatst verstrekte verslag en het concept. */
+export const besluitSchema = z.object({
+  aanvraag: aanvraagSchema,
+  stand: standSchema,
+  vast: vastSchema,
+  concept: conceptSchema,
+  verslag: z
+    .object({
+      versie: z.number().int(),
+      verstrektOp: z.string(),
+      onderwerpen: z.array(
+        z.object({
+          letter: z.string(),
+          inhoud: z.string().nullable(),
+          nietVanToepassingReden: z.string().nullable(),
+          herkomst: z.string().nullable(),
+        }),
+      ),
+    })
+    .nullable(),
+});
+export type Besluit = z.infer<typeof besluitSchema>;
+
+/** Na vaststellen en bekendmaken (R-030): vaste velden, zonder de tekst van de beschikking. */
+export const bekendgemaaktSchema = z.object({
+  aanvraag: z.string(),
+  melding: z.string(),
+  stand: z.literal('bekendgemaakt'),
+  dagtekening: z.string(),
+  bekendgemaaktOp: z.string(),
+  /** Beide null als het einde van de beslistermijn niet te bepalen is. */
+  uitersteDatum: z.string().nullable(),
+  binnenBeslistermijn: z.boolean().nullable(),
+});
+export type Bekendgemaakt = z.infer<typeof bekendgemaaktSchema>;
+
+export async function haalBesluiten(): Promise<Besluiten> {
+  return json(await fetch('/api/besluiten'), besluitenSchema);
+}
+
+/** Eén zaak; undefined als ze niet (meer) op jouw rol wacht of niet bestaat (404). */
+export async function haalBesluit(aanvraag: string): Promise<Besluit | undefined> {
+  const antwoord = await fetch(vanAanvraag(aanvraag));
+  if (antwoord.status === 404) return undefined;
+  return json(antwoord, besluitSchema);
+}
+
+export function keurGoed(aanvraag: string, gezien: GezieneVersies): Promise<Uitkomst<Besluit>> {
+  return uitkomst(post(`${vanAanvraag(aanvraag)}/goedkeuren`, gezien), besluitSchema);
+}
+
+export function stuurTerug(aanvraag: string, gezien: GezieneVersies, reden: string): Promise<Uitkomst<Besluit>> {
+  return uitkomst(post(`${vanAanvraag(aanvraag)}/terugsturen`, { ...gezien, reden }), besluitSchema);
+}
+
+export function stelVast(aanvraag: string, gezien: GezieneVersies): Promise<Uitkomst<Bekendgemaakt>> {
+  return uitkomst(post(`${vanAanvraag(aanvraag)}/vaststellen`, gezien), bekendgemaaktSchema);
+}
+
+// Alleen dag en soort voor het zaakverloop. Elke klik is een afzonderlijke raadpleging.
+export const besluitmomentenSchema = z.array(
+  z
+    .object({
+      dag: z.string(),
+      soort: z.enum(['aangeboden', 'goedgekeurd', 'teruggestuurd', 'bekendgemaakt']),
+    })
+    .strict(),
+);
+export type Besluitmomenten = z.infer<typeof besluitmomentenSchema>;
+
+export async function haalBesluitmomenten(id: string, peildatum?: string): Promise<Besluitmomenten> {
+  const pad = metPeildatum(`/api/meldingen/${encodeURIComponent(id)}/beschikking/momenten`, peildatum);
+  return json(await fetch(pad), besluitmomentenSchema);
+}

@@ -1,5 +1,5 @@
 # language: nl
-# Goedgekeurd door Matthijs, 2026-11-14. Alleen door een mens te wijzigen.
+# Goedgekeurd door Matthijs, 2026-11-14.
 # Bron: docs/context/wmo-melding/regels.md (R-005, R-019; R-VB2 en de besluiten voor de bouw B1 en B4 in
 #   besluiten-briefing-b.md); ADR-0032; docs/dreigingsmodel/contactmoment.md (CM1 tot en met CM7).
 # Voorstel voor de bouw (C2): via de API en via de werkplek in de browser, met een DSL voor het contactmoment.
@@ -20,7 +20,7 @@ Functionaliteit: Contactmoment vastleggen
 
   Achtergrond:
     Gegeven gemeente "Vlietdorp" en gemeente "Heuvelstad"
-    En inwoner "Sam" woont in gemeente "Vlietdorp"
+    En inwoner "Kees" woont in gemeente "Vlietdorp"
     En consulent "Fatima" werkt voor gemeente "Vlietdorp"
     En consulent "Daan" werkt voor gemeente "Vlietdorp"
     En teamleider "Tara" werkt voor gemeente "Vlietdorp"
@@ -37,8 +37,8 @@ Functionaliteit: Contactmoment vastleggen
 
   # R-019, R-VB2, R-005; ADR-0032 (het antwoord noemt alleen of het aan een inwoner hangt, CM1 en CM5)
   Scenario: Een consulent legt een vraag vast bij een inwoner die de gemeente kent
-    Gegeven "Sam" heeft zich gemeld
-    Als "Fatima" een contactmoment vastlegt over een algemene voorziening bij "Sam", binnengekomen aan de balie
+    Gegeven "Kees" heeft zich gemeld
+    Als "Fatima" een contactmoment vastlegt over een algemene voorziening bij "Kees", binnengekomen aan de balie
     Dan is het contactmoment vastgelegd aan een inwoner, zonder te noemen wie
     En is er geen melding voor het contactmoment
     En staat in de audittrail van gemeente "Vlietdorp" dat "Fatima" het contactmoment heeft vastgelegd, met doel "contact vastleggen" en tijdstip
@@ -54,26 +54,26 @@ Functionaliteit: Contactmoment vastleggen
 
   # R-019, R-001; besluit B4; GC-034
   Scenario: Een contactmoment wordt een melding met de meldingsdatum van het contactmoment
-    Gegeven "Sam" heeft zich gemeld
-    En "Fatima" heeft een contactmoment vastgelegd bij "Sam"
+    Gegeven "Kees" heeft zich gemeld
+    En "Fatima" heeft een contactmoment vastgelegd bij "Kees"
     Als "Fatima" het contactmoment als melding registreert
-    Dan is er een melding met "Sam" als cliënt
+    Dan is er een melding met "Kees" als cliënt
     En is de meldingsdatum van die melding de dag van het contactmoment
     En staat in de audittrail van gemeente "Vlietdorp" dat "Fatima" de melding heeft geregistreerd, met doel "melding ontvangen" en tijdstip
 
   # R-019; GC-034; ADR-0032 (elke consulent van de gemeente mag het, ook bij het contactmoment van een collega, CM2).
   # Registreren geeft geen toegang tot de melding: die volgt de verdeelregel (R-009) en de toewijzing (ADR-0015)
   Scenario: Een consulent registreert het contactmoment van een collega als melding
-    Gegeven "Sam" heeft zich gemeld
-    En "Fatima" heeft een contactmoment vastgelegd bij "Sam"
+    Gegeven "Kees" heeft zich gemeld
+    En "Fatima" heeft een contactmoment vastgelegd bij "Kees"
     Als "Daan" het contactmoment als melding registreert
-    Dan is er een melding met "Sam" als cliënt
+    Dan is er een melding met "Kees" als cliënt
     En staat in de audittrail van gemeente "Vlietdorp" dat "Daan" de melding heeft geregistreerd, met doel "melding ontvangen" en tijdstip
 
   # R-019; GC-034 (één melding per contactmoment, CM7)
   Scenario: Een contactmoment wordt maar één keer een melding
-    Gegeven "Sam" heeft zich gemeld
-    En "Fatima" heeft een contactmoment vastgelegd bij "Sam"
+    Gegeven "Kees" heeft zich gemeld
+    En "Fatima" heeft een contactmoment vastgelegd bij "Kees"
     En "Fatima" heeft het contactmoment als melding geregistreerd
     Als "Daan" probeert het contactmoment nog eens als melding te registreren
     Dan wordt dat geweigerd

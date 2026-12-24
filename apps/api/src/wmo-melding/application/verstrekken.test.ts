@@ -3,7 +3,7 @@ import type { AuditRegel } from '../../audit/audittrail.js';
 import { type GemeenteId, parseGemeente } from '../../gemeente/gemeente.js';
 import { parseBsn } from '../../personen/domain/koppelen.js';
 import { statusVoorWeigering } from '../adapters/http/werkvoorraad.controller.js';
-import { kalenderdatum } from '../domain/kalenderdatum.js';
+import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { LETTERS, type Onderwerp } from '../domain/verslag.js';
 import { EigenVerslagInzien } from './eigen-verslag-inzien.js';
 import { GeheugenVerslagopslag } from './geheugen-verslagopslag.testhulp.js';
@@ -11,16 +11,17 @@ import { OngeldigeInvoer } from './melding-herverdelen.js';
 import { MeldingInzien, MeldingNietGevonden } from './melding-inzien.js';
 import { NietVerstrekt } from './niet-verstrekt.js';
 import { ConceptInzien } from './verslag-opstellen.js';
-import { VerslagVerstrekken } from './verslag-verstrekken.js';
+import { VERSTREKT_VELDEN, VerslagVerstrekken } from './verslag-verstrekken.js';
+import { TESTBSN_A, TESTBSN_ANDERE_GEMEENTE, TESTBSN_B } from '../../testhulp/bsn.testhulp.js';
 
 // Golden cases GC-054 t/m GC-056 en GC-063 t/m GC-066: verstrekken, de termijn en het verslag in het
 // portaal (R-013, R-014; besluiten-briefing-d.md; ADR-0028). Gemeente Vlietdorp; ID's synthetisch [A].
-// M-1 is van P-1 (Sam Jansen), meldingsdatum 2026-09-28, toegewezen aan C-15. [A] P-1 heeft ingestemd
+// M-1 is van P-1 (Kees de Hoop), meldingsdatum 2026-09-28, toegewezen aan C-15. [A] P-1 heeft ingestemd
 // met berichten via het portaal: zonder die instemming weigert verstrekken (punt 18, B-007 art. 2:8).
 const vlietdorp = parseGemeente('vlietdorp', ['vlietdorp']);
 const C15 = { id: 'C-15', gemeente: vlietdorp, rollen: ['consulent'] };
-const SAM = { id: 'u-sam', gemeente: vlietdorp, rollen: ['inwoner'], bsn: parseBsn('111111111') };
-const NOOR = { id: 'u-noor', gemeente: vlietdorp, rollen: ['inwoner'], bsn: parseBsn('222222222') };
+const KEES = { id: 'u-kees', gemeente: vlietdorp, rollen: ['inwoner'], bsn: parseBsn(TESTBSN_A) };
+const MARIEKE = { id: 'u-marieke', gemeente: vlietdorp, rollen: ['inwoner'], bsn: parseBsn(TESTBSN_B) };
 
 const vol = (letter: string): Onderwerp => ({
   letter: letter as Onderwerp['letter'],
@@ -54,16 +55,23 @@ function inzien(opslag: GeheugenVerslagopslag) {
       inhoud: async (_g, id) => {
         const verslag = opslag.verslagen.get(id);
         const eerste = verslag ? opslag.versies.get(verslag)?.[0] : undefined;
-        return { hulpvraag: null, eersteVerstrekking: eerste?.verstrektOp ?? null, taken: [] };
+        return {
+          reactietijden: [],
+          correctietijden: [],
+          documenttijden: [],
+          hulpvraag: null,
+          eersteVerstrekking: eerste?.verstrektOp ?? null,
+          taken: [],
+        };
       },
     },
   );
 }
 
-/** Het verslag in het portaal; P-1 is cliënt, P-2 (Noor) deed de melding namens P-1. */
+/** Het verslag in het portaal; P-1 is cliënt, P-2 (Marieke) deed de melding namens P-1. */
 function portaal(opslag: GeheugenVerslagopslag) {
   const audit: { gemeente: GemeenteId; regel: AuditRegel }[] = [];
-  const personen: Record<string, string> = { '111111111': 'P-1', '222222222': 'P-2' };
+  const personen: Record<string, string> = { [TESTBSN_A]: 'P-1', [TESTBSN_B]: 'P-2' };
   const rollen: Record<string, ('cliënt' | 'melder namens')[]> = { 'P-1': ['cliënt'], 'P-2': ['melder namens'] };
   const eigen = new EigenVerslagInzien(
     {
@@ -93,7 +101,7 @@ describe('verstrekken, de termijn en het verslag in het portaal (golden cases D1
   it('GC-054: een volledig verslag verstrekken: V-1 versie 1 verstrekt aan P-1 op 2026-10-26', async () => {
     const { opslag, verstrekken, concept } = opzet();
 
-    const verstrekt = await verstrekken.verstrekken(C15, 'M-1');
+    const verstrekt = await verstrekken.verstrekken(C15, 'M-1', opslag.bijgewerktVan('M-1'));
 
     expect(verstrekt).toEqual({
       verslag: 'V-1',
@@ -101,6 +109,8 @@ describe('verstrekken, de termijn en het verslag in het portaal (golden cases D1
       verstrektOp: '2026-10-26T09:00:00.000Z',
       verstrektAan: 'P-1',
     });
+    // ADR-0024 P6: de vaste velden van het antwoord.
+    expect(Object.keys(verstrekt).sort()).toEqual([...VERSTREKT_VELDEN].sort());
     const gelezen = await concept.inzien(C15, 'M-1');
     expect(gelezen.status).toBe('verstrekt');
     expect(gelezen.versies).toEqual([
@@ -130,7 +140,7 @@ describe('verstrekken, de termijn en het verslag in het portaal (golden cases D1
   it('GC-055: een leeg onderwerp d: 422 met alleen de letter, V-1 blijft concept, verstrekken geweigerd', async () => {
     const { opslag, verstrekken, concept } = opzet(LETTERS.filter((l) => l !== 'd').map(vol));
 
-    const weigering = await fout(verstrekken.verstrekken(C15, 'M-1'));
+    const weigering = await fout(verstrekken.verstrekken(C15, 'M-1', opslag.bijgewerktVan('M-1')));
 
     expect(weigering).toBeInstanceOf(OngeldigeInvoer);
     expect(String(statusVoorWeigering(weigering))).toBe('422');
@@ -165,7 +175,7 @@ describe('verstrekken, de termijn en het verslag in het portaal (golden cases D1
     };
     const { opslag, verstrekken, concept } = opzet(LETTERS.map((l) => (l === 'd' ? d : vol(l))));
 
-    const verstrekt = await verstrekken.verstrekken(C15, 'M-1');
+    const verstrekt = await verstrekken.verstrekken(C15, 'M-1', opslag.bijgewerktVan('M-1'));
     // De regels van deze handeling; lezen hieronder schrijft terecht eigen regels.
     const naVerstrekken = regels(opslag);
 
@@ -175,7 +185,7 @@ describe('verstrekken, de termijn en het verslag in het portaal (golden cases D1
     const versie = opslag.versies.get('V-1')?.[0];
     expect(versie?.onderwerpen.find((o) => o.letter === 'd')).toEqual(d);
     const { eigen } = portaal(opslag);
-    const gezien = await eigen.inzien(SAM, 'M-1');
+    const gezien = await eigen.inzien(KEES, 'M-1');
     expect(gezien.onderwerpen.find((o) => o.letter === 'd')).toMatchObject({
       stand: 'niet van toepassing',
       nietVanToepassingReden: 'P-1 heeft geen mantelzorger',
@@ -195,7 +205,7 @@ describe('verstrekken, de termijn en het verslag in het portaal (golden cases D1
   it('GC-063: verstrekt op de laatste dag 2026-11-09: onderzoek uitgevoerd, binnen de termijn ja', async () => {
     const { opslag, verstrekken } = opzet(LETTERS.map(vol), '2026-11-09T15:00:00.000Z');
 
-    await verstrekken.verstrekken(C15, 'M-1');
+    await verstrekken.verstrekken(C15, 'M-1', opslag.bijgewerktVan('M-1'));
     const m1 = await inzien(opslag).inzien(C15, 'M-1');
 
     expect(m1.id).toBe('M-1');
@@ -206,7 +216,7 @@ describe('verstrekken, de termijn en het verslag in het portaal (golden cases D1
   it('GC-064: verstrekt een dag na de termijn, op 2026-11-10: binnen de termijn nee; het einde blijft 2026-11-09', async () => {
     const { opslag, verstrekken } = opzet(LETTERS.map(vol), '2026-11-10T09:00:00.000Z');
 
-    await verstrekken.verstrekken(C15, 'M-1');
+    await verstrekken.verstrekken(C15, 'M-1', opslag.bijgewerktVan('M-1'));
     const m1 = await inzien(opslag).inzien(C15, 'M-1');
 
     expect(m1.id).toBe('M-1');
@@ -216,10 +226,10 @@ describe('verstrekken, de termijn en het verslag in het portaal (golden cases D1
 
   it('GC-065: P-1 bekijkt het eigen verslag: V-1 versie 1 met de zeven onderwerpen, verstrekt op 2026-10-26', async () => {
     const { opslag, verstrekken } = opzet();
-    await verstrekken.verstrekken(C15, 'M-1');
+    await verstrekken.verstrekken(C15, 'M-1', opslag.bijgewerktVan('M-1'));
     const { audit, eigen } = portaal(opslag);
 
-    const verslag = await eigen.inzien(SAM, 'M-1');
+    const verslag = await eigen.inzien(KEES, 'M-1');
 
     expect(verslag).toMatchObject({ melding: 'M-1', verslag: 'V-1', versie: 1 });
     expect(verslag.verstrektOp.slice(0, 10)).toBe('2026-10-26');
@@ -242,10 +252,10 @@ describe('verstrekken, de termijn en het verslag in het portaal (golden cases D1
 
   it('GC-066: P-2 deed de melding namens P-1 en ziet het verslag niet: 404, raadplegen geweigerd', async () => {
     const { opslag, verstrekken } = opzet();
-    await verstrekken.verstrekken(C15, 'M-1');
+    await verstrekken.verstrekken(C15, 'M-1', opslag.bijgewerktVan('M-1'));
     const { audit, eigen } = portaal(opslag);
 
-    const weigering = await fout(eigen.inzien(NOOR, 'M-1'));
+    const weigering = await fout(eigen.inzien(MARIEKE, 'M-1'));
 
     expect(weigering).toBeInstanceOf(MeldingNietGevonden);
     expect(String(statusVoorWeigering(weigering))).toBe('404');
@@ -267,11 +277,53 @@ describe('verstrekken, de termijn en het verslag in het portaal (golden cases D1
 });
 
 describe('verstrekken: randgevallen (R-014, ADR-0028)', () => {
+  it('V-KG5: verstrekken maakt een bericht verslag voor de cliënt, toegankelijk bij verstrekken; geen eigen auditregel', async () => {
+    const { opslag } = opzet(LETTERS.map(vol), '2027-01-12T10:00:00.000Z');
+    const verstrekken = new VerslagVerstrekken(
+      opslag,
+      () => '2027-01-12T10:00:00.000Z',
+      () => 'eigen-id',
+    );
+
+    await verstrekken.verstrekken(C15, 'M-1', opslag.bijgewerktVan('M-1'));
+
+    expect(opslag.berichten).toEqual([
+      {
+        id: 'B-eigen-id',
+        persoon: 'P-1',
+        melding: 'M-1',
+        verslag: 'V-1',
+        versie: 1,
+        toegankelijkOp: '2027-01-12T10:00:00.000Z',
+      },
+    ]);
+    expect(regels(opslag).map((r) => r.handeling)).toEqual(['verstrekken']);
+  });
+
+  it('een weigering maakt geen bericht: zonder instemming, al verstrekt of zonder toegang', async () => {
+    const { opslag, verstrekken } = opzet();
+    await verstrekken.verstrekken(C15, 'M-1', opslag.bijgewerktVan('M-1'));
+    await fout(verstrekken.verstrekken(C15, 'M-1', opslag.bijgewerktVan('M-1')));
+    await fout(
+      verstrekken.verstrekken(
+        { id: 'C-20', gemeente: vlietdorp, rollen: ['consulent'] },
+        'M-1',
+        opslag.bijgewerktVan('M-1'),
+      ),
+    );
+    expect(opslag.berichten).toHaveLength(1);
+
+    const zonder = opzet();
+    zonder.opslag.instemmingen.clear();
+    await fout(zonder.verstrekken.verstrekken(C15, 'M-1', zonder.opslag.bijgewerktVan('M-1')));
+    expect(zonder.opslag.berichten).toHaveLength(0);
+  });
+
   it('zonder instemming van de cliënt met het portaal: 422, niets verstrekt (Awb 2:8)', async () => {
     const { opslag, verstrekken } = opzet();
     opslag.instemmingen.clear();
 
-    const weigering = await fout(verstrekken.verstrekken(C15, 'M-1'));
+    const weigering = await fout(verstrekken.verstrekken(C15, 'M-1', opslag.bijgewerktVan('M-1')));
 
     expect(statusVoorWeigering(weigering)).toBe(422);
     expect((weigering as OngeldigeInvoer).fout).toBe('verstrekken per post is nog niet mogelijk');
@@ -282,9 +334,9 @@ describe('verstrekken: randgevallen (R-014, ADR-0028)', () => {
 
   it('al verstrekt: 409; een nieuwe versie hoort bij een correctie (D2)', async () => {
     const { opslag, verstrekken } = opzet();
-    await verstrekken.verstrekken(C15, 'M-1');
+    await verstrekken.verstrekken(C15, 'M-1', opslag.bijgewerktVan('M-1'));
 
-    const nogEens = await fout(verstrekken.verstrekken(C15, 'M-1'));
+    const nogEens = await fout(verstrekken.verstrekken(C15, 'M-1', opslag.bijgewerktVan('M-1')));
     expect(statusVoorWeigering(nogEens)).toBe(409);
     expect(nogEens).not.toBeInstanceOf(NietVerstrekt);
     expect(opslag.versies.get('V-1')).toHaveLength(1);
@@ -293,12 +345,12 @@ describe('verstrekken: randgevallen (R-014, ADR-0028)', () => {
   it('zonder toewijzing 404; zonder verslag 422; eerst de toegang', async () => {
     const { opslag, verstrekken } = opzet();
     const C20 = { id: 'C-20', gemeente: vlietdorp, rollen: ['consulent'] };
-    const zonderToegang = await fout(verstrekken.verstrekken(C20, 'M-1'));
+    const zonderToegang = await fout(verstrekken.verstrekken(C20, 'M-1', opslag.bijgewerktVan('M-1')));
     expect(statusVoorWeigering(zonderToegang)).toBe(404);
     // Een weigering van toegang krijgt geen reden: die zou verraden wat er achter de 404 zit.
     expect(zonderToegang).not.toBeInstanceOf(NietVerstrekt);
     opslag.verslagen.clear();
-    const zonderVerslag = await fout(verstrekken.verstrekken(C15, 'M-1'));
+    const zonderVerslag = await fout(verstrekken.verstrekken(C15, 'M-1', opslag.bijgewerktVan('M-1')));
     expect(statusVoorWeigering(zonderVerslag)).toBe(422);
     expect((zonderVerslag as NietVerstrekt).weigering).toEqual({ reden: 'geen verslag' });
     expect(String(zonderVerslag)).toContain('er is nog geen verslag');
@@ -312,15 +364,20 @@ describe('verstrekken: randgevallen (R-014, ADR-0028)', () => {
     const { opslag } = opzet();
     const { audit, eigen } = portaal(opslag);
 
-    expect(statusVoorWeigering(await fout(eigen.inzien(SAM, 'M-1')))).toBe(404);
+    expect(statusVoorWeigering(await fout(eigen.inzien(KEES, 'M-1')))).toBe(404);
     expect(audit.map((a) => [a.regel.handeling, a.regel.objecttype])).toEqual([['raadplegen geweigerd', 'verslag']]);
   });
 
   it('een inwoner zonder persoon in de gemeente: 404, de auditregel noemt de inlog met actortype inlog', async () => {
     const { opslag, verstrekken } = opzet();
-    await verstrekken.verstrekken(C15, 'M-1');
+    await verstrekken.verstrekken(C15, 'M-1', opslag.bijgewerktVan('M-1'));
     const { audit, eigen } = portaal(opslag);
-    const onbekend = { id: 'u-onbekend', gemeente: vlietdorp, rollen: ['inwoner'], bsn: parseBsn('333333333') };
+    const onbekend = {
+      id: 'u-onbekend',
+      gemeente: vlietdorp,
+      rollen: ['inwoner'],
+      bsn: parseBsn(TESTBSN_ANDERE_GEMEENTE),
+    };
 
     expect(statusVoorWeigering(await fout(eigen.inzien(onbekend, 'M-1')))).toBe(404);
     expect(audit.map((a) => [a.regel.actor, a.regel.actortype, a.regel.handeling, a.regel.objectId])).toEqual([

@@ -1,7 +1,7 @@
 # De NetworkPolicy-controles van controleer-afscherming.sh: per verbinding open of dicht, gezien
-# vanuit de bron-pod. Ook ok, nok en verwacht, die de rest van dat script gebruikt. Vereist k en NS
-# uit gedeeld.sh en een teller fouten. Getest zonder cluster, met een nep-kubectl, in
-# scripts/ci/test-netwerkcontroles.sh.
+# vanuit de bron-pod. Ook ok, nok en verwacht, die de rest van dat script gebruikt, en herstelpod_uitkomst,
+# die de uitvoer van de sonde in de herstelpod leest. Vereist k en NS uit gedeeld.sh en een teller fouten.
+# Getest zonder cluster, met een nep-kubectl, in scripts/ci/test-netwerkcontroles.sh.
 #
 # Een controle op "dicht" wacht tot de time-out van 3 seconden. Daarom per bron-pod één taak op de
 # achtergrond, met de controles van die pod na elkaar: hoogstens één exec per pod tegelijk, en
@@ -18,7 +18,30 @@ verwacht() { # wat, verwacht, gekregen
   if [ "$2" = "$3" ]; then ok "$1: $3"; else nok "$1: $3, verwacht $2"; fi
 }
 
-# Van werkplek en portaal (alpine, met nc) en van API, BFF's en kennisgever (distroless: alleen node).
+# De uitkomst van de sonde in de herstelpod (herstel-sonde.mjs), uit de uitvoer van kubectl run: een regel
+# "sonde <open of dicht per doel>" en een regel "rondes <aantal>". Zonder regel "sonde" is er geen uitkomst; dan
+# volgen de laatste regels van kubectl en de pod, want anders is de oorzaak niet te vinden (de pod geweigerd, het
+# image niet te halen, de sonde gestopt met een fout). Daar staan geen gegevens in: de sonde schrijft alleen open,
+# dicht en het aantal rondes, en kubectl en node noemen bij een fout geen omgeving van de pod. Na meer dan één ronde
+# staat dat erbij; de oorzaak alleen als vermoeden en alleen als de uitkomst klopt (ADR-0021, aanvulling 2026-12-02).
+herstelpod_uitkomst() { # wat, verwacht, uitvoer van kubectl run
+  local uit rondes
+  uit=$(sed -n 's/^sonde //p' <<<"$3")
+  rondes=$(sed -n 's/^rondes //p' <<<"$3")
+  verwacht "$1" "$2" "${uit:-geen uitkomst van de sonde}"
+  if [ -z "$uit" ]; then
+    echo "   de laatste regels van kubectl en de pod:"
+    if [ -n "$3" ]; then tail -n 20 <<<"$3" | sed 's/^/     /'; else echo "     (geen uitvoer)"; fi
+  elif [ "${rondes:-1}" != 1 ]; then
+    if [ "$uit" = "$2" ]; then
+      echo "   de sonde had $rondes rondes nodig; vermoedelijk was het beleid van de verse pod niet meteen actief (ADR-0021, [A])"
+    else
+      echo "   de sonde had $rondes rondes nodig; de uitkomst bleef anders dan verwacht"
+    fi
+  fi
+}
+
+# Van werkplek en portaal (alpine, met nc) en van API, BFF's, kennisgever en ketenverzender (distroless: alleen node).
 # Elke sonde schrijft open of dicht; verder niets.
 vanuit_nginx() { # deployment, host, poort
   k -n "$NS" exec "deploy/$1" -c "$1" -- sh -c \
@@ -137,6 +160,14 @@ controle "kennisgever -> keycloak:8443" dicht kennisgever keycloak 8443
 controle "kennisgever -> objectopslag:8443" dicht kennisgever objectopslag 8443
 controle "kennisgever -> internet (1.1.1.1:443)" dicht kennisgever 1.1.1.1 443
 controle "kennisgever -> internet (1.1.1.1:25, SMTP)" dicht kennisgever 1.1.1.1 25
+# De ketenverzender (ADR-0038): alleen naar postgres (als de eigen rol). De keten is nagebootst in het proces zelf,
+# dus geen weg naar buiten, en ook niet naar de API, Keycloak, de objectopslag of Mailpit.
+controle "ketenverzender -> postgres:5432" open ketenverzender postgres 5432
+controle "ketenverzender -> api:3000" dicht ketenverzender api 3000
+controle "ketenverzender -> keycloak:8443" dicht ketenverzender keycloak 8443
+controle "ketenverzender -> objectopslag:8443" dicht ketenverzender objectopslag 8443
+controle "ketenverzender -> mailpit:1025" dicht ketenverzender mailpit 1025
+controle "ketenverzender -> internet (1.1.1.1:443)" dicht ketenverzender 1.1.1.1 443
 controle "api -> mailpit:1025" dicht api mailpit 1025
 controle "bff -> mailpit:1025" dicht bff mailpit 1025
 controle "bff-portaal -> mailpit:1025" dicht bff-portaal mailpit 1025

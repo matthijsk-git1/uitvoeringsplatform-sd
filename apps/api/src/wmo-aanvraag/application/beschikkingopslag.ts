@@ -1,0 +1,170 @@
+import type { GemeenteId } from '../../gemeente/gemeente.js';
+import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
+import type { Voorziening } from '../domain/aanvraag.js';
+import type { Beschikkingtekst } from '../domain/beschikking.js';
+import type { Conceptinhoud, Toetsinstelling, Toetsuitkomst } from '../domain/conceptbeschikking.js';
+import type { BerichtVanToewijzing } from '../domain/opnieuw-versturen.js';
+import type { ProductVanGemeente, Toewijzing } from '../domain/toewijzing.js';
+import type { Berichtstand } from '../../berichtenverkeer/domain/verzending.js';
+import type { Aanvraagopslag, OpgeslagenAanvraag } from './aanvraagopslag.js';
+
+// Poort voor de conceptbeschikking, de toets en de beschikking (R-028, R-029, R-030; ADR-0037, optie 2A): vijf tabellen waar alleen aan
+// wordt toegevoegd, en de stand wordt afgeleid. De sleutel van een conceptbeschikking is de aanvraag met het
+// volgnummer van de versie. Wie schrijft, neemt eerst de lock op de melding (ADR-0033).
+
+/** De instelling van de gemeente (R-029, R-030); alleen de beheerrol schrijft haar. */
+export interface Instelling {
+  readonly toets: Toetsinstelling;
+  readonly functie: string | null;
+  readonly mandaatbesluit: string | null;
+  /** De afzender in een bericht aan de aanbieder, vier cijfers (R-031); synthetisch. */
+  readonly gemeentecode: string | null;
+}
+
+/**
+ * Eén bericht voor de uitgaande wachtrij (R-031; ADR-0038, optie 2A en 3A). De inhoud is de XML als momentopname, met
+ * persoonsgegevens: nooit loggen. De app-rol schrijft haar en leest haar niet terug.
+ */
+export interface NieuwUitgaandBericht {
+  readonly id: string;
+  readonly toewijzing: string;
+  readonly soort: 'WMO301';
+  readonly identificatie: string;
+  /** De dag van `gemaaktOp` in Nederlandse tijd. */
+  readonly dagtekening: Kalenderdatum;
+  readonly aanleiding: 'bekendmaking' | 'opnieuw versturen';
+  readonly inhoud: string;
+  /** ISO-tijdstip. */
+  readonly gemaaktOp: string;
+}
+
+/** Eén opgeslagen versie van het concept; de laatste telt. */
+export interface Conceptversie extends Conceptinhoud {
+  readonly volgnummer: number;
+  /** Intern ID van de consulent. */
+  readonly opgeslagenDoor: string;
+  /** ISO-tijdstip. */
+  readonly opgeslagenOp: string;
+}
+
+export interface Aanbieding {
+  readonly volgnummer: number;
+  /**
+   * De versie van het verslag waarop is aangeboden (R-028); `ZONDER_VERSLAG` als er geen verstrekt verslag was. Null
+   * alleen bij een aanbieding van vóór migratie 0054.
+   */
+  readonly verslagversie: number | null;
+  readonly door: string;
+  readonly op: string;
+}
+
+export interface Toets {
+  readonly volgnummer: number;
+  readonly uitkomst: Toetsuitkomst;
+  /** Alleen bij teruggestuurd. */
+  readonly reden: string | null;
+  readonly door: string;
+  readonly op: string;
+}
+
+/** De beschikking zoals ze is vastgesteld en bekendgemaakt (R-030); ze verandert daarna nooit. */
+export interface VastgesteldeBeschikking {
+  /** De versie van het concept die is vastgesteld. */
+  readonly volgnummer: number;
+  readonly inhoud: Beschikkingtekst;
+  readonly sjabloonversie: string;
+  /** De instelling van de toets die gold (dreigingsmodel `besluit.md` BS-T6). */
+  readonly toets: Toetsinstelling;
+  /** De dag van bekendmaken in Nederlandse tijd. */
+  readonly dagtekening: Kalenderdatum;
+  /** ISO-tijdstip. */
+  readonly bekendgemaaktOp: string;
+  /** Intern ID van de besluitvormer; staat niet in de beschikking zelf (besluit 6). */
+  readonly vastgesteldDoor: string;
+}
+
+/** Een aanvraag waarvan de laatste versie van het concept is aangeboden en die nog niet is bekendgemaakt. */
+export interface AangebodenAanvraag {
+  readonly aanvraag: string;
+  readonly melding: string;
+  readonly voorziening: string;
+  readonly aanvraagdatum: Kalenderdatum;
+  /** De uitkomst van de toets op die aanbieding, of null. */
+  readonly uitkomst: Toetsuitkomst | null;
+  /** De versie van het verslag waarop is aangeboden, zoals in `Aanbieding`. */
+  readonly verslagversie: number | null;
+}
+
+/** Een nieuwe aanbieding weet altijd op welke versie van het verslag zij rust. */
+export type NieuweAanbieding = Aanbieding & { readonly verslagversie: number };
+
+/** Eén bericht van een toewijzing zoals de consulent het ziet (R-032, R-033): geen inhoud, geen kenmerk. */
+export interface BerichtInOverzicht {
+  readonly aanleiding: 'bekendmaking' | 'opnieuw versturen';
+  /** ISO-tijdstip. */
+  readonly gemaaktOp: string;
+  readonly stand: Berichtstand;
+  /** Bij `afgekeurd`: de retourcodes van de keten. */
+  readonly retourcodes: readonly string[];
+}
+
+export interface Besluitverloop {
+  readonly aanvraag: string;
+  readonly aanvraagdatum: Kalenderdatum;
+  readonly aanbiedingen: readonly {
+    readonly op: string;
+    readonly toets: { readonly op: string; readonly uitkomst: Toetsuitkomst } | null;
+  }[];
+  readonly bekendgemaaktOp: string | null;
+}
+
+export interface Beschikkingopslag extends Aanvraagopslag {
+  /** Alleen de sleutel voor de audit, procesdatums en toetsuitkomsten. */
+  besluitverloop(melding: string): Promise<Besluitverloop | undefined>;
+  aanvraag(id: string): Promise<OpgeslagenAanvraag | undefined>;
+  /** De lijst met voorzieningen van de gemeente (PL3), op naam. */
+  voorzieningen(): Promise<Voorziening[]>;
+  /** Undefined als de gemeente niet is ingesteld; dan kan er niets worden aangeboden of getoetst. */
+  instelling(): Promise<Instelling | undefined>;
+  /** Alle versies van het concept bij de aanvraag, de oudste eerst. */
+  conceptversies(aanvraag: string): Promise<Conceptversie[]>;
+  aanbiedingen(aanvraag: string): Promise<Aanbieding[]>;
+  toetsen(aanvraag: string): Promise<Toets[]>;
+  isBekendgemaakt(aanvraag: string): Promise<boolean>;
+  /** Wanneer de beschikking is bekendgemaakt, of undefined; zonder de tekst. */
+  bekendmaking(
+    aanvraag: string,
+  ): Promise<{ readonly dagtekening: Kalenderdatum; readonly bekendgemaaktOp: string } | undefined>;
+  /** Voor de lijst Besluiten (PL6): in één query, zonder inhoud. */
+  aangebodenAanvragen(): Promise<AangebodenAanvraag[]>;
+  voegConceptversieToe(melding: string, aanvraag: string, versie: Conceptversie): Promise<void>;
+  voegAanbiedingToe(melding: string, aanvraag: string, aanbieding: NieuweAanbieding): Promise<void>;
+  voegToetsToe(melding: string, aanvraag: string, toets: Toets): Promise<void>;
+  /** Eén beschikking per aanvraag (primaire sleutel). */
+  voegBeschikkingToe(melding: string, aanvraag: string, beschikking: VastgesteldeBeschikking): Promise<void>;
+  /** Het product en de aanbieder bij een voorziening uit de lijst van de gemeente (K8), of undefined. */
+  productBij(voorziening: string): Promise<ProductVanGemeente | undefined>;
+  /** Het BSN van de persoon, of undefined als hij er geen heeft. Alleen voor de bevraging van de BRP: nooit loggen. */
+  bsnVan(persoon: string): Promise<string | undefined>;
+  /** Het volgende toewijzingsnummer van de gemeente (TR332): elk nummer wordt één keer uitgegeven. */
+  volgendToewijzingsnummer(): Promise<number>;
+  /** De volgende berichtidentificatie van de gemeente: elke identificatie wordt één keer uitgegeven. */
+  volgendeBerichtidentificatie(): Promise<string>;
+  /** Eén toewijzing per beschikking (unieke sleutel). */
+  voegToewijzingToe(toewijzing: Toewijzing): Promise<void>;
+  voegUitgaandBerichtToe(melding: string, bericht: NieuwUitgaandBericht): Promise<void>;
+  /** De toewijzing bij de melding (hoogstens één: één aanvraag per melding), of undefined. */
+  toewijzingBij(melding: string): Promise<Toewijzing | undefined>;
+  /** De synthetische AGB-code van een aanbieder, of undefined. */
+  agbCodeVan(aanbieder: string): Promise<string | undefined>;
+  /** Alle berichten van een toewijzing, het oudste eerst, met de uitkomst van het retourbericht; zonder inhoud. */
+  berichtenVan(toewijzing: string): Promise<BerichtVanToewijzing[]>;
+  /** De naam van een aanbieder (een organisatie), of undefined. */
+  naamVanAanbieder(aanbieder: string): Promise<string | undefined>;
+  /** Hoe de berichten van een toewijzing ervoor staan, het oudste eerst; zonder inhoud en zonder identificatie. */
+  berichtstandenVan(toewijzing: string): Promise<BerichtInOverzicht[]>;
+}
+
+export interface Beschikkingtransacties {
+  binnen<T>(gemeente: GemeenteId, werk: (opslag: Beschikkingopslag) => Promise<T>): Promise<T>;
+}

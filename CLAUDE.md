@@ -20,22 +20,30 @@ Eerste domein: Wmo. Alleen synthetische data. Elke gemeente heeft een eigen data
 - Autorisatie altijd server-side. Elke query draagt tenantcontext; nooit een query zonder
   gemeente.
 - Elke raadpleging of wijziging van persoonsgegevens schrijft naar de audittrail.
-- Alleen-lezen voor jou (een hook blokkeert schrijven):
-  - `tests/specificaties/`
-  - `docs/context/*/golden-cases/`
-  - `.claude/settings.json` en `.claude/hooks/`
-    Faalt een specificatie, dan pas je de code aan, nooit de specificatie. Denk je dat de
-    specificatie fout is: stop en leg het voor.
+- Specificaties (`tests/specificaties/`) en golden cases (`docs/context/*/golden-cases/`) schrijf en
+  wijzig je zelf; de merge door Matthijs is de goedkeuring. Eén grens (ADR-0006, aanvulling 2026-12-22):
+  - Wijzigt of vervalt een bestaand scenario of een bestaande golden case, dan staat dat met de reden
+    bovenaan de pull request, onder een eigen kop.
+  - Doe dat nooit alleen om een test groen te krijgen. Faalt een specificatie, dan pas je de code aan,
+    tenzij het gevraagde gedrag echt anders is of de specificatie aantoonbaar fout.
+- Alleen-lezen voor jou: `.claude/settings.json` en `.claude/hooks/` (een hook blokkeert schrijven, maar
+  draait niet in een clouddraad; de regel geldt daar net zo goed).
 - Geen nieuwe dependency zonder ADR.
 - Nooit deployen, `tofu apply` of `kubectl apply` naar iets buiten de lokale omgeving.
 - De domeinlaag (`*/domain/`) importeert geen NestJS, React of andere frameworks.
 
 ## Werkwijze
 
-Verkennen -> plan -> tests eerst -> bouwen -> verifieren -> documenteren.
+Schrijf de tests vóór de code, en werk daarna de documentatie bij.
 
-- Bij alles wat een ADR raakt: eerst een plan, wachten op akkoord.
+- Wacht op akkoord op een plan voor een nieuw ADR, een wijziging van een besloten ADR, of een wijziging van datamodel,
+  autorisatie, tenantgrens of audit. Werk binnen een besloten ADR mag door.
 - Kleine stappen, kleine commits, conventionele commitberichten.
+- Een pull request open je als draft. Zet hem op "klaar voor review" als het werk af is en de lichte jobs
+  groen zijn; haal `main` daarna niet meer zelf binnen. Op een draft, en op een branch die achterloopt op
+  `main`, slaan de zware jobs over (`omgeving`, `omgeving-browser`, `schermenboek`, `cluster`, `images`, `images-van-anderen`); bijwerken met
+  `main` start de volle run en hoort bij wie merget. Heb je de zware jobs eerder nodig: het label `volle-run`
+  (ADR-0021, aanvulling 2026-12-09, de poort).
 - Consequente ontwerpkeuze: ADR in `docs/adr/` (skill `adr`).
 - Opgeloste fout die een patroon, aanname of domeinmisverstand blootlegt: lesrecord in
   `docs/lessen/` (skill `lesrecord`). Niet voor tikfouten.
@@ -50,319 +58,54 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
 
 ## Commando's
 
-- `pnpm infra:up` / `pnpm infra:down`: lokale omgeving starten en weggooien: postgres, Keycloak,
-  de objectopslag (SeaweedFS, ADR-0030; S3 op `127.0.0.1:8333`, per gemeente een bucket met Object
-  Lock; vereist `OBJECTOPSLAG_BEHEER_PASSWORD` en `OBJECTOPSLAG_APP_<NAAM>_PASSWORD` in `.env`) en
-  Mailpit (ADR-0031; vangt alle mail op en stuurt niets door: SMTP op `127.0.0.1:1025`, de mail in de
-  browser op `http://127.0.0.1:8025`). Postgres maakt bij een leeg volume per gemeente ook de rol
-  `kennisgever_<gemeente>` (`KENNISGEVER_<NAAM>_PASSWORD` in `.env`); een volume van daarvoor eerst
-  weggooien met `pnpm infra:down`, anders weigert migratie 0017
-- `pnpm lokaal`: alles lokaal met één commando (`scripts/lokaal.sh`). Maakt zo nodig `.env`
-  met willekeurige wachtwoorden (en vult een bestaande `.env` aan met wat ontbreekt), start de infra, migreert, laadt synthetische demomeldingen
-  (`DEMO-*`, zonder persoonsgegevens) en geeft het standaardteam, waar portaalmeldingen terechtkomen, per gemeente een
-  teamleider en een verdeelregel (Vlietdorp: Tara, op wijk, met Fatima en Daan als consulent; Heuvelstad: Hanna, op caseload
-  met Iris), zet de testmedewerkers met hun synthetische naam uit de realm in `medewerker` (ADR-0034), zet per start een vers secret voor de clients `werkplek` en
-  `portaal` en een vers wachtwoord per testgebruiker in Keycloak (alleen in het geheugen en in de
-  terminal), en start API, BFF en werkplek (5173), en de BFF van het portaal (3002) en het portaal
-  (5174, ADR-0026), en de kennisgever (elke 10 seconden; de mail in Mailpit op `http://127.0.0.1:8025`,
-  ADR-0031). Vereist Docker, jq, openssl en de poorten 3000, 3001, 3002, 5173 en 5174. Een demo met alle
-  schermen van werkplek en portaal: `docs/demo/werkplek-en-portaal.md`
-- `pnpm cluster:op`: lokaal kind-cluster van niets tot werkend platform (ADR-0021, ADR-0022,
-  ADR-0023): registry, images bouwen, SBOM en scan, CA en certificaten, wegwerpsecrets, Flux
-  vanaf een OCI-artefact van `infra/` in twee delen (eerst het fundament met Keycloak), keyless
-  ondertekenen met een eigen Fulcio en TSA en de bouwidentiteit uit de realm `bouw` (niets naar
-  buiten), dan de apps, en een rooktest die via de werkplek inlogt als `fatima` en via het portaal
-  als `sam` (ADR-0026), en als `sam` met een eigen adres meldt tot de kennisgeving in Mailpit staat
-  (ADR-0031); meldt de tijd tegen de doeltijd van 15 minuten. De handtekening van SeaweedFS (publieke
-  Sigstore) controleert de workflow `images-van-anderen`; `cluster:op` alleen met `CONTROLEER_SEAWEEDFS=ja`
-  (ADR-0023, aanvulling 2026-11-13). Daarna
-  `https://localhost:5173` (werkplek) en `https://localhost:5174` (portaal); wachtwoorden van de
-  testgebruikers alleen in de terminal. Vereist Docker, kind v0.33.0, flux v2.9.6, cosign v3.1.3,
-  kubectl, jq, openssl, curl en de poorten 3004, 5001, 5173, 5174, 5555 en 8443 (dus niet
-  tegelijk met `pnpm lokaal` of `pnpm controle:omgeving`).
-  Uitsluitend naar de context `kind-uitvoeringsplatform`. Zie `infra/k8s/README.md`
-- `pnpm cluster:af`: gooit cluster, registry, Fulcio, TSA en de map met sleutels en certificaten weg
-- `pnpm cluster:back-up <gemeente> [bestand]` en `pnpm cluster:herstel <gemeente> <bestand>`:
-  `pg_dump` met `--inserts` van één gemeentedatabase in het cluster, als beheerrol; beide schrijven
-  een auditregel. De stand van de back-up (de laatste migratie) staat in de uitvoer en in de auditregel.
-  Herstel via herstel-cli in een kortlevende pod met het image van de API, als beheerrol, in één transactie:
-  eerst de gegevens uit de back-up terugzetten, dan de migraties die de back-up nog niet had, en de audittrail
-  groeit alleen (regels van na de back-up blijven; afwijkende regels worden gemeld, en ook wie na de back-up de
-  voorkeur voor de kennisgeving veranderde, met alleen het persoons-ID, KG9). Een back-up met `COPY` (van
-  vóór `--inserts`) wordt geweigerd; maak dan eerst een nieuwe. "database bezet" (`55P03`): niets veranderd,
-  later opnieuw. Een kapotte back-up verandert niets. De map voor de back-up moet van jou zijn en hoogstens 700; een ruimere map wordt
-  geweigerd (dreigingsmodel `verslag.md` I7, VS3). `pnpm cluster:oefen-herstel [gemeente]` oefent dat met een merkteken en
-  controleert ook de audit en dat de andere gemeenten ongemoeid blijven, en dat een document met een echt
-  object na het herstel terug en op te halen is (herstel zet alleen de database terug, ADR-0030)
-- `pnpm cluster:specificaties`: na `cluster:op` de specificaties via de browser tegen de werkplek en
-  het portaal in het cluster (achter nginx, https; een inwoner via het portaal; zonder de scenario's in
-  `ALLEEN_VIA_DE_API`), en axe tegen de werkplek en tegen het portaal (telefoon en laptop), en
-  `terug-na-uitloggen` achter het echte nginx (VS8).
-  Testgegevens via `kubectl port-forward` naar postgres; zet daarna verse wachtwoorden voor de
-  testgebruikers (op het scherm). Vereist `pnpm install` en `127.0.0.1 keycloak.localhost` in
-  `/etc/hosts`; een minuut tussen twee runs (inloglimiet van de BFF, M4)
-- `bash scripts/cluster/controleer-afscherming.sh`: in een draaiend cluster: postgres weigert
-  verbindingen zonder TLS, de objectopslag spreekt https en weigert zonder sleutel en alleen de API komt
-  erbij, op 8443 (ADR-0030), de NetworkPolicies laten alleen de bedoelde verbindingen door (elke app
-  alleen naar de eigen BFF, en alleen die app bij die BFF; alleen de kennisgever bij Mailpit, en de
-  kennisgever alleen naar postgres en Mailpit), Mailpit spreekt SMTP alleen met TLS (ADR-0031), Pod
-  Security weigert een pod met `--privileged`, de images zijn ondertekend door de bouwidentiteit,
-  `cosign verify` weigert een andere identiteit of uitgever, en de policy-controller laat alleen
-  eigen images met een attestatie van de bouwidentiteit en Keycloak, postgres, de objectopslag en Mailpit
-  op hun digest toe (ADR-0023; negen gevallen met `kubectl run --dry-run=server`)
-- `bash scripts/cluster/maak-policy-controller.sh`: maakt `infra/k8s/base/beleid/policy-controller.yaml`
-  opnieuw uit de Helm-chart van de Sigstore policy-controller (chart op checksum, helm in een
-  container); bij een nieuwe versie checksums ophogen, draaien en de diff nakijken. Dependabot
-  kent dit bestand niet (ADR-0023). Vereist Docker, curl en node
-- `bash scripts/cluster/controleer-inloglimiet.sh`: in een draaiend cluster: de inloglimiet van de BFF
-  van werkplek en portaal telt achter nginx het adres dat nginx doorgeeft, niet een vervalste
-  `X-Forwarded-For` (dreigingsmodel D1, LES-0008); gebruikt de inloglimiet van die minuut op
-- `bash scripts/ci/test-controles.sh`: test elke controle uit `pnpm controle` (lockfile, realms, images,
-  pods, curl, scenario's) op een synthetische opstelling met precies één fout; de controle moet
-  dan falen, met de juiste melding (LES-0003, LES-0007). Elke controle leest daarvoor
-  `CONTROLE_ROOT`; in `pnpm controle`, vereist kubectl
-- `bash scripts/ci/test-contextcontrole.sh`: test met nep-kubeconfigs dat de clusterscripts alleen de
-  context `kind-uitvoeringsplatform` naar `https://127.0.0.1:<poort>` toelaten, zonder proxy
-  (LES-0007; in `pnpm controle`, vereist kubectl)
-- `bash scripts/ci/test-netwerkcontroles.sh`: test de NetworkPolicy-controles van `controleer-afscherming.sh`
-  (`scripts/cluster/netwerkcontroles.sh`) met een nep-`kubectl`: open waar dicht moet, dicht waar open moet
-  en een exec die mislukt laten hem falen; de controles lopen tegelijk, hoogstens één exec per bron-pod, en
-  de uitkomsten komen in de vaste volgorde (LES-0007; in `pnpm controle`, vereist node)
-- `bash scripts/ci/cluster.sh`: de CI-job `cluster`: `cluster:op`, `controleer-afscherming.sh`,
-  `cluster:specificaties`, `controleer-inloglimiet.sh`, `cluster:oefen-herstel` en `cluster:af`; in CI met
-  `scripts/ci/cluster-tools.sh` (kind, flux, cosign, kubectl als release-binary met vaste checksum).
-  Op een PR draait de job alleen als `scripts/ci/cluster-nodig.sh` `ja` zegt of met het label
-  `cluster`; op main, in de schedule en handmatig altijd (ADR-0021; getest in
-  `scripts/ci/test-cluster-nodig.sh`, in `pnpm controle`)
-- `pnpm controle`: alle controles die de pipeline ook draait, behalve de omgevingstest; vereist kubectl en de
-  binaries van postgres (`initdb`, `pg_ctl`, `psql`, `pg_dump`, `pg_restore`; voor `scripts/ci/test-herstel-audit.sh`)
-- `pnpm controle:omgeving`: start postgres en Keycloak met wegwerpwachtwoorden, controleert
-  gezondheid en de scheiding tussen gemeenten, draait de migraties en de integratietests van de
-  API, start de gebouwde API en voert de specificaties uit (Cucumber en Serenity/JS,
-  ADR-0016), zet per realm een wegwerpsecret voor de clients `werkplek` en `portaal` en start de
-  BFF (ADR-0018), voert de specificaties nog eens uit via de werkplek en het portaal in Chromium onder de
-  securityheaders van nginx (browserdriver; elke CSP-schending faalt, LES-0006;
-  ADR-0006), controleert de toegankelijkheid van de werkplek met axe (WCAG A en AA), start de gebouwde
-  kennisgever (een ronde per gemeente, netjes stoppen, geen adres in de log; ADR-0031), start de BFF
-  van het portaal en het portaal en controleert dat met axe op elk scherm, op telefoon- en
-  laptopformaat, zonder horizontaal scrollen (ADR-0026), toetst Terug na uitloggen in werkplek en portaal
-  (`terug-na-uitloggen`, VS8), en ruimt op (CI-job `omgeving`; vereist
-  Docker, jq, `pnpm install` en de poorten 5173 en 5174 vrij)
-- `pnpm --filter @uitvoeringsplatform/acceptatietests terug-na-uitloggen`: Sam in het portaal en Fatima in de
-  werkplek loggen uit en gaan Terug; de HTML moet `Cache-Control: no-store` hebben en daarna staan er geen
-  gegevens en geen knop Uitloggen meer (dreigingsmodel `verslag.md` I5, VS8). In de volledige Chromium
-  (`channel: 'chromium'`) met de bfcache aan. Vereist een draaiende werkplek en portaal (`WERKPLEK_URL`,
-  `PORTAAL_URL`); draait in `pnpm controle:omgeving` en `pnpm cluster:specificaties`
-- `BROWSER_SPOREN=<map>` bij de specificaties via de browser, bij axe en bij `terug-na-uitloggen`: bij een fout een
-  Playwright-trace (zip) en een schermafdruk per pagina in die map; in CI een artefact als de job
-  `omgeving` of `cluster` faalt
-- `pnpm schermenboek`: bouwt werkplek en portaal, start ze in `vite preview` op een vrije poort (naast `pnpm lokaal`)
-  met een nagebootste BFF (`page.route`) en legt elk scherm in elke toestand vast in `docs/ontwerp/schermen/`
-  (`<app>/<scherm>--<toestand>[--<formaat>].png`, met een gegenereerde `README.md`; wat er niet meer is, gaat weg).
-  Per scherm een bestand in `tests/schermenboek/<app>/`; de werkplek leest de voorbeelden van de componenttests.
-  Faalt op een schending van de CSP, een verzoek zonder nagebootst antwoord of een BSN op het scherm. Geen
-  database, Keycloak of Docker; niet in de pipeline en geen vergelijking op pixels. `SCHERMENBOEK_CHROMIUM=<pad>`
-  voor een andere Chromium dan die van Playwright. Met `pnpm schermenboek <app>/<scherm> ...` (of `<app>`) alleen
-  die schermen; de rest blijft staan. Het lettertype verschilt per machine: een PR legt alleen de eigen schermen
-  vast, alle schermen alleen als de kop of een gedeelde bouwsteen verandert, en dan op Linux met de Chromium van
-  Playwright (zoals in de cloudomgeving), waar de afbeeldingen in de repo vandaan komen. Vraagt Node 22.15 of nieuwer
-  (de ingang `tests/schermenboek/start.mjs` toetst dat en laadt de TypeScript zelf)
-- `tests/scenarios.ts`: elk scenario uit `tests/specificaties/` staat erin, uitgevoerd of
-  uitgesteld met reden; `pnpm controle` bewaakt dat. `ALLEEN_VIA_DE_API` noemt uitgevoerde
-  scenario's die de browserrun overslaat, elk met reden (ADR-0006)
-- `pnpm test`: alle unittests (zonder database)
-- `pnpm --filter @uitvoeringsplatform/api migreer`: migraties per gemeente als beheerrol
-  (ADR-0012); leest `.env` (`DB_HOST`, `DB_PORT`, `GEMEENTEN`, `APP_<NAAM>_PASSWORD`,
-  `POSTGRES_ADMIN_USER`, `POSTGRES_ADMIN_PASSWORD`); richt daarna per gemeente een bucket in met
-  versiebeheer en Object Lock, met de sleutel beheer (`OBJECTOPSLAG_URL`, `OBJECTOPSLAG_BEHEER_PASSWORD`,
-  ADR-0030)
-- `pnpm --filter @uitvoeringsplatform/api test:integratie`: integratietests tegen een
-  draaiende database en Keycloak, met dezelfde variabelen plus `KEYCLOAK_URL`,
-  `API_AUDIENCE`, `KEYCLOAK_ADMIN_USER`, `KEYCLOAK_ADMIN_PASSWORD` en `OBJECTOPSLAG_APP_<NAAM>_PASSWORD`
-  in de omgeving, en voor de kennisgever `KENNISGEVER_<NAAM>_PASSWORD`, `SMTP_HOST`, `SMTP_PORT` en
-  `MAILPIT_URL` (de HTTP-API van Mailpit); vereist de testclient
-- `pnpm --filter @uitvoeringsplatform/api kennisgever`: de kennisgever na `pnpm build` (ADR-0031): elke
-  `KENNISGEVER_INTERVAL_SECONDEN` (standaard 60) per gemeente de berichten die aan de beurt zijn, als de rol
-  `kennisgever_<gemeente>` (`KENNISGEVER_<NAAM>_PASSWORD`); mail via `SMTP_HOST` en `SMTP_PORT`, met TLS tenzij
-  `SMTP_TLS=nee`; de link uit `PORTAAL_URL`; optioneel `MAIL_AFZENDER`. Stopt netjes bij SIGTERM. In het
-  cluster een eigen Deployment met het image van de API
-- `bash scripts/ci/testclient.sh`: zet de testclient (wachtwoordgrant, alleen voor tests) in elke
-  realm van een draaiende Keycloak; staat bewust niet in de realm-export (dreigingsmodel M2).
-  Leest `KEYCLOAK_URL`, `KEYCLOAK_ADMIN_USER`, `KEYCLOAK_ADMIN_PASSWORD` en `GEMEENTEN`
-- `pnpm lint` / `pnpm typecheck` / `pnpm build`: lint (root, één config), typecheck en build
-  van alle pakketten
-- `pnpm --filter @uitvoeringsplatform/api start`: API na `pnpm build`, op
-  `127.0.0.1:3000` (`HOST`, `PORT`); elke databaseverbinding krijgt `lock_timeout` (`DB_LOCK_TIMEOUT_MS`,
-  standaard 5000, ook voor `migreer`); wacht een verzoek te lang op een lock, dan 503 met `Retry-After: 2` en een
-  auditregel `<handeling> bezet` (ADR-0033, aanvulling 2026-11-14); `GET /health` geeft 200 zonder token, elke andere route
-  vereist een token uit de realm van een gemeente (ADR-0014); vereist de databasevariabelen,
-  `KEYCLOAK_URL` en `API_AUDIENCE` in `.env`. Elk antwoord van API en BFF heeft `Cache-Control: no-store`,
-  op één plek in `pasInstellingenToe` (VS1). nginx zet ook `no-store` op de HTML van werkplek en portaal (niet op
-  `/assets/`), zodat geen scherm in de back/forward-cache komt (VS8). Routes: `GET /ik`; `GET /werkvoorraad` en
-  `GET /meldingen/:id` (consulent, alleen toegewezen meldingen, audit per melding; de detailroute
-  geeft ook de hulpvraag, of het onderzoek is uitgevoerd en de taken met hun afgeleide eigenaar, R-011,
-  R-013, ADR-0029; optioneel
-  `?peildatum=JJJJ-MM-DD`, ADR-0015); `POST /meldingen/:id/oppakken` (consulent, R-004; 409
-  als de melding niet meer kan worden opgepakt); `GET` en `PUT /meldingen/:id/verslag` (het concept van
-  het verslag, consulent met toewijzing, R-012, ADR-0028) en `POST /meldingen/:id/verslag/verstrekken`
-  (R-014; 422 zonder volledig verslag of zonder instemming van de cliënt met het portaal, 409 als het al
-  verstrekt is); `POST /meldingen/:id/verslag/correcties/:correctie/verwerken` (met de onderwerpen: een
-  nieuwe versie) en `.../niet-overnemen` (met uitleg) (R-017; 422 bij een invoerfout of zonder wijziging,
-  409 als het verzoek al is afgehandeld); `POST /meldingen/:id/documenten` (soort, herkomst, onderwerp en
-  de inhoud als base64; PDF, JPEG of PNG tot 5 MB; met het persoonlijk plan de routes met een body tot 7 MB, één per app, R-018, ADR-0030; het concept
-  van het verslag en verwerken tot 1 MB, `VERSLAG_JSON_LIMIET` in API en BFF; elke andere route de standaard),
-  `GET /meldingen/:id/documenten` (audit per document), `GET /meldingen/:id/documenten/:doc` (de inhoud als
-  bijlage) en `POST /meldingen/:id/documenten/:doc/vrijgeven` (409 als het al vrijgegeven is);
-  `POST /contactmomenten` (consulent; anoniem of aan een bekende persoon, R-019) en
-  `POST /contactmomenten/:id/melding` (registreren als melding met het tijdstip van het contactmoment; 404,
-  409 of 422). Op de meldingroutes is elke weigering 404
-  met een auditregel, ook zonder rol consulent (`@ToegangInUseCase`, ADR-0020), behalve voor een
-  inwoner: 403; `GET /teamwerkvoorraad` (teamleider, alleen de teams waarvan je teamleider bent,
-  audit per melding; optioneel `?peildatum=JJJJ-MM-DD`, ADR-0020); `POST /meldingen/:id/herverdelen`
-  (teamleider van het team, met `naar`, `reden`, `toelichting`; 404 of 422 met een auditregel, ook 422 als `naar` de huidige consulent is, R-010)
-  en `POST /teams/:team/overdragen` (`van`, `naar`, `reden`; zonder rol teamleider 403, 422 als `van` gelijk is aan `naar`, ADR-0027).
-  `GET /mijn-teams` (teamleider): de eigen teams met hun consulenten op naam, een auditregel per team (ADR-0034). Na
-  `POST /portaal/meldingen` verdeelt de systeemactor met de verdeelregel van het team (R-009). Portaal (rol `inwoner`, BSN uit
-  de claim `bsn` van de gesimuleerde DigiD, ADR-0025): `GET /portaal/mijn-gegevens` (eigen gegevens uit
-  de gesimuleerde BRP, zonder BSN, met een auditregel; 404 als de BRP het BSN niet kent),
-  `POST /portaal/meldingen` (voor zichzelf of namens een ander, met de ontvangstbevestiging, R-008;
-  422 als de BRP een opgegeven BSN niet kent), `GET /portaal/meldingen` (de eigen meldingen als
-  cliënt, audit per melding), `GET /portaal/meldingen/:id` (alleen de cliënt; anders 404 met een
-  auditregel) en `GET /portaal/meldingen/:id/verslag` (alleen de cliënt, alleen de laatste verstrekte
-  versie, R-014), `POST /portaal/meldingen/:id/verslag/reactie` (de cliënt reageert, R-015),
-  `POST /portaal/meldingen/:id/verslag/correcties` (de cliënt vraagt een correctie, met een taak voor de
-  consulent), `GET /portaal/meldingen/:id/verslag/correcties/:correctie` (de afhandeling, R-017), en
-  `GET /portaal/meldingen/:id/documenten` en `.../documenten/:doc` (alleen de cliënt, alleen wat is
-  vrijgegeven, de inhoud als bijlage; anders 404, R-018), en `POST /portaal/meldingen/:id/persoonlijk-plan`
-  (alleen de cliënt; nooit geweigerd om de datum, R-020, R-VB3); `GET /portaal/berichten` en
-  `GET /portaal/berichten/:id` (de eigen berichten, zoals de ontvangstbevestiging; R-021) en `GET` en
-  `PUT /portaal/kennisgeving` (e-mailadres en aan of uit voor de kennisgeving, Awb 2:10, ADR-0031). Bij
-  `POST /portaal/meldingen` optioneel `instemmingPortaal` (Awb 2:8); "mijn zaak" geeft
-  `aanvragenMogelijk` (R-016). `GET /ik` ook voor een inwoner, zonder BSN (ADR-0026). Testinwoners `sam` en `noor` (Vlietdorp) en
-  `lotte` (Heuvelstad); na een realmwijziging eerst `pnpm infra:down`, want Keycloak importeert een
-  bestaande realm niet opnieuw
-- `bash scripts/ci/sast.sh`: SAST met Semgrep CE (ADR-0017, CI-job `sast`); faalt op ernst
-  ERROR, HIGH of CRITICAL; eigen regels in `scripts/ci/semgrep/regels/`; vereist Docker en jq
-- `bash scripts/ci/images.sh`: bouwt de images van API, BFF, werkplek en portaal uit
-  `infra/images/Dockerfile` (een target per image), maakt per image een SBOM (CycloneDX) en
-  scant die met Trivy; faalt op HIGH of CRITICAL (ADR-0022, CI-job `images`), behalve een uitzondering met reden
-  en einddatum in `scripts/ci/trivy/uitzonderingen-images.yaml` (aanvulling 2026-11-23). Optioneel
-  `IMAGE_PREFIX`, `IMAGE_TAG` en `SBOM_MAP`; vereist Docker. De werkplek en het portaal draaien nginx met https op
-  poort 8443 met de securityheaders (M3) en zetten `/auth` en `/api` door naar `BFF_URL` (in het
-  portaal de BFF van het portaal)
-- `bash scripts/ci/images-van-anderen.sh`: SBOM en Trivy-scan van de images van anderen uit
-  `infra/k8s/base/basis/` (postgres, Keycloak, SeaweedFS, Mailpit; niet het gereedschap voor het lokale
-  cluster), met de uitzonderingen uit `scripts/ci/trivy/uitzonderingen-images.yaml` (elk met reden en
-  einddatum; `pnpm controle` toetst dat). Faalt op HIGH of CRITICAL met een fix (zonder fix alleen
-  gemeld); met `RAPPORT=<bestand>` een rapport met alles en geen fout op een bevinding. Workflow `images van
-  anderen`, zonder `paths:`: de job `nodig` (`scripts/ci/images-van-anderen-nodig.sh`, bij twijfel ja)
-  laat `scan` overslaan op een PR die `infra/compose/docker-compose.yml`, `infra/k8s/base/basis/` en de scan
-  niet raakt; dagelijks op main met één issue (label `kwetsbaarheid-image`, ADR-0022). Optioneel
-  `SBOM_MAP`; vereist Docker en node
-- `pnpm --filter @uitvoeringsplatform/bff start`: BFF van de werkplek na `pnpm build` (ADR-0018),
-  op `127.0.0.1:3001` (`HOST`, `BFF_PORT`); vereist `GEMEENTEN`, `KEYCLOAK_URL`, `API_URL`,
-  `WERKPLEK_URL` en `WERKPLEK_CLIENT_SECRET_<NAAM>` per gemeente. Met `BFF_APP=portaal` dezelfde
-  BFF voor het portaal (ADR-0026): client `portaal`, `PORTAAL_URL` en `PORTAAL_CLIENT_SECRET_<NAAM>`,
-  cookies `portaal_*`. Na het inloggen toetst de BFF de rol via `GET /ik`: het portaal eist
-  `inwoner`, de werkplek weigert die (terug met `?inloggen=geweigerd`); de proxy zet in het portaal
-  alleen `/api/ik` en `/api/portaal/*` door, in de werkplek alles behalve `/api/portaal/*`; optioneel `VERTROUWDE_PROXY_HOPS`
-  (standaard 0; achter nginx 1: dan telt het adres dat nginx in `X-Forwarded-For` zet). Routes: `GET /health`,
-  `GET /auth/gemeenten`, `GET /auth/inloggen/:gemeente` (hoogstens 20 per minuut per IP-adres, anders 429;
-  hoogstens 1000 open pogingen, anders 503; dreigingsmodel M4), `GET /auth/terug`, `GET /auth/ik`,
-  `POST /auth/uitloggen`, en `/api/*` door naar de API met het token uit de sessie; elk
-  wijzigend verzoek vereist de header `X-Werkplek: 1` (CSRF)
-- `pnpm --filter @uitvoeringsplatform/bff test:integratie`: inloggen en `/api/*` via de BFF van de
-  werkplek en die van het portaal tegen de echte Keycloak en API, met dezelfde variabelen als de
-  integratietests van de API plus `API_URL`, `WERKPLEK_URL`, `PORTAAL_URL` en de client-secrets van
-  beide clients
-- `pnpm --filter @uitvoeringsplatform/werkplek dev`: werkplek in de Vite-devserver op
-  `localhost:5173` (de redirect-URI in Keycloak); zet `/auth` en `/api` door naar de BFF op
-  `127.0.0.1:3001` (`BFF_PORT`). Lokaal draaien: `pnpm infra:up`, migreren, API en BFF starten
-  (secrets van de client `werkplek` in `.env`), dan de devserver.
-  Schermen (een tabel in `App.tsx`, zonder router; de plannen in `docs/ontwerp/plan-van-aanpak-werkplek-acht-schermen.md`):
-  start met de keuze van de gemeente; de eigen werkvoorraad (`/`, rol `consulent`); de zaak met de taken en van wie
-  ze zijn (`/meldingen/:id`), het verslag met delen, versies en correcties (`/meldingen/:id/verslag`) en de documenten
-  (`/meldingen/:id/documenten`), waar de API beslist wie ze ziet (404 is "niet gevonden"); de teamwerkvoorraad met
-  toewijzen en herverdelen (`/team`, rol `teamleider`; met alleen die rol ook op `/`), werk overdragen
-  (`/team/overdragen`) en het contactmoment (`/contactmoment`, rol `consulent`). De kop toont per rol de links (Mijn
-  werkvoorraad en Contactmoment vastleggen; Teamwerkvoorraad en Werk overdragen); de API beslist per route. Onder de
-  kop de doelbalk: het doel dat de route in de audit schrijft, als vaste tekst per scherm (`Doelbalk.tsx`). Elk
-  scherm in elke toestand: `docs/ontwerp/schermen/` (`pnpm schermenboek`)
-- `pnpm --filter @uitvoeringsplatform/portaal dev`: portaal van de inwoner (ADR-0026) in de
-  Vite-devserver op `localhost:5174` (de redirect-URI van de client `portaal`); zet `/auth` en `/api`
-  door naar de BFF van het portaal op `127.0.0.1:3002` (`BFF_PORT`, met `BFF_APP=portaal`).
-  Schermen: start, mijn zaken (`/`), melden in drie stappen met de ontvangstbevestiging (`/melden`),
-  één eigen melding (`/meldingen/:id`, met het persoonlijk plan en de gedeelde documenten), de berichten met
-  de e-mail als er een bericht klaarstaat (`/berichten`, `/berichten/:id`), het verslag met reageren en correctie vragen
-  (`/meldingen/:id/verslag`) en één correctieverzoek (`/meldingen/:id/correcties/:correctie`); alleen
-  voor zichzelf melden. In het cluster op
-  `https://localhost:5174`, met een eigen image en een eigen BFF-Deployment (`bff-portaal`)
-- Dependencies toevoegen met pnpm 12.11.2 zelf, niet via de versiewissel (LES-0002)
+Eén regel per commando. De uitleg (variabelen, randgevallen, wat een controle toetst) staat in het bestand dat erbij
+staat. Een bestand in `.claude/rules/` laadt vanzelf als je een bestand opent waar het bij hoort, niet als je alleen
+het commando draait: lees het dan eerst.
+
+Lokaal draaien (`.claude/rules/lokaal.md`, `.claude/rules/api-processen.md`):
+
+- `pnpm lokaal`: alles lokaal met één commando, met synthetische demomeldingen en testgebruikers
+- `pnpm infra:up` / `pnpm infra:down`: postgres, Keycloak, objectopslag en Mailpit starten en weggooien. `infra:down`
+  gooit ook de gegevens weg. Eerst `pnpm infra:down` na een realmwijziging, of als een migratie een oud volume weigert
+- `pnpm --filter @uitvoeringsplatform/api migreer`: migraties per gemeente, als beheerrol
+- `pnpm --filter @uitvoeringsplatform/api start`: de API na `pnpm build`. Alle routes staan in `docs/api/routes.md`:
+  een nieuwe of gewijzigde route komt daar, niet hier
+- `pnpm --filter @uitvoeringsplatform/api kennisgever` en `... ketenverzender`: mail en berichten aan aanbieders; de
+  keten is nagebootst, er gaat niets naar buiten
+- `pnpm --filter @uitvoeringsplatform/api vernietig <gemeente> [--voer-uit]`: vernietigt zaken. Zonder `--voer-uit` een
+  proef, met `--voer-uit` niet terug te draaien. Nooit tegen iets buiten de lokale omgeving
+- `pnpm --filter @uitvoeringsplatform/bff start` (`.claude/rules/bff.md`), `... werkplek dev` op `localhost:5173`
+  (`.claude/rules/werkplek.md`) en `... portaal dev` op `localhost:5174` (`.claude/rules/portaal.md`)
+
+Lokaal cluster (`.claude/rules/cluster.md`, `infra/k8s/README.md`). Uitsluitend naar de context
+`kind-uitvoeringsplatform`, en niet tegelijk met `pnpm lokaal` of `pnpm controle:omgeving`:
+
+- `pnpm cluster:op` / `pnpm cluster:af`: van niets tot werkend platform, en alles weer weg
+- `pnpm cluster:specificaties`: de specificaties en axe via de browser tegen het cluster
+- `pnpm cluster:back-up <gemeente> [bestand]`, `pnpm cluster:herstel <gemeente> <bestand>` en
+  `pnpm cluster:oefen-herstel [gemeente]`: de audittrail groeit bij een herstel alleen, en vernietigd blijft vernietigd
+- `pnpm cluster:oefen-uitval`: één gemeente valt uit en de andere blijft werken
+- `pnpm cluster:vernietig <gemeente> [--voer-uit]`: hetzelfde beheercommando, in het cluster; niet terug te draaien
+
+Controleren en testen (`.claude/rules/testcommandos.md`, `.claude/rules/ci-scripts.md`):
+
+- `pnpm controle`: alle controles die de pipeline ook draait, behalve de omgevingstest; vereist kubectl en de binaries
+  van postgres
+- `pnpm controle:omgeving`: integratietests, specificaties via API en browser, en axe tegen een wegwerpomgeving
+  (Docker)
+- `pnpm test`, `pnpm lint`, `pnpm typecheck`, `pnpm build`: zonder database. De unittests van iWmo en iJw en de API
+  zelf vragen eerst `bash scripts/ci/iwmo-xsd.sh` en `bash scripts/ci/ijw-xsd.sh`
+- `pnpm --filter @uitvoeringsplatform/api test:integratie` en `... bff test:integratie`: tegen een draaiende omgeving
+- `pnpm schermenboek [<app>/<scherm> ...]`: legt elk scherm vast in `docs/ontwerp/schermen/`. Een PR legt alleen de
+  eigen schermen vast
+- `tests/scenarios.ts`: elk scenario uit `tests/specificaties/` staat erin, uitgevoerd of uitgesteld met reden
+- `scripts/ci/`: de losse controles, de images, SAST en welke job wanneer draait (`wijzigingen.sh`, `poort.mjs`)
+- `node scripts/ci/actions-verbruik.mjs`: het verbruik van GitHub Actions, maandelijks naar `docs/reviews/`
 
 ## Bekende valkuilen
 
-(Hier komen goedgekeurde lessen uit `docs/lessen/`, kort. Lessen die in een test geborgd
-zijn, gaan er elk kwartaal weer uit.)
+(Hier komen goedgekeurde lessen uit `docs/lessen/` die nog niet in een test zitten, kort. Lessen die in een test
+geborgd zijn, gaan er elk kwartaal weer uit; het record blijft in `docs/lessen/`. Laatste keer: 2026-12-23, #545.)
 
-- Maak `pnpm-lock.yaml` met precies de pnpm uit `packageManager`, rechtstreeks gestart,
-  niet via de versiewissel van een oudere globale pnpm. Anders mist het env-document en
-  faalt CI op `--frozen-lockfile` (LES-0002; geborgd in `scripts/ci/lockfile-pnpm-versie.sh`).
-- Geef een script geen naam die ook een pnpm- of npm-commando is (`ci`, `install`, ...);
-  `pnpm ci` voert het script niet uit (LES-0001; geborgd doordat CI `pnpm controle` aanroept).
-- Een groene check bewijst alleen iets over wat hij uitvoert. Wijzigingen in `infra/compose/`
-  (ook van Dependabot) pas mergen als de job `omgeving` groen is (LES-0003; geborgd in
-  `scripts/ci/test-omgeving.sh`).
-- Zet `enableServiceLinks: false` op elke pod: anders zet Kubernetes per Service variabelen als
-  `BFF_PORT=tcp://...` in de omgeving (LES-0004; geborgd in `scripts/ci/controleer-k8s-pods.mjs`,
-  op de gerenderde overlays).
-- Gezond in Kubernetes is nog niet bereikbaar: wacht op wat je daarna echt gebruikt. Elke curl
-  met `--retry` krijgt `--max-time`, anders hangt hij onbegrensd (LES-0005; geborgd in
-  `scripts/ci/controleer-curl.mjs`).
-- Test een securityheader zoals hij uitgerold wordt: de browsertests draaien onder de headers van
-  het nginx-template en elke CSP-schending faalt (LES-0006; geborgd in de browserdriver).
-- Test een veiligheidscontrole vooral op wat hij moet weigeren, en op wat het commando echt
-  gebruikt: `kubectl --context X` gaat naar het cluster van die context, niet naar een cluster dat
-  ook X heet (LES-0007; geborgd in `scripts/ci/test-contextcontrole.sh`).
-- Loop bij een uitrol in een nieuwe vorm (achter een proxy, in een cluster) de [A]'s van het
-  dreigingsmodel na. Vertrouw een proxy op het aantal hops, niet op een adresbereik: in kind ziet
-  nginx verkeer van buiten als een pod-adres (LES-0008; geborgd in de unittests van de BFF en
-  `scripts/cluster/controleer-inloglimiet.sh`).
-- Een harde regel over de audittrail geldt voor elk pad naar de gegevens, ook voor beheerscripts;
-  toets een herstel op "de audit is alleen gegroeid" (LES-0009; geborgd in
-  `scripts/cluster/oefen-herstel.sh`).
-- Testgebruikers (Sam, Noor, Fatima) zijn gedeeld tussen integratietests, specificaties en axe-runs: een
-  test zet zelf de toestand die hij toetst en rekent niet op "de enige" of "nog niets". Hetzelfde geldt voor
-  een gedeelde teller of limiet, zoals de inloglimiet per adres: een controle rekent niet op een vers venster,
-  maar slaagt vanuit elke beginstand die een eerdere stap kan achterlaten (LES-0011; als regel in
-  `.claude/rules/testen.md`).
-- Een langlopend proces luistert op `error` van elke pool, socket of transport: een verbinding die wegvalt is
-  normaal, en zonder luisteraar stopt het hele proces (LES-0012; geborgd in de unittest van `maakPool`).
-- Een back-up bevat ook het schema; het herstel zet hem terug en migreert daarna (LES-0014; geborgd in
-  `scripts/ci/test-herstel-schema.sh`). Een migratie moet daarom ook slagen op een database die net uit een
-  back-up is teruggezet, en neemt geen eigen transactie.
-- Een image dat ook in `infra/k8s/` staat, hoog je in compose en k8s tegelijk op, met precies dezelfde
-  tag plus digest. Dependabot werkt beide in één PR bij (groep `images-van-anderen`, ADR-0009); een PR die alleen
-  compose raakt, blijft rood (LES-0013; geborgd in `scripts/ci/controleer-k8s-images.mjs` en
-  `controleer-dependabot-images.mjs`).
-- Een back-up bevat ook het schema: een herstel dat auditregels van na de back-up bewaart, faalt als een latere
-  migratie `audit` veranderde (een check, een kolom). Toets elke migratie op `audit` met een herstel uit een
-  back-up van daarvóór, en laat up ook slagen op een schema dat al nieuw is (LES-0014; nog niet in een test: de
-  hersteloefening maakt haar back-up met het schema van nu).
-- Playwright zet de back/forward-cache (bfcache) van Chromium standaard uit, en de headless shell kent hem niet.
-  Een toets van wat Terug na uitloggen laat zien, start de volledige Chromium zonder
-  `--disable-back-forward-cache`. Een scherm met persoonsgegevens krijgt `no-store`, niet `no-cache` (#212,
-  dreigingsmodel `verslag.md` VS8; geborgd in `tests/veiligheid/terug-na-uitloggen.ts`).
 - Lijn Markdown-tabellen niet uit en draai geen Prettier op `.md` (het staat in `.prettierignore`): een opnieuw
   uitgelijnde tabel laat elke andere PR op hetzelfde bestand botsen (ADR-0019, aanvulling 2026-11-13).
-- Een unieke sleutel houdt de gegevens juist, maar geeft bij twee verzoeken tegelijk een 500 zonder auditregel.
-  Een schrijvende use case op een melding neemt eerst de lock (`vergrendelMelding`) en toetst daarna; test
-  gelijktijdigheid met twee echte transacties en `pg_blocking_pids`, niet met `pg_sleep` (LES-0015, ADR-0033;
-  geborgd in de `*-gelijktijdig`-tests en de geheugenopslag, die schrijven zonder lock weigert).
-- Een wachttijd in een driver past binnen de time-out van de stap, en een gedeelde limiet groeit mee met elk scenario
-  dat naar de browser gaat. Leid de time-out van een stap via de browser af van de langste wachttijd op de
-  inloglimiet, niet van het aantal scenario's van nu (LES-0016; geborgd doordat `tests/stappen/serenity.ts`
-  `LANGSTE_WACHT_OP_INLOGLIMIET_MS` uit de browserdriver optelt bij de time-out).
-- Een teken dat ontbreekt in de uitvoer van `ls`, bewijst niet dat het ding ontbreekt: macOS toont bij extended
-  attributes alleen de `@` en verbergt dan de `+` van een ACL, en een map krijgt daar vanzelf
-  `com.apple.provenance`. Lees een ACL apart (`ls -lde`), en toets een veiligheidscontrole op het platform waar hij
-  draait (LES-0017; geborgd in `scripts/ci/test-back-upmap.sh`).

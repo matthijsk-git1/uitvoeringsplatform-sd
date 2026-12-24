@@ -2,6 +2,7 @@ import type { AuditRegel } from '../../audit/audittrail.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
 import { BsnBestaatAl, type Herkomstsoort, type NieuwePersoon } from '../../personen/application/personenopslag.js';
 import type { BestaandePersoon, Bsn } from '../../personen/domain/koppelen.js';
+import { MeldingBezet } from '../../bezet/melding-bezet.js';
 import {
   type Contactmoment,
   ContactmomentTegelijkGeregistreerd,
@@ -39,6 +40,11 @@ export class GeheugenZaakopslag implements Transacties {
    */
   tegelijkGeregistreerd = new Map<string, { melding: string; door: string; tijdstip: string }>();
   audit: { gemeente: GemeenteId; regel: AuditRegel }[] = [];
+  /**
+   * Een andere transactie houdt een lock te lang vast (ADR-0033, aanvulling 2026-11-14): elke schrijvende stap behalve
+   * de auditregel geeft dan `MeldingBezet`, zoals de adapter bij `55P03`. De auditregel neemt geen lock.
+   */
+  bezet = false;
 
   async binnen<T>(gemeente: GemeenteId, werk: (opslag: Zaakopslag) => Promise<T>): Promise<T> {
     const kopie = {
@@ -53,6 +59,9 @@ export class GeheugenZaakopslag implements Transacties {
       contactmomentmeldingen: new Map(this.contactmomentmeldingen),
       audit: [...this.audit],
     };
+    const wachtOpLock = (): void => {
+      if (this.bezet) throw new MeldingBezet();
+    };
     const opslag: Zaakopslag = {
       personen: {
         metBsn: async (bsn: Bsn) => this.personen.filter((p) => p.bsn === bsn).map(alsBestaand),
@@ -62,10 +71,16 @@ export class GeheugenZaakopslag implements Transacties {
             .map(alsBestaand),
         voegHerkomstToe: async (id, soort) => void this.herkomsten.set(id, soort),
         voegToe: async (persoon) => {
+          wachtOpLock();
           if (persoon.bsn !== null && this.personen.some((p) => p.bsn === persoon.bsn)) throw new BsnBestaatAl();
           this.personen.push(persoon);
         },
         bsnVan: async (persoon) => this.personen.find((p) => p.id === persoon)?.bsn ?? null,
+        voornamenVan: async (persoon) => this.personen.find((p) => p.id === persoon)?.voornamen ?? null,
+        wieIs: async (persoon) => {
+          const p = this.personen.find((x) => x.id === persoon);
+          return p ? { voornamen: p.voornamen, achternaam: p.achternaam, geboortedatum: p.geboortedatum } : null;
+        },
       },
       voegBetrokkenheidToe: async (betrokkenheid) => {
         const dubbeleCliënt =
@@ -75,16 +90,23 @@ export class GeheugenZaakopslag implements Transacties {
         this.betrokkenheden.push(betrokkenheid);
       },
       voegTaakToe: async (taak) => void this.taken.push(taak),
-      voegMeldingToe: async (melding) => void this.meldingen.push({ ...melding, status: 'nieuw' }),
+      voegMeldingToe: async (melding) => {
+        wachtOpLock();
+        this.meldingen.push({ ...melding, status: 'nieuw' });
+      },
       voegInstemmingToe: async (persoon, tijdstip) => void this.instemmingen.push({ persoon, tijdstip }),
       heeftInstemming: async (persoon) => this.instemmingen.some((i) => i.persoon === persoon),
       voegBerichtToe: async (bericht) => void this.berichten.push(bericht),
-      voegContactmomentToe: async (k) => void this.contactmomenten.push(k),
+      voegContactmomentToe: async (k) => {
+        wachtOpLock();
+        this.contactmomenten.push(k);
+      },
       contactmoment: async (id) => {
         const k = this.contactmomenten.find((c) => c.id === id);
         return k && { ...k, melding: this.contactmomentmeldingen.get(id)?.melding ?? null };
       },
       registreerAlsMelding: async (contactmoment, melding, door, tijdstip) => {
+        wachtOpLock();
         const bezet = this.contactmomentmeldingen.has(contactmoment) || this.tegelijkGeregistreerd.has(contactmoment);
         // Zoals de adapter: de unieke sleutel gaat af en wordt deze fout.
         if (bezet) throw new ContactmomentTegelijkGeregistreerd();

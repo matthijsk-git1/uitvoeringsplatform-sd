@@ -1,13 +1,13 @@
 import { z } from 'zod';
-import type { SmtpConfiguratie } from '../wmo-melding/adapters/smtp/smtp-mailer.js';
+import type { SmtpConfiguratie } from '../kennisgeving/adapters/smtp/smtp-mailer.js';
 
 // Instellingen van de kennisgever (ADR-0031), naast de databaseverbindingen met de eigen rol
 // (leesKennisgeverConfiguratie). Geen geheimen: Mailpit vraagt geen wachtwoord.
 
 export interface KennisgeverInstellingen {
   readonly smtp: SmtpConfiguratie;
-  /** Waar de inwoner de berichten leest: PORTAAL_URL met /berichten. */
-  readonly berichtenUrl: string;
+  /** Het portaal (PORTAAL_URL, zonder / aan het eind); de link in de mail gaat naar een bericht daarin. */
+  readonly portaalUrl: string;
   readonly intervalSeconden: number;
 }
 
@@ -33,7 +33,7 @@ export function leesKennisgeverInstellingen(omgeving: Omgeving): KennisgeverInst
   const w = uitkomst.data;
   return {
     smtp: { host: w.SMTP_HOST, poort: w.SMTP_PORT, tls: w.SMTP_TLS === 'ja', afzender: w.MAIL_AFZENDER },
-    berichtenUrl: `${w.PORTAAL_URL.replace(/\/+$/, '')}/berichten`,
+    portaalUrl: w.PORTAAL_URL.replace(/\/+$/, ''),
     intervalSeconden: w.KENNISGEVER_INTERVAL_SECONDEN,
   };
 }

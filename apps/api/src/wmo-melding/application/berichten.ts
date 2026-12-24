@@ -1,12 +1,13 @@
 import type { AuditRegel } from '../../audit/audittrail.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
-import { type Berichtsoort, GEEN_VOORKEUR, type Kennisgevingvoorkeur, toetsVoorkeur } from '../domain/bericht.js';
-import type { Doel } from '../domain/doel.js';
-import { toetsDoel } from '../domain/rol-doel.js';
-import { type ActorVanInwoner, actorVanInwoner } from './actor-van-inwoner.js';
+import { GEEN_VOORKEUR, type Kennisgevingvoorkeur, toetsVoorkeur } from '../../kennisgeving/domain/voorkeur.js';
+import { alsVerslagbericht, type Berichtsoort, nieuwereVersie } from '../domain/bericht.js';
+import type { Doel } from '../../autorisatie/domain/doel.js';
+import { toetsDoel } from '../../autorisatie/domain/rol-doel.js';
+import { type ActorVanInwoner, actorVanInwoner } from '../../personen/application/actor-van-inwoner.js';
 import type { PortaalLezer } from './eigen-zaak-inzien.js';
 import { OngeldigeInvoer } from './melding-herverdelen.js';
-import type { Inwoner } from './melding-indienen.js';
+import type { Inwoner } from '../../personen/application/inwoner.js';
 import { MeldingNietGevonden } from './melding-inzien.js';
 
 // R-021 Berichten en de kennisgeving voor de inwoner (docs/context/wmo-melding/regels.md; ADR-0031). Alleen
@@ -16,6 +17,8 @@ import { MeldingNietGevonden } from './melding-inzien.js';
 // - De voorkeur lezen: `raadplegen` op de kennisgeving; instellen: `kennisgeving instellen`, met de nieuwe
 //   voorkeur als rij. Het adres staat nooit in de audit, een log of een foutmelding. Is de inwoner nog geen
 //   persoon in de gemeente, dan is er niets te lezen of in te stellen: 404.
+// - Een bericht `verslag` openen geeft ook `nieuwereVersie`: of het verslag intussen een latere versie heeft (afgeleid,
+//   ADR-0029; R-014, R-021). Dat leest alleen versienummers, geen inhoud, en hoort bij `raadplegen` op het bericht.
 // - Na een herstel uit een back-up geeft de voorkeur `opnieuwInstellen` tot de inwoner hem opnieuw instelt
 //   (KG9; ADR-0031, aanvulling 2026-11-14).
 
@@ -36,6 +39,8 @@ export interface Berichtenopslag {
   /** De berichten van de persoon, nieuwste eerst. */
   berichtenVan(persoon: string): Promise<Bericht[]>;
   bericht(id: string): Promise<Bericht | undefined>;
+  /** Het nummer van de laatste verstrekte versie van het verslag, of undefined. */
+  laatsteVersie(verslag: string): Promise<number | undefined>;
   /** De laatste voorkeur, of undefined als de persoon er nooit een opgaf. */
   voorkeur(persoon: string): Promise<Kennisgevingvoorkeur | undefined>;
   voegVoorkeurToe(persoon: string, voorkeur: Kennisgevingvoorkeur, tijdstip: string): Promise<void>;
@@ -58,8 +63,11 @@ export interface VoorkeurVoorDeInwoner extends Kennisgevingvoorkeur {
 
 /** Een bericht in de lijst, zonder inhoud. */
 export type BerichtInDeLijst = Omit<Bericht, 'persoon' | 'inhoud'>;
-/** Een bericht zoals de inwoner het opent: zonder het interne persoons-ID. */
-export type BerichtVoorDeInwoner = Omit<Bericht, 'persoon'>;
+/**
+ * Een bericht zoals de inwoner het opent: zonder het interne persoons-ID. Bij een bericht `verslag` ook of er intussen
+ * een nieuwere versie is.
+ */
+export type BerichtVoorDeInwoner = Omit<Bericht, 'persoon'> & { readonly nieuwereVersie?: boolean };
 
 const regel = (wie: ActorVanInwoner, handeling: string, objecttype: string, objectId: string): AuditRegel => ({
   ...wie,
@@ -77,6 +85,8 @@ function uit<T>(uitkomst: Uitkomst<T>): T {
 }
 
 export class Berichten {
+  readonly domein = 'wmo';
+
   constructor(
     private readonly portaal: PortaalLezer,
     private readonly transacties: Berichttransacties,
@@ -88,6 +98,11 @@ export class Berichten {
   async #persoon(inwoner: Inwoner): Promise<string | undefined> {
     if (!inwoner.rollen.includes('inwoner') || !toetsDoel(inwoner.rollen, DOEL).toegestaan) return undefined;
     return this.portaal.persoonMetBsn(inwoner.gemeente, inwoner.bsn);
+  }
+
+  /** Bestaat dit bericht hier? Alleen om te weten welk domein antwoordt; geen raadpleging. */
+  kent(gemeente: GemeenteId, id: string): Promise<boolean> {
+    return this.transacties.binnen(gemeente, async (opslag) => (await opslag.bericht(id)) !== undefined);
   }
 
   async lijst(inwoner: Inwoner): Promise<BerichtInDeLijst[]> {
@@ -113,7 +128,10 @@ export class Berichten {
         }
         await opslag.schrijfAudit(regel(wie, 'raadplegen', 'bericht', id));
         const { id: berichtId, melding, soort, inhoud, toegankelijkOp } = bericht;
-        return { gelukt: { id: berichtId, melding, soort, inhoud, toegankelijkOp } };
+        const verslag = soort === 'verslag' ? alsVerslagbericht(inhoud) : undefined;
+        if (verslag === undefined) return { gelukt: { id: berichtId, melding, soort, inhoud, toegankelijkOp } };
+        const nieuwer = nieuwereVersie(verslag, await opslag.laatsteVersie(verslag.verslag));
+        return { gelukt: { id: berichtId, melding, soort, inhoud, toegankelijkOp, nieuwereVersie: nieuwer } };
       }),
     );
   }

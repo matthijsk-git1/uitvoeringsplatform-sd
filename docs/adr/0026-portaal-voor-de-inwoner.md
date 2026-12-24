@@ -2,7 +2,9 @@
 
 - Status: besloten
 - Datum: 2026-10-21
-- Beslisser: Matthijs (richting gekozen 2026-10-21: optie A; nog niet besloten)
+- Beslisser: Matthijs (richting gekozen 2026-10-21: optie A)
+- Correctie (2026-12-05, drift): hier stond ook "nog niet besloten", naast de status besloten. De status is
+  besloten, zoals in `README.md` van de ADR's; de datum van het akkoord op optie A staat niet in de repository.
 
 ## Context
 
@@ -141,3 +143,24 @@ Voorgesteld: optie A.
 - RFC 6265, HTTP State Management Mechanism, par. 8.5 (cookies gelden niet per poort):
   https://www.rfc-editor.org/rfc/rfc6265#section-8.5
 - RFC 10017, OAuth 2.0 for Browser-Based Applications (zie ADR-0018)
+
+## Aanvulling (2026-12-05): het bericht als doel na het inloggen (portaal)
+
+- Status: besloten (Matthijs, 2026-12-05: akkoord op V1 uit ADR-0031, aanvulling 2026-12-05).
+- [F] De link in de kennisgeving gaat naar het bericht zelf (Awb art. 2:10 lid 2, per 2027-01-01). Wie hem zonder
+  sessie opent, moet na het inloggen bij dat bericht uitkomen, niet op "mijn zaken".
+- **Vorm.** `GET /auth/inloggen/:gemeente` neemt in de BFF van het portaal een optionele `?bericht=<ID>`. De BFF neemt
+  het alleen aan als één waarde die past bij `^[A-Za-z0-9-]{1,100}$` (`berichtUitVerzoek` in
+  `apps/bff/src/auth/doel-na-inloggen.ts`); anders logt de inwoner gewoon in, zonder fout. Het ID gaat mee in de
+  inlogpoging in de opslag van de BFF (`InlogPoging.bericht`), niet in een cookie of in de state naar de realm. Na een
+  geslaagde `/auth/terug` gaat de browser naar `PORTAAL_URL` + `/berichten/` + het gecodeerde ID
+  (`adresNaInloggen`); na een fout of weigering naar `/?inloggen=...` zoals voorheen. De werkplek negeert de parameter.
+- **Geen open redirect** (dreigingsmodel `kennisgeving.md`, KG12): het adres komt altijd uit de vaste origin van de app,
+  een vast pad en een getoetst ID; geen invoer kan naar een andere site leiden. Of het bericht van de inwoner is,
+  beslist de API (404 met een auditregel).
+- **Het portaal**: het startscherm op `/berichten/:id` zet `?bericht=<ID>` in de links om in te loggen
+  (`inloggenBij` in `apps/portaal/src/Startscherm.tsx`).
+- **Toetsen**: `doel-na-inloggen.test.ts` en `auth.controller.test.ts` (een adres, `//`, een backslash, een pad omhoog,
+  een gecodeerde slash, een regeleinde, twee waarden, te lang, de werkplek, een geweigerde inlog, niets in de cookie of
+  de doorverwijzing naar de realm); `inloggen.integratie.test.ts` tegen de echte Keycloak; `Startscherm.test.tsx` in het
+  portaal.

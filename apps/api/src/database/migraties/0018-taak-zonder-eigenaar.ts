@@ -1,4 +1,6 @@
 import { type Kysely, sql } from 'kysely';
+import { gemeenteVanDatabase, log } from '../../log/log.js';
+import { MigratieGeweigerd } from '../migratie-geweigerd.js';
 
 // De taak bewaart geen eigenaar en status meer (ADR-0029, aanvulling 2026-11-12; R-010; issue #166). Sinds
 // ADR-0029 worden ze afgeleid: de eigenaar van een open taak is de consulent aan wie de melding nu is
@@ -9,6 +11,10 @@ import { type Kysely, sql } from 'kysely';
 // `taakVan` in domain/taak.ts dat doet. Lukt dat niet (een open taak bij een melding zonder toewijzing), dan
 // faalt de migratie met de interne ID's van taak en melding en verandert er niets. Een opgeslagen eigenaar die
 // afwijkt van de afgeleide is verwacht, na een tweede herverdeling; die tellen we alleen.
+//
+// Gewijzigd op 2026-12-04 (#196 punt 2, akkoord van Matthijs): alleen de log en de soort van de fout. De regel gaat
+// via log.ts met de gemeente, en de fout is een MigratieGeweigerd, waarvan de CLI de tekst toont. Wat up en down met
+// het schema doen, is niet veranderd; Kysely onthoudt alleen de naam, dus een uitgevoerde 0018 draait niet opnieuw.
 
 /** Hoeveel taken de foutmelding hoogstens noemt. */
 const HOOGSTENS_GENOEMD = 20;
@@ -32,7 +38,7 @@ export async function controleerEigenaren(db: Kysely<any>): Promise<{ afwijkend:
   if (eerste !== undefined) {
     const genoemd = zonder.rows.map((r) => `${r.taak} (melding ${r.melding})`).join(', ');
     const meer = Number(eerste.aantal) > zonder.rows.length ? ', ...' : '';
-    throw new Error(
+    throw new MigratieGeweigerd(
       `migratie 0018: ${eerste.aantal} taken met een opgeslagen eigenaar hebben geen afgeleide eigenaar, ` +
         `want de melding heeft geen toewijzing. Er is niets veranderd. Taken: ${genoemd}${meer}`,
     );
@@ -50,8 +56,9 @@ export async function controleerEigenaren(db: Kysely<any>): Promise<{ afwijkend:
 export async function up(db: Kysely<any>): Promise<void> {
   const { afwijkend } = await controleerEigenaren(db);
   const database = (await sql<{ naam: string }>`select current_database() as naam`.execute(db)).rows[0]?.naam;
-  console.log(
-    `${database}: migratie 0018: ${afwijkend} taken met een opgeslagen eigenaar die afwijkt van de afgeleide ` +
+  log.info(
+    gemeenteVanDatabase(database),
+    `migratie 0018: ${afwijkend} taken met een opgeslagen eigenaar die afwijkt van de afgeleide ` +
       '(verwacht na een tweede herverdeling; de afgeleide geldt)',
   );
 

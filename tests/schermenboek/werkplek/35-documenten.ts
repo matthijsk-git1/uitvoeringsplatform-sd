@@ -3,6 +3,7 @@ import {
   fotoVanDeConsulent,
   medischAdvies,
   offerte,
+  offerteMetBewaring,
   persoonlijkPlan,
 } from '../../../apps/werkplek/src/voorbeelden/documenten.ts';
 import { consulent } from '../../../apps/werkplek/src/voorbeelden/ik.ts';
@@ -39,6 +40,14 @@ export const scherm: Scherm = {
       adres: adres(),
       bff: { [lijst]: drie },
       klaar: (pagina) => pagina.getByRole('table', { name: `Documenten bij melding ${id}` }),
+    },
+    {
+      naam: 'met-bewaring',
+      beschrijving:
+        'Bij een afgehandelde zaak: de documenten volgen de zaak, met de categorie, de grondslag en de vroegste dag van vernietigen (R-034)',
+      adres: adres(),
+      bff: { [lijst]: ok([offerteMetBewaring, { ...medischAdvies, bewaring: offerteMetBewaring.bewaring }]) },
+      klaar: (pagina) => pagina.getByText('8.1.1 Wmo-voorziening verstrekt'),
     },
     {
       naam: 'leeg',
@@ -94,13 +103,45 @@ export const scherm: Scherm = {
       adres: adres(),
       bff: {
         [lijst]: ok([offerte]),
-        [toevoegen]: { status: 422, lichaam: { message: 'Ongeldige invoer: alleen PDF, JPEG of PNG' } },
+        [toevoegen]: {
+          status: 422,
+          lichaam: { message: 'Ongeldige invoer: alleen PDF, JPEG of PNG', reden: 'alleen PDF, JPEG of PNG' },
+        },
       },
       handeling: async (pagina) => {
         await vulIn(pagina);
         await pagina.getByRole('button', { name: 'Document toevoegen' }).click();
       },
       klaar: (pagina) => pagina.getByText('De inhoud van dit bestand is geen PDF, JPEG of PNG.'),
+    },
+    {
+      naam: 'toevoegen-even-bezet',
+      beschrijving: 'Toevoegen terwijl de melding even bezet is (503): niet toegevoegd, met wanneer opnieuw',
+      adres: adres(),
+      bff: { [lijst]: ok([offerte]), [toevoegen]: { status: 503, headers: { 'Retry-After': '2' } } },
+      handeling: async (pagina) => {
+        await vulIn(pagina);
+        await pagina.getByRole('button', { name: 'Document toevoegen' }).click();
+      },
+      klaar: (pagina) => pagina.getByText(/^De melding is even bezet. Het document is niet toegevoegd/),
+    },
+    {
+      naam: 'vrijgeven-even-bezet',
+      beschrijving: 'Vrijgeven terwijl de melding even bezet is (503): niet vrijgegeven, met wanneer opnieuw',
+      adres: adres(),
+      bff: { [lijst]: drie, [vrijgeven]: { status: 503, headers: { 'Retry-After': '2' } } },
+      handeling: async (pagina) => {
+        await knopVrijgeven(pagina).click();
+        await pagina.getByRole('button', { name: 'Ja, vrijgeven' }).click();
+      },
+      klaar: (pagina) => pagina.getByText(/^De melding is even bezet. Het document is niet vrijgegeven/),
+    },
+    {
+      naam: 'fout',
+      beschrijving: 'De documenten konden niet worden opgehaald',
+      adres: adres(),
+      bff: { [lijst]: { status: 500 } },
+      klaar: (pagina) => pagina.getByRole('alert').getByText(/konden niet worden opgehaald/),
     },
     {
       naam: 'niet-gevonden',

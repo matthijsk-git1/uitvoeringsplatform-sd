@@ -109,7 +109,8 @@ browserdriver voor de acceptatietests (ADR-0006); die volgen op deze ADR.
   gaan alleen `accept`, `accept-language` en `content-type`, plus het bearer-token uit de
   sessie; terug naar de browser alleen `content-type` en de status. Een lichaam alleen als
   JSON [P]: de API kent geen andere invoer. Antwoordt de API niet binnen 10 seconden, dan 504;
-  is ze onbereikbaar, dan 502.
+  is ze onbereikbaar, dan 502. Op de twee routes met de grote body 45 seconden (ADR-0030, aanvulling
+  2026-12-04).
 - Auth en proxy delen één set afhankelijkheden, dus één sessieopslag; de test van de proxy
   loopt via de `AppModule` om juist die bedrading te bewaken.
 - Aanvulling (2026-10-19): het adres van de afzender voor de inloglimiet (dreigingsmodel D1).
@@ -125,6 +126,9 @@ browserdriver voor de acceptatietests (ADR-0006); die volgen op deze ADR.
     `x-content-type-options`, `content-security-policy` en `cache-control`. De vier na `content-type` zet de
     API bij een document: altijd als bijlage, niet als ander type geraden, niet in de pagina en niet in een
     cache (ADR-0030, dreigingsmodel documenten DOC5). Nooit `set-cookie` of andere headers van de API. [F]
+    Bijgewerkt 2026-12-03 (#302 punt 2): ook `retry-after`, bij de 503 als de melding of het team even bezet is
+    (ADR-0033, aanvulling 2026-11-14). De BFF probeert het niet zelf opnieuw (`MEE_NAAR_BROWSER` in
+    `api-proxy.controller.ts`). [F]
   - **De build:** bij de uitrol serveert nginx de gebouwde werkplek en het portaal, en zet `/auth` en `/api`
     door naar de BFF van die app (ADR-0021, ADR-0026). De BFF serveert geen bestanden. Dat vervangt "bij de
     uitrol serveert de BFF ook de gebouwde werkplek" onder Eén origin. [F]
@@ -146,6 +150,14 @@ browserdriver voor de acceptatietests (ADR-0006); die volgen op deze ADR.
   (LES-0006). Komt een scherm toch uit die cache, dan herlaadt de app en vraagt de sessie opnieuw op. Getest
   in `tests/veiligheid/terug-na-uitloggen.ts` en `terugcache.test.ts`. Geen nieuw besluit: dezelfde regel als
   hierboven, nu ook voor de HTML. [F]
+- Aanvulling (2026-12-04, besluit B9 van 2026-12-03; #196 punt 3): het foutfilter. Tot nu toe logde NestJS in de
+  BFF een onverwachte fout met de melding en de stack, en zonder gemeente; de melding kan een waarde uit een antwoord
+  van Keycloak of de API bevatten. Nu heeft de BFF hetzelfde filter als de API (`apps/bff/src/log/`, met een eigen
+  kopie van `logregel`: BFF en API delen geen code): een HttpException gaat ongewijzigd door en komt niet in de log;
+  een onverwachte fout krijgt hetzelfde antwoord als van NestJS, en één regel met de gemeente uit de sessie (zonder
+  sessie `-`, nooit uit de URL), de route als patroon en de naam en code van de fout. Het filter staat in
+  `pasInstellingenToe`, dus ook in de tests. Een lintregel `no-console` geldt nu ook in `apps/bff/src`. Getest in
+  `onverwachte-fout.filter.test.ts` en `log.test.ts` van de BFF. De BFF logt nog steeds geen verzoeken. [F]
 
 ## Gevolgen
 
@@ -168,3 +180,24 @@ browserdriver voor de acceptatietests (ADR-0006); die volgen op deze ADR.
   https://datatracker.ietf.org/doc/draft-ietf-oauth-browser-based-apps/
 - npm: `openid-client`, `oidc-client-ts`, `react-oidc-context`, `keycloak-js` (opgevraagd
   2026-10-17)
+
+## Aanvulling (2026-12-05): het bericht als doel na het inloggen (portaal)
+
+- Status: besloten (Matthijs, 2026-12-05: akkoord op V1 uit ADR-0031, aanvulling 2026-12-05).
+- [F] De link in de kennisgeving gaat naar het bericht zelf (Awb art. 2:10 lid 2, per 2027-01-01). Wie hem zonder
+  sessie opent, moet na het inloggen bij dat bericht uitkomen, niet op "mijn zaken".
+- **Vorm.** `GET /auth/inloggen/:gemeente` neemt in de BFF van het portaal een optionele `?bericht=<ID>`. De BFF neemt
+  het alleen aan als één waarde die past bij `^[A-Za-z0-9-]{1,100}$` (`berichtUitVerzoek` in
+  `apps/bff/src/auth/doel-na-inloggen.ts`); anders logt de inwoner gewoon in, zonder fout. Het ID gaat mee in de
+  inlogpoging in de opslag van de BFF (`InlogPoging.bericht`), niet in een cookie of in de state naar de realm. Na een
+  geslaagde `/auth/terug` gaat de browser naar `PORTAAL_URL` + `/berichten/` + het gecodeerde ID
+  (`adresNaInloggen`); na een fout of weigering naar `/?inloggen=...` zoals voorheen. De werkplek negeert de parameter.
+- **Geen open redirect** (dreigingsmodel `kennisgeving.md`, KG12): het adres komt altijd uit de vaste origin van de app,
+  een vast pad en een getoetst ID; geen invoer kan naar een andere site leiden. Of het bericht van de inwoner is,
+  beslist de API (404 met een auditregel).
+- **Het portaal**: het startscherm op `/berichten/:id` zet `?bericht=<ID>` in de links om in te loggen
+  (`inloggenBij` in `apps/portaal/src/Startscherm.tsx`).
+- **Toetsen**: `doel-na-inloggen.test.ts` en `auth.controller.test.ts` (een adres, `//`, een backslash, een pad omhoog,
+  een gecodeerde slash, een regeleinde, twee waarden, te lang, de werkplek, een geweigerde inlog, niets in de cookie of
+  de doorverwijzing naar de realm); `inloggen.integratie.test.ts` tegen de echte Keycloak; `Startscherm.test.tsx` in het
+  portaal.

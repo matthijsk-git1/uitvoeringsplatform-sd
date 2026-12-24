@@ -1,6 +1,5 @@
-/* Het verslag (VerslagScherm.tsx): de knoppen van de vraag of je wilt delen naast elkaar, zoals bij vrijgeven op de
-   documenten (documenten.css). Kandidaat voor een bouwsteen "bevestiging" in packages/design-system/, nu twee
-   schermen hem gebruiken. */
+/* Het verslag (VerslagCorrecties.tsx): de knoppen bij een correctieverzoek naast elkaar, zoals in de bevestiging
+   uit het design system (bevestiging.css). */
 .uitvoeringsplatform-verslag__knoppen {
   display: flex;
   flex-wrap: wrap;
@@ -9,6 +8,23 @@
 
 /* Elk correctieverzoek in het blok "Correcties van de inwoner" (VerslagCorrecties.tsx), met een lijn ertussen. */
 .uitvoeringsplatform-verslag__verzoek {
+  border-block-start: 1px solid var(--uitvoeringsplatform-color-rand);
+  margin-block-start: 1rem;
+  padding-block-start: 0.5rem;
+}
+
+/* Wat er veranderde in een versie (VerslagVerschillen.tsx, #273): een uitklapblok per versie, en per veranderd
+   onderwerp een lijn erboven. */
+.uitvoeringsplatform-verslag__verschillen {
+  margin-block-start: 1rem;
+}
+
+.uitvoeringsplatform-verslag__verschillen > summary {
+  cursor: pointer;
+  font-weight: bold;
+}
+
+.uitvoeringsplatform-verslag__verschil {
   border-block-start: 1px solid var(--uitvoeringsplatform-color-rand);
   margin-block-start: 1rem;
   padding-block-start: 0.5rem;

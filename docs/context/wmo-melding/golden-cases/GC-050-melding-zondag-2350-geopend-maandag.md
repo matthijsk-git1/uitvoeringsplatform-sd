@@ -3,7 +3,7 @@
 - Regel: R-001
 - Bron: B-007 art. 2:20 en 2:25; B-001 art. 2.3.2 lid 1; B-008 paragraaf 3.4, eerste alinea; besluit B4; vraag 10 (GC-011 nog niet nagekeken)
 - Peildatum: 2026-10-21 (woensdag)
-- Gegeven: Sam Jansen (P-1, `BSN-A`) meldt in het portaal van Vlietdorp dat hij door zijn beperking hulp nodig heeft bij het huishouden. De melding (M-1) bereikt het systeem van Vlietdorp op 2026-11-22 (zondag) om 23:50 Nederlandse tijd. Consulent Fatima (C-15) opent M-1 op 2026-11-23 (maandag) om 09:00. Handeling: `melding indienen` en `openen`.
+- Gegeven: Kees de Hoop (P-1, `BSN-A`) meldt in het portaal van Vlietdorp dat hij door zijn beperking hulp nodig heeft bij het huishouden. De melding (M-1) bereikt het systeem van Vlietdorp op 2026-11-22 (zondag) om 23:50 Nederlandse tijd. Consulent Fatima (C-15) opent M-1 op 2026-11-23 (maandag) om 09:00. Handeling: `melding indienen` en `openen`.
 - Verwacht:
   1. De meldingsdatum van M-1 is 2026-11-22 (zondag). [F] B-007 art. 2:20; B-001 art. 2.3.2 lid 1; besluit B4
   2. Nadat Fatima M-1 heeft geopend, is de meldingsdatum nog steeds 2026-11-22 (zondag). [F] B-007 art. 2:20

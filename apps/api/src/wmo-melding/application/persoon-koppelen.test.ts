@@ -4,27 +4,54 @@ import { GesimuleerdeBrp } from '../../personen/adapters/gesimuleerde-brp.js';
 import type { BrpPersoon } from '../../personen/application/brp.js';
 import { parseBsn } from '../../personen/domain/koppelen.js';
 import { GeheugenZaakopslag, volgnummers } from './geheugen-zaakopslag.testhulp.js';
-import { DoelNietToegestaan, type eisDoel } from '../domain/rol-doel.js';
-import { BsnNietBevestigd, PersoonKoppelen, SYSTEEMACTOR, type Ontvangen } from './persoon-koppelen.js';
+import { DoelNietToegestaan, type eisDoel } from '../../autorisatie/domain/rol-doel.js';
+import { PersoonKoppelen, type Ontvangen } from './persoon-koppelen.js';
+import { BsnNietBevestigd, SYSTEEMACTOR } from '../../personen/application/koppel-op-bsn.js';
 import type { NieuwePersoon } from '../../personen/application/personenopslag.js';
+import {
+  KEES_GEGEVENS,
+  MARIEKE_GEGEVENS,
+  NAAMGENOOT_GEGEVENS,
+  PAULA_GEGEVENS,
+  TESTBSN_A,
+  TESTBSN_B,
+  TESTBSN_NAAMGENOOT,
+  TESTBSN_PAULA,
+} from '../../testhulp/bsn.testhulp.js';
 
-// Golden cases GC-019 t/m GC-022: koppelen door de systeemactor (R-006). [Q] V11: `BSN-A` en
-// `BSN-B` zijn synthetische nummers die de elfproef niet halen [A], tot de officiële test-BSN's in het
-// bronregister staan.
+// Golden cases GC-019 t/m GC-022: koppelen door de systeemactor (R-006). De personen komen uit de testset van RvIG
+// (`personen/adapters/testinwoners.ts`): Kees de Hoop met `BSN-A` en Marieke Zaal met `BSN-B`, en voor GC-021 en
+// GC-022 Paula Prins met haar naamgenoot.
 const vlietdorp = parseGemeente('vlietdorp', ['vlietdorp']);
-const BSN = { 'BSN-A': parseBsn('111111111'), 'BSN-B': parseBsn('222222222') } as const;
+const BSN = { 'BSN-A': parseBsn(TESTBSN_A), 'BSN-B': parseBsn(TESTBSN_B) } as const;
+// GC-021 en GC-022: P-1 is Paula Prins (`BSN-A` in die cases), `BSN-B` is het BSN van haar naamgenoot.
+const PAULA = { 'BSN-A': parseBsn(TESTBSN_PAULA), 'BSN-B': parseBsn(TESTBSN_NAAMGENOOT) } as const;
 
-const samJansen = (bsn: (typeof BSN)[keyof typeof BSN] | null, adres: Partial<NieuwePersoon> = {}): NieuwePersoon => ({
+/** Wat van de BRP bij een persoon wordt bewaard: de naam, de geboortedatum en het adres zoals getoond (R-006). */
+const bewaard = (p: BrpPersoon) => ({
+  voornamen: p.voornamen,
+  achternaam: p.achternaam,
+  geboortedatum: p.geboortedatum,
+  straat: p.straat,
+  huisnummer: p.huisnummer,
+  postcode: p.postcode,
+  woonplaats: p.woonplaats,
+});
+
+const keesDeHoop = (bsn: (typeof BSN)[keyof typeof BSN] | null, adres: Partial<NieuwePersoon> = {}): NieuwePersoon => ({
   id: 'P-1',
   bsn,
   bsnHerkomst: bsn === null ? null : 'BRP-0',
-  voornamen: 'Sam',
-  achternaam: 'Jansen',
-  geboortedatum: '1985-02-14',
-  straat: 'Voorbeeldstraat',
-  huisnummer: '7',
-  postcode: '0000 ZZ',
-  woonplaats: 'Vlietdorp',
+  ...bewaard(KEES_GEGEVENS),
+  gegevensHerkomst: 'BRP-0',
+  ...adres,
+});
+
+const paulaPrins = (adres: Partial<NieuwePersoon> = {}): NieuwePersoon => ({
+  id: 'P-1',
+  bsn: PAULA['BSN-A'],
+  bsnHerkomst: 'BRP-0',
+  ...bewaard(PAULA_GEGEVENS),
   gegevensHerkomst: 'BRP-0',
   ...adres,
 });
@@ -48,10 +75,10 @@ beforeEach(() => {
 });
 afterEach(() => vi.restoreAllMocks());
 
-function zonderBsn(opslag: GeheugenZaakopslag, ...namen: (keyof typeof BSN)[]) {
-  for (const naam of namen) {
-    expect(opslag.auditAlsTekst()).not.toContain(BSN[naam]);
-    expect(log.join('\n')).not.toContain(BSN[naam]);
+function zonderBsn(opslag: GeheugenZaakopslag, ...nummers: string[]) {
+  for (const nummer of nummers) {
+    expect(opslag.auditAlsTekst()).not.toContain(nummer);
+    expect(log.join('\n')).not.toContain(nummer);
   }
 }
 
@@ -59,7 +86,7 @@ const handelingen = (opslag: GeheugenZaakopslag) => opslag.audit.map((a) => a.re
 
 describe('koppelen door de systeemactor (golden cases GC-019 t/m GC-022)', () => {
   it('GC-019: bekend BSN: gekoppeld aan de bestaande persoon, zonder nieuwe persoon', async () => {
-    const p1 = samJansen(BSN['BSN-A']);
+    const p1 = keesDeHoop(BSN['BSN-A']);
     const { opslag, koppel } = opzet({}, ['DIGID-1'], [p1]);
 
     expect(await koppel({ soort: 'bsn', bsn: BSN['BSN-A'], herkomst: 'digid' })).toEqual({
@@ -86,20 +113,17 @@ describe('koppelen door de systeemactor (golden cases GC-019 t/m GC-022)', () =>
       },
     ]);
     expect(handelingen(opslag)).not.toContain('persoon aanmaken');
-    zonderBsn(opslag, 'BSN-A');
+    zonderBsn(opslag, BSN['BSN-A']);
   });
 
   it('GC-020: onbekend BSN: een nieuwe persoon met gegevens uit de BRP, drie auditregels', async () => {
-    const noor: BrpPersoon = {
-      voornamen: 'Noor',
-      achternaam: 'Meijer',
-      geboortedatum: '1988-04-12',
-      straat: 'Voorbeeldstraat',
-      huisnummer: '12',
-      postcode: '0000 ZZ',
-      woonplaats: 'Vlietdorp',
-    };
-    const { opslag, koppel } = opzet({ [BSN['BSN-B']]: noor }, ['P-2', 'DIGID-1', 'BRP-1'], [samJansen(BSN['BSN-A'])]);
+    const marieke: BrpPersoon = MARIEKE_GEGEVENS;
+    expect(marieke.geboortedatum).toBe('1962-05-20');
+    const { opslag, koppel } = opzet(
+      { [BSN['BSN-B']]: marieke },
+      ['P-2', 'DIGID-1', 'BRP-1'],
+      [keesDeHoop(BSN['BSN-A'])],
+    );
 
     expect(await koppel({ soort: 'bsn', bsn: BSN['BSN-B'], herkomst: 'digid' })).toEqual({
       persoon: 'P-2',
@@ -111,7 +135,7 @@ describe('koppelen door de systeemactor (golden cases GC-019 t/m GC-022)', () =>
       id: 'P-2',
       bsn: BSN['BSN-B'],
       bsnHerkomst: 'DIGID-1',
-      ...noor,
+      ...bewaard(marieke),
       gegevensHerkomst: 'BRP-1',
     });
     expect(opslag.herkomsten).toEqual(
@@ -129,7 +153,7 @@ describe('koppelen door de systeemactor (golden cases GC-019 t/m GC-022)', () =>
         koppelherkomst: 'DIGID-1',
       },
     ]);
-    expect(opslag.personen[0]).toEqual(samJansen(BSN['BSN-A']));
+    expect(opslag.personen[0]).toEqual(keesDeHoop(BSN['BSN-A']));
     for (const { regel } of opslag.audit) {
       expect(regel).toMatchObject({
         actortype: 'systeem',
@@ -139,34 +163,34 @@ describe('koppelen door de systeemactor (golden cases GC-019 t/m GC-022)', () =>
       });
     }
     expect(handelingen(opslag).sort()).toEqual(['koppelen', 'persoon aanmaken', 'raadplegen'].sort());
-    zonderBsn(opslag, 'BSN-A', 'BSN-B');
+    zonderBsn(opslag, BSN['BSN-A'], BSN['BSN-B']);
   });
 
   it('GC-021: zonder BSN: een nieuwe persoon uit de invoer en een taak voor een mogelijke dubbel', async () => {
-    const p1 = samJansen(BSN['BSN-A'], { straat: null, woonplaats: null });
+    // De invoer: de naam en geboortedatum van Paula Prins, met de postcode en het huisnummer van haar naamgenoot.
+    const p1 = paulaPrins({ straat: null, woonplaats: null });
+    expect(p1.geboortedatum).toBe('1962-05-28');
+    const invoer = {
+      achternaam: PAULA_GEGEVENS.achternaam,
+      voornamen: PAULA_GEGEVENS.voornamen,
+      geboortedatum: PAULA_GEGEVENS.geboortedatum,
+      postcode: NAAMGENOOT_GEGEVENS.postcode,
+      huisnummer: NAAMGENOOT_GEGEVENS.huisnummer,
+    };
     const { opslag, koppel } = opzet({}, ['P-2', 'INVOER-1', 'TAAK-1'], [p1]);
 
-    await koppel({
-      soort: 'zonder bsn',
-      gegevens: {
-        achternaam: 'Jansen',
-        voornamen: 'Sam',
-        geboortedatum: '1985-02-14',
-        postcode: '0000 YY',
-        huisnummer: '19',
-      },
-    });
+    await koppel({ soort: 'zonder bsn', gegevens: invoer });
 
     expect(opslag.personen[1]).toEqual({
       id: 'P-2',
       bsn: null,
       bsnHerkomst: null,
-      voornamen: 'Sam',
-      achternaam: 'Jansen',
-      geboortedatum: '1985-02-14',
+      voornamen: invoer.voornamen,
+      achternaam: invoer.achternaam,
+      geboortedatum: invoer.geboortedatum,
       straat: null,
-      huisnummer: '19',
-      postcode: '0000 YY',
+      huisnummer: invoer.huisnummer,
+      postcode: invoer.postcode,
       woonplaats: null,
       gegevensHerkomst: 'INVOER-1',
     });
@@ -189,27 +213,26 @@ describe('koppelen door de systeemactor (golden cases GC-019 t/m GC-022)', () =>
       });
     }
     expect(handelingen(opslag).sort()).toEqual(['koppelen', 'persoon aanmaken']);
-    zonderBsn(opslag, 'BSN-A');
+    zonderBsn(opslag, PAULA['BSN-A']);
   });
 
   it('GC-022: gelijke naam en geboortedatum met een ander BSN: twee personen, geen taak', async () => {
-    const sam2: BrpPersoon = {
-      voornamen: 'Sam',
-      achternaam: 'Jansen',
-      geboortedatum: '1985-02-14',
-      straat: 'Voorbeeldstraat',
-      huisnummer: '19',
-      postcode: '0000 YY',
-      woonplaats: 'Vlietdorp',
-    };
-    const p1 = samJansen(BSN['BSN-A']);
-    const { opslag, koppel } = opzet({ [BSN['BSN-B']]: sam2 }, ['P-2', 'DIGID-1', 'BRP-1'], [p1]);
+    const naamgenoot: BrpPersoon = NAAMGENOOT_GEGEVENS;
+    const p1 = paulaPrins();
+    expect(p1.geboortedatum).toBe('1962-05-28');
+    // Dezelfde voornaam, geslachtsnaam en geboortedatum, een ander BSN en een ander adres.
+    expect([naamgenoot.voornamen, naamgenoot.achternaam, naamgenoot.geboortedatum]).toEqual([
+      p1.voornamen,
+      p1.achternaam,
+      p1.geboortedatum,
+    ]);
+    const { opslag, koppel } = opzet({ [PAULA['BSN-B']]: naamgenoot }, ['P-2', 'DIGID-1', 'BRP-1'], [p1]);
 
-    await koppel({ soort: 'bsn', bsn: BSN['BSN-B'], herkomst: 'digid' });
+    await koppel({ soort: 'bsn', bsn: PAULA['BSN-B'], herkomst: 'digid' });
 
     expect(opslag.personen).toEqual([
       p1,
-      { id: 'P-2', bsn: BSN['BSN-B'], bsnHerkomst: 'DIGID-1', ...sam2, gegevensHerkomst: 'BRP-1' },
+      { id: 'P-2', bsn: PAULA['BSN-B'], bsnHerkomst: 'DIGID-1', ...bewaard(naamgenoot), gegevensHerkomst: 'BRP-1' },
     ]);
     expect(opslag.betrokkenheden).toEqual([
       {
@@ -230,7 +253,7 @@ describe('koppelen door de systeemactor (golden cases GC-019 t/m GC-022)', () =>
       });
     }
     expect(handelingen(opslag).sort()).toEqual(['koppelen', 'persoon aanmaken', 'raadplegen'].sort());
-    zonderBsn(opslag, 'BSN-A', 'BSN-B');
+    zonderBsn(opslag, PAULA['BSN-A'], PAULA['BSN-B']);
   });
 
   it('een opgegeven BSN dat de BRP niet kent: niet gekoppeld, niets geschreven (RG10)', async () => {
@@ -245,12 +268,7 @@ describe('koppelen door de systeemactor (golden cases GC-019 t/m GC-022)', () =>
   });
 
   it('een opgegeven BSN dat de BRP bevestigt: de BRP is de herkomst van het BSN', async () => {
-    const sam = samJansen(null);
-    const { opslag, koppel } = opzet(
-      { [BSN['BSN-B']]: { ...sam, straat: 'Voorbeeldstraat', woonplaats: 'Vlietdorp' } },
-      ['P-2', 'INVOER-1', 'BRP-1'],
-      [],
-    );
+    const { opslag, koppel } = opzet({ [BSN['BSN-B']]: MARIEKE_GEGEVENS }, ['P-2', 'INVOER-1', 'BRP-1'], []);
 
     await koppel({ soort: 'bsn', bsn: BSN['BSN-B'], herkomst: 'invoer' });
 

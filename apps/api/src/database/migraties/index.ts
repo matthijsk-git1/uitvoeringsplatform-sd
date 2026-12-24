@@ -20,6 +20,42 @@ import * as m0018 from './0018-taak-zonder-eigenaar.js';
 import * as m0019 from './0019-actortype-inlog.js';
 import * as m0020 from './0020-medewerker.js';
 import * as m0021 from './0021-voorkeur-opnieuw-instellen.js';
+import * as m0022 from './0022-bsn-elfproef.js';
+import * as m0023 from './0023-team-id-vorm.js';
+import * as m0024 from './0024-kennisgeving-soort-en-datums.js';
+import * as m0025 from './0025-bericht-bij-het-verslag.js';
+import * as m0026 from './0026-geschiedenis-teams.js';
+import * as m0027 from './0027-rol-teambeheer.js';
+import * as m0028 from './0028-index-audit-object.js';
+import * as m0029 from './0029-aanvraag-en-beschikking.js';
+import * as m0030 from './0030-bericht-bij-de-aanvraag.js';
+import * as m0031 from './0031-bericht-beschikking.js';
+import * as m0032 from './0032-toewijzing-en-uitgaande-wachtrij.js';
+import * as m0033 from './0033-nagebootste-keten.js';
+import * as m0034 from './0034-taak-retourbericht.js';
+import * as m0035 from './0035-reden-bij-taakafhandeling.js';
+import * as m0036 from './0036-teambeheer-ziet-open-taken.js';
+import * as m0037 from './0037-bewaarcategorie.js';
+import * as m0038 from './0038-vernietigen.js';
+import * as m0039 from './0039-vernietiger-verwijdert.js';
+import * as m0040 from './0040-instemming-bij-het-aanvragen.js';
+import * as m0041 from './0041-correctieafhandeling-zonder-null-gat.js';
+import * as m0042 from './0042-taak-niet-verzonden.js';
+import * as m0043 from './0043-namens-in-audit.js';
+import * as m0044 from './0044-domein-bij-team.js';
+import * as m0045 from './0045-jeugdaanvraag.js';
+import * as m0046 from './0046-jeugd-toewijzen.js';
+import * as m0047 from './0047-jeugd-andere-ouder.js';
+import * as m0048 from './0048-jeugd-beoordeling.js';
+import * as m0049 from './0049-jeugdbesluit.js';
+import * as m0050 from './0050-jeugdkennisgeving.js';
+import * as m0051 from './0051-gezag-in-onderzoek.js';
+import * as m0052 from './0052-jeugdtoewijzing-aan-aanbieder.js';
+import * as m0053 from './0053-jeugddossier-sluiten.js';
+import * as m0054 from './0054-aanbieding-op-verslagversie.js';
+import * as m0055 from './0055-ketenverzender-leest-tot-aangenomen.js';
+import * as m0056 from './0056-app-leest-de-stand.js';
+import * as m0057 from './0057-verslagconceptversie.js';
 
 // Statisch geïmporteerd, zodat de migraties ook na tsc werken (geen bestanden lezen van schijf).
 const alle: Record<string, Migration> = {
@@ -44,8 +80,49 @@ const alle: Record<string, Migration> = {
   '0019-actortype-inlog': m0019,
   '0020-medewerker': m0020,
   '0021-voorkeur-opnieuw-instellen': m0021,
+  '0022-bsn-elfproef': m0022,
+  '0023-team-id-vorm': m0023,
+  '0024-kennisgeving-soort-en-datums': m0024,
+  '0025-bericht-bij-het-verslag': m0025,
+  '0026-geschiedenis-teams': m0026,
+  '0027-rol-teambeheer': m0027,
+  '0028-index-audit-object': m0028,
+  '0029-aanvraag-en-beschikking': m0029,
+  '0030-bericht-bij-de-aanvraag': m0030,
+  '0031-bericht-beschikking': m0031,
+  '0032-toewijzing-en-uitgaande-wachtrij': m0032,
+  '0033-nagebootste-keten': m0033,
+  '0034-taak-retourbericht': m0034,
+  '0035-reden-bij-taakafhandeling': m0035,
+  '0036-teambeheer-ziet-open-taken': m0036,
+  '0037-bewaarcategorie': m0037,
+  '0038-vernietigen': m0038,
+  '0039-vernietiger-verwijdert': m0039,
+  '0040-instemming-bij-het-aanvragen': m0040,
+  '0041-correctieafhandeling-zonder-null-gat': m0041,
+  '0042-taak-niet-verzonden': m0042,
+  '0043-namens-in-audit': m0043,
+  '0044-domein-bij-team': m0044,
+  '0045-jeugdaanvraag': m0045,
+  '0046-jeugd-toewijzen': m0046,
+  '0047-jeugd-andere-ouder': m0047,
+  '0048-jeugd-beoordeling': m0048,
+  '0049-jeugdbesluit': m0049,
+  '0050-jeugdkennisgeving': m0050,
+  '0051-gezag-in-onderzoek': m0051,
+  '0052-jeugdtoewijzing-aan-aanbieder': m0052,
+  '0053-jeugddossier-sluiten': m0053,
+  '0054-aanbieding-op-verslagversie': m0054,
+  '0055-ketenverzender-leest-tot-aangenomen': m0055,
+  '0056-app-leest-de-stand': m0056,
+  '0057-verslagconceptversie': m0057,
 };
 
 export const migraties: MigrationProvider = {
   getMigrations: async () => alle,
 };
+
+/** De naam van de laatste migratie die deze code kent: zo hoort het schema van een gemeente minstens te zijn (ADR-0014). */
+export function laatsteMigratie(): string {
+  return Object.keys(alle).sort().at(-1) ?? '';
+}

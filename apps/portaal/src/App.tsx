@@ -1,13 +1,19 @@
 import { Button } from '@nl-design-system-candidate/button-react';
 import '@nl-design-system-candidate/button-css/button.css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
+import { Kop } from '@uitvoeringsplatform/design-system/kop';
+import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { useEffect, useState } from 'react';
 import { haalIk, logUit } from './bff';
+import { AanvraagScherm } from './AanvraagScherm';
 import { BerichtenScherm, BerichtScherm } from './BerichtenScherm';
 import { CorrectieScherm } from './CorrectieScherm';
+import { JeugdaanvraagScherm } from './JeugdaanvraagScherm';
+import { JeugdhulpAanvragenScherm } from './JeugdhulpAanvragenScherm';
 import { MeldenScherm } from './MeldenScherm';
 import { MijnZakenScherm } from './MijnZakenScherm';
 import { paginaUitPad } from './opmaak';
+import { RaadplegingenScherm } from './RaadplegingenScherm';
 import { type Inlogmelding, Startscherm } from './Startscherm';
 import { VerslagScherm } from './VerslagScherm';
 import { ZaakScherm } from './ZaakScherm';
@@ -40,25 +46,35 @@ export function App({ navigeer = (url: string) => window.location.assign(url) }:
   return (
     <>
       {stand.soort === 'ingelogd' && (
-        <header className="uitvoeringsplatform-kopregel uitvoeringsplatform-koptekst">
-          <Paragraph>Mijn Wmo</Paragraph>
+        <Kop titel="Mijn Wmo">
           <Button purpose="secondary" onClick={() => void uitloggen()}>
             Uitloggen
           </Button>
-        </header>
+        </Kop>
       )}
       <main>
         {stand.soort === 'laden' && <Paragraph>Bezig met laden…</Paragraph>}
         {stand.soort === 'fout' && (
-          <Paragraph role="alert">Het portaal is nu niet bereikbaar. Probeer het later opnieuw.</Paragraph>
+          <Mededeling soort="fout" rol="alert">
+            Het portaal is nu niet bereikbaar. Probeer het later opnieuw.
+          </Mededeling>
         )}
-        {stand.soort === 'uitgelogd' && <Startscherm inlogmelding={leesInlogmelding(window.location.search)} />}
+        {stand.soort === 'uitgelogd' && (
+          <Startscherm
+            inlogmelding={leesInlogmelding(window.location.search)}
+            bericht={pagina.soort === 'bericht' ? pagina.id : undefined}
+          />
+        )}
         {stand.soort === 'ingelogd' && pagina.soort === 'mijn zaken' && <MijnZakenScherm />}
         {stand.soort === 'ingelogd' && pagina.soort === 'melden' && <MeldenScherm />}
         {stand.soort === 'ingelogd' && pagina.soort === 'zaak' && <ZaakScherm id={pagina.id} />}
         {stand.soort === 'ingelogd' && pagina.soort === 'verslag' && <VerslagScherm id={pagina.id} />}
+        {stand.soort === 'ingelogd' && pagina.soort === 'aanvragen' && <AanvraagScherm id={pagina.id} />}
         {stand.soort === 'ingelogd' && pagina.soort === 'berichten' && <BerichtenScherm />}
         {stand.soort === 'ingelogd' && pagina.soort === 'bericht' && <BerichtScherm id={pagina.id} />}
+        {stand.soort === 'ingelogd' && pagina.soort === 'raadplegingen' && <RaadplegingenScherm />}
+        {stand.soort === 'ingelogd' && pagina.soort === 'jeugdhulp aanvragen' && <JeugdhulpAanvragenScherm />}
+        {stand.soort === 'ingelogd' && pagina.soort === 'jeugdaanvraag' && <JeugdaanvraagScherm id={pagina.id} />}
         {stand.soort === 'ingelogd' && pagina.soort === 'correctie' && (
           <CorrectieScherm id={pagina.id} correctie={pagina.correctie} />
         )}

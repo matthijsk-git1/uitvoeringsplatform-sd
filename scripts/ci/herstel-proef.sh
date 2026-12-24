@@ -56,28 +56,36 @@ sql_proef() { sql_beheer "gemeente_$proef_gemeente" "$1"; }
 
 proef_willekeurig() { od -An -N8 -tx1 /dev/urandom | tr -d ' \n'; }
 
-# Een wegwerpgemeente herstelproef_<willekeurig>: database gemeente_<naam>, rollen app_<naam> en kennisgever_<naam>
+# Een wegwerpgemeente herstelproef_<willekeurig>: database gemeente_<naam>, rollen app_<naam>, kennisgever_<naam>,
+# teambeheer_<naam> (migratie 0027), ketenverzender_<naam> (migratie 0032) en vernietiger_<naam> (migratie 0038)
 # met een wegwerpwachtwoord. De migraties leiden de rollen af uit current_database(); een andere databasenaam kan
 # dus niet. Zet $proef_gemeente en de omgeving voor node (GEMEENTEN, APP_<NAAM>_PASSWORD en
-# KENNISGEVER_<NAAM>_PASSWORD).
-proef_maak_gemeente() {
-  proef_gemeente="herstelproef_$(proef_willekeurig)"
+# KENNISGEVER_<NAAM>_PASSWORD, TEAMBEHEER_<NAAM>_PASSWORD). Een vaste naam alleen in een eigen wegwerp-postgres.
+proef_maak_gemeente() { # [naam]
+  proef_gemeente="${1:-herstelproef_$(proef_willekeurig)}"
   local wachtwoord groot
   wachtwoord=$(proef_willekeurig)
   groot=$(echo "$proef_gemeente" | tr '[:lower:]' '[:upper:]')
   pg psql -X -q -v ON_ERROR_STOP=1 -d postgres \
     -c "create role app_$proef_gemeente login password '$wachtwoord'" \
     -c "create role kennisgever_$proef_gemeente login password '$wachtwoord'" \
+    -c "create role teambeheer_$proef_gemeente login password '$wachtwoord'" \
+    -c "create role ketenverzender_$proef_gemeente login password '$wachtwoord'" \
+    -c "create role vernietiger_$proef_gemeente login password '$wachtwoord'" \
     -c "create database gemeente_$proef_gemeente" \
     -c "revoke all on database gemeente_$proef_gemeente from public" \
-    -c "grant connect on database gemeente_$proef_gemeente to app_$proef_gemeente, kennisgever_$proef_gemeente" ||
+    -c "grant connect on database gemeente_$proef_gemeente to app_$proef_gemeente, kennisgever_$proef_gemeente, teambeheer_$proef_gemeente, ketenverzender_$proef_gemeente, vernietiger_$proef_gemeente" ||
     proef_fout "wegwerpgemeente maken"
-  export GEMEENTEN="$proef_gemeente" "APP_${groot}_PASSWORD=$wachtwoord" "KENNISGEVER_${groot}_PASSWORD=$wachtwoord"
+  export GEMEENTEN="$proef_gemeente" "APP_${groot}_PASSWORD=$wachtwoord" "KENNISGEVER_${groot}_PASSWORD=$wachtwoord" \
+    "TEAMBEHEER_${groot}_PASSWORD=$wachtwoord"
 }
 proef_ruim_gemeente_op() {
   [ -n "${proef_gemeente:-}" ] || return 0
   pg psql -X -q -d postgres -c "drop database if exists gemeente_$proef_gemeente with (force)" \
-    -c "drop role if exists app_$proef_gemeente" -c "drop role if exists kennisgever_$proef_gemeente" >/dev/null 2>&1 || true
+    -c "drop role if exists app_$proef_gemeente" -c "drop role if exists kennisgever_$proef_gemeente" \
+    -c "drop role if exists teambeheer_$proef_gemeente" \
+    -c "drop role if exists ketenverzender_$proef_gemeente" \
+    -c "drop role if exists vernietiger_$proef_gemeente" >/dev/null 2>&1 || true
   proef_gemeente=""
 }
 
@@ -89,13 +97,14 @@ proef_migraties() { # alle namen, op volgorde
 proef_migreer_tot() { node apps/api/dist/database/migreer-cli.js --tot "$1" >/dev/null || proef_fout "migreren tot $1"; }
 proef_stand() { sql_proef "select max(name) from kysely_migration"; }
 
-# Zoals back-up.sh: eigen formaat, met inserts (node-pg kan geen COPY).
+# Zoals back-up.sh: eigen formaat, met inserts (node-pg kan geen COPY) en hetzelfde aantal rijen per INSERT.
+proef_rijen=$(grep -o -- '--rows-per-insert=[0-9]*' scripts/cluster/back-up.sh)
 proef_back_up() { # bestand
-  pg pg_dump -Fc --inserts --rows-per-insert=1000 -d "gemeente_$proef_gemeente" >"$1" || proef_fout "pg_dump"
+  pg pg_dump -Fc --inserts "$proef_rijen" -d "gemeente_$proef_gemeente" >"$1" || proef_fout "pg_dump"
 }
 # Zoals herstel.sh: de SQL van pg_restore via een pipe naar herstel-cli. Geeft de uitvoer van herstel-cli.
-proef_herstel() { # bestand
-  pg pg_restore -f - <"$1" | node apps/api/dist/database/herstel-cli.js "$proef_gemeente" "$(basename "$1")" 2>&1
+proef_herstel() { # bestand, extra argumenten van herstel-cli
+  pg pg_restore -f - <"$1" | node apps/api/dist/database/herstel-cli.js "$proef_gemeente" "$(basename "$1")" "${@:2}" 2>&1
 }
 # Het schema zoals pg_dump het ziet, zonder de regels \restrict en \unrestrict (die verschillen per run). Per regel
 # met platteGroepering uit herstel.ts: na een herstel schrijft postgres `((a AND b) AND c)` als `(a AND b AND c)`.

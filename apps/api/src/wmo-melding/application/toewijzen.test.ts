@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { parseGemeente } from '../../gemeente/gemeente.js';
-import { kalenderdatum } from '../domain/kalenderdatum.js';
+import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { bepaalOnderzoekstermijn } from '../domain/onderzoekstermijn.js';
 import { type Geheugenmelding, GeheugenVerdeelopslag } from './geheugen-verdeelopslag.testhulp.js';
-import { DoelNietToegestaan, type eisDoel } from '../domain/rol-doel.js';
+import { DoelNietToegestaan, type eisDoel } from '../../autorisatie/domain/rol-doel.js';
 import { MeldingOnbekend, MeldingVerdelen, VERDEELACTOR } from './melding-verdelen.js';
 
 // Golden cases GC-038 t/m GC-043: automatisch toewijzen (R-009; besluiten-briefing-c.md; ADR-0027).

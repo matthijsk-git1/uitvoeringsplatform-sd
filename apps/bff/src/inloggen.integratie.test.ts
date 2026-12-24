@@ -92,9 +92,11 @@ async function inloggenVia(
   redirectUri: string,
   gemeente: string,
   gebruiker: string,
+  /** Bijvoorbeeld `?bericht=...`: het bericht als doel na het inloggen (portaal). */
+  zoek = '',
 ): Promise<{ pot: Pot; naar: string }> {
   const pot = new Pot();
-  const start = await fetch(`${basis}/auth/inloggen/${gemeente}`, { redirect: 'manual' });
+  const start = await fetch(`${basis}/auth/inloggen/${gemeente}${zoek}`, { redirect: 'manual' });
   pot.neem(start);
   const terug = await inloggenBijKeycloak(start.headers.get('location') ?? '', gebruiker);
   expect(`${terug.origin}${terug.pathname}`).toBe(redirectUri);
@@ -106,13 +108,13 @@ async function inloggenVia(
 
 const logIn = async (gemeente: string, gebruiker: string): Promise<Pot> =>
   (await inloggenVia(bff, configuratie.redirectUri, gemeente, gebruiker)).pot;
-const logInPortaal = (gemeente: string, gebruiker: string) =>
-  inloggenVia(portaal, portaalConfiguratie.redirectUri, gemeente, gebruiker);
+const logInPortaal = (gemeente: string, gebruiker: string, zoek = '') =>
+  inloggenVia(portaal, portaalConfiguratie.redirectUri, gemeente, gebruiker, zoek);
 
 beforeAll(async () => {
   await zetWachtwoord('vlietdorp', 'fatima');
   await zetWachtwoord('heuvelstad', 'iris');
-  await zetWachtwoord('vlietdorp', 'sam');
+  await zetWachtwoord('vlietdorp', 'kees');
   app = await NestFactory.create(AppModule.met(configuratie), { logger: false });
   pasInstellingenToe(app, configuratie);
   await app.listen(0, '127.0.0.1');
@@ -230,6 +232,7 @@ describe('/api/* via de BFF naar de echte API (ADR-0018)', () => {
     const pot = await logIn('vlietdorp', 'fatima');
     const regel = `Synthetisch: één café, ’s ochtends geëvalueerd — ${'€'.repeat(40)}\n`;
     const vol = {
+      conceptversie: null,
       onderwerpen: ['a', 'b', 'c', 'd', 'e', 'f', 'g'].map((letter) => ({
         letter,
         inhoud: regel.repeat(200).slice(0, 10_000),
@@ -255,8 +258,8 @@ describe('/api/* via de BFF naar de echte API (ADR-0018)', () => {
 });
 
 describe('inloggen in het portaal via Keycloak, met de client portaal (ADR-0026)', () => {
-  it('sam logt in bij Vlietdorp: een sessie van het portaal, inwoner van Vlietdorp', async () => {
-    const { pot, naar } = await logInPortaal('vlietdorp', 'sam');
+  it('kees logt in bij Vlietdorp: een sessie van het portaal, inwoner van Vlietdorp', async () => {
+    const { pot, naar } = await logInPortaal('vlietdorp', 'kees');
 
     expect(naar).toBe(`${portaalConfiguratie.appUrl}/`);
     expect(pot.heeft('portaal_sessie')).toBe(true);
@@ -265,16 +268,31 @@ describe('inloggen in het portaal via Keycloak, met de client portaal (ADR-0026)
     expect(await ik.json()).toEqual({ gemeente: 'vlietdorp', rollen: expect.arrayContaining(['inwoner']) });
   });
 
-  it('sam haalt de eigen gegevens op via het portaal: het token van de client portaal draagt het BSN', async () => {
-    const { pot } = await logInPortaal('vlietdorp', 'sam');
+  it('kees logt in via de link uit de kennisgeving: na het inloggen bij het bericht (ADR-0031, aanvulling 2026-12-05)', async () => {
+    const { naar, pot } = await logInPortaal('vlietdorp', 'kees', '?bericht=B-uit-de-kennisgeving');
+    expect(naar).toBe(`${portaalConfiguratie.appUrl}/berichten/B-uit-de-kennisgeving`);
+    expect(pot.heeft('portaal_sessie')).toBe(true);
+  });
+
+  it('een adres als bericht: gewoon inloggen, naar het portaal zelf (KG12)', async () => {
+    const { naar } = await logInPortaal(
+      'vlietdorp',
+      'kees',
+      `?bericht=${encodeURIComponent('https://elders.example')}`,
+    );
+    expect(naar).toBe(`${portaalConfiguratie.appUrl}/`);
+  });
+
+  it('kees haalt de eigen gegevens op via het portaal: het token van de client portaal draagt het BSN', async () => {
+    const { pot } = await logInPortaal('vlietdorp', 'kees');
     const antwoord = await fetch(`${portaal}/api/portaal/mijn-gegevens`, { headers: { cookie: pot.kop } });
 
     expect(antwoord.status).toBe(200);
-    expect(await antwoord.json()).toMatchObject({ voornamen: 'Sam', achternaam: 'Jansen', herkomst: 'brp' });
+    expect(await antwoord.json()).toMatchObject({ voornamen: 'Kees', achternaam: 'de Hoop', herkomst: 'brp' });
   });
 
   it('het portaal zet routes van de werkplek niet door', async () => {
-    const { pot } = await logInPortaal('vlietdorp', 'sam');
+    const { pot } = await logInPortaal('vlietdorp', 'kees');
 
     expect((await fetch(`${portaal}/api/werkvoorraad`, { headers: { cookie: pot.kop } })).status).toBe(404);
   });
@@ -286,8 +304,8 @@ describe('inloggen in het portaal via Keycloak, met de client portaal (ADR-0026)
     expect(pot.heeft('portaal_sessie')).toBe(false);
   });
 
-  it('sam (inwoner) in de werkplek: geweigerd, geen sessie', async () => {
-    const { pot, naar } = await inloggenVia(bff, configuratie.redirectUri, 'vlietdorp', 'sam');
+  it('kees (inwoner) in de werkplek: geweigerd, geen sessie', async () => {
+    const { pot, naar } = await inloggenVia(bff, configuratie.redirectUri, 'vlietdorp', 'kees');
 
     expect(naar).toBe(`${configuratie.appUrl}/?inloggen=geweigerd`);
     expect(pot.heeft('werkplek_sessie')).toBe(false);

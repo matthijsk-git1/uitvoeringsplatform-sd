@@ -7,15 +7,16 @@ import { CorrectieInzien, CorrectieVragen } from './correctie-vragen.js';
 import { EigenVerslagInzien } from './eigen-verslag-inzien.js';
 import type { PortaalLezer } from './eigen-zaak-inzien.js';
 import { GeheugenVerslagopslag } from './geheugen-verslagopslag.testhulp.js';
+import { TESTBSN_A, TESTBSN_ANDERE_GEMEENTE, TESTBSN_B } from '../../testhulp/bsn.testhulp.js';
 
 // Randgevallen bij correctie vragen en inzien (R-017; ADR-0029). Gemeente Vlietdorp; ID's synthetisch [A].
-// M-1 is van P-1 (Sam), V-1 versie 1 is verstrekt. M-2 is van P-1 met verslag V-2. P-2 (Noor) is geen
+// M-1 is van P-1 (Kees), V-1 versie 1 is verstrekt. M-2 is van P-1 met verslag V-2. P-2 (Marieke) is geen
 // cliënt bij M-1.
 const vlietdorp = parseGemeente('vlietdorp', ['vlietdorp']);
-const SAM = { id: 'u-sam', gemeente: vlietdorp, rollen: ['inwoner'], bsn: parseBsn('111111111') };
-const NOOR = { id: 'u-noor', gemeente: vlietdorp, rollen: ['inwoner'], bsn: parseBsn('222222222') };
+const KEES = { id: 'u-kees', gemeente: vlietdorp, rollen: ['inwoner'], bsn: parseBsn(TESTBSN_A) };
+const MARIEKE = { id: 'u-marieke', gemeente: vlietdorp, rollen: ['inwoner'], bsn: parseBsn(TESTBSN_B) };
 /** Een inwoner die nog geen persoon is in de gemeente: de audit noemt de inlog (ADR-0025, aanvulling 2026-11-12). */
-const ONBEKEND = { id: 'u-onbekend', gemeente: vlietdorp, rollen: ['inwoner'], bsn: parseBsn('333333333') };
+const ONBEKEND = { id: 'u-onbekend', gemeente: vlietdorp, rollen: ['inwoner'], bsn: parseBsn(TESTBSN_ANDERE_GEMEENTE) };
 
 const onderwerp = (letter: Onderwerp['letter']): Onderwerp => ({
   letter,
@@ -30,7 +31,7 @@ function opzet() {
   opslag.versies.set('V-1', [
     { versie: 1, verstrektOp: '2026-10-26T09:00:00.000Z', verstrektAan: 'P-1', onderwerpen: LETTERS.map(onderwerp) },
   ]);
-  const personen: Record<string, string> = { '111111111': 'P-1', '222222222': 'P-2' };
+  const personen: Record<string, string> = { [TESTBSN_A]: 'P-1', [TESTBSN_B]: 'P-2' };
   const portaal: PortaalLezer = {
     persoonMetBsn: async (_g, bsn) => personen[bsn],
     rollenBij: async (_g, melding, persoon) =>
@@ -67,7 +68,7 @@ describe('correctie vragen: randgevallen (R-017)', () => {
   it('niet de cliënt: 404 met correctie vragen geweigerd op het verslag; geen verzoek en geen taak', async () => {
     const { opslag, vragen } = opzet();
 
-    const weigering = await fout(vragen.vragen(NOOR, 'M-1', { tekst: 'Ik woon samen.' }));
+    const weigering = await fout(vragen.vragen(MARIEKE, 'M-1', { tekst: 'Ik woon samen.' }));
 
     expect(statusVoorWeigering(weigering)).toBe(404);
     expect(opslag.correctieverzoeken).toEqual([]);
@@ -90,8 +91,8 @@ describe('correctie vragen: randgevallen (R-017)', () => {
   it('een lege tekst: 422 met een auditregel; de tekst staat nergens in de audit of de fout', async () => {
     const { opslag, vragen } = opzet();
 
-    const leeg = await fout(vragen.vragen(SAM, 'M-1', { tekst: '   ' }));
-    const teLang = await fout(vragen.vragen(SAM, 'M-1', { tekst: `Geheim ${'x'.repeat(2_000)}` }));
+    const leeg = await fout(vragen.vragen(KEES, 'M-1', { tekst: '   ' }));
+    const teLang = await fout(vragen.vragen(KEES, 'M-1', { tekst: `Geheim ${'x'.repeat(2_000)}` }));
 
     expect(statusVoorWeigering(leeg)).toBe(422);
     expect(statusVoorWeigering(teLang)).toBe(422);
@@ -107,15 +108,15 @@ describe('correctie vragen: randgevallen (R-017)', () => {
   it('zonder verstrekte versie: 404, ook al is er een verslag', async () => {
     const { opslag, vragen } = opzet();
 
-    expect(statusVoorWeigering(await fout(vragen.vragen(SAM, 'M-2', { tekst: 'x' })))).toBe(404);
+    expect(statusVoorWeigering(await fout(vragen.vragen(KEES, 'M-2', { tekst: 'x' })))).toBe(404);
     expect(regels(opslag).map((r) => [r.objecttype, r.objectId])).toEqual([['verslag', 'V-2']]);
   });
 
   it('een tweede verzoek mag: elk met een eigen taak (keuze 1 van het plan D2b)', async () => {
     const { opslag, vragen } = opzet();
 
-    await vragen.vragen(SAM, 'M-1', { tekst: 'Ik woon samen.' });
-    await vragen.vragen(SAM, 'M-1', { tekst: 'Mijn dochter helpt twee keer per week.' });
+    await vragen.vragen(KEES, 'M-1', { tekst: 'Ik woon samen.' });
+    await vragen.vragen(KEES, 'M-1', { tekst: 'Mijn dochter helpt twee keer per week.' });
 
     expect(opslag.correctieverzoeken.map((v) => [v.id, v.versie])).toEqual([
       ['CV-1', 1],
@@ -128,10 +129,10 @@ describe('correctie vragen: randgevallen (R-017)', () => {
 describe('correctie inzien en het verslag in het portaal (R-017)', () => {
   it('een verzoek bij een andere melding bestaat hier niet: 404 met raadplegen geweigerd op de melding', async () => {
     const { opslag, vragen, inzien } = opzet();
-    await vragen.vragen(SAM, 'M-1', { tekst: 'Ik woon samen.' });
+    await vragen.vragen(KEES, 'M-1', { tekst: 'Ik woon samen.' });
     opslag.audit = [];
 
-    expect(statusVoorWeigering(await fout(inzien.inzien(SAM, 'M-2', 'CV-1')))).toBe(404);
+    expect(statusVoorWeigering(await fout(inzien.inzien(KEES, 'M-2', 'CV-1')))).toBe(404);
     expect(regels(opslag).map((r) => [r.handeling, r.objecttype, r.objectId])).toEqual([
       ['raadplegen geweigerd', 'melding', 'M-2'],
     ]);
@@ -139,10 +140,10 @@ describe('correctie inzien en het verslag in het portaal (R-017)', () => {
 
   it('niet de cliënt: 404 met raadplegen geweigerd op het verzoek', async () => {
     const { opslag, vragen, inzien } = opzet();
-    await vragen.vragen(SAM, 'M-1', { tekst: 'Ik woon samen.' });
+    await vragen.vragen(KEES, 'M-1', { tekst: 'Ik woon samen.' });
     opslag.audit = [];
 
-    expect(statusVoorWeigering(await fout(inzien.inzien(NOOR, 'M-1', 'CV-1')))).toBe(404);
+    expect(statusVoorWeigering(await fout(inzien.inzien(MARIEKE, 'M-1', 'CV-1')))).toBe(404);
     expect(regels(opslag).map((r) => [r.actor, r.actortype, r.handeling, r.objecttype, r.objectId])).toEqual([
       ['P-2', 'persoon', 'raadplegen geweigerd', 'correctieverzoek', 'CV-1'],
     ]);
@@ -150,7 +151,7 @@ describe('correctie inzien en het verslag in het portaal (R-017)', () => {
 
   it('een inwoner zonder persoon in de gemeente: 404, de auditregel noemt de inlog met actortype inlog', async () => {
     const { opslag, vragen, inzien } = opzet();
-    await vragen.vragen(SAM, 'M-1', { tekst: 'Ik woon samen.' });
+    await vragen.vragen(KEES, 'M-1', { tekst: 'Ik woon samen.' });
     opslag.audit = [];
 
     expect(statusVoorWeigering(await fout(inzien.inzien(ONBEKEND, 'M-1', 'CV-1')))).toBe(404);
@@ -161,9 +162,9 @@ describe('correctie inzien en het verslag in het portaal (R-017)', () => {
 
   it('het verslag noemt de verzoeken met hun status, zonder tekst', async () => {
     const { vragen, verslag } = opzet();
-    await vragen.vragen(SAM, 'M-1', { tekst: 'Ik woon samen.' });
+    await vragen.vragen(KEES, 'M-1', { tekst: 'Ik woon samen.' });
 
-    const gezien = await verslag.inzien(SAM, 'M-1');
+    const gezien = await verslag.inzien(KEES, 'M-1');
 
     expect(gezien.correctieverzoeken).toEqual([
       { id: 'CV-1', versie: 1, ingediendOp: '2026-10-28T10:00:00.000Z', status: 'open', nieuweVersie: null },

@@ -11,17 +11,23 @@ import { DocumentToevoegen, DocumentVrijgeven } from './documenten-consulent.js'
 import type { PortaalLezer } from './eigen-zaak-inzien.js';
 import { GeheugenDocumentopslag } from './geheugen-documentopslag.testhulp.js';
 import { GeheugenVerdeelopslag } from './geheugen-verdeelopslag.testhulp.js';
-import { GeheugenVerslagopslag } from './geheugen-verslagopslag.testhulp.js';
-import { MeldingBezet } from './melding-bezet.js';
+import { CONCEPT_BIJGEWERKT, GeheugenVerslagopslag } from './geheugen-verslagopslag.testhulp.js';
+import { MeldingBezet } from '../../bezet/melding-bezet.js';
 import { MeldingHerverdelen } from './melding-herverdelen.js';
 import { MeldingOppakken } from './melding-oppakken.js';
 import { MeldingVerdelen } from './melding-verdelen.js';
 import { PersoonlijkPlanIndienen } from './persoonlijk-plan.js';
+import { GesimuleerdeBrp } from '../../personen/adapters/gesimuleerde-brp.js';
+import { ContactmomentRegistreren, ContactmomentVastleggen } from './contactmoment.js';
+import { GeheugenZaakopslag, volgnummers } from './geheugen-zaakopslag.testhulp.js';
+import { MeldingIndienen } from './melding-indienen.js';
+import { PersoonKoppelen } from './persoon-koppelen.js';
 import type { MeldingGegevens } from './poorten.js';
 import { ConceptBijwerken } from './verslag-opstellen.js';
 import { VerslagReageren } from './verslag-reageren.js';
 import { VerslagVerstrekken } from './verslag-verstrekken.js';
 import { WerkOverdragen } from './werk-overdragen.js';
+import { KEES_GEGEVENS, TESTBSN_A } from '../../testhulp/bsn.testhulp.js';
 
 // ADR-0033, aanvulling 2026-11-14: een lock_timeout. Houdt een andere transactie de lock op de melding of het
 // team te lang vast, dan geeft de opslag `MeldingBezet`. De use case schrijft dan in een nieuwe transactie één
@@ -30,7 +36,7 @@ import { WerkOverdragen } from './werk-overdragen.js';
 const vlietdorp = parseGemeente('vlietdorp', ['vlietdorp']);
 const C15 = { id: 'C-15', gemeente: vlietdorp, rollen: ['consulent'] };
 const TL1 = { id: 'TL-1', gemeente: vlietdorp, rollen: ['teamleider'] };
-const SAM = { id: 'u-sam', gemeente: vlietdorp, rollen: ['inwoner'], bsn: parseBsn('111111111') };
+const KEES = { id: 'u-kees', gemeente: vlietdorp, rollen: ['inwoner'], bsn: parseBsn(TESTBSN_A) };
 const NU = '2026-11-14T10:00:00.000Z';
 const pdf = new TextEncoder().encode('%PDF-1.7 synthetisch document');
 
@@ -157,17 +163,17 @@ describe('lock bezet: MeldingBezet met één auditregel `... bezet` (ADR-0033, a
             o,
             () => NU,
             () => 'V-2',
-          ).bijwerken(C15, 'M-1', invoer('nieuw')),
+          ).bijwerken(C15, 'M-1', invoer('nieuw'), null),
         consulent('verslag bijwerken bezet'),
       ],
       [
         'verstrekken',
-        (o) => new VerslagVerstrekken(o, () => NU).verstrekken(C15, 'M-1'),
+        (o) => new VerslagVerstrekken(o, () => NU).verstrekken(C15, 'M-1', CONCEPT_BIJGEWERKT),
         consulent('verstrekken bezet'),
       ],
       [
         'een correctie verwerken',
-        (o) => new CorrectieVerwerken(o, () => NU).verwerken(C15, 'M-1', 'CV-1', invoer('nieuw')),
+        (o) => new CorrectieVerwerken(o, () => NU).verwerken(C15, 'M-1', 'CV-1', invoer('nieuw'), CONCEPT_BIJGEWERKT),
         consulent('corrigeren bezet'),
       ],
       [
@@ -177,7 +183,7 @@ describe('lock bezet: MeldingBezet met één auditregel `... bezet` (ADR-0033, a
       ],
       [
         'reageren (inwoner)',
-        (o) => new VerslagReageren(portaal, o, () => NU).reageren(SAM, 'M-1', { verslag: 'eens' }),
+        (o) => new VerslagReageren(portaal, o, () => NU).reageren(KEES, 'M-1', { verslag: 'eens' }),
         inwoner('reageren bezet', 'reageren op eigen zaak'),
       ],
       [
@@ -188,7 +194,7 @@ describe('lock bezet: MeldingBezet met één auditregel `... bezet` (ADR-0033, a
             o,
             () => NU,
             () => 'CV-2',
-          ).vragen(SAM, 'M-1', { tekst: 'Synthetisch: klopt niet.' }),
+          ).vragen(KEES, 'M-1', { tekst: 'Synthetisch: klopt niet.' }),
         inwoner('correctie vragen bezet', 'eigen zaak volgen'),
       ],
     ];
@@ -257,7 +263,7 @@ describe('lock bezet: MeldingBezet met één auditregel `... bezet` (ADR-0033, a
         () => 'DOC-PP',
       );
 
-      expect(await fout(indienen.indienen(SAM, 'M-1', pdf))).toBeInstanceOf(MeldingBezet);
+      expect(await fout(indienen.indienen(KEES, 'M-1', pdf))).toBeInstanceOf(MeldingBezet);
       expect(regels(opslag.audit)).toEqual([inwoner('toevoegen bezet', 'persoonlijk plan indienen')]);
       expect(opslag.documenten.map((d) => d.id)).toEqual(['DOC-1']);
     });
@@ -278,7 +284,7 @@ describe('lock bezet: MeldingBezet met één auditregel `... bezet` (ADR-0033, a
       const herverdelen = new MeldingHerverdelen(opslag, () => NU);
 
       expect(
-        await fout(herverdelen.herverdeel(TL1, 'M-1', { naar: 'C-20', reden: 'te hoge belasting' })),
+        await fout(herverdelen.herverdeel(TL1, 'M-1', { van: 'C-15', naar: 'C-20', reden: 'te hoge belasting' })),
       ).toBeInstanceOf(MeldingBezet);
       expect(regels(opslag.audit)).toEqual([teamleider('herverdelen bezet', 'melding', 'M-1')]);
       expect(opslag.meldingen[0]?.toegewezenAan).toBe('C-15');
@@ -335,5 +341,140 @@ describe('lock bezet: MeldingBezet met één auditregel `... bezet` (ADR-0033, a
 
     expect(await fout(oppakken.pakOp(C15, 'M-1'))).toBeInstanceOf(MeldingBezet);
     expect(regels(audit)).toEqual([consulent('oppakken bezet')]);
+  });
+
+  describe('koppelen en melden: de zaakopslag (besluit 2 van plan-vervolg-in-sporen.md)', () => {
+    // Er is nog geen melding of contactmoment: de regel noemt het ID dat het niet werd, zoals `... geweigerd`.
+    // Kees is P-1 en is bij Vlietdorp bekend; contactmoment K-0 is aan hem gekoppeld.
+    function zaakBezet() {
+      const opslag = new GeheugenZaakopslag();
+      opslag.personen = [{ id: 'P-1', bsn: KEES.bsn, bsnHerkomst: 'H-0', ...KEES_GEGEVENS, gegevensHerkomst: 'H-0' }];
+      opslag.contactmomenten = [
+        {
+          id: 'K-0',
+          kanaal: 'telefoon',
+          onderwerp: 'algemene voorziening',
+          tijdstip: '2026-11-13T09:00:00.000Z',
+          persoon: 'P-1',
+          vastgelegdDoor: 'C-15',
+        },
+      ];
+      opslag.bezet = true;
+      const volgende = volgnummers('NIEUW-1', 'NIEUW-2', 'NIEUW-3');
+      const koppelen = new PersoonKoppelen(new GesimuleerdeBrp({}), volgende);
+      const verdeeld: string[] = [];
+      return {
+        opslag,
+        verdeeld,
+        vastleggen: new ContactmomentVastleggen(opslag, () => NU, volgende),
+        registreren: new ContactmomentRegistreren(
+          opslag,
+          koppelen,
+          volgende,
+          () => NU,
+          'standaard',
+          async (_g, m) => {
+            verdeeld.push(m);
+          },
+        ),
+        melden: new MeldingIndienen(
+          opslag,
+          koppelen,
+          volgende,
+          () => NU,
+          'standaard',
+          async (_g, m) => {
+            verdeeld.push(m);
+          },
+        ),
+      };
+    }
+    const vooraf = (o: GeheugenZaakopslag) => ({
+      meldingen: [...o.meldingen],
+      contactmomenten: [...o.contactmomenten],
+      registraties: [...o.contactmomentmeldingen],
+      betrokkenheden: [...o.betrokkenheden],
+      berichten: [...o.berichten],
+    });
+
+    it('registreren als melding: MeldingBezet, één auditregel `registreren als melding bezet` op het contactmoment', async () => {
+      const { opslag, registreren, verdeeld } = zaakBezet();
+      const eerst = vooraf(opslag);
+
+      expect(await fout(registreren.registreer(C15, 'K-0'))).toBeInstanceOf(MeldingBezet);
+
+      expect(regels(opslag.audit)).toEqual([
+        {
+          actor: 'C-15',
+          actortype: 'medewerker',
+          handeling: 'registreren als melding bezet',
+          objecttype: 'contactmoment',
+          objectId: 'K-0',
+          doel: 'melding ontvangen',
+        },
+      ]);
+      expect(opslag.audit[0]?.gemeente).toBe(vlietdorp);
+      expect(vooraf(opslag)).toEqual(eerst);
+      expect(verdeeld).toEqual([]);
+    });
+
+    it('een contactmoment met een BSN vastleggen: MeldingBezet, één auditregel `contactmoment vastleggen bezet`', async () => {
+      const { opslag, vastleggen } = zaakBezet();
+      const eerst = vooraf(opslag);
+
+      expect(
+        await fout(
+          vastleggen.vastleggen(C15, { kanaal: 'telefoon', onderwerp: 'algemene voorziening', bsn: KEES.bsn }),
+        ),
+      ).toBeInstanceOf(MeldingBezet);
+
+      expect(regels(opslag.audit)).toEqual([
+        {
+          actor: 'C-15',
+          actortype: 'medewerker',
+          handeling: 'contactmoment vastleggen bezet',
+          objecttype: 'contactmoment',
+          objectId: 'NIEUW-1',
+          doel: 'contact vastleggen',
+        },
+      ]);
+      expect(vooraf(opslag)).toEqual(eerst);
+      expect(opslag.auditAlsTekst()).not.toContain(KEES.bsn);
+    });
+
+    it('een anoniem contactmoment vastleggen: MeldingBezet zonder auditregel, zoals de weigering (GC-033)', async () => {
+      const { opslag, vastleggen } = zaakBezet();
+      const eerst = vooraf(opslag);
+
+      expect(
+        await fout(vastleggen.vastleggen(C15, { kanaal: 'telefoon', onderwerp: 'algemene voorziening' })),
+      ).toBeInstanceOf(MeldingBezet);
+
+      expect(opslag.audit).toEqual([]);
+      expect(vooraf(opslag)).toEqual(eerst);
+    });
+
+    it('melden in het portaal: MeldingBezet, één auditregel `melding indienen bezet` met de inlog als actor', async () => {
+      const { opslag, melden, verdeeld } = zaakBezet();
+      const eerst = vooraf(opslag);
+
+      expect(
+        await fout(melden.indienen(KEES, { melding: { voor: 'zichzelf' }, hulpvraag: 'Synthetisch: hulp' })),
+      ).toBeInstanceOf(MeldingBezet);
+
+      expect(regels(opslag.audit)).toEqual([
+        {
+          actor: 'u-kees',
+          actortype: 'inlog',
+          handeling: 'melding indienen bezet',
+          objecttype: 'melding',
+          objectId: 'NIEUW-1',
+          doel: 'melden',
+        },
+      ]);
+      expect(vooraf(opslag)).toEqual(eerst);
+      expect(verdeeld).toEqual([]);
+      expect(opslag.auditAlsTekst()).not.toContain(KEES.bsn);
+    });
   });
 });

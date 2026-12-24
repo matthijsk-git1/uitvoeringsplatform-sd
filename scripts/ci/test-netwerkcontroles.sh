@@ -4,7 +4,8 @@
 # nep-timeout en een nep-net voor node. Per bron en doel geeft hij open of dicht, na een vertraging;
 # of de exec zelf mislukt. Getest wordt vooral wat moet falen (LES-0007): een verbinding die open is
 # maar dicht moet zijn, en omgekeerd, en een exec die mislukt. En dat de controles tegelijk lopen,
-# hoogstens één exec per bron-pod, met de uitkomsten in de vaste volgorde. Vereist bash en node.
+# hoogstens één exec per bron-pod, met de uitkomsten in de vaste volgorde. Aan het eind de uitkomst van de
+# herstelpod: een doel dat open blijft en een pod zonder uitkomst falen. Vereist bash en node.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 command -v node >/dev/null || { echo "FOUT: node vereist" >&2; exit 1; }
@@ -195,6 +196,48 @@ else
   echo "FOUT: niet tegelijk: ${duur_ms} ms, niet minder dan de helft van ${som_ms} ms (na elkaar)"
   fouten=$((fouten + 1))
 fi
+
+# De herstelpod (herstelpod_uitkomst): de uitkomst van de sonde uit de uitvoer van kubectl run. Vooral wat moet
+# falen (LES-0007): een doel dat open blijft, en geen uitkomst. Zonder uitkomst staat erbij wat kubectl en de pod
+# zeiden. De melding over meer rondes noemt de oorzaak alleen als vermoeden, en alleen als de uitkomst klopt.
+herstel_geval() { # omschrijving, uitvoer van kubectl run, verwachte uitvoer
+  local gekregen
+  gekregen=$(
+    fouten=0
+    herstelpod_uitkomst "herstelpod -> a, b" "open dicht" "$2"
+    echo "fouten: $fouten"
+  ) || gekregen="(afgebroken met exitcode $?)"
+  if [ "$gekregen" = "$3" ]; then
+    echo "ok: $1"
+  else
+    echo "FOUT: $1: andere uitvoer (- verwacht, + gekregen)"
+    diff -u <(echo "$3") <(echo "$gekregen") | sed 's/^/    /' || true
+    fouten=$((fouten + 1))
+  fi
+}
+
+herstel_geval "herstelpod: de verwachte uitkomst in één ronde" \
+  $'sonde open dicht\nrondes 1' \
+  $'ok: herstelpod -> a, b: open dicht\nfouten: 0'
+
+herstel_geval "herstelpod: een waarschuwing van kubectl voor de uitkomst telt niet mee" \
+  $'Warning: would violate PodSecurity\nsonde open dicht\nrondes 1' \
+  $'ok: herstelpod -> a, b: open dicht\nfouten: 0'
+
+herstel_geval "herstelpod: goed na meer rondes; de oorzaak staat er als vermoeden" \
+  $'sonde open dicht\nrondes 3' \
+  $'ok: herstelpod -> a, b: open dicht\n   de sonde had 3 rondes nodig; vermoedelijk was het beleid van de verse pod niet meteen actief (ADR-0021, [A])\nfouten: 0'
+
+herstel_geval "herstelpod: een doel blijft open; de melding noemt geen oorzaak" \
+  $'sonde open open\nrondes 3' \
+  $'FOUT: herstelpod -> a, b: open open, verwacht open dicht\n   de sonde had 3 rondes nodig; de uitkomst bleef anders dan verwacht\nfouten: 1'
+
+herstel_geval "herstelpod: geen uitkomst; wat kubectl zei, staat erbij" \
+  'Error from server (BadRequest): admission webhook denied the request' \
+  $'FOUT: herstelpod -> a, b: geen uitkomst van de sonde, verwacht open dicht\n   de laatste regels van kubectl en de pod:\n     Error from server (BadRequest): admission webhook denied the request\nfouten: 1'
+
+herstel_geval "herstelpod: helemaal geen uitvoer" "" \
+  $'FOUT: herstelpod -> a, b: geen uitkomst van de sonde, verwacht open dicht\n   de laatste regels van kubectl en de pod:\n     (geen uitvoer)\nfouten: 1'
 
 if [ "$fouten" -gt 0 ]; then echo "$fouten geval(len) mislukt."; exit 1; fi
 echo "NetworkPolicy-controles: alle gevallen goed."

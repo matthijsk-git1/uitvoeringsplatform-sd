@@ -1,5 +1,5 @@
 import { meldingsdatumUit } from './meldingsdatum.js';
-import type { Kalenderdatum } from './kalenderdatum.js';
+import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 
 // Het verslag van het onderzoek (docs/context/wmo-melding/regels.md R-012 t/m R-014; besluiten-briefing-d.md;
 // ADR-0028).
@@ -77,7 +77,12 @@ export function standVan(onderwerp: Pick<Onderwerp, 'inhoud' | 'nietVanToepassin
 
 export type Concepttoets =
   | { readonly geldig: true; readonly onderwerpen: readonly Onderwerp[] }
-  | { readonly geldig: false; readonly fout: string };
+  | {
+      readonly geldig: false;
+      readonly fout: string;
+      /** Het onderwerp dat niet klopt; ontbreekt bij een onbekende letter (ADR-0028, aanvulling 2026-12-04). */
+      readonly letter?: Letter;
+    };
 
 const leeg = (tekst: string | undefined): string | null => {
   const t = tekst?.trim() ?? '';
@@ -91,22 +96,24 @@ export function toetsConcept(invoer: readonly OnderwerpInvoer[]): Concepttoets {
   for (const o of invoer) {
     const letter = LETTERS.find((l) => l === o.letter);
     if (letter === undefined) return { geldig: false, fout: `onbekend onderwerp ${o.letter}` };
-    if (gezien.has(letter)) return { geldig: false, fout: `onderwerp ${letter} dubbel` };
+    if (gezien.has(letter)) return { geldig: false, fout: `onderwerp ${letter} dubbel`, letter };
     gezien.add(letter);
     const inhoud = leeg(o.inhoud);
     const herkomst = leeg(o.herkomst);
     let reden: string | null = null;
     if (o.nietVanToepassing !== undefined) {
       reden = leeg(o.nietVanToepassing.reden);
-      if (reden === null) return { geldig: false, fout: `onderwerp ${letter}: reden ontbreekt` };
-      if (inhoud !== null) return { geldig: false, fout: `onderwerp ${letter} heeft inhoud én niet van toepassing` };
+      if (reden === null) return { geldig: false, fout: `onderwerp ${letter}: reden ontbreekt`, letter };
+      if (inhoud !== null) {
+        return { geldig: false, fout: `onderwerp ${letter} heeft inhoud én niet van toepassing`, letter };
+      }
     }
     if (
       (inhoud?.length ?? 0) > MAX_INHOUD ||
       (reden?.length ?? 0) > MAX_REDEN ||
       (herkomst?.length ?? 0) > MAX_HERKOMST
     ) {
-      return { geldig: false, fout: `onderwerp ${letter}: te lang` };
+      return { geldig: false, fout: `onderwerp ${letter}: te lang`, letter };
     }
     onderwerpen.push({ letter, inhoud, nietVanToepassingReden: reden, herkomst });
   }

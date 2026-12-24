@@ -68,5 +68,14 @@ export function personenopslagIn(db: Transaction<Schema> | Kysely<Schema>): Pers
     bsnVan: async (persoon) =>
       ((await db.selectFrom('persoon').select('bsn').where('id', '=', persoon).executeTakeFirst())?.bsn ??
         null) as Bsn | null,
+    voornamenVan: async (persoon) =>
+      (await db.selectFrom('persoon').select('voornamen').where('id', '=', persoon).executeTakeFirst())?.voornamen ??
+      null,
+    wieIs: async (persoon) =>
+      (await db
+        .selectFrom('persoon')
+        .select(['voornamen', 'achternaam', 'geboortedatum'])
+        .where('id', '=', persoon)
+        .executeTakeFirst()) ?? null,
   };
 }

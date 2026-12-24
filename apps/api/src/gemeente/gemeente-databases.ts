@@ -19,6 +19,21 @@ export type MaakDatabase = (verbinding: Verbinding, gemeente: GemeenteId) => Kys
 pg.types.setTypeParser(pg.types.builtins.DATE, (waarde) => waarde);
 
 /**
+ * Hoe lang een verzoek op een verbinding wacht, ook als alle vijf in gebruik zijn (AUD-007). Langer dan `lock_timeout` (5 seconden),
+ * want dan komt een verbinding vanzelf vrij. Samen met de controle van het schema (`Beschikbaarheid`, 2 seconden) korter dan de
+ * 10 seconden die de BFF op de API wacht.
+ */
+const WACHT_OP_VERBINDING_MS = 7000;
+
+/** Er is geen verbinding met de database van de gemeente te krijgen. De API antwoordt dan 503 (ADR-0014, aanvulling 2026-12-23). */
+export class DatabaseOnbereikbaar extends Error {
+  constructor(oorzaak: unknown) {
+    super('Geen verbinding met de database van de gemeente', { cause: oorzaak });
+    this.name = 'DatabaseOnbereikbaar';
+  }
+}
+
+/**
  * Een pool voor één gemeentedatabase. Valt een verbinding weg die in de pool op werk wacht, dan geeft de pool een
  * `error`; zonder luisteraar stopt dat het hele proces (LES-0012). De pool gooit die verbinding weg en de
  * volgende query krijgt een nieuwe; hier alleen een regel in de log, met de gemeente, de database en de naam en code
@@ -45,15 +60,40 @@ export function maakPool(
     user: verbinding.gebruiker,
     password: verbinding.wachtwoord,
     max: 5,
+    connectionTimeoutMillis: WACHT_OP_VERBINDING_MS,
   });
   pool.on('error', (fout) =>
     logboek.fout(gemeente, `verbinding met ${verbinding.database} in de pool verbroken`, fout),
   );
+  // De pool luistert alleen naar een verbinding die vrij is. Valt een verbinding weg terwijl ze in gebruik is (in een
+  // transactie, tussen twee queries), dan krijgt de verbinding zelf de fout; zonder luisteraar stopt het hele proces
+  // (LES-0012). De query die nog liep, faalt toch; de aanroeper handelt dat af.
+  pool.on('connect', (client) =>
+    client.on('error', (fout) =>
+      logboek.fout(gemeente, `verbinding met ${verbinding.database} verbroken terwijl ze in gebruik was`, fout),
+    ),
+  );
   return pool;
 }
 
-export const maakPostgresDatabase: MaakDatabase = (verbinding, gemeente) =>
-  new Kysely<Schema>({ dialect: new PostgresDialect({ pool: maakPool(verbinding, gemeente) }) });
+export const maakPostgresDatabase: MaakDatabase = (verbinding, gemeente) => {
+  const pool = maakPool(verbinding, gemeente);
+  return new Kysely<Schema>({
+    dialect: new PostgresDialect({
+      pool: {
+        connect: async () => {
+          try {
+            return await pool.connect();
+          } catch (fout) {
+            throw new DatabaseOnbereikbaar(fout);
+          }
+        },
+        end: () => pool.end(),
+        options: pool.options,
+      },
+    }),
+  });
+};
 
 /**
  * De enige weg naar een gemeentedatabase (ADR-0003, ADR-0012). Elke gemeente heeft een eigen
@@ -87,6 +127,11 @@ export class GemeenteDatabases {
       throw new Error(`Geen database voor gemeente ${gemeente}`);
     }
     return database;
+  }
+
+  /** De namen van de gemeenten, op volgorde van de configuratie. Geen verbindingen. */
+  get gemeenten(): readonly GemeenteId[] {
+    return [...this.#databases.keys()];
   }
 
   /** Wordt door NestJS aangeroepen bij het afsluiten; sluit alle pools. */

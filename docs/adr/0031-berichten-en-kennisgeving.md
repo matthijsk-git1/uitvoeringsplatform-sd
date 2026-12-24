@@ -254,3 +254,381 @@ is, en waar het afwijkt.
 - Negatief: een inwoner die wel mail wilde, mist die tot hij de voorkeur opnieuw instelt. [P]
 - Raakt R-021 (een nieuwe soort bericht, een nieuwe reden) en KG9. Een migratie, geen nieuwe dependency.
 - Omkeerbaarheid: hoog. De tabel en de reden weghalen; de berichten blijven staan (alleen toevoegen). [F]
+
+## Aanvulling (2026-12-05): de kennisgeving vanaf 2027-01-01 (Awb art. 2:10 lid 2)
+
+- Status: optie a besloten (Matthijs, 2026-12-05, besluit 15 in `docs/ontwerp/plan-vervolg-in-sporen.md`) en gebouwd.
+  Het landen op het bericht na het inloggen: V1 besloten (Matthijs, 2026-12-05) en gebouwd (zie onder; ADR-0018 en
+  ADR-0026, aanvulling 2026-12-05). Optie b: besloten (Matthijs, 2026-12-05: erbij bouwen, zonder op de juridische
+  toets te wachten; de link blijft) en gebouwd, met migratie 0024 (spoor 8, stap A). De teksten stelt Matthijs vast in
+  de pull request. De vragen 2, 3 en 4 voor de juridische toets blijven open; wie toetst, is open.
+
+### Aanleiding
+
+- [F] Per 2027-01-01 treedt art. 2:10 lid 2 Awb (B-007) in werking: "De kennisgeving ontsluit het bericht of bevat
+  informatie over de aard en de rechtsgevolgen van het bericht en vermeldt, voor zover van toepassing, de termijn
+  voor het verrichten van een handeling door de geadresseerde." Gelezen op 2026-12-05 in de wet zelf (Stb. 2023, 183,
+  art. I onderdeel D, https://zoek.officielebekendmakingen.nl/stb-2023-183.xml) en in het inwerkingtredingsbesluit
+  (Stb. 2024, 321, punt 4: art. 2:10 lid 2 per 2027-01-01, https://zoek.officielebekendmakingen.nl/stb-2024-321.xml).
+  Zie ook `docs/context/wmo-melding/wetswijzigingen-2027-01-01.md`, onderdeel 1.
+- [F] Tot nu toe noemde de mail alleen dat er een bericht klaarstaat, met een link naar de lijst met berichten
+  (`PORTAAL_URL` met `/berichten`).
+- [F] Het ID van een ontvangstbevestiging was `B-<ID van de melding>` (`melding-indienen.ts`). Een link naar het
+  bericht zou dus het ID van de melding in de mailbox zetten.
+
+### Besluit en vorm (optie a)
+
+- **De link gaat naar het bericht zelf**: `PORTAAL_URL` + `/berichten/<ID>`, met het ID gecodeerd
+  (`linkNaarBericht` in `domain/kennisgeving.ts`). Verder blijft de mail gelijk: de gemeente, dat er een bericht
+  klaarstaat, en de link. Geen inhoud, geen naam, geen datum. [P]
+- **Een eigen ID voor elk nieuw bericht**: `B-<willekeurig ID>`, niet meer afgeleid van de melding. Zo staat er
+  niets over de zaak in de link (KG11). Berichten die al bestonden, houden hun ID; een bericht van een herstel had al
+  een eigen ID (`B-HERSTEL-<uuid>`). [P]
+- **Geen nieuwe rechten en geen migratie**: de rol `kennisgever_<gemeente>` leest van een bericht al ID, persoon en
+  tijdstip (kolomrechten, migratie 0017). Meer heeft de link niet nodig; de inhoud en de soort blijven buiten
+  zijn bereik. [F]
+- **Eén vorm van de mail, ook vóór 2027-01-01**: de link naar het bericht kan onder lid 1 ook, en zo is er geen
+  wissel op de datum en geen peildatum in `kennisgevingsmail`. Een kennisgeving op of na 2027-01-01 bij een bericht
+  van eind 2026 krijgt dezelfde mail. [P] Komt optie b, dan krijgt de mail wel een peildatum (zie onder).
+- **Instellingen**: de kennisgever leest `PORTAAL_URL` zoals voorheen; `leesKennisgeverInstellingen` geeft nu
+  `portaalUrl` (zonder `/` aan het eind) in plaats van `berichtenUrl`. Geen nieuwe variabele.
+
+### Na het inloggen bij het bericht uitkomen (V1 besloten en gebouwd)
+
+[F] Wie de link opent zonder sessie, ziet het startscherm, kiest de gemeente en logt in. De BFF stuurt na
+`/auth/terug` altijd naar `PORTAAL_URL` + `/` (`auth.controller.ts`); de inwoner komt dan op "mijn zaken", niet op het
+bericht. Met een sessie opent de link het bericht meteen. Een doel na het inloggen raakt ADR-0018 en ADR-0026, en een
+open redirect is dan een dreiging. Daarom eerst dit voorstel. [F] Matthijs gaf op 2026-12-05 akkoord op V1; gebouwd
+zoals hieronder, met de vorm in ADR-0018 en ADR-0026 (aanvulling 2026-12-05).
+
+- **V1 (voorstel): het doel in de BFF, als ID en niet als adres.** Het portaal geeft op `/berichten/:id` het ID mee bij
+  het inloggen: `GET /auth/inloggen/:gemeente?bericht=<ID>`. De BFF van het portaal (alleen met `BFF_APP=portaal`)
+  neemt het alleen aan als het past bij `^[A-Za-z0-9-]{1,100}$`, anders laat hij het weg en logt hij gewoon in. Het
+  ID gaat mee in de inlogpoging in de opslag van de BFF (`InlogPoging`, naast de PKCE-verifier), niet in een cookie of in de state
+  naar Keycloak. Na een geslaagde `/auth/terug` stuurt de BFF naar `PORTAAL_URL` + `/berichten/` + het gecodeerde ID;
+  na een fout of een weigering naar `/?inloggen=...` zoals nu. Het adres bouwt de BFF dus altijd zelf uit de vaste
+  basis, een vast pad en een getoetst ID: er is geen invoer die naar een andere site kan leiden. Of het bericht van
+  de inwoner is, beslist de API (404, met een auditregel). De werkplek negeert de parameter.
+  - Toetsen (eerst rood): unittests op de BFF met een geldig ID, `https://elders.example`, `//elders.example`,
+    `/\elders`, `../x`, een te lang ID, een ID met `%2F`, en de werkplek; een integratietest in
+    `inloggen.integratie.test.ts` die na het inloggen op `/berichten/<ID>` uitkomt; een portaaltest voor de link op
+    het startscherm. Dreigingsmodel: KG12 in `kennisgeving.md`.
+  - Raakt `apps/bff/src/auth/`, `apps/bff/src/sessie/sessie-opslag.ts`, `apps/portaal/src/Startscherm.tsx` en `App.tsx` (voor het ID uit het pad). Aanvulling
+    op ADR-0018 en ADR-0026.
+- **V2: het doel in de browser.** Het portaal bewaart het pad in `sessionStorage` vóór het inloggen en gaat er na het
+  inloggen heen, alleen als `paginaUitPad` er een bericht in leest. Geen wijziging in de BFF, maar wel opslag in de
+  browser, een stap die alleen in een echte browser te toetsen is, en een pad dat blijft staan als het inloggen
+  mislukt. [P] Niet gekozen: V1 houdt het doel op de server en is met een unittest te toetsen.
+- Zonder V1 of V2 ontsluit de link het bericht alleen voor wie al is ingelogd. [A] Dat is voor de toets van lid 2
+  zwakker; daarom moest een van beide vóór 2027-01-01 op `main` staan. Gekozen: V1.
+
+### Optie b (besloten en gebouwd)
+
+De mail noemt per soort bericht wat het is, wat het betekent en, als er een termijn is, de datum. De link naar het
+bericht blijft. [F] Matthijs besloot op 2026-12-05 dit erbij te bouwen, zonder op de juridische toets te wachten: met
+de link én de tekst voldoet de mail in beide lezingen van "ontsluiten". Gebouwd zoals hieronder voorgesteld; wat bij
+de bouw bijkwam, staat onder "Bij de bouw".
+
+| Soort | Wat het is | Wat het betekent | Termijn |
+| --- | --- | --- | --- |
+| `ontvangstbevestiging` | "Bevestiging dat wij uw melding voor ondersteuning hebben ontvangen" | "De gemeente onderzoekt uw situatie. Dat onderzoek is uiterlijk op [datum] klaar (Wmo 2015, art. 2.3.2 lid 1)." | "U kunt een persoonlijk plan indienen, in elk geval tot en met [datum] (Wmo 2015, art. 2.3.2 lid 2)." |
+| `voorkeur opnieuw instellen` | "Uw keuze voor e-mail moet opnieuw worden ingesteld" | "Tot u dat doet, krijgt u geen e-mail als er een nieuw bericht klaarstaat." | Geen |
+
+- De zinnen bij de ontvangstbevestiging volgen R-008 en de uitleg die het portaal al toont (R-VB1, R-VB3: "in elk
+  geval tot en met"). Matthijs stelt de tekst vast; een nieuwe soort bericht krijgt pas een kennisgeving als die een
+  rij in deze tabel heeft (een unittest over `BERICHTSOORTEN`).
+- **Domein**: `kennisgevingsmail(gemeente, link, bericht, peildatum)` met `bericht = { soort, onderzoekTot, planTot }`;
+  vóór 2027-01-01 de mail van nu, vanaf die datum de tekst uit de tabel. De datums komen uit de momentopname van het
+  bericht (art. 2:25), niet opnieuw berekend.
+- **Rechten**: de rol `kennisgever_<gemeente>` moet dan de soort en de twee datums lezen, niet de rest van de inhoud.
+  Voorstel: een migratie met twee kolommen `onderzoek_tot` en `plan_tot` op `bericht`, gevuld bij het ontstaan en voor
+  bestaande berichten uit `inhoud`, en `GRANT SELECT (id, persoon, toegankelijk_op, soort, onderzoek_tot, plan_tot)`.
+  [F] Opgelost: migratie `0024` (wat het eerst op `main` komt, krijgt het eerstvolgende nummer; spoor 9 krijgt `0025`
+  en `0026`, spoor 10 `0027`, zie het plan).
+- **Dreigingsmodel**: KG1 en KG6 veranderen. In de mailbox staat dan dat de inwoner een melding voor ondersteuning
+  deed, met twee datums. Dat zegt iets over iemands hulpvraag aan de gemeente, ook voor wie de mail onderschept of
+  bij een tikfout in het adres. Daarom wordt KG6 (het adres laten bevestigen) dan dringender. [P]
+- Werk: één PR met de migratie, de opslag van de kennisgever, het domein met de tabel, de tests (unit, integratie
+  tegen Mailpit), R-021, de concept-case en het dreigingsmodel. [A] Twee dagen.
+
+#### Bij de bouw (2026-12-05)
+
+- **Vorm van de mail vanaf 2027-01-01** [P]: na "Er staat een bericht voor u klaar in Mijn Wmo van gemeente X." drie
+  regels `Wat het is:`, `Wat het betekent:` en `Termijn:` (alleen als er een termijn is), dan de link. Het onderwerp
+  blijft gelijk ("Er staat een bericht voor u klaar bij gemeente X"): daar staat niets over het bericht in, ook niet
+  in een voorbeeld van de mailbox. De zinnen uit de tabel krijgen een punt aan het eind.
+- **Peildatum** [P]: de dag van de kennisgeving in Nederlandse tijd (zoals de meldingsdatum, R-001), niet de dag van
+  het bericht. Een kennisgeving op of na 2027-01-01 bij een bericht uit 2026 krijgt dus de tekst ([A] bij vraag 4;
+  concept V-KG2).
+- **Domein**: `KENNISGEVINGSTEKST` in `domain/kennisgeving.ts` is per soort een functie; het type eist een rij voor elke
+  soort uit `BERICHTSOORTEN`, en `kennisgeving.test.ts` toetst dat. `BerichtVoorDeMail` is de soort met, alleen bij
+  een ontvangstbevestiging, de twee datums.
+- **Migratie 0024** [F]: de kolommen `onderzoek_tot` en `plan_tot` (`date`), gevuld uit `inhoud` (`onderzoek.einddatum`
+  en `persoonlijkPlan.totEnMet`); een check `bericht_datums_bij_soort`: een ontvangstbevestiging heeft beide datums,
+  een andere soort geen. Heeft een bestaande ontvangstbevestiging geen datums in de inhoud, dan weigert de migratie,
+  zonder ID's, zoals 0022 en 0023. Herhaalbaar (`if not exists`, de check eerst weg), zodat ze ook slaagt op een
+  database die net uit een back-up is teruggezet, van vóór of na 0024 (LES-0014). Het bericht `voorkeur opnieuw
+  instellen` dat het herstel daarna maakt (KG9), heeft geen datums en past in de check; het herstel hoefde niet te
+  veranderen. `test-herstel-schema.sh` neemt de back-up op de één-na-laatste migratie en laat de kennisgever na het
+  herstel een ronde draaien: zo toetst het 0024 en de nieuwe kolomrechten bij een herstel.
+- **Opslag**: een nieuwe ontvangstbevestiging krijgt de datums bij het ontstaan, uit de momentopname
+  (`zaak-opslag.ts`); `NieuwBericht` is daarvoor alleen nog een ontvangstbevestiging met haar inhoud. De kennisgever
+  leest soort en datums (`kennisgeving-opslag.ts`) en weigert een rij waarin ze niet kloppen.
+- **Bevinding bij `voorkeur opnieuw instellen`** [A]: een mail bij dit bericht gaat alleen als de inwoner de voorkeur
+  al opnieuw instelde voordat de kennisgever het bericht zag (anders `niet verstuurd`, reden `opnieuw instellen`). De
+  tekst "moet opnieuw worden ingesteld" komt dan aan bij iemand die dat net deed. Voorgelegd in de pull request, bij
+  de teksten; niets anders gebouwd.
+
+#### Toetsen van optie b
+
+- Unit: de mail vóór en vanaf 2027-01-01, per soort, zonder naam, kenmerk of hulpvraag, en een rij per soort
+  (`kennisgeving.test.ts`); de kennisgever met de datums uit de momentopname (V-KG1) en de peildatum rond middernacht
+  (V-KG2) (`kennisgever.test.ts`).
+- Integratie: de mail in Mailpit bij een kennisgeving in 2027, gelezen als `kennisgever_<gemeente>`, met de datums van
+  het bericht; de rol leest soort en datums, niet de inhoud of de melding (`kennisgeving.integratie.test.ts`); de
+  migratie vult, weigert en is herhaalbaar (`migratie-0024.integratie.test.ts`).
+
+### Vragen voor de juridische toets
+
+1. Ontsluit een link naar het bericht in het portaal, dat de inwoner pas na inloggen met DigiD leest, het bericht in
+   de zin van lid 2?
+2. Geldt "vermeldt, voor zover van toepassing, de termijn" ook bij ontsluiten, of alleen bij de tweede mogelijkheid
+   (aard en rechtsgevolgen)? De zin laat beide lezingen toe. In de eerste lezing moet de mail bij een
+   ontvangstbevestiging ook bij optie a de datum van de plangelegenheid noemen.
+3. Is het einde van de plangelegenheid (art. 2.3.2 lid 2 Wmo, R-008) een "termijn voor het verrichten van een
+   handeling door de geadresseerde", als het product een later plan nooit weigert (R-VB3)?
+4. Welk recht geldt voor een kennisgeving die op of na 2027-01-01 gaat over een bericht dat in 2026 toegankelijk werd?
+   [A] Het recht op het moment van de kennisgeving; met optie a maakt het voor de mail niet uit. Met optie b wel: het product kiest de vorm op de dag van de kennisgeving (concept V-KG2).
+
+### Toetsen
+
+- Unit: `linkNaarBericht` (een `/` aan het eind, een ID met vreemde tekens) en de mail met de link
+  (`kennisgeving.test.ts`); de kennisgever zet de link naar het eigen bericht in de mail (`kennisgever.test.ts`); het
+  ID van een nieuwe ontvangstbevestiging bevat het ID van de melding niet (`berichten.test.ts`); de instellingen
+  (`instellingen.test.ts`).
+- Integratie: de mail in Mailpit bevat de link naar het eigen bericht en niet het ID van de melding
+  (`kennisgeving.integratie.test.ts`); het bericht is op te halen met het eigen ID (`berichten.integratie.test.ts`).
+- Het landen op het bericht (V1): zie ADR-0018, aanvulling 2026-12-05.
+- Concept-case V-KG1 (een kennisgeving in 2027) in `docs/context/wmo-melding/wacht-op-plan/`; de golden case schrijft
+  Matthijs.
+
+### Gevolgen
+
+- Positief: de inwoner komt met één klik bij het bericht; in de mail staat nog steeds niets over de zaak. [P]
+- Negatief: het ID van een bericht staat in de mailbox (KG11), en de BFF van het portaal neemt bij het inloggen een
+  parameter aan (KG12). [F]
+- Raakt R-021, ADR-0018 en ADR-0026 (aanvulling 2026-12-05) en het dreigingsmodel `kennisgeving.md` (KG1, KG11, KG12).
+  Optie a: geen migratie. Optie b: migratie 0024, en KG1, KG2 en KG6 veranderen. Geen nieuwe dependency.
+- Negatief, optie b: vanaf 2027-01-01 staat in de mailbox dat de inwoner een melding voor ondersteuning deed, met twee
+  datums; ook bij een tikfout in het adres (KG6, niet gebouwd). [F]
+- Omkeerbaarheid: hoog. Terug naar de link naar de lijst is één regel; de nieuwe ID's werken met beide links. Optie b
+  terug: de mail zonder de drie regels is de vorm van vóór 2027; de kolommen kunnen blijven of weg (down van 0024),
+  de datums staan ook in `inhoud`. [F]
+
+## Aanvulling (2026-12-05): een probe voor de kennisgever
+
+- Status: besloten (Matthijs, 2026-12-05: spoor 2, stap 2 van `docs/ontwerp/plan-vervolg-in-sporen.md`).
+- Aanleiding [F]: de Deployment `kennisgever` had geen probe. Een lus die blijft hangen, bijvoorbeeld op een
+  verbinding die niet antwoordt, bleef onopgemerkt: er gaat dan geen kennisgeving meer uit, en de termijn van 48 uur
+  loopt.
+- Waarom geen HTTP-probe [F]: de kennisgever heeft geen poort en geen Service, en het netwerkbeleid laat niemand bij
+  hem (`infra/k8s/base/basis/netwerkbeleid.yaml`). Een poort alleen voor een probe zou dat openbreken.
+- Besluit [F]: een hartslag in een bestand. Met `KENNISGEVER_HARTSLAG` schrijft de kennisgever na de start, na elk
+  bericht en na elke ronde per gemeente het tijdstip in dat bestand, ook als het mislukte
+  (`apps/api/src/kennisgever/hartslag.ts`; `naElkBericht` in `Kennisgever.ronde`). Na elk bericht, omdat een ronde
+  tot 100 berichten neemt en een mailserver die niet antwoordt per bericht een time-out kan kosten: dan zou een
+  werkende kennisgever anders als hangend tellen (bevinding van de review op #361).
+  Een exec-probe (`dist/kennisgever/probe.js`, met de node van het image) slaagt als de hartslag niet ouder is dan
+  drie keer het interval plus twee minuten. Het bestand bevat alleen een getal; de probe leest geen database en geen
+  netwerk. Zonder `KENNISGEVER_HARTSLAG` (`pnpm lokaal`) geen bestand.
+- In het cluster: een `emptyDir` in het geheugen op `/var/run/kennisgever` (het root-filesystem is alleen-lezen) en een
+  livenessProbe elke 30 seconden, na drie keer mislukken een herstart. Geen readinessProbe: zonder Service betekent
+  die niets. [F]
+- Bewust zo [P]: een database of mailserver die weg is, laat de kennisgever niet herstarten, want ook een mislukte
+  ronde geeft een hartslag; een herstart helpt daar niet en de volgende ronde probeert het opnieuw. Dat staat al in
+  de log ("ronde mislukt") en in de waarschuwing na 48 uur.
+- [A] De ruimte van drie keer het interval plus twee minuten is een schatting, zonder meting.
+- Borging [F]: `hartslag.test.ts` (grens, geen getal, geen bestand); `kennisgever.test.ts` (een hartslag na elk
+  bericht); de omgevingstest start de gebouwde kennisgever
+  met een hartslag en laat de probe slagen, en daarna falen met een hartslag van tien minuten oud.
+- Omkeerbaarheid: hoog. De probe en de variabele weghalen. [F]
+
+## Aanvulling (2026-12-06, voorgesteld): een bericht bij elke verstrekte versie van het verslag
+
+- Status: besloten (Matthijs, 2026-12-06: akkoord op het voorstel en op de voorgestelde tekst; de vragen 1 tot en met
+  6 volgens de [P] van `docs/ontwerp/voorstel-bericht-bij-het-verslag.md`). Gebouwd in stap 1: migratie 0025, de
+  rij `verslag` in `KENNISGEVINGSTEKST`, het bericht in `verslag-verstrekken.ts` en `correctie-afhandelen.ts`, en het
+  bericht in het portaal.
+
+### Aanleiding
+
+- [F] Bij het verstrekken van een verslag (R-014) en bij een nieuwe versie na een correctie (R-017) ontstaat geen
+  bericht, dus gaat er geen kennisgeving uit. `BERICHTSOORTEN` kent alleen `ontvangstbevestiging` en `voorkeur opnieuw
+  instellen`. Open vraag in R-014 (stand 2026-12-05).
+- [F] R-014 behandelt verstrekken al als elektronisch verzenden: instemming op grond van art. 2:8, verzonden zodra
+  toegankelijk (art. 2:19 onder b). Art. 2:10 lid 1 (gelezen op 2026-12-06, versie `2026-11-10_0`): plaatst het
+  bestuursorgaan een bericht in een systeem waarin de geadresseerde er toegang toe heeft, dan krijgt die binnen 48 uur
+  een elektronische mededeling, tenzij hij die niet wil.
+- [F] Matthijs koos op 2026-12-06 de richting ("Graag"): het verslag wordt geen bericht; bij elke verstrekte versie een
+  bericht dat ernaar verwijst; de kennisgever doet de rest.
+
+### Opties
+
+- **A. Een bericht dat naar de versie verwijst** (soort `verslag`, met verslag en versienummer, geen inhoud). [P]
+  - Voor: de inhoud staat één keer, in de onveranderlijke versie (ADR-0028); het bericht is klein; de kennisgever,
+    het herstel en de 48 uur werken zoals bij elk bericht.
+  - Tegen: een bericht over versie 1 blijft staan als er versie 2 is; het portaal moet dat zeggen (afgeleid).
+- **B. Het verslag zelf als bericht** (de zeven onderwerpen in `bericht.inhoud`).
+  - Voor: één plek voor alles wat de inwoner kreeg.
+  - Tegen: de inhoud (mogelijk gezondheidsgegevens) twee keer opgeslagen; twee bronnen voor dezelfde versie die
+    uiteen kunnen lopen; niet gekozen in de richting van 2026-12-06.
+- **C. Geen bericht, alleen een kennisgeving bij verstrekken.**
+  - Tegen: de kennisgever, de wachtrij, de pogingen en het bewijs (KG10) hangen aan een bericht; dit zou een tweede
+    wachtrij vragen. En de inwoner ziet in de berichten niet dat het verslag kwam.
+
+### Besluit (voorstel)
+
+- **Soort** `verslag` in `BERICHTSOORTEN`. Een bericht per verstrekte versie, voor `verstrektAan`, toegankelijk op
+  `verstrektOp`, met een eigen willekeurig ID (KG11). `inhoud`: `{ verslag, versie, verstrektOp }`. Hoort bij
+  `verstrekken` of `corrigeren`; geen eigen auditregel. Het ontstaan: ADR-0028, aanvulling 2026-12-06.
+- **Opslag (migratie 0025)**: kolommen `verslag` en `versie` op `bericht` met een foreign key naar
+  `verslagversie`; een check die ze bij soort `verslag` eist en bij een andere soort leeg houdt; een unieke index op
+  (`verslag`, `versie`) voor deze soort; `bericht_soort_geldig` met de nieuwe soort. Herhaalbaar (LES-0014). Geen
+  vulling van bestaande verslagen (vraag 1 in het voorstel).
+- **Rechten**: de rol `kennisgever_<gemeente>` leest daarnaast alleen `versie`, als de mail per versie verschilt
+  (vraag 4 in het voorstel); niet `verslag`, `inhoud` of `melding` (KG2).
+- **Kennisgeving**: zoals bij elk bericht (48 uur, voorkeur, pogingen, KG9). Vanaf 2027-01-01 een rij `verslag` in
+  `KENNISGEVINGSTEKST` met `termijn: null`; `BerichtVoorDeMail` krijgt `{ soort: 'verslag', versie }`. De teksten
+  stelt Matthijs vast.
+- **Portaal**: titel en kop per versie; een link naar het verslag. Bij het openen staat in het antwoord het veld `nieuwereVersie` (afgeleid,
+  ADR-0029); het bericht zelf verandert niet (art. 2:25).
+
+### Vraag voor de juridische toets
+
+5. Is het verstrekken van de schriftelijke weergave van het onderzoek (art. 2.3.2 lid 8 Wmo) in het portaal een bericht
+   dat elektronisch wordt verzonden door het te plaatsen in een systeem waarin de geadresseerde er toegang toe heeft
+   (art. 2:10 lid 1 Awb), zodat binnen 48 uur een kennisgeving moet volgen? En geldt dat ook voor een nieuwe versie na
+   een correctieverzoek? Eigen lezing [P]: ja, omdat R-014 het al als elektronisch verzenden behandelt (art. 2:8 en
+   2:19 onder b).
+
+### Gevolgen
+
+- Positief: de cliënt hoort binnen 48 uur dat het verslag er is, waarop reageren (R-015) en aanvragen (R-016) volgen.
+  [P]
+- Negatief: per zaak twee of meer mails naar hetzelfde adres; vanaf 2027-01-01 staat in de mailbox dat het onderzoek
+  is uitgevoerd (en bij een nieuwe versie dat er een correctie was). Geen inhoud. KG6 (het adres laten bevestigen) wordt
+  dringender. [F]
+- Raakt R-014, R-017, R-021, ADR-0028 en de dreigingsmodellen `kennisgeving.md` (KG1, KG2, KG6) en `verslag.md` (R1,
+  I2, T3). Geen nieuwe dependency.
+- Omkeerbaarheid: hoog. Geen bericht meer maken is één regel in twee use cases; de kolommen kunnen blijven of weg (down
+  van de migratie), zolang er geen berichten van de soort zijn. Berichten die er al zijn, blijven (alleen toevoegen).
+  [F]
+
+## Aanvulling (2026-12-10): de ontvangstbevestiging van de aanvraag (R-025, migratie 0030)
+
+- [F] Een vierde soort bericht: `ontvangstbevestiging aanvraag`. De inhoud is de momentopname van de aanvraag: de
+  aanvraagdatum, de weg, de gevraagde voorziening en de uiterste beslisdatum met de uitleg (R-026). `wmo-aanvraag`
+  schrijft het bericht via de poort van `wmo-melding` (ADR-0037), in de transactie van de aanvraag.
+- [F] Migratie 0030 laat de soort toe en geeft `bericht` de kolom `beslissing_tot`, verplicht bij deze soort en
+  verboden bij elke andere, zoals `onderzoek_tot` bij de ontvangstbevestiging van de melding. De kennisgever leest
+  alleen die kolom, niet de inhoud.
+- [P] De kennisgeving vanaf 2027-01-01 (Awb art. 2:10 lid 2) noemt bij deze soort wat het is ("Bevestiging dat wij uw
+  aanvraag voor ondersteuning hebben ontvangen.") en wat het betekent ("De gemeente beslist uiterlijk op <datum> op uw
+  aanvraag (Wmo 2015, art. 2.3.5 lid 2)."), zonder termijn voor de inwoner en zonder de voorziening. De teksten zijn
+  een voorstel; Matthijs stelt ze vast, zoals de teksten van 2026-12-05.
+- [F] Het portaal toont het bericht in de lijst en als bericht, met een link naar de melding.
+
+## Aanvulling (2026-12-10): de beschikking als bericht (R-030, migratie 0031)
+
+- [F] Een vijfde soort bericht: `beschikking`. De inhoud is de volledige tekst van de beschikking zoals ze is
+  vastgesteld, als momentopname, met de laatste dag van de bezwaartermijn. `wmo-aanvraag` schrijft het bericht via de
+  poort van `wmo-melding` (ADR-0037), in de transactie van het bekendmaken. Het bericht is de bekendmaking (Awb art.
+  3:41 lid 1, 2:8 en 2:19 onder b); zonder instemming met het portaal wordt er niet bekendgemaakt.
+- [F] Migratie 0031 laat de soort toe en geeft `bericht` de kolom `bezwaar_tot`, verplicht bij deze soort en verboden
+  bij elke andere, en een unieke index: hoogstens één beschikking als bericht per melding. De kennisgever leest alleen
+  die kolom, niet de inhoud.
+- [P] De kennisgeving vanaf 2027-01-01 (Awb art. 2:10 lid 2) noemt bij deze soort wat het is ("Een beschikking: het
+  besluit van de gemeente op uw aanvraag voor ondersteuning."), wat het betekent ("In het bericht leest u wat de
+  gemeente heeft besloten. Bent u het er niet mee eens, dan kunt u bezwaar maken; in het bericht staat hoe.") en de
+  termijn ("Bezwaar maken kan binnen zes weken na de dag waarop het besluit is bekendgemaakt: tot en met <datum> (Awb,
+  art. 6:7 en 6:8)."). Niet de voorziening, de uitkomst of een naam (dreigingsmodel `besluit.md` BS-I4). De teksten
+  zijn een voorstel; Matthijs stelt ze vast.
+- [A] De laatste dag: de dagtekening plus 42 dagen, verschoven volgens Atw art. 1. [Q] voor de juridische toets of de
+  mail een datum moet noemen of alleen "zes weken" (R-030).
+- [F] Het portaal toont het bericht in de lijst en als bericht: het besluit, de motivering, de rechtsmiddelen met de
+  laatste dag, en namens wie.
+
+
+## Aanvulling (2026-12-22): berichten en mail bij Jeugd (R-039 en R-043 van jeugd)
+
+- Status: besloten (Matthijs, 2026-12-22: akkoord op het voorstel, opties 1A, 2A, 3A en 4A).
+
+### Aanleiding
+
+- [F] ADR-0042 geeft Jeugd eigen tabellen, dus ook eigen berichten. R-039 van jeugd (JB4) eist dat het gezag vlak voor elke poging om te
+  mailen opnieuw wordt getoetst. De kennisgever kent nu één domein en toetst alleen de voorkeur van de inwoner.
+- [F] De gezagsbron vraagt om het BSN van de ouder en het kind. De kennisgever mag nu geen BSN lezen, omdat hij als enige proces een
+  verbinding naar buiten heeft (dreigingsmodel `kennisgeving.md` KG2). Die twee botsen.
+- [F] Vanaf 2027-01-01 ontsluit de kennisgeving het bericht, of ze noemt de aard, de rechtsgevolgen en zo nodig de termijn (B-007 art.
+  2:10 lid 2). De mail kan in een gedeelde mailbox komen (dreigingsmodel `jeugd.md` JG-I4).
+
+### Opties
+
+**1. Wie de mail van Jeugd verstuurt**
+
+- **1A. Dezelfde kennisgever, met per domein een bron** [P]. Een bron levert de open berichten, de tekst en het antwoord op de vraag "mag
+  dit nog?". Voor: de 48 uur, de pogingen, de voorkeur en het herstel bestaan één keer. Tegen: de code verhuist uit `wmo-melding`.
+- **1B. Een eigen kennisgever voor Jeugd.** Voor: de Wmo verandert niet. Tegen: een tweede proces, met dezelfde regels nog een keer.
+
+**2. Hoe de kennisgever het gezag toetst**
+
+- **2A. Zelf vragen, met een view die alleen de open berichten toont** [P]. De view geeft per Jeugdbericht zonder afgeronde poging het BSN
+  van de ouder en het kind, de geboortedatum en of er een blokkade is. Is de mail weg, dan is de rij uit de view. Voor: de toets is vers en
+  de rechten zijn klein. Tegen: de kennisgever ziet kort een BSN, en een echte gezagsbron vraagt later een tweede verbinding.
+- **2B. De API toetst en zet een vlag.** Voor: de kennisgever ziet geen BSN. Tegen: tussen de vlag en de mail kan het gezag eindigen; dat
+  past niet bij JB4.
+- **2C. Niet toetsen bij het mailen.** De mail zegt niets over het kind en openen toetst wel. Voor: het eenvoudigst. Tegen: past niet bij JB4,
+  en iemand zonder gezag krijgt een mail over een besluit.
+
+**3. De voorkeur voor e-mail**
+
+- **3A. Eén adres en één keuze per persoon, voor beide domeinen** [P]. Voor: de inwoner stelt het één keer in. Tegen: wie voor de Wmo een
+  gedeeld adres opgaf, krijgt daar ook de mail van Jeugd; daarom optie 4A.
+- **3B. Per domein.** Voor: een apart adres kan. Tegen: twee keer instellen, en een vergeten keuze is geen mail.
+
+**4. Wat de mail zegt**
+
+- **4A. Zonder het kind, het nummer en het woord Jeugd** [P]. Tekst hieronder.
+- **4B. Zoals bij de Wmo, met de wet en het soort hulp.** Voor: concreter. Tegen: een huisgenoot of ex leest dat er jeugdhulp speelt.
+
+### Besluit
+
+1A, 2A, 3A en 4A.
+
+- Zegt de bron dat de ouder niet meer bevoegd is, of geldt er een blokkade, dan gaat er geen mail. De uitkomst is `niet verstuurd` met de
+  reden `niet meer bevoegd`, en dat is definitief. De consulent krijgt één taak `bevoegdheid veranderd` (V-J15).
+- Zwijgt de bron, dan gaat er geen mail en telt dat als `mislukt`, met de reden `gezagsbron`. De kennisgever probeert het later opnieuw,
+  zoals bij een mailserver die weg is.
+- De link is dezelfde als bij de Wmo: `/berichten/<ID>`, met een willekeurig ID. Een pad met `jeugd` erin zou het domein verraden. Het
+  portaal toont de berichten van beide domeinen in één lijst; elk domein beslist zelf of de inwoner het bericht nu mag openen.
+- De tekst [P], vast te stellen door Matthijs. Het onderwerp blijft "Er staat een bericht voor u klaar bij gemeente <naam>". In plaats van
+  "in Mijn Wmo" staat er "in het portaal". Vanaf 2027-01-01 staat er ook:
+
+| Bericht | Wat het is | Wat het betekent | Termijn |
+| --- | --- | --- | --- |
+| Ontvangstbevestiging | Bevestiging dat wij een aanvraag van u hebben ontvangen. | De gemeente beslist uiterlijk op <datum>. | geen |
+| Beschikking | Een besluit van de gemeente op een aanvraag van u. | In het bericht leest u wat de gemeente heeft besloten. Bent u het er niet mee eens, dan kunt u bezwaar maken; in het bericht staat hoe. | Bezwaar maken kan tot en met <datum> (Awb, art. 6:7 en 6:8). |
+
+### Gevolgen
+
+- Positief: een derde domein met berichten levert een bron en een tekst.
+- Negatief: de kennisgever leest voor het eerst een BSN, al is het alleen van open Jeugdberichten. KG2 verandert daarmee. Een BSN komt nooit
+  in de log, de mail of de audit.
+- Voor de Wmo verandert er niets: geen andere mail, geen andere rechten op de Wmo-tabellen.
+- Omkeerbaarheid: hoog. Zonder de bron van Jeugd mailt de kennisgever weer alleen voor de Wmo; de berichten blijven in het portaal staan.
+
+### Open punten
+
+- [Q] Noemt "een besluit op een aanvraag van u" genoeg over de aard en de rechtsgevolgen (B-007 art. 2:10 lid 2)? Jurist en privacy officer
+  (vraag 6 in het plan). De link gaat naar het bericht zelf; dat is de andere lezing van hetzelfde lid.
+- [Q] Een echte gezagsbron vraagt een verbinding vanuit het proces dat ook mail verstuurt. Voor echt gebruik opnieuw bekijken.

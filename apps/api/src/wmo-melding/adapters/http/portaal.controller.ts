@@ -15,9 +15,15 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { z } from 'zod';
+import { alsInwoner } from '../../../authenticatie/als-inwoner.js';
 import { HuidigeGebruiker, Rollen } from '../../../authenticatie/decorators.js';
 import type { Gebruiker } from '../../../authenticatie/token-controle.js';
 import { parseBsn } from '../../../personen/domain/koppelen.js';
+import {
+  type BewaartermijnVoorDeInwoner,
+  bewaartermijnVoorDeInwoner,
+  Bewaringlezer,
+} from '../../application/bewaring.js';
 import {
   CorrectieInzien,
   type CorrectieVoorDeInwoner,
@@ -25,12 +31,7 @@ import {
   type Gevraagd,
 } from '../../application/correctie-vragen.js';
 import { type DocumentVoorDeInwoner, DocumentenVoorDeInwoner } from '../../application/documenten-inwoner.js';
-import {
-  Berichten,
-  type BerichtInDeLijst,
-  type BerichtVoorDeInwoner,
-  type VoorkeurVoorDeInwoner,
-} from '../../application/berichten.js';
+import { Berichten, type VoorkeurVoorDeInwoner } from '../../application/berichten.js';
 import { type EigenVerslag, EigenVerslagInzien } from '../../application/eigen-verslag-inzien.js';
 import { type PlanOntvangen, PersoonlijkPlanIndienen } from '../../application/persoonlijk-plan.js';
 import {
@@ -45,18 +46,20 @@ import {
   EigenZaakInzien,
 } from '../../application/eigen-zaak-inzien.js';
 import {
-  GeenInwoner,
   type Ingediend,
-  type Inwoner,
   MeldingIndienen,
   type Meldinginvoer,
   NamensZichzelf,
 } from '../../application/melding-indienen.js';
+import { GeenInwoner } from '../../../personen/application/inwoner.js';
 import { MeldingNietGevonden } from '../../application/melding-inzien.js';
 import { type Gereageerd, VerslagReageren } from '../../application/verslag-reageren.js';
-import { alsBijlage, type DownloadAntwoord } from './documenten.controller.js';
+import { RaadplegingenBekijken } from '../../application/raadplegingen-bekijken.js';
+import type { Raadpleging } from '../../domain/raadpleging.js';
+import { alsBijlage, type DownloadAntwoord } from '../../../documentinhoud/adapters/http/bijlage.js';
+import { bsnInvoer } from './bsn-invoer.js';
 import { alsHttpFout } from './werkvoorraad.controller.js';
-import { BsnNietBevestigd } from '../../application/persoon-koppelen.js';
+import { BsnNietBevestigd } from '../../../personen/application/koppel-op-bsn.js';
 
 // Invoer aan de grens altijd met Zod (security.md). Het BSN alleen in de body, nooit in de URL; een
 // fout in de invoer geeft een vaste melding, zonder de waarden terug (ADR-0024 P4).
@@ -76,10 +79,7 @@ const meldingSchema = z.strictObject({
     z.strictObject({ voor: z.literal('zichzelf') }),
     z.strictObject({
       voor: z.literal('ander'),
-      cliënt: z.union([
-        z.strictObject({ bsn: z.string().regex(/^\d{9}$/) }),
-        z.strictObject({ gegevens: gegevensZonderBsn }),
-      ]),
+      cliënt: z.union([z.strictObject({ bsn: bsnInvoer }), z.strictObject({ gegevens: gegevensZonderBsn })]),
     }),
   ]),
 });
@@ -120,12 +120,6 @@ function leesMelding(body: unknown): Meldinginvoer {
   };
 }
 
-function alsInwoner(gebruiker: Gebruiker): Inwoner {
-  // De tokencontrole geeft alleen een inwoner een BSN (ADR-0025).
-  if (gebruiker.bsn === undefined) throw new ForbiddenException();
-  return { id: gebruiker.id, gemeente: gebruiker.gemeente, rollen: gebruiker.rollen, bsn: gebruiker.bsn };
-}
-
 /**
  * Het portaal van de inwoner (R-007, ADR-0025, ADR-0026): de eigen gegevens, melden en de eigen zaken
  * inzien, alleen met de rol inwoner.
@@ -144,6 +138,8 @@ export class PortaalController {
     @Inject(DocumentenVoorDeInwoner) private readonly documenten: DocumentenVoorDeInwoner,
     @Inject(PersoonlijkPlanIndienen) private readonly plan: PersoonlijkPlanIndienen,
     @Inject(Berichten) private readonly berichten: Berichten,
+    @Inject(RaadplegingenBekijken) private readonly raadplegingen: RaadplegingenBekijken,
+    @Inject(Bewaringlezer) private readonly bewaring: Bewaringlezer,
   ) {}
 
   /** De eigen gegevens uit de BRP, om vooraf in te vullen; 404 als de BRP het BSN niet kent. */
@@ -186,14 +182,25 @@ export class PortaalController {
     }
   }
 
-  /** Alleen de cliënt; anders 404 met een auditregel (P3, P6). */
+  /**
+   * Alleen de cliënt; anders 404 met een auditregel (P3, P6). Daarna het criterium voor het bewaren erbij (R-034
+   * van archief, ST8; B-020 art. 15 lid 1 onder d): hoe lang en op grond waarvan, zonder datum; null zolang de zaak
+   * geen categorie heeft. Geen nieuwe raadpleging.
+   */
   @Get('meldingen/:id')
   @Rollen('inwoner')
-  async inzien(@HuidigeGebruiker() gebruiker: Gebruiker, @Param('id') id: unknown): Promise<EigenZaak> {
+  async inzien(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('id') id: unknown,
+  ): Promise<EigenZaak & { readonly bewaartermijn: BewaartermijnVoorDeInwoner | null }> {
     const meldingId = meldingIdSchema.safeParse(id);
     if (!meldingId.success) throw new BadRequestException('Ongeldig melding-ID');
     try {
-      return await this.zaak.inzien(alsInwoner(gebruiker), meldingId.data);
+      const zaak = await this.zaak.inzien(alsInwoner(gebruiker), meldingId.data);
+      const bewaartermijn = bewaartermijnVoorDeInwoner(
+        await this.bewaring.vanMelding(gebruiker.gemeente, meldingId.data),
+      );
+      return { ...zaak, bewaartermijn };
     } catch (fout) {
       if (fout instanceof MeldingNietGevonden) throw new NotFoundException();
       throw fout;
@@ -334,26 +341,18 @@ export class PortaalController {
     }
   }
 
-  /** De eigen berichten (R-021, ADR-0031), nieuwste eerst, zonder inhoud; een auditregel per bericht. */
-  @Get('berichten')
+  /**
+   * Wie zag mijn gegevens (R-024, ADR-0036): de raadplegingen van de eigen gegevens, per dag samengevat, zonder naam,
+   * ID, team of tijdstip; één auditregel per opvraging.
+   */
+  @Get('raadplegingen')
   @Rollen('inwoner')
-  async eigenBerichten(@HuidigeGebruiker() gebruiker: Gebruiker): Promise<BerichtInDeLijst[]> {
-    return this.berichten.lijst(alsInwoner(gebruiker));
-  }
-
-  /** Eén eigen bericht; niet van jou of onbekend: 404 met een auditregel. */
-  @Get('berichten/:id')
-  @Rollen('inwoner')
-  async eigenBericht(
-    @HuidigeGebruiker() gebruiker: Gebruiker,
-    @Param('id') id: unknown,
-  ): Promise<BerichtVoorDeInwoner> {
-    const berichtId = meldingIdSchema.safeParse(id);
-    if (!berichtId.success) throw new BadRequestException('Ongeldig bericht-ID');
+  async eigenRaadplegingen(@HuidigeGebruiker() gebruiker: Gebruiker): Promise<Raadpleging[]> {
     try {
-      return await this.berichten.inzien(alsInwoner(gebruiker), berichtId.data);
+      return await this.raadplegingen.bekijk(alsInwoner(gebruiker));
     } catch (fout) {
-      throw alsHttpFout(fout);
+      if (fout instanceof GeenInwoner) throw new ForbiddenException();
+      throw fout;
     }
   }
 

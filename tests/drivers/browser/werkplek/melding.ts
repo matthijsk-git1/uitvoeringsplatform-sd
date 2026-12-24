@@ -1,5 +1,6 @@
 import type { Page } from 'playwright';
-import type { Taak, UitkomstInzien, UitkomstOppakken } from '../../../dsl/poorten.ts';
+import type { Taak, UitkomstInzien, UitkomstOppakken, ZaakVoorDeConsulent } from '../../../dsl/poorten.ts';
+import { kalenderdatum } from '../datum.ts';
 import { correctieverzoekAnker } from '../../../../apps/werkplek/src/anker.ts';
 import { apiId, uniekId } from '../../context.ts';
 import { type IngelogdePagina, werkplek } from './browser.ts';
@@ -7,8 +8,80 @@ import { type IngelogdePagina, werkplek } from './browser.ts';
 // Het scherm van één melding (`/meldingen/:id`): bekijken, oppakken, de status en de taken.
 
 export async function bekijkMelding(ingelogd: IngelogdePagina, melding: string): Promise<UitkomstInzien> {
-  const pagina = await openMelding(ingelogd, melding);
+  // Een melding uit de specificatie ("M-1") of uit het portaal (bij haar ID van de API), zoals in de API-driver.
+  const pagina = await openMelding(ingelogd, melding, apiId(melding));
   return (await pagina.getByRole('alert').isVisible()) ? 'geweigerd' : 'getoond';
+}
+
+/**
+ * De zaak (W2) zoals de consulent haar voorbereidt (R-011, R-013): de kaart Hulpvraag, en onder Termijnen "Einde
+ * onderzoek" en "Onderzoek uitgevoerd" (`onderzoek` in apps/werkplek/src/opmaak.ts). `tekst` is de hele hoofdinhoud.
+ */
+export async function zaak(
+  ingelogd: IngelogdePagina,
+  melding: string,
+  peildatum: string | undefined,
+): Promise<ZaakVoorDeConsulent | 'geweigerd'> {
+  const id = apiId(melding);
+  const pagina = await openMelding(ingelogd, melding, id, peildatum);
+  if (await pagina.getByRole('alert').first().isVisible()) return 'geweigerd';
+  const hulpvraag = pagina.getByRole('region', { name: 'Hulpvraag' }).getByRole('paragraph');
+  const hulpvraagtekst = (await hulpvraag.innerText()).trim();
+  const termijnen = pagina.getByRole('region', { name: 'Termijnen' });
+  // Bij een afgeronde melding staan de historische einddatums achter de uitklapknop.
+  const uitleg = termijnen.getByText('Uitleg over de termijn', { exact: true });
+  if (await uitleg.isVisible()) await uitleg.click();
+  const waarde = async (begrip: string) =>
+    (
+      await termijnen
+        .getByRole('term')
+        .filter({ hasText: new RegExp(`^${begrip}$`) })
+        .locator('xpath=following-sibling::dd[1]')
+        .innerText()
+    ).trim();
+  const einde = await waarde('Einde onderzoek');
+  const uitgevoerd = await waarde('Onderzoek uitgevoerd');
+  const op = /^Uitgevoerd op (\d{1,2} \p{L}+ \d{4})/u.exec(uitgevoerd);
+  return {
+    hulpvraag: hulpvraagtekst === 'Geen hulpvraag vastgelegd.' ? null : hulpvraagtekst,
+    einddatum: einde === 'onbekend' ? null : kalenderdatum(einde),
+    onderzoek: {
+      dag: op?.[1] ? kalenderdatum(op[1]) : null,
+      binnenTermijn: uitgevoerd.includes('binnen de termijn')
+        ? 'ja'
+        : uitgevoerd.includes('na het einde van de termijn')
+          ? 'nee'
+          : null,
+    },
+    tekst: await pagina.getByRole('main').innerText(),
+    bewaring: await bewaringOpDeZaak(pagina),
+  };
+}
+
+/**
+ * De kaart "Bewaren en vernietigen" (R-034): de vier waarden uit de gegevenslijst, of null als de kaart zegt dat de
+ * zaak geen categorie heeft. De categorie staat er als nummer met omschrijving; de DSL kent alleen het nummer.
+ */
+async function bewaringOpDeZaak(pagina: Page): Promise<ZaakVoorDeConsulent['bewaring']> {
+  const kaart = pagina.getByRole('region', { name: 'Bewaren en vernietigen' });
+  const geen = kaart.getByText(/^Geen categorie:/);
+  const lijst = kaart.getByRole('term').first();
+  await geen.or(lijst).first().waitFor();
+  if (await geen.isVisible()) return null;
+  const waarde = async (begrip: string) =>
+    (
+      await kaart
+        .getByRole('term')
+        .filter({ hasText: new RegExp(`^${begrip}$`) })
+        .locator('xpath=following-sibling::dd[1]')
+        .innerText()
+    ).trim();
+  return {
+    categorie: (await waarde('Categorie')).split(' ')[0] ?? '',
+    grondslag: await waarde('Grondslag'),
+    laatsteWijziging: kalenderdatum(await waarde('Laatste wijziging')),
+    vroegsteDagVanVernietigen: kalenderdatum(await waarde('Vroegste dag van vernietigen')),
+  };
 }
 
 export async function pakOp(ingelogd: IngelogdePagina, melding: string): Promise<UitkomstOppakken> {
@@ -48,8 +121,11 @@ export async function takenBij(ingelogd: IngelogdePagina, melding: string): Prom
   const kaart = pagina.getByRole('region', { name: 'Taken' });
   const tabel = kaart.getByRole('table');
   const geen = kaart.getByText('Er zijn geen taken bij deze melding.');
-  await tabel.or(geen).first().waitFor();
+  const eerder = kaart.locator('summary').filter({ hasText: /^Afgehandelde taken / });
+  await tabel.or(geen).or(eerder).first().waitFor();
   if (await geen.isVisible()) return [];
+  // Een taak kan intussen afgehandeld zijn. Lees beide groepen via dezelfde bediening als de consulent.
+  if (await eerder.isVisible()) await eerder.click();
 
   const taken: Taak[] = [];
   for (const rij of await tabel.getByRole('row').all()) {
@@ -60,7 +136,7 @@ export async function takenBij(ingelogd: IngelogdePagina, melding: string): Prom
     if (!soort) throw new Error(`Een onbekende soort taak op de zaak: ${taak}`);
     if (status !== 'open' && status !== 'afgehandeld') throw new Error(`Een onbekende status van een taak: ${status}`);
     if (van === 'onbekend') throw new Error('De zaak weet niet van wie de taak is: /api/ik lukte niet');
-    const link = cellen.first().getByRole('link');
+    const link = rij.getByRole('link');
     const href = (await link.count()) === 1 ? await link.getAttribute('href') : null;
     // Het anker van de link, zoals de zaak het maakt (`anker.ts` van de werkplek).
     const fragment = decodeURIComponent(href?.split('#')[1] ?? '');
@@ -81,9 +157,11 @@ export async function openMelding(
   ingelogd: IngelogdePagina,
   melding: string,
   id: string = uniekId(melding),
+  peildatum?: string,
 ): Promise<Page> {
   const pagina = await ingelogd();
-  await pagina.goto(werkplek(`/meldingen/${encodeURIComponent(id)}`));
+  const pad = `/meldingen/${encodeURIComponent(id)}`;
+  await pagina.goto(werkplek(peildatum ? `${pad}?peildatum=${peildatum}` : pad));
   await pagina
     .getByRole('term')
     .filter({ hasText: /^Status$/ })

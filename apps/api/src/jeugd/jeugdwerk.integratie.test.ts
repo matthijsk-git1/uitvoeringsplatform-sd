@@ -1,0 +1,349 @@
+import { randomUUID } from 'node:crypto';
+import { type Kysely, sql } from 'kysely';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { BeheerOpslag } from '../beheer/adapters/database/beheer-opslag.js';
+import { BeheerGeweigerd, TeamsBeheren } from '../beheer/application/teams-beheren.js';
+import type { Schema } from '../database/schema.js';
+import { GeheugenInhoudsopslag } from '../documentinhoud/application/geheugen-inhoudsopslag.testhulp.js';
+import { leesConfiguratie, leesTeambeheerConfiguratie } from '../gemeente/configuratie.js';
+import { type GemeenteId, parseGemeente } from '../gemeente/gemeente.js';
+import { GemeenteDatabases } from '../gemeente/gemeente-databases.js';
+import { beheerdatabase, zetJeugdaanvraagKlaar } from '../testhulp/jeugd.testhulp.js';
+import { JeugdOpslag } from './adapters/database/jeugd-opslag.js';
+import { JeugdwerkOpslag } from './adapters/database/jeugdwerk-opslag.js';
+import { jeugdOpenWerk } from './adapters/database/open-werk.js';
+import { JeugdstandPastNiet } from './application/eigen-aanvraag.js';
+import { Beoordelen } from './application/beoordelen.js';
+import { GezagBehandelen } from './application/gezag-behandelen.js';
+import { JeugdtoewijzingVeranderd, JeugdwerkVerdelen } from './application/jeugdwerk-verdelen.js';
+import { JeugddocumentenBehandelen } from './application/jeugddocumenten-consulent.js';
+import { JeugdaanvraagNietGevonden, type Jeugdmedewerker } from './application/jeugdmedewerker.js';
+import { JeugdzakenBehandelen } from './application/jeugdzaken-behandelen.js';
+
+// Behandelen en verdelen bij Jeugd op een echte database (R-041 in docs/context/jeugd/regels.md; migratie 0046), met de
+// rechten van de app-rol en van het teambeheer. Eigen team, medewerkers en aanvraag per test (LES-0011).
+const configuratie = leesConfiguratie(process.env);
+const toegestaan = configuratie.gemeenten.map((g) => g.gemeente);
+const VLIETDORP: GemeenteId = parseGemeente('vlietdorp', toegestaan);
+const HEUVELSTAD: GemeenteId = parseGemeente('heuvelstad', toegestaan);
+const NU = '2027-02-22T10:00:00.000Z';
+
+/** De inhoud in het geheugen, met sleutels die per run uniek zijn; de echte objectopslag heeft haar eigen test. */
+class GeheugenInhoudsopslagPerRun extends GeheugenInhoudsopslag {
+  constructor(private readonly voorvoegsel: string) {
+    super();
+  }
+
+  override async bewaar(gemeente: GemeenteId, inhoud: Uint8Array) {
+    const bewaard = await super.bewaar(gemeente, inhoud);
+    this.objecten.set(`${gemeente}/${this.voorvoegsel}-${bewaard.sleutel}/v1`, inhoud);
+    return { ...bewaard, sleutel: `${this.voorvoegsel}-${bewaard.sleutel}` };
+  }
+}
+
+let databases: GemeenteDatabases;
+let teambeheer: GemeenteDatabases;
+let beheer: Kysely<Schema>;
+let zaken: JeugdzakenBehandelen;
+let werk: JeugdwerkVerdelen;
+let gezag: GezagBehandelen;
+let teams: TeamsBeheren;
+
+let run: string;
+let team: string;
+let aanvraag: string;
+let JASMIJN: Jeugdmedewerker;
+let JELLE: Jeugdmedewerker;
+let JOOST: Jeugdmedewerker;
+const BRAM = { id: 'u-bram-jeugdwerk', gemeente: VLIETDORP, rollen: ['beheerder'] };
+
+beforeAll(() => {
+  databases = new GemeenteDatabases(configuratie);
+  teambeheer = new GemeenteDatabases(leesTeambeheerConfiguratie(process.env));
+  beheer = beheerdatabase('vlietdorp');
+  const opslag = new JeugdwerkOpslag(databases);
+  zaken = new JeugdzakenBehandelen(opslag, () => NU);
+  werk = new JeugdwerkVerdelen(opslag, () => NU);
+  gezag = new GezagBehandelen(opslag, () => NU);
+  teams = new TeamsBeheren(new BeheerOpslag(teambeheer), randomUUID);
+});
+
+afterAll(async () => {
+  await beheer?.destroy();
+  await databases?.onModuleDestroy();
+  await teambeheer?.onModuleDestroy();
+});
+
+beforeEach(async () => {
+  run = randomUUID().slice(0, 8);
+  team = `jeugd-${run}`;
+  aanvraag = `JA-${run}`;
+  const wie = (naam: string, rol: string): Jeugdmedewerker => ({
+    id: `u-${naam}-${run}`,
+    gemeente: VLIETDORP,
+    rollen: [rol],
+  });
+  JASMIJN = wie('jasmijn', 'jeugdconsulent');
+  JELLE = wie('jelle', 'jeugdconsulent');
+  JOOST = wie('joost', 'jeugdteamleider');
+  await beheer.transaction().execute(async (trx) => {
+    await zetJeugdaanvraagKlaar(trx, run);
+    await trx
+      .insertInto('teamlid')
+      .values([JASMIJN, JELLE, JOOST].map((m) => ({ team, medewerker: m.id, rol: m.rollen[0] ?? '' })))
+      .execute();
+    await trx.insertInto('medewerker').values({ id: JASMIJN.id, weergavenaam: 'Jasmijn Synthetisch' }).execute();
+  });
+});
+
+const geefAan = (naar: Jeugdmedewerker, van: Jeugdmedewerker | null = null) =>
+  werk.wijsToe(JOOST, aanvraag, { van: van?.id ?? null, naar: naar.id, ...(van && { reden: 'afwezig' }) });
+const auditOver = async (gemeente = VLIETDORP) =>
+  (
+    await databases
+      .voor(gemeente)
+      .selectFrom('audit')
+      .select(['actor', 'handeling'])
+      .where('object_id', '=', aanvraag)
+      .orderBy('id')
+      .execute()
+  ).map((r) => [r.actor, r.handeling]);
+const toewijzingen = () =>
+  databases
+    .voor(VLIETDORP)
+    .selectFrom('jeugdtoewijzing')
+    .select(['nummer', 'consulent', 'reden'])
+    .where('aanvraag', '=', aanvraag)
+    .orderBy('nummer')
+    .execute();
+
+describe('behandelen en verdelen op een echte database', () => {
+  it('toewijzen, zien, oppakken, herverdelen: de vorige ziet niets meer en de nieuwe pakt zelf op (V-J11)', async () => {
+    expect(await werk.teams(JOOST)).toMatchObject([
+      {
+        id: team,
+        consulenten: [
+          { id: JASMIJN.id, naam: 'Jasmijn Synthetisch' },
+          { id: JELLE.id, naam: null },
+        ],
+        aanvragen: [{ id: aanvraag, stand: 'nog niet toegewezen', consulent: null }],
+      },
+    ]);
+    await geefAan(JASMIJN);
+    expect(await zaken.inzien(JASMIJN, aanvraag)).toMatchObject({
+      stand: 'toegewezen',
+      kind: { naam: 'Kai Synthetisch', leeftijd: 7 },
+      aanvrager: { naam: 'Olga Synthetisch' },
+    });
+    await zaken.pakOp(JASMIJN, aanvraag);
+    expect(await zaken.werkvoorraad(JASMIJN)).toMatchObject([{ id: aanvraag, stand: 'in behandeling' }]);
+
+    await geefAan(JELLE, JASMIJN);
+    expect(await zaken.werkvoorraad(JASMIJN)).toEqual([]);
+    await expect(zaken.pakOp(JASMIJN, aanvraag)).rejects.toBeInstanceOf(JeugdaanvraagNietGevonden);
+    expect(await zaken.werkvoorraad(JELLE)).toMatchObject([{ id: aanvraag, stand: 'toegewezen' }]);
+    expect(await toewijzingen()).toEqual([
+      { nummer: 1, consulent: JASMIJN.id, reden: null },
+      { nummer: 2, consulent: JELLE.id, reden: 'afwezig' },
+    ]);
+    expect(await auditOver()).toEqual([
+      [JOOST.id, 'raadplegen'],
+      [JOOST.id, 'toewijzen'],
+      [JASMIJN.id, 'raadplegen'],
+      [JASMIJN.id, 'oppakken'],
+      [JASMIJN.id, 'raadplegen'],
+      [JOOST.id, 'herverdelen'],
+      [JASMIJN.id, 'oppakken geweigerd'],
+      [JELLE.id, 'raadplegen'],
+    ]);
+  });
+
+  it('in een andere gemeente bestaat het nummer niet; de auditregel staat daar (V-J23)', async () => {
+    await geefAan(JASMIJN);
+    const voor = await auditOver();
+    await expect(zaken.inzien({ ...JASMIJN, gemeente: HEUVELSTAD }, aanvraag)).rejects.toBeInstanceOf(
+      JeugdaanvraagNietGevonden,
+    );
+    expect(await auditOver(HEUVELSTAD)).toEqual([[JASMIJN.id, 'raadplegen geweigerd']]);
+    expect(await auditOver()).toEqual(voor);
+  });
+
+  it('twee teamleiders tegelijk: één toewijzing, de ander krijgt "toewijzing veranderd"', async () => {
+    const uitkomsten = await Promise.allSettled([geefAan(JASMIJN), geefAan(JELLE)]);
+    expect(uitkomsten.map((u) => u.status).sort()).toEqual(['fulfilled', 'rejected']);
+    const geweigerd = uitkomsten.find((u) => u.status === 'rejected');
+    expect(geweigerd?.reason).toBeInstanceOf(JeugdtoewijzingVeranderd);
+    expect(await toewijzingen()).toHaveLength(1);
+  });
+
+  it('twee keer tegelijk oppakken: één oppakking en één auditregel', async () => {
+    await geefAan(JASMIJN);
+    await Promise.all([zaken.pakOp(JASMIJN, aanvraag), zaken.pakOp(JASMIJN, aanvraag)]);
+    expect((await auditOver()).filter(([, handeling]) => handeling === 'oppakken')).toHaveLength(1);
+  });
+
+  it('oppakken wacht op een herverdeling die loopt, en wordt daarna geweigerd (LES-0015)', async () => {
+    await geefAan(JASMIJN);
+    let door = () => {};
+    const wacht = new Promise<void>((ok) => (door = ok));
+    let heeftLock = () => {};
+    const gelockt = new Promise<void>((ok) => (heeftLock = ok));
+    const herverdeling = new JeugdwerkOpslag(databases).binnen(VLIETDORP, async (opslag) => {
+      await opslag.vergrendelTeam(team);
+      await opslag.vergrendelAanvraag(aanvraag);
+      heeftLock();
+      await wacht;
+      await opslag.voegToewijzingToe({
+        aanvraag,
+        nummer: 2,
+        consulent: JELLE.id,
+        reden: 'afwezig',
+        toelichting: null,
+        actor: JOOST.id,
+        tijdstip: NU,
+      });
+    });
+    await gelockt;
+    const oppakken = zaken.pakOp(JASMIJN, aanvraag).catch((f: unknown) => f);
+    await expect
+      .poll(async () => {
+        const { rows } = await sql<{ n: string }>`select count(*) n from pg_stat_activity
+          where datname = current_database() and cardinality(pg_blocking_pids(pid)) > 0`.execute(beheer);
+        return Number(rows[0]?.n);
+      })
+      .toBeGreaterThan(0);
+    door();
+    await herverdeling;
+    expect(await oppakken).toBeInstanceOf(JeugdaanvraagNietGevonden);
+  });
+
+  describe('het gezag (R-039 en R-040; migratie 0047)', () => {
+    const vaststelling = (antwoord: string, tijdstip: string, uitkomst = 'niet bevoegd') =>
+      databases
+        .voor(VLIETDORP)
+        .insertInto('jeugdbevoegdheid')
+        .values({
+          id: randomUUID(),
+          ouder: `ouder-${run}`,
+          jeugdige: `kind-${run}`,
+          aanvraag: null,
+          handeling: 'inzien',
+          bron: 'proef',
+          antwoord,
+          uitkomst,
+          tijdstip,
+        })
+        .execute();
+    const opgepakt = async () => {
+      await geefAan(JASMIJN);
+      await zaken.pakOp(JASMIJN, aanvraag);
+    };
+    const geblokkeerd = () =>
+      new JeugdOpslag(databases).binnen(VLIETDORP, (o) => o.isGeblokkeerd(`ouder-${run}`, `kind-${run}`));
+
+    it('het laatste antwoord telt, niet een storing daarna; elke uitkomst over de andere ouder blijft staan (V-J10)', async () => {
+      await opgepakt();
+      await vaststelling('eenhoofdig ouderlijk gezag', '2027-02-08T09:15:00Z', 'bevoegd');
+      await vaststelling('gezamenlijk ouderlijk gezag', '2027-02-09T09:15:00Z', 'bevoegd');
+      await vaststelling('bron niet bereikbaar', '2027-02-10T09:15:00Z', 'bron niet bereikbaar');
+      await gezag.legAndereOuderVast(JASMIJN, aanvraag, {
+        uitkomst: 'geen bezwaar gebleken',
+        dag: '2027-02-10',
+        manier: 'telefoon',
+      });
+      await gezag.legAndereOuderVast(JASMIJN, aanvraag, { uitkomst: 'bezwaar', dag: '2027-02-12', manier: 'e-mail' });
+
+      expect(await zaken.inzien(JASMIJN, aanvraag)).toMatchObject({
+        gezag: { antwoord: 'gezamenlijk ouderlijk gezag', inOnderzoek: false, op: '2027-02-09T09:15:00.000Z' },
+        andereOuder: {
+          nodig: true,
+          houdtTegen: 'bezwaar van de andere ouder',
+          uitkomsten: [
+            { uitkomst: 'bezwaar', dag: '2027-02-12', manier: 'e-mail', vastgelegdOp: NU },
+            { uitkomst: 'geen bezwaar gebleken', dag: '2027-02-10', manier: 'telefoon', vastgelegdOp: NU },
+          ],
+        },
+        taken: ['andere ouder'],
+      });
+    });
+
+    it('een blokkade geldt meteen voor de route van de ouder, en opheffen ook; twee tegelijk geeft er één (V-J6)', async () => {
+      await opgepakt();
+      expect(await geblokkeerd()).toBe(false);
+      const blokkeer = () => gezag.blokkeer(JASMIJN, aanvraag, { reden: 'uitspraak nog niet in de bron' });
+      const uitkomsten = await Promise.allSettled([blokkeer(), blokkeer()]);
+      expect(uitkomsten.map((u) => u.status).sort()).toEqual(['fulfilled', 'rejected']);
+      expect(uitkomsten.find((u) => u.status === 'rejected')?.reason).toEqual(new JeugdstandPastNiet('al geblokkeerd'));
+      expect(await geblokkeerd()).toBe(true);
+
+      await gezag.hefBlokkadeOp(JASMIJN, aanvraag);
+      expect(await geblokkeerd()).toBe(false);
+      expect((await auditOver()).slice(-3).map(([, handeling]) => handeling)).toEqual([
+        'blokkeren',
+        'blokkeren geweigerd',
+        'blokkade opheffen',
+      ]);
+    });
+  });
+
+  it('de beoordeling en een document (R-042; migratie 0048): versies, vrijgave en twee schermen tegelijk', async () => {
+    await geefAan(JASMIJN);
+    await zaken.pakOp(JASMIJN, aanvraag);
+    const opslag = new JeugdwerkOpslag(databases);
+    const beoordelen = new Beoordelen(opslag, () => NU);
+    const VOL = {
+      hulpvraag: 'a',
+      problemen: 'b',
+      nodigeHulp: 'c',
+      eigenMogelijkheden: 'd',
+      andereWet: 'e',
+      betrokkenheidKind: 'f',
+      verantwoordelijke: 'g',
+    };
+    const twee = await Promise.allSettled([0, 0].map((v) => beoordelen.slaOp(JASMIJN, aanvraag, v, VOL)));
+    expect(twee.map((u) => u.status).sort()).toEqual(['fulfilled', 'rejected']);
+    expect(await beoordelen.inzien(JASMIJN, aanvraag)).toEqual({
+      ...VOL,
+      aanvraag,
+      versie: 1,
+      opgeslagenOp: NU,
+      ontbreekt: [],
+    });
+
+    const id = `JD-${run}`;
+    const documenten = new JeugddocumentenBehandelen(
+      opslag,
+      new GeheugenInhoudsopslagPerRun(run),
+      () => NU,
+      () => id,
+    );
+    const inhoud = new TextEncoder().encode('%PDF-1.7 synthetisch');
+    const toegevoegd = await documenten.voegToe(JASMIJN, aanvraag, { soort: 'stuk van de ouder', inhoud });
+    expect((await documenten.haal(JASMIJN, aanvraag, id)).inhoud).toEqual(inhoud);
+    await documenten.geefVrij(JASMIJN, aanvraag, id);
+    expect(await documenten.lijst(JASMIJN, aanvraag)).toEqual([{ ...toegevoegd, vrijgegevenOp: NU }]);
+    const vanDeOuder = await new JeugdOpslag(databases).binnen(VLIETDORP, (o) => o.documenten(aanvraag));
+    expect(vanDeOuder.map((d) => [d.id, d.soort, d.vrijgegevenOp])).toEqual([[id, 'stuk van de ouder', NU]]);
+  });
+
+  it('het beheer houdt een jeugdconsulent met een aanvraag vast, en laat hem gaan na het herverdelen (BH8)', async () => {
+    await geefAan(JASMIJN);
+    const weg = () => teams.beeindigLid(BRAM, team, { medewerker: JASMIJN.id, rol: 'jeugdconsulent' });
+    await expect(weg()).rejects.toEqual(new BeheerGeweigerd('nog werk in dit team'));
+    await geefAan(JELLE, JASMIJN);
+    expect((await weg()).leden.map((l) => l.medewerker)).not.toContain(JASMIJN.id);
+    const tel = (wie: Jeugdmedewerker) =>
+      teambeheer
+        .voor(VLIETDORP)
+        .transaction()
+        .execute((trx) => jeugdOpenWerk(trx, team, wie.id));
+    expect([await tel(JASMIJN), await tel(JELLE)]).toEqual([0, 1]);
+  });
+
+  it('het beheer geeft een Jeugdteam geen Wmo-rol, en ziet het domein van elk team', async () => {
+    await expect(teams.voegLidToe(BRAM, team, { medewerker: JASMIJN.id, rol: 'consulent' })).rejects.toEqual(
+      new BeheerGeweigerd('rol past niet bij het team'),
+    );
+    expect((await teams.teams(BRAM)).teams.find((t) => t.id === team)?.domein).toBe('jeugd');
+  });
+});

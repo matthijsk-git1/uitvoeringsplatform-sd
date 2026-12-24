@@ -1,13 +1,16 @@
+import { ConceptVergelijken, toegangVerloren } from './ConceptVergelijken';
 import { Button } from '@nl-design-system-candidate/button-react';
 import '@nl-design-system-candidate/button-css/button.css';
 import { Heading } from '@nl-design-system-candidate/heading-react/css';
 import { Link } from '@nl-design-system-candidate/link-react/css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
+import { Bevestiging } from '@uitvoeringsplatform/design-system/bevestiging';
 import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
 // Een mededeling, zoals een fout of een bevestiging; niet te verwarren met een Wmo-melding.
-import { Melding as Mededeling } from '@uitvoeringsplatform/design-system/melding';
+import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { Veld } from '@uitvoeringsplatform/design-system/veld';
 import { type FormEvent, type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
+import { useWaarschuwBijVertrek } from './useWaarschuwBijVertrek';
 import { metPeildatum } from './adres';
 import { correctieverzoekAnker } from './anker';
 import { BffFout } from './bff/basis';
@@ -29,7 +32,6 @@ import {
 import { tijdstip } from './opmaak';
 import {
   type Afhandeling,
-  Bevestiging,
   Correcties,
   heeftOpenVerzoek,
   knopBevestigNietOvernemen,
@@ -56,6 +58,8 @@ import './verslag.css';
 // verzoek open, dan gaat het formulier weer open; verwerken stuurt de onderwerpen zoals ze op het scherm staan en maakt
 // er een nieuwe versie van, niet overnemen vraagt een uitleg (R-017). Eén klik is één aanroep; na een gelukte
 // afhandeling haalt het scherm het verslag niet opnieuw op, na 409 en geen duidelijk antwoord wel.
+// Wie wegklikt terwijl er wijzigingen op het scherm staan die nog niet zijn opgeslagen, krijgt eerst de vraag van de
+// browser of hij de pagina wil verlaten (#272).
 
 /** Een onderwerp zoals het in het formulier staat. */
 interface Invoer {
@@ -68,6 +72,7 @@ interface Invoer {
 type Stand =
   | { soort: 'laden' }
   | { soort: 'gevonden'; verslag: Verslag; invoer: Record<Letter, Invoer> }
+  | { soort: 'gesloten' }
   | { soort: 'niet gevonden' }
   | { soort: 'fout' };
 
@@ -160,6 +165,7 @@ function useFocusNa(): (...elementIds: string[]) => void {
 
 /** De API beslist of je het verslag mag zien; niet toegewezen is hetzelfde als niet gevonden (ADR-0020). */
 export function VerslagScherm({ id, peildatum }: { id: string; peildatum: string | undefined }) {
+  const [nieuw, zetNieuw] = useState<Verslag>();
   const [stand, zetStand] = useState<Stand>({ soort: 'laden' });
   const [bericht, zetBericht] = useState<Bericht>(null);
   const [bezig, zetBezig] = useState(false);
@@ -167,6 +173,8 @@ export function VerslagScherm({ id, peildatum }: { id: string; peildatum: string
   const [deelbericht, zetDeelbericht] = useState<Deelbericht>(null);
   /** De onderwerpen die bij de laatste keer delen leeg waren; elk krijgt een fout aan het veld. */
   const [leeg, zetLeeg] = useState<readonly Letter[]>([]);
+  /** Het onderwerp dat bij de laatste keer verwerken niet klopte (`onderwerp` in de 422): de fout aan dat veld. */
+  const [ongeldig, zetOngeldig] = useState<Letter | null>(null);
   const [afhandeling, zetAfhandeling] = useState<Afhandeling | null>(null);
   const [correctiebericht, zetCorrectiebericht] = useState<Correctiebericht>(null);
   const focusNa = useFocusNa();
@@ -208,6 +216,9 @@ export function VerslagScherm({ id, peildatum }: { id: string; peildatum: string
   const opSlot = stand.soort === 'gevonden' && naHetDelen(stand.verslag) && !heeftOpenVerzoek(stand.verslag);
   const alleenLezen = bezig || opSlot;
 
+  const wijzigingen = stand.soort === 'gevonden' && !opSlot && nietOpgeslagen(stand.verslag, stand.invoer);
+  useWaarschuwBijVertrek(wijzigingen || Boolean(afhandeling?.uitleg));
+
   function wijzig(letter: Letter, wijziging: Partial<Invoer>) {
     if (alleenLezen) return;
     zetStand((huidig) =>
@@ -217,15 +228,22 @@ export function VerslagScherm({ id, peildatum }: { id: string; peildatum: string
     );
   }
 
+  function sluitFormulier() {
+    zetAfhandeling(null);
+    zetStand({ soort: 'gesloten' });
+  }
+
   async function opslaan(gebeurtenis: FormEvent) {
     gebeurtenis.preventDefault();
-    if (stand.soort !== 'gevonden' || alleenLezen) return;
+    if (stand.soort !== 'gevonden' || alleenLezen || nieuw) return;
     zetBezig(true);
     zetBericht(null);
     zetDeelbericht(null);
+    zetCorrectiebericht(null);
     const uitkomst = await slaConceptOp(
       id,
       stand.verslag.onderwerpen.map(({ letter }) => verzoekVan(letter, stand.invoer[letter])),
+      stand.verslag.conceptversie,
     );
     if (uitkomst.uitkomst === 'opgeslagen') {
       // Wat de API bewaarde, zonder spaties aan begin en eind.
@@ -234,10 +252,37 @@ export function VerslagScherm({ id, peildatum }: { id: string; peildatum: string
       zetBericht({ soort: 'opgeslagen' });
       // Wat bij delen leeg was, zegt het volgende delen opnieuw; na opslaan klopt het misschien niet meer.
       zetLeeg([]);
+      zetOngeldig(null);
+    } else if (uitkomst.uitkomst === 'concept veranderd') {
+      try {
+        const actueel = await haalVerslag(id);
+        if (actueel) zetNieuw(actueel);
+        else sluitFormulier();
+      } catch (fout) {
+        if (toegangVerloren(fout)) sluitFormulier();
+        else
+          zetBericht({
+            soort: 'fout',
+            tekst:
+              'Het concept is gewijzigd. Vergelijken lukt nu niet. Je invoer is niet opgeslagen. Probeer het opnieuw.',
+          });
+      }
+    } else if (uitkomst.uitkomst === 'niet gevonden' || uitkomst.uitkomst === 'sessie verlopen') {
+      sluitFormulier();
     } else {
       zetBericht({ soort: 'fout', tekst: foutbij(uitkomst) });
     }
     zetBezig(false);
+  }
+
+  function gaVerder(actueel: Verslag, behoud: boolean) {
+    if (stand.soort !== 'gevonden') return;
+    zetStand({ soort: 'gevonden', verslag: actueel, invoer: behoud ? stand.invoer : invoerVan(actueel.onderwerpen) });
+    zetNieuw(undefined);
+    zetDelenstap('knop');
+    zetLeeg([]);
+    zetOngeldig(null);
+    focusNa('inhoud-a');
   }
 
   /** De knop Delen: eerst de vraag, of eerst opslaan als er iets op het scherm staat dat nog niet is opgeslagen. */
@@ -269,9 +314,10 @@ export function VerslagScherm({ id, peildatum }: { id: string; peildatum: string
     }
     zetBezig(true);
     zetDeelbericht(null);
-    const uitkomst = await deelVerslag(id);
+    const uitkomst = await deelVerslag(id, stand.verslag.bijgewerkt);
     zetDelenstap('knop');
     zetLeeg(uitkomst.uitkomst === 'leeg onderwerp' ? uitkomst.leeg : []);
+    zetOngeldig(null);
     if (uitkomst.uitkomst === 'gedeeld') {
       const { versie, verstrektOp } = uitkomst.verstrekt;
       zetStand((huidig) =>
@@ -290,6 +336,12 @@ export function VerslagScherm({ id, peildatum }: { id: string; peildatum: string
       });
       await laad();
       focusNa(GELUKT);
+    } else if (uitkomst.uitkomst === 'concept veranderd') {
+      // Besluit B5 (#257): een ander tabblad of een collega sloeg intussen op. Opnieuw ophalen, zodat op het scherm staat
+      // wat delen zou delen; de consulent beslist daarna opnieuw (dreigingsmodel verslag T2).
+      const opnieuw = await laad();
+      zetDeelbericht({ soort: 'fout', tekst: opnieuw ? CONCEPT_VERANDERD_DELEN : nietGedeeld(uitkomst) });
+      focusNa(DELEN_KNOP);
     } else if (uitkomst.uitkomst === 'onzeker') {
       // Geen duidelijk antwoord: opnieuw ophalen. Is het toch gedeeld, dan is dat hetzelfde als al gedeeld: de
       // bevestiging, en het scherm op slot. Anders zegt het scherm dat het niet gedeeld is (review #247, M2).
@@ -355,8 +407,10 @@ export function VerslagScherm({ id, peildatum }: { id: string; peildatum: string
       id,
       verzoek,
       stand.verslag.onderwerpen.map(({ letter }) => verzoekVan(letter, stand.invoer[letter])),
+      stand.verslag.bijgewerkt,
     );
     zetLeeg(uitkomst.uitkomst === 'leeg onderwerp' ? uitkomst.leeg : []);
+    zetOngeldig(uitkomst.uitkomst === 'ongeldig onderwerp' ? uitkomst.onderwerp : null);
     if (uitkomst.uitkomst === 'verwerkt') {
       const { versie, verstrektOp } = uitkomst.verwerkt;
       zetAfhandeling(null);
@@ -369,12 +423,17 @@ export function VerslagScherm({ id, peildatum }: { id: string; peildatum: string
       });
       focusNa(AFGEHANDELD);
     } else {
-      // Terug naar de knoppen; bij lege onderwerpen de focus naar het eerste lege veld.
+      // Terug naar de knoppen; bij lege onderwerpen de focus naar het eerste lege veld, bij een onderwerp dat niet
+      // klopt naar dat onderwerp.
       zetAfhandeling(null);
       await nietAfgehandeld(
         verzoek,
         uitkomst,
-        uitkomst.uitkomst === 'leeg onderwerp' ? `inhoud-${uitkomst.leeg[0] ?? 'a'}` : knopVerwerken(verzoek),
+        uitkomst.uitkomst === 'leeg onderwerp'
+          ? `inhoud-${uitkomst.leeg[0] ?? 'a'}`
+          : uitkomst.uitkomst === 'ongeldig onderwerp' && uitkomst.onderwerp !== null
+            ? `inhoud-${uitkomst.onderwerp}`
+            : knopVerwerken(verzoek),
       );
     }
     zetBezig(false);
@@ -420,6 +479,17 @@ export function VerslagScherm({ id, peildatum }: { id: string; peildatum: string
     uitkomst: Exclude<Verwerken | NietOvernemen, { uitkomst: 'verwerkt' | 'niet overgenomen' }>,
     ...focus: string[]
   ) {
+    if (uitkomst.uitkomst === 'concept veranderd') {
+      // Besluit B5 (#257): het concept is intussen elders opgeslagen. Opnieuw ophalen; staat het verzoek nog open, dan
+      // blijft de invoer op het scherm (`herlaad`), en zegt het scherm wat opnieuw verwerken dan doet.
+      const opnieuw = await herlaad();
+      zetCorrectiebericht({
+        soort: 'fout',
+        tekst: opnieuw ? CONCEPT_VERANDERD_VERWERKEN : nietAfgehandeldTekst(uitkomst),
+      });
+      focusNa(...focus);
+      return;
+    }
     if (uitkomst.uitkomst === 'al afgehandeld' || uitkomst.uitkomst === 'onzeker') {
       // Wat er is afgehandeld, weet alleen de API: opnieuw ophalen, zoals na een 409 bij delen. Is het verzoek daarna
       // niet meer open, dan zegt het scherm dat in het live-gebied, met de focus erop; zo niet, dan blijft het een fout.
@@ -465,6 +535,11 @@ export function VerslagScherm({ id, peildatum }: { id: string; peildatum: string
         Verslag van melding {id}
       </Heading>
       {stand.soort === 'laden' && <Paragraph>Bezig met laden…</Paragraph>}
+      {stand.soort === 'gesloten' && (
+        <Mededeling soort="fout" rol="alert">
+          Je sessie is verlopen of je hebt geen toegang meer. Het concept is niet opgeslagen.
+        </Mededeling>
+      )}
       {stand.soort === 'niet gevonden' && (
         <Mededeling soort="fout" rol="alert">
           Deze melding is niet gevonden of niet aan jou toegewezen.
@@ -486,6 +561,7 @@ export function VerslagScherm({ id, peildatum }: { id: string; peildatum: string
               alleenLezen={alleenLezen}
               opSlot={opSlot}
               leeg={leeg.includes(o.letter)}
+              ongeldig={ongeldig === o.letter}
               onWijzig={(wijziging) => wijzig(o.letter, wijziging)}
             />
           ))}
@@ -497,21 +573,47 @@ export function VerslagScherm({ id, peildatum }: { id: string; peildatum: string
           <div role="status">
             {bericht?.soort === 'opgeslagen' && <Mededeling soort="info">Het concept is opgeslagen.</Mededeling>}
           </div>
+          {nieuw && (
+            <ConceptVergelijken
+              velden={nieuw.onderwerpen.flatMap((o) => {
+                const eigen = stand.invoer[o.letter];
+                const naam = 'Onderwerp ' + o.letter;
+                return [
+                  { naam: naam + ' – inhoud', eigen: eigen.inhoud, actueel: o.inhoud ?? '' },
+                  {
+                    naam: naam + ' – niet van toepassing',
+                    eigen: eigen.nietVanToepassing ? 'Ja' : 'Nee',
+                    actueel: o.nietVanToepassingReden === null ? 'Nee' : 'Ja',
+                  },
+                  {
+                    naam: naam + ' – reden',
+                    eigen: eigen.nietVanToepassing ? eigen.reden : '',
+                    actueel: o.nietVanToepassingReden ?? '',
+                  },
+                  { naam: naam + ' – herkomst', eigen: eigen.herkomst, actueel: o.herkomst ?? '' },
+                ];
+              })}
+              hervat={naHetDelen(nieuw) && !heeftOpenVerzoek(nieuw) ? undefined : () => gaVerder(nieuw, true)}
+              overnemen={() => gaVerder(nieuw, false)}
+            />
+          )}
           {!opSlot && (
             <Paragraph>
-              <Button purpose="primary" type="submit" disabled={bezig}>
+              <Button purpose="primary" type="submit" disabled={bezig || !!nieuw}>
                 Opslaan
               </Button>
             </Paragraph>
           )}
         </form>
       )}
-      {stand.soort === 'gevonden' && stand.verslag.versies.length > 0 && <MetDeInwoner verslag={stand.verslag} />}
+      {stand.soort === 'gevonden' && stand.verslag.versies.length > 0 && (
+        <MetDeInwoner melding={id} verslag={stand.verslag} />
+      )}
       {stand.soort === 'gevonden' && verzoekenVan(stand.verslag).length > 0 && (
         <Correcties
           verslag={stand.verslag}
           afhandeling={afhandeling}
-          bezig={bezig}
+          bezig={bezig || !!nieuw}
           onBegin={beginAfhandeling}
           onAnnuleren={annuleerAfhandeling}
           onVerwerken={(verzoek) => void verwerk(verzoek)}
@@ -534,7 +636,7 @@ export function VerslagScherm({ id, peildatum }: { id: string; peildatum: string
         )}
       </div>
       {/* Delen alleen zolang het een concept is; daarna komt een nieuwe versie alleen met een correctie (R-014). */}
-      {stand.soort === 'gevonden' && stand.verslag.status === 'concept' && (
+      {stand.soort === 'gevonden' && !nieuw && stand.verslag.status === 'concept' && (
         <Kaart titel="Delen met de inwoner">
           <Paragraph>
             Delen verstrekt het opgeslagen verslag aan de inwoner: die leest het daarna in het portaal. Delen kan niet
@@ -583,6 +685,18 @@ export function VerslagScherm({ id, peildatum }: { id: string; peildatum: string
 const NA_ONZEKER_NIET_GEDEELD =
   'Er kwam geen duidelijk antwoord. Het verslag is opnieuw opgehaald en is niet gedeeld; probeer het opnieuw.';
 
+/** Wat je doet aan een onderwerp dat niet klopt (R-012): de API zegt niet wat er precies mis is. */
+const ONDERWERP_KLOPT_NIET =
+  'Vul de inhoud in, of kies niet van toepassing met een reden, niet allebei. Is een tekst erg lang, maak hem dan korter.';
+
+/** Delen geweigerd met 409 `concept veranderd`, en het verslag is opnieuw opgehaald (besluit B5). */
+const CONCEPT_VERANDERD_DELEN =
+  'Het verslag is niet gedeeld: het is intussen opgeslagen, in een ander tabblad of door een collega. Hierboven staat nu wat er is opgeslagen. Lees het na en deel het opnieuw als het klopt.';
+
+/** Verwerken geweigerd met 409 `concept veranderd`, en het verslag is opnieuw opgehaald (besluit B5). */
+const CONCEPT_VERANDERD_VERWERKEN =
+  'Het correctieverzoek is niet verwerkt: het verslag is intussen opgeslagen, in een ander tabblad of door een collega. Je invoer staat nog op het scherm. Verwerk je opnieuw, dan wordt wat nu op het scherm staat de nieuwe versie, en vervangt het wat er intussen is opgeslagen.';
+
 const EERST_OPSLAAN =
   'Sla het verslag eerst op. Delen deelt wat is opgeslagen, en op het scherm staan wijzigingen die nog niet zijn opgeslagen.';
 
@@ -605,14 +719,20 @@ function nietAfgehandeldTekst(
       // R-017: een verzoek dat niets verandert, neem je niet over, met een uitleg.
       return 'Het correctieverzoek is niet verwerkt: het verslag is niet veranderd sinds de laatste versie. Pas het verslag aan, of neem de correctie niet over, met een uitleg.';
     case 'ongeldig onderwerp':
-      // De 422 noemt de letter alleen in de zin, en die leest het scherm niet (besluit 1). Opslaan toetst hetzelfde en
-      // toont de zin wel; met dezelfde fout bewaart het niets (review #251, K2). De letter als veld: kandidaat-issue.
-      return 'Het correctieverzoek is niet verwerkt: een onderwerp klopt niet. Vul per onderwerp de inhoud in, of kies niet van toepassing met een reden, niet allebei. Klik op Opslaan: dan zegt het scherm welk onderwerp het is.';
+      // De 422 noemt het onderwerp in het veld `onderwerp` (ADR-0028, aanvulling 2026-12-04, #256); de fout staat dan
+      // ook bij dat onderwerp. Noemt de API het niet, dan zegt Opslaan welk het is: dat toetst hetzelfde en toont de
+      // zin, en met dezelfde fout bewaart het niets (review #251, K2).
+      return uitkomst.onderwerp === null
+        ? 'Het correctieverzoek is niet verwerkt: een onderwerp klopt niet. Vul per onderwerp de inhoud in, of kies niet van toepassing met een reden, niet allebei. Klik op Opslaan: dan zegt het scherm welk onderwerp het is.'
+        : `Het correctieverzoek is niet verwerkt: onderwerp ${uitkomst.onderwerp} klopt niet. ${ONDERWERP_KLOPT_NIET}`;
     case 'geen instemming':
       // B-007 art. 2:8: elektronisch alleen met uitdrukkelijke instemming; per post bestaat nog niet (R-014).
       return 'Het correctieverzoek is niet verwerkt: de inwoner heeft niet ingestemd met berichten via het portaal. Delen per post kan nog niet.';
     case 'niet verwerkt':
       return 'Het correctieverzoek is niet verwerkt. Controleer of elk onderwerp klopt en probeer het opnieuw.';
+    case 'concept veranderd':
+      // Alleen als ook opnieuw ophalen niet lukte; anders zegt `nietAfgehandeld` het (CONCEPT_VERANDERD_VERWERKEN).
+      return 'Het correctieverzoek is niet verwerkt: het verslag is intussen opgeslagen, in een ander tabblad of door een collega, en kon niet opnieuw worden opgehaald. Vernieuw de pagina om te zien wat er is opgeslagen.';
     case 'ongeldige uitleg':
       return 'Het correctieverzoek is niet afgehandeld: schrijf een uitleg voor de inwoner, van hoogstens 2.000 tekens.';
     case 'niet gevonden':
@@ -657,6 +777,9 @@ function nietGedeeld(uitkomst: Exclude<Delen, { uitkomst: 'gedeeld' | 'al gedeel
       return 'Het verslag is niet gedeeld: er is nog niets opgeslagen. Vul het verslag in en sla het op.';
     case 'niet gedeeld':
       return 'Het verslag is niet gedeeld. Controleer of elk onderwerp klopt, sla het verslag op en probeer het opnieuw.';
+    case 'concept veranderd':
+      // Alleen als ook opnieuw ophalen niet lukte; anders zegt `deel` het (CONCEPT_VERANDERD_DELEN).
+      return 'Het verslag is niet gedeeld: het is intussen opgeslagen, in een ander tabblad of door een collega, en kon niet opnieuw worden opgehaald. Vernieuw de pagina om te zien wat er is opgeslagen.';
     case 'niet gevonden':
       return 'Het verslag is niet gedeeld: deze melding is niet gevonden of niet (meer) aan jou toegewezen.';
     case 'bezet':
@@ -694,27 +817,18 @@ function naHetDelen(verslag: Verslag): boolean {
   return verslag.status === 'verstrekt';
 }
 
-function foutbij(uitkomst: Exclude<Awaited<ReturnType<typeof slaConceptOp>>, { uitkomst: 'opgeslagen' }>): ReactNode {
+function foutbij(
+  uitkomst: Exclude<
+    Awaited<ReturnType<typeof slaConceptOp>>,
+    { uitkomst: 'opgeslagen' | 'concept veranderd' | 'niet gevonden' | 'sessie verlopen' }
+  >,
+): ReactNode {
   switch (uitkomst.uitkomst) {
-    case 'niet gevonden':
-      return 'Het concept is niet opgeslagen: deze melding is niet gevonden of niet (meer) aan jou toegewezen.';
     case 'ongeldig':
       return `Het concept is niet opgeslagen: ${uitkomst.reden ?? 'de invoer klopt niet'}.`;
     case 'bezet':
       // ADR-0033, aanvulling 2026-11-14: een lock_timeout is 503 met Retry-After; niets is opgeslagen.
       return 'Even bezet, probeer het zo opnieuw. Het concept is nog niet opgeslagen.';
-    case 'sessie verlopen':
-      // Herladen of weggaan gooit de invoer weg; inloggen in een ander tabblad zet een nieuwe sessie voor beide.
-      return (
-        <>
-          Je sessie is verlopen; het concept is niet opgeslagen. Je invoer staat nog op dit scherm. Laat deze pagina
-          open,{' '}
-          <Link href="/" target="_blank" rel="noopener">
-            log opnieuw in in een nieuw tabblad
-          </Link>{' '}
-          en klik daarna hier opnieuw op Opslaan.
-        </>
-      );
     case 'niet aangenomen':
       return 'Het concept is niet opgeslagen: de invoer is niet aangenomen, bijvoorbeeld omdat een tekst veel te lang is. Je invoer staat nog op het scherm; maak lange teksten korter en sla opnieuw op.';
     case 'te groot':
@@ -771,6 +885,7 @@ function OnderwerpVelden({
   alleenLezen,
   opSlot,
   leeg,
+  ongeldig,
   onWijzig,
 }: {
   onderwerp: Onderwerp;
@@ -781,6 +896,8 @@ function OnderwerpVelden({
   opSlot: boolean;
   /** Delen werd geweigerd omdat dit onderwerp leeg is (`leeg` in de 422): de fout aan het veld van de inhoud. */
   leeg: boolean;
+  /** Verwerken werd geweigerd omdat dit onderwerp niet klopt (`onderwerp` in de 422): de fout aan hetzelfde veld. */
+  ongeldig: boolean;
   onWijzig: (wijziging: Partial<Invoer>) => void;
 }) {
   // De naam van elk veld noemt het onderwerp, voor wie met een schermlezer van veld naar veld gaat.
@@ -796,7 +913,10 @@ function OnderwerpVelden({
         id={`inhoud-${letter}`}
         label={<>Inhoud{bij}</>}
         uitleg={`Het college onderzoekt ${wettekst}`}
-        fout={leeg && 'Dit onderwerp is leeg. Vul de inhoud in, of kies niet van toepassing met een reden.'}
+        fout={
+          (leeg && 'Dit onderwerp is leeg. Vul de inhoud in, of kies niet van toepassing met een reden.') ||
+          (ongeldig && `Dit onderwerp klopt niet. ${ONDERWERP_KLOPT_NIET}`)
+        }
       >
         {(koppeling) => (
           <textarea

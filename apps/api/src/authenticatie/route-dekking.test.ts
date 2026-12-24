@@ -49,16 +49,58 @@ describe('dekking van de routes', () => {
     expect(open).toEqual([]);
   });
 
-  it('@ToegangInUseCase alleen op routes voor één melding of het verslag ervan (ADR-0020, ADR-0028, ADR-0029, ADR-0030)', () => {
+  it('@Publiek alleen op /health en /gereed: zonder token, zonder gemeente en zonder gegevens (ADR-0014)', () => {
+    const publiek = alle.filter((r) => heeft(PUBLIEK, r.handler, r.controller)).map((r) => r.naam);
+
+    expect(publiek.sort()).toEqual(['GereedheidController.gereed', 'GezondheidController.status']);
+  });
+
+  it('@ToegangInUseCase alleen op routes voor één melding, het verslag een taak, de aanvraag of de beschikking ervan, of voor één aanvraag jeugdhulp (ADR-0020, ADR-0028, ADR-0029, ADR-0030, ADR-0037, ADR-0042)', () => {
     const metToegangInUseCase = alle
       .filter((r) => heeft(TOEGANG_IN_USE_CASE, r.handler, r.controller))
       .map((r) => r.naam);
 
     expect(metToegangInUseCase.sort()).toEqual([
+      'AanvraagController.registreer',
+      'BeschikkingController.aanbieden',
+      'BeschikkingController.inzien',
+      'BeschikkingController.momenten',
+      'BeschikkingController.opslaan',
+      'BesluitenController.inzien',
+      'BesluitenController.keurGoed',
+      'BesluitenController.stelVast',
+      'BesluitenController.stuurTerug',
       'DocumentenController.geefVrij',
       'DocumentenController.lijst',
       'DocumentenController.ophalen',
       'DocumentenController.voegToe',
+      // R-041 van jeugd: één aanvraag jeugdhulp, alleen voor de rollen van Jeugd (ADR-0042).
+      'JeugdWerkplekController.aanvraag',
+      'JeugdWerkplekController.beoordeling',
+      'JeugdWerkplekController.blokkeer',
+      'JeugdWerkplekController.hefBlokkadeOp',
+      'JeugdWerkplekController.legAndereOuderVast',
+      'JeugdWerkplekController.legWoonplaatsVast',
+      'JeugdWerkplekController.pakOp',
+      'JeugdWerkplekController.slaBeoordelingOp',
+      'JeugdWerkplekController.sluit',
+      'JeugdWerkplekController.wijsToe',
+      'JeugdbesluitController.besluit',
+      'JeugdbesluitController.biedAan',
+      'JeugdbesluitController.concept',
+      'JeugdbesluitController.slaConceptOp',
+      'JeugdbesluitController.sluitTaakAf',
+      'JeugdbesluitController.stelVast',
+      'JeugdbesluitController.verstuurOpnieuw',
+      'JeugddocumentenController.geefVrij',
+      'JeugddocumentenController.haal',
+      'JeugddocumentenController.lijst',
+      'JeugddocumentenController.voegToe',
+      'TakenController.handelAf',
+      // R-033: opnieuw versturen vanuit een taak bij één melding (ADR-0038, optie 7A).
+      'ToewijzingController.handelAfZonderVersturen',
+      'ToewijzingController.verstuurOpnieuw',
+      'VersieVerschillenController.inzien',
       'VerslagController.bijwerken',
       'VerslagController.concept',
       'VerslagController.neemNietOver',

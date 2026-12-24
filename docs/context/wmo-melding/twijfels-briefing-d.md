@@ -19,11 +19,13 @@ De cases heten GC-052 t/m GC-069; dat was D-1 t/m D-18, in dezelfde volgorde.
 - [F] **B-010 is 2018:2013** volgens het bronregister (systematiek melding en aanvraag).
   2018:1113 is een andere uitspraak, over de schriftelijke weergave; die staat nu als
   B-029 in het register. Opgehelderd op 2026-10-22.
-- [Q] **2023:247 of 2023:259?** `bronnen-briefing-b.md` noemt ECLI:NL:CRVB:2023:247 voor
+- [F] **2023:247 of 2023:259?** `bronnen-briefing-b.md` noemt ECLI:NL:CRVB:2023:247 voor
   "een brief over passendheid is een melding". Het bronregister kent 2023:247 als B-013,
   over een ingebrekestelling vóór de aanvraag. `bronnen-briefing-d.md` noemt voor de brief
   als melding 2023:259. Na te lezen op rechtspraak.nl voordat een van beide als bron
-  wordt gebruikt.
+  wordt gebruikt. _Opgehelderd 2026-12-05 (`docs/context/wmo-aanvraag/twijfels-briefing-e.md`): het is
+  2023:247 (B-013); die uitspraak zegt beide, de brief is een melding en de ingebrekestelling kwam te vroeg.
+  2023:259 gaat over iets anders. Was een [Q]._
 - [Q] **Wijzigingen per 2027-01-01.** Aangekondigd op wetten.overheid.nl, onder meer
   voor art. 2.4.1. Niet nagelopen of art. 2.3.2 of 2.1.4a meeverandert.
 

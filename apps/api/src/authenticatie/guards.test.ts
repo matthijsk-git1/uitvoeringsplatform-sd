@@ -1,16 +1,30 @@
 import 'reflect-metadata';
-import { Controller, Get, type INestApplication, Module } from '@nestjs/common';
+import { readdirSync, readFileSync } from 'node:fs';
+import { Controller, Get, Global, type INestApplication, Module } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { pasInstellingenToe } from '../app-instellingen.js';
 import { parseGemeente } from '../gemeente/gemeente.js';
+import { Beschikbaarheid } from '../gemeente/beschikbaarheid.js';
 import { GezondheidModule } from '../gezondheid/gezondheid.module.js';
 import { IkModule } from '../ik/ik.module.js';
+import { LogModule } from '../log/log.module.js';
 import { AuthenticatieModule } from './authenticatie.module.js';
 import { leesAuthenticatieConfiguratie } from './configuratie.js';
 import { Rollen, ToegangInUseCase } from './decorators.js';
 import { AUDIENCE, KEYCLOAK_URL, maakTestSleutels, maakToken, type TestSleutels } from './sleutels.testhulp.js';
 import { TokenControle } from './token-controle.js';
+import { TESTBSN_A } from '../testhulp/bsn.testhulp.js';
+
+/** De realmrollen die de testgebruikers in de realm-exports hebben (infra/keycloak/realms/). */
+function rollenVanTestgebruikers(): string[] {
+  const map = new URL('../../../../infra/keycloak/realms/', import.meta.url);
+  const rollen = readdirSync(map)
+    .filter((naam) => naam.endsWith('.json'))
+    .map((naam) => JSON.parse(readFileSync(new URL(naam, map), 'utf8')) as { users?: { realmRoles?: string[] }[] })
+    .flatMap((realm) => (realm.users ?? []).flatMap((gebruiker) => gebruiker.realmRoles ?? []));
+  return [...new Set(rollen)].sort();
+}
 
 // Alleen voor deze test: een route die alleen consulenten mogen, een zonder @Rollen, en een waar de
 // use case de rol controleert (ADR-0020).
@@ -43,6 +57,25 @@ class TestController {
 @Module({ controllers: [TestController] })
 class TestModule {}
 
+/** De gemeenten waarvan het schema in een test achterloopt. */
+const schemaLooptAchter = new Set<string>();
+
+/** Zoals `GemeenteModule` (globaal): elke gemeente is te bedienen, tenzij de test iets anders zegt. */
+@Global()
+@Module({
+  providers: [
+    {
+      provide: Beschikbaarheid,
+      useValue: {
+        standen: async () => new Map([['vlietdorp', 'beschikbaar']]),
+        schemaPast: async (gemeente: string) => !schemaLooptAchter.has(gemeente),
+      },
+    },
+  ],
+  exports: [Beschikbaarheid],
+})
+class NepGemeenteModule {}
+
 const gemeenten = ['vlietdorp', 'heuvelstad'].map((g) => parseGemeente(g, ['vlietdorp', 'heuvelstad']));
 
 let sleutels: TestSleutels;
@@ -56,7 +89,7 @@ beforeAll(async () => {
     sleutels.bron,
   );
   const module = await Test.createTestingModule({
-    imports: [AuthenticatieModule, GezondheidModule, IkModule, TestModule],
+    imports: [AuthenticatieModule, NepGemeenteModule, GezondheidModule, IkModule, LogModule, TestModule],
   })
     .overrideProvider(TokenControle)
     .useValue(controle)
@@ -79,6 +112,11 @@ describe('guards', () => {
     expect((await vraag('/health')).status).toBe(200);
   });
 
+  it('/gereed is publiek: 200 zonder token, ook met een ongeldig token (besluit 3)', async () => {
+    expect((await vraag('/gereed')).status).toBe(200);
+    expect((await vraag('/gereed', 'ongeldig')).status).toBe(200);
+  });
+
   it('GET /ik zonder token: 401', async () => {
     expect((await vraag('/ik')).status).toBe(401);
   });
@@ -91,7 +129,27 @@ describe('guards', () => {
     expect(await antwoord.json()).toEqual({ id: 'u-fatima', gemeente: 'vlietdorp', rollen: ['consulent'] });
   });
 
-  it('GET /ik met een token zonder consulent-, teamleider- of inwonerrol: 403', async () => {
+  it('een beheerder op GET /ik: 200, anders weigert de BFF van de werkplek het inloggen (R-023, ADR-0035)', async () => {
+    const token = await maakToken(sleutels, { realm: 'vlietdorp', rollen: ['beheerder'], sub: 'u-bram' });
+    const antwoord = await vraag('/ik', token);
+
+    expect(antwoord.status).toBe(200);
+    expect(await antwoord.json()).toEqual({ id: 'u-bram', gemeente: 'vlietdorp', rollen: ['beheerder'] });
+  });
+
+  // De BFF toetst na het inloggen de rol via GET /ik en weigert bij een 403 (ADR-0026): een rol die een testgebruiker in
+  // de realm heeft maar die /ik niet toelaat, kan niet inloggen. Dat zag geen test met een nagebootste BFF (LES-0019).
+  it.each(rollenVanTestgebruikers())('elke rol van een testgebruiker in de realms op GET /ik: %s, 200', async (rol) => {
+    const token = await maakToken(sleutels, {
+      realm: 'vlietdorp',
+      rollen: [rol],
+      ...(rol === 'inwoner' ? { bsn: TESTBSN_A } : {}),
+    });
+
+    expect((await vraag('/ik', token)).status).toBe(200);
+  });
+
+  it('GET /ik met een token zonder consulent-, teamleider-, inwoner- of beheerdersrol: 403', async () => {
     const token = await maakToken(sleutels, { realm: 'vlietdorp', rollen: ['offline_access'] });
 
     expect((await vraag('/ik', token)).status).toBe(403);
@@ -116,7 +174,7 @@ describe('guards', () => {
   });
 
   it('een inwoner op een route met @ToegangInUseCase: 403, die routes zijn voor de werkplek (ADR-0025)', async () => {
-    const token = await maakToken(sleutels, { realm: 'vlietdorp', rollen: ['inwoner'], bsn: '111111111' });
+    const token = await maakToken(sleutels, { realm: 'vlietdorp', rollen: ['inwoner'], bsn: TESTBSN_A });
 
     expect((await vraag('/test/toegang-in-use-case', token)).status).toBe(403);
   });
@@ -125,15 +183,42 @@ describe('guards', () => {
     const token = await maakToken(sleutels, {
       realm: 'vlietdorp',
       rollen: ['inwoner'],
-      sub: 'u-sam',
-      bsn: '111111111',
+      sub: 'u-kees',
+      bsn: TESTBSN_A,
     });
     const antwoord = await vraag('/ik', token);
 
     expect(antwoord.status).toBe(200);
     const tekst = await antwoord.text();
-    expect(JSON.parse(tekst)).toEqual({ id: 'u-sam', gemeente: 'vlietdorp', rollen: ['inwoner'] });
-    expect(tekst).not.toContain('111111111');
+    expect(JSON.parse(tekst)).toEqual({ id: 'u-kees', gemeente: 'vlietdorp', rollen: ['inwoner'] });
+    expect(tekst).not.toContain(TESTBSN_A);
+  });
+
+  // AUD-048 (ADR-0014, aanvulling 2026-12-23): niet half werken met een schema dat ouder is dan de code.
+  describe('het schema van een gemeente loopt achter op de code', () => {
+    beforeEach(() => void schemaLooptAchter.add('vlietdorp'));
+    afterEach(() => schemaLooptAchter.clear());
+
+    it('elk verzoek van die gemeente: 503 met Retry-After, zonder reden; de andere gemeente werkt', async () => {
+      const antwoord = await vraag('/ik', await maakToken(sleutels, { realm: 'vlietdorp', rollen: ['consulent'] }));
+
+      expect(antwoord.status).toBe(503);
+      expect(antwoord.headers.get('retry-after')).toBe('30');
+      expect(await antwoord.json()).toEqual({
+        statusCode: 503,
+        message: 'Nu niet beschikbaar, probeer het later opnieuw',
+      });
+      const ander = await vraag('/ik', await maakToken(sleutels, { realm: 'heuvelstad', rollen: ['consulent'] }));
+      expect(ander.status).toBe(200);
+    });
+
+    it('zonder token of met de verkeerde rol blijft het 401 en 403, en de openbare routes blijven 200', async () => {
+      const zonderRol = await maakToken(sleutels, { realm: 'vlietdorp', rollen: ['offline_access'] });
+      expect((await vraag('/ik')).status).toBe(401);
+      expect((await vraag('/ik', zonderRol)).status).toBe(403);
+      expect((await vraag('/health')).status).toBe(200);
+      expect((await vraag('/gereed')).status).toBe(200);
+    });
   });
 
   it('een route met @ToegangInUseCase zonder token: 401', async () => {

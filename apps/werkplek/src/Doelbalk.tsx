@@ -1,4 +1,4 @@
-import { Melding as Mededeling } from '@uitvoeringsplatform/design-system/melding';
+import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 
 // De doelbalk (lo-fi W2; lofi-walking-skeleton.md, "Wat we leerden"): bovenaan elk scherm dat persoonsgegevens
 // raadpleegt staat met welk doel (R-005, ADR-0024), en dat de raadpleging in de audittrail komt.
@@ -12,7 +12,7 @@ import { Melding as Mededeling } from '@uitvoeringsplatform/design-system/meldin
 //   `POST /meldingen/:id/verslag/verstrekken`, ook `onderzoek` (verslag-verstrekken.ts);
 // - de documenten, `GET`, `POST /meldingen/:id/documenten`, het ophalen en het vrijgeven: `onderzoek`
 //   (documenten-consulent.ts), met een auditregel per document in de lijst.
-// De omschrijving volgt het doel `onderzoek` in apps/api/src/wmo-melding/domain/doel.ts: het onderzoek na een
+// De omschrijving volgt het doel `onderzoek` in apps/api/src/wmo-melding/domain/wmo-doelen.ts: het onderzoek na een
 // melding uitvoeren, grondslag Wmo 2015 art. 5.1.1 lid 1 (B-001). Kent een scherm meer dan één doel, dan komt het
 // doel eerst als veld in de API; dan is deze tabel weg.
 
@@ -31,7 +31,25 @@ export const DOELEN = {
     uitleg:
       'Je ziet de meldingen die aan jou zijn toegewezen, voor het onderzoek na de melding (Wmo 2015, art. 5.1.1 lid 1).',
   },
+  // Mijn taken (W7), `GET /taken`: `raadplegen` met `onderzoek` per getoonde melding (taken-bekijken.ts; besluit 5 in
+  // plan-vervolg-in-sporen.md, nagekeken op 2026-12-05). Een overdracht afhandelen,
+  // `POST /meldingen/:id/taken/:taak/afhandelen`, schrijft `taak afhandelen` met hetzelfde doel, ook bij een weigering
+  // (overdracht-afhandelen.ts, besluit 6). Een toewijzing opnieuw versturen of een taak retourbericht afhandelen
+  // schrijft het doel `besluit voorbereiden` (opnieuw-versturen.ts, R-033): de balk noemt dat doel erbij, zodat ze
+  // klopt met de audit (#254).
+  taken: {
+    code: 'onderzoek',
+    uitleg:
+      'Je ziet de open taken bij de meldingen die aan jou zijn toegewezen, voor het onderzoek na de melding ' +
+      '(Wmo 2015, art. 5.1.1 lid 1). Elke melding in de lijst telt als een raadpleging.',
+    audit:
+      'Deze raadpleging komt met dit doel in de audittrail; een overdracht afhandelen ook. ' +
+      'Een toewijzing opnieuw versturen of een taak retourbericht afhandelen komt erin met het doel besluit voorbereiden.',
+  },
+  // GET /meldingen/:id/beschikking/momenten is een afzonderlijke raadpleging op verzoek (ADR-0037).
   zaak: {
+    audit:
+      'Deze raadpleging komt met dit doel in de audittrail. Besluitmomenten bekijken wordt apart vastgelegd met het doel besluit voorbereiden.',
     code: 'onderzoek',
     uitleg: 'Je ziet wat je nodig hebt voor het onderzoek na deze melding (Wmo 2015, art. 5.1.1 lid 1).',
   },
@@ -73,6 +91,19 @@ export const DOELEN = {
       'De namen komen per team met dit doel in de audittrail, elke overgedragen melding ook, en een poging die de API ' +
       'inhoudelijk weigert.',
   },
+  // De vernietigingslijst (R-035, ADR-0041), `/vernietigingslijst`: `GET /vernietigingslijst` schrijft per getoonde
+  // zaak `raadplegen` met het doel `bewaartermijn bewaken`, een akkoord `akkoord op vernietigen` en een uitzondering
+  // `uitzonderen van vernietigen`, en een weigering om de inhoud ook (apps/api/src/archief/application/
+  // vernietigingslijst.ts; nagekeken op 2026-12-21). De grondslag van het doel is een eigen lezing (doel.ts, [A]).
+  vernietigingslijst: {
+    code: 'bewaartermijn bewaken',
+    uitleg:
+      'Je ziet van de afgeronde zaken van jouw teams de categorie, de laatste wijziging en vanaf wanneer ze vernietigd ' +
+      'mogen worden, niet de inhoud (Archiefwet 2026, art. 5.3; Wmo 2015, art. 5.3.4).',
+    audit:
+      'Elke zaak in de lijst komt met dit doel in de audittrail; een akkoord, een uitzondering en een poging die de ' +
+      'API inhoudelijk weigert ook.',
+  },
   // Het verslag: zonder verslag schrijft openen geen auditregel, want er zijn geen persoonsgegevens; een weigering,
   // elke keer opslaan en elke poging om te delen wel (R-012, R-014; verslag-opstellen.ts, verslag-verstrekken.ts). Een
   // correctie afhandelen (verwerken of niet overnemen) ook, met hetzelfde doel (R-017; correctie-afhandelen.ts, V4).
@@ -93,6 +124,111 @@ export const DOELEN = {
     audit:
       'Met een BSN komt het vastleggen met dit doel in de audittrail, ook als het wordt geweigerd; een anoniem ' +
       'contactmoment niet. Registreren als melding komt erin met het doel melding ontvangen.',
+  },
+  // Beheer van teams en medewerkers (R-023, ADR-0035), `/beheer`: elke route onder `/beheer/` schrijft
+  // `toegang inrichten` (teams-beheren.ts): `raadplegen` per team en per medewerker in de lijsten, `<handeling>
+  // geweigerd` of `bezet` bij een weigering, en de trigger van migratie 0026 bij elke wijziging (`toevoegen`,
+  // `wijzigen`, `verwijderen`). De grondslag van `toegang inrichten` is een open vraag (domain/doel.ts, BH7); de balk
+  // noemt daarom geen grondslag, zoals bij `werk verdelen`.
+  beheer: {
+    code: 'toegang inrichten',
+    uitleg:
+      'Je richt de teams in: wie er in welk team zit, met welke rol (R-023). Je ziet de namen van de medewerkers, ' +
+      'niet de meldingen.',
+    audit:
+      'Elk team en elke medewerker in de lijsten komt met dit doel in de audittrail, elke wijziging ook, en een poging ' +
+      'die de API weigert.',
+  },
+  // Besluit voorbereiden (W6), `/meldingen/:id/besluit`: `GET /meldingen/:id/beschikking`, het concept opslaan en
+  // aanbieden schrijven `besluit voorbereiden` (beschikking-voorbereiden.ts), een aanvraag registreren ook
+  // (aanvraag-registreren.ts); elk ook bij een weigering. Nagekeken op 2026-12-10. De grondslag volgt doel.ts: B-001
+  // art. 5.1.1 lid 1, voor art. 2.3.5.
+  besluitVoorbereiden: {
+    code: 'besluit voorbereiden',
+    uitleg:
+      'Je ziet de aanvraag bij deze melding en bereidt het besluit erop voor (Wmo 2015, art. 5.1.1 lid 1, voor ' +
+      'art. 2.3.5).',
+    audit:
+      'Deze raadpleging komt met dit doel in de audittrail; een aanvraag registreren, het concept opslaan en ' +
+      'aanbieden ook.',
+  },
+  // Besluiten (PL6), `/besluiten` en `/besluiten/:aanvraag`: `GET /besluiten` schrijft per getoonde zaak `raadplegen`
+  // met het doel van de rol waarmee ze getoond wordt: `besluit toetsen` voor wat op de toets wacht, `besluit nemen`
+  // voor wat op vaststellen wacht (besluiten.ts, vaststellen.ts; nagekeken op 2026-12-10). [A] Een scherm met twee
+  // doelen, zonder het doel als veld in de API: het tweede staat in de zin over de audit, zoals bij de
+  // teamwerkvoorraad. De grondslag van beide doelen is een eigen lezing (doel.ts, ADR-0037 optie 6A).
+  besluitToetsen: {
+    code: 'besluit toetsen',
+    uitleg:
+      'Je ziet de conceptbeschikkingen die op de toets wachten, met de aanvraag, het verstrekte verslag en het ' +
+      'concept (Wmo 2015, art. 5.1.1 lid 1, voor art. 2.3.5; R-029).',
+    audit:
+      'Elke zaak die je ziet komt met dit doel in de audittrail, goedkeuren en terugsturen ook. Heb je ook de rol ' +
+      'besluitvormer, dan komt wat op vaststellen wacht erin met het doel besluit nemen.',
+  },
+  besluitNemen: {
+    code: 'besluit nemen',
+    uitleg:
+      'Je ziet de conceptbeschikkingen die op vaststellen wachten, met de aanvraag, het verstrekte verslag en het ' +
+      'concept (Wmo 2015, art. 5.1.1 lid 1, voor art. 2.3.5; R-030).',
+    audit: 'Elke zaak die je ziet komt met dit doel in de audittrail, vaststellen en bekendmaken ook.',
+  },
+  // Jeugd (R-041 van jeugd): `GET /jeugd/werkvoorraad`, `GET /jeugd/aanvragen/:id` en oppakken schrijven `jeugdhulp
+  // beoordelen` (jeugdzaken-behandelen.ts); `GET /jeugd/teams` en toewijzen `jeugd werk verdelen` (jeugdwerk-verdelen.ts).
+  // Nagekeken op 2026-12-22. De grondslag volgt jeugd-doelen.ts: B-024 art. 7.4.0 lid 1, voor art. 2.3. Die van `jeugd
+  // werk verdelen` is een open vraag; de balk noemt daarom geen grondslag, zoals bij `werk verdelen`.
+  jeugdwerkvoorraad: {
+    code: 'jeugdhulp beoordelen',
+    uitleg:
+      'Je ziet de aanvragen voor jeugdhulp die aan jou zijn toegewezen (Jeugdwet, art. 7.4.0 lid 1, voor art. 2.3). ' +
+      'Elke aanvraag in de lijst telt als een raadpleging.',
+  },
+  jeugdzaak: {
+    code: 'jeugdhulp beoordelen',
+    uitleg:
+      'Je ziet wat je nodig hebt om deze aanvraag voor jeugdhulp te beoordelen (Jeugdwet, art. 7.4.0 lid 1, voor ' +
+      'art. 2.3).',
+    audit: 'Deze raadpleging komt met dit doel in de audittrail; wat je over het gezag vastlegt en een blokkade ook.',
+  },
+  // R-042 van jeugd: `GET` en `PUT /jeugd/aanvragen/:id/beoordeling` (beoordelen.ts) en de routes onder
+  // `/jeugd/aanvragen/:id/documenten` (jeugddocumenten-consulent.ts), ook bij een weigering. Nagekeken op 2026-12-22.
+  jeugdbeoordeling: {
+    code: 'jeugdhulp beoordelen',
+    uitleg:
+      'Je ziet en schrijft de beoordeling van deze aanvraag voor jeugdhulp (Jeugdwet, art. 7.4.0 lid 1, voor art. 2.3).',
+    audit: 'Openen en elke keer opslaan komen met dit doel in de audittrail, zonder wat je schreef.',
+  },
+  jeugddocumenten: {
+    code: 'jeugdhulp beoordelen',
+    uitleg:
+      'Je ziet de documenten bij deze aanvraag voor jeugdhulp (Jeugdwet, art. 7.4.0 lid 1, voor art. 2.3). Elk document ' +
+      'in de lijst telt als een raadpleging.',
+    audit: 'Deze raadpleging komt met dit doel in de audittrail; toevoegen, ophalen en vrijgeven ook.',
+  },
+  // R-043 van jeugd: `GET` en `PUT /jeugd/aanvragen/:id/besluit` en aanbieden (besluit-voorbereiden.ts); de routes onder
+  // `/jeugd/besluiten` (jeugdbesluiten.ts), ook bij een weigering. Nagekeken op 2026-12-22.
+  jeugdbesluitVoorbereiden: {
+    code: 'jeugdhulp beoordelen',
+    uitleg:
+      'Je ziet en schrijft het concept van het besluit op deze aanvraag voor jeugdhulp (Jeugdwet, art. 7.4.0 lid 1, voor ' +
+      'art. 2.3).',
+    audit: 'Openen, elke keer opslaan en aanbieden komen met dit doel in de audittrail, zonder wat je schreef.',
+  },
+  jeugdbesluitNemen: {
+    code: 'jeugdbesluit nemen',
+    uitleg:
+      'Je ziet wat je nodig hebt om op een aanvraag voor jeugdhulp te besluiten (Jeugdwet, art. 2.3; Awb, art. 3:41, ' +
+      '3:46 en 10:3).',
+    audit: 'Elk besluit dat je ziet komt met dit doel in de audittrail, vaststellen en bekendmaken ook.',
+  },
+  jeugdteam: {
+    code: 'jeugd werk verdelen',
+    uitleg:
+      'Je ziet van de aanvragen van jouw Jeugdteams de datums, de stand en bij wie ze liggen, niet de inhoud, en je ' +
+      'verdeelt het werk (R-041 van jeugd).',
+    audit:
+      'Elk team en elke aanvraag in de lijst komt met dit doel in de audittrail, elke toewijzing ook, en een poging die ' +
+      'de API inhoudelijk weigert.',
   },
 } as const satisfies Record<string, Doel>;
 

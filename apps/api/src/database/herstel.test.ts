@@ -1,38 +1,31 @@
 import { describe, expect, it } from 'vitest';
 import {
   databaseBezet,
+  magGetoond,
   HerstelGeweigerd,
-  maakSqlKlaar,
   MigratieMislukt,
   platteGroepering,
   verschilInSchema,
 } from './herstel.js';
+import { BlokkadeNietTerug } from './herstel-toegang.js';
 
-// Synthetische SQL, zoals pg_restore -f hem schrijft (ADR-0021, aanvulling 2026-11-14).
-const kop = '--\n-- PostgreSQL database dump\n--\n';
-const slot = '\n--\n-- PostgreSQL database dump complete\n--\n';
-const insert = "INSERT INTO public.team VALUES ('T-1', 'Proefteam');";
-
-describe('maakSqlKlaar', () => {
-  it('laat SQL met inserts door en haalt \\restrict en \\unrestrict weg', () => {
-    const klaar = maakSqlKlaar(`\\restrict abc123\n${kop}${insert}${slot}\\unrestrict abc123\n`);
-    expect(klaar).toContain(insert);
-    expect(klaar).not.toContain('restrict abc123');
+describe('magGetoond (KG9, besluit B8)', () => {
+  it('toont een intern persoons-ID, maar niets dat op een BSN lijkt of tekens buiten een ID heeft', () => {
+    expect(magGetoond('P-1')).toBe(true);
+    expect(magGetoond('herstel.proef_P')).toBe(true);
+    expect(magGetoond('999990019')).toBe(false);
+    expect(magGetoond('P 1')).toBe(false);
+    expect(magGetoond('')).toBe(false);
   });
+});
 
-  it('weigert lege invoer en invoer zonder slot (een afgebroken back-up)', () => {
-    expect(() => maakSqlKlaar('')).toThrow(HerstelGeweigerd);
-    expect(() => maakSqlKlaar(`${kop}${insert}`)).toThrow(/niet compleet/);
-  });
-
-  it('weigert een back-up met COPY, met een melding die naar een nieuwe back-up wijst', () => {
-    const copy = `${kop}COPY public.team (id, naam) FROM stdin;\nT-1\tProefteam\n\\.\n${slot}`;
-    expect(() => maakSqlKlaar(copy)).toThrow(/COPY.*nieuwe back-up/);
-  });
-
-  it('weigert elk ander psql-commando', () => {
-    expect(() => maakSqlKlaar(`${kop}\\! echo hallo\n${slot}`)).toThrow(/psql-commando/);
-    expect(() => maakSqlKlaar(`${kop}\\connect beheer\n${slot}`)).toThrow(/psql-commando/);
+describe('BlokkadeNietTerug (AUD-005)', () => {
+  it('noemt de aanvragen en de bevestiging, maar niets dat op een BSN lijkt', () => {
+    const fout = new BlokkadeNietTerug(['JA-8', '999990019']);
+    expect(fout).toBeInstanceOf(HerstelGeweigerd);
+    expect(fout.message).toContain('JA-8, (ID niet getoond)');
+    expect(fout.message).toContain('--blokkade-vervalt=<aanvraag>');
+    expect(fout.message).not.toContain('999990019');
   });
 });
 

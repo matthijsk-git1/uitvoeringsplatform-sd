@@ -58,3 +58,19 @@ export const fotoVanDeConsulent: Document = {
   toegevoegdOp: '2026-11-16T09:12:00.000Z',
   zichtbaarVoorDeInwoner: 'nee',
 };
+
+/**
+ * De offerte zoals de lijst haar geeft bij een afgehandelde zaak (GC-177): met de categorie, de grondslag en de vroegste
+ * dag van vernietigen van de zaak (R-034 van archief).
+ */
+export const offerteMetBewaring: Document = {
+  ...offerte,
+  bewaring: {
+    categorie: { nummer: '8.1.1', omschrijving: 'Wmo-voorziening verstrekt' },
+    grondslag: 'Wmo 2015 art. 5.3.4',
+    vroegsteDagVanVernietigen: '2042-02-15',
+  },
+};
+
+/** De offerte in de lijst bij een zaak die nog loopt: geen categorie (GC-176). */
+export const offerteZonderCategorie: Document = { ...offerte, bewaring: null };

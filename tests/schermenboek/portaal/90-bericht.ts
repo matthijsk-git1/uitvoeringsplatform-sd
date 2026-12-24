@@ -1,7 +1,21 @@
-import { ok, type Scherm } from '../scherm.ts';
-import { bericht, inwoner } from './voorbeelden.ts';
+import {
+  beschikking,
+  jeugdbesluit,
+  jeugdontvangstbevestiging,
+  ontvangstbevestiging,
+  ontvangstbevestigingAanvraag,
+  verslagVersie1,
+  verslagVersie1Vervangen,
+  verslagVersie2,
+  voorkeurOpnieuwInstellen,
+} from '../../../apps/portaal/src/voorbeelden/bericht.ts';
+import { inwoner } from '../../../apps/portaal/src/voorbeelden/ik.ts';
+import { nietGevonden, ok, type Scherm } from '../scherm.ts';
 
-// Eén bericht: de ontvangstbevestiging van een melding (R-021).
+// Eén bericht (R-021): de ontvangstbevestiging van een melding, het bericht bij een verstrekte versie van het verslag
+// (R-014, R-017), of na een herstel het bericht om de keuze voor e-mail opnieuw in te stellen (KG9).
+const api = (id: string) => `GET /api/portaal/berichten/${id}`;
+
 export const scherm: Scherm = {
   titel: 'Bericht',
   wie: inwoner,
@@ -9,9 +23,80 @@ export const scherm: Scherm = {
     {
       naam: 'ontvangstbevestiging',
       beschrijving: 'De ontvangstbevestiging als bericht',
-      adres: `/berichten/${bericht.id}`,
-      bff: { [`GET /api/portaal/berichten/${bericht.id}`]: ok(bericht) },
+      adres: `/berichten/${ontvangstbevestiging.id}`,
+      bff: { [api(ontvangstbevestiging.id)]: ok(ontvangstbevestiging) },
       klaar: (pagina) => pagina.getByRole('heading', { level: 1, name: 'Uw melding is ontvangen' }),
+    },
+    {
+      naam: 'verslag',
+      beschrijving: 'Het verslag van het onderzoek staat klaar (versie 1)',
+      adres: `/berichten/${verslagVersie1.id}`,
+      bff: { [api(verslagVersie1.id)]: ok(verslagVersie1) },
+      klaar: (pagina) => pagina.getByRole('heading', { level: 1, name: 'Het verslag van het onderzoek staat klaar' }),
+    },
+    {
+      naam: 'verslag-nieuwere-versie',
+      beschrijving: 'Het bericht bij versie 1, terwijl er intussen een nieuwere versie is',
+      adres: `/berichten/${verslagVersie1Vervangen.id}`,
+      bff: { [api(verslagVersie1Vervangen.id)]: ok(verslagVersie1Vervangen) },
+      klaar: (pagina) => pagina.getByText('Er is intussen een nieuwere versie van het verslag', { exact: false }),
+    },
+    {
+      naam: 'verslag-nieuwe-versie',
+      beschrijving: 'Er is een nieuwe versie van het verslag, na een verzoek om correctie (versie 2)',
+      adres: `/berichten/${verslagVersie2.id}`,
+      bff: { [api(verslagVersie2.id)]: ok(verslagVersie2) },
+      klaar: (pagina) => pagina.getByRole('heading', { level: 1, name: 'Er is een nieuwe versie van het verslag' }),
+    },
+    {
+      naam: 'ontvangstbevestiging-aanvraag',
+      beschrijving: 'De ontvangstbevestiging van de aanvraag, met de uiterste beslisdatum (R-025)',
+      adres: `/berichten/${ontvangstbevestigingAanvraag.id}`,
+      bff: { [api(ontvangstbevestigingAanvraag.id)]: ok(ontvangstbevestigingAanvraag) },
+      klaar: (pagina) => pagina.getByRole('heading', { level: 1, name: 'Uw aanvraag is ontvangen' }),
+    },
+    {
+      naam: 'beschikking',
+      beschrijving: 'De beschikking: het besluit, de motivering, bezwaar en namens wie (R-030)',
+      adres: `/berichten/${beschikking.id}`,
+      bff: { [api(beschikking.id)]: ok(beschikking) },
+      klaar: (pagina) => pagina.getByRole('heading', { level: 1, name: 'Besluit op uw aanvraag' }),
+    },
+    {
+      naam: 'jeugd-ontvangstbevestiging',
+      beschrijving: 'De ontvangstbevestiging van een aanvraag voor jeugdhulp (R-037 van jeugd)',
+      adres: `/berichten/${jeugdontvangstbevestiging.id}`,
+      bff: { [api(jeugdontvangstbevestiging.id)]: ok(jeugdontvangstbevestiging) },
+      klaar: (pagina) => pagina.getByRole('heading', { level: 1, name: 'Uw aanvraag voor jeugdhulp is ontvangen' }),
+    },
+    {
+      naam: 'jeugd-besluit',
+      beschrijving:
+        'Het besluit op een aanvraag voor jeugdhulp, met voor wie, de aanbieder en bezwaar (R-043 van jeugd)',
+      adres: `/berichten/${jeugdbesluit.id}`,
+      bff: { [api(jeugdbesluit.id)]: ok(jeugdbesluit) },
+      klaar: (pagina) => pagina.getByRole('heading', { level: 1, name: 'Besluit op uw aanvraag voor jeugdhulp' }),
+    },
+    {
+      naam: 'voorkeur-opnieuw-instellen',
+      beschrijving: 'Na een herstel uit een back-up: stel uw keuze voor e-mail opnieuw in',
+      adres: `/berichten/${voorkeurOpnieuwInstellen.id}`,
+      bff: { [api(voorkeurOpnieuwInstellen.id)]: ok(voorkeurOpnieuwInstellen) },
+      klaar: (pagina) => pagina.getByRole('link', { name: 'Naar uw keuze voor e-mail' }),
+    },
+    {
+      naam: 'niet-gevonden',
+      beschrijving: 'Niet gevonden, of niet van u (404)',
+      adres: '/berichten/B-9',
+      bff: { [api('B-9')]: nietGevonden },
+      klaar: (pagina) => pagina.getByRole('heading', { level: 1, name: 'Bericht niet gevonden' }),
+    },
+    {
+      naam: 'fout',
+      beschrijving: 'Het bericht kon niet worden opgehaald',
+      adres: `/berichten/${ontvangstbevestiging.id}`,
+      bff: { [api(ontvangstbevestiging.id)]: { status: 500 } },
+      klaar: (pagina) => pagina.getByRole('alert').getByText(/Het bericht kon niet worden opgehaald/),
     },
   ],
 };

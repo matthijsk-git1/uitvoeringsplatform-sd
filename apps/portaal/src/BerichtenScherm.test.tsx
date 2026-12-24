@@ -1,0 +1,391 @@
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { App } from './App';
+import { gebruikNepBff } from './test/nep-bff';
+import {
+  beschikking,
+  jeugdbesluit,
+  jeugdontvangstbevestiging,
+  ontvangstbevestigingAanvraag,
+  verslagVersie1,
+  verslagVersie1Vervangen,
+  verslagVersie2,
+} from './voorbeelden/bericht';
+import { berichtenMetAanvraag, berichtenMetBeschikking, berichtenVanTweeDomeinen } from './voorbeelden/berichten';
+
+// De berichten (`/berichten`, `/berichten/:id`) en de keuze voor de kennisgeving per e-mail.
+
+const bff = gebruikNepBff();
+
+describe('mijn zaken (P3)', () => {
+  beforeEach(() => bff.ingelogd());
+
+  it('berichten: de ontvangstbevestiging als bericht, en het bericht zelf met de datums (R-021, GC-051)', async () => {
+    window.history.replaceState({}, '', '/berichten');
+    bff.routes['GET /api/portaal/berichten'] = () => ({
+      status: 200,
+      lichaam: [
+        {
+          domein: 'wmo',
+          id: 'B-M-1',
+          melding: 'M-1',
+          soort: 'ontvangstbevestiging',
+          toegankelijkOp: '2026-11-20T13:00:00.000Z',
+        },
+      ],
+    });
+    bff.routes['GET /api/portaal/kennisgeving'] = () => ({
+      status: 200,
+      lichaam: { adres: null, wilKennisgeving: true, opnieuwInstellen: false },
+    });
+    render(<App />);
+
+    const link = await screen.findByRole('link', { name: 'Ontvangstbevestiging van 20 november 2026' });
+    expect(link.getAttribute('href')).toBe('/berichten/B-M-1');
+    cleanup();
+
+    window.history.replaceState({}, '', '/berichten/B-M-1');
+    bff.routes['GET /api/portaal/berichten/B-M-1'] = () => ({
+      status: 200,
+      lichaam: {
+        domein: 'wmo',
+        id: 'B-M-1',
+        melding: 'M-1',
+        soort: 'ontvangstbevestiging',
+        toegankelijkOp: '2026-11-20T13:00:00.000Z',
+        inhoud: {
+          meldingsdatum: '2026-11-20',
+          onderzoek: { einddatum: '2027-01-04', uitleg: 'Onderzoek uitleg.' },
+          persoonlijkPlan: { totEnMet: '2026-11-27', uitleg: 'Plan uitleg.' },
+          cliëntondersteuning: { uitleg: 'Ondersteuning uitleg.' },
+        },
+      },
+    });
+    render(<App />);
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Uw melding is ontvangen' })).toBeTruthy();
+    expect(screen.getByText('4 januari 2027')).toBeTruthy();
+    expect(screen.getByText('27 november 2026')).toBeTruthy();
+  });
+
+  it('kennisgeving per e-mail: opslaan met de CSRF-header; aanmelden zonder geldig adres geeft een foutmelding', async () => {
+    window.history.replaceState({}, '', '/berichten');
+    bff.routes['GET /api/portaal/berichten'] = () => ({ status: 200, lichaam: [] });
+    bff.routes['GET /api/portaal/kennisgeving'] = () => ({
+      status: 200,
+      lichaam: { adres: null, wilKennisgeving: true, opnieuwInstellen: false },
+    });
+    let antwoord = { status: 422 } as { status: number; lichaam?: unknown };
+    bff.routes['PUT /api/portaal/kennisgeving'] = () => antwoord;
+    render(<App />);
+    await screen.findByText('Er zijn nog geen berichten.');
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Opslaan' }));
+    expect(await screen.findByText('Vul een geldig e-mailadres in, of vink de e-mail uit.')).toBeTruthy();
+
+    antwoord = {
+      status: 200,
+      lichaam: { adres: 'kees.dehoop@example.org', wilKennisgeving: true, opnieuwInstellen: false },
+    };
+    fireEvent.change(screen.getByLabelText('Uw e-mailadres'), { target: { value: 'kees.dehoop@example.org' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Opslaan' }));
+
+    expect((await screen.findByRole('status')).textContent).toBe('Uw voorkeur is opgeslagen.');
+    const put = bff.verzoeken.filter((v) => v.methode === 'PUT').at(-1);
+    expect(put?.headers.get('X-Werkplek')).toBe('1');
+    expect(JSON.parse(put?.lichaam ?? '')).toEqual({ adres: 'kees.dehoop@example.org', wilKennisgeving: true });
+  });
+
+  // KG9 (ADR-0031, aanvulling 2026-11-14): na een herstel een bericht en een melding bij de voorkeur.
+  it('na een herstel: het bericht in de lijst en het bericht zelf, zonder melding', async () => {
+    window.history.replaceState({}, '', '/berichten');
+    bff.routes['GET /api/portaal/berichten'] = () => ({
+      status: 200,
+      lichaam: [
+        {
+          domein: 'wmo',
+          id: 'B-HERSTEL-1',
+          melding: null,
+          soort: 'voorkeur opnieuw instellen',
+          toegankelijkOp: '2026-11-14T10:00:00.000Z',
+        },
+      ],
+    });
+    bff.routes['GET /api/portaal/kennisgeving'] = () => ({
+      status: 200,
+      lichaam: { adres: 'kees.dehoop@example.org', wilKennisgeving: true, opnieuwInstellen: true },
+    });
+    render(<App />);
+
+    const link = await screen.findByRole('link', { name: 'Uw keuze voor e-mail van 14 november 2026' });
+    expect(link.getAttribute('href')).toBe('/berichten/B-HERSTEL-1');
+    cleanup();
+
+    const tekst =
+      'We hebben een back-up teruggezet. Uw keuze voor e-mail is daardoor misschien niet meer juist. ' +
+      'Stel die opnieuw in onder Berichten, bij "E-mail als er een bericht klaarstaat". ' +
+      'Tot u dat doet, sturen we u geen e-mail als er een nieuw bericht voor u klaarstaat.';
+    window.history.replaceState({}, '', '/berichten/B-HERSTEL-1');
+    bff.routes['GET /api/portaal/berichten/B-HERSTEL-1'] = () => ({
+      status: 200,
+      lichaam: {
+        domein: 'wmo',
+        id: 'B-HERSTEL-1',
+        melding: null,
+        soort: 'voorkeur opnieuw instellen',
+        toegankelijkOp: '2026-11-14T10:00:00.000Z',
+        inhoud: { tekst },
+      },
+    });
+    render(<App />);
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Stel uw keuze voor e-mail opnieuw in' })).toBeTruthy();
+    expect(screen.getByText(tekst)).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Bekijk uw melding' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Naar uw keuze voor e-mail' }).getAttribute('href')).toBe(
+      '/berichten#kennisgeving',
+    );
+  });
+
+  it('na een herstel: een melding bij de keuze voor e-mail, tot die is opgeslagen', async () => {
+    window.history.replaceState({}, '', '/berichten');
+    bff.routes['GET /api/portaal/berichten'] = () => ({ status: 200, lichaam: [] });
+    bff.routes['GET /api/portaal/kennisgeving'] = () => ({
+      status: 200,
+      lichaam: { adres: 'kees.dehoop@example.org', wilKennisgeving: true, opnieuwInstellen: true },
+    });
+    bff.routes['PUT /api/portaal/kennisgeving'] = () => ({
+      status: 200,
+      lichaam: { adres: 'kees.dehoop@example.org', wilKennisgeving: true, opnieuwInstellen: false },
+    });
+    render(<App />);
+
+    expect(await screen.findByText(/Kijk uw keuze hieronder na en kies Opslaan/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Opslaan' }));
+
+    expect((await screen.findByRole('status')).textContent).toBe('Uw voorkeur is opgeslagen.');
+    expect(screen.queryByText(/Kijk uw keuze hieronder na en kies Opslaan/)).toBeNull();
+    const put = bff.verzoeken.filter((v) => v.methode === 'PUT').at(-1);
+    expect(JSON.parse(put?.lichaam ?? '')).toEqual({ adres: 'kees.dehoop@example.org', wilKennisgeving: true });
+  });
+});
+
+describe('het bericht bij het verslag (R-014, R-021; V-KG5, V-KG6)', () => {
+  beforeEach(() => bff.ingelogd());
+
+  it('in de lijst als verslag van het onderzoek, met de dag', async () => {
+    window.history.replaceState({}, '', '/berichten');
+    bff.routes['GET /api/portaal/berichten'] = () => ({
+      status: 200,
+      lichaam: [
+        {
+          domein: 'wmo',
+          id: verslagVersie1.id,
+          melding: verslagVersie1.melding,
+          soort: 'verslag',
+          toegankelijkOp: verslagVersie1.toegankelijkOp,
+        },
+      ],
+    });
+    bff.routes['GET /api/portaal/kennisgeving'] = () => ({
+      status: 200,
+      lichaam: { adres: null, wilKennisgeving: true, opnieuwInstellen: false },
+    });
+    render(<App />);
+
+    const link = await screen.findByRole('link', { name: 'Verslag van het onderzoek van 3 november 2026' });
+    expect(link.getAttribute('href')).toBe(`/berichten/${verslagVersie1.id}`);
+  });
+
+  it('versie 1: de kop, versie en dag, en de link naar het verslag; geen onderwerpen', async () => {
+    window.history.replaceState({}, '', `/berichten/${verslagVersie1.id}`);
+    bff.routes[`GET /api/portaal/berichten/${verslagVersie1.id}`] = () => ({ status: 200, lichaam: verslagVersie1 });
+    render(<App />);
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Het verslag van het onderzoek staat klaar' }),
+    ).toBeTruthy();
+    expect(screen.getByText('Versie 1, gedeeld op 3 november 2026.')).toBeTruthy();
+    expect(screen.queryByText(/nieuwere versie/)).toBeNull();
+    expect(screen.getByRole('link', { name: 'Bekijk het verslag' }).getAttribute('href')).toBe(
+      `/meldingen/${verslagVersie1.melding}/verslag`,
+    );
+  });
+
+  it('V-KG6: het bericht over versie 1 zegt dat er een nieuwere versie is; de link gaat naar het verslag', async () => {
+    window.history.replaceState({}, '', `/berichten/${verslagVersie1Vervangen.id}`);
+    bff.routes[`GET /api/portaal/berichten/${verslagVersie1Vervangen.id}`] = () => ({
+      status: 200,
+      lichaam: verslagVersie1Vervangen,
+    });
+    render(<App />);
+
+    expect(
+      await screen.findByText('Er is intussen een nieuwere versie van het verslag. U ziet altijd de laatste versie.'),
+    ).toBeTruthy();
+    expect(screen.getByText('Versie 1, gedeeld op 3 november 2026.')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Bekijk het verslag' })).toBeTruthy();
+  });
+
+  it('V-KG6: het bericht bij versie 2 noemt een nieuwe versie die de vorige vervangt', async () => {
+    window.history.replaceState({}, '', `/berichten/${verslagVersie2.id}`);
+    bff.routes[`GET /api/portaal/berichten/${verslagVersie2.id}`] = () => ({ status: 200, lichaam: verslagVersie2 });
+    render(<App />);
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Er is een nieuwe versie van het verslag' }),
+    ).toBeTruthy();
+    expect(screen.getByText('Versie 2, gedeeld op 10 november 2026. Deze versie vervangt de vorige.')).toBeTruthy();
+  });
+});
+
+describe('de ontvangstbevestiging van de aanvraag (R-025, R-021)', () => {
+  beforeEach(() => bff.ingelogd());
+
+  it('in de lijst, met de dag', async () => {
+    window.history.replaceState({}, '', '/berichten');
+    bff.routes['GET /api/portaal/berichten'] = () => ({ status: 200, lichaam: berichtenMetAanvraag });
+    bff.routes['GET /api/portaal/kennisgeving'] = () => ({
+      status: 200,
+      lichaam: { adres: null, wilKennisgeving: true, opnieuwInstellen: false },
+    });
+    render(<App />);
+
+    const link = await screen.findByRole('link', { name: 'Ontvangstbevestiging van uw aanvraag van 17 november 2026' });
+    expect(link.getAttribute('href')).toBe(`/berichten/${ontvangstbevestigingAanvraag.id}`);
+  });
+
+  it('het bericht: wat is aangevraagd, de aanvraagdatum, de uiterste beslisdatum en de link naar de melding', async () => {
+    window.history.replaceState({}, '', `/berichten/${ontvangstbevestigingAanvraag.id}`);
+    bff.routes[`GET /api/portaal/berichten/${ontvangstbevestigingAanvraag.id}`] = () => ({
+      status: 200,
+      lichaam: ontvangstbevestigingAanvraag,
+    });
+    render(<App />);
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Uw aanvraag is ontvangen' })).toBeTruthy();
+    expect(screen.getByText('hulp bij het huishouden')).toBeTruthy();
+    expect(screen.getByText('17 november 2026')).toBeTruthy();
+    expect(screen.getByText('1 december 2026')).toBeTruthy();
+    expect(screen.getByText(ontvangstbevestigingAanvraag.inhoud.beslistermijn.uitleg)).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Bekijk uw melding' }).getAttribute('href')).toBe(
+      `/meldingen/${ontvangstbevestigingAanvraag.melding}`,
+    );
+  });
+});
+
+describe('de beschikking als bericht (R-030, R-021; GC-155, GC-156)', () => {
+  beforeEach(() => bff.ingelogd());
+
+  it('in de lijst, met de dag', async () => {
+    window.history.replaceState({}, '', '/berichten');
+    bff.routes['GET /api/portaal/berichten'] = () => ({ status: 200, lichaam: berichtenMetBeschikking });
+    bff.routes['GET /api/portaal/kennisgeving'] = () => ({
+      status: 200,
+      lichaam: { adres: null, wilKennisgeving: true, opnieuwInstellen: false },
+    });
+    render(<App />);
+
+    const link = await screen.findByRole('link', { name: 'Besluit op uw aanvraag van 24 november 2026' });
+    expect(link.getAttribute('href')).toBe(`/berichten/${beschikking.id}`);
+  });
+
+  it('opmaak of script in de motivering staat er als gewone tekst (dreigingsmodel besluit.md, BS-T7)', async () => {
+    const motivering = 'Zie <b>het verslag</b><img src=x onerror="document.title=1"><script>document.title=2</script>';
+    window.history.replaceState({}, '', `/berichten/${beschikking.id}`);
+    bff.routes[`GET /api/portaal/berichten/${beschikking.id}`] = () => ({
+      status: 200,
+      lichaam: { ...beschikking, inhoud: { ...beschikking.inhoud, motivering } },
+    });
+    const { container } = render(<App />);
+
+    expect(await screen.findByText(motivering)).toBeTruthy();
+    expect(container.querySelector('b, img, script')).toBeNull();
+  });
+
+  it('het bericht: het besluit, de motivering, de rechtsmiddelen met de laatste dag, namens wie en de dagtekening', async () => {
+    window.history.replaceState({}, '', `/berichten/${beschikking.id}`);
+    bff.routes[`GET /api/portaal/berichten/${beschikking.id}`] = () => ({ status: 200, lichaam: beschikking });
+    render(<App />);
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Besluit op uw aanvraag' })).toBeTruthy();
+    expect(screen.getByText(beschikking.inhoud.besluit)).toBeTruthy();
+    expect(screen.getByText('24 november 2026')).toBeTruthy();
+    expect(screen.getByText('17 november 2026')).toBeTruthy();
+    expect(screen.getByText('hulp bij het huishouden, in natura')).toBeTruthy();
+    expect(screen.getByText('3 uur per week')).toBeTruthy();
+    expect(screen.getByText(beschikking.inhoud.motivering)).toBeTruthy();
+    expect(screen.getByText(beschikking.inhoud.rechtsmiddelen)).toBeTruthy();
+    expect(screen.getByText('Bezwaar maken kan tot en met 5 januari 2027.')).toBeTruthy();
+    expect(
+      screen.getByText(
+        'Dit besluit is genomen namens het college van burgemeester en wethouders van Vlietdorp, teammanager Wmo (Mandaatbesluit Vlietdorp 2026 (synthetisch)).',
+      ),
+    ).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Bekijk uw melding' }).getAttribute('href')).toBe(
+      `/meldingen/${beschikking.melding}`,
+    );
+  });
+});
+
+describe('berichten van Jeugd in dezelfde lijst (R-037 en R-043 van jeugd; ADR-0031, aanvulling 2026-12-22)', () => {
+  beforeEach(() => bff.ingelogd());
+
+  async function open(bericht: { id: string }) {
+    window.history.replaceState({}, '', `/berichten/${bericht.id}`);
+    bff.routes[`GET /api/portaal/berichten/${bericht.id}`] = () => ({ status: 200, lichaam: bericht });
+    render(<App />);
+  }
+
+  it('beide domeinen door elkaar, in de volgorde van de API; de lijst zegt niet over welk kind het gaat', async () => {
+    window.history.replaceState({}, '', '/berichten');
+    bff.routes['GET /api/portaal/berichten'] = () => ({ status: 200, lichaam: berichtenVanTweeDomeinen });
+    bff.routes['GET /api/portaal/kennisgeving'] = () => ({
+      status: 200,
+      lichaam: { adres: null, wilKennisgeving: true, opnieuwInstellen: false },
+    });
+    render(<App />);
+
+    await screen.findByRole('link', { name: 'Besluit op uw aanvraag voor jeugdhulp van 14 december 2026' });
+    const links = screen.getAllByRole('link').map((l) => [l.textContent, l.getAttribute('href')]);
+    expect(links.filter(([, href]) => href?.startsWith('/berichten/'))).toEqual([
+      ['Besluit op uw aanvraag voor jeugdhulp van 14 december 2026', '/berichten/JB-2'],
+      ['Ontvangstbevestiging van uw aanvraag voor jeugdhulp van 16 november 2026', '/berichten/JB-1'],
+      ['Ontvangstbevestiging van 20 oktober 2026', '/berichten/B-M-1'],
+    ]);
+    expect(document.body.textContent).not.toContain('Kyona');
+  });
+
+  it('de ontvangstbevestiging: de datums, wat er nu gebeurt en waar de ouder terecht kan', async () => {
+    await open(jeugdontvangstbevestiging);
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Uw aanvraag voor jeugdhulp is ontvangen' }),
+    ).toBeTruthy();
+    expect(screen.getByText('11 januari 2027')).toBeTruthy();
+    for (const titel of ['Wat gebeurt er nu?', 'Kan de hulp niet wachten?', 'Vertrouwenspersoon']) {
+      expect(screen.getByRole('heading', { name: titel })).toBeTruthy();
+    }
+    expect(screen.getByRole('link', { name: 'Bekijk uw aanvraag' }).getAttribute('href')).toBe('/jeugd/aanvragen/JA-1');
+  });
+
+  it('het besluit: voor wie, wat, door wie, waarom, en hoe en tot wanneer bezwaar kan (R-043)', async () => {
+    await open(jeugdbesluit);
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Besluit op uw aanvraag voor jeugdhulp' }),
+    ).toBeTruthy();
+    for (const tekst of [
+      'Kyona Synthetisch',
+      'ambulante jeugdhulp, in natura',
+      'Jeugdhulp De Linde (synthetisch)',
+      '2 uur per week',
+      'Synthetische motivering: uit het onderzoek volgt dat ambulante hulp nodig is.',
+      'Dit besluit is genomen op grond van: Jeugdwet, art. 2.3.',
+      'Bezwaar maken kan tot en met 25 januari 2027.',
+    ]) {
+      expect(screen.getByText(tekst)).toBeTruthy();
+    }
+    expect(screen.queryByRole('link', { name: 'Bekijk uw melding' })).toBeNull();
+  });
+});

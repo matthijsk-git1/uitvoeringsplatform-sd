@@ -15,3 +15,5 @@ scripts
 tests
 infra/*
 !infra/images
+# De XSD's van iWmo gaan mee in het image van de API (ADR-0039), de zip niet.
+apps/api/iwmo-xsd/*.zip

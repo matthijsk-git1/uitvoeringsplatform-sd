@@ -1,0 +1,291 @@
+import {
+  type AndereOuderUitkomst,
+  type Geweigerd,
+  type JeugdaanvraagBevestigd,
+  type JeugdbesluitVoorDeOuder,
+  type JeugddossierVoorDeConsulent,
+  type JeugdzaakVoorDeConsulent,
+  TEKSTEN,
+  VraagJeugdhulpInHetPortaal,
+  WerkMetJeugd,
+} from '../../dsl/poorten-jeugd.ts';
+import { gebruikersnaam, gemeenteVan, omgeving } from '../context.ts';
+import { gebruikerId, token } from './aanmelden.ts';
+
+// API-driver van Jeugd (ADR-0016): alle paden, statuscodes en velden staan hier. Hoe een verzoek de API bereikt, krijgt de
+// driver mee: met een eigen token (hieronder), of door de BFF heen met de sessie van een ingelogde browser
+// (`../browser/jeugd-via-de-browser.ts`). Zo lopen de stappen die een scenario alleen klaarzetten in beide runs gelijk.
+
+export interface Antwoord {
+  readonly status: number;
+  readonly tekst: string;
+}
+export type Verzoek = (methode: 'GET' | 'POST' | 'PUT', pad: string, body?: unknown) => Promise<Antwoord>;
+
+/** Rechtstreeks naar de API, elke keer met een vers token van deze gebruiker. */
+export const metToken =
+  (gebruiker: string): Verzoek =>
+  async (methode, pad, body) => {
+    const bearer = await token(gemeenteVan(gebruiker), gebruikersnaam(gebruiker));
+    const antwoord = await fetch(new URL(pad, omgeving('API_URL')), {
+      method: methode,
+      headers: {
+        authorization: `Bearer ${bearer}`,
+        ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+      },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
+    return { status: antwoord.status, tekst: await antwoord.text() };
+  };
+
+/** Het antwoord als het gelukt is; elke andere status is een fout in het scenario, nooit een stille weigering. */
+async function gelukt<T>(verzoek: Verzoek, ...[methode, pad, body]: Parameters<Verzoek>): Promise<T> {
+  const { status, tekst } = await verzoek(methode, pad, body);
+  if (status !== 200 && status !== 201) throw new Error(`${methode} ${pad}: onverwacht ${status}`);
+  return (tekst === '' ? undefined : JSON.parse(tekst)) as T;
+}
+
+const alsTekst = ({ status, tekst }: Antwoord): string => `${status} ${tekst}`;
+
+/** Een toekenning met elk verplicht deel (R-043), met vaste datums. */
+const TOEKENNING = {
+  aanbieder: 'aanbieder-vlietdorp',
+  motivering: TEKSTEN.motivering,
+  ingangsdatum: '2027-04-01',
+  einddatum: '2027-09-30',
+  omvang: { volume: 2, eenheid: 'uur', frequentie: 'per week' },
+} as const;
+
+const BEOORDELING = {
+  ...Object.fromEntries(
+    ['hulpvraag', 'problemen', 'nodigeHulp', 'eigenMogelijkheden', 'andereWet', 'betrokkenheidKind'].map((deel) => [
+      deel,
+      TEKSTEN.beoordeling,
+    ]),
+  ),
+  verantwoordelijke: 'Synthetische jeugdprofessional',
+};
+
+/** Een klein synthetisch document. */
+const PDF = Buffer.from('%PDF-1.4 synthetisch document voor de specificaties').toString('base64');
+
+export class WerkMetJeugdViaDeApi extends WerkMetJeugd {
+  readonly #verzoek: Verzoek;
+
+  constructor(medewerker: string, verzoek: Verzoek = metToken(medewerker)) {
+    super();
+    this.#verzoek = verzoek;
+  }
+
+  async #doe<T>(methode: 'GET' | 'POST' | 'PUT', aanvraag: string, pad: string, body?: unknown): Promise<T> {
+    return gelukt<T>(this.#verzoek, methode, `/jeugd/aanvragen/${encodeURIComponent(aanvraag)}${pad}`, body);
+  }
+
+  async pakOp(aanvraag: string): Promise<void> {
+    await this.#doe('POST', aanvraag, '/oppakken', {});
+  }
+
+  async antwoordOpAanvraag(aanvraag: string): Promise<string> {
+    return alsTekst(await this.#verzoek('GET', `/jeugd/aanvragen/${encodeURIComponent(aanvraag)}`));
+  }
+
+  async antwoordOpMelding(melding: string): Promise<string> {
+    return alsTekst(await this.#verzoek('GET', `/meldingen/${encodeURIComponent(melding)}`));
+  }
+
+  async eigenWerk(domein: 'Wmo' | 'Jeugd'): Promise<string> {
+    const lijsten = domein === 'Wmo' ? ['/werkvoorraad', '/taken'] : ['/jeugd/werkvoorraad'];
+    const antwoorden = [];
+    for (const lijst of lijsten) antwoorden.push(await gelukt<unknown>(this.#verzoek, 'GET', lijst));
+    return JSON.stringify(antwoorden);
+  }
+
+  async zaak(aanvraag: string): Promise<JeugdzaakVoorDeConsulent> {
+    const zaak = await this.#doe<{ taken: string[]; toewijzing: { stand: string } | null }>('GET', aanvraag, '');
+    return { taken: zaak.taken, toewijzing: zaak.toewijzing?.stand ?? null };
+  }
+
+  async dossier(aanvraag: string): Promise<JeugddossierVoorDeConsulent> {
+    const { dossier } = await this.#doe<{
+      dossier: {
+        geslotenOp: string | null;
+        bezwaarTot: string | null;
+        bewaring: { bewaartermijnJaren: number } | 'geen categorie' | null;
+      };
+    }>('GET', aanvraag, '');
+    const { geslotenOp, bezwaarTot, bewaring } = dossier;
+    return {
+      gesloten: geslotenOp !== null,
+      bezwaarTot,
+      bewaartermijnJaren: bewaring === null || bewaring === 'geen categorie' ? null : bewaring.bewaartermijnJaren,
+    };
+  }
+
+  async legUitkomstAndereOuderVast(aanvraag: string, uitkomst: AndereOuderUitkomst, dag: string): Promise<void> {
+    await this.#doe('POST', aanvraag, '/andere-ouder', { uitkomst, dag, manier: 'telefoon' });
+  }
+
+  async beoordeel(aanvraag: string): Promise<'opgeslagen' | 'geweigerd'> {
+    const pad = `/jeugd/aanvragen/${encodeURIComponent(aanvraag)}/beoordeling`;
+    const nu = await this.#verzoek('GET', pad);
+    // Wie de aanvraag niet heeft, krijgt ook de versie niet te zien; de poging om op te slaan toetst het schrijven zelf.
+    const versie = nu.status === 200 ? (JSON.parse(nu.tekst) as { versie: number }).versie : 1;
+    const { status } = await this.#verzoek('PUT', pad, { ...BEOORDELING, versie });
+    if (status === 200) return 'opgeslagen';
+    if (status === 404) return 'geweigerd';
+    throw new Error(`PUT ${pad}: onverwacht ${status}`);
+  }
+
+  async deelDocument(aanvraag: string): Promise<string> {
+    const { id } = await this.#doe<{ id: string }>('POST', aanvraag, '/documenten', {
+      soort: 'informatie van school',
+      inhoud: PDF,
+    });
+    await this.#doe('POST', aanvraag, `/documenten/${encodeURIComponent(id)}/vrijgeven`, {});
+    return id;
+  }
+
+  async bereidToekenningVoorEnBiedAan(aanvraag: string): Promise<void> {
+    await this.#doe('POST', aanvraag, '/woonplaats', { uitkomst: 'in deze gemeente', grond: 'woonadres' });
+    if ((await this.beoordeel(aanvraag)) !== 'opgeslagen') throw new Error('De beoordeling is niet opgeslagen');
+    const { versie } = await this.#doe<{ versie: number }>('PUT', aanvraag, '/besluit', { ...TOEKENNING, versie: 0 });
+    await this.#doe('POST', aanvraag, '/besluit/aanbieden', { versie });
+  }
+
+  async stelVast(aanvraag: string): Promise<{ readonly bezwaarTot: string } | Geweigerd> {
+    const pad = `/jeugd/besluiten/${encodeURIComponent(aanvraag)}`;
+    const { versie, beoordelingsversie } = await gelukt<{ versie: number; beoordelingsversie: number }>(
+      this.#verzoek,
+      'GET',
+      pad,
+    );
+    const { status, tekst } = await this.#verzoek('POST', `${pad}/vaststellen`, { versie, beoordelingsversie });
+    if (status === 200) return { bezwaarTot: (JSON.parse(tekst) as { bezwaarTot: string }).bezwaarTot };
+    if (status === 422) return { geweigerd: (JSON.parse(tekst) as { reden: string }).reden };
+    throw new Error(`POST ${pad}/vaststellen: onverwacht ${status}`);
+  }
+
+  async verstuurToewijzingOpnieuw(aanvraag: string): Promise<void> {
+    await this.#doe('POST', aanvraag, '/toewijzing/opnieuw-versturen', { telefoon: '' });
+  }
+
+  async sluitDossier(aanvraag: string): Promise<'gesloten' | (Geweigerd & { readonly openstaand: readonly string[] })> {
+    const pad = `/jeugd/aanvragen/${encodeURIComponent(aanvraag)}/sluiten`;
+    const { status, tekst } = await this.#verzoek('POST', pad, {});
+    if (status === 200) return 'gesloten';
+    if (status !== 409) throw new Error(`POST ${pad}: onverwacht ${status}`);
+    const { reden, openstaand } = JSON.parse(tekst) as { reden: string; openstaand?: string[] };
+    return { geweigerd: reden, openstaand: openstaand ?? [] };
+  }
+
+  async herverdeel(aanvraag: string, van: string, naar: string): Promise<void> {
+    const id = (consulent: string) => gebruikerId(gemeenteVan(consulent), gebruikersnaam(consulent));
+    const verzoek = { van: await id(van), naar: await id(naar), reden: 'afwezig' };
+    await this.#doe('POST', aanvraag, '/toewijzen', verzoek);
+  }
+}
+
+/** Een kind zoals het portaal het aanbiedt: de sleutel is alleen van deze ouder (ADR-0043). */
+interface KindInHetPortaal {
+  sleutel: string;
+  voornaam: string;
+}
+// De laatst getoonde sleutel per kind. Een poging van een ouder die het kind niet ziet, gebruikt die van de andere ouder,
+// zoals iemand die hem afkijkt (dreigingsmodel `jeugd.md`, JG-S2).
+const getoondeSleutels = new Map<string, string>();
+
+export class VraagJeugdhulpInHetPortaalViaDeApi extends VraagJeugdhulpInHetPortaal {
+  readonly #verzoek: Verzoek;
+
+  constructor(ouder: string, verzoek: Verzoek = metToken(ouder)) {
+    super();
+    this.#verzoek = verzoek;
+  }
+
+  async kinderen(): Promise<readonly string[]> {
+    const kinderen = await gelukt<KindInHetPortaal[]>(this.#verzoek, 'GET', '/portaal/jeugd/kinderen');
+    for (const { voornaam, sleutel } of kinderen) getoondeSleutels.set(voornaam, sleutel);
+    return kinderen.map((k) => k.voornaam);
+  }
+
+  async #dienIn(kind: string): Promise<Antwoord> {
+    await this.kinderen();
+    const sleutel = getoondeSleutels.get(kind);
+    if (sleutel === undefined) throw new Error(`Het portaal toonde ${kind} nog aan niemand`);
+    return this.#verzoek('POST', '/portaal/jeugd/aanvragen', {
+      kind: sleutel,
+      voorziening: 'jeugdhulp-ambulant',
+      hulpvraag: TEKSTEN.hulpvraag,
+      instemmingPortaal: true,
+    });
+  }
+
+  async vraagAan(kind: string): Promise<JeugdaanvraagBevestigd> {
+    const { status, tekst } = await this.#dienIn(kind);
+    if (status !== 201) throw new Error(`POST /portaal/jeugd/aanvragen: onverwacht ${status}`);
+    const { id, ontvangstbevestiging: bevestiging } = JSON.parse(tekst) as {
+      id: string;
+      ontvangstbevestiging: {
+        datumVanOntvangst: string;
+        beslissing: { einddatum: string };
+        vertrouwenspersoon: { uitleg: string };
+      };
+    };
+    return {
+      aanvraag: id,
+      ontvangenOp: bevestiging.datumVanOntvangst,
+      beslissingUiterlijk: bevestiging.beslissing.einddatum,
+      vertrouwenspersoon: bevestiging.vertrouwenspersoon.uitleg,
+    };
+  }
+
+  async probeerAanTeVragen(kind: string): Promise<'aangevraagd' | 'geweigerd'> {
+    const { status } = await this.#dienIn(kind);
+    if (status === 201) return 'aangevraagd';
+    if (status === 404) return 'geweigerd';
+    throw new Error(`POST /portaal/jeugd/aanvragen: onverwacht ${status}`);
+  }
+
+  async staatBijDeZaken(aanvraag: string): Promise<boolean> {
+    const eigen = await gelukt<{ id: string }[]>(this.#verzoek, 'GET', '/portaal/jeugd/aanvragen');
+    return eigen.some((a) => a.id === aanvraag);
+  }
+
+  async antwoordOpAanvraag(aanvraag: string): Promise<string> {
+    return alsTekst(await this.#verzoek('GET', `/portaal/jeugd/aanvragen/${encodeURIComponent(aanvraag)}`));
+  }
+
+  async #berichtenOver(aanvraag: string): Promise<{ id: string; soort: string }[]> {
+    type InDeLijst = { id: string; soort: string; aanvraag?: string };
+    const berichten = await gelukt<InDeLijst[]>(this.#verzoek, 'GET', '/portaal/berichten');
+    return berichten.filter((b) => b.aanvraag === aanvraag);
+  }
+
+  async berichtenOver(aanvraag: string): Promise<readonly string[]> {
+    return (await this.#berichtenOver(aanvraag)).map((b) => b.soort);
+  }
+
+  async besluitBij(aanvraag: string): Promise<JeugdbesluitVoorDeOuder | null> {
+    const bericht = (await this.#berichtenOver(aanvraag)).find((b) => b.soort === 'besluit');
+    if (bericht === undefined) return null;
+    const { inhoud } = await gelukt<{ inhoud: { kind: string; bezwaarTot: string } }>(
+      this.#verzoek,
+      'GET',
+      `/portaal/berichten/${encodeURIComponent(bericht.id)}`,
+    );
+    return { bericht: bericht.id, kind: inhoud.kind, bezwaarTot: inhoud.bezwaarTot };
+  }
+
+  async gedeeldeDocumenten(aanvraag: string): Promise<readonly string[]> {
+    const pad = `/portaal/jeugd/aanvragen/${encodeURIComponent(aanvraag)}/documenten`;
+    return (await gelukt<{ id: string }[]>(this.#verzoek, 'GET', pad)).map((d) => d.id);
+  }
+
+  async haalDocumentOp(aanvraag: string, document: string): Promise<'opgehaald' | 'geweigerd'> {
+    const pad = `/portaal/jeugd/aanvragen/${encodeURIComponent(aanvraag)}/documenten/${encodeURIComponent(document)}`;
+    const { status } = await this.#verzoek('GET', pad);
+    if (status === 200) return 'opgehaald';
+    if (status === 404) return 'geweigerd';
+    throw new Error(`GET ${pad}: onverwacht ${status}`);
+  }
+}

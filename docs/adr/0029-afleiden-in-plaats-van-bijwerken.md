@@ -68,3 +68,56 @@ Elders in het systeem verandert wat is vastgelegd niet: de audit, de geschiedeni
   zie het besluit hierboven. [F]
 - Omkeerbaarheid: hoog. Naar optie B kan door de afgeleide waarden één keer op te slaan; de rijen
   blijven bestaan.
+
+## Aanvulling (2026-12-05): Mijn taken (W7)
+
+Spoor 3 van `docs/ontwerp/plan-vervolg-in-sporen.md`, met akkoord van Matthijs op 2026-12-05 (besluit 4 en 5).
+
+- [F] Sinds stap 1 van dat spoor kent `TAAKSOORTEN` ook `mogelijke dubbele persoon` (R-006). Ze staat bij de taken
+  van de zaak met dezelfde velden als elke taak. Van de persoon en de kandidaat komt niets mee (besluit 4).
+- [F] `GET /taken` (consulent): de open taken van de meldingen die nu aan jou zijn toegewezen. Een open taak heeft
+  geen rij in `taakafhandeling`. De takenlijst uit "Gevolgen" bestaat nu. Ze volgt dezelfde afleiding: welke taken
+  van jou zijn, volgt uit de toewijzing van de melding. Er is geen opgeslagen eigenaar en er komt geen kolom bij.
+- [F] Per taak de velden `id`, `soort`, `melding`, `correctieverzoek` en `sinds` (`MIJN_TAAK_VELDEN`; een test
+  bewaakt dat er geen veld bij komt). Er is geen veld `eigenaar`: dat ben jij. [P] De aanleiding is de soort (R-006,
+  R-010, R-017) met `sinds`, het tijdstip waarop de taak ontstond. De werkplek zegt die aanleiding in woorden. De reden
+  van een overdracht (C-R05) staat in de geschiedenis van toewijzingen (ADR-0027) en komt niet mee. Dat zou een
+  tweede bron in de lijst zijn, en de toelichting is vrije tekst. [P] De oudste taak eerst.
+- [F] Audit (besluit 5): per getoonde melding één regel `raadplegen` met het doel `onderzoek`, zoals de werkvoorraad
+  (ADR-0015). Een melding met twee taken geeft dus één regel. Zonder rol consulent, of als het doel `onderzoek` niet
+  bij je rollen past, volgt 403 zonder auditregel, zoals de werkvoorraad (B1). Er is dan nog geen melding om een
+  regel over te schrijven.
+- [F] Getest in `taken.controller.test.ts` (over HTTP met de echte guards: 401, 403, andere gemeente, de vaste
+  velden, de audit) en `taken.integratie.test.ts` (echte database en Keycloak: zonder toewijzing, afgehandeld, andere
+  gemeente, een mogelijke dubbele persoon zonder naam).
+- [F] Een taak `overdracht` afhandelen (besluit 6, akkoord van Matthijs op 2026-12-05; R-010):
+  `POST /meldingen/:id/taken/:taak/afhandelen`. Alleen de consulent aan wie de melding nu is toegewezen, met het
+  doel `onderzoek`. Het is een meldingroute, dus elke weigering geeft 404 met een auditregel, ook zonder rol consulent
+  (`@ToegangInUseCase`, ADR-0020). Afhandelen is een rij in `taakafhandeling`, zoals bij de correctie; er wordt niets
+  bijgewerkt. Een taak van een andere soort geeft ook 404: een correctieverzoek handel je af op het verslag (R-017),
+  een mogelijke dubbele persoon nog niet (V7 in R-006). Al afgehandeld geeft 409. Eerst de lock op de melding, dan
+  toetsen (ADR-0033, LES-0015): na de lock ziet een tweede afhandeling de eerste (409), en na herverdelen naar een
+  ander ziet de vorige consulent dat de melding niet meer van haar is (404). Even bezet geeft 503 met een auditregel
+  `taak afhandelen bezet`.
+- [P] Namen, ter beoordeling: in de audit `taak afhandelen` op objecttype `taak` (het ID van de taak), en bij een
+  weigering `taak afhandelen geweigerd` op de melding, of op de taak bij 409. In de werkplek een knop "Afhandelen"
+  bij elke open overdracht op Mijn taken, zonder vraag vooraf, met de toegankelijke naam "Overdracht van melding
+  M-1 van <sinds> afhandelen". Daarna komt de lijst opnieuw en verschijnt er een zin in de statusregio. Waarom
+  `taak afhandelen` en niet `overdracht afhandelen`: de route en de tabel zijn algemeen voor taken, en de audit noemt
+  de taak, waarvan de soort vastligt. Een tweede soort die je zo afhandelt, krijgt dan dezelfde regel.
+- [F] Getest in `overdracht-afhandelen.test.ts` (met een geheugenopslag die schrijven zonder lock weigert),
+  `taken.controller.test.ts` (over HTTP), `taken.integratie.test.ts` (echte database en Keycloak: zonder toewijzing,
+  een teamleider, een andere gemeente, zonder token) en `taken-gelijktijdig.integratie.test.ts` (twee echte
+  transacties met `pg_blocking_pids`).
+
+## Aanvulling (2026-12-12): de taak `retourbericht` en een open taak bij een afgeronde melding
+
+- [F] Een vierde taaksoort, `retourbericht` (R-032 van wmo-aanvraag; ADR-0038, optie 4A en 6A; migratie 0034): de
+  taak verwijst naar het uitgaande bericht en noemt de aanleiding. De systeemactor `ketenverzender` maakt haar; de
+  eigenaar is afgeleid uit de toewijzing van de melding, zoals bij elke taak.
+- [F] Ze wordt afgehandeld door de handeling `opnieuw versturen` (R-033), als een rij in `taakafhandeling`, in
+  dezelfde transactie als het nieuwe bericht. `POST /meldingen/:id/taken/:taak/afhandelen` blijft alleen voor
+  `overdracht`.
+- [F] Een open taak telt ook bij een afgeronde melding: `GET /taken` toont haar, en de melding blijft in de
+  teamwerkvoorraad en herverdeelbaar zolang de taak open is (`inTeamwerkvoorraad`, `teOverdragen`).
+

@@ -98,6 +98,21 @@ describe.each([
 });
 
 describe('een melding openen', () => {
+  it.each([
+    [teamleider, '#werkvoorraad-vandaag', 'de teamwerkvoorraad'],
+    [consulent, '#werkvoorraad-vandaag&zoek=test', 'de werkvoorraad'],
+    [consulent, '#https://voorbeeld.invalid/', 'de werkvoorraad'],
+  ] as const)(
+    'negeert een verkeerd terugkeeradres of een termijn voor een andere rol (%s, %s)',
+    async (ik, anker, naam) => {
+      bff.ingelogd(ik);
+      window.history.replaceState({}, '', `/meldingen/M-3${anker}`);
+      render(<App />);
+      const link = await screen.findByRole('link', { name: `Terug naar ${naam}` });
+      expect(link.getAttribute('href')).toBe('/');
+    },
+  );
+
   it('vanuit de werkvoorraad: het ID is een link naar de melding', async () => {
     bff.ingelogd();
     bff.routes['GET /api/werkvoorraad'] = ok(werkvoorraadMetEenMelding);

@@ -1,9 +1,10 @@
 import type { AuditRegel } from '../../audit/audittrail.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
 import type { Onderwerp } from '../domain/verslag.js';
-import { MeldingBezet } from './melding-bezet.js';
+import { MeldingBezet } from '../../bezet/melding-bezet.js';
 import type { MeldingGegevens } from './poorten.js';
 import type {
+  NieuwVerslagbericht,
   GegevenReactie,
   OpgeslagenConcept,
   OpgeslagenCorrectieverzoek,
@@ -22,6 +23,9 @@ import type {
  * vasthoudt, en houdt hem dan vast tot het einde van de eigen transactie. Wie schrijft zonder die lock,
  * krijgt een fout. Zo valt een vergeten lock op in een unittest.
  */
+/** Het `bijgewerkt` van een concept dat `zetConcept` klaarzet. */
+export const CONCEPT_BIJGEWERKT = '2026-10-19T12:00:00.000Z';
+
 export class GeheugenVerslagopslag implements Verslagtransacties, PortaalVerslagLezer {
   meldingen: MeldingGegevens[] = [];
   /** Melding naar persoon met de rol cliënt. */
@@ -33,6 +37,8 @@ export class GeheugenVerslagopslag implements Verslagtransacties, PortaalVerslag
   /** Per verslag en versie de reacties, in volgorde; de laatste telt. */
   reacties: { verslag: string; versie: number; persoon: string; reactie: GegevenReactie }[] = [];
   correctieverzoeken: OpgeslagenCorrectieverzoek[] = [];
+  /** De berichten bij verstrekte versies (R-021). */
+  berichten: NieuwVerslagbericht[] = [];
   /** De taken `correctieverzoek`; de eigenaar wordt afgeleid, dus die staat hier niet. */
   taken: { melding: string; correctieverzoek: string; afgehandeld: { door: string; tijdstip: string } | null }[] = [];
   audit: { gemeente: GemeenteId; regel: AuditRegel }[] = [];
@@ -48,6 +54,7 @@ export class GeheugenVerslagopslag implements Verslagtransacties, PortaalVerslag
       versies: new Map([...this.versies].map(([k, v]) => [k, [...v]])),
       reacties: [...this.reacties],
       correctieverzoeken: [...this.correctieverzoeken],
+      berichten: [...this.berichten],
       taken: [...this.taken],
       audit: [...this.audit],
     };
@@ -90,7 +97,13 @@ export class GeheugenVerslagopslag implements Verslagtransacties, PortaalVerslag
       concept: async (verslag) => this.concepten.get(verslag),
       bewaarConcept: async (verslag, bijgewerkt, bijgewerktDoor, onderwerpen) => {
         eisLock(meldingVan(verslag));
-        this.concepten.set(verslag, { verslag, bijgewerkt, bijgewerktDoor, onderwerpen });
+        this.concepten.set(verslag, {
+          verslag,
+          conceptversie: (this.concepten.get(verslag)?.conceptversie ?? 0) + 1,
+          bijgewerkt,
+          bijgewerktDoor,
+          onderwerpen,
+        });
       },
       versies: async (verslag) =>
         (this.versies.get(verslag) ?? []).map(({ versie, verstrektOp, verstrektAan }) => ({
@@ -109,6 +122,17 @@ export class GeheugenVerslagopslag implements Verslagtransacties, PortaalVerslag
       voegVersieToe: async (verslag: string, versie: Versie, _door: string, onderwerpen: readonly Onderwerp[]) => {
         eisLock(meldingVan(verslag));
         this.versies.set(verslag, [...(this.versies.get(verslag) ?? []), { ...versie, onderwerpen }]);
+      },
+      voegVerslagberichtToe: async (bericht) => {
+        eisLock(bericht.melding);
+        // Zoals de unieke index in de database: één bericht per versie, en de versie moet bestaan (foreign key).
+        if (this.berichten.some((b) => b.verslag === bericht.verslag && b.versie === bericht.versie)) {
+          throw new Error('al een bericht bij deze versie (unique in de database)');
+        }
+        if (!(this.versies.get(bericht.verslag) ?? []).some((v) => v.versie === bericht.versie)) {
+          throw new Error('geen versie bij dit bericht (foreign key in de database)');
+        }
+        this.berichten.push(bericht);
       },
       onderwerpenVan: async (verslag, versie) => [
         ...((this.versies.get(verslag) ?? []).find((v) => v.versie === versie)?.onderwerpen ?? []),
@@ -164,9 +188,21 @@ export class GeheugenVerslagopslag implements Verslagtransacties, PortaalVerslag
     return this.correctieverzoeken.filter((v) => v.verslag === verslag);
   }
 
+  /** Het `bijgewerkt` van het concept zoals de consulent het nu ziet (besluit B5, #257); null zonder concept. */
+  bijgewerktVan(melding: string): string | null {
+    const verslag = this.verslagen.get(melding);
+    return (verslag === undefined ? undefined : this.concepten.get(verslag)?.bijgewerkt) ?? null;
+  }
+
   /** Een concept met deze onderwerpen klaarzetten, zoals de consulent het opsloeg. */
   zetConcept(melding: string, verslag: string, onderwerpen: readonly Onderwerp[], door = 'C-15'): void {
     this.verslagen.set(melding, verslag);
-    this.concepten.set(verslag, { verslag, bijgewerkt: '2026-10-19T12:00:00.000Z', bijgewerktDoor: door, onderwerpen });
+    this.concepten.set(verslag, {
+      verslag,
+      conceptversie: 1,
+      bijgewerkt: CONCEPT_BIJGEWERKT,
+      bijgewerktDoor: door,
+      onderwerpen,
+    });
   }
 }

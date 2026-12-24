@@ -1,0 +1,148 @@
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  ForbiddenException,
+  Get,
+  HttpCode,
+  Inject,
+  NotFoundException,
+  Param,
+  Post,
+  Put,
+  UnprocessableEntityException,
+} from '@nestjs/common';
+import { z } from 'zod';
+import { HuidigeGebruiker, Rollen } from '../../../authenticatie/decorators.js';
+import type { Gebruiker } from '../../../authenticatie/token-controle.js';
+import { DOMEINEN } from '../../../autorisatie/domain/doelomschrijving.js';
+import { ROLLEN_IN_EEN_TEAM } from '../../../autorisatie/domain/teamrollen.js';
+import {
+  type BeheerMedewerker,
+  type BeheerMedewerkers,
+  BeheerGeweigerd,
+  type BeheerTeam,
+  type BeheerTeams,
+  GeenBeheerder,
+  NietGevonden,
+  TeamsBeheren,
+} from '../../application/teams-beheren.js';
+import { MEDEWERKER_ID } from '../../domain/beheer.js';
+
+// De routes van het beheer (R-023, ADR-0035, BH9 A). Alleen de rol `beheerder` (@Rollen): zonder die rol 403 zonder
+// auditregel (BE-S1, T6). Invoer aan de grens met Zod (security.md): een vormfout 400 zonder auditregel (ADR-0020,
+// aanvulling 2026-11-13). Of de inhoud klopt, toetst de use case: 404 of 422 met een auditregel (BE-R2). Het team-ID
+// mag in de URL: de beheerder ziet alle teams van de gemeente, dus een 404 verraadt niets (BH9). De gemeente komt uit
+// het token, nooit uit de URL (BE-S2).
+
+const teamIdSchema = z.string().regex(/^[A-Za-z0-9-]{1,64}$/);
+const medewerkerIdSchema = z.string().regex(MEDEWERKER_ID);
+// Alleen de lengte aan de grens; leeg of alleen spaties is een fout in de inhoud (422 met een auditregel).
+const naamSchema = z.object({ naam: z.string().max(1000) }).strict();
+// Zonder domein een team van de Wmo (ADR-0042). Of een rol bij het domein van het team past, toetst de use case (422).
+const teamSchema = z.object({ naam: z.string().max(1000), domein: z.enum(DOMEINEN).optional() }).strict();
+const lidSchema = z.object({ medewerker: medewerkerIdSchema, rol: z.enum(ROLLEN_IN_EEN_TEAM) }).strict();
+const medewerkerSchema = z.object({ id: medewerkerIdSchema, naam: z.string().max(1000) }).strict();
+
+function lees<T>(schema: z.ZodType<T>, waarde: unknown, melding = 'Ongeldig verzoek'): T {
+  const uitkomst = schema.safeParse(waarde ?? {});
+  if (!uitkomst.success) throw new BadRequestException(melding);
+  return uitkomst.data;
+}
+
+/** Weigeringen naar HTTP: 403 zonder rol, 404 onbekend, 422 met de reden als vaste waarde (ADR-0028). */
+function alsHttpFout(fout: unknown): unknown {
+  if (fout instanceof GeenBeheerder) return new ForbiddenException();
+  if (fout instanceof NietGevonden) return new NotFoundException();
+  if (fout instanceof BeheerGeweigerd) {
+    return new UnprocessableEntityException({
+      ...(new UnprocessableEntityException(fout.message).getResponse() as object),
+      reden: fout.reden,
+    });
+  }
+  return fout;
+}
+
+async function metHttpFout<T>(werk: () => Promise<T>): Promise<T> {
+  try {
+    return await werk();
+  } catch (fout) {
+    throw alsHttpFout(fout);
+  }
+}
+
+@Controller('beheer')
+@Rollen('beheerder')
+export class BeheerController {
+  constructor(@Inject(TeamsBeheren) private readonly beheer: TeamsBeheren) {}
+
+  @Get('teams')
+  teams(@HuidigeGebruiker() gebruiker: Gebruiker): Promise<BeheerTeams> {
+    return metHttpFout(() => this.beheer.teams(gebruiker));
+  }
+
+  @Get('medewerkers')
+  medewerkers(@HuidigeGebruiker() gebruiker: Gebruiker): Promise<BeheerMedewerkers> {
+    return metHttpFout(() => this.beheer.medewerkers(gebruiker));
+  }
+
+  @Post('teams')
+  @HttpCode(201)
+  maakTeam(@HuidigeGebruiker() gebruiker: Gebruiker, @Body() body: unknown): Promise<BeheerTeam> {
+    const invoer = lees(teamSchema, body);
+    return metHttpFout(() => this.beheer.maakTeam(gebruiker, invoer));
+  }
+
+  @Put('teams/:team/naam')
+  hernoemTeam(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('team') team: unknown,
+    @Body() body: unknown,
+  ): Promise<BeheerTeam> {
+    const id = lees(teamIdSchema, team, 'Ongeldig team-ID');
+    const invoer = lees(naamSchema, body);
+    return metHttpFout(() => this.beheer.hernoemTeam(gebruiker, id, invoer));
+  }
+
+  @Post('teams/:team/leden')
+  @HttpCode(200)
+  voegLidToe(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('team') team: unknown,
+    @Body() body: unknown,
+  ): Promise<BeheerTeam> {
+    const id = lees(teamIdSchema, team, 'Ongeldig team-ID');
+    const invoer = lees(lidSchema, body);
+    return metHttpFout(() => this.beheer.voegLidToe(gebruiker, id, invoer));
+  }
+
+  @Post('teams/:team/leden/beeindigen')
+  @HttpCode(200)
+  beeindigLid(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('team') team: unknown,
+    @Body() body: unknown,
+  ): Promise<BeheerTeam> {
+    const id = lees(teamIdSchema, team, 'Ongeldig team-ID');
+    const invoer = lees(lidSchema, body);
+    return metHttpFout(() => this.beheer.beeindigLid(gebruiker, id, invoer));
+  }
+
+  @Post('medewerkers')
+  @HttpCode(201)
+  voegMedewerkerToe(@HuidigeGebruiker() gebruiker: Gebruiker, @Body() body: unknown): Promise<BeheerMedewerker> {
+    const invoer = lees(medewerkerSchema, body);
+    return metHttpFout(() => this.beheer.voegMedewerkerToe(gebruiker, invoer));
+  }
+
+  @Put('medewerkers/:medewerker/naam')
+  wijzigNaam(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('medewerker') medewerker: unknown,
+    @Body() body: unknown,
+  ): Promise<BeheerMedewerker> {
+    const id = lees(medewerkerIdSchema, medewerker, 'Ongeldig medewerker-ID');
+    const invoer = lees(naamSchema, body);
+    return metHttpFout(() => this.beheer.wijzigNaam(gebruiker, id, invoer));
+  }
+}

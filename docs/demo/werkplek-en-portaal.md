@@ -1,10 +1,16 @@
 # Demo: van melding tot afgehandelde correctie, in werkplek en portaal
 
-- Datum: 2026-11-14, na de ronde "de werkplek van twee naar acht schermen" (stand:
-  [`docs/reviews/2026-11-14-stand-werkplek-acht-schermen.md`](../reviews/2026-11-14-stand-werkplek-acht-schermen.md))
-- Nagelezen tegen `main` op `a98437c` (na #251): `scripts/lokaal.sh`, de realms in `infra/keycloak/realms/` en de
-  schermen in `apps/werkplek/src/` en `apps/portaal/src/`. De demo zelf is in deze ronde niet doorgelopen: de
-  cloudomgeving heeft geen Docker (zie "Wat niet nagelopen is").
+- Eerste versie: 2026-11-14, na de ronde "de werkplek van twee naar acht schermen" (stand:
+  [`docs/reviews/2026-11-14-stand-werkplek-acht-schermen.md`](../reviews/2026-11-14-stand-werkplek-acht-schermen.md)).
+- Bijgewerkt: 2026-12-06, tegen `main` op `12f6bd4` (na #387), met wat er sinds 2026-11-14 bij kwam: Mijn taken en een
+  overdracht afhandelen, de termijnstatus "onderzoek uitgevoerd", de 409 bij herverdelen, het portaal op de bouwstenen
+  van het design system, de link in de mail naar het bericht zelf, het bericht na registreren als melding, de 503 als
+  iets even bezet is en `GET /gereed`.
+- Bijgewerkt: 2026-12-10, met stap 8 (fase B): de aanvraag en het besluit, onder "De andere schermen". Dat deel is
+  niet doorlopen met `pnpm lokaal`; de teksten komen uit de schermen en het schermenboek. Zie "Wat niet nagelopen is".
+- Doorlopen op 2026-12-06 met `pnpm lokaal` in de cloudomgeving, met Playwright (Chromium) als browser: alles onder
+  "Het verhaal in Vlietdorp" en "De andere schermen", tenzij er "niet doorlopen" bij staat. Zie "Wat niet nagelopen
+  is".
 - Vervangt de korte "Zelf zien" in `plan-werkplek-zaak-en-verslag.md` (Heuvelstad, vóór T2) en
   `plan-werkplek-herverdelen-en-overdragen.md` (Vlietdorp, na H2). Die blijven staan als geschiedenis.
 - Hoe elk scherm er in elke toestand uitziet, zonder iets te starten: [`docs/ontwerp/schermen/`](../ontwerp/schermen/README.md).
@@ -15,100 +21,132 @@ gegevens van echte mensen.
 
 ## Voorbereiden (vijf minuten)
 
-1. `pnpm lokaal`. Vereist Docker, jq, openssl en de poorten 3000, 3001, 3002, 5173 en 5174 (`CLAUDE.md`). Aan het
+1. `pnpm lokaal`. Vereist Docker, jq, openssl en de poorten 3000, 3001, 3002, 5173 en 5174 (`.claude/rules/lokaal.md`). Aan het
    eind staan de wachtwoorden van de testgebruikers op het scherm. Ze gelden tot de volgende start en staan nergens in
    een bestand: laat de terminal open.
 2. Open **twee browsers** (of één gewoon venster en één privévenster):
    - **Browser A, de werkplek:** `http://localhost:5173`. Hierin loggen Tara en Fatima om de beurt in.
-   - **Browser B, het portaal:** `http://localhost:5174`. Hierin is Sam ingelogd.
+   - **Browser B, het portaal:** `http://localhost:5174`. Hierin is Kees ingelogd.
 
    Waarom twee: [F] uitloggen in de werkplek en het portaal beëindigt ook de sessie bij Keycloak (`uitlogUrl` in
-   `apps/bff/src/auth/oidc-aanbieder.ts`), dus in browser A kun je wisselen tussen Tara en Fatima. [A] Werkplek en
-   portaal van één gemeente delen de realm in Keycloak; in één browser logt de werkplek dan in als Sam, en die weigert
-   een inwoner (terug naar het startscherm met "Met dit account kun je niet inloggen in de werkplek. De werkplek is
-   voor medewerkers.").
+   `apps/bff/src/auth/oidc-aanbieder.ts`), dus in browser A kun je wisselen tussen Tara en Fatima. [F] Werkplek en
+   portaal van één gemeente delen de realm in Keycloak: in de browser waarin Kees in het portaal zit, logt de werkplek
+   zonder te vragen in als Kees, en die weigert een inwoner. Je komt terug op het startscherm met "Met dit account kun
+   je niet inloggen in de werkplek. De werkplek is voor medewerkers." (doorlopen op 2026-12-06).
 3. Mailpit staat op `http://127.0.0.1:8025` (de mail van de kennisgever, die niets naar buiten stuurt; ADR-0031).
 
 **Wie is wie in Vlietdorp** (realm `vlietdorp` en `scripts/lokaal.sh`):
 
 | Gebruiker | Rol | Wat `lokaal.sh` zet |
 | --- | --- | --- |
-| `tara` | teamleider | Teamleider van Team Noord en van het standaardteam (waar portaalmeldingen komen). Geen rol consulent, dus haar startscherm is de teamwerkvoorraad |
-| `fatima` | consulent | Consulent in Team Noord en het standaardteam; zes meldingen `DEMO-VD-FATIMA-*` |
-| `daan` | consulent | Consulent in Team Noord en het standaardteam; twee meldingen `DEMO-VD-DAAN-*` |
-| `sam` | inwoner | Synthetisch BSN `111111111` in de gesimuleerde BRP en de realm |
-| `noor` | inwoner | Synthetisch BSN `222222222` |
+| `tara` | teamleider | Teamleider van Team Noord en van het standaardteam (waar portaalmeldingen komen). Geen rol consulent, dus haar startscherm is de teamwerkvoorraad. Ook toetser en besluitvormer (ADR-0037): **Besluiten** in de kop |
+| `fatima` | consulent | Consulent in Team Noord en het standaardteam; zes meldingen, `DEMO-VD-001` tot en met `006` |
+| `daan` | consulent | Consulent in Team Noord en het standaardteam; twee meldingen, `DEMO-VD-007` en `008` |
+| `joost` | jeugdteamleider | Teamleider van Team Jeugd, waar aanvragen voor jeugdhulp uit het portaal komen. Geen rol voor de Wmo |
+| `jasmijn`, `jelle` | jeugdconsulent | Consulent in Team Jeugd; zien een aanvraag pas als Joost haar toewijst |
+| `jamila` | jeugdbesluitvormer | Stelt een besluit over jeugdhulp vast dat Jasmijn of Jelle aanbood. Ziet geen beschikking van de Wmo |
+| `kees` | inwoner | Kees de Hoop, een gefingeerde persoon uit de testset van RvIG (B-030). Test-BSN `999990329`, in de gesimuleerde BRP en de realm |
+| `marieke` | inwoner | Marieke Zaal, uit dezelfde testset. Test-BSN `999995236` |
+
+[F] De consulenten staan in de werkplek op naam (Fatima Synthetisch, Daan Synthetisch): `lokaal.sh` zet de
+synthetische naam uit de realm in de tabel `medewerker` (ADR-0034).
 
 De verdeelregel op het standaardteam in Vlietdorp is op wijk. Een melding uit het portaal heeft geen wijk, dus
 komt ze bij het team te liggen, aan niemand toegewezen (R-009, C-R01). Dat is het begin van het verhaal.
 
-[F] De samenvatting die `lokaal.sh` aan het eind toont, zegt bij `tara` nog "in de werkplek nog geen scherm
-(week 3)". Dat klopt niet meer: de teamwerkvoorraad bestaat. Een kandidaat-issue in de stand.
+Zulke meldingen blijven staan tot iemand ze toewijst, ook na een nieuwe `pnpm lokaal`, en de audit groeit met elke
+weergave. `lokaal.sh` gooit ze niet weg, maar meldt het aan het eind als de teamwerkvoorraad gegroeid is (#275). Een
+schone start: `pnpm infra:down` en dan opnieuw `pnpm lokaal`.
 
 ## Het verhaal in Vlietdorp (twintig minuten)
 
-### 1. Sam meldt zich (portaal, browser B)
+### 1. Kees meldt zich (portaal, browser B)
 
-1. Kies Vlietdorp en log in als `sam`.
+1. Kies Vlietdorp en log in als `kees`. **Mijn zaken** zegt "U heeft nog geen meldingen."
 2. **Een nieuwe melding doen.** Stap 1 toont de gegevens uit de gesimuleerde BRP, stap 2 de hulpvraag, stap 3
-   nakijken. Vink aan: **Ik ontvang berichten van de gemeente via dit portaal**. Zonder die instemming kan Fatima het
-   verslag straks niet delen (Awb 2:8, R-014). [F] De instemming geldt daarna voor Sam, ook bij een volgende melding,
-   en kan niet terug (`instemming_portaal`, migratie 0011).
-3. **Melding versturen.** De ontvangstbevestiging noemt de meldingsdatum, de uiterste datum van het onderzoek, tot
-   wanneer een persoonlijk plan kan en de cliëntondersteuning (R-008). Met de instemming staat ze ook bij **Berichten
-   van de gemeente** (R-021). Een mail in Mailpit komt er bij deze eerste melding niet: zie "De mail van de
-   kennisgever" onderaan.
+   nakijken. [F] Het adres van Kees ligt in 's-Gravenhage: de inwoners van Vlietdorp komen uit de testset van RvIG en
+   houden hun adres (ADR-0025, aanvulling 2026-12-02). Vink aan: **Ik ontvang berichten van de gemeente via dit
+   portaal**. Zonder die instemming kan Fatima het verslag straks niet delen (Awb 2:8, R-014). [F] De instemming geldt
+   daarna voor Kees, ook bij een volgende melding, en kan niet terug (`instemming_portaal`, migratie 0011).
+3. **Melding versturen.** "Uw melding is ontvangen" noemt de meldingsdatum, de uiterste datum van het onderzoek, tot
+   wanneer een persoonlijk plan in elk geval kan en de cliëntondersteuning (R-008). Valt het einde van de zes weken in
+   het weekend, dan zegt de uitleg dat het naar de eerstvolgende werkdag schuift (Atw art. 1). Met de instemming staat
+   de ontvangstbevestiging ook bij **Berichten van de gemeente** (R-021). Een mail in Mailpit komt er bij deze eerste
+   melding niet: zie "De mail van de kennisgever" onderaan.
+
+[F] Het portaal is sinds 2026-12-06 gebouwd op de bouwstenen van het design system (`Kop`, `Mededeling`, `Kaart`;
+#367 tot en met #383): de blokken op de schermen hebben nu een kop en een rand. De teksten en de volgorde bleven gelijk.
 
 ### 2. Tara wijst de melding toe (werkplek, browser A)
 
 1. Kies Vlietdorp en log in als `tara`. Het startscherm is de **teamwerkvoorraad**: de negen `DEMO-VD-*` van Team
-   Noord en de melding van Sam in het standaardteam, "niet toegewezen". De doelbalk zegt "Doel: termijnen bewaken".
-   In de kop: Teamwerkvoorraad en Werk overdragen.
-2. Bij de melding van Sam: **Toewijzen**. Onder de regel komt het formulier: de consulenten van het standaardteam
+   Noord (`DEMO-VD-009` aan niemand toegewezen) en de melding van Kees in het standaardteam, "niet toegewezen". Het nummer van een melding uit het portaal is
+   een lange willekeurige code. De doelbalk zegt "Doel: termijnen bewaken". In de kop: Teamwerkvoorraad en Werk
+   overdragen.
+2. Bij de melding van Kees: **Toewijzen**. Onder de lijst komt het formulier: de consulenten van het standaardteam
    op naam (Daan Synthetisch, Fatima Synthetisch), de reden en de toelichting.
-3. Laat eerst de reden leeg en kies **Bevestigen**: de API weigert (422, met een auditregel) en de fout staat bij
-   het veld. Het scherm toetst niets zelf (beslispunt D in het plan voor herverdelen).
+3. Laat eerst de reden leeg en kies **Bevestigen**: de API weigert (422, met een auditregel). Bovenaan het formulier
+   staat "Toewijzen is niet gelukt. Kijk bij het veld wat er mist.", en bij het veld "Kies een reden." Het scherm
+   toetst niets zelf (beslispunt D in het plan voor herverdelen).
 4. Kies **Fatima Synthetisch**, reden **Te hoge belasting** (of **Anders**, met een toelichting) en **Bevestigen**.
    De lijst wordt opnieuw opgehaald en zegt naar wie de melding ging; in de kolom Toegewezen staat nu Fatima.
 5. **Uitloggen.**
 
 ### 3. Fatima pakt op en schrijft het verslag (werkplek, browser A)
 
-1. Log in als `fatima`. **Mijn werkvoorraad**: de zes `DEMO-VD-FATIMA-*` en de melding van Sam. In de kop ook
-   **Contactmoment vastleggen**.
-2. Open de melding van Sam: de **zaak**, met de hulpvraag, de termijnen, of het onderzoek is uitgevoerd, en de taak
-   **Overdracht**, "van jou" (R-013, ADR-0029). Kies **Oppakken**: de status wordt "in behandeling".
+1. Log in als `fatima`. **Mijn werkvoorraad**: de zes meldingen `DEMO-VD-001` tot en met `006` en de melding van Kees. In de kop ook
+   **Mijn taken** en **Contactmoment vastleggen**.
+2. Open de melding van Kees: de **zaak**, met de hulpvraag, de termijnen, "Onderzoek uitgevoerd: Nog niet: er is nog
+   geen verslag verstrekt." en de taak **Overdracht**, open, "van jou" (R-013, ADR-0029). Kies **Oppakken**: de status
+   wordt "in behandeling".
 3. **Verslag van het onderzoek.** Zeven onderwerpen, "Onderwerp a" tot en met "g", met de wettekst als uitleg. Vul
-   er zes in (inhoud, of "niet van toepassing" met een reden) en kies **Opslaan**. Elke keer opslaan is één
-   auditregel (R-012).
-4. **Delen met de inwoner** en **Ja, delen**: geweigerd, met de fout bij het lege onderwerp (het veld `reden` uit de
-   API, ADR-0028).
+   er zes in (inhoud en herkomst, of "niet van toepassing" met een reden) en kies **Opslaan**. Elke keer opslaan is
+   één auditregel (R-012).
+4. **Delen met de inwoner** en **Ja, delen**: geweigerd met "Het verslag is niet gedeeld: onderwerp g is leeg.", en
+   bij onderwerp g zelf staat dat het leeg is (het veld `reden` uit de API, ADR-0028).
 5. Vul het zevende onderwerp in, **Opslaan**, **Delen met de inwoner**, **Ja, delen**. Bovenaan staan nu de versie
    en "Gedeeld op"; het formulier staat op slot (R-014).
+6. Terug naar **Mijn werkvoorraad**: de melding van Kees staat nu onderaan, met de termijnstatus **onderzoek
+   uitgevoerd** in plaats van de dagen die over zijn (besluit 9, #382). Ze blijft in de lijst staan: "afgerond" bestaat
+   nog niet. Op de zaak staat nu "Uitgevoerd op …, binnen de termijn."
 
-### 4. Sam leest het verslag en vraagt een correctie (portaal, browser B)
+[F] Bij een gedeeld verslag krijgt Kees geen bericht bij **Berichten van de gemeente** en dus ook geen mail: dat is
+een open vraag bij R-014. Hij ziet het verslag op zijn melding.
 
-1. **Mijn zaken**, **Melding van** (de datum van vandaag), **Bekijk het verslag van het onderzoek**: de zeven
-   onderwerpen, versie 1 en de dag van delen.
-2. Optioneel: **Uw reactie** (R-015), en **Reactie versturen**.
+### 4. Kees leest het verslag en vraagt een correctie (portaal, browser B)
+
+1. **Mijn zaken**, **Melding van** (de datum van vandaag): onder **Aanvraag** staat nu "U kunt nu een aanvraag doen"
+   (R-016). **Bekijk het verslag van het onderzoek**: de zeven onderwerpen, versie 1 en de dag van delen.
+2. Optioneel: **Uw reactie** (R-015): drie vragen (klopt het verslag, bent u het eens met de oplossing, wilt u een
+   aanvraag doen) en **Reactie versturen**. Zonder antwoord op de eerste vraag zegt het scherm "Geef aan of het
+   verslag klopt."
 3. Onder **Klopt er iets niet?**: typ wat er anders moet en kies **Correctie vragen**. Het verzoek staat open in de
-   lijst.
+   lijst: "open, de consulent bekijkt uw verzoek".
 
 ### 5. Fatima verwerkt de correctie (werkplek, browser A)
 
-1. Open de zaak opnieuw: er is een taak **Correctieverzoek**, "van jou". De taak is een link naar het verzoek op het
-   verslag.
-2. Het formulier staat weer open, met het blok "Correcties van de inwoner". Pas het onderwerp aan waar Sam om vroeg.
-3. **Verwerken in een nieuwe versie**, dan **Ja, verwerken**. Versie 2 is gedeeld, het verzoek is verwerkt en het
-   formulier staat weer op slot (R-017). Zonder wijziging weigert de API, en het scherm zegt dat het verslag niet is
-   veranderd sinds de laatste versie.
-4. Wil je ook de andere afloop zien: laat Sam nog een correctie vragen en kies **Niet overnemen**, met een uitleg
-   die de inwoner leest.
+1. **Mijn taken** in de kop (W7, #360): de open taken bij de meldingen van Fatima, de oudste eerst, met de soort, de
+   melding, de aanleiding en sinds wanneer. Bij de melding van Kees staan er twee: **Overdracht** (van het toewijzen
+   door Tara) en **Correctieverzoek**. De doelbalk zegt dat elke melding in de lijst als raadpleging telt.
+2. Kies **Correctieverzoek**: de link gaat naar het verzoek op het verslag. Het formulier staat weer open, met het
+   blok "Correcties van de inwoner". Pas het onderwerp aan waar Kees om vroeg. (Via de zaak kan ook: de taak
+   Correctieverzoek is daar dezelfde link.)
+3. **Verwerken in een nieuwe versie**, dan **Ja, verwerken**. Versie 2 is gedeeld, het verzoek is "verwerkt in versie
+   2" en het formulier staat weer op slot (R-017). Zonder wijziging weigert de API, en het scherm zegt dat het verslag
+   niet is veranderd sinds de laatste versie.
+4. Open **Wat veranderde in versie 2**: per onderwerp wat er was en wat het werd, en welke onderwerpen ongewijzigd zijn
+   (#273). Elke keer openen is een auditregel.
+5. Terug naar **Mijn taken**: de overdracht staat er nog. Kies **Afhandelen** (één klik, zonder vraag vooraf; besluit
+   6, #365): "De overdracht van melding … is afgehandeld." en "Er zijn geen open taken bij de meldingen die aan jou zijn
+   toegewezen." Op de zaak staan beide taken nu als afgehandeld.
+6. Wil je ook de andere afloop zien: laat Kees nog een correctie vragen en kies **Niet overnemen**, met een uitleg
+   die de inwoner leest (niet doorlopen op 2026-12-06).
 
-### 6. Sam ziet de afhandeling (portaal, browser B)
+### 6. Kees ziet de afhandeling (portaal, browser B)
 
-Vernieuw het verslag: **versie 2**. Open het correctieverzoek: "verwerkt, het verslag is aangepast" (of bij niet
-overnemen de uitleg van Fatima).
+Vernieuw het verslag: **versie 2**. Onder **Klopt er iets niet?** staat het verzoek als "verwerkt, het verslag is
+aangepast". Open het: "De consulent heeft het verslag aangepast. U vindt het in versie 2 van het verslag." (Bij niet
+overnemen staat daar de uitleg van Fatima.)
 
 Daarmee is het verhaal rond: melding, toewijzen, oppakken, verslag, delen, correctie, nieuwe versie.
 
@@ -116,16 +154,145 @@ Daarmee is het verhaal rond: melding, toewijzen, oppakken, verslag, delen, corre
 
 ### Documenten (werkplek en portaal)
 
-1. Fatima, op de zaak van Sam: **Naar de documenten bij melding …**. De doelbalk zegt dat elk document in de lijst
+1. Fatima, op de zaak van Kees: **Naar de documenten bij melding …**. De doelbalk zegt dat elk document in de lijst
    als raadpleging telt.
 2. Kies een eigen bestand (PDF, JPEG of PNG, hoogstens 5 MB, zonder echte gegevens), de soort, de herkomst en de
    **Omschrijving van het document**, en **Document toevoegen**. In de lijst staat in de kolom "Ziet de inwoner
    het?": nee.
 3. **Vrijgeven**, dan **Ja, vrijgeven**. Dat kan niet terug (R-018, DOC2).
-4. Sam, op de melding in het portaal: het document staat onder **Documenten** en is op te halen (als bijlage, DOC5).
-5. Sam, op dezelfde pagina: **Persoonlijk plan**, kies een eigen bestand en **Plan versturen** (R-020). Fatima
+4. Kees, op de melding in het portaal: het document staat onder **Documenten** en is op te halen (als bijlage, DOC5).
+5. Kees, op dezelfde pagina: **Persoonlijk plan**, kies een eigen bestand en **Plan versturen** (R-020). Fatima
    vernieuwt de documenten: het plan staat erbij, met herkomst Inwoner. [Q] Het plan heeft daar een knop Vrijgeven
    (zie de stand).
+
+### De aanvraag en het besluit (portaal en werkplek)
+
+Na stap 3 van het verhaal is het verslag verstrekt, dus Kees kan een aanvraag doen (R-016). Vlietdorp toetst elke
+beschikking; Tara is daar toetser en besluitvormer (ADR-0037). [P] Stap 8 kent alleen de aangevraagde voorziening
+toe, in natura.
+
+1. Kees, op de melding in het portaal: onder **Aanvraag** de link **Aanvraag doen**. Kies **hulp bij het
+   huishouden** en **Aanvraag bevestigen**. Het scherm zegt "Uw aanvraag is ontvangen", met **Beslissing uiterlijk
+   op**: twee weken na vandaag, of de eerste werkdag daarna (R-026). Bij **Berichten** staat de
+   **Ontvangstbevestiging van uw aanvraag** (R-025).
+2. Fatima, **Mijn werkvoorraad**: bij de melding van Kees staat in de kolom **Termijn** nu "beslistermijn: …", en
+   **Einde termijn** is de uiterste beslisdatum (R-027). Tara ziet in de teamwerkvoorraad dezelfde termijn, zonder
+   de voorziening.
+3. Fatima, op de zaak van Kees: de kaart **Aanvraag en besluit**, en daar de link naar **Besluit voorbereiden**. De
+   doelbalk noemt het doel `besluit voorbereiden`. Je ziet de aanvraag, de **Vaste delen van de beschikking** uit
+   het sjabloon, en **Wat je invult**: de motivering, de ingangsdatum, de einddatum en de omvang (volume, en de eenheid en de
+   frequentie uit een keuzelijst). Vul alleen de motivering in, **Concept opslaan**, en dan **Aanbieden voor de toets**: "Aanbieden kan
+   nog niet. Nog niet ingevuld: …" (R-028). Vul de rest in, sla op en bied aan: de **Stand** zegt dat de
+   conceptbeschikking op de toets wacht.
+4. Tara: **Besluiten** in de kop. De zaak van Kees staat erin met de uiterste beslisdatum en "wacht op de toets".
+   Open haar: de aanvraag, het verslag zoals Kees het kreeg, de vaste delen en wat Fatima invulde; geen documenten
+   (R-029). **Terugsturen** vraagt een reden; zonder reden zegt het scherm "Vul een reden in". Kies **Annuleren** en
+   dan **Goedkeuren**: de conceptbeschikking wacht nu op vaststellen.
+5. Tara, op hetzelfde scherm: **Vaststellen en bekendmaken**, en **Ja, vaststellen en bekendmaken**. Dat kan niet
+   terug. De kaart **Bekendgemaakt** noemt de dagtekening (R-030). De melding is daarmee afgerond en staat niet meer
+   in de werkvoorraad van Fatima.
+6. Kees, **Berichten**: **Besluit op uw aanvraag**, met de beslissing, **Waarom dit besluit**, **Bent u het niet eens
+   met dit besluit?** (bezwaar binnen zes weken, bij het college) en namens wie het besluit is genomen: de functie,
+   geen naam. Onder **Wie zag mijn gegevens** staan de medewerker die het besluit controleert en de medewerker die
+   het besluit neemt, zonder naam (R-024).
+
+Ook te zien:
+
+- **Een aanvraag op papier:** zolang er geen aanvraag is, toont Besluit voorbereiden het formulier **Aanvraag
+  registreren** (voorziening, hoe ze binnenkwam, dag van ontvangst). Een dag in de toekomst weigert de API.
+- **Zonder instemming met het portaal** (Marieke): vaststellen weigert met "bekendmaken per post is nog niet
+  mogelijk"; de beslistermijn loopt door (besluit 9 van briefing E). Zonder instemming is er ook geen verstrekt
+  verslag, dus een aanvraag kan daar pas als de zes weken van het onderzoek voorbij zijn (R-016); met `pnpm lokaal`
+  is dat niet zomaar na te spelen. Op het scherm Aanvraag doen kan wie nog niet instemde dat alsnog doen met een
+  keuzevakje; daarna kan het besluit wel worden bekendgemaakt.
+- **Heuvelstad toetst niet:** Iris biedt aan "om vast te stellen" en Hanna (besluitvormer) stelt vast zonder toets.
+
+### Jeugdhulp aanvragen voor een kind (portaal)
+
+Een ouder met gezag en een ouder zonder, naast elkaar (R-037 tot en met R-039 in `docs/context/jeugd/regels.md`; ADR-0043). Kies in het portaal steeds
+Vlietdorp.
+
+1. Log in als `karolien`. Onder **Jeugdhulp voor uw kind** op Mijn zaken staat **Jeugdhulp aanvragen**. Ze ziet Kyona (7 jaar): volgens de
+   nagebootste gezagsbron heeft Karolien als enige het gezag.
+2. Kies Kyona, beschrijf wat er speelt en verstuur. De ontvangstbevestiging noemt de uiterste beslisdatum: acht weken na vandaag, of
+   de eerstvolgende werkdag (R-038). **Bekijk uw aanvraag** toont haar terug.
+3. Log uit en log in als `karel`, de andere ouder, zonder gezag. **Jeugdhulp aanvragen** zegt alleen "U kunt nu niet via dit portaal jeugdhulp
+   aanvragen." Het adres van de aanvraag van Karolien geeft "Aanvraag niet gevonden", hetzelfde als een nummer dat niet bestaat.
+
+4. Log in de werkplek in als `joost`, teamleider van Team Jeugd. De aanvraag van Karolien staat in **Teamwerkvoorraad Jeugd**, zonder kind,
+   ouder of hulpvraag. Kies **Toewijzen** en daarna Jasmijn.
+5. Log in als `jasmijn`. De aanvraag staat in **Werkvoorraad Jeugd**. Open haar: nu staan de hulpvraag en Kyona er wel. **Oppakken** zet haar
+   op `in behandeling`; openen doet dat niet.
+6. Log in als `fatima` (Wmo) en open het adres van die aanvraag (`/jeugd/aanvragen/<nummer>`): "niet gevonden of niet aan jou toegewezen".
+   `jelle`, een collega in hetzelfde Jeugdteam, krijgt hetzelfde. Elke poging staat in de audit.
+7. Laat `joost` de aanvraag herverdelen naar Jelle, met een reden. Jasmijn ziet haar daarna niet meer, ook niet via het oude adres.
+
+Met twee ouders die samen het gezag hebben (R-040 en R-042):
+
+8. Log in het portaal in als `edwina` en vraag jeugdhulp aan voor Esmee. `ewald`, de andere ouder, kan ook voor Esmee aanvragen, maar ziet
+   de aanvraag van Edwina niet.
+9. Laat `joost` haar toewijzen aan Jasmijn, en laat `jasmijn` haar oppakken. De zaak zegt dat er nog niets over de andere ouder is vastgelegd.
+   Leg **niet bereikt** vast: er ontstaat een taak. Leg daarna **geen bezwaar gebleken** vast: de taak verdwijnt en beide uitkomsten
+   blijven staan. Edwina ziet hier niets van.
+10. **Beoordeling**: vul een deel in en sla op. Het scherm noemt wat er nog ontbreekt.
+11. **Documenten**: voeg een PDF toe. Edwina ziet het document pas in haar aanvraag nadat Jasmijn het heeft vrijgegeven.
+12. Blokkeer Edwina op de zaak. Ververs haar scherm in het portaal: de aanvraag en het document zijn weg. Hef de blokkade op en ze zijn terug.
+
+Daarna het besluit (R-043 en R-047). Het bericht komt alleen als Edwina bij het aanvragen instemde met berichten via het portaal; doe dat dus bij
+stap 8, en zet op **Berichten** een e-mailadres op `example.nl` aan voor de mail.
+
+13. **Woonplaats van het kind**: leg vast dat Esmee haar woonplaats in deze gemeente heeft, met de grond. Zonder dat kan het besluit niet worden
+    aangeboden.
+14. Vul de **Beoordeling** helemaal in, open **Besluit**, vul alles in, sla op en kies **Aanbieden om vast te stellen**. Jasmijn kan het zelf niet
+    vaststellen.
+15. Log in als `jamila`. Onder **Besluiten** staat de aanvraag, zonder naam van het kind. Open haar en kies **Vaststellen en bekendmaken**. `tara`,
+    besluitvormer van de Wmo, ziet haar niet.
+16. In Mailpit staat een mail aan Edwina, zonder de naam van het kind en zonder het woord Jeugd. In het portaal staat het besluit bij **Berichten** en
+    bij de aanvraag, met de laatste dag voor bezwaar.
+17. Bij Jasmijn staat nu de taak **bekendmaking aan de andere ouder**, want Ewald heeft ook gezag. Ze sluit haar zelf af.
+
+Daarna de toewijzing aan de aanbieder (R-044 en R-045). Edwina en Esmee staan op hetzelfde adres, dus een telefoonnummer is niet nodig.
+
+18. Open bij Jasmijn de aanvraag. De kaart **Toewijzing aan de aanbieder** zegt eerst dat het bericht klaarstaat. Ververs na een halve minuut: de
+    nagebootste aanbieder heeft het geaccepteerd. Of de hulp is begonnen, weet het systeem niet.
+
+Tot slot het dossier (R-046). De kaart **Dossier en bewaren** zegt wat er nog openstaat; staat er niets meer, dan verschijnt de knop.
+
+19. Kies bij Jasmijn **Dossier sluiten** en lees de vraag. Na **Ja, dossier sluiten** staan er de categorie 8.1.2, twintig jaar en de vroegste dag
+    van vernietigen: twintig jaar na het einde van de toekenning, of na de laatste wijziging als die later is. De aanvraag verdwijnt uit de
+    werkvoorraad. Heropenen kan niet, en een dossier van Jeugd wordt in deze proof of concept niet vernietigd.
+
+In de audit staat elke poging, met `namens` als de
+gemeente het kind kent.
+
+**Zonder klikken.** Dezelfde route, met de weigeringen, een afgekeurde toewijzing en de Wmo ernaast, staat in de specificatie
+`jeugdhulp-aanvragen.feature`. `pnpm controle:omgeving` draait haar, zodra Matthijs haar heeft goedgekeurd. Wat ze bewijst, staat in het
+[bewijsrapport](../reviews/2026-12-22-bewijsrapport-jeugd.md).
+
+### Bewaren en vernietigen (werkplek, portaal en de opdrachtregel)
+
+Na de bekendmaking hierboven is de zaak van Kees afgerond met een toekenning. Daarmee heeft ze een categorie uit het
+selectiebesluit en een bewaartermijn (R-034, ADR-0040).
+
+1. Fatima, op de zaak van Kees: de kaart **Bewaren en vernietigen**, met de categorie "8.1.1 Wmo-voorziening
+   verstrekt", de grondslag "Wmo 2015 art. 5.3.4", de **Laatste wijziging** (vandaag) en de **Vroegste dag van
+   vernietigen** (vandaag over vijftien jaar). Bij een melding die nog loopt zegt de kaart "Geen categorie".
+2. Fatima, **Documenten** van dezelfde zaak: onder de tabel staat dat de documenten de categorie en de dag van de
+   zaak overnemen. Voeg een document toe en ga terug naar de zaak: de laatste wijziging blijft vandaag; alleen
+   bekijken verschuift niets.
+3. Kees, op zijn melding in het portaal: de kaart **Hoe lang bewaart de gemeente uw gegevens?**, met de termijn en de
+   grondslag en zonder datum. [P] De tekst van die zin is een voorstel.
+4. Tara: **Vernietigingslijst** in de kop. De doelbalk noemt het doel `bewaartermijn bewaken`. De lijst is leeg: een
+   zaak komt er pas op als de vijftien jaar voorbij zijn (R-035). Met een zaak erop geeft Tara per zaak **Akkoord** of
+   kiest ze **Uitzonderen**, met een reden en een einddatum; de werkplek vernietigt niets.
+5. In een terminal, na `pnpm build`: `pnpm --filter @uitvoeringsplatform/api vernietig vlietdorp`. Zonder
+   `--voer-uit` is dat een proef: "proef: er wordt niets vernietigd" en "klaar: zou vernietigen 0 zaken" (R-036,
+   ADR-0041). Het commando leest `.env`, als de rol `vernietiger_vlietdorp`.
+
+Niet te zien met wat `lokaal.sh` zet: een gevulde vernietigingslijst, het akkoord, de uitzondering en een echte
+vernietiging met de verklaring. Die vragen een zaak van vijftien jaar oud. De schermen staan in het schermenboek
+(`docs/ontwerp/schermen/werkplek/vernietigingslijst--*.png`); het vernietigen zelf draait in de specificatie
+`bewaren-en-vernietigen.feature` en in `pnpm cluster:oefen-herstel`, op een zaak die de test zelf maakt.
 
 ### Contactmoment (werkplek)
 
@@ -133,15 +300,20 @@ Daarmee is het verhaal rond: melding, toewijzen, oppakken, verslag, delen, corre
    termijn en komt niet in de werkvoorraad (R-019).
 2. Anoniem: kanaal **Telefoon**, onderwerp **Algemene voorziening**, BSN leeg, **Contactmoment vastleggen**. Vastgelegd,
    zonder knop om te registreren: de inwoner meldt dan zelf.
-3. Onbekend: BSN `999999999`, een nummer dat Vlietdorp niet kent (zo ook in de tests). [F] De API toetst de personen
-   van de gemeente, niet de BRP (`ContactmomentVastleggen`): ook een BSN dat de BRP wel kent, wordt geweigerd zolang
-   de gemeente de persoon niet kent. Niet vastgelegd, met een vaste zin zonder het BSN; het veld is leeg (CM5, CM10).
-4. Bij Sam: BSN `111111111`. Dat kan nu, omdat Vlietdorp Sam kent sinds de melding van stap 1 (R-019: alleen een
+3. Onbekend: BSN `999998407`, een gereserveerd testnummer dat Vlietdorp niet kent (zo ook in de tests). [F] De API
+   toetst de personen van de gemeente, niet de BRP (`ContactmomentVastleggen`): ook een BSN dat de BRP wel kent, wordt
+   geweigerd zolang de gemeente de persoon niet kent. Niet vastgelegd, met een vaste zin zonder het BSN; het veld is
+   leeg (CM5, CM10). [F] Negen cijfers die de elfproef niet halen, zoals `999998620`, zijn geen BSN: de API weigert de
+   invoer en het scherm vraagt het BSN te controleren (R-006).
+4. Bij Kees: BSN `999990329`. Dat kan nu, omdat Vlietdorp Kees kent sinds de melding van stap 1 (R-019: alleen een
    persoon die de gemeente al kent). Vastgelegd "aan een inwoner die de gemeente kent", zonder te zeggen wie.
 5. **Registreren als melding**: het nummer, de meldingsdatum (de dag van het contactmoment) en de zin dat de
    melding wordt verdeeld. Ze komt niet bij Fatima: in Vlietdorp ligt ze, net als die van stap 1, aan niemand
    toegewezen bij het standaardteam (R-009). Tara ziet haar in de teamwerkvoorraad.
-6. [Q] Na het verlaten van het scherm kan het contactmoment niet meer worden geregistreerd: er is geen route die het
+6. [F] Kees stemde in stap 1 in met berichten via het portaal. Daarom staat er nu bij Kees, onder **Berichten van de
+   gemeente**, een tweede ontvangstbevestiging (besluit 10, #376). Zonder die instemming komt er geen bericht; post is
+   een open vraag. De werkplek zegt er zelf niets over.
+7. [Q] Na het verlaten van het scherm kan het contactmoment niet meer worden geregistreerd: er is geen route die het
    teruggeeft (CM2).
 
 ### Werk overdragen (werkplek)
@@ -151,48 +323,86 @@ Doe dit na het verhaal hierboven: het verplaatst meldingen.
 1. Fatima **Uitloggen**, log in als `tara`. **Werk overdragen** in de kop.
 2. Tara is teamleider van twee teams, dus eerst het **Team**: Team Noord. Dan **Van consulent** Daan Synthetisch,
    **Naar consulent** Fatima Synthetisch, reden **Afwezig**. Boven de knop staat met de gekozen namen wat er overgaat.
-3. **Overdragen**: twee meldingen (`DEMO-VD-DAAN-1` en `-2`), van Daan naar Fatima, met hun nummers. Elke melding
+3. **Overdragen**: twee meldingen (`DEMO-VD-007` en `008`), van Daan naar Fatima, met hun nummers. Elke melding
    krijgt een taak voor de overdracht; het werk gaat niet vanzelf terug (R-010, GC-048).
-4. Van en naar dezelfde consulent: de API weigert (422) en de fout staat bij Naar consulent.
-5. In de teamwerkvoorraad staan de twee meldingen nu bij Fatima. Als Fatima: beide in de werkvoorraad, met een taak
-   Overdracht "van jou".
+4. Van en naar dezelfde consulent: de API weigert (422) en bij Naar consulent staat "Het werk kan niet naar dezelfde
+   consulent. Kies een andere."
+5. In de teamwerkvoorraad staan de twee meldingen nu bij Fatima. Als Fatima: beide in de werkvoorraad, en in **Mijn
+   taken** elk met een taak **Overdracht** en een knop **Afhandelen**.
+
+### Herverdelen als de melding intussen bij een ander ligt (werkplek)
+
+[F] Het verzoek noemt de consulent zoals de lijst hem toonde. Ligt de melding intussen bij een ander, dan doet de API
+niets en geeft 409, met een auditregel (besluit 11, #385). Zo zie je het, als Tara:
+
+1. Open de **Teamwerkvoorraad** in twee tabbladen.
+2. In het eerste tabblad: bij `DEMO-VD-009` (niet toegewezen) **Toewijzen** aan Fatima Synthetisch, met een reden, en **Bevestigen**.
+3. In het tweede tabblad (dat nog "niet toegewezen" toont): dezelfde melding **Toewijzen** aan Daan Synthetisch. Het
+   scherm zegt "Toewijzen van melding DEMO-VD-009 is niet gedaan: de melding ligt intussen bij een andere
+   consulent. De lijst is opnieuw opgehaald; kijk daar bij wie ze nu ligt." In de lijst staat ze bij Fatima.
+
+Bij **Herverdelen** gaat het net zo. Doe dit vóór het overdragen hierboven, of reken erop dat Fatima dan drie
+overdrachten in Mijn taken heeft. [F] Het schermenboek heeft deze toestand nog niet (bekend).
 
 ### De mail van de kennisgever (portaal en Mailpit)
 
-Doe dit na het verhaal: het maakt een tweede melding van Sam.
-
 - [F] **Bij de eerste melding komt er geen mail.** Een inwoner kan een e-mailadres pas opgeven als hij een persoon is
-  in de gemeente; dat wordt Sam pas met de eerste melding. Daarvoor geven het lezen en instellen van de voorkeur 404
+  in de gemeente; dat wordt Kees pas met de eerste melding. Daarvoor geven het lezen en instellen van de voorkeur 404
   (`apps/api/src/wmo-melding/application/berichten.ts`), en op **Berichten van de gemeente** staat onder **E-mail als
-  er een bericht klaarstaat** dat de voorkeur niet kon worden opgehaald.
+  er een bericht klaarstaat** "Uw voorkeur kon niet worden opgehaald. Probeer het later opnieuw."
 - [F] **Een later adres helpt niet voor dat eerste bericht.** Zonder adres sluit de kennisgever de ontvangstbevestiging
   af als "niet verstuurd" (reden `geen adres`), en een afgesloten bericht komt niet meer aan de beurt (`besluit`,
   `afgerond` en `aanDeBeurt` in `apps/api/src/wmo-melding/domain/kennisgeving.ts`).
 
 Zo zie je de mail wel:
 
-1. Sam, na de melding van stap 1: **Berichten van de gemeente**, onder **E-mail als er een bericht klaarstaat** een
-   verzonnen e-mailadres, en opslaan.
-2. Sam doet een tweede melding (**Een nieuwe melding doen**). [F] De instemming van stap 1 geldt nog
-   (`heeftInstemming` in `melding-indienen.ts`), dus de ontvangstbevestiging komt weer bij de berichten, nu met een
-   adres.
+1. Kees, na de melding van stap 1: **Berichten van de gemeente**, onder **E-mail als er een bericht klaarstaat** een
+   verzonnen e-mailadres (zoals `kees@example.org`), vink **Ik wil een e-mail als er een bericht klaarstaat** aan en
+   **Opslaan**.
+2. Er moet een nieuw bericht komen. Dat kan op twee manieren; de instemming van stap 1 geldt nog (`heeftInstemming` in
+   `melding-indienen.ts` en `contactmoment.ts`):
+   - Fatima registreert een contactmoment van Kees als melding (stap 4 tot en met 6 van "Contactmoment" hierboven);
+   - of Kees doet een tweede melding (**Een nieuwe melding doen**; niet doorlopen op 2026-12-06).
 3. Binnen een ronde van de kennisgever (10 seconden in `pnpm lokaal`) staat de kennisgeving in Mailpit
-   (`http://127.0.0.1:8025`). De mail noemt niets over de zaak (ADR-0031).
+   (`http://127.0.0.1:8025`), met als onderwerp "Er staat een bericht voor u klaar bij gemeente Vlietdorp". De mail
+   noemt niets over de zaak (ADR-0031).
+4. De link in de mail gaat naar het bericht zelf (`/berichten/…`, #353). Open hem in een browser waarin Kees niet is
+   ingelogd: eerst het startscherm van het portaal, en na **Inloggen bij Vlietdorp** komt Kees meteen bij dat bericht
+   uit, niet bij de lijst (KG12).
 
-De tweede melding komt, net als de eerste, aan niemand toegewezen in de teamwerkvoorraad van Tara.
+[F] **De mail toont nu de korte tekst**: dat er een bericht klaarstaat, bij welke gemeente, en de link. Vanaf
+2027-01-01 noemt de mail ook wat het bericht is, wat het betekent en de termijn (Awb art. 2:10 lid 2; besluit 15,
+optie b; #371). Welke tekst komt, hangt af van de dag van de kennisgeving, en de kennisgever leest daarvoor de klok
+(`vandaagInNederland`). Er is geen instelling voor: vóór 2027-01-01 zie je de nieuwe tekst in `pnpm lokaal` niet zonder
+de code te wijzigen of de klok van de machine te verzetten. Dat laatste raden we af: alles wat de API dan schrijft,
+krijgt een tijdstip in de toekomst, ook de audit. De teksten per soort bericht staan in `KENNISGEVINGSTEKST` in
+`apps/api/src/wmo-melding/domain/kennisgeving.ts`, en `kennisgeving.test.ts` toetst de mail van vóór en vanaf
+2027-01-01.
 
-Op een database waarin Sam al eerder meldde (een volume van een vorige `pnpm lokaal`), kan het adres al vóór stap 1;
+De meldingen die zo ontstaan, komen, net als de eerste, aan niemand toegewezen in de teamwerkvoorraad van Tara.
+
+Op een database waarin Kees al eerder meldde (een volume van een vorige `pnpm lokaal`), kan het adres al vóór stap 1;
 dan komt de mail bij de eerste melding van de demo. [Q] Dat een inwoner vóór de eerste melding geen adres kan opgeven,
 staat in de stand.
 
 ## Wat dit laat zien, en wat niet
 
-- **Elk scherm van de werkplek** komt voorbij: startscherm, werkvoorraad, zaak, verslag, documenten,
-  teamwerkvoorraad met toewijzen, werk overdragen en contactmoment. Een adres dat niet bestaat (zoals
-  `/bestaat-niet`) geeft "Pagina niet gevonden"; Tara op het adres van de zaak van Sam krijgt "niet gevonden" (de
-  teamleider ziet de inhoud niet, T4).
-- **Van het portaal:** start, mijn zaken, melden, ontvangstbevestiging, berichten, één melding met documenten en het
-  persoonlijk plan, het verslag en een correctieverzoek.
+- **Elk scherm van de werkplek** komt voorbij: startscherm, werkvoorraad, mijn taken, zaak, verslag met de verschillen
+  tussen versies, documenten, teamwerkvoorraad met toewijzen en de 409 bij herverdelen, werk overdragen en
+  contactmoment. Een adres dat niet bestaat (zoals `/bestaat-niet`) geeft "Pagina niet gevonden"; Tara op het adres
+  van de zaak van Kees krijgt "Deze melding is niet gevonden of niet aan jou toegewezen." (de teamleider ziet de inhoud
+  niet, T4), en op `/taken` "Dit scherm is er niet voor jouw rol."
+- **Van het portaal:** start, mijn zaken, melden, ontvangstbevestiging, berichten met de voorkeur voor e-mail, één
+  bericht via de link uit de mail, één melding met documenten en het persoonlijk plan, het verslag met reactie en een
+  correctieverzoek.
+- **Gereedheid van de API** (`GET /gereed`, #361): zonder token, `curl http://127.0.0.1:3000/gereed` geeft 200 en
+  `{"status":"gereed"}` zolang minstens één gemeente te bedienen is, anders 503 (sinds 2026-12-23; daarvoor pas als elke
+  database antwoordde). `GET /health` zegt alleen of de API leeft. Doorlopen op 2026-12-06.
+- **Even bezet** (503 met `Retry-After`, #356, ADR-0033): wacht een verzoek te lang op een lock, dan zegt het scherm
+  dat het even bezet is en over hoeveel seconden je het opnieuw kunt proberen; in het portaal bij melden "Het portaal
+  is even bezet. Uw melding is niet verstuurd; probeer het over … seconden opnieuw." (#383). In een demo met één
+  gebruiker per melding gebeurt dat niet vanzelf, en `lokaal.sh` kan het niet nabootsen. Zie het schermenboek: in
+  `docs/ontwerp/schermen/portaal/` de bestanden met `bezet`, in `docs/ontwerp/schermen/werkplek/` die met `even-bezet`.
 - **De audit** staat niet op een scherm. Wie wil zien wat er is geschreven: de tabel `audit` in
   `gemeente_vlietdorp`, als beheerrol (`docker compose -f infra/compose/docker-compose.yml --env-file .env exec
   postgres psql -U <POSTGRES_ADMIN_USER uit .env> -d gemeente_vlietdorp`). "Wie zag mijn gegevens" (P5) is niet
@@ -200,19 +410,42 @@ staat in de stand.
 - **Niet te zien met wat `lokaal.sh` zet:**
   - een teamleider die ook consulent is: geen testgebruiker heeft beide rollen (de schermen in
     `docs/ontwerp/schermen/werkplek/teamwerkvoorraad--beide-rollen*.png`);
-  - verdelen op caseload: dat gebeurt in Heuvelstad, met `lotte`, `iris` en `hanna`. Een melding van Lotte komt
+  - verdelen op caseload: dat gebeurt in Heuvelstad, met `anita`, `iris` en `hanna`. Een melding van Anita komt
     meteen bij Iris. Het standaardteam van Heuvelstad heeft alleen Iris als consulent, dus daar kan stap 2 niet (er
     is niets toe te wijzen, en herverdelen naar Iris weigert de API met 422 omdat zij de melding al heeft) en werk
-    overdragen ook niet. Vanaf stap 3 loopt het verhaal daar hetzelfde, met `iris` en `lotte`;
+    overdragen ook niet. Vanaf stap 3 loopt het verhaal daar hetzelfde, met `iris` en `anita`;
   - een collega die een correctie probeert af te handelen: de werkplek biedt Daan geen knop, alleen "niet gevonden"
-    (scenario 9, alleen via de API).
+    (scenario 9, alleen via de API);
+  - de taak "mogelijke dubbele persoon" (#354): die ontstaat alleen bij een nieuwe persoon zonder BSN die lijkt op
+    iemand die de gemeente al kent (`persoon-koppelen.ts`), en de schermen van de demo maken geen persoon zonder BSN.
+    De zaak en Mijn taken tonen dan alleen dat de taak er is;
+  - de feestdagen van 2028 (#387): een melding vanaf 2027-11-20 krijgt weer een einde van het onderzoek. Een melding
+    krijgt in de demo altijd de datum van vandaag, dus dat zie je pas vanaf die dag;
+  - een bericht bij een gedeeld verslag: dat is er niet (open vraag bij R-014).
+- **Bekende losse eindjes** die je onderweg ziet: de status "onderzoek uitgevoerd" in de werkvoorraad heeft geen eigen
+  kleur, en het schermenboek mist de toestand na een 409 bij herverdelen.
 
 ## Wat niet nagelopen is
 
-- De demo is niet van begin tot eind doorgelopen: deze cloudomgeving heeft geen Docker. Elke stap is nagelezen in de
-  code en de schermen; de kernhandelingen zijn ook groen in de specificaties via de browser (43 scenario's, job
-  `omgeving` en `cluster` op #251).
+- **Bewaren en vernietigen** (toegevoegd op 2026-12-21) is niet in een browser doorlopen: de cloudomgeving had toen
+  geen Docker. De schermen komen uit het schermenboek en de componenttests; het commando is gedraaid tegen een eigen
+  postgres en objectopslag.
+- **Jeugdhulp aanvragen voor een kind** (toegevoegd op 2026-12-22) is niet met de hand doorlopen. De route loopt als specificatie via de API, en vijf
+  scenario's ook via de browser, tegen een nagebootste Keycloak en mailserver.
+- **Doorlopen op 2026-12-06**, tegen `main` op `12f6bd4`: `pnpm lokaal` in de cloudomgeving (met een zelf gestarte
+  `dockerd`; de images kwamen zonder "429 Too Many Requests"), en de stappen in een Chromium die Playwright bestuurde,
+  met een script per hoofdstuk (niet in de repository). Gedaan: het hele verhaal in Vlietdorp, de 422 bij toewijzen
+  zonder reden, de reactie op het verslag, Mijn taken met de correctie en de overdracht, de verschillen tussen versie 1
+  en 2, de documenten met vrijgeven en ophalen, het persoonlijk plan, het contactmoment (anoniem, onbekend, geen BSN en
+  bij Kees) met registreren als melding en het bericht daarna, de mail in Mailpit met de link naar het bericht en het
+  inloggen via die link, werk overdragen (ook van en naar dezelfde consulent) en de 409 bij toewijzen, `/gereed`, "niet
+  gevonden" voor Tara en een inwoner die de werkplek weigert.
+- **Niet doorlopen:** niet overnemen van een correctie, een tweede melding van Kees, herverdelen (wel toewijzen) met de
+  409, Heuvelstad, en de schermen op telefoonformaat. De teksten daarvan zijn nagelezen in de code en het schermenboek.
+  Een mens heeft de demo niet met de hand doorlopen; een schermlezer is niet gebruikt (#270).
+- **De aanvraag en het besluit** (toegevoegd op 2026-12-10) zijn niet doorlopen met `pnpm lokaal`. De schermen zijn
+  vastgelegd in het schermenboek (`portaal/aanvragen--*`, `werkplek/besluit-voorbereiden--*`, `werkplek/besluiten--*`)
+  en lopen in de axe-runs en de specificatie `aanvragen-en-beschikken.feature` van de omgevingstest.
+- Er is geen fout gevonden in de code, de schermen of `scripts/lokaal.sh`.
 - Hoe snel de mail in Mailpit staat, hangt af van de ronde van de kennisgever (10 seconden in `pnpm lokaal`).
-- De mail van de kennisgever: eerst stond hier dat je het adres vóór het melden instelt. Dat kan niet bij een verse
-  database (review #252, M1); de volgorde hieronder is nagelezen in `berichten.ts`, `melding-indienen.ts` en
-  `kennisgeving.ts`, niet uitgeprobeerd.
+- De mail met de tekst van vanaf 2027-01-01 is niet gezien: zie "De mail van de kennisgever".

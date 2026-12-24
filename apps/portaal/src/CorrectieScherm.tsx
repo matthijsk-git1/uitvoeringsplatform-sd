@@ -1,6 +1,8 @@
 import { Heading } from '@nl-design-system-candidate/heading-react/css';
 import { Link } from '@nl-design-system-candidate/link-react/css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
+import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
+import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { useEffect, useRef, useState } from 'react';
 import { type Correctie, haalCorrectie } from './bff';
 import { dagVan } from './opmaak';
@@ -41,11 +43,15 @@ export function CorrectieScherm({ id, correctie }: { id: string; correctie: stri
       {stand.soort === 'niet gevonden' && (
         <div ref={kop} tabIndex={-1}>
           <Heading level={1}>Correctieverzoek niet gevonden</Heading>
-          <Paragraph role="alert">Dit correctieverzoek kunt u niet bekijken.</Paragraph>
+          <Mededeling soort="fout" rol="alert">
+            Dit correctieverzoek kunt u niet bekijken.
+          </Mededeling>
         </div>
       )}
       {stand.soort === 'fout' && (
-        <Paragraph role="alert">Het correctieverzoek kon niet worden opgehaald. Probeer het later opnieuw.</Paragraph>
+        <Mededeling soort="fout" rol="alert">
+          Het correctieverzoek kon niet worden opgehaald. Probeer het later opnieuw.
+        </Mededeling>
       )}
       {stand.soort === 'gevonden' && (
         <>
@@ -60,14 +66,14 @@ export function CorrectieScherm({ id, correctie }: { id: string; correctie: stri
             <dt>Status</dt>
             <dd>{CORRECTIESTATUS[stand.correctie.status]}</dd>
           </dl>
-          <Heading level={2}>Wat u schreef</Heading>
-          <Paragraph className="uitvoeringsplatform-vrije-tekst">{stand.correctie.tekst}</Paragraph>
+          <Kaart titel="Wat u schreef">
+            <Paragraph className="uitvoeringsplatform-vrije-tekst">{stand.correctie.tekst}</Paragraph>
+          </Kaart>
           {stand.correctie.status === 'niet overgenomen' && (
-            <>
-              <Heading level={2}>Uitleg van de consulent</Heading>
+            <Kaart titel="Uitleg van de consulent">
               <Paragraph className="uitvoeringsplatform-vrije-tekst">{stand.correctie.uitleg}</Paragraph>
               <Paragraph>Uw verzoek blijft bij het verslag horen.</Paragraph>
-            </>
+            </Kaart>
           )}
           {stand.correctie.status === 'verwerkt' && (
             <Paragraph>

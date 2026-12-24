@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { kalenderdatum } from './kalenderdatum.js';
+import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { LETTERS, ONDERWERPEN, onderzoekUitgevoerd, standVan, toetsConcept, toetsVerstrekken } from './verslag.js';
 
 const document = readFileSync(
@@ -40,12 +40,18 @@ describe('R-012 een concept bijwerken', () => {
     });
   });
 
+  // ADR-0028, aanvulling 2026-12-04: de fout noemt het onderwerp als veld, behalve bij een onbekende letter.
   it('weigert een onbekende letter, een letter twee keer, en inhoud samen met niet van toepassing', () => {
     expect(toetsConcept([{ letter: 'h', inhoud: 'x' }])).toEqual({ geldig: false, fout: 'onbekend onderwerp h' });
-    expect(toetsConcept([{ letter: 'a' }, { letter: 'a' }])).toEqual({ geldig: false, fout: 'onderwerp a dubbel' });
+    expect(toetsConcept([{ letter: 'a' }, { letter: 'a' }])).toEqual({
+      geldig: false,
+      fout: 'onderwerp a dubbel',
+      letter: 'a',
+    });
     expect(toetsConcept([{ letter: 'b', inhoud: 'x', nietVanToepassing: { reden: 'y' } }])).toEqual({
       geldig: false,
       fout: 'onderwerp b heeft inhoud én niet van toepassing',
+      letter: 'b',
     });
   });
 
@@ -53,6 +59,7 @@ describe('R-012 een concept bijwerken', () => {
     expect(toetsConcept([{ letter: 'd', nietVanToepassing: { reden: '  ' } }])).toEqual({
       geldig: false,
       fout: 'onderwerp d: reden ontbreekt',
+      letter: 'd',
     });
   });
 
@@ -60,9 +67,16 @@ describe('R-012 een concept bijwerken', () => {
     expect(toetsConcept([{ letter: 'a', inhoud: 'x'.repeat(10_001) }])).toEqual({
       geldig: false,
       fout: 'onderwerp a: te lang',
+      letter: 'a',
     });
-    expect(toetsConcept([{ letter: 'a', inhoud: 'x', herkomst: 'x'.repeat(201) }]).geldig).toBe(false);
-    expect(toetsConcept([{ letter: 'd', nietVanToepassing: { reden: 'x'.repeat(1_001) } }]).geldig).toBe(false);
+    expect(toetsConcept([{ letter: 'c', inhoud: 'x', herkomst: 'x'.repeat(201) }])).toMatchObject({
+      geldig: false,
+      letter: 'c',
+    });
+    expect(toetsConcept([{ letter: 'd', nietVanToepassing: { reden: 'x'.repeat(1_001) } }])).toMatchObject({
+      geldig: false,
+      letter: 'd',
+    });
   });
 });
 

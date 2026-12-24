@@ -1,0 +1,246 @@
+import type { Page } from 'playwright';
+import {
+  aanbiedingVervallen,
+  aanvraagPerPost,
+  bekendgemaakt,
+  bekendgemaaktNaAfkeur,
+  bekendgemaaktNietViaBerichtenverkeer,
+  conceptOnvolledig,
+  conceptVolledig,
+  teruggestuurd,
+  wachtOpToets,
+  wachtOpVaststellen,
+  zonderAanvraag,
+  zonderConcept,
+  zonderEinddatum,
+  zonderMandaat,
+  zonderToets,
+} from '../../../apps/werkplek/src/voorbeelden/beschikking.ts';
+import { consulent } from '../../../apps/werkplek/src/voorbeelden/ik.ts';
+import { type Antwoord, nietGevonden, ok, type Scherm } from '../scherm.ts';
+
+// Besluit voorbereiden (W6): een aanvraag registreren die niet via het portaal kwam (R-025), en de conceptbeschikking
+// invullen en aanbieden (R-028). De voorbeelden zijn die van de componenttests.
+const adres = '/meldingen/M-6/besluit';
+const BESCHIKKING = 'GET /api/meldingen/M-6/beschikking';
+const REGISTREREN = 'POST /api/meldingen/M-6/aanvraag';
+const OPSLAAN = 'PUT /api/meldingen/M-6/beschikking/concept';
+const AANBIEDEN = 'POST /api/meldingen/M-6/beschikking/aanbieden';
+
+async function registreer(pagina: Page): Promise<void> {
+  await pagina.getByRole('radio', { name: 'hulp bij het huishouden' }).check();
+  await pagina.getByRole('radio', { name: 'Per post' }).check();
+  await pagina.getByLabel('Dag van ontvangst').fill('2026-11-17');
+  await pagina.getByRole('button', { name: 'Aanvraag registreren' }).click();
+}
+
+const registreren = (antwoord: Antwoord) => ({ [BESCHIKKING]: ok(zonderAanvraag), [REGISTREREN]: antwoord });
+const aanbieden = (pagina: Page) => pagina.getByRole('button', { name: 'Aanbieden voor de toets' }).click();
+
+export const scherm: Scherm = {
+  titel: 'Besluit voorbereiden',
+  wie: consulent,
+  toestanden: [
+    {
+      naam: 'zonder-aanvraag',
+      beschrijving: 'Nog geen aanvraag: het formulier om een aanvraag per post, e-mail of balie te registreren',
+      adres,
+      bff: { [BESCHIKKING]: ok(zonderAanvraag) },
+      klaar: (pagina) => pagina.getByRole('group', { name: /^Voorziening/ }),
+    },
+    {
+      naam: 'registreren-zonder-invoer',
+      beschrijving: 'Registreren zonder invoer: een fout per veld',
+      adres,
+      bff: { [BESCHIKKING]: ok(zonderAanvraag) },
+      handeling: (pagina) => pagina.getByRole('button', { name: 'Aanvraag registreren' }).click(),
+      klaar: (pagina) => pagina.getByText('Vul de dag van ontvangst in.'),
+    },
+    {
+      naam: 'geregistreerd',
+      beschrijving: 'Na het registreren: de aanvraag met de uiterste beslisdatum, en een leeg concept',
+      adres,
+      bff: {
+        [BESCHIKKING]: (eerder) => ok(eerder.includes(REGISTREREN) ? aanvraagPerPost : zonderAanvraag),
+        [REGISTREREN]: { status: 201, lichaam: { id: 'A-6', melding: 'M-6', bevestiging: {} } },
+      },
+      handeling: registreer,
+      klaar: (pagina) => pagina.getByRole('status').getByText(/De aanvraag is geregistreerd/),
+    },
+    {
+      naam: 'registreren-in-de-toekomst',
+      beschrijving: 'De API weigert (422): de dag van ontvangst ligt in de toekomst',
+      adres,
+      bff: registreren({ status: 422, lichaam: { reden: 'dag van ontvangst in de toekomst' } }),
+      handeling: registreer,
+      klaar: (pagina) => pagina.getByRole('alert').getByText(/ligt in de toekomst/),
+    },
+    {
+      naam: 'registreren-nog-niet-mogelijk',
+      beschrijving: 'De API weigert (422): aanvragen kan pas na het onderzoek of na zes weken (R-016)',
+      adres,
+      bff: registreren({ status: 422, lichaam: { reden: 'aanvragen nog niet mogelijk' } }),
+      handeling: registreer,
+      klaar: (pagina) => pagina.getByRole('alert').getByText(/Een aanvraag kan nog niet/),
+    },
+    {
+      naam: 'registreren-bezet',
+      beschrijving: 'De melding is even bezet (503): niet geregistreerd',
+      adres,
+      bff: registreren({ status: 503, headers: { 'Retry-After': '2' } }),
+      handeling: registreer,
+      klaar: (pagina) => pagina.getByRole('alert').getByText(/De aanvraag is niet geregistreerd/),
+    },
+    {
+      naam: 'zonder-concept',
+      beschrijving: 'Een aanvraag via het portaal, nog geen concept: de vaste delen en een leeg formulier',
+      adres,
+      bff: { [BESCHIKKING]: ok(zonderConcept) },
+      klaar: (pagina) => pagina.getByText('Er is nog geen concept opgeslagen.'),
+    },
+    {
+      naam: 'concept-onvolledig',
+      beschrijving: 'Een opgeslagen concept waarin nog iets ontbreekt',
+      adres,
+      bff: { [BESCHIKKING]: ok(conceptOnvolledig) },
+      klaar: (pagina) => pagina.getByText(/^Nog niet ingevuld: de einddatum/),
+    },
+    {
+      naam: 'opgeslagen',
+      beschrijving: 'Na het opslaan: een bevestiging en de nieuwe versie',
+      adres,
+      bff: { [BESCHIKKING]: ok(conceptOnvolledig), [OPSLAAN]: ok(conceptVolledig) },
+      handeling: (pagina) => pagina.getByRole('button', { name: 'Concept opslaan' }).click(),
+      klaar: (pagina) => pagina.getByRole('status').getByText('Het concept is opgeslagen.'),
+    },
+    {
+      naam: 'opslaan-geweigerd',
+      beschrijving: 'De API weigert het opslaan (422): de einddatum ligt vóór de ingangsdatum',
+      adres,
+      bff: {
+        [BESCHIKKING]: ok(conceptVolledig),
+        [OPSLAAN]: { status: 422, lichaam: { reden: 'einddatum voor de ingangsdatum' } },
+      },
+      handeling: (pagina) => pagina.getByRole('button', { name: 'Concept opslaan' }).click(),
+      klaar: (pagina) => pagina.getByRole('alert').getByText(/De einddatum ligt vóór de ingangsdatum/),
+    },
+    {
+      naam: 'aanbieden-onvolledig',
+      beschrijving: 'Aanbieden terwijl een verplicht deel ontbreekt (422): wat ontbreekt',
+      adres,
+      bff: {
+        [BESCHIKKING]: ok(conceptOnvolledig),
+        [AANBIEDEN]: { status: 422, lichaam: { reden: 'onvolledig', ontbreekt: ['einddatum', 'omvang'] } },
+      },
+      handeling: aanbieden,
+      klaar: (pagina) => pagina.getByRole('alert').getByText(/^Aanbieden kan nog niet/),
+    },
+    {
+      naam: 'aanbieden-concept-veranderd',
+      beschrijving: 'Aanbieden terwijl het concept intussen is veranderd (409)',
+      adres,
+      bff: {
+        [BESCHIKKING]: ok(conceptVolledig),
+        [AANBIEDEN]: { status: 409, lichaam: { reden: 'concept veranderd' } },
+      },
+      handeling: aanbieden,
+      klaar: (pagina) => pagina.getByRole('alert').getByText(/Het concept is intussen veranderd/),
+    },
+    {
+      naam: 'aangeboden',
+      beschrijving: 'Na het aanbieden: de conceptbeschikking wacht op de toets',
+      adres,
+      bff: { [BESCHIKKING]: ok(conceptVolledig), [AANBIEDEN]: ok(wachtOpToets) },
+      handeling: aanbieden,
+      klaar: (pagina) => pagina.getByRole('status').getByText(/aangeboden voor de toets/),
+    },
+    {
+      naam: 'teruggestuurd',
+      beschrijving: 'De toetser stuurde terug: de reden bij de stand',
+      adres,
+      bff: { [BESCHIKKING]: ok(teruggestuurd) },
+      klaar: (pagina) => pagina.getByText(/^Teruggestuurd na de toets/),
+    },
+    {
+      naam: 'aanbieding-vervallen',
+      beschrijving: 'Na het aanbieden kwam er een nieuwe versie van het verslag: opnieuw aanbieden (R-028)',
+      adres,
+      bff: { [BESCHIKKING]: ok(aanbiedingVervallen) },
+      klaar: (pagina) => pagina.getByText(/^Aanbieding vervallen/),
+    },
+    {
+      naam: 'aanbieden-verslag-veranderd',
+      beschrijving: 'Aanbieden terwijl er intussen een nieuwe versie van het verslag is (409)',
+      adres,
+      bff: {
+        [BESCHIKKING]: ok(conceptVolledig),
+        [AANBIEDEN]: { status: 409, lichaam: { reden: 'verslag veranderd' } },
+      },
+      handeling: aanbieden,
+      klaar: (pagina) => pagina.getByRole('alert').getByText(/^Er is een nieuwe versie van het verslag/),
+    },
+    {
+      naam: 'wacht-op-vaststellen',
+      beschrijving: 'Goedgekeurd bij de toets: wacht op vaststellen',
+      adres,
+      bff: { [BESCHIKKING]: ok(wachtOpVaststellen) },
+      klaar: (pagina) => pagina.getByText(/^Goedgekeurd bij de toets/),
+    },
+    {
+      naam: 'zonder-toets',
+      beschrijving: 'Een gemeente die niet vooraf toetst: aanbieden om vast te stellen',
+      adres,
+      bff: { [BESCHIKKING]: ok(zonderToets) },
+      klaar: (pagina) => pagina.getByRole('button', { name: 'Aanbieden om vast te stellen' }),
+    },
+    {
+      naam: 'zonder-mandaat',
+      beschrijving: 'De functie en het mandaatbesluit zijn voor de gemeente niet ingesteld',
+      adres,
+      bff: { [BESCHIKKING]: ok(zonderMandaat) },
+      klaar: (pagina) => pagina.getByText(/Vaststellen kan dan niet\.$/),
+    },
+    {
+      naam: 'zonder-einddatum',
+      beschrijving: 'De uiterste beslisdatum is niet te bepalen: "onbekend", met de reden (#505)',
+      adres,
+      bff: { [BESCHIKKING]: ok(zonderEinddatum) },
+      klaar: (pagina) => pagina.getByText(/feestdagentabel dekt 2010 niet volledig/),
+    },
+    {
+      naam: 'bekendgemaakt',
+      beschrijving: 'Vastgesteld en bekendgemaakt: alleen lezen',
+      adres,
+      bff: { [BESCHIKKING]: ok(bekendgemaakt) },
+      klaar: (pagina) => pagina.getByText('De beschikking is vastgesteld en bekendgemaakt aan de inwoner.'),
+    },
+    {
+      naam: 'bekendgemaakt-na-afkeur',
+      beschrijving: 'De aanbieder keurde het eerste bericht af; opnieuw verstuurd en goedgekeurd (R-032, R-033)',
+      adres,
+      bff: { [BESCHIKKING]: ok(bekendgemaaktNaAfkeur) },
+      klaar: (pagina) => pagina.getByText(/Opnieuw verstuurd van/),
+    },
+    {
+      naam: 'bekendgemaakt-niet-via-berichtenverkeer',
+      beschrijving: 'Een toewijzing die niet via het berichtenverkeer gaat, met de reden (R-031, OP003)',
+      adres,
+      bff: { [BESCHIKKING]: ok(bekendgemaaktNietViaBerichtenverkeer) },
+      klaar: (pagina) => pagina.getByText(/gaat niet via het berichtenverkeer/),
+    },
+    {
+      naam: 'niet-gevonden',
+      beschrijving: 'Niet gevonden of niet aan jou toegewezen (404)',
+      adres,
+      bff: { [BESCHIKKING]: nietGevonden },
+      klaar: (pagina) => pagina.getByRole('alert'),
+    },
+    {
+      naam: 'fout',
+      beschrijving: 'De aanvraag en het besluit konden niet worden opgehaald',
+      adres,
+      bff: { [BESCHIKKING]: { status: 500 } },
+      klaar: (pagina) => pagina.getByRole('alert').getByText(/konden niet worden opgehaald/),
+    },
+  ],
+};

@@ -1,0 +1,6 @@
+/* Bevestiging (Bevestiging.tsx): de knoppen naast elkaar, op een smal scherm onder elkaar. */
+.uitvoeringsplatform-bevestiging__knoppen {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}

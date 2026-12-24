@@ -1,9 +1,9 @@
 import type { AuditRegel } from '../../audit/audittrail.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
-import type { Doel } from '../domain/doel.js';
-import { toetsDoel } from '../domain/rol-doel.js';
+import type { Doel } from '../../autorisatie/domain/doel.js';
+import { toetsDoel } from '../../autorisatie/domain/rol-doel.js';
 import type { Status } from '../domain/status.js';
-import type { OpgeslagenTaak } from '../domain/taak.js';
+import type { OpgeslagenTaak, Retourtaak, Taaksoort } from '../domain/taak.js';
 import type { LidMetNaam, Lidmaatschap } from '../domain/team.js';
 
 // Poorten van de applicatielaag (ADR-0001). De adapters in ../adapters implementeren ze.
@@ -17,6 +17,22 @@ export interface MeldingGegevens {
   readonly status: Status;
   /** Het team waar de melding ligt (ADR-0020). */
   readonly team: string;
+  /**
+   * ISO-tijdstip van de eerste verstrekking van het verslag (R-013), voor de termijnstatus (R-002, besluit 9). Null
+   * of weggelaten: nog niet verstrekt. De opslag vult het altijd.
+   */
+  readonly eersteVerstrekking?: string | null;
+  /**
+   * De aanvraagdatum JJJJ-MM-DD (R-025), voor de lopende termijn (R-027). Null of weggelaten: geen aanvraag. De opslag
+   * vult het altijd, met één join op de aanvraag (ADR-0037).
+   */
+  readonly aanvraagdatum?: string | null;
+  /**
+   * Heeft de melding een open taak? Weggelaten: nee. Een open taak telt ook bij een afgeronde melding (ADR-0038,
+   * optie 6A): de teamwerkvoorraad toont haar dan nog. De opslag vult het altijd.
+   */
+  readonly openTaak?: boolean;
+  readonly besluitTeruggestuurd?: boolean;
 }
 
 export interface MeldingenLezer {
@@ -28,16 +44,38 @@ export interface MeldingenLezer {
 
 /** De inhoud van één melding (GC-052; ADR-0028): alleen te lezen ná de toegangscontrole. */
 export interface MeldingInhoud {
+  /** R-015 en R-017: geen antwoorden, verzoekteksten of motivering in het zaakverloop. */
+  readonly reactietijden: readonly { readonly versie: number; readonly tijdstip: string }[];
+  readonly correctietijden: readonly { readonly ingediendOp: string; readonly afgehandeldOp: string | null }[];
+  /** Alleen tijdstippen voor het zaakverloop, zonder documentkenmerken of inhoud. */
+  readonly documenttijden: readonly { readonly toegevoegdOp: string; readonly vrijgegevenOp: string | null }[];
   /** Synthetische vrije tekst; kan gezondheidsgegevens bevatten (V13). Nooit loggen. */
   readonly hulpvraag: string | null;
   /** ISO-tijdstip van de eerste verstrekte versie van het verslag, of null. */
   readonly eersteVerstrekking: string | null;
-  /** De taken bij de melding (overdracht, correctieverzoek), zonder eigenaar: die wordt afgeleid (ADR-0029). */
+  /** De taken bij de melding (TAAKSOORTEN), zonder eigenaar: die wordt afgeleid (ADR-0029). */
   readonly taken: readonly OpgeslagenTaak[];
 }
 
 export interface MeldingInhoudLezer {
   inhoud(gemeente: GemeenteId, id: string): Promise<MeldingInhoud>;
+}
+
+/** Een open taak bij een melding die aan de consulent is toegewezen (W7, ADR-0029). */
+export interface OpenTaak {
+  readonly id: string;
+  readonly soort: Taaksoort;
+  readonly melding: string;
+  readonly correctieverzoek: string | null;
+  /** Bij een taak `retourbericht` de aanleiding en de retourcodes, anders null of afwezig. */
+  readonly retourbericht?: Retourtaak | null;
+  /** Wanneer de taak ontstond (ISO). */
+  readonly sinds: string;
+}
+
+export interface OpenTakenLezer {
+  /** De open taken (zonder afhandeling) van de meldingen die nu aan deze consulent zijn toegewezen. */
+  openTakenVan(gemeente: GemeenteId, consulentId: string): Promise<OpenTaak[]>;
 }
 
 export interface TeamsLezer {

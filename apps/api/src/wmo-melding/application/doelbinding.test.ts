@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { AuditRegel } from '../../audit/audittrail.js';
 import { type GemeenteId, parseGemeente } from '../../gemeente/gemeente.js';
-import { kalenderdatum } from '../domain/kalenderdatum.js';
+import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import type { Lidmaatschap } from '../domain/team.js';
 import { MeldingInzien, MeldingNietGevonden } from './melding-inzien.js';
 import type { MeldingGegevens } from './poorten.js';
@@ -17,10 +17,10 @@ const fatima = { id: 'MEDEWERKER-1', gemeente: vlietdorp, rollen: ['consulent'] 
 // P-1 met rol `cliënt` bij M-1. Een adapter die per ongeluk de persoon meelevert, mag niets
 // doorgeven: de use case kiest de velden zelf.
 const P1 = {
-  naam: 'Sam Jansen',
+  naam: 'Kees de Hoop',
   bsn: 'BSN-A',
-  geboortedatum: '1985-02-14',
-  adres: 'Voorbeeldstraat 7, 0000 ZZ Vlietdorp',
+  geboortedatum: '1967-04-19',
+  adres: "Groenewegje 135, 2515LR 's-Gravenhage",
   hulpvraag: 'Synthetische hulpvraag over hulp in het huishouden',
   verslag: 'VERSLAG-1: synthetisch verslag',
 };
@@ -50,7 +50,14 @@ function opzet(lidmaatschappen: Record<string, Lidmaatschap[]>) {
     audit,
     teamwerkvoorraad: new TeamwerkvoorraadBekijken(teams, lezer, schrijver, () => peildatum),
     inzien: new MeldingInzien(lezer, schrijver, () => peildatum, {
-      inhoud: async () => ({ hulpvraag: null, eersteVerstrekking: null, taken: [] }),
+      inhoud: async () => ({
+        reactietijden: [],
+        correctietijden: [],
+        documenttijden: [],
+        hulpvraag: null,
+        eersteVerstrekking: null,
+        taken: [],
+      }),
     }),
   };
 }
@@ -58,7 +65,9 @@ function opzet(lidmaatschappen: Record<string, Lidmaatschap[]>) {
 const rubenLeidtTeam1 = { 'MEDEWERKER-2': [{ team: 'TEAM-1', rol: 'teamleider' as const }] };
 
 describe('doelbinding: teamleider en consulent (golden cases GC-016 t/m GC-018)', () => {
-  it('GC-016: de teamwerkvoorraad toont alleen de negen vaste velden, met één auditregel per melding', async () => {
+  // Sinds R-027 (besluit 8 van briefing E) staat de naam van de lopende termijn erbij, als tiende veld `termijn`;
+  // zonder aanvraag is dat `onderzoekstermijn`. GC-016 noemt de tien velden sinds 2026-12-20.
+  it('GC-016: de teamwerkvoorraad toont alleen de vaste velden, met één auditregel per melding', async () => {
     const { teamwerkvoorraad, audit } = opzet(rubenLeidtTeam1);
 
     const resultaat = await teamwerkvoorraad.voor(ruben, peildatum);
@@ -70,6 +79,7 @@ describe('doelbinding: teamleider en consulent (golden cases GC-016 t/m GC-018)'
         'id',
         'meldingsdatum',
         'status',
+        'termijn',
         'einddatum',
         'termijnstatus',
         'resterendeDagen',
@@ -83,6 +93,7 @@ describe('doelbinding: teamleider en consulent (golden cases GC-016 t/m GC-018)'
       id: 'M-1',
       meldingsdatum: '2026-10-19',
       status: 'nieuw',
+      termijn: 'onderzoekstermijn',
       einddatum: '2026-11-30',
       // R-002: meer dan 14 dagen is ruim; de case toetst alleen dat het veld er is.
       termijnstatus: 'ruim',

@@ -1,24 +1,30 @@
 import { describe, expect, it } from 'vitest';
 import { type GemeenteId, parseGemeente } from '../../gemeente/gemeente.js';
 import { parseBsn } from '../../personen/domain/koppelen.js';
-import { kalenderdatum } from '../domain/kalenderdatum.js';
+import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { meldingsdatumUit } from '../domain/meldingsdatum.js';
 import { LETTERS, type Onderwerp } from '../domain/verslag.js';
 import type { AuditRegel } from '../../audit/audittrail.js';
-import { CorrectieNietOvernemen, CorrectieVerwerken } from './correctie-afhandelen.js';
+import {
+  CorrectieNietOvernemen,
+  CorrectieVerwerken,
+  NIET_OVERGENOMEN_VELDEN,
+  VERWERKT_VELDEN,
+} from './correctie-afhandelen.js';
 import { CorrectieInzien, CorrectieVragen } from './correctie-vragen.js';
 import type { PortaalLezer } from './eigen-zaak-inzien.js';
 import { GeheugenVerslagopslag } from './geheugen-verslagopslag.testhulp.js';
 import { MeldingInzien } from './melding-inzien.js';
 import { ConceptInzien } from './verslag-opstellen.js';
+import { TESTBSN_A } from '../../testhulp/bsn.testhulp.js';
 
 // Golden cases GC-058 t/m GC-061: correctie vragen, verwerken, niet overnemen en de afhandeling zien
 // (R-017; besluiten-briefing-d.md punt 8, 11, 12, 16 en 20; ADR-0029). Gemeente Vlietdorp; ID's synthetisch
-// [A]. M-1 is van P-1 (Sam), toegewezen aan C-15, status in behandeling. V-1 versie 1 is op 2026-10-26
+// [A]. M-1 is van P-1 (Kees), toegewezen aan C-15, status in behandeling. V-1 versie 1 is op 2026-10-26
 // verstrekt aan P-1; in onderwerp a staat dat P-1 alleen woont, in onderwerp e de conclusie over een
 // algemene voorziening.
 const vlietdorp = parseGemeente('vlietdorp', ['vlietdorp']);
-const SAM = { id: 'u-sam', gemeente: vlietdorp, rollen: ['inwoner'], bsn: parseBsn('111111111') };
+const KEES = { id: 'u-kees', gemeente: vlietdorp, rollen: ['inwoner'], bsn: parseBsn(TESTBSN_A) };
 const C15 = { id: 'C-15', gemeente: vlietdorp, rollen: ['consulent'] };
 const VERSTREKT = '2026-10-26T09:00:00.000Z';
 
@@ -49,7 +55,7 @@ function opzet(nu: string) {
     { versie: 1, verstrektOp: VERSTREKT, verstrektAan: 'P-1', onderwerpen: onderwerpen('P-1 woont alleen.') },
   ]);
   const portaal: PortaalLezer = {
-    persoonMetBsn: async (_g, bsn) => (bsn === '111111111' ? 'P-1' : undefined),
+    persoonMetBsn: async (_g, bsn) => (bsn === TESTBSN_A ? 'P-1' : undefined),
     rollenBij: async (_g, melding, persoon) => (melding === 'M-1' && persoon === 'P-1' ? ['cliënt'] : []),
     zaak: async () => undefined,
     meldingenAlsCliënt: async () => [],
@@ -65,6 +71,9 @@ function opzet(nu: string) {
     () => kalenderdatum('2026-11-16'),
     {
       inhoud: async () => ({
+        reactietijden: [],
+        correctietijden: [],
+        documenttijden: [],
         hulpvraag: null,
         eersteVerstrekking: opslag.versies.get('V-1')?.[0]?.verstrektOp ?? null,
         taken: opslag.taken.map((t) => ({
@@ -114,7 +123,7 @@ describe('correctie van het verslag (golden cases GC-058 t/m GC-061)', () => {
   it('GC-058: P-1 vraagt een correctie; CV-1 open bij V-1 versie 1, een taak open voor C-15, het verslag blijft', async () => {
     const t = opzet('2026-10-28T10:00:00.000Z');
 
-    const gevraagd = await t.vragen.vragen(SAM, 'M-1', { tekst: 'Ik woon niet alleen, ik woon samen.' });
+    const gevraagd = await t.vragen.vragen(KEES, 'M-1', { tekst: 'Ik woon niet alleen, ik woon samen.' });
     const naVragen = regels(t.opslag);
 
     expect(gevraagd).toMatchObject({
@@ -136,7 +145,14 @@ describe('correctie van het verslag (golden cases GC-058 t/m GC-061)', () => {
     ]);
     const { taken } = await t.melding.inzien(C15, 'M-1');
     expect(taken).toEqual([
-      { id: 'taak-CV-1', soort: 'correctieverzoek', correctieverzoek: 'CV-1', status: 'open', eigenaar: 'C-15' },
+      {
+        id: 'taak-CV-1',
+        soort: 'correctieverzoek',
+        correctieverzoek: 'CV-1',
+        retourbericht: null,
+        status: 'open',
+        eigenaar: 'C-15',
+      },
     ]);
     const versie = (await t.concept.inzien(C15, 'M-1')).versies;
     expect(versie.map((v) => [v.versie, v.status])).toEqual([[1, 'verstrekt']]);
@@ -157,10 +173,18 @@ describe('correctie van het verslag (golden cases GC-058 t/m GC-061)', () => {
     const t = opzet('2026-10-30T10:00:00.000Z');
     metOpenVerzoek(t.opslag, 'Ik woon niet alleen, ik woon samen.');
 
-    const verwerkt = await t.verwerken.verwerken(C15, 'M-1', 'CV-1', invoer('P-1 woont samen.'));
+    const verwerkt = await t.verwerken.verwerken(
+      C15,
+      'M-1',
+      'CV-1',
+      invoer('P-1 woont samen.'),
+      t.opslag.bijgewerktVan('M-1'),
+    );
     const naCorrigeren = regels(t.opslag);
 
     expect(verwerkt).toMatchObject({ verslag: 'V-1', versie: 2, verstrektAan: 'P-1', status: 'verwerkt' });
+    // ADR-0024 P6: de vaste velden van het antwoord.
+    expect(Object.keys(verwerkt).sort()).toEqual([...VERWERKT_VELDEN].sort());
     expect(meldingsdatumUit(verwerkt.verstrektOp)).toBe('2026-10-30');
     const [v1, v2] = t.opslag.versies.get('V-1') ?? [];
     expect(v2?.onderwerpen.find((o) => o.letter === 'a')?.inhoud).toBe('P-1 woont samen.');
@@ -200,6 +224,7 @@ describe('correctie van het verslag (golden cases GC-058 t/m GC-061)', () => {
     const naAfhandelen = regels(t.opslag);
 
     expect(afgehandeld).toEqual({ correctieverzoek: 'CV-1', status: 'niet overgenomen', uitleg });
+    expect(Object.keys(afgehandeld).sort()).toEqual([...NIET_OVERGENOMEN_VELDEN].sort());
     expect(t.opslag.versies.get('V-1')).toHaveLength(1);
     expect(t.opslag.versies.get('V-1')?.[0]?.onderwerpen).toEqual(onderwerpen('P-1 woont alleen.'));
     const concept = await t.concept.inzien(C15, 'M-1');
@@ -229,7 +254,7 @@ describe('correctie van het verslag (golden cases GC-058 t/m GC-061)', () => {
     await t.nietOvernemen.nietOvernemen(C15, 'M-1', 'CV-1', { uitleg });
     t.opslag.audit = [];
 
-    const gezien = await t.inzien.inzien(SAM, 'M-1', 'CV-1');
+    const gezien = await t.inzien.inzien(KEES, 'M-1', 'CV-1');
 
     expect(gezien).toEqual({
       id: 'CV-1',

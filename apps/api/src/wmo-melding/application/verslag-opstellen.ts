@@ -1,6 +1,7 @@
+import { ConceptVeranderd } from './concept-veranderd.js';
 import type { AuditRegel } from '../../audit/audittrail.js';
 import { type Correctiestatus, correctiestatus } from '../domain/correctie.js';
-import type { Doel } from '../domain/doel.js';
+import type { Doel } from '../../autorisatie/domain/doel.js';
 import {
   type Letter,
   ONDERWERPEN,
@@ -11,7 +12,7 @@ import {
   toetsConcept,
 } from '../domain/verslag.js';
 import { OngeldigeInvoer } from './melding-herverdelen.js';
-import { auditInNieuweTransactie, metAuditBijBezet } from './melding-bezet.js';
+import { auditInNieuweTransactie, metAuditBijBezet } from '../../bezet/melding-bezet.js';
 import { MeldingNietGevonden } from './melding-inzien.js';
 import { magBehandelen, type Medewerker } from './poorten.js';
 import type { GegevenReactie, OpgeslagenConcept, Versie, Verslagopslag, Verslagtransacties } from './verslagopslag.js';
@@ -65,10 +66,29 @@ export interface ConceptVoorDeConsulent {
   readonly verslag: string | null;
   /** `concept` zolang er niets is verstrekt; afgeleid, niet opgeslagen (ADR-0028). */
   readonly status: 'concept' | 'verstrekt';
+  readonly conceptversie: number | null;
   readonly bijgewerkt: string | null;
   readonly onderwerpen: readonly ConceptOnderwerp[];
   readonly versies: readonly VersieVoorDeConsulent[];
 }
+
+/**
+ * Vaste velden per deel van het concept (ADR-0024 P6, aanvulling 2026-12-03). De use case kiest elk veld zelf, ook
+ * genest: wat de opslag nog meer meegeeft, komt niet in het antwoord. Een test bewaakt dat er geen veld bij komt.
+ */
+export const CONCEPT_VELDEN = {
+  concept: ['melding', 'verslag', 'status', 'conceptversie', 'bijgewerkt', 'onderwerpen', 'versies'],
+  onderwerp: ['letter', 'wettekst', 'stand', 'inhoud', 'nietVanToepassingReden', 'herkomst'],
+  versie: ['versie', 'verstrektOp', 'verstrektAan', 'reactie', 'correctieverzoeken', 'status'],
+  reactie: ['verslag', 'oplossing', 'aanvraag', 'tijdstip'],
+  correctie: ['id', 'tekst', 'ingediendOp', 'status', 'uitleg', 'nieuweVersie'],
+} as const satisfies {
+  readonly concept: readonly (keyof ConceptVoorDeConsulent)[];
+  readonly onderwerp: readonly (keyof ConceptOnderwerp)[];
+  readonly versie: readonly (keyof VersieVoorDeConsulent)[];
+  readonly reactie: readonly (keyof GegevenReactie)[];
+  readonly correctie: readonly (keyof CorrectieVoorDeConsulent)[];
+};
 
 function alleZeven(
   melding: string,
@@ -80,6 +100,7 @@ function alleZeven(
     melding,
     verslag: opgeslagen?.verslag ?? null,
     status: versies.length === 0 ? 'concept' : 'verstrekt',
+    conceptversie: opgeslagen?.conceptversie ?? null,
     bijgewerkt: opgeslagen?.bijgewerkt ?? null,
     onderwerpen: ONDERWERPEN.map(({ letter, wettekst }) => {
       const inhoud = per.get(letter)?.inhoud ?? null;
@@ -93,7 +114,14 @@ function alleZeven(
         herkomst: per.get(letter)?.herkomst ?? null,
       };
     }),
-    versies: versies.map((v, i) => ({ ...v, status: i === versies.length - 1 ? 'verstrekt' : 'vervangen' })),
+    versies: versies.map((v, i) => ({
+      versie: v.versie,
+      verstrektOp: v.verstrektOp,
+      verstrektAan: v.verstrektAan,
+      reactie: v.reactie,
+      correctieverzoeken: v.correctieverzoeken,
+      status: i === versies.length - 1 ? 'verstrekt' : 'vervangen',
+    })),
   };
 }
 
@@ -106,13 +134,19 @@ const regel = (medewerker: Medewerker, handeling: string, objecttype: string, ob
   doel: DOEL,
 });
 
+/** Alleen de antwoorden en het tijdstip van de reactie, niet wat de opslag er nog meer bij geeft. */
+const alleenDeReactie = (r: GegevenReactie | undefined): GegevenReactie | null =>
+  r === undefined ? null : { verslag: r.verslag, oplossing: r.oplossing, aanvraag: r.aanvraag, tijdstip: r.tijdstip };
+
 /** De versies met de laatste reactie en de correctieverzoeken bij elke versie. */
 async function versiesMetReactie(opslag: Verslagopslag, verslag: string): Promise<(Versie & BijDeVersie)[]> {
   const verzoeken = await opslag.correctieverzoeken(verslag);
   return Promise.all(
     (await opslag.versies(verslag)).map(async (v) => ({
-      ...v,
-      reactie: (await opslag.laatsteReactie(verslag, v.versie)) ?? null,
+      versie: v.versie,
+      verstrektOp: v.verstrektOp,
+      verstrektAan: v.verstrektAan,
+      reactie: alleenDeReactie(await opslag.laatsteReactie(verslag, v.versie)),
       correctieverzoeken: verzoeken
         .filter((c) => c.versie === v.versie)
         .map((c) => ({
@@ -158,6 +192,7 @@ export class ConceptBijwerken {
     medewerker: Medewerker,
     melding: string,
     invoer: readonly OnderwerpInvoer[],
+    gezien: number | null,
   ): Promise<ConceptVoorDeConsulent> {
     const tijdstip = this.nu();
     // ADR-0033, aanvulling 2026-11-14: bij een lock_timeout een auditregel in een nieuwe transactie.
@@ -170,7 +205,7 @@ export class ConceptBijwerken {
       () =>
         this.transacties.binnen(
           medewerker.gemeente,
-          async (opslag): Promise<ConceptVoorDeConsulent | 'niet gevonden' | OngeldigeInvoer> => {
+          async (opslag): Promise<ConceptVoorDeConsulent | 'niet gevonden' | OngeldigeInvoer | ConceptVeranderd> => {
             const weiger = async <T>(weigering: T): Promise<T> => {
               await opslag.schrijfAudit(regel(medewerker, 'verslag bijwerken geweigerd', 'melding', melding));
               return weigering;
@@ -179,13 +214,22 @@ export class ConceptBijwerken {
             if (!magBehandelen(medewerker, await opslag.vergrendelMelding(melding), DOEL)) {
               return weiger('niet gevonden' as const);
             }
+            const bestaand = await opslag.verslagVan(melding);
+            const huidig = bestaand === undefined ? undefined : await opslag.concept(bestaand);
+            if ((huidig?.conceptversie ?? null) !== gezien) return weiger(new ConceptVeranderd());
             const toets = toetsConcept(invoer);
             if (!toets.geldig) return weiger(new OngeldigeInvoer(toets.fout));
 
-            const verslag = await opslag.maakVerslag(this.nieuwId(), melding);
+            const verslag = bestaand ?? (await opslag.maakVerslag(this.nieuwId(), melding));
             const zeven = alleZeven(
               melding,
-              { verslag, bijgewerkt: tijdstip, bijgewerktDoor: medewerker.id, onderwerpen: toets.onderwerpen },
+              {
+                verslag,
+                conceptversie: (gezien ?? 0) + 1,
+                bijgewerkt: tijdstip,
+                bijgewerktDoor: medewerker.id,
+                onderwerpen: toets.onderwerpen,
+              },
               await versiesMetReactie(opslag, verslag),
             );
             await opslag.bewaarConcept(
@@ -206,7 +250,7 @@ export class ConceptBijwerken {
       bezet,
     );
     if (uitkomst === 'niet gevonden') throw new MeldingNietGevonden();
-    if (uitkomst instanceof OngeldigeInvoer) throw uitkomst;
+    if (uitkomst instanceof ConceptVeranderd || uitkomst instanceof OngeldigeInvoer) throw uitkomst;
     return uitkomst;
   }
 }

@@ -1,9 +1,11 @@
 import { Heading } from '@nl-design-system-candidate/heading-react/css';
 import { Link } from '@nl-design-system-candidate/link-react/css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
+import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { useEffect, useState } from 'react';
 import { type EigenMelding, haalEigenMeldingen } from './bff';
-import { datum } from './opmaak';
+import { JeugdaanvragenLijst } from './JeugdaanvragenLijst';
+import { datum, datumOfOnbekend } from './opmaak';
 
 // P3 Mijn zaak, eenvoudige vorm (ADR-0026): de meldingen waarin u cliënt bent, met status en de
 // uiterste datum van het onderzoek (R-001). Nog zonder de naam van de consulent ([Q] P8).
@@ -29,9 +31,14 @@ export function MijnZakenScherm() {
       <Paragraph>
         <Link href="/berichten">Berichten van de gemeente</Link>
       </Paragraph>
+      <Paragraph>
+        <Link href="/raadplegingen">Wie zag mijn gegevens</Link>
+      </Paragraph>
       {stand.soort === 'laden' && <Paragraph>Bezig met laden…</Paragraph>}
       {stand.soort === 'fout' && (
-        <Paragraph role="alert">Uw zaken konden niet worden opgehaald. Probeer het later opnieuw.</Paragraph>
+        <Mededeling soort="fout" rol="alert">
+          Uw zaken konden niet worden opgehaald. Probeer het later opnieuw.
+        </Mededeling>
       )}
       {stand.soort === 'geladen' && stand.meldingen.length === 0 && <Paragraph>U heeft nog geen meldingen.</Paragraph>}
       {stand.soort === 'geladen' && stand.meldingen.length > 0 && (
@@ -45,12 +52,13 @@ export function MijnZakenScherm() {
                 <dt>Status</dt>
                 <dd>{m.status}</dd>
                 <dt>Onderzoek uiterlijk klaar op</dt>
-                <dd>{datum(m.onderzoekstermijn.einddatum)}</dd>
+                <dd>{datumOfOnbekend(m.onderzoekstermijn.einddatum)}</dd>
               </dl>
             </li>
           ))}
         </ul>
       )}
+      <JeugdaanvragenLijst />
     </>
   );
 }

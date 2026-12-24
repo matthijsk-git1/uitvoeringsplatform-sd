@@ -79,7 +79,10 @@ export interface Verdeelopslag {
   /** De rollen van een medewerker in een team (ADR-0020). */
   teamrollenVan(team: string, medewerker: string): Promise<Teamrol[]>;
   /** De meldingen in het team die aan deze consulent zijn toegewezen. */
-  meldingenVan(team: string, consulent: string): Promise<{ readonly id: string; readonly status: Status }[]>;
+  meldingenVan(
+    team: string,
+    consulent: string,
+  ): Promise<{ readonly id: string; readonly status: Status; readonly openTaak?: boolean }[]>;
   voegToewijzingToe(toewijzing: NieuweToewijzing): Promise<void>;
   voegSignaalToe(signaal: NieuwSignaal): Promise<void>;
   voegTaakToe(taak: NieuweOverdrachttaak): Promise<void>;

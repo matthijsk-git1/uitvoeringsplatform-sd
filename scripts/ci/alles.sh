@@ -36,7 +36,7 @@ trap overzicht EXIT
 stap "Opmaak (ADR-0019)" "Code en configuratie zijn opgemaakt met Prettier"
 pnpm format:controle
 
-stap "Bescherming van specificaties" "De hook blokkeert schrijven in de alleen-lezen paden"
+stap "Bescherming van instellingen en hooks" "De hook blokkeert schrijven in de alleen-lezen paden"
 bash scripts/ci/test-hook.sh
 
 if [ -f pnpm-lock.yaml ]; then
@@ -77,6 +77,9 @@ bash scripts/ci/test-back-upmap.sh
 stap "NetworkPolicy-controles van het cluster (LES-0007)" "Open waar dicht moet, of een mislukte exec, laat de controle falen; tegelijk per pod, in vaste volgorde"
 bash scripts/ci/test-netwerkcontroles.sh
 
+stap "Sonde van de herstelpod (ADR-0021)" "De sonde wacht begrensd op het netwerkbeleid van een verse pod, en meldt een doel dat open blijft"
+node scripts/ci/test-herstel-sonde.mjs
+
 stap "Volgorde van cluster:op (ADR-0021)" "Bouwen tegelijk met het cluster; een bouwfout laat op.sh falen; pushen pas na het bouwen; geen weesproces"
 bash scripts/ci/test-cluster-op.sh
 
@@ -86,8 +89,30 @@ bash scripts/ci/test-images-van-anderen-handtekening.sh
 stap "Wanneer de job cluster draait (ADR-0021)" "Elk pad dat het cluster raakt, en elke twijfel, zet de job cluster aan"
 bash scripts/ci/test-cluster-nodig.sh
 
+stap "Wanneer omgeving en images overslaan (ADR-0021)" "Alleen een pull request met niets dan documentatie slaat de zware jobs over; elke twijfel draait ze"
+bash scripts/ci/test-zware-jobs-nodig.sh
+
+stap "De job wijzigingen (ADR-0021)" "Bij twijfel draait elke job; ci.yml en wijzigingen.sh noemen dezelfde jobs, dezelfde if en dezelfde cron"
+bash scripts/ci/test-wijzigingen.sh
+
+stap "Wat main mag overslaan (ADR-0021)" "Alleen een job die op de pull request al groen was op precies dezelfde inhoud, hoogstens 24 uur geleden"
+bash scripts/ci/test-al-groen.sh
+
+stap "De poort van een pull request (ADR-0021)" "De zware jobs slaan alleen over als de pull request een draft is of achterloopt op main; bij twijfel draaien ze"
+bash scripts/ci/test-poort.sh
+
+stap "Meetscript voor het verbruik van Actions" "De afronding per job, de prijs per runner, en geen half rapport bij gegevens die niet compleet zijn"
+node scripts/ci/test-actions-verbruik.mjs
+
 stap "Status van de ADR's (#99)" "De tabel in \`docs/adr/README.md\` noemt dezelfde status als elk ADR-bestand"
 node scripts/ci/controleer-adr-status.mjs
+
+stap "XSD's van iWmo op checksum (ADR-0039)" "Een andere zip, een pagina zonder download of een zip zonder de XSD laat het script falen, en laat niets achter"
+bash scripts/ci/test-iwmo-xsd.sh
+bash scripts/ci/test-ijw-xsd.sh
+
+stap "Feestdagentabel op tijd aangevuld (#505)" "De tabel dekt nog minstens acht weken, en er is geen jaar uit gehaald"
+node scripts/ci/controleer-feestdagentabel.mjs
 
 stap "Dekking van de scenario's" "Elk scenario uit de specificaties is uitgevoerd of uitgesteld met reden"
 node tests/controleer-scenarios.ts
@@ -100,6 +125,10 @@ pnpm lint
 
 stap "Typecheck" "TypeScript strict over alle pakketten"
 pnpm typecheck
+
+stap "XSD's van iWmo ophalen (ADR-0039)" "De XSD's van iWmo 3.2 staan niet in de repository; de zip komt van istandaarden.nl en past op de checksum van B-056"
+bash scripts/ci/iwmo-xsd.sh
+bash scripts/ci/ijw-xsd.sh
 
 # Per pakket, zodat elke tabel van Vitest in de samenvatting een kop heeft.
 pakketten=$(pnpm m ls --json --depth -1 | node -e '
@@ -117,6 +146,15 @@ pnpm build
 # Na de build: de toets gebruikt herstel-cli uit apps/api/dist.
 stap "Herstel vergrendelt de audit (ADR-0021)" "Een auditregel die de app tijdens een herstel schrijft, wacht en gaat niet verloren; herstel-cli op een wegwerp-postgres"
 bash scripts/ci/test-herstel-audit.sh
+
+stap "Herstel brengt een hele zaak terug (ADR-0021, LES-0010)" "Een zaak van de Wmo en een van Jeugd met een rij in elke tabel; een tabel die de proef niet raakt en niet met reden is uitgezonderd, laat de controle falen"
+bash scripts/ci/test-herstel-zaken.sh
+
+stap "Herstel geeft niemand meer toegang dan vlak ervoor (AUD-005, ADR-0021)" "Een blokkade, een beëindigd lidmaatschap en een overgedragen zaak van na de back-up blijven gelden; gevraagd aan de use cases van de API"
+bash scripts/ci/test-herstel-toegang.sh
+
+stap "Herstel past in het geheugen van de herstelpod (AUD-006, ADR-0021)" "Een half miljoen auditregels binnen de limiet van de pod; afgebroken, mislukt of gestopt halverwege verandert niets"
+bash scripts/ci/test-herstel-geheugen.sh
 
 if [ -f pnpm-lock.yaml ]; then
   stap "Kwetsbaarheden in dependencies (hoog en kritiek)" "\`pnpm audit\` op HIGH en CRITICAL"

@@ -1,0 +1,131 @@
+import { Heading } from '@nl-design-system-candidate/heading-react/css';
+import { Link } from '@nl-design-system-candidate/link-react/css';
+import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
+import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
+import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
+import { useEffect, useState } from 'react';
+import {
+  type EigenJeugddocument,
+  haalJeugdaanvraag,
+  haalJeugddocumenten,
+  type Jeugdaanvraag,
+  jeugddocumentUrl,
+} from './bff';
+import { GedeeldeDocumenten } from './GedeeldeDocumenten';
+import { datum, datumOfOnbekend } from './opmaak';
+
+// Eén aanvraag voor jeugdhulp (R-039). Bestaat ze niet, of mag deze ouder nu niet meekijken, dan staat er hetzelfde:
+// het scherm verraadt niet welke van de twee (JG-I1 van het dreigingsmodel).
+
+type Stand =
+  { soort: 'laden' } | { soort: 'niet gevonden' } | { soort: 'fout' } | { soort: 'geladen'; aanvraag: Jeugdaanvraag };
+
+export function JeugdaanvraagScherm({ id }: { id: string }) {
+  const [stand, zetStand] = useState<Stand>({ soort: 'laden' });
+
+  useEffect(() => {
+    haalJeugdaanvraag(id).then(
+      (aanvraag) => zetStand(aanvraag === undefined ? { soort: 'niet gevonden' } : { soort: 'geladen', aanvraag }),
+      () => zetStand({ soort: 'fout' }),
+    );
+  }, [id]);
+
+  return (
+    <>
+      <Paragraph>
+        <Link href="/">Terug naar mijn zaken</Link>
+      </Paragraph>
+      {stand.soort === 'laden' && <Paragraph>Bezig met laden…</Paragraph>}
+      {stand.soort === 'niet gevonden' && (
+        <>
+          <Heading level={1}>Aanvraag niet gevonden</Heading>
+          <Mededeling soort="fout" rol="alert">
+            U kunt deze aanvraag nu niet bekijken. Heeft u een vraag? Neem contact op met de gemeente.
+          </Mededeling>
+        </>
+      )}
+      {stand.soort === 'fout' && (
+        <Mededeling soort="fout" rol="alert">
+          De aanvraag kon niet worden opgehaald. Probeer het later opnieuw.
+        </Mededeling>
+      )}
+      {stand.soort === 'geladen' && <Aanvraag aanvraag={stand.aanvraag} />}
+    </>
+  );
+}
+
+const naamVanDocument = ({ soort }: EigenJeugddocument) => soort.charAt(0).toUpperCase() + soort.slice(1);
+
+function Aanvraag({ aanvraag }: { aanvraag: Jeugdaanvraag }) {
+  return (
+    <>
+      <Heading level={1}>Jeugdhulp voor {aanvraag.voornaam}</Heading>
+      <dl className="uitvoeringsplatform-gegevens">
+        <dt>Aangevraagd</dt>
+        <dd>{aanvraag.voorziening}</dd>
+        <dt>Ontvangen op</dt>
+        <dd>{datum(aanvraag.datumVanOntvangst)}</dd>
+        {aanvraag.besluit === null ? (
+          <>
+            <dt>Beslissing uiterlijk op</dt>
+            <dd>{datumOfOnbekend(aanvraag.beslissing.einddatum)}</dd>
+          </>
+        ) : (
+          <>
+            <dt>Besluit van</dt>
+            <dd>{datum(aanvraag.besluit.dagtekening)}</dd>
+          </>
+        )}
+        <dt>Berichten via dit portaal</dt>
+        <dd>{aanvraag.instemmingPortaal ? 'ja' : 'nee'}</dd>
+      </dl>
+      {aanvraag.besluit === null && !aanvraag.instemmingPortaal && (
+        <Paragraph>
+          U krijgt het besluit niet via dit portaal. Per post kan in deze proef nog niet. Neem contact op met de
+          gemeente als u vragen heeft over uw aanvraag.
+        </Paragraph>
+      )}
+      {aanvraag.besluit !== null && (
+        <Paragraph>
+          <Link href={`/berichten/${encodeURIComponent(aanvraag.besluit.bericht)}`}>Lees het besluit</Link>
+        </Paragraph>
+      )}
+      <Kaart titel="Uw hulpvraag">
+        <Paragraph className="uitvoeringsplatform-vrije-tekst">{aanvraag.hulpvraag}</Paragraph>
+      </Kaart>
+      <GedeeldeDocumenten
+        zaak={aanvraag.id}
+        haal={haalJeugddocumenten}
+        naam={naamVanDocument}
+        adres={jeugddocumentUrl}
+      />
+      <Vervolg {...aanvraag} beslissing={aanvraag.besluit === null ? aanvraag.beslissing : null} />
+    </>
+  );
+}
+
+/** Wat er nu gebeurt (R-038), ook na het aanvragen. De teksten komen uit de API; het portaal verzint ze niet. */
+export function Vervolg({
+  beslissing,
+  vertrouwenspersoon,
+  acuteNood,
+}: Pick<Jeugdaanvraag, 'vertrouwenspersoon' | 'acuteNood'> & {
+  /** Null als er al is beslist. */
+  beslissing: Jeugdaanvraag['beslissing'] | null;
+}) {
+  return (
+    <>
+      {beslissing !== null && (
+        <Kaart titel="Wat gebeurt er nu?">
+          <Paragraph>{beslissing.uitleg}</Paragraph>
+        </Kaart>
+      )}
+      <Kaart titel="Kan de hulp niet wachten?">
+        <Paragraph>{acuteNood.uitleg}</Paragraph>
+      </Kaart>
+      <Kaart titel="Vertrouwenspersoon">
+        <Paragraph>{vertrouwenspersoon.uitleg}</Paragraph>
+      </Kaart>
+    </>
+  );
+}

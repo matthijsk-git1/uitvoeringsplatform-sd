@@ -15,7 +15,7 @@ import { legPogingVast } from './werkvoorraad.ts';
 
 // Taken en vragen voor de documenten bij een melding en het persoonlijk plan (R-018, R-020; ADR-0030), in domeintaal
 // (screenplay). Een document hoort bij de melding van een inwoner; de taken noemen die inwoner en de soort ("de offerte
-// bij de melding van Sam"). Geen HTTP- of browserdetails (.claude/rules/testen.md).
+// bij de melding van Kees"). Geen HTTP- of browserdetails (.claude/rules/testen.md).
 
 /** Een synthetisch bestand dat met de eerste bytes een PDF is (R-018); de tekst maakt elk document anders. */
 const pdf = (tekst: string): Uint8Array => new TextEncoder().encode(`%PDF-1.4\n% Synthetisch: ${tekst}\n%%EOF\n`);
@@ -29,7 +29,7 @@ const TEKSTBESTAND: Bestand = {
   inhoud: new TextEncoder().encode('Synthetisch: een notitie, geen PDF.\n'),
 };
 
-const OMSCHRIJVING: Readonly<Record<Documentsoort, string>> = {
+export const OMSCHRIJVING: Readonly<Record<Documentsoort, string>> = {
   offerte: 'Synthetisch: offerte traplift',
   'medisch advies': 'Synthetisch: medisch advies',
   'persoonlijk plan': 'Synthetisch: persoonlijk plan',
@@ -175,6 +175,17 @@ export const DocumentenInDeLijst = (inwoner: string) =>
       ({ soort, herkomst }) => ({ soort, herkomst }),
     ),
   );
+
+/** De bewaring bij een document in de lijst die de consulent bekeek (R-034): de categorie en de vroegste dag. */
+export const BewaringVanHetDocument = (inwoner: string, soort: Documentsoort) =>
+  Question.about(`de bewaring van de ${soort} bij de melding van ${inwoner}`, async (actor) => {
+    const document = documentId(inwoner, soort);
+    const lijst = bekeken.get(sleutel(inwoner, actor.name)) ?? (await lijstVan(WerkMetHetPlatform.as(actor), inwoner));
+    const gevonden = lijst.find((d) => d.document === document);
+    if (!gevonden) throw new Error(`De ${soort} staat niet bij de documenten van de melding van ${inwoner}`);
+    if (gevonden.bewaring === undefined) throw new Error('De bewaring bij een document: alleen via de API');
+    return gevonden.bewaring;
+  });
 
 export const AantalDocumentenBij = (inwoner: string) =>
   Question.about(

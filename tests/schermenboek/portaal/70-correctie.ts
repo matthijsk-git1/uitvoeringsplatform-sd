@@ -1,12 +1,11 @@
-import { ok, type Scherm } from '../scherm.ts';
-import { correctie, inwoner } from './voorbeelden.ts';
+import { nietOvergenomen, open, verwerkt } from '../../../apps/portaal/src/voorbeelden/correctie.ts';
+import { inwoner } from '../../../apps/portaal/src/voorbeelden/ik.ts';
+import { nietGevonden, ok, type Scherm } from '../scherm.ts';
 
 // Eén correctieverzoek met de afhandeling (R-017): nog open, verwerkt in een nieuwe versie, of niet overgenomen met de
 // uitleg van de consulent (V4: wat de consulent in de werkplek doet, ziet de inwoner hier).
-const pad = (id: string) => `/meldingen/${correctie.melding}/correcties/${id}`;
-const api = (id: string) => `GET /api/portaal/meldingen/${correctie.melding}/verslag/correcties/${id}`;
-const open = { ...correctie, id: 'CV-2', status: 'open' as const, uitleg: null };
-const verwerkt = { ...correctie, id: 'CV-3', status: 'verwerkt' as const, uitleg: null, nieuweVersie: 2 };
+const pad = (id: string) => `/meldingen/${nietOvergenomen.melding}/correcties/${id}`;
+const api = (id: string) => `GET /api/portaal/meldingen/${nietOvergenomen.melding}/verslag/correcties/${id}`;
 
 export const scherm: Scherm = {
   titel: 'Correctieverzoek',
@@ -29,9 +28,23 @@ export const scherm: Scherm = {
     {
       naam: 'niet-overgenomen',
       beschrijving: 'Niet overgenomen, met de uitleg van de consulent',
-      adres: pad(correctie.id),
-      bff: { [api(correctie.id)]: ok(correctie) },
+      adres: pad(nietOvergenomen.id),
+      bff: { [api(nietOvergenomen.id)]: ok(nietOvergenomen) },
       klaar: (pagina) => pagina.getByRole('heading', { level: 2, name: 'Uitleg van de consulent' }),
+    },
+    {
+      naam: 'niet-gevonden',
+      beschrijving: 'Niet gevonden, of niet van u (404)',
+      adres: pad('CV-9'),
+      bff: { [api('CV-9')]: nietGevonden },
+      klaar: (pagina) => pagina.getByRole('heading', { level: 1, name: 'Correctieverzoek niet gevonden' }),
+    },
+    {
+      naam: 'fout',
+      beschrijving: 'Het correctieverzoek kon niet worden opgehaald',
+      adres: pad(open.id),
+      bff: { [api(open.id)]: { status: 500 } },
+      klaar: (pagina) => pagina.getByRole('alert').getByText(/Het correctieverzoek kon niet worden opgehaald/),
     },
   ],
 };

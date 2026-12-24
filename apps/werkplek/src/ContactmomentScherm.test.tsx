@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { NUMMER_ZONDER_ELFPROEF, ONBEKEND_BSN, TESTINWONERS } from '../../api/src/personen/adapters/testinwoners';
 import { App } from './App';
 import { gebruikNepBff, type Route } from './test/nep-bff';
 import { anoniemContactmoment, contactmomentAanInwoner } from './voorbeelden/contactmoment';
@@ -12,10 +13,12 @@ import { teamleider } from './voorbeelden/ik';
 
 const bff = gebruikNepBff();
 
-// Synthetische nummers die de elfproef niet halen, zoals elders in de repo; de officiële test-BSN's staan nog niet
-// in het bronregister ([Q] V11). Het eerste kent de gemeente (Sam), het tweede niet.
-const BSN_BEKEND = '111111111';
-const BSN_ONBEKEND = '999999999';
+// De nummers komen uit de tabel met testinwoners van de API, de ene plek voor test-BSN's (plan-testgegevens-brp-v.md,
+// stap B1). Het eerste kent de gemeente, het tweede niet.
+const BSN_BEKEND = TESTINWONERS.kees.bsn;
+const BSN_ONBEKEND = ONBEKEND_BSN;
+// Negen cijfers die de elfproef niet halen. Geen BSN, dus de API weigert het met 400.
+const GEEN_BSN = NUMMER_ZONDER_ELFPROEF;
 
 const VASTLEGGEN = 'POST /api/contactmomenten';
 const REGISTREREN = `POST /api/contactmomenten/${contactmomentAanInwoner.id}/melding`;
@@ -358,6 +361,24 @@ describe('een weigering bij het vastleggen', () => {
     expect((screen.getByRole('radio', { name: 'E-mail' }) as HTMLInputElement).checked).toBe(true);
     expect(screen.queryByRole('region', { name: 'Vastgelegd' })).toBeNull();
     nergensMeer(BSN_ONBEKEND);
+  });
+
+  it('400 met een BSN: de API vindt de vorm niet goed (de elfproef); een vaste zin over het BSN, het veld is leeg', async () => {
+    // Negen cijfers die de elfproef niet halen: de werkplek toetst alleen negen cijfers, de API weigert met 400.
+    bff.routes[VASTLEGGEN] = antwoord(400, { statusCode: 400, message: 'Ongeldig contactmoment' });
+    await open();
+    vulIn({ kanaal: 'Telefoon', bsn: GEEN_BSN });
+
+    vastleggen();
+
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'Niet vastgelegd: de invoer klopt niet. Controleer het BSN en typ het opnieuw.',
+    );
+    expect(bodies(VASTLEGGEN)).toEqual([{ kanaal: 'telefoon', onderwerp: 'algemene voorziening', bsn: GEEN_BSN }]);
+    expect(bsnVeld().value).toBe('');
+    expect((screen.getByRole('radio', { name: 'Telefoon' }) as HTMLInputElement).checked).toBe(true);
+    expect(screen.queryByRole('region', { name: 'Vastgelegd' })).toBeNull();
+    nergensMeer(GEEN_BSN);
   });
 
   it('daarna zonder BSN vastleggen: anoniem', async () => {

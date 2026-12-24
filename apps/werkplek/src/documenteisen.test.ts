@@ -1,26 +1,34 @@
 // @vitest-environment node
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { EIS_VAN_DE_API } from './documenteisen';
+import { eisBijReden } from './documenteisen';
 
-// Het scherm herkent een 422 aan de zin die de API in `message` zet (`Ongeldige invoer: <fout>`). Deze test leest
-// elke `fout` uit de domeinlaag van de API en legt die naast de sleutels van `EIS_VAN_DE_API`: een nieuwe of
-// veranderde zin laat hem falen, in plaats van dat het veld stil een algemene melding wordt (review PR #241, K1).
+// De reden van een 422 is een vaste waarde (ADR-0028, aanvulling 2026-12-04); de werkplek leest de zin niet meer
+// (#255). De grenzen die het scherm noemt, staan wel nog dubbel: die legt deze test naast de domeinlaag van de API.
 // Als tekst gelezen, niet geïmporteerd: de werkplek hangt niet aan de code van de API.
-const domein = readFileSync(new URL('../../api/src/wmo-melding/domain/document.ts', import.meta.url), 'utf8');
+const lees = (pad: string) => readFileSync(new URL(`../../api/src/${pad}`, import.meta.url), 'utf8');
+const domein = lees('wmo-melding/domain/document.ts');
+const inhoud = lees('documentinhoud/domain/inhoud.ts');
 
 describe('de eisen van de API bij een document', () => {
-  it('elke fout uit toetsDocument en toetsInhoud heeft een tekst bij een veld, en andersom', () => {
-    const fouten = [...domein.matchAll(/fout: '([^']+)'/g)].map((m) => m[1]);
+  it('een bekende reden geeft een tekst bij het veld', () => {
+    expect(eisBijReden('alleen PDF, JPEG of PNG')).toEqual({
+      bestand: 'De inhoud van dit bestand is geen PDF, JPEG of PNG.',
+    });
+    expect(eisBijReden('onbekende herkomst')).toEqual({ herkomst: 'Kies een herkomst uit de lijst.' });
+  });
 
-    expect(fouten.length).toBeGreaterThan(0);
-    expect([...new Set(fouten)].sort()).toEqual(Object.keys(EIS_VAN_DE_API).sort());
+  it('een onbekende reden, een lege reden of een naam van Object geeft niets: dan een algemene melding', () => {
+    for (const reden of ['iets nieuws', '', 'toString', '__proto__', 'constructor']) {
+      expect(eisBijReden(reden)).toBeUndefined();
+    }
   });
 
   it('de grenzen in de werkplek zijn die van de API', async () => {
-    const { MAX_DOCUMENT_BYTES, MAX_OMSCHRIJVING } = await import('./bff/documenten');
+    const { MAX_OMSCHRIJVING } = await import('./bff/documenten');
+    const { MAX_DOCUMENT_BYTES } = await import('./bff/documentinhoud');
 
-    expect(domein).toContain('export const MAX_DOCUMENT_BYTES = 5 * 1024 * 1024;');
+    expect(inhoud).toContain('export const MAX_DOCUMENT_BYTES = 5 * 1024 * 1024;');
     expect(MAX_DOCUMENT_BYTES).toBe(5 * 1024 * 1024);
     expect(domein).toContain(`export const MAX_ONDERWERP = ${MAX_OMSCHRIJVING};`);
   });

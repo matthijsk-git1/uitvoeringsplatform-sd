@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { BffFout, CSRF, opnieuwNa } from './basis';
+import { BffFout, CSRF, opnieuwNa, redenVan422 } from './basis';
 
 // Werk overdragen door de teamleider (T3; R-010, R-022; ADR-0027; `POST /api/teams/:team/overdragen`). Eén aanroep
 // met `van`, `naar`, `reden` en `toelichting`; alles van `van` in het team wat niet is afgerond, gaat over, alles of
@@ -33,8 +33,11 @@ export type Overdracht =
   | { soort: 'geen teamleider' }
   /** Geen teamleider van dit team, of de nieuwe consulent is geen consulent in het team (404, met een auditregel). */
   | { soort: 'niet gevonden' }
-  /** Een invoerfout (422); `fout` is wat de API noemt, zonder voorvoegsel, zoals `reden ontbreekt`. */
-  | { soort: 'ongeldig'; fout: string }
+  /**
+   * Een invoerfout (422); `reden` is de fout als vaste waarde, zoals `reden ontbreekt` (ADR-0028, aanvulling
+   * 2026-12-04), of leeg.
+   */
+  | { soort: 'ongeldig'; reden: string }
   /**
    * Een verzoek dat niet de vorm heeft (400, zonder auditregel): het team-ID in het pad (alleen letters, cijfers en
    * streepjes), het lichaam (zoals een toelichting van duizenden tekens), of een zin die de werkplek niet kent.
@@ -47,14 +50,13 @@ export type Overdracht =
   /** Geen duidelijk antwoord (502, 504, de verbinding viel weg, of onleesbaar): de API kan het wel gedaan hebben. */
   | { soort: 'onzeker' };
 
-/** Wat de API zegt bij een 422: `Ongeldige invoer: <fout>` (`OngeldigeInvoer` in melding-herverdelen.ts). */
-const weigeringSchema = z.object({ message: z.string() });
-
-export const VOORVOEGSEL = 'Ongeldige invoer: ';
+/** Wat de API zegt bij een 400: een zin in `message`. */
+const vormfoutSchema = z.object({ message: z.string() });
 
 /**
  * Wat de API zegt bij een 400 (`werkvoorraad.controller.ts`): `leesMeldingId` over het team-ID in het pad, `leesBody`
- * over het lichaam. `overdrachtfouten.test.ts` legt ze naast de code van de API.
+ * over het lichaam. Een 400 heeft geen reden als veld; `overdrachtfouten.test.ts` legt deze zinnen naast de code van
+ * de API.
  */
 export const VORMFOUT = { team: 'Ongeldig melding-ID', invoer: 'Ongeldig verzoek' } as const;
 
@@ -87,17 +89,13 @@ export async function draagOver(team: string, invoer: Overdrachtinvoer): Promise
   if (antwoord.status === 403) return { soort: 'geen teamleider' };
   if (antwoord.status === 404) return { soort: 'niet gevonden' };
   if (antwoord.status === 400) {
-    const weigering = weigeringSchema.safeParse(await antwoord.json().catch(() => null));
+    const weigering = vormfoutSchema.safeParse(await antwoord.json().catch(() => null));
     const message = weigering.success ? weigering.data.message : '';
     const oorzaak = message === VORMFOUT.team ? 'team' : message === VORMFOUT.invoer ? 'invoer' : 'onbekend';
     return { soort: 'vormfout', oorzaak };
   }
   if (antwoord.status === 503) return { soort: 'bezet', opnieuwNa: opnieuwNa(antwoord) };
-  if (antwoord.status === 422) {
-    const weigering = weigeringSchema.safeParse(await antwoord.json().catch(() => null));
-    const message = weigering.success ? weigering.data.message : '';
-    return { soort: 'ongeldig', fout: message.startsWith(VOORVOEGSEL) ? message.slice(VOORVOEGSEL.length) : message };
-  }
+  if (antwoord.status === 422) return { soort: 'ongeldig', reden: await redenVan422(antwoord) };
   if (!antwoord.ok) throw new BffFout(antwoord.status);
   const overgedragen = overgedragenSchema.safeParse(await antwoord.json().catch(() => null));
   // Geslaagd, maar niet te lezen: de API deed het wel; het scherm zegt dat het niet zeker is.

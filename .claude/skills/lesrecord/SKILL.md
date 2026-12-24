@@ -28,7 +28,7 @@ Gebruik deze skill nadat een fout is opgelost en de tests weer groen zijn.
 4. Kies de sterkst haalbare borging, in deze volgorde:
    test of invariant > pipeline-controle of hook > golden case of woordenlijst >
    regel in CLAUDE.md of `.claude/rules/` > alleen het lesrecord.
-   Implementeer de borging in dezelfde pull request, tenzij het een golden case,
-   specificatie of hook is: die zijn alleen-lezen, stel ze dan voor in het lesrecord.
+   Implementeer de borging in dezelfde pull request, tenzij het een hook is:
+   die is alleen-lezen, stel haar dan voor in het lesrecord.
 5. Zet de status op `voorstel`. Alleen een mens zet hem op `goedgekeurd`.
 6. Neem het lesrecord op in dezelfde pull request als de fix.

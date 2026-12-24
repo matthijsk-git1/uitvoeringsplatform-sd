@@ -1,8 +1,9 @@
 import { Heading } from '@nl-design-system-candidate/heading-react/css';
 import { Link } from '@nl-design-system-candidate/link-react/css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
+import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
 import { useEffect, useRef } from 'react';
-import type { Bericht, Ingediend } from './bff';
+import type { Ingediend, WmoBericht } from './bff';
 import { datum } from './opmaak';
 
 // P2 Ontvangstbevestiging (R-008, Wmo 2015 art. 2.3.2 lid 1–3). De teksten over het onderzoek, het
@@ -34,7 +35,7 @@ export function BevestigingScherm({ ingediend }: { ingediend: Ingediend }) {
 export function Bevestiging({
   bevestiging,
 }: {
-  bevestiging: Extract<Bericht, { soort: 'ontvangstbevestiging' }>['inhoud'];
+  bevestiging: Extract<WmoBericht, { soort: 'ontvangstbevestiging' }>['inhoud'];
 }) {
   return (
     <>
@@ -46,13 +47,16 @@ export function Bevestiging({
         <dt>Persoonlijk plan in elk geval tot en met</dt>
         <dd>{datum(bevestiging.persoonlijkPlan.totEnMet)}</dd>
       </dl>
-      <Heading level={2}>Wat gebeurt er nu?</Heading>
-      <Paragraph>De gemeente onderzoekt samen met u welke ondersteuning nodig is.</Paragraph>
-      <Paragraph>{bevestiging.onderzoek.uitleg}</Paragraph>
-      <Heading level={2}>Persoonlijk plan</Heading>
-      <Paragraph>{bevestiging.persoonlijkPlan.uitleg}</Paragraph>
-      <Heading level={2}>Gratis cliëntondersteuning</Heading>
-      <Paragraph>{bevestiging.cliëntondersteuning.uitleg}</Paragraph>
+      <Kaart titel="Wat gebeurt er nu?">
+        <Paragraph>De gemeente onderzoekt samen met u welke ondersteuning nodig is.</Paragraph>
+        <Paragraph>{bevestiging.onderzoek.uitleg}</Paragraph>
+      </Kaart>
+      <Kaart titel="Persoonlijk plan">
+        <Paragraph>{bevestiging.persoonlijkPlan.uitleg}</Paragraph>
+      </Kaart>
+      <Kaart titel="Gratis cliëntondersteuning">
+        <Paragraph>{bevestiging.cliëntondersteuning.uitleg}</Paragraph>
+      </Kaart>
     </>
   );
 }

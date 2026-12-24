@@ -1,0 +1,72 @@
+import { bepaalBeslistermijn } from '../../wmo-aanvraag/domain/beslistermijn.js';
+import {
+  bepaalTermijnstatusBeslistermijn,
+  type TermijnstatusBeslistermijn,
+} from '../../wmo-aanvraag/domain/termijnstatus-beslistermijn.js';
+import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
+import { bepaalOnderzoekstermijn } from './onderzoekstermijn.js';
+import { bepaalTermijnstatus, type Termijnstatus } from './termijnstatus.js';
+
+// R-027 De beslistermijn in werkvoorraad en teamwerkvoorraad (docs/context/wmo-aanvraag/regels.md).
+// Eigen productregel [P] (besluit 8) op twee wettelijke termijnen met elk een eigen begin: B-001 art. 2.3.2 lid 1
+// (R-001) en art. 2.3.5 lid 2 (R-026) [F]. De lijsten tonen per melding één uiterste datum: die van de termijn die
+// nu loopt, met haar naam. Zonder aanvraag loopt de onderzoekstermijn (R-002, ook `onderzoek uitgevoerd`); zodra er
+// een aanvraag is, loopt alleen de beslistermijn. De regel staat bij de melding, omdat de werkvoorraad van de melding
+// is (ADR-0037, optie 1A).
+
+export type NaamLopendeTermijn = 'onderzoekstermijn' | 'beslistermijn';
+
+export interface LopendeTermijn {
+  readonly regel: 'R-027';
+  readonly termijn: NaamLopendeTermijn;
+  /** Het einde van de lopende termijn; de sortering van R-003 gebruikt deze datum. */
+  readonly einddatum: Kalenderdatum;
+  readonly status: Termijnstatus | TermijnstatusBeslistermijn;
+  /** Null bij `onderzoek uitgevoerd`: dan loopt er geen termijn. */
+  readonly resterendeDagen: number | null;
+  readonly uitleg: string;
+}
+
+export interface TermijnenVanMelding {
+  readonly meldingsdatum: Kalenderdatum;
+  /** De dag van de eerste verstrekking van het verslag (R-013), of null. */
+  readonly onderzoekUitgevoerdOp: Kalenderdatum | null;
+  /** De aanvraagdatum (R-025), of null als er geen aanvraag is. */
+  readonly aanvraagdatum: Kalenderdatum | null;
+}
+
+/**
+ * Een aanvraag telt vanaf de aanvraagdatum: op een peildatum daarvóór loopt nog de onderzoekstermijn, zodat een
+ * opvraging met een eerdere peildatum (ADR-0015) klopt met wat toen gold.
+ */
+export function looptBeslistermijn(
+  melding: TermijnenVanMelding,
+  peildatum: Kalenderdatum,
+): melding is TermijnenVanMelding & { readonly aanvraagdatum: Kalenderdatum } {
+  return melding.aanvraagdatum !== null && melding.aanvraagdatum <= peildatum;
+}
+
+export function bepaalLopendeTermijn(melding: TermijnenVanMelding, peildatum: Kalenderdatum): LopendeTermijn {
+  if (looptBeslistermijn(melding, peildatum)) {
+    const termijn = bepaalBeslistermijn(melding.aanvraagdatum);
+    const { status, resterendeDagen } = bepaalTermijnstatusBeslistermijn(termijn.einddatum, peildatum);
+    return {
+      regel: 'R-027',
+      termijn: 'beslistermijn',
+      einddatum: termijn.einddatum,
+      status,
+      resterendeDagen,
+      uitleg: termijn.uitleg,
+    };
+  }
+  const termijn = bepaalOnderzoekstermijn(melding.meldingsdatum);
+  const { status, resterendeDagen } = bepaalTermijnstatus(termijn.einddatum, peildatum, melding.onderzoekUitgevoerdOp);
+  return {
+    regel: 'R-027',
+    termijn: 'onderzoekstermijn',
+    einddatum: termijn.einddatum,
+    status,
+    resterendeDagen,
+    uitleg: termijn.uitleg,
+  };
+}

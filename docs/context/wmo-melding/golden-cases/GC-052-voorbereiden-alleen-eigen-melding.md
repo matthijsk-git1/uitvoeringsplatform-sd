@@ -7,8 +7,8 @@
   krijgt: eigen productregel [P]. Auditvorm: K2, K3 en Q2 in
   `besluiten-golden-cases-personen.md` [P].
 - Peildatum: 2026-11-16 (maandag)
-- Gegeven: [A] gemeente Vlietdorp, team `T-V1`. Melding `M-1` van persoon `P-1` (Sam
-  Jansen) heeft meldingsdatum 2026-09-28 (maandag), status `in behandeling`, en is
+- Gegeven: [A] gemeente Vlietdorp, team `T-V1`. Melding `M-1` van persoon `P-1` (Kees
+  de Hoop) heeft meldingsdatum 2026-09-28 (maandag), status `in behandeling`, en is
   toegewezen aan `C-15` (Fatima). Bij `M-1` hoort hulpvraag `HV-1`. Van `P-1` bestaat
   ook melding `M-2`, status `afgerond`, toegewezen aan `C-20`. Op 2026-10-19 (maandag)
   vraagt `C-15` de inhoud van `M-1` op (handeling `raadplegen`, doel `onderzoek`).

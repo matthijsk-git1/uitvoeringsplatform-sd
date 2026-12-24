@@ -197,3 +197,13 @@ demoscript in [`docs/demo/werkplek-en-portaal.md`](../demo/werkplek-en-portaal.m
 - [F] De rij "Afronden" noemt `docs/voortgang/`. Die map is sinds 2026-10-28 geschiedenis (#221,
   `docs/voortgang/README.md`); de stand staat daarom in `docs/reviews/`, zoals elke stand sindsdien.
 - Wat op Matthijs wacht, de nieuwe [Q]'s en de kandidaat-issues staan in de stand.
+
+## Aanvulling 2026-12-01: D2 en C2
+
+De besloten tekst hierboven blijft staan.
+
+- [F] D2 is gemerged (#292), C2 ook (#303): de acht scenario's van `contactmoment.feature` zijn uitgevoerd, drie
+  alleen via de API (`plan-werkplek-contactmoment.md`, "C2: de scenario's").
+- [F] Van de 64 scenario's lopen er 55 ook via de browser; 9 alleen via de API, elk met een reden in
+  `tests/scenarios.ts`. Er is geen scenario meer uitgesteld.
+- [F] De tekst van de drie redenen voor het contactmoment is goedgekeurd door Matthijs (2026-12-01).

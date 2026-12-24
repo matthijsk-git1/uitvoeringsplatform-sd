@@ -2,7 +2,10 @@ import { Button } from '@nl-design-system-candidate/button-react';
 import { Heading } from '@nl-design-system-candidate/heading-react/css';
 import { Link } from '@nl-design-system-candidate/link-react/css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
+import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
+import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { useEffect, useRef, useState } from 'react';
+import { Besluittekst } from './Besluittekst';
 import { Bevestiging } from './BevestigingScherm';
 import {
   type Bericht,
@@ -13,25 +16,45 @@ import {
   haalVoorkeur,
   stelVoorkeurIn,
   type VoorkeurVanDeApi,
+  type WmoBericht,
 } from './bff';
-import { dagVan } from './opmaak';
+import { JEUGDBERICHT, JeugdberichtInhoud } from './JeugdberichtInhoud';
+import { dagVan, datum } from './opmaak';
 
 // Berichten van de gemeente (R-021, ADR-0031): alleen voor wie instemde met berichten via het portaal
 // (Awb art. 2:8). Een bericht geldt als verzonden zodra het hier staat (art. 2:19 onder b). Binnen 48 uur
 // komt een e-mail dat er een bericht klaarstaat, op het adres dat de inwoner hier opgeeft, tenzij hij zich
 // afmeldt (art. 2:10 lid 1). Na een herstel uit een back-up vraagt een bericht de inwoner de keuze voor e-mail
-// opnieuw in te stellen; tot dan komt er geen e-mail (KG9; ADR-0031, aanvulling 2026-11-14).
+// opnieuw in te stellen; tot dan komt er geen e-mail (KG9; ADR-0031, aanvulling 2026-11-14). Bij elke verstrekte versie
+// van het verslag een bericht dat ernaar verwijst; het verslag zelf staat bij de melding, alleen de laatste versie
+// (R-014, R-021; ADR-0031, aanvulling 2026-12-06). De berichten van Jeugd staan in dezelfde lijst (ADR-0031, aanvulling 2026-12-22).
 
 /** In de lijst. */
-const TITEL: Record<BerichtInDeLijst['soort'], string> = {
+const TITEL: Record<WmoBericht['soort'], string> = {
   ontvangstbevestiging: 'Ontvangstbevestiging',
   'voorkeur opnieuw instellen': 'Uw keuze voor e-mail',
+  verslag: 'Verslag van het onderzoek',
+  'ontvangstbevestiging aanvraag': 'Ontvangstbevestiging van uw aanvraag',
+  beschikking: 'Besluit op uw aanvraag',
 };
 /** Als kop van het bericht: met spaties, zodat het op een smal scherm kan afbreken. */
-const KOP: Record<BerichtInDeLijst['soort'], string> = {
-  ontvangstbevestiging: 'Uw melding is ontvangen',
-  'voorkeur opnieuw instellen': 'Stel uw keuze voor e-mail opnieuw in',
-};
+function kopVan(bericht: Bericht): string {
+  if (bericht.domein === 'jeugd') return JEUGDBERICHT[bericht.soort].kop;
+  switch (bericht.soort) {
+    case 'ontvangstbevestiging':
+      return 'Uw melding is ontvangen';
+    case 'voorkeur opnieuw instellen':
+      return 'Stel uw keuze voor e-mail opnieuw in';
+    case 'verslag':
+      return bericht.inhoud.versie === 1
+        ? 'Het verslag van het onderzoek staat klaar'
+        : 'Er is een nieuwe versie van het verslag';
+    case 'ontvangstbevestiging aanvraag':
+      return 'Uw aanvraag is ontvangen';
+    case 'beschikking':
+      return 'Besluit op uw aanvraag';
+  }
+}
 
 export function BerichtenScherm() {
   const [berichten, zetBerichten] = useState<BerichtInDeLijst[] | 'laden' | 'fout'>('laden');
@@ -48,7 +71,9 @@ export function BerichtenScherm() {
       <Heading level={1}>Berichten van de gemeente</Heading>
       {berichten === 'laden' && <Paragraph>Bezig met laden…</Paragraph>}
       {berichten === 'fout' && (
-        <Paragraph role="alert">De berichten konden niet worden opgehaald. Probeer het later opnieuw.</Paragraph>
+        <Mededeling soort="fout" rol="alert">
+          De berichten konden niet worden opgehaald. Probeer het later opnieuw.
+        </Mededeling>
       )}
       {Array.isArray(berichten) && berichten.length === 0 && <Paragraph>Er zijn nog geen berichten.</Paragraph>}
       {Array.isArray(berichten) && berichten.length > 0 && (
@@ -56,7 +81,7 @@ export function BerichtenScherm() {
           {berichten.map((b) => (
             <li key={b.id}>
               <Link href={`/berichten/${encodeURIComponent(b.id)}`}>
-                {TITEL[b.soort]} van {dagVan(b.toegankelijkOp)}
+                {b.domein === 'jeugd' ? JEUGDBERICHT[b.soort].inDeLijst : TITEL[b.soort]} van {dagVan(b.toegankelijkOp)}
               </Link>
             </li>
           ))}
@@ -101,22 +126,21 @@ function Kennisgeving() {
 
   if (voorkeur === 'laden') return null;
   return (
-    <section aria-labelledby="kennisgeving">
-      <Heading level={2} id="kennisgeving">
-        E-mail als er een bericht klaarstaat
-      </Heading>
+    <Kaart titel="E-mail als er een bericht klaarstaat" id="kennisgeving">
       {voorkeur === 'fout' ? (
-        <Paragraph role="alert">Uw voorkeur kon niet worden opgehaald. Probeer het later opnieuw.</Paragraph>
+        <Mededeling soort="fout" rol="alert">
+          Uw voorkeur kon niet worden opgehaald. Probeer het later opnieuw.
+        </Mededeling>
       ) : (
         <>
           {voorkeur.opnieuwInstellen && (
-            <div className="uitvoeringsplatform-aandacht">
-              <Paragraph>
+            <Mededeling soort="info">
+              <p>
                 <strong>Uw keuze voor e-mail is misschien niet meer juist.</strong> We hebben een back-up teruggezet.
                 Kijk uw keuze hieronder na en kies Opslaan. Tot u dat doet, sturen we u geen e-mail als er een nieuw
                 bericht voor u klaarstaat.
-              </Paragraph>
-            </div>
+              </p>
+            </Mededeling>
           )}
           <Paragraph>
             Staat er een nieuw bericht voor u klaar, dan krijgt u binnen 48 uur een e-mail. In die e-mail staat niets
@@ -150,15 +174,21 @@ function Kennisgeving() {
             </label>
           </div>
           {melding === 'fout' && (
-            <Paragraph role="alert">Uw voorkeur kon niet worden opgeslagen. Probeer het opnieuw.</Paragraph>
+            <Mededeling soort="fout" rol="alert">
+              Uw voorkeur kon niet worden opgeslagen. Probeer het opnieuw.
+            </Mededeling>
           )}
-          {melding === 'opgeslagen' && <Paragraph role="status">Uw voorkeur is opgeslagen.</Paragraph>}
+          {melding === 'opgeslagen' && (
+            <Mededeling soort="info" rol="status">
+              Uw voorkeur is opgeslagen.
+            </Mededeling>
+          )}
           <Button purpose="secondary" onClick={() => void opslaan()}>
             Opslaan
           </Button>
         </>
       )}
-    </section>
+    </Kaart>
   );
 }
 
@@ -188,35 +218,99 @@ export function BerichtScherm({ id }: { id: string }) {
       {stand.soort === 'niet gevonden' && (
         <div ref={kop} tabIndex={-1}>
           <Heading level={1}>Bericht niet gevonden</Heading>
-          <Paragraph role="alert">Dit bericht kunt u niet bekijken.</Paragraph>
+          <Mededeling soort="fout" rol="alert">
+            Dit bericht kunt u niet bekijken.
+          </Mededeling>
         </div>
       )}
       {stand.soort === 'fout' && (
-        <Paragraph role="alert">Het bericht kon niet worden opgehaald. Probeer het later opnieuw.</Paragraph>
+        <Mededeling soort="fout" rol="alert">
+          Het bericht kon niet worden opgehaald. Probeer het later opnieuw.
+        </Mededeling>
       )}
       {stand.soort === 'gevonden' && (
         <>
           <div ref={kop} tabIndex={-1}>
-            <Heading level={1}>{KOP[stand.bericht.soort]}</Heading>
+            <Heading level={1}>{kopVan(stand.bericht)}</Heading>
           </div>
           <Paragraph>Ontvangen op {dagVan(stand.bericht.toegankelijkOp)}.</Paragraph>
-          {stand.bericht.soort === 'ontvangstbevestiging' ? (
-            <>
-              <Bevestiging bevestiging={stand.bericht.inhoud} />
-              <Paragraph>
-                <Link href={`/meldingen/${encodeURIComponent(stand.bericht.melding)}`}>Bekijk uw melding</Link>
-              </Paragraph>
-            </>
+          {stand.bericht.domein === 'jeugd' ? (
+            <JeugdberichtInhoud bericht={stand.bericht} />
           ) : (
-            <>
-              <Paragraph>{stand.bericht.inhoud.tekst}</Paragraph>
-              <Paragraph>
-                <Link href="/berichten#kennisgeving">Naar uw keuze voor e-mail</Link>
-              </Paragraph>
-            </>
+            <Inhoud bericht={stand.bericht} />
           )}
         </>
       )}
     </>
   );
+}
+
+function Inhoud({ bericht }: { bericht: WmoBericht }) {
+  switch (bericht.soort) {
+    case 'ontvangstbevestiging':
+      return (
+        <>
+          <Bevestiging bevestiging={bericht.inhoud} />
+          <Paragraph>
+            <Link href={`/meldingen/${encodeURIComponent(bericht.melding)}`}>Bekijk uw melding</Link>
+          </Paragraph>
+        </>
+      );
+    case 'voorkeur opnieuw instellen':
+      return (
+        <>
+          <Paragraph>{bericht.inhoud.tekst}</Paragraph>
+          <Paragraph>
+            <Link href="/berichten#kennisgeving">Naar uw keuze voor e-mail</Link>
+          </Paragraph>
+        </>
+      );
+    case 'verslag':
+      // Het bericht blijft zoals het toegankelijk werd (Awb 2:25); een nieuwere versie wordt afgeleid (R-014).
+      return (
+        <>
+          <Paragraph>
+            Versie {bericht.inhoud.versie}, gedeeld op {dagVan(bericht.inhoud.verstrektOp)}.
+            {bericht.inhoud.versie > 1 && ' Deze versie vervangt de vorige.'}
+          </Paragraph>
+          {bericht.nieuwereVersie && (
+            <Mededeling soort="info">
+              Er is intussen een nieuwere versie van het verslag. U ziet altijd de laatste versie.
+            </Mededeling>
+          )}
+          <Paragraph>
+            <Link href={`/meldingen/${encodeURIComponent(bericht.melding)}/verslag`}>Bekijk het verslag</Link>
+          </Paragraph>
+        </>
+      );
+    case 'ontvangstbevestiging aanvraag':
+      // De momentopname van de aanvraag (R-025): de datums blijven zoals ze bij het ontvangen golden (Awb 2:25).
+      return (
+        <>
+          <dl className="uitvoeringsplatform-gegevens">
+            <dt>Aangevraagd</dt>
+            <dd>{bericht.inhoud.voorziening.naam}</dd>
+            <dt>Aanvraagdatum</dt>
+            <dd>{datum(bericht.inhoud.aanvraagdatum)}</dd>
+            <dt>Beslissing uiterlijk op</dt>
+            <dd>{datum(bericht.inhoud.beslistermijn.einddatum)}</dd>
+          </dl>
+          <Kaart titel="Wat gebeurt er nu?">
+            <Paragraph>{bericht.inhoud.beslistermijn.uitleg}</Paragraph>
+          </Kaart>
+          <Paragraph>
+            <Link href={`/meldingen/${encodeURIComponent(bericht.melding)}`}>Bekijk uw melding</Link>
+          </Paragraph>
+        </>
+      );
+    case 'beschikking':
+      return (
+        <>
+          <Besluittekst besluit={bericht.inhoud} voorziening={bericht.inhoud.voorziening.naam} />
+          <Paragraph>
+            <Link href={`/meldingen/${encodeURIComponent(bericht.melding)}`}>Bekijk uw melding</Link>
+          </Paragraph>
+        </>
+      );
+  }
 }

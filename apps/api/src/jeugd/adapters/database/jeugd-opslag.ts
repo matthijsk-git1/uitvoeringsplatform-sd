@@ -1,0 +1,271 @@
+import type { Transaction } from 'kysely';
+import { auditrij } from '../../../audit/audittrail.js';
+import { vertaalLockTimeout } from '../../../bezet/lock-timeout.js';
+import type { Schema } from '../../../database/schema.js';
+import { MEDIATYPEN } from '../../../documentinhoud/domain/inhoud.js';
+import type { GemeenteId } from '../../../gemeente/gemeente.js';
+import type { GemeenteDatabases } from '../../../gemeente/gemeente-databases.js';
+import { kalenderdatum } from '../../../kalender/domain/kalenderdatum.js';
+import { isDubbelBsn, personenopslagIn } from '../../../personen/adapters/database/personen-opslag.js';
+import { BsnBestaatAl } from '../../../personen/application/personenopslag.js';
+import { datumVoorDeMail, type Jeugdbericht, JEUGDBERICHTSOORTEN } from '../../application/jeugdbericht.js';
+import type {
+  Bevoegdheidsvaststelling,
+  Jeugdaanvraag,
+  Jeugdopslag,
+  Jeugdtransacties,
+} from '../../application/jeugdopslag.js';
+import type { Jeugddocument } from '../../application/jeugddocument.js';
+import { JEUGDDOCUMENTSOORTEN } from '../../domain/document.js';
+import { jeugdvoorziening } from '../../domain/voorziening.js';
+
+// De tabellen van Jeugd (migratie 0045; ADR-0042, optie 1A) in één transactie per gemeente. De app-rol leest en voegt toe.
+// Deze adapter noemt geen tabel van de Wmo (`domeingrenzen.test.ts`); de personen gaan via hun eigen poort.
+
+interface AanvraagRij {
+  id: string;
+  team: string;
+  ontvangen_op: Date;
+  datum_van_ontvangst: string;
+  voorziening: string;
+  hulpvraag: string;
+  instemming_portaal_op: Date | null;
+  jeugdige: string;
+  aanvrager: string;
+}
+
+export function aanvraagUit(rij: AanvraagRij): Jeugdaanvraag {
+  const voorziening = jeugdvoorziening(rij.voorziening);
+  if (voorziening === undefined) throw new Error('Onbekende voorziening van een aanvraag jeugdhulp in de database');
+  return {
+    id: rij.id,
+    team: rij.team,
+    ontvangenOp: rij.ontvangen_op.toISOString(),
+    datumVanOntvangst: kalenderdatum(rij.datum_van_ontvangst),
+    voorziening: voorziening.id,
+    hulpvraag: rij.hulpvraag,
+    instemmingPortaalOp: rij.instemming_portaal_op?.toISOString() ?? null,
+    jeugdige: rij.jeugdige,
+    aanvrager: rij.aanvrager,
+  };
+}
+
+export const aanvragenVanJeugd = (trx: Transaction<Schema>) =>
+  trx
+    .selectFrom('jeugdaanvraag as a')
+    .innerJoin('jeugdbetrokkenheid as j', (join) => join.onRef('j.aanvraag', '=', 'a.id').on('j.rol', '=', 'jeugdige'))
+    .innerJoin('jeugdbetrokkenheid as o', (join) => join.onRef('o.aanvraag', '=', 'a.id').on('o.rol', '=', 'aanvrager'))
+    .select([
+      'a.id',
+      'a.team',
+      'a.ontvangen_op',
+      'a.datum_van_ontvangst',
+      'a.voorziening',
+      'a.hulpvraag',
+      'a.instemming_portaal_op',
+      'j.persoon as jeugdige',
+      'o.persoon as aanvrager',
+    ]);
+
+/** De laatste vastlegging over een blokkade; opgeheven telt als geen blokkade. */
+export const blokkadeVan = (trx: Transaction<Schema>, ouder: string, jeugdige: string) =>
+  trx
+    .selectFrom('jeugdblokkade')
+    .select(['nummer', 'soort', 'reden', 'tijdstip'])
+    .where('ouder', '=', ouder)
+    .where('jeugdige', '=', jeugdige)
+    .orderBy('nummer', 'desc')
+    .limit(1)
+    .executeTakeFirst();
+
+/** De documenten met hun vrijgave, in volgorde van toevoegen (migratie 0048). */
+export const documentenVanJeugd = (trx: Transaction<Schema>) =>
+  trx
+    .selectFrom('jeugddocument as d')
+    .leftJoin('jeugddocumentvrijgave as v', 'v.document', 'd.id')
+    .select([
+      'd.id',
+      'd.aanvraag',
+      'd.soort',
+      'd.mediatype',
+      'd.grootte',
+      'd.sha256',
+      'd.objectsleutel',
+      'd.objectversie',
+      'd.tijdstip',
+      'v.tijdstip as vrijgegeven',
+    ])
+    .orderBy('d.tijdstip')
+    .orderBy('d.id');
+
+export const documentUit = ({
+  tijdstip,
+  vrijgegeven,
+  ...rij
+}: Awaited<ReturnType<ReturnType<typeof documentenVanJeugd>['execute']>>[number]): Jeugddocument => ({
+  ...rij,
+  soort: uitLijst(JEUGDDOCUMENTSOORTEN, rij.soort),
+  mediatype: uitLijst(MEDIATYPEN, rij.mediatype),
+  toegevoegdOp: tijdstip.toISOString(),
+  vrijgegevenOp: vrijgegeven?.toISOString() ?? null,
+});
+
+/** De waarde uit de vaste lijst; de database bewaakt dezelfde lijst met een check. */
+export function uitLijst<T extends string>(lijst: readonly T[], waarde: string | null): T {
+  const gevonden = lijst.find((w) => w === waarde);
+  if (gevonden === undefined) throw new Error('Onbekende waarde in een tabel van Jeugd');
+  return gevonden;
+}
+
+export async function voegVaststellingToe(trx: Transaction<Schema>, v: Bevoegdheidsvaststelling): Promise<void> {
+  await trx
+    .insertInto('jeugdbevoegdheid')
+    .values({
+      id: v.id,
+      ouder: v.ouder,
+      jeugdige: v.jeugdige,
+      aanvraag: v.aanvraag,
+      handeling: v.handeling,
+      bron: v.bron,
+      antwoord: v.antwoord,
+      in_onderzoek: v.inOnderzoek,
+      uitkomst: v.uitkomst,
+      tijdstip: v.tijdstip,
+    })
+    .execute();
+}
+
+export async function voegBerichtToe(trx: Transaction<Schema>, b: Jeugdbericht): Promise<void> {
+  await trx
+    .insertInto('jeugdbericht')
+    .values({
+      id: b.id,
+      aanvraag: b.aanvraag,
+      persoon: b.persoon,
+      soort: b.soort,
+      inhoud: JSON.stringify(b.inhoud),
+      datum: datumVoorDeMail(b),
+      toegankelijk_op: b.toegankelijkOp,
+    })
+    .execute();
+}
+
+const berichten = (trx: Transaction<Schema>) =>
+  trx.selectFrom('jeugdbericht').select(['id', 'aanvraag', 'persoon', 'soort', 'inhoud', 'toegankelijk_op']);
+
+const berichtUit = (rij: Awaited<ReturnType<ReturnType<typeof berichten>['execute']>>[number]): Jeugdbericht =>
+  ({
+    id: rij.id,
+    aanvraag: rij.aanvraag,
+    persoon: rij.persoon,
+    soort: uitLijst(JEUGDBERICHTSOORTEN, rij.soort),
+    inhoud: rij.inhoud,
+    toegankelijkOp: rij.toegankelijk_op.toISOString(),
+    // De inhoud is precies wat `voegBerichtToe` schreef; de app-rol kan haar niet wijzigen.
+  }) as Jeugdbericht;
+
+function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdopslag {
+  return {
+    personen: personenopslagIn(trx),
+    // Alleen een team van Jeugd telt (R-041): wijst de instelling naar een Wmo-team, dan is er geen Jeugdteam.
+    jeugdteam: async () =>
+      (
+        await trx
+          .selectFrom('gemeente_instelling as i')
+          .innerJoin('team as t', 't.id', 'i.jeugdteam')
+          .select('t.id')
+          .where('t.domein', '=', 'jeugd')
+          .executeTakeFirst()
+      )?.id,
+    voegAanvraagToe: async (a) => {
+      await trx
+        .insertInto('jeugdaanvraag')
+        .values({
+          id: a.id,
+          team: a.team,
+          weg: 'portaal',
+          ontvangen_op: a.ontvangenOp,
+          datum_van_ontvangst: a.datumVanOntvangst,
+          voorziening: a.voorziening,
+          hulpvraag: a.hulpvraag,
+          instemming_portaal_op: a.instemmingPortaalOp,
+        })
+        .execute();
+    },
+    voegBetrokkenheidToe: async (b) => {
+      await trx
+        .insertInto('jeugdbetrokkenheid')
+        .values({
+          aanvraag: b.aanvraag,
+          rol: b.rol,
+          persoon: b.persoon,
+          koppelgrond: b.grond,
+          koppelherkomst: b.koppelherkomst,
+        })
+        .execute();
+    },
+    voegVaststellingToe: (v) => voegVaststellingToe(trx, v),
+    isGeblokkeerd: async (ouder, jeugdige) => (await blokkadeVan(trx, ouder, jeugdige))?.soort === 'geblokkeerd',
+    aanvraag: async (id) => {
+      const rij = await aanvragenVanJeugd(trx).where('a.id', '=', id).executeTakeFirst();
+      return rij && aanvraagUit(rij);
+    },
+    aanvragenVan: async (aanvrager) =>
+      (
+        await aanvragenVanJeugd(trx)
+          .where('o.persoon', '=', aanvrager)
+          .orderBy('a.ontvangen_op', 'desc')
+          .orderBy('a.id')
+          .execute()
+      ).map(aanvraagUit),
+    documenten: async (aanvraag) =>
+      (await documentenVanJeugd(trx).where('d.aanvraag', '=', aanvraag).execute()).map(documentUit),
+    berichtenVan: async (persoon) =>
+      (
+        await berichten(trx).where('persoon', '=', persoon).orderBy('toegankelijk_op', 'desc').orderBy('id').execute()
+      ).map(berichtUit),
+    bericht: async (id) => {
+      const rij = await berichten(trx).where('id', '=', id).executeTakeFirst();
+      return rij && berichtUit(rij);
+    },
+    voegBerichtToe: (b) => voegBerichtToe(trx, b),
+    schrijfAudit: async (regel) => {
+      await trx.insertInto('audit').values(auditrij(gemeente, regel)).execute();
+    },
+  };
+}
+
+/**
+ * Geen databasefout doorgeven: het detail kan de rij noemen, met een BSN of de hulpvraag (JG-I9). Daarom ook geen `cause`.
+ * Een lock die te lang wacht wordt `MeldingBezet`, een dubbel BSN `BsnBestaatAl`.
+ */
+export async function zonderDatabasefout<T>(werk: () => Promise<T>): Promise<T> {
+  try {
+    return await vertaalLockTimeout(werk);
+  } catch (fout) {
+    if (isDubbelBsn(fout)) throw new BsnBestaatAl();
+    if (typeof fout === 'object' && fout !== null && 'code' in fout && 'severity' in fout) {
+      const { code, constraint } = fout as { code?: unknown; constraint?: unknown };
+      // eslint-disable-next-line preserve-caught-error -- zie hierboven
+      throw new Error(`Databasefout in de opslag van Jeugd: ${String(code)} ${String(constraint ?? '')}`.trim());
+    }
+    throw fout;
+  }
+}
+
+export class JeugdOpslag implements Jeugdtransacties {
+  readonly #databases: GemeenteDatabases;
+
+  constructor(databases: GemeenteDatabases) {
+    this.#databases = databases;
+  }
+
+  async binnen<T>(gemeente: GemeenteId, werk: (opslag: Jeugdopslag) => Promise<T>): Promise<T> {
+    return zonderDatabasefout(() =>
+      this.#databases
+        .voor(gemeente)
+        .transaction()
+        .execute((trx) => werk(opslagIn(trx, gemeente))),
+    );
+  }
+}

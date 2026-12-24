@@ -5,14 +5,15 @@ import { statusVoorWeigering } from '../adapters/http/werkvoorraad.controller.js
 import { DocumentenVoorDeInwoner } from './documenten-inwoner.js';
 import type { PortaalLezer } from './eigen-zaak-inzien.js';
 import { GeheugenDocumentopslag } from './geheugen-documentopslag.testhulp.js';
+import { TESTBSN_A, TESTBSN_ANDERE_GEMEENTE, TESTBSN_B } from '../../testhulp/bsn.testhulp.js';
 
 // Golden case GC-068 en randgevallen bij documenten in het portaal (R-018; besluiten-briefing-d.md punt 7;
-// ADR-0030). Gemeente Vlietdorp; ID's synthetisch [A]. M-1 is van P-1 (Sam), toegewezen aan C-15. DOC-2 is
+// ADR-0030). Gemeente Vlietdorp; ID's synthetisch [A]. M-1 is van P-1 (Kees), toegewezen aan C-15. DOC-2 is
 // een medisch advies van een externe partij, niet vrijgegeven; DOC-3 een offerte, vrijgegeven op
-// 2026-10-30. M-2 is van P-1 met DOC-4, vrijgegeven. P-2 (Noor) is geen cliënt bij M-1.
+// 2026-10-30. M-2 is van P-1 met DOC-4, vrijgegeven. P-2 (Marieke) is geen cliënt bij M-1.
 const vlietdorp = parseGemeente('vlietdorp', ['vlietdorp']);
-const SAM = { id: 'u-sam', gemeente: vlietdorp, rollen: ['inwoner'], bsn: parseBsn('111111111') };
-const NOOR = { id: 'u-noor', gemeente: vlietdorp, rollen: ['inwoner'], bsn: parseBsn('222222222') };
+const KEES = { id: 'u-kees', gemeente: vlietdorp, rollen: ['inwoner'], bsn: parseBsn(TESTBSN_A) };
+const MARIEKE = { id: 'u-marieke', gemeente: vlietdorp, rollen: ['inwoner'], bsn: parseBsn(TESTBSN_B) };
 const advies = new TextEncoder().encode('%PDF-1.7 synthetisch medisch advies');
 const offerte = new TextEncoder().encode('%PDF-1.7 synthetische offerte');
 
@@ -46,7 +47,7 @@ async function opzet() {
       vrijgegeven: { door: 'C-15', tijdstip: '2026-10-30T10:00:00.000Z' },
     },
   ];
-  const personen: Record<string, string> = { '111111111': 'P-1', '222222222': 'P-2' };
+  const personen: Record<string, string> = { [TESTBSN_A]: 'P-1', [TESTBSN_B]: 'P-2' };
   const portaal: PortaalLezer = {
     persoonMetBsn: async (_g, bsn) => personen[bsn],
     rollenBij: async (_g, melding, persoon) =>
@@ -72,7 +73,7 @@ describe('documenten in het portaal (golden case GC-068)', () => {
   it('GC-068: P-1 vraagt het niet vrijgegeven DOC-2 op: 404, geen inhoud, raadplegen geweigerd op het document', async () => {
     const { opslag, documenten } = await opzet();
 
-    const weigering = await fout(documenten.ophalen(SAM, 'M-1', 'DOC-2'));
+    const weigering = await fout(documenten.ophalen(KEES, 'M-1', 'DOC-2'));
 
     expect(String(statusVoorWeigering(weigering))).toBe('404');
     expect(String(weigering)).not.toContain('DOC-2');
@@ -94,7 +95,7 @@ describe('documenten in het portaal: randgevallen (R-018)', () => {
   it('de lijst: alleen wat is vrijgegeven, zonder herkomst; per document een auditregel', async () => {
     const { opslag, documenten } = await opzet();
 
-    const lijst = await documenten.lijst(SAM, 'M-1');
+    const lijst = await documenten.lijst(KEES, 'M-1');
 
     expect(lijst).toEqual([
       {
@@ -114,7 +115,7 @@ describe('documenten in het portaal: randgevallen (R-018)', () => {
   it('een vrijgegeven document ophalen: de inhoud, dan de auditregel', async () => {
     const { opslag, documenten } = await opzet();
 
-    expect(await documenten.ophalen(SAM, 'M-1', 'DOC-3')).toEqual({
+    expect(await documenten.ophalen(KEES, 'M-1', 'DOC-3')).toEqual({
       id: 'DOC-3',
       mediatype: 'application/pdf',
       inhoud: offerte,
@@ -125,9 +126,9 @@ describe('documenten in het portaal: randgevallen (R-018)', () => {
   it('niet de cliënt: 404, ook voor een vrijgegeven document; een document bij een andere melding: op de melding', async () => {
     const { opslag, documenten } = await opzet();
 
-    expect(statusVoorWeigering(await fout(documenten.lijst(NOOR, 'M-1')))).toBe(404);
-    expect(statusVoorWeigering(await fout(documenten.ophalen(NOOR, 'M-1', 'DOC-3')))).toBe(404);
-    expect(statusVoorWeigering(await fout(documenten.ophalen(SAM, 'M-1', 'DOC-4')))).toBe(404);
+    expect(statusVoorWeigering(await fout(documenten.lijst(MARIEKE, 'M-1')))).toBe(404);
+    expect(statusVoorWeigering(await fout(documenten.ophalen(MARIEKE, 'M-1', 'DOC-3')))).toBe(404);
+    expect(statusVoorWeigering(await fout(documenten.ophalen(KEES, 'M-1', 'DOC-4')))).toBe(404);
 
     expect(regels(opslag).map((r) => [r.actor, r.actortype, r.handeling, r.objecttype, r.objectId])).toEqual([
       ['P-2', 'persoon', 'raadplegen geweigerd', 'melding', 'M-1'],
@@ -138,7 +139,12 @@ describe('documenten in het portaal: randgevallen (R-018)', () => {
 
   it('een inwoner zonder persoon in de gemeente: 404, de auditregels noemen de inlog met actortype inlog', async () => {
     const { opslag, documenten } = await opzet();
-    const onbekend = { id: 'u-onbekend', gemeente: vlietdorp, rollen: ['inwoner'], bsn: parseBsn('333333333') };
+    const onbekend = {
+      id: 'u-onbekend',
+      gemeente: vlietdorp,
+      rollen: ['inwoner'],
+      bsn: parseBsn(TESTBSN_ANDERE_GEMEENTE),
+    };
 
     expect(statusVoorWeigering(await fout(documenten.lijst(onbekend, 'M-1')))).toBe(404);
     expect(statusVoorWeigering(await fout(documenten.ophalen(onbekend, 'M-1', 'DOC-3')))).toBe(404);

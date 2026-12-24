@@ -34,8 +34,17 @@ const laatsteMeldingVan = (inwoner: string): Gemeld => {
   return melding;
 };
 
+/** Of de inwoner in dit scenario een melding deed, voor zichzelf of namens een ander. */
+export const heeftGemeld = (inwoner: string): boolean => gemeld.has(inwoner);
+
 /** Het ID van de melding die de inwoner in dit scenario deed. */
 export const meldingVan = (inwoner: string): string => laatsteMeldingVan(inwoner).bevestiging.melding;
+
+/** De meldingsdatum (JJJJ-MM-DD) van de melding die de inwoner in dit scenario deed, zoals de bevestiging die noemde. */
+export const meldingsdatumVan = (inwoner: string): string => laatsteMeldingVan(inwoner).bevestiging.meldingsdatum;
+/** De uiterste datum van het onderzoek uit de ontvangstbevestiging na het melden (R-008). */
+export const onderzoekUiterlijkVan = (inwoner: string): string =>
+  laatsteMeldingVan(inwoner).bevestiging.onderzoekUiterlijk;
 
 /**
  * De dag in Nederland (R-001, B4). Alleen als grens rond het melden: de API kiest de meldingsdatum zelf, en die moet
@@ -53,6 +62,16 @@ export const MeldZichVoorZichzelf = (instemmingPortaal: boolean) =>
     const uitkomst = await GebruikHetPortaal.as(actor).meld(instemmingPortaal);
     const dagNa = dagInNederland();
     if (uitkomst === 'geweigerd') throw new Error(`${actor.name} kon zich niet melden`);
+    gemeld.set(actor.name, { bevestiging: uitkomst, dagVoor, dagNa });
+  });
+
+/** Melden namens een ander (R-007); de melding heet daarna "de melding van" de melder. */
+export const MeldtNamens = (cliënt: string, instemmingPortaal: boolean) =>
+  Interaction.where(`#actor meldt zich namens ${cliënt}`, async (actor) => {
+    const dagVoor = dagInNederland();
+    const uitkomst = await GebruikHetPortaal.as(actor).meldNamens(cliënt, instemmingPortaal);
+    const dagNa = dagInNederland();
+    if (uitkomst === 'geweigerd') throw new Error(`${actor.name} kon zich niet melden namens ${cliënt}`);
     gemeld.set(actor.name, { bevestiging: uitkomst, dagVoor, dagNa });
   });
 
@@ -109,7 +128,7 @@ const plusDagen = (datum: string, dagen: number): Date => {
  * zaterdag, zondag of feestdag, de eerste werkdag daarna. Hoogstens vier dagen later, en nooit in het weekend. Welke
  * dag precies, staat in de golden cases (GC-001 t/m GC-003, GC-027 t/m GC-032).
  */
-const hoortBij = (meldingsdatum: string, uiterlijk: string, termijnInDagen: number): boolean => {
+export const hoortBij = (meldingsdatum: string, uiterlijk: string, termijnInDagen: number): boolean => {
   const datum = new Date(`${uiterlijk}T00:00:00Z`);
   const vroegst = plusDagen(meldingsdatum, termijnInDagen);
   const laatst = plusDagen(meldingsdatum, termijnInDagen + 4);
@@ -188,6 +207,12 @@ export const OnderzoekUiterlijkBijDeEigenZaak = (inwoner: string) =>
 type ZonderTijdstip = Omit<AuditregelOverMelding, 'tijdstip'>;
 
 /** Wie, wat en waarom over de melding van de inwoner; het tijdstip heeft een eigen vraag. */
+/** Of de inwoner de cliënt is van de melding, volgens de database van de gemeente (R-006, R-007). */
+export const IsCliëntVan = (gemeente: string, melding: string, inwoner: string) =>
+  Question.about(`of ${inwoner} de cliënt is van ${melding}`, (actor) =>
+    BeheerTestgegevens.as(actor).isCliëntVan(gemeente, melding, inwoner),
+  );
+
 export const AuditOverDeMeldingVan = (gemeente: string, inwoner: string) =>
   Question.about(
     `de auditregels in ${gemeente} over de melding van ${inwoner}`,

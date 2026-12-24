@@ -3,7 +3,7 @@
 - Regel: R-001
 - Bron: B-001 art. 2.3.2 lid 1 en 2; B-006 art. 1 lid 1, art. 2, art. 3 lid 1, art. 4 onder a; B-007 art. 2:20; besluiten B1, B2 en B4; vraag 1: optie A
 - Peildatum: 2026-10-21 (woensdag)
-- Gegeven: Sam Jansen (P-1, `BSN-A`) meldt in het portaal van Vlietdorp dat hij door zijn beperking hulp nodig heeft bij het huishouden. De melding (M-1) bereikt het systeem van Vlietdorp op 2026-11-22 (zondag) om 12:00 Nederlandse tijd. Handeling: `melding indienen`.
+- Gegeven: Kees de Hoop (P-1, `BSN-A`) meldt in het portaal van Vlietdorp dat hij door zijn beperking hulp nodig heeft bij het huishouden. De melding (M-1) bereikt het systeem van Vlietdorp op 2026-11-22 (zondag) om 12:00 Nederlandse tijd. Handeling: `melding indienen`.
 - Verwacht:
   1. De meldingsdatum van M-1 is 2026-11-22 (zondag). [F] B-001 art. 2.3.2 lid 1; B-007 art. 2:20; besluit B4
   2. De wettelijke plangelegenheid voor M-1 loopt tot en met 2026-11-30 (maandag). [F] B-001 art. 2.3.2 lid 2; B-006 art. 1 lid 1 (vraag 1: optie A)

@@ -1,7 +1,7 @@
 import type { GemeenteId } from '../../gemeente/gemeente.js';
-import type { Doel } from '../domain/doel.js';
+import type { Doel } from '../../autorisatie/domain/doel.js';
 import { meldingsdatumUit } from '../domain/meldingsdatum.js';
-import { eisDoel } from '../domain/rol-doel.js';
+import { eisDoel } from '../../autorisatie/domain/rol-doel.js';
 import { kiesConsulent, type Verdeelbeslissing } from '../domain/verdelen.js';
 import type { Verdeeltransacties } from './verdeelopslag.js';
 

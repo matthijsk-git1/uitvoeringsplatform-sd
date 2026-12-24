@@ -9,19 +9,23 @@ import {
   type Geregistreerd,
   type Vastgelegd,
 } from '../../application/contactmoment.js';
+import { bsnInvoer } from './bsn-invoer.js';
 import { alsHttpFout, leesMeldingId } from './werkvoorraad.controller.js';
 
 // Contactmomenten voor de consulent (R-019; R-VB2). Een contactmoment heeft geen toewijzing; de rol
 // consulent beslist (besluiten-briefing-b.md, besluiten voor de bouw punt 1; ADR-0032). Zod controleert
-// alleen de vorm; kanaal en onderwerp toetst de use case (422). Het BSN staat nooit in een antwoord of log.
+// alleen de vorm, ook van het BSN (negen cijfers die de elfproef halen, anders 400); kanaal en onderwerp toetst de
+// use case (422), net als of de gemeente de persoon kent. Het BSN staat nooit in een antwoord of log. Klopt de vorm
+// niet maar staat er een geldig BSN in, dan schrijft de use case eerst een auditregel van de weigering (#261).
 const contactmomentSchema = z.strictObject({
   kanaal: z.string().max(40).optional(),
   onderwerp: z.string().max(80).optional(),
-  bsn: z
-    .string()
-    .regex(/^\d{9}$/)
-    .optional(),
+  bsn: bsnInvoer.optional(),
 });
+
+/** Staat er een geldig BSN in de body (negen cijfers met de elfproef), los van wat er verder aan schort? */
+const metGeldigBsn = (body: unknown): boolean =>
+  typeof body === 'object' && body !== null && 'bsn' in body && bsnInvoer.safeParse(body.bsn).success;
 
 @Controller('contactmomenten')
 export class ContactmomentController {
@@ -36,7 +40,17 @@ export class ContactmomentController {
   @Rollen('consulent')
   async legVast(@HuidigeGebruiker() gebruiker: Gebruiker, @Body() body: unknown): Promise<Vastgelegd> {
     const invoer = contactmomentSchema.safeParse(body ?? {});
-    if (!invoer.success) throw new BadRequestException('Ongeldig contactmoment');
+    if (!invoer.success) {
+      // Een weigering met een BSN schrijft altijd een auditregel, ook als de vorm niet klopt (#261; ADR-0032).
+      if (metGeldigBsn(body)) {
+        try {
+          await this.vastleggen.weigerVormMetBsn(gebruiker);
+        } catch (fout) {
+          throw alsHttpFout(fout);
+        }
+      }
+      throw new BadRequestException('Ongeldig contactmoment');
+    }
     const { bsn, ...rest } = invoer.data;
     try {
       return await this.vastleggen.vastleggen(gebruiker, {

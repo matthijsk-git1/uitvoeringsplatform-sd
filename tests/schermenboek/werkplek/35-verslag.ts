@@ -1,8 +1,14 @@
 import type { Page } from 'playwright';
+import { conceptVeranderd } from '../../../apps/werkplek/src/voorbeelden/concept-veranderd.ts';
 import { gedeeld } from '../../../apps/werkplek/src/voorbeelden/delen.ts';
 import { consulent } from '../../../apps/werkplek/src/voorbeelden/ik.ts';
 import { nietOvergenomen } from '../../../apps/werkplek/src/voorbeelden/niet-overgenomen.ts';
-import { geenInstemming, geenWijziging, legeOnderwerpen } from '../../../apps/werkplek/src/voorbeelden/niet-gedeeld.ts';
+import {
+  geenInstemming,
+  geenWijziging,
+  legeOnderwerpen,
+  ongeldigOnderwerp,
+} from '../../../apps/werkplek/src/voorbeelden/niet-gedeeld.ts';
 import {
   concept,
   geenVerslag,
@@ -11,6 +17,7 @@ import {
   verstrekt,
   volledig,
 } from '../../../apps/werkplek/src/voorbeelden/verslag.ts';
+import { versie2 } from '../../../apps/werkplek/src/voorbeelden/verschillen.ts';
 import { verwerkt } from '../../../apps/werkplek/src/voorbeelden/verwerkt.ts';
 import { nietGevonden, ok, PEILDATUM, type Scherm } from '../scherm.ts';
 
@@ -102,11 +109,12 @@ export const scherm: Scherm = {
     },
     {
       naam: 'sessie-verlopen',
-      beschrijving: 'De sessie is verlopen (401): de invoer blijft staan, opnieuw inloggen in een nieuw tabblad',
+      beschrijving: 'Na een verlopen sessie bij opslaan sluit het formulier en verdwijnt de dossierinhoud',
       adres,
       bff: { [`GET ${PAD}`]: ok(concept), [opgeslagen]: { status: 401 } },
       handeling: (pagina) => pagina.getByRole('button', { name: 'Opslaan' }).click(),
-      klaar: (pagina) => pagina.getByRole('alert').getByRole('link', { name: 'log opnieuw in in een nieuw tabblad' }),
+      klaar: (pagina) =>
+        pagina.getByRole('alert').filter({ hasText: 'Je sessie is verlopen of je hebt geen toegang meer.' }),
     },
     {
       naam: 'delen-bevestigen',
@@ -176,6 +184,28 @@ export const scherm: Scherm = {
       klaar: (pagina) => pagina.getByRole('status').getByText(/^Het verslag was al gedeeld/),
     },
     {
+      naam: 'delen-concept-veranderd',
+      beschrijving: 'Niet gedeeld: intussen opgeslagen in een ander tabblad (409, B5); opnieuw opgehaald',
+      adres,
+      bff: {
+        [`GET ${PAD}`]: (eerder) =>
+          ok(
+            eerder.includes(delen)
+              ? {
+                  ...volledig,
+                  bijgewerkt: '2026-11-16T13:10:00.000Z',
+                  onderwerpen: volledig.onderwerpen.map((o) =>
+                    o.letter === 'a' ? { ...o, inhoud: 'Synthetisch: in een ander tabblad aangepast.' } : o,
+                  ),
+                }
+              : volledig,
+          ),
+        [delen]: { status: 409, lichaam: conceptVeranderd },
+      },
+      handeling: deel,
+      klaar: (pagina) => pagina.getByRole('alert').getByText(/het is intussen opgeslagen/),
+    },
+    {
       naam: 'gedeeld',
       beschrijving: 'Al gedeeld met de inwoner: te lezen, op slot',
       adres,
@@ -221,6 +251,31 @@ export const scherm: Scherm = {
       klaar: (pagina) => pagina.getByRole('alert').getByText(/niet veranderd sinds de laatste versie/),
     },
     {
+      naam: 'niet-verwerkt-concept-veranderd',
+      beschrijving: 'Niet verwerkt: intussen opgeslagen in een ander tabblad (409, B5); de invoer blijft staan',
+      adres,
+      bff: {
+        [`GET ${PAD}`]: ok(metOpenCorrectie),
+        [verwerken]: { status: 409, lichaam: conceptVeranderd },
+      },
+      async handeling(pagina) {
+        await pasAanEnVerwerk(pagina);
+        await pagina.getByRole('button', { name: 'Ja, verwerken' }).click();
+      },
+      klaar: (pagina) => pagina.getByRole('alert').getByText(/het verslag is intussen opgeslagen/),
+    },
+    {
+      naam: 'niet-verwerkt-ongeldig-onderwerp',
+      beschrijving: 'Niet verwerkt: onderwerp d klopt niet, met de fout aan dat veld en de focus erop (#256)',
+      adres,
+      bff: { [`GET ${PAD}`]: ok(metOpenCorrectie), [verwerken]: { status: 422, lichaam: ongeldigOnderwerp } },
+      async handeling(pagina) {
+        await pagina.getByRole('button', { name: 'Verwerken in een nieuwe versie' }).click();
+        await pagina.getByRole('button', { name: 'Ja, verwerken' }).click();
+      },
+      klaar: (pagina) => pagina.getByRole('alert').getByText(/onderwerp d klopt niet/),
+    },
+    {
       naam: 'niet-overnemen-uitleg-ontbreekt',
       beschrijving: 'Niet overnemen zonder uitleg: de fout aan het veld',
       adres,
@@ -245,6 +300,22 @@ export const scherm: Scherm = {
       adres,
       bff: { [`GET ${PAD}`]: ok(naCorrecties) },
       klaar: (pagina) => pagina.getByRole('table', { name: 'Versies van het verslag' }),
+    },
+    {
+      naam: 'na-correcties-verschillen',
+      beschrijving: 'Wat veranderde in versie 2: het blok open, onderwerp a was en werd, de rest ongewijzigd (#273)',
+      adres,
+      bff: { [`GET ${PAD}`]: ok(naCorrecties), [`GET ${PAD}/versies/2/verschillen`]: ok(versie2) },
+      handeling: (pagina) => pagina.getByText(/^Wat veranderde in versie 2/).click(),
+      klaar: (pagina) => pagina.getByRole('heading', { name: 'Onderwerp a: veranderd' }),
+    },
+    {
+      naam: 'na-correcties-verschillen-fout',
+      beschrijving: 'Wat veranderde in versie 2, maar de verschillen konden niet worden opgehaald: sluiten en opnieuw',
+      adres,
+      bff: { [`GET ${PAD}`]: ok(naCorrecties), [`GET ${PAD}/versies/2/verschillen`]: { status: 500 } },
+      handeling: (pagina) => pagina.getByText(/^Wat veranderde in versie 2/).click(),
+      klaar: (pagina) => pagina.getByRole('alert').getByText(/konden niet worden opgehaald/),
     },
     {
       naam: 'niet-gevonden',

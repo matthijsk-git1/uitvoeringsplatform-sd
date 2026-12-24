@@ -1,17 +1,17 @@
 import type { AuditRegel } from '../../audit/audittrail.js';
-import type { Doel } from '../domain/doel.js';
+import type { Doel } from '../../autorisatie/domain/doel.js';
+import type { Documentinhoud, Inhoudsopslag } from '../../documentinhoud/application/inhoudsopslag.js';
+import { type Mediatype, toetsInhoud } from '../../documentinhoud/domain/inhoud.js';
 import {
   type Documentgegevens,
   type DocumentInvoer,
   type Documentsoort,
   type Herkomst,
-  type Mediatype,
   toetsDocument,
-  toetsInhoud,
 } from '../domain/document.js';
-import type { Documentopslag, Documenttransacties, Inhoudsopslag, OpgeslagenDocument } from './documentopslag.js';
-import { OngeldigeInvoer } from './melding-herverdelen.js';
-import { auditInNieuweTransactie, metAuditBijBezet } from './melding-bezet.js';
+import type { Documentopslag, Documenttransacties, OpgeslagenDocument } from './documentopslag.js';
+import { InvoerMetReden } from './melding-herverdelen.js';
+import { auditInNieuweTransactie, metAuditBijBezet } from '../../bezet/melding-bezet.js';
 import { MeldingNietGevonden } from './melding-inzien.js';
 import { magBehandelen, type Medewerker } from './poorten.js';
 
@@ -54,13 +54,20 @@ export interface DocumentVoorDeConsulent {
   readonly zichtbaarVoorDeInwoner: 'ja' | 'nee';
 }
 
-export interface Documentinhoud {
-  readonly id: string;
-  readonly mediatype: Mediatype;
-  readonly inhoud: Uint8Array;
-}
-
 type Uitkomst<T> = { readonly gelukt: T } | { readonly weigering: Error };
+
+/** Vaste velden van een document voor de consulent (ADR-0024 P6, aanvulling 2026-12-03); een test bewaakt ze. */
+export const DOCUMENT_VELDEN = [
+  'id',
+  'melding',
+  'soort',
+  'herkomst',
+  'onderwerp',
+  'mediatype',
+  'grootte',
+  'toegevoegdOp',
+  'zichtbaarVoorDeInwoner',
+] as const satisfies readonly (keyof DocumentVoorDeConsulent)[];
 
 const voorDeConsulent = (d: OpgeslagenDocument): DocumentVoorDeConsulent => ({
   id: d.id,
@@ -138,9 +145,9 @@ export class DocumentToevoegen {
         async (opslag): Promise<Uitkomst<{ gegevens: Documentgegevens; mediatype: Mediatype }>> => {
           if (!(await magHet(opslag, medewerker, melding))) return weiger(opslag)(new MeldingNietGevonden());
           const gegevens = toetsDocument(invoer);
-          if (!gegevens.geldig) return weiger(opslag)(new OngeldigeInvoer(gegevens.fout));
+          if (!gegevens.geldig) return weiger(opslag)(new InvoerMetReden(gegevens.fout));
           const inhoud = toetsInhoud(invoer.inhoud);
-          if (!inhoud.geldig) return weiger(opslag)(new OngeldigeInvoer(inhoud.fout));
+          if (!inhoud.geldig) return weiger(opslag)(new InvoerMetReden(inhoud.fout));
           return { gelukt: { gegevens: gegevens.gegevens, mediatype: inhoud.mediatype } };
         },
       ),

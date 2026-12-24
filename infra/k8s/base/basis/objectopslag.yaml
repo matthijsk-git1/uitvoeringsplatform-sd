@@ -46,7 +46,7 @@ spec:
         - name: objectopslag
           # Gelijk aan infra/compose/docker-compose.yml (bewaakt door
           # scripts/ci/controleer-k8s-images.mjs); Dependabot werkt het daar bij.
-          image: chrislusf/seaweedfs:4.54@sha256:4b42c212543a0acd4c0e675215ecdcaf62a186ef98def76c7e12701871222d15
+          image: chrislusf/seaweedfs:4.58@sha256:f26673b1a6c7545d8b68f70513ebe07b71d2c5d1173357039e5b679bcb5ea168
           command: ['/bin/sh', '/start/start.sh']
           envFrom:
             - secretRef:

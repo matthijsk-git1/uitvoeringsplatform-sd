@@ -39,3 +39,13 @@ export const TaakVoorDeOverdracht = (melding: string) =>
       return { soort: taak.soort, status: taak.status, vanMij: taak.vanMij };
     },
   );
+
+/**
+ * Hoeveel open taken voor de overdracht van de melding de consulent in Mijn taken ziet (W7, ADR-0029). Niet via de
+ * zaak: die openen schrijft een raadpleging op de melding, en overdragen.feature toetst daarna dat er niets over een
+ * afgeronde melding in de audittrail staat (GC-047).
+ */
+export const OpenTakenVoorDeOverdracht = (melding: string) =>
+  Question.about(`de open taken voor de overdracht van ${melding}`, async (actor) =>
+    WerkMetHetPlatform.as(actor).openOverdrachtenInMijnTaken(melding),
+  );

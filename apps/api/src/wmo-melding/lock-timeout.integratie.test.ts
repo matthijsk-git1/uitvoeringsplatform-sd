@@ -7,7 +7,7 @@ import { type GemeenteId, parseGemeente } from '../gemeente/gemeente.js';
 import { GemeenteDatabases, maakPostgresDatabase } from '../gemeente/gemeente-databases.js';
 import { VerdeelOpslag } from './adapters/database/verdeel-opslag.js';
 import { VerslagOpslag } from './adapters/database/verslag-opslag.js';
-import { MeldingBezet } from './application/melding-bezet.js';
+import { MeldingBezet } from '../bezet/melding-bezet.js';
 import { MeldingHerverdelen } from './application/melding-herverdelen.js';
 import type { Medewerker } from './application/poorten.js';
 import { ConceptBijwerken } from './application/verslag-opstellen.js';
@@ -185,6 +185,7 @@ describe('lock_timeout tegen postgres (ADR-0033, aanvulling 2026-11-14)', () => 
         inhoud: `Synthetisch: onderwerp ${letter}`,
         herkomst: 'gesprek',
       })),
+      null,
     );
     if (verslag === null) throw new Error('geen verslag');
 
@@ -192,7 +193,7 @@ describe('lock_timeout tegen postgres (ADR-0033, aanvulling 2026-11-14)', () => 
       trx.selectFrom('melding').select('id').where('id', '=', melding).forNoKeyUpdate().execute(),
     );
     const { fout, duur } = await terwijlVast(a, () =>
-      new VerslagVerstrekken(opslag, () => NU).verstrekken(C1, melding),
+      new VerslagVerstrekken(opslag, () => NU).verstrekken(C1, melding, NU),
     );
 
     expect(fout).toBeInstanceOf(MeldingBezet);
@@ -216,6 +217,7 @@ describe('lock_timeout tegen postgres (ADR-0033, aanvulling 2026-11-14)', () => 
     );
     const { fout, duur } = await terwijlVast(a, () =>
       new MeldingHerverdelen(new VerdeelOpslag(databases), () => NU).herverdeel(TL, melding, {
+        van: C1.id,
         naar: C2,
         reden: 'te hoge belasting',
       }),
@@ -236,6 +238,7 @@ describe('lock_timeout tegen postgres (ADR-0033, aanvulling 2026-11-14)', () => 
     const melding = await nieuweMelding();
 
     await new MeldingHerverdelen(new VerdeelOpslag(databases), () => NU).herverdeel(TL, melding, {
+      van: C1.id,
       naar: C2,
       reden: 'te hoge belasting',
     });

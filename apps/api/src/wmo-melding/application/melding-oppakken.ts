@@ -1,7 +1,7 @@
 import type { AuditRegel } from '../../audit/audittrail.js';
-import type { Doel } from '../domain/doel.js';
+import type { Doel } from '../../autorisatie/domain/doel.js';
 import { pakOp, type Status } from '../domain/status.js';
-import { metAuditBijBezet } from './melding-bezet.js';
+import { metAuditBijBezet } from '../../bezet/melding-bezet.js';
 import { MeldingNietGevonden } from './melding-inzien.js';
 import {
   type AuditSchrijver,
@@ -23,6 +23,9 @@ export interface Opgepakt {
   readonly id: string;
   readonly status: Status;
 }
+
+/** Vaste velden van het antwoord (ADR-0024 P6, aanvulling 2026-12-03); een test bewaakt ze. */
+export const OPGEPAKT_VELDEN = ['id', 'status'] as const satisfies readonly (keyof Opgepakt)[];
 
 const DOEL: Doel = 'onderzoek';
 

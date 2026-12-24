@@ -7,7 +7,7 @@ import { setTimeout as wacht } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { type Browser, chromium, type Page } from 'playwright';
 import { gemeenten as werkplekGemeenten } from '../../apps/werkplek/src/voorbeelden/gemeenten.ts';
-import { gemeenten as portaalGemeenten } from './portaal/voorbeelden.ts';
+import { gemeenten as portaalGemeenten } from '../../apps/portaal/src/voorbeelden/gemeenten.ts';
 import { type Antwoord, type NagebootsteBff, PEILDATUM, type Scherm, type Toestand, type Wie } from './scherm.ts';
 
 // Het schermenboek (docs/ontwerp/plan-schermenboek.md): bouwt de werkplek en het portaal, start ze in vite preview
@@ -26,12 +26,25 @@ interface Formaat {
   naam?: string;
   breedte: number;
   hoogte: number;
+  /**
+   * Pixels per CSS-pixel in de afbeelding. Een laptop op 1: groot genoeg om op te lezen, en zo blijven de afbeeldingen
+   * en de git-geschiedenis klein (#268, besluit B6; voor het portaal besluit Matthijs 2026-12-04). Een telefoon op 2:
+   * daar is de tekst anders te klein om te lezen.
+   */
+  schaal: 1 | 2;
 }
 
 interface App {
-  naam: 'werkplek' | 'portaal';
+  naam: 'werkplek' | 'portaal' | 'bouwstenen';
   titel: string;
-  pakket: string;
+  /** De map met de vite-config, vanaf de root. */
+  map: string;
+  /**
+   * Een app bouwt met `pnpm --filter <pakket> build`. Zonder pakket bouwt het schermenboek zelf, met de vite van de
+   * werkplek en de config uit `config` (het overzicht van de bouwstenen: geen app, geen eigen vite).
+   */
+  pakket?: string;
+  config?: string;
   /** Standaard voor `GET /auth/gemeenten`: de gemeenten op het startscherm. */
   gemeenten: unknown;
   formaten: readonly Formaat[];
@@ -41,21 +54,41 @@ const APPS: readonly App[] = [
   {
     naam: 'werkplek',
     titel: 'Werkplek',
+    map: 'apps/werkplek',
     pakket: '@uitvoeringsplatform/werkplek',
     gemeenten: werkplekGemeenten,
-    formaten: [{ breedte: 1280, hoogte: 800 }],
+    formaten: [{ breedte: 1280, hoogte: 800, schaal: 1 }],
   },
   {
     naam: 'portaal',
     titel: 'Portaal',
+    map: 'apps/portaal',
     pakket: '@uitvoeringsplatform/portaal',
     gemeenten: portaalGemeenten,
     formaten: [
-      { naam: 'telefoon', breedte: 390, hoogte: 844 },
-      { naam: 'laptop', breedte: 1280, hoogte: 800 },
+      { naam: 'telefoon', breedte: 390, hoogte: 844, schaal: 2 },
+      { naam: 'laptop', breedte: 1280, hoogte: 800, schaal: 1 },
+    ],
+  },
+  {
+    // De bouwstenen van packages/design-system/ op één pagina (ADR-0007). Geen BFF: de pagina doet geen verzoeken.
+    naam: 'bouwstenen',
+    titel: 'Bouwstenen',
+    map: 'packages/design-system/overzicht',
+    config: 'vite.config.mjs',
+    gemeenten: [],
+    formaten: [
+      { naam: 'telefoon', breedte: 390, hoogte: 844, schaal: 2 },
+      { naam: 'laptop', breedte: 1280, hoogte: 800, schaal: 1 },
     ],
   },
 ];
+
+/** De vite van de werkplek, ook voor het overzicht van de bouwstenen. */
+const VITE = join(
+  dirname(createRequire(join(ROOT, 'apps/werkplek/package.json')).resolve('vite/package.json')),
+  'bin/vite.js',
+);
 
 /** Hoe lang een toestand mag duren voordat hij er staat. */
 const TOESTAND_MS = 15_000;
@@ -188,11 +221,19 @@ async function vrijePoorten(aantal: number): Promise<number[]> {
 
 /** Start vite preview voor een gebouwde app en wacht tot hij antwoordt (met een tijdsgrens, LES-0005). */
 async function startPreview(app: App, poort: number, bffPoort: number): Promise<string> {
-  const map = join(ROOT, 'apps', app.naam);
-  const vite = join(dirname(createRequire(join(map, 'package.json')).resolve('vite/package.json')), 'bin/vite.js');
+  const map = join(ROOT, app.map);
   const proces = spawn(
     process.execPath,
-    [vite, 'preview', '--host', '127.0.0.1', '--port', String(poort), '--strictPort'],
+    [
+      VITE,
+      'preview',
+      ...(app.config ? ['--config', app.config] : []),
+      '--host',
+      '127.0.0.1',
+      '--port',
+      String(poort),
+      '--strictPort',
+    ],
     {
       cwd: map,
       detached: true,
@@ -266,7 +307,7 @@ async function leg(
 ): Promise<Buffer> {
   const context = await browser.newContext({
     viewport: { width: formaat.breedte, height: formaat.hoogte },
-    deviceScaleFactor: 2,
+    deviceScaleFactor: formaat.schaal,
     locale: 'nl-NL',
     timezoneId: 'Europe/Amsterdam',
     reducedMotion: 'reduce',
@@ -352,13 +393,17 @@ function readme(schermen: Map<App['naam'], SchermBestand[]>): string {
     '',
     'Gemaakt door `pnpm schermenboek` (`tests/schermenboek/`); niet met de hand aanpassen. Elk scherm in elke',
     'toestand, met een nagebootste BFF en alleen synthetische gegevens. De werkplek op laptopformaat (1280 breed,',
-    `peildatum ${PEILDATUM}), het portaal op een telefoon (390 breed) en een laptop (1280 breed). Een nieuw scherm`,
-    'is een nieuw bestand in `tests/schermenboek/<app>/`; een nieuwe toestand een regel in dat bestand.',
+    `peildatum ${PEILDATUM}), het portaal en de bouwstenen uit \`packages/design-system/\` op een telefoon (390 breed)`,
+    'en een laptop (1280 breed). Een laptop op schaal 1; een telefoon op schaal 2, want anders is de tekst te klein.',
+    'Een nieuw scherm is een nieuw bestand in `tests/schermenboek/<app>/`; een nieuwe toestand een regel in dat',
+    'bestand.',
     '',
     'Een pull request legt alleen de eigen schermen vast, met `pnpm schermenboek <app>/<scherm>`: het lettertype',
     'verschilt per machine, en een volledige run maakt dan elke afbeelding opnieuw. Alle schermen alleen als de kop',
     'of een gedeelde bouwsteen verandert. De afbeeldingen hier komen van Linux met de Chromium van Playwright, zoals',
     'in de cloudomgeving; een volledige run hoort daar ook, anders wisselt een scherm bij elke PR van lettertype.',
+    'Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies dan de volledige Chromium met',
+    '`SCHERMENBOEK_CHROMIUM`, niet de headless shell: die negeert de taal, en dan staat er "Choose File".',
   ];
   for (const app of APPS) {
     regels.push('', `## ${app.titel}`);
@@ -392,9 +437,14 @@ const begin = Date.now();
 const schermen = new Map<App['naam'], SchermBestand[]>();
 for (const app of APPS) schermen.set(app.naam, await schermenVan(app.naam));
 
-// Het filter: `pnpm schermenboek [<app> | <app>/<scherm>]...`. Zonder filter alle schermen.
+// Het filter: `pnpm schermenboek [--controle] [<app> | <app>/<scherm>]...`. Zonder filter alle schermen.
 // `pnpm schermenboek -- werkplek/zaak` geeft de `--` door; die telt niet mee.
-const filter = process.argv.slice(2).filter((argument) => argument !== '--');
+// Met `--controle` (CI, #266): elk scherm in elke toestand, met dezelfde toetsen (CSP, een verzoek zonder nagebootst
+// antwoord, een BSN, de tijdsgrens), maar het schrijft en ruimt niets op. Geen vergelijking op pixels: het lettertype
+// verschilt per machine. Zo bewaakt CI dat het commando blijft werken, niet hoe de schermen eruitzien.
+const argumenten = process.argv.slice(2).filter((argument) => argument !== '--');
+const controle = argumenten.includes('--controle');
+const filter = argumenten.filter((argument) => argument !== '--controle');
 const bekend = APPS.flatMap((app) => [app.naam, ...(schermen.get(app.naam) ?? []).map((s) => `${app.naam}/${s.naam}`)]);
 const onbekend = filter.filter((f) => !bekend.includes(f));
 if (onbekend.length > 0) {
@@ -406,11 +456,19 @@ const gekozen = (app: App, scherm: string): boolean =>
 const apps = APPS.filter((app) => (schermen.get(app.naam) ?? []).some((s) => gekozen(app, s.naam)));
 
 console.log(`== ${apps.map((app) => app.titel).join(' en ')} bouwen`);
-const bouw = spawnSync('pnpm', apps.flatMap((app) => ['--filter', app.pakket]).concat('build'), {
-  cwd: ROOT,
-  stdio: 'inherit',
-});
-if (bouw.status !== 0) {
+const pakketten = apps.flatMap((app) => (app.pakket ? ['--filter', app.pakket] : []));
+const bouw = [
+  ...(pakketten.length > 0 ? [spawnSync('pnpm', [...pakketten, 'build'], { cwd: ROOT, stdio: 'inherit' })] : []),
+  ...apps
+    .filter((app) => !app.pakket)
+    .map((app) =>
+      spawnSync(process.execPath, [VITE, 'build', ...(app.config ? ['--config', app.config] : [])], {
+        cwd: join(ROOT, app.map),
+        stdio: 'inherit',
+      }),
+    ),
+];
+if (bouw.some((b) => b.status !== 0)) {
   console.error('FOUT: het bouwen is mislukt.');
   process.exit(1);
 }
@@ -418,7 +476,7 @@ if (bouw.status !== 0) {
 let browser: Browser | undefined;
 let bffValkuil: Server | undefined;
 const fouten: string[] = [];
-const telling = { nieuw: 0, veranderd: 0, gelijk: 0, weg: 0 };
+const telling = { nieuw: 0, veranderd: 0, gelijk: 0, weg: 0, gecontroleerd: 0 };
 try {
   console.log('== vite preview starten');
   bffValkuil = await valkuil();
@@ -451,7 +509,8 @@ try {
             const afbeelding = await leg(browser, app, origins[i] as string, wie, toestand, formaat);
             // Een fout die buiten `leg` om binnenkwam (zie `meldFout`): dan geen afbeelding.
             if (foutenVanDeToestand.length > 0) throw new Error(foutenVanDeToestand.join('\n  '));
-            telling[schrijf(join(UITVOER, app.naam, bestand), afbeelding)]++;
+            if (controle) telling.gecontroleerd++;
+            else telling[schrijf(join(UITVOER, app.naam, bestand), afbeelding)]++;
             console.log(`ok: ${lopend}`);
           } catch (fout) {
             const melding = fout instanceof Error ? fout.message : String(fout);
@@ -478,6 +537,14 @@ if (fouten.length > 0) {
   console.error(`\nSchermenboek: ${fouten.length} fout(en); niets opgeruimd en de README niet bijgewerkt.`);
   for (const fout of fouten) console.error(`FOUT: ${fout}`);
   process.exit(1);
+}
+
+if (controle) {
+  const seconden = Math.round((Date.now() - begin) / 1000);
+  console.log(
+    `\nSchermenboek gecontroleerd in ${seconden} s: ${telling.gecontroleerd} afbeeldingen gemaakt, niets geschreven.`,
+  );
+  process.exit(0);
 }
 
 // Opruimen. Een afbeelding van een scherm dat er niet meer is, gaat altijd weg: die hoort bij geen enkel scherm.

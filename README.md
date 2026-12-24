@@ -33,9 +33,9 @@ Dit ene commando doet het volgende:
 - Het laadt synthetische demomeldingen en start de API, de BFF en de werkplek.
 
 Daarna open je <http://localhost:5173> en kies je een gemeente. De testgebruikers en hun
-wachtwoorden staan in de terminal; die wachtwoorden zijn bij elke start nieuw. Het ID van een
-demomelding noemt aan wie hij is toegewezen (`DEMO-VD-FATIMA-1`, `DEMO-VD-VRIJ-1`), en de
-terminal toont per gebruiker wat die in de werkvoorraad hoort te zien. Ctrl-C stopt
+wachtwoorden staan in de terminal; die wachtwoorden zijn bij elke start nieuw. De demomeldingen
+heten `DEMO-VD-001` (Vlietdorp) en `DEMO-HS-001` (Heuvelstad) enzovoort, en de terminal toont per
+gebruiker welke daarvan bij de start in de werkvoorraad horen. Ctrl-C stopt
 API, BFF en werkplek. Alles weggooien: `pnpm infra:down`.
 
 Dezelfde controles als de pipeline: `pnpm controle`. Met Docker ook `pnpm controle:omgeving`.
@@ -60,8 +60,9 @@ Dezelfde controles als de pipeline: `pnpm controle`. Met Docker ook `pnpm contro
 Lees eerst [`CLAUDE.md`](CLAUDE.md). De eerste opdracht staat in
 [`docs/eerste-opdracht.md`](docs/eerste-opdracht.md).
 
-Specificaties, golden cases en de Claude Code-instellingen zelf zijn voor de agent
-alleen-lezen. Een hook dwingt dat af. Wijzigen doe je zelf, in je eigen editor.
+Claude Code schrijft en wijzigt ook specificaties en golden cases; jouw merge is de goedkeuring. Wijzigt of
+vervalt er een die al bestond, dan staat dat met de reden bovenaan de pull request (ADR-0006, aanvulling
+2026-12-22). De Claude Code-instellingen en de hooks zijn voor de agent alleen-lezen: die wijzig je zelf.
 
 ## Gerelateerde documenten
 

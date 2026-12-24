@@ -1,4 +1,15 @@
-import { BadRequestException, Body, Controller, Get, HttpCode, Inject, Param, Post, Put } from '@nestjs/common';
+import {
+  BadRequestException,
+  Body,
+  ConflictException,
+  Controller,
+  Get,
+  HttpCode,
+  Inject,
+  Param,
+  Post,
+  Put,
+} from '@nestjs/common';
 import { z } from 'zod';
 import { HuidigeGebruiker, ToegangInUseCase } from '../../../authenticatie/decorators.js';
 import type { Gebruiker } from '../../../authenticatie/token-controle.js';
@@ -8,6 +19,7 @@ import {
   type NietOvergenomen,
   type Verwerkt,
 } from '../../application/correctie-afhandelen.js';
+import { ConceptVeranderd } from '../../application/concept-veranderd.js';
 import { ConceptBijwerken, ConceptInzien, type ConceptVoorDeConsulent } from '../../application/verslag-opstellen.js';
 import { VerslagVerstrekken, type Verstrekt } from '../../application/verslag-verstrekken.js';
 import { alsHttpFout, leesMeldingId } from './werkvoorraad.controller.js';
@@ -27,6 +39,26 @@ const onderwerpSchema = z
   })
   .strict();
 const conceptSchema = z.object({ onderwerpen: z.array(onderwerpSchema).max(20) }).strict();
+const opslaanSchema = conceptSchema.extend({ conceptversie: z.number().int().positive().nullable() });
+// Besluit B5 (#257; ADR-0028, aanvulling 2026-12-04): het `bijgewerkt` van het concept zoals de consulent het zag,
+// of null als er toen nog niets was opgeslagen. Verplicht; of het klopt, toetst de use case (409 met een auditregel).
+const bijgewerktSchema = z.string().max(40).nullable();
+const verstrekkenSchema = z.object({ bijgewerkt: bijgewerktSchema }).strict();
+const verwerkenSchema = conceptSchema.extend({ bijgewerkt: bijgewerktSchema }).strict();
+
+/**
+ * Als `alsHttpFout`, en een concept dat intussen is opgeslagen als 409 met de reden als veld, zodat het scherm het
+ * onderscheidt van al verstrekt of al afgehandeld (ADR-0028, aanvulling 2026-12-04).
+ */
+function alsVerslagFout(fout: unknown): unknown {
+  if (fout instanceof ConceptVeranderd) {
+    return new ConflictException({
+      ...(new ConflictException(fout.message).getResponse() as object),
+      reden: fout.reden,
+    });
+  }
+  return alsHttpFout(fout);
+}
 // Alleen de vorm; leeg of te lang toetst de use case (422 met een auditregel, R-017).
 const uitlegSchema = z.object({ uitleg: z.string().max(4_000).optional() }).strict();
 
@@ -60,12 +92,17 @@ export class VerslagController {
     @Body() body: unknown,
   ): Promise<ConceptVoorDeConsulent> {
     const meldingId = leesMeldingId(id);
-    const invoer = conceptSchema.safeParse(body ?? {});
+    const invoer = opslaanSchema.safeParse(body ?? {});
     if (!invoer.success) throw new BadRequestException('Ongeldig verzoek');
     try {
-      return await this.conceptBijwerken.bijwerken(gebruiker, meldingId, invoer.data.onderwerpen);
+      return await this.conceptBijwerken.bijwerken(
+        gebruiker,
+        meldingId,
+        invoer.data.onderwerpen,
+        invoer.data.conceptversie,
+      );
     } catch (fout) {
-      throw alsHttpFout(fout);
+      throw alsVerslagFout(fout);
     }
   }
 
@@ -73,16 +110,24 @@ export class VerslagController {
    * Verstrekken aan de cliënt in het portaal (R-014): 404 zonder toegang; 422 zonder verslag, met een
    * leeg onderwerp of zonder instemming met het portaal; 409 als het al verstrekt is. De 422 noemt naast
    * `message` de `reden` en bij een leeg onderwerp de lege letters in `leeg` (ADR-0028, aanvulling 2026-11-14).
+   * De body noemt `bijgewerkt`; is het concept daarna opgeslagen, dan 409 met de reden `concept veranderd`
+   * (aanvulling 2026-12-04).
    */
   @Post('meldingen/:id/verslag/verstrekken')
   @HttpCode(200)
   @ToegangInUseCase()
-  async verstrek(@HuidigeGebruiker() gebruiker: Gebruiker, @Param('id') id: unknown): Promise<Verstrekt> {
+  async verstrek(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('id') id: unknown,
+    @Body() body: unknown,
+  ): Promise<Verstrekt> {
     const meldingId = leesMeldingId(id);
+    const invoer = verstrekkenSchema.safeParse(body ?? {});
+    if (!invoer.success) throw new BadRequestException('Ongeldig verzoek');
     try {
-      return await this.verstrekken.verstrekken(gebruiker, meldingId);
+      return await this.verstrekken.verstrekken(gebruiker, meldingId, invoer.data.bijgewerkt);
     } catch (fout) {
-      throw alsHttpFout(fout);
+      throw alsVerslagFout(fout);
     }
   }
 
@@ -90,7 +135,7 @@ export class VerslagController {
    * Een correctieverzoek verwerken (R-017, GC-059): de onderwerpen worden een nieuwe versie, verstrekt aan
    * de cliënt. 404 zonder toegang of bij een onbekend verzoek; 409 als het al is afgehandeld; 422 bij een
    * onvolledig verslag, zonder wijziging of zonder instemming met het portaal, met `reden` en zo nodig `leeg`
-   * zoals bij verstrekken.
+   * zoals bij verstrekken. 409 met de reden `concept veranderd` als het concept is opgeslagen na `bijgewerkt`.
    */
   @Post('meldingen/:id/verslag/correcties/:correctie/verwerken')
   @HttpCode(200)
@@ -103,12 +148,18 @@ export class VerslagController {
   ): Promise<Verwerkt> {
     const meldingId = leesMeldingId(id);
     const correctieId = leesMeldingId(correctie);
-    const invoer = conceptSchema.safeParse(body ?? {});
+    const invoer = verwerkenSchema.safeParse(body ?? {});
     if (!invoer.success) throw new BadRequestException('Ongeldig verzoek');
     try {
-      return await this.verwerken.verwerken(gebruiker, meldingId, correctieId, invoer.data.onderwerpen);
+      return await this.verwerken.verwerken(
+        gebruiker,
+        meldingId,
+        correctieId,
+        invoer.data.onderwerpen,
+        invoer.data.bijgewerkt,
+      );
     } catch (fout) {
-      throw alsHttpFout(fout);
+      throw alsVerslagFout(fout);
     }
   }
 

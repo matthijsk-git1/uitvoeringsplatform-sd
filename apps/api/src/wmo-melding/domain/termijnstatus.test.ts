@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { kalenderdatum } from './kalenderdatum.js';
+import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { bepaalOnderzoekstermijn } from './onderzoekstermijn.js';
 import { bepaalTermijnstatus } from './termijnstatus.js';
 
@@ -35,5 +35,35 @@ describe('R-002 termijnstatus', () => {
   it('specificatie op peildatum 16 november 2026: M-3 let op, M-1 ruim', () => {
     expect(status('2026-10-12', '2026-11-16').status).toBe('let op');
     expect(status('2026-11-02', '2026-11-16').status).toBe('ruim');
+  });
+
+  describe('besluit 9: onderzoek uitgevoerd (R-013; concept V-TS1)', () => {
+    // GC-063: M-1 van 2026-09-28, einde 2026-11-09, verstrekt op 2026-11-09.
+    const einde = kalenderdatum('2026-11-09');
+    const verstrekt = kalenderdatum('2026-11-09');
+
+    it('na het verstrekken: onderzoek uitgevoerd, zonder resterende dagen, ook na het einde', () => {
+      expect(bepaalTermijnstatus(einde, kalenderdatum('2026-11-16'), verstrekt)).toEqual({
+        regel: 'R-002',
+        status: 'onderzoek uitgevoerd',
+        resterendeDagen: null,
+      });
+    });
+
+    it('op de dag van het verstrekken telt het al', () => {
+      expect(bepaalTermijnstatus(einde, kalenderdatum('2026-11-09'), verstrekt).status).toBe('onderzoek uitgevoerd');
+    });
+
+    it('vóór de dag van het verstrekken (peildatum in het verleden): de gewone status', () => {
+      expect(bepaalTermijnstatus(einde, kalenderdatum('2026-11-06'), verstrekt)).toEqual({
+        regel: 'R-002',
+        status: 'let op',
+        resterendeDagen: 3,
+      });
+    });
+
+    it('nog niet verstrekt: de gewone status', () => {
+      expect(bepaalTermijnstatus(einde, kalenderdatum('2026-11-16'), null).status).toBe('verstreken');
+    });
   });
 });

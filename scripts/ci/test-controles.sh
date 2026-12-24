@@ -46,12 +46,56 @@ geval "andere versie in de lockfile" fout "legt pnpm 12.11.2 niet vast" bash scr
 lockfile 12.11.2 ""
 geval "geen packageManagerDependencies (via de versiewissel)" fout "legt pnpm 12.11.2 niet vast" bash scripts/ci/lockfile-pnpm-versie.sh
 
+echo "== Node in de distroless-images (ADR-0022, aanvulling 2026-12-05)"
+# Synthetische releases: Node 24 met een beveiligingsrelease 24.2.1 op 2026-12-01, en Node 22 met een nieuwere.
+releases() {
+  nieuw
+  schrijf releases.json <<'JSON'
+[
+  {"version": "v24.3.0", "date": "2026-12-03", "security": false},
+  {"version": "v24.2.1", "date": "2026-12-01", "security": true},
+  {"version": "v24.2.0", "date": "2026-11-20", "security": false},
+  {"version": "v22.9.9", "date": "2026-12-01", "security": true}
+]
+JSON
+}
+node_versie() { # vandaag, image=versie ...
+  local vandaag="$1"
+  shift
+  env NODE_RELEASES="$map/releases.json" CONTROLE_VANDAAG="$vandaag" node scripts/ci/controleer-node-versie.mjs "$@"
+}
+releases
+geval "de beveiligingsrelease zit erin" ok "" node_versie 2026-12-20 api=v24.2.1 bff=v24.3.0
+geval "een release zonder security mist, dat geeft niets" ok "" node_versie 2026-12-20 api=v24.2.1
+geval "beveiligingsrelease mist, binnen 7 dagen: waarschuwing" ok "let op: api: Node v24.2.0 mist beveiligingsrelease v24.2.1" node_versie 2026-12-08 api=v24.2.0
+geval "beveiligingsrelease mist, na 7 dagen" fout "api: Node v24.2.0 mist beveiligingsrelease v24.2.1 van 2026-12-01 (8 dagen geleden)" node_versie 2026-12-09 api=v24.2.0 bff=v24.2.1
+geval "een nieuwere hoofdversie telt niet: Node 22 met de laatste fix van 22" ok "" node_versie 2026-12-20 api=v22.9.9
+schrijf releases.json <<'JSON'
+[
+  {"version": "v24.3.1", "date": "2026-12-04", "security": true},
+  {"version": "v24.2.1", "date": "2026-11-01", "security": true}
+]
+JSON
+geval "twee missen: de oudste telt, een nieuwe release start de termijn niet opnieuw" fout "api: Node v24.2.0 mist beveiligingsrelease v24.2.1 van 2026-11-01 (en nog 1 nieuwere) (34 dagen geleden)" node_versie 2026-12-05 api=v24.2.0
+geval "de oudste zit erin, de nieuwste mist nog binnen de termijn" ok "let op: api: Node v24.2.1 mist beveiligingsrelease v24.3.1" node_versie 2026-12-05 api=v24.2.1
+releases
+geval "geen versie" fout "bff: \"onbekend\" is geen versie van Node" node_versie 2026-12-20 bff=onbekend
+schrijf releases.json <<<'niet te lezen'
+geval "releases niet te lezen" fout "de releases van Node zijn niet te lezen" node_versie 2026-12-20 api=v24.2.1
+
 echo "== Realm-exports (dreigingsmodel M1 en M2)"
+# De controle toetst de inwoners in een realm tegen de tabel met testinwoners (plan-testgegevens-brp-v.md, stap B2).
+# Hier een tabel met twee verzonnen inwoners en synthetische nummers die de elfproef niet halen.
+tabel="export const TESTINWONERS = {
+  proef: { gemeente: 'proef', bsn: '111111111' },
+  elders: { gemeente: 'elders', bsn: '333333333' },
+};"
 realm() { # extra velden in JSON, extra client in JSON (of leeg)
   nieuw
   echo "{\"realm\": \"proef\", \"bruteForceProtected\": true, \"permanentLockout\": false, $1
     \"clients\": [{\"clientId\": \"werkplek\", \"directAccessGrantsEnabled\": false}${2:+, $2}]}" |
     schrijf infra/keycloak/realms/proef.json
+  echo "$tabel" | schrijf apps/api/src/personen/adapters/testinwoners.ts
 }
 realm "" ""
 geval "goede realm" ok "" node scripts/ci/controleer-realms.mjs
@@ -63,17 +107,50 @@ realm '"bruteForceProtected": false,' ""
 geval "brute-forcebescherming uit" fout "bruteForceProtected staat niet aan" node scripts/ci/controleer-realms.mjs
 realm '"permanentLockout": true,' ""
 geval "permanent blokkeren" fout "permanentLockout hoort uit te staan" node scripts/ci/controleer-realms.mjs
-inwoner() { realm "\"users\": [{\"username\": \"proef\", \"realmRoles\": $1, \"attributes\": {\"bsn\": $2}}]," ""; }
+inwoner() { # rollen, BSN's, [gebruikersnaam]
+  realm "\"users\": [{\"username\": \"${3:-proef}\", \"realmRoles\": $1, \"attributes\": {\"bsn\": $2}}]," ""
+}
 inwoner '["inwoner"]' '["111111111"]'
-geval "inwoner met een synthetisch nummer" ok "" node scripts/ci/controleer-realms.mjs
+geval "inwoner uit de tabel, met het eigen nummer" ok "" node scripts/ci/controleer-realms.mjs
 inwoner '["inwoner", "consulent"]' '["111111111"]'
 geval "inwoner en medewerker" fout "is inwoner en medewerker" node scripts/ci/controleer-realms.mjs
+realm '"users": [{"username": "proef", "realmRoles": ["beheerder"]}],' ""
+geval "beheerder zonder andere rol" ok "" node scripts/ci/controleer-realms.mjs
+realm '"users": [{"username": "proef", "realmRoles": ["beheerder", "teamleider"]}],' ""
+geval "beheerder en teamleider" fout "proef is beheerder en heeft een andere rol" node scripts/ci/controleer-realms.mjs
+realm '"users": [{"username": "proef", "realmRoles": ["beheerder", "besluitvormer"]}],' ""
+geval "beheerder en besluitvormer" fout "proef is beheerder en heeft een andere rol" node scripts/ci/controleer-realms.mjs
+realm '"users": [{"username": "proef", "realmRoles": ["beheerder", "toetser"]}],' ""
+geval "beheerder en toetser" fout "proef is beheerder en heeft een andere rol" node scripts/ci/controleer-realms.mjs
+realm '"users": [{"username": "proef", "realmRoles": ["teamleider", "toetser", "besluitvormer"]}],' ""
+geval "teamleider, toetser en besluitvormer" ok "" node scripts/ci/controleer-realms.mjs
+inwoner '["inwoner", "besluitvormer"]' '["111111111"]'
+geval "inwoner en besluitvormer" fout "is inwoner en medewerker" node scripts/ci/controleer-realms.mjs
+inwoner '["inwoner", "toetser"]' '["111111111"]'
+geval "inwoner en toetser" fout "is inwoner en medewerker" node scripts/ci/controleer-realms.mjs
+inwoner '["inwoner", "jeugdconsulent"]' '["111111111"]'
+geval "inwoner en jeugdconsulent" fout "is inwoner en medewerker" node scripts/ci/controleer-realms.mjs
+realm '"users": [{"username": "proef", "realmRoles": ["beheerder", "jeugdteamleider"]}],' ""
+geval "beheerder en jeugdteamleider" fout "proef is beheerder en heeft een andere rol" node scripts/ci/controleer-realms.mjs
+realm '"users": [{"username": "proef", "realmRoles": ["consulent", "jeugdconsulent"]}],' ""
+geval "consulent en jeugdconsulent" ok "" node scripts/ci/controleer-realms.mjs
+inwoner '["inwoner", "beheerder"]' '["111111111"]'
+geval "beheerder en inwoner" fout "proef is beheerder en heeft een andere rol" node scripts/ci/controleer-realms.mjs
 inwoner '["consulent"]' '["111111111"]'
 geval "BSN bij een medewerker" fout "heeft een BSN maar is geen inwoner" node scripts/ci/controleer-realms.mjs
 inwoner '["inwoner"]' '[]'
 geval "inwoner zonder BSN" fout "heeft niet precies één BSN" node scripts/ci/controleer-realms.mjs
-inwoner '["inwoner"]' '["123456782"]'
-geval "nummer dat de elfproef haalt" fout "een echt BSN kan zijn" node scripts/ci/controleer-realms.mjs
+inwoner '["inwoner"]' '["222222222"]'
+geval "een nummer dat niet in de tabel staat" fout "heeft een ander nummer dan in de tabel" node scripts/ci/controleer-realms.mjs
+inwoner '["inwoner"]' '["333333333"]'
+geval "het nummer van een andere testinwoner" fout "heeft een ander nummer dan in de tabel" node scripts/ci/controleer-realms.mjs
+inwoner '["inwoner"]' '["111111111"]' onbekend
+geval "inwoner die niet in de tabel staat" fout "staat niet in de tabel met testinwoners" node scripts/ci/controleer-realms.mjs
+inwoner '["inwoner"]' '["333333333"]' elders
+geval "testinwoner van een andere gemeente" fout "hoort volgens de tabel bij een andere gemeente" node scripts/ci/controleer-realms.mjs
+inwoner '["inwoner"]' '["111111111"]'
+rm "$map/apps/api/src/personen/adapters/testinwoners.ts"
+geval "geen tabel met testinwoners" fout "de tabel met testinwoners is niet te lezen" node scripts/ci/controleer-realms.mjs
 bsnmapper='"protocolMappers": [{"name": "x", "config": {"user.attribute": "bsn", "claim.name": "bsn"}}]'
 realm "" "{\"clientId\": \"portaal\", $bsnmapper}"
 geval "BSN-mapper in de client portaal" ok "" node scripts/ci/controleer-realms.mjs
@@ -161,13 +238,27 @@ uitzondering() { nieuw; printf '%b' "$1" | schrijf scripts/ci/trivy/uitzondering
 controle_uitz=(node scripts/ci/controleer-uitzonderingen-images.mjs)
 kop='# proef\nvulnerabilities:\n  - id: CVE-2026-0001\n    purls:\n      - pkg:deb/debian/libproef\n'
 reden='    statement: >-\n      Nog geen fix; de functie wordt niet gebruikt. Akkoord 2026-11-12.\n'
+# Datums vanaf vandaag (UTC), zoals de controle rekent; node, want date -d kent macOS niet.
+over() { node -e 'console.log(new Date(Date.now() + Number(process.argv[1]) * 864e5).toISOString().slice(0, 10))' "$1"; }
+d14=$(over 14); d15=$(over 15); d30=$(over 30); d31=$(over 31)
+eigen='vulnerabilities:\n  # Eigen images: api en bff\n  - id: CVE-2026-0001\n    purls:\n      - pkg:deb/debian/libproef\n'
 uitzondering 'vulnerabilities: []\n'
 geval "lege lijst" ok "" "${controle_uitz[@]}"
+uitzondering "${kop}${reden}    expired_at: $d30\n"
+geval "met reden en einddatum, 30 dagen" ok "" "${controle_uitz[@]}"
+uitzondering "${kop}${reden}    expired_at: $d31\n"
+geval "31 dagen na vandaag" fout "CVE-2026-0001: einddatum $d31 ligt verder dan 30 dagen na vandaag" "${controle_uitz[@]}"
 uitzondering "${kop}${reden}    expired_at: 2099-12-31\n"
-geval "met reden en einddatum" ok "" "${controle_uitz[@]}"
-uitzondering "${kop}    expired_at: 2099-12-31\n"
+geval "einddatum ver weg" fout "einddatum 2099-12-31 ligt verder dan 30 dagen na vandaag" "${controle_uitz[@]}"
+uitzondering "${eigen}${reden}    expired_at: $d14\n"
+geval "eigen image, 14 dagen" ok "" "${controle_uitz[@]}"
+uitzondering "${eigen}${reden}    expired_at: $d15\n"
+geval "eigen image, 15 dagen" fout "CVE-2026-0001: einddatum $d15 ligt verder dan 14 dagen na vandaag (eigen image)" "${controle_uitz[@]}"
+uitzondering "${eigen}${reden}    expired_at: $d14\n  # postgres:18.7\n  - id: CVE-2026-0003\n    purls:\n      - pkg:deb/debian/libproef\n${reden}    expired_at: $d30\n"
+geval "na een nieuwe kop weer 30 dagen" ok "" "${controle_uitz[@]}"
+uitzondering "${kop}    expired_at: $d30\n"
 geval "zonder reden" fout "CVE-2026-0001: geen reden (statement)" "${controle_uitz[@]}"
-uitzondering "${kop}    statement: >-\n    expired_at: 2099-12-31\n"
+uitzondering "${kop}    statement: >-\n    expired_at: $d30\n"
 geval "lege reden" fout "CVE-2026-0001: geen reden (statement)" "${controle_uitz[@]}"
 uitzondering "${kop}${reden}"
 geval "zonder einddatum" fout "CVE-2026-0001: geen einddatum (expired_at)" "${controle_uitz[@]}"
@@ -179,7 +270,7 @@ uitzondering "${kop}${reden}    expired_at: 2099-02-30\n"
 geval "einddatum die niet bestaat" fout "CVE-2026-0001: einddatum 2099-02-30 is geen datum (jjjj-mm-dd)" "${controle_uitz[@]}"
 uitzondering "vulnerabilities: []\nmisconfigurations:\n  - id: KSV-0114\n"
 geval "andere soort dan vulnerabilities" fout "alleen vulnerabilities" "${controle_uitz[@]}"
-uitzondering "vulnerabilities:\n  - statement: reden\n    id: CVE-2026-0001\n    expired_at: 2099-12-31\n"
+uitzondering "vulnerabilities:\n  - statement: reden\n    id: CVE-2026-0001\n    expired_at: $d30\n"
 geval "uitzondering die niet met id begint" fout "begint niet met id" "${controle_uitz[@]}"
 nieuw
 geval "geen bestand" fout "scripts/ci/trivy/uitzonderingen-images.yaml ontbreekt" "${controle_uitz[@]}"
@@ -227,6 +318,8 @@ geval "een manifest in base/basis" ok "images-van-anderen-nodig: ja: infra/k8s/b
 geval "de uitzonderingen" ok "ja: scripts/ci/trivy/uitzonderingen-images.yaml" nodig 'scripts/ci/trivy/uitzonderingen-images.yaml\n'
 geval "de scan zelf" ok "ja: scripts/ci/images-van-anderen.sh" nodig 'scripts/ci/images-van-anderen.sh\n'
 geval "de workflow" ok "ja: .github/workflows/images-van-anderen.yml" nodig '.github/workflows/images-van-anderen.yml\n'
+geval "ci.yml, waar de scan op een pull request draait" ok "ja: .github/workflows/ci.yml" nodig '.github/workflows/ci.yml\n'
+geval "een andere workflow" ok "images-van-anderen-nodig: nee" nodig '.github/workflows/ander.yml\n'
 geval "de handtekening" ok "ja: scripts/ci/images-van-anderen-handtekening.sh" nodig 'scripts/ci/images-van-anderen-handtekening.sh\n'
 geval "cosign uit cluster-tools.sh" ok "ja: scripts/ci/cluster-tools.sh" nodig 'scripts/ci/cluster-tools.sh\n'
 geval "andere paden" ok "images-van-anderen-nodig: nee" nodig 'apps/api/x.ts\ninfra/k8s/base/platform/api.yaml\ninfra/compose/ander.yml\n'
@@ -312,11 +405,14 @@ curl_script "# $c --retry 3 https://example.org\n"
 geval "alleen in een commentaar" ok "" node scripts/ci/controleer-curl.mjs
 
 echo "== Dekking van de scenario's (ADR-0016)"
-scenarios() { # scenario's in de feature, UITGEVOERD, UITGESTELD, ALLEEN_VIA_DE_API (als TypeScript)
+scenarios() { # scenario's in de feature, UITGEVOERD, UITGESTELD, ALLEEN_VIA_DE_API, [IN_HET_CLUSTER] (als TypeScript)
+  # Zonder vijfde argument staat het scenario `een` in de selectie voor het cluster.
+  local in_het_cluster="['een']"
+  [ $# -lt 5 ] || in_het_cluster="$5"
   nieuw
   { echo "Functionaliteit: proef"; for s in $1; do echo "  Scenario: $s"; done; } | schrijf tests/specificaties/proef.feature
-  printf 'export const UITGEVOERD = %s;\nexport const UITGESTELD = %s;\nexport const ALLEEN_VIA_DE_API = %s;\n' \
-    "$2" "$3" "$4" | schrijf tests/scenarios.ts
+  printf 'export const UITGEVOERD = %s;\nexport const UITGESTELD = %s;\nexport const ALLEEN_VIA_DE_API = %s;\nexport const IN_HET_CLUSTER = %s;\n' \
+    "$2" "$3" "$4" "$in_het_cluster" | schrijf tests/scenarios.ts
 }
 scenarios "een twee" "['een']" "{ twee: 'wacht op het scherm' }" "{}"
 geval "uitgevoerd en uitgesteld met reden" ok "" node tests/controleer-scenarios.ts
@@ -328,6 +424,27 @@ scenarios "een" "['een', 'drie']" "{}" "{}"
 geval "lijst noemt een scenario dat niet bestaat" fout 'scenarios.ts noemt een scenario dat niet bestaat: "drie"' node tests/controleer-scenarios.ts
 scenarios "een twee" "['een']" "{ twee: 'later' }" "{ twee: 'alleen API' }"
 geval "alleen via de API, maar niet uitgevoerd" fout 'scenario alleen via de API staat niet bij uitgevoerd: "twee"' node tests/controleer-scenarios.ts
+# De selectie voor het cluster (ADR-0021, aanvulling 2026-12-12).
+scenarios "een twee drie" "['een', 'twee', 'drie']" "{}" "{ drie: 'alleen API' }" "['een', 'twee']"
+geval "twee van de specificatie in het cluster" ok "" node tests/controleer-scenarios.ts
+scenarios "een" "['een']" "{}" "{ een: 'alleen API' }" "[]"
+geval "een specificatie zonder scenario via de browser hoeft niet in het cluster" ok "" node tests/controleer-scenarios.ts
+scenarios "een twee" "['een', 'twee']" "{}" "{}" "[]"
+geval "specificatie zonder scenario in het cluster" fout 'proef.feature heeft geen scenario in IN_HET_CLUSTER' node tests/controleer-scenarios.ts
+scenarios "een twee drie" "['een', 'twee', 'drie']" "{}" "{}" "['een', 'twee', 'drie']"
+geval "meer dan twee van een specificatie in het cluster" fout "proef.feature heeft 3 scenario's in IN_HET_CLUSTER, hoogstens 2" node tests/controleer-scenarios.ts
+scenarios "een twee" "['een', 'twee']" "{}" "{ twee: 'alleen API' }" "['een', 'twee']"
+geval "in het cluster, maar alleen via de API" fout 'scenario in IN_HET_CLUSTER loopt alleen via de API en draait dus nooit in het cluster: "twee"' node tests/controleer-scenarios.ts
+scenarios "een twee" "['een']" "{ twee: 'later' }" "{}" "['een', 'twee']"
+geval "in het cluster, maar uitgesteld" fout 'scenario in IN_HET_CLUSTER staat niet bij uitgevoerd: "twee"' node tests/controleer-scenarios.ts
+scenarios "een" "['een']" "{}" "{}" "['een', 'vier']"
+geval "het cluster noemt een scenario dat niet bestaat" fout 'IN_HET_CLUSTER noemt een scenario dat niet bestaat: "vier"' node tests/controleer-scenarios.ts
+scenarios "een" "['een']" "{}" "{}" "['een', 'een']"
+geval "dubbel in het cluster" fout 'scenario staat dubbel in IN_HET_CLUSTER: "een"' node tests/controleer-scenarios.ts
+nieuw
+{ echo "Functionaliteit: proef"; echo "  Scenario: een"; } | schrijf tests/specificaties/proef.feature
+printf "export const UITGEVOERD = ['een'];\nexport const UITGESTELD = {};\nexport const ALLEEN_VIA_DE_API = {};\n" | schrijf tests/scenarios.ts
+geval "scenarios.ts zonder de lijst voor het cluster" fout 'tests/scenarios.ts heeft geen lijst IN_HET_CLUSTER' node tests/controleer-scenarios.ts
 
 echo "== Status in de ADR-tabel gelijk aan het ADR-bestand (#99)"
 adrs() { # status in de tabel, status in het bestand, extra rij in de tabel (of leeg), extra bestand (of leeg)
@@ -346,6 +463,53 @@ adrs besloten besloten "" 0002-zonder-rij.md
 geval "ADR-bestand zonder rij" fout "0002-zonder-rij.md: staat niet in de tabel" node scripts/ci/controleer-adr-status.mjs
 adrs besloten besloten "| [0003](0003-weg.md) | Weg | besloten |" ""
 geval "rij zonder bestand" fout "rij voor 0003-weg.md, maar dat bestand bestaat niet" node scripts/ci/controleer-adr-status.mjs
+
+echo "== Feestdagentabel op tijd aangevuld (#505)"
+tabel() { # inhoud van GEDEKTE_JAREN
+  nieuw
+  printf 'export const GEDEKTE_JAREN: readonly number[] = %s;\n' "$1" | schrijf apps/api/src/kalender/domain/feestdagen.ts
+}
+feestdagen() { # vandaag, [vlag]
+  env CONTROLE_VANDAAG="$1" GITHUB_OUTPUT="$map/uit" node scripts/ci/controleer-feestdagentabel.mjs "${@:2}"
+}
+tabel '[2026, 2027, 2028]'
+geval "ruim op tijd" ok "ok: de feestdagentabel loopt tot en met 2028-12-31" feestdagen 2028-07-02
+geval "vanaf 26 weken voor het einde: een waarschuwing" ok "let op: de feestdagentabel loopt tot en met 2028-12-31" feestdagen 2028-07-03
+geval "acht weken voor het einde nog net niet" ok "let op:" feestdagen 2028-11-05
+geval "minder dan acht weken voor het einde" fout "vul de tabel aan" feestdagen 2028-11-06
+geval "na het einde van de tabel" fout "vul de tabel aan" feestdagen 2029-02-01
+geval "een datum die er geen is" fout '"morgen" is geen datum' feestdagen morgen
+geval "rapport: nog geen issue nodig" ok "opraken=nee" feestdagen 2028-07-02 --rapport
+geval "rapport: opraken geeft geen fout, wel een issue" ok "opraken=ja" feestdagen 2028-11-06 --rapport
+if [ "$(tail -n 2 "$map/uit" | tr '\n' ' ')" = "opraken=ja jaar=2029 " ]; then
+  echo "ok: het rapport geeft opraken en het jaar door aan de workflow"
+else
+  echo "FOUT: het rapport geeft opraken of het jaar niet door"; fouten=$((fouten + 1))
+fi
+tabel '[2027, 2028, 2029]'
+geval "het eerste jaar is uit de tabel gehaald" fout "2026 ontbreekt in GEDEKTE_JAREN" feestdagen 2028-01-01
+tabel '[2026, 2028]'
+geval "een gat in de tabel" fout "2027 ontbreekt in GEDEKTE_JAREN" feestdagen 2026-06-01
+tabel 'jarenUit(tabel)'
+geval "de jaren zijn niet te lezen" fout "GEDEKTE_JAREN niet te lezen" feestdagen 2026-06-01
+
+# Het issue, met een nagebootste gh die elke aanroep opschrijft.
+nieuw
+schrijf bin/gh <<'GH'
+#!/bin/bash
+echo "$1 $2" >>"$GH_LOG"
+if [ "$1 $2" = "issue list" ]; then echo "$GH_OPEN"; fi
+if [ "$1 $2" = "issue create" ]; then echo "gemaakt: $4"; fi
+GH
+chmod +x "$map/bin/gh"
+issue() { # jaar, nummer van het open issue (of leeg)
+  env PATH="$map/bin:$PATH" GH_LOG="$map/log" GH_OPEN="$2" JAAR="$1" bash scripts/ci/issue-feestdagentabel.sh
+}
+geval "geen open issue: een nieuw issue" ok "gemaakt: Feestdagentabel aanvullen met 2029" issue 2029 ""
+: >"$map/log"
+geval "er staat al een issue open: niets" ok "issue #7 staat al open" issue 2029 7
+if grep -q "issue create" "$map/log"; then echo "FOUT: een tweede issue"; fouten=$((fouten + 1)); fi
+geval "zonder jaartal geen issue" fout "JAAR is geen jaartal" issue "" ""
 
 echo
 if [ "$fouten" -gt 0 ]; then echo "$fouten geval(len) mislukt."; exit 1; fi

@@ -5,10 +5,12 @@
   "type": "module",
   "exports": {
     "./thema.css": "./src/thema.css",
+    "./bevestiging": "./src/Bevestiging.tsx",
     "./kaart": "./src/Kaart.tsx",
     "./keuzegroep": "./src/Keuzegroep.tsx",
+    "./keuzelijst": "./src/Keuzelijst.tsx",
     "./kop": "./src/Kop.tsx",
-    "./melding": "./src/Melding.tsx",
+    "./mededeling": "./src/Mededeling.tsx",
     "./tabel": "./src/Tabel.tsx",
     "./veld": "./src/Veld.tsx"
   },
@@ -23,10 +25,14 @@
   "devDependencies": {
     "@testing-library/dom": "^10.4.2",
     "@testing-library/react": "^16.3.3",
-    "@types/react": "^19.3.0",
+    "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "jsdom": "^30.1.3",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
+  },
+  "dependencies": {
+    "@nl-design-system-candidate/button-css": "^2.0.0",
+    "@nl-design-system-candidate/button-react": "^1.1.0"
   }
 }

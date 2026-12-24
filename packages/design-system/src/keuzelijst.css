@@ -1,0 +1,15 @@
+/* Keuzelijst (Keuzelijst.tsx): zoals een tekstvak in een Veld (veld.css). */
+.uitvoeringsplatform-keuzelijst {
+  font: inherit;
+  color: inherit;
+  padding: 0.5rem;
+  border: 2px solid var(--uitvoeringsplatform-color-rand-sterk);
+  border-radius: 4px;
+  inline-size: 100%;
+  box-sizing: border-box;
+}
+
+/* De fout staat in tekst bij het veld; de rand helpt alleen bij het scannen. */
+.uitvoeringsplatform-keuzelijst[aria-invalid='true'] {
+  border-color: var(--uitvoeringsplatform-color-fout);
+}

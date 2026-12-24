@@ -1,9 +1,11 @@
 #!/bin/bash
 # Voert de specificaties via de browser en de toegankelijkheidscheck uit tegen het draaiende
 # lokale cluster (ADR-0006, ADR-0021): de werkplek en het portaal (ADR-0026) zoals ze uitgerold
-# worden, met nginx en de headers, https met de CA van het cluster, de NetworkPolicies en Keycloak via TLS. De scenario's
+# worden, met nginx en de headers, https met de CA van het cluster, de NetworkPolicies en Keycloak via TLS. Met
+# SCENARIOS=cluster alleen de selectie IN_HET_CLUSTER (zo draait de CI-job cluster op een pull request). De scenario's
 # die alleen via de API kunnen, blijven in de omgevingstest: de API is van buiten het cluster
-# niet bereikbaar.
+# niet bereikbaar. Daarna Terug na uitloggen (VS8) en een vol verslag achter het echte nginx (#258,
+# dreigingsmodel verslag.md D2): alleen hier staat nginx met zijn grens van 1 MB op /api/ ervoor.
 #
 # De testgegevens gaan via kubectl port-forward naar postgres, met TLS en verify-full zoals de
 # API. Geen testclient: de browser logt in via het formulier van Keycloak (dreigingsmodel M2). De
@@ -75,8 +77,18 @@ gemeenten=$(IFS=,; echo "${GEMEENTEN[*]}")
 pnpm --silent --filter @uitvoeringsplatform/acceptatietests exec playwright install chromium >/dev/null ||
   fout "Chromium voor de browserdriver installeren"
 
+# Welke scenario's (ADR-0021, aanvulling 2026-12-12): alleen precies SCENARIOS=cluster beperkt de run tot de selectie
+# IN_HET_CLUSTER uit tests/scenarios.ts (tests/cucumber.mjs); anders alles. Een groene run zegt welke set hij draaide
+# (LES-0003), ook in de samenvatting van de job.
+if [ "${SCENARIOS:-}" = cluster ]; then
+  welke="de selectie IN_HET_CLUSTER (alle scenario's: wekelijks, handmatig, met het label cluster of zonder SCENARIOS)"
+else
+  welke="alle scenario's via de browser"
+fi
+[ -z "${GITHUB_STEP_SUMMARY:-}" ] || echo "Specificaties tegen het cluster: $welke." >>"$GITHUB_STEP_SUMMARY"
+
 fouten=0
-echo "== Specificaties via de browser tegen het cluster"
+echo "== Specificaties via de browser tegen het cluster: $welke"
 if env GEMEENTEN="$gemeenten" pnpm --silent --filter @uitvoeringsplatform/acceptatietests acceptatie; then
   echo "ok: acceptatietests via de browser tegen het cluster (specificaties)"
 else
@@ -102,11 +114,18 @@ if env GEMEENTEN="$gemeenten" pnpm --silent --filter @uitvoeringsplatform/accept
 else
   echo "FOUT: terug na uitloggen in het cluster: geen persoonsgegevens (werkplek en portaal, bfcache)"; fouten=$((fouten + 1))
 fi
+echo "== Een vol verslag achter nginx (dreigingsmodel verslag.md D2)"
+wacht_op_postgres
+if env GEMEENTEN="$gemeenten" pnpm --silent --filter @uitvoeringsplatform/acceptatietests vol-verslag; then
+  echo "ok: vol verslag in het cluster: opgeslagen door nginx, BFF en API"
+else
+  echo "FOUT: vol verslag in het cluster: opgeslagen door nginx, BFF en API"; fouten=$((fouten + 1))
+fi
 
 echo "== Verse wachtwoorden voor de testgebruikers"
 beheertoken=$(keycloak_beheertoken "$KEYCLOAK_ADMIN_USER" "$KEYCLOAK_ADMIN_PASSWORD")
 nieuwe_wachtwoorden
 printf 'Testgebruikers (de wachtwoorden uit cluster:op gelden niet meer):\n%s' "$aanmeldgegevens"
 
-[ "$fouten" -eq 0 ] || fout "$fouten van de 4 onderdelen mislukt"
-echo "Specificaties, toegankelijkheid en Terug na uitloggen tegen het cluster groen."
+[ "$fouten" -eq 0 ] || fout "$fouten van de 5 onderdelen mislukt"
+echo "Specificaties, toegankelijkheid, Terug na uitloggen en een vol verslag tegen het cluster groen."

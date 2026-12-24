@@ -38,10 +38,15 @@ const schendingen: string[] = [];
 // anders weg. In CI uploadt de workflow die map als de job faalt.
 const sporenMap = process.env['BROWSER_SPOREN'];
 let openSporen: BrowserContext[] = [];
+// Elke context sinds de vorige sluitContexten(): een actor krijgt per scenario een eigen context, en zonder sluiten
+// blijven die allemaal open tot het eind van de run. Met ruim honderd scenario's raakte het geheugen van de runner op,
+// en vielen in de job cluster de pods om op hun gezondheidscontrole (PR 457).
+let openContexten: BrowserContext[] = [];
 
 /** Een nieuwe browsercontext die schendingen van de CSP op de werkplek en het portaal vastlegt. */
 export async function nieuweContext(metTerugcache = false): Promise<BrowserContext> {
   const context = await (await (metTerugcache ? deBrowserMetTerugcache() : deBrowser())).newContext();
+  openContexten.push(context);
   if (sporenMap) {
     await context.tracing.start({ screenshots: true, snapshots: true });
     openSporen.push(context);
@@ -83,6 +88,17 @@ export async function bewaarSporen(naam: string, bewaren: boolean): Promise<void
       // Een gesloten context of pagina heeft geen spoor meer; de fout zelf staat al in de uitvoer.
     }
   }
+}
+
+/**
+ * Sluit de contexten sinds de vorige aanroep, met hun pagina's. Na elk scenario, na bewaarSporen(): een gesloten
+ * context heeft geen spoor en geen schermafdruk meer.
+ */
+export async function sluitContexten(): Promise<void> {
+  const contexten = openContexten;
+  openContexten = [];
+  // Een context die al dicht is (de browser viel weg), hoeft niet nog eens.
+  await Promise.all(contexten.map((context) => context.close().catch(() => undefined)));
 }
 
 export async function sluitBrowser(): Promise<void> {

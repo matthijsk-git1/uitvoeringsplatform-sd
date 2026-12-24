@@ -1,10 +1,17 @@
-import type { Kysely } from 'kysely';
+import pg from 'pg';
+import { type Kysely, sql } from 'kysely';
 import { describe, expect, it } from 'vitest';
 import type { Schema } from '../database/schema.js';
 import { Log } from '../log/log.js';
 import { leesConfiguratie, leesLockTimeout } from './configuratie.js';
 import { parseGemeente } from './gemeente.js';
-import { GemeenteDatabases, maakPool, type Verbinding } from './gemeente-databases.js';
+import {
+  DatabaseOnbereikbaar,
+  GemeenteDatabases,
+  maakPool,
+  maakPostgresDatabase,
+  type Verbinding,
+} from './gemeente-databases.js';
 
 const configuratie = leesConfiguratie({
   DB_HOST: 'db.lokaal',
@@ -63,6 +70,10 @@ describe('GemeenteDatabases', () => {
     expect(() => databases.voor(parseGemeente('elders', ['elders']))).toThrow(/Geen database voor gemeente elders/);
   });
 
+  it('gemeenten: alleen de namen, op volgorde van de configuratie', () => {
+    expect(nepDatabases().databases.gemeenten).toEqual(['vlietdorp', 'heuvelstad']);
+  });
+
   it('sluit alle verbindingen bij afsluiten', async () => {
     const { databases, gesloten } = nepDatabases();
 
@@ -93,6 +104,35 @@ describe('maakPool (LES-0012)', () => {
     // De gemeente vooraan (ADR-0003); van de fout alleen de naam en de code, niet de melding.
     expect(regels).toEqual(['vlietdorp: verbinding met gemeente_vlietdorp in de pool verbroken: Error (ECONNRESET)']);
     expect(regels.join()).not.toContain('geheim-v');
+    await pool.end();
+  });
+});
+
+describe('maakPool: een verbinding die in gebruik is (LES-0012)', () => {
+  it('valt een verbinding weg terwijl ze in gebruik is, dan stopt het proces niet: elke verbinding heeft een luisteraar', async () => {
+    const regels: string[] = [];
+    const logboek = new Log({ info: () => undefined, waarschuwing: () => undefined, fout: (r) => regels.push(r) });
+    const pool = maakPool(
+      {
+        host: 'db.lokaal',
+        poort: 6543,
+        database: 'gemeente_vlietdorp',
+        gebruiker: 'app_vlietdorp',
+        wachtwoord: 'geheim-v',
+      },
+      parseGemeente('vlietdorp', ['vlietdorp']),
+      logboek,
+    );
+    // Een uitgeleende verbinding: de pool heeft zijn eigen luisteraar er dan af gehaald (pg-pool).
+    const client = new pg.Client();
+    pool.emit('connect', client);
+
+    expect(() =>
+      client.emit('error', Object.assign(new Error('Connection terminated unexpectedly'), { code: 'ECONNRESET' })),
+    ).not.toThrow();
+    expect(regels).toEqual([
+      'vlietdorp: verbinding met gemeente_vlietdorp verbroken terwijl ze in gebruik was: Error (ECONNRESET)',
+    ]);
     await pool.end();
   });
 });
@@ -143,5 +183,33 @@ describe('maakPool: lock_timeout (ADR-0033, aanvulling 2026-11-14)', () => {
 
   it.each([0, -5, 1.5, Number.NaN])('maakPool weigert een lock_timeout van %s', (waarde) => {
     expect(() => maakPool(verbinding, vlietdorp, undefined, waarde)).toThrow(/lock_timeout/);
+  });
+});
+
+describe('een database die geen verbinding geeft (AUD-007)', () => {
+  // Poort 1 op deze machine: daar luistert niets.
+  const verbinding: Verbinding = {
+    host: '127.0.0.1',
+    poort: 1,
+    database: 'gemeente_vlietdorp',
+    gebruiker: 'app_vlietdorp',
+    wachtwoord: 'geheim-v',
+  };
+  const vlietdorp = parseGemeente('vlietdorp', ['vlietdorp']);
+
+  it('geeft DatabaseOnbereikbaar, met de oorzaak en zonder adres of wachtwoord in de melding', async () => {
+    const database = maakPostgresDatabase(verbinding, vlietdorp);
+    const fout = await sql`select 1`.execute(database).catch((f: unknown) => f);
+    await database.destroy();
+
+    expect(fout).toBeInstanceOf(DatabaseOnbereikbaar);
+    expect((fout as Error).message).toBe('Geen verbinding met de database van de gemeente');
+    expect((fout as Error).cause).toMatchObject({ code: 'ECONNREFUSED' });
+  });
+
+  it('een verzoek wacht hoogstens 7 seconden op een verbinding: korter dan de BFF op de API wacht', async () => {
+    const pool = maakPool(verbinding, vlietdorp);
+    expect(pool.options.connectionTimeoutMillis).toBe(7000);
+    await pool.end();
   });
 });

@@ -1,0 +1,65 @@
+---
+paths:
+  - "apps/api/src/kennisgever/**"
+  - "apps/api/src/ketenverzender/**"
+  - "apps/api/src/vernietiger/**"
+  - "apps/api/src/objectopslag/**"
+  - "apps/api/src/database/**"
+  - "apps/api/**/*.integratie.test.ts"
+  - "apps/api/package.json"
+---
+
+# Processen en commando's van de API
+
+De API zelf en al haar routes: `docs/api/routes.md`. Voeg een nieuwe of gewijzigde route daar toe.
+
+- `pnpm --filter @uitvoeringsplatform/api migreer`: migraties per gemeente als beheerrol
+  (ADR-0012); leest `.env` (`DB_HOST`, `DB_PORT`, `GEMEENTEN`, `APP_<NAAM>_PASSWORD`,
+  `POSTGRES_ADMIN_USER`, `POSTGRES_ADMIN_PASSWORD`); richt daarna per gemeente een bucket in met
+  versiebeheer en Object Lock, met de sleutel beheer (`OBJECTOPSLAG_URL`, `OBJECTOPSLAG_BEHEER_PASSWORD`,
+  ADR-0030)
+- `pnpm --filter @uitvoeringsplatform/api test:integratie`: integratietests tegen een
+  draaiende database en Keycloak, met dezelfde variabelen plus `KEYCLOAK_URL`,
+  `API_AUDIENCE`, `KEYCLOAK_ADMIN_USER`, `KEYCLOAK_ADMIN_PASSWORD` en `OBJECTOPSLAG_APP_<NAAM>_PASSWORD`
+  in de omgeving, en voor de kennisgever `KENNISGEVER_<NAAM>_PASSWORD`, `SMTP_HOST`, `SMTP_PORT` en
+  `MAILPIT_URL` (de HTTP-API van Mailpit); vereist de testclient
+- `pnpm --filter @uitvoeringsplatform/api kennisgever`: de kennisgever na `pnpm build` (ADR-0031): elke
+  `KENNISGEVER_INTERVAL_SECONDEN` (standaard 60) per gemeente de berichten die aan de beurt zijn, als de rol
+  `kennisgever_<gemeente>` (`KENNISGEVER_<NAAM>_PASSWORD`); mail via `SMTP_HOST` en `SMTP_PORT`, met TLS tenzij
+  `SMTP_TLS=nee`; de link naar het bericht zelf uit `PORTAAL_URL`, en vanaf 2027-01-01 per soort bericht wat het is, wat het betekent en de termijn (Awb 2:10 lid 2; migratie 0024, en 0025 voor het bericht bij het verslag); optioneel `MAIL_AFZENDER`. Stopt netjes bij SIGTERM. In het
+  cluster een eigen Deployment met het image van de API, met `KENNISGEVER_HARTSLAG` en een exec-probe
+  (`dist/kennisgever/probe.js`) op die hartslag (ADR-0031, aanvulling 2026-12-05). Ook de berichten van Jeugd: vlak voor elke poging toetst ze
+  het gezag opnieuw, dus ze start niet zonder `GEZAGSBRON=nagebootst`; de mail noemt het kind, het nummer en Jeugd niet (ADR-0031, aanvulling
+  2026-12-22)
+- `pnpm --filter @uitvoeringsplatform/api ketenverzender`: de ketenverzender na `pnpm build` (ADR-0038, optie 4A): elke
+  `KETENVERZENDER_INTERVAL_SECONDEN` (standaard 60) per gemeente de berichten uit de uitgaande wachtrij aanbieden en de
+  retourberichten verwerken, als de rol `ketenverzender_<gemeente>` (`KETENVERZENDER_<NAAM>_PASSWORD`). De keten is
+  nagebootst in het proces zelf (optie 5A): er gaat niets naar buiten. Zonder aanwijzing neemt ze elk geldig bericht aan
+  en keurt ze het goed; een rij in `nagebootste_keten_aanwijzing` (alleen de beheerrol schrijft; migratie 0033) laat ze
+  de berichten van één aanvraag `afkeuren`, `geen antwoord` geven of een `transportfout` geven. Na een transportfout
+  opnieuw na `KETENVERZENDER_OPNIEUW_NA_SECONDEN` (standaard 300). Elke poging en elk retourbericht een rij en een
+  auditregel met de actor `ketenverzender` en het doel `levering door aanbieder`. Keurt de aanbieder af, of blijft het
+  retourbericht uit tot na de retourtermijn (drie werkdagen na de dag van verzenden, R-032), dan maakt de verzender een
+  taak `retourbericht` bij de melding, hoogstens één per bericht (migratie 0034). Is een bericht na die termijn, gerekend
+  vanaf zijn dagtekening, nog door geen keten aangenomen (alleen transportfouten), dan een taak met de aanleiding
+  `niet verzonden` (migratie 0042); opnieuw versturen kan vanuit die taak niet (409), afhandelen met een reden wel. Leest de XSD's bij de start (eerst
+  `bash scripts/ci/iwmo-xsd.sh` en `bash scripts/ci/ijw-xsd.sh`). Verzendt ook de toewijzingen van Jeugd (JW301, R-044 en R-045 van
+  jeugd, ADR-0044; eigen wachtrij, migratie 0052, doel `jeugdhulp laten leveren`): vlak voor elke poging toetst ze het gezag opnieuw,
+  dus ze start niet zonder `GEZAGSBRON=nagebootst`; mag het niet, dan blijft het bericht liggen met een taak die de reden noemt. Stopt netjes bij SIGTERM; optioneel `KETENVERZENDER_HARTSLAG` met de probe
+  `dist/ketenverzender/probe.js`. In het cluster een eigen Deployment met het image van de API, alleen naar postgres
+  (ADR-0038, aanvulling C7)
+- `pnpm --filter @uitvoeringsplatform/api vernietig <gemeente> [--voer-uit] [--zaak=<nummer> ...]`: het beheercommando
+  dat vernietigt, na `pnpm build` (R-036, ADR-0041; geen route, geen Deployment): voor één gemeente, als de rol
+  `vernietiger_<gemeente>` (alleen `VERNIETIGER_<NAAM>_PASSWORD` van die gemeente; migratie 0039 geeft de rol het recht
+  om de rijen van een zaak te verwijderen en alleen de kolommen te lezen die ze nodig heeft). Zonder `--voer-uit` een
+  proef: ze verandert niets en schrijft per bekeken zaak een auditregel `raadplegen`. Per zaak een transactie: eerst
+  de lock, dan opnieuw toetsen op de echte klok (op de lijst, akkoord, akkoord niet vervallen), dan de verklaring, de
+  auditregel `vernietigen` (actortype `beheer`, doel `bewaartermijn bewaken`), de sleutels van de objecten in
+  `te_vernietigen_object` en het verwijderen; de persoon gaat mee als niets meer naar hem wijst. Anders een auditregel
+  `vernietigen geweigerd` (de reden in de uitvoer) of `vernietigen bezet`. Hoogstens 500 zaken per run; de uitvoer telt
+  en noemt nummers van zaken, geen namen. Een fout in de opdracht of een onbekende gemeente: exit 2, niets gedaan.
+  Daarna de objectopslag (optie 4A): van elke verklaring zonder het tijdstip "objecten verwijderd" elke versie en elke
+  delete-marker van elk object, met de sleutel beheer (`OBJECTOPSLAG_URL`, `OBJECTOPSLAG_BEHEER_PASSWORD`; met
+  `--voer-uit` zonder die sleutel exit 2 en niets gedaan), dan het tijdstip en een auditregel `objecten vernietigen`;
+  blijft er een object staan, dan exit 1 en maakt een volgende run het af (ADR-0030, aanvulling 2026-12-21). Nooit
+  tegen iets buiten de lokale omgeving

@@ -27,17 +27,31 @@ relevant() { # pad
     # Adapter van de objectopslag; alleen het cluster spreekt https met de objectopslag.
     apps/api/src/objectopslag/*) return 0 ;;
     # Adapter van SMTP; alleen het cluster spreekt SMTP met TLS met Mailpit.
-    apps/api/src/wmo-melding/adapters/smtp/*) return 0 ;;
+    apps/api/src/kennisgeving/adapters/smtp/*) return 0 ;;
     # De kennisgever draait in het cluster als eigen Deployment.
     apps/api/src/kennisgever/*) return 0 ;;
+    # De ketenverzender ook (ADR-0038).
+    apps/api/src/ketenverzender/*) return 0 ;;
     # Het startpunt van de API: luisteradres, poort en wat er bij de start gebeurt.
     apps/api/src/main.ts) return 0 ;;
     # Een npm-bump verandert wat BFF en API draaien (express, openid-client, nodemailer).
     pnpm-lock.yaml) return 0 ;;
     # De workflow zelf: ook wanneer en hoe de job cluster draait.
     .github/workflows/*) return 0 ;;
-    # De browserdriver die pnpm cluster:specificaties gebruikt.
-    tests/drivers/browser/*) return 0 ;;
+    # De drivers, stappen en de DSL van pnpm cluster:specificaties: dezelfde specificaties via de browser
+    # achter het echte nginx (spoor 2, stap 4 van plan-vervolg-in-sporen.md). Ook de databasedriver: in het
+    # cluster via kubectl port-forward, met TLS en verify-full, en idleTimeoutMillis 0 om de port-forward niet
+    # te laten vallen (#297).
+    tests/drivers/*) return 0 ;;
+    tests/stappen/*) return 0 ;;
+    tests/dsl/*) return 0 ;;
+    # Welke scenario's het cluster draait: de lijsten, waaronder de selectie IN_HET_CLUSTER, en de keuze in Cucumber
+    # (ADR-0021, aanvulling 2026-12-12).
+    tests/scenarios.ts | tests/cucumber.mjs) return 0 ;;
+    # axe tegen werkplek en portaal, en Terug na uitloggen: pnpm cluster:specificaties draait ze achter het
+    # echte nginx (#259, VS8).
+    tests/toegankelijkheid/*) return 0 ;;
+    tests/veiligheid/*) return 0 ;;
   esac
   return 1
 }

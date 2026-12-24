@@ -4,6 +4,7 @@ import { CsrfGuard, csrfInOrde } from './auth/csrf.guard.js';
 import { SESSIES } from './auth/poorten.js';
 import type { Configuratie } from './configuratie.js';
 import { GROTE_JSON_LIMIET, groteJsonOp, type ToegangVoorDeBody, VERSLAG_JSON_LIMIET } from './grote-json.js';
+import { OnverwachteFoutFilter } from './log/onverwachte-fout.filter.js';
 import type { SessieService } from './sessie/sessie.service.js';
 
 interface GroteRoute {
@@ -13,14 +14,14 @@ interface GroteRoute {
 }
 
 /**
- * De routes met een grotere body per app. De ene route met een grote body (7 MB; ADR-0030, DOC4): een document
- * toevoegen in de werkplek, een persoonlijk plan indienen in het portaal (R-020). En in de werkplek het concept
+ * De routes met een grotere body per app. De ene handeling met een grote body (7 MB; ADR-0030, DOC4): een document
+ * toevoegen in de werkplek (bij een melding of een aanvraag jeugdhulp), een persoonlijk plan indienen in het portaal (R-020). En in de werkplek het concept
  * van het verslag bijwerken en een correctie verwerken, tot 1 MB (dreigingsmodel verslag D2, VS4). Elders,
  * ook op de routes van de andere app, 100 kB.
  */
 const GROTE_ROUTES: Readonly<Record<App, readonly GroteRoute[]>> = {
   werkplek: [
-    { pad: /^\/api\/meldingen\/[^/]+\/documenten\/?$/, methode: 'POST', limiet: GROTE_JSON_LIMIET },
+    { pad: /^\/api\/(meldingen|jeugd\/aanvragen)\/[^/]+\/documenten\/?$/, methode: 'POST', limiet: GROTE_JSON_LIMIET },
     { pad: /^\/api\/meldingen\/[^/]+\/verslag\/?$/, methode: 'PUT', limiet: VERSLAG_JSON_LIMIET },
     {
       pad: /^\/api\/meldingen\/[^/]+\/verslag\/correcties\/[^/]+\/verwerken\/?$/,
@@ -65,4 +66,10 @@ export function pasInstellingenToe(
   for (const { pad, methode, limiet } of GROTE_ROUTES[soort]) app.use(groteJsonOp(pad, toegang, limiet, methode));
   // Op elke route, ook toekomstige: een wijzigend verzoek zonder de eigen header is geweigerd.
   app.useGlobalGuards(new CsrfGuard());
+  // Een onverwachte fout in de log met de gemeente uit de sessie en de soort van de fout, zonder melding of stack,
+  // zoals in de API (besluit B9; ADR-0003; dreigingsmodel I7). Het antwoord aan de browser blijft dat van NestJS.
+  // De sessieopslag pas bij een fout ophalen: niet elke testopstelling heeft hem, en dan is de gemeente "-".
+  app.useGlobalFilters(
+    new OnverwachteFoutFilter(app.getHttpAdapter(), (verzoek) => app.get<SessieService>(SESSIES).gemeenteVan(verzoek)),
+  );
 }

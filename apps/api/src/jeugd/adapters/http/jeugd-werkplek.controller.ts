@@ -1,0 +1,191 @@
+import { Body, Controller, Get, HttpCode, Inject, Param, Post, Put } from '@nestjs/common';
+import { z } from 'zod';
+import { HuidigeGebruiker, Rollen, ToegangInUseCase } from '../../../authenticatie/decorators.js';
+import type { Gebruiker } from '../../../authenticatie/token-controle.js';
+import {
+  type JeugdaanvraagToegewezen,
+  type JeugdteamMetWerk,
+  JeugdwerkVerdelen,
+} from '../../application/jeugdwerk-verdelen.js';
+import {
+  type JeugdwerkRegel,
+  type JeugdzaakVoorDeConsulent,
+  JeugdzakenBehandelen,
+} from '../../application/jeugdzaken-behandelen.js';
+import { Beoordelen, type BeoordelingVoorDeConsulent } from '../../application/beoordelen.js';
+import { DossierSluiten } from '../../application/dossier-sluiten.js';
+import { GezagBehandelen } from '../../application/gezag-behandelen.js';
+import { WoonplaatsVastleggen } from '../../application/woonplaats-vastleggen.js';
+import type { Jeugdstand } from '../../domain/toewijzen.js';
+import { lees, leesId, metHttpFout } from './werkplek-verzoek.js';
+
+const toewijsSchema = z.strictObject({
+  van: z.string().min(1).max(64).nullable(),
+  // De inhoud toetst de use case (422 met de reden), ook of er iemand is gekozen; hier alleen een grens aan de grootte.
+  naar: z.string().trim().max(64).default(''),
+  reden: z.string().max(100).optional(),
+  toelichting: z.string().max(2000).optional(),
+});
+
+const keuze = z.string().trim().max(100).default('');
+const andereOuderSchema = z.strictObject({ uitkomst: keuze, dag: keuze, manier: keuze });
+// Ruimer dan de grenzen van het domein: te lang geeft daar 422 met de reden.
+const onderdeel = z.string().max(8000).default('');
+const beoordelingSchema = z.strictObject({
+  versie: z.number().int().min(0),
+  hulpvraag: onderdeel,
+  problemen: onderdeel,
+  nodigeHulp: onderdeel,
+  eigenMogelijkheden: onderdeel,
+  andereWet: onderdeel,
+  betrokkenheidKind: onderdeel,
+  verantwoordelijke: onderdeel,
+});
+const woonplaatsSchema = z.strictObject({ uitkomst: keuze, grond: keuze });
+const blokkadeSchema = z.strictObject({ reden: keuze });
+
+/**
+ * Jeugd in de werkplek (R-041 in docs/context/jeugd/regels.md; ADR-0042). De lijsten eisen de rol (403). Op één aanvraag
+ * beslist de use case, zodat elke weigering een 404 met een auditregel is, ook voor wie alleen een rol van de Wmo heeft.
+ */
+@Controller('jeugd')
+export class JeugdWerkplekController {
+  constructor(
+    @Inject(JeugdzakenBehandelen) private readonly zaken: JeugdzakenBehandelen,
+    @Inject(JeugdwerkVerdelen) private readonly werk: JeugdwerkVerdelen,
+    @Inject(GezagBehandelen) private readonly gezag: GezagBehandelen,
+    @Inject(Beoordelen) private readonly beoordelen: Beoordelen,
+    @Inject(WoonplaatsVastleggen) private readonly woonplaats: WoonplaatsVastleggen,
+    @Inject(DossierSluiten) private readonly dossier: DossierSluiten,
+  ) {}
+
+  @Get('werkvoorraad')
+  @Rollen('jeugdconsulent')
+  werkvoorraad(@HuidigeGebruiker() gebruiker: Gebruiker): Promise<JeugdwerkRegel[]> {
+    return metHttpFout(() => this.zaken.werkvoorraad(gebruiker));
+  }
+
+  @Get('teams')
+  @Rollen('jeugdteamleider')
+  teams(@HuidigeGebruiker() gebruiker: Gebruiker): Promise<JeugdteamMetWerk[]> {
+    return metHttpFout(() => this.werk.teams(gebruiker));
+  }
+
+  @Get('aanvragen/:id')
+  @ToegangInUseCase()
+  aanvraag(@HuidigeGebruiker() gebruiker: Gebruiker, @Param('id') id: unknown): Promise<JeugdzaakVoorDeConsulent> {
+    const aanvraag = leesId(id);
+    return metHttpFout(() => this.zaken.inzien(gebruiker, aanvraag));
+  }
+
+  /** De laatste versie van de beoordeling (R-042); versie 0 als er nog geen is. */
+  @Get('aanvragen/:id/beoordeling')
+  @ToegangInUseCase()
+  beoordeling(@HuidigeGebruiker() gebruiker: Gebruiker, @Param('id') id: unknown): Promise<BeoordelingVoorDeConsulent> {
+    const aanvraag = leesId(id);
+    return metHttpFout(() => this.beoordelen.inzien(gebruiker, aanvraag));
+  }
+
+  /** Een nieuwe versie; 409 als een ander scherm intussen opsloeg. */
+  @Put('aanvragen/:id/beoordeling')
+  @ToegangInUseCase()
+  slaBeoordelingOp(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('id') id: unknown,
+    @Body() body: unknown,
+  ): Promise<BeoordelingVoorDeConsulent> {
+    const aanvraag = leesId(id);
+    const { versie, ...beoordeling } = lees(beoordelingSchema, body);
+    return metHttpFout(() => this.beoordelen.slaOp(gebruiker, aanvraag, versie, beoordeling));
+  }
+
+  @Post('aanvragen/:id/oppakken')
+  @HttpCode(200)
+  @ToegangInUseCase()
+  pakOp(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('id') id: unknown,
+  ): Promise<{ readonly id: string; readonly stand: Jeugdstand }> {
+    const aanvraag = leesId(id);
+    return metHttpFout(() => this.zaken.pakOp(gebruiker, aanvraag));
+  }
+
+  /** Voor het eerst toewijzen, of herverdelen met een reden; 409 als de aanvraag intussen bij een ander ligt. */
+  @Post('aanvragen/:id/toewijzen')
+  @HttpCode(200)
+  @ToegangInUseCase()
+  wijsToe(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('id') id: unknown,
+    @Body() body: unknown,
+  ): Promise<JeugdaanvraagToegewezen> {
+    const aanvraag = leesId(id);
+    const invoer = lees(toewijsSchema, body);
+    return metHttpFout(() => this.werk.wijsToe(gebruiker, aanvraag, invoer));
+  }
+
+  /** Wat er over de andere ouder met gezag bekend is (R-040); de laatste vastlegging telt. */
+  @Post('aanvragen/:id/andere-ouder')
+  @HttpCode(200)
+  @ToegangInUseCase()
+  legAndereOuderVast(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('id') id: unknown,
+    @Body() body: unknown,
+  ): Promise<{ readonly id: string; readonly uitkomst: string }> {
+    const aanvraag = leesId(id);
+    const invoer = lees(andereOuderSchema, body);
+    return metHttpFout(() => this.gezag.legAndereOuderVast(gebruiker, aanvraag, invoer));
+  }
+
+  /** In welke gemeente het kind zijn woonplaats heeft, en op welke grond (R-047); de laatste vastlegging telt. */
+  @Post('aanvragen/:id/woonplaats')
+  @HttpCode(200)
+  @ToegangInUseCase()
+  legWoonplaatsVast(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('id') id: unknown,
+    @Body() body: unknown,
+  ): Promise<{ readonly id: string; readonly uitkomst: string }> {
+    const aanvraag = leesId(id);
+    const invoer = lees(woonplaatsSchema, body);
+    return metHttpFout(() => this.woonplaats.legVast(gebruiker, aanvraag, invoer));
+  }
+
+  /** De aanvrager mag vanaf het volgende verzoek niets meer voor dit kind (R-039). */
+  @Post('aanvragen/:id/blokkade')
+  @HttpCode(200)
+  @ToegangInUseCase()
+  blokkeer(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('id') id: unknown,
+    @Body() body: unknown,
+  ): Promise<{ readonly id: string; readonly geblokkeerd: boolean }> {
+    const aanvraag = leesId(id);
+    const invoer = lees(blokkadeSchema, body);
+    return metHttpFout(() => this.gezag.blokkeer(gebruiker, aanvraag, invoer));
+  }
+
+  @Post('aanvragen/:id/blokkade/opheffen')
+  @HttpCode(200)
+  @ToegangInUseCase()
+  hefBlokkadeOp(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('id') id: unknown,
+  ): Promise<{ readonly id: string; readonly geblokkeerd: boolean }> {
+    const aanvraag = leesId(id);
+    return metHttpFout(() => this.gezag.hefBlokkadeOp(gebruiker, aanvraag));
+  }
+
+  /** R-046: 409 met wat er nog openstaat; daarna verandert er niets meer aan het dossier. */
+  @Post('aanvragen/:id/sluiten')
+  @HttpCode(200)
+  @ToegangInUseCase()
+  sluit(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('id') id: unknown,
+  ): Promise<{ readonly id: string; readonly stand: Jeugdstand }> {
+    const aanvraag = leesId(id);
+    return metHttpFout(() => this.dossier.sluit(gebruiker, aanvraag));
+  }
+}

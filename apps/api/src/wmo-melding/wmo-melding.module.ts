@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { Module } from '@nestjs/common';
+import { ArchiefModule } from '../archief/archief.module.js';
+import { BewaringAfleiden } from '../archief/application/bewaring-afleiden.js';
 import { Audittrail } from '../audit/audittrail.js';
 import { STANDAARDTEAM } from '../database/migraties/0004-team.js';
 import { GemeenteDatabases } from '../gemeente/gemeente-databases.js';
@@ -12,18 +14,23 @@ import { PortaalOpslag } from './adapters/database/portaal-opslag.js';
 import { MijnTeamsOpslag, TeamOpslag } from './adapters/database/team-opslag.js';
 import { VerdeelOpslag } from './adapters/database/verdeel-opslag.js';
 import { VerslagOpslag } from './adapters/database/verslag-opslag.js';
+import { TaakOpslag } from './adapters/database/taak-opslag.js';
 import { ZaakOpslag } from './adapters/database/zaak-opslag.js';
 import { ContactmomentController } from './adapters/http/contactmoment.controller.js';
 import { DocumentenController } from './adapters/http/documenten.controller.js';
 import { MijnTeamsController } from './adapters/http/mijn-teams.controller.js';
+import { TakenController } from './adapters/http/taken.controller.js';
 import { PortaalController } from './adapters/http/portaal.controller.js';
 import { VerslagController } from './adapters/http/verslag.controller.js';
+import { VersieVerschillenController } from './adapters/http/versie-verschillen.controller.js';
 import { WerkvoorraadController } from './adapters/http/werkvoorraad.controller.js';
 import { DocumentenBekijken, DocumentToevoegen, DocumentVrijgeven } from './application/documenten-consulent.js';
 import { DocumentenVoorDeInwoner } from './application/documenten-inwoner.js';
 import { PersoonlijkPlanIndienen } from './application/persoonlijk-plan.js';
 import { Berichten } from './application/berichten.js';
 import { BerichtOpslag } from './adapters/database/bericht-opslag.js';
+import { RaadplegingenBekijken } from './application/raadplegingen-bekijken.js';
+import { RaadplegingenOpslag } from './adapters/database/raadplegingen-opslag.js';
 import { EigenGegevensInzien } from './application/eigen-gegevens-inzien.js';
 import { EigenMeldingenBekijken, EigenZaakInzien } from './application/eigen-zaak-inzien.js';
 import { ContactmomentRegistreren, ContactmomentVastleggen } from './application/contactmoment.js';
@@ -40,22 +47,39 @@ import { CorrectieNietOvernemen, CorrectieVerwerken } from './application/correc
 import { CorrectieInzien, CorrectieVragen } from './application/correctie-vragen.js';
 import { EigenVerslagInzien } from './application/eigen-verslag-inzien.js';
 import { ConceptBijwerken, ConceptInzien } from './application/verslag-opstellen.js';
+import { VersieVerschillenInzien } from './application/versie-verschillen.js';
 import { VerslagReageren } from './application/verslag-reageren.js';
 import { VerslagVerstrekken } from './application/verslag-verstrekken.js';
+import { OverdrachtAfhandelen } from './application/overdracht-afhandelen.js';
+import { Bewaringlezer } from './application/bewaring.js';
+import { TakenBekijken } from './application/taken-bekijken.js';
 import { WerkvoorraadBekijken } from './application/werkvoorraad-bekijken.js';
 import { verdeelNaOntvangst } from './verdelen-na-ontvangst.js';
 
 // Koppelt de applicatielaag aan de adapters, met expliciete tokens (geen injectie op type).
+// De bewaring (R-034) komt uit de module archief, via de poort `Bewaringlezer` (ADR-0040, optie 4A): alleen deze
+// samenstelling kent archief; de applicatielaag en de controllers kennen de poort.
 @Module({
+  imports: [ArchiefModule],
   controllers: [
     WerkvoorraadController,
     PortaalController,
     VerslagController,
+    VersieVerschillenController,
     DocumentenController,
     ContactmomentController,
     MijnTeamsController,
+    TakenController,
   ],
   providers: [
+    {
+      provide: Bewaringlezer,
+      useFactory: (afleiden: BewaringAfleiden): Bewaringlezer => ({
+        vanMelding: (gemeente, melding, peildatum) =>
+          afleiden.vanMelding(gemeente, melding, peildatum ?? vandaagInNederland()),
+      }),
+      inject: [BewaringAfleiden],
+    },
     {
       provide: DocumentToevoegen,
       useFactory: (databases: GemeenteDatabases, objectopslag: Objectopslag) =>
@@ -72,6 +96,12 @@ import { verdeelNaOntvangst } from './verdelen-na-ontvangst.js';
       provide: Berichten,
       useFactory: (portaal: PortaalOpslag, databases: GemeenteDatabases) =>
         new Berichten(portaal, new BerichtOpslag(databases), () => nuAlsTijdstip()),
+      inject: [PortaalOpslag, GemeenteDatabases],
+    },
+    {
+      provide: RaadplegingenBekijken,
+      useFactory: (portaal: PortaalOpslag, databases: GemeenteDatabases) =>
+        new RaadplegingenBekijken(portaal, new RaadplegingenOpslag(databases)),
       inject: [PortaalOpslag, GemeenteDatabases],
     },
     {
@@ -117,6 +147,17 @@ import { verdeelNaOntvangst } from './verdelen-na-ontvangst.js';
       provide: WerkvoorraadBekijken,
       useFactory: (opslag: MeldingOpslag, audit: Audittrail) =>
         new WerkvoorraadBekijken(opslag, audit, () => vandaagInNederland()),
+      inject: [MeldingOpslag, Audittrail],
+    },
+    {
+      provide: OverdrachtAfhandelen,
+      useFactory: (databases: GemeenteDatabases) =>
+        new OverdrachtAfhandelen(new TaakOpslag(databases), () => nuAlsTijdstip()),
+      inject: [GemeenteDatabases],
+    },
+    {
+      provide: TakenBekijken,
+      useFactory: (opslag: MeldingOpslag, audit: Audittrail) => new TakenBekijken(opslag, audit),
       inject: [MeldingOpslag, Audittrail],
     },
     {
@@ -170,6 +211,11 @@ import { verdeelNaOntvangst } from './verdelen-na-ontvangst.js';
     {
       provide: ConceptInzien,
       useFactory: (databases: GemeenteDatabases) => new ConceptInzien(new VerslagOpslag(databases)),
+      inject: [GemeenteDatabases],
+    },
+    {
+      provide: VersieVerschillenInzien,
+      useFactory: (databases: GemeenteDatabases) => new VersieVerschillenInzien(new VerslagOpslag(databases)),
       inject: [GemeenteDatabases],
     },
     {
@@ -281,5 +327,7 @@ import { verdeelNaOntvangst } from './verdelen-na-ontvangst.js';
       inject: [GesimuleerdeBrp, PortaalOpslag, Audittrail],
     },
   ],
+  // Voor de lijst met berichten van alle domeinen (ADR-0031, aanvulling 2026-12-22).
+  exports: [Berichten],
 })
 export class WmoMeldingModule {}

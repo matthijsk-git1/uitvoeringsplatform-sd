@@ -1,0 +1,77 @@
+# Dreigingsmodel: jeugd
+
+Stand 2026-12-22, bij ADR-0042, ADR-0043 en ADR-0044 (besloten) en de regels R-037 tot en met R-047
+(`docs/context/jeugd/regels.md`). Een maatregel met
+"gebouwd" bij de stap staat in de code met een test; elke andere is een voorstel [P], met de stap erbij uit
+`docs/ontwerp/plan-jeugd-als-tweede-domein.md`.
+
+Methode: STRIDE per vertrouwensgrens. Wat al in `portaal.md`, `documenten.md`, `kennisgeving.md`, `besluit.md`, `ketenbericht.md`,
+`beheer.md` en `vernietigen.md` staat, geldt hier ook en wordt niet herhaald. Alleen synthetische data. Labels: [F] feit, [P]
+voorstel, [A] aanname, [Q] open vraag.
+
+## Wat er beschermd wordt
+
+- Het kind: gegevens over gezondheid, gedrag en het gezin, en waar het woont.
+- Elke ouder tegen de andere: wat iemand zei, waar iemand woont, en dat er een aanvraag is.
+- Het bestaan van een Jeugdzaak, ook tegenover collega's van de Wmo.
+- De juistheid van het besluit: geen toekenning op naam van wie niet mocht vragen.
+- Het bewijs van wie namens wie handelde.
+
+## Route en vertrouwensgrenzen
+
+| Grens | Wat erover gaat | Wie aan de andere kant staat |
+| --- | --- | --- |
+| G1 ouder → portaal | Kinderen, aanvraag, berichten, documenten | Elke inwoner die kan inloggen, ook een ex-partner |
+| G2 API → gezagsbron | BSN van ouder of kind; het antwoord over gezag | In de PoC een nagebootste bron in het proces zelf |
+| G3 medewerker → API | Werkvoorraad, beoordeling, blokkade, besluit | Elke medewerker van de gemeente, ook van de Wmo |
+| G4 kennisgever → mailbox | Dat er een bericht klaarstaat | Wie de mailbox kan lezen |
+| G5 verzender → aanbieder | Kind, gezagsdrager, product | Nagebootst; in het echt VECOZO en de aanbieder |
+| G6 gedeelde modules → Jeugd | "Is er nog werk?", "wijst er nog iets naar deze persoon?" | Beheer en vernietigen, die ook voor de Wmo werken |
+
+## Dreigingen en maatregelen
+
+| # | Grens | Dreiging | Maatregel [P] | Stap | Test |
+| --- | --- | --- | --- | --- | --- |
+| JG-S1 | G1 | Iemand doet zich voor als vertegenwoordiger | De gezagsbron beslist, niet wat de ouder invult; geen veld voor een BSN | J3, gebouwd | V-J3, V-J5; een extra veld geeft 400 |
+| JG-S2 | G1 | Een sleutel van een kind wordt door een ander gebruikt of nagerekend | HMAC met een geheim, gebonden aan ouder en gemeente; altijd een verse toets | J3, gebouwd | sleutel van O bij Z; zelfde kind in een andere gemeente |
+| JG-S3 | G5 | Een vals of verwisseld retourbericht | Alleen verwerken als het de identificatie en de dagtekening van een eigen bericht noemt dat op antwoord wacht, en hoogstens één keer; anders niets doen en melden in de log. In de PoC komt het antwoord uit het eigen proces; wie het echt stuurde, is een vraag bij een echte aansluiting (KB-S2) | J7, J8, gebouwd | V-J19; `verzendproces.test.ts` |
+| JG-T1 | G3 | Een medewerker blokkeert een ouder of legt "geen bezwaar" vast zonder contact | Reden, dag en manier verplicht; rij blijft; besluitvormer ziet ze | J5, J6, gebouwd | V-J6, V-J10 |
+| JG-T2 | G3 | Voorbereider stelt zelf vast | Weigeren op de versies van het concept, niet op de rol | J6, gebouwd | V-J13; `besluitroute.test.ts` |
+| JG-T3 | G3 | Een besluit op naam van een gemeente die niet verantwoordelijk is | De woonplaats met de grond vastleggen; zonder, of met een andere gemeente, geen aanbieding en geen besluit | J6, gebouwd | R-047; `woonplaats.test.ts` |
+| JG-T4 | G2 | Gezag dat ter discussie staat, telt als gewoon gezag | In onderzoek is dicht, ook in de database (een check); de consulent ziet waarom | J6, gebouwd | V-J25; `migratie-0051.integratie.test.ts` |
+| JG-T5 | G5 | De aanbieder krijgt twee toewijzingen voor één besluit | Eén toewijzing per aanvraag (uniek), een slot per bericht, en opnieuw versturen alleen vanuit een open taak | J8, gebouwd | V-J18, met twee verzoeken tegelijk |
+| JG-R1 | G1, G3 | Achteraf is niet te zien wie namens wie handelde | `namens` in de audit; vaststelling met bron en antwoord | J2, J3, gebouwd | V-J1, V-J5 |
+| JG-R2 | G2 | De audit zegt dat iemand bevoegd was, maar de bron had het mis | Het antwoord en het tijdstip van de bron bewaren, en zo noemen | J3, gebouwd | V-J3 |
+| JG-R3 | G2 | De gezagsbron is over een gezin bevraagd zonder dat de audit het zegt | Elke toets een auditregel, ook als de verzender een bericht opnieuw tegenhoudt | issue 545, gebouwd | V-J17; `toewijzingroute.test.ts` telt de bevragingen |
+| JG-I1 | G1 | Een ouder zonder gezag ziet dat er een zaak is | Eén antwoord voor "bestaat niet" en "mag niet"; reden alleen in de audit | J3, gebouwd | V-J5 op elke route |
+| JG-I2 | G1 | Toegang blijft na het einde van het gezag: sessie, link, terugknop, download | Bij elke handeling opnieuw; `no-store`; geen downloadadres dat los werkt | J3, J5, gebouwd | V-J7, V-J24; Terug na uitloggen |
+| JG-I13 | G2 | Een herstel uit een oudere back-up heft de blokkade van een ouder op, terwijl de bron nog achterloopt | Elke blokkade en opheffing van na de back-up komt terug; kan dat niet, dan weigert het herstel tot de beheerder per aanvraag bevestigt | AUD-005, gebouwd | GC-196; `scripts/ci/test-herstel-toegang.sh` |
+| JG-I3 | G1 | De aanvrager ziet iets van de andere ouder | Portaal kent alleen "in behandeling"; geen naam, adres of uitkomst in een antwoord | J5, gebouwd | V-J9, V-J10; lijst van velden per antwoord |
+| JG-I4 | G4 | Een huisgenoot of ex leest de mail | Geen kind, zaak of "Jeugd" in onderwerp of tekst; toets vóór elke poging. De kennisgever leest de BSN's alleen van berichten die nog open staan, via een view | J6, gebouwd | V-J14, V-J15; lijst van woorden die niet mogen; `jeugdkennisgeving.test.ts` |
+| JG-I5 | G5 | Een geheim adres gaat naar de aanbieder en via die naar de andere ouder | Adres van de gezagsdrager alleen als het gelijk is aan dat van het kind; anders vult een mens een telefoonnummer in; bij gevaar geen bericht (OP003). De consulent leest alleen dat de adressen verschillen, niet welke | J8, gebouwd | V-J16; `aanbiedertoewijzing.test.ts` |
+| JG-I10 | G5 | Het bericht zegt meer dan de aanbieder nodig heeft | Alleen kind, product en één ouder; geen BSN van de ouder, geen hulpvraag, beoordeling of motivering, niets over de andere ouder | J8, gebouwd | V-J16; `ijw-berichten.test.ts`, `jeugdverzending.integratie.test.ts` |
+| JG-I11 | G5 | Via de verzender lekt het gezin uit de database | De rol leest over het gezin alleen twee views, een voor de toets van het gezag en een voor de JW301; allebei leeg zodra het bericht is aangenomen; geen BSN in log, taak of audit | J8, gebouwd; de JW301 sinds issue 545 | `migratie-0052.integratie.test.ts`, `migratie-0055.integratie.test.ts`, `jeugdverzending.integratie.test.ts` |
+| JG-I12 | G5 | Het bericht noemt een ouder die geen gezag meer heeft | Vlak voor elke poging een verse toets; anders blijft het liggen, met een taak | J8, gebouwd | V-J17 |
+| JG-T6 | G3 | Een dossier gaat dicht terwijl er nog iets moet gebeuren, of verandert daarna nog | Sluiten alleen zonder open punten, onder een slot op de aanvraag; daarna weigert elke handeling behalve blokkeren en een laat antwoord lezen | J9, gebouwd | V-J20; `toewijzingroute.test.ts`, `jeugdverzending.integratie.test.ts` |
+| JG-T7 | G6 | Een dossier van Jeugd krijgt de kortere termijn van de Wmo | Elke bewaarcategorie hoort bij één domein; zonder rij voor Jeugd is er geen termijn | J9, gebouwd | V-J20; `migratie-0053.integratie.test.ts` |
+| JG-I6 | G3 | Een Wmo-collega ziet een Jeugdzaak via zoeken, teller, taak of `/besluiten` | Eigen rollen, tabellen en routes; geen telling over domeinen heen | J4, gebouwd | V-J21, elke route met elke rol; `jeugd-werkplek.integratie.test.ts` |
+| JG-I7 | G6 | Beheer of vernietigen verraadt een Jeugdzaak | Antwoord alleen ja of nee, zonder domein; geen reden in de uitvoer | J2, gebouwd | V-J22; tekst van de weigering bij beheer |
+| JG-I8 | G1, G3 | Een aanvraag voor een al bekende persoon gaat merkbaar anders | Zelfde antwoord en zelfde stappen | J3, gebouwd | met en zonder bestaande Wmo-persoon |
+| JG-I9 | alle | De hulpvraag of het antwoord over gezag staat in een log of foutmelding | Vaste foutteksten; geen invoer in excepties | J3, gebouwd | een merkwoord in elk vrij veld, daarna zoeken in log, audit, mail en XML |
+| JG-D1 | G2 | De bron ligt stil en niemand kan meer iets | Portaal dicht, werkplek open; mail en verzending blijven klaarstaan | J3, gebouwd | V-J4 |
+| JG-D2 | G1 | Veel verzoeken om kinderen of nummers te raden | De bestaande inloglimiet; geen verschil tussen antwoorden | J3, gebouwd | V-J5 |
+| JG-D3 | G5 | Een fout in de verzending van Jeugd houdt de Wmo tegen, of andersom | Elk domein een eigen ronde; een fout stopt alleen die | J7, gebouwd | `verzendproces.test.ts`: een domein dat faalt |
+| JG-E1 | G3 | Een dubbelrol geeft samen meer dan elk apart | Het doel bepaalt het domein; elke query blijft binnen één domein | J4, gebouwd | V-J21; wie in beide werkt, ziet per lijst één domein |
+| JG-E2 | G2 | Iemand zet de toets uit bij een storing of voor een demo | Geen instelling om hem uit te zetten; de nagebootste bron start niet zonder expliciete keuze | J3, gebouwd | configuratie zonder bron: API start niet |
+
+## Wat blijft over
+
+- [A] Timing: een geweigerd verzoek kan iets sneller of langzamer zijn dan een onbekend nummer. Gemeten in
+  J3 op een lokale database: 2,3 ms tegen 1,4 ms (mediaan). Met een echte gezagsbron wordt het verschil groter, want een onbekend
+  nummer vraagt de bron niets. We beloven geen gelijke tijd. Raden helpt weinig: het nummer is een willekeurige UUID, en het
+  antwoord zelf is gelijk.
+- [A] Wie met een ouder meekijkt op diens scherm, ziet wat die ouder ziet.
+- [A] Verandert het gezag, dan merkt het systeem dat pas bij de volgende handeling. Het krijgt geen bericht uit de BRP.
+- [Q] Een gezagsbron die achterloopt op een uitspraak van de rechter. De blokkade helpt alleen als de gemeente het hoort.
+- [Q] Is een bericht eenmaal weg, dan haalt het systeem het niet terug, ook niet als het gezag daarna verandert.
+- [Q] Een DPIA is nodig voor echt gebruik (B-020 art. 35 lid 3). Voor de PoC met verzonnen gegevens niet.

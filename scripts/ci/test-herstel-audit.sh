@@ -95,6 +95,7 @@ geval "de auditregel van tijdens het herstel staat er" \
   "$(sql_proef "select count(*) from audit where doel = 'tijdens het herstel'")" 1
 geval "de auditregel van na de back-up staat er" "$(sql_proef "select count(*) from audit where doel = 'na de back-up'")" 1
 geval "de auditregel van het herstel staat er" \
-  "$(sql_proef "select count(*) from audit where doel = 'herstel uit back-up.dump, stand $laatste'")" 1
+  "$(sql_proef "select count(*) from audit where handeling = 'herstel uit back-up.dump, stand $laatste'
+    and doel = 'gegevens veiligstellen'")" 1
 [ "$fouten" = 0 ] || exit 1
 echo "Het herstel verliest geen auditregel die de app tijdens het herstel schrijft."

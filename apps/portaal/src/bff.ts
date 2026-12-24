@@ -6,17 +6,19 @@ import { z } from 'zod';
 /** Verplicht bij elk wijzigend verzoek; de BFF weigert anders (CSRF, ADR-0026: dezelfde header). */
 const CSRF = { 'X-Werkplek': '1' };
 
-const ikSchema = z.object({ gemeente: z.string(), rollen: z.array(z.string()) });
-const gemeentenSchema = z.array(z.object({ id: z.string(), naam: z.string() }));
+export const ikSchema = z.object({ gemeente: z.string(), rollen: z.array(z.string()) });
+export const gemeentenSchema = z.array(z.object({ id: z.string(), naam: z.string() }));
 const termijnSchema = z.object({ einddatum: z.string(), uitleg: z.string() });
-const eigenGegevensSchema = z.object({
+// Bij het lezen kan een termijn onbekend zijn (ADR-0015, aanvulling 2026-12-22); een bevestiging noemt altijd een datum.
+const leestermijnSchema = z.object({ einddatum: z.string().nullable(), uitleg: z.string() });
+export const eigenGegevensSchema = z.object({
   voornamen: z.string(),
   achternaam: z.string(),
   geboortedatum: z.string(),
   adres: z.object({ straat: z.string(), huisnummer: z.string(), postcode: z.string(), woonplaats: z.string() }),
   herkomst: z.literal('brp'),
 });
-const ingediendSchema = z.object({
+export const ingediendSchema = z.object({
   id: z.string(),
   meldingsdatum: z.string(),
   bevestiging: z.object({
@@ -29,16 +31,48 @@ const eigenMeldingSchema = z.object({
   id: z.string(),
   meldingsdatum: z.string(),
   status: z.string(),
-  onderzoekstermijn: termijnSchema,
+  onderzoekstermijn: leestermijnSchema,
 });
-const eigenZaakSchema = eigenMeldingSchema.extend({
+export const eigenZaakSchema = eigenMeldingSchema.extend({
   hulpvraag: z.string().nullable(),
   verslagVerstrekt: z.boolean(),
   aanvragenMogelijk: z.object({
     mogelijk: z.boolean(),
     reden: z.enum(['onderzoek uitgevoerd', 'onderzoekstermijn voorbij']).nullable(),
   }),
-  persoonlijkPlan: z.object({ totEnMet: z.string(), ontvangen: z.array(z.string()) }),
+  persoonlijkPlan: z.object({ totEnMet: z.string().nullable(), ontvangen: z.array(z.string()) }),
+  /**
+   * Hoe lang de gemeente de gegevens van deze zaak bewaart en op grond waarvan (R-034 van archief, ST8; AVG art. 15
+   * lid 1 onder d): het criterium, zonder datum. Null zolang de zaak geen categorie heeft.
+   */
+  bewaartermijn: z.object({ jaren: z.number().int().positive(), grondslag: z.string() }).nullable(),
+});
+// De aanvraag bij "mijn zaak" (R-025, R-030): zonder aanvraag de lijst met voorzieningen om uit te kiezen en of de
+// inwoner instemde met berichten via het portaal; met een aanvraag wat is aangevraagd, de uiterste beslisdatum en of
+// het besluit is bekendgemaakt.
+export const eigenAanvraagSchema = z.object({
+  aanvraag: z
+    .object({
+      id: z.string(),
+      aanvraagdatum: z.string(),
+      voorziening: z.object({ naam: z.string() }),
+      beslistermijn: leestermijnSchema,
+      besluitBekendgemaaktOp: z.string().nullable(),
+    })
+    .nullable(),
+  voorzieningen: z.array(z.object({ id: z.string(), naam: z.string() })),
+  instemmingPortaal: z.boolean(),
+});
+/** De ontvangstbevestiging na het aanvragen (R-025; Awb art. 2:17). */
+export const aangevraagdSchema = z.object({
+  id: z.string(),
+  melding: z.string(),
+  bevestiging: z.object({
+    aanvraagdatum: z.string(),
+    ontvangenOp: z.string().nullable(),
+    voorziening: z.object({ naam: z.string() }),
+    beslistermijn: termijnSchema,
+  }),
 });
 const reactieSchema = z.object({
   verslag: z.enum(['klopt', 'klopt niet']),
@@ -54,7 +88,7 @@ const correctieInHetVerslagSchema = z.object({
   status: correctiestatusSchema,
   nieuweVersie: z.number().int().nullable(),
 });
-const correctieSchema = z.object({
+export const correctieSchema = z.object({
   id: z.string(),
   melding: z.string(),
   versie: z.number().int(),
@@ -70,23 +104,64 @@ const bevestigingSchema = z.object({
   persoonlijkPlan: z.object({ totEnMet: z.string(), uitleg: z.string() }),
   cliëntondersteuning: z.object({ uitleg: z.string() }),
 });
-// Een bericht hoort bij een melding, behalve het bericht na een herstel (KG9; ADR-0031, aanvulling 2026-11-14).
-const berichtInDeLijstSchema = z.discriminatedUnion('soort', [
+/** Wat in elk besluit staat, bij de Wmo en bij Jeugd. */
+const besluittekstSchema = z.object({
+  dagtekening: z.string(),
+  aanvraagdatum: z.string(),
+  besluit: z.string(),
+  ingangsdatum: z.string(),
+  einddatum: z.string(),
+  omvang: z.object({ volume: z.number(), eenheid: z.string(), frequentie: z.string() }),
+  motivering: z.string(),
+  wettelijkVoorschrift: z.string(),
+  rechtsmiddelen: z.string(),
+  bezwaarTot: z.string(),
+  namens: z.string(),
+  mandaatbesluit: z.string(),
+});
+// Een bericht hoort bij een melding, behalve het bericht na een herstel (KG9; ADR-0031, aanvulling 2026-11-14). Een
+// bericht `verslag` verwijst naar een verstrekte versie, zonder de inhoud (R-014, R-021; ADR-0031, aanvulling
+// 2026-12-06); bij het openen zegt `nieuwereVersie` of het verslag intussen een latere versie heeft.
+const wmoBerichtInDeLijstSchema = z.discriminatedUnion('soort', [
   z.object({
+    domein: z.literal('wmo'),
     id: z.string(),
     melding: z.string(),
     soort: z.literal('ontvangstbevestiging'),
     toegankelijkOp: z.string(),
   }),
   z.object({
+    domein: z.literal('wmo'),
     id: z.string(),
     melding: z.null(),
     soort: z.literal('voorkeur opnieuw instellen'),
     toegankelijkOp: z.string(),
   }),
-]);
-const berichtSchema = z.discriminatedUnion('soort', [
   z.object({
+    domein: z.literal('wmo'),
+    id: z.string(),
+    melding: z.string(),
+    soort: z.literal('verslag'),
+    toegankelijkOp: z.string(),
+  }),
+  z.object({
+    domein: z.literal('wmo'),
+    id: z.string(),
+    melding: z.string(),
+    soort: z.literal('ontvangstbevestiging aanvraag'),
+    toegankelijkOp: z.string(),
+  }),
+  z.object({
+    domein: z.literal('wmo'),
+    id: z.string(),
+    melding: z.string(),
+    soort: z.literal('beschikking'),
+    toegankelijkOp: z.string(),
+  }),
+]);
+const wmoBerichtSchema = z.discriminatedUnion('soort', [
+  z.object({
+    domein: z.literal('wmo'),
     id: z.string(),
     melding: z.string(),
     soort: z.literal('ontvangstbevestiging'),
@@ -94,25 +169,62 @@ const berichtSchema = z.discriminatedUnion('soort', [
     inhoud: bevestigingSchema,
   }),
   z.object({
+    domein: z.literal('wmo'),
     id: z.string(),
     melding: z.null(),
     soort: z.literal('voorkeur opnieuw instellen'),
     toegankelijkOp: z.string(),
     inhoud: z.object({ tekst: z.string() }),
   }),
+  z.object({
+    domein: z.literal('wmo'),
+    id: z.string(),
+    melding: z.string(),
+    soort: z.literal('verslag'),
+    toegankelijkOp: z.string(),
+    inhoud: z.object({ verslag: z.string(), versie: z.number().int().positive(), verstrektOp: z.string() }),
+    nieuwereVersie: z.boolean(),
+  }),
+  // De ontvangstbevestiging van de aanvraag (R-025; Awb 4:3a): wat is aangevraagd en wanneer de gemeente uiterlijk
+  // beslist, als momentopname uit de API.
+  z.object({
+    domein: z.literal('wmo'),
+    id: z.string(),
+    melding: z.string(),
+    soort: z.literal('ontvangstbevestiging aanvraag'),
+    toegankelijkOp: z.string(),
+    inhoud: z.object({
+      aanvraagdatum: z.string(),
+      voorziening: z.object({ naam: z.string() }),
+      beslistermijn: z.object({ einddatum: z.string(), uitleg: z.string() }),
+    }),
+  }),
+  // De beschikking (R-030; Awb 3:41, 3:45 tot en met 3:47 en 10:10): de volledige tekst zoals ze is bekendgemaakt,
+  // als momentopname uit de API. Zonder naam van een medewerker.
+  z.object({
+    domein: z.literal('wmo'),
+    id: z.string(),
+    melding: z.string(),
+    soort: z.literal('beschikking'),
+    toegankelijkOp: z.string(),
+    inhoud: besluittekstSchema.extend({ voorziening: z.object({ naam: z.string() }) }),
+  }),
 ]);
 const voorkeurSchema = z.object({ adres: z.string().nullable(), wilKennisgeving: z.boolean() });
 /** Zoals de API hem geeft: met `opnieuwInstellen` na een herstel (KG9). */
-const voorkeurVanDeApiSchema = voorkeurSchema.extend({ opnieuwInstellen: z.boolean() });
-const eigenDocumentSchema = z.object({
+export const voorkeurVanDeApiSchema = voorkeurSchema.extend({ opnieuwInstellen: z.boolean() });
+/** Wat elk gedeeld document heeft, bij een melding en bij een aanvraag voor jeugdhulp. */
+const gedeeldDocumentSchema = z.object({
   id: z.string(),
-  soort: z.enum(['medisch advies', 'offerte', 'persoonlijk plan', 'overig']),
-  onderwerp: z.string(),
   mediatype: z.enum(['application/pdf', 'image/jpeg', 'image/png']),
   grootte: z.number().int(),
   gedeeldOp: z.string(),
 });
-const eigenVerslagSchema = z.object({
+const eigenDocumentSchema = gedeeldDocumentSchema.extend({
+  soort: z.enum(['medisch advies', 'offerte', 'persoonlijk plan', 'overig']),
+  onderwerp: z.string(),
+});
+export const eigenVerslagSchema = z.object({
   melding: z.string(),
   verslag: z.string(),
   versie: z.number().int(),
@@ -131,31 +243,170 @@ const eigenVerslagSchema = z.object({
   correctieverzoeken: z.array(correctieInHetVerslagSchema),
 });
 
+// De schema's van de antwoorden van de BFF; de voorbeelden (`./voorbeelden/`) gaan er ook door.
+// Wie zag mijn gegevens (R-024, ADR-0036): per dag samengevat, zonder naam, ID, team of tijdstip. De rol en "wat" zijn
+// gesloten lijsten; een onbekende waarde is een fout, geen lege regel.
+const raadplegingSchema = z.object({
+  datum: z.string(),
+  rol: z.enum([
+    'consulent',
+    'teamleider',
+    'toetser',
+    'besluitvormer',
+    'automatisch',
+    'beheer',
+    'melder namens',
+    'overig',
+  ]),
+  wat: z.enum(['bekeken', 'vastgelegd', 'verstrekt']),
+  /** Alleen bij `verstrekt`: de naam van de aanbieder die de gegevens kreeg (R-031). */
+  aanbieder: z.string().optional(),
+  doel: z.string(),
+  aantal: z.number().int().positive(),
+  meldingsdatum: z.string().nullable(),
+});
+export const raadplegingenSchema = z.array(raadplegingSchema);
+export const eigenMeldingenSchema = z.array(eigenMeldingSchema);
+export const eigenDocumentenSchema = z.array(eigenDocumentSchema);
+export const reactieOpgeslagenSchema = z.object({ reactie: reactieSchema });
+export const correctieGevraagdSchema = z.object({
+  correctieverzoek: z.string(),
+  versie: z.number().int(),
+  ingediendOp: z.string(),
+  status: z.literal('open'),
+});
+// Jeugd (R-037 tot en met R-039; ADR-0042, ADR-0043). Een kind heeft hier alleen een sleutel, een voornaam en een
+// leeftijd: het portaal krijgt nooit een BSN, en geen reden waarom een kind niet in de lijst staat.
+export const kinderenSchema = z.array(
+  z.object({ sleutel: z.string(), voornaam: z.string(), leeftijd: z.number().int() }),
+);
+const uitlegSchema = z.object({ uitleg: z.string() });
+const eigenJeugdaanvraagSchema = z.object({
+  id: z.string(),
+  voornaam: z.string(),
+  voorziening: z.string(),
+  datumVanOntvangst: z.string(),
+  beslissing: leestermijnSchema,
+  /** Het besluit, als het is bekendgemaakt (R-043 van jeugd): de dag, en het bericht waar het in staat. */
+  besluit: z.object({ dagtekening: z.string(), bericht: z.string() }).nullable(),
+});
+export const eigenJeugdaanvragenSchema = z.array(eigenJeugdaanvraagSchema);
+export const jeugdaanvraagSchema = eigenJeugdaanvraagSchema.extend({
+  hulpvraag: z.string(),
+  instemmingPortaal: z.boolean(),
+  vertrouwenspersoon: uitlegSchema,
+  acuteNood: uitlegSchema,
+});
+/** Een document dat de gemeente bij een aanvraag voor jeugdhulp deelde (R-042): alleen een soort, geen omschrijving. */
+const eigenJeugddocumentSchema = gedeeldDocumentSchema.extend({
+  soort: z.enum(['informatie van school', 'verslag van een hulpverlener', 'stuk van de ouder', 'ander stuk']),
+});
+export const eigenJeugddocumentenSchema = z.array(eigenJeugddocumentSchema);
+const jeugdontvangstbevestigingSchema = z.object({
+  datumVanOntvangst: z.string(),
+  beslissing: termijnSchema,
+  vertrouwenspersoon: uitlegSchema,
+  acuteNood: uitlegSchema,
+});
+export const jeugdhulpAangevraagdSchema = z.object({
+  id: z.string(),
+  ontvangstbevestiging: jeugdontvangstbevestigingSchema,
+});
+// De berichten over een aanvraag voor jeugdhulp (R-037 en R-043 van jeugd; ADR-0031, aanvulling 2026-12-22). Ze staan in dezelfde
+// lijst; `domein` zegt welk domein ze stuurde. De API laat een bericht weg zodra deze ouder niet meer voor het kind mag handelen.
+const jeugdberichtBasis = {
+  domein: z.literal('jeugd'),
+  id: z.string(),
+  aanvraag: z.string(),
+  toegankelijkOp: z.string(),
+};
+const jeugdberichtInDeLijstSchema = z.object({
+  ...jeugdberichtBasis,
+  soort: z.enum(['ontvangstbevestiging', 'besluit']),
+});
+const jeugdberichtSchema = z.discriminatedUnion('soort', [
+  z.object({
+    ...jeugdberichtBasis,
+    soort: z.literal('ontvangstbevestiging'),
+    inhoud: jeugdontvangstbevestigingSchema,
+  }),
+  // Het besluit zoals het is bekendgemaakt (R-043; Awb 3:41, 3:45 tot en met 3:47 en 10:10). Zonder naam van een medewerker.
+  z.object({
+    ...jeugdberichtBasis,
+    soort: z.literal('besluit'),
+    inhoud: besluittekstSchema.extend({ voorziening: z.string(), kind: z.string(), aanbieder: z.string() }),
+  }),
+]);
+const berichtInDeLijstSchema = z.union([wmoBerichtInDeLijstSchema, jeugdberichtInDeLijstSchema]);
+export const berichtSchema = z.union([wmoBerichtSchema, jeugdberichtSchema]);
+export const berichtenSchema = z.array(berichtInDeLijstSchema);
+export const planOntvangenSchema = z.object({ ontvangenOp: z.string() });
+
 export type Ik = z.infer<typeof ikSchema>;
 export type Gemeente = z.infer<typeof gemeentenSchema>[number];
 export type EigenGegevens = z.infer<typeof eigenGegevensSchema>;
 export type Ingediend = z.infer<typeof ingediendSchema>;
 export type EigenMelding = z.infer<typeof eigenMeldingSchema>;
 export type EigenZaak = z.infer<typeof eigenZaakSchema>;
+export type EigenAanvraag = z.infer<typeof eigenAanvraagSchema>;
+export type Aangevraagd = z.infer<typeof aangevraagdSchema>;
 export type EigenVerslag = z.infer<typeof eigenVerslagSchema>;
 export type Reactie = z.infer<typeof reactieSchema>;
 export type CorrectieInHetVerslag = z.infer<typeof correctieInHetVerslagSchema>;
 export type Correctie = z.infer<typeof correctieSchema>;
+export type GedeeldDocument = z.infer<typeof gedeeldDocumentSchema>;
+export type EigenJeugddocument = z.infer<typeof eigenJeugddocumentSchema>;
 export type EigenDocument = z.infer<typeof eigenDocumentSchema>;
 export type BerichtInDeLijst = z.infer<typeof berichtInDeLijstSchema>;
 export type Bericht = z.infer<typeof berichtSchema>;
+export type WmoBericht = z.infer<typeof wmoBerichtSchema>;
+export type Jeugdbericht = z.infer<typeof jeugdberichtSchema>;
+export type Besluittekst = z.infer<typeof besluittekstSchema>;
 export type Kennisgevingvoorkeur = z.infer<typeof voorkeurSchema>;
 export type VoorkeurVanDeApi = z.infer<typeof voorkeurVanDeApiSchema>;
+export type Raadpleging = z.infer<typeof raadplegingSchema>;
+
+export type Kind = z.infer<typeof kinderenSchema>[number];
+export type EigenJeugdaanvraag = z.infer<typeof eigenJeugdaanvraagSchema>;
+export type Jeugdaanvraag = z.infer<typeof jeugdaanvraagSchema>;
+export type JeugdhulpAangevraagd = z.infer<typeof jeugdhulpAangevraagdSchema>;
 
 export class BffFout extends Error {
-  constructor(readonly status: number) {
+  /**
+   * Bij een 503 omdat de melding even bezet is (ADR-0033, aanvulling 2026-11-14): na hoeveel seconden het opnieuw kan,
+   * uit `Retry-After`; null als die ontbreekt.
+   */
+  readonly opnieuwNa: number | null;
+
+  constructor(
+    readonly status: number,
+    opnieuwNa: number | null = null,
+  ) {
     super(`BFF antwoordde ${status}`);
     this.name = 'BffFout';
+    this.opnieuwNa = opnieuwNa;
   }
 }
 
+function opnieuwNa(antwoord: Response): number | null {
+  const waarde = Number.parseInt(antwoord.headers.get('retry-after') ?? '', 10);
+  return Number.isFinite(waarde) && waarde >= 0 ? waarde : null;
+}
+
+/**
+ * De tekst bij een 503: even bezet, en er is niets opgeslagen (ADR-0033, aanvulling 2026-11-14; besluit Matthijs
+ * 2026-12-04: zoals de werkplek). `wat` is wat niet gelukt is, bijvoorbeeld "Uw reactie is niet opgeslagen". `wie` is
+ * wat bezet is: de melding, of bij melden, waar er nog geen melding is, het portaal. Geeft null als de fout geen 503 is.
+ */
+export function bezetTekst(fout: unknown, wat: string, wie = 'Uw melding'): string | null {
+  if (!(fout instanceof BffFout) || fout.status !== 503) return null;
+  const over = fout.opnieuwNa;
+  const wanneer = over === null ? 'zo' : `over ${over} ${over === 1 ? 'seconde' : 'seconden'}`;
+  return `${wie} is even bezet. ${wat}; probeer het ${wanneer} opnieuw.`;
+}
+
 async function json<T>(antwoord: Response, schema: z.ZodType<T>): Promise<T> {
-  if (!antwoord.ok) throw new BffFout(antwoord.status);
+  if (!antwoord.ok) throw new BffFout(antwoord.status, antwoord.status === 503 ? opnieuwNa(antwoord) : null);
   return schema.parse(await antwoord.json());
 }
 
@@ -189,7 +440,7 @@ export async function meld(hulpvraag: string, instemmingPortaal = false): Promis
 }
 
 export async function haalEigenMeldingen(): Promise<EigenMelding[]> {
-  return json(await fetch('/api/portaal/meldingen'), z.array(eigenMeldingSchema));
+  return json(await fetch('/api/portaal/meldingen'), eigenMeldingenSchema);
 }
 
 /** Eén eigen melding; undefined als die niet bestaat of niet van jou is (404). */
@@ -197,6 +448,24 @@ export async function haalEigenZaak(id: string): Promise<EigenZaak | undefined> 
   const antwoord = await fetch(`/api/portaal/meldingen/${encodeURIComponent(id)}`);
   if (antwoord.status === 404) return undefined;
   return json(antwoord, eigenZaakSchema);
+}
+
+/** De aanvraag bij een eigen melding (R-025); undefined als de melding niet bestaat of niet van jou is (404). */
+export async function haalEigenAanvraag(id: string): Promise<EigenAanvraag | undefined> {
+  const antwoord = await fetch(`/api/portaal/meldingen/${encodeURIComponent(id)}/aanvraag`);
+  if (antwoord.status === 404) return undefined;
+  return json(antwoord, eigenAanvraagSchema);
+}
+
+/** Een aanvraag doen voor één voorziening uit de lijst van de gemeente (R-025). */
+export async function vraagAan(id: string, voorziening: string, instemmingPortaal = false): Promise<Aangevraagd> {
+  const antwoord = await fetch(`/api/portaal/meldingen/${encodeURIComponent(id)}/aanvraag`, {
+    method: 'POST',
+    headers: { ...CSRF, 'content-type': 'application/json' },
+    // Alleen als de inwoner het vakje aankruiste: alsnog instemmen met berichten via het portaal (Awb art. 2:8).
+    body: JSON.stringify(instemmingPortaal ? { voorziening, instemmingPortaal: true } : { voorziening }),
+  });
+  return json(antwoord, aangevraagdSchema);
 }
 
 /** Het verslag van een eigen melding; undefined als er nog geen verstrekt verslag is of het niet van jou is (404). */
@@ -216,7 +485,7 @@ export async function reageer(
     headers: { ...CSRF, 'content-type': 'application/json' },
     body: JSON.stringify(antwoorden),
   });
-  return (await json(antwoord, z.object({ reactie: reactieSchema }))).reactie;
+  return (await json(antwoord, reactieOpgeslagenSchema)).reactie;
 }
 
 /** Correctie vragen op de laatste versie van het verslag (R-017); de tekst is verplicht. */
@@ -226,15 +495,7 @@ export async function vraagCorrectie(id: string, tekst: string): Promise<Correct
     headers: { ...CSRF, 'content-type': 'application/json' },
     body: JSON.stringify({ tekst }),
   });
-  const gevraagd = await json(
-    antwoord,
-    z.object({
-      correctieverzoek: z.string(),
-      versie: z.number().int(),
-      ingediendOp: z.string(),
-      status: z.literal('open'),
-    }),
-  );
+  const gevraagd = await json(antwoord, correctieGevraagdSchema);
   return {
     id: gevraagd.correctieverzoek,
     versie: gevraagd.versie,
@@ -257,7 +518,7 @@ export async function haalCorrectie(id: string, correctie: string): Promise<Corr
 export async function haalEigenDocumenten(id: string): Promise<EigenDocument[] | undefined> {
   const antwoord = await fetch(`/api/portaal/meldingen/${encodeURIComponent(id)}/documenten`);
   if (antwoord.status === 404) return undefined;
-  return json(antwoord, z.array(eigenDocumentSchema));
+  return json(antwoord, eigenDocumentenSchema);
 }
 
 /** Een bestand als base64, in stukken: een groot bestand in één keer laat de stack overlopen. */
@@ -274,12 +535,12 @@ export async function dienPlanIn(id: string, bestand: Blob): Promise<string> {
     headers: { ...CSRF, 'content-type': 'application/json' },
     body: JSON.stringify({ inhoud: alsBase64(new Uint8Array(await bestand.arrayBuffer())) }),
   });
-  return (await json(antwoord, z.object({ ontvangenOp: z.string() }))).ontvangenOp;
+  return (await json(antwoord, planOntvangenSchema)).ontvangenOp;
 }
 
 /** De eigen berichten, nieuwste eerst (R-021, ADR-0031). */
 export async function haalBerichten(): Promise<BerichtInDeLijst[]> {
-  return json(await fetch('/api/portaal/berichten'), z.array(berichtInDeLijstSchema));
+  return json(await fetch('/api/portaal/berichten'), berichtenSchema);
 }
 
 /** Eén eigen bericht; undefined als het niet bestaat of niet van jou is (404). */
@@ -287,6 +548,11 @@ export async function haalBericht(id: string): Promise<Bericht | undefined> {
   const antwoord = await fetch(`/api/portaal/berichten/${encodeURIComponent(id)}`);
   if (antwoord.status === 404) return undefined;
   return json(antwoord, berichtSchema);
+}
+
+/** Wie zag mijn gegevens: de nieuwste dag eerst (R-024). */
+export async function haalRaadplegingen(): Promise<Raadpleging[]> {
+  return json(await fetch('/api/portaal/raadplegingen'), raadplegingenSchema);
 }
 
 export async function haalVoorkeur(): Promise<VoorkeurVanDeApi> {
@@ -306,6 +572,49 @@ export async function stelVoorkeurIn(voorkeur: Kennisgevingvoorkeur): Promise<Vo
 /** Waar de browser een gedeeld document ophaalt; de API stuurt het als bijlage. */
 export const documentUrl = (melding: string, document: string): string =>
   `/api/portaal/meldingen/${encodeURIComponent(melding)}/documenten/${encodeURIComponent(document)}`;
+
+/** De kinderen voor wie deze ouder nu jeugdhulp mag aanvragen (R-037); leeg als dat niet is vast te stellen. */
+export async function haalKinderen(): Promise<Kind[]> {
+  return json(await fetch('/api/portaal/jeugd/kinderen'), kinderenSchema);
+}
+
+/** Jeugdhulp aanvragen voor een kind uit de lijst (R-037). De API toetst de bevoegdheid opnieuw; 404 als het niet mag. */
+export async function vraagJeugdhulpAan(aanvraag: {
+  kind: string;
+  voorziening: string;
+  hulpvraag: string;
+  instemmingPortaal: boolean;
+}): Promise<JeugdhulpAangevraagd> {
+  const antwoord = await fetch('/api/portaal/jeugd/aanvragen', {
+    method: 'POST',
+    headers: { ...CSRF, 'content-type': 'application/json' },
+    body: JSON.stringify(aanvraag),
+  });
+  return json(antwoord, jeugdhulpAangevraagdSchema);
+}
+
+/** De aanvragen die deze ouder deed, voor kinderen voor wie hij nu mag handelen (R-039). */
+export async function haalEigenJeugdaanvragen(): Promise<EigenJeugdaanvraag[]> {
+  return json(await fetch('/api/portaal/jeugd/aanvragen'), eigenJeugdaanvragenSchema);
+}
+
+/** Eén eigen aanvraag; undefined als die niet bestaat, of als deze ouder nu niet mag meekijken (404). */
+export async function haalJeugdaanvraag(id: string): Promise<Jeugdaanvraag | undefined> {
+  const antwoord = await fetch(`/api/portaal/jeugd/aanvragen/${encodeURIComponent(id)}`);
+  if (antwoord.status === 404) return undefined;
+  return json(antwoord, jeugdaanvraagSchema);
+}
+
+/** De documenten die de gemeente deelde; undefined als deze ouder nu niet mag meekijken (404). */
+export async function haalJeugddocumenten(aanvraag: string): Promise<EigenJeugddocument[] | undefined> {
+  const antwoord = await fetch(`/api/portaal/jeugd/aanvragen/${encodeURIComponent(aanvraag)}/documenten`);
+  if (antwoord.status === 404) return undefined;
+  return json(antwoord, eigenJeugddocumentenSchema);
+}
+
+/** Waar de browser zo'n document ophaalt; de API toetst elke keer opnieuw of deze ouder het mag. */
+export const jeugddocumentUrl = (aanvraag: string, document: string): string =>
+  `/api/portaal/jeugd/aanvragen/${encodeURIComponent(aanvraag)}/documenten/${encodeURIComponent(document)}`;
 
 export async function logUit(): Promise<string> {
   const antwoord = await fetch('/auth/uitloggen', { method: 'POST', headers: CSRF });

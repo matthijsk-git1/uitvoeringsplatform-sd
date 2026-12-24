@@ -30,5 +30,7 @@ export default defineConfig({
     environment: 'jsdom',
     // De NL DS-componenten importeren hun eigen CSS; Vite moet die verwerken, niet Node.
     server: { deps: { inline: [/@nl-design-system-candidate\//] } },
+    // De tijd per test en de wachttijd van `findBy*` en `waitFor`, in elk testbestand (LES-0018).
+    setupFiles: ['./src/test/wachttijd.ts'],
   },
 });

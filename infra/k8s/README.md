@@ -6,7 +6,8 @@ Het platform in Kubernetes, met Kustomize (ADR-0021). Alleen synthetische data.
   de NetworkPolicies, postgres, Keycloak, de objectopslag (SeaweedFS, ADR-0030) en Mailpit (ADR-0031).
   Geen eigen images.
 - `base/platform/`: de migratie, API, BFF en werkplek, en de BFF (`bff-portaal`, `BFF_APP=portaal`)
-  en het portaal van de inwoner (ADR-0026), en de kennisgever (ADR-0031, met het image van de API).
+  en het portaal van de inwoner (ADR-0026), de kennisgever (ADR-0031, met het image van de API) en de
+  ketenverzender (ADR-0038, ook met het image van de API; alleen naar postgres, de keten is nagebootst).
 - `base/beleid/`: de Sigstore policy-controller in `cosign-system` (ADR-0023). Gemaakt door
   `scripts/cluster/maak-policy-controller.sh`; aanpassingen als patch in de kustomization.
 - `overlays/lokaal/beleid-regels/`: wat de controller in `uitvoeringsplatform` toelaat
@@ -47,10 +48,14 @@ Staan nooit in git. Het script maakt ze per cluster aan, met wegwerpwaarden:
 | `postgres-beheer`                                             | Secret       | `POSTGRES_ADMIN_USER`, `POSTGRES_ADMIN_PASSWORD` | postgres, migratie                    |
 | `database-gemeenten`                                          | Secret       | `APP_<GEMEENTE>_PASSWORD`                        | postgres (init), migratie, API        |
 | `database-kennisgever`                                        | Secret       | `KENNISGEVER_<GEMEENTE>_PASSWORD`                | postgres (init), kennisgever          |
+| `database-teambeheer` | Secret | `TEAMBEHEER_<GEMEENTE>_PASSWORD` | postgres (init), API (alleen de beheerroutes, ADR-0035) |
+| `database-ketenverzender` | Secret | `KETENVERZENDER_<GEMEENTE>_PASSWORD` | postgres (init), ketenverzender (ADR-0038) |
+| `kindsleutel` | Secret | `KINDSLEUTEL_GEHEIM` | API (ADR-0043) |
+| `database-vernietiger` | Secret | `VERNIETIGER_<GEMEENTE>_PASSWORD` | postgres (init); de pod van `vernietig.sh`, alleen de sleutel van de ene gemeente (ADR-0041) |
 | `keycloak-beheer`                                             | Secret       | `KEYCLOAK_ADMIN_USER`, `KEYCLOAK_ADMIN_PASSWORD` | Keycloak                              |
 | `werkplek-client`                                             | Secret       | `WERKPLEK_CLIENT_SECRET_<GEMEENTE>`              | BFF                                   |
 | `portaal-client`                                              | Secret       | `PORTAAL_CLIENT_SECRET_<GEMEENTE>`               | BFF van het portaal                   |
-| `objectopslag-beheer`                                         | Secret       | `OBJECTOPSLAG_BEHEER_PASSWORD`                   | objectopslag, migratie                |
+| `objectopslag-beheer`                                         | Secret       | `OBJECTOPSLAG_BEHEER_PASSWORD`                   | objectopslag, migratie; de pod van `vernietig.sh` bij een echte run |
 | `objectopslag-gemeenten`                                      | Secret       | `OBJECTOPSLAG_APP_<GEMEENTE>_PASSWORD`           | objectopslag, API                     |
 | `werkplek-tls`, `portaal-tls`, `keycloak-tls`, `postgres-tls` | Secret (TLS) | `tls.crt`, `tls.key`                             | werkplek, portaal, Keycloak, postgres |
 | `objectopslag-tls`, `mailpit-tls`                             | Secret (TLS) | `tls.crt`, `tls.key`                             | objectopslag, Mailpit                 |
@@ -113,8 +118,17 @@ pnpm cluster:oefen-herstel vlietdorp      # merkteken, back-up, verlies, kapotte
   auditregels van na de back-up blijven staan, en het herstel krijgt zelf een regel. Wijkt een
   auditregel af van de back-up, dan staat de versie uit de back-up er weer en meldt het script
   hoeveel regels dat zijn (ADR-0021).
-- Een kapotte back-up, of een uit een ouder schema, faalt zonder iets te veranderen.
+- Een kapotte back-up, of een back-up met `COPY` (van vóór `--inserts`), faalt zonder iets te veranderen. Een
+  back-up uit een ouder schema zet het herstel terug, en daarna draait het de migraties die de back-up nog niet
+  had (ADR-0021, aanvulling 2026-11-14; LES-0014).
+- Het herstel zelf draait herstel-cli in een kortlevende pod (`kubectl run --rm`) met het image van de API op
+  digest, als beheerrol, met de securityContext en de secrets van de Job `migratie` (zonder de beheersleutel van de
+  objectopslag). Het leest de back-up als stroom, dus de geheugenlimiet van de pod hangt niet aan het aantal rijen. Komt er 60
+  seconden niets binnen, dan stopt het en verandert er niets (ADR-0021, aanvulling 2026-12-23).
 - De rollen en de database zelf staan niet in de back-up (init-script), de grants wel.
+- Een back-up van een andere gemeente weigert het herstel, en er verandert niets: op een grant aan een rol van een
+  andere gemeente, en zonder grants (`--no-acl`) op een auditregel van een andere gemeente (ADR-0021, aanvulling
+  2026-12-04).
 - Een back-up is alleen voor de eigenaar: het bestand 600, de map 700. Een map die niet van jou is of
   ruimer dan 700, weigert `back-up.sh` vóór er iets geschreven is. Nog niet versleuteld (dreigingsmodel
   `verslag.md`, VS3).
@@ -122,6 +136,33 @@ pnpm cluster:oefen-herstel vlietdorp      # merkteken, back-up, verlies, kapotte
   het herstel klaar is en gaat niet verloren.
 - Back-up en herstel gaan als beheerrol buiten de API om. Beide schrijven een auditregel in de
   gemeente, met de databaserol als actor (ADR-0012, aanvulling).
+
+## Vernietigen
+
+Het beheercommando dat vernietigt (R-036, ADR-0041), door een mens gestart. Er is geen CronJob: het systeem
+vernietigt nooit uit zichzelf. Dit hoofdstuk beschrijft wat het systeem doet; de procesbeschrijving van de
+Archiefregeling 2026 (art. 4.1) stelt de gemeente zelf vast [Q].
+
+```sh
+pnpm cluster:vernietig vlietdorp                      # proef: toont wat er zou gebeuren, verandert niets
+pnpm cluster:vernietig vlietdorp --voer-uit           # vernietigt wat aan de beurt is; niet terug te draaien
+pnpm cluster:vernietig vlietdorp --voer-uit --zaak=<nummer>   # alleen die zaak, met dezelfde toetsen
+```
+
+- Wat aan de beurt is: een afgeronde zaak die op de vernietigingslijst staat, met een akkoord van de teamleider dat
+  niet vervallen is, getoetst op de echte klok op het moment zelf. Al het andere blijft staan, met een auditregel
+  `vernietigen geweigerd` en de reden in de uitvoer.
+- Eerst de database, per zaak een transactie: de lock, de verklaring van vernietiging, de auditregel `vernietigen`
+  en het verwijderen. Daarna de objectopslag: elke versie van elk document, en dan pas is de verklaring compleet.
+  Blijft er een object staan, dan eindigt het script met een fout; start het opnieuw.
+- De pod is kortlevend (`kubectl run --rm`), met het image van de API op digest. Hij krijgt alleen het wachtwoord
+  van de rol `vernietiger_<gemeente>` van die ene gemeente en, alleen met `--voer-uit`, de sleutel beheer van de
+  objectopslag; niet de beheerrol van postgres. Het netwerkbeleid laat hem alleen bij postgres en de objectopslag.
+  `controleer-afscherming.sh` toetst beide.
+- Hoogstens 500 zaken per run; de uitvoer noemt nummers van zaken, redenen en aantallen.
+- Een herstel uit een back-up van vóór de vernietiging vernietigt opnieuw wat een verklaring heeft
+  (`pnpm cluster:oefen-herstel` oefent dat met een zaak die de oefening zelf maakt). De back-up zelf bevat de zaak
+  nog.
 
 ## Bouwen
 
@@ -186,6 +227,7 @@ echo "127.0.0.1 keycloak.localhost" | sudo tee -a /etc/hosts
 - Keycloak draait in dev-modus met opslag in de pod: na een herstart zijn de realms opnieuw
   geïmporteerd en moeten de secrets van de clients `werkplek` en `portaal` en de wachtwoorden opnieuw gezet
   worden (`pnpm cluster:af` en `pnpm cluster:op`). [A]
-- De images van postgres, Keycloak, de objectopslag en Mailpit zijn gelijk aan die in compose; Dependabot werkt ze daar
-  bij en `scripts/ci/controleer-k8s-images.mjs` bewaakt dat ze gelijk blijven. Het node-image
+- De images van postgres, Keycloak, de objectopslag en Mailpit zijn gelijk aan die in compose; Dependabot werkt beide plekken
+  in één PR bij (groep `images-van-anderen`, LES-0013) en `scripts/ci/controleer-k8s-images.mjs` bewaakt dat ze gelijk
+  blijven. Het node-image
   in `infra/kind/cluster.yaml` kent Dependabot niet; ophogen samen met kind.

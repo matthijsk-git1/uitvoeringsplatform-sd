@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { AuditRegel } from '../../audit/audittrail.js';
 import { type GemeenteId, parseGemeente } from '../../gemeente/gemeente.js';
-import { kalenderdatum } from '../domain/kalenderdatum.js';
+import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import type { Lidmaatschap } from '../domain/team.js';
 import type { MeldingGegevens } from './poorten.js';
 import { GeenTeamleider, TEAMWERKVOORRAAD_VELDEN, TeamwerkvoorraadBekijken } from './teamwerkvoorraad-bekijken.js';
@@ -16,6 +16,15 @@ const meldingen: MeldingGegevens[] = [
   { id: 'M-3', meldingsdatum: '2026-10-12', toegewezenAan: null, status: 'nieuw', team: 'noord' },
   { id: 'M-4', meldingsdatum: '2026-10-05', toegewezenAan: 'u-daan', status: 'afgerond', team: 'noord' },
   { id: 'M-5', meldingsdatum: '2026-10-12', toegewezenAan: null, status: 'nieuw', team: 'zuid' },
+  // Zoals GC-063: verslag verstrekt op 2026-11-09 (besluit 9, concepten V-TS1 en V-TS2).
+  {
+    id: 'M-7',
+    meldingsdatum: '2026-09-28',
+    toegewezenAan: 'u-daan',
+    status: 'in behandeling',
+    team: 'noord',
+    eersteVerstrekking: '2026-11-09T09:00:00.000Z',
+  },
 ];
 
 function opzet(lidmaatschappen: Record<string, Lidmaatschap[]>) {
@@ -53,7 +62,52 @@ describe('teamwerkvoorraad bekijken (ADR-0020, besluiten-teamleider T4 t/m T6)',
     expect(regels.map((r) => [r.id, r.team, r.toegewezenAan])).toEqual([
       ['M-3', 'noord', null],
       ['M-1', 'noord', 'u-fatima'],
+      // V-TS2: een uitgevoerd onderzoek onderaan.
+      ['M-7', 'noord', 'u-daan'],
     ]);
+  });
+
+  it('een afgeronde melding staat er alleen in zolang ze een open taak heeft, onderaan en zonder termijn (ADR-0038, optie 6A)', async () => {
+    // Afgerond na het bekendmaken van het besluit, met een open taak (zoals `retourbericht`).
+    meldingen.push({
+      id: 'M-8',
+      meldingsdatum: '2026-09-21',
+      toegewezenAan: 'u-fatima',
+      status: 'afgerond',
+      team: 'noord',
+      eersteVerstrekking: '2026-10-19T09:00:00.000Z',
+      aanvraagdatum: '2026-10-26',
+      openTaak: true,
+    });
+    try {
+      const { teamwerkvoorraad, audit } = opzet(taraLeidtNoord);
+
+      const { meldingen: regels } = await teamwerkvoorraad.voor(tara, peildatum);
+
+      // M-4 is afgerond zonder taak; M-8 is afgerond met een open taak en kan dus nog worden herverdeeld.
+      expect(regels.map((r) => r.id)).toEqual(['M-3', 'M-1', 'M-7', 'M-8']);
+      expect(regels.at(-1)).toMatchObject({
+        id: 'M-8',
+        status: 'afgerond',
+        toegewezenAan: 'u-fatima',
+        einddatum: null,
+        termijnstatus: null,
+        resterendeDagen: null,
+      });
+      expect(regels.at(-1)?.uitleg).toContain('nog een taak open');
+      expect(Object.keys(regels.at(-1) ?? {}).sort()).toEqual([...TEAMWERKVOORRAAD_VELDEN].sort());
+      expect(audit.filter((a) => a.regel.objectId === 'M-8')).toHaveLength(1);
+    } finally {
+      meldingen.pop();
+    }
+  });
+
+  it('V-TS1: een melding met een uitgevoerd onderzoek heeft de status onderzoek uitgevoerd, net als bij de consulent', async () => {
+    const { teamwerkvoorraad } = opzet(taraLeidtNoord);
+
+    const m7 = (await teamwerkvoorraad.voor(tara, peildatum)).meldingen.find((r) => r.id === 'M-7');
+
+    expect(m7).toMatchObject({ einddatum: '2026-11-09', termijnstatus: 'onderzoek uitgevoerd', resterendeDagen: null });
   });
 
   it('per melding termijnstatus en uitleg, net als bij de consulent (R-001, R-002)', async () => {
@@ -80,7 +134,7 @@ describe('teamwerkvoorraad bekijken (ADR-0020, besluiten-teamleider T4 t/m T6)',
     await teamwerkvoorraad.voor(tara, peildatum);
 
     expect(audit).toEqual(
-      ['M-3', 'M-1'].map((objectId) => ({
+      ['M-3', 'M-1', 'M-7'].map((objectId) => ({
         gemeente: 'vlietdorp',
         regel: {
           actor: 'u-tara',
@@ -122,6 +176,7 @@ describe('teamwerkvoorraad bekijken (ADR-0020, besluiten-teamleider T4 t/m T6)',
       ['M-3', 'noord'],
       ['M-5', 'zuid'],
       ['M-1', 'noord'],
+      ['M-7', 'noord'],
     ]);
   });
 

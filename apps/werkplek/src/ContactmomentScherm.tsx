@@ -5,7 +5,7 @@ import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
 import { Keuzegroep } from '@uitvoeringsplatform/design-system/keuzegroep';
 // Een mededeling, zoals een fout of een bevestiging; niet te verwarren met een Wmo-melding.
-import { Melding as Mededeling } from '@uitvoeringsplatform/design-system/melding';
+import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { Veld } from '@uitvoeringsplatform/design-system/veld';
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 import {
@@ -41,6 +41,11 @@ const ONDERWERPNAMEN: Record<Onderwerp, string> = { 'algemene voorziening': 'Alg
 /** Bij een weigering met een BSN: een vaste zin, zonder het BSN (plan W8). */
 const ONBEKEND_BSN =
   'Niet vastgelegd. Is de inwoner niet bekend bij de gemeente, leg het contactmoment dan vast zonder BSN.';
+/**
+ * Bij een invoerfout met een BSN: de API vindt de vorm niet goed. De werkplek toetst zelf alleen negen cijfers; de
+ * API toetst ook de elfproef (R-006). Een vaste zin, zonder het BSN; het veld is dan al leeg (CM10).
+ */
+const ONGELDIG_BSN = 'Niet vastgelegd: de invoer klopt niet. Controleer het BSN en typ het opnieuw.';
 const NIET_INGELOGD = 'Je bent niet meer ingelogd. Log opnieuw in.';
 
 const bezet = ({ opnieuwNaSeconden: s }: Geweigerd): string =>
@@ -67,7 +72,7 @@ function vastlegfout(uitkomst: NietGelukt<Vastgelegd>, metBsn: boolean): string 
     case 422:
       return metBsn ? ONBEKEND_BSN : 'Niet vastgelegd. Kies het kanaal en het onderwerp opnieuw.';
     case 400:
-      return 'Niet vastgelegd: de invoer klopt niet. Kies het kanaal en het onderwerp opnieuw.';
+      return metBsn ? ONGELDIG_BSN : 'Niet vastgelegd: de invoer klopt niet. Kies het kanaal en het onderwerp opnieuw.';
     case 401:
       return NIET_INGELOGD;
     case 403:

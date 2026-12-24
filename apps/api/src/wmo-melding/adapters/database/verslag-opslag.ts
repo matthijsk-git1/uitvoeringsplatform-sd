@@ -15,7 +15,7 @@ import type { MeldingGegevens } from '../../application/poorten.js';
 import { toetsReactie } from '../../domain/reactie.js';
 import { parseStatus } from '../../domain/status.js';
 import { type Letter, LETTERS } from '../../domain/verslag.js';
-import { vertaalLockTimeout } from './lock-timeout.js';
+import { vertaalLockTimeout } from '../../../bezet/lock-timeout.js';
 
 // Het verslag in één transactie per gemeente (ADR-0028). Het concept wordt vervangen met een upsert per
 // onderwerp: de app-rol mag het concept bijwerken, maar niets verwijderen.
@@ -38,7 +38,7 @@ const onderwerpUit = (o: {
   herkomst: o.herkomst,
 });
 
-async function versiesVan(db: Kysely<Schema> | Transaction<Schema>, verslag: string) {
+export async function versiesVan(db: Kysely<Schema> | Transaction<Schema>, verslag: string) {
   const rijen = await db
     .selectFrom('verslagversie')
     .select(['versie', 'verstrekt_op', 'verstrekt_aan'])
@@ -52,7 +52,7 @@ async function versiesVan(db: Kysely<Schema> | Transaction<Schema>, verslag: str
   }));
 }
 
-async function onderwerpenVan(db: Kysely<Schema> | Transaction<Schema>, verslag: string, versie: number) {
+export async function onderwerpenVan(db: Kysely<Schema> | Transaction<Schema>, verslag: string, versie: number) {
   const rijen = await db
     .selectFrom('versieonderwerp')
     .select(['letter', 'inhoud', 'niet_van_toepassing_reden', 'herkomst'])
@@ -155,7 +155,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Verslagopslag
     concept: async (verslag) => {
       const kop = await trx
         .selectFrom('verslagconcept')
-        .select(['bijgewerkt', 'bijgewerkt_door'])
+        .select(['conceptversie', 'bijgewerkt', 'bijgewerkt_door'])
         .where('verslag', '=', verslag)
         .executeTakeFirst();
       if (kop === undefined) return undefined;
@@ -167,6 +167,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Verslagopslag
         .execute();
       return {
         verslag,
+        conceptversie: kop.conceptversie,
         bijgewerkt: new Date(kop.bijgewerkt).toISOString(),
         bijgewerktDoor: kop.bijgewerkt_door,
         onderwerpen: onderwerpen.map(onderwerpUit),
@@ -176,7 +177,13 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Verslagopslag
       await trx
         .insertInto('verslagconcept')
         .values({ verslag, bijgewerkt, bijgewerkt_door: door })
-        .onConflict((oc) => oc.column('verslag').doUpdateSet({ bijgewerkt, bijgewerkt_door: door }))
+        .onConflict((oc) =>
+          oc.column('verslag').doUpdateSet((eb) => ({
+            conceptversie: eb('verslagconcept.conceptversie', '+', 1),
+            bijgewerkt,
+            bijgewerkt_door: door,
+          })),
+        )
         .execute();
       await trx
         .insertInto('conceptonderwerp')
@@ -240,6 +247,22 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Verslagopslag
           over_verslag: reactie.verslag,
           over_oplossing: reactie.oplossing,
           over_aanvraag: reactie.aanvraag,
+        })
+        .execute();
+    },
+    voegVerslagberichtToe: async (b) => {
+      // R-021, ADR-0031 en ADR-0028 (aanvullingen 2026-12-06): een verwijzing naar de versie, nooit de onderwerpen.
+      await trx
+        .insertInto('bericht')
+        .values({
+          id: b.id,
+          persoon: b.persoon,
+          melding: b.melding,
+          soort: 'verslag',
+          inhoud: JSON.stringify({ verslag: b.verslag, versie: b.versie, verstrektOp: b.toegankelijkOp }),
+          toegankelijk_op: b.toegankelijkOp,
+          verslag: b.verslag,
+          versie: b.versie,
         })
         .execute();
     },

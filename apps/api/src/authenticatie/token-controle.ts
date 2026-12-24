@@ -15,14 +15,39 @@ export interface Gebruiker {
   readonly bsn?: Bsn;
 }
 
-/** Rollen van een medewerker; een token met een van deze rollen én `inwoner` is ongeldig (ADR-0025). */
-export const MEDEWERKERSROLLEN = ['consulent', 'teamleider'] as const;
+/**
+ * Rollen van een medewerker; een token met een van deze rollen én `inwoner` of `beheerder` is ongeldig (ADR-0025,
+ * ADR-0035). `toetser` en `besluitvormer` zijn rollen per gemeente, los van het team; samen met `consulent` of
+ * `teamleider` mag (ADR-0037, optie 3A; besluit 5 en 7 in docs/context/wmo-aanvraag/besluiten-briefing-e.md). Jeugd heeft
+ * eigen rollen; een medewerker mag rollen van beide domeinen hebben (ADR-0042, optie 2A).
+ */
+export const MEDEWERKERSROLLEN = [
+  'consulent',
+  'teamleider',
+  'toetser',
+  'besluitvormer',
+  'jeugdconsulent',
+  'jeugdteamleider',
+  'jeugdbesluitvormer',
+] as const;
 
 /**
  * De rol van de vaste systeemactoren (R-005). Die hebben geen token; een token met deze rol is ongeldig, zodat
  * niemand met een token de rechten van de systeemactor krijgt (ADR-0025, aanvulling 2026-11-12).
  */
 export const SYSTEEMROL = 'systeem';
+
+/**
+ * De vaste rol van de beheerrol van de database (R-005, ADR-0035). Die heeft geen token; een token met deze rol is
+ * ongeldig, net als met `systeem`.
+ */
+export const BEHEERROL = 'beheer';
+
+/**
+ * De rol van wie teams en medewerkers inricht (R-023, ADR-0035). Een token met deze rol en een rol van een
+ * medewerker of `inwoner` is ongeldig: wie beheert, geeft zichzelf zo geen toegang tot meldingen (BH2, BE-S3).
+ */
+export const BEHEERDERSROL = 'beheerder';
 
 export class NietGeauthenticeerd extends Error {
   constructor(reden: string) {
@@ -83,6 +108,10 @@ export class TokenControle {
       }
       const rollen = realmRollen(payload);
       if (rollen.includes(SYSTEEMROL)) throw new NietGeauthenticeerd('Token met de rol systeem');
+      if (rollen.includes(BEHEERROL)) throw new NietGeauthenticeerd('Token met de rol beheer');
+      if (rollen.includes(BEHEERDERSROL) && [...MEDEWERKERSROLLEN, 'inwoner'].some((rol) => rollen.includes(rol))) {
+        throw new NietGeauthenticeerd('Token met de rol beheerder en een rol van een medewerker of inwoner');
+      }
       if (!rollen.includes('inwoner')) return { id: payload.sub, gemeente, rollen };
       if (MEDEWERKERSROLLEN.some((rol) => rollen.includes(rol))) {
         throw new NietGeauthenticeerd('Token met de rol inwoner en een rol van een medewerker');

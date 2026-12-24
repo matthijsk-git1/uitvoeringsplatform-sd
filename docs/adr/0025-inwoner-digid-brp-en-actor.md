@@ -257,3 +257,192 @@ het ID een inlog was.
   het BSN niet.
 - Getest in `actor-van-inwoner.test.ts`, in de unittests van de eigen gegevens (`melden.test.ts`) en in
   `apps/api/src/wmo-melding/actortype-inlog.integratie.test.ts` (de echte adapters als app-rol).
+
+## Aanvulling (2026-12-02): test-BSN's en testgegevens uit de proefomgeving BRP-V
+
+Aanleiding: [Q] V11. Het besluit hierboven zegt "synthetische gegevens bij test-BSN's", maar de officiële test-BSN's
+stonden niet in het bronregister. Tot nu zijn het daarom nummers die de elfproef niet halen [A]. Het plan met de
+bronnen en de afwegingen staat in `docs/ontwerp/plan-testgegevens-brp-v.md`. Er is nog niets gebouwd.
+
+- [F] De bronnen: de testset met persoonslijsten van de proefomgeving BRP-V (B-030, versie van 2026-11-01), de lijst
+  met testnummers (B-031) en het hergebruik onder CC0 (B-032). RvIG heeft de test-BSN's in de Beheervoorziening BSN
+  gemarkeerd, zodat ze nooit in productie komen (B-031).
+- [F] Besluit van de eigenaar (Matthijs, 2026-12-02):
+  - De testinwoners zijn hele personen uit de testset: BSN, naam, geboortedatum en adres uit één persoonslijst. Alleen
+    personen van wie het BSN ook in de lijst met testnummers staat.
+  - De testinwoners krijgen de voornaam van hun testpersoon, ook als account. De specificaties past Matthijs aan.
+  - Elke gemeente heeft een vaste gemeentecode in de testset. De gesimuleerde BRP van een gemeente kent alleen de
+    gekozen personen met die code; het gedrag bij melden verandert niet.
+  - In de repository staan alleen de gekozen personen, met het nummer van hun persoonslijst en de versie van de
+    testset. De bestanden van RvIG zelf niet: hun documenteigenschappen noemen medewerkers van RvIG.
+  - `parseBsn` toetst de elfproef. `scripts/ci/controleer-realms.mjs` keert om: een BSN in een realm-export moet een
+    van de gekozen testnummers zijn. Nu weigert die controle juist elk nummer dat de elfproef haalt.
+  - Het "BSN dat de gemeente niet kent" in de tests wordt een gereserveerd testnummer dat in geen persoonslijst staat.
+
+| Gemeente | Gemeentecode in de testset | Testinwoner (was) | Wordt | Persoonslijst |
+| --- | --- | --- | --- | --- |
+| Vlietdorp | 0518 | `sam` | `kees`, Kees de Hoop | Lg01_538 |
+| Vlietdorp | 0518 | `noor` | `marieke`, Marieke Zaal | Lg01_566 |
+| Heuvelstad | 0363 | `lotte` | `anita`, Anita van Buren | Lg01_288 |
+
+- [F] Vlietdorp en Heuvelstad blijven fictieve gemeenten. De code zegt alleen uit welk deel van de testset hun
+  inwoners komen; hun adres ligt daardoor in een bestaande plaats. Dat is een bekende afwijking.
+- [F] De regels voor het BSN veranderen niet: nooit in een adres, log, foutmelding of auditregel (ADR-0024, P4). Een
+  testnummer behandelen we als een echt BSN.
+- [P] In de code komt één tabel bij de gesimuleerde BRP, met per gemeente de gemeentecode en per testinwoner de
+  persoonslijst. De realms worden daartegen getoetst.
+- Omkeerbaarheid: de keuze voor optie 2A blijft. Een latere koppeling met de proefomgeving BRP-V geeft dezelfde
+  personen als de gesimuleerde adapter.
+
+## Aanvulling (2026-12-02): de testinwoners uit de testset zijn gebouwd (stap B2)
+
+Stap B2 van `docs/ontwerp/plan-testgegevens-brp-v.md`. De besluiten staan in de aanvulling hierboven; hier staat wat
+er nu is.
+
+- [F] **De tabel:** `apps/api/src/personen/adapters/testinwoners.ts`. Ze noemt de versie van de testset (`TESTSET`,
+  B-030, 2026-11-01), per gemeente de gemeentecode (`GEMEENTECODES`) en per account de testinwoner met het nummer van
+  zijn persoonslijst (`TESTINWONERS`). De accounts zijn `kees` en `marieke` (Vlietdorp) en `anita` (Heuvelstad).
+- [F] **De gesimuleerde BRP** kent per gemeente de personen uit de tabel die in de testset onder de gemeentecode van
+  die gemeente staan ingeschreven. Ze geeft naam, geboortedatum en adres, niet de herkomst.
+- [F] **De realms** noemen dezelfde drie accounts, met de naam en het BSN van de testpersoon.
+  `scripts/ci/controleer-realms.mjs` toetst elke inwoner in een realm tegen de tabel: een account dat er niet in
+  staat, een andere gemeente of een ander nummer faalt. De melding noemt het nummer niet. De controle weigerde eerst
+  elk nummer dat de elfproef haalt; dat is omgekeerd.
+- [F] **Het adres blijft dat uit de testset.** De postcode staat er zonder spatie. [A] Een huisletter staat achter het
+  huisnummer, aaneen: ons contract (`BrpPersoon`) heeft één veld voor het huisnummer.
+- [F] **Verzonnen personen in tests houden een eigen nummer.** De golden cases hebben hun eigen personen (Sam Jansen
+  met `BSN-A`, Noor Meijer met `BSN-B`) en GC-021 en GC-022 vragen een persoon zonder BSN en twee personen met dezelfde
+  naam; dat kan niet met een hele persoon uit de testset. De unittests bij de golden cases houden daarom die personen,
+  met de synthetische nummers uit `apps/api/src/testhulp/bsn.testhulp.ts`. Een nummer uit de testset staat alleen bij
+  de persoon uit de testset.
+- [Q] Is dat de bedoeling van "de testinwoners krijgen de voornaam van hun testpersoon"? Het alternatief is dat ook
+  de golden cases en hun unittests de testpersonen noemen. Dan veranderen 21 golden cases (alleen Matthijs kan dat)
+  en houden GC-021 en GC-022 toch een verzonnen persoon.
+- [F] **Nog niet gebouwd (stap B3):** de elfproef in `parseBsn`, en een gereserveerd testnummer voor het BSN dat geen
+  gemeente kent. [Q] De synthetische nummers van de verzonnen personen hebben dan ook een andere bron nodig.
+- [F] Na deze stap moet elke lokale omgeving één keer opnieuw worden opgebouwd (`pnpm infra:down`): Keycloak importeert
+  een bestaande realm niet opnieuw, en de personen in de gemeentedatabases horen nog bij de oude nummers.
+
+## Aanvulling (2026-12-02): de elfproef in `parseBsn` en het onbekende BSN (stap B3)
+
+Stap B3 van `docs/ontwerp/plan-testgegevens-brp-v.md`: keuze 6 en 7 uit de aanvulling over de testgegevens.
+
+- [F] **De bron van de elfproef** ontbrak nog in het bronregister. Ze staat er nu in: elk BSN heeft negen cijfers en
+  voldoet aan de 11-proef, en een nummer dat er niet aan voldoet is geen BSN (B-033, RvIG, Beheervoorziening BSN); de
+  formule staat in B-034 (RvIG, Logisch ontwerp BRPk): met de cijfers s0 tot en met s8 is
+  9×s0 + 8×s1 + 7×s2 + 6×s3 + 5×s4 + 4×s5 + 3×s6 + 2×s7 − 1×s8 deelbaar door 11.
+- [F] **`parseBsn` toetst de elfproef** (`apps/api/src/personen/domain/koppelen.ts`, R-006): een BSN is negen cijfers
+  die de elfproef halen. De fout noemt het nummer niet.
+- [P] B-034 kent ook acht cijfers, met een voorloopnul in de proef. Ons contract blijft negen cijfers, met de
+  voorloopnul erbij: zo stond het al in de API en in de database.
+- [F] **Wat een nummer zonder elfproef geeft:**
+
+| Waar | Uitkomst |
+| --- | --- |
+| In de body: `POST /contactmomenten` en `POST /portaal/meldingen` (namens een ander) | 400 met de vaste melding van de route. De use case wordt niet bereikt: geen auditregel, niets opgeslagen |
+| In de claim `bsn` van een token | 401: geen inwoner |
+| In de werkplek, bij het contactmoment | De vaste zin "de invoer klopt niet. Controleer het BSN en typ het opnieuw."; het veld is leeg |
+
+- [F] De vorm zegt niets over de persoon. Een BSN dat de elfproef haalt maar dat de gemeente of de BRP niet kent, geeft
+  nog steeds 422. Het onderscheid lekt niets: iedereen kan de elfproef zelf uitrekenen.
+- [P] De werkplek toetst zelf alleen negen cijfers en laat de elfproef aan de API. Zo staat de regel op één plek. Het
+  alternatief is dezelfde proef in de werkplek, als fout bij het veld en zonder verzoek.
+- [F] **Het onbekende BSN** (`ONBEKEND_BSN`) is nu een gereserveerd testnummer uit de lijst van RvIG (B-031): daar
+  zonder aantekening van gebruik, en nergens in de testset (B-030). De specificatie met het onbekende BSN toetst zo de
+  weigering van de gemeente, niet de vorm.
+- [F] Anders dan het plan zei: van de testnummers die met 9999 beginnen, staan er 53 nergens in de testset, als je
+  elke kolom meetelt en niet alleen de kolom met het eigen BSN (het plan noemde er 123). Bij twee daarvan staat in de
+  lijst geen gebruik; een daarvan is gekozen.
+- [F] **Verzonnen personen in tests** (de personen van de golden cases) hebben nu ook een nummer dat de elfproef haalt:
+  een gereserveerd testnummer uit de reeks die met 0000 begint. Elk nummer van 000000012 tot en met 000004999 dat de
+  elfproef haalt, staat in de lijst van RvIG, zonder gebruik, en geen ervan staat in de testset (453 nummers, geteld op
+  2026-12-02; B-031). De vaste nummers staan in `apps/api/src/testhulp/bsn.testhulp.ts`. Een nummer uit de testset
+  staat zo nog steeds alleen bij de persoon uit de testset.
+- [F] Een test die door `parseBsn` gaat en een vers nummer nodig heeft, kiest een willekeurig nummer uit dezelfde reeks
+  (363 nummers vanaf 000001000) en vraagt na of de database het al kent.
+- [F] **Wat een synthetisch nummer blijft:** een test die een nummer alleen in een tekst zet (lekt het in een log?) of
+  rechtstreeks in de database schrijft, houdt een willekeurig nummer dat de elfproef niet haalt. Dat is geen BSN, en
+  de reeks testnummers is te klein voor een vers nummer per run.
+- [F] Voor een ongeldig nummer gebruiken de tests het nummer dat RvIG in de lijst aanwijst voor een foutsituatie.
+- [F] De database toetst de elfproef niet; de check op negen cijfers blijft. Elk BSN komt binnen via `parseBsn` (de
+  body of het token). [F] Besluit van de eigenaar (Matthijs, 2026-12-02): er komt ook een check in de database, als
+  tweede slot; de migratie weigert op rijen die de elfproef niet halen. Dat is stap B5 van het plan; gebouwd op
+  2026-12-03, zie de aanvulling daarover hieronder.
+- [F] Negen nullen halen de elfproef (de som is 0). Geen bron sluit dat nummer uit; de gesimuleerde BRP kent het niet.
+  Besluit van de eigenaar (Matthijs, 2026-12-02): voor nu niet uitsluiten.
+- [F] De vraag uit stap B2 (houden de golden cases hun eigen, verzonnen personen?): besluit van de eigenaar (Matthijs,
+  2026-12-02): nee. Zie de aanvulling over stap B4 hieronder.
+- Omkeerbaarheid: de elfproef staat op één plek (`haaltElfproef`). De testnummers staan op twee plekken: de tabel met
+  testinwoners en de testhulp.
+
+## Aanvulling (2026-12-02): de golden cases met personen uit de testset (stap B4)
+
+- [F] Besluit van de eigenaar (Matthijs, 2026-12-02): ook de golden cases sluiten aan op personen uit de testset. Sam
+  Jansen wordt Kees de Hoop, Noor Meijer wordt Marieke Zaal; in GC-020 is Marieke Zaal de persoon met `BSN-B`. GC-021
+  en GC-022 gebruiken een paar uit de testset met dezelfde naam en geboortedatum.
+- [F] **Het paar:** twee keer Paula Prins, geboren op 1962-05-28, elk met een eigen BSN en een eigen adres (Lg01_475 en
+  Lg01_763, gemeentecode 0518; B-030). Beide BSN's staan in de lijst met testnummers (B-031). Ze staan in de tabel als
+  `NAAMGENOTEN`: de gesimuleerde BRP kent ze, maar ze hebben geen account in een realm.
+- [F] **De tests bij de golden cases** noemen dezelfde personen, met de gegevens uit de tabel. `BSN-A` en `BSN-B`
+  blijven plaatshouders in de tekst van een golden case; in de tests is elk BSN dat van de hele persoon. Wie `BSN-A`
+  heeft, verschilt per case: in GC-023 Kees, in GC-024 en GC-026 Marieke (de melder), in GC-021 en GC-022 Paula Prins.
+- [F] De test die de golden cases met de tests vergelijkt (`voorbeeldcasussen-dekking.test.ts`), eist de datums uit de
+  regel "Verwacht" letterlijk in de test. De tests en de golden cases veranderen daarom in dezelfde pull request.
+- [F] **Wat een verzonnen persoon blijft:** een integratietest die per run een nieuwe persoon maakt of een persoon
+  nodig heeft die niemand kent (`koppelen`, `actortype-inlog`, `gemeente-scheiding`). Die houden een verzonnen naam
+  met een gereserveerd testnummer zonder persoon, of een nummer dat de elfproef niet haalt (zie stap B3).
+
+## Aanvulling (2026-12-03): de elfproef in de database (stap B5)
+
+- [F] Migratie `0022-bsn-elfproef` zet de functie `bsn_haalt_elfproef` in elke gemeentedatabase en de check
+  `persoon_bsn_elfproef` op `persoon.bsn`: hetzelfde slot als `parseBsn`, met dezelfde formule (B-034). Een test
+  vergelijkt de twee (`migratie-0022.integratie.test.ts`).
+- [F] Staan er al personen met een BSN dat de elfproef niet haalt, dan weigert de migratie, met het aantal rijen en
+  wat te doen (`pnpm infra:down`), zonder de nummers. Een herstel uit een back-up van vóór stap B3 verandert daardoor
+  niets en meldt waarom.
+- [F] Daarmee verandert wat hierboven bij stap B4 staat over `gemeente-scheiding`: die test schrijft rechtstreeks in
+  de database en neemt nu een gereserveerd testnummer dat de database nog niet kent (`vrijeTestnummers()`), niet
+  langer een nummer dat de elfproef niet haalt. Zo'n nummer blijft alleen voor een test die het in een tekst zet of
+  aan `parseBsn` aanbiedt.
+
+## Aanvulling (2026-12-04): het herstel leest de tabel `persoon` (besluit B7)
+
+- [F] Sinds #245 leest `apps/api/src/database/herstel.ts` de tabel `persoon` met een rauwe query (`sql`): het
+  bericht aan wie de voorkeur voor de kennisgeving opnieuw moet instellen, krijgt alleen een persoon die er na het
+  terugzetten nog is (KG9). De lintregel uit de aanvulling van 2026-10-27 zag dat niet: die keek alleen naar de
+  querybouwer van Kysely (`selectFrom`, `innerJoin`, ...), niet naar `sql`-templates (drift-check #279, punt 1).
+- [F] Besluit van Matthijs (B7, 2026-12-03): het herstel is een uitzondering, zoals de migraties. Het zet de hele
+  database terug, ook de tabellen van `personen`; via de poort kan dat niet.
+- [F] De lintregel sluit `database/herstel.ts` nu expliciet uit, naast de adapter van `personen` en de migraties.
+  Hij weigert nu ook een `sql`-template die `persoon` of `herkomst` als tabel noemt (na `from`, `join`, `into`,
+  `update` of `table`, ook met `public.` ervoor, en ook direct gevolgd door `(` of `,`). Een kolom die `persoon` heet, in een andere tabel, mag. De
+  gevallen staan in `scripts/ci/test-lintregel.mjs`, ook dat het herstel mag en dat een ander bestand in
+  `database/` het niet mag.
+- [A] `sql.raw` met een tekst die de regel niet kan lezen, blijft buiten de lintregel. Semgrep weigert zo'n tekst
+  al buiten een uitzondering met reden (`kysely-sql-zonder-parameters`).
+
+## Aanvulling (2026-12-12): geslacht, voorvoegsel en huisletter los (stap C3 van stap 9)
+
+- [F] Het toewijzingsbericht voor de aanbieder (WMO301, R-031) vraagt het geslacht, het voorvoegsel los van de
+  geslachtsnaam, en het huisnummer als getal met een losse huisletter (B-056). Het contract `BrpPersoon` gaf die niet.
+- [P] Het contract krijgt ze erbij, additief: `geslacht` (man, vrouw of onbekend), `voorvoegsel` (als er een is),
+  `geslachtsnaam`, `huisnummerGetal` en `huisletter` (als er een is). `achternaam` en `huisnummer` blijven zoals ze
+  waren, voor wie de naam en het adres alleen toont; een test bewaakt dat de losse delen samen hetzelfde zeggen. De
+  [A] van 2026-12-02 over de huisletter ("ons contract heeft één veld") vervalt daarmee.
+- [F] De waarden komen uit dezelfde persoonslijsten van de testset (B-030, versie 2026-11-01; de elementen 02.30,
+  02.40, 04.10, 11.20 en 11.30): Kees de Hoop (man, voorvoegsel "de"), Marieke Zaal (vrouw, huisletter B), Anita van
+  Buren (vrouw, voorvoegsel "van") en de twee keer Paula Prins (vrouw; de tweede met huisletter B).
+- [A] Het naamgebruik (element 61.10) nemen we niet over: het bericht schrijft altijd "eigen naam". De testset kent
+  bij Marieke Zaal en beide keren Paula Prins een ander naamgebruik; dat volgen vraagt ook de naam van de partner in
+  het contract. Voorgelegd aan Matthijs als keuze (2026-12-12).
+- [A] De gesimuleerde BRP geeft deze gegevens aan elke use case die haar bevraagt. Alleen het bekendmaken (R-031)
+  gebruikt de nieuwe velden; "mijn gegevens" in het portaal en het koppelen tonen en bewaren ze niet.
+
+## Aanvulling (2026-12-22): een gezin voor Jeugd (stap J3)
+
+- [F] Twee testinwoners erbij in Vlietdorp, `karolien` en `karel`, en hun kind Kyona in `TESTKINDEREN` (B-030, versie 2026-11-01:
+  Lg01_063, Lg01_055 en Lg01_064). Kyona heeft geen account: een ouder handelt voor haar (R-039 van jeugd, ADR-0043).
+- [F] De gesimuleerde BRP geeft het gezag niet. Dat doet de nagebootste gezagsbron, met dezelfde tabel als bron.
+- [F] De realm van Vlietdorp noemt de twee accounts. Een lokale omgeving van daarvoor vraagt één keer `pnpm infra:down`.
+- [F] Bij stap J5 een tweede gezin, met gezamenlijk gezag: `edwina` en `ewald`, en hun kind Esmee in `TESTKINDEREN` (B-030, versie
+  2026-11-01: Lg01_126, Lg01_125 en Lg01_129). Hun nummers staan in de lijst van B-031. Ook dit vraagt één keer `pnpm infra:down`.

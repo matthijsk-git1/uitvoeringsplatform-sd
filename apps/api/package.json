@@ -7,26 +7,29 @@
     "build": "tsc -p tsconfig.build.json",
     "start": "node --env-file-if-exists=../../.env dist/main.js",
     "kennisgever": "node --env-file-if-exists=../../.env dist/kennisgever/main.js",
+    "ketenverzender": "node --env-file-if-exists=../../.env dist/ketenverzender/main.js",
+    "vernietig": "node --env-file-if-exists=../../.env dist/vernietiger/main.js",
     "migreer": "tsc -p tsconfig.build.json && node --env-file-if-exists=../../.env dist/database/migreer-cli.js",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:integratie": "vitest run --config vitest.integratie.config.ts"
   },
   "dependencies": {
-    "@aws-sdk/client-s3": "^3.1163.0",
-    "@nestjs/common": "^12.4.0",
-    "@nestjs/core": "^12.4.0",
-    "@nestjs/platform-express": "^12.4.0",
-    "jose": "^6.2.15",
-    "kysely": "^0.29.8",
-    "nodemailer": "^10.3.1",
+    "@aws-sdk/client-s3": "^3.1183.0",
+    "@nestjs/common": "^12.6.3",
+    "@nestjs/core": "^12.6.3",
+    "@nestjs/platform-express": "^12.6.3",
+    "jose": "^6.2.19",
+    "kysely": "^0.29.9",
+    "libxml2-wasm": "0.7.2",
+    "nodemailer": "^10.6.2",
     "pg": "^8.23.1",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@nestjs/testing": "^12.4.0",
+    "@nestjs/testing": "^12.6.3",
     "@types/pg": "^8.23.1"
   }
 }

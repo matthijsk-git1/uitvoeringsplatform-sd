@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { parseGemeente } from '../gemeente/gemeente.js';
 import { synthetischNummer } from '../testhulp/bsn.testhulp.js';
-import { GEEN_GEMEENTE, Log, logregel, soortVan } from './log.js';
+import { GEEN_GEMEENTE, gemeenteVanDatabase, Log, logregel, soortVan } from './log.js';
 
 // Synthetisch adres en nummer; ze mogen nooit in de log komen (security.md, ADR-0003).
 const ADRES = 'test-inwoner@voorbeeld.example';
@@ -73,6 +73,12 @@ describe('van een fout alleen de naam en de code, nooit de melding (security.md)
     expect(regel).not.toContain('recipients');
   });
 
+  it('een fout zonder eigen code: de code van de oorzaak, en ook daarvan niet de melding', () => {
+    const oorzaak = Object.assign(new Error(`connect ${ADRES}`), { code: 'ECONNREFUSED' });
+    expect(soortVan(new Error('x', { cause: oorzaak }))).toBe('Error (ECONNREFUSED)');
+    expect(soortVan(new Error('x', { cause: new Error(ADRES) }))).toBe('Error');
+  });
+
   it('een databasefout met een waarde in de melding: alleen de naam en de SQLSTATE', () => {
     // Zo ziet een fout van pg eruit: de naam is `error`, de waarde staat in de melding.
     const fout = Object.assign(new Error(`duplicate key value violates unique constraint (bsn)=(${BSN})`), {
@@ -107,5 +113,20 @@ describe('van een fout alleen de naam en de code, nooit de melding (security.md)
     const fout = Object.assign(new Error('x'), { name: ADRES, code: `fout ${ADRES}` });
 
     expect(soortVan(fout)).toBe('Error');
+  });
+});
+
+describe('gemeenteVanDatabase: de gemeente voor de log van een migratie (#196 punt 2)', () => {
+  it('haalt de gemeente uit de naam van de gemeentedatabase', () => {
+    expect(logregel(gemeenteVanDatabase('gemeente_vlietdorp'), 'migratie 0018: 0 taken')).toBe(
+      'vlietdorp: migratie 0018: 0 taken',
+    );
+    expect(gemeenteVanDatabase('gemeente_herstelproef_a1')).toBe('herstelproef_a1');
+  });
+
+  it('geeft "-" bij elke andere naam', () => {
+    for (const naam of ['beheer', 'gemeente_', 'gemeente_Vliet', 'gemeente_1a', 'xgemeente_vlietdorp', '', undefined]) {
+      expect(gemeenteVanDatabase(naam)).toBe(GEEN_GEMEENTE);
+    }
   });
 });

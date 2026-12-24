@@ -1,4 +1,6 @@
 version: 2
+# Dependabot zet de standaardlabels (`dependencies` en een label per ecosystem). `labels: []` hield ze
+# niet tegen en gaf elk label twee keer; niet opnieuw proberen (ADR-0009, aanvulling 2026-12-15).
 # Groepen over meer ecosystems heen: één pull request per groep, met een eigen schema.
 multi-ecosystem-groups:
   images-van-anderen:

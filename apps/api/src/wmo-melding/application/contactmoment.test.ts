@@ -8,13 +8,14 @@ import { GeheugenZaakopslag, volgnummers } from './geheugen-zaakopslag.testhulp.
 import { MeldingIndienen } from './melding-indienen.js';
 import { PersoonKoppelen } from './persoon-koppelen.js';
 import { ContactmomentTegelijkGeregistreerd, metNieuwePoging, type Transacties } from './zaakopslag.js';
+import { KEES_GEGEVENS, TESTBSN_A, TESTBSN_ONBEKEND } from '../../testhulp/bsn.testhulp.js';
 
 // Golden cases GC-033, GC-034 en GC-035: het contactmoment (R-019; R-VB2 en de besluiten voor de bouw in
-// besluiten-briefing-b.md). Gemeente Vlietdorp; ID's synthetisch [A]. Fatima is C-15, de collega C-20. Sam
-// Jansen is P-1, met `BSN-A` (111111111, synthetisch), en is bij de gemeente bekend. Tijden in UTC:
+// besluiten-briefing-b.md). Gemeente Vlietdorp; ID's synthetisch [A]. Fatima is C-15, de collega C-20. Kees
+// de Hoop is P-1, met `BSN-A` (het BSN van de eerste testinwoner), en is bij de gemeente bekend. Tijden in UTC:
 // 2026-11-20 14:00 Nederlandse tijd is 13:00 UTC (wintertijd).
 const vlietdorp = parseGemeente('vlietdorp', ['vlietdorp']);
-const BSN_A = parseBsn('111111111');
+const BSN_A = parseBsn(TESTBSN_A);
 const C15 = { id: 'C-15', gemeente: vlietdorp, rollen: ['consulent'] };
 const C20 = { id: 'C-20', gemeente: vlietdorp, rollen: ['consulent'] };
 const VRIJDAG = '2026-11-20T13:00:00.000Z';
@@ -27,13 +28,7 @@ function opzet() {
       id: 'P-1',
       bsn: BSN_A,
       bsnHerkomst: 'H-0',
-      voornamen: 'Sam',
-      achternaam: 'Jansen',
-      geboortedatum: '1985-02-14',
-      straat: 'Voorbeeldstraat',
-      huisnummer: '7',
-      postcode: '0000 ZZ',
-      woonplaats: 'Vlietdorp',
+      ...KEES_GEGEVENS,
       gegevensHerkomst: 'H-0',
     },
   ];
@@ -126,7 +121,7 @@ describe('het contactmoment (golden cases GC-033 t/m GC-035)', () => {
     t.zet(MAANDAG);
 
     const ingediend = await t.melden.indienen(
-      { id: 'u-sam', gemeente: vlietdorp, rollen: ['inwoner'], bsn: BSN_A },
+      { id: 'u-kees', gemeente: vlietdorp, rollen: ['inwoner'], bsn: BSN_A },
       { hulpvraag: 'Synthetisch: ik krijg het huishouden niet meer rond.', melding: { voor: 'zichzelf' } },
     );
 
@@ -142,16 +137,77 @@ describe('het contactmoment (golden cases GC-033 t/m GC-035)', () => {
   });
 });
 
+describe('na registreren als melding een bericht, als de cliënt al instemde (besluit 10; #274; V-KG3, V-KG4)', () => {
+  it('V-KG3: Kees stemde eerder in; de ontvangstbevestiging komt als bericht, toegankelijk op het moment van registreren', async () => {
+    const t = opzet();
+    t.opslag.instemmingen.push({ persoon: 'P-1', tijdstip: '2026-11-01T09:00:00.000Z' });
+    await t.vastleggen.vastleggen(C15, { kanaal: 'telefoon', onderwerp: 'algemene voorziening', bsn: BSN_A });
+    t.zet(MAANDAG);
+
+    const geregistreerd = await t.registreren.registreer(C20, 'K-1');
+
+    expect(t.opslag.berichten).toEqual([
+      {
+        id: expect.stringMatching(/^B-/),
+        persoon: 'P-1',
+        melding: 'M-1',
+        soort: 'ontvangstbevestiging',
+        inhoud: geregistreerd.bevestiging,
+        toegankelijkOp: MAANDAG,
+      },
+    ]);
+    // De datums volgen de meldingsdatum van het contactmoment (besluit B4), zoals GC-034.
+    expect(t.opslag.berichten[0]!.inhoud.persoonlijkPlan.totEnMet).toBe('2026-11-27');
+    expect(t.opslag.berichten[0]!.inhoud.onderzoek.einddatum).toBe('2027-01-04');
+    // Een eigen ID, niet afgeleid van de melding (KG11).
+    expect(t.opslag.berichten[0]!.id).not.toContain('M-1');
+    // Geen eigen auditregel en geen nieuwe instemming.
+    expect(t.opslag.audit.map((a) => a.regel.handeling)).toEqual([
+      'contactmoment vastleggen',
+      'koppelen',
+      'registreren als melding',
+    ]);
+    expect(t.opslag.instemmingen).toHaveLength(1);
+  });
+
+  it('V-KG4: zonder instemming geen bericht, en registreren vraagt er niet om', async () => {
+    const t = opzet();
+    await t.vastleggen.vastleggen(C15, { kanaal: 'telefoon', onderwerp: 'algemene voorziening', bsn: BSN_A });
+    t.zet(MAANDAG);
+
+    await t.registreren.registreer(C20, 'K-1');
+
+    expect(t.opslag.meldingen.map((m) => m.id)).toEqual(['M-1']);
+    expect(t.opslag.berichten).toEqual([]);
+    expect(t.opslag.instemmingen).toEqual([]);
+  });
+
+  it('een geweigerde registratie maakt geen bericht, ook met instemming', async () => {
+    const t = opzet();
+    t.opslag.instemmingen.push({ persoon: 'P-1', tijdstip: '2026-11-01T09:00:00.000Z' });
+    await t.vastleggen.vastleggen(C15, { kanaal: 'telefoon', onderwerp: 'algemene voorziening', bsn: BSN_A });
+    await t.registreren.registreer(C20, 'K-1');
+
+    await fout(t.registreren.registreer(C20, 'K-1'));
+
+    expect(t.opslag.berichten).toHaveLength(1);
+  });
+});
+
 describe('het contactmoment: randgevallen (R-019)', () => {
   it('een BSN dat de gemeente niet kent: 422 met een auditregel; niets vastgelegd en geen nieuwe persoon', async () => {
     const { opslag, vastleggen } = opzet();
 
     const weigering = await fout(
-      vastleggen.vastleggen(C15, { kanaal: 'telefoon', onderwerp: 'algemene voorziening', bsn: parseBsn('999999999') }),
+      vastleggen.vastleggen(C15, {
+        kanaal: 'telefoon',
+        onderwerp: 'algemene voorziening',
+        bsn: parseBsn(TESTBSN_ONBEKEND),
+      }),
     );
 
     expect(statusVoorWeigering(weigering)).toBe(422);
-    expect(String(weigering)).not.toContain('999999999');
+    expect(String(weigering)).not.toContain(TESTBSN_ONBEKEND);
     expect(opslag.contactmomenten).toEqual([]);
     expect(opslag.personen.map((p) => p.id)).toEqual(['P-1']);
     expect(opslag.audit.map((a) => a.regel.handeling)).toEqual(['contactmoment vastleggen geweigerd']);
@@ -235,6 +291,28 @@ describe('het contactmoment: randgevallen (R-019)', () => {
     expect(anders.pogingen()).toBe(1);
   });
 
+  it('een vormfout met een geldig BSN (#261): één auditregel van de weigering, zonder het BSN; niets vastgelegd', async () => {
+    const { opslag, vastleggen } = opzet();
+
+    await vastleggen.weigerVormMetBsn(C15);
+
+    expect(opslag.contactmomenten).toEqual([]);
+    expect(opslag.audit.map((a) => a.regel)).toEqual([
+      {
+        actor: 'C-15',
+        actortype: 'medewerker',
+        handeling: 'contactmoment vastleggen geweigerd',
+        objecttype: 'contactmoment',
+        objectId: 'K-1',
+        doel: 'contact vastleggen',
+      },
+    ]);
+    expect(opslag.audit.map((a) => a.gemeente)).toEqual([vlietdorp]);
+    const teamleider = { id: 'TL-1', gemeente: vlietdorp, rollen: ['teamleider'] };
+    await expect(vastleggen.weigerVormMetBsn(teamleider)).rejects.toThrow('Geen consulent');
+    expect(opslag.audit).toHaveLength(1);
+  });
+
   it('zonder de rol consulent geen contactmoment', async () => {
     const { vastleggen } = opzet();
     const teamleider = { id: 'TL-1', gemeente: vlietdorp, rollen: ['teamleider'] };
@@ -242,5 +320,18 @@ describe('het contactmoment: randgevallen (R-019)', () => {
     await expect(
       vastleggen.vastleggen(teamleider, { kanaal: 'telefoon', onderwerp: 'algemene voorziening' }),
     ).rejects.toThrow('Geen consulent');
+  });
+
+  it('zonder de rol consulent ook niet registreren als melding: geweigerd, niets geschreven (#302)', async () => {
+    const t = opzet();
+    await t.vastleggen.vastleggen(C15, { kanaal: 'telefoon', onderwerp: 'algemene voorziening', bsn: BSN_A });
+    const auditVoor = [...t.opslag.audit];
+    const teamleider = { id: 'TL-1', gemeente: vlietdorp, rollen: ['teamleider'] };
+    const inwoner = { id: 'u-kees', gemeente: vlietdorp, rollen: ['inwoner'] };
+
+    await expect(t.registreren.registreer(teamleider, 'K-1')).rejects.toThrow('Geen consulent');
+    await expect(t.registreren.registreer(inwoner, 'K-1')).rejects.toThrow('Geen consulent');
+    expect(t.opslag.meldingen).toEqual([]);
+    expect(t.opslag.audit).toEqual(auditVoor);
   });
 });

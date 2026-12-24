@@ -1,0 +1,285 @@
+import {
+  BadRequestException,
+  Body,
+  ConflictException,
+  Controller,
+  ForbiddenException,
+  Get,
+  HttpCode,
+  Inject,
+  Param,
+  Post,
+  Put,
+  Query,
+  UnprocessableEntityException,
+} from '@nestjs/common';
+import { z } from 'zod';
+import { HuidigeGebruiker, Rollen, ToegangInUseCase } from '../../../authenticatie/decorators.js';
+import type { Gebruiker } from '../../../authenticatie/token-controle.js';
+import {
+  alsHttpFout,
+  leesMeldingId,
+  leesPeildatum,
+} from '../../../wmo-melding/adapters/http/werkvoorraad.controller.js';
+import {
+  type Besluitmoment,
+  type BeschikkingVoorDeConsulent,
+  BeschikkingVoorbereiden,
+} from '../../application/beschikking-voorbereiden.js';
+import { type Besluit, type BesluitInDeLijst, Besluiten } from '../../application/besluiten.js';
+import { BeschikkingGeweigerd, GeenRol, StandVeranderd } from '../../application/dossier.js';
+import {
+  type OpnieuwVerstuurd,
+  OpnieuwVersturenKanNiet,
+  ToewijzingOpnieuwVersturen,
+} from '../../application/opnieuw-versturen.js';
+import { type Bekendgemaakt, BeschikkingVaststellen } from '../../application/vaststellen.js';
+import { MOTIVERING_MAX, REDEN_NIET_VIA_BERICHTENVERKEER_MAX } from '../../domain/conceptbeschikking.js';
+import { REDEN_NIET_OPNIEUW_VERSTUREN_MAX } from '../../domain/opnieuw-versturen.js';
+
+// Invoer aan de grens altijd met Zod (security.md). Alleen de vorm en een bovengrens aan de lengte; of de inhoud
+// klopt, toetst de use case, zodat een fout in de inhoud 422 met een auditregel geeft en geen 400 zonder.
+const tekst = (max: number) => z.string().max(max).nullish();
+const conceptSchema = z.strictObject({
+  conceptversie: z.number().int().positive().nullable(),
+  // Ruimer dan de grens van het domein, zodat "te lang" een 422 met een auditregel is.
+  motivering: tekst(MOTIVERING_MAX * 2),
+  ingangsdatum: tekst(10),
+  einddatum: tekst(10),
+  omvang: z.strictObject({ volume: z.number().nullish(), eenheid: tekst(200), frequentie: tekst(200) }).nullish(),
+  // R-031 (B-002 OP003): de reden is verplicht bij het vinkje; dat toetst de use case (422).
+  nietViaBerichtenverkeer: z.boolean().nullish(),
+  redenNietViaBerichtenverkeer: tekst(REDEN_NIET_VIA_BERICHTENVERKEER_MAX * 2),
+});
+// Wat er op het scherm stond (`GezieneVersies`): ontbreekt een van beide of klopt ze niet, dan weigert de use case met
+// 409 en een auditregel. `verslagversie` is null als er geen verslag stond.
+const gezieneVersies = {
+  versie: z.number().int().positive().optional(),
+  verslagversie: z.number().int().positive().nullish(),
+};
+const versieSchema = z.strictObject(gezieneVersies);
+const terugSchema = z.strictObject({
+  ...gezieneVersies,
+  reden: z.string().max(4000).optional(),
+});
+// Ruimer dan de grens van het domein, zodat "te lang" een 422 met een auditregel is.
+const nietOpnieuwSchema = z.strictObject({ reden: tekst(REDEN_NIET_OPNIEUW_VERSTUREN_MAX * 2) });
+const aanvraagIdSchema = z.string().regex(/^[A-Za-z0-9-]{1,64}$/);
+
+function leesBody<T>(schema: z.ZodType<T>, waarde: unknown): T {
+  const uitkomst = schema.safeParse(waarde ?? {});
+  if (!uitkomst.success) throw new BadRequestException('Ongeldig verzoek');
+  return uitkomst.data;
+}
+
+function leesAanvraagId(waarde: unknown): string {
+  const uitkomst = aanvraagIdSchema.safeParse(waarde);
+  if (!uitkomst.success) throw new BadRequestException('Ongeldig aanvraag-ID');
+  return uitkomst.data;
+}
+
+/**
+ * Weigeringen naar HTTP: zonder de rol 403; de stand is veranderd 409 met `reden`; een fout in de inhoud 422 met
+ * `reden` en, bij `onvolledig`, `ontbreekt`; mag niet of bestaat niet 404. Zonder gegevens van de melding of de
+ * persoon.
+ */
+function alsHttpFoutVanBeschikking(fout: unknown): unknown {
+  if (fout instanceof GeenRol) return new ForbiddenException();
+  if (fout instanceof StandVeranderd || fout instanceof OpnieuwVersturenKanNiet) {
+    return new ConflictException({
+      ...(new ConflictException(fout.message).getResponse() as object),
+      reden: fout.reden,
+    });
+  }
+  if (fout instanceof BeschikkingGeweigerd) {
+    return new UnprocessableEntityException({
+      ...(new UnprocessableEntityException(fout.message).getResponse() as object),
+      reden: fout.reden,
+      ...(fout.ontbreekt === undefined ? {} : { ontbreekt: fout.ontbreekt }),
+    });
+  }
+  return alsHttpFout(fout);
+}
+
+async function uitvoeren<T>(werk: () => Promise<T>): Promise<T> {
+  try {
+    return await werk();
+  } catch (fout) {
+    throw alsHttpFoutVanBeschikking(fout);
+  }
+}
+
+/**
+ * De conceptbeschikking voorbereiden (R-028; ADR-0037): routes op één melding, voor de consulent van die melding.
+ * Elke weigering op de toegang is 404 met een auditregel, ook zonder de rol consulent (`@ToegangInUseCase`, ADR-0020).
+ */
+@Controller('meldingen/:id/beschikking')
+export class BeschikkingController {
+  constructor(@Inject(BeschikkingVoorbereiden) private readonly voorbereiden: BeschikkingVoorbereiden) {}
+
+  @Get('momenten')
+  @ToegangInUseCase()
+  async momenten(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('id') id: unknown,
+    @Query('peildatum') peildatum: unknown,
+  ): Promise<Besluitmoment[]> {
+    return uitvoeren(() => this.voorbereiden.momenten(gebruiker, leesMeldingId(id), leesPeildatum(peildatum)));
+  }
+
+  @Get()
+  @ToegangInUseCase()
+  async inzien(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('id') id: unknown,
+  ): Promise<BeschikkingVoorDeConsulent> {
+    const melding = leesMeldingId(id);
+    return uitvoeren(() => this.voorbereiden.inzien(gebruiker, melding));
+  }
+
+  /** Slaat een versie van het concept op; onvolledig mag. 422 bij een fout in de vorm of zonder aanvraag. */
+  @Put('concept')
+  @ToegangInUseCase()
+  async opslaan(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('id') id: unknown,
+    @Body() body: unknown,
+  ): Promise<BeschikkingVoorDeConsulent> {
+    const melding = leesMeldingId(id);
+    const { conceptversie, ...invoer } = leesBody(conceptSchema, body);
+    return uitvoeren(() => this.voorbereiden.opslaan(gebruiker, melding, invoer, conceptversie));
+  }
+
+  /**
+   * Biedt de versie aan die de consulent zag. 422 met `ontbreekt` als een verplicht deel leeg is; 409 als het concept of
+   * het verslag veranderde.
+   */
+  @Post('aanbieden')
+  @HttpCode(200)
+  @ToegangInUseCase()
+  async aanbieden(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('id') id: unknown,
+    @Body() body: unknown,
+  ): Promise<BeschikkingVoorDeConsulent> {
+    const melding = leesMeldingId(id);
+    const invoer = leesBody(versieSchema, body);
+    return uitvoeren(() => this.voorbereiden.aanbieden(gebruiker, melding, invoer));
+  }
+}
+
+/**
+ * De lijst Besluiten en de toets (R-029; PL6; ADR-0037, optie 3A): op rol en doel, zonder toewijzing. De lijst vraagt
+ * de rol toetser of besluitvormer (anders 403 zonder auditregel, zoals de teamwerkvoorraad). Op één beschikking
+ * beslist de use case, zodat ook een weigering op de rol een auditregel schrijft; een inwoner krijgt 403 van de guard.
+ */
+@Controller('besluiten')
+export class BesluitenController {
+  constructor(
+    @Inject(Besluiten) private readonly besluiten: Besluiten,
+    @Inject(BeschikkingVaststellen) private readonly vaststellen: BeschikkingVaststellen,
+  ) {}
+
+  @Get()
+  @Rollen('toetser', 'besluitvormer')
+  async lijst(@HuidigeGebruiker() gebruiker: Gebruiker): Promise<{ besluiten: readonly BesluitInDeLijst[] }> {
+    return uitvoeren(() => this.besluiten.lijst(gebruiker));
+  }
+
+  @Get(':aanvraag')
+  @ToegangInUseCase()
+  async inzien(@HuidigeGebruiker() gebruiker: Gebruiker, @Param('aanvraag') id: unknown): Promise<Besluit> {
+    const aanvraag = leesAanvraagId(id);
+    return uitvoeren(() => this.besluiten.inzien(gebruiker, aanvraag));
+  }
+
+  /** Goedkeuren (handeling `toetsen`). 422 `eigen zaak` voor wie voorbereidde; 422 in een gemeente zonder toets. */
+  @Post(':aanvraag/goedkeuren')
+  @HttpCode(200)
+  @ToegangInUseCase()
+  async keurGoed(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('aanvraag') id: unknown,
+    @Body() body: unknown,
+  ): Promise<Besluit> {
+    const aanvraag = leesAanvraagId(id);
+    const invoer = leesBody(versieSchema, body);
+    return uitvoeren(() => this.besluiten.keurGoed(gebruiker, aanvraag, invoer));
+  }
+
+  /** Terugsturen met een reden; zonder reden 422. */
+  @Post(':aanvraag/terugsturen')
+  @HttpCode(200)
+  @ToegangInUseCase()
+  async stuurTerug(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('aanvraag') id: unknown,
+    @Body() body: unknown,
+  ): Promise<Besluit> {
+    const aanvraag = leesAanvraagId(id);
+    const invoer = leesBody(terugSchema, body);
+    return uitvoeren(() => this.besluiten.stuurTerug(gebruiker, aanvraag, invoer));
+  }
+
+  /**
+   * Vaststellen en bekendmaken (R-030): één handeling, voor de besluitvormer. 403 met een auditregel zonder de rol;
+   * 422 met `reden` als het concept niet is aangeboden of (waar de gemeente toetst) niet is goedgekeurd, als een
+   * verplicht deel ontbreekt (`ontbreekt`) of als de cliënt niet instemde met het portaal; 409 als de beschikking al
+   * is bekendgemaakt, of als het concept of het verslag veranderde.
+   */
+  @Post(':aanvraag/vaststellen')
+  @HttpCode(200)
+  @ToegangInUseCase()
+  async stelVast(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('aanvraag') id: unknown,
+    @Body() body: unknown,
+  ): Promise<Bekendgemaakt> {
+    const aanvraag = leesAanvraagId(id);
+    const invoer = leesBody(versieSchema, body);
+    return uitvoeren(() => this.vaststellen.stelVast(gebruiker, aanvraag, invoer));
+  }
+}
+
+/**
+ * Opnieuw versturen (R-033; ADR-0038, optie 7A): de consulent van de melding, vanuit een open taak `retourbericht`.
+ * Opnieuw versturen zonder body. Elke weigering op de toegang, een onbekende taak of een taak van een andere soort is 404 met een
+ * auditregel (`@ToegangInUseCase`, ADR-0020); 409 met `reden` als de taak al is afgehandeld of er al een later bericht
+ * is; 422 met `reden` als de cliënt geen BSN heeft, de BRP hem niet kent of de gemeente niet is ingesteld.
+ */
+@Controller('meldingen/:id/taken/:taak')
+export class ToewijzingController {
+  constructor(@Inject(ToewijzingOpnieuwVersturen) private readonly opnieuw: ToewijzingOpnieuwVersturen) {}
+
+  @Post('opnieuw-versturen')
+  @HttpCode(200)
+  @ToegangInUseCase()
+  async verstuurOpnieuw(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('id') id: unknown,
+    @Param('taak') taak: unknown,
+  ): Promise<OpnieuwVerstuurd> {
+    const melding = leesMeldingId(id);
+    const taakId = leesMeldingId(taak);
+    return uitvoeren(() => this.opnieuw.verstuurOpnieuw(gebruiker, melding, taakId));
+  }
+
+  /**
+   * De taak afhandelen zonder opnieuw te versturen (ADR-0038, aanvulling 2026-12-20), met `reden`. 404 zoals hierboven;
+   * 409 met `reden` als de taak al is afgehandeld; 422 met `reden` zonder reden of met een te lange reden.
+   */
+  @Post('niet-opnieuw-versturen')
+  @HttpCode(200)
+  @ToegangInUseCase()
+  async handelAfZonderVersturen(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('id') id: unknown,
+    @Param('taak') taak: unknown,
+    @Body() body: unknown,
+  ): Promise<OpnieuwVerstuurd> {
+    const melding = leesMeldingId(id);
+    const taakId = leesMeldingId(taak);
+    const invoer = leesBody(nietOpnieuwSchema, body);
+    return uitvoeren(() => this.opnieuw.handelAfZonderVersturen(gebruiker, melding, taakId, invoer));
+  }
+}

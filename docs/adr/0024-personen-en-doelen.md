@@ -97,7 +97,7 @@ Wat de wet zegt (uitgewerkt in het besluitendocument, "Wat de bronnen zeggen"):
     een mens beslist of ze mee veranderen, en tot dan blijft `melding behandelen` bij oppakken staan.
     [F]/[Q]
   - De werkvoorraad en het inzien van een melding krijgen persoonsgegevens; de veldenlijst per doel
-    en de test erop worden verplicht (P6), ook in het dreigingsmodel. [P]
+    en de test erop worden verplicht (P6), ook in het dreigingsmodel. [F] (aanvulling 2026-12-03)
   - Testgegevens met officiële test-BSN's; de demomeldingen (`DEMO-*`) krijgen synthetische
     personen. [P]
 - Omkeerbaarheid:
@@ -106,3 +106,33 @@ Wat de wet zegt (uitgewerkt in het besluitendocument, "Wat de bronnen zeggen"):
   - De lijst met doelen is code; een doel toevoegen is goedkoop, een doel hernoemen raakt de audit
     (append-only). [P]
   - Het huishouden als eenheid (Inkomen) kan er later naast komen zonder de persoon te wijzigen. [A]
+
+## Aanvulling (2026-12-03): de veldenlijst voor het doel `onderzoek` (#311 punt 1)
+
+- [F] Bij Gevolgen stond als [P]: "de veldenlijst per doel en de test erop worden verplicht (P6)". Dat gold al voor de
+  teamwerkvoorraad (`TEAMWERKVOORRAAD_VELDEN`), de eigen zaak en melding van de inwoner (`EIGEN_ZAAK_VELDEN`,
+  `EIGEN_MELDING_VELDEN`) en mijn teams (`MIJN_TEAMS_VELDEN`), maar niet voor het doel `onderzoek`, waar de consulent
+  de meeste persoonsgegevens ziet.
+- [F] Nu heeft elk antwoord van dat doel een vaste lijst naast het type, ook genest: `WERKVOORRAAD_VELDEN`
+  (`werkvoorraad-regel.ts`), `MELDING_DETAIL_VELDEN` (detail, onderzoek, taak), `CONCEPT_VELDEN` (concept, onderwerp,
+  versie, reactie, correctie), `DOCUMENT_VELDEN`, `VERSTREKT_VELDEN`, `VERWERKT_VELDEN`, `NIET_OVERGENOMEN_VELDEN` en
+  `OPGEPAKT_VELDEN`. Elke lijst is `as const satisfies` het type, dus een veld dat niet bestaat, haalt de typecheck niet.
+- [F] De use case kiest elk veld zelf en geeft niets uit de opslag door met `...`. Het concept gaf de reactie van de
+  cliënt zoals de opslag haar teruggaf; een adapter met een te brede select had zo meer in het antwoord gezet. Dat is
+  hersteld.
+- [F] `velden-onderzoek.test.ts` toetst met een opslag die naam, BSN en adres meegeeft dat de sleutels precies de lijst
+  zijn, op elk niveau, en dat die gegevens niet in het antwoord staan; de lijst zelf ligt in de test vast, zodat een
+  extra veld een bewuste wijziging van de test vraagt. Verstrekken, de correcties en oppakken toetsen de sleutels in
+  hun eigen tests. Er viel geen veld weg: werkplek en portaal merken niets.
+
+## Aanvulling 2026-12-23 • Minimaal taaksignaal (AUD-020)
+
+Besloten door Matthijs. Voor het doel `onderzoek` ziet de toegewezen Wmo-consulent in de eigen werkvoorraad
+bij een open terugsturing één extra veld, `besluitTeruggestuurd: true` (VELDEN_BIJ_TERUGSTUREN).
+Mijn taken en het zaakoverzicht gebruiken de bestaande taakvelden met de soort `besluit teruggestuurd`.
+Zo kan de consulent de lopende beslistermijn bewaken en het werk hervatten. De bestaande raadpleging per
+melding blijft gelden. De teamlijst en het portaal krijgen geen signaal.
+
+De reden, de toetser en de inhoud van het besluit worden hiervoor niet geselecteerd. Alleen na afzonderlijk
+openen van het besluit volgt een nieuwe controle van toewijzing, rol en doel `besluit voorbereiden`, met
+een eigen auditregel. Zie ADR-0037 voor de afleiding.

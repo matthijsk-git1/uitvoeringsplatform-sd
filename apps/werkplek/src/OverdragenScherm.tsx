@@ -4,7 +4,8 @@ import { Heading } from '@nl-design-system-candidate/heading-react/css';
 import { Link } from '@nl-design-system-candidate/link-react/css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 // Een mededeling, zoals een fout of een bevestiging; niet te verwarren met een Wmo-melding.
-import { Melding as Mededeling } from '@uitvoeringsplatform/design-system/melding';
+import { Keuzelijst } from '@uitvoeringsplatform/design-system/keuzelijst';
+import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { Veld, type Veldkoppeling } from '@uitvoeringsplatform/design-system/veld';
 import { type FormEvent, type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { metPeildatum } from './adres';
@@ -12,8 +13,8 @@ import { BffFout } from './bff/basis';
 import { HERVERDEELREDENEN } from './bff/herverdelen';
 import { haalMijnTeams, type MijnTeam, type MijnTeams } from './bff/mijn-teams';
 import { draagOver, type Overdracht } from './bff/overdragen';
-import { MAX_TOELICHTING } from './herverdeeleisen';
-import { FOUT_BIJ_OVERDRAGEN, type Overdrachtveld } from './overdrachtfouten';
+import { MAX_TOELICHTING, WOORDEN_BIJ_REDEN } from './herverdeeleisen';
+import { foutBijOverdragen, type Overdrachtveld } from './overdrachtfouten';
 import { type Keuze, teamnamen } from './teamnamen';
 
 // Werk overdragen (T3; R-010, R-022; ADR-0027; plan-werkplek-herverdelen-en-overdragen.md): de teamleider draagt in
@@ -28,14 +29,6 @@ import { type Keuze, teamnamen } from './teamnamen';
 // scherm "Kies een team" bij dat veld, zonder aanroep. Zo'n poging komt niet in de audit, want de API ziet hem niet.
 // Hoeveel meldingen er overgaan, staat er pas na het bevestigen: geen route geeft dat vooraf, en de teamwerkvoorraad
 // tellen is rekenwerk in de frontend (plan, T3).
-
-/** De woorden bij de redenen van de API (C-R05). */
-const REDEN: Record<(typeof HERVERDEELREDENEN)[number], string> = {
-  afwezig: 'Afwezig',
-  'uit dienst': 'Uit dienst',
-  'te hoge belasting': 'Te hoge belasting',
-  anders: 'Anders',
-};
 
 /** De vaste zin bij een 403: zonder de rol teamleider, zowel bij de teams als bij overdragen. */
 const GEEN_TEAMLEIDER = 'Alleen een teamleider kan werk overdragen.';
@@ -240,16 +233,16 @@ function Overdrachtformulier({ mijnTeams, peildatum }: { mijnTeams: MijnTeams; p
         );
         return;
       case 'ongeldig': {
-        const bekend = FOUT_BIJ_OVERDRAGEN[overdracht.fout];
+        const bekend = foutBijOverdragen(overdracht.reden);
         if (bekend) {
           zetFouten({ [bekend.veld]: bekend.tekst });
           zetUitkomst({ soort: 'fout', inhoud: 'Er is niets overgedragen. Kijk bij het veld wat er mist.' });
           zetFocusOp({ veld: bekend.veld });
         } else {
           fout(
-            overdracht.fout === ''
+            overdracht.reden === ''
               ? 'Overdragen is niet gelukt. Probeer het opnieuw.'
-              : `Er is niets overgedragen: ${overdracht.fout}.`,
+              : `Er is niets overgedragen: ${overdracht.reden}.`,
           );
         }
         return;
@@ -279,20 +272,13 @@ function Overdrachtformulier({ mijnTeams, peildatum }: { mijnTeams: MijnTeams; p
   }
 
   const consulentkeuze = (koppeling: Veldkoppeling, waarde: string, zet: (w: string) => void) => (
-    <select {...koppeling} value={waarde} onChange={(e) => zet(e.target.value)}>
-      {team === '' ? (
-        <option value="">Kies eerst een team</option>
-      ) : (
-        <>
-          <option value="">Kies een consulent</option>
-          {consulenten.map((k) => (
-            <option key={k.id} value={k.id}>
-              {k.label}
-            </option>
-          ))}
-        </>
-      )}
-    </select>
+    <Keuzelijst
+      koppeling={koppeling}
+      leeg={team === '' ? 'Kies eerst een team' : 'Kies een consulent'}
+      opties={team === '' ? [] : consulenten.map((k) => ({ waarde: k.id, label: k.label }))}
+      gekozen={waarde}
+      onKies={zet}
+    />
   );
 
   return (
@@ -314,14 +300,13 @@ function Overdrachtformulier({ mijnTeams, peildatum }: { mijnTeams: MijnTeams; p
         ) : (
           <Veld id={`${id}-team`} label="Team" uitleg="De teams waarvan je teamleider bent." fout={fouten.team}>
             {(koppeling) => (
-              <select {...koppeling} value={team} onChange={(e) => kiesTeam(e.target.value)}>
-                <option value="">Kies een team</option>
-                {teamkeuzes(mijnTeams.teams).map((k) => (
-                  <option key={k.id} value={k.id}>
-                    {k.label}
-                  </option>
-                ))}
-              </select>
+              <Keuzelijst
+                koppeling={koppeling}
+                leeg="Kies een team"
+                opties={teamkeuzes(mijnTeams.teams).map((k) => ({ waarde: k.id, label: k.label }))}
+                gekozen={team}
+                onKies={kiesTeam}
+              />
             )}
           </Veld>
         )}
@@ -333,14 +318,13 @@ function Overdrachtformulier({ mijnTeams, peildatum }: { mijnTeams: MijnTeams; p
         </Veld>
         <Veld id={`${id}-reden`} label="Reden" fout={fouten.reden}>
           {(koppeling) => (
-            <select {...koppeling} value={reden} onChange={(e) => zetReden(e.target.value)}>
-              <option value="">Kies een reden</option>
-              {HERVERDEELREDENEN.map((r) => (
-                <option key={r} value={r}>
-                  {REDEN[r]}
-                </option>
-              ))}
-            </select>
+            <Keuzelijst
+              koppeling={koppeling}
+              leeg="Kies een reden"
+              opties={HERVERDEELREDENEN.map((r) => ({ waarde: r, label: WOORDEN_BIJ_REDEN[r] }))}
+              gekozen={reden}
+              onKies={zetReden}
+            />
           )}
         </Veld>
         <Veld

@@ -19,6 +19,7 @@ import { MijnTeamsBekijken } from '../../application/mijn-teams-bekijken.js';
 import type { MijnTeamstransacties } from '../../application/poorten.js';
 import type { LidMetNaam } from '../../domain/team.js';
 import { MijnTeamsController } from './mijn-teams.controller.js';
+import { TESTBSN_A } from '../../../testhulp/bsn.testhulp.js';
 
 // GET /mijn-teams over HTTP (ADR-0034), met de echte guards en tokencontrole, en een opslag in het geheugen per
 // gemeente. De negatieve gevallen uit het plan: zonder, verlopen of vervalst token 401; een inwoner of consulent 403
@@ -193,13 +194,13 @@ describe('GET /mijn-teams (ADR-0034)', () => {
   it.each([
     ['een consulent (ook met een lidmaatschap in een team)', 'u-fatima', ['consulent']],
     ['een consulent met het interne ID van een teamleider', 'u-tara', ['consulent']],
-    ['een inwoner', 'u-sam', ['inwoner']],
+    ['een inwoner', 'u-kees', ['inwoner']],
   ])('%s: 403, geen auditregel, niets gelezen', async (_omschrijving, sub, rollen) => {
     const token = await maakToken(sleutels, {
       realm: 'vlietdorp',
       rollen,
       sub,
-      ...(rollen.includes('inwoner') ? { bsn: '999993653' } : {}),
+      ...(rollen.includes('inwoner') ? { bsn: TESTBSN_A } : {}),
     });
 
     expect((await vraag(token)).status).toBe(403);

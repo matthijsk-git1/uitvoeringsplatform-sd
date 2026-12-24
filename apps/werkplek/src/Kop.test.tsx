@@ -29,6 +29,7 @@ describe('de kop van de consulent', () => {
     const navigatie = within(k.getByRole('navigation', { name: 'Werkplek' }));
     expect(navigatie.getAllByRole('link').map((l) => l.textContent)).toEqual([
       'Mijn werkvoorraad',
+      'Mijn taken',
       'Contactmoment vastleggen',
     ]);
     expect(navigatie.getByRole('link', { name: 'Mijn werkvoorraad' }).getAttribute('aria-current')).toBe('page');
@@ -125,12 +126,14 @@ describe('de kop van de teamleider', () => {
 
   const links = async () => within((await kop()).getByRole('navigation', { name: 'Werkplek' })).getAllByRole('link');
 
-  it('alleen teamleider, op het startscherm: de teamwerkvoorraad als huidig scherm, en werk overdragen', async () => {
+  it('alleen teamleider, op het startscherm: de teamwerkvoorraad als huidig scherm, werk overdragen en de vernietigingslijst', async () => {
     bff.ingelogd(teamleider);
     render(<App />);
 
-    const [link, overdragen, ...rest] = await links();
+    const [link, overdragen, vernietigingslijst, ...rest] = await links();
     expect(rest).toHaveLength(0);
+    expect(vernietigingslijst?.textContent).toBe('Vernietigingslijst');
+    expect(vernietigingslijst?.getAttribute('href')).toBe('/vernietigingslijst');
     expect(overdragen?.textContent).toBe('Werk overdragen');
     expect(overdragen?.getAttribute('href')).toBe('/team/overdragen');
     expect(overdragen?.hasAttribute('aria-current')).toBe(false);
@@ -147,11 +150,13 @@ describe('de kop van de teamleider', () => {
     const gevonden = await links();
     expect(gevonden.map((l) => l.textContent)).toEqual([
       'Mijn werkvoorraad',
+      'Mijn taken',
       'Teamwerkvoorraad',
       'Werk overdragen',
+      'Vernietigingslijst',
       'Contactmoment vastleggen',
     ]);
-    expect(gevonden.map((l) => l.getAttribute('aria-current'))).toEqual(['page', null, null, null]);
+    expect(gevonden.map((l) => l.getAttribute('aria-current'))).toEqual(['page', null, null, null, null, null]);
     expect((await kop()).getByText('Heuvelstad · Werkplek Wmo')).toBeDefined();
   });
 
@@ -164,11 +169,13 @@ describe('de kop van de teamleider', () => {
     const gevonden = await links();
     expect(gevonden.map((l) => l.getAttribute('href'))).toEqual([
       '/?peildatum=2026-11-16',
+      '/taken?peildatum=2026-11-16',
       '/team?peildatum=2026-11-16',
       '/team/overdragen?peildatum=2026-11-16',
+      '/vernietigingslijst?peildatum=2026-11-16',
       '/contactmoment?peildatum=2026-11-16',
     ]);
-    expect(gevonden.map((l) => l.getAttribute('aria-current'))).toEqual([null, 'page', null, null]);
+    expect(gevonden.map((l) => l.getAttribute('aria-current'))).toEqual([null, null, 'page', null, null, null]);
   });
 
   it('op het adres van een zaak: de teamwerkvoorraad is een link terug, niet het huidige scherm', async () => {

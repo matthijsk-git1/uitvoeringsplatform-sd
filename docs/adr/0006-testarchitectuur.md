@@ -24,7 +24,43 @@ Uitwerking browserdriver:
 - Aanvulling (2026-10-17, bouwplan teamleider, beslispunt 3): een uitgevoerd scenario waarvoor de werkplek nog geen scherm heeft, staat in `ALLEEN_VIA_DE_API` in `tests/scenarios.ts`, met een reden. De browserrun slaat het over; de API-run voert het uit. `controleer-scenarios.ts` bewaakt dat zo'n scenario uitgevoerd is en een reden heeft. Eerste gebruik: de scenario's waarin een teamleider handelt (besluiten-teamleider T7). Komt het scherm er, dan gaat het scenario uit de lijst.
 - Toegankelijkheid: `tests/toegankelijkheid/werkplek.ts` draait axe op elke pagina en toestand van de werkplek (startscherm, ook na een mislukte inlog; werkvoorraad met alle termijnstatussen; een melding, ook na oppakken en als hij niet gevonden wordt), met de regels voor WCAG 2.0, 2.1 en 2.2 op niveau A en AA. Elke overtreding laat de omgevingstest falen. Een automatische check vindt maar een deel van de problemen; handmatig toetsen blijft nodig (PoC-plan). Een tijdelijk te laag contrast op de knop Oppakken liet de check falen terwijl alle functionele tests groen bleven (2026-10-17).
 - Aanvulling (2026-10-19): dezelfde browserrun en axe draaien ook tegen het lokale cluster (`scripts/cluster/specificaties.sh`, ADR-0021), achter nginx in plaats van `vite preview`. De scenario's in `ALLEEN_VIA_DE_API` draaien daar niet: de API is van buiten het cluster niet bereikbaar. Ze draaien wel in de omgevingstest.
+- Aanvulling (2026-12-05, drift): axe draait ook op het portaal (ADR-0026): `tests/toegankelijkheid/portaal.ts`, op elk scherm en elke toestand, op het formaat van een telefoon en van een laptop, met dezelfde regels voor WCAG A en AA en zonder horizontaal scrollen; elke schending van de CSP faalt ook (LES-0006). De toestanden van de werkplek staan inmiddels per scherm in `tests/toegankelijkheid/werkplek/`. Beide draaien in de omgevingstest en in `pnpm cluster:specificaties`.
 - Bewijs dat de tweede driver iets toevoegt: een fout die alleen in de frontend zat (een verkeerd getoonde termijnstatus) liet de browserrun falen terwijl de API-run groen bleef (2026-10-17).
+
+## Aanvulling (2026-12-12, Matthijs): in het cluster een selectie van de scenario's
+
+Akkoord van Matthijs op het voorstel, 2026-12-12. Vervangt de aanvulling van 2026-10-19 hierboven op één punt.
+
+- [F] De omgevingstest blijft elk uitgevoerd scenario twee keer draaien: via de API en via de browser.
+- [F] Tegen het cluster draait op een pull request en op `main` niet meer dezelfde browserrun, maar de selectie
+  `IN_HET_CLUSTER` uit `tests/scenarios.ts`. Alle scenario's draaien er wekelijks, handmatig, met het label
+  `cluster` en als de pull request de uitrol zelf raakt (ADR-0021, aanvulling 2026-12-12). Axe draait er nog
+  steeds op elk scherm.
+- [P] De keuze: per specificatie het scenario dat door de meeste lagen schrijft die alleen het cluster echt heeft
+  (nginx met zijn grens op de body, de BFF achter de proxy, TLS naar postgres, https naar de objectopslag), liefst
+  door werkplek en portaal allebei. Een tweede alleen voor een duidelijk ander pad.
+- [F] `controleer-scenarios.ts` bewaakt de selectie: elk scenario erin bestaat, is uitgevoerd en loopt via de
+  browser (niet in `ALLEEN_VIA_DE_API`), geen scenario staat er dubbel in, en elke specificatie met een scenario
+  via de browser heeft er minstens één en hoogstens twee. Een nieuwe specificatie blijft zo niet stil buiten het
+  cluster, en de selectie groeit niet ongemerkt terug naar alles. Elke regel heeft een geval in
+  `scripts/ci/test-controles.sh`.
+
+## Aanvulling (2026-12-22, Matthijs): de agent schrijft ook specificaties en golden cases
+
+Keuze van Matthijs op 2026-12-22: "Loslaten, met één grens". Vervangt de laatste zin van het besluit hierboven
+("Specificaties en golden cases zijn alleen-lezen voor de agent") en de werkwijze in de aanvulling van 2026-10-27.
+
+- [F] Claude Code schrijft en wijzigt specificaties en golden cases zelf, in `tests/specificaties/` en
+  `docs/context/*/golden-cases/`. De merge door Matthijs is de goedkeuring; een apart script om goed te keuren is
+  niet meer nodig.
+- [F] De grens: wijzigt of vervalt een bestaand scenario of een bestaande golden case, dan staat dat met de reden
+  bovenaan de pull request. Het gebeurt nooit alleen om een test groen te krijgen.
+- [F] `.claude/settings.json` en `.claude/hooks/` blijven alleen-lezen voor de agent.
+- [P] Waarom een grens: de specificaties zijn de maatstaf voor code die dezelfde agent schrijft. Past hij een
+  scenario stil aan, dan wordt een rode test groen terwijl de fout er nog zit.
+- [F] Niets dwingt de grens af: geen hook en geen controle in de pipeline. Ze rust op `CLAUDE.md` en op wie de pull
+  request leest. De wijziging zelf staat altijd in de diff.
+- Omkeerbaarheid: hoog; de regel en de hook kunnen terug.
 
 ## Aanvulling (2026-10-27, Matthijs): de geselecteerde kernhandelingen
 
@@ -41,6 +77,6 @@ Aanleiding: de drift-check van 2026-10-27 (#134, punt 3) en beslispunt 1 uit `do
 
 ## Gevolgen
 
-- Positief: tests overleven UI-wijzigingen; frontendlogica wordt zichtbaar; de agent kan de lat niet verlagen.
+- Positief: tests overleven UI-wijzigingen; frontendlogica wordt zichtbaar; de agent kan de lat niet verlagen (sinds 2026-12-22 niet meer afgedwongen, zie de aanvulling).
 - Negatief: meer opzetwerk aan het begin.
 - Omkeerbaarheid: hoog.

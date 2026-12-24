@@ -1,12 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import {
-  consulentenVan,
-  isTeamleiderVanTeam,
-  type LidMetNaam,
-  opNaamDanId,
-  parseTeamrol,
-  teamsAlsTeamleider,
-} from './team.js';
+import { opNaamDanId } from '../../volgorde.js';
+import { consulentenVan, isTeamleiderVanTeam, type LidMetNaam, parseTeamrol, teamsAlsTeamleider } from './team.js';
 
 describe('R-022 teamleiderschap per team (besluiten-teamleider T1, T5)', () => {
   it('teamleider van een team met de rol teamleider in dat team, ook naast de rol consulent', () => {

@@ -1,20 +1,31 @@
 import { uniekId } from '../../drivers/context.ts';
-import { vraagCorrectieAlsTestgegeven } from '../../drivers/database/testgegevens-via-de-database.ts';
+import {
+  deelVerslagAlsTestgegeven,
+  verwerkCorrectieAlsTestgegeven,
+  vraagCorrectieAlsTestgegeven,
+} from '../../drivers/database/testgegevens-via-de-database.ts';
 import { PEILDATUM, type Scherm, TESTGEBRUIKERS, url } from './scherm.ts';
 
 // Het verslag van het onderzoek (W4) in de toestanden die de testgegevens kunnen klaarzetten: nog geen verslag,
 // een weigering van de API (niet van toepassing zonder reden, 422), na het opslaan, en delen met de inwoner: de vraag,
 // geweigerd met lege onderwerpen (de fout aan elk leeg veld) en geweigerd zonder instemming. Een eigen melding per run,
 // dus geen verslag van een andere test (LES-0011). Die melding heeft geen cliënt, dus delen wordt nooit gedeeld: de API
-// zegt "geen instemming" (`verslag-verstrekken.ts`). Gedeeld, even bezet (503) en al gedeeld toetsen de componenttests
+// zegt "geen instemming" (`verslag-verstrekken.ts`). Even bezet (503) en al gedeeld toetsen de componenttests
 // (`apps/werkplek/src/VerslagScherm.test.tsx`) en het schermenboek; die schermen gebruiken dezelfde bouwstenen.
 // Een correctie afhandelen (V4) vraagt een gedeeld verslag met een correctieverzoek: dat zet de databasedriver klaar
 // als testgegeven bij een tweede eigen melding (`vraagCorrectieAlsTestgegeven`), ook in het cluster, waar de API van
 // buiten niet bereikbaar is. De cliënt heeft geen instemming met het portaal, dus verwerken zou niet lukken; de check
 // toetst verwerken met "niets veranderd" en neemt het verzoek daarna niet over, zodat er niets openblijft (LES-0011).
+// Een gedeeld verslag zonder verzoek, en een verslag met een verzoek dat is verwerkt in versie 2, zet de databasedriver
+// ook klaar, elk bij een eigen melding (`deelVerslagAlsTestgegeven`, `verwerkCorrectieAlsTestgegeven`). Bij het tweede
+// opent de check het blok met wat er in versie 2 veranderde (#273); dat haalt de verschillen bij de API op.
 
 const MELDING = 'T-verslag';
 const MET_CORRECTIE = 'T-verslag-correctie';
+const GEDEELD = 'T-verslag-gedeeld';
+const VERWERKT = 'T-verslag-verwerkt';
+
+const adres = (melding: string) => url(`/meldingen/${uniekId(melding)}/verslag?peildatum=${PEILDATUM}`);
 
 const { naam: consulent, gemeente } = TESTGEBRUIKERS.consulent;
 
@@ -28,12 +39,16 @@ export const scherm: Scherm = {
       uniekId(MET_CORRECTIE),
       'Synthetisch: bij onderwerp a staat niet wat ik zei.',
     );
+    await beheer.wijsMeldingToe(gemeente, GEDEELD, '2026-11-02', consulent);
+    await deelVerslagAlsTestgegeven(gemeente, uniekId(GEDEELD));
+    await beheer.wijsMeldingToe(gemeente, VERWERKT, '2026-11-02', consulent);
+    await verwerkCorrectieAlsTestgegeven(gemeente, uniekId(VERWERKT), 'Synthetisch: ik woon niet alleen.');
   },
   toestanden: [
     {
       naam: 'verslag zonder inhoud, met de zeven onderwerpen',
       async zet(pagina) {
-        await pagina.goto(url(`/meldingen/${uniekId(MELDING)}/verslag?peildatum=${PEILDATUM}`));
+        await pagina.goto(adres(MELDING));
         await pagina.getByRole('region', { name: 'Onderwerp g' }).waitFor();
       },
     },
@@ -98,6 +113,10 @@ export const scherm: Scherm = {
       naam: 'zaak met een open taak correctieverzoek, van jou, met de link naar het verzoek',
       async zet(pagina) {
         await pagina.goto(url(`/meldingen/${uniekId(MET_CORRECTIE)}?peildatum=${PEILDATUM}`));
+        await pagina
+          .getByRole('region', { name: 'Zaakverloop' })
+          .getByText('Correctieverzoek ontvangen', { exact: true })
+          .waitFor();
         await pagina.getByRole('region', { name: 'Taken' }).getByRole('cell', { name: 'van jou' }).first().waitFor();
       },
     },
@@ -149,6 +168,28 @@ export const scherm: Scherm = {
           .getByRole('status')
           .getByText(/^Het correctieverzoek is niet overgenomen/)
           .waitFor();
+      },
+    },
+    {
+      naam: 'verslag gedeeld, op slot, zonder correctieverzoek',
+      async zet(pagina) {
+        await pagina.goto(adres(GEDEELD));
+        await pagina.getByText(/Een nieuwe versie komt er alleen met een correctieverzoek/).waitFor();
+      },
+    },
+    {
+      naam: 'verslag met een correctieverzoek verwerkt in versie 2',
+      async zet(pagina) {
+        await pagina.goto(adres(VERWERKT));
+        await pagina.getByRole('table', { name: 'Versies van het verslag' }).waitFor();
+        await pagina.getByText('verwerkt in versie 2').first().waitFor();
+      },
+    },
+    {
+      naam: 'verslag: wat veranderde in versie 2, het blok open',
+      async zet(pagina) {
+        await pagina.getByText(/^Wat veranderde in versie 2/).click();
+        await pagina.getByRole('heading', { name: 'Onderwerp a: veranderd' }).waitFor();
       },
     },
   ],

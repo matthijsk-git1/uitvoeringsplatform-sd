@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { AuditRegel } from '../../audit/audittrail.js';
 import { type GemeenteId, parseGemeente } from '../../gemeente/gemeente.js';
-import { kalenderdatum } from '../domain/kalenderdatum.js';
+import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { MeldingInzien, MeldingNietGevonden } from './melding-inzien.js';
 import type { MeldingGegevens } from './poorten.js';
-import { WerkvoorraadBekijken } from './werkvoorraad-bekijken.js';
+import { GeenConsulent, WerkvoorraadBekijken } from './werkvoorraad-bekijken.js';
 
 const vlietdorp = parseGemeente('vlietdorp', ['vlietdorp']);
 const fatima = { id: 'u-fatima', gemeente: vlietdorp, rollen: ['consulent'] };
@@ -38,7 +38,14 @@ function opzet(extra: MeldingGegevens[] = []) {
     audit,
     werkvoorraad: new WerkvoorraadBekijken(lezer, schrijver, vandaag),
     inzien: new MeldingInzien(lezer, schrijver, vandaag, {
-      inhoud: async () => ({ hulpvraag: null, eersteVerstrekking: null, taken: [] }),
+      inhoud: async () => ({
+        reactietijden: [],
+        correctietijden: [],
+        documenttijden: [],
+        hulpvraag: null,
+        eersteVerstrekking: null,
+        taken: [],
+      }),
     }),
   };
 }
@@ -66,6 +73,50 @@ describe('werkvoorraad bekijken', () => {
       resterendeDagen: 7,
     });
     expect(m3?.uitleg).toContain('zes weken na de melding van 12 oktober 2026');
+  });
+
+  describe('besluit 9: onderzoek uitgevoerd (R-002, R-003, R-013; concepten V-TS1 en V-TS2)', () => {
+    // Zoals GC-063: M-7 van 2026-09-28 (einde 2026-11-09), verslag verstrekt op 2026-11-09 om 10:00 Nederlandse tijd.
+    const uitgevoerd: MeldingGegevens = {
+      id: 'M-7',
+      meldingsdatum: '2026-09-28',
+      toegewezenAan: 'u-fatima',
+      status: 'in behandeling',
+      team: 'standaard',
+      eersteVerstrekking: '2026-11-09T09:00:00.000Z',
+    };
+
+    it('V-TS1: de melding blijft staan, met de status onderzoek uitgevoerd en het einde van de termijn', async () => {
+      const { werkvoorraad } = opzet([uitgevoerd]);
+
+      const regels = (await werkvoorraad.voor(fatima, kalenderdatum('2026-11-16'))).meldingen;
+
+      expect(regels.find((m) => m.id === 'M-7')).toMatchObject({
+        einddatum: '2026-11-09',
+        termijnstatus: 'onderzoek uitgevoerd',
+        resterendeDagen: null,
+      });
+    });
+
+    it('V-TS2: onderaan, ook al eindigt de termijn het eerst', async () => {
+      const { werkvoorraad } = opzet([uitgevoerd]);
+
+      const regels = (await werkvoorraad.voor(fatima, kalenderdatum('2026-11-16'))).meldingen;
+
+      expect(regels.map((m) => m.id)).toEqual(['M-3', 'M-1', 'M-7']);
+    });
+
+    it('met een peildatum vóór het verstrekken: de gewone status en volgorde', async () => {
+      const { werkvoorraad } = opzet([uitgevoerd]);
+
+      const regels = (await werkvoorraad.voor(fatima, kalenderdatum('2026-11-06'))).meldingen;
+
+      expect(regels.map((m) => [m.id, m.termijnstatus])).toEqual([
+        ['M-7', 'let op'],
+        ['M-3', 'ruim'],
+        ['M-1', 'ruim'],
+      ]);
+    });
   });
 
   it('schrijft een auditregel per getoonde melding, in de eigen gemeente, met doel', async () => {
@@ -118,6 +169,16 @@ describe('werkvoorraad bekijken', () => {
     expect(lijst.map((m) => m.id)).toEqual(['M-3', 'M-6', 'M-1']);
   });
 
+  it('zonder rol consulent, ook met toegewezen meldingen: GeenConsulent, zonder auditregel (B1, zoals T6)', async () => {
+    const { werkvoorraad, audit } = opzet();
+
+    await expect(werkvoorraad.voor(tara, kalenderdatum('2026-11-16'))).rejects.toBeInstanceOf(GeenConsulent);
+    await expect(werkvoorraad.voor({ ...fatima, rollen: [] }, kalenderdatum('2026-11-16'))).rejects.toBeInstanceOf(
+      GeenConsulent,
+    );
+    expect(audit).toEqual([]);
+  });
+
   it('gebruikt de klok als er geen peildatum is meegegeven', async () => {
     const { werkvoorraad } = opzet();
 
@@ -126,14 +187,14 @@ describe('werkvoorraad bekijken', () => {
 
   it('een einde buiten de feestdagentabel: zonder einddatum en status, met uitleg, onderaan', async () => {
     const { werkvoorraad } = opzet([
-      { id: 'M-9', meldingsdatum: '2027-11-25', toegewezenAan: 'u-fatima', status: 'nieuw', team: 'standaard' },
+      { id: 'M-9', meldingsdatum: '2028-11-25', toegewezenAan: 'u-fatima', status: 'nieuw', team: 'standaard' },
     ]);
 
     const lijst = (await werkvoorraad.voor(fatima, kalenderdatum('2026-11-16'))).meldingen;
 
     expect(lijst.map((m) => m.id)).toEqual(['M-3', 'M-1', 'M-9']);
     expect(lijst[2]).toMatchObject({ einddatum: null, termijnstatus: null, resterendeDagen: null });
-    expect(lijst[2]?.uitleg).toContain('2028');
+    expect(lijst[2]?.uitleg).toContain('2029');
   });
 });
 

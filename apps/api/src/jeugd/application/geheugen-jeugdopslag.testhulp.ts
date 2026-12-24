@@ -1,0 +1,101 @@
+import type { AuditRegel } from '../../audit/audittrail.js';
+import type { GemeenteId } from '../../gemeente/gemeente.js';
+import { BsnBestaatAl, type Herkomstsoort, type NieuwePersoon } from '../../personen/application/personenopslag.js';
+import type { Jeugdbericht } from './jeugdbericht.js';
+import type { Jeugddocument } from './jeugddocument.js';
+import type {
+  Bevoegdheidsvaststelling,
+  Jeugdaanvraag,
+  Jeugdopslag,
+  Jeugdtransacties,
+  NieuweJeugdaanvraag,
+  NieuweJeugdbetrokkenheid,
+} from './jeugdopslag.js';
+
+/** De opslag van één gemeente in het geheugen, voor unittests: alles of niets, zoals een transactie. */
+export class GeheugenJeugdopslag implements Jeugdtransacties {
+  personen: NieuwePersoon[] = [];
+  herkomsten = new Map<string, Herkomstsoort>();
+  aanvragen: NieuweJeugdaanvraag[] = [];
+  betrokkenheden: NieuweJeugdbetrokkenheid[] = [];
+  vaststellingen: Bevoegdheidsvaststelling[] = [];
+  /** Paren van ouder en kind met een blokkade. */
+  blokkades: (readonly [ouder: string, jeugdige: string])[] = [];
+  documenten: Jeugddocument[] = [];
+  berichten: Jeugdbericht[] = [];
+  audit: { gemeente: GemeenteId; regel: AuditRegel }[] = [];
+  team: string | undefined = 'team-jeugd';
+  /** Een ander maakt deze persoon aan terwijl de eerste poging loopt (RG2). */
+  tegelijkAangemaakt: NieuwePersoon | undefined;
+  /** Loopt er een transactie? De bron wordt nooit binnen een transactie gevraagd (ADR-0043). */
+  inTransactie = false;
+
+  async binnen<T>(gemeente: GemeenteId, werk: (opslag: Jeugdopslag) => Promise<T>): Promise<T> {
+    const kopie = {
+      personen: [...this.personen],
+      herkomsten: new Map(this.herkomsten),
+      aanvragen: [...this.aanvragen],
+      betrokkenheden: [...this.betrokkenheden],
+      vaststellingen: [...this.vaststellingen],
+      berichten: [...this.berichten],
+      audit: [...this.audit],
+    };
+    this.inTransactie = true;
+    try {
+      return await werk(this.#opslag(gemeente));
+    } catch (fout) {
+      Object.assign(this, kopie);
+      if (fout instanceof BsnBestaatAl && this.tegelijkAangemaakt !== undefined) {
+        this.personen.push(this.tegelijkAangemaakt);
+        this.tegelijkAangemaakt = undefined;
+      }
+      throw fout;
+    } finally {
+      this.inTransactie = false;
+    }
+  }
+
+  #opslag(gemeente: GemeenteId): Jeugdopslag {
+    const rol = (aanvraag: string, welke: string) =>
+      this.betrokkenheden.find((b) => b.aanvraag === aanvraag && b.rol === welke)?.persoon ?? '';
+    const heel = (a: NieuweJeugdaanvraag): Jeugdaanvraag => ({
+      ...a,
+      jeugdige: rol(a.id, 'jeugdige'),
+      aanvrager: rol(a.id, 'aanvrager'),
+    });
+    return {
+      personen: {
+        metBsn: async (bsn) => this.personen.filter((p) => p.bsn === bsn),
+        metAchternaamEnGeboortedatum: async () => [],
+        voegHerkomstToe: async (id, soort) => void this.herkomsten.set(id, soort),
+        voegToe: async (persoon) => {
+          const bezet = this.tegelijkAangemaakt?.bsn === persoon.bsn;
+          if (bezet || this.personen.some((p) => p.bsn === persoon.bsn)) throw new BsnBestaatAl();
+          this.personen.push(persoon);
+        },
+        bsnVan: async (persoon) => this.personen.find((p) => p.id === persoon)?.bsn ?? null,
+        voornamenVan: async (persoon) => this.personen.find((p) => p.id === persoon)?.voornamen ?? null,
+        wieIs: async (persoon) => {
+          const p = this.personen.find((x) => x.id === persoon);
+          return p ? { voornamen: p.voornamen, achternaam: p.achternaam, geboortedatum: p.geboortedatum } : null;
+        },
+      },
+      jeugdteam: async () => this.team,
+      voegAanvraagToe: async (aanvraag) => void this.aanvragen.push(aanvraag),
+      voegBetrokkenheidToe: async (betrokkenheid) => void this.betrokkenheden.push(betrokkenheid),
+      voegVaststellingToe: async (vaststelling) => void this.vaststellingen.push(vaststelling),
+      isGeblokkeerd: async (ouder, jeugdige) => this.blokkades.some(([o, j]) => o === ouder && j === jeugdige),
+      aanvraag: async (id) => this.aanvragen.filter((a) => a.id === id).map(heel)[0],
+      aanvragenVan: async (aanvrager) =>
+        this.aanvragen
+          .map(heel)
+          .filter((a) => a.aanvrager === aanvrager)
+          .reverse(),
+      documenten: async (aanvraag) => this.documenten.filter((d) => d.aanvraag === aanvraag),
+      berichtenVan: async (persoon) => this.berichten.filter((b) => b.persoon === persoon).reverse(),
+      bericht: async (id) => this.berichten.find((b) => b.id === id),
+      voegBerichtToe: async (bericht) => void this.berichten.push(bericht),
+      schrijfAudit: async (regel) => void this.audit.push({ gemeente, regel }),
+    };
+  }
+}

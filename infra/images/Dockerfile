@@ -5,7 +5,7 @@
 
 # Bouwen met dezelfde Node en pnpm als lokaal en in CI. Corepack haalt de pnpm uit
 # packageManager zelf, zonder versiewissel (LES-0002).
-FROM node:24.22.2-alpine3.24@sha256:a34ab6d7f6f4813f4d0c5469d74685604b962fbdbf5793a7bc7b4998ecb867c8 AS bouw
+FROM node:24.24.0-alpine3.24@sha256:0a86784c21bbebb1d901d01fcfb06659da580c0d7e81a712d93e4fa2fb3a89f0 AS bouw
 ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0
 RUN corepack enable
 WORKDIR /bron
@@ -22,6 +22,16 @@ COPY tsconfig.base.json ./
 COPY infra/images/werkplek/default.conf.template infra/images/werkplek/
 COPY apps apps
 COPY packages packages
+# De XSD's van iWmo en iJw staan niet in de repository (ADR-0039, ADR-0044): scripts/ci/iwmo-xsd.sh en ijw-xsd.sh halen ze
+# op, op checksum, vóór de bouw (scripts/ci/images.sh doet dat). De API toetst bij de start elk bestand nog eens op zijn checksum.
+RUN for b in Basisschema.xsd WMO301.xsd WMO302.xsd; do \
+      test -f "apps/api/iwmo-xsd/$b" || { echo "FOUT: apps/api/iwmo-xsd/$b ontbreekt:" \
+        "draai eerst bash scripts/ci/iwmo-xsd.sh (ADR-0039)" >&2; exit 1; }; \
+    done; \
+    for b in basisschema.xsd JW301.xsd JW302.xsd; do \
+      test -f "apps/api/ijw-xsd/$b" || { echo "FOUT: apps/api/ijw-xsd/$b ontbreekt:" \
+        "draai eerst bash scripts/ci/ijw-xsd.sh (ADR-0044)" >&2; exit 1; }; \
+    done
 RUN pnpm --filter "./apps/**" run build
 # Per Node-app een map met alleen de productie-dependencies.
 RUN pnpm --filter @uitvoeringsplatform/api deploy --prod /uit/api \
@@ -30,19 +40,21 @@ RUN pnpm --filter @uitvoeringsplatform/api deploy --prod /uit/api \
 # Distroless: alleen Node, geen shell of pakketbeheer; draait als nonroot (uid 65532).
 # Trivy ziet de Node-runtime hierin niet als pakket; een nieuwe Node 24 komt mee met de
 # digest die Dependabot bijwerkt.
-FROM gcr.io/distroless/nodejs24-debian13:nonroot@sha256:9fc11f6ee65993285c0fe3c4c9bbc4fd275fd4470572f58834ce490df91056e3 AS api
+FROM gcr.io/distroless/nodejs24-debian13:nonroot@sha256:5fdb66b60fd1637afb585b529db7d4a3c58df77d6deecae93e6fb918844497fe AS api
 WORKDIR /app
 ENV NODE_ENV=production HOST=0.0.0.0 PORT=3000
 COPY --from=bouw /uit/api/package.json ./
 COPY --from=bouw /uit/api/node_modules node_modules
 COPY --from=bouw /bron/apps/api/dist dist
+COPY --from=bouw /bron/apps/api/iwmo-xsd iwmo-xsd
+COPY --from=bouw /bron/apps/api/ijw-xsd ijw-xsd
 USER nonroot
 EXPOSE 3000
 # De migraties en de kennisgever (ADR-0031) draaien met hetzelfde image: CMD ["dist/database/migreer-cli.js"]
-# en CMD ["dist/kennisgever/main.js"].
+# en CMD ["dist/kennisgever/main.js"]; de ketenverzender (ADR-0038) met CMD ["dist/ketenverzender/main.js"].
 CMD ["dist/main.js"]
 
-FROM gcr.io/distroless/nodejs24-debian13:nonroot@sha256:9fc11f6ee65993285c0fe3c4c9bbc4fd275fd4470572f58834ce490df91056e3 AS bff
+FROM gcr.io/distroless/nodejs24-debian13:nonroot@sha256:5fdb66b60fd1637afb585b529db7d4a3c58df77d6deecae93e6fb918844497fe AS bff
 WORKDIR /app
 ENV NODE_ENV=production HOST=0.0.0.0 BFF_PORT=3001
 COPY --from=bouw /uit/bff/package.json ./
@@ -56,20 +68,23 @@ CMD ["dist/main.js"]
 # BFF en zet de securityheaders (M3). BFF_URL vult het template bij de start in; certificaat en
 # sleutel komen in /etc/nginx/tls.
 FROM nginxinc/nginx-unprivileged:1.30.6-alpine3.24@sha256:f5116ed4606f3eb015dd4a8e28cb9b351476dc0ad4bc6e9f93b19cec130cdf03 AS werkplek
-# Tijdelijk: CVE-2026-111497 in brotli-libs (HIGH), gefixt in 1.2.1-r0, CVE-2026-92392 in curl
-# en libcurl (HIGH), gefixt in 8.23.0-r0, en CVE-2026-117610 en CVE-2026-118370 in libexpat (HIGH),
-# gefixt in 2.10.0-r0. Daarnaast (2026-11-12) CVE-2026-125350, CVE-2026-87636 en CVE-2026-9947 in
-# libxslt (HIGH), gefixt in 1.1.43-r4, CVE-2026-107891 in musl en musl-utils (HIGH), gefixt in
-# 1.2.6-r3, en CVE-2026-85091 in zlib (HIGH), gefixt in 1.3.2-r1. Het basisimage heeft nog
-# 1.2.0-r1, 8.22.0-r0, 2.9.0-r0, 1.1.43-r3, 1.2.6-r2 en 1.3.2-r0. Daarnaast (2026-11-24) CVE-2026-86144
-# in libxml2 (HIGH), gefixt in 2.13.9-r3 (Alpine), en zes CVE's in nginx 1.30.6 (CVE-2026-113425,
-# CVE-2026-121810, CVE-2026-123007 en CVE-2026-123633 CRITICAL; CVE-2026-118899 en CVE-2026-123634 HIGH),
-# gefixt in 1.30.7. nginx en zijn modules komen van nginx.org, zoals in het basisimage; apk toetst ze met de
-# sleutel die het basisimage al heeft (/etc/apk/keys/nginx_signing.rsa.pub). Vast op 1.30.8, de nieuwste
-# stabiele versie, en alle modules mee: ze horen bij precies één versie van nginx. Weg zodra Dependabot
-# een digest met de fixes brengt.
+# Elke bouw werkt alle pakketten van Alpine bij (ADR-0022, aanvulling 2026-12-02): een fix die Alpine uitbrengt, zit
+# zo in de volgende bouw, zonder dat iemand een lijst aanvult. Welke versies erin zitten, staat in de SBOM van die
+# bouw. Daarnaast nginx zelf: zes CVE's in 1.30.6 (CVE-2026-113425, CVE-2026-121810, CVE-2026-123007 en
+# CVE-2026-123633 CRITICAL; CVE-2026-118899 en CVE-2026-123634 HIGH), gefixt in 1.30.7. nginx en zijn modules komen
+# van nginx.org, zoals in het basisimage; apk toetst ze met de sleutel die het basisimage al heeft
+# (/etc/apk/keys/nginx_signing.rsa.pub). Vast op 1.30.8, de nieuwste stabiele versie, en alle modules mee: ze horen
+# bij precies één versie van nginx. De vaste versie kan weg zodra Dependabot een digest met die fix brengt.
+# Alleen ophogen, nooit terug (#296): heeft het basisimage al nginx 1.30.8-r1 of nieuwer, dan zou apk add nginx en
+# de modules stil terugzetten. Dan faalt de bouw, met de vraag de vaste versie weg te halen (ADR-0022, aanvulling
+# 2026-12-04). Getoetst vóór apk upgrade, op de nginx van het basisimage zelf.
 USER root
-RUN apk upgrade --no-cache brotli-libs curl libcurl libexpat libxml2 libxslt musl musl-utils zlib \
+RUN huidig="$(apk list -I nginx | awk 'NR==1 { sub(/^nginx-/, "", $1); print $1 }')" \
+ && if [ -z "$huidig" ] || [ "$(apk version -t "$huidig" 1.30.8-r1)" != "<" ]; then \
+      echo "FOUT: nginx in het basisimage is ${huidig:-onbekend}, niet ouder dan 1.30.8-r1:" \
+        "haal de vaste versie van nginx weg (ADR-0022)" >&2; exit 1; \
+    fi \
+ && apk upgrade --no-cache \
  && apk add --no-cache -X https://nginx.org/packages/alpine/v3.24/main \
       nginx=1.30.8-r1 nginx-module-geoip=1.30.8-r1 nginx-module-image-filter=1.30.8-r1 \
       nginx-module-njs=1.30.8.1.0.2-r1 nginx-module-xslt=1.30.8-r1
@@ -83,20 +98,23 @@ EXPOSE 8443
 # Het portaal van de inwoner (ADR-0026): hetzelfde nginx en hetzelfde template als de werkplek,
 # met de BFF van het portaal achter /auth en /api.
 FROM nginxinc/nginx-unprivileged:1.30.6-alpine3.24@sha256:f5116ed4606f3eb015dd4a8e28cb9b351476dc0ad4bc6e9f93b19cec130cdf03 AS portaal
-# Tijdelijk: CVE-2026-111497 in brotli-libs (HIGH), gefixt in 1.2.1-r0, CVE-2026-92392 in curl
-# en libcurl (HIGH), gefixt in 8.23.0-r0, en CVE-2026-117610 en CVE-2026-118370 in libexpat (HIGH),
-# gefixt in 2.10.0-r0. Daarnaast (2026-11-12) CVE-2026-125350, CVE-2026-87636 en CVE-2026-9947 in
-# libxslt (HIGH), gefixt in 1.1.43-r4, CVE-2026-107891 in musl en musl-utils (HIGH), gefixt in
-# 1.2.6-r3, en CVE-2026-85091 in zlib (HIGH), gefixt in 1.3.2-r1. Het basisimage heeft nog
-# 1.2.0-r1, 8.22.0-r0, 2.9.0-r0, 1.1.43-r3, 1.2.6-r2 en 1.3.2-r0. Daarnaast (2026-11-24) CVE-2026-86144
-# in libxml2 (HIGH), gefixt in 2.13.9-r3 (Alpine), en zes CVE's in nginx 1.30.6 (CVE-2026-113425,
-# CVE-2026-121810, CVE-2026-123007 en CVE-2026-123633 CRITICAL; CVE-2026-118899 en CVE-2026-123634 HIGH),
-# gefixt in 1.30.7. nginx en zijn modules komen van nginx.org, zoals in het basisimage; apk toetst ze met de
-# sleutel die het basisimage al heeft (/etc/apk/keys/nginx_signing.rsa.pub). Vast op 1.30.8, de nieuwste
-# stabiele versie, en alle modules mee: ze horen bij precies één versie van nginx. Weg zodra Dependabot
-# een digest met de fixes brengt.
+# Elke bouw werkt alle pakketten van Alpine bij (ADR-0022, aanvulling 2026-12-02): een fix die Alpine uitbrengt, zit
+# zo in de volgende bouw, zonder dat iemand een lijst aanvult. Welke versies erin zitten, staat in de SBOM van die
+# bouw. Daarnaast nginx zelf: zes CVE's in 1.30.6 (CVE-2026-113425, CVE-2026-121810, CVE-2026-123007 en
+# CVE-2026-123633 CRITICAL; CVE-2026-118899 en CVE-2026-123634 HIGH), gefixt in 1.30.7. nginx en zijn modules komen
+# van nginx.org, zoals in het basisimage; apk toetst ze met de sleutel die het basisimage al heeft
+# (/etc/apk/keys/nginx_signing.rsa.pub). Vast op 1.30.8, de nieuwste stabiele versie, en alle modules mee: ze horen
+# bij precies één versie van nginx. De vaste versie kan weg zodra Dependabot een digest met die fix brengt.
+# Alleen ophogen, nooit terug (#296): heeft het basisimage al nginx 1.30.8-r1 of nieuwer, dan zou apk add nginx en
+# de modules stil terugzetten. Dan faalt de bouw, met de vraag de vaste versie weg te halen (ADR-0022, aanvulling
+# 2026-12-04). Getoetst vóór apk upgrade, op de nginx van het basisimage zelf.
 USER root
-RUN apk upgrade --no-cache brotli-libs curl libcurl libexpat libxml2 libxslt musl musl-utils zlib \
+RUN huidig="$(apk list -I nginx | awk 'NR==1 { sub(/^nginx-/, "", $1); print $1 }')" \
+ && if [ -z "$huidig" ] || [ "$(apk version -t "$huidig" 1.30.8-r1)" != "<" ]; then \
+      echo "FOUT: nginx in het basisimage is ${huidig:-onbekend}, niet ouder dan 1.30.8-r1:" \
+        "haal de vaste versie van nginx weg (ADR-0022)" >&2; exit 1; \
+    fi \
+ && apk upgrade --no-cache \
  && apk add --no-cache -X https://nginx.org/packages/alpine/v3.24/main \
       nginx=1.30.8-r1 nginx-module-geoip=1.30.8-r1 nginx-module-image-filter=1.30.8-r1 \
       nginx-module-njs=1.30.8.1.0.2-r1 nginx-module-xslt=1.30.8-r1

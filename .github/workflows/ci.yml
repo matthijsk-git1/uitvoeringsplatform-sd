@@ -1,19 +1,37 @@
 # Dunne schil om scripts/ci/ (ADR-0008). Actions staan op een commit-SHA met de versie als
 # commentaar; Dependabot houdt die pins bij. De runner staat vast op ubuntu-24.04; overstappen
-# naar een nieuwe Ubuntu gebeurt bewust, in een eigen pull request.
+# naar een nieuwe Ubuntu gebeurt bewust, in een eigen pull request. Alleen de job wijzigingen
+# draait op ubuntu-slim (zie daar).
+#
+# Elke job wacht op wijzigingen en draait tenzij die uitdrukkelijk `nee` zegt (ADR-0021, aanvulling
+# 2026-12-09): op een pull request als geen pad de job raakt, op main als de job op de pull request al
+# groen was op precies dezelfde inhoud of (omgeving, omgeving-browser, schermenboek, images en cluster) als de push alleen documentatie raakt
+# (aanvulling 2026-12-10), en in de dagelijkse schedule alles behalve de twee scans. De poort
+# (tweede aanvulling van 2026-12-09): op een pull request slaan de zware jobs (images, cluster,
+# images-van-anderen, omgeving, omgeving-browser en schermenboek) ook over zolang hij niet gemerged kan worden: een draft, of achter op
+# main. Met het label volle-run draaien ze wel. Ook schermenboek is zwaar (aanvulling 2026-12-12), en omgeving-browser
+# (aanvulling 2026-12-21).
+# Faalt wijzigingen, dan draait elke job (bij twijfel draaien). !cancelled(): een overgeslagen of
+# gefaalde needs slaat een job anders over, en een overgeslagen job telt als geslaagd. Niet always():
+# dat start de job ook in een afgebroken run. Een nieuwe job krijgt dezelfde `needs` en `if`, een output
+# hieronder en een regel in JOBS in scripts/ci/wijzigingen.sh; scripts/ci/test-wijzigingen.sh bewaakt dat.
 name: ci
 
 on:
   # labeled: met het label cluster draait de job cluster ook als geen pad het cluster raakt
   # (ADR-0021, aanvulling 2026-11-12). Elk ander label start de workflow ook opnieuw; dat is bewust.
+  # ready_for_review: een draft draait zonder de zware jobs; is hij klaar, dan start hier de volle run.
   pull_request:
-    types: [opened, synchronize, reopened, labeled]
+    types: [opened, synchronize, reopened, labeled, ready_for_review]
   push:
     branches: [main]
-  # Elke maandag ook zonder wijziging: een nieuwe kwetsbaarheid in wat al op main staat (pnpm
-  # audit, Trivy, de images) komt anders pas bij de volgende pull request boven.
+  # Elke maandag alles, ook zonder wijziging. De andere dagen alleen kwetsbaarheden en images: een
+  # nieuwe kwetsbaarheid in wat al op main staat (pnpm audit, Trivy, de images) komt zo binnen een dag
+  # boven, ook nu main niet opnieuw scant wat op de pull request al gescand is. wijzigingen herkent de
+  # dagelijkse run aan precies deze cron (DAGELIJKS in scripts/ci/wijzigingen.sh).
   schedule:
     - cron: '0 6 * * 1'
+    - cron: '37 5 * * 0,2-6'
   workflow_dispatch:
 
 permissions:
@@ -28,6 +46,8 @@ concurrency:
 
 jobs:
   controles:
+    needs: wijzigingen
+    if: ${{ !cancelled() && (needs.wijzigingen.result != 'success' || needs.wijzigingen.outputs.controles != 'nee') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -40,17 +60,28 @@ jobs:
       # zelf installeren; de zwevende tag v6 wees naar een oudere commit.
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
 
       - name: Dependencies installeren
         run: pnpm install --frozen-lockfile
 
+      # De XSD's van iWmo en iJw staan niet in de repository (ADR-0039, ADR-0044). De zip blijft in de cache zolang het script, en
+      # dus de checksum, niet verandert; het script toetst haar elke keer opnieuw.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            apps/api/iwmo-xsd/iwmo-3.2-xsd.zip
+            apps/api/ijw-xsd
+          key: ketenxsd-${{ hashFiles('scripts/ci/iwmo-xsd.sh', 'scripts/ci/ijw-xsd.sh') }}
+
       - name: Controles
         run: pnpm controle
 
   geheimen:
+    needs: wijzigingen
+    if: ${{ !cancelled() && (needs.wijzigingen.result != 'success' || needs.wijzigingen.outputs.geheimen != 'nee') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     # gitleaks-action leest bij een pull_request de commits van de PR via de API.
@@ -67,6 +98,8 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   kwetsbaarheden:
+    needs: wijzigingen
+    if: ${{ !cancelled() && (needs.wijzigingen.result != 'success' || needs.wijzigingen.outputs.kwetsbaarheden != 'nee') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -78,6 +111,8 @@ jobs:
 
   # SAST op de eigen code (ADR-0017). Vraagt Docker, netwerk naar semgrep.dev en jq.
   sast:
+    needs: wijzigingen
+    if: ${{ !cancelled() && (needs.wijzigingen.result != 'success' || needs.wijzigingen.outputs.sast != 'nee') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -87,14 +122,25 @@ jobs:
       - name: Eigen code scannen op onveilige patronen
         run: bash scripts/ci/sast.sh
 
-  # Images bouwen, SBOM per image en scan op kwetsbaarheden (ADR-0022). Vraagt Docker.
+  # Images bouwen, SBOM per image en scan op kwetsbaarheden (ADR-0022). Vraagt Docker. Slaat over op
+  # een pull request met alleen documentatie, en op main na de merge ervan; de build ziet docs/ niet (.dockerignore).
   images:
+    needs: wijzigingen
+    if: ${{ !cancelled() && (needs.wijzigingen.result != 'success' || needs.wijzigingen.outputs.images != 'nee') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # De XSD's van iWmo staan niet in de repository (ADR-0039); het image van de API bevat ze. De zip blijft in de
+      # cache zolang het script, en dus de checksum, niet verandert; het script toetst haar elke keer opnieuw.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            apps/api/iwmo-xsd/iwmo-3.2-xsd.zip
+            apps/api/ijw-xsd
+          key: ketenxsd-${{ hashFiles('scripts/ci/iwmo-xsd.sh', 'scripts/ci/ijw-xsd.sh') }}
       - name: Images bouwen, SBOM maken en scannen
         run: bash scripts/ci/images.sh
         env:
@@ -107,55 +153,77 @@ jobs:
           path: ${{ runner.temp }}/sbom/
           if-no-files-found: error
 
-  # Raakt deze wijziging het cluster (ADR-0021, aanvulling 2026-11-12)? Op een pull request: de
-  # gewijzigde paden door scripts/ci/cluster-nodig.sh. Faalt de diff, dan ja. Op main, de schedule
-  # en handmatig: altijd ja. De SHA's gaan via env, niet als expressie in run (tegen injectie).
+  # Welke jobs moeten voor deze gebeurtenis draaien (ADR-0021, aanvullingen 2026-11-12, 2026-12-08 en
+  # 2026-12-09; ADR-0022, aanvulling 2026-12-08)? Op een pull request: de gewijzigde paden door de
+  # scripts cluster-nodig.sh, zware-jobs-nodig.sh en images-van-anderen-nodig.sh, en daarna de poort
+  # (scripts/ci/poort.mjs): geen zware job zolang de pull request een draft is of achterloopt op
+  # main. Op main: wat op de pull request al groen was op dezelfde inhoud, slaat over
+  # (scripts/ci/al-groen.mjs), en omgeving, omgeving-browser, schermenboek, images en cluster ook als de push alleen documentatie raakt. In de dagelijkse schedule: alleen kwetsbaarheden en images. Bij
+  # twijfel ja. De logica staat in
+  # scripts/ci/wijzigingen.sh; alles uit de gebeurtenis gaat via env, niet als expressie in run (tegen
+  # injectie).
+  #
+  # ubuntu-slim: één core in een container, een derde van de prijs. De job doet git, bash en
+  # twee of drie vragen aan de API, en duurt een halve minuut. De runner is niet op een Ubuntu-versie
+  # vast te zetten; faalt hij, dan draait elke job die erop wacht (bij twijfel draaien).
+  # actions: read: de runs en jobs van de pull request opzoeken (alleen lezen).
+  # pull-requests: read: de poort leest of de pull request een draft is, en zijn labels (alleen lezen).
   wijzigingen:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-slim
     timeout-minutes: 5
     permissions:
       contents: read
+      actions: read
+      pull-requests: read
     outputs:
+      controles: ${{ steps.besluit.outputs.controles }}
+      geheimen: ${{ steps.besluit.outputs.geheimen }}
+      kwetsbaarheden: ${{ steps.besluit.outputs.kwetsbaarheden }}
+      sast: ${{ steps.besluit.outputs.sast }}
+      images: ${{ steps.besluit.outputs.images }}
       cluster: ${{ steps.besluit.outputs.cluster }}
+      images_van_anderen: ${{ steps.besluit.outputs.images_van_anderen }}
+      omgeving: ${{ steps.besluit.outputs.omgeving }}
+      schermenboek: ${{ steps.besluit.outputs.schermenboek }}
+      omgeving_browser: ${{ steps.besluit.outputs.omgeving_browser }}
+      cluster_scenarios: ${{ steps.besluit.outputs.cluster_scenarios }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: Moet de job cluster draaien?
+      - name: Welke jobs moeten draaien?
         id: besluit
         env:
           GEBEURTENIS: ${{ github.event_name }}
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}
-        run: |
-          reden="$RUNNER_TEMP/cluster-nodig.txt"
-          if [ "$GEBEURTENIS" != pull_request ]; then
-            cluster=ja
-            echo "$GEBEURTENIS: altijd volledig" >"$reden"
-          elif paden=$(git diff --name-only --no-renames "$BASE...$HEAD"); then
-            cluster=$(printf '%s\n' "$paden" | bash scripts/ci/cluster-nodig.sh 2>"$reden")
-          else
-            cluster=ja
-            echo "git diff faalde: bij twijfel ja" >"$reden"
-          fi
-          # Alles wat geen ja of nee is, wordt ja. Een if en geen case op één regel: de bash-parser
-          # van Semgrep leest die case niet (sast faalt op PartialParsing).
-          if [ "$cluster" != ja ] && [ "$cluster" != nee ]; then cluster=ja; fi
-          echo "cluster=$cluster" >>"$GITHUB_OUTPUT"
-          echo "Job cluster: **$cluster** ($(tail -1 "$reden"))" >>"$GITHUB_STEP_SUMMARY"
+          # Voor de poort (poort.mjs): het nummer van de pull request, en gh.
+          PR: ${{ github.event.pull_request.number }}
+          # Voor main (al-groen.mjs): de tak, de commit, de vorige commit van de tak, en gh.
+          REF: ${{ github.ref }}
+          SHA: ${{ github.sha }}
+          VOOR: ${{ github.event.before }}
+          GH_TOKEN: ${{ github.token }}
+          # De cron die deze run startte; leeg buiten de schedule.
+          SCHEMA: ${{ github.event.schedule }}
+        run: bash scripts/ci/wijzigingen.sh
 
   # Het lokale cluster van niets: kind, images, cosign, Flux, rooktest, de specificaties via de
-  # browser en een hersteloefening (ADR-0021, ADR-0022, ADR-0006). Vraagt Docker en netwerk naar
-  # GitHub, dl.k8s.io en de registries. Op een pull request alleen als wijzigingen ja zegt of met
-  # het label cluster. !cancelled(): een overgeslagen of gefaalde needs slaat deze job anders over,
-  # en een overgeslagen job telt als geslaagd. Faalt wijzigingen, dan draait cluster juist (bij
-  # twijfel draaien). Niet always(): dat start de job ook in een afgebroken run.
+  # browser, een hersteloefening en de uitval van één gemeente (ADR-0021, ADR-0022, ADR-0006, ADR-0014). Vraagt Docker en netwerk naar
+  # GitHub, dl.k8s.io en de registries. Op een pull request alleen als een pad het cluster raakt of
+  # met het label cluster; op main als de pull request hem oversloeg, behalve na een push met alleen documentatie.
+  # De scenario's via de browser (ADR-0021 en ADR-0006, aanvullingen 2026-12-12): op een pull request die de uitrol
+  # zelf niet raakt en op main de selectie IN_HET_CLUSTER uit tests/scenarios.ts (SCENARIOS=cluster); alle scenario's
+  # als de pull request infra/ of scripts/cluster/ raakt, met het label cluster, wekelijks en handmatig. wijzigingen
+  # beslist (cluster_scenarios); geeft die niets, dan alles. omgeving-browser draait op elke pull request alle scenario's.
+  # timeout-minutes: 25 met de selectie (ongeveer 18 minuten, met de oefening van de uitval), 35 met alles (ongeveer 25);
+  # dezelfde voorwaarde als SCENARIOS hieronder (scripts/ci/test-wijzigingen.sh bewaakt dat).
   cluster:
     needs: wijzigingen
-    if: ${{ !cancelled() && (needs.wijzigingen.result != 'success' || needs.wijzigingen.outputs.cluster == 'ja' || contains(github.event.pull_request.labels.*.name, 'cluster')) }}
+    if: ${{ !cancelled() && (needs.wijzigingen.result != 'success' || needs.wijzigingen.outputs.cluster != 'nee' || contains(github.event.pull_request.labels.*.name, 'cluster')) }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: ${{ (needs.wijzigingen.outputs.cluster_scenarios == 'cluster' && !contains(github.event.pull_request.labels.*.name, 'cluster')) && 25 || 35 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -164,7 +232,7 @@ jobs:
         run: bash scripts/ci/cluster-tools.sh "$RUNNER_TEMP/bin"
       # Voor de specificaties via de browser tegen het cluster (scripts/cluster/specificaties.sh).
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
       - name: Dependencies installeren
@@ -174,9 +242,18 @@ jobs:
       # Node lost *.localhost niet zelf op; de tests praten met Keycloak op keycloak.localhost.
       - name: keycloak.localhost naar 127.0.0.1
         run: echo "127.0.0.1 keycloak.localhost" | sudo tee -a /etc/hosts
+      # De XSD's van iWmo staan niet in de repository (ADR-0039); het image van de API bevat ze. De zip blijft in de
+      # cache zolang het script, en dus de checksum, niet verandert; het script toetst haar elke keer opnieuw.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            apps/api/iwmo-xsd/iwmo-3.2-xsd.zip
+            apps/api/ijw-xsd
+          key: ketenxsd-${{ hashFiles('scripts/ci/iwmo-xsd.sh', 'scripts/ci/ijw-xsd.sh') }}
       - name: Cluster opbouwen, rooktest, specificaties, herstel oefenen en weggooien
         run: bash scripts/ci/cluster.sh
         env:
+          SCENARIOS: ${{ (needs.wijzigingen.outputs.cluster_scenarios == 'cluster' && !contains(github.event.pull_request.labels.*.name, 'cluster')) && 'cluster' || 'alle' }}
           # Bij een fout in de browser: trace en schermafdrukken (tests/drivers/browser).
           BROWSER_SPOREN: ${{ runner.temp }}/browser-sporen
       - name: Sporen van de browser bewaren
@@ -187,26 +264,80 @@ jobs:
           path: ${{ runner.temp }}/browser-sporen/
           if-no-files-found: ignore
 
-  omgeving:
+  # Scan van de images van anderen (postgres, Keycloak, SeaweedFS, Mailpit) op een pull request die
+  # zo'n image of de scan zelf raakt: blokkerend op HIGH en CRITICAL met een fix, en de handtekening
+  # van SeaweedFS tegen de publieke Sigstore (ADR-0022, aanvulling 2026-11-12; ADR-0023, aanvulling
+  # 2026-11-13). Tot 2026-12-08 een eigen workflow met een eigen job die de paden bekeek; nu beslist
+  # wijzigingen, die buiten een pull request altijd nee zegt. De dagelijkse scan op main met het issue
+  # staat in images-van-anderen.yml.
+  images-van-anderen:
+    needs: wijzigingen
+    if: ${{ !cancelled() && (needs.wijzigingen.result != 'success' || needs.wijzigingen.outputs.images_van_anderen != 'nee') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # Voor de lijst en de uitslag (scripts/ci/images-van-anderen.mjs).
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - name: cosign (vaste checksum, scripts/ci/cluster-tools.sh)
+        run: bash scripts/ci/cluster-tools.sh "$RUNNER_TEMP/bin" cosign
+      - name: Handtekening van SeaweedFS controleren
+        run: bash scripts/ci/images-van-anderen-handtekening.sh
+      # Zonder RAPPORT: blokkerend.
+      - name: Images van anderen scannen
+        run: bash scripts/ci/images-van-anderen.sh
+        env:
+          SBOM_MAP: ${{ runner.temp }}/sbom
+      - name: SBOM's bewaren
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sbom-images-van-anderen
+          path: ${{ runner.temp }}/sbom/
+          if-no-files-found: ignore
+
+  # De omgevingstest zonder de specificaties via de browser (OMGEVING_DEEL=basis): compose, de scheiding tussen
+  # gemeenten, migreren, de integratietests, het herstel, de specificaties via de API, axe op werkplek en portaal en
+  # Terug na uitloggen. De specificaties via de browser draaien in omgeving-browser, in een eigen omgeving (ADR-0021,
+  # aanvulling 2026-12-21): samen duurden ze 19:56 bij een limiet van 20 minuten.
+  # Slaat over op een pull request met alleen documentatie, en op main na de merge ervan: niets in deze job leest
+  # docs/.
+  # timeout-minutes: de job duurt naar schatting elf minuten en groeit met elke specificatie.
+  omgeving:
+    needs: wijzigingen
+    if: ${{ !cancelled() && (needs.wijzigingen.result != 'success' || needs.wijzigingen.outputs.omgeving != 'nee') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       # Voor de migraties en integratietests van de API (ADR-0012).
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
       - name: Dependencies installeren
         run: pnpm install --frozen-lockfile
-      # Chromium met de systeembibliotheken van Ubuntu, voor de browserdriver (ADR-0006).
+      # Chromium met de systeembibliotheken van Ubuntu, voor axe en Terug na uitloggen.
       - name: Chromium voor de browserdriver
         run: pnpm --filter @uitvoeringsplatform/acceptatietests exec playwright install --with-deps chromium
+      # De XSD's van iWmo staan niet in de repository (ADR-0039); de API leest ze bij de start. De zip blijft in de
+      # cache zolang het script, en dus de checksum, niet verandert; het script toetst haar elke keer opnieuw.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            apps/api/iwmo-xsd/iwmo-3.2-xsd.zip
+            apps/api/ijw-xsd
+          key: ketenxsd-${{ hashFiles('scripts/ci/iwmo-xsd.sh', 'scripts/ci/ijw-xsd.sh') }}
       - name: Lokale omgeving starten en controleren
         run: bash scripts/ci/test-omgeving.sh
         env:
+          OMGEVING_DEEL: basis
           # Bij een fout in de browser: trace en schermafdrukken (tests/drivers/browser).
           BROWSER_SPOREN: ${{ runner.temp }}/browser-sporen
       - name: Sporen van de browser bewaren
@@ -216,3 +347,75 @@ jobs:
           name: browser-sporen-omgeving
           path: ${{ runner.temp }}/browser-sporen/
           if-no-files-found: ignore
+
+  # De specificaties via de werkplek en het portaal in Chromium (ADR-0006), in een eigen omgeving
+  # (OMGEVING_DEEL=browser): compose, migreren, API, BFF's, werkplek en portaal starten, en dan alleen de scenario's via
+  # de browser. Tot 2026-12-21 een deel van omgeving (ADR-0021, aanvulling 2026-12-21). Niet tegelijk met de rest in
+  # één omgeving: de testgebruikers en de inloglimiet van de BFF zijn gedeeld (LES-0011, LES-0016).
+  # Zwaar, met dezelfde regels als omgeving: achter de poort, en niet op een wijziging van alleen documentatie.
+  # timeout-minutes: de job duurt naar schatting dertien minuten en groeit met elke specificatie.
+  omgeving-browser:
+    needs: wijzigingen
+    if: ${{ !cancelled() && (needs.wijzigingen.result != 'success' || needs.wijzigingen.outputs.omgeving_browser != 'nee') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+      - name: Dependencies installeren
+        run: pnpm install --frozen-lockfile
+      # Chromium met de systeembibliotheken van Ubuntu, voor de browserdriver (ADR-0006).
+      - name: Chromium voor de browserdriver
+        run: pnpm --filter @uitvoeringsplatform/acceptatietests exec playwright install --with-deps chromium
+      # De XSD's van iWmo staan niet in de repository (ADR-0039); de API leest ze bij de start. De zip blijft in de
+      # cache zolang het script, en dus de checksum, niet verandert; het script toetst haar elke keer opnieuw.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            apps/api/iwmo-xsd/iwmo-3.2-xsd.zip
+            apps/api/ijw-xsd
+          key: ketenxsd-${{ hashFiles('scripts/ci/iwmo-xsd.sh', 'scripts/ci/ijw-xsd.sh') }}
+      - name: Lokale omgeving starten en de specificaties via de browser
+        run: bash scripts/ci/test-omgeving.sh
+        env:
+          OMGEVING_DEEL: browser
+          # Bij een fout in de browser: trace en schermafdrukken (tests/drivers/browser).
+          BROWSER_SPOREN: ${{ runner.temp }}/browser-sporen
+      - name: Sporen van de browser bewaren
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: browser-sporen-omgeving-browser
+          path: ${{ runner.temp }}/browser-sporen/
+          if-no-files-found: ignore
+
+  # Het schermenboek blijft werken (#266): elk scherm van werkplek en portaal in elke toestand, met de CSP en een
+  # nagebootste BFF, zonder iets te schrijven en zonder vergelijking op pixels (het lettertype verschilt per
+  # machine). Tot 2026-12-12 een stap in omgeving; nu een eigen job, zodat omgeving twee minuten korter is en het
+  # een niet meer wacht op of meefaalt met het ander (ADR-0021, aanvulling 2026-12-12). Geen Docker, geen database.
+  # Zwaar, met dezelfde regels als omgeving: achter de poort, en niet op een wijziging van alleen documentatie.
+  schermenboek:
+    needs: wijzigingen
+    if: ${{ !cancelled() && (needs.wijzigingen.result != 'success' || needs.wijzigingen.outputs.schermenboek != 'nee') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+      - name: Dependencies installeren
+        run: pnpm install --frozen-lockfile
+      # Chromium met de systeembibliotheken van Ubuntu.
+      - name: Chromium voor het schermenboek
+        run: pnpm --filter @uitvoeringsplatform/acceptatietests exec playwright install --with-deps chromium
+      - name: Schermenboek controleren
+        run: pnpm schermenboek --controle

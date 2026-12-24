@@ -123,7 +123,8 @@ scant alleen de eigen images (API, BFF, werkplek, portaal). Besluit van de eigen
   zo de pull request en het rapport met alles, en de keuze is zonder Docker te testen. Trivy zelf
   houdt met `--ignore-unfixed` alleen de status `fixed` over (`pkg/flag/vulnerability_flags.go` van
   v0.76.1); de versie erbij is "bij twijfel blokkeren".
-- [F] **Geen `paths:`, overslaan via `if`**: elke check op main is verplicht, en een verplichte check
+- [F] **Geen `paths:`, overslaan via `if`** (sinds 2026-12-08 anders ingericht, zie de aanvulling van
+  die datum): elke check op main is verplicht, en een verplichte check
   die door `paths:` niet start, blijft wachten. De workflow draait op elke pull request. De job `nodig`
   zet `git diff --name-only --no-renames` van base en head door
   `scripts/ci/images-van-anderen-nodig.sh` (ja of nee; bij twijfel, lege invoer of een fout: ja). De
@@ -308,6 +309,163 @@ nieuwer image de fix heeft; in een eigen image `apk upgrade`), dus zonder uitzon
   Daarmee is ook de [Q] hierboven over quay.io beantwoord: er is een `26.8.2-3`; of guava daarin 33.7.2 of nieuwer
   is, zegt de volgende scan.
 
+## Aanvulling (2026-12-01, libzstd1 in het basisimage van API en BFF)
+
+- [F] Sinds de geplande run van 2026-11-30 (run 46479743347) faalt de job `images`, en daarmee `cluster:op` in de job
+  `cluster`, ook op de open pull requests van Dependabot: CVE-2026-124851 (HIGH) in `libzstd1` 1.5.7+dfsg-1, uit het
+  basisimage `gcr.io/distroless/nodejs24-debian13` op de digest `sha256:9fc11f6e…`. De scan stopt bij het eerste image
+  (API); de BFF heeft hetzelfde basisimage.
+- [F] Debian heeft de fix: trixie (security) 1.5.7+dfsg-1+deb13u1, DSA-6657-1
+  (https://security-tracker.debian.org/tracker/CVE-2026-124851, gelezen 2026-12-01).
+- [F] De tag `nonroot` wijst bij de registry naar een nieuwere digest:
+  `sha256:675c532423b908f9e56f9d60a4e62309b63cd2a3175acb90a46b96f7ee68e121` (opgevraagd 2026-12-01). Nagegaan zoals op
+  2026-11-23, zonder Docker: de lagen uit de registry, elk gecontroleerd op zijn digest, niets uitgevoerd. Vier
+  pakketten zijn nieuwer: `libzstd1` 1.5.7+dfsg-1+deb13u1, `libc6` 2.41-12+deb13u5, `base-files` 13.8+deb13u8 en
+  `libssl3t64` 3.5.9-1~deb13u1. De andere tien zijn gelijk. Node is nog v24.22.3, met OpenSSL 3.5.9 in de binary.
+- [F] Dit valt onder de bestaande regel (ophogen als een nieuwer image de fix heeft), dus zonder uitzondering:
+  `infra/images/Dockerfile` pint API en BFF op de nieuwe digest. Er was geen pull request van Dependabot met deze
+  digest. [A] Door het weekschema met een wachttijd van zeven dagen (ADR-0009).
+- [F] De twee uitzonderingen voor `libssl3t64` blijven nodig: ook 3.5.9-1~deb13u1 heeft CVE-2026-107494 en
+  CVE-2026-124709, zonder fix (Debian security tracker: "postponed", gelezen 2026-12-01). Wat op 2026-11-23 is
+  nagegaan, geldt op de nieuwe digest ook: `/nodejs/bin/node` heeft `libssl.so.3` en `libcrypto.so.3` niet nodig
+  (`DT_NEEDED`); alleen `libssl.so.3` zelf en de engines van OpenSSL gebruiken `libcrypto.so.3`. De reden in
+  `uitzonderingen-images.yaml` noemt nu ook de nieuwe versie; purl en einddatum zijn niet veranderd.
+- [F] Getoetst op 2026-12-01 met de gepinde Trivy (0.76.2), met de vlaggen en de uitzonderingenlijst van `images.sh`:
+  de vier images op de nieuwe digest zonder bevinding; het image van de API op de oude digest faalt op
+  CVE-2026-124851; de nieuwe digest zonder de lijst geeft alleen de twee bevindingen in `libssl3t64`. Dat was in de
+  cloudsessie, met een wegwerpkopie van de Dockerfile die alleen het certificaat van de sessieproxy toevoegt:
+  `images.sh` zelf kan daar niet bouwen. De job `images` in CI is de echte toets.
+- [Q] De twee uitzonderingen verlopen op 2026-12-08. Heeft trixie dan nog geen fix, dan faalt `pnpm controle` op de
+  verlopen uitzondering en de scan op de bevinding. Verlengen vraagt akkoord van de eigenaar.
+  _Beantwoord (2026-12-05, drift): op 2026-12-03 verlengd tot 2026-12-17, met akkoord van de eigenaar (#246, commit
+  `6f0158c`). Op dezelfde dag zijn de uitzonderingen met einddatum 2026-12-12 uit de aanvulling van 2026-11-12, voor
+  zover nog nodig, verlengd tot 2027-01-02. De geldende einddatums staan in `uitzonderingen-images.yaml`; de datums in
+  deze ADR zijn die van het moment van schrijven._
+
+### Ook nodig voor een groene scan van de images van anderen (2026-12-01)
+
+De pull request met deze ophoging (#303) raakt `uitzonderingen-images.yaml`, dus de job `scan` van de workflow
+`images van anderen` draaide erop, en faalde op vier bevindingen met een fix (run 46641735612). De workflow `ci` was
+op dezelfde commit groen, ook `images` en `cluster`.
+
+- [F] **postgres 18.7**: CVE-2026-124851 in `libzstd1` en `zstd` 1.5.7+dfsg-1, dezelfde kwetsbaarheid als hierboven.
+  De tag `18.7` wijst inmiddels naar een nieuwere build (2026-11-26, digest `sha256:64c8b0d3…`, opgevraagd bij Docker
+  Hub), maar ook die heeft 1.5.7+dfsg-1: gescand met de gepinde Trivy. Er is geen `18.8`. Ophogen helpt dus niet.
+- [F] **Keycloak 26.8.2-3**: CVE-2026-119373, CVE-2026-119379 en CVE-2026-119586 in `sqlite-libs` 3.34.1-11.el9_8,
+  opgelost in 3.34.1-12.el9_9. 26.8.2-3 (2026-11-19) is het nieuwste image op quay.io; daarna is er alleen `nightly`.
+- [F] Dat is de situatie van de aanvulling van 2026-11-12: een fix die in geen uitgebracht image zit. Vier
+  uitzonderingen, elk per CVE, met reden en als einddatum 2026-12-31 (30 dagen). Akkoord van de eigenaar (Matthijs,
+  2026-12-01).
+- [F] Gevolg: de uitzondering voor CVE-2026-124851 noemt `pkg:deb/debian/libzstd1` zonder versie en past dus ook bij
+  de eigen images. Die hebben sinds de ophoging hierboven de versie met de fix. Tot de einddatum zou een terugval
+  naar de oude digest in de scan van de eigen images niet opvallen.
+- [F] Getoetst op 2026-12-01 met de gepinde Trivy op de vier images van anderen en de beoordeling van
+  `images-van-anderen.mjs` zoals op een pull request: geen bevinding met een fix meer; wat overblijft, heeft geen fix
+  en blokkeert niet.
+- [P] Weghalen zodra Dependabot een image van postgres of Keycloak met de fix brengt.
+
+### OpenSSL in werkplek en portaal (2026-12-01, later op de dag)
+
+- [F] Vanaf de run op `main` van 14:05 UTC (run 46663498128) faalt de job `images` opnieuw, en daarmee `cluster`:
+  CVE-2026-124709 (HIGH) in `libcrypto3` en `libssl3` 3.5.9-r0 in de images van werkplek en portaal, met als fix
+  3.5.9-r2. De run van 13:12 UTC was nog groen. [A] Trivy kent een kwetsbaarheid in een Alpine-pakket pas als Alpine
+  een versie met de fix heeft; die is er sinds die middag.
+- [F] Bestaande regel voor een eigen image (`apk upgrade`), dus zonder uitzondering: `libcrypto3` en `libssl3` staan
+  nu in de `apk upgrade` van beide images in `infra/images/Dockerfile`.
+- [F] Dit is dezelfde kwetsbaarheid als een van de twee uitzonderingen voor `libssl3t64`. Die uitzondering blijft
+  nodig: ze geldt voor de images van API en BFF op Debian, en Debian heeft de fix nog niet.
+
+### BusyBox in werkplek en portaal (2026-12-02)
+
+- [F] De run op `main` van 08:06 UTC (run 46838275852, na de merge van #306) faalt in `images` en `cluster` op
+  CVE-2026-140044 (HIGH) in `busybox`, `busybox-binsh` en `ssl_client` 1.37.0-r31, met als fix 1.37.0-r32. De run op
+  de pull request van 07:44 UTC, op dezelfde inhoud, was groen.
+- [F] Eerst opgelost met dezelfde regel als hierboven: de drie pakketten erbij in de lijst van de `apk upgrade`
+  (commit `eec3bf0`). Lokaal getoetst: zonder de fix faalt de werkplek op precies deze bevinding, met de fix zijn
+  werkplek en portaal schoon. Het besluit hieronder vervangt de lijst.
+- [F] Dit is de derde keer in drie dagen dat `main` rood wordt zonder wijziging in de repo, door een fix die bij
+  Debian of Alpine verschijnt (libzstd op 2026-11-30, OpenSSL op 2026-12-01, BusyBox op 2026-12-02). Elke keer was
+  een commit met de hand nodig.
+- [F] De vraag was: blijft de `apk upgrade` een lijst met pakketten, of wordt het een upgrade van alles? **Besluit
+  van de eigenaar (Matthijs, 2026-12-02): alles bijwerken.** De images van werkplek en portaal draaien bij elke bouw
+  `apk upgrade` zonder lijst. Een fix die Alpine uitbrengt, zit zo in de volgende bouw.
+- [F] Wat blijft: nginx en zijn modules staan vast op 1.30.8 uit de repository van nginx.org (aanvulling 2026-11-24),
+  tot het basisimage die fix heeft. De regel voor de eigen images verandert niet: een bevinding blokkeert, ook zonder
+  fix.
+- [F] Gevolg: de inhoud van het image kan per bouw verschillen zonder wijziging in de repo. Welke versies erin zitten,
+  staat in de SBOM van die bouw; de job `cluster` toetst het gebouwde image met de rooktest en de specificaties. Dat
+  was voor de pakketten op de lijst al zo: die gingen bij elke bouw naar de nieuwste versie.
+- [F] Getoetst op 2026-12-02: beide images bouwen en de scan is schoon. De upgrade raakt 27 pakketten: de veertien van
+  de lijst, nginx met zijn vier modules (vast op 1.30.8) en acht andere, waaronder `apk-tools`, `c-ares`,
+  `ca-certificates`, `tzdata` en `zstd-libs`. nginx is 1.30.8 en draait als gebruiker 101.
+- [F] Waar dit niet helpt: een kwetsbaarheid waarvoor Alpine nog geen fix heeft, en de images van API en BFF.
+  Distroless heeft geen pakketbeheer; daar komt een fix alleen met een nieuwe digest (zoals op 2026-12-01).
+
+## Aanvulling (2026-12-03, einddatum afgedwongen; #296)
+
+- [F] De grens van 30 dagen (images van anderen, aanvulling 2026-11-12) en van 14 dagen (eigen images, aanvulling
+  2026-11-23) was alleen afspraak: `controleer-uitzonderingen-images.mjs` toetste reden en einddatum, niet hoe ver
+  die einddatum weg lag (#296 punt 1).
+- [F] **Besluit van de eigenaar (Matthijs, 2026-12-03): de grens telt vanaf vandaag**, niet vanaf de datum van
+  akkoord. De controle weigert een einddatum die verder dan 30 dagen na vandaag ligt, en verder dan 14 dagen voor een
+  uitzondering onder de kop `# Eigen images`. Zo kan een regel niet stil worden verlengd: een latere einddatum faalt
+  meteen. Er komt geen veld bij; het bestand blijft in de vorm van Trivy.
+- [F] Een kop is een commentaarregel met twee spaties ervoor, tussen de uitzonderingen, en geldt tot de volgende kop.
+  `test-controles.sh` toetst 30 en 31 dagen, 14 en 15 dagen onder de kop, en 30 dagen na een volgende kop.
+- [F] Correctie op de aanvulling van 2026-11-23 ("postgres en Keycloak zijn ook trixie"): alleen postgres is Debian
+  trixie. Keycloak draait op Red Hat UBI 9 (pakketten als `rpm`, met `el9` in de versie, zoals `sqlite-libs` en
+  `java-21-openjdk-headless`). Voor de uitzonderingen op `libssl3t64` maakt dat niets uit: die purl past alleen bij
+  Debian-pakketten (#296 punt 3).
+- [F] De kopjes en redenen in `uitzonderingen-images.yaml` noemen het image dat draait: SeaweedFS 4.54 en Keycloak
+  26.8.2-3. De uitzondering voor `golang.org/x/net` in SeaweedFS is weg sinds #319 (4.54 heeft v0.62.0); die voor
+  `guava` in Keycloak is nog nodig (26.8.2-3 heeft 33.6.0-jre, nagegaan 2026-12-03).
+
+## Aanvulling (2026-12-04, nginx alleen ophogen en Trivy 0.76.2; #296, #280)
+
+- [F] **nginx alleen ophogen** (#296 punt 2). werkplek en portaal installeren nginx met zijn modules vast op 1.30.8-r1
+  van nginx.org (aanvulling 2026-11-24). Brengt Dependabot een basisimage met nginx 1.30.8 of nieuwer, dan zou
+  `apk add` nginx stil terugzetten, of gelijk laten terwijl de vaste versie overbodig is. De `RUN` in
+  `infra/images/Dockerfile` toetst nu eerst de nginx van het basisimage (`apk version -t` tegen 1.30.8-r1) en laat de
+  bouw falen als die niet ouder is: "haal de vaste versie van nginx weg". Zo komt de PR van Dependabot rood binnen in
+  de job `images`, in plaats van stil een oudere nginx te draaien.
+- [F] Getoetst op 2026-12-04 met hetzelfde basisimage (`nginx-unprivileged:1.30.6-alpine3.24`, digest
+  `f5116ed4…`): de bouw slaagt en het image draait nginx 1.30.8. Dezelfde `RUN` op een image dat al 1.30.8-r1 heeft,
+  faalt met die melding; ook 1.30.9-r1 en een onbekende versie worden geweigerd.
+- [F] **Trivy 0.76.2** (#280 punt 2). De [A] uit de aanvulling van 2026-11-12 vraagt bij een nieuwe versie het gedrag
+  van de uitzonderingen na te kijken. Nagegaan op 2026-12-04 in de modules `github.com/aquasecurity/trivy@v0.76.1` en
+  `@v0.76.2` van de Go-proxy: `pkg/result` (waar `ignore.go` het bestand leest) en
+  `docs/guide/configuration/filtering.md` zijn gelijk. Verschillen zitten alleen in `go.mod`/`go.sum` (bijgewerkte
+  dependencies), het `Dockerfile` (Alpine 3.24.3) en de changelog. `statement`, `expired_at` en de purl zonder versie
+  werken dus zoals in de bron van 0.76.1.
+- [F] In de praktijk ook gezien op 2026-12-03 (#319): met 0.76.2 en `--ignorefile` vallen de bevindingen weg die een
+  uitzondering met een purl zonder versie hebben (`pkg:apk/alpine/libssl3`, `pkg:apk/alpine/busybox`).
+- [P] `scripts/ci/trivy/compose.yml` wijst bij het image naar deze controle, zodat een PR van Dependabot er zelf aan
+  herinnert.
+
+## Aanvulling (2026-12-08, de scan van de images van anderen op een pull request als job in `ci.yml`)
+
+Akkoord van Matthijs op het plan (`docs/github-actions-kostenplan.md`, Q5), 2026-12-08.
+
+- [F] De workflow `images van anderen` draaide op elke pull request, met de job `nodig` die alleen de
+  gewijzigde paden bekeek. Die job duurde 9 seconden en kostte per run een minuut: 418 minuten in de
+  30 dagen tot 2026-12-08, voor 422 runs waarvan er 66 echt scanden.
+- [F] De scan op een pull request is nu de job `images-van-anderen` in `ci.yml`. De job
+  `wijzigingen` beslist of hij draait, met hetzelfde script (`scripts/ci/images-van-anderen-nodig.sh`).
+  De job `nodig` is weg. Wat de scan doet is niet veranderd: blokkerend op HIGH en CRITICAL met een
+  fix, en eerst de handtekening van SeaweedFS (ADR-0023, aanvulling 2026-11-13).
+- [F] `images-van-anderen-nodig.sh` zegt nu ook `ja` voor `.github/workflows/ci.yml`: daar staat de
+  job.
+- [F] `.github/workflows/images-van-anderen.yml` houdt de dagelijkse run op main en de handmatige run,
+  met de job `issue`. Die workflow start niet meer op een pull request.
+- [F] De job `scan` van de oude workflow stond niet in de verplichte checks van de ruleset `main`
+  (gelezen via de API op 2026-12-08: `cluster`, `controles`, `geheimen`, `images`, `omgeving`, `sast`,
+  `kwetsbaarheden`). De zin "elke check op main is verplicht" in de aanvulling van 2026-11-12 klopte
+  voor deze job dus niet: een bump met een nieuwe kwetsbaarheid werd wel rood, maar niet
+  tegengehouden. [P] Na de merge zet de eigenaar `images-van-anderen` in de ruleset als verplichte
+  check. Dat kan pas daarna: een verplichte check die een branch nog niet heeft, blijft wachten.
+- [A] Een overgeslagen job telt als geslaagd, ook voor een verplichte check (ADR-0021, aanvulling
+  2026-11-12).
+
 ## Gevolgen
 
 - Positief: elk image is gescand, heeft een SBOM en is ondertekend voordat het draait; Trivy
@@ -325,3 +483,219 @@ nieuwer image de fix heeft; in een eigen image `apk upgrade`), dus zonder uitzon
 - Negatief: zonder shell in de images is debuggen lastiger (`kubectl debug` met een ephemeral
   container).
 - Omkeerbaarheid: hoog. Images zijn standaard OCI; ondertekenen en SBOM staan los van de app.
+
+## Aanvulling (2026-12-05): een controle op de Node-versie in distroless
+
+- Status: besloten (Matthijs, 2026-12-05: spoor 2, stap 3 van `docs/ontwerp/plan-vervolg-in-sporen.md`; H uit
+  `docs/voortgang/review-week-4.md`).
+- Aanleiding [F]: Trivy ziet de Node-runtime in `gcr.io/distroless/nodejs24-debian13` niet als pakket (zie de
+  aanvulling van 2026-10-18). Een kwetsbaarheid in Node zelf bleef dus onzichtbaar; alleen Dependabot op de digest
+  bracht een nieuwe Node binnen, zonder dat iets zei dat het nodig was.
+- Besluit [F]: `scripts/ci/images.sh` vraagt na het bouwen de versie van Node in de images `api` en `bff`
+  (`/nodejs/bin/node --version`) en legt die naast de releases van Node (`https://nodejs.org/dist/index.json`,
+  `scripts/ci/controleer-node-versie.mjs`). Is er in dezelfde hoofdversie een nieuwere release met `security: true`,
+  dan mist het image die fix. Een nieuwere release zonder `security` en een nieuwere hoofdversie tellen niet.
+- Zeven dagen ruimte (akkoord Matthijs, 2026-12-05): de eerste zeven dagen na zo'n release een waarschuwing
+  (`let op:`), daarna faalt de job `images`, zoals Trivy op een HIGH met een fix. Missen er meer, dan telt de oudste:
+  een nieuwere beveiligingsrelease start de termijn niet opnieuw voor een fix die al te laat is (bevinding van de
+  review op #364). Zo lang hebben distroless om opnieuw te bouwen en Dependabot om de
+  digest bij te werken. [A] Geen meting van hoe lang distroless er gewoonlijk over doet.
+- Bij twijfel falen [F]: zijn de releases niet te lezen, of geeft een image geen versie, dan faalt de controle.
+- Wanneer [F]: de job `images` draait op elke pull request, op main en elke maandag in de schedule van `ci.yml`.
+  Een beveiligingsrelease van Node wordt dus binnen een week zichtbaar, ook zonder pull request.
+- Stand 2026-12-05 [F]: de digest `675c5324…` heeft Node v24.22.3, de nieuwste beveiligingsrelease van Node 24
+  (2026-11-10); v24.23.0 (2026-11-30) is geen beveiligingsrelease.
+- Borging [F]: `scripts/ci/test-controles.sh` met synthetische releases: de fix zit erin, alleen een release zonder
+  `security` mist, binnen de zeven dagen een waarschuwing, daarna een fout, een andere hoofdversie, twee die missen
+  (de oudste telt), geen versie, en releases die niet te lezen zijn.
+- Omkeerbaarheid: hoog. De stap uit `images.sh` halen. [F]
+
+## Aanvulling (2026-12-15, Node v24.24.0 in het basisimage van API en BFF)
+
+Akkoord van Matthijs op het ophogen van de digest in een eigen pull request, 2026-12-15.
+
+- [F] Sinds de geplande run op `main` van 2026-12-15 (run 49426444390) falen de jobs `images` en `cluster`, en
+  daarmee `images` op elke pull request die images bouwt: `api` en `bff` hebben Node v24.22.3 en missen
+  beveiligingsrelease v24.24.0 van 2026-12-07. De zeven dagen uit de aanvulling van 2026-12-05 zijn om. Er is
+  niets in de repository veranderd; de controle deed wat ze moest doen.
+- [F] v24.24.0 is de nieuwste release van Node 24 en de enige beveiligingsrelease na v24.22.3
+  (`https://nodejs.org/dist/index.json`, gelezen 2026-12-15).
+- [F] De tag `nonroot` van `gcr.io/distroless/nodejs24-debian13` wijst bij de registry naar
+  `sha256:5fdb66b60fd1637afb585b529db7d4a3c58df77d6deecae93e6fb918844497fe` (opgevraagd 2026-12-15). Nagegaan zoals
+  op 2026-12-01, zonder Docker: de index, het manifest van amd64 en de 22 lagen uit de registry, elk gecontroleerd
+  op zijn digest, niets uitgevoerd. Negentien lagen zijn gelijk aan die van de oude digest.
+  - Node is v24.24.0, met OpenSSL 3.5.10 in de binary (was v24.22.3 met 3.5.9); gelezen uit het bestand.
+    `/nodejs/bin/node` heeft `libssl.so.3` en `libcrypto.so.3` nog steeds niet nodig (`DT_NEEDED`).
+  - Twee van de veertien pakketten zijn nieuwer: `libc6` 2.41-12+deb13u6 (was deb13u5) en `libssl3t64`
+    3.5.10-1~deb13u1 (was 3.5.9-1~deb13u1). De andere twaalf zijn gelijk.
+  - Geen setuid- of setgid-bestand (1.295 bestanden), de gebruiker is 65532 en het startpunt `/nodejs/bin/node`.
+- [F] `infra/images/Dockerfile` pint API en BFF op de nieuwe digest. Dit valt onder de bestaande regel (ophogen
+  als een nieuwer image de fix heeft), dus zonder uitzondering. Er was geen pull request van Dependabot met deze
+  digest.
+- [F] `scripts/ci/controleer-node-versie.mjs` met de releases van 2026-12-15: v24.22.3 geeft de fout van de run,
+  v24.24.0 geeft `ok`.
+- [F] De nieuwe digest heeft ook de fixes waar drie uitzonderingen onder de kop "# Eigen images" op wachten:
+  CVE-2026-107494 en CVE-2026-124709 (`libssl3t64`, opgelost in 3.5.10-1~deb13u1, DSA-6682-1) en CVE-2026-136270
+  (`libc6`, opgelost in 2.41-12+deb13u6, DSA-6693-1; Debian security tracker, gelezen 2026-12-15).
+- [F] Die uitzonderingen blijven toch staan, ongewijzigd. Een uitzondering geldt in elk image met de purl, en
+  het gepinde `postgres:19.0` (`sha256:4ea94de5…`) heeft `libssl3t64` 3.5.9-1~deb13u1 en `libc6`
+  2.41-12+deb13u5 (de lagen via `mirror.gcr.io`, op dezelfde manier nagegaan). [A] Zonder de uitzonderingen
+  voor `libssl3t64` faalt de scan van de images van anderen op postgres: een HIGH met een fix. Niet getoetst.
+- [Q] De twee uitzonderingen voor `libssl3t64` verlopen op 2026-12-17. Dan faalt `pnpm controle` op de verlopen
+  uitzondering, en zonder uitzondering faalt de scan op postgres. Voor de eigen images zijn ze niet meer nodig;
+  voor postgres is het een uitzondering voor een fix die in geen uitgebracht image zit, en die vraagt akkoord
+  van de eigenaar.
+- [F] Niet getoetst in de cloudsessie: het bouwen van de images en de scan met Trivy. Daar is geen Docker. De
+  jobs `images` en `cluster` in CI zijn de toets.
+- [A] Dependabot kwam niet met deze digest door het weekschema met een wachttijd van zeven dagen (ADR-0009):
+  dat is precies de termijn van de controle. [Q] Moet de wachttijd voor `/infra/images` korter, of de termijn
+  van de controle langer, zodat `main` niet rood wordt voordat Dependabot kan komen?
+- Omkeerbaarheid: hoog. Terug is de oude digest op de twee regels; dan faalt de controle op de Node-versie weer.
+
+## Aanvulling (2026-12-17, verlopen uitzonderingen: postgres, Mailpit en SeaweedFS opgehoogd)
+
+Akkoord van Matthijs, 2026-12-18 (#474): op de negen nieuwe uitzonderingen zoals ze in
+`uitzonderingen-images.yaml` staan (acht hieronder, de negende onder de stand van 2026-12-18), en op het met de
+hand ophogen van postgres, Mailpit en SeaweedFS binnen de wachttijd van Dependabot.
+
+- [F] Sinds 2026-12-17 faalt `pnpm controle` op `main` en op elke pull request: de twee uitzonderingen voor
+  `libssl3t64` (CVE-2026-107494 en CVE-2026-124709) zijn verlopen. Dit is de [Q] van 2026-12-15. De dagelijkse
+  scan van 2026-12-17 (run 50038559103) faalde op dezelfde melding.
+- [F] De tag `postgres:19.0` wijst sinds 2026-12-16 naar
+  `sha256:ffa9a6909478743bc0d0ad74a0540bba05b2986730665aa4ad8b092ec0422553` (Docker Hub en `mirror.gcr.io`, gelezen
+  2026-12-17). Nagegaan zoals op 2026-12-15, zonder Docker: de index, het manifest van amd64 en de twaalf lagen,
+  elk gecontroleerd op zijn digest, niets uitgevoerd. Postgres is gelijk (19.0-2.pgdg13+1) en gosu ook (1.20, Go
+  v1.24.6). Van de 148 pakketten zijn er negen nieuwer, uit drie bronpakketten: glibc (`libc6`, `libc-bin`,
+  `libc-l10n`, `locales`: 2.41-12+deb13u6), openssl (`libssl3t64`, `openssl`, `openssl-provider-legacy`:
+  3.5.10-1~deb13u1) en libzstd (`libzstd1`, `zstd`: 1.5.7+dfsg-1+deb13u1).
+- [F] compose en `infra/k8s` pinnen postgres op die digest. Bestaande regel: heeft een nieuwer image de fix, dan
+  ophogen. Zes uitzonderingen vervallen: `libssl3t64` (twee), glibc (CVE-2026-136270), `openssl` en
+  `openssl-provider-legacy` (twee) en `libzstd1` en `zstd` (CVE-2026-124851). Onder de kop "# Eigen images" staat
+  nu niets meer; de kop blijft, voor de grens van 14 dagen.
+- [F] De scan is hier nagedaan met het programma uit het gepinde image van Trivy (`aquasec/trivy:0.77.0`, de lagen
+  gecontroleerd op de digest uit `scripts/ci/trivy/compose.yml`), met dezelfde aanroepen als
+  `images-van-anderen.sh` en het rapport van `images-van-anderen.mjs`. De images van Docker Hub kwamen via
+  `mirror.gcr.io`, op dezelfde digest. Database van Trivy: 2026-12-17 13:12 UTC.
+- [F] De scan van de images van anderen faalt sinds 2026-12-16 ook zonder de verlopen uitzonderingen. De
+  dagelijkse run van die dag meldde 21 bevindingen met een fix (#246): de Go-stdlib en `golang.org/x/net` in
+  Mailpit v1.34.1 en SeaweedFS 4.56, de Go-stdlib van gosu in postgres, en `passwd` en `login.defs` in postgres.
+  Met de database van 2026-12-17 komen daar in Mailpit en SeaweedFS CVE-2026-97050 (stdlib) en CVE-2026-38754
+  (busybox) bij.
+- [F] Mailpit v1.35.1 (image van 2026-12-13, `sha256:1f1a1099…`) heeft geen enkele HIGH of CRITICAL. SeaweedFS
+  4.58 (image van 2026-12-15, `sha256:f26673b1…`) heeft Go v1.27.5, OpenSSL 3.5.10 en de nieuwe busybox; er blijven
+  twee bevindingen over, in `golang.org/x/net` v0.63.0 (opgelost in v0.64.0). Beide zijn de nieuwste release.
+  compose en `infra/k8s` pinnen ze, onder dezelfde regel.
+- [F] Daarmee vervallen ook de drie uitzonderingen voor Alpine (`libssl3` en `libcrypto3`, CVE-2026-107494 en
+  CVE-2026-124709; busybox, CVE-2026-140044). werkplek en portaal werken Alpine bij elke bouw bij (aanvulling
+  2026-12-02) en hadden ze niet nodig. In het basisimage van API en BFF (digest `5fdb66b6…`) vindt Trivy geen HIGH
+  of CRITICAL.
+- [F] De releasenotes van Mailpit v1.35.0 en v1.35.1 en van SeaweedFS 4.57 en 4.58 (GitHub, gelezen 2026-12-17; die
+  van SeaweedFS voor ruim de helft, de pagina's zijn te lang) melden geen brekende wijziging. Wel strenger: Mailpit
+  biedt SMTP-AUTH alleen nog binnen TLS aan, stuurt standaard geen TLS session tickets meer en laat hoogstens 100
+  SMTP-verbindingen vanaf één adres toe; SeaweedFS toetst bij een ondertekende streaming upload elk deel, weigert
+  met `-s3.region` een handtekening voor een andere regio en stopt bij de start als de KMS-instelling in
+  `-s3.config` niet laadt. De kennisgever gebruikt geen SMTP-AUTH en `start.sh` zet geen `-s3.region`.
+  [A] Kennisgever, API en de tests werken ongewijzigd met deze versies. Niet getoetst.
+- [F] Acht nieuwe uitzonderingen, elk voor een fix die in geen uitgebracht image zit, tot 2027-01-02 (gelijk met de
+  andere uitzonderingen voor gosu):
+  - postgres:19.0, in gosu 1.20 met Go v1.24.6: CVE-2026-97044, CVE-2026-97047, CVE-2026-97048, CVE-2026-97049 en
+    CVE-2026-97053 (opgelost in Go 1.26.12 en 1.27.5);
+  - postgres:19.0, in `passwd` en `login.defs` 1:4.17.4-2: CVE-2026-150246 (opgelost in 1:4.17.5-0+deb13u1,
+    DSA-6714-1; Debian security tracker, gelezen 2026-12-17). Misbruik vraagt een proces met rechten dat een tekst
+    van de aanvaller als argument aan `usermod` geeft; het image heeft geen AccountsService, en de pod draait als
+    uid 999 met `allowPrivilegeEscalation: false` en zonder capabilities;
+  - SeaweedFS 4.58, in `golang.org/x/net` v0.63.0: CVE-2026-97044 en CVE-2026-97047.
+
+  Voorgesteld op 2026-12-17. Akkoord van de eigenaar (Matthijs, 2026-12-18, #474); de redenen in het bestand
+  noemen het.
+- [F] Met de ophogingen en deze acht meldt de nagedane scan 73 bevindingen met HIGH of CRITICAL in de vier images,
+  geen ervan met een fix. Zonder de acht zijn het er 82, waarvan negen met een fix.
+- [P] De nieuwe uitzonderingen voor Go noemen de versie in de purl (`pkg:golang/stdlib@v1.24.6`,
+  `pkg:golang/golang.org/x/net@v0.63.0`). [F] Getoetst met Trivy 0.77.0 op CVE-2026-97044: met de versie valt de
+  bevinding in gosu weg en blijft dezelfde kwetsbaarheid in de stdlib v1.27.4 van SeaweedFS 4.56 staan; zonder
+  versie valt ze in beide weg. Een uitzondering voor gosu verbergt zonder versie dus dezelfde kwetsbaarheid in
+  Mailpit en SeaweedFS. [Q] De 26 oudere uitzonderingen voor `pkg:golang/stdlib` hebben geen versie; ook een versie
+  geven bij de controle van 2026-12-30?
+- [Q] Ophogen met de hand binnen de wachttijd van Dependabot (zeven dagen, ADR-0009): de digest van postgres is één
+  dag oud, SeaweedFS 4.58 twee en Mailpit v1.35.1 vier. Dependabot brengt ze op zijn vroegst tussen 2026-12-20 en
+  2026-12-23; tot dan blijft `pnpm controle` of de scan rood. Op 2026-12-15 gaf de eigenaar akkoord op het
+  met de hand ophogen van distroless; voor deze drie is het opnieuw gevraagd.
+  _Beantwoord (2026-12-18): akkoord van de eigenaar op het met de hand ophogen van deze drie (#474)._
+- [F] De kop `# postgres:18.7` in het bestand heet nu `# postgres:19.0`. De redenen van de 26 oudere
+  uitzonderingen eronder noemen nog postgres 18.7 en gosu 1.19; ze zijn niet aangeraakt.
+- [F] De handtekening van SeaweedFS 4.58 is bevestigd met `scripts/ci/images-van-anderen-handtekening.sh` en cosign
+  v3.1.3 (uit `scripts/ci/cluster-tools.sh`, op de vaste checksum): ondertekend door de release-workflow van
+  seaweedfs/seaweedfs op `refs/tags/4.58`.
+- [F] Niet getoetst in de cloudsessie (geen Docker): de omgeving en het cluster met de nieuwe images, en het bouwen
+  van de eigen images. De jobs `omgeving`, `cluster`, `images` en `images-van-anderen` zijn de toets.
+- Omkeerbaarheid: hoog. Terug zijn de oude tag en digest op zes regels en de negen uitzonderingen; dan faalt de
+  controle op de verlopen uitzondering weer, en de scan op de bevindingen van 2026-12-16.
+
+### Stand 2026-12-18: busybox in Mailpit en SeaweedFS
+
+- [F] Met de database van Trivy van 2026-12-18 07:06 UTC meldt de nagedane scan een nieuwe bevinding met een fix:
+  CVE-2026-124747 (HIGH) in `busybox`, `busybox-binsh` en `ssl_client` 1.38.0-r9 (Alpine 3.25) in Mailpit v1.35.1 en
+  SeaweedFS 4.58, opgelost in 1.38.0-r12. Er is geen nieuwere release van Mailpit of SeaweedFS, en geen nieuwere
+  digest van `postgres:19.0` (Docker Hub, gelezen 2026-12-18).
+- [F] Een negende uitzondering, tot 2027-01-02, voor een fix die in geen uitgebracht image zit. Voorgesteld op
+  2026-12-18. Akkoord van de eigenaar (Matthijs, 2026-12-18, #474); de reden noemt het.
+- [F] Ook deze purls noemen de versie (`pkg:apk/alpine/busybox@1.38.0-r9`). Het basisimage van werkplek en portaal
+  heeft dezelfde kwetsbaarheid in busybox 1.37.0-r31 (Alpine 3.24, opgelost in 1.37.0-r35); daar brengt
+  `apk upgrade` de fix bij de bouw. Getoetst: met de uitzondering in het bestand meldt Trivy de bevinding in dat
+  basisimage nog steeds.
+- [F] Met de negen meldt de nagedane scan weer 73 bevindingen met HIGH of CRITICAL, geen ervan met een fix. In het
+  basisimage van API en BFF vindt Trivy ook met deze database geen HIGH of CRITICAL.
+
+## Aanvulling (2026-12-22, glibc in het basisimage van API en BFF)
+
+- [F] Sinds 2026-12-22 meldt Trivy CVE-2026-146838 (HIGH, zonder fix) in `libc6` 2.41-12+deb13u6 in
+  `gcr.io/distroless/nodejs24-debian13`. De jobs `images` en `cluster` blokkeren daarop, op elke branch. De gepinde
+  digest (`5fdb66b6...`) is de nieuwste, dus ophogen kan niet. Debian heeft de fix alleen in sid; Debian 12 is ook
+  kwetsbaar (Debian-tracker, gelezen 2026-12-22).
+- [F] De fout zit in `wcrtomb` en `wcsrtombs` van glibc, onder een locale met de tekenset CP1255. Debian noemt het een
+  klein probleem (`no-dsa`).
+- [F] Nagegaan in de lagen van de gepinde digest, amd64 en arm64: er staat geen localebestand in het image en het zet geen
+  `LANG` of `LC_*`. Alleen de omzetter van glibc zelf (`gconv/CP1255.so`) is er. Node roept `wcrtomb` en
+  `wcsrtombs` niet aan; `libstdc++` noemt `wcrtomb` en `wcsnrtombs` wel. Zonder localebestand kan geen proces een locale met
+  CP1255 kiezen, dus het kwetsbare deel wordt niet bereikt.
+- [F] Een uitzondering onder `# Eigen images`, met `expired_at: 2027-01-05`: ze geldt tot en met 4 januari. Akkoord van de
+  eigenaar (Matthijs, 2026-12-22, #527). Daarna telt de bevinding weer mee.
+- [F] Getoetst met Trivy 0.77.0 op de SBOM van het basisimage: met de purl op deze versie valt de bevinding weg, met een
+  andere versie in de purl blijft ze staan.
+- [F] `postgres:19.0` heeft dezelfde versie van `libc6`; daar verdwijnt de bevinding op dat ene pakket ook uit het rapport.
+  Bij `libc-bin`, `libc-l10n` en `locales` blijft ze staan, dus het rapport noemt haar nog. Ze blokkeert daar niet, want er is
+  geen fix.
+- Omkeerbaarheid: hoog. Komt er een digest met een nieuwere `libc6`, dan ophogen en de uitzondering weghalen.
+
+## Aanvulling (2026-12-22, Keycloak 26.8.4 en twee uitzonderingen voor sqlite)
+
+- [F] De job `images-van-anderen` blokkeert sinds 2026-12-22 op `quay.io/keycloak/keycloak:26.8.3-0`: glibc en
+  `sqlite-libs` hebben bevindingen met HIGH waarvoor Red Hat een fix heeft.
+- [F] Keycloak gaat naar 26.8.4-0 (quay.io, 2026-12-21), in compose en k8s met dezelfde tag en digest. Dat lost de
+  bevindingen in glibc op, en ook 16 CVE's in Keycloak zelf. Het is een ophoging binnen de wachttijd van zeven dagen uit
+  ADR-0009; akkoord van de eigenaar (Matthijs, 2026-12-22, #527).
+- [F] Wat blijft: CVE-2026-154739 en CVE-2026-154740 in `sqlite-libs` 3.34.1-12.el9_9. Red Hat heeft de fix in
+  3.34.1-13.el9_9 (RHSA-2026:120656, 2026-12-21), maar geen uitgebracht Keycloak-image heeft hem.
+- [F] Nagegaan in de lagen van het image, amd64 en arm64: alleen `libsoftokn3` van NSS en vier losse testprogramma's van
+  NSS gebruiken `libsqlite3`, en er zijn geen setuid-bestanden. Misbruik vraagt eigen SQL of een vervalste
+  SQLite-database.
+- [F] Twee uitzonderingen, met `expired_at: 2027-01-02`: ze gelden tot en met 1 januari. Akkoord van de eigenaar
+  (Matthijs, 2026-12-22, #527). De purl noemt de versie, dus een nieuwere `sqlite-libs` valt er niet onder.
+- [F] Getoetst met Trivy 0.77.0 op de SBOM van het nieuwe image: met de twee uitzonderingen blijft geen bevinding met
+  HIGH of CRITICAL en een fix over. De omgeving en het cluster met dit image toetst de CI.
+- Omkeerbaarheid: hoog. Komt er een image met de nieuwe `sqlite-libs`, dan ophogen en de twee uitzonderingen weghalen.
+
+## Aanvulling (2026-12-23, Keycloak 26.8.4-2)
+
+- [F] De job `images-van-anderen` blokkeert sinds 2026-12-23 op `quay.io/keycloak/keycloak:26.8.4-0`: CVE-2026-149235
+  (HIGH) in `nspr` 4.39.0-7.el9_8 en in `nss`, `nss-softokn`, `nss-softokn-freebl`, `nss-sysinit` en `nss-util`
+  3.124.0-7.el9_8. Red Hat heeft de fix in 4.39.0-8.el9_8 en 3.124.0-8.el9_8.
+- [F] Keycloak gaat naar 26.8.4-2 (quay.io, 2026-12-23), in compose en k8s met dezelfde tag en digest. Het is een ophoging
+  binnen de wachttijd van zeven dagen uit ADR-0009; akkoord van de eigenaar (Matthijs, 2026-12-23, #556).
+- [F] Nagegaan in de pakketlijst van het image, amd64 en arm64: de zes pakketten hebben de versie met de fix, en
+  `sqlite-libs` staat op 3.34.1-13.el9_9. Dat is de versie met de fix voor CVE-2026-154739 en CVE-2026-154740, dus de
+  twee uitzonderingen van 2026-12-22 zijn weg.
+- [F] Niet getoetst in de cloudsessie: een scan van dit image met Trivy, en de omgeving en het cluster met dit image. De
+  jobs `images-van-anderen`, `omgeving`, `omgeving-browser` en `cluster` zijn de toets.
+- Omkeerbaarheid: hoog. Terug zijn de oude tag en digest op drie regels en de twee uitzonderingen; dan blokkeert de scan
+  weer op CVE-2026-149235.

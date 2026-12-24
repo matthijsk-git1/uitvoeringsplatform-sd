@@ -4,22 +4,28 @@ import { json } from './basis';
 
 // De werkvoorraad van de consulent: de meldingen die aan jou zijn toegewezen, elk als regel met de termijn.
 
-const termijnstatusSchema = z.enum(['ruim', 'let op', 'vandaag', 'verstreken']);
+// `onderzoek uitgevoerd`: na de eerste verstrekking van het verslag (R-002, R-013; besluit 9).
+const termijnstatusSchema = z.enum(['ruim', 'let op', 'vandaag', 'verstreken', 'onderzoek uitgevoerd']);
 
 /** Eén regel van de werkvoorraad. Het schema van één melding (`./melding.ts`) breidt dit uit. */
 export const werkvoorraadregelSchema = z.object({
   id: z.string(),
   meldingsdatum: z.string(),
   status: z.enum(['nieuw', 'in behandeling', 'afgerond']),
+  /** Welke termijn `einddatum`, `termijnstatus` en `uitleg` beschrijven: met een aanvraag de beslistermijn (R-027). */
+  termijn: z.enum(['onderzoekstermijn', 'beslistermijn']),
   einddatum: z.string().nullable(),
   termijnstatus: termijnstatusSchema.nullable(),
   resterendeDagen: z.number().int().nullable(),
   uitleg: z.string(),
 });
 
-export const werkvoorraadSchema = z.object({ peildatum: z.string(), meldingen: z.array(werkvoorraadregelSchema) });
+export const werkvoorraadSchema = z.object({
+  peildatum: z.string(),
+  meldingen: z.array(werkvoorraadregelSchema.extend({ besluitTeruggestuurd: z.literal(true).optional() })),
+});
 
-export type Werkvoorraadregel = z.infer<typeof werkvoorraadregelSchema>;
+export type Werkvoorraadregel = Werkvoorraad['meldingen'][number];
 export type Werkvoorraad = z.infer<typeof werkvoorraadSchema>;
 
 export async function haalWerkvoorraad(peildatum?: string): Promise<Werkvoorraad> {

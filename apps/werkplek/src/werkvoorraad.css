@@ -1,0 +1,61 @@
+.werkvoorraad__titel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-block-end: 1rem;
+}
+
+.werkvoorraad__titel h1 {
+  margin: 0;
+}
+
+.werkvoorraad__zoeken {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.75rem;
+  margin-block-end: 1.5rem;
+}
+
+.werkvoorraad__zoeken .uitvoeringsplatform-veld {
+  flex: 0 1 24rem;
+  min-inline-size: 0;
+  margin: 0;
+}
+
+.werkvoorraad__titel span,
+.werkvoorraad__volgorde,
+.werkvoorraad .uitvoeringsplatform-uitleg {
+  color: var(--uitvoeringsplatform-color-ondersteunend);
+  font-size: 0.875rem;
+}
+
+.werkvoorraad__volgorde {
+  margin-block: 0 1rem;
+}
+
+@container tabel (min-width: 64rem) {
+  .werkvoorraad time,
+  .werkvoorraad__status {
+    white-space: nowrap;
+  }
+}
+
+.werkvoorraad__filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  min-inline-size: 0;
+  flex: 1 1 28rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.werkvoorraad__filters .uitvoeringsplatform-veld {
+  flex: 1 1 13rem;
+}
+.werkvoorraad__filters select:not(:disabled) {
+  background-color: var(--uitvoeringsplatform-color-achtergrond, white);
+}

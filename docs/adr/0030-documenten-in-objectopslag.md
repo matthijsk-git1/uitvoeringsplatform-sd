@@ -233,6 +233,22 @@ Wat de configuratie daarom moet regelen [F]:
   (`objectopslag.integratie.test.ts`) toetst nu dat het geweigerd wordt (403 of 409) en dat versiebeheer daarna nog
   aan staat, niet meer welke laag weigert.
 
+## Aanvulling (2026-12-04): een ruimere time-out van de BFF op de grote routes
+
+- **Wat:** de BFF wacht op `POST /meldingen/:id/documenten` (werkplek) en `POST /portaal/meldingen/:id/persoonlijk-plan`
+  (portaal) 45 seconden op de API in plaats van 10; daarna 504. Elders blijft het 10 seconden (ADR-0018).
+  `timeoutVoor` in `api-proxy.controller.ts` van de BFF. [F]
+- **Waarom:** een document van 5 MB kan langer dan 10 seconden duren. Na een 504 werkt de API door; probeert de
+  consulent het opnieuw, dan staat er een tweede document dat door Object Lock niet weg kan (#265). Besluit B3 van
+  Matthijs (2026-12-03): nu een ruimere time-out op de twee grote routes. [F]
+- **De grens:** 45 seconden, onder de 60 seconden die nginx standaard op de BFF wacht; het template van werkplek en
+  portaal zet geen `proxy_read_timeout`. Zo geeft de BFF de 504 en niet nginx. [F] Of 45 seconden genoeg is bij een
+  trage verbinding naar de objectopslag, is niet gemeten. [A]
+- **Wat niet verandert:** een 504 blijft "niet zeker" in werkplek en portaal; het scherm haalt de lijst opnieuw.
+- [Q] **Een idempotentiesleutel bij toevoegen**, zodat een tweede poging na een 504 geen tweede document maakt
+  (besluit B3: blijft open).
+- Getest in `apps/bff/src/api-proxy/api-proxy.controller.test.ts`. [F]
+
 ## Bronnen
 
 - MinIO: [MinIO Is Dead, Long Live MinIO](https://blog.vonng.com/en/db/minio-resurrect/),
@@ -246,3 +262,22 @@ Wat de configuratie daarom moet regelen [F]:
 - Garage: [S3 compatibility](https://garagehq.deuxfleurs.fr/documentation/reference-manual/s3-compatibility/).
 - RustFS: [CVE-2026-73288](https://www.sentinelone.com/vulnerability-database/cve-2026-73288/),
   [issue #1299](https://github.com/rustfs/rustfs/issues/1299).
+
+## Aanvulling (2026-12-21): vernietigen met de sleutel beheer (R-036, ADR-0041 optie 4A)
+
+- Het beheercommando dat vernietigt, verwijdert van elk document van een vernietigde zaak **elke versie en elke
+  delete-marker**, in de bucket van die ene gemeente, met de sleutel beheer en `BypassGovernanceRetention`
+  (`apps/api/src/objectopslag/objectvernietiger.ts`). Daarna leest het de versies opnieuw: staat er nog een, dan is
+  het object niet vernietigd en blijft het op de lijst `te_vernietigen_object`. [F]
+- De lijst van versies werkt op een voorvoegsel; alleen wat precies de sleutel van het object heeft, gaat weg. Een
+  object dat er al niet meer is, geeft nul en geen fout: zo maakt een volgende run af wat een eerdere liet liggen. [F]
+- **De sleutel beheer komt bij elke bucket.** Het commando draait voor één gemeente en de klasse weigert elke andere
+  gemeente; er is geen code-pad naar een andere bucket. [Q] Een eigen sleutel per gemeente die alleen mag
+  verwijderen, zou de opslag zelf laten afdwingen wat nu de code doet. SeaweedFS kent het omzeilrecht alleen bij
+  `Admin` [A]; uitzoeken vóór gebruik met echte gegevens (dreigingsmodel `vernietigen.md`,
+  VN-E4).
+- De API krijgt de sleutel nog steeds niet, en de app-sleutel kan dit niet: `objectvernietiger.integratie.test.ts`
+  toetst het tegen de echte SeaweedFS, samen met "alle versies", "alleen dit object" en "een andere gemeente". [F]
+- De standaardtermijn van de lock (vijftien jaar vanaf het opslaan) is nooit langer dan de bewaartermijn van de
+  zaak, die telt vanaf de laatste wijziging. Bij het vernietigen kan een versie van een later toegevoegd document
+  dus nog onder de lock staan; daarom het omzeilrecht. [F]

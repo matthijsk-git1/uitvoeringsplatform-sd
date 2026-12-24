@@ -90,7 +90,34 @@ export function leesKennisgeverConfiguratie(omgeving: Omgeving): Configuratie {
   return leesVerbindingen(omgeving, 'kennisgever');
 }
 
-function leesVerbindingen(omgeving: Omgeving, rol: 'app' | 'kennisgever'): Configuratie {
+/**
+ * De rol teambeheer_<gemeente> (ADR-0035, migratie 0027): alleen voor de beheerroutes, die teams, lidmaatschappen en
+ * medewerkers wijzigen; de app-rol mag die alleen lezen. Leest TEAMBEHEER_<NAAM>_PASSWORD.
+ */
+export function leesTeambeheerConfiguratie(omgeving: Omgeving): Configuratie {
+  return leesVerbindingen(omgeving, 'teambeheer');
+}
+
+/**
+ * De rol ketenverzender_<gemeente> (ADR-0038, optie 4A; migratie 0032): alleen voor de verzender, die de uitgaande
+ * wachtrij leest en pogingen, retourberichten en auditregels toevoegt. Leest KETENVERZENDER_<NAAM>_PASSWORD.
+ */
+export function leesKetenverzenderConfiguratie(omgeving: Omgeving): Configuratie {
+  return leesVerbindingen(omgeving, 'ketenverzender');
+}
+
+/**
+ * De rol vernietiger_<gemeente> (ADR-0041, optie 3A; migraties 0038 en 0039): alleen voor het beheercommando dat
+ * vernietigt, nooit voor de API. Leest VERNIETIGER_<NAAM>_PASSWORD.
+ */
+export function leesVernietigerConfiguratie(omgeving: Omgeving): Configuratie {
+  return leesVerbindingen(omgeving, 'vernietiger');
+}
+
+function leesVerbindingen(
+  omgeving: Omgeving,
+  rol: 'app' | 'kennisgever' | 'teambeheer' | 'ketenverzender' | 'vernietiger',
+): Configuratie {
   const basis = basisSchema.safeParse(omgeving);
   if (!basis.success) throw fout(basis.error);
 

@@ -23,7 +23,8 @@ import {
 import { TokenControle } from '../authenticatie/token-controle.js';
 import { parseGemeente } from '../gemeente/gemeente.js';
 import { synthetischNummer } from '../testhulp/bsn.testhulp.js';
-import { MeldingBezet } from '../wmo-melding/application/melding-bezet.js';
+import { MeldingBezet } from '../bezet/melding-bezet.js';
+import { DatabaseOnbereikbaar } from '../gemeente/gemeente-databases.js';
 import { LogModule } from './log.module.js';
 
 // Een synthetisch nummer in de melding van een fout, zoals een databasefout met een waarde. Het mag nooit in de
@@ -63,6 +64,12 @@ class TestController {
   @Rollen('consulent')
   ongeldig(): never {
     throw new UnprocessableEntityException({ fouten: ['veld ontbreekt'] });
+  }
+
+  @Get('onbereikbaar')
+  @Rollen('consulent')
+  onbereikbaar(): never {
+    throw new DatabaseOnbereikbaar(Object.assign(new Error(`connect ${NUMMER}`), { code: 'ECONNREFUSED' }));
   }
 
   @Get('bezet')
@@ -230,5 +237,21 @@ describe('MeldingBezet wordt 503 met Retry-After (ADR-0033, aanvulling 2026-11-1
   it('zonder token blijft het 401: de rol en het token gaan voor', async () => {
     vangLog();
     expect((await antwoord(met, '/test/bezet')).status).toBe(401);
+  });
+});
+
+describe('DatabaseOnbereikbaar wordt 503 met Retry-After (AUD-007; ADR-0014, aanvulling 2026-12-23)', () => {
+  it('503, Retry-After: 30 en een neutrale melding; de log noemt de gemeente, de route en de code', async () => {
+    const regels = vangLog();
+    const r = await fetch(`${await met.getUrl()}/test/onbereikbaar`, {
+      headers: { authorization: `Bearer ${await consulent()}` },
+    });
+
+    expect(r.status).toBe(503);
+    expect(r.headers.get('retry-after')).toBe('30');
+    expect(await r.json()).toEqual({ statusCode: 503, message: 'Nu niet beschikbaar, probeer het later opnieuw' });
+    expect(regels).toEqual([
+      'heuvelstad: database onbereikbaar bij GET /test/onbereikbaar: DatabaseOnbereikbaar (ECONNREFUSED)',
+    ]);
   });
 });

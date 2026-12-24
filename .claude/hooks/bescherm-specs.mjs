@@ -1,24 +1,21 @@
 #!/usr/bin/env node
-// PreToolUse-hook: houdt specificaties, golden cases en de Claude Code-instellingen
-// alleen-lezen voor de agent. Exit 2 blokkeert de actie; stderr gaat terug naar Claude.
-// Wijzigen doet een mens, in een eigen editor, met review in de pull request.
+// PreToolUse-hook: houdt de instellingen en hooks van Claude Code alleen-lezen voor de agent.
+// Exit 2 blokkeert de actie; stderr gaat terug naar Claude. Wijzigen doet een mens, in een eigen
+// editor, met review in de pull request. Specificaties en golden cases vallen er sinds 2026-12-22
+// buiten (ADR-0006); de naam van dit bestand is van daarvoor.
 
 import { relative, resolve, isAbsolute } from "node:path";
 
 const BESCHERMD = [
-  { patroon: /^tests\/specificaties\//, naam: "specificaties" },
-  { patroon: /^docs\/context\/[^/]+\/golden-cases\//, naam: "golden cases" },
   { patroon: /^\.claude\/settings\.json$/, naam: "Claude Code-instellingen" },
   { patroon: /^\.claude\/hooks\//, naam: "Claude Code-hooks" },
 ];
 
 // Fragmenten om in shell-commando's op te zoeken.
-const PAD_FRAGMENTEN = [
-  "tests/specificaties",
-  "golden-cases",
-  ".claude/settings.json",
-  ".claude/hooks",
-];
+const PAD_FRAGMENTEN = [".claude/settings.json", ".claude/hooks"];
+
+// Foutuitvoer samenvoegen of weggooien (2>&1, 2>/dev/null) schrijft geen bestand.
+const ONSCHULDIG = /[0-9&]?>\s*(&[0-9]|\/dev\/null)(?=[\s;|&)]|$)/g;
 
 // Shell-constructies die bestanden schrijven, verplaatsen of verwijderen.
 const SCHRIJVEND = /(>|\btee\b|\bsed\s+-i|\bperl\s+-[a-z]*i|\brm\b|\bmv\b|\bcp\b|\btruncate\b|\bchmod\b|\bln\b|\bgit\s+(checkout|restore|rm|mv|apply|stash)\b|\bpatch\b|\bdd\b|\bawk\b.*-i\s*inplace|writeFile|open\([^)]*['"]w)/;
@@ -34,8 +31,7 @@ function lees() {
 function blokkeer(reden) {
   process.stderr.write(
     `Geblokkeerd: ${reden}\n` +
-      "Deze bestanden zijn alleen-lezen voor de agent. Faalt een specificatie, pas dan de code aan. " +
-      "Denk je dat de specificatie of golden case zelf fout is: stop en leg het met onderbouwing voor.\n",
+      "Deze bestanden zijn alleen-lezen voor de agent. Moet er iets in veranderen: leg de tekst voor aan Matthijs.\n",
   );
   process.exit(2);
 }
@@ -53,7 +49,7 @@ const args = invoer.tool_input ?? {};
 if (tool === "Bash") {
   const commando = String(args.command ?? "");
   const raakt = PAD_FRAGMENTEN.find((f) => commando.includes(f));
-  if (raakt && SCHRIJVEND.test(commando)) {
+  if (raakt && SCHRIJVEND.test(commando.replace(ONSCHULDIG, ""))) {
     blokkeer(`shell-commando dat '${raakt}' lijkt te wijzigen.`);
   }
   process.exit(0);

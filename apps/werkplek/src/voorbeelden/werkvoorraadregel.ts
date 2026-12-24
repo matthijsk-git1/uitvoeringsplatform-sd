@@ -11,6 +11,7 @@ export const nieuweRegel: Werkvoorraadregel = {
   id: 'M-3',
   meldingsdatum: '2026-10-12',
   status: 'nieuw',
+  termijn: 'onderzoekstermijn',
   einddatum: '2026-11-23',
   termijnstatus: 'let op',
   resterendeDagen: 7,
@@ -23,6 +24,7 @@ export const regelInBehandeling: Werkvoorraadregel = {
   id: 'M-1',
   meldingsdatum: '2026-11-02',
   status: 'in behandeling',
+  termijn: 'onderzoekstermijn',
   einddatum: '2026-12-14',
   termijnstatus: 'ruim',
   resterendeDagen: 28,
@@ -38,6 +40,7 @@ export const regelZonderEinddatum: Werkvoorraadregel = {
   id: 'M-9',
   meldingsdatum: '2027-12-06',
   status: 'nieuw',
+  termijn: 'onderzoekstermijn',
   einddatum: null,
   termijnstatus: null,
   resterendeDagen: null,
@@ -49,6 +52,7 @@ export const regelVandaag: Werkvoorraadregel = {
   id: 'M-4',
   meldingsdatum: '2026-10-05',
   status: 'nieuw',
+  termijn: 'onderzoekstermijn',
   einddatum: '2026-11-16',
   termijnstatus: 'vandaag',
   resterendeDagen: 0,
@@ -61,9 +65,42 @@ export const regelVerstreken: Werkvoorraadregel = {
   id: 'M-2',
   meldingsdatum: '2026-09-28',
   status: 'in behandeling',
+  termijn: 'onderzoekstermijn',
   einddatum: '2026-11-09',
   termijnstatus: 'verstreken',
   resterendeDagen: -7,
   uitleg:
     'Het onderzoek moet uiterlijk op 9 november 2026 klaar zijn: zes weken na de melding van 28 september 2026 (Wmo 2015, art. 2.3.2).',
+};
+
+/**
+ * Het verslag is op 9 november 2026 verstrekt, op de laatste dag van de termijn (zoals GC-063): de termijnstatus is
+ * `onderzoek uitgevoerd`, zonder resterende dagen (R-002, R-013; besluit 9).
+ */
+export const regelOnderzoekUitgevoerd: Werkvoorraadregel = {
+  id: 'M-8',
+  meldingsdatum: '2026-09-28',
+  status: 'in behandeling',
+  termijn: 'onderzoekstermijn',
+  einddatum: '2026-11-09',
+  termijnstatus: 'onderzoek uitgevoerd',
+  resterendeDagen: null,
+  uitleg:
+    'Het onderzoek moet uiterlijk op 9 november 2026 klaar zijn: zes weken na de melding van 28 september 2026 (Wmo 2015, art. 2.3.2).',
+};
+
+/**
+ * Met een aanvraag van 17 november 2026 loopt de beslistermijn (R-027): twee weken na de aanvraag (R-026). Op
+ * 23 november 2026 nog acht dagen.
+ */
+export const regelMetBeslistermijn: Werkvoorraadregel = {
+  id: 'M-6',
+  meldingsdatum: '2026-10-20',
+  status: 'in behandeling',
+  termijn: 'beslistermijn',
+  einddatum: '2026-12-01',
+  termijnstatus: 'ruim',
+  resterendeDagen: 8,
+  uitleg:
+    'De gemeente beslist uiterlijk op 1 december 2026: twee weken na de aanvraag van 17 november 2026 (Wmo 2015, art. 2.3.5 lid 2).',
 };

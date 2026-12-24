@@ -1,4 +1,5 @@
 import type { Page } from 'playwright';
+import { TESTINWONERS } from '../../apps/api/src/personen/adapters/testinwoners.ts';
 import { legVast, nieuwScenario, omgeving, uniekId } from '../drivers/context.ts';
 import { BeheerTestgegevensViaDeDatabase, sluitDatabases } from '../drivers/database/testgegevens-via-de-database.ts';
 import {
@@ -18,10 +19,12 @@ import {
 // - de HTML van een scherm met persoonsgegevens heeft `Cache-Control: no-store`: dan zet de browser de
 //   pagina niet in de bfcache;
 // - na uitloggen en Terug staat het startscherm er, zonder de gegevens van daarvoor.
-// Sam is een synthetische testinwoner van Vlietdorp (ADR-0025), Fatima een synthetische consulent. De
+// Kees is een testinwoner van Vlietdorp (ADR-0025; een persoon uit de testset van RvIG), Fatima een synthetische consulent. De
 // melding voor Fatima zet de toets zelf klaar (LES-0011).
 
 const PEILDATUM = '2026-11-16';
+/** De naam zoals het portaal hem toont, uit de gesimuleerde BRP. */
+const NAAM_VAN_KEES = `${TESTINWONERS.kees.voornamen} ${TESTINWONERS.kees.achternaam}`;
 let fouten = 0;
 
 function toets(goed: boolean, naam: string, uitleg = ''): void {
@@ -61,13 +64,13 @@ async function cachebeleid(pagina: Page): Promise<string> {
 let mislukt = true;
 let schendingen: string[];
 try {
-  // Portaal: Sam opent het meldformulier; stap 1 toont zijn naam uit de BRP.
-  legVast('Sam', 'Vlietdorp');
-  const portaal = await logInInHetPortaal(await nieuweContext(true), 'Sam');
+  // Portaal: Kees opent het meldformulier; stap 1 toont zijn naam uit de BRP.
+  legVast('Kees', 'Vlietdorp');
+  const portaal = await logInInHetPortaal(await nieuweContext(true), 'Kees');
   await portaal.goto(new URL('/melden', omgeving('PORTAAL_URL')).href);
-  await portaal.getByText('Sam Jansen').waitFor();
+  await portaal.getByText(NAAM_VAN_KEES).waitFor();
   const portaalbeleid = await cachebeleid(portaal);
-  await portaal.getByText('Sam Jansen').waitFor();
+  await portaal.getByText(NAAM_VAN_KEES).waitFor();
   toets(
     /\bno-store\b/.test(portaalbeleid),
     'portaal: de HTML heeft Cache-Control: no-store',
@@ -75,7 +78,7 @@ try {
   );
   await uitloggenEnTerug(portaal);
   toets(
-    (await portaal.getByText('Sam Jansen').count()) === 0,
+    (await portaal.getByText(NAAM_VAN_KEES).count()) === 0,
     'portaal: na uitloggen en Terug geen persoonsgegevens',
     'de naam uit de BRP staat nog op het scherm',
   );

@@ -1,6 +1,10 @@
 node_modules/
 dist/
 coverage/
+# De XSD's van iWmo staan niet in de repository (ADR-0039); scripts/ci/iwmo-xsd.sh haalt ze op
+apps/api/iwmo-xsd/
+# Die van iJw ook niet (ADR-0044); scripts/ci/ijw-xsd.sh haalt ze op
+apps/api/ijw-xsd/
 *.log
 .env
 .env.*

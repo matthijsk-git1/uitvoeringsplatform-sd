@@ -1,29 +1,60 @@
 import type { BrowserContext, Page } from 'playwright';
 import {
+  type Beheerweigering,
+  type BesluitInDeLijst,
+  type BesluitVoorDeToets,
+  type Conceptstand,
+  type UitkomstAanvragen,
+  type UitkomstBesluit,
+  type UitkomstOordeel,
+  type ZaakOpDeVernietigingslijst,
   type DocumentBijDeMelding,
+  type EigenTeam,
+  type Teamrol,
+  type TeamVoorDeBeheerder,
+  type UitkomstBeheer,
+  type NieuwContactmoment,
   type NieuwDocument,
+  type ReactieOpHetVerslag,
+  type RetourtaakInMijnTaken,
+  type UitkomstOpnieuwVersturen,
+  type ZaakVoorDeConsulent,
+  type UitkomstVerwerkenZoalsGeopend,
+  type VerschilInEenOnderwerp,
   type Taak,
   type UitkomstAfhandelen,
   type UitkomstHerverdelen,
+  type UitkomstOverdragen,
   type UitkomstInzien,
   type UitkomstOppakken,
+  type UitkomstRegistreren,
   type UitkomstToevoegen,
+  type UitkomstVastleggen,
   type UitkomstVerstrekken,
   type UitkomstVrijgeven,
   WerkMetHetPlatform,
   type Werkvoorraadregel,
 } from '../../../dsl/poorten.ts';
+import { gemeenteVan } from '../../context.ts';
+import * as beheerscherm from './beheer.ts';
+import * as besluitscherm from './besluit.ts';
 import { logIn, nieuweContext } from './browser.ts';
+import * as contactmomentscherm from './contactmoment.ts';
 import * as documentenscherm from './documenten.ts';
 import * as herverdelenscherm from './herverdelen.ts';
 import * as meldingscherm from './melding.ts';
+import * as overdragenscherm from './overdragen.ts';
+import * as takenscherm from './taken.ts';
 import * as teamwerkvoorraadscherm from './teamwerkvoorraad.ts';
+import * as vernietigingslijstscherm from './vernietigingslijst.ts';
 import * as verslagscherm from './verslag.ts';
 import * as werkvoorraadscherm from './werkvoorraad.ts';
 
 // Browserdriver (ADR-0006): dezelfde handelingen als de API-driver, maar via de werkplek in
 // Chromium, door de BFF heen (ADR-0018). Elke handeling staat in de module van haar scherm; de
 // klasse houdt alleen de ingelogde pagina per actor bij en geeft die door, één regel per handeling.
+
+const NIET_IN_DE_BROWSER = 'Het verslag "zoals geopend" naast een tweede scherm: alleen via de API';
 
 export class WerkMetHetPlatformViaDeBrowser extends WerkMetHetPlatform {
   readonly #consulent: string;
@@ -44,6 +75,10 @@ export class WerkMetHetPlatformViaDeBrowser extends WerkMetHetPlatform {
     return this.#pagina;
   };
 
+  async meldAan(): Promise<void> {
+    await this.#ingelogd();
+  }
+
   werkvoorraad(peildatum: string | undefined): Promise<readonly Werkvoorraadregel[]> {
     return werkvoorraadscherm.werkvoorraad(this.#ingelogd, peildatum);
   }
@@ -54,6 +89,10 @@ export class WerkMetHetPlatformViaDeBrowser extends WerkMetHetPlatform {
 
   bekijkMelding(melding: string): Promise<UitkomstInzien> {
     return meldingscherm.bekijkMelding(this.#ingelogd, melding);
+  }
+
+  zaak(melding: string, peildatum: string | undefined): Promise<ZaakVoorDeConsulent | 'geweigerd'> {
+    return meldingscherm.zaak(this.#ingelogd, melding, peildatum);
   }
 
   pakOp(melding: string): Promise<UitkomstOppakken> {
@@ -84,6 +123,47 @@ export class WerkMetHetPlatformViaDeBrowser extends WerkMetHetPlatform {
     return meldingscherm.takenBij(this.#ingelogd, melding);
   }
 
+  verschillenIn(melding: string, versie: number): Promise<readonly VerschilInEenOnderwerp[] | 'geweigerd'> {
+    return verslagscherm.verschillenIn(this.#ingelogd, melding, versie);
+  }
+
+  // Het concept elders opgeslagen vraagt een tweede scherm naast het eerste; dat heeft deze driver niet. Die scenario's
+  // draaien alleen via de API (ALLEEN_VIA_DE_API in tests/scenarios.ts, de kop van verslag-versies.feature).
+  openVerslag(): Promise<void> {
+    return Promise.reject(new Error(NIET_IN_DE_BROWSER));
+  }
+
+  verstrekZoalsGeopend(): Promise<UitkomstVerstrekken> {
+    return Promise.reject(new Error(NIET_IN_DE_BROWSER));
+  }
+
+  verwerkCorrectieZoalsGeopend(): Promise<UitkomstVerwerkenZoalsGeopend> {
+    return Promise.reject(new Error(NIET_IN_DE_BROWSER));
+  }
+
+  reactieOpDeNieuwsteVersie(melding: string): Promise<ReactieOpHetVerslag | null> {
+    return verslagscherm.reactieOpDeNieuwsteVersie(this.#ingelogd, melding);
+  }
+
+  openOverdrachtenInMijnTaken(melding: string): Promise<number> {
+    return takenscherm.openOverdrachtenInMijnTaken(this.#ingelogd, melding);
+  }
+
+  retourtakenInMijnTaken(melding: string): Promise<readonly RetourtaakInMijnTaken[]> {
+    return takenscherm.retourtakenInMijnTaken(this.#ingelogd, melding);
+  }
+
+  // De taak-ID kent het scherm zelf: de knop staat bij de melding.
+  verstuurToewijzingOpnieuw(melding: string, taak: string): Promise<UitkomstOpnieuwVersturen> {
+    return takenscherm.verstuurToewijzingOpnieuw(this.#ingelogd, melding, taak);
+  }
+
+  // Het scherm kent "niet via het berichtenverkeer" alleen met een reden: een leeg veld is "via het berichtenverkeer".
+  // De scenario's hierover draaien alleen via de API (ALLEEN_VIA_DE_API in tests/scenarios.ts).
+  bereidToekenningVoorBuitenHetBerichtenverkeer(): Promise<UitkomstBesluit> {
+    return Promise.reject(new Error('"Niet via het berichtenverkeer" zonder het scherm: alleen via de API'));
+  }
+
   herverdeel(
     melding: string,
     naar: string,
@@ -91,6 +171,16 @@ export class WerkMetHetPlatformViaDeBrowser extends WerkMetHetPlatform {
     toelichting: string | null,
   ): Promise<UitkomstHerverdelen> {
     return herverdelenscherm.herverdeel(this.#ingelogd, melding, naar, reden, toelichting);
+  }
+
+  draagWerkOver(
+    team: string,
+    van: string,
+    naar: string,
+    reden: string | null,
+    toelichting: string | null,
+  ): Promise<UitkomstOverdragen> {
+    return overdragenscherm.draagWerkOver(this.#ingelogd, team, van, naar, reden, toelichting);
   }
 
   voegDocumentToe(melding: string, document: NieuwDocument): Promise<UitkomstToevoegen> {
@@ -103,5 +193,107 @@ export class WerkMetHetPlatformViaDeBrowser extends WerkMetHetPlatform {
 
   geefDocumentVrij(melding: string, document: string): Promise<UitkomstVrijgeven> {
     return documentenscherm.geefDocumentVrij(this.#ingelogd, melding, document);
+  }
+
+  legContactmomentVast(contactmoment: NieuwContactmoment): Promise<UitkomstVastleggen> {
+    return contactmomentscherm.legContactmomentVast(this.#ingelogd, contactmoment);
+  }
+
+  registreerAlsMelding(contactmoment: string): Promise<UitkomstRegistreren> {
+    return contactmomentscherm.registreerAlsMelding(this.#ingelogd, contactmoment);
+  }
+
+  mijnTeams(): Promise<readonly EigenTeam[] | 'geweigerd'> {
+    return beheerscherm.mijnTeams(this.#ingelogd, this.#consulent);
+  }
+
+  teamsVanDeGemeente(): Promise<readonly TeamVoorDeBeheerder[]> {
+    return beheerscherm.teamsVanDeGemeente(this.#ingelogd);
+  }
+
+  maakTeam(team: string): Promise<UitkomstBeheer> {
+    return beheerscherm.maakTeam(this.#ingelogd, team, gemeenteVan(this.#consulent));
+  }
+
+  hernoemTeam(team: string, nieuweNaam: string): Promise<UitkomstBeheer> {
+    return beheerscherm.hernoemTeam(this.#ingelogd, team, nieuweNaam);
+  }
+
+  voegLidToe(team: string, medewerker: string, rol: Teamrol): Promise<UitkomstBeheer> {
+    return beheerscherm.voegLidToe(this.#ingelogd, team, medewerker, rol);
+  }
+
+  beeindigLidmaatschap(team: string, medewerker: string, rol: Teamrol): Promise<UitkomstBeheer> {
+    return beheerscherm.beeindigLidmaatschap(this.#ingelogd, team, medewerker, rol);
+  }
+
+  voegMedewerkerToe(naam: string): Promise<{ readonly medewerker: string } | { readonly geweigerd: Beheerweigering }> {
+    return beheerscherm.voegMedewerkerToe(this.#ingelogd, naam);
+  }
+
+  wijzigNaamVanMedewerker(medewerker: string, naam: string): Promise<UitkomstBeheer> {
+    return beheerscherm.wijzigNaamVanMedewerker(this.#ingelogd, medewerker, naam);
+  }
+
+  registreerAanvraag(
+    melding: string,
+    voorziening: string,
+    ontvangen: 'vandaag' | 'morgen',
+  ): Promise<UitkomstAanvragen> {
+    return besluitscherm.registreerAanvraag(this.#ingelogd, melding, voorziening, ontvangen);
+  }
+
+  bereidToekenningVoor(melding: string, motivering: string | null): Promise<void> {
+    return besluitscherm.bereidToekenningVoor(this.#ingelogd, melding, motivering);
+  }
+
+  biedConceptAan(melding: string): Promise<UitkomstBesluit> {
+    return besluitscherm.biedConceptAan(this.#ingelogd, melding);
+  }
+
+  conceptbeschikking(melding: string): Promise<Conceptstand> {
+    return besluitscherm.conceptbeschikking(this.#ingelogd, melding);
+  }
+
+  besluiten(): Promise<readonly BesluitInDeLijst[]> {
+    return besluitscherm.besluiten(this.#ingelogd);
+  }
+
+  bekijkBesluit(aanvraag: string): Promise<BesluitVoorDeToets | 'geweigerd'> {
+    return besluitscherm.bekijkBesluit(this.#ingelogd, aanvraag);
+  }
+
+  keurGoed(aanvraag: string): Promise<UitkomstBesluit> {
+    return besluitscherm.keurGoed(this.#ingelogd, aanvraag);
+  }
+
+  stuurTerug(aanvraag: string, reden: string | null): Promise<UitkomstBesluit> {
+    return besluitscherm.stuurTerug(this.#ingelogd, aanvraag, reden);
+  }
+
+  stelVastEnMaakBekend(aanvraag: string): Promise<UitkomstBesluit> {
+    return besluitscherm.stelVastEnMaakBekend(this.#ingelogd, aanvraag);
+  }
+
+  openOmVastTeStellen(aanvraag: string): Promise<void> {
+    return besluitscherm.openOmVastTeStellen(this.#ingelogd, aanvraag);
+  }
+
+  stelVastVanafHetOpenScherm(aanvraag: string): Promise<UitkomstBesluit> {
+    return besluitscherm.stelVastVanafHetOpenScherm(this.#ingelogd, aanvraag);
+  }
+
+  vernietigingslijst(): Promise<readonly ZaakOpDeVernietigingslijst[] | 'geweigerd'> {
+    return vernietigingslijstscherm.vernietigingslijst(this.#ingelogd);
+  }
+
+  geefAkkoordOpVernietigen(zaak: string): Promise<UitkomstOordeel> {
+    return vernietigingslijstscherm.geefAkkoordOpVernietigen(this.#ingelogd, zaak);
+  }
+
+  // Het scherm houdt een uitzondering zonder reden zelf tegen, zodat de weigering van de API niet in beeld komt. Het
+  // scenario draait alleen via de API (ALLEEN_VIA_DE_API in tests/scenarios.ts).
+  zonderUitVanVernietigen(): Promise<UitkomstOordeel> {
+    return Promise.reject(new Error('Uitzonderen van vernietigen: alleen via de API'));
   }
 }

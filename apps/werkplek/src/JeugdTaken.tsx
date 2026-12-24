@@ -1,0 +1,115 @@
+import { Button } from '@nl-design-system-candidate/button-react';
+import '@nl-design-system-candidate/button-css/button.css';
+import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
+import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
+import { AF_TE_SLUITEN_TAKEN, type Jeugdtaak } from './bff/jeugd';
+import { sluitTaakAf } from './bff/jeugdhandeling';
+import { type Handelprops, useHandeling } from './Jeugdhandeling';
+
+// De open taken bij een aanvraag voor jeugdhulp (R-039, R-040 en R-043 tot en met R-046 van jeugd). De API leidt ze af. Een taak
+// verdwijnt vanzelf als er niets meer te doen is; vraagt ze een oordeel dat het systeem niet kan zien, dan sluit de consulent haar
+// hier af.
+
+export const JEUGDTAAK: Record<Jeugdtaak, { naam: string; uitleg: string }> = {
+  'andere ouder': {
+    naam: 'Andere ouder',
+    uitleg: 'De andere ouder met gezag heeft bezwaar of is niet bereikt. Leg vast wat er daarna uitkomt.',
+  },
+  'kind twaalf geworden': {
+    naam: 'Kind twaalf geworden',
+    uitleg:
+      'De ouder kan de aanvraag niet meer in het portaal bekijken. Is er nog geen besluit, dan kan dat nu niet worden vastgesteld. Bespreek de aanvraag met het kind en de ouder.',
+  },
+  'bevoegdheid veranderd': {
+    naam: 'Bevoegdheid veranderd',
+    uitleg:
+      'De ouder die aanvroeg mocht bij de laatste toets niet voor dit kind handelen. Bij Gezag staat wat de bron zei. Zoek uit wie nu het gezag heeft, en wat dat voor de aanvraag betekent.',
+  },
+  'bekendmaking aan de andere ouder': {
+    naam: 'Bekendmaking aan de andere ouder',
+    uitleg:
+      'De andere ouder heeft ook het gezag, en ziet het besluit niet in het portaal. Bepaal of en hoe die het besluit krijgt.',
+  },
+  'toewijzing: afgekeurd': {
+    naam: 'Toewijzing afgekeurd',
+    uitleg:
+      'De aanbieder keurde het bericht af; het geldt als niet verzonden. Zoek uit wat er mis was, en verstuur de toewijzing daarna opnieuw.',
+  },
+  'toewijzing: uitgebleven': {
+    naam: 'Geen antwoord van de aanbieder',
+    uitleg:
+      'De aanbieder antwoordde niet binnen drie werkdagen op de toewijzing. Vraag het na, en verstuur haar zo nodig opnieuw.',
+  },
+  'toewijzing: niet verzonden': {
+    naam: 'Toewijzing nog niet verzonden',
+    uitleg:
+      'Het bericht komt al dagen niet aan. Het systeem blijft het proberen; laat de aanbieder zo nodig zelf weten welke hulp is toegekend.',
+  },
+  'toewijzing: gezagsdrager veranderd': {
+    naam: 'Toewijzing wacht op het gezag',
+    uitleg:
+      'De ouder die in het bericht staat, mag nu niet voor dit kind handelen. Het bericht gaat niet weg. Zoek uit wie het gezag heeft; klopt het weer, dan verstuurt het systeem het bericht zelf.',
+  },
+  'toewijzing: bron niet bereikbaar': {
+    naam: 'Toewijzing wacht op de gezagsbron',
+    uitleg:
+      'De gezagsbron antwoordde niet, en zonder antwoord gaat het bericht niet weg. Het systeem probeert het zelf opnieuw.',
+  },
+  'toewijzing: contactgegeven beoordelen': {
+    naam: 'Contactgegeven van de ouder beoordelen',
+    uitleg:
+      'De ouder deelt geen adres met het kind, dus er is nog geen bericht. Bepaal welk telefoonnummer nodig en veilig is om te delen, en verstuur de toewijzing daarmee.',
+  },
+  'toewijzing: niet via het berichtenverkeer': {
+    naam: 'Aanbieder zelf laten weten',
+    uitleg: 'Deze toewijzing gaat niet als bericht. Laat de aanbieder zelf weten welke hulp is toegekend.',
+  },
+  'toewijzing: bericht niet geldig': {
+    naam: 'Geen geldig bericht',
+    uitleg:
+      'Bij het bekendmaken was er geen geldig bericht te maken. Verstuur de toewijzing opnieuw; lukt dat niet, dan staat erbij wat er mist.',
+  },
+  'retourbericht na sluiten': {
+    naam: 'Antwoord na het sluiten',
+    uitleg:
+      'De aanbieder antwoordde nadat het dossier was gesloten. Lees het antwoord bij de toewijzing, en regel zo nodig iets met de aanbieder. Het dossier blijft gesloten.',
+  },
+};
+
+const afTeSluiten = (taak: Jeugdtaak) => AF_TE_SLUITEN_TAKEN.find((t) => t === taak);
+
+export function JeugdTaken({ zaak, onAfloop }: Handelprops) {
+  const { bezig, doe, melding } = useHandeling(zaak.id, onAfloop);
+  if (zaak.taken.length === 0) return null;
+  return (
+    <Kaart variant="overzicht" titel="Taken">
+      {melding}
+      {zaak.taken.map((taak) => {
+        const { naam, uitleg } = JEUGDTAAK[taak];
+        const zelf = afTeSluiten(taak);
+        return (
+          <div key={taak}>
+            <Paragraph>
+              <strong>{naam}.</strong> {uitleg}
+            </Paragraph>
+            {zelf && (zaak.stand === 'in behandeling' || zaak.stand === 'gesloten') && (
+              <Button
+                purpose="secondary"
+                aria-label={`Taak afhandelen: ${naam}`}
+                disabled={bezig}
+                onClick={() =>
+                  void doe(() => sluitTaakAf(zaak.id, zelf), {
+                    gedaan: `De taak "${naam}" is afgehandeld.`,
+                    nietGedaan: 'De taak is niet afgehandeld',
+                  })
+                }
+              >
+                Taak afhandelen
+              </Button>
+            )}
+          </div>
+        );
+      })}
+    </Kaart>
+  );
+}

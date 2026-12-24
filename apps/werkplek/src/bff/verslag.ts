@@ -57,6 +57,7 @@ export const verslagSchema = z.object({
   verslag: z.string().nullable(),
   status: z.enum(['concept', 'verstrekt']),
   /** ISO-tijdstip van de laatste keer opslaan, of null. */
+  conceptversie: z.number().int().positive().nullable(),
   bijgewerkt: z.string().nullable(),
   onderwerpen: z.array(onderwerpSchema),
   versies: z.array(versieSchema),
@@ -81,7 +82,59 @@ export async function haalVerslag(id: string): Promise<Verslag | undefined> {
   return json(antwoord, verslagSchema);
 }
 
+// Wat er veranderde tussen een versie en de versie ervoor (R-017; #273, B10). De API vergelijkt; het scherm toont.
+
+const onderwerpinhoudSchema = z.object({
+  inhoud: z.string().nullable(),
+  nietVanToepassingReden: z.string().nullable(),
+  herkomst: z.string().nullable(),
+});
+
+/** Het antwoord van `GET /api/meldingen/:id/verslag/versies/:versie/verschillen` (`VerschillenTussenVersies`). */
+export const verschillenSchema = z.object({
+  verslag: z.string(),
+  versie: z.number().int(),
+  vorigeVersie: z.number().int(),
+  onderwerpen: z.array(
+    z.discriminatedUnion('stand', [
+      z.object({ letter: letterSchema, stand: z.literal('ongewijzigd') }),
+      z.object({
+        letter: letterSchema,
+        stand: z.literal('gewijzigd'),
+        vorige: onderwerpinhoudSchema,
+        nieuwe: onderwerpinhoudSchema,
+      }),
+    ]),
+  ),
+});
+
+export type Verschillen = z.infer<typeof verschillenSchema>;
+export type Onderwerpinhoud = z.infer<typeof onderwerpinhoudSchema>;
+
+export type VerschillenOphalen =
+  | { uitkomst: 'gevonden'; verschillen: Verschillen }
+  /** 404: niet (meer) aan jou toegewezen, of de versie is er niet. */
+  | { uitkomst: 'niet gevonden' }
+  | { uitkomst: 'sessie verlopen' }
+  | { uitkomst: 'fout' };
+
+/**
+ * Haalt op wat er veranderde in deze versie ten opzichte van de vorige. Elke aanroep is één auditregel `raadplegen`
+ * op het verslag (de inhoud van een vervangen versie lezen). Geeft de uitkomst, nooit een uitzondering.
+ */
+export async function haalVerschillen(id: string, versie: number): Promise<VerschillenOphalen> {
+  try {
+    const antwoord = await fetch(`/api/meldingen/${encodeURIComponent(id)}/verslag/versies/${versie}/verschillen`);
+    if (antwoord.status === 404) return { uitkomst: 'niet gevonden' };
+    if (antwoord.status === 401) return { uitkomst: 'sessie verlopen' };
+    return { uitkomst: 'gevonden', verschillen: await json(antwoord, verschillenSchema) };
+  } catch {
+    return { uitkomst: 'fout' };
+  }
+}
+
 export type Opslaan =
+  | { uitkomst: 'concept veranderd' }
   | { uitkomst: 'opgeslagen'; verslag: Verslag }
   | { uitkomst: 'niet gevonden' }
   /** 422: de API noemt in `message` wat er niet klopt, zoals `onderwerp a: reden ontbreekt`. */
@@ -102,18 +155,23 @@ const weigeringSchema = z.object({ message: z.string() });
  * Slaat het hele concept op: wat niet meegaat, wordt leeg (`PUT` vervangt). Eén auditregel per keer (R-012).
  * Geeft de uitkomst, nooit een uitzondering: de invoer blijft op het scherm staan.
  */
-export async function slaConceptOp(id: string, onderwerpen: readonly OnderwerpInvoer[]): Promise<Opslaan> {
+export async function slaConceptOp(
+  id: string,
+  onderwerpen: readonly OnderwerpInvoer[],
+  conceptversie: number | null,
+): Promise<Opslaan> {
   let antwoord: Response;
   try {
     antwoord = await fetch(`/api/meldingen/${encodeURIComponent(id)}/verslag`, {
       method: 'PUT',
       headers: { ...CSRF, 'content-type': 'application/json' },
-      body: JSON.stringify({ onderwerpen }),
+      body: JSON.stringify({ onderwerpen, conceptversie }),
     });
   } catch {
     return { uitkomst: 'fout' };
   }
-  if (antwoord.status === 404) return { uitkomst: 'niet gevonden' };
+  if (antwoord.status === 409 && (await isConceptVeranderd(antwoord))) return { uitkomst: 'concept veranderd' };
+  if (antwoord.status === 404 || antwoord.status === 403) return { uitkomst: 'niet gevonden' };
   if (antwoord.status === 503) return { uitkomst: 'bezet' };
   if (antwoord.status === 401) return { uitkomst: 'sessie verlopen' };
   if (antwoord.status === 400) return { uitkomst: 'niet aangenomen' };
@@ -151,6 +209,8 @@ export const nietGedeeldSchema = z.object({
   message: z.string(),
   reden: z.string(),
   leeg: z.array(letterSchema).optional(),
+  /** Bij `ongeldig onderwerp` van verwerken: het onderwerp dat niet klopt (ADR-0028, aanvulling 2026-12-04). */
+  onderwerp: letterSchema.optional(),
 });
 
 export type Delen =
@@ -165,6 +225,11 @@ export type Delen =
   | { uitkomst: 'niet gedeeld' }
   /** 409: het verslag is al gedeeld; een nieuwe versie komt alleen met een correctieverzoek (R-017). */
   | { uitkomst: 'al gedeeld' }
+  /**
+   * 409 met de reden `concept veranderd`: het concept is opgeslagen nadat het scherm het ophaalde, in een ander tabblad
+   * of door een collega (besluit B5, #257; ADR-0028, aanvulling 2026-12-04). Er is niets gedeeld.
+   */
+  | { uitkomst: 'concept veranderd' }
   | { uitkomst: 'niet gevonden' }
   /** 503 met Retry-After: de melding is even bezet (ADR-0033, aanvulling 2026-11-14); niets is gedeeld. */
   | { uitkomst: 'bezet'; opnieuwNa: number | null }
@@ -179,23 +244,42 @@ export type Delen =
 const ONZEKER = [502, 504];
 
 /**
- * Deelt het opgeslagen concept met de inwoner: de API verstrekt wat is opgeslagen, niet wat op het scherm staat
- * (R-014). Eén aanroep, één auditregel `verstrekken` of `verstrekken geweigerd`. Geeft de uitkomst, nooit een
- * uitzondering.
+ * Een 409 van delen of verwerken met de reden `concept veranderd` (besluit B5; ADR-0028, aanvulling 2026-12-04): het
+ * concept is opgeslagen nadat het scherm het ophaalde. Andere 409's hebben geen reden. Het scherm leest alleen `reden`.
  */
-export async function deelVerslag(id: string): Promise<Delen> {
+export const conceptVeranderdSchema = z.object({
+  statusCode: z.literal(409),
+  error: z.string(),
+  message: z.string(),
+  reden: z.literal('concept veranderd'),
+});
+
+async function isConceptVeranderd(antwoord: Response): Promise<boolean> {
+  const lichaam: unknown = await antwoord.json().catch(() => undefined);
+  return conceptVeranderdSchema.pick({ reden: true }).safeParse(lichaam).success;
+}
+
+/**
+ * Deelt het opgeslagen concept met de inwoner: de API verstrekt wat is opgeslagen, niet wat op het scherm staat
+ * (R-014), en alleen als dat nog het concept is dat het scherm ophaalde: `bijgewerkt` zoals de API het gaf (besluit
+ * B5). Eén aanroep, één auditregel `verstrekken` of `verstrekken geweigerd`. Geeft de uitkomst, nooit een uitzondering.
+ */
+export async function deelVerslag(id: string, bijgewerkt: string | null): Promise<Delen> {
   let antwoord: Response;
   try {
     antwoord = await fetch(`/api/meldingen/${encodeURIComponent(id)}/verslag/verstrekken`, {
       method: 'POST',
-      headers: CSRF,
+      headers: { ...CSRF, 'content-type': 'application/json' },
+      body: JSON.stringify({ bijgewerkt }),
     });
   } catch {
     return { uitkomst: 'onzeker' };
   }
   if (ONZEKER.includes(antwoord.status)) return { uitkomst: 'onzeker' };
   if (antwoord.status === 404) return { uitkomst: 'niet gevonden' };
-  if (antwoord.status === 409) return { uitkomst: 'al gedeeld' };
+  if (antwoord.status === 409) {
+    return (await isConceptVeranderd(antwoord)) ? { uitkomst: 'concept veranderd' } : { uitkomst: 'al gedeeld' };
+  }
   if (antwoord.status === 401) return { uitkomst: 'sessie verlopen' };
   if (antwoord.status === 503) return { uitkomst: 'bezet', opnieuwNa: opnieuwNa(antwoord) };
   if (antwoord.status === 422) {
@@ -260,12 +344,17 @@ export type Verwerken =
   | { uitkomst: 'leeg onderwerp'; leeg: readonly Letter[] }
   /** 422: de onderwerpen zijn gelijk aan de laatste versie; dan is niet overnemen met uitleg de weg (R-017). */
   | { uitkomst: 'geen wijziging' }
-  /** 422: een onderwerp klopt niet, zoals niet van toepassing zonder reden (R-012). */
-  | { uitkomst: 'ongeldig onderwerp' }
+  /**
+   * 422: een onderwerp klopt niet, zoals niet van toepassing zonder reden (R-012). `onderwerp` is null als de API het
+   * niet noemt, zoals bij een onbekende letter.
+   */
+  | { uitkomst: 'ongeldig onderwerp'; onderwerp: Letter | null }
   /** 422: de cliënt stemde niet in met berichten via het portaal (B-007 art. 2:8). */
   | { uitkomst: 'geen instemming' }
   /** 422 met een reden die het scherm niet kent, of zonder leesbare reden. */
   | { uitkomst: 'niet verwerkt' }
+  /** 409 met de reden `concept veranderd`: het concept is intussen elders opgeslagen; er is niets verwerkt (B5). */
+  | { uitkomst: 'concept veranderd' }
   | NietAfgehandeld;
 
 export type NietOvernemen =
@@ -305,14 +394,17 @@ function nietAfgehandeld(antwoord: Response | undefined): NietAfgehandeld | unde
 
 /**
  * Verwerkt het verzoek: de onderwerpen zoals ze op het scherm staan, worden een nieuwe versie, verstrekt aan de cliënt,
- * en ook het concept (R-017). Een weigering leest het scherm uit het veld `reden`, nooit uit de zin (besluit 1).
+ * en ook het concept (R-017), met `bijgewerkt` van het concept zoals het scherm het kende (besluit B5). Een weigering
+ * leest het scherm uit het veld `reden`, nooit uit de zin (besluit 1).
  */
 export async function verwerkCorrectie(
   id: string,
   correctie: string,
   onderwerpen: readonly OnderwerpInvoer[],
+  bijgewerkt: string | null,
 ): Promise<Verwerken> {
-  const antwoord = await stuur(correctiePad(id, correctie, 'verwerken'), { onderwerpen });
+  const antwoord = await stuur(correctiePad(id, correctie, 'verwerken'), { onderwerpen, bijgewerkt });
+  if (antwoord?.status === 409 && (await isConceptVeranderd(antwoord))) return { uitkomst: 'concept veranderd' };
   const anders = nietAfgehandeld(antwoord);
   if (anders !== undefined) return anders;
   if (antwoord === undefined) return { uitkomst: 'onzeker' };
@@ -323,7 +415,8 @@ export async function verwerkCorrectie(
     if (reden === 'leeg onderwerp' && leeg !== undefined && leeg.length > 0)
       return { uitkomst: 'leeg onderwerp', leeg };
     if (reden === 'geen wijziging') return { uitkomst: 'geen wijziging' };
-    if (reden === 'ongeldig onderwerp') return { uitkomst: 'ongeldig onderwerp' };
+    if (reden === 'ongeldig onderwerp')
+      return { uitkomst: 'ongeldig onderwerp', onderwerp: (lichaam.success && lichaam.data.onderwerp) || null };
     if (reden === 'geen instemming') return { uitkomst: 'geen instemming' };
     return { uitkomst: 'niet verwerkt' };
   }

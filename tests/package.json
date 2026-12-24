@@ -9,18 +9,20 @@
     "toegankelijkheid": "node toegankelijkheid/werkplek.ts",
     "toegankelijkheid:portaal": "node toegankelijkheid/portaal.ts",
     "terug-na-uitloggen": "node veiligheid/terug-na-uitloggen.ts",
+    "vol-verslag": "node veiligheid/vol-verslag.ts",
+    "wegklikken-verslag": "node veiligheid/wegklikken-verslag.ts",
     "schermenboek": "node --disable-warning=ExperimentalWarning schermenboek/start.mjs"
   },
   "devDependencies": {
-    "@axe-core/playwright": "^4.14.0",
+    "@axe-core/playwright": "^4.14.1",
     "@cucumber/cucumber": "^13.3.0",
-    "@serenity-js/assertions": "^3.49.0",
-    "@serenity-js/console-reporter": "^3.49.0",
-    "@serenity-js/core": "^3.49.0",
-    "@serenity-js/cucumber": "^3.49.0",
+    "@serenity-js/assertions": "^3.49.1",
+    "@serenity-js/console-reporter": "^3.49.1",
+    "@serenity-js/core": "^3.49.1",
+    "@serenity-js/cucumber": "^3.49.1",
     "@types/pg": "^8.23.1",
-    "kysely": "^0.29.8",
+    "kysely": "^0.29.9",
     "pg": "^8.23.1",
-    "playwright": "^1.65.0"
+    "playwright": "^1.65.2"
   }
 }

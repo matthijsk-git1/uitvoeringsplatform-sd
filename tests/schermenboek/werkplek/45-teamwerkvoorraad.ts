@@ -2,7 +2,11 @@ import type { Page } from 'playwright';
 import { naarDaan } from '../../../apps/werkplek/src/voorbeelden/herverdelen.ts';
 import { consulentEnTeamleider, teamleider } from '../../../apps/werkplek/src/voorbeelden/ik.ts';
 import { mijnTeams } from '../../../apps/werkplek/src/voorbeelden/mijn-teams.ts';
-import { legeTeamwerkvoorraad, teamwerkvoorraad } from '../../../apps/werkplek/src/voorbeelden/teamwerkvoorraad.ts';
+import {
+  legeTeamwerkvoorraad,
+  metOpenTaak,
+  teamwerkvoorraad,
+} from '../../../apps/werkplek/src/voorbeelden/teamwerkvoorraad.ts';
 import { werkvoorraadMetAlleTermijnstatussen } from '../../../apps/werkplek/src/voorbeelden/werkvoorraad.ts';
 import { type Antwoord, ok, PEILDATUM, type Scherm } from '../scherm.ts';
 
@@ -14,6 +18,7 @@ import { type Antwoord, ok, PEILDATUM, type Scherm } from '../scherm.ts';
 
 const LIJST = 'GET /api/teamwerkvoorraad';
 const TEAMS = 'GET /api/mijn-teams';
+const TOEWIJZEN = 'POST /api/meldingen/M-3/herverdelen';
 const HERVERDELEN = `POST /api/meldingen/${naarDaan.melding}/herverdelen`;
 
 /** De lijst; na het herverdelen staat melding M-2 bij Daan. */
@@ -29,10 +34,10 @@ const lijstNaHerverdelen = (eerder: readonly string[]): Antwoord =>
       : teamwerkvoorraad,
   );
 
-/** Een 422 zoals de API hem geeft (`Ongeldige invoer: <fout>`). */
+/** Een 422 zoals de API hem geeft: de zin en de fout als reden (ADR-0028, aanvulling 2026-12-04). */
 const ongeldig = (fout: string): Antwoord => ({
   status: 422,
-  lichaam: { message: `Ongeldige invoer: ${fout}`, error: 'Unprocessable Entity', statusCode: 422 },
+  lichaam: { message: `Ongeldige invoer: ${fout}`, error: 'Unprocessable Entity', statusCode: 422, reden: fout },
 });
 
 const formulier = (pagina: Page) => pagina.getByRole('form', { name: `Melding ${naarDaan.melding} herverdelen` });
@@ -58,6 +63,28 @@ export const scherm: Scherm = {
       adres: `/?peildatum=${PEILDATUM}`,
       bff: { [LIJST]: ok(teamwerkvoorraad), [TEAMS]: ok(mijnTeams) },
       klaar: (pagina) => pagina.getByRole('button', { name: 'Herverdelen melding M-1' }),
+    },
+    {
+      naam: 'vandaag-te-verdelen',
+      beschrijving: 'De nog niet toegewezen melding van Team Zuid waarvan de termijn vandaag afloopt',
+      adres: `/team?peildatum=${PEILDATUM}`,
+      bff: { [LIJST]: ok(teamwerkvoorraad), [TEAMS]: ok(mijnTeams) },
+      handeling: async (pagina) => {
+        await pagina.getByRole('combobox', { name: 'Team' }).selectOption('zuid');
+        await pagina.getByRole('combobox', { name: 'Termijn' }).selectOption('vandaag');
+        await pagina.getByRole('combobox', { name: 'Toewijzing' }).selectOption('nee');
+      },
+      klaar: (pagina) => pagina.getByRole('button', { name: 'Toewijzen melding M-4' }),
+    },
+    {
+      naam: 'open-taak',
+      beschrijving: 'Afgeronde melding met een open taak zonder lopende termijn',
+      adres: `/team?peildatum=${PEILDATUM}`,
+      bff: { [LIJST]: ok(metOpenTaak), [TEAMS]: ok(mijnTeams) },
+      handeling: async (pagina) => {
+        await pagina.getByRole('combobox', { name: 'Termijn' }).selectOption('afgerond');
+      },
+      klaar: (pagina) => pagina.getByRole('button', { name: 'Herverdelen melding M-10' }),
     },
     {
       naam: 'herverdelen-formulier',
@@ -103,6 +130,44 @@ export const scherm: Scherm = {
       klaar: (pagina) => pagina.getByRole('status').getByText('Melding M-2 is toegewezen aan Daan Synthetisch.'),
     },
     {
+      naam: 'collega-eerder',
+      beschrijving:
+        'Na een gelijktijdige toewijzing valt de melding buiten de selectie. De teamleider kan naar de actuele regel springen.',
+      adres: `/team?peildatum=${PEILDATUM}`,
+      bff: {
+        [LIJST]: (eerder) =>
+          ok(
+            eerder.includes(TOEWIJZEN)
+              ? {
+                  ...teamwerkvoorraad,
+                  meldingen: teamwerkvoorraad.meldingen.map((m) =>
+                    m.id === 'M-3' ? { ...m, toegewezenAan: 'C-15' } : m,
+                  ),
+                }
+              : teamwerkvoorraad,
+          ),
+        [TEAMS]: ok(mijnTeams),
+        [TOEWIJZEN]: {
+          status: 409,
+          lichaam: {
+            message: 'De melding is intussen aan een ander toegewezen',
+            error: 'Conflict',
+            statusCode: 409,
+            reden: 'toewijzing veranderd',
+          },
+        },
+      },
+      handeling: async (pagina) => {
+        await pagina.getByRole('combobox', { name: 'Toewijzing' }).selectOption('nee');
+        await pagina.getByRole('button', { name: 'Toewijzen melding M-3' }).click();
+        const form = pagina.getByRole('form', { name: 'Melding M-3 toewijzen' });
+        await form.getByRole('combobox', { name: 'Consulent' }).selectOption('C-20');
+        await form.getByRole('combobox', { name: 'Reden' }).selectOption('afwezig');
+        await form.getByRole('button', { name: 'Bevestigen' }).click();
+      },
+      klaar: (pagina) => pagina.getByRole('button', { name: 'Toon M-3 in de lijst' }),
+    },
+    {
       naam: 'herverdelen-geweigerd',
       beschrijving: 'Geweigerd op toegang (404): de melding ligt niet meer bij jouw team, of de consulent niet',
       adres: `/team?peildatum=${PEILDATUM}`,
@@ -112,6 +177,21 @@ export const scherm: Scherm = {
         await bevestig(pagina);
       },
       klaar: (pagina) => pagina.getByRole('alert').getByText(/is geweigerd/),
+    },
+    {
+      naam: 'herverdelen-even-bezet',
+      beschrijving: 'Herverdelen terwijl de melding even bezet is (503): niet herverdeeld, met wanneer opnieuw',
+      adres: `/team?peildatum=${PEILDATUM}`,
+      bff: {
+        [LIJST]: ok(teamwerkvoorraad),
+        [TEAMS]: ok(mijnTeams),
+        [HERVERDELEN]: { status: 503, headers: { 'Retry-After': '2' } },
+      },
+      handeling: async (pagina) => {
+        await herverdeelNaarDaan(pagina, 'afwezig');
+        await bevestig(pagina);
+      },
+      klaar: (pagina) => formulier(pagina).getByText(/^De melding is even bezet/),
     },
     {
       naam: 'teams-niet-opgehaald',

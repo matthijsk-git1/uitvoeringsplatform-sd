@@ -14,7 +14,15 @@ export const PEILDATUM = '2026-11-16';
 export const url = (pad: string): string => new URL(pad, omgeving('WERKPLEK_URL')).href;
 
 /** Met welke rollen een scherm wordt bekeken; `anoniem` is zonder sessie. */
-export type Gebruiker = 'anoniem' | 'consulent' | 'teamleider' | 'consulent en teamleider';
+export type Gebruiker =
+  | 'anoniem'
+  | 'consulent'
+  | 'teamleider'
+  | 'consulent en teamleider'
+  | 'beheerder'
+  | 'jeugdconsulent'
+  | 'jeugdteamleider'
+  | 'jeugdbesluitvormer';
 
 interface Testgebruiker {
   naam: string;
@@ -31,6 +39,12 @@ export const TESTGEBRUIKERS = {
   consulent: { naam: 'Fatima', gemeente: 'Vlietdorp' },
   teamleider: { naam: 'Tara', gemeente: 'Vlietdorp' },
   'consulent en teamleider': { naam: 'Hanna', gemeente: 'Heuvelstad', ookConsulent: true },
+  // De testbeheerder van Vlietdorp, met alleen de rol beheerder (R-023, ADR-0035).
+  beheerder: { naam: 'Bram', gemeente: 'Vlietdorp' },
+  // De medewerkers van Jeugd in Vlietdorp, elk met alleen de eigen rol (R-041 van jeugd, ADR-0042).
+  jeugdconsulent: { naam: 'Jasmijn', gemeente: 'Vlietdorp' },
+  jeugdteamleider: { naam: 'Joost', gemeente: 'Vlietdorp' },
+  jeugdbesluitvormer: { naam: 'Jamila', gemeente: 'Vlietdorp' },
 } as const satisfies Record<Exclude<Gebruiker, 'anoniem'>, Testgebruiker>;
 
 export interface Toestand {

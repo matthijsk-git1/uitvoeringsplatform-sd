@@ -2,23 +2,12 @@ import type { Status } from './status.js';
 
 // R-010 Herverdelen en overdragen (docs/context/wmo-melding/regels.md; besluiten-briefing-c.md punt 4
 // en 5; ADR-0027). Eigen productregel [P].
-// - C-R05: een vaste lijst redenen; bij `anders` is een toelichting verplicht. Een lijst is te tellen
-//   en houdt inhoud over de inwoner uit een veld dat daar niet voor is.
+// - C-R05: een vaste lijst redenen; bij `anders` is een toelichting verplicht (`herverdeling/domain/reden.ts`).
 // - C-R06: bij overdragen gaat alles over wat niet `afgerond` is. [P] ADR-0038, optie 6A (besloten 2026-12-10): ook
 //   een afgeronde melding met een open taak gaat mee, zodat de taak een eigenaar houdt.
-// - [P] Een toelichting is hoogstens 500 tekens: genoeg voor een reden, te kort voor een verslag.
 // - [P] Herverdelen naar de consulent die de melding al heeft, en overdragen met `van` gelijk aan `naar`
 //   (na het weghalen van spaties), verandert niets: een invoerfout. Besluit van de eigenaar (Matthijs,
 //   2026-11-13); T4 en W5 in docs/dreigingsmodel/verdelen.md.
-
-export const HERVERDEELREDENEN = ['afwezig', 'uit dienst', 'te hoge belasting', 'anders'] as const;
-
-export type Herverdeelreden = (typeof HERVERDEELREDENEN)[number];
-
-const MAX_TOELICHTING = 500;
-
-/** De fouten van `toetsReden`; de API geeft ze bij een 422 als `reden` (ADR-0028, aanvulling 2026-12-04). */
-export type Redenfout = 'reden ontbreekt' | 'onbekende reden' | 'toelichting ontbreekt' | 'toelichting te lang';
 
 /**
  * R-010 [P]: de invoerfouten over de consulent bij herverdelen en overdragen, als vaste waarden. De use case noemt
@@ -30,19 +19,9 @@ export type Consulentfout =
   | 'nieuwe consulent is dezelfde als de huidige'
   | 'nieuwe consulent is dezelfde als de vorige';
 
-export type Redentoets =
-  | { readonly geldig: true; readonly reden: Herverdeelreden; readonly toelichting: string | null }
-  | { readonly geldig: false; readonly fout: Redenfout };
-
-export function toetsReden(reden: string | undefined, toelichting: string | undefined): Redentoets {
-  if (reden === undefined || reden.trim() === '') return { geldig: false, fout: 'reden ontbreekt' };
-  const bekend = HERVERDEELREDENEN.find((r) => r === reden);
-  if (bekend === undefined) return { geldig: false, fout: 'onbekende reden' };
-  const tekst = toelichting?.trim() ?? '';
-  if (tekst.length > MAX_TOELICHTING) return { geldig: false, fout: 'toelichting te lang' };
-  if (bekend === 'anders' && tekst === '') return { geldig: false, fout: 'toelichting ontbreekt' };
-  return { geldig: true, reden: bekend, toelichting: tekst === '' ? null : tekst };
-}
+/** De reden zelf is voor elk domein dezelfde. */
+export { HERVERDEELREDENEN, toetsReden } from '../../herverdeling/domain/reden.js';
+export type { Herverdeelreden, Redenfout, Redentoets } from '../../herverdeling/domain/reden.js';
 
 /**
  * De meldingen die bij overdragen meegaan: alles wat niet afgerond is (C-R06, 4b), en een afgeronde melding met een

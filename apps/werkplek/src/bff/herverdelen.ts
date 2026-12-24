@@ -7,7 +7,7 @@ import { BffFout, CSRF, opnieuwNa, redenVan422 } from './basis';
 // D): een leeg veld gaat niet mee, en de API zegt met 422 wat er ontbreekt, met een auditregel `herverdelen
 // geweigerd`. Zo staat de regel op één plek, en komt ook een poging zonder reden in de audit.
 
-/** De redenen die de API kent (`HERVERDEELREDENEN` in apps/api/src/wmo-melding/domain/herverdelen.ts, C-R05). */
+/** De redenen die de API kent (`HERVERDEELREDENEN` in apps/api/src/herverdeling/domain/reden.ts, C-R05). */
 export const HERVERDEELREDENEN = ['afwezig', 'uit dienst', 'te hoge belasting', 'anders'] as const;
 
 /** Het antwoord: alleen het ID van de melding en van de nieuwe consulent (dreigingsmodel `verdelen.md`, I1). */

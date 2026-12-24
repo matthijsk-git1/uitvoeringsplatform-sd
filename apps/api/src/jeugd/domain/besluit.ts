@@ -1,6 +1,12 @@
-import { eersteWerkdagVanaf } from '../../kalender/domain/feestdagen.js';
-import { formatteerLang, type Kalenderdatum, kalenderdatum, plusDagen } from '../../kalender/domain/kalenderdatum.js';
+import {
+  EENHEDEN,
+  type Eenheid,
+  FREQUENTIES,
+  type Frequentie,
+} from '../../berichtenverkeer/domain/toewijzingsbericht.js';
+import { formatteerLang, type Kalenderdatum, kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { toetsVerzenddag as toetsVerzenddagVanBrief, type Verzenddagfout } from '../../kalender/domain/verzenddag.js';
+import { zesWekenVanaf } from '../../kalender/domain/zes-weken.js';
 import type { RedenAndereOuder } from './andere-ouder.js';
 import { type Gezagsuitkomst, LEEFTIJDSGRENS } from './bevoegdheid.js';
 import type { RedenWoonplaats } from './woonplaats.js';
@@ -20,13 +26,9 @@ import type { RedenWoonplaats } from './woonplaats.js';
 /** De versie van de vaste tekst; ze gaat mee in het besluit. */
 export const SJABLOONVERSIE = '2026-12';
 
-/** [F] B-062, `LDT_Eenheid`. */
-export const EENHEDEN = ['minuut', 'uur', 'etmaal', 'dagdeel', 'stuks (output)', 'euro', 'stuks (inspanning)'] as const;
-export type Eenheid = (typeof EENHEDEN)[number];
-
-/** [F] B-062, `LDT_Frequentie`; `totaal` is binnen de geldigheidsduur van de toewijzing. */
-export const FREQUENTIES = ['per dag', 'per week', 'per maand', 'totaal'] as const;
-export type Frequentie = (typeof FREQUENTIES)[number];
+/** [F] B-062, `LDT_Eenheid` en `LDT_Frequentie`: dezelfde lijsten als bij de Wmo. */
+export { EENHEDEN, FREQUENTIES };
+export type { Eenheid, Frequentie };
 
 /** [P] Grenzen tegen misbruik. */
 export const MOTIVERING_MAX = 10_000;
@@ -258,11 +260,9 @@ export function redenNietVaststellen(feiten: {
   return redenVoorBevoegdheid(feiten.bevoegdheid) ?? feiten.andereOuder ?? feiten.woonplaats;
 }
 
-const ZES_WEKEN_IN_DAGEN = 42;
-
 /** Buiten de feestdagentabel een fout, geen gok (ADR-0015). */
 export const laatsteDagVoorBezwaar = (bekendgemaakt: Kalenderdatum): Kalenderdatum =>
-  eersteWerkdagVanaf(plusDagen(bekendgemaakt, ZES_WEKEN_IN_DAGEN));
+  zesWekenVanaf(bekendgemaakt).laatsteDag;
 
 /** Wat het systeem invult; de consulent verandert het niet. */
 export interface VasteTekst {

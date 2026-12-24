@@ -7,7 +7,7 @@ import { foutBijHerverdelen, MAX_TOELICHTING, WOORDEN_BIJ_REDEN } from './herver
 // De reden van een 422 is een vaste waarde (ADR-0028, aanvulling 2026-12-04); de werkplek leest de zin niet meer
 // (#255). De lijst met herverdeelredenen en de grens van de toelichting staan wel nog dubbel: die legt deze test naast
 // de domeinlaag van de API. Als tekst gelezen, niet geïmporteerd: de werkplek hangt niet aan de code van de API.
-const domein = readFileSync(new URL('../../api/src/wmo-melding/domain/herverdelen.ts', import.meta.url), 'utf8');
+const domein = readFileSync(new URL('../../api/src/herverdeling/domain/reden.ts', import.meta.url), 'utf8');
 
 describe('de eisen van de API bij herverdelen', () => {
   it('een bekende reden geeft het veld en de tekst', () => {

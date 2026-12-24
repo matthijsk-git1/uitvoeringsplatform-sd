@@ -247,7 +247,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
 - Concept-cases: V-J11, V-J21, V-J23.
 - Code: het domein van een team in migratie `0044-domein-bij-team`; welke rol bij welk domein past, het Jeugdteam bij een aanvraag, de
   toewijzingen en het oppakken in `0046-jeugd-toewijzen`; `apps/api/src/autorisatie/domain/teamrollen.ts`;
-  `apps/api/src/jeugd/domain/toewijzen.ts`, `application/jeugdzaken-behandelen.ts` en `jeugdwerk-verdelen.ts`; de schermen
+  `apps/api/src/jeugd/domain/toewijzen.ts` (de redenen uit `herverdeling/domain/reden.ts`), `application/jeugdzaken-behandelen.ts` en `jeugdwerk-verdelen.ts`; de schermen
   `Jeugd*Scherm.tsx` in `apps/werkplek/src/`. De jeugdbesluitvormer: `application/jeugdbesluiten.ts` (J6).
 
 ## R-042 De beoordeling

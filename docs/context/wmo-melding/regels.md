@@ -67,7 +67,7 @@ Code verwijst naar het regel-ID.
 - Golden cases: GC-001, GC-002, GC-003 en GC-011; plangelegenheid GC-027 t/m GC-032 en GC-036;
   ontvangsttijdstip GC-050; GC-127 en GC-128 (2028)
 - Code: `apps/api/src/wmo-melding/domain/onderzoekstermijn.ts`, `plangelegenheid.ts`,
-  `meldingsdatum.ts` (B4) en `feestdagen.ts`; het ontvangsttijdstip in `melding-indienen.ts` en
+  `meldingsdatum.ts` (B4) en, in `kalender/domain/`, `feestdagen.ts` en `zes-weken.ts` (gedeeld met R-030 en R-043); het ontvangsttijdstip in `melding-indienen.ts` en
   migratie `0007-ontvangsttijdstip.ts`
 
 ## R-002 Termijnrisico in de werkvoorraad
@@ -431,7 +431,8 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   2026-12-08, uitgevoerd sinds 2026-12-09, via de API en de werkplek). Werk overdragen in
   `tests/specificaties/overdragen.feature` (goedgekeurd door Matthijs op 2026-12-08, uitgevoerd sinds 2026-12-09: alle
   negen via de API, zes ook via de werkplek); met GC-075 tot en met GC-083
-- Code: `apps/api/src/wmo-melding/domain/herverdelen.ts` (`toetsReden`, `teOverdragen`, de invoerfouten van
+- Code: `apps/api/src/herverdeling/domain/reden.ts` (de redenen en `toetsReden`, gedeeld met R-041);
+  `apps/api/src/wmo-melding/domain/herverdelen.ts` (`teOverdragen`, de invoerfouten van
   2026-11-13 in `naarHuidigeConsulent` en `overdrachtAanZelfde`, en `zelfdeToewijzing` van besluit 11); de use cases `melding-herverdelen.ts` en
   `werk-overdragen.ts`; de routes `POST /meldingen/:id/herverdelen` en `POST /teams/:team/overdragen`
   in `werkvoorraad.controller.ts`; migratie `0009-taak-overdracht.ts`, en `0018-taak-zonder-eigenaar.ts`

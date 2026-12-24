@@ -29,7 +29,7 @@ import type { KinderenToetsen } from '../../application/kinderen-toetsen.js';
 import { BesluitPerPost } from '../../application/besluit-per-post.js';
 import { JeugdzakenBehandelen } from '../../application/jeugdzaken-behandelen.js';
 import { toewijzingsberichtenInDeTest } from '../../application/geheugen-toewijzing.testhulp.js';
-import { ToewijzingOpnieuwVersturen } from '../../application/toewijzing-volgen.js';
+import { ToewijzingOpnieuwVersturen, ToewijzingZelfAfronden } from '../../application/toewijzing-volgen.js';
 import { DossierSluiten } from '../../application/dossier-sluiten.js';
 import { JeugdaanvraagIntrekken } from '../../application/jeugdaanvraag-intrekken.js';
 import { WoonplaatsVastleggen } from '../../application/woonplaats-vastleggen.js';
@@ -91,6 +91,7 @@ const toets: Pick<KinderenToetsen, 'vanDeAanvrager'> = {
       provide: ToewijzingOpnieuwVersturen,
       useValue: new ToewijzingOpnieuwVersturen(transacties, berichten, () => NU),
     },
+    { provide: ToewijzingZelfAfronden, useValue: new ToewijzingZelfAfronden(transacties, () => NU) },
     {
       provide: Jeugdbesluiten,
       useValue: new Jeugdbesluiten(
@@ -219,6 +220,7 @@ const OP_EEN_AANVRAAG: [string, string, unknown?][] = [
   ['POST', '/besluit/verzending', { dag: '2027-02-22' }],
   ['POST', '/taken/afhandelen', { taak: 'bevoegdheid veranderd' }],
   ['POST', '/toewijzing/opnieuw-versturen', {}],
+  ['POST', '/toewijzing/zelf-afronden', { uitkomst: 'anders', toelichting: 'Synthetisch' }],
   ['GET', '/documenten'],
   ['POST', '/documenten', { soort: 'ander stuk', inhoud: PDF }],
   ['GET', '/documenten/JD-1'],
@@ -405,12 +407,14 @@ describe('de route van de medewerkers van Jeugd', () => {
       body: { reden: 'bericht nog niet verzonden' },
     });
     const bericht = opslag.aanbieder.berichten[0]?.id ?? '';
-    opslag.aanbieder.voegTaakToe({
-      toewijzing: opslag.aanbieder.toewijzingen[0]?.id ?? '',
-      bericht,
-      reden: 'afgekeurd',
-      tijdstip: NU,
-    });
+    const taakOver = (id: string, reden: 'afgekeurd' | 'niet verzonden') =>
+      opslag.aanbieder.voegTaakToe({
+        toewijzing: opslag.aanbieder.toewijzingen[0]?.id ?? '',
+        bericht: id,
+        reden,
+        tijdstip: NU,
+      });
+    taakOver(bericht, 'afgekeurd');
     expect(await opnieuw({ telefoon: '112' })).toMatchObject({
       status: 422,
       body: { reden: 'geen Nederlands telefoonnummer' },
@@ -420,6 +424,27 @@ describe('de route van de medewerkers van Jeugd', () => {
     expect(await doe('POST', '/taken/afhandelen', { taak: 'iets' })).toMatchObject({
       status: 422,
       body: { reden: 'onbekende taak' },
+    });
+    expect(await doe('POST', '/taken/afhandelen', { taak: 'toewijzing: afgekeurd', uitkomst: 'anders' })).toMatchObject(
+      {
+        status: 422,
+        body: { reden: 'toelichting ontbreekt' },
+      },
+    );
+
+    // Zelf afronden (R-044): alleen zolang het bericht wacht, met een uitkomst en een toelichting.
+    const rondAf = (body: unknown) => doe('POST', '/toewijzing/zelf-afronden', body);
+    const GEREGELD = { uitkomst: 'hulp gaat niet door', toelichting: 'Synthetische toelichting' };
+    expect(await rondAf(GEREGELD)).toMatchObject({ status: 409, body: { reden: 'niets af te ronden' } });
+    taakOver(opslag.aanbieder.berichten[1]?.id ?? '', 'niet verzonden');
+    expect(await rondAf({ uitkomst: 'geregeld' })).toMatchObject({
+      status: 422,
+      body: { reden: 'onbekende uitkomst' },
+    });
+    expect((await rondAf({ ...GEREGELD, bericht: 'JU-1' })).status).toBe(400);
+    expect(await rondAf(GEREGELD)).toMatchObject({ status: 200, body: { id: 'JA-1', stand: 'ingetrokken' } });
+    expect(await doe('GET', '')).toMatchObject({
+      body: { taken: [], toewijzing: { stand: 'ingetrokken', afrondingen: [{ ...GEREGELD, vastgelegdOp: NU }] } },
     });
   });
 

@@ -147,6 +147,7 @@ export class GeheugenJeugdwerk implements Jeugdwerktransacties {
       ...this.aanbieder.opslag((aanvraag) => eis(`aanvraag:${aanvraag}`)),
       vergrendelTeam: (team) => vergrendel(`team:${team}`),
       vergrendelAanvraag: (id) => vergrendel(`aanvraag:${id}`),
+      vergrendelUitgaandBericht: (id) => vergrendel(`bericht:${id}`),
       aanvraag: async (id) => alles.find((a) => a.id === id),
       aanvragenBij: async (consulent) => alles.filter((a) => a.toewijzing?.consulent === consulent),
       aanvragenInTeams: async (ids) => alles.filter((a) => ids.includes(a.team)),
@@ -272,6 +273,10 @@ export class GeheugenJeugdwerk implements Jeugdwerktransacties {
       taakafsluitingen: async (aanvraag) => this.afsluitingen.filter((a) => a.aanvraag === aanvraag),
       voegTaakafsluitingToe: async (afsluiting) => {
         eis(`aanvraag:${afsluiting.aanvraag}`);
+        if (afsluiting.ingetrokkenBericht !== null) {
+          eis(`bericht:${afsluiting.ingetrokkenBericht}`);
+          this.aanbieder.ingetrokken.push(afsluiting.ingetrokkenBericht);
+        }
         this.afsluitingen.push(afsluiting);
       },
       voegSluitingToe: async (sluiting) => {

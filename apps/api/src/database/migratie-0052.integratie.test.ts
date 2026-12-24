@@ -4,6 +4,7 @@ import { TOEWIJZINGSREDENEN } from '../jeugd/domain/aanbiedertoewijzing.js';
 import { beheerdatabase, maakJeugdLeeg, zetJeugdbesluitKlaar } from '../testhulp/jeugd.testhulp.js';
 import * as m0052 from './migraties/0052-jeugdtoewijzing-aan-aanbieder.js';
 import * as m0055 from './migraties/0055-ketenverzender-leest-tot-aangenomen.js';
+import * as m0071 from './migraties/0071-jeugdtoewijzing-zelf-afronden.js';
 import type { Schema } from './schema.js';
 
 // Migratie 0052 (R-044 en R-045 in docs/context/jeugd/regels.md; ADR-0044): de rechten van de app-rol en de verzender, de grenzen van
@@ -107,7 +108,15 @@ const taak = (trx: Transaction<Schema>, reden: string, over: string | null) =>
 const afsluiting = (trx: Transaction<Schema>, naam: string, toewijzingstaak: string | null, tijdstip = TIJDSTIP) =>
   trx
     .insertInto('jeugdtaakafsluiting')
-    .values({ aanvraag: 'JA-0052', taak: naam, toewijzingstaak, tijdstip, actor: 'u-proef' })
+    .values({
+      aanvraag: 'JA-0052',
+      taak: naam,
+      toewijzingstaak,
+      tijdstip,
+      actor: 'u-proef',
+      // Sinds migratie 0071 hoort bij een taak over de toewijzing een uitkomst.
+      ...(naam === 'toewijzing' && { uitkomst: 'anders', toelichting: 'Synthetische toelichting' }),
+    })
     .execute();
 
 const vaststelling = (trx: Transaction<Schema>, id: string, uitkomst: string, tijdstip: string, handeling: string) =>
@@ -318,6 +327,7 @@ describe('migratie 0052: de toewijzing van jeugdhulp aan de aanbieder', () => {
       expect(await foutVan(trx, () => m0052.down(trx))).toContain('de tabellen gaan niet weg');
       await sql`delete from jeugdaanbiedertoewijzing`.execute(trx);
       // De view van 0055 hangt aan de tabel; terug gaat in omgekeerde volgorde.
+      await m0071.down(trx);
       await m0055.down(trx);
       await m0052.down(trx);
       await m0052.down(trx);

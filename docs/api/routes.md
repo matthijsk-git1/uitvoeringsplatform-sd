@@ -311,7 +311,9 @@ Het besluit (R-043 en R-047 van jeugd, migraties 0049 tot en met 0051), voor de 
 - `GET` en `PUT .../besluit` (met `versie`)
 - `POST .../besluit/aanbieden` (422 met `ontbreekt`, of met `reden` zonder woonplaats in deze gemeente of als de gemeente voor Jeugd geen
   functie en mandaatbesluit instelde (`gemeente niet ingesteld`, migratie 0068); 409 als het concept veranderde)
-- `POST .../taken/afhandelen` (409 `taak verdwijnt vanzelf` zolang het bericht aan de aanbieder nog wacht, R-044)
+- `POST .../taken/afhandelen` (`taak`; gaat ze over de toewijzing, dan ook `uitkomst`: `hulp op een andere manier toegewezen`, `hulp gaat
+  niet door` of `anders`, en `toelichting`, hoogstens 500 tekens; 422 met `reden` als er een ontbreekt of als ze niet bij de taak past; 409
+  `taak verdwijnt vanzelf` zolang het bericht aan de aanbieder nog wacht; R-044 en R-045)
 - `POST .../besluit/brief`: de brief van een vastgesteld besluit, als dat per post gaat. Toetst het gezag opnieuw
   (422 met de reden; dan geen brief). 409 `nog niet vastgesteld` of `al bekendgemaakt`; zo vaak als nodig
 - `POST .../besluit/verzending` (`dag`): de dag waarop de brief op de post ging. Daarmee is het besluit bekendgemaakt en gaat de
@@ -332,6 +334,9 @@ Aanbieden weigert (422 met `ontbreekt`) als er nu geen geldige JW301 te maken is
 - `POST /jeugd/aanvragen/:id/toewijzing/opnieuw-versturen` (`telefoon`, mag leeg; de consulent van de aanvraag, vanuit
   een open taak: een nieuw bericht met hetzelfde toewijzingsnummer; 409 `niets te versturen` of `bericht nog niet
   verzonden`, 422; R-045 van jeugd)
+- `POST /jeugd/aanvragen/:id/toewijzing/zelf-afronden` (`uitkomst` en `toelichting`, zoals bij `taken/afhandelen`; de consulent van de
+  aanvraag, zolang het bericht nog wacht en er een taak over openstaat; niet terug te draaien): trekt het bericht in, 200 met `stand`
+  `ingetrokken`; 409 `bericht al verzonden` of `niets af te ronden`, 422 met `reden` (R-044 van jeugd, migratie 0071)
 - `POST /jeugd/aanvragen/:id/sluiten` (de consulent van de aanvraag; 409 `er staat nog iets open` met `openstaand`;
   niet terug te draaien): daarna geeft elke andere handeling 409 `dossier gesloten`, behalve de blokkade en de taak
   `retourbericht na sluiten`

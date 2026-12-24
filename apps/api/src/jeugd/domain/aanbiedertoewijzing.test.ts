@@ -8,12 +8,14 @@ import {
   isNieuweReden,
   maakAanbiedertoewijzing,
   magOpnieuwVersturen,
+  magZelfAfronden,
   openToewijzingstaak,
   REDENEN_DIE_VANZELF_VERDWIJNEN,
   type PersoonVoorBericht,
   redenZonderBericht,
   standVanToewijzing,
   stelToewijzingsberichtOp,
+  TOEWIJZINGSREDENEN,
   type Toewijzingsreden,
   type Toewijzingstaak,
 } from './aanbiedertoewijzing.js';
@@ -180,6 +182,7 @@ const bericht = (id: string, anders: Partial<BerichtMetVerloop> = {}): BerichtMe
   id,
   aangenomen: false,
   laatstePogingOp: null,
+  ingetrokken: false,
   retour: null,
   ...anders,
 });
@@ -200,6 +203,7 @@ describe('de stand (R-045)', () => {
     ['geen bericht', [], []],
     ['klaargezet', [bericht('JU-1')], []],
     ['klaargezet', [bericht('JU-1', { laatstePogingOp: OP })], [taak('1', 'JU-1', 'niet verzonden')]],
+    ['ingetrokken', [bericht('JU-1', { ingetrokken: true })], [taak('1', 'JU-1', 'gezagsdrager veranderd')]],
     ['verzonden', [bericht('JU-1', weg)], []],
     ['uitgebleven', [bericht('JU-1', weg)], [taak('1', 'JU-1', 'uitgebleven')]],
     ['geaccepteerd', [bericht('JU-1', { ...weg, retour: GOED })], [taak('1', 'JU-1', 'uitgebleven')]],
@@ -232,6 +236,10 @@ describe('de open taak', () => {
     const taken = [taak('1', 'JU-1', reden)];
     expect(open([bericht('JU-1')], taken, ['1'])).toBe(reden);
     expect(open([bericht('JU-1', { ...weg, laatstePogingOp: LATER })], taken, ['1'])).toBeNull();
+  });
+
+  it.each(REDENEN_DIE_VANZELF_VERDWIJNEN)('is weg zodra de consulent het bericht introk (AUD-027): %s', (reden) => {
+    expect(open([bericht('JU-1', { ingetrokken: true })], [taak('1', 'JU-1', reden)], ['1'])).toBeNull();
   });
 
   it('vervalt vanzelf bij een nieuwer bericht, of als het alsnog goed kwam', () => {
@@ -270,7 +278,12 @@ describe('de open taak', () => {
     expect(magOpnieuwVersturen(taak('1', null, reden))).toBe(mag);
   });
 
-  it('zonder open taak is er niets te versturen', () => {
+  it.each(TOEWIJZINGSREDENEN)('zelf afronden bij "%s": alleen zolang het bericht nog wacht', (reden) => {
+    expect(magZelfAfronden(taak('1', 'JU-1', reden))).toBe(REDENEN_DIE_VANZELF_VERDWIJNEN.some((r) => r === reden));
+  });
+
+  it('zonder open taak is er niets te versturen en niets af te ronden', () => {
     expect(magOpnieuwVersturen(null)).toBe(false);
+    expect(magZelfAfronden(null)).toBe(false);
   });
 });

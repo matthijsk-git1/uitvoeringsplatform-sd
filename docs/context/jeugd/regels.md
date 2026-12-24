@@ -389,6 +389,12 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     mist: bijvoorbeeld een leeg verplicht veld of een ouder zonder BSN. Alleen een telefoonnummer als contactgegeven is genoeg. [P]
     (akkoord 2026-12-22)
   - Vlak voor elke poging geldt R-039. Is de gezagsdrager veranderd, dan gaat het bericht niet weg en ontstaat een taak.
+  - Wacht het bericht nog, dan kan de jeugdconsulent met de zaak de toewijzing **zelf afronden**. Het systeem trekt het bericht in en biedt het
+    nooit meer aan, ook niet als het gezag weer klopt, en vraagt er het gezag niet meer voor op. De stand wordt `ingetrokken` en de taak
+    verdwijnt. De consulent legt vast hoe het met de hulp verder gaat (R-045). Het is niet terug te draaien, en het scherm zegt dat vooraf.
+    [P] (AUD-027, akkoord 2026-12-24)
+  - Is de verzender net met het bericht bezig, dan wint wie het eerst was. Een aangenomen bericht is niet meer in te trekken: `409`, `bericht al
+    verzonden`.
   - Kan of mag een toewijzing niet weg, dan noemt de taak de **reden**, uit een vaste lijst: `gezagsdrager veranderd`, `bron niet
     bereikbaar`, `contactgegeven beoordelen`, `niet via het berichtenverkeer` of `bericht niet geldig`. [P] (akkoord 2026-12-22) Zo weet de
     consulent wat hij moet doen, zonder de zaak door te zoeken.
@@ -397,8 +403,8 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - [Q] De standaard vraagt een nummer voor elke relatie en zegt niet welk. Wij geven `1`, geen BSN van de ouder. Servicedesk
     iStandaarden.
   - [A] Alleen Nederlandse telefoonnummers, met landnummer 0031.
-  - [Q] Blijft het gezag weg, dan is er geen handeling om een klaargezet bericht in te trekken en de toewijzing met een andere gezagsdrager
-    of buiten het systeem af te ronden. De taak en het dossier blijven dan open. Dat vraagt een eigen besluit (AUD-027).
+  - [Q] Hoe gaat een toewijzing als bericht naar de aanbieder als een ander dan de aanvrager het gezag kreeg, bijvoorbeeld een voogd? Nu rondt
+    de consulent haar zelf af. Servicedesk iStandaarden.
 - Keuzes bij het bouwen (J8) [P]:
   - De consulent vult het telefoonnummer in bij het voorbereiden, als de ouder geen adres met het kind deelt. Het systeem haalt het nooit
     zelf ergens vandaan. De jeugdbesluitvormer en de ouder zien het niet.
@@ -412,15 +418,16 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - Dezelfde reden geeft geen tweede taak, ook niet als de consulent de eerste al afsloot.
   - Zolang het bericht nog wacht, sluit de consulent de taak erover niet af: `niet verzonden`, `gezagsdrager veranderd` en `bron niet
     bereikbaar`. Het systeem probeert het bericht zelf en de taak verdwijnt als het weg is. Tot 2026-12-24 kon dat wel, en dan wachtte
-    toegekende hulp zonder dat iemand het nog zag (AUD-027); het dossier kon toch al niet dicht (R-046).
+    toegekende hulp zonder dat iemand het nog zag (AUD-027); het dossier kon toch al niet dicht (R-046). Wil hij niet langer wachten, dan rondt
+    hij de toewijzing zelf af.
   - Elke toets die het bericht tegenhoudt, geeft wel een eigen auditregel `verstrekken aan aanbieder tegengehouden` (ADR-0043,
     akkoord 2026-12-23).
-- Concept-cases: V-J14, V-J16, V-J17.
+- Concept-cases: V-J14, V-J16, V-J17. Golden case: GC-229.
 - Code: `apps/api/src/jeugd/domain/aanbiedertoewijzing.ts` (het bericht, de redenen en de standen), `application/toewijzingsberichten.ts`
   (de proef bij het aanbieden, de toewijzing bij het bekendmaken), `application/jeugdverzender.ts` (de toets vlak voor het verzenden),
   `adapters/ijw/` (de JW301, getoetst tegen de XSD) en de migraties `0052-jeugdtoewijzing-aan-aanbieder` en
-  `0055-ketenverzender-leest-tot-aangenomen` (de verzender leest de JW301 tot de aanname); in de werkplek
-  `JeugdbesluitScherm.tsx` en `JeugdToewijzing.tsx` (J8).
+  `0055-ketenverzender-leest-tot-aangenomen` (de verzender leest de JW301 tot de aanname) en `0071-jeugdtoewijzing-zelf-afronden`; in de
+  werkplek `JeugdbesluitScherm.tsx`, `JeugdToewijzing.tsx` en `JeugdAfronden.tsx` (J8).
 
 ## R-045 Het retourbericht en opnieuw versturen
 
@@ -433,11 +440,14 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
 - Geldig: zie boven.
 - Regel:
   - De toewijzing heeft één van deze standen: `klaargezet`, `verzonden` (de keten nam het bericht aan), `geaccepteerd` (retour zonder
-    codes), `afgekeurd` of `uitgebleven`. Kwam er geen bericht, dan is de stand `geen bericht`. Geen van de standen zegt dat de hulp is
-    begonnen.
+    codes), `afgekeurd` of `uitgebleven`. Kwam er geen bericht, dan is de stand `geen bericht`; trok de consulent het in, dan `ingetrokken`
+    (R-044). Geen van de standen zegt dat de hulp is begonnen.
   - Na een transportfout biedt het systeem **hetzelfde** bericht opnieuw aan. Na `afgekeurd` of `uitgebleven` ontstaat
     een taak, en maakt de consulent een **nieuw** bericht: een nieuwe identificatie, hetzelfde toewijzingsnummer.
   - Per taak hoogstens één nieuw bericht, ook als twee verzoeken tegelijk komen.
+  - Sluit de consulent een taak over de toewijzing af, of rondt hij haar zelf af (R-044), dan kiest hij een **uitkomst**: `hulp op een andere
+    manier toegewezen`, `hulp gaat niet door` of `anders`. Daarbij schrijft hij een toelichting van hoogstens 500 tekens. Ontbreekt een van de
+    twee, dan weigert het systeem (`422`) en blijft de taak open. [P] (AUD-028, akkoord 2026-12-24)
   - Een retourbericht hoort bij het heenbericht met dezelfde identificatie. Hoogstens één per heenbericht: is er al een antwoord, dan
     verandert een tweede niets.
   - Een laat retourbericht op een ouder bericht verandert de stand van het nieuwste bericht niet. Komt het na het sluiten van
@@ -455,9 +465,14 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     het bericht.
   - De consulent ziet elk bericht met de stand en de retourcodes, nooit de inhoud.
   - Komt het antwoord pas na het sluiten, dan is dat de taak `retourbericht na sluiten` bij de consulent (R-046, J9).
-- Concept-cases: V-J18, V-J19.
-- Code: `apps/api/src/jeugd/domain/aanbiedertoewijzing.ts`, `application/toewijzing-volgen.ts` en `application/jeugdverzender.ts`; het
-  proces zelf staat in `apps/api/src/berichtenverkeer/` (ADR-0044); in de werkplek `JeugdToewijzing.tsx` en `JeugdTaken.tsx` (J8).
+  - De taak `retourbericht na sluiten` vraagt geen uitkomst. Het dossier is dan al dicht, en de consulent bevestigt alleen dat hij het antwoord
+    las. Een uitkomst bij een taak die niet over de toewijzing gaat, weigert het systeem, zodat ze niet ongemerkt verdwijnt.
+  - Het systeem doet niets met de keuze `hulp gaat niet door`. Het dossier houdt de bewaarcategorie van een verstrekte voorziening (R-046),
+    want het besluit was genomen.
+- Concept-cases: V-J18, V-J19. Golden case: GC-230.
+- Code: `apps/api/src/jeugd/domain/aanbiedertoewijzing.ts`, `domain/afronding.ts` (de uitkomst en de toelichting),
+  `application/toewijzing-volgen.ts` en `application/jeugdverzender.ts`; het proces zelf staat in `apps/api/src/berichtenverkeer/` (ADR-0044);
+  in de werkplek `JeugdToewijzing.tsx`, `JeugdTaken.tsx` en `JeugdAfronden.tsx` (J8).
 
 ## R-046 Het dossier sluiten en bewaren
 
@@ -494,7 +509,10 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - [Q] Klopt het dat een los iJw-bericht de termijn van de zaak volgt, of telt daarvoor een eigen resultaat? Archivaris.
 - Keuzes bij het bouwen (J9) [P]:
   - `afgekeurd`, `uitgebleven` en `geen bericht` houden het sluiten tegen zolang de taak erover openstaat. Sloot de consulent die taak af, dan
-    is het buiten het systeem geregeld en mag het dossier dicht.
+    is het buiten het systeem geregeld en mag het dossier dicht. Hetzelfde geldt voor `ingetrokken`: dan is er geen taak meer.
+  - De uitkomst en de toelichting (R-045) horen bij het dossier. De consulent leest ze ook na het sluiten, en ze volgen dezelfde bewaartermijn. In
+    de audittrail staat alleen de handeling, want de toelichting is vrije tekst en kan persoonsgegevens bevatten. [P] (akkoord 2026-12-24)
+  - Een taak die is gesloten voordat de uitkomst verplicht was, heeft er geen. Het systeem vult niets achteraf in.
   - De taak `kind twaalf geworden` houdt niets tegen: die gaat nooit dicht, want het kind blijft twaalf of ouder.
   - Een lopende bezwaartermijn houdt niets tegen. Het scherm noemt de dag.
   - Heropenen kan niet. Aan een gesloten dossier verandert niets meer (409 `dossier gesloten`), op twee dingen na: de ouder blokkeren of een

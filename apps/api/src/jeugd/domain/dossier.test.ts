@@ -12,7 +12,7 @@ describe('wat het sluiten tegenhoudt', () => {
     expect(watNogOpenstaat(KLAAR)).toEqual([]);
   });
 
-  it.each(['afgekeurd', 'uitgebleven', 'geen bericht'] as const)(
+  it.each(['afgekeurd', 'uitgebleven', 'geen bericht', 'ingetrokken'] as const)(
     'een toewijzing die %s is, houdt alleen tegen zolang haar taak openstaat',
     (toewijzing) => {
       expect(watNogOpenstaat({ ...KLAAR, toewijzing })).toEqual([]);

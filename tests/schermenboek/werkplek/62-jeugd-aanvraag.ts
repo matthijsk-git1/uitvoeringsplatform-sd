@@ -20,6 +20,7 @@ import {
   jeugdzaakNaHetBesluit,
   jeugdzaakTeSluiten,
   jeugdzaakToewijzingAfgekeurd,
+  jeugdzaakToewijzingAfgerond,
   jeugdzaakToewijzingOpnieuw,
   jeugdzaakToewijzingWacht,
   jeugdzaakZonderBericht,
@@ -40,6 +41,8 @@ const WOONPLAATS = `POST /api/jeugd/aanvragen/${jeugdzaak.id}/woonplaats`;
 const OPNIEUW_VERSTUREN = 'POST /api/jeugd/aanvragen/JA-1/toewijzing/opnieuw-versturen';
 const OPNIEUW = 'Toewijzing opnieuw versturen';
 const KLAARZETTEN = 'Nieuw bericht klaarzetten';
+const ZELF_AFRONDEN = 'POST /api/jeugd/aanvragen/JA-1/toewijzing/zelf-afronden';
+const AFRONDEN = 'Toewijzing zelf afronden';
 const AFHANDELEN = `POST /api/jeugd/aanvragen/${jeugdzaak.id}/taken/afhandelen`;
 const BEKENDMAKING = 'bekendmaking aan de andere ouder';
 const INTREKKEN = `POST /api/jeugd/aanvragen/${jeugdzaak.id}/intrekking`;
@@ -267,6 +270,48 @@ export const scherm: Scherm = {
       adres: ADRES,
       bff: { [ZAAK]: ok(jeugdzaakToewijzingWacht) },
       klaar: (pagina) => pagina.getByText('Toewijzing wacht op het gezag.'),
+    },
+    {
+      naam: 'toewijzing-zelf-afronden',
+      beschrijving:
+        'Het bericht wacht en de consulent rondt de toewijzing zelf af: wat er niet meer kan, de uitkomst en de toelichting',
+      adres: ADRES,
+      bff: { [ZAAK]: ok(jeugdzaakToewijzingWacht) },
+      handeling: (pagina) => pagina.getByRole('button', { name: AFRONDEN }).click(),
+      klaar: (pagina) => pagina.getByRole('button', { name: 'Ja, zelf afronden' }),
+    },
+    {
+      naam: 'toewijzing-zelf-afronden-fout',
+      beschrijving: 'Zonder uitkomst (422): de melding bovenaan en de fout bij het veld',
+      adres: ADRES,
+      bff: {
+        [ZAAK]: ok(jeugdzaakToewijzingWacht),
+        [ZELF_AFRONDEN]: {
+          status: 422,
+          lichaam: { message: 'uitkomst ontbreekt', statusCode: 422, reden: 'uitkomst ontbreekt' },
+        },
+      },
+      async handeling(pagina) {
+        await pagina.getByRole('button', { name: AFRONDEN }).click();
+        await pagina.getByRole('button', { name: 'Ja, zelf afronden' }).click();
+      },
+      klaar: (pagina) => pagina.getByText('Kies een uitkomst.', { exact: true }),
+    },
+    {
+      naam: 'toewijzing-ingetrokken',
+      beschrijving: 'Zelf afgerond: het bericht is ingetrokken, met hoe het verder ging; het dossier kan dicht',
+      adres: ADRES,
+      bff: {
+        [ZAAK]: (eerder) => ok(eerder.includes(ZELF_AFRONDEN) ? jeugdzaakToewijzingAfgerond : jeugdzaakToewijzingWacht),
+        [ZELF_AFRONDEN]: ok({ id: jeugdzaak.id, stand: 'ingetrokken' }),
+      },
+      async handeling(pagina) {
+        await pagina.getByRole('button', { name: AFRONDEN }).click();
+        await pagina.getByRole('radio', { name: 'Hulp op een andere manier toegewezen' }).check();
+        await pagina.getByLabel('Toelichting').fill('De voogd en de aanbieder spraken telefonisch af. (synthetisch)');
+        await pagina.getByRole('button', { name: 'Ja, zelf afronden' }).click();
+      },
+      klaar: (pagina) => pagina.getByRole('status').getByText(/^De toewijzing is afgerond/),
     },
     {
       naam: 'toewijzing-zonder-bericht',

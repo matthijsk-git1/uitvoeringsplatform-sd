@@ -134,6 +134,8 @@ export const jeugdzaakNaHetBesluit: Jeugdzaak = {
     stand: 'geaccepteerd',
     redenNietViaBerichtenverkeer: null,
     magOpnieuwVersturen: false,
+    magZelfAfronden: false,
+    afrondingen: [],
     berichten: [
       { aanleiding: 'bekendmaking', gemaaktOp: '2027-02-22T10:00:00.000Z', stand: 'geaccepteerd', retourcodes: [] },
     ],
@@ -154,6 +156,8 @@ const metToewijzing = (
     stand: 'geen bericht',
     redenNietViaBerichtenverkeer: null,
     magOpnieuwVersturen: false,
+    magZelfAfronden: false,
+    afrondingen: [],
     berichten: [],
     ...anders,
   },
@@ -192,11 +196,32 @@ export const jeugdzaakToewijzingWacht = metToewijzing(
   ['toewijzing: gezagsdrager veranderd'],
   {
     stand: 'klaargezet',
+    magZelfAfronden: true,
     berichten: [
       { aanleiding: 'bekendmaking', gemaaktOp: '2027-02-22T10:00:00.000Z', stand: 'klaargezet', retourcodes: [] },
     ],
   },
   openDossier('toewijzing onderweg', 'open taak'),
+);
+
+/** De consulent trok het wachtende bericht in en zei hoe het verder gaat (R-044): geen taak meer, en het dossier kan dicht. */
+export const jeugdzaakToewijzingAfgerond = metToewijzing(
+  [],
+  {
+    stand: 'ingetrokken',
+    afrondingen: [
+      {
+        reden: 'gezagsdrager veranderd',
+        uitkomst: 'hulp op een andere manier toegewezen',
+        toelichting: 'De voogd en de aanbieder spraken telefonisch af wanneer de hulp begint. (synthetisch)',
+        vastgelegdOp: '2027-03-01T13:05:00.000Z',
+      },
+    ],
+    berichten: [
+      { aanleiding: 'bekendmaking', gemaaktOp: '2027-02-22T10:00:00.000Z', stand: 'ingetrokken', retourcodes: [] },
+    ],
+  },
+  openDossier(),
 );
 
 /** De consulent koos bij het besluit voor geen bericht: de aanbieder hoort het van hem. */

@@ -1164,6 +1164,11 @@ export interface JeugdtaakafsluitingTabel {
   toewijzingstaak: string | null;
   /** Bij de taak `retourbericht na sluiten`: hoeveel antwoorden van de aanbieder er toen waren (migratie 0053). */
   retouren_gezien: ColumnType<number | null, number | null | undefined, never>;
+  /** Bij de taak `toewijzing`: hoe het met de hulp verder ging, met een toelichting (migratie 0071); null van vóór die migratie. */
+  uitkomst: ColumnType<string | null, string | null | undefined, never>;
+  toelichting: ColumnType<string | null, string | null | undefined, never>;
+  /** Het bericht dat de consulent hiermee introk (migratie 0071). */
+  ingetrokken_bericht: ColumnType<string | null, string | null | undefined, never>;
   tijdstip: ColumnType<Date, string, never>;
   actor: string;
 }

@@ -6,7 +6,7 @@ import { type Antwoord, ok, type Scherm } from '../scherm.ts';
 
 // Teams en medewerkers (R-023, ADR-0035; plan-beheer-teams-en-medewerkers.md, stap 5): alleen voor de beheerder. De
 // teams met hun leden, team aanmaken en hernoemen, een lid toevoegen of het lidmaatschap beëindigen, en de medewerkers
-// met het ID van hun account. Het scherm toetst niets zelf: de weigering van de API in woorden bovenaan. De voorbeelden
+// met het ID van hun account. Het scherm toetst niets zelf: de weigering van de API in woorden bij het formulier. De voorbeelden
 // zijn die van de componenttests (`apps/werkplek/src/BeheerScherm.test.tsx`).
 
 const TEAMS = 'GET /api/beheer/teams';
@@ -22,12 +22,17 @@ const ongeldig = (reden: string): Antwoord => ({
   lichaam: { message: `Ongeldige invoer: ${reden}`, error: 'Unprocessable Entity', statusCode: 422, reden },
 });
 
-const beeindigFatima = (pagina: Page) =>
+const vraagBeeindigen = (pagina: Page) =>
   pagina
     .getByRole('button', {
       name: `Lidmaatschap beëindigen van Fatima Synthetisch (${FATIMA}) als consulent in Team Noord`,
     })
     .click();
+
+async function beeindigFatima(pagina: Page) {
+  await vraagBeeindigen(pagina);
+  await pagina.getByRole('button', { name: 'Ja, beëindigen' }).click();
+}
 
 export const scherm: Scherm = {
   titel: 'Teams en medewerkers',
@@ -71,12 +76,20 @@ export const scherm: Scherm = {
     },
     {
       naam: 'naam-ongeldig',
-      beschrijving: 'Een team zonder naam: de API weigert (422), de reden in woorden bovenaan',
+      beschrijving: 'Een team zonder naam: de API weigert (422), de reden in woorden bij het veld',
       adres: ADRES,
       bff: { ...lijsten, 'POST /api/beheer/teams': ongeldig('naam ongeldig') },
       handeling: (pagina) =>
         pagina.getByRole('form', { name: 'Team aanmaken' }).getByRole('button', { name: 'Team aanmaken' }).click(),
       klaar: (pagina) => pagina.getByRole('alert').getByText(/Vul een naam in van 1 tot 200 tekens/),
+    },
+    {
+      naam: 'lid-beeindigen',
+      beschrijving: 'De vraag voor het beëindigen van een lidmaatschap',
+      adres: ADRES,
+      bff: lijsten,
+      handeling: vraagBeeindigen,
+      klaar: (pagina) => pagina.getByRole('button', { name: 'Ja, beëindigen' }),
     },
     {
       naam: 'nog-werk',

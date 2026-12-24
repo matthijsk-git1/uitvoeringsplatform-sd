@@ -42,7 +42,7 @@ async function beheerscherm(ingelogd: IngelogdePagina): Promise<Page> {
 const teamregio = (pagina: Page, team: string): Locator =>
   pagina.getByRole('region', { name: teamnaam(team), exact: true });
 
-/** Wacht op de bevestiging of op de fout op de vaste plek bovenaan, en zegt wat het was. */
+/** Wacht op de bevestiging bovenaan of op de fout bij het formulier, en zegt wat het was. */
 async function uitkomst(pagina: Page, bevestiging: string): Promise<UitkomstBeheer> {
   const gelukt = pagina.getByRole('status').getByText(bevestiging, { exact: true });
   const fout = pagina.getByRole('alert').first();
@@ -135,6 +135,7 @@ export const beeindigLidmaatschap: Handeling<'beeindigLidmaatschap'> = async (in
   });
   if ((await knop.count()) !== 1) throw new Error(`Het scherm biedt het lidmaatschap van ${medewerker} niet aan`);
   await knop.click();
+  await teamregio(pagina, team).getByRole('button', { name: 'Ja, beëindigen' }).click();
   return uitkomstMetEinde(pagina, ` is geen ${ROLWOORD[rol]} meer in ${teamnaam(team)}.`);
 };
 

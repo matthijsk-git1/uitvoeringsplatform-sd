@@ -9,7 +9,8 @@ import { beheerder, consulent, teamleider } from './voorbeelden/ik';
 
 // Teams en medewerkers op `/beheer` (R-023, ADR-0035; plan-beheer-teams-en-medewerkers.md, stap 5). Alleen voor de
 // rol beheerder, ook als startscherm. Het scherm toetst niets zelf: de API weigert met een vaste reden en het scherm
-// zegt dat in woorden op de vaste plek bovenaan. Na elke wijziging haalt het teams en medewerkers opnieuw op.
+// zegt dat in woorden bij het formulier waar het misging (AUD-075). Na elke wijziging haalt het teams en medewerkers
+// opnieuw op.
 
 const bff = gebruikNepBff();
 
@@ -29,6 +30,15 @@ const ongeldig =
 const formulier = (naam: string) => screen.findByRole('form', { name: naam });
 const kies = (veld: HTMLElement, waarde: string) => fireEvent.change(veld, { target: { value: waarde } });
 const typ = (veld: HTMLElement, waarde: string) => fireEvent.change(veld, { target: { value: waarde } });
+/** Klikt op beëindigen en bevestigt de vraag die dan komt (AUD-075). */
+const beeindig = async (wie: string, account: string) => {
+  fireEvent.click(
+    await screen.findByRole('button', {
+      name: `Lidmaatschap beëindigen van ${wie} (${account}) als consulent in Team Noord`,
+    }),
+  );
+  fireEvent.click(await screen.findByRole('button', { name: 'Ja, beëindigen' }));
+};
 const lichaamVan = (methode: string, pad: string) =>
   bff.verzoeken.find((v) => v.methode === methode && v.pad === pad)?.body;
 
@@ -47,6 +57,8 @@ describe('wie het ziet', () => {
     const link = screen.getByRole('link', { name: 'Teams en medewerkers' });
     expect(link.getAttribute('aria-current')).toBe('page');
     expect(screen.getByText('Doel: toegang inrichten.')).toBeTruthy();
+    // Beheer hoort bij geen domein (AUD-075).
+    expect(screen.getByText('Vlietdorp · Beheer')).toBeTruthy();
     // Geen links naar schermen van een consulent of teamleider.
     expect(screen.queryByRole('link', { name: 'Mijn werkvoorraad' })).toBeNull();
     expect(screen.queryByRole('link', { name: 'Teamwerkvoorraad' })).toBeNull();
@@ -169,6 +181,12 @@ describe('de teams', () => {
 
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toBe('Er is niets veranderd. Vul een naam in van 1 tot 200 tekens.');
+    // De fout staat bij het formulier en bij het veld, met de focus op het veld (AUD-075).
+    expect(f.contains(alert)).toBe(true);
+    const veld = within(f).getByRole('textbox', { name: 'Naam van het nieuwe team' });
+    expect(veld.getAttribute('aria-invalid')).toBe('true');
+    expect(veld.getAttribute('aria-describedby')).toBeTruthy();
+    await waitFor(() => expect(document.activeElement).toBe(veld));
     expect(lichaamVan('POST', '/api/beheer/teams')).toEqual({ naam: '', domein: 'wmo' });
   });
 
@@ -217,11 +235,7 @@ describe('de teams', () => {
     expect(within(leden).getByText(FATIMA)).toBeTruthy();
     expect(within(leden).getByText(tweede)).toBeTruthy();
 
-    fireEvent.click(
-      within(leden).getByRole('button', {
-        name: `Lidmaatschap beëindigen van Fatima Synthetisch (${tweede}) als consulent in Team Noord`,
-      }),
-    );
+    await beeindig('Fatima Synthetisch', tweede);
 
     await waitFor(() =>
       expect(lichaamVan('POST', '/api/beheer/teams/noord/leden/beeindigen')).toEqual({
@@ -234,11 +248,7 @@ describe('de teams', () => {
   it('een lidmaatschap beëindigen', async () => {
     bff.routes['POST /api/beheer/teams/noord/leden/beeindigen'] = ok(NOORD);
     render(<App />);
-    fireEvent.click(
-      await screen.findByRole('button', {
-        name: `Lidmaatschap beëindigen van Fatima Synthetisch (${FATIMA}) als consulent in Team Noord`,
-      }),
-    );
+    await beeindig('Fatima Synthetisch', FATIMA);
 
     expect(await screen.findByText('Fatima Synthetisch is geen consulent meer in Team Noord.')).toBeTruthy();
     expect(lichaamVan('POST', '/api/beheer/teams/noord/leden/beeindigen')).toEqual({
@@ -247,19 +257,64 @@ describe('de teams', () => {
     });
   });
 
+  it('beëindigen vraagt eerst of je het zeker weet; annuleren verandert niets (AUD-075)', async () => {
+    render(<App />);
+    const knop = await screen.findByRole('button', {
+      name: `Lidmaatschap beëindigen van Fatima Synthetisch (${FATIMA}) als consulent in Team Noord`,
+    });
+    fireEvent.click(knop);
+
+    const vraag = await screen.findByRole('region', { name: 'Lidmaatschap van Fatima Synthetisch beëindigen?' });
+    expect(vraag.textContent).toContain(`Fatima Synthetisch (${FATIMA}) is dan geen consulent meer in Team Noord`);
+    fireEvent.click(within(vraag).getByRole('button', { name: 'Annuleren' }));
+
+    expect(screen.queryByRole('region', { name: 'Lidmaatschap van Fatima Synthetisch beëindigen?' })).toBeNull();
+    expect(lichaamVan('POST', '/api/beheer/teams/noord/leden/beeindigen')).toBeUndefined();
+    await waitFor(() => expect(document.activeElement).toBe(knop));
+  });
+
+  it.each([
+    ['al lid', 'Rol in het team', 'Deze medewerker heeft die rol al in dit team.'],
+    ['rol past niet bij het team', 'Rol in het team', /hoort bij een ander domein/],
+  ])('een lid toevoegen geweigerd (%s): de fout bij het veld in dat team (AUD-075)', async (reden, veld, tekst) => {
+    bff.routes['POST /api/beheer/teams/noord/leden'] = ongeldig(reden);
+    render(<App />);
+    const f = await formulier('Lid toevoegen aan Team Noord');
+    fireEvent.click(within(f).getByRole('button', { name: 'Lid toevoegen' }));
+
+    expect((await within(f).findByRole('alert')).textContent).toMatch(tekst);
+    const element = within(f).getByRole('combobox', { name: veld });
+    await waitFor(() => expect(document.activeElement).toBe(element));
+    expect(element.getAttribute('aria-invalid')).toBe('true');
+  });
+
+  it('een lid toevoegen zonder keuze (400): de fout bij de keuze die ontbreekt (AUD-075)', async () => {
+    bff.routes['POST /api/beheer/teams/noord/leden'] = () => ({ status: 400, lichaam: { message: 'x' } });
+    render(<App />);
+    const f = await formulier('Lid toevoegen aan Team Noord');
+    const medewerker = within(f).getByRole('combobox', { name: 'Medewerker' });
+    fireEvent.click(within(f).getByRole('button', { name: 'Lid toevoegen' }));
+    await waitFor(() => expect(document.activeElement).toBe(medewerker));
+
+    kies(medewerker, DAAN);
+    fireEvent.click(within(f).getByRole('button', { name: 'Lid toevoegen' }));
+    await waitFor(() =>
+      expect(document.activeElement).toBe(within(f).getByRole('combobox', { name: 'Rol in het team' })),
+    );
+  });
+
   it.each([
     ['nog werk in dit team', /nog meldingen of aanvragen die niet zijn afgerond/],
     ['laatste teamleider', /laatste teamleider van het team/],
   ])('beëindigen geweigerd (%s): de reden in woorden', async (reden, tekst) => {
     bff.routes['POST /api/beheer/teams/noord/leden/beeindigen'] = ongeldig(reden);
     render(<App />);
-    fireEvent.click(
-      await screen.findByRole('button', {
-        name: `Lidmaatschap beëindigen van Fatima Synthetisch (${FATIMA}) als consulent in Team Noord`,
-      }),
-    );
+    await beeindig('Fatima Synthetisch', FATIMA);
 
-    expect((await screen.findByRole('alert')).textContent).toMatch(tekst);
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toMatch(tekst);
+    expect(screen.getByRole('region', { name: 'Team Noord' }).contains(alert)).toBe(true);
+    await waitFor(() => expect(document.activeElement?.contains(alert)).toBe(true));
   });
 
   it('even bezet (503): niets veranderd, met wanneer opnieuw', async () => {
@@ -269,7 +324,11 @@ describe('de teams', () => {
     typ(within(f).getByRole('textbox', { name: 'Nieuwe naam van het team' }), 'X');
     fireEvent.click(within(f).getByRole('button', { name: 'Naam wijzigen' }));
 
-    expect((await screen.findByRole('alert')).textContent).toMatch(/even bezet.*over 2 seconden opnieuw/);
+    const alert = await within(f).findByRole('alert');
+    expect(alert.textContent).toMatch(/even bezet.*over 2 seconden opnieuw/);
+    // Dit ligt niet aan een veld: de focus gaat naar de melding zelf.
+    await waitFor(() => expect(document.activeElement?.contains(alert)).toBe(true));
+    expect(within(f).getByRole('textbox').getAttribute('aria-invalid')).toBeNull();
   });
 });
 
@@ -304,7 +363,9 @@ describe('de medewerkers', () => {
     typ(within(f).getByRole('textbox', { name: 'ID van het account' }), 'fatima');
     fireEvent.click(within(f).getByRole('button', { name: 'Medewerker toevoegen' }));
 
-    expect((await screen.findByRole('alert')).textContent).toMatch(/niet de vorm van een account-ID/);
+    expect((await within(f).findByRole('alert')).textContent).toMatch(/niet de vorm van een account-ID/);
+    const veld = within(f).getByRole('textbox', { name: 'ID van het account' });
+    await waitFor(() => expect(document.activeElement).toBe(veld));
   });
 
   it('de naam van een medewerker wijzigen', async () => {

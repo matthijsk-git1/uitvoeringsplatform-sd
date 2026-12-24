@@ -1174,9 +1174,13 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Teams en medewerkers, Een team aangemaakt: de bevestiging bovenaan, de lijsten opnieuw opgehaald](werkplek/beheer--team-aangemaakt.png)
 
-#### Een team zonder naam: de API weigert (422), de reden in woorden bovenaan
+#### Een team zonder naam: de API weigert (422), de reden in woorden bij het veld
 
-![Teams en medewerkers, Een team zonder naam: de API weigert (422), de reden in woorden bovenaan](werkplek/beheer--naam-ongeldig.png)
+![Teams en medewerkers, Een team zonder naam: de API weigert (422), de reden in woorden bij het veld](werkplek/beheer--naam-ongeldig.png)
+
+#### De vraag voor het beëindigen van een lidmaatschap
+
+![Teams en medewerkers, De vraag voor het beëindigen van een lidmaatschap](werkplek/beheer--lid-beeindigen.png)
 
 #### Een consulent met open meldingen in het team: beëindigen geweigerd (422, BH8)
 

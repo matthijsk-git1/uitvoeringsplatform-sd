@@ -9,7 +9,14 @@ import { inwoner } from '../voorbeelden/ik';
 // de testset van RvIG, B-030), zonder BSN.
 
 /** Een antwoord, met zo nodig headers erbij (zoals `Retry-After` bij 503). */
-export type Route = (init?: RequestInit) => { status: number; lichaam?: unknown; headers?: Record<string, string> };
+export interface NepAntwoord {
+  status: number;
+  lichaam?: unknown;
+  headers?: Record<string, string>;
+}
+
+/** Een promise houdt het antwoord tegen, om te toetsen wat er tijdens het laden staat. */
+export type Route = (init?: RequestInit) => NepAntwoord | Promise<NepAntwoord>;
 
 export interface Verzoek {
   methode: string;
@@ -58,7 +65,7 @@ export function gebruikNepBff(): NepBff {
       });
       const route = bff.routes[`${methode} ${pad.split('?')[0]}`];
       if (!route) return new Response(null, { status: 404 });
-      const { status, lichaam, headers } = route(init);
+      const { status, lichaam, headers } = await route(init);
       return new Response(lichaam === undefined ? null : JSON.stringify(lichaam), {
         status,
         headers: { 'content-type': 'application/json', ...headers },

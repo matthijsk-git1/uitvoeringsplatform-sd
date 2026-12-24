@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { App } from './App';
-import { gebruikNepBff } from './test/nep-bff';
+import { gebruikNepBff, type NepAntwoord } from './test/nep-bff';
 import { aangevraagd } from './voorbeelden/aangevraagd';
 import {
   aanvraagGedaan,
@@ -248,5 +248,37 @@ describe('het blok Aanvraag bij "mijn zaak" (R-025, R-030)', () => {
 
     expect(await screen.findByText(/Of u al een aanvraag heeft gedaan, kon niet worden opgehaald/)).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Melding van 20 oktober 2026' })).toBeTruthy();
+    expect(screen.queryByText(/^U kunt (nu )?een aanvraag doen/)).toBeNull();
+  });
+
+  // LES-0030: "u kunt een aanvraag doen" staat er pas als vaststaat dat er geen aanvraag is.
+  it.each([
+    ['het onderzoek is klaar', zaak],
+    ['het onderzoek loopt nog', zaakZonderVerslag],
+  ])('zolang de aanvraag wordt opgehaald (%s): laden, en nog niets over aanvragen', async (_, eigenZaak) => {
+    let antwoord: (met: NepAntwoord) => void = () => undefined;
+    const aanvraag = new Promise<NepAntwoord>((klaar) => (antwoord = klaar));
+    window.history.replaceState({}, '', `/meldingen/${zaak.id}`);
+    bff.routes[`GET /api/portaal/meldingen/${zaak.id}`] = () => ({ status: 200, lichaam: eigenZaak });
+    bff.routes[`GET ${AANVRAAG}`] = () => aanvraag;
+    render(<App />);
+
+    const blok = within(await screen.findByRole('region', { name: 'Aanvraag' }));
+    expect(blok.getByText('Bezig met laden…')).toBeTruthy();
+    expect(blok.queryByText(/^U kunt (nu )?een aanvraag doen/)).toBeNull();
+
+    antwoord({ status: 200, lichaam: aanvraagGedaan });
+    expect(await blok.findByText('U heeft op 17 november 2026 hulp bij het huishouden aangevraagd.')).toBeTruthy();
+    expect(blok.queryByText('Bezig met laden…')).toBeNull();
+  });
+
+  it('de aanvraag is niet gevonden (404): een melding, en niet "u kunt een aanvraag doen"', async () => {
+    window.history.replaceState({}, '', `/meldingen/${zaak.id}`);
+    bff.routes[`GET /api/portaal/meldingen/${zaak.id}`] = () => ({ status: 200, lichaam: zaak });
+    bff.routes[`GET ${AANVRAAG}`] = () => ({ status: 404 });
+    render(<App />);
+
+    expect(await screen.findByText(/Of u al een aanvraag heeft gedaan, kon niet worden opgehaald/)).toBeTruthy();
+    expect(screen.queryByText(/^U kunt (nu )?een aanvraag doen/)).toBeNull();
   });
 });

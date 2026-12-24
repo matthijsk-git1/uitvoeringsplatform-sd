@@ -108,6 +108,8 @@ Twee vragen in J2: "wijst er bij jou nog iets naar deze persoon?" (voor het vern
 - `team.domein` in migratie 0044. [P] Een trigger weigert elke wijziging van het domein, voor elke rol. De geschiedenis van teams
   legt het domein daarom niet apart vast.
 - De grens tussen de domeinen: `apps/api/src/domeingrenzen.test.ts`, op imports en op namen van tabellen.
+  Sinds 2026-12-24 (AUD-052) moet elke map onder `src` en elke tabel zijn ingedeeld, telt elke tabelnaam in een `sql`-template,
+  en gelden de lagen voor elke module. Een nieuw domein dat niet is ingedeeld, laat de test falen.
 - [P] De kalender, de feestdagen en het wachten op een lock verhuizen pas in J3, als Jeugd ze gebruikt.
 - [P] Dat een lid van een Jeugdteam alleen een Jeugdrol heeft, komt in J4 met de rollen zelf. Tot dan kan alleen de beheerrol
   een Jeugdteam maken.

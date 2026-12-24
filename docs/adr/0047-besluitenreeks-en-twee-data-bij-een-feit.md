@@ -1,9 +1,9 @@
 # ADR-0047: Inkomen: besluiten in een reeks, en twee data bij een feit
 
-- Status: voorgesteld
+- Status: besloten
 - Datum: 2026-12-24
-- Beslisser: Matthijs. De richting is akkoord (IB5 in `docs/ontwerp/plan-bijzondere-bijstand.md`, 2026-12-24); dit ADR werkt haar uit en
-  vraagt een eigen akkoord. Een akkoord is geen besluit om te bouwen.
+- Beslisser: Matthijs (akkoord op 2026-12-24). Dit ADR werkt IB5 uit `docs/ontwerp/plan-bijzondere-bijstand.md` uit. Het is geen besluit
+  om te bouwen.
 
 ## Context
 
@@ -73,9 +73,9 @@ Een terugvordering komt **naast** de toekenning. Wat per saldo geldt, is de toek
 - Voor: licht. [P]
 - Tegen: één persoon laat dan geld lopen, en de inwoner hoort niets. [P]
 
-## Voorstel
+## Besluit
 
-**1A, 2A, 3A en 4A.**
+**1A, 2A, 3A en 4A.** Akkoord van Matthijs op 2026-12-24.
 
 ### De reeks
 

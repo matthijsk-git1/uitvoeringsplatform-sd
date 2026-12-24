@@ -1,0 +1,28 @@
+# Concept-cases: inkomen
+
+Voorstellen van Claude Code (2026-12-24) bij de regels R-060 tot en met R-072. Dit zijn geen golden cases: de regels zijn niet nagelezen door
+een jurist of uitkeringsadministrateur, en er is niets gebouwd.
+
+De landelijke bedragen komen uit B-076 en B-079. Het beleid van Vlietdorp en Heuvelstad is verzonnen; het staat in de tabel bij R-065. De
+personen zijn verzonnen: Nora (inwoner), Ivo (inkomensconsulent), Ines (inkomensbesluitvormer), Udo (uitkeringsadministrateur), Iris
+(inkomensconsulent in Heuvelstad) en Wim (Wmo-consulent).
+
+| Case | Wat ze toont | Regels |
+| --- | --- | --- |
+| V-I1 | Een alleenstaande op bijstandsniveau krijgt de hele eigen bijdrage | R-060, R-061, R-063 tot en met R-069 |
+| V-I2 | De verlaging was mogelijk maar is niet gebruikt | R-064 |
+| V-I3 | Een deel uit eigen draagkracht | R-065, R-067 |
+| V-I4 | De draagkracht is hoger dan de kosten | R-063, R-065, R-068 |
+| V-I5 | Kosten onder het drempelbedrag, in twee gemeenten | R-066 |
+| V-I6 | Afronden op één plek | R-067 |
+| V-I7 | De norm verandert, en een oude berekening blijft gelijk | R-065, R-067 |
+| V-I8 | De Raad verlaagt de eigen bijdrage nadat de gemeente betaalde | R-068, R-070 |
+| V-I9 | Het financiële systeem antwoordt niet | R-069 |
+| V-I10 | Een herstel uit een back-up betaalt niet opnieuw | R-069 |
+| V-I11 | Voorbereiden, vaststellen en vrijgeven door drie mensen | R-068, R-069 |
+| V-I12 | Een advocaat vraagt aan en wil zelf betaald worden | R-060, R-069 |
+| V-I13 | Aanvragen nadat de toevoeging er al was | R-064 |
+| V-I14 | Wmo en Jeugd zien niets van een inkomenszaak | R-072 |
+| V-I15 | Sluiten, bewaren en een openstaande vordering | R-071 |
+| V-I16 | Een aanvrager met een partner past niet in de route | R-062 |
+| V-I17 | Vermogen boven de grens, inkomen eronder | R-065, R-067 |

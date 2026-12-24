@@ -11,6 +11,7 @@ import { Veld } from '@uitvoeringsplatform/design-system/veld';
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from 'react';
 import { metPeildatum } from './adres';
 import { correctieverzoekAnker, taakAnker } from './anker';
+import { toegangVerloren } from './ConceptVergelijken';
 import {
   haalTaken,
   handelAfZonderVersturen,
@@ -21,6 +22,7 @@ import {
   verstuurOpnieuw,
 } from './bff/taken';
 import { aanleiding, aanleidingRetourtaak, taaksoort, tijdstip } from './opmaak';
+import { useWaarschuwBijVertrek } from './useWaarschuwBijVertrek';
 import './overzicht.css';
 import './taken.css';
 
@@ -57,6 +59,7 @@ export function TakenScherm({ peildatum }: { peildatum: string | undefined }) {
   const focusVoorVernieuwen = useRef<Element | null>(null);
   const naarTaak = useRef<string>(undefined);
   const geblokkeerd = bezig || formulier !== undefined;
+  useWaarschuwBijVertrek(reden !== '');
 
   useEffect(() => {
     let actief = true;
@@ -100,9 +103,17 @@ export function TakenScherm({ peildatum }: { peildatum: string | undefined }) {
   }
 
   async function vernieuw(zin: string, behoudReden = false) {
-    const lijst = await laad();
+    const lijst = await haalTaken().catch((fout: unknown) =>
+      behoudReden && !toegangVerloren(fout) ? undefined : ('fout' as const),
+    );
+    if (lijst === undefined) {
+      // Een storing zegt niets over de taak of de toegang: de lijst en de getypte reden blijven staan (AUD-021).
+      zetBericht(`${zin} De lijst kon ook niet worden vernieuwd.`);
+      zetBezig(false);
+      return;
+    }
     focusVoorVernieuwen.current = document.activeElement;
-    // Ook na een 503 mag de reden alleen bij dezelfde, nog toegewezen taak blijven staan.
+    // De reden mag alleen bij dezelfde, nog toegewezen taak blijven staan.
     if (!behoudReden || lijst === 'fout' || !lijst.taken.some((t) => t.id === formulier)) sluitFormulier();
     zetStand(lijst);
     zetBericht(zin);
@@ -139,7 +150,7 @@ export function TakenScherm({ peildatum }: { peildatum: string | undefined }) {
       zetBezig(false);
       return;
     }
-    await vernieuw(berichtNaNietVersturen(taak.melding, uitkomst), uitkomst.status === 503);
+    await vernieuw(berichtNaNietVersturen(taak.melding, uitkomst), ![200, 404, 409].includes(uitkomst.status));
   }
 
   async function afhandelen(taak: MijnTaak) {

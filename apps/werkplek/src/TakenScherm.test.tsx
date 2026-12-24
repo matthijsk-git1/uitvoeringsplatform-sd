@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { App } from './App';
-import { gebruikNepBff, ok } from './test/nep-bff';
+import { gebruikNepBff, ok, type Route } from './test/nep-bff';
 import { teamleider } from './voorbeelden/ik';
 import { geenTaken, takenMetRetourbericht, takenNietVerzonden, takenVanElkeSoort } from './voorbeelden/taken';
 
@@ -411,7 +411,6 @@ describe('mijn taken: een taak retourbericht afhandelen zonder opnieuw te verstu
   it.each([
     [409, { reden: 'taak al afgehandeld' }, 'De taak bij melding M-1 was al afgehandeld.'],
     [404, {}, 'Melding M-1 is niet (meer) aan jou toegewezen. De taak is niet afgehandeld.'],
-    [500, {}, 'Afhandelen van de taak bij melding M-1 is niet gelukt. Probeer het opnieuw.'],
   ])(
     'de API antwoordt %i %j: een zin in de statusregio, het formulier dicht, de lijst opnieuw',
     async (status, lichaam, zin) => {
@@ -426,6 +425,69 @@ describe('mijn taken: een taak retourbericht afhandelen zonder opnieuw te verstu
       expect(screen.queryByRole('textbox', { name: 'Reden' })).toBeNull();
     },
   );
+
+  it('een fout (500): opnieuw proberen, met de reden nog in het formulier (AUD-021)', async () => {
+    bff.routes[ROUTE] = () => ({ status: 500 });
+    const veld = await openFormulier();
+
+    fireEvent.change(veld, { target: { value: REDEN } });
+    fireEvent.click(screen.getByRole('button', { name: 'Taak afhandelen' }));
+
+    expect(
+      await screen.findByText('Afhandelen van de taak bij melding M-1 is niet gelukt. Probeer het opnieuw.'),
+    ).toBeDefined();
+    await waitFor(() => expect(bff.verzoeken.filter((v) => v.pad === '/api/taken')).toHaveLength(2));
+    expect((screen.getByRole('textbox', { name: 'Reden' }) as HTMLTextAreaElement).value).toBe(REDEN);
+  });
+
+  it('een storing, ook bij het ophalen van de lijst: de reden en de lijst blijven staan (AUD-021)', async () => {
+    const weg: Route = () => {
+      throw new TypeError('Failed to fetch');
+    };
+    bff.routes[ROUTE] = weg;
+    const veld = await openFormulier();
+    bff.routes['GET /api/taken'] = weg;
+
+    fireEvent.change(veld, { target: { value: REDEN } });
+    fireEvent.click(screen.getByRole('button', { name: 'Taak afhandelen' }));
+
+    expect(
+      await screen.findByText(
+        'Afhandelen van de taak bij melding M-1 is niet gelukt. Probeer het opnieuw. De lijst kon ook niet worden vernieuwd.',
+      ),
+    ).toBeDefined();
+    expect((screen.getByRole('textbox', { name: 'Reden' }) as HTMLTextAreaElement).value).toBe(REDEN);
+    expect(screen.getByRole('button', { name: 'Taak afhandelen' }).getAttribute('aria-disabled')).not.toBe('true');
+  });
+
+  it('de sessie is verlopen (401): geen taken en geen reden meer in beeld', async () => {
+    bff.routes[ROUTE] = () => ({ status: 401 });
+    const veld = await openFormulier();
+    bff.routes['GET /api/taken'] = () => ({ status: 401 });
+
+    fireEvent.change(veld, { target: { value: REDEN } });
+    fireEvent.click(screen.getByRole('button', { name: 'Taak afhandelen' }));
+
+    await waitFor(() => expect(screen.queryByRole('textbox', { name: 'Reden' })).toBeNull());
+    expect(screen.queryByRole('table')).toBeNull();
+  });
+
+  it('waarschuwt bij vertrek zolang er een reden staat, tot annuleren of afhandelen (AUD-021)', async () => {
+    const vraagt = () => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
+    const veld = await openFormulier();
+    expect(vraagt()).toBe(false);
+    fireEvent.change(veld, { target: { value: REDEN } });
+    expect(vraagt()).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Annuleren' }));
+    expect(vraagt()).toBe(false);
+
+    fireEvent.click(screen.getByRole('button', { name: NIET }));
+    fireEvent.change(await screen.findByRole('textbox', { name: 'Reden' }), { target: { value: REDEN } });
+    bff.routes[ROUTE] = ok({ taak: 'T-4', status: 'afgehandeld', opnieuwVerstuurd: false });
+    fireEvent.click(screen.getByRole('button', { name: 'Taak afhandelen' }));
+    await screen.findByText('De taak bij melding M-1 is afgehandeld. Er is niets opnieuw verstuurd.');
+    expect(vraagt()).toBe(false);
+  });
 
   it('even bezet (503): na hoeveel seconden het opnieuw kan; het formulier blijft open met de reden', async () => {
     bff.routes[ROUTE] = () => ({ status: 503, headers: { 'retry-after': '2' } });

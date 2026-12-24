@@ -27,6 +27,7 @@ import { eisBijReden, type Fouten, type Veldnaam } from './documenteisen';
 import { bestandInWoorden, bezet, dagVan, foutInBestand, onzeker } from './documentweergave';
 import { useFocusNa } from './focus-na';
 import { documentlinkId, type Vrijgeefafloop, Vrijgeeflijst } from './Vrijgeeflijst';
+import { useWaarschuwBijVertrek } from './useWaarschuwBijVertrek';
 import './documenten.css';
 
 // De documenten bij een melding (W5; R-018, R-020; plan-werkplek-documenten.md): de lijst, ophalen, toevoegen en
@@ -277,6 +278,8 @@ function Toevoegen({ id, onToegevoegd, onOnzeker, onNietGevonden, onFout }: Toev
   const [soort, zetSoort] = useState('');
   const [herkomst, zetHerkomst] = useState('');
   const [omschrijving, zetOmschrijving] = useState('');
+  const [metBestand, zetMetBestand] = useState(false);
+  useWaarschuwBijVertrek(metBestand || omschrijving !== '');
   const [fouten, zetFouten] = useState<Fouten>({});
   const [bezig, zetBezig] = useState(false);
   const bestandsveld = useRef<HTMLInputElement>(null);
@@ -315,6 +318,7 @@ function Toevoegen({ id, onToegevoegd, onOnzeker, onNietGevonden, onFout }: Toev
         zetHerkomst('');
         zetOmschrijving('');
         if (bestandsveld.current) bestandsveld.current.value = '';
+        zetMetBestand(false);
         focusNa(documentlinkId(uitkomst.document));
         onToegevoegd(uitkomst.document);
       } else if (uitkomst.soort === 'niet gevonden') onNietGevonden();
@@ -352,7 +356,13 @@ function Toevoegen({ id, onToegevoegd, onOnzeker, onNietGevonden, onFout }: Toev
             fout={fouten.bestand}
           >
             {(koppeling) => (
-              <input ref={bestandsveld} type="file" accept="application/pdf,image/jpeg,image/png" {...koppeling} />
+              <input
+                ref={bestandsveld}
+                type="file"
+                accept="application/pdf,image/jpeg,image/png"
+                onChange={(e) => zetMetBestand((e.target.files?.length ?? 0) > 0)}
+                {...koppeling}
+              />
             )}
           </Veld>
         </div>

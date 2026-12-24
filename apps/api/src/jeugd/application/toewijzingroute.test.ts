@@ -303,28 +303,27 @@ describe('verzenden (V-J17)', () => {
   // ADR-0043: elke bevraging van de gezagsbron is een verwerking, met een auditregel. Dat geldt in elk geval hieronder (LES-0024).
   afterEach(() => {
     expect(bevragingen).toBeGreaterThan(0);
-    expect(handelingen().filter((h) => h.startsWith('ketenverzender: verstrekken aan aanbieder'))).toHaveLength(
-      bevragingen,
-    );
+    const toetsen = handelingen().filter((h) => h.startsWith('ketenverzender: verstrekken aan aanbieder'));
+    expect(toetsen.filter((h) => !h.includes(' begonnen'))).toHaveLength(bevragingen);
   });
 
   it('toetst eerst het gezag en legt dat vast, en verstuurt dan', async () => {
     await bekend();
     expect(await ronde('2027-03-15T10:01:00.000Z')).toMatchObject({ aangenomen: 1, tegengehouden: 0 });
     expect(opslag.vaststellingen).toMatchObject([{ aanvraag: 'JA-1', handeling: 'verzenden', uitkomst: 'bevoegd' }]);
-    expect(opslag.audit).toEqual([
-      {
+    expect(opslag.audit).toEqual(
+      ['verstrekken aan aanbieder begonnen', 'verstrekken aan aanbieder'].map((handeling) => ({
         gemeente: VLIETDORP,
         regel: {
           actor: 'ketenverzender',
           actortype: 'systeem',
-          handeling: 'verstrekken aan aanbieder',
+          handeling,
           objecttype: 'jeugduitgaandbericht',
           objectId: opslag.aanbieder.berichten[0]?.id,
           doel: 'jeugdhulp laten leveren',
         },
-      },
-    ]);
+      })),
+    );
     expect(await zaak()).toEqual({ stand: 'verzonden', mag: false, taken: [] });
   });
 
@@ -547,7 +546,13 @@ describe('het antwoord en opnieuw versturen (V-J18, V-J19)', () => {
     await ronde('2027-03-17T10:00:00.000Z');
     expect(await zaak()).toEqual({ stand: 'afgekeurd', mag: true, taken: ['toewijzing: afgekeurd'] });
     expect((await zaken.inzien(JASMIJN, 'JA-1')).toewijzing?.berichten).toEqual([
-      { aanleiding: 'bekendmaking', gemaaktOp: '2027-03-15T10:00:00.000Z', stand: 'afgekeurd', retourcodes: ['0001'] },
+      {
+        aanleiding: 'bekendmaking',
+        gemaaktOp: '2027-03-15T10:00:00.000Z',
+        stand: 'afgekeurd',
+        retourcodes: ['0001'],
+        uitkomstOnbekendOp: null,
+      },
     ]);
     opslag.audit = [];
 

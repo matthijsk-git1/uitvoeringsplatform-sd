@@ -350,11 +350,12 @@ export class BeschikkingVoorbereiden {
       toewijzingsnummer: toewijzing.toewijzingsnummer,
       aanbieder: (await opslag.naamVanAanbieder(toewijzing.aanbieder)) ?? '',
       redenNietViaBerichtenverkeer: toewijzing.redenNietViaBerichtenverkeer,
-      berichten: berichten.map(({ aanleiding, gemaaktOp, stand, retourcodes }) => ({
+      berichten: berichten.map(({ aanleiding, gemaaktOp, stand, retourcodes, uitkomstOnbekendOp }) => ({
         aanleiding,
         gemaaktOp,
         stand,
         retourcodes: [...retourcodes],
+        uitkomstOnbekendOp,
       })),
     };
   }

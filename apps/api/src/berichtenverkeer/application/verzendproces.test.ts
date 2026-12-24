@@ -43,6 +43,14 @@ class Proefdomein implements Verzenddomein<Proefopslag>, Verzendtransacties<Proe
   antwoord: 'aangenomen' | 'transportfout' = 'aangenomen';
   retour: string | undefined;
   wachtrijStuk = false;
+  /** Bij deze auditregel valt de opslag één keer uit: wat er in die transactie gebeurde, is dan weg. */
+  uitvalBij: string | undefined;
+  /** Wat er tussen twee transacties met het bericht gebeurt, bijvoorbeeld door de consulent. */
+  ertussen: (() => void) | undefined;
+  ingetrokken = false;
+  /** Wat er vaststond op het moment van aanbieden, dus ook als de lopende transactie daarna mislukt. */
+  bevestigd: { pogingen: Verzendpoging[]; audit: string[] } = { pogingen: [], audit: [] };
+  bijAanbieden: { pogingen: Verzendpoging[]; audit: string[] } | undefined;
 
   constructor(readonly objecttype: string) {
     this.bericht = { id: `${objecttype}-1`, identificatie: '41', dagtekening: '2027-02-15' };
@@ -51,6 +59,7 @@ class Proefdomein implements Verzenddomein<Proefopslag>, Verzendtransacties<Proe
   readonly keten: Keten = {
     biedAan: async (_, bericht) => {
       this.aangeboden.push(bericht.id);
+      this.bijAanbieden = this.bevestigd;
       return this.antwoord;
     },
     haalRetourOp: async () => this.retour,
@@ -69,10 +78,25 @@ class Proefdomein implements Verzenddomein<Proefopslag>, Verzendtransacties<Proe
       : [];
   }
 
+  /** Een transactie: lukt het werk niet, dan is er niets gebeurd. */
   async metSlot<T>(_: GemeenteId, __: string, werk: (opslag: Proefopslag) => Promise<T>): Promise<T | undefined> {
-    return werk({
+    const lijsten: unknown[][] = [this.pogingen, this.retouren, this.taken, this.audit];
+    const vooraf = lijsten.map((lijst) => [...lijst]);
+    try {
+      const uitkomst = await werk(this.opslag());
+      this.bevestigd = { pogingen: [...this.pogingen], audit: this.audit.map((r) => r.handeling) };
+      this.ertussen?.();
+      return uitkomst;
+    } catch (fout) {
+      lijsten.forEach((lijst, i) => lijst.splice(0, lijst.length, ...(vooraf[i] ?? [])));
+      throw fout;
+    }
+  }
+
+  private opslag(): Proefopslag {
+    return {
       taken: this.taken,
-      bericht: async () => this.bericht,
+      bericht: async () => (this.ingetrokken ? undefined : this.bericht),
       inhoud: async () => {
         this.inhoudGelezen += 1;
         return this.inhoud;
@@ -82,13 +106,22 @@ class Proefdomein implements Verzenddomein<Proefopslag>, Verzendtransacties<Proe
       voegPogingToe: async ({ uitkomst, tijdstip }) => {
         this.pogingen.push({ uitkomst, tijdstip });
       },
+      legUitkomstVast: async (_, volgnummer, uitkomst) => {
+        const poging = this.pogingen[volgnummer - 1];
+        if (poging?.uitkomst !== 'onbekend') throw new Error('geen poging zonder uitkomst');
+        this.pogingen[volgnummer - 1] = { ...poging, uitkomst };
+      },
       voegRetourberichtToe: async (retour) => {
         this.retouren.push(retour);
       },
       schrijfAudit: async (regel) => {
+        if (regel.handeling === this.uitvalBij) {
+          this.uitvalBij = undefined;
+          throw new Error('de database valt weg');
+        }
         this.audit.push(regel);
       },
-    });
+    };
   }
 
   async maakTaak(bericht: string, aanleiding: Aanleiding, opslag: Proefopslag): Promise<boolean> {
@@ -134,6 +167,7 @@ describe('het verzendproces met wat een domein levert (ADR-0044, optie 1A)', () 
       doel: 'levering door aanbieder',
     };
     expect(domein.audit).toEqual([
+      { ...vast, handeling: 'verstrekken aan aanbieder begonnen' },
       { ...vast, handeling: 'verstrekken aan aanbieder' },
       { ...vast, handeling: 'retourbericht verwerken' },
     ]);
@@ -218,6 +252,77 @@ describe('het verzendproces met wat een domein levert (ADR-0044, optie 1A)', () 
       'vlietdorp proefbericht-1 2027-02-15T10:00:00.000Z',
       'vlietdorp proefbericht-1 2027-02-15T10:05:00.000Z',
     ]);
+  });
+});
+
+describe('een poging staat vast voordat het bericht weggaat (AUD-044)', () => {
+  const VIJF_MINUTEN_LATER = '2027-02-15T10:05:00.000Z';
+
+  it('legt eerst vast dat de poging begint, biedt dan pas aan, en legt daarna de uitkomst vast', async () => {
+    const domein = new Proefdomein('proefbericht');
+
+    await new Verzendproces(domein).ronde(vlietdorp, MAANDAG);
+
+    expect(domein.bijAanbieden).toEqual({
+      pogingen: [{ uitkomst: 'onbekend', tijdstip: MAANDAG }],
+      audit: ['verstrekken aan aanbieder begonnen'],
+    });
+    expect(domein.pogingen).toEqual([{ uitkomst: 'aangenomen', tijdstip: MAANDAG }]);
+  });
+
+  it('valt het opslaan na het aanbieden uit, dan blijft er een poging met een onbekende uitkomst; daarna hetzelfde bericht', async () => {
+    const domein = new Proefdomein('proefbericht');
+    domein.uitvalBij = 'verstrekken aan aanbieder';
+    const proces = new Verzendproces(domein);
+
+    const { aangenomen, onverwacht } = await proces.ronde(vlietdorp, MAANDAG);
+
+    expect({ aangenomen, onverwacht: onverwacht.map((m) => m.bericht) }).toEqual({
+      aangenomen: 0,
+      onverwacht: ['proefbericht-1'],
+    });
+    expect(domein.pogingen).toEqual([{ uitkomst: 'onbekend', tijdstip: MAANDAG }]);
+    expect(domein.audit.map((r) => r.handeling)).toEqual(['verstrekken aan aanbieder begonnen']);
+
+    await proces.ronde(vlietdorp, '2027-02-15T10:04:00.000Z');
+    expect(domein.aangeboden).toHaveLength(1);
+
+    await proces.ronde(vlietdorp, VIJF_MINUTEN_LATER);
+    expect(domein.aangeboden).toEqual(['proefbericht-1', 'proefbericht-1']);
+    expect(domein.pogingen).toEqual([
+      { uitkomst: 'onbekend', tijdstip: MAANDAG },
+      { uitkomst: 'aangenomen', tijdstip: VIJF_MINUTEN_LATER },
+    ]);
+  });
+
+  it('is het bericht ingetrokken nadat de poging begon, dan gaat het niet weg en is de poging mislukt', async () => {
+    const domein = new Proefdomein('proefbericht');
+    domein.ertussen = () => {
+      domein.ingetrokken = true;
+    };
+
+    const verslag = await new Verzendproces(domein).ronde(vlietdorp, MAANDAG);
+
+    expect(domein.aangeboden).toEqual([]);
+    expect(domein.pogingen).toEqual([{ uitkomst: 'transportfout', tijdstip: MAANDAG }]);
+    expect(domein.audit.map((r) => r.handeling)).toEqual([
+      'verstrekken aan aanbieder begonnen',
+      'verstrekken aan aanbieder mislukt',
+    ]);
+    expect(verslag).toMatchObject({ aangenomen: 0, transportfouten: 1, nietVerzonden: 0, onverwacht: [] });
+  });
+
+  it('nam een andere verzender het bericht intussen over, dan biedt deze het niet ook aan', async () => {
+    const domein = new Proefdomein('proefbericht');
+    domein.ertussen = () => {
+      domein.ertussen = undefined;
+      domein.pogingen.push({ uitkomst: 'aangenomen', tijdstip: VIJF_MINUTEN_LATER });
+    };
+
+    await new Verzendproces(domein).ronde(vlietdorp, MAANDAG);
+
+    expect(domein.aangeboden).toEqual([]);
+    expect(domein.pogingen.map((p) => p.uitkomst)).toEqual(['onbekend', 'aangenomen']);
   });
 });
 

@@ -35,6 +35,8 @@ class Wachtrij implements Verzendtransacties {
   readonly audit: AuditRegel[] = [];
   /** Berichten waarvan een andere verzender het slot heeft. */
   readonly bezet = new Set<string>();
+  /** Valt de database één keer weg bij het vastleggen van de uitkomst? */
+  opslagValtUit = false;
 
   async teVersturen(): Promise<string[]> {
     return [...this.berichten.keys()].filter(
@@ -76,6 +78,18 @@ class Wachtrij implements Verzendtransacties {
         const lijst = this.pogingen.get(p.bericht) ?? [];
         if (lijst.length + 1 !== p.volgnummer) throw new Error('volgnummer sluit niet aan');
         this.pogingen.set(p.bericht, [...lijst, { uitkomst: p.uitkomst, tijdstip: p.tijdstip }]);
+      },
+      legUitkomstVast: async (id, volgnummer, uitkomst) => {
+        if (this.opslagValtUit) {
+          this.opslagValtUit = false;
+          throw new Error('de database valt weg');
+        }
+        const lijst = this.pogingen.get(id) ?? [];
+        if (lijst[volgnummer - 1]?.uitkomst !== 'onbekend') throw new Error('geen poging zonder uitkomst');
+        this.pogingen.set(
+          id,
+          lijst.map((p, i) => (i === volgnummer - 1 ? { ...p, uitkomst } : p)),
+        );
       },
       voegRetourberichtToe: async (r) => {
         if (this.retouren.some((x) => x.bericht === r.bericht)) throw new Error('tweede retourbericht');
@@ -142,6 +156,8 @@ const VERSTREKT: AuditRegel = {
   objectId: 'UB-1',
   doel: 'levering door aanbieder',
 };
+/** Vastgelegd voordat het bericht de keten in gaat (AUD-044). */
+const BEGONNEN: AuditRegel = { ...VERSTREKT, handeling: 'verstrekken aan aanbieder begonnen' };
 
 describe('R-033 de verzender biedt een bericht uit de wachtrij aan', () => {
   it('een aangenomen bericht: één poging en één auditregel voor de verstrekking (K6)', async () => {
@@ -152,7 +168,7 @@ describe('R-033 de verzender biedt een bericht uit de wachtrij aan', () => {
     expect(verslag).toMatchObject({ aangenomen: 1, transportfouten: 0 });
     expect(keten.aangeboden).toEqual([{ id: 'UB-1', identificatie: '41', inhoud: '<Bericht/>' }]);
     expect(wachtrij.pogingen.get('UB-1')).toEqual([{ uitkomst: 'aangenomen', tijdstip: NU }]);
-    expect(wachtrij.audit).toEqual([VERSTREKT]);
+    expect(wachtrij.audit).toEqual([BEGONNEN, VERSTREKT]);
   });
 
   it('een aangenomen bericht gaat in een volgende ronde niet nog eens', async () => {
@@ -184,7 +200,9 @@ describe('R-033 de verzender biedt een bericht uit de wachtrij aan', () => {
     ]);
     expect(wachtrij.audit.filter((r) => r.handeling === 'verstrekken aan aanbieder')).toHaveLength(1);
     expect(wachtrij.audit.map((r) => r.handeling)).toEqual([
+      'verstrekken aan aanbieder begonnen',
       'verstrekken aan aanbieder mislukt',
+      'verstrekken aan aanbieder begonnen',
       'verstrekken aan aanbieder',
     ]);
     // 1 en 2. Hetzelfde bericht, twee keer aangeboden; er is nog steeds één bericht in de wachtrij.
@@ -192,6 +210,29 @@ describe('R-033 de verzender biedt een bericht uit de wachtrij aan', () => {
     expect([...wachtrij.berichten.keys()]).toEqual(['UB-1']);
     // 3. De transportfout zelf geeft geen taak.
     expect(wachtrij.taken).toEqual([]);
+  });
+
+  it('GC-231: valt de database weg na het aannemen, dan staat er een poging zonder uitkomst; daarna hetzelfde bericht opnieuw', async () => {
+    const { wachtrij, keten, verzender } = opstelling();
+    wachtrij.opslagValtUit = true;
+
+    const eerste = await verzender.ronde(vlietdorp, NU);
+
+    // 1. Eén poging zonder uitkomst en één auditregel; de ronde meldt het bericht als mislukt.
+    expect(eerste).toMatchObject({ aangenomen: 0, transportfouten: 0, onverwacht: [{ bericht: 'UB-1' }] });
+    expect(wachtrij.pogingen.get('UB-1')).toEqual([{ uitkomst: 'onbekend', tijdstip: NU }]);
+    expect(wachtrij.audit.map((r) => r.handeling)).toEqual(['verstrekken aan aanbieder begonnen']);
+
+    // 2 en 3. Na vijf minuten hetzelfde bericht, met dezelfde identificatie. De eerste poging blijft staan zoals ze was.
+    await verzender.ronde(vlietdorp, '2027-02-15T10:04:00.000Z');
+    expect(keten.aangeboden).toHaveLength(1);
+    await verzender.ronde(vlietdorp, '2027-02-15T10:05:00.000Z');
+    expect(keten.aangeboden.map((b) => b.identificatie)).toEqual(['41', '41']);
+    expect(wachtrij.pogingen.get('UB-1')).toEqual([
+      { uitkomst: 'onbekend', tijdstip: NU },
+      { uitkomst: 'aangenomen', tijdstip: '2027-02-15T10:05:00.000Z' },
+    ]);
+    expect(wachtrij.audit.filter((r) => r.handeling === 'verstrekken aan aanbieder')).toHaveLength(1);
   });
 
   it('alleen transportfouten: geen taak tot en met de laatste dag van de retourtermijn, één taak niet verzonden op de werkdag erna', async () => {
@@ -210,8 +251,11 @@ describe('R-033 de verzender biedt een bericht uit de wachtrij aan', () => {
     expect(deDagErna).toMatchObject({ transportfouten: 1, nietVerzonden: 1, uitgebleven: 0 });
     expect(wachtrij.taken).toEqual([{ melding: 'M-1', bericht: 'UB-1', aanleiding: 'niet verzonden' }]);
     expect(wachtrij.audit.map((r) => r.handeling)).toEqual([
+      'verstrekken aan aanbieder begonnen',
       'verstrekken aan aanbieder mislukt',
+      'verstrekken aan aanbieder begonnen',
       'verstrekken aan aanbieder mislukt',
+      'verstrekken aan aanbieder begonnen',
       'verstrekken aan aanbieder mislukt',
       'bericht niet verzonden',
     ]);
@@ -375,7 +419,7 @@ describe('R-032 de verzender verwerkt het retourbericht', () => {
         ontvangenOp: NU,
       },
     ]);
-    expect(wachtrij.audit).toEqual([VERSTREKT, { ...VERSTREKT, handeling: 'retourbericht verwerken' }]);
+    expect(wachtrij.audit).toEqual([BEGONNEN, VERSTREKT, { ...VERSTREKT, handeling: 'retourbericht verwerken' }]);
   });
 
   it('een afkeurend retourbericht: bewaard met de retourcodes (GC-164)', async () => {
@@ -398,7 +442,7 @@ describe('R-032 de verzender verwerkt het retourbericht', () => {
     expect(verslag).toMatchObject({ goedgekeurd: 0, afgekeurd: 0 });
     expect(later).toMatchObject({ aangenomen: 0, goedgekeurd: 0, afgekeurd: 0 });
     expect(wachtrij.retouren).toEqual([]);
-    expect(wachtrij.audit).toEqual([VERSTREKT]);
+    expect(wachtrij.audit).toEqual([BEGONNEN, VERSTREKT]);
   });
 
   it('een retourbericht komt hoogstens één keer (IV028)', async () => {
@@ -434,7 +478,7 @@ describe('R-032 de verzender verwerkt het retourbericht', () => {
 
     expect(verslag.geweigerdeRetourberichten).toEqual(['UB-1']);
     expect(wachtrij.retouren).toEqual([]);
-    expect(wachtrij.audit).toEqual([VERSTREKT]);
+    expect(wachtrij.audit).toEqual([BEGONNEN, VERSTREKT]);
   });
 
   it.each([
@@ -551,7 +595,7 @@ describe('R-032 de taak retourbericht', () => {
 
     expect(deDagErna.uitgebleven).toBe(1);
     expect(wachtrij.taken).toEqual([{ melding: 'M-1', bericht: 'UB-1', aanleiding: 'uitgebleven' }]);
-    expect(wachtrij.audit.map((r) => r.handeling)).toEqual(['verstrekken aan aanbieder', 'retourbericht uitgebleven']);
+    expect(wachtrij.audit).toEqual([BEGONNEN, VERSTREKT, { ...VERSTREKT, handeling: 'retourbericht uitgebleven' }]);
     // 2 en 3. De eigenaar is de consulent van de melding; zo staat de taak in mijn taken van Fatima (ADR-0029).
     const taak = taakVan(
       {

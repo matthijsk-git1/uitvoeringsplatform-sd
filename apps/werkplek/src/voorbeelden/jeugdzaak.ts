@@ -137,7 +137,13 @@ export const jeugdzaakNaHetBesluit: Jeugdzaak = {
     magZelfAfronden: false,
     afrondingen: [],
     berichten: [
-      { aanleiding: 'bekendmaking', gemaaktOp: '2027-02-22T10:00:00.000Z', stand: 'geaccepteerd', retourcodes: [] },
+      {
+        aanleiding: 'bekendmaking',
+        gemaaktOp: '2027-02-22T10:00:00.000Z',
+        stand: 'geaccepteerd',
+        retourcodes: [],
+        uitkomstOnbekendOp: null,
+      },
     ],
   },
 };
@@ -169,7 +175,13 @@ export const jeugdzaakToewijzingAfgekeurd = metToewijzing(['toewijzing: afgekeur
   stand: 'afgekeurd',
   magOpnieuwVersturen: true,
   berichten: [
-    { aanleiding: 'bekendmaking', gemaaktOp: '2027-02-22T10:00:00.000Z', stand: 'afgekeurd', retourcodes: ['0001'] },
+    {
+      aanleiding: 'bekendmaking',
+      gemaaktOp: '2027-02-22T10:00:00.000Z',
+      stand: 'afgekeurd',
+      retourcodes: ['0001'],
+      uitkomstOnbekendOp: null,
+    },
   ],
 });
 
@@ -184,8 +196,15 @@ export const jeugdzaakToewijzingOpnieuw = metToewijzing(
         gemaaktOp: '2027-02-23T09:30:00.000Z',
         stand: 'klaargezet',
         retourcodes: [],
+        uitkomstOnbekendOp: null,
       },
-      { aanleiding: 'bekendmaking', gemaaktOp: '2027-02-22T10:00:00.000Z', stand: 'afgekeurd', retourcodes: ['0001'] },
+      {
+        aanleiding: 'bekendmaking',
+        gemaaktOp: '2027-02-22T10:00:00.000Z',
+        stand: 'afgekeurd',
+        retourcodes: ['0001'],
+        uitkomstOnbekendOp: null,
+      },
     ],
   },
   openDossier('toewijzing onderweg'),
@@ -198,7 +217,32 @@ export const jeugdzaakToewijzingWacht = metToewijzing(
     stand: 'klaargezet',
     magZelfAfronden: true,
     berichten: [
-      { aanleiding: 'bekendmaking', gemaaktOp: '2027-02-22T10:00:00.000Z', stand: 'klaargezet', retourcodes: [] },
+      {
+        aanleiding: 'bekendmaking',
+        gemaaktOp: '2027-02-22T10:00:00.000Z',
+        stand: 'klaargezet',
+        retourcodes: [],
+        uitkomstOnbekendOp: null,
+      },
+    ],
+  },
+  openDossier('toewijzing onderweg', 'open taak'),
+);
+
+/** Zoals hierboven, maar van een eerdere poging is niet bekend of het bericht aankwam (AUD-044): de aanbieder kan het al hebben. */
+export const jeugdzaakToewijzingUitkomstOnbekend = metToewijzing(
+  ['toewijzing: gezagsdrager veranderd'],
+  {
+    stand: 'klaargezet',
+    magZelfAfronden: true,
+    berichten: [
+      {
+        aanleiding: 'bekendmaking',
+        gemaaktOp: '2027-02-22T10:00:00.000Z',
+        stand: 'klaargezet',
+        retourcodes: [],
+        uitkomstOnbekendOp: '2027-02-22T10:01:00.000Z',
+      },
     ],
   },
   openDossier('toewijzing onderweg', 'open taak'),
@@ -218,7 +262,13 @@ export const jeugdzaakToewijzingAfgerond = metToewijzing(
       },
     ],
     berichten: [
-      { aanleiding: 'bekendmaking', gemaaktOp: '2027-02-22T10:00:00.000Z', stand: 'ingetrokken', retourcodes: [] },
+      {
+        aanleiding: 'bekendmaking',
+        gemaaktOp: '2027-02-22T10:00:00.000Z',
+        stand: 'ingetrokken',
+        retourcodes: [],
+        uitkomstOnbekendOp: null,
+      },
     ],
   },
   openDossier(),
@@ -232,7 +282,13 @@ export const jeugdzaakZonderBericht = metToewijzing(['toewijzing: niet via het b
 const geaccepteerd: Partial<Jeugdtoewijzing> = {
   stand: 'geaccepteerd',
   berichten: [
-    { aanleiding: 'bekendmaking', gemaaktOp: '2027-02-22T10:00:00.000Z', stand: 'geaccepteerd', retourcodes: [] },
+    {
+      aanleiding: 'bekendmaking',
+      gemaaktOp: '2027-02-22T10:00:00.000Z',
+      stand: 'geaccepteerd',
+      retourcodes: [],
+      uitkomstOnbekendOp: null,
+    },
   ],
 };
 
@@ -274,7 +330,13 @@ export const jeugdzaakLaatAntwoord = gesloten(
   metToewijzing(['retourbericht na sluiten'], {
     stand: 'afgekeurd',
     berichten: [
-      { aanleiding: 'bekendmaking', gemaaktOp: '2027-02-22T10:00:00.000Z', stand: 'afgekeurd', retourcodes: ['0001'] },
+      {
+        aanleiding: 'bekendmaking',
+        gemaaktOp: '2027-02-22T10:00:00.000Z',
+        stand: 'afgekeurd',
+        retourcodes: ['0001'],
+        uitkomstOnbekendOp: null,
+      },
     ],
   }),
 );

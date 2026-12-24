@@ -151,7 +151,8 @@ De conceptbeschikking (R-028), voor de consulent van de melding:
 
 - `GET /meldingen/:id/beschikking` (de aanvraag, de vaste blokken van het sjabloon, het concept en de afgeleide stand;
   zonder aanvraag de lijst met voorzieningen; na het bekendmaken ook `toewijzing`: het toewijzingsnummer, de aanbieder
-  en per bericht de aanleiding, de stand en de retourcodes, zonder XML; `kanaal` zegt hoe het besluit de inwoner bereikt,
+  en per bericht de aanleiding, de stand, de retourcodes en `uitkomstOnbekendOp` (wanneer de laatste poging begon waarvan niet
+  bekend is of het bericht aankwam, of null; R-033), zonder XML; `kanaal` zegt hoe het besluit de inwoner bereikt,
   en `vastgesteld` is null tot het vaststellen, daarna `dagtekening`, `bekendgemaaktOp` en `bezwaarTot`; de vaste blokken
   zijn dan die uit de vastgestelde beschikking)
 - `GET /meldingen/:id/beschikking/momenten` (de besluitmomenten met `dag` en `soort`:

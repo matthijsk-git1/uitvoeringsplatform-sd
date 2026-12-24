@@ -221,6 +221,8 @@ export interface BerichtMetVerloop {
   readonly aangenomen: boolean;
   /** ISO-tijdstip, of null als er nog geen poging was. */
   readonly laatstePogingOp: string | null;
+  /** Wanneer de laatste poging begon waarvan niet vaststaat of het bericht aankwam (R-045, AUD-044), of null. */
+  readonly uitkomstOnbekendOp: string | null;
   /** Trok de consulent het in voordat het werd aangenomen? Dan gaat het nooit meer weg (R-044). */
   readonly ingetrokken: boolean;
   readonly retour: {

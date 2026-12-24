@@ -43,6 +43,8 @@ export interface ToewijzingVoorDeConsulent {
     readonly gemaaktOp: string;
     readonly stand: Toewijzingsstand;
     readonly retourcodes: readonly string[];
+    /** ISO-tijdstip van de laatste poging waarvan niet vaststaat of het bericht aankwam (R-045), of null. */
+    readonly uitkomstOnbekendOp: string | null;
   }[];
 }
 
@@ -80,6 +82,7 @@ export function toewijzingVoorDeConsulent(
           gemaaktOp: bericht.gemaaktOp,
           stand: standVanToewijzing({ berichten: [bericht], taken }),
           retourcodes: bericht.retour?.codes ?? [],
+          uitkomstOnbekendOp: bericht.uitkomstOnbekendOp,
         }))
         .reverse(),
     },

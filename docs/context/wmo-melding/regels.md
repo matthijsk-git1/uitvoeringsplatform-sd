@@ -980,7 +980,7 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
     lid 1 onder c: de ontvangers [F]): een bericht dat de keten aannam, staat er als "verstrekt", met de rol
     "automatisch", het doel `levering door aanbieder` en de naam van de aanbieder. Dat is een organisatie, geen
     medewerker. Het toewijzen zelf en het verwerken van een retourbericht staan er als "vastgelegd"; een poging die
-    mislukte niet (er is niets verstrekt). De tekst "Verstrekt aan <aanbieder>" is een voorstel [P].
+    mislukte niet (er is niets verstrekt), en het begin van een poging ook niet: de regel `verstrekken aan aanbieder` volgt als ze lukt. De tekst "Verstrekt aan <aanbieder>" is een voorstel [P].
   - Bewaren en vernietigen (sinds stap 10; R-035 en R-036 in `docs/context/archief/regels.md`): de teamleider die de
     vernietigingslijst bekijkt, staat er als "bekeken" met de rol `teamleider` en het doel `bewaartermijn bewaken`;
     een akkoord of een uitzondering als "vastgelegd". De proef van het beheercommando staat er als "bekeken" met de

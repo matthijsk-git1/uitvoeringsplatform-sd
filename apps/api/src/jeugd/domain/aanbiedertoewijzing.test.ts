@@ -182,6 +182,7 @@ const bericht = (id: string, anders: Partial<BerichtMetVerloop> = {}): BerichtMe
   id,
   aangenomen: false,
   laatstePogingOp: null,
+  uitkomstOnbekendOp: null,
   ingetrokken: false,
   retour: null,
   ...anders,

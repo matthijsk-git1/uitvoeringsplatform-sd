@@ -143,7 +143,32 @@ export const bekendgemaakt: BeschikkingMetAanvraag = {
     aanbieder: 'Aanbieder Vlietdorp (synthetisch)',
     redenNietViaBerichtenverkeer: null,
     berichten: [
-      { aanleiding: 'bekendmaking', gemaaktOp: '2026-11-24T10:00:00.000Z', stand: 'wacht op retour', retourcodes: [] },
+      {
+        aanleiding: 'bekendmaking',
+        gemaaktOp: '2026-11-24T10:00:00.000Z',
+        stand: 'wacht op retour',
+        retourcodes: [],
+        uitkomstOnbekendOp: null,
+      },
+    ],
+  },
+};
+
+/** De database viel weg tijdens het versturen (AUD-044): het bericht staat nog klaar, en of het aankwam is niet bekend. */
+export const bekendgemaaktUitkomstOnbekend: BeschikkingMetAanvraag = {
+  ...bekendgemaakt,
+  toewijzing: {
+    toewijzingsnummer: 7,
+    aanbieder: 'Aanbieder Vlietdorp (synthetisch)',
+    redenNietViaBerichtenverkeer: null,
+    berichten: [
+      {
+        aanleiding: 'bekendmaking',
+        gemaaktOp: '2026-11-24T10:00:00.000Z',
+        stand: 'te versturen',
+        retourcodes: [],
+        uitkomstOnbekendOp: '2026-11-24T10:01:00.000Z',
+      },
     ],
   },
 };
@@ -156,12 +181,19 @@ export const bekendgemaaktNaAfkeur: BeschikkingMetAanvraag = {
     aanbieder: 'Aanbieder Vlietdorp (synthetisch)',
     redenNietViaBerichtenverkeer: null,
     berichten: [
-      { aanleiding: 'bekendmaking', gemaaktOp: '2026-11-24T10:00:00.000Z', stand: 'afgekeurd', retourcodes: ['0001'] },
+      {
+        aanleiding: 'bekendmaking',
+        gemaaktOp: '2026-11-24T10:00:00.000Z',
+        stand: 'afgekeurd',
+        retourcodes: ['0001'],
+        uitkomstOnbekendOp: null,
+      },
       {
         aanleiding: 'opnieuw versturen',
         gemaaktOp: '2026-11-26T09:30:00.000Z',
         stand: 'goedgekeurd',
         retourcodes: [],
+        uitkomstOnbekendOp: null,
       },
     ],
   },
@@ -209,7 +241,13 @@ export const perPostVerstuurd: BeschikkingMetAanvraag = {
     aanbieder: 'Aanbieder Vlietdorp (synthetisch)',
     redenNietViaBerichtenverkeer: null,
     berichten: [
-      { aanleiding: 'bekendmaking', gemaaktOp: '2026-11-25T10:00:00.000Z', stand: 'wacht op retour', retourcodes: [] },
+      {
+        aanleiding: 'bekendmaking',
+        gemaaktOp: '2026-11-25T10:00:00.000Z',
+        stand: 'wacht op retour',
+        retourcodes: [],
+        uitkomstOnbekendOp: null,
+      },
     ],
   },
 };

@@ -37,7 +37,7 @@ import { AanvraagIntrekken, Intrekkingsbrief } from './AanvraagIntrekken';
 import { intrekwegInWoorden } from './Intrekformulier';
 import { Beschikkingdelen, DEELNAMEN } from './Beschikkingdelen';
 import { BesluitVersturen } from './BesluitVersturen';
-import { datum, datumOfOnbekend, tijdstip } from './opmaak';
+import { datum, datumOfOnbekend, pogingZonderUitkomst, tijdstip } from './opmaak';
 import { Uitkomstplek } from './Uitkomstplek';
 import './verslag.css';
 import { TOEWIJZINGFOUTEN } from './toewijzingfouten';
@@ -788,6 +788,7 @@ export function ToewijzingAanAanbieder({ toewijzing }: { toewijzing: Toewijzing 
               : {BERICHTSTAND[b.stand]}
               {b.stand === 'afgekeurd' && b.retourcodes.length > 0 && ` (retourcode ${b.retourcodes.join(', ')})`}.
               {b.stand === 'afgekeurd' && ' Opnieuw versturen kan vanuit de taak in Mijn taken.'}
+              {pogingZonderUitkomst(b)}
             </li>
           ))}
         </ul>

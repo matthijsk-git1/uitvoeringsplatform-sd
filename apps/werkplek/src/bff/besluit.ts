@@ -86,6 +86,8 @@ const berichtSchema = z.object({
   gemaaktOp: z.string(),
   stand: z.enum(['te versturen', 'wacht op retour', 'goedgekeurd', 'afgekeurd']),
   retourcodes: z.array(z.string()),
+  /** Wanneer de laatste poging begon waarvan niet vaststaat of het bericht aankwam (AUD-044), of null. */
+  uitkomstOnbekendOp: z.string().nullable(),
 });
 
 const toewijzingSchema = z.object({

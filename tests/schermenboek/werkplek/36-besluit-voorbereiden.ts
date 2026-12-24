@@ -4,6 +4,7 @@ import {
   aanvraagPerPost,
   bekendgemaakt,
   bekendgemaaktNaAfkeur,
+  bekendgemaaktUitkomstOnbekend,
   bekendgemaaktNietViaBerichtenverkeer,
   conceptOnvolledig,
   conceptVolledig,
@@ -296,6 +297,13 @@ export const scherm: Scherm = {
       adres,
       bff: { [BESCHIKKING]: ok(bekendgemaaktNaAfkeur) },
       klaar: (pagina) => pagina.getByText(/Opnieuw verstuurd van/),
+    },
+    {
+      naam: 'bekendgemaakt-uitkomst-onbekend',
+      beschrijving: 'Van een poging is niet bekend of het bericht bij de aanbieder aankwam (R-033)',
+      adres,
+      bff: { [BESCHIKKING]: ok(bekendgemaaktUitkomstOnbekend) },
+      klaar: (pagina) => pagina.getByText(/Het is niet bekend of het toen aankwam/),
     },
     {
       naam: 'bekendgemaakt-niet-via-berichtenverkeer',

@@ -120,6 +120,8 @@ export function JeugdTaken({ zaak, onAfloop }: Handelprops) {
                 onAfloop={onAfloop}
                 titel="Toewijzing zelf afronden"
                 gevolg="Het bericht gaat daarna nooit meer naar de aanbieder, ook niet als het gezag weer klopt of de aanbieder weer bereikbaar is. Dit kun je niet terugdraaien."
+                // De nieuwste eerst: alleen dat bericht kan nog wachten.
+                misschienAangekomen={zaak.toewijzing.berichten[0]?.uitkomstOnbekendOp != null}
                 ja="Ja, zelf afronden"
                 stuur={(invoer) => rondToewijzingZelfAf(zaak.id, invoer)}
                 tekst={{

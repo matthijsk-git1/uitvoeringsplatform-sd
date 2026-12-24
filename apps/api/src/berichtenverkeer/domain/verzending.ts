@@ -7,9 +7,15 @@
 // - [F] B-002 IV028: per heenbericht precies één retourbericht. [P] Een retourbericht telt alleen als het de
 //   identificatie en de dagtekening van het eigen bericht noemt (dreigingsmodel ketenbericht.md, KB-S2).
 // - [F] B-002 OP286: een afgekeurd bericht geldt als niet verzonden.
+// - [P] Een poging staat vast voordat het bericht weggaat, met de uitkomst `onbekend` (AUD-044). Valt het opslaan daarna uit, dan blijft
+//   dat zo: de aanbieder kan het bericht hebben. Ze telt als een poging zonder aanname: na de wachttijd gaat hetzelfde bericht opnieuw.
 // Het domein leest de klok niet: het tijdstip komt binnen als parameter.
 
-export const UITKOMSTEN_POGING = ['aangenomen', 'transportfout'] as const;
+/** Wat er van een aanbieding terugkwam. */
+export type UitkomstAanbieding = 'aangenomen' | 'transportfout';
+export const UITKOMSTEN_POGING = ['aangenomen', 'transportfout', 'onbekend'] as const satisfies readonly (
+  UitkomstAanbieding | 'onbekend'
+)[];
 export type UitkomstPoging = (typeof UITKOMSTEN_POGING)[number];
 
 export interface Verzendpoging {

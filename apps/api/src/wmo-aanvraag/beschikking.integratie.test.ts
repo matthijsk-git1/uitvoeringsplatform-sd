@@ -1507,6 +1507,23 @@ describe('opnieuw versturen (R-033)', () => {
     return { ...zaak, toewijzing, eerste, taak };
   }
 
+  it('AUD-044: een poging zonder uitkomst staat bij het bericht, ook als een latere poging het wel redde', async () => {
+    const { melding, eerste } = await afgekeurdBericht();
+    const bij = async () => (await voorbereiden().inzien(FATIMA, melding)) as object;
+    expect(await bij()).toMatchObject({
+      toewijzing: { berichten: [{ stand: 'afgekeurd', uitkomstOnbekendOp: null }] },
+    });
+
+    await vd
+      .insertInto('verzendpoging')
+      .values({ bericht: eerste.id, volgnummer: 2, tijdstip: '2027-02-15T10:02:00.000Z', uitkomst: 'onbekend' })
+      .execute();
+
+    expect(await bij()).toMatchObject({
+      toewijzing: { berichten: [{ stand: 'afgekeurd', uitkomstOnbekendOp: '2027-02-15T10:02:00.000Z' }] },
+    });
+  });
+
   const afhandelingenVan = (taak: string) =>
     vd.selectFrom('taakafhandeling').select(['afgehandeld_door']).where('taak', '=', taak).execute();
 

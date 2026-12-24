@@ -1,4 +1,5 @@
 import { sql, type Transaction } from 'kysely';
+import { neemSlot } from '../../../berichtenverkeer/adapters/database/slot.js';
 import { UITKOMSTEN_RETOUR } from '../../../berichtenverkeer/domain/verzending.js';
 import type { Schema } from '../../../database/schema.js';
 import { kalenderdatum } from '../../../kalender/domain/kalenderdatum.js';
@@ -28,6 +29,7 @@ export const berichtenMetVerloop = (trx: Transaction<Schema>) =>
           .select(({ fn }) => [
             fn.max('p.tijdstip').as('laatste'),
             sql<boolean | null>`bool_or(p.uitkomst = 'aangenomen')`.as('aangenomen'),
+            fn.max('p.tijdstip').filterWhere('p.uitkomst', '=', 'onbekend').as('onbekend'),
           ])
           .whereRef('p.bericht', '=', 'b.id')
           .as('v'),
@@ -46,6 +48,7 @@ export const berichtenMetVerloop = (trx: Transaction<Schema>) =>
       'b.gemaakt_op',
       'v.laatste',
       'v.aangenomen',
+      'v.onbekend',
       'r.uitkomst',
       'r.retourcodes',
       'r.ontvangen_op',
@@ -55,10 +58,14 @@ export const berichtenMetVerloop = (trx: Transaction<Schema>) =>
 
 export type Berichtrij = Awaited<ReturnType<ReturnType<typeof berichtenMetVerloop>['execute']>>[number];
 
+const tijdstipUit = (waarde: Date | string | null): string | null =>
+  waarde === null ? null : new Date(waarde).toISOString();
+
 export const verloopUit = (rij: Berichtrij): BerichtMetVerloop => ({
   id: rij.id,
   aangenomen: rij.aangenomen ?? false,
-  laatstePogingOp: rij.laatste === null ? null : new Date(rij.laatste).toISOString(),
+  laatstePogingOp: tijdstipUit(rij.laatste),
+  uitkomstOnbekendOp: tijdstipUit(rij.onbekend),
   ingetrokken: Boolean(rij.ingetrokken),
   retour:
     rij.uitkomst === null || rij.ontvangen_op === null
@@ -153,7 +160,7 @@ export function aanbiedertoewijzingsopslagIn(trx: Transaction<Schema>): Aanbiede
       };
     },
     vergrendelUitgaandBericht: async (bericht) => {
-      await sql`select pg_advisory_xact_lock(hashtextextended(${slotOpBericht(bericht)}, 0))`.execute(trx);
+      await neemSlot(trx, slotOpBericht(bericht), true);
     },
     voegAanbiedertoewijzingToe: async (t) => {
       await trx

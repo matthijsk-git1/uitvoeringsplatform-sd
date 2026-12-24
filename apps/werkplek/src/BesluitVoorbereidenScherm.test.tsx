@@ -9,6 +9,7 @@ import {
   bekendgemaakt,
   bekendgemaaktNaAfkeur,
   bekendgemaaktNietViaBerichtenverkeer,
+  bekendgemaaktUitkomstOnbekend,
   conceptOnvolledig,
   conceptVolledig,
   ingetrokken,
@@ -660,6 +661,16 @@ describe('de conceptbeschikking (R-028)', () => {
     expect(berichten.map((li) => li.textContent)).toEqual([
       'Toewijzingsbericht van 24 november 2026 om 11:00: Afgekeurd door de aanbieder (retourcode 0001). Opnieuw versturen kan vanuit de taak in Mijn taken.',
       'Opnieuw verstuurd van 26 november 2026 om 10:30: Goedgekeurd door de aanbieder.',
+    ]);
+  });
+
+  it('AUD-044: van een poging is niet bekend of het bericht aankwam; dat staat bij het bericht', async () => {
+    bff.routes[BESCHIKKING] = ok(bekendgemaaktUitkomstOnbekend);
+    open();
+
+    const berichten = within(await kaart('Toewijzing aan de aanbieder')).getAllByRole('listitem');
+    expect(berichten.map((li) => li.textContent)).toEqual([
+      'Toewijzingsbericht van 24 november 2026 om 11:00: Staat klaar om te versturen. Op 24 november 2026 om 11:01 begon een poging om dit bericht te versturen. Het is niet bekend of het toen aankwam.',
     ]);
   });
 

@@ -5,6 +5,7 @@ import { leesBeheerConfiguratie, leesConfiguratie } from '../gemeente/configurat
 import { maakPostgresDatabase } from '../gemeente/gemeente-databases.js';
 import { EENHEDEN, FREQUENTIES } from '../berichtenverkeer/domain/toewijzingsbericht.js';
 import { maakJeugdLeeg } from '../testhulp/jeugd.testhulp.js';
+import { geefPogingenEenUitkomst } from '../testhulp/verzendpoging.testhulp.js';
 import * as m0032 from './migraties/0032-toewijzing-en-uitgaande-wachtrij.js';
 import * as m0034 from './migraties/0034-taak-retourbericht.js';
 import * as m0049 from './migraties/0049-jeugdbesluit.js';
@@ -14,6 +15,7 @@ import * as m0055 from './migraties/0055-ketenverzender-leest-tot-aangenomen.js'
 import * as m0058 from './migraties/0058-jeugdbesluit-per-post.js';
 import * as m0059 from './migraties/0059-beschikking-per-post.js';
 import * as m0071 from './migraties/0071-jeugdtoewijzing-zelf-afronden.js';
+import * as m0072 from './migraties/0072-verzendpoging-zonder-uitkomst.js';
 import type { Schema } from './schema.js';
 
 // Migratie 0032 (R-031, R-032, R-033; ADR-0038, optie 2A, 3A en 4A): de toewijzing aan de aanbieder, de uitgaande
@@ -572,6 +574,8 @@ describe('migratie 0032: de toewijzing aan de aanbieder en de uitgaande wachtrij
       await maakJeugdLeeg(trx);
       // Een beschikking per post houdt migratie 0059 tegen.
       await sql`truncate beschikking cascade`.execute(trx);
+      await geefPogingenEenUitkomst(trx);
+      await m0072.down(trx);
       await m0071.down(trx);
       await m0059.down(trx);
       await m0058.down(trx);

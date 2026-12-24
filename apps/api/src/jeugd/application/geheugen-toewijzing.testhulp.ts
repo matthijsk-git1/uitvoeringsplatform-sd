@@ -62,6 +62,7 @@ export class Geheugentoewijzingen {
           gemaaktOp,
           aangenomen: pogingen.some((p) => p.uitkomst === 'aangenomen'),
           laatstePogingOp: pogingen.at(-1)?.tijdstip ?? null,
+          uitkomstOnbekendOp: pogingen.findLast((p) => p.uitkomst === 'onbekend')?.tijdstip ?? null,
           ingetrokken: this.ingetrokken.includes(id),
           retour: retour
             ? { uitkomst: retour.uitkomst, codes: retour.retourcodes, ontvangenOp: retour.ontvangenOp }
@@ -161,6 +162,12 @@ export class GeheugenJeugdwachtrij implements Verzendtransacties<Jeugdverzendops
       voegToewijzingstaakToe: async (taak) => aanbieder.voegTaakToe({ ...taak, toewijzing: toewijzing.id }),
       voegVaststellingToe: async (v) => void this.werk.vaststellingen.push(v),
       voegPogingToe: async (poging) => void aanbieder.pogingen.push(poging),
+      legUitkomstVast: async (_, volgnummer, uitkomst) => {
+        const plek = aanbieder.pogingen.findIndex((p) => p.bericht === id && p.volgnummer === volgnummer);
+        const poging = aanbieder.pogingen[plek];
+        if (poging?.uitkomst !== 'onbekend') throw new Error('geen poging zonder uitkomst');
+        aanbieder.pogingen[plek] = { ...poging, uitkomst };
+      },
       voegRetourberichtToe: async (retour) => void aanbieder.retouren.push(retour),
       schrijfAudit: async (regel) => void this.werk.schrijfAudit(gemeente, regel),
     });

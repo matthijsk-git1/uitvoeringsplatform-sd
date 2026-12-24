@@ -7,7 +7,8 @@ import { leesBeheerConfiguratie, leesConfiguratie, leesKetenverzenderConfigurati
 import { type GemeenteId, parseGemeente } from '../gemeente/gemeente.js';
 import { GemeenteDatabases, maakPostgresDatabase } from '../gemeente/gemeente-databases.js';
 import { TESTBSN_ZONDER_PERSOON } from '../testhulp/bsn.testhulp.js';
-import { VerzendOpslag } from './adapters/database/verzend-opslag.js';
+import { KetenMetUitval } from '../testhulp/keten-uitval.testhulp.js';
+import { slotOpBericht, VerzendOpslag } from './adapters/database/verzend-opslag.js';
 import { IwmoBerichten } from './adapters/iwmo/iwmo-berichten.js';
 import { IwmoXsd } from './adapters/iwmo/xsd.js';
 import { type Gedrag, NagebootsteKeten } from '../berichtenverkeer/adapters/keten/nagebootste-keten.js';
@@ -261,6 +262,7 @@ describe('de verzender als ketenverzender_<gemeente> (ADR-0038, optie 4A)', () =
       identificatie_retour: `R${identificatie}`,
     });
     expect(await audit(bericht)).toEqual([
+      { ...REGEL, handeling: 'verstrekken aan aanbieder begonnen' },
       { ...REGEL, handeling: 'verstrekken aan aanbieder' },
       { ...REGEL, handeling: 'retourbericht verwerken' },
     ]);
@@ -273,7 +275,7 @@ describe('de verzender als ketenverzender_<gemeente> (ADR-0038, optie 4A)', () =
     await verzender.ronde(vlietdorp, '2027-02-16T10:00:00.000Z');
 
     expect(await pogingen(bericht)).toHaveLength(1);
-    expect(await audit(bericht)).toHaveLength(2);
+    expect(await audit(bericht)).toHaveLength(3);
   });
 
   it('een afkeurend retourbericht wordt bewaard met de retourcode, zonder de cliënt (GC-164)', async () => {
@@ -285,6 +287,7 @@ describe('de verzender als ketenverzender_<gemeente> (ADR-0038, optie 4A)', () =
     expect(rij).toMatchObject({ uitkomst: 'afgekeurd', retourcodes: ['0001'] });
     expect(JSON.stringify(rij)).not.toContain(TESTBSN_ZONDER_PERSOON);
     expect((await audit(bericht)).map((r) => r.handeling)).toEqual([
+      'verstrekken aan aanbieder begonnen',
       'verstrekken aan aanbieder',
       'retourbericht verwerken',
     ]);
@@ -331,6 +334,7 @@ describe('de verzender als ketenverzender_<gemeente> (ADR-0038, optie 4A)', () =
       { soort: 'retourbericht', uitgaand_bericht: bericht, aanleiding: 'uitgebleven' },
     ]);
     expect((await audit(bericht)).map((r) => r.handeling)).toEqual([
+      'verstrekken aan aanbieder begonnen',
       'verstrekken aan aanbieder',
       'retourbericht uitgebleven',
     ]);
@@ -431,7 +435,9 @@ describe('de verzender als ketenverzender_<gemeente> (ADR-0038, optie 4A)', () =
       { volgnummer: 2, uitkomst: 'aangenomen' },
     ]);
     expect((await audit(bericht)).map((r) => r.handeling)).toEqual([
+      'verstrekken aan aanbieder begonnen',
       'verstrekken aan aanbieder mislukt',
+      'verstrekken aan aanbieder begonnen',
       'verstrekken aan aanbieder',
       'retourbericht verwerken',
     ]);
@@ -482,6 +488,40 @@ describe('de verzender als ketenverzender_<gemeente> (ADR-0038, optie 4A)', () =
     expect((await audit(kapot.bericht)).map((r) => r.handeling)).toEqual(['bericht niet verzonden']);
   });
 
+  it('AUD-044: valt de database weg na het aannemen, dan staat de poging er zonder uitkomst; daarna hetzelfde bericht opnieuw', async () => {
+    const { melding, bericht, identificatie } = await berichtInWachtrij();
+    const echt = new NagebootsteKeten(
+      berichten,
+      aanwijzingUitDatabase(databases),
+      kopUitDatabase(databases, berichten),
+      () => '2027-02-16',
+    );
+    const uitval = new KetenMetUitval(echt, beheerder, slotOpBericht);
+    const alleenDit: Verzendtransacties = {
+      teVersturen: async (...vraag) => (await opslag.teVersturen(...vraag)).filter((b) => b === bericht),
+      wachtendOpRetour: async () => [],
+      metSlot: (...vraag) => opslag.metSlot(...vraag),
+    };
+
+    const verslag = await new Ketenverzender(alleenDit, uitval, berichten).ronde(vlietdorp, NU);
+
+    expect(verslag).toMatchObject({ aangenomen: 0, onverwacht: [{ bericht }] });
+    expect(uitval.aangenomen).toEqual([identificatie]);
+    expect(await pogingen(bericht)).toEqual([{ volgnummer: 1, uitkomst: 'onbekend' }]);
+    expect(await audit(bericht)).toEqual([{ ...REGEL, handeling: 'verstrekken aan aanbieder begonnen' }]);
+
+    // Pas na de wachttijd gaat hetzelfde bericht opnieuw, met dezelfde identificatie; wat er stond, blijft staan.
+    await verzender.ronde(vlietdorp, '2027-02-15T10:04:00.000Z');
+    expect(await pogingen(bericht)).toHaveLength(1);
+    await verzender.ronde(vlietdorp, '2027-02-15T10:05:00.000Z');
+    expect(await pogingen(bericht)).toEqual([
+      { volgnummer: 1, uitkomst: 'onbekend' },
+      { volgnummer: 2, uitkomst: 'aangenomen' },
+    ]);
+    expect(await retour(bericht)).toMatchObject({ uitkomst: 'goedgekeurd', identificatie_retour: `R${identificatie}` });
+    expect(await taken(melding)).toEqual([]);
+  });
+
   it('twee verzenders tegelijk: wie het slot niet krijgt, slaat het bericht over (KB-T1)', async () => {
     const { bericht } = await berichtInWachtrij('geen antwoord');
 
@@ -521,10 +561,14 @@ describe('de verzender als ketenverzender_<gemeente> (ADR-0038, optie 4A)', () =
     const eerste = new Ketenverzender(opslag, traag, berichten).ronde(vlietdorp, NU);
     await bezig;
 
-    // De eerste heeft het slot en is nog bezig: de tweede ziet het bericht in de wachtrij en slaat het over.
-    expect(await opslag.teVersturen(vlietdorp, NU, 300)).toContain(bericht);
-    await new Ketenverzender(opslag, traag, berichten).ronde(vlietdorp, NU);
-    expect(await pogingen(bericht)).toEqual([]);
+    // De eerste heeft het slot en is nog bezig. Zijn poging staat al vast, zonder uitkomst (AUD-044): voor de tweede is het bericht nog
+    // niet aan de beurt, en met een lijst van vóór die poging slaat hij het over.
+    expect(await pogingen(bericht)).toEqual([{ volgnummer: 1, uitkomst: 'onbekend' }]);
+    expect(await opslag.teVersturen(vlietdorp, NU, 300)).not.toContain(bericht);
+    const later = '2027-02-15T10:05:00.000Z';
+    expect(await opslag.teVersturen(vlietdorp, later, 300)).toContain(bericht);
+    await new Ketenverzender(opslag, traag, berichten).ronde(vlietdorp, later);
+    expect(await pogingen(bericht)).toHaveLength(1);
     laatLos();
     await eerste;
     // Ook een derde ronde met een lijst van vóór het slot biedt het niet nog eens aan.
@@ -538,6 +582,7 @@ describe('de verzender als ketenverzender_<gemeente> (ADR-0038, optie 4A)', () =
     expect(aangeboden).toBe(1);
     expect(await pogingen(bericht)).toEqual([{ volgnummer: 1, uitkomst: 'aangenomen' }]);
     expect((await audit(bericht)).map((r) => r.handeling)).toEqual([
+      'verstrekken aan aanbieder begonnen',
       'verstrekken aan aanbieder',
       'retourbericht verwerken',
     ]);

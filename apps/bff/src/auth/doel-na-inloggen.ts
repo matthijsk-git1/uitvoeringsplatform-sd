@@ -1,23 +1,50 @@
 import type { App } from '../app-soort.js';
 
-// Na het inloggen bij het bericht uit de kennisgeving (Awb art. 2:10 lid 2; ADR-0031, aanvulling 2026-12-05, V1;
-// ADR-0018 en ADR-0026, aanvulling 2026-12-05). Het doel is een ID, nooit een adres: de BFF bouwt het adres zelf
-// uit de origin van de app, een vast pad en het ID. Zo kan geen invoer naar een andere site leiden (dreigingsmodel
-// kennisgeving KG12, open redirect). Of het bericht van de inwoner is, beslist de API (404 met een auditregel).
+// Waar de browser na het inloggen heen gaat. In het portaal: het bericht uit de kennisgeving (Awb art. 2:10 lid 2; ADR-0031,
+// aanvulling 2026-12-05, V1). In de werkplek: terug naar dezelfde zaak (ADR-0018, aanvulling 2026-12-25; AUD-064). Het verzoek
+// geeft een nummer en de naam van een scherm, nooit een adres: de BFF bouwt het adres zelf uit de origin van de app, een vast
+// pad en het nummer. Zo kan geen invoer naar een andere site leiden (dreigingsmodel kennisgeving KG12, open redirect). Of
+// iemand het bericht of de zaak mag zien, beslist de API (404 met een auditregel).
 
-/** Het ID van een bericht: letters, cijfers en streepjes, hoogstens 100 tekens. Geen punt, slash of procent. */
-const BERICHT_ID = /^[A-Za-z0-9-]{1,100}$/;
+/** Een nummer: letters, cijfers en streepjes, hoogstens 100 tekens. Geen punt, slash of procent. */
+const NUMMER = /^[A-Za-z0-9-]{1,100}$/;
 
-/**
- * Het bericht uit `?bericht=` bij het inloggen, als het een geldig ID is en de app het portaal. Alles anders
- * (een adres, meer dan één waarde, de werkplek) geeft geen doel: dan gewoon inloggen, zonder fout.
- */
-export function berichtUitVerzoek(app: App, waarde: unknown): string | undefined {
-  if (app !== 'portaal' || typeof waarde !== 'string' || !BERICHT_ID.test(waarde)) return undefined;
-  return waarde;
+/** De schermen van de werkplek over één zaak. De werkplek geeft dezelfde namen mee (`apps/werkplek/src/zaakdoel.ts`). */
+export const ZAAKSCHERMEN: ReadonlyMap<string, string> = new Map([
+  ['melding', '/meldingen/:nummer'],
+  ['verslag', '/meldingen/:nummer/verslag'],
+  ['documenten', '/meldingen/:nummer/documenten'],
+  ['besluit', '/meldingen/:nummer/besluit'],
+  ['besluit-nemen', '/besluiten/:nummer'],
+  ['jeugdaanvraag', '/jeugd/aanvragen/:nummer'],
+  ['jeugdbeoordeling', '/jeugd/aanvragen/:nummer/beoordeling'],
+  ['jeugddocumenten', '/jeugd/aanvragen/:nummer/documenten'],
+  ['jeugdbesluit', '/jeugd/aanvragen/:nummer/besluit'],
+  ['jeugdbesluit-nemen', '/jeugd/besluiten/:nummer'],
+]);
+
+/** De parameters van `/auth/inloggen/:gemeente`, ongetoetst. */
+export interface Doelvraag {
+  /** Portaal: het ID van het bericht. */
+  readonly bericht?: unknown;
+  /** Werkplek: een naam uit `ZAAKSCHERMEN`, en het nummer van de zaak. */
+  readonly scherm?: unknown;
+  readonly zaak?: unknown;
 }
 
-/** Waar de browser na een geslaagde inlog heen gaat: de app zelf, of het bericht in de app. */
-export function adresNaInloggen(appUrl: string, bericht: string | undefined): string {
-  return bericht === undefined ? `${appUrl}/` : `${appUrl}/berichten/${encodeURIComponent(bericht)}`;
+const isNummer = (waarde: unknown): waarde is string => typeof waarde === 'string' && NUMMER.test(waarde);
+
+/**
+ * Het pad na het inloggen, of undefined. Alles wat niet past (een adres, meer dan één waarde, een onbekend scherm, een doel
+ * van de andere app) geeft geen doel: dan gewoon inloggen, zonder fout.
+ */
+export function doelUitVerzoek(app: App, { bericht, scherm, zaak }: Doelvraag): string | undefined {
+  if (app === 'portaal') return isNummer(bericht) ? `/berichten/${bericht}` : undefined;
+  const patroon = typeof scherm === 'string' ? ZAAKSCHERMEN.get(scherm) : undefined;
+  return patroon !== undefined && isNummer(zaak) ? patroon.replace(':nummer', zaak) : undefined;
+}
+
+/** Waar de browser na een geslaagde inlog heen gaat: de app zelf, of het doel in de app. */
+export function adresNaInloggen(appUrl: string, doel: string | undefined): string {
+  return `${appUrl}${doel ?? '/'}`;
 }

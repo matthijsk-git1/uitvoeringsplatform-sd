@@ -287,7 +287,35 @@ describe('opslaan lukt niet', () => {
     fireEvent.change(inhoud('f'), { target: { value: 'Synthetisch: nog niet opgeslagen.' } });
   });
 
-  it.each([401, 403, 404])('toegang vervallen (%i): verberg de dossierinhoud', async (status) => {
+  it('sessie verlopen (401): de tekst blijft staan, en na opnieuw inloggen lukt opslaan alsnog (AUD-064)', async () => {
+    bewaar(() => ({ status: 401 }));
+    opslaan();
+    const fout = await screen.findByRole('alert');
+    expect(fout.textContent).toContain('Je sessie is verlopen; het concept is niet opgeslagen.');
+    expect(within(fout).getByRole('link', { name: 'log opnieuw in in een nieuw tabblad' }).getAttribute('target')).toBe(
+      '_blank',
+    );
+    expect(inhoud('f').value).toBe('Synthetisch: nog niet opgeslagen.');
+    expect(inhoud('f').readOnly).toBe(false);
+
+    bewaar(() => ({ status: 200, lichaam: concept }));
+    opslaan();
+    await screen.findByText('Het concept is opgeslagen.');
+    expect(opgeslagen.at(-1)?.onderwerpen.find((o) => o.letter === 'f')?.inhoud).toBe(
+      'Synthetisch: nog niet opgeslagen.',
+    );
+  });
+
+  it('sessie verlopen bij het vergelijken (401): de tekst blijft staan, zonder de tekst van een ander', async () => {
+    bewaar(() => ({ status: 409, lichaam: { reden: 'concept veranderd' } }));
+    bff.routes[`GET ${PAD}`] = () => ({ status: 401 });
+    opslaan();
+    expect((await screen.findByRole('alert')).textContent).toContain('Je sessie is verlopen');
+    expect(inhoud('f').value).toBe('Synthetisch: nog niet opgeslagen.');
+    expect(screen.queryByRole('button', { name: 'Verder met mijn invoer' })).toBeNull();
+  });
+
+  it.each([403, 404])('toegang vervallen (%i): verberg de dossierinhoud', async (status) => {
     bewaar(() => ({ status }));
     opslaan();
     expect((await screen.findByRole('alert')).textContent).toContain('geen toegang meer');

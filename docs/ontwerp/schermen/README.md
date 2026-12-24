@@ -22,9 +22,13 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Startscherm, Uitgelogd: kies je gemeente](werkplek/startscherm--uitgelogd.png)
 
-#### Zonder sessie het adres van een zaak geopend: eerst inloggen
+#### Zonder sessie een lijst geopend: eerst inloggen
 
-![Startscherm, Zonder sessie het adres van een zaak geopend: eerst inloggen](werkplek/startscherm--op-een-adres.png)
+![Startscherm, Zonder sessie een lijst geopend: eerst inloggen](werkplek/startscherm--op-een-adres.png)
+
+#### Zonder sessie het adres van een zaak geopend: na het inloggen kom je daar terug
+
+![Startscherm, Zonder sessie het adres van een zaak geopend: na het inloggen kom je daar terug](werkplek/startscherm--op-een-zaak.png)
 
 #### Na een mislukte inlog
 
@@ -272,9 +276,13 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Verslag, Even bezet (503, ADR-0033): opnieuw proberen](werkplek/verslag--even-bezet.png)
 
-#### Na een verlopen sessie bij opslaan sluit het formulier en verdwijnt de dossierinhoud
+#### De sessie verliep tijdens het schrijven (401): de tekst blijft staan, met hoe je verder kunt
 
-![Verslag, Na een verlopen sessie bij opslaan sluit het formulier en verdwijnt de dossierinhoud](werkplek/verslag--sessie-verlopen.png)
+![Verslag, De sessie verliep tijdens het schrijven (401): de tekst blijft staan, met hoe je verder kunt](werkplek/verslag--sessie-verlopen.png)
+
+#### Zonder toegang bij opslaan (404) sluit het formulier en verdwijnt de dossierinhoud
+
+![Verslag, Zonder toegang bij opslaan (404) sluit het formulier en verdwijnt de dossierinhoud](werkplek/verslag--toegang-vervallen.png)
 
 #### Een volledig verslag delen: eerst de vraag, want het kan niet terug
 
@@ -397,6 +405,10 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 #### Na het opslaan: een bevestiging en de nieuwe versie
 
 ![Besluit voorbereiden, Na het opslaan: een bevestiging en de nieuwe versie](werkplek/besluit-voorbereiden--opgeslagen.png)
+
+#### De sessie verliep tijdens het schrijven (401): de tekst blijft staan, met bovenaan hoe je verder kunt
+
+![Besluit voorbereiden, De sessie verliep tijdens het schrijven (401): de tekst blijft staan, met bovenaan hoe je verder kunt](werkplek/besluit-voorbereiden--sessie-verlopen.png)
 
 #### De API weigert het opslaan (422): de einddatum ligt vóór de ingangsdatum
 

@@ -20,7 +20,7 @@ import { CONFIGURATIE, type Configuratie } from '../configuratie.js';
 import { leesCookies, maakCookie, verwijderCookie } from '../sessie/cookies.js';
 import { type SessieOpslag, TeVeelInlogpogingen } from '../sessie/sessie-opslag.js';
 import { cookieHeader, SessieService, type Verzoek } from '../sessie/sessie.service.js';
-import { adresNaInloggen, berichtUitVerzoek } from './doel-na-inloggen.js';
+import { adresNaInloggen, type Doelvraag, doelUitVerzoek } from './doel-na-inloggen.js';
 import { AANBIEDER, API, type Api, type Identiteitsaanbieder, INLOGLIMIET, OPSLAG, SESSIES } from './poorten.js';
 import type { Snelheidslimiet } from './snelheidslimiet.js';
 
@@ -62,8 +62,8 @@ export class AuthController {
   @Get('inloggen/:gemeente')
   async inloggen(
     @Param('gemeente') gemeente: string,
-    // Alleen in het portaal: het bericht als doel na het inloggen, als getoetst ID (ADR-0031, aanvulling 2026-12-05).
-    @Query('bericht') bericht: unknown,
+    // Het bericht (portaal) of de zaak (werkplek) als doel na het inloggen; `doelUitVerzoek` toetst elke waarde.
+    @Query() vraag: Doelvraag,
     @Req() verzoek: VerzoekMetAfzender,
     @Res() antwoord: Antwoord,
   ): Promise<void> {
@@ -77,7 +77,7 @@ export class AuthController {
     const { url, inlog } = await this.aanbieder.nieuweInlog(gemeente);
     let id: string;
     try {
-      id = this.opslag.bewaarInlog({ ...inlog, bericht: berichtUitVerzoek(this.configuratie.app, bericht) });
+      id = this.opslag.bewaarInlog({ ...inlog, doel: doelUitVerzoek(this.configuratie.app, vraag) });
     } catch (fout) {
       if (fout instanceof TeVeelInlogpogingen) throw new ServiceUnavailableException();
       throw fout;
@@ -136,8 +136,8 @@ export class AuthController {
       idToken: tokens.idToken,
     });
     antwoord.append('Set-Cookie', this.#maakSessieCookie(id));
-    // De app zelf, of in het portaal het bericht uit de kennisgeving; nooit een adres uit het verzoek (KG12).
-    antwoord.redirect(302, adresNaInloggen(this.configuratie.appUrl, inlog.bericht));
+    // De app zelf, het bericht uit de kennisgeving of dezelfde zaak; nooit een adres uit het verzoek (KG12).
+    antwoord.redirect(302, adresNaInloggen(this.configuratie.appUrl, inlog.doel));
   }
 
   /** Gemeente en rollen zoals de API ze uit het token haalt; geen tokens naar de browser. */

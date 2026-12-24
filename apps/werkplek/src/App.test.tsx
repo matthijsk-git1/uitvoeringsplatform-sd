@@ -194,8 +194,20 @@ describe('een verlopen sessie (AUD-064)', () => {
     expect(screen.queryByText(/sessie is verlopen/)).toBeNull();
   });
 
-  it('een adres openen zonder sessie: het startscherm zegt dat inloggen eerst nodig is', async () => {
-    window.history.replaceState({}, '', '/meldingen/M-1');
+  it('een zaak openen zonder sessie: na het inloggen kom je terug bij deze zaak (AUD-064)', async () => {
+    window.history.replaceState({}, '', '/meldingen/M-1/verslag');
+    render(<App />);
+
+    expect((await screen.findByText(/niet ingelogd, of je sessie is verlopen/)).textContent).toContain(
+      'Na het inloggen kom je terug bij deze zaak.',
+    );
+    expect((await screen.findByRole('link', { name: 'Inloggen bij Vlietdorp' })).getAttribute('href')).toBe(
+      '/auth/inloggen/vlietdorp?scherm=verslag&zaak=M-1',
+    );
+  });
+
+  it('een ander adres openen zonder sessie: het startscherm zegt dat inloggen eerst nodig is', async () => {
+    window.history.replaceState({}, '', '/taken');
     render(<App />);
 
     expect((await screen.findByText(/niet ingelogd, of je sessie is verlopen/)).textContent).toContain(

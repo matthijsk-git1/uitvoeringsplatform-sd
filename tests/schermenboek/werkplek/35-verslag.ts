@@ -109,12 +109,20 @@ export const scherm: Scherm = {
     },
     {
       naam: 'sessie-verlopen',
-      beschrijving: 'Na een verlopen sessie bij opslaan sluit het formulier en verdwijnt de dossierinhoud',
+      beschrijving: 'De sessie verliep tijdens het schrijven (401): de tekst blijft staan, met hoe je verder kunt',
       adres,
       bff: { [`GET ${PAD}`]: ok(concept), [opgeslagen]: { status: 401 } },
       handeling: (pagina) => pagina.getByRole('button', { name: 'Opslaan' }).click(),
       klaar: (pagina) =>
-        pagina.getByRole('alert').filter({ hasText: 'Je sessie is verlopen of je hebt geen toegang meer.' }),
+        pagina.getByRole('alert').filter({ hasText: 'Je sessie is verlopen; het concept is niet opgeslagen.' }),
+    },
+    {
+      naam: 'toegang-vervallen',
+      beschrijving: 'Zonder toegang bij opslaan (404) sluit het formulier en verdwijnt de dossierinhoud',
+      adres,
+      bff: { [`GET ${PAD}`]: ok(concept), [opgeslagen]: { status: 404 } },
+      handeling: (pagina) => pagina.getByRole('button', { name: 'Opslaan' }).click(),
+      klaar: (pagina) => pagina.getByRole('alert').filter({ hasText: 'Je hebt geen toegang meer tot deze melding.' }),
     },
     {
       naam: 'delen-bevestigen',

@@ -17,10 +17,10 @@ export interface InlogPoging {
   readonly nonce: string;
   readonly codeVerifier: string;
   /**
-   * Het portaal: het bericht waar de inwoner na het inloggen heen gaat, als getoetst ID (`doel-na-inloggen.ts`;
-   * ADR-0031, aanvulling 2026-12-05). Blijft in de BFF, niet in een cookie of de state naar de realm.
+   * Het pad na het inloggen, door de BFF zelf gebouwd (`doel-na-inloggen.ts`; ADR-0018, aanvulling 2026-12-05 en
+   * 2026-12-25). Blijft in de BFF, niet in een cookie of de state naar de realm.
    */
-  readonly bericht?: string | undefined;
+  readonly doel?: string | undefined;
 }
 
 export interface SessieOpslag {

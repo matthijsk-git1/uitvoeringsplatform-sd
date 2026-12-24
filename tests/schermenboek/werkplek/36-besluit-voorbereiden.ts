@@ -124,6 +124,16 @@ export const scherm: Scherm = {
       klaar: (pagina) => pagina.getByRole('status').getByText('Het concept is opgeslagen.'),
     },
     {
+      naam: 'sessie-verlopen',
+      beschrijving:
+        'De sessie verliep tijdens het schrijven (401): de tekst blijft staan, met bovenaan hoe je verder kunt',
+      adres,
+      bff: { [BESCHIKKING]: ok(conceptOnvolledig), [OPSLAAN]: { status: 401 } },
+      handeling: (pagina) => pagina.getByRole('button', { name: 'Concept opslaan' }).click(),
+      klaar: (pagina) =>
+        pagina.getByRole('alert').getByText(/^Je sessie is verlopen\. Het concept is niet opgeslagen\./),
+    },
+    {
       naam: 'opslaan-geweigerd',
       beschrijving: 'De API weigert het opslaan (422): de einddatum ligt vóór de ingangsdatum',
       adres,

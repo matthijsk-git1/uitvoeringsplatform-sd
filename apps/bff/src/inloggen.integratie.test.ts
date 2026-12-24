@@ -92,7 +92,7 @@ async function inloggenVia(
   redirectUri: string,
   gemeente: string,
   gebruiker: string,
-  /** Bijvoorbeeld `?bericht=...`: het bericht als doel na het inloggen (portaal). */
+  /** Bijvoorbeeld `?bericht=...`: het doel na het inloggen. */
   zoek = '',
 ): Promise<{ pot: Pot; naar: string }> {
   const pot = new Pot();
@@ -254,6 +254,21 @@ describe('/api/* via de BFF naar de echte API (ADR-0018)', () => {
 
   it('zonder sessie: 401, ook als de browser zelf een bearer-token meestuurt', async () => {
     expect((await fetch(`${bff}/api/werkvoorraad`, { headers: { authorization: 'Bearer iets' } })).status).toBe(401);
+  });
+});
+
+describe('terug naar dezelfde zaak na het inloggen in de werkplek (ADR-0018, aanvulling 2026-12-25; AUD-064)', () => {
+  const naarMet = async (zoek: string) =>
+    (await inloggenVia(bff, configuratie.redirectUri, 'vlietdorp', 'fatima', zoek)).naar;
+
+  it('fatima opende het verslag van een zaak zonder sessie: na het inloggen staat ze daar weer', async () => {
+    expect(await naarMet('?scherm=verslag&zaak=M-1')).toBe(`${configuratie.appUrl}/meldingen/M-1/verslag`);
+  });
+
+  it('een adres als nummer: gewoon inloggen, naar de werkplek zelf (KG12)', async () => {
+    expect(await naarMet(`?scherm=verslag&zaak=${encodeURIComponent('//elders.example')}`)).toBe(
+      `${configuratie.appUrl}/`,
+    );
   });
 });
 

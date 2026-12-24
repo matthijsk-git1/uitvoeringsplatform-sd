@@ -384,6 +384,8 @@ export interface CorrectieverzoekTabel {
   persoon: string;
   tekst: string;
   ingediend_op: ColumnType<Date, string, never>;
+  /** De sleutel van de inzending (ADR-0046; migratie 0063); uniek, of null. */
+  inzending: ColumnType<string | null, string | null | undefined, never>;
 }
 
 /** De uitkomst van een correctieverzoek, één per verzoek (R-017; ADR-0029). */
@@ -418,6 +420,8 @@ export interface DocumentTabel {
   /** Intern ID van de consulent. */
   toegevoegd_door: string;
   toegevoegd_op: ColumnType<Date, string, never>;
+  /** De sleutel van de inzending (ADR-0046; migratie 0063); uniek, of null. */
+  inzending: ColumnType<string | null, string | null | undefined, never>;
 }
 
 /** Vrijgegeven aan de inwoner (R-018), één per document; alleen toevoegen. */

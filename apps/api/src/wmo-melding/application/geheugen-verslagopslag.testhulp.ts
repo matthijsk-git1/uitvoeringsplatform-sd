@@ -139,6 +139,7 @@ export class GeheugenVerslagopslag implements Verslagtransacties, PortaalVerslag
       ],
       correctieverzoeken: async (verslag) => this.correctieverzoeken.filter((v) => v.verslag === verslag),
       correctieverzoek: async (id) => this.correctieverzoeken.find((v) => v.id === id),
+      correctieverzoekBijInzending: async (inzending) => this.correctieverzoeken.find((v) => v.inzending === inzending),
       voegCorrectieverzoekToe: async (verzoek) => {
         eisLock(meldingVan(verzoek.verslag));
         this.correctieverzoeken.push({ ...verzoek, afhandeling: null });

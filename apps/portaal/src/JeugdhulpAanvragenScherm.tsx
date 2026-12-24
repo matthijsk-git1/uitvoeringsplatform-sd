@@ -39,7 +39,7 @@ export function JeugdhulpAanvragenScherm() {
   const [geprobeerd, zetGeprobeerd] = useState(false);
   const [verzendfout, zetVerzendfout] = useState<Verzendfout>(null);
   const { bezig, verzend } = useVerzending();
-  const inzending = useInzending();
+  const [inzending] = useInzending();
   const kop = useRef<HTMLDivElement>(null);
 
   useEffect(() => {

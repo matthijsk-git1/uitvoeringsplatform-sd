@@ -46,6 +46,8 @@ export interface NieuwCorrectieverzoek {
   readonly tekst: string;
   /** ISO-tijdstip. */
   readonly ingediendOp: string;
+  /** De sleutel van de inzending uit het portaal (ADR-0046); zonder sleutel leeg. */
+  readonly inzending?: string | undefined;
 }
 
 /**
@@ -119,6 +121,8 @@ export interface Verslagopslag {
   /** De correctieverzoeken bij het verslag, oplopend op het tijdstip van indienen. */
   correctieverzoeken(verslag: string): Promise<OpgeslagenCorrectieverzoek[]>;
   correctieverzoek(id: string): Promise<OpgeslagenCorrectieverzoek | undefined>;
+  /** Het verzoek dat met deze sleutel binnenkwam, ook als het bij een ander verslag hoort (ADR-0046). */
+  correctieverzoekBijInzending(inzending: string): Promise<OpgeslagenCorrectieverzoek | undefined>;
   voegCorrectieverzoekToe(verzoek: NieuwCorrectieverzoek): Promise<void>;
   /** Een taak `correctieverzoek` bij de melding, zonder eigenaar: die wordt afgeleid (ADR-0029). */
   voegCorrectietaakToe(melding: string, correctieverzoek: string): Promise<void>;

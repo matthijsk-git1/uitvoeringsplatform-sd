@@ -187,6 +187,7 @@ describe('toevoegen', () => {
       herkomst: 'consulent',
       onderwerp: 'Synthetisch: foto van de drempel bij de achterdeur',
       inhoud: btoa('%PDF-   '),
+      inzending: expect.stringMatching(/^[0-9a-f-]{36}$/) as unknown,
     });
     const post = bff.verzoeken.find((v) => v.methode === 'POST');
     expect(post?.headers.get('x-werkplek')).toBe('1');
@@ -248,6 +249,68 @@ describe('toevoegen', () => {
 
     expect(await status()).toContain('is toegevoegd');
     expect(bff.verzoeken.filter((v) => v.methode === 'POST')).toHaveLength(1);
+  });
+
+  // ADR-0046: de API herkent dezelfde inzending aan de sleutel.
+  let sleutels: unknown[] = [];
+  beforeEach(() => {
+    sleutels = [];
+  });
+  /** Een antwoord op toevoegen dat de sleutel uit de body onthoudt. */
+  const onthoud =
+    (antwoord: ReturnType<Route>): Route =>
+    (init) => {
+      sleutels.push((JSON.parse(String(init?.body)) as { inzending?: unknown }).inzending);
+      return antwoord;
+    };
+
+  it('opnieuw na een onzeker antwoord: dezelfde sleutel en één rij; het volgende document krijgt een nieuwe', async () => {
+    let gevraagd = 0;
+    bff.routes[LIJST] = () => ({ status: 200, lichaam: gevraagd++ === 0 ? [offerte] : [offerte, fotoVanDeConsulent] });
+    bff.routes[TOEVOEGEN] = onthoud({ status: 504 });
+    await open();
+    vulIn({ bestand: pdf(), soort: 'Overig', herkomst: 'Consulent', omschrijving: 'foto' });
+    voegToe();
+    await screen.findByRole('alert');
+    await waitFor(() => expect(rijen()).toHaveLength(2));
+
+    bff.routes[TOEVOEGEN] = onthoud({ status: 201, lichaam: fotoVanDeConsulent });
+    voegToe();
+    expect(await status()).toContain('is toegevoegd');
+    expect(rijen()).toHaveLength(2);
+
+    vulIn({ bestand: pdf(), soort: 'Overig', herkomst: 'Consulent', omschrijving: 'nog een foto' });
+    voegToe();
+    await waitFor(() => expect(sleutels).toHaveLength(3));
+    const [eerste, tweede, nieuw] = sleutels;
+    expect(eerste).toMatch(/^[0-9a-f-]{36}$/);
+    expect(tweede).toBe(eerste);
+    expect(nieuw).not.toBe(eerste);
+  });
+
+  it('na een wijziging was het eerste document al toegevoegd (409): dat staat er, met de lijst opnieuw; nog een keer voegt het nieuwe toe', async () => {
+    let gevraagd = 0;
+    bff.routes[LIJST] = () => ({ status: 200, lichaam: gevraagd++ === 0 ? [] : [offerte] });
+    bff.routes[TOEVOEGEN] = onthoud({ status: 409, lichaam: { reden: 'al ontvangen' } });
+    await open();
+    vulIn({ bestand: pdf(), soort: 'Overig', herkomst: 'Consulent', omschrijving: 'foto' });
+    voegToe();
+
+    const melding = (await screen.findByRole('alert')).textContent;
+    expect(melding).toContain('Je vorige document was al toegevoegd en staat in de lijst');
+    expect(melding).toContain('Dit document is nog niet toegevoegd');
+    await waitFor(() => expect(rijen()).toHaveLength(1));
+    expect((screen.getByLabelText('Omschrijving van het document') as HTMLInputElement).value).toBe('foto');
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Document toevoegen' })),
+    );
+
+    bff.routes[TOEVOEGEN] = onthoud({ status: 201, lichaam: fotoVanDeConsulent });
+    voegToe();
+    expect(await status()).toContain('is toegevoegd');
+    expect(rijen()).toHaveLength(2);
+    const [eerste, tweede] = sleutels;
+    expect(tweede).not.toBe(eerste);
   });
 
   it('de omschrijving zonder spaties eromheen', async () => {

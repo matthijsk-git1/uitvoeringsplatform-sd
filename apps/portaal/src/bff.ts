@@ -565,12 +565,20 @@ export async function reageer(
   return (await json(antwoord, reactieOpgeslagenSchema)).reactie;
 }
 
-/** Correctie vragen op de versie die de inwoner las (R-017); de tekst is verplicht. */
-export async function vraagCorrectie(id: string, versie: number, tekst: string): Promise<CorrectieInHetVerslag> {
+/**
+ * Correctie vragen op de versie die de inwoner las (R-017); de tekst is verplicht. `inzending` is bij elke poging dezelfde
+ * (ADR-0046); 409 als er met die sleutel al iets anders is ontvangen, of als er een nieuwere versie is.
+ */
+export async function vraagCorrectie(
+  id: string,
+  versie: number,
+  tekst: string,
+  inzending: string,
+): Promise<CorrectieInHetVerslag> {
   const antwoord = await fetch(`/api/portaal/meldingen/${encodeURIComponent(id)}/verslag/correcties`, {
     method: 'POST',
     headers: { ...CSRF, 'content-type': 'application/json' },
-    body: JSON.stringify({ versie, tekst }),
+    body: JSON.stringify({ versie, tekst, inzending }),
   });
   const gevraagd = await json(antwoord, correctieGevraagdSchema);
   return {

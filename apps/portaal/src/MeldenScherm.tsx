@@ -38,7 +38,7 @@ export function MeldenScherm() {
   const [invoerfout, zetInvoerfout] = useState<string | undefined>();
   // Bij een 503 de tekst "even bezet" (ADR-0033), anders de algemene fout.
   const [verzendfout, zetVerzendfout] = useState<'fout' | 'al ontvangen' | { bezet: string } | null>(null);
-  const inzending = useInzending();
+  const [inzending] = useInzending();
   const { bezig, verzend } = useVerzending();
   const [ingediend, zetIngediend] = useState<Ingediend | undefined>();
   const kop = useRef<HTMLDivElement>(null);

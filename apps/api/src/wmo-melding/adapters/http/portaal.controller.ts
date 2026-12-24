@@ -110,7 +110,12 @@ const voorkeurSchema = z.strictObject({
   wilKennisgeving: z.boolean().optional(),
 });
 // Alleen de vorm; leeg of te lang toetst de use case (422 met een auditregel, R-017).
-const correctieSchema = z.strictObject({ versie: gelezenVersie, tekst: z.string().max(4_000).optional() });
+const correctieSchema = z.strictObject({
+  versie: gelezenVersie,
+  tekst: z.string().max(4_000).optional(),
+  /** Dezelfde sleutel nog een keer is hetzelfde verzoek (ADR-0046). */
+  inzending: z.uuid().optional(),
+});
 
 function leesMelding(body: unknown): Meldinginvoer {
   const uitkomst = meldingSchema.safeParse(body);

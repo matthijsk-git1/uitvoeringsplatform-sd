@@ -116,6 +116,14 @@ export const scherm: Scherm = {
       klaar: (pagina) => pagina.getByRole('alert').getByText(/^De gemeente heeft het verslag intussen aangepast/),
     },
     {
+      naam: 'correctie-al-ontvangen',
+      beschrijving: 'De eerste poging kwam aan, en daarna veranderde de inwoner de tekst (409, ADR-0046)',
+      adres,
+      bff: met(CORRECTIE, { status: 409, lichaam: { reden: 'al ontvangen' } }),
+      handeling: vraagCorrectie,
+      klaar: (pagina) => pagina.getByRole('alert').getByText(/^Uw vorige correctieverzoek was al ontvangen/),
+    },
+    {
       naam: 'correctie-fout',
       beschrijving: 'Het correctieverzoek kon niet worden verstuurd',
       adres,

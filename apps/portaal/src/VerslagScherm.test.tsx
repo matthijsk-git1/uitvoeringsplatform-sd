@@ -135,7 +135,11 @@ describe('mijn zaken (P3)', () => {
     expect((await screen.findByRole('status')).textContent).toBe('Uw correctieverzoek is verstuurd.');
     const post = bff.verzoeken.find((v) => v.methode === 'POST');
     expect(post?.headers.get('X-Werkplek')).toBe('1');
-    expect(JSON.parse(post?.lichaam ?? '')).toEqual({ versie: 1, tekst: 'Ik woon niet alleen, ik woon samen.' });
+    expect(JSON.parse(post?.lichaam ?? '')).toEqual({
+      versie: 1,
+      tekst: 'Ik woon niet alleen, ik woon samen.',
+      inzending: expect.stringMatching(/^[0-9a-f-]{36}$/) as unknown,
+    });
     const link = screen.getByRole('link', { name: 'Uw correctieverzoek van 28 oktober 2026' });
     expect(link.getAttribute('href')).toBe('/meldingen/M-1/correcties/CV-1');
     expect(link.parentElement?.textContent).toContain('open, de consulent bekijkt uw verzoek');

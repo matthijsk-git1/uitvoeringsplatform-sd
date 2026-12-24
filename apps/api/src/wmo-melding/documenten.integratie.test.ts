@@ -1,4 +1,5 @@
 import 'reflect-metadata';
+import { randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -387,5 +388,21 @@ describe('een andere gemeente (iris en anita, Heuvelstad)', () => {
     expect(await auditOp(vlietdorp)).toEqual(inVlietdorp);
     expect(await documentenBij(vlietdorp)).toEqual(voor);
     expect(await documentenBij(heuvelstad)).toEqual([]);
+  });
+});
+
+describe('dezelfde inzending nog een keer (ADR-0046)', () => {
+  it('dezelfde inzending drie keer tegelijk en daarna nog eens: één document (GC-208, ADR-0046)', async () => {
+    const body = { ...document(), inzending: randomUUID() };
+    const antwoorden = await Promise.all(Array.from({ length: 3 }, () => vraag('POST', documenten(), 'fatima', body)));
+    antwoorden.push(await vraag('POST', documenten(), 'fatima', body));
+
+    expect(antwoorden.map((a) => a.status)).toEqual([201, 201, 201, 201]);
+    expect(new Set(await Promise.all(antwoorden.map((a) => a.text()))).size).toBe(1);
+    const rijen = databases.voor(vlietdorp).selectFrom('document').select('id').where('inzending', '=', body.inzending);
+    expect(await rijen.execute()).toHaveLength(1);
+    const anders = await vraag('POST', documenten(), 'fatima', { ...body, onderwerp: 'iets anders' });
+    expect(anders.status).toBe(409);
+    expect(await anders.json()).toMatchObject({ reden: 'al ontvangen' });
   });
 });

@@ -126,6 +126,88 @@ describe('correctie vragen: randgevallen (R-017)', () => {
   });
 });
 
+describe('hetzelfde correctieverzoek nog een keer (GC-207; RG13, ADR-0046)', () => {
+  const INZENDING = '3f2c1a90-7c55-4c1e-9a53-0d8f1f6f2b11';
+  const invoer = (tekst = 'Ik woon samen.', inzending: string | undefined = INZENDING) => ({ tekst, inzending });
+
+  it('GC-207: hetzelfde antwoord, geen tweede verzoek of taak, en een eigen auditregel; een andere tekst geweigerd', async () => {
+    const { opslag, vragen } = opzet();
+    const eerste = await vragen.vragen(KEES, 'M-1', invoer());
+    opslag.audit = [];
+
+    expect(await vragen.vragen(KEES, 'M-1', invoer('  Ik woon samen. '))).toEqual(eerste);
+
+    expect(opslag.correctieverzoeken).toHaveLength(1);
+    expect(opslag.taken).toHaveLength(1);
+    expect(regels(opslag).map((r) => [r.actor, r.handeling, r.objecttype, r.objectId, r.doel])).toEqual([
+      ['P-1', 'correctie vragen herhaald', 'verslag', 'V-1', 'eigen zaak volgen'],
+    ]);
+
+    opslag.audit = [];
+    const geweigerd = await fout(vragen.vragen(KEES, 'M-1', invoer('Ik woon in een ander huis.')));
+    expect(geweigerd).toMatchObject({ reden: 'al ontvangen' });
+    expect(regels(opslag).map((r) => [r.handeling, r.objectId])).toEqual([['correctie vragen geweigerd', 'V-1']]);
+    expect(opslag.correctieverzoeken.map((v) => v.tekst)).toEqual(['Ik woon samen.']);
+  });
+
+  it('het antwoord raakte kwijt en intussen is er versie 2: het eerste verzoek telt, een nieuw verzoek op versie 1 niet', async () => {
+    const { opslag, vragen } = opzet();
+    const eerste = await vragen.vragen(KEES, 'M-1', { ...invoer(), versie: 1 });
+    const versies = opslag.versies.get('V-1') ?? [];
+    opslag.versies.set('V-1', [...versies, { ...versies[0]!, versie: 2, verstrektOp: '2026-10-28T09:00:00.000Z' }]);
+
+    expect(await vragen.vragen(KEES, 'M-1', { ...invoer(), versie: 1 })).toEqual(eerste);
+
+    const nieuw = { ...invoer('Iets anders.', '9b2f7c10-1c5e-4f0a-8d4e-2a6b9c3d5e77'), versie: 1 };
+    expect(await fout(vragen.vragen(KEES, 'M-1', nieuw))).toMatchObject({ reden: 'verslag veranderd' });
+    expect(opslag.correctieverzoeken).toHaveLength(1);
+  });
+
+  it('dezelfde tekst na het lezen van versie 2 is een ander verzoek: 409, zodat het niet ongemerkt verdwijnt', async () => {
+    const { opslag, vragen } = opzet();
+    await vragen.vragen(KEES, 'M-1', { ...invoer(), versie: 1 });
+    const versies = opslag.versies.get('V-1') ?? [];
+    opslag.versies.set('V-1', [...versies, { ...versies[0]!, versie: 2, verstrektOp: '2026-10-28T09:00:00.000Z' }]);
+    opslag.audit = [];
+
+    const geweigerd = await fout(vragen.vragen(KEES, 'M-1', { ...invoer(), versie: 2 }));
+
+    expect(geweigerd).toMatchObject({ reden: 'al ontvangen' });
+    expect(regels(opslag).map((r) => [r.handeling, r.objectId])).toEqual([['correctie vragen geweigerd', 'V-1']]);
+    expect(opslag.correctieverzoeken).toHaveLength(1);
+  });
+
+  it('een andere tekst: 409, niets gewijzigd, met een auditregel; de tekst staat niet in de audit', async () => {
+    const { opslag, vragen } = opzet();
+    await vragen.vragen(KEES, 'M-1', invoer());
+    opslag.audit = [];
+
+    expect(statusVoorWeigering(await fout(vragen.vragen(KEES, 'M-1', invoer('Geheim: iets anders'))))).toBe(409);
+
+    expect(opslag.correctieverzoeken.map((v) => v.tekst)).toEqual(['Ik woon samen.']);
+    expect(regels(opslag).map((r) => [r.handeling, r.objectId])).toEqual([['correctie vragen geweigerd', 'V-1']]);
+    expect(JSON.stringify(opslag.audit)).not.toContain('Geheim');
+  });
+
+  it('de sleutel van een verzoek bij een andere melding of van een ander: dezelfde 409', async () => {
+    const { opslag, vragen } = opzet();
+    await vragen.vragen(KEES, 'M-1', invoer());
+    const eigen = await fout(vragen.vragen(KEES, 'M-1', invoer('anders')));
+    const eerste = opslag.correctieverzoeken[0];
+    if (eerste === undefined) throw new Error('Geen verzoek');
+    for (const anders of [{ persoon: 'P-2' }, { verslag: 'V-2' }]) {
+      opslag.correctieverzoeken = [{ ...eerste, ...anders }];
+      expect(await fout(vragen.vragen(KEES, 'M-1', invoer()))).toEqual(eigen);
+    }
+  });
+
+  it('wie de cliënt niet is, krijgt 404, ook met de sleutel van een bestaand verzoek', async () => {
+    const { vragen } = opzet();
+    await vragen.vragen(KEES, 'M-1', invoer());
+    expect(statusVoorWeigering(await fout(vragen.vragen(MARIEKE, 'M-1', invoer())))).toBe(404);
+  });
+});
+
 describe('correctie inzien en het verslag in het portaal (R-017)', () => {
   it('een verzoek bij een andere melding bestaat hier niet: 404 met raadplegen geweigerd op de melding', async () => {
     const { opslag, vragen, inzien } = opzet();

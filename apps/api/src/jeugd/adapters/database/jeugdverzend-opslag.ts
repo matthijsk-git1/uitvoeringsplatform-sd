@@ -54,7 +54,8 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdverzendo
     teToetsen: async (bericht) => {
       const rij = await trx
         .selectFrom('jeugdbericht_te_verzenden')
-        .selectAll()
+        // Niet meer dan de toets van het gezag nodig heeft: de geboortedatum telt niet (R-039).
+        .select(['aanvraag', 'ouder', 'bsn_ouder', 'jeugdige', 'bsn_jeugdige', 'geblokkeerd'])
         .where('id', '=', bericht)
         .executeTakeFirst();
       return (
@@ -64,9 +65,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdverzendo
           bsnOuder: parseBsn(rij.bsn_ouder),
           jeugdige: rij.jeugdige,
           bsnJeugdige: parseBsn(rij.bsn_jeugdige),
-          geboortedatum: rij.geboortedatum,
           geblokkeerd: rij.geblokkeerd,
-          toegewezenOp: rij.toegewezen_op.toISOString(),
         }
       );
     },

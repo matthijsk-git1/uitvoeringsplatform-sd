@@ -237,8 +237,10 @@ function TerVaststelling({
             </Paragraph>
             {perPost && (
               <Paragraph>
-                De ouder stemde niet in met berichten via het portaal. Na het vaststellen verstuurt de consulent het
-                besluit per post; pas dan is het bekendgemaakt.
+                {(b.kind.leeftijd ?? 0) >= 12
+                  ? 'Het kind is twaalf of ouder. De ouder kan de aanvraag dan niet meer in het portaal bekijken.'
+                  : 'De ouder stemde niet in met berichten via het portaal.'}{' '}
+                Na het vaststellen verstuurt de consulent het besluit per post; pas dan is het bekendgemaakt.
               </Paragraph>
             )}
             <Button id={KNOP} purpose="primary" onClick={() => zetVraag(true)}>

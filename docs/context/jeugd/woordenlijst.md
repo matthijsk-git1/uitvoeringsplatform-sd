@@ -8,7 +8,7 @@ voorstel [P] tot ze in de code staan; ADR-0042 en ADR-0043 zijn besloten.
 
 | Begrip | Code | Betekenis | Bron |
 | --- | --- | --- | --- |
-| Jeugdige | `jeugdige` | Het kind voor wie hulp wordt gevraagd. In deze route jonger dan twaalf. | B-024 art. 1.1 [F]; JB6 |
+| Jeugdige | `jeugdige` | Het kind voor wie hulp wordt gevraagd. Bij het aanvragen jonger dan twaalf. | B-024 art. 1.1 [F]; JB6 |
 | Ouder | `ouder` | Een ouder volgens de Jeugdwet. Dat kan ook een stiefouder of andere verzorger zijn. Zegt niets over gezag. | B-024 art. 1.1 [F] |
 | Gezag | `gezag` | Ouderlijk gezag of voogdij over een minderjarige. | B-057 art. 1:245 [F] |
 | Gezagsdrager | `gezagsdrager` | Wie op dit moment gezag heeft. | B-057 [F]; B-061 OP002 |

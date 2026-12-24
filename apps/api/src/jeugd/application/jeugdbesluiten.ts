@@ -4,10 +4,11 @@ import { dagInNederland } from '../../kalender/domain/dag-in-nederland.js';
 import { type Kalenderdatum, kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { houdtHetBesluitTegen } from '../domain/andere-ouder.js';
 import type { Beoordeling } from '../domain/beoordeling.js';
-import type { Bevoegdheid } from '../domain/bevoegdheid.js';
+import type { Bevoegdheid, Gezagsuitkomst } from '../domain/bevoegdheid.js';
 import {
   type Bekendmakingskanaal,
   type Besluitinhoud,
+  kanaalVoor,
   maakBekend,
   type RedenNietVaststellen,
   redenNietVaststellen,
@@ -38,7 +39,7 @@ import type { KinderenToetsen } from './kinderen-toetsen.js';
 import type { Toewijzingsberichten } from './toewijzingsberichten.js';
 
 // R-043 Vaststellen, door de jeugdbesluitvormer (docs/context/jeugd/regels.md). Stemde de ouder in met berichten via het portaal, dan
-// is dat ook bekendmaken; anders verstuurt de consulent het besluit daarna per post (`besluit-per-post.ts`). Hij werkt op rol en doel, zonder
+// is dat ook bekendmaken; anders, en als het kind twaalf is, verstuurt de consulent het besluit daarna per post (`besluit-per-post.ts`). Hij werkt op rol en doel, zonder
 // toewijzing, en ziet alleen wat nu ter vaststelling is aangeboden. Elke weigering op een nummer is "bestaat niet", met
 // één auditregel (V-J21).
 // Bij het vaststellen vraagt het systeem opnieuw wie het gezag heeft (R-039), buiten een transactie en pas als al het andere
@@ -143,7 +144,7 @@ async function redenTegen(
   opslag: Jeugdwerkopslag,
   besluitvormer: Jeugdmedewerker,
   { aanvraag, voorbereiders }: Aangeboden,
-  bevoegdheid: Pick<Bevoegdheid, 'uitkomst' | 'andereOuderNodig'>,
+  bevoegdheid: Pick<Bevoegdheid<Gezagsuitkomst>, 'uitkomst' | 'andereOuderNodig'>,
 ): Promise<RedenNietVaststellen | null> {
   const { functie, mandaatbesluit } = await opslag.ondertekening();
   const blokkade = await opslag.laatsteBlokkade({ ouder: aanvraag.aanvrager, jeugdige: aanvraag.jeugdige });
@@ -194,7 +195,7 @@ export class Jeugdbesluiten {
       // Zonder het telefoonnummer van de ouder: dat is alleen voor het bericht aan de aanbieder.
       const { motivering, ingangsdatum, einddatum, omvang, redenNietViaBerichtenverkeer } = concept.inhoud;
       const zaak = await zaakdeelVan(opslag, aanvraag, this.#vandaag());
-      const kanaal: Bekendmakingskanaal = zaak.instemmingPortaal ? 'portaal' : 'post';
+      const kanaal = kanaalVoor({ instemming: zaak.instemmingPortaal, leeftijd: zaak.kind.leeftijd });
       return {
         id,
         voorziening: zaak.voorziening,
@@ -294,8 +295,9 @@ export class Jeugdbesluiten {
           );
           if (vastgesteld === undefined) throw new Error('Een aangeboden besluit is niet volledig');
           const nieuw = { aanvraag: id, concept: concept.versie, actor: besluitvormer.id };
-          // B-007 art. 2:8: via het portaal alleen met instemming. Per post maakt pas de verzending het besluit bekend.
-          if (aanvraag.instemmingPortaalOp === null) {
+          // B-007 art. 2:8: via het portaal alleen met instemming, en alleen als de ouder het daar kan openen. Per post maakt pas de
+          // verzending het besluit bekend.
+          if (kanaalVoor({ instemming: zaak.instemmingPortaal, leeftijd: zaak.kind.leeftijd }) === 'post') {
             await opslag.voegBesluitToe({ ...nieuw, besluit: vastgesteld, kanaal: 'post', bekendgemaaktOp: null });
             await opslag.schrijfAudit(regel(VASTSTELLEN_VOOR_POST));
             return { klaar: { id, dagtekening, bezwaarTot: null } };

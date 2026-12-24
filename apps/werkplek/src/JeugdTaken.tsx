@@ -21,6 +21,11 @@ export const JEUGDTAAK: Record<Jeugdtaak, { naam: string; uitleg: string }> = {
     uitleg:
       'De ouder kan de aanvraag niet meer in het portaal bekijken. Is er nog geen besluit, dan gaat het straks per post, ook als de ouder berichten via het portaal wilde. Bespreek de aanvraag met het kind en de ouder.',
   },
+  'besluit opnieuw aanbieden': {
+    naam: 'Besluit opnieuw aanbieden',
+    uitleg:
+      'De gemeente wijzigde na het aanbieden wie het besluit ondertekent. Het wacht daardoor niet meer op vaststellen. Controleer het concept en bied het opnieuw aan.',
+  },
   'besluit versturen': {
     naam: 'Besluit versturen',
     uitleg:
@@ -98,7 +103,7 @@ export function JeugdTaken({ zaak, onAfloop }: Handelprops) {
             <Paragraph>
               <strong>{naam}.</strong> {uitleg}
             </Paragraph>
-            {taak === 'besluit versturen' && (
+            {(taak === 'besluit versturen' || taak === 'besluit opnieuw aanbieden') && (
               <Paragraph>
                 <Link href={`/jeugd/aanvragen/${encodeURIComponent(zaak.id)}/besluit`}>Naar het besluit</Link>
               </Paragraph>

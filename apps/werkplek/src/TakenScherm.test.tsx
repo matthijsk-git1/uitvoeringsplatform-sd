@@ -579,6 +579,27 @@ it('een vastgestelde beschikking die nog op de post moet: een taak met de weg na
   expect(screen.queryByRole('button', { name: /afhandelen/i })).toBeNull();
 });
 
+it('een besluit dat opnieuw moet worden aangeboden: waarom, en de weg naar het besluit, zonder afhandelknop (R-028)', async () => {
+  bff.routes['GET /api/taken'] = ok({
+    taken: [
+      {
+        id: 'opnieuw-1',
+        soort: 'besluit opnieuw aanbieden',
+        melding: 'M-1',
+        correctieverzoek: null,
+        sinds: '2027-02-15T09:00:00.000Z',
+      },
+    ],
+  });
+  open();
+  expect((await screen.findByRole('link', { name: 'Bekijk besluit bij melding M-1' })).getAttribute('href')).toBe(
+    '/meldingen/M-1/besluit',
+  );
+  expect(screen.getByText('Besluit opnieuw aanbieden')).toBeDefined();
+  expect(screen.getByText(/^De gemeente wijzigde na het aanbieden de toets of wie er ondertekent/)).toBeDefined();
+  expect(screen.queryByRole('button', { name: /afhandelen/i })).toBeNull();
+});
+
 it('AUD-020: een teruggestuurd besluit leidt naar het besluit zonder losse afhandelknop', async () => {
   bff.routes['GET /api/taken'] = ok({
     taken: [

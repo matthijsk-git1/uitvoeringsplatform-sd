@@ -374,7 +374,9 @@ function standInWoorden(b: BeschikkingMetAanvraag): string {
         ? `Goedgekeurd bij de toets (${versie}). De conceptbeschikking wacht op vaststellen.`
         : `Aangeboden (${versie}). De conceptbeschikking wacht op vaststellen; deze gemeente toetst niet vooraf.`;
     case 'aanbieding vervallen':
-      return `Aanbieding vervallen (${versie}). Na het aanbieden is een nieuwe versie van het verslag verstrekt. Lees het verslag, controleer het concept en bied het opnieuw aan.`;
+      return b.vervallenDoor === 'inrichting veranderd'
+        ? `Aanbieding vervallen (${versie}). Na het aanbieden wijzigde de gemeente de toets of wie het besluit ondertekent. Controleer het concept en bied het opnieuw aan.`
+        : `Aanbieding vervallen (${versie}). Na het aanbieden is een nieuwe versie van het verslag verstrekt. Lees het verslag, controleer het concept en bied het opnieuw aan.`;
     case 'vastgesteld, nog te versturen':
       return `De beschikking is vastgesteld op ${datumOfOnbekend(b.vastgesteld?.dagtekening ?? null)}, en moet nog per post naar de inwoner. Tot die dag is ze niet bekendgemaakt, en loopt de beslistermijn door.`;
     case 'bekendgemaakt':

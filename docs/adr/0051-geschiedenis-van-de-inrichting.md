@@ -48,7 +48,8 @@ Optie A, met migratie 0065.
 - Positief: achteraf is te zien wie een instelling wijzigde, wanneer, en wat er eerst stond.
 - Negatief: `scripts/lokaal.sh` en de testdrivers zetten bij elke start verdeelregels neer. Die geven nu ook regels in de geschiedenis en de audit.
 - Negatief: na een herstel zijn de waarden van een wijziging van na de back-up weg. Alleen de auditregel zegt nog dat ze er was.
-- Dit houdt niets tegen: een wijziging werkt nog steeds direct door. Het bewaken van een aangeboden besluit is AUD-016.
+- Dit houdt niets tegen: een wijziging werkt nog steeds direct door. Een aangeboden besluit is bewaakt in ADR-0037, aanvulling
+  2026-12-24 (AUD-016).
 - Geen ingangsdatum en geen goedkeuring door een tweede persoon; die horen bij het beheerscherm (AUD-014). Een andere bewaartermijn verschuift
   nog steeds de vroegste dag van bestaande zaken (ADR-0040).
 - [A] De beheerrol is eigenaar van de tabellen en kan een trigger uitzetten (M6 in `docs/dreigingsmodel/werkvoorraad.md`).

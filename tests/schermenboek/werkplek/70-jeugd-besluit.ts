@@ -5,6 +5,7 @@ import {
   conceptJeugdbesluit,
   ingetrokkenJeugdbesluit,
   leegJeugdbesluit,
+  opnieuwAanTeBiedenJeugdbesluit,
   perPostVerstuurdJeugdbesluit,
   teVersturenJeugdbesluit,
 } from '../../../apps/werkplek/src/voorbeelden/jeugdbesluit.ts';
@@ -73,6 +74,13 @@ export const scherm: Scherm = {
       bff: { [BESLUIT]: ok(conceptJeugdbesluit), [AANBIEDEN]: ok(aangebodenJeugdbesluit) },
       handeling: (pagina) => pagina.getByRole('button', { name: 'Aanbieden om vast te stellen' }).click(),
       klaar: (pagina) => pagina.getByRole('status').getByText(/^Het besluit is aangeboden/),
+    },
+    {
+      naam: 'opnieuw-aanbieden',
+      beschrijving: 'Na het aanbieden wijzigde de gemeente wie er ondertekent: opnieuw aanbieden (R-043)',
+      adres: ADRES,
+      bff: { [BESLUIT]: ok(opnieuwAanTeBiedenJeugdbesluit) },
+      klaar: (pagina) => pagina.getByText(/^Het concept wacht niet meer op vaststellen/),
     },
     {
       naam: 'niet-aangeboden',

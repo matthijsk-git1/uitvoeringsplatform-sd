@@ -51,6 +51,10 @@ const STANDEN: Record<Besluitstand, string> = {
   ingetrokken: 'De ouder heeft de aanvraag ingetrokken. Er komt geen besluit.',
 };
 
+/** Aangeboden, en daarna wijzigde de gemeente wie er ondertekent (R-043). */
+const OPNIEUW_AANBIEDEN =
+  'Het concept wacht niet meer op vaststellen: de gemeente wijzigde na het aanbieden wie het besluit ondertekent. Controleer het en bied het opnieuw aan.';
+
 type Formulier = Omit<Besluitinvoer, 'omvang'> & { volume: string; eenheid: string; frequentie: string };
 type Veldnaam = keyof Formulier;
 
@@ -318,7 +322,7 @@ function Voorbereiden({
       </div>
       <Kaart titel="Stand">
         <Paragraph>
-          {STANDEN[besluit.stand]}
+          {besluit.inrichtingVeranderd ? OPNIEUW_AANBIEDEN : STANDEN[besluit.stand]}
           {besluit.opgeslagenOp !== null && ` Versie ${versie}, opgeslagen op ${tijdstip(besluit.opgeslagenOp)}.`}
         </Paragraph>
         {nogTeDoen.length > 0 && <Paragraph>{watOntbreekt(nogTeDoen)}</Paragraph>}

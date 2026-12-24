@@ -108,6 +108,7 @@ export async function statusVan(ingelogd: IngelogdePagina, melding: string): Pro
 const SOORT: Readonly<Record<string, string>> = {
   Overdracht: 'overdracht',
   Correctieverzoek: 'correctieverzoek',
+  'Besluit opnieuw aanbieden': 'besluit opnieuw aanbieden',
   'Besluit versturen': 'besluit versturen',
 };
 

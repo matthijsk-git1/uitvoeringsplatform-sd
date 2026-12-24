@@ -16,6 +16,7 @@ import {
   perPostVerstuurd,
   teruggestuurd,
   vastgesteldTeVersturen,
+  vervallenDoorInrichting,
   wachtOpToets,
   wachtOpVaststellen,
   zonderAanvraag,
@@ -531,6 +532,19 @@ describe('de conceptbeschikking (R-028)', () => {
 
     await screen.findByText(/is aangeboden voor de toets/);
     expect(verzoekenNaar(AANBIEDEN).map((v) => v.body)).toEqual([{ versie: 2, verslagversie: 2 }]);
+  });
+
+  it('aanbieding vervallen doordat de gemeente de toets of de ondertekening wijzigde: dat staat er, en opnieuw aanbieden kan (GC-212)', async () => {
+    bff.routes[BESCHIKKING] = ok(vervallenDoorInrichting);
+    bff.routes[AANBIEDEN] = ok(wachtOpToets);
+    open();
+
+    const uitleg = within(await kaart('Stand')).getByText(/^Aanbieding vervallen \(versie 2/);
+    expect(uitleg.textContent).toContain('wijzigde de gemeente de toets of wie het besluit ondertekent');
+    expect(uitleg.textContent).not.toContain('verslag');
+    fireEvent.click(screen.getByRole('button', { name: 'Aanbieden voor de toets' }));
+
+    await screen.findByText(/is aangeboden voor de toets/);
   });
 
   it('teruggestuurd: de reden van de toetser, en geen knop Aanbieden tot er een nieuwe versie is', async () => {

@@ -482,3 +482,39 @@ Gevolgen:
 Open:
 
 - [Q] De instemming intrekken kan nog steeds niet. Moet dat kunnen, en vanaf wanneer werkt het dan? Jurist.
+
+## Aanvulling 2026-12-24 • Een aanbieding geldt ook voor de inrichting van dat moment (AUD-016, migratie 0066)
+
+- Status: besloten. Akkoord van Matthijs op 2026-12-24 op het voorstel "inrichting met geschiedenis", deel 2. Deel 1 is ADR-0051.
+
+Aanleiding:
+
+- [F] De stand van een aangeboden besluit las de toets en de ondertekening uit de instelling van nu. Zette de gemeente de toets uit, dan ging een
+  besluit dat op de toets wachtte, ongetoetst naar de besluitvormer. Wijzigde ze de functie of het mandaatbesluit, dan ging het besluit uit met een
+  ondertekening die bij de toets niemand had gezien.
+
+Opties:
+
+1. Niets doen, en alleen de geschiedenis van ADR-0051. Dan is het achteraf te zien, maar het besluit is al uit.
+2. De aanbieding legt vast wat er gold, en vervalt als dat verandert. De consulent biedt opnieuw aan.
+3. De aanbieding legt vast wat er gold, en het besluit gaat uit met de oude ondertekening. Dan ondertekent iemand op grond van een mandaat dat
+   misschien niet meer bestaat.
+
+Besluit: optie 2 [P], zoals bij een nieuwe versie van het verslag.
+
+- `aanbieding` krijgt `toets`, `functie` en `mandaatbesluit`. `jeugdaanbieding` krijgt `functie` en `mandaatbesluit`: Jeugd kent geen toets.
+- Het vervallen is afgeleid, zoals elke stand (optie 2A). Zet de gemeente de instelling terug voordat er opnieuw is aangeboden, dan geldt de aanbieding
+  weer.
+- Vaststellen, goedkeuren en terugsturen geven `409` met de reden `inrichting veranderd`. Veranderde ook het verslag, dan gaat dat voor.
+- De consulent wijzigde de instelling niet zelf en merkt er dus niets van. Daarom is er een afgeleide taak `besluit opnieuw aanbieden`, bij de Wmo en bij
+  Jeugd. Bij de Wmo staat er sinds wanneer: de dag van aanbieden, want de app-rol kan de geschiedenis van de inrichting niet lezen (ADR-0051).
+- Jeugd houdt zijn vijf standen: het concept is weer `concept`, met `inrichtingVeranderd`. Ook daar wordt een versie voortaan hoogstens één keer met
+  dezelfde beoordeling aangeboden; dezelfde inhoud opnieuw aanbieden is een nieuwe versie.
+- Van een aanbieding van vóór migratie 0066 is niet bekend wat er gold. Ze houdt het gedrag van toen en vervalt niet. Dat is anders dan bij migratie 0054,
+  omdat hier niets erop wijst dat er iets veranderde.
+
+Gevolgen:
+
+- Positief: een besluit gaat niet uit met een toets of ondertekening die bij het aanbieden niet gold.
+- Negatief: wijzigt een gemeente haar mandaatbesluit, dan moet elk besluit dat op dat moment wacht, opnieuw worden aangeboden en getoetst.
+- Omkeerbaarheid: hoog. Down laat de aanbiedingen staan, met het gedrag van vóór deze aanvulling.

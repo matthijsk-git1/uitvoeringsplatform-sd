@@ -9,6 +9,7 @@ export const schema = jeugdbesluitVoorbereidenSchema;
 export const leegJeugdbesluit: JeugdbesluitVoorbereiden = {
   aanvraag: 'JA-1',
   stand: 'geen concept',
+  inrichtingVeranderd: false,
   versie: 0,
   opgeslagenOp: null,
   aanbieders: [
@@ -50,6 +51,12 @@ export const conceptJeugdbesluit: JeugdbesluitVoorbereiden = {
   ontbreekt: [],
   beoordelingOntbreekt: [],
   woonplaatsHoudtTegen: null,
+};
+
+/** Aangeboden, en daarna wijzigde de gemeente wie er ondertekent: het concept ligt weer bij de consulent (R-043). */
+export const opnieuwAanTeBiedenJeugdbesluit: JeugdbesluitVoorbereiden = {
+  ...conceptJeugdbesluit,
+  inrichtingVeranderd: true,
 };
 
 export const aangebodenJeugdbesluit: JeugdbesluitVoorbereiden = {

@@ -8,6 +8,7 @@ import type { Onderwerp } from '../../wmo-melding/domain/verslag.js';
 import type { Bekendmakingskanaal } from '../domain/beschikking.js';
 import {
   isEigenZaak,
+  isOpHuidigeInrichting,
   isOpLaatsteVerslag,
   type Stand,
   standVan,
@@ -128,6 +129,7 @@ export class Besluiten {
           bekendgemaakt: false,
           aangeboden: true,
           uitkomst: a.uitkomst,
+          opHuidigeInrichting: isOpHuidigeInrichting(a.inrichting, instelling),
           opLaatsteVerslag: isOpLaatsteVerslag(a.verslagversie, verslagversies.get(a.melding)),
         });
         const doel = doelBij(medewerker, stand);
@@ -245,8 +247,8 @@ export class Besluiten {
               return { weigering: new BeschikkingGeweigerd('geen toets in deze gemeente') };
             }
             if (dossier.stand === 'ingetrokken') return { weigering: new StandVeranderd('ingetrokken') };
-            // Vóór de andere standen: de toetser hoort dat het verslag veranderde, en niet alleen "niet in deze stand".
-            if (dossier.stand === 'aanbieding vervallen') return { weigering: new StandVeranderd('verslag veranderd') };
+            // Vóór de andere standen: de toetser hoort wat er veranderde, en niet alleen "niet in deze stand".
+            if (dossier.vervallenDoor !== null) return { weigering: new StandVeranderd(dossier.vervallenDoor) };
             if (dossier.stand !== 'wacht op toets' || dossier.laatste === undefined) {
               return { weigering: new StandVeranderd('niet in deze stand') };
             }

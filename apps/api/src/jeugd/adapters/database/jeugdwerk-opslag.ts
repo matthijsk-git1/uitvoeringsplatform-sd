@@ -326,6 +326,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdwerkopsl
         .selectAll()
         .where('aanvraag', '=', aanvraag)
         .orderBy('tijdstip')
+        .orderBy('concept')
         .execute();
       const besluit = await trx
         .selectFrom('jeugdbesluit as b')
@@ -348,6 +349,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdwerkopsl
         aanbiedingen: aanbiedingen.map((a) => ({
           concept: a.concept,
           beoordeling: a.beoordeling,
+          ondertekening: a.ondertekening_vastgelegd ? { functie: a.functie, mandaatbesluit: a.mandaatbesluit } : null,
           tijdstip: a.tijdstip.toISOString(),
         })),
         // De inhoud is precies wat `voegBesluitToe` schreef; de app-rol kan haar niet wijzigen.
@@ -401,8 +403,11 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdwerkopsl
         })
         .execute();
     },
-    voegAanbiedingToe: async (aanbieding) => {
-      await trx.insertInto('jeugdaanbieding').values(aanbieding).execute();
+    voegAanbiedingToe: async ({ ondertekening, ...aanbieding }) => {
+      await trx
+        .insertInto('jeugdaanbieding')
+        .values({ ...aanbieding, ...ondertekening, ondertekening_vastgelegd: true })
+        .execute();
     },
     voegBesluitToe: async (b) => {
       await trx

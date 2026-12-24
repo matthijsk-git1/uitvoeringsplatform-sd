@@ -49,6 +49,7 @@ export const AF_TE_SLUITEN_TAKEN = [
 export const JEUGDTAKEN = [
   'andere ouder',
   'kind twaalf geworden',
+  'besluit opnieuw aanbieden',
   'besluit versturen',
   ...TAKEN_DIE_VANZELF_VERDWIJNEN,
   ...AF_TE_SLUITEN_TAKEN,

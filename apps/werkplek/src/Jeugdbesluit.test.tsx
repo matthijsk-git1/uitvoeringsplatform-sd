@@ -8,6 +8,7 @@ import {
   bekendgemaaktJeugdbesluit,
   conceptJeugdbesluit,
   leegJeugdbesluit,
+  opnieuwAanTeBiedenJeugdbesluit,
   perPostVerstuurdJeugdbesluit,
   teVersturenJeugdbesluit,
 } from './voorbeelden/jeugdbesluit';
@@ -359,6 +360,13 @@ describe('het besluit voorbereiden (R-043)', () => {
     expect(screen.getByLabelText<HTMLTextAreaElement>('Motivering').value).toBe('Mijn nieuwe tekst');
   });
 
+  it('na een gewijzigde ondertekening: waarom het weer hier ligt, en opnieuw aanbieden kan (GC-214)', async () => {
+    bff.routes[BESLUIT] = ok(opnieuwAanTeBiedenJeugdbesluit);
+    besluit();
+    expect(await screen.findByText(/de gemeente wijzigde na het aanbieden wie het besluit ondertekent/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Aanbieden om vast te stellen' })).toBeTruthy();
+  });
+
   it('aanbieden: met de versie, en daarna wacht het op een ander', async () => {
     bff.routes[BESLUIT] = ok(conceptJeugdbesluit);
     bff.routes[AANBIEDEN] = ok(aangebodenJeugdbesluit);
@@ -679,6 +687,20 @@ describe('vaststellen en bekendmaken (R-043)', () => {
     expect(await alarm()).toMatch(/de consulent heeft het concept intussen veranderd/);
     expect(await screen.findByText(/^Dit besluit wacht niet meer op vaststellen/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: VRAAG })).toBeNull();
+  });
+
+  it('de ondertekening intussen gewijzigd (409): niets vastgesteld, en de consulent is aan zet (GC-214)', async () => {
+    bff.routes[EEN] = ok(terVaststelling);
+    bff.routes[VASTSTELLEN] = () => {
+      bff.routes[EEN] = geweigerd(409, 'inrichting veranderd');
+      return { status: 409, lichaam: { message: 'x', statusCode: 409, reden: 'inrichting veranderd' } };
+    };
+    een();
+    await klik(VRAAG);
+    await klik(JA);
+
+    expect(await alarm()).toMatch(/de gemeente heeft intussen gewijzigd wie het besluit ondertekent/);
+    expect(await screen.findByText(/^Dit besluit wacht niet meer op vaststellen/)).toBeTruthy();
   });
 
   it('de beoordeling intussen veranderd en opnieuw aangeboden (409): eerst de nieuwe lezen', async () => {

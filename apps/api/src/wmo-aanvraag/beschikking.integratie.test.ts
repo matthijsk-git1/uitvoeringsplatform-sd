@@ -355,6 +355,56 @@ describe('Vlietdorp: voorbereiden, aanbieden en toetsen (toets altijd)', () => {
     expect((await auditOp(vd, aanvraag)).every((a) => a.objecttype === 'beschikking')).toBe(true);
   });
 
+  it('AUD-016: wijzigt de gemeente de ondertekening, dan vervalt de aanbieding en krijgt de consulent een taak; teruggezet geldt ze weer', async () => {
+    const { melding, aanvraag, persoon } = await maakZaak(vd, FATIMA.id, 'begeleiding');
+    await stemIn(vd, persoon);
+    await voorbereiden().opslaan(FATIMA, melding, CONCEPT, null);
+    await voorbereiden().aanbieden(FATIMA, melding, V1);
+    await besluiten().keurGoed(TARA, aanvraag, V1);
+    const opslag = new MeldingOpslag(databases);
+    const taken = async () =>
+      (await new TakenBekijken(opslag, new Audittrail(databases)).voor(FATIMA)).taken.filter(
+        (t) => t.melding === melding,
+      );
+    const eerst = await vd.selectFrom('gemeente_instelling').select('mandaatbesluit').executeTakeFirstOrThrow();
+    const stelIn = (mandaatbesluit: string | null) =>
+      vd.updateTable('gemeente_instelling').set({ mandaatbesluit }).execute();
+    expect(await taken()).toEqual([]);
+
+    try {
+      await stelIn('Mandaatbesluit Vlietdorp 2027 (synthetisch)');
+      expect(await fout(vaststellen().stelVast(TARA, aanvraag, V1))).toMatchObject({ reden: 'inrichting veranderd' });
+      expect(await inDeLijst(TARA, aanvraag)).toBeUndefined();
+      const [taak, ...meer] = await taken();
+      expect(meer).toEqual([]);
+      expect(taak).toMatchObject({ soort: 'besluit opnieuw aanbieden', sinds: NU });
+      const zaak = await new MeldingInzien(
+        opslag,
+        new Audittrail(databases),
+        () => kalenderdatum('2027-02-15'),
+        opslag,
+      ).inzien(FATIMA, melding);
+      expect(zaak.taken).toMatchObject([{ id: taak?.id, soort: 'besluit opnieuw aanbieden', status: 'open' }]);
+
+      await stelIn(eerst.mandaatbesluit);
+      expect(await taken()).toEqual([]);
+      expect((await inDeLijst(TARA, aanvraag))?.stand).toBe('wacht op vaststellen');
+
+      await stelIn('Mandaatbesluit Vlietdorp 2027 (synthetisch)');
+      expect(await voorbereiden().aanbieden(FATIMA, melding, V1)).toMatchObject({
+        stand: 'wacht op toets',
+        concept: { versie: 2 },
+      });
+      expect(await taken()).toEqual([]);
+    } finally {
+      await stelIn(eerst.mandaatbesluit);
+    }
+    // De nieuwe aanbieding ging uit van 2027, dus nu vervalt die; intrekken haalt ook deze taak weg.
+    expect(await taken()).toMatchObject([{ soort: 'besluit opnieuw aanbieden' }]);
+    await intrekken().trekIn(FATIMA, melding, INTREKKING);
+    expect(await taken()).toEqual([]);
+  });
+
   it('AUD-020: de laatste aanbieding bepaalt de taak, ook bij opslaan en herverdelen', async () => {
     const { melding, aanvraag } = await maakZaak(vd, FATIMA.id, 'begeleiding');
     const opslag = new MeldingOpslag(databases);

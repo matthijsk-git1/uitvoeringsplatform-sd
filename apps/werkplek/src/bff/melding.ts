@@ -21,6 +21,7 @@ const taakSchema = z.object({
     'correctieverzoek',
     'retourbericht',
     'besluit teruggestuurd',
+    'besluit opnieuw aanbieden',
     'besluit versturen',
   ]),
   correctieverzoek: z.string().nullable(),

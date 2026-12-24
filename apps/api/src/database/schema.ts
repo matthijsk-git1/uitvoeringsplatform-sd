@@ -607,6 +607,10 @@ export interface AanbiedingTabel {
   volgnummer: number;
   /** De versie van het verslag waarop is aangeboden; 0 zonder verslag, null van vóór migratie 0054. */
   verslagversie: number | null;
+  /** De toets en de ondertekening die toen golden (migratie 0066, R-028); toets null is van vóór die migratie. */
+  toets: string | null;
+  functie: string | null;
+  mandaatbesluit: string | null;
   aangeboden_door: string;
   aangeboden_op: ColumnType<Date, string, never>;
 }
@@ -1015,6 +1019,10 @@ export interface JeugdaanbiedingTabel {
   aanvraag: string;
   concept: number;
   beoordeling: number;
+  /** Onwaar alleen van vóór migratie 0066; dan zijn functie en mandaatbesluit null. */
+  ondertekening_vastgelegd: ColumnType<boolean, true, never>;
+  functie: string | null;
+  mandaatbesluit: string | null;
   actor: string;
   tijdstip: ColumnType<Date, string, never>;
 }

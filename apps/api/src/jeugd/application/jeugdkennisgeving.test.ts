@@ -115,6 +115,7 @@ const taken = () =>
       uitkomst: v.uitkomst,
       tijdstip: v.tijdstip,
     })),
+    opnieuwAanbieden: false,
     teVersturen: false,
     bekendgemaakt: true,
     toewijzing: null,

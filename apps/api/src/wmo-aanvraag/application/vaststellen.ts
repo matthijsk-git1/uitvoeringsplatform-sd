@@ -44,7 +44,7 @@ import { ToewijzingBijBekendmaken } from './toewijzing-bij-bekendmaken.js';
 //   3. elk verplicht deel is er, ook de functie en het mandaatbesluit uit de configuratie (422 met wat ontbreekt);
 //   4. de toewijzing naar de aanbieder kan (R-031; `toewijzing-bij-bekendmaken.ts`).
 // Een onbekende aanvraag is 404; een beschikking die al is vastgesteld of bekendgemaakt, een aanbieding die is vervallen
-// door een nieuwe versie van het verslag (R-028), of een andere versie van het concept of het verslag dan de
+// door een nieuwe versie van het verslag of een andere toets of ondertekening van de gemeente (R-028), of een andere versie van het concept of het verslag dan de
 // besluitvormer zag, is 409.
 // Stemde de cliënt in met berichten via het portaal (B-007 art. 2:8), dan is vaststellen ook bekendmaken: in één
 // transactie, na de lock op de melding (ADR-0033), de beschikking als momentopname, het bericht `beschikking` voor de
@@ -136,7 +136,7 @@ export class BeschikkingVaststellen {
             if (dossier === undefined) return { weigering: new BeschikkingGeweigerd('gemeente niet ingesteld') };
             const vast = nietMeerTeWijzigen(dossier);
             if (vast !== undefined) return { weigering: vast };
-            if (dossier.stand === 'aanbieding vervallen') return { weigering: new StandVeranderd('verslag veranderd') };
+            if (dossier.vervallenDoor !== null) return { weigering: new StandVeranderd(dossier.vervallenDoor) };
             // 2. Aangeboden, en waar de gemeente toetst goedgekeurd en daarna niet veranderd.
             const reden = redenNietVaststellen(dossier.stand);
             if (reden !== null || dossier.laatste === undefined) {

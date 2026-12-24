@@ -65,7 +65,7 @@ const standSchema = z.enum([
   'wacht op toets',
   'teruggestuurd',
   'wacht op vaststellen',
-  /** Na het aanbieden is een nieuwe versie van het verslag verstrekt: opnieuw aanbieden (R-028). */
+  /** Na het aanbieden veranderde het verslag, of de toets of de ondertekening van de gemeente: opnieuw aanbieden (R-028). */
   'aanbieding vervallen',
   /** Zonder instemming met het portaal: vastgesteld, en de brief moet nog op de post (R-030). */
   'vastgesteld, nog te versturen',
@@ -102,6 +102,8 @@ const metAanvraagSchema = z.object({
   toets: z.enum(['altijd', 'nooit']),
   /** Null zolang er geen concept is opgeslagen. */
   stand: standSchema.nullable(),
+  /** Alleen in de stand `aanbieding vervallen`: wat er na het aanbieden veranderde. */
+  vervallenDoor: z.enum(['verslag veranderd', 'inrichting veranderd']).nullable(),
   vast: vastSchema,
   concept: conceptSchema.nullable(),
   /**

@@ -2,7 +2,7 @@ import type { GemeenteId } from '../../gemeente/gemeente.js';
 import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import type { Voorziening } from '../domain/aanvraag.js';
 import type { Bekendmakingskanaal, Beschikkingtekst } from '../domain/beschikking.js';
-import type { Conceptinhoud, Toetsinstelling, Toetsuitkomst } from '../domain/conceptbeschikking.js';
+import type { Besluitinrichting, Conceptinhoud, Toetsinstelling, Toetsuitkomst } from '../domain/conceptbeschikking.js';
 import type { BerichtVanToewijzing } from '../domain/opnieuw-versturen.js';
 import type { Intrekking } from '../../intrekking/domain/intrekking.js';
 import type { ProductVanGemeente, Toewijzing } from '../domain/toewijzing.js';
@@ -55,6 +55,8 @@ export interface Aanbieding {
    * alleen bij een aanbieding van vóór migratie 0054.
    */
   readonly verslagversie: number | null;
+  /** De toets en de ondertekening die toen golden; null alleen bij een aanbieding van vóór migratie 0066. */
+  readonly inrichting: Besluitinrichting | null;
   readonly door: string;
   readonly op: string;
 }
@@ -122,10 +124,15 @@ export interface AangebodenAanvraag {
   readonly uitkomst: Toetsuitkomst | null;
   /** De versie van het verslag waarop is aangeboden, zoals in `Aanbieding`. */
   readonly verslagversie: number | null;
+  /** Zoals in `Aanbieding`. */
+  readonly inrichting: Besluitinrichting | null;
 }
 
-/** Een nieuwe aanbieding weet altijd op welke versie van het verslag zij rust. */
-export type NieuweAanbieding = Aanbieding & { readonly verslagversie: number };
+/** Een nieuwe aanbieding weet altijd op welke versie van het verslag en welke inrichting zij rust. */
+export type NieuweAanbieding = Aanbieding & {
+  readonly verslagversie: number;
+  readonly inrichting: Besluitinrichting;
+};
 
 /** Eén bericht van een toewijzing zoals de consulent het ziet (R-032, R-033): geen inhoud, geen kenmerk. */
 export interface BerichtInOverzicht {

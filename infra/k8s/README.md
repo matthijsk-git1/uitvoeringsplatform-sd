@@ -62,7 +62,7 @@ Staan nooit in git. Het script maakt ze per cluster aan, met wegwerpwaarden:
 | `platform-ca`                                                 | ConfigMap    | `ca.crt`                                         | API, BFF, migratie, kennisgever       |
 
 De sleutels, certificaten en SBOM's staan daarnaast in de map die het script noemt (standaard
-`$TMPDIR/uitvoeringsplatform-cluster`); `pnpm cluster:af` gooit die weg. In `sigstore/` daarvan:
+`$TMPDIR/uitvoeringsplatform-cluster`); `pnpm cluster:af` gooit die weg, behalve de back-ups in `back-ups/`. In `sigstore/` daarvan:
 
 - de CA van Fulcio, met een versleutelde sleutel;
 - de sleutel en de keten van de TSA (de sleutel van de root gooit het script meteen weg);
@@ -134,6 +134,9 @@ pnpm cluster:oefen-herstel vlietdorp      # merkteken, back-up, verlies, kapotte
 - Een back-up is alleen voor de eigenaar: het bestand 600, de map 700. Een map die niet van jou is of
   ruimer dan 700, weigert `back-up.sh` vóór er iets geschreven is. Nog niet versleuteld (dreigingsmodel
   `verslag.md`, VS3).
+- `pnpm cluster:af` en `pnpm cluster:op` laten de back-ups staan en noemen de map; weggooien doe je zelf. De standaardmap
+  staat in de tijdelijke map van je computer, en die ruimt het besturingssysteem op: geef een eigen pad mee voor een
+  back-up die je wilt houden. Een schema, een bewaartermijn en een vaste plek zijn er nog niet (AUD-008).
 - Herstel zet de audit eerst op slot: een auditregel die de app tijdens het herstel schrijft, wacht tot
   het herstel klaar is en gaat niet verloren.
 - Back-up en herstel gaan als beheerrol buiten de API om. Beide schrijven een auditregel in de

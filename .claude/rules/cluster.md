@@ -25,7 +25,8 @@ Uitsluitend naar de context `kind-uitvoeringsplatform`. De CI-job `cluster` staa
   kubectl, jq, openssl, curl en de poorten 3004, 5001, 5173, 5174, 5555 en 8443 (dus niet
   tegelijk met `pnpm lokaal` of `pnpm controle:omgeving`).
   Uitsluitend naar de context `kind-uitvoeringsplatform`. Zie `infra/k8s/README.md`
-- `pnpm cluster:af`: gooit cluster, registry, Fulcio, TSA en de map met sleutels en certificaten weg
+- `pnpm cluster:af`: gooit cluster, registry, Fulcio, TSA en de map met sleutels en certificaten weg; back-ups in
+  `$STAAT/back-ups` blijven staan, ook bij een nieuwe `cluster:op` (`wis_staat`; `test-cluster-af.sh`)
 - `pnpm cluster:back-up <gemeente> [bestand]` en `pnpm cluster:herstel <gemeente> <bestand>`:
   `pg_dump` met `--inserts` van één gemeentedatabase in het cluster, als beheerrol; beide schrijven
   een auditregel. De stand van de back-up (de laatste migratie) staat in de uitvoer en in de auditregel.

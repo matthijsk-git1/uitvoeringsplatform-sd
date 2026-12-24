@@ -14,6 +14,21 @@ PORTAAL=https://localhost:5174
 KEYCLOAK=https://keycloak.localhost:8443
 
 fout() { echo "FOUT: $1" >&2; exit 1; }
+
+# Maakt $STAAT leeg voor af.sh en op.sh: sleutels, certificaten, geheimen en SBOM's weg. Een back-up wist hij nooit (AUD-008):
+# die staat standaard in $STAAT/back-ups, en met het cluster weg is hij het enige wat er van de gegevens over is.
+# rmdir haalt alleen een lege map weg; blijft er iets staan, ook een symlink, dan blijft het staan. Getest in
+# scripts/ci/test-cluster-af.sh.
+wis_staat() {
+  rmdir "$STAAT/back-ups" 2>/dev/null || true
+  if [ -e "$STAAT/back-ups" ]; then
+    find "$STAAT/" -mindepth 1 -maxdepth 1 ! -name back-ups -exec rm -rf {} +
+    echo "LET OP: de back-ups in $STAAT/back-ups blijven staan. Ze bevatten alle gegevens van een gemeente en zijn niet"
+    echo "        versleuteld. Niet meer nodig? Gooi ze zelf weg: rm -r '$STAAT/back-ups'"
+  else
+    rm -rf "$STAAT"
+  fi
+}
 k() { kubectl --context "$CONTEXT" "$@"; }
 
 # Keycloak-beheer via de Admin REST API, met de CA van het cluster. kc gebruikt $beheertoken.

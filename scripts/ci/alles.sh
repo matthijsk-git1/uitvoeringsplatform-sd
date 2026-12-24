@@ -74,6 +74,9 @@ bash scripts/ci/test-contextcontrole.sh
 stap "Map voor een back-up (dreigingsmodel verslag, VS3)" "back-up.sh weigert een map die niet van jou is of ruimer dan 700"
 bash scripts/ci/test-back-upmap.sh
 
+stap "Cluster weggooien wist geen back-ups (AUD-008)" "cluster:af en cluster:op wissen de sleutels, en laten de back-ups staan"
+bash scripts/ci/test-cluster-af.sh
+
 stap "NetworkPolicy-controles van het cluster (LES-0007)" "Open waar dicht moet, of een mislukte exec, laat de controle falen; tegelijk per pod, in vaste volgorde"
 bash scripts/ci/test-netwerkcontroles.sh
 

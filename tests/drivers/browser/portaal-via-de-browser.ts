@@ -124,6 +124,10 @@ const waardeBij = (binnen: Page | ReturnType<Page['locator']>, begrip: string) =
     .filter({ hasText: new RegExp(`^${begrip}$`) })
     .locator('xpath=following-sibling::dd[1]');
 
+/** De twee zinnen in de kaart Aanvraag bij "mijn zaak": er is een aanvraag, of vaststaat dat er geen is. */
+const AANVRAAG_GEDAAN = /^U heeft op .+ aangevraagd\.$/;
+const GEEN_AANVRAAG = /^U kunt (nu een aanvraag doen|een aanvraag doen zodra)/;
+
 export class GebruikHetPortaalViaDeBrowser extends GebruikHetPortaal {
   readonly #inwoner: string;
   #pagina: Promise<Page | 'geweigerd'> | undefined;
@@ -348,7 +352,7 @@ export class GebruikHetPortaalViaDeBrowser extends GebruikHetPortaal {
     const naarHetVerslag = verslag.getByRole('link', { name: 'Bekijk het verslag van het onderzoek' });
     const geenVerslag = verslag.getByText('Er is nog geen verslag.', { exact: true });
     await naarHetVerslag.or(geenVerslag).first().waitFor();
-    const aanvraag = (await pagina.getByRole('region', { name: 'Aanvraag', exact: true }).innerText()).trim();
+    const aanvraag = (await (await this.#opgehaaldeAanvraag(pagina)).innerText()).trim();
     if (!aanvraag.includes('U kunt nu een aanvraag doen') && !aanvraag.includes('zodra het onderzoek klaar is'))
       throw new Error(`Het blok Aanvraag zegt iets onbekends: ${aanvraag}`);
     return {
@@ -597,27 +601,25 @@ export class GebruikHetPortaalViaDeBrowser extends GebruikHetPortaal {
     };
   }
 
+  /**
+   * De kaart Aanvraag bij "mijn zaak", nadat de aanvraag is opgehaald. Tijdens het laden staat geen van beide zinnen
+   * er (LES-0030; `AanvraagScherm.test.tsx`).
+   */
+  async #opgehaaldeAanvraag(pagina: Page): Promise<ReturnType<Page['locator']>> {
+    const kaart = pagina.getByRole('region', { name: 'Aanvraag', exact: true });
+    const fout = kaart.getByRole('alert');
+    await kaart.getByText(AANVRAAG_GEDAAN).or(kaart.getByText(GEEN_AANVRAAG)).or(fout).first().waitFor();
+    if (await fout.isVisible()) throw new Error('Het portaal kon de aanvraag niet ophalen');
+    return kaart;
+  }
+
   /** De kaart Aanvraag bij "mijn zaak": "U heeft op … … aangevraagd." */
   async eigenAanvraag(melding: string): Promise<EigenAanvraag | null> {
     const pagina = await this.#inwonerPagina();
-    const pad = `/meldingen/${encodeURIComponent(melding)}`;
-    // Tot de aanvraag is opgehaald, toont de kaart dezelfde zin als zonder aanvraag ("U kunt nu een aanvraag doen").
-    // Het antwoord van de BFF bepaalt daarom op welke zin we wachten; wat we teruggeven, komt van het scherm (LES-0030).
-    const [antwoord] = await Promise.all([
-      pagina.waitForResponse(
-        (r) => r.request().method() === 'GET' && new URL(r.url()).pathname === `/api/portaal${pad}/aanvraag`,
-      ),
-      pagina.goto(this.#url(pad)),
-    ]);
-    if (!antwoord.ok()) throw new Error(`Het portaal kon de aanvraag niet ophalen: ${antwoord.status()}`);
-    const { aanvraag } = (await antwoord.json()) as { aanvraag: unknown };
-    const kaart = pagina.getByRole('region', { name: 'Aanvraag', exact: true });
-    const gedaan = kaart.getByText(/^U heeft op .+ aangevraagd\.$/);
-    if (aanvraag === null) {
-      await kaart.getByText(/^U kunt (nu een aanvraag doen|een aanvraag doen zodra)/).waitFor();
-      return null;
-    }
-    await gedaan.waitFor();
+    await pagina.goto(this.#url(`/meldingen/${encodeURIComponent(melding)}`));
+    const kaart = await this.#opgehaaldeAanvraag(pagina);
+    const gedaan = kaart.getByText(AANVRAAG_GEDAAN);
+    if (!(await gedaan.isVisible())) return null;
     const delen = /^U heeft op (\d{1,2} \p{L}+ \d{4}) (.+) aangevraagd\.$/u.exec((await gedaan.innerText()).trim());
     if (!delen) throw new Error('De kaart Aanvraag noemt de aanvraag niet zoals verwacht');
     const tekst = await kaart.innerText();

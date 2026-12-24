@@ -1520,6 +1520,16 @@ Laptop:
 
 ![Eén eigen melding, De melding wel, de documenten niet opgehaald (laptop)](portaal/zaak--documenten-fout--laptop.png)
 
+#### De melding wel, de aanvraag niet opgehaald: niets over of aanvragen kan
+
+Telefoon:
+
+![Eén eigen melding, De melding wel, de aanvraag niet opgehaald: niets over of aanvragen kan (telefoon)](portaal/zaak--aanvraag-fout--telefoon.png)
+
+Laptop:
+
+![Eén eigen melding, De melding wel, de aanvraag niet opgehaald: niets over of aanvragen kan (laptop)](portaal/zaak--aanvraag-fout--laptop.png)
+
 #### Niet gevonden, of niet van u (404)
 
 Telefoon:

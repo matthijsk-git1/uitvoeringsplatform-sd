@@ -1797,6 +1797,7 @@ Telefoon:
 Laptop:
 
 ![Verslag, De gemeente deelde intussen versie 2 (409, GC-209): die staat er nu, en de tekst is er nog (laptop)](portaal/verslag--correctie-verslag-veranderd--laptop.png)
+
 #### De eerste poging kwam aan, en daarna veranderde de inwoner de tekst (409, ADR-0046)
 
 Telefoon:

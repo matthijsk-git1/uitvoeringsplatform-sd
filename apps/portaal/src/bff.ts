@@ -427,7 +427,7 @@ export class BffFout extends Error {
   constructor(
     readonly status: number,
     opnieuwNa: number | null = null,
-    /** De vaste reden bij een 409 van alsnog instemmen; null als die ontbreekt of niet is gelezen. */
+    /** De vaste reden bij een 409, zoals `verslag veranderd`; null als die ontbreekt. */
     readonly reden: string | null = null,
   ) {
     super(`BFF antwoordde ${status}`);
@@ -453,8 +453,15 @@ export function bezetTekst(fout: unknown, wat: string, wie = 'Uw melding'): stri
   return `${wie} is even bezet. ${wat}; probeer het ${wanneer} opnieuw.`;
 }
 
+async function alsBffFout(antwoord: Response): Promise<BffFout> {
+  if (antwoord.status === 503) return new BffFout(503, opnieuwNa(antwoord));
+  if (antwoord.status !== 409) return new BffFout(antwoord.status);
+  const lichaam = z.object({ reden: z.string() }).safeParse(await antwoord.json().catch(() => null));
+  return new BffFout(409, null, lichaam.success ? lichaam.data.reden : null);
+}
+
 async function json<T>(antwoord: Response, schema: z.ZodType<T>): Promise<T> {
-  if (!antwoord.ok) throw new BffFout(antwoord.status, antwoord.status === 503 ? opnieuwNa(antwoord) : null);
+  if (!antwoord.ok) throw await alsBffFout(antwoord);
   return schema.parse(await antwoord.json());
 }
 
@@ -519,10 +526,7 @@ export async function vraagAan(id: string, voorziening: string, instemmingPortaa
 /** Later alsnog instemmen met berichten via het portaal (Awb art. 2:8); 204, of een `BffFout` met bij 409 de reden. */
 async function stemIn(aanvraag: string): Promise<void> {
   const antwoord = await fetch(`${aanvraag}/instemming`, { method: 'POST', headers: CSRF });
-  if (antwoord.ok) return;
-  const lichaam = z.object({ reden: z.string() }).safeParse(await antwoord.json().catch(() => null));
-  const reden = lichaam.success ? lichaam.data.reden : null;
-  throw new BffFout(antwoord.status, antwoord.status === 503 ? opnieuwNa(antwoord) : null, reden);
+  if (!antwoord.ok) throw await alsBffFout(antwoord);
 }
 
 /** Voor alle berichten van de Wmo, bij de aanvraag van een eigen melding (R-025). */
@@ -540,25 +544,30 @@ export async function haalEigenVerslag(id: string): Promise<EigenVerslag | undef
   return json(antwoord, eigenVerslagSchema);
 }
 
-/** Reageren op het verslag (R-015); alleen verslag is verplicht, de rest is anders "niet opgegeven". */
+/** Is er een nieuwere versie van het verslag dan de inwoner las (GC-209)? Dan is er niets opgeslagen. */
+export const isVerslagVeranderd = (fout: unknown): boolean =>
+  fout instanceof BffFout && fout.reden === 'verslag veranderd';
+
+/** Reageren op de versie die de inwoner las (R-015); alleen verslag is verplicht, de rest is anders "niet opgegeven". */
 export async function reageer(
   id: string,
+  versie: number,
   antwoorden: { verslag: string; oplossing?: string; aanvraag?: string },
 ): Promise<Reactie> {
   const antwoord = await fetch(`/api/portaal/meldingen/${encodeURIComponent(id)}/verslag/reactie`, {
     method: 'POST',
     headers: { ...CSRF, 'content-type': 'application/json' },
-    body: JSON.stringify(antwoorden),
+    body: JSON.stringify({ versie, ...antwoorden }),
   });
   return (await json(antwoord, reactieOpgeslagenSchema)).reactie;
 }
 
-/** Correctie vragen op de laatste versie van het verslag (R-017); de tekst is verplicht. */
-export async function vraagCorrectie(id: string, tekst: string): Promise<CorrectieInHetVerslag> {
+/** Correctie vragen op de versie die de inwoner las (R-017); de tekst is verplicht. */
+export async function vraagCorrectie(id: string, versie: number, tekst: string): Promise<CorrectieInHetVerslag> {
   const antwoord = await fetch(`/api/portaal/meldingen/${encodeURIComponent(id)}/verslag/correcties`, {
     method: 'POST',
     headers: { ...CSRF, 'content-type': 'application/json' },
-    body: JSON.stringify({ tekst }),
+    body: JSON.stringify({ versie, tekst }),
   });
   const gevraagd = await json(antwoord, correctieGevraagdSchema);
   return {

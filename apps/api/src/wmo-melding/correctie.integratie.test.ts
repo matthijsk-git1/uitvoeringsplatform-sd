@@ -301,6 +301,33 @@ describe('verwerken (R-017, GC-059)', () => {
     expect(portaal.onderwerpen.find((o) => o.letter === 'a')?.inhoud).toBe('woont samen');
   });
 
+  it('Kees las versie 1 en reageert terwijl versie 2 er is: 409 met de reden, niets vastgelegd (GC-209, AUD-025)', async () => {
+    const reactie = `/portaal/meldingen/${melding}/verslag/reactie`;
+    for (const [pad, body] of [
+      [reactie, { versie: 1, verslag: 'klopt' }],
+      [correcties(), { versie: 1, tekst: 'Synthetisch' }],
+    ] as const) {
+      const antwoord = await vraag('POST', pad, 'kees', body);
+      expect(antwoord.status).toBe(409);
+      expect(await antwoord.json()).toMatchObject({ reden: 'verslag veranderd' });
+    }
+    const db = databases.voor(vlietdorp);
+    const bij = (tabel: 'reactie' | 'correctieverzoek') =>
+      db
+        .selectFrom(tabel)
+        .innerJoin('verslag', 'verslag.id', `${tabel}.verslag`)
+        .select(`${tabel}.versie`)
+        .where('verslag.melding', '=', melding)
+        .execute();
+    expect(await bij('reactie')).toEqual([]);
+    expect(await bij('correctieverzoek')).toEqual([{ versie: 1 }]);
+
+    expect((await vraag('POST', reactie, 'kees', { versie: 0, verslag: 'klopt' })).status).toBe(400);
+    expect(await (await vraag('POST', reactie, 'kees', { versie: 2, verslag: 'klopt' })).json()).toMatchObject({
+      versie: 2,
+    });
+  });
+
   it('V-KG6: na verwerken een tweede bericht bij versie 2; het bericht over versie 1 noemt de nieuwere versie', async () => {
     const lijst = (await (await vraag('GET', '/portaal/berichten', 'kees')).json()) as {
       id: string;

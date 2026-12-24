@@ -1774,6 +1774,16 @@ Laptop:
 
 ![Verslag, Een correctie vragen terwijl de melding even bezet is (503 met Retry-After): niet verstuurd (laptop)](portaal/verslag--correctie-bezet--laptop.png)
 
+#### De gemeente deelde intussen versie 2 (409, GC-209): die staat er nu, en de tekst is er nog
+
+Telefoon:
+
+![Verslag, De gemeente deelde intussen versie 2 (409, GC-209): die staat er nu, en de tekst is er nog (telefoon)](portaal/verslag--correctie-verslag-veranderd--telefoon.png)
+
+Laptop:
+
+![Verslag, De gemeente deelde intussen versie 2 (409, GC-209): die staat er nu, en de tekst is er nog (laptop)](portaal/verslag--correctie-verslag-veranderd--laptop.png)
+
 #### Het correctieverzoek kon niet worden verstuurd
 
 Telefoon:

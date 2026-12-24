@@ -103,6 +103,19 @@ export const scherm: Scherm = {
       klaar: (pagina) => pagina.getByRole('alert').getByText(/Uw correctieverzoek is niet verstuurd/),
     },
     {
+      naam: 'correctie-verslag-veranderd',
+      beschrijving: 'De gemeente deelde intussen versie 2 (409, GC-209): die staat er nu, en de tekst is er nog',
+      adres,
+      bff: met(CORRECTIE, { status: 409, lichaam: { reden: 'verslag veranderd' } }),
+      handeling: async (pagina) => {
+        await pagina.route(`**/api/portaal/meldingen/${verslag.melding}/verslag`, (route) =>
+          route.fulfill({ json: { ...verslag, versie: 2, verstrektOp: '2026-10-29T09:00:00.000Z' } }),
+        );
+        await vraagCorrectie(pagina);
+      },
+      klaar: (pagina) => pagina.getByRole('alert').getByText(/^De gemeente heeft het verslag intussen aangepast/),
+    },
+    {
       naam: 'correctie-fout',
       beschrijving: 'Het correctieverzoek kon niet worden verstuurd',
       adres,

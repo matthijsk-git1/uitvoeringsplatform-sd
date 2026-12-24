@@ -10,6 +10,7 @@ import { type FormEvent, type ReactNode, useEffect, useId, useRef, useState } fr
 import { HERVERDEELREDENEN, type Herverdeelinvoer, type Herverdeling, type TeVerdelenZaak } from './bff/herverdelen';
 import { foutBijHerverdelen, MAX_TOELICHTING, type Veldnaam, WOORDEN_BIJ_REDEN } from './herverdeeleisen';
 import type { Teamnamen, Zaakwoord } from './teamnamen';
+import { useWaarschuwBijVertrek } from './useWaarschuwBijVertrek';
 
 // Toewijzen of herverdelen van één melding (T2; R-010, R-022; plan-werkplek-herverdelen-en-overdragen.md), onder de
 // regel van de teamwerkvoorraad. De consulent komt uit de consulenten van het team van die melding, op naam (ADR-0034).
@@ -48,6 +49,7 @@ export function HerverdeelFormulier({
   namen,
   bezig,
   zetBezig,
+  onToelichting,
   onAfloop,
 }: {
   /** Het ID van het formulier, waar de knop van de regel met `aria-controls` naar wijst. */
@@ -63,6 +65,8 @@ export function HerverdeelFormulier({
   namen: Teamnamen;
   bezig: boolean;
   zetBezig: (bezig: boolean) => void;
+  /** Of er een toelichting staat: het scherm opent of sluit dan geen formulier vanaf een regel (AUD-021). */
+  onToelichting: (ingevuld: boolean) => void;
   onAfloop: (afloop: Afloop) => void;
 }) {
   const id = useId();
@@ -70,6 +74,12 @@ export function HerverdeelFormulier({
   const [naar, zetNaar] = useState('');
   const [reden, zetReden] = useState('');
   const [toelichting, zetToelichting] = useState('');
+  const metToelichting = toelichting !== '';
+  useWaarschuwBijVertrek(metToelichting);
+  useEffect(() => {
+    onToelichting(metToelichting);
+    return () => onToelichting(false);
+  }, [metToelichting, onToelichting]);
 
   const [fouten, zetFouten] = useState<Partial<Record<Veldnaam, string>>>({});
   const [mededeling, zetMededeling] = useState('');

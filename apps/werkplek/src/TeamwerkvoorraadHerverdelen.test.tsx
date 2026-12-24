@@ -169,6 +169,28 @@ describe('het formulier onder de regel', () => {
     expect((await knop('Herverdelen melding M-2')).getAttribute('aria-expanded')).toBe('false');
   });
 
+  it('met een toelichting: een waarschuwing bij vertrek, en een andere regel wist haar niet (AUD-021)', async () => {
+    const vraagt = () => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
+    const f = await openM2();
+    const toelichting = f.getByRole('textbox', { name: 'Toelichting' }) as HTMLTextAreaElement;
+    expect(vraagt()).toBe(false);
+    kies(toelichting, 'Synthetisch: op verzoek van het team.');
+    expect(vraagt()).toBe(true);
+
+    for (const naam of ['Toewijzen melding M-4', 'Herverdelen melding M-2']) {
+      expect((await knop(naam)).getAttribute('aria-disabled')).toBe('true');
+      fireEvent.click(await knop(naam));
+    }
+    expect(screen.queryByRole('form', { name: 'Melding M-4 toewijzen' })).toBeNull();
+    expect(toelichting.isConnected).toBe(true);
+    expect(toelichting.value).toBe('Synthetisch: op verzoek van het team.');
+
+    fireEvent.click(f.getByRole('button', { name: 'Annuleren' }));
+    expect(vraagt()).toBe(false);
+    fireEvent.click(await knop('Toewijzen melding M-4'));
+    expect(await formulier('Melding M-4 toewijzen')).toBeDefined();
+  });
+
   it('annuleren sluit het formulier zonder aanroep, en de focus gaat terug naar de knop', async () => {
     const f = await openM2();
     fireEvent.click(f.getByRole('button', { name: 'Annuleren' }));

@@ -264,9 +264,9 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Verslag, Even bezet (503, ADR-0033): opnieuw proberen](werkplek/verslag--even-bezet.png)
 
-#### De sessie is verlopen (401): de invoer blijft staan, opnieuw inloggen in een nieuw tabblad
+#### Na een verlopen sessie bij opslaan sluit het formulier en verdwijnt de dossierinhoud
 
-![Verslag, De sessie is verlopen (401): de invoer blijft staan, opnieuw inloggen in een nieuw tabblad](werkplek/verslag--sessie-verlopen.png)
+![Verslag, Na een verlopen sessie bij opslaan sluit het formulier en verdwijnt de dossierinhoud](werkplek/verslag--sessie-verlopen.png)
 
 #### Een volledig verslag delen: eerst de vraag, want het kan niet terug
 
@@ -320,9 +320,9 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Verslag, Niet verwerkt: het verslag is niet veranderd sinds de laatste versie (reden uit de API)](werkplek/verslag--niet-verwerkt-geen-wijziging.png)
 
-#### Niet verwerkt: intussen opgeslagen in een ander tabblad (409, B5); de invoer blijft staan
+#### Niet verwerkt: intussen opgeslagen in een ander tabblad (409, B5); eerst vergelijken (AUD-021)
 
-![Verslag, Niet verwerkt: intussen opgeslagen in een ander tabblad (409, B5); de invoer blijft staan](werkplek/verslag--niet-verwerkt-concept-veranderd.png)
+![Verslag, Niet verwerkt: intussen opgeslagen in een ander tabblad (409, B5); eerst vergelijken (AUD-021)](werkplek/verslag--niet-verwerkt-concept-veranderd.png)
 
 #### Niet verwerkt: onderwerp d klopt niet, met de fout aan dat veld en de focus erop (#256)
 

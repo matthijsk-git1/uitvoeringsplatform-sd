@@ -242,6 +242,23 @@ describe('het team van de jeugdteamleider', () => {
     expect(lichaamVan(HERVERDELEN)).toEqual({ van: 'J-1', naar: 'J-2', reden: 'afwezig' });
   });
 
+  it('met een toelichting: een waarschuwing bij vertrek, en een andere regel wist haar niet (AUD-021)', async () => {
+    const vraagt = () => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
+    open('/jeugd/team');
+    fireEvent.click(await screen.findByRole('button', { name: 'Herverdelen aanvraag JA-2' }));
+    const f = screen.getByRole('form', { name: 'Aanvraag JA-2 herverdelen' });
+    expect(vraagt()).toBe(false);
+    fireEvent.change(within(f).getByRole('textbox', { name: 'Toelichting' }), { target: { value: 'Synthetisch.' } });
+    expect(vraagt()).toBe(true);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Toewijzen aanvraag JA-1' }));
+    expect(screen.queryByRole('form', { name: 'Aanvraag JA-1 toewijzen' })).toBeNull();
+    expect(f.isConnected).toBe(true);
+
+    fireEvent.click(within(f).getByRole('button', { name: 'Annuleren' }));
+    expect(vraagt()).toBe(false);
+  });
+
   it.each([
     ['consulent ontbreekt', 'Kies een consulent.'],
     ['reden ontbreekt', 'Kies een reden.'],

@@ -50,9 +50,21 @@ export type Pagina =
   | { soort: 'raadplegingen' }
   | { soort: 'jeugdhulp aanvragen' }
   | { soort: 'jeugdaanvraag'; id: string }
-  | { soort: 'bericht'; id: string };
+  | { soort: 'bericht'; id: string }
+  | { soort: 'niet gevonden' };
 
+/** Een onbekend adres, of een ID met een codering die niet klopt (zoals `%E0`), is `niet gevonden` (AUD-094). */
 export function paginaUitPad(pad: string): Pagina {
+  try {
+    return paginaBij(pad);
+  } catch (fout) {
+    if (fout instanceof URIError) return { soort: 'niet gevonden' };
+    throw fout;
+  }
+}
+
+function paginaBij(pad: string): Pagina {
+  if (pad === '/' || pad === '') return { soort: 'mijn zaken' };
   if (/^\/melden\/?$/.test(pad)) return { soort: 'melden' };
   if (/^\/berichten\/?$/.test(pad)) return { soort: 'berichten' };
   if (/^\/raadplegingen\/?$/.test(pad)) return { soort: 'raadplegingen' };
@@ -70,5 +82,5 @@ export function paginaUitPad(pad: string): Pagina {
   const aanvragen = /^\/meldingen\/([^/]+)\/aanvragen\/?$/.exec(pad)?.[1];
   if (aanvragen) return { soort: 'aanvragen', id: decodeURIComponent(aanvragen) };
   const id = /^\/meldingen\/([^/]+)\/?$/.exec(pad)?.[1];
-  return id ? { soort: 'zaak', id: decodeURIComponent(id) } : { soort: 'mijn zaken' };
+  return id ? { soort: 'zaak', id: decodeURIComponent(id) } : { soort: 'niet gevonden' };
 }

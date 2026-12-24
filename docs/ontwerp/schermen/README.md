@@ -2396,6 +2396,18 @@ Laptop:
 
 ![Aanvraag voor jeugdhulp, De aanvraag kon niet worden opgehaald (laptop)](portaal/jeugdaanvraag--fout--laptop.png)
 
+### Onbekend adres
+
+#### Pagina niet gevonden, met een weg terug
+
+Telefoon:
+
+![Onbekend adres, Pagina niet gevonden, met een weg terug (telefoon)](portaal/onbekend-adres--pagina-niet-gevonden--telefoon.png)
+
+Laptop:
+
+![Onbekend adres, Pagina niet gevonden, met een weg terug (laptop)](portaal/onbekend-adres--pagina-niet-gevonden--laptop.png)
+
 ## Bouwstenen
 
 ### Overzicht

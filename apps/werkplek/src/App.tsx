@@ -1,5 +1,9 @@
 import { Heading } from '@nl-design-system-candidate/heading-react/css';
+import { Link } from '@nl-design-system-candidate/link-react/css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
+import { Foutgrens } from '@uitvoeringsplatform/design-system/foutgrens';
+// Een mededeling, zoals een fout of een bevestiging; niet te verwarren met een Wmo-melding.
+import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { type ReactNode, useEffect, useState } from 'react';
 import { leesPad, leesPeildatum, metPeildatum, type Padparameters } from './adres';
 import { haalIk, type Ik, logUit } from './bff/ik';
@@ -160,6 +164,21 @@ const SCHERMEN: readonly Scherm[] = [
   scherm('/beheer', 'beheerder', DOELEN.beheer, () => <BeheerScherm />),
 ];
 
+const NAAR_HET_BEGIN = (
+  <Paragraph>
+    <Link href="/">Naar het begin van de werkplek</Link>
+  </Paragraph>
+);
+
+const VASTGELOPEN = (
+  <>
+    <Mededeling soort="fout" rol="alert">
+      Dit scherm kan nu niet worden getoond. Vernieuw de pagina om het opnieuw te proberen.
+    </Mededeling>
+    {NAAR_HET_BEGIN}
+  </>
+);
+
 type Stand = { soort: 'laden' } | { soort: 'uitgelogd' } | { soort: 'ingelogd'; ik: Ik } | { soort: 'fout' };
 
 /** De werkplek. `navigeer` is te vervangen in tests; standaard een volledige navigatie. */
@@ -197,7 +216,11 @@ export function App({ navigeer = (url: string) => window.location.assign(url) }:
           <Paragraph role="alert">De werkplek is nu niet bereikbaar. Probeer het later opnieuw.</Paragraph>
         )}
         {stand.soort === 'uitgelogd' && <Startscherm inlogmelding={leesInlogmelding(window.location.search)} />}
-        {keuze && <Ingelogd keuze={keuze} pad={pad} />}
+        {keuze && (
+          <Foutgrens bijFout={VASTGELOPEN}>
+            <Ingelogd keuze={keuze} pad={pad} />
+          </Foutgrens>
+        )}
       </main>
     </>
   );
@@ -239,6 +262,7 @@ function Ingelogd({ keuze, pad }: { keuze: Keuze; pad: string }) {
       <>
         <Heading level={1}>Pagina niet gevonden</Heading>
         <Paragraph>Dit adres bestaat niet in de werkplek.</Paragraph>
+        {NAAR_HET_BEGIN}
       </>
     );
   }

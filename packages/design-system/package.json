@@ -6,6 +6,7 @@
   "exports": {
     "./thema.css": "./src/thema.css",
     "./bevestiging": "./src/Bevestiging.tsx",
+    "./foutgrens": "./src/Foutgrens.tsx",
     "./kaart": "./src/Kaart.tsx",
     "./keuzegroep": "./src/Keuzegroep.tsx",
     "./keuzelijst": "./src/Keuzelijst.tsx",

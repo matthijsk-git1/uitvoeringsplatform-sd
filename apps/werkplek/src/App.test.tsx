@@ -1,5 +1,5 @@
 import { render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
 import { gebruikNepBff, ok } from './test/nep-bff';
 import { consulent, consulentEnTeamleider, teamleider, zonderRol } from './voorbeelden/ik';
@@ -8,6 +8,13 @@ import { werkvoorraadMetEenMelding } from './voorbeelden/werkvoorraad';
 
 // De wissel tussen de schermen: welk scherm bij welke rol en welk adres. Wat een scherm zelf toont en doet,
 // staat in de test van dat scherm (`*Scherm.test.tsx`).
+
+// Nagebootst, om een fout tijdens het tekenen te zien (AUD-094); wat het scherm doet, staat in de eigen test.
+vi.mock('./ContactmomentScherm', () => ({
+  ContactmomentScherm: () => {
+    throw new Error('synthetische fout bij het tekenen');
+  },
+}));
 
 const bff = gebruikNepBff();
 
@@ -137,5 +144,23 @@ describe.each([
 
     await screen.findByRole('alert');
     expect(screen.getByRole('link', { name: tekst }).getAttribute('href')).toBe('/?peildatum=2026-11-16');
+  });
+});
+
+describe('een scherm dat vastloopt (AUD-094)', () => {
+  afterEach(() => window.history.replaceState({}, '', '/'));
+
+  it('uitleg en een weg terug, zonder de fout zelf, en uitloggen kan nog', async () => {
+    const consolefout = vi.spyOn(console, 'error').mockImplementation(() => {});
+    bff.ingelogd(consulent);
+    window.history.replaceState({}, '', '/contactmoment');
+    render(<App />);
+
+    const uitleg = await screen.findByRole('alert');
+    expect(uitleg.textContent).toContain('Dit scherm kan nu niet worden getoond.');
+    expect(uitleg.textContent).not.toContain('synthetische fout');
+    expect(screen.getByRole('link', { name: 'Naar het begin van de werkplek' }).getAttribute('href')).toBe('/');
+    expect(screen.getByRole('button', { name: 'Uitloggen' })).toBeDefined();
+    consolefout.mockRestore();
   });
 });

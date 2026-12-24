@@ -1,6 +1,9 @@
 import { Button } from '@nl-design-system-candidate/button-react';
 import '@nl-design-system-candidate/button-css/button.css';
+import { Heading } from '@nl-design-system-candidate/heading-react/css';
+import { Link } from '@nl-design-system-candidate/link-react/css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
+import { Foutgrens } from '@uitvoeringsplatform/design-system/foutgrens';
 import { Kop } from '@uitvoeringsplatform/design-system/kop';
 import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { useEffect, useState } from 'react';
@@ -22,6 +25,21 @@ function leesInlogmelding(zoek: string): Inlogmelding {
   const waarde = new URLSearchParams(zoek).get('inloggen');
   return waarde === 'mislukt' || waarde === 'geweigerd' ? waarde : null;
 }
+
+const NAAR_MIJN_ZAKEN = (
+  <Paragraph>
+    <Link href="/">Naar Mijn zaken</Link>
+  </Paragraph>
+);
+
+const VASTGELOPEN = (
+  <>
+    <Mededeling soort="fout" rol="alert">
+      Deze pagina kan nu niet worden getoond. Vernieuw de pagina om het opnieuw te proberen.
+    </Mededeling>
+    {NAAR_MIJN_ZAKEN}
+  </>
+);
 
 type Stand = { soort: 'laden' } | { soort: 'uitgelogd' } | { soort: 'ingelogd' } | { soort: 'fout' };
 
@@ -65,19 +83,28 @@ export function App({ navigeer = (url: string) => window.location.assign(url) }:
             bericht={pagina.soort === 'bericht' ? pagina.id : undefined}
           />
         )}
-        {stand.soort === 'ingelogd' && pagina.soort === 'mijn zaken' && <MijnZakenScherm />}
-        {stand.soort === 'ingelogd' && pagina.soort === 'melden' && <MeldenScherm />}
-        {stand.soort === 'ingelogd' && pagina.soort === 'zaak' && <ZaakScherm id={pagina.id} />}
-        {stand.soort === 'ingelogd' && pagina.soort === 'verslag' && <VerslagScherm id={pagina.id} />}
-        {stand.soort === 'ingelogd' && pagina.soort === 'aanvragen' && <AanvraagScherm id={pagina.id} />}
-        {stand.soort === 'ingelogd' && pagina.soort === 'berichten' && <BerichtenScherm />}
-        {stand.soort === 'ingelogd' && pagina.soort === 'bericht' && <BerichtScherm id={pagina.id} />}
-        {stand.soort === 'ingelogd' && pagina.soort === 'raadplegingen' && <RaadplegingenScherm />}
-        {stand.soort === 'ingelogd' && pagina.soort === 'jeugdhulp aanvragen' && <JeugdhulpAanvragenScherm />}
-        {stand.soort === 'ingelogd' && pagina.soort === 'jeugdaanvraag' && <JeugdaanvraagScherm id={pagina.id} />}
-        {stand.soort === 'ingelogd' && pagina.soort === 'correctie' && (
-          <CorrectieScherm id={pagina.id} correctie={pagina.correctie} />
-        )}
+        <Foutgrens bijFout={VASTGELOPEN}>
+          {stand.soort === 'ingelogd' && pagina.soort === 'mijn zaken' && <MijnZakenScherm />}
+          {stand.soort === 'ingelogd' && pagina.soort === 'melden' && <MeldenScherm />}
+          {stand.soort === 'ingelogd' && pagina.soort === 'zaak' && <ZaakScherm id={pagina.id} />}
+          {stand.soort === 'ingelogd' && pagina.soort === 'verslag' && <VerslagScherm id={pagina.id} />}
+          {stand.soort === 'ingelogd' && pagina.soort === 'aanvragen' && <AanvraagScherm id={pagina.id} />}
+          {stand.soort === 'ingelogd' && pagina.soort === 'berichten' && <BerichtenScherm />}
+          {stand.soort === 'ingelogd' && pagina.soort === 'bericht' && <BerichtScherm id={pagina.id} />}
+          {stand.soort === 'ingelogd' && pagina.soort === 'raadplegingen' && <RaadplegingenScherm />}
+          {stand.soort === 'ingelogd' && pagina.soort === 'jeugdhulp aanvragen' && <JeugdhulpAanvragenScherm />}
+          {stand.soort === 'ingelogd' && pagina.soort === 'jeugdaanvraag' && <JeugdaanvraagScherm id={pagina.id} />}
+          {stand.soort === 'ingelogd' && pagina.soort === 'correctie' && (
+            <CorrectieScherm id={pagina.id} correctie={pagina.correctie} />
+          )}
+          {stand.soort === 'ingelogd' && pagina.soort === 'niet gevonden' && (
+            <>
+              <Heading level={1}>Pagina niet gevonden</Heading>
+              <Paragraph>Dit adres bestaat niet in Mijn Wmo.</Paragraph>
+              {NAAR_MIJN_ZAKEN}
+            </>
+          )}
+        </Foutgrens>
       </main>
     </>
   );

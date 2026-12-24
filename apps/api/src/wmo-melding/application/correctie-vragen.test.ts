@@ -163,6 +163,20 @@ describe('hetzelfde correctieverzoek nog een keer (GC-207; RG13, ADR-0046)', () 
     expect(opslag.correctieverzoeken).toHaveLength(1);
   });
 
+  it('dezelfde tekst na het lezen van versie 2 is een ander verzoek: 409, zodat het niet ongemerkt verdwijnt', async () => {
+    const { opslag, vragen } = opzet();
+    await vragen.vragen(KEES, 'M-1', { ...invoer(), versie: 1 });
+    const versies = opslag.versies.get('V-1') ?? [];
+    opslag.versies.set('V-1', [...versies, { ...versies[0]!, versie: 2, verstrektOp: '2026-10-28T09:00:00.000Z' }]);
+    opslag.audit = [];
+
+    const geweigerd = await fout(vragen.vragen(KEES, 'M-1', { ...invoer(), versie: 2 }));
+
+    expect(geweigerd).toMatchObject({ reden: 'al ontvangen' });
+    expect(regels(opslag).map((r) => [r.handeling, r.objectId])).toEqual([['correctie vragen geweigerd', 'V-1']]);
+    expect(opslag.correctieverzoeken).toHaveLength(1);
+  });
+
   it('een andere tekst: 409, niets gewijzigd, met een auditregel; de tekst staat niet in de audit', async () => {
     const { opslag, vragen } = opzet();
     await vragen.vragen(KEES, 'M-1', invoer());

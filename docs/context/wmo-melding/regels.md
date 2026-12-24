@@ -619,9 +619,10 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   - [P] Het verzoek gaat over de versie die de cliënt las, zoals bij reageren (R-015): is er intussen een nieuwe, dan `409` met
     `verslag veranderd` en `correctie vragen geweigerd`. De tekst blijft in het portaal staan (GC-209).
   - Hetzelfde verzoek nog een keer versturen geeft geen tweede verzoek (projectbesluit RG13; ADR-0046 [P], akkoord 2026-12-24). Het
-    portaal stuurt bij elke poging dezelfde sleutel mee. Is de tekst gelijk, dan komt het antwoord van de eerste keer terug, met een
-    auditregel `correctie vragen herhaald`. Is de tekst anders, of hoort de sleutel bij een ander verslag of een andere persoon: `409`
-    met `al ontvangen` en `correctie vragen geweigerd`. De toets op een herhaling gaat voor die op de versie.
+    portaal stuurt bij elke poging dezelfde sleutel mee. Zijn de tekst en de gelezen versie gelijk, dan komt het antwoord van de eerste
+    keer terug, met een auditregel `correctie vragen herhaald`. Is de tekst of de gelezen versie anders, of hoort de sleutel bij een
+    ander verslag of een andere persoon: `409` met `al ontvangen` en `correctie vragen geweigerd`. De toets op een herhaling gaat voor
+    die op de versie.
   - De taak hoort bij de consulent aan wie de melding is toegewezen, en gaat mee bij herverdelen en
     overdragen (R-010).
   - Die consulent handelt het verzoek af, één keer:

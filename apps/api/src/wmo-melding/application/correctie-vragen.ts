@@ -17,8 +17,9 @@ import { type GelezenVersie, isVeranderd, VerslagVeranderd } from './verslag-ver
 // (grondslag B-001 art. 5.3.2: inzage en een verzoek om correctie).
 // - Vragen kan op de laatste verstrekte versie. Het verzoek en een taak voor de consulent ontstaan samen,
 //   met één auditregel `correctie vragen` op het verslag (GC-058). Het verslag zelf verandert niet.
-// - Hetzelfde verzoek nog een keer (RG13, ADR-0046): met dezelfde sleutel en tekst het antwoord van de eerste keer, met een
-//   auditregel `correctie vragen herhaald`; anders `409`. De lock op de melding houdt twee verzoeken tegelijk uit elkaar.
+// - Hetzelfde verzoek nog een keer (RG13, ADR-0046): met dezelfde sleutel, tekst en gelezen versie het antwoord van de eerste
+//   keer, met een auditregel `correctie vragen herhaald`; anders `409`. De lock op de melding houdt twee verzoeken tegelijk uit
+//   elkaar.
 // - Inzien geeft de eigen tekst, de status en de uitleg van de consulent; de taak is intern (GC-061).
 // Weigeren: niet de cliënt, geen verstrekte versie of een onbekend verzoek `404`; een lege of te lange
 // tekst `422`; altijd met een auditregel. De tekst komt nooit in de audit of een foutmelding.
@@ -128,7 +129,9 @@ export class CorrectieVragen {
           const { inzending } = invoer;
           const eerder = inzending === undefined ? undefined : await opslag.correctieverzoekBijInzending(inzending);
           if (eerder !== undefined) {
-            const zelfde = eerder.verslag === verslag && eerder.persoon === persoon && eerder.tekst === toets.tekst;
+            const zelfdeVersie = invoer.versie === undefined || invoer.versie === eerder.versie;
+            const zelfde =
+              eerder.verslag === verslag && zelfdeVersie && eerder.persoon === persoon && eerder.tekst === toets.tekst;
             if (!zelfde) return weiger(new InzendingAlOntvangen());
             await opslag.schrijfAudit(regel(wie, 'correctie vragen herhaald', 'verslag', verslag));
             return { gelukt: gevraagd(melding, eerder) };

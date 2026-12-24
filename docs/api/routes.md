@@ -216,7 +216,7 @@ Portaal (rol `inwoner`, BSN uit de claim `bsn` van de gesimuleerde DigiD, ADR-00
   409 met `verslag veranderd` als er een nieuwere is, GC-209)
 - `POST /portaal/meldingen/:id/verslag/correcties` (de cliënt vraagt een correctie, met een taak voor de consulent;
   optioneel `versie`, zoals bij de reactie, en optioneel `inzending`, een uuid: dezelfde nog een keer geeft hetzelfde
-  antwoord, ook als er intussen een nieuwere versie is, of 409 `al ontvangen` bij een andere tekst, ADR-0046)
+  antwoord, ook als er intussen een nieuwere versie is, of 409 `al ontvangen` bij een andere tekst of `versie`, ADR-0046)
 - `GET /portaal/meldingen/:id/verslag/correcties/:correctie` (de afhandeling, R-017)
 - `GET /portaal/meldingen/:id/documenten` en `.../documenten/:doc` (alleen de cliënt, alleen wat is vrijgegeven, de
   inhoud als bijlage; anders 404, R-018)

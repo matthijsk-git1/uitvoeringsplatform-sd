@@ -147,6 +147,7 @@ function weigering(u: Geweigerd, handeling: 'goedgekeurd' | 'teruggestuurd' | 'v
       return `Het concept is intussen veranderd. ${niet} Vernieuw de pagina om de laatste versie te zien.`;
     if (u.reden === 'verslag veranderd')
       return `Er is een nieuwe versie van het verslag. ${niet} De consulent controleert het concept en biedt het opnieuw aan; daarna staat de zaak weer bij Besluiten.`;
+    if (u.reden === 'ingetrokken') return `De inwoner trok de aanvraag in. ${niet} Er komt geen besluit.`;
     if (u.reden === 'al vastgesteld') return 'De beschikking is al vastgesteld. De consulent verstuurt haar per post.';
     if (u.reden === 'al bekendgemaakt') return 'De beschikking is al vastgesteld en bekendgemaakt.';
     return `De conceptbeschikking wacht hier niet meer op. ${niet} Vernieuw de pagina om de stand te zien.`;

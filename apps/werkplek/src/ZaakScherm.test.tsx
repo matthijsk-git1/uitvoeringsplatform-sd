@@ -13,7 +13,7 @@ import {
   onderzoekNogOpen,
   nieuweMelding,
 } from './voorbeelden/melding';
-import { perPost } from './voorbeelden/besluitmomenten';
+import { metIntrekking, perPost } from './voorbeelden/besluitmomenten';
 
 // De zaak (W2) in elke toestand, op `/meldingen/:id`.
 
@@ -124,6 +124,14 @@ describe('de aanvraag en het besluit (R-027, W6)', () => {
     expect(await verloop.findByText('Beschikking per post verstuurd')).toBeDefined();
     expect(verloop.getByText('Beschikking vastgesteld')).toBeDefined();
     expect(verloop.queryByText('Beschikking vastgesteld en bekendgemaakt')).toBeNull();
+  });
+
+  it('een ingetrokken aanvraag staat als moment in het zaakverloop (R-048)', async () => {
+    await open('M-6');
+    const verloop = within(await screen.findByRole('region', { name: 'Zaakverloop' }));
+    bff.routes['GET /api/meldingen/M-6/beschikking/momenten'] = ok(metIntrekking);
+    fireEvent.click(verloop.getByRole('button', { name: 'Toon besluitmomenten' }));
+    expect(await verloop.findByText('Aanvraag ingetrokken')).toBeDefined();
   });
 
   it('bij geweigerde toegang blijft het zaakverloop leesbaar en een leeg antwoord is herkenbaar', async () => {

@@ -32,6 +32,7 @@ import {
   type Weg,
   WEGEN,
 } from './bff/besluit';
+import { AanvraagIntrekken, Intrekkingsbrief, intrekwegInWoorden } from './AanvraagIntrekken';
 import { Beschikkingdelen, DEELNAMEN } from './Beschikkingdelen';
 import { BesluitVersturen } from './BesluitVersturen';
 import { datum, datumOfOnbekend, tijdstip } from './opmaak';
@@ -102,6 +103,7 @@ function conceptfout(
   if (u.status === 409) {
     if (u.reden === 'al bekendgemaakt') return `De beschikking is al vastgesteld en bekendgemaakt. ${niet}`;
     if (u.reden === 'al vastgesteld') return `De beschikking is al vastgesteld. ${niet} Vernieuw de pagina.`;
+    if (u.reden === 'ingetrokken') return `De aanvraag is ingetrokken. ${niet} Vernieuw de pagina.`;
     if (u.reden === 'al aangeboden') return 'Deze versie is al aangeboden.';
     if (u.reden === 'concept veranderd')
       return 'Het concept is intussen veranderd. Vernieuw de pagina om de laatste versie te zien; daarna kun je aanbieden.';
@@ -184,7 +186,7 @@ export function BesluitVoorbereidenScherm({ id, peildatum }: { id: string; peild
             zetBericht(tekst);
             zetStand({ soort: 'gevonden', beschikking });
           }}
-          onVerstuurd={async (tekst) => {
+          onAfgerond={async (tekst) => {
             await laad();
             zetBericht(tekst);
           }}
@@ -343,6 +345,8 @@ const zelfde = (a: Formulier, b: Formulier): boolean =>
 function standInWoorden(b: BeschikkingMetAanvraag): string {
   const versie = b.concept ? `versie ${b.concept.versie}, opgeslagen op ${tijdstip(b.concept.opgeslagenOp)}` : '';
   switch (b.stand) {
+    case 'ingetrokken':
+      return `De aanvraag is ingetrokken${b.intrekking ? ` op ${datum(b.intrekking.ingetrokkenOp)}, ${intrekwegInWoorden(b.intrekking.weg)}` : ''}. Er komt geen besluit. ${b.kanaal === 'portaal' ? 'De inwoner kreeg de bevestiging als bericht in Mijn Wmo.' : 'De inwoner krijgt de bevestiging per post.'}`;
     case null:
       return 'Er is nog geen concept opgeslagen.';
     case 'concept':
@@ -371,13 +375,13 @@ function Voorbereiden({
   beschikking: b,
   onSluiten,
   onVeranderd,
-  onVerstuurd,
+  onAfgerond,
 }: {
   melding: string;
   beschikking: BeschikkingMetAanvraag;
   onSluiten: () => void;
   onVeranderd: (beschikking: Beschikking, tekst: string) => void;
-  onVerstuurd: (tekst: string) => Promise<void>;
+  onAfgerond: (tekst: string) => Promise<void>;
 }) {
   const focusNa = useFocusNa();
   const [nieuw, zetNieuw] = useState<BeschikkingMetAanvraag>();
@@ -385,8 +389,9 @@ function Voorbereiden({
   const [formulier, zetFormulier] = useState<Formulier>(opgeslagen);
   const [fout, zetFout] = useState<string | null>(null);
   const [bezig, zetBezig] = useState(false);
-  useWaarschuwBijVertrek(!zelfde(formulier, opgeslagen));
-  const afgerond = b.vastgesteld !== null;
+  const ingetrokken = b.stand === 'ingetrokken';
+  const afgerond = b.vastgesteld !== null || ingetrokken;
+  useWaarschuwBijVertrek(!afgerond && !zelfde(formulier, opgeslagen));
   const zet = (veld: keyof Formulier) => (waarde: string) => zetFormulier((f) => ({ ...f, [veld]: waarde }));
 
   async function opslaan(gebeurtenis: FormEvent) {
@@ -482,16 +487,20 @@ function Voorbereiden({
           <dd>{datum(b.aanvraag.aanvraagdatum)}</dd>
           <dt>Binnengekomen</dt>
           <dd>{b.aanvraag.weg === 'portaal' ? 'Via Mijn Wmo' : (WEGNAMEN[b.aanvraag.weg as Weg] ?? b.aanvraag.weg)}</dd>
-          <dt>Uiterste beslisdatum</dt>
-          <dd>{datumOfOnbekend(b.aanvraag.beslistermijn.einddatum)}</dd>
-          <dt>Besluit naar de inwoner</dt>
-          <dd>
-            {b.kanaal === 'portaal'
-              ? 'Als bericht in Mijn Wmo'
-              : 'Per post: de inwoner stemde niet in met berichten via Mijn Wmo'}
-          </dd>
+          {!ingetrokken && (
+            <>
+              <dt>Uiterste beslisdatum</dt>
+              <dd>{datumOfOnbekend(b.aanvraag.beslistermijn.einddatum)}</dd>
+              <dt>Besluit naar de inwoner</dt>
+              <dd>
+                {b.kanaal === 'portaal'
+                  ? 'Als bericht in Mijn Wmo'
+                  : 'Per post: de inwoner stemde niet in met berichten via Mijn Wmo'}
+              </dd>
+            </>
+          )}
         </dl>
-        <p className="uitvoeringsplatform-uitleg">{b.aanvraag.beslistermijn.uitleg}</p>
+        {!ingetrokken && <p className="uitvoeringsplatform-uitleg">{b.aanvraag.beslistermijn.uitleg}</p>}
       </Kaart>
 
       <Kaart titel="Stand">
@@ -507,11 +516,13 @@ function Voorbereiden({
         )}
       </Kaart>
 
-      {b.stand === 'vastgesteld, nog te versturen' && <BesluitVersturen melding={melding} onVerstuurd={onVerstuurd} />}
+      {b.stand === 'vastgesteld, nog te versturen' && <BesluitVersturen melding={melding} onVerstuurd={onAfgerond} />}
+
+      {ingetrokken && b.kanaal === 'post' && <Intrekkingsbrief melding={melding} />}
 
       {b.toewijzing && <ToewijzingAanAanbieder toewijzing={b.toewijzing} />}
 
-      <Beschikkingdelen vast={b.vast} />
+      {!ingetrokken && <Beschikkingdelen vast={b.vast} />}
 
       {afgerond ? (
         b.concept && <Conceptinhoud concept={b.concept} />
@@ -649,6 +660,8 @@ function Voorbereiden({
           </form>
         </Kaart>
       )}
+
+      {!afgerond && <AanvraagIntrekken melding={melding} onVeranderd={onAfgerond} />}
     </>
   );
 }

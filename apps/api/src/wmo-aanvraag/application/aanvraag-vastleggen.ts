@@ -13,6 +13,7 @@ import {
   type Voorziening,
   type Weg,
 } from '../domain/aanvraag.js';
+import type { Intrekfout } from '../domain/intrekking.js';
 import type { Aanvraagopslag, OpgeslagenAanvraag } from './aanvraagopslag.js';
 
 // R-025: wat aanvragen in het portaal en registreren door de consulent delen. De toegang toetst elke use case zelf,
@@ -28,7 +29,13 @@ export class AlAangevraagd extends Error {
 }
 
 export type Weigerreden =
-  'aanvragen nog niet mogelijk' | 'onbekende voorziening' | 'geen cliënt bij de melding' | Registratiefout;
+  | 'aanvragen nog niet mogelijk'
+  | 'onbekende voorziening'
+  | 'geen cliënt bij de melding'
+  | Registratiefout
+  /** Bij intrekken (R-048). */
+  | 'geen aanvraag'
+  | Intrekfout;
 
 /** De aanvraag kan niet (422), met een vaste reden naast de zin; nooit gegevens van de melding of de persoon. */
 export class AanvraagGeweigerd extends OngeldigeInvoer {

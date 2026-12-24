@@ -12,6 +12,7 @@ voorstel [P] tot ADR-0037 en ADR-0038 besloten zijn.
 | Aanvraag | `Aanvraag` | Het verzoek van de cliënt aan het college om een beschikking over één voorziening, na het onderzoek. Hoort bij één melding en verandert niet meer. Een melding is geen aanvraag. | B-007 art. 1:3 lid 3, 4:2; B-001 art. 2.3.5 lid 1 [F]; R-025 |
 | Aanvragen | `aanvragen` | De handeling waarmee de cliënt in het portaal een aanvraag doet. De reactie "wil aanvragen" op het verslag is dat niet. | R-025 [P] |
 | Aanvraag registreren | `registreerAanvraag` | De consulent legt een aanvraag vast die per post, per mail of aan de balie binnenkwam, met de dag van ontvangst. | R-025 [P] |
+| Aanvraag intrekken | `trekIn` | De cliënt laat weten dat hij niet verder wil; de consulent legt de dag en de manier vast. Er komt dan geen besluit. | B-007 art. 1:3 lid 3 [F]; R-048 [P] |
 | Aanvraagdatum | `aanvraagdatum` | De dag waarop de aanvraag de gemeente bereikt, in Nederlandse tijd; niet de dag van registratie. Start van de beslistermijn. | B-001 art. 2.3.5 lid 2; B-007 art. 2:20 [F]; R-025 |
 | Voorziening | `Voorziening` | Een maatwerkvoorziening uit de korte synthetische lijst van de gemeente, zoals hulp bij het huishouden. De inwoner vraagt er één aan; de lijst levert ook het product voor de toewijzing. | B-001 art. 2.3.5 [F]; R-025, R-028 [P] |
 | Beslistermijn | `Beslistermijn` | Twee weken na ontvangst van de aanvraag: de aanvraagdatum is dag 0, het einde dag 14, verschoven volgens de Algemene termijnenwet. | B-001 art. 2.3.5 lid 2; B-006 art. 1 [F]; R-026 |

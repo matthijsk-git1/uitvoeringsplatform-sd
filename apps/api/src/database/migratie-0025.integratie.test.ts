@@ -67,8 +67,12 @@ async function probeer(trx: Transaction<Schema>, stap: () => Promise<unknown>): 
  */
 async function terugNaar0025(trx: Transaction<Schema>): Promise<void> {
   await sql`delete from kennisgevingverzending where bericht in
-    (select id from bericht where soort in ('ontvangstbevestiging aanvraag', 'beschikking'))`.execute(trx);
-  await sql`delete from bericht where soort in ('ontvangstbevestiging aanvraag', 'beschikking')`.execute(trx);
+    (select id from bericht where soort in ('ontvangstbevestiging aanvraag', 'beschikking', 'aanvraag ingetrokken'))`.execute(
+    trx,
+  );
+  await sql`delete from bericht where soort in ('ontvangstbevestiging aanvraag', 'beschikking', 'aanvraag ingetrokken')`.execute(
+    trx,
+  );
   await m0031.down(trx);
   await m0030.down(trx);
 }

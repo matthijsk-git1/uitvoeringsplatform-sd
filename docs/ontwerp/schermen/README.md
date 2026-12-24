@@ -462,6 +462,18 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Besluit voorbereiden, Een toewijzing die niet via het berichtenverkeer gaat, met de reden (R-031, OP003)](werkplek/besluit-voorbereiden--bekendgemaakt-niet-via-berichtenverkeer.png)
 
+#### De inwoner trekt de aanvraag in: de dag, de manier en de vraag met het gevolg (R-048)
+
+![Besluit voorbereiden, De inwoner trekt de aanvraag in: de dag, de manier en de vraag met het gevolg (R-048)](werkplek/besluit-voorbereiden--intrekken-bevestigen.png)
+
+#### De aanvraag is ingetrokken: alleen lezen, zonder beslisdatum (R-048)
+
+![Besluit voorbereiden, De aanvraag is ingetrokken: alleen lezen, zonder beslisdatum (R-048)](werkplek/besluit-voorbereiden--ingetrokken.png)
+
+#### Zonder instemming met het portaal: de bevestiging van het intrekken om af te drukken (R-048)
+
+![Besluit voorbereiden, Zonder instemming met het portaal: de bevestiging van het intrekken om af te drukken (R-048)](werkplek/besluit-voorbereiden--intrekking-brief.png)
+
 #### Niet gevonden of niet aan jou toegewezen (404)
 
 ![Besluit voorbereiden, Niet gevonden of niet aan jou toegewezen (404)](werkplek/besluit-voorbereiden--niet-gevonden.png)
@@ -1428,6 +1440,16 @@ Laptop:
 
 ![Eén eigen melding, Zonder instemming met het portaal: wanneer het besluit per post is verstuurd (R-030) (laptop)](portaal/zaak--besluit-per-post--laptop.png)
 
+#### De inwoner trok de aanvraag in: er komt geen besluit, met de link naar de bevestiging (R-048)
+
+Telefoon:
+
+![Eén eigen melding, De inwoner trok de aanvraag in: er komt geen besluit, met de link naar de bevestiging (R-048) (telefoon)](portaal/zaak--aanvraag-ingetrokken--telefoon.png)
+
+Laptop:
+
+![Eén eigen melding, De inwoner trok de aanvraag in: er komt geen besluit, met de link naar de bevestiging (R-048) (laptop)](portaal/zaak--aanvraag-ingetrokken--laptop.png)
+
 #### Een persoonlijk plan is al ontvangen, na de wettelijke plangelegenheid (R-VB3)
 
 Telefoon:
@@ -1977,6 +1999,16 @@ Telefoon:
 Laptop:
 
 ![Bericht, De beschikking: het besluit, de motivering, bezwaar en namens wie (R-030) (laptop)](portaal/bericht--beschikking--laptop.png)
+
+#### De bevestiging dat de aanvraag is ingetrokken (R-048)
+
+Telefoon:
+
+![Bericht, De bevestiging dat de aanvraag is ingetrokken (R-048) (telefoon)](portaal/bericht--aanvraag-ingetrokken--telefoon.png)
+
+Laptop:
+
+![Bericht, De bevestiging dat de aanvraag is ingetrokken (R-048) (laptop)](portaal/bericht--aanvraag-ingetrokken--laptop.png)
 
 #### De ontvangstbevestiging van een aanvraag voor jeugdhulp (R-037 van jeugd)
 

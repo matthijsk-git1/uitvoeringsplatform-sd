@@ -22,6 +22,7 @@ import type {
   Conceptversie,
   Instelling,
   Toets,
+  VastgelegdeIntrekking,
   Vaststelling,
 } from './beschikkingopslag.js';
 
@@ -56,7 +57,9 @@ export class StandVeranderd extends Error {
       | 'nog niet vastgesteld'
       | 'al bekendgemaakt'
       /** Alsnog instemmen met berichten via het portaal: de cliënt deed dat al (R-025). */
-      | 'al ingestemd',
+      | 'al ingestemd'
+      /** De cliënt trok de aanvraag in; er verandert niets meer (R-048). */
+      | 'ingetrokken',
   ) {
     super(reden);
     this.name = 'StandVeranderd';
@@ -93,7 +96,9 @@ export interface Dossier {
   readonly verslag: VerstrektVerslag | undefined;
   /** Undefined zolang er niet is vastgesteld. */
   readonly vaststelling: Vaststelling | undefined;
-  /** Null zolang er geen concept is. */
+  /** Undefined zolang de aanvraag niet is ingetrokken (R-048). */
+  readonly intrekking: VastgelegdeIntrekking | undefined;
+  /** Null zolang er geen concept is en de aanvraag niet is ingetrokken. */
   readonly stand: Stand | null;
   /** Wie een versie opsloeg of aanbood (R-029). */
   readonly voorbereiders: readonly string[];
@@ -112,6 +117,7 @@ export async function leesDossier(
   const aanbiedingen = await opslag.aanbiedingen(aanvraag.id);
   const toetsen = await opslag.toetsen(aanvraag.id);
   const vaststelling = await opslag.vaststelling(aanvraag.id);
+  const intrekking = await opslag.intrekking(aanvraag.id);
   const verslag = await opslag.laatsteVerstrekteVersie(aanvraag.melding);
   const laatste = versies.at(-1);
   const aanbieding = laatste && aanbiedingen.find((a) => a.volgnummer === laatste.volgnummer);
@@ -126,11 +132,15 @@ export async function leesDossier(
     toets,
     verslag,
     vaststelling,
+    intrekking,
     stand:
       laatste === undefined
-        ? null
+        ? intrekking === undefined
+          ? null
+          : 'ingetrokken'
         : standVan({
             toets: instelling.toets,
+            ingetrokken: intrekking !== undefined,
             vastgesteld: vaststelling !== undefined,
             bekendgemaakt: vaststelling?.bekendgemaaktOp != null,
             aangeboden: aanbieding !== undefined,
@@ -163,15 +173,22 @@ export function vastgesteldOmTeTonen({ dagtekening, bekendgemaaktOp }: Vaststell
   return { dagtekening, bekendgemaaktOp, bezwaarTot };
 }
 
-/** [F] B-007 art. 2:8: zonder instemming van de cliënt niet via het portaal. Wat is vastgesteld, verandert niet meer. */
+/**
+ * [F] B-007 art. 2:8: zonder instemming van de cliënt niet via het portaal. Wat is vastgesteld, verandert niet meer. Na een
+ * intrekking gaat het om de bevestiging: die staat in het portaal, of gaat per post (R-048).
+ */
 export async function kanaalVan(opslag: Beschikkingopslag, dossier: Dossier): Promise<Bekendmakingskanaal> {
   if (dossier.vaststelling !== undefined) return dossier.vaststelling.kanaal;
+  if (dossier.intrekking !== undefined) {
+    return (await opslag.heeftIntrekkingsbericht(dossier.aanvraag.melding)) ? 'portaal' : 'post';
+  }
   const cliënt = await opslag.cliëntVan(dossier.aanvraag.melding);
   return cliënt !== undefined && (await opslag.heeftInstemming(cliënt)) ? 'portaal' : 'post';
 }
 
-/** Waarom er aan een vastgestelde beschikking niets meer verandert, of undefined. */
-export function alVastgesteld(dossier: Dossier): StandVeranderd | undefined {
+/** Waarom er aan de beschikking niets meer verandert: ze is vastgesteld, of de aanvraag is ingetrokken. Anders undefined. */
+export function nietMeerTeWijzigen(dossier: Dossier): StandVeranderd | undefined {
+  if (dossier.stand === 'ingetrokken') return new StandVeranderd('ingetrokken');
   if (dossier.stand === 'bekendgemaakt') return new StandVeranderd('al bekendgemaakt');
   if (dossier.stand === 'vastgesteld, nog te versturen') return new StandVeranderd('al vastgesteld');
   return undefined;

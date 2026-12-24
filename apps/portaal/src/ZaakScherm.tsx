@@ -115,8 +115,9 @@ function Bewaren({ bewaartermijn }: { bewaartermijn: EigenZaak['bewaartermijn'] 
 }
 
 // R-025, R-030: de aanvraag bij deze melding. Het blok haalt de aanvraag op: is ze er, dan wat is aangevraagd, de
-// uiterste beslisdatum en, na het bekendmaken, de verwijzing naar het besluit bij de berichten. Pas als vaststaat dat er
-// geen aanvraag is, zegt het of aanvragen nu kan (R-016, uit "mijn zaak"), met de link om haar te doen (LES-0030).
+// uiterste beslisdatum en, na het bekendmaken, de verwijzing naar het besluit bij de berichten. Is ze ingetrokken (R-048),
+// dan staat dat er in plaats van de beslisdatum. Pas als vaststaat dat er geen aanvraag is, zegt het of aanvragen nu kan
+// (R-016, uit "mijn zaak"), met de link om haar te doen (LES-0030).
 function Aanvraag({ id, mogelijk }: { id: string; mogelijk: boolean }) {
   const [aanvraag, zetAanvraag] = useState<EigenAanvraag['aanvraag'] | 'laden' | 'fout'>('laden');
   const [instemmen, zetInstemmen] = useState<'kan' | 'gedaan' | null>(null);
@@ -138,7 +139,20 @@ function Aanvraag({ id, mogelijk }: { id: string; mogelijk: boolean }) {
           <Paragraph>
             U heeft op {datum(aanvraag.aanvraagdatum)} {aanvraag.voorziening.naam} aangevraagd.
           </Paragraph>
-          {aanvraag.besluit === null && <Paragraph>{aanvraag.beslistermijn.uitleg}</Paragraph>}
+          {aanvraag.besluit === null && aanvraag.intrekking === null && (
+            <Paragraph>{aanvraag.beslistermijn.uitleg}</Paragraph>
+          )}
+          {aanvraag.intrekking && (
+            <Paragraph>
+              U heeft deze aanvraag op {datum(aanvraag.intrekking.ingetrokkenOp)} ingetrokken. U krijgt er geen besluit
+              over.{' '}
+              {aanvraag.intrekking.kanaal === 'portaal' ? (
+                <Link href="/berichten">Lees de bevestiging bij uw berichten</Link>
+              ) : (
+                'De gemeente stuurt u hierover een brief.'
+              )}
+            </Paragraph>
+          )}
           {aanvraag.besluit?.kanaal === 'post' && (
             <Paragraph>
               De gemeente heeft op {datum(aanvraag.besluit.dagtekening)} een besluit genomen op uw aanvraag. Het besluit

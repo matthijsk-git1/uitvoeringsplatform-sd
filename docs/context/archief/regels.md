@@ -78,8 +78,9 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     Archiefcollega.
   - [Q] De categorie van een contactmoment zonder melding, van een melding die nooit wordt afgerond en van de
     geschiedenis van teams. Archiefcollega (`contactmoment.md` CA3, `beheer.md` BE-A5).
-  - [Q] De categorieën voor afwijzen, intrekken en "ziet af" (B-052: 8.2 met vijf jaar, 8.4.1 met zes weken): die
-    uitkomsten bestaan nog niet. 8.2 is korter dan de vijftien jaar van de Wmo; dat hoort bij de stap die afwijzen
+  - [Q] De categorieën voor afwijzen, intrekken en "ziet af" (B-052: 8.2 met vijf jaar, 8.4.1 met zes weken).
+    Intrekken bestaat sinds R-048 van wmo-aanvraag; tot de archivaris antwoordt, heeft zo'n zaak geen categorie. De
+    andere uitkomsten bestaan nog niet. 8.2 is korter dan de vijftien jaar van de Wmo; dat hoort bij de stap die afwijzen
     bouwt.
   - [Q] "Of zoveel langer als nodig": wie bepaalt dat, en hoe? Nu alleen per zaak, met de uitzondering van R-035.
   - [Q] Is er een Selectiebesluit 2027 vastgesteld, en verandert het procestype 8? Archiefcollega.

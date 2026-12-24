@@ -109,6 +109,24 @@ export const beschikking = {
   },
 } as const;
 
+/** De bevestiging dat de aanvraag is ingetrokken (R-048 van wmo-aanvraag). */
+export const aanvraagIngetrokken = {
+  domein: 'wmo',
+  id: 'B-INGETROKKEN-1',
+  melding: zaak.id,
+  soort: 'aanvraag ingetrokken',
+  toegankelijkOp: '2026-11-23T10:00:00.000Z',
+  inhoud: {
+    aanvraagdatum: '2026-11-17',
+    voorziening: { naam: 'hulp bij het huishouden' },
+    ingetrokkenOp: '2026-11-20',
+    weg: 'telefoon',
+    gevolg: 'De gemeente stopt met het behandelen van uw aanvraag. U krijgt er geen besluit over.',
+    daarna:
+      'Klopt dit niet? Neem dan contact op met de gemeente. Wilt u later toch ondersteuning, dan kunt u een nieuwe melding doen.',
+  },
+} as const;
+
 /** De ontvangstbevestiging van een aanvraag voor jeugdhulp (R-037 van jeugd). */
 export const jeugdontvangstbevestiging: Jeugdbericht = {
   domein: 'jeugd',

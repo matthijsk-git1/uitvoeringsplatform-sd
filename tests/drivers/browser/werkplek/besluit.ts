@@ -346,3 +346,15 @@ export const verstuurBeschikkingPerPost: Handeling<'verstuurBeschikkingPerPost'>
     .waitFor();
   return tekst;
 };
+
+export const trekAanvraagIn: Handeling<'trekAanvraagIn'> = async (ingelogd, melding, dag) => {
+  const pagina = await openVoorbereiden(ingelogd, melding);
+  await pagina.getByLabel('Dag waarop de inwoner dit liet weten').fill(dag);
+  await pagina.getByRole('radio', { name: 'Per telefoon' }).check();
+  await pagina.getByRole('button', { name: 'Intrekken vastleggen' }).click();
+  await pagina.getByRole('button', { name: 'Ja, de aanvraag is ingetrokken' }).click();
+  await pagina
+    .getByRole('status')
+    .getByText(/^Vastgelegd: de aanvraag is ingetrokken op/)
+    .waitFor();
+};

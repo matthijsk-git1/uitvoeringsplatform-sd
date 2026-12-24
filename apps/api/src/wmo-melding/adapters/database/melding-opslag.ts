@@ -90,25 +90,33 @@ const meldingen = (db: Kysely<Schema>) =>
 // AUD-020: alleen de toets van de hoogste aangeboden versie telt. Een tussentijds
 // opgeslagen concept laat het werk open. De reden blijft achter de aparte raadpleging.
 function teruggestuurd(db: Kysely<Schema>) {
-  return db
-    .selectFrom('aanvraag as a')
-    .innerJoin('aanbieding as ab', 'ab.aanvraag', 'a.id')
-    .innerJoin('toets as t', (j) =>
-      j.onRef('t.aanvraag', '=', 'ab.aanvraag').onRef('t.volgnummer', '=', 'ab.volgnummer'),
-    )
-    .select(['a.melding', 'ab.volgnummer', 't.getoetst_op'])
-    .where('t.uitkomst', '=', 'teruggestuurd')
-    .where((eb) =>
-      eb.not(
-        eb.exists(
-          eb
-            .selectFrom('aanbieding as later')
-            .select('later.volgnummer')
-            .whereRef('later.aanvraag', '=', 'ab.aanvraag')
-            .whereRef('later.volgnummer', '>', 'ab.volgnummer'),
+  return (
+    db
+      .selectFrom('aanvraag as a')
+      .innerJoin('aanbieding as ab', 'ab.aanvraag', 'a.id')
+      .innerJoin('toets as t', (j) =>
+        j.onRef('t.aanvraag', '=', 'ab.aanvraag').onRef('t.volgnummer', '=', 'ab.volgnummer'),
+      )
+      .select(['a.melding', 'ab.volgnummer', 't.getoetst_op'])
+      .where('t.uitkomst', '=', 'teruggestuurd')
+      // Na een intrekking valt er niets meer aan te passen (R-048 van wmo-aanvraag).
+      .where((eb) =>
+        eb.not(
+          eb.exists(eb.selectFrom('aanvraagintrekking as i').select('i.aanvraag').whereRef('i.aanvraag', '=', 'a.id')),
         ),
-      ),
-    );
+      )
+      .where((eb) =>
+        eb.not(
+          eb.exists(
+            eb
+              .selectFrom('aanbieding as later')
+              .select('later.volgnummer')
+              .whereRef('later.aanvraag', '=', 'ab.aanvraag')
+              .whereRef('later.volgnummer', '>', 'ab.volgnummer'),
+          ),
+        ),
+      )
+  );
 }
 
 // R-030: een vastgestelde beschikking die nog op de post moet. Afgeleid, zoals het teruggestuurde besluit.

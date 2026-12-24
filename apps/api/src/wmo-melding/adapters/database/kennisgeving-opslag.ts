@@ -48,6 +48,7 @@ function voorDeMail(rij: {
   if (rij.soort === 'beschikking' && rij.bezwaar_tot !== null) {
     return { soort: 'beschikking', bezwaarTot: kalenderdatum(rij.bezwaar_tot) };
   }
+  if (rij.soort === 'aanvraag ingetrokken') return { soort: 'aanvraag ingetrokken' };
   throw new Error('Onbekende soort of ontbrekende datums of versie van een bericht in de database');
 }
 

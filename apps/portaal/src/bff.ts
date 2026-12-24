@@ -61,6 +61,8 @@ export const eigenAanvraagSchema = z.object({
       besluit: z
         .object({ dagtekening: z.string(), bekendgemaaktOp: z.string(), kanaal: z.enum(['portaal', 'post']) })
         .nullable(),
+      /** De inwoner trok de aanvraag in (R-048): er komt geen besluit. Het kanaal is dat van de bevestiging. */
+      intrekking: z.object({ ingetrokkenOp: z.string(), kanaal: z.enum(['portaal', 'post']) }).nullable(),
     })
     .nullable(),
   voorzieningen: z.array(z.object({ id: z.string(), naam: z.string() })),
@@ -163,6 +165,13 @@ const wmoBerichtInDeLijstSchema = z.discriminatedUnion('soort', [
     soort: z.literal('beschikking'),
     toegankelijkOp: z.string(),
   }),
+  z.object({
+    domein: z.literal('wmo'),
+    id: z.string(),
+    melding: z.string(),
+    soort: z.literal('aanvraag ingetrokken'),
+    toegankelijkOp: z.string(),
+  }),
 ]);
 const wmoBerichtSchema = z.discriminatedUnion('soort', [
   z.object({
@@ -213,6 +222,22 @@ const wmoBerichtSchema = z.discriminatedUnion('soort', [
     soort: z.literal('beschikking'),
     toegankelijkOp: z.string(),
     inhoud: besluittekstSchema.extend({ voorziening: z.object({ naam: z.string() }) }),
+  }),
+  // De bevestiging dat de aanvraag is ingetrokken (R-048), met de zinnen uit de API.
+  z.object({
+    domein: z.literal('wmo'),
+    id: z.string(),
+    melding: z.string(),
+    soort: z.literal('aanvraag ingetrokken'),
+    toegankelijkOp: z.string(),
+    inhoud: z.object({
+      aanvraagdatum: z.string(),
+      voorziening: z.object({ naam: z.string() }),
+      ingetrokkenOp: z.string(),
+      weg: z.enum(['brief', 'e-mail', 'telefoon', 'balie']),
+      gevolg: z.string(),
+      daarna: z.string(),
+    }),
   }),
 ]);
 const voorkeurSchema = z.object({ adres: z.string().nullable(), wilKennisgeving: z.boolean() });

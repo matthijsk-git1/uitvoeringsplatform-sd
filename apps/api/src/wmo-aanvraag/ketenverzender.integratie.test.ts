@@ -440,6 +440,48 @@ describe('de verzender als ketenverzender_<gemeente> (ADR-0038, optie 4A)', () =
     ).toHaveLength(1);
   });
 
+  it('AUD-043: de database weigert steeds iets bij één bericht; het volgende gaat weg, en na de termijn komt er een taak', async () => {
+    const kapot = await berichtInWachtrij();
+    const heel = await berichtInWachtrij();
+    const weigert: Verzendtransacties = {
+      teVersturen: (...vraag) => opslag.teVersturen(...vraag),
+      wachtendOpRetour: (...vraag) => opslag.wachtendOpRetour(...vraag),
+      metSlot: (gemeente, bericht, werk) =>
+        opslag.metSlot(gemeente, bericht, (o) =>
+          // Een poging zonder tijdstip: de insert mislukt, en daarmee is de hele transactie van dit bericht onbruikbaar.
+          werk(
+            bericht === kapot.bericht
+              ? { ...o, voegPogingToe: (poging) => o.voegPogingToe({ ...poging, tijdstip: null as never }) }
+              : o,
+          ),
+        ),
+    };
+    const metKapotBericht = new Ketenverzender(
+      weigert,
+      new NagebootsteKeten(
+        berichten,
+        aanwijzingUitDatabase(databases),
+        kopUitDatabase(databases, berichten),
+        () => '2027-02-16',
+      ),
+      berichten,
+    );
+
+    const verslag = await metKapotBericht.ronde(vlietdorp, NU);
+
+    expect(verslag.onverwacht.map((m) => m.bericht)).toEqual([kapot.bericht]);
+    expect(await pogingen(kapot.bericht)).toEqual([]);
+    expect(await audit(kapot.bericht)).toEqual([]);
+    expect(await taken(kapot.melding)).toEqual([]);
+    expect(await retour(heel.bericht)).toMatchObject({ uitkomst: 'goedgekeurd' });
+
+    await metKapotBericht.ronde(vlietdorp, '2027-02-19T10:00:00.000Z');
+    await metKapotBericht.ronde(vlietdorp, '2027-02-22T10:00:00.000Z');
+
+    expect(await taken(kapot.melding)).toMatchObject([{ soort: 'retourbericht', aanleiding: 'niet verzonden' }]);
+    expect((await audit(kapot.bericht)).map((r) => r.handeling)).toEqual(['bericht niet verzonden']);
+  });
+
   it('twee verzenders tegelijk: wie het slot niet krijgt, slaat het bericht over (KB-T1)', async () => {
     const { bericht } = await berichtInWachtrij('geen antwoord');
 

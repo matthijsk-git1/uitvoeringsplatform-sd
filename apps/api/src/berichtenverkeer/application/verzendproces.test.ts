@@ -193,7 +193,11 @@ describe('het verzendproces met wat een domein levert (ADR-0044, optie 1A)', () 
     const domein = new Proefdomein('proefbericht');
     domein.inhoud = undefined;
 
-    await expect(new Verzendproces(domein).ronde(vlietdorp, MAANDAG)).rejects.toThrow(/zonder inhoud/);
+    const { onverwacht } = await new Verzendproces(domein).ronde(vlietdorp, MAANDAG);
+
+    expect(onverwacht).toMatchObject([
+      { bericht: 'proefbericht-1', fout: { message: expect.stringMatching(/zonder inhoud/) as unknown } },
+    ]);
     expect(domein.aangeboden).toEqual([]);
     expect(domein.pogingen).toEqual([]);
     expect(domein.audit).toEqual([]);
@@ -214,6 +218,71 @@ describe('het verzendproces met wat een domein levert (ADR-0044, optie 1A)', () 
       'vlietdorp proefbericht-1 2027-02-15T10:00:00.000Z',
       'vlietdorp proefbericht-1 2027-02-15T10:05:00.000Z',
     ]);
+  });
+});
+
+/** Een wachtrij met een kapot bericht vooraan: wat het domein met een bericht doet, gooit daar altijd een fout. */
+class WachtrijMetKapotBericht {
+  readonly kapot = new Proefdomein('kapot');
+  readonly heel = new Proefdomein('heel');
+  readonly domein: Verzenddomein<Proefopslag>;
+
+  constructor(waar: 'versturen' | 'retour') {
+    const beide = [this.kapot, this.heel];
+    const van = (id: string) => (id === this.kapot.bericht.id ? this.kapot : this.heel);
+    const elk = async (vraag: (d: Proefdomein) => Promise<string[]>) => (await Promise.all(beide.map(vraag))).flat();
+    if (waar === 'versturen') this.kapot.inhoud = undefined;
+    else this.kapot.retour = 'geen JSON';
+    this.heel.retour = JSON.stringify(RETOUR);
+    this.domein = {
+      doel: this.heel.doel,
+      objecttype: 'proefbericht',
+      formaat: this.heel.formaat,
+      keten: {
+        biedAan: (gemeente, bericht) => van(bericht.id).keten.biedAan(gemeente, bericht),
+        haalRetourOp: (gemeente, bericht) => van(bericht.id).keten.haalRetourOp(gemeente, bericht),
+      },
+      transacties: {
+        teVersturen: () => elk((d) => d.teVersturen()),
+        wachtendOpRetour: () => elk((d) => d.wachtendOpRetour()),
+        metSlot: (gemeente, id, werk) => van(id).metSlot(gemeente, id, werk),
+      },
+      maakTaak: (id, aanleiding, opslag) => van(id).maakTaak(id, aanleiding, opslag),
+    };
+  }
+}
+
+describe('een bericht met een onverwachte fout (AUD-043)', () => {
+  it.each(['versturen', 'retour'] as const)(
+    'bij %s: het volgende bericht wordt in dezelfde ronde verwerkt',
+    async (waar) => {
+      const { domein, kapot, heel } = new WachtrijMetKapotBericht(waar);
+
+      const verslag = await new Verzendproces(domein).ronde(vlietdorp, MAANDAG);
+
+      expect(heel.retouren).toHaveLength(1);
+      expect(verslag.afgekeurd).toBe(1);
+      expect(verslag.onverwacht.map((m) => m.bericht)).toEqual(['kapot-1']);
+      expect(kapot.taken).toEqual([]);
+    },
+  );
+
+  it.each([
+    ['versturen', 'niet verzonden', 'bericht niet verzonden'],
+    ['retour', 'uitgebleven', 'retourbericht uitgebleven'],
+  ] as const)('bij %s na de termijn: ook dan één taak `%s`, zodat iemand het merkt', async (waar, taak, handeling) => {
+    const { domein, kapot } = new WachtrijMetKapotBericht(waar);
+    const proces = new Verzendproces(domein);
+    await proces.ronde(vlietdorp, MAANDAG);
+
+    const na = await proces.ronde(vlietdorp, NA_DE_TERMIJN);
+    const daarna = await proces.ronde(vlietdorp, NA_DE_TERMIJN);
+
+    expect(kapot.taken).toEqual([`kapot-1: ${taak}`]);
+    expect(kapot.audit.filter((r) => r.handeling === handeling)).toHaveLength(1);
+    expect(na).toMatchObject(taak === 'uitgebleven' ? { uitgebleven: 1 } : { nietVerzonden: 1 });
+    expect(daarna).toMatchObject({ uitgebleven: 0, nietVerzonden: 0 });
+    expect(daarna.onverwacht).toHaveLength(1);
   });
 });
 
@@ -242,6 +311,7 @@ describe('een ronde langs de domeinen (ADR-0044, optie 2A)', () => {
       nietVerzonden: 0,
       tegengehouden: 0,
       geweigerdeRetourberichten: [],
+      onverwacht: [],
     });
     // Eén keer per bericht dat verstuurd werd, en één keer voor de vraag om het retourbericht van het eerste.
     expect(klop).toBe(3);

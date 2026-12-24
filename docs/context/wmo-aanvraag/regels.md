@@ -519,6 +519,9 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - **Is er al een taak bij het bericht,** dan geldt: naast een open taak komt geen tweede, en per aanleiding is er hoogstens één. Is de
     vorige taak afgehandeld en keurt de aanbieder het bericht daarna af, of blijft zijn antwoord uit, dan is dat een nieuwe taak. [P]
     (ADR-0038, aanvulling 2026-12-24; akkoord van Matthijs, AUD-023)
+  - **Geeft het verwerken van een bericht een onverwachte fout,** dan gaat de verzender door met de andere berichten. Het bericht
+    staat elke ronde in de log en krijgt na de retourtermijn dezelfde taak als hierboven: `niet verzonden` als geen keten het
+    aannam, anders `uitgebleven`. [P] Eigen productregel (AUD-043). Alleen als de database weg is, stopt de ronde.
   - Het verwerken van elk retourbericht schrijft een auditregel met de systeemactor als actor en het doel `levering
     door aanbieder` (K6).
   - De taak hoort bij de consulent aan wie de zaak nu is toegewezen; de eigenaar wordt afgeleid uit de toewijzing van
@@ -542,7 +545,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   `aangenomen`, in Nederlandse tijd). De taak: de verzender maakt haar in dezelfde ronde (`application/ketenverzender.ts` van `wmo-aanvraag`; de rol
   mag alleen toevoegen aan `taak`, migratie 0034), hoogstens één per bericht en aanleiding (unieke index, migratie 0064;
   `domain/retourtaak.ts`); bij `uitgebleven` met de
-  auditregel `retourbericht uitgebleven`. De taak in mijn taken en bij de zaak, met de aanleiding en de retourcodes:
+  auditregel `retourbericht uitgebleven`. Elk bericht los van de andere: `apps/api/src/wachtrij/per-bericht.ts`. De taak in mijn taken en bij de zaak, met de aanleiding en de retourcodes:
   `apps/api/src/wmo-melding/domain/taak.ts` (`Retourtaak`). Een afgeronde melding met een open taak staat in de
   teamwerkvoorraad en kan worden herverdeeld en overgedragen (ADR-0038, optie 6A; R-010 van wmo-melding), zonder
   termijn en onderaan (stap C5)
@@ -555,8 +558,8 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
       daarna af, dan toont de open taak dat en kan de consulent opnieuw versturen (R-033).
   - [Q] Na een taak `uitgebleven` blijft de verzender het retourbericht van dat bericht ophalen, zonder einde (#485). Komt het alsnog, dan
     wordt het bewaard. Een afkeur staat dan bij de open taak, of geeft een nieuwe taak als die al was afgehandeld.
-  - [A] Valt de verzenddag of een dag van de retourtermijn in een jaar dat de feestdagentabel niet dekt, dan mislukt
-    de ronde met een fout in de log (zoals R-001).
+  - [A] Valt de verzenddag of een dag van de retourtermijn in een jaar dat de feestdagentabel niet dekt, dan staat
+    dat bericht elke ronde met een fout in de log (zoals R-001); de andere gaan door.
 
 ## R-033 Opnieuw versturen zonder dubbel bericht
 

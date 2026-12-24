@@ -849,6 +849,9 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
     de 48 uur [P]; na de 48 uur meldt de kennisgever dat in de log. Elke poging is een rij en een auditregel
     op het bericht (`kennisgeving sturen`, `kennisgeving sturen mislukt` of `kennisgeving niet sturen`); het
     adres staat nooit in de audit of de log.
+  - Geeft één bericht een onverwachte fout, dan krijgen de andere in dezelfde ronde toch hun mail [P] (AUD-043). Het bericht staat
+    elke ronde in de log, na de 48 uur ook als te laat. Is de mail al weg en mislukt alleen het vastleggen, dan legt de volgende
+    ronde de poging vast zonder tweede mail.
   - Na een herstel uit een back-up [P] (ADR-0031, aanvulling 2026-11-14; besluit van de eigenaar 2026-11-13; KG9):
     wie na de back-up de voorkeur veranderde, krijgt een bericht `voorkeur opnieuw instellen` (bij geen melding,
     met een vaste tekst zonder wettelijke claim) en een markering bij de laatste voorkeur. Zolang die markering

@@ -105,7 +105,7 @@ export class JeugdkennisgevingOpslag implements Kennisgevingsbron {
       id: r.id,
       persoon: r.persoon,
       toegankelijkOp: new Date(r.toegankelijk_op).toISOString(),
-      tekst: tekstBij(uitLijst(JEUGDBERICHTSOORTEN, r.soort), r.datum === null ? null : kalenderdatum(r.datum)),
+      tekst: () => tekstBij(uitLijst(JEUGDBERICHTSOORTEN, r.soort), r.datum === null ? null : kalenderdatum(r.datum)),
     }));
   }
 

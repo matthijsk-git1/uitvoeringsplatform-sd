@@ -66,7 +66,7 @@ beforeEach(() => {
         id: 'bericht-1',
         persoon: 'p-karolien',
         toegankelijkOp: BEKENDGEMAAKT,
-        tekst: tekstBij('besluit', BEZWAAR_TOT),
+        tekst: () => tekstBij('besluit', BEZWAAR_TOT),
       },
     ],
     metSlot: async (_gemeente, _bericht, werk) =>
@@ -124,7 +124,7 @@ const taken = () =>
 describe('de mail bij een bericht van Jeugd (ADR-0031, aanvulling 2026-12-22)', () => {
   it('V-J14: na het bekendmaken gaat er één mail, met de termijn voor bezwaar en een link naar het bericht', async () => {
     const verslag = await kennisgever.ronde(VLIETDORP, EEN_MINUUT_LATER);
-    expect(verslag).toEqual({ verstuurd: 1, mislukt: 0, nietVerstuurd: 0, teLaat: [] });
+    expect(verslag).toEqual({ verstuurd: 1, mislukt: 0, nietVerstuurd: 0, teLaat: [], onverwacht: [] });
     expect(mails).toHaveLength(1);
     expect(mails[0]?.aan).toBe(ADRES);
     expect(mails[0]?.onderwerp).toBe('Er staat een bericht voor u klaar bij gemeente Vlietdorp');

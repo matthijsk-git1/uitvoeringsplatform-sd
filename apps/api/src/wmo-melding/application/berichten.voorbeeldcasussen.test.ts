@@ -108,7 +108,7 @@ function opzet(...ids: string[]) {
               id: b.id,
               persoon: b.persoon,
               toegankelijkOp: b.toegankelijkOp,
-              tekst: tekstVoor({ soort: 'verslag', versie }),
+              tekst: () => tekstVoor({ soort: 'verslag', versie }),
             };
           }
           const inhoud = b.inhoud as { onderzoek: { einddatum: string }; persoonlijkPlan: { totEnMet: string } };
@@ -117,11 +117,12 @@ function opzet(...ids: string[]) {
             persoon: b.persoon,
             toegankelijkOp: b.toegankelijkOp,
             // Zoals de opslag: de datums uit de momentopname (migratie 0024).
-            tekst: tekstVoor({
-              soort: 'ontvangstbevestiging',
-              onderzoekTot: kalenderdatum(inhoud.onderzoek.einddatum),
-              planTot: kalenderdatum(inhoud.persoonlijkPlan.totEnMet),
-            }),
+            tekst: () =>
+              tekstVoor({
+                soort: 'ontvangstbevestiging',
+                onderzoekTot: kalenderdatum(inhoud.onderzoek.einddatum),
+                planTot: kalenderdatum(inhoud.persoonlijkPlan.totEnMet),
+              }),
           };
         }),
     metSlot: async (gemeente, _bericht, werk) =>
@@ -361,6 +362,7 @@ describe('berichten en de kennisgeving (concept-cases; R-008, R-019, R-021; ADR-
       mislukt: 0,
       nietVerstuurd: 0,
       teLaat: [],
+      onverwacht: [],
     });
     expect(t.pogingen).toHaveLength(1);
 
@@ -445,6 +447,7 @@ describe('berichten en de kennisgeving (concept-cases; R-008, R-019, R-021; ADR-
       mislukt: 0,
       nietVerstuurd: 0,
       teLaat: [],
+      onverwacht: [],
     });
     expect(t.mails).toEqual([]);
   });

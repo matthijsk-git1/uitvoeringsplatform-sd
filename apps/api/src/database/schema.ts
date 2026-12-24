@@ -182,6 +182,7 @@ export interface VerslagTabel {
 
 /** Het concept dat de consulent bijwerkt (ADR-0028). */
 export interface VerslagconceptTabel {
+  conceptversie: Generated<number>;
   verslag: string;
   bijgewerkt: ColumnType<Date, string, string>;
   /** Intern ID van de consulent. */

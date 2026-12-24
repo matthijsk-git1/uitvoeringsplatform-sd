@@ -281,20 +281,39 @@ describe('een vol verslag (plan stap 2)', () => {
   });
 });
 
-describe('opslaan lukt niet: de invoer blijft staan', () => {
+describe('opslaan lukt niet', () => {
   beforeEach(async () => {
     await open();
     fireEvent.change(inhoud('f'), { target: { value: 'Synthetisch: nog niet opgeslagen.' } });
   });
 
-  it('niet gevonden of niet meer aan jou toegewezen (404)', async () => {
-    bewaar(() => ({ status: 404 }));
+  it.each([401, 403, 404])('toegang vervallen (%i): verberg de dossierinhoud', async (status) => {
+    bewaar(() => ({ status }));
     opslaan();
+    expect((await screen.findByRole('alert')).textContent).toContain('geen toegang meer');
+    expect(screen.queryByRole('textbox')).toBeNull();
+  });
 
-    expect((await screen.findByRole('alert')).textContent).toBe(
-      'Het concept is niet opgeslagen: deze melding is niet gevonden of niet (meer) aan jou toegewezen.',
-    );
+  it('verbergt ook de eigen invoer als de toegang bij vergelijken vervalt', async () => {
+    bewaar(() => ({ status: 409, lichaam: { reden: 'concept veranderd' } }));
+    bff.routes[`GET ${PAD}`] = () => ({ status: 404 });
+    opslaan();
+    expect((await screen.findByRole('alert')).textContent).toContain('geen toegang meer');
+    expect(screen.queryByRole('textbox')).toBeNull();
+  });
+
+  it('bewaart de invoer bij een conflict en vergelijkt zonder tweede PUT', async () => {
+    bewaar(() => ({ status: 409, lichaam: { reden: 'concept veranderd' } }));
+    bff.routes[`GET ${PAD}`] = ok({ ...concept, conceptversie: 2 });
+    opslaan();
+    const hervat = await screen.findByRole('button', { name: 'Verder met mijn invoer' });
     expect(inhoud('f').value).toBe('Synthetisch: nog niet opgeslagen.');
+    fireEvent.click(hervat);
+    expect(opgeslagen).toHaveLength(1);
+    bewaar(() => ({ status: 200, lichaam: { ...concept, conceptversie: 3 } }));
+    opslaan();
+    await screen.findByText('Het concept is opgeslagen.');
+    expect(opgeslagen).toMatchObject([{ conceptversie: 1 }, { conceptversie: 2 }]);
   });
 
   it('een 422 zonder leesbare reden', async () => {
@@ -345,19 +364,6 @@ describe('opslaan lukt niet: de invoer blijft staan', () => {
     expect(fout).toContain('Het concept is niet opgeslagen: de invoer is niet aangenomen');
     expect(fout).toContain('maak lange teksten korter');
     expect(fout).not.toContain('Probeer het opnieuw');
-    expect(inhoud('f').value).toBe('Synthetisch: nog niet opgeslagen.');
-  });
-
-  it('de sessie is verlopen (401): de invoer blijft, en opnieuw inloggen in een nieuw tabblad', async () => {
-    bewaar(() => ({ status: 401 }));
-    opslaan();
-
-    const fout = await screen.findByRole('alert');
-    expect(fout.textContent).toContain('Je sessie is verlopen; het concept is niet opgeslagen.');
-    expect(fout.textContent).not.toContain('Probeer het opnieuw');
-    const inloggen = within(fout).getByRole('link', { name: 'log opnieuw in in een nieuw tabblad' });
-    expect(inloggen.getAttribute('href')).toBe('/');
-    expect(inloggen.getAttribute('target')).toBe('_blank');
     expect(inhoud('f').value).toBe('Synthetisch: nog niet opgeslagen.');
   });
 

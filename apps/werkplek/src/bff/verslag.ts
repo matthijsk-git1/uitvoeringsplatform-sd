@@ -57,6 +57,7 @@ export const verslagSchema = z.object({
   verslag: z.string().nullable(),
   status: z.enum(['concept', 'verstrekt']),
   /** ISO-tijdstip van de laatste keer opslaan, of null. */
+  conceptversie: z.number().int().positive().nullable(),
   bijgewerkt: z.string().nullable(),
   onderwerpen: z.array(onderwerpSchema),
   versies: z.array(versieSchema),
@@ -133,6 +134,7 @@ export async function haalVerschillen(id: string, versie: number): Promise<Versc
 }
 
 export type Opslaan =
+  | { uitkomst: 'concept veranderd' }
   | { uitkomst: 'opgeslagen'; verslag: Verslag }
   | { uitkomst: 'niet gevonden' }
   /** 422: de API noemt in `message` wat er niet klopt, zoals `onderwerp a: reden ontbreekt`. */
@@ -153,18 +155,23 @@ const weigeringSchema = z.object({ message: z.string() });
  * Slaat het hele concept op: wat niet meegaat, wordt leeg (`PUT` vervangt). Eén auditregel per keer (R-012).
  * Geeft de uitkomst, nooit een uitzondering: de invoer blijft op het scherm staan.
  */
-export async function slaConceptOp(id: string, onderwerpen: readonly OnderwerpInvoer[]): Promise<Opslaan> {
+export async function slaConceptOp(
+  id: string,
+  onderwerpen: readonly OnderwerpInvoer[],
+  conceptversie: number | null,
+): Promise<Opslaan> {
   let antwoord: Response;
   try {
     antwoord = await fetch(`/api/meldingen/${encodeURIComponent(id)}/verslag`, {
       method: 'PUT',
       headers: { ...CSRF, 'content-type': 'application/json' },
-      body: JSON.stringify({ onderwerpen }),
+      body: JSON.stringify({ onderwerpen, conceptversie }),
     });
   } catch {
     return { uitkomst: 'fout' };
   }
-  if (antwoord.status === 404) return { uitkomst: 'niet gevonden' };
+  if (antwoord.status === 409 && (await isConceptVeranderd(antwoord))) return { uitkomst: 'concept veranderd' };
+  if (antwoord.status === 404 || antwoord.status === 403) return { uitkomst: 'niet gevonden' };
   if (antwoord.status === 503) return { uitkomst: 'bezet' };
   if (antwoord.status === 401) return { uitkomst: 'sessie verlopen' };
   if (antwoord.status === 400) return { uitkomst: 'niet aangenomen' };

@@ -210,6 +210,8 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     - als het nodig is: "niet via het berichtenverkeer", met een verplichte reden (R-031).
   - De eigen bijdrage staat er niet in, tot er een bron is (besluit 7).
   - Het systeem toetst geen criteria uit een verordening en geen bedragen; het toetst alleen de vorm.
+  - [P] Bij opslaan vereist `conceptversie` de gelezen `concept.versie` of null bij de eerste opslag.
+    Een andere versie geeft 409 met reden `concept veranderd` en een auditregel voor de weigering.
   - Het concept mag onvolledig worden opgeslagen, zoals het concept van het verslag (R-012). **Aanbieden** (aan de
     toets of, zonder toets, aan de besluitvormer) kan alleen als elk verplicht deel er is; anders `422` met wat
     ontbreekt. Vaststellen toetst hetzelfde nog eens (R-030).

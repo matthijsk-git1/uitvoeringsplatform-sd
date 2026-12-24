@@ -179,7 +179,10 @@ describe('verstrekken (R-014, ADR-0028)', () => {
       statusCode: 422,
       reden: 'geen verslag',
     });
-    await vraag('PUT', verslagVan(melding.kees), 'fatima', { onderwerpen: [{ letter: 'a', inhoud: 'Synthetisch' }] });
+    await vraag('PUT', verslagVan(melding.kees), 'fatima', {
+      conceptversie: null,
+      onderwerpen: [{ letter: 'a', inhoud: 'Synthetisch' }],
+    });
     const antwoord = await verstrek(melding.kees, 'fatima');
     expect(antwoord.status).toBe(422);
     // message blijft zoals voorheen; reden en leeg komen erbij (ADR-0028, aanvulling 2026-11-14).
@@ -195,9 +198,13 @@ describe('verstrekken (R-014, ADR-0028)', () => {
   });
 
   it('het concept is intussen opgeslagen (ander tabblad): 409 concept veranderd, een auditregel, niets verstrekt (B5)', async () => {
-    expect((await vraag('PUT', verslagVan(melding.kees), 'fatima', volledig)).status).toBe(200);
+    expect((await vraag('PUT', verslagVan(melding.kees), 'fatima', { ...volledig, conceptversie: 1 })).status).toBe(
+      200,
+    );
     const zag = await gezien(melding.kees);
-    expect((await vraag('PUT', verslagVan(melding.kees), 'fatima', volledig)).status).toBe(200);
+    expect((await vraag('PUT', verslagVan(melding.kees), 'fatima', { ...volledig, conceptversie: 2 })).status).toBe(
+      200,
+    );
     const geweigerd = async () =>
       (await auditOp(vlietdorp, melding.kees)).filter((r) => r.handeling === 'verstrekken geweigerd').length;
     const voor = await geweigerd();
@@ -226,7 +233,9 @@ describe('verstrekken (R-014, ADR-0028)', () => {
   });
 
   it('een volledig verslag aan Kees, die instemde: 200, één keer; de tweede keer 409', async () => {
-    expect((await vraag('PUT', verslagVan(melding.kees), 'fatima', volledig)).status).toBe(200);
+    expect((await vraag('PUT', verslagVan(melding.kees), 'fatima', { ...volledig, conceptversie: 3 })).status).toBe(
+      200,
+    );
 
     const antwoord = await verstrek(melding.kees, 'fatima');
     expect(antwoord.status).toBe(200);
@@ -241,7 +250,7 @@ describe('verstrekken (R-014, ADR-0028)', () => {
   });
 
   it('Marieke stemde niet in: verstrekken aan Marieke weigert met 422 (Awb 2:8)', async () => {
-    await vraag('PUT', verslagVan(melding.marieke), 'fatima', volledig);
+    await vraag('PUT', verslagVan(melding.marieke), 'fatima', { ...volledig, conceptversie: null });
     const antwoord = await verstrek(melding.marieke, 'fatima');
 
     expect(antwoord.status).toBe(422);
@@ -305,7 +314,7 @@ describe('het verslag in het portaal (R-014, GC-065, GC-066)', () => {
   });
 
   it('Marieke deed de melding namens Kees en ziet het verslag niet: 404 met een auditregel op het verslag', async () => {
-    await vraag('PUT', verslagVan(melding.namens), 'fatima', volledig);
+    await vraag('PUT', verslagVan(melding.namens), 'fatima', { ...volledig, conceptversie: null });
     expect((await verstrek(melding.namens, 'fatima')).status).toBe(200);
 
     expect((await vraag('GET', `/portaal/meldingen/${melding.namens}/verslag`, 'marieke')).status).toBe(404);

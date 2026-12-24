@@ -208,7 +208,7 @@ describe('ADR-0024 P6: de velden per antwoord van het doel onderzoek', () => {
     geenExtra(concept);
 
     expect(CONCEPT_VELDEN).toEqual({
-      concept: ['melding', 'verslag', 'status', 'bijgewerkt', 'onderwerpen', 'versies'],
+      concept: ['melding', 'verslag', 'status', 'conceptversie', 'bijgewerkt', 'onderwerpen', 'versies'],
       onderwerp: ['letter', 'wettekst', 'stand', 'inhoud', 'nietVanToepassingReden', 'herkomst'],
       versie: ['versie', 'verstrektOp', 'verstrektAan', 'reactie', 'correctieverzoeken', 'status'],
       reactie: ['verslag', 'oplossing', 'aanvraag', 'tijdstip'],

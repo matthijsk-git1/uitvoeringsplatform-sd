@@ -72,7 +72,9 @@ async function afwijkend(pagina: Page): Promise<string[]> {
 async function stuurGrootsteBody(pagina: Page, pad: string): Promise<{ status: number; bytes: number }> {
   return pagina.evaluate(async (pad) => {
     const teken = '\u0001';
+    const { conceptversie } = (await (await fetch(pad)).json()) as { conceptversie: number };
     const body = JSON.stringify({
+      conceptversie,
       onderwerpen: Array.from({ length: 7 }, () => ({
         letter: teken.repeat(8),
         inhoud: teken.repeat(20_000),

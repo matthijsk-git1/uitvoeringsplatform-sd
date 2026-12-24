@@ -292,7 +292,7 @@ describe('Vlietdorp: voorbereiden, aanbieden en toetsen (toets altijd)', () => {
     const { melding, aanvraag } = await maakZaak(vd, FATIMA.id, 'hulp-bij-het-huishouden');
 
     const leeg = await voorbereiden().inzien(FATIMA, melding);
-    const opgeslagen = await voorbereiden().opslaan(FATIMA, melding, CONCEPT);
+    const opgeslagen = await voorbereiden().opslaan(FATIMA, melding, CONCEPT, null);
     const aangeboden = await voorbereiden().aanbieden(FATIMA, melding, { versie: 1, verslagversie: 1 });
     const inDeLijst = (await besluiten().lijst(TARA)).besluiten.filter((b) => b.aanvraag === aanvraag);
     const gezien = await besluiten().inzien(TARA, aanvraag);
@@ -375,14 +375,14 @@ describe('Vlietdorp: voorbereiden, aanbieden en toetsen (toets altijd)', () => {
       }
       return werk[0]?.id;
     }
-    await voorbereiden().opslaan(FATIMA, melding, CONCEPT);
+    await voorbereiden().opslaan(FATIMA, melding, CONCEPT, null);
     await voorbereiden().aanbieden(FATIMA, melding, { versie: 1, verslagversie: 1 });
     await controle(false);
     await besluiten().stuurTerug(TARA, aanvraag, { versie: 1, verslagversie: 1, reden: 'Synthetische reden' });
     const eerste = await controle(true);
     await expect(detail.inzien(IRIS, melding)).rejects.toBeInstanceOf(MeldingNietGevonden);
     await expect(detail.inzien(TARA, melding)).rejects.toBeInstanceOf(MeldingNietGevonden);
-    await voorbereiden().opslaan(FATIMA, melding, { ...CONCEPT, motivering: CONCEPT.motivering + ' Andere tekst.' });
+    await voorbereiden().opslaan(FATIMA, melding, { ...CONCEPT, motivering: CONCEPT.motivering + ' Andere tekst.' }, 1);
     expect(await controle(true)).toBe(eerste);
     await vd.updateTable('melding').set({ toegewezen_aan: ander.id }).where('id', '=', melding).execute();
     expect((await taken.voor(FATIMA)).taken.some((t) => t.melding === melding)).toBe(false);
@@ -397,7 +397,7 @@ describe('Vlietdorp: voorbereiden, aanbieden en toetsen (toets altijd)', () => {
 
   it('terugsturen met een reden, een nieuwe versie, opnieuw aanbieden; elke versie blijft een rij (GC-148)', async () => {
     const { melding, aanvraag } = await maakZaak(vd, FATIMA.id, 'begeleiding');
-    await voorbereiden().opslaan(FATIMA, melding, CONCEPT);
+    await voorbereiden().opslaan(FATIMA, melding, CONCEPT, null);
     await voorbereiden().aanbieden(FATIMA, melding, { versie: 1, verslagversie: 1 });
 
     await besluiten().stuurTerug(TARA, aanvraag, {
@@ -406,10 +406,15 @@ describe('Vlietdorp: voorbereiden, aanbieden en toetsen (toets altijd)', () => {
       reden: 'Synthetisch: de einddatum ontbreekt',
     });
     const gezien = await voorbereiden().inzien(FATIMA, melding);
-    await voorbereiden().opslaan(FATIMA, melding, {
-      ...CONCEPT,
-      motivering: `${CONCEPT.motivering} Tot en met 31 augustus.`,
-    });
+    await voorbereiden().opslaan(
+      FATIMA,
+      melding,
+      {
+        ...CONCEPT,
+        motivering: `${CONCEPT.motivering} Tot en met 31 augustus.`,
+      },
+      1,
+    );
     const opnieuw = await voorbereiden().aanbieden(FATIMA, melding, { versie: 2, verslagversie: 1 });
 
     expect(gezien).toMatchObject({
@@ -436,7 +441,7 @@ describe('Vlietdorp: voorbereiden, aanbieden en toetsen (toets altijd)', () => {
 
   it('de raadpleging door de toetser is naar de cliënt te herleiden (R-024, ADR-0036) (GC-150)', async () => {
     const { melding, aanvraag, persoon } = await maakZaak(vd, FATIMA.id, 'begeleiding');
-    await voorbereiden().opslaan(FATIMA, melding, CONCEPT);
+    await voorbereiden().opslaan(FATIMA, melding, CONCEPT, null);
     await voorbereiden().aanbieden(FATIMA, melding, { versie: 1, verslagversie: 1 });
     await besluiten().inzien(TARA, aanvraag);
 
@@ -452,7 +457,7 @@ describe('Vlietdorp: voorbereiden, aanbieden en toetsen (toets altijd)', () => {
 
   it('een toetser van Heuvelstad: niet gevonden, de auditregel in Heuvelstad, niets in Vlietdorp', async () => {
     const { melding, aanvraag } = await maakZaak(vd, FATIMA.id, 'begeleiding');
-    await voorbereiden().opslaan(FATIMA, melding, CONCEPT);
+    await voorbereiden().opslaan(FATIMA, melding, CONCEPT, null);
     await voorbereiden().aanbieden(FATIMA, melding, { versie: 1, verslagversie: 1 });
     const vreemd = { ...TARA, gemeente: heuvelstad };
 
@@ -476,10 +481,15 @@ describe('Heuvelstad: zonder toets (toets nooit)', () => {
     const { melding, aanvraag } = await maakZaak(hs, IRIS.id, 'begeleiding');
     const toetser = { ...HANNA, rollen: [...HANNA.rollen, 'toetser'] };
 
-    await voorbereiden().opslaan(IRIS, melding, {
-      ...CONCEPT,
-      omvang: { volume: 2, eenheid: 'uur', frequentie: 'per week' },
-    });
+    await voorbereiden().opslaan(
+      IRIS,
+      melding,
+      {
+        ...CONCEPT,
+        omvang: { volume: 2, eenheid: 'uur', frequentie: 'per week' },
+      },
+      null,
+    );
     const aangeboden = await voorbereiden().aanbieden(IRIS, melding, { versie: 1, verslagversie: 1 });
     const f = await fout(besluiten().keurGoed(toetser, aanvraag, { versie: 1, verslagversie: 1 }));
     const gezien = await besluiten().inzien(HANNA, aanvraag);
@@ -510,7 +520,7 @@ describe('een nieuwe versie van het verslag na het aanbieden (ADR-0037, aanvulli
   it('na de goedkeuring: geweigerd, niets geschreven, niet in de lijst; opnieuw aanbieden geeft één beschikking op versie 2 (GC-192)', async () => {
     const { melding, aanvraag, persoon } = await maakZaak(vd, FATIMA.id, 'hulp-bij-het-huishouden', true);
     await stemIn(vd, persoon);
-    await voorbereiden().opslaan(FATIMA, melding, CONCEPT);
+    await voorbereiden().opslaan(FATIMA, melding, CONCEPT, null);
     await voorbereiden().aanbieden(FATIMA, melding, V1);
     await besluiten().keurGoed(TARA, aanvraag, V1);
     expect(await inDeLijst(TARA, aanvraag)).toMatchObject({ stand: 'wacht op vaststellen' });
@@ -560,7 +570,7 @@ describe('een nieuwe versie van het verslag na het aanbieden (ADR-0037, aanvulli
   it('zonder toets in Heuvelstad vervalt de aanbieding ook (GC-193)', async () => {
     const { melding, aanvraag, persoon } = await maakZaak(hs, IRIS.id, 'begeleiding');
     await stemIn(hs, persoon);
-    await voorbereiden().opslaan(IRIS, melding, CONCEPT);
+    await voorbereiden().opslaan(IRIS, melding, CONCEPT, null);
     await voorbereiden().aanbieden(IRIS, melding, V1);
     await verstrekVersie(hs, melding, 2);
 
@@ -577,7 +587,7 @@ describe('een nieuwe versie van het verslag na het aanbieden (ADR-0037, aanvulli
       .deleteFrom('verslagversie')
       .where('verslag', 'in', (eb) => eb.selectFrom('verslag').select('id').where('melding', '=', melding))
       .execute();
-    await voorbereiden().opslaan(FATIMA, melding, CONCEPT);
+    await voorbereiden().opslaan(FATIMA, melding, CONCEPT, null);
     await voorbereiden().aanbieden(FATIMA, melding, { versie: 1, verslagversie: null });
     expect(await aanbiedingenBij(vd, aanvraag)).toEqual([{ volgnummer: 1, verslagversie: 0 }]);
     expect(await inDeLijst(TARA, aanvraag)).toMatchObject({ stand: 'wacht op toets' });
@@ -589,10 +599,27 @@ describe('een nieuwe versie van het verslag na het aanbieden (ADR-0037, aanvulli
 });
 
 describe('twee tegelijk (ADR-0033)', () => {
+  it('AUD-021: bij gelijktijdige eerste opslag wint één besluitconcept', async () => {
+    const { melding, aanvraag } = await maakZaak(vd, FATIMA.id, 'begeleiding');
+    const resultaten = await Promise.allSettled(
+      ['A', 'B'].map((motivering) => voorbereiden().opslaan(FATIMA, melding, { ...CONCEPT, motivering }, null)),
+    );
+    expect(resultaten.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+    expect(resultaten.find((r) => r.status === 'rejected')).toMatchObject({ reason: { reden: 'concept veranderd' } });
+    expect((await auditOp(vd, aanvraag)).filter((r) => r.handeling.endsWith('geweigerd'))).toHaveLength(1);
+    await voorbereiden().opslaan(FATIMA, melding, CONCEPT, 1);
+    await expect(voorbereiden().opslaan(FATIMA, melding, { ...CONCEPT, motivering: 'C' }, 1)).rejects.toMatchObject({
+      reden: 'concept veranderd',
+    });
+    expect(await voorbereiden().inzien(FATIMA, melding)).toMatchObject({
+      concept: { versie: 2, motivering: CONCEPT.motivering },
+    });
+  });
+
   it('een correctie wordt verwerkt terwijl de besluitvormer vaststelt: die wacht en krijgt 409 verslag veranderd (GC-192)', async () => {
     const { melding, aanvraag, persoon } = await maakZaak(vd, FATIMA.id, 'begeleiding');
     await stemIn(vd, persoon);
-    await voorbereiden().opslaan(FATIMA, melding, CONCEPT);
+    await voorbereiden().opslaan(FATIMA, melding, CONCEPT, null);
     await voorbereiden().aanbieden(FATIMA, melding, V1);
     await besluiten().keurGoed(TARA, aanvraag, V1);
 
@@ -612,7 +639,7 @@ describe('twee tegelijk (ADR-0033)', () => {
 
   it('twee keer aanbieden: de tweede wacht, ziet de eerste en krijgt 409 al aangeboden, met een auditregel', async () => {
     const { melding, aanvraag } = await maakZaak(vd, FATIMA.id, 'begeleiding');
-    await voorbereiden().opslaan(FATIMA, melding, CONCEPT);
+    await voorbereiden().opslaan(FATIMA, melding, CONCEPT, null);
 
     const f = await terwijlDeEersteVasthoudt(
       async (trx) => {
@@ -635,7 +662,7 @@ describe('twee tegelijk (ADR-0033)', () => {
 
   it('de consulent slaat een nieuwe versie op terwijl de toetser goedkeurt: de toets wacht en vervalt (409)', async () => {
     const { melding, aanvraag } = await maakZaak(vd, FATIMA.id, 'begeleiding');
-    await voorbereiden().opslaan(FATIMA, melding, CONCEPT);
+    await voorbereiden().opslaan(FATIMA, melding, CONCEPT, null);
     await voorbereiden().aanbieden(FATIMA, melding, { versie: 1, verslagversie: 1 });
 
     const f = await terwijlDeEersteVasthoudt(
@@ -671,7 +698,7 @@ describe('vaststellen en bekendmaken (R-030)', () => {
   it('GC-151 in Vlietdorp: de beschikking, het bericht, afgerond en één auditregel in één transactie', async () => {
     const { melding, aanvraag, persoon, bsn } = await maakZaak(vd, FATIMA.id, 'hulp-bij-het-huishouden', true);
     await stemIn(vd, persoon);
-    await voorbereiden().opslaan(FATIMA, melding, CONCEPT);
+    await voorbereiden().opslaan(FATIMA, melding, CONCEPT, null);
     await voorbereiden().aanbieden(FATIMA, melding, { versie: 1, verslagversie: 1 });
     await besluiten().keurGoed(TARA, aanvraag, { versie: 1, verslagversie: 1 });
 
@@ -841,7 +868,7 @@ describe('vaststellen en bekendmaken (R-030)', () => {
   it('R-031: een cliënt zonder BSN: 422, niets geschreven; met "niet via het berichtenverkeer" een toewijzing zonder bericht (GC-160)', async () => {
     const { melding, aanvraag, persoon } = await maakZaak(vd, FATIMA.id, 'begeleiding');
     await stemIn(vd, persoon);
-    await voorbereiden().opslaan(FATIMA, melding, CONCEPT);
+    await voorbereiden().opslaan(FATIMA, melding, CONCEPT, null);
     await voorbereiden().aanbieden(FATIMA, melding, { versie: 1, verslagversie: 1 });
     await besluiten().keurGoed(TARA, aanvraag, { versie: 1, verslagversie: 1 });
 
@@ -854,11 +881,16 @@ describe('vaststellen en bekendmaken (R-030)', () => {
     expect(await toewijzingenBij(vd, aanvraag)).toEqual([]);
 
     // De consulent zet "niet via het berichtenverkeer" met een reden: een nieuwe versie, opnieuw aanbieden en toetsen.
-    await voorbereiden().opslaan(FATIMA, melding, {
-      ...CONCEPT,
-      nietViaBerichtenverkeer: true,
-      redenNietViaBerichtenverkeer: 'Synthetische reden.',
-    });
+    await voorbereiden().opslaan(
+      FATIMA,
+      melding,
+      {
+        ...CONCEPT,
+        nietViaBerichtenverkeer: true,
+        redenNietViaBerichtenverkeer: 'Synthetische reden.',
+      },
+      1,
+    );
     expect(
       await vd
         .selectFrom('conceptbeschikking')
@@ -893,7 +925,7 @@ describe('vaststellen en bekendmaken (R-030)', () => {
   it('GC-144, GC-153: zonder goedkeuring 422, zonder de rol GeenRol; elk met een auditregel, niets geschreven', async () => {
     const { melding, aanvraag, persoon } = await maakZaak(vd, FATIMA.id, 'begeleiding');
     await stemIn(vd, persoon);
-    await voorbereiden().opslaan(FATIMA, melding, CONCEPT);
+    await voorbereiden().opslaan(FATIMA, melding, CONCEPT, null);
     await voorbereiden().aanbieden(FATIMA, melding, { versie: 1, verslagversie: 1 });
 
     const zonderToets = await fout(vaststellen().stelVast(TARA, aanvraag, { versie: 1, verslagversie: 1 }));
@@ -925,7 +957,7 @@ describe('vaststellen en bekendmaken (R-030)', () => {
 
   it('zonder instemming met het portaal 422; niets verandert (GC-152)', async () => {
     const { melding, aanvraag } = await maakZaak(vd, FATIMA.id, 'begeleiding');
-    await voorbereiden().opslaan(FATIMA, melding, CONCEPT);
+    await voorbereiden().opslaan(FATIMA, melding, CONCEPT, null);
     await voorbereiden().aanbieden(FATIMA, melding, { versie: 1, verslagversie: 1 });
     await besluiten().keurGoed(TARA, aanvraag, { versie: 1, verslagversie: 1 });
 
@@ -941,7 +973,7 @@ describe('vaststellen en bekendmaken (R-030)', () => {
   it('GC-145 in Heuvelstad: zonder toets vaststellen; de beschikking bewaart de instelling `nooit`', async () => {
     const { melding, aanvraag, persoon } = await maakZaak(hs, IRIS.id, 'begeleiding', true);
     await stemIn(hs, persoon);
-    await voorbereiden().opslaan(IRIS, melding, CONCEPT);
+    await voorbereiden().opslaan(IRIS, melding, CONCEPT, null);
     await voorbereiden().aanbieden(IRIS, melding, { versie: 1, verslagversie: 1 });
 
     // Een besluitvormer van Vlietdorp vindt de aanvraag van Heuvelstad niet.
@@ -979,7 +1011,7 @@ describe('vaststellen en bekendmaken (R-030)', () => {
   it('twee keer tegelijk vaststellen (ADR-0033): de tweede wacht, ziet de eerste en krijgt 409', async () => {
     const { melding, aanvraag, persoon } = await maakZaak(vd, FATIMA.id, 'begeleiding');
     await stemIn(vd, persoon);
-    await voorbereiden().opslaan(FATIMA, melding, CONCEPT);
+    await voorbereiden().opslaan(FATIMA, melding, CONCEPT, null);
     await voorbereiden().aanbieden(FATIMA, melding, { versie: 1, verslagversie: 1 });
     await besluiten().keurGoed(TARA, aanvraag, { versie: 1, verslagversie: 1 });
 
@@ -1012,7 +1044,7 @@ describe('vaststellen en bekendmaken (R-030)', () => {
   it('de consulent slaat een nieuwe versie op terwijl de besluitvormer vaststelt: vaststellen wacht en wordt geweigerd', async () => {
     const { melding, aanvraag, persoon } = await maakZaak(vd, FATIMA.id, 'begeleiding');
     await stemIn(vd, persoon);
-    await voorbereiden().opslaan(FATIMA, melding, CONCEPT);
+    await voorbereiden().opslaan(FATIMA, melding, CONCEPT, null);
     await voorbereiden().aanbieden(FATIMA, melding, { versie: 1, verslagversie: 1 });
     await besluiten().keurGoed(TARA, aanvraag, { versie: 1, verslagversie: 1 });
 
@@ -1063,7 +1095,7 @@ describe('opnieuw versturen (R-033)', () => {
   async function afgekeurdBericht() {
     const zaak = await maakZaak(vd, FATIMA.id, 'begeleiding', true);
     await stemIn(vd, zaak.persoon);
-    await voorbereiden().opslaan(FATIMA, zaak.melding, CONCEPT);
+    await voorbereiden().opslaan(FATIMA, zaak.melding, CONCEPT, null);
     await voorbereiden().aanbieden(FATIMA, zaak.melding, { versie: 1, verslagversie: 1 });
     await besluiten().keurGoed(TARA, zaak.aanvraag, { versie: 1, verslagversie: 1 });
     await vaststellen().stelVast(TARA, zaak.aanvraag, { versie: 1, verslagversie: 1 });

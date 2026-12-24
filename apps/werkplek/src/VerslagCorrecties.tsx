@@ -51,6 +51,7 @@ export function naVerwerken(verslag: Verslag, verwerkt: Verwerkt): Verslag {
   return {
     ...verslag,
     // Verwerken bewaart de onderwerpen ook als concept, op hetzelfde tijdstip (correctie-afhandelen.ts in de API).
+    conceptversie: (verslag.conceptversie ?? 0) + 1,
     bijgewerkt: verwerkt.verstrektOp,
     versies: [
       ...verslag.versies.map((v) => ({

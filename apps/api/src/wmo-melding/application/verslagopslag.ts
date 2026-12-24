@@ -12,6 +12,7 @@ import type { MeldingGegevens } from './poorten.js';
 export interface OpgeslagenConcept {
   readonly verslag: string;
   /** ISO-tijdstip. */
+  readonly conceptversie: number;
   readonly bijgewerkt: string;
   readonly bijgewerktDoor: string;
   /** Alleen de onderwerpen die in het concept staan; de use case vult aan tot zeven. */

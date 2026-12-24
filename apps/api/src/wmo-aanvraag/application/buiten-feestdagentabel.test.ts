@@ -100,7 +100,7 @@ function opzet(nu = '2027-02-15T10:00:00.000Z') {
 }
 
 async function biedAan(t: ReturnType<typeof opzet>, melding: string): Promise<void> {
-  await t.voorbereiden.opslaan(FATIMA, melding, CONCEPT);
+  await t.voorbereiden.opslaan(FATIMA, melding, CONCEPT, null);
   await t.voorbereiden.aanbieden(FATIMA, melding, { versie: 1, verslagversie: 1 });
 }
 

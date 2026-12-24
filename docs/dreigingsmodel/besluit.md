@@ -67,6 +67,7 @@ Labels: [F] feit, [P] voorstel, [A] aanname, [Q] open vraag.
 | BS-E2 | Eén persoon bereidt voor en stelt vast | Geen regel (PL5, optie B): alleen de rollen bepalen het. In Vlietdorp houdt de toets twee paar ogen; in Heuvelstad niet | [A] aanvaard in de PoC; [Q] voor het klantpanel |
 | BS-E3 | Wie Keycloak beheert, geeft zichzelf of een ander de rol `besluitvormer` | Buiten de audit van de gemeente (BE-E2 in `beheer.md`); de beheergebeurtenissen van Keycloak | [Q] vóór echte gegevens (BE-A3) |
 | BS-E4 | De besluitvormer opent elke wachtende zaak in de gemeente | Toegang op rol en doel zonder toewijzing (ADR-0037 optie 3A); elke raadpleging in de audit en in "wie zag mijn gegevens" | [A] aanvaard in de PoC; een beperking per team kan later |
+| BS-E5 | Wie toetst of vaststelt, kent de inwoner | Geen maatregel: zie I10 in `werkvoorraad.md` | [Q] M9 in `werkvoorraad.md`, vóór echte gegevens |
 
 ## Acties
 

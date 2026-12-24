@@ -438,6 +438,22 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Besluit voorbereiden, Vastgesteld en bekendgemaakt: alleen lezen](werkplek/besluit-voorbereiden--bekendgemaakt.png)
 
+#### Vastgesteld voor een inwoner zonder instemming met het portaal: de brief moet nog op de post (R-030)
+
+![Besluit voorbereiden, Vastgesteld voor een inwoner zonder instemming met het portaal: de brief moet nog op de post (R-030)](werkplek/besluit-voorbereiden--nog-te-versturen.png)
+
+#### De brief om af te drukken, zonder adres; op papier staat alleen de brief
+
+![Besluit voorbereiden, De brief om af te drukken, zonder adres; op papier staat alleen de brief](werkplek/besluit-voorbereiden--brief.png)
+
+#### De vraag of de brief echt is verstuurd: vastleggen kan niet terug
+
+![Besluit voorbereiden, De vraag of de brief echt is verstuurd: vastleggen kan niet terug](werkplek/besluit-voorbereiden--verzending-bevestigen.png)
+
+#### Per post verstuurd: de dag, en tot wanneer bezwaar kan
+
+![Besluit voorbereiden, Per post verstuurd: de dag, en tot wanneer bezwaar kan](werkplek/besluit-voorbereiden--per-post-bekendgemaakt.png)
+
 #### De aanbieder keurde het eerste bericht af; opnieuw verstuurd en goedgekeurd (R-032, R-033)
 
 ![Besluit voorbereiden, De aanbieder keurde het eerste bericht af; opnieuw verstuurd en goedgekeurd (R-032, R-033)](werkplek/besluit-voorbereiden--bekendgemaakt-na-afkeur.png)
@@ -642,9 +658,13 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Besluiten, Vaststellen geweigerd (409): er is intussen een nieuwe versie van het verslag (R-030)](werkplek/besluiten--verslag-veranderd.png)
 
-#### Vaststellen geweigerd (422): de inwoner stemde niet in met het portaal, per post kan nog niet
+#### De inwoner stemde niet in met het portaal: vaststellen, en daarna verstuurt de consulent per post
 
-![Besluiten, Vaststellen geweigerd (422): de inwoner stemde niet in met het portaal, per post kan nog niet](werkplek/besluiten--zonder-instemming.png)
+![Besluiten, De inwoner stemde niet in met het portaal: vaststellen, en daarna verstuurt de consulent per post](werkplek/besluiten--zonder-instemming.png)
+
+#### Vastgesteld, en nog niet bekendgemaakt: de brief moet nog op de post (R-030)
+
+![Besluiten, Vastgesteld, en nog niet bekendgemaakt: de brief moet nog op de post (R-030)](werkplek/besluiten--vastgesteld-voor-de-post.png)
 
 #### Een zaak zonder verstrekt verslag
 
@@ -1383,6 +1403,16 @@ Telefoon:
 Laptop:
 
 ![Eén eigen melding, Het besluit is bekendgemaakt en de melding is afgerond: de link naar de berichten (R-030) (laptop)](portaal/zaak--besluit-bekendgemaakt--laptop.png)
+
+#### Zonder instemming met het portaal: wanneer het besluit per post is verstuurd (R-030)
+
+Telefoon:
+
+![Eén eigen melding, Zonder instemming met het portaal: wanneer het besluit per post is verstuurd (R-030) (telefoon)](portaal/zaak--besluit-per-post--telefoon.png)
+
+Laptop:
+
+![Eén eigen melding, Zonder instemming met het portaal: wanneer het besluit per post is verstuurd (R-030) (laptop)](portaal/zaak--besluit-per-post--laptop.png)
 
 #### Een persoonlijk plan is al ontvangen, na de wettelijke plangelegenheid (R-VB3)
 

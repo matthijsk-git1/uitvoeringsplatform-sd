@@ -66,8 +66,13 @@ const standSchema = z.enum([
   'wacht op vaststellen',
   /** Na het aanbieden is een nieuwe versie van het verslag verstrekt: opnieuw aanbieden (R-028). */
   'aanbieding vervallen',
+  /** Zonder instemming met het portaal: vastgesteld, en de brief moet nog op de post (R-030). */
+  'vastgesteld, nog te versturen',
   'bekendgemaakt',
 ]);
+
+/** Hoe de beschikking de inwoner bereikt (R-030): als bericht in het portaal, of per post zonder instemming daarmee. */
+const kanaalSchema = z.enum(['portaal', 'post']);
 export type Stand = z.infer<typeof standSchema>;
 
 /** De afgeleide stand van een bericht voor de aanbieder (ADR-0038, optie 2A). */
@@ -95,6 +100,12 @@ const metAanvraagSchema = z.object({
   stand: standSchema.nullable(),
   vast: vastSchema,
   concept: conceptSchema.nullable(),
+  /** Tot het vaststellen: hoe de beschikking de inwoner bereikt als er nu wordt vastgesteld. */
+  kanaal: kanaalSchema,
+  /** Na het vaststellen. Zolang de brief nog op de post moet, is er geen dag van bekendmaken en geen bezwaartermijn. */
+  vastgesteld: z
+    .object({ dagtekening: z.string(), bekendgemaaktOp: z.string().nullable(), bezwaarTot: z.string().nullable() })
+    .nullable(),
   /** De reden van de laatste toets, als die terugstuurde (R-029). */
   teruggestuurd: z.object({ reden: z.string(), op: z.string() }).nullable(),
   /** Na het bekendmaken: de toewijzing voor de aanbieder en de stand van haar berichten (R-031, R-032). */
@@ -249,21 +260,24 @@ export const besluitSchema = z.object({
       ),
     })
     .nullable(),
+  /** Voor de besluitvormer: hoe de beschikking de inwoner bereikt. Null voor de toetser. */
+  kanaal: kanaalSchema.nullable(),
 });
 export type Besluit = z.infer<typeof besluitSchema>;
 
-/** Na vaststellen en bekendmaken (R-030): vaste velden, zonder de tekst van de beschikking. */
-export const bekendgemaaktSchema = z.object({
+/** Na vaststellen (R-030): vaste velden, zonder de tekst van de beschikking. Via het portaal meteen bekendgemaakt. */
+export const vastgesteldSchema = z.object({
   aanvraag: z.string(),
   melding: z.string(),
-  stand: z.literal('bekendgemaakt'),
+  stand: z.enum(['vastgesteld, nog te versturen', 'bekendgemaakt']),
   dagtekening: z.string(),
-  bekendgemaaktOp: z.string(),
-  /** Beide null als het einde van de beslistermijn niet te bepalen is. */
+  /** Null als de brief nog op de post moet. */
+  bekendgemaaktOp: z.string().nullable(),
+  /** Null als het einde van de beslistermijn niet te bepalen is; of het op tijd was, blijkt pas bij het bekendmaken. */
   uitersteDatum: z.string().nullable(),
   binnenBeslistermijn: z.boolean().nullable(),
 });
-export type Bekendgemaakt = z.infer<typeof bekendgemaaktSchema>;
+export type Vastgesteld = z.infer<typeof vastgesteldSchema>;
 
 export async function haalBesluiten(): Promise<Besluiten> {
   return json(await fetch('/api/besluiten'), besluitenSchema);
@@ -284,8 +298,52 @@ export function stuurTerug(aanvraag: string, gezien: GezieneVersies, reden: stri
   return uitkomst(post(`${vanAanvraag(aanvraag)}/terugsturen`, { ...gezien, reden }), besluitSchema);
 }
 
-export function stelVast(aanvraag: string, gezien: GezieneVersies): Promise<Uitkomst<Bekendgemaakt>> {
-  return uitkomst(post(`${vanAanvraag(aanvraag)}/vaststellen`, gezien), bekendgemaaktSchema);
+export function stelVast(aanvraag: string, gezien: GezieneVersies): Promise<Uitkomst<Vastgesteld>> {
+  return uitkomst(post(`${vanAanvraag(aanvraag)}/vaststellen`, gezien), vastgesteldSchema);
+}
+
+/** De brief met de vastgestelde beschikking (`BRIEF_VELDEN` in de API): zonder adres, en zonder laatste dag voor bezwaar. */
+export const beschikkingbriefSchema = z.object({
+  aanvraag: z.string(),
+  melding: z.string(),
+  aan: z.string(),
+  sjabloonversie: z.string(),
+  dagtekening: z.string(),
+  aanvraagdatum: z.string(),
+  voorziening: voorzieningSchema,
+  uitkomst: z.string(),
+  besluit: z.string(),
+  ingangsdatum: z.string(),
+  einddatum: z.string(),
+  omvang: z.object({ volume: z.number(), eenheid: z.string(), frequentie: z.string() }),
+  motivering: z.string(),
+  wettelijkVoorschrift: z.string(),
+  rechtsmiddelen: z.string(),
+  namens: z.string(),
+  mandaatbesluit: z.string(),
+  verslag: z.object({ versie: z.number().int(), verstrektOp: z.string() }).nullable(),
+});
+export type Beschikkingbrief = z.infer<typeof beschikkingbriefSchema>;
+
+/** De verzending is vastgelegd: de beschikking is bekendgemaakt op de dag van verzending. */
+export const beschikkingVerzondenSchema = z.object({
+  aanvraag: z.string(),
+  melding: z.string(),
+  verzondenOp: z.string(),
+  bezwaarTot: z.string(),
+  uitersteDatum: z.string().nullable(),
+  binnenBeslistermijn: z.boolean().nullable(),
+});
+export type BeschikkingVerzonden = z.infer<typeof beschikkingVerzondenSchema>;
+
+/** De brief openen om af te drukken (`POST /api/meldingen/:id/beschikking/brief`); de API legt het openen vast. */
+export function openBrief(melding: string): Promise<Uitkomst<Beschikkingbrief>> {
+  return uitkomst(post(`${vanMelding(melding)}/beschikking/brief`, {}), beschikkingbriefSchema);
+}
+
+/** De dag waarop de brief op de post ging (`POST /api/meldingen/:id/beschikking/verzending`). Niet terug te draaien. */
+export function legVerzendingVast(melding: string, dag: string): Promise<Uitkomst<BeschikkingVerzonden>> {
+  return uitkomst(post(`${vanMelding(melding)}/beschikking/verzending`, { dag }), beschikkingVerzondenSchema);
 }
 
 // Alleen dag en soort voor het zaakverloop. Elke klik is een afzonderlijke raadpleging.
@@ -293,7 +351,7 @@ export const besluitmomentenSchema = z.array(
   z
     .object({
       dag: z.string(),
-      soort: z.enum(['aangeboden', 'goedgekeurd', 'teruggestuurd', 'bekendgemaakt']),
+      soort: z.enum(['aangeboden', 'goedgekeurd', 'teruggestuurd', 'vastgesteld', 'bekendgemaakt']),
     })
     .strict(),
 );

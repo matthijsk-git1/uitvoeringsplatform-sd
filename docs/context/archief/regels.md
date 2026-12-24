@@ -45,7 +45,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     aan de aanbieder en de berichten in de uitgaande wachtrij.
   - Een zaak heeft een **categorie** uit het selectiebesluit van de gemeente zodra ze is afgehandeld met een
     resultaat waarvoor de gemeente een categorie heeft. Nu is er één: een melding die `afgerond` is door het
-    bekendmaken van een toekenning (R-030) heeft de categorie 8.1.1, "Wmo-voorziening verstrekt", met een
+    bekendmaken van een toekenning (R-030; per post is dat het vastleggen van de verzending) heeft de categorie 8.1.1, "Wmo-voorziening verstrekt", met een
     bewaartermijn van vijftien jaar en de grondslag Wmo 2015 art. 5.3.4.
   - **De laatste wijziging** van een zaak is de kalenderdag in Nederlandse tijd (Europe/Amsterdam) van de laatste
     vastlegging bij die zaak, door wie ook: een medewerker, de inwoner of de systeemactor. Een raadpleging, een

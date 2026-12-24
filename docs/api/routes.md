@@ -127,8 +127,8 @@ De aanvraag (R-025, ADR-0037; module `wmo-aanvraag`):
   uiterste beslisdatum, en die als bericht; optioneel `instemmingPortaal: true`: alsnog instemmen met berichten via
   het portaal, vastgelegd als de aanvraag slaagt, migratie 0040)
 - `GET /portaal/meldingen/:id/aanvraag` (alleen de cliënt: de voorzieningen, de instemming met het portaal, en met een
-  aanvraag wat is aangevraagd, de uiterste beslisdatum en of het besluit is bekendgemaakt; anders 404 met een
-  auditregel)
+  aanvraag wat is aangevraagd, de uiterste beslisdatum en `besluit`: null tot het bekendmaken, daarna `dagtekening`,
+  `bekendgemaaktOp` en `kanaal`, `portaal` of `post`; anders 404 met een auditregel)
 - `POST /meldingen/:id/aanvraag` (de consulent van de melding registreert een aanvraag per post, e-mail of balie:
   `voorziening`, `weg`, `dagVanOntvangst`)
 
@@ -139,9 +139,10 @@ De conceptbeschikking (R-028), voor de consulent van de melding:
 
 - `GET /meldingen/:id/beschikking` (de aanvraag, de vaste blokken van het sjabloon, het concept en de afgeleide stand;
   zonder aanvraag de lijst met voorzieningen; na het bekendmaken ook `toewijzing`: het toewijzingsnummer, de aanbieder
-  en per bericht de aanleiding, de stand en de retourcodes, zonder XML)
+  en per bericht de aanleiding, de stand en de retourcodes, zonder XML; `kanaal` zegt hoe het besluit de inwoner bereikt,
+  en `vastgesteld` is null tot het vaststellen, daarna `dagtekening`, `bekendgemaaktOp` en `bezwaarTot`)
 - `GET /meldingen/:id/beschikking/momenten` (de besluitmomenten met `dag` en `soort`:
-  aangeboden, goedgekeurd, teruggestuurd of bekendgemaakt; leeg zonder aanvraag; een auditregel per opvraging;
+  aangeboden, goedgekeurd, teruggestuurd, vastgesteld (alleen per post) of bekendgemaakt; leeg zonder aanvraag; een auditregel per opvraging;
   optioneel `?peildatum=JJJJ-MM-DD`)
 - `PUT /meldingen/:id/beschikking/concept` (een versie opslaan, onvolledig mag).
   Verplicht veld `conceptversie` met de gelezen `concept.versie` of null bij eerste opslag. Ontbrekend geeft
@@ -161,7 +162,7 @@ De toets (R-029; rollen `toetser` en `besluitvormer`, op rol en doel zonder toew
 
 - `GET /besluiten` (wat wacht op toetsen of vaststellen, vaste velden zonder inhoud, een auditregel per zaak; een
   vervallen aanbieding staat er niet in, en `GET /besluiten/:aanvraag` geeft er 404 op)
-- `GET /besluiten/:aanvraag` (de aanvraag, het laatst verstrekte verslag en het concept)
+- `GET /besluiten/:aanvraag` (de aanvraag, het laatst verstrekte verslag, het concept, en voor de besluitvormer `kanaal`)
 - `POST /besluiten/:aanvraag/goedkeuren` en `.../terugsturen` (met `versie` en `verslagversie`, terugsturen ook
   `reden`; 409 `verslag veranderd`; 422 `eigen zaak` voor wie voorbereidde, 422 in een gemeente zonder toets, 403 met een
   auditregel zonder de rol)
@@ -170,11 +171,18 @@ Vaststellen en bekendmaken (R-030):
 
 - `POST /besluiten/:aanvraag/vaststellen` (rol `besluitvormer`, met `versie` en `verslagversie`; in één transactie de
   beschikking, het bericht `beschikking` voor de cliënt met de laatste dag voor bezwaar, en de melding naar `afgerond`; 422 met `reden`
-  zonder aanbieding, zonder goedkeuring waar de gemeente toetst, bij een ontbrekend deel (`ontbreekt`) of zonder
-  instemming met het portaal; 409 als ze al is bekendgemaakt of het concept of het verslag veranderde; 403 met
-  een auditregel zonder de rol)
+  zonder aanbieding, zonder goedkeuring waar de gemeente toetst of bij een ontbrekend deel (`ontbreekt`); 409 als ze al
+  is vastgesteld of bekendgemaakt of het concept of het verslag veranderde; 403 met een auditregel zonder de rol). Zonder
+  instemming met het portaal alleen de beschikking: `stand` is dan `vastgesteld, nog te versturen` en `bekendgemaaktOp`
+  null
+- `POST /meldingen/:id/beschikking/brief` (de consulent van de melding: de vastgestelde tekst met de naam van de cliënt om
+  af te drukken, zonder adres; 409 `nog niet vastgesteld` of `al bekendgemaakt`)
+- `POST /meldingen/:id/beschikking/verzending` (met `dag`, JJJJ-MM-DD: de brief is op de post, één keer; daarmee is de
+  beschikking bekendgemaakt en de melding `afgerond`; geeft `verzondenOp`, `bezwaarTot` en of het binnen de
+  beslistermijn was; 422 `verzenddag is geen datum`, `verzenddag in de toekomst` of `verzenddag voor het vaststellen`;
+  409 zoals hierboven)
 
-In dezelfde transactie de toewijzing voor de aanbieder (R-031, ADR-0038): de systeemactor `ketenverzender` maakt één
+In de transactie die bekendmaakt ook de toewijzing voor de aanbieder (R-031, ADR-0038): de systeemactor `ketenverzender` maakt één
 toewijzing met een toewijzingsnummer en zet één WMO301 in de uitgaande wachtrij, getoetst tegen de XSD, met de cliënt
 uit de gesimuleerde BRP, en schrijft de auditregel `toewijzen` met het doel `levering door aanbieder`; met "niet via
 het berichtenverkeer" een toewijzing zonder bericht; 422 `cliënt zonder BSN`, `cliënt niet in de BRP` of `gemeente

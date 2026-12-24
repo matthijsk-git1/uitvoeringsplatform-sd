@@ -1,12 +1,12 @@
-import { type Bekendgemaakt, bekendgemaaktSchema } from '../bff/besluit';
+import { type Vastgesteld, vastgesteldSchema } from '../bff/besluit';
 
-// Het antwoord na vaststellen en bekendmaken, zoals de BFF het geeft (`POST /api/besluiten/:aanvraag/vaststellen`,
+// Het antwoord na vaststellen, zoals de BFF het geeft (`POST /api/besluiten/:aanvraag/vaststellen`,
 // R-030): vaste velden, zonder de tekst van de beschikking. Alleen synthetisch. `voorbeelden.test.ts` haalt elk door
 // `schema`. Elke andere export hier is een voorbeeld.
 
-export const schema = bekendgemaaktSchema;
+export const schema = vastgesteldSchema;
 
-export const bekendgemaaktBinnenTermijn: Bekendgemaakt = {
+export const bekendgemaaktBinnenTermijn: Vastgesteld = {
   aanvraag: 'A-6',
   melding: 'M-6',
   stand: 'bekendgemaakt',
@@ -17,8 +17,16 @@ export const bekendgemaaktBinnenTermijn: Bekendgemaakt = {
 };
 
 /** Een aanvraag buiten de feestdagentabel (#505): of het binnen de beslistermijn was, is niet te bepalen. */
-export const bekendgemaaktZonderEinddatum: Bekendgemaakt = {
+export const bekendgemaaktZonderEinddatum: Vastgesteld = {
   ...bekendgemaaktBinnenTermijn,
   uitersteDatum: null,
+  binnenBeslistermijn: null,
+};
+
+/** Zonder instemming met het portaal: vastgesteld, en de brief moet nog op de post. */
+export const vastgesteldVoorDePost: Vastgesteld = {
+  ...bekendgemaaktBinnenTermijn,
+  stand: 'vastgesteld, nog te versturen',
+  bekendgemaaktOp: null,
   binnenBeslistermijn: null,
 };

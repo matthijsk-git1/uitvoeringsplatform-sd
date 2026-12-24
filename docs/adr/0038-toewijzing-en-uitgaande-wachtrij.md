@@ -422,3 +422,10 @@ officer en het klantpanel in R-031 en R-032.
   staat dan met een open taak in de teamwerkvoorraad, bij een consulent die geen lid meer is; de teamleider verdeelt
   haar opnieuw. Dat is hetzelfde als bij een melding die na het beëindigen nog op naam staat, en verandert hier niet.
 
+### Een beschikking per post: de toewijzing ontstaat bij de verzending (2026-12-23, AUD-004)
+
+- Akkoord van Matthijs op 2026-12-23 op het plan "besluit per post"; zie ADR-0037, aanvulling 2026-12-23. Via het portaal
+  verandert er niets.
+- De toewijzing en het WMO301 ontstaan in de transactie die bekendmaakt. Per post is dat het vastleggen van de verzending.
+  De toewijzingsdatum is het tijdstip van vastleggen. Of de toewijzing gemaakt kan worden, toetst het systeem ook al bij
+  het vaststellen.

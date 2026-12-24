@@ -17,5 +17,5 @@
 - Toelichting:
   - Concept, opgesteld door Claude Code voor de eigenaar. De golden case schrijft Matthijs.
   - De aanbieder levert niet op een besluit dat de cliënt nog niet kent (K1).
-  - Ook na een geweigerde bekendmaking (GC-152) is er geen toewijzing.
+  - Ook na het vaststellen van een beschikking die nog op de post moet (GC-152) is er geen toewijzing.
 - Opgesteld door / datum: Matthijs / 2026-12-20

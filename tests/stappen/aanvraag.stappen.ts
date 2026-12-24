@@ -32,14 +32,18 @@ import {
   RegistreerEenAanvraagVan,
   StandVanDeConceptbeschikking,
   StelVastEnMaakBekend,
+  StelVastVoorDePost,
   StuurDeConceptbeschikkingTerug,
+  TakenBijDeMeldingVan,
   ToetsBijDeBeschikkingVan,
   UitersteDatumHoortBijDeAanvraagdatum,
   VerslagversieInDeBeschikkingVan,
+  VerstuurDeBeschikkingPerPost,
   VraagAan,
   WatErOntbreekt,
   aanvraagVan,
   aanvraagdatumVan,
+  deVerstuurdeBeschikking,
   uitersteDatumVan,
   voorzieningVan,
 } from '../dsl/aanvraag.ts';
@@ -354,7 +358,11 @@ Then('blijft de eerste aanvraag ongewijzigd, met dezelfde aanvraagdatum', () => 
   return actorCalled(inwoner).attemptsTo(
     Ensure.that(
       DeEigenAanvraag(),
-      equals({ aanvraagdatum: aanvraagdatumVan(inwoner), voorziening: voorzieningVan(inwoner) }),
+      equals({
+        aanvraagdatum: aanvraagdatumVan(inwoner),
+        voorziening: voorzieningVan(inwoner),
+        besluitVerstuurdOp: null,
+      }),
     ),
   );
 });
@@ -516,6 +524,48 @@ When('{string} de beschikking vaststelt en bekendmaakt', (besluitvormer: string)
   actorCalled(besluitvormer).attemptsTo(StelVastEnMaakBekend(cliënt())),
 );
 
+// Een beschikking per post, voor wie niet instemde met het portaal (ADR-0037, aanvulling 2026-12-23; GC-152 en GC-199).
+When('{string} de beschikking vaststelt voor verzending per post', (besluitvormer: string) =>
+  actorCalled(besluitvormer).attemptsTo(StelVastVoorDePost(cliënt())),
+);
+
+Given('{string} heeft de beschikking vastgesteld voor verzending per post', (besluitvormer: string) =>
+  actorCalled(besluitvormer).attemptsTo(StelVastVoorDePost(cliënt())),
+);
+
+When('{string} de brief met de beschikking opent en vastlegt dat hij vandaag is verstuurd', (wie: string) =>
+  actorCalled(wie).attemptsTo(VerstuurDeBeschikkingPerPost(cliënt())),
+);
+
+Then(
+  'heeft {string} bij de melding van {string} een open taak {string}',
+  (wie: string, inwoner: string, taak: string) =>
+    actorCalled(wie).attemptsTo(Ensure.that(TakenBijDeMeldingVan(inwoner), contain(taak))),
+);
+
+Then('ziet {string} bij haar/zijn melding dat het besluit vandaag per post is verstuurd', (inwoner: string) => {
+  const { dag, brief } = deVerstuurdeBeschikking(inwoner);
+  return actorCalled(inwoner).attemptsTo(
+    Ensure.that(brief, includes(MOTIVERING)),
+    Ensure.that(
+      DeEigenAanvraag().as((a) => a?.besluitVerstuurdOp),
+      equals(dag),
+    ),
+  );
+});
+
+Then(
+  'staat in de audittrail van gemeente {string} dat {string} de beschikking heeft vastgesteld, met doel {string}',
+  (gemeente: string, besluitvormer: string, doel: string) =>
+    opDeBeschikking(gemeente, besluitvormer, 'vaststellen', doel),
+);
+
+Then(
+  'staat in de audittrail van gemeente {string} dat {string} de verzending heeft vastgelegd, met doel {string}',
+  (gemeente: string, behandelaar: string, doel: string) =>
+    opDeBeschikking(gemeente, behandelaar, 'verzending vastleggen', doel),
+);
+
 When('{string} probeert de beschikking vast te stellen en bekend te maken', (wie: string) => {
   probeer(wie, 'vaststellen');
   return actorCalled(wie).attemptsTo(ProbeerVastTeStellen(cliënt()));
@@ -558,9 +608,6 @@ Then('noemt de beschikking voor {string} versie {int} van het verslag', (inwoner
 );
 
 Then('wordt dat geweigerd omdat de toets ontbreekt', () => handelingGeweigerdOmdat('toets ontbreekt'));
-Then('wordt dat geweigerd omdat bekendmaken per post nog niet mogelijk is', () =>
-  handelingGeweigerdOmdat('bekendmaken per post is nog niet mogelijk'),
-);
 Then('wordt dat geweigerd omdat zij/hij de rol niet heeft', () => handelingGeweigerdOmdat('geen rol'));
 
 Then('is de melding van {string} nog niet afgerond', (inwoner: string) =>

@@ -14,6 +14,7 @@ import {
 } from '../../../authenticatie/sleutels.testhulp.js';
 import { TokenControle } from '../../../authenticatie/token-controle.js';
 import { parseGemeente } from '../../../gemeente/gemeente.js';
+import { kalenderdatum } from '../../../kalender/domain/kalenderdatum.js';
 import { TESTBSN_A, TESTBSN_B } from '../../../testhulp/bsn.testhulp.js';
 import type { PortaalLezer } from '../../../wmo-melding/application/eigen-zaak-inzien.js';
 import { AanvraagRegistreren } from '../../application/aanvraag-registreren.js';
@@ -96,6 +97,7 @@ beforeEach(() => {
   opslag.aanvragen = [];
   opslag.berichten = [];
   opslag.beschikkingen = [];
+  opslag.verzendingen = [];
   opslag.meldingen = [
     {
       id: 'M-1',
@@ -332,7 +334,7 @@ describe('GET /portaal/meldingen/:id/aanvraag (R-025, R-030)', () => {
     ).toEqual(['P-1 raadplegen melding eigen zaak volgen']);
   });
 
-  it('na het aanvragen: wat is aangevraagd en de uiterste beslisdatum; na het bekendmaken ook de dagtekening', async () => {
+  it('na het aanvragen: wat is aangevraagd en de uiterste beslisdatum; na het bekendmaken ook het besluit', async () => {
     await post(pad, await inwoner(TESTBSN_A), AANVRAAG);
 
     const eerst = (await (await get(pad, await inwoner(TESTBSN_A))).json()) as { aanvraag: Record<string, unknown> };
@@ -345,17 +347,27 @@ describe('GET /portaal/meldingen/:id/aanvraag (R-025, R-030)', () => {
         uitleg:
           'De gemeente beslist uiterlijk op 22 februari 2027: twee weken na de aanvraag van 8 februari 2027 (Wmo 2015, art. 2.3.5 lid 2).',
       },
-      besluitBekendgemaaktOp: null,
+      besluit: null,
     });
     expect(Object.keys(eerst.aanvraag).sort()).toEqual([...EIGEN_AANVRAAG_VELDEN.aanvraag].sort());
 
-    opslag.beschikkingen.push({
-      aanvraag: 'A-1',
-      dagtekening: '2027-02-15',
-      bekendgemaaktOp: '2027-02-15T10:00:00.000Z',
-    } as (typeof opslag.beschikkingen)[number]);
-    const daarna = (await (await get(pad, await inwoner(TESTBSN_A))).json()) as { aanvraag: Record<string, unknown> };
-    expect(daarna.aanvraag.besluitBekendgemaaktOp).toBe('2027-02-15');
+    const besluit = async () =>
+      ((await (await get(pad, await inwoner(TESTBSN_A))).json()) as { aanvraag: { besluit: object | null } }).aanvraag
+        .besluit;
+    const dagtekening = kalenderdatum('2027-02-15');
+    const beschikking = { aanvraag: 'A-1', dagtekening } as (typeof opslag.beschikkingen)[number];
+    opslag.beschikkingen = [{ ...beschikking, kanaal: 'portaal' }];
+    const viaHetPortaal = await besluit();
+    expect(viaHetPortaal).toEqual({ dagtekening: '2027-02-15', bekendgemaaktOp: '2027-02-15', kanaal: 'portaal' });
+    expect(Object.keys(viaHetPortaal ?? {}).sort()).toEqual([...EIGEN_AANVRAAG_VELDEN.besluit].sort());
+
+    // Per post (R-030): tot de brief op de post ging, is er voor de cliënt nog geen besluit.
+    opslag.beschikkingen = [{ ...beschikking, kanaal: 'post' }];
+    expect(await besluit()).toBeNull();
+    opslag.verzendingen = [
+      { aanvraag: 'A-1', verzondenOp: kalenderdatum('2027-02-17'), door: 'u-fatima', op: '2027-02-17T10:00:00.000Z' },
+    ];
+    expect(await besluit()).toEqual({ dagtekening: '2027-02-15', bekendgemaaktOp: '2027-02-17', kanaal: 'post' });
   });
 
   it('zonder instemming met het portaal: instemmingPortaal is false', async () => {

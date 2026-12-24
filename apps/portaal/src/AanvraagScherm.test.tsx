@@ -6,6 +6,7 @@ import { aangevraagd } from './voorbeelden/aangevraagd';
 import {
   aanvraagGedaan,
   aanvraagMetBesluit,
+  aanvraagMetBesluitPerPost,
   nogGeenAanvraag,
   nogGeenAanvraagZonderInstemming,
 } from './voorbeelden/aanvraag';
@@ -46,12 +47,13 @@ describe('een aanvraag doen (R-025)', () => {
     );
   });
 
-  it('zonder instemming: het portaal zegt dat het besluit nog niet via Mijn Wmo kan komen (besluit 9)', async () => {
+  it('zonder instemming: het portaal zegt dat het besluit per post komt (R-030)', async () => {
     opAanvragen(nogGeenAanvraagZonderInstemming);
 
     expect(
       await screen.findByText(/U heeft nog niet ingestemd met berichten van de gemeente via Mijn Wmo/),
     ).toBeTruthy();
+    expect(screen.getByText(/Zonder uw instemming krijgt u het besluit op uw aanvraag per post\./)).toBeTruthy();
     const vakje = screen.getByRole<HTMLInputElement>('checkbox', {
       name: 'Ik ontvang berichten van de gemeente via Mijn Wmo',
     });
@@ -228,6 +230,14 @@ describe('het blok Aanvraag bij "mijn zaak" (R-025, R-030)', () => {
     expect(screen.getByRole('link', { name: 'Lees het besluit bij uw berichten' }).getAttribute('href')).toBe(
       '/berichten',
     );
+  });
+
+  it('het besluit ging per post: de dag van verzending, en geen link naar een bericht (GC-199)', async () => {
+    opDeZaak({ ...zaak, status: 'afgerond' }, aanvraagMetBesluitPerPost);
+
+    expect(await screen.findByText(/^De gemeente heeft op 24 november 2026 een besluit genomen/)).toBeTruthy();
+    expect(screen.getByText(/op 25 november 2026 per post naar u verstuurd\./)).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Lees het besluit bij uw berichten' })).toBeNull();
   });
 
   it('de aanvraag kon niet worden opgehaald: een melding in het blok, de rest van de zaak blijft', async () => {

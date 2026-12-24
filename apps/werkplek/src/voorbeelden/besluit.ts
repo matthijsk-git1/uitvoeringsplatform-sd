@@ -14,6 +14,7 @@ export const besluitWachtOpToets: Besluit = {
   stand: 'wacht op toets',
   vast: conceptVolledig.vast,
   concept: conceptVolledig.concept,
+  kanaal: null,
   verslag: {
     versie: 1,
     verstrektOp: '2026-11-12T10:15:00.000Z',
@@ -30,7 +31,14 @@ export const besluitWachtOpToets: Besluit = {
   },
 };
 
-export const besluitWachtOpVaststellen: Besluit = { ...besluitWachtOpToets, stand: 'wacht op vaststellen' };
+export const besluitWachtOpVaststellen: Besluit = {
+  ...besluitWachtOpToets,
+  stand: 'wacht op vaststellen',
+  kanaal: 'portaal',
+};
+
+/** De inwoner stemde niet in met berichten via het portaal: na het vaststellen gaat de beschikking per post. */
+export const besluitZonderInstemming: Besluit = { ...besluitWachtOpVaststellen, kanaal: 'post' };
 
 /** Zonder verstrekt verslag bij de melding. */
 export const besluitZonderVerslag: Besluit = { ...besluitWachtOpVaststellen, verslag: null };

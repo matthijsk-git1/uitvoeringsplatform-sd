@@ -213,17 +213,32 @@ Functionaliteit: Aanvragen en beschikken
     Dan heeft "Anita" een bericht "beschikking"
     En legt de beschikking vast dat er geen toets gold
 
-  # R-030, R-027; B-007 art. 2:8 en 3:40 [F]; besluit 9 [P]. GC-152. Voorstel: API en browser.
-  Scenario: Zonder instemming met het portaal kan de beschikking nog niet worden bekendgemaakt
+  # R-030, R-027; B-007 art. 2:8 en 3:40 [F]; ADR-0037, aanvulling 2026-12-23 [P]. GC-152. API en browser.
+  Scenario: Zonder instemming met het portaal is de beschikking vastgesteld, maar nog niet bekendgemaakt
     Gegeven "Marieke" heeft zich gemeld zonder in te stemmen met berichten via het portaal
     En de melding van "Marieke" is toegewezen aan "Fatima"
     En de onderzoekstermijn bij de melding van "Marieke" is verstreken zonder verslag
     En voor "Marieke" is een aanvraag geregistreerd en een conceptbeschikking goedgekeurd
-    Als "Tara" probeert de beschikking vast te stellen en bekend te maken
-    Dan wordt dat geweigerd omdat bekendmaken per post nog niet mogelijk is
+    Als "Tara" de beschikking vaststelt voor verzending per post
+    Dan heeft "Fatima" bij de melding van "Marieke" een open taak "besluit versturen"
     En heeft "Marieke" geen bericht "beschikking"
+    En is er geen toewijzing bij de beschikking
     En staat de melding van "Marieke" nog in de werkvoorraad met de termijn "beslistermijn"
-    En staat de geweigerde poging van "Tara" in de audittrail van gemeente "Vlietdorp"
+    En staat in de audittrail van gemeente "Vlietdorp" dat "Tara" de beschikking heeft vastgesteld, met doel "besluit nemen"
+
+  # R-030, R-004, R-031; B-007 art. 2:8 en 3:41 [F]; ADR-0037, aanvulling 2026-12-23 [P]. GC-199. API en browser.
+  Scenario: Een beschikking per post bekendmaken
+    Gegeven "Marieke" heeft zich gemeld zonder in te stemmen met berichten via het portaal
+    En de melding van "Marieke" is toegewezen aan "Fatima"
+    En de onderzoekstermijn bij de melding van "Marieke" is verstreken zonder verslag
+    En voor "Marieke" is een aanvraag geregistreerd en een conceptbeschikking goedgekeurd
+    En "Tara" heeft de beschikking vastgesteld voor verzending per post
+    Als "Fatima" de brief met de beschikking opent en vastlegt dat hij vandaag is verstuurd
+    Dan ziet "Marieke" bij haar melding dat het besluit vandaag per post is verstuurd
+    En heeft "Marieke" geen bericht "beschikking"
+    En is de melding van "Marieke" afgerond en staat ze niet meer in de werkvoorraad van "Fatima"
+    En is er één toewijzing bij de beschikking, met één toewijzingsnummer
+    En staat in de audittrail van gemeente "Vlietdorp" dat "Fatima" de verzending heeft vastgelegd, met doel "besluit voorbereiden"
 
   # R-028, R-029, R-030; ADR-0037, aanvulling 2026-12-23 [P]. GC-192. API en browser: Tara heeft het scherm al open.
   Scenario: Een nieuwe versie van het verslag laat de goedkeuring vervallen

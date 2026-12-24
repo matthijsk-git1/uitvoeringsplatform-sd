@@ -12,6 +12,7 @@ const mijnTaakSchema = z.object({
     'correctieverzoek',
     'retourbericht',
     'besluit teruggestuurd',
+    'besluit versturen',
   ]),
   melding: z.string(),
   correctieverzoek: z.string().nullable(),

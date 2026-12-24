@@ -8,7 +8,7 @@ import { kalenderdatum } from '../../../kalender/domain/kalenderdatum.js';
 import { datumInNederland } from '../../../wmo-melding/domain/raadpleging.js';
 import { parseTeamrol } from '../../../wmo-melding/domain/team.js';
 import type { Vernietigingslijstopslag, Vernietigingslijsttransacties } from '../../application/vernietigingslijst.js';
-import { leesCategorieen, leesZaak } from './bewaring-opslag.js';
+import { BEKENDGEMAAKT_OP, leesCategorieen, leesZaak } from './bewaring-opslag.js';
 
 // De vernietigingslijst en het oordeel (R-035; ADR-0041, optie 1A; migratie 0038), in één transactie in de database
 // van één gemeente. De lijst is er niet als tabel: de kandidaten zijn de afgeronde meldingen met een bekendgemaakte
@@ -32,13 +32,13 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Vernietigings
     kandidaten: async (teams) => {
       if (teams.length === 0) return [];
       const { rows } = await sql<{ melding: string; bekendgemaakt_op: string }>`
-        select m.id as melding, min(bs.dagtekening) as bekendgemaakt_op
-        from melding m
-        join aanvraag av on av.melding = m.id
-        join beschikking bs on bs.aanvraag = av.id
-        where m.status = 'afgerond' and m.team = any(${[...teams]})
-        group by m.id
-        order by m.id`.execute(trx);
+        select z.melding, z.bekendgemaakt_op
+        from (
+          select m.id as melding, ${BEKENDGEMAAKT_OP} as bekendgemaakt_op
+          from melding m
+          where m.status = 'afgerond' and m.team = any(${[...teams]})) z
+        where z.bekendgemaakt_op is not null
+        order by z.melding`.execute(trx);
       return rows.map((r) => ({ melding: r.melding, bekendgemaaktOp: kalenderdatum(r.bekendgemaakt_op) }));
     },
     categorieen: () => leesCategorieen(trx, 'wmo'),

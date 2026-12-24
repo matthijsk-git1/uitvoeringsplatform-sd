@@ -44,6 +44,7 @@ export interface Schema {
   aanbieding: AanbiedingTabel;
   toets: ToetsTabel;
   beschikking: BeschikkingTabel;
+  beschikking_verzending: BeschikkingVerzendingTabel;
   aanbieder: AanbiederTabel;
   voorziening_product: VoorzieningProductTabel;
   toewijzing_aanbieder: ToewijzingAanbiederTabel;
@@ -610,11 +611,25 @@ export interface BeschikkingTabel {
   sjabloonversie: string;
   /** altijd | nooit: de instelling van de toets die gold bij het vaststellen (dreigingsmodel `besluit.md` BS-T6). */
   toets: string;
-  /** Kalenderdatum JJJJ-MM-DD: de dag van bekendmaken in Nederlandse tijd. */
+  /** 'portaal' of 'post' (migratie 0059). */
+  kanaal: Generated<string>;
+  /** Kalenderdatum JJJJ-MM-DD: de dag van vaststellen in Nederlandse tijd; via het portaal ook die van bekendmaken. */
   dagtekening: string;
-  bekendgemaakt_op: ColumnType<Date, string, never>;
+  /** Null alleen via het portaal van vóór migratie 0059: dan is `bekendgemaakt_op` ook dit tijdstip. */
+  vastgesteld_op: ColumnType<Date | null, string | null | undefined, never>;
+  /** Null als de beschikking per post gaat: dan maakt `beschikking_verzending` haar bekend. */
+  bekendgemaakt_op: ColumnType<Date | null, string | null, never>;
   /** Intern ID van de besluitvormer; staat niet op de beschikking (R-030). */
   vastgesteld_door: string;
+}
+
+/** Wanneer de brief met een beschikking op de post ging (migratie 0059); hoogstens één per beschikking. */
+export interface BeschikkingVerzendingTabel {
+  aanvraag: string;
+  /** De dag van bekendmaken. */
+  verzonden_op: string;
+  actor: string;
+  tijdstip: ColumnType<Date, string, never>;
 }
 
 /** De nagebootste aanbieder van de gemeente (R-031, K8; migratie 0032). Alleen de beheerrol schrijft. */

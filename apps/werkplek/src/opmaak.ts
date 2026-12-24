@@ -69,6 +69,8 @@ export const aanleiding: Record<Taak['soort'], string> = {
   'mogelijke dubbele persoon': 'Een persoon zonder BSN bij deze melding lijkt op een persoon die de gemeente al kent.',
   overdracht: 'De teamleider heeft deze melding aan jou toegewezen, herverdeeld of overgedragen.',
   'besluit teruggestuurd': 'Pas het concept aan en bied het opnieuw aan.',
+  'besluit versturen':
+    'De beschikking is vastgesteld. Druk de brief af, verstuur hem en leg vast wanneer hij op de post ging.',
   correctieverzoek: 'De inwoner vraagt een correctie op het verslag.',
   // R-032 van wmo-aanvraag; met de aanleiding erbij: `aanleidingRetourtaak`.
   retourbericht:
@@ -102,6 +104,7 @@ export const taaksoort: Record<Taak['soort'], string> = {
   'mogelijke dubbele persoon': 'Mogelijke dubbele persoon',
   overdracht: 'Overdracht',
   'besluit teruggestuurd': 'Besluit teruggestuurd',
+  'besluit versturen': 'Besluit versturen',
   correctieverzoek: 'Correctieverzoek',
   // R-032 van wmo-aanvraag: de aanbieder keurde het toewijzingsbericht af, of het retourbericht bleef uit.
   retourbericht: 'Retourbericht',

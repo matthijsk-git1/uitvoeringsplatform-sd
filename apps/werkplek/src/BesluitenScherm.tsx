@@ -14,7 +14,6 @@ import { Beschikkingdelen, DEELNAMEN } from './Beschikkingdelen';
 import { Conceptinhoud } from './BesluitVoorbereidenScherm';
 import { BffFout } from './bff/basis';
 import {
-  type Bekendgemaakt,
   type Besluit,
   type Besluiten,
   type GezieneVersies,
@@ -24,6 +23,7 @@ import {
   stelVast,
   stuurTerug,
   type Uitkomst,
+  type Vastgesteld,
 } from './bff/besluit';
 import type { Ik } from './bff/ik';
 import { datum, datumOfOnbekend, tijdstip } from './opmaak';
@@ -87,10 +87,35 @@ export function BesluitenScherm() {
   );
 }
 
+/** Vaststellen in woorden, naar hoe de beschikking de inwoner bereikt (R-030). */
+const VASTSTELLEN: Record<
+  NonNullable<Besluit['kanaal']>,
+  { knop: string; uitleg: string; kop: string; ja: string; gevolg: string }
+> = {
+  portaal: {
+    knop: 'Vaststellen en bekendmaken',
+    uitleg:
+      'Je stelt de beschikking vast zoals ze hierboven staat, en maakt haar in dezelfde handeling bekend aan de inwoner (R-030).',
+    kop: 'De beschikking vaststellen en bekendmaken?',
+    ja: 'Ja, vaststellen en bekendmaken',
+    gevolg:
+      'De inwoner krijgt de beschikking als bericht in Mijn Wmo, met de dag van vandaag als dagtekening, en de melding is daarna afgerond.',
+  },
+  post: {
+    knop: 'Vaststellen',
+    uitleg:
+      'De inwoner stemde niet in met berichten via Mijn Wmo. Je stelt de beschikking vast zoals ze hierboven staat; daarna verstuurt de consulent haar per post. Pas dan is ze bekendgemaakt, en tot die dag loopt de beslistermijn door (R-030).',
+    kop: 'De beschikking vaststellen?',
+    ja: 'Ja, vaststellen',
+    gevolg:
+      'De beschikking krijgt de dag van vandaag als dagtekening, en de consulent krijgt de taak haar te versturen.',
+  },
+};
+
 type Zaakstand =
   | { soort: 'laden' }
   | { soort: 'gevonden'; besluit: Besluit }
-  | { soort: 'bekendgemaakt'; uitkomst: Bekendgemaakt }
+  | { soort: 'vastgesteld'; uitkomst: Vastgesteld }
   | { soort: 'niet gevonden' }
   | { soort: 'geen rol' }
   | { soort: 'fout' };
@@ -122,6 +147,7 @@ function weigering(u: Geweigerd, handeling: 'goedgekeurd' | 'teruggestuurd' | 'v
       return `Het concept is intussen veranderd. ${niet} Vernieuw de pagina om de laatste versie te zien.`;
     if (u.reden === 'verslag veranderd')
       return `Er is een nieuwe versie van het verslag. ${niet} De consulent controleert het concept en biedt het opnieuw aan; daarna staat de zaak weer bij Besluiten.`;
+    if (u.reden === 'al vastgesteld') return 'De beschikking is al vastgesteld. De consulent verstuurt haar per post.';
     if (u.reden === 'al bekendgemaakt') return 'De beschikking is al vastgesteld en bekendgemaakt.';
     return `De conceptbeschikking wacht hier niet meer op. ${niet} Vernieuw de pagina om de stand te zien.`;
   }
@@ -143,11 +169,6 @@ function weigering(u: Geweigerd, handeling: 'goedgekeurd' | 'teruggestuurd' | 'v
         return `De conceptbeschikking is teruggestuurd na de toets. ${niet}`;
       case 'onvolledig':
         return `${niet} Er ontbreekt nog iets: ${u.ontbreekt.map((d) => DEELNAMEN[d]).join(', ')}.`;
-      case 'bekendmaken per post is nog niet mogelijk':
-        return (
-          'De inwoner stemde niet in met berichten via Mijn Wmo, en bekendmaken per post is nog niet mogelijk. ' +
-          `${niet} De beslistermijn loopt door.`
-        );
       default:
         return niet;
     }
@@ -180,6 +201,7 @@ export function BesluitScherm({ aanvraag, ik }: { aanvraag: string; ik: Ik }) {
 
   const besluit = stand.soort === 'gevonden' ? stand.besluit : undefined;
   const magToetsen = besluit?.stand === 'wacht op toets' && ik.rollen.includes('toetser');
+  const vaststelwoorden = VASTSTELLEN[besluit?.kanaal ?? 'portaal'];
   const magVaststellen = besluit?.stand === 'wacht op vaststellen' && ik.rollen.includes('besluitvormer');
 
   async function goedkeuren() {
@@ -224,8 +246,12 @@ export function BesluitScherm({ aanvraag, ik }: { aanvraag: string; ik: Ik }) {
     zetFout(null);
     const uitkomst = await stelVast(aanvraag, gezienOp(besluit));
     if ('gelukt' in uitkomst) {
-      zetStand({ soort: 'bekendgemaakt', uitkomst: uitkomst.gelukt });
-      zetBericht('De beschikking is vastgesteld en bekendgemaakt.');
+      zetStand({ soort: 'vastgesteld', uitkomst: uitkomst.gelukt });
+      zetBericht(
+        uitkomst.gelukt.stand === 'bekendgemaakt'
+          ? 'De beschikking is vastgesteld en bekendgemaakt.'
+          : 'De beschikking is vastgesteld. De consulent verstuurt haar per post.',
+      );
     } else {
       zetFout(weigering(uitkomst, 'vastgesteld'));
       zetStap('geen');
@@ -256,7 +282,7 @@ export function BesluitScherm({ aanvraag, ik }: { aanvraag: string; ik: Ik }) {
           Het besluit kon niet worden opgehaald. Vernieuw de pagina om het opnieuw te proberen.
         </Mededeling>
       )}
-      {stand.soort === 'bekendgemaakt' && <Bekendmaking uitkomst={stand.uitkomst} />}
+      {stand.soort === 'vastgesteld' && <Uitkomstkaart uitkomst={stand.uitkomst} />}
       {besluit && (
         <>
           <Kaart titel="Aanvraag">
@@ -278,7 +304,7 @@ export function BesluitScherm({ aanvraag, ik }: { aanvraag: string; ik: Ik }) {
           <Conceptinhoud concept={besluit.concept} />
 
           {(magToetsen || magVaststellen) && (
-            <Kaart titel={magToetsen ? 'Toetsen' : 'Vaststellen en bekendmaken'}>
+            <Kaart titel={magToetsen ? 'Toetsen' : vaststelwoorden.knop}>
               {fout && (
                 <Mededeling soort="fout" rol="alert">
                   {fout}
@@ -326,25 +352,21 @@ export function BesluitScherm({ aanvraag, ik }: { aanvraag: string; ik: Ik }) {
                 !magToetsen &&
                 (stap === 'vaststellen' ? (
                   <Bevestiging
-                    kop="De beschikking vaststellen en bekendmaken?"
+                    kop={vaststelwoorden.kop}
                     niveau={3}
-                    ja="Ja, vaststellen en bekendmaken"
+                    ja={vaststelwoorden.ja}
                     bezig={bezig}
                     onJa={() => void vaststellen()}
                     onAnnuleren={() => zetStap('geen')}
                   >
-                    De inwoner krijgt de beschikking als bericht in Mijn Wmo, met de dag van vandaag als dagtekening, en
-                    de melding is daarna afgerond. Dit kan niet worden teruggedraaid.
+                    {vaststelwoorden.gevolg} Dit kan niet worden teruggedraaid.
                   </Bevestiging>
                 ) : (
                   <>
-                    <Paragraph>
-                      Je stelt de beschikking vast zoals ze hierboven staat, en maakt haar in dezelfde handeling bekend
-                      aan de inwoner (R-030).
-                    </Paragraph>
+                    <Paragraph>{vaststelwoorden.uitleg}</Paragraph>
                     <Paragraph>
                       <Button purpose="primary" disabled={bezig} onClick={() => zetStap('vaststellen')}>
-                        Vaststellen en bekendmaken
+                        {vaststelwoorden.knop}
                       </Button>
                     </Paragraph>
                   </>
@@ -389,24 +411,35 @@ function Verslag({ verslag }: { verslag: Besluit['verslag'] }) {
   );
 }
 
-function Bekendmaking({ uitkomst }: { uitkomst: Bekendgemaakt }) {
+function Uitkomstkaart({ uitkomst }: { uitkomst: Vastgesteld }) {
   return (
-    <Kaart titel="Bekendgemaakt">
+    <Kaart titel={uitkomst.bekendgemaaktOp === null ? 'Vastgesteld' : 'Bekendgemaakt'}>
       <dl className="uitvoeringsplatform-gegevens">
         <dt>Zaak</dt>
         <dd>{uitkomst.melding}</dd>
         <dt>Dagtekening</dt>
         <dd>{datum(uitkomst.dagtekening)}</dd>
-        <dt>Bekendgemaakt op</dt>
-        <dd>{tijdstip(uitkomst.bekendgemaaktOp)}</dd>
+        {uitkomst.bekendgemaaktOp !== null && (
+          <>
+            <dt>Bekendgemaakt op</dt>
+            <dd>{tijdstip(uitkomst.bekendgemaaktOp)}</dd>
+          </>
+        )}
         <dt>Uiterste beslisdatum</dt>
-        <dd>
-          {uitkomst.uitersteDatum === null || uitkomst.binnenBeslistermijn === null
-            ? 'onbekend; of dit binnen de beslistermijn was, is niet te bepalen'
-            : `${datum(uitkomst.uitersteDatum)} (${uitkomst.binnenBeslistermijn ? 'binnen' : 'na het einde van'} de beslistermijn)`}
-        </dd>
+        <dd>{uitersteBeslisdatum(uitkomst)}</dd>
       </dl>
-      <Paragraph>De inwoner leest de beschikking als bericht in Mijn Wmo. De melding is afgerond.</Paragraph>
+      <Paragraph>
+        {uitkomst.bekendgemaaktOp === null
+          ? 'De consulent heeft de taak om de beschikking per post te versturen. Pas op de dag van verzending is ze bekendgemaakt en is de melding afgerond.'
+          : 'De inwoner leest de beschikking als bericht in Mijn Wmo. De melding is afgerond.'}
+      </Paragraph>
     </Kaart>
   );
+}
+
+function uitersteBeslisdatum({ bekendgemaaktOp, uitersteDatum, binnenBeslistermijn }: Vastgesteld): string {
+  if (bekendgemaaktOp === null) return datumOfOnbekend(uitersteDatum);
+  if (uitersteDatum === null || binnenBeslistermijn === null)
+    return 'onbekend; of dit binnen de beslistermijn was, is niet te bepalen';
+  return `${datum(uitersteDatum)} (${binnenBeslistermijn ? 'binnen' : 'na het einde van'} de beslistermijn)`;
 }

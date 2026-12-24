@@ -47,9 +47,9 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     aanvraag, met het tijdstip van bevestigen en de herkomst `aanvragen in het portaal` (migratie 0040), en alleen
     als de aanvraag slaagt. Ze hoort bij de handeling `aanvragen` en krijgt geen eigen auditregel, zoals bij het
     melden (ADR-0028). De ontvangstbevestiging komt daarna als bericht (R-021). Kruist hij niets aan, dan slaagt de
-    aanvraag zonder bericht en kan het besluit nog niet worden bekendgemaakt (R-030). Concept-case: GC-171.
+    aanvraag zonder bericht en gaat het besluit per post (R-030). Concept-case: GC-171.
     - [Q] Wie al aanvroeg zonder in te stemmen, kan daarna niet alsnog instemmen: daar is geen scherm en geen route
-      voor. Bekendmaken per post is een latere stap.
+      voor.
     - [Q] Er is geen scenario in `tests/specificaties/`: de testinwoners zijn gedeeld en een instemming kan niet
       terug, dus een scenario dat iemand laat instemmen verandert elke latere run (LES-0011).
   - Alleen de cliënt zelf. Een andere inwoner krijgt `404` met een auditregel, zoals bij "mijn zaak"; de melder
@@ -280,7 +280,8 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - De toetser en de besluitvormer vinden hun werk in één lijst (PL6): wat wacht op toetsen of op vaststellen, met
     vaste velden zonder inhoud (zaaknummer, voorziening, uiterste datum; onbekend staat onderaan), en een auditregel per getoonde zaak.
   - De stand van een conceptbeschikking wordt afgeleid uit wat er is gebeurd, niet apart bijgehouden (ADR-0029): [P]
-    `concept`, `wacht op toets`, `teruggestuurd`, `aanbieding vervallen`, `wacht op vaststellen` en `bekendgemaakt`.
+    `concept`, `wacht op toets`, `teruggestuurd`, `aanbieding vervallen`, `wacht op vaststellen`, `vastgesteld, nog te
+    versturen` (alleen per post, R-030) en `bekendgemaakt`.
     De namen en de opslag staan in ADR-0037. `aanbieding vervallen` is iets anders dan `teruggestuurd`: niemand
     beoordeelde het concept, het verslag eronder veranderde. Een vervallen aanbieding staat niet in de lijst.
 - Open vragen:
@@ -309,13 +310,16 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     noemt wat voor bericht het is, de rechtsgevolgen en de termijn voor een handeling.
   - B-007, Awb art. 3:45, 3:47 lid 1, 6:7 en 6:8 lid 1 [F]: de rechtsmiddelen en de motivering staan bij de
     bekendmaking; de bezwaartermijn is zes weken en begint de dag na de bekendmaking.
+  - Zonder die instemming per post, in twee handelingen: eigen productregel [P], besloten door Matthijs op 2026-12-23
+    (ADR-0037). Dat er geen instemming is, zegt niets over het recht op hulp.
   - De rol `besluitvormer`, één handeling, geen naam op de beschikking, en `afgerond` bij bekendmaken: eigen
     productregel [P] (besluit 4, 6 en 9; PL4, PL5). Geen naam past bij R-024 (B-019 dictum 2).
   - Dat de instemming met het portaal ook voor de beschikking geldt: [A] eigen lezing van art. 2:8, dat geen soorten
     berichten onderscheidt (besluit 9).
 - Geldig: zie boven. Art. 2:10 lid 2 Awb geldt vanaf 2027-01-01.
 - Regel:
-  - Eén handeling `vaststellen en bekendmaken`, door een medewerker met de rol `besluitvormer`, met het doel
+  - Via het portaal is het één handeling, `vaststellen en bekendmaken`; per post heet ze `vaststellen` en volgt het
+    bekendmaken later (hieronder). Ze gebeurt door een medewerker met de rol `besluitvormer`, met het doel
     `besluit nemen` (PL4; grondslag B-001 art. 5.1.1 lid 1, voor art. 2.3.5 [A]). De toegang volgt uit rol en doel,
     zonder toewijzing. De besluitvormer ziet hetzelfde als de toetser (R-029).
   - Geen extra regel over wie voorbereidde of toetste: alleen de rollen bepalen wie vaststelt (PL5). De toetser mag
@@ -328,9 +332,9 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
        de besluitvormer een andere versie dan die waarop is aangeboden, dan `409` met de reden `verslag veranderd`
        (R-028) [P];
     3. elk verplicht deel is er (R-028): anders `422` met wat ontbreekt;
-    4. de cliënt stemde in met berichten via het portaal: anders `422` met "bekendmaken per post is nog niet
-       mogelijk". De beslistermijn loopt door en blijft in de werkvoorraad staan.
-  - Slaagt het, dan gebeurt in één transactie:
+    4. de toewijzing voor de aanbieder kan worden gemaakt (R-031): anders `422`. Per post toetst het systeem dit bij het
+       vaststellen en nog eens bij het vastleggen van de verzending.
+  - Slaagt het en stemde de cliënt in met berichten via het portaal, dan gebeurt in één transactie:
     - de beschikking wordt vastgelegd en verandert daarna nooit meer;
     - de **dagtekening** is de dag van bekendmaken, in Nederlandse tijd; het tijdstip wordt bewaard;
     - voor de cliënt ontstaat een bericht van de soort `beschikking`, met de volledige tekst van de beschikking,
@@ -338,6 +342,21 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
       in de objectopslag;
     - de melding gaat naar `afgerond` (R-004) en verdwijnt uit werkvoorraad en teamwerkvoorraad;
     - bij een toekenning in natura ontstaat de toewijzing voor de aanbieder (R-031).
+  - **Per post**, als de cliënt op dat moment niet instemde met berichten via het portaal [P] (GC-152, GC-199):
+    - Vaststellen legt de beschikking vast, met de dag van vaststellen als dagtekening. De stand is `vastgesteld, nog te
+      versturen`. Er is nog geen bericht, geen toewijzing en geen laatste dag voor bezwaar. De melding blijft `in
+      behandeling` en de beslistermijn loopt door: een besluit dat de cliënt niet bereikt, werkt niet (art. 3:40 [F]).
+    - De consulent van de melding krijgt de afgeleide taak `besluit versturen` (ADR-0029). Hij opent de brief: de
+      vastgestelde tekst met de naam van de cliënt, zonder adres en zonder laatste dag voor bezwaar. Openen mag zo vaak
+      als nodig. Het systeem drukt niets af en verstuurt niets.
+    - Hij legt één keer vast op welke dag de brief op de post ging. Die dag is geen dag in de toekomst en ligt niet vóór
+      het vaststellen; anders `422`. Het is de dag van bekendmaken: de bezwaartermijn begint de dag erna, en "binnen de
+      beslistermijn" (R-026) kijkt naar deze dag. In dezelfde transactie gaat de melding naar `afgerond` en ontstaat de
+      toewijzing voor de aanbieder.
+    - Audit: `vaststellen` (doel `besluit nemen`), `brief openen` en `verzending vastleggen` (doel `besluit
+      voorbereiden`), elk ook geweigerd. Een tweede keer geeft `409`, `al vastgesteld` of `al bekendgemaakt`.
+    - Alleen de consulent aan wie de melding is toegewezen; de besluitvormer verstuurt niet.
+    - Het portaal toont de cliënt dat er een besluit is en wanneer het is verstuurd, niet de tekst.
   - De kennisgever stuurt binnen 48 uur een kennisgeving, tenzij de cliënt zich afmeldde (R-021). Vanaf 2027-01-01
     zegt de mail dat het om een beschikking gaat, dat de cliënt bezwaar kan maken, en binnen welke termijn. [P] De
     mail noemt "zes weken" en de laatste dag; [A] die laatste dag is de dagtekening plus 42 dagen, verschoven volgens
@@ -357,9 +376,11 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - [Q] Voor de privacy officer: namen van medewerkers op de beschikking (besluit 6).
   - [Q] Voor de juridische toets: de laatste dag van de bezwaartermijn in de kennisgeving (hierboven [A]); en of de
     instemming van art. 2:8 de beschikking dekt (besluit 9).
-  - [Q] Bekendmaken per post: later.
+  - [Q] Jurist: aangetekend versturen, of ander bewijs dat de brief is verstuurd en aangekomen.
+  - [Q] Privacy officer: het adres op de brief, ook bij een geheim adres.
+  - [Q] Een vergissing in de verzenddag is in het systeem niet te herstellen.
   - [Q] Hoe een zaak met "ziet af" de werkvoorraad uit kan zonder een latere aanvraag te blokkeren (besluit 4).
-- Golden cases: GC-144, GC-145 en GC-151 tot en met GC-157; GC-192 tot en met GC-194
+- Golden cases: GC-144, GC-145 en GC-151 tot en met GC-157; GC-192 tot en met GC-194; GC-199
 - Code: het domein in `apps/api/src/wmo-aanvraag/domain/beschikking.ts` (de tekst van de beschikking, wat ontbreekt
   en de laatste dag van de bezwaartermijn); de use case in `apps/api/src/wmo-aanvraag/application/vaststellen.ts`
   (`POST /besluiten/:aanvraag/vaststellen`, stap B7); het bericht `beschikking` met `bezwaar_tot` in migratie 0031 en
@@ -367,7 +388,10 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   (`apps/portaal/src/BerichtenScherm.tsx`) en bij "mijn zaak" dat er een besluit is, met de dagtekening en een link
   naar de berichten (stap B8). De rollen in de tokencontrole (stap B1). De toewijzing voor de aanbieder
   ontstaat in dezelfde transactie (R-031, stap C3). In de werkplek stelt de besluitvormer vast op het scherm Besluiten
-  (`apps/werkplek/src/BesluitenScherm.tsx`, stap B9), na de vraag of hij het zeker weet
+  (`apps/werkplek/src/BesluitenScherm.tsx`, stap B9), na de vraag of hij het zeker weet. Per post:
+  `application/beschikking-per-post.ts` (`POST /meldingen/:id/beschikking/brief` en `.../verzending`), de verzenddag in
+  `apps/api/src/kalender/domain/verzenddag.ts` (gedeeld met R-043 van jeugd), migratie 0059 en het scherm
+  `apps/werkplek/src/BesluitVersturen.tsx`
 
 ## R-031 De toewijzing naar de aanbieder
 
@@ -387,8 +411,9 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     K7, K8, K9).
 - Geldig: zie boven. iWmo 3.2 is de release in productie (B-040, B-043).
 - Regel:
-  - Wordt een toekennende beschikking in natura bekendgemaakt (R-030), dan maakt de systeemactor in dezelfde
-    transactie één toewijzing en zet één toewijzingsbericht (WMO301) in de uitgaande wachtrij van de gemeente. Vóór
+  - Wordt een toekennende beschikking in natura bekendgemaakt (R-030; per post is dat het vastleggen van de verzending), dan
+    maakt de systeemactor in dezelfde transactie één toewijzing en zet één toewijzingsbericht (WMO301) in de uitgaande
+    wachtrij van de gemeente. Vóór
     bekendmaking gaat er niets uit.
   - Het doel is `levering door aanbieder`; dat doel hoort vanaf deze stap bij de systeemactor (R-005; ADR-0038).
   - Eén toekenning heeft precies één toewijzing en één toewijzingsnummer: een getal van hoogstens negen cijfers, uniek
@@ -399,7 +424,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     - de cliënt: BSN, geboortedatum, geslacht, naam en het adres uit de BRP;
     - het toegewezen product: het toewijzingsnummer, het product uit de lijst van de gemeente, de toewijzingsdatum en
       -tijd, de ingangsdatum, de einddatum en de omvang uit de beschikking (R-028). [P] De toewijzingsdatum en -tijd
-      zijn het tijdstip van bekendmaken.
+      zijn het tijdstip van bekendmaken; per post het tijdstip waarop de verzending is vastgelegd.
   - **Wat er nooit in gaat:** het verslag, documenten, de motivering, commentaar met persoonsgegevens, relaties en
     andere optionele gegevens. Een optioneel gegeven alleen als de zaak het nodig maakt; in stap 9 is dat nooit.
   - **De verstrekking** schrijft een auditregel op het moment van verzenden: de systeemactor, het doel `levering door

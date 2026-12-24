@@ -26,7 +26,9 @@ import {
   type Vastgesteld,
 } from './bff/besluit';
 import type { Ik } from './bff/ik';
+import { useFocusNa } from './focus-na';
 import { datum, datumOfOnbekend, tijdstip } from './opmaak';
+import { Uitkomstplek } from './Uitkomstplek';
 import './verslag.css';
 
 // Besluiten (PL6; R-029 en R-030, ADR-0037): wat wacht op de toets (rol toetser) of op vaststellen (rol
@@ -118,6 +120,11 @@ const VASTSTELLEN: Record<
   },
 };
 
+const UITKOMST = 'besluit-uitkomst';
+const REDEN = 'terugsturen-reden';
+const TERUGSTUREN_KNOP = 'besluit-terugsturen';
+const VASTSTELLEN_KNOP = 'besluit-vaststellen';
+
 type Zaakstand =
   | { soort: 'laden' }
   | { soort: 'gevonden'; besluit: Besluit }
@@ -192,6 +199,19 @@ export function BesluitScherm({ aanvraag, ik }: { aanvraag: string; ik: Ik }) {
   const [stap, zetStap] = useState<'geen' | 'terugsturen' | 'vaststellen'>('geen');
   const [reden, zetReden] = useState('');
   const [redenFout, zetRedenFout] = useState<string | undefined>();
+  const focusNa = useFocusNa();
+
+  /** Naar boven: daar staat de nieuwe stand, en onder de plek van de oude knop kan intussen een andere handeling staan. */
+  function meld(tekst: string): void {
+    zetBericht(tekst);
+    focusNa(UITKOMST);
+  }
+
+  /** Een stap openen of sluiten wisselt de knoppen; de focus gaat mee naar wat ervoor in de plaats komt. */
+  function naarStap(nieuw: typeof stap, focus?: string): void {
+    zetStap(nieuw);
+    if (focus !== undefined) focusNa(focus);
+  }
 
   const laad = useCallback(async () => {
     try {
@@ -218,7 +238,7 @@ export function BesluitScherm({ aanvraag, ik }: { aanvraag: string; ik: Ik }) {
     const uitkomst = await keurGoed(aanvraag, gezienOp(besluit));
     if ('gelukt' in uitkomst) {
       zetStand({ soort: 'gevonden', besluit: uitkomst.gelukt });
-      zetBericht('De conceptbeschikking is goedgekeurd. Ze wacht nu op vaststellen.');
+      meld('De conceptbeschikking is goedgekeurd. Ze wacht nu op vaststellen.');
     } else {
       zetFout(weigering(uitkomst, 'goedgekeurd'));
     }
@@ -230,6 +250,7 @@ export function BesluitScherm({ aanvraag, ik }: { aanvraag: string; ik: Ik }) {
     if (bezig || besluit === undefined) return;
     if (reden.trim() === '') {
       zetRedenFout('Vul een reden in: de consulent leest haar bij het concept.');
+      focusNa(REDEN);
       return;
     }
     zetRedenFout(undefined);
@@ -240,7 +261,7 @@ export function BesluitScherm({ aanvraag, ik }: { aanvraag: string; ik: Ik }) {
       zetStand({ soort: 'gevonden', besluit: uitkomst.gelukt });
       zetStap('geen');
       zetReden('');
-      zetBericht('De conceptbeschikking is teruggestuurd naar de consulent. De beslistermijn loopt door.');
+      meld('De conceptbeschikking is teruggestuurd naar de consulent. De beslistermijn loopt door.');
     } else {
       zetFout(weigering(uitkomst, 'teruggestuurd'));
     }
@@ -254,14 +275,14 @@ export function BesluitScherm({ aanvraag, ik }: { aanvraag: string; ik: Ik }) {
     const uitkomst = await stelVast(aanvraag, gezienOp(besluit));
     if ('gelukt' in uitkomst) {
       zetStand({ soort: 'vastgesteld', uitkomst: uitkomst.gelukt });
-      zetBericht(
+      meld(
         uitkomst.gelukt.stand === 'bekendgemaakt'
           ? 'De beschikking is vastgesteld en bekendgemaakt.'
           : 'De beschikking is vastgesteld. De consulent verstuurt haar per post.',
       );
     } else {
       zetFout(weigering(uitkomst, 'vastgesteld'));
-      zetStap('geen');
+      naarStap('geen', VASTSTELLEN_KNOP);
     }
     zetBezig(false);
   }
@@ -272,7 +293,7 @@ export function BesluitScherm({ aanvraag, ik }: { aanvraag: string; ik: Ik }) {
         <Link href="/besluiten">Terug naar Besluiten</Link>
       </Paragraph>
       <Heading level={1}>{besluit ? `Besluit bij zaak ${besluit.aanvraag.melding}` : 'Besluit'}</Heading>
-      <div role="status">{bericht && <Mededeling soort="info">{bericht}</Mededeling>}</div>
+      <Uitkomstplek id={UITKOMST} bericht={bericht} />
       {stand.soort === 'laden' && <Paragraph>Bezig met laden…</Paragraph>}
       {stand.soort === 'niet gevonden' && (
         <Mededeling soort="fout" rol="alert">
@@ -327,7 +348,12 @@ export function BesluitScherm({ aanvraag, ik }: { aanvraag: string; ik: Ik }) {
                     <Button purpose="primary" disabled={bezig} onClick={() => void goedkeuren()}>
                       Goedkeuren
                     </Button>
-                    <Button purpose="secondary" disabled={bezig} onClick={() => zetStap('terugsturen')}>
+                    <Button
+                      id={TERUGSTUREN_KNOP}
+                      purpose="secondary"
+                      disabled={bezig}
+                      onClick={() => naarStap('terugsturen', REDEN)}
+                    >
                       Terugsturen
                     </Button>
                   </div>
@@ -336,7 +362,7 @@ export function BesluitScherm({ aanvraag, ik }: { aanvraag: string; ik: Ik }) {
               {magToetsen && stap === 'terugsturen' && (
                 <form noValidate onSubmit={(e) => void terugsturen(e)}>
                   <Veld
-                    id="terugsturen-reden"
+                    id={REDEN}
                     label="Reden van het terugsturen"
                     uitleg="De consulent leest de reden bij het concept. Hoogstens 2000 tekens."
                     fout={redenFout}
@@ -349,7 +375,12 @@ export function BesluitScherm({ aanvraag, ik }: { aanvraag: string; ik: Ik }) {
                     <Button type="submit" purpose="primary" disabled={bezig}>
                       Terugsturen naar de consulent
                     </Button>
-                    <Button type="button" purpose="secondary" disabled={bezig} onClick={() => zetStap('geen')}>
+                    <Button
+                      type="button"
+                      purpose="secondary"
+                      disabled={bezig}
+                      onClick={() => naarStap('geen', TERUGSTUREN_KNOP)}
+                    >
                       Annuleren
                     </Button>
                   </div>
@@ -364,7 +395,7 @@ export function BesluitScherm({ aanvraag, ik }: { aanvraag: string; ik: Ik }) {
                     ja={vaststelwoorden.ja}
                     bezig={bezig}
                     onJa={() => void vaststellen()}
-                    onAnnuleren={() => zetStap('geen')}
+                    onAnnuleren={() => naarStap('geen', VASTSTELLEN_KNOP)}
                   >
                     {vaststelwoorden.gevolg} Dit kan niet worden teruggedraaid.
                   </Bevestiging>
@@ -372,7 +403,12 @@ export function BesluitScherm({ aanvraag, ik }: { aanvraag: string; ik: Ik }) {
                   <>
                     <Paragraph>{vaststelwoorden.uitleg}</Paragraph>
                     <Paragraph>
-                      <Button purpose="primary" disabled={bezig} onClick={() => zetStap('vaststellen')}>
+                      <Button
+                        id={VASTSTELLEN_KNOP}
+                        purpose="primary"
+                        disabled={bezig}
+                        onClick={() => naarStap('vaststellen')}
+                      >
                         {vaststelwoorden.knop}
                       </Button>
                     </Paragraph>

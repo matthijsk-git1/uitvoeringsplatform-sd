@@ -74,6 +74,10 @@ export function Gezagsgegevens({ zaak }: { zaak: Pick<Jeugdzaak, 'gezag' | 'ande
   );
 }
 
+// De knop verdwijnt als het formulier opengaat; de focus gaat mee (WCAG 2.4.3). Opheffen is een bevestiging, die dat zelf doet.
+const ANDERE_OUDER_FORMULIER = 'andere-ouder-formulier';
+const BLOKKADEFORMULIER = 'blokkade-formulier';
+
 export function JeugdGezag({ zaak, onAfloop }: Handelprops) {
   const { nodig, uitkomsten } = zaak.andereOuder;
   const [open, zetOpen] = useState(false);
@@ -83,7 +87,14 @@ export function JeugdGezag({ zaak, onAfloop }: Handelprops) {
     <Kaart variant="overzicht" titel="Gezag">
       <Gezagsgegevens zaak={zaak} />
       {zaak.stand === 'in behandeling' && (nodig || uitkomsten.length > 0) && !open && (
-        <Button id={KNOP} purpose="secondary" onClick={() => zetOpen(true)}>
+        <Button
+          id={KNOP}
+          purpose="secondary"
+          onClick={() => {
+            zetOpen(true);
+            focusNa(ANDERE_OUDER_FORMULIER);
+          }}
+        >
           Uitkomst over de andere ouder vastleggen
         </Button>
       )}
@@ -119,7 +130,14 @@ function AndereOuderFormulier({ zaak, onAfloop, onAnnuleren }: Handelprops & { o
   }
 
   return (
-    <form ref={formulier} noValidate onSubmit={verstuur} aria-label="Uitkomst over de andere ouder">
+    <form
+      id={ANDERE_OUDER_FORMULIER}
+      tabIndex={-1}
+      ref={formulier}
+      noValidate
+      onSubmit={verstuur}
+      aria-label="Uitkomst over de andere ouder"
+    >
       <Paragraph>
         Een eerdere uitkomst blijft staan; de laatste telt. De ouder die aanvroeg ziet niet wat je hier vastlegt.
       </Paragraph>
@@ -203,7 +221,14 @@ export function JeugdToegang({ zaak, onAfloop }: Handelprops) {
       )}
       {/* Een blokkade geldt voor het kind, ook bij een andere aanvraag; ze mag dus ook als dit dossier dicht is (R-046). */}
       {(zaak.stand === 'in behandeling' || zaak.stand === 'gesloten') && !open && (
-        <Button id={KNOP} purpose="secondary" onClick={() => zetOpen(true)}>
+        <Button
+          id={KNOP}
+          purpose="secondary"
+          onClick={() => {
+            zetOpen(true);
+            focusNa(BLOKKADEFORMULIER);
+          }}
+        >
           {blokkade === null ? 'Ouder blokkeren' : 'Blokkade opheffen'}
         </Button>
       )}
@@ -230,7 +255,14 @@ function BlokkadeFormulier({ zaak, onAfloop, onAnnuleren }: Handelprops & { onAn
   }
 
   return (
-    <form ref={formulier} noValidate onSubmit={verstuur} aria-label="Ouder blokkeren">
+    <form
+      id={BLOKKADEFORMULIER}
+      tabIndex={-1}
+      ref={formulier}
+      noValidate
+      onSubmit={verstuur}
+      aria-label="Ouder blokkeren"
+    >
       <Paragraph>
         De ouder kan daarna in het portaal niets meer voor dit kind, en leest niet waarom. De reden is alleen voor de
         gemeente.

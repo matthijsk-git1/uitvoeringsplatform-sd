@@ -151,6 +151,8 @@ function Verzending({ melding, onVerstuurd }: Versturenprops) {
       bijDeDag(uitkomst.reden);
     } else {
       zetFout(`De verzending is niet vastgelegd. ${waarom(uitkomst)}`);
+      // De vraag om een bevestiging verdwijnt; terug naar het formulier, met de fout erboven.
+      focusNa(VERZENDDAG);
     }
     zetBezig(false);
   }

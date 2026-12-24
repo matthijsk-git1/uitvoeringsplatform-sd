@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
 import { gebruikNepBff, ok } from './test/nep-bff';
+import { uitkomstMetFocus } from './test/uitkomst';
 import {
   aanbiedingVervallen,
   aanvraagPerPost,
@@ -134,7 +135,7 @@ describe('een aanvraag registreren (R-025)', () => {
     await vulIn();
     registreer();
 
-    expect((await screen.findByRole('status')).textContent).toContain('De aanvraag is geregistreerd.');
+    await uitkomstMetFocus('De aanvraag is geregistreerd.');
     const [verzoek] = verzoekenNaar(REGISTREREN);
     expect(verzoek?.body).toEqual({
       voorziening: 'hulp-bij-het-huishouden',
@@ -173,7 +174,7 @@ describe('een aanvraag registreren (R-025)', () => {
     await vulIn();
     registreer();
 
-    expect((await screen.findByRole('status')).textContent).toContain('Er is al een aanvraag bij deze melding.');
+    await uitkomstMetFocus('Er is al een aanvraag bij deze melding.');
     expect(within(await kaart('Aanvraag')).getByText('Via Mijn Wmo')).toBeDefined();
   });
 
@@ -238,7 +239,7 @@ describe('de conceptbeschikking (R-028)', () => {
     fireEvent.change(veld('Omvang: volume'), { target: { value: '3' } });
     fireEvent.click(screen.getByRole('button', { name: 'Concept opslaan' }));
 
-    expect((await screen.findByRole('status')).textContent).toContain('Het concept is opgeslagen.');
+    await uitkomstMetFocus('Het concept is opgeslagen.');
     const [verzoek] = verzoekenNaar(OPSLAAN);
     expect(verzoek?.body).toEqual({
       conceptversie: null,
@@ -276,7 +277,7 @@ describe('de conceptbeschikking (R-028)', () => {
     for (const naam of LIJSTEN) expect(veld(naam).value).toBe('');
 
     wachtend[0]?.();
-    expect((await screen.findByRole('status')).textContent).toContain('Het concept is opgeslagen.');
+    await uitkomstMetFocus('Het concept is opgeslagen.');
     for (const naam of VELDEN) expect(veld(naam).readOnly).toBe(false);
     fireEvent.change(veld('Omvang: eenheid'), { target: { value: 'uur' } });
     expect(veld('Omvang: eenheid').value).toBe('uur');
@@ -307,7 +308,7 @@ describe('de conceptbeschikking (R-028)', () => {
     fireEvent.change(veld('Omvang: frequentie'), { target: { value: 'per week' } });
     fireEvent.click(screen.getByRole('button', { name: 'Concept opslaan' }));
 
-    await screen.findByRole('status');
+    await uitkomstMetFocus('Het concept is opgeslagen.');
     expect(verzoekenNaar(OPSLAAN)[0]?.body).toMatchObject({
       omvang: { volume: 3, eenheid: 'uur', frequentie: 'per week' },
     });
@@ -324,7 +325,7 @@ describe('de conceptbeschikking (R-028)', () => {
 
     fireEvent.change(reden, { target: { value: ' Synthetische reden. ' } });
     fireEvent.click(screen.getByRole('button', { name: 'Concept opslaan' }));
-    await screen.findByRole('status');
+    await uitkomstMetFocus('Het concept is opgeslagen.');
     expect(verzoekenNaar(OPSLAAN)[0]?.body).toMatchObject({
       nietViaBerichtenverkeer: true,
       redenNietViaBerichtenverkeer: 'Synthetische reden.',
@@ -348,7 +349,7 @@ describe('de conceptbeschikking (R-028)', () => {
     fireEvent.change(veld('Omvang: volume'), { target: { value: '4' } });
     fireEvent.click(screen.getByRole('button', { name: 'Concept opslaan' }));
 
-    await screen.findByRole('status');
+    await uitkomstMetFocus('Het concept is opgeslagen.');
     expect(verzoekenNaar(OPSLAAN)[0]?.body).toMatchObject({
       nietViaBerichtenverkeer: true,
       redenNietViaBerichtenverkeer: reden,
@@ -417,6 +418,7 @@ describe('de conceptbeschikking (R-028)', () => {
     expect(veld('Motivering').value).toBe('Mijn synthetische tekst');
     expect(verzoekenNaar(OPSLAAN)[0]?.body).toMatchObject({ conceptversie: null });
     fireEvent.click(hervat);
+    await uitkomstMetFocus('Je eigen invoer staat klaar.');
     expect(verzoekenNaar(OPSLAAN)).toHaveLength(1);
     bff.routes[OPSLAAN] = ok(conceptVolledig);
     bewaar();
@@ -432,7 +434,10 @@ describe('de conceptbeschikking (R-028)', () => {
     bff.routes[BESCHIKKING] = () => ({ status });
     fireEvent.change(veld('Motivering'), { target: { value: 'Mijn synthetische tekst' } });
     fireEvent.click(screen.getByRole('button', { name: 'Concept opslaan' }));
-    expect((await screen.findByRole('alert')).textContent).toContain('geen toegang meer');
+    const fout = await screen.findByRole('alert');
+    expect(fout.textContent).toContain('geen toegang meer');
+    await waitFor(() => expect(document.activeElement?.contains(fout)).toBe(true));
+    expect(document.activeElement).not.toBe(document.body);
     expect(screen.queryByRole('textbox')).toBeNull();
     expect(verzoekenNaar(OPSLAAN)).toHaveLength(1);
   });
@@ -443,9 +448,7 @@ describe('de conceptbeschikking (R-028)', () => {
     open();
     fireEvent.click(await screen.findByRole('button', { name: 'Aanbieden voor de toets' }));
 
-    expect((await screen.findByRole('status')).textContent).toContain(
-      'De conceptbeschikking is aangeboden voor de toets.',
-    );
+    await uitkomstMetFocus('De conceptbeschikking is aangeboden voor de toets.');
     expect(verzoekenNaar(AANBIEDEN)[0]?.body).toEqual({ versie: 2, verslagversie: 1 });
     expect(within(await kaart('Stand')).getByText(/De conceptbeschikking wacht op de toets\.$/)).toBeDefined();
     // Aangeboden: geen knop om nog eens aan te bieden; opslaan maakt een nieuwe versie.
@@ -547,7 +550,7 @@ describe('de conceptbeschikking (R-028)', () => {
     open();
     fireEvent.click(await screen.findByRole('button', { name: 'Aanbieden om vast te stellen' }));
 
-    expect((await screen.findByRole('status')).textContent).toContain('aangeboden om vast te stellen');
+    await uitkomstMetFocus('aangeboden om vast te stellen');
     expect(within(await kaart('Stand')).getByText(/deze gemeente toetst niet vooraf\.$/)).toBeDefined();
   });
 
@@ -733,7 +736,7 @@ describe('een beschikking per post versturen (R-030)', () => {
     };
     await klik(JA);
 
-    expect((await screen.findByText(/^Vastgelegd:/)).textContent).toBe(
+    expect((await uitkomstMetFocus(/^Vastgelegd:/)).textContent).toBe(
       'Vastgelegd: de beschikking is verstuurd op 25 november 2026. Daarmee is ze bekendgemaakt.',
     );
     expect(verzoekenNaar(VERZENDING)[0]?.body).toEqual({ dag: '2026-11-25' });
@@ -777,6 +780,9 @@ describe('een beschikking per post versturen (R-030)', () => {
     const fout = await screen.findByRole('alert');
     expect(fout.textContent).toMatch(/^De verzending is niet vastgelegd\./);
     expect(fout.textContent).toMatch(tekst);
+    // De vraag is weg; de focus staat bij het formulier, met de fout erboven.
+    await waitFor(() => expect(screen.queryByRole('button', { name: JA })).toBeNull());
+    expect(document.activeElement).toBe(screen.getByLabelText(DAG));
   });
 
   it('intussen al verstuurd (409): dat staat er, en het scherm toont wat er nu geldt', async () => {
@@ -787,7 +793,7 @@ describe('een beschikking per post versturen (R-030)', () => {
     open();
     await legVast('2026-11-25');
 
-    expect(await screen.findByText('De verzending is al vastgelegd.')).toBeDefined();
+    await uitkomstMetFocus('De verzending is al vastgelegd.');
     expect(screen.getByText(/per post verstuurd op 25 november 2026/)).toBeDefined();
   });
 });
@@ -824,7 +830,7 @@ describe('een aanvraag intrekken (R-048)', () => {
     };
     await klik(JA);
 
-    expect((await screen.findByText(/^Vastgelegd:/)).textContent).toBe(
+    expect((await uitkomstMetFocus(/^Vastgelegd:/)).textContent).toBe(
       'Vastgelegd: de aanvraag is ingetrokken op 20 november 2026. De inwoner krijgt de bevestiging als bericht in Mijn Wmo.',
     );
     const [verzoek] = verzoekenNaar(INTREKKING);
@@ -883,6 +889,7 @@ describe('een aanvraag intrekken (R-048)', () => {
     const fout = await screen.findByRole('alert');
     expect(fout.textContent).toMatch(/^Het intrekken is niet vastgelegd\./);
     expect(fout.textContent).toMatch(tekst);
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText(DAG)));
   });
 
   it('intussen vastgesteld (409): dat staat er, en het scherm toont wat er nu geldt', async () => {
@@ -894,7 +901,7 @@ describe('een aanvraag intrekken (R-048)', () => {
     await vulIn();
     await klik(JA);
 
-    expect(await screen.findByText('De beschikking is al vastgesteld. Intrekken kan niet meer.')).toBeDefined();
+    await uitkomstMetFocus('De beschikking is al vastgesteld. Intrekken kan niet meer.');
     expect(screen.queryByRole('button', { name: VASTLEGGEN })).toBeNull();
   });
 

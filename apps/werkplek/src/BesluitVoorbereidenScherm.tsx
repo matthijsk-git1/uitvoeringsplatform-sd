@@ -37,6 +37,7 @@ import { intrekwegInWoorden } from './Intrekformulier';
 import { Beschikkingdelen, DEELNAMEN } from './Beschikkingdelen';
 import { BesluitVersturen } from './BesluitVersturen';
 import { datum, datumOfOnbekend, tijdstip } from './opmaak';
+import { Uitkomstplek } from './Uitkomstplek';
 import './verslag.css';
 
 // Besluit voorbereiden (W6; R-025 en R-028, ADR-0037): de consulent van de melding registreert een aanvraag die niet
@@ -51,6 +52,11 @@ type Stand =
   | { soort: 'gevonden'; beschikking: Beschikking }
   | { soort: 'niet gevonden' }
   | { soort: 'fout' };
+
+/** Bovenaan: wat er gebeurde als daarna een ander scherm staat, zoals na registreren, intrekken of versturen. */
+const UITKOMST = 'besluit-uitkomst';
+/** Bij de knoppen onder het concept: daar blijft de consulent werken. */
+const CONCEPTUITKOMST = 'concept-uitkomst';
 
 const WEGNAMEN: Record<Weg, string> = { post: 'Per post', 'e-mail': 'Per e-mail', balie: 'Aan de balie' };
 
@@ -128,6 +134,12 @@ function conceptfout(
 export function BesluitVoorbereidenScherm({ id, peildatum }: { id: string; peildatum: string | undefined }) {
   const [stand, zetStand] = useState<Stand>({ soort: 'laden' });
   const [bericht, zetBericht] = useState('');
+  const focusNa = useFocusNa();
+
+  function meld(tekst: string): void {
+    zetBericht(tekst);
+    focusNa(UITKOMST);
+  }
 
   const laad = useCallback(async () => {
     try {
@@ -148,13 +160,14 @@ export function BesluitVoorbereidenScherm({ id, peildatum }: { id: string; peild
         <Link href={metPeildatum(`/meldingen/${encodeURIComponent(id)}`, peildatum)}>Terug naar de melding</Link>
       </Paragraph>
       <Heading level={1}>Besluit bij melding {id}</Heading>
-      <div role="status">{bericht && <Mededeling soort="info">{bericht}</Mededeling>}</div>
+      <Uitkomstplek id={UITKOMST} bericht={bericht}>
+        {stand.soort === 'gesloten' && (
+          <Mededeling soort="fout" rol="alert">
+            Je sessie is verlopen of je hebt geen toegang meer. Het concept is niet opgeslagen.
+          </Mededeling>
+        )}
+      </Uitkomstplek>
       {stand.soort === 'laden' && <Paragraph>Bezig met laden…</Paragraph>}
-      {stand.soort === 'gesloten' && (
-        <Mededeling soort="fout" rol="alert">
-          Je sessie is verlopen of je hebt geen toegang meer. Het concept is niet opgeslagen.
-        </Mededeling>
-      )}
       {stand.soort === 'niet gevonden' && (
         <Mededeling soort="fout" rol="alert">
           Deze melding is niet gevonden of niet aan jou toegewezen.
@@ -170,8 +183,8 @@ export function BesluitVoorbereidenScherm({ id, peildatum }: { id: string; peild
           melding={id}
           voorzieningen={stand.beschikking.voorzieningen}
           onGeregistreerd={async (tekst) => {
-            zetBericht(tekst);
             await laad();
+            meld(tekst);
           }}
         />
       )}
@@ -180,16 +193,16 @@ export function BesluitVoorbereidenScherm({ id, peildatum }: { id: string; peild
           melding={id}
           beschikking={stand.beschikking}
           onSluiten={() => {
-            zetBericht('');
             zetStand({ soort: 'gesloten' });
+            meld('');
           }}
-          onVeranderd={(beschikking, tekst) => {
-            zetBericht(tekst);
+          onVeranderd={(beschikking) => {
+            zetBericht('');
             zetStand({ soort: 'gevonden', beschikking });
           }}
           onAfgerond={async (tekst) => {
             await laad();
-            zetBericht(tekst);
+            meld(tekst);
           }}
         />
       )}
@@ -381,7 +394,8 @@ function Voorbereiden({
   melding: string;
   beschikking: BeschikkingMetAanvraag;
   onSluiten: () => void;
-  onVeranderd: (beschikking: Beschikking, tekst: string) => void;
+  /** Het concept is opgeslagen, aangeboden of opnieuw opgehaald. */
+  onVeranderd: (beschikking: Beschikking) => void;
   onAfgerond: (tekst: string) => Promise<void>;
 }) {
   const focusNa = useFocusNa();
@@ -389,15 +403,22 @@ function Voorbereiden({
   const opgeslagen = formulierVan(b.concept);
   const [formulier, zetFormulier] = useState<Formulier>(opgeslagen);
   const [fout, zetFout] = useState<string | null>(null);
+  const [bericht, zetBericht] = useState('');
   const [bezig, zetBezig] = useState(false);
   const ingetrokken = b.stand === 'ingetrokken';
   const afgerond = b.vastgesteld !== null || ingetrokken;
   useWaarschuwBijVertrek(!afgerond && !zelfde(formulier, opgeslagen));
   const zet = (veld: keyof Formulier) => (waarde: string) => zetFormulier((f) => ({ ...f, [veld]: waarde }));
 
+  function meld(tekst: string): void {
+    zetBericht(tekst);
+    focusNa(CONCEPTUITKOMST);
+  }
+
   async function opslaan(gebeurtenis: FormEvent) {
     gebeurtenis.preventDefault();
     if (bezig || nieuw) return;
+    zetBericht('');
     const invoer = invoerVan(formulier);
     if (invoer === undefined) {
       zetFout(`${CONCEPTFOUTEN['volume is geen positief geheel getal']} Het concept is niet opgeslagen.`);
@@ -408,7 +429,8 @@ function Voorbereiden({
     const uitkomst = await slaConceptOp(melding, invoer, b.concept?.versie ?? null);
     if ('gelukt' in uitkomst) {
       if (uitkomst.gelukt.aanvraag !== null) zetFormulier(formulierVan(uitkomst.gelukt.concept));
-      onVeranderd(uitkomst.gelukt, 'Het concept is opgeslagen.');
+      onVeranderd(uitkomst.gelukt);
+      meld('Het concept is opgeslagen.');
     } else if ([401, 403, 404].includes(uitkomst.status)) {
       onSluiten();
     } else if (uitkomst.status === 409 && uitkomst.reden === 'concept veranderd') {
@@ -431,6 +453,7 @@ function Voorbereiden({
 
   async function aanbieden() {
     if (bezig || nieuw) return;
+    zetBericht('');
     if (b.concept === null) {
       zetFout('Er is nog geen concept opgeslagen. Sla het concept eerst op.');
       return;
@@ -446,8 +469,8 @@ function Voorbereiden({
       verslagversie: b.vast.verslag?.versie ?? null,
     });
     if ('gelukt' in uitkomst) {
-      onVeranderd(
-        uitkomst.gelukt,
+      onVeranderd(uitkomst.gelukt);
+      meld(
         b.toets === 'altijd'
           ? 'De conceptbeschikking is aangeboden voor de toets.'
           : 'De conceptbeschikking is aangeboden om vast te stellen.',
@@ -461,9 +484,8 @@ function Voorbereiden({
   function gaVerder(actueel: BeschikkingMetAanvraag, behoud: boolean) {
     if (!behoud) zetFormulier(formulierVan(actueel.concept));
     zetNieuw(undefined);
-    focusNa('concept-motivering');
-    onVeranderd(
-      actueel,
+    onVeranderd(actueel);
+    meld(
       behoud
         ? 'Je eigen invoer staat klaar. Controleer de verschillen en sla daarna op.'
         : 'Je ziet het opgeslagen concept.',
@@ -648,6 +670,7 @@ function Voorbereiden({
                 overnemen={() => gaVerder(nieuw, false)}
               />
             )}
+            <Uitkomstplek id={CONCEPTUITKOMST} bericht={bericht} />
             <div className="uitvoeringsplatform-verslag__knoppen">
               <Button type="submit" purpose="secondary" disabled={bezig || !!nieuw}>
                 Concept opslaan

@@ -158,4 +158,50 @@ describe('Beschikbaarheid.schemaPast (vóór elk verzoek)', () => {
     await standen();
     expect(await beschikbaarheid.schemaPast(vlietdorp)).toBe(false);
   });
+
+  it.each([
+    ['weigert de verbinding', weigert('ECONNREFUSED')],
+    ['antwoordt niet op tijd', hangt],
+    ['wacht op een lock', weigert('55P03')],
+  ])(
+    'een vastgestelde achterstand blijft gelden als de database daarna %s; de andere gemeente werkt door',
+    async (_naam, wat) => {
+      antwoord['gemeente_vlietdorp'] = geeft('0055-eerder');
+      expect(await beschikbaarheid.schemaPast(vlietdorp)).toBe(false);
+
+      antwoord['gemeente_vlietdorp'] = wat;
+      expect(await Promise.all([1, 2, 3].map(() => beschikbaarheid.schemaPast(vlietdorp)))).toEqual([
+        false,
+        false,
+        false,
+      ]);
+      expect(await beschikbaarheid.schemaPast(heuvelstad)).toBe(true);
+    },
+  );
+
+  it('ook een achterstand die de probe vaststelde blijft gelden na een mislukte controle, tot de migratie er is', async () => {
+    await beschikbaarheid.schemaPast(vlietdorp);
+    antwoord['gemeente_vlietdorp'] = geeft('0055-eerder');
+    await standen();
+    antwoord['gemeente_vlietdorp'] = weigert('ECONNREFUSED');
+    expect((await standen())['vlietdorp']).toBe('onbereikbaar');
+    expect(await beschikbaarheid.schemaPast(vlietdorp)).toBe(false);
+
+    antwoord['gemeente_vlietdorp'] = geeft(NU);
+    expect(await beschikbaarheid.schemaPast(vlietdorp)).toBe(true);
+    antwoord['gemeente_vlietdorp'] = weigert('ECONNREFUSED');
+    await standen();
+    expect(await beschikbaarheid.schemaPast(vlietdorp)).toBe(true);
+  });
+
+  it('een antwoord dat pas na de wachttijd komt, telt mee voor het volgende verzoek', async () => {
+    let klaar: (stand: string) => void = () => undefined;
+    antwoord['gemeente_vlietdorp'] = () => new Promise((ok) => (klaar = ok));
+    expect(await beschikbaarheid.schemaPast(vlietdorp)).toBe(true);
+
+    klaar('0055-eerder');
+    await new Promise((verder) => setTimeout(verder, 0));
+    antwoord['gemeente_vlietdorp'] = weigert('ECONNREFUSED');
+    expect(await beschikbaarheid.schemaPast(vlietdorp)).toBe(false);
+  });
 });

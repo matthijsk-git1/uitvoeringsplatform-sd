@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { App } from './App';
 import { gebruikNepBff } from './test/nep-bff';
 import { documenten } from './voorbeelden/documenten';
-import { oudeAanvraag } from './voorbeelden/aanvraag';
+import { nogGeenAanvraag, oudeAanvraag } from './voorbeelden/aanvraag';
 import { afgerondeZaak, oudeZaak, zaak } from './voorbeelden/zaak';
 
 // Eén eigen melding (`/meldingen/:id`), met de gedeelde documenten en het persoonlijk plan.
@@ -11,7 +11,10 @@ import { afgerondeZaak, oudeZaak, zaak } from './voorbeelden/zaak';
 const bff = gebruikNepBff();
 
 describe('mijn zaken (P3)', () => {
-  beforeEach(() => bff.ingelogd());
+  beforeEach(() => {
+    bff.ingelogd();
+    bff.routes['GET /api/portaal/meldingen/M-1/aanvraag'] = () => ({ status: 200, lichaam: nogGeenAanvraag });
+  });
 
   it('één melding: status, termijn met uitleg en hulpvraag; zonder verstrekt verslag geen link (ADR-0028)', async () => {
     window.history.replaceState({}, '', '/meldingen/M-1');
@@ -176,7 +179,7 @@ describe('mijn zaken (P3)', () => {
 
     const link = await screen.findByRole('link', { name: 'Bekijk het verslag van het onderzoek' });
     expect(link.getAttribute('href')).toBe('/meldingen/M-1/verslag');
-    expect(screen.getByText('U kunt nu een aanvraag doen (Wmo 2015, art. 2.3.2 lid 9).')).toBeTruthy();
+    expect(await screen.findByText('U kunt nu een aanvraag doen (Wmo 2015, art. 2.3.2 lid 9).')).toBeTruthy();
   });
 
   it('een melding die niet van u is of niet bestaat: niet gevonden', async () => {
@@ -190,7 +193,10 @@ describe('mijn zaken (P3)', () => {
 // ADR-0033, aanvulling 2026-11-14 (besluit Matthijs 2026-12-04): bij een 503 omdat de melding even bezet is, toont het
 // portaal een eigen tekst, zoals de werkplek. Er is niets opgeslagen; met Retry-After staat erbij wanneer het opnieuw kan.
 describe('even bezet (503)', () => {
-  beforeEach(() => bff.ingelogd());
+  beforeEach(() => {
+    bff.ingelogd();
+    bff.routes['GET /api/portaal/meldingen/M-1/aanvraag'] = () => ({ status: 200, lichaam: nogGeenAanvraag });
+  });
 
   const bezet = (seconden?: string) => () => ({
     status: 503,

@@ -17,6 +17,7 @@ import {
 } from './bff';
 import { CORRECTIESTATUS } from './CorrectieScherm';
 import { dagVan } from './opmaak';
+import { useVerzending } from './useVerzending';
 
 // Het verslag van het onderzoek (R-014, ADR-0028; GC-065): alleen voor de cliënt en alleen een verstrekte
 // versie. De zeven onderwerpen van de wet staan er met hun letter en de wettekst als uitleg. Geen verslag,
@@ -111,21 +112,25 @@ const TEKST: Record<string, string> = {
 
 function ReactieFormulier({ id, huidige }: { id: string; huidige: Reactie | null }) {
   const [laatste, zetLaatste] = useState<Reactie | null>(huidige);
+  const { bezig, verzend } = useVerzending();
   const [antwoorden, zetAntwoorden] = useState<Record<string, string>>({});
   const [melding, zetMelding] = useState<'opgeslagen' | 'kies' | 'fout' | { bezet: string } | null>(null);
 
   async function versturen() {
-    if (antwoorden['verslag'] === undefined) {
+    const { verslag } = antwoorden;
+    if (verslag === undefined) {
       zetMelding('kies');
       return;
     }
-    try {
-      zetLaatste(await reageer(id, { verslag: antwoorden['verslag'], ...antwoorden }));
-      zetMelding('opgeslagen');
-    } catch (fout) {
-      const bezet = bezetTekst(fout, 'Uw reactie is niet opgeslagen');
-      zetMelding(bezet === null ? 'fout' : { bezet });
-    }
+    await verzend(async () => {
+      try {
+        zetLaatste(await reageer(id, { ...antwoorden, verslag }));
+        zetMelding('opgeslagen');
+      } catch (fout) {
+        const bezet = bezetTekst(fout, 'Uw reactie is niet opgeslagen');
+        zetMelding(bezet === null ? 'fout' : { bezet });
+      }
+    });
   }
 
   return (
@@ -166,7 +171,7 @@ function ReactieFormulier({ id, huidige }: { id: string; huidige: Reactie | null
           Uw reactie is opgeslagen.
         </Mededeling>
       )}
-      <Button purpose="primary" onClick={() => void versturen()}>
+      <Button purpose="primary" disabled={bezig} onClick={() => void versturen()}>
         Reactie versturen
       </Button>
     </Kaart>
@@ -181,6 +186,7 @@ function Correcties({ id, eerdere }: { id: string; eerdere: readonly CorrectieIn
   const [tekst, zetTekst] = useState('');
   const [melding, zetMelding] = useState<'verstuurd' | 'leeg' | 'fout' | { bezet: string } | null>(null);
   const veld = useRef<HTMLTextAreaElement>(null);
+  const { bezig, verzend } = useVerzending();
 
   async function versturen() {
     if (tekst.trim() === '') {
@@ -188,15 +194,17 @@ function Correcties({ id, eerdere }: { id: string; eerdere: readonly CorrectieIn
       veld.current?.focus();
       return;
     }
-    try {
-      const nieuw = await vraagCorrectie(id, tekst.trim());
-      zetVerzoeken([...verzoeken, nieuw]);
-      zetTekst('');
-      zetMelding('verstuurd');
-    } catch (fout) {
-      const bezet = bezetTekst(fout, 'Uw correctieverzoek is niet verstuurd');
-      zetMelding(bezet === null ? 'fout' : { bezet });
-    }
+    await verzend(async () => {
+      try {
+        const nieuw = await vraagCorrectie(id, tekst.trim());
+        zetVerzoeken([...verzoeken, nieuw]);
+        zetTekst('');
+        zetMelding('verstuurd');
+      } catch (fout) {
+        const bezet = bezetTekst(fout, 'Uw correctieverzoek is niet verstuurd');
+        zetMelding(bezet === null ? 'fout' : { bezet });
+      }
+    });
   }
 
   return (
@@ -229,6 +237,7 @@ function Correcties({ id, eerdere }: { id: string; eerdere: readonly CorrectieIn
           id="correctie"
           rows={4}
           value={tekst}
+          readOnly={bezig}
           aria-describedby={melding === 'leeg' ? 'correctie-uitleg correctie-fout' : 'correctie-uitleg'}
           aria-invalid={melding === 'leeg' ? true : undefined}
           onChange={(e) => zetTekst(e.target.value)}
@@ -249,7 +258,7 @@ function Correcties({ id, eerdere }: { id: string; eerdere: readonly CorrectieIn
           Uw correctieverzoek is verstuurd.
         </Mededeling>
       )}
-      <Button purpose="secondary" onClick={() => void versturen()}>
+      <Button purpose="secondary" disabled={bezig} onClick={() => void versturen()}>
         Correctie vragen
       </Button>
     </Kaart>

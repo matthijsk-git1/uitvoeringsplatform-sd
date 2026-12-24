@@ -296,6 +296,7 @@ function Toevoegen({ id, onToegevoegd, onOnzeker, onNietGevonden, onFout }: Toev
 
   async function verstuur(gebeurtenis: FormEvent) {
     gebeurtenis.preventDefault();
+    if (bezig) return;
     const bestand = bestandsveld.current?.files?.[0];
     const tekst = omschrijving.trim();
     const vooraf = toets(bestand, soort, herkomst, tekst);

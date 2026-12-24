@@ -233,8 +233,9 @@ spec:
       ports:
         - port: 5432
 ---
-# De herstelpod van scripts/cluster/herstel.sh (ADR-0021, aanvulling 2026-11-14): alleen naar postgres. Hij draait
-# herstel-cli als beheerrol; de objectopslag raakt een herstel niet (ADR-0030).
+# De herstelpod van scripts/cluster/herstel.sh (ADR-0021, aanvulling 2026-11-14): naar postgres, en naar de objectopslag om
+# het vernietigingsregister te lezen (ADR-0041, aanvulling 2026-12-24). Hij draait herstel-cli als beheerrol van postgres, en
+# met een sleutel die alleen dat register leest: de documenten raakt een herstel niet (ADR-0030).
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -251,6 +252,12 @@ spec:
               app.kubernetes.io/name: postgres
       ports:
         - port: 5432
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: objectopslag
+      ports:
+        - port: 8443
 ---
 # De pod van scripts/cluster/vernietig.sh (R-036; ADR-0041, opties 3A, 4A en 6A): het beheercommando dat vernietigt,
 # als de rol vernietiger_<gemeente>. Alleen naar postgres en, voor de inhoud van de documenten, naar de objectopslag.
@@ -293,7 +300,7 @@ spec:
     - ports:
         - port: 8443
 ---
-# De objectopslag (ADR-0030): alleen de API, de migratie en de pod die vernietigt, alleen S3 over https. Niet 8333 (S3 zonder
+# De objectopslag (ADR-0030): alleen de API, de migratie, de pod die vernietigt en de herstelpod, alleen S3 over https. Niet 8333 (S3 zonder
 # TLS) of 18333 (gRPC van S3), die ook op de pod luisteren. Niets naar buiten: alles intern loopt via
 # 127.0.0.1 in de pod.
 apiVersion: networking.k8s.io/v1
@@ -317,6 +324,10 @@ spec:
         - podSelector:
             matchLabels:
               app.kubernetes.io/name: vernietig
+        # De kortlevende pod van scripts/cluster/herstel.sh, voor het vernietigingsregister (ADR-0041).
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: herstel
       ports:
         - port: 8443
 ---

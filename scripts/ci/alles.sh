@@ -162,6 +162,9 @@ bash scripts/ci/test-herstel-zaken.sh
 stap "Herstel geeft niemand meer toegang dan vlak ervoor (AUD-005, ADR-0021)" "Een blokkade, een beëindigd lidmaatschap en een overgedragen zaak van na de back-up blijven gelden; gevraagd aan de use cases van de API"
 bash scripts/ci/test-herstel-toegang.sh
 
+stap "Vernietigd blijft vernietigd, ook na het verlies van de database (AUD-038, ADR-0041)" "Een weggegooide database, een oudere back-up en het vernietigingsregister; zonder volledig register weigert het herstel"
+bash scripts/ci/test-herstel-register.sh
+
 stap "Herstel past in het geheugen van de herstelpod (AUD-006, ADR-0021)" "Een half miljoen auditregels binnen de limiet van de pod; afgebroken, mislukt of gestopt halverwege verandert niets"
 bash scripts/ci/test-herstel-geheugen.sh
 

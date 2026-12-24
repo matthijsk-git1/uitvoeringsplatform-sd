@@ -284,3 +284,11 @@ Wat de configuratie daarom moet regelen [F]:
 - De standaardtermijn van de lock (vijftien jaar vanaf het opslaan) is nooit langer dan de bewaartermijn van de
   zaak, die telt vanaf de laatste wijziging. Bij het vernietigen kan een versie van een later toegevoegd document
   dus nog onder de lock staan; daarom het omzeilrecht. [F]
+
+## Aanvulling (2026-12-24): een bucket voor het vernietigingsregister (ADR-0041)
+
+- Per gemeente een tweede bucket, `register-<gemeente>`, met hetzelfde versiebeheer en dezelfde lock. De migratie maakt hem aan. De
+  app-sleutels komen er niet bij; de sleutel `register` leest alleen deze buckets. `register.integratie.test.ts` toetst dat tegen de
+  echte SeaweedFS. [F]
+- `-volume.max` gaat van 20 naar 40: SeaweedFS geeft elke bucket eigen volumes. [A] Zeven per bucket, de standaard; bij twee
+  gemeenten met twee buckets is dat meer dan 20.

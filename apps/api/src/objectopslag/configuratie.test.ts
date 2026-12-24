@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { parseGemeente } from '../gemeente/gemeente.js';
-import { bucketVan, leesObjectopslagBeheer, leesObjectopslagConfiguratie } from './configuratie.js';
+import {
+  bucketVan,
+  leesObjectopslagBeheer,
+  leesObjectopslagConfiguratie,
+  leesObjectopslagRegister,
+  registerbucketVan,
+} from './configuratie.js';
 
 const namen = ['vlietdorp', 'nieuw_dorp'];
 const gemeenten = namen.map((n) => parseGemeente(n, namen));
@@ -44,5 +50,15 @@ describe('configuratie van de objectopslag (ADR-0030)', () => {
       geheim: 'ghi789',
     });
     expect(() => leesObjectopslagBeheer({ OBJECTOPSLAG_URL: 'http://x' })).toThrow('OBJECTOPSLAG_BEHEER_PASSWORD');
+  });
+
+  it('de sleutel van het vernietigingsregister staat apart, voor het herstel, met een eigen bucket (AUD-038)', () => {
+    expect(leesObjectopslagRegister({ ...omgeving, OBJECTOPSLAG_REGISTER_PASSWORD: 'jkl012' })).toEqual({
+      url: 'https://objectopslag:8443',
+      sleutel: 'register',
+      geheim: 'jkl012',
+    });
+    expect(() => leesObjectopslagRegister(omgeving)).toThrow('OBJECTOPSLAG_REGISTER_PASSWORD');
+    expect(registerbucketVan(parseGemeente('nieuw_dorp', namen))).toBe('register-nieuw-dorp');
   });
 });

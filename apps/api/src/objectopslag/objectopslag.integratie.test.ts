@@ -174,7 +174,9 @@ describe('objectopslag per gemeente (ADR-0030)', () => {
 
     expect(uitkomsten.map((u) => [u.bucket, u.aangemaakt])).toEqual([
       ['gemeente-vlietdorp', false],
+      ['register-vlietdorp', false],
       ['gemeente-heuvelstad', false],
+      ['register-heuvelstad', false],
     ]);
   });
 });

@@ -77,6 +77,7 @@ VERNIETIGER_HEUVELSTAD_PASSWORD=$(wachtwoord)
 KEYCLOAK_ADMIN_USER=admin
 KEYCLOAK_ADMIN_PASSWORD=$(wachtwoord)
 OBJECTOPSLAG_BEHEER_PASSWORD=$(wachtwoord)
+OBJECTOPSLAG_REGISTER_PASSWORD=$(wachtwoord)
 OBJECTOPSLAG_APP_VLIETDORP_PASSWORD=$(wachtwoord)
 OBJECTOPSLAG_APP_HEUVELSTAD_PASSWORD=$(wachtwoord)
 GEZAGSBRON=nagebootst
@@ -621,10 +622,11 @@ vernietiger_controleren() {
   status=$?
   na=$(dc exec -T postgres sh -c "psql -U \"\$POSTGRES_USER\" -d gemeente_vlietdorp -Atc \"select count(*) from melding\"")
   if [ "$status" -eq 0 ] && grep -q "^vlietdorp: klaar: vernietigd 0 zaken " "$log" &&
-    grep -q "^vlietdorp: objecten: verwijderd 0 objecten " "$log" && [ "$voor" = "$na" ]; then
-    ok "vernietiger met --voer-uit op een zaak die niet bestaat: niets vernietigd"
+    grep -q "^vlietdorp: objecten: verwijderd 0 objecten " "$log" &&
+    grep -q "^vlietdorp: register: bijgewerkt, " "$log" && [ "$voor" = "$na" ]; then
+    ok "vernietiger met --voer-uit op een zaak die niet bestaat: niets vernietigd, en het register bijgewerkt"
   else
-    nok "vernietiger met --voer-uit op een zaak die niet bestaat: niets vernietigd (status $status, meldingen $voor en $na)"
+    nok "vernietiger met --voer-uit op een zaak die niet bestaat: niets vernietigd, en het register bijgewerkt (status $status, meldingen $voor en $na)"
     tail -5 "$log"
   fi
   rm -f "$log"

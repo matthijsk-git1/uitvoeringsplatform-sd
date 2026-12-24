@@ -839,6 +839,32 @@ Keuze van Matthijs op het voorstel, 2026-12-21: eerst korter maken, niet de limi
 - [F] Getoetst in `scripts/ci/test-overdracht.sh` (in `pnpm controle`), met een nep-kubectl die afkapt.
 - Omkeerbaarheid: hoog; er is geen migratie.
 
+## Aanvulling (2026-12-24, een herstel in een database die de back-up niet kent)
+
+- Status: besloten. Akkoord van Matthijs op 2026-12-24 ("Ja, nu het register"; AUD-038, met de aanvulling in ADR-0041).
+- [F] Sinds 2026-12-23 weigert het herstel in een lege of opnieuw begonnen database tot de beheerder `--toegang-uit-back-up` geeft.
+  Over vernietigde zaken zei het niets.
+- Besluit: kent de database de back-up niet, dan leest het herstel het vernietigingsregister uit de objectopslag. Een zaak met een
+  verklaring in het register gaat in dezelfde transactie opnieuw weg, met de auditregel per zaak die er al was, en de verklaring
+  staat er weer. Kent de database de back-up wel, dan verandert er niets en leest het herstel het register niet.
+- Het herstel weigert, en verandert niets, als het register ontbreekt, niet te lezen is, van een andere gemeente is, of onvolledig
+  is: een run is begonnen en niet afgerond, of het register mist een verklaring die wel in de back-up staat. De beheerder heft dat
+  uitdrukkelijk op met `--zonder-volledig-register`. De auditregel van het herstel noemt het dan. Wat een onvolledig register wel
+  weet, geldt ook dan.
+- **De audittrail.** In een opvolger van de back-up is een auditregel met hetzelfde nummer dezelfde regel, en wint de back-up. In een
+  andere database is het een andere gebeurtenis: die verdween tot nu toe. Nu blijven beide regels. De regel uit de nieuwe database
+  krijgt een nieuw nummer, na alle andere, en het herstel meldt hoeveel dat er zijn. Het tijdstip en de inhoud veranderen niet.
+- [P] Zonder volledig register blijven de objecten die volgens de back-up nog weg moesten op de lijst: niemand weet of ze al weg zijn,
+  en een volgende run stelt dat vast.
+- De herstelpod mag nu ook naar de objectopslag, met een sleutel die alleen het register leest. `controleer-afscherming.sh` toetst
+  het beleid en de geheimen, en `oefen-herstel.sh` leest het register in de echte herstelpod.
+- [F] Getoetst in `scripts/ci/test-herstel-register.sh` (in `pnpm controle`; GC-215 en GC-216): echt vernietigen, de database
+  weggooien, en herstellen met een volledig register, zonder register en met een register dat niet klopt. De objectopslag is daar
+  nagebootst; `register.integratie.test.ts` toetst de rechten tegen de echte SeaweedFS.
+- Niet opgelost: wat na de laatste back-up gebeurde, blijft weg als de hele database weg is. Wat een beheerder dan doet, staat in
+  `docs/draaiboeken/herstel-na-verlies.md`.
+- Omkeerbaarheid: hoog; er is geen migratie.
+
 ## Aanvulling (2026-12-25, `cluster` korter: de herstelscripts draaien de selectie, en axe op de werkplek alleen laptop)
 
 - Status: besloten. Akkoord van Matthijs op 2026-12-25 op allebei.

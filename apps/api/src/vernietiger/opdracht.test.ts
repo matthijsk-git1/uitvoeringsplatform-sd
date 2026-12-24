@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Rondeverslag } from '../archief/application/vernietigen.js';
 import type { GemeenteId } from '../gemeente/gemeente.js';
-import { leesOpdracht, objectenregel, verslagregels } from './opdracht.js';
+import { leesOpdracht, objectenregel, registerregel, verslagregels } from './opdracht.js';
 
 const vlietdorp = 'vlietdorp' as GemeenteId;
 
@@ -118,6 +118,17 @@ describe('de regel over de objectopslag (R-036, ADR-0041 optie 4A)', () => {
     );
     expect(objectenregel({ uitgevoerd: false, zaken: [], objecten: 0, versies: 0, mislukt: [] })).toBe(
       'objecten: 0 objecten wachten nog op vernietigen, van 0 zaken met een onvolledige verklaring',
+    );
+  });
+});
+
+describe('de regel over het vernietigingsregister (AUD-038)', () => {
+  it('noemt alleen aantallen', () => {
+    expect(registerregel({ verklaringen: 2, objecten: 0 })).toBe(
+      'register: bijgewerkt, 2 verklaringen, 0 objecten wachten nog',
+    );
+    expect(registerregel({ verklaringen: 1, objecten: 1 })).toBe(
+      'register: bijgewerkt, 1 verklaring, 1 object wacht nog',
     );
   });
 });

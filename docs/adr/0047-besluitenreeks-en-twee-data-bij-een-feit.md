@@ -1,0 +1,142 @@
+# ADR-0047: Inkomen: besluiten in een reeks, en twee data bij een feit
+
+- Status: voorgesteld
+- Datum: 2026-12-24
+- Beslisser: Matthijs. De richting is akkoord (IB5 in `docs/ontwerp/plan-bijzondere-bijstand.md`, 2026-12-24); dit ADR werkt haar uit en
+  vraagt een eigen akkoord. Een akkoord is geen besluit om te bouwen.
+
+## Context
+
+De route bijzondere bijstand heeft een tweede besluit nodig: de Raad voor Rechtsbijstand verlaagt de eigen bijdrage nadat de gemeente al
+betaalde (R-070, V-I8). Dat past niet in wat er is.
+
+- [F] `beschikking` en `jeugdbesluit` hebben de aanvraag als primaire sleutel (migraties 0029 en 0049). Er kan er dus één per aanvraag zijn,
+  en het is altijd een toekenning.
+- [F] De app-rol voegt aan die tabellen alleen toe. De stand wordt afgeleid (ADR-0029, ADR-0037 optie 2A).
+- [F] Het concept van een besluit staat in versies, en een aanbieding wijst naar één versie (ADR-0037, ADR-0042).
+- [F] Wie na de toekenning een vergoeding voor dezelfde bestemming krijgt, **kan** de gemeente laten terugbetalen (B-073 art. 58 lid 2 onder
+  f 2°). Bij dringende redenen kan ze er geheel of deels van afzien (art. 58 lid 8, na B-075).
+- [Q] J10: moet het eerste besluit dan eerst worden herzien? Het ontwerp mag geen van beide antwoorden onmogelijk maken.
+- [F] Een herstel uit een back-up zet reeksen waarvan een nummer het platform verlaat, nooit terug (`REEKSEN_DIE_NIET_TERUG_GAAN` in
+  `apps/api/src/database/herstel.ts`).
+
+## Opties
+
+### 1. Hoe staan meer besluiten bij één aanvraag?
+
+#### Optie 1A: een tabel `inkomensbesluit` met een volgnummer per aanvraag, alleen toevoegen
+- Voor: het eerste besluit blijft staan zoals het was. Wmo en Jeugd veranderen niet. [P]
+- Tegen: een derde vorm van besluit in de code. [F]
+
+#### Optie 1B: één besluit per aanvraag, met correcties
+- Voor: lijkt op wat er is. [P]
+- Tegen: een correctie overschrijft wat er gold, en de app-rol krijgt `UPDATE`. [F]
+
+#### Optie 1C: elke wijziging is een nieuwe aanvraag
+- Voor: geen nieuwe vorm. [P]
+- Tegen: niemand vroeg iets aan, en er loopt een beslistermijn die niet bestaat. [P]
+
+### 2. Wat doet een later besluit met een eerder?
+
+#### Optie 2A: elke soort zegt zelf wat ze doet; niets geldt "omdat het de laatste is"
+Een terugvordering komt **naast** de toekenning. Wat per saldo geldt, is de toekenning min wat is teruggevorderd.
+- Voor: klopt met het antwoord "geen herziening nodig" op J10. Is herzien wel nodig, dan komt er een soort `herziening` bij die het vorige
+  besluit vervangt, zonder dat de tabel verandert. [P]
+- Tegen: de afleiding moet elke soort kennen. Een onbekende soort is dan een fout, geen stilzwijgende keuze. [P]
+
+#### Optie 2B: het hoogste volgnummer geldt
+- Voor: één regel code. [P]
+- Tegen: na de terugvordering lijkt er geen toekenning meer te zijn. Dat is onjuist, en het verstoort bewaren en betalen. [P]
+
+### 3. Welke data krijgt een feit?
+
+#### Optie 3A: twee data, alleen bij feiten waar de berekening of de terugvordering op rust
+`geldt_vanaf` is de dag vanaf wanneer het zo is. `bekend_op` is de dag waarop de gemeente het hoorde.
+- Voor: "wat gold er, en wat wisten we" is te beantwoorden, ook als een medewerker het later invoert. [P]
+- Tegen: de consulent moet `bekend_op` soms zelf invullen. [P]
+
+#### Optie 3B: alleen het tijdstip van vastleggen
+- Voor: niets extra in te vullen. [P]
+- Tegen: een brief die drie dagen op een bureau lag, telt dan als drie dagen onbekend. [P]
+
+#### Optie 3C: twee tijdassen op alle tabellen
+- Voor: elke vraag over vroeger is te beantwoorden. [P]
+- Tegen: elke query wordt moeilijker, ook waar het niets oplevert. [P]
+
+### 4. Waar staat "we zien af van terugvorderen"?
+
+#### Optie 4A: als soort in de reeks, `afzien van terugvordering`
+- Voor: dezelfde voorbereiding, dezelfde tweede persoon en een motivering. Het gaat om geld van de gemeente, dus één persoon is te weinig. [P]
+- Tegen: [Q] of dit juridisch een besluit is waartegen bezwaar kan, is niet uitgezocht (nieuwe vraag J14).
+
+#### Optie 4B: een aantekening van de consulent
+- Voor: licht. [P]
+- Tegen: één persoon laat dan geld lopen, en de inwoner hoort niets. [P]
+
+## Voorstel
+
+**1A, 2A, 3A en 4A.**
+
+### De reeks
+
+| Tabel | Een rij is | Sleutel |
+| --- | --- | --- |
+| `inkomensbesluitconcept` | Een opgeslagen versie: soort, bedrag, berekening, motivering, wie, wanneer | aanvraag, volgnummer, versie |
+| `inkomensaanbieding` | De consulent biedt één versie ter vaststelling aan | aanvraag, volgnummer, versie |
+| `inkomensbesluit` | Het vastgestelde besluit, met de tekst als momentopname | aanvraag, volgnummer |
+
+- Een besluit draagt: soort, bedrag in centen, de berekening (ADR-0048), een kenmerk, dagtekening, vastgesteld door en op, en vanaf nummer 2 het
+  nummer van het vorige besluit. Dat vorige nummer is altijd precies één lager; de database dwingt dat af.
+- Het **kenmerk** staat in de brief en komt uit een reeks per gemeente die een herstel nooit terugzet. Anders kan na een herstel een ander besluit
+  hetzelfde kenmerk krijgen als een brief die al bij de inwoner ligt.
+- Soorten in deze route: `toekenning`, `afwijzing`, `terugvordering` en `afzien van terugvordering`. Nummer 1 is een toekenning of afwijzing. Na een
+  afwijzing volgt niets: de inwoner vraagt opnieuw aan. Na een toekenning kunnen alleen de laatste twee volgen, zo nodig vaker.
+- Alle terugvorderingen samen zijn nooit hoger dan de toekenning, en nooit hoger dan wat de inwoner aantoonbaar terugkreeg (R-070).
+- Voorbereiden, vaststellen en een feit vastleggen nemen dezelfde lock op de aanvraag (ADR-0033). Legt iemand een feit vast nadat een besluit is
+  aangeboden, dan vervalt die aanbieding: het bedrag kan veranderd zijn.
+- De app-rol voor dit domein (ADR-0050) leest en voegt toe. Geen `UPDATE`, geen `DELETE`.
+- Elke raadpleging, wijziging en weigering schrijft een auditregel met de aanvraag en het volgnummer. Bedragen en motivering staan er nooit in (R-072).
+
+### De feiten
+
+- Eén tabel `inkomensfeit`: aanvraag, volgnummer, soort, waarde, `geldt_vanaf`, `bekend_op`, herkomst, zo nodig welk feit het vervangt, vastgelegd door
+  en op.
+- Vijf soorten: `eigen bijdrage`, `inkomen`, `vermogen`, `leefvorm` en `teruggave`. Het plan noemde de eerste vier. De **teruggave** komt erbij: V-I8 vraagt
+  de dag waarop de inwoner het geld terugkreeg én de dag waarop de gemeente dat hoorde.
+- `bekend_op` ligt niet in de toekomst. Uit het portaal is het de dag van ontvangst; voert een medewerker iets in, dan stelt het scherm vandaag voor.
+  Het echte tijdstip van vastleggen blijft er altijd naast staan.
+- **Een verandering** is een nieuw feit met een nieuwe `geldt_vanaf`. **Een correctie** wijst het feit aan dat ze vervangt. Dat verschil moet er zijn: een
+  verkeerde ingangsdatum is anders niet te herstellen.
+- De vraag "wat gold er op dag D, voor zover bekend op dag K" is één zuivere functie in het domein.
+- Een berekening wijst naar de feiten die ze gebruikte. Wat er bij een besluit bekend was, hoeft dus nooit te worden gereconstrueerd.
+
+### Wat eruit volgt
+
+- **Heropenen is geen handeling.** Komt er na het sluiten een feit bij, dan is de zaak weer open. Ze sluit opnieuw met een eigen rij, en de
+  bewaartermijn telt vanaf de laatste sluiting ([Q] A1).
+- Elk besluit heeft een eigen bekendmaking en een eigen bezwaartermijn.
+- Rechten over een periode, zoals bij algemene bijstand, bouwen we niet vooruit. Ze zouden een begin en eind op het besluit vragen.
+
+## Kleinste proef
+
+Concept-case V-I18, tegen een echte database. Drie besluiten op één aanvraag: een toekenning van € 424,00, een terugvordering van € 228,00 en een tweede van € 50,00 na nog een verlaging. Voor elke dag klopt
+het antwoord op "wat is er per saldo toegekend" en "welke eigen bijdrage kenden we toen". Een derde terugvordering van € 150,00 wordt geweigerd, want samen
+is dat meer dan de toekenning. Twee mensen die tegelijk vaststellen, geven één besluit en één weigering.
+
+## Gevolgen
+
+- Positief: een later besluit verandert niets aan een eerder. Dat geldt voor de tekst, het bedrag en de berekening.
+- Positief: Wmo en Jeugd kunnen later een wijziging van een besluit zo oplossen, maar dat besluiten we hier niet.
+- Negatief: de code kent straks drie vormen van besluit. [F] Tussen Wmo en Jeugd waren van drie vergeleken use cases 9 van 139, 12 van 203 en 30 van 204
+  regels letterlijk gelijk (ADR-0042, J6). [P] Delen levert dus weinig op.
+- Negatief: de grens op het totaal van terugvorderingen staat in het domein, achter de lock, en niet als check in de database. Een integratietest met twee
+  gelijktijdige besluiten bewaakt hem.
+- Negatief: een herstel uit een back-up verliest besluiten van daarna, zoals nu bij de Wmo en Jeugd. Voor de betalingen die erbij horen, regelt
+  ADR-0049 wat er dan gebeurt.
+- Omkeerbaarheid: hoog zolang er geen gegevens zijn. Daarna is terug naar één besluit per aanvraag niet mogelijk zonder iets weg te gooien.
+
+## Open punten
+
+- [Q] J10, jurist: eerst herzien, of meteen terugvorderen. Verandert de soorten, niet de tabel.
+- [Q] J14, jurist: is afzien van terugvordering een besluit waartegen bezwaar kan, en moet de inwoner het schriftelijk krijgen? Tot dan: ja, met een brief.
+- [Q] A1, archivaris: begint de termijn opnieuw als een gesloten zaak weer opengaat?

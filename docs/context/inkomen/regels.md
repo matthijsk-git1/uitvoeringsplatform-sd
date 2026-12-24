@@ -4,7 +4,7 @@ Elke regel heeft een ID, een bron, een geldigheidsperiode en minstens één conc
 vrijgelaten voor het lopende werk aan Wmo en Jeugd.
 
 Stand 2026-12-24: **concept, niet nagelezen door een jurist of uitkeringsadministrateur, en er is niets gebouwd.** De keuzes met [P]
-wachten op Matthijs (IB1 tot en met IB8 in `docs/ontwerp/plan-bijzondere-bijstand.md`). De vragen staan met een nummer in
+zijn op hoofdlijnen akkoord (IB1 tot en met IB8 in `docs/ontwerp/plan-bijzondere-bijstand.md`, 2026-12-24); de uitwerking staat in ADR's met een eigen akkoord. De vragen staan met een nummer in
 `open-vragen.md`; hieronder staat waar ze horen.
 
 Geldigheid, voor alle regels hieronder: [P] aanvragen vanaf 2027-01-01. De Participatiewet is gelezen in de versie van 2026-07-01, met de
@@ -150,13 +150,14 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
 
 - Bron: B-073 art. 7 lid 4 en 48 lid 1 [F]; B-007 art. 3:41, 3:45, 3:46, 4:86 en 10:3 [F]; twee mensen: eigen productregel [P].
 - Regel:
-  - De soorten in deze route zijn `toekenning`, `afwijzing` en `terugvordering`. Een toekenning is om niet.
+  - De soorten in deze route zijn `toekenning`, `afwijzing`, `terugvordering` en `afzien van terugvordering` (ADR-0047). Een toekenning is om niet.
+  - Een terugvordering komt naast de toekenning en vervangt haar niet. Per saldo geldt de toekenning min wat is teruggevorderd.
   - Elk besluit is een nieuwe rij in de reeks bij de aanvraag. Een later besluit verwijst naar het eerdere; het eerdere blijft leesbaar zoals het was.
   - De inkomensconsulent bereidt voor, de inkomensbesluitvormer stelt vast. Dat zijn nooit dezelfde persoon.
   - Het besluit noemt het bedrag, de berekening, waarvoor de bijstand bedoeld is, de termijn van betalen, en hoe en tot wanneer bezwaar kan.
   - Er is geen besluit zonder mens. Een voorstel van het systeem is geen besluit.
-- Open vragen: J9, F1 (is een tweede persoon bij elk bedrag nodig).
-- Concept-cases: V-I1, V-I4, V-I11.
+- Open vragen: J9, J14 (is afzien een besluit met bezwaar), F1 (is een tweede persoon bij elk bedrag nodig).
+- Concept-cases: V-I1, V-I4, V-I11, V-I18.
 
 ## R-069 Betalen
 
@@ -185,13 +186,13 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
 - Regel:
   - Een nieuw besluit van de Raad is een feit met twee data: vanaf wanneer het geldt, en wanneer de gemeente het wist. Beide worden vastgelegd [P] (O1).
   - Het systeem rekent opnieuw met de nieuwe eigen bijdrage en verder **dezelfde** invoer, parameters en regelversie als toen. Het verschil is het meeste dat
-    terug te vorderen is, en nooit meer dan de inwoner werkelijk terugkreeg [P].
+    terug te vorderen is, en nooit meer dan de inwoner werkelijk terugkreeg [P]. Alle terugvorderingen samen zijn nooit hoger dan de toekenning.
   - Pas als vaststaat dat de inwoner het geld terugkreeg, kan er een besluit `terugvordering` komen. De consulent weegt de gevolgen en motiveert die weging.
   - Het eerste besluit, zijn berekening en de betaling blijven ongewijzigd staan. Het verschil is een eigen regel.
   - Innen, verrekenen en een betalingsregeling zitten niet in deze route. Verrekenen vraagt altijd een wettelijke grondslag (B-007 art. 4:93 [F]).
   - Wordt de eigen bijdrage hoger, dan is dat een nieuwe aanvraag [P].
-- Open vragen: J10 (terugvordering zonder herziening), J11 (hogere eigen bijdrage), J12 (intrekken van de toevoeging), U6.
-- Concept-cases: V-I8.
+- Open vragen: J10 (terugvordering zonder herziening), J11 (hogere eigen bijdrage), J12 (intrekken van de toevoeging), J14, U6.
+- Concept-cases: V-I8, V-I18.
 
 ## R-071 Sluiten en bewaren
 

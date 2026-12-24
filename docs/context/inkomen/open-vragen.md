@@ -20,6 +20,7 @@ antwoord is. De nummers staan ook in `regels.md`.
 | J11 | Wordt de eigen bijdrage achteraf hoger: nieuwe aanvraag of herziening? | Nieuwe aanvraag | R-070 |
 | J12 | Wat betekent het voor de bijstand als de toevoeging met terugwerkende kracht wordt ingetrokken (B-077 art. 34g)? | Buiten de route | R-070 |
 | J13 | Welk recht geldt in 2027 voor kosten of een besluit uit 2026? In B-075 is voor art. 54 en 58 geen overgangsregel gevonden | De route begint bij aanvragen vanaf 2027-01-01 | gebruik voor oudere zaken |
+| J14 | Is afzien van terugvordering een besluit waartegen bezwaar kan, en moet de inwoner het schriftelijk krijgen? | Ja, met een brief | R-068, R-070, ADR-0047 |
 
 ## Uitkeringsadministrateur of domeinexpert
 

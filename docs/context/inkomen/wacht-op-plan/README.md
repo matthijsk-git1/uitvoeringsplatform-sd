@@ -26,3 +26,4 @@ personen zijn verzonnen: Nora (inwoner), Ivo (inkomensconsulent), Ines (inkomens
 | V-I15 | Sluiten, bewaren en een openstaande vordering | R-071 |
 | V-I16 | Een aanvrager met een partner past niet in de route | R-062 |
 | V-I17 | Vermogen boven de grens, inkomen eronder | R-065, R-067 |
+| V-I18 | Twee keer een lagere eigen bijdrage, en nooit meer terug dan toegekend | R-068, R-070 |

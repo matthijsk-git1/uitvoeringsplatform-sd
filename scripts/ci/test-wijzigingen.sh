@@ -367,6 +367,16 @@ elif ! blok cluster | grep -qxF "          SCENARIOS: \${{ ($selectie) && 'clust
 else
   echo "ok: cluster draait de selectie alleen als wijzigingen dat zegt en het label cluster er niet is"
 fi
+# De browserjobs halen niets op bij de pakketserver van Ubuntu: die was soms zo traag dat de job op zijn limiet afbrak.
+for job in cluster omgeving omgeving-browser schermenboek; do
+  if blok "$job" | grep -v '^ *#' | grep -qE -- '--with-deps|install-deps|apt(-get)? '; then
+    echo "FOUT: de job $job in ci.yml installeert pakketten van Ubuntu; de runner heeft de bibliotheken voor Chromium al"; fouten=$((fouten + 1))
+  elif [ "$(blok "$job" | grep -c '^        run: pnpm --filter @uitvoeringsplatform/acceptatietests exec playwright install chromium$')" -ne 1 ]; then
+    echo "FOUT: de job $job in ci.yml installeert Chromium niet precies één keer"; fouten=$((fouten + 1))
+  else
+    echo "ok: de job $job installeert alleen Chromium, zonder pakketten van Ubuntu"
+  fi
+done
 # De omgevingstest in twee jobs (aanvulling 2026-12-21): elk een eigen deel, samen alles, en een deel dat het script
 # niet kent faalt voor er iets start (anders draait een job ongemerkt niets, of alles dubbel; LES-0003, LES-0007).
 omgevingstest=scripts/ci/test-omgeving.sh

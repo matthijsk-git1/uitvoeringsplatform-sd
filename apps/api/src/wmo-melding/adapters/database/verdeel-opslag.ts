@@ -84,6 +84,16 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Verdeelopslag
             van: kalenderdatum(r.van),
             totEnMet: kalenderdatum(r.tot_en_met),
           })),
+    nooitIngelogdVan: async (medewerkers) => {
+      if (medewerkers.length === 0) return [];
+      const rijen = await trx
+        .selectFrom('ooit_ingelogd')
+        .select('medewerker')
+        .where('medewerker', 'in', medewerkers)
+        .execute();
+      const ingelogd = new Set(rijen.map((r) => r.medewerker));
+      return medewerkers.filter((m) => !ingelogd.has(m));
+    },
     andereMeldingenIn: async (team, behalve) =>
       (
         await trx

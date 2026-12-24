@@ -68,6 +68,7 @@ import * as m0066 from './0066-aanbieding-op-inrichting.js';
 import * as m0067 from './0067-instellingen-besluit-en-melden.js';
 import * as m0068 from './0068-ondertekening-per-domein.js';
 import * as m0069 from './0069-vernietiger-leest-einddatum.js';
+import * as m0070 from './0070-ooit-ingelogd.js';
 
 // Statisch geïmporteerd, zodat de migraties ook na tsc werken (geen bestanden lezen van schijf).
 const alle: Record<string, Migration> = {
@@ -140,6 +141,7 @@ const alle: Record<string, Migration> = {
   '0067-instellingen-besluit-en-melden': m0067,
   '0068-ondertekening-per-domein': m0068,
   '0069-vernietiger-leest-einddatum': m0069,
+  '0070-ooit-ingelogd': m0070,
 };
 
 export const migraties: MigrationProvider = {

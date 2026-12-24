@@ -5,6 +5,7 @@ import { AuditOverDeMeldingVan, MaakLidVanHetPortaalteam } from '../dsl/portaal.
 import {
   GeefEenLatereToewijzing,
   MaakAlleConsulentenAfwezig,
+  MaakDatNooitIsIngelogd,
   MaakDeOpenstaandeMeldingen,
   MaakVandaagAfwezig,
   WijsToe,
@@ -38,6 +39,11 @@ Given(/^"([^"]+)" kreeg (?:haar|zijn) laatste toewijzing later dan "([^"]+)"$/, 
 
 Given('{string} is vandaag afwezig', (medewerker: string) =>
   actorCalled(TESTBEHEER).attemptsTo(MaakVandaagAfwezig(medewerker)),
+);
+
+// AUD-018: een account dat niet bestaat, bijvoorbeeld door een typefout in het ID, logt nooit in.
+Given('{string} logde nog nooit in', (medewerker: string) =>
+  actorCalled(TESTBEHEER).attemptsTo(MaakDatNooitIsIngelogd(medewerker)),
 );
 
 // Het team van de verdeelregel die het scenario zette ("meldingen uit het portaal in gemeente … worden verdeeld").

@@ -8,7 +8,7 @@ import { wmoOpenWerk } from '../../../wmo-melding/adapters/database/open-werk.js
 import { jeugdOpenWerk } from '../../../jeugd/adapters/database/open-werk.js';
 import { DOMEINEN, type Domein } from '../../../autorisatie/domain/doelomschrijving.js';
 import { parseRolInTeam } from '../../../autorisatie/domain/teamrollen.js';
-import type { Beheeropslag, Beheertransacties, TeamRij } from '../../application/poorten.js';
+import type { Beheeropslag, Beheertransacties, MedewerkerRij, TeamRij } from '../../application/poorten.js';
 
 // De opslag van het beheer (R-023, ADR-0035). `databases` verbindt als teambeheer_<gemeente> (migratie 0027,
 // `leesTeambeheerConfiguratie`), niet als de app-rol: die mag teams alleen lezen. Elke transactie zet eerst de
@@ -31,6 +31,18 @@ function teamUit(rij: { id: string; naam: string; domein: string }): TeamRij {
   return { id: rij.id, naam: rij.naam, domein };
 }
 
+const medewerkersMetInlog = (trx: Transaction<Schema>) =>
+  trx
+    .selectFrom('medewerker')
+    .leftJoin('ooit_ingelogd', 'ooit_ingelogd.medewerker', 'medewerker.id')
+    .select(['medewerker.id', 'medewerker.weergavenaam', 'ooit_ingelogd.medewerker as ingelogd']);
+
+const medewerkerUit = (rij: { id: string; weergavenaam: string; ingelogd: string | null }): MedewerkerRij => ({
+  id: rij.id,
+  naam: rij.weergavenaam,
+  ingelogd: rij.ingelogd !== null,
+});
+
 function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Beheeropslag {
   return {
     // Dezelfde sleutel als verdelen, herverdelen en overdragen (`verdeel-opslag.ts`): ze wachten op elkaar (BE-T3).
@@ -50,7 +62,14 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Beheeropslag 
       const rijen = await trx
         .selectFrom('teamlid')
         .leftJoin('medewerker', 'medewerker.id', 'teamlid.medewerker')
-        .select(['teamlid.team', 'teamlid.medewerker', 'teamlid.rol', 'medewerker.weergavenaam'])
+        .leftJoin('ooit_ingelogd', 'ooit_ingelogd.medewerker', 'teamlid.medewerker')
+        .select([
+          'teamlid.team',
+          'teamlid.medewerker',
+          'teamlid.rol',
+          'medewerker.weergavenaam',
+          'ooit_ingelogd.medewerker as ingelogd',
+        ])
         .where('teamlid.team', 'in', teams)
         .execute();
       return rijen.map((r) => ({
@@ -58,20 +77,13 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Beheeropslag 
         medewerker: r.medewerker,
         rol: parseRolInTeam(r.rol),
         naam: r.weergavenaam,
+        ingelogd: r.ingelogd !== null,
       }));
     },
-    medewerkers: async () =>
-      (await trx.selectFrom('medewerker').select(['id', 'weergavenaam']).execute()).map((r) => ({
-        id: r.id,
-        naam: r.weergavenaam,
-      })),
+    medewerkers: async () => (await medewerkersMetInlog(trx).execute()).map(medewerkerUit),
     medewerker: async (id) => {
-      const rij = await trx
-        .selectFrom('medewerker')
-        .select(['id', 'weergavenaam'])
-        .where('id', '=', id)
-        .executeTakeFirst();
-      return rij && { id: rij.id, naam: rij.weergavenaam };
+      const rij = await medewerkersMetInlog(trx).where('medewerker.id', '=', id).executeTakeFirst();
+      return rij && medewerkerUit(rij);
     },
     openWerk: async (team, medewerker) => {
       let aantal = 0;

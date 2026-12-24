@@ -63,6 +63,7 @@ export class MeldingVerdelen {
         wijkcode: melding.wijkcode,
         consulenten,
         afwezigheden: await opslag.afwezighedenVan(consulenten),
+        nooitIngelogd: await opslag.nooitIngelogdVan(consulenten),
         meldingenInTeam: await opslag.andereMeldingenIn(melding.team, id),
         laatsteToewijzing: await opslag.laatsteToewijzingen(consulenten),
       });

@@ -350,6 +350,10 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
     tekst (punt 2; ADR-0027). Toewijzingen van vóór migratie 0008 hebben geen geschiedenis en tellen
     als nooit [A].
   - Alleen consulenten in het team die op de peildatum niet afwezig zijn, doen mee (T3).
+  - Alleen wie ooit inlogde, doet mee (AUD-018, akkoord van Matthijs op 2026-12-24) [P]. De beheerder typt het ID van een account
+    over (BH4); met een typefout hoort er geen account bij, en bleef een melding liggen terwijl de onderzoekstermijn loopt. Is
+    daardoor niemand over, dan is de reden `niemand beschikbaar`, met het signaal voor de teamleider. De teamleider kan zelf wel
+    aan zo iemand toewijzen (R-010).
   - Vindt de regel niemand (C-R03, optie A), dan blijft de melding bij het team zonder consulent en
     krijgen de teamleiders van het team een signaal met de reden, zonder inhoud van de melding.
   - De systeemactor verdeelt direct na `melding indienen`, in een eigen transactie; mislukt dat, dan
@@ -366,7 +370,7 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   - [Q] Wie het signaal opent en met welke audit; teams met meer of geen teamleiders; een tweede
     signaal als de regel opnieuw draait (`twijfels-briefing-c.md`).
   - [Q] Wie afwezigheid vastlegt en hoe (`twijfels-briefing-c.md`); nu alleen testgegevens.
-- Golden cases: GC-038 t/m GC-043; GC-102; GC-040 en GC-042 en een afwezige consulent ook in
+- Golden cases: GC-038 t/m GC-043; GC-102; GC-228 (nog nooit ingelogd); GC-040 en GC-042 en een afwezige consulent ook in
   `tests/specificaties/toewijzen-en-verdelen.feature` (goedgekeurd door Matthijs op 2026-12-08, uitgevoerd sinds
   2026-12-09, via de API en de browser; caseload, afwezigheid en de laatste toewijzing als testgegevens)
 - Code: `apps/api/src/wmo-melding/domain/verdelen.ts`; de use case
@@ -940,6 +944,9 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   - Een nieuw team krijgt nog geen zaken: elke melding komt bij het standaardteam (migratie 0004) en elke aanvraag voor Jeugd bij
     het team in de instelling van de gemeente, en een zaak kan niet naar een ander team. Het scherm zegt dat bij het aanmaken
     [P] (AUD-017). [Q] Een ontvangend team per domein kiezen, en een zaak aan een ander team overdragen.
+  - De beheerder ziet bij elk lid en elke medewerker of er ooit met het account is ingelogd, zonder wanneer (AUD-018, akkoord van
+    Matthijs op 2026-12-24) [P]. "Ooit" begint bij de eerste inlog in de werkplek; wie al als medewerker in de audittrail stond, telt
+    ook als ingelogd. Een rol die in Keycloak ontbreekt of later vervalt, is zo niet te zien.
   - Elke wijziging komt in de geschiedenis en in de audit; de stand van nu bepaalt de toegang (BH5, BH6).
 - Golden cases: nog geen. De specificatie: `tests/specificaties/beheer.feature`, goedgekeurd door Matthijs op 2026-12-07, uitgevoerd sinds 2026-12-08 (via de API, en op drie scenario's na ook via de werkplek). Dat een beheerder geen andere rol
   heeft, regelt ADR-0035 (BH2), niet deze regel.

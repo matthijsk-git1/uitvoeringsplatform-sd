@@ -6,7 +6,7 @@ import type { Domein } from '../../autorisatie/domain/doelomschrijving.js';
 import { behandelt, type RolInTeam } from '../../autorisatie/domain/teamrollen.js';
 import { opNaamDanId } from '../../volgorde.js';
 import { type Beheerfout, magLidmaatschapEindigen, magLidWorden, toetsNaam } from '../domain/beheer.js';
-import type { Beheerder, Beheeropslag, Beheertransacties, LidRij } from './poorten.js';
+import type { Beheerder, Beheeropslag, Beheertransacties, LidRij, MedewerkerRij } from './poorten.js';
 
 // R-023 Beheer van teams en medewerkers (ADR-0035). Alleen de rol `beheerder` in het token met het doel
 // `toegang inrichten` (R-005); zonder die rol 403 zonder auditregel, zoals de teamwerkvoorraad (T6, BE-S1).
@@ -46,6 +46,8 @@ export interface BeheerLid {
   readonly medewerker: string;
   readonly naam: string | null;
   readonly rol: RolInTeam;
+  /** Of de medewerker ooit inlogde; zo niet, dan klopt het ID misschien niet (AUD-018). */
+  readonly ingelogd: boolean;
 }
 
 export interface BeheerTeam {
@@ -62,6 +64,7 @@ export interface BeheerTeams {
 export interface BeheerMedewerker {
   readonly id: string;
   readonly naam: string;
+  readonly ingelogd: boolean;
 }
 
 export interface BeheerMedewerkers {
@@ -69,15 +72,16 @@ export interface BeheerMedewerkers {
 }
 
 /**
- * Vaste velden van de antwoorden (BE-I1, zoals `MIJN_TEAMS_VELDEN`): teams, leden met ID, naam en rol, en
- * medewerkers met ID en naam. Geen meldingen, aantallen of afwezigheid; een test faalt als er een veld bij komt.
+ * Vaste velden van de antwoorden (BE-I1, zoals `MIJN_TEAMS_VELDEN`): teams, leden met ID, naam en rol, medewerkers met ID en
+ * naam, en van beide of ze ooit inlogden, zonder tijdstip. Geen meldingen, aantallen of afwezigheid; een test faalt als er een veld
+ * bij komt.
  */
 export const BEHEER_VELDEN = {
   teams: ['teams'],
   team: ['id', 'naam', 'domein', 'leden'],
-  lid: ['medewerker', 'naam', 'rol'],
+  lid: ['medewerker', 'naam', 'rol', 'ingelogd'],
   medewerkers: ['medewerkers'],
-  medewerker: ['id', 'naam'],
+  medewerker: ['id', 'naam', 'ingelogd'],
 } as const satisfies {
   readonly teams: readonly (keyof BeheerTeams)[];
   readonly team: readonly (keyof BeheerTeam)[];
@@ -96,7 +100,8 @@ function opLid(a: BeheerLid, b: BeheerLid): number {
   );
 }
 
-const alsLid = ({ medewerker, naam, rol }: LidRij): BeheerLid => ({ medewerker, naam, rol });
+const alsLid = ({ medewerker, naam, rol, ingelogd }: LidRij): BeheerLid => ({ medewerker, naam, rol, ingelogd });
+const alsMedewerker = ({ id, naam, ingelogd }: MedewerkerRij): BeheerMedewerker => ({ id, naam, ingelogd });
 
 export class TeamsBeheren {
   constructor(
@@ -132,7 +137,7 @@ export class TeamsBeheren {
     return this.transacties.binnen(beheerder.gemeente, beheerder.id, async (opslag) => {
       const medewerkers = (await opslag.medewerkers()).sort(opNaamDanId);
       for (const m of medewerkers) await opslag.schrijfAudit(this.regel(beheerder, 'raadplegen', 'medewerker', m.id));
-      return { medewerkers: medewerkers.map(({ id, naam }): BeheerMedewerker => ({ id, naam })) };
+      return { medewerkers: medewerkers.map(alsMedewerker) };
     });
   }
 
@@ -212,7 +217,9 @@ export class TeamsBeheren {
       await opslag.vergrendelMedewerker(invoer.id);
       if ((await opslag.medewerker(invoer.id)) !== undefined) return { weigering: 'medewerker bestaat al' };
       await opslag.voegMedewerkerToe({ id: invoer.id, naam: naam.naam });
-      return { klaar: { id: invoer.id, naam: naam.naam } };
+      // Wie al inlogde voordat de beheerder een naam toevoegde, staat er meteen zo in.
+      const toegevoegd = await opslag.medewerker(invoer.id);
+      return { klaar: { id: invoer.id, naam: naam.naam, ingelogd: toegevoegd?.ingelogd ?? false } };
     });
   }
 
@@ -223,11 +230,12 @@ export class TeamsBeheren {
   ): Promise<BeheerMedewerker> {
     return this.wijzig(beheerder, 'naam wijzigen', 'medewerker', medewerker, async (opslag) => {
       await opslag.vergrendelMedewerker(medewerker);
-      if ((await opslag.medewerker(medewerker)) === undefined) return { weigering: 'niet gevonden' };
+      const gevonden = await opslag.medewerker(medewerker);
+      if (gevonden === undefined) return { weigering: 'niet gevonden' };
       const naam = toetsNaam(invoer.naam);
       if (!naam.geldig) return { weigering: naam.fout };
       await opslag.wijzigNaam({ id: medewerker, naam: naam.naam });
-      return { klaar: { id: medewerker, naam: naam.naam } };
+      return { klaar: { id: medewerker, naam: naam.naam, ingelogd: gevonden.ingelogd } };
     });
   }
 

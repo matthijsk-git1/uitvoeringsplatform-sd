@@ -7,6 +7,7 @@ export interface Schema {
   team: TeamTabel;
   teamlid: TeamlidTabel;
   medewerker: MedewerkerTabel;
+  ooit_ingelogd: OoitIngelogdTabel;
   team_geschiedenis: TeamGeschiedenisTabel;
   teamlid_geschiedenis: TeamlidGeschiedenisTabel;
   medewerker_geschiedenis: MedewerkerGeschiedenisTabel;
@@ -243,6 +244,15 @@ export interface MedewerkerTabel {
   id: string;
   /** Een persoonsgegeven van de medewerker; alleen op het scherm, nooit in een log of auditregel. */
   weergavenaam: string;
+}
+
+/**
+ * Wie van de medewerkers ooit inlogde (AUD-018, migratie 0070): alleen dát het gebeurde, niet wanneer. De app-rol voegt toe en
+ * leest, `teambeheer` leest. Geen foreign key: een medewerker zonder naam of team logt ook in.
+ */
+export interface OoitIngelogdTabel {
+  /** Intern ID van de medewerker (sub uit het token). */
+  medewerker: string;
 }
 
 /**

@@ -408,7 +408,6 @@ describe('vaststellen en bekendmaken', () => {
 
   it.each([
     ['niet bevoegd', 'aanvrager niet bevoegd', ['bevoegdheid veranderd']],
-    ['niet ondersteund', 'kind twaalf geworden', []],
     ['bron niet bereikbaar', 'gezagsbron niet bereikbaar', []],
   ] as const)(
     'zegt de toets "%s", dan is er geen besluit maar wel een vaststelling',
@@ -549,6 +548,39 @@ describe('een besluit per post', () => {
     expect(await weigering(verstuurd('2027-03-10'))).toBe('al bekendgemaakt');
   });
 
+  it('GC-200: het kind wordt twaalf op 1 mei 2028, en het besluit gaat door: per post, ook met instemming', async () => {
+    nu = '2028-04-30T10:00:00.000Z';
+    await aangeboden('JA-1');
+    const zaak = async () => zaken.inzien(JASMIJN, 'JA-1');
+    // 1. Kai is elf: een besluit van die dag gaat via het portaal.
+    expect((await zaak()).taken).toEqual([]);
+    expect(await besluiten.inzien(JAMILA, 'JA-1')).toMatchObject({ kanaal: 'portaal', kind: { leeftijd: 11 } });
+
+    // 2. Kai is twaalf.
+    nu = '2028-05-01T10:00:00.000Z';
+    expect((await zaak()).taken).toEqual(['kind twaalf geworden']);
+    expect(await besluiten.inzien(JAMILA, 'JA-1')).toMatchObject({ kanaal: 'post', houdtTegen: null });
+
+    // 5. Zonder gezag weigert het vaststellen, zoals bij een jonger kind. Daarna klopt de bron weer.
+    const bronKlopt = bron;
+    bron = { antwoord: 'tijdelijk geen gezag', uitkomst: 'niet bevoegd' };
+    expect(await weigering(stelVast())).toBe('aanvrager niet bevoegd');
+    bron = bronKlopt;
+
+    // 3. Vaststellen lukt; de ouder krijgt geen bericht dat hij niet kan openen.
+    expect(await stelVast()).toEqual({ id: 'JA-1', dagtekening: '2028-05-01', bezwaarTot: null });
+    expect((await zaak()).besluit).toBe('vastgesteld, nog te versturen');
+    expect([opslag.berichten, naarAanbieder()]).toEqual([[], 0]);
+
+    // 4. De brief, en de dag van verzending.
+    nu = '2028-05-02T10:00:00.000Z';
+    expect(await perPost.openBrief(JASMIJN, 'JA-1')).toMatchObject({ aan: 'Olga Synthetisch' });
+    nu = '2028-05-03T15:00:00.000Z';
+    expect(await perPost.legVerzendingVast(JASMIJN, 'JA-1', '2028-05-03')).toMatchObject({ bezwaarTot: '2028-06-14' });
+    expect([opslag.berichten, naarAanbieder()]).toEqual([[], 1]);
+    expect((await zaak()).taken).toEqual(['kind twaalf geworden']);
+  });
+
   it('na het vaststellen verandert niemand de tekst nog', async () => {
     await vastgesteld();
     const na = 'al vastgesteld';
@@ -661,7 +693,6 @@ describe('een besluit per post', () => {
 
   it.each([
     ['niet bevoegd', 'aanvrager niet bevoegd', ['bevoegdheid veranderd', VERSTUREN]],
-    ['niet ondersteund', 'kind twaalf geworden', [VERSTUREN]],
     ['bron niet bereikbaar', 'gezagsbron niet bereikbaar', [VERSTUREN]],
   ] as const)('zegt de toets "%s", dan is er geen brief', async (uitkomst, reden, taken) => {
     await vastgesteld();

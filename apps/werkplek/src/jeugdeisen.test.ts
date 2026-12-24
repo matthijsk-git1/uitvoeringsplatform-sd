@@ -127,7 +127,7 @@ describe('de keuzes en grenzen van Jeugd in de werkplek', () => {
       ...redenen('woonplaats', 'RedenWoonplaats'),
     ];
 
-    expect(alle.length).toBe(10);
+    expect(alle.length).toBe(9);
     expect(new Set(alle.map(waaromNietVaststellen)).size).toBe(alle.length);
     for (const reden of alle) expect(waaromNietVaststellen(reden), reden).not.toBe(waaromNietVaststellen('x'));
   });

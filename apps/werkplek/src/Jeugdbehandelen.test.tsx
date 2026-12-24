@@ -177,10 +177,10 @@ describe('de andere ouder met gezag (R-040)', () => {
   });
 });
 
-describe('wat het besluit straks tegenhoudt (AUD-002, AUD-004)', () => {
+describe('hoe het besluit de ouder straks bereikt (AUD-002, AUD-004)', () => {
   const kaart = async () => (await screen.findByRole('region', { name: 'Kind en aanvrager' })).textContent;
   const PER_POST = /Het besluit gaat daarom per post/;
-  const TWAALF = /Vanaf die dag kan het besluit nog niet worden vastgesteld/;
+  const TWAALF = /Vanaf die dag ziet de ouder de aanvraag niet meer in het portaal/;
 
   it('nog vóór het oppakken: de ouder stemde niet in met het portaal, en het kind wordt binnenkort twaalf', async () => {
     bff.routes[ZAAK] = ok(jeugdzaakBijnaTwaalfZonderPortaal);
@@ -191,6 +191,15 @@ describe('wat het besluit straks tegenhoudt (AUD-002, AUD-004)', () => {
     expect(tekst).toMatch(/Berichten via het portaalnee/);
     expect(tekst).toMatch(PER_POST);
     expect(tekst).toMatch(TWAALF);
+  });
+
+  it('ingestemd, en het kind wordt binnenkort twaalf: vanaf die dag gaat het besluit per post', async () => {
+    bff.routes[ZAAK] = ok({ ...jeugdzaakBijnaTwaalfZonderPortaal, instemmingPortaal: true });
+    open();
+
+    const tekst = await kaart();
+    expect(tekst).not.toMatch(PER_POST);
+    expect(tekst).toMatch(/niet meer in het portaal, en gaat het besluit per post\./);
   });
 
   it('ingestemd en nog lang geen twaalf: geen waarschuwing, en geen verjaardag', async () => {
@@ -234,7 +243,7 @@ describe('een blokkade voor de ouder (R-039)', () => {
     expect(verstuurd(BLOKKADE)[0]?.body).toEqual({ reden: 'uitspraak nog niet in de bron' });
     // Het kind is twaalf: de taak zegt wat dat voor de ouder betekent.
     expect(screen.getByRole('region', { name: 'Taken' }).textContent).toMatch(
-      /Kind twaalf geworden.*Is er nog geen besluit, dan kan dat nu niet worden vastgesteld\./,
+      /Kind twaalf geworden.*Is er nog geen besluit, dan gaat het straks per post/,
     );
   });
 

@@ -9,6 +9,7 @@ import type { Gezagsbron } from '../../personen/application/gezagsbron.js';
 import { parseBsn } from '../../personen/domain/koppelen.js';
 import { TESTBSN_A, TESTBSN_B } from '../../testhulp/bsn.testhulp.js';
 import { Beoordelen } from './beoordelen.js';
+import { BesluitPerPost } from './besluit-per-post.js';
 import { BesluitVoorbereiden } from './besluit-voorbereiden.js';
 import { JeugdbesluitOnvolledig } from './besluitstukken.js';
 import { DossierNietTeSluiten, DossierSluiten } from './dossier-sluiten.js';
@@ -20,6 +21,7 @@ import { JeugdaanvraagNietGevonden, type Jeugdmedewerker } from './jeugdmedewerk
 import { JeugdwerkVerdelen } from './jeugdwerk-verdelen.js';
 import { Jeugdverzender } from './jeugdverzender.js';
 import { JeugdzakenBehandelen } from './jeugdzaken-behandelen.js';
+import type { KinderenToetsen } from './kinderen-toetsen.js';
 import { ToewijzingOpnieuwVersturen } from './toewijzing-volgen.js';
 import { WoonplaatsVastleggen } from './woonplaats-vastleggen.js';
 
@@ -53,6 +55,7 @@ let brp: ReturnType<typeof gezin>;
 let ouderInBrp: boolean;
 let voorbereiden: BesluitVoorbereiden;
 let besluiten: Jeugdbesluiten;
+let perPost: BesluitPerPost;
 let opnieuw: ToewijzingOpnieuwVersturen;
 let zaken: JeugdzakenBehandelen;
 let dossier: DossierSluiten;
@@ -86,11 +89,18 @@ beforeEach(async () => {
     { maakToewijzingsbericht: (b) => formaat.maakToewijzingsbericht(b) },
   );
   voorbereiden = new BesluitVoorbereiden(opslag, berichten, klok);
-  const vanDeAanvrager = async () => ({
+  const vanDeAanvrager: KinderenToetsen['vanDeAanvrager'] = async (_gemeente, aanvraag, handeling, tijdstip) => ({
     bevoegdheid: { regel: 'R-039', uitkomst: 'bevoegd', andereOuderNodig: false } as const,
-    legVast: async () => undefined,
+    // De brief telt pas als geopend als de toets bij het openen is vastgelegd.
+    legVast: async (o) => {
+      if (handeling !== 'brief openen') return;
+      const toets = { id: 'JV-1', ouder: 'p-ouder', jeugdige: 'p-kind', aanvraag, handeling, tijdstip, bron: 'test' };
+      const zei = { antwoord: 'eenhoofdig ouderlijk gezag', inOnderzoek: false, uitkomst: 'bevoegd' } as const;
+      await o.voegVaststellingToe({ ...toets, ...zei });
+    },
   });
   besluiten = new Jeugdbesluiten(opslag, { vanDeAanvrager }, berichten, klok, () => 'bericht-1');
+  perPost = new BesluitPerPost(opslag, { vanDeAanvrager }, berichten, klok);
   opnieuw = new ToewijzingOpnieuwVersturen(opslag, berichten, klok);
   zaken = new JeugdzakenBehandelen(opslag, klok);
   dossier = new DossierSluiten(opslag, klok);
@@ -371,6 +381,16 @@ describe('verzenden (V-J17)', () => {
     wachtrij.geblokkeerd = true;
     expect(await ronde('2027-03-15T10:01:00.000Z')).toMatchObject({ tegengehouden: 1 });
     expect((await zaak()).taken).toContain(VERANDERD);
+  });
+
+  it('is het kind al twaalf bij het besluit, dan gaat de toewijzing ook weg (GC-200)', async () => {
+    opslag.personen['p-kind'] = { voornamen: 'Kai', achternaam: 'Synthetisch', geboortedatum: '2015-03-15' };
+    await bekend();
+    // Het besluit ging per post: pas de verzending maakt de toewijzing.
+    expect(opslag.aanbieder.berichten).toEqual([]);
+    await perPost.openBrief(JASMIJN, 'JA-1');
+    await perPost.legVerzendingVast(JASMIJN, 'JA-1', '2027-03-15');
+    expect(await ronde('2027-03-16T10:00:00.000Z')).toMatchObject({ aangenomen: 1, tegengehouden: 0 });
   });
 
   it('wordt het kind twaalf na het besluit, dan gaat de toegekende hulp gewoon door', async () => {

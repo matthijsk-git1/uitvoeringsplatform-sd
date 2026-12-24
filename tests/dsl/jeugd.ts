@@ -83,6 +83,16 @@ export const LaatDeGezagsbronZeggen = (kind: string, gezag: Gezag) =>
     BeheerJeugdtestgegevens.as(actor).laatDeGezagsbronZeggen(kind, gezag),
   );
 
+/** Het kind wordt vandaag zo oud: dezelfde dag, zoveel jaar terug (12 jaar terug kent 29 februari ook). */
+export const LaatVandaagJarigZijn = (kind: string, jaren: number) =>
+  Interaction.where(`#actor laat ${kind} vandaag ${jaren} worden`, (actor) => {
+    const dag = vandaag();
+    return BeheerJeugdtestgegevens.as(actor).geefGeboortedatum(
+      kind,
+      `${Number(dag.slice(0, 4)) - jaren}${dag.slice(4)}`,
+    );
+  });
+
 export const WijsDeAanvraagJeugdhulpToe = (gemeente: string, aan: string) =>
   Interaction.where(`#actor wijst de aanvraag jeugdhulp toe aan ${aan}`, async (actor) => {
     await BeheerJeugdtestgegevens.as(actor).wijsToe(gemeente, nummerVanDeAanvraag(), aan);

@@ -135,6 +135,17 @@ Functionaliteit: Jeugdhulp aanvragen voor een kind
     En kan er tot zes weken na het versturen bezwaar tegen het besluit worden gemaakt
     En krijgt de jeugdhulpaanbieder één bericht met "Kyona" als cliënt en "Karolien" als gezagsdrager
 
+  # R-039, R-043, R-044; B-007 art. 3:41, 6:7 en 6:8, B-057 art. 1:253i [F]; ADR-0043, aanvulling 2026-12-23 [P]. GC-200.
+  Scenario: Een kind wordt twaalf voordat het besluit over jeugdhulp er is
+    Gegeven "Jasmijn" heeft een toekenning aangeboden op de aanvraag van "Karolien" voor "Kyona"
+    En "Kyona" is intussen twaalf geworden
+    En "Jamila" heeft die toekenning van jeugdhulp vastgesteld
+    Als "Jasmijn" de brief met het besluit opent en vastlegt dat hij vandaag is verstuurd
+    Dan kan er tot zes weken na het versturen bezwaar tegen het besluit worden gemaakt
+    En krijgt de jeugdhulpaanbieder één bericht met "Kyona" als cliënt en "Karolien" als gezagsdrager
+    En heeft "Karolien" geen besluit bij de berichten
+    En kan "Karolien" de aanvraag jeugdhulp niet meer openen
+
   # --- De aanbieder (R-044, R-045) --------------------------------------------------------
 
   # R-044; B-061 OP001 en OP002 [F]. V-J16.
@@ -194,6 +205,7 @@ Functionaliteit: Jeugdhulp aanvragen voor een kind
     En heeft "Jelle" bij de aanvraag jeugdhulp een taak "andere ouder"
 
   # Niet opgenomen, met de reden:
-  # - V-J2 (beslisdatum op een feestdag) en V-J8 (twaalf jaar): vaste datums; de API leest de echte klok (ADR-0015).
+  # - V-J2 (beslisdatum op een feestdag) en V-J8 (twaalf jaar bij het aanvragen): vaste datums; de API leest de echte klok
+  #   (ADR-0015).
   # - V-J4 (bron ligt stil), V-J6 (blokkade), V-J12, V-J13, V-J15, V-J17, V-J19 en V-J25: in de unit- en integratietests.
   # - V-J22 (vernietigen): een integratietest van archief. V-J23 (andere gemeente): in de routetest, voor elke route.

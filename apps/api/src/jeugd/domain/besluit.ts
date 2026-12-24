@@ -2,12 +2,12 @@ import { eersteWerkdagVanaf } from '../../kalender/domain/feestdagen.js';
 import { formatteerLang, type Kalenderdatum, kalenderdatum, plusDagen } from '../../kalender/domain/kalenderdatum.js';
 import { toetsVerzenddag as toetsVerzenddagVanBrief, type Verzenddagfout } from '../../kalender/domain/verzenddag.js';
 import type { RedenAndereOuder } from './andere-ouder.js';
-import type { Bevoegdheidsuitkomst } from './bevoegdheid.js';
+import { type Gezagsuitkomst, LEEFTIJDSGRENS } from './bevoegdheid.js';
 import type { RedenWoonplaats } from './woonplaats.js';
 
 // R-043 Het besluit (docs/context/jeugd/regels.md).
 // - B-007, Awb art. 3:40 en 3:41 lid 1 [F]: een besluit werkt pas na bekendmaking aan de aanvrager, door toezending of
-//   uitreiking. Via het portaal is vaststellen en bekendmaken één handeling [P]. Stemde de ouder daar niet mee in (art. 2:8), dan
+//   uitreiking. Via het portaal is vaststellen en bekendmaken één handeling [P]. Stemde de ouder daar niet mee in (art. 2:8), of is het kind twaalf, dan
 //   gaat het besluit per post: vaststellen legt de tekst vast, en de dag van verzending maakt het bekend [P].
 // - B-007 art. 3:45, 3:46, 3:47 lid 1 en 10:10 [F]: de rechtsmiddelen, de motivering, het wettelijk voorschrift en namens wie.
 // - B-007 art. 6:7 en 6:8 lid 1 [F]: zes weken bezwaar, vanaf de dag na de bekendmaking. [A] De laatste dag schuift volgens
@@ -200,19 +200,18 @@ export function standVanBesluit(verloop: {
 }
 
 /** Waarom de gemeente deze ouder nu niets over het besluit laat weten (R-039). */
-export type RedenBevoegdheid = 'aanvrager niet bevoegd' | 'kind twaalf geworden' | 'gezagsbron niet bereikbaar';
+export type RedenBevoegdheid = 'aanvrager niet bevoegd' | 'gezagsbron niet bereikbaar';
 
 export type RedenNietVaststellen =
   'eigen zaak' | 'gemeente niet ingesteld' | RedenBevoegdheid | RedenAndereOuder | RedenWoonplaats;
 
-const BEVOEGDHEID: Readonly<Record<Bevoegdheidsuitkomst, RedenBevoegdheid | null>> = {
+const BEVOEGDHEID: Readonly<Record<Gezagsuitkomst, RedenBevoegdheid | null>> = {
   bevoegd: null,
   'niet bevoegd': 'aanvrager niet bevoegd',
-  'niet ondersteund': 'kind twaalf geworden',
   'bron niet bereikbaar': 'gezagsbron niet bereikbaar',
 };
 
-export const redenVoorBevoegdheid = (uitkomst: Bevoegdheidsuitkomst): RedenBevoegdheid | null => BEVOEGDHEID[uitkomst];
+export const redenVoorBevoegdheid = (uitkomst: Gezagsuitkomst): RedenBevoegdheid | null => BEVOEGDHEID[uitkomst];
 
 /** Waarom een aangeboden concept niet kan worden vastgesteld, of null. De eerste reden telt. */
 export function redenNietVaststellen(feiten: {
@@ -221,7 +220,7 @@ export function redenNietVaststellen(feiten: {
   /** Heeft de gemeente een functie en een mandaatbesluit ingesteld (B-007 art. 10:3 en 10:10)? */
   readonly ondertekend: boolean;
   /** De bevoegdheid van de aanvrager, op dit moment (R-039). */
-  readonly bevoegdheid: Bevoegdheidsuitkomst;
+  readonly bevoegdheid: Gezagsuitkomst;
   /** Wat er over de andere ouder nog in de weg staat (R-040). */
   readonly andereOuder: RedenAndereOuder | null;
   /** Wat er over de woonplaats van het kind nog in de weg staat (R-047). */
@@ -264,6 +263,18 @@ export function vasteTekst(gegevens: {
 
 /** [F] B-007 art. 2:8 en 3:41: via het portaal alleen met instemming van de ouder, en anders per post. */
 export type Bekendmakingskanaal = 'portaal' | 'post';
+
+/**
+ * [P] Is het kind twaalf, dan is het portaal dicht voor de ouder (R-039): een bericht daar kan hij niet openen, dus het besluit gaat per
+ * post, ook als hij met het portaal instemde.
+ */
+export const kanaalVoor = (feiten: {
+  /** Stemde de ouder in met berichten via het portaal? */
+  readonly instemming: boolean;
+  /** Op de dag van vaststellen; null als de geboortedatum niet bekend is. */
+  readonly leeftijd: number | null;
+}): Bekendmakingskanaal =>
+  feiten.instemming && feiten.leeftijd !== null && feiten.leeftijd < LEEFTIJDSGRENS ? 'portaal' : 'post';
 
 /** De vastgestelde tekst: een momentopname die nooit verandert. Zonder naam of ID van een medewerker. */
 export interface VastgesteldJeugdbesluit {

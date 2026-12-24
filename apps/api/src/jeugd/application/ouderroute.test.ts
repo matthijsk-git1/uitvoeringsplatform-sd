@@ -119,6 +119,24 @@ async function aangevraagd(): Promise<{ id: string; ouder: string; jeugdige: str
 const regels = () => opslag.audit.map(({ regel }) => regel);
 const uitkomsten = () => opslag.vaststellingen.map((v) => [v.handeling, v.antwoord, v.uitkomst]);
 
+describe('de toets bij een handeling van de gemeente (R-039, R-043)', () => {
+  it('na de twaalfde verjaardag is het portaal dicht, maar mag de gemeente nog beslissen en versturen (AUD-002)', async () => {
+    const { id } = await aangevraagd();
+    nu = '2031-04-01T09:00:00.000Z';
+    await expect(eigen.inzien(KAROLIEN, id)).rejects.toEqual(new NietBeschikbaar());
+    for (const handeling of ['vaststellen', 'brief openen'] as const) {
+      const aanvrager = await toets.vanDeAanvrager(VLIETDORP, id, handeling, nu);
+      expect(aanvrager?.bevoegdheid).toEqual({ regel: 'R-039', uitkomst: 'bevoegd', andereOuderNodig: false });
+      await opslag.binnen(VLIETDORP, async (o) => aanvrager?.legVast(o));
+    }
+    expect(uitkomsten()).toEqual([
+      ['raadplegen', 'eenhoofdig ouderlijk gezag', 'niet ondersteund'],
+      ['vaststellen', 'eenhoofdig ouderlijk gezag', 'bevoegd'],
+      ['brief openen', 'eenhoofdig ouderlijk gezag', 'bevoegd'],
+    ]);
+  });
+});
+
 describe('de berichten (R-037, R-043)', () => {
   const audit = () => regels().map((r) => [r.handeling, r.objecttype, r.objectId, r.doel, r.namens]);
   const DOEL = 'jeugd zaak volgen';

@@ -14,9 +14,9 @@ import { datum } from './opmaak';
 import { Verzendingformulier } from './Verzendingformulier';
 import './besluitbrief.css';
 
-// Een vastgesteld besluit per post versturen (R-043 van jeugd), voor een ouder die niet instemde met berichten via het portaal. De
-// consulent opent de brief, drukt hem af en legt vast wanneer hij op de post ging; het systeem verstuurt zelf niets. Het openen
-// toetst het gezag opnieuw en staat in de audittrail, dus de brief komt er pas na een klik. Vrije tekst over een kind: niets in
+// Een vastgesteld besluit per post versturen (R-043 van jeugd), voor een ouder die niet instemde met berichten via het portaal of van wie
+// het kind twaalf is. De consulent opent de brief, drukt hem af en legt vast wanneer hij op de post ging; het systeem verstuurt zelf niets.
+// Het openen toetst het gezag opnieuw en staat in de audittrail, dus de brief komt er pas na een klik. Vrije tekst over een kind: niets in
 // browseropslag of in een log.
 
 const BRIEF = 'besluitbrief';

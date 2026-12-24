@@ -63,3 +63,9 @@ export const terVaststellingZonderBericht: JeugdbesluitTerVaststelling = {
 
 /** De ouder stemde niet in met berichten via het portaal. */
 export const terVaststellingPerPost: JeugdbesluitTerVaststelling = { ...terVaststelling, kanaal: 'post' };
+
+/** Het kind is twaalf geworden: het portaal is dicht voor de ouder, ook al stemde die in (R-039). */
+export const terVaststellingNaTwaalf: JeugdbesluitTerVaststelling = {
+  ...terVaststellingPerPost,
+  kind: { naam: 'Kai Synthetisch', leeftijd: 12 },
+};

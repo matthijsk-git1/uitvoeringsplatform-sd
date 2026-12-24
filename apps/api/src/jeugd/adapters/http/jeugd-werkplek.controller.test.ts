@@ -320,6 +320,8 @@ describe('de route van de medewerkers van Jeugd', () => {
     const doe = (methode: string, pad: string, body?: unknown) => vraag(methode, `/aanvragen/JA-1${pad}`, wie, body);
     const aanvraag = jeugdaanvraag('JA-1', { instemmingPortaalOp: NU });
     opslag.aanvragen = [{ gemeente: 'vlietdorp', aanvraag }];
+    // Onder de twaalf: anders gaat het besluit per post.
+    opslag.personen = { 'p-kind': { voornamen: 'Kai', achternaam: 'Synthetisch', geboortedatum: '2019-05-01' } };
     await vraag('POST', '/aanvragen/JA-1/toewijzen', await joost(), EERSTE);
     const concept = {
       aanbieder: 'aanbieder-a',

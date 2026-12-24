@@ -17,6 +17,7 @@ import { jeugdbesluitVerzonden } from './voorbeelden/jeugdbesluit-verzonden';
 import {
   terVaststelling,
   terVaststellingMetBezwaar,
+  terVaststellingNaTwaalf,
   terVaststellingPerPost,
   terVaststellingZonderBericht,
 } from './voorbeelden/jeugdbesluit-ter-vaststelling';
@@ -453,7 +454,6 @@ describe('een besluit per post versturen (R-043)', () => {
 
   it.each([
     ['aanvrager niet bevoegd', /geen gezag over het kind/],
-    ['kind twaalf geworden', /Het kind is twaalf geworden/],
     ['gezagsbron niet bereikbaar', /De gezagsbron antwoordt niet/],
   ])('geen brief (422, %s): waarom', async (reden, tekst) => {
     bff.routes[BRIEF] = geweigerd(422, reden);
@@ -622,6 +622,16 @@ describe('vaststellen en bekendmaken (R-043)', () => {
     const melding = (await screen.findByText(/^Het besluit is vastgesteld, met als dagtekening/)).textContent;
     expect(melding).toMatch(/22 februari 2027\. De consulent verstuurt het per post/);
     expect(melding).not.toMatch(/bekendgemaakt/);
+  });
+
+  it('is het kind twaalf, dan leest de besluitvormer dat het daarom per post gaat, en vaststellen kan', async () => {
+    bff.routes[EEN] = ok(terVaststellingNaTwaalf);
+    een();
+    expect(
+      await screen.findByText(/^Het kind is twaalf of ouder\..*verstuurt de consulent het besluit per post/),
+    ).toBeTruthy();
+    expect(screen.queryByText(/stemde niet in/)).toBeNull();
+    expect(screen.getByRole('button', { name: 'Vaststellen' })).toBeTruthy();
   });
 
   it('staat er iets in de weg, dan is er geen knop', async () => {

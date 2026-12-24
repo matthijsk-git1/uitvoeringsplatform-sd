@@ -56,7 +56,7 @@ const sla = (opslag: GeheugenVerslagopslag, tijdstip: string, a: string) =>
     opslag,
     () => tijdstip,
     () => 'V-1',
-  ).bijwerken(C15, 'M-1', invoer(a));
+  ).bijwerken(C15, 'M-1', invoer(a), opslag.concepten.get('V-1')?.conceptversie ?? null);
 
 /** De route van het verslag, zoals in concept-veranderd.test.ts. */
 function routes(opslag: GeheugenVerslagopslag, nu: string) {

@@ -109,11 +109,12 @@ export const scherm: Scherm = {
     },
     {
       naam: 'sessie-verlopen',
-      beschrijving: 'De sessie is verlopen (401): de invoer blijft staan, opnieuw inloggen in een nieuw tabblad',
+      beschrijving: 'Na een verlopen sessie bij opslaan sluit het formulier en verdwijnt de dossierinhoud',
       adres,
       bff: { [`GET ${PAD}`]: ok(concept), [opgeslagen]: { status: 401 } },
       handeling: (pagina) => pagina.getByRole('button', { name: 'Opslaan' }).click(),
-      klaar: (pagina) => pagina.getByRole('alert').getByRole('link', { name: 'log opnieuw in in een nieuw tabblad' }),
+      klaar: (pagina) =>
+        pagina.getByRole('alert').filter({ hasText: 'Je sessie is verlopen of je hebt geen toegang meer.' }),
     },
     {
       naam: 'delen-bevestigen',

@@ -64,7 +64,7 @@ const elders = (opslag: GeheugenVerslagopslag) =>
     opslag,
     () => ELDERS,
     () => 'V-1',
-  ).bijwerken(C15, 'M-1', invoer('woont alleen'));
+  ).bijwerken(C15, 'M-1', invoer('woont alleen'), 1);
 
 async function fout(belofte: Promise<unknown>): Promise<unknown> {
   try {

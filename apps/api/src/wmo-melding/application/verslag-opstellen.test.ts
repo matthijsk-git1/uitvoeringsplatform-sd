@@ -56,13 +56,21 @@ describe('R-012 het concept van het verslag', () => {
   it('bijwerken maakt het verslag aan, vervangt het hele concept en schrijft één auditregel', async () => {
     const { opslag, inzien, bijwerken } = opzet();
 
-    await bijwerken.bijwerken(C15, 'M-1', [
-      { letter: 'a', inhoud: 'Synthetisch: woont alleen', herkomst: 'gesprek 2026-10-19' },
-      { letter: 'b', inhoud: 'Synthetisch: eerste versie' },
-    ]);
-    const tweede = await bijwerken.bijwerken(C15, 'M-1', [
-      { letter: 'd', nietVanToepassing: { reden: 'Geen mantelzorger' }, herkomst: 'gesprek 2026-10-19' },
-    ]);
+    await bijwerken.bijwerken(
+      C15,
+      'M-1',
+      [
+        { letter: 'a', inhoud: 'Synthetisch: woont alleen', herkomst: 'gesprek 2026-10-19' },
+        { letter: 'b', inhoud: 'Synthetisch: eerste versie' },
+      ],
+      null,
+    );
+    const tweede = await bijwerken.bijwerken(
+      C15,
+      'M-1',
+      [{ letter: 'd', nietVanToepassing: { reden: 'Geen mantelzorger' }, herkomst: 'gesprek 2026-10-19' }],
+      1,
+    );
 
     expect(tweede.verslag).toBe('V-1');
     const per = Object.fromEntries(tweede.onderwerpen.map((o) => [o.letter, o]));
@@ -81,7 +89,7 @@ describe('R-012 het concept van het verslag', () => {
     const { opslag, inzien, bijwerken } = opzet();
 
     const lezen = await fout(inzien.inzien(C20, 'M-1'));
-    const schrijven = await fout(bijwerken.bijwerken(C20, 'M-1', [{ letter: 'a', inhoud: 'x' }]));
+    const schrijven = await fout(bijwerken.bijwerken(C20, 'M-1', [{ letter: 'a', inhoud: 'x' }], null));
 
     expect(lezen).toBeInstanceOf(MeldingNietGevonden);
     expect(statusVoorWeigering(schrijven)).toBe(404);
@@ -95,8 +103,8 @@ describe('R-012 het concept van het verslag', () => {
   it('een invoerfout: 422, niets bewaard, een auditregel; eerst de toegang, dan de invoer', async () => {
     const { opslag, bijwerken } = opzet();
 
-    const ongeldig = await fout(bijwerken.bijwerken(C15, 'M-1', [{ letter: 'h', inhoud: 'x' }]));
-    const zonderToegang = await fout(bijwerken.bijwerken(C20, 'M-1', [{ letter: 'h', inhoud: 'x' }]));
+    const ongeldig = await fout(bijwerken.bijwerken(C15, 'M-1', [{ letter: 'h', inhoud: 'x' }], null));
+    const zonderToegang = await fout(bijwerken.bijwerken(C20, 'M-1', [{ letter: 'h', inhoud: 'x' }], null));
 
     expect(statusVoorWeigering(ongeldig)).toBe(422);
     expect(String(ongeldig)).not.toContain('M-1');
@@ -111,7 +119,7 @@ describe('R-012 het concept van het verslag', () => {
   it('bewaart altijd precies zeven onderwerpen', async () => {
     const { opslag, bijwerken } = opzet();
 
-    await bijwerken.bijwerken(C15, 'M-1', [{ letter: 'g', inhoud: 'Synthetisch: geen eigen bijdrage' }]);
+    await bijwerken.bijwerken(C15, 'M-1', [{ letter: 'g', inhoud: 'Synthetisch: geen eigen bijdrage' }], null);
 
     const bewaard: readonly Onderwerp[] = opslag.concepten.get('V-1')?.onderwerpen ?? [];
     expect(bewaard.map((o) => o.letter)).toEqual(['a', 'b', 'c', 'd', 'e', 'f', 'g']);

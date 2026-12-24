@@ -135,7 +135,9 @@ beforeAll(async () => {
     inhoud: pdf.toString('base64'),
   });
   expect(document.status).toBe(201);
-  expect((await vraag('PUT', `/meldingen/${melding.kees}/verslag`, 'fatima', volledig)).status).toBe(200);
+  expect(
+    (await vraag('PUT', `/meldingen/${melding.kees}/verslag`, 'fatima', { ...volledig, conceptversie: null })).status,
+  ).toBe(200);
   const concept = await databases
     .voor(vlietdorp)
     .selectFrom('verslagconcept')

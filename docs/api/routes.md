@@ -33,7 +33,9 @@ Elk antwoord van API en BFF heeft `Cache-Control: no-store`, op één plek in `p
   laatste wijziging en de vroegste dag van vernietigen, afgeleid uit de audit, of null bij "geen categorie" (R-034,
   ADR-0040; migratie 0037); optioneel `?peildatum=JJJJ-MM-DD`, ADR-0015)
 - `POST /meldingen/:id/oppakken` (consulent, R-004; 409 als de melding niet meer kan worden opgepakt)
-- `GET` en `PUT /meldingen/:id/verslag` (het concept van het verslag, consulent met toewijzing, R-012, ADR-0028)
+- `GET` en `PUT /meldingen/:id/verslag` (het concept van het verslag, consulent met toewijzing, R-012, ADR-0028).
+  PUT vereist de gelezen `conceptversie` of null bij eerste opslag. Ontbrekend geeft 400, verouderd 409
+  met reden `concept veranderd`.
 - `POST /meldingen/:id/verslag/verstrekken` (R-014; met `bijgewerkt` van het concept zoals opgehaald; 422 zonder
   volledig verslag of zonder instemming van de cliënt met het portaal, 409 als het al verstrekt is, of met de reden
   `concept veranderd` als het concept intussen is opgeslagen, B5)
@@ -141,7 +143,9 @@ De conceptbeschikking (R-028), voor de consulent van de melding:
 - `GET /meldingen/:id/beschikking/momenten` (de besluitmomenten met `dag` en `soort`:
   aangeboden, goedgekeurd, teruggestuurd of bekendgemaakt; leeg zonder aanvraag; een auditregel per opvraging;
   optioneel `?peildatum=JJJJ-MM-DD`)
-- `PUT /meldingen/:id/beschikking/concept` (een versie opslaan, onvolledig mag; de eenheid en de frequentie van de
+- `PUT /meldingen/:id/beschikking/concept` (een versie opslaan, onvolledig mag).
+  Verplicht veld `conceptversie` met de gelezen `concept.versie` of null bij eerste opslag. Ontbrekend geeft
+  400, verouderd 409 met reden `concept veranderd`. Voor de inhoud gelden de volgende regels (de eenheid en de frequentie van de
   omvang uit de lijsten van iWmo, anders 422; optioneel `nietViaBerichtenverkeer` met een verplichte
   `redenNietViaBerichtenverkeer` en een eigen auditregel, R-031)
 - `POST /meldingen/:id/beschikking/aanbieden` (met `versie` en `verslagversie`, null zonder verslag; 422 met

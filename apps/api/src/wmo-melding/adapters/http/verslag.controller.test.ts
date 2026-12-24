@@ -259,10 +259,22 @@ describe('verwerken: 422 met reden (R-017; ADR-0028, aanvulling 2026-11-14)', ()
 });
 
 describe('andere routes van het verslag: een 422 zonder reden (besluit 1 gaat over verstrekken en verwerken)', () => {
+  it('bijwerken vereist de bewerkte versie en weigert een verouderde eerste opslag', async () => {
+    const { controller } = await metCorrectie();
+    const leeg = { onderwerpen: [] };
+    expect(antwoord(await fout(controller.bijwerken(C15, 'M-1', leeg)))).toMatchObject({ statusCode: 400 });
+    expect(antwoord(await fout(controller.bijwerken(C15, 'M-1', { ...leeg, conceptversie: null })))).toMatchObject({
+      statusCode: 409,
+      reden: 'concept veranderd',
+    });
+  });
+
   it('het concept bijwerken met een onbekende letter en niet overnemen zonder uitleg', async () => {
     const { controller } = await metCorrectie();
 
-    const bijwerken = await fout(controller.bijwerken(C15, 'M-1', { onderwerpen: [{ letter: 'h', inhoud: 'x' }] }));
+    const bijwerken = await fout(
+      controller.bijwerken(C15, 'M-1', { conceptversie: 1, onderwerpen: [{ letter: 'h', inhoud: 'x' }] }),
+    );
     const nietOvernemen = await fout(controller.neemNietOver(C15, 'M-1', 'CV-1', { uitleg: ' ' }));
 
     expect(antwoord(bijwerken)).toEqual(

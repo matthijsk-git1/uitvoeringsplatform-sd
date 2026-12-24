@@ -163,7 +163,7 @@ describe('lock bezet: MeldingBezet met één auditregel `... bezet` (ADR-0033, a
             o,
             () => NU,
             () => 'V-2',
-          ).bijwerken(C15, 'M-1', invoer('nieuw')),
+          ).bijwerken(C15, 'M-1', invoer('nieuw'), null),
         consulent('verslag bijwerken bezet'),
       ],
       [

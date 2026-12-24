@@ -1,5 +1,5 @@
 import { type EigenJeugdaanvraag, eigenJeugdaanvragenSchema } from '../bff';
-import { jeugdaanvraag, jeugdaanvraagMetBesluit } from './jeugdaanvraag';
+import { jeugdaanvraag, jeugdaanvraagIngetrokken, jeugdaanvraagMetBesluit } from './jeugdaanvraag';
 
 // De aanvragen voor jeugdhulp die een ouder deed (`GET /api/portaal/jeugd/aanvragen`, R-039).
 // Alleen synthetisch, met vaste datums. De componenttests (`../*.test.tsx`) en het schermenboek
@@ -8,14 +8,18 @@ import { jeugdaanvraag, jeugdaanvraagMetBesluit } from './jeugdaanvraag';
 
 export const schema = eigenJeugdaanvragenSchema;
 
-const { id, voornaam, voorziening, datumVanOntvangst, beslissing, besluit } = jeugdaanvraag;
+const { id, voornaam, voorziening, datumVanOntvangst, beslissing, besluit, intrekking } = jeugdaanvraag;
 
-export const eigenJeugdaanvragen: EigenJeugdaanvraag[] = [
-  { id, voornaam, voorziening, datumVanOntvangst, beslissing, besluit },
-];
+const aanvraag: EigenJeugdaanvraag = { id, voornaam, voorziening, datumVanOntvangst, beslissing, besluit, intrekking };
+
+export const eigenJeugdaanvragen: EigenJeugdaanvraag[] = [aanvraag];
 
 export const eigenJeugdaanvragenMetBesluit: EigenJeugdaanvraag[] = [
-  { id, voornaam, voorziening, datumVanOntvangst, beslissing, besluit: jeugdaanvraagMetBesluit.besluit },
+  { ...aanvraag, besluit: jeugdaanvraagMetBesluit.besluit },
+];
+
+export const eigenJeugdaanvragenIngetrokken: EigenJeugdaanvraag[] = [
+  { ...aanvraag, intrekking: jeugdaanvraagIngetrokken.intrekking },
 ];
 
 export const geenJeugdaanvragen: EigenJeugdaanvraag[] = [];

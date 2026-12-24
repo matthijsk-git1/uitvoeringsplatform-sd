@@ -16,7 +16,7 @@ import {
   zelfdeInhoud,
   ZONDER_VERSLAG,
 } from '../domain/conceptbeschikking.js';
-import type { Intrekking } from '../domain/intrekking.js';
+import type { Intrekking } from '../../intrekking/domain/intrekking.js';
 import type { BerichtInOverzicht, Beschikkingopslag, Beschikkingtransacties } from './beschikkingopslag.js';
 import {
   type AanvraagInBeschikking,

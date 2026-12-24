@@ -49,9 +49,14 @@ export class JeugdstandPastNiet extends Error {
 
 /**
  * [P] Aan een gesloten dossier verandert niets meer (R-046), behalve wat de ouder nog kan zien en een antwoord van de aanbieder dat te
- * laat kwam.
+ * laat kwam. De brief die een intrekking bevestigt, bestaat pas als het dossier dicht is (R-049).
  */
-const OOK_NA_SLUITEN: readonly string[] = ['blokkeren', 'blokkade opheffen', 'taak afhandelen'];
+const OOK_NA_SLUITEN: readonly string[] = [
+  'blokkeren',
+  'blokkade opheffen',
+  'taak afhandelen',
+  'intrekkingsbrief openen',
+];
 
 /**
  * De aanvraag als deze consulent er nu aan mag werken, of waarom niet. [P] Eerst bewust oppakken (R-041): zo staat vast wie

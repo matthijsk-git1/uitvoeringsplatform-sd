@@ -214,8 +214,12 @@ describe('de mail bij een bericht van Jeugd (ADR-0031, aanvulling 2026-12-22)', 
       const { watHetIs, watHetBetekent, termijn } = tekstBij(soort, BEZWAAR_TOT);
       const tekst = `${watHetIs} ${watHetBetekent} ${termijn ?? ''}`;
       expect(tekst, soort).not.toMatch(/jeugd|kind|zoon|dochter|ouder|gezag|JA-|Wmo/i);
-      expect(tekst, soort).toContain('26 april 2027');
+      // R-049: de bevestiging van een intrekking heeft geen termijn, en de mail zegt niet dat er is ingetrokken.
+      if (soort === 'aanvraag ingetrokken') expect(tekst).not.toMatch(/ingetrokken|intrek|2027/);
+      else expect(tekst, soort).toContain('26 april 2027');
     }
+    expect(tekstBij('aanvraag ingetrokken', null)).toEqual(tekstBij('aanvraag ingetrokken', BEZWAAR_TOT));
+    expect(() => tekstBij('besluit', null)).toThrow(/zonder de datum/);
   });
 
   it('een BSN komt in geen vaststelling, poging, auditregel of mail', async () => {

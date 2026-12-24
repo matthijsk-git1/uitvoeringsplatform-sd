@@ -18,6 +18,7 @@ import {
   type VoorkeurVanDeApi,
   type WmoBericht,
 } from './bff';
+import { Intrekkingsbevestiging } from './Intrekkingsbevestiging';
 import { JEUGDBERICHT, JeugdberichtInhoud } from './JeugdberichtInhoud';
 import { dagVan, datum } from './opmaak';
 
@@ -38,8 +39,6 @@ const TITEL: Record<WmoBericht['soort'], string> = {
   beschikking: 'Besluit op uw aanvraag',
   'aanvraag ingetrokken': 'Bevestiging: uw aanvraag is ingetrokken',
 };
-/** Hoe de inwoner de gemeente liet weten dat hij niet verder wil (R-048). */
-const INGETROKKEN_VIA = { brief: 'Per brief', 'e-mail': 'Per e-mail', telefoon: 'Per telefoon', balie: 'Aan de balie' };
 /** Als kop van het bericht: met spaties, zodat het op een smal scherm kan afbreken. */
 function kopVan(bericht: Bericht): string {
   if (bericht.domein === 'jeugd') return JEUGDBERICHT[bericht.soort].kop;
@@ -320,21 +319,7 @@ function Inhoud({ bericht }: { bericht: WmoBericht }) {
     case 'aanvraag ingetrokken':
       return (
         <>
-          <Paragraph>U heeft de gemeente laten weten dat u niet verder wilt met deze aanvraag.</Paragraph>
-          <dl className="uitvoeringsplatform-gegevens">
-            <dt>Aangevraagd</dt>
-            <dd>{bericht.inhoud.voorziening.naam}</dd>
-            <dt>Aanvraagdatum</dt>
-            <dd>{datum(bericht.inhoud.aanvraagdatum)}</dd>
-            <dt>Ingetrokken op</dt>
-            <dd>{datum(bericht.inhoud.ingetrokkenOp)}</dd>
-            <dt>Hoe u dat liet weten</dt>
-            <dd>{INGETROKKEN_VIA[bericht.inhoud.weg]}</dd>
-          </dl>
-          <Kaart titel="Wat gebeurt er nu?">
-            <Paragraph>{bericht.inhoud.gevolg}</Paragraph>
-            <Paragraph>{bericht.inhoud.daarna}</Paragraph>
-          </Kaart>
+          <Intrekkingsbevestiging inhoud={bericht.inhoud} voorziening={bericht.inhoud.voorziening.naam} />
           <Paragraph>
             <Link href={`/meldingen/${encodeURIComponent(bericht.melding)}`}>Bekijk uw melding</Link>
           </Paragraph>

@@ -1,5 +1,6 @@
 import type { AuditRegel } from '../../audit/audittrail.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
+import type { Intrekking, Intrekweg } from '../../intrekking/domain/intrekking.js';
 import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import type { PersoonInHetKort } from '../../personen/application/personenopslag.js';
 import type { UitkomstOverDeAndereOuder } from '../domain/andere-ouder.js';
@@ -131,6 +132,23 @@ export interface NieuweVerzending {
   readonly tijdstip: string;
 }
 
+/** De consulent legde vast dat de ouder de aanvraag introk (R-049). */
+export interface NieuweJeugdintrekking extends Intrekking {
+  readonly aanvraag: string;
+  readonly actor: string;
+  /** ISO-tijdstip van het vastleggen. */
+  readonly tijdstip: string;
+}
+
+export interface VastgelegdeIntrekking {
+  readonly ingetrokkenOp: Kalenderdatum;
+  readonly weg: Intrekweg;
+  /** ISO-tijdstip van het vastleggen. */
+  readonly vastgelegdOp: string;
+  /** Hoe de bevestiging de ouder bereikt: `portaal` is een bericht, `post` een brief die de consulent afdrukt. */
+  readonly kanaal: Bekendmakingskanaal;
+}
+
 export interface Besluitstukken {
   readonly laatste: Besluitconcept | undefined;
   /** Wie een versie opsloeg of aanbood: interne ID's, alleen om te toetsen. */
@@ -142,6 +160,8 @@ export interface Besluitstukken {
   readonly bekendmaking: Jeugdbesluit | undefined;
   /** De dag waarop het besluit op de post ging; undefined via het portaal, of als het nog niet is verstuurd. */
   readonly verzondenOp: Kalenderdatum | undefined;
+  /** De intrekking van de aanvraag (R-049); dan is er geen besluit en komt er geen. */
+  readonly intrekking: VastgelegdeIntrekking | undefined;
 }
 
 export interface Taakafsluiting {
@@ -215,6 +235,8 @@ export interface Jeugdwerkopslag extends Aanbiedertoewijzingsopslag, Jeugddossie
   /** Namens wie de gemeente besluit (B-007 art. 10:3 en 10:10); null wat niet is ingesteld. */
   ondertekening(): Promise<{ readonly functie: string | null; readonly mandaatbesluit: string | null }>;
   besluitstukken(aanvraag: string): Promise<Besluitstukken>;
+  /** Hoogstens één per aanvraag, en alleen zolang er geen besluit is vastgesteld. */
+  voegIntrekkingToe(intrekking: NieuweJeugdintrekking): Promise<void>;
   /** De aanvragen die ooit zijn aangeboden en nog geen besluit hebben. */
   aanvragenMetAanbieding(): Promise<readonly JeugdaanvraagMetToewijzing[]>;
   voegBesluitconceptToe(concept: Besluitconcept & { readonly aanvraag: string; readonly actor: string }): Promise<void>;

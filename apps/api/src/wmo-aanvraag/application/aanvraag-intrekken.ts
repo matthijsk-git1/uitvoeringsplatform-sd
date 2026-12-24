@@ -1,5 +1,6 @@
 import type { AuditRegel } from '../../audit/audittrail.js';
 import { auditInNieuweTransactie, metAuditBijBezet } from '../../bezet/melding-bezet.js';
+import { type Intrekweg, toetsIntrekking } from '../../intrekking/domain/intrekking.js';
 import { dagInNederland } from '../../kalender/domain/dag-in-nederland.js';
 import { MeldingNietGevonden } from '../../wmo-melding/application/melding-inzien.js';
 import { magBehandelen, type Medewerker } from '../../wmo-melding/application/poorten.js';
@@ -8,8 +9,6 @@ import {
   bevestigIntrekking,
   INTREKKINGSBEVESTIGING_VELDEN,
   type Intrekkingsbevestiging,
-  type Intrekweg,
-  toetsIntrekking,
 } from '../domain/intrekking.js';
 import { AanvraagGeweigerd } from './aanvraag-vastleggen.js';
 import type { OpgeslagenAanvraag } from './aanvraagopslag.js';

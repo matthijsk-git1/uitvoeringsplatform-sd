@@ -55,6 +55,7 @@ export class JeugdInstemmen {
             // Onder de lock opnieuw lezen: een ander venster kan net hebben ingestemd.
             const aanvraag = await opslag.aanvraag(id);
             if (aanvraag === undefined) return new NietBeschikbaar();
+            if ((await opslag.intrekking(id)) !== undefined) return new JeugdstandPastNiet('ingetrokken');
             if (aanvraag.instemmingPortaalOp !== null) return new JeugdstandPastNiet('al ingestemd');
             if (await opslag.isVastgesteld(id)) return new JeugdstandPastNiet('al vastgesteld');
             await opslag.voegInstemmingToe({ aanvraag: id, ouder: aanvraag.aanvrager, tijdstip });

@@ -257,6 +257,14 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdopslag {
     isVastgesteld: async (aanvraag) =>
       (await trx.selectFrom('jeugdbesluit').select('aanvraag').where('aanvraag', '=', aanvraag).executeTakeFirst()) !==
       undefined,
+    intrekking: async (aanvraag) => {
+      const rij = await trx
+        .selectFrom('jeugdintrekking')
+        .select('ingetrokken_op')
+        .where('aanvraag', '=', aanvraag)
+        .executeTakeFirst();
+      return rij && { ingetrokkenOp: rij.ingetrokken_op };
+    },
     voegInstemmingToe: async (instemming) => {
       await trx.insertInto('jeugdinstemming').values(instemming).execute();
     },

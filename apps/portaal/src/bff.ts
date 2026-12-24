@@ -111,6 +111,14 @@ const bevestigingSchema = z.object({
   persoonlijkPlan: z.object({ totEnMet: z.string(), uitleg: z.string() }),
   cliëntondersteuning: z.object({ uitleg: z.string() }),
 });
+/** Wat in elke bevestiging van een intrekking staat (R-048 van wmo-aanvraag, R-049 van jeugd), met de zinnen uit de API. */
+const intrekkingsbevestigingSchema = z.object({
+  aanvraagdatum: z.string(),
+  ingetrokkenOp: z.string(),
+  weg: z.enum(['brief', 'e-mail', 'telefoon', 'balie']),
+  gevolg: z.string(),
+  daarna: z.string(),
+});
 /** Wat in elk besluit staat, bij de Wmo en bij Jeugd. */
 const besluittekstSchema = z.object({
   dagtekening: z.string(),
@@ -230,14 +238,7 @@ const wmoBerichtSchema = z.discriminatedUnion('soort', [
     melding: z.string(),
     soort: z.literal('aanvraag ingetrokken'),
     toegankelijkOp: z.string(),
-    inhoud: z.object({
-      aanvraagdatum: z.string(),
-      voorziening: z.object({ naam: z.string() }),
-      ingetrokkenOp: z.string(),
-      weg: z.enum(['brief', 'e-mail', 'telefoon', 'balie']),
-      gevolg: z.string(),
-      daarna: z.string(),
-    }),
+    inhoud: intrekkingsbevestigingSchema.extend({ voorziening: z.object({ naam: z.string() }) }),
   }),
 ]);
 const voorkeurSchema = z.object({ adres: z.string().nullable(), wilKennisgeving: z.boolean() });
@@ -324,12 +325,14 @@ const eigenJeugdaanvraagSchema = z.object({
   besluit: z
     .object({ dagtekening: z.string(), bericht: z.string().nullable(), verzondenOp: z.string().nullable() })
     .nullable(),
+  /** De ouder trok de aanvraag in (R-049 van jeugd): er komt geen besluit. Zonder bericht komt de bevestiging per brief. */
+  intrekking: z.object({ ingetrokkenOp: z.string(), bericht: z.string().nullable() }).nullable(),
 });
 export const eigenJeugdaanvragenSchema = z.array(eigenJeugdaanvraagSchema);
 export const jeugdaanvraagSchema = eigenJeugdaanvraagSchema.extend({
   hulpvraag: z.string(),
   instemmingPortaal: z.boolean(),
-  /** Kan de ouder nog alsnog instemmen? Tot het besluit is vastgesteld. */
+  /** Kan de ouder nog alsnog instemmen? Tot het besluit is vastgesteld of de aanvraag is ingetrokken. */
   kanNogInstemmen: z.boolean(),
   vertrouwenspersoon: uitlegSchema,
   acuteNood: uitlegSchema,
@@ -349,8 +352,8 @@ export const jeugdhulpAangevraagdSchema = z.object({
   id: z.string(),
   ontvangstbevestiging: jeugdontvangstbevestigingSchema,
 });
-// De berichten over een aanvraag voor jeugdhulp (R-037 en R-043 van jeugd; ADR-0031, aanvulling 2026-12-22). Ze staan in dezelfde
-// lijst; `domein` zegt welk domein ze stuurde. De API laat een bericht weg zodra deze ouder niet meer voor het kind mag handelen.
+// De berichten over een aanvraag voor jeugdhulp (R-037, R-043 en R-049 van jeugd; ADR-0031, aanvulling 2026-12-22). Ze staan in
+// dezelfde lijst; `domein` zegt welk domein ze stuurde. De API laat een bericht weg zodra deze ouder niet meer voor het kind mag handelen.
 const jeugdberichtBasis = {
   domein: z.literal('jeugd'),
   id: z.string(),
@@ -359,7 +362,7 @@ const jeugdberichtBasis = {
 };
 const jeugdberichtInDeLijstSchema = z.object({
   ...jeugdberichtBasis,
-  soort: z.enum(['ontvangstbevestiging', 'besluit']),
+  soort: z.enum(['ontvangstbevestiging', 'besluit', 'aanvraag ingetrokken']),
 });
 const jeugdberichtSchema = z.discriminatedUnion('soort', [
   z.object({
@@ -372,6 +375,11 @@ const jeugdberichtSchema = z.discriminatedUnion('soort', [
     ...jeugdberichtBasis,
     soort: z.literal('besluit'),
     inhoud: besluittekstSchema.extend({ voorziening: z.string(), kind: z.string(), aanbieder: z.string() }),
+  }),
+  z.object({
+    ...jeugdberichtBasis,
+    soort: z.literal('aanvraag ingetrokken'),
+    inhoud: intrekkingsbevestigingSchema.extend({ voorziening: z.string(), kind: z.string() }),
   }),
 ]);
 const berichtInDeLijstSchema = z.union([wmoBerichtInDeLijstSchema, jeugdberichtInDeLijstSchema]);
@@ -399,6 +407,7 @@ export type Bericht = z.infer<typeof berichtSchema>;
 export type WmoBericht = z.infer<typeof wmoBerichtSchema>;
 export type Jeugdbericht = z.infer<typeof jeugdberichtSchema>;
 export type Besluittekst = z.infer<typeof besluittekstSchema>;
+export type Intrekkingsbevestiging = z.infer<typeof intrekkingsbevestigingSchema>;
 export type Kennisgevingvoorkeur = z.infer<typeof voorkeurSchema>;
 export type VoorkeurVanDeApi = z.infer<typeof voorkeurVanDeApiSchema>;
 export type Raadpleging = z.infer<typeof raadplegingSchema>;

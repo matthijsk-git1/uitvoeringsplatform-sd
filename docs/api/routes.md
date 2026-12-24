@@ -256,7 +256,7 @@ elk verzoek opnieuw uit de gezagsbron):
 - `GET /portaal/jeugd/aanvragen` en `GET /portaal/jeugd/aanvragen/:id` (alleen de aanvrager, zolang hij nu bevoegd is;
   anders 404, zonder reden, met een auditregel; `kanNogInstemmen` zegt of instemmen nog kan)
 - `POST /portaal/jeugd/aanvragen/:id/instemming` (zonder inhoud: later alsnog instemmen met berichten over deze aanvraag; 204,
-  409 met `al ingestemd` of `al vastgesteld`, anders 404; migratie 0060)
+  409 met `al ingestemd`, `al vastgesteld` of `ingetrokken`, anders 404; migratie 0060)
 
 De auditregel noemt in `namens` het kind. De API start niet zonder `GEZAGSBRON=nagebootst` en `KINDSLEUTEL_GEHEIM`
 (minstens 32 tekens); een rij in `nagebootste_gezagsbron_aanwijzing` (alleen de beheerrol schrijft; migratie 0045)
@@ -317,6 +317,13 @@ Aanbieden weigert (422 met `ontbreekt`) als er nu geen geldige JW301 te maken is
 - `POST /jeugd/aanvragen/:id/sluiten` (de consulent van de aanvraag; 409 `er staat nog iets open` met `openstaand`;
   niet terug te draaien): daarna geeft elke andere handeling 409 `dossier gesloten`, behalve de blokkade en de taak
   `retourbericht na sluiten`
+- `POST /jeugd/aanvragen/:id/intrekking` (de consulent van de aanvraag, na het oppakken: de ouder trok de aanvraag in, met `dag`,
+  JJJJ-MM-DD, en `weg`: `brief`, `e-mail`, `telefoon` of `balie`; één keer en niet terug te draaien). Toetst het gezag opnieuw en sluit
+  het dossier. 200 met `ingetrokkenOp`, `weg` en `kanaal` van de bevestiging. 409 `al vastgesteld`, `al bekendgemaakt` of
+  `dossier gesloten`; 422 met de reden bij een dag of manier die niet kan, of `aanvrager niet bevoegd`,
+  `gezagsbron niet bereikbaar` of `andere ouder heeft ook het gezag` (R-049 van jeugd, migratie 0062)
+- `POST /jeugd/aanvragen/:id/intrekking/brief` (de bevestiging om af te drukken, met de naam van de ouder en zonder adres; kan ook na
+  het sluiten. Toetst het gezag opnieuw; 409 `niet ingetrokken` of `staat in het portaal`)
 - `GET /jeugd/aanvragen/:id` geeft in `dossier` wat er openstaat, tot wanneer bezwaar kan, en na het sluiten de
   bewaring (8.1.2, twintig jaar, nooit eerder begonnen dan de einddatum van de toekenning; R-046 van jeugd, migratie
   0053: `bewaarcategorie` per domein)

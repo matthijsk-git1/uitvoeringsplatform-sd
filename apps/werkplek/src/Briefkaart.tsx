@@ -7,7 +7,8 @@ import { type ReactNode, useState } from 'react';
 import { useFocusNa } from './focus-na';
 import './besluitbrief.css';
 
-// Een brief openen en afdrukken, voor een inwoner die niet instemde met berichten via Mijn Wmo (R-030 en R-048 van wmo-aanvraag).
+// Een brief openen en afdrukken, voor wie de gemeente niet via het portaal bereikt (R-030 en R-048 van wmo-aanvraag), of voor een ouder (R-049
+// van jeugd).
 // Het systeem verstuurt zelf niets. Het openen staat in de audittrail, dus de brief komt er pas na een klik. Niets in browseropslag of
 // in een log.
 
@@ -15,14 +16,17 @@ const BRIEF = 'besluitbrief';
 
 export function Briefkaart<T>({
   titel,
+  wie,
   uitleg,
   openen,
   children,
 }: {
   titel: string;
+  /** Aan wie de brief is. */
+  wie: 'inwoner' | 'ouder';
   uitleg: ReactNode;
-  /** Haalt de brief op, of zegt waarom hij er niet komt. */
-  openen: () => Promise<{ brief: T } | { waarom: string }>;
+  /** Haalt de brief op, of zegt dat hij er niet komt en waarom. */
+  openen: () => Promise<{ brief: T } | { fout: string }>;
   /** De tekst van de brief; `kopId` is het id van de kop. */
   children: (brief: T, kopId: string) => ReactNode;
 }) {
@@ -45,13 +49,13 @@ export function Briefkaart<T>({
     }
     // Een brief die eerder openging, blijft niet staan als hij nu niet meer mag.
     zetBrief(undefined);
-    zetFout(`De brief is niet geopend. ${uitkomst.waarom}`);
+    zetFout(uitkomst.fout);
   }
 
   return (
     <Kaart titel={titel}>
       {uitleg}
-      <Paragraph>In de brief staat geen adres. Zoek het adres van de inwoner op in de BRP.</Paragraph>
+      <Paragraph>In de brief staat geen adres. Zoek het adres van de {wie} op in de BRP.</Paragraph>
       {fout && (
         <Mededeling soort="fout" rol="alert">
           {fout}

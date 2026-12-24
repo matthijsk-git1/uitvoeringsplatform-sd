@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { CSRF, json } from './basis';
 import { type Herverdeelinvoer, type Herverdeling, stuurToewijzing } from './herverdelen';
+import { intrekwegSchema } from './intrekking';
 import { collegaSchema } from './mijn-teams';
 
 // Jeugd in de werkplek (R-041 van jeugd, ADR-0042; de routes onder `/api/jeugd/`). De schema's volgen precies de vaste
@@ -20,6 +21,7 @@ export const BESLUITSTANDEN = [
   'wacht op vaststellen',
   'vastgesteld, nog te versturen',
   'bekendgemaakt',
+  'ingetrokken',
 ] as const;
 export const besluitstandSchema = z.enum(BESLUITSTANDEN);
 /** Een taak over de toewijzing noemt meteen waarom (R-044 en R-045 van jeugd; `TOEWIJZINGSREDENEN` in de API). */
@@ -181,7 +183,7 @@ const dossierSchema = z
     geslotenOp: z.string().nullable(),
     openstaand: z.array(dossierpuntSchema),
     bezwaarTot: z.string().nullable(),
-    /** Null zolang het dossier open is; `geen categorie` als de gemeente er geen heeft ingericht. */
+    /** Null zolang het dossier open is; `geen categorie` als de gemeente er geen heeft ingericht, of na het intrekken. */
     bewaring: z
       .union([
         z
@@ -211,6 +213,16 @@ export const jeugdzaakSchema = jeugdwerkregelSchema
     andereOuder: andereOuderSchema,
     blokkade: z
       .object({ reden: z.enum(BLOKKADEREDENEN), sinds: z.string() })
+      .strict()
+      .nullable(),
+    /** De ouder trok de aanvraag in (R-049 van jeugd); het kanaal is dat van de bevestiging. */
+    intrekking: z
+      .object({
+        ingetrokkenOp: z.string(),
+        weg: intrekwegSchema,
+        vastgelegdOp: z.string(),
+        kanaal: z.enum(['portaal', 'post']),
+      })
       .strict()
       .nullable(),
     woonplaats: woonplaatsSchema,

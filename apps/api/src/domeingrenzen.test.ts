@@ -13,7 +13,7 @@ const MODULES: Readonly<Record<Domein, readonly string[]>> = {
 };
 
 /** Gedeelde modules die geen enkel domein kennen: een domein sluit zich bij ze aan, niet andersom (ADR-0044, optie 1A). */
-const GEDEELDE_MODULES = ['berichtenverkeer', 'kennisgeving', 'kalender'];
+const GEDEELDE_MODULES = ['berichtenverkeer', 'kennisgeving', 'kalender', 'intrekking'];
 
 /** Tabellen die bij geen domein horen. Een tabel van Jeugd begint met `jeugd`; elke andere is van de Wmo. */
 const GEDEELDE_TABELLEN = [

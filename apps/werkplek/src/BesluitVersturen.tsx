@@ -59,6 +59,7 @@ function Brief({ melding }: { melding: string }) {
   return (
     <Briefkaart
       titel="Brief afdrukken"
+      wie="inwoner"
       uitleg={
         <Paragraph>
           De inwoner stemde niet in met berichten via Mijn Wmo en krijgt de beschikking daarom per post. In de brief
@@ -67,7 +68,9 @@ function Brief({ melding }: { melding: string }) {
       }
       openen={async () => {
         const uitkomst = await openBrief(melding);
-        return 'gelukt' in uitkomst ? { brief: uitkomst.gelukt } : { waarom: waarom(uitkomst) };
+        return 'gelukt' in uitkomst
+          ? { brief: uitkomst.gelukt }
+          : { fout: `De brief is niet geopend. ${waarom(uitkomst)}` };
       }}
     >
       {(brief, kopId) => <Brieftekst brief={brief} kopId={kopId} />}

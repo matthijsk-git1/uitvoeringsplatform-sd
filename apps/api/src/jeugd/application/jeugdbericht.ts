@@ -1,11 +1,12 @@
 import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import type { Jeugdbesluit } from '../domain/besluit.js';
+import type { Jeugdintrekkingsbevestiging } from '../domain/intrekking.js';
 import type { Ontvangstbevestiging } from '../domain/ontvangstbevestiging.js';
 
-// R-037 en R-043 Een bericht voor een ouder in het portaal (docs/context/jeugd/regels.md; ADR-0031, aanvulling 2026-12-22): een
+// R-037, R-043 en R-049 Een bericht voor een ouder in het portaal (docs/context/jeugd/regels.md; ADR-0031, aanvulling 2026-12-22): een
 // momentopname die nooit verandert. Openen vraagt elke keer een verse toets van het gezag.
 
-export const JEUGDBERICHTSOORTEN = ['ontvangstbevestiging', 'besluit'] as const;
+export const JEUGDBERICHTSOORTEN = ['ontvangstbevestiging', 'besluit', 'aanvraag ingetrokken'] as const;
 export type Jeugdberichtsoort = (typeof JEUGDBERICHTSOORTEN)[number];
 
 interface Basis {
@@ -22,8 +23,17 @@ export type Jeugdbericht = Basis &
   (
     | { readonly soort: 'ontvangstbevestiging'; readonly inhoud: Ontvangstbevestiging }
     | { readonly soort: 'besluit'; readonly inhoud: Jeugdbesluit }
+    | { readonly soort: 'aanvraag ingetrokken'; readonly inhoud: Jeugdintrekkingsbevestiging }
   );
 
-/** De datum die de mail noemt: tot wanneer de gemeente beslist, of tot wanneer bezwaar kan. */
-export const datumVoorDeMail = (bericht: Jeugdbericht): Kalenderdatum =>
-  bericht.soort === 'besluit' ? bericht.inhoud.bezwaarTot : bericht.inhoud.beslissing.einddatum;
+/** De datum die de mail noemt: tot wanneer de gemeente beslist, of tot wanneer bezwaar kan. Null als de mail er geen noemt. */
+export function datumVoorDeMail(bericht: Jeugdbericht): Kalenderdatum | null {
+  switch (bericht.soort) {
+    case 'ontvangstbevestiging':
+      return bericht.inhoud.beslissing.einddatum;
+    case 'besluit':
+      return bericht.inhoud.bezwaarTot;
+    case 'aanvraag ingetrokken':
+      return null;
+  }
+}

@@ -52,6 +52,8 @@ export type BewaringVanDossier = Omit<BewaringVanZaak, 'vroegsteDagVanVernietige
 
 /** Alleen voor een gesloten dossier: een open dossier heeft geen categorie. */
 export function bewaringVanDossier(
+  /** Trok de ouder de aanvraag in (R-049)? [Q] Welke categorie dan geldt, weet de archivaris; tot dan geen. */
+  ingetrokken: boolean,
   /** Tot wanneer de voorziening is toegekend, of null als dat niet vastligt. */
   einddatum: Kalenderdatum | null,
   sporen: readonly Vastleggingsspoor[],
@@ -59,7 +61,7 @@ export function bewaringVanDossier(
   categorieen: readonly Bewaarcategorie[],
   vandaag: Kalenderdatum,
 ): BewaringVanDossier | typeof GEEN_CATEGORIE {
-  const categorie = categorieBij('verstrekt', categorieen);
+  const categorie = categorieBij(ingetrokken ? null : 'verstrekt', categorieen);
   if (categorie === null) return GEEN_CATEGORIE;
   const bewaring = bewaringBij(categorie, laatsteWijziging(sporen, vandaag));
   if (einddatum === null) return { ...bewaring, vroegsteDagVanVernietigen: null };

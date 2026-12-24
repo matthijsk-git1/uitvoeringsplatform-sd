@@ -31,6 +31,8 @@ export class GeheugenJeugdopslag implements Jeugdtransacties {
   /** De aanvragen waarvan het besluit vaststaat. */
   vastgesteld = new Set<string>();
   instemmingen: LatereInstemming[] = [];
+  /** De dag waarop een aanvraag is ingetrokken. */
+  ingetrokken = new Map<string, string>();
   /** Aanvragen waarvan de lock bezet blijft: `vergrendelAanvraag` geeft dan `MeldingBezet`. */
   bezet = new Set<string>();
   /** De genomen locks, op volgorde. */
@@ -116,6 +118,10 @@ export class GeheugenJeugdopslag implements Jeugdtransacties {
       },
       vergrendelBlokkade: async ({ ouder, jeugdige }) => void this.sloten.push(`blokkade:${ouder}:${jeugdige}`),
       isVastgesteld: async (aanvraag) => this.vastgesteld.has(aanvraag),
+      intrekking: async (aanvraag) => {
+        const ingetrokkenOp = this.ingetrokken.get(aanvraag);
+        return ingetrokkenOp === undefined ? undefined : { ingetrokkenOp };
+      },
       voegInstemmingToe: async (instemming) => void this.instemmingen.push(instemming),
       voegBerichtToe: async (bericht) => void this.berichten.push(bericht),
       schrijfAudit: async (regel) => void this.audit.push({ gemeente, regel }),

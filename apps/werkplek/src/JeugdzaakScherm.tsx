@@ -11,6 +11,7 @@ import { haalJeugdzaak, isVastgesteld, type Jeugdzaak, pakJeugdaanvraagOp } from
 import { useFocusNa } from './focus-na';
 import { JeugdDossier } from './JeugdDossier';
 import { JeugdGezag, JeugdToegang } from './JeugdGezag';
+import { JeugdIntrekken } from './JeugdIntrekken';
 import { JeugdTaken } from './JeugdTaken';
 import { JeugdToewijzing } from './JeugdToewijzing';
 import { JeugdWoonplaats } from './JeugdWoonplaats';
@@ -138,12 +139,16 @@ export function JeugdzaakScherm({ id }: { id: string }) {
                 <dd>{zaak.voorziening}</dd>
                 <dt>Ontvangen op</dt>
                 <dd>{datum(zaak.datumVanOntvangst)}</dd>
-                <dt>Besluit uiterlijk</dt>
-                <dd>{datumOfOnbekend(zaak.beslissing.einddatum)}</dd>
+                {zaak.intrekking === null && (
+                  <>
+                    <dt>Besluit uiterlijk</dt>
+                    <dd>{datumOfOnbekend(zaak.beslissing.einddatum)}</dd>
+                  </>
+                )}
                 <dt>Stand van het besluit</dt>
                 <dd>{zaak.besluit}</dd>
               </dl>
-              <p className="uitvoeringsplatform-uitleg">{zaak.beslissing.uitleg}</p>
+              {zaak.intrekking === null && <p className="uitvoeringsplatform-uitleg">{zaak.beslissing.uitleg}</p>}
             </Kaart>
             <Kaart variant="overzicht" titel="Beoordelen en besluiten">
               <ul className="zaak__links">
@@ -158,6 +163,7 @@ export function JeugdzaakScherm({ id }: { id: string }) {
                 </li>
               </ul>
             </Kaart>
+            <JeugdIntrekken zaak={zaak} onAfloop={(b) => void naHandeling(b)} />
             <JeugdToegang zaak={zaak} onAfloop={(b) => void naHandeling(b)} />
             <JeugdDossier zaak={zaak} onAfloop={(b) => void naHandeling(b)} />
           </div>
@@ -169,7 +175,7 @@ export function JeugdzaakScherm({ id }: { id: string }) {
 
 /** Hoe het besluit de ouder straks bereikt, zodat de consulent het niet pas op het eind hoort (R-039 en R-043 van jeugd). */
 function HoeHetBesluitAankomt({ zaak }: { zaak: Jeugdzaak }) {
-  if (isVastgesteld(zaak.besluit)) return null;
+  if (isVastgesteld(zaak.besluit) || zaak.intrekking !== null) return null;
   return (
     <>
       {!zaak.instemmingPortaal && (

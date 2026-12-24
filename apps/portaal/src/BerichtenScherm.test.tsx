@@ -5,6 +5,7 @@ import { gebruikNepBff } from './test/nep-bff';
 import {
   aanvraagIngetrokken,
   beschikking,
+  jeugdaanvraagIngetrokken,
   jeugdbesluit,
   jeugdontvangstbevestiging,
   ontvangstbevestigingAanvraag,
@@ -393,6 +394,22 @@ describe('berichten van Jeugd in dezelfde lijst (R-037 en R-043 van jeugd; ADR-0
       expect(screen.getByText(tekst)).toBeTruthy();
     }
     expect(screen.queryByRole('link', { name: 'Bekijk uw melding' })).toBeNull();
+  });
+
+  it('de bevestiging van een intrekking: voor wie, wat, wanneer en hoe, en geen bezwaar (R-049, GC-204)', async () => {
+    await open(jeugdaanvraagIngetrokken);
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Uw aanvraag voor jeugdhulp is ingetrokken' }),
+    ).toBeTruthy();
+    const waarde = (naam: string) => screen.getByText(naam).nextElementSibling?.textContent;
+    expect(waarde('Voor')).toBe('Kyona Synthetisch');
+    expect(waarde('Aangevraagd')).toBe('ambulante jeugdhulp');
+    expect(waarde('Ingetrokken op')).toBe('27 november 2026');
+    expect(waarde('Hoe u dat liet weten')).toBe('Per telefoon');
+    expect(screen.getByText(/dan kunt u opnieuw een aanvraag doen\.$/)).toBeTruthy();
+    expect(screen.queryByText(/bezwaar/i)).toBeNull();
+    expect(screen.getByRole('link', { name: 'Bekijk uw aanvraag' }).getAttribute('href')).toBe('/jeugd/aanvragen/JA-1');
   });
 });
 

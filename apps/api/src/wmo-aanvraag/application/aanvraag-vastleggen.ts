@@ -13,7 +13,7 @@ import {
   type Voorziening,
   type Weg,
 } from '../domain/aanvraag.js';
-import type { Intrekfout } from '../domain/intrekking.js';
+import type { Intrekfout } from '../../intrekking/domain/intrekking.js';
 import type { Aanvraagopslag, OpgeslagenAanvraag } from './aanvraagopslag.js';
 
 // R-025: wat aanvragen in het portaal en registreren door de consulent delen. De toegang toetst elke use case zelf,

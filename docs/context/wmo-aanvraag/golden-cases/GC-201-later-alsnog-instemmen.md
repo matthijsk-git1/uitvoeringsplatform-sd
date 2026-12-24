@@ -12,7 +12,7 @@
   2. Een tweede keer weigert het systeem (`al ingestemd`), met de auditregel `instemmen met het portaal geweigerd`.
   3. Het besluit van 2027-02-15 gaat daarna via het `portaal`: vaststellen is ook bekendmaken.
   4. Had Kees niet ingestemd vóór het vaststellen, dan gaat het besluit per `post`. Instemmen kan dan niet meer (`al vastgesteld`), en
-     het besluit blijft per post gaan.
+     het besluit blijft per post gaan. Dat antwoord krijgt hij ook als hij intussen bij een andere zaak instemde.
   5. Marieke kan niet namens Kees instemmen: voor haar bestaat de aanvraag niet, met een auditregel.
 - Toelichting:
   - Berichten van vóór de instemming komen niet alsnog in het portaal: die zijn al langs een andere weg gegaan.

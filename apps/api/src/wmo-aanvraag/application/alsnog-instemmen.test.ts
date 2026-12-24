@@ -104,6 +104,26 @@ describe('R-025 later alsnog instemmen met berichten via het portaal', () => {
     expect(zonder.opslag.beschikkingen).toMatchObject([{ kanaal: 'post' }]);
   });
 
+  it('ligt het besluit klaar voor de post, dan is het te laat, ook als de cliënt intussen bij een andere zaak instemde', async () => {
+    const o = opzet();
+    await klaarVoorVaststellen(o);
+    await o.vaststellen.stelVast(TARA, 'A-1', VERSIES);
+    o.opslag.instemmingen.add('P-1');
+    o.opslag.audit = [];
+    // "Al ingestemd" zou zeggen dat dit besluit in het portaal komt.
+    expect(await fout(o.instemmen.stemIn(KEES, 'M-1'))).toMatchObject({ reden: 'al vastgesteld' });
+    expect(o.regels()).toEqual([expect.objectContaining({ handeling: GEWEIGERD, objectId: 'A-1' })]);
+  });
+
+  it('staat het besluit al in het portaal, dan is er al ingestemd', async () => {
+    const o = opzet();
+    await klaarVoorVaststellen(o);
+    await o.instemmen.stemIn(KEES, 'M-1');
+    await o.vaststellen.stelVast(TARA, 'A-1', VERSIES);
+    expect(o.opslag.beschikkingen).toMatchObject([{ kanaal: 'portaal' }]);
+    expect(await fout(o.instemmen.stemIn(KEES, 'M-1'))).toMatchObject({ reden: 'al ingestemd' });
+  });
+
   it('zonder aanvraag bestaat er niets om bij in te stemmen: dat kan bij het aanvragen', async () => {
     const o = opzet();
     o.opslag.aanvragen = [];

@@ -52,10 +52,12 @@ export class AlsnogInstemmen {
             await opslag.schrijfAudit(regel(`${HANDELING} geweigerd`));
             return new MeldingNietGevonden();
           }
-          const reden = (await opslag.heeftInstemming(persoon))
-            ? 'al ingestemd'
-            : (await opslag.vaststelling(aanvraag.id)) !== undefined
-              ? 'al vastgesteld'
+          // Eerst dit besluit: ligt het klaar voor de post, dan blijft dat zo, ook als de cliënt intussen bij een andere zaak instemde.
+          const perPost = (await opslag.vaststelling(aanvraag.id))?.kanaal === 'post';
+          const reden = perPost
+            ? 'al vastgesteld'
+            : (await opslag.heeftInstemming(persoon))
+              ? 'al ingestemd'
               : undefined;
           if (reden !== undefined) {
             await opslag.schrijfAudit(regel(`${HANDELING} geweigerd`, aanvraag.id));

@@ -51,7 +51,8 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - **Later alsnog instemmen** [P] (akkoord 2026-12-23; AUD-004): wie een aanvraag heeft en nog niet instemde, kan dat bij
     "mijn zaak" alsnog doen, ook als de consulent de aanvraag registreerde.
     - Dat kan tot het besluit is vastgesteld. Daarna niet meer: de brief ligt dan al klaar (R-030). De weigering is `409`,
-      `al vastgesteld` of `al ingestemd`.
+      `al vastgesteld` of `al ingestemd`. Ligt dit besluit klaar voor de post, dan is het `al vastgesteld`, ook als de cliënt
+      intussen bij een andere zaak instemde.
     - Alleen de cliënt zelf; een ander krijgt `404`. Elke poging schrijft een auditregel `instemmen met het portaal`, ook
       geweigerd, met doel `aanvraag doen`.
     - De instemming hoort bij de persoon en geldt voor alle berichten van de Wmo, met de herkomst `later in het portaal`

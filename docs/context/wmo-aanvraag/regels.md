@@ -372,6 +372,9 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
       voorbereiden`), elk ook geweigerd. Een tweede keer geeft `409`, `al vastgesteld` of `al bekendgemaakt`.
     - Alleen de consulent aan wie de melding is toegewezen; de besluitvormer verstuurt niet.
     - Het portaal toont de cliënt dat er een besluit is en wanneer het is verstuurd, niet de tekst.
+  - Na vaststellen ziet de consulent de vaste delen zoals ze in de beschikking staan: met de ondertekening, het
+    mandaatbesluit en het verslag van toen [P]. Wijzigt de gemeente daarna haar mandaat, dan verandert dat beeld niet
+    (AUD-074).
   - De kennisgever stuurt binnen 48 uur een kennisgeving, tenzij de cliënt zich afmeldde (R-021). Vanaf 2027-01-01
     zegt de mail dat het om een beschikking gaat, dat de cliënt bezwaar kan maken, en binnen welke termijn. [P] De
     mail noemt "zes weken" en de laatste dag; [A] die laatste dag is de dagtekening plus 42 dagen, verschoven volgens

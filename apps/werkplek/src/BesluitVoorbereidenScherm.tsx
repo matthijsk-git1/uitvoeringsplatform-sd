@@ -547,7 +547,7 @@ function Voorbereiden({
 
       {b.toewijzing && <ToewijzingAanAanbieder toewijzing={b.toewijzing} />}
 
-      {!ingetrokken && <Beschikkingdelen vast={b.vast} />}
+      {!ingetrokken && <Beschikkingdelen vast={b.vast} vastgesteld={b.vastgesteld !== null} />}
 
       {afgerond ? (
         b.concept && <Conceptinhoud concept={b.concept} />

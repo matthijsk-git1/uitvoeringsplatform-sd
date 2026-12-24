@@ -212,6 +212,7 @@ describe('de conceptbeschikking (R-028)', () => {
     expect(within(vast).getByText('Wmo 2015, art. 2.3.5')).toBeDefined();
     expect(within(vast).getByText('versie 1, verstrekt op 12 november 2026 om 11:15')).toBeDefined();
     expect(within(vast).getByText(/^namens het college van burgemeester en wethouders van Vlietdorp/)).toBeDefined();
+    expect(within(vast).getByText(/^Deze delen komen uit de aanvraag, het verslag en de instelling/)).toBeDefined();
     expect(veld('Motivering').value).toBe('');
     expect(veld('Omvang: volume').value).toBe('');
   });
@@ -633,6 +634,10 @@ describe('de conceptbeschikking (R-028)', () => {
     expect(within(inhoud).getByText('7 december 2026')).toBeDefined();
     expect(screen.queryByRole('button', { name: 'Concept opslaan' })).toBeNull();
     expect(screen.queryByRole('textbox')).toBeNull();
+    // De API geeft de vaste delen van toen (R-030, AUD-074); het scherm zegt niet dat ze uit de instelling van nu komen.
+    const vast = await kaart('Vaste delen van de beschikking');
+    expect(within(vast).getByText(/^Zo staan deze delen in de vastgestelde beschikking/)).toBeDefined();
+    expect(within(vast).queryByText(/instelling van de gemeente/)).toBeNull();
   });
 
   it('de functie en het mandaatbesluit zijn niet ingesteld: het scherm zegt dat vaststellen dan niet kan', async () => {

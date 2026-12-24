@@ -292,3 +292,28 @@ export function blokkenVoor(gemeente: GemeenteId, dossier: Dossier): VasteBlokke
     verslag: verslag === undefined ? null : { versie: verslag.versie, verstrektOp: verslag.verstrektOp },
   });
 }
+
+/**
+ * De vaste delen zoals de consulent ze ziet. Wat is vastgesteld, verandert niet meer (R-030): dan komen ze uit de
+ * beschikking zelf, en niet uit de inrichting en het verslag van nu.
+ */
+export async function blokkenOmTeTonen(
+  opslag: Beschikkingopslag,
+  gemeente: GemeenteId,
+  dossier: Dossier,
+): Promise<VasteBlokken> {
+  if (dossier.vaststelling === undefined) return blokkenVoor(gemeente, dossier);
+  const tekst = await opslag.vastgesteldeTekst(dossier.aanvraag.id);
+  if (tekst === undefined) throw new Error('Een vaststelling zonder beschikking');
+  return {
+    sjabloonversie: tekst.sjabloonversie,
+    aanvraagdatum: tekst.aanvraagdatum,
+    voorziening: { id: tekst.voorziening.id, naam: tekst.voorziening.naam },
+    uitkomst: tekst.uitkomst,
+    wettelijkVoorschrift: tekst.wettelijkVoorschrift,
+    rechtsmiddelen: tekst.rechtsmiddelen,
+    namens: tekst.namens,
+    mandaatbesluit: tekst.mandaatbesluit,
+    verslag: tekst.verslag === null ? null : { ...tekst.verslag },
+  };
+}

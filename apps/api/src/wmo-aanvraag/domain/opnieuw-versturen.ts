@@ -1,3 +1,5 @@
+import type { AanleidingRetourtaak } from '../../wmo-melding/domain/taak.js';
+
 // R-033 Opnieuw versturen zonder dubbel bericht (docs/context/wmo-aanvraag/regels.md; ADR-0038, optie 7A).
 // - [F] B-002 TR056, IV066: een nieuw bericht krijgt een nieuwe identificatie; het toewijzingsnummer blijft.
 // - [F] B-002 OP080: wacht op het retourbericht voor een vervolgbericht. [P] Zolang een later bericht van dezelfde
@@ -13,18 +15,21 @@ export interface BerichtVanToewijzing {
   readonly retour: 'goedgekeurd' | 'afgekeurd' | null;
 }
 
-export type OordeelOpnieuwVersturen = 'nieuw bericht' | 'intussen goedgekeurd' | 'al een bericht onderweg';
+export type OordeelOpnieuwVersturen =
+  'nieuw bericht' | 'intussen goedgekeurd' | 'al een bericht onderweg' | 'bericht nog niet verzonden';
 
 /**
  * Wat opnieuw versturen vanuit een open taak doet. `berichten` zijn alle berichten van de toewijzing, het oudste
- * eerst; `berichtVanTaak` is het bericht waar de taak over gaat.
+ * eerst; `taak` noemt het bericht waar ze over gaat. Bij een taak `niet verzonden` biedt de verzender het bericht zelf opnieuw aan: tot de
+ * aanbieder antwoordt, zou een tweede bericht ernaast hem dubbel bereiken (R-032).
  */
 export function oordeelOpnieuwVersturen(
   berichten: readonly BerichtVanToewijzing[],
-  berichtVanTaak: string,
+  taak: { readonly bericht: string; readonly aanleiding?: AanleidingRetourtaak | null | undefined },
 ): OordeelOpnieuwVersturen {
   const laatste = berichten.at(-1);
-  if (laatste === undefined || laatste.id !== berichtVanTaak) return 'al een bericht onderweg';
+  if (laatste === undefined || laatste.id !== taak.bericht) return 'al een bericht onderweg';
+  if (laatste.retour === null && taak.aanleiding === 'niet verzonden') return 'bericht nog niet verzonden';
   return laatste.retour === 'goedgekeurd' ? 'intussen goedgekeurd' : 'nieuw bericht';
 }
 

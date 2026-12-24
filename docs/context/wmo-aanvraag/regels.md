@@ -513,9 +513,12 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     werkdag na de retourtermijn, gerekend vanaf de dagtekening van het bericht, een taak van dezelfde soort met de
     aanleiding `niet verzonden`, en de auditregel `bericht niet verzonden`. [P] Eigen productregel (ADR-0038,
     aanvulling 2026-12-20; migratie 0042): zonder signaal merkt niemand dat de aanbieder de toewijzing niet kreeg. De
-    verzender blijft het bericht aanbieden. Opnieuw versturen kan vanuit deze taak niet (`409` met de reden
-    `bericht nog niet verzonden`): een tweede bericht ernaast zou de aanbieder dubbel bereiken zodra het transport
+    verzender blijft het bericht aanbieden. Tot de aanbieder antwoordt, kan opnieuw versturen vanuit deze taak niet (`409` met
+    de reden `bericht nog niet verzonden`): een tweede bericht ernaast zou de aanbieder dubbel bereiken zodra het transport
     weer werkt. De consulent handelt de taak af met een reden (R-033).
+  - **Is er al een taak bij het bericht,** dan geldt: naast een open taak komt geen tweede, en per aanleiding is er hoogstens één. Is de
+    vorige taak afgehandeld en keurt de aanbieder het bericht daarna af, of blijft zijn antwoord uit, dan is dat een nieuwe taak. [P]
+    (ADR-0038, aanvulling 2026-12-24; akkoord van Matthijs, AUD-023)
   - Het verwerken van elk retourbericht schrijft een auditregel met de systeemactor als actor en het doel `levering
     door aanbieder` (K6).
   - De taak hoort bij de consulent aan wie de zaak nu is toegewezen; de eigenaar wordt afgeleid uit de toewijzing van
@@ -529,7 +532,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - [Q] De melding is na bekendmaken `afgerond` (R-030) en staat niet meer in de werkvoorraad. [P] De taak
     `retourbericht` blijft toch bij de consulent van de laatste toewijzing; hoe mijn taken en de teamwerkvoorraad een
     taak bij een afgeronde melding tonen, komt in ADR-0038.
-- Golden cases: GC-162 tot en met GC-166
+- Golden cases: GC-162 tot en met GC-166, GC-210
 - Code: een retourbericht lezen (goedgekeurd of afgekeurd, met de codes) in
   `apps/api/src/berichtenverkeer/adapters/istandaard/bericht-302.ts`, na de toets tegen de XSD (stap C1). Het verwerken: het
   verzendproces (`apps/api/src/berichtenverkeer/application/verzendproces.ts`, stap C4; gedeeld sinds ADR-0044) vraagt de keten om het retourbericht bij elk bericht dat is
@@ -537,7 +540,8 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   (object: het uitgaande bericht). Wat bij een bericht hoort: `domain/verzending.ts` in dezelfde module. De retourtermijn:
   `domain/retourtermijn.ts` daar (`bepaalRetourtermijn`, `retourberichtUitgebleven`; de verzenddag is de dag van de poging
   `aangenomen`, in Nederlandse tijd). De taak: de verzender maakt haar in dezelfde ronde (`application/ketenverzender.ts` van `wmo-aanvraag`; de rol
-  mag alleen toevoegen aan `taak`, migratie 0034), hoogstens één per bericht (unieke index); bij `uitgebleven` met de
+  mag alleen toevoegen aan `taak`, migratie 0034), hoogstens één per bericht en aanleiding (unieke index, migratie 0064;
+  `domain/retourtaak.ts`); bij `uitgebleven` met de
   auditregel `retourbericht uitgebleven`. De taak in mijn taken en bij de zaak, met de aanleiding en de retourcodes:
   `apps/api/src/wmo-melding/domain/taak.ts` (`Retourtaak`). Een afgeronde melding met een open taak staat in de
   teamwerkvoorraad en kan worden herverdeeld en overgedragen (ADR-0038, optie 6A; R-010 van wmo-melding), zonder
@@ -547,10 +551,10 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     besloten op 2026-12-20, klein gebouwd).
     - [Q] De taak komt bij de consulent, die aan een storing in het transport niets kan doen; of ze bij beheer hoort,
       hangt aan dezelfde vraag als de technische afkeur (K3).
-    - [Q] Neemt de keten het bericht na de taak alsnog aan, dan blijft de taak open tot de consulent haar afhandelt, en
-      een latere afkeur of een uitblijvend retourbericht maakt geen tweede taak (hoogstens één per bericht, #485).
-  - [Q] Na een taak `uitgebleven` blijft de verzender het retourbericht van dat bericht ophalen. Komt het alsnog, dan
-    wordt het bewaard; een afkeur maakt dan geen tweede taak.
+    - Neemt de keten het bericht na de taak alsnog aan, dan blijft de taak open tot de consulent haar afhandelt. Keurt de aanbieder het
+      daarna af, dan toont de open taak dat en kan de consulent opnieuw versturen (R-033).
+  - [Q] Na een taak `uitgebleven` blijft de verzender het retourbericht van dat bericht ophalen, zonder einde (#485). Komt het alsnog, dan
+    wordt het bewaard. Een afkeur staat dan bij de open taak, of geeft een nieuwe taak als die al was afgehandeld.
   - [A] Valt de verzenddag of een dag van de retourtermijn in een jaar dat de feestdagentabel niet dekt, dan mislukt
     de ronde met een fout in de log (zoals R-001).
 

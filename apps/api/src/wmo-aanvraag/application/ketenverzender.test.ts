@@ -30,6 +30,8 @@ class Wachtrij implements Verzendtransacties {
   readonly pogingen = new Map<string, Verzendpoging[]>();
   readonly retouren: NieuwRetourbericht[] = [];
   readonly taken: NieuweRetourtaak[] = [];
+  /** Taken die de consulent afhandelde. */
+  readonly afgehandeld = new Set<NieuweRetourtaak>();
   readonly audit: AuditRegel[] = [];
   /** Berichten waarvan een andere verzender het slot heeft. */
   readonly bezet = new Set<string>();
@@ -60,9 +62,14 @@ class Wachtrij implements Verzendtransacties {
       pogingen: async (id) => [...(this.pogingen.get(id) ?? [])],
       heeftRetourbericht: async (id) => this.retouren.some((r) => r.bericht === id),
       meldingBij: async () => 'M-1',
-      heeftRetourtaak: async (id) => this.taken.some((t) => t.bericht === id),
+      retourtakenBij: async (id) =>
+        this.taken
+          .filter((t) => t.bericht === id)
+          .map((t) => ({ aanleiding: t.aanleiding, afgehandeld: this.afgehandeld.has(t) })),
       voegRetourtaakToe: async (t) => {
-        if (this.taken.some((x) => x.bericht === t.bericht)) throw new Error('tweede taak bij één bericht');
+        if (this.taken.some((x) => x.bericht === t.bericht && x.aanleiding === t.aanleiding)) {
+          throw new Error('tweede taak met dezelfde aanleiding');
+        }
         this.taken.push(t);
       },
       voegPogingToe: async (p) => {
@@ -217,7 +224,7 @@ describe('R-033 de verzender biedt een bericht uit de wachtrij aan', () => {
     expect(wachtrij.audit.filter((r) => r.handeling === 'bericht niet verzonden')).toHaveLength(1);
   });
 
-  it('na de taak niet verzonden neemt de keten het bericht alsnog aan: één verstrekking, geen tweede taak bij een afkeur', async () => {
+  it('na de taak niet verzonden neemt de keten het bericht alsnog aan: een afkeur geeft geen tweede taak naast de open taak', async () => {
     const { wachtrij, keten, verzender } = opstelling();
     keten.aanbiedingen = ['transportfout', 'transportfout', 'aangenomen'];
     await verzender.ronde(vlietdorp, NU);
@@ -229,8 +236,59 @@ describe('R-033 de verzender biedt een bericht uit de wachtrij aan', () => {
 
     expect(verslag).toMatchObject({ aangenomen: 1, afgekeurd: 1, nietVerzonden: 0 });
     expect(keten.aangeboden.map((b) => b.identificatie)).toEqual(['41', '41', '41']);
-    // Hoogstens één taak per bericht (migratie 0034): de taak die er al is, blijft de enige.
+    // De open taak blijft de enige; opnieuw versturen kan daarna vanuit die taak (R-033).
     expect(wachtrij.taken).toHaveLength(1);
+  });
+
+  it('GC-210: is de taak niet verzonden al afgehandeld, dan geeft een late afkeur weer precies één open taak', async () => {
+    const { wachtrij, keten, verzender } = opstelling();
+    keten.aanbiedingen = ['transportfout', 'transportfout', 'aangenomen'];
+    await verzender.ronde(vlietdorp, NU);
+    await verzender.ronde(vlietdorp, '2027-02-19T09:00:00.000Z');
+    // Op 2027-02-19 handelt de consulent de taak `niet verzonden` af.
+    wachtrij.afgehandeld.add(wachtrij.taken[0]!);
+
+    // Op 2027-02-22 neemt de keten het bericht alsnog aan. Het antwoord met retourcode 0001 komt op 2027-02-23.
+    await verzender.ronde(vlietdorp, '2027-02-22T09:00:00.000Z');
+    expect(wachtrij.taken).toHaveLength(1);
+    keten.retour = JSON.stringify({ ...RETOUR, uitkomst: 'afgekeurd', retourcodes: ['0001'] });
+    const verslag = await verzender.ronde(vlietdorp, '2027-02-23T09:00:00.000Z');
+    await verzender.ronde(vlietdorp, '2027-02-24T09:00:00.000Z');
+
+    expect(verslag).toMatchObject({ afgekeurd: 1 });
+    expect(wachtrij.taken).toEqual([
+      { melding: 'M-1', bericht: 'UB-1', aanleiding: 'niet verzonden' },
+      { melding: 'M-1', bericht: 'UB-1', aanleiding: 'afgekeurd' },
+    ]);
+    expect(wachtrij.taken.filter((t) => !wachtrij.afgehandeld.has(t))).toHaveLength(1);
+  });
+
+  it('is de taak uitgebleven al afgehandeld, dan geeft een afkeur daarna ook een nieuwe taak', async () => {
+    const { wachtrij, keten, verzender } = opstelling();
+    await verzender.ronde(vlietdorp, NU);
+    await verzender.ronde(vlietdorp, '2027-02-19T09:00:00.000Z');
+    wachtrij.afgehandeld.add(wachtrij.taken[0]!);
+    // Nog steeds geen antwoord: dezelfde aanleiding geeft geen tweede taak.
+    expect(await verzender.ronde(vlietdorp, '2027-02-22T09:00:00.000Z')).toMatchObject({ uitgebleven: 0 });
+
+    keten.retour = JSON.stringify({ ...RETOUR, uitkomst: 'afgekeurd', retourcodes: ['0001'] });
+    await verzender.ronde(vlietdorp, '2027-02-23T09:00:00.000Z');
+
+    expect(wachtrij.taken.map((t) => t.aanleiding)).toEqual(['uitgebleven', 'afgekeurd']);
+  });
+
+  it('blijft na een afgehandelde taak niet verzonden ook het antwoord uit, dan is dat een nieuwe taak', async () => {
+    const { wachtrij, keten, verzender } = opstelling();
+    keten.aanbiedingen = ['transportfout', 'transportfout', 'aangenomen'];
+    await verzender.ronde(vlietdorp, NU);
+    await verzender.ronde(vlietdorp, '2027-02-19T09:00:00.000Z');
+    wachtrij.afgehandeld.add(wachtrij.taken[0]!);
+    await verzender.ronde(vlietdorp, '2027-02-22T09:00:00.000Z');
+
+    // Aangenomen op maandag 2027-02-22: de termijn loopt tot en met donderdag 2027-02-25.
+    await verzender.ronde(vlietdorp, '2027-02-26T09:00:00.000Z');
+
+    expect(wachtrij.taken.map((t) => t.aanleiding)).toEqual(['niet verzonden', 'uitgebleven']);
   });
 
   it('een aangenomen bericht krijgt nooit de taak niet verzonden, ook niet na de retourtermijn', async () => {

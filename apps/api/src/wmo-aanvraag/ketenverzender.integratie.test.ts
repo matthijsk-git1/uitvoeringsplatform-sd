@@ -335,14 +335,36 @@ describe('de verzender als ketenverzender_<gemeente> (ADR-0038, optie 4A)', () =
       'retourbericht uitgebleven',
     ]);
 
-    // Komt het antwoord alsnog en keurt het af, dan blijft het bij die ene taak (de unieke index).
+    // Komt het antwoord alsnog en keurt het af, dan blijft het bij die ene open taak.
     await zetAanwijzing(aanvraag, 'afkeuren');
     await verzender.ronde(vlietdorp, '2027-02-23T10:00:00.000Z');
     expect(await retour(bericht)).toMatchObject({ uitkomst: 'afgekeurd' });
     expect(await taken(melding)).toHaveLength(1);
   });
 
-  it('de database weigert een tweede taak bij hetzelfde bericht, en een taak retourbericht zonder bericht of aanleiding', async () => {
+  it('is de taak niet verzonden al afgehandeld, dan geeft een late afkeur een nieuwe open taak (GC-210)', async () => {
+    const { aanvraag, melding, bericht } = await berichtInWachtrij('transportfout');
+    await verzender.ronde(vlietdorp, NU);
+    await verzender.ronde(vlietdorp, '2027-02-19T09:00:00.000Z');
+    const [taak] = await beheerder.selectFrom('taak').select('id').where('uitgaand_bericht', '=', bericht).execute();
+    await beheerder
+      .insertInto('taakafhandeling')
+      .values({
+        taak: taak!.id,
+        afgehandeld_door: 'proef',
+        tijdstip: '2027-02-19T10:00:00.000Z',
+        reden: 'synthetische reden',
+      })
+      .execute();
+
+    await zetAanwijzing(aanvraag, 'afkeuren');
+    await verzender.ronde(vlietdorp, '2027-02-22T09:00:00.000Z');
+    await verzender.ronde(vlietdorp, '2027-02-23T09:00:00.000Z');
+
+    expect((await taken(melding)).map((t) => t.aanleiding).sort()).toEqual(['afgekeurd', 'niet verzonden']);
+  });
+
+  it('de database weigert een tweede taak met dezelfde aanleiding bij een bericht, en een taak retourbericht zonder bericht of aanleiding', async () => {
     const { melding, bericht } = await berichtInWachtrij('afkeuren');
     await verzender.ronde(vlietdorp, NU);
     const db = databases.voor(vlietdorp);
@@ -351,9 +373,9 @@ describe('de verzender als ketenverzender_<gemeente> (ADR-0038, optie 4A)', () =
     await expect(
       db
         .insertInto('taak')
-        .values({ ...taak, uitgaand_bericht: bericht, aanleiding: 'uitgebleven' })
+        .values({ ...taak, uitgaand_bericht: bericht, aanleiding: 'afgekeurd' })
         .execute(),
-    ).rejects.toThrow(/taak_een_per_uitgaand_bericht/);
+    ).rejects.toThrow(/taak_een_per_bericht_en_aanleiding/);
     await expect(
       db
         .insertInto('taak')

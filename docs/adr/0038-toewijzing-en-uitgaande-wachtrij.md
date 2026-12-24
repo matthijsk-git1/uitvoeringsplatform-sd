@@ -429,3 +429,19 @@ officer en het klantpanel in R-031 en R-032.
 - De toewijzing en het WMO301 ontstaan in de transactie die bekendmaakt. Per post is dat het vastleggen van de verzending.
   De toewijzingsdatum is het tijdstip van vastleggen. Of de toewijzing gemaakt kan worden, toetst het systeem ook al bij
   het vaststellen.
+
+### Een late afkeur geeft weer een taak (2026-12-24, AUD-023, #485)
+
+- Akkoord van Matthijs op 2026-12-24 op migratie 0064 en het extra leesrecht. Dit vervangt "hoogstens één taak per uitgaand bericht" uit
+  stap C5: een afkeur na een afgehandelde taak gaf geen werk meer, en dan wist niemand dat de aanbieder geen opdracht had.
+- Per bericht is er hoogstens één taak **per aanleiding** (`niet verzonden`, `uitgebleven`, `afgekeurd`), en nooit een nieuwe naast een
+  open taak (`vraagtNieuweTaak` in `domain/retourtaak.ts`). Is de vorige taak afgehandeld en gebeurt er daarna iets anders, dan is dat
+  een nieuwe taak. Bestaande taken veranderen niet.
+- De verzender leest daarvoor ook `taak.aanleiding`, en van `taakafhandeling` alleen `taak`: dát een taak is afgehandeld, niet door wie,
+  wanneer of waarom. Hij schrijft niets extra. Down weigert zolang een bericht twee taken heeft.
+- Vanuit een open taak `niet verzonden` kan de consulent opnieuw versturen zodra het bericht is afgekeurd. Is het goedgekeurd, dan
+  handelt dezelfde handeling alleen de taak af, zoals na `uitgebleven`. Zonder antwoord blijft het `409`, `bericht nog niet verzonden`.
+- De werkplek toont bij een open taak de afkeur met de retourcode, ook als de taak om iets anders ontstond.
+- [Q] Handelt de consulent een open taak af op een scherm van vóór de afkeur, dan ziet hij die niet en komt er geen nieuwe taak. Het venster
+  is klein; dichtmaken vraagt dat het scherm meestuurt wat de consulent zag.
+- [Q] Hoelang de verzender naar een antwoord blijft vragen, blijft open tot er een echte aansluiting is (#485).

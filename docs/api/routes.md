@@ -105,7 +105,8 @@ en de auditregel met de beheerder als actor.
 - `POST /meldingen/:id/taken/:taak/opnieuw-versturen` (de consulent van de melding verstuurt de toewijzing opnieuw
   vanuit een open taak `retourbericht`: een nieuw bericht met een nieuwe identificatie en hetzelfde toewijzingsnummer,
   de taak afgehandeld en een auditregel `opnieuw versturen`; 404 met een auditregel bij geen toegang of een andere
-  soort taak, 409 met `reden` als de taak al is afgehandeld of er al een later bericht is, 422 met `reden` zonder BSN
+  soort taak, 409 met `reden` als de taak al is afgehandeld, er al een later bericht is of het
+  bericht nog wacht op verzenden, 422 met `reden` zonder BSN
   of buiten de BRP; R-033, ADR-0038)
 - `POST /meldingen/:id/taken/:taak/niet-opnieuw-versturen` (dezelfde consulent handelt de taak af zonder nieuw
   bericht, met een verplichte `reden` van hoogstens 500 tekens; de reden staat bij de afhandeling, niet in de audit

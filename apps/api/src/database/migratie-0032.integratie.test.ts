@@ -99,6 +99,7 @@ const BUITEN_BEREIK = [
   'beschikking',
   'bericht',
   'taak',
+  'taakafhandeling',
 ];
 
 /** Een bekendgemaakte beschikking (GC-158: bekendgemaakt op 2027-02-15 om 11:00 Nederlandse tijd); geeft aanvraag en melding. */
@@ -254,10 +255,11 @@ describe('migratie 0032: de toewijzing aan de aanbieder en de uitgaande wachtrij
         // Sinds migratie 0034 voegt de verzender de taak `retourbericht` toe (R-032).
         taak: 'I',
       });
-      // Ook geen enkele kolom van wat buiten bereik is; van een taak alleen of ze er is (migratie 0034).
+      // Ook geen enkele kolom van wat buiten bereik is; van een taak alleen of ze er is, waarom, en of ze is afgehandeld
+      // (migratie 0034 en 0064).
       for (const tabel of BUITEN_BEREIK) {
         expect(await leesbaar(trx, 'ketenverzender_vlietdorp', tabel)).toEqual(
-          tabel === 'taak' ? ['id', 'soort', 'uitgaand_bericht'] : [],
+          { taak: ['id', 'soort', 'uitgaand_bericht', 'aanleiding'], taakafhandeling: ['taak'] }[tabel] ?? [],
         );
       }
       // De verzender van de ene gemeente bestaat niet als rol met rechten in deze database voor een andere gemeente.

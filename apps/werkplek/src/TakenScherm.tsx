@@ -21,7 +21,7 @@ import {
   REDEN_NIET_OPNIEUW_VERSTUREN_MAX,
   verstuurOpnieuw,
 } from './bff/taken';
-import { aanleiding, aanleidingRetourtaak, taaksoort, tijdstip } from './opmaak';
+import { aanleiding, aanleidingRetourtaak, heeftAfkeur, taaksoort, tijdstip } from './opmaak';
 import { useWaarschuwBijVertrek } from './useWaarschuwBijVertrek';
 import './overzicht.css';
 import './taken.css';
@@ -45,6 +45,10 @@ const KOLOMMEN = [
 async function laad(): Promise<MijnTaken | 'fout'> {
   return haalTaken().catch(() => 'fout' as const);
 }
+
+/** Het bericht is nog niet weg en het systeem probeert het zelf (R-032). Na een afkeur kan de consulent wel opnieuw versturen (R-033). */
+const wachtOpVerzenden = ({ retourbericht }: MijnTaak): boolean =>
+  retourbericht?.aanleiding === 'niet verzonden' && !heeftAfkeur(retourbericht);
 
 export function TakenScherm({ peildatum }: { peildatum: string | undefined }) {
   const [stand, zetStand] = useState<MijnTaken | 'fout'>();
@@ -215,7 +219,7 @@ export function TakenScherm({ peildatum }: { peildatum: string | undefined }) {
         </Button>
       );
     }
-    if (t.soort === 'retourbericht' && t.retourbericht?.aanleiding === 'niet verzonden') {
+    if (t.soort === 'retourbericht' && wachtOpVerzenden(t)) {
       // R-032: het systeem biedt dit bericht zelf opnieuw aan; opnieuw versturen kan niet (R-033). De consulent
       // handelt de taak af met een reden, bijvoorbeeld nadat de zorg anders is geregeld.
       return (
@@ -256,7 +260,7 @@ export function TakenScherm({ peildatum }: { peildatum: string | undefined }) {
   }
 
   function redenformulier(taak: MijnTaak) {
-    const nietVerzonden = taak.retourbericht?.aanleiding === 'niet verzonden';
+    const nietVerzonden = wachtOpVerzenden(taak);
     return (
       <form noValidate onSubmit={(e) => void afhandelenZonderVersturen(e, taak)}>
         <Heading level={3}>

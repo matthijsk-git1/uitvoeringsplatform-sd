@@ -527,6 +527,24 @@ describe('mijn taken: een taak retourbericht afhandelen zonder opnieuw te verstu
       expect(verzoek?.body).toEqual({ reden: 'De zorg loopt via een andere aanbieder.' });
     });
   });
+
+  it.each(['niet verzonden', 'uitgebleven'] as const)(
+    'een open taak %s waarvan het bericht intussen is afgekeurd: dat staat er, en opnieuw versturen kan (AUD-023)',
+    async (aanleiding) => {
+      const [taak] = takenNietVerzonden.taken;
+      bff.routes['GET /api/taken'] = ok({
+        taken: [{ ...taak, retourbericht: { aanleiding, retourcodes: ['0001'] } }],
+      });
+      open();
+
+      const [rij] = await rijen();
+      expect(rij?.join(' | ')).toContain('De aanbieder keurde de toewijzing af (retourcode 0001).');
+      expect(rij?.join(' | ')).not.toContain('het versturen mislukt steeds');
+      expect(
+        screen.getByRole('button', { name: 'Toewijzing van melding M-4 opnieuw versturen naar de aanbieder' }),
+      ).toBeDefined();
+    },
+  );
 });
 
 describe('mijn taken zonder rol consulent', () => {

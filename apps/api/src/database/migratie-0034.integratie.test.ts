@@ -65,11 +65,21 @@ const constraints = async (trx: Transaction<Schema>) =>
     )
   ).rows.map((r) => r.naam);
 
+/**
+ * Up van 0034 draait alleen opnieuw zolang er geen taak is die pas later mocht: `niet verzonden` (migratie 0042) of een tweede taak bij
+ * hetzelfde bericht (migratie 0064). De proefdatabase kan die van een andere test hebben.
+ */
+async function zonderLatereTaken(trx: Transaction<Schema>): Promise<void> {
+  await sql`delete from taakafhandeling where taak in (select id from taak where soort = 'retourbericht')`.execute(trx);
+  await sql`delete from taak where soort = 'retourbericht'`.execute(trx);
+}
+
 describe('migratie 0034: de taak retourbericht', () => {
   it('de verzender voegt een taak toe en leest alleen of ze er is; de kennisgever en teambeheer niets erbij', async () => {
     await inTerugdraaiendeTransactie(async (trx) => {
       expect(await rechten(trx, 'ketenverzender_vlietdorp')).toEqual({
-        leest: ['id', 'soort', 'uitgaand_bericht'],
+        // De aanleiding sinds migratie 0064.
+        leest: ['aanleiding', 'id', 'soort', 'uitgaand_bericht'],
         i: true,
         u: false,
         d: false,
@@ -82,6 +92,7 @@ describe('migratie 0034: de taak retourbericht', () => {
 
   it('up mag twee keer; down haalt de taken retourbericht, de kolommen en de rechten weg en mag twee keer; daarna weer up (LES-0014)', async () => {
     await inTerugdraaiendeTransactie(async (trx) => {
+      await zonderLatereTaken(trx);
       await m0034.up(trx);
       await m0034.up(trx);
       expect(await constraints(trx)).toEqual([
@@ -108,6 +119,7 @@ describe('migratie 0034: de taak retourbericht', () => {
   it('up weigert als de rol van de verzender ontbreekt, met de aanwijzing voor het volume', async () => {
     await inTerugdraaiendeTransactie(async (trx) => {
       await sql`alter role ketenverzender_vlietdorp rename to ketenverzender_weg`.execute(trx);
+      await zonderLatereTaken(trx);
       await sql`savepoint probeer`.execute(trx);
       const fout = await m0034.up(trx).then(
         () => undefined,

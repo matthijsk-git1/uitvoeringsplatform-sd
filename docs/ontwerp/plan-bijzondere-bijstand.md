@@ -202,3 +202,4 @@ De vragen kunnen nu naar de deskundigen: ze staan per persoon in
 | 2026-12-24 | Bronnen, regels, concept-cases en dit plan opgesteld; wacht op IB1 tot en met IB8 | Claude Code |
 | 2026-12-24 | Akkoord op alle adviezen, IB1 tot en met IB8. Geen besluit om te bouwen | Matthijs |
 | 2026-12-24 | ADR-0047 tot en met ADR-0050 besloten, elk met een eigen akkoord. Geen besluit om te bouwen | Matthijs |
+| 2026-12-24 | Twaalf lessen uit de praktijk goedgekeurd (`lessen-uit-de-praktijk.md`) | Matthijs |

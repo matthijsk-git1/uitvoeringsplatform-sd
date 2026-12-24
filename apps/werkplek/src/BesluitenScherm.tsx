@@ -29,6 +29,7 @@ import type { Ik } from './bff/ik';
 import { useFocusNa } from './focus-na';
 import { datum, datumOfOnbekend, tijdstip } from './opmaak';
 import { Uitkomstplek } from './Uitkomstplek';
+import { useWaarschuwBijVertrek } from './useWaarschuwBijVertrek';
 import './verslag.css';
 
 // Besluiten (PL6; R-029 en R-030, ADR-0037): wat wacht op de toets (rol toetser) of op vaststellen (rol
@@ -200,6 +201,7 @@ export function BesluitScherm({ aanvraag, ik }: { aanvraag: string; ik: Ik }) {
   const [reden, zetReden] = useState('');
   const [redenFout, zetRedenFout] = useState<string | undefined>();
   const focusNa = useFocusNa();
+  useWaarschuwBijVertrek(reden !== '');
 
   /** Naar boven: daar staat de nieuwe stand, en onder de plek van de oude knop kan intussen een andere handeling staan. */
   function meld(tekst: string): void {
@@ -230,6 +232,15 @@ export function BesluitScherm({ aanvraag, ik }: { aanvraag: string; ik: Ik }) {
   const magToetsen = besluit?.stand === 'wacht op toets' && ik.rollen.includes('toetser');
   const vaststelwoorden = VASTSTELLEN[besluit?.kanaal ?? 'portaal'];
   const magVaststellen = besluit?.stand === 'wacht op vaststellen' && ik.rollen.includes('besluitvormer');
+
+  /** Annuleren wist de getypte reden bewust, met de fout die erbij hoorde. */
+  function annuleerTerugsturen(): void {
+    if (bezig) return;
+    zetReden('');
+    zetRedenFout(undefined);
+    zetFout(null);
+    naarStap('geen', TERUGSTUREN_KNOP);
+  }
 
   async function goedkeuren() {
     if (bezig || besluit === undefined) return;
@@ -352,7 +363,7 @@ export function BesluitScherm({ aanvraag, ik }: { aanvraag: string; ik: Ik }) {
                       id={TERUGSTUREN_KNOP}
                       purpose="secondary"
                       disabled={bezig}
-                      onClick={() => naarStap('terugsturen', REDEN)}
+                      onClick={() => !bezig && naarStap('terugsturen', REDEN)}
                     >
                       Terugsturen
                     </Button>
@@ -368,19 +379,20 @@ export function BesluitScherm({ aanvraag, ik }: { aanvraag: string; ik: Ik }) {
                     fout={redenFout}
                   >
                     {(koppeling) => (
-                      <textarea {...koppeling} rows={4} value={reden} onChange={(e) => zetReden(e.target.value)} />
+                      <textarea
+                        {...koppeling}
+                        rows={4}
+                        value={reden}
+                        readOnly={bezig}
+                        onChange={(e) => zetReden(e.target.value)}
+                      />
                     )}
                   </Veld>
                   <div className="uitvoeringsplatform-verslag__knoppen">
                     <Button type="submit" purpose="primary" disabled={bezig}>
                       Terugsturen naar de consulent
                     </Button>
-                    <Button
-                      type="button"
-                      purpose="secondary"
-                      disabled={bezig}
-                      onClick={() => naarStap('geen', TERUGSTUREN_KNOP)}
-                    >
+                    <Button type="button" purpose="secondary" disabled={bezig} onClick={annuleerTerugsturen}>
                       Annuleren
                     </Button>
                   </div>

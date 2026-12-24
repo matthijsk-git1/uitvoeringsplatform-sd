@@ -13,7 +13,7 @@ browseropslag gemaakt.
 | Verslag, inhoud en reden per onderwerp | Bestaande vergelijking met de opgeslagen onderwerpen. |
 | Verslag, uitleg bij niet overnemen van een correctie | Beschermd zolang de uitleg is ingevuld. Annuleren van de afhandeling wist de uitleg bewust. |
 | Conceptbeschikking, inclusief motivering, omvang en reden buiten berichtenverkeer | Alle velden, met dezelfde vergelijking als bij aanbieden. Witruimte aan de randen telt niet mee. |
-| Besluiten, reden van terugsturen | Nog te beschermen, na AUD-003 (dat werk wijzigt hetzelfde scherm). |
+| Besluiten, reden van terugsturen | Beschermd zolang de reden is ingevuld. Annuleren wist haar bewust. |
 | Taken, reden van afhandeling | Beschermd zolang de reden is ingevuld. Annuleren wist haar bewust. |
 | Herverdelen en overdragen, toelichting (Wmo en Jeugd) | Beschermd zolang de toelichting is ingevuld. Zolang die er staat, opent of sluit een knop bij een regel geen formulier; annuleren wist haar bewust. |
 | Documenten, omschrijving en bestandskeuze (Wmo en Jeugd) | Beschermd zolang er een bestand is gekozen of een omschrijving staat. |

@@ -231,6 +231,40 @@ describe('toetsen (R-029)', () => {
     expect(screen.queryByRole('button', { name: 'Goedkeuren' })).toBeNull();
   });
 
+  it('de getypte reden: een waarschuwing bij vertrek tot annuleren of versturen, ook na een fout (AUD-021)', async () => {
+    bff.routes[ZAAK] = ok(besluitWachtOpToets);
+    bff.routes[TERUGSTUREN] = () => ({ status: 503 });
+    open('/besluiten/A-6', toetser);
+    const waarschuwt = () => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
+    const typ = (tekst: string) =>
+      fireEvent.change(screen.getByLabelText('Reden van het terugsturen'), { target: { value: tekst } });
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Terugsturen' }));
+    expect(waarschuwt()).toBe(false);
+    typ('Synthetisch: de omvang is niet gemotiveerd.');
+    expect(waarschuwt()).toBe(true);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Terugsturen naar de consulent' }));
+    await screen.findByRole('alert');
+    expect((screen.getByLabelText('Reden van het terugsturen') as HTMLTextAreaElement).value).toBe(
+      'Synthetisch: de omvang is niet gemotiveerd.',
+    );
+    expect(waarschuwt()).toBe(true);
+
+    // Annuleren wist de reden bewust, en de fout die erbij hoorde.
+    fireEvent.click(screen.getByRole('button', { name: 'Annuleren' }));
+    expect(waarschuwt()).toBe(false);
+    expect(screen.queryByRole('alert')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Terugsturen' }));
+    expect((screen.getByLabelText('Reden van het terugsturen') as HTMLTextAreaElement).value).toBe('');
+
+    typ('Synthetisch: nog een keer.');
+    bff.routes[TERUGSTUREN] = ok({ ...besluitWachtOpToets, stand: 'teruggestuurd' });
+    fireEvent.click(screen.getByRole('button', { name: 'Terugsturen naar de consulent' }));
+    await uitkomstMetFocus('is teruggestuurd naar de consulent');
+    expect(waarschuwt()).toBe(false);
+  });
+
   it('annuleren bij terugsturen: de knoppen komen terug, met de focus op Terugsturen', async () => {
     bff.routes[ZAAK] = ok(besluitWachtOpToets);
     open('/besluiten/A-6', toetser);

@@ -24,10 +24,10 @@
   font-weight: 600;
 }
 
+/* Elk invoerelement met een rand; een keuzevakje en een keuzerondje niet (AUD-093). */
 .uitvoeringsplatform-veld textarea,
-.uitvoeringsplatform-veld input[type='text'],
-.uitvoeringsplatform-veld input[type='tel'],
-.uitvoeringsplatform-veld input[type='search'] {
+.uitvoeringsplatform-veld
+  input:is([type='text'], [type='tel'], [type='search'], [type='email'], [type='date'], [type='file']) {
   font: inherit;
   color: inherit;
   padding: 0.5rem;
@@ -38,10 +38,29 @@
 }
 
 .uitvoeringsplatform-veld textarea[aria-invalid='true'],
-.uitvoeringsplatform-veld input[type='text'][aria-invalid='true'],
-.uitvoeringsplatform-veld input[type='tel'][aria-invalid='true'],
-.uitvoeringsplatform-veld input[type='search'][aria-invalid='true'] {
+.uitvoeringsplatform-veld
+  input:is(
+    [type='text'],
+    [type='tel'],
+    [type='search'],
+    [type='email'],
+    [type='date'],
+    [type='file']
+  )[aria-invalid='true'] {
   border-color: var(--uitvoeringsplatform-color-fout);
+}
+
+/* Een datum heeft een vaste lengte: zo staat het kalenderknopje naast de datum en niet aan de andere kant van het scherm. */
+.uitvoeringsplatform-veld input[type='date'] {
+  inline-size: 14rem;
+  max-inline-size: 100%;
+}
+
+/* De browser tekent in deze twee een eigen knop: zonder vaste hoogte zijn ze hoger dan een tekstveld.
+   Een regel tekst, plus de witruimte en de rand van een tekstveld. */
+.uitvoeringsplatform-veld input:is([type='date'], [type='file']) {
+  block-size: calc(1lh + 1rem + 4px);
+  padding-block: 0.4375rem;
 }
 
 .uitvoeringsplatform-veld input[type='search'] {

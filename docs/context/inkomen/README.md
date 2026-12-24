@@ -13,7 +13,7 @@ vanaf 2027-01-01, met synthetische gegevens.
 | --- | --- |
 | `regels.md` | De regels R-060 tot en met R-072. R-050 tot en met R-059 zijn vrijgelaten voor het lopende werk aan Wmo en Jeugd |
 | `woordenlijst.md` | De begrippen, met de namen die de code straks kan gebruiken |
-| `wacht-op-plan/` | De concept-cases V-I1 tot en met V-I17, met rekenvoorbeelden; geen golden cases |
+| `wacht-op-plan/` | De concept-cases V-I1 tot en met V-I21, met rekenvoorbeelden; geen golden cases |
 | `open-vragen.md` | De vragen per deskundige, met wat ze tegenhouden |
 
 De bronnen staan in `docs/bronnen/bronregister.md` (B-073 tot en met B-087, en aanvullingen op B-007 en B-052).
@@ -28,6 +28,6 @@ invordering en beslag, Suwinet en andere bronnen, loonheffing en statistiek. Kom
 
 1. Matthijs kiest over de beslispunten IB1 tot en met IB8 in het plan.
 2. Een jurist en een uitkeringsadministrateur lezen `regels.md` en de rekenvoorbeelden na.
-3. Elk van de vier ontwerpvoorstellen wordt een eigen ADR, met een eigen akkoord.
+3. De vier ontwerpvoorstellen zijn uitgewerkt en besloten: ADR-0047 tot en met ADR-0050 (2026-12-24).
 4. Pas daarna een apart besluit over bouwen. Bij de eerste bouwstap komt `inkomen/regels.md` in de lijst van
    `apps/api/src/regel-ids.test.ts`, en worden de artikelen opnieuw gelezen in de versie van 2027.

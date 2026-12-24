@@ -1,0 +1,132 @@
+# ADR-0050: Inkomen: eigen databaserollen voor het domein en voor het betaalproces
+
+- Status: besloten
+- Datum: 2026-12-24
+- Beslisser: Matthijs (akkoord op 2026-12-24). Dit ADR werkt IB8 uit `docs/ontwerp/plan-bijzondere-bijstand.md` uit. Het is geen besluit
+  om te bouwen.
+
+## Context
+
+Een medewerker van de Wmo of Jeugd mag niets zien van een inkomenszaak, ook niet dát er een is (R-072, B-073 art. 65). Nu houdt vooral de code de domeinen uit elkaar.
+
+- [F] De rol `app_<gemeente>` heeft rechten op alle tabellen van de Wmo én van Jeugd (AUD-087). Een test bewaakt dat code van het ene domein geen tabel van het andere noemt
+  (`domeingrenzen.test.ts`).
+- [F] Vier processen of taken hebben al een eigen rol met minder rechten: `kennisgever_`, `teambeheer_`, `ketenverzender_` en `vernietiger_` (ADR-0012).
+- [F] De audit is één tabel per gemeente. De app-rol leest haar helemaal, onder meer voor "wie zag mijn gegevens" (ADR-0036). In een auditregel staat het objecttype.
+- [F] Documenten staan in één bucket per gemeente, en de API heeft daar één sleutel voor (ADR-0030).
+- [F] Rollen ontstaan alleen op een leeg volume (`infra/compose/init/01-gemeenten.sh`). Een migratie weigert als haar rol er niet is. De naam `ketenverzender` staat buiten `docs/` in 87
+  bestanden (AUD-105).
+
+## Opties
+
+### 1. Met welke rol werkt de code van Inkomen?
+
+#### Optie 1A: de app-rol, zoals Wmo en Jeugd
+- Voor: niets nieuws in te richten. [F]
+- Tegen: een vergeten filter in Wmo-code kan inkomensgegevens tonen. [P]
+
+#### Optie 1B: een eigen rol `inkomen_<gemeente>`, en `betaler_<gemeente>` voor het betaalproces
+- Voor: de database houdt de domeinen uit elkaar, ook als de code een fout heeft. [P]
+- Tegen: twee rollen, wachtwoorden en verbindingen per gemeente erbij. [F]
+- Tegen: het is één API-proces met beide wachtwoorden. Wie het proces overneemt, heeft ze allebei. [F]
+
+#### Optie 1C: een eigen database voor Inkomen
+- Voor: de sterkste scheiding. [P]
+- Tegen: persoon, team, audit en herstel lopen dan over twee databases, en ADR-0003 moet open. [F]
+
+### 2. Wat ziet elke rol van de audit?
+
+#### Optie 2A: een regel in de database per rol (row level security)
+De app-rol ziet geen regels met een objecttype van Inkomen, en de rol van Inkomen alleen die. Toevoegen mogen ze allebei.
+- Voor: één audit per gemeente blijft. [P]
+- Tegen: verandert de tabel waar het herstel het gevoeligst voor is (LES-0014). Daarom eerst beproefd; zie "Beproefd". [F]
+
+#### Optie 2B: een eigen audittabel voor Inkomen
+- Voor: geen verandering aan `audit`. [P]
+- Tegen: elke controle op de audit, en het herstel, moet dan twee tabellen kennen. [P]
+
+#### Optie 2C: niets doen
+- Tegen: elke Wmo-query op de audit kan laten zien dat iemand een inkomenszaak heeft. [F]
+
+### 3. Waar staan de documenten?
+
+#### Optie 3A: een eigen bucket `gemeente-<naam>-inkomen` met een eigen sleutel
+- Voor: dezelfde grens als in de database. Het besluit van de Raad kan iets over een rechtszaak zeggen. [P]
+- Tegen: een bucket en een geheim per gemeente erbij. [F]
+
+#### Optie 3B: de bestaande bucket
+- Voor: niets extra. [F]
+- Tegen: de sleutel van de Wmo opent dan ook deze stukken. [F]
+
+### 4. Hoe komt een rol op een gevulde database?
+
+#### Optie 4A: een herhaalbaar beheercommando, met één lijst van rollen
+- Voor: geen gegevens weggooien voor een nieuwe rol. Het init-script gebruikt dezelfde lijst. [P]
+- Tegen: het commando maakt rollen aan en heeft dus de zwaarste rechten. Het draait alleen met de hand. [P]
+
+#### Optie 4B: zoals nu, het volume weggooien
+- Voor: genoeg voor een lokale PoC. [F]
+- Tegen: we bewijzen dan nooit dat het platform kan groeien zonder opnieuw te beginnen. [P]
+
+## Besluit
+
+**1B, 2A, 3A en 4A.** Akkoord van Matthijs op 2026-12-24.
+
+### Wat elke rol mag
+
+| Rol | Leest | Voegt toe | Kan niet |
+| --- | --- | --- | --- |
+| `inkomen_<gemeente>` | de tabellen van Inkomen, `persoon`, `team`, `teamlid`, `medewerker`, `afwezigheid`, `gemeente_instelling`, `instemming_portaal`, `kennisgevingvoorkeur`, de eigen auditregels | de tabellen van Inkomen, `persoon` met herkomst, `audit` | tabellen van de Wmo of Jeugd; iets wijzigen of verwijderen; een betaalpoging schrijven |
+| `betaler_<gemeente>` | een view met vrijgegeven opdrachten: kenmerk, bedrag, rekeningnummer en naam, tot de eindstand er is | pogingen, antwoorden, een taak en `audit` | een aanvraag, feit, berekening, besluit of document zien; iets vrijgeven |
+| `app_<gemeente>` | wat ze nu leest, en van `audit` alles behalve Inkomen | wat ze nu toevoegt | elke tabel van Inkomen |
+
+Voor gedeeld werk krijgen drie bestaande rollen iets kleins erbij, met een test per kolom:
+
+- `kennisgever_`: wie en wanneer bij een bericht van Inkomen, zonder inhoud. De mail zegt niet waar het over gaat.
+- `teambeheer_`: of een medewerker nog werk heeft in een inkomensteam. Het antwoord is ja of nee (ADR-0042, optie 4A).
+- `vernietiger_`: of Inkomen een persoon nog kent. Een inkomenszaak vernietigen is een later besluit.
+
+### Vrijgeven door een derde persoon
+
+De database weigert een rij in `betaalvrijgave` van iemand die een versie van het concept opsloeg, het aanbood of het besluit vaststelde (R-069, V-I11). Dat is een trigger, want een check kan niet in een
+andere tabel kijken.
+
+**Wat dit niet doet:** de naam van de medewerker komt van de API. De trigger vangt dus een vergeten toets in de API, en geen API die een verkeerde naam opgeeft. Tegen een beheerder van de database helpt hij ook niet.
+
+### Rollen toevoegen
+
+- Eén lijst met de rollen per gemeente. Het init-script, het commando en de proefscripts lezen die lijst.
+- Het commando maakt aan wat ontbreekt en laat staan wat er is, ook een wachtwoord. Het verwijdert nooit een rol. Tweemaal draaien geeft hetzelfde als eenmaal.
+- Volgorde: eerst het commando, dan de migratie met de rechten. De migratie blijft weigeren als de rol ontbreekt.
+- Elke nieuwe rol krijgt de bestaande toets dat ze geen verbinding krijgt met de database van een andere gemeente.
+
+### Wat we niet doen
+
+- Wmo en Jeugd blijven samen onder de app-rol. Of dat moet veranderen, is AUD-087.
+- Geen apart API-proces voor Inkomen. Dat kan later zonder de rechten te veranderen, en haalt het nadeel van optie 1B weg.
+
+## Beproefd op 2026-12-24
+
+Op een wegwerp-postgres 16, met verzonnen gegevens. Niets daarvan staat in de repository.
+
+- [F] Met row level security op `audit` als extra migratie slaagt `scripts/ci/test-herstel-schema.sh` helemaal, ook met een back-up van vóór die migratie en van vóór migratie 0006.
+- [F] De app-rol krijgt "permission denied" op een tabel van Inkomen en ziet in de audit alleen Wmo-regels. De rol van Inkomen ziet alleen de eigen regels. De beheerrol ziet alles.
+- [F] De trigger weigert de vrijgave door de voorbereider en door de besluitvormer, en laat een derde toe.
+- [F] Een tweede poging zonder vastgelegde beslissing (ADR-0049) wordt door de database geweigerd.
+- [F] Rollen toevoegen aan een gevulde database lukt, ook een tweede keer, en de gegevens staan er daarna nog.
+
+De proef gebruikte een klein model van de tabellen, want het echte schema is er nog niet. De proef met het herstel gebruikte wel alle echte migraties.
+
+## Gevolgen
+
+- Positief: "een Wmo-medewerker ziet niets" rust op de database, en niet op een filter dat iemand kan vergeten.
+- Positief: het betaalproces kent alleen wat het nodig heeft om te betalen.
+- Negatief: `persoon` blijft gedeeld. Wmo-code kan zien dat de gemeente iemand kent, maar niet waarvan. Dat is bij Jeugd ook zo.
+- Negatief: "wie zag mijn gegevens" (R-024) kan voor een inwoner met meer domeinen niet meer in één query. Elk domein levert zijn eigen deel, met zijn eigen rol.
+- Negatief: de verbindingen per gemeente nemen toe. Bij veel gemeenten telt dat; zie de open vraag in ADR-0012.
+- Omkeerbaarheid: hoog. Rechten intrekken of samenvoegen is een migratie zonder gegevens. Alleen de documenten moeten dan verhuizen.
+
+## Open punten
+
+- [Q] P2 en P3, privacyfunctionaris: is een nieuwe DPIA nodig, en mag iemand in twee domeinen dezelfde inwoner behandelen?
+- [Q] F1, controller: is een derde persoon nodig bij elk bedrag? Zo nee, dan versoepelt de trigger en niet de rol.

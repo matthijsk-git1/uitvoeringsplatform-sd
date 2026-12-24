@@ -43,6 +43,7 @@ let opslag: GeheugenJeugdopslag;
 let aanwijzing: Gezagsaanwijzing | undefined;
 let nu: string;
 let teller: number;
+let toets: KinderenToetsen;
 let kinderen: KinderenTonen;
 let aanvragen: JeugdhulpAanvragen;
 let eigen: EigenJeugdaanvragen;
@@ -91,7 +92,7 @@ beforeEach(() => {
   const brp = new GesimuleerdeBrp(SYNTHETISCHE_BRP);
   const sleutels = new HmacKindsleutels('een synthetisch geheim van genoeg tekens');
   const nieuwId = () => String((teller += 1));
-  const toets = new KinderenToetsen(bron, brp, opslag, nieuwId);
+  toets = new KinderenToetsen(bron, brp, opslag, nieuwId);
   kinderen = new KinderenTonen(toets, opslag, sleutels, () => nu);
   aanvragen = new JeugdhulpAanvragen(toets, opslag, sleutels, brp, () => nu, nieuwId);
   eigen = new EigenJeugdaanvragen(toets, opslag, () => nu);
@@ -586,6 +587,14 @@ describe('de eigen aanvragen', () => {
     );
   });
 
+  it('een besluit per post: pas na de verzending ziet de ouder dat het er is, en niet wat erin staat', async () => {
+    const { id } = await aangevraagd();
+    opslag.verzondenBesluiten.set(id, { dagtekening: '2027-03-15', verzondenOp: '2027-03-17' });
+    const besluit = { dagtekening: '2027-03-15', bericht: null, verzondenOp: '2027-03-17' };
+    expect(await eigen.bekijk(KAROLIEN)).toMatchObject([{ id, besluit }]);
+    expect(await eigen.inzien(KAROLIEN, id)).toMatchObject({ id, besluit });
+  });
+
   it('wie niets aanvroeg, krijgt een lege lijst zonder dat de bron iets gevraagd wordt', async () => {
     expect(await eigen.bekijk(KAREL)).toEqual([]);
     expect(opslag.audit).toEqual([]);
@@ -655,6 +664,22 @@ describe('de eigen aanvragen', () => {
     await expect(eigen.inzien(kyona, id)).rejects.toBeInstanceOf(NietBeschikbaar);
     expect(opslag.vaststellingen).toEqual([]);
     expect(regels()).toHaveLength(1);
+  });
+});
+
+describe('de aanvrager bij een handeling van de gemeente (R-043)', () => {
+  it('legt vast wat de bron zei, of de uitkomst onder de lock als die anders is', async () => {
+    const { id } = await aangevraagd();
+    const aanvrager = await toets.vanDeAanvrager(VLIETDORP, id, 'brief openen', nu);
+    expect(aanvrager?.bevoegdheid.uitkomst).toBe('bevoegd');
+    await opslag.binnen(VLIETDORP, async (o) => {
+      await aanvrager?.legVast(o);
+      await aanvrager?.legVast(o, 'niet bevoegd');
+    });
+    expect(uitkomsten()).toEqual([
+      ['brief openen', 'eenhoofdig ouderlijk gezag', 'bevoegd'],
+      ['brief openen', 'eenhoofdig ouderlijk gezag', 'niet bevoegd'],
+    ]);
   });
 });
 

@@ -114,6 +114,27 @@ Functionaliteit: Jeugdhulp aanvragen voor een kind
     Dan krijgt "Karolien" een e-mail die naar het besluit verwijst
     En noemt geen e-mail aan "Karolien" het kind "Kyona", de aanvraag of jeugdhulp
 
+  # R-043; B-007 art. 2:8, 3:41, 6:7 en 6:8 [F]; ADR-0031, aanvulling 2026-12-23 [P]. GC-198.
+  Scenario: Een besluit over jeugdhulp dat nog op de post moet, is niet bekendgemaakt
+    Gegeven "Karolien" wil over haar aanvraag jeugdhulp geen berichten in het portaal
+    En "Jasmijn" heeft een toekenning aangeboden op de aanvraag van "Karolien" voor "Kyona"
+    Als "Jamila" de toekenning van jeugdhulp vaststelt
+    Dan heeft "Jasmijn" bij de aanvraag jeugdhulp een taak "besluit versturen"
+    En staat bij het jeugddossier nog geen laatste dag voor bezwaar
+    En heeft "Karolien" geen besluit bij de berichten
+    En heeft de jeugdhulpaanbieder nog geen toewijzing voor die aanvraag
+
+  # R-043, R-044; B-007 art. 3:41, 6:7 en 6:8 [F]; ADR-0031, aanvulling 2026-12-23 [P]. GC-198.
+  Scenario: Een besluit over jeugdhulp per post bekendmaken
+    Gegeven "Karolien" wil over haar aanvraag jeugdhulp geen berichten in het portaal
+    En "Jasmijn" heeft een toekenning aangeboden op de aanvraag van "Karolien" voor "Kyona"
+    En "Jamila" heeft die toekenning van jeugdhulp vastgesteld
+    Als "Jasmijn" de brief met het besluit opent en vastlegt dat hij vandaag is verstuurd
+    Dan ziet "Karolien" bij haar aanvraag jeugdhulp dat het besluit vandaag per post is verstuurd
+    En heeft "Karolien" geen besluit bij de berichten
+    En kan er tot zes weken na het versturen bezwaar tegen het besluit worden gemaakt
+    En krijgt de jeugdhulpaanbieder één bericht met "Kyona" als cliënt en "Karolien" als gezagsdrager
+
   # --- De aanbieder (R-044, R-045) --------------------------------------------------------
 
   # R-044; B-061 OP001 en OP002 [F]. V-J16.

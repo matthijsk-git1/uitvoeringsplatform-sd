@@ -8,16 +8,22 @@ import {
   bekendgemaaktJeugdbesluit,
   conceptJeugdbesluit,
   leegJeugdbesluit,
+  perPostVerstuurdJeugdbesluit,
+  teVersturenJeugdbesluit,
 } from './voorbeelden/jeugdbesluit';
-import { jeugdbesluitBekendgemaakt } from './voorbeelden/jeugdbesluit-bekendgemaakt';
+import { jeugdbesluitBrief } from './voorbeelden/jeugdbesluit-brief';
+import { jeugdbesluitBekendgemaakt, jeugdbesluitVastgesteldVoorPost } from './voorbeelden/jeugdbesluit-vastgesteld';
+import { jeugdbesluitVerzonden } from './voorbeelden/jeugdbesluit-verzonden';
 import {
   terVaststelling,
   terVaststellingMetBezwaar,
+  terVaststellingPerPost,
   terVaststellingZonderBericht,
 } from './voorbeelden/jeugdbesluit-ter-vaststelling';
 import { geenJeugdbesluiten, jeugdbesluiten } from './voorbeelden/jeugdbesluiten';
 import {
   jeugdzaak,
+  jeugdzaakBesluitTeVersturen,
   jeugdzaakInAndereGemeente,
   jeugdzaakInBehandeling,
   jeugdzaakMetWoonplaats,
@@ -406,6 +412,133 @@ describe('het besluit voorbereiden (R-043)', () => {
   });
 });
 
+describe('een besluit per post versturen (R-043)', () => {
+  const BRIEF = `POST ${PAD}/besluit/brief`;
+  const VERZENDING = `POST ${PAD}/besluit/verzending`;
+  const DAG = 'Dag waarop de brief is verstuurd';
+  const VASTLEGGEN = 'Verzending vastleggen';
+  const JA = 'Ja, het besluit is verstuurd';
+  beforeEach(() => {
+    bff.ingelogd(jeugdconsulent);
+    bff.routes[BESLUIT] = ok(teVersturenJeugdbesluit);
+    bff.routes[BRIEF] = ok(jeugdbesluitBrief);
+  });
+  const besluit = () => open('/jeugd/aanvragen/JA-1/besluit');
+
+  it('vastgesteld: niets meer te bewerken, en nog geen brief op het scherm', async () => {
+    besluit();
+
+    expect(await screen.findByRole('button', { name: 'Brief openen' })).toBeTruthy();
+    expect(screen.queryByRole('form', { name: 'Besluit' })).toBeNull();
+    expect(screen.queryByText(jeugdbesluitBrief.motivering)).toBeNull();
+    expect(verstuurd(BRIEF)).toEqual([]);
+  });
+
+  it('de brief: aan wie, de tekst en hoe bezwaar kan, zonder adres en zonder laatste dag; afdrukken kan', async () => {
+    let afgedrukt = 0;
+    window.print = () => void (afgedrukt += 1);
+    besluit();
+    await klik('Brief openen');
+
+    const brief = await screen.findByRole('article', { name: 'Besluit op uw aanvraag voor jeugdhulp' });
+    expect(brief.textContent).toMatch(/Olga Synthetisch/);
+    expect(brief.textContent).toMatch(/22 februari 2027/);
+    expect(brief.textContent).toContain(jeugdbesluitBrief.motivering);
+    expect(brief.textContent).toMatch(/binnen zes weken na de dag waarop dit besluit is bekendgemaakt/);
+    expect(brief.textContent).not.toMatch(/Bezwaar kan tot en met/);
+    expect(screen.getByText(/^In de brief staat geen adres/)).toBeTruthy();
+    await klik('Brief afdrukken');
+    expect(afgedrukt).toBe(1);
+  });
+
+  it.each([
+    ['aanvrager niet bevoegd', /geen gezag over het kind/],
+    ['kind twaalf geworden', /Het kind is twaalf geworden/],
+    ['gezagsbron niet bereikbaar', /De gezagsbron antwoordt niet/],
+  ])('geen brief (422, %s): waarom', async (reden, tekst) => {
+    bff.routes[BRIEF] = geweigerd(422, reden);
+    besluit();
+    await klik('Brief openen');
+
+    const melding = await screen.findByText(tekst);
+    expect(melding.textContent).toMatch(/^De brief is niet geopend\./);
+    expect(screen.queryByRole('article')).toBeNull();
+  });
+
+  it('de verzending: de dag, dan bevestigen, en daarna het bekendgemaakte besluit met de laatste dag voor bezwaar', async () => {
+    besluit();
+    await screen.findByRole('button', { name: 'Brief openen' });
+    vul(DAG, '2027-02-23');
+    await klik(VASTLEGGEN);
+    expect(verstuurd(VERZENDING)).toEqual([]);
+    expect(screen.getByText(/Dit kan niet worden teruggedraaid\./)).toBeTruthy();
+    bff.routes[VERZENDING] = () => {
+      bff.routes[BESLUIT] = ok(perPostVerstuurdJeugdbesluit);
+      return { status: 200, lichaam: jeugdbesluitVerzonden };
+    };
+    await klik(JA);
+
+    expect(await screen.findByText(/^Vastgelegd: het besluit is verstuurd op 23 februari 2027/)).toBeTruthy();
+    expect(screen.getByText('Per post verstuurd op').nextElementSibling?.textContent).toBe('23 februari 2027');
+    expect(screen.getByText('Bezwaar kan tot en met').nextElementSibling?.textContent).toBe('6 april 2027');
+    expect(verstuurd(VERZENDING)[0]?.body).toEqual({ dag: '2027-02-23' });
+    expect(await screen.findByText(/^Op uw aanvraag van 8 februari 2027 kennen wij/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: VASTLEGGEN })).toBeNull();
+  });
+
+  it('zonder dag: een melding bij het veld, en er gaat niets naar de API', async () => {
+    besluit();
+    await screen.findByRole('button', { name: 'Brief openen' });
+    await klik(VASTLEGGEN);
+
+    expect(await screen.findByText('Vul de dag in waarop de brief op de post ging.')).toBeTruthy();
+    expect(verstuurd(VERZENDING)).toEqual([]);
+  });
+
+  it.each([
+    ['verzenddag in de toekomst', 'De dag ligt in de toekomst. Leg de verzending pas vast als de brief op de post is.'],
+    ['verzenddag voor het vaststellen', 'Op die dag was het besluit nog niet vastgesteld.'],
+    ['brief nog niet geopend', 'Op die dag was de brief nog niet geopend. Open de brief eerst, en druk hem dan af.'],
+  ])('geweigerd (422, %s): bij het veld', async (reden, tekst) => {
+    bff.routes[VERZENDING] = geweigerd(422, reden);
+    besluit();
+    await screen.findByRole('button', { name: 'Brief openen' });
+    vul(DAG, '2027-02-23');
+    await klik(VASTLEGGEN);
+    await klik(JA);
+
+    expect(await screen.findByText(tekst)).toBeTruthy();
+    expect(screen.getByLabelText(DAG).getAttribute('aria-invalid')).toBe('true');
+  });
+
+  it('intussen al verstuurd (409): dat staat er, en het scherm toont wat er nu geldt', async () => {
+    bff.routes[VERZENDING] = () => {
+      bff.routes[BESLUIT] = ok(perPostVerstuurdJeugdbesluit);
+      return { status: 409, lichaam: { message: 'x', statusCode: 409, reden: 'al bekendgemaakt' } };
+    };
+    besluit();
+    await screen.findByRole('button', { name: 'Brief openen' });
+    vul(DAG, '2027-02-23');
+    await klik(VASTLEGGEN);
+    await klik(JA);
+
+    expect(
+      await screen.findByText(/^De verzending is niet vastgelegd\..*al vastgesteld en bekendgemaakt/),
+    ).toBeTruthy();
+    expect(await screen.findByText(/^Op uw aanvraag van 8 februari 2027 kennen wij/)).toBeTruthy();
+  });
+
+  it('op de aanvraag: een taak met een link naar het besluit, en niets meer te wijzigen aan de woonplaats', async () => {
+    bff.routes[ZAAK] = ok(jeugdzaakBesluitTeVersturen);
+    open('/jeugd/aanvragen/JA-1');
+
+    expect(await screen.findByText('Besluit versturen.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Taak afhandelen: Besluit versturen' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Woonplaats vastleggen' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Woonplaats wijzigen' })).toBeNull();
+  });
+});
+
 describe('vaststellen en bekendmaken (R-043)', () => {
   const VRAAG = 'Vaststellen en bekendmaken';
   const JA = 'Ja, vaststellen en bekendmaken';
@@ -474,6 +607,21 @@ describe('vaststellen en bekendmaken (R-043)', () => {
     await klik(VRAAG);
     expect(screen.queryByText(/De toewijzing gaat daarna naar de aanbieder/)).toBeNull();
     expect(screen.getByText(/Dit kan niet worden teruggedraaid\./)).toBeTruthy();
+  });
+
+  it('per post: de besluitvormer leest dat vooraf, en vaststellen maakt nog niets bekend', async () => {
+    bff.routes[EEN] = ok(terVaststellingPerPost);
+    bff.routes[VASTSTELLEN] = ok(jeugdbesluitVastgesteldVoorPost);
+    een();
+    expect(await screen.findByText(/^De ouder stemde niet in met berichten via het portaal\./)).toBeTruthy();
+    await klik('Vaststellen');
+    expect(screen.getByText(/^De consulent verstuurt het besluit daarna per post/)).toBeTruthy();
+    expect(screen.queryByText(/als bericht in het portaal/)).toBeNull();
+    await klik('Ja, vaststellen');
+
+    const melding = (await screen.findByText(/^Het besluit is vastgesteld, met als dagtekening/)).textContent;
+    expect(melding).toMatch(/22 februari 2027\. De consulent verstuurt het per post/);
+    expect(melding).not.toMatch(/bekendgemaakt/);
   });
 
   it('staat er iets in de weg, dan is er geen knop', async () => {

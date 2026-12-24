@@ -287,8 +287,13 @@ const eigenJeugdaanvraagSchema = z.object({
   voorziening: z.string(),
   datumVanOntvangst: z.string(),
   beslissing: leestermijnSchema,
-  /** Het besluit, als het is bekendgemaakt (R-043 van jeugd): de dag, en het bericht waar het in staat. */
-  besluit: z.object({ dagtekening: z.string(), bericht: z.string() }).nullable(),
+  /**
+   * Het besluit, als het is bekendgemaakt (R-043 van jeugd): de dag, en het bericht waar het in staat. Ging het per post, dan is er
+   * geen bericht en staat er wanneer het is verstuurd.
+   */
+  besluit: z
+    .object({ dagtekening: z.string(), bericht: z.string().nullable(), verzondenOp: z.string().nullable() })
+    .nullable(),
 });
 export const eigenJeugdaanvragenSchema = z.array(eigenJeugdaanvraagSchema);
 export const jeugdaanvraagSchema = eigenJeugdaanvraagSchema.extend({

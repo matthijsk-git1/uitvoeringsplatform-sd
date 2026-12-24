@@ -36,7 +36,9 @@ let document: string | undefined;
 let consulent: string | undefined;
 let aanvragenVooraf: number | undefined;
 let eerdereToewijzing: JeugdtoewijzingInDeWachtrij | undefined;
-let vastgesteld: { readonly bezwaarTot: string } | undefined;
+let vastgesteld: { readonly bezwaarTot: string | null } | undefined;
+let berichtenViaHetPortaal = true;
+let verstuurd: { readonly dag: string; readonly brief: string } | undefined;
 let weigering: (Geweigerd & { readonly openstaand?: readonly string[] }) | undefined;
 export function nieuwScenario(): void {
   aanvraag = undefined;
@@ -45,6 +47,8 @@ export function nieuwScenario(): void {
   aanvragenVooraf = undefined;
   eerdereToewijzing = undefined;
   vastgesteld = undefined;
+  berichtenViaHetPortaal = true;
+  verstuurd = undefined;
   weigering = undefined;
 }
 
@@ -116,10 +120,16 @@ export const RondDeEmailsAf = (gemeente: string) =>
 
 // De ouder
 
+/** Geldt voor de aanvraag die de ouder hierna doet: het vakje over het portaal blijft leeg. */
+export const WilGeenBerichtenInHetPortaal = () =>
+  Interaction.where(`#actor wil geen berichten over de aanvraag jeugdhulp in het portaal`, () => {
+    berichtenViaHetPortaal = false;
+  });
+
 export const VraagJeugdhulpAan = (kind: string) =>
   Interaction.where(`#actor vraagt jeugdhulp aan voor ${kind}`, async (actor) => {
     const voor = vandaag();
-    const bevestigd = await VraagJeugdhulpInHetPortaal.as(actor).vraagAan(kind);
+    const bevestigd = await VraagJeugdhulpInHetPortaal.as(actor).vraagAan(kind, berichtenViaHetPortaal);
     aanvraag = { ...bevestigd, ouder: actor.name, kind, dagen: [voor, vandaag()] };
   });
 
@@ -191,6 +201,12 @@ export const ProbeerDeToekenningVanJeugdhulpVastTeStellen = () =>
   Interaction.where(`#actor probeert de toekenning van jeugdhulp vast te stellen`, async (actor) => {
     const uitkomst = await WerkMetJeugd.as(actor).stelVast(nummerVanDeAanvraag());
     weigering = 'geweigerd' in uitkomst ? uitkomst : { geweigerd: '(niet geweigerd)' };
+  });
+
+export const VerstuurHetBesluitPerPost = () =>
+  Interaction.where(`#actor opent de brief met het besluit en legt vast dat hij is verstuurd`, async (actor) => {
+    const dag = vandaag();
+    verstuurd = { dag, ...(await WerkMetJeugd.as(actor).verstuurBesluitPerPost(nummerVanDeAanvraag(), dag)) };
   });
 
 export const VerstuurDeJeugdtoewijzingOpnieuw = () =>
@@ -316,7 +332,22 @@ export const HetBesluitInHetBericht = () =>
 
 /** De laatste dag voor bezwaar zoals het vaststellen hem gaf. */
 export const laatsteDagVoorBezwaar = (): string =>
-  uitEenEerdereStap(vastgesteld, 'besluit dat is bekendgemaakt').bezwaarTot;
+  uitEenEerdereStap(vastgesteld?.bezwaarTot ?? undefined, 'besluit dat is bekendgemaakt');
+
+/** Wat er per post is verstuurd: de dag en de tekst van de brief. */
+export const deVerstuurdeBrief = () => uitEenEerdereStap(verstuurd, 'besluit dat per post is verstuurd');
+
+export const DagWaaropHetBesluitIsVerstuurd = () =>
+  Question.about('wanneer het besluit volgens de eigen aanvraag per post is verstuurd', (actor) =>
+    VraagJeugdhulpInHetPortaal.as(actor).besluitVerstuurdOp(nummerVanDeAanvraag()),
+  );
+
+/** Zes weken na de dag van versturen, of de eerste werkdag daarna (R-043); welke dag precies, staat in GC-198. */
+export const BezwaartermijnHoortBijHetVersturen = () =>
+  Question.about('of de laatste dag voor bezwaar bij de dag van versturen hoort', async (actor) => {
+    const { bezwaarTot } = await WerkMetJeugd.as(actor).dossier(nummerVanDeAanvraag());
+    return bezwaarTot !== null && hoortBij(deVerstuurdeBrief().dag, bezwaarTot, 42);
+  });
 
 /** De mails aan het eigen adres van de ouder; wacht tot er een naar het besluit verwijst. */
 export const MailsOverDeAanvraag = (ouder: string, verwijzing: string) =>
@@ -360,6 +391,11 @@ async function toewijzingVan(actor: Acteur, gemeente: string): Promise<Jeugdtoew
   if (gevonden === null) throw new Error('Geen toewijzing bij de aanvraag jeugdhulp');
   return gevonden;
 }
+
+export const HeeftEenJeugdtoewijzing = (gemeente: string) =>
+  Question.about('of er een toewijzing van jeugdhulp is', async (actor) => {
+    return (await BeheerJeugdtestgegevens.as(actor).toewijzingBij(gemeente, nummerVanDeAanvraag())) !== null;
+  });
 
 export const DeJeugdtoewijzing = (gemeente: string) =>
   Question.about('de toewijzing van jeugdhulp', (actor) => toewijzingVan(actor, gemeente));

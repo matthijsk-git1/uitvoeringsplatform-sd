@@ -33,6 +33,7 @@ export const leegJeugdbesluit: JeugdbesluitVoorbereiden = {
   beoordelingOntbreekt: ['betrokkenheid van het kind', 'verantwoordelijke'],
   woonplaatsHoudtTegen: 'woonplaats niet vastgelegd',
   besluit: null,
+  verzondenOp: null,
 };
 
 /** Alles ingevuld en opgeslagen; aanbieden kan. */
@@ -54,6 +55,12 @@ export const conceptJeugdbesluit: JeugdbesluitVoorbereiden = {
 export const aangebodenJeugdbesluit: JeugdbesluitVoorbereiden = {
   ...conceptJeugdbesluit,
   stand: 'wacht op vaststellen',
+};
+
+/** Vastgesteld voor een ouder die niet instemde met het portaal: de consulent verstuurt het per post. */
+export const teVersturenJeugdbesluit: JeugdbesluitVoorbereiden = {
+  ...conceptJeugdbesluit,
+  stand: 'vastgesteld, nog te versturen',
 };
 
 export const bekendgemaaktJeugdbesluit: JeugdbesluitVoorbereiden = {
@@ -78,4 +85,11 @@ export const bekendgemaaktJeugdbesluit: JeugdbesluitVoorbereiden = {
     namens: 'namens het college van burgemeester en wethouders van Vlietdorp, teammanager sociaal domein',
     mandaatbesluit: 'Mandaatbesluit sociaal domein Vlietdorp 2026 (synthetisch)',
   },
+};
+
+/** Een dag na het vaststellen op de post gedaan: de termijn voor bezwaar loopt vanaf die dag. */
+export const perPostVerstuurdJeugdbesluit: JeugdbesluitVoorbereiden = {
+  ...bekendgemaaktJeugdbesluit,
+  besluit: bekendgemaaktJeugdbesluit.besluit && { ...bekendgemaaktJeugdbesluit.besluit, bezwaarTot: '2027-04-06' },
+  verzondenOp: '2027-02-23',
 };

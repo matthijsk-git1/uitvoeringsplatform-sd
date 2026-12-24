@@ -251,6 +251,11 @@ stap 8, en zet op **Berichten** een e-mailadres op `example.nl` aan voor de mail
     bij de aanvraag, met de laatste dag voor bezwaar.
 17. Bij Jasmijn staat nu de taak **bekendmaking aan de andere ouder**, want Ewald heeft ook gezag. Ze sluit haar zelf af.
 
+**Zonder berichten via het portaal** gaat het besluit per post. Vraag met `karolien` jeugdhulp aan voor Kyona en laat het vakje over het portaal
+leeg; herhaal stap 9 (zonder de andere ouder), 13 en 14. Jamila kiest nu **Vaststellen**. Jasmijn krijgt de taak **Besluit versturen**: bij
+**Besluit** opent ze de brief, drukt hem af en legt vast wanneer hij is verstuurd. Pas dan loopt de termijn voor bezwaar en gaat de toewijzing
+weg. Karolien ziet in het portaal de dag van versturen, niet de tekst.
+
 Daarna de toewijzing aan de aanbieder (R-044 en R-045). Edwina en Esmee staan op hetzelfde adres, dus een telefoonnummer is niet nodig.
 
 18. Open bij Jasmijn de aanvraag. De kaart **Toewijzing aan de aanbieder** zegt eerst dat het bericht klaarstaat. Ververs na een halve minuut: de

@@ -179,7 +179,7 @@ describe('de andere ouder met gezag (R-040)', () => {
 
 describe('wat het besluit straks tegenhoudt (AUD-002, AUD-004)', () => {
   const kaart = async () => (await screen.findByRole('region', { name: 'Kind en aanvrager' })).textContent;
-  const PER_POST = /per post kan nog niet/;
+  const PER_POST = /Het besluit gaat daarom per post/;
   const TWAALF = /Vanaf die dag kan het besluit nog niet worden vastgesteld/;
 
   it('nog vóór het oppakken: de ouder stemde niet in met het portaal, en het kind wordt binnenkort twaalf', async () => {
@@ -204,14 +204,17 @@ describe('wat het besluit straks tegenhoudt (AUD-002, AUD-004)', () => {
     expect(tekst).not.toMatch(TWAALF);
   });
 
-  it('na het besluit valt er niets meer te waarschuwen', async () => {
-    bff.routes[ZAAK] = ok({ ...jeugdzaakBijnaTwaalfZonderPortaal, besluit: 'bekendgemaakt' });
-    open();
+  it.each(['vastgesteld, nog te versturen', 'bekendgemaakt'] as const)(
+    '%s: niets meer te waarschuwen',
+    async (besluit) => {
+      bff.routes[ZAAK] = ok({ ...jeugdzaakBijnaTwaalfZonderPortaal, besluit });
+      open();
 
-    const tekst = await kaart();
-    expect(tekst).not.toMatch(PER_POST);
-    expect(tekst).not.toMatch(TWAALF);
-  });
+      const tekst = await kaart();
+      expect(tekst).not.toMatch(PER_POST);
+      expect(tekst).not.toMatch(TWAALF);
+    },
+  );
 });
 
 describe('een blokkade voor de ouder (R-039)', () => {

@@ -149,6 +149,7 @@ export async function zaakdeelVan(
           andereOuderNodig: nodig,
           laatsteUitkomst,
           leeftijd,
+          teVersturen: besluit === 'vastgesteld, nog te versturen',
           bekendgemaakt: besluit === 'bekendgemaakt',
           toetsen: await opslag.toetsenBijHandelingen(aanvraag.id),
           toewijzing: naarAanbieder.reden,
@@ -167,8 +168,8 @@ export async function zaakdeelVan(
     stand: standVan(aanvraag.toewijzing, geslotenOp),
     besluit,
     taken,
-    kind: { naam: naam(kind), leeftijd, wordtTwaalfOp },
-    aanvrager: { naam: naam(ouder) },
+    kind: { naam: naamVan(kind), leeftijd, wordtTwaalfOp },
+    aanvrager: { naam: naamVan(ouder) },
     instemmingPortaal: aanvraag.instemmingPortaalOp !== null,
     gezag,
     andereOuder: {
@@ -220,7 +221,7 @@ const alsRegel = (zaak: Zaakdeel): JeugdwerkRegel => ({
 const opVolgorde = (a: JeugdwerkRegel, b: JeugdwerkRegel): number =>
   Number(a.besluit === 'bekendgemaakt') - Number(b.besluit === 'bekendgemaakt') || opBeslisdatum(a, b);
 
-const naam = (p: { readonly voornamen: string | null; readonly achternaam: string | null } | null): string =>
+export const naamVan = (p: { readonly voornamen: string | null; readonly achternaam: string | null } | null): string =>
   [p?.voornamen, p?.achternaam].filter((deel) => deel).join(' ');
 
 export class JeugdzakenBehandelen {

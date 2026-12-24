@@ -15,6 +15,7 @@ import { IjwBerichten } from './adapters/ijw/ijw-berichten.js';
 import { IjwXsd } from './adapters/ijw/xsd.js';
 import { HmacKindsleutels, leesKindsleutelGeheim } from './adapters/kindsleutel.js';
 import { Beoordelen } from './application/beoordelen.js';
+import { BesluitPerPost } from './application/besluit-per-post.js';
 import { BesluitVoorbereiden } from './application/besluit-voorbereiden.js';
 import { DossierSluiten } from './application/dossier-sluiten.js';
 import { EigenJeugdaanvragen } from './application/eigen-jeugdaanvragen.js';
@@ -97,6 +98,12 @@ import { WoonplaatsVastleggen } from './application/woonplaats-vastleggen.js';
       provide: Jeugdbesluiten,
       useFactory: (opslag: JeugdwerkOpslag, toets: KinderenToetsen, berichten: Toewijzingsberichten) =>
         new Jeugdbesluiten(opslag, toets, berichten, () => nuAlsTijdstip(), randomUUID),
+      inject: [JeugdwerkOpslag, KinderenToetsen, Toewijzingsberichten],
+    },
+    {
+      provide: BesluitPerPost,
+      useFactory: (opslag: JeugdwerkOpslag, toets: KinderenToetsen, berichten: Toewijzingsberichten) =>
+        new BesluitPerPost(opslag, toets, berichten, () => nuAlsTijdstip()),
       inject: [JeugdwerkOpslag, KinderenToetsen, Toewijzingsberichten],
     },
     {

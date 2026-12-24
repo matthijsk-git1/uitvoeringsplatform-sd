@@ -74,6 +74,12 @@ function Aanvraag({ aanvraag }: { aanvraag: Jeugdaanvraag }) {
           <>
             <dt>Besluit van</dt>
             <dd>{datum(aanvraag.besluit.dagtekening)}</dd>
+            {aanvraag.besluit.verzondenOp !== null && (
+              <>
+                <dt>Per post verstuurd op</dt>
+                <dd>{datum(aanvraag.besluit.verzondenOp)}</dd>
+              </>
+            )}
           </>
         )}
         <dt>Berichten via dit portaal</dt>
@@ -81,13 +87,17 @@ function Aanvraag({ aanvraag }: { aanvraag: Jeugdaanvraag }) {
       </dl>
       {aanvraag.besluit === null && !aanvraag.instemmingPortaal && (
         <Paragraph>
-          U krijgt het besluit niet via dit portaal. Per post kan in deze proef nog niet. Neem contact op met de
-          gemeente als u vragen heeft over uw aanvraag.
+          U krijgt het besluit per post, niet via dit portaal. Neem contact op met de gemeente als u vragen heeft over
+          uw aanvraag.
         </Paragraph>
       )}
       {aanvraag.besluit !== null && (
         <Paragraph>
-          <Link href={`/berichten/${encodeURIComponent(aanvraag.besluit.bericht)}`}>Lees het besluit</Link>
+          {aanvraag.besluit.bericht === null ? (
+            'U krijgt het besluit per post. Daarin staat ook hoe u bezwaar kunt maken.'
+          ) : (
+            <Link href={`/berichten/${encodeURIComponent(aanvraag.besluit.bericht)}`}>Lees het besluit</Link>
+          )}
         </Paragraph>
       )}
       <Kaart titel="Uw hulpvraag">

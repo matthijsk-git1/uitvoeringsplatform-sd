@@ -70,6 +70,7 @@ export interface Schema {
   jeugdbesluitconcept: JeugdbesluitconceptTabel;
   jeugdaanbieding: JeugdaanbiedingTabel;
   jeugdbesluit: JeugdbesluitTabel;
+  jeugdbesluit_verzending: JeugdbesluitVerzendingTabel;
   jeugdbericht: JeugdberichtTabel;
   jeugdkennisgeving: JeugdkennisgevingTabel;
   jeugdbericht_voor_kennisgeving: JeugdberichtVoorKennisgevingView;
@@ -966,10 +967,22 @@ export interface JeugdbesluitTabel {
   concept: number;
   /** De momentopname, als JSON; nooit loggen. */
   inhoud: ColumnType<unknown, string, never>;
-  /** De dag van bekendmaken in Nederlandse tijd. */
+  /** De dag van vaststellen in Nederlandse tijd; via het portaal ook de dag van bekendmaken. */
   dagtekening: string;
-  bekendgemaakt_op: ColumnType<Date, string, never>;
+  /** 'portaal' of 'post' (migratie 0058). */
+  kanaal: Generated<string>;
+  /** Null als het besluit per post gaat: dan maakt `jeugdbesluit_verzending` het bekend. */
+  bekendgemaakt_op: ColumnType<Date | null, string | null, never>;
   vastgesteld_door: string;
+}
+
+/** Wanneer de brief met een besluit op de post ging (migratie 0058); hoogstens één per besluit. */
+export interface JeugdbesluitVerzendingTabel {
+  aanvraag: string;
+  /** De dag van bekendmaken. */
+  verzonden_op: string;
+  actor: string;
+  tijdstip: ColumnType<Date, string, never>;
 }
 
 /** Een bericht voor de ouder in het portaal (ADR-0031, aanvulling 2026-12-22). */

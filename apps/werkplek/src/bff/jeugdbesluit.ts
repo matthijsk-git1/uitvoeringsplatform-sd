@@ -52,8 +52,8 @@ const vastSchema = z
   })
   .strict();
 
-/** Het besluit zoals het is bekendgemaakt: een momentopname. */
-const bekendgemaaktBesluitSchema = z
+/** Het besluit zoals het is vastgesteld: een momentopname. */
+const vastgesteldBesluitSchema = z
   .object({
     sjabloonversie: z.string(),
     dagtekening: z.string(),
@@ -68,11 +68,16 @@ const bekendgemaaktBesluitSchema = z
     motivering: z.string(),
     wettelijkVoorschrift: z.string(),
     rechtsmiddelen: z.string(),
-    bezwaarTot: z.string(),
     namens: z.string(),
     mandaatbesluit: z.string(),
   })
   .strict();
+
+/** De laatste dag voor bezwaar is er pas als het besluit is bekendgemaakt. */
+const bekendgemaaktBesluitSchema = vastgesteldBesluitSchema.extend({ bezwaarTot: z.string() }).strict();
+
+/** De brief met een vastgesteld besluit (`BRIEF_VELDEN` in de API): zonder adres, en nog zonder laatste dag voor bezwaar. */
+export const besluitbriefSchema = vastgesteldBesluitSchema.extend({ aanvraag: z.string(), aan: z.string() }).strict();
 
 /** `BESLUIT_VOORBEREIDEN_VELDEN` in de API. */
 export const jeugdbesluitVoorbereidenSchema = z
@@ -91,6 +96,8 @@ export const jeugdbesluitVoorbereidenSchema = z
     beoordelingOntbreekt: z.array(z.string()),
     woonplaatsHoudtTegen: woonplaatsSchema.shape.houdtTegen,
     besluit: bekendgemaaktBesluitSchema.nullable(),
+    /** De dag waarop het besluit op de post ging; null als het via het portaal ging of nog niet is verstuurd. */
+    verzondenOp: z.string().nullable(),
   })
   .strict();
 
@@ -117,19 +124,28 @@ export const jeugdbesluitTerVaststellingSchema = regelSchema
     gezag: gezagSchema,
     andereOuder: andereOuderSchema,
     woonplaats: woonplaatsSchema,
+    /** Per post maakt vaststellen het besluit nog niet bekend. */
+    kanaal: z.enum(['portaal', 'post']),
     /** Waarom vaststellen nu niet kan; een vaste reden, of null. Het gezag van dit moment staat er niet in. */
     houdtTegen: z.string().nullable(),
   })
   .strict();
 
-export const jeugdbesluitBekendgemaaktSchema = z
-  .object({ id: z.string(), dagtekening: z.string(), bezwaarTot: z.string() })
+export const jeugdbesluitVastgesteldSchema = z
+  /** `bezwaarTot` is null als het besluit nog per post moet worden verstuurd. */
+  .object({ id: z.string(), dagtekening: z.string(), bezwaarTot: z.string().nullable() })
+  .strict();
+
+export const jeugdbesluitVerzondenSchema = z
+  .object({ id: z.string(), verzondenOp: z.string(), bezwaarTot: z.string() })
   .strict();
 
 export type JeugdbesluitVoorbereiden = z.infer<typeof jeugdbesluitVoorbereidenSchema>;
 export type Jeugdbesluiten = z.infer<typeof jeugdbesluitenSchema>;
 export type JeugdbesluitTerVaststelling = z.infer<typeof jeugdbesluitTerVaststellingSchema>;
-export type JeugdbesluitBekendgemaakt = z.infer<typeof jeugdbesluitBekendgemaaktSchema>;
+export type JeugdbesluitVastgesteld = z.infer<typeof jeugdbesluitVastgesteldSchema>;
+export type JeugdbesluitVerzonden = z.infer<typeof jeugdbesluitVerzondenSchema>;
+export type Besluitbrief = z.infer<typeof besluitbriefSchema>;
 export type BekendgemaaktBesluit = z.infer<typeof bekendgemaaktBesluitSchema>;
 export type VasteTekst = z.infer<typeof vastSchema>;
 
@@ -171,6 +187,14 @@ export const slaBesluitOp = (
 export const biedBesluitAan = (aanvraag: string, versie: number): Promise<Jeugdhandeling<JeugdbesluitVoorbereiden>> =>
   stuurHandeling('POST', `${pad(aanvraag)}/aanbieden`, { versie }, jeugdbesluitVoorbereidenSchema);
 
+/** De brief van een vastgesteld besluit; de API vraagt eerst opnieuw wie het gezag heeft, en legt het openen vast. */
+export const openBesluitbrief = (aanvraag: string): Promise<Jeugdhandeling<Besluitbrief>> =>
+  stuurHandeling('POST', `${pad(aanvraag)}/brief`, undefined, besluitbriefSchema);
+
+/** De dag waarop de brief op de post ging; daarmee is het besluit bekendgemaakt. Niet terug te draaien. */
+export const legVerzendingVast = (aanvraag: string, dag: string): Promise<Jeugdhandeling<JeugdbesluitVerzonden>> =>
+  stuurHandeling('POST', `${pad(aanvraag)}/verzending`, { dag }, jeugdbesluitVerzondenSchema);
+
 /** Wat nu op vaststellen wacht; een auditregel per aanvraag met het doel `jeugdbesluit nemen`. */
 export async function haalJeugdbesluiten(): Promise<Jeugdbesluiten> {
   return json(await fetch('/api/jeugd/besluiten'), jeugdbesluitenSchema);
@@ -188,16 +212,16 @@ export async function haalJeugdbesluit(aanvraag: string): Promise<JeugdbesluitTe
 }
 
 /**
- * Vaststellen en bekendmaken in één handeling, met de versies van het concept en de beoordeling die het scherm toonde; de API
+ * Vaststellen, met het portaal meteen ook bekendmaken, met de versies van het concept en de beoordeling die het scherm toonde; de API
  * vraagt dan opnieuw wie het gezag heeft.
  */
 export const stelJeugdbesluitVast = (
   aanvraag: string,
   { versie, beoordelingsversie }: Pick<JeugdbesluitTerVaststelling, 'versie' | 'beoordelingsversie'>,
-): Promise<Jeugdhandeling<JeugdbesluitBekendgemaakt>> =>
+): Promise<Jeugdhandeling<JeugdbesluitVastgesteld>> =>
   stuurHandeling(
     'POST',
     `${terVaststelling(aanvraag)}/vaststellen`,
     { versie, beoordelingsversie },
-    jeugdbesluitBekendgemaaktSchema,
+    jeugdbesluitVastgesteldSchema,
   );

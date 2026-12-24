@@ -2,6 +2,7 @@ import type { Page } from 'playwright';
 import { teamnaam } from '../../drivers/context.ts';
 import {
   maakJeugdbesluitBekendAlsTestgegeven,
+  stelJeugdbesluitVastPerPostAlsTestgegeven,
   zetJeugdaanvraagKlaarAlsTestgegeven,
 } from '../../drivers/database/testgegevens-via-de-database.ts';
 import { type Scherm, TESTGEBRUIKERS, url } from './scherm.ts';
@@ -9,7 +10,7 @@ import { type Scherm, TESTGEBRUIKERS, url } from './scherm.ts';
 // De werkplek van Jeugd (R-041 van jeugd): Joost wijst een aanvraag van deze run toe aan Jasmijn, die haar opent, oppakt en
 // behandelt: de andere ouder, een blokkade, de beoordeling en een document (R-039, R-040, R-042), de woonplaats en het besluit
 // tot en met aanbieden (R-047, R-043). Jamila opent het besluit tot en met de vraag; vaststellen doet de check niet, want het
-// kind en de ouder hebben geen BSN; de toewijzing aan de aanbieder (R-044) komt daarom als testgegeven. Tot slot sluit Jasmijn
+// kind en de ouder hebben geen BSN; het vastgestelde besluit per post en de toewijzing aan de aanbieder (R-044) komen daarom als testgegeven. De brief zelf staat in het schermenboek. Tot slot sluit Jasmijn
 // het dossier (R-046). Een eigen Jeugdteam met een unieke naam per run (LES-0011). Leeg en de weigeringen staan in de componenttests
 // (`apps/werkplek/src/Jeugdschermen.test.tsx`) en het schermenboek. De doelbalk moet het doel van Jeugd noemen.
 
@@ -267,6 +268,26 @@ export const scherm: Scherm = {
         await pagina.getByRole('link', { name: aanvraag, exact: true }).click();
         await pagina.getByRole('button', { name: 'Vaststellen en bekendmaken', exact: true }).click();
         await pagina.getByRole('button', { name: 'Ja, vaststellen en bekendmaken', exact: true }).waitFor();
+      },
+    },
+    {
+      naam: 'jeugd: een besluit per post versturen, zonder dag de fout bij het veld',
+      wie: 'jeugdconsulent',
+      async zet(pagina) {
+        await stelJeugdbesluitVastPerPostAlsTestgegeven(aanvraag, jeugdconsulent.gemeente);
+        await pagina.goto(url(`/jeugd/aanvragen/${aanvraag}/besluit`));
+        await pagina.getByRole('button', { name: 'Brief openen', exact: true }).waitFor();
+        await pagina.getByRole('button', { name: 'Verzending vastleggen', exact: true }).click();
+        await pagina.getByText('Vul de dag in waarop de brief op de post ging.', { exact: true }).waitFor();
+      },
+    },
+    {
+      naam: 'jeugd: een besluit per post versturen, met de vraag',
+      wie: 'jeugdconsulent',
+      async zet(pagina) {
+        await pagina.getByLabel('Dag waarop de brief is verstuurd', { exact: true }).fill('2026-11-30');
+        await pagina.getByRole('button', { name: 'Verzending vastleggen', exact: true }).click();
+        await pagina.getByRole('button', { name: 'Ja, het besluit is verstuurd', exact: true }).waitFor();
       },
     },
     {

@@ -18,14 +18,18 @@ export type AfTeSluitenTaak = (typeof AF_TE_SLUITEN_TAKEN)[number];
 
 /** Een taak over de toewijzing noemt meteen waarom, zodat de consulent niet hoeft te zoeken (R-044). */
 export type Jeugdtaak =
-  'andere ouder' | 'kind twaalf geworden' | Exclude<AfTeSluitenTaak, 'toewijzing'> | `toewijzing: ${Toewijzingsreden}`;
+  | 'andere ouder'
+  | 'kind twaalf geworden'
+  | 'besluit versturen'
+  | Exclude<AfTeSluitenTaak, 'toewijzing'>
+  | `toewijzing: ${Toewijzingsreden}`;
 
 /** Welke soort de consulent met deze taak afsluit; undefined als ze niet met de hand dichtgaat. */
 export const afTeSluiten = (taak: string): AfTeSluitenTaak | undefined =>
   AF_TE_SLUITEN_TAKEN.find((t) => (t === 'toewijzing' ? taak.startsWith('toewijzing: ') : t === taak));
 
 /** De handelingen van de gemeente waarbij het gezag opnieuw wordt getoetst (R-039). */
-export const GETOETSTE_GEMEENTEHANDELINGEN = ['vaststellen', 'mailen'] as const;
+export const GETOETSTE_GEMEENTEHANDELINGEN = ['vaststellen', 'mailen', 'brief openen'] as const;
 export type GetoetsteGemeentehandeling = (typeof GETOETSTE_GEMEENTEHANDELINGEN)[number];
 
 /** De uitkomst van één toets bij een handeling van de gemeente. */
@@ -59,6 +63,8 @@ export function openTaken(zaak: {
   readonly leeftijd: number | null;
   /** In volgorde van tijd. */
   readonly toetsen: readonly ToetsBijHandeling[];
+  /** Is het besluit vastgesteld, en moet het nog per post worden verstuurd (R-043)? */
+  readonly teVersturen: boolean;
   readonly bekendgemaakt: boolean;
   /** Waarom de toewijzing nu iemand nodig heeft, of null (R-044, R-045). */
   readonly toewijzing: Toewijzingsreden | null;
@@ -75,6 +81,7 @@ export function openTaken(zaak: {
   if (laatste?.uitkomst === 'niet bevoegd' && isOpen(zaak.afgesloten, 'bevoegdheid veranderd', laatste.tijdstip)) {
     taken.push('bevoegdheid veranderd');
   }
+  if (zaak.teVersturen) taken.push('besluit versturen');
   const besluit = toetsen.filter((t) => t.handeling === 'vaststellen').at(-1);
   if (
     zaak.bekendgemaakt &&

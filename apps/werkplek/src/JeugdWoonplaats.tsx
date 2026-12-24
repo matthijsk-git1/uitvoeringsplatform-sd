@@ -4,7 +4,7 @@ import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
 import { Keuzegroep } from '@uitvoeringsplatform/design-system/keuzegroep';
 import { type FormEvent, useState } from 'react';
-import { type Jeugdzaak, WOONPLAATS_GRONDEN, WOONPLAATS_UITKOMSTEN } from './bff/jeugd';
+import { isVastgesteld, type Jeugdzaak, WOONPLAATS_GRONDEN, WOONPLAATS_UITKOMSTEN } from './bff/jeugd';
 import { legWoonplaatsVast } from './bff/jeugdhandeling';
 import { useFocusNa } from './focus-na';
 import { type Handelprops, hoofdletter, Knoppen, useHandeling } from './Jeugdhandeling';
@@ -52,7 +52,7 @@ export function JeugdWoonplaats({ zaak, onAfloop }: Handelprops) {
   return (
     <Kaart variant="overzicht" titel="Woonplaats van het kind">
       <Woonplaatsgegevens woonplaats={zaak.woonplaats} />
-      {zaak.stand === 'in behandeling' && zaak.besluit !== 'bekendgemaakt' && !open && (
+      {zaak.stand === 'in behandeling' && !isVastgesteld(zaak.besluit) && !open && (
         <Button id={KNOP} purpose="secondary" onClick={() => zetOpen(true)}>
           {zaak.woonplaats.vastgelegd === null ? 'Woonplaats vastleggen' : 'Woonplaats opnieuw vastleggen'}
         </Button>

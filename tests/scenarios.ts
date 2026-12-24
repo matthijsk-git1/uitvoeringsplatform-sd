@@ -216,6 +216,8 @@ export const UITGEVOERD: readonly string[] = [
   'De andere ouder heeft bezwaar',
   'Een toekenning van jeugdhulp vaststellen en bekendmaken',
   'De e-mail over het besluit noemt het kind en Jeugd niet',
+  'Een besluit over jeugdhulp dat nog op de post moet, is niet bekendgemaakt',
+  'Een besluit over jeugdhulp per post bekendmaken',
   'De aanbieder krijgt alleen wat nodig is',
   'Een afgekeurde toewijzing van jeugdhulp herstellen',
   'Het jeugddossier sluiten',
@@ -335,7 +337,7 @@ const VERNIETIGEN_IS_EEN_COMMANDO =
 const JEUGD_NIET_AANGEBODEN =
   'het scherm biedt dit niet aan; de weigering van de API toetst alleen de API-run (R-039, R-041 en R-046 van jeugd)';
 const JEUGD_SCHERM_ELDERS =
-  'het scherm toetsen de componenttest, axe en het schermenboek; een scenario met de hele voorgeschiedenis kost de job omgeving-browser te veel (R-040 en R-045 van jeugd, ADR-0021)';
+  'het scherm toetsen de componenttest, axe en het schermenboek; een scenario met de hele voorgeschiedenis kost de job omgeving-browser te veel (R-040, R-043 en R-045 van jeugd, ADR-0021)';
 const JEUGD_ZONDER_SCHERM =
   'de e-mail en het bericht voor de aanbieder hebben geen scherm in werkplek of portaal (R-043 en R-044 van jeugd)';
 
@@ -348,6 +350,8 @@ export const ALLEEN_VIA_DE_API: Readonly<Record<string, string>> = {
   'Zonder uitkomst over de andere ouder komt er geen besluit': JEUGD_SCHERM_ELDERS,
   'De andere ouder heeft bezwaar': JEUGD_SCHERM_ELDERS,
   'De e-mail over het besluit noemt het kind en Jeugd niet': JEUGD_ZONDER_SCHERM,
+  'Een besluit over jeugdhulp dat nog op de post moet, is niet bekendgemaakt': JEUGD_SCHERM_ELDERS,
+  'Een besluit over jeugdhulp per post bekendmaken': JEUGD_SCHERM_ELDERS,
   'De aanbieder krijgt alleen wat nodig is': JEUGD_ZONDER_SCHERM,
   'Een afgekeurde toewijzing van jeugdhulp herstellen': JEUGD_SCHERM_ELDERS,
   'Een jeugddossier met een open taak sluiten kan niet': JEUGD_NIET_AANGEBODEN,

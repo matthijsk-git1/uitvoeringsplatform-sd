@@ -65,7 +65,7 @@ describe('jeugdhulp aanvragen voor een kind (R-037)', () => {
     });
     // Wat er gebeurt zonder kruisje, staat erbij vóór de keuze (AUD-004).
     const uitleg = document.getElementById(vakje.getAttribute('aria-describedby') ?? '')?.textContent;
-    expect(uitleg).toMatch(/Zonder uw instemming kan de gemeente het besluit nog niet aan u bekendmaken/);
+    expect(uitleg).toMatch(/Zonder uw instemming krijgt u het besluit per post/);
     fireEvent.click(vakje);
     await vulInEnVerstuur();
 

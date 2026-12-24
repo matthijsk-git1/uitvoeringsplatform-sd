@@ -124,6 +124,16 @@ describe('de teams', () => {
     await waitFor(() => expect(document.activeElement?.contains(screen.getByRole('status'))).toBe(true));
   });
 
+  it('AUD-017: het scherm zegt vooraf dat een nieuw team nog geen zaken krijgt', async () => {
+    render(<App />);
+    await formulier('Team aanmaken');
+    const kaart = screen.getByRole('region', { name: 'Team aanmaken' });
+
+    expect(within(kaart).getByText(/Een nieuw team krijgt nog geen zaken/).textContent).toBe(
+      'Een nieuw team krijgt nog geen zaken. Nieuwe meldingen en aanvragen komen altijd bij het vaste team van de Wmo of van Jeugd, en een zaak kan nog niet naar een ander team.',
+    );
+  });
+
   it('een team van Jeugd aanmaken: het domein gaat mee (ADR-0042)', async () => {
     bff.routes['POST /api/beheer/teams'] = () => ({ status: 201, lichaam: {} });
     render(<App />);

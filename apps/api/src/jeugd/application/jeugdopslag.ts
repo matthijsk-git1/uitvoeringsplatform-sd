@@ -96,6 +96,8 @@ export interface Jeugdopslag {
   besluitPerPost(aanvraag: string): Promise<BesluitPerPostVerzonden | undefined>;
   /** Eerst dit, dan pas toetsen en schrijven: dezelfde lock als het werk van de gemeente aan deze aanvraag. */
   vergrendelAanvraag(aanvraag: string): Promise<void>;
+  /** Dezelfde lock als het vastleggen van een blokkade; altijd na die op de aanvraag. Daarna pas `isGeblokkeerd`. */
+  vergrendelBlokkade(wie: { readonly ouder: string; readonly jeugdige: string }): Promise<void>;
   /** Staat het besluit al vast, ook als het nog op de post moet? */
   isVastgesteld(aanvraag: string): Promise<boolean>;
   voegInstemmingToe(instemming: LatereInstemming): Promise<void>;

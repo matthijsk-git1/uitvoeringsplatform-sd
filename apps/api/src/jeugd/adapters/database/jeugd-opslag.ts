@@ -74,6 +74,14 @@ export async function vergrendelJeugdaanvraag(trx: Transaction<Schema>, aanvraag
   await sql`select pg_advisory_xact_lock(hashtextextended(${`jeugdaanvraag:${aanvraag}`}, 0))`.execute(trx);
 }
 
+/** De lock op een ouder en een kind, van wie een blokkade vastlegt en van wie daarop beslist. */
+export async function vergrendelJeugdblokkade(
+  trx: Transaction<Schema>,
+  { ouder, jeugdige }: { readonly ouder: string; readonly jeugdige: string },
+): Promise<void> {
+  await sql`select pg_advisory_xact_lock(hashtextextended(${`jeugdblokkade:${ouder}:${jeugdige}`}, 0))`.execute(trx);
+}
+
 /** De laatste vastlegging over een blokkade; opgeheven telt als geen blokkade. */
 export const blokkadeVan = (trx: Transaction<Schema>, ouder: string, jeugdige: string) =>
   trx
@@ -245,6 +253,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdopslag {
       return rij && { dagtekening: rij.dagtekening, verzondenOp: rij.verzonden_op };
     },
     vergrendelAanvraag: (aanvraag) => vergrendelJeugdaanvraag(trx, aanvraag),
+    vergrendelBlokkade: (wie) => vergrendelJeugdblokkade(trx, wie),
     isVastgesteld: async (aanvraag) =>
       (await trx.selectFrom('jeugdbesluit').select('aanvraag').where('aanvraag', '=', aanvraag).executeTakeFirst()) !==
       undefined,

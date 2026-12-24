@@ -44,7 +44,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - **Later alsnog instemmen** [P] (akkoord 2026-12-23; AUD-004): stemde de ouder niet in, dan kan dat bij de eigen aanvraag alsnog, tot
     het besluit is vastgesteld (B-007 art. 2:8 [F]: de geadresseerde maakt zelf kenbaar dat hij zo bereikbaar is).
     - Alleen de ouder die aanvroeg, na dezelfde toets als bij elke handeling (R-039). Is hij niet bevoegd of is het kind twaalf, dan is het
-      antwoord hetzelfde als bij een aanvraag die niet bestaat.
+      antwoord hetzelfde als bij een aanvraag die niet bestaat. Een blokkade die er komt terwijl de bron nadenkt, telt mee (V-J6).
     - Het geldt voor deze ene aanvraag, en niet voor wat er al per post of alleen op het scherm kwam.
     - Elke poging schrijft een auditregel `instemmen met het portaal`, ook geweigerd. Te laat of al ingestemd: `409` met de reden.
     - [Q] De instemming intrekken kan niet; het portaal zegt dat vóór de keuze. Jurist.

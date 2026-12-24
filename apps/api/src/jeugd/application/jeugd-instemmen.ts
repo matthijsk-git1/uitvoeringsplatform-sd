@@ -8,7 +8,8 @@ import { auditregelVanOuder, eisOuder, type KinderenToetsen, NietBeschikbaar } f
 // R-037 Later alsnog instemmen met berichten via het portaal (docs/context/jeugd/regels.md; ADR-0031, aanvulling "later alsnog
 // instemmen"; B-007 art. 2:8). [P] De ouder die aanvroeg, na dezelfde toets als bij elke handeling (R-039), voor deze ene aanvraag en
 // tot het besluit is vastgesteld. Vanaf twaalf jaar kan het niet: de ouder zou het besluit in het portaal niet kunnen openen.
-// Berichten van daarvoor komen niet alsnog in het portaal. Eerst de lock op de aanvraag, die het vaststellen ook neemt.
+// Berichten van daarvoor komen niet alsnog in het portaal. Eerst de lock op de aanvraag, die het vaststellen ook neemt. Daarna die op de
+// ouder en het kind: een blokkade die er kwam terwijl de bron nadacht, gaat voor wat de bron zei (V-J6).
 
 const DOEL: Doel = 'jeugdhulp aanvragen';
 const HANDELING = 'instemmen met het portaal';
@@ -36,14 +37,21 @@ export class JeugdInstemmen {
     const weigering = await metAuditBijBezet(
       () =>
         this.transacties.binnen(gemeente, async (opslag): Promise<Error | undefined> => {
-          await toegang.legVast(opslag);
           const reden = await redenTegen();
           await opslag.schrijfAudit(regel(reden === undefined ? HANDELING : `${HANDELING} geweigerd`));
           return reden;
 
           async function redenTegen(): Promise<Error | undefined> {
-            if (toegang.aanvraag === undefined) return new NietBeschikbaar();
+            if (toegang.aanvraag === undefined) {
+              await toegang.legVast(opslag);
+              return new NietBeschikbaar();
+            }
+            const paar = { ouder: toegang.aanvraag.aanvrager, jeugdige: toegang.aanvraag.jeugdige };
             await opslag.vergrendelAanvraag(id);
+            await opslag.vergrendelBlokkade(paar);
+            const geblokkeerd = await opslag.isGeblokkeerd(paar.ouder, paar.jeugdige);
+            await toegang.legVast(opslag, geblokkeerd ? 'niet bevoegd' : undefined);
+            if (geblokkeerd) return new NietBeschikbaar();
             // Onder de lock opnieuw lezen: een ander venster kan net hebben ingestemd.
             const aanvraag = await opslag.aanvraag(id);
             if (aanvraag === undefined) return new NietBeschikbaar();

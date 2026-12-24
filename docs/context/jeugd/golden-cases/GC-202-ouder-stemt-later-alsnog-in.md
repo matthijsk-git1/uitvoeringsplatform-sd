@@ -14,7 +14,8 @@
   2. Een tweede keer weigert het systeem (`al ingestemd`), met de auditregel `instemmen met het portaal geweigerd`.
   3. Is het besluit al vastgesteld, dan kan het niet meer (`al vastgesteld`): het besluit gaat per post.
   4. Zegt de bron dat Karolien geen gezag meer heeft (`niet bevoegd`), zwijgt de bron (`bron niet bereikbaar`), of is Kyona twaalf
-     geworden, dan bestaat de aanvraag voor haar niet, met een auditregel. Hetzelfde geldt voor Karel, die haar niet deed.
+     geworden, dan bestaat de aanvraag voor haar niet, met een auditregel. Hetzelfde geldt voor Karel, die haar niet deed, en als de
+     consulent haar toegang blokkeert terwijl de bron nog nadenkt: dan is `niet bevoegd` vastgelegd.
 - Toelichting:
   - Vanaf twaalf jaar kan de ouder in het portaal niets meer inzien (R-039). Een instemming zou dan een besluit opleveren dat niemand kan
     openen; het gaat daarom per post (GC-200).

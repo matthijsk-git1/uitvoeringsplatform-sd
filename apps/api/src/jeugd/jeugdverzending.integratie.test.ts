@@ -433,18 +433,20 @@ describe('van besluit tot antwoord van de aanbieder op een echte database', () =
     expect(await rijen()).toEqual([{ aanvraag, ouder: `ouder-${run}`, tijdstip: new Date(nu) }]);
     expect(await zaken.inzien(JASMIJN, aanvraag)).toMatchObject({ instemmingPortaal: true });
 
-    // Instemmen wacht op de lock van het werk van de gemeente aan deze aanvraag.
-    await beheer.deleteFrom('jeugdinstemming').where('aanvraag', '=', aanvraag).execute();
-    let klaar = false;
-    const wachtend = await beheer.transaction().execute(async (trx) => {
-      await sql`select pg_advisory_xact_lock(hashtextextended(${`jeugdaanvraag:${aanvraag}`}, 0))`.execute(trx);
-      const bezig = instemmen.stemIn(ouder, aanvraag).then(() => (klaar = true));
-      await new Promise((verder) => setTimeout(verder, 300));
-      expect(klaar).toBe(false);
-      return { bezig };
-    });
-    await wachtend.bezig;
-    expect(await rijen()).toHaveLength(1);
+    // Instemmen wacht op het werk van de gemeente aan deze aanvraag, en op een blokkade die iemand op dat moment vastlegt.
+    for (const sleutel of [`jeugdaanvraag:${aanvraag}`, `jeugdblokkade:ouder-${run}:kind-${run}`]) {
+      await beheer.deleteFrom('jeugdinstemming').where('aanvraag', '=', aanvraag).execute();
+      let klaar = false;
+      const wachtend = await beheer.transaction().execute(async (trx) => {
+        await sql`select pg_advisory_xact_lock(hashtextextended(${sleutel}, 0))`.execute(trx);
+        const bezig = instemmen.stemIn(ouder, aanvraag).then(() => (klaar = true));
+        await new Promise((verder) => setTimeout(verder, 300));
+        expect(klaar, sleutel).toBe(false);
+        return { bezig };
+      });
+      await wachtend.bezig;
+      expect(await rijen()).toHaveLength(1);
+    }
 
     await beheer.deleteFrom('jeugdinstemming').where('aanvraag', '=', aanvraag).execute();
     const [vastgesteld, ingestemd] = await Promise.allSettled([maakBekend(), instemmen.stemIn(ouder, aanvraag)]);

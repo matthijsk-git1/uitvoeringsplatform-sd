@@ -50,6 +50,7 @@ let kinderen: KinderenTonen;
 let aanvragen: JeugdhulpAanvragen;
 let eigen: EigenJeugdaanvragen;
 let instemmen: JeugdInstemmen;
+let terwijlDeBronNadenkt: () => void;
 let inhoud: GeheugenInhoudsopslag;
 let documenten: JeugddocumentenVoorDeOuder;
 let berichten: Jeugdberichten;
@@ -80,12 +81,15 @@ beforeEach(() => {
   aanwijzing = undefined;
   nu = '2027-02-08T09:00:00.000Z';
   teller = 0;
+  terwijlDeBronNadenkt = () => undefined;
   const nagebootst = new NagebootsteGezagsbron(async (gemeente) =>
     aanwijzing !== undefined && gemeente === VLIETDORP ? [aanwijzing] : [],
   );
   const buitenTransactie = async <T>(vraag: () => Promise<T>): Promise<T> => {
     expect(opslag.inTransactie, 'de bron wordt buiten een transactie gevraagd').toBe(false);
-    return vraag();
+    const antwoord = await vraag();
+    terwijlDeBronNadenkt();
+    return antwoord;
   };
   const bron: Gezagsbron = {
     naam: nagebootst.naam,
@@ -803,6 +807,17 @@ describe('later alsnog instemmen met berichten via het portaal (R-037; AUD-004)'
     await expect(instemmen.stemIn(KAROLIEN, id)).rejects.toEqual(new NietBeschikbaar());
     expect(regels().map((r) => r.handeling)).toEqual(Array(3).fill('instemmen met het portaal geweigerd'));
     expect(opslag.instemmingen).toEqual([]);
+  });
+
+  it('een blokkade terwijl de bron nadenkt, telt mee: niets ingestemd, en de toets zegt niet bevoegd (V-J6)', async () => {
+    const { id, ouder, jeugdige } = await zonderInstemming();
+    terwijlDeBronNadenkt = () => void (opslag.blokkades = [[ouder, jeugdige]]);
+    await expect(instemmen.stemIn(KAROLIEN, id)).rejects.toEqual(new NietBeschikbaar());
+    expect(opslag.instemmingen).toEqual([]);
+    expect(uitkomsten()).toEqual([['instemmen', 'eenhoofdig ouderlijk gezag', 'niet bevoegd']]);
+    expect(regels()).toMatchObject([geweigerd(id)]);
+    // Eerst de aanvraag, dan de ouder en het kind: dezelfde volgorde als het werk van de gemeente.
+    expect(opslag.sloten).toEqual([`aanvraag:${id}`, `blokkade:${ouder}:${jeugdige}`]);
   });
 
   it('zonder de rol inwoner niet, en dan is er ook niets getoetst', async () => {

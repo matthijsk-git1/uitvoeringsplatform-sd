@@ -66,8 +66,8 @@ export interface ToegangTotAanvraag {
   readonly jeugdige: string | undefined;
   /** De aanvraag, alleen als deze ouder haar deed en nu bevoegd is. */
   readonly aanvraag: Jeugdaanvraag | undefined;
-  /** Legt de toets vast, in de transactie van het werk. */
-  readonly legVast: (opslag: Jeugdopslag) => Promise<void>;
+  /** Legt de toets vast, in de transactie van het werk. `uitkomst` als die onder de lock anders is dan de toets zei. */
+  readonly legVast: (opslag: Jeugdopslag, uitkomst?: Gezagsuitkomst) => Promise<void>;
 }
 
 /** De verse toets van de aanvrager bij een handeling van de gemeente. */
@@ -224,10 +224,14 @@ export class KinderenToetsen {
       persoon,
       jeugdige: kind?.persoon,
       aanvraag: mag ? gevonden : undefined,
-      legVast: async (opslag) => {
-        if (getoetst === undefined) return;
+      legVast: async (opslag, uitkomst = getoetst?.bevoegdheid.uitkomst) => {
+        if (getoetst === undefined || uitkomst === undefined) return;
         const wie = { ouder: persoon, jeugdige: kind?.persoon };
-        await this.legVast(opslag, getoetst, wie, { aanvraag: id, handeling, tijdstip });
+        await this.legVast(opslag, { ...getoetst, bevoegdheid: { uitkomst } }, wie, {
+          aanvraag: id,
+          handeling,
+          tijdstip,
+        });
       },
     };
   }

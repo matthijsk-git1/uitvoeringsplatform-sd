@@ -33,6 +33,8 @@ export class GeheugenJeugdopslag implements Jeugdtransacties {
   instemmingen: LatereInstemming[] = [];
   /** Aanvragen waarvan de lock bezet blijft: `vergrendelAanvraag` geeft dan `MeldingBezet`. */
   bezet = new Set<string>();
+  /** De genomen locks, op volgorde. */
+  sloten: string[] = [];
   audit: { gemeente: GemeenteId; regel: AuditRegel }[] = [];
   team: string | undefined = 'team-jeugd';
   /** Een ander maakt deze persoon aan terwijl de eerste poging loopt (RG2). */
@@ -110,7 +112,9 @@ export class GeheugenJeugdopslag implements Jeugdtransacties {
       besluitPerPost: async (aanvraag) => this.verzondenBesluiten.get(aanvraag),
       vergrendelAanvraag: async (aanvraag) => {
         if (this.bezet.has(aanvraag)) throw new MeldingBezet();
+        this.sloten.push(`aanvraag:${aanvraag}`);
       },
+      vergrendelBlokkade: async ({ ouder, jeugdige }) => void this.sloten.push(`blokkade:${ouder}:${jeugdige}`),
       isVastgesteld: async (aanvraag) => this.vastgesteld.has(aanvraag),
       voegInstemmingToe: async (instemming) => void this.instemmingen.push(instemming),
       voegBerichtToe: async (bericht) => void this.berichten.push(bericht),

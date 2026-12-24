@@ -187,6 +187,9 @@ Wat de configuratie daarom moet regelen [F]:
   herstel breekt dus de verwijzingen in de database.
 - **Daarom zet herstel alleen de database terug** (besloten in plan D4-2b, 2026-10-23). Objecten worden
   nooit verwijderd (Object Lock), dus elke verwijzing uit een oudere back-up blijft kloppen.
+  Achterhaald sinds 2026-12-21: vernietigen verwijdert objecten wel (ADR-0041, optie 4A; de aanvulling van die dag
+  hieronder). De verwijzing van een vernietigde zaak klopt dan niet meer; het herstel vernietigt zo'n zaak opnieuw,
+  zolang de database zelf er nog is (AUD-038).
   `oefen-herstel.sh` toetst dat met een echt object: na het herstel is het document terug, de inhoud is op
   te halen met dezelfde versie en hetzelfde SHA-256, en de opslag verloor niets. [F]
 - [Q] **Het volume van de objectopslag kwijt** (dreigingsmodel documenten, DOC8): geen herstel. Een

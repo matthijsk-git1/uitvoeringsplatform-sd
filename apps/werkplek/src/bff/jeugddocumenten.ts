@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { json } from './basis';
 import { alsBase64, geefVrij, MEDIATYPES, type Toevoeging, voegToe, type Vrijgave } from './documentinhoud';
 import { jeugdaanvraagPad } from './jeugd';
+import { haal } from '../sessie';
 
 // De documenten bij een aanvraag voor jeugdhulp (R-042 van jeugd, ADR-0030): de lijst, toevoegen, ophalen als bijlage en
 // vrijgeven aan de ouder. Versturen en vrijgeven gaan zoals bij de Wmo (`./documentinhoud.ts`). Een document heeft alleen een
@@ -40,7 +41,7 @@ export const jeugddocumentAdres = (aanvraag: string, document: string): string =
 
 /** De documenten; undefined als de aanvraag niet bestaat of niet aan jou is toegewezen (404). */
 export async function haalJeugddocumenten(aanvraag: string): Promise<Jeugddocument[] | undefined> {
-  const antwoord = await fetch(pad(aanvraag));
+  const antwoord = await haal(pad(aanvraag));
   if (antwoord.status === 404) return undefined;
   return json(antwoord, jeugddocumentenSchema);
 }

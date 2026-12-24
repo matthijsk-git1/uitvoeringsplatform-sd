@@ -68,6 +68,14 @@ export const scherm: Scherm = {
       klaar: (pagina) => pagina.getByText(/intussen in een ander scherm opgeslagen/),
     },
     {
+      naam: 'sessie-verlopen',
+      beschrijving: 'De sessie verliep tijdens het schrijven (401): bovenaan, zoals op elk scherm, hoe je verder kunt',
+      adres: ADRES,
+      bff: { [LEZEN]: ok(volledigeBeoordeling), [OPSLAAN]: { status: 401 } },
+      handeling: (pagina) => pagina.getByRole('button', { name: 'Beoordeling opslaan' }).click(),
+      klaar: (pagina) => pagina.getByText(/^Je sessie is verlopen/),
+    },
+    {
       naam: 'niet-gevonden',
       beschrijving: 'Niet aan jou toegewezen, of het nummer bestaat niet',
       adres: ADRES,

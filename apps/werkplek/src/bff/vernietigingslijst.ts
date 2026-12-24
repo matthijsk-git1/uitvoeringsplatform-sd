@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { metPeildatum } from '../adres';
 import { CSRF, json, opnieuwNa } from './basis';
+import { haal } from '../sessie';
 
 // De vernietigingslijst van de teamleider (R-035, ADR-0041): de afgeronde zaken van de eigen teams die voorbij de
 // vroegste dag van vernietigen zijn en niet zijn uitgezonderd (`GET /api/vernietigingslijst`). De API schrijft per
@@ -28,7 +29,7 @@ export type Lijstregel = z.infer<typeof lijstregelSchema>;
 export type Vernietigingslijst = z.infer<typeof vernietigingslijstSchema>;
 
 export async function haalVernietigingslijst(peildatum?: string): Promise<Vernietigingslijst> {
-  return json(await fetch(metPeildatum('/api/vernietigingslijst', peildatum)), vernietigingslijstSchema);
+  return json(await haal(metPeildatum('/api/vernietigingslijst', peildatum)), vernietigingslijstSchema);
 }
 
 /** Wat de API op een oordeel antwoordt: de status, bij een 409 of 422 de reden, bij een 503 na hoeveel seconden. */
@@ -50,7 +51,7 @@ async function uitkomstVan(antwoord: Response): Promise<Oordeeluitkomst> {
 /** Akkoord op het vernietigen van een zaak op de lijst (`POST /api/vernietigingslijst/:zaak/akkoord`). */
 export async function geefAkkoord(zaak: string): Promise<Oordeeluitkomst> {
   return uitkomstVan(
-    await fetch(`/api/vernietigingslijst/${encodeURIComponent(zaak)}/akkoord`, { method: 'POST', headers: CSRF }),
+    await haal(`/api/vernietigingslijst/${encodeURIComponent(zaak)}/akkoord`, { method: 'POST', headers: CSRF }),
   );
 }
 
@@ -63,7 +64,7 @@ export const REDEN_UITZONDERING_MAX = 500;
  */
 export async function zonderUit(zaak: string, reden: string, einddatum: string): Promise<Oordeeluitkomst> {
   return uitkomstVan(
-    await fetch(`/api/vernietigingslijst/${encodeURIComponent(zaak)}/uitzonderen`, {
+    await haal(`/api/vernietigingslijst/${encodeURIComponent(zaak)}/uitzonderen`, {
       method: 'POST',
       headers: { ...CSRF, 'content-type': 'application/json' },
       body: JSON.stringify({ reden, einddatum }),

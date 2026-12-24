@@ -9,6 +9,7 @@ import {
   voegToe,
   type Vrijgave as VrijgaveVan,
 } from './documentinhoud';
+import { haal } from '../sessie';
 
 // De documenten bij een melding (W5; R-018, ADR-0030): de lijst, toevoegen, ophalen als bijlage en vrijgeven aan
 // de inwoner. De schema's volgen precies wat de API geeft (`DocumentVoorDeConsulent` in
@@ -59,7 +60,7 @@ export const documentAdres = (melding: string, document: string): string =>
 
 /** De documenten bij een melding; undefined als de melding niet bestaat of niet aan jou is toegewezen (404). */
 export async function haalDocumenten(melding: string): Promise<Document[] | undefined> {
-  const antwoord = await fetch(pad(melding));
+  const antwoord = await haal(pad(melding));
   if (antwoord.status === 404) return undefined;
   return json(antwoord, documentenSchema);
 }

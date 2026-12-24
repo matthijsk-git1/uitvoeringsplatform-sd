@@ -1,5 +1,6 @@
 import type { z } from 'zod';
 import { BffFout, CSRF, json, opnieuwNa, redenVan422 } from './basis';
+import { haal } from '../sessie';
 
 // Een document versturen en vrijgeven (ADR-0030), hetzelfde bij een melding van de Wmo (`./documenten.ts`) en een aanvraag
 // voor jeugdhulp (`./jeugddocumenten.ts`): de grenzen aan de inhoud, de grote body en wat een weigering betekent. De route,
@@ -22,7 +23,7 @@ export const ONZEKER: readonly number[] = [502, 504];
 /** Een POST waarvan de uitkomst niet zeker is als de verbinding wegvalt: `undefined` in plaats van een fout. */
 export async function verstuur(adres: string, init: RequestInit): Promise<Response | undefined> {
   try {
-    return await fetch(adres, init);
+    return await haal(adres, init);
   } catch {
     return undefined;
   }

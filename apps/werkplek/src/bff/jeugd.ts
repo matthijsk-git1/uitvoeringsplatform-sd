@@ -3,6 +3,7 @@ import { CSRF, json } from './basis';
 import { type Herverdeelinvoer, type Herverdeling, stuurToewijzing } from './herverdelen';
 import { intrekwegSchema } from './intrekking';
 import { collegaSchema } from './mijn-teams';
+import { haal } from '../sessie';
 
 // Jeugd in de werkplek (R-041 van jeugd, ADR-0042; de routes onder `/api/jeugd/`). De schema's volgen precies de vaste
 // velden van de API (`JEUGDWERK_VELDEN` en `JEUGDZAAK_VELDEN` in apps/api/src/jeugd/application/jeugdzaken-behandelen.ts,
@@ -280,19 +281,19 @@ export const jeugdaanvraagPad = (id: string): string => `/api/jeugd/aanvragen/${
 
 /** De eigen aanvragen; een auditregel per aanvraag met het doel `jeugdhulp beoordelen`. */
 export async function haalJeugdwerkvoorraad(): Promise<Jeugdwerkvoorraad> {
-  return json(await fetch('/api/jeugd/werkvoorraad'), jeugdwerkvoorraadSchema);
+  return json(await haal('/api/jeugd/werkvoorraad'), jeugdwerkvoorraadSchema);
 }
 
 /** Eén aanvraag; undefined als ze niet bestaat of niet aan jou is toegewezen (404). */
 export async function haalJeugdzaak(id: string): Promise<Jeugdzaak | undefined> {
-  const antwoord = await fetch(jeugdaanvraagPad(id));
+  const antwoord = await haal(jeugdaanvraagPad(id));
   if (antwoord.status === 404) return undefined;
   return json(antwoord, jeugdzaakSchema);
 }
 
 /** Pakt een aanvraag op en geeft de tekst voor de gebruiker. */
 export async function pakJeugdaanvraagOp(id: string): Promise<string> {
-  const status = await fetch(`${jeugdaanvraagPad(id)}/oppakken`, { method: 'POST', headers: CSRF }).then(
+  const status = await haal(`${jeugdaanvraagPad(id)}/oppakken`, { method: 'POST', headers: CSRF }).then(
     (antwoord) => antwoord.status,
     () => 0,
   );
@@ -303,7 +304,7 @@ export async function pakJeugdaanvraagOp(id: string): Promise<string> {
 
 /** De eigen Jeugdteams; een auditregel per team en per aanvraag met het doel `jeugd werk verdelen`. */
 export async function haalJeugdteams(): Promise<Jeugdteams> {
-  return json(await fetch('/api/jeugd/teams'), jeugdteamsSchema);
+  return json(await haal('/api/jeugd/teams'), jeugdteamsSchema);
 }
 
 /** Wijst een aanvraag toe, of herverdeelt haar met een reden. */

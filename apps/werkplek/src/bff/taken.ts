@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { CSRF, json, opnieuwNa } from './basis';
+import { haal } from '../sessie';
 
 // Mijn taken (W7): de open taken van de meldingen die aan jou zijn toegewezen (`GET /api/taken`, ADR-0029, aanvulling
 // 2026-12-05). De API schrijft per getoonde melding een auditregel `raadplegen` met het doel `onderzoek`.
@@ -31,7 +32,7 @@ export type MijnTaken = z.infer<typeof mijnTakenSchema>;
 export type MijnTaak = MijnTaken['taken'][number];
 
 export async function haalTaken(): Promise<MijnTaken> {
-  return json(await fetch('/api/taken'), mijnTakenSchema);
+  return json(await haal('/api/taken'), mijnTakenSchema);
 }
 
 /**
@@ -42,7 +43,7 @@ export async function handelOverdrachtAf(
   melding: string,
   taak: string,
 ): Promise<{ status: number; opnieuwNa: number | null }> {
-  const antwoord = await fetch(
+  const antwoord = await haal(
     `/api/meldingen/${encodeURIComponent(melding)}/taken/${encodeURIComponent(taak)}/afhandelen`,
     { method: 'POST', headers: CSRF },
   );
@@ -58,7 +59,7 @@ export async function verstuurOpnieuw(
   melding: string,
   taak: string,
 ): Promise<{ status: number; reden: string | null; opnieuwVerstuurd: boolean | null; opnieuwNa: number | null }> {
-  const antwoord = await fetch(
+  const antwoord = await haal(
     `/api/meldingen/${encodeURIComponent(melding)}/taken/${encodeURIComponent(taak)}/opnieuw-versturen`,
     { method: 'POST', headers: CSRF },
   );
@@ -86,7 +87,7 @@ export async function handelAfZonderVersturen(
   taak: string,
   reden: string,
 ): Promise<{ status: number; reden: string | null; opnieuwNa: number | null }> {
-  const antwoord = await fetch(
+  const antwoord = await haal(
     `/api/meldingen/${encodeURIComponent(melding)}/taken/${encodeURIComponent(taak)}/niet-opnieuw-versturen`,
     { method: 'POST', headers: { ...CSRF, 'content-type': 'application/json' }, body: JSON.stringify({ reden }) },
   );

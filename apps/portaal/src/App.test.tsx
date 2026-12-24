@@ -1,6 +1,7 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
+import { haalEigenMeldingen } from './bff';
 import { gebruikNepBff } from './test/nep-bff';
 import { geenMeldingen } from './voorbeelden/eigen-meldingen';
 
@@ -54,5 +55,55 @@ describe('een verkeerd adres of een vastgelopen scherm (AUD-094)', () => {
     expect(screen.getByRole('link', { name: 'Naar Mijn zaken' }).getAttribute('href')).toBe('/');
     expect(screen.getByRole('button', { name: 'Uitloggen' })).toBeDefined();
     consolefout.mockRestore();
+  });
+});
+
+describe('een verlopen sessie (AUD-064)', () => {
+  afterEach(() => window.history.replaceState({}, '', '/'));
+
+  it('elk scherm zegt het op dezelfde plek, met opnieuw inloggen in een nieuw tabblad; lukt een verzoek weer, dan is het weg', async () => {
+    bff.ingelogd();
+    bff.routes['GET /api/portaal/meldingen'] = () => ({ status: 401 });
+    render(<App />);
+
+    const uitleg = await screen.findByText(/Uw sessie is verlopen/);
+    expect(uitleg.closest('[aria-live]')).not.toBeNull();
+    const link = within(uitleg).getByRole('link', { name: /log opnieuw in in een nieuw tabblad/ });
+    expect(link.getAttribute('target')).toBe('_blank');
+    expect(link.getAttribute('rel')).toBe('noopener');
+
+    bff.routes['GET /api/portaal/meldingen'] = () => ({ status: 200, lichaam: geenMeldingen });
+    await haalEigenMeldingen();
+    await waitFor(() => expect(screen.queryByText(/sessie is verlopen/)).toBeNull());
+  });
+
+  it('geen toegang (403) is geen verlopen sessie', async () => {
+    bff.ingelogd();
+    bff.routes['GET /api/portaal/meldingen'] = () => ({ status: 403 });
+    render(<App />);
+
+    await screen.findAllByRole('alert');
+    expect(screen.queryByText(/sessie is verlopen/)).toBeNull();
+  });
+
+  it('een adres openen zonder sessie: het startscherm zegt dat inloggen eerst nodig is', async () => {
+    window.history.replaceState({}, '', '/meldingen/M-1');
+    render(<App />);
+
+    expect((await screen.findByText(/niet ingelogd, of uw sessie is verlopen/)).textContent).toContain(
+      'Open daarna deze link opnieuw.',
+    );
+  });
+
+  it('elk verzoek aan de API gaat langs de bewaking van de sessie', () => {
+    // De sessie zelf (`/auth/…`) hoort er niet bij: daar betekent een 401 dat er geen sessie is.
+    const bron = import.meta.glob<string>('./**/*.{ts,tsx}', { query: '?raw', import: 'default', eager: true });
+    const zonder = Object.entries(bron).flatMap(([pad, tekst]) =>
+      pad.includes('.test.') || pad === './sessie.ts'
+        ? []
+        : [...tekst.matchAll(/\bfetch\((?!'\/auth\/)/g)].map(() => pad),
+    );
+    expect(Object.keys(bron).length).toBeGreaterThan(20);
+    expect(zonder).toEqual([]);
   });
 });

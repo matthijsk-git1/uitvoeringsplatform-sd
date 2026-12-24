@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { metPeildatum } from '../adres';
 import { json } from './basis';
+import { haal } from '../sessie';
 
 // De werkvoorraad van de consulent: de meldingen die aan jou zijn toegewezen, elk als regel met de termijn.
 
@@ -29,5 +30,5 @@ export type Werkvoorraadregel = Werkvoorraad['meldingen'][number];
 export type Werkvoorraad = z.infer<typeof werkvoorraadSchema>;
 
 export async function haalWerkvoorraad(peildatum?: string): Promise<Werkvoorraad> {
-  return json(await fetch(metPeildatum('/api/werkvoorraad', peildatum)), werkvoorraadSchema);
+  return json(await haal(metPeildatum('/api/werkvoorraad', peildatum)), werkvoorraadSchema);
 }

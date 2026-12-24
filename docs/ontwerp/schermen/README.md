@@ -22,6 +22,10 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Startscherm, Uitgelogd: kies je gemeente](werkplek/startscherm--uitgelogd.png)
 
+#### Zonder sessie het adres van een zaak geopend: eerst inloggen
+
+![Startscherm, Zonder sessie het adres van een zaak geopend: eerst inloggen](werkplek/startscherm--op-een-adres.png)
+
 #### Na een mislukte inlog
 
 ![Startscherm, Na een mislukte inlog](werkplek/startscherm--inloggen-mislukt.png)
@@ -954,6 +958,10 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Beoordeling jeugdhulp, Een ander scherm sloeg intussen op (409): niets gaat verloren](werkplek/jeugd-beoordeling--veranderd.png)
 
+#### De sessie verliep tijdens het schrijven (401): bovenaan, zoals op elk scherm, hoe je verder kunt
+
+![Beoordeling jeugdhulp, De sessie verliep tijdens het schrijven (401): bovenaan, zoals op elk scherm, hoe je verder kunt](werkplek/jeugd-beoordeling--sessie-verlopen.png)
+
 #### Niet aan jou toegewezen, of het nummer bestaat niet
 
 ![Beoordeling jeugdhulp, Niet aan jou toegewezen, of het nummer bestaat niet](werkplek/jeugd-beoordeling--niet-gevonden.png)
@@ -1220,6 +1228,16 @@ Laptop:
 
 ![Startscherm, Uitgelogd: kies uw gemeente (laptop)](portaal/startscherm--uitgelogd--laptop.png)
 
+#### Zonder sessie een andere pagina dan een bericht geopend: eerst inloggen
+
+Telefoon:
+
+![Startscherm, Zonder sessie een andere pagina dan een bericht geopend: eerst inloggen (telefoon)](portaal/startscherm--op-een-adres--telefoon.png)
+
+Laptop:
+
+![Startscherm, Zonder sessie een andere pagina dan een bericht geopend: eerst inloggen (laptop)](portaal/startscherm--op-een-adres--laptop.png)
+
 #### Terug na een inlog die niet lukte
 
 Telefoon:
@@ -1383,6 +1401,16 @@ Telefoon:
 Laptop:
 
 ![Melden, Stap 3: de melding kon niet worden verstuurd (laptop)](portaal/melden--versturen-fout--laptop.png)
+
+#### De sessie verliep tijdens het invullen (401): bovenaan, zoals op elke pagina, hoe u verder kunt
+
+Telefoon:
+
+![Melden, De sessie verliep tijdens het invullen (401): bovenaan, zoals op elke pagina, hoe u verder kunt (telefoon)](portaal/melden--sessie-verlopen--telefoon.png)
+
+Laptop:
+
+![Melden, De sessie verliep tijdens het invullen (401): bovenaan, zoals op elke pagina, hoe u verder kunt (laptop)](portaal/melden--sessie-verlopen--laptop.png)
 
 #### Stap 3: even bezet (503); niets verstuurd, de invoer blijft staan (ADR-0033)
 

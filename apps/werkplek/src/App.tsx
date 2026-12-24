@@ -30,6 +30,7 @@ import { VernietigingslijstScherm } from './VernietigingslijstScherm';
 import { VerslagScherm } from './VerslagScherm';
 import { WerkvoorraadScherm } from './WerkvoorraadScherm';
 import { leesTermijnkeuze } from './werkvoorraadselectie';
+import { useSessieVerlopen } from './sessie';
 import { ZaakScherm } from './ZaakScherm';
 
 function leesInlogmelding(zoek: string): Inlogmelding {
@@ -179,6 +180,26 @@ const VASTGELOPEN = (
   </>
 );
 
+/** Boven elk scherm en blijft in beeld. Een live-gebied dat er al staat, zodat een schermlezer de tekst voorleest. */
+function Sessiemelding() {
+  const verlopen = useSessieVerlopen();
+  return (
+    <div className="uitvoeringsplatform-blijft-in-beeld" aria-live="assertive">
+      {verlopen && (
+        <Mededeling soort="fout">
+          <p>
+            Je sessie is verlopen. Laat deze pagina open,{' '}
+            <Link href="/" target="_blank" rel="noopener">
+              log opnieuw in in een nieuw tabblad
+            </Link>{' '}
+            en probeer het daarna hier opnieuw.
+          </p>
+        </Mededeling>
+      )}
+    </div>
+  );
+}
+
 type Stand = { soort: 'laden' } | { soort: 'uitgelogd' } | { soort: 'ingelogd'; ik: Ik } | { soort: 'fout' };
 
 /** De werkplek. `navigeer` is te vervangen in tests; standaard een volledige navigatie. */
@@ -210,12 +231,15 @@ export function App({ navigeer = (url: string) => window.location.assign(url) }:
           onUitloggen={() => void uitloggen()}
         />
       )}
+      {stand.soort === 'ingelogd' && <Sessiemelding />}
       <main>
         {stand.soort === 'laden' && <Paragraph>Bezig met laden…</Paragraph>}
         {stand.soort === 'fout' && (
           <Paragraph role="alert">De werkplek is nu niet bereikbaar. Probeer het later opnieuw.</Paragraph>
         )}
-        {stand.soort === 'uitgelogd' && <Startscherm inlogmelding={leesInlogmelding(window.location.search)} />}
+        {stand.soort === 'uitgelogd' && (
+          <Startscherm inlogmelding={leesInlogmelding(window.location.search)} opEenAdres={pad !== '/'} />
+        )}
         {keuze && (
           <Foutgrens bijFout={VASTGELOPEN}>
             <Ingelogd keuze={keuze} pad={pad} />

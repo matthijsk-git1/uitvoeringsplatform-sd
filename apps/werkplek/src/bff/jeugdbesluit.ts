@@ -12,6 +12,7 @@ import {
 } from './jeugd';
 import { beoordelingsdelenSchema } from './jeugdbeoordeling';
 import { type Jeugdhandeling, stuurHandeling } from './jeugdhandeling';
+import { haal } from '../sessie';
 
 // Het besluit bij een aanvraag voor jeugdhulp (R-043 van jeugd): de jeugdconsulent bereidt het voor en biedt het aan
 // (`/api/jeugd/aanvragen/:id/besluit`), de jeugdbesluitvormer stelt het vast en maakt het bekend (`/api/jeugd/besluiten`).
@@ -169,7 +170,7 @@ const terVaststelling = (aanvraag: string) => `/api/jeugd/besluiten/${encodeURIC
 
 /** De laatste versie; undefined als de aanvraag niet bestaat of niet aan jou is toegewezen (404). */
 export async function haalBesluitVoorbereiden(aanvraag: string): Promise<JeugdbesluitVoorbereiden | undefined> {
-  const antwoord = await fetch(pad(aanvraag));
+  const antwoord = await haal(pad(aanvraag));
   if (antwoord.status === 404) return undefined;
   return json(antwoord, jeugdbesluitVoorbereidenSchema);
 }
@@ -200,7 +201,7 @@ export const legVerzendingVast = (aanvraag: string, dag: string): Promise<Jeugdh
 
 /** Wat nu op vaststellen wacht; een auditregel per aanvraag met het doel `jeugdbesluit nemen`. */
 export async function haalJeugdbesluiten(): Promise<Jeugdbesluiten> {
-  return json(await fetch('/api/jeugd/besluiten'), jeugdbesluitenSchema);
+  return json(await haal('/api/jeugd/besluiten'), jeugdbesluitenSchema);
 }
 
 /**
@@ -208,7 +209,7 @@ export async function haalJeugdbesluiten(): Promise<Jeugdbesluiten> {
  * jou niet is (404).
  */
 export async function haalJeugdbesluit(aanvraag: string): Promise<JeugdbesluitTerVaststelling | 'weg' | undefined> {
-  const antwoord = await fetch(terVaststelling(aanvraag));
+  const antwoord = await haal(terVaststelling(aanvraag));
   if (antwoord.status === 404) return undefined;
   if (antwoord.status === 409) return 'weg';
   return json(antwoord, jeugdbesluitTerVaststellingSchema);

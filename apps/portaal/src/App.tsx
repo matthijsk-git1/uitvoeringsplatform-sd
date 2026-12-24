@@ -18,6 +18,7 @@ import { MijnZakenScherm } from './MijnZakenScherm';
 import { paginaUitPad } from './opmaak';
 import { RaadplegingenScherm } from './RaadplegingenScherm';
 import { type Inlogmelding, Startscherm } from './Startscherm';
+import { useSessieVerlopen } from './sessie';
 import { VerslagScherm } from './VerslagScherm';
 import { ZaakScherm } from './ZaakScherm';
 
@@ -40,6 +41,26 @@ const VASTGELOPEN = (
     {NAAR_MIJN_ZAKEN}
   </>
 );
+
+/** Boven elk scherm en blijft in beeld. Een live-gebied dat er al staat, zodat een schermlezer de tekst voorleest. */
+function Sessiemelding() {
+  const verlopen = useSessieVerlopen();
+  return (
+    <div className="uitvoeringsplatform-blijft-in-beeld" aria-live="assertive">
+      {verlopen && (
+        <Mededeling soort="fout">
+          <p>
+            Uw sessie is verlopen. Laat deze pagina open,{' '}
+            <Link href="/" target="_blank" rel="noopener">
+              log opnieuw in in een nieuw tabblad
+            </Link>{' '}
+            en probeer het daarna hier opnieuw.
+          </p>
+        </Mededeling>
+      )}
+    </div>
+  );
+}
 
 type Stand = { soort: 'laden' } | { soort: 'uitgelogd' } | { soort: 'ingelogd' } | { soort: 'fout' };
 
@@ -70,6 +91,7 @@ export function App({ navigeer = (url: string) => window.location.assign(url) }:
           </Button>
         </Kop>
       )}
+      {stand.soort === 'ingelogd' && <Sessiemelding />}
       <main>
         {stand.soort === 'laden' && <Paragraph>Bezig met laden…</Paragraph>}
         {stand.soort === 'fout' && (
@@ -81,6 +103,7 @@ export function App({ navigeer = (url: string) => window.location.assign(url) }:
           <Startscherm
             inlogmelding={leesInlogmelding(window.location.search)}
             bericht={pagina.soort === 'bericht' ? pagina.id : undefined}
+            opEenAdres={window.location.pathname !== '/' && pagina.soort !== 'bericht'}
           />
         )}
         <Foutgrens bijFout={VASTGELOPEN}>

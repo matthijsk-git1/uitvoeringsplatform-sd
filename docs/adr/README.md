@@ -50,3 +50,4 @@ op basis van `0000-sjabloon.md`. Status: voorgesteld, besloten of vervangen.
 | [0043](0043-bevoegdheid-om-voor-een-kind-te-handelen.md) | De bevoegdheid om voor een kind te handelen: bij elke handeling, en `namens` in de audit | besloten |
 | [0044](0044-verzendproces-delen-en-ijw.md) | Het verzendproces delen, en iJw als tweede berichtenformaat | besloten |
 | [0047](0047-besluitenreeks-en-twee-data-bij-een-feit.md) | Inkomen: besluiten in een reeks, en twee data bij een feit | voorgesteld |
+| [0048](0048-normen-als-gegevens-regels-als-code.md) | Inkomen: normen als gegevens, rekenregels als code met een versie | voorgesteld |

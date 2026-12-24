@@ -109,7 +109,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - Uit inkomen: (maandinkomen − vrijgesteld percentage × norm) × draagkrachtpercentage × aantal maanden; bij een inkomen onder het
     vrijgestelde bedrag nul.
   - De periode is twaalf maanden vanaf de eerste dag van de maand van aanvraag. De norm van die maand geldt voor de hele periode [P].
-  - De parameters staan per gemeente en per periode vast, met de bron erbij (O2).
+  - De parameters staan per gemeente en per periode vast, met de bron erbij (ADR-0048). Ontbreekt er een voor de maand van aanvraag, dan wordt er niet gerekend.
 
 | Parameter [A] | Vlietdorp | Heuvelstad |
 | --- | --- | --- |
@@ -120,7 +120,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
 
   - De consulent kan gemotiveerd afwijken als het beleid voor deze inwoner onevenredig uitpakt (B-007 art. 4:84 [F]).
 - Open vragen: J6 (verandert de norm binnen de periode), U3 (welk inkomen, met of zonder vakantietoeslag), U4 (eerder gebruikte draagkracht).
-- Concept-cases: V-I3, V-I4, V-I6, V-I7, V-I17.
+- Concept-cases: V-I3, V-I4, V-I6, V-I7, V-I17, V-I19.
 
 ## R-066 Het drempelbedrag
 

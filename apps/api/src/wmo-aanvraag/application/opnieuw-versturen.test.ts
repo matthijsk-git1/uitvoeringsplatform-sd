@@ -310,14 +310,17 @@ describe('R-033 opnieuw versturen', () => {
     }
   });
 
-  it('een bericht dat niet geldig is tegen de XSD: de handeling mislukt als geheel; de taak blijft open', async () => {
+  it('een bericht dat niet geldig is tegen de XSD: 422 met een auditregel; de taak blijft open (AUD-024)', async () => {
     const o = opzet();
     o.formaat.weiger = true;
 
-    expect(await fout(o.opnieuw.verstuurOpnieuw(FATIMA, 'M-1', 'TAAK-1'))).toBeInstanceOf(OngeldigBericht);
+    const geweigerd = await fout(o.opnieuw.verstuurOpnieuw(FATIMA, 'M-1', 'TAAK-1'));
+
+    expect(geweigerd).toBeInstanceOf(BeschikkingGeweigerd);
+    expect(geweigerd).toMatchObject({ reden: 'bericht niet geldig' });
     expect(o.opslag.uitgaand).toHaveLength(1);
     expect(o.opslag.taakafhandelingen).toEqual([]);
-    expect(o.opslag.audit).toEqual([]);
+    expect(o.audit()).toEqual(['C-15: opnieuw versturen geweigerd toewijzing TW-1 (besluit voorbereiden)']);
   });
 
   it('een bezette melding: MeldingBezet met de auditregel `... bezet`, niets geschreven (ADR-0033)', async () => {

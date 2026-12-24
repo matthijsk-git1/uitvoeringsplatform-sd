@@ -337,6 +337,12 @@ describe('vaststellen en bekendmaken (R-030)', () => {
       { reden: 'onvolledig', ontbreekt: ['omvang', 'functie'] },
       'Er ontbreekt nog iets: de omvang (volume, eenheid en frequentie), de functie van wie namens het college besluit (instelling van de gemeente).',
     ],
+    [
+      422,
+      { reden: 'bericht niet geldig' },
+      'De gegevens van de inwoner in de BRP passen niet in het bericht aan de aanbieder, bijvoorbeeld door een straatnaam van meer dan 24 tekens. Neem contact op met beheer. De conceptbeschikking is niet vastgesteld.',
+    ],
+    [422, { reden: 'cliënt zonder BSN' }, 'Van de inwoner is geen BSN bekend.'],
     [409, { reden: 'al vastgesteld' }, 'De beschikking is al vastgesteld. De consulent verstuurt haar per post.'],
     [409, { reden: 'al bekendgemaakt' }, 'De beschikking is al vastgesteld en bekendgemaakt.'],
     [409, { reden: 'ingetrokken' }, 'De inwoner trok de aanvraag in. De conceptbeschikking is niet vastgesteld.'],

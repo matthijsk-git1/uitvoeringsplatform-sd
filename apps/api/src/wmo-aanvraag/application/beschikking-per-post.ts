@@ -98,7 +98,7 @@ export class BeschikkingPerPost {
       const { dagtekening } = dossier.vaststelling;
       const verzenddag = toetsVerzenddag(dag, { dagtekening, vandaag: dagInNederland(tijdstip) });
       if (!verzenddag.geldig) return { weigering: new BeschikkingGeweigerd(verzenddag.fout) };
-      const toewijzing = await this.#toewijzing.toets(opslag, medewerker.gemeente, dossier, cliënt);
+      const toewijzing = await this.#toewijzing.toets(opslag, medewerker.gemeente, dossier, cliënt, tijdstip);
       if ('weigering' in toewijzing) return toewijzing;
 
       const { id: aanvraag, aanvraagdatum } = dossier.aanvraag;

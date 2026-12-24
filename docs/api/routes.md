@@ -162,7 +162,8 @@ De conceptbeschikking (R-028), voor de consulent van de melding:
   omvang uit de lijsten van iWmo, anders 422; optioneel `nietViaBerichtenverkeer` met een verplichte
   `redenNietViaBerichtenverkeer` en een eigen auditregel, R-031)
 - `POST /meldingen/:id/beschikking/aanbieden` (met `versie` en `verslagversie`, null zonder verslag; 422 met
-  `ontbreekt`, 409 met `reden` `concept veranderd` of `verslag veranderd`). Kan ook in de stand `aanbieding vervallen`:
+  `ontbreekt`, of met `reden` `bericht niet geldig`, `cliënt zonder BSN`, `cliënt niet in de BRP` of `gemeente niet ingesteld` als er geen
+  geldig bericht naar de aanbieder kan, AUD-024; 409 met `reden` `concept veranderd` of `verslag veranderd`). Kan ook in de stand `aanbieding vervallen`:
   dezelfde inhoud wordt dan een nieuwe versie van het concept
 
 Aanbieden, goedkeuren, terugsturen en vaststellen dragen `versie` (het concept) en `verslagversie` (het verslag) zoals ze

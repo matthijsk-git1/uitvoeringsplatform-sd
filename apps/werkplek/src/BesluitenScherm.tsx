@@ -31,6 +31,7 @@ import { datum, datumOfOnbekend, tijdstip } from './opmaak';
 import { Uitkomstplek } from './Uitkomstplek';
 import { useWaarschuwBijVertrek } from './useWaarschuwBijVertrek';
 import './verslag.css';
+import { TOEWIJZINGFOUTEN } from './toewijzingfouten';
 
 // Besluiten (PL6; R-029 en R-030, ADR-0037): wat wacht op de toets (rol toetser) of op vaststellen (rol
 // besluitvormer). De lijst heeft vaste velden zonder inhoud; één zaak toont de aanvraag, het laatst verstrekte verslag
@@ -186,8 +187,10 @@ function weigering(u: Geweigerd, handeling: 'goedgekeurd' | 'teruggestuurd' | 'v
         return `De conceptbeschikking is teruggestuurd na de toets. ${niet}`;
       case 'onvolledig':
         return `${niet} Er ontbreekt nog iets: ${u.ontbreekt.map((d) => DEELNAMEN[d]).join(', ')}.`;
-      default:
-        return niet;
+      default: {
+        const toewijzing = TOEWIJZINGFOUTEN[u.reden];
+        return toewijzing === undefined ? niet : `${toewijzing} ${niet}`;
+      }
     }
   }
   return `${niet} Probeer het opnieuw.`;

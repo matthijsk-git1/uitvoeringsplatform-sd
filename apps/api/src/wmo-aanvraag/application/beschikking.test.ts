@@ -7,6 +7,7 @@ import { BESCHIKKING_CONSULENT_VELDEN, BeschikkingVoorbereiden } from './beschik
 import { BESLUIT_IN_DE_LIJST_VELDEN, BESLUIT_VELDEN, Besluiten } from './besluiten.js';
 import { BeschikkingGeweigerd, GeenRol, StandVeranderd } from './dossier.js';
 import { GeheugenAanvraagopslag } from './geheugen-aanvraagopslag.testhulp.js';
+import { BERICHT_PAST } from './vaststellen.testhulp.js';
 
 // Concept-cases GC-144 tot en met GC-150 (docs/context/wmo-aanvraag/golden-cases/): de conceptbeschikking voorbereiden
 // en aanbieden (R-028), toetsen en terugsturen (R-029), en de lijst Besluiten (PL6). Vaststellen en bekendmaken
@@ -83,7 +84,7 @@ function opzet(toets: 'altijd' | 'nooit' = 'altijd') {
   return {
     opslag,
     klok,
-    voorbereiden: new BeschikkingVoorbereiden(opslag, () => klok.nu),
+    voorbereiden: new BeschikkingVoorbereiden(opslag, () => klok.nu, BERICHT_PAST),
     besluiten: new Besluiten(opslag, () => klok.nu),
     audit: () =>
       opslag.audit.map(

@@ -226,7 +226,9 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     Een andere versie geeft 409 met reden `concept veranderd` en een auditregel voor de weigering.
   - Het concept mag onvolledig worden opgeslagen, zoals het concept van het verslag (R-012). **Aanbieden** (aan de
     toets of, zonder toets, aan de besluitvormer) kan alleen als elk verplicht deel er is; anders `422` met wat
-    ontbreekt. Vaststellen toetst hetzelfde nog eens (R-030).
+    ontbreekt. [P] (akkoord van Matthijs, 2026-12-24; AUD-024) Het systeem maakt dan ook een proef van het bericht aan de aanbieder, met de
+    cliënt uit de BRP. Kan dat bericht er niet komen, dan is het `422` met de reden (R-031), zodat de consulent het ziet vóór de toets.
+    Van de proef blijft niets staan. Vaststellen toetst alles nog eens (R-030).
   - **Een aanbieding geldt voor één versie van het verslag.** [P] (eigen productregel, besloten door Matthijs op
     2026-12-23, ADR-0037; geen bron schrijft dit voor. Achtergrond: het college houdt rekening met de uitkomsten van
     het onderzoek, B-001 art. 2.3.5 lid 3 [F].) Het systeem legt bij het aanbieden vast welke versie van het verslag de
@@ -254,7 +256,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     juridische toets.
   - [Q] Het verslag is geen advies in de zin van B-007 art. 3:49 [A] (besluit 7).
   - [Q] Sjablonen per gemeente en per voorziening (I-013): een wens zonder bron.
-- Golden cases: GC-144, GC-145 en GC-146; GC-192, GC-194 en GC-195; GC-212, GC-213 en GC-218
+- Golden cases: GC-144, GC-145 en GC-146; GC-192, GC-194 en GC-195; GC-212, GC-213, GC-218 en GC-220
 - Code: het sjabloon, de vorm en wat ontbreekt in `apps/api/src/wmo-aanvraag/domain/conceptbeschikking.ts`; opslaan en
   aanbieden in `application/beschikking-voorbereiden.ts` (`GET /meldingen/:id/beschikking`,
   `PUT /meldingen/:id/beschikking/concept` en `POST /meldingen/:id/beschikking/aanbieden`, stap B6). Eenheid en
@@ -460,10 +462,12 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     [P] Er ontstaat dan wel een toewijzing met een toewijzingsnummer en de reden, zonder bericht (ADR-0038,
     aanvulling C3).
   - **De cliënt in het bericht** komt op het moment van bekendmaken uit de BRP (K6): geslacht, naam en adres. [P]
-    Gaat de toewijzing met een bericht en heeft de cliënt geen BSN, of kent de BRP hem niet, dan weigert het
-    bekendmaken met `422` (`cliënt zonder BSN`, `cliënt niet in de BRP`): zonder die gegevens is er geen geldig
+    Gaat de toewijzing met een bericht en heeft de cliënt geen BSN, of kent de BRP hem niet, dan weigeren het aanbieden, het vaststellen en
+    het bekendmaken met `422` (`cliënt zonder BSN`, `cliënt niet in de BRP`): zonder die gegevens is er geen geldig
     bericht, en het besluit bekendmaken zonder toewijzing zou de regel "één toekenning, één toewijzing" breken. Ook
-    zonder gemeentecode of zonder product bij de voorziening: `422` (`gemeente niet ingesteld`).
+    zonder gemeentecode of zonder product bij de voorziening: `422` (`gemeente niet ingesteld`). Passen de gegevens niet in het formaat,
+    zoals een straatnaam van meer dan 24 posities: `422` (`bericht niet geldig`). Elke weigering staat in de audit. Hetzelfde geldt bij
+    opnieuw versturen (R-033).
   - Alleen natura. Een pgb stuurt geen WMO301; stap 8 kent geen pgb (K7).
   - Elke gemeente heeft één nagebootste aanbieder en één of twee synthetische producten, inspanningsgericht (K8). [A]
     Hulp bij het huishouden (productcategorie 01) en begeleiding (02), elk met een eigen code van hoogstens vijf
@@ -480,18 +484,18 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     gesimuleerde BRP geeft ook het geslacht, het voorvoegsel en de geslachtsnaam los, en het huisnummer als getal
     met een losse huisletter, uit de testset (B-030; ADR-0025, aanvulling 2026-12-12). De WMO301 vraagt ze los
     (B-056).
-  - [Q] Een cliënt zonder BSN, of een die de BRP niet kent: nu weigert het bekendmaken (zie de regel). Of de
+  - [Q] Een cliënt zonder BSN, of een die de BRP niet kent: nu weigert het aanbieden (zie de regel). Of de
     gemeente zo'n toewijzing dan buiten het berichtenverkeer doet, of het besluit toch bekendmaakt en later toewijst,
     staat in geen gelezen bron. OP003 gaat over de veiligheid van de cliënt, niet over een ontbrekend BSN.
   - [Q] De BRP wordt bevraagd binnen de transactie van het bekendmaken, met de lock op de melding. Met de
     gesimuleerde BRP kost dat niets; een echte bevraging hoort vóór de lock (ADR-0033) of krijgt een eigen time-out.
   - [Q] De XSD laat een straatnaam van hoogstens 24 posities toe (B-056). Wat de gemeente stuurt bij een langere
-    straatnaam, staat in geen gelezen bron; nu weigert de toets tegen de XSD zo'n bericht.
+    straatnaam, staat in geen gelezen bron; nu weigert het aanbieden, met `bericht niet geldig` (GC-220).
   - [P] Het naamgebruik is verplicht in de XSD; de gesimuleerde BRP kent het niet. De adapter schrijft "eigen naam"
     (besluit van Matthijs, 2026-12-12; de naam van een partner komt niet in het contract).
     De testset kent het wel (B-030): Marieke Zaal en Paula Prins hebben er een ander naamgebruik, zonder dat het
     contract de naam van een partner geeft.
-- Golden cases: GC-158 tot en met GC-161; GC-170
+- Golden cases: GC-158 tot en met GC-161; GC-170 en GC-220
 - Code: wat er in het bericht gaat in `apps/api/src/berichtenverkeer/domain/toewijzingsbericht.ts`; de poort
   `application/berichtenformaat.ts`; de WMO301 schrijven en tegen de XSD toetsen in
   `apps/api/src/berichtenverkeer/adapters/istandaard/`, met de codes en checksums van iWmo in `adapters/iwmo/xsd.ts` (stap C1, ADR-0039;

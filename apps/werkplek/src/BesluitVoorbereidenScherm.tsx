@@ -40,6 +40,7 @@ import { BesluitVersturen } from './BesluitVersturen';
 import { datum, datumOfOnbekend, tijdstip } from './opmaak';
 import { Uitkomstplek } from './Uitkomstplek';
 import './verslag.css';
+import { TOEWIJZINGFOUTEN } from './toewijzingfouten';
 
 // Besluit voorbereiden (W6; R-025 en R-028, ADR-0037): de consulent van de melding registreert een aanvraag die niet
 // via het portaal kwam, vult de conceptbeschikking in en biedt haar aan. Eén verzoek bij het openen
@@ -137,9 +138,7 @@ function conceptfout(
       return `Aanbieden kan nog niet. Nog niet ingevuld: ${delen}.`;
     }
     if (u.reden === 'geen concept') return 'Er is nog geen concept opgeslagen. Sla het concept eerst op.';
-    if (u.reden === 'gemeente niet ingesteld')
-      return `Voor deze gemeente is de toets en het mandaat nog niet ingesteld. ${niet}`;
-    return `${CONCEPTFOUTEN[u.reden] ?? 'De invoer klopt niet.'} ${niet}`;
+    return `${CONCEPTFOUTEN[u.reden] ?? TOEWIJZINGFOUTEN[u.reden] ?? 'De invoer klopt niet.'} ${niet}`;
   }
   return `${niet} Probeer het opnieuw.`;
 }

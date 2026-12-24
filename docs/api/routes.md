@@ -277,7 +277,7 @@ Het besluit (R-043 en R-047 van jeugd, migraties 0049 tot en met 0051), voor de 
   opnieuw (422 met de reden; dan geen brief). 409 `nog niet vastgesteld` of `al bekendgemaakt`; zo vaak als nodig
 - `POST .../besluit/verzending` (`dag`): de dag waarop de brief op de post ging. Daarmee is het besluit bekendgemaakt en gaat de
   toewijzing naar de aanbieder. Eén keer, niet terug te draaien; 422 `verzenddag is geen datum`, `verzenddag in de toekomst`,
-  `verzenddag voor het vaststellen` of `brief nog niet geopend` (migratie 0057)
+  `verzenddag voor het vaststellen` of `brief nog niet geopend` (migratie 0058)
 
 Vaststellen:
 

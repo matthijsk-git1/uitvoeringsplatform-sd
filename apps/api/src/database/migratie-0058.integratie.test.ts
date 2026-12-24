@@ -1,10 +1,10 @@
 import { type Kysely, sql, type Transaction } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { beheerdatabase, maakJeugdLeeg, zetJeugdbesluitKlaar } from '../testhulp/jeugd.testhulp.js';
-import * as m0057 from './migraties/0057-jeugdbesluit-per-post.js';
+import * as m0058 from './migraties/0058-jeugdbesluit-per-post.js';
 import type { Schema } from './schema.js';
 
-// Migratie 0057 (R-043 in docs/context/jeugd/regels.md; ADR-0031, aanvulling 2026-12-23): een besluit via het portaal of per post,
+// Migratie 0058 (R-043 in docs/context/jeugd/regels.md; ADR-0031, aanvulling 2026-12-23): een besluit via het portaal of per post,
 // wie een verzending ziet en schrijft, en dat up en down herhaalbaar zijn (LES-0014). Als beheerrol in een transactie die altijd
 // teruggaat (LES-0011).
 let db: Kysely<Schema>;
@@ -18,12 +18,12 @@ afterAll(async () => {
 
 class TerugDraaien extends Error {}
 
-/** Met een besluit via het portaal over de aanvraag `JA-0057`. */
+/** Met een besluit via het portaal over de aanvraag `JA-0058`. */
 async function inTerugdraaiendeTransactie(stappen: (trx: Transaction<Schema>) => Promise<void>): Promise<void> {
   await expect(
     db.transaction().execute(async (trx) => {
       await maakJeugdLeeg(trx);
-      await zetJeugdbesluitKlaar(trx, '0057');
+      await zetJeugdbesluitKlaar(trx, '0058');
       await stappen(trx);
       throw new TerugDraaien();
     }),
@@ -42,14 +42,14 @@ async function foutVan(trx: Transaction<Schema>, opdracht: () => Promise<unknown
 }
 
 const wijzig = (trx: Transaction<Schema>, kanaal: string, bekendgemaaktOp: string | null) =>
-  sql`update jeugdbesluit set kanaal = ${kanaal}, bekendgemaakt_op = ${bekendgemaaktOp} where aanvraag = 'JA-0057'`.execute(
+  sql`update jeugdbesluit set kanaal = ${kanaal}, bekendgemaakt_op = ${bekendgemaaktOp} where aanvraag = 'JA-0058'`.execute(
     trx,
   );
 const verstuur = (trx: Transaction<Schema>, anders: Record<string, string> = {}) =>
   trx
     .insertInto('jeugdbesluit_verzending')
     .values({
-      aanvraag: 'JA-0057',
+      aanvraag: 'JA-0058',
       verzonden_op: '2027-03-17',
       actor: 'u-proef',
       tijdstip: '2027-03-17T10:00:00Z',
@@ -57,7 +57,7 @@ const verstuur = (trx: Transaction<Schema>, anders: Record<string, string> = {})
     })
     .execute();
 
-describe('migratie 0057: een besluit van Jeugd per post', () => {
+describe('migratie 0058: een besluit van Jeugd per post', () => {
   it('alleen de app-rol leest en voegt een verzending toe; niemand wijzigt of verwijdert er een', async () => {
     await inTerugdraaiendeTransactie(async (trx) => {
       const { rows } = await sql<{ recht: string }>`
@@ -98,17 +98,17 @@ describe('migratie 0057: een besluit van Jeugd per post', () => {
 
   it('up mag twee keer en laat een bestaand besluit bij het portaal; down weigert zolang er een per post is', async () => {
     await inTerugdraaiendeTransactie(async (trx) => {
-      await m0057.up(trx);
+      await m0058.up(trx);
       await wijzig(trx, 'post', null);
-      expect(await foutVan(trx, () => m0057.down(trx))).toContain('er is een besluit per post');
+      expect(await foutVan(trx, () => m0058.down(trx))).toContain('er is een besluit per post');
       await wijzig(trx, 'portaal', '2027-03-15T10:00:00Z');
-      await m0057.down(trx);
-      await m0057.down(trx);
+      await m0058.down(trx);
+      await m0058.down(trx);
       expect(await foutVan(trx, () => sql`update jeugdbesluit set dagtekening = '2027-03-16'`.execute(trx))).toMatch(
         /dagtekening_klopt/,
       );
       // Het schema van vóór deze migratie, met een besluit erin: zo komt een oude back-up binnen.
-      await m0057.up(trx);
+      await m0058.up(trx);
       const besluit = await trx.selectFrom('jeugdbesluit').select('kanaal').executeTakeFirstOrThrow();
       expect(besluit.kanaal).toBe('portaal');
     });

@@ -968,14 +968,14 @@ export interface JeugdbesluitTabel {
   inhoud: ColumnType<unknown, string, never>;
   /** De dag van vaststellen in Nederlandse tijd; via het portaal ook de dag van bekendmaken. */
   dagtekening: string;
-  /** 'portaal' of 'post' (migratie 0057). */
+  /** 'portaal' of 'post' (migratie 0058). */
   kanaal: Generated<string>;
   /** Null als het besluit per post gaat: dan maakt `jeugdbesluit_verzending` het bekend. */
   bekendgemaakt_op: ColumnType<Date | null, string | null, never>;
   vastgesteld_door: string;
 }
 
-/** Wanneer de brief met een besluit op de post ging (migratie 0057); hoogstens één per besluit. */
+/** Wanneer de brief met een besluit op de post ging (migratie 0058); hoogstens één per besluit. */
 export interface JeugdbesluitVerzendingTabel {
   aanvraag: string;
   /** De dag van bekendmaken. */

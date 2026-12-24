@@ -1,9 +1,9 @@
 # ADR-0048: Inkomen: normen als gegevens, rekenregels als code met een versie
 
-- Status: voorgesteld
+- Status: besloten
 - Datum: 2026-12-24
-- Beslisser: Matthijs. De richting is akkoord (IB6 in `docs/ontwerp/plan-bijzondere-bijstand.md`, 2026-12-24); dit ADR werkt haar uit en
-  vraagt een eigen akkoord. Een akkoord is geen besluit om te bouwen.
+- Beslisser: Matthijs (akkoord op 2026-12-24). Dit ADR werkt IB6 uit `docs/ontwerp/plan-bijzondere-bijstand.md` uit. Het is geen besluit
+  om te bouwen.
 
 ## Context
 
@@ -66,9 +66,9 @@ besluit van drie jaar oud nog steeds uit te leggen moet zijn.
 #### Optie 4B: alleen de uitkomst
 - Tegen: niet uit te leggen. Een besluit moet een deugdelijke motivering hebben (B-007 art. 3:46 [F]). [P]
 
-## Voorstel
+## Besluit
 
-**1A, 2A, 3A en 4A.**
+**1A, 2A, 3A en 4A.** Akkoord van Matthijs op 2026-12-24.
 
 ### Geld
 

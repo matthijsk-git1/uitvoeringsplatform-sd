@@ -618,6 +618,10 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
     tegelijk mag; elk krijgt een eigen taak.
   - [P] Het verzoek gaat over de versie die de cliënt las, zoals bij reageren (R-015): is er intussen een nieuwe, dan `409` met
     `verslag veranderd` en `correctie vragen geweigerd`. De tekst blijft in het portaal staan (GC-209).
+  - Hetzelfde verzoek nog een keer versturen geeft geen tweede verzoek (projectbesluit RG13; ADR-0046 [P], akkoord 2026-12-24). Het
+    portaal stuurt bij elke poging dezelfde sleutel mee. Is de tekst gelijk, dan komt het antwoord van de eerste keer terug, met een
+    auditregel `correctie vragen herhaald`. Is de tekst anders, of hoort de sleutel bij een ander verslag of een andere persoon: `409`
+    met `al ontvangen` en `correctie vragen geweigerd`. De toets op een herhaling gaat voor die op de versie.
   - De taak hoort bij de consulent aan wie de melding is toegewezen, en gaat mee bij herverdelen en
     overdragen (R-010).
   - Die consulent handelt het verzoek af, één keer:
@@ -659,7 +663,8 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   - [Q] Een correctie op initiatief van de consulent, zonder verzoek (`besluiten-briefing-d.md`, punt 20).
   - Hoe lang vervangen versies bewaard blijven: zo lang als de zaak, want ze horen bij de zaak (R-034 en R-036 in
     `docs/context/archief/regels.md`; GC-069). [Q] Of oude versies eerder weg mogen, staat daar als open vraag.
-- Golden cases: GC-058 t/m GC-061; GC-209; GC-089 tot en met GC-091, GC-094 en GC-122 (het bericht bij een nieuwe versie). De
+- Golden cases: GC-058 t/m GC-061; GC-209; GC-089 tot en met GC-091, GC-094 en GC-122 (het bericht bij een nieuwe versie); GC-207
+  (hetzelfde verzoek nog een keer). De
   verschillen tussen versies en "concept veranderd" bij verstrekken en verwerken (besluit B5, #273), zonder golden
   case: `tests/specificaties/verslag-versies.feature`, goedgekeurd door Matthijs op 2026-12-08, uitgevoerd sinds
   2026-12-09 (via de API, en de verschillen bij versie 2 ook via de werkplek)
@@ -683,6 +688,10 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
     `medisch advies`, `offerte`, `persoonlijk plan` of `overig`; herkomst `inwoner`, `consulent` of
     `externe partij`; een onderwerp van hoogstens 200 tekens.
   - Alleen PDF, JPEG of PNG, herkend aan de eerste bytes; hoogstens 5 MB [P]. Geen bestandsnaam.
+  - Hetzelfde document nog een keer toevoegen, bijvoorbeeld na een 504, geeft geen tweede document (projectbesluit RG13; ADR-0046 [P],
+    akkoord 2026-12-24). De werkplek stuurt bij elke poging dezelfde sleutel mee. Zijn bestand, soort, herkomst en onderwerp gelijk,
+    dan is het antwoord het bestaande document, met een auditregel `toevoegen herhaald`. Anders `409` met `al ontvangen` en
+    `toevoegen geweigerd`. Het persoonlijk plan (R-020) heeft deze sleutel nog niet.
   - Een nieuw document is niet zichtbaar voor de inwoner. De consulent geeft het één keer vrij, met een
     auditregel `vrijgeven`; daarna `409`. Intrekken bestaat nog niet.
   - Auditregels: `toevoegen` op het document; de lijst een regel `raadplegen` per document; ophalen
@@ -701,7 +710,7 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
     auditregel `raadplegen` per document; zonder herkomst of wie het toevoegde. Niet vrijgegeven of niet
     de cliënt: `404` met `raadplegen geweigerd` op het document (GC-068). Dat is een keuze voor het portaal,
     geen weigering van het wettelijke inzagerecht.
-- Golden cases: GC-067, GC-068; GC-112 tot en met GC-119
+- Golden cases: GC-067, GC-068; GC-112 tot en met GC-119; GC-208 (hetzelfde document nog een keer)
 - Code: `apps/api/src/wmo-melding/domain/document.ts`; de inhoud toetsen en teruggeven als bijlage in
   `apps/api/src/documentinhoud/`, gedeeld met Jeugd; de use cases in `documenten-consulent.ts`; de routes
   in `documenten.controller.ts`; voor de inwoner `documenten-inwoner.ts` en de routes in

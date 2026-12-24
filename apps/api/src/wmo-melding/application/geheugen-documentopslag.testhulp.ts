@@ -74,6 +74,7 @@ export class GeheugenDocumentopslag implements Documenttransacties, Inhoudsopsla
         this.betrokkenheden.filter((b) => b.melding === melding && b.persoon === persoon).map((b) => b.rol),
       documenten: async (melding) => this.documenten.filter((d) => d.melding === melding),
       document: async (id) => this.documenten.find((d) => d.id === id),
+      documentBijInzending: async (inzending) => this.documenten.find((d) => d.inzending === inzending),
       voegDocumentToe: async (d) => {
         magSchrijven(d.melding);
         this.documenten.push({ ...d, vrijgegeven: null });

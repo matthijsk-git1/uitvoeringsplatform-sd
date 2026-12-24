@@ -230,6 +230,10 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Documenten, Toevoegen terwijl de melding even bezet is (503): niet toegevoegd, met wanneer opnieuw](werkplek/documenten--toevoegen-even-bezet.png)
 
+#### De eerste poging kwam aan, en daarna veranderde de consulent nog iets (409, ADR-0046)
+
+![Documenten, De eerste poging kwam aan, en daarna veranderde de consulent nog iets (409, ADR-0046)](werkplek/documenten--toevoegen-al-ontvangen.png)
+
 #### Vrijgeven terwijl de melding even bezet is (503): niet vrijgegeven, met wanneer opnieuw
 
 ![Documenten, Vrijgeven terwijl de melding even bezet is (503): niet vrijgegeven, met wanneer opnieuw](werkplek/documenten--vrijgeven-even-bezet.png)
@@ -1793,6 +1797,15 @@ Telefoon:
 Laptop:
 
 ![Verslag, De gemeente deelde intussen versie 2 (409, GC-209): die staat er nu, en de tekst is er nog (laptop)](portaal/verslag--correctie-verslag-veranderd--laptop.png)
+#### De eerste poging kwam aan, en daarna veranderde de inwoner de tekst (409, ADR-0046)
+
+Telefoon:
+
+![Verslag, De eerste poging kwam aan, en daarna veranderde de inwoner de tekst (409, ADR-0046) (telefoon)](portaal/verslag--correctie-al-ontvangen--telefoon.png)
+
+Laptop:
+
+![Verslag, De eerste poging kwam aan, en daarna veranderde de inwoner de tekst (409, ADR-0046) (laptop)](portaal/verslag--correctie-al-ontvangen--laptop.png)
 
 #### Het correctieverzoek kon niet worden verstuurd
 

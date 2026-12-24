@@ -49,7 +49,8 @@ Elk antwoord van API en BFF heeft `Cache-Control: no-store`, op één plek in `p
 
 - `POST /meldingen/:id/documenten` (soort, herkomst, onderwerp en de inhoud als base64; PDF, JPEG of PNG tot 5 MB; met
   het persoonlijk plan de routes met een body tot 7 MB, één per app, R-018, ADR-0030; het concept van het verslag en
-  verwerken tot 1 MB, `VERSLAG_JSON_LIMIET` in API en BFF; elke andere route de standaard)
+  verwerken tot 1 MB, `VERSLAG_JSON_LIMIET` in API en BFF; elke andere route de standaard; optioneel `inzending`, een
+  uuid: dezelfde nog een keer geeft hetzelfde document, of 409 `al ontvangen` als er iets anders in staat, ADR-0046)
 - `GET /meldingen/:id/documenten` (audit per document; elk document met `bewaring`: de categorie, de grondslag en de
   vroegste dag van vernietigen van de zaak, R-034)
 - `GET /meldingen/:id/documenten/:doc` (de inhoud als bijlage)
@@ -214,7 +215,8 @@ Portaal (rol `inwoner`, BSN uit de claim `bsn` van de gesimuleerde DigiD, ADR-00
 - `POST /portaal/meldingen/:id/verslag/reactie` (de cliënt reageert, R-015; optioneel `versie`, de versie die hij las:
   409 met `verslag veranderd` als er een nieuwere is, GC-209)
 - `POST /portaal/meldingen/:id/verslag/correcties` (de cliënt vraagt een correctie, met een taak voor de consulent;
-  optioneel `versie`, zoals bij de reactie)
+  optioneel `versie`, zoals bij de reactie, en optioneel `inzending`, een uuid: dezelfde nog een keer geeft hetzelfde
+  antwoord, ook als er intussen een nieuwere versie is, of 409 `al ontvangen` bij een andere tekst, ADR-0046)
 - `GET /portaal/meldingen/:id/verslag/correcties/:correctie` (de afhandeling, R-017)
 - `GET /portaal/meldingen/:id/documenten` en `.../documenten/:doc` (alleen de cliënt, alleen wat is vrijgegeven, de
   inhoud als bijlage; anders 404, R-018)

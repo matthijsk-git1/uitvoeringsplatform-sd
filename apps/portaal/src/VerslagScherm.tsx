@@ -7,6 +7,7 @@ import { Keuzegroep } from '@uitvoeringsplatform/design-system/keuzegroep';
 import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { useEffect, useRef, useState } from 'react';
 import {
+  BffFout,
   bezetTekst,
   type CorrectieInHetVerslag,
   type EigenVerslag,
@@ -18,6 +19,7 @@ import {
 } from './bff';
 import { CORRECTIESTATUS } from './CorrectieScherm';
 import { dagVan } from './opmaak';
+import { useInzending } from './useInzending';
 import { useVerzending } from './useVerzending';
 
 // Het verslag van het onderzoek (R-014, ADR-0028; GC-065): alleen voor de cliënt en alleen een verstrekte
@@ -240,7 +242,10 @@ function Correcties({
   // Na het tonen van een nieuwe versie staat een verzoek van daarnet ook in de lijst van de API, met de stand van nu.
   const verzoeken = [...eerdere, ...gevraagd.filter((v) => !eerdere.some((e) => e.id === v.id))];
   const [tekst, zetTekst] = useState('');
-  const [melding, zetMelding] = useState<'verstuurd' | 'leeg' | 'fout' | { bezet: string } | null>(null);
+  const [melding, zetMelding] = useState<'verstuurd' | 'leeg' | 'al ontvangen' | 'fout' | { bezet: string } | null>(
+    null,
+  );
+  const [inzending, vernieuwInzending] = useInzending();
   const veld = useRef<HTMLTextAreaElement>(null);
   const { bezig, verzend } = useVerzending();
 
@@ -252,7 +257,8 @@ function Correcties({
     }
     await verzend(async () => {
       try {
-        const nieuw = await vraagCorrectie(id, versie, tekst.trim());
+        const nieuw = await vraagCorrectie(id, versie, tekst.trim(), inzending);
+        vernieuwInzending();
         zetGevraagd([...gevraagd, nieuw]);
         zetTekst('');
         zetMelding('verstuurd');
@@ -261,6 +267,12 @@ function Correcties({
         if (isVerslagVeranderd(fout)) {
           zetMelding(null);
           return onVeranderd();
+        }
+        if (fout instanceof BffFout && fout.status === 409) {
+          // De eerste poging kwam aan, en daarna veranderde de tekst: een nieuwe sleutel, zodat nog een keer dit verstuurt.
+          vernieuwInzending();
+          zetMelding('al ontvangen');
+          return;
         }
         const bezet = bezetTekst(fout, 'Uw correctieverzoek is niet verstuurd');
         zetMelding(bezet === null ? 'fout' : { bezet });
@@ -307,6 +319,12 @@ function Correcties({
       {melding === 'fout' && (
         <Mededeling soort="fout" rol="alert">
           Uw correctieverzoek kon niet worden verstuurd. Probeer het opnieuw.
+        </Mededeling>
+      )}
+      {melding === 'al ontvangen' && (
+        <Mededeling soort="fout" rol="alert">
+          Uw vorige correctieverzoek was al ontvangen. Deze tekst is nog niet verstuurd. Wilt u deze ook versturen? Kies
+          dan nog een keer &quot;Correctie vragen&quot;.
         </Mededeling>
       )}
       {typeof melding === 'object' && melding !== null && (

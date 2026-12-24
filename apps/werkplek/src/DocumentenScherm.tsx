@@ -27,6 +27,7 @@ import { eisBijReden, type Fouten, type Veldnaam } from './documenteisen';
 import { bestandInWoorden, bezet, dagVan, foutInBestand, onzeker } from './documentweergave';
 import { useFocusNa } from './focus-na';
 import { documentlinkId, type Vrijgeefafloop, Vrijgeeflijst } from './Vrijgeeflijst';
+import { useInzending } from './useInzending';
 import { useWaarschuwBijVertrek } from './useWaarschuwBijVertrek';
 import './documenten.css';
 
@@ -159,6 +160,12 @@ export function DocumentenScherm({ id, peildatum }: { id: string; peildatum: str
               meld({ fout: onzeker('het document is toegevoegd') });
               void laad();
             }}
+            onAlOntvangen={() => {
+              meld({
+                fout: 'Je vorige document was al toegevoegd en staat in de lijst. Dit document is nog niet toegevoegd. Wil je dit ook toevoegen? Kies dan nog een keer "Document toevoegen".',
+              });
+              void laad();
+            }}
             onNietGevonden={() => {
               meld({});
               zetStand({ soort: 'niet gevonden' });
@@ -270,11 +277,12 @@ interface ToevoegenProps {
   id: string;
   onToegevoegd: (document: Document) => void;
   onOnzeker: () => void;
+  onAlOntvangen: () => void;
   onNietGevonden: () => void;
   onFout: (tekst: string) => void;
 }
 
-function Toevoegen({ id, onToegevoegd, onOnzeker, onNietGevonden, onFout }: ToevoegenProps) {
+function Toevoegen({ id, onToegevoegd, onOnzeker, onAlOntvangen, onNietGevonden, onFout }: ToevoegenProps) {
   const [soort, zetSoort] = useState('');
   const [herkomst, zetHerkomst] = useState('');
   const [omschrijving, zetOmschrijving] = useState('');
@@ -282,6 +290,7 @@ function Toevoegen({ id, onToegevoegd, onOnzeker, onNietGevonden, onFout }: Toev
   useWaarschuwBijVertrek(metBestand || omschrijving !== '');
   const [fouten, zetFouten] = useState<Fouten>({});
   const [bezig, zetBezig] = useState(false);
+  const [inzending, vernieuwInzending] = useInzending();
   const bestandsveld = useRef<HTMLInputElement>(null);
   const formulier = useRef<HTMLFormElement>(null);
   // De knop gaat uit tijdens het versturen; daarna de focus naar de link van het nieuwe document, een veld of de knop.
@@ -312,8 +321,10 @@ function Toevoegen({ id, onToegevoegd, onOnzeker, onNietGevonden, onFout }: Toev
         herkomst,
         onderwerp: tekst,
         inhoud: new Uint8Array(await bestand.arrayBuffer()),
+        inzending,
       });
       if (uitkomst.soort === 'toegevoegd') {
+        vernieuwInzending();
         toon({});
         zetSoort('');
         zetHerkomst('');
@@ -334,6 +345,10 @@ function Toevoegen({ id, onToegevoegd, onOnzeker, onNietGevonden, onFout }: Toev
       } else if (uitkomst.soort === 'onzeker') {
         focusNa(TOEVOEGKNOP);
         onOnzeker();
+      } else if (uitkomst.soort === 'al ontvangen') {
+        vernieuwInzending();
+        focusNa(TOEVOEGKNOP);
+        onAlOntvangen();
       } else {
         focusNa(TOEVOEGKNOP);
         onFout(bezet('melding', 'toegevoegd', uitkomst.opnieuwNa));

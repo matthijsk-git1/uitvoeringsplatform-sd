@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { App } from './App';
 import { gebruikNepBff, type Route } from './test/nep-bff';
@@ -155,5 +155,43 @@ describe('opnieuw versturen na een verloren antwoord (AUD-026; ADR-0046)', () =>
     expect(melding.textContent).toContain(`Uw ${wat} was al ontvangen`);
     expect(melding.textContent).toContain('niet verwerkt');
     expect(within(melding).getByRole('link', { name: 'mijn zaken' }).getAttribute('href')).toBe('/');
+  });
+
+  it('een correctieverzoek: dezelfde sleutel tot het gelukt is; het volgende verzoek krijgt een nieuwe', async () => {
+    const route = 'POST /api/portaal/meldingen/M-1/verslag/correcties';
+    const vraag = () => fireEvent.click(knop('Correctie vragen'));
+    bff.routes[route] = () => ({ status: 504 });
+    await klaarOmEenCorrectieTeVragen();
+    vraag();
+    await screen.findByRole('alert');
+    bff.routes[route] = ok(correctieGevraagd, 201);
+    vraag();
+    await screen.findByText('Uw correctieverzoek is verstuurd.');
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Synthetisch: nog iets.' } });
+    vraag();
+    await waitFor(() => expect(posts()).toHaveLength(3));
+
+    const [eerste, tweede, nieuw] = inzendingen();
+    expect(eerste).not.toBe('geen');
+    expect(tweede).toBe(eerste);
+    expect(nieuw).not.toBe(eerste);
+  });
+
+  it('een correctieverzoek: na een wijziging was het eerste al ontvangen (409); nog een keer verstuurt het nieuwe', async () => {
+    const route = 'POST /api/portaal/meldingen/M-1/verslag/correcties';
+    bff.routes[route] = () => ({ status: 409, lichaam: { reden: 'al ontvangen' } });
+    await klaarOmEenCorrectieTeVragen();
+    fireEvent.click(knop('Correctie vragen'));
+
+    const melding = (await screen.findByRole('alert')).textContent;
+    expect(melding).toContain('Uw vorige correctieverzoek was al ontvangen');
+    expect(melding).toContain('Deze tekst is nog niet verstuurd');
+    expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe('Synthetisch: ik woon samen.');
+
+    bff.routes[route] = ok(correctieGevraagd, 201);
+    fireEvent.click(knop('Correctie vragen'));
+    expect(await screen.findByText('Uw correctieverzoek is verstuurd.')).toBeTruthy();
+    const [eerste, tweede] = inzendingen();
+    expect(tweede).not.toBe(eerste);
   });
 });

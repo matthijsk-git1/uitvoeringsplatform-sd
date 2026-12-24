@@ -80,6 +80,96 @@ describe('documenten voor de consulent (golden case GC-067)', () => {
   });
 });
 
+describe('hetzelfde document nog een keer (GC-208; RG13, ADR-0046)', () => {
+  const invoer = {
+    soort: 'offerte',
+    herkomst: 'externe partij',
+    onderwerp: 'traplift',
+    inhoud: pdf,
+    inzending: '3f2c1a90-7c55-4c1e-9a53-0d8f1f6f2b11',
+  };
+
+  it('GC-208: hetzelfde document terug, niets opnieuw in de objectopslag, en een eigen auditregel; iets anders geweigerd', async () => {
+    const { opslag, toevoegen, vrijgeven } = opzet();
+    const eerste = await toevoegen.toevoegen(C15, 'M-1', invoer);
+    await vrijgeven.vrijgeven(C15, 'M-1', eerste.id);
+    opslag.audit = [];
+
+    // Het antwoord is het document zoals het nu is: intussen vrijgegeven.
+    expect(await toevoegen.toevoegen(C15, 'M-1', invoer)).toEqual({ ...eerste, zichtbaarVoorDeInwoner: 'ja' });
+
+    expect(opslag.documenten).toHaveLength(1);
+    expect(opslag.objecten.size).toBe(1);
+    expect(regels(opslag)).toEqual([
+      {
+        actor: 'C-15',
+        actortype: 'medewerker',
+        handeling: 'toevoegen herhaald',
+        objecttype: 'document',
+        objectId: 'DOC-1',
+        doel: 'onderzoek',
+      },
+    ]);
+
+    opslag.audit = [];
+    const geweigerd = await fout(toevoegen.toevoegen(C15, 'M-1', { ...invoer, onderwerp: 'drempelhulp' }));
+    expect(geweigerd).toMatchObject({ reden: 'al ontvangen' });
+    expect(regels(opslag).map((r) => [r.handeling, r.objectId])).toEqual([['toevoegen geweigerd', 'DOC-1']]);
+    expect(opslag.objecten.size).toBe(1);
+
+    opslag.meldingen = opslag.meldingen.map((m) => ({ ...m, toegewezenAan: 'C-99' }));
+    const vanEenAnder = await fout(toevoegen.toevoegen(C15, 'M-1', invoer));
+    expect(`${statusVoorWeigering(vanEenAnder)}`).toBe('404');
+  });
+
+  it('de eerste poging loopt nog bij de objectopslag: de tweede vindt onder de lock het document van de eerste', async () => {
+    const { opslag, toevoegen } = opzet();
+    const [een, twee] = await Promise.all([
+      toevoegen.toevoegen(C15, 'M-1', invoer),
+      toevoegen.toevoegen(C15, 'M-1', invoer),
+    ]);
+    expect(twee).toEqual(een);
+    expect(opslag.documenten).toHaveLength(1);
+    expect(
+      regels(opslag)
+        .map((r) => r.handeling)
+        .sort(),
+    ).toEqual(['toevoegen', 'toevoegen herhaald']);
+  });
+
+  it.each([
+    ['een ander bestand', { inhoud: new TextEncoder().encode('%PDF-1.7 een ander bestand') }],
+    ['een andere soort', { soort: 'overig' }],
+    ['een andere herkomst', { herkomst: 'inwoner' }],
+    ['een andere omschrijving', { onderwerp: 'Geheim' }],
+  ])('%s: 409, niets opgeslagen, met een auditregel op het bestaande document', async (_naam, anders) => {
+    const { opslag, toevoegen } = opzet();
+    await toevoegen.toevoegen(C15, 'M-1', invoer);
+    opslag.audit = [];
+
+    expect(statusVoorWeigering(await fout(toevoegen.toevoegen(C15, 'M-1', { ...invoer, ...anders })))).toBe(409);
+
+    expect(opslag.documenten).toHaveLength(1);
+    expect(opslag.objecten.size).toBe(1);
+    expect(regels(opslag).map((r) => [r.handeling, r.objecttype, r.objectId])).toEqual([
+      ['toevoegen geweigerd', 'document', 'DOC-1'],
+    ]);
+    expect(JSON.stringify(opslag.audit)).not.toContain('Geheim');
+  });
+
+  it('de sleutel van een document bij een andere melding: dezelfde 409, en de audit noemt dat document niet', async () => {
+    const { opslag, toevoegen } = opzet();
+    await toevoegen.toevoegen(C15, 'M-1', invoer);
+    const eigen = await fout(toevoegen.toevoegen(C15, 'M-1', { ...invoer, onderwerp: 'x' }));
+    opslag.audit = [];
+
+    expect(await fout(toevoegen.toevoegen(C15, 'M-2', invoer))).toEqual(eigen);
+    expect(regels(opslag).map((r) => [r.handeling, r.objecttype, r.objectId])).toEqual([
+      ['toevoegen geweigerd', 'melding', 'M-2'],
+    ]);
+  });
+});
+
 describe('documenten: randgevallen (R-018)', () => {
   it('zonder toewijzing: 404 met toevoegen geweigerd; niets in de opslag of de database', async () => {
     const { opslag, toevoegen } = opzet();

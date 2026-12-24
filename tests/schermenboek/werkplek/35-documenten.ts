@@ -126,6 +126,17 @@ export const scherm: Scherm = {
       klaar: (pagina) => pagina.getByText(/^De melding is even bezet. Het document is niet toegevoegd/),
     },
     {
+      naam: 'toevoegen-al-ontvangen',
+      beschrijving: 'De eerste poging kwam aan, en daarna veranderde de consulent nog iets (409, ADR-0046)',
+      adres: adres(),
+      bff: { [lijst]: ok([offerte]), [toevoegen]: { status: 409, lichaam: { reden: 'al ontvangen' } } },
+      handeling: async (pagina) => {
+        await vulIn(pagina);
+        await pagina.getByRole('button', { name: 'Document toevoegen' }).click();
+      },
+      klaar: (pagina) => pagina.getByRole('alert').getByText(/^Je vorige document was al toegevoegd/),
+    },
+    {
       naam: 'vrijgeven-even-bezet',
       beschrijving: 'Vrijgeven terwijl de melding even bezet is (503): niet vrijgegeven, met wanneer opnieuw',
       adres: adres(),

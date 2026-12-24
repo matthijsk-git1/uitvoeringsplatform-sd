@@ -1,4 +1,5 @@
 import 'reflect-metadata';
+import { randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -150,7 +151,24 @@ describe('correctie vragen (R-017, GC-058)', () => {
   });
 
   it('Kees vraagt een correctie: 201; de taak ligt bij fatima en gaat mee naar daan', async () => {
-    const antwoord = await vraag('POST', correcties(), 'kees', { tekst: 'Ik woon niet alleen, ik woon samen.' });
+    // GC-207 (ADR-0046): vijf keer tegelijk dezelfde inzending is één verzoek met één taak; hieronder staat er ook maar één.
+    const body = { tekst: 'Ik woon niet alleen, ik woon samen.', inzending: randomUUID() };
+    const antwoorden = await Promise.all(Array.from({ length: 5 }, () => vraag('POST', correcties(), 'kees', body)));
+    expect(new Set(await Promise.all(antwoorden.slice(1).map((a) => a.text()))).size).toBe(1);
+    expect((await vraag('POST', correcties(), 'kees', { ...body, tekst: 'Iets anders.' })).status).toBe(409);
+    const db = databases.voor(vlietdorp);
+    const verzoeken = await db
+      .selectFrom('correctieverzoek')
+      .select('id')
+      .where('inzending', '=', body.inzending)
+      .execute();
+    expect(verzoeken).toHaveLength(1);
+    const taken = db
+      .selectFrom('taak')
+      .select('id')
+      .where('correctieverzoek', '=', verzoeken[0]?.id ?? '');
+    expect(await taken.execute()).toHaveLength(1);
+    const antwoord = antwoorden[0] as Response;
     expect(antwoord.status).toBe(201);
     const gevraagd = (await antwoord.json()) as { correctieverzoek: string; status: string; versie: number };
     expect(gevraagd).toMatchObject({ status: 'open', versie: 1 });

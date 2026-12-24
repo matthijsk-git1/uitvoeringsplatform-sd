@@ -83,6 +83,7 @@ export const besluitbriefSchema = vastgesteldBesluitSchema.extend({ aanvraag: z.
 export const jeugdbesluitVoorbereidenSchema = z
   .object({
     aanvraag: z.string(),
+    datumVanOntvangst: z.string(),
     stand: besluitstandSchema,
     /** Het concept was aangeboden, maar daarna wijzigde de gemeente wie er ondertekent: opnieuw aanbieden (R-043). */
     inrichtingVeranderd: z.boolean(),

@@ -21,6 +21,7 @@ import {
   slaBesluitOp,
 } from './bff/jeugdbesluit';
 import type { Jeugdhandeling } from './bff/jeugdhandeling';
+import { Datumcontrole } from './Datumcontrole';
 import { useFocusNa } from './focus-na';
 import { BekendgemaaktJeugdbesluit, VasteDelen } from './Jeugdbesluitdelen';
 import { JeugdBesluitVersturen } from './JeugdBesluitVersturen';
@@ -70,12 +71,16 @@ const formulierVan = (b: JeugdbesluitVoorbereiden): Formulier => ({
   redenNietViaBerichtenverkeer: b.redenNietViaBerichtenverkeer ?? '',
 });
 
+const VOOR_2015 = 'Deze dag ligt vóór 2015, en toen gold de Jeugdwet nog niet. Controleer het jaartal.';
+
 /** De fouten van de API (`Besluitfout`), bij het veld waar ze over gaan. */
 const VELDFOUTEN: Readonly<Record<string, { veld: Veldnaam; tekst: string }>> = {
   'onbekende aanbieder': { veld: 'aanbieder', tekst: 'Kies een aanbieder uit de lijst.' },
   'motivering te lang': { veld: 'motivering', tekst: `De motivering is langer dan ${MOTIVERING_MAX} tekens.` },
   'ingangsdatum is geen datum': { veld: 'ingangsdatum', tekst: 'Vul een bestaande dag in.' },
   'einddatum is geen datum': { veld: 'einddatum', tekst: 'Vul een bestaande dag in.' },
+  'ingangsdatum voor 2015': { veld: 'ingangsdatum', tekst: VOOR_2015 },
+  'einddatum voor 2015': { veld: 'einddatum', tekst: VOOR_2015 },
   'einddatum voor de ingangsdatum': { veld: 'einddatum', tekst: 'De einddatum ligt voor de ingangsdatum.' },
   'volume is geen positief geheel getal': { veld: 'volume', tekst: 'Vul een heel getal in van 1 tot en met 9999.' },
   'eenheid staat niet in de lijst': { veld: 'eenheid', tekst: 'Kies een eenheid uit de lijst.' },
@@ -354,6 +359,11 @@ function Voorbereiden({
           )}
           {veld('ingangsdatum', 'Ingangsdatum', kort('ingangsdatum', 'date'))}
           {veld('einddatum', 'Einddatum', kort('einddatum', 'date'))}
+          <Datumcontrole
+            ingangsdatum={formulier.ingangsdatum}
+            einddatum={formulier.einddatum}
+            aanvraagdatum={besluit.datumVanOntvangst}
+          />
           {veld('volume', 'Omvang: volume', kort('volume', 'text'), 'Een heel getal, zoals 2.')}
           {veld('eenheid', 'Omvang: eenheid', lijst('eenheid', 'Kies een eenheid', alsOpties(EENHEDEN)))}
           {veld('frequentie', 'Omvang: frequentie', lijst('frequentie', 'Kies een frequentie', alsOpties(FREQUENTIES)))}

@@ -61,6 +61,8 @@ describe('de invoer van het concept', () => {
     [{ motivering: 'x'.repeat(MOTIVERING_MAX + 1) }, 'motivering te lang'],
     [{ ingangsdatum: '2027-02-30' }, 'ingangsdatum is geen datum'],
     [{ einddatum: 'morgen' }, 'einddatum is geen datum'],
+    [{ ingangsdatum: '0000-01-01' }, 'ingangsdatum is geen datum'],
+    [{ ingangsdatum: '', einddatum: '0027-09-30' }, 'einddatum voor 2015'],
     [{ einddatum: '2027-03-31' }, 'einddatum voor de ingangsdatum'],
     [{ omvang: { volume: 0 } }, 'volume is geen positief geheel getal'],
     [{ omvang: { volume: 1.5 } }, 'volume is geen positief geheel getal'],
@@ -70,6 +72,12 @@ describe('de invoer van het concept', () => {
   ])('%j geeft "%s"', (anders, verwacht) => {
     expect(fout(anders)).toBe(verwacht);
   });
+});
+
+it('GC-219: een ingangsdatum met het jaartal 0027 of 2014 kan niet; de eerste dag van de Jeugdwet wel', () => {
+  expect(fout({ ingangsdatum: '0027-01-04' })).toBe('ingangsdatum voor 2015');
+  expect(fout({ ingangsdatum: '2014-12-31' })).toBe('ingangsdatum voor 2015');
+  expect(fout({ ingangsdatum: '2015-01-01' })).toBeNull();
 });
 
 describe('de stand', () => {

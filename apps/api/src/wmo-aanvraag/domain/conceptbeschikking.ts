@@ -17,6 +17,12 @@ import {
 // verplichte reden (R-031; B-002 OP003).
 // De stand wordt afgeleid uit wat er is gebeurd (ADR-0037, optie 2A), niet apart bijgehouden.
 
+/**
+ * Vanaf deze dag beslist het college op grond van de Wmo 2015 (B-088 [F]). Een ingangsdatum of einddatum daarvoor kan dus niet, en is
+ * bijna altijd een typefout in het jaartal (R-028; AUD-047).
+ */
+const EERSTE_DAG_WMO_2015 = kalenderdatum('2015-01-01');
+
 /** De versie van het sjabloon; ze gaat mee in de beschikking (R-030). */
 export const SJABLOONVERSIE = '2026-12';
 
@@ -86,6 +92,8 @@ export type Conceptfout =
   | 'motivering te lang'
   | 'ingangsdatum is geen datum'
   | 'einddatum is geen datum'
+  | 'ingangsdatum voor 2015'
+  | 'einddatum voor 2015'
   | 'einddatum voor de ingangsdatum'
   | 'volume is geen positief geheel getal'
   | 'eenheid staat niet in de lijst'
@@ -125,8 +133,12 @@ export function toetsConceptinvoer(
   if (motivering !== null && motivering.length > MOTIVERING_MAX) return { geldig: false, fout: 'motivering te lang' };
   const ingangsdatum = datum(invoer.ingangsdatum);
   if (ingangsdatum === 'ongeldig') return { geldig: false, fout: 'ingangsdatum is geen datum' };
+  if (ingangsdatum !== null && ingangsdatum < EERSTE_DAG_WMO_2015) {
+    return { geldig: false, fout: 'ingangsdatum voor 2015' };
+  }
   const einddatum = datum(invoer.einddatum);
   if (einddatum === 'ongeldig') return { geldig: false, fout: 'einddatum is geen datum' };
+  if (einddatum !== null && einddatum < EERSTE_DAG_WMO_2015) return { geldig: false, fout: 'einddatum voor 2015' };
   if (ingangsdatum !== null && einddatum !== null && einddatum < ingangsdatum) {
     return { geldig: false, fout: 'einddatum voor de ingangsdatum' };
   }

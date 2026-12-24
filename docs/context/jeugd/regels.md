@@ -295,11 +295,15 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     vanaf de dag na de bekendmaking. Art. 10:3 [F]: mandaat.
   - B-007 art. 2:8 en 2:10 [F]: elektronisch alleen met instemming, en binnen 48 uur een kennisgeving; vanaf 2027-01-01
     noemt die ook wat voor bericht het is, de gevolgen en de termijn (B-035).
+  - B-089 [F]: de voorziening voor jeugdhulp van de Jeugdwet geldt vanaf 2015-01-01.
   - Twee mensen voor voorbereiden en vaststellen, en alleen toekennen: eigen productregel [P].
 - Geldig: zie boven.
 - Regel:
   - De jeugdconsulent bereidt een toekenning voor: de voorziening in natura, de aanbieder, de periode, de omvang en de
     motivering. De eenheid en de frequentie komen uit de lijsten van iJw (B-062).
+  - [P] Een ingangsdatum of einddatum vóór 2015-01-01 is `422` (`ingangsdatum voor 2015`, `einddatum voor 2015`; GC-219): toen gold de
+    Jeugdwet nog niet (B-089 [F]), dus het is een typefout in het jaartal (AUD-047). [P] Het scherm noemt een ingangsdatum die vóór de
+    aanvraag of meer dan een jaar erna ligt, en een einddatum meer dan tien jaar na de ingangsdatum; opslaan kan dan gewoon.
   - De jeugdbesluitvormer stelt vast. Stemde de ouder in met berichten via het portaal en is het kind jonger dan twaalf, dan
     maakt diezelfde handeling het besluit ook bekend; anders gaat het per post (hieronder). Wie een versie van dit concept opsloeg of aanbood, stelt
     het niet vast.
@@ -348,7 +352,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     liggen, met een taak. Wat dan moet, is nog niet gebouwd (AUD-003).
   - Stond het besluit al in het portaal voordat het kind twaalf werd, en is de mail nog niet weg, dan gaat er geen mail meer: die wijst
     naar een bericht dat de ouder niet meer kan openen.
-- Golden cases: GC-198, GC-200 en GC-214. Concept-cases: V-J10, V-J13, V-J14, V-J15.
+- Golden cases: GC-198, GC-200, GC-214 en GC-219. Concept-cases: V-J10, V-J13, V-J14, V-J15.
 - Code: `apps/api/src/jeugd/domain/besluit.ts`, `application/besluit-voorbereiden.ts`, `jeugdbesluiten.ts`, `besluit-per-post.ts` en `jeugdkennisgeving.ts`,
   migraties `0049-jeugdbesluit`, `0050-jeugdkennisgeving` en `0058-jeugdbesluit-per-post`; de kennisgever voor alle domeinen in `apps/api/src/kennisgeving/`; in de
   werkplek `JeugdbesluitScherm.tsx`, `JeugdBesluitVersturen.tsx`, `JeugdbesluitenScherm.tsx` en `JeugdVaststellenScherm.tsx`. De toewijzing: R-044.

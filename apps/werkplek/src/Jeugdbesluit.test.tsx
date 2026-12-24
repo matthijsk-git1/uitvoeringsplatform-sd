@@ -346,6 +346,20 @@ describe('het besluit voorbereiden (R-043)', () => {
     expect(screen.getByLabelText<HTMLInputElement>('Einddatum').value).toBe('2027-01-01');
   });
 
+  it('een ingangsdatum vóór 2015: de uitleg bij het veld; een vreemd jaartal valt al bij het invullen op (GC-219)', async () => {
+    bff.routes[BESLUIT] = ok(conceptJeugdbesluit);
+    bff.routes[OPSLAAN] = geweigerd(422, 'ingangsdatum voor 2015');
+    besluit();
+    await screen.findByRole('form', { name: 'Besluit' });
+    vul('Ingangsdatum', '2072-03-08');
+    expect(screen.getByText(/^De ingangsdatum, 8 maart 2072, ligt meer dan een jaar na de aanvraag/)).toBeTruthy();
+    vul('Ingangsdatum', '0027-03-08');
+    await klik('Concept opslaan');
+
+    expect(await screen.findByText(/^Deze dag ligt vóór 2015/)).toBeTruthy();
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('Ingangsdatum')));
+  });
+
   it('intussen veranderd (409): wat hier is geschreven blijft staan', async () => {
     bff.routes[BESLUIT] = ok(conceptJeugdbesluit);
     bff.routes[OPSLAAN] = geweigerd(409, 'concept veranderd');

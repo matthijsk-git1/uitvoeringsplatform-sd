@@ -32,7 +32,8 @@ function uitUtc(moment: Date): Kalenderdatum {
 }
 
 export function kalenderdatum(tekst: string): Kalenderdatum {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(tekst)) {
+  // Het jaar 0 bestaat niet in de kalender die de database gebruikt; zonder deze regel mislukt pas het opslaan.
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(tekst) || tekst.startsWith('0000')) {
     throw new Error(`Ongeldige kalenderdatum: ${JSON.stringify(tekst)}`);
   }
   const moment = new Date(`${tekst}T00:00:00Z`);

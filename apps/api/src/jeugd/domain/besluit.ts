@@ -77,12 +77,20 @@ export interface Besluitinvoer {
   readonly telefoonOuder?: string | undefined;
 }
 
+/**
+ * Vanaf deze dag beslist het college op grond van de Jeugdwet (B-089 [F]). Een ingangsdatum of einddatum daarvoor kan dus niet, en is
+ * bijna altijd een typefout in het jaartal (R-043; AUD-047).
+ */
+const EERSTE_DAG_JEUGDWET = kalenderdatum('2015-01-01');
+
 /** De invoerfouten, als vaste waarden (422 met `reden`). */
 export type Besluitfout =
   | 'onbekende aanbieder'
   | 'motivering te lang'
   | 'ingangsdatum is geen datum'
   | 'einddatum is geen datum'
+  | 'ingangsdatum voor 2015'
+  | 'einddatum voor 2015'
   | 'einddatum voor de ingangsdatum'
   | 'volume is geen positief geheel getal'
   | 'eenheid staat niet in de lijst'
@@ -134,8 +142,10 @@ export function toetsBesluitinvoer(
   if (motivering !== null && motivering.length > MOTIVERING_MAX) return fout('motivering te lang');
   const ingangsdatum = leesDag(invoer.ingangsdatum);
   if (ingangsdatum === undefined) return fout('ingangsdatum is geen datum');
+  if (ingangsdatum !== null && ingangsdatum < EERSTE_DAG_JEUGDWET) return fout('ingangsdatum voor 2015');
   const einddatum = leesDag(invoer.einddatum);
   if (einddatum === undefined) return fout('einddatum is geen datum');
+  if (einddatum !== null && einddatum < EERSTE_DAG_JEUGDWET) return fout('einddatum voor 2015');
   if (ingangsdatum !== null && einddatum !== null && einddatum < ingangsdatum) {
     return fout('einddatum voor de ingangsdatum');
   }

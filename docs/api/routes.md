@@ -211,8 +211,10 @@ Portaal (rol `inwoner`, BSN uit de claim `bsn` van de gesimuleerde DigiD, ADR-00
 - `GET /portaal/meldingen/:id` (alleen de cliënt; anders 404 met een auditregel; met `bewaartermijn`: hoe lang de
   gemeente bewaart en op grond waarvan, zonder datum, of null zolang de zaak geen categorie heeft, R-034)
 - `GET /portaal/meldingen/:id/verslag` (alleen de cliënt, alleen de laatste verstrekte versie, R-014)
-- `POST /portaal/meldingen/:id/verslag/reactie` (de cliënt reageert, R-015)
-- `POST /portaal/meldingen/:id/verslag/correcties` (de cliënt vraagt een correctie, met een taak voor de consulent)
+- `POST /portaal/meldingen/:id/verslag/reactie` (de cliënt reageert, R-015; optioneel `versie`, de versie die hij las:
+  409 met `verslag veranderd` als er een nieuwere is, GC-209)
+- `POST /portaal/meldingen/:id/verslag/correcties` (de cliënt vraagt een correctie, met een taak voor de consulent;
+  optioneel `versie`, zoals bij de reactie)
 - `GET /portaal/meldingen/:id/verslag/correcties/:correctie` (de afhandeling, R-017)
 - `GET /portaal/meldingen/:id/documenten` en `.../documenten/:doc` (alleen de cliënt, alleen wat is vrijgegeven, de
   inhoud als bijlage; anders 404, R-018)

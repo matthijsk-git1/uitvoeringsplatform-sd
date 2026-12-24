@@ -562,6 +562,9 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
 - Geldig: vanaf 2026-10-22; productregel, geen wettelijke ingangsdatum.
 - Regel:
   - Alleen de cliënt reageert, in het portaal, op de laatste verstrekte versie van het verslag.
+  - [P] Een reactie telt alleen op de versie die de inwoner las. Het portaal stuurt die versie mee. Is er intussen een nieuwe
+    verstrekt, dan `409` met de reden `verslag veranderd` en `reageren geweigerd`; het portaal toont de nieuwe versie (GC-209, AUD-025).
+    Zonder versie telt de laatste, voor een scherm dat tijdens een uitrol openstaat.
   - Drie losse antwoorden: over het verslag `klopt` of `klopt niet` (verplicht); over de oplossing
     `eens`, `niet eens` of `niet opgegeven`; over de aanvraag `wil aanvragen`, `ziet af` of `niet
     opgegeven`. "Klopt" is geen akkoord met de oplossing en geen aanvraag; `niet opgegeven` is niet
@@ -572,7 +575,7 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   - Eén auditregel `reageren` met objecttype `verslag` en doel `reageren op eigen zaak`. Weigeren: niet
     de cliënt of geen verstrekte versie `404`, een onbekend antwoord `422`; beide met een auditregel
     `reageren geweigerd`.
-- Golden cases: GC-057, GC-062; GC-084 tot en met GC-088. De specificatie: `tests/specificaties/reageren-op-het-verslag.feature`, goedgekeurd
+- Golden cases: GC-057, GC-062; GC-084 tot en met GC-088; GC-209 (een vervangen versie). De specificatie: `tests/specificaties/reageren-op-het-verslag.feature`, goedgekeurd
   door Matthijs op 2026-12-08, uitgevoerd sinds 2026-12-09 (via de API, en op drie weigeringen na ook via het portaal
   en de werkplek)
 - Code: `apps/api/src/wmo-melding/domain/reactie.ts`; de use case `verslag-reageren.ts`; de route
@@ -609,6 +612,8 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
     tekst van hoogstens 2.000 tekens. Het verzoek en een taak `correctieverzoek` ontstaan samen, met één
     auditregel `correctie vragen` op het verslag. Het verslag verandert niet vanzelf. Meer verzoeken
     tegelijk mag; elk krijgt een eigen taak.
+  - [P] Het verzoek gaat over de versie die de cliënt las, zoals bij reageren (R-015): is er intussen een nieuwe, dan `409` met
+    `verslag veranderd` en `correctie vragen geweigerd`. De tekst blijft in het portaal staan (GC-209).
   - De taak hoort bij de consulent aan wie de melding is toegewezen, en gaat mee bij herverdelen en
     overdragen (R-010).
   - Die consulent handelt het verzoek af, één keer:
@@ -650,7 +655,7 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   - [Q] Een correctie op initiatief van de consulent, zonder verzoek (`besluiten-briefing-d.md`, punt 20).
   - Hoe lang vervangen versies bewaard blijven: zo lang als de zaak, want ze horen bij de zaak (R-034 en R-036 in
     `docs/context/archief/regels.md`; GC-069). [Q] Of oude versies eerder weg mogen, staat daar als open vraag.
-- Golden cases: GC-058 t/m GC-061; GC-089 tot en met GC-091, GC-094 en GC-122 (het bericht bij een nieuwe versie). De
+- Golden cases: GC-058 t/m GC-061; GC-209; GC-089 tot en met GC-091, GC-094 en GC-122 (het bericht bij een nieuwe versie). De
   verschillen tussen versies en "concept veranderd" bij verstrekken en verwerken (besluit B5, #273), zonder golden
   case: `tests/specificaties/verslag-versies.feature`, goedgekeurd door Matthijs op 2026-12-08, uitgevoerd sinds
   2026-12-09 (via de API, en de verschillen bij versie 2 ook via de werkplek)

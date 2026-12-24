@@ -2,6 +2,9 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { App } from './App';
 import { gebruikNepBff } from './test/nep-bff';
+import { correctieGevraagd } from './voorbeelden/correctie-gevraagd';
+import { reactieOpgeslagen } from './voorbeelden/reactie';
+import { verslag } from './voorbeelden/verslag';
 
 // Het verslag (`/meldingen/:id/verslag`), met reageren en correctie vragen.
 
@@ -89,7 +92,7 @@ describe('mijn zaken (P3)', () => {
     expect((await screen.findByRole('status')).textContent).toBe('Uw reactie is opgeslagen.');
     const post = bff.verzoeken.find((v) => v.methode === 'POST');
     expect(post?.headers.get('X-Werkplek')).toBe('1');
-    expect(JSON.parse(post?.lichaam ?? '')).toEqual({ verslag: 'klopt', oplossing: 'niet eens' });
+    expect(JSON.parse(post?.lichaam ?? '')).toEqual({ versie: 1, verslag: 'klopt', oplossing: 'niet eens' });
   });
 
   it('correctie vragen: een tekst is verplicht; het verzoek gaat met de CSRF-header naar de API (R-017, GC-058)', async () => {
@@ -132,7 +135,7 @@ describe('mijn zaken (P3)', () => {
     expect((await screen.findByRole('status')).textContent).toBe('Uw correctieverzoek is verstuurd.');
     const post = bff.verzoeken.find((v) => v.methode === 'POST');
     expect(post?.headers.get('X-Werkplek')).toBe('1');
-    expect(JSON.parse(post?.lichaam ?? '')).toEqual({ tekst: 'Ik woon niet alleen, ik woon samen.' });
+    expect(JSON.parse(post?.lichaam ?? '')).toEqual({ versie: 1, tekst: 'Ik woon niet alleen, ik woon samen.' });
     const link = screen.getByRole('link', { name: 'Uw correctieverzoek van 28 oktober 2026' });
     expect(link.getAttribute('href')).toBe('/meldingen/M-1/correcties/CV-1');
     expect(link.parentElement?.textContent).toContain('open, de consulent bekijkt uw verzoek');
@@ -200,5 +203,83 @@ describe('even bezet (503)', () => {
       'Uw melding is even bezet. Uw correctieverzoek is niet verstuurd; probeer het over 1 seconde opnieuw.',
     );
     expect(veld).toHaveProperty('value', 'Ik woon samen.');
+  });
+});
+
+// GC-209 (AUD-025): de gemeente deelde een nieuwe versie terwijl de inwoner de oude nog op het scherm had.
+describe('het verslag is intussen veranderd (409)', () => {
+  beforeEach(() => bff.ingelogd());
+
+  const LEZEN = 'GET /api/portaal/meldingen/M-1/verslag';
+  const REACTIE = 'POST /api/portaal/meldingen/M-1/verslag/reactie';
+  const CORRECTIE = 'POST /api/portaal/meldingen/M-1/verslag/correcties';
+  const veranderd = () => ({ status: 409, lichaam: { reden: 'verslag veranderd' } });
+  const versie2 = { ...verslag, versie: 2, verstrektOp: '2026-10-29T09:00:00.000Z' };
+  const knop = (naam: string) => fireEvent.click(screen.getByRole('button', { name: naam }));
+  const veld = () => screen.getByRole<HTMLTextAreaElement>('textbox');
+  const klopt = () => screen.getByRole<HTMLInputElement>('radio', { name: 'Ja, het verslag klopt' });
+  const verstuurd = () => bff.verzoeken.filter((v) => v.methode === 'POST').map((v) => JSON.parse(v.lichaam ?? ''));
+
+  async function open(daarna: () => { status: number; lichaam?: unknown }) {
+    let keer = 0;
+    bff.routes[LEZEN] = () => (keer++ === 0 ? { status: 200, lichaam: verslag } : daarna());
+    window.history.replaceState({}, '', '/meldingen/M-1/verslag');
+    render(<App />);
+    await screen.findByRole('heading', { level: 1, name: 'Verslag van het onderzoek' });
+  }
+
+  it('reageren: de nieuwe versie staat er, de antwoorden zijn leeg en er is niets verstuurd', async () => {
+    bff.routes[REACTIE] = veranderd;
+    await open(() => ({ status: 200, lichaam: versie2 }));
+    fireEvent.click(klopt());
+    knop('Reactie versturen');
+
+    const melding = await screen.findByRole('alert');
+    expect(melding.textContent).toBe(
+      'De gemeente heeft het verslag intussen aangepast. Hieronder staat versie 2. Uw reactie is niet verstuurd. Lees eerst de nieuwe versie.',
+    );
+    expect(screen.getByText('29 oktober 2026')).toBeTruthy();
+    expect(klopt().checked).toBe(false);
+    expect(document.activeElement?.textContent).toContain('Verslag van het onderzoek');
+
+    bff.routes[REACTIE] = () => ({ status: 201, lichaam: reactieOpgeslagen });
+    fireEvent.click(klopt());
+    knop('Reactie versturen');
+    expect(await screen.findByText('Uw reactie is opgeslagen.')).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(verstuurd().map((v: { versie: number }) => v.versie)).toEqual([1, 2]);
+  });
+
+  it('correctie vragen: de tekst blijft staan bij de nieuwe versie, met de eerdere verzoeken zoals ze nu zijn', async () => {
+    bff.routes[CORRECTIE] = veranderd;
+    const [eerder] = verslag.correctieverzoeken;
+    await open(() => ({
+      status: 200,
+      lichaam: { ...versie2, correctieverzoeken: [{ ...eerder, status: 'verwerkt', nieuweVersie: 2 }] },
+    }));
+    fireEvent.change(veld(), { target: { value: 'Synthetisch: ik woon samen.' } });
+    knop('Correctie vragen');
+
+    expect((await screen.findByRole('alert')).textContent).toContain('Uw correctieverzoek is niet verstuurd.');
+    expect(veld().value).toBe('Synthetisch: ik woon samen.');
+    expect(screen.getAllByRole('link', { name: /^Uw correctieverzoek van/ })).toHaveLength(1);
+    expect(screen.queryByText(/niet overgenomen/)).toBeNull();
+
+    bff.routes[CORRECTIE] = () => ({ status: 201, lichaam: correctieGevraagd });
+    knop('Correctie vragen');
+    expect(await screen.findByText('Uw correctieverzoek is verstuurd.')).toBeTruthy();
+    expect(verstuurd().map((v: { versie: number }) => v.versie)).toEqual([1, 2]);
+  });
+
+  it('lukt het ophalen van de nieuwe versie niet: dat staat er, en de tekst blijft staan', async () => {
+    bff.routes[CORRECTIE] = veranderd;
+    await open(() => ({ status: 500 }));
+    fireEvent.change(veld(), { target: { value: 'Synthetisch: ik woon samen.' } });
+    knop('Correctie vragen');
+
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'De gemeente heeft het verslag intussen aangepast. Uw correctieverzoek is niet verstuurd. Vernieuw de pagina om de nieuwe versie te lezen.',
+    );
+    expect(veld().value).toBe('Synthetisch: ik woon samen.');
   });
 });

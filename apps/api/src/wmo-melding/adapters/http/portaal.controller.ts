@@ -85,7 +85,10 @@ const meldingSchema = z.strictObject({
 });
 const meldingIdSchema = z.string().regex(/^[A-Za-z0-9-]{1,64}$/);
 // Alleen de vorm; of de antwoorden kloppen, toetst de use case (422 met een auditregel, R-015).
+/** De versie van het verslag die de inwoner las (GC-209); een andere dan de laatste geeft 409. */
+const gelezenVersie = z.int().positive().optional();
 const reactieSchema = z.strictObject({
+  versie: gelezenVersie,
   verslag: z.string().max(40).optional(),
   oplossing: z.string().max(40).optional(),
   aanvraag: z.string().max(40).optional(),
@@ -104,7 +107,7 @@ const voorkeurSchema = z.strictObject({
   wilKennisgeving: z.boolean().optional(),
 });
 // Alleen de vorm; leeg of te lang toetst de use case (422 met een auditregel, R-017).
-const correctieSchema = z.strictObject({ tekst: z.string().max(4_000).optional() });
+const correctieSchema = z.strictObject({ versie: gelezenVersie, tekst: z.string().max(4_000).optional() });
 
 function leesMelding(body: unknown): Meldinginvoer {
   const uitkomst = meldingSchema.safeParse(body);
@@ -221,7 +224,7 @@ export class PortaalController {
     }
   }
 
-  /** Reageren op het verslag (R-015): alleen de cliënt, op de laatste verstrekte versie; 404 of 422 anders. */
+  /** Reageren op het verslag (R-015): alleen de cliënt, op de laatste verstrekte versie; 404, 409 of 422 anders. */
   @Post('meldingen/:id/verslag/reactie')
   @HttpCode(201)
   @Rollen('inwoner')
@@ -241,7 +244,7 @@ export class PortaalController {
     }
   }
 
-  /** Correctie vragen (R-017): alleen de cliënt, op de laatste verstrekte versie; 404 of 422 anders. */
+  /** Correctie vragen (R-017): alleen de cliënt, op de laatste verstrekte versie; 404, 409 of 422 anders. */
   @Post('meldingen/:id/verslag/correcties')
   @HttpCode(201)
   @Rollen('inwoner')

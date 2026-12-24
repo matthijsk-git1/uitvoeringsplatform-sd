@@ -9,6 +9,7 @@ import type { Inwoner } from '../../personen/application/inwoner.js';
 import { auditInNieuweTransactie, metAuditBijBezet } from '../../bezet/melding-bezet.js';
 import { MeldingNietGevonden } from './melding-inzien.js';
 import type { Verslagtransacties } from './verslagopslag.js';
+import { type GelezenVersie, isVeranderd, VerslagVeranderd } from './verslag-veranderd.js';
 
 // R-017 Correctie vragen en de afhandeling zien, in het portaal (docs/context/wmo-melding/regels.md;
 // besluiten-briefing-d.md punt 8, 11, 12 en 16; ADR-0029). Alleen de cliënt, met doel `eigen zaak volgen`
@@ -74,7 +75,11 @@ export class CorrectieVragen {
     private readonly nieuwId: () => string,
   ) {}
 
-  async vragen(inwoner: Inwoner, melding: string, invoer: { readonly tekst?: string | undefined }): Promise<Gevraagd> {
+  async vragen(
+    inwoner: Inwoner,
+    melding: string,
+    invoer: GelezenVersie & { readonly tekst?: string | undefined },
+  ): Promise<Gevraagd> {
     const tijdstip = this.nu();
     const { persoon, wie } = await alsCliënt(this.portaal, inwoner, melding);
 
@@ -107,6 +112,7 @@ export class CorrectieVragen {
           }
           const toets = toetsCorrectietekst(invoer.tekst, 'tekst');
           if (!toets.geldig) return weiger(new OngeldigeInvoer(toets.fout));
+          if (isVeranderd(invoer, laatste)) return weiger(new VerslagVeranderd());
 
           const id = this.nieuwId();
           await opslag.voegCorrectieverzoekToe({

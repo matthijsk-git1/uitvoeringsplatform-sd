@@ -54,6 +54,12 @@ export function meldingpoortIn(trx: Transaction<Schema>): Meldingpoort {
         .values({ persoon, tijdstip, herkomst: 'aanvragen in het portaal' })
         .execute();
     },
+    voegLatereInstemmingToe: async (persoon, tijdstip) => {
+      await trx
+        .insertInto('instemming_portaal')
+        .values({ persoon, tijdstip, herkomst: 'later in het portaal' })
+        .execute();
+    },
     voegAanvraagberichtToe: async (b) => {
       await trx
         .insertInto('bericht')

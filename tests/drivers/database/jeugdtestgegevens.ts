@@ -132,11 +132,20 @@ export class BeheerJeugdtestgegevensViaDeDatabase extends BeheerJeugdtestgegeven
   }
 
   async auditOver(gemeente: string, aanvraag: string, wie: string) {
-    return alsBeheerder(gemeentecode(gemeente))
+    // Een inwoner die de gemeente kent, staat in de audittrail met zijn persoon; anders met zijn login. Een ander scenario kan
+    // hem intussen bekend hebben gemaakt (LES-0011).
+    const db = alsBeheerder(gemeentecode(gemeente));
+    const bsn = PERSONEN[gebruikersnaam(wie)]?.bsn;
+    const personen =
+      bsn === undefined ? [] : await db.selectFrom('persoon').select('id').where('bsn', '=', bsn).execute();
+    return db
       .selectFrom('audit')
       .select(['handeling', 'doel'])
       .where('object_id', '=', aanvraag)
-      .where('actor', '=', await gebruikerId(gemeenteVan(wie), gebruikersnaam(wie)))
+      .where('actor', 'in', [
+        await gebruikerId(gemeenteVan(wie), gebruikersnaam(wie)),
+        ...personen.map((persoon) => persoon.id),
+      ])
       .orderBy('id')
       .execute();
   }

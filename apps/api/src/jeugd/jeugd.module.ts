@@ -20,6 +20,7 @@ import { BesluitVoorbereiden } from './application/besluit-voorbereiden.js';
 import { DossierSluiten } from './application/dossier-sluiten.js';
 import { EigenJeugdaanvragen } from './application/eigen-jeugdaanvragen.js';
 import { GezagBehandelen } from './application/gezag-behandelen.js';
+import { JeugdInstemmen } from './application/jeugd-instemmen.js';
 import { Jeugdberichten } from './application/jeugdberichten.js';
 import { Jeugdbesluiten } from './application/jeugdbesluiten.js';
 import { JeugddocumentenBehandelen } from './application/jeugddocumenten-consulent.js';
@@ -159,6 +160,12 @@ import { WoonplaatsVastleggen } from './application/woonplaats-vastleggen.js';
           randomUUID,
         ),
       inject: [KinderenToetsen, JeugdOpslag, HmacKindsleutels],
+    },
+    {
+      provide: JeugdInstemmen,
+      useFactory: (toets: KinderenToetsen, opslag: JeugdOpslag) =>
+        new JeugdInstemmen(toets, opslag, () => nuAlsTijdstip()),
+      inject: [KinderenToetsen, JeugdOpslag],
     },
     {
       provide: EigenJeugdaanvragen,

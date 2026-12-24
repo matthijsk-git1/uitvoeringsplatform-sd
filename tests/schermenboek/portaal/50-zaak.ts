@@ -3,6 +3,7 @@ import {
   aanvraagGedaan,
   aanvraagMetBesluit,
   aanvraagMetBesluitPerPost,
+  aanvraagZonderInstemming,
   nogGeenAanvraag,
   oudeAanvraag,
 } from '../../../apps/portaal/src/voorbeelden/aanvraag.ts';
@@ -85,6 +86,14 @@ export const scherm: Scherm = {
       adres,
       bff: { [ZAAK]: ok(zaak), [AANVRAAG]: ok(aanvraagGedaan), [DOCUMENTEN]: ok(documenten) },
       klaar: (pagina) => pagina.getByText(/^U heeft op 17 november 2026 hulp bij het huishouden aangevraagd/),
+    },
+    {
+      naam: 'alsnog-instemmen',
+      beschrijving:
+        'Aangevraagd zonder instemming: alsnog kiezen voor het portaal, tot het besluit is vastgesteld (R-025)',
+      adres,
+      bff: { [ZAAK]: ok(zaak), [AANVRAAG]: ok(aanvraagZonderInstemming), [DOCUMENTEN]: ok(documenten) },
+      klaar: (pagina) => pagina.getByRole('button', { name: 'Ik wil berichten in dit portaal krijgen' }),
     },
     {
       naam: 'besluit-bekendgemaakt',

@@ -13,7 +13,12 @@ const voorzieningen = [
 ];
 
 /** Nog geen aanvraag: de lijst om uit te kiezen; de inwoner stemde in met berichten via het portaal. */
-export const nogGeenAanvraag: EigenAanvraag = { aanvraag: null, voorzieningen, instemmingPortaal: true };
+export const nogGeenAanvraag: EigenAanvraag = {
+  aanvraag: null,
+  voorzieningen,
+  instemmingPortaal: true,
+  kanNogInstemmen: false,
+};
 
 /** Nog geen aanvraag, en de inwoner stemde niet in met berichten via het portaal (besluit 9). */
 export const nogGeenAanvraagZonderInstemming: EigenAanvraag = { ...nogGeenAanvraag, instemmingPortaal: false };
@@ -33,6 +38,14 @@ export const aanvraagGedaan: EigenAanvraag = {
   },
   voorzieningen,
   instemmingPortaal: true,
+  kanNogInstemmen: false,
+};
+
+/** Aangevraagd zonder in te stemmen met berichten via het portaal: dat kan nog tot het besluit is vastgesteld. */
+export const aanvraagZonderInstemming: EigenAanvraag = {
+  ...aanvraagGedaan,
+  instemmingPortaal: false,
+  kanNogInstemmen: true,
 };
 
 /** Het besluit is bekendgemaakt; de beschikking staat bij de berichten (R-030). */

@@ -43,6 +43,8 @@ export interface EigenJeugdaanvraag {
 export interface EigenJeugdaanvraagDetail extends EigenJeugdaanvraag {
   readonly hulpvraag: string;
   readonly instemmingPortaal: boolean;
+  /** Kan de ouder nog alsnog instemmen? Tot het besluit is vastgesteld. */
+  readonly kanNogInstemmen: boolean;
   readonly vertrouwenspersoon: { readonly uitleg: string };
   readonly acuteNood: { readonly uitleg: string };
 }
@@ -56,6 +58,7 @@ export const EIGEN_JEUGDAANVRAAG_VELDEN = [
   'besluit',
   'hulpvraag',
   'instemmingPortaal',
+  'kanNogInstemmen',
   'vertrouwenspersoon',
   'acuteNood',
 ] as const satisfies readonly (keyof EigenJeugdaanvraagDetail)[];
@@ -154,7 +157,12 @@ export class EigenJeugdaanvragen {
           namens: jeugdige,
         }),
       );
-      return aanvraag && kort(opslag, aanvraag, await opslag.berichtenVan(aanvraag.aanvrager));
+      return (
+        aanvraag && {
+          ...(await kort(opslag, aanvraag, await opslag.berichtenVan(aanvraag.aanvrager))),
+          kanNogInstemmen: aanvraag.instemmingPortaalOp === null && !(await opslag.isVastgesteld(id)),
+        }
+      );
     });
     if (aanvraag === undefined || gevonden === undefined) throw new NietBeschikbaar();
     return {

@@ -65,6 +65,8 @@ export const eigenAanvraagSchema = z.object({
     .nullable(),
   voorzieningen: z.array(z.object({ id: z.string(), naam: z.string() })),
   instemmingPortaal: z.boolean(),
+  /** Kan de inwoner na het aanvragen nog alsnog instemmen? Tot het besluit is vastgesteld. */
+  kanNogInstemmen: z.boolean(),
 });
 /** De ontvangstbevestiging na het aanvragen (R-025; Awb art. 2:17). */
 export const aangevraagdSchema = z.object({
@@ -302,6 +304,8 @@ export const eigenJeugdaanvragenSchema = z.array(eigenJeugdaanvraagSchema);
 export const jeugdaanvraagSchema = eigenJeugdaanvraagSchema.extend({
   hulpvraag: z.string(),
   instemmingPortaal: z.boolean(),
+  /** Kan de ouder nog alsnog instemmen? Tot het besluit is vastgesteld. */
+  kanNogInstemmen: z.boolean(),
   vertrouwenspersoon: uitlegSchema,
   acuteNood: uitlegSchema,
 });
@@ -389,6 +393,8 @@ export class BffFout extends Error {
   constructor(
     readonly status: number,
     opnieuwNa: number | null = null,
+    /** De vaste reden bij een 409 van alsnog instemmen; null als die ontbreekt of niet is gelezen. */
+    readonly reden: string | null = null,
   ) {
     super(`BFF antwoordde ${status}`);
     this.name = 'BffFout';
@@ -475,6 +481,23 @@ export async function vraagAan(id: string, voorziening: string, instemmingPortaa
   });
   return json(antwoord, aangevraagdSchema);
 }
+
+/** Later alsnog instemmen met berichten via het portaal (Awb art. 2:8); 204, of een `BffFout` met bij 409 de reden. */
+async function stemIn(aanvraag: string): Promise<void> {
+  const antwoord = await fetch(`${aanvraag}/instemming`, { method: 'POST', headers: CSRF });
+  if (antwoord.ok) return;
+  const lichaam = z.object({ reden: z.string() }).safeParse(await antwoord.json().catch(() => null));
+  const reden = lichaam.success ? lichaam.data.reden : null;
+  throw new BffFout(antwoord.status, antwoord.status === 503 ? opnieuwNa(antwoord) : null, reden);
+}
+
+/** Voor alle berichten van de Wmo, bij de aanvraag van een eigen melding (R-025). */
+export const stemInVoorWmo = (melding: string): Promise<void> =>
+  stemIn(`/api/portaal/meldingen/${encodeURIComponent(melding)}/aanvraag`);
+
+/** Voor de berichten over deze ene aanvraag jeugdhulp (R-037). */
+export const stemInVoorJeugd = (aanvraag: string): Promise<void> =>
+  stemIn(`/api/portaal/jeugd/aanvragen/${encodeURIComponent(aanvraag)}`);
 
 /** Het verslag van een eigen melding; undefined als er nog geen verstrekt verslag is of het niet van jou is (404). */
 export async function haalEigenVerslag(id: string): Promise<EigenVerslag | undefined> {

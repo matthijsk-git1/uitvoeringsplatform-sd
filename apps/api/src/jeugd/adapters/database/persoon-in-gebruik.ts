@@ -13,6 +13,7 @@ export const JEUGD_VERWIJZINGEN_NAAR_PERSOON = [
   'jeugdblokkade.ouder',
   'jeugdblokkade.jeugdige',
   'jeugdbericht.persoon',
+  'jeugdinstemming.ouder',
 ] as const;
 
 export async function jeugdKentPersoon(trx: Transaction<Schema>, persoon: string): Promise<boolean> {
@@ -20,7 +21,8 @@ export async function jeugdKentPersoon(trx: Transaction<Schema>, persoon: string
     select exists (select 1 from jeugdbetrokkenheid where persoon = ${persoon})
       or exists (select 1 from jeugdbevoegdheid where ouder = ${persoon} or jeugdige = ${persoon})
       or exists (select 1 from jeugdblokkade where ouder = ${persoon} or jeugdige = ${persoon})
-      or exists (select 1 from jeugdbericht where persoon = ${persoon}) as kent`.execute(trx);
+      or exists (select 1 from jeugdbericht where persoon = ${persoon})
+      or exists (select 1 from jeugdinstemming where ouder = ${persoon}) as kent`.execute(trx);
   // Alleen een uitdrukkelijk nee telt als nee: bij twijfel blijft de persoon.
   return rows[0]?.kent !== false;
 }

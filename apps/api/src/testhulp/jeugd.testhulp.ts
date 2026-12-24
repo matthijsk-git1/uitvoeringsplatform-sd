@@ -74,6 +74,7 @@ const JEUGDTABELLEN = [
   'jeugdandereouder',
   'jeugdoppakking',
   'jeugdtoewijzing',
+  'jeugdinstemming',
   'jeugdbevoegdheid',
   'jeugdbetrokkenheid',
   'jeugdaanvraag',

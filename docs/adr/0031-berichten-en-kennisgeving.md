@@ -675,3 +675,16 @@ de bouw bijkwam, staat onder "Bij de bouw".
 
 - [Q] Aangetekend versturen of ander bewijs van verzending: jurist.
 - [Q] Het adres op de brief, ook bij een geheim adres: privacy officer.
+
+## Aanvulling (2026-12-23): later alsnog instemmen bij Jeugd (AUD-004, migratie 0060)
+
+- Status: besloten. Akkoord van Matthijs op 2026-12-23 op het plan "alsnog instemmen en intrekken", deel 1. De aanleiding, de opties en de open
+  vraag over intrekken staan in ADR-0037, aanvulling "Later alsnog instemmen"; hier staat wat bij Jeugd anders is.
+- [P] Alleen de ouder die aanvroeg, na dezelfde toets als bij elke handeling (ADR-0043). Vanaf de twaalfde verjaardag kan het dus niet: de ouder
+  zou het besluit in het portaal niet kunnen openen.
+- De instemming geldt voor één aanvraag, zoals die bij het aanvragen (optie 3A hierboven). Ze staat in de nieuwe tabel `jeugdinstemming`,
+  hoogstens één rij per aanvraag, alleen toevoegen. `jeugdaanvraag.instemming_portaal_op` blijft wat de ouder bij het aanvragen koos: die
+  tabel verandert niet achteraf.
+- Wie de instemming leest, neemt het tijdstip uit een van beide. Instemmen en vaststellen nemen dezelfde lock op de aanvraag.
+- Een herstel van de gemeentedatabase neemt de tabel mee zoals de andere van Jeugd (ADR-0041); vernietigen haalt de rij weg met de aanvraag.
+- Omkeerbaarheid: hoog zolang er geen rij is. Daarna weigert het terugdraaien van de migratie.

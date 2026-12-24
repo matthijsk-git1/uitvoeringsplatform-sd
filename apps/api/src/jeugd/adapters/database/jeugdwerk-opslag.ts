@@ -29,6 +29,8 @@ import {
   documentenVanJeugd,
   documentUit,
   uitLijst,
+  vergrendelJeugdaanvraag,
+  vergrendelJeugdblokkade,
   voegBerichtToe,
   voegVaststellingToe,
   zonderDatabasefout,
@@ -114,7 +116,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdwerkopsl
     ...jeugddossieropslagIn(trx, gemeente),
     // Dezelfde sleutel als het beheer (`beheer-opslag.ts`, BE-T3).
     vergrendelTeam: (team) => vergrendel(`verdelen:${team}`),
-    vergrendelAanvraag: (aanvraag) => vergrendel(`jeugdaanvraag:${aanvraag}`),
+    vergrendelAanvraag: (aanvraag) => vergrendelJeugdaanvraag(trx, aanvraag),
     aanvraag: async (id) => {
       const rij = await metToewijzing(trx).where('a.id', '=', id).executeTakeFirst();
       return rij && uitRij(rij);
@@ -194,7 +196,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdwerkopsl
     voegUitkomstAndereOuderToe: async (u) => {
       await trx.insertInto('jeugdandereouder').values(u).execute();
     },
-    vergrendelBlokkade: ({ ouder, jeugdige }) => vergrendel(`jeugdblokkade:${ouder}:${jeugdige}`),
+    vergrendelBlokkade: (wie) => vergrendelJeugdblokkade(trx, wie),
     laatsteBlokkade: async ({ ouder, jeugdige }) => {
       const rij = await blokkadeVan(trx, ouder, jeugdige);
       if (rij === undefined) return undefined;

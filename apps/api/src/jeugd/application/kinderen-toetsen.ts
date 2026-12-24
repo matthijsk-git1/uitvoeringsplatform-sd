@@ -66,8 +66,8 @@ export interface ToegangTotAanvraag {
   readonly jeugdige: string | undefined;
   /** De aanvraag, alleen als deze ouder haar deed en nu bevoegd is. */
   readonly aanvraag: Jeugdaanvraag | undefined;
-  /** Legt de toets vast, in de transactie van het werk. */
-  readonly legVast: (opslag: Jeugdopslag) => Promise<void>;
+  /** Legt de toets vast, in de transactie van het werk. `uitkomst` als die onder de lock anders is dan de toets zei. */
+  readonly legVast: (opslag: Jeugdopslag, uitkomst?: Gezagsuitkomst) => Promise<void>;
 }
 
 /** De verse toets van de aanvrager bij een handeling van de gemeente. */
@@ -202,7 +202,12 @@ export class KinderenToetsen {
   }
 
   /** De toegang tot één eigen aanvraag, op dit moment (V-J24). De bron wordt buiten een transactie gevraagd. */
-  async voorAanvraag(ouder: Inwoner, id: string, tijdstip: string): Promise<ToegangTotAanvraag> {
+  async voorAanvraag(
+    ouder: Inwoner,
+    id: string,
+    tijdstip: string,
+    handeling: 'raadplegen' | 'instemmen' = 'raadplegen',
+  ): Promise<ToegangTotAanvraag> {
     const { persoon, gevonden, kind } = await this.transacties.binnen(ouder.gemeente, async (opslag) => {
       const aanvraag = await opslag.aanvraag(id);
       const wie = await persoonMetBsn(opslag, ouder.bsn);
@@ -219,10 +224,14 @@ export class KinderenToetsen {
       persoon,
       jeugdige: kind?.persoon,
       aanvraag: mag ? gevonden : undefined,
-      legVast: async (opslag) => {
-        if (getoetst === undefined) return;
+      legVast: async (opslag, uitkomst = getoetst?.bevoegdheid.uitkomst) => {
+        if (getoetst === undefined || uitkomst === undefined) return;
         const wie = { ouder: persoon, jeugdige: kind?.persoon };
-        await this.legVast(opslag, getoetst, wie, { aanvraag: id, handeling: 'raadplegen', tijdstip });
+        await this.legVast(opslag, { ...getoetst, bevoegdheid: { uitkomst } }, wie, {
+          aanvraag: id,
+          handeling,
+          tijdstip,
+        });
       },
     };
   }

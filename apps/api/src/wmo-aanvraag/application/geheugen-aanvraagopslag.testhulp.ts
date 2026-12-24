@@ -38,6 +38,8 @@ export class GeheugenAanvraagopslag implements Beschikkingtransacties {
   /** Melding naar persoon met de rol cliënt. */
   cliënten = new Map<string, string>();
   instemmingen = new Set<string>();
+  /** Wat er na het aanvragen bij kwam, zoals in de tabel. */
+  latereInstemmingen: { persoon: string; tijdstip: string; herkomst: string }[] = [];
   voorzieningen: Voorziening[] = [
     { id: 'hulp-bij-het-huishouden', naam: 'hulp bij het huishouden' },
     { id: 'begeleiding', naam: 'begeleiding' },
@@ -150,6 +152,10 @@ export class GeheugenAanvraagopslag implements Beschikkingtransacties {
       cliëntVan: async (melding) => this.cliënten.get(melding),
       heeftInstemming: async (persoon) => this.instemmingen.has(persoon),
       voegInstemmingBijAanvragenToe: async (persoon) => void this.instemmingen.add(persoon),
+      voegLatereInstemmingToe: async (persoon, tijdstip) => {
+        this.instemmingen.add(persoon);
+        this.latereInstemmingen.push({ persoon, tijdstip, herkomst: 'later in het portaal' });
+      },
       voorziening: async (id) => this.voorzieningen.find((v) => v.id === id),
       aanvraagBij: async (melding) => this.aanvragen.find((a) => a.melding === melding),
       voegAanvraagToe: async (aanvraag) => {

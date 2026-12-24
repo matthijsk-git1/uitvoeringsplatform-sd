@@ -26,6 +26,7 @@ insert into jeugdbevoegdheid (id, ouder, jeugdige, aanvraag, handeling, bron, an
     '2027-02-08T09:15:00Z', false),
   ('$m-JV2', '$m-OUDER', '$m-KIND', '$m-JA', 'raadplegen', 'nagebootste gezagsbron', 'gezamenlijk ouderlijk gezag',
     'niet bevoegd', '2027-02-09T09:15:00Z', true);
+insert into jeugdinstemming (aanvraag, ouder, tijdstip) values ('$m-JA', '$m-OUDER', '2027-02-09T09:20:00Z');
 insert into jeugdtoewijzing (aanvraag, nummer, consulent, reden, toelichting, actor, tijdstip) values
   ('$m-JA', 1, '$m-U1', null, null, '$m-U0', '2027-02-08T10:00:00Z'),
   ('$m-JA', 2, '$m-U2', 'anders', 'Synthetische toelichting', '$m-U0', '2027-02-09T10:00:00Z');
@@ -90,7 +91,7 @@ jeugdzaak_weg_sql() { # merkteken
     delete from jeugdkennisgeving where bericht = '$m-JB'; delete from jeugddocumentvrijgave where document = '$m-JD';"
   for tabel in jeugdaanbiedertoewijzing jeugdketen_aanwijzing jeugdbericht jeugdbesluit_verzending jeugdbesluit \
     jeugdaanbieding jeugdbesluitconcept jeugdwoonplaats jeugdbeoordeling jeugddocument jeugdandereouder jeugdblokkade \
-    jeugdoppakking jeugdtoewijzing jeugdbevoegdheid jeugdbetrokkenheid; do
+    jeugdoppakking jeugdtoewijzing jeugdinstemming jeugdbevoegdheid jeugdbetrokkenheid; do
     echo "delete from $tabel where aanvraag = '$m-JA';"
   done
   echo "delete from jeugdaanvraag where id = '$m-JA'; delete from kennisgevingvoorkeur where id = '$m-JVK';

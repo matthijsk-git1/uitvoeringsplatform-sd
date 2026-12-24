@@ -22,6 +22,7 @@ import { EIGEN_JEUGDAANVRAAG_VELDEN, EigenJeugdaanvragen } from '../../applicati
 import { GeheugenJeugdopslag } from '../../application/geheugen-jeugdopslag.testhulp.js';
 import { JeugddocumentenVoorDeOuder } from '../../application/jeugddocumenten-ouder.js';
 import { JeugdhulpAanvragen } from '../../application/jeugdhulp-aanvragen.js';
+import { JeugdInstemmen } from '../../application/jeugd-instemmen.js';
 import { KinderenToetsen } from '../../application/kinderen-toetsen.js';
 import { KIND_VELDEN, KinderenTonen } from '../../application/kinderen-tonen.js';
 import { HmacKindsleutels } from '../kindsleutel.js';
@@ -56,6 +57,7 @@ const toets = new KinderenToetsen(new NagebootsteGezagsbron(async () => aanwijzi
       useValue: new JeugdhulpAanvragen(toets, transacties, sleutelmaker, brp, () => NU, nieuwId),
     },
     { provide: EigenJeugdaanvragen, useValue: new EigenJeugdaanvragen(toets, transacties, () => NU) },
+    { provide: JeugdInstemmen, useValue: new JeugdInstemmen(toets, transacties, () => NU) },
     {
       provide: JeugddocumentenVoorDeOuder,
       useValue: new JeugddocumentenVoorDeOuder(toets, transacties, inhoud, () => NU),
@@ -103,7 +105,8 @@ async function vraag(pad: string, token: string | undefined, body?: unknown) {
     },
     ...(body !== undefined && { body: JSON.stringify(body) }),
   });
-  return { status: antwoord.status, body: (await antwoord.json()) as unknown, kop: antwoord.headers };
+  const tekst = await antwoord.text();
+  return { status: antwoord.status, body: (tekst === '' ? null : JSON.parse(tekst)) as unknown, kop: antwoord.headers };
 }
 
 const aanvraag = (kind: string, extra: object = {}) => ({
@@ -165,6 +168,31 @@ describe('/portaal/jeugd', () => {
       for (const wie of [karel, elders, token]) expect((await vraag(pad, wie)).body).toEqual([]);
     }
     expect(opslag.aanvragen).toHaveLength(1);
+  });
+
+  it('later alsnog instemmen: 204; daarna en na het vaststellen 409 met de reden; voor een ander "bestaat niet"', async () => {
+    const token = await ouder('karolien');
+    const { id } = (await vraag('/aanvragen', token, aanvraag(await sleutelVanKyona()))).body as { id: string };
+    const bestaatNiet = await vraag('/aanvragen/JA-bestaat-niet', token);
+    for (const wie of [await ouder('karel'), await ouder('karolien', 'heuvelstad')]) {
+      const { status, body } = await vraag(`/aanvragen/${id}/instemming`, wie, {});
+      expect({ status, body }).toEqual({ status: 404, body: bestaatNiet.body });
+    }
+    expect((await vraag(`/aanvragen/${id}/instemming`, undefined, {})).status).toBe(401);
+    expect((await vraag('/aanvragen/a%20b/instemming', token, {})).status).toBe(400);
+    expect(opslag.instemmingen).toEqual([]);
+
+    expect(await vraag(`/aanvragen/${id}/instemming`, token, {})).toMatchObject({ status: 204, body: null });
+    expect(await vraag(`/aanvragen/${id}/instemming`, token, {})).toMatchObject({
+      status: 409,
+      body: { reden: 'al ingestemd' },
+    });
+    opslag.instemmingen = [];
+    opslag.vastgesteld.add(id);
+    expect(await vraag(`/aanvragen/${id}/instemming`, token, {})).toMatchObject({
+      status: 409,
+      body: { reden: 'al vastgesteld' },
+    });
   });
 
   it('JG-S1: een BSN of een ander extra veld geeft 400, en er ontstaat niets', async () => {

@@ -210,6 +210,18 @@ export function deVerstuurdeBeschikking(inwoner: string): { readonly dag: string
   return verstuurd;
 }
 
+/** De inwoner belt dat hij niet verder wil; de medewerker legt dat vast (R-048). */
+export const LegVastDatDeAanvraagIsIngetrokken = (inwoner: string) =>
+  Interaction.where(`#actor legt vast dat ${inwoner} de aanvraag vandaag per telefoon introk`, (actor) =>
+    WerkMetHetPlatform.as(actor).trekAanvraagIn(meldingVan(inwoner), vandaag()),
+  );
+
+/** De dag van intrekken in het bericht aan de inwoner, of null als dat bericht er niet is. */
+export const IngetrokkenVolgensHetBericht = () =>
+  Question.about('de dag van intrekken in het bericht', (actor) =>
+    GebruikHetPortaal.as(actor).ingetrokkenVolgensHetBericht(meldingVan(actor.name)),
+  );
+
 export const TakenBijDeMeldingVan = (inwoner: string) =>
   Question.about(`de open taken bij de melding van ${inwoner}`, async (actor) =>
     (await WerkMetHetPlatform.as(actor).takenBij(meldingVan(inwoner)))

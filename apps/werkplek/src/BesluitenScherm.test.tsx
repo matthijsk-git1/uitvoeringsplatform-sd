@@ -299,6 +299,7 @@ describe('vaststellen en bekendmaken (R-030)', () => {
     ],
     [409, { reden: 'al vastgesteld' }, 'De beschikking is al vastgesteld. De consulent verstuurt haar per post.'],
     [409, { reden: 'al bekendgemaakt' }, 'De beschikking is al vastgesteld en bekendgemaakt.'],
+    [409, { reden: 'ingetrokken' }, 'De inwoner trok de aanvraag in. De conceptbeschikking is niet vastgesteld.'],
     [409, { reden: 'concept veranderd' }, 'Het concept is intussen veranderd.'],
     [
       409,

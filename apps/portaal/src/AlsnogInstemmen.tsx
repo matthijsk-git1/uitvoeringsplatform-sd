@@ -7,10 +7,11 @@ import { BffFout, bezetTekst } from './bff';
 
 // Later alsnog instemmen met berichten via het portaal (R-025 van wmo-aanvraag, R-037 van jeugd; Awb art. 2:8), tot het besluit is
 // vastgesteld. De instemming is uitdrukkelijk: de tekst zegt wat er verandert, en pas de knop legt haar vast. Of het nog kan, beslist
-// de API; staat het besluit intussen vast, dan zegt het blok dat het per post komt.
+// de API; staat het besluit intussen vast, dan zegt het blok dat het per post komt. Is de aanvraag intussen ingetrokken (R-048),
+// dan komt er geen besluit.
 // [Q] Een instemming intrekken kan nog niet; daarom staat dat er vooraf bij.
 
-type Melding = 'te laat' | 'fout' | { bezet: string } | null;
+type Melding = 'te laat' | 'ingetrokken' | 'fout' | { bezet: string } | null;
 
 export function AlsnogInstemmen({
   gevolg,
@@ -36,7 +37,8 @@ export function AlsnogInstemmen({
       const bezet = bezetTekst(fout, 'Uw keuze is niet opgeslagen', 'Uw aanvraag');
       if (bezet !== null) zetMelding({ bezet });
       else if (fout instanceof BffFout && fout.reden === 'al ingestemd') naAfloop();
-      else zetMelding(fout instanceof BffFout && fout.reden === 'al vastgesteld' ? 'te laat' : 'fout');
+      else if (fout instanceof BffFout && fout.reden === 'al vastgesteld') zetMelding('te laat');
+      else zetMelding(fout instanceof BffFout && fout.reden === 'ingetrokken' ? 'ingetrokken' : 'fout');
     } finally {
       zetBezig(false);
     }
@@ -44,9 +46,11 @@ export function AlsnogInstemmen({
 
   return (
     <Kaart titel="Wilt u het besluit in dit portaal lezen?">
-      {melding === 'te laat' ? (
+      {melding === 'te laat' || melding === 'ingetrokken' ? (
         <Mededeling soort="info" rol="alert">
-          Dit kan niet meer. U krijgt het besluit op uw aanvraag per post.
+          {melding === 'te laat'
+            ? 'Dit kan niet meer. U krijgt het besluit op uw aanvraag per post.'
+            : 'Dit kan niet meer. Uw aanvraag is ingetrokken.'}
         </Mededeling>
       ) : (
         <>

@@ -1,6 +1,7 @@
 import type { Page } from 'playwright';
 import {
   aanvraagGedaan,
+  aanvraagIngetrokken,
   aanvraagMetBesluit,
   aanvraagMetBesluitPerPost,
   aanvraagZonderInstemming,
@@ -116,6 +117,17 @@ export const scherm: Scherm = {
         [DOCUMENTEN]: ok(documenten),
       },
       klaar: (pagina) => pagina.getByText(/op 25 november 2026 per post naar u verstuurd/),
+    },
+    {
+      naam: 'aanvraag-ingetrokken',
+      beschrijving: 'De inwoner trok de aanvraag in: er komt geen besluit, met de link naar de bevestiging (R-048)',
+      adres,
+      bff: {
+        [ZAAK]: ok({ ...zaak, status: 'afgerond' }),
+        [AANVRAAG]: ok(aanvraagIngetrokken),
+        [DOCUMENTEN]: ok(documenten),
+      },
+      klaar: (pagina) => pagina.getByRole('link', { name: 'Lees de bevestiging bij uw berichten' }),
     },
     {
       naam: 'plan-al-ontvangen',

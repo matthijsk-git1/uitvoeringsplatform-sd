@@ -279,6 +279,10 @@ export class WerkMetHetPlatformViaDeBrowser extends WerkMetHetPlatform {
     return besluitscherm.verstuurBeschikkingPerPost(this.#ingelogd, melding, dag);
   }
 
+  trekAanvraagIn(melding: string, dag: string): Promise<void> {
+    return besluitscherm.trekAanvraagIn(this.#ingelogd, melding, dag);
+  }
+
   openOmVastTeStellen(aanvraag: string): Promise<void> {
     return besluitscherm.openOmVastTeStellen(this.#ingelogd, aanvraag);
   }

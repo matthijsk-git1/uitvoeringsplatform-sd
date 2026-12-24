@@ -17,6 +17,7 @@ import { MeldingInzien, MeldingNietGevonden } from '../wmo-melding/application/m
 import { AanvraagOpslag } from './adapters/database/aanvraag-opslag.js';
 import { IwmoBerichten } from './adapters/iwmo/iwmo-berichten.js';
 import { IwmoXsd } from './adapters/iwmo/xsd.js';
+import { AanvraagIntrekken } from './application/aanvraag-intrekken.js';
 import { BeschikkingPerPost } from './application/beschikking-per-post.js';
 import { BeschikkingVoorbereiden } from './application/beschikking-voorbereiden.js';
 import { Besluiten } from './application/besluiten.js';
@@ -201,6 +202,8 @@ const vaststellen = () =>
 const VERSTUREN = '2027-02-17T10:00:00.000Z';
 const perPost = () =>
   new BeschikkingPerPost(new AanvraagOpslag(databases), () => VERSTUREN, randomUUID, brp, new IwmoBerichten(xsd));
+const intrekken = () => new AanvraagIntrekken(new AanvraagOpslag(databases), () => BEKENDMAKEN, randomUUID);
+const INTREKKING = { dag: '2027-02-12', weg: 'telefoon' };
 const toewijzingenBij = (db: Kysely<Schema>, aanvraag: string) =>
   db.selectFrom('toewijzing_aanbieder').selectAll().where('aanvraag', '=', aanvraag).execute();
 const uitgaandBij = (db: Kysely<Schema>, toewijzing: string) =>
@@ -1156,6 +1159,130 @@ describe('vaststellen en bekendmaken (R-030)', () => {
     expect(f).toBeInstanceOf(BeschikkingGeweigerd);
     expect(f).toMatchObject({ reden: 'niet aangeboden' });
     expect(await statusVan(vd, melding)).toBe('in behandeling');
+  });
+});
+
+describe('een aanvraag intrekken (R-048)', () => {
+  const intrekkingenBij = (aanvraag: string) =>
+    vd
+      .selectFrom('aanvraagintrekking')
+      .select(['weg', 'actor', sql<string>`ingetrokken_op::text`.as('dag')])
+      .where('aanvraag', '=', aanvraag)
+      .execute();
+
+  it('na een teruggestuurd concept: afgerond, een bericht, geen taak, geen besluit en niets naar de aanbieder (GC-203)', async () => {
+    const { melding, aanvraag, persoon } = await maakZaak(vd, FATIMA.id, 'begeleiding');
+    await stemIn(vd, persoon);
+    await voorbereiden().opslaan(FATIMA, melding, CONCEPT, null);
+    await voorbereiden().aanbieden(FATIMA, melding, V1);
+    await besluiten().stuurTerug(TARA, aanvraag, { ...V1, reden: 'Synthetische reden' });
+    const taken = async () =>
+      (await new TakenBekijken(new MeldingOpslag(databases), new Audittrail(databases)).voor(FATIMA)).taken.filter(
+        (t) => t.melding === melding,
+      );
+    expect(await taken()).toMatchObject([{ soort: 'besluit teruggestuurd' }]);
+    expect(await fout(intrekken().trekIn(IRIS, melding, INTREKKING))).toBeInstanceOf(MeldingNietGevonden);
+
+    expect(await intrekken().trekIn(FATIMA, melding, INTREKKING)).toEqual({
+      aanvraag,
+      melding,
+      ingetrokkenOp: '2027-02-12',
+      weg: 'telefoon',
+      kanaal: 'portaal',
+    });
+
+    expect(await intrekkingenBij(aanvraag)).toEqual([{ weg: 'telefoon', actor: FATIMA.id, dag: '2027-02-12' }]);
+    expect(await statusVan(vd, melding)).toBe('afgerond');
+    expect(await berichtenBij(vd, melding)).toMatchObject([
+      { persoon, soort: 'aanvraag ingetrokken', bezwaar_tot: null, inhoud: { ingetrokkenOp: '2027-02-12' } },
+    ]);
+    expect(await taken()).toEqual([]);
+    expect(await inDeLijst(TARA, aanvraag)).toBeUndefined();
+    expect(await beschikkingenBij(vd, aanvraag)).toEqual([]);
+    expect(await toewijzingenBij(vd, aanvraag)).toEqual([]);
+    expect(await voorbereiden().inzien(FATIMA, melding)).toMatchObject({
+      stand: 'ingetrokken',
+      kanaal: 'portaal',
+      intrekking: { ingetrokkenOp: '2027-02-12', weg: 'telefoon' },
+    });
+    expect(await fout(voorbereiden().opslaan(FATIMA, melding, CONCEPT, 1))).toMatchObject({ reden: 'ingetrokken' });
+    expect((await auditOp(hs, melding)).map((a) => a.handeling)).toEqual(['aanvraag intrekken geweigerd']);
+    expect((await auditOp(vd, aanvraag)).map((a) => a.handeling)).toContain('aanvraag intrekken');
+  });
+
+  it('zonder instemming met het portaal: geen bericht, wel een brief met de naam en zonder BSN', async () => {
+    const { melding, persoon, bsn } = await maakZaak(vd, FATIMA.id, 'begeleiding', true);
+    await vd
+      .updateTable('persoon')
+      .set({ voornamen: 'Sam', achternaam: 'van Voorbeeld' })
+      .where('id', '=', persoon)
+      .execute();
+
+    expect(await intrekken().trekIn(FATIMA, melding, INTREKKING)).toMatchObject({ kanaal: 'post' });
+
+    expect(await berichtenBij(vd, melding)).toEqual([]);
+    const brief = await intrekken().openBrief(FATIMA, melding);
+    expect(brief).toMatchObject({ aan: 'Sam van Voorbeeld', ingetrokkenOp: '2027-02-12' });
+    expect(JSON.stringify(brief)).not.toContain(bsn);
+  });
+
+  it('terwijl de besluitvormer vaststelt: intrekken wacht, ziet het besluit en verandert niets', async () => {
+    const { melding, aanvraag } = await maakZaak(vd, FATIMA.id, 'begeleiding');
+    await voorbereiden().opslaan(FATIMA, melding, CONCEPT, null);
+    await voorbereiden().aanbieden(FATIMA, melding, V1);
+    await besluiten().keurGoed(TARA, aanvraag, V1);
+
+    const f = await terwijlDeEersteVasthoudt(
+      async (trx) => {
+        await vergrendel(trx, melding);
+        await sql`insert into beschikking (aanvraag, volgnummer, inhoud, sjabloonversie, toets, kanaal, dagtekening,
+            vastgesteld_op, vastgesteld_door)
+          values (${aanvraag}, 1, '{"synthetisch": true}', '1', 'altijd', 'post', '2027-02-15', ${BEKENDMAKEN}, ${TARA.id})`.execute(
+          trx,
+        );
+      },
+      () => intrekken().trekIn(FATIMA, melding, INTREKKING),
+    );
+
+    expect(f).toMatchObject({ reden: 'al vastgesteld' });
+    expect(await intrekkingenBij(aanvraag)).toEqual([]);
+    expect(await statusVan(vd, melding)).toBe('in behandeling');
+  });
+
+  it('terwijl de consulent intrekt: vaststellen wacht, ziet de intrekking en geeft geen besluit', async () => {
+    const { melding, aanvraag, persoon } = await maakZaak(vd, FATIMA.id, 'begeleiding');
+    await stemIn(vd, persoon);
+    await voorbereiden().opslaan(FATIMA, melding, CONCEPT, null);
+    await voorbereiden().aanbieden(FATIMA, melding, V1);
+    await besluiten().keurGoed(TARA, aanvraag, V1);
+
+    const f = await terwijlDeEersteVasthoudt(
+      async (trx) => {
+        await vergrendel(trx, melding);
+        await trx
+          .insertInto('aanvraagintrekking')
+          .values({ aanvraag, ingetrokken_op: '2027-02-12', weg: 'balie', actor: FATIMA.id, tijdstip: BEKENDMAKEN })
+          .execute();
+        await trx.updateTable('melding').set({ status: 'afgerond' }).where('id', '=', melding).execute();
+      },
+      () => vaststellen().stelVast(TARA, aanvraag, V1),
+    );
+
+    expect(f).toMatchObject({ reden: 'ingetrokken' });
+    expect(await beschikkingenBij(vd, aanvraag)).toEqual([]);
+    expect(await toewijzingenBij(vd, aanvraag)).toEqual([]);
+  });
+
+  it('twee keer tegelijk intrekken geeft één intrekking en één bericht', async () => {
+    const { melding, aanvraag, persoon } = await maakZaak(vd, FATIMA.id, 'begeleiding');
+    await stemIn(vd, persoon);
+
+    const uitkomsten = await Promise.all([1, 2].map(() => fout(intrekken().trekIn(FATIMA, melding, INTREKKING))));
+
+    expect(uitkomsten.filter((u) => u === undefined)).toHaveLength(1);
+    expect(uitkomsten.find((u) => u !== undefined)).toMatchObject({ reden: 'ingetrokken' });
+    expect(await intrekkingenBij(aanvraag)).toHaveLength(1);
+    expect(await berichtenBij(vd, melding)).toHaveLength(1);
   });
 });
 

@@ -92,6 +92,13 @@ describe.each(domeinen)('later alsnog instemmen: $naam', ({ adres, aanvraag, kan
     expect(screen.queryByRole('button', { name: KNOP })).toBeNull();
   });
 
+  it('intussen ingetrokken: er komt geen besluit, en de knop is weg (R-048)', async () => {
+    await antwoordOpDeKnop({ status: 409, lichaam: { reden: 'ingetrokken' } });
+
+    expect((await screen.findByRole('alert')).textContent).toBe('Dit kan niet meer. Uw aanvraag is ingetrokken.');
+    expect(screen.queryByRole('button', { name: KNOP })).toBeNull();
+  });
+
   it('in een ander venster al ingestemd: dan is het gewoon gelukt', async () => {
     await antwoordOpDeKnop({ status: 409, lichaam: { reden: 'al ingestemd' } });
 

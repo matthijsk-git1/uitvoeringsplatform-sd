@@ -51,8 +51,8 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - **Later alsnog instemmen** [P] (akkoord 2026-12-23; AUD-004): wie een aanvraag heeft en nog niet instemde, kan dat bij
     "mijn zaak" alsnog doen, ook als de consulent de aanvraag registreerde.
     - Dat kan tot het besluit is vastgesteld. Daarna niet meer: de brief ligt dan al klaar (R-030). De weigering is `409`,
-      `al vastgesteld` of `al ingestemd`. Ligt dit besluit klaar voor de post, dan is het `al vastgesteld`, ook als de cliënt
-      intussen bij een andere zaak instemde.
+      `al vastgesteld`, `al ingestemd` of `ingetrokken` (R-048). Ligt dit besluit klaar voor de post, dan is het `al vastgesteld`,
+      ook als de cliënt intussen bij een andere zaak instemde.
     - Alleen de cliënt zelf; een ander krijgt `404`. Elke poging schrijft een auditregel `instemmen met het portaal`, ook
       geweigerd, met doel `aanvraag doen`.
     - De instemming hoort bij de persoon en geldt voor alle berichten van de Wmo, met de herkomst `later in het portaal`
@@ -70,7 +70,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     ontvangst, niet de dag van registratie, en nooit een dag in de toekomst (`422`). [A] Bij registreren is er geen
     tijdstip van ontvangst, alleen de dag; het tijdstip van registreren wordt apart bewaard.
   - De aanvraag is onveranderlijk: de aanvraagdatum, het tijdstip en de gevraagde voorziening veranderen daarna niet,
-    zoals de meldingsdatum (R-001, besluit B4). Intrekken hoort niet bij deze stap.
+    zoals de meldingsdatum (R-001, besluit B4). Intrekken is een eigen vastlegging (R-048).
   - **Alleen als R-016 "aanvragen mogelijk" zegt** op de aanvraagdatum; anders `422` met de auditregel
     `aanvragen geweigerd` (portaal) of `aanvraag registreren geweigerd` (werkplek), en de reden uit R-016 (besluit 2).
     [A] Bij registreren toetst het systeem R-016 op de dag van ontvangst, niet op de dag van registratie: het gaat om
@@ -98,7 +98,6 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     (grondslag B-001 art. 2.3.5 lid 1), omdat `reageren op eigen zaak` over het verslag gaat; bij
     `aanvraag registreren` het bestaande doel `besluit voorbereiden`.
   - [Q] Aanvragen namens een ander, met een machtiging (B-007 art. 2:1): een eigen stap.
-  - [Q] Een aanvraag intrekken: later.
 - Golden cases: GC-129 tot en met GC-136
 - Code: de aanvraagdatum en de dag van ontvangst in `apps/api/src/wmo-aanvraag/domain/aanvraagdatum.ts`; de toets en de
   ontvangstbevestiging in `domain/aanvraag.ts`; aanvragen in `application/aanvragen.ts` en registreren in
@@ -605,3 +604,38 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - [Q] Na opnieuw versturen blijft de verzender ook het retourbericht van het oude bericht ophalen; een late
     goedkeuring daarvan zou naast het nieuwe bericht staan.
   - [Q] De cliënt zonder BSN of onbekend in de BRP op het moment van opnieuw versturen: `422`, de taak blijft open.
+
+## R-048 Een aanvraag intrekken
+
+- Bron:
+  - B-007, Awb art. 1:3 lid 3 [F]: een aanvraag is een verzoek van een belanghebbende om een besluit te nemen. Art. 2:8 [F]:
+    elektronisch berichten alleen als de geadresseerde dat liet weten.
+  - B-052, resultaat 8.4.1 [F]: een afgebroken voorziening in het sociaal domein, zes weken.
+  - Dat de consulent het vastlegt, tot het vaststellen, zonder besluit en met een bevestiging: eigen productregel [P], besloten door
+    Matthijs op 2026-12-23 (ADR-0045).
+- Geldig: vanaf 2026-12-23; productregel, geen wettelijke ingangsdatum.
+- Regel:
+  - De cliënt laat weten dat hij niet verder wil. De consulent aan wie de melding is toegewezen, legt dat vast met het doel `besluit
+    voorbereiden`: de dag, en de manier (`brief`, `e-mail`, `telefoon` of `balie`). Geen reden en geen vrije tekst.
+  - De dag ligt niet in de toekomst en niet vóór de aanvraagdatum; anders `422` met de reden.
+  - Het kan tot het besluit is vastgesteld (R-030). Daarna `409`, `al vastgesteld` of `al bekendgemaakt`. Een tweede keer: `409`,
+    `ingetrokken`. Zonder aanvraag `422`, `geen aanvraag`. Wie de zaak niet heeft, krijgt `404`.
+  - In dezelfde transactie gaat de melding naar `afgerond` (R-004): er loopt geen beslistermijn meer. Er komt geen beschikking, geen
+    toewijzing en geen termijn voor bezwaar. De stand is `ingetrokken`.
+  - Daarna weigeren opslaan, aanbieden, toetsen, vaststellen en alsnog instemmen met `409`, `ingetrokken`. De zaak staat niet meer in de
+    lijst Besluiten, en de taak `besluit teruggestuurd` vervalt. Een taak over iets anders dan het besluit blijft staan, zoals na een besluit.
+  - **De bevestiging** noemt de dag, de manier, de voorziening, dat er geen besluit komt, en wat de cliënt kan doen als het niet klopt. Stemde
+    hij in met berichten via het portaal, dan is het een bericht `aanvraag ingetrokken`, met een kennisgeving die niet zegt dat er is
+    ingetrokken (R-021). Anders opent de consulent een brief met dezelfde inhoud en de naam van de cliënt, zonder adres, zo vaak als nodig.
+  - Intrekken is niet terug te draaien. Wil de cliënt toch ondersteuning, dan doet hij een nieuwe melding: een melding heeft hoogstens één
+    aanvraag (R-025). Het scherm vraagt eerst om een bevestiging en noemt dit gevolg.
+  - Audit: `aanvraag intrekken` en `brief openen` op de aanvraag, elk ook geweigerd; is de melding bezet, dan `... bezet` (ADR-0033).
+  - Een ingetrokken zaak heeft geen categorie en wordt niet vernietigd (R-034).
+- Open vragen:
+  - [Q] Jurist: is een telefoontje genoeg, of moet intrekken schriftelijk?
+  - [Q] Archivaris: zes weken (8.4.1) of de vijftien jaar van de Wmo?
+- Golden cases: GC-203
+- Code: `apps/api/src/wmo-aanvraag/domain/intrekking.ts` (de dag, de manier en de bevestiging); `application/aanvraag-intrekken.ts`
+  (`POST /meldingen/:id/aanvraag/intrekking` en `.../intrekking/brief`); migratie `0061-aanvraag-intrekken`; de tekst van de kennisgeving in
+  `apps/api/src/wmo-melding/domain/kennisgeving.ts`. In de werkplek `AanvraagIntrekken.tsx` op het scherm Besluit voorbereiden; in het
+  portaal bij "mijn zaak" (`ZaakScherm.tsx`) en bij de berichten (`BerichtenScherm.tsx`)

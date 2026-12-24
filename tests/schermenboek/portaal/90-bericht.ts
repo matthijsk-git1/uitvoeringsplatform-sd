@@ -1,4 +1,5 @@
 import {
+  aanvraagIngetrokken,
   beschikking,
   jeugdbesluit,
   jeugdontvangstbevestiging,
@@ -61,6 +62,13 @@ export const scherm: Scherm = {
       adres: `/berichten/${beschikking.id}`,
       bff: { [api(beschikking.id)]: ok(beschikking) },
       klaar: (pagina) => pagina.getByRole('heading', { level: 1, name: 'Besluit op uw aanvraag' }),
+    },
+    {
+      naam: 'aanvraag-ingetrokken',
+      beschrijving: 'De bevestiging dat de aanvraag is ingetrokken (R-048)',
+      adres: `/berichten/${aanvraagIngetrokken.id}`,
+      bff: { [api(aanvraagIngetrokken.id)]: ok(aanvraagIngetrokken) },
+      klaar: (pagina) => pagina.getByRole('heading', { level: 1, name: 'Uw aanvraag is ingetrokken' }),
     },
     {
       naam: 'jeugd-ontvangstbevestiging',

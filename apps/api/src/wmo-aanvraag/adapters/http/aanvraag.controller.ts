@@ -15,6 +15,7 @@ import { alsInwoner } from '../../../authenticatie/als-inwoner.js';
 import { HuidigeGebruiker, Rollen, ToegangInUseCase } from '../../../authenticatie/decorators.js';
 import type { Gebruiker } from '../../../authenticatie/token-controle.js';
 import { alsHttpFout, leesMeldingId } from '../../../wmo-melding/adapters/http/werkvoorraad.controller.js';
+import { AanvraagIntrekken, type Ingetrokken, type Intrekkingsbrief } from '../../application/aanvraag-intrekken.js';
 import { AanvraagRegistreren } from '../../application/aanvraag-registreren.js';
 import { type Aangevraagd, AanvraagGeweigerd, AlAangevraagd } from '../../application/aanvraag-vastleggen.js';
 import { AanvraagDoen } from '../../application/aanvragen.js';
@@ -26,6 +27,7 @@ import { type EigenAanvraag, EigenAanvraagInzien } from '../../application/eigen
 // toetst de use case, zodat een fout in de inhoud 422 met een auditregel geeft en geen 400 zonder (R-025).
 const veld = (max: number) => z.string().max(max).optional();
 const aanvraagSchema = z.strictObject({ voorziening: veld(64), instemmingPortaal: z.boolean().optional() });
+const intrekkingSchema = z.strictObject({ dag: veld(100), weg: veld(20) });
 const registratieSchema = z.strictObject({ voorziening: veld(64), weg: veld(20), dagVanOntvangst: veld(10) });
 
 function leesBody<T>(schema: z.ZodType<T>, waarde: unknown): T {
@@ -67,6 +69,7 @@ export class AanvraagController {
     @Inject(AanvraagRegistreren) private readonly registreren: AanvraagRegistreren,
     @Inject(EigenAanvraagInzien) private readonly inzien: EigenAanvraagInzien,
     @Inject(AlsnogInstemmen) private readonly instemmen: AlsnogInstemmen,
+    @Inject(AanvraagIntrekken) private readonly intrekken: AanvraagIntrekken,
   ) {}
 
   /** Alleen de cliënt; anders 404 met een auditregel. 409 bij een tweede aanvraag, 422 als het nog niet kan. */
@@ -137,6 +140,43 @@ export class AanvraagController {
     const invoer = leesBody(registratieSchema, body);
     try {
       return await this.registreren.registreer(gebruiker, melding, invoer);
+    } catch (fout) {
+      throw alsHttpFoutVanAanvraag(fout);
+    }
+  }
+
+  /**
+   * De cliënt trok de aanvraag in (R-048): de dag en de manier. Eén keer, en niet terug te draaien. 409 met de reden na het
+   * vaststellen of een eerdere intrekking, 422 met de reden bij een fout in de invoer.
+   */
+  @Post('meldingen/:id/aanvraag/intrekking')
+  @HttpCode(201)
+  @ToegangInUseCase()
+  async trekIn(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('id') id: unknown,
+    @Body() body: unknown,
+  ): Promise<Ingetrokken> {
+    const melding = leesMeldingId(id);
+    const invoer = leesBody(intrekkingSchema, body);
+    try {
+      return await this.intrekken.trekIn(gebruiker, melding, invoer);
+    } catch (fout) {
+      throw alsHttpFoutVanAanvraag(fout);
+    }
+  }
+
+  /** De bevestiging van een intrekking om af te drukken, voor een cliënt zonder bericht in het portaal. POST, zoals bij een besluit. */
+  @Post('meldingen/:id/aanvraag/intrekking/brief')
+  @HttpCode(200)
+  @ToegangInUseCase()
+  async openIntrekkingsbrief(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('id') id: unknown,
+  ): Promise<Intrekkingsbrief> {
+    const melding = leesMeldingId(id);
+    try {
+      return await this.intrekken.openBrief(gebruiker, melding);
     } catch (fout) {
       throw alsHttpFoutVanAanvraag(fout);
     }

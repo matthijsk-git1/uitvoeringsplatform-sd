@@ -173,6 +173,7 @@ export const UITGEVOERD: readonly string[] = [
   'Zonder instemming met het portaal is de beschikking vastgesteld, maar nog niet bekendgemaakt',
   'Een beschikking per post bekendmaken',
   'Alsnog kiezen voor het portaal voordat het besluit er is',
+  'De inwoner trekt de aanvraag in voordat het besluit er is',
   'Een nieuwe versie van het verslag laat de goedkeuring vervallen',
   'Na een nieuwe versie van het verslag biedt de consulent opnieuw aan',
   'Zonder de rol besluitvormer kan niemand een beschikking vaststellen',

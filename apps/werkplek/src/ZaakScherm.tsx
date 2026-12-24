@@ -194,6 +194,7 @@ const titels = {
   teruggestuurd: ['Conceptbesluit teruggestuurd', 'conceptbesluiten teruggestuurd'],
   vastgesteld: ['Beschikking vastgesteld', 'beschikkingen vastgesteld'],
   bekendgemaakt: ['Beschikking vastgesteld en bekendgemaakt', 'beschikkingen vastgesteld en bekendgemaakt'],
+  ingetrokken: ['Aanvraag ingetrokken', 'aanvragen ingetrokken'],
   toegevoegd: ['Document toegevoegd', 'documenten toegevoegd'],
   vrijgegeven: ['Document vrijgegeven aan de inwoner', 'documenten vrijgegeven aan de inwoner'],
   reactie: ['Reactie op verslag ontvangen', 'reacties op verslag ontvangen'],

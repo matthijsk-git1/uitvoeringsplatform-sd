@@ -45,6 +45,7 @@ export interface Schema {
   toets: ToetsTabel;
   beschikking: BeschikkingTabel;
   beschikking_verzending: BeschikkingVerzendingTabel;
+  aanvraagintrekking: AanvraagintrekkingTabel;
   aanbieder: AanbiederTabel;
   voorziening_product: VoorzieningProductTabel;
   toewijzing_aanbieder: ToewijzingAanbiederTabel;
@@ -622,6 +623,18 @@ export interface BeschikkingTabel {
   bekendgemaakt_op: ColumnType<Date | null, string | null, never>;
   /** Intern ID van de besluitvormer; staat niet op de beschikking (R-030). */
   vastgesteld_door: string;
+}
+
+/** Dat de cliënt de aanvraag introk (migratie 0061); hoogstens één per aanvraag, alleen toevoegen. */
+export interface AanvraagintrekkingTabel {
+  aanvraag: string;
+  /** De dag waarop de cliënt het liet weten. */
+  ingetrokken_op: string;
+  /** 'brief', 'e-mail', 'telefoon' of 'balie'. */
+  weg: string;
+  /** Intern ID van de consulent. */
+  actor: string;
+  tijdstip: ColumnType<Date, string, never>;
 }
 
 /** Wanneer de brief met een beschikking op de post ging (migratie 0059); hoogstens één per beschikking. */

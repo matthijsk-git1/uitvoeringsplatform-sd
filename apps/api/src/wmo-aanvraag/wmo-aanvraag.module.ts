@@ -13,6 +13,7 @@ import {
 } from './adapters/http/beschikking.controller.js';
 import { IwmoBerichten } from './adapters/iwmo/iwmo-berichten.js';
 import { IwmoXsd } from './adapters/iwmo/xsd.js';
+import { AanvraagIntrekken } from './application/aanvraag-intrekken.js';
 import { AanvraagRegistreren } from './application/aanvraag-registreren.js';
 import { AanvraagDoen } from './application/aanvragen.js';
 import { AlsnogInstemmen } from './application/alsnog-instemmen.js';
@@ -58,6 +59,12 @@ import { BeschikkingVaststellen } from './application/vaststellen.js';
       provide: AanvraagRegistreren,
       useFactory: (databases: GemeenteDatabases) =>
         new AanvraagRegistreren(new AanvraagOpslag(databases), () => nuAlsTijdstip(), randomUUID),
+      inject: [GemeenteDatabases],
+    },
+    {
+      provide: AanvraagIntrekken,
+      useFactory: (databases: GemeenteDatabases) =>
+        new AanvraagIntrekken(new AanvraagOpslag(databases), () => nuAlsTijdstip(), randomUUID),
       inject: [GemeenteDatabases],
     },
     {

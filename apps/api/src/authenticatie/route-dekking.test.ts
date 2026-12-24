@@ -61,7 +61,9 @@ describe('dekking van de routes', () => {
       .map((r) => r.naam);
 
     expect(metToegangInUseCase.sort()).toEqual([
+      'AanvraagController.openIntrekkingsbrief',
       'AanvraagController.registreer',
+      'AanvraagController.trekIn',
       'BeschikkingController.aanbieden',
       'BeschikkingController.inzien',
       'BeschikkingController.legVerzendingVast',

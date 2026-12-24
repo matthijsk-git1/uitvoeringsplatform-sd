@@ -121,7 +121,8 @@ Code verwijst naar het regel-ID.
   - Opnieuw oppakken van een melding `in behandeling` wijzigt niets en is geen fout (S4).
   - `afgerond` is definitief; oppakken wordt geweigerd. Een melding wordt `afgerond` als de
     beschikking op de aanvraag is bekendgemaakt, in dezelfde transactie (R-030, besluit 4 van
-    briefing E) [P]. Een andere overgang naar `afgerond` is er niet; [Q] afronden zonder aanvraag
+    briefing E) [P], of als de cliënt de aanvraag introk (R-048 van wmo-aanvraag, ADR-0045) [P]. Een
+    andere overgang naar `afgerond` is er niet; [Q] afronden zonder aanvraag
     ("ziet af") blijft open (R-030).
   - De werkvoorraad bevat alleen meldingen die niet `afgerond` zijn.
   - De status verandert niets aan de onderzoekstermijn, de termijnstatus of de sortering
@@ -133,7 +134,7 @@ Code verwijst naar het regel-ID.
 - Code: `apps/api/src/wmo-melding/domain/status.ts`, use case
   `apps/api/src/wmo-melding/application/melding-oppakken.ts`; de overgang naar `afgerond` via
   `rondAf` in `apps/api/src/wmo-melding/application/meldingpoort.ts`, aangeroepen door
-  `apps/api/src/wmo-aanvraag/application/vaststellen.ts`
+  `apps/api/src/wmo-aanvraag/application/vaststellen.ts` en `aanvraag-intrekken.ts`
 
 ## R-005 Doel van een raadpleging of handeling
 

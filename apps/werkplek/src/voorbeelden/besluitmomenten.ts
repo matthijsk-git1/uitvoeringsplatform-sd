@@ -18,3 +18,10 @@ export const perPost: Besluitmomenten = [
   { dag: '2027-02-15', soort: 'vastgesteld' },
   { dag: '2027-02-17', soort: 'bekendgemaakt' },
 ];
+
+/** De inwoner trok de aanvraag in na het terugsturen (R-048). */
+export const metIntrekking: Besluitmomenten = [
+  { dag: '2027-02-09', soort: 'aangeboden' },
+  { dag: '2027-02-10', soort: 'teruggestuurd' },
+  { dag: '2027-02-11', soort: 'ingetrokken' },
+];

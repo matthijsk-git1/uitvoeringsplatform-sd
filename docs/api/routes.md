@@ -127,12 +127,18 @@ De aanvraag (R-025, ADR-0037; module `wmo-aanvraag`):
   uiterste beslisdatum, en die als bericht; optioneel `instemmingPortaal: true`: alsnog instemmen met berichten via
   het portaal, vastgelegd als de aanvraag slaagt, migratie 0040)
 - `POST /portaal/meldingen/:id/aanvraag/instemming` (alleen de cliënt, zonder inhoud: later alsnog instemmen met berichten
-  via het portaal; 204, 409 met `al ingestemd` of `al vastgesteld`, anders 404; migratie 0060)
+  via het portaal; 204, 409 met `al ingestemd`, `al vastgesteld` of `ingetrokken`, anders 404; migratie 0060)
 - `GET /portaal/meldingen/:id/aanvraag` (alleen de cliënt: de voorzieningen, de instemming met het portaal, `kanNogInstemmen`, en met een
   aanvraag wat is aangevraagd, de uiterste beslisdatum en `besluit`: null tot het bekendmaken, daarna `dagtekening`,
   `bekendgemaaktOp` en `kanaal`, `portaal` of `post`; anders 404 met een auditregel)
 - `POST /meldingen/:id/aanvraag` (de consulent van de melding registreert een aanvraag per post, e-mail of balie:
   `voorziening`, `weg`, `dagVanOntvangst`)
+- `POST /meldingen/:id/aanvraag/intrekking` (de consulent van de melding: de cliënt trok de aanvraag in, met `dag`, JJJJ-MM-DD,
+  en `weg`: `brief`, `e-mail`, `telefoon` of `balie`; één keer en niet terug te draaien. 201 met `ingetrokkenOp`, `weg` en
+  `kanaal` van de bevestiging; de melding is dan `afgerond`. 409 `al vastgesteld`, `al bekendgemaakt` of `ingetrokken`; 422 met
+  de reden bij een dag of manier die niet kan, of `geen aanvraag`; R-048, migratie 0061)
+- `POST /meldingen/:id/aanvraag/intrekking/brief` (de bevestiging om af te drukken, met de naam van de cliënt en zonder adres; 409
+  `niet in deze stand` als er niet is ingetrokken of de bevestiging in het portaal staat)
 
 409 bij een tweede aanvraag, 422 met `reden` bij een fout in de inhoud of als aanvragen nog niet kan (R-016), 404 als
 het niet mag, elk met een auditregel.

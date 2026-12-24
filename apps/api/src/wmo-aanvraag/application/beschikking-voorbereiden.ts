@@ -16,11 +16,11 @@ import {
   zelfdeInhoud,
   ZONDER_VERSLAG,
 } from '../domain/conceptbeschikking.js';
+import type { Intrekking } from '../domain/intrekking.js';
 import type { BerichtInOverzicht, Beschikkingopslag, Beschikkingtransacties } from './beschikkingopslag.js';
 import {
   type AanvraagInBeschikking,
   aanvraagInBeschikking,
-  alVastgesteld,
   BeschikkingGeweigerd,
   blokkenVoor,
   type ConceptInBeschikking,
@@ -30,6 +30,7 @@ import {
   inhoudVan,
   kanaalVan,
   leesDossier,
+  nietMeerTeWijzigen,
   StandVeranderd,
   vastgesteldOmTeTonen,
   type VastgesteldInBeschikking,
@@ -51,17 +52,19 @@ export type BeschikkingVoorDeConsulent =
   | {
       readonly aanvraag: AanvraagInBeschikking;
       readonly toets: Toetsinstelling;
-      /** Null zolang er geen concept is opgeslagen. */
+      /** Null zolang er geen concept is opgeslagen en de aanvraag niet is ingetrokken. */
       readonly stand: Stand | null;
       readonly vast: VasteBlokken;
       readonly concept: ConceptInBeschikking | null;
       /**
        * Hoe het besluit de cliënt bereikt (R-030): na het vaststellen zoals het vastligt, daarvoor volgens de instemming
-       * van nu.
+       * van nu. Na een intrekking: hoe de bevestiging hem bereikt.
        */
       readonly kanaal: Bekendmakingskanaal;
       /** Null zolang er niet is vastgesteld. */
       readonly vastgesteld: VastgesteldInBeschikking | null;
+      /** Null zolang de cliënt de aanvraag niet introk (R-048). */
+      readonly intrekking: Intrekking | null;
       /** De reden van de laatste toets, als die terugstuurde (R-029, GC-148). */
       readonly teruggestuurd: { readonly reden: string; readonly op: string } | null;
       /** Na het bekendmaken: de toewijzing voor de aanbieder en hoe haar berichten ervoor staan (R-031, R-032). */
@@ -91,10 +94,12 @@ export const BESCHIKKING_CONSULENT_VELDEN = {
     'concept',
     'kanaal',
     'vastgesteld',
+    'intrekking',
     'teruggestuurd',
     'toewijzing',
   ],
   vastgesteld: ['dagtekening', 'bekendgemaaktOp', 'bezwaarTot'],
+  intrekking: ['ingetrokkenOp', 'weg'],
   toewijzing: ['toewijzingsnummer', 'aanbieder', 'redenNietViaBerichtenverkeer', 'berichten'],
   bericht: ['aanleiding', 'gemaaktOp', 'stand', 'retourcodes'],
   aanvraag: ['id', 'melding', 'aanvraagdatum', 'weg', 'voorziening', 'beslistermijn'],
@@ -116,7 +121,7 @@ type Uitkomst = { readonly gelukt: BeschikkingVoorDeConsulent } | { readonly wei
 export interface Besluitmoment {
   readonly dag: Kalenderdatum;
   /** `vastgesteld` alleen per post: via het portaal valt het samen met `bekendgemaakt` (R-030). */
-  readonly soort: 'aangeboden' | 'goedgekeurd' | 'teruggestuurd' | 'vastgesteld' | 'bekendgemaakt';
+  readonly soort: 'aangeboden' | 'goedgekeurd' | 'teruggestuurd' | 'vastgesteld' | 'bekendgemaakt' | 'ingetrokken';
 }
 
 export class BeschikkingVoorbereiden {
@@ -157,6 +162,8 @@ export class BeschikkingVoorbereiden {
           if (vaststelling?.bekendgemaaktOp != null) {
             momenten.push({ dag: vaststelling.bekendgemaaktOp, soort: 'bekendgemaakt' });
           }
+          if (verloop.intrekking !== null)
+            momenten.push({ dag: verloop.intrekking.ingetrokkenOp, soort: 'ingetrokken' });
           await opslag.schrijfAudit(regel('raadplegen', 'beschikking', verloop.aanvraag));
           return momenten.filter((m) => m.dag <= peildatum);
         }),
@@ -285,7 +292,7 @@ export class BeschikkingVoorbereiden {
     werk: (opslag: Beschikkingopslag, dossier: Dossier) => Promise<{ readonly weigering: Error } | undefined>,
   ): Promise<BeschikkingVoorDeConsulent> {
     return werkAanBeschikking(this.transacties, medewerker, melding, HANDELING, async (opslag, dossier) => {
-      const weigering = alVastgesteld(dossier);
+      const weigering = nietMeerTeWijzigen(dossier);
       if (weigering !== undefined) return { weigering };
       const geweigerd = await werk(opslag, dossier);
       if (geweigerd !== undefined) return geweigerd;
@@ -308,6 +315,10 @@ export class BeschikkingVoorbereiden {
       concept: dossier.laatste === undefined ? null : conceptInBeschikking(dossier.laatste),
       kanaal: await kanaalVan(opslag, dossier),
       vastgesteld: dossier.vaststelling === undefined ? null : vastgesteldOmTeTonen(dossier.vaststelling),
+      intrekking:
+        dossier.intrekking === undefined
+          ? null
+          : { ingetrokkenOp: dossier.intrekking.ingetrokkenOp, weg: dossier.intrekking.weg },
       teruggestuurd:
         dossier.teruggestuurd === undefined
           ? null

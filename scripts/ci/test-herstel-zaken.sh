@@ -103,6 +103,8 @@ insert into beschikking (aanvraag, volgnummer, inhoud, sjabloonversie, toets, ka
   values ('$m-A', 1, '{"synthetisch": true}', 'proef', 'altijd', 'post', '2027-02-15', '2027-02-15T10:00:00Z', '$m-U3');
 insert into beschikking_verzending (aanvraag, verzonden_op, actor, tijdstip)
   values ('$m-A', '2027-02-16', '$m-U1', '2027-02-17T10:00:00Z');
+insert into aanvraagintrekking (aanvraag, ingetrokken_op, weg, actor, tijdstip)
+  values ('$m-A', '2027-02-10', 'brief', '$m-U1', '2027-02-17T10:00:00Z');
 insert into bericht (id, persoon, melding, soort, inhoud, toegankelijk_op, bezwaar_tot) values
   ('$m-B', '$m-P', '$m-M', 'beschikking', '{"synthetisch": true}', '2027-02-15T10:00:00Z', '2027-03-29'),
   ('$m-B2', '$m-P', null, 'voorkeur opnieuw instellen', '{"synthetisch": true}', '2027-02-15T10:00:00Z', null);

@@ -799,6 +799,12 @@ export class WerkMetHetPlatformViaDeApi extends WerkMetHetPlatform {
     return brief.text();
   }
 
+  async trekAanvraagIn(melding: string, dag: string): Promise<void> {
+    const pad = `/meldingen/${encodeURIComponent(melding)}/aanvraag/intrekking`;
+    const antwoord = await this.#vraag(pad, 'POST', { dag, weg: 'telefoon' });
+    if (antwoord.status !== 201) throw new Error(`POST ${pad}: ${antwoord.status}`);
+  }
+
   /** Per aanvraag wat het scherm toonde toen de besluitvormer het opende. */
   readonly #openBesluiten = new Map<string, object>();
 

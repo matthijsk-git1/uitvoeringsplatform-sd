@@ -112,7 +112,11 @@ export function AanvraagScherm({ id }: { id: string }) {
             U heeft op {datum(stand.aanvraag.aanvraagdatum)} {stand.aanvraag.voorziening.naam} aangevraagd. Bij één
             melding hoort één aanvraag.
           </Paragraph>
-          <Paragraph>{stand.aanvraag.beslistermijn.uitleg}</Paragraph>
+          <Paragraph>
+            {stand.aanvraag.intrekking === null
+              ? stand.aanvraag.beslistermijn.uitleg
+              : 'Deze aanvraag is ingetrokken. Wilt u toch ondersteuning, dan kunt u een nieuwe melding doen.'}
+          </Paragraph>
         </>
       )}
       {stand.soort === 'formulier' && (

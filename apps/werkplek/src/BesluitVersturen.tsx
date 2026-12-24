@@ -1,22 +1,16 @@
-import { Button } from '@nl-design-system-candidate/button-react';
-import '@nl-design-system-candidate/button-css/button.css';
 import { Heading } from '@nl-design-system-candidate/heading-react/css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
-import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
 import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { useState } from 'react';
 import { type Beschikkingbrief, legVerzendingVast, openBrief, type Uitkomst } from './bff/besluit';
+import { Briefkaart } from './Briefkaart';
 import { useFocusNa } from './focus-na';
 import { datum, tijdstip } from './opmaak';
 import { VERZENDDAG, Verzendingformulier } from './Verzendingformulier';
-import './besluitbrief.css';
 
 // Een vastgestelde beschikking per post versturen (R-030; ADR-0037), voor een inwoner die niet instemde met berichten via
 // Mijn Wmo. De consulent opent de brief, drukt hem af en legt vast wanneer hij op de post ging; het systeem verstuurt zelf
-// niets. Het openen staat in de audittrail, dus de brief komt er pas na een klik. Vrije tekst over de inwoner: niets in
-// browseropslag of in een log.
-
-const BRIEF = 'besluitbrief';
+// niets. Vrije tekst over de inwoner: niets in browseropslag of in een log.
 
 type Geweigerd = Exclude<Uitkomst<unknown>, { gelukt: unknown }>;
 
@@ -62,66 +56,36 @@ export function BesluitVersturen(props: Versturenprops) {
 }
 
 function Brief({ melding }: { melding: string }) {
-  const [brief, zetBrief] = useState<Beschikkingbrief>();
-  const [fout, zetFout] = useState('');
-  const [bezig, zetBezig] = useState(false);
-  const focusNa = useFocusNa();
-
-  async function openen() {
-    if (bezig) return;
-    zetBezig(true);
-    zetFout('');
-    const uitkomst = await openBrief(melding);
-    zetBezig(false);
-    if ('gelukt' in uitkomst) {
-      zetBrief(uitkomst.gelukt);
-      focusNa(BRIEF);
-      return;
-    }
-    // Een brief die eerder openging, blijft niet staan als hij nu niet meer mag.
-    zetBrief(undefined);
-    zetFout(`De brief is niet geopend. ${waarom(uitkomst)}`);
-  }
-
   return (
-    <Kaart titel="Brief afdrukken">
-      <Paragraph>
-        De inwoner stemde niet in met berichten via Mijn Wmo en krijgt de beschikking daarom per post. In de brief staat
-        wat is vastgesteld; je kunt er niets aan veranderen.
-      </Paragraph>
-      <Paragraph>In de brief staat geen adres. Zoek het adres van de inwoner op in de BRP.</Paragraph>
-      {fout && (
-        <Mededeling soort="fout" rol="alert">
-          {fout}
-        </Mededeling>
-      )}
-      <div className="uitvoeringsplatform-verslag__knoppen">
-        <Button purpose={brief ? 'secondary' : 'primary'} disabled={bezig} onClick={() => void openen()}>
-          Brief openen
-        </Button>
-        {brief && (
-          <Button purpose="primary" onClick={() => window.print()}>
-            Brief afdrukken
-          </Button>
-        )}
-      </div>
-      {brief && <Briefpapier brief={brief} />}
-    </Kaart>
+    <Briefkaart
+      titel="Brief afdrukken"
+      uitleg={
+        <Paragraph>
+          De inwoner stemde niet in met berichten via Mijn Wmo en krijgt de beschikking daarom per post. In de brief
+          staat wat is vastgesteld; je kunt er niets aan veranderen.
+        </Paragraph>
+      }
+      openen={async () => {
+        const uitkomst = await openBrief(melding);
+        return 'gelukt' in uitkomst ? { brief: uitkomst.gelukt } : { waarom: waarom(uitkomst) };
+      }}
+    >
+      {(brief, kopId) => <Brieftekst brief={brief} kopId={kopId} />}
+    </Briefkaart>
   );
 }
 
-function Briefpapier({ brief }: { brief: Beschikkingbrief }) {
-  const KOP = `${BRIEF}-kop`;
+function Brieftekst({ brief, kopId }: { brief: Beschikkingbrief; kopId: string }) {
   const { volume, eenheid, frequentie } = brief.omvang;
   return (
-    <article id={BRIEF} tabIndex={-1} className="besluitbrief" aria-labelledby={KOP}>
+    <>
       <Paragraph>Aan: {brief.aan}</Paragraph>
       <Paragraph>
         Dagtekening: {datum(brief.dagtekening)}
         <br />
         Zaaknummer: {brief.melding}
       </Paragraph>
-      <Heading level={3} id={KOP}>
+      <Heading level={3} id={kopId}>
         Besluit op uw aanvraag
       </Heading>
       <Paragraph>{brief.besluit}</Paragraph>
@@ -155,7 +119,7 @@ function Briefpapier({ brief }: { brief: Beschikkingbrief }) {
       </dl>
       <Paragraph>{brief.namens}</Paragraph>
       <Paragraph>{brief.mandaatbesluit}</Paragraph>
-    </article>
+    </>
   );
 }
 

@@ -114,6 +114,8 @@ const STAND_PAST_NIET: Readonly<Record<string, string>> = {
   'niet ingetrokken': 'De aanvraag is niet ingetrokken.',
   'staat in het portaal': 'De ouder kreeg de bevestiging als bericht in het portaal.',
   'taak staat niet open': 'De taak was al afgehandeld of is niet meer nodig.',
+  'taak verdwijnt vanzelf':
+    'Het bericht staat nog klaar. De taak verdwijnt vanzelf zodra het bericht bij de aanbieder is.',
   'bericht nog niet verzonden': 'Er staat al een bericht klaar. Het systeem verstuurt het zelf.',
   'niets te versturen': 'Er is nu niets om opnieuw te versturen.',
   'dossier gesloten': 'Het dossier is gesloten. Er kan niets meer bij.',

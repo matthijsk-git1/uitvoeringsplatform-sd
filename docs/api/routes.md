@@ -301,7 +301,7 @@ Het besluit (R-043 en R-047 van jeugd, migraties 0049 tot en met 0051), voor de 
 - `GET` en `PUT .../besluit` (met `versie`)
 - `POST .../besluit/aanbieden` (422 met `ontbreekt` of met `reden` zonder woonplaats in deze gemeente, 409 als het
   concept veranderde)
-- `POST .../taken/afhandelen`
+- `POST .../taken/afhandelen` (409 `taak verdwijnt vanzelf` zolang het bericht aan de aanbieder nog wacht, R-044)
 - `POST .../besluit/brief`: de brief van een vastgesteld besluit, als dat per post gaat. Toetst het gezag opnieuw
   (422 met de reden; dan geen brief). 409 `nog niet vastgesteld` of `al bekendgemaakt`; zo vaak als nodig
 - `POST .../besluit/verzending` (`dag`): de dag waarop de brief op de post ging. Daarmee is het besluit bekendgemaakt en gaat de

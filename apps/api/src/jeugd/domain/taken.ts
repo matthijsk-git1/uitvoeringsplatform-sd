@@ -1,4 +1,4 @@
-import type { Toewijzingsreden } from './aanbiedertoewijzing.js';
+import { type Toewijzingsreden, verdwijntVanzelf } from './aanbiedertoewijzing.js';
 import type { AndereOuderUitkomst } from './andere-ouder.js';
 import { type Bevoegdheidsuitkomst, type Bronantwoord, LEEFTIJDSGRENS } from './bevoegdheid.js';
 
@@ -26,7 +26,14 @@ export type Jeugdtaak =
 
 /** Welke soort de consulent met deze taak afsluit; undefined als ze niet met de hand dichtgaat. */
 export const afTeSluiten = (taak: string): AfTeSluitenTaak | undefined =>
-  AF_TE_SLUITEN_TAKEN.find((t) => (t === 'toewijzing' ? taak.startsWith('toewijzing: ') : t === taak));
+  AF_TE_SLUITEN_TAKEN.find((t) =>
+    t === 'toewijzing' ? taak.startsWith(TOEWIJZING) && !gaatVanzelfDicht(taak) : t === taak,
+  );
+
+const TOEWIJZING = 'toewijzing: ';
+/** Een taak over een toewijzing die nog wacht: het systeem probeert het zelf, en de taak verdwijnt als het lukt (R-044). */
+export const gaatVanzelfDicht = (taak: string): boolean =>
+  taak.startsWith(TOEWIJZING) && verdwijntVanzelf(taak.slice(TOEWIJZING.length));
 
 /** De handelingen van de gemeente waarbij het gezag opnieuw wordt getoetst (R-039). */
 export const GETOETSTE_GEMEENTEHANDELINGEN = [

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { REDENEN_DIE_VANZELF_VERDWIJNEN } from './aanbiedertoewijzing.js';
 import { afTeSluiten, openTaken, type ToetsBijHandeling, takenNaSluiten } from './taken.js';
 
 // R-039 en R-040 De open taken van een aanvraag: afgeleid, nooit opgeslagen (ADR-0029).
@@ -65,6 +66,13 @@ describe('de open taken van een aanvraag', () => {
   it('vastgesteld voor de post: een taak tot het besluit is verstuurd, die niemand met de hand dichtdoet', () => {
     expect(openTaken({ ...zaak, teVersturen: true })).toEqual(['besluit versturen']);
     expect(afTeSluiten('besluit versturen')).toBeUndefined();
+  });
+
+  it('een taak over een bericht dat nog wacht, doet niemand met de hand dicht; de andere over de toewijzing wel', () => {
+    for (const reden of REDENEN_DIE_VANZELF_VERDWIJNEN) expect(afTeSluiten(`toewijzing: ${reden}`)).toBeUndefined();
+    for (const reden of ['afgekeurd', 'uitgebleven', 'niet via het berichtenverkeer', 'bericht niet geldig']) {
+      expect(afTeSluiten(`toewijzing: ${reden}`)).toBe('toewijzing');
+    }
   });
 
   it('een geweigerde brief telt als een veranderde bevoegdheid', () => {

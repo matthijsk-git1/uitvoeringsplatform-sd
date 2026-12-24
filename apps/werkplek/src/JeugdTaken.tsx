@@ -49,17 +49,17 @@ export const JEUGDTAAK: Record<Jeugdtaak, { naam: string; uitleg: string }> = {
   'toewijzing: niet verzonden': {
     naam: 'Toewijzing nog niet verzonden',
     uitleg:
-      'Het bericht komt al dagen niet aan. Het systeem blijft het proberen; laat de aanbieder zo nodig zelf weten welke hulp is toegekend.',
+      'Het bericht komt al dagen niet aan. Het systeem blijft het proberen, en deze taak verdwijnt als het lukt. Laat de aanbieder zo nodig zelf weten welke hulp is toegekend.',
   },
   'toewijzing: gezagsdrager veranderd': {
     naam: 'Toewijzing wacht op het gezag',
     uitleg:
-      'De ouder die in het bericht staat, mag nu niet voor dit kind handelen. Het bericht gaat niet weg. Zoek uit wie het gezag heeft; klopt het weer, dan verstuurt het systeem het bericht zelf.',
+      'De ouder die in het bericht staat, mag nu niet voor dit kind handelen. Het bericht gaat niet weg. Zoek uit wie het gezag heeft. Klopt het weer, dan verstuurt het systeem het bericht zelf en verdwijnt deze taak.',
   },
   'toewijzing: bron niet bereikbaar': {
     naam: 'Toewijzing wacht op de gezagsbron',
     uitleg:
-      'De gezagsbron antwoordde niet, en zonder antwoord gaat het bericht niet weg. Het systeem probeert het zelf opnieuw.',
+      'De gezagsbron antwoordde niet, en zonder antwoord gaat het bericht niet weg. Het systeem probeert het zelf opnieuw. Lukt het, dan verdwijnt deze taak.',
   },
   'toewijzing: contactgegeven beoordelen': {
     naam: 'Contactgegeven van de ouder beoordelen',

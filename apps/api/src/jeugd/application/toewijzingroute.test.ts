@@ -347,22 +347,28 @@ describe('verzenden (V-J17)', () => {
     gezagsdragers = [];
     await ronde('2027-03-15T10:10:00.000Z');
     expect((await zaak()).taken).toEqual([VERANDERD]);
-    await voorbereiden.sluitTaakAf(JASMIJN, 'JA-1', VERANDERD);
-    await ronde('2027-03-15T10:20:00.000Z');
-    expect((await zaak()).taken).toEqual([]);
     gezagsdragers = [TESTBSN_A];
     await ronde('2027-03-15T10:30:00.000Z');
     expect(await zaak()).toEqual({ stand: 'verzonden', mag: false, taken: [] });
   });
 
-  it('zwijgt de bron steeds opnieuw, dan krijgt elke toets een auditregel, ook na het afsluiten van de taak', async () => {
+  it('blijft het gezag weg, dan houdt de zaak na zestig dagen nog een taak: de consulent kan haar niet wegzetten', async () => {
+    await bekend();
+    gezagsdragers = [];
+    await ronde('2027-03-15T10:01:00.000Z');
+    expect(await weigering(voorbereiden.sluitTaakAf(JASMIJN, 'JA-1', VERANDERD))).toBe('taak verdwijnt vanzelf');
+    expect(handelingen().at(-1)).toBe('u-jasmijn: taak afhandelen geweigerd');
+    await ronde('2027-05-14T10:00:00.000Z');
+    expect(await zaak()).toEqual({ stand: 'klaargezet', mag: false, taken: [VERANDERD] });
+  });
+
+  it('zwijgt de bron steeds opnieuw, dan krijgt elke toets een auditregel en blijft het bij één taak', async () => {
     await bekend();
     gezagsdragers = null;
     await ronde('2027-03-15T10:01:00.000Z');
     await ronde('2027-03-15T10:10:00.000Z');
-    await voorbereiden.sluitTaakAf(JASMIJN, 'JA-1', 'toewijzing: bron niet bereikbaar');
     await ronde('2027-03-15T10:20:00.000Z');
-    expect((await zaak()).taken).toEqual([]);
+    expect((await zaak()).taken).toEqual(['toewijzing: bron niet bereikbaar']);
     const regels = opslag.audit.map(({ regel }) => regel).filter((r) => r.actor === 'ketenverzender');
     expect(regels).toEqual(
       Array.from({ length: 3 }, () => ({

@@ -12,6 +12,7 @@ import {
   GEZAGSANTWOORDEN,
   JEUGDSTANDEN,
   JEUGDTAKEN,
+  TAKEN_DIE_VANZELF_VERDWIJNEN,
   REDENEN_ANDERE_OUDER,
   REDENEN_WOONPLAATS,
   TOEWIJZINGSSTANDEN,
@@ -56,8 +57,13 @@ describe('de keuzes en grenzen van Jeugd in de werkplek', () => {
     // Een taak over de toewijzing draagt haar reden in de naam.
     const redenen = lijst(domein('aanbiedertoewijzing'), 'TOEWIJZINGSREDENEN').map((reden) => `toewijzing: ${reden}`);
     expect(redenen).toHaveLength(8);
+    const vanzelf = lijst(domein('aanbiedertoewijzing'), 'REDENEN_DIE_VANZELF_VERDWIJNEN').map(
+      (r) => `toewijzing: ${r}`,
+    );
+    expect(vanzelf).toEqual([...TAKEN_DIE_VANZELF_VERDWIJNEN]);
+    const zelf = redenen.filter((taak) => !vanzelf.includes(taak));
     expect(
-      lijst(domein('taken'), 'AF_TE_SLUITEN_TAKEN').flatMap((taak) => (taak === 'toewijzing' ? redenen : [taak])),
+      lijst(domein('taken'), 'AF_TE_SLUITEN_TAKEN').flatMap((taak) => (taak === 'toewijzing' ? zelf : [taak])),
     ).toEqual([...AF_TE_SLUITEN_TAKEN]);
     expect(lijst(domein('aanbiedertoewijzing'), 'TOEWIJZINGSSTANDEN')).toEqual([...TOEWIJZINGSSTANDEN]);
     const getal = (naam: string) => new RegExp(`export const ${naam} = ([\\d_]+);`).exec(domein('besluit'))?.[1];
@@ -84,7 +90,7 @@ describe('de keuzes en grenzen van Jeugd in de werkplek', () => {
     expect(typewaarden(opslag, 'Berichtaanleiding')).toEqual([...BERICHTAANLEIDINGEN]);
     // De eigen taken staan los in het type; `toewijzing` is daar de soort zonder reden. De rest komt uit AF_TE_SLUITEN_TAKEN hierboven.
     const eigen = typewaarden(domein('taken'), 'Jeugdtaak').filter((taak) => taak !== 'toewijzing');
-    expect([...eigen, ...AF_TE_SLUITEN_TAKEN]).toEqual([...JEUGDTAKEN]);
+    expect([...eigen, ...TAKEN_DIE_VANZELF_VERDWIJNEN, ...AF_TE_SLUITEN_TAKEN]).toEqual([...JEUGDTAKEN]);
   });
 
   it('elke invoerfout over de andere ouder, de blokkade en de woonplaats heeft een tekst bij een veld', () => {

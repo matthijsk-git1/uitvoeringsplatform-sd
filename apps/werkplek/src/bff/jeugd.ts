@@ -28,12 +28,15 @@ export const besluitstandSchema = z.enum(BESLUITSTANDEN);
 const TOEWIJZINGSTAKEN = [
   'toewijzing: afgekeurd',
   'toewijzing: uitgebleven',
-  'toewijzing: niet verzonden',
-  'toewijzing: gezagsdrager veranderd',
-  'toewijzing: bron niet bereikbaar',
   'toewijzing: contactgegeven beoordelen',
   'toewijzing: niet via het berichtenverkeer',
   'toewijzing: bericht niet geldig',
+] as const;
+/** Het bericht wacht nog en het systeem probeert het zelf: deze taken gaan vanzelf weg (R-044 van jeugd). */
+export const TAKEN_DIE_VANZELF_VERDWIJNEN = [
+  'toewijzing: niet verzonden',
+  'toewijzing: gezagsdrager veranderd',
+  'toewijzing: bron niet bereikbaar',
 ] as const;
 /** De taken die een oordeel vragen: die sluit de consulent zelf af (R-039 en R-043 tot en met R-046 van jeugd). */
 export const AF_TE_SLUITEN_TAKEN = [
@@ -47,6 +50,7 @@ export const JEUGDTAKEN = [
   'andere ouder',
   'kind twaalf geworden',
   'besluit versturen',
+  ...TAKEN_DIE_VANZELF_VERDWIJNEN,
   ...AF_TE_SLUITEN_TAKEN,
 ] as const;
 const taakSchema = z.enum(JEUGDTAKEN);

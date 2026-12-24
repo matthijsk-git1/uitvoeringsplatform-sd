@@ -12,7 +12,7 @@ import {
   type VasteTekst,
 } from '../domain/besluit.js';
 import { openToewijzingstaak } from '../domain/aanbiedertoewijzing.js';
-import { afTeSluiten, type Jeugdtaak } from '../domain/taken.js';
+import { afTeSluiten, gaatVanzelfDicht, type Jeugdtaak } from '../domain/taken.js';
 import { type RedenWoonplaats, woonplaatsHoudtTegen } from '../domain/woonplaats.js';
 import {
   JEUGDBESLUIT,
@@ -220,6 +220,7 @@ export class BesluitVoorbereiden {
     welke: string,
   ): Promise<{ readonly id: string; readonly taak: string }> {
     return werkAanEigenAanvraag(this.transacties, consulent, id, 'taak afhandelen', async (opslag, aanvraag) => {
+      if (gaatVanzelfDicht(welke)) return { weigering: new JeugdstandPastNiet('taak verdwijnt vanzelf') };
       const taak = afTeSluiten(welke);
       if (taak === undefined) return { weigering: new JeugdinvoerGeweigerd('onbekende taak') };
       const tijdstip = this.nu();

@@ -239,7 +239,9 @@ describe('de toewijzing aan de aanbieder (R-044, R-045)', () => {
     zaak();
     expect(await screen.findByText('Toewijzing wacht op het gezag.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: OPENEN })).toBeNull();
-    expect(screen.getByRole('button', { name: 'Taak afhandelen: Toewijzing wacht op het gezag' })).toBeTruthy();
+    // De taak is niet weg te zetten zolang het bericht wacht (AUD-027).
+    expect(screen.getByText(/verstuurt het systeem het bericht zelf en verdwijnt deze taak\./)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Taak afhandelen/ })).toBeNull();
   });
 
   it('zonder bericht: de reden staat er, en de consulent sluit de taak af als de aanbieder het weet', async () => {

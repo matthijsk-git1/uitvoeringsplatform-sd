@@ -386,6 +386,8 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - [Q] De standaard vraagt een nummer voor elke relatie en zegt niet welk. Wij geven `1`, geen BSN van de ouder. Servicedesk
     iStandaarden.
   - [A] Alleen Nederlandse telefoonnummers, met landnummer 0031.
+  - [Q] Blijft het gezag weg, dan is er geen handeling om een klaargezet bericht in te trekken en de toewijzing met een andere gezagsdrager
+    of buiten het systeem af te ronden. De taak en het dossier blijven dan open. Dat vraagt een eigen besluit (AUD-027).
 - Keuzes bij het bouwen (J8) [P]:
   - De consulent vult het telefoonnummer in bij het voorbereiden, als de ouder geen adres met het kind deelt. Het systeem haalt het nooit
     zelf ergens vandaan. De jeugdbesluitvormer en de ouder zien het niet.
@@ -397,6 +399,9 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - Heeft de ouder volgens de bron geen gezag meer, dan toetst de verzender opnieuw na een uur in plaats van na vijf minuten; zweeg de
     bron, dan na vijf minuten. Klopt het gezag weer, dan gaat het bericht vanzelf weg en vervalt de taak.
   - Dezelfde reden geeft geen tweede taak, ook niet als de consulent de eerste al afsloot.
+  - Zolang het bericht nog wacht, sluit de consulent de taak erover niet af: `niet verzonden`, `gezagsdrager veranderd` en `bron niet
+    bereikbaar`. Het systeem probeert het bericht zelf en de taak verdwijnt als het weg is. Tot 2026-12-24 kon dat wel, en dan wachtte
+    toegekende hulp zonder dat iemand het nog zag (AUD-027); het dossier kon toch al niet dicht (R-046).
   - Elke toets die het bericht tegenhoudt, geeft wel een eigen auditregel `verstrekken aan aanbieder tegengehouden` (ADR-0043,
     akkoord 2026-12-23).
 - Concept-cases: V-J14, V-J16, V-J17.

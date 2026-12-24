@@ -266,7 +266,7 @@ export const scherm: Scherm = {
       beschrijving: 'Vlak voor het versturen klopte het gezag niet meer: het bericht blijft liggen, met een taak',
       adres: ADRES,
       bff: { [ZAAK]: ok(jeugdzaakToewijzingWacht) },
-      klaar: (pagina) => pagina.getByRole('button', { name: 'Taak afhandelen: Toewijzing wacht op het gezag' }),
+      klaar: (pagina) => pagina.getByText('Toewijzing wacht op het gezag.'),
     },
     {
       naam: 'toewijzing-zonder-bericht',

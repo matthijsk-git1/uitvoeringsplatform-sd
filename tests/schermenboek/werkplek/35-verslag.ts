@@ -252,17 +252,29 @@ export const scherm: Scherm = {
     },
     {
       naam: 'niet-verwerkt-concept-veranderd',
-      beschrijving: 'Niet verwerkt: intussen opgeslagen in een ander tabblad (409, B5); de invoer blijft staan',
+      beschrijving: 'Niet verwerkt: intussen opgeslagen in een ander tabblad (409, B5); eerst vergelijken (AUD-021)',
       adres,
       bff: {
-        [`GET ${PAD}`]: ok(metOpenCorrectie),
+        [`GET ${PAD}`]: (eerder) =>
+          ok(
+            eerder.includes(verwerken)
+              ? {
+                  ...metOpenCorrectie,
+                  conceptversie: (metOpenCorrectie.conceptversie ?? 0) + 1,
+                  bijgewerkt: '2026-11-16T13:10:00.000Z',
+                  onderwerpen: metOpenCorrectie.onderwerpen.map((o) =>
+                    o.letter === 'b' ? { ...o, inhoud: 'Synthetisch: in een ander tabblad aangepast.' } : o,
+                  ),
+                }
+              : metOpenCorrectie,
+          ),
         [verwerken]: { status: 409, lichaam: conceptVeranderd },
       },
       async handeling(pagina) {
         await pasAanEnVerwerk(pagina);
         await pagina.getByRole('button', { name: 'Ja, verwerken' }).click();
       },
-      klaar: (pagina) => pagina.getByRole('alert').getByText(/het verslag is intussen opgeslagen/),
+      klaar: (pagina) => pagina.getByRole('heading', { name: 'Het concept is intussen gewijzigd' }),
     },
     {
       naam: 'niet-verwerkt-ongeldig-onderwerp',

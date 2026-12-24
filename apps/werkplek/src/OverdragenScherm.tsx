@@ -16,6 +16,7 @@ import { draagOver, type Overdracht } from './bff/overdragen';
 import { MAX_TOELICHTING, WOORDEN_BIJ_REDEN } from './herverdeeleisen';
 import { foutBijOverdragen, type Overdrachtveld } from './overdrachtfouten';
 import { type Keuze, teamnamen } from './teamnamen';
+import { useWaarschuwBijVertrek } from './useWaarschuwBijVertrek';
 
 // Werk overdragen (T3; R-010, R-022; ADR-0027; plan-werkplek-herverdelen-en-overdragen.md): de teamleider draagt in
 // één keer het werk van een consulent over aan een andere consulent in hetzelfde team, met een reden. Alles wat niet
@@ -103,6 +104,7 @@ function Overdrachtformulier({ mijnTeams, peildatum }: { mijnTeams: MijnTeams; p
   const [naar, zetNaar] = useState('');
   const [reden, zetReden] = useState('');
   const [toelichting, zetToelichting] = useState('');
+  useWaarschuwBijVertrek(toelichting !== '');
   const [bezig, zetBezig] = useState(false);
   const [fouten, zetFouten] = useState<Partial<Record<Veldnaam, string>>>({});
   const [uitkomst, zetUitkomst] = useState<Uitkomst>();

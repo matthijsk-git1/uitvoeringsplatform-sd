@@ -214,6 +214,30 @@ describe('toevoegen', () => {
     expect((screen.getByLabelText('Bestand') as HTMLInputElement).value).toBe('');
   });
 
+  it('waarschuwt bij vertrek zolang er een bestand of omschrijving staat; na het toevoegen niet meer (AUD-021)', async () => {
+    const vraagt = () => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
+    bff.routes[TOEVOEGEN] = () => ({ status: 500 });
+    await open();
+    expect(vraagt()).toBe(false);
+
+    vulIn({ bestand: pdf() });
+    expect(vraagt()).toBe(true);
+    fireEvent.change(screen.getByLabelText('Bestand'), { target: { files: [] } });
+    expect(vraagt()).toBe(false);
+
+    vulIn({ omschrijving: 'offerte' });
+    expect(vraagt()).toBe(true);
+    vulIn({ bestand: pdf(), soort: 'Overig', herkomst: 'Consulent' });
+    voegToe();
+    await screen.findByRole('alert');
+    expect(vraagt()).toBe(true);
+
+    bff.routes[TOEVOEGEN] = () => ({ status: 201, lichaam: fotoVanDeConsulent });
+    voegToe();
+    expect(await status()).toContain('is toegevoegd');
+    expect(vraagt()).toBe(false);
+  });
+
   it('de omschrijving zonder spaties eromheen', async () => {
     let lichaam: { onderwerp?: string } = {};
     bff.routes[TOEVOEGEN] = (init) => {

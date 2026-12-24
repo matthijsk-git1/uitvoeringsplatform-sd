@@ -415,6 +415,24 @@ describe('de documenten (R-042)', () => {
     );
   });
 
+  it('waarschuwt bij vertrek zolang er een bestand is gekozen dat nog niet is toegevoegd (AUD-021)', async () => {
+    const vraagt = () => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
+    bff.routes[DOCUMENTEN] = ok(geenJeugddocumenten);
+    bff.routes[TOEVOEGEN] = () => ({ status: 500 });
+    await openen();
+    expect(vraagt()).toBe(false);
+    fireEvent.change(screen.getByLabelText('Bestand'), { target: { files: [pdf()] } });
+    kies('Soort', 'Informatie van school');
+    await klik('Document toevoegen');
+    await screen.findByRole('alert');
+    expect(vraagt()).toBe(true);
+
+    bff.routes[TOEVOEGEN] = () => ({ status: 201, lichaam: { ...jeugddocumenten[0], vrijgegevenOp: null } });
+    await klik('Document toevoegen');
+    await screen.findByText(/^Het document is toegevoegd/);
+    expect(vraagt()).toBe(false);
+  });
+
   it('zonder bestand en soort gaat er niets naar de API', async () => {
     bff.routes[DOCUMENTEN] = ok(geenJeugddocumenten);
     await openen();

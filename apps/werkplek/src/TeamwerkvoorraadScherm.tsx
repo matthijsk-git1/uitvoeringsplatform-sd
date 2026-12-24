@@ -83,6 +83,7 @@ export function TeamwerkvoorraadScherm({ peildatum }: { peildatum: string | unde
   const [pagina, zetPagina] = useState(0);
   const [terug, zetTerug] = useState<string>();
   const [bezig, zetBezig] = useState(false);
+  const [metToelichting, zetMetToelichting] = useState(false);
   const regels = teamwerkvoorraad?.meldingen ?? [];
   const selectie = selecteer(regels, keuze);
   const zichtbaar = selectie.slice(pagina * PAGINAGROOTTE, (pagina + 1) * PAGINAGROOTTE);
@@ -164,7 +165,8 @@ export function TeamwerkvoorraadScherm({ peildatum }: { peildatum: string | unde
   }
 
   function openFormulier(melding: string) {
-    if (bezig) return;
+    // Een getypte toelichting verdwijnt alleen met Annuleren (AUD-021).
+    if (bezig || metToelichting) return;
     zetTerug(undefined);
     zetBericht(undefined);
     zetOpen((huidig) => (huidig === melding ? undefined : melding));
@@ -277,7 +279,7 @@ export function TeamwerkvoorraadScherm({ peildatum }: { peildatum: string | unde
                           <Button
                             key="herverdelen"
                             id={knopId(m.id)}
-                            disabled={bezig}
+                            disabled={bezig || metToelichting}
                             purpose="secondary"
                             aria-label={`${handeling.naam} melding ${m.id}`}
                             aria-expanded={open === m.id}
@@ -299,6 +301,7 @@ export function TeamwerkvoorraadScherm({ peildatum }: { peildatum: string | unde
                           namen={namen}
                           bezig={bezig}
                           zetBezig={zetBezig}
+                          onToelichting={zetMetToelichting}
                           onAfloop={(uitkomst) => void afloop(m.id, handeling.gedaan, uitkomst)}
                         />
                       ),

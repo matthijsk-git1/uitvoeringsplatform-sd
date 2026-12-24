@@ -20,8 +20,10 @@ import {
 } from './bff/jeugd';
 import { BEOORDELINGSDELEN, MAX_ONDERDEEL, MAX_VERANTWOORDELIJKE } from './bff/jeugdbeoordeling';
 import { EENHEDEN, FREQUENTIES, MOTIVERING_MAX, REDEN_MAX } from './bff/jeugdbesluit';
+import { INTREKWEGEN } from './bff/intrekking';
 import { JEUGDDOCUMENTSOORTEN } from './bff/jeugddocumenten';
-import { veldfoutBij, waaromNietVaststellen, watOntbreekt } from './jeugdeisen';
+import { intrekveldfout } from './Intrekformulier';
+import { veldfoutBij, waaromNietIntrekken, waaromNietVaststellen, watOntbreekt } from './jeugdeisen';
 
 // De keuzes en grenzen van de werkplek zijn die van de API. Als tekst gelezen, niet geïmporteerd: de werkplek hangt niet aan
 // de code van de API.
@@ -130,5 +132,20 @@ describe('de keuzes en grenzen van Jeugd in de werkplek', () => {
     expect(alle.length).toBe(9);
     expect(new Set(alle.map(waaromNietVaststellen)).size).toBe(alle.length);
     for (const reden of alle) expect(waaromNietVaststellen(reden), reden).not.toBe(waaromNietVaststellen('x'));
+  });
+
+  it('intrekken: dezelfde manieren, elke invoerfout bij een veld, en elke reden over het gezag een eigen zin (R-049)', () => {
+    const gedeeld = api('intrekking/domain/intrekking');
+    expect(lijst(gedeeld, 'INTREKWEGEN')).toEqual([...INTREKWEGEN]);
+    const fouten = typewaarden(gedeeld, 'Intrekfout');
+    expect(fouten).toHaveLength(4);
+    for (const fout of fouten) expect(intrekveldfout(fout, 'ouder'), fout).toBeDefined();
+
+    const redenen = [
+      ...typewaarden(domein('besluit'), 'RedenBevoegdheid'),
+      ...typewaarden(domein('intrekking'), 'RedenNietIntrekken'),
+    ];
+    expect(redenen).toHaveLength(3);
+    expect(new Set([...redenen, 'x'].map(waaromNietIntrekken)).size).toBe(redenen.length + 1);
   });
 });

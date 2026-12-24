@@ -54,7 +54,7 @@ describe('de bewaartermijn (V-J20)', () => {
   });
   const vandaag = kalenderdatum('2028-01-10');
   const bewaring = (einddatum: string | null, dag = '2027-03-22', categorieen = [JEUGD]) =>
-    bewaringVanDossier(einddatum === null ? null : kalenderdatum(einddatum), [spoor(dag)], categorieen, vandaag);
+    bewaringVanDossier(false, einddatum === null ? null : kalenderdatum(einddatum), [spoor(dag)], categorieen, vandaag);
 
   it('twintig jaar begint op de einddatum van de toekenning als het dossier eerder dichtging', () => {
     expect(bewaring('2027-09-30')).toEqual({
@@ -68,7 +68,7 @@ describe('de bewaartermijn (V-J20)', () => {
 
   it('en op de laatste vastlegging als die later is; een raadpleging daarna telt niet', () => {
     const sporen = [spoor('2027-10-05'), spoor('2027-12-01', 'raadplegen')];
-    expect(bewaringVanDossier(kalenderdatum('2027-09-30'), sporen, [JEUGD], vandaag)).toMatchObject({
+    expect(bewaringVanDossier(false, kalenderdatum('2027-09-30'), sporen, [JEUGD], vandaag)).toMatchObject({
       laatsteWijziging: '2027-10-05',
       vroegsteDagVanVernietigen: '2047-10-05',
     });
@@ -82,7 +82,11 @@ describe('de bewaartermijn (V-J20)', () => {
     expect(bewaring('2027-09-30', '2027-03-22', [])).toBe('geen categorie');
   });
 
+  it('een ingetrokken aanvraag heeft geen categorie, ook niet die van verstrekt (R-049)', () => {
+    expect(bewaringVanDossier(true, null, [spoor('2027-03-22')], [JEUGD], vandaag)).toBe('geen categorie');
+  });
+
   it('een dossier zonder vastlegging is een fout, nooit een te vroege dag', () => {
-    expect(() => bewaringVanDossier(null, [], [JEUGD], vandaag)).toThrow(/geen vastlegging/);
+    expect(() => bewaringVanDossier(false, null, [], [JEUGD], vandaag)).toThrow(/geen vastlegging/);
   });
 });

@@ -37,20 +37,23 @@ export interface EigenAanvraag {
       readonly bekendgemaaktOp: string;
       readonly kanaal: Bekendmakingskanaal;
     } | null;
+    /** Dat de cliënt de aanvraag introk (R-048), of null; `portaal` als de bevestiging bij de berichten staat. JJJJ-MM-DD. */
+    readonly intrekking: { readonly ingetrokkenOp: string; readonly kanaal: Bekendmakingskanaal } | null;
   } | null;
   /** De lijst van de gemeente, op naam (PL3). */
   readonly voorzieningen: readonly Voorziening[];
   /** Stemde de cliënt in met berichten via het portaal (B-007 art. 2:8)? */
   readonly instemmingPortaal: boolean;
-  /** Kan de cliënt na het aanvragen nog alsnog instemmen? Tot het besluit is vastgesteld (R-025). */
+  /** Kan de cliënt na het aanvragen nog alsnog instemmen? Tot het besluit is vastgesteld of de aanvraag is ingetrokken (R-025). */
   readonly kanNogInstemmen: boolean;
 }
 
 /** Vaste velden, ook genest; een test bewaakt dat er niets bij komt (zoals ADR-0024 P6). */
 export const EIGEN_AANVRAAG_VELDEN = {
   antwoord: ['aanvraag', 'voorzieningen', 'instemmingPortaal', 'kanNogInstemmen'],
-  aanvraag: ['id', 'aanvraagdatum', 'voorziening', 'beslistermijn', 'besluit'],
+  aanvraag: ['id', 'aanvraagdatum', 'voorziening', 'beslistermijn', 'besluit', 'intrekking'],
   besluit: ['dagtekening', 'bekendgemaaktOp', 'kanaal'],
+  intrekking: ['ingetrokkenOp', 'kanaal'],
 } as const;
 
 /** [P] De tekst voor de inwoner, zonder de reden in het systeem. */
@@ -90,6 +93,7 @@ export class EigenAanvraagInzien {
       async function lees(cliënt: string): Promise<EigenAanvraag> {
         const aanvraag = await opslag.aanvraagBij(melding);
         const vaststelling = aanvraag && (await opslag.vaststelling(aanvraag.id));
+        const intrekking = aanvraag && (await opslag.intrekking(aanvraag.id));
         const instemmingPortaal = await opslag.heeftInstemming(cliënt);
         const termijn =
           aanvraag &&
@@ -107,10 +111,18 @@ export class EigenAanvraagInzien {
                   voorziening: { naam: aanvraag.voorziening.naam },
                   beslistermijn: { einddatum: termijn.einddatum, uitleg: termijn.uitleg },
                   besluit: besluitVoorDeCliënt(vaststelling),
+                  intrekking:
+                    intrekking === undefined
+                      ? null
+                      : {
+                          ingetrokkenOp: intrekking.ingetrokkenOp,
+                          kanaal: (await opslag.heeftIntrekkingsbericht(melding)) ? 'portaal' : 'post',
+                        },
                 },
           voorzieningen: (await opslag.voorzieningen()).map(({ id, naam }) => ({ id, naam })),
           instemmingPortaal,
-          kanNogInstemmen: aanvraag !== undefined && !instemmingPortaal && vaststelling === undefined,
+          kanNogInstemmen:
+            aanvraag !== undefined && !instemmingPortaal && vaststelling === undefined && intrekking === undefined,
         };
       }
     });

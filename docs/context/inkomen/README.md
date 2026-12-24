@@ -1,0 +1,33 @@
+# Context: inkomen (bijzondere bijstand, één smalle route)
+
+Stand 2026-12-24: **alleen bronnen en ontwerp. Er is niets gebouwd, en bouwen vraagt een apart besluit van Matthijs.** Dit is de
+bronbasis die in de platformaudit ontbrak (AUD-102). Het plan met de keuzes staat in
+`docs/ontwerp/plan-bijzondere-bijstand.md`.
+
+De route: een alleenstaande inwoner vraagt in het portaal bijzondere bijstand aan voor de eigen bijdrage bij een toevoeging voor
+rechtsbijstand. De gemeente beoordeelt, rekent, beslist en betaalt één keer, via een nagebootst financieel systeem. Later verlaagt de
+Raad voor Rechtsbijstand de eigen bijdrage, en de gemeente neemt een tweede besluit. Daarna sluit het dossier. Alles onder het recht
+vanaf 2027-01-01, met synthetische gegevens.
+
+| Bestand | Wat erin staat |
+| --- | --- |
+| `regels.md` | De regels R-060 tot en met R-072. R-050 tot en met R-059 zijn vrijgelaten voor het lopende werk aan Wmo en Jeugd |
+| `woordenlijst.md` | De begrippen, met de namen die de code straks kan gebruiken |
+| `wacht-op-plan/` | De concept-cases V-I1 tot en met V-I17, met rekenvoorbeelden; geen golden cases |
+| `open-vragen.md` | De vragen per deskundige, met wat ze tegenhouden |
+
+De bronnen staan in `docs/bronnen/bronregister.md` (B-073 tot en met B-087, en aanvullingen op B-007 en B-052).
+
+## Wat er niet in zit
+
+Partners en gezinnen, algemene bijstand, leenbijstand, periodieke bijzondere bijstand, categoriale regelingen, boeten en maatregelen,
+invordering en beslag, Suwinet en andere bronnen, loonheffing en statistiek. Komt zoiets toch voor, dan gaat de aanvraag naar een mens
+(R-062).
+
+## Hoe verder
+
+1. Matthijs kiest over de beslispunten IB1 tot en met IB8 in het plan.
+2. Een jurist en een uitkeringsadministrateur lezen `regels.md` en de rekenvoorbeelden na.
+3. Elk van de vier ontwerpvoorstellen wordt een eigen ADR, met een eigen akkoord.
+4. Pas daarna een apart besluit over bouwen. Bij de eerste bouwstap komt `inkomen/regels.md` in de lijst van
+   `apps/api/src/regel-ids.test.ts`, en worden de artikelen opnieuw gelezen in de versie van 2027.

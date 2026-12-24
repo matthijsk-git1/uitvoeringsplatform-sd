@@ -54,6 +54,8 @@ export abstract class WerkMetJeugd extends Ability {
   abstract stelVast(aanvraag: string): Promise<{ readonly bezwaarTot: string | null } | Geweigerd>;
   /** Opent de brief met het vastgestelde besluit, en legt vast dat hij op `dag` (JJJJ-MM-DD) is verstuurd. */
   abstract verstuurBesluitPerPost(aanvraag: string, dag: string): Promise<{ readonly brief: string }>;
+  /** De ouder trok de aanvraag op `dag` (JJJJ-MM-DD) per telefoon in; of waarom het niet mag (R-049). */
+  abstract legIntrekkenVast(aanvraag: string, dag: string): Promise<'ingetrokken' | Geweigerd>;
   abstract verstuurToewijzingOpnieuw(aanvraag: string): Promise<void>;
   abstract sluitDossier(
     aanvraag: string,
@@ -78,6 +80,13 @@ export interface JeugdbesluitVoorDeOuder {
   readonly bezwaarTot: string;
 }
 
+/** De bevestiging dat de aanvraag is ingetrokken, zoals de ouder die in het bericht leest (R-049). */
+export interface JeugdintrekkingVoorDeOuder {
+  readonly kind: string;
+  /** JJJJ-MM-DD */
+  readonly ingetrokkenOp: string;
+}
+
 /** Wat een ouder in het portaal met Jeugd doet. */
 export abstract class VraagJeugdhulpInHetPortaal extends Ability {
   /** Voor welke kinderen het portaal nu een aanvraag aanbiedt, op voornaam. */
@@ -96,6 +105,10 @@ export abstract class VraagJeugdhulpInHetPortaal extends Ability {
   abstract besluitBij(aanvraag: string): Promise<JeugdbesluitVoorDeOuder | null>;
   /** De dag waarop het besluit volgens de eigen aanvraag op de post ging (JJJJ-MM-DD), of null. */
   abstract besluitVerstuurdOp(aanvraag: string): Promise<string | null>;
+  /** De bevestiging van het intrekken bij de berichten, of null. */
+  abstract intrekkingBij(aanvraag: string): Promise<JeugdintrekkingVoorDeOuder | null>;
+  /** De dag waarop de aanvraag volgens de eigen aanvraag is ingetrokken (JJJJ-MM-DD), of null. */
+  abstract ingetrokkenOp(aanvraag: string): Promise<string | null>;
   /** De ID's van de gedeelde documenten bij de aanvraag. */
   abstract gedeeldeDocumenten(aanvraag: string): Promise<readonly string[]>;
   abstract haalDocumentOp(aanvraag: string, document: string): Promise<'opgehaald' | 'geweigerd'>;

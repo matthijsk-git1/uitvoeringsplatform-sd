@@ -51,13 +51,15 @@ export async function leesBesluit(
       aangeboden: stukken.aanbiedingen.some((a) => a.concept === versie && a.beoordeling === beoordeling?.versie),
       vastgesteld: stukken.vastgesteld !== undefined,
       bekendgemaakt: stukken.bekendmaking !== undefined,
+      ingetrokken: stukken.intrekking !== undefined,
     }),
   };
 }
 
-/** Waarom er aan een vastgesteld besluit niets meer verandert, of null zolang het nog kan. */
+/** Waarom er aan het besluit niets meer verandert, of null zolang het nog kan. */
 export const redenNietMeerTeWijzigen = (stand: Besluitstand): string | null => {
   if (stand === 'bekendgemaakt') return 'al bekendgemaakt';
+  if (stand === 'ingetrokken') return 'ingetrokken';
   return stand === 'vastgesteld, nog te versturen' ? 'al vastgesteld' : null;
 };
 

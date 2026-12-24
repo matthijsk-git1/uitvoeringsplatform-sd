@@ -10,6 +10,8 @@ import {
   bekendgemaaktNietViaBerichtenverkeer,
   conceptOnvolledig,
   conceptVolledig,
+  ingetrokken,
+  ingetrokkenPerPost,
   perPostVerstuurd,
   teruggestuurd,
   vastgesteldTeVersturen,
@@ -24,6 +26,8 @@ import {
 } from './voorbeelden/beschikking';
 import { beschikkingBrief } from './voorbeelden/beschikking-brief';
 import { beschikkingVerzonden } from './voorbeelden/beschikking-verzonden';
+import { ingetrokkenMetBericht, ingetrokkenMetBrief } from './voorbeelden/ingetrokken';
+import { intrekkingsbrief } from './voorbeelden/intrekkingsbrief';
 
 // Besluit voorbereiden (W6) op `/meldingen/:id/besluit`: een aanvraag registreren (R-025) en de conceptbeschikking
 // invullen en aanbieden (R-028), in elke toestand.
@@ -695,7 +699,7 @@ describe('een beschikking per post versturen (R-030)', () => {
     expect(brief.textContent).toMatch(/binnen zes weken na de dag waarop dit besluit is bekendgemaakt/);
     expect(brief.textContent).not.toMatch(/Bezwaar kan tot en met/);
     expect(screen.getByText(/^In de brief staat geen adres/)).toBeDefined();
-    expect(document.activeElement).toBe(brief);
+    await waitFor(() => expect(document.activeElement).toBe(brief));
     expect(verzoekenNaar(BRIEF)[0]?.headers.get('X-Werkplek')).toBe('1');
     await klik('Brief afdrukken');
     expect(afdrukken).toHaveBeenCalledOnce();
@@ -745,7 +749,7 @@ describe('een beschikking per post versturen (R-030)', () => {
     await klik(VASTLEGGEN);
 
     expect(await screen.findByText('Vul de dag in waarop de brief op de post ging.')).toBeDefined();
-    expect(document.activeElement).toBe(screen.getByLabelText(DAG));
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText(DAG)));
     expect(verzoekenNaar(VERZENDING)).toHaveLength(0);
   });
 
@@ -785,5 +789,153 @@ describe('een beschikking per post versturen (R-030)', () => {
 
     expect(await screen.findByText('De verzending is al vastgelegd.')).toBeDefined();
     expect(screen.getByText(/per post verstuurd op 25 november 2026/)).toBeDefined();
+  });
+});
+
+describe('een aanvraag intrekken (R-048)', () => {
+  const INTREKKING = 'POST /api/meldingen/M-6/aanvraag/intrekking';
+  const BRIEF = `${INTREKKING}/brief`;
+  const DAG = 'Dag waarop de inwoner dit liet weten';
+  const VASTLEGGEN = 'Intrekken vastleggen';
+  const JA = 'Ja, de aanvraag is ingetrokken';
+  const klik = async (naam: string) => fireEvent.click(await screen.findByRole('button', { name: naam }));
+  const geweigerd = (status: number, reden: string) => () => ({ status, lichaam: { message: 'een zin', reden } });
+
+  beforeEach(() => {
+    bff.routes[BESCHIKKING] = ok(conceptVolledig);
+  });
+
+  async function vulIn(): Promise<void> {
+    fireEvent.change(await screen.findByLabelText(DAG), { target: { value: '2026-11-20' } });
+    fireEvent.click(screen.getByRole('radio', { name: 'Per telefoon' }));
+    await klik(VASTLEGGEN);
+  }
+
+  it('de dag en de manier, dan bevestigen met het gevolg; daarna de stand ingetrokken (GC-203)', async () => {
+    open();
+    await vulIn();
+    expect(verzoekenNaar(INTREKKING)).toHaveLength(0);
+    expect(screen.getByText(/op 20 november 2026 introk, per telefoon\./).textContent).toMatch(
+      /Dit kan niet worden teruggedraaid: wil de inwoner toch ondersteuning, dan is een nieuwe melding nodig/,
+    );
+    bff.routes[INTREKKING] = () => {
+      bff.routes[BESCHIKKING] = ok(ingetrokken);
+      return { status: 201, lichaam: ingetrokkenMetBericht };
+    };
+    await klik(JA);
+
+    expect((await screen.findByText(/^Vastgelegd:/)).textContent).toBe(
+      'Vastgelegd: de aanvraag is ingetrokken op 20 november 2026. De inwoner krijgt de bevestiging als bericht in Mijn Wmo.',
+    );
+    const [verzoek] = verzoekenNaar(INTREKKING);
+    expect(verzoek?.body).toEqual({ dag: '2026-11-20', weg: 'telefoon' });
+    expect(verzoek?.headers.get('X-Werkplek')).toBe('1');
+    expect(within(await kaart('Stand')).getByText(/^De aanvraag is ingetrokken op 20 november 2026/)).toBeDefined();
+    for (const naam of [VASTLEGGEN, 'Concept opslaan', 'Brief openen'])
+      expect(screen.queryByRole('button', { name: naam })).toBeNull();
+    expect(screen.queryByText('Uiterste beslisdatum')).toBeNull();
+    expect(screen.queryByText('toekenning in natura')).toBeNull();
+  });
+
+  it('niet bevestigen: er gaat niets naar de API, en de invoer blijft staan', async () => {
+    open();
+    await vulIn();
+    await klik('Annuleren');
+
+    expect(verzoekenNaar(INTREKKING)).toHaveLength(0);
+    expect((screen.getByLabelText(DAG) as HTMLInputElement).value).toBe('2026-11-20');
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText(DAG)));
+  });
+
+  it('zonder dag en manier: een fout bij elk veld, de focus op de dag, en niets naar de API', async () => {
+    open();
+    await klik(VASTLEGGEN);
+
+    expect(await screen.findByText('Vul de dag in waarop de inwoner dit liet weten.')).toBeDefined();
+    expect(screen.getByText('Kies hoe de inwoner dit liet weten.')).toBeDefined();
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText(DAG)));
+    expect(screen.queryByRole('button', { name: JA })).toBeNull();
+  });
+
+  it.each([
+    ['dag van intrekken in de toekomst', 'De dag ligt in de toekomst. Kies vandaag of een eerdere dag.'],
+    ['dag van intrekken voor de aanvraag', 'Op die dag was er nog geen aanvraag. Kies een latere dag.'],
+  ])('geweigerd (422, %s): bij het veld', async (reden, tekst) => {
+    bff.routes[INTREKKING] = geweigerd(422, reden);
+    open();
+    await vulIn();
+    await klik(JA);
+
+    expect(await screen.findByText(tekst)).toBeDefined();
+    expect(screen.getByLabelText(DAG).getAttribute('aria-invalid')).toBe('true');
+  });
+
+  it.each([
+    [404, '', /niet \(meer\) aan jou toegewezen/],
+    [503, '', /even bezet/],
+    [500, '', /Probeer het opnieuw\.$/],
+  ])('geweigerd (%i): niets vastgelegd, en waarom', async (status, reden, tekst) => {
+    bff.routes[INTREKKING] = geweigerd(status, reden);
+    open();
+    await vulIn();
+    await klik(JA);
+
+    const fout = await screen.findByRole('alert');
+    expect(fout.textContent).toMatch(/^Het intrekken is niet vastgelegd\./);
+    expect(fout.textContent).toMatch(tekst);
+  });
+
+  it('intussen vastgesteld (409): dat staat er, en het scherm toont wat er nu geldt', async () => {
+    bff.routes[INTREKKING] = () => {
+      bff.routes[BESCHIKKING] = ok(vastgesteldTeVersturen);
+      return { status: 409, lichaam: { message: 'x', reden: 'al vastgesteld' } };
+    };
+    open();
+    await vulIn();
+    await klik(JA);
+
+    expect(await screen.findByText('De beschikking is al vastgesteld. Intrekken kan niet meer.')).toBeDefined();
+    expect(screen.queryByRole('button', { name: VASTLEGGEN })).toBeNull();
+  });
+
+  it('na het vaststellen of zonder aanvraag is er niets om in te trekken', async () => {
+    bff.routes[BESCHIKKING] = ok(bekendgemaakt);
+    open();
+    await kaart('Stand');
+    expect(screen.queryByRole('button', { name: VASTLEGGEN })).toBeNull();
+  });
+
+  it('zonder instemming met het portaal: de bevestiging openen en afdrukken, zonder adres', async () => {
+    bff.routes[INTREKKING] = () => {
+      bff.routes[BESCHIKKING] = ok(ingetrokkenPerPost);
+      return { status: 201, lichaam: ingetrokkenMetBrief };
+    };
+    bff.routes[BRIEF] = ok(intrekkingsbrief);
+    open();
+    await vulIn();
+    await klik(JA);
+    expect((await screen.findByText(/^Vastgelegd:/)).textContent).toMatch(/Druk de bevestiging hieronder af/);
+    expect(verzoekenNaar(BRIEF)).toHaveLength(0);
+    await klik('Brief openen');
+
+    const brief = await screen.findByRole('article', { name: 'Uw aanvraag is ingetrokken' });
+    expect(brief.textContent).toMatch(/Aan: Marieke Synthetisch/);
+    expect(brief.textContent).toContain(
+      'U heeft de gemeente op 20 november 2026 per telefoon laten weten dat u niet verder wilt met uw aanvraag van 17 november 2026 voor hulp bij het huishouden.',
+    );
+    expect(brief.textContent).toContain(intrekkingsbrief.gevolg);
+    expect(brief.textContent).toContain(intrekkingsbrief.daarna);
+    expect(screen.getByText(/^In de brief staat geen adres/)).toBeDefined();
+    await waitFor(() => expect(document.activeElement).toBe(brief));
+  });
+
+  it('opslaan nadat de aanvraag elders is ingetrokken (409): dat staat er', async () => {
+    bff.routes[OPSLAAN] = geweigerd(409, 'ingetrokken');
+    open();
+    await klik('Concept opslaan');
+
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'De aanvraag is ingetrokken. Het concept is niet opgeslagen. Vernieuw de pagina.',
+    );
   });
 });

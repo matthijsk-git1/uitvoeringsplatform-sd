@@ -173,6 +173,7 @@ export const UITGEVOERD: readonly string[] = [
   'Zonder instemming met het portaal is de beschikking vastgesteld, maar nog niet bekendgemaakt',
   'Een beschikking per post bekendmaken',
   'Alsnog kiezen voor het portaal voordat het besluit er is',
+  'De inwoner trekt de aanvraag in voordat het besluit er is',
   'Een nieuwe versie van het verslag laat de goedkeuring vervallen',
   'Na een nieuwe versie van het verslag biedt de consulent opnieuw aan',
   'Zonder de rol besluitvormer kan niemand een beschikking vaststellen',
@@ -208,7 +209,7 @@ export const UITGEVOERD: readonly string[] = [
   'De auditregels van een vernietigde zaak blijven',
   'De persoon blijft zolang hij nog een zaak heeft',
   'Vernietigen in de ene gemeente raakt de andere niet',
-  // jeugdhulp-aanvragen.feature (R-037 tot en met R-047 van jeugd; ADR-0042 tot en met ADR-0044)
+  // jeugdhulp-aanvragen.feature (R-037 tot en met R-049 van jeugd; ADR-0042 tot en met ADR-0044)
   'Een ouder met gezag vraagt jeugdhulp aan',
   'Een ouder zonder gezag ziet niets',
   'Het gezag is niet te bepalen',
@@ -222,6 +223,8 @@ export const UITGEVOERD: readonly string[] = [
   'Een besluit over jeugdhulp per post bekendmaken',
   'Een ouder kiest alsnog voor het portaal voordat het besluit er is',
   'Een kind wordt twaalf voordat het besluit over jeugdhulp er is',
+  'Een ouder trekt de aanvraag jeugdhulp in voordat het besluit er is',
+  'Een van twee ouders met gezag kan de aanvraag jeugdhulp niet alleen intrekken',
   'De aanbieder krijgt alleen wat nodig is',
   'Een afgekeurde toewijzing van jeugdhulp herstellen',
   'Het jeugddossier sluiten',
@@ -341,7 +344,7 @@ const VERNIETIGEN_IS_EEN_COMMANDO =
 const JEUGD_NIET_AANGEBODEN =
   'het scherm biedt dit niet aan; de weigering van de API toetst alleen de API-run (R-039, R-041 en R-046 van jeugd)';
 const JEUGD_SCHERM_ELDERS =
-  'het scherm toetsen de componenttest, axe en het schermenboek; een scenario met de hele voorgeschiedenis kost de job omgeving-browser te veel (R-040, R-043 en R-045 van jeugd, ADR-0021)';
+  'het scherm toetsen de componenttest, axe en het schermenboek; een scenario met de hele voorgeschiedenis kost de job omgeving-browser te veel (R-040, R-043, R-045 en R-049 van jeugd, ADR-0021)';
 const JEUGD_ZONDER_SCHERM =
   'de e-mail en het bericht voor de aanbieder hebben geen scherm in werkplek of portaal (R-043 en R-044 van jeugd)';
 
@@ -358,6 +361,8 @@ export const ALLEEN_VIA_DE_API: Readonly<Record<string, string>> = {
   'Een besluit over jeugdhulp per post bekendmaken': JEUGD_SCHERM_ELDERS,
   'Een ouder kiest alsnog voor het portaal voordat het besluit er is': JEUGD_SCHERM_ELDERS,
   'Een kind wordt twaalf voordat het besluit over jeugdhulp er is': JEUGD_SCHERM_ELDERS,
+  'Een ouder trekt de aanvraag jeugdhulp in voordat het besluit er is': JEUGD_SCHERM_ELDERS,
+  'Een van twee ouders met gezag kan de aanvraag jeugdhulp niet alleen intrekken': JEUGD_SCHERM_ELDERS,
   'De aanbieder krijgt alleen wat nodig is': JEUGD_ZONDER_SCHERM,
   'Een afgekeurde toewijzing van jeugdhulp herstellen': JEUGD_SCHERM_ELDERS,
   'Een jeugddossier met een open taak sluiten kan niet': JEUGD_NIET_AANGEBODEN,

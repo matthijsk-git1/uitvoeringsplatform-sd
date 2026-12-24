@@ -7,6 +7,8 @@ import {
   bekendgemaaktNietViaBerichtenverkeer,
   conceptOnvolledig,
   conceptVolledig,
+  ingetrokken,
+  ingetrokkenPerPost,
   perPostVerstuurd,
   teruggestuurd,
   vastgesteldTeVersturen,
@@ -19,6 +21,7 @@ import {
   zonderToets,
 } from '../../../apps/werkplek/src/voorbeelden/beschikking.ts';
 import { beschikkingBrief } from '../../../apps/werkplek/src/voorbeelden/beschikking-brief.ts';
+import { intrekkingsbrief } from '../../../apps/werkplek/src/voorbeelden/intrekkingsbrief.ts';
 import { consulent } from '../../../apps/werkplek/src/voorbeelden/ik.ts';
 import { type Antwoord, nietGevonden, ok, type Scherm } from '../scherm.ts';
 
@@ -30,6 +33,7 @@ const REGISTREREN = 'POST /api/meldingen/M-6/aanvraag';
 const OPSLAAN = 'PUT /api/meldingen/M-6/beschikking/concept';
 const AANBIEDEN = 'POST /api/meldingen/M-6/beschikking/aanbieden';
 const BRIEF = 'POST /api/meldingen/M-6/beschikking/brief';
+const INTREKKINGSBRIEF = 'POST /api/meldingen/M-6/aanvraag/intrekking/brief';
 
 async function registreer(pagina: Page): Promise<void> {
   await pagina.getByRole('radio', { name: 'hulp bij het huishouden' }).check();
@@ -265,6 +269,33 @@ export const scherm: Scherm = {
       adres,
       bff: { [BESCHIKKING]: ok(bekendgemaaktNietViaBerichtenverkeer) },
       klaar: (pagina) => pagina.getByText(/gaat niet via het berichtenverkeer/),
+    },
+    {
+      naam: 'intrekken-bevestigen',
+      beschrijving: 'De inwoner trekt de aanvraag in: de dag, de manier en de vraag met het gevolg (R-048)',
+      adres,
+      bff: { [BESCHIKKING]: ok(conceptVolledig) },
+      handeling: async (pagina) => {
+        await pagina.getByLabel('Dag waarop de inwoner dit liet weten').fill('2026-11-20');
+        await pagina.getByRole('radio', { name: 'Per telefoon' }).check();
+        await pagina.getByRole('button', { name: 'Intrekken vastleggen' }).click();
+      },
+      klaar: (pagina) => pagina.getByRole('button', { name: 'Ja, de aanvraag is ingetrokken' }),
+    },
+    {
+      naam: 'ingetrokken',
+      beschrijving: 'De aanvraag is ingetrokken: alleen lezen, zonder beslisdatum (R-048)',
+      adres,
+      bff: { [BESCHIKKING]: ok(ingetrokken) },
+      klaar: (pagina) => pagina.getByText(/^De aanvraag is ingetrokken op 20 november 2026/),
+    },
+    {
+      naam: 'intrekking-brief',
+      beschrijving: 'Zonder instemming met het portaal: de bevestiging van het intrekken om af te drukken (R-048)',
+      adres,
+      bff: { [BESCHIKKING]: ok(ingetrokkenPerPost), [INTREKKINGSBRIEF]: ok(intrekkingsbrief) },
+      handeling: (pagina) => pagina.getByRole('button', { name: 'Brief openen' }).click(),
+      klaar: (pagina) => pagina.getByRole('article', { name: 'Uw aanvraag is ingetrokken' }),
     },
     {
       naam: 'niet-gevonden',

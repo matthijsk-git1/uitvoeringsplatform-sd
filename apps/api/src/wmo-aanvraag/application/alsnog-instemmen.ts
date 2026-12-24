@@ -11,7 +11,7 @@ import { StandVeranderd } from './dossier.js';
 
 // R-025 Later alsnog instemmen met berichten via het portaal (docs/context/wmo-aanvraag/regels.md; ADR-0037, aanvulling "later
 // alsnog instemmen"; B-007 art. 2:8). Wie aanvroeg zonder in te stemmen, kan dat [P] doen tot het besluit is vastgesteld: daarna ligt
-// de brief al klaar. De instemming hoort bij de persoon en geldt voor alle berichten van de Wmo, zoals die bij het melden en het
+// de brief al klaar. Na een intrekking (R-048) is er niets meer te berichten. De instemming hoort bij de persoon en geldt voor alle berichten van de Wmo, zoals die bij het melden en het
 // aanvragen. Berichten van daarvoor komen niet alsnog in het portaal.
 // Alleen de cliënt zelf, met het doel van het aanvragen; de andere weigeringen zijn 404 op de melding, of 409 op de aanvraag met
 // de reden. Eerst de lock op de melding (ADR-0033): die neemt het vaststellen ook, dus de weg van het besluit staat niet half vast.
@@ -52,13 +52,7 @@ export class AlsnogInstemmen {
             await opslag.schrijfAudit(regel(`${HANDELING} geweigerd`));
             return new MeldingNietGevonden();
           }
-          // Eerst dit besluit: ligt het klaar voor de post, dan blijft dat zo, ook als de cliënt intussen bij een andere zaak instemde.
-          const perPost = (await opslag.vaststelling(aanvraag.id))?.kanaal === 'post';
-          const reden = perPost
-            ? 'al vastgesteld'
-            : (await opslag.heeftInstemming(persoon))
-              ? 'al ingestemd'
-              : undefined;
+          const reden = await redenTegen(aanvraag.id, persoon);
           if (reden !== undefined) {
             await opslag.schrijfAudit(regel(`${HANDELING} geweigerd`, aanvraag.id));
             return new StandVeranderd(reden);
@@ -66,6 +60,13 @@ export class AlsnogInstemmen {
           await opslag.voegLatereInstemmingToe(persoon, tijdstip);
           await opslag.schrijfAudit(regel(HANDELING, aanvraag.id));
           return undefined;
+
+          async function redenTegen(id: string, cliënt: string) {
+            if ((await opslag.intrekking(id)) !== undefined) return 'ingetrokken';
+            // Eerst dit besluit: ligt het klaar voor de post, dan blijft dat zo, ook als de cliënt intussen bij een andere zaak instemde.
+            if ((await opslag.vaststelling(id))?.kanaal === 'post') return 'al vastgesteld';
+            return (await opslag.heeftInstemming(cliënt)) ? 'al ingestemd' : undefined;
+          }
         }),
       auditInNieuweTransactie(this.transacties, gemeente, regel(`${HANDELING} bezet`)),
     );

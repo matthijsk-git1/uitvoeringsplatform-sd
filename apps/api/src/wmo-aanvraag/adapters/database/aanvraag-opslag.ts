@@ -8,7 +8,12 @@ import { vertaalLockTimeout } from '../../../bezet/lock-timeout.js';
 import { meldingpoortIn } from '../../../wmo-melding/adapters/database/meldingpoort.js';
 import { kalenderdatum } from '../../../kalender/domain/kalenderdatum.js';
 import type { OpgeslagenAanvraag } from '../../application/aanvraagopslag.js';
-import type { Beschikkingopslag, Beschikkingtransacties, Vaststelling } from '../../application/beschikkingopslag.js';
+import type {
+  Beschikkingopslag,
+  Beschikkingtransacties,
+  VastgelegdeIntrekking,
+  Vaststelling,
+} from '../../application/beschikkingopslag.js';
 import { WEGEN_BIJ_REGISTREREN, type Weg } from '../../domain/aanvraag.js';
 import type { Bekendmakingskanaal, Beschikkingtekst } from '../../domain/beschikking.js';
 import {
@@ -18,10 +23,11 @@ import {
   type Toetsinstelling,
   type Toetsuitkomst,
 } from '../../domain/conceptbeschikking.js';
+import { INTREKWEGEN, type Intrekweg } from '../../../intrekking/domain/intrekking.js';
 import { standVan } from '../../../berichtenverkeer/domain/verzending.js';
 
 // De aanvraag, de conceptbeschikking en de toets in één transactie per gemeente (R-025, R-028, R-029; ADR-0037). De
-// app-rol voegt alleen toe (migraties 0029, 0054 en 0059); de stand wordt afgeleid in de applicatielaag. De
+// app-rol voegt alleen toe (migraties 0029, 0054, 0059 en 0061); de stand wordt afgeleid in de applicatielaag. De
 // melding, de cliënt, de instemming en het bericht gaan via de poort van wmo-melding, in dezelfde transactie; deze
 // adapter raakt de tabellen van de melding niet zelf aan. Bij het bekendmaken ook de toewijzing voor de aanbieder en
 // het bericht in de uitgaande wachtrij (R-031; ADR-0038, optie 2A en 3A; migratie 0032).
@@ -106,6 +112,28 @@ async function vaststelling(trx: Transaction<Schema>, aanvraag: string): Promise
     kanaal,
     bekendgemaaktOp: datumOfNull(kanaal === 'post' ? rij.verzonden_op : rij.dagtekening),
   };
+}
+
+function alsIntrekweg(waarde: string): Intrekweg {
+  const weg = INTREKWEGEN.find((w) => w === waarde);
+  if (weg === undefined) throw new Error('Onbekende manier van intrekken in de database');
+  return weg;
+}
+
+async function intrekking(trx: Transaction<Schema>, aanvraag: string): Promise<VastgelegdeIntrekking | undefined> {
+  const rij = await trx
+    .selectFrom('aanvraagintrekking')
+    .select(['ingetrokken_op', 'weg', 'actor', 'tijdstip'])
+    .where('aanvraag', '=', aanvraag)
+    .executeTakeFirst();
+  return (
+    rij && {
+      ingetrokkenOp: kalenderdatum(rij.ingetrokken_op),
+      weg: alsIntrekweg(rij.weg),
+      door: rij.actor,
+      op: new Date(rij.tijdstip).toISOString(),
+    }
+  );
 }
 
 function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Beschikkingopslag {
@@ -201,6 +229,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Beschikkingop
               ],
         ),
         vaststelling: (await vaststelling(trx, eerste.id)) ?? null,
+        intrekking: (await intrekking(trx, eerste.id)) ?? null,
       };
     },
     aanbiedingen: async (aanvraag) => {
@@ -233,6 +262,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Beschikkingop
       }));
     },
     vaststelling: (aanvraag) => vaststelling(trx, aanvraag),
+    intrekking: (aanvraag) => intrekking(trx, aanvraag),
     vastgesteldeTekst: async (aanvraag) =>
       // Een momentopname die deze code zelf schreef en die niemand verandert.
       (await trx.selectFrom('beschikking').select('inhoud').where('aanvraag', '=', aanvraag).executeTakeFirst())
@@ -242,7 +272,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Beschikkingop
       return [wie?.voornamen, wie?.achternaam].filter(Boolean).join(' ');
     },
     // De lijst Besluiten (PL6): de aanvragen waarvan de laatste versie van het concept is aangeboden en die nog niet
-    // zijn vastgesteld, met de uitkomst van de toets op die aanbieding. Eén query, zonder inhoud.
+    // zijn vastgesteld of ingetrokken, met de uitkomst van de toets op die aanbieding. Eén query, zonder inhoud.
     aangebodenAanvragen: async () => {
       const rijen = await trx
         .selectFrom('aanvraag as a')
@@ -260,6 +290,13 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Beschikkingop
         )
         .where((eb) =>
           eb.not(eb.exists(eb.selectFrom('beschikking as b').select('b.aanvraag').whereRef('b.aanvraag', '=', 'a.id'))),
+        )
+        .where((eb) =>
+          eb.not(
+            eb.exists(
+              eb.selectFrom('aanvraagintrekking as i').select('i.aanvraag').whereRef('i.aanvraag', '=', 'a.id'),
+            ),
+          ),
         )
         .orderBy('a.id')
         .execute();
@@ -337,6 +374,12 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Beschikkingop
       await trx
         .insertInto('beschikking_verzending')
         .values({ aanvraag, verzonden_op: v.verzondenOp, actor: v.door, tijdstip: v.op })
+        .execute();
+    },
+    voegIntrekkingToe: async (_melding, aanvraag, i) => {
+      await trx
+        .insertInto('aanvraagintrekking')
+        .values({ aanvraag, ingetrokken_op: i.ingetrokkenOp, weg: i.weg, actor: i.door, tijdstip: i.op })
         .execute();
     },
     productBij: async (voorziening) => {

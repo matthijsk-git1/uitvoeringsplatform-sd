@@ -31,6 +31,7 @@ import type {
   Jeugdwerkopslag,
   Jeugdwerktransacties,
   LaatsteGezag,
+  VastgelegdeIntrekking,
 } from './jeugdwerkopslag.js';
 import { type ToewijzingVoorDeConsulent, toewijzingVoorDeConsulent } from './toewijzing-volgen.js';
 
@@ -83,6 +84,8 @@ export interface JeugdzaakVoorDeConsulent extends JeugdwerkRegel {
     readonly uitkomsten: readonly VastgelegdeUitkomst[];
   };
   readonly blokkade: Blokkade | null;
+  /** Trok de ouder de aanvraag in (R-049)? Dan komt er geen besluit en loopt er geen beslistermijn meer. */
+  readonly intrekking: VastgelegdeIntrekking | null;
   /** In welke gemeente het kind zijn woonplaats heeft (R-047). */
   readonly woonplaats: {
     /** Waarom deze gemeente nu niet kan besluiten, of null. */
@@ -114,6 +117,7 @@ export const JEUGDZAAK_VELDEN = [
   'gezag',
   'andereOuder',
   'blokkade',
+  'intrekking',
   'woonplaats',
   'toewijzing',
   'dossier',
@@ -183,6 +187,7 @@ export async function zaakdeelVan(
       })),
     },
     blokkade: (await opslag.laatsteBlokkade(paar))?.blokkade ?? null,
+    intrekking: stukken.intrekking ?? null,
     woonplaats: {
       houdtTegen: woonplaatsHoudtTegen(woonplaats?.uitkomst),
       vastgelegd: woonplaats
@@ -193,7 +198,12 @@ export async function zaakdeelVan(
     dossier: await dossierVan(
       opslag,
       aanvraag,
-      { bekendmaking: stukken.bekendmaking, toewijzing: toewijzing?.stand ?? null, taken },
+      {
+        bekendmaking: stukken.bekendmaking,
+        ingetrokken: stukken.intrekking !== undefined,
+        toewijzing: toewijzing?.stand ?? null,
+        taken,
+      },
       vandaag,
     ),
   };

@@ -61,7 +61,9 @@ describe('dekking van de routes', () => {
       .map((r) => r.naam);
 
     expect(metToegangInUseCase.sort()).toEqual([
+      'AanvraagController.openIntrekkingsbrief',
       'AanvraagController.registreer',
+      'AanvraagController.trekIn',
       'BeschikkingController.aanbieden',
       'BeschikkingController.inzien',
       'BeschikkingController.legVerzendingVast',
@@ -83,9 +85,11 @@ describe('dekking van de routes', () => {
       'JeugdWerkplekController.hefBlokkadeOp',
       'JeugdWerkplekController.legAndereOuderVast',
       'JeugdWerkplekController.legWoonplaatsVast',
+      'JeugdWerkplekController.openIntrekkingsbrief',
       'JeugdWerkplekController.pakOp',
       'JeugdWerkplekController.slaBeoordelingOp',
       'JeugdWerkplekController.sluit',
+      'JeugdWerkplekController.trekIn',
       'JeugdWerkplekController.wijsToe',
       'JeugdbesluitController.besluit',
       'JeugdbesluitController.biedAan',

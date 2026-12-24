@@ -32,6 +32,7 @@ import { DossierNietTeSluiten, DossierSluiten } from './application/dossier-slui
 import { JeugdstandPastNiet } from './application/eigen-aanvraag.js';
 import { gezin } from './application/geheugen-toewijzing.testhulp.js';
 import { JeugdInstemmen } from './application/jeugd-instemmen.js';
+import { JeugdaanvraagIntrekken } from './application/jeugdaanvraag-intrekken.js';
 import { Jeugdbesluiten } from './application/jeugdbesluiten.js';
 import type { Jeugdmedewerker } from './application/jeugdmedewerker.js';
 import { Jeugdverzender } from './application/jeugdverzender.js';
@@ -63,6 +64,7 @@ let perPost: BesluitPerPost;
 let opnieuw: ToewijzingOpnieuwVersturen;
 let zaken: JeugdzakenBehandelen;
 let dossier: DossierSluiten;
+let intrekken: JeugdaanvraagIntrekken;
 let wachtrij: JeugdverzendOpslag;
 
 let nu: string;
@@ -123,6 +125,7 @@ beforeAll(() => {
   opnieuw = new ToewijzingOpnieuwVersturen(opslag, berichten, klok);
   zaken = new JeugdzakenBehandelen(opslag, klok);
   dossier = new DossierSluiten(opslag, klok);
+  intrekken = new JeugdaanvraagIntrekken(opslag, toets, klok, randomUUID);
   wachtrij = new JeugdverzendOpslag(verzenddatabases);
 });
 
@@ -459,6 +462,64 @@ describe('van besluit tot antwoord van de aanbieder op een echte database', () =
     expect({ kanaal, rijen: (await rijen()).length }).toEqual(
       ingestemd.status === 'fulfilled' ? { kanaal: 'portaal', rijen: 1 } : { kanaal: 'post', rijen: 0 },
     );
+  });
+
+  it('intrekken (R-049): twee keer tegelijk geeft er één, het dossier is dicht en de ouder krijgt een bericht', async () => {
+    nu = '2027-03-16T10:00:00.000Z';
+    const uitkomsten = await tegelijk(() => intrekken.trekIn(JASMIJN, aanvraag, { dag: '2027-03-15', weg: 'e-mail' }));
+    expect(uitkomsten.find((u) => u.status === 'fulfilled')?.value).toEqual({
+      id: aanvraag,
+      ingetrokkenOp: '2027-03-15',
+      weg: 'e-mail',
+      kanaal: 'portaal',
+    });
+    expect(uitkomsten.find((u) => u.status === 'rejected')?.reason).toEqual(new JeugdstandPastNiet('dossier gesloten'));
+    expect(await zaken.inzien(JASMIJN, aanvraag)).toMatchObject({
+      stand: 'gesloten',
+      besluit: 'ingetrokken',
+      taken: [],
+      intrekking: { ingetrokkenOp: '2027-03-15', weg: 'e-mail', vastgelegdOp: nu, kanaal: 'portaal' },
+      dossier: { geslotenOp: nu, bewaring: 'geen categorie' },
+    });
+    expect(await zaken.werkvoorraad(JASMIJN)).toEqual([]);
+    const ouder = await new JeugdOpslag(databases).binnen(VLIETDORP, async (o) => ({
+      berichten: (await o.berichtenVan(`ouder-${run}`)).map((b) => [b.soort, b.aanvraag]),
+      intrekking: await o.intrekking(aanvraag),
+    }));
+    expect(ouder).toEqual({
+      berichten: [['aanvraag ingetrokken', aanvraag]],
+      intrekking: { ingetrokkenOp: '2027-03-15' },
+    });
+    // De kennisgever leest het bericht zonder datum.
+    const { rows } = await sql<{ soort: string; datum: string | null }>`
+      select soort, datum from jeugdbericht_voor_kennisgeving where aanvraag = ${aanvraag}`.execute(beheer);
+    expect(rows).toEqual([{ soort: 'aanvraag ingetrokken', datum: null }]);
+    expect((await auditOver(aanvraag)).filter((regel) => regel.includes('intrekken'))).toEqual([
+      `${JASMIJN.id}: aanvraag intrekken (jeugdhulp beoordelen)`,
+      `${JASMIJN.id}: aanvraag intrekken geweigerd (jeugdhulp beoordelen)`,
+    ]);
+  });
+
+  it('intrekken en vaststellen tegelijk (R-049): er is een besluit of een intrekking, nooit allebei', async () => {
+    await voorbereiden.slaOp(JASMIJN, aanvraag, 0, {
+      aanbieder: 'aanbieder-vlietdorp',
+      motivering: 'Synthetisch',
+      ingangsdatum: '2027-04-01',
+      einddatum: '2027-09-30',
+      omvang: { volume: 2, eenheid: 'uur', frequentie: 'per week' },
+    });
+    await voorbereiden.biedAan(JASMIJN, aanvraag, 1);
+    const [besluit, intrekking] = await Promise.allSettled([
+      besluiten.stelVast(JAMILA, aanvraag, { versie: 1, beoordelingsversie: 1 }),
+      intrekken.trekIn(JASMIJN, aanvraag, { dag: '2027-03-15', weg: 'brief' }),
+    ]);
+    expect([besluit.status, intrekking.status].sort()).toEqual(['fulfilled', 'rejected']);
+    const aantal = async (tabel: 'jeugdbesluit' | 'jeugdintrekking') =>
+      (await beheer.selectFrom(tabel).select('aanvraag').where('aanvraag', '=', aanvraag).execute()).length;
+    expect([await aantal('jeugdbesluit'), await aantal('jeugdintrekking')]).toEqual(
+      besluit.status === 'fulfilled' ? [1, 0] : [0, 1],
+    );
+    expect(await berichten()).toHaveLength(besluit.status === 'fulfilled' ? 1 : 0);
   });
 
   it('twee verzendrondes tegelijk: het bericht gaat één keer weg, met één toets en één poging', async () => {

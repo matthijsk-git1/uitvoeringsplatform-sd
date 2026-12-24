@@ -18,6 +18,7 @@ export const jeugdaanvraag: Jeugdaanvraag = {
   datumVanOntvangst,
   beslissing,
   besluit: null,
+  intrekking: null,
   hulpvraag: 'Mijn kind slaapt slecht en wil niet naar school. (synthetisch)',
   instemmingPortaal: true,
   kanNogInstemmen: false,
@@ -46,4 +47,17 @@ export const jeugdaanvraagBesluitPerPost: Jeugdaanvraag = {
   ...jeugdaanvraag,
   instemmingPortaal: false,
   besluit: { dagtekening: '2026-12-14', bericht: null, verzondenOp: '2026-12-15' },
+};
+
+/** De ouder trok de aanvraag in; de bevestiging staat bij de berichten (R-049). */
+export const jeugdaanvraagIngetrokken: Jeugdaanvraag = {
+  ...jeugdaanvraag,
+  intrekking: { ingetrokkenOp: '2026-11-27', bericht: 'JB-3' },
+};
+
+/** Ingetrokken zonder instemming met het portaal: de bevestiging komt per brief (R-049). */
+export const jeugdaanvraagIngetrokkenPerPost: Jeugdaanvraag = {
+  ...jeugdaanvraag,
+  instemmingPortaal: false,
+  intrekking: { ingetrokkenOp: '2026-11-27', bericht: null },
 };

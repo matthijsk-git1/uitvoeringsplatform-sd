@@ -62,6 +62,7 @@ export const zonderConcept: BeschikkingMetAanvraag = {
   concept: null,
   kanaal: 'portaal',
   vastgesteld: null,
+  intrekking: null,
   teruggestuurd: null,
 };
 
@@ -203,3 +204,13 @@ export const perPostVerstuurd: BeschikkingMetAanvraag = {
     ],
   },
 };
+
+/** De inwoner trok de aanvraag in terwijl er een concept lag; de bevestiging ging als bericht naar Mijn Wmo (R-048). */
+export const ingetrokken: BeschikkingMetAanvraag = {
+  ...conceptVolledig,
+  stand: 'ingetrokken',
+  intrekking: { ingetrokkenOp: '2026-11-20', weg: 'telefoon' },
+};
+
+/** Ingetrokken zonder instemming met het portaal, nog zonder concept: de consulent drukt de bevestiging af (R-048). */
+export const ingetrokkenPerPost: BeschikkingMetAanvraag = { ...ingetrokken, concept: null, kanaal: 'post' };

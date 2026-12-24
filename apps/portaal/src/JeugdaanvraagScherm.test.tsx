@@ -2,7 +2,13 @@ import { cleanup, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { App } from './App';
 import { gebruikNepBff } from './test/nep-bff';
-import { jeugdaanvraag, jeugdaanvraagBesluitPerPost, jeugdaanvraagMetBesluit } from './voorbeelden/jeugdaanvraag';
+import {
+  jeugdaanvraag,
+  jeugdaanvraagBesluitPerPost,
+  jeugdaanvraagIngetrokken,
+  jeugdaanvraagIngetrokkenPerPost,
+  jeugdaanvraagMetBesluit,
+} from './voorbeelden/jeugdaanvraag';
 import { geenJeugddocumenten, jeugddocumenten } from './voorbeelden/jeugddocumenten';
 
 // Eén eigen aanvraag voor jeugdhulp (`/jeugd/aanvragen/:id`, R-039).
@@ -74,6 +80,28 @@ describe('mijn aanvraag voor jeugdhulp (R-039)', () => {
     expect(screen.getByText('Besluit van').nextElementSibling?.textContent).toBe('14 december 2026');
     expect(screen.getByText('Per post verstuurd op').nextElementSibling?.textContent).toBe('15 december 2026');
     expect(screen.queryByRole('link', { name: 'Lees het besluit' })).toBeNull();
+  });
+
+  it('ingetrokken: de dag en een link naar de bevestiging, en geen uiterste datum meer (R-049, GC-204)', async () => {
+    opAanvraag(200, jeugdaanvraagIngetrokken);
+
+    const link = await screen.findByRole('link', { name: 'Lees de bevestiging' });
+    expect(link.getAttribute('href')).toBe('/berichten/JB-3');
+    expect(link.closest('p')?.textContent).toMatch(
+      /^U heeft deze aanvraag ingetrokken\. U krijgt er geen besluit over\./,
+    );
+    expect(screen.getByText('Ingetrokken op').nextElementSibling?.textContent).toBe('27 november 2026');
+    expect(screen.queryByText('Beslissing uiterlijk op')).toBeNull();
+    expect(screen.queryByText(jeugdaanvraag.beslissing.uitleg)).toBeNull();
+    expect(screen.getByText(jeugdaanvraag.acuteNood.uitleg)).toBeTruthy();
+  });
+
+  it('ingetrokken zonder berichten via het portaal: er komt een brief, en geen besluit (R-049)', async () => {
+    opAanvraag(200, jeugdaanvraagIngetrokkenPerPost);
+
+    expect(await screen.findByText(/De gemeente stuurt u hierover een brief\./)).toBeTruthy();
+    expect(screen.queryByText(/^U krijgt het besluit per post/)).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Lees de bevestiging' })).toBeNull();
   });
 
   it('de documenten die de gemeente deelde: de soort, en ophalen als bijlage (R-042)', async () => {

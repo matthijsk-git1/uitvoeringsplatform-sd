@@ -102,7 +102,8 @@ export function JeugdVaststellenScherm({ id }: { id: string }) {
       {stand.soort === 'laden' && <Paragraph>Bezig met laden…</Paragraph>}
       {stand.soort === 'weg' && (
         <Mededeling soort="info">
-          Dit besluit wacht niet meer op vaststellen: het is al vastgesteld, of de consulent werkt er weer aan.
+          Dit besluit wacht niet meer op vaststellen: het is al vastgesteld, de consulent werkt er weer aan, of de ouder
+          heeft de aanvraag ingetrokken.
         </Mededeling>
       )}
       {stand.soort === 'niet gevonden' && (

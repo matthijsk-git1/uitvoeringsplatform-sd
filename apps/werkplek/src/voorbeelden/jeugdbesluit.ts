@@ -57,6 +57,9 @@ export const aangebodenJeugdbesluit: JeugdbesluitVoorbereiden = {
   stand: 'wacht op vaststellen',
 };
 
+/** Aangeboden, en daarna trok de ouder de aanvraag in (R-049). */
+export const ingetrokkenJeugdbesluit: JeugdbesluitVoorbereiden = { ...aangebodenJeugdbesluit, stand: 'ingetrokken' };
+
 /** Vastgesteld voor een ouder die niet instemde met het portaal: de consulent verstuurt het per post. */
 export const teVersturenJeugdbesluit: JeugdbesluitVoorbereiden = {
   ...conceptJeugdbesluit,

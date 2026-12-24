@@ -1,6 +1,6 @@
 # Dreigingsmodel: jeugd
 
-Stand 2026-12-22, bij ADR-0042, ADR-0043 en ADR-0044 (besloten) en de regels R-037 tot en met R-047
+Stand 2026-12-22, bij ADR-0042, ADR-0043 en ADR-0044 (besloten) en de regels R-037 tot en met R-047 en R-049
 (`docs/context/jeugd/regels.md`). Een maatregel met
 "gebouwd" bij de stap staat in de code met een test; elke andere is een voorstel [P], met de stap erbij uit
 `docs/ontwerp/plan-jeugd-als-tweede-domein.md`.
@@ -52,6 +52,7 @@ voorstel, [A] aanname, [Q] open vraag.
 | JG-I14 | G2, G5 | Een brief met het besluit gaat naar een ouder die geen gezag meer heeft, of naar een adres dat geheim moet blijven | Het openen toetst het gezag opnieuw; daarvoor kan er geen verzenddag zijn. Geen adres in de brief of op het scherm; de consulent zoekt het op in de BRP | AUD-004, gebouwd | GC-198; `besluitroute.test.ts` |
 | JG-R4 | G3 | Achteraf is niet te zien of en wanneer een besluit is verstuurd | De verzenddag met wie en wanneer, één keer en niet te wijzigen; elke keer openen een auditregel | AUD-004, gebouwd; bewijs van de post zelf: [Q] jurist | GC-198; `migratie-0058.integratie.test.ts` |
 | JG-S4 | G1 | Een ander dan de aanvrager, of een ouder zonder gezag, laat het besluit in het portaal komen | Alleen de ouder die aanvroeg, na een verse toets; anders hetzelfde antwoord als bij een aanvraag die niet bestaat. Eén rij per aanvraag, niet te wijzigen, met een auditregel | AUD-004, gebouwd | GC-202; `ouderroute.test.ts`, `migratie-0060.integratie.test.ts` |
+| JG-S5 | G3 | De aanvraag wordt beëindigd zonder dat wie het kind vertegenwoordigt dat wil: door een ouder zonder gezag, door één van twee, of door de consulent zelf | Een verse toets van het gezag; bij gezamenlijk gezag altijd weigeren; de dag, de manier en wie het vastlegde staan vast, alleen toevoegen, met een auditregel; de ouder krijgt een bevestiging met wat hij kan doen als het niet klopt. Niet na het vaststellen | AUD-003, gebouwd. [A] Dat de ouder het vroeg, rust op het woord van de consulent. [Q] Schriftelijk of niet: jurist | GC-204; `jeugdaanvraag-intrekken.test.ts`, `migratie-0062.integratie.test.ts` |
 | JG-I10 | G5 | Het bericht zegt meer dan de aanbieder nodig heeft | Alleen kind, product en één ouder; geen BSN van de ouder, geen hulpvraag, beoordeling of motivering, niets over de andere ouder | J8, gebouwd | V-J16; `ijw-berichten.test.ts`, `jeugdverzending.integratie.test.ts` |
 | JG-I11 | G5 | Via de verzender lekt het gezin uit de database | De rol leest over het gezin alleen twee views, een voor de toets van het gezag en een voor de JW301; allebei leeg zodra het bericht is aangenomen; geen BSN in log, taak of audit | J8, gebouwd; de JW301 sinds issue 545 | `migratie-0052.integratie.test.ts`, `migratie-0055.integratie.test.ts`, `jeugdverzending.integratie.test.ts` |
 | JG-I12 | G5 | Het bericht noemt een ouder die geen gezag meer heeft | Vlak voor elke poging een verse toets; anders blijft het liggen, met een taak | J8, gebouwd | V-J17 |

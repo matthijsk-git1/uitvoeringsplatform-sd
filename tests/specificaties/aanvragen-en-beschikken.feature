@@ -256,6 +256,18 @@ Functionaliteit: Aanvragen en beschikken
     Dan heeft "Karel" een bericht "beschikking"
     En staat in de audittrail van gemeente "Vlietdorp" dat "Karel" alsnog instemde met het portaal, met doel "aanvraag doen"
 
+  # R-048, R-004, R-021; B-007 art. 1:3 lid 3 en 2:8 [F]; ADR-0045 [P]. GC-203. API en browser.
+  Scenario: De inwoner trekt de aanvraag in voordat het besluit er is
+    Gegeven een conceptbeschikking voor "Kees" van "Fatima" is goedgekeurd door "Tara"
+    Als "Fatima" vastlegt dat "Kees" de aanvraag vandaag per telefoon introk
+    Dan ziet "Kees" bij zijn melding dat de aanvraag vandaag is ingetrokken
+    En heeft "Kees" een bericht "aanvraag ingetrokken" met vandaag als dag
+    En heeft "Kees" geen bericht "beschikking"
+    En is de melding van "Kees" afgerond en staat ze niet meer in de werkvoorraad van "Fatima"
+    En ziet "Tara" de zaak van "Kees" niet in de lijst Besluiten
+    En is er geen toewijzing bij de beschikking
+    En staat in de audittrail van gemeente "Vlietdorp" dat "Fatima" het intrekken heeft vastgelegd, met doel "besluit voorbereiden"
+
   # R-028, R-029, R-030; ADR-0037, aanvulling 2026-12-23 [P]. GC-192. API en browser: Tara heeft het scherm al open.
   Scenario: Een nieuwe versie van het verslag laat de goedkeuring vervallen
     Gegeven een conceptbeschikking voor "Kees" van "Fatima" is goedgekeurd door "Tara"

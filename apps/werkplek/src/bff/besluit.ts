@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { metPeildatum } from '../adres';
 import { CSRF, json, opnieuwNa } from './basis';
+import { type Intrekweg, intrekwegSchema } from './intrekking';
 
 // De aanvraag en de beschikking (R-025, R-028 tot en met R-030; ADR-0037): het scherm Besluit voorbereiden (W6) van
 // de consulent, en het scherm Besluiten van de toetser en de besluitvormer (PL6). De API leidt de stand af en zegt
@@ -69,10 +70,13 @@ const standSchema = z.enum([
   /** Zonder instemming met het portaal: vastgesteld, en de brief moet nog op de post (R-030). */
   'vastgesteld, nog te versturen',
   'bekendgemaakt',
+  /** De inwoner trok de aanvraag in: er komt geen besluit (R-048). */
+  'ingetrokken',
 ]);
 
 /** Hoe de beschikking de inwoner bereikt (R-030): als bericht in het portaal, of per post zonder instemming daarmee. */
 const kanaalSchema = z.enum(['portaal', 'post']);
+
 export type Stand = z.infer<typeof standSchema>;
 
 /** De afgeleide stand van een bericht voor de aanbieder (ADR-0038, optie 2A). */
@@ -100,12 +104,17 @@ const metAanvraagSchema = z.object({
   stand: standSchema.nullable(),
   vast: vastSchema,
   concept: conceptSchema.nullable(),
-  /** Tot het vaststellen: hoe de beschikking de inwoner bereikt als er nu wordt vastgesteld. */
+  /**
+   * Tot het vaststellen: hoe de beschikking de inwoner bereikt als er nu wordt vastgesteld. Na het intrekken: hoe de bevestiging
+   * hem bereikt.
+   */
   kanaal: kanaalSchema,
   /** Na het vaststellen. Zolang de brief nog op de post moet, is er geen dag van bekendmaken en geen bezwaartermijn. */
   vastgesteld: z
     .object({ dagtekening: z.string(), bekendgemaaktOp: z.string().nullable(), bezwaarTot: z.string().nullable() })
     .nullable(),
+  /** De inwoner trok de aanvraag in (R-048). */
+  intrekking: z.object({ ingetrokkenOp: z.string(), weg: intrekwegSchema }).nullable(),
   /** De reden van de laatste toets, als die terugstuurde (R-029). */
   teruggestuurd: z.object({ reden: z.string(), op: z.string() }).nullable(),
   /** Na het bekendmaken: de toewijzing voor de aanbieder en de stand van haar berichten (R-031, R-032). */
@@ -346,12 +355,49 @@ export function legVerzendingVast(melding: string, dag: string): Promise<Uitkoms
   return uitkomst(post(`${vanMelding(melding)}/beschikking/verzending`, { dag }), beschikkingVerzondenSchema);
 }
 
+/** Na het intrekken (R-048; `INGETROKKEN_VELDEN` in de API). */
+export const ingetrokkenSchema = z.object({
+  aanvraag: z.string(),
+  melding: z.string(),
+  ingetrokkenOp: z.string(),
+  weg: intrekwegSchema,
+  kanaal: kanaalSchema,
+});
+export type Ingetrokken = z.infer<typeof ingetrokkenSchema>;
+
+/** De bevestiging om af te drukken (`INTREKKINGSBRIEF_VELDEN` in de API): zonder adres. */
+export const intrekkingsbriefSchema = z.object({
+  melding: z.string(),
+  aan: z.string(),
+  dagtekening: z.string(),
+  aanvraagdatum: z.string(),
+  voorziening: voorzieningSchema,
+  ingetrokkenOp: z.string(),
+  weg: intrekwegSchema,
+  gevolg: z.string(),
+  daarna: z.string(),
+});
+export type Intrekkingsbrief = z.infer<typeof intrekkingsbriefSchema>;
+
+/** De inwoner trok de aanvraag in (`POST /api/meldingen/:id/aanvraag/intrekking`). Niet terug te draaien. */
+export function trekAanvraagIn(
+  melding: string,
+  invoer: { dag: string; weg: Intrekweg },
+): Promise<Uitkomst<Ingetrokken>> {
+  return uitkomst(post(`${vanMelding(melding)}/aanvraag/intrekking`, invoer), ingetrokkenSchema);
+}
+
+/** De bevestiging openen om af te drukken; de API legt het openen vast. */
+export function openIntrekkingsbrief(melding: string): Promise<Uitkomst<Intrekkingsbrief>> {
+  return uitkomst(post(`${vanMelding(melding)}/aanvraag/intrekking/brief`, {}), intrekkingsbriefSchema);
+}
+
 // Alleen dag en soort voor het zaakverloop. Elke klik is een afzonderlijke raadpleging.
 export const besluitmomentenSchema = z.array(
   z
     .object({
       dag: z.string(),
-      soort: z.enum(['aangeboden', 'goedgekeurd', 'teruggestuurd', 'vastgesteld', 'bekendgemaakt']),
+      soort: z.enum(['aangeboden', 'goedgekeurd', 'teruggestuurd', 'vastgesteld', 'bekendgemaakt', 'ingetrokken']),
     })
     .strict(),
 );

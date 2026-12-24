@@ -60,6 +60,8 @@ const naamVanDocument = ({ soort }: EigenJeugddocument) => soort.charAt(0).toUpp
 
 function Aanvraag({ aanvraag }: { aanvraag: Jeugdaanvraag }) {
   const [ingestemd, zetIngestemd] = useState(false);
+  // Er komt nog een besluit: er is er geen, en de aanvraag is niet ingetrokken (R-049).
+  const loopt = aanvraag.besluit === null && aanvraag.intrekking === null;
   return (
     <>
       <Heading level={1}>Jeugdhulp voor {aanvraag.voornaam}</Heading>
@@ -68,12 +70,19 @@ function Aanvraag({ aanvraag }: { aanvraag: Jeugdaanvraag }) {
         <dd>{aanvraag.voorziening}</dd>
         <dt>Ontvangen op</dt>
         <dd>{datum(aanvraag.datumVanOntvangst)}</dd>
-        {aanvraag.besluit === null ? (
+        {loopt && (
           <>
             <dt>Beslissing uiterlijk op</dt>
             <dd>{datumOfOnbekend(aanvraag.beslissing.einddatum)}</dd>
           </>
-        ) : (
+        )}
+        {aanvraag.intrekking !== null && (
+          <>
+            <dt>Ingetrokken op</dt>
+            <dd>{datum(aanvraag.intrekking.ingetrokkenOp)}</dd>
+          </>
+        )}
+        {aanvraag.besluit !== null && (
           <>
             <dt>Besluit van</dt>
             <dd>{datum(aanvraag.besluit.dagtekening)}</dd>
@@ -96,10 +105,20 @@ function Aanvraag({ aanvraag }: { aanvraag: Jeugdaanvraag }) {
           naAfloop={() => zetIngestemd(true)}
         />
       )}
-      {aanvraag.besluit === null && !aanvraag.instemmingPortaal && !aanvraag.kanNogInstemmen && (
+      {loopt && !aanvraag.instemmingPortaal && !aanvraag.kanNogInstemmen && (
         <Paragraph>
           U krijgt het besluit per post, niet via dit portaal. Neem contact op met de gemeente als u vragen heeft over
           uw aanvraag.
+        </Paragraph>
+      )}
+      {aanvraag.intrekking !== null && (
+        <Paragraph>
+          U heeft deze aanvraag ingetrokken. U krijgt er geen besluit over.{' '}
+          {aanvraag.intrekking.bericht === null ? (
+            'De gemeente stuurt u hierover een brief.'
+          ) : (
+            <Link href={`/berichten/${encodeURIComponent(aanvraag.intrekking.bericht)}`}>Lees de bevestiging</Link>
+          )}
         </Paragraph>
       )}
       {aanvraag.besluit !== null && (
@@ -120,7 +139,7 @@ function Aanvraag({ aanvraag }: { aanvraag: Jeugdaanvraag }) {
         naam={naamVanDocument}
         adres={jeugddocumentUrl}
       />
-      <Vervolg {...aanvraag} beslissing={aanvraag.besluit === null ? aanvraag.beslissing : null} />
+      <Vervolg {...aanvraag} beslissing={loopt ? aanvraag.beslissing : null} />
     </>
   );
 }
@@ -131,7 +150,7 @@ export function Vervolg({
   vertrouwenspersoon,
   acuteNood,
 }: Pick<Jeugdaanvraag, 'vertrouwenspersoon' | 'acuteNood'> & {
-  /** Null als er al is beslist. */
+  /** Null als er al is beslist, of als er geen besluit meer komt. */
   beslissing: Jeugdaanvraag['beslissing'] | null;
 }) {
   return (

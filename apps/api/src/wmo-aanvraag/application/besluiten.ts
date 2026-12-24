@@ -122,7 +122,8 @@ export class Besluiten {
       for (const a of aangeboden) {
         const stand = standVan({
           toets: instelling.toets,
-          // De lijst kent alleen wat nog niet is vastgesteld.
+          // De lijst kent alleen wat nog niet is vastgesteld of ingetrokken.
+          ingetrokken: false,
           vastgesteld: false,
           bekendgemaakt: false,
           aangeboden: true,
@@ -243,6 +244,7 @@ export class Besluiten {
             if (dossier.instelling.toets === 'nooit') {
               return { weigering: new BeschikkingGeweigerd('geen toets in deze gemeente') };
             }
+            if (dossier.stand === 'ingetrokken') return { weigering: new StandVeranderd('ingetrokken') };
             // Vóór de andere standen: de toetser hoort dat het verslag veranderde, en niet alleen "niet in deze stand".
             if (dossier.stand === 'aanbieding vervallen') return { weigering: new StandVeranderd('verslag veranderd') };
             if (dossier.stand !== 'wacht op toets' || dossier.laatste === undefined) {

@@ -73,14 +73,19 @@ describe('de invoer van het concept', () => {
 });
 
 describe('de stand', () => {
+  const NIETS = { versie: 0, aangeboden: false, vastgesteld: false, bekendgemaakt: false, ingetrokken: false };
+
   it.each([
-    [{ versie: 0, aangeboden: false, vastgesteld: false, bekendgemaakt: false }, 'geen concept'],
-    [{ versie: 2, aangeboden: false, vastgesteld: false, bekendgemaakt: false }, 'concept'],
-    [{ versie: 2, aangeboden: true, vastgesteld: false, bekendgemaakt: false }, 'wacht op vaststellen'],
-    [{ versie: 2, aangeboden: true, vastgesteld: true, bekendgemaakt: false }, 'vastgesteld, nog te versturen'],
+    [{}, 'geen concept'],
+    [{ versie: 2 }, 'concept'],
+    [{ versie: 2, aangeboden: true }, 'wacht op vaststellen'],
+    [{ versie: 2, aangeboden: true, vastgesteld: true }, 'vastgesteld, nog te versturen'],
     [{ versie: 2, aangeboden: true, vastgesteld: true, bekendgemaakt: true }, 'bekendgemaakt'],
+    // R-049: ingetrokken gaat voor elk concept, ook als het al was aangeboden.
+    [{ ingetrokken: true }, 'ingetrokken'],
+    [{ versie: 2, aangeboden: true, ingetrokken: true }, 'ingetrokken'],
   ] as const)('%j is "%s"', (verloop, stand) => {
-    expect(standVanBesluit(verloop)).toBe(stand);
+    expect(standVanBesluit({ ...NIETS, ...verloop })).toBe(stand);
   });
 });
 

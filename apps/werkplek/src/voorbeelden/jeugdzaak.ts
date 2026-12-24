@@ -25,6 +25,7 @@ export const jeugdzaak: Jeugdzaak = {
   gezag: { antwoord: 'eenhoofdig ouderlijk gezag', inOnderzoek: false, op: '2027-02-08T09:15:00.000Z' },
   andereOuder: { nodig: false, houdtTegen: null, uitkomsten: [] },
   blokkade: null,
+  intrekking: null,
   woonplaats: { houdtTegen: 'woonplaats niet vastgelegd', vastgelegd: null },
   toewijzing: null,
   dossier: { geslotenOp: null, openstaand: ['besluit niet bekendgemaakt'], bezwaarTot: null, bewaring: null },
@@ -259,4 +260,28 @@ export const jeugdzaakBesluitTeVersturen: Jeugdzaak = {
   besluit: 'vastgesteld, nog te versturen',
   taken: ['besluit versturen'],
   instemmingPortaal: false,
+};
+
+/** De ouder trok de aanvraag in (R-049): geen besluit, het dossier dicht zonder categorie, en een bericht in het portaal. */
+export const jeugdzaakIngetrokken: Jeugdzaak = {
+  ...gesloten(jeugdzaakMetWoonplaats, {
+    geslotenOp: '2027-03-15T10:00:00.000Z',
+    openstaand: [],
+    bezwaarTot: null,
+    bewaring: 'geen categorie',
+  }),
+  besluit: 'ingetrokken',
+  intrekking: {
+    ingetrokkenOp: '2027-03-12',
+    weg: 'telefoon',
+    vastgelegdOp: '2027-03-15T10:00:00.000Z',
+    kanaal: 'portaal',
+  },
+};
+
+/** Ingetrokken voor een ouder die niet instemde met het portaal: de consulent drukt de bevestiging af. */
+export const jeugdzaakIngetrokkenPerPost: Jeugdzaak = {
+  ...jeugdzaakIngetrokken,
+  instemmingPortaal: false,
+  intrekking: jeugdzaakIngetrokken.intrekking && { ...jeugdzaakIngetrokken.intrekking, kanaal: 'post' },
 };

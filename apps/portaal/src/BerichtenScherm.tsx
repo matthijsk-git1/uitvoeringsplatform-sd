@@ -18,6 +18,7 @@ import {
   type VoorkeurVanDeApi,
   type WmoBericht,
 } from './bff';
+import { Intrekkingsbevestiging } from './Intrekkingsbevestiging';
 import { JEUGDBERICHT, JeugdberichtInhoud } from './JeugdberichtInhoud';
 import { dagVan, datum } from './opmaak';
 
@@ -36,6 +37,7 @@ const TITEL: Record<WmoBericht['soort'], string> = {
   verslag: 'Verslag van het onderzoek',
   'ontvangstbevestiging aanvraag': 'Ontvangstbevestiging van uw aanvraag',
   beschikking: 'Besluit op uw aanvraag',
+  'aanvraag ingetrokken': 'Bevestiging: uw aanvraag is ingetrokken',
 };
 /** Als kop van het bericht: met spaties, zodat het op een smal scherm kan afbreken. */
 function kopVan(bericht: Bericht): string {
@@ -53,6 +55,8 @@ function kopVan(bericht: Bericht): string {
       return 'Uw aanvraag is ontvangen';
     case 'beschikking':
       return 'Besluit op uw aanvraag';
+    case 'aanvraag ingetrokken':
+      return 'Uw aanvraag is ingetrokken';
   }
 }
 
@@ -307,6 +311,15 @@ function Inhoud({ bericht }: { bericht: WmoBericht }) {
       return (
         <>
           <Besluittekst besluit={bericht.inhoud} voorziening={bericht.inhoud.voorziening.naam} />
+          <Paragraph>
+            <Link href={`/meldingen/${encodeURIComponent(bericht.melding)}`}>Bekijk uw melding</Link>
+          </Paragraph>
+        </>
+      );
+    case 'aanvraag ingetrokken':
+      return (
+        <>
+          <Intrekkingsbevestiging inhoud={bericht.inhoud} voorziening={bericht.inhoud.voorziening.naam} />
           <Paragraph>
             <Link href={`/meldingen/${encodeURIComponent(bericht.melding)}`}>Bekijk uw melding</Link>
           </Paragraph>

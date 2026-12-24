@@ -66,6 +66,17 @@ const NIET_VASTSTELLEN: Readonly<Record<string, string>> = {
 export const waaromNietVaststellen = (reden: string): string =>
   uit(NIET_VASTSTELLEN, reden) ?? 'Het besluit kan nu niet worden vastgesteld.';
 
+/** Waarom de ouder een aanvraag nu niet kan intrekken (R-049; `RedenNietIntrekken` in de API). */
+const NIET_INTREKKEN: Readonly<Record<string, string>> = {
+  'aanvrager niet bevoegd': NIET_VASTSTELLEN['aanvrager niet bevoegd'] ?? '',
+  'gezagsbron niet bereikbaar': NIET_VASTSTELLEN['gezagsbron niet bereikbaar'] ?? '',
+  'andere ouder heeft ook het gezag':
+    'Een andere ouder heeft ook het gezag. Of één ouder dan alleen mag intrekken, is nog niet beslist; de aanvraag loopt door.',
+};
+
+export const waaromNietIntrekken = (reden: string): string =>
+  uit(NIET_INTREKKEN, reden) ?? 'De aanvraag kan nu niet worden ingetrokken.';
+
 /** Waarom het systeem geen bericht voor de aanbieder kan maken (R-044; `BERICHTGEBREKEN` in de API). */
 const GEEN_BERICHT: Readonly<Record<string, string>> = {
   'gemeente niet ingesteld': 'Voor deze gemeente is de code voor het berichtenverkeer nog niet ingesteld.',
@@ -99,6 +110,9 @@ const STAND_PAST_NIET: Readonly<Record<string, string>> = {
   'al vastgesteld': 'Het besluit is al vastgesteld. Het moet nog per post worden verstuurd.',
   'nog niet vastgesteld': 'Het besluit is nog niet vastgesteld.',
   'al bekendgemaakt': 'Het besluit is al vastgesteld en bekendgemaakt.',
+  ingetrokken: 'De ouder heeft de aanvraag ingetrokken. Er komt geen besluit.',
+  'niet ingetrokken': 'De aanvraag is niet ingetrokken.',
+  'staat in het portaal': 'De ouder kreeg de bevestiging als bericht in het portaal.',
   'taak staat niet open': 'De taak was al afgehandeld of is niet meer nodig.',
   'bericht nog niet verzonden': 'Er staat al een bericht klaar. Het systeem verstuurt het zelf.',
   'niets te versturen': 'Er is nu niets om opnieuw te versturen.',

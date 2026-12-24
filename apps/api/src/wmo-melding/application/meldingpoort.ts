@@ -76,6 +76,8 @@ export interface Meldingpoort {
    * wordt alleen toegevoegd. Hoort bij de handeling aanvragen: de aanroeper schrijft die auditregel.
    */
   voegInstemmingBijAanvragenToe(persoon: string, tijdstip: string): Promise<void>;
+  /** Legt vast dat de persoon na het aanvragen alsnog instemde, voor alle berichten van de Wmo (R-025). */
+  voegLatereInstemmingToe(persoon: string, tijdstip: string): Promise<void>;
   voegAanvraagberichtToe(bericht: NieuwAanvraagbericht | NieuwBeschikkingbericht): Promise<void>;
   /**
    * De melding naar `afgerond` (R-004): bij het bekendmaken van de beschikking (R-030). De aanroeper houdt de lock op

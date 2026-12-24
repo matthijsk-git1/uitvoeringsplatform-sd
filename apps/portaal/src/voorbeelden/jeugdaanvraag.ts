@@ -20,9 +20,20 @@ export const jeugdaanvraag: Jeugdaanvraag = {
   besluit: null,
   hulpvraag: 'Mijn kind slaapt slecht en wil niet naar school. (synthetisch)',
   instemmingPortaal: true,
+  kanNogInstemmen: false,
   vertrouwenspersoon,
   acuteNood,
 };
+
+/** Aangevraagd zonder in te stemmen met berichten via het portaal: dat kan nog tot het besluit is vastgesteld. */
+export const jeugdaanvraagZonderInstemming: Jeugdaanvraag = {
+  ...jeugdaanvraag,
+  instemmingPortaal: false,
+  kanNogInstemmen: true,
+};
+
+/** Het besluit staat vast en moet nog op de post: instemmen kan niet meer. */
+export const jeugdaanvraagTeLaatVoorInstemmen: Jeugdaanvraag = { ...jeugdaanvraag, instemmingPortaal: false };
 
 /** Het besluit is bekendgemaakt (R-043): de dag, en het bericht waar het in staat. */
 export const jeugdaanvraagMetBesluit: Jeugdaanvraag = {

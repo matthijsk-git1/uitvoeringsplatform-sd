@@ -41,6 +41,13 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - De ouder krijgt een ontvangstbevestiging met de datum van ontvangst, de uiterste beslisdatum (R-038), de
     vertrouwenspersoon en wat te doen bij acute nood. Stemt de ouder in met berichten via het portaal, dan staat ze ook als bericht klaar. De
     instemming geldt voor deze aanvraag.
+  - **Later alsnog instemmen** [P] (akkoord 2026-12-23; AUD-004): stemde de ouder niet in, dan kan dat bij de eigen aanvraag alsnog, tot
+    het besluit is vastgesteld (B-007 art. 2:8 [F]: de geadresseerde maakt zelf kenbaar dat hij zo bereikbaar is).
+    - Alleen de ouder die aanvroeg, na dezelfde toets als bij elke handeling (R-039). Is hij niet bevoegd of is het kind twaalf, dan is het
+      antwoord hetzelfde als bij een aanvraag die niet bestaat. Een blokkade die er komt terwijl de bron nadenkt, telt mee (V-J6).
+    - Het geldt voor deze ene aanvraag, en niet voor wat er al per post of alleen op het scherm kwam.
+    - Elke poging schrijft een auditregel `instemmen met het portaal`, ook geweigerd. Te laat of al ingestemd: `409` met de reden.
+    - [Q] De instemming intrekken kan niet; het portaal zegt dat vóór de keuze. Jurist.
   - [P] Het kind moet volgens de BRP in de gemeente wonen. Anders verwijst het portaal naar de gemeente. [F] De
     Jeugdwet heeft een eigen begrip woonplaats (B-024 art. 1.1), dat niet altijd het adres van inschrijving is; dat beoordeelt
     een mens.
@@ -53,8 +60,8 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - Zonder ingesteld Jeugdteam kan niemand aanvragen: 422 met een reden, en er ontstaat niets.
   - De instemming met berichten wordt vastgelegd bij de aanvraag. Zonder instemming staat de ontvangstbevestiging alleen op het scherm.
   - "Wie zag mijn gegevens" (R-024) zegt dat jeugdhulp er nog niet volledig in staat.
-- Concept-cases: V-J1, V-J5, V-J23.
-- Code: `apps/api/src/jeugd/application/kinderen-tonen.ts` en `jeugdhulp-aanvragen.ts`,
+- Golden case: GC-202. Concept-cases: V-J1, V-J5, V-J23.
+- Code: `apps/api/src/jeugd/application/kinderen-tonen.ts`, `jeugdhulp-aanvragen.ts` en `jeugd-instemmen.ts` (migratie `0060-alsnog-instemmen`),
   `jeugd/domain/voorziening.ts` en `ontvangstbevestiging.ts`, `jeugd/adapters/kindsleutel.ts`, migratie `0045-jeugdaanvraag`;
   in het portaal `JeugdhulpAanvragenScherm.tsx` (J3). Het bericht in
   `application/jeugdbericht.ts` en `jeugdberichten.ts`, migratie `0049-jeugdbesluit`; de berichten van alle domeinen in één lijst in

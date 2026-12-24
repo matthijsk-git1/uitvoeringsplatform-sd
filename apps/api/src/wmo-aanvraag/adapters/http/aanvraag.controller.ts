@@ -18,6 +18,8 @@ import { alsHttpFout, leesMeldingId } from '../../../wmo-melding/adapters/http/w
 import { AanvraagRegistreren } from '../../application/aanvraag-registreren.js';
 import { type Aangevraagd, AanvraagGeweigerd, AlAangevraagd } from '../../application/aanvraag-vastleggen.js';
 import { AanvraagDoen } from '../../application/aanvragen.js';
+import { AlsnogInstemmen } from '../../application/alsnog-instemmen.js';
+import { StandVeranderd } from '../../application/dossier.js';
 import { type EigenAanvraag, EigenAanvraagInzien } from '../../application/eigen-aanvraag.js';
 
 // Invoer aan de grens altijd met Zod (security.md). Alleen de vorm; of de voorziening, de weg en de dag kloppen,
@@ -39,6 +41,12 @@ function leesBody<T>(schema: z.ZodType<T>, waarde: unknown): T {
  */
 function alsHttpFoutVanAanvraag(fout: unknown): unknown {
   if (fout instanceof AlAangevraagd) return new ConflictException(fout.message);
+  if (fout instanceof StandVeranderd) {
+    return new ConflictException({
+      ...(new ConflictException(fout.message).getResponse() as object),
+      reden: fout.reden,
+    });
+  }
   if (fout instanceof AanvraagGeweigerd) {
     return new UnprocessableEntityException({
       ...(new UnprocessableEntityException(fout.uitleg).getResponse() as object),
@@ -58,6 +66,7 @@ export class AanvraagController {
     @Inject(AanvraagDoen) private readonly doen: AanvraagDoen,
     @Inject(AanvraagRegistreren) private readonly registreren: AanvraagRegistreren,
     @Inject(EigenAanvraagInzien) private readonly inzien: EigenAanvraagInzien,
+    @Inject(AlsnogInstemmen) private readonly instemmen: AlsnogInstemmen,
   ) {}
 
   /** Alleen de cliënt; anders 404 met een auditregel. 409 bij een tweede aanvraag, 422 als het nog niet kan. */
@@ -90,6 +99,23 @@ export class AanvraagController {
     const inwoner = alsInwoner(gebruiker);
     try {
       return await this.inzien.inzien(inwoner, melding);
+    } catch (fout) {
+      throw alsHttpFoutVanAanvraag(fout);
+    }
+  }
+
+  /**
+   * Later alsnog instemmen met berichten via het portaal. 204; 404 voor wie niet de cliënt is of zonder aanvraag; 409 met de reden
+   * als hij al instemde of het besluit al vaststaat.
+   */
+  @Post('portaal/meldingen/:id/aanvraag/instemming')
+  @HttpCode(204)
+  @Rollen('inwoner')
+  async stemIn(@HuidigeGebruiker() gebruiker: Gebruiker, @Param('id') id: unknown): Promise<void> {
+    const melding = leesMeldingId(id);
+    const inwoner = alsInwoner(gebruiker);
+    try {
+      await this.instemmen.stemIn(inwoner, melding);
     } catch (fout) {
       throw alsHttpFoutVanAanvraag(fout);
     }

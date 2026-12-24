@@ -48,10 +48,18 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     als de aanvraag slaagt. Ze hoort bij de handeling `aanvragen` en krijgt geen eigen auditregel, zoals bij het
     melden (ADR-0028). De ontvangstbevestiging komt daarna als bericht (R-021). Kruist hij niets aan, dan slaagt de
     aanvraag zonder bericht en gaat het besluit per post (R-030). Concept-case: GC-171.
-    - [Q] Wie al aanvroeg zonder in te stemmen, kan daarna niet alsnog instemmen: daar is geen scherm en geen route
-      voor.
-    - [Q] Er is geen scenario in `tests/specificaties/`: de testinwoners zijn gedeeld en een instemming kan niet
-      terug, dus een scenario dat iemand laat instemmen verandert elke latere run (LES-0011).
+  - **Later alsnog instemmen** [P] (akkoord 2026-12-23; AUD-004): wie een aanvraag heeft en nog niet instemde, kan dat bij
+    "mijn zaak" alsnog doen, ook als de consulent de aanvraag registreerde.
+    - Dat kan tot het besluit is vastgesteld. Daarna niet meer: de brief ligt dan al klaar (R-030). De weigering is `409`,
+      `al vastgesteld` of `al ingestemd`. Ligt dit besluit klaar voor de post, dan is het `al vastgesteld`, ook als de cliënt
+      intussen bij een andere zaak instemde.
+    - Alleen de cliënt zelf; een ander krijgt `404`. Elke poging schrijft een auditregel `instemmen met het portaal`, ook
+      geweigerd, met doel `aanvraag doen`.
+    - De instemming hoort bij de persoon en geldt voor alle berichten van de Wmo, met de herkomst `later in het portaal`
+      (migratie 0060). Wat er al per post of alleen op het scherm kwam, komt niet alsnog als bericht.
+    - Instemmen en vaststellen wachten op elkaar met de lock op de melding (ADR-0033): de weg van het besluit staat vast op
+      het moment van vaststellen.
+    - [Q] De instemming intrekken kan niet. Het portaal zegt dat vóór de keuze. Moet het wel kunnen? Jurist.
   - Alleen de cliënt zelf. Een andere inwoner krijgt `404` met een auditregel, zoals bij "mijn zaak"; de melder
     namens kan niet aanvragen (besluit 1: namens een ander, met een machtiging, is een eigen stap).
   - **In de werkplek** registreert de consulent aan wie de melding is toegewezen een aanvraag die per post, per mail
@@ -99,7 +107,8 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   met voorzieningen, de instemming met het portaal, en met een aanvraag wat is aangevraagd en de uiterste beslisdatum)
   en het scherm `apps/portaal/src/AanvraagScherm.tsx` (`/meldingen/:id/aanvragen`), met het blok Aanvraag bij "mijn
   zaak" (`ZaakScherm.tsx`). Zonder instemming zegt het scherm dat het besluit nog niet via Mijn Wmo kan komen, en
-  kan de inwoner daar alsnog instemmen met een keuzevakje (besluit 9; migratie 0040). In de
+  kan de inwoner daar alsnog instemmen met een keuzevakje (besluit 9; migratie 0040). Later instemmen:
+  `application/alsnog-instemmen.ts` (`POST /portaal/meldingen/:id/aanvraag/instemming`) en `AlsnogInstemmen.tsx`. In de
   werkplek (stap B9) registreert de consulent op het scherm Besluit voorbereiden
   (`apps/werkplek/src/BesluitVoorbereidenScherm.tsx`, `/meldingen/:id/besluit`), met een link vanaf de zaak
 
@@ -380,7 +389,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - [Q] Privacy officer: het adres op de brief, ook bij een geheim adres.
   - [Q] Een vergissing in de verzenddag is in het systeem niet te herstellen.
   - [Q] Hoe een zaak met "ziet af" de werkvoorraad uit kan zonder een latere aanvraag te blokkeren (besluit 4).
-- Golden cases: GC-144, GC-145 en GC-151 tot en met GC-157; GC-192 tot en met GC-194; GC-199
+- Golden cases: GC-144, GC-145 en GC-151 tot en met GC-157; GC-192 tot en met GC-194; GC-199; GC-201
 - Code: het domein in `apps/api/src/wmo-aanvraag/domain/beschikking.ts` (de tekst van de beschikking, wat ontbreekt
   en de laatste dag van de bezwaartermijn); de use case in `apps/api/src/wmo-aanvraag/application/vaststellen.ts`
   (`POST /besluiten/:aanvraag/vaststellen`, stap B7); het bericht `beschikking` met `bezwaar_tot` in migratie 0031 en

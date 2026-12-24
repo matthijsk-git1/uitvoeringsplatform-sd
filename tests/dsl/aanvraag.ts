@@ -272,6 +272,16 @@ export const DeEigenAanvraag = () =>
     GebruikHetPortaal.as(actor).eigenAanvraag(meldingVan(actor.name)),
   );
 
+export const HeeftNooitIngestemd = (inwoner: string) =>
+  Interaction.where(`#actor zorgt dat ${inwoner} nog nooit instemde met het portaal`, (actor) =>
+    BeheerTestgegevens.as(actor).heeftNooitIngestemd(inwoner),
+  );
+
+export const KiesAlsnogVoorHetPortaal = () =>
+  Interaction.where(`#actor kiest bij de eigen aanvraag alsnog voor berichten in het portaal`, (actor) =>
+    GebruikHetPortaal.as(actor).stemAlsnogIn(meldingVan(actor.name)),
+  );
+
 export const aanvraagdatumVan = (inwoner: string): string => aanvraagBij(inwoner).aanvraagdatum;
 
 export const BevestigingVanDeAanvraagBijDeBerichten = () =>

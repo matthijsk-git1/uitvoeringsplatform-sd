@@ -317,9 +317,9 @@ Aanvulling (2026-12-20, alsnog instemmen bij het aanvragen):
   `aanvragen` en krijgt geen eigen auditregel, zoals bij het melden (ADR-0028). Het scherm Aanvraag doen toont het
   keuzevakje alleen aan wie nog niet instemde. Uitgewerkt in R-025; concept-case GC-171.
 - [P] De teksten op het scherm ("Ik ontvang berichten van de gemeente via Mijn Wmo" en de uitleg erbij).
-- [Q] Wie al aanvroeg zonder in te stemmen, kan niet alsnog instemmen. Dat vraagt een eigen route en een plek op het
+- [Q], beantwoord op 2026-12-23 (aanvulling "later alsnog instemmen", hieronder). Wie al aanvroeg zonder in te stemmen, kan niet alsnog instemmen. Dat vraagt een eigen route en een plek op het
   scherm van de zaak; het hoort bij de vraag wat er gebeurt als bekendmaken per post nodig is.
-- [Q] Geen scenario in `tests/specificaties/`: een instemming kan niet terug en de testinwoners zijn gedeeld
+- [Q], beantwoord op 2026-12-23 (dezelfde aanvulling). Geen scenario in `tests/specificaties/`: een instemming kan niet terug en de testinwoners zijn gedeeld
   (LES-0011). De unittests, de componenttests en een integratietest met een eigen persoon dekken het gedrag.
 
 Wat wacht op een antwoord van buiten, en dus [Q] blijft: de vragen voor de privacy officer, de juridische toets en het
@@ -444,3 +444,41 @@ Open:
 
 - [Q] Aangetekend versturen of ander bewijs van verzending: jurist.
 - [Q] Het adres op de brief, ook bij een geheim adres: privacy officer.
+
+## Aanvulling 2026-12-23 • Later alsnog instemmen (AUD-004, migratie 0060)
+
+- Status: besloten. Akkoord van Matthijs op 2026-12-23 op het plan "alsnog instemmen en intrekken", deel 1. Voor Jeugd staat het in
+  ADR-0031, aanvulling met dezelfde naam.
+
+Aanleiding:
+
+- [F] Wie aanvroeg zonder in te stemmen met berichten via het portaal, kon dat daarna niet meer doen. Het besluit ging dan altijd per post,
+  ook als de cliënt intussen liever het portaal had. Hetzelfde gold als de consulent de aanvraag registreerde.
+- [F] De geadresseerde maakt zelf uitdrukkelijk kenbaar dat hij langs die weg bereikbaar is (B-007 art. 2:8 lid 1). De wet noemt geen vast
+  moment.
+
+Opties:
+
+1. Niets doen: het besluit gaat per post. Veilig, maar de cliënt heeft geen keuze meer.
+2. De cliënt stemt later zelf in, bij de eigen zaak, tot het besluit is vastgesteld.
+3. De consulent legt de instemming vast namens de cliënt. Dan is niet te zien dat de cliënt het zelf uitdrukkelijk liet weten.
+
+Besluit: optie 2 [P].
+
+- Alleen de cliënt, met het doel `aanvraag doen`. De knop staat in een eigen blok dat vooraf zegt wat er verandert. Er is geen vinkje dat al aan staat.
+- De instemming is een nieuwe rij in `instemming_portaal`, met de herkomst `later in het portaal`. Ze geldt voor de persoon en voor alle
+  berichten van de Wmo, zoals de andere herkomsten. Eerdere berichten ontstaan niet alsnog.
+- De grens is het vaststellen, niet het versturen van de brief. Het kanaal staat bij de beschikking (aanvulling hierboven) en verandert niet meer.
+- Instemmen neemt dezelfde lock op de melding als vaststellen (ADR-0033).
+- Anders dan bij het melden en het aanvragen heeft deze instemming een eigen auditregel, `instemmen met het portaal`, ook bij een weigering:
+  ze hoort niet bij een andere handeling.
+
+Gevolgen:
+
+- Positief: de cliënt kan zijn keuze herzien zolang dat voor het besluit nog uitmaakt.
+- Negatief: van vastgesteld tot verstuurd kan het niet meer, ook al ligt de brief nog bij de gemeente.
+- Omkeerbaarheid: hoog. Terugdraaien van de migratie laat een gegeven instemming staan; een nieuwe met deze herkomst kan dan niet meer.
+
+Open:
+
+- [Q] De instemming intrekken kan nog steeds niet. Moet dat kunnen, en vanaf wanneer werkt het dan? Jurist.

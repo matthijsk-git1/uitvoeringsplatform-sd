@@ -1,6 +1,6 @@
 # Context: jeugd (jeugdhulp aanvragen, besluiten en inzetten)
 
-Stand 2026-12-23. De regels R-037 tot en met R-047 staan in `regels.md`, als concept. De golden cases zijn GC-196, GC-198 en GC-200. De module `apps/api/src/jeugd/` bestaat sinds J3: een ouder met gezag vraagt aan en ziet de aanvraag; een ouder zonder
+Stand 2026-12-23. De regels R-037 tot en met R-047 staan in `regels.md`, als concept. De golden cases zijn GC-196, GC-198, GC-200 en GC-202. De module `apps/api/src/jeugd/` bestaat sinds J3: een ouder met gezag vraagt aan en ziet de aanvraag; een ouder zonder
 gezag krijgt niets. Sinds J4 verdeelt een jeugdteamleider de aanvragen en pakt een jeugdconsulent ze op; wie alleen voor de Wmo
 werkt, ziet er niets van. Sinds J5 legt de jeugdconsulent bij gezamenlijk gezag de uitkomst over de andere ouder vast, blokkeert zo
 nodig de aanvrager, beoordeelt en deelt documenten. Sinds J6 legt hij de woonplaats vast en biedt hij een besluit aan, stelt de
@@ -15,7 +15,7 @@ beoordeelt, kent toe, wijst toe aan een nagebootste aanbieder en sluit het dossi
 | --- | --- |
 | `regels.md` | De regels R-037 tot en met R-047. De nummers lopen door na `docs/context/archief/regels.md` |
 | `woordenlijst.md` | De begrippen van deze context, ook voor de code |
-| `golden-cases/` | GC-196: een blokkade na een herstel. GC-198: een besluit per post. GC-200: een besluit na de twaalfde verjaardag. Het formaat staat in `docs/context/wmo-melding/golden-cases/README.md` |
+| `golden-cases/` | GC-196: een blokkade na een herstel. GC-198: een besluit per post. GC-200: een besluit na de twaalfde verjaardag. GC-202: een ouder stemt later alsnog in met het portaal. Het formaat staat in `docs/context/wmo-melding/golden-cases/README.md` |
 | `wacht-op-plan/` | De concept-cases V-J1 tot en met V-J25; geen golden cases |
 
 De bronnen staan in `docs/bronnen/bronregister.md` (B-024 en B-057 tot en met B-072).

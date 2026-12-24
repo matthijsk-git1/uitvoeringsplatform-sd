@@ -58,6 +58,7 @@ import * as m0056 from './0056-app-leest-de-stand.js';
 import * as m0057 from './0057-verslagconceptversie.js';
 import * as m0058 from './0058-jeugdbesluit-per-post.js';
 import * as m0059 from './0059-beschikking-per-post.js';
+import * as m0060 from './0060-alsnog-instemmen.js';
 
 // Statisch geïmporteerd, zodat de migraties ook na tsc werken (geen bestanden lezen van schijf).
 const alle: Record<string, Migration> = {
@@ -120,6 +121,7 @@ const alle: Record<string, Migration> = {
   '0057-verslagconceptversie': m0057,
   '0058-jeugdbesluit-per-post': m0058,
   '0059-beschikking-per-post': m0059,
+  '0060-alsnog-instemmen': m0060,
 };
 
 export const migraties: MigrationProvider = {

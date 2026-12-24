@@ -16,6 +16,8 @@ import {
   HetBekekenBesluit,
   InDeLijstBesluiten,
   KennisgeverOverDeBeschikking,
+  HeeftNooitIngestemd,
+  KiesAlsnogVoorHetPortaal,
   KeurDeConceptbeschikkingGoed,
   LaatDeOnderzoekstermijnVerstrijken,
   MOTIVERING,
@@ -517,6 +519,27 @@ const handelingGeweigerdOmdat = (reden: string) =>
 
 Then('wordt dat geweigerd omdat de reden ontbreekt', () => handelingGeweigerdOmdat('reden ontbreekt'));
 Then('wordt dat geweigerd omdat zij/hij de beschikking mee voorbereidde', () => handelingGeweigerdOmdat('eigen zaak'));
+
+// --- Alsnog instemmen met het portaal (R-025; ADR-0037, aanvulling "later alsnog instemmen"; GC-201) ---
+
+Given('{string} heeft nog nooit ingestemd met berichten via het portaal', (inwoner: string) =>
+  actorCalled(TESTBEHEER).attemptsTo(HeeftNooitIngestemd(inwoner)),
+);
+
+When('{string} bij haar/zijn aanvraag alsnog kiest voor berichten in het portaal', (inwoner: string) =>
+  actorCalled(inwoner).attemptsTo(KiesAlsnogVoorHetPortaal()),
+);
+
+Then(
+  'staat in de audittrail van gemeente {string} dat {string} alsnog instemde met het portaal, met doel {string}',
+  (gemeente: string, inwoner: string, doel: string) =>
+    actorCalled(TESTBEHEER).attemptsTo(
+      Ensure.that(
+        AuditOverDeAanvraagVan(gemeente, inwoner),
+        contain({ handeling: 'instemmen met het portaal', doel, door: 'de cliënt' }),
+      ),
+    ),
+);
 
 // --- Vaststellen en bekendmaken (R-030) ---
 

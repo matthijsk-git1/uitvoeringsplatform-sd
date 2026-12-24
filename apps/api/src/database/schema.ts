@@ -57,6 +57,7 @@ export interface Schema {
   vernietigingsverklaring: VernietigingsverklaringTabel;
   te_vernietigen_object: TeVernietigenObjectTabel;
   jeugdaanvraag: JeugdaanvraagTabel;
+  jeugdinstemming: JeugdinstemmingTabel;
   jeugdbetrokkenheid: JeugdbetrokkenheidTabel;
   jeugdbevoegdheid: JeugdbevoegdheidTabel;
   jeugdtoewijzing: JeugdtoewijzingTabel;
@@ -810,8 +811,15 @@ export interface JeugdaanvraagTabel {
   voorziening: string;
   /** Synthetische vrije tekst; kan gezondheidsgegevens van een kind bevatten. Nooit loggen. */
   hulpvraag: string;
-  /** Wanneer de aanvrager voor deze aanvraag instemde met berichten via het portaal (B-007 art. 2:8); null als niet. */
+  /** Wanneer de aanvrager bij het aanvragen instemde met berichten via het portaal (B-007 art. 2:8); null als niet. */
   instemming_portaal_op: ColumnType<Date | null, string | null, never>;
+}
+
+/** De ouder stemde na het aanvragen alsnog in met berichten via het portaal (migratie 0060); hoogstens één per aanvraag. */
+export interface JeugdinstemmingTabel {
+  aanvraag: string;
+  ouder: string;
+  tijdstip: ColumnType<Date, string, never>;
 }
 
 /** Wie het kind en wie de aanvrager is, elk één per aanvraag (R-037 van jeugd). */

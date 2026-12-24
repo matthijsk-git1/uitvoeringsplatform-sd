@@ -136,6 +136,11 @@ export const WilGeenBerichtenInHetPortaal = () =>
     berichtenViaHetPortaal = false;
   });
 
+export const KiesAlsnogVoorBerichtenInHetPortaal = () =>
+  Interaction.where(`#actor kiest alsnog voor berichten over de aanvraag jeugdhulp in het portaal`, (actor) =>
+    VraagJeugdhulpInHetPortaal.as(actor).stemAlsnogIn(nummerVanDeAanvraag()),
+  );
+
 export const VraagJeugdhulpAan = (kind: string) =>
   Interaction.where(`#actor vraagt jeugdhulp aan voor ${kind}`, async (actor) => {
     const voor = vandaag();

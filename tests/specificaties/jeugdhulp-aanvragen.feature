@@ -135,6 +135,16 @@ Functionaliteit: Jeugdhulp aanvragen voor een kind
     En kan er tot zes weken na het versturen bezwaar tegen het besluit worden gemaakt
     En krijgt de jeugdhulpaanbieder één bericht met "Kyona" als cliënt en "Karolien" als gezagsdrager
 
+  # R-037, R-043; B-007 art. 2:8 en 3:41 [F]; ADR-0031, aanvulling "later alsnog instemmen" [P]. GC-202.
+  Scenario: Een ouder kiest alsnog voor het portaal voordat het besluit er is
+    Gegeven "Karolien" wil over haar aanvraag jeugdhulp geen berichten in het portaal
+    En "Jasmijn" heeft een toekenning aangeboden op de aanvraag van "Karolien" voor "Kyona"
+    Als "Karolien" alsnog kiest voor berichten over haar aanvraag jeugdhulp in het portaal
+    En "Jamila" de toekenning van jeugdhulp vaststelt
+    Dan heeft "Karolien" een bericht met het besluit voor "Kyona" en de laatste dag voor bezwaar
+    En heeft "Jasmijn" bij de aanvraag jeugdhulp geen taken
+    En staat in de audittrail van gemeente "Vlietdorp" dat "Karolien" alsnog instemde met berichten over de aanvraag jeugdhulp
+
   # R-039, R-043, R-044; B-007 art. 3:41, 6:7 en 6:8, B-057 art. 1:253i [F]; ADR-0043, aanvulling 2026-12-23 [P]. GC-200.
   Scenario: Een kind wordt twaalf voordat het besluit over jeugdhulp er is
     Gegeven "Jasmijn" heeft een toekenning aangeboden op de aanvraag van "Karolien" voor "Kyona"

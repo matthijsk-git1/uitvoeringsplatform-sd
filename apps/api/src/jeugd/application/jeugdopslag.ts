@@ -20,7 +20,7 @@ export interface NieuweJeugdaanvraag {
   readonly datumVanOntvangst: Kalenderdatum;
   readonly voorziening: JeugdvoorzieningId;
   readonly hulpvraag: string;
-  /** Wanneer de aanvrager instemde met berichten via het portaal, of null. */
+  /** Wanneer de aanvrager instemde met berichten via het portaal, bij het aanvragen of later; anders null. */
   readonly instemmingPortaalOp: string | null;
 }
 
@@ -38,9 +38,17 @@ export interface NieuweJeugdbetrokkenheid {
   readonly koppelherkomst: string;
 }
 
+/** De ouder stemt na het aanvragen alsnog in met berichten via het portaal, voor deze aanvraag (R-037). */
+export interface LatereInstemming {
+  readonly aanvraag: string;
+  readonly ouder: string;
+  /** ISO-tijdstip. */
+  readonly tijdstip: string;
+}
+
 /** Waarvoor de bevoegdheid getoetst werd. */
 export type GetoetsteHandeling =
-  'kinderen tonen' | 'aanvragen' | 'raadplegen' | 'verzenden' | GetoetsteGemeentehandeling;
+  'kinderen tonen' | 'aanvragen' | 'raadplegen' | 'instemmen' | 'verzenden' | GetoetsteGemeentehandeling;
 
 /** De uitkomst van één toets (R-039). Bewijs van toen, nooit toegang voor nu. */
 export interface Bevoegdheidsvaststelling {
@@ -86,6 +94,13 @@ export interface Jeugdopslag {
   bericht(id: string): Promise<Jeugdbericht | undefined>;
   /** Undefined zolang het besluit er niet is, nog niet is verstuurd, of als bericht in het portaal staat. */
   besluitPerPost(aanvraag: string): Promise<BesluitPerPostVerzonden | undefined>;
+  /** Eerst dit, dan pas toetsen en schrijven: dezelfde lock als het werk van de gemeente aan deze aanvraag. */
+  vergrendelAanvraag(aanvraag: string): Promise<void>;
+  /** Dezelfde lock als het vastleggen van een blokkade; altijd na die op de aanvraag. Daarna pas `isGeblokkeerd`. */
+  vergrendelBlokkade(wie: { readonly ouder: string; readonly jeugdige: string }): Promise<void>;
+  /** Staat het besluit al vast, ook als het nog op de post moet? */
+  isVastgesteld(aanvraag: string): Promise<boolean>;
+  voegInstemmingToe(instemming: LatereInstemming): Promise<void>;
   voegBerichtToe(bericht: Jeugdbericht): Promise<void>;
   schrijfAudit(regel: AuditRegel): Promise<void>;
 }

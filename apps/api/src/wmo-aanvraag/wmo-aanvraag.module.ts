@@ -15,6 +15,7 @@ import { IwmoBerichten } from './adapters/iwmo/iwmo-berichten.js';
 import { IwmoXsd } from './adapters/iwmo/xsd.js';
 import { AanvraagRegistreren } from './application/aanvraag-registreren.js';
 import { AanvraagDoen } from './application/aanvragen.js';
+import { AlsnogInstemmen } from './application/alsnog-instemmen.js';
 import { BeschikkingPerPost } from './application/beschikking-per-post.js';
 import { BeschikkingVoorbereiden } from './application/beschikking-voorbereiden.js';
 import { Besluiten } from './application/besluiten.js';
@@ -45,6 +46,12 @@ import { BeschikkingVaststellen } from './application/vaststellen.js';
       provide: EigenAanvraagInzien,
       useFactory: (databases: GemeenteDatabases) =>
         new EigenAanvraagInzien(new PortaalOpslag(databases), new AanvraagOpslag(databases)),
+      inject: [GemeenteDatabases],
+    },
+    {
+      provide: AlsnogInstemmen,
+      useFactory: (databases: GemeenteDatabases) =>
+        new AlsnogInstemmen(new PortaalOpslag(databases), new AanvraagOpslag(databases), () => nuAlsTijdstip()),
       inject: [GemeenteDatabases],
     },
     {

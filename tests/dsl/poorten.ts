@@ -602,6 +602,8 @@ export abstract class GebruikHetPortaal extends Ability {
   // De aanvraag en de beschikking (R-025, R-030).
   abstract vraagAan(melding: string, voorziening: string): Promise<UitkomstAanvragen>;
   abstract eigenAanvraag(melding: string): Promise<EigenAanvraag | null>;
+  /** Bij de eigen aanvraag later alsnog kiezen voor berichten in het portaal (R-025). */
+  abstract stemAlsnogIn(melding: string): Promise<void>;
   abstract bevestigingVanDeAanvraag(melding: string): Promise<BevestigingVanDeAanvraag | null>;
   abstract beschikkingBij(melding: string): Promise<BeschikkingVoorDeInwoner | null>;
   /** Wat "mijn zaak" zegt over hoe lang de gemeente bewaart (R-034); null zolang de zaak geen categorie heeft. */
@@ -654,6 +656,8 @@ export interface Auditregel {
 export abstract class BeheerTestgegevens extends Ability {
   abstract gemeentenBestaan(gemeenten: readonly string[]): Promise<void>;
   abstract consulentWerktVoor(consulent: string, gemeente: string): Promise<void>;
+  /** Haalt weg dat de inwoner in een eerdere run instemde met berichten via het portaal: intrekken kan niet (LES-0011). */
+  abstract heeftNooitIngestemd(inwoner: string): Promise<void>;
   abstract gemeenteVan(consulent: string): string;
   /** Een melding bij het standaardteam, toegewezen aan de consulent. */
   abstract wijsMeldingToe(gemeente: string, melding: string, meldingsdatum: string, consulent: string): Promise<void>;

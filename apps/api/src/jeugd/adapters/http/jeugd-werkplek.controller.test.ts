@@ -31,6 +31,7 @@ import { JeugdzakenBehandelen } from '../../application/jeugdzaken-behandelen.js
 import { toewijzingsberichtenInDeTest } from '../../application/geheugen-toewijzing.testhulp.js';
 import { ToewijzingOpnieuwVersturen } from '../../application/toewijzing-volgen.js';
 import { DossierSluiten } from '../../application/dossier-sluiten.js';
+import { JeugdaanvraagIntrekken } from '../../application/jeugdaanvraag-intrekken.js';
 import { WoonplaatsVastleggen } from '../../application/woonplaats-vastleggen.js';
 import { type Besluitinhoud, stelBesluitOp, vasteTekst } from '../../domain/besluit.js';
 import { JeugdbesluitController } from './jeugdbesluit.controller.js';
@@ -103,6 +104,15 @@ const toets: Pick<KinderenToetsen, 'vanDeAanvrager'> = {
     { provide: BesluitPerPost, useValue: new BesluitPerPost(transacties, toets, berichten, () => NU) },
     { provide: GezagBehandelen, useValue: new GezagBehandelen(transacties, () => NU) },
     { provide: DossierSluiten, useValue: new DossierSluiten(transacties, () => NU) },
+    {
+      provide: JeugdaanvraagIntrekken,
+      useValue: new JeugdaanvraagIntrekken(
+        transacties,
+        toets,
+        () => NU,
+        () => 'bericht-2',
+      ),
+    },
   ],
 })
 class TestModule {}
@@ -214,6 +224,8 @@ const OP_EEN_AANVRAAG: [string, string, unknown?][] = [
   ['GET', '/documenten/JD-1'],
   ['POST', '/documenten/JD-1/vrijgeven'],
   ['POST', '/sluiten'],
+  ['POST', '/intrekking', { dag: '2027-02-22', weg: 'telefoon' }],
+  ['POST', '/intrekking/brief'],
 ];
 const ROUTES: [string, string, unknown?][] = [
   ['GET', '/werkvoorraad'],
@@ -438,6 +450,30 @@ describe('de route van de medewerkers van Jeugd', () => {
       status: 409,
       body: { reden: 'al bekendgemaakt' },
     });
+  });
+
+  it('een aanvraag intrekken (R-049): de brief, en de reden als het niet kan', async () => {
+    const wie = await jasmijn();
+    const doe = (pad: string, body?: unknown) => vraag('POST', `/aanvragen/JA-1/intrekking${pad}`, wie, body);
+    const invoer = { dag: '2027-02-22', weg: 'telefoon' };
+    await vraag('POST', '/aanvragen/JA-1/toewijzen', await joost(), EERSTE);
+    expect(await doe('', invoer)).toMatchObject({ status: 409, body: { reden: 'nog niet opgepakt' } });
+    await vraag('POST', '/aanvragen/JA-1/oppakken', wie);
+    expect(await doe('/brief')).toMatchObject({ status: 409, body: { reden: 'niet ingetrokken' } });
+    for (const body of [
+      { dag: 3, weg: 'brief' },
+      { ...invoer, reden: 'x' },
+    ])
+      expect((await doe('', body)).status).toBe(400);
+    expect(await doe('', {})).toMatchObject({ status: 422, body: { reden: 'onbekende manier van intrekken' } });
+    expect(await doe('', invoer)).toMatchObject({
+      status: 200,
+      body: { id: 'JA-1', ingetrokkenOp: '2027-02-22', weg: 'telefoon', kanaal: 'post' },
+    });
+    const brief = await doe('/brief');
+    expect(brief).toMatchObject({ status: 200, body: { aanvraag: 'JA-1', dagtekening: '2027-02-22' } });
+    expect(brief.kop.get('cache-control')).toBe('no-store');
+    expect(await doe('', invoer)).toMatchObject({ status: 409, body: { reden: 'dossier gesloten' } });
   });
 
   it('een document: toevoegen, ophalen als bijlage en vrijgeven', async () => {

@@ -32,7 +32,8 @@ import {
   type Weg,
   WEGEN,
 } from './bff/besluit';
-import { AanvraagIntrekken, Intrekkingsbrief, intrekwegInWoorden } from './AanvraagIntrekken';
+import { AanvraagIntrekken, Intrekkingsbrief } from './AanvraagIntrekken';
+import { intrekwegInWoorden } from './Intrekformulier';
 import { Beschikkingdelen, DEELNAMEN } from './Beschikkingdelen';
 import { BesluitVersturen } from './BesluitVersturen';
 import { datum, datumOfOnbekend, tijdstip } from './opmaak';

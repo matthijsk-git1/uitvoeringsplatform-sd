@@ -79,6 +79,7 @@ export interface Schema {
   jeugdbericht_voor_kennisgeving: JeugdberichtVoorKennisgevingView;
   jeugdtaakafsluiting: JeugdtaakafsluitingTabel;
   jeugdsluiting: JeugdsluitingTabel;
+  jeugdintrekking: JeugdintrekkingTabel;
   jeugdaanbiedertoewijzing: JeugdaanbiedertoewijzingTabel;
   jeugduitgaandbericht: Omit<UitgaandBerichtTabel, 'id' | 'soort'> & { id: string };
   jeugdverzendpoging: VerzendpogingTabel;
@@ -1026,12 +1027,12 @@ export interface JeugdberichtTabel {
   id: string;
   aanvraag: string;
   persoon: string;
-  /** ontvangstbevestiging | besluit */
+  /** ontvangstbevestiging | besluit | aanvraag ingetrokken */
   soort: string;
   /** De momentopname, als JSON; nooit loggen. */
   inhoud: ColumnType<unknown, string, never>;
-  /** De datum die de mail noemt. */
-  datum: string;
+  /** De datum die de mail noemt; null bij `aanvraag ingetrokken`. */
+  datum: string | null;
   toegankelijk_op: ColumnType<Date, string, never>;
 }
 
@@ -1048,7 +1049,7 @@ export interface JeugdberichtVoorKennisgevingView {
   /** De ouder voor wie het bericht is. */
   persoon: ColumnType<string, never, never>;
   soort: ColumnType<string, never, never>;
-  datum: ColumnType<string, never, never>;
+  datum: ColumnType<string | null, never, never>;
   toegankelijk_op: ColumnType<Date, never, never>;
   bsn_ouder: ColumnType<string, never, never>;
   jeugdige: ColumnType<string, never, never>;
@@ -1128,6 +1129,16 @@ export interface JeugdsluitingTabel {
   tijdstip: ColumnType<Date, string, never>;
   /** Hoeveel antwoorden van de aanbieder er bij het sluiten waren; wat er later bij komt, is een taak. */
   retouren_gezien: number;
+}
+
+/** De ouder trok de aanvraag in (R-049 van jeugd; migratie 0062); alleen toevoegen. */
+export interface JeugdintrekkingTabel {
+  aanvraag: string;
+  /** De dag waarop de ouder het liet weten. */
+  ingetrokken_op: string;
+  weg: string;
+  actor: string;
+  tijdstip: ColumnType<Date, string, never>;
 }
 
 /** Wat de nagebootste gezagsbron over een testkind zegt (ADR-0043). Alleen de beheerrol schrijft. */

@@ -48,6 +48,7 @@ const STANDEN: Record<Besluitstand, string> = {
     'Het besluit is aangeboden en wacht op vaststellen. Sla je iets anders op, dan bied je het daarna opnieuw aan.',
   'vastgesteld, nog te versturen': 'Het besluit is vastgesteld, en moet nog per post naar de ouder.',
   bekendgemaakt: 'Het besluit is vastgesteld en bekendgemaakt.',
+  ingetrokken: 'De ouder heeft de aanvraag ingetrokken. Er komt geen besluit.',
 };
 
 type Formulier = Omit<Besluitinvoer, 'omvang'> & { volume: string; eenheid: string; frequentie: string };
@@ -168,6 +169,7 @@ function Besluit({
       </>
     );
   }
+  if (besluit.stand === 'ingetrokken') return <Paragraph>{STANDEN.ingetrokken}</Paragraph>;
   return <Voorbereiden besluit={besluit} onVeranderd={onVeranderd} />;
 }
 

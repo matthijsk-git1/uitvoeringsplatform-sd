@@ -181,6 +181,7 @@ export const BESLUITSTANDEN = [
   'wacht op vaststellen',
   'vastgesteld, nog te versturen',
   'bekendgemaakt',
+  'ingetrokken',
 ] as const;
 export type Besluitstand = (typeof BESLUITSTANDEN)[number];
 
@@ -192,7 +193,10 @@ export function standVanBesluit(verloop: {
   readonly aangeboden: boolean;
   readonly vastgesteld: boolean;
   readonly bekendgemaakt: boolean;
+  /** Trok de ouder de aanvraag in (R-049)? Dan komt er geen besluit. */
+  readonly ingetrokken: boolean;
 }): Besluitstand {
+  if (verloop.ingetrokken) return 'ingetrokken';
   if (verloop.bekendgemaakt) return 'bekendgemaakt';
   if (verloop.vastgesteld) return 'vastgesteld, nog te versturen';
   if (verloop.versie === 0) return 'geen concept';

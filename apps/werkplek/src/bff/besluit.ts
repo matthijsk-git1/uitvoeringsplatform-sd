@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { metPeildatum } from '../adres';
 import { CSRF, json, opnieuwNa } from './basis';
+import { type Intrekweg, intrekwegSchema } from './intrekking';
 
 // De aanvraag en de beschikking (R-025, R-028 tot en met R-030; ADR-0037): het scherm Besluit voorbereiden (W6) van
 // de consulent, en het scherm Besluiten van de toetser en de besluitvormer (PL6). De API leidt de stand af en zegt
@@ -76,10 +77,6 @@ const standSchema = z.enum([
 /** Hoe de beschikking de inwoner bereikt (R-030): als bericht in het portaal, of per post zonder instemming daarmee. */
 const kanaalSchema = z.enum(['portaal', 'post']);
 
-/** Hoe de inwoner liet weten dat hij niet verder wil (`INTREKWEGEN` in de API, R-048). */
-export const INTREKWEGEN = ['brief', 'e-mail', 'telefoon', 'balie'] as const;
-const intrekwegSchema = z.enum(INTREKWEGEN);
-export type Intrekweg = z.infer<typeof intrekwegSchema>;
 export type Stand = z.infer<typeof standSchema>;
 
 /** De afgeleide stand van een bericht voor de aanbieder (ADR-0038, optie 2A). */

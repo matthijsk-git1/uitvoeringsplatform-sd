@@ -23,7 +23,7 @@ import {
   type Toetsinstelling,
   type Toetsuitkomst,
 } from '../../domain/conceptbeschikking.js';
-import { INTREKWEGEN, type Intrekweg } from '../../domain/intrekking.js';
+import { INTREKWEGEN, type Intrekweg } from '../../../intrekking/domain/intrekking.js';
 import { standVan } from '../../../berichtenverkeer/domain/verzending.js';
 
 // De aanvraag, de conceptbeschikking en de toets in één transactie per gemeente (R-025, R-028, R-029; ADR-0037). De

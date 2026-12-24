@@ -4,7 +4,7 @@ import type { Voorziening } from '../domain/aanvraag.js';
 import type { Bekendmakingskanaal, Beschikkingtekst } from '../domain/beschikking.js';
 import type { Conceptinhoud, Toetsinstelling, Toetsuitkomst } from '../domain/conceptbeschikking.js';
 import type { BerichtVanToewijzing } from '../domain/opnieuw-versturen.js';
-import type { Intrekking } from '../domain/intrekking.js';
+import type { Intrekking } from '../../intrekking/domain/intrekking.js';
 import type { ProductVanGemeente, Toewijzing } from '../domain/toewijzing.js';
 import type { Berichtstand } from '../../berichtenverkeer/domain/verzending.js';
 import type { Aanvraagopslag, OpgeslagenAanvraag } from './aanvraagopslag.js';

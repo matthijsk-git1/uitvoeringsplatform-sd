@@ -46,7 +46,8 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     - Alleen de ouder die aanvroeg, na dezelfde toets als bij elke handeling (R-039). Is hij niet bevoegd of is het kind twaalf, dan is het
       antwoord hetzelfde als bij een aanvraag die niet bestaat. Een blokkade die er komt terwijl de bron nadenkt, telt mee (V-J6).
     - Het geldt voor deze ene aanvraag, en niet voor wat er al per post of alleen op het scherm kwam.
-    - Elke poging schrijft een auditregel `instemmen met het portaal`, ook geweigerd. Te laat of al ingestemd: `409` met de reden.
+    - Elke poging schrijft een auditregel `instemmen met het portaal`, ook geweigerd. Te laat, al ingestemd of ingetrokken (R-049): `409` met de
+      reden.
     - [Q] De instemming intrekken kan niet; het portaal zegt dat vóór de keuze. Jurist.
   - [P] Het kind moet volgens de BRP in de gemeente wonen. Anders verwijst het portaal naar de gemeente. [F] De
     Jeugdwet heeft een eigen begrip woonplaats (B-024 art. 1.1), dat niet altijd het adres van inschrijving is; dat beoordeelt
@@ -120,8 +121,9 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     7. elk ander antwoord (`gezamenlijk gezag`, `voogdij`, `niet te bepalen`, `tijdelijk geen gezag`), of gezag van
        iemand anders: niet bevoegd in het portaal.
   - Opnieuw getoetst wordt bij: de kinderen tonen, aanvragen, instemmen, de zaak, een bericht of een document openen,
-    een document downloaden, vaststellen, de brief met het besluit openen, elke poging om te mailen en elke poging om de toewijzing te verzenden.
-  - Vaststellen, de brief openen en de toewijzing verzenden zijn handelingen van de gemeente. Daarbij telt de leeftijd niet: het gezag
+    een document downloaden, vaststellen, de brief met het besluit openen, een intrekking vastleggen en de brief daarover openen (R-049), elke
+    poging om te mailen en elke poging om de toewijzing te verzenden.
+  - Vaststellen, een intrekking vastleggen, een brief openen en de toewijzing verzenden zijn handelingen van de gemeente. Daarbij telt de leeftijd niet: het gezag
     kent geen grens bij twaalf (B-057 art. 1:245 en 1:253i [F]), en de grens in het portaal is een eigen keuze. De andere stappen
     blijven gelden. [P] (akkoord 2026-12-23; ADR-0043, aanvulling "beslissen na de twaalfde verjaardag"; AUD-002)
   - **Niet bevoegd** geeft de ouder altijd hetzelfde antwoord als een zaak die niet bestaat, met een vaste zin die naar
@@ -318,6 +320,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     - De ouder ziet in het portaal de dag van het besluit en de dag van versturen, niet de tekst. Is het kind twaalf, dan ziet hij de
       aanvraag daar niet meer (R-039).
   - Het dossier gaat daarmee **niet** dicht (R-046).
+  - Trok de ouder de aanvraag in, dan komt er geen besluit (R-049).
   - De mail zegt dat er een bericht van de gemeente klaarstaat. Ze noemt het kind, de zaak en het woord Jeugd niet. Vlak
     voor elke poging geldt R-039; is de ouder niet meer bevoegd, dan gaat er geen mail en ontstaat een taak.
 - Open vragen:
@@ -459,6 +462,8 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     termijn. [P] (akkoord 2026-12-22)
   - Een open dossier heeft geen categorie. Heeft de gemeente geen rij voor Jeugd, dan staat er "geen categorie, wordt niet
     vernietigd". Het systeem neemt nooit de termijn van de Wmo over.
+  - Trekt de ouder de aanvraag in, dan sluit diezelfde handeling het dossier (R-049). Er is dan niets verstrekt, dus het krijgt geen categorie
+    en wordt niet vernietigd. [P] (akkoord 2026-12-23)
   - Bij het gesloten dossier staat wat nog kan komen: bezwaar tot de genoemde dag, en "start door de aanbieder: niet bekend
     in dit systeem".
   - Jeugdzaken komen niet op de vernietigingslijst en worden niet vernietigd (de grenzen in het plan).
@@ -473,8 +478,9 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - De taak `kind twaalf geworden` houdt niets tegen: die gaat nooit dicht, want het kind blijft twaalf of ouder.
   - Een lopende bezwaartermijn houdt niets tegen. Het scherm noemt de dag.
   - Heropenen kan niet. Aan een gesloten dossier verandert niets meer (409 `dossier gesloten`), op twee dingen na: de ouder blokkeren of een
-    blokkade opheffen, want die geldt voor het kind en ook voor een andere aanvraag, en de taak `retourbericht na sluiten` afsluiten.
-  - Die twee schuiven de laatste wijziging op, net als het late antwoord zelf. De dag wordt dus hoogstens later, nooit eerder.
+    blokkade opheffen, want die geldt voor het kind en ook voor een andere aanvraag, en de taak `retourbericht na sluiten` afsluiten. De brief
+    over een intrekking openen kan ook nog; die verandert niets aan het dossier (R-049).
+  - Het blokkeren en die taak schuiven de laatste wijziging op, net als het late antwoord zelf. De dag wordt dus hoogstens later, nooit eerder.
   - Een gesloten dossier staat in geen lijst met werk en telt niet als open werk bij het beheer van teams. Komt er een laat antwoord, dan staat
     het weer in de lijst van de consulent en van het team, tot de taak dicht is.
   - Laat is elk antwoord dat er bij het sluiten nog niet was. Het systeem telt de antwoorden en vergelijkt geen tijdstippen: de verzender
@@ -508,3 +514,46 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     PoC houdt alleen het besluit tegen.
 - Concept-cases: V-J14. Een eigen case voor een andere gemeente volgt bij de goedkeuring van de cases.
 - Code: `apps/api/src/jeugd/domain/woonplaats.ts`, `application/woonplaats-vastleggen.ts`, migratie `0049-jeugdbesluit` (J6).
+
+## R-049 Een aanvraag jeugdhulp intrekken
+
+- Bron:
+  - B-007, Awb art. 1:3 lid 3 [F]: een aanvraag is een verzoek van een belanghebbende om een besluit te nemen. Art. 2:8 [F]: elektronisch
+    berichten alleen als de geadresseerde dat liet weten.
+  - B-057, BW art. 1:245 en 1:253i lid 1 en 3 [F]: wie het gezag heeft, vertegenwoordigt het kind; samen, of alleen als er één gezagsouder is.
+  - B-052, resultaat 8.4.1 [F]: een afgebroken voorziening in het sociaal domein, zes weken.
+  - Dat de consulent het vastlegt, tot het vaststellen, zonder besluit en met een bevestiging, en alleen bij één ouder met gezag: eigen
+    productregel [P], besloten door Matthijs op 2026-12-23 (ADR-0045, aanvulling Jeugd).
+- Geldig: vanaf 2026-12-23; productregel, geen wettelijke ingangsdatum.
+- Regel:
+  - De ouder die aanvroeg, laat weten dat hij niet verder wil. De jeugdconsulent met de zaak legt dat vast, na het oppakken: de dag, en de
+    manier (`brief`, `e-mail`, `telefoon` of `balie`). Geen reden en geen vrije tekst. Wie de zaak niet heeft, krijgt `404`.
+  - De dag ligt niet in de toekomst en niet vóór de datum van ontvangst; anders `422` met de reden.
+  - Het kan tot het besluit is vastgesteld (R-043). Daarna `409`, `al vastgesteld` of `al bekendgemaakt`. Een tweede keer: `409`,
+    `dossier gesloten`.
+  - Het systeem toetst het gezag op dat moment opnieuw, als handeling van de gemeente (R-039): de leeftijd van het kind telt niet. Het weigert
+    met `422` als de aanvrager niet bevoegd is (`aanvrager niet bevoegd`, met de taak `bevoegdheid veranderd`), als de bron zwijgt
+    (`gezagsbron niet bereikbaar`) en als een andere ouder ook het gezag heeft (`andere ouder heeft ook het gezag`), wat die ouder ook zei
+    (R-040). De aanvraag loopt dan door.
+  - In dezelfde transactie gaat het dossier dicht (R-046). Er komt geen besluit, geen toewijzing en geen termijn voor bezwaar; elke open taak
+    vervalt en er loopt geen beslistermijn meer. Het dossier krijgt geen categorie.
+  - **De bevestiging** noemt de dag, de manier, het kind, de voorziening, dat er geen besluit komt, en wat de ouder kan doen als het niet
+    klopt. Stemde hij in met berichten via het portaal en is het kind jonger dan twaalf, dan is het een bericht `aanvraag ingetrokken`. De mail
+    daarbij noemt het kind, Jeugd en het intrekken niet (R-043). Anders opent de consulent een brief met dezelfde inhoud en de naam van de
+    ouder, zonder adres, zo vaak als nodig. Elke keer geldt R-039 opnieuw; is de ouder niet bevoegd, dan is er geen brief.
+  - De ouder ziet in het portaal bij zijn aanvraag dat ze is ingetrokken, zolang hij die mag zien (R-039).
+  - Intrekken is niet terug te draaien. Wil de ouder toch jeugdhulp, dan doet hij een nieuwe aanvraag, met een nieuwe beslistermijn. Het scherm
+    vraagt eerst om een bevestiging en noemt dit gevolg.
+  - Audit: `aanvraag intrekken` en `intrekkingsbrief openen` op de aanvraag, elk ook geweigerd; is de aanvraag bezet, dan `... bezet` (ADR-0033).
+- Open vragen:
+  - [Q] Mag één van twee ouders met gezag alleen intrekken? Jurist. Tot dan weigert het systeem, en blijft de aanvraag open.
+  - [Q] Is een telefoontje genoeg, of moet intrekken schriftelijk? Jurist.
+  - [Q] Zes weken (8.4.1), of een langere termijn voor een dossier over een kind? Archivaris.
+- Keuzes bij het bouwen [P]:
+  - De ouder van een kind dat tijdens de behandeling twaalf werd, kan nog intrekken. De bevestiging gaat dan per brief.
+  - Verliest de ouder het gezag na het intrekken, dan opent de brief niet meer. Er komt dan geen taak, want het dossier is dicht.
+- Golden cases: GC-204
+- Code: `apps/api/src/intrekking/domain/intrekking.ts` (de dag en de manier, gedeeld met R-048 van wmo-aanvraag);
+  `apps/api/src/jeugd/domain/intrekking.ts` (het gezag en de bevestiging); `application/jeugdaanvraag-intrekken.ts`
+  (`POST /jeugd/aanvragen/:id/intrekking` en `.../intrekking/brief`); migratie `0062-jeugdaanvraag-intrekken`; de tekst van de mail in
+  `application/jeugdkennisgeving.ts`.

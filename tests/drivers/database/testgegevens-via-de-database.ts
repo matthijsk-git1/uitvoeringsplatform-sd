@@ -367,10 +367,12 @@ export async function zetJeugdaanvraagKlaarAlsTestgegeven(
   team: string,
   gemeente: string,
   leden: Readonly<Record<string, 'jeugdteamleider' | 'jeugdconsulent'>>,
+  /** Het begin van het nummer; een tweede aanvraag in dezelfde run heeft een eigen begin. */
+  nummer = 'JA-axe',
 ): Promise<string> {
   legTeamVast(team, gemeente);
   const id = idVanTeam(team);
-  const aanvraag = uniekId('JA-axe');
+  const aanvraag = uniekId(nummer);
   const [herkomst, kind, ouder] = [randomUUID(), randomUUID(), randomUUID()];
   const teamleden = await Promise.all(
     Object.entries(leden).map(async ([naam, rol]) => ({ team: id, medewerker: await medewerkerId(naam), rol })),
@@ -465,6 +467,34 @@ export async function maakJeugdbesluitBekendAlsTestgegeven(aanvraag: string, gem
           ${tijdstip}, '2027-02-01', '2027-07-31', 2, 'uur', 'per week')`.execute(trx);
       await sql`insert into jeugdtoewijzingstaak (toewijzing, reden, tijdstip)
         values (${toewijzing}, 'contactgegeven beoordelen', ${tijdstip})`.execute(trx);
+    });
+}
+
+/** De aanvraag ligt bij deze jeugdconsulent (R-041 van jeugd), zonder de weg via de teamleider. */
+export async function geefJeugdaanvraagAanAlsTestgegeven(
+  aanvraag: string,
+  gemeente: string,
+  consulent: string,
+): Promise<void> {
+  await sql`insert into jeugdtoewijzing (aanvraag, nummer, consulent, actor, tijdstip)
+    values (${aanvraag}, 1, ${await medewerkerId(consulent)}, 'u-testgegeven', '2026-11-03T09:00:00.000Z')`.execute(
+    alsBeheerder(gemeentecode(gemeente)),
+  );
+}
+
+/**
+ * De ouder trok zo'n aanvraag in, en het dossier is dicht (R-049 van jeugd). Als testgegeven voor de toegankelijkheidscheck:
+ * intrekken via de API vraagt een ouder en een kind die de gezagsbron kent. Geen auditregel, net als de andere testgegevens.
+ */
+export async function trekJeugdaanvraagInAlsTestgegeven(aanvraag: string, gemeente: string): Promise<void> {
+  const tijdstip = '2026-11-10T10:00:00.000Z';
+  await alsBeheerder(gemeentecode(gemeente))
+    .transaction()
+    .execute(async (trx) => {
+      await sql`insert into jeugdintrekking (aanvraag, ingetrokken_op, weg, actor, tijdstip)
+        values (${aanvraag}, '2026-11-09', 'telefoon', 'u-testgegeven', ${tijdstip})`.execute(trx);
+      await sql`insert into jeugdsluiting (aanvraag, actor, tijdstip, retouren_gezien)
+        values (${aanvraag}, 'u-testgegeven', ${tijdstip}, 0)`.execute(trx);
     });
 }
 

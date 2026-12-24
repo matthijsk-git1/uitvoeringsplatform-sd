@@ -93,6 +93,7 @@ describe('de route: toewijzen, zien, oppakken', () => {
       blokkade: null,
       woonplaats: { houdtTegen: 'woonplaats niet vastgelegd', vastgelegd: null },
       toewijzing: null,
+      intrekking: null,
       dossier: { geslotenOp: null, openstaand: ['besluit niet bekendgemaakt'], bezwaarTot: null, bewaring: null },
     });
     // Openen is geen oppakken.

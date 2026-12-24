@@ -29,7 +29,13 @@ export const afTeSluiten = (taak: string): AfTeSluitenTaak | undefined =>
   AF_TE_SLUITEN_TAKEN.find((t) => (t === 'toewijzing' ? taak.startsWith('toewijzing: ') : t === taak));
 
 /** De handelingen van de gemeente waarbij het gezag opnieuw wordt getoetst (R-039). */
-export const GETOETSTE_GEMEENTEHANDELINGEN = ['vaststellen', 'mailen', 'brief openen'] as const;
+export const GETOETSTE_GEMEENTEHANDELINGEN = [
+  'vaststellen',
+  'mailen',
+  'brief openen',
+  'intrekken',
+  'intrekkingsbrief openen',
+] as const;
 export type GetoetsteGemeentehandeling = (typeof GETOETSTE_GEMEENTEHANDELINGEN)[number];
 
 /** De uitkomst van één toets bij een handeling van de gemeente. */

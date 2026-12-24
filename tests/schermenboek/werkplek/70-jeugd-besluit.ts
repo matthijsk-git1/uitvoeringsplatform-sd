@@ -3,6 +3,7 @@ import {
   aangebodenJeugdbesluit,
   bekendgemaaktJeugdbesluit,
   conceptJeugdbesluit,
+  ingetrokkenJeugdbesluit,
   leegJeugdbesluit,
   perPostVerstuurdJeugdbesluit,
   teVersturenJeugdbesluit,
@@ -154,6 +155,13 @@ export const scherm: Scherm = {
       adres: ADRES,
       bff: { [BESLUIT]: ok(perPostVerstuurdJeugdbesluit) },
       klaar: (pagina) => pagina.getByText('Per post verstuurd op'),
+    },
+    {
+      naam: 'ingetrokken',
+      beschrijving: 'De ouder trok de aanvraag in: alleen lezen, en er komt geen besluit (R-049)',
+      adres: ADRES,
+      bff: { [BESLUIT]: ok(ingetrokkenJeugdbesluit) },
+      klaar: (pagina) => pagina.getByText(/ingetrokken/).first(),
     },
     {
       naam: 'niet-gevonden',

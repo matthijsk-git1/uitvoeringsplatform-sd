@@ -595,6 +595,7 @@ describe('de eigen aanvragen', () => {
         datumVanOntvangst: '2027-02-08',
         beslissing: { einddatum: '2027-04-05', uitleg: expect.stringContaining('5 april 2027') },
         besluit: null,
+        intrekking: null,
       },
     ]);
     const heel = await eigen.inzien(KAROLIEN, id);
@@ -795,6 +796,30 @@ describe('later alsnog instemmen met berichten via het portaal (R-037; AUD-004)'
     await expect(instemmen.stemIn(KAROLIEN, id)).rejects.toMatchObject({ reden: 'al vastgesteld' });
     expect(regels()).toMatchObject([geweigerd(id)]);
     expect(opslag.instemmingen).toEqual([]);
+  });
+
+  it('een ingetrokken aanvraag (R-049): de ouder ziet de dag en de bevestiging, en instemmen kan niet meer', async () => {
+    const { id, ouder } = await zonderInstemming();
+    expect(await eigen.inzien(KAROLIEN, id)).toMatchObject({ intrekking: null });
+    opslag.ingetrokken.set(id, '2027-02-09');
+    const zonderBericht = { intrekking: { ingetrokkenOp: '2027-02-09', bericht: null }, kanNogInstemmen: false };
+    expect(await eigen.inzien(KAROLIEN, id)).toMatchObject(zonderBericht);
+    opslag.audit = [];
+    await expect(instemmen.stemIn(KAROLIEN, id)).rejects.toMatchObject({ reden: 'ingetrokken' });
+    expect(regels()).toMatchObject([geweigerd(id)]);
+    expect(opslag.instemmingen).toEqual([]);
+
+    opslag.berichten.push({
+      id: 'bericht-in',
+      aanvraag: id,
+      persoon: ouder,
+      soort: 'aanvraag ingetrokken',
+      inhoud: {} as never,
+      toegankelijkOp: nu,
+    });
+    expect(await eigen.bekijk(KAROLIEN)).toMatchObject([
+      { besluit: null, intrekking: { ingetrokkenOp: '2027-02-09', bericht: 'bericht-in' } },
+    ]);
   });
 
   it('een blokkade, een andere gemeente en een onbekend nummer: hetzelfde antwoord', async () => {

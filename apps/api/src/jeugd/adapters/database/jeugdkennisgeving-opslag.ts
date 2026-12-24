@@ -15,17 +15,22 @@ import type { Gezagsbron } from '../../../personen/application/gezagsbron.js';
 import { parseBsn } from '../../../personen/domain/koppelen.js';
 import { JEUGDBERICHTSOORTEN } from '../../application/jeugdbericht.js';
 import { magNogZien, tekstBij } from '../../application/jeugdkennisgeving.js';
+import type { Bevoegdheidsvaststelling } from '../../application/jeugdopslag.js';
 import { uitLijst, voegVaststellingToe } from './jeugd-opslag.js';
 
 // De berichten van Jeugd voor de kennisgever (ADR-0031, aanvulling 2026-12-22, optie 2A; migratie 0050). Draait als de rol
 // kennisgever_<gemeente>. Ze leest de berichten alleen via de view `jeugdbericht_voor_kennisgeving`: zonder inhoud, en met de
 // BSN's van ouder en kind alleen zolang het bericht nog niet is afgehandeld. Een BSN gaat niet verder dan de gezagsbron.
 
+/** Per bericht de laatste gezagstoets die nog niet vastligt. */
+type OpenToetsen = Map<string, Bevoegdheidsvaststelling>;
+
 const opslagIn = (
   trx: Transaction<Schema>,
   gemeente: GemeenteId,
   bron: Gezagsbron,
   nieuwId: () => string,
+  openToetsen: OpenToetsen,
 ): Kennisgevingopslag => ({
   pogingen: async (bericht) =>
     (
@@ -47,7 +52,7 @@ const opslagIn = (
     if (rij === undefined) throw new Error('Een bericht van Jeugd zonder open kennisgeving');
     return magNogZien(
       bron,
-      { voegVaststellingToe: (v) => voegVaststellingToe(trx, v) },
+      { voegVaststellingToe: async (v) => void openToetsen.set(bericht, v) },
       gemeente,
       {
         aanvraag: rij.aanvraag,
@@ -62,7 +67,11 @@ const opslagIn = (
       nieuwId,
     );
   },
+  // De toets gaat samen met de poging de database in. Lukt dat na een verstuurde mail niet, dan komt de volgende ronde met dezelfde
+  // poging terug, zonder nieuwe toets: dan ligt de toets hier nog (R-039).
   voegPogingToe: async (poging) => {
+    const toets = openToetsen.get(poging.bericht);
+    if (toets !== undefined) await voegVaststellingToe(trx, toets);
     await trx.insertInto('jeugdkennisgeving').values(poging).execute();
   },
   schrijfAudit: async (regel) => {
@@ -73,6 +82,7 @@ const opslagIn = (
 export class JeugdkennisgevingOpslag implements Kennisgevingsbron {
   readonly objecttype = 'jeugdbericht';
   readonly plek = 'het portaal';
+  readonly #openToetsen: OpenToetsen = new Map();
 
   constructor(
     private readonly databases: GemeenteDatabases,
@@ -114,11 +124,16 @@ export class JeugdkennisgevingOpslag implements Kennisgevingsbron {
     bericht: string,
     werk: (opslag: Kennisgevingopslag) => Promise<T>,
   ): Promise<T | undefined> {
-    return this.databases
+    const uitkomst = await this.databases
       .voor(gemeente)
       .transaction()
       .execute(async (trx) =>
-        (await krijgtSlot(trx, bericht)) ? werk(opslagIn(trx, gemeente, this.bron, this.nieuwId)) : undefined,
+        (await krijgtSlot(trx, bericht))
+          ? werk(opslagIn(trx, gemeente, this.bron, this.nieuwId, this.#openToetsen))
+          : undefined,
       );
+    // Pas na de commit: faalt die, dan is er niets vastgelegd.
+    if (uitkomst !== undefined) this.#openToetsen.delete(bericht);
+    return uitkomst;
   }
 }

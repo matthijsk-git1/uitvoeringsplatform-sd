@@ -159,7 +159,7 @@ export interface VastgelegdeIntrekking {
 
 export interface Besluitstukken {
   readonly laatste: Besluitconcept | undefined;
-  /** Wie een versie opsloeg of aanbood: interne ID's, alleen om te toetsen. */
+  /** Wie een versie van de beoordeling of het concept opsloeg, of het concept aanbood: interne ID's, alleen om te toetsen (R-043). */
   readonly voorbereiders: readonly string[];
   readonly aanbiedingen: readonly Aanbieding[];
   /** De vastgestelde tekst, ook als ze nog niet is bekendgemaakt. */

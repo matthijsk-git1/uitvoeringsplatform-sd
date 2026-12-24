@@ -211,13 +211,14 @@ export class GeheugenJeugdwerk implements Jeugdwerktransacties {
       besluitstukken: async (aanvraag) => {
         const concepten = this.concepten.filter((c) => c.aanvraag === aanvraag);
         const aanbiedingen = this.aanbiedingen.filter((a) => a.aanvraag === aanvraag);
+        const beoordelingen = this.beoordelingen.filter((b) => b.aanvraag === aanvraag);
         const besluit = this.besluiten.find((b) => b.aanvraag === aanvraag);
         const verzending = this.verzendingen.find((v) => v.aanvraag === aanvraag);
         const intrekking = this.intrekkingen.find((i) => i.aanvraag === aanvraag);
         const bevestigd = this.berichten.some((b) => b.aanvraag === aanvraag && b.soort === 'aanvraag ingetrokken');
         return {
           laatste: concepten.at(-1),
-          voorbereiders: [...concepten, ...aanbiedingen].map((x) => x.actor),
+          voorbereiders: [...beoordelingen, ...concepten, ...aanbiedingen].map((x) => x.actor),
           aanbiedingen,
           vastgesteld: besluit?.besluit,
           bekendmaking:

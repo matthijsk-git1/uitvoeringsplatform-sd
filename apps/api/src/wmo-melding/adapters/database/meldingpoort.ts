@@ -121,6 +121,22 @@ export function meldingpoortIn(trx: Transaction<Schema>): Meldingpoort {
         .executeTakeFirstOrThrow();
       return Number(aantal);
     },
+    verslagauteurs: async (melding) => {
+      const rijen = await trx
+        .selectFrom('verslagversie')
+        .innerJoin('verslag', 'verslag.id', 'verslagversie.verslag')
+        .select('verslagversie.verstrekt_door as auteur')
+        .where('verslag.melding', '=', melding)
+        .union(
+          trx
+            .selectFrom('verslagconcept')
+            .innerJoin('verslag', 'verslag.id', 'verslagconcept.verslag')
+            .select('verslagconcept.bijgewerkt_door as auteur')
+            .where('verslag.melding', '=', melding),
+        )
+        .execute();
+      return rijen.map((r) => r.auteur);
+    },
     retourtaak: async (melding, taak) => {
       const rij = await trx
         .selectFrom('taak')

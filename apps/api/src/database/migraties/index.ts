@@ -65,6 +65,7 @@ import * as m0063 from './0063-inzending.js';
 import * as m0064 from './0064-taak-per-aanleiding.js';
 import * as m0065 from './0065-geschiedenis-inrichting.js';
 import * as m0066 from './0066-aanbieding-op-inrichting.js';
+import * as m0067 from './0067-instellingen-besluit-en-melden.js';
 
 // Statisch geïmporteerd, zodat de migraties ook na tsc werken (geen bestanden lezen van schijf).
 const alle: Record<string, Migration> = {
@@ -134,6 +135,7 @@ const alle: Record<string, Migration> = {
   '0064-taak-per-aanleiding': m0064,
   '0065-geschiedenis-inrichting': m0065,
   '0066-aanbieding-op-inrichting': m0066,
+  '0067-instellingen-besluit-en-melden': m0067,
 };
 
 export const migraties: MigrationProvider = {

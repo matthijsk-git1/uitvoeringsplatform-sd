@@ -24,6 +24,6 @@
   - BES-1 is een naam voor de lezer: de beschikking heeft geen eigen ID, en het object in de audit is de aanvraag
     `A-1` (ADR-0037).
   - Concept, opgesteld door Claude Code voor de eigenaar. De golden case schrijft Matthijs.
-  - Tara mag toetsen en daarna dezelfde beschikking vaststellen: alleen de rollen bepalen het (PL5).
+  - Tara mag toetsen en daarna dezelfde beschikking vaststellen: zij schreef niet mee aan het verslag of het concept (PL5; GC-223).
   - De namen van de standen zijn een voorstel (R-029; ADR-0037).
 - Opgesteld door / datum: Matthijs / 2026-12-20

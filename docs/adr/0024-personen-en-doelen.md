@@ -136,3 +136,17 @@ melding blijft gelden. De teamlijst en het portaal krijgen geen signaal.
 De reden, de toetser en de inhoud van het besluit worden hiervoor niet geselecteerd. Alleen na afzonderlijk
 openen van het besluit volgt een nieuwe controle van toewijzing, rol en doel `besluit voorbereiden`, met
 een eigen auditregel. Zie ADR-0037 voor de afleiding.
+
+## Aanvulling 2026-12-24 • Melden namens een ander staat uit, tenzij de gemeente het aanzet (AUD-031, migratie 0067)
+
+- Status: besloten. Akkoord van Matthijs op 2026-12-24 ("Ja, alle zes"). Vult P3 aan.
+
+- [F] Elke ingelogde inwoner kon via de API een melding doen op naam van een ander, ook een ouder zonder gezag voor het kind. De ouder met gezag zag
+  die melding niet. Het antwoord op een onbekend BSN was anders dan op een bekend BSN. Het portaal biedt melden namens een ander niet aan (ADR-0026).
+- Opties: (1) niets doen, het is een bekende [Q]; (2) uitzetten, met een instelling per gemeente; (3) eerst toetsen op gezag of machtiging. Optie 3 is
+  groter werk en heeft een bron voor machtigingen nodig die er nu niet is.
+- Besluit: optie 2 [P]. `gemeente_instelling.melden_namens_ander` staat standaard uit. Dan volgt `422` met een vaste reden en een auditregel, voordat het
+  BSN wordt opgezocht. Vlietdorp heeft de instelling aan, zodat de regels voor een melder namens getoetst blijven; Heuvelstad niet.
+- Gevolg: geen inwoner verliest iets op het scherm. Waar een gemeente het aanzet, geldt de [Q] van P3 nog: het systeem toetst daar niet of iemand
+  namens die ander mag melden.
+- Omkeerbaarheid: hoog. Down haalt de kolom weg.

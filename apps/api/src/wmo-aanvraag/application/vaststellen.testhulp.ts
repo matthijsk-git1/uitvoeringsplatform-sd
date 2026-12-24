@@ -80,6 +80,7 @@ export function opzet(toets: 'altijd' | 'nooit' = 'altijd') {
     functie: 'teammanager Wmo',
     mandaatbesluit: 'Mandaatbesluit Vlietdorp 2026 (synthetisch)',
     gemeentecode: '0518',
+    voorbereiderMagVaststellen: false,
   };
   opslag.meldingen = [
     {

@@ -309,6 +309,9 @@ describe('behandelen en verdelen op een echte database', () => {
       opgeslagenOp: NU,
       ontbreekt: [],
     });
+    // Zonder concept telt ook wie de beoordeling schreef als voorbereider (R-043, GC-224).
+    const stukken = await opslag.binnen(VLIETDORP, (o) => o.besluitstukken(aanvraag));
+    expect(stukken.voorbereiders).toEqual([JASMIJN.id]);
 
     const id = `JD-${run}`;
     const documenten = new JeugddocumentenBehandelen(

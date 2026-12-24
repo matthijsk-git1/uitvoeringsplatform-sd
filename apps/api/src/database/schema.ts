@@ -556,6 +556,10 @@ export interface GemeenteInstellingTabel {
   gemeentecode: string | null;
   /** Het Jeugdteam waar een aanvraag jeugdhulp terechtkomt (R-037 van jeugd; migratie 0045); null als er geen is. */
   jeugdteam: ColumnType<string | null, string | null | undefined, string | null>;
+  /** Mag wie het verslag of het concept schreef, vaststellen (R-030; migratie 0067)? Standaard niet. */
+  voorbereider_mag_vaststellen: Generated<boolean>;
+  /** Mag een inwoner melden namens een ander (R-007; migratie 0067)? Standaard niet. */
+  melden_namens_ander: Generated<boolean>;
 }
 
 /** De lijst met voorzieningen van de gemeente (R-025, R-028; PL3). Alleen de beheerrol schrijft. */

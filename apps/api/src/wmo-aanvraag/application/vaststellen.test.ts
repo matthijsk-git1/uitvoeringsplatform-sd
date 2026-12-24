@@ -250,10 +250,60 @@ describe('R-030 vaststellen en bekendmaken', () => {
     });
   });
 
+  it('GC-223: wie het verslag schreef, stelt het besluit niet vast, tenzij de gemeente dat toestaat', async () => {
+    const o = opzet();
+    await klaarVoorVaststellen(o);
+    // Tara schreef mee aan het verslag, en niet aan het concept.
+    o.opslag.verslagauteurs.set('M-1', ['C-15', 'T-1']);
+
+    // 1. Geweigerd met `eigen zaak`; er is geen beschikking, en precies één auditregel.
+    const antwoord = await fout(o.vaststellen.stelVast(TARA, 'A-1', { versie: 1, verslagversie: 1 }));
+    expect(antwoord).toBeInstanceOf(BeschikkingGeweigerd);
+    expect(antwoord).toMatchObject({ reden: 'eigen zaak' });
+    expect(o.opslag.beschikkingen).toEqual([]);
+    expect(o.regels()).toMatchObject([
+      {
+        actor: 'T-1',
+        handeling: 'vaststellen en bekendmaken geweigerd',
+        objecttype: 'beschikking',
+        objectId: 'A-1',
+        doel: 'besluit nemen',
+      },
+    ]);
+
+    // 2. Staat de gemeente het uitdrukkelijk toe, dan kan Tara het wel.
+    o.opslag.stelIn({ voorbereiderMagVaststellen: true });
+    expect(await o.vaststellen.stelVast(TARA, 'A-1', { versie: 1, verslagversie: 1 })).toMatchObject({
+      stand: 'bekendgemaakt',
+    });
+  });
+
+  it('Tobias, die niets voorbereidde, stelt vast terwijl Tara het verslag schreef (GC-223)', async () => {
+    const o = opzet();
+    await klaarVoorVaststellen(o);
+    o.opslag.verslagauteurs.set('M-1', ['C-15', 'T-1']);
+
+    const TOBIAS = { id: 'T-5', gemeente: vlietdorp, rollen: ['besluitvormer'] };
+    expect(await o.vaststellen.stelVast(TOBIAS, 'A-1', { versie: 1, verslagversie: 1 })).toMatchObject({
+      stand: 'bekendgemaakt',
+    });
+  });
+
+  it('AUD-032: wie het concept opsloeg of aanbood, stelt niet vast, ook zonder toets in de gemeente', async () => {
+    const o = opzet('nooit');
+    await klaarVoorVaststellen(o);
+
+    const FATIMA_MET_TWEE_ROLLEN = { ...FATIMA, rollen: ['consulent', 'besluitvormer'] };
+    expect(
+      await fout(o.vaststellen.stelVast(FATIMA_MET_TWEE_ROLLEN, 'A-1', { versie: 1, verslagversie: 1 })),
+    ).toMatchObject({ reden: 'eigen zaak' });
+    expect(o.opslag.beschikkingen).toEqual([]);
+  });
+
   it('zonder functie of mandaatbesluit in de configuratie geweigerd, met wat ontbreekt (GC-146)', async () => {
     const o = opzet();
     // Ook bij het aanbieden niet ingesteld: is het daarna weggehaald, dan is de aanbieding vervallen (GC-212).
-    o.opslag.instelling = { toets: 'altijd', functie: null, mandaatbesluit: null, gemeentecode: '0518' };
+    o.opslag.stelIn({ functie: null, mandaatbesluit: null });
     await klaarVoorVaststellen(o);
 
     const antwoord = await fout(o.vaststellen.stelVast(TARA, 'A-1', { versie: 1, verslagversie: 1 }));

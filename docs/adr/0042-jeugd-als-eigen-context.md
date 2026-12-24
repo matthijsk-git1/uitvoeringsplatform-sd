@@ -165,5 +165,6 @@ Twee vragen in J2: "wijst er bij jou nog iets naar deze persoon?" (voor het vern
 ## Open punten
 
 - [Q] Het portaal heet nu "Mijn Wmo". De nieuwe naam stelt Matthijs vast; J3 heeft hem niet veranderd.
-- [Q] "Wie zag mijn gegevens" (R-024) kent alleen Wmo-objecten. [P] Het scherm zegt sinds J3 dat jeugdhulp er nog niet volledig in staat; Jeugd
-  erbij is een eigen besluit (vraag 7 in het plan).
+- [Q] "Wie zag mijn gegevens" (R-024) kent alleen Wmo-objecten. [P] Het scherm zei sinds J3 dat jeugdhulp er nog niet volledig in staat; sinds
+  2026-12-24 zegt het dat wie een aanvraag voor jeugdhulp bekeek of behandelde, er niet in staat (AUD-035). Jeugd erbij is een eigen besluit (vraag 7 in
+  het plan): ook een ouder leest dan mee, en wat die ziet over het kind is een vraag aan de privacy officer.

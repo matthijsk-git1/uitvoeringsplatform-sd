@@ -68,8 +68,14 @@ export function BesluitenScherm() {
       )}
       {stand.soort === 'gevonden' && stand.besluiten.besluiten.length > 0 && (
         <Tabel
+          variant="overzicht"
           bijschrift="Besluiten: conceptbeschikkingen op volgorde van de uiterste beslisdatum"
-          kolommen={[{ kop: 'Zaak' }, { kop: 'Voorziening' }, { kop: 'Uiterste beslisdatum' }, { kop: 'Stand' }]}
+          kolommen={[
+            { kop: 'Zaak', smal: 'vrij' },
+            { kop: 'Voorziening' },
+            { kop: 'Uiterste beslisdatum' },
+            { kop: 'Stand' },
+          ]}
           rijen={stand.besluiten.besluiten.map((b) => ({
             sleutel: b.aanvraag,
             cellen: [

@@ -45,6 +45,11 @@
   vertical-align: middle;
 }
 
+/* Een kolomkop breekt niet midden in een woord, ook niet boven een kolom met korte waarden. */
+.uitvoeringsplatform-tabel--overzicht > thead > tr > th {
+  overflow-wrap: normal;
+}
+
 .uitvoeringsplatform-werkplek .uitvoeringsplatform-tabel--overzicht > thead > tr > th {
   color: var(--uitvoeringsplatform-color-ondersteunend);
   background-color: var(--uitvoeringsplatform-color-vlak);
@@ -113,6 +118,8 @@
   .uitvoeringsplatform-tabel__label {
     display: inline-block;
     min-inline-size: 6rem;
+    /* Een lang label raakt de waarde niet. */
+    margin-inline-end: 0.5rem;
     color: var(--uitvoeringsplatform-color-ondersteunend, currentColor);
   }
 
@@ -126,6 +133,14 @@
   }
 
   .uitvoeringsplatform-tabel__vrij:has(+ .uitvoeringsplatform-tabel__acties > :empty) {
+    grid-column: 1 / -1;
+  }
+
+  /* Staat er niets naast, dan krijgt de inhoud de hele regel; anders perst een brede knop verderop haar samen. */
+  .uitvoeringsplatform-tabel--overzicht
+    > tbody
+    > tr:not(:has(> .uitvoeringsplatform-tabel__accent))
+    > .uitvoeringsplatform-tabel__vrij:not(:has(+ .uitvoeringsplatform-tabel__acties)) {
     grid-column: 1 / -1;
   }
 

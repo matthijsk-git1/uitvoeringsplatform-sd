@@ -222,12 +222,16 @@ function Ingelogd({ keuze, pad }: { keuze: Keuze; pad: string }) {
   if (keuze.soort === 'geen rol') {
     // Zonder rol voor het scherm vraagt de werkplek de API niets; de API zou weigeren (403). Zonder rol consulent of
     // teamleider is er geen startscherm.
+    const start = leesPad('/', pad) !== undefined;
     return (
-      <Paragraph>
-        {leesPad('/', pad)
-          ? 'Voor jouw account is er nog geen werkvoorraad in deze werkplek.'
-          : 'Dit scherm is er niet voor jouw rol.'}
-      </Paragraph>
+      <>
+        <Heading level={1}>{start ? 'Nog geen werkvoorraad' : 'Geen toegang tot dit scherm'}</Heading>
+        <Paragraph>
+          {start
+            ? 'Voor jouw account is er nog geen werkvoorraad in deze werkplek.'
+            : 'Dit scherm is er niet voor jouw rol.'}
+        </Paragraph>
+      </>
     );
   }
   if (keuze.soort === 'onbekend') {

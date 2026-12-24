@@ -99,7 +99,7 @@ export function JeugddocumentenScherm({ id }: { id: string }) {
               uitleg="Een document opent niet in de werkplek: de browser slaat het op. De ouder ziet een document pas als je het vrijgeeft."
               bijschrift={`Documenten bij aanvraag ${id}`}
               kolommen={[
-                { kop: 'Document' },
+                { kop: 'Document', smal: 'vrij' },
                 { kop: 'Toegevoegd op' },
                 { kop: 'Bestand' },
                 { kop: 'Ziet de ouder het?' },

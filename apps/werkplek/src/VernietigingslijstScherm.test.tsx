@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
+import { celtekst } from './test/celtekst';
 import { gebruikNepBff, ok } from './test/nep-bff';
 import { consulent, teamleider } from './voorbeelden/ik';
 import { beideAkkoord, leeg, naUitzonderen, tweeZaken } from './voorbeelden/vernietigingslijst';
@@ -25,11 +26,7 @@ async function rijen(): Promise<string[][]> {
   return within(await tabel())
     .getAllByRole('row')
     .slice(1)
-    .map((r) =>
-      within(r)
-        .getAllByRole('cell')
-        .map((c) => c.textContent ?? ''),
-    );
+    .map((r) => within(r).getAllByRole('cell').map(celtekst));
 }
 
 const status = () => screen.getByRole('status').textContent;

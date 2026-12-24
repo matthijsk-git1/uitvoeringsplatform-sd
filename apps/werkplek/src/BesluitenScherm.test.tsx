@@ -2,6 +2,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { App } from './App';
 import type { Ik } from './bff/ik';
+import { celtekst } from './test/celtekst';
 import { gebruikNepBff, ok } from './test/nep-bff';
 import {
   bekendgemaaktBinnenTermijn,
@@ -47,11 +48,7 @@ describe('de lijst Besluiten', () => {
     const rijen = within(tabel)
       .getAllByRole('row')
       .slice(1)
-      .map((r) =>
-        within(r)
-          .getAllByRole('cell')
-          .map((c) => c.textContent),
-      );
+      .map((r) => within(r).getAllByRole('cell').map(celtekst));
     expect(rijen).toEqual([
       ['M-4', 'begeleiding', '27 november 2026', 'wacht op vaststellen'],
       ['M-6', 'hulp bij het huishouden', '1 december 2026', 'wacht op de toets'],
@@ -109,11 +106,12 @@ describe('de lijst Besluiten', () => {
 
     const tabel = await screen.findByRole('table', { name: /^Besluiten/ });
     const laatste = within(tabel).getAllByRole('row').at(-1) as HTMLElement;
-    expect(
-      within(laatste)
-        .getAllByRole('cell')
-        .map((c) => c.textContent),
-    ).toEqual(['M-0', 'begeleiding', 'onbekend', 'wacht op vaststellen']);
+    expect(within(laatste).getAllByRole('cell').map(celtekst)).toEqual([
+      'M-0',
+      'begeleiding',
+      'onbekend',
+      'wacht op vaststellen',
+    ]);
   });
 });
 

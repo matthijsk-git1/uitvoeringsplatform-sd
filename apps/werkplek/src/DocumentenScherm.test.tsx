@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { beforeEach, describe, expect, it } from 'vitest';
 import { App } from './App';
 import type { Document } from './bff/documenten';
+import { celtekst } from './test/celtekst';
 import { gebruikNepBff, ok, type Route } from './test/nep-bff';
 import {
   fotoVanDeConsulent,
@@ -41,10 +42,7 @@ async function status(): Promise<string | null> {
 
 const tabel = () => screen.getByRole('table', { name: 'Documenten bij melding M-1' });
 const rijen = () => within(tabel()).getAllByRole('row').slice(1);
-const cellen = (rij: HTMLElement) =>
-  within(rij)
-    .getAllByRole('cell')
-    .map((c) => c.textContent);
+const cellen = (rij: HTMLElement) => within(rij).getAllByRole('cell').map(celtekst);
 
 /** Vult het formulier in; zonder waarde blijft een veld leeg. */
 function vulIn({

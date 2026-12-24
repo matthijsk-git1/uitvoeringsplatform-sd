@@ -223,7 +223,7 @@ function Lijst({ id, documenten, ...afloop }: LijstProps) {
         uitleg="Een document opent niet in de werkplek: de browser slaat het op. Een nieuw document ziet de inwoner pas als je het vrijgeeft."
         bijschrift={`Documenten bij melding ${id}`}
         kolommen={[
-          { kop: 'Omschrijving' },
+          { kop: 'Omschrijving', smal: 'vrij' },
           { kop: 'Soort' },
           { kop: 'Herkomst' },
           { kop: 'Toegevoegd op' },

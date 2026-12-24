@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { App } from './App';
+import { celtekst } from './test/celtekst';
 import { gebruikNepBff, ok, type Route } from './test/nep-bff';
 import { beheerTeams, geenTeams, teamsVanTweeDomeinen } from './voorbeelden/beheer';
 import { beheerMedewerkers } from './voorbeelden/beheer-medewerkers';
@@ -89,14 +90,7 @@ describe('de teams', () => {
 
     const noord = await screen.findByRole('region', { name: 'Team Noord' });
     const rijen = within(within(noord).getByRole('table', { name: 'Leden van Team Noord' })).getAllByRole('row');
-    expect(
-      rijen.slice(1).map((r) =>
-        within(r)
-          .getAllByRole('cell')
-          .slice(0, 3)
-          .map((c) => c.textContent),
-      ),
-    ).toEqual([
+    expect(rijen.slice(1).map((r) => within(r).getAllByRole('cell').slice(0, 3).map(celtekst))).toEqual([
       ['Fatima Synthetisch', FATIMA, 'consulent'],
       ['Tara Synthetisch', TARA, 'teamleider'],
       ['(geen naam)', ZONDER_NAAM, 'consulent'],

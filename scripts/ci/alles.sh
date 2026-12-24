@@ -77,6 +77,9 @@ bash scripts/ci/test-back-upmap.sh
 stap "NetworkPolicy-controles van het cluster (LES-0007)" "Open waar dicht moet, of een mislukte exec, laat de controle falen; tegelijk per pod, in vaste volgorde"
 bash scripts/ci/test-netwerkcontroles.sh
 
+stap "Overdracht van back-up en herstel (LES-0029)" "Kapt kubectl een overdracht af, dan volgt een nieuwe poging of een fout; nooit een halve back-up"
+bash scripts/ci/test-overdracht.sh
+
 stap "Sonde van de herstelpod (ADR-0021)" "De sonde wacht begrensd op het netwerkbeleid van een verse pod, en meldt een doel dat open blijft"
 node scripts/ci/test-herstel-sonde.mjs
 

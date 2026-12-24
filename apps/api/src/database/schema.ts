@@ -10,6 +10,7 @@ export interface Schema {
   team_geschiedenis: TeamGeschiedenisTabel;
   teamlid_geschiedenis: TeamlidGeschiedenisTabel;
   medewerker_geschiedenis: MedewerkerGeschiedenisTabel;
+  inrichting_geschiedenis: InrichtingGeschiedenisTabel;
   herkomst: HerkomstTabel;
   persoon: PersoonTabel;
   betrokkenheid: BetrokkenheidTabel;
@@ -274,6 +275,18 @@ export interface MedewerkerGeschiedenisTabel extends GeschiedenisKolommen {
   medewerker: string;
   /** De naam erna; null bij verwijderen. Een persoonsgegeven van de medewerker (BE-I2). */
   weergavenaam: string | null;
+}
+
+/**
+ * Elke wijziging in de inrichting van een gemeente, met de rij ervoor en erna (migratie 0065, ADR-0051, R-050). Alleen de trigger schrijft hier;
+ * geen rol heeft er rechten op.
+ */
+export interface InrichtingGeschiedenisTabel extends GeschiedenisKolommen {
+  tabel: string;
+  /** De sleutel van de rij, delen gescheiden door `/`; bij `gemeente_instelling` de naam van de tabel. */
+  object: string;
+  oud: Record<string, unknown> | null;
+  nieuw: Record<string, unknown> | null;
 }
 
 /** Append-only; de app-rol heeft alleen SELECT en INSERT (ADR-0012). */

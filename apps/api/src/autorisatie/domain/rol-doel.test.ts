@@ -55,6 +55,8 @@ describe('R-005 welk doel bij welke rol past (ADR-0024 P6, besluit Q1 en K1)', (
     ['beheerder', 'toegang inrichten'],
     ['beheer', 'toegang inrichten'],
     ['beheer', 'gegevens veiligstellen'],
+    // ADR-0051: alleen de beheerrol van de database, tot er een beheerscherm is (AUD-014).
+    ['beheer', 'inrichting beheren'],
   ] as const)('%s mag %s', (rol, doel) => {
     expect(toetsDoel([rol], doel)).toEqual({ regel: 'R-005', toegestaan: true, rol });
   });
@@ -80,6 +82,9 @@ describe('R-005 welk doel bij welke rol past (ADR-0024 P6, besluit Q1 en K1)', (
     ['beheerder', 'werk verdelen'],
     ['beheerder', 'termijnen bewaken'],
     ['beheerder', 'gegevens veiligstellen'],
+    ['beheerder', 'inrichting beheren'],
+    ['teamleider', 'inrichting beheren'],
+    ['systeem', 'inrichting beheren'],
     ['beheer', 'onderzoek'],
     ['beheer', 'werk verdelen'],
     ['teamleider', 'toegang inrichten'],

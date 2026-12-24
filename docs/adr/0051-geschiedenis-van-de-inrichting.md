@@ -1,0 +1,57 @@
+# ADR-0051: De inrichting van een gemeente heeft een geschiedenis
+
+- Status: besloten
+- Datum: 2026-12-24
+- Beslisser: Matthijs (akkoord 2026-12-24 op het voorstel "inrichting met geschiedenis", AUD-015 en AUD-016)
+
+## Context
+
+- [F] De inrichting van een gemeente staat in haar database: toets en ondertekening (`gemeente_instelling`), voorzieningen, producten,
+  aanbieders, bewaartermijnen en verdeelregels. Alleen de beheerrol van de database kan die wijzigen.
+- [F] Een wijziging werkt direct door in lopende zaken en liet geen spoor na. Nagespeeld bij de audit: vijf wijzigingen, nul auditregels.
+- [F] Teams, lidmaatschappen en medewerkers hebben al een geschiedenis, geschreven door een trigger (ADR-0035).
+- De verwerkingsverantwoordelijke moet kunnen aantonen dat hij de beginselen naleeft (B-020 art. 5 lid 2 en art. 24 lid 1) [F]. Hoe dat in een
+  systeem moet, zegt de AVG niet. Dat elke wijziging een spoor nalaat, is een eigen productregel [P].
+
+## Opties
+
+### Optie A: een trigger en één tabel, met de rij ervoor en erna
+
+- Voor: elk pad laat een spoor na, ook een script. Een nieuwe tabel met inrichting vraagt alleen drie triggers.
+- Tegen: de waarden staan als jsonb, dus zonder types.
+
+### Optie B: per tabel een eigen geschiedenis, zoals bij teams
+
+- Voor: getypte kolommen.
+- Tegen: acht tabellen erbij, en elke kolom staat voortaan op twee plekken.
+
+### Optie C: vastleggen in een use case
+
+- Tegen: er is nog geen beheerscherm, en de beheerrol gaat buiten de toepassing om (LES-0009).
+
+## Besluit
+
+Optie A, met migratie 0065.
+
+- `inrichting_geschiedenis` groeit alleen. Per wijziging: wie, wanneer, welke tabel, welke rij, en de waarden ervoor en erna.
+- Elke wijziging geeft ook een auditregel, met alleen de tabel en de sleutel, en het nieuwe doel `inrichting beheren` (R-005). Dat doel hoort nu
+  alleen bij de beheerrol van de database. Een rol voor een beheerscherm hoort bij AUD-014.
+- De functies werken zoals die van ADR-0035: de trigger toetst wie wijzigt, een aparte functie van de beheerrol schrijft. Geen andere rol heeft
+  rechten op de geschiedenis of op die functie.
+- Rijen van vóór de migratie krijgen één regel `beginstand`, zonder tijdstip of naam, en zonder auditregel.
+- Een herstel schrijft zelf niets in de geschiedenis: die staat er daarna zoals in de back-up. De auditregels van na de back-up blijven (R-050).
+- Een nieuwe tabel met inrichting krijgt in haar eigen migratie dezelfde drie triggers, en een regel in `GEEN_ZAAK`
+  (`apps/api/src/archief/adapters/database/bewaring-opslag.ts`).
+
+## Gevolgen
+
+- Positief: achteraf is te zien wie een instelling wijzigde, wanneer, en wat er eerst stond.
+- Negatief: `scripts/lokaal.sh` en de testdrivers zetten bij elke start verdeelregels neer. Die geven nu ook regels in de geschiedenis en de audit.
+- Negatief: na een herstel zijn de waarden van een wijziging van na de back-up weg. Alleen de auditregel zegt nog dat ze er was.
+- Dit houdt niets tegen: een wijziging werkt nog steeds direct door. Het bewaken van een aangeboden besluit is AUD-016.
+- Geen ingangsdatum en geen goedkeuring door een tweede persoon; die horen bij het beheerscherm (AUD-014). Een andere bewaartermijn verschuift
+  nog steeds de vroegste dag van bestaande zaken (ADR-0040).
+- [A] De beheerrol is eigenaar van de tabellen en kan een trigger uitzetten (M6 in `docs/dreigingsmodel/werkvoorraad.md`).
+- [Q] Hoelang de geschiedenis bewaard blijft: archivaris, samen met die van teams (BE-A5 in `docs/dreigingsmodel/beheer.md`).
+- [Q] De grondslag van het doel `inrichting beheren`: privacy officer, met BE-A2.
+- Omkeerbaarheid: hoog. Down haalt de triggers en de geschiedenis weg; de stand en de auditregels blijven.

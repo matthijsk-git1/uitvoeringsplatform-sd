@@ -1,0 +1,310 @@
+import { randomUUID } from 'node:crypto';
+import { type Kysely, sql, type Transaction } from 'kysely';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { leesBeheerConfiguratie, leesConfiguratie } from '../gemeente/configuratie.js';
+import { maakPostgresDatabase } from '../gemeente/gemeente-databases.js';
+import * as m0065 from './migraties/0065-geschiedenis-inrichting.js';
+import type { Schema } from './schema.js';
+
+// Migratie 0065 (R-050; ADR-0051, AUD-015): elke wijziging in de inrichting geeft een rij in de geschiedenis, met de waarden ervoor en erna,
+// en een auditregel. Als beheerrol in één transactie die altijd teruggaat (LES-0011). Synthetische namen.
+const configuratie = leesConfiguratie(process.env);
+const beheer = leesBeheerConfiguratie(process.env);
+const run = randomUUID().slice(0, 8);
+
+let db: Kysely<Schema>;
+
+beforeAll(() => {
+  const vlietdorp = configuratie.gemeenten.find((g) => g.gemeente === 'vlietdorp');
+  if (!vlietdorp) throw new Error('Geen verbinding voor vlietdorp');
+  db = maakPostgresDatabase(
+    {
+      host: configuratie.host,
+      poort: configuratie.poort,
+      database: vlietdorp.database,
+      gebruiker: beheer.gebruiker,
+      wachtwoord: beheer.wachtwoord,
+    },
+    vlietdorp.gemeente,
+  );
+});
+
+afterAll(async () => {
+  await db?.destroy();
+});
+
+class TerugDraaien extends Error {}
+
+async function inTerugdraaiendeTransactie(stappen: (trx: Transaction<Schema>) => Promise<void>): Promise<void> {
+  await expect(
+    db.transaction().execute(async (trx) => {
+      await stappen(trx);
+      throw new TerugDraaien();
+    }),
+  ).rejects.toBeInstanceOf(TerugDraaien);
+}
+
+/** Probeert een stap en zet de transactie daarna terug naar vóór die stap; geeft de fout, of undefined. */
+async function probeer(trx: Transaction<Schema>, stap: () => Promise<unknown>): Promise<unknown> {
+  await sql`savepoint probeer`.execute(trx);
+  const fout = await stap().then(
+    () => undefined,
+    (f: unknown) => f,
+  );
+  await sql`rollback to savepoint probeer`.execute(trx);
+  return fout;
+}
+
+// Andere tests schrijven tegelijk in dezelfde database (LES-0011): alleen de regels van deze transactie.
+const geschiedenis = (trx: Transaction<Schema>, tabel: string) =>
+  trx
+    .selectFrom('inrichting_geschiedenis')
+    .select(['soort', 'object', 'oud', 'nieuw', 'actor', 'actortype'])
+    .where('tabel', '=', tabel)
+    .where(sql<boolean>`xmin::text = pg_current_xact_id()::text or tijdstip = now()`)
+    .orderBy('id')
+    .execute();
+const audit = (trx: Transaction<Schema>, tabel: string) =>
+  trx
+    .selectFrom('audit')
+    .select(['gemeente', 'actor', 'actortype', 'handeling', 'object_id', 'doel'])
+    .where('objecttype', '=', tabel)
+    .where('tijdstip', '=', sql<Date>`now()`)
+    .orderBy('id')
+    .execute();
+const stelIn = (trx: Transaction<Schema>, actor: string, doel: string) =>
+  sql`select set_config('uitvoeringsplatform.actor', ${actor}, true), set_config('uitvoeringsplatform.doel', ${doel}, true)`.execute(
+    trx,
+  );
+const ikZelf = async (trx: Transaction<Schema>) =>
+  (await sql<{ rol: string }>`select current_user as rol`.execute(trx)).rows[0]?.rol ?? '';
+
+/** Per tabel met inrichting een rij die er zeker is, een wijziging en de sleutel zoals de geschiedenis hem noemt. */
+const id = `proef-${run}`;
+const TABELLEN = [
+  {
+    tabel: 'gemeente_instelling',
+    zetNeer: [],
+    wijzig: `update gemeente_instelling set functie = 'Andere functie ${run}'`,
+    object: 'gemeente_instelling',
+  },
+  {
+    tabel: 'voorziening',
+    zetNeer: [`insert into voorziening (id, naam) values ('${id}', 'Proefvoorziening')`],
+    wijzig: `update voorziening set naam = 'Anders' where id = '${id}'`,
+    object: id,
+  },
+  {
+    tabel: 'aanbieder',
+    zetNeer: [`insert into aanbieder (id, naam, agb_code) values ('${id}', 'Proefaanbieder', '00000099')`],
+    wijzig: `update aanbieder set naam = 'Anders' where id = '${id}'`,
+    object: id,
+  },
+  {
+    tabel: 'voorziening_product',
+    zetNeer: [
+      `insert into aanbieder (id, naam, agb_code) values ('${id}', 'Proefaanbieder', '00000099')`,
+      `insert into voorziening (id, naam) values ('${id}', 'Proefvoorziening')`,
+      `insert into voorziening_product (voorziening, aanbieder, categorie, code) values ('${id}', '${id}', '01', 'PR1')`,
+    ],
+    wijzig: `update voorziening_product set code = 'PR2' where voorziening = '${id}'`,
+    object: id,
+  },
+  {
+    tabel: 'jeugdproduct',
+    zetNeer: [
+      `insert into aanbieder (id, naam, agb_code) values ('${id}', 'Proefaanbieder', '00000099')`,
+      `insert into jeugdproduct (voorziening, aanbieder, categorie, code) values ('jeugdhulp-ambulant', '${id}', '45', 'PR1')`,
+    ],
+    wijzig: `update jeugdproduct set code = 'PR2' where aanbieder = '${id}'`,
+    object: `jeugdhulp-ambulant/${id}`,
+  },
+  {
+    tabel: 'bewaarcategorie',
+    zetNeer: [],
+    wijzig: `update bewaarcategorie set bewaartermijn_jaren = 77 where nummer = '8.1.1'`,
+    object: '8.1.1',
+  },
+  {
+    tabel: 'verdeelregel',
+    zetNeer: [`insert into verdeelregel (id, versie, team, soort) values ('${id}', 990001, 'standaard', 'wijk')`],
+    wijzig: `update verdeelregel set soort = 'caseload' where id = '${id}'`,
+    object: `${id}/990001`,
+  },
+  {
+    tabel: 'verdeelregel_wijk',
+    zetNeer: [
+      `insert into verdeelregel (id, versie, team, soort) values ('${id}', 990001, 'standaard', 'wijk')`,
+      `insert into verdeelregel_wijk (regel, versie, wijkcode, consulent) values ('${id}', 990001, 'WK051801', 'c-1')`,
+    ],
+    wijzig: `update verdeelregel_wijk set consulent = 'c-2' where regel = '${id}'`,
+    object: `${id}/990001/WK051801`,
+  },
+] as const;
+
+async function voerUit(trx: Transaction<Schema>, opdrachten: readonly string[]): Promise<void> {
+  // nosemgrep: scripts.ci.semgrep.regels.kysely-sql-zonder-parameters -- vaste opdrachten uit deze test
+  for (const opdracht of opdrachten) await sql.raw(opdracht).execute(trx);
+}
+
+describe('migratie 0065: de geschiedenis van de inrichting', () => {
+  it('elke tabel met inrichting heeft de drie triggers', async () => {
+    const { rows } = await sql<{ tabel: string; triggers: string }>`
+      select c.relname as tabel, string_agg(t.tgname, ' ' order by t.tgname) as triggers
+      from pg_trigger t join pg_class c on c.oid = t.tgrelid
+      where t.tgname like 'inrichting_%' and c.relname <> 'inrichting_geschiedenis' group by 1 order by 1`.execute(db);
+    expect(rows).toEqual(
+      TABELLEN.map(({ tabel }) => ({
+        tabel,
+        triggers: 'inrichting_niet_legen inrichting_vastleggen inrichting_vastleggen_wijzigen',
+      })).toSorted((a, b) => (a.tabel < b.tabel ? -1 : 1)),
+    );
+  });
+
+  it.each(TABELLEN)(
+    '$tabel: een wijziging geeft één rij met de waarden ervoor en erna, en één auditregel',
+    async ({ tabel, zetNeer, wijzig, object }) => {
+      await inTerugdraaiendeTransactie(async (trx) => {
+        const actor = await ikZelf(trx);
+        await voerUit(trx, zetNeer);
+        const voor = (await geschiedenis(trx, tabel)).length;
+        const auditVoor = (await audit(trx, tabel)).length;
+        await voerUit(trx, [wijzig]);
+        const erbij = (await geschiedenis(trx, tabel)).slice(voor);
+        expect(erbij).toEqual([
+          {
+            soort: 'wijzigen',
+            object,
+            oud: expect.any(Object),
+            nieuw: expect.any(Object),
+            actor,
+            actortype: 'beheer',
+          },
+        ]);
+        expect(erbij[0]?.oud).not.toEqual(erbij[0]?.nieuw);
+        expect((await audit(trx, tabel)).slice(auditVoor)).toEqual([
+          {
+            gemeente: 'vlietdorp',
+            actor,
+            actortype: 'beheer',
+            handeling: 'wijzigen',
+            object_id: object,
+            doel: 'inrichting beheren',
+          },
+        ]);
+      });
+    },
+  );
+
+  it('toevoegen en verwijderen geven de hele rij; een update zonder verschil geeft niets', async () => {
+    await inTerugdraaiendeTransactie(async (trx) => {
+      const rij = { id, naam: 'Proefaanbieder', agb_code: '00000099' };
+      await trx.insertInto('aanbieder').values(rij).execute();
+      await trx.updateTable('aanbieder').set({ naam: 'Proefaanbieder' }).where('id', '=', id).execute();
+      await trx.deleteFrom('aanbieder').where('id', '=', id).execute();
+      expect((await geschiedenis(trx, 'aanbieder')).map(({ soort, oud, nieuw }) => ({ soort, oud, nieuw }))).toEqual([
+        { soort: 'toevoegen', oud: null, nieuw: rij },
+        { soort: 'verwijderen', oud: rij, nieuw: null },
+      ]);
+      expect((await audit(trx, 'aanbieder')).map((a) => a.handeling)).toEqual(['toevoegen', 'verwijderen']);
+    });
+  });
+
+  it('met actor en doel uit de transactie: de medewerker als actor; een ander doel weigert', async () => {
+    await inTerugdraaiendeTransactie(async (trx) => {
+      await stelIn(trx, `bram-${run}`, 'inrichting beheren');
+      await trx.updateTable('gemeente_instelling').set({ functie: 'Anders' }).execute();
+      expect(await geschiedenis(trx, 'gemeente_instelling')).toMatchObject([
+        { actor: `bram-${run}`, actortype: 'medewerker' },
+      ]);
+      expect(await audit(trx, 'gemeente_instelling')).toMatchObject([
+        { actor: `bram-${run}`, actortype: 'medewerker', doel: 'inrichting beheren' },
+      ]);
+      await stelIn(trx, `bram-${run}`, 'toegang inrichten');
+      expect(
+        String(await probeer(trx, () => trx.updateTable('gemeente_instelling').set({ functie: 'Nog' }).execute())),
+      ).toMatch(/ander doel dan inrichting beheren/);
+    });
+  });
+
+  it('een andere rol met schrijfrecht: zonder actor een fout, en met actor mag ze de schrijffunctie niet aanroepen', async () => {
+    await inTerugdraaiendeTransactie(async (trx) => {
+      const rol = `proefrol_${run}`;
+      // nosemgrep: scripts.ci.semgrep.regels.kysely-sql-zonder-parameters -- een rolnaam die deze test zelf maakt, geen invoer
+      await sql`create role ${sql.id(rol)} nologin`.execute(trx);
+      // nosemgrep: scripts.ci.semgrep.regels.kysely-sql-zonder-parameters -- een rolnaam die deze test zelf maakt, geen invoer
+      await sql`grant select, update on voorziening to ${sql.id(rol)}`.execute(trx);
+      // nosemgrep: scripts.ci.semgrep.regels.kysely-sql-zonder-parameters -- een rolnaam die deze test zelf maakt, geen invoer
+      await sql`set local role ${sql.id(rol)}`.execute(trx);
+      const wijzig = () => trx.updateTable('voorziening').set({ naam: 'Anders' }).execute();
+      expect(String(await probeer(trx, wijzig))).toMatch(/zonder actor: alleen de beheerrol/);
+      await stelIn(trx, 'iemand', 'inrichting beheren');
+      expect(String(await probeer(trx, wijzig))).toMatch(/permission denied for function inrichting_schrijven/);
+      await sql`reset role`.execute(trx);
+    });
+  });
+
+  it('geen enkele rol van de toepassing heeft rechten op de geschiedenis of de schrijffunctie', async () => {
+    const { rows } = await sql<{ rol: string }>`
+      select r.rolname as rol from pg_roles r
+      where r.rolname like '%\\_vlietdorp' and not r.rolsuper and (
+        has_function_privilege(r.oid, 'inrichting_schrijven(text, text, text, text, text, text, jsonb, jsonb)', 'EXECUTE')
+        or has_table_privilege(r.oid, 'inrichting_geschiedenis', 'SELECT, INSERT, UPDATE, DELETE, TRUNCATE'))`.execute(
+      db,
+    );
+    expect(rows).toEqual([]);
+  });
+
+  it('de schrijffunctie werkt alleen vanuit de trigger, ook voor de beheerrol', async () => {
+    await inTerugdraaiendeTransactie(async (trx) => {
+      const fout = await probeer(trx, () =>
+        sql`select inrichting_schrijven('aanbieder', 'x', 'verwijderen', 'nep', 'beheer', 'inrichting beheren', '{}'::jsonb, null)`.execute(
+          trx,
+        ),
+      );
+      expect(String(fout)).toMatch(/alleen de trigger/);
+    });
+  });
+
+  it.each([
+    ['wijzigen', 'update inrichting_geschiedenis set soort = soort', /de geschiedenis groeit alleen/],
+    ['verwijderen', 'delete from inrichting_geschiedenis', /de geschiedenis groeit alleen/],
+    ['legen', 'truncate inrichting_geschiedenis', /de geschiedenis groeit alleen/],
+    ['een tabel met inrichting legen', 'truncate voorziening cascade', /legen van .* kan niet/],
+  ])('%s weigert, ook voor de beheerrol', async (_soort, opdracht, melding) => {
+    await inTerugdraaiendeTransactie(async (trx) => {
+      expect(String(await probeer(trx, () => voerUit(trx, [opdracht])))).toMatch(melding);
+    });
+  });
+
+  it('down haalt alles weg; up geeft elke rij een beginstand, zonder auditregel, en nog eens up voegt niets toe', async () => {
+    await inTerugdraaiendeTransactie(async (trx) => {
+      await m0065.down(trx);
+      const rij = { id, naam: 'Van vóór de migratie', agb_code: '00000099' };
+      await trx.insertInto('aanbieder').values(rij).execute();
+      await m0065.up(trx);
+      await m0065.up(trx);
+
+      const over = trx.selectFrom('inrichting_geschiedenis').selectAll();
+      expect(await over.where('object', '=', id).execute()).toEqual([
+        {
+          id: expect.any(String),
+          soort: 'beginstand',
+          tijdstip: null,
+          actor: null,
+          actortype: null,
+          tabel: 'aanbieder',
+          object: id,
+          oud: null,
+          nieuw: rij,
+        },
+      ]);
+      const instelling = await over.where('tabel', '=', 'gemeente_instelling').execute();
+      expect(instelling).toMatchObject([{ soort: 'beginstand', object: 'gemeente_instelling' }]);
+      expect(await audit(trx, 'aanbieder')).toEqual([]);
+
+      await trx.updateTable('aanbieder').set({ naam: 'Anders' }).where('id', '=', id).execute();
+      expect((await geschiedenis(trx, 'aanbieder')).at(-1)).toMatchObject({ soort: 'wijzigen', oud: rij });
+    });
+  });
+});

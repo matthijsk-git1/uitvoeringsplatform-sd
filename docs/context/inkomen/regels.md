@@ -58,11 +58,12 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
 ## R-063 De volgorde van de beoordeling
 
 - Bron: B-080 r.o. 4.2 en 4.6 [F]; B-086 r.o. 4.2 [F]: de aanvrager maakt de feiten aannemelijk; B-007 art. 4:5 en 4:7 [F].
-- Regel: de consulent beantwoordt vier vragen, in deze volgorde. Bij de eerste "nee" stopt de beoordeling en volgt een afwijzing met die reden.
+- Regel: de consulent beantwoordt vier vragen, in deze volgorde. Is het antwoord op vraag 1, 2 of 3 "nee", dan stopt de beoordeling en volgt
+  een afwijzing met die reden. Vraag 4 komt pas daarna, en is een bedrag: de berekening (R-067) zegt welk deel de inwoner zelf draagt.
   1. Doen de kosten zich voor?
   2. Zijn ze in dit geval noodzakelijk, en tot welk bedrag (R-064)?
   3. Komen ze voort uit bijzondere omstandigheden?
-  4. Kan de inwoner ze zelf dragen (R-065)?
+  4. Welk deel kan de inwoner zelf dragen (R-065)? Niets of een deel: toekenning van de rest. Alles: afwijzing wegens draagkracht.
   - Wie aan de voorwaarden voldoet, heeft recht. Het systeem kent dus geen budgetplafond en geen reden "geen geld".
   - Ontbreekt er iets, dan vraagt de consulent één keer om aanvulling, met een termijn. Wijkt de gemeente af van wat de inwoner zelf opgaf en
     leidt dat tot een afwijzing, dan krijgt hij eerst gelegenheid te reageren.
@@ -102,9 +103,11 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - B-087 art. 5, 6 en 7 [F]: een voorbeeld van zulk beleid.
   - De percentages van onze twee gemeenten zijn verzonnen [A] (IB4).
 - Regel:
-  - Draagkracht = draagkracht uit vermogen + draagkracht uit inkomen, en is nooit lager dan nul.
-  - Uit vermogen: wat boven de vermogensgrens ligt, geheel. Dat is een beleidskeuze; de wet laat hier strenger en ruimer toe.
-  - Uit inkomen: (maandinkomen − vrijgesteld percentage × norm) × draagkrachtpercentage × aantal maanden.
+  - Draagkracht = draagkracht uit vermogen + draagkracht uit inkomen. **Elk van de twee is minstens nul, vóór het optellen.** Een laag inkomen maakt
+    draagkracht uit vermogen dus niet kleiner, en andersom.
+  - Uit vermogen: wat boven de vermogensgrens ligt, geheel; anders nul. Dat is een beleidskeuze; de wet laat hier strenger en ruimer toe.
+  - Uit inkomen: (maandinkomen − vrijgesteld percentage × norm) × draagkrachtpercentage × aantal maanden; bij een inkomen onder het
+    vrijgestelde bedrag nul.
   - De periode is twaalf maanden vanaf de eerste dag van de maand van aanvraag. De norm van die maand geldt voor de hele periode [P].
   - De parameters staan per gemeente en per periode vast, met de bron erbij (O2).
 
@@ -117,7 +120,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
 
   - De consulent kan gemotiveerd afwijken als het beleid voor deze inwoner onevenredig uitpakt (B-007 art. 4:84 [F]).
 - Open vragen: J6 (verandert de norm binnen de periode), U3 (welk inkomen, met of zonder vakantietoeslag), U4 (eerder gebruikte draagkracht).
-- Concept-cases: V-I3, V-I4, V-I6, V-I7.
+- Concept-cases: V-I3, V-I4, V-I6, V-I7, V-I17.
 
 ## R-066 Het drempelbedrag
 
@@ -141,7 +144,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - Een berekening legt vast: de invoer met herkomst, elke gebruikte parameter met ingangsdatum en bron, de regelversie, de stappen en de uitkomst.
     Ze verandert nooit meer. Opnieuw uitvoeren geeft hetzelfde bedrag, ook als er intussen nieuwe parameters zijn.
   - De inwoner ziet de stappen in gewone taal bij het besluit.
-- Concept-cases: V-I1 tot en met V-I7.
+- Concept-cases: V-I1 tot en met V-I7, V-I17.
 
 ## R-068 Besluiten en bekendmaken
 

@@ -89,6 +89,9 @@ besluit van drie jaar oud nog steeds uit te leggen moet zijn.
 | Gemeente [A] | vrijgesteld percentage, draagkrachtpercentage, draagkrachtperiode, drempelbedrag toepassen |
 
 - **Een correctie** is een nieuwe rij voor dezelfde periode met een latere registratie. De laatst geregistreerde telt voor nieuwe berekeningen; de oude blijft staan.
+- Verandert een gebruikte rij tussen aanbieden en vaststellen, dan weigert het vaststellen en gaat het voorstel terug naar de consulent. Niemand stelt ongemerkt
+  iets anders vast dan er is aangeboden (dezelfde gedachte als AUD-016).
+- Elke wijziging schrijft een auditregel, op de manier die AUD-015 voor de andere instellingen kiest.
 - Welke rij geldt, volgt uit de eerste dag van de maand van aanvraag (R-065), en niet uit de datum van vandaag.
 - Het beleid van een gemeente komt in de PoC uit een migratie, net als nu de instellingen. Een scherm voor beheer is een later besluit.
 

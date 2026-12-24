@@ -28,3 +28,5 @@ personen zijn verzonnen: Nora (inwoner), Ivo (inkomensconsulent), Ines (inkomens
 | V-I17 | Vermogen boven de grens, inkomen eronder | R-065, R-067 |
 | V-I18 | Twee keer een lagere eigen bijdrage, en nooit meer terug dan toegekend | R-068, R-070 |
 | V-I19 | Zonder norm voor de maand van aanvraag wordt er niet gerekend | R-065 |
+| V-I20 | Het betaalproces stopt tussen de aanname en het opslaan | R-069 |
+| V-I21 | De database gaat verloren na een betaling | R-069 |

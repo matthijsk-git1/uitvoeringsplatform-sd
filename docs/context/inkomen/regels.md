@@ -169,10 +169,11 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - Standen: `klaargezet`, `vrijgegeven`, `aangeboden`, `aangenomen`, `uitgevoerd`, `geweigerd` en `onbekend`.
   - Komt er geen antwoord, dan is de stand `onbekend`. Het systeem biedt de opdracht dan niet opnieuw aan, maar vraagt de stand op bij het kenmerk. Geeft dat
     geen uitsluitsel, dan komt er een taak voor een mens.
+  - Na een herstel uit een back-up staat het betalen van die gemeente stil, tot een mens elke open opdracht met het financiële systeem heeft vergeleken (ADR-0049).
   - De rekening staat op naam van de inwoner. Betalen aan de advocaat zit niet in deze route.
   - Wijzigt het rekeningnummer na de toekenning, dan vervalt een vrijgave die nog niet is aangeboden.
 - Open vragen: F2, F3, F4 en F5 (is deze bijstand belast).
-- Concept-cases: V-I1, V-I8, V-I9, V-I10, V-I11, V-I12.
+- Concept-cases: V-I1, V-I8, V-I9, V-I10, V-I11, V-I12, V-I20, V-I21.
 
 ## R-070 De eigen bijdrage wordt later lager
 

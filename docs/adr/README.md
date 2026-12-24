@@ -51,3 +51,5 @@ op basis van `0000-sjabloon.md`. Status: voorgesteld, besloten of vervangen.
 | [0044](0044-verzendproces-delen-en-ijw.md) | Het verzendproces delen, en iJw als tweede berichtenformaat | besloten |
 | [0047](0047-besluitenreeks-en-twee-data-bij-een-feit.md) | Inkomen: besluiten in een reeks, en twee data bij een feit | voorgesteld |
 | [0048](0048-normen-als-gegevens-regels-als-code.md) | Inkomen: normen als gegevens, rekenregels als code met een versie | voorgesteld |
+| [0049](0049-betaalopdracht-en-herstel.md) | Inkomen: de betaalopdracht, het betaaljournaal en herstel | voorgesteld |
+| [0050](0050-databaserollen-voor-inkomen.md) | Inkomen: eigen databaserollen voor het domein en voor het betaalproces | voorgesteld |

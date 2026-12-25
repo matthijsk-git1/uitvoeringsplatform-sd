@@ -14,6 +14,7 @@ import {
   type RedenNietVaststellen,
   redenNietVaststellen,
   stelBesluitOp,
+  toetsTerugstuurreden,
   type VasteTekst,
 } from '../domain/besluit.js';
 import { opBeslisdatum } from '../domain/toewijzen.js';
@@ -51,6 +52,7 @@ const DOEL: Doel = 'jeugdbesluit nemen';
 const ROL = 'jeugdbesluitvormer';
 const VASTSTELLEN = 'vaststellen en bekendmaken';
 const VASTSTELLEN_VOOR_POST = 'vaststellen';
+const TERUGSTUREN = 'terugsturen';
 
 /** Een regel in de lijst: vaste velden, zonder inhoud en zonder naam van het kind. */
 export interface JeugdbesluitInDeLijst {
@@ -134,10 +136,31 @@ async function aangeboden(
   if (stukken.aanbiedingen.length === 0) return { weigering: new JeugdaanvraagNietGevonden() };
   const vast = redenNietMeerTeWijzigen(stand);
   if (vast !== null) return { weigering: new JeugdstandPastNiet(vast) };
+  if (stand === 'teruggestuurd') return { weigering: new JeugdstandPastNiet(stand) };
   if (stand !== 'wacht op vaststellen' || stukken.laatste === undefined || beoordeling === undefined) {
     return { weigering: new JeugdstandPastNiet(inrichtingVeranderd ? 'inrichting veranderd' : 'concept veranderd') };
   }
   return { aanvraag, concept: stukken.laatste, beoordeling, voorbereiders: stukken.voorbereiders };
+}
+
+/** De versies die de besluitvormer zag. */
+type GezieneVersies = Pick<JeugdbesluitTerVaststelling, 'versie' | 'beoordelingsversie'>;
+
+/** Zoals `aangeboden`, en precies zoals de besluitvormer het las. */
+async function aangebodenEnGezien(
+  opslag: Jeugdwerkopslag,
+  besluitvormer: Jeugdmedewerker,
+  id: string,
+  gezien: GezieneVersies,
+): Promise<Aangeboden | { readonly weigering: Error }> {
+  const ligt = await aangeboden(opslag, besluitvormer, id);
+  if ('weigering' in ligt) return ligt;
+  if (ligt.concept.versie !== gezien.versie) return { weigering: new JeugdstandPastNiet('concept veranderd') };
+  // De beoordeling kan veranderen en opnieuw worden aangeboden bij hetzelfde concept.
+  if (ligt.beoordeling.versie !== gezien.beoordelingsversie) {
+    return { weigering: new JeugdstandPastNiet('beoordeling veranderd') };
+  }
+  return ligt;
 }
 
 /** Wat het vaststellen tegenhoudt. Een blokkade gaat voor wat de bron zei, ook als ze er net bij kwam (V-J6). */
@@ -232,26 +255,12 @@ export class Jeugdbesluiten {
     return gevonden;
   }
 
-  async stelVast(
-    besluitvormer: Jeugdmedewerker,
-    id: string,
-    /** De versies die de besluitvormer zag. */
-    gezien: Pick<JeugdbesluitTerVaststelling, 'versie' | 'beoordelingsversie'>,
-  ): Promise<JeugdbesluitVastgesteld> {
+  async stelVast(besluitvormer: Jeugdmedewerker, id: string, gezien: GezieneVersies): Promise<JeugdbesluitVastgesteld> {
     const { gemeente } = besluitvormer;
     const tijdstip = this.nu();
     const regel = (handeling: string) => this.#regel(besluitvormer, handeling, id);
 
-    const ligtKlaar = async (opslag: Jeugdwerkopslag): Promise<Aangeboden | { readonly weigering: Error }> => {
-      const ligt = await aangeboden(opslag, besluitvormer, id);
-      if ('weigering' in ligt) return ligt;
-      if (ligt.concept.versie !== gezien.versie) return { weigering: new JeugdstandPastNiet('concept veranderd') };
-      // De beoordeling kan veranderen en opnieuw worden aangeboden bij hetzelfde concept.
-      if (ligt.beoordeling.versie !== gezien.beoordelingsversie) {
-        return { weigering: new JeugdstandPastNiet('beoordeling veranderd') };
-      }
-      return ligt;
-    };
+    const ligtKlaar = (opslag: Jeugdwerkopslag) => aangebodenEnGezien(opslag, besluitvormer, id, gezien);
     const geweigerd = async (opslag: Jeugdwerkopslag, weigering: Error) => {
       await opslag.schrijfAudit(regel(`${VASTSTELLEN} geweigerd`));
       return { weigering };
@@ -318,6 +327,48 @@ export class Jeugdbesluiten {
           return { klaar: { id, dagtekening, bezwaarTot: besluit.bezwaarTot } };
         }),
       auditInNieuweTransactie(this.transacties, gemeente, regel(`${VASTSTELLEN} bezet`)),
+    );
+    if ('weigering' in uitkomst) throw uitkomst.weigering;
+    return uitkomst.klaar;
+  }
+
+  /**
+   * Terug naar de consulent, met waarom (AUD-066). De beslistermijn loopt door. Het gezag doet er hier niet toe: er gaat niets naar de
+   * ouder. Wie zelf voorbereidde, stuurt ook niet terug (R-043, zoals de toets bij de Wmo).
+   */
+  async stuurTerug(
+    besluitvormer: Jeugdmedewerker,
+    id: string,
+    gezien: GezieneVersies,
+    invoer: string,
+  ): Promise<{ readonly id: string }> {
+    const { gemeente } = besluitvormer;
+    const regel = (handeling: string) => this.#regel(besluitvormer, handeling, id);
+    const uitkomst = await metAuditBijBezet(
+      () =>
+        this.transacties.binnen(gemeente, async (opslag) => {
+          const geweigerd = async (weigering: Error) => {
+            await opslag.schrijfAudit(regel(`${TERUGSTUREN} geweigerd`));
+            return { weigering };
+          };
+          await opslag.vergrendelAanvraag(id);
+          const ligt = await aangebodenEnGezien(opslag, besluitvormer, id, gezien);
+          if ('weigering' in ligt) return geweigerd(ligt.weigering);
+          if (ligt.voorbereiders.includes(besluitvormer.id)) return geweigerd(new JeugdinvoerGeweigerd('eigen zaak'));
+          const toets = toetsTerugstuurreden(invoer);
+          if (!toets.geldig) return geweigerd(new JeugdinvoerGeweigerd(toets.fout));
+          await opslag.voegTerugsturingToe({
+            aanvraag: id,
+            concept: ligt.concept.versie,
+            beoordeling: ligt.beoordeling.versie,
+            reden: toets.reden,
+            tijdstip: this.nu(),
+            actor: besluitvormer.id,
+          });
+          await opslag.schrijfAudit(regel(TERUGSTUREN));
+          return { klaar: { id } };
+        }),
+      auditInNieuweTransactie(this.transacties, gemeente, regel(`${TERUGSTUREN} bezet`)),
     );
     if ('weigering' in uitkomst) throw uitkomst.weigering;
     return uitkomst.klaar;

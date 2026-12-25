@@ -32,6 +32,8 @@ const conceptSchema = z.strictObject({
 });
 const versieSchema = z.strictObject({ versie });
 const gezienSchema = z.strictObject({ versie, beoordelingsversie: versie });
+// Ruimer dan de grens van het domein: te lang geeft daar 422 met de reden.
+const terugSchema = z.strictObject({ versie, beoordelingsversie: versie, reden: z.string().max(4_000).default('') });
 const opnieuwSchema = z.strictObject({ telefoon: keuze });
 // De inhoud toetst de use case (422 met de reden).
 const verzendingSchema = z.strictObject({ dag: keuze });
@@ -188,5 +190,19 @@ export class JeugdbesluitController {
     const aanvraag = leesId(id);
     const gezien = lees(gezienSchema, body);
     return metHttpFout(() => this.besluiten.stelVast(gebruiker, aanvraag, gezien));
+  }
+
+  /** Terug naar de consulent, met een reden; 422 zonder. 409 als het concept of de beoordeling intussen veranderde (R-043). */
+  @Post('besluiten/:id/terugsturen')
+  @HttpCode(200)
+  @ToegangInUseCase()
+  stuurTerug(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('id') id: unknown,
+    @Body() body: unknown,
+  ): Promise<{ readonly id: string }> {
+    const aanvraag = leesId(id);
+    const { reden, ...gezien } = lees(terugSchema, body);
+    return metHttpFout(() => this.besluiten.stuurTerug(gebruiker, aanvraag, gezien, reden));
   }
 }

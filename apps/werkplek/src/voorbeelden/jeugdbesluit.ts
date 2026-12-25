@@ -11,6 +11,7 @@ export const leegJeugdbesluit: JeugdbesluitVoorbereiden = {
   datumVanOntvangst: '2027-02-08',
   stand: 'geen concept',
   inrichtingVeranderd: false,
+  teruggestuurd: null,
   versie: 0,
   opgeslagenOp: null,
   aanbieders: [
@@ -58,6 +59,24 @@ export const conceptJeugdbesluit: JeugdbesluitVoorbereiden = {
 export const opnieuwAanTeBiedenJeugdbesluit: JeugdbesluitVoorbereiden = {
   ...conceptJeugdbesluit,
   inrichtingVeranderd: true,
+};
+
+/** De jeugdbesluitvormer stuurde het terug, met waarom (R-043, AUD-066). */
+export const teruggestuurdJeugdbesluit: JeugdbesluitVoorbereiden = {
+  ...conceptJeugdbesluit,
+  stand: 'teruggestuurd',
+  teruggestuurd: {
+    reden: 'Leg uit waarom twee uur per week genoeg is.\nEn waarom oma niet vaker kan helpen. (synthetisch)',
+    tijdstip: '2027-02-19T08:15:00.000Z',
+  },
+};
+
+/** Daarna een nieuwe versie opgeslagen, en nog niet opnieuw aangeboden: de reden staat er nog. */
+export const aangepastNaTerugsturenJeugdbesluit: JeugdbesluitVoorbereiden = {
+  ...teruggestuurdJeugdbesluit,
+  stand: 'concept',
+  versie: 3,
+  opgeslagenOp: '2027-02-19T09:00:00.000Z',
 };
 
 /** De gemeente stelde voor Jeugd nog geen functie en mandaatbesluit in: aanbieden kan dan niet (R-043). */

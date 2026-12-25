@@ -33,6 +33,7 @@ export type { Eenheid, Frequentie };
 /** [P] Grenzen tegen misbruik. */
 export const MOTIVERING_MAX = 10_000;
 export const REDEN_MAX = 500;
+const TERUGSTUURREDEN_MAX = 2000;
 const VOLUME_MAX = 9999;
 
 /** Wat de jeugdconsulent invult; een concept mag onvolledig zijn. */
@@ -191,6 +192,7 @@ export const BESLUITSTANDEN = [
   'geen concept',
   'concept',
   'wacht op vaststellen',
+  'teruggestuurd',
   'vastgesteld, nog te versturen',
   'bekendgemaakt',
   'ingetrokken',
@@ -220,6 +222,8 @@ export function standVanBesluit(verloop: {
   readonly versie: number;
   /** Is precies die versie aangeboden, met de laatste versie van de beoordeling en de ondertekening van nu? */
   readonly aangeboden: boolean;
+  /** Stuurde de jeugdbesluitvormer precies die versie, met die beoordeling, terug? */
+  readonly teruggestuurd: boolean;
   readonly vastgesteld: boolean;
   readonly bekendgemaakt: boolean;
   /** Trok de ouder de aanvraag in (R-049)? Dan komt er geen besluit. */
@@ -229,7 +233,21 @@ export function standVanBesluit(verloop: {
   if (verloop.bekendgemaakt) return 'bekendgemaakt';
   if (verloop.vastgesteld) return 'vastgesteld, nog te versturen';
   if (verloop.versie === 0) return 'geen concept';
+  // Zoals bij de Wmo: wijzigt de gemeente daarna de ondertekening, dan blijft teruggestuurd teruggestuurd.
+  if (verloop.teruggestuurd) return 'teruggestuurd';
   return verloop.aangeboden ? 'wacht op vaststellen' : 'concept';
+}
+
+/** Waarom het besluit nog niet goed is, in vrije tekst over een kind: nooit loggen, nooit in de audit (R-043; AUD-066). */
+export function toetsTerugstuurreden(
+  invoer: string,
+):
+  | { readonly geldig: true; readonly reden: string }
+  | { readonly geldig: false; readonly fout: 'reden ontbreekt' | 'reden te lang' } {
+  const reden = invoer.trim();
+  if (reden === '') return { geldig: false, fout: 'reden ontbreekt' };
+  if (reden.length > TERUGSTUURREDEN_MAX) return { geldig: false, fout: 'reden te lang' };
+  return { geldig: true, reden };
 }
 
 /** Waarom de gemeente deze ouder nu niets over het besluit laat weten (R-039). */

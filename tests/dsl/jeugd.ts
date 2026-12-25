@@ -221,6 +221,11 @@ export const ProbeerDeToekenningVanJeugdhulpVastTeStellen = () =>
     weigering = 'geweigerd' in uitkomst ? uitkomst : { geweigerd: '(niet geweigerd)' };
   });
 
+export const StuurDeToekenningVanJeugdhulpTerug = (reden: string) =>
+  Interaction.where(`#actor stuurt de toekenning van jeugdhulp terug met de reden ${reden}`, (actor) =>
+    WerkMetJeugd.as(actor).stuurBesluitTerug(nummerVanDeAanvraag(), reden),
+  );
+
 export const VerstuurHetBesluitPerPost = () =>
   Interaction.where(`#actor opent de brief met het besluit en legt vast dat hij is verstuurd`, async (actor) => {
     const dag = vandaag();
@@ -460,6 +465,11 @@ export const HoeHetMetDeJeugdhulpVerderGing = () =>
 
 export const HetJeugddossier = () =>
   Question.about('het jeugddossier', (actor) => WerkMetJeugd.as(actor).dossier(nummerVanDeAanvraag()));
+
+export const RedenVanHetTerugsturenVanJeugdhulp = () =>
+  Question.about('de reden waarom het besluit over jeugdhulp is teruggestuurd', (actor) =>
+    WerkMetJeugd.as(actor).redenVanHetTerugsturen(nummerVanDeAanvraag()),
+  );
 
 export const OpslaanVanDeBeoordeling = () =>
   Question.about('wat er gebeurt bij het opslaan van de beoordeling', (actor) =>

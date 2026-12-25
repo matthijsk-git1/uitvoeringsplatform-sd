@@ -11,6 +11,7 @@ import {
   ontbreektInBesluit,
   redenNietVaststellen,
   standVanBesluit,
+  toetsTerugstuurreden,
   stelBesluitOp,
   toetsBesluitinvoer,
   toetsVerzenddag,
@@ -81,19 +82,39 @@ it('GC-219: een ingangsdatum met het jaartal 0027 of 2014 kan niet; de eerste da
 });
 
 describe('de stand', () => {
-  const NIETS = { versie: 0, aangeboden: false, vastgesteld: false, bekendgemaakt: false, ingetrokken: false };
+  const NIETS = {
+    versie: 0,
+    aangeboden: false,
+    teruggestuurd: false,
+    vastgesteld: false,
+    bekendgemaakt: false,
+    ingetrokken: false,
+  };
 
   it.each([
     [{}, 'geen concept'],
     [{ versie: 2 }, 'concept'],
     [{ versie: 2, aangeboden: true }, 'wacht op vaststellen'],
+    [{ versie: 2, aangeboden: true, teruggestuurd: true }, 'teruggestuurd'],
+    // De gemeente wijzigde daarna ook nog wie er ondertekent: teruggestuurd blijft teruggestuurd.
+    [{ versie: 2, teruggestuurd: true }, 'teruggestuurd'],
     [{ versie: 2, aangeboden: true, vastgesteld: true }, 'vastgesteld, nog te versturen'],
     [{ versie: 2, aangeboden: true, vastgesteld: true, bekendgemaakt: true }, 'bekendgemaakt'],
     // R-049: ingetrokken gaat voor elk concept, ook als het al was aangeboden.
     [{ ingetrokken: true }, 'ingetrokken'],
     [{ versie: 2, aangeboden: true, ingetrokken: true }, 'ingetrokken'],
+    [{ versie: 2, aangeboden: true, teruggestuurd: true, ingetrokken: true }, 'ingetrokken'],
   ] as const)('%j is "%s"', (verloop, stand) => {
     expect(standVanBesluit({ ...NIETS, ...verloop })).toBe(stand);
+  });
+});
+
+describe('de reden van terugsturen', () => {
+  it('is verplicht en hoogstens 2000 tekens, zonder witruimte eromheen', () => {
+    expect(toetsTerugstuurreden('  Leg uit waarom.\n')).toEqual({ geldig: true, reden: 'Leg uit waarom.' });
+    expect(toetsTerugstuurreden(' \n ')).toEqual({ geldig: false, fout: 'reden ontbreekt' });
+    expect(toetsTerugstuurreden('x'.repeat(2000))).toMatchObject({ geldig: true });
+    expect(toetsTerugstuurreden('x'.repeat(2001))).toEqual({ geldig: false, fout: 'reden te lang' });
   });
 });
 

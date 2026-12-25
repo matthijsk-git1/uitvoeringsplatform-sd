@@ -8,6 +8,7 @@ const zaak = {
   laatsteUitkomst: undefined,
   leeftijd: 10,
   toetsen: [],
+  teruggestuurd: false,
   opnieuwAanbieden: false,
   teVersturen: false,
   bekendgemaakt: false,
@@ -67,6 +68,11 @@ describe('de open taken van een aanvraag', () => {
   it('de gemeente wijzigde de ondertekening na het aanbieden: een taak tot er opnieuw is aangeboden, die niemand met de hand dichtdoet', () => {
     expect(openTaken({ ...zaak, opnieuwAanbieden: true })).toEqual(['besluit opnieuw aanbieden']);
     expect(afTeSluiten('besluit opnieuw aanbieden')).toBeUndefined();
+  });
+
+  it('teruggestuurd: een taak tot er opnieuw is aangeboden, die niemand met de hand dichtdoet (AUD-066)', () => {
+    expect(openTaken({ ...zaak, teruggestuurd: true })).toEqual(['besluit teruggestuurd']);
+    expect(afTeSluiten('besluit teruggestuurd')).toBeUndefined();
   });
 
   it('vastgesteld voor de post: een taak tot het besluit is verstuurd, die niemand met de hand dichtdoet', () => {

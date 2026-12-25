@@ -74,6 +74,7 @@ export interface Schema {
   jeugdproduct: JeugdproductTabel;
   jeugdbesluitconcept: JeugdbesluitconceptTabel;
   jeugdaanbieding: JeugdaanbiedingTabel;
+  jeugdterugsturing: JeugdterugsturingTabel;
   jeugdbesluit: JeugdbesluitTabel;
   jeugdbesluit_verzending: JeugdbesluitVerzendingTabel;
   jeugdbericht: JeugdberichtTabel;
@@ -1040,6 +1041,17 @@ export interface JeugdaanbiedingTabel {
   ondertekening_vastgelegd: ColumnType<boolean, true, never>;
   functie: string | null;
   mandaatbesluit: string | null;
+  actor: string;
+  tijdstip: ColumnType<Date, string, never>;
+}
+
+/** De jeugdbesluitvormer stuurde een aanbieding terug (R-043 van jeugd, migratie 0073); hoogstens één per aanbieding. */
+export interface JeugdterugsturingTabel {
+  aanvraag: string;
+  concept: number;
+  beoordeling: number;
+  /** Vrije tekst over een kind: nooit loggen, nooit in de audit. */
+  reden: string;
   actor: string;
   tijdstip: ColumnType<Date, string, never>;
 }

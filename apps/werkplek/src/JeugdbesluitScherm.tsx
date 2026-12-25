@@ -47,6 +47,7 @@ const STANDEN: Record<Besluitstand, string> = {
   concept: 'Het concept is opgeslagen en nog niet aangeboden.',
   'wacht op vaststellen':
     'Het besluit is aangeboden en wacht op vaststellen. Sla je iets anders op, dan bied je het daarna opnieuw aan.',
+  teruggestuurd: 'De jeugdbesluitvormer stuurde het besluit terug. Pas het aan en bied het opnieuw aan.',
   'vastgesteld, nog te versturen': 'Het besluit is vastgesteld, en moet nog per post naar de ouder.',
   bekendgemaakt: 'Het besluit is vastgesteld en bekendgemaakt.',
   ingetrokken: 'De ouder heeft de aanvraag ingetrokken. Er komt geen besluit.',
@@ -330,6 +331,12 @@ function Voorbereiden({
           {besluit.inrichtingVeranderd ? OPNIEUW_AANBIEDEN : STANDEN[besluit.stand]}
           {besluit.opgeslagenOp !== null && ` Versie ${versie}, opgeslagen op ${tijdstip(besluit.opgeslagenOp)}.`}
         </Paragraph>
+        {besluit.teruggestuurd && (
+          <>
+            <Paragraph>Reden van het terugsturen, op {tijdstip(besluit.teruggestuurd.tijdstip)}:</Paragraph>
+            <Paragraph className="uitvoeringsplatform-vrije-tekst">{besluit.teruggestuurd.reden}</Paragraph>
+          </>
+        )}
         {nogTeDoen.length > 0 && <Paragraph>{watOntbreekt(nogTeDoen)}</Paragraph>}
         {besluit.beoordelingOntbreekt.length > 0 && (
           <Paragraph>
@@ -394,7 +401,7 @@ function Voorbereiden({
             <Button type="submit" purpose="secondary" disabled={bezig}>
               Concept opslaan
             </Button>
-            {besluit.stand === 'concept' && (
+            {(besluit.stand === 'concept' || besluit.stand === 'teruggestuurd') && (
               <Button type="button" purpose="primary" disabled={bezig} onClick={aanbieden}>
                 Aanbieden om vast te stellen
               </Button>

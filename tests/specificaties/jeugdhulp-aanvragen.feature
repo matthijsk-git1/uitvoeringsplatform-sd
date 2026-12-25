@@ -107,6 +107,14 @@ Functionaliteit: Jeugdhulp aanvragen voor een kind
     Dan heeft "Karolien" een bericht met het besluit voor "Kyona" en de laatste dag voor bezwaar
     En is het jeugddossier nog open
 
+  # R-043 [P] (AUD-066). GC-232.
+  Scenario: Een besluit over jeugdhulp terugsturen naar de consulent
+    Gegeven "Jasmijn" heeft een toekenning aangeboden op de aanvraag van "Karolien" voor "Kyona"
+    Als "Jamila" de toekenning van jeugdhulp terugstuurt met de reden "Leg uit waarom twee uur per week genoeg is"
+    Dan heeft "Jasmijn" bij de aanvraag jeugdhulp een taak "besluit teruggestuurd"
+    En leest "Jasmijn" die reden bij het besluit over jeugdhulp
+    En heeft "Karolien" geen besluit bij de berichten
+
   # R-043; B-007 art. 2:10 [F]; ADR-0031, aanvulling 2026-12-22 [P]. V-J14.
   Scenario: De e-mail over het besluit noemt het kind en Jeugd niet
     Gegeven "Karolien" krijgt een e-mail op een eigen adres als er een bericht klaarstaat

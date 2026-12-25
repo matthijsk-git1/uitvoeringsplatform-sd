@@ -3,6 +3,7 @@ import { jeugdconsulent } from '../../../apps/werkplek/src/voorbeelden/ik.ts';
 import { jeugdintrekkingsbrief } from '../../../apps/werkplek/src/voorbeelden/jeugdintrekkingsbrief.ts';
 import {
   jeugdzaak,
+  jeugdzaakBesluitTeruggestuurd,
   jeugdzaakBesluitTeVersturen,
   jeugdzaakBijnaTwaalfZonderPortaal,
   jeugdzaakGeblokkeerd,
@@ -188,6 +189,13 @@ export const scherm: Scherm = {
       adres: ADRES,
       bff: { [ZAAK]: ok(jeugdzaakInAndereGemeente) },
       klaar: (pagina) => pagina.getByText(/^Het kind heeft zijn woonplaats in een andere gemeente\./),
+    },
+    {
+      naam: 'besluit-teruggestuurd',
+      beschrijving: 'De jeugdbesluitvormer stuurde het besluit terug: een taak met een link naar het besluit',
+      adres: ADRES,
+      bff: { [ZAAK]: ok(jeugdzaakBesluitTeruggestuurd) },
+      klaar: (pagina) => pagina.getByRole('link', { name: 'Naar het besluit' }),
     },
     {
       naam: 'besluit-versturen',

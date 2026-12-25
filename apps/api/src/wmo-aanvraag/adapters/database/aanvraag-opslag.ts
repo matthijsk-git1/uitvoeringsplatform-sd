@@ -163,7 +163,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Beschikkingop
     instelling: async () => {
       const rij = await trx
         .selectFrom('gemeente_instelling')
-        .select(['toets', 'functie', 'mandaatbesluit', 'gemeentecode'])
+        .select(['toets', 'functie', 'mandaatbesluit', 'gemeentecode', 'voorbereider_mag_vaststellen'])
         .executeTakeFirst();
       return (
         rij && {
@@ -171,6 +171,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Beschikkingop
           functie: rij.functie,
           mandaatbesluit: rij.mandaatbesluit,
           gemeentecode: rij.gemeentecode,
+          voorbereiderMagVaststellen: rij.voorbereider_mag_vaststellen,
         }
       );
     },

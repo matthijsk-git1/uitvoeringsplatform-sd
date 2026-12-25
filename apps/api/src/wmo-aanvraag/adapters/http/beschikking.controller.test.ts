@@ -150,6 +150,7 @@ beforeEach(() => {
     functie: 'teammanager Wmo',
     mandaatbesluit: 'Mandaatbesluit (synthetisch)',
     gemeentecode: '0518',
+    voorbereiderMagVaststellen: false,
   };
   opslag.meldingen = [
     {

@@ -40,6 +40,7 @@ function opzet(nu = '2027-02-15T10:00:00.000Z') {
     functie: 'teammanager Wmo',
     mandaatbesluit: 'Mandaatbesluit Vlietdorp 2026 (synthetisch)',
     gemeentecode: '0518',
+    voorbereiderMagVaststellen: false,
   };
   const melding = (id: string, meldingsdatum: string, eersteVerstrekking: string) => ({
     id,

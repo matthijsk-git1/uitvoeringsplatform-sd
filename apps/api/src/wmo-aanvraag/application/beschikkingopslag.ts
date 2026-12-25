@@ -20,6 +20,8 @@ export interface Instelling {
   readonly mandaatbesluit: string | null;
   /** De afzender in een bericht aan de aanbieder, vier cijfers (R-031); synthetisch. */
   readonly gemeentecode: string | null;
+  /** Mag wie het verslag of het concept schreef, de beschikking vaststellen (R-030)? Alleen als de gemeente dat uitdrukkelijk toestaat. */
+  readonly voorbereiderMagVaststellen: boolean;
 }
 
 /**

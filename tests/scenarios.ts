@@ -142,7 +142,9 @@ export const UITGEVOERD: readonly string[] = [
   'Een inwoner meldt namens een ander; de melding staat bij de zaken van de cliënt',
   'Wie namens een ander meldde, ziet de inhoud van de melding niet',
   'Wie namens een ander meldde, leest het verslag niet; de cliënt wel',
-  'Instemmen bij een melding namens een ander geldt niet voor de cliënt', // overdragen.feature (R-010, R-022, C-R06; goedgekeurd door Matthijs op 2026-12-08)
+  'Instemmen bij een melding namens een ander geldt niet voor de cliënt',
+  'Melden namens een ander kan niet in een gemeente die dat niet aanzette', // AUD-031
+  // overdragen.feature (R-010, R-022, C-R06; goedgekeurd door Matthijs op 2026-12-08)
   'Een teamleider draagt het werk van een consulent over aan een collega in het team',
   'Een teamleider die ook consulent is in het team, draagt het werk aan zichzelf over',
   'Zonder werk dat niet is afgerond, gaat er niets over',
@@ -458,12 +460,13 @@ export const ALLEEN_VIA_DE_API: Readonly<Record<string, string>> = {
   'Staat er een nieuw bericht klaar, dan krijgt de inwoner een e-mail op het opgegeven adres':
     KENNISGEVER_ALLEEN_NAAST_DE_API_RUN,
   'Wie zich afmeldt voor de kennisgeving, krijgt geen e-mail': KENNISGEVER_ALLEEN_NAAST_DE_API_RUN,
-  // melden-namens-een-ander.feature: alle vier, met de reden uit de kop van het bestand. Elk scenario begint met een
+  // melden-namens-een-ander.feature: alle vijf, met de reden uit de kop van het bestand. Elk scenario begint met een
   // melding namens een ander, en die biedt het portaal niet aan (ADR-0026).
   'Een inwoner meldt namens een ander; de melding staat bij de zaken van de cliënt': MELDEN_NAMENS_NIET_AANGEBODEN,
   'Wie namens een ander meldde, ziet de inhoud van de melding niet': MELDEN_NAMENS_NIET_AANGEBODEN,
   'Wie namens een ander meldde, leest het verslag niet; de cliënt wel': MELDEN_NAMENS_NIET_AANGEBODEN,
   'Instemmen bij een melding namens een ander geldt niet voor de cliënt': MELDEN_NAMENS_NIET_AANGEBODEN,
+  'Melden namens een ander kan niet in een gemeente die dat niet aanzette': MELDEN_NAMENS_NIET_AANGEBODEN,
   // overdragen.feature: de drie uit de kop van het bestand. Naar consulent biedt alleen de consulenten van het gekozen
   // team, de keuze van het team alleen de eigen teams, en zonder de rol teamleider staat Werk overdragen niet in de kop.
   'Overdragen aan een consulent buiten het team kan niet': OVERDRAGEN_NIET_AANGEBODEN,

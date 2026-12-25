@@ -518,3 +518,36 @@ Gevolgen:
 - Positief: een besluit gaat niet uit met een toets of ondertekening die bij het aanbieden niet gold.
 - Negatief: wijzigt een gemeente haar mandaatbesluit, dan moet elk besluit dat op dat moment wacht, opnieuw worden aangeboden en getoetst.
 - Omkeerbaarheid: hoog. Down laat de aanbiedingen staan, met het gedrag van vóór deze aanvulling.
+
+## Aanvulling 2026-12-24 • Wie voorbereidde, stelt niet vast (AUD-032, migratie 0067)
+
+- Status: besloten. Akkoord van Matthijs op 2026-12-24 ("Ja, alle zes"). Vervangt PL5, optie B, voor wie voorbereidde.
+
+Aanleiding:
+
+- [F] Bij de Wmo bepaalden alleen de rollen wie vaststelt (PL5). In een gemeente zonder toets kon één medewerker onderzoek, verslag, concept en
+  vaststelling doen, met een opdracht aan een aanbieder erachteraan. Jeugd weigerde alleen wie een versie van het concept opsloeg of aanbood; wie
+  de beoordeling schreef, kon wel vaststellen.
+- [F] Geen openbare bron eist vier ogen op een eerste besluit. B-007 art. 10:3 regelt het mandaat, niet wie voorbereidt.
+
+Opties:
+
+1. Niets doen: de audittrail laat zien wie wat deed.
+2. Wie voorbereidde, stelt niet vast, in beide domeinen en zonder uitzondering. Een kleine gemeente kan dan vastlopen.
+3. Zoals 2, met bij de Wmo een instelling waarmee een gemeente het uitdrukkelijk toestaat.
+
+Besluit: optie 3 [P].
+
+- Wmo: `422` `eigen zaak` voor wie een versie van het verslag verstrekte, het concept van het verslag het laatst opsloeg, of een versie van de
+  conceptbeschikking opsloeg of aanbood. Niet als `gemeente_instelling.voorbereider_mag_vaststellen` waar is. Die staat standaard uit, en een wijziging
+  staat in de geschiedenis van de inrichting (ADR-0051).
+- Jeugd: wie een versie van de beoordeling schreef, telt nu mee. Zonder instelling.
+- De toetser blijft zoals hij was: hij toetst geen concept dat hij opsloeg of aanbood, en hij mag wel vaststellen.
+- [A] Het verslag bewaart alleen wie het concept het laatst opsloeg. Wie er eerder in schreef en de zaak overdroeg, telt niet mee. Een geschiedenis van
+  het concept is een eigen besluit.
+
+Gevolgen:
+
+- Positief: een besluit van één persoon kan alleen als de gemeente daar zelf voor koos, en dat is later terug te zien.
+- Negatief: een gemeente met één besluitvormer die ook onderzoek doet, moet de instelling aanzetten of iemand anders laten vaststellen.
+- Omkeerbaarheid: hoog. Down haalt de kolom weg; de regel is één voorwaarde in `vaststellen.ts`.

@@ -187,7 +187,8 @@ Vaststellen en bekendmaken (R-030):
 
 - `POST /besluiten/:aanvraag/vaststellen` (rol `besluitvormer`, met `versie` en `verslagversie`; in één transactie de
   beschikking, het bericht `beschikking` voor de cliënt met de laatste dag voor bezwaar, en de melding naar `afgerond`; 422 met `reden`
-  zonder aanbieding, zonder goedkeuring waar de gemeente toetst of bij een ontbrekend deel (`ontbreekt`); 409 als ze al
+  zonder aanbieding, zonder goedkeuring waar de gemeente toetst, bij een ontbrekend deel (`ontbreekt`) of met `eigen zaak` voor wie aan het
+  verslag of het concept schreef, tenzij de gemeente dat toestaat (migratie 0067); 409 als ze al
   is vastgesteld of bekendgemaakt of het concept of het verslag veranderde; 403 met een auditregel zonder de rol). Zonder
   instemming met het portaal alleen de beschikking: `stand` is dan `vastgesteld, nog te versturen` en `bekendgemaaktOp`
   null
@@ -214,7 +215,8 @@ Portaal (rol `inwoner`, BSN uit de claim `bsn` van de gesimuleerde DigiD, ADR-00
 - `GET /portaal/mijn-gegevens` (eigen gegevens uit de gesimuleerde BRP, zonder BSN, met een auditregel; 404 als de BRP
   het BSN niet kent)
 - `POST /portaal/meldingen` (voor zichzelf of namens een ander, met de ontvangstbevestiging, R-008; 422 als de BRP een
-  opgegeven BSN niet kent, 400 als het de elfproef niet haalt)
+  opgegeven BSN niet kent, 400 als het de elfproef niet haalt; namens een ander 422 met `reden` `melden namens een ander kan niet in deze
+  gemeente` als de gemeente dat niet aanzette, migratie 0067)
 - `GET /portaal/meldingen` (de eigen meldingen als cliënt, audit per melding)
 - `GET /portaal/meldingen/:id` (alleen de cliënt; anders 404 met een auditregel; met `bewaartermijn`: hoe lang de
   gemeente bewaart en op grond waarvan, zonder datum, of null zolang de zaak geen categorie heeft, R-034)

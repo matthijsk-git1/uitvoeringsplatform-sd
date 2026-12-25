@@ -306,7 +306,8 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     aanvraag of meer dan een jaar erna ligt, en een einddatum meer dan tien jaar na de ingangsdatum; opslaan kan dan gewoon.
   - De jeugdbesluitvormer stelt vast. Stemde de ouder in met berichten via het portaal en is het kind jonger dan twaalf, dan
     maakt diezelfde handeling het besluit ook bekend; anders gaat het per post (hieronder). Wie een versie van dit concept opsloeg of aanbood, stelt
-    het niet vast.
+    het niet vast. Dat geldt ook voor wie een versie van de beoordeling schreef [P] (AUD-032, akkoord 2026-12-24; GC-224). Een
+    uitzondering per gemeente, zoals bij de Wmo (R-030), is er bij Jeugd niet.
   - Het systeem weigert vaststellen, met een auditregel, bij: geen aangeboden concept; een ontbrekend deel; een concept
     of een beoordeling die veranderde sinds de besluitvormer haar las [P]; geen bevoegde aanvrager (R-039); geen uitkomst
     `geen bezwaar gebleken` waar die nodig is (R-040).
@@ -352,7 +353,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     liggen, met een taak. Wat dan moet, is nog niet gebouwd (AUD-003).
   - Stond het besluit al in het portaal voordat het kind twaalf werd, en is de mail nog niet weg, dan gaat er geen mail meer: die wijst
     naar een bericht dat de ouder niet meer kan openen.
-- Golden cases: GC-198, GC-200, GC-214 en GC-219. Concept-cases: V-J10, V-J13, V-J14, V-J15.
+- Golden cases: GC-198, GC-200, GC-214, GC-219 en GC-224. Concept-cases: V-J10, V-J13, V-J14, V-J15.
 - Code: `apps/api/src/jeugd/domain/besluit.ts`, `application/besluit-voorbereiden.ts`, `jeugdbesluiten.ts`, `besluit-per-post.ts` en `jeugdkennisgeving.ts`,
   migraties `0049-jeugdbesluit`, `0050-jeugdkennisgeving` en `0058-jeugdbesluit-per-post`; de kennisgever voor alle domeinen in `apps/api/src/kennisgeving/`; in de
   werkplek `JeugdbesluitScherm.tsx`, `JeugdBesluitVersturen.tsx`, `JeugdbesluitenScherm.tsx` en `JeugdVaststellenScherm.tsx`. De toewijzing: R-044.

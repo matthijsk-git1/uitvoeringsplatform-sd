@@ -36,7 +36,7 @@ import { TOEWIJZINGFOUTEN } from './toewijzingfouten';
 // Besluiten (PL6; R-029 en R-030, ADR-0037): wat wacht op de toets (rol toetser) of op vaststellen (rol
 // besluitvormer). De lijst heeft vaste velden zonder inhoud; één zaak toont de aanvraag, het laatst verstrekte verslag
 // en het concept. De API beslist op rol en doel, zonder toewijzing, en schrijft elke raadpleging in de audit. De
-// knoppen volgen de stand en je rollen; de API toetst alles opnieuw (ook "eigen zaak": wie voorbereidde, toetst niet).
+// knoppen volgen de stand en je rollen; de API toetst alles opnieuw (ook "eigen zaak": wie voorbereidde, toetst niet en stelt niet vast).
 
 const WACHT: Record<Besluiten['besluiten'][number]['stand'], string> = {
   'wacht op toets': 'wacht op de toets',
@@ -172,7 +172,9 @@ function weigering(u: Geweigerd, handeling: 'goedgekeurd' | 'teruggestuurd' | 'v
   if (u.status === 422) {
     switch (u.reden) {
       case 'eigen zaak':
-        return `Je hebt deze beschikking zelf voorbereid. Een ander toetst haar (R-029). ${niet}`;
+        return handeling === 'vastgesteld'
+          ? `Je schreef mee aan het verslag of het concept. Een ander stelt de beschikking vast (R-030). ${niet}`
+          : `Je hebt deze beschikking zelf voorbereid. Een ander toetst haar (R-029). ${niet}`;
       case 'geen toets in deze gemeente':
         return `Deze gemeente toetst niet vooraf. ${niet}`;
       case 'reden ontbreekt':

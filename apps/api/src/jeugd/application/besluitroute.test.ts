@@ -415,6 +415,31 @@ describe('vaststellen en bekendmaken', () => {
     expect((await zaken.werkvoorraad(JASMIJN)).map((r) => r.id)).toEqual(['JA-2', 'JA-1']);
   });
 
+  it('GC-224: wie de beoordeling schreef, stelt het besluit niet vast, ook als een ander het concept maakte', async () => {
+    // Jasmijn schrijft de beoordeling. Daarna maakt Joris het concept en biedt het aan.
+    await beoordelen.slaOp(JASMIJN, 'JA-1', 0, BEOORDELING);
+    await woonplaats.legVast(JASMIJN, 'JA-1', { uitkomst: 'in deze gemeente', grond: 'woonadres' });
+    await voorbereiden.slaOp(JASMIJN, 'JA-1', 0, CONCEPT);
+    await voorbereiden.biedAan(JASMIJN, 'JA-1', 1);
+    const JORIS = 'u-joris';
+    opslag.concepten = opslag.concepten.map((c) => ({ ...c, actor: JORIS }));
+    opslag.aanbiedingen = opslag.aanbiedingen.map((a) => ({ ...a, actor: JORIS }));
+    opslag.audit = [];
+
+    // 1. Bij het openen staat al dat ze niet kan vaststellen, en het vaststellen weigert met `eigen zaak`.
+    expect((await besluiten.inzien(JASMIJN_MET_TWEE_ROLLEN, 'JA-1')).houdtTegen).toBe('eigen zaak');
+    expect(await weigering(stelVast(JASMIJN_MET_TWEE_ROLLEN))).toBe('eigen zaak');
+    expect(opslag.audit.at(-1)?.regel).toMatchObject({
+      actor: 'u-jasmijn',
+      handeling: 'vaststellen en bekendmaken geweigerd',
+      objecttype: 'jeugdbesluit',
+      objectId: 'JA-1',
+      doel: 'jeugdbesluit nemen',
+    });
+    // 2. Jamila, die niets voorbereidde, kan het wel.
+    await expect(stelVast()).resolves.toMatchObject({ id: 'JA-1' });
+  });
+
   it('na het besluit verandert niemand nog iets, en een tweede besluit bestaat niet', async () => {
     await aangeboden();
     await stelVast();

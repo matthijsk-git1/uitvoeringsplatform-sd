@@ -89,6 +89,9 @@ function opslagIn(trx: Transaction<Schema> | Kysely<Schema>, gemeente: GemeenteI
     heeftInstemming: async (persoon) =>
       (await trx.selectFrom('instemming_portaal').select('id').where('persoon', '=', persoon).executeTakeFirst()) !==
       undefined,
+    magNamensEenAnder: async () =>
+      (await trx.selectFrom('gemeente_instelling').select('melden_namens_ander').executeTakeFirst())
+        ?.melden_namens_ander ?? false,
     voegBerichtToe: async (b) => {
       await trx
         .insertInto('bericht')

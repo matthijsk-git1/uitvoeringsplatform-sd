@@ -348,8 +348,13 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     `besluit nemen` (PL4; grondslag B-001 art. 5.1.1 lid 1, voor art. 2.3.5 [A]). De toegang volgt uit rol en doel,
     zonder toewijzing. De besluitvormer ziet hetzelfde als de toetser (R-029). Staan er nog correctieverzoeken open, dan zegt ook de
     vraag vóór het vaststellen dat; vaststellen blijft mogelijk [P] (AUD-022).
-  - Geen extra regel over wie voorbereidde of toetste: alleen de rollen bepalen wie vaststelt (PL5). De toetser mag
-    dus dezelfde beschikking vaststellen.
+  - **Wie voorbereidde, stelt niet vast** [P] (AUD-032, akkoord van Matthijs op 2026-12-24; dit vervangt PL5 op dit punt). "Voorbereidde" is hier:
+    wie een versie van het verslag verstrekte, wie het concept van het verslag het laatst opsloeg, en wie een versie van de
+    conceptbeschikking opsloeg of aanbood. Anders `422` met `eigen zaak` (GC-223). Geen openbare bron eist dit bij een eerste besluit. Een
+    gemeente mag het daarom uitdrukkelijk toestaan, met een instelling die standaard uit staat; Vlietdorp en Heuvelstad hebben haar uit.
+    [A] Wie eerder in het concept van het verslag schreef en het daarna overdroeg, telt niet mee: het verslag bewaart alleen wie het
+    het laatst opsloeg.
+  - De toetser mag dezelfde beschikking vaststellen (PL5).
   - Het systeem toetst, in deze volgorde, en weigert bij de eerste die niet klopt, elk met een auditregel
     `vaststellen en bekendmaken geweigerd`:
     1. de rol `besluitvormer`: zonder die rol `403`;
@@ -357,8 +362,9 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
        veranderd (R-029): anders `422`. Is de aanbieding vervallen door een nieuwe versie van het verslag, of zag
        de besluitvormer een andere versie dan die waarop is aangeboden, dan `409` met de reden `verslag veranderd`
        (R-028) [P]. Wijzigde de gemeente na het aanbieden de toets of de ondertekening, dan `409` met `inrichting veranderd`;
-    3. elk verplicht deel is er (R-028): anders `422` met wat ontbreekt;
-    4. de toewijzing voor de aanbieder kan worden gemaakt (R-031): anders `422`. Per post toetst het systeem dit bij het
+    3. niet de eigen zaak (hierboven): anders `422` met `eigen zaak`;
+    4. elk verplicht deel is er (R-028): anders `422` met wat ontbreekt;
+    5. de toewijzing voor de aanbieder kan worden gemaakt (R-031): anders `422`. Per post toetst het systeem dit bij het
        vaststellen en nog eens bij het vastleggen van de verzending.
   - Slaagt het en stemde de cliënt in met berichten via het portaal, dan gebeurt in één transactie:
     - de beschikking wordt vastgelegd en verandert daarna nooit meer;
@@ -401,7 +407,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - Afronden op "ziet af" bestaat niet: zo'n melding blijft in de werkvoorraad met `onderzoek uitgevoerd` (besluit 4;
     R-027).
 - Open vragen:
-  - [Q] Voor het klantpanel: mag wie voorbereidde ook vaststellen (PL5)? In de testgegevens komt het niet voor.
+  - [Q] Voor het klantpanel: hoeveel gemeenten hebben de uitzondering nodig dat wie voorbereidde ook vaststelt?
   - [Q] Voor de privacy officer: namen van medewerkers op de beschikking (besluit 6).
   - [Q] Voor de juridische toets: de laatste dag van de bezwaartermijn in de kennisgeving (hierboven [A]); en of de
     instemming van art. 2:8 de beschikking dekt (besluit 9).
@@ -409,7 +415,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - [Q] Privacy officer: het adres op de brief, ook bij een geheim adres.
   - [Q] Een vergissing in de verzenddag is in het systeem niet te herstellen.
   - [Q] Hoe een zaak met "ziet af" de werkvoorraad uit kan zonder een latere aanvraag te blokkeren (besluit 4).
-- Golden cases: GC-144, GC-145 en GC-151 tot en met GC-157; GC-192 tot en met GC-194; GC-199; GC-201
+- Golden cases: GC-144, GC-145 en GC-151 tot en met GC-157; GC-192 tot en met GC-194; GC-199; GC-201; GC-223
 - Code: het domein in `apps/api/src/wmo-aanvraag/domain/beschikking.ts` (de tekst van de beschikking, wat ontbreekt
   en de laatste dag van de bezwaartermijn); de use case in `apps/api/src/wmo-aanvraag/application/vaststellen.ts`
   (`POST /besluiten/:aanvraag/vaststellen`, stap B7); het bericht `beschikking` met `bezwaar_tot` in migratie 0031 en

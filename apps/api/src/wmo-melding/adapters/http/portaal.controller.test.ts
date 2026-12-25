@@ -26,7 +26,7 @@ import { RaadplegingenBekijken } from '../../application/raadplegingen-bekijken.
 import { EigenVerslagInzien } from '../../application/eigen-verslag-inzien.js';
 import { VerslagReageren } from '../../application/verslag-reageren.js';
 import { EigenMeldingenBekijken, EigenZaakInzien } from '../../application/eigen-zaak-inzien.js';
-import { MeldingIndienen, type Meldinginvoer } from '../../application/melding-indienen.js';
+import { MeldingIndienen, type Meldinginvoer, NamensEenAnderUit } from '../../application/melding-indienen.js';
 import { type Inwoner } from '../../../personen/application/inwoner.js';
 import { OngeldigeInvoer } from '../../application/melding-herverdelen.js';
 import { InzendingAlOntvangen } from '../../../inzending/inzending.js';
@@ -44,6 +44,7 @@ const ONBEKEND_BSN = TESTBSN_ONBEKEND;
 const ingediend: { inwoner: Inwoner; invoer: Meldinginvoer }[] = [];
 const melden = {
   indienen: async (inwoner: Inwoner, invoer: Meldinginvoer) => {
+    if (invoer.melding.voor === 'ander' && inwoner.gemeente === 'heuvelstad') throw new NamensEenAnderUit();
     if (
       invoer.melding.voor === 'ander' &&
       'bsn' in invoer.melding.cliënt &&
@@ -316,6 +317,18 @@ describe('routes van het portaal (ADR-0025)', () => {
     expect(antwoord.status).toBe(422);
     expect(await antwoord.text()).not.toContain(ONBEKEND_BSN);
     expect(log.join('\n')).not.toContain(ONBEKEND_BSN);
+  });
+
+  it('namens een ander in een gemeente die dat niet aanzette: 422 met een vaste reden (GC-222)', async () => {
+    const antwoord = await post(
+      JSON.stringify({ hulpvraag: 'x', melding: { voor: 'ander', cliënt: { bsn: BSN_CLIËNT } } }),
+      await inwonerToken('heuvelstad'),
+    );
+
+    expect(antwoord.status).toBe(422);
+    const tekst = await antwoord.text();
+    expect(JSON.parse(tekst)).toMatchObject({ reden: 'melden namens een ander kan niet in deze gemeente' });
+    expect(tekst + log.join('\n')).not.toContain(BSN_CLIËNT);
   });
 
   it.each([

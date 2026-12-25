@@ -628,6 +628,44 @@ describe('Heuvelstad: zonder toets (toets nooit)', () => {
   });
 });
 
+describe('wie voorbereidde, stelt niet vast (R-030, AUD-032; migratie 0067)', () => {
+  it('wie een versie van het verslag verstrekte of het concept ervan opsloeg: eigen zaak; toegestaan door de gemeente: wel (GC-223)', async () => {
+    const { melding, aanvraag, persoon } = await maakZaak(vd, FATIMA.id, 'hulp-bij-het-huishouden');
+    await stemIn(vd, persoon);
+    const { id: verslag } = await vd
+      .selectFrom('verslag')
+      .select('id')
+      .where('melding', '=', melding)
+      .executeTakeFirstOrThrow();
+    await vd
+      .insertInto('verslagconcept')
+      .values({ verslag, bijgewerkt: '2027-02-02T09:00:00.000Z', bijgewerkt_door: TARA.id })
+      .execute();
+    await voorbereiden().opslaan(FATIMA, melding, CONCEPT, null);
+    await voorbereiden().aanbieden(FATIMA, melding, V1);
+    await besluiten().keurGoed(TARA, aanvraag, V1);
+
+    expect(await fout(vaststellen().stelVast(TARA, aanvraag, V1))).toMatchObject({ reden: 'eigen zaak' });
+    // Fatima verstrekte versie 1 van het verslag en schreef het concept; ook met de rol besluitvormer stelt zij niet vast.
+    const FATIMA_MET_TWEE_ROLLEN = { ...FATIMA, rollen: ['consulent', 'besluitvormer'] };
+    expect(await fout(vaststellen().stelVast(FATIMA_MET_TWEE_ROLLEN, aanvraag, V1))).toMatchObject({
+      reden: 'eigen zaak',
+    });
+    expect(await beschikkingenBij(vd, aanvraag)).toEqual([]);
+    expect((await auditOp(vd, aanvraag)).at(-1)).toMatchObject({ handeling: 'vaststellen en bekendmaken geweigerd' });
+
+    const sta = (voorbereider_mag_vaststellen: boolean) =>
+      vd.updateTable('gemeente_instelling').set({ voorbereider_mag_vaststellen }).execute();
+    await sta(true);
+    try {
+      await vaststellen().stelVast(TARA, aanvraag, V1);
+    } finally {
+      await sta(false);
+    }
+    expect(await beschikkingenBij(vd, aanvraag)).toHaveLength(1);
+  });
+});
+
 describe('een nieuwe versie van het verslag na het aanbieden (ADR-0037, aanvulling 2026-12-23)', () => {
   it('na de goedkeuring: geweigerd, niets geschreven, niet in de lijst; opnieuw aanbieden geeft één beschikking op versie 2 (GC-192)', async () => {
     const { melding, aanvraag, persoon } = await maakZaak(vd, FATIMA.id, 'hulp-bij-het-huishouden');

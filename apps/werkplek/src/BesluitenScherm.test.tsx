@@ -430,6 +430,19 @@ describe('vaststellen en bekendmaken (R-030)', () => {
     expect(uitkomst.textContent).not.toMatch(/beslistermijn/);
   });
 
+  it('wie zelf voorbereidde, stelt niet vast: dat staat er, en de knop blijft (AUD-032)', async () => {
+    bff.routes[ZAAK] = ok(besluitWachtOpVaststellen);
+    bff.routes[VASTSTELLEN] = () => ({ status: 422, lichaam: { reden: 'eigen zaak' } });
+    open('/besluiten/A-6', besluitvormer);
+    fireEvent.click(await screen.findByRole('button', { name: 'Vaststellen en bekendmaken' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Ja, vaststellen en bekendmaken' }));
+
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'Je schreef mee aan het verslag of het concept. Een ander stelt de beschikking vast (R-030). De conceptbeschikking is niet vastgesteld.',
+    );
+    expect(screen.getByRole('button', { name: 'Vaststellen en bekendmaken' })).toBeDefined();
+  });
+
   it('zonder te bepalen einde van de beslistermijn: bekendgemaakt, en of het op tijd was is onbekend (#505)', async () => {
     bff.routes[ZAAK] = ok(besluitZonderEinddatum);
     bff.routes[VASTSTELLEN] = ok(bekendgemaaktZonderEinddatum);

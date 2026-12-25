@@ -75,6 +75,12 @@ export const MeldtNamens = (cliënt: string, instemmingPortaal: boolean) =>
     gemeld.set(actor.name, { bevestiging: uitkomst, dagVoor, dagNa });
   });
 
+export const ProbeerTeMeldenNamens = (cliënt: string) =>
+  Interaction.where(`#actor probeert zich te melden namens ${cliënt}`, async (actor) => {
+    const uitkomst = await GebruikHetPortaal.as(actor).meldNamens(cliënt, false);
+    legPogingVast(actor, uitkomst === 'geweigerd' ? 'geweigerd' : 'getoond');
+  });
+
 export const ProbeerTeMelden = () =>
   Interaction.where(`#actor probeert zich te melden in het portaal`, async (actor) => {
     const uitkomst = await GebruikHetPortaal.as(actor).meld(false);

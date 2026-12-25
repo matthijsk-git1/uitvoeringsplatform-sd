@@ -72,6 +72,15 @@ class TestController {
     throw new DatabaseOnbereikbaar(Object.assign(new Error(`connect ${NUMMER}`), { code: 'ECONNREFUSED' }));
   }
 
+  @Get('te-lang')
+  @Rollen('consulent')
+  teLang(): never {
+    throw Object.assign(new Error(`canceling statement due to statement timeout: ${NUMMER}`), {
+      name: 'error',
+      code: '57014',
+    });
+  }
+
   @Get('bezet')
   @Rollen('consulent')
   bezet(): never {
@@ -237,6 +246,20 @@ describe('MeldingBezet wordt 503 met Retry-After (ADR-0033, aanvulling 2026-11-1
   it('zonder token blijft het 401: de rol en het token gaan voor', async () => {
     vangLog();
     expect((await antwoord(met, '/test/bezet')).status).toBe(401);
+  });
+});
+
+describe('een query die te lang duurt wordt 503 met Retry-After (AUD-049; ADR-0033, aanvulling 2026-12-25)', () => {
+  it('dezelfde tekst als bij een lock, Retry-After: 30, en een regel in de log zonder de melding van de fout', async () => {
+    const regels = vangLog();
+    const r = await fetch(`${await met.getUrl()}/test/te-lang`, {
+      headers: { authorization: `Bearer ${await consulent()}` },
+    });
+
+    expect(r.status).toBe(503);
+    expect(r.headers.get('retry-after')).toBe('30');
+    expect(await r.json()).toEqual({ statusCode: 503, message: 'Even bezet, probeer het zo opnieuw' });
+    expect(regels).toEqual(['heuvelstad: query duurde te lang en is gestopt bij GET /test/te-lang: error (57014)']);
   });
 });
 

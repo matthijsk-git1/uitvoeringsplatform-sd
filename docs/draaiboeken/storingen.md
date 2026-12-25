@@ -31,6 +31,15 @@ Er is nog geen alarm: een storing staat in de log en niemand krijgt bericht (AUD
   hand aan.
 - **Andersom:** `is nieuwer dan de code` is een waarschuwing. De gemeente werkt, maar er draait een oude versie.
 
+## Eén gemeente is traag
+
+- **In de log van de API:** `query duurde te lang en is gestopt bij`, met de route. Een query van de API stopt na dertig seconden, zodat ze geen
+  verbinding bezet houdt.
+- **Wat de gebruiker ziet:** het scherm zegt na tien seconden dat er geen antwoord kwam. Wat iemand wilde opslaan, is dan niet opgeslagen.
+- **Doen:** kijk als beheerrol wat er loopt: `select pid, usename, state, now() - query_start as duur from pg_stat_activity order by duur desc`.
+  Komt dezelfde route telkens terug, geef die dan door aan wie het platform bouwt.
+- **Verhoog de grens niet zomaar** (`DB_STATEMENT_TIMEOUT_MS`): dan houdt dezelfde query een verbinding langer vast.
+
 ## Geen enkele gemeente werkt
 
 - **In de log van de API:** `gereedheid: geen enkele gemeente is te bedienen`.

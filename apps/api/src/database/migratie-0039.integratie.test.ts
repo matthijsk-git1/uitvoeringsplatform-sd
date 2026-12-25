@@ -91,6 +91,9 @@ const VAN_0038: Record<string, string> = {
   vernietigingsverklaring: 'SI',
 };
 
+/** Het recht van migratie 0069: tot en met wanneer een voorziening is toegekend (AUD-085). */
+const KOLOMMEN_VAN_0069: Record<string, string> = { toewijzing_aanbieder: 'einddatum' };
+
 /** De rechten van migratie 0059: de dag waarop een beschikking per post is bekendgemaakt. */
 const VAN_0059: Record<string, string> = { beschikking_verzending: 'D' };
 const KOLOMMEN_VAN_0059: Record<string, string> = {
@@ -137,7 +140,7 @@ const LEESBARE_KOLOMMEN: Record<string, string> = {
   teamlid: 'rol,team',
   toets: 'aanvraag',
   toewijzing: 'melding',
-  toewijzing_aanbieder: 'id,melding',
+  toewijzing_aanbieder: 'einddatum,id,melding',
   uitgaand_bericht: 'id,toewijzing',
   versieonderwerp: 'verslag',
   verslag: 'id,melding',
@@ -338,7 +341,11 @@ describe('migratie 0039: herhaalbaar (LES-0014)', () => {
       await m0039.down(trx);
       await m0039.down(trx);
       expect(await tabelrechten(trx, ROL)).toEqual({ ...VAN_0038, ...VAN_0059, ...VAN_0061 });
-      expect(await kolomrechten(trx, ROL, 'SELECT')).toEqual({ ...KOLOMMEN_VAN_0059, ...KOLOMMEN_VAN_0061 });
+      expect(await kolomrechten(trx, ROL, 'SELECT')).toEqual({
+        ...KOLOMMEN_VAN_0059,
+        ...KOLOMMEN_VAN_0061,
+        ...KOLOMMEN_VAN_0069,
+      });
       const { rows } = await sql<{ aantal: string }>`
         select count(*) as aantal from pg_proc where proname = 'vergrendel_melding_voor_vernietigen'`.execute(trx);
       expect(Number(rows[0]?.aantal)).toBe(0);

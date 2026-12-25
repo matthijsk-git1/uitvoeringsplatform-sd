@@ -48,6 +48,7 @@ const afgerond = (personen: string[], anders: Partial<Zaak> = {}): Zaak => ({
   team: 'T-1',
   zaak: {
     afhandeling: { status: 'afgerond', bekendgemaaktOp: kalenderdatum('2027-02-15') },
+    toegekendTot: kalenderdatum('2028-02-29'),
     sporen: [spoor('2027-01-11T09:00:00+01:00', 'melden'), spoor('2027-02-15T11:00:00+01:00', 'vaststellen')],
   },
   objectsleutels: [],
@@ -59,6 +60,7 @@ const lopend = (personen: string[]): Zaak => ({
   team: 'T-1',
   zaak: {
     afhandeling: { status: 'in behandeling', bekendgemaaktOp: null },
+    toegekendTot: null,
     sporen: [spoor('2041-12-01T09:00:00+01:00', 'melden')],
   },
   objectsleutels: [],
@@ -262,6 +264,21 @@ describe('R-036 vernietigen', () => {
       vroegsteDagVanVernietigen: '2057-02-18',
     });
     expect(verslag.geweigerd).toEqual([{ zaak: 'M-1', reden: 'niet aan de beurt', zonderTeamleider: false }]);
+    expect(geheugen.zaken.has('M-1')).toBe(true);
+    expect(geheugen.audit).toEqual([{ handeling: 'vernietigen geweigerd', zaak: 'M-1' }]);
+    expect(geheugen.verklaringen).toEqual([]);
+  });
+
+  it('GC-227: een akkoord terwijl de toekenning nog loopt tot en met 2047-06-30: `toekenning loopt nog`, niets weg', async () => {
+    const { geheugen, voerUit } = opstelling('2042-02-18T10:00:00+01:00');
+    const zaak = afgerond(['P-1']);
+    geheugen.voegToe('M-1', { ...zaak, zaak: { ...zaak.zaak, toegekendTot: kalenderdatum('2047-06-30') } });
+    geheugen.akkoord('M-1', '2042-02-17T09:00:00+01:00');
+
+    const verslag = await voerUit();
+
+    expect(verslag.vernietigd).toEqual([]);
+    expect(verslag.geweigerd).toEqual([{ zaak: 'M-1', reden: 'toekenning loopt nog', zonderTeamleider: false }]);
     expect(geheugen.zaken.has('M-1')).toBe(true);
     expect(geheugen.audit).toEqual([{ handeling: 'vernietigen geweigerd', zaak: 'M-1' }]);
     expect(geheugen.verklaringen).toEqual([]);

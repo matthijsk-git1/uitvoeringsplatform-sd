@@ -62,6 +62,7 @@ const transacties: Vernietigingslijsttransacties = {
         hier && melding === 'M-1'
           ? {
               afhandeling: { status: 'afgerond', bekendgemaaktOp: kalenderdatum('2027-02-15') },
+              toegekendTot: kalenderdatum('2028-02-29'),
               sporen: [
                 {
                   tijdstip: '2027-02-15T11:00:00+01:00',
@@ -146,6 +147,7 @@ const M1 = {
   grondslag: 'Wmo 2015 art. 5.3.4',
   laatsteWijziging: '2027-02-15',
   vroegsteDagVanVernietigen: '2042-02-15',
+  toegekendTot: '2028-02-29',
   stand: 'wacht op controle',
 };
 

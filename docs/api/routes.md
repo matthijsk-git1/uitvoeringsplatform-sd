@@ -247,8 +247,8 @@ Na `POST /portaal/meldingen` verdeelt de systeemactor met de verdeelregel van he
 
 De vernietigingslijst (R-035, ADR-0041; module `archief`, rol `teamleider`, doel `bewaartermijn bewaken`):
 
-- `GET /vernietigingslijst` (de afgeronde zaken van de eigen teams die voorbij de vroegste dag van vernietigen zijn en
-  niet zijn uitgezonderd, met vaste velden zonder inhoud en de stand `wacht op controle` of `akkoord`, een auditregel
+- `GET /vernietigingslijst` (de afgeronde zaken van de eigen teams die voorbij de vroegste dag van vernietigen zijn,
+  waarvan de toekenning voorbij is en die niet zijn uitgezonderd, met vaste velden zonder inhoud, `toegekendTot` (of null) en de stand `wacht op controle` of `akkoord`, een auditregel
   per zaak; optioneel `?peildatum=JJJJ-MM-DD`)
 - `POST /vernietigingslijst/:zaak/akkoord` en `POST /vernietigingslijst/:zaak/uitzonderen` (`reden` van hoogstens 500
   tekens en `einddatum` in de toekomst; 422 met `reden` zonder een van beide)

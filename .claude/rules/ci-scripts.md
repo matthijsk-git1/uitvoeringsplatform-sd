@@ -65,10 +65,14 @@ paths:
   over (aanvulling 2026-12-10). In de dagelijkse schedule (dinsdag tot en
   met zondag) alleen `kwetsbaarheden` en `images`; maandag en handmatig alles. Een nieuwe job in `ci.yml` krijgt
   dezelfde `needs` en `if`, een output en een regel in `JOBS`; de test bewaakt dat, en de cron. Geeft ook
-  `cluster_scenarios` (`cluster` of `alle`): welke scenario's de job `cluster` draait. Leest `GEBEURTENIS`,
-  `BASE`, `HEAD`, `PR`, `REF`, `SHA`, `VOOR`, `SCHEMA` en `GH_TOKEN` (ADR-0021, aanvullingen 2026-12-08, 2026-12-09, 2026-12-10, 2026-12-12 en 2026-12-21;
+  `cluster_scenarios` (`cluster` of `alle`): welke scenario's de job `cluster` draait. Een nieuw script in `scripts/cluster/`
+  geeft `alle`, tenzij het pas na de scenario's draait en in `uitrol` en in de test staat (aanvulling 2026-12-25). Leest `GEBEURTENIS`,
+  `BASE`, `HEAD`, `PR`, `REF`, `SHA`, `VOOR`, `SCHEMA` en `GH_TOKEN` (ADR-0021, aanvullingen 2026-12-08, 2026-12-09, 2026-12-10, 2026-12-12, 2026-12-21 en 2026-12-25;
   getest in `scripts/ci/test-wijzigingen.sh`, `test-al-groen.sh`, `test-poort.sh` en `test-zware-jobs-nodig.sh`, in
   `pnpm controle`; vereist git, node en `gh`)
+- `node scripts/ci/test-axe-formaten.mjs`: axe controleert de werkplek op 320 pixels en op laptopformaat, en alleen
+  `scripts/cluster/specificaties.sh` mag met `AXE_FORMATEN=laptop` de smalle breedte overslaan; anders controleerde niets haar
+  meer (ADR-0021, aanvulling 2026-12-25; in `pnpm controle`)
 - `node scripts/ci/actions-verbruik.mjs [--van JJJJ-MM-DD] [--tot JJJJ-MM-DD]`: het verbruik van GitHub Actions over
   een periode (standaard de laatste 30 dagen) als Markdown: per workflow, gebeurtenis en job de runs, minuten en
   kosten, de afgebroken en mislukte runs, en de maten uit `docs/github-actions-kostenplan.md` (hoofdstuk 7). Rekent

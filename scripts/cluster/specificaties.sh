@@ -95,10 +95,12 @@ else
 fi
 echo "== Toegankelijkheid van de werkplek in het cluster"
 wacht_op_postgres
-if env GEMEENTEN="$gemeenten" pnpm --silent --filter @uitvoeringsplatform/acceptatietests toegankelijkheid; then
-  echo "ok: toegankelijkheid werkplek in het cluster (axe, WCAG A en AA)"
+# Alleen op laptopformaat: de omgevingstest controleert elk scherm ook op 320 pixels breed (ADR-0021, aanvulling
+# 2026-12-25; scripts/ci/test-axe-formaten.mjs bewaakt dat).
+if env GEMEENTEN="$gemeenten" AXE_FORMATEN=laptop pnpm --silent --filter @uitvoeringsplatform/acceptatietests toegankelijkheid; then
+  echo "ok: toegankelijkheid werkplek in het cluster (axe, WCAG A en AA, laptop)"
 else
-  echo "FOUT: toegankelijkheid werkplek in het cluster (axe, WCAG A en AA)"; fouten=$((fouten + 1))
+  echo "FOUT: toegankelijkheid werkplek in het cluster (axe, WCAG A en AA, laptop)"; fouten=$((fouten + 1))
 fi
 echo "== Toegankelijkheid van het portaal in het cluster (ADR-0026)"
 if env GEMEENTEN="$gemeenten" pnpm --silent --filter @uitvoeringsplatform/acceptatietests toegankelijkheid:portaal; then

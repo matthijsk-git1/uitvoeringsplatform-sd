@@ -213,9 +213,10 @@ jobs:
   # browser, een hersteloefening en de uitval van één gemeente (ADR-0021, ADR-0022, ADR-0006, ADR-0014). Vraagt Docker en netwerk naar
   # GitHub, dl.k8s.io en de registries. Op een pull request alleen als een pad het cluster raakt of
   # met het label cluster; op main als de pull request hem oversloeg, behalve na een push met alleen documentatie.
-  # De scenario's via de browser (ADR-0021 en ADR-0006, aanvullingen 2026-12-12): op een pull request die de uitrol
+  # De scenario's via de browser (ADR-0021, aanvullingen 2026-12-12 en 2026-12-25): op een pull request die de uitrol
   # zelf niet raakt en op main de selectie IN_HET_CLUSTER uit tests/scenarios.ts (SCENARIOS=cluster); alle scenario's
-  # als de pull request infra/ of scripts/cluster/ raakt, met het label cluster, wekelijks en handmatig. wijzigingen
+  # als de pull request infra/ of scripts/cluster/ raakt (zonder de scripts voor herstel en de oefeningen, die pas na de
+  # scenario's draaien), met het label cluster, wekelijks en handmatig. wijzigingen
   # beslist (cluster_scenarios); geeft die niets, dan alles. omgeving-browser draait op elke pull request alle scenario's.
   # timeout-minutes: 25 met de selectie (ongeveer 18 minuten, met de oefening van de uitval), 35 met alles (ongeveer 25);
   # dezelfde voorwaarde als SCENARIOS hieronder (scripts/ci/test-wijzigingen.sh bewaakt dat).

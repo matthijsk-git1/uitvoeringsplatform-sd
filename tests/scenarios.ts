@@ -474,7 +474,8 @@ export const ALLEEN_VIA_DE_API: Readonly<Record<string, string>> = {
 // De scenario's die de job cluster op een pull request en op main via de browser draait (ADR-0006 en ADR-0021,
 // aanvullingen 2026-12-12). De omgevingstest draait elk scenario via de browser; tegen het cluster kost dat nog eens
 // ruim zeven minuten. Het cluster draait alle scenario's in de wekelijkse run, handmatig, met het label `cluster` en
-// als de pull request de uitrol zelf raakt (`infra/`, `scripts/cluster/`); cucumber.mjs kiest met SCENARIOS=cluster.
+// als de pull request de uitrol zelf raakt (`infra/`, `scripts/cluster/` zonder herstel en oefeningen; ADR-0021,
+// aanvulling 2026-12-25); cucumber.mjs kiest met SCENARIOS=cluster.
 // De keuze: per specificatie het scenario dat door de meeste lagen schrijft die alleen het cluster echt heeft (nginx
 // met zijn grens op de body, de BFF achter de proxy, TLS naar postgres, https naar de objectopslag), liefst door
 // werkplek en portaal allebei. Een tweede alleen voor een duidelijk ander pad. controleer-scenarios.ts bewaakt: elk

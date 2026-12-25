@@ -667,7 +667,8 @@ Akkoord van Matthijs op het voorstel, 2026-12-12.
   `SCENARIOS=cluster` (`tests/cucumber.mjs`). Alleen precies die waarde beperkt de run; `pnpm cluster:specificaties`
   zonder `SCENARIOS` draait alles, zoals voorheen.
 - [F] Alle scenario's draaien in `cluster`:
-  - als de pull request een pad onder `infra/` of `scripts/cluster/` raakt (de uitrol zelf);
+  - als de pull request een pad onder `infra/` of `scripts/cluster/` raakt (de uitrol zelf; sinds 2026-12-25 zonder de
+    scripts voor herstel en de oefeningen, zie die aanvulling);
   - met het label `cluster` op de pull request;
   - in de wekelijkse schedule en bij een handmatige run.
   Een pull request die de uitrol niet raakt en een push naar `main` krijgen de selectie. `scripts/ci/wijzigingen.sh`
@@ -837,3 +838,25 @@ Keuze van Matthijs op het voorstel, 2026-12-21: eerst korter maken, niet de limi
 - De ruil: de back-up staat kort ook in de postgres-pod en neemt daar ruimte in. De SQL van een herstel deed dat al.
 - [F] Getoetst in `scripts/ci/test-overdracht.sh` (in `pnpm controle`), met een nep-kubectl die afkapt.
 - Omkeerbaarheid: hoog; er is geen migratie.
+
+## Aanvulling (2026-12-25, `cluster` korter: de herstelscripts draaien de selectie, en axe op de werkplek alleen laptop)
+
+- Status: besloten. Akkoord van Matthijs op 2026-12-25 op allebei.
+- [F] `cluster` duurde 27,0 minuten in run 51688444229, met alle 131 scenario's: 9,8 minuten scenario's via de browser en 6,0 minuten axe
+  op de werkplek. De selectie van 29 scenario's duurt 2,0 tot 2,7 minuten. Axe op de werkplek duurde 2,5 tot 3,9 minuten, tot AUD-062 elk
+  scherm ook op 320 pixels breed controleerde.
+- [F] Sinds 23 december draaiden 21 runs op een pull request alle scenario's door een pad in `scripts/cluster/`. Bij 12 daarvan raakte de
+  pull request daar alleen scripts voor herstel of een oefening.
+- Besluit: `back-up.sh`, `herstel.sh`, `herstelzaken.sh`, `oefen-herstel.sh`, `oefen-uitval.sh` en `vernietig.sh` in `scripts/cluster/` tellen niet als
+  uitrol. Een pull request die daar verder niets raakt, en niets onder `infra/`, krijgt de selectie. Deze scripts draaien in
+  `scripts/ci/cluster.sh` pas na de scenario's, en de job oefent ze ook met de selectie: back-up, herstel, vernietigen en de uitval van een gemeente.
+- Al het andere in `scripts/cluster/` blijft alle scenario's geven, ook `gedeeld.sh` en een nieuw script.
+- Besluit: `scripts/cluster/specificaties.sh` draait axe op de werkplek alleen op laptopformaat (`AXE_FORMATEN=laptop`). De omgevingstest
+  controleert dezelfde schermen op 320 pixels en op laptopformaat. Het portaal blijft in het cluster op telefoon en laptop.
+- De ruil: een overtreding die alleen op 320 pixels en alleen achter het nginx van het cluster optreedt, vindt geen enkele run meer, ook
+  de wekelijkse niet. [A] Dat is onwaarschijnlijk: de omgevingstest gebruikt dezelfde stylesheets en de headers van nginx.
+- [F] Getoetst in `scripts/ci/test-wijzigingen.sh` (elk script in `scripts/cluster/`, en dat de zes echt pas na de scenario's draaien) en
+  `scripts/ci/test-axe-formaten.mjs` (alleen het cluster slaat de smalle breedte over), in `pnpm controle`.
+- [A] Dit scheelt 6 tot 7 minuten op een pull request met alleen zo'n script, en ongeveer 2 minuten op elke run. Te meten op de eerste runs.
+  De limieten blijven 25 minuten met de selectie en 35 met alles.
+- Omkeerbaarheid: hoog.

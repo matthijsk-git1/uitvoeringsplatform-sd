@@ -98,6 +98,8 @@ export const DOEL_TEKST: Readonly<Record<Doel, string>> = {
   // De doelen van beheer (R-023, ADR-0035, BH7). Voorstel van spoor 9; Matthijs stelt de teksten vast (WZ9). De
   // regels van `toegang inrichten` gaan over teams en medewerkers en zijn niet naar een inwoner te herleiden.
   'toegang inrichten': 'vastleggen welke medewerkers in welk team werken',
+  // R-050, ADR-0051: gaat over de inrichting en is niet naar een inwoner te herleiden. [P] Voorstel, zoals hierboven.
+  'inrichting beheren': 'de instellingen van de gemeente beheren',
   'gegevens veiligstellen': 'een reservekopie maken van de gegevens, of ze daaruit terugzetten',
 };
 

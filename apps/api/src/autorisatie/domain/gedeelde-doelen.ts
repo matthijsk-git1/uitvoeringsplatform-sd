@@ -39,6 +39,15 @@ export const GEDEELDE_DOELEN = [
     omschrijving: 'Teams, medewerkers en lidmaatschappen inrichten: wie in welk team zit, met welke rol.',
   },
   {
+    code: 'inrichting beheren',
+    domein: null,
+    // [Q] Voorstel: B-020 (AVG) art. 5 lid 2 en art. 24 lid 1 (kunnen aantonen); de privacy officer toetst, met BE-A2 in
+    // docs/dreigingsmodel/beheer.md.
+    grondslag: 'Eigen productregel (R-050; ADR-0051)',
+    omschrijving:
+      'De inrichting van de gemeente wijzigen: toets en ondertekening, voorzieningen, producten, aanbieders, bewaartermijnen en verdeelregels.',
+  },
+  {
     code: 'gegevens veiligstellen',
     domein: null,
     // [Q] Voorstel: B-020 (AVG) art. 32 lid 1 onder c; de privacy officer toetst (ADR-0035, BH7; actie BE-A2).

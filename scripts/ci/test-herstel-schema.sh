@@ -12,7 +12,7 @@
 #      instellen (de use case van PUT /portaal/kennisgeving, als app-rol) geldt de markering niet meer. Per getoonde
 #      persoon een auditregel raadplegen (besluit B8);
 #   2. hetzelfde met een back-up van vóór migratie 0006 (audit had toen nog geen actortype);
-#   6. een back-up op de laatste migratie, met de trigger op teams (ADR-0035, migratie 0026): het terugzetten schrijft
+#   6. een back-up op de laatste migratie, met de trigger op teams (ADR-0035, migratie 0026) en die op de inrichting (ADR-0051, GC-211): het terugzetten schrijft
 #      geen geschiedenis en geen audit, de geschiedenis staat zoals in de back-up, de auditregels van na de back-up
 #      blijven, en de trigger werkt daarna weer (de gevallen 1 en 2 toetsen de beginstand bij een oudere back-up). Ook
 #      de aanvraag met haar conceptbeschikking en de instelling van de gemeente (ADR-0037, migratie 0029) staan er
@@ -287,8 +287,26 @@ sql_proef "update team set naam = 'Proefteam na de back-up' where id = '$merktek
   insert into team (id, naam) values ('$merkteken-NA', 'Proefteam van na de back-up');
   update gemeente_instelling set toets = 'nooit'"
 aanvraag_met_concept "$merkteken-A-NA"
+# Wat de geschiedenis van de inrichting en de audit over een tabel zeggen (R-050; ADR-0051, migratie 0065).
+inrichting_spoor() { # tabel
+  sql_proef "select (select string_agg(concat_ws(' ', g.soort, g.oud->>'toets', g.nieuw->>'toets'), ', ' order by g.id)
+      from inrichting_geschiedenis g where g.tabel = '$1')
+    || ' | ' || (select string_agg(a.handeling || ' ' || a.actortype || ' ' || a.doel, ', ' order by a.id)
+      from audit a where a.objecttype = '$1')"
+}
+geval "GC-211: een gewijzigde toets laat een spoor na, met de waarde ervoor en erna, en een auditregel zonder de waarden" \
+  "$(sql_proef "select (select count(*) from inrichting_geschiedenis where tabel = 'gemeente_instelling' and soort = 'wijzigen'
+      and oud->>'toets' = 'altijd' and nieuw->>'toets' = 'nooit' and actor is not null and tijdstip is not null)
+    || ' ' || (select count(*) from audit where objecttype = 'gemeente_instelling' and handeling = 'wijzigen'
+      and doel = 'inrichting beheren' and audit::text not like '%nooit%')")" "1 1"
+geval "de geschiedenis en de audit noemen elke stap van de instelling" \
+  "$(inrichting_spoor gemeente_instelling)" \
+  "toevoegen altijd, wijzigen altijd nooit | toevoegen beheer inrichting beheren, wijzigen beheer inrichting beheren"
 aantal_voor=$(sql_proef "select count(*) from audit")
 uitvoer=$(proef_herstel "$bestand") || { echo "$uitvoer"; geval "herstel lukt" mislukt gelukt; }
+geval "de geschiedenis van de inrichting staat zoals in de back-up; de auditregel van de wijziging erna blijft" \
+  "$(inrichting_spoor gemeente_instelling)" \
+  "toevoegen altijd | toevoegen beheer inrichting beheren, wijzigen beheer inrichting beheren"
 geval "de geschiedenis staat zoals in de back-up" \
   "$(sql_proef "select string_agg(soort || ' ' || naam, ',' order by id) from team_geschiedenis where team = '$merkteken'")" \
   "toevoegen Proefteam"
@@ -315,6 +333,9 @@ geval "de reeksen van de toewijzing gaan niet terug: een nummer van na de back-u
 sql_proef "update team set naam = 'Proefteam na het herstel' where id = '$merkteken'"
 geval "de trigger werkt na het herstel" \
   "$(sql_proef "select count(*) from team_geschiedenis where team = '$merkteken' and naam = 'Proefteam na het herstel'")" 1
+sql_proef "update gemeente_instelling set functie = 'na het herstel'"
+geval "de trigger op de inrichting werkt na het herstel" \
+  "$(sql_proef "select count(*) from inrichting_geschiedenis where soort = 'wijzigen' and nieuw->>'functie' = 'na het herstel'")" 1
 proef_ruim_gemeente_op
 
 echo "== Geval 7: vernietigd blijft vernietigd (R-036, ST7; ADR-0041, optie 5A; GC-189)"

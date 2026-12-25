@@ -150,7 +150,7 @@ Code verwijst naar het regel-ID.
     uitdrukkelijk een eigen productregel.
   - Werkvoorraad bekijken, een melding inzien en oppakken: `onderzoek`. De teamwerkvoorraad:
     `termijnen bewaken`. Teams, medewerkers en lidmaatschappen inrichten: `toegang inrichten` (R-023). Een back-up
-    maken of terugzetten: `gegevens veiligstellen` (ADR-0035, BH7).
+    maken of terugzetten: `gegevens veiligstellen` (ADR-0035, BH7). De inrichting van de gemeente wijzigen: `inrichting beheren` (R-050).
   - De vernietigingslijst controleren en een zaak vernietigen: `bewaartermijn bewaken` (ADR-0041, optie 2A, besloten
     2026-12-20). [A] De grondslag is een eigen lezing: B-022 art. 5.3 en B-001 art. 5.3.4.
   - [Q] De grondslag van `toegang inrichten` en `gegevens veiligstellen` is een voorstel, geen feit: B-020 (AVG)
@@ -175,7 +175,7 @@ Code verwijst naar het regel-ID.
       `jeugd zaak volgen` (R-037 en R-039 van jeugd; ADR-0042, optie 3A)
     - beheerder: `toegang inrichten` (R-023)
     - systeemactor: `persoon koppelen`, `werk verdelen` (R-009), `kennisgeving sturen` (R-021) en `levering door aanbieder` (R-031 van wmo-aanvraag; ADR-0038, optie 1A), en van Jeugd `jeugdhulp laten leveren` (R-044 van jeugd; ADR-0044)
-    - beheerrol: `toegang inrichten`, `gegevens veiligstellen` en `bewaartermijn bewaken` (vernietigen als beheercommando, R-036 van archief; ADR-0041, optie 6A)
+    - beheerrol: `toegang inrichten`, `inrichting beheren` (R-050), `gegevens veiligstellen` en `bewaartermijn bewaken` (vernietigen als beheercommando, R-036 van archief; ADR-0041, optie 6A)
 
     De teamleider koppelt niet. De toetser en de besluitvormer zijn rollen per gemeente, los van het team; ze hebben
     elk één doel en geen doel van een ander, ook niet `besluit voorbereiden`. Een medewerker kan ze naast `consulent`
@@ -991,3 +991,23 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   (ook `toewijzing` en `uitgaand bericht`) in `adapters/database/raadplegingen-opslag.ts`; de route
   `GET /portaal/raadplegingen` in `portaal.controller.ts`; migratie `0028-index-audit-object.ts`. Het scherm
   `apps/portaal/src/RaadplegingenScherm.tsx` (`/raadplegingen`, met een link vanuit "Mijn zaken")
+
+## R-050 Een wijziging in de inrichting laat een spoor na (voorlopig)
+
+- Bron: eigen productregel [P] (ADR-0051, akkoord Matthijs 2026-12-24; AUD-015). Achtergrond: B-020 (AVG) art. 5 lid 2 en art. 24 lid 1 [F], de
+  gemeente moet kunnen aantonen dat zij de beginselen naleeft. Doel: `inrichting beheren` (R-005).
+- Geldig: vanaf 2026-12-24; productregel, geen wettelijke ingangsdatum.
+- Regel:
+  - De inrichting is: de instelling van de gemeente (toets, functie en mandaatbesluit van wie ondertekent, gemeentecode, Jeugdteam), de
+    voorzieningen, de aanbieders, de producten van de Wmo en van Jeugd, de bewaarcategorieën en de verdeelregels met hun wijken. Teams en
+    medewerkers vallen onder R-023.
+  - Elke toevoeging, wijziging of verwijdering geeft één regel in de geschiedenis: wie, wanneer, welke tabel, en de waarden ervoor en erna. En
+    één auditregel, met alleen de tabel en de sleutel. Dat geldt langs elk pad, ook buiten de toepassing om. Een wijziging zonder verschil telt
+    niet.
+  - De geschiedenis groeit alleen. Wat er al stond toen de geschiedenis begon, heet `beginstand`, zonder tijdstip en zonder naam.
+  - Nu wijzigt alleen de beheerrol van de database de inrichting; geen rol in de werkplek heeft dit doel (AUD-014).
+  - Na een herstel staat de geschiedenis zoals in de back-up. De auditregels van na de back-up blijven.
+- Open vragen:
+  - [Q] Hoelang de geschiedenis bewaard blijft (archivaris) en de grondslag van het doel (privacy officer).
+- Golden cases: GC-211
+- Code: migratie `0065-geschiedenis-inrichting.ts`; het doel in `apps/api/src/autorisatie/domain/gedeelde-doelen.ts` en `rol-doel.ts`.

@@ -1,6 +1,6 @@
 import { Datumcontrole } from './Datumcontrole';
 import { useFocusNa } from './focus-na';
-import { ConceptVergelijken, toegangVerloren } from './ConceptVergelijken';
+import { ConceptVergelijken, sessieVerlopen, toegangVerloren } from './ConceptVergelijken';
 import { Button } from '@nl-design-system-candidate/button-react';
 import '@nl-design-system-candidate/button-css/button.css';
 import { Heading } from '@nl-design-system-candidate/heading-react/css';
@@ -114,11 +114,16 @@ const DATUMVELDEN: Readonly<Record<string, 'ingangsdatum' | 'einddatum'>> = {
   'einddatum voor de ingangsdatum': 'einddatum',
 };
 
+/** Hoe je weer inlogt, staat boven het scherm (`Sessiemelding` in App.tsx). */
+const sessieVerlopenBij = (handeling: 'opgeslagen' | 'aangeboden'): string =>
+  `Je sessie is verlopen. Het concept is niet ${handeling}. Wat je invulde, staat nog op dit scherm.`;
+
 function conceptfout(
   u: Exclude<Uitkomst<unknown>, { gelukt: unknown }>,
   handeling: 'opgeslagen' | 'aangeboden',
 ): string {
   const niet = `Het concept is niet ${handeling}.`;
+  if (u.status === 401) return sessieVerlopenBij(handeling);
   if (u.status === 404) return `Deze melding is niet gevonden of niet (meer) aan jou toegewezen. ${niet}`;
   if (u.status === 503) return `${bezet(u.opnieuwNa)} ${niet}`;
   if (u.status === 409) {
@@ -175,7 +180,7 @@ export function BesluitVoorbereidenScherm({ id, peildatum }: { id: string; peild
       <Uitkomstplek id={UITKOMST} bericht={bericht}>
         {stand.soort === 'gesloten' && (
           <Mededeling soort="fout" rol="alert">
-            Je sessie is verlopen of je hebt geen toegang meer. Het concept is niet opgeslagen.
+            Je hebt geen toegang meer tot deze melding. Het concept is niet opgeslagen.
           </Mededeling>
         )}
       </Uitkomstplek>
@@ -447,7 +452,7 @@ function Voorbereiden({
       if (uitkomst.gelukt.aanvraag !== null) zetFormulier(formulierVan(uitkomst.gelukt.concept));
       onVeranderd(uitkomst.gelukt);
       meld('Het concept is opgeslagen.');
-    } else if ([401, 403, 404].includes(uitkomst.status)) {
+    } else if (uitkomst.status === 403 || uitkomst.status === 404) {
       onSluiten();
     } else if (uitkomst.status === 409 && uitkomst.reden === 'concept veranderd') {
       try {
@@ -455,7 +460,8 @@ function Voorbereiden({
         if (!actueel || !actueel.aanvraag) onSluiten();
         else zetNieuw(actueel);
       } catch (fout) {
-        if (toegangVerloren(fout)) onSluiten();
+        if (sessieVerlopen(fout)) zetFout(sessieVerlopenBij('opgeslagen'));
+        else if (toegangVerloren(fout)) onSluiten();
         else
           zetFout(
             'Het concept is gewijzigd. Vergelijken lukt nu niet. Je invoer is niet opgeslagen. Probeer het opnieuw.',

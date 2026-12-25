@@ -26,8 +26,12 @@ export const jeugdteams: Jeugdteams = [
       { ...eerste, stand: 'in behandeling', bekendgemaakt: false, consulent: 'J-1' },
       { ...tweede, stand: 'nog niet toegewezen', bekendgemaakt: false, consulent: null },
     ],
+    emailNietVerstuurd: [],
   },
 ];
+
+/** Bij één aanvraag is de e-mail na 48 uur nog niet weg (R-037). */
+export const jeugdteamsMetEmailsignaal: Jeugdteams = jeugdteams.map((t) => ({ ...t, emailNietVerstuurd: [eerste.id] }));
 
 /** Een team zonder aanvragen. */
 export const jeugdteamZonderWerk: Jeugdteams = jeugdteams.map((t) => ({ ...t, aanvragen: [] }));

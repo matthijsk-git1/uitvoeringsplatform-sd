@@ -72,7 +72,7 @@ async function gebruik() {
     gezag: new GezagBehandelen(jeugdwerk, nu),
     verdelen: new JeugdwerkVerdelen(jeugdwerk, nu),
     zaken: new JeugdzakenBehandelen(jeugdwerk, nu),
-    teamwerkvoorraad: new TeamwerkvoorraadBekijken(new TeamOpslag(databases), meldingen, audit, vandaag),
+    teamwerkvoorraad: new TeamwerkvoorraadBekijken(new TeamOpslag(databases), meldingen, audit, vandaag, meldingen, nu),
     inzien: new MeldingInzien(meldingen, audit, vandaag, meldingen),
     herverdelen: new MeldingHerverdelen(new VerdeelOpslag(databases), nu),
     teams: new TeamsBeheren(new BeheerOpslag(teambeheer), randomUUID),

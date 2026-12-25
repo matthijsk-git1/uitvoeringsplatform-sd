@@ -3,6 +3,8 @@ import { type AuditRegel, auditrij } from '../../../audit/audittrail.js';
 import type { MeldingTabel, Schema } from '../../../database/schema.js';
 import type { GemeenteId } from '../../../gemeente/gemeente.js';
 import type { GemeenteDatabases } from '../../../gemeente/gemeente-databases.js';
+import type { OpenKennisgeving } from '../../../kennisgeving/domain/kennisgeving.js';
+import type { OpenKennisgevingenLezer } from '../../application/teamwerkvoorraad-bekijken.js';
 import type {
   MeldingenSchrijver,
   MeldingInhoud,
@@ -193,7 +195,7 @@ function besluitTaak(rij: { melding: string; volgnummer: number }) {
 }
 
 /** Opslag van meldingen; elke aanroep is gebonden aan één gemeente (ADR-0012). */
-export class MeldingOpslag implements MeldingenSchrijver, MeldingInhoudLezer, OpenTakenLezer {
+export class MeldingOpslag implements MeldingenSchrijver, MeldingInhoudLezer, OpenTakenLezer, OpenKennisgevingenLezer {
   readonly #databases: GemeenteDatabases;
 
   constructor(databases: GemeenteDatabases) {
@@ -391,6 +393,29 @@ export class MeldingOpslag implements MeldingenSchrijver, MeldingInhoudLezer, Op
     if (teams.length === 0) return [];
     const rijen = await meldingen(this.#databases.voor(gemeente)).where('melding.team', 'in', teams).execute();
     return rijen.map(naarRecord);
+  }
+
+  /** Van een poging leest de app-rol alleen bericht en uitkomst (migratie 0074; R-021, AUD-045). */
+  async openKennisgevingen(gemeente: GemeenteId, teams: readonly string[]): Promise<OpenKennisgeving[]> {
+    if (teams.length === 0) return [];
+    const rijen = await this.#databases
+      .voor(gemeente)
+      .selectFrom('bericht as b')
+      .innerJoin('melding as m', 'm.id', 'b.melding')
+      .select(['m.id', 'b.toegankelijk_op'])
+      .where('m.team', 'in', teams)
+      .where(({ exists, not, selectFrom }) =>
+        not(
+          exists(
+            selectFrom('kennisgevingverzending as v')
+              .select('v.bericht')
+              .whereRef('v.bericht', '=', 'b.id')
+              .where('v.uitkomst', '<>', 'mislukt'),
+          ),
+        ),
+      )
+      .execute();
+    return rijen.map((r) => ({ zaak: r.id, toegankelijkOp: r.toegankelijk_op.toISOString() }));
   }
 
   /**

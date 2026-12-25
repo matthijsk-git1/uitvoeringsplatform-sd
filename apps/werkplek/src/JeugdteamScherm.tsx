@@ -7,6 +7,7 @@ import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { Tabel } from '@uitvoeringsplatform/design-system/tabel';
 import { useCallback, useEffect, useState } from 'react';
 import { haalJeugdteams, type Jeugdteam, type Jeugdteams, wijsJeugdaanvraagToe } from './bff/jeugd';
+import { Emailsignaal } from './Emailsignaal';
 import { useFocusNa } from './focus-na';
 import { type Bericht, berichtNaAfloop } from './herverdeelbericht';
 import { type Afloop, HerverdeelFormulier, handelingVoor } from './HerverdeelFormulier';
@@ -98,6 +99,7 @@ export function JeugdteamScherm() {
         <Heading level={1}>Teamwerkvoorraad Jeugd</Heading>
       </div>
       {!teams && !fout && <p role="status">Teamwerkvoorraad ophalen…</p>}
+      <Emailsignaal zaken={teams?.flatMap((t) => t.emailNietVerstuurd) ?? []} woord="aanvraag" />
       {/* Eén blok voor de bevestiging en de fout, zodat de focus erheen kan als de regel weg is. */}
       <div id={BERICHT_ID} tabIndex={-1}>
         <div role="status">

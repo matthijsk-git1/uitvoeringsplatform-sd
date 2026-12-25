@@ -9,6 +9,7 @@ import {
   JeugdwerkVerdelen,
   ToewijzenGeweigerd,
 } from './jeugdwerk-verdelen.js';
+import type { Jeugdbericht } from './jeugdbericht.js';
 import { GeenJeugdrol, JeugdaanvraagNietGevonden, type Jeugdmedewerker } from './jeugdmedewerker.js';
 import { JEUGDWERK_VELDEN, JEUGDZAAK_VELDEN, JeugdzakenBehandelen } from './jeugdzaken-behandelen.js';
 
@@ -179,6 +180,39 @@ describe('wat de teamleider ziet', () => {
     expect(auditVanaf(vanaf).map((r) => r.slice(2))).toEqual(
       ['jeugd', 'JA-2', 'JA-1'].map((id) => ['raadplegen', id, 'jeugd werk verdelen']),
     );
+  });
+
+  it('boven het team staan de aanvragen waarbij de e-mail na 48 uur nog niet weg is, ook een zonder regel in de lijst (R-037, AUD-045)', async () => {
+    const bericht = (id: string, aanvraag: string, toegankelijkOp: string): Jeugdbericht => ({
+      id,
+      aanvraag,
+      persoon: 'p-ouder',
+      soort: 'aanvraag ingetrokken',
+      inhoud: {
+        ingetrokkenOp: kalenderdatum('2027-02-19'),
+        weg: 'telefoon',
+        dagtekening: kalenderdatum('2027-02-19'),
+        aanvraagdatum: kalenderdatum('2027-02-08'),
+        voorziening: 'ambulante jeugdhulp',
+        kind: 'Kai Synthetisch',
+        gevolg: 'x',
+        daarna: 'x',
+      },
+      toegankelijkOp,
+    });
+    opslag.berichten = [
+      bericht('b-1', 'JA-1', '2027-02-20T09:59:59.000Z'),
+      bericht('b-2', 'JA-2', '2027-02-20T10:00:00.000Z'),
+      bericht('b-3', 'JA-3', '2027-02-19T10:00:00.000Z'),
+    ];
+    const vanaf = opslag.audit.length;
+
+    // JA-2 is precies 48 uur geleden; JA-3 ligt bij een team van een ander.
+    expect((await werk.teams(JOOST)).map((t) => [t.id, t.emailNietVerstuurd])).toEqual([['jeugd', ['JA-1']]]);
+    expect(auditVanaf(vanaf).map((r) => r[3])).toEqual(['jeugd', 'JA-2', 'JA-1']);
+
+    opslag.gemaild.add('b-1');
+    expect((await werk.teams(JOOST))[0]?.emailNietVerstuurd).toEqual([]);
   });
 
   it('de teamleider opent en behandelt niets', async () => {

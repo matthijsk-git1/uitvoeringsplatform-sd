@@ -276,6 +276,8 @@ export const jeugdteamsSchema = z.array(
       naam: z.string(),
       consulenten: z.array(collegaSchema),
       aanvragen: z.array(jeugdteamregelSchema),
+      /** De aanvragen waarbij de e-mail over een bericht na 48 uur nog niet weg is; alleen nummers. */
+      emailNietVerstuurd: z.array(z.string()),
     })
     .strict(),
 );

@@ -201,3 +201,20 @@ browserdriver voor de acceptatietests (ADR-0006); die volgen op deze ADR.
   een gecodeerde slash, een regeleinde, twee waarden, te lang, de werkplek, een geweigerde inlog, niets in de cookie of
   de doorverwijzing naar de realm); `inloggen.integratie.test.ts` tegen de echte Keycloak; `Startscherm.test.tsx` in het
   portaal.
+
+## Aanvulling (2026-12-25): terug naar dezelfde zaak na het inloggen (werkplek)
+
+- Status: besloten (Matthijs, 2026-12-24: akkoord op het voorstel over de inwoner en de consulent, AUD-064).
+- [F] Een sessie vervalt na dertig minuten zonder verzoek. Wie daarna een zaak vernieuwde of een link naar een zaak opende, kwam na het
+  inloggen op het startscherm en moest de zaak opnieuw zoeken.
+- **Vorm.** Het startscherm van de werkplek op een scherm over één zaak zet `?scherm=<naam>&zaak=<nummer>` in de links om in te loggen
+  (`inloggenBij` in `apps/werkplek/src/zaakdoel.ts`). De BFF kent een vaste lijst met namen en paden (`ZAAKSCHERMEN` in
+  `apps/bff/src/auth/doel-na-inloggen.ts`), neemt als nummer alleen één waarde aan die past bij `^[A-Za-z0-9-]{1,100}$`, en bouwt het adres
+  zelf. Alles anders geeft geen doel: dan gewoon inloggen, zonder fout. `doelUitVerzoek` vervangt `berichtUitVerzoek` en doet het bericht van
+  het portaal op dezelfde manier. Het pad blijft in de inlogpoging in de BFF (`InlogPoging.doel`), niet in een cookie of in de state naar
+  de realm.
+- **Geen open redirect:** er gaat nooit een adres mee, ook geen pad (KG12 in `kennisgeving.md`). Of de medewerker de zaak mag zien, beslist
+  de API na het inloggen (404 met een auditregel), ook als iemand anders inlogt.
+- **Niet:** lijsten en startschermen. Een lijst opent zonder zoeken opnieuw via de kop.
+- **Toetsen:** `doel-na-inloggen.test.ts` (ook dat de lijst in de BFF en die in de werkplek gelijk zijn), `auth.controller.test.ts`,
+  `inloggen.integratie.test.ts`, `zaakdoel.test.ts` (elk scherm met een nummer in het pad staat in de lijst) en `App.test.tsx`.

@@ -212,7 +212,14 @@ describe('Wmo en Jeugd naast elkaar', () => {
       const wmoTeams = new TeamOpslag(databases);
       const audit = new Audittrail(databases);
       const meldingInzien = new MeldingInzien(wmoOpslag, audit, () => vandaagInNederland(), wmoOpslag);
-      const teamwerkvoorraad = new TeamwerkvoorraadBekijken(wmoTeams, wmoOpslag, audit, () => vandaagInNederland());
+      const teamwerkvoorraad = new TeamwerkvoorraadBekijken(
+        wmoTeams,
+        wmoOpslag,
+        audit,
+        () => vandaagInNederland(),
+        wmoOpslag,
+        () => nuAlsTijdstip(),
+      );
       const jeugd = new JeugdwerkOpslag(databases);
       const jeugdzaken = new JeugdzakenBehandelen(jeugd, () => nuAlsTijdstip());
       const jeugdwerk = new JeugdwerkVerdelen(jeugd, () => nuAlsTijdstip());

@@ -236,6 +236,8 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - De jeugdteamleider ziet van de aanvragen van het eigen team vaste velden zonder inhoud: nummer, datum van ontvangst, uiterste
     beslisdatum, stand en consulent. Hij wijst toe, en herverdeelt met een reden. [P] De eerste keer toewijzen vraagt geen reden:
     er is dan niemand om de aanvraag van over te nemen. De redenen zijn die van R-010.
+  - Boven die lijst ziet hij bij welke aanvragen de e-mail over een bericht na 48 uur nog niet weg is [P] (AUD-045, akkoord 2026-12-24; ADR-0031,
+    aanvulling 2026-12-25): alleen nummers, zolang het speelt, met dezelfde regels als bij de Wmo (R-021 van wmo-melding).
   - De jeugdconsulent ziet en behandelt alleen de zaken die nu aan hem zijn toegewezen. **Oppakken** is een eigen handeling;
     openen is dat niet.
   - De stand volgt uit de toewijzingen [P]: `nog niet toegewezen`, `toegewezen`, of `in behandeling` als de consulent van nu haar

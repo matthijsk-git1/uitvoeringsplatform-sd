@@ -54,6 +54,8 @@ import { OverdrachtAfhandelen } from './application/overdracht-afhandelen.js';
 import { Bewaringlezer } from './application/bewaring.js';
 import { TakenBekijken } from './application/taken-bekijken.js';
 import { WerkvoorraadBekijken } from './application/werkvoorraad-bekijken.js';
+import { OnverdeeldVerdelen } from './application/onverdeeld-verdelen.js';
+import { Verdeelronde } from './verdeelronde.js';
 import { verdeelNaOntvangst } from './verdelen-na-ontvangst.js';
 
 // Koppelt de applicatielaag aan de adapters, met expliciete tokens (geen injectie op type).
@@ -163,7 +165,14 @@ import { verdeelNaOntvangst } from './verdelen-na-ontvangst.js';
     {
       provide: TeamwerkvoorraadBekijken,
       useFactory: (teams: TeamOpslag, opslag: MeldingOpslag, audit: Audittrail) =>
-        new TeamwerkvoorraadBekijken(teams, opslag, audit, () => vandaagInNederland()),
+        new TeamwerkvoorraadBekijken(
+          teams,
+          opslag,
+          audit,
+          () => vandaagInNederland(),
+          opslag,
+          () => nuAlsTijdstip(),
+        ),
       inject: [TeamOpslag, MeldingOpslag, Audittrail],
     },
     {
@@ -207,6 +216,16 @@ import { verdeelNaOntvangst } from './verdelen-na-ontvangst.js';
       useFactory: (databases: GemeenteDatabases) =>
         new MeldingVerdelen(new VerdeelOpslag(databases), () => nuAlsTijdstip()),
       inject: [GemeenteDatabases],
+    },
+    {
+      // De ronde langs onverdeelde meldingen loopt in dit proces; Nest start en stopt haar (ADR-0027, aanvulling 2026-12-25).
+      provide: Verdeelronde,
+      useFactory: (databases: GemeenteDatabases, verdelen: MeldingVerdelen) =>
+        new Verdeelronde(
+          databases.gemeenten,
+          new OnverdeeldVerdelen(new VerdeelOpslag(databases), verdelen, () => nuAlsTijdstip()),
+        ),
+      inject: [GemeenteDatabases, MeldingVerdelen],
     },
     {
       provide: ConceptInzien,

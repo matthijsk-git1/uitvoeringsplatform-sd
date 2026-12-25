@@ -1,4 +1,4 @@
-import { ConceptVergelijken, toegangVerloren } from './ConceptVergelijken';
+import { ConceptVergelijken, sessieVerlopen, toegangVerloren } from './ConceptVergelijken';
 import { Button } from '@nl-design-system-candidate/button-react';
 import '@nl-design-system-candidate/button-css/button.css';
 import { Heading } from '@nl-design-system-candidate/heading-react/css';
@@ -259,7 +259,8 @@ export function VerslagScherm({ id, peildatum }: { id: string; peildatum: string
         if (actueel) zetNieuw(actueel);
         else sluitFormulier();
       } catch (fout) {
-        if (toegangVerloren(fout)) sluitFormulier();
+        if (sessieVerlopen(fout)) zetBericht({ soort: 'fout', tekst: foutbij({ uitkomst: 'sessie verlopen' }) });
+        else if (toegangVerloren(fout)) sluitFormulier();
         else
           zetBericht({
             soort: 'fout',
@@ -267,7 +268,7 @@ export function VerslagScherm({ id, peildatum }: { id: string; peildatum: string
               'Het concept is gewijzigd. Vergelijken lukt nu niet. Je invoer is niet opgeslagen. Probeer het opnieuw.',
           });
       }
-    } else if (uitkomst.uitkomst === 'niet gevonden' || uitkomst.uitkomst === 'sessie verlopen') {
+    } else if (uitkomst.uitkomst === 'niet gevonden') {
       sluitFormulier();
     } else {
       zetBericht({ soort: 'fout', tekst: foutbij(uitkomst) });
@@ -555,7 +556,7 @@ export function VerslagScherm({ id, peildatum }: { id: string; peildatum: string
       {stand.soort === 'laden' && <Paragraph>Bezig met laden…</Paragraph>}
       {stand.soort === 'gesloten' && (
         <Mededeling soort="fout" rol="alert">
-          Je sessie is verlopen of je hebt geen toegang meer. Het concept is niet opgeslagen.
+          Je hebt geen toegang meer tot deze melding. Het concept is niet opgeslagen.
         </Mededeling>
       )}
       {stand.soort === 'niet gevonden' && (
@@ -842,10 +843,21 @@ function naHetDelen(verslag: Verslag): boolean {
 function foutbij(
   uitkomst: Exclude<
     Awaited<ReturnType<typeof slaConceptOp>>,
-    { uitkomst: 'opgeslagen' | 'concept veranderd' | 'niet gevonden' | 'sessie verlopen' }
+    { uitkomst: 'opgeslagen' | 'concept veranderd' | 'niet gevonden' }
   >,
 ): ReactNode {
   switch (uitkomst.uitkomst) {
+    case 'sessie verlopen':
+      return (
+        <>
+          Je sessie is verlopen; het concept is niet opgeslagen. Wat je invulde, staat nog op dit scherm. Laat deze
+          pagina open,{' '}
+          <Link href="/" target="_blank" rel="noopener">
+            log opnieuw in in een nieuw tabblad
+          </Link>{' '}
+          en sla het daarna hier op.
+        </>
+      );
     case 'ongeldig':
       return `Het concept is niet opgeslagen: ${uitkomst.reden ?? 'de invoer klopt niet'}.`;
     case 'bezet':

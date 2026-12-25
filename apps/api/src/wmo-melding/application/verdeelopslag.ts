@@ -61,6 +61,8 @@ export interface Verdeelopslag {
   /** Houdt andere verdelingen in dit team tegen tot het einde van de transactie. */
   vergrendelTeam(team: string): Promise<void>;
   haalMelding(id: string): Promise<TeVerdelenMelding | undefined>;
+  /** Staat er al een regel in de geschiedenis van toewijzingen, ook een zonder consulent? */
+  isVerdeeld(melding: string): Promise<boolean>;
   /** De hoogste versie van de verdeelregel van het team, of undefined als het team er geen heeft. */
   verdeelregelVan(team: string): Promise<Verdeelregel | undefined>;
   /** De medewerkers met de rol consulent in het team. */

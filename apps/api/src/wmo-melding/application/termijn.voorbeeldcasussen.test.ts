@@ -11,6 +11,7 @@ import type { MeldingGegevens } from './poorten.js';
 import { TeamwerkvoorraadBekijken } from './teamwerkvoorraad-bekijken.js';
 import { VerslagVerstrekken } from './verslag-verstrekken.js';
 import { WerkvoorraadBekijken } from './werkvoorraad-bekijken.js';
+import { geenOpenKennisgevingen } from './open-kennisgevingen.testhulp.js';
 
 // Golden cases in voorbereiding: termijnstatus, sortering, onderzoek uitgevoerd en feestdagen 2028 (R-001, R-002,
 // R-003, R-013). Gemeente Vlietdorp; ID's synthetisch [A], zoals in de cases. De use cases draaien met de
@@ -61,7 +62,14 @@ function opzet(opslag: GeheugenVerslagopslag, vandaag: Kalenderdatum) {
   return {
     audit,
     werkvoorraad: new WerkvoorraadBekijken(lezer, schrijver, () => vandaag),
-    teamwerkvoorraad: new TeamwerkvoorraadBekijken(teams, lezer, schrijver, () => vandaag),
+    teamwerkvoorraad: new TeamwerkvoorraadBekijken(
+      teams,
+      lezer,
+      schrijver,
+      () => vandaag,
+      geenOpenKennisgevingen,
+      () => `${vandaag}T09:00:00.000Z`,
+    ),
     inzien: new MeldingInzien(lezer, schrijver, () => vandaag, {
       inhoud: async (_g, id) => ({
         reactietijden: [],

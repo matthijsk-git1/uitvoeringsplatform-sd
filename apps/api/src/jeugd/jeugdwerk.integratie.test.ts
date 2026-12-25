@@ -118,6 +118,49 @@ const toewijzingen = () =>
     .execute();
 
 describe('behandelen en verdelen op een echte database', () => {
+  it('boven het team de aanvragen waarbij de e-mail na 48 uur niet weg is, tot de kennisgever klaar is (R-037, AUD-045)', async () => {
+    // In een verre toekomst, met een klok die nog verder staat: een draaiende kennisgever raakt het bericht niet aan.
+    const signaalOp = async (nu: string) =>
+      (await new JeugdwerkVerdelen(new JeugdwerkOpslag(databases), () => nu).teams(JOOST)).map((t) => [
+        t.id,
+        t.emailNietVerstuurd,
+      ]);
+    const { id: voorkeur } = await beheer
+      .insertInto('kennisgevingvoorkeur')
+      .values({
+        persoon: `ouder-${run}`,
+        adres: 'olga@voorbeeld.example',
+        wil_kennisgeving: true,
+        tijdstip: '2098-01-01T09:00:00Z',
+      })
+      .returning('id')
+      .executeTakeFirstOrThrow();
+    const poging = (uitkomst: string, reden: string, tijdstip: string) =>
+      beheer
+        .insertInto('jeugdkennisgeving')
+        .values({ bericht: `b-${run}`, tijdstip, uitkomst, reden, voorkeur })
+        .execute();
+    await beheer
+      .insertInto('jeugdbericht')
+      .values({
+        id: `b-${run}`,
+        aanvraag,
+        persoon: `ouder-${run}`,
+        soort: 'aanvraag ingetrokken',
+        inhoud: '{}',
+        datum: null,
+        toegankelijk_op: '2098-01-03T09:00:00Z',
+      })
+      .execute();
+    await poging('mislukt', 'gezagsbron', '2098-01-03T09:01:00Z');
+
+    expect(await signaalOp('2098-01-05T09:00:00.000Z')).toEqual([[team, []]]);
+    expect(await signaalOp('2098-01-05T09:00:00.001Z')).toEqual([[team, [aanvraag]]]);
+
+    await poging('niet verstuurd', 'niet meer bevoegd', '2098-01-05T09:02:00Z');
+    expect(await signaalOp('2098-01-05T09:03:00.000Z')).toEqual([[team, []]]);
+  });
+
   it('toewijzen, zien, oppakken, herverdelen: de vorige ziet niets meer en de nieuwe pakt zelf op (V-J11)', async () => {
     expect(await werk.teams(JOOST)).toMatchObject([
       {

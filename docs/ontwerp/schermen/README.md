@@ -22,9 +22,13 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Startscherm, Uitgelogd: kies je gemeente](werkplek/startscherm--uitgelogd.png)
 
-#### Zonder sessie het adres van een zaak geopend: eerst inloggen
+#### Zonder sessie een lijst geopend: eerst inloggen
 
-![Startscherm, Zonder sessie het adres van een zaak geopend: eerst inloggen](werkplek/startscherm--op-een-adres.png)
+![Startscherm, Zonder sessie een lijst geopend: eerst inloggen](werkplek/startscherm--op-een-adres.png)
+
+#### Zonder sessie het adres van een zaak geopend: na het inloggen kom je daar terug
+
+![Startscherm, Zonder sessie het adres van een zaak geopend: na het inloggen kom je daar terug](werkplek/startscherm--op-een-zaak.png)
 
 #### Na een mislukte inlog
 
@@ -272,9 +276,13 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Verslag, Even bezet (503, ADR-0033): opnieuw proberen](werkplek/verslag--even-bezet.png)
 
-#### Na een verlopen sessie bij opslaan sluit het formulier en verdwijnt de dossierinhoud
+#### De sessie verliep tijdens het schrijven (401): de tekst blijft staan, met hoe je verder kunt
 
-![Verslag, Na een verlopen sessie bij opslaan sluit het formulier en verdwijnt de dossierinhoud](werkplek/verslag--sessie-verlopen.png)
+![Verslag, De sessie verliep tijdens het schrijven (401): de tekst blijft staan, met hoe je verder kunt](werkplek/verslag--sessie-verlopen.png)
+
+#### Zonder toegang bij opslaan (404) sluit het formulier en verdwijnt de dossierinhoud
+
+![Verslag, Zonder toegang bij opslaan (404) sluit het formulier en verdwijnt de dossierinhoud](werkplek/verslag--toegang-vervallen.png)
 
 #### Een volledig verslag delen: eerst de vraag, want het kan niet terug
 
@@ -397,6 +405,10 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 #### Na het opslaan: een bevestiging en de nieuwe versie
 
 ![Besluit voorbereiden, Na het opslaan: een bevestiging en de nieuwe versie](werkplek/besluit-voorbereiden--opgeslagen.png)
+
+#### De sessie verliep tijdens het schrijven (401): de tekst blijft staan, met bovenaan hoe je verder kunt
+
+![Besluit voorbereiden, De sessie verliep tijdens het schrijven (401): de tekst blijft staan, met bovenaan hoe je verder kunt](werkplek/besluit-voorbereiden--sessie-verlopen.png)
 
 #### De API weigert het opslaan (422): de einddatum ligt vóór de ingangsdatum
 
@@ -529,6 +541,14 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 #### Een nummer en een teamnaam van echte lengte, en bladeren: Vorige kan nog niet en oogt lichter dan Volgende
 
 ![Teamwerkvoorraad, Een nummer en een teamnaam van echte lengte, en bladeren: Vorige kan nog niet en oogt lichter dan Volgende](werkplek/teamwerkvoorraad--echte-lengte.png)
+
+#### Bij twee meldingen is de e-mail na 48 uur nog niet weg: het signaal boven de lijst, met alleen de nummers
+
+![Teamwerkvoorraad, Bij twee meldingen is de e-mail na 48 uur nog niet weg: het signaal boven de lijst, met alleen de nummers](werkplek/teamwerkvoorraad--email-niet-verstuurd.png)
+
+#### Een storing bij het versturen: twaalf meldingen, de nummers uitgeklapt
+
+![Teamwerkvoorraad, Een storing bij het versturen: twaalf meldingen, de nummers uitgeklapt](werkplek/teamwerkvoorraad--veel-email-niet-verstuurd.png)
 
 #### De nog niet toegewezen melding van Team Zuid waarvan de termijn vandaag afloopt
 
@@ -939,6 +959,10 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 #### Eén team: JA-2 in behandeling bij Jasmijn, JA-1 nog niet toegewezen
 
 ![Teamwerkvoorraad Jeugd, Eén team: JA-2 in behandeling bij Jasmijn, JA-1 nog niet toegewezen](werkplek/jeugd-team--vol.png)
+
+#### Bij één aanvraag is de e-mail na 48 uur nog niet weg: het signaal boven de teams
+
+![Teamwerkvoorraad Jeugd, Bij één aanvraag is de e-mail na 48 uur nog niet weg: het signaal boven de teams](werkplek/jeugd-team--email-niet-verstuurd.png)
 
 #### Het formulier onder JA-1: alleen de consulent, geen reden
 

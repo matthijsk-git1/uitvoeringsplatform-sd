@@ -62,6 +62,7 @@ export class GeheugenVerdeelopslag implements Verdeeltransacties {
         const m = this.meldingen.find((x) => x.id === id);
         return m && { id: m.id, team: m.team, wijkcode: m.wijkcode, toegewezenAan: m.toegewezenAan, status: m.status };
       },
+      isVerdeeld: async (melding) => this.toewijzingen.some((t) => t.melding === melding),
       verdeelregelVan: async (team) =>
         this.regels.filter((r) => r.team === team).sort((a, b) => b.versie - a.versie)[0],
       consulentenIn: async (team) =>

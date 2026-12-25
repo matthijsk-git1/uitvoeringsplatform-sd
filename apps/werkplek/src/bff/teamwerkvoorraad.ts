@@ -20,6 +20,8 @@ export const teamwerkvoorraadregelSchema = werkvoorraadregelSchema.extend({
 export const teamwerkvoorraadSchema = z.object({
   peildatum: z.string(),
   meldingen: z.array(teamwerkvoorraadregelSchema),
+  /** De meldingen waarbij de e-mail over een bericht na 48 uur nog niet weg is; alleen nummers, ook van een afgeronde melding (R-021). */
+  emailNietVerstuurd: z.array(z.string()),
 });
 
 export type Teamwerkvoorraadregel = z.infer<typeof teamwerkvoorraadregelSchema>;

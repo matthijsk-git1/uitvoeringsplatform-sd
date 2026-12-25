@@ -16,6 +16,7 @@ const peildatum = '2026-11-16';
  */
 export const teamwerkvoorraad: Teamwerkvoorraad = {
   peildatum,
+  emailNietVerstuurd: [],
   meldingen: [
     { ...regelVerstreken, team: 'noord', toegewezenAan: 'C-15' },
     { ...regelVandaag, team: 'zuid', toegewezenAan: null },
@@ -27,15 +28,17 @@ export const teamwerkvoorraad: Teamwerkvoorraad = {
 /** Eén melding, aan niemand toegewezen. */
 export const teamwerkvoorraadMetEenMelding: Teamwerkvoorraad = {
   peildatum,
+  emailNietVerstuurd: [],
   meldingen: [{ ...nieuweRegel, team: 'noord', toegewezenAan: null }],
 };
 
 /** Geen meldingen bij jouw teams, of je bent van geen team teamleider (T6). */
-export const legeTeamwerkvoorraad: Teamwerkvoorraad = { peildatum, meldingen: [] };
+export const legeTeamwerkvoorraad: Teamwerkvoorraad = { peildatum, emailNietVerstuurd: [], meldingen: [] };
 
 /** ADR-0038, optie 6A. Na bekendmaking staat er nog een taak open. */
 export const metOpenTaak: Teamwerkvoorraad = {
   peildatum,
+  emailNietVerstuurd: [],
   meldingen: [
     ...teamwerkvoorraad.meldingen,
     {
@@ -56,10 +59,20 @@ export const metOpenTaak: Teamwerkvoorraad = {
 /** Zestien meldingen met een nummer en een teamnaam van echte lengte: een pagina vol en een tweede (AUD-096). */
 export const tweePaginasEchteLengte: Teamwerkvoorraad = {
   peildatum,
+  emailNietVerstuurd: [],
   meldingen: Array.from({ length: 16 }, (_, i) => ({
     ...nieuweRegel,
     id: `4f1c2a7e-9b3d-4c58-8e16-7a2d5f0b9c${(i + 10).toString(16).padStart(2, '0')}`,
     team: 'standaard',
     toegewezenAan: null,
   })),
+};
+
+/** Bij twee meldingen is de e-mail na 48 uur nog niet weg; M-9 is afgerond en staat dus niet in de lijst (R-021). */
+export const metEmailsignaal: Teamwerkvoorraad = { ...teamwerkvoorraad, emailNietVerstuurd: ['M-9', 'M-1'] };
+
+/** Een storing bij het versturen: bij veel meldingen tegelijk, met nummers van echte lengte. */
+export const metVeelEmailsignalen: Teamwerkvoorraad = {
+  ...tweePaginasEchteLengte,
+  emailNietVerstuurd: tweePaginasEchteLengte.meldingen.slice(0, 12).map((m) => m.id),
 };

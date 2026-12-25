@@ -31,6 +31,7 @@ import { VerslagScherm } from './VerslagScherm';
 import { WerkvoorraadScherm } from './WerkvoorraadScherm';
 import { leesTermijnkeuze } from './werkvoorraadselectie';
 import { useSessieVerlopen } from './sessie';
+import { leesZaakdoel } from './zaakdoel';
 import { ZaakScherm } from './ZaakScherm';
 
 function leesInlogmelding(zoek: string): Inlogmelding {
@@ -238,7 +239,11 @@ export function App({ navigeer = (url: string) => window.location.assign(url) }:
           <Paragraph role="alert">De werkplek is nu niet bereikbaar. Probeer het later opnieuw.</Paragraph>
         )}
         {stand.soort === 'uitgelogd' && (
-          <Startscherm inlogmelding={leesInlogmelding(window.location.search)} opEenAdres={pad !== '/'} />
+          <Startscherm
+            inlogmelding={leesInlogmelding(window.location.search)}
+            opEenAdres={pad !== '/'}
+            zaakdoel={leesZaakdoel(pad)}
+          />
         )}
         {keuze && (
           <Foutgrens bijFout={VASTGELOPEN}>

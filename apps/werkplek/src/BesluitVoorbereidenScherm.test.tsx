@@ -465,7 +465,50 @@ describe('de conceptbeschikking (R-028)', () => {
     expect(verzoekenNaar(OPSLAAN)[1]?.body).toMatchObject({ conceptversie: 1, motivering: 'Mijn synthetische tekst' });
   });
 
-  it.each([401, 403, 404])('vergelijking geweigerd (%i): toon geen dossiergegevens', async (status) => {
+  it('sessie verlopen (401): de tekst blijft staan, en na opnieuw inloggen lukt opslaan alsnog (AUD-064)', async () => {
+    bff.routes[BESCHIKKING] = ok(zonderConcept);
+    bff.routes[OPSLAAN] = () => ({ status: 401 });
+    open();
+    await kaart('Wat je invult');
+    fireEvent.change(veld('Motivering'), { target: { value: 'Mijn synthetische tekst' } });
+    const bewaar = () => fireEvent.click(screen.getByRole('button', { name: 'Concept opslaan' }));
+    bewaar();
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'Je sessie is verlopen. Het concept is niet opgeslagen. Wat je invulde, staat nog op dit scherm.',
+    );
+    expect(veld('Motivering').value).toBe('Mijn synthetische tekst');
+
+    bff.routes[OPSLAAN] = ok(conceptVolledig);
+    bewaar();
+    await screen.findByText('Het concept is opgeslagen.');
+    expect(verzoekenNaar(OPSLAAN)[1]?.body).toMatchObject({ motivering: 'Mijn synthetische tekst' });
+  });
+
+  it('sessie verlopen bij het vergelijken (401): de tekst blijft staan (AUD-064)', async () => {
+    bff.routes[BESCHIKKING] = ok(zonderConcept);
+    bff.routes[OPSLAAN] = () => ({ status: 409, lichaam: { reden: 'concept veranderd' } });
+    open();
+    await kaart('Wat je invult');
+    bff.routes[BESCHIKKING] = () => ({ status: 401 });
+    fireEvent.change(veld('Motivering'), { target: { value: 'Mijn synthetische tekst' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Concept opslaan' }));
+    expect((await screen.findByRole('alert')).textContent).toContain('Je sessie is verlopen.');
+    expect(veld('Motivering').value).toBe('Mijn synthetische tekst');
+    expect(screen.queryByRole('button', { name: 'Verder met mijn invoer' })).toBeNull();
+  });
+
+  it.each([403, 404])('toegang vervallen bij het opslaan (%i): toon geen dossiergegevens', async (status) => {
+    bff.routes[BESCHIKKING] = ok(zonderConcept);
+    bff.routes[OPSLAAN] = () => ({ status });
+    open();
+    await kaart('Wat je invult');
+    fireEvent.change(veld('Motivering'), { target: { value: 'Mijn synthetische tekst' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Concept opslaan' }));
+    expect((await screen.findByRole('alert')).textContent).toContain('geen toegang meer');
+    expect(screen.queryByRole('textbox')).toBeNull();
+  });
+
+  it.each([403, 404])('vergelijking geweigerd (%i): toon geen dossiergegevens', async (status) => {
     bff.routes[BESCHIKKING] = ok(zonderConcept);
     bff.routes[OPSLAAN] = () => ({ status: 409, lichaam: { reden: 'concept veranderd' } });
     open();

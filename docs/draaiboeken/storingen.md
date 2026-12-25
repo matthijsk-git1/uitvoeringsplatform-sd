@@ -50,6 +50,8 @@ Er is nog geen alarm: een storing staat in de log en niemand krijgt bericht (AUD
 ## Inwoners krijgen geen mail
 
 - **In de log van de kennisgever:** `na de termijn van 48 uur nog niet verstuurd`, of een ronde met een aantal achter `mislukt`.
+- **In de werkplek:** de teamleider ziet boven de teamwerkvoorraad bij welke zaken de e-mail na 48 uur nog niet weg is. Het signaal verdwijnt
+  vanzelf als de mail alsnog lukt.
 - **Wat er doorgaat:** het bericht zelf staat in het portaal. Alleen het seintje per mail ontbreekt. De kennisgever probeert het om de vijf
   minuten opnieuw, zonder einde.
 - **Doen:** kijk of de mailserver bereikbaar is. Is die terug, dan gaat alles wat nog open staat vanzelf weg.
@@ -71,8 +73,10 @@ Er is nog geen alarm: een storing staat in de log en niemand krijgt bericht (AUD
 
 - **In de log:** `verwerken mislukt` of `verdelen van melding`, met het interne nummer.
 - **Wat er doorgaat:** de andere berichten gaan gewoon door.
-- **Doen:** een melding die niet is verdeeld, staat in de werkvoorraad van het team; de teamleider wijst haar daar toe. Bij een bericht: geef
-  het nummer en de soort fout door aan wie het platform bouwt.
+- **Wat er vanzelf gebeurt:** een melding die niet is verdeeld, probeert de API elke vijf minuten opnieuw. Lukt het, dan staat er `alsnog verdeeld
+  na een mislukte poging` met een aantal.
+- **Doen:** blijft hetzelfde nummer terugkomen, dan kan de teamleider de melding intussen zelf toewijzen; ze staat in de werkvoorraad van het
+  team. Geef het nummer en de soort fout door aan wie het platform bouwt, ook bij een bericht.
 
 ## De kennisgever of de ketenverzender staat stil
 

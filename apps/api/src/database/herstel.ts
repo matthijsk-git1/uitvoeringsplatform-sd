@@ -433,7 +433,8 @@ export async function herstel(db: Kysely<any>, opties: HerstelOpties): Promise<H
 }
 
 async function herstelIn(
-  trx: Transaction<unknown>,
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- zoals bij herstel hierboven: de Migrator werkt op Kysely<any>
+  trx: Transaction<any>,
   opties: HerstelOpties,
   eersteOpdracht: string,
   opdrachten: AsyncIterable<string>,

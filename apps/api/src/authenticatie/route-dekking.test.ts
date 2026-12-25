@@ -100,6 +100,7 @@ describe('dekking van de routes', () => {
       'JeugdbesluitController.slaConceptOp',
       'JeugdbesluitController.sluitTaakAf',
       'JeugdbesluitController.stelVast',
+      'JeugdbesluitController.stuurTerug',
       'JeugdbesluitController.verstuurOpnieuw',
       'JeugddocumentenController.geefVrij',
       'JeugddocumentenController.haal',

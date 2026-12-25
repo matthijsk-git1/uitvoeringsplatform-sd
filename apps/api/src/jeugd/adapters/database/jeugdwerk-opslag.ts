@@ -326,11 +326,19 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdwerkopsl
         .orderBy('versie')
         .execute();
       const aanbiedingen = await trx
-        .selectFrom('jeugdaanbieding')
-        .selectAll()
-        .where('aanvraag', '=', aanvraag)
-        .orderBy('tijdstip')
-        .orderBy('concept')
+        .selectFrom('jeugdaanbieding as a')
+        .leftJoin('jeugdterugsturing as t', (join) =>
+          join
+            .onRef('t.aanvraag', '=', 'a.aanvraag')
+            .onRef('t.concept', '=', 'a.concept')
+            .onRef('t.beoordeling', '=', 'a.beoordeling'),
+        )
+        .selectAll('a')
+        .select(['t.reden', 't.tijdstip as teruggestuurd_op'])
+        .where('a.aanvraag', '=', aanvraag)
+        .orderBy('a.tijdstip')
+        .orderBy('a.concept')
+        .orderBy('a.beoordeling')
         .execute();
       const beoordelaars = await trx
         .selectFrom('jeugdbeoordeling')
@@ -360,6 +368,10 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdwerkopsl
           beoordeling: a.beoordeling,
           ondertekening: a.ondertekening_vastgelegd ? { functie: a.functie, mandaatbesluit: a.mandaatbesluit } : null,
           tijdstip: a.tijdstip.toISOString(),
+          teruggestuurd:
+            a.reden === null || a.teruggestuurd_op === null
+              ? null
+              : { reden: a.reden, tijdstip: a.teruggestuurd_op.toISOString() },
         })),
         // De inhoud is precies wat `voegBesluitToe` schreef; de app-rol kan haar niet wijzigen.
         vastgesteld: besluit?.inhoud as VastgesteldJeugdbesluit | undefined,
@@ -417,6 +429,9 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdwerkopsl
         .insertInto('jeugdaanbieding')
         .values({ ...aanbieding, ...ondertekening, ondertekening_vastgelegd: true })
         .execute();
+    },
+    voegTerugsturingToe: async (terugsturing) => {
+      await trx.insertInto('jeugdterugsturing').values(terugsturing).execute();
     },
     voegBesluitToe: async (b) => {
       await trx

@@ -13,6 +13,7 @@ import * as m0058 from './migraties/0058-jeugdbesluit-per-post.js';
 import * as m0060 from './migraties/0060-alsnog-instemmen.js';
 import * as m0071 from './migraties/0071-jeugdtoewijzing-zelf-afronden.js';
 import * as m0072 from './migraties/0072-verzendpoging-zonder-uitkomst.js';
+import * as m0073 from './migraties/0073-jeugdbesluit-terugsturen.js';
 import type { Schema } from './schema.js';
 
 // Migratie 0047 (R-039 en R-040 in docs/context/jeugd/regels.md; ADR-0043): de rechten per rol, de grenzen van de tabellen, en
@@ -162,6 +163,7 @@ describe('migratie 0047: de andere ouder en de blokkade', () => {
     await inTerugdraaiendeTransactie(async (trx) => {
       await maakJeugdLeeg(trx);
       await geefPogingenEenUitkomst(trx);
+      await m0073.down(trx);
       await m0072.down(trx);
       await m0071.down(trx);
       await m0060.down(trx);

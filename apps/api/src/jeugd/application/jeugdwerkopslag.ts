@@ -111,6 +111,14 @@ export interface Besluitconcept {
   readonly tijdstip: string;
 }
 
+/** De jeugdbesluitvormer stuurde een aanbieding terug (R-043). */
+export interface Terugsturing {
+  /** Vrije tekst over een kind: alleen voor de consulent van de zaak, nooit in de audit of een log. */
+  readonly reden: string;
+  /** ISO-tijdstip. */
+  readonly tijdstip: string;
+}
+
 /** Aangeboden ter vaststelling: precies deze versie van het concept, met deze versie van de beoordeling. */
 export interface Aanbieding {
   readonly concept: number;
@@ -119,6 +127,17 @@ export interface Aanbieding {
   readonly ondertekening: Ondertekening | null;
   /** ISO-tijdstip. */
   readonly tijdstip: string;
+}
+
+export interface AanbiedingMetUitkomst extends Aanbieding {
+  readonly teruggestuurd: Terugsturing | null;
+}
+
+export interface NieuweTerugsturing extends Terugsturing {
+  readonly aanvraag: string;
+  readonly concept: number;
+  readonly beoordeling: number;
+  readonly actor: string;
 }
 
 export interface NieuwBesluit {
@@ -162,7 +181,7 @@ export interface Besluitstukken {
   readonly laatste: Besluitconcept | undefined;
   /** Wie een versie van de beoordeling of het concept opsloeg, of het concept aanbood: interne ID's, alleen om te toetsen (R-043). */
   readonly voorbereiders: readonly string[];
-  readonly aanbiedingen: readonly Aanbieding[];
+  readonly aanbiedingen: readonly AanbiedingMetUitkomst[];
   /** De vastgestelde tekst, ook als ze nog niet is bekendgemaakt. */
   readonly vastgesteld: VastgesteldJeugdbesluit | undefined;
   /** Het besluit met de laatste dag voor bezwaar; per post pas na de verzending. */
@@ -261,6 +280,8 @@ export interface Jeugdwerkopslag extends Aanbiedertoewijzingsopslag, Jeugddossie
       readonly actor: string;
     },
   ): Promise<void>;
+  /** Hoogstens één per aanbieding. */
+  voegTerugsturingToe(terugsturing: NieuweTerugsturing): Promise<void>;
   voegBesluitToe(besluit: NieuwBesluit): Promise<void>;
   /** Hoogstens één per besluit. */
   voegVerzendingToe(verzending: NieuweVerzending): Promise<void>;

@@ -842,6 +842,10 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Aanvraag jeugdhulp, Het kind heeft zijn woonplaats in een andere gemeente: deze gemeente kan niet besluiten](werkplek/jeugd-aanvraag--andere-gemeente.png)
 
+#### De jeugdbesluitvormer stuurde het besluit terug: een taak met een link naar het besluit
+
+![Aanvraag jeugdhulp, De jeugdbesluitvormer stuurde het besluit terug: een taak met een link naar het besluit](werkplek/jeugd-aanvraag--besluit-teruggestuurd.png)
+
 #### Vastgesteld voor een ouder zonder berichten via het portaal: de taak om het besluit te versturen
 
 ![Aanvraag jeugdhulp, Vastgesteld voor een ouder zonder berichten via het portaal: de taak om het besluit te versturen](werkplek/jeugd-aanvraag--besluit-versturen.png)
@@ -1050,6 +1054,10 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Besluit voorbereiden (jeugd), Na het aanbieden wijzigde de gemeente wie er ondertekent: opnieuw aanbieden (R-043)](werkplek/jeugd-besluit--opnieuw-aanbieden.png)
 
+#### De jeugdbesluitvormer stuurde het terug: de reden, en aanpassen of opnieuw aanbieden (R-043)
+
+![Besluit voorbereiden (jeugd), De jeugdbesluitvormer stuurde het terug: de reden, en aanpassen of opnieuw aanbieden (R-043)](werkplek/jeugd-besluit--teruggestuurd.png)
+
 #### Aanbieden geweigerd: het kind heeft zijn woonplaats in een andere gemeente
 
 ![Besluit voorbereiden (jeugd), Aanbieden geweigerd: het kind heeft zijn woonplaats in een andere gemeente](werkplek/jeugd-besluit--niet-aangeboden.png)
@@ -1146,9 +1154,17 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Besluit vaststellen (jeugd), De consulent koos voor geen bericht naar de aanbieder: de besluitvormer leest de reden](werkplek/jeugd-vaststellen--zonder-bericht.png)
 
-#### Na het aanbieden kwam er bezwaar van de andere ouder: geen knop
+#### Na het aanbieden kwam er bezwaar van de andere ouder: vaststellen kan niet, terugsturen wel
 
-![Besluit vaststellen (jeugd), Na het aanbieden kwam er bezwaar van de andere ouder: geen knop](werkplek/jeugd-vaststellen--bezwaar.png)
+![Besluit vaststellen (jeugd), Na het aanbieden kwam er bezwaar van de andere ouder: vaststellen kan niet, terugsturen wel](werkplek/jeugd-vaststellen--bezwaar.png)
+
+#### Terug naar de consulent, met een reden: zonder reden gaat er niets weg
+
+![Besluit vaststellen (jeugd), Terug naar de consulent, met een reden: zonder reden gaat er niets weg](werkplek/jeugd-vaststellen--terugsturen.png)
+
+#### Teruggestuurd: de consulent is aan zet, en de beslistermijn loopt door
+
+![Besluit vaststellen (jeugd), Teruggestuurd: de consulent is aan zet, en de beslistermijn loopt door](werkplek/jeugd-vaststellen--teruggestuurd.png)
 
 #### De gezagsbron zegt nu dat de ouder geen gezag heeft (422): niets vastgesteld
 

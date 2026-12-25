@@ -20,6 +20,7 @@ export type AfTeSluitenTaak = (typeof AF_TE_SLUITEN_TAKEN)[number];
 export type Jeugdtaak =
   | 'andere ouder'
   | 'kind twaalf geworden'
+  | 'besluit teruggestuurd'
   | 'besluit opnieuw aanbieden'
   | 'besluit versturen'
   | Exclude<AfTeSluitenTaak, 'toewijzing'>
@@ -77,6 +78,8 @@ export function openTaken(zaak: {
   readonly leeftijd: number | null;
   /** In volgorde van tijd. */
   readonly toetsen: readonly ToetsBijHandeling[];
+  /** Stuurde de jeugdbesluitvormer de laatste aanbieding terug (R-043)? Opslaan is nog geen antwoord: de taak blijft tot er opnieuw is aangeboden. */
+  readonly teruggestuurd: boolean;
   /** Geldt de laatste aanbieding niet meer, omdat de gemeente daarna wijzigde wie er ondertekent (R-043)? */
   readonly opnieuwAanbieden: boolean;
   /** Is het besluit vastgesteld, en moet het nog per post worden verstuurd (R-043)? */
@@ -97,6 +100,7 @@ export function openTaken(zaak: {
   if (laatste?.uitkomst === 'niet bevoegd' && isOpen(zaak.afgesloten, 'bevoegdheid veranderd', laatste.tijdstip)) {
     taken.push('bevoegdheid veranderd');
   }
+  if (zaak.teruggestuurd) taken.push('besluit teruggestuurd');
   if (zaak.opnieuwAanbieden) taken.push('besluit opnieuw aanbieden');
   if (zaak.teVersturen) taken.push('besluit versturen');
   const besluit = toetsen.filter((t) => t.handeling === 'vaststellen').at(-1);

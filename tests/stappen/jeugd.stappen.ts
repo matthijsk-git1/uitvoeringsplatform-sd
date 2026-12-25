@@ -49,12 +49,14 @@ import {
   ProbeerHetJeugddossierTeSluiten,
   ProbeerIntrekkenVanJeugdhulpVastTeLeggen,
   RedenVanDeWeigering,
+  RedenVanHetTerugsturenVanJeugdhulp,
   RondDeEmailsAf,
   RondDeJeugdtoewijzingZelfAf,
   SluitHetJeugddossier,
   StaatBijDeEigenZaken,
   StandVanDeJeugdtoewijzing,
   StelDeToekenningVanJeugdhulpVast,
+  StuurDeToekenningVanJeugdhulpTerug,
   TakenBijDeAanvraagJeugdhulp,
   TelDeAanvragenVoor,
   UitersteBeslisdatumHoortBijDeOntvangst,
@@ -94,6 +96,7 @@ const VOORGESCHIEDENIS = { timeout: 4 * TIMEOUT_PER_INLOG_MS };
 // Uit de achtergrond: wie aanvragen behandelt en wie vaststelt, en van welke gemeente.
 let jeugdteam: { readonly gemeente: string; readonly consulent: string } | undefined;
 let besluitvormer: string | undefined;
+let redenVanHetTerugsturen: string | undefined;
 const hetJeugdteam = () => {
   if (!jeugdteam) throw new Error('De achtergrond noemt geen Jeugdteam');
   return jeugdteam;
@@ -452,6 +455,20 @@ Then(
 
 Given('{string} heeft die toekenning van jeugdhulp vastgesteld', (wie: string) =>
   actorCalled(wie).attemptsTo(StelDeToekenningVanJeugdhulpVast()),
+);
+
+When('{string} de toekenning van jeugdhulp terugstuurt met de reden {string}', (wie: string, reden: string) => {
+  redenVanHetTerugsturen = reden;
+  return actorCalled(wie).attemptsTo(StuurDeToekenningVanJeugdhulpTerug(reden));
+});
+
+Then('leest {string} die reden bij het besluit over jeugdhulp', (wie: string) =>
+  actorCalled(wie).attemptsTo(
+    Ensure.that(
+      RedenVanHetTerugsturenVanJeugdhulp(),
+      equals(bekend(redenVanHetTerugsturen, 'reden van het terugsturen')),
+    ),
+  ),
 );
 
 When('{string} de brief met het besluit opent en vastlegt dat hij vandaag is verstuurd', (wie: string) =>

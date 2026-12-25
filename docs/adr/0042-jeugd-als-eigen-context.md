@@ -183,3 +183,14 @@ Twee vragen in J2: "wijst er bij jou nog iets naar deze persoon?" (voor het vern
   dat een aanbieding geldt voor de ondertekening van toen (R-043; ADR-0037, aanvulling 2026-12-24; AUD-016).
 - [P] Kolommen met `jeugd_` ervoor, en geen aparte tabel per domein. Komt er een derde domein bij, dan is een tabel per domein de volgende stap; die
   keuze hoort bij dat domein.
+
+## Aanvulling 2026-12-25 • Een jeugdbesluit terugsturen (AUD-066, migratie 0073)
+
+- Aanleiding: de jeugdbesluitvormer kon een besluit alleen vaststellen of laten liggen. Klopte er iets niet, dan moest hij de consulent buiten
+  het systeem om vinden, en bleef het besluit op zijn lijst staan.
+- Akkoord van Matthijs op 2026-12-24: terugsturen zoals de toetser bij de Wmo doet, met een verplichte reden, een taak voor de consulent en opnieuw
+  aanbieden met een nieuwe versie. De regel staat in R-043.
+- Eén nieuwe tabel, `jeugdterugsturing`: alleen toevoegen, met de versies van het concept en de beoordeling die zijn gelezen. Ze telt zolang er
+  daarna niet opnieuw is aangeboden. Er is geen kolom die een stand bijhoudt: de stand volgt uit de rijen, zoals bij het aanbieden.
+- [P] De tabel is van Jeugd, los van die van de Wmo (optie 2A). Geen gedeelde code: de Wmo kent ook een toets vooraf, Jeugd niet.
+- [P] Terugsturen kan ook als vaststellen nu niet kan, bijvoorbeeld door een bezwaar. Wie zelf voorbereidde, stuurt niet terug.

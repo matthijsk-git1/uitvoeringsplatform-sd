@@ -61,6 +61,10 @@ export abstract class WerkMetJeugd extends Ability {
   abstract bereidToekenningVoorEnBiedAan(aanvraag: string): Promise<void>;
   /** Geeft de laatste dag voor bezwaar (JJJJ-MM-DD; null als het besluit nog op de post moet), of waarom het niet mag. */
   abstract stelVast(aanvraag: string): Promise<{ readonly bezwaarTot: string | null } | Geweigerd>;
+  /** Stuurt het aangeboden besluit terug naar de consulent (R-043). */
+  abstract stuurBesluitTerug(aanvraag: string, reden: string): Promise<void>;
+  /** De reden waarom het besluit is teruggestuurd, zoals de consulent haar leest; null als er opnieuw is aangeboden. */
+  abstract redenVanHetTerugsturen(aanvraag: string): Promise<string | null>;
   /** Opent de brief met het vastgestelde besluit, en legt vast dat hij op `dag` (JJJJ-MM-DD) is verstuurd. */
   abstract verstuurBesluitPerPost(aanvraag: string, dag: string): Promise<{ readonly brief: string }>;
   /** De ouder trok de aanvraag op `dag` (JJJJ-MM-DD) per telefoon in; of waarom het niet mag (R-049). */

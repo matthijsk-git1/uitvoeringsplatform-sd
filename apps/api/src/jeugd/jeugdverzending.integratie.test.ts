@@ -588,6 +588,42 @@ describe('van besluit tot antwoord van de aanbieder op een echte database', () =
     expect((await zaken.inzien(JASMIJN, aanvraag)).taken).toEqual([]);
   });
 
+  it('AUD-066: terugsturen en vaststellen tegelijk geeft er precies één; daarna opnieuw aanbieden en vaststellen (R-043)', async () => {
+    await voorbereiden.slaOp(JASMIJN, aanvraag, 0, {
+      aanbieder: 'aanbieder-vlietdorp',
+      motivering: 'Synthetisch',
+      ingangsdatum: '2027-04-01',
+      einddatum: '2027-09-30',
+      omvang: { volume: 2, eenheid: 'uur', frequentie: 'per week' },
+    });
+    await voorbereiden.biedAan(JASMIJN, aanvraag, 1);
+    const gezien = { versie: 1, beoordelingsversie: 1 };
+    const [terug, vast] = await Promise.allSettled([
+      besluiten.stuurTerug(JAMILA, aanvraag, gezien, 'Synthetische reden'),
+      besluiten.stelVast(JAMILA, aanvraag, gezien),
+    ]);
+    expect([terug.status, vast.status].sort()).toEqual(['fulfilled', 'rejected']);
+    const { rows } = await sql<{ reden: string; actor: string }>`
+      select reden, actor from jeugdterugsturing where aanvraag = ${aanvraag}`.execute(beheer);
+    if (terug.status === 'rejected') {
+      expect(terug.reason).toMatchObject({ reden: 'al bekendgemaakt' });
+      expect(rows).toEqual([]);
+      return;
+    }
+    expect(vast).toMatchObject({ reason: { reden: 'teruggestuurd' } });
+    expect(rows).toEqual([{ reden: 'Synthetische reden', actor: JAMILA.id }]);
+    expect(await voorbereiden.inzien(JASMIJN, aanvraag)).toMatchObject({
+      stand: 'teruggestuurd',
+      teruggestuurd: { reden: 'Synthetische reden', tijdstip: nu },
+    });
+    expect((await zaken.inzien(JASMIJN, aanvraag)).taken).toEqual(['besluit teruggestuurd']);
+    expect(await voorbereiden.biedAan(JASMIJN, aanvraag, 1)).toMatchObject({ versie: 2, teruggestuurd: null });
+    await besluiten.stelVast(JAMILA, aanvraag, { versie: 2, beoordelingsversie: 1 });
+    expect((await zaken.inzien(JASMIJN, aanvraag)).taken).toEqual([]);
+    const over = (await auditOver(aanvraag)).filter((regel) => regel.includes('terugsturen'));
+    expect(over).toEqual([`${JAMILA.id}: terugsturen (jeugdbesluit nemen)`]);
+  });
+
   it('intrekken en vaststellen tegelijk (R-049): er is een besluit of een intrekking, nooit allebei', async () => {
     await voorbereiden.slaOp(JASMIJN, aanvraag, 0, {
       aanbieder: 'aanbieder-vlietdorp',

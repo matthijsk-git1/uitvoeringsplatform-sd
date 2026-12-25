@@ -19,6 +19,7 @@ import { ok, type Scherm } from '../scherm.ts';
 const ADRES = '/jeugd/besluiten/JA-1';
 const EEN = 'GET /api/jeugd/besluiten/JA-1';
 const VASTSTELLEN = 'POST /api/jeugd/besluiten/JA-1/vaststellen';
+const TERUGSTUREN = 'POST /api/jeugd/besluiten/JA-1/terugsturen';
 const vraag = (pagina: Page) => pagina.getByRole('button', { name: 'Vaststellen en bekendmaken', exact: true }).click();
 async function stelVast(pagina: Page): Promise<void> {
   await vraag(pagina);
@@ -87,10 +88,35 @@ export const scherm: Scherm = {
     },
     {
       naam: 'bezwaar',
-      beschrijving: 'Na het aanbieden kwam er bezwaar van de andere ouder: geen knop',
+      beschrijving: 'Na het aanbieden kwam er bezwaar van de andere ouder: vaststellen kan niet, terugsturen wel',
       adres: ADRES,
       bff: { [EEN]: ok(terVaststellingMetBezwaar) },
       klaar: (pagina) => pagina.getByText(/^Vaststellen kan nu niet\./),
+    },
+    {
+      naam: 'terugsturen',
+      beschrijving: 'Terug naar de consulent, met een reden: zonder reden gaat er niets weg',
+      adres: ADRES,
+      bff: { [EEN]: ok(terVaststelling) },
+      async handeling(pagina) {
+        await pagina.getByRole('button', { name: 'Terugsturen', exact: true }).click();
+        await pagina.getByRole('button', { name: 'Terugsturen naar de consulent' }).click();
+      },
+      klaar: (pagina) => pagina.getByText(/^Vul een reden in/),
+    },
+    {
+      naam: 'teruggestuurd',
+      beschrijving: 'Teruggestuurd: de consulent is aan zet, en de beslistermijn loopt door',
+      adres: ADRES,
+      bff: { [EEN]: ok(terVaststelling), [TERUGSTUREN]: ok({ id: 'JA-1' }) },
+      async handeling(pagina) {
+        await pagina.getByRole('button', { name: 'Terugsturen', exact: true }).click();
+        await pagina
+          .getByLabel('Reden van het terugsturen')
+          .fill('Leg uit waarom twee uur per week genoeg is. (synthetisch)');
+        await pagina.getByRole('button', { name: 'Terugsturen naar de consulent' }).click();
+      },
+      klaar: (pagina) => pagina.getByRole('status').getByText(/^Het besluit is teruggestuurd/),
     },
     {
       naam: 'geen-gezag-meer',

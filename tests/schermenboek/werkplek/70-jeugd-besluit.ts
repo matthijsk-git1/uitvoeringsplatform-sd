@@ -8,6 +8,7 @@ import {
   leegJeugdbesluit,
   opnieuwAanTeBiedenJeugdbesluit,
   perPostVerstuurdJeugdbesluit,
+  teruggestuurdJeugdbesluit,
   teVersturenJeugdbesluit,
 } from '../../../apps/werkplek/src/voorbeelden/jeugdbesluit.ts';
 import { jeugdbesluitBrief } from '../../../apps/werkplek/src/voorbeelden/jeugdbesluit-brief.ts';
@@ -82,6 +83,13 @@ export const scherm: Scherm = {
       adres: ADRES,
       bff: { [BESLUIT]: ok(opnieuwAanTeBiedenJeugdbesluit) },
       klaar: (pagina) => pagina.getByText(/^Het concept wacht niet meer op vaststellen/),
+    },
+    {
+      naam: 'teruggestuurd',
+      beschrijving: 'De jeugdbesluitvormer stuurde het terug: de reden, en aanpassen of opnieuw aanbieden (R-043)',
+      adres: ADRES,
+      bff: { [BESLUIT]: ok(teruggestuurdJeugdbesluit) },
+      klaar: (pagina) => pagina.getByText(/^Reden van het terugsturen/),
     },
     {
       naam: 'niet-aangeboden',

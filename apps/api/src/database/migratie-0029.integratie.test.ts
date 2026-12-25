@@ -18,6 +18,7 @@ import * as m0059 from './migraties/0059-beschikking-per-post.js';
 import * as m0061 from './migraties/0061-aanvraag-intrekken.js';
 import * as m0071 from './migraties/0071-jeugdtoewijzing-zelf-afronden.js';
 import * as m0072 from './migraties/0072-verzendpoging-zonder-uitkomst.js';
+import * as m0073 from './migraties/0073-jeugdbesluit-terugsturen.js';
 import type { Schema } from './schema.js';
 
 // Migratie 0029 (R-025, R-028, R-029, R-030; ADR-0037, optie 2A en 4A): de tabellen van aanvraag en beschikking en de
@@ -432,6 +433,7 @@ describe('migratie 0029: aanvraag en beschikking', () => {
       // Een ingetrokken aanvraag houdt migratie 0061 tegen.
       await sql`truncate aanvraagintrekking`.execute(trx);
       await geefPogingenEenUitkomst(trx);
+      await m0073.down(trx);
       await m0072.down(trx);
       await m0071.down(trx);
       await m0061.down(trx);

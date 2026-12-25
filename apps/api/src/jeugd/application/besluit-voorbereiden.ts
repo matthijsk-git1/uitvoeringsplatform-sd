@@ -33,7 +33,7 @@ import {
 } from './eigen-aanvraag.js';
 import { auditregelVanMedewerker, JeugdaanvraagNietGevonden, type Jeugdmedewerker } from './jeugdmedewerker.js';
 import type { Jeugdaanvraag } from './jeugdopslag.js';
-import type { Jeugdwerkopslag, Jeugdwerktransacties } from './jeugdwerkopslag.js';
+import type { Jeugdwerkopslag, Jeugdwerktransacties, Terugsturing } from './jeugdwerkopslag.js';
 import { aantalRetouren } from './jeugddossier.js';
 import { takenVan } from './jeugdzaken-behandelen.js';
 import type { Toewijzingsberichten } from './toewijzingsberichten.js';
@@ -52,6 +52,8 @@ export interface BesluitVoorDeConsulent extends Besluitinhoud {
   readonly stand: Besluitstand;
   /** Het concept was aangeboden, maar daarna wijzigde de gemeente wie er ondertekent: bied het opnieuw aan. */
   readonly inrichtingVeranderd: boolean;
+  /** De reden waarom de jeugdbesluitvormer het terugstuurde, tot er opnieuw is aangeboden; anders null. */
+  readonly teruggestuurd: Terugsturing | null;
   readonly versie: number;
   /** ISO-tijdstip, of null. */
   readonly opgeslagenOp: string | null;
@@ -74,6 +76,7 @@ export const BESLUIT_VOORBEREIDEN_VELDEN = [
   'datumVanOntvangst',
   'stand',
   'inrichtingVeranderd',
+  'teruggestuurd',
   'versie',
   'opgeslagenOp',
   'aanbieders',
@@ -97,13 +100,17 @@ async function voorDeConsulent(
   gemeente: GemeenteId,
   aanvraag: Pick<Jeugdaanvraag, 'id' | 'voorziening' | 'datumVanOntvangst'>,
 ): Promise<BesluitVoorDeConsulent> {
-  const { stukken, stand, beoordelingOntbreekt, inrichtingVeranderd } = await leesBesluit(opslag, aanvraag.id);
+  const { stukken, stand, beoordelingOntbreekt, inrichtingVeranderd, teruggestuurd } = await leesBesluit(
+    opslag,
+    aanvraag.id,
+  );
   const inhoud = stukken.laatste?.inhoud ?? LEGE_BESLUITINHOUD;
   return {
     aanvraag: aanvraag.id,
     datumVanOntvangst: aanvraag.datumVanOntvangst,
     stand,
     inrichtingVeranderd,
+    teruggestuurd,
     versie: stukken.laatste?.versie ?? 0,
     opgeslagenOp: stukken.laatste?.tijdstip ?? null,
     ...inhoud,

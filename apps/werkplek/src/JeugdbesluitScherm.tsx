@@ -337,6 +337,11 @@ function Voorbereiden({
             aan.
           </Paragraph>
         )}
+        {(besluit.vast.namens === null || besluit.vast.mandaatbesluit === null) && (
+          <Paragraph>
+            {waaromNietVaststellen('gemeente niet ingesteld')} Zo kan het besluit niet worden aangeboden.
+          </Paragraph>
+        )}
         {besluit.woonplaatsHoudtTegen !== null && (
           <Paragraph>
             {waaromNietVaststellen(besluit.woonplaatsHoudtTegen)} Zo kan het besluit niet worden aangeboden.

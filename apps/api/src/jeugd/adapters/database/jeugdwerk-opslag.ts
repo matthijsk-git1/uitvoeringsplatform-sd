@@ -310,7 +310,10 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdwerkopsl
         .orderBy('b.naam')
         .execute(),
     ondertekening: async () =>
-      (await trx.selectFrom('gemeente_instelling').select(['functie', 'mandaatbesluit']).executeTakeFirst()) ?? {
+      (await trx
+        .selectFrom('gemeente_instelling')
+        .select(['jeugd_functie as functie', 'jeugd_mandaatbesluit as mandaatbesluit'])
+        .executeTakeFirst()) ?? {
         functie: null,
         mandaatbesluit: null,
       },

@@ -4,6 +4,7 @@ import {
   bekendgemaaktJeugdbesluit,
   conceptJeugdbesluit,
   ingetrokkenJeugdbesluit,
+  jeugdbesluitZonderOndertekening,
   leegJeugdbesluit,
   opnieuwAanTeBiedenJeugdbesluit,
   perPostVerstuurdJeugdbesluit,
@@ -92,6 +93,13 @@ export const scherm: Scherm = {
       },
       handeling: (pagina) => pagina.getByRole('button', { name: 'Aanbieden om vast te stellen' }).click(),
       klaar: (pagina) => pagina.getByText(/^Het besluit is niet aangeboden\./),
+    },
+    {
+      naam: 'zonder-ondertekening',
+      beschrijving: 'De gemeente stelde voor Jeugd geen functie en mandaatbesluit in: aanbieden kan niet (R-043)',
+      adres: ADRES,
+      bff: { [BESLUIT]: ok(jeugdbesluitZonderOndertekening) },
+      klaar: (pagina) => pagina.getByText(/^Voor Jeugd is in deze gemeente nog niet ingesteld/),
     },
     {
       naam: 'datum-valt-op',

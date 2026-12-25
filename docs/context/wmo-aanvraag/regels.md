@@ -232,6 +232,11 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - De consulent biedt daarna **opnieuw aan**, met dezelfde of een aangepaste tekst; de toets begint dan opnieuw. Het
     systeem doet dat nooit zelf. Zag de consulent bij het aanbieden een andere versie van het verslag dan de laatst
     verstrekte, dan weigert het systeem met `409` en de reden `verslag veranderd`.
+  - **Een aanbieding geldt ook voor de inrichting van dat moment.** [P] (eigen productregel, besloten door Matthijs op 2026-12-24, ADR-0037;
+    AUD-016.) Het systeem legt bij het aanbieden vast of de gemeente toetst, wie er ondertekent en op grond van welk mandaatbesluit. Is een daarvan
+    veranderd, dan is de aanbieding vervallen, met de goedkeuring als die er was. Zet de gemeente de instelling terug voordat er opnieuw is
+    aangeboden, dan geldt de aanbieding weer. De consulent krijgt de afgeleide taak `besluit opnieuw aanbieden`: de wijziging komt niet van hem.
+    Veranderde ook het verslag, dan noemt het systeem dat.
   - De audit: `beschikking voorbereiden`, met de geweigerde variant, objecttype `beschikking` (besluit 11).
 - Open vragen:
   - [F] Besloten door Matthijs op 2026-12-10 (akkoord op ADR-0037): stap 8 kent alleen de aangevraagde voorziening
@@ -245,7 +250,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     juridische toets.
   - [Q] Het verslag is geen advies in de zin van B-007 art. 3:49 [A] (besluit 7).
   - [Q] Sjablonen per gemeente en per voorziening (I-013): een wens zonder bron.
-- Golden cases: GC-144, GC-145 en GC-146; GC-192, GC-194 en GC-195
+- Golden cases: GC-144, GC-145 en GC-146; GC-192, GC-194 en GC-195; GC-212 en GC-213
 - Code: het sjabloon, de vorm en wat ontbreekt in `apps/api/src/wmo-aanvraag/domain/conceptbeschikking.ts`; opslaan en
   aanbieden in `application/beschikking-voorbereiden.ts` (`GET /meldingen/:id/beschikking`,
   `PUT /meldingen/:id/beschikking/concept` en `POST /meldingen/:id/beschikking/aanbieden`, stap B6). Eenheid en
@@ -282,6 +287,8 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - De toets gaat ook over de versie van het verslag waarop is aangeboden. Komt er een nieuwe versie, dan vervallen de
     aanbieding en de goedkeuring (R-028) [P]. Goedkeuren of terugsturen vanaf een scherm met de oude versie weigert het
     systeem met `409`, de reden `verslag veranderd` en een auditregel met `geweigerd`.
+  - Wijzigt de gemeente na het aanbieden de toets of de ondertekening, dan gebeurt hetzelfde (R-028) [P], met de reden `inrichting veranderd`. Een
+    besluit dat op de toets wachtte, gaat dus niet ongetoetst door als de gemeente de toets uitzet.
   - **Wat de toetser ziet:** de aanvraag, de laatst verstrekte versie van het verslag en de conceptbeschikking. Niet
     de documenten en niet de werkaantekeningen. Elke raadpleging schrijft een auditregel met het doel `besluit
     toetsen`.
@@ -291,7 +298,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     `concept`, `wacht op toets`, `teruggestuurd`, `aanbieding vervallen`, `wacht op vaststellen`, `vastgesteld, nog te
     versturen` (alleen per post, R-030) en `bekendgemaakt`.
     De namen en de opslag staan in ADR-0037. `aanbieding vervallen` is iets anders dan `teruggestuurd`: niemand
-    beoordeelde het concept, het verslag eronder veranderde. Een vervallen aanbieding staat niet in de lijst.
+    beoordeelde het concept, het verslag eronder of de inrichting van de gemeente veranderde. Een vervallen aanbieding staat niet in de lijst.
 - Open vragen:
   - [Q] Voor het klantpanel of Centric: op welke kenmerken gemeenten laten toetsen (besluit 5, optie C).
   - [Q] Voor de privacy officer: is wat de toetser ziet genoeg, bijvoorbeeld als het besluit op een medisch advies
@@ -338,7 +345,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     2. er is een aangeboden conceptbeschikking, en bij de instelling `altijd` is ze goedgekeurd en daarna niet
        veranderd (R-029): anders `422`. Is de aanbieding vervallen door een nieuwe versie van het verslag, of zag
        de besluitvormer een andere versie dan die waarop is aangeboden, dan `409` met de reden `verslag veranderd`
-       (R-028) [P];
+       (R-028) [P]. Wijzigde de gemeente na het aanbieden de toets of de ondertekening, dan `409` met `inrichting veranderd`;
     3. elk verplicht deel is er (R-028): anders `422` met wat ontbreekt;
     4. de toewijzing voor de aanbieder kan worden gemaakt (R-031): anders `422`. Per post toetst het systeem dit bij het
        vaststellen en nog eens bij het vastleggen van de verzending.
@@ -365,6 +372,9 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
       voorbereiden`), elk ook geweigerd. Een tweede keer geeft `409`, `al vastgesteld` of `al bekendgemaakt`.
     - Alleen de consulent aan wie de melding is toegewezen; de besluitvormer verstuurt niet.
     - Het portaal toont de cliënt dat er een besluit is en wanneer het is verstuurd, niet de tekst.
+  - Na vaststellen ziet de consulent de vaste delen zoals ze in de beschikking staan: met de ondertekening, het
+    mandaatbesluit en het verslag van toen [P]. Wijzigt de gemeente daarna haar mandaat, dan verandert dat beeld niet
+    (AUD-074).
   - De kennisgever stuurt binnen 48 uur een kennisgeving, tenzij de cliënt zich afmeldde (R-021). Vanaf 2027-01-01
     zegt de mail dat het om een beschikking gaat, dat de cliënt bezwaar kan maken, en binnen welke termijn. [P] De
     mail noemt "zes weken" en de laatste dag; [A] die laatste dag is de dagtekening plus 42 dagen, verschoven volgens

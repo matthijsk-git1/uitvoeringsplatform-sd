@@ -418,6 +418,10 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Besluit voorbereiden, Na het aanbieden kwam er een nieuwe versie van het verslag: opnieuw aanbieden (R-028)](werkplek/besluit-voorbereiden--aanbieding-vervallen.png)
 
+#### Na het aanbieden wijzigde de gemeente de toets of de ondertekening: opnieuw aanbieden (R-028)
+
+![Besluit voorbereiden, Na het aanbieden wijzigde de gemeente de toets of de ondertekening: opnieuw aanbieden (R-028)](werkplek/besluit-voorbereiden--aanbieding-vervallen-inrichting.png)
+
 #### Aanbieden terwijl er intussen een nieuwe versie van het verslag is (409)
 
 ![Besluit voorbereiden, Aanbieden terwijl er intussen een nieuwe versie van het verslag is (409)](werkplek/besluit-voorbereiden--aanbieden-verslag-veranderd.png)
@@ -993,6 +997,10 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 #### Aangeboden: een ander stelt het vast
 
 ![Besluit voorbereiden (jeugd), Aangeboden: een ander stelt het vast](werkplek/jeugd-besluit--aangeboden.png)
+
+#### Na het aanbieden wijzigde de gemeente wie er ondertekent: opnieuw aanbieden (R-043)
+
+![Besluit voorbereiden (jeugd), Na het aanbieden wijzigde de gemeente wie er ondertekent: opnieuw aanbieden (R-043)](werkplek/jeugd-besluit--opnieuw-aanbieden.png)
 
 #### Aanbieden geweigerd: het kind heeft zijn woonplaats in een andere gemeente
 

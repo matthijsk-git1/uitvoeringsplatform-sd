@@ -128,13 +128,13 @@ async function aangeboden(
 ): Promise<Aangeboden | { readonly weigering: Error }> {
   const aanvraag = heeftDoel(besluitvormer, ROL, DOEL) ? await opslag.aanvraag(id) : undefined;
   if (aanvraag === undefined) return { weigering: new JeugdaanvraagNietGevonden() };
-  const { stukken, stand, beoordeling } = await leesBesluit(opslag, id);
+  const { stukken, stand, beoordeling, inrichtingVeranderd } = await leesBesluit(opslag, id);
   // Wat nooit is aangeboden, bestaat voor hem niet; wat intussen weer bij de consulent ligt, is veranderd.
   if (stukken.aanbiedingen.length === 0) return { weigering: new JeugdaanvraagNietGevonden() };
   const vast = redenNietMeerTeWijzigen(stand);
   if (vast !== null) return { weigering: new JeugdstandPastNiet(vast) };
   if (stand !== 'wacht op vaststellen' || stukken.laatste === undefined || beoordeling === undefined) {
-    return { weigering: new JeugdstandPastNiet('concept veranderd') };
+    return { weigering: new JeugdstandPastNiet(inrichtingVeranderd ? 'inrichting veranderd' : 'concept veranderd') };
   }
   return { aanvraag, concept: stukken.laatste, beoordeling, voorbereiders: stukken.voorbereiders };
 }

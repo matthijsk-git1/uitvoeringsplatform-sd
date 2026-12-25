@@ -12,6 +12,7 @@ import {
   type Toetsinstelling,
   toetsConceptinvoer,
   type VasteBlokken,
+  type Vervalreden,
   zagLaatsteVerslag,
   zelfdeInhoud,
   ZONDER_VERSLAG,
@@ -22,7 +23,8 @@ import {
   type AanvraagInBeschikking,
   aanvraagInBeschikking,
   BeschikkingGeweigerd,
-  blokkenVoor,
+  besluitinrichtingVan,
+  blokkenOmTeTonen,
   type ConceptInBeschikking,
   conceptInBeschikking,
   type Dossier,
@@ -54,6 +56,8 @@ export type BeschikkingVoorDeConsulent =
       readonly toets: Toetsinstelling;
       /** Null zolang er geen concept is opgeslagen en de aanvraag niet is ingetrokken. */
       readonly stand: Stand | null;
+      /** In de stand `aanbieding vervallen`: waarom, en anders null. */
+      readonly vervallenDoor: Vervalreden | null;
       readonly vast: VasteBlokken;
       readonly concept: ConceptInBeschikking | null;
       /**
@@ -90,6 +94,7 @@ export const BESCHIKKING_CONSULENT_VELDEN = {
     'aanvraag',
     'toets',
     'stand',
+    'vervallenDoor',
     'vast',
     'concept',
     'kanaal',
@@ -245,7 +250,8 @@ export class BeschikkingVoorbereiden {
   /**
    * Biedt de versie aan die de consulent zag: aan de toets, of zonder toets aan de besluitvormer (R-029). 422 met wat
    * ontbreekt als een verplicht deel leeg is; 409 als het concept of het verslag intussen is veranderd, of als het al
-   * is aangeboden. Is een eerdere aanbieding vervallen door een nieuwe versie van het verslag, dan wordt dezelfde
+   * is aangeboden. Is een eerdere aanbieding vervallen door een nieuwe versie van het verslag of een
+   * andere inrichting, dan wordt dezelfde
    * inhoud als nieuwe versie van het concept aangeboden: een versie wordt hoogstens één keer aangeboden (ADR-0037,
    * aanvulling 2026-12-23).
    */
@@ -278,6 +284,7 @@ export class BeschikkingVoorbereiden {
       await opslag.voegAanbiedingToe(melding, dossier.aanvraag.id, {
         volgnummer,
         verslagversie: dossier.verslag?.versie ?? ZONDER_VERSLAG,
+        inrichting: besluitinrichtingVan(dossier.instelling),
         door: medewerker.id,
         op: tijdstip,
       });
@@ -311,7 +318,8 @@ export class BeschikkingVoorbereiden {
       aanvraag: aanvraagInBeschikking(dossier.aanvraag),
       toets: dossier.instelling.toets,
       stand: dossier.stand,
-      vast: blokkenVoor(medewerker.gemeente, dossier),
+      vervallenDoor: dossier.vervallenDoor,
+      vast: await blokkenOmTeTonen(opslag, medewerker.gemeente, dossier),
       concept: dossier.laatste === undefined ? null : conceptInBeschikking(dossier.laatste),
       kanaal: await kanaalVan(opslag, dossier),
       vastgesteld: dossier.vaststelling === undefined ? null : vastgesteldOmTeTonen(dossier.vaststelling),

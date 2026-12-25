@@ -20,6 +20,7 @@ import {
   eenheidUitOpslag,
   frequentieUitOpslag,
   TOETSINSTELLINGEN,
+  type Besluitinrichting,
   type Toetsinstelling,
   type Toetsuitkomst,
 } from '../../domain/conceptbeschikking.js';
@@ -39,6 +40,16 @@ function alsWeg(waarde: string): Weg {
 }
 
 const tijdstip = (waarde: Date | null): string | null => (waarde === null ? null : new Date(waarde).toISOString());
+
+/** Zonder toets is het een aanbieding van vóór migratie 0066. */
+function inrichtingUit(r: {
+  toets: string | null;
+  functie: string | null;
+  mandaatbesluit: string | null;
+}): Besluitinrichting | null {
+  if (r.toets === null) return null;
+  return { toets: alsToetsinstelling(r.toets), functie: r.functie, mandaatbesluit: r.mandaatbesluit };
+}
 
 function alsToetsinstelling(waarde: string): Toetsinstelling {
   const toets = TOETSINSTELLINGEN.find((t) => t === waarde);
@@ -235,13 +246,22 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Beschikkingop
     aanbiedingen: async (aanvraag) => {
       const rijen = await trx
         .selectFrom('aanbieding')
-        .select(['volgnummer', 'verslagversie', 'aangeboden_door', 'aangeboden_op'])
+        .select([
+          'volgnummer',
+          'verslagversie',
+          'toets',
+          'functie',
+          'mandaatbesluit',
+          'aangeboden_door',
+          'aangeboden_op',
+        ])
         .where('aanvraag', '=', aanvraag)
         .orderBy('volgnummer')
         .execute();
       return rijen.map((r) => ({
         volgnummer: r.volgnummer,
         verslagversie: r.verslagversie,
+        inrichting: inrichtingUit(r),
         door: r.aangeboden_door,
         op: new Date(r.aangeboden_op).toISOString(),
       }));
@@ -282,6 +302,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Beschikkingop
           join.onRef('t.aanvraag', '=', 'ab.aanvraag').onRef('t.volgnummer', '=', 'ab.volgnummer'),
         )
         .select(['a.id', 'a.melding', 'a.aanvraagdatum', 'v.naam', 't.uitkomst', 'ab.verslagversie'])
+        .select(['ab.toets', 'ab.functie', 'ab.mandaatbesluit'])
         .where('ab.volgnummer', '=', (eb) =>
           eb
             .selectFrom('conceptbeschikking as c')
@@ -307,6 +328,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Beschikkingop
         aanvraagdatum: kalenderdatum(r.aanvraagdatum),
         uitkomst: r.uitkomst === null ? null : alsUitkomst(r.uitkomst),
         verslagversie: r.verslagversie,
+        inrichting: inrichtingUit(r),
       }));
     },
     voegConceptversieToe: async (_melding, aanvraag, v) => {
@@ -335,6 +357,9 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Beschikkingop
           aanvraag,
           volgnummer: a.volgnummer,
           verslagversie: a.verslagversie,
+          toets: a.inrichting.toets,
+          functie: a.inrichting.functie,
+          mandaatbesluit: a.inrichting.mandaatbesluit,
           aangeboden_door: a.door,
           aangeboden_op: a.op,
         })

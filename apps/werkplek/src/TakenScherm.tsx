@@ -21,7 +21,7 @@ import {
   REDEN_NIET_OPNIEUW_VERSTUREN_MAX,
   verstuurOpnieuw,
 } from './bff/taken';
-import { aanleiding, aanleidingRetourtaak, heeftAfkeur, taaksoort, tijdstip } from './opmaak';
+import { aanleiding, aanleidingRetourtaak, heeftAfkeur, isBesluittaak, taaksoort, tijdstip } from './opmaak';
 import { useWaarschuwBijVertrek } from './useWaarschuwBijVertrek';
 import './overzicht.css';
 import './taken.css';
@@ -183,7 +183,7 @@ export function TakenScherm({ peildatum }: { peildatum: string | undefined }) {
   }
 
   function actieBij(t: MijnTaak): ReactNode {
-    if (t.soort === 'besluit teruggestuurd' || t.soort === 'besluit versturen')
+    if (isBesluittaak(t.soort))
       return (
         <Link
           key="besluit"

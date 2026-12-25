@@ -58,6 +58,7 @@ export const zonderConcept: BeschikkingMetAanvraag = {
   aanvraag,
   toets: 'altijd',
   stand: null,
+  vervallenDoor: null,
   vast,
   concept: null,
   kanaal: 'portaal',
@@ -110,7 +111,15 @@ export const wachtOpVaststellen: BeschikkingMetAanvraag = { ...conceptVolledig, 
 export const aanbiedingVervallen: BeschikkingMetAanvraag = {
   ...conceptVolledig,
   stand: 'aanbieding vervallen',
+  vervallenDoor: 'verslag veranderd',
   vast: { ...vast, verslag: { versie: 2, verstrektOp: '2026-11-20T08:40:00.000Z' } },
+};
+
+/** Na het aanbieden wijzigde de gemeente wie er ondertekent: ook dan gelden de aanbieding en de goedkeuring niet meer (R-028). */
+export const vervallenDoorInrichting: BeschikkingMetAanvraag = {
+  ...conceptVolledig,
+  stand: 'aanbieding vervallen',
+  vervallenDoor: 'inrichting veranderd',
 };
 
 /** Een gemeente zonder toets vooraf: na het aanbieden wacht de beschikking meteen op vaststellen. */

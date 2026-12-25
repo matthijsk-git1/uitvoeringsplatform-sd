@@ -69,6 +69,8 @@ export const aanleiding: Record<Taak['soort'], string> = {
   'mogelijke dubbele persoon': 'Een persoon zonder BSN bij deze melding lijkt op een persoon die de gemeente al kent.',
   overdracht: 'De teamleider heeft deze melding aan jou toegewezen, herverdeeld of overgedragen.',
   'besluit teruggestuurd': 'Pas het concept aan en bied het opnieuw aan.',
+  'besluit opnieuw aanbieden':
+    'De gemeente wijzigde na het aanbieden de toets of wie er ondertekent. Controleer het concept en bied het opnieuw aan.',
   'besluit versturen':
     'De beschikking is vastgesteld. Druk de brief af, verstuur hem en leg vast wanneer hij op de post ging.',
   correctieverzoek: 'De inwoner vraagt een correctie op het verslag.',
@@ -101,6 +103,10 @@ export function aanleidingRetourtaak(retourbericht: {
   return 'De aanbieder keurde de toewijzing af.';
 }
 
+/** De taken over het conceptbesluit zelf (ADR-0037): ze leiden naar het besluit, en verdwijnen vanzelf als het is gedaan. */
+export const isBesluittaak = (soort: Taak['soort']): boolean =>
+  soort === 'besluit teruggestuurd' || soort === 'besluit opnieuw aanbieden' || soort === 'besluit versturen';
+
 /**
  * De soort van een taak (ADR-0029) zoals de consulent hem leest. Van een mogelijke dubbele persoon alleen dat de taak er
  * is, niets van de kandidaat (R-006, besluit 4 in plan-vervolg-in-sporen.md).
@@ -109,6 +115,7 @@ export const taaksoort: Record<Taak['soort'], string> = {
   'mogelijke dubbele persoon': 'Mogelijke dubbele persoon',
   overdracht: 'Overdracht',
   'besluit teruggestuurd': 'Besluit teruggestuurd',
+  'besluit opnieuw aanbieden': 'Besluit opnieuw aanbieden',
   'besluit versturen': 'Besluit versturen',
   correctieverzoek: 'Correctieverzoek',
   // R-032 van wmo-aanvraag: de aanbieder keurde het toewijzingsbericht af, of het retourbericht bleef uit.

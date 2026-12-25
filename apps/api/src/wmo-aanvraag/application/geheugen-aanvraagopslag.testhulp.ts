@@ -241,6 +241,7 @@ export class GeheugenAanvraagopslag implements Beschikkingtransacties {
               aanvraagdatum: a.aanvraagdatum,
               uitkomst: toets?.uitkomst ?? null,
               verslagversie: aanbieding.verslagversie,
+              inrichting: aanbieding.inrichting,
             },
           ];
         }),

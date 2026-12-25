@@ -276,6 +276,61 @@ describe('aanbieden', () => {
   });
 });
 
+describe('R-043: een andere ondertekening laat de aanbieding vervallen', () => {
+  const NIEUW = { functie: 'afdelingshoofd Jeugd', mandaatbesluit: 'Mandaatbesluit 2027 (synthetisch)' };
+
+  it('GC-214: vaststellen geweigerd zonder gevolgen, een taak voor de consulent, en na opnieuw aanbieden de nieuwe ondertekening', async () => {
+    await aangeboden();
+    opslag.ondertekening = NIEUW;
+
+    // 1.
+    expect(await weigering(stelVast())).toBe('inrichting veranderd');
+    expect([opslag.besluiten, opslag.berichten]).toEqual([[], []]);
+    expect(audit()).toEqual([['u-jamila', 'vaststellen en bekendmaken geweigerd', 'jeugdbesluit', 'JA-1', NEMEN]]);
+    expect(await besluiten.lijst(JAMILA)).toEqual([]);
+
+    // 2.
+    expect(await voorbereiden.inzien(JASMIJN, 'JA-1')).toMatchObject({ stand: 'concept', inrichtingVeranderd: true });
+    expect((await zaken.inzien(JASMIJN, 'JA-1')).taken).toEqual(['besluit opnieuw aanbieden']);
+
+    // 3. Een versie wordt hoogstens één keer aangeboden, dus dezelfde inhoud is een nieuwe versie.
+    expect(await voorbereiden.biedAan(JASMIJN, 'JA-1', 1)).toMatchObject({
+      stand: 'wacht op vaststellen',
+      inrichtingVeranderd: false,
+      versie: 2,
+      motivering: CONCEPT.motivering,
+    });
+    expect((await zaken.inzien(JASMIJN, 'JA-1')).taken).toEqual([]);
+    expect(await weigering(stelVast())).toBe('concept veranderd');
+    await expect(stelVast(JAMILA, 2)).resolves.toMatchObject({ id: 'JA-1' });
+    const besluit = JSON.stringify(opslag.besluiten);
+    expect(besluit).toContain('afdelingshoofd Jeugd');
+    expect(besluit).toContain('Mandaatbesluit 2027 (synthetisch)');
+
+    // Een bekendgemaakt besluit verandert niet meer mee.
+    opslag.ondertekening = { ...NIEUW, functie: 'teammanager' };
+    expect(await voorbereiden.inzien(JASMIJN, 'JA-1')).toMatchObject({
+      stand: 'bekendgemaakt',
+      inrichtingVeranderd: false,
+    });
+  });
+
+  it('teruggezet zonder opnieuw aan te bieden: de aanbieding geldt weer', async () => {
+    const eerst = opslag.ondertekening;
+    await aangeboden();
+    opslag.ondertekening = NIEUW;
+    opslag.ondertekening = { ...eerst };
+    await expect(stelVast()).resolves.toMatchObject({ id: 'JA-1' });
+  });
+
+  it('een aanbieding van vóór migratie 0066 volgt de ondertekening van nu, zoals toen', async () => {
+    await aangeboden();
+    opslag.aanbiedingen = opslag.aanbiedingen.map((a) => ({ ...a, ondertekening: null }));
+    opslag.ondertekening = NIEUW;
+    await expect(stelVast()).resolves.toMatchObject({ id: 'JA-1' });
+  });
+});
+
 describe('wat de jeugdbesluitvormer ziet', () => {
   it('de lijst: wat wacht, het eerst te besluiten bovenaan, zonder inhoud; een auditregel per aanvraag', async () => {
     await aangeboden('JA-1');
@@ -423,8 +478,8 @@ describe('vaststellen en bekendmaken', () => {
   );
 
   it('zonder mandaat: geweigerd zonder de bron te vragen', async () => {
-    await aangeboden('JA-1');
     opslag.ondertekening = { functie: 'teammanager', mandaatbesluit: null };
+    await aangeboden('JA-1');
     expect(await weigering(stelVast())).toBe('gemeente niet ingesteld');
     expect(gevraagd).toBe(0);
   });

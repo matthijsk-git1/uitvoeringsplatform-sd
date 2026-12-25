@@ -185,11 +185,24 @@ export const BESLUITSTANDEN = [
 ] as const;
 export type Besluitstand = (typeof BESLUITSTANDEN)[number];
 
+/** Namens wie de gemeente besluit (B-007 art. 10:3 en 10:10); null wat niet is ingesteld. */
+export interface Ondertekening {
+  readonly functie: string | null;
+  readonly mandaatbesluit: string | null;
+}
+
+/**
+ * Wat is aangeboden, wordt vastgesteld (R-043): een aanbieding geldt voor de ondertekening van toen. Null is een aanbieding van vóór
+ * migratie 0066; daarvan is niet bekend wat er gold, en dan verandert er niets aan.
+ */
+export const isOpHuidigeOndertekening = (aangebodenOp: Ondertekening | null, nu: Ondertekening): boolean =>
+  aangebodenOp === null || (aangebodenOp.functie === nu.functie && aangebodenOp.mandaatbesluit === nu.mandaatbesluit);
+
 /** De stand volgt uit wat er is gebeurd en staat nergens (ADR-0029). */
 export function standVanBesluit(verloop: {
   /** De laatste versie van het concept; 0 als er nog geen is. */
   readonly versie: number;
-  /** Is precies die versie aangeboden, met de laatste versie van de beoordeling? */
+  /** Is precies die versie aangeboden, met de laatste versie van de beoordeling en de ondertekening van nu? */
   readonly aangeboden: boolean;
   readonly vastgesteld: boolean;
   readonly bekendgemaakt: boolean;

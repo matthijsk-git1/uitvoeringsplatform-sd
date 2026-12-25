@@ -115,7 +115,8 @@ en de auditregel met de beheerder als actor.
 
 Bij een teruggestuurde laatste aanbieding bevat de eigen regel in `GET /werkvoorraad` ook
 `besluitTeruggestuurd: true`. In `GET /taken` en `GET /meldingen/:id` staat dan een afgeleide taak
-`besluit teruggestuurd` tot opnieuw aanbieden. De reden staat alleen bij het besluit (ADR-0037, AUD-020).
+`besluit teruggestuurd` tot opnieuw aanbieden. De reden staat alleen bij het besluit (ADR-0037, AUD-020). Wijzigde de gemeente na het aanbieden de
+toets of de ondertekening, dan staat er een afgeleide taak `besluit opnieuw aanbieden` (R-028, AUD-016).
 
 Een taak `retourbericht` noemt in `GET /taken` en bij de zaak de aanleiding en de retourcodes; een afgeronde melding
 met een open taak staat in `GET /teamwerkvoorraad` (onderaan, zonder termijn) en kan worden herverdeeld en
@@ -150,7 +151,8 @@ De conceptbeschikking (R-028), voor de consulent van de melding:
 - `GET /meldingen/:id/beschikking` (de aanvraag, de vaste blokken van het sjabloon, het concept en de afgeleide stand;
   zonder aanvraag de lijst met voorzieningen; na het bekendmaken ook `toewijzing`: het toewijzingsnummer, de aanbieder
   en per bericht de aanleiding, de stand en de retourcodes, zonder XML; `kanaal` zegt hoe het besluit de inwoner bereikt,
-  en `vastgesteld` is null tot het vaststellen, daarna `dagtekening`, `bekendgemaaktOp` en `bezwaarTot`)
+  en `vastgesteld` is null tot het vaststellen, daarna `dagtekening`, `bekendgemaaktOp` en `bezwaarTot`; de vaste blokken
+  zijn dan die uit de vastgestelde beschikking)
 - `GET /meldingen/:id/beschikking/momenten` (de besluitmomenten met `dag` en `soort`:
   aangeboden, goedgekeurd, teruggestuurd, vastgesteld (alleen per post) of bekendgemaakt; leeg zonder aanvraag; een auditregel per opvraging;
   optioneel `?peildatum=JJJJ-MM-DD`)
@@ -166,7 +168,9 @@ De conceptbeschikking (R-028), voor de consulent van de melding:
 Aanbieden, goedkeuren, terugsturen en vaststellen dragen `versie` (het concept) en `verslagversie` (het verslag) zoals ze
 op het scherm stonden; `verslagversie` is `null` als er geen verslag stond. Is er intussen een andere versie van het
 verslag, of ontbreekt het veld, dan volgt 409 `verslag veranderd` met een auditregel en verandert er niets. Een nieuwe
-versie van het verslag laat een open aanbieding en haar goedkeuring vervallen (ADR-0037, aanvulling 2026-12-23).
+versie van het verslag laat een open aanbieding en haar goedkeuring vervallen (ADR-0037, aanvulling 2026-12-23). Hetzelfde geldt als de gemeente na het
+aanbieden de toets of de ondertekening wijzigde: goedkeuren, terugsturen en vaststellen geven dan 409 `inrichting veranderd` (aanvulling 2026-12-24).
+Het antwoord aan de consulent noemt in `vervallenDoor` welke van de twee het is.
 
 De toets (R-029; rollen `toetser` en `besluitvormer`, op rol en doel zonder toewijzing):
 
@@ -313,7 +317,8 @@ Vaststellen:
 - `GET /jeugd/besluiten`, `GET /jeugd/besluiten/:id` en `POST /jeugd/besluiten/:id/vaststellen` (met `versie` en
   `beoordelingsversie`; rol `jeugdbesluitvormer`; nooit wie voorbereidde; het gezag opnieuw getoetst; in één
   transactie het besluit, het bericht voor de aanvrager en de toewijzing met één JW301). Stemde de ouder niet in met het portaal,
-  of is het kind twaalf of ouder, dan alleen het besluit, en is `bezwaarTot` null: de consulent verstuurt het per post
+  of is het kind twaalf of ouder, dan alleen het besluit, en is `bezwaarTot` null: de consulent verstuurt het per post. 409
+  `inrichting veranderd` als de gemeente na het aanbieden wijzigde wie er ondertekent; de consulent leest dat in `inrichtingVeranderd`
 
 Aanbieden weigert (422 met `ontbreekt`) als er nu geen geldige JW301 te maken is; het concept heeft daarvoor optioneel
 `telefoonOuder` en `redenNietViaBerichtenverkeer` (dan geen bericht, wel een taak).

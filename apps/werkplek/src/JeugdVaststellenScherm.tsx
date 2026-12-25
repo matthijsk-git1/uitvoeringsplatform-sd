@@ -76,6 +76,9 @@ export function JeugdVaststellenScherm({ id }: { id: string }) {
     if (uitkomst.soort === 'past niet' && uitkomst.reden === 'concept veranderd') {
       return `${NIET_GEDAAN}: de consulent heeft het concept intussen veranderd. Lees de laatste versie als die is aangeboden.`;
     }
+    if (uitkomst.soort === 'past niet' && uitkomst.reden === 'inrichting veranderd') {
+      return `${NIET_GEDAAN}: de gemeente heeft intussen gewijzigd wie het besluit ondertekent. De consulent biedt het opnieuw aan; daarna staat het weer bij de besluiten.`;
+    }
     if (uitkomst.soort === 'past niet' && uitkomst.reden === 'beoordeling veranderd') {
       return `${NIET_GEDAAN}: de consulent heeft de beoordeling intussen veranderd. Lees haar opnieuw voordat je vaststelt.`;
     }

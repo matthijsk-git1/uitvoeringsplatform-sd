@@ -5,7 +5,13 @@ import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import type { PersoonInHetKort } from '../../personen/application/personenopslag.js';
 import type { UitkomstOverDeAndereOuder } from '../domain/andere-ouder.js';
 import type { Beoordeling } from '../domain/beoordeling.js';
-import type { Bekendmakingskanaal, Besluitinhoud, Jeugdbesluit, VastgesteldJeugdbesluit } from '../domain/besluit.js';
+import type {
+  Bekendmakingskanaal,
+  Besluitinhoud,
+  Jeugdbesluit,
+  Ondertekening,
+  VastgesteldJeugdbesluit,
+} from '../domain/besluit.js';
 import type { Bronantwoord } from '../domain/bevoegdheid.js';
 import type { Blokkade, Blokkadereden } from '../domain/blokkade.js';
 import type { AfTeSluitenTaak, ToetsBijHandeling } from '../domain/taken.js';
@@ -108,6 +114,8 @@ export interface Besluitconcept {
 export interface Aanbieding {
   readonly concept: number;
   readonly beoordeling: number;
+  /** Wie er toen ondertekende; null alleen bij een aanbieding van vóór migratie 0066. */
+  readonly ondertekening: Ondertekening | null;
   /** ISO-tijdstip. */
   readonly tijdstip: string;
 }
@@ -233,14 +241,21 @@ export interface Jeugdwerkopslag extends Aanbiedertoewijzingsopslag, Jeugddossie
   /** De aanbieders met een product bij deze voorziening. */
   aanbiedersVoor(voorziening: string): Promise<readonly { readonly id: string; readonly naam: string }[]>;
   /** Namens wie de gemeente besluit (B-007 art. 10:3 en 10:10); null wat niet is ingesteld. */
-  ondertekening(): Promise<{ readonly functie: string | null; readonly mandaatbesluit: string | null }>;
+  ondertekening(): Promise<Ondertekening>;
   besluitstukken(aanvraag: string): Promise<Besluitstukken>;
   /** Hoogstens één per aanvraag, en alleen zolang er geen besluit is vastgesteld. */
   voegIntrekkingToe(intrekking: NieuweJeugdintrekking): Promise<void>;
   /** De aanvragen die ooit zijn aangeboden en nog geen besluit hebben. */
   aanvragenMetAanbieding(): Promise<readonly JeugdaanvraagMetToewijzing[]>;
   voegBesluitconceptToe(concept: Besluitconcept & { readonly aanvraag: string; readonly actor: string }): Promise<void>;
-  voegAanbiedingToe(aanbieding: Aanbieding & { readonly aanvraag: string; readonly actor: string }): Promise<void>;
+  /** Een nieuwe aanbieding legt altijd vast wie er dan ondertekent. */
+  voegAanbiedingToe(
+    aanbieding: Aanbieding & {
+      readonly ondertekening: Ondertekening;
+      readonly aanvraag: string;
+      readonly actor: string;
+    },
+  ): Promise<void>;
   voegBesluitToe(besluit: NieuwBesluit): Promise<void>;
   /** Hoogstens één per besluit. */
   voegVerzendingToe(verzending: NieuweVerzending): Promise<void>;

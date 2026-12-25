@@ -219,6 +219,7 @@ describe('besluitmomenten in het zaakverloop', () => {
       aanvraag: 'A-1',
       volgnummer: 2,
       verslagversie: 1,
+      inrichting: null,
       door: 'u-fatima',
       op: '2027-02-11T09:00:00Z',
     });

@@ -84,6 +84,8 @@ export const jeugdbesluitVoorbereidenSchema = z
   .object({
     aanvraag: z.string(),
     stand: besluitstandSchema,
+    /** Het concept was aangeboden, maar daarna wijzigde de gemeente wie er ondertekent: opnieuw aanbieden (R-043). */
+    inrichtingVeranderd: z.boolean(),
     /** 0 als er nog niets is opgeslagen. */
     versie: z.number().int().nonnegative(),
     opgeslagenOp: z.string().nullable(),

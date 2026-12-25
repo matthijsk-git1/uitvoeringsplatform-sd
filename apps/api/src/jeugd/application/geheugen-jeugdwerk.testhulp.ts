@@ -11,6 +11,7 @@ import type { Jeugddocument } from './jeugddocument.js';
 import type { Jeugdbericht } from './jeugdbericht.js';
 import type { Bevoegdheidsvaststelling, Jeugdaanvraag } from './jeugdopslag.js';
 import type {
+  Aanbieding,
   JeugdaanvraagMetToewijzing,
   Jeugdwerkopslag,
   Jeugdwerktransacties,
@@ -49,7 +50,7 @@ export class GeheugenJeugdwerk implements Jeugdwerktransacties {
   documenten: Jeugddocument[] = [];
   woonplaatsen: Parameters<Jeugdwerkopslag['voegWoonplaatsToe']>[0][] = [];
   concepten: Parameters<Jeugdwerkopslag['voegBesluitconceptToe']>[0][] = [];
-  aanbiedingen: Parameters<Jeugdwerkopslag['voegAanbiedingToe']>[0][] = [];
+  aanbiedingen: (Aanbieding & { readonly aanvraag: string; readonly actor: string })[] = [];
   besluiten: Parameters<Jeugdwerkopslag['voegBesluitToe']>[0][] = [];
   verzendingen: Parameters<Jeugdwerkopslag['voegVerzendingToe']>[0][] = [];
   intrekkingen: Parameters<Jeugdwerkopslag['voegIntrekkingToe']>[0][] = [];

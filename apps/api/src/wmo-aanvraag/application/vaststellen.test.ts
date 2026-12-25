@@ -253,8 +253,9 @@ describe('R-030 vaststellen en bekendmaken', () => {
 
   it('zonder functie of mandaatbesluit in de configuratie geweigerd, met wat ontbreekt (GC-146)', async () => {
     const o = opzet();
-    await klaarVoorVaststellen(o);
+    // Ook bij het aanbieden niet ingesteld: is het daarna weggehaald, dan is de aanbieding vervallen (GC-212).
     o.opslag.instelling = { toets: 'altijd', functie: null, mandaatbesluit: null, gemeentecode: '0518' };
+    await klaarVoorVaststellen(o);
 
     const antwoord = await fout(o.vaststellen.stelVast(TARA, 'A-1', { versie: 1, verslagversie: 1 }));
 

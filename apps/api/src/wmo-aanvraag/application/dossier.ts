@@ -6,7 +6,9 @@ import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { bepaalBeslistermijn, binnenBeslistermijn } from '../domain/beslistermijn.js';
 import { type Bekendmakingskanaal, bepaalBezwaartermijn, type OntbrekendDeel } from '../domain/beschikking.js';
 import {
+  type Besluitinrichting,
   type Conceptinhoud,
+  isOpHuidigeInrichting,
   isOpLaatsteVerslag,
   ontbrekendeDelen,
   type Stand,
@@ -14,6 +16,7 @@ import {
   type VasteBlokken,
   vasteBlokken,
   type VerplichtDeel,
+  type Vervalreden,
 } from '../domain/conceptbeschikking.js';
 import type { OpgeslagenAanvraag } from './aanvraagopslag.js';
 import type {
@@ -51,6 +54,8 @@ export class StandVeranderd extends Error {
       | 'concept veranderd'
       /** Een nieuwe versie van het verslag: de aanbieding is vervallen, of de handeling ging uit van een andere versie. */
       | 'verslag veranderd'
+      /** De toets of de ondertekening van de gemeente is sinds het aanbieden veranderd (ADR-0037, aanvulling 2026-12-24). */
+      | 'inrichting veranderd'
       | 'al aangeboden'
       | 'niet in deze stand'
       | 'al vastgesteld'
@@ -100,6 +105,8 @@ export interface Dossier {
   readonly intrekking: VastgelegdeIntrekking | undefined;
   /** Null zolang er geen concept is en de aanvraag niet is ingetrokken. */
   readonly stand: Stand | null;
+  /** Alleen in de stand `aanbieding vervallen`: waarom. Bij beide gaat het verslag voor. */
+  readonly vervallenDoor: Vervalreden | null;
   /** Wie een versie opsloeg of aanbood (R-029). */
   readonly voorbereiders: readonly string[];
   /** De laatste toets, als die terugstuurde: de consulent ziet de reden (GC-148). */
@@ -123,6 +130,22 @@ export async function leesDossier(
   const aanbieding = laatste && aanbiedingen.find((a) => a.volgnummer === laatste.volgnummer);
   const toets = laatste && toetsen.find((t) => t.volgnummer === laatste.volgnummer);
   const laatsteToets = [...toetsen].sort((a, b) => a.volgnummer - b.volgnummer).at(-1);
+  const opLaatsteVerslag = aanbieding !== undefined && isOpLaatsteVerslag(aanbieding.verslagversie, verslag?.versie);
+  const stand =
+    laatste === undefined
+      ? intrekking === undefined
+        ? null
+        : 'ingetrokken'
+      : standVan({
+          toets: instelling.toets,
+          ingetrokken: intrekking !== undefined,
+          vastgesteld: vaststelling !== undefined,
+          bekendgemaakt: vaststelling?.bekendgemaaktOp != null,
+          aangeboden: aanbieding !== undefined,
+          uitkomst: toets?.uitkomst ?? null,
+          opLaatsteVerslag,
+          opHuidigeInrichting: aanbieding !== undefined && isOpHuidigeInrichting(aanbieding.inrichting, instelling),
+        });
   return {
     aanvraag,
     instelling,
@@ -133,20 +156,9 @@ export async function leesDossier(
     verslag,
     vaststelling,
     intrekking,
-    stand:
-      laatste === undefined
-        ? intrekking === undefined
-          ? null
-          : 'ingetrokken'
-        : standVan({
-            toets: instelling.toets,
-            ingetrokken: intrekking !== undefined,
-            vastgesteld: vaststelling !== undefined,
-            bekendgemaakt: vaststelling?.bekendgemaaktOp != null,
-            aangeboden: aanbieding !== undefined,
-            uitkomst: toets?.uitkomst ?? null,
-            opLaatsteVerslag: aanbieding !== undefined && isOpLaatsteVerslag(aanbieding.verslagversie, verslag?.versie),
-          }),
+    stand,
+    vervallenDoor:
+      stand !== 'aanbieding vervallen' ? null : opLaatsteVerslag ? 'inrichting veranderd' : 'verslag veranderd',
     voorbereiders: [...new Set([...versies.map((v) => v.opgeslagenDoor), ...aanbiedingen.map((a) => a.door)])],
     teruggestuurd: laatsteToets?.uitkomst === 'teruggestuurd' ? laatsteToets : undefined,
   };
@@ -203,6 +215,13 @@ export const inhoudVan = (versie: Conceptversie): Conceptinhoud => ({
   einddatum: versie.einddatum,
   omvang: { ...versie.omvang },
   redenNietViaBerichtenverkeer: versie.redenNietViaBerichtenverkeer,
+});
+
+/** Wat een aanbieding van de instelling vastlegt, om later mee te vergelijken. */
+export const besluitinrichtingVan = ({ toets, functie, mandaatbesluit }: Instelling): Besluitinrichting => ({
+  toets,
+  functie,
+  mandaatbesluit,
 });
 
 /** De aanvraag zoals voorbereider, toetser en besluitvormer haar zien: zonder wie registreerde. */
@@ -272,4 +291,29 @@ export function blokkenVoor(gemeente: GemeenteId, dossier: Dossier): VasteBlokke
     mandaatbesluit: dossier.instelling.mandaatbesluit,
     verslag: verslag === undefined ? null : { versie: verslag.versie, verstrektOp: verslag.verstrektOp },
   });
+}
+
+/**
+ * De vaste delen zoals de consulent ze ziet. Wat is vastgesteld, verandert niet meer (R-030): dan komen ze uit de
+ * beschikking zelf, en niet uit de inrichting en het verslag van nu.
+ */
+export async function blokkenOmTeTonen(
+  opslag: Beschikkingopslag,
+  gemeente: GemeenteId,
+  dossier: Dossier,
+): Promise<VasteBlokken> {
+  if (dossier.vaststelling === undefined) return blokkenVoor(gemeente, dossier);
+  const tekst = await opslag.vastgesteldeTekst(dossier.aanvraag.id);
+  if (tekst === undefined) throw new Error('Een vaststelling zonder beschikking');
+  return {
+    sjabloonversie: tekst.sjabloonversie,
+    aanvraagdatum: tekst.aanvraagdatum,
+    voorziening: { id: tekst.voorziening.id, naam: tekst.voorziening.naam },
+    uitkomst: tekst.uitkomst,
+    wettelijkVoorschrift: tekst.wettelijkVoorschrift,
+    rechtsmiddelen: tekst.rechtsmiddelen,
+    namens: tekst.namens,
+    mandaatbesluit: tekst.mandaatbesluit,
+    verslag: tekst.verslag === null ? null : { ...tekst.verslag },
+  };
 }

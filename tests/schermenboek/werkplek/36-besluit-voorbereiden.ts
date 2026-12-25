@@ -12,6 +12,7 @@ import {
   perPostVerstuurd,
   teruggestuurd,
   vastgesteldTeVersturen,
+  vervallenDoorInrichting,
   wachtOpToets,
   wachtOpVaststellen,
   zonderAanvraag,
@@ -174,6 +175,13 @@ export const scherm: Scherm = {
       beschrijving: 'Na het aanbieden kwam er een nieuwe versie van het verslag: opnieuw aanbieden (R-028)',
       adres,
       bff: { [BESCHIKKING]: ok(aanbiedingVervallen) },
+      klaar: (pagina) => pagina.getByText(/^Aanbieding vervallen/),
+    },
+    {
+      naam: 'aanbieding-vervallen-inrichting',
+      beschrijving: 'Na het aanbieden wijzigde de gemeente de toets of de ondertekening: opnieuw aanbieden (R-028)',
+      adres,
+      bff: { [BESCHIKKING]: ok(vervallenDoorInrichting) },
       klaar: (pagina) => pagina.getByText(/^Aanbieding vervallen/),
     },
     {

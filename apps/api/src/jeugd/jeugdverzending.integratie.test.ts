@@ -500,6 +500,37 @@ describe('van besluit tot antwoord van de aanbieder op een echte database', () =
     ]);
   });
 
+  it('AUD-016: wijzigt de gemeente de ondertekening na het aanbieden, dan wacht het besluit weer op de consulent (R-043)', async () => {
+    await voorbereiden.slaOp(JASMIJN, aanvraag, 0, {
+      aanbieder: 'aanbieder-vlietdorp',
+      motivering: 'Synthetisch',
+      ingangsdatum: '2027-04-01',
+      einddatum: '2027-09-30',
+      omvang: { volume: 2, eenheid: 'uur', frequentie: 'per week' },
+    });
+    await voorbereiden.biedAan(JASMIJN, aanvraag, 1);
+    const { functie } = await beheer.selectFrom('gemeente_instelling').select('functie').executeTakeFirstOrThrow();
+    try {
+      await beheer.updateTable('gemeente_instelling').set({ functie: 'afdelingshoofd (synthetisch)' }).execute();
+      await expect(besluiten.stelVast(JAMILA, aanvraag, { versie: 1, beoordelingsversie: 1 })).rejects.toMatchObject({
+        reden: 'inrichting veranderd',
+      });
+      expect((await zaken.inzien(JASMIJN, aanvraag)).taken).toEqual(['besluit opnieuw aanbieden']);
+      expect(await voorbereiden.biedAan(JASMIJN, aanvraag, 1)).toMatchObject({
+        stand: 'wacht op vaststellen',
+        versie: 2,
+        inrichtingVeranderd: false,
+      });
+      await besluiten.stelVast(JAMILA, aanvraag, { versie: 2, beoordelingsversie: 1 });
+    } finally {
+      await beheer.updateTable('gemeente_instelling').set({ functie }).execute();
+    }
+    const { rows } = await sql<{ inhoud: unknown }>`
+      select inhoud from jeugdbesluit where aanvraag = ${aanvraag}`.execute(beheer);
+    expect(JSON.stringify(rows)).toContain('afdelingshoofd (synthetisch)');
+    expect((await zaken.inzien(JASMIJN, aanvraag)).taken).toEqual([]);
+  });
+
   it('intrekken en vaststellen tegelijk (R-049): er is een besluit of een intrekking, nooit allebei', async () => {
     await voorbereiden.slaOp(JASMIJN, aanvraag, 0, {
       aanbieder: 'aanbieder-vlietdorp',

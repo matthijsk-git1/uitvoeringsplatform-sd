@@ -31,7 +31,7 @@ export interface BeschikbaarheidOpties {
 }
 
 /** De laatste migratie, met de rol van de app (leesrecht sinds migratie 0056). Geen gegevens van de gemeente. */
-async function leesLaatsteMigratie(database: Kysely<Schema>): Promise<string | null> {
+export async function leesLaatsteMigratie(database: Kysely<Schema>): Promise<string | null> {
   const { rows } = await sql<{ stand: string | null }>`select max(name) as stand from public.kysely_migration`.execute(
     database,
   );

@@ -1122,12 +1122,20 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   - **Een product of een aanbieder kan een laatste dag krijgen** [P] (AUD-071, akkoord van Matthijs op 2026-12-25; ADR-0051, aanvulling
     2026-12-25). De beheerrol van de database legt die vast. De beheerder ziet de dag bij het product en bij de aanbieder. Wat er dan met een
     besluit gebeurt, staat in R-028 van wmo-aanvraag en R-043 van jeugd.
+  - **Een gemeente wordt ingericht uit een bestand** [P] (AUD-050, akkoord van Matthijs op 2026-12-25; ADR-0051, aanvulling 2026-12-25; GC-251).
+    - In het bestand staat de hele inrichting, met de teams. Klopt er iets niet of ontbreekt er iets, dan komen alle fouten in beeld en verandert
+      er niets.
+    - Het commando toont eerst wat er zou veranderen, en voert dat pas uit als het gevraagd wordt.
+    - Het voegt toe en wijzigt, en haalt nooit iets weg. Wat niet in het bestand staat, blijft staan en wordt genoemd.
+    - Wat nooit verandert, houdt alles tegen: het domein van een team, de AGB-code van een andere aanbieder, en een andere bewaarcategorie voor een
+      domein dat er al een heeft.
+    - Nog een keer hetzelfde bestand verandert niets.
   - Na een herstel staat de geschiedenis zoals in de back-up. De auditregels van na de back-up blijven.
 - Open vragen:
   - [Q] Hoelang de geschiedenis bewaard blijft (archivaris) en de grondslag van het doel (privacy officer).
-- Golden cases: GC-211 en GC-244 (de inrichting bekijken). De specificatie: `tests/specificaties/inrichting.feature`.
+- Golden cases: GC-211, GC-244 (de inrichting bekijken) en GC-251 (inrichten uit een bestand). De specificatie: `tests/specificaties/inrichting.feature`.
 - Code: migraties `0065-geschiedenis-inrichting.ts`, `0078-inrichting-bekijken.ts` en `0083-laatste-dag-product.ts`; het bekijken in `apps/api/src/beheer/` (`domain/inrichting.ts`,
-  `application/inrichting-bekijken.ts`) en `apps/werkplek/src/BeheerInrichtingScherm.tsx` (`/beheer/inrichting`); het doel in `apps/api/src/autorisatie/domain/gedeelde-doelen.ts` en `rol-doel.ts`.
+  `application/inrichting-bekijken.ts`) en `apps/werkplek/src/BeheerInrichtingScherm.tsx` (`/beheer/inrichting`); inrichten uit een bestand in `domain/inrichtingsbestand.ts`, `application/inrichten.ts` en `inrichten-cli.ts` van dezelfde map, met `infra/inrichting/polderveen.json` als voorbeeld; het doel in `apps/api/src/autorisatie/domain/gedeelde-doelen.ts` en `rol-doel.ts`.
 
 ## R-051 Elke zaak heeft een zaaknummer (voorlopig)
 

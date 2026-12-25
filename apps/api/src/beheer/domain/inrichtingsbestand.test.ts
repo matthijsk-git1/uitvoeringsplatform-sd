@@ -1,0 +1,317 @@
+import { describe, expect, it } from 'vitest';
+import {
+  fouten,
+  type GeldendeVerdeelregel,
+  type Inrichtingsbestand,
+  KOLOMMEN,
+  rijenUit,
+  type Rij,
+  type Stand,
+  TABELLEN,
+  vergelijk,
+} from './inrichtingsbestand.js';
+
+// R-050: een gemeente inrichten uit een bestand (AUD-050). Alleen verzonnen gemeenten, teams en aanbieders.
+
+const BESTAND: Inrichtingsbestand = {
+  gemeente: 'polderveen',
+  teams: [
+    { id: 'standaard', naam: 'Team Wmo', domein: 'wmo' },
+    { id: 'jeugd', naam: 'Team Jeugd', domein: 'jeugd' },
+  ],
+  instelling: {
+    gemeentecode: '9998',
+    toets: 'altijd',
+    voorbereiderMagVaststellen: false,
+    meldenNamensAnder: true,
+    wmo: { team: 'standaard', functie: 'teammanager Wmo', mandaatbesluit: 'Mandaatbesluit 2027' },
+    jeugd: { team: 'jeugd', functie: 'teammanager Jeugd', mandaatbesluit: 'Mandaatbesluit Jeugd 2027' },
+  },
+  aanbieders: [{ id: 'aanbieder-een', naam: 'Aanbieder Een', agbCode: '00000011', laatsteDag: null }],
+  voorzieningen: [
+    {
+      id: 'begeleiding',
+      naam: 'begeleiding',
+      product: { aanbieder: 'aanbieder-een', categorie: '02', code: 'PB01', laatsteDag: null },
+    },
+  ],
+  jeugdproducten: [
+    { voorziening: 'jeugdhulp-ambulant', aanbieder: 'aanbieder-een', categorie: '45', code: 'PJ45', laatsteDag: null },
+  ],
+  bewaarcategorieen: [
+    { domein: 'wmo', nummer: '8.1.1', omschrijving: 'Wmo', jaren: 15, grondslag: 'Wmo 2015 art. 5.3.4' },
+    { domein: 'jeugd', nummer: '8.1.2', omschrijving: 'Jeugd', jaren: 20, grondslag: 'Selectielijst 2020, 8.1.2' },
+  ],
+  verdeelregels: [{ team: 'standaard', soort: 'caseload' }],
+};
+
+const LEEG: Stand = {
+  rijen: Object.fromEntries(TABELLEN.map((t) => [t, []])) as unknown as Stand['rijen'],
+  verdeelregels: [],
+};
+/** De stand nadat dit bestand is uitgevoerd. */
+const stand = (bestand = BESTAND, verdeelregels?: readonly GeldendeVerdeelregel[]): Stand => ({
+  rijen: rijenUit(bestand),
+  verdeelregels: verdeelregels ?? [{ team: 'standaard', versie: 1, soort: 'caseload', wijken: [] }],
+});
+const met = (wijziging: Partial<Inrichtingsbestand>): Inrichtingsbestand => ({ ...BESTAND, ...wijziging });
+const eerste = <T>(rijen: readonly T[]): T => {
+  const [rij] = rijen;
+  if (rij === undefined) throw new Error('geen rij');
+  return rij;
+};
+const kort = (w: { soort: string; tabel: string; object: string }) => `${w.soort} ${w.tabel} ${w.object}`;
+
+describe('het bestand vooraf controleren (R-050, AUD-050)', () => {
+  it('een compleet bestand heeft geen fouten, ook zonder jeugd', () => {
+    expect(fouten(BESTAND)).toEqual([]);
+    expect(
+      fouten(
+        met({
+          instelling: { ...BESTAND.instelling, jeugd: null },
+          jeugdproducten: [],
+          bewaarcategorieen: BESTAND.bewaarcategorieen.filter((c) => c.domein === 'wmo'),
+        }),
+      ),
+    ).toEqual([]);
+  });
+
+  const team = eerste(BESTAND.teams);
+  const aanbieder = eerste(BESTAND.aanbieders);
+  const voorziening = eerste(BESTAND.voorzieningen);
+  const jeugdproduct = eerste(BESTAND.jeugdproducten);
+  const categorie = eerste(BESTAND.bewaarcategorieen);
+  it.each<[string, Partial<Inrichtingsbestand>, string]>([
+    ['een team twee keer', { teams: [...BESTAND.teams, team] }, 'team standaard staat er twee keer in'],
+    [
+      'een AGB-code twee keer',
+      { aanbieders: [aanbieder, { ...aanbieder, id: 'aanbieder-twee' }] },
+      'AGB-code 00000011 staat er twee keer in',
+    ],
+    [
+      'een voorziening twee keer',
+      { voorzieningen: [voorziening, voorziening] },
+      'voorziening begeleiding staat er twee keer in',
+    ],
+    [
+      'een jeugdproduct twee keer',
+      { jeugdproducten: [jeugdproduct, jeugdproduct] },
+      'jeugdproduct jeugdhulp-ambulant/aanbieder-een staat er twee keer in',
+    ],
+    [
+      'een onbekende aanbieder',
+      { voorzieningen: [{ ...voorziening, product: { ...voorziening.product, aanbieder: 'weg' } }] },
+      'voorziening begeleiding: aanbieder weg staat niet bij aanbieders',
+    ],
+    [
+      'een onbekend team',
+      { instelling: { ...BESTAND.instelling, wmo: { ...BESTAND.instelling.wmo, team: 'weg' } } },
+      'instelling.wmo: team weg staat niet bij teams',
+    ],
+    [
+      'een team van het andere domein',
+      { instelling: { ...BESTAND.instelling, wmo: { ...BESTAND.instelling.wmo, team: 'jeugd' } } },
+      'instelling.wmo: team jeugd is geen team van wmo',
+    ],
+    [
+      'een verdeelregel voor een Jeugdteam',
+      { verdeelregels: [{ team: 'jeugd', soort: 'caseload' }] },
+      'verdeelregels: team jeugd is geen team van wmo',
+    ],
+    [
+      'twee verdeelregels voor een team',
+      {
+        verdeelregels: [
+          { team: 'standaard', soort: 'caseload' },
+          { team: 'standaard', soort: 'geen' },
+        ],
+      },
+      'verdeelregel voor team standaard staat er twee keer in',
+    ],
+    [
+      'een wijk twee keer',
+      {
+        verdeelregels: [
+          {
+            team: 'standaard',
+            soort: 'wijk',
+            wijken: [
+              { wijkcode: 'W-1', consulent: 'c-1' },
+              { wijkcode: 'W-1', consulent: 'c-2' },
+            ],
+          },
+        ],
+      },
+      'team standaard: wijk W-1 staat er twee keer in',
+    ],
+    [
+      'geen bewaarcategorie voor de Wmo',
+      { bewaarcategorieen: BESTAND.bewaarcategorieen.filter((c) => c.domein === 'jeugd') },
+      'bewaarcategorieen: precies één voor wmo',
+    ],
+    [
+      'twee bewaarcategorieën voor de Wmo',
+      { bewaarcategorieen: [...BESTAND.bewaarcategorieen, { ...categorie, nummer: '8.1.3' }] },
+      'bewaarcategorieen: precies één voor wmo',
+    ],
+    [
+      'geen jeugdproduct',
+      { jeugdproducten: [] },
+      'jeugdproducten: minstens één, want de gemeente heeft een instelling voor jeugd',
+    ],
+    [
+      'geen bewaarcategorie voor Jeugd',
+      { bewaarcategorieen: [categorie] },
+      'bewaarcategorieen: precies één voor jeugd',
+    ],
+  ])('%s', (_naam, wijziging, fout) => {
+    expect(fouten(met(wijziging))).toEqual([fout]);
+  });
+
+  it('jeugdproducten en een bewaarcategorie zonder instelling voor jeugd', () => {
+    expect(fouten(met({ instelling: { ...BESTAND.instelling, jeugd: null } }))).toEqual([
+      'jeugdproducten: deze gemeente heeft geen instelling voor jeugd',
+      'bewaarcategorieen: deze gemeente heeft geen instelling voor jeugd',
+    ]);
+  });
+});
+
+describe('wat er zou veranderen (R-050, AUD-050)', () => {
+  it('een lege gemeente krijgt alles, in een volgorde waarin elke verwijzing er al is', () => {
+    const verschil = vergelijk(LEEG, BESTAND);
+    expect(verschil.wijzigingen.map(kort)).toEqual([
+      'toevoegen team standaard',
+      'toevoegen team jeugd',
+      'toevoegen aanbieder aanbieder-een',
+      'toevoegen voorziening begeleiding',
+      'toevoegen voorziening_product begeleiding',
+      'toevoegen jeugdproduct jeugdhulp-ambulant/aanbieder-een',
+      'toevoegen gemeente_instelling gemeente_instelling',
+      'toevoegen bewaarcategorie 8.1.1',
+      'toevoegen bewaarcategorie 8.1.2',
+      'toevoegen verdeelregel verdeelregel-standaard/1',
+    ]);
+    expect(verschil).toMatchObject({ ongewijzigd: 0, blijft: [], fouten: [] });
+  });
+
+  it('de kolommen die de opslag leest, zijn die van het bestand', () => {
+    const rijen = rijenUit(BESTAND);
+    for (const tabel of TABELLEN) expect(Object.keys(eerste(rijen[tabel])), tabel).toEqual(KOLOMMEN[tabel]);
+  });
+
+  it('hetzelfde bestand nog een keer verandert niets', () => {
+    expect(vergelijk(stand(), BESTAND)).toEqual({ wijzigingen: [], ongewijzigd: 10, blijft: [], fouten: [] });
+  });
+
+  // Peildatum 2026-12-28. De naam van aanbieder een wijzigt, aanbieder twee komt erbij, en aanbieder drie staat alleen in de database.
+  it('GC-251: het bestand voegt toe en wijzigt, en haalt niets weg', () => {
+    const aanbieder = (id: string, naam: string, agbCode: string) => ({ id, naam, agbCode, laatsteDag: null });
+    const eerst = met({
+      aanbieders: [
+        aanbieder('aanbieder-een', 'Aanbieder Een', '00000011'),
+        aanbieder('aanbieder-drie', 'Aanbieder Drie', '00000013'),
+      ],
+    });
+    const daarna = met({
+      aanbieders: [
+        aanbieder('aanbieder-een', 'Aanbieder Een en Partners', '00000011'),
+        aanbieder('aanbieder-twee', 'Aanbieder Twee', '00000012'),
+      ],
+    });
+    const verschil = vergelijk(stand(eerst), daarna);
+    expect(verschil.wijzigingen).toEqual([
+      {
+        soort: 'wijzigen',
+        tabel: 'aanbieder',
+        object: 'aanbieder-een',
+        was: { naam: 'Aanbieder Een' },
+        sleutel: { id: 'aanbieder-een' },
+        waarden: { naam: 'Aanbieder Een en Partners' },
+      },
+      {
+        soort: 'toevoegen',
+        tabel: 'aanbieder',
+        object: 'aanbieder-twee',
+        was: {},
+        sleutel: {},
+        waarden: { id: 'aanbieder-twee', naam: 'Aanbieder Twee', agb_code: '00000012', laatste_dag: null },
+      },
+    ]);
+    expect(verschil.blijft).toEqual([{ tabel: 'aanbieder', object: 'aanbieder-drie' }]);
+    expect(verschil.fouten).toEqual([]);
+  });
+
+  it('de instelling: alleen wat anders is, met wat er stond', () => {
+    const anders = met({ instelling: { ...BESTAND.instelling, toets: 'nooit', gemeentecode: '9997' } });
+    expect(vergelijk(stand(), anders).wijzigingen).toEqual([
+      {
+        soort: 'wijzigen',
+        tabel: 'gemeente_instelling',
+        object: 'gemeente_instelling',
+        was: { gemeentecode: '9998', toets: 'altijd' },
+        sleutel: {},
+        waarden: { gemeentecode: '9997', toets: 'nooit' },
+      },
+    ]);
+  });
+
+  it('een andere verdeelregel is een nieuwe versie, met haar wijken (AUD-097); de volgorde van de wijken telt niet', () => {
+    const wijken = [
+      { wijkcode: 'W-ZUID', consulent: 'c-2' },
+      { wijkcode: 'W-NOORD', consulent: 'c-1' },
+    ];
+    const bestand = met({ verdeelregels: [{ team: 'standaard', soort: 'wijk', wijken }] });
+    const nu = (over: Partial<GeldendeVerdeelregel>) => [
+      { team: 'standaard', versie: 3, soort: 'wijk', wijken: [...wijken].reverse(), ...over },
+    ];
+    expect(vergelijk(stand(bestand, nu({})), bestand).wijzigingen).toEqual([]);
+    for (const over of [{ soort: 'caseload', wijken: [] }, { wijken: wijken.slice(1) }]) {
+      expect(vergelijk(stand(bestand, nu(over)), bestand).wijzigingen.map((w) => [kort(w), w.waarden])).toEqual([
+        [
+          'toevoegen verdeelregel verdeelregel-standaard/4',
+          { id: 'verdeelregel-standaard', versie: 4, team: 'standaard', soort: 'wijk' },
+        ],
+        [
+          'toevoegen verdeelregel_wijk verdeelregel-standaard/4/W-ZUID',
+          { regel: 'verdeelregel-standaard', versie: 4, wijkcode: 'W-ZUID', consulent: 'c-2' },
+        ],
+        [
+          'toevoegen verdeelregel_wijk verdeelregel-standaard/4/W-NOORD',
+          { regel: 'verdeelregel-standaard', versie: 4, wijkcode: 'W-NOORD', consulent: 'c-1' },
+        ],
+      ]);
+    }
+  });
+
+  it('stoppen met een verdeelregel: een versie geen, en niets als er al geen regel is', () => {
+    const bestand = met({ verdeelregels: [{ team: 'standaard', soort: 'geen' }] });
+    expect(vergelijk(stand(), bestand).wijzigingen.map(kort)).toEqual([
+      'toevoegen verdeelregel verdeelregel-standaard/2',
+    ]);
+    expect(vergelijk(stand(BESTAND, []), bestand).wijzigingen).toEqual([]);
+  });
+
+  it('een geldende verdeelregel die niet in het bestand staat, blijft; een gestopte telt niet', () => {
+    const zonder = met({ verdeelregels: [] });
+    expect(vergelijk(stand(), zonder).blijft).toEqual([{ tabel: 'verdeelregel', object: 'team standaard' }]);
+    const gestopt = [{ team: 'standaard', versie: 2, soort: 'geen', wijken: [] }];
+    expect(vergelijk(stand(BESTAND, gestopt), zonder).blijft).toEqual([]);
+  });
+
+  it('wat nooit verandert of niet weggaat, is een fout: het domein van een team, een AGB-code en een categorie van een ander', () => {
+    const oud = stand();
+    const rijen = (tabel: 'team' | 'aanbieder' | 'bewaarcategorie', wijziging: Rij): Stand => ({
+      ...oud,
+      rijen: { ...oud.rijen, [tabel]: oud.rijen[tabel].map((rij, i) => (i === 0 ? { ...rij, ...wijziging } : rij)) },
+    });
+    expect(vergelijk(rijen('team', { domein: 'jeugd' }), BESTAND).fouten).toEqual([
+      'team standaard is van jeugd; het domein van een team verandert nooit',
+    ]);
+    expect(vergelijk(rijen('aanbieder', { id: 'aanbieder-oud' }), BESTAND).fouten).toEqual([
+      'aanbieder aanbieder-een: AGB-code 00000011 hoort al bij aanbieder aanbieder-oud',
+    ]);
+    expect(vergelijk(rijen('bewaarcategorie', { nummer: '8.9' }), BESTAND).fouten).toEqual([
+      'bewaarcategorie 8.1.1: wmo heeft al categorie 8.9, en die gaat niet weg',
+    ]);
+  });
+});

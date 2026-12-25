@@ -165,6 +165,9 @@ bash scripts/ci/test-herstel-toegang.sh
 stap "Vernietigd blijft vernietigd, ook na het verlies van de database (AUD-038, ADR-0041)" "Een weggegooide database, een oudere back-up en het vernietigingsregister; zonder volledig register weigert het herstel"
 bash scripts/ci/test-herstel-register.sh
 
+stap "Een nieuwe gemeente inrichten uit een bestand (AUD-050, ADR-0051)" "Een verzonnen derde gemeente krijgt haar hele inrichting; een tabel of kolom die het bestand niet kent, laat de controle falen"
+bash scripts/ci/test-inrichten.sh
+
 stap "Herstel past in het geheugen van de herstelpod (AUD-006, ADR-0021)" "Een half miljoen auditregels binnen de limiet van de pod; afgebroken, mislukt of gestopt halverwege verandert niets"
 bash scripts/ci/test-herstel-geheugen.sh
 

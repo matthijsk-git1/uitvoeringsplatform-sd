@@ -43,6 +43,10 @@ paths:
 - `bash scripts/ci/test-herstel-register.sh`: vernietigt met het gebouwde commando, gooit de database weg en herstelt een oudere
   back-up, met een volledig, een onvolledig en zonder vernietigingsregister (AUD-038; GC-215, GC-216). De objectopslag is nagebootst
   (`nep-objectopslag.mjs`); in `pnpm controle`, vereist de binaries van postgres
+- `bash scripts/ci/test-inrichten.sh`: richt met het gebouwde commando een derde, verzonnen gemeente in uit
+  `infra/inrichting/polderveen.json` (AUD-050). Blijft een tabel met de geschiedenis van ADR-0051 of een kolom daarvan leeg, dan faalt hij: een
+  migratie met een nieuwe tabel of kolom vult dus ook `inrichtingsbestand.ts` en het voorbeeld aan (in `pnpm controle`, vereist de binaries
+  van postgres)
 - `bash scripts/ci/test-herstel-geheugen.sh [aantal]`: zet 500.000 auditregels terug binnen de geheugenlimiet van de herstelpod (uit
   `infra/k8s/base/platform/migratie.yaml`) en toetst dat een back-up die is afgebroken, een opdracht die faalt en een proces dat
   halverwege stopt niets veranderen (AUD-006). Op Linux een echte limiet (cgroup v1 als root, anders `systemd-run` via sudo), in CI

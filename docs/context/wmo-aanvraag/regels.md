@@ -606,6 +606,10 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - **Na een transportfout** (het bericht kwam niet aan, of de keten gaf een technische fout) biedt de verzender
     hetzelfde bericht opnieuw aan, met dezelfde identificatie. Dat is geen nieuwe verstrekking en geen handeling van
     een medewerker.
+  - **Elke poging staat vast voordat het bericht weggaat,** met een eigen auditregel `verstrekken aan aanbieder begonnen`. Valt de database
+    daarna weg, dan blijft een poging staan waarvan de uitkomst niet bekend is (`onbekend`). De consulent ziet dat bij het bericht, ook als
+    een latere poging wel lukte: de aanbieder kan het bericht twee keer hebben gekregen. De verzender biedt na de gewone wachttijd hetzelfde
+    bericht opnieuw aan. [P] Eigen productregel (AUD-044, akkoord 2026-12-24)
   - **Na afkeur of uitblijven** maakt het systeem een nieuw bericht met een nieuwe identificatie en hetzelfde
     toewijzingsnummer. Dat is de handeling `opnieuw versturen`, door de consulent van de zaak vanuit de taak
     (R-032), met een auditregel; ze handelt de taak af. [P] De naam van de handeling en haar doel komen in ADR-0038.
@@ -614,12 +618,13 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     krijgt `409`.
   - Zolang een bericht op zijn retourbericht wacht, wordt er geen nieuw bericht voor dezelfde toewijzing gemaakt
     (OP080).
-- Golden cases: GC-167, GC-168 en GC-169
+- Golden cases: GC-167, GC-168, GC-169 en GC-231
 - Code: de unieke sleutels in migratie 0032 (stap C2). De stand van een bericht en opnieuw aanbieden na een
   transportfout in `apps/api/src/berichtenverkeer/domain/verzending.ts` ([A] na vijf minuten, zoals de kennisgever); het
   verzendproces in `apps/api/src/berichtenverkeer/application/verzendproces.ts` (gedeeld, ADR-0044), met wat van de Wmo is in
   `application/ketenverzender.ts`, als eigen proces (`apps/api/src/ketenverzender/main.ts`) met de rol
-  `ketenverzender_<gemeente>`: per bericht een slot, een rij per poging en een auditregel `verstrekken aan aanbieder`
+  `ketenverzender_<gemeente>`: per bericht een slot, een rij per poging (vooraf, met de uitkomst erna: migratie
+  `0072-verzendpoging-zonder-uitkomst`) en een auditregel `verstrekken aan aanbieder`
   (bij een transportfout `verstrekken aan aanbieder mislukt`); de nagebootste keten in
   `berichtenverkeer/adapters/keten/nagebootste-keten.ts` (stap C4). De handeling `opnieuw versturen`:
   `application/opnieuw-versturen.ts` met het oordeel in `domain/opnieuw-versturen.ts`, route
@@ -640,6 +645,8 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - [Q] Na opnieuw versturen blijft de verzender ook het retourbericht van het oude bericht ophalen; een late
     goedkeuring daarvan zou naast het nieuwe bericht staan.
   - [Q] De cliënt zonder BSN of onbekend in de BRP op het moment van opnieuw versturen: `422`, de taak blijft open.
+  - [Q] Een echte keten kan een bericht dat zij al aannam de tweede keer afkeuren om de herhaalde identificatie (TR056). De nagebootste keten
+    doet dat niet. Hoe je bij de keten nagaat of een bericht aankwam: servicedesk iStandaarden (GC-231).
 
 ## R-048 Een aanvraag intrekken
 

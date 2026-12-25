@@ -8,7 +8,7 @@ import type { Jeugdtoewijzing } from './bff/jeugd';
 import { verstuurToewijzingOpnieuw } from './bff/jeugdhandeling';
 import { useFocusNa } from './focus-na';
 import { type Handelprops, hoofdletter, Knoppen, useHandeling } from './Jeugdhandeling';
-import { tijdstip } from './opmaak';
+import { pogingZonderUitkomst, tijdstip } from './opmaak';
 
 // De toewijzing aan de aanbieder na het bekendmaken (R-044 en R-045 van jeugd): waar ze staat, per bericht wat ermee gebeurde, en
 // opnieuw versturen als dat iets oplost. Rondde de consulent haar zelf af, dan staat er hoe het verder ging, ook na het sluiten. Niets uit
@@ -73,8 +73,8 @@ export function JeugdToewijzing({ zaak, onAfloop }: Handelprops) {
           {berichten.map((b) => (
             <li key={`${b.gemaaktOp}-${b.aanleiding}`}>
               {b.aanleiding === 'bekendmaking' ? 'Toewijzingsbericht' : 'Opnieuw verstuurd'} van {tijdstip(b.gemaaktOp)}
-              : {BERICHT[b.stand]}
-              {b.retourcodes.length > 0 && ` (retourcode ${b.retourcodes.join(', ')})`}.
+              : {b.stand === 'ingetrokken' && b.uitkomstOnbekendOp !== null ? 'ingetrokken' : BERICHT[b.stand]}
+              {b.retourcodes.length > 0 && ` (retourcode ${b.retourcodes.join(', ')})`}.{pogingZonderUitkomst(b)}
             </li>
           ))}
         </ul>

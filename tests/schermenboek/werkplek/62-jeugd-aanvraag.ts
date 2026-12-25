@@ -22,6 +22,7 @@ import {
   jeugdzaakToewijzingAfgekeurd,
   jeugdzaakToewijzingAfgerond,
   jeugdzaakToewijzingOpnieuw,
+  jeugdzaakToewijzingUitkomstOnbekend,
   jeugdzaakToewijzingWacht,
   jeugdzaakZonderBericht,
   jeugdzaakZonderBezwaar,
@@ -279,6 +280,15 @@ export const scherm: Scherm = {
       bff: { [ZAAK]: ok(jeugdzaakToewijzingWacht) },
       handeling: (pagina) => pagina.getByRole('button', { name: AFRONDEN }).click(),
       klaar: (pagina) => pagina.getByRole('button', { name: 'Ja, zelf afronden' }),
+    },
+    {
+      naam: 'toewijzing-zelf-afronden-uitkomst-onbekend',
+      beschrijving:
+        'Van een eerdere poging is niet bekend of het bericht aankwam: dat staat bij het bericht en in het formulier',
+      adres: ADRES,
+      bff: { [ZAAK]: ok(jeugdzaakToewijzingUitkomstOnbekend) },
+      handeling: (pagina) => pagina.getByRole('button', { name: AFRONDEN }).click(),
+      klaar: (pagina) => pagina.getByText(/De aanbieder kan het bericht al hebben/),
     },
     {
       naam: 'toewijzing-zelf-afronden-fout',

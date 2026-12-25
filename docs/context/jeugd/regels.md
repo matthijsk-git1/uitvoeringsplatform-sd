@@ -444,6 +444,11 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     (R-044). Geen van de standen zegt dat de hulp is begonnen.
   - Na een transportfout biedt het systeem **hetzelfde** bericht opnieuw aan. Na `afgekeurd` of `uitgebleven` ontstaat
     een taak, en maakt de consulent een **nieuw** bericht: een nieuwe identificatie, hetzelfde toewijzingsnummer.
+  - Elke poging staat vast voordat het bericht weggaat, met de auditregel `verstrekken aan aanbieder begonnen`. Valt de database daarna weg, dan
+    is de uitkomst `onbekend`. De consulent ziet dat bij het bericht, ook als een latere poging wel lukte. Het systeem biedt hetzelfde bericht
+    na de gewone wachttijd opnieuw aan. Dezelfde regel als R-033. [P] (AUD-044, akkoord 2026-12-24)
+  - Rondt de consulent de toewijzing zelf af (R-044) terwijl van een poging de uitkomst niet bekend is, dan zegt het scherm vooraf dat de
+    aanbieder het bericht al kan hebben. De stand wordt `ingetrokken`, en het scherm zegt dan niet dat het bericht niet is verstuurd. [P]
   - Per taak hoogstens één nieuw bericht, ook als twee verzoeken tegelijk komen.
   - Sluit de consulent een taak over de toewijzing af, of rondt hij haar zelf af (R-044), dan kiest hij een **uitkomst**: `hulp op een andere
     manier toegewezen`, `hulp gaat niet door` of `anders`. Daarbij schrijft hij een toelichting van hoogstens 500 tekens. Ontbreekt een van de
@@ -471,7 +476,8 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     want het besluit was genomen.
 - Concept-cases: V-J18, V-J19. Golden case: GC-230.
 - Code: `apps/api/src/jeugd/domain/aanbiedertoewijzing.ts`, `domain/afronding.ts` (de uitkomst en de toelichting),
-  `application/toewijzing-volgen.ts` en `application/jeugdverzender.ts`; het proces zelf staat in `apps/api/src/berichtenverkeer/` (ADR-0044);
+  `application/toewijzing-volgen.ts` en `application/jeugdverzender.ts`; het proces zelf staat in `apps/api/src/berichtenverkeer/` (ADR-0044),
+  met de poging vooraf in migratie `0072-verzendpoging-zonder-uitkomst`;
   in de werkplek `JeugdToewijzing.tsx`, `JeugdTaken.tsx` en `JeugdAfronden.tsx` (J8).
 
 ## R-046 Het dossier sluiten en bewaren

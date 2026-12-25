@@ -152,6 +152,25 @@ opslag, het formaat, de toets vlak voor het verzenden, en wat er gebeurt bij afk
 - [A] Herstelt de beheerder een back-up van vóór het intrekken, dan is het bericht weer klaargezet, net als elke andere handeling van na de
   back-up. De verzender biedt het dan alsnog aan als het gezag klopt.
 
+## Aanvulling 2026-12-24: een poging staat vast voordat het bericht weggaat
+
+- Besloten door Matthijs op 2026-12-24 (AUD-044), voor de Wmo en Jeugd. Het verandert ook stap C4 van ADR-0038.
+- [F] De verzender bood het bericht aan en schreef daarna de poging en de auditregel, in dezelfde transactie. Viel de database daartussen weg,
+  dan had de aanbieder het bericht en stond er bij de gemeente niets: geen poging en geen auditregel. De volgende ronde stuurde het nog eens.
+- [P] Nu zijn het twee transacties. De eerste toetst of het bericht weg mag en legt de poging vast met de uitkomst `onbekend` en de auditregel
+  `verstrekken aan aanbieder begonnen`. De tweede biedt het bericht aan en legt de uitkomst vast.
+- [P] De tweede transactie wacht op het slot in plaats van het bericht over te slaan. Is de poging intussen niet meer de laatste, dan doet ze
+  niets. Trok de consulent van Jeugd het bericht intussen in, dan gaat het niet weg en krijgt de poging de uitkomst `transportfout`.
+- [P] Een poging zonder uitkomst telt voor de wachttijd als elke andere. Daarna gaat hetzelfde bericht opnieuw, met dezelfde identificatie.
+- [F] Migratie 0072 geeft de verzender één extra recht: van een poging de uitkomst wijzigen. Een trigger laat dat één keer toe, en alleen van
+  `onbekend` naar `aangenomen` of `transportfout`, voor elke rol. De migratie gaat niet terug zolang er een poging zonder uitkomst staat.
+- [F] Getoetst met een verbinding die postgres echt afbreekt, vlak nadat de nagebootste keten het bericht aannam, voor beide domeinen.
+- [P] Niet gekozen: een eigen tabel voor het begin van een poging. Dan staat één poging op twee plekken, en back-up, herstel en vernietigen
+  krijgen er een tabel bij.
+- [P] Niet gekozen: na een onbekende uitkomst niet opnieuw versturen en de consulent laten bellen. Kwam het bericht niet aan, dan wacht de hulp.
+- [Q] Wat een echte keten antwoordt op een bericht dat zij al aannam, en hoe je bij haar nagaat of een bericht aankwam. Servicedesk
+  iStandaarden.
+
 ## Open punten
 
 - [Q] Bij gezamenlijk gezag: één gezagsdrager als relatie of beide? Servicedesk iStandaarden.

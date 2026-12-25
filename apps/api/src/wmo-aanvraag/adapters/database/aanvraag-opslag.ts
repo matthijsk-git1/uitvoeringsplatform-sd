@@ -533,6 +533,12 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Beschikkingop
                 .where('p.uitkomst', '=', 'aangenomen'),
             )
             .as('aangenomen'),
+          eb
+            .selectFrom('verzendpoging as p')
+            .select(({ fn }) => fn.max('p.tijdstip').as('op'))
+            .whereRef('p.bericht', '=', 'b.id')
+            .where('p.uitkomst', '=', 'onbekend')
+            .as('onbekend_op'),
         ])
         .where('b.toewijzing', '=', toewijzing)
         .orderBy('b.gemaakt_op')
@@ -546,6 +552,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Beschikkingop
           r.uitkomst === 'goedgekeurd' || r.uitkomst === 'afgekeurd' ? { uitkomst: r.uitkomst } : undefined,
         ),
         retourcodes: r.retourcodes ?? [],
+        uitkomstOnbekendOp: r.onbekend_op === null ? null : new Date(r.onbekend_op).toISOString(),
       }));
     },
     voegAanvraagToe: async (a) => {

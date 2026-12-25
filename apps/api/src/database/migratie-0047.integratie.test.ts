@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ANDERE_OUDER_UITKOMSTEN, CONTACTMANIEREN } from '../jeugd/domain/andere-ouder.js';
 import { BLOKKADEREDENEN } from '../jeugd/domain/blokkade.js';
 import { beheerdatabase, maakJeugdLeeg } from '../testhulp/jeugd.testhulp.js';
+import { geefPogingenEenUitkomst } from '../testhulp/verzendpoging.testhulp.js';
 import * as m0047 from './migraties/0047-jeugd-andere-ouder.js';
 import * as m0049 from './migraties/0049-jeugdbesluit.js';
 import * as m0050 from './migraties/0050-jeugdkennisgeving.js';
@@ -11,6 +12,7 @@ import * as m0055 from './migraties/0055-ketenverzender-leest-tot-aangenomen.js'
 import * as m0058 from './migraties/0058-jeugdbesluit-per-post.js';
 import * as m0060 from './migraties/0060-alsnog-instemmen.js';
 import * as m0071 from './migraties/0071-jeugdtoewijzing-zelf-afronden.js';
+import * as m0072 from './migraties/0072-verzendpoging-zonder-uitkomst.js';
 import type { Schema } from './schema.js';
 
 // Migratie 0047 (R-039 en R-040 in docs/context/jeugd/regels.md; ADR-0043): de rechten per rol, de grenzen van de tabellen, en
@@ -159,6 +161,8 @@ describe('migratie 0047: de andere ouder en de blokkade', () => {
   it('up mag twee keer; down weigert zolang er iets is vastgelegd, en mag daarna twee keer', async () => {
     await inTerugdraaiendeTransactie(async (trx) => {
       await maakJeugdLeeg(trx);
+      await geefPogingenEenUitkomst(trx);
+      await m0072.down(trx);
       await m0071.down(trx);
       await m0060.down(trx);
       await m0058.down(trx);

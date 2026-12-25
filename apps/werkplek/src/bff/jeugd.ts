@@ -185,6 +185,8 @@ const toewijzingSchema = z
           gemaaktOp: z.string(),
           stand: toewijzingsstandSchema,
           retourcodes: z.array(z.string()),
+          /** Wanneer de laatste poging begon waarvan niet vaststaat of het bericht aankwam (AUD-044), of null. */
+          uitkomstOnbekendOp: z.string().nullable(),
         })
         .strict(),
     ),

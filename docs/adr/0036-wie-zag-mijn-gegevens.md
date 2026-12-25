@@ -92,3 +92,5 @@ medewerker had en wat er getoond wordt (R-024 in het voorstel). Geen kolom en ge
 - De ontvanger noemen volgt uit B-020 art. 15 lid 1 onder c (de ontvangers aan wie de gegevens zijn verstrekt) [F];
   een aanbieder is geen medewerker, dus de regel "nooit een naam van een medewerker" blijft overeind. [P]
 - Een mislukte poging (`... mislukt`) wordt niet getoond: er ging niets naar de aanbieder. [P]
+- Het begin van een poging (`... begonnen`, sinds AUD-044, ADR-0044) ook niet. Bleef de uitkomst onbekend, dan biedt de verzender het bericht
+  opnieuw aan tot het is aangenomen, en dan staat de verstrekking er. [P]

@@ -635,7 +635,20 @@ describe('R-031 de toewijzing bij het bekendmaken', () => {
       toewijzingsnummer: 1,
       aanbieder: 'Aanbieder Vlietdorp (synthetisch)',
       redenNietViaBerichtenverkeer: null,
-      berichten: [{ aanleiding: 'bekendmaking', gemaaktOp: BEKENDMAKEN, stand: 'te versturen', retourcodes: [] }],
+      berichten: [
+        {
+          aanleiding: 'bekendmaking',
+          gemaaktOp: BEKENDMAKEN,
+          stand: 'te versturen',
+          retourcodes: [],
+          uitkomstOnbekendOp: null,
+        },
+      ],
+    });
+    // Een poging zonder uitkomst staat erbij (AUD-044).
+    o.opslag.uitkomstOnbekend.set('UB-1', BEKENDMAKEN);
+    expect((await o.voorbereiden.inzien(FATIMA, 'M-1')) as object).toMatchObject({
+      toewijzing: { berichten: [{ stand: 'te versturen', uitkomstOnbekendOp: BEKENDMAKEN }] },
     });
 
     // De keten nam het aan en keurde het af: de stand volgt, met de retourcodes.

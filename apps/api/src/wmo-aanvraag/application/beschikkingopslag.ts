@@ -144,6 +144,8 @@ export interface BerichtInOverzicht {
   readonly stand: Berichtstand;
   /** Bij `afgekeurd`: de retourcodes van de keten. */
   readonly retourcodes: readonly string[];
+  /** ISO-tijdstip van de laatste poging waarvan niet vaststaat of het bericht aankwam (R-033, AUD-044), of null. */
+  readonly uitkomstOnbekendOp: string | null;
 }
 
 export interface Besluitverloop {

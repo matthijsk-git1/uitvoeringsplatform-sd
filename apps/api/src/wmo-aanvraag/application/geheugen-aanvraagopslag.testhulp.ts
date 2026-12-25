@@ -76,6 +76,8 @@ export class GeheugenAanvraagopslag implements Beschikkingtransacties {
   retouren = new Map<string, 'goedgekeurd' | 'afgekeurd'>();
   /** Berichten die de keten aannam (de verzender schrijft de poging; hier zet een test ze). */
   aangenomen = new Set<string>();
+  /** Per bericht: wanneer de laatste poging begon waarvan de uitkomst niet vaststaat (AUD-044). */
+  uitkomstOnbekend = new Map<string, string>();
   /** De taken `retourbericht` (de verzender maakt ze, hier zet een test ze) en hun afhandeling. */
   retourtaken: {
     readonly id: string;
@@ -353,6 +355,7 @@ export class GeheugenAanvraagopslag implements Beschikkingtransacties {
             gemaaktOp: u.gemaaktOp,
             stand: this.retouren.get(u.id) ?? (this.aangenomen.has(u.id) ? 'wacht op retour' : 'te versturen'),
             retourcodes: this.retouren.get(u.id) === 'afgekeurd' ? ['0001'] : [],
+            uitkomstOnbekendOp: this.uitkomstOnbekend.get(u.id) ?? null,
           })),
       retourtaak: async (melding, taak) => {
         const gevonden = this.retourtaken.find((t) => t.id === taak && t.melding === melding);

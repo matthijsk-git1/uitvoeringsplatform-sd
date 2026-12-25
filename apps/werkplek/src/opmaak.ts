@@ -32,6 +32,12 @@ export function tijdstip(iso: string): string {
   return tijdstipOpmaak.format(new Date(iso));
 }
 
+/** Bij een bericht aan de aanbieder: van een poging staat de uitkomst niet vast (AUD-044). Leeg als er niet zo'n poging was. */
+export const pogingZonderUitkomst = ({ uitkomstOnbekendOp: op }: { uitkomstOnbekendOp: string | null }): string =>
+  op === null
+    ? ''
+    : ` Op ${tijdstip(op)} begon een poging om dit bericht te versturen. Het is niet bekend of het toen aankwam.`;
+
 /** "vlietdorp" -> "Vlietdorp", zoals op het startscherm. */
 export const weergavenaam = (gemeente: string): string =>
   gemeente.charAt(0).toUpperCase() + gemeente.slice(1).replace(/_/g, ' ');

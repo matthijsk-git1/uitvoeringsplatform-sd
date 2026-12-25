@@ -34,6 +34,7 @@ import {
   jeugdzaakToewijzingAfgekeurd,
   jeugdzaakToewijzingAfgerond,
   jeugdzaakToewijzingOpnieuw,
+  jeugdzaakToewijzingUitkomstOnbekend,
   jeugdzaakToewijzingWacht,
   jeugdzaakZonderBericht,
 } from './voorbeelden/jeugdzaak';
@@ -274,6 +275,45 @@ describe('de toewijzing aan de aanbieder (R-044, R-045)', () => {
     expect(screen.getByText('Hulp op een andere manier toegewezen, vastgelegd op 1 maart 2027 om 14:05')).toBeTruthy();
     expect(screen.getByText(/^De voogd en de aanbieder spraken telefonisch af/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: ZELF_AFRONDEN })).toBeNull();
+  });
+
+  it('AUD-044: van een poging is niet bekend of het bericht aankwam; wie zelf afrondt, leest dat de aanbieder het kan hebben', async () => {
+    const WAARSCHUWING = /De aanbieder kan het bericht al hebben/;
+    bff.routes[ZAAK] = ok(jeugdzaakToewijzingUitkomstOnbekend);
+    bff.routes[AFRONDEN] = () => {
+      const [bericht] = jeugdzaakToewijzingUitkomstOnbekend.toewijzing?.berichten ?? [];
+      const { toewijzing } = jeugdzaakToewijzingAfgerond;
+      if (!bericht || !toewijzing) throw new Error('voorbeeld zonder bericht');
+      bff.routes[ZAAK] = ok({
+        ...jeugdzaakToewijzingAfgerond,
+        toewijzing: { ...toewijzing, berichten: [{ ...bericht, stand: 'ingetrokken' }] },
+      });
+      return { status: 200, lichaam: { id: 'JA-1', stand: 'ingetrokken' } };
+    };
+    zaak();
+    const POGING =
+      'Op 22 februari 2027 om 11:01 begon een poging om dit bericht te versturen. Het is niet bekend of het toen aankwam.';
+    expect(await berichten()).toEqual([
+      `Toewijzingsbericht van 22 februari 2027 om 11:00: staat klaar om te versturen. ${POGING}`,
+    ]);
+    await klik(ZELF_AFRONDEN);
+    expect(screen.getByText(WAARSCHUWING)).toBeTruthy();
+    kies('Hoe gaat het verder met de hulp?', 'Anders');
+    vul('Toelichting', 'Gebeld.');
+    await klik('Ja, zelf afronden');
+
+    // Na het intrekken zegt het scherm niet dat het bericht niet is verstuurd: dat weet niemand.
+    expect(await screen.findByText('De toewijzing is afgerond. Het bericht is ingetrokken.')).toBeTruthy();
+    await waitFor(async () =>
+      expect(await berichten()).toEqual([`Toewijzingsbericht van 22 februari 2027 om 11:00: ingetrokken. ${POGING}`]),
+    );
+  });
+
+  it('zonder zo een poging staat die waarschuwing er niet', async () => {
+    bff.routes[ZAAK] = ok(jeugdzaakToewijzingWacht);
+    zaak();
+    await klik(ZELF_AFRONDEN);
+    expect(screen.queryByText(/De aanbieder kan het bericht al hebben/)).toBeNull();
   });
 
   it('zelf afronden zonder toelichting (422): de fout staat bij het veld en de focus ook', async () => {

@@ -17,6 +17,8 @@ import { parseBsn } from '../personen/domain/koppelen.js';
 import { TESTINWONERS, TESTKINDEREN } from '../personen/adapters/testinwoners.js';
 import { vrijeTestnummers } from '../testhulp/bsn.testhulp.js';
 import { beheerdatabase, laatGezagsbronZeggen, zetJeugdaanvraagKlaar } from '../testhulp/jeugd.testhulp.js';
+import { KetenMetUitval } from '../testhulp/keten-uitval.testhulp.js';
+import { slotOpBericht } from './adapters/database/aanbiedertoewijzing-opslag.js';
 import { JeugdOpslag } from './adapters/database/jeugd-opslag.js';
 import { JeugdverzendOpslag } from './adapters/database/jeugdverzend-opslag.js';
 import { OBJECTTYPES_VAN_HET_DOSSIER } from './adapters/database/jeugddossier-opslag.js';
@@ -302,9 +304,34 @@ describe('van besluit tot antwoord van de aanbieder op een echte database', () =
     const DOEL = 'jeugdhulp laten leveren';
     expect(await auditOver(bericht.toewijzing)).toEqual([`ketenverzender: toewijzen (${DOEL})`]);
     expect(await auditOver(bericht.id)).toEqual([
+      `ketenverzender: verstrekken aan aanbieder begonnen (${DOEL})`,
       `ketenverzender: verstrekken aan aanbieder (${DOEL})`,
       `ketenverzender: retourbericht verwerken (${DOEL})`,
     ]);
+  });
+
+  it('AUD-044: valt de database weg na het aannemen, dan ziet de consulent een poging zonder uitkomst; daarna hetzelfde bericht opnieuw', async () => {
+    await maakBekend();
+    const [bericht] = await berichten();
+    if (bericht === undefined) throw new Error('geen bericht');
+    const uitval = new KetenMetUitval(echteKeten(), beheer, slotOpBericht);
+
+    expect(await ronde('2027-03-15T10:01:00.000Z', uitval)).toMatchObject({
+      aangenomen: 0,
+      onverwacht: [{ bericht: bericht.id }],
+    });
+
+    expect(uitval.aangenomen).toEqual([bericht.identificatie]);
+    const inDeZaak = async () => (await zaken.inzien(JASMIJN, aanvraag)).toewijzing?.berichten;
+    expect(await inDeZaak()).toMatchObject([{ stand: 'klaargezet', uitkomstOnbekendOp: '2027-03-15T10:01:00.000Z' }]);
+    const DOEL = 'jeugdhulp laten leveren';
+    expect(await auditOver(bericht.id)).toEqual([`ketenverzender: verstrekken aan aanbieder begonnen (${DOEL})`]);
+
+    expect(await ronde('2027-03-15T10:05:00.000Z')).toMatchObject({ aangenomen: 0, transportfouten: 0 });
+    expect(await ronde('2027-03-15T10:06:00.000Z')).toMatchObject({ aangenomen: 1, goedgekeurd: 1 });
+    // Er is nog steeds één bericht. De poging zonder uitkomst blijft bij de zaak staan: de aanbieder kan het twee keer hebben gekregen.
+    expect(await berichten()).toHaveLength(1);
+    expect(await inDeZaak()).toMatchObject([{ stand: 'geaccepteerd', uitkomstOnbekendOp: '2027-03-15T10:01:00.000Z' }]);
   });
 
   it('V-J17: na een transportfout is het gezag weg; het bericht blijft liggen, met één taak en pas na langere tijd een nieuwe toets', async () => {
@@ -339,9 +366,11 @@ describe('van besluit tot antwoord van de aanbieder op een echte database', () =
     expect(rows.map((r) => r.uitkomst)).toEqual(['bevoegd', 'niet bevoegd', 'niet bevoegd', 'bevoegd']);
     const DOEL = 'jeugdhulp laten leveren';
     expect(await auditOver(id)).toEqual([
+      `ketenverzender: verstrekken aan aanbieder begonnen (${DOEL})`,
       `ketenverzender: verstrekken aan aanbieder mislukt (${DOEL})`,
       `ketenverzender: verstrekken aan aanbieder tegengehouden (${DOEL})`,
       `ketenverzender: verstrekken aan aanbieder tegengehouden (${DOEL})`,
+      `ketenverzender: verstrekken aan aanbieder begonnen (${DOEL})`,
       `ketenverzender: verstrekken aan aanbieder (${DOEL})`,
       `ketenverzender: retourbericht verwerken (${DOEL})`,
     ]);

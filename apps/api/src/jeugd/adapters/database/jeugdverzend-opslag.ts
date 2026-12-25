@@ -1,5 +1,6 @@
 import { sql, type Transaction } from 'kysely';
 import { auditrij } from '../../../audit/audittrail.js';
+import { neemSlot } from '../../../berichtenverkeer/adapters/database/slot.js';
 import type { Verzendtransacties } from '../../../berichtenverkeer/application/verzendproces.js';
 import { opnieuwAlsTransportfoutVoor, UITKOMSTEN_POGING } from '../../../berichtenverkeer/domain/verzending.js';
 import type { Schema } from '../../../database/schema.js';
@@ -16,7 +17,7 @@ import {
 } from './aanbiedertoewijzing-opslag.js';
 import { uitLijst, voegVaststellingToe } from './jeugd-opslag.js';
 
-// De uitgaande wachtrij van Jeugd voor de verzender (R-044 en R-045; ADR-0044, optie 2A; migratie 0052, 0055 en 0071). Draait als de
+// De uitgaande wachtrij van Jeugd voor de verzender (R-044 en R-045; ADR-0044, optie 2A; migratie 0052, 0055, 0071 en 0072). Draait als de
 // rol ketenverzender_<gemeente>. Over het gezin leest ze alleen twee views, en alleen zolang het bericht niet is aangenomen:
 // `jeugdbericht_te_verzenden` met wat de toets van het gezag nodig heeft, en `jeugdberichtinhoud_te_verzenden` met de JW301 zelf. Een
 // BSN gaat niet verder dan de gezagsbron en de keten.
@@ -101,6 +102,16 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdverzendo
     voegPogingToe: async (poging) => {
       await trx.insertInto('jeugdverzendpoging').values(poging).execute();
     },
+    legUitkomstVast: async (bericht, volgnummer, uitkomst) => {
+      const { numUpdatedRows } = await trx
+        .updateTable('jeugdverzendpoging')
+        .set({ uitkomst })
+        .where('bericht', '=', bericht)
+        .where('volgnummer', '=', volgnummer)
+        .where('uitkomst', '=', 'onbekend')
+        .executeTakeFirstOrThrow();
+      if (numUpdatedRows !== 1n) throw new Error('Geen verzendpoging zonder uitkomst om vast te leggen');
+    },
     voegRetourberichtToe: async (retour) => {
       await trx
         .insertInto('jeugdretourbericht')
@@ -177,14 +188,13 @@ export class JeugdverzendOpslag implements Verzendtransacties<Jeugdverzendopslag
     gemeente: GemeenteId,
     bericht: string,
     werk: (opslag: Jeugdverzendopslag) => Promise<T>,
+    wacht = false,
   ): Promise<T | undefined> {
     return this.databases
       .voor(gemeente)
       .transaction()
       .execute(async (trx) => {
-        const { rows } = await sql<{ slot: boolean }>`
-          select pg_try_advisory_xact_lock(hashtextextended(${slotOpBericht(bericht)}, 0)) as slot`.execute(trx);
-        return rows[0]?.slot ? werk(opslagIn(trx, gemeente)) : undefined;
+        return (await neemSlot(trx, slotOpBericht(bericht), wacht)) ? werk(opslagIn(trx, gemeente)) : undefined;
       });
   }
 }

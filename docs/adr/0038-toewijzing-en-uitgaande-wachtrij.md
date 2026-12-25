@@ -430,6 +430,11 @@ officer en het klantpanel in R-031 en R-032.
   De toewijzingsdatum is het tijdstip van vastleggen. Of de toewijzing gemaakt kan worden, toetst het systeem ook al bij
   het vaststellen.
 
+### Een poging staat vast voordat het bericht weggaat (2026-12-24, AUD-044)
+
+- Akkoord van Matthijs op 2026-12-24. De verzender legt de poging nu vast vóór hij het bericht aanbiedt, en de uitkomst erna. Het ontwerp, de
+  rechten en wat niet is gekozen staan in ADR-0044, aanvulling 2026-12-24: het proces is van beide domeinen.
+
 ### Een late afkeur geeft weer een taak (2026-12-24, AUD-023, #485)
 
 - Akkoord van Matthijs op 2026-12-24 op migratie 0064 en het extra leesrecht. Dit vervangt "hoogstens één taak per uitgaand bericht" uit

@@ -17,6 +17,7 @@ export function JeugdAfronden({
   onAnnuleren,
   titel,
   gevolg,
+  misschienAangekomen = false,
   ja,
   stuur,
   tekst,
@@ -25,6 +26,8 @@ export function JeugdAfronden({
   titel: string;
   /** Wat er daarna niet meer kan, of niets. */
   gevolg?: string;
+  /** Is van een eerdere poging niet bekend of het bericht aankwam (AUD-044)? */
+  misschienAangekomen?: boolean;
   ja: string;
   stuur: (invoer: Afrondingsinvoer) => Promise<Jeugdhandeling<unknown>>;
   tekst: { gedaan: string; nietGedaan: string };
@@ -41,6 +44,12 @@ export function JeugdAfronden({
   return (
     <form id={AFRONDFORMULIER} tabIndex={-1} ref={formulier} noValidate onSubmit={verstuur} aria-label={titel}>
       {gevolg && <Paragraph>{gevolg}</Paragraph>}
+      {misschienAangekomen && (
+        <Paragraph>
+          De aanbieder kan het bericht al hebben: van een eerdere poging is niet bekend of het aankwam. Vraag het na bij
+          de aanbieder.
+        </Paragraph>
+      )}
       {melding}
       <div data-veld="uitkomst">
         <Keuzegroep<string>

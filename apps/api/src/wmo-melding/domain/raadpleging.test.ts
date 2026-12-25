@@ -328,6 +328,11 @@ describe('R-024 en R-031: de verstrekking aan de aanbieder (GC-170)', () => {
     expect(isGetoond(mislukt, ZELF)).toBe(false);
   });
 
+  it('het begin van een poging staat er niet naast de verstrekking zelf (AUD-044)', () => {
+    const begonnen = { ...verstrekking, handeling: 'verstrekken aan aanbieder begonnen' };
+    expect(samenvatten([begonnen, verstrekking], ZELF)).toEqual(samenvatten([verstrekking], ZELF));
+  });
+
   it('de toewijzing en het retourbericht zijn vastgelegd, automatisch, zonder de naam van de aanbieder', () => {
     const toewijzen = { ...verstrekking, handeling: 'toewijzen', objecttype: 'toewijzing' };
     const retour = { ...verstrekking, handeling: 'retourbericht verwerken', tijdstip: '2027-02-15T12:00:00Z' };

@@ -478,6 +478,10 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Besluit voorbereiden, De aanbieder keurde het eerste bericht af; opnieuw verstuurd en goedgekeurd (R-032, R-033)](werkplek/besluit-voorbereiden--bekendgemaakt-na-afkeur.png)
 
+#### Van een poging is niet bekend of het bericht bij de aanbieder aankwam (R-033)
+
+![Besluit voorbereiden, Van een poging is niet bekend of het bericht bij de aanbieder aankwam (R-033)](werkplek/besluit-voorbereiden--bekendgemaakt-uitkomst-onbekend.png)
+
 #### Een toewijzing die niet via het berichtenverkeer gaat, met de reden (R-031, OP003)
 
 ![Besluit voorbereiden, Een toewijzing die niet via het berichtenverkeer gaat, met de reden (R-031, OP003)](werkplek/besluit-voorbereiden--bekendgemaakt-niet-via-berichtenverkeer.png)
@@ -869,6 +873,10 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 #### Het bericht wacht en de consulent rondt de toewijzing zelf af: wat er niet meer kan, de uitkomst en de toelichting
 
 ![Aanvraag jeugdhulp, Het bericht wacht en de consulent rondt de toewijzing zelf af: wat er niet meer kan, de uitkomst en de toelichting](werkplek/jeugd-aanvraag--toewijzing-zelf-afronden.png)
+
+#### Van een eerdere poging is niet bekend of het bericht aankwam: dat staat bij het bericht en in het formulier
+
+![Aanvraag jeugdhulp, Van een eerdere poging is niet bekend of het bericht aankwam: dat staat bij het bericht en in het formulier](werkplek/jeugd-aanvraag--toewijzing-zelf-afronden-uitkomst-onbekend.png)
 
 #### Zonder uitkomst (422): de melding bovenaan en de fout bij het veld
 

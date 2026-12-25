@@ -435,6 +435,29 @@ describe('verzenden (V-J17)', () => {
     ]);
   });
 
+  it('sloot de consulent de taak al af toen er nog geen uitkomst bij hoorde, dan kan de toewijzing alsnog worden afgerond', async () => {
+    await bekend();
+    gezagsdragers = [];
+    await ronde('2027-03-15T10:01:00.000Z');
+    const oud = {
+      aanvraag: 'JA-1',
+      taak: 'toewijzing',
+      toewijzingstaak: opslag.aanbieder.taken[0]?.id ?? '',
+      retourenGezien: null,
+      afronding: null,
+      ingetrokkenBericht: null,
+      tijdstip: '2027-03-15T10:02:00.000Z',
+      actor: JASMIJN.id,
+    } as const;
+    opslag.afsluitingen.push(oud);
+    expect((await zaak()).taken).toEqual([VERANDERD]);
+
+    expect(await rondAf()).toEqual({ id: 'JA-1', stand: 'ingetrokken' });
+    expect(await zaak()).toEqual({ stand: 'ingetrokken', mag: false, taken: [] });
+    expect((await zaken.inzien(JASMIJN, 'JA-1')).toewijzing?.afrondingen).toHaveLength(1);
+    expect(opslag.afsluitingen).toContain(oud);
+  });
+
   it('nam de keten het bericht aan in een ronde die eerder begon dan de taak, dan valt er niets meer in te trekken', async () => {
     await bekend();
     // De ronde van een andere verzender vindt geen gezag en maakt de taak. De ronde die eerder begon, komt daarna pas bij het bericht.

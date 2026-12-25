@@ -6,11 +6,19 @@ import { type Kysely, sql } from 'kysely';
 // - `jeugdtaakafsluiting` krijgt een uitkomst uit een vaste lijst en een toelichting. Elke nieuwe afsluiting van een taak over de toewijzing
 //   heeft ze allebei. Wat er al stond, heeft ze niet: daarom `not valid`, dan geldt de eis alleen voor nieuwe rijen. De app-rol voegt alleen
 //   toe, dus een oude rij wijzigt nooit meer.
+// - De index van 0052 stond één afsluiting per taak toe. Nu is dat één afronding per taak: een taak die vóór deze migratie is afgesloten
+//   terwijl het bericht nog wachtte, staat weer open (R-044), en de consulent moet haar alsnog kunnen afronden. De oude rij blijft staan.
 // - `ingetrokken_bericht`: het bericht dat de consulent daarbij introk. Hoogstens één keer.
 // - De twee views van de verzender (0052 en 0055) laten een ingetrokken bericht weg: hij vraagt er het gezag niet meer voor op en leest de
 //   inhoud niet meer. Van de tabel zelf leest hij alleen welk bericht is ingetrokken, nooit de uitkomst of de toelichting.
 //
 // Herhaalbaar en zonder eigen transactie (LES-0014).
+const eenPerTaak = (voorwaarde: string) => [
+  `drop index if exists jeugdtaakafsluiting_een_per_toewijzingstaak`,
+  `create unique index jeugdtaakafsluiting_een_per_toewijzingstaak
+    on jeugdtaakafsluiting (toewijzingstaak) where ${voorwaarde}`,
+];
+
 const NIET_AANGENOMEN = `not exists (select 1 from jeugdverzendpoging p where p.bericht = b.id and p.uitkomst = 'aangenomen')`;
 const NIET_INGETROKKEN = `not exists (select 1 from jeugdtaakafsluiting s where s.ingetrokken_bericht = b.id)`;
 
@@ -54,6 +62,7 @@ const OPDRACHTEN = [
     and (ingetrokken_bericht is null or uitkomst is not null)) not valid`,
   `create unique index if not exists jeugdtaakafsluiting_een_per_ingetrokken_bericht
     on jeugdtaakafsluiting (ingetrokken_bericht) where ingetrokken_bericht is not null`,
+  ...eenPerTaak('toewijzingstaak is not null and uitkomst is not null'),
 
   ...views(`${NIET_AANGENOMEN} and ${NIET_INGETROKKEN}`),
 
@@ -82,6 +91,7 @@ const TERUG = [
    end
    $$`,
   ...views(NIET_AANGENOMEN),
+  ...eenPerTaak('toewijzingstaak is not null'),
   `alter table jeugdtaakafsluiting drop constraint if exists jeugdtaakafsluiting_afronding_verplicht`,
   `alter table jeugdtaakafsluiting drop constraint if exists jeugdtaakafsluiting_afronding_geldig`,
   `alter table jeugdtaakafsluiting drop column if exists ingetrokken_bericht`,

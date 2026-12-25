@@ -277,6 +277,11 @@ export class GeheugenJeugdwerk implements Jeugdwerktransacties {
           eis(`bericht:${afsluiting.ingetrokkenBericht}`);
           this.aanbieder.ingetrokken.push(afsluiting.ingetrokkenBericht);
         }
+        // Zoals de index van migratie 0071: één afronding per taak. Een afsluiting van vóór die migratie heeft er geen.
+        const { toewijzingstaak, afronding } = afsluiting;
+        if (afronding && this.afsluitingen.some((a) => a.afronding && a.toewijzingstaak === toewijzingstaak)) {
+          throw new Error('jeugdtaakafsluiting_een_per_toewijzingstaak');
+        }
         this.afsluitingen.push(afsluiting);
       },
       voegSluitingToe: async (sluiting) => {

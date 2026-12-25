@@ -167,6 +167,16 @@ describe('migratie 0071: een toewijzing zelf afronden, met een uitkomst', () => 
         { uitkomst: null, toelichting: null },
       ]);
       expect(await definities(trx)).not.toEqual(oud);
+      // Een taak die vóór deze migratie is afgesloten, staat weer open zolang het bericht wacht: de consulent kan haar alsnog afronden,
+      // één keer. De oude afsluiting blijft staan.
+      const alsnog = (tijdstip: string) =>
+        sluitAf(trx, taak, { ...AFRONDING, ingetrokken_bericht: 'JU-0071', tijdstip });
+      expect(await foutVan(trx, () => alsRol(trx, 'app', () => alsnog('2027-03-16T10:00:00Z')))).toBe('');
+      const tweeKeer = async () => {
+        await alsnog('2027-03-16T10:00:00Z');
+        await sluitAf(trx, taak, { ...AFRONDING, tijdstip: '2027-03-17T10:00:00Z' });
+      };
+      expect(await foutVan(trx, tweeKeer)).toMatch(/een_per_toewijzingstaak/);
       await m0071.down(trx);
       await m0071.down(trx);
       expect(await definities(trx)).toEqual(oud);

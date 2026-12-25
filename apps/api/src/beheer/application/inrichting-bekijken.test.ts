@@ -49,9 +49,16 @@ describe('de inrichting bekijken (R-050)', () => {
         { domein: 'wmo', naam: 'begeleiding' },
       ],
       producten: [
-        { domein: 'wmo', voorziening: 'begeleiding', aanbieder: 'Aanbieder Vlietdorp', categorie: '02', code: 'VB01' },
+        {
+          domein: 'wmo',
+          voorziening: 'begeleiding',
+          aanbieder: 'Aanbieder Vlietdorp',
+          categorie: '02',
+          code: 'VB01',
+          laatsteDag: '2026-12-31',
+        },
       ],
-      aanbieders: [{ naam: 'Aanbieder Vlietdorp', agbCode: '00000001' }],
+      aanbieders: [{ naam: 'Aanbieder Vlietdorp', agbCode: '00000001', laatsteDag: null }],
       bewaartermijnen: [
         {
           domein: 'wmo',
@@ -123,7 +130,9 @@ describe('de inrichting bekijken (R-050)', () => {
   });
 
   it('een gemeente zonder inrichting ziet dat er niets is, en niet die van een andere gemeente', async () => {
-    opslag.stand(vlietdorp).inrichting.aanbieders.push({ naam: 'Aanbieder Vlietdorp', agbCode: '00000001' });
+    opslag
+      .stand(vlietdorp)
+      .inrichting.aanbieders.push({ naam: 'Aanbieder Vlietdorp', agbCode: '00000001', laatsteDag: null });
     const leeg = await bekijken.inrichting({ ...BRAM, gemeente: heuvelstad });
     expect([leeg.instelling, leeg.aanbieders, leeg.verdeelregels]).toEqual([null, [], []]);
     expect(Object.values(leeg.laatstGewijzigd).every((d) => d === null)).toBe(true);

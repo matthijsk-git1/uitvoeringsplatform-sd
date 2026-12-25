@@ -243,6 +243,18 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     veranderd, dan is de aanbieding vervallen, met de goedkeuring als die er was. Zet de gemeente de instelling terug voordat er opnieuw is
     aangeboden, dan geldt de aanbieding weer. De consulent krijgt de afgeleide taak `besluit opnieuw aanbieden`: de wijziging komt niet van hem.
     Veranderde ook het verslag, dan noemt het systeem dat.
+  - **Een product of aanbieder stopt op een dag.** [P] (eigen productregel, besloten door Matthijs op 2026-12-25, ADR-0051; AUD-071.) De gemeente
+    legt een laatste dag vast bij het product, bij de aanbieder of bij allebei; de vroegste telt. Op die dag zelf kan hulp nog ingaan, daarna niet
+    meer.
+    - Ligt de ingangsdatum na de laatste dag, dan geeft aanbieden `422` met de reden `product beëindigd`. De consulent ziet de laatste dag bij de
+      ingangsdatum. Opslaan kan gewoon.
+    - Is het besluit al aangeboden, dan vervalt de aanbieding, met de goedkeuring als die er was, en krijgt de consulent de taak `besluit opnieuw
+      aanbieden`. Veranderde ook het verslag, dan noemt het systeem dat; veranderde ook de inrichting, dan noemt het systeem het product.
+    - Haalt de gemeente de laatste dag weg of zet ze hem later voordat er opnieuw is aangeboden, dan geldt de aanbieding weer.
+    - Een vastgesteld besluit verandert niet, ook niet als het nog op de post moet. Hulp die al is toegekend, loopt door.
+    - De voorziening aanvragen kan een inwoner nog steeds: een contract dat stopt, zegt niets over wat hij nodig heeft. Een ander aanbod legt de
+      gemeente vast door het product van de voorziening te wijzigen.
+    - Een product dat een aangeboden besluit of een toewijzing gebruikt, gaat niet weg. De database weigert dat, ook voor de beheerrol.
   - De audit: `beschikking voorbereiden`, met de geweigerde variant, objecttype `beschikking` (besluit 11).
 - Open vragen:
   - [F] Besloten door Matthijs op 2026-12-10 (akkoord op ADR-0037): stap 8 kent alleen de aangevraagde voorziening
@@ -256,7 +268,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     juridische toets.
   - [Q] Het verslag is geen advies in de zin van B-007 art. 3:49 [A] (besluit 7).
   - [Q] Sjablonen per gemeente en per voorziening (I-013): een wens zonder bron.
-- Golden cases: GC-144, GC-145 en GC-146; GC-192, GC-194 en GC-195; GC-212, GC-213, GC-218 en GC-220
+- Golden cases: GC-144, GC-145 en GC-146; GC-192, GC-194 en GC-195; GC-212, GC-213, GC-218, GC-220 en GC-248
 - Code: het sjabloon, de vorm en wat ontbreekt in `apps/api/src/wmo-aanvraag/domain/conceptbeschikking.ts`; opslaan en
   aanbieden in `application/beschikking-voorbereiden.ts` (`GET /meldingen/:id/beschikking`,
   `PUT /meldingen/:id/beschikking/concept` en `POST /meldingen/:id/beschikking/aanbieden`, stap B6). Eenheid en
@@ -294,7 +306,8 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     aanbieding en de goedkeuring (R-028) [P]. Goedkeuren of terugsturen vanaf een scherm met de oude versie weigert het
     systeem met `409`, de reden `verslag veranderd` en een auditregel met `geweigerd`.
   - Wijzigt de gemeente na het aanbieden de toets of de ondertekening, dan gebeurt hetzelfde (R-028) [P], met de reden `inrichting veranderd`. Een
-    besluit dat op de toets wachtte, gaat dus niet ongetoetst door als de gemeente de toets uitzet.
+    besluit dat op de toets wachtte, gaat dus niet ongetoetst door als de gemeente de toets uitzet. Stopt het product vóór de ingangsdatum, dan is de
+    reden `product beëindigd` (R-028) [P].
   - **Wat de toetser ziet:** de aanvraag, de laatst verstrekte versie van het verslag en de conceptbeschikking. Niet
     de documenten en niet de werkaantekeningen. Elke raadpleging schrijft een auditregel met het doel `besluit
     toetsen`.
@@ -362,6 +375,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
        veranderd (R-029): anders `422`. Is de aanbieding vervallen door een nieuwe versie van het verslag, of zag
        de besluitvormer een andere versie dan die waarop is aangeboden, dan `409` met de reden `verslag veranderd`
        (R-028) [P]. Wijzigde de gemeente na het aanbieden de toets of de ondertekening, dan `409` met `inrichting veranderd`;
+       stopt het product of de aanbieder vóór de ingangsdatum, dan `409` met `product beëindigd`;
     3. niet de eigen zaak (hierboven): anders `422` met `eigen zaak`;
     4. elk verplicht deel is er (R-028): anders `422` met wat ontbreekt;
     5. de toewijzing voor de aanbieder kan worden gemaakt (R-031): anders `422`. Per post toetst het systeem dit bij het

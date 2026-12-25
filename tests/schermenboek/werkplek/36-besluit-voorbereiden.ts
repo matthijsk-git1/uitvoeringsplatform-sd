@@ -14,6 +14,7 @@ import {
   teruggestuurd,
   vastgesteldTeVersturen,
   vervallenDoorInrichting,
+  vervallenDoorProduct,
   wachtOpToets,
   wachtOpVaststellen,
   zonderAanvraag,
@@ -207,6 +208,14 @@ export const scherm: Scherm = {
       beschrijving: 'Na het aanbieden wijzigde de gemeente de toets of de ondertekening: opnieuw aanbieden (R-028)',
       adres,
       bff: { [BESCHIKKING]: ok(vervallenDoorInrichting) },
+      klaar: (pagina) => pagina.getByText(/^Aanbieding vervallen/),
+    },
+    {
+      naam: 'aanbieding-vervallen-product',
+      beschrijving:
+        'Na het aanbieden legde de gemeente een laatste dag vast, vóór de ingangsdatum: opnieuw aanbieden (R-028)',
+      adres,
+      bff: { [BESCHIKKING]: ok(vervallenDoorProduct) },
       klaar: (pagina) => pagina.getByText(/^Aanbieding vervallen/),
     },
     {

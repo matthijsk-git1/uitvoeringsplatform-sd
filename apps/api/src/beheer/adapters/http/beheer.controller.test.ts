@@ -196,14 +196,16 @@ describe('de beheerder', () => {
 
   it('GET /beheer/inrichting: de eigen gemeente, no-store, met een auditregel op de inrichting (R-050, AUD-014)', async () => {
     const tijdstip = new Date('2026-11-02T10:00:00Z');
-    opslag.stand(vlietdorp).inrichting.aanbieders.push({ naam: 'Aanbieder Vlietdorp', agbCode: '00000001' });
+    opslag
+      .stand(vlietdorp)
+      .inrichting.aanbieders.push({ naam: 'Aanbieder Vlietdorp', agbCode: '00000001', laatsteDag: null });
     opslag.stand(vlietdorp).inrichting.wijzigingen.push({ tabel: 'aanbieder', veld: null, tijdstip });
     const antwoord = await vraag('GET', '/beheer/inrichting', await tokenVan(['beheerder']));
     expect(antwoord.status).toBe(200);
     expect(antwoord.headers.get('cache-control')).toBe('no-store');
     expect(await antwoord.json()).toMatchObject({
       instelling: null,
-      aanbieders: [{ naam: 'Aanbieder Vlietdorp', agbCode: '00000001' }],
+      aanbieders: [{ naam: 'Aanbieder Vlietdorp', agbCode: '00000001', laatsteDag: null }],
       laatstGewijzigd: { aanbieders: '2026-11-02T10:00:00.000Z', toets: null },
     });
     expect(opslag.audit.map((a) => [a.gemeente, a.regel.objecttype, a.regel.objectId, a.regel.doel])).toEqual([

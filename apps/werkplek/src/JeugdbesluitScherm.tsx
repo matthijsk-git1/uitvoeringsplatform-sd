@@ -26,7 +26,7 @@ import { useFocusNa } from './focus-na';
 import { BekendgemaaktJeugdbesluit, VasteDelen } from './Jeugdbesluitdelen';
 import { JeugdBesluitVersturen } from './JeugdBesluitVersturen';
 import { TELEFOON_FOUT, waaromNietVaststellen, watOntbreekt, weigering } from './jeugdeisen';
-import { tijdstip } from './opmaak';
+import { datum, tijdstip } from './opmaak';
 import './verslag.css';
 
 // Het besluit voorbereiden (R-043 van jeugd): de jeugdconsulent vult het concept in, slaat het op en biedt het aan. Een ander
@@ -57,6 +57,15 @@ const STANDEN: Record<Besluitstand, string> = {
 const OPNIEUW_AANBIEDEN =
   'Het concept wacht niet meer op vaststellen: de gemeente wijzigde na het aanbieden wie het besluit ondertekent. Controleer het en bied het opnieuw aan.';
 
+/** Aangeboden, en daarna legde de gemeente een laatste dag vast voor het product of de aanbieder (R-043). */
+const PRODUCT_BEEINDIGD =
+  'Het concept wacht niet meer op vaststellen: de aanbieder of het product stopt vóór de ingangsdatum. Kies een eerdere ingangsdatum of een andere aanbieder, sla het concept op en bied het opnieuw aan.';
+
+const standInWoorden = (b: JeugdbesluitVoorbereiden): string => {
+  if (b.productBeeindigd) return PRODUCT_BEEINDIGD;
+  return b.inrichtingVeranderd ? OPNIEUW_AANBIEDEN : STANDEN[b.stand];
+};
+
 type Formulier = Omit<Besluitinvoer, 'omvang'> & { volume: string; eenheid: string; frequentie: string };
 type Veldnaam = keyof Formulier;
 
@@ -82,6 +91,10 @@ const VELDFOUTEN: Readonly<Record<string, { veld: Veldnaam; tekst: string }>> = 
   'einddatum is geen datum': { veld: 'einddatum', tekst: 'Vul een bestaande dag in.' },
   'ingangsdatum voor 2015': { veld: 'ingangsdatum', tekst: VOOR_2015 },
   'einddatum voor 2015': { veld: 'einddatum', tekst: VOOR_2015 },
+  'product beëindigd': {
+    veld: 'ingangsdatum',
+    tekst: 'De aanbieder of het product stopt vóór deze dag. Kies een eerdere ingangsdatum of een andere aanbieder.',
+  },
   'einddatum voor de ingangsdatum': { veld: 'einddatum', tekst: 'De einddatum ligt voor de ingangsdatum.' },
   'volume is geen positief geheel getal': { veld: 'volume', tekst: 'Vul een heel getal in van 1 tot en met 9999.' },
   'eenheid staat niet in de lijst': { veld: 'eenheid', tekst: 'Kies een eenheid uit de lijst.' },
@@ -332,7 +345,7 @@ function Voorbereiden({
       </div>
       <Kaart titel="Stand">
         <Paragraph>
-          {besluit.inrichtingVeranderd ? OPNIEUW_AANBIEDEN : STANDEN[besluit.stand]}
+          {standInWoorden(besluit)}
           {besluit.opgeslagenOp !== null && ` Versie ${versie}, opgeslagen op ${tijdstip(besluit.opgeslagenOp)}.`}
         </Paragraph>
         {besluit.teruggestuurd && (
@@ -370,7 +383,10 @@ function Voorbereiden({
             lijst(
               'aanbieder',
               'Kies een aanbieder',
-              besluit.aanbieders.map((a) => ({ waarde: a.id, label: a.naam })),
+              besluit.aanbieders.map((a) => ({
+                waarde: a.id,
+                label: a.laatsteDag === null ? a.naam : `${a.naam}, tot en met ${datum(a.laatsteDag)}`,
+              })),
             ),
           )}
           {veld('ingangsdatum', 'Ingangsdatum', kort('ingangsdatum', 'date'))}

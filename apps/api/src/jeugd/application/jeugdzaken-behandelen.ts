@@ -145,7 +145,13 @@ export async function zaakdeelVan(
   const uitkomsten = [...(await opslag.uitkomstenAndereOuder(aanvraag.id))].sort((a, b) => b.nummer - a.nummer);
   const laatsteUitkomst = uitkomsten[0]?.uitkomst;
   const woonplaats = await opslag.laatsteWoonplaats(aanvraag.id);
-  const { stand: besluit, stukken, inrichtingVeranderd, teruggestuurd } = await leesBesluit(opslag, aanvraag.id);
+  const {
+    stand: besluit,
+    stukken,
+    inrichtingVeranderd,
+    productBeeindigd,
+    teruggestuurd,
+  } = await leesBesluit(opslag, aanvraag.id);
   const afgesloten = await opslag.taakafsluitingen(aanvraag.id);
   const vastgelegd = await opslag.aanbiedertoewijzing(aanvraag.id);
   const naarAanbieder = toewijzingVoorDeConsulent(vastgelegd, afgesloten);
@@ -158,7 +164,7 @@ export async function zaakdeelVan(
           laatsteUitkomst,
           leeftijd,
           teruggestuurd: teruggestuurd !== null,
-          opnieuwAanbieden: inrichtingVeranderd,
+          opnieuwAanbieden: inrichtingVeranderd || productBeeindigd,
           teVersturen: besluit === 'vastgesteld, nog te versturen',
           bekendgemaakt: besluit === 'bekendgemaakt',
           toetsen: await opslag.toetsenBijHandelingen(aanvraag.id),

@@ -332,11 +332,28 @@ describe('migratie 0032: de toewijzing aan de aanbieder en de uitgaande wachtrij
         '0518',
       );
       expect(await trx.selectFrom('aanbieder').selectAll().execute()).toEqual([
-        { id: 'aanbieder-vlietdorp', naam: 'Aanbieder Vlietdorp (synthetisch)', agb_code: '00000001' },
+        {
+          id: 'aanbieder-vlietdorp',
+          naam: 'Aanbieder Vlietdorp (synthetisch)',
+          agb_code: '00000001',
+          laatste_dag: null,
+        },
       ]);
       expect(await trx.selectFrom('voorziening_product').selectAll().orderBy('categorie').execute()).toEqual([
-        { voorziening: 'hulp-bij-het-huishouden', aanbieder: 'aanbieder-vlietdorp', categorie: '01', code: 'VH01' },
-        { voorziening: 'begeleiding', aanbieder: 'aanbieder-vlietdorp', categorie: '02', code: 'VB01' },
+        {
+          voorziening: 'hulp-bij-het-huishouden',
+          aanbieder: 'aanbieder-vlietdorp',
+          categorie: '01',
+          code: 'VH01',
+          laatste_dag: null,
+        },
+        {
+          voorziening: 'begeleiding',
+          aanbieder: 'aanbieder-vlietdorp',
+          categorie: '02',
+          code: 'VB01',
+          laatste_dag: null,
+        },
       ]);
     });
   });

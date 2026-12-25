@@ -12,6 +12,7 @@ import type { Jeugdbericht } from './jeugdbericht.js';
 import type { Bevoegdheidsvaststelling, Jeugdaanvraag } from './jeugdopslag.js';
 import { aantalRetouren } from './jeugddossier.js';
 import type {
+  AanbiederMetProduct,
   Aanbieding,
   JeugdaanvraagMetToewijzing,
   Jeugdwerkopslag,
@@ -64,7 +65,7 @@ export class GeheugenJeugdwerk implements Jeugdwerktransacties {
   berichten: Jeugdbericht[] = [];
   vaststellingen: Bevoegdheidsvaststelling[] = [];
   afsluitingen: Parameters<Jeugdwerkopslag['voegTaakafsluitingToe']>[0][] = [];
-  aanbieders = [{ id: 'aanbieder-a', naam: 'Aanbieder A (synthetisch)' }];
+  aanbieders: AanbiederMetProduct[] = [{ id: 'aanbieder-a', naam: 'Aanbieder A (synthetisch)', laatsteDag: null }];
   ondertekening: Awaited<ReturnType<Jeugdwerkopslag['ondertekening']>> = {
     functie: 'teammanager',
     mandaatbesluit: 'Mandaatbesluit 2027 (synthetisch)',
@@ -270,12 +271,18 @@ export class GeheugenJeugdwerk implements Jeugdwerktransacties {
         const besluit = this.besluiten.find((b) => b.aanvraag === aanvraag);
         const verzending = this.verzendingen.find((v) => v.aanvraag === aanvraag);
         const intrekking = this.intrekkingen.find((i) => i.aanvraag === aanvraag);
+        const aanbodVan = (versie: number) => {
+          const inhoud = concepten.find((c) => c.versie === versie)?.inhoud;
+          const laatsteDag = this.aanbieders.find((a) => a.id === inhoud?.aanbieder)?.laatsteDag ?? null;
+          return { ingangsdatum: inhoud?.ingangsdatum ?? null, laatsteDag };
+        };
         const bevestigd = this.berichten.some((b) => b.aanvraag === aanvraag && b.soort === 'aanvraag ingetrokken');
         return {
           laatste: concepten.at(-1),
           voorbereiders: [...beoordelingen, ...concepten, ...aanbiedingen].map((x) => x.actor),
           aanbiedingen: aanbiedingen.map((a) => ({
             ...a,
+            ...aanbodVan(a.concept),
             teruggestuurd:
               this.terugsturingen
                 .filter((t) => t.aanvraag === aanvraag && t.concept === a.concept && t.beoordeling === a.beoordeling)

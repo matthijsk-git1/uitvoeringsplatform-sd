@@ -34,7 +34,7 @@ export function alsRetourtaak(aanleiding: string | null, retourcodes: readonly s
 }
 
 // Afgeleid, nooit opgeslagen in `taak`: een teruggestuurd besluit, een aangeboden besluit waarna de gemeente de toets of de
-// ondertekening wijzigde (R-028 van wmo-aanvraag; de consulent merkt dat anders niet), en een vastgesteld besluit dat op de post moet (R-030 van
+// ondertekening wijzigde of het product stopte (R-028 van wmo-aanvraag; de consulent merkt dat anders niet), en een vastgesteld besluit dat op de post moet (R-030 van
 // wmo-aanvraag).
 export type Taaksoort =
   (typeof TAAKSOORTEN)[number] | 'besluit teruggestuurd' | 'besluit opnieuw aanbieden' | 'besluit versturen';

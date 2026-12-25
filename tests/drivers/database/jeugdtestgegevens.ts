@@ -13,8 +13,8 @@ import { gebruikersnaam, gemeentecode, gemeenteVan, legVast } from '../context.t
 import { alsBeheerder, medewerkerId, stelJeugdteamInAlsTestgegeven } from './testgegevens-via-de-database.ts';
 
 // Testgegevens van Jeugd (ADR-0016; jeugdhulp-aanvragen.feature), als beheerrol, zoals de testgegevens van de Wmo. Wat een
-// scenario verandert aan iets dat alle scenario's delen (wat de gezagsbron zegt, een geboortedatum, de leden van het Jeugdteam), haalt
-// `ruimOp` weer weg (LES-0011). Aanvragen en besluiten blijven staan, zoals bij de Wmo.
+// scenario verandert aan iets dat alle scenario's delen (wat de gezagsbron zegt, een geboortedatum, de laatste dag van een product, de
+// leden van het Jeugdteam), haalt `ruimOp` weer weg (LES-0011). Aanvragen en besluiten blijven staan, zoals bij de Wmo.
 
 /** Het team dat `stelJeugdteamInAlsTestgegeven` instelt voor nieuwe aanvragen. */
 const JEUGDTEAM = 'jeugd';
@@ -30,6 +30,7 @@ function testpersoon(naam: string): Testinwoner {
 // Wat er na het scenario weer weg moet; elke stap legt het vast vóór hij iets verandert.
 const aangewezen: Testinwoner[] = [];
 const andereGeboortedatums: { gemeente: string; persoon: string; was: string | null }[] = [];
+const gestopteProducten: { gemeente: string; voorziening: string; aanbieder: string; was: string | null }[] = [];
 const toegevoegdeLeden: { gemeente: string; medewerker: string; rol: string }[] = [];
 
 async function lidVanHetJeugdteam(gemeente: string, naam: string, rol: 'jeugdteamleider' | 'jeugdconsulent') {
@@ -75,6 +76,15 @@ export class BeheerJeugdtestgegevensViaDeDatabase extends BeheerJeugdtestgegeven
       .executeTakeFirstOrThrow();
     andereGeboortedatums.push({ gemeente, persoon: id, was });
     await db.updateTable('persoon').set({ geboortedatum }).where('id', '=', id).execute();
+  }
+
+  async laatAanbiedersStoppen(bij: string, laatsteDag: string): Promise<void> {
+    const gemeente = gemeentecode(bij);
+    const db = alsBeheerder(gemeente);
+    const { rows } = await sql<{ voorziening: string; aanbieder: string; was: string | null }>`
+      select voorziening, aanbieder, to_char(laatste_dag, 'YYYY-MM-DD') as was from jeugdproduct`.execute(db);
+    gestopteProducten.push(...rows.map((product) => ({ gemeente, ...product })));
+    await sql`update jeugdproduct set laatste_dag = ${laatsteDag}`.execute(db);
   }
 
   async wijsToe(gemeente: string, aanvraag: string, consulent: string): Promise<void> {
@@ -163,6 +173,11 @@ export class BeheerJeugdtestgegevensViaDeDatabase extends BeheerJeugdtestgegeven
         .set({ geboortedatum: was })
         .where('id', '=', persoon)
         .execute();
+    }
+    for (const { gemeente, voorziening, aanbieder, was } of gestopteProducten.splice(0).reverse()) {
+      await sql`
+        update jeugdproduct set laatste_dag = ${was}
+        where voorziening = ${voorziening} and aanbieder = ${aanbieder}`.execute(alsBeheerder(gemeente));
     }
     for (const kind of aangewezen.splice(0)) {
       await sql`delete from nagebootste_gezagsbron_aanwijzing where kind = ${kind.persoonslijst}`.execute(

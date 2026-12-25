@@ -220,7 +220,7 @@ export const isOpHuidigeOndertekening = (aangebodenOp: Ondertekening | null, nu:
 export function standVanBesluit(verloop: {
   /** De laatste versie van het concept; 0 als er nog geen is. */
   readonly versie: number;
-  /** Is precies die versie aangeboden, met de laatste versie van de beoordeling en de ondertekening van nu? */
+  /** Is precies die versie aangeboden, met de laatste versie van de beoordeling, de ondertekening van nu en een product dat niet is gestopt? */
   readonly aangeboden: boolean;
   /** Stuurde de jeugdbesluitvormer precies die versie, met die beoordeling, terug? */
   readonly teruggestuurd: boolean;
@@ -233,7 +233,7 @@ export function standVanBesluit(verloop: {
   if (verloop.bekendgemaakt) return 'bekendgemaakt';
   if (verloop.vastgesteld) return 'vastgesteld, nog te versturen';
   if (verloop.versie === 0) return 'geen concept';
-  // Zoals bij de Wmo: wijzigt de gemeente daarna de ondertekening, dan blijft teruggestuurd teruggestuurd.
+  // Zoals bij de Wmo: wijzigt de gemeente daarna de ondertekening of stopt het product, dan blijft teruggestuurd teruggestuurd.
   if (verloop.teruggestuurd) return 'teruggestuurd';
   return verloop.aangeboden ? 'wacht op vaststellen' : 'concept';
 }

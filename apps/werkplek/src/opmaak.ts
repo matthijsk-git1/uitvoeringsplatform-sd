@@ -75,7 +75,7 @@ export const aanleiding: Record<Exclude<Taak['soort'], 'overdracht'>, string> = 
   'mogelijke dubbele persoon': 'Een persoon zonder BSN bij deze melding lijkt op een persoon die de gemeente al kent.',
   'besluit teruggestuurd': 'Pas het concept aan en bied het opnieuw aan.',
   'besluit opnieuw aanbieden':
-    'De gemeente wijzigde na het aanbieden de toets of wie er ondertekent. Controleer het concept en bied het opnieuw aan.',
+    'De gemeente wijzigde na het aanbieden de toets of wie er ondertekent, of het product stopt vóór de ingangsdatum. Controleer het concept en bied het opnieuw aan.',
   'besluit versturen':
     'De beschikking is vastgesteld. Druk de brief af, verstuur hem en leg vast wanneer hij op de post ging.',
   correctieverzoek: 'De inwoner vraagt een correctie op het verslag.',

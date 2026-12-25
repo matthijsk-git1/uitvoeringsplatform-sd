@@ -991,3 +991,104 @@ it('weigeringen zijn herkenbare fouten', () => {
   expect(new JeugdbesluitOnvolledig(['omvang'])).toBeInstanceOf(JeugdinvoerGeweigerd);
   expect(redenVan(new JeugdstandPastNiet('al aangeboden'))).toBe('al aangeboden');
 });
+
+describe('R-043: een aanbieder die stopt (AUD-071)', () => {
+  const A = { id: 'aanbieder-a', naam: 'Aanbieder A (synthetisch)' };
+  const B = { id: 'aanbieder-b', naam: 'Aanbieder B (synthetisch)', laatsteDag: null };
+  const stopt = (laatsteDag: string | null) => {
+    opslag.aanbieders = [{ ...A, laatsteDag: laatsteDag === null ? null : kalenderdatum(laatsteDag) }, B];
+  };
+  beforeEach(() => {
+    const product = opslag.aanbieder.producten[0];
+    if (product === undefined) throw new Error('De geheugenopslag heeft geen product');
+    opslag.aanbieder.producten = [product, { ...product, aanbieder: 'aanbieder-b', agbCode: '00000002' }];
+  });
+  const taken = async () => (await zaken.inzien(JASMIJN, 'JA-1')).taken;
+  const opDag = (dag: string) => {
+    nu = `${dag}T10:00:00.000Z`;
+  };
+
+  it('GC-249: vaststellen geweigerd zonder gevolgen, een taak voor de consulent, en met een andere aanbieder kan het weer', async () => {
+    await aangeboden();
+    stopt('2027-03-31');
+
+    // 1. De reden is een 409, geen fout van het systeem.
+    expect(await weigering(stelVast())).toBe('product beëindigd');
+    expect([opslag.besluiten, opslag.berichten]).toEqual([[], []]);
+    expect(audit()).toEqual([['u-jamila', 'vaststellen en bekendmaken geweigerd', 'jeugdbesluit', 'JA-1', NEMEN]]);
+    expect(await besluiten.lijst(JAMILA)).toEqual([]);
+
+    // 2.
+    expect(await voorbereiden.inzien(JASMIJN, 'JA-1')).toMatchObject({
+      stand: 'concept',
+      productBeeindigd: true,
+      inrichtingVeranderd: false,
+      aanbieders: [{ id: 'aanbieder-a', laatsteDag: '2027-03-31' }, { id: 'aanbieder-b' }],
+    });
+    expect(await taken()).toEqual(['besluit opnieuw aanbieden']);
+
+    // 3.
+    expect(await weigering(voorbereiden.biedAan(JASMIJN, 'JA-1', 1))).toBe('product beëindigd');
+    expect(opslag.concepten).toHaveLength(1);
+
+    // 4. De taak blijft tot er opnieuw is aangeboden.
+    await voorbereiden.slaOp(JASMIJN, 'JA-1', 1, { ...CONCEPT, aanbieder: 'aanbieder-b' });
+    expect(await taken()).toEqual(['besluit opnieuw aanbieden']);
+    expect(await voorbereiden.biedAan(JASMIJN, 'JA-1', 2)).toMatchObject({
+      stand: 'wacht op vaststellen',
+      productBeeindigd: false,
+      aanbieder: 'aanbieder-b',
+    });
+    expect(await taken()).toEqual([]);
+
+    // 5. Na de laatste dag kiest niemand hem meer.
+    opDag('2027-04-01');
+    expect((await voorbereiden.inzien(JASMIJN, 'JA-1')).aanbieders.map((a) => a.id)).toEqual(['aanbieder-b']);
+    expect(await weigering(voorbereiden.slaOp(JASMIJN, 'JA-1', 2, { ...CONCEPT, aanbieder: 'aanbieder-a' }))).toBe(
+      'onbekende aanbieder',
+    );
+  });
+
+  it('wie al in het concept staat, blijft te kiezen: de ingangsdatum kan vóór de laatste dag liggen', async () => {
+    await aangeboden();
+    stopt('2027-03-31');
+    opDag('2027-04-02');
+    await voorbereiden.slaOp(JASMIJN, 'JA-1', 1, { ...CONCEPT, ingangsdatum: '2027-03-31' });
+    expect(await voorbereiden.biedAan(JASMIJN, 'JA-1', 2)).toMatchObject({ stand: 'wacht op vaststellen' });
+    await expect(stelVast(JAMILA, 2)).resolves.toMatchObject({ id: 'JA-1' });
+  });
+
+  it('teruggezet zonder opnieuw aan te bieden: de aanbieding geldt weer', async () => {
+    await aangeboden();
+    stopt('2027-03-31');
+    stopt(null);
+    await expect(stelVast()).resolves.toMatchObject({ id: 'JA-1' });
+  });
+
+  it('na het bekendmaken verandert er niets aan het besluit', async () => {
+    await aangeboden();
+    await stelVast();
+    stopt('2027-03-31');
+    expect(await voorbereiden.inzien(JASMIJN, 'JA-1')).toMatchObject({
+      stand: 'bekendgemaakt',
+      productBeeindigd: false,
+    });
+    expect(await taken()).toEqual([]);
+  });
+
+  it('teruggestuurd blijft teruggestuurd', async () => {
+    await aangeboden();
+    await besluiten.stuurTerug(
+      JAMILA,
+      'JA-1',
+      { versie: 1, beoordelingsversie: 1 },
+      'Synthetisch: licht de omvang toe',
+    );
+    stopt('2027-03-31');
+    expect(await voorbereiden.inzien(JASMIJN, 'JA-1')).toMatchObject({
+      stand: 'teruggestuurd',
+      productBeeindigd: false,
+    });
+    expect(await taken()).toEqual(['besluit teruggestuurd']);
+  });
+});

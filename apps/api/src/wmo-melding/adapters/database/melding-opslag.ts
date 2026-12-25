@@ -117,19 +117,31 @@ function teruggestuurd(db: Kysely<Schema>) {
 }
 
 // R-028 van wmo-aanvraag: de laatste aanbieding ging uit van een andere toets of ondertekening dan de gemeente nu heeft
-// (`isOpHuidigeInrichting`). Een aanbieding zonder toets is van vóór migratie 0066 en telt niet.
+// (`isOpHuidigeInrichting`), of de hulp gaat in als het product al is gestopt (`isGestopt`). Een aanbieding zonder toets is van vóór
+// migratie 0066; daarvan is niet bekend wat er gold, en telt alleen het product.
 function opnieuwAanTeBieden(db: Kysely<Schema>) {
   return db
     .selectFrom('aanvraag as a')
     .innerJoin('aanbieding as ab', 'ab.aanvraag', 'a.id')
     .innerJoin('gemeente_instelling as i', (j) => j.onTrue())
+    .innerJoin('conceptbeschikking as c', (j) =>
+      j.onRef('c.aanvraag', '=', 'ab.aanvraag').onRef('c.volgnummer', '=', 'ab.volgnummer'),
+    )
+    .leftJoin('voorziening_product as p', 'p.voorziening', 'a.voorziening')
+    .leftJoin('aanbieder as l', 'l.id', 'p.aanbieder')
     .select(['a.melding', 'ab.volgnummer', 'ab.aangeboden_op'])
-    .where('ab.toets', 'is not', null)
     .where((eb) =>
       eb.or([
-        eb('ab.toets', 'is distinct from', eb.ref('i.toets')),
-        eb('ab.functie', 'is distinct from', eb.ref('i.functie')),
-        eb('ab.mandaatbesluit', 'is distinct from', eb.ref('i.mandaatbesluit')),
+        eb.and([
+          eb('ab.toets', 'is not', null),
+          eb.or([
+            eb('ab.toets', 'is distinct from', eb.ref('i.toets')),
+            eb('ab.functie', 'is distinct from', eb.ref('i.functie')),
+            eb('ab.mandaatbesluit', 'is distinct from', eb.ref('i.mandaatbesluit')),
+          ]),
+        ]),
+        eb('c.ingangsdatum', '>', eb.ref('p.laatste_dag')),
+        eb('c.ingangsdatum', '>', eb.ref('l.laatste_dag')),
       ]),
     )
     .where(({ not, exists, selectFrom }) =>

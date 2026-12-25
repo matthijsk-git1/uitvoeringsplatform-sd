@@ -105,12 +105,14 @@ const CONCEPTFOUTEN: Record<string, string> = {
   'volume is geen positief geheel getal': 'Het volume is geen heel getal boven nul.',
   'eenheid staat niet in de lijst': 'Kies een eenheid uit de lijst.',
   'frequentie staat niet in de lijst': 'Kies een frequentie uit de lijst.',
+  'product beëindigd': 'De ingangsdatum ligt na de laatste dag van het product. Kies een eerdere ingangsdatum.',
 };
 
 /** Bij welk veld een fout over een datum hoort: daar staat de uitleg ook, en daar gaat de focus heen. */
 const DATUMVELDEN: Readonly<Record<string, 'ingangsdatum' | 'einddatum'>> = {
   'ingangsdatum is geen datum': 'ingangsdatum',
   'ingangsdatum voor 2015': 'ingangsdatum',
+  'product beëindigd': 'ingangsdatum',
   'einddatum is geen datum': 'einddatum',
   'einddatum voor 2015': 'einddatum',
   'einddatum voor de ingangsdatum': 'einddatum',
@@ -398,6 +400,8 @@ function standInWoorden(b: BeschikkingMetAanvraag): string {
         ? `Goedgekeurd bij de toets (${versie}). De conceptbeschikking wacht op vaststellen.`
         : `Aangeboden (${versie}). De conceptbeschikking wacht op vaststellen; deze gemeente toetst niet vooraf.`;
     case 'aanbieding vervallen':
+      if (b.vervallenDoor === 'product beëindigd')
+        return `Aanbieding vervallen (${versie}). De gemeente legde na het aanbieden een laatste dag vast voor dit product: ${datumOfOnbekend(b.laatsteDag)}. De ingangsdatum ligt daarna. Pas de ingangsdatum aan, sla het concept op en bied het opnieuw aan. Kan dat niet, neem dan contact op met beheer.`;
       return b.vervallenDoor === 'inrichting veranderd'
         ? `Aanbieding vervallen (${versie}). Na het aanbieden wijzigde de gemeente de toets of wie het besluit ondertekent. Controleer het concept en bied het opnieuw aan.`
         : `Aanbieding vervallen (${versie}). Na het aanbieden is een nieuwe versie van het verslag verstrekt. Lees het verslag, controleer het concept en bied het opnieuw aan.`;
@@ -442,6 +446,14 @@ function Voorbereiden({
     focusNa(CONCEPTUITKOMST);
   }
 
+  /** Gaat de weigering over een datum, dan staat ze ook bij dat veld. */
+  function bijDatum(uitkomst: Exclude<Uitkomst<unknown>, { gelukt: unknown }>): void {
+    const veld = uitkomst.status === 422 ? DATUMVELDEN[uitkomst.reden] : undefined;
+    if (uitkomst.status !== 422 || veld === undefined) return;
+    zetDatumfout({ veld, tekst: CONCEPTFOUTEN[uitkomst.reden] });
+    focusNa(`concept-${veld}`);
+  }
+
   async function opslaan(gebeurtenis: FormEvent) {
     gebeurtenis.preventDefault();
     if (bezig || nieuw) return;
@@ -476,11 +488,7 @@ function Voorbereiden({
       }
     } else {
       zetFout(conceptfout(uitkomst, 'opgeslagen'));
-      const veld = uitkomst.status === 422 ? DATUMVELDEN[uitkomst.reden] : undefined;
-      if (uitkomst.status === 422 && veld !== undefined) {
-        zetDatumfout({ veld, tekst: CONCEPTFOUTEN[uitkomst.reden] });
-        focusNa(`concept-${veld}`);
-      }
+      bijDatum(uitkomst);
     }
     zetBezig(false);
   }
@@ -488,6 +496,7 @@ function Voorbereiden({
   async function aanbieden() {
     if (bezig || nieuw) return;
     zetBericht('');
+    zetDatumfout(undefined);
     if (b.concept === null) {
       zetFout('Er is nog geen concept opgeslagen. Sla het concept eerst op.');
       return;
@@ -511,6 +520,7 @@ function Voorbereiden({
       );
     } else {
       zetFout(conceptfout(uitkomst, 'aangeboden'));
+      bijDatum(uitkomst);
     }
     zetBezig(false);
   }
@@ -604,6 +614,11 @@ function Voorbereiden({
             <Veld
               id="concept-ingangsdatum"
               label="Ingangsdatum"
+              {...(b.laatsteDag === null
+                ? {}
+                : {
+                    uitleg: `Uiterlijk ${datum(b.laatsteDag)}. Dat is de laatste dag van dit product in deze gemeente.`,
+                  })}
               fout={datumfout?.veld === 'ingangsdatum' ? datumfout.tekst : undefined}
             >
               {(koppeling) => (

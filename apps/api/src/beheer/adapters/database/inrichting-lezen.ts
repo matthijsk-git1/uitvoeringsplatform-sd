@@ -68,12 +68,12 @@ export async function leesInrichting(trx: Transaction<Schema>): Promise<Inrichti
     .selectFrom('voorziening_product as p')
     .innerJoin('voorziening as v', 'v.id', 'p.voorziening')
     .innerJoin('aanbieder as a', 'a.id', 'p.aanbieder')
-    .select(['v.naam as voorziening', 'a.naam as aanbieder', 'p.categorie', 'p.code'])
+    .select(['v.naam as voorziening', 'a.naam as aanbieder', 'p.categorie', 'p.code', 'p.laatste_dag'])
     .execute();
   const jeugdproducten = await trx
     .selectFrom('jeugdproduct as p')
     .innerJoin('aanbieder as a', 'a.id', 'p.aanbieder')
-    .select(['p.voorziening', 'a.naam as aanbieder', 'p.categorie', 'p.code'])
+    .select(['p.voorziening', 'a.naam as aanbieder', 'p.categorie', 'p.code', 'p.laatste_dag'])
     .execute();
   const categorieen = await trx
     .selectFrom('bewaarcategorie')
@@ -86,16 +86,18 @@ export async function leesInrichting(trx: Transaction<Schema>): Promise<Inrichti
       ...JEUGDVOORZIENINGEN.map(({ naam }) => ({ domein: 'jeugd' as const, naam })),
     ],
     producten: [
-      ...wmoProducten.map((p) => ({ domein: 'wmo' as const, ...p })),
-      ...jeugdproducten.map((p) => ({
+      ...wmoProducten.map(({ laatste_dag: laatsteDag, ...p }) => ({ domein: 'wmo' as const, ...p, laatsteDag })),
+      ...jeugdproducten.map(({ laatste_dag: laatsteDag, ...p }) => ({
         domein: 'jeugd' as const,
         ...p,
+        laatsteDag,
         voorziening: jeugdvoorziening(p.voorziening)?.naam ?? p.voorziening,
       })),
     ],
-    aanbieders: (await trx.selectFrom('aanbieder').select(['naam', 'agb_code']).execute()).map((a) => ({
+    aanbieders: (await trx.selectFrom('aanbieder').select(['naam', 'agb_code', 'laatste_dag']).execute()).map((a) => ({
       naam: a.naam,
       agbCode: a.agb_code,
+      laatsteDag: a.laatste_dag,
     })),
     bewaartermijnen: categorieen.map(({ domein, bewaartermijn_jaren: jaren, ...rest }) => ({
       domein: domeinUit(domein),

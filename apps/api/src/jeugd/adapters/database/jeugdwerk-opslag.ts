@@ -5,6 +5,7 @@ import type { GemeenteId } from '../../../gemeente/gemeente.js';
 import type { GemeenteDatabases } from '../../../gemeente/gemeente-databases.js';
 import { teamsMetTeamleider, teamVanDomein } from '../../../herverdeling/adapters/database/teams-van-domein.js';
 import { INTREKWEGEN } from '../../../intrekking/domain/intrekking.js';
+import { vroegsteLaatsteDag } from '../../../berichtenverkeer/domain/aanbod.js';
 import { kalenderdatum } from '../../../kalender/domain/kalenderdatum.js';
 import { personenopslagIn } from '../../../personen/adapters/database/personen-opslag.js';
 import { GEZAGSANTWOORDEN } from '../../../personen/domain/gezag.js';
@@ -109,6 +110,10 @@ const conceptUit = (rij: Selectable<JeugdbesluitconceptTabel>): Besluitconcept =
   },
   tijdstip: rij.tijdstip.toISOString(),
 });
+
+const datumOfNull = (waarde: string | null) => (waarde === null ? null : kalenderdatum(waarde));
+const laatsteDagUit = (rij: { readonly product_stopt: string | null; readonly aanbieder_stopt: string | null }) =>
+  vroegsteLaatsteDag(datumOfNull(rij.product_stopt), datumOfNull(rij.aanbieder_stopt));
 
 function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdwerkopslag {
   const vergrendel = async (sleutel: string) => {
@@ -379,13 +384,15 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdwerkopsl
       await trx.insertInto('jeugdwoonplaats').values(rij).execute();
     },
     aanbiedersVoor: async (voorziening) =>
-      trx
-        .selectFrom('jeugdproduct as p')
-        .innerJoin('aanbieder as b', 'b.id', 'p.aanbieder')
-        .select(['b.id', 'b.naam'])
-        .where('p.voorziening', '=', voorziening)
-        .orderBy('b.naam')
-        .execute(),
+      (
+        await trx
+          .selectFrom('jeugdproduct as p')
+          .innerJoin('aanbieder as b', 'b.id', 'p.aanbieder')
+          .select(['b.id', 'b.naam', 'p.laatste_dag as product_stopt', 'b.laatste_dag as aanbieder_stopt'])
+          .where('p.voorziening', '=', voorziening)
+          .orderBy('b.naam')
+          .execute()
+      ).map((rij) => ({ id: rij.id, naam: rij.naam, laatsteDag: laatsteDagUit(rij) })),
     ondertekening: async () =>
       (await trx
         .selectFrom('gemeente_instelling')
@@ -403,6 +410,14 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdwerkopsl
         .execute();
       const aanbiedingen = await trx
         .selectFrom('jeugdaanbieding as a')
+        .innerJoin('jeugdaanvraag as j', 'j.id', 'a.aanvraag')
+        .innerJoin('jeugdbesluitconcept as c', (join) =>
+          join.onRef('c.aanvraag', '=', 'a.aanvraag').onRef('c.versie', '=', 'a.concept'),
+        )
+        .leftJoin('jeugdproduct as p', (join) =>
+          join.onRef('p.voorziening', '=', 'j.voorziening').onRef('p.aanbieder', '=', 'c.aanbieder'),
+        )
+        .leftJoin('aanbieder as b', 'b.id', 'c.aanbieder')
         .leftJoin('jeugdterugsturing as t', (join) =>
           join
             .onRef('t.aanvraag', '=', 'a.aanvraag')
@@ -410,7 +425,8 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdwerkopsl
             .onRef('t.beoordeling', '=', 'a.beoordeling'),
         )
         .selectAll('a')
-        .select(['t.reden', 't.tijdstip as teruggestuurd_op'])
+        .select(['t.reden', 't.tijdstip as teruggestuurd_op', 'c.ingangsdatum'])
+        .select(['p.laatste_dag as product_stopt', 'b.laatste_dag as aanbieder_stopt'])
         .where('a.aanvraag', '=', aanvraag)
         .orderBy('a.tijdstip')
         .orderBy('a.concept')
@@ -443,6 +459,8 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdwerkopsl
           concept: a.concept,
           beoordeling: a.beoordeling,
           ondertekening: a.ondertekening_vastgelegd ? { functie: a.functie, mandaatbesluit: a.mandaatbesluit } : null,
+          ingangsdatum: datumOfNull(a.ingangsdatum),
+          laatsteDag: laatsteDagUit(a),
           tijdstip: a.tijdstip.toISOString(),
           teruggestuurd:
             a.reden === null || a.teruggestuurd_op === null

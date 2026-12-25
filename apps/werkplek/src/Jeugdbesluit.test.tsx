@@ -12,6 +12,7 @@ import {
   leegJeugdbesluit,
   opnieuwAanTeBiedenJeugdbesluit,
   perPostVerstuurdJeugdbesluit,
+  gestopteAanbiederJeugdbesluit,
   teruggestuurdJeugdbesluit,
   teVersturenJeugdbesluit,
 } from './voorbeelden/jeugdbesluit';
@@ -530,6 +531,27 @@ describe('het besluit voorbereiden (R-043)', () => {
     expect(screen.getByRole('button', { name: 'Aanbieden om vast te stellen' })).toBeTruthy();
   });
 
+  it('een gestopte aanbieder: waarom het weer hier ligt, tot wanneer het nog kan, en de fout bij het aanbieden (GC-249)', async () => {
+    bff.routes[BESLUIT] = ok(gestopteAanbiederJeugdbesluit);
+    bff.routes[AANBIEDEN] = geweigerd(422, 'product beëindigd');
+    besluit();
+    const stand = await screen.findByRole('region', { name: 'Stand' });
+    expect(within(stand).getByText(/de aanbieder of het product stopt vóór de ingangsdatum/)).toBeTruthy();
+    const keuzes = within(screen.getByLabelText('Aanbieder')).getAllByRole('option');
+    expect(keuzes.map((k) => k.textContent)).toEqual(
+      expect.arrayContaining([
+        'Jeugdhulp De Vlinder (synthetisch), tot en met 28 februari 2027',
+        'Jeugdhulp Het Kompas (synthetisch)',
+      ]),
+    );
+
+    await klik('Aanbieden om vast te stellen');
+    const [veldfout] = await screen.findAllByText(/^De aanbieder of het product stopt vóór deze dag\./);
+    expect(veldfout).toBeTruthy();
+    expect(screen.getByLabelText('Ingangsdatum').getAttribute('aria-invalid')).toBe('true');
+    expect(screen.getByRole('button', { name: 'Aanbieden om vast te stellen' })).toBeTruthy();
+  });
+
   it('teruggestuurd: de reden staat er, ook na het opslaan, tot er opnieuw is aangeboden (GC-232)', async () => {
     bff.routes[BESLUIT] = ok(teruggestuurdJeugdbesluit);
     bff.routes[OPSLAAN] = ok(aangepastNaTerugsturenJeugdbesluit);
@@ -1008,6 +1030,20 @@ describe('vaststellen en bekendmaken (R-043)', () => {
     await klik(JA);
 
     expect(await alarm()).toMatch(/de gemeente heeft intussen gewijzigd wie het besluit ondertekent/);
+    expect(await screen.findByText(/^Dit besluit wacht niet meer op vaststellen/)).toBeTruthy();
+  });
+
+  it('de aanbieder stopt intussen vóór de ingangsdatum (409): niets vastgesteld, en de consulent is aan zet (GC-249)', async () => {
+    bff.routes[EEN] = ok(terVaststelling);
+    bff.routes[VASTSTELLEN] = () => {
+      bff.routes[EEN] = geweigerd(409, 'product beëindigd');
+      return { status: 409, lichaam: { message: 'x', statusCode: 409, reden: 'product beëindigd' } };
+    };
+    een();
+    await klik(VRAAG);
+    await klik(JA);
+
+    expect(await alarm()).toMatch(/de aanbieder of het product stopt vóór de ingangsdatum/);
     expect(await screen.findByText(/^Dit besluit wacht niet meer op vaststellen/)).toBeTruthy();
   });
 

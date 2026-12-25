@@ -8,7 +8,7 @@ import { Schermkop } from './Schermkop';
 import { DOMEINWOORD } from './beheerhandeling';
 import { BffFout } from './bff/basis';
 import { haalInrichting, type Inrichting } from './bff/inrichting';
-import { tijdstip } from './opmaak';
+import { datum, tijdstip } from './opmaak';
 
 // Hoe de gemeente is ingericht (`/beheer/inrichting`; R-050, AUD-014). Alleen om te lezen: wie een wijziging goedkeurt, is nog geen besluit.
 // Per onderdeel staat wanneer het voor het laatst veranderde. Welk team nieuwe zaken krijgt, staat bij de teams (`BeheerScherm.tsx`).
@@ -52,6 +52,7 @@ export function BeheerInrichtingScherm() {
 
 const NIET_INGESTELD = 'Nog niet ingesteld';
 const jaNee = (ja: boolean): string => (ja ? 'Ja' : 'Nee');
+const laatsteDagInWoorden = (dag: string | null): string => (dag === null ? 'Geen' : datum(dag));
 
 /** Eén onderdeel, met onder de titel wanneer het voor het laatst veranderde. */
 function Onderdeel({ titel, gewijzigd, children }: { titel: string; gewijzigd: string | null; children: ReactNode }) {
@@ -158,19 +159,30 @@ function Onderdelen({
         />
       </Onderdeel>
       <Onderdeel titel="Producten" gewijzigd={gewijzigd.producten}>
+        <Paragraph>
+          Stopt een product of een aanbieder, dan staat de laatste dag erbij. Nieuwe hulp kan ingaan tot en met die dag.
+          Hulp die al is toegekend, loopt door.
+        </Paragraph>
         <Lijst
           naam="Producten"
           leeg="Er zijn nog geen producten."
-          kolommen={['Voorziening', 'Domein', 'Aanbieder', 'Productcategorie', 'Productcode']}
-          rijen={producten.map((p) => [p.voorziening, DOMEINWOORD[p.domein], p.aanbieder, p.categorie, p.code])}
+          kolommen={['Voorziening', 'Domein', 'Aanbieder', 'Productcategorie', 'Productcode', 'Laatste dag']}
+          rijen={producten.map((p) => [
+            p.voorziening,
+            DOMEINWOORD[p.domein],
+            p.aanbieder,
+            p.categorie,
+            p.code,
+            laatsteDagInWoorden(p.laatsteDag),
+          ])}
         />
       </Onderdeel>
       <Onderdeel titel="Aanbieders" gewijzigd={gewijzigd.aanbieders}>
         <Lijst
           naam="Aanbieders"
           leeg="Er zijn nog geen aanbieders."
-          kolommen={['Aanbieder', 'AGB-code']}
-          rijen={aanbieders.map((a) => [a.naam, a.agbCode])}
+          kolommen={['Aanbieder', 'AGB-code', 'Laatste dag']}
+          rijen={aanbieders.map((a) => [a.naam, a.agbCode, laatsteDagInWoorden(a.laatsteDag)])}
         />
       </Onderdeel>
       <Onderdeel titel="Bewaartermijnen" gewijzigd={gewijzigd.bewaartermijnen}>

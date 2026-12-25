@@ -3,6 +3,7 @@ import {
   aangebodenJeugdbesluit,
   bekendgemaaktJeugdbesluit,
   conceptJeugdbesluit,
+  gestopteAanbiederJeugdbesluit,
   ingetrokkenJeugdbesluit,
   jeugdbesluitZonderOndertekening,
   leegJeugdbesluit,
@@ -82,6 +83,14 @@ export const scherm: Scherm = {
       beschrijving: 'Na het aanbieden wijzigde de gemeente wie er ondertekent: opnieuw aanbieden (R-043)',
       adres: ADRES,
       bff: { [BESLUIT]: ok(opnieuwAanTeBiedenJeugdbesluit) },
+      klaar: (pagina) => pagina.getByText(/^Het concept wacht niet meer op vaststellen/),
+    },
+    {
+      naam: 'aanbieder-stopt',
+      beschrijving:
+        'Na het aanbieden legde de gemeente een laatste dag vast voor de aanbieder, vóór de ingangsdatum (R-043)',
+      adres: ADRES,
+      bff: { [BESLUIT]: ok(gestopteAanbiederJeugdbesluit) },
       klaar: (pagina) => pagina.getByText(/^Het concept wacht niet meer op vaststellen/),
     },
     {

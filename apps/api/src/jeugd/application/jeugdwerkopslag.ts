@@ -152,6 +152,10 @@ export interface Aanbieding {
 }
 
 export interface AanbiedingMetUitkomst extends Aanbieding {
+  /** Uit de aangeboden versie van het concept. */
+  readonly ingangsdatum: Kalenderdatum | null;
+  /** De laatste dag waarop hulp van die aanbieder nog kan ingaan, zoals de gemeente het nu heeft vastgelegd; null zonder einde. */
+  readonly laatsteDag: Kalenderdatum | null;
   readonly teruggestuurd: Terugsturing | null;
 }
 
@@ -197,6 +201,14 @@ export interface VastgelegdeIntrekking {
   readonly vastgelegdOp: string;
   /** Hoe de bevestiging de ouder bereikt: `portaal` is een bericht, `post` een brief die de consulent afdrukt. */
   readonly kanaal: Bekendmakingskanaal;
+}
+
+/** Een aanbieder met een product bij een voorziening (R-043), ook als hij is gestopt. */
+export interface AanbiederMetProduct {
+  readonly id: string;
+  readonly naam: string;
+  /** De laatste dag waarop hulp van deze aanbieder nog kan ingaan, of null. */
+  readonly laatsteDag: Kalenderdatum | null;
 }
 
 export interface Besluitstukken {
@@ -299,7 +311,7 @@ export interface Jeugdwerkopslag extends Aanbiedertoewijzingsopslag, Jeugddossie
   laatsteWoonplaats(aanvraag: string): Promise<Woonplaatsrij | undefined>;
   voegWoonplaatsToe(rij: Woonplaatsrij & { readonly aanvraag: string; readonly actor: string }): Promise<void>;
   /** De aanbieders met een product bij deze voorziening. */
-  aanbiedersVoor(voorziening: string): Promise<readonly { readonly id: string; readonly naam: string }[]>;
+  aanbiedersVoor(voorziening: string): Promise<readonly AanbiederMetProduct[]>;
   /** Namens wie de gemeente over jeugdhulp besluit, los van de Wmo (B-007 art. 10:3 en 10:10; AUD-030); null wat niet is ingesteld. */
   ondertekening(): Promise<Ondertekening>;
   besluitstukken(aanvraag: string): Promise<Besluitstukken>;

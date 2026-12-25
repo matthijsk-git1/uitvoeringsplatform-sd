@@ -1113,11 +1113,14 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
     - Elke keer dat iemand kijkt, geeft een auditregel `raadplegen` op de inrichting. Een team met een verdeelregel op wijk krijgt er ook een, want
       daar staan namen van collega's.
     - Wijzigen in een scherm komt later: eerst is een besluit nodig over wie een wijziging goedkeurt.
+  - **Een product of een aanbieder kan een laatste dag krijgen** [P] (AUD-071, akkoord van Matthijs op 2026-12-25; ADR-0051, aanvulling
+    2026-12-25). De beheerrol van de database legt die vast. De beheerder ziet de dag bij het product en bij de aanbieder. Wat er dan met een
+    besluit gebeurt, staat in R-028 van wmo-aanvraag en R-043 van jeugd.
   - Na een herstel staat de geschiedenis zoals in de back-up. De auditregels van na de back-up blijven.
 - Open vragen:
   - [Q] Hoelang de geschiedenis bewaard blijft (archivaris) en de grondslag van het doel (privacy officer).
 - Golden cases: GC-211 en GC-244 (de inrichting bekijken). De specificatie: `tests/specificaties/inrichting.feature`.
-- Code: migraties `0065-geschiedenis-inrichting.ts` en `0078-inrichting-bekijken.ts`; het bekijken in `apps/api/src/beheer/` (`domain/inrichting.ts`,
+- Code: migraties `0065-geschiedenis-inrichting.ts`, `0078-inrichting-bekijken.ts` en `0083-laatste-dag-product.ts`; het bekijken in `apps/api/src/beheer/` (`domain/inrichting.ts`,
   `application/inrichting-bekijken.ts`) en `apps/werkplek/src/BeheerInrichtingScherm.tsx` (`/beheer/inrichting`); het doel in `apps/api/src/autorisatie/domain/gedeelde-doelen.ts` en `rol-doel.ts`.
 
 ## R-051 Elke zaak heeft een zaaknummer (voorlopig)

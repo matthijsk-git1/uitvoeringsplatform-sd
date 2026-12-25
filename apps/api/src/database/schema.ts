@@ -730,6 +730,8 @@ export interface AanbiederTabel {
   naam: string;
   /** Synthetische AGB-code, acht cijfers. */
   agb_code: string;
+  /** De laatste dag waarop hulp van deze aanbieder nog kan ingaan (migratie 0083); JJJJ-MM-DD, null zonder einde. */
+  laatste_dag: ColumnType<string | null, string | null | undefined, string | null>;
 }
 
 /** Per voorziening de aanbieder en het product voor het toewijzingsbericht (R-031). Alleen de beheerrol schrijft. */
@@ -740,6 +742,8 @@ export interface VoorzieningProductTabel {
   categorie: string;
   /** De eigen productcode van de gemeente, hoogstens vijf posities. */
   code: string;
+  /** De laatste dag waarop hulp met dit product nog kan ingaan (migratie 0083); JJJJ-MM-DD, null zonder einde. */
+  laatste_dag: ColumnType<string | null, string | null | undefined, string | null>;
 }
 
 /**
@@ -1051,6 +1055,8 @@ export interface JeugdproductTabel {
   /** Productcategorie van iJw, twee cijfers. */
   categorie: string;
   code: string;
+  /** De laatste dag waarop hulp met dit product nog kan ingaan (migratie 0083); JJJJ-MM-DD, null zonder einde. */
+  laatste_dag: ColumnType<string | null, string | null | undefined, string | null>;
 }
 
 /** Een versie van het conceptbesluit bij een aanvraag jeugdhulp (R-043 van jeugd; migratie 0049); leeg mag. */

@@ -129,6 +129,9 @@ export interface AangebodenAanvraag {
   readonly verslagversie: number | null;
   /** Zoals in `Aanbieding`. */
   readonly inrichting: Besluitinrichting | null;
+  readonly ingangsdatum: Kalenderdatum | null;
+  /** De laatste dag waarop deze voorziening nog kan ingaan, of null. */
+  readonly laatsteDag: Kalenderdatum | null;
 }
 
 /** Een nieuwe aanbieding weet altijd op welke versie van het verslag en welke inrichting zij rust. */

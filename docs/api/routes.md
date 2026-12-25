@@ -115,7 +115,7 @@ Beheer (rol `beheerder`, R-023, ADR-0035; als `teambeheer_<gemeente>`, `TEAMBEHE
 - `PUT /beheer/medewerkers/:medewerker/naam`
 - `GET /beheer/inrichting` (alleen lezen: `instelling`, leeg als ze ontbreekt, `voorzieningen`, `producten`, `aanbieders`, `bewaartermijnen`,
   `verdeelregels`, en `laatstGewijzigd` per onderdeel; doel `inrichting beheren`; een auditregel `raadplegen` op de inrichting en op elk team met een
-  verdeelregel op wijk; R-050, AUD-014)
+  verdeelregel op wijk; R-050, AUD-014). Een product en een aanbieder dragen `laatsteDag`, `null` zonder einde (AUD-071)
 
 Zonder de rol 403 zonder auditregel, een vormfout 400, onbekend 404 en een fout in de inhoud 422 met `reden`, beide
 met een auditregel `<handeling> geweigerd`; elke wijziging schrijft via de trigger van migratie 0026 de geschiedenis
@@ -149,7 +149,8 @@ en de auditregel met de beheerder als actor.
 Bij een teruggestuurde laatste aanbieding bevat de eigen regel in `GET /werkvoorraad` ook
 `besluitTeruggestuurd: true`. In `GET /taken` en `GET /meldingen/:id` staat dan een afgeleide taak
 `besluit teruggestuurd` tot opnieuw aanbieden. De reden staat alleen bij het besluit (ADR-0037, AUD-020). Wijzigde de gemeente na het aanbieden de
-toets of de ondertekening, dan staat er een afgeleide taak `besluit opnieuw aanbieden` (R-028, AUD-016).
+toets of de ondertekening, of stopt het product vóór de ingangsdatum, dan staat er een afgeleide taak `besluit opnieuw aanbieden` (R-028, AUD-016 en
+AUD-071).
 
 Een taak `retourbericht` noemt in `GET /taken` en bij de zaak de aanleiding en de retourcodes; een afgeronde melding
 met een open taak staat in `GET /teamwerkvoorraad` (onderaan, zonder termijn) en kan worden herverdeeld en
@@ -205,7 +206,8 @@ op het scherm stonden; `verslagversie` is `null` als er geen verslag stond. Is e
 verslag, of ontbreekt het veld, dan volgt 409 `verslag veranderd` met een auditregel en verandert er niets. Een nieuwe
 versie van het verslag laat een open aanbieding en haar goedkeuring vervallen (ADR-0037, aanvulling 2026-12-23). Hetzelfde geldt als de gemeente na het
 aanbieden de toets of de ondertekening wijzigde: goedkeuren, terugsturen en vaststellen geven dan 409 `inrichting veranderd` (aanvulling 2026-12-24).
-Het antwoord aan de consulent noemt in `vervallenDoor` welke van de twee het is.
+Stopt het product of de aanbieder vóór de ingangsdatum, dan is de reden `product beëindigd` (AUD-071); aanbieden geeft dan 422 met dezelfde reden.
+Het antwoord aan de consulent noemt in `vervallenDoor` welke van de drie redenen het is, en in `laatsteDag` de laatste dag waarop de voorziening nog kan ingaan (`null` zonder einde).
 
 De toets (R-029; rollen `toetser` en `besluitvormer`, op rol en doel zonder toewijzing):
 
@@ -367,7 +369,9 @@ Vaststellen:
   `beoordelingsversie`; rol `jeugdbesluitvormer`; nooit wie voorbereidde; het gezag opnieuw getoetst; in één
   transactie het besluit, het bericht voor de aanvrager en de toewijzing met één JW301). Stemde de ouder niet in met het portaal,
   of is het kind twaalf of ouder, dan alleen het besluit, en is `bezwaarTot` null: de consulent verstuurt het per post. 409
-  `inrichting veranderd` als de gemeente na het aanbieden wijzigde wie er ondertekent; de consulent leest dat in `inrichtingVeranderd`
+  `inrichting veranderd` als de gemeente na het aanbieden wijzigde wie er ondertekent; de consulent leest dat in `inrichtingVeranderd`. 409
+  `product beëindigd` als de aanbieder of het product vóór de ingangsdatum stopt; de consulent leest dat in `productBeeindigd`, en elke aanbieder in
+  `aanbieders` draagt `laatsteDag` (AUD-071). Aanbieden geeft dan 422 met dezelfde reden
 - `POST /jeugd/besluiten/:id/terugsturen` (`versie`, `beoordelingsversie` en `reden`; rol `jeugdbesluitvormer`; nooit wie voorbereidde):
   terug naar de consulent, 200 met `id`. 422 `reden ontbreekt`, `reden te lang` of `eigen zaak`; 409 als het niet meer wacht of een
   versie veranderde, met `teruggestuurd` als een ander het al terugstuurde. De consulent leest de reden in `teruggestuurd` bij `GET

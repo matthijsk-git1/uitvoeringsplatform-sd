@@ -34,6 +34,7 @@ import {
   laatsteDagVoorBezwaar,
   LaatDeGezagsbronZeggen,
   LaatDeJeugdhulpaanbieder,
+  LaatDeJeugdhulpaanbiederStoppen,
   KiesAlsnogVoorBerichtenInHetPortaal,
   LaatVandaagJarigZijn,
   LegIntrekkenVanJeugdhulpVast,
@@ -461,6 +462,10 @@ When('{string} de toekenning van jeugdhulp terugstuurt met de reden {string}', (
   redenVanHetTerugsturen = reden;
   return actorCalled(wie).attemptsTo(StuurDeToekenningVanJeugdhulpTerug(reden));
 });
+
+When('gemeente {string} vastlegt dat de jeugdhulpaanbieder stopt voordat de hulp ingaat', (gemeente: string) =>
+  testbeheer().attemptsTo(LaatDeJeugdhulpaanbiederStoppen(gemeente)),
+);
 
 Then('leest {string} die reden bij het besluit over jeugdhulp', (wie: string) =>
   actorCalled(wie).attemptsTo(

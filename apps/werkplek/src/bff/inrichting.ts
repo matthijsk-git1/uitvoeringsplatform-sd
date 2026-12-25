@@ -33,10 +33,13 @@ export const inrichtingSchema = z
           aanbieder: z.string(),
           categorie: z.string(),
           code: z.string(),
+          laatsteDag: z.string().nullable(),
         })
         .strict(),
     ),
-    aanbieders: z.array(z.object({ naam: z.string(), agbCode: z.string() }).strict()),
+    aanbieders: z.array(
+      z.object({ naam: z.string(), agbCode: z.string(), laatsteDag: z.string().nullable() }).strict(),
+    ),
     bewaartermijnen: z.array(
       z
         .object({

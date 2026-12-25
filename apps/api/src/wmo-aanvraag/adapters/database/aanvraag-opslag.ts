@@ -25,6 +25,7 @@ import {
   type Toetsuitkomst,
 } from '../../domain/conceptbeschikking.js';
 import { INTREKWEGEN, type Intrekweg } from '../../../intrekking/domain/intrekking.js';
+import { vroegsteLaatsteDag } from '../../../berichtenverkeer/domain/aanbod.js';
 import { standVan } from '../../../berichtenverkeer/domain/verzending.js';
 
 // De aanvraag, de conceptbeschikking en de toets in één transactie per gemeente (R-025, R-028, R-029; ADR-0037). De
@@ -296,10 +297,16 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Beschikkingop
         .selectFrom('aanvraag as a')
         .innerJoin('voorziening as v', 'v.id', 'a.voorziening')
         .innerJoin('aanbieding as ab', 'ab.aanvraag', 'a.id')
+        .innerJoin('conceptbeschikking as cb', (join) =>
+          join.onRef('cb.aanvraag', '=', 'ab.aanvraag').onRef('cb.volgnummer', '=', 'ab.volgnummer'),
+        )
         .leftJoin('toets as t', (join) =>
           join.onRef('t.aanvraag', '=', 'ab.aanvraag').onRef('t.volgnummer', '=', 'ab.volgnummer'),
         )
+        .leftJoin('voorziening_product as p', 'p.voorziening', 'a.voorziening')
+        .leftJoin('aanbieder as l', 'l.id', 'p.aanbieder')
         .select(['a.id', 'a.melding', 'a.aanvraagdatum', 'v.naam', 't.uitkomst', 'ab.verslagversie'])
+        .select(['cb.ingangsdatum', 'p.laatste_dag as product_stopt', 'l.laatste_dag as aanbieder_stopt'])
         .select(['ab.toets', 'ab.functie', 'ab.mandaatbesluit'])
         .where('ab.volgnummer', '=', (eb) =>
           eb
@@ -327,6 +334,8 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Beschikkingop
         uitkomst: r.uitkomst === null ? null : alsUitkomst(r.uitkomst),
         verslagversie: r.verslagversie,
         inrichting: inrichtingUit(r),
+        ingangsdatum: datumOfNull(r.ingangsdatum),
+        laatsteDag: vroegsteLaatsteDag(datumOfNull(r.product_stopt), datumOfNull(r.aanbieder_stopt)),
       }));
     },
     voegConceptversieToe: async (_melding, aanvraag, v) => {
@@ -410,9 +419,18 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Beschikkingop
         .selectFrom('voorziening_product as p')
         .innerJoin('aanbieder as a', 'a.id', 'p.aanbieder')
         .select(['p.aanbieder', 'a.agb_code', 'p.categorie', 'p.code'])
+        .select(['p.laatste_dag as product_stopt', 'a.laatste_dag as aanbieder_stopt'])
         .where('p.voorziening', '=', voorziening)
         .executeTakeFirst();
-      return rij && { aanbieder: rij.aanbieder, agbCode: rij.agb_code, categorie: rij.categorie, code: rij.code };
+      return (
+        rij && {
+          aanbieder: rij.aanbieder,
+          agbCode: rij.agb_code,
+          categorie: rij.categorie,
+          code: rij.code,
+          laatsteDag: vroegsteLaatsteDag(datumOfNull(rij.product_stopt), datumOfNull(rij.aanbieder_stopt)),
+        }
+      );
     },
     // De tabel `persoon` is van de module personen: via haar poort (ADR-0025, aanvulling 2026-10-27).
     bsnVan: async (persoon) => (await personenopslagIn(trx).bsnVan(persoon)) ?? undefined,

@@ -1,6 +1,7 @@
 import type { AuditRegel } from '../../audit/audittrail.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
 import { MeldingBezet } from '../../bezet/melding-bezet.js';
+import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import type { PersoonInHetKort } from '../../personen/application/personenopslag.js';
 import type {
   NieuwAanvraagbericht,
@@ -65,10 +66,19 @@ export class GeheugenAanvraagopslag implements Beschikkingtransacties {
   producten = new Map<string, ProductVanGemeente>([
     [
       'hulp-bij-het-huishouden',
-      { aanbieder: 'aanbieder-vlietdorp', agbCode: '00000001', categorie: '01', code: 'VH01' },
+      { aanbieder: 'aanbieder-vlietdorp', agbCode: '00000001', categorie: '01', code: 'VH01', laatsteDag: null },
     ],
-    ['begeleiding', { aanbieder: 'aanbieder-vlietdorp', agbCode: '00000001', categorie: '02', code: 'VB01' }],
+    [
+      'begeleiding',
+      { aanbieder: 'aanbieder-vlietdorp', agbCode: '00000001', categorie: '02', code: 'VB01', laatsteDag: null },
+    ],
   ]);
+  /** De gemeente legt vast tot en met welke dag hulp met dit product nog kan ingaan. */
+  stopProduct(voorziening: string, laatsteDag: Kalenderdatum | null): void {
+    const product = this.producten.get(voorziening);
+    if (product === undefined) throw new Error(`Geen product bij ${voorziening}`);
+    this.producten.set(voorziening, { ...product, laatsteDag });
+  }
   /** Persoon naar BSN; wie er niet in staat, heeft geen BSN. */
   bsns = new Map<string, string>();
   toewijzingen: Toewijzing[] = [];
@@ -259,6 +269,8 @@ export class GeheugenAanvraagopslag implements Beschikkingtransacties {
               uitkomst: toets?.uitkomst ?? null,
               verslagversie: aanbieding.verslagversie,
               inrichting: aanbieding.inrichting,
+              ingangsdatum: laatste.ingangsdatum,
+              laatsteDag: this.producten.get(a.voorziening.id)?.laatsteDag ?? null,
             },
           ];
         }),

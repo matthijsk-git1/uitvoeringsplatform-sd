@@ -36,6 +36,7 @@ export const ingericht: Inrichting = {
       aanbieder: 'Aanbieder Vlietdorp (synthetisch)',
       categorie: '02',
       code: 'VB01',
+      laatsteDag: null,
     },
     {
       domein: 'wmo',
@@ -43,6 +44,7 @@ export const ingericht: Inrichting = {
       aanbieder: 'Aanbieder Vlietdorp (synthetisch)',
       categorie: '01',
       code: 'VH01',
+      laatsteDag: '2026-12-31',
     },
     {
       domein: 'jeugd',
@@ -50,9 +52,10 @@ export const ingericht: Inrichting = {
       aanbieder: 'Aanbieder Vlietdorp (synthetisch)',
       categorie: '45',
       code: 'VJ45',
+      laatsteDag: null,
     },
   ],
-  aanbieders: [{ naam: 'Aanbieder Vlietdorp (synthetisch)', agbCode: '00000001' }],
+  aanbieders: [{ naam: 'Aanbieder Vlietdorp (synthetisch)', agbCode: '00000001', laatsteDag: null }],
   bewaartermijnen: [
     {
       domein: 'wmo',

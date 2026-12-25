@@ -313,6 +313,7 @@ describe('toetsen (R-029)', () => {
     [409, 'concept veranderd', 'Het concept is intussen veranderd.'],
     [409, 'verslag veranderd', 'Er is een nieuwe versie van het verslag.'],
     [409, 'inrichting veranderd', 'De gemeente wijzigde na het aanbieden de toets of wie het besluit ondertekent.'],
+    [409, 'product beëindigd', 'De gemeente legde na het aanbieden een laatste dag vast voor dit product'],
     [409, 'niet in deze stand', 'De conceptbeschikking wacht hier niet meer op.'],
     [403, '', 'Alleen wie de rol toetser heeft, toetst een conceptbeschikking.'],
     [503, '', 'De melding is even bezet. Probeer het zo opnieuw.'],

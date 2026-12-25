@@ -18,6 +18,7 @@ import {
   teruggestuurd,
   vastgesteldTeVersturen,
   vervallenDoorInrichting,
+  vervallenDoorProduct,
   wachtOpToets,
   wachtOpVaststellen,
   zonderAanvraag,
@@ -650,6 +651,30 @@ describe('de conceptbeschikking (R-028)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Aanbieden voor de toets' }));
 
     await screen.findByText(/is aangeboden voor de toets/);
+  });
+
+  it('aanbieding vervallen doordat het product stopt: tot wanneer het kan, en weigert de API, dan staat dat bij de ingangsdatum (GC-248)', async () => {
+    bff.routes[BESCHIKKING] = ok(vervallenDoorProduct);
+    bff.routes[AANBIEDEN] = () => ({ status: 422, lichaam: { message: 'een zin', reden: 'product beëindigd' } });
+    open();
+
+    const uitleg = within(await kaart('Stand')).getByText(/^Aanbieding vervallen \(versie 2/);
+    expect(uitleg.textContent).toContain('een laatste dag vast voor dit product: 30 november 2026');
+    expect(veld('Ingangsdatum').getAttribute('aria-describedby')).not.toBeNull();
+    expect(screen.getByText(/^Uiterlijk 30 november 2026\./)).toBeDefined();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Aanbieden voor de toets' }));
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'De ingangsdatum ligt na de laatste dag van het product. Kies een eerdere ingangsdatum. Het concept is niet aangeboden.',
+    );
+    expect(veld('Ingangsdatum').getAttribute('aria-invalid')).toBe('true');
+  });
+
+  it('zonder laatste dag staat er niets bij de ingangsdatum', async () => {
+    bff.routes[BESCHIKKING] = ok(wachtOpToets);
+    open();
+    await kaart('Wat je invult');
+    expect(screen.queryByText(/^Uiterlijk /)).toBeNull();
   });
 
   it('teruggestuurd: de reden van de toetser, en geen knop Aanbieden tot er een nieuwe versie is', async () => {

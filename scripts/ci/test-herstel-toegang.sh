@@ -8,7 +8,8 @@
 #   2. nog een herstel uit dezelfde back-up: dezelfde toegang;
 #   3. een blokkade bij een aanvraag die de back-up niet kent: weigeren, en alleen met een bevestiging per aanvraag door;
 #   4. de zaken waren vóór het herstel kwijt: de audittrail zegt wie er niet meer bij mag, ook als het team wisselde;
-#   5. een lege database: het herstel weet niet wie er vlak ervoor toegang had, en weigert tot de beheerder dat bevestigt.
+#   5. een herstel uit een back-up van na het vorige, waarin een hersteam al een teamleider heeft: die krijgt er geen zaken bij;
+#   6. een lege database: het herstel weet niet wie er vlak ervoor toegang had, en weigert tot de beheerder dat bevestigt.
 # Altijd een eigen wegwerp-postgres. Vereist de gebouwde API (pnpm build) en de programma's van postgres
 # (scripts/ci/herstel-proef.sh).
 set -euo pipefail
@@ -185,7 +186,27 @@ geval "een zaak die na de back-up niet verhuisde, houdt haar consulent" \
 geval "een auditregel per ingetrokken toewijzing" "$(audit_na 'toewijzing ingetrokken na herstel' jeugdaanvraag "$max_voor") \
 $(audit_na 'toewijzing ingetrokken na herstel' melding "$max_voor")" "JA-1 JA-3 JA-4 M-1 M-3"
 
-echo "== 5. Een lege database"
+echo "== 5. Het hersteam van het vorige herstel heeft intussen een teamleider"
+sql_proef "insert into teamlid (team, medewerker, rol) values ('na-herstel-wmo', 'olga', 'teamleider'),
+  ('na-herstel-jeugd', 'olga', 'jeugdteamleider')" >/dev/null
+later="$proef_map/later.dump"
+proef_back_up "$later"
+proef naar-west
+sql_proef "set client_min_messages = warning; truncate melding, jeugdaanvraag cascade" >/dev/null
+max_voor=$(audit_max)
+eerste="$bestand" bestand="$later"
+herstel gelukt
+geval "GC-239: de zaken met een onbekend team liggen bij een nieuw team; Olga houdt wat zij had en krijgt er niets bij" \
+  "$(ligt 'M-3' 'na-herstel-wmo')$(ligt 'JA-4' 'na-herstel-jeugd')$(ligt 'M-2' 'na-herstel-wmo-2')$(ligt 'JA-2' 'na-herstel-jeugd-2')\
+$(sql_proef "select string_agg(team || ' ' || medewerker, ', ' order by team) from teamlid where team like 'na-herstel-%'")" \
+  "na-herstel-jeugd olga, na-herstel-wmo olga"
+geval "de nieuwe teams hebben een eigen naam, en staan op de lijst van teams zonder teamleider" \
+  "$(sql_proef "select string_agg(naam, ', ' order by naam) from team where id like 'na-herstel-%-2'"); $(gemeld 'team zonder teamleider ' |
+    tr '\n' ' ')" \
+  "Na herstel: team nagaan (Jeugd 2), Na herstel: team nagaan (Wmo 2); na-herstel-jeugd-2 na-herstel-wmo-2 "
+bestand="$eerste"
+
+echo "== 6. Een lege database"
 sql_beheer postgres "drop database gemeente_vlietdorp with (force)"
 sql_beheer postgres "create database gemeente_vlietdorp"
 proef_migreer_tot "$laatste"

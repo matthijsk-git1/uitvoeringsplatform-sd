@@ -80,11 +80,11 @@ const UIT_BACK_UP: ToegangUitkomst = {
 /**
  * Het team voor een zaak die na de back-up naar een ander team ging, terwijl de database niet meer weet naar welk. Het heeft geen
  * leden, dus niemand kan bij de zaak: ook het team van de back-up niet. De beheerder wijst er een teamleider voor aan; die draagt de
- * zaak over aan het goede team.
+ * zaak over aan het goede team. Heeft het team van een eerder herstel al leden, dan komt er een nieuw team met een volgnummer.
  */
-export const HERSTELTEAMS = {
-  melding: { id: 'na-herstel-wmo', naam: 'Na herstel: team nagaan (Wmo)', domein: 'wmo' },
-  jeugdaanvraag: { id: 'na-herstel-jeugd', naam: 'Na herstel: team nagaan (Jeugd)', domein: 'jeugd' },
+const HERSTELTEAMS = {
+  melding: { id: 'na-herstel-wmo', label: 'Wmo', domein: 'wmo' },
+  jeugdaanvraag: { id: 'na-herstel-jeugd', label: 'Jeugd', domein: 'jeugd' },
 } as const;
 
 /** Vóór het schema weggaat: de stand waar de toegang uit volgt. */
@@ -263,19 +263,36 @@ async function zetTeamsTerug(trx: Trx): Promise<string[]> {
   return rows.map((r) => r.id).sort();
 }
 
+/** Het eerste hersteam zonder leden, nu en vlak vóór het herstel: een lid van een eerder hersteam krijgt er geen zaken bij. */
+async function vrijHersteam(trx: Trx, objecttype: keyof typeof HERSTELTEAMS): Promise<{ id: string; naam: string }> {
+  const { id, label } = HERSTELTEAMS[objecttype];
+  const { rows } = await sql<{ team: string }>`
+    select team from public.teamlid union select team from pg_temp.teamlid_bewaard`.execute(trx);
+  const metLeden = new Set(rows.map((r) => r.team));
+  for (let n = 1; ; n += 1) {
+    const kandidaat = n === 1 ? id : `${id}-${n}`;
+    if (!metLeden.has(kandidaat)) {
+      return { id: kandidaat, naam: `Na herstel: team nagaan (${n === 1 ? label : `${label} ${n}`})` };
+    }
+  }
+}
+
 /** De zaken die vóór het herstel kwijt waren, en die na de back-up naar een ander team gingen: niet terug naar het team van toen. */
-async function zetOpzij(trx: Trx, objecttype: keyof typeof HERSTELTEAMS): Promise<string[]> {
-  const team = HERSTELTEAMS[objecttype];
+async function zetOpzij(
+  trx: Trx,
+  objecttype: keyof typeof HERSTELTEAMS,
+): Promise<{ readonly team: string; readonly zaken: readonly string[] }> {
+  const team = await vrijHersteam(trx, objecttype);
   const verhuisd = sql`z.objecttype = ${objecttype} and z.ander_team
     and not exists (select 1 from ${sql.table(`pg_temp.${objecttype}_bewaard`)} b where b.id = z.id)`;
   await sql`insert into public.team (id, naam, domein)
-    select ${team.id}, ${team.naam}, ${team.domein} where exists (
+    select ${team.id}, ${team.naam}, ${HERSTELTEAMS[objecttype].domein} where exists (
       select 1 from pg_temp.zaak_verhuisd z join ${sql.table(`public.${objecttype}`)} m on m.id = z.id where ${verhuisd})
     on conflict (id) do nothing`.execute(trx);
   const { rows } = await sql<{ id: string }>`
     update ${sql.table(`public.${objecttype}`)} m set team = ${team.id}
     from pg_temp.zaak_verhuisd z where z.id = m.id and ${verhuisd} returning m.id`.execute(trx);
-  return rows.map((r) => r.id);
+  return { team: team.id, zaken: rows.map((r) => r.id) };
 }
 
 /** Geeft per soort zaak wat er terug is en wat de teamleider opnieuw moet toewijzen. */
@@ -348,8 +365,7 @@ async function zetToewijzingenTerug(
   const jeugdOpzij = await zetOpzij(trx, 'jeugdaanvraag');
 
   for (const { team } of [...stand, ...jeugdstand]) metZaak.add(team);
-  if (wmoOpzij.length > 0) metZaak.add(HERSTELTEAMS.melding.id);
-  if (jeugdOpzij.length > 0) metZaak.add(HERSTELTEAMS.jeugdaanvraag.id);
+  for (const { team, zaken } of [wmoOpzij, jeugdOpzij]) if (zaken.length > 0) metZaak.add(team);
   const uniek = (ids: readonly string[]) => [...new Set(ids)].sort();
   const ids = (rijen: readonly { id: string }[]) => rijen.map((r) => r.id);
   const terug = {
@@ -357,8 +373,8 @@ async function zetToewijzingenTerug(
     jeugdaanvraag: uniek(ids([...jeugd, ...jeugdstand, ...jeugdAlsnog])),
   };
   const nagaan = {
-    melding: uniek([...ids(wmoNagaan), ...wmoOpzij]),
-    jeugdaanvraag: uniek([...ids(jeugdNagaan), ...jeugdOpzij]),
+    melding: uniek([...ids(wmoNagaan), ...wmoOpzij.zaken]),
+    jeugdaanvraag: uniek([...ids(jeugdNagaan), ...jeugdOpzij.zaken]),
   };
   for (const objecttype of ['melding', 'jeugdaanvraag'] as const) {
     for (const id of terug[objecttype]) await audit(HANDELING_TOEWIJZING_TERUG, objecttype, id);

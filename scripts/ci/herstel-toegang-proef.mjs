@@ -2,7 +2,7 @@
 // verandert, en wie er nu bij wat kan. Alles wat een mens doet, gaat via de use cases van de API met de eigen databaserollen;
 // alleen de beginstand zet de beheerrol neer. De gezagsbron is de nagebootste: die noemt Karolien steeds als enige met gezag
 // over Kyona, ook nadat de consulent haar blokkeerde. Alleen testpersonen van RvIG (B-030) en verzonnen medewerkers.
-//   node scripts/ci/herstel-toegang-proef.mjs <beginstand|na-back-up|nieuwe-aanvragen|toegang> <gemeente>
+//   node scripts/ci/herstel-toegang-proef.mjs <beginstand|na-back-up|nieuwe-aanvragen|naar-west|toegang> <gemeente>
 import { randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
 
@@ -189,6 +189,18 @@ async function nieuweAanvragen() {
   }
 }
 
+// Twee zaken gaan naar teams die er nog niet waren: M-2 en JA-2.
+async function naarWest() {
+  const u = await gebruik();
+  await sql`insert into team (id, naam, domein) values ('proef-west', 'Proef West', 'wmo'),
+    ('proef-jeugd-west', 'Proef Jeugd West', 'jeugd')`.execute(db);
+  await sql`insert into teamlid (team, medewerker, rol) values ('proef-west', 'nadia', 'teamleider'),
+    ('proef-jeugd-west', 'nadia', 'jeugdteamleider')`.execute(db);
+  const reden = 'hoort bij een ander team';
+  await u.anderTeam.draagOver(tom, 'M-2', { van: 'jasmijn', naar: 'proef-west', reden });
+  await u.verdelen.naarAnderTeam(tom, 'JA-2', { van: null, naar: 'proef-jeugd-west', reden });
+}
+
 /** Eén regel per bevoegdheidscontrole. Een weigering telt als uitkomst; elke andere fout niet. */
 async function toegang() {
   const u = await gebruik();
@@ -239,7 +251,13 @@ async function toegang() {
   }
 }
 
-const ACTIES = { beginstand, 'na-back-up': naBackUp, 'nieuwe-aanvragen': nieuweAanvragen, toegang };
+const ACTIES = {
+  beginstand,
+  'na-back-up': naBackUp,
+  'nieuwe-aanvragen': nieuweAanvragen,
+  'naar-west': naarWest,
+  toegang,
+};
 try {
   if (ACTIES[actie] === undefined) throw new Error('onbekende actie');
   await ACTIES[actie]();

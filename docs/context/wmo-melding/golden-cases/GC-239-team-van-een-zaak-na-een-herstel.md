@@ -14,6 +14,7 @@
 - Toelichting:
   - De twee teams bestonden nog niet in de back-up. Ze komen terug zonder leden, en staan op de lijst voor de beheerder.
   - Weet de database niet meer naar welk team een zaak ging, dan komt ze bij een team zonder leden met de naam "Na herstel: team nagaan". Zo kan
-    ook het oude team er niet bij, en wijst de beheerder een teamleider aan.
+    ook het oude team er niet bij, en wijst de beheerder een teamleider aan. Heeft dat team bij een volgend herstel al een teamleider, dan komen de
+    zaken bij een nieuw team, "Na herstel: team nagaan (Wmo 2)".
   - De test is een geval in `scripts/ci/test-herstel-toegang.sh`, met een echte back-up en een echt herstel.
 - Opgesteld door / datum: Claude Code / 2026-12-25

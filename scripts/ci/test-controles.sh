@@ -92,7 +92,8 @@ tabel="export const TESTINWONERS = {
 };"
 realm() { # extra velden in JSON, extra client in JSON (of leeg)
   nieuw
-  echo "{\"realm\": \"proef\", \"bruteForceProtected\": true, \"permanentLockout\": false, $1
+  echo "{\"realm\": \"proef\", \"bruteForceProtected\": true, \"permanentLockout\": false,
+    \"adminEventsEnabled\": true, \"adminEventsDetailsEnabled\": true, $1
     \"clients\": [{\"clientId\": \"werkplek\", \"directAccessGrantsEnabled\": false}${2:+, $2}]}" |
     schrijf infra/keycloak/realms/proef.json
   echo "$tabel" | schrijf apps/api/src/personen/adapters/testinwoners.ts
@@ -107,6 +108,14 @@ realm '"bruteForceProtected": false,' ""
 geval "brute-forcebescherming uit" fout "bruteForceProtected staat niet aan" node scripts/ci/controleer-realms.mjs
 realm '"permanentLockout": true,' ""
 geval "permanent blokkeren" fout "permanentLockout hoort uit te staan" node scripts/ci/controleer-realms.mjs
+realm '"adminEventsEnabled": false,' ""
+geval "beheergebeurtenissen niet bewaard" fout "bewaart niet wie een account of rol wijzigde" node scripts/ci/controleer-realms.mjs
+realm '"adminEventsDetailsEnabled": false,' ""
+geval "beheergebeurtenissen zonder de rol" fout "bewaart niet welke rol iemand kreeg" node scripts/ci/controleer-realms.mjs
+nieuw
+echo '{"realm": "proef", "bruteForceProtected": true}' | schrijf infra/keycloak/realms/proef.json
+echo "$tabel" | schrijf apps/api/src/personen/adapters/testinwoners.ts
+geval "geen instelling voor beheergebeurtenissen" fout "bewaart niet wie een account of rol wijzigde" node scripts/ci/controleer-realms.mjs
 inwoner() { # rollen, BSN's, [gebruikersnaam]
   realm "\"users\": [{\"username\": \"${3:-proef}\", \"realmRoles\": $1, \"attributes\": {\"bsn\": $2}}]," ""
 }

@@ -103,3 +103,52 @@ export async function meldAan(
   }
   return uitkomst;
 }
+
+/** Vraagt de Admin REST API van een realm; faalt bij een fout. */
+async function beheer(realm: string, pad: string, init: { method?: string; body?: unknown } = {}): Promise<Response> {
+  const antwoord = await fetch(`${keycloak()}/admin/realms/${realm}/${pad}`, {
+    method: init.method ?? 'GET',
+    headers: await beheerkop(),
+    ...(init.body !== undefined && { body: JSON.stringify(init.body) }),
+  });
+  if (!antwoord.ok) throw new Error(`${init.method ?? 'GET'} ${realm}/${pad.split('?')[0]}: ${antwoord.status}`);
+  return antwoord;
+}
+
+/** Maakt een account zonder rol of wachtwoord, alleen voor deze test; geeft het ID. */
+export async function maakAccount(realm: string, gebruiker: string): Promise<string> {
+  const antwoord = await beheer(realm, 'users', { method: 'POST', body: { username: gebruiker, enabled: true } });
+  return antwoord.headers.get('location')?.split('/').at(-1) ?? '';
+}
+
+export const verwijderAccount = async (realm: string, id: string): Promise<unknown> =>
+  beheer(realm, `users/${id}`, { method: 'DELETE' });
+
+/** Geeft of neemt een rol, zoals een beheerder in de console van Keycloak doet. */
+export async function wijzigRol(realm: string, id: string, rol: string, methode: 'POST' | 'DELETE'): Promise<void> {
+  const body = [await (await beheer(realm, `roles/${rol}`)).json()];
+  await beheer(realm, `users/${id}/role-mappings/realm`, { method: methode, body });
+}
+
+export interface Beheergebeurtenis {
+  /** Milliseconden sinds 1970. */
+  readonly time: number;
+  readonly operationType: string;
+  readonly resourceType: string;
+  readonly resourcePath: string;
+  readonly authDetails: { readonly userId: string };
+  readonly representation?: string;
+}
+
+/** Wat Keycloak bewaart over wijzigingen aan dit account, de oudste eerst. */
+export async function beheergebeurtenissen(realm: string, id: string): Promise<Beheergebeurtenis[]> {
+  const antwoord = await beheer(realm, `admin-events?resourcePath=users/${id}*&max=100`);
+  return ((await antwoord.json()) as Beheergebeurtenis[]).reverse();
+}
+
+/** Het ID van de beheerder waarmee deze tests werken. */
+export async function beheerderId(): Promise<string> {
+  const naam = encodeURIComponent(process.env['KEYCLOAK_ADMIN_USER'] ?? '');
+  const antwoord = await beheer('master', `users?username=${naam}&exact=true`);
+  return ((await antwoord.json()) as { id: string }[])[0]?.id ?? '';
+}

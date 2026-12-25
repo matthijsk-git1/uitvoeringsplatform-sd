@@ -47,7 +47,7 @@ export const DOELEN_PER_ROL = {
   beheerder: ['toegang inrichten'],
   // De beheerrol: teams als testgegevens (lokaal.sh, de testdrivers), en back-up en herstel (ADR-0035, BH7), en het
   // vernietigen als beheercommando (ADR-0041, optie 6A; R-036 in docs/context/archief/regels.md).
-  beheer: ['toegang inrichten', 'gegevens veiligstellen', 'bewaartermijn bewaken'],
+  beheer: ['toegang inrichten', 'inrichting beheren', 'gegevens veiligstellen', 'bewaartermijn bewaken'],
 } as const satisfies Readonly<Record<Rol, readonly Doel[]>>;
 
 export interface DoeltoetsUitkomst {

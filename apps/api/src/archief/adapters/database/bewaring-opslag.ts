@@ -55,6 +55,15 @@ export const GEEN_ZAAK = [
   // De trigger van migratie 0026 schrijft de wijziging van een lidmaatschap met de tabelnaam als objecttype.
   'teamlid',
   'medewerker',
+  // Idem de trigger van migratie 0065, bij een wijziging in de inrichting (R-050, ADR-0051).
+  'gemeente_instelling',
+  'voorziening',
+  'aanbieder',
+  'voorziening_product',
+  'jeugdproduct',
+  'bewaarcategorie',
+  'verdeelregel',
+  'verdeelregel_wijk',
   'inlog',
   'database',
 ] as const;

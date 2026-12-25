@@ -227,6 +227,30 @@ describe('automatisch toewijzen (golden cases GC-038 t/m GC-043)', () => {
   });
 });
 
+describe('wie nog nooit inlogde (AUD-018)', () => {
+  it('GC-228: C-15 logde nooit in: M-1 gaat naar C-20, ook met meer werk; logde niemand in, dan een signaal', async () => {
+    const meldingen = () => [
+      melding('M-1', 'T-H1'),
+      melding('M-2', 'T-H1', { toegewezenAan: 'C-20', status: 'in behandeling' }),
+    ];
+    const eerst = heuvelstadOpCaseload(meldingen());
+    eerst.opslag.nooitIngelogd = ['C-15'];
+    await eerst.verdelen.verdeel(heuvelstad, 'M-1');
+
+    expect(toegewezen(eerst.opslag, 'M-1')).toMatchObject({ toegewezenAan: 'C-20', status: 'nieuw' });
+    expect(eerst.opslag.signalen).toEqual([]);
+    expect(auditVan(eerst.opslag)).toMatchObject([{ handeling: 'toewijzen', doel: 'werk verdelen' }]);
+
+    const daarna = heuvelstadOpCaseload(meldingen());
+    daarna.opslag.nooitIngelogd = ['C-15', 'C-20'];
+    await daarna.verdelen.verdeel(heuvelstad, 'M-1');
+
+    expect(toegewezen(daarna.opslag, 'M-1')).toMatchObject({ toegewezenAan: null, team: 'T-H1' });
+    expect(daarna.opslag.signalen).toMatchObject([{ melding: 'M-1', reden: 'niemand beschikbaar' }]);
+    expect(auditVan(daarna.opslag)).toMatchObject([{ handeling: 'toewijzen zonder consulent' }]);
+  });
+});
+
 describe('verdelen: randgevallen (ADR-0027)', () => {
   it('een team zonder verdeelregel: er gebeurt niets, ook geen auditregel', async () => {
     const { opslag, verdelen } = vlietdorpOpWijk(melding('M-1', 'standaard'));

@@ -10,7 +10,8 @@ import type { Status } from './status.js';
 //   zijn. De laagste wint; bij gelijke stand wie het langst geen toewijzing kreeg (nooit telt als het
 //   langst, ADR-0027), daarna het ID als tekst (punt 2).
 // - C-R03: vindt de regel niemand, dan is dat een uitkomst met een reden, geen fout.
-// - Alleen consulenten in het team die op de peildatum niet afwezig zijn, doen mee (T3).
+// - Alleen consulenten in het team die op de peildatum niet afwezig zijn, doen mee (T3), en alleen wie ooit inlogde: een
+//   verkeerd overgetypt account-ID krijgt zo geen meldingen die niemand ziet (AUD-018).
 
 export type Verdeelregel =
   | {
@@ -35,6 +36,8 @@ export interface Verdeelsituatie {
   /** De medewerkers met de rol consulent in het team waar de melding ligt. */
   readonly consulenten: readonly string[];
   readonly afwezigheden: readonly Afwezigheid[];
+  /** Wie van de consulenten nog nooit inlogde (AUD-018). */
+  readonly nooitIngelogd: readonly string[];
   /** De andere meldingen in het team, vlak vóór deze toewijzing. */
   readonly meldingenInTeam: readonly { readonly toegewezenAan: string | null; readonly status: Status }[];
   /** Tijdstip (ISO) van de laatste toewijzing per consulent; ontbreekt of null: nooit. */
@@ -60,7 +63,7 @@ function beschikbaar(situatie: Verdeelsituatie): string[] {
     situatie.afwezigheden.some(
       (a) => a.medewerker === consulent && a.van <= situatie.peildatum && situatie.peildatum <= a.totEnMet,
     );
-  return [...new Set(situatie.consulenten)].filter((c) => !afwezig(c));
+  return [...new Set(situatie.consulenten)].filter((c) => !afwezig(c) && !situatie.nooitIngelogd.includes(c));
 }
 
 function opWijk(situatie: Verdeelsituatie, wijken: ReadonlyMap<string, string>): Verdeeluitkomst {

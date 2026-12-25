@@ -234,6 +234,10 @@ function Foutmelding({ plek, fout }: { plek: string; fout: Fout }) {
 
 const foutBijVeld = (fout: Fout, veld: string): string | undefined => (fout?.veld === veld ? fout.veldfout : undefined);
 
+// AUD-018: een verkeerd overgetypt ID geeft een medewerker zonder account. Dat valt pas op doordat er nooit mee is ingelogd.
+const inlogwoord = (ingelogd: boolean): string => (ingelogd ? 'Ja' : 'Nog nooit');
+const CONTROLEER_ID = 'Controleer bij wie nog nooit inlogde of het ID van het account klopt.';
+
 const medewerkerLabel = (m: BeheerMedewerker) => `${m.naam} (${m.id})`;
 
 type Lid = BeheerTeam['leden'][number];
@@ -298,6 +302,13 @@ function Teamkaart({
   return (
     <Kaart titel={team.naam} kopniveau={3}>
       <Paragraph>Domein: {DOMEINWOORD[team.domein]}.</Paragraph>
+      {team.leden.some((lid) => !lid.ingelogd) && (
+        <Paragraph>
+          {team.domein === 'wmo'
+            ? 'Wie nog nooit inlogde, krijgt niet automatisch meldingen. Controleer of het ID van het account klopt.'
+            : CONTROLEER_ID}
+        </Paragraph>
+      )}
       {team.leden.length === 0 ? (
         <Paragraph>Dit team heeft nog geen leden.</Paragraph>
       ) : (
@@ -309,6 +320,7 @@ function Teamkaart({
             { kop: 'Naam', smal: 'vrij' },
             { kop: 'ID van het account' },
             { kop: 'Rol' },
+            { kop: 'Ingelogd' },
             { kop: 'Wijzigen', verborgen: true, smal: 'acties' },
           ]}
           rijen={team.leden.map((lid) => ({
@@ -317,6 +329,7 @@ function Teamkaart({
               naamVan(lid.naam),
               <code key="id">{lid.medewerker}</code>,
               ROLWOORD[lid.rol],
+              inlogwoord(lid.ingelogd),
               <Button
                 key="beeindigen"
                 id={knopVan(lid)}
@@ -486,6 +499,7 @@ function Medewerkers({
 
   return (
     <Kaart titel="Medewerkers">
+      {medewerkers.some((m) => !m.ingelogd) && <Paragraph>{CONTROLEER_ID}</Paragraph>}
       {medewerkers.length === 0 ? (
         <Paragraph>Er zijn nog geen medewerkers met een naam.</Paragraph>
       ) : (
@@ -493,8 +507,11 @@ function Medewerkers({
           variant="overzicht"
           bijschrift="Medewerkers"
           bijschriftVerborgen
-          kolommen={[{ kop: 'Naam', smal: 'vrij' }, { kop: 'ID van het account' }]}
-          rijen={medewerkers.map((m) => ({ sleutel: m.id, cellen: [m.naam, <code key="id">{m.id}</code>] }))}
+          kolommen={[{ kop: 'Naam', smal: 'vrij' }, { kop: 'ID van het account' }, { kop: 'Ingelogd' }]}
+          rijen={medewerkers.map((m) => ({
+            sleutel: m.id,
+            cellen: [m.naam, <code key="id">{m.id}</code>, inlogwoord(m.ingelogd)],
+          }))}
         />
       )}
       <Heading level={3}>Medewerker toevoegen</Heading>

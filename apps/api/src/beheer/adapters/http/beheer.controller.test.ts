@@ -146,7 +146,7 @@ describe('de beheerder', () => {
           id: 'noord',
           naam: 'Team Noord',
           domein: 'wmo',
-          leden: [{ medewerker: FATIMA, naam: 'Fatima Synthetisch', rol: 'consulent' }],
+          leden: [{ medewerker: FATIMA, naam: 'Fatima Synthetisch', rol: 'consulent', ingelogd: false }],
         },
       ],
     });

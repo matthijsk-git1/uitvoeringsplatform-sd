@@ -236,3 +236,12 @@ en krijgen hetzelfde doel.
   opnieuw toevoegt, en elk team dat door het herstel geen teamleider meer heeft. Per getoond team een auditregel `raadplegen`.
 - [F] De regel "een team houdt een teamleider" (R-023) geldt voor de beheerroutes, niet voor het herstel: dat laat liever een team
   zonder teamleider achter dan een teamleider met toegang die was ingetrokken.
+
+## Aanvulling (2026-12-24, ooit ingelogd)
+
+- Status: besloten. Akkoord van Matthijs op 2026-12-24, "Ja, alle zes" (AUD-018).
+- `GET /beheer/teams` en `GET /beheer/medewerkers` geven bij elk lid en elke medewerker één veld meer: `ingelogd`, of er ooit met het
+  account is ingelogd. Zonder tijdstip: dat is voor het inrichten niet nodig. De rol `teambeheer_<gemeente>` mag de tabel
+  `ooit_ingelogd` alleen lezen (migratie 0070; ADR-0027, aanvulling van dezelfde dag).
+- Een typefout in een ID (BH4) valt zo op. Het blijft mogelijk om zo iemand lid te maken: een nieuwe collega heeft ook nog niet
+  ingelogd.

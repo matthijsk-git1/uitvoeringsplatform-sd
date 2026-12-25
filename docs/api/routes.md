@@ -21,7 +21,8 @@ Elk antwoord van API en BFF heeft `Cache-Control: no-store`, op één plek in `p
 
 ## Algemeen
 
-- `GET /ik`: ook voor een inwoner, zonder BSN (ADR-0026), en voor de beheerder (ADR-0035)
+- `GET /ik`: ook voor een inwoner, zonder BSN (ADR-0026), en voor de beheerder (ADR-0035). De eerste keer dat een
+  medewerker hier komt, legt de API vast dat er met het account is ingelogd (AUD-018)
 
 ## Wmo: meldingen en verslag
 
@@ -82,8 +83,8 @@ ADR-0020), behalve voor een inwoner: 403.
 
 Beheer (rol `beheerder`, R-023, ADR-0035; als `teambeheer_<gemeente>`, `TEAMBEHEER_<NAAM>_PASSWORD`):
 
-- `GET /beheer/teams` (alle teams met de leden op naam en rol, een auditregel per team)
-- `GET /beheer/medewerkers` (een auditregel per medewerker)
+- `GET /beheer/teams` (alle teams met de leden op naam en rol, en of elk ooit inlogde; een auditregel per team)
+- `GET /beheer/medewerkers` (ook of elk ooit inlogde; een auditregel per medewerker)
 - `POST /beheer/teams` (`naam`, optioneel `domein`: `wmo` of `jeugd`; het ID maakt het systeem)
 - `PUT /beheer/teams/:team/naam`
 - `POST /beheer/teams/:team/leden` en `.../leden/beeindigen` (`medewerker`, `rol`; 422 `nog werk in dit team` of

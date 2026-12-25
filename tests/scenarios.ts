@@ -125,6 +125,7 @@ export const UITGEVOERD: readonly string[] = [
   // toewijzen-en-verdelen.feature (R-009, R-010; goedgekeurd door Matthijs op 2026-12-08)
   'Bij een gelijke stand krijgt de consulent die het langst geen melding kreeg de nieuwe melding',
   'Een afwezige consulent krijgt geen melding, ook niet met de minste openstaande meldingen',
+  'Een consulent die nog nooit inlogde, krijgt geen melding, ook niet met de minste openstaande meldingen',
   'Is niemand in het team beschikbaar, dan blijft de melding bij het team, zonder consulent',
   'Een teamleider wijst een melding zonder consulent toe, en de termijn verandert niet',
   // herverdelen-aanvulling.feature (R-010, T3; goedgekeurd door Matthijs op 2026-12-08)

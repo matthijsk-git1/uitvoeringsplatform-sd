@@ -171,17 +171,20 @@ jeugdteam() { # per lid: ID van de medewerker (gecontroleerd hierboven) en rol
 # een collega op naam ziet (GET /mijn-teams). Een naam die er al staat, krijgt de naam uit de realm. Alleen letters,
 # spaties en -, omdat de naam in SQL komt.
 naampatroon='^[A-Za-z][A-Za-z -]{0,99}$'
+# Ze tellen als iemand die ooit inlogde (AUD-018): anders kreeg in Heuvelstad niemand een portaalmelding voordat Iris inlogt.
 medewerkers() { # gebruikersnamen (gecontroleerd hierboven)
-  local gebruiker idvar naamvar waarden=""
+  local gebruiker idvar naamvar waarden="" ids=""
   for gebruiker in "$@"; do
     idvar="ID_$(hoofdletters "$gebruiker")"
     naamvar="NAAM_$(hoofdletters "$gebruiker")"
     [ -n "${!idvar:-}" ] || fout "testgebruiker $gebruiker ontbreekt"
     [[ "${!naamvar:-}" =~ $naampatroon ]] || fout "geen bruikbare naam in de realm voor $gebruiker: '${!naamvar:-}'"
     waarden="$waarden${waarden:+, }('${!idvar}', '${!naamvar}')"
+    ids="$ids${ids:+, }('${!idvar}')"
   done
   echo "insert into medewerker (id, weergavenaam) values $waarden
-    on conflict (id) do update set weergavenaam = excluded.weergavenaam;"
+    on conflict (id) do update set weergavenaam = excluded.weergavenaam;
+    insert into ooit_ingelogd (medewerker) values $ids on conflict do nothing;"
 }
 laad_demogegevens() { # gemeente, SQL voor het demoteam (of leeg), regels uit demomelding
   local waarden

@@ -133,6 +133,7 @@ const GEDEELDE_TABELLEN = [
   'team',
   'teamlid',
   'medewerker',
+  'ooit_ingelogd',
   'team_geschiedenis',
   'teamlid_geschiedenis',
   'medewerker_geschiedenis',

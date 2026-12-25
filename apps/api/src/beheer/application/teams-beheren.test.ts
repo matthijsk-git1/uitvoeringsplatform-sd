@@ -25,6 +25,7 @@ beforeEach(() => {
   const s = opslag.stand(vlietdorp);
   s.teams.push({ id: 'noord', naam: 'Team Noord', domein: 'wmo' }, { id: 'anker', naam: 'Anker', domein: 'wmo' });
   s.medewerkers.push({ id: TARA, naam: 'Tara Synthetisch' }, { id: FATIMA, naam: 'Fatima Synthetisch' });
+  s.ingelogd.push(TARA, FATIMA);
   s.leden.push(
     { team: 'noord', medewerker: TARA, rol: 'teamleider' },
     { team: 'noord', medewerker: FATIMA, rol: 'consulent' },
@@ -70,9 +71,9 @@ describe('lezen (BH9 A)', () => {
           naam: 'Team Noord',
           domein: 'wmo',
           leden: [
-            { medewerker: FATIMA, naam: 'Fatima Synthetisch', rol: 'consulent' },
-            { medewerker: TARA, naam: 'Tara Synthetisch', rol: 'teamleider' },
-            { medewerker: 'u-zonder-naam', naam: null, rol: 'consulent' },
+            { medewerker: FATIMA, naam: 'Fatima Synthetisch', rol: 'consulent', ingelogd: true },
+            { medewerker: TARA, naam: 'Tara Synthetisch', rol: 'teamleider', ingelogd: true },
+            { medewerker: 'u-zonder-naam', naam: null, rol: 'consulent', ingelogd: false },
           ],
         },
       ],
@@ -84,14 +85,14 @@ describe('lezen (BH9 A)', () => {
   it('de medewerkers op naam, met een auditregel per medewerker', async () => {
     expect(await beheer.medewerkers(BRAM)).toEqual({
       medewerkers: [
-        { id: FATIMA, naam: 'Fatima Synthetisch' },
-        { id: TARA, naam: 'Tara Synthetisch' },
+        { id: FATIMA, naam: 'Fatima Synthetisch', ingelogd: true },
+        { id: TARA, naam: 'Tara Synthetisch', ingelogd: true },
       ],
     });
     expect(auditVan()).toEqual([regel('raadplegen', 'medewerker', FATIMA), regel('raadplegen', 'medewerker', TARA)]);
   });
 
-  it('de velden liggen vast (BE-I1)', async () => {
+  it('de velden liggen vast (BE-I1), met of iemand ooit inlogde en zonder wanneer (AUD-018)', async () => {
     const { teams } = await beheer.teams(BRAM);
     expect(Object.keys({ teams })).toEqual(BEHEER_VELDEN.teams);
     for (const team of teams) {
@@ -138,7 +139,7 @@ describe('teams aanmaken en hernoemen', () => {
 describe('lidmaatschappen (R-022, R-023, BH8)', () => {
   it('een lid toevoegen; het antwoord geeft het team met de leden', async () => {
     const team = await beheer.voegLidToe(BRAM, 'anker', { medewerker: FATIMA, rol: 'consulent' });
-    expect(team.leden).toEqual([{ medewerker: FATIMA, naam: 'Fatima Synthetisch', rol: 'consulent' }]);
+    expect(team.leden).toEqual([{ medewerker: FATIMA, naam: 'Fatima Synthetisch', rol: 'consulent', ingelogd: true }]);
   });
 
   it('nog eens hetzelfde lidmaatschap: 422 al lid', async () => {
@@ -189,6 +190,20 @@ describe('medewerkers', () => {
     expect(await beheer.voegMedewerkerToe(BRAM, { id: 'u-daan', naam: 'Daan Synthetisch' })).toEqual({
       id: 'u-daan',
       naam: 'Daan Synthetisch',
+      ingelogd: false,
+    });
+  });
+
+  it('wie al inlogde voordat de beheerder een naam toevoegt, staat er meteen zo in (AUD-018)', async () => {
+    opslag.stand(vlietdorp).ingelogd.push('u-daan');
+    opslag.stand(heuvelstad).ingelogd.push('u-iris');
+
+    expect(await beheer.voegMedewerkerToe(BRAM, { id: 'u-daan', naam: 'Daan Synthetisch' })).toMatchObject({
+      ingelogd: true,
+    });
+    // Een inlog in een andere gemeente telt niet: elke gemeente heeft een eigen database.
+    expect(await beheer.voegMedewerkerToe(BRAM, { id: 'u-iris', naam: 'Iris Synthetisch' })).toMatchObject({
+      ingelogd: false,
     });
   });
 
@@ -204,6 +219,7 @@ describe('medewerkers', () => {
     expect(await beheer.wijzigNaam(BRAM, FATIMA, { naam: 'Fatma Synthetisch' })).toEqual({
       id: FATIMA,
       naam: 'Fatma Synthetisch',
+      ingelogd: true,
     });
     await expect(beheer.wijzigNaam(BRAM, 'u-onbekend', { naam: 'X' })).rejects.toBeInstanceOf(NietGevonden);
   });

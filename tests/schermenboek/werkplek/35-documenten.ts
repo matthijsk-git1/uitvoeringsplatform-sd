@@ -1,4 +1,5 @@
 import type { Page } from 'playwright';
+import { kees } from '../../../apps/werkplek/src/voorbeelden/client.ts';
 import {
   fotoVanDeConsulent,
   medischAdvies,
@@ -16,7 +17,7 @@ const adres = (melding = id) => `/meldingen/${melding}/documenten?peildatum=${PE
 const lijst = `GET /api/meldingen/${id}/documenten`;
 const toevoegen = `POST /api/meldingen/${id}/documenten`;
 const vrijgeven = `POST /api/meldingen/${id}/documenten/${offerte.id}/vrijgeven`;
-const drie = ok({ zaaknummer: '2026-000001', documenten: [offerte, medischAdvies, persoonlijkPlan] });
+const drie = ok({ zaaknummer: '2026-000001', cliënt: kees, documenten: [offerte, medischAdvies, persoonlijkPlan] });
 
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
 
@@ -49,6 +50,7 @@ export const scherm: Scherm = {
       bff: {
         [lijst]: ok({
           zaaknummer: '2026-000001',
+          cliënt: kees,
           documenten: [offerteMetBewaring, { ...medischAdvies, bewaring: offerteMetBewaring.bewaring }],
         }),
       },
@@ -58,7 +60,7 @@ export const scherm: Scherm = {
       naam: 'leeg',
       beschrijving: 'Nog geen documenten, met het formulier',
       adres: adres(),
-      bff: { [lijst]: ok({ zaaknummer: '2026-000001', documenten: [] }) },
+      bff: { [lijst]: ok({ zaaknummer: '2026-000001', cliënt: kees, documenten: [] }) },
       klaar: (pagina) => pagina.getByText('Er zijn nog geen documenten bij deze melding.'),
     },
     {
@@ -85,7 +87,7 @@ export const scherm: Scherm = {
       beschrijving: 'Na het toevoegen van een foto: in de lijst, nog niet zichtbaar voor de inwoner',
       adres: adres(),
       bff: {
-        [lijst]: ok({ zaaknummer: '2026-000001', documenten: [offerte] }),
+        [lijst]: ok({ zaaknummer: '2026-000001', cliënt: kees, documenten: [offerte] }),
         [toevoegen]: { status: 201, lichaam: fotoVanDeConsulent },
       },
       handeling: async (pagina) => {
@@ -98,7 +100,7 @@ export const scherm: Scherm = {
       naam: 'formulier-onvolledig',
       beschrijving: 'Toevoegen zonder iets in te vullen: per veld wat er ontbreekt',
       adres: adres(),
-      bff: { [lijst]: ok({ zaaknummer: '2026-000001', documenten: [offerte] }) },
+      bff: { [lijst]: ok({ zaaknummer: '2026-000001', cliënt: kees, documenten: [offerte] }) },
       handeling: (pagina) => pagina.getByRole('button', { name: 'Document toevoegen' }).click(),
       klaar: (pagina) => pagina.getByText('Kies een bestand.'),
     },
@@ -107,7 +109,7 @@ export const scherm: Scherm = {
       beschrijving: 'De API herkent het bestand niet als PDF, JPEG of PNG',
       adres: adres(),
       bff: {
-        [lijst]: ok({ zaaknummer: '2026-000001', documenten: [offerte] }),
+        [lijst]: ok({ zaaknummer: '2026-000001', cliënt: kees, documenten: [offerte] }),
         [toevoegen]: {
           status: 422,
           lichaam: { message: 'Ongeldige invoer: alleen PDF, JPEG of PNG', reden: 'alleen PDF, JPEG of PNG' },
@@ -124,7 +126,7 @@ export const scherm: Scherm = {
       beschrijving: 'Toevoegen terwijl de melding even bezet is (503): niet toegevoegd, met wanneer opnieuw',
       adres: adres(),
       bff: {
-        [lijst]: ok({ zaaknummer: '2026-000001', documenten: [offerte] }),
+        [lijst]: ok({ zaaknummer: '2026-000001', cliënt: kees, documenten: [offerte] }),
         [toevoegen]: { status: 503, headers: { 'Retry-After': '2' } },
       },
       handeling: async (pagina) => {
@@ -138,7 +140,7 @@ export const scherm: Scherm = {
       beschrijving: 'De eerste poging kwam aan, en daarna veranderde de consulent nog iets (409, ADR-0046)',
       adres: adres(),
       bff: {
-        [lijst]: ok({ zaaknummer: '2026-000001', documenten: [offerte] }),
+        [lijst]: ok({ zaaknummer: '2026-000001', cliënt: kees, documenten: [offerte] }),
         [toevoegen]: { status: 409, lichaam: { reden: 'al ontvangen' } },
       },
       handeling: async (pagina) => {

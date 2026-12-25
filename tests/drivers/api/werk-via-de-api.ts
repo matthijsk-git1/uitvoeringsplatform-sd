@@ -174,12 +174,14 @@ export class WerkMetHetPlatformViaDeApi extends WerkMetHetPlatform {
     if (antwoord.status !== 200) throw new Error(`GET /meldingen/:id: onverwacht ${antwoord.status}`);
     const tekst = await antwoord.text();
     const zaak = JSON.parse(tekst) as {
+      cliënt: { naam: string | null; geboortedatum: string | null };
       hulpvraag: string | null;
       einddatum: string | null;
       onderzoek: { dag: string | null; binnenTermijn: 'ja' | 'nee' | null };
       bewaring: BewaringVanDeApi | null;
     };
     return {
+      cliënt: { naam: zaak.cliënt.naam, geboortedatum: zaak.cliënt.geboortedatum },
       hulpvraag: zaak.hulpvraag,
       einddatum: zaak.einddatum,
       onderzoek: { dag: zaak.onderzoek.dag, binnenTermijn: zaak.onderzoek.binnenTermijn },

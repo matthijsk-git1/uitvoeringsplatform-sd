@@ -132,6 +132,7 @@ export const UITGEVOERD: readonly string[] = [
   'Na opnieuw openen verstrekt de consulent het verslag zoals het nu is',
   'Een correctie verwerken terwijl het concept intussen elders is opgeslagen, kan niet', // zaak-voorbereiden.feature (R-011, R-013; goedgekeurd door Matthijs op 2026-12-08)
   'De consulent bereidt het gesprek voor met alleen de eigen melding',
+  'De consulent ziet op de eigen zaak van wie die is', // R-052 (AUD-019)
   'Een eerdere melding van dezelfde inwoner is niet zichtbaar',
   'Verstrekt op de laatste dag van de termijn is binnen de termijn',
   'Verstrekt een dag na de termijn is na de termijn',

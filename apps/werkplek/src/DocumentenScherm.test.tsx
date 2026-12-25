@@ -4,6 +4,7 @@ import { App } from './App';
 import type { Document } from './bff/documenten';
 import { celtekst } from './test/celtekst';
 import { gebruikNepBff, ok, type Route } from './test/nep-bff';
+import { kees } from './voorbeelden/client';
 import {
   fotoVanDeConsulent,
   medischAdvies,
@@ -19,7 +20,7 @@ const bff = gebruikNepBff();
 
 const LIJST = 'GET /api/meldingen/M-1/documenten';
 /** Het antwoord op `LIJST`, met deze documenten. */
-const lijst = (documenten: unknown[]) => ({ zaaknummer: '2026-000001', documenten });
+const lijst = (documenten: unknown[]) => ({ zaaknummer: '2026-000001', cliënt: kees, documenten });
 const TOEVOEGEN = 'POST /api/meldingen/M-1/documenten';
 const vrijgeven = (id: string) => `POST /api/meldingen/M-1/documenten/${id}/vrijgeven`;
 
@@ -83,6 +84,7 @@ describe('de lijst', () => {
     await open();
 
     expect(screen.getByRole('heading', { level: 1, name: 'Documenten bij melding 2026-000001' })).toBeDefined();
+    expect(screen.getByText('Cliënt: Kees de Hoop, geboren op 19 april 1967')).toBeDefined();
     expect(
       within(tabel())
         .getAllByRole('columnheader')

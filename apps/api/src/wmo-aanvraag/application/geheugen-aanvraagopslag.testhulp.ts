@@ -1,6 +1,7 @@
 import type { AuditRegel } from '../../audit/audittrail.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
 import { MeldingBezet } from '../../bezet/melding-bezet.js';
+import type { PersoonInHetKort } from '../../personen/application/personenopslag.js';
 import type {
   NieuwAanvraagbericht,
   NieuwBeschikkingbericht,
@@ -104,8 +105,8 @@ export class GeheugenAanvraagopslag implements Beschikkingtransacties {
   beschikkingen: (VastgesteldeBeschikking & { readonly aanvraag: string })[] = [];
   verzendingen: (Verzending & { readonly aanvraag: string })[] = [];
   intrekkingen: (VastgelegdeIntrekking & { readonly aanvraag: string })[] = [];
-  /** Persoon naar voornamen en achternaam. */
-  namen = new Map<string, string>();
+  /** Persoon naar naam en geboortedatum. */
+  personen = new Map<string, PersoonInHetKort>();
   /** Melding naar de laatst verstrekte versie van het verslag. */
   verslagen = new Map<string, VerstrektVerslag>();
   /** Melding naar het aantal open correctieverzoeken; wie er niet in staat, heeft er geen. */
@@ -231,7 +232,7 @@ export class GeheugenAanvraagopslag implements Beschikkingtransacties {
         return { ingetrokkenOp, weg, door, op };
       },
       vastgesteldeTekst: async (aanvraag) => this.beschikkingen.find((b) => b.aanvraag === aanvraag)?.inhoud,
-      naamVan: async (persoon) => this.namen.get(persoon) ?? '',
+      wieIs: async (persoon) => this.personen.get(persoon) ?? null,
       aangebodenAanvragen: async () =>
         this.aanvragen.flatMap((a) => {
           const laatste = this.versies

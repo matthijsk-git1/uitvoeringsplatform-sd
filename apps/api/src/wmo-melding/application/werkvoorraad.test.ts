@@ -67,6 +67,7 @@ function opzet(extra: MeldingGegevens[] = []) {
     werkvoorraad: new WerkvoorraadBekijken(lezer, schrijver, vandaag),
     inzien: new MeldingInzien(lezer, schrijver, vandaag, {
       inhoud: async () => ({
+        cliënt: null,
         reactietijden: [],
         correctietijden: [],
         documenttijden: [],

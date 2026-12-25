@@ -184,6 +184,8 @@ describe('een nieuwe melding', () => {
     await open('M-3', '?peildatum=2026-11-16');
 
     expect(screen.getByRole('heading', { level: 1, name: 'Melding 2026-000003' })).toBeDefined();
+    expect(screen.getByText('Cliënt: Kees de Hoop, geboren op 19 april 1967')).toBeDefined();
+    expect(document.title).not.toContain('Kees');
     expect(waarde('Status')).toBe('nieuw');
     const hulpvraag = screen.getByRole('region', { name: 'Hulpvraag' });
     expect(within(hulpvraag).getByText(/ik kan mijn huis niet meer zelf schoonhouden/)).toBeDefined();

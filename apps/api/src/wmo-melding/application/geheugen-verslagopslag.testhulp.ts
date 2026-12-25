@@ -1,5 +1,6 @@
 import type { AuditRegel } from '../../audit/audittrail.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
+import type { PersoonInHetKort } from '../../personen/application/personenopslag.js';
 import type { Onderwerp } from '../domain/verslag.js';
 import { MeldingBezet } from '../../bezet/melding-bezet.js';
 import type { MeldingGegevens } from './poorten.js';
@@ -30,6 +31,8 @@ export class GeheugenVerslagopslag implements Verslagtransacties, PortaalVerslag
   meldingen: MeldingGegevens[] = [];
   /** Melding naar persoon met de rol cliënt. */
   cliënten = new Map<string, string>();
+  /** Persoon naar naam en geboortedatum (R-052). */
+  personen = new Map<string, PersoonInHetKort>();
   instemmingen = new Set<string>();
   verslagen = new Map<string, string>();
   concepten = new Map<string, OpgeslagenConcept>();
@@ -76,6 +79,7 @@ export class GeheugenVerslagopslag implements Verslagtransacties, PortaalVerslag
 
     const opslag: Verslagopslag = {
       haalMelding: async (id) => this.meldingen.find((m) => m.id === id),
+      wieIsCliënt: async (melding) => this.personen.get(this.cliënten.get(melding) ?? '') ?? null,
       vergrendelMelding: async (id) => {
         // Zoals de echte opslag na lock_timeout (ADR-0033, aanvulling 2026-11-14).
         if (this.bezet.has(id)) throw new MeldingBezet();

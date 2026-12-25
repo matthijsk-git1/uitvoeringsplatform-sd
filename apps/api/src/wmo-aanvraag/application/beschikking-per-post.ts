@@ -1,6 +1,7 @@
 import { dagInNederland } from '../../kalender/domain/dag-in-nederland.js';
 import { toetsVerzenddag } from '../../kalender/domain/verzenddag.js';
 import type { Brp } from '../../personen/application/brp.js';
+import { naamVan } from '../../personen/domain/naam.js';
 import type { Medewerker } from '../../wmo-melding/application/poorten.js';
 import { BESCHIKKINGTEKST_VELDEN, type Beschikkingtekst, bepaalBezwaartermijn } from '../domain/beschikking.js';
 import type { Berichtenformaat } from './berichtenformaat.js';
@@ -83,7 +84,7 @@ export class BeschikkingPerPost {
       const cliënt = await opslag.cliëntVan(melding);
       if (tekst === undefined || cliënt === undefined) throw new Error('Een vastgestelde beschikking zonder cliënt');
       const { zaaknummer } = dossier;
-      return { klaar: { ...tekst, aanvraag: id, zaaknummer, aan: await opslag.naamVan(cliënt) } };
+      return { klaar: { ...tekst, aanvraag: id, zaaknummer, aan: naamVan(await opslag.wieIs(cliënt)) } };
     });
   }
 

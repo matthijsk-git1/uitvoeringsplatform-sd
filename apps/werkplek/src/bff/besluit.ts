@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { metPeildatum } from '../adres';
 import { CSRF, json, opnieuwNa } from './basis';
+import { cliëntSchema } from './client';
 import { type Intrekweg, intrekwegSchema } from './intrekking';
 import { haal } from '../sessie';
 
@@ -102,6 +103,7 @@ export type BerichtVoorAanbieder = z.infer<typeof berichtSchema>;
 
 const metAanvraagSchema = z.object({
   zaaknummer: z.string(),
+  cliënt: cliëntSchema,
   aanvraag: aanvraagSchema,
   toets: z.enum(['altijd', 'nooit']),
   /** Null zolang er geen concept is opgeslagen. */
@@ -132,7 +134,12 @@ const metAanvraagSchema = z.object({
  * registreren, R-025); met een aanvraag de vaste blokken, het concept en de afgeleide stand.
  */
 export const beschikkingSchema = z.union([
-  z.object({ zaaknummer: z.string(), aanvraag: z.null(), voorzieningen: z.array(voorzieningSchema) }),
+  z.object({
+    zaaknummer: z.string(),
+    cliënt: cliëntSchema,
+    aanvraag: z.null(),
+    voorzieningen: z.array(voorzieningSchema),
+  }),
   metAanvraagSchema,
 ]);
 

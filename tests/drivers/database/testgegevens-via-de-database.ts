@@ -9,6 +9,7 @@ import {
   type AuditregelOverDeZaak,
   type AuditregelOverMelding,
   type BerichtVoorDeAanbieder,
+  type CliëntVanDeZaak,
   type Ketengedrag,
   type ToewijzingInDeWachtrij,
   type Verzendmoment,
@@ -1216,6 +1217,20 @@ export class BeheerTestgegevensViaDeDatabase extends BeheerTestgegevens {
           )
           .execute();
       });
+  }
+
+  async cliëntVan(melding: string): Promise<CliëntVanDeZaak> {
+    const id = apiId(melding);
+    const { voornamen, achternaam, geboortedatum } = await alsBeheerder(await gemeenteVanMelding(id))
+      .selectFrom('betrokkenheid')
+      .innerJoin('persoon', 'persoon.id', 'betrokkenheid.persoon')
+      .select(['persoon.voornamen', 'persoon.achternaam'])
+      .select(sql<string | null>`to_char(persoon.geboortedatum, 'YYYY-MM-DD')`.as('geboortedatum'))
+      .where('betrokkenheid.melding', '=', id)
+      .where('betrokkenheid.rol', '=', 'cliënt')
+      .executeTakeFirstOrThrow();
+    const naam = [voornamen, achternaam].filter((deel) => deel !== null).join(' ');
+    return { naam: naam === '' ? null : naam, geboortedatum };
   }
 
   async kenmerkenVan(melding: string): Promise<readonly string[]> {

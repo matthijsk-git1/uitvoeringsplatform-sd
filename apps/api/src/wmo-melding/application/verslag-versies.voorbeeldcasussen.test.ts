@@ -92,6 +92,7 @@ function meldingInzien(opslag: GeheugenVerslagopslag, peildatum: string) {
         const verslag = opslag.verslagen.get(id);
         const eerste = verslag ? opslag.versies.get(verslag)?.[0] : undefined;
         return {
+          cliënt: null,
           reactietijden: [],
           correctietijden: [],
           documenttijden: [],

@@ -3,6 +3,7 @@ import type { Schema } from '../../../database/schema.js';
 import type { Meldingpoort } from '../../application/meldingpoort.js';
 import { parseStatus } from '../../domain/status.js';
 import { alsRetourtaak } from '../../domain/taak.js';
+import { cliëntVan } from './client-lezen.js';
 import { onderwerpenVan, versiesVan } from './verslag-opslag.js';
 
 /**
@@ -37,15 +38,7 @@ export function meldingpoortIn(trx: Transaction<Schema>): Meldingpoort {
         eersteVerstrekking: eerste?.eerste ? new Date(eerste.eerste).toISOString() : null,
       };
     },
-    cliëntVan: async (melding) =>
-      (
-        await trx
-          .selectFrom('betrokkenheid')
-          .select('persoon')
-          .where('melding', '=', melding)
-          .where('rol', '=', 'cliënt')
-          .executeTakeFirst()
-      )?.persoon,
+    cliëntVan: (melding) => cliëntVan(trx, melding),
     heeftInstemming: async (persoon) =>
       (await trx.selectFrom('instemming_portaal').select('id').where('persoon', '=', persoon).executeTakeFirst()) !==
       undefined,

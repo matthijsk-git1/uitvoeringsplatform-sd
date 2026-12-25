@@ -1,5 +1,6 @@
 import type { AuditRegel } from '../../audit/audittrail.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
+import type { PersoonInHetKort } from '../../personen/application/personenopslag.js';
 import type { Afhandeling } from '../domain/correctie.js';
 import type { Reactie } from '../domain/reactie.js';
 import type { Onderwerp } from '../domain/verslag.js';
@@ -96,6 +97,8 @@ export interface Verslagopslag {
    * verse stand. Geeft de melding, of undefined als die er niet is.
    */
   vergrendelMelding(id: string): Promise<MeldingGegevens | undefined>;
+  /** Van wie de zaak is, voor haar consulent (R-052). Pas na de toets van de toegang. */
+  wieIsCliënt(melding: string): Promise<PersoonInHetKort | null>;
   /** Het ID van het verslag bij deze melding, of undefined als er nog geen is. */
   verslagVan(melding: string): Promise<string | undefined>;
   /** Maakt de kop aan als die er nog niet is; geeft het ID van het verslag bij de melding. */

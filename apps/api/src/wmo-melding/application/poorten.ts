@@ -2,6 +2,7 @@ import type { AuditRegel } from '../../audit/audittrail.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
 import type { Doel } from '../../autorisatie/domain/doel.js';
 import { toetsDoel } from '../../autorisatie/domain/rol-doel.js';
+import type { PersoonInHetKort } from '../../personen/application/personenopslag.js';
 import type { Status } from '../domain/status.js';
 import type { OpgeslagenTaak, Retourtaak, Taaksoort } from '../domain/taak.js';
 import type { LidMetNaam, Lidmaatschap } from '../domain/team.js';
@@ -46,6 +47,8 @@ export interface MeldingenLezer {
 
 /** De inhoud van één melding (GC-052; ADR-0028): alleen te lezen ná de toegangscontrole. */
 export interface MeldingInhoud {
+  /** Van wie de zaak is (R-052): alleen naam en geboortedatum. */
+  readonly cliënt: PersoonInHetKort | null;
   /** R-015 en R-017: geen antwoorden, verzoekteksten of motivering in het zaakverloop. */
   readonly reactietijden: readonly { readonly versie: number; readonly tijdstip: string }[];
   readonly correctietijden: readonly { readonly ingediendOp: string; readonly afgehandeldOp: string | null }[];

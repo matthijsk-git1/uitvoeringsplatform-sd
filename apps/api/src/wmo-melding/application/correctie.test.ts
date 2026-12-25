@@ -78,6 +78,7 @@ function opzet(nu: string) {
     () => kalenderdatum('2026-11-16'),
     {
       inhoud: async () => ({
+        cliënt: null,
         reactietijden: [],
         correctietijden: [],
         documenttijden: [],

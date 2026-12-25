@@ -1,5 +1,6 @@
 import { type Melding, meldingSchema } from '../bff/melding';
 import { nieuweRegel, regelInBehandeling, regelMetBeslistermijn, regelZonderEinddatum } from './werkvoorraadregel';
+import { kees } from './client';
 
 // Voorbeelden van één melding, de zaak (W2), zoals de BFF ze geeft (`GET /api/meldingen/:id`): de regel uit de
 // werkvoorraad met de hulpvraag, het onderzoek (R-013) en de taken. Alleen synthetisch, met vaste datums. De
@@ -12,6 +13,7 @@ const nogNietUitgevoerd = { uitgevoerdOp: null, dag: null, binnenTermijn: null }
 
 /** Nieuw, met een hulpvraag; het onderzoek is nog niet uitgevoerd en er zijn geen taken. */
 export const nieuweMelding: Melding = {
+  cliënt: kees,
   bewaring: null,
   ...nieuweRegel,
   verslagmomenten: [],
@@ -29,6 +31,7 @@ export const nieuweMelding: Melding = {
  * correctie: de eerste handelde een collega (C-22) nog af, de tweede staat open. De taken in de volgorde van de API.
  */
 export const meldingInBehandeling: Melding = {
+  cliënt: kees,
   bewaring: null,
   ...regelInBehandeling,
   termijnstatus: 'onderzoek uitgevoerd',
@@ -68,6 +71,7 @@ export const meldingZonderHulpvraag: Melding = {
   eindeOnderzoekstermijn: regelInBehandeling.einddatum,
   id: 'M-5',
   zaaknummer: '2026-000005',
+  cliënt: kees,
   hulpvraag: null,
   onderzoek: nogNietUitgevoerd,
   taken: [],
@@ -81,6 +85,7 @@ export const meldingNaDeTermijn: Melding = {
   bewaring: null,
   id: 'M-7',
   zaaknummer: '2026-000007',
+  cliënt: kees,
   meldingsdatum: '2026-09-28',
   status: 'in behandeling',
   termijn: 'onderzoekstermijn',
@@ -108,6 +113,7 @@ export const onderzoekNogOpen: Melding = {
 
 /** Zonder einddatum: het onderzoek is uitgevoerd, maar of dat binnen de termijn was, is niet te bepalen. */
 export const meldingZonderEinddatum: Melding = {
+  cliënt: kees,
   bewaring: null,
   ...regelZonderEinddatum,
   termijnstatus: 'onderzoek uitgevoerd',
@@ -126,6 +132,7 @@ export const meldingZonderEinddatum: Melding = {
  * onderzoekstermijn tot 1 december; de aanvraag is van 17 november.
  */
 export const meldingMetAanvraag: Melding = {
+  cliënt: kees,
   bewaring: null,
   ...regelMetBeslistermijn,
   hulpvraag: 'Synthetisch: hulp bij het huishouden',
@@ -144,6 +151,7 @@ export const meldingMetAanvraag: Melding = {
 export const afgerondeMeldingMetBewaring: Melding = {
   id: 'M-10',
   zaaknummer: '2026-000010',
+  cliënt: kees,
   meldingsdatum: '2027-01-11',
   status: 'afgerond',
   termijn: 'beslistermijn',

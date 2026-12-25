@@ -1,3 +1,4 @@
+import { Cliëntregel } from './Clientregel';
 import { Schermkop } from './Schermkop';
 import { ConceptVergelijken, sessieVerlopen, toegangVerloren } from './ConceptVergelijken';
 import { Button } from '@nl-design-system-candidate/button-react';
@@ -557,6 +558,7 @@ export function VerslagScherm({ id, peildatum }: { id: string; peildatum: string
         id={KOP}
         tabIndex={-1}
       />
+      {stand.soort === 'gevonden' && <Cliëntregel cliënt={stand.verslag.cliënt} />}
       {stand.soort === 'laden' && <Paragraph>Bezig met laden…</Paragraph>}
       {stand.soort === 'gesloten' && (
         <Mededeling soort="fout" rol="alert">

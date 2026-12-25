@@ -173,3 +173,20 @@ een eigen auditregel. Zie ADR-0037 voor de afleiding.
   niet altijd dezelfde. Zolang er alleen synthetische data is, geeft dat niet. Maak vóór het eerste echte gebruik een nieuwe back-up.
 - [Q] Hoort het zaaknummer op de verklaring van vernietiging? Archivaris.
 - Omkeerbaarheid: hoog, zolang er geen brieven met een nummer zijn verstuurd. Down haalt de kolommen en de reeks weg.
+
+## Aanvulling 2026-12-25 • De consulent ziet van wie de Wmo-zaak is (AUD-019)
+
+- Status: besloten. Akkoord van Matthijs op 2026-12-25 ("Ja, alle zeven"). Regel: R-052 in `docs/context/wmo-melding/regels.md`.
+
+- [F] Bij Jeugd ziet de consulent de naam van het kind en van de ouder. Bij de Wmo stond nergens van wie de zaak was, terwijl de consulent met die
+  cliënt praat en zijn identiteit vaststelt (B-001 art. 2.3.2 lid 1 en art. 2.3.4 lid 1). De [Q] daarover staat in de lo-fi (W2, W4).
+- Opties: (1) zo laten; de consulent zoekt de naam dan buiten het systeem op, zonder spoor; (2) naam en geboortedatum op de schermen van de zaak,
+  alleen voor de toegewezen consulent; (3) ook in de werkvoorraad en voor de andere rollen.
+- Besluit: optie 2 [P]. De doelen `onderzoek` en `besluit voorbereiden` krijgen er twee velden bij: `cliënt.naam` en `cliënt.geboortedatum`. Geen BSN en
+  geen adres. De use case leest de persoon pas na de toets op toewijzing, rol en doel (`magBehandelen`).
+- De veldenlijsten van P6 veranderen mee: `MELDING_DETAIL_VELDEN`, `CONCEPT_VELDEN`, `BESCHIKKING_CONSULENT_VELDEN` en `CLIËNT_VELDEN`. De lijsten van de
+  werkvoorraad, de teamleider, de toetser en de besluitvormer niet.
+- Audit: de bestaande regel `raadplegen` dekt de naam. Twee antwoorden schreven er geen als er niets te zien was: het verslag zonder concept en de lege
+  lijst met documenten. Die schrijven er nu een op de melding.
+- Optie 3 is [Q] voor de privacy officer: een naam in een lijst is per regel een raadpleging.
+- Omkeerbaarheid: hoog. Er verandert niets in de database.

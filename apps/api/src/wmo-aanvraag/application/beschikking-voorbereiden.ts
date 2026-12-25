@@ -1,6 +1,11 @@
 import { dagInNederland } from '../../kalender/domain/dag-in-nederland.js';
 import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { auditInNieuweTransactie, metAuditBijBezet } from '../../bezet/melding-bezet.js';
+import {
+  CLIËNT_VELDEN,
+  type CliëntVanDeZaak,
+  cliëntOmTeTonen,
+} from '../../wmo-melding/application/client-van-de-zaak.js';
 import { MeldingNietGevonden } from '../../wmo-melding/application/melding-inzien.js';
 import { magBehandelen, type Medewerker } from '../../wmo-melding/application/poorten.js';
 import type { Voorziening } from '../domain/aanvraag.js';
@@ -51,10 +56,17 @@ const HANDELING = 'beschikking voorbereiden';
 
 /** De beschikking zoals de consulent haar voorbereidt. Zonder aanvraag alleen de lijst met voorzieningen (R-025). */
 export type BeschikkingVoorDeConsulent =
-  | { readonly zaaknummer: string; readonly aanvraag: null; readonly voorzieningen: readonly Voorziening[] }
+  | {
+      readonly zaaknummer: string;
+      readonly cliënt: CliëntVanDeZaak;
+      readonly aanvraag: null;
+      readonly voorzieningen: readonly Voorziening[];
+    }
   | {
       /** Het nummer waaronder de zaak bekend is (R-051). */
       readonly zaaknummer: string;
+      /** Van wie de zaak is (R-052 van wmo-melding). De toetser en de besluitvormer krijgen dit niet. */
+      readonly cliënt: CliëntVanDeZaak;
       readonly aanvraag: AanvraagInBeschikking;
       readonly toets: Toetsinstelling;
       /** Null zolang er geen concept is opgeslagen en de aanvraag niet is ingetrokken. */
@@ -95,6 +107,7 @@ export interface ToewijzingInBeschikking {
 export const BESCHIKKING_CONSULENT_VELDEN = {
   beschikking: [
     'zaaknummer',
+    'cliënt',
     'aanvraag',
     'toets',
     'stand',
@@ -107,6 +120,7 @@ export const BESCHIKKING_CONSULENT_VELDEN = {
     'teruggestuurd',
     'toewijzing',
   ],
+  cliënt: CLIËNT_VELDEN,
   vastgesteld: ['dagtekening', 'bekendgemaaktOp', 'bezwaarTot'],
   intrekking: ['ingetrokkenOp', 'weg'],
   toewijzing: ['toewijzingsnummer', 'aanbieder', 'redenNietViaBerichtenverkeer', 'berichten'],
@@ -124,6 +138,11 @@ export const BESCHIKKING_CONSULENT_VELDEN = {
   ],
   teruggestuurd: ['reden', 'op'],
 } as const;
+
+async function cliëntVanDeZaak(opslag: Beschikkingopslag, melding: string): Promise<CliëntVanDeZaak> {
+  const persoon = await opslag.cliëntVan(melding);
+  return cliëntOmTeTonen(persoon === undefined ? null : await opslag.wieIs(persoon));
+}
 
 type Uitkomst = { readonly gelukt: BeschikkingVoorDeConsulent } | { readonly weigering: Error };
 
@@ -208,7 +227,12 @@ export class BeschikkingVoorbereiden {
       if (aanvraag === undefined) {
         await opslag.schrijfAudit(regel('raadplegen', 'melding', melding));
         return {
-          gelukt: { zaaknummer: gegevens.zaaknummer, aanvraag: null, voorzieningen: await opslag.voorzieningen() },
+          gelukt: {
+            zaaknummer: gegevens.zaaknummer,
+            cliënt: await cliëntVanDeZaak(opslag, melding),
+            aanvraag: null,
+            voorzieningen: await opslag.voorzieningen(),
+          },
         };
       }
       const dossier = await leesDossier(opslag, aanvraag);
@@ -327,6 +351,7 @@ export class BeschikkingVoorbereiden {
   ): Promise<BeschikkingVoorDeConsulent> {
     return {
       zaaknummer: dossier.zaaknummer,
+      cliënt: await cliëntVanDeZaak(opslag, dossier.aanvraag.melding),
       aanvraag: aanvraagInBeschikking(dossier.aanvraag),
       toets: dossier.instelling.toets,
       stand: dossier.stand,

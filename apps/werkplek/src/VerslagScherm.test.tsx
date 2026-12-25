@@ -65,6 +65,7 @@ describe('nog geen verslag', () => {
     await open();
 
     expect(screen.getByRole('heading', { level: 1, name: 'Verslag van melding 2026-000001' })).toBeDefined();
+    expect(screen.getByText('Cliënt: Kees de Hoop, geboren op 19 april 1967')).toBeDefined();
     expect(screen.getAllByRole('heading', { level: 2, name: /^Onderwerp / }).map((k) => k.textContent)).toEqual(
       LETTERS.map((l) => `Onderwerp ${l}`),
     );
@@ -92,13 +93,10 @@ describe('nog geen verslag', () => {
     ]);
     expect(screen.getByText('Doel: onderzoek.')).toBeDefined();
     expect(screen.getByText(/verslag van het onderzoek na deze melding/)).toBeDefined();
-    // Zonder verslag schrijft openen geen auditregel (R-012): de doelbalk zegt niet dat deze raadpleging erin komt.
+    // Ook zonder verslag (R-052): het scherm zegt van wie de zaak is.
     expect(
-      screen.getByText(
-        /als er al een verslag is of als het wordt geweigerd; elke keer opslaan, delen en een correctie afhandelen ook\./,
-      ),
+      screen.getByText(/Openen komt met dit doel in de audittrail; elke keer opslaan, delen en een correctie/),
     ).toBeDefined();
-    expect(screen.queryByText(/Deze raadpleging komt met dit doel in de audittrail/)).toBeNull();
     expect(screen.getByRole('link', { name: 'Terug naar de zaak' }).getAttribute('href')).toBe(
       '/meldingen/M-1?peildatum=2026-11-16',
     );

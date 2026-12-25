@@ -60,6 +60,7 @@ function opzet(lidmaatschappen: Record<string, Lidmaatschap[]>) {
     ),
     inzien: new MeldingInzien(lezer, schrijver, () => peildatum, {
       inhoud: async () => ({
+        cliënt: null,
         reactietijden: [],
         correctietijden: [],
         documenttijden: [],

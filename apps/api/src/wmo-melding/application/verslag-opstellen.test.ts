@@ -48,7 +48,7 @@ const handelingen = (opslag: GeheugenVerslagopslag) =>
   opslag.audit.map((a) => [a.regel.handeling, a.regel.objecttype, a.regel.objectId, a.regel.doel]);
 
 describe('R-012 het concept van het verslag', () => {
-  it('nog geen verslag: de zeven onderwerpen met wettekst, leeg, zonder auditregel', async () => {
+  it('nog geen verslag: de zeven onderwerpen met wettekst, leeg, en een auditregel op de melding (R-052)', async () => {
     const { opslag, inzien } = opzet();
 
     const concept = await inzien.inzien(C15, 'M-1');
@@ -57,7 +57,7 @@ describe('R-012 het concept van het verslag', () => {
     expect(concept.onderwerpen.map((o) => o.letter)).toEqual(['a', 'b', 'c', 'd', 'e', 'f', 'g']);
     expect(concept.onderwerpen[0]?.wettekst).toBe('de behoeften, persoonskenmerken en de voorkeuren van de cliënt;');
     expect(concept.onderwerpen.every((o) => o.inhoud === null && o.nietVanToepassingReden === null)).toBe(true);
-    expect(opslag.audit).toEqual([]);
+    expect(handelingen(opslag)).toEqual([['raadplegen', 'melding', 'M-1', 'onderzoek']]);
   });
 
   it('bijwerken maakt het verslag aan, vervangt het hele concept en schrijft één auditregel', async () => {

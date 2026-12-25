@@ -95,7 +95,7 @@ export function opzet(toets: 'altijd' | 'nooit' = 'altijd') {
   ];
   opslag.cliënten.set('M-1', 'P-1');
   opslag.instemmingen.add('P-1');
-  opslag.namen.set('P-1', 'Kees de Hoop');
+  opslag.personen.set('P-1', { voornamen: 'Kees', achternaam: 'de Hoop', geboortedatum: '1967-04-19' });
   opslag.aanvragen = [
     {
       id: 'A-1',

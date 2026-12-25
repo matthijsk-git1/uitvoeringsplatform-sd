@@ -72,6 +72,7 @@ function opzet(opslag: GeheugenVerslagopslag, vandaag: Kalenderdatum) {
     ),
     inzien: new MeldingInzien(lezer, schrijver, () => vandaag, {
       inhoud: async (_g, id) => ({
+        cliënt: null,
         reactietijden: [],
         correctietijden: [],
         documenttijden: [],

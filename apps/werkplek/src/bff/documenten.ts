@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { bewaarcategorieSchema } from './melding';
 import { json } from './basis';
+import { cliëntSchema } from './client';
 import {
   alsBase64,
   geefVrij,
@@ -46,7 +47,11 @@ export const documentSchema = z.object({
     .nullish(),
 });
 
-export const documentenSchema = z.object({ zaaknummer: z.string(), documenten: z.array(documentSchema) });
+export const documentenSchema = z.object({
+  zaaknummer: z.string(),
+  cliënt: cliëntSchema,
+  documenten: z.array(documentSchema),
+});
 
 export type Document = z.infer<typeof documentSchema>;
 export type Documenten = z.infer<typeof documentenSchema>;

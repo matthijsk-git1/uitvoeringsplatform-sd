@@ -8,6 +8,7 @@ import { Keuzegroep } from '@uitvoeringsplatform/design-system/keuzegroep';
 import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { Veld } from '@uitvoeringsplatform/design-system/veld';
 import { type FormEvent, useCallback, useEffect, useRef, useState } from 'react';
+import { Cliëntregel } from './Clientregel';
 import { Schermkop } from './Schermkop';
 import { metPeildatum } from './adres';
 import { datum } from './opmaak';
@@ -112,6 +113,7 @@ export function DocumentenScherm({ id, peildatum }: { id: string; peildatum: str
         bij="bij melding"
         zaaknummer={stand.soort === 'gevonden' ? stand.zaaknummer : undefined}
       />
+      {stand.soort === 'gevonden' && <Cliëntregel cliënt={stand.cliënt} />}
       <div role="status">{bevestiging && <Mededeling soort="info">{bevestiging}</Mededeling>}</div>
       {fout && (
         <Mededeling soort="fout" rol="alert">

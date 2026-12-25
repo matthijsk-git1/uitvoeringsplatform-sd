@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import type { AuditRegel } from '../../audit/audittrail.js';
 import type { Inhoudsopslag } from '../../documentinhoud/application/inhoudsopslag.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
+import type { PersoonInHetKort } from '../../personen/application/personenopslag.js';
 import type { Documentopslag, Documenttransacties, OpgeslagenDocument } from './documentopslag.js';
 import { MeldingBezet } from '../../bezet/melding-bezet.js';
 import type { MeldingGegevens } from './poorten.js';
@@ -20,6 +21,8 @@ export class GeheugenDocumentopslag implements Documenttransacties, Inhoudsopsla
   meldingen: MeldingGegevens[] = [];
   /** Wie bij welke melding betrokken is, en als wat (cliënt of melder namens). */
   betrokkenheden: { melding: string; persoon: string; rol: Betrokkenheidsrol }[] = [];
+  /** Persoon naar naam en geboortedatum (R-052). */
+  personen = new Map<string, PersoonInHetKort>();
   documenten: OpgeslagenDocument[] = [];
   audit: { gemeente: GemeenteId; regel: AuditRegel }[] = [];
   /** Per gemeente de objecten: sleutel en versie naar inhoud. */
@@ -70,6 +73,10 @@ export class GeheugenDocumentopslag implements Documenttransacties, Inhoudsopsla
         if (!gehouden.has(id)) gehouden.set(id, await this.neemLock(id));
       },
       haalMelding: async (id) => this.meldingen.find((m) => m.id === id),
+      wieIsCliënt: async (melding) =>
+        this.personen.get(
+          this.betrokkenheden.find((b) => b.melding === melding && b.rol === 'cliënt')?.persoon ?? '',
+        ) ?? null,
       rollenBij: async (melding, persoon) =>
         this.betrokkenheden.filter((b) => b.melding === melding && b.persoon === persoon).map((b) => b.rol),
       documenten: async (melding) => this.documenten.filter((d) => d.melding === melding),

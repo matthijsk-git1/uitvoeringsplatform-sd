@@ -7,6 +7,7 @@ import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
 // Een mededeling, zoals een fout of een bevestiging; niet te verwarren met een Wmo-melding.
 import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Cliëntregel } from './Clientregel';
 import { Schermkop } from './Schermkop';
 import { metPeildatum } from './adres';
 import { type Besluitmomenten, haalBesluitmomenten } from './bff/besluit';
@@ -154,6 +155,7 @@ export function ZaakScherm({
           </Button>
         )}
       </div>
+      {melding && <Cliëntregel cliënt={melding.cliënt} />}
       <div role="status" tabIndex={-1} ref={statusregio}>
         {bericht && <Mededeling soort="info">{bericht}</Mededeling>}
       </div>

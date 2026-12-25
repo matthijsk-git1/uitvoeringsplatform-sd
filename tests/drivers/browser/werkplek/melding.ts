@@ -43,6 +43,7 @@ export async function zaak(
   const uitgevoerd = await waarde('Onderzoek uitgevoerd');
   const op = /^Uitgevoerd op (\d{1,2} \p{L}+ \d{4})/u.exec(uitgevoerd);
   return {
+    cliënt: await cliëntOpDeZaak(pagina),
     hulpvraag: hulpvraagtekst === 'Geen hulpvraag vastgelegd.' ? null : hulpvraagtekst,
     einddatum: einde === 'onbekend' ? null : kalenderdatum(einde),
     onderzoek: {
@@ -55,6 +56,17 @@ export async function zaak(
     },
     tekst: await pagina.getByRole('main').innerText(),
     bewaring: await bewaringOpDeZaak(pagina),
+  };
+}
+
+/** De regel "Cliënt: Kees de Hoop, geboren op 19 april 1967" onder de kop (R-052; `Clientregel.tsx`). */
+async function cliëntOpDeZaak(pagina: Page): Promise<ZaakVoorDeConsulent['cliënt']> {
+  const regel = await pagina.getByText(/^Cliënt: /).innerText();
+  const [, naam = '', geboren] = /^Cliënt: (.+), (?:geboren op (.+)|geboortedatum onbekend)$/u.exec(regel.trim()) ?? [];
+  if (naam === '') throw new Error(`Onbekende regel over de cliënt: ${regel}`);
+  return {
+    naam: naam === 'naam onbekend' ? null : naam,
+    geboortedatum: geboren === undefined ? null : kalenderdatum(geboren),
   };
 }
 

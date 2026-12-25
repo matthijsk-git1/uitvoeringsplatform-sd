@@ -1,6 +1,7 @@
 import { auditInNieuweTransactie, metAuditBijBezet } from '../../bezet/melding-bezet.js';
 import { dagInNederland } from '../../kalender/domain/dag-in-nederland.js';
 import { type Kalenderdatum, kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
+import { naamVan } from '../../personen/domain/naam.js';
 import {
   andereOuderNodig,
   houdtHetBesluitTegen,
@@ -238,9 +239,6 @@ const alsRegel = (zaak: Zaakdeel): JeugdwerkRegel => ({
 /** Na het besluit loopt er geen beslistermijn meer: die zaken staan onderaan. */
 const opVolgorde = (a: JeugdwerkRegel, b: JeugdwerkRegel): number =>
   Number(a.besluit === 'bekendgemaakt') - Number(b.besluit === 'bekendgemaakt') || opBeslisdatum(a, b);
-
-export const naamVan = (p: { readonly voornamen: string | null; readonly achternaam: string | null } | null): string =>
-  [p?.voornamen, p?.achternaam].filter((deel) => deel).join(' ');
 
 export class JeugdzakenBehandelen {
   constructor(

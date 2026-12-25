@@ -1,5 +1,6 @@
 import type { GemeenteId } from '../../gemeente/gemeente.js';
 import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
+import type { PersoonInHetKort } from '../../personen/application/personenopslag.js';
 import type { Voorziening } from '../domain/aanvraag.js';
 import type { Bekendmakingskanaal, Beschikkingtekst } from '../domain/beschikking.js';
 import type { Besluitinrichting, Conceptinhoud, Toetsinstelling, Toetsuitkomst } from '../domain/conceptbeschikking.js';
@@ -177,8 +178,8 @@ export interface Beschikkingopslag extends Aanvraagopslag {
   intrekking(aanvraag: string): Promise<VastgelegdeIntrekking | undefined>;
   /** De vastgestelde tekst, met persoonsgegevens: nooit loggen. */
   vastgesteldeTekst(aanvraag: string): Promise<Beschikkingtekst | undefined>;
-  /** Voornamen en achternaam, voor op de brief. */
-  naamVan(persoon: string): Promise<string>;
+  /** Naam en geboortedatum: voor op de brief, en voor de consulent van de zaak (R-052 van wmo-melding). */
+  wieIs(persoon: string): Promise<PersoonInHetKort | null>;
   /** Voor de lijst Besluiten (PL6): in één query, zonder inhoud. */
   aangebodenAanvragen(): Promise<AangebodenAanvraag[]>;
   voegConceptversieToe(melding: string, aanvraag: string, versie: Conceptversie): Promise<void>;

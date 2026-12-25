@@ -48,6 +48,7 @@ function opzet() {
       inhoud: async (_g, id) => {
         gelezenInhoud.push(id);
         return {
+          cliënt: null,
           reactietijden: [{ versie: 1, tijdstip: '2026-10-19T13:00:00Z' }],
           correctietijden: [{ ingediendOp: '2026-10-19T14:00:00Z', afgehandeldOp: null }],
           documenttijden: [{ toegevoegdOp: '2026-10-19T12:00:00Z', vrijgegevenOp: null }],

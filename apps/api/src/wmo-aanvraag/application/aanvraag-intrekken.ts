@@ -2,6 +2,7 @@ import type { AuditRegel } from '../../audit/audittrail.js';
 import { auditInNieuweTransactie, metAuditBijBezet } from '../../bezet/melding-bezet.js';
 import { type Intrekweg, toetsIntrekking } from '../../intrekking/domain/intrekking.js';
 import { dagInNederland } from '../../kalender/domain/dag-in-nederland.js';
+import { naamVan } from '../../personen/domain/naam.js';
 import { MeldingNietGevonden } from '../../wmo-melding/application/melding-inzien.js';
 import { magBehandelen, type Medewerker } from '../../wmo-melding/application/poorten.js';
 import type { Bekendmakingskanaal } from '../domain/beschikking.js';
@@ -113,7 +114,7 @@ export class AanvraagIntrekken {
         return { weigering: new StandVeranderd('niet in deze stand') };
       }
       const bevestiging = bevestigIntrekking(intrekking, aanvraag, dagInNederland(intrekking.op));
-      return { klaar: { ...bevestiging, zaaknummer, aan: await opslag.naamVan(cliënt) } };
+      return { klaar: { ...bevestiging, zaaknummer, aan: naamVan(await opslag.wieIs(cliënt)) } };
     });
   }
 

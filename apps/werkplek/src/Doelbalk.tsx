@@ -11,7 +11,7 @@ import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 // - het verslag, `GET` en `PUT /meldingen/:id/verslag`: `onderzoek` (verslag-opstellen.ts), en delen,
 //   `POST /meldingen/:id/verslag/verstrekken`, ook `onderzoek` (verslag-verstrekken.ts);
 // - de documenten, `GET`, `POST /meldingen/:id/documenten`, het ophalen en het vrijgeven: `onderzoek`
-//   (documenten-consulent.ts), met een auditregel per document in de lijst.
+//   (documenten-consulent.ts), met een auditregel per document in de lijst, of één op de melding als ze leeg is.
 // De omschrijving volgt het doel `onderzoek` in apps/api/src/wmo-melding/domain/wmo-doelen.ts: het onderzoek na een
 // melding uitvoeren, grondslag Wmo 2015 art. 5.1.1 lid 1 (B-001). Kent een scherm meer dan één doel, dan komt het
 // doel eerst als veld in de API; dan is deze tabel weg.
@@ -56,7 +56,7 @@ export const DOELEN = {
   documenten: {
     code: 'onderzoek',
     uitleg:
-      'Je ziet de documenten bij deze melding, voor het onderzoek na de melding (Wmo 2015, art. 5.1.1 lid 1). Elk document in de lijst telt als een raadpleging.',
+      'Je ziet de documenten bij deze melding, voor het onderzoek na de melding (Wmo 2015, art. 5.1.1 lid 1). Elk document in de lijst telt als een raadpleging, en het openen ook als er geen documenten zijn.',
   },
   // De teamwerkvoorraad, `GET /teamwerkvoorraad`: `termijnen bewaken` (teamwerkvoorraad-bekijken.ts, nagekeken op
   // 2026-11-14). De omschrijving en de grondslag volgen dat doel in doel.ts: bewaken dat de wettelijke termijnen
@@ -116,15 +116,15 @@ export const DOELEN = {
       'Elke zaak in de lijst komt met dit doel in de audittrail; een akkoord, een uitzondering en een poging die de ' +
       'API inhoudelijk weigert ook.',
   },
-  // Het verslag: zonder verslag schrijft openen geen auditregel, want er zijn geen persoonsgegevens; een weigering,
-  // elke keer opslaan en elke poging om te delen wel (R-012, R-014; verslag-opstellen.ts, verslag-verstrekken.ts). Een
+  // Het verslag: openen schrijft altijd een auditregel, ook zonder verslag, want er staat van wie de zaak is (R-052); een weigering,
+  // elke keer opslaan en elke poging om te delen ook (R-012, R-014; verslag-opstellen.ts, verslag-verstrekken.ts). Een
   // correctie afhandelen (verwerken of niet overnemen) ook, met hetzelfde doel (R-017; correctie-afhandelen.ts, V4).
   verslag: {
     code: 'onderzoek',
     uitleg: 'Je ziet en schrijft het verslag van het onderzoek na deze melding (Wmo 2015, art. 5.1.1 lid 1).',
     audit:
-      'Openen komt met dit doel in de audittrail als er al een verslag is of als het wordt geweigerd; elke keer ' +
-      'opslaan, delen en een correctie afhandelen ook.',
+      'Openen komt met dit doel in de audittrail; elke keer opslaan, delen en een correctie afhandelen ook, net als ' +
+      'een poging die wordt geweigerd.',
   },
   // [A] Het contactmoment (W8): `POST /contactmomenten` schrijft `contact vastleggen`, maar alleen met een BSN, ook
   // bij een weigering; anoniem geen regel (R-019, GC-033). Registreren (`POST /contactmomenten/:id/melding`) schrijft

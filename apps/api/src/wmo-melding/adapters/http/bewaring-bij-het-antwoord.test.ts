@@ -97,6 +97,7 @@ const document = { id: 'D-1', melding: 'M-1' } as Awaited<
   ReturnType<DocumentenBekijken['lijst']>
 >['documenten'][number];
 const zaaknummer = '2027-000001';
+const cliënt = { naam: 'Kees de Hoop', geboortedatum: '1967-04-19' };
 const eigenZaak = { id: 'M-1', status: 'afgerond' } as Awaited<ReturnType<EigenZaakInzien['inzien']>>;
 
 describe('de bewaring bij de zaak in de werkplek (GET /meldingen/:id)', () => {
@@ -141,7 +142,7 @@ describe('de bewaring bij de documenten (GET /meldingen/:id/documenten)', () => 
     // V-1 en een bericht hebben geen eigen bewaring in een antwoord: ze gaan mee met de zaak (R-034).
     const d1 = { ...document, toegevoegdOp: '2027-01-20T10:00:00+01:00' };
 
-    const lijst = async () => ({ zaaknummer, documenten: [d1, { ...document, id: 'D-2' }] });
+    const lijst = async () => ({ zaaknummer, cliënt, documenten: [d1, { ...document, id: 'D-2' }] });
     const antwoord = await documenten(lijst, bewaring).lijst(FATIMA, 'M-1');
 
     const verwacht = {
@@ -151,6 +152,7 @@ describe('de bewaring bij de documenten (GET /meldingen/:id/documenten)', () => 
     };
     expect(antwoord).toEqual({
       zaaknummer,
+      cliënt,
       documenten: [
         { id: 'D-1', melding: 'M-1', toegevoegdOp: '2027-01-20T10:00:00+01:00', bewaring: verwacht },
         { id: 'D-2', melding: 'M-1', bewaring: verwacht },
@@ -162,7 +164,7 @@ describe('de bewaring bij de documenten (GET /meldingen/:id/documenten)', () => 
   it('zonder documenten wordt de bewaring niet opgevraagd; een weigering ook niet', async () => {
     const bewaring = lezer(M1);
 
-    const leeg = { zaaknummer, documenten: [] };
+    const leeg = { zaaknummer, cliënt, documenten: [] };
     expect(await documenten(async () => leeg, bewaring).lijst(FATIMA, 'M-1')).toEqual(leeg);
     await expect(documenten(weigert, bewaring).lijst(FATIMA, 'M-1')).rejects.toBeInstanceOf(NotFoundException);
     expect(bewaring.gevraagd).toEqual([]);

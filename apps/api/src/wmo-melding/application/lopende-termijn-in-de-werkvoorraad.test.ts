@@ -77,6 +77,7 @@ function opzet(meldingen: MeldingGegevens[], eersteVerstrekking: string | null =
     inzien: new MeldingInzien(lezer, schrijver, vandaag, {
       // Synthetische hulpvraag; in de lijsten mag ze niet voorkomen.
       inhoud: async () => ({
+        cliënt: null,
         reactietijden: [],
         correctietijden: [],
         documenttijden: [],

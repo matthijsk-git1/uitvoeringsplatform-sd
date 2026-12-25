@@ -14,6 +14,7 @@ import { InzendingAlOntvangen } from '../../inzending/inzending.js';
 import type { Documentopslag, Documenttransacties, OpgeslagenDocument } from './documentopslag.js';
 import { InvoerMetReden } from './melding-herverdelen.js';
 import { auditInNieuweTransactie, metAuditBijBezet } from '../../bezet/melding-bezet.js';
+import { type CliëntVanDeZaak, cliëntOmTeTonen } from './client-van-de-zaak.js';
 import { MeldingNietGevonden } from './melding-inzien.js';
 import { magBehandelen, type Medewerker } from './poorten.js';
 
@@ -27,7 +28,8 @@ import { magBehandelen, type Medewerker } from './poorten.js';
 //   document dat er al is, met een auditregel `toevoegen herhaald`; anders `409`. De eerste toets kijkt al, zodat er geen tweede
 //   object in de opslag komt. Onder de lock nog een keer: de eerste poging kan toen nog bezig zijn geweest.
 // - De lijst: per document een auditregel `raadplegen`, zoals de werkvoorraad per melding; de lijst
-//   toont persoonsgegevens (soort, onderwerp).
+//   toont persoonsgegevens (soort, onderwerp). Boven de lijst staat van wie de zaak is (R-052): zonder documenten is
+//   er daarom één auditregel, op de melding.
 // - Ophalen: eerst de inhoud, met controle van het SHA-256; dan de auditregel `raadplegen`; dan het
 //   antwoord. Zo staat er geen raadpleging in de audit als er niets is geleverd.
 // - Vrijgeven aan de inwoner: één keer, met een auditregel `vrijgeven`; daarna 409. De lock op de melding
@@ -67,6 +69,8 @@ interface Getoetst {
 /** De documenten bij een melding, met het nummer waaronder de zaak bekend is (R-051). */
 export interface DocumentenVoorDeConsulent {
   readonly zaaknummer: string;
+  /** Van wie de zaak is (R-052). */
+  readonly cliënt: CliëntVanDeZaak;
   readonly documenten: readonly DocumentVoorDeConsulent[];
 }
 
@@ -247,8 +251,15 @@ export class DocumentenBekijken {
             return { weigering: new MeldingNietGevonden() };
           }
           const documenten = await opslag.documenten(melding);
+          if (documenten.length === 0) await opslag.schrijfAudit(regel('raadplegen', 'melding', melding));
           for (const d of documenten) await opslag.schrijfAudit(regel('raadplegen', 'document', d.id));
-          return { gelukt: { zaaknummer: gegevens.zaaknummer, documenten: documenten.map(voorDeConsulent) } };
+          return {
+            gelukt: {
+              zaaknummer: gegevens.zaaknummer,
+              cliënt: cliëntOmTeTonen(await opslag.wieIsCliënt(melding)),
+              documenten: documenten.map(voorDeConsulent),
+            },
+          };
         },
       ),
     );

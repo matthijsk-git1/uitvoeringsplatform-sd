@@ -16,6 +16,7 @@ import type {
 import { parseStatus, type Status } from '../../domain/status.js';
 import { alsRetourtaak, alsTaaksoort, TAAKSOORTEN } from '../../domain/taak.js';
 import { vertaalLockTimeout } from '../../../bezet/lock-timeout.js';
+import { wieIsCliënt } from './client-lezen.js';
 
 export interface MeldingRecord {
   id: string;
@@ -231,7 +232,7 @@ export class MeldingOpslag implements MeldingenSchrijver, MeldingInhoudLezer, Op
   }
 
   /**
-   * Hulpvraag, document- en verslagmomenten, eerste verstrekking en de taken; de use case leest dit pas na de
+   * Van wie de zaak is, hulpvraag, document- en verslagmomenten, eerste verstrekking en de taken; de use case leest dit pas na de
    * toegangscontrole. De eigenaar van een taak leidt de use case af (ADR-0029).
    */
   async inhoud(gemeente: GemeenteId, id: string): Promise<MeldingInhoud> {
@@ -286,6 +287,7 @@ export class MeldingOpslag implements MeldingenSchrijver, MeldingInhoudLezer, Op
       .orderBy('taak.id')
       .execute();
     return {
+      cliënt: await wieIsCliënt(db, id),
       reactietijden: reacties.map((r) => ({ versie: r.versie, tijdstip: new Date(r.tijdstip).toISOString() })),
       correctietijden: correcties.map((v) => ({
         ingediendOp: new Date(v.ingediend_op).toISOString(),

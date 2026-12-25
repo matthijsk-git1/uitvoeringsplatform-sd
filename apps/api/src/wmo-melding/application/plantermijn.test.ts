@@ -152,6 +152,7 @@ describe('de plantermijn en het ontvangsttijdstip (golden cases GC-027 t/m GC-03
       () => kalenderdatum('2026-11-23'),
       {
         inhoud: async () => ({
+          cliënt: null,
           reactietijden: [],
           correctietijden: [],
           documenttijden: [],

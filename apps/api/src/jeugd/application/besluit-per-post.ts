@@ -1,5 +1,6 @@
 import { dagInNederland } from '../../kalender/domain/dag-in-nederland.js';
 import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
+import { naamVan } from '../../personen/domain/naam.js';
 import {
   type Besluitstand,
   redenVoorBevoegdheid,
@@ -17,7 +18,6 @@ import {
 } from './eigen-aanvraag.js';
 import { auditregelVanMedewerker, type Jeugdmedewerker } from './jeugdmedewerker.js';
 import type { Jeugdwerkopslag, Jeugdwerktransacties } from './jeugdwerkopslag.js';
-import { naamVan } from './jeugdzaken-behandelen.js';
 import type { KinderenToetsen } from './kinderen-toetsen.js';
 import type { Toewijzingsberichten } from './toewijzingsberichten.js';
 

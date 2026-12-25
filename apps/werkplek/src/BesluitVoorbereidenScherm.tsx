@@ -1,3 +1,4 @@
+import { Cliëntregel } from './Clientregel';
 import { Schermkop } from './Schermkop';
 import { Datumcontrole } from './Datumcontrole';
 import { useFocusNa } from './focus-na';
@@ -182,6 +183,7 @@ export function BesluitVoorbereidenScherm({ id, peildatum }: { id: string; peild
         bij="bij melding"
         zaaknummer={stand.soort === 'gevonden' ? stand.beschikking.zaaknummer : undefined}
       />
+      {stand.soort === 'gevonden' && <Cliëntregel cliënt={stand.beschikking.cliënt} />}
       <Uitkomstplek id={UITKOMST} bericht={bericht}>
         {stand.soort === 'gesloten' && (
           <Mededeling soort="fout" rol="alert">

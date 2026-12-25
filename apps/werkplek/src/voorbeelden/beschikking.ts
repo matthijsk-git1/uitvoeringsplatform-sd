@@ -1,4 +1,5 @@
 import { type Beschikking, type BeschikkingMetAanvraag, beschikkingSchema } from '../bff/besluit';
+import { kees } from './client';
 
 // Voorbeelden van de beschikking bij een melding, zoals de BFF ze geeft (`GET /api/meldingen/:id/beschikking`, R-028).
 // Alleen synthetisch, met vaste datums: de melding M-6 van 20 oktober 2026, de aanvraag van 17 november 2026. De
@@ -12,12 +13,18 @@ const voorziening = { id: 'hulp-bij-het-huishouden', naam: 'hulp bij het huishou
 /** Nog geen aanvraag: alleen de lijst met voorzieningen van de gemeente. */
 export const zonderAanvraag: Beschikking = {
   zaaknummer: '2026-000006',
+  cliënt: kees,
   aanvraag: null,
   voorzieningen: [{ id: 'begeleiding', naam: 'begeleiding' }, voorziening],
 };
 
 /** De gemeente heeft geen voorzieningen ingesteld. */
-export const zonderVoorzieningen: Beschikking = { zaaknummer: '2026-000006', aanvraag: null, voorzieningen: [] };
+export const zonderVoorzieningen: Beschikking = {
+  zaaknummer: '2026-000006',
+  cliënt: kees,
+  aanvraag: null,
+  voorzieningen: [],
+};
 
 const aanvraag: BeschikkingMetAanvraag['aanvraag'] = {
   id: 'A-6',
@@ -57,6 +64,7 @@ const volledig = {
 /** Een aanvraag via het portaal, nog geen concept. */
 export const zonderConcept: BeschikkingMetAanvraag = {
   zaaknummer: '2026-000006',
+  cliënt: kees,
   aanvraag,
   toets: 'altijd',
   stand: null,

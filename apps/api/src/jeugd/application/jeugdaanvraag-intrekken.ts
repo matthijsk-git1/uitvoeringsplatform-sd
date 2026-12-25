@@ -1,6 +1,7 @@
 import { type Intrekking, type Intrekweg, toetsIntrekking } from '../../intrekking/domain/intrekking.js';
 import { dagInNederland } from '../../kalender/domain/dag-in-nederland.js';
 import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
+import { naamVan } from '../../personen/domain/naam.js';
 import { type Bekendmakingskanaal, kanaalVoor, redenVoorBevoegdheid } from '../domain/besluit.js';
 import type { Gezagsuitkomst } from '../domain/bevoegdheid.js';
 import {
@@ -22,7 +23,7 @@ import {
 } from './eigen-aanvraag.js';
 import { auditregelVanMedewerker, type Jeugdmedewerker } from './jeugdmedewerker.js';
 import type { Jeugdwerkopslag, Jeugdwerktransacties, VastgelegdeIntrekking } from './jeugdwerkopslag.js';
-import { naamVan, zaakdeelVan } from './jeugdzaken-behandelen.js';
+import { zaakdeelVan } from './jeugdzaken-behandelen.js';
 import type { GetoetsteAanvrager, KinderenToetsen } from './kinderen-toetsen.js';
 
 // R-049 Een aanvraag jeugdhulp intrekken (docs/context/jeugd/regels.md; ADR-0045, aanvulling Jeugd). De ouder die aanvroeg, laat weten

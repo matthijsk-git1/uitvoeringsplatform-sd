@@ -139,6 +139,51 @@ geval "compose: cluster, zwaar en de images van anderen" "ja ja ja" pull_request
 scenarios_zegt "een pad onder infra/" alle
 geval "een script van het cluster" "ja ja nee" pull_request "$basis" "$clusterscript"
 scenarios_zegt "een pad onder scripts/cluster/" alle
+# Elk bestand in scripts/cluster/: alle scenario's, behalve de scripts die in cluster.sh pas na de scenario's draaien
+# (ADR-0021, aanvulling 2026-12-25). Een nieuw script telt als uitrol tot iemand het hier en in wijzigingen.sh toevoegt.
+NA_DE_SCENARIOS="back-up.sh herstel.sh herstelzaken.sh oefen-herstel.sh oefen-uitval.sh vernietig.sh"
+na_paden=()
+for naam in $NA_DE_SCENARIOS; do na_paden+=("scripts/cluster/$naam"); done
+tak herstel-en-oefeningen; schrijf docs/a.md "${na_paden[@]}"; na=$(commit "alle scripts die na de scenario's draaien")
+geval "alleen scripts die na de scenario's draaien" "ja ja nee" pull_request "$basis" "$na"
+scenarios_zegt "alleen scripts die na de scenario's draaien ($NA_DE_SCENARIOS)" cluster
+for bestand in scripts/cluster/* scripts/cluster/een-nieuw-script.sh; do
+  naam="${bestand##*/}"
+  [[ " $NA_DE_SCENARIOS " != *" $naam "* ]] || continue
+  tak "cluster-$naam"; schrijf "$bestand"; alleen=$(commit "alleen $naam")
+  geval "alleen $naam" "ja ja nee" pull_request "$basis" "$alleen"
+  scenarios_zegt "alleen $naam" alle
+done
+tak herstel-en-op; schrijf scripts/cluster/herstel.sh scripts/cluster/op.sh; herstel_en_op=$(commit "herstel en uitrol")
+geval "een herstelscript en de uitrol" "ja ja nee" pull_request "$basis" "$herstel_en_op"
+scenarios_zegt "een herstelscript en de uitrol" alle
+tak op-en-uitval; schrijf scripts/cluster/op.sh scripts/cluster/oefen-uitval.sh scripts/cluster/vernietig.sh
+op_en_uitval=$(commit "uitrol en oefening")
+geval "de uitrol en daarna in de lijst een oefening" "ja ja nee" pull_request "$basis" "$op_en_uitval"
+scenarios_zegt "de uitrol en daarna in de lijst een oefening" alle
+# De uitzondering klopt alleen zolang die scripts niets doen voor of tijdens de scenario's: niet in cluster.sh tot en
+# met specificaties.sh, en niet vanuit een script dat dan draait.
+roept_aan() { # script, op stdin de tekst: staat er een regel die dit script uitvoert of inleest?
+  # Geen grep -q: die stopt bij de eerste treffer, en met pipefail telt de afgebroken eerste grep dan als "nee".
+  grep -v '^ *#' | grep -cE "(^|[^[:alnum:]_])(bash|source|\\.) +[^ ]*${1//./\\.}([^[:alnum:]]|\$)" >/dev/null
+}
+tot_en_met_scenarios=$(sed '/^bash scripts\/cluster\/specificaties\.sh/q' scripts/ci/cluster.sh)
+if ! printf '%s\n' "$tot_en_met_scenarios" | roept_aan specificaties.sh || ! roept_aan oefen-herstel.sh <scripts/ci/cluster.sh; then
+  echo "FOUT: cluster.sh roept specificaties.sh of oefen-herstel.sh niet meer aan zoals deze test verwacht"; fouten=$((fouten + 1))
+fi
+for naam in $NA_DE_SCENARIOS; do
+  te_vroeg=""
+  [ -f "scripts/cluster/$naam" ] || te_vroeg="bestaat niet meer"
+  ! printf '%s\n' "$tot_en_met_scenarios" | roept_aan "$naam" || te_vroeg="draait in cluster.sh voor of tijdens de scenario's"
+  for bestand in op gedeeld controleer-afscherming netwerkcontroles specificaties; do
+    ! roept_aan "$naam" <"scripts/cluster/$bestand.sh" || te_vroeg="wordt gebruikt door $bestand.sh"
+  done
+  if [ -n "$te_vroeg" ]; then
+    echo "FOUT: $naam $te_vroeg, en hoort dan bij de uitrol"; fouten=$((fouten + 1))
+  else
+    echo "ok: $naam draait pas na de scenario's"
+  fi
+done
 geval "pull request zonder wijziging" "ja ja ja" pull_request "$basis" "$leeg"
 scenarios_zegt "geen gewijzigd pad" alle
 geval "BASE leeg" "ja ja ja" pull_request "" "$documenten"

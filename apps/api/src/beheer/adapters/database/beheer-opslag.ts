@@ -9,7 +9,14 @@ import { jeugdOpenWerk } from '../../../jeugd/adapters/database/open-werk.js';
 import type { Doel } from '../../../autorisatie/domain/doel.js';
 import { DOMEINEN, type Domein } from '../../../autorisatie/domain/doelomschrijving.js';
 import { parseRolInTeam } from '../../../autorisatie/domain/teamrollen.js';
-import type { Beheeropslag, Beheertransacties, MedewerkerRij, TeamRij } from '../../application/poorten.js';
+import type {
+  Beheeropslag,
+  Beheertransacties,
+  MedewerkerRij,
+  Teamwijziging,
+  TeamRij,
+} from '../../application/poorten.js';
+import { SOORTEN_TEAMWIJZIGING } from '../../domain/beheer.js';
 
 // De opslag van het beheer (R-023, ADR-0035). `databases` verbindt als teambeheer_<gemeente> (migratie 0027,
 // `leesTeambeheerConfiguratie`), niet als de app-rol: die mag teams alleen lezen. Elke transactie zet eerst de
@@ -61,6 +68,12 @@ const medewerkerUit = (rij: { id: string; weergavenaam: string; ingelogd: string
   ingelogd: rij.ingelogd !== null,
 });
 
+function soortUit(waarde: string): Teamwijziging['soort'] {
+  const soort = SOORTEN_TEAMWIJZIGING.find((s) => s === waarde);
+  if (soort === undefined) throw new Error(`Onbekende wijziging van een team: ${JSON.stringify(waarde)}`);
+  return soort;
+}
+
 /** Het doel waarmee de triggers vastleggen: teams en leden (migratie 0026) een ander dan de inrichting (migratie 0065). */
 async function zetDoel(trx: Transaction<Schema>, doel: Doel): Promise<void> {
   await sql`select set_config('uitvoeringsplatform.doel', ${doel}, true)`.execute(trx);
@@ -101,6 +114,29 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Beheeropslag 
         rol: parseRolInTeam(r.rol),
         naam: r.weergavenaam,
         ingelogd: r.ingelogd !== null,
+      }));
+    },
+    // Alleen de view van migratie 0077: op de geschiedenis zelf heeft deze rol geen rechten.
+    wijzigingen: async (team, hoogstens) => {
+      const rijen = await trx
+        .selectFrom('teamwijziging as w')
+        .leftJoin('medewerker as a', 'a.id', 'w.actor')
+        .leftJoin('medewerker as m', 'm.id', 'w.medewerker')
+        .select(['w.tijdstip', 'w.soort', 'w.actor', 'w.actortype', 'w.naam', 'w.naam_oud', 'w.medewerker', 'w.rol'])
+        .select(['a.weergavenaam as naam_actor', 'm.weergavenaam as naam_lid'])
+        .where('w.team', '=', team)
+        .orderBy('w.tijdstip', 'desc')
+        .orderBy('w.id', 'desc')
+        .limit(hoogstens)
+        .execute();
+      return rijen.map((r) => ({
+        tijdstip: r.tijdstip,
+        soort: soortUit(r.soort),
+        door: r.actortype === 'medewerker' ? { id: r.actor, naam: r.naam_actor } : null,
+        naam: r.naam,
+        naamOud: r.naam_oud,
+        lid: r.medewerker === null ? null : { id: r.medewerker, naam: r.naam_lid },
+        rol: r.rol === null ? null : parseRolInTeam(r.rol),
       }));
     },
     medewerkers: async () => (await medewerkersMetInlog(trx).execute()).map(medewerkerUit),

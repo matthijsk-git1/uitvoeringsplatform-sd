@@ -138,6 +138,7 @@ const GEDEELDE_TABELLEN = [
   'team_geschiedenis',
   'teamlid_geschiedenis',
   'medewerker_geschiedenis',
+  'teamwijziging',
   'herkomst',
   'persoon',
   'afwezigheid',

@@ -94,9 +94,11 @@ const vraag = async (methode: string, pad: string, token?: string, body?: unknow
 
 const ROUTES: [string, string, unknown?][] = [
   ['GET', '/beheer/teams'],
+  ['GET', '/beheer/teams/noord'],
   ['GET', '/beheer/medewerkers'],
   ['POST', '/beheer/teams', { naam: 'Team Oost' }],
   ['PUT', '/beheer/teams/noord/naam', { naam: 'Team N' }],
+  ['POST', '/beheer/teams/noord/nieuwe-zaken', {}],
   ['POST', '/beheer/teams/noord/leden', { medewerker: FATIMA, rol: 'teamleider' }],
   ['POST', '/beheer/teams/noord/leden/beeindigen', { medewerker: FATIMA, rol: 'consulent' }],
   ['POST', '/beheer/medewerkers', { id: DAAN, naam: 'Daan Synthetisch' }],
@@ -135,6 +137,36 @@ describe('wie mag (BE-S1, BE-S3)', () => {
 });
 
 describe('de beheerder', () => {
+  it('GET /beheer/teams/:team: het team en de laatste wijzigingen; onbekend 404, een ID van de verkeerde vorm 400', async () => {
+    const token = await tokenVan(['beheerder']);
+    await vraag('PUT', '/beheer/teams/noord/naam', token, { naam: 'Team N' });
+    const antwoord = await vraag('GET', '/beheer/teams/noord', token);
+
+    expect(antwoord.status).toBe(200);
+    expect(antwoord.headers.get('cache-control')).toBe('no-store');
+    const { team, wijzigingen, meer } = (await antwoord.json()) as {
+      team: { id: string; naam: string };
+      wijzigingen: unknown;
+      meer: boolean;
+    };
+    expect([team.id, team.naam, meer]).toEqual(['noord', 'Team N', false]);
+    expect(wijzigingen).toEqual([
+      {
+        tijdstip: '2026-11-16T09:00:00.000Z',
+        soort: 'naam gewijzigd',
+        door: { id: 'u-bram', naam: null },
+        naam: 'Team N',
+        naamOud: 'Team Noord',
+        lid: null,
+        rol: null,
+      },
+    ]);
+    expect((await vraag('GET', '/beheer/teams/west', token)).status).toBe(404);
+    const audit = opslag.audit.length;
+    expect((await vraag('GET', '/beheer/teams/a%20b', token)).status).toBe(400);
+    expect(opslag.audit).toHaveLength(audit);
+  });
+
   it('GET /beheer/teams: de teams van de eigen gemeente, no-store, een auditregel per team', async () => {
     const antwoord = await vraag('GET', '/beheer/teams', await tokenVan(['beheerder']));
 

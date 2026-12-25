@@ -11,6 +11,7 @@ import {
   type DocumentBijDeMelding,
   type EigenTeam,
   type Teamrol,
+  type Teamwijziging,
   type TeamVoorDeBeheerder,
   type UitkomstBeheer,
   type Documentsoort,
@@ -58,7 +59,7 @@ import {
 } from '../context.ts';
 import { randomUUID } from 'node:crypto';
 import { bsnBij } from '../bsn.ts';
-import { gebruikerId, token } from './aanmelden.ts';
+import { gebruikerId, token, wieIs } from './aanmelden.ts';
 
 // API-driver (ADR-0016): alle HTTP-details staan hier, niet in de DSL.
 
@@ -92,6 +93,12 @@ interface BeschikkingVanDeApi {
   vast: { verslag: { versie: number } | null };
   teruggestuurd: { reden: string } | null;
 }
+
+/** De wijzigingen van een lidmaatschap in de woorden van de specificatie (AUD-075); de rest is "iets anders". */
+const WAT: Readonly<Record<string, Teamwijziging['wat']>> = {
+  'lid toegevoegd': 'lid toegevoegd',
+  'lidmaatschap beeindigd': 'lidmaatschap beëindigd',
+};
 
 /** Een toekenning met elk verplicht deel (R-028); synthetisch, met vaste datums. */
 const TOEKENNING = {
@@ -608,6 +615,24 @@ export class WerkMetHetPlatformViaDeApi extends WerkMetHetPlatform {
       const team = teamBijId(t.id);
       return team === undefined ? [] : [{ team, leden: t.leden.map(({ naam, rol }) => ({ naam, rol })) }];
     });
+  }
+
+  async laatsteWijzigingen(team: string): Promise<readonly Teamwijziging[]> {
+    const pad = `/beheer/teams/${encodeURIComponent(idVanTeam(team))}`;
+    const antwoord = await this.#vraag(pad);
+    if (antwoord.status !== 200) throw new Error(`GET ${pad}: ${antwoord.status}`);
+    const { wijzigingen } = (await antwoord.json()) as {
+      wijzigingen: { soort: string; door: { id: string } | null; lid: { id: string } | null; rol: string | null }[];
+    };
+    const gemeente = gemeenteVan(this.#consulent);
+    return Promise.all(
+      wijzigingen.map(async ({ soort, door, lid, rol }) => ({
+        wat: WAT[soort] ?? 'iets anders',
+        lid: lid && (await wieIs(lid.id, gemeente)),
+        rol,
+        door: door === null ? 'het beheer' : await wieIs(door.id, gemeente),
+      })),
+    );
   }
 
   async maakTeam(team: string): Promise<UitkomstBeheer> {

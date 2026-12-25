@@ -3,7 +3,7 @@ import type { GemeenteId } from '../../gemeente/gemeente.js';
 import { MeldingBezet } from '../../bezet/melding-bezet.js';
 import type { Domein } from '../../autorisatie/domain/doelomschrijving.js';
 import type { RolInTeam } from '../../autorisatie/domain/teamrollen.js';
-import type { Beheeropslag, Beheertransacties, MedewerkerRij, TeamRij } from './poorten.js';
+import type { Beheeropslag, Beheertransacties, MedewerkerRij, Teamwijziging, TeamRij } from './poorten.js';
 
 /** De stand van één gemeente in het geheugen. Synthetisch. */
 export interface Stand {
@@ -16,6 +16,19 @@ export interface Stand {
   ingelogd: string[];
   /** Per `team|medewerker` het aantal meldingen dat niet is afgerond. */
   open: Record<string, number>;
+  /** Wat de trigger van migratie 0026 en 0065 over een team vastlegt, de oudste eerst; een medewerker alleen met het ID. */
+  geschiedenis: Vastgelegd[];
+}
+
+interface Vastgelegd {
+  team: string;
+  tijdstip: Date;
+  soort: Teamwijziging['soort'];
+  actor: string;
+  naam?: string;
+  naamOud?: string;
+  medewerker?: string;
+  rol?: RolInTeam;
 }
 
 export const legeStand = (): Stand => ({
@@ -25,6 +38,7 @@ export const legeStand = (): Stand => ({
   medewerkers: [],
   ingelogd: [],
   open: {},
+  geschiedenis: [],
 });
 
 /**
@@ -37,6 +51,8 @@ export class GeheugenBeheeropslag implements Beheertransacties {
   readonly audit: { gemeente: GemeenteId; regel: AuditRegel }[] = [];
   readonly actoren: string[] = [];
   bezet = false;
+  /** De klok van de geschiedenis. */
+  nu = () => new Date('2026-11-16T09:00:00Z');
 
   stand(gemeente: GemeenteId): Stand {
     let s = this.standen.get(gemeente);
@@ -67,6 +83,9 @@ export class GeheugenBeheeropslag implements Beheertransacties {
       ...t,
       ontvangtNieuweZaken: s.ontvangend[t.domein] === t.id,
     });
+    const legVast = (team: string, soort: Vastgelegd['soort'], rest: Partial<Vastgelegd> = {}) =>
+      void s.geschiedenis.push({ team, soort, tijdstip: this.nu(), actor, ...rest });
+    const wie = (id: string) => ({ id, naam: s.medewerkers.find((m) => m.id === id)?.naam ?? null });
     const opslag: Beheeropslag = {
       vergrendelTeam: (team) => vergrendel(`team:${team}`),
       vergrendelMedewerker: (m) => vergrendel(`medewerker:${m}`),
@@ -75,6 +94,10 @@ export class GeheugenBeheeropslag implements Beheertransacties {
       ontvangendTeam: async (domein) => s.ontvangend[domein],
       kiesOntvangendTeam: async (domein, team) => {
         eis(`team:${team}`);
+        const vorige = s.ontvangend[domein];
+        if (vorige === team) return;
+        if (vorige !== null) legVast(vorige, 'nieuwe zaken elders');
+        legVast(team, 'nieuwe zaken hier');
         s.ontvangend[domein] = team;
       },
       leden: async (teams) =>
@@ -85,24 +108,45 @@ export class GeheugenBeheeropslag implements Beheertransacties {
             naam: s.medewerkers.find((m) => m.id === l.medewerker)?.naam ?? null,
             ingelogd: s.ingelogd.includes(l.medewerker),
           })),
+      wijzigingen: async (team, hoogstens) =>
+        s.geschiedenis
+          .filter((g) => g.team === team)
+          .reverse()
+          .slice(0, hoogstens)
+          .map((g) => ({
+            tijdstip: g.tijdstip,
+            soort: g.soort,
+            door: wie(g.actor),
+            naam: g.naam ?? null,
+            naamOud: g.naamOud ?? null,
+            lid: g.medewerker === undefined ? null : wie(g.medewerker),
+            rol: g.rol ?? null,
+          })),
       medewerkers: async () => s.medewerkers.map(metInlog),
       medewerker: async (id) => s.medewerkers.filter((m) => m.id === id).map(metInlog)[0],
       openWerk: async (team, medewerker) => s.open[`${team}|${medewerker}`] ?? 0,
       maakTeam: async (team) => {
         eis(`team:${team.id}`);
         s.teams.push({ ...team });
+        legVast(team.id, 'team aangemaakt', { naam: team.naam });
       },
       hernoemTeam: async (team) => {
         eis(`team:${team.id}`);
+        const naamOud = s.teams.find((t) => t.id === team.id)?.naam;
+        if (naamOud !== undefined && naamOud !== team.naam) {
+          legVast(team.id, 'naam gewijzigd', { naam: team.naam, naamOud });
+        }
         s.teams = s.teams.map((t) => (t.id === team.id ? { ...t, naam: team.naam } : t));
       },
       voegLidToe: async (team, medewerker, rol) => {
         eis(`team:${team}`);
         s.leden.push({ team, medewerker, rol });
+        legVast(team, 'lid toegevoegd', { medewerker, rol });
       },
       beeindigLid: async (team, medewerker, rol) => {
         eis(`team:${team}`);
         s.leden = s.leden.filter((l) => !(l.team === team && l.medewerker === medewerker && l.rol === rol));
+        legVast(team, 'lidmaatschap beeindigd', { medewerker, rol });
       },
       voegMedewerkerToe: async (m) => {
         eis(`medewerker:${m.id}`);

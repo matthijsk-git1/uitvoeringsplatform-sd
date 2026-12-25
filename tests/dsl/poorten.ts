@@ -202,6 +202,17 @@ export interface TeamVoorDeBeheerder {
   readonly leden: readonly LidOpNaam[];
 }
 
+/**
+ * Een wijziging van een team zoals de beheerder haar op de pagina van het team ziet (AUD-075). `lid` en `door` zijn namen uit de
+ * specificatie, of "een ander". Van wat geen lidmaatschap is, alleen dat het iets anders was.
+ */
+export interface Teamwijziging {
+  readonly wat: 'lid toegevoegd' | 'lidmaatschap beëindigd' | 'iets anders';
+  readonly lid: string | null;
+  readonly rol: string | null;
+  readonly door: string;
+}
+
 /** Een eigen team van de teamleider met de consulenten op naam (ADR-0034); null is een consulent zonder naam. */
 export interface EigenTeam {
   readonly team: string;
@@ -469,6 +480,8 @@ export abstract class WerkMetHetPlatform extends Ability {
   abstract mijnTeams(): Promise<readonly EigenTeam[] | 'geweigerd'>;
   /** Als beheerder: de teams van de gemeente met de leden op naam en rol; alleen de teams van dit scenario (BH9). */
   abstract teamsVanDeGemeente(): Promise<readonly TeamVoorDeBeheerder[]>;
+  /** Als beheerder: wat er aan dit team het laatst veranderde, de laatste eerst (AUD-075). */
+  abstract laatsteWijzigingen(team: string): Promise<readonly Teamwijziging[]>;
   /** Een team aanmaken; het ID maakt het systeem (BH1). Een lege naam is "zonder naam". */
   abstract maakTeam(team: string): Promise<UitkomstBeheer>;
   abstract hernoemTeam(team: string, nieuweNaam: string): Promise<UitkomstBeheer>;

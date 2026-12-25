@@ -5,6 +5,7 @@ import {
   type Geschiedenisregel,
   type LidOpNaam,
   type Teamrol,
+  type Teamwijziging,
   type UitkomstBeheer,
   WerkMetHetPlatform,
 } from './poorten.ts';
@@ -20,10 +21,12 @@ type Wie = { readonly name: string };
 // Per scenario: de laatste uitkomst per actor, wat de beheerder zag, de teams van de teamleider en de nieuwe medewerker.
 const uitkomsten = new Map<string, UitkomstBeheer>();
 const gezien = new Map<string, readonly { team: string; leden: readonly LidOpNaam[] }[]>();
+const gelezen = new Map<string, readonly Teamwijziging[]>();
 let nieuweMedewerker: string | undefined;
 export function nieuwScenario(): void {
   uitkomsten.clear();
   gezien.clear();
+  gelezen.clear();
   nieuweMedewerker = undefined;
 }
 
@@ -50,6 +53,11 @@ const moetLukken = (actor: Wie, wat: string, uitkomst: UitkomstBeheer): void => 
 export const BekijkDeTeams = () =>
   Interaction.where('#actor bekijkt de teams', async (actor) => {
     gezien.set(actor.name, await WerkMetHetPlatform.as(actor).teamsVanDeGemeente());
+  });
+
+export const BekijkDeLaatsteWijzigingen = (team: string) =>
+  Interaction.where(`#actor bekijkt de laatste wijzigingen van ${team}`, async (actor) => {
+    gelezen.set(actor.name, await WerkMetHetPlatform.as(actor).laatsteWijzigingen(team));
   });
 
 export const MaakEenTeam = (team: string) =>
@@ -157,6 +165,14 @@ export const LedenZoalsDeBeheerderZeZag = (team: string) =>
     return gevonden.leden
       .map((l) => ({ wie: voornaam(l.naam), rol: l.rol }))
       .sort((a, b) => (a.wie ?? '').localeCompare(b.wie ?? ''));
+  });
+
+/** De bovenste van de wijzigingen die de beheerder zag. */
+export const LaatsteWijziging = () =>
+  Question.about('de laatste wijziging van het team', (actor): Teamwijziging => {
+    const laatste = gelezen.get(actor.name)?.[0];
+    if (!laatste) throw new Error(`${actor.name} zag geen wijzigingen`);
+    return laatste;
   });
 
 /** De consulenten op naam (voornaam, op volgorde) van een eigen team van de teamleider (ADR-0034). */

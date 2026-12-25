@@ -151,6 +151,32 @@ describe('wijzigingen als teambeheer_<gemeente>, met de beheerder als actor', ()
     ]);
   });
 
+  it('één team met de laatste wijzigingen: wie, wanneer en wat, ook van de beheerrol; en welk team nieuwe zaken krijgt (AUD-075)', async () => {
+    const team = await nieuwTeam('Team Oost');
+    const m = await nieuweMedewerker('Mila Synthetisch');
+    await beheren().voegLidToe(BRAM, team, { medewerker: m, rol: 'teamleider' });
+    await beheren().hernoemTeam(BRAM, team, { naam: 'Team Oost-West' });
+    // Buiten de werkplek om, zoals scripts/lokaal.sh: de trigger legt de beheerrol vast.
+    await vd.insertInto('teamlid').values({ team, medewerker: m, rol: 'consulent' }).execute();
+
+    const { team: nu, wijzigingen, meer } = await beheren().team(BRAM, team);
+    expect([nu.naam, nu.leden.length, meer]).toEqual(['Team Oost-West', 2, false]);
+    const mila = { id: m, naam: 'Mila Synthetisch' };
+    expect(
+      wijzigingen.map(({ soort, door, naam, naamOud, lid, rol }) => [soort, door, naamOud, naam, lid, rol]),
+    ).toEqual([
+      ['lid toegevoegd', null, null, null, mila, 'consulent'],
+      ['naam gewijzigd', { id: BRAM.id, naam: null }, 'Team Oost', 'Team Oost-West', null, null],
+      ['lid toegevoegd', { id: BRAM.id, naam: null }, null, null, mila, 'teamleider'],
+      ['team aangemaakt', { id: BRAM.id, naam: null }, null, 'Team Oost', null, null],
+    ]);
+    expect(wijzigingen.every((w) => w.tijdstip instanceof Date)).toBe(true);
+    expect((await auditOver(vd, team)).slice(-2).map((a) => a.handeling)).toEqual([
+      'raadplegen',
+      'geschiedenis raadplegen',
+    ]);
+  });
+
   it('lezen: een auditregel raadplegen per team en per medewerker in het antwoord', async () => {
     const team = await nieuwTeam('Team Lezen');
     const m = await nieuweMedewerker('Lena Synthetisch');

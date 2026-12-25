@@ -1294,13 +1294,21 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ### Teams en medewerkers
 
-#### De teams met hun leden op naam en rol (Anker nog zonder leden), en de medewerkers met het ID
+#### De teams met teamleider, aantal leden en of ze nieuwe zaken krijgen, en de medewerkers met het ID
 
-![Teams en medewerkers, De teams met hun leden op naam en rol (Anker nog zonder leden), en de medewerkers met het ID](werkplek/beheer--lijsten.png)
+![Teams en medewerkers, De teams met teamleider, aantal leden en of ze nieuwe zaken krijgen, en de medewerkers met het ID](werkplek/beheer--lijsten.png)
 
-#### Een team van Jeugd en een team van de Wmo, elk met de rollen van het eigen domein (ADR-0042)
+#### Een team van Jeugd en een team van de Wmo (ADR-0042)
 
-![Teams en medewerkers, Een team van Jeugd en een team van de Wmo, elk met de rollen van het eigen domein (ADR-0042)](werkplek/beheer--twee-domeinen.png)
+![Teams en medewerkers, Een team van Jeugd en een team van de Wmo (ADR-0042)](werkplek/beheer--twee-domeinen.png)
+
+#### Een team gezocht op de naam van een lid: hoeveel er over zijn, en alleen dat team (AUD-075)
+
+![Teams en medewerkers, Een team gezocht op de naam van een lid: hoeveel er over zijn, en alleen dat team (AUD-075)](werkplek/beheer--gezocht.png)
+
+#### Geen team met deze tekst: dat staat er, zonder lege tabel
+
+![Teams en medewerkers, Geen team met deze tekst: dat staat er, zonder lege tabel](werkplek/beheer--niets-gevonden.png)
 
 #### Nog geen teams: alleen team aanmaken
 
@@ -1314,26 +1322,6 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Teams en medewerkers, Een team zonder naam: de API weigert (422), de reden in woorden bij het veld](werkplek/beheer--naam-ongeldig.png)
 
-#### De vraag voordat nieuwe meldingen bij een ander team binnenkomen (AUD-017)
-
-![Teams en medewerkers, De vraag voordat nieuwe meldingen bij een ander team binnenkomen (AUD-017)](werkplek/beheer--nieuwe-zaken-vraag.png)
-
-#### Een team zonder teamleider krijgt geen nieuwe meldingen: geweigerd (422), met wat er eerst moet
-
-![Teams en medewerkers, Een team zonder teamleider krijgt geen nieuwe meldingen: geweigerd (422), met wat er eerst moet](werkplek/beheer--nieuwe-zaken-geweigerd.png)
-
-#### De vraag voor het beëindigen van een lidmaatschap
-
-![Teams en medewerkers, De vraag voor het beëindigen van een lidmaatschap](werkplek/beheer--lid-beeindigen.png)
-
-#### Een consulent met open meldingen in het team: beëindigen geweigerd (422, BH8)
-
-![Teams en medewerkers, Een consulent met open meldingen in het team: beëindigen geweigerd (422, BH8)](werkplek/beheer--nog-werk.png)
-
-#### Een lidmaatschap beëindigd: de bevestiging bovenaan
-
-![Teams en medewerkers, Een lidmaatschap beëindigd: de bevestiging bovenaan](werkplek/beheer--lid-beeindigd.png)
-
 #### Een medewerker met een ID dat geen account-ID is: de API weigert (400), de vorm in woorden
 
 ![Teams en medewerkers, Een medewerker met een ID dat geen account-ID is: de API weigert (400), de vorm in woorden](werkplek/beheer--id-geen-account.png)
@@ -1345,6 +1333,44 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 #### De lijsten zijn niet op te halen: geen formulieren
 
 ![Teams en medewerkers, De lijsten zijn niet op te halen: geen formulieren](werkplek/beheer--niet-opgehaald.png)
+
+### Eén team beheren
+
+#### De leden met naam, ID en rol, waar nieuwe meldingen binnenkomen, de naam en de laatste wijzigingen
+
+![Eén team beheren, De leden met naam, ID en rol, waar nieuwe meldingen binnenkomen, de naam en de laatste wijzigingen](werkplek/beheer-team--team.png)
+
+#### Een team zonder leden, waar geen nieuwe meldingen meer binnenkomen
+
+![Eén team beheren, Een team zonder leden, waar geen nieuwe meldingen meer binnenkomen](werkplek/beheer-team--nog-geen-leden.png)
+
+#### Een team van Jeugd (ADR-0042), waar nog niets aan veranderde
+
+![Eén team beheren, Een team van Jeugd (ADR-0042), waar nog niets aan veranderde](werkplek/beheer-team--jeugd-zonder-wijzigingen.png)
+
+#### De vraag voordat nieuwe meldingen bij een ander team binnenkomen (AUD-017)
+
+![Eén team beheren, De vraag voordat nieuwe meldingen bij een ander team binnenkomen (AUD-017)](werkplek/beheer-team--nieuwe-zaken-vraag.png)
+
+#### Een team zonder teamleider krijgt geen nieuwe meldingen: geweigerd (422), met wat er eerst moet
+
+![Eén team beheren, Een team zonder teamleider krijgt geen nieuwe meldingen: geweigerd (422), met wat er eerst moet](werkplek/beheer-team--nieuwe-zaken-geweigerd.png)
+
+#### De vraag voor het beëindigen van een lidmaatschap
+
+![Eén team beheren, De vraag voor het beëindigen van een lidmaatschap](werkplek/beheer-team--lid-beeindigen.png)
+
+#### Een consulent met open meldingen in het team: beëindigen geweigerd (422, BH8)
+
+![Eén team beheren, Een consulent met open meldingen in het team: beëindigen geweigerd (422, BH8)](werkplek/beheer-team--nog-werk.png)
+
+#### Een lidmaatschap beëindigd: de bevestiging bovenaan
+
+![Eén team beheren, Een lidmaatschap beëindigd: de bevestiging bovenaan](werkplek/beheer-team--lid-beeindigd.png)
+
+#### Een team dat er niet is: alleen de weg terug
+
+![Eén team beheren, Een team dat er niet is: alleen de weg terug](werkplek/beheer-team--niet-gevonden.png)
 
 ## Portaal
 

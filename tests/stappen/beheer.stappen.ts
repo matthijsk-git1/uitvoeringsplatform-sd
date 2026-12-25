@@ -5,11 +5,13 @@ import {
   AuditOverBeheer,
   BeeindigLidmaatschap,
   type Beheerobject,
+  BekijkDeLaatsteWijzigingen,
   BekijkDeTeams,
   ConsulentenVanEenEigenTeam,
   GeschiedenisVanTeam,
   HeeftElkeBeheerregelEenTijdstip,
   IsLid,
+  LaatsteWijziging,
   LedenZoalsDeBeheerderZeZag,
   MaakEenTeam,
   MerkDeAudittrailBij,
@@ -278,22 +280,48 @@ Then(
     ),
 );
 
+// --- Wat de beheerder van de geschiedenis ziet (AUD-075) ---
+
+When('{string} de laatste wijzigingen van {string} bekijkt', (beheerder: string, team: string) => {
+  laatste.consulent = beheerder;
+  return actorCalled(beheerder).attemptsTo(BekijkDeLaatsteWijzigingen(team));
+});
+
+Then(
+  new RegExp(
+    `^ziet "([^"]+)" als laatste wijziging dat "([^"]+)" het lidmaatschap van "([^"]+)" als ${ROL} heeft beëindigd$`,
+  ),
+  (kijker: string, door: string, lid: string, rol: Teamrol) =>
+    actorCalled(kijker).attemptsTo(
+      Ensure.that(LaatsteWijziging(), equals({ wat: 'lidmaatschap beëindigd' as const, lid, rol, door })),
+    ),
+);
+
 // --- De audittrail (R-005, BH6) ---
 
 /** Welke handelingen de zin noemt, zoals de trigger (een wijziging) of de API (raadplegen) ze schrijft. */
 const HANDELINGEN: Readonly<Record<string, readonly string[]>> = {
   geraadpleegd: ['raadplegen'],
+  'de geschiedenis geraadpleegd': ['geschiedenis raadplegen'],
   toegevoegd: ['toevoegen'],
   verwijderd: ['verwijderen'],
   'toegevoegd en gewijzigd': ['toevoegen', 'wijzigen'],
 };
 
 Then(
-  /^staat in de audittrail van gemeente "([^"]+)" dat "([^"]+)" (?:team "([^"]+)"|een lid van team "([^"]+)"|die medewerker) heeft (geraadpleegd|toegevoegd en gewijzigd|toegevoegd|verwijderd), met doel "([^"]+)" en tijdstip$/,
-  (gemeente: string, medewerker: string, team: string | null, lidVan: string | null, wat: string, doel: string) => {
+  /^staat in de audittrail van gemeente "([^"]+)" dat "([^"]+)" (?:(de geschiedenis van )?team "([^"]+)"|een lid van team "([^"]+)"|die medewerker) heeft (geraadpleegd|toegevoegd en gewijzigd|toegevoegd|verwijderd), met doel "([^"]+)" en tijdstip$/,
+  (
+    gemeente: string,
+    medewerker: string,
+    geschiedenis: string | null,
+    team: string | null,
+    lidVan: string | null,
+    wat: string,
+    doel: string,
+  ) => {
     const over: Beheerobject = team !== null ? { team } : lidVan !== null ? { lid: lidVan } : 'die medewerker';
     return actorCalled(TESTBEHEER).attemptsTo(
-      ...(HANDELINGEN[wat] ?? []).map((handeling) =>
+      ...(HANDELINGEN[geschiedenis === null ? wat : `de geschiedenis ${wat}`] ?? []).map((handeling) =>
         Ensure.that(AuditOverBeheer(gemeente, medewerker, over), contain({ handeling, doel })),
       ),
       Ensure.that(HeeftElkeBeheerregelEenTijdstip(gemeente, medewerker, over), isTrue()),

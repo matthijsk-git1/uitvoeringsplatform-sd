@@ -11,6 +11,7 @@ import {
   type DocumentBijDeMelding,
   type EigenTeam,
   type Teamrol,
+  type Teamwijziging,
   type TeamVoorDeBeheerder,
   type UitkomstBeheer,
   type NieuwContactmoment,
@@ -228,6 +229,10 @@ export class WerkMetHetPlatformViaDeBrowser extends WerkMetHetPlatform {
 
   teamsVanDeGemeente(): Promise<readonly TeamVoorDeBeheerder[]> {
     return beheerscherm.teamsVanDeGemeente(this.#ingelogd);
+  }
+
+  laatsteWijzigingen(team: string): Promise<readonly Teamwijziging[]> {
+    return beheerscherm.laatsteWijzigingen(this.#ingelogd, team);
   }
 
   maakTeam(team: string): Promise<UitkomstBeheer> {

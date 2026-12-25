@@ -267,3 +267,18 @@ en krijgen hetzelfde doel.
     oude team geen toegang. De beheerder wijst een teamleider aan, en die draagt de zaak over.
   - Welk team nieuwe zaken krijgt, gaat terug naar de keuze in de back-up, zoals de rest van de inrichting.
 - **Omkeerbaarheid**: hoog zolang niemand een ander team koos. Daarna weigert migratie 0075 terug te gaan, want de keuze zou verdwijnen. [F]
+
+## Aanvulling (2026-12-25): een pagina per team, met de laatste wijzigingen (AUD-075)
+
+- Status: besloten. Akkoord van Matthijs op 2026-12-24 op het voorstel "zelf beheren".
+- `/beheer` toont de teams als lijst met een zoekveld. Elk team heeft een eigen pagina, `/beheer/teams/:team`, met de leden, de formulieren en de
+  laatste wijzigingen.
+- **De route**: `GET /beheer/teams/:team` geeft het team en hoogstens twintig wijzigingen: wie, wanneer en wat. Het doel is `toegang inrichten`.
+- **De audit**: twee regels op het team, `raadplegen` en `geschiedenis raadplegen`. De tweede zegt dat iemand zag wat collega's deden.
+- **De rechten**: `teambeheer_<gemeente>` leest de view `teamwijziging` (migratie 0077) en niet de geschiedenis zelf. De view geeft uit de geschiedenis
+  van de inrichting (ADR-0051) alleen de keuze welk team nieuwe zaken krijgt. De app-rol krijgt niets.
+- **Wat er niet in staat** [P]: wijzigingen van vóór de geschiedenis, en andere namen van een medewerker. Van een lid staat de naam van nu er, en
+  zonder bekende naam het ID.
+- De namen van collega's staan nu ook bij wat ze wijzigden. Dat is een gegeven over medewerkers (ADR-0034); de grondslag hoort bij BE-A2 in het
+  dreigingsmodel en de bewaartermijn bij BE-A5. [Q]
+- **Omkeerbaarheid**: hoog. Migratie 0077 terugdraaien haalt alleen de view weg. [F]

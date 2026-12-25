@@ -9,6 +9,7 @@ import { leesPad, leesPeildatum, metPeildatum, type Padparameters } from './adre
 import { haalIk, type Ik, logUit } from './bff/ik';
 import { AfwezigheidScherm } from './AfwezigheidScherm';
 import { BeheerScherm } from './BeheerScherm';
+import { BeheerTeamScherm } from './BeheerTeamScherm';
 import { BesluitenScherm, BesluitScherm } from './BesluitenScherm';
 import { BesluitVoorbereidenScherm } from './BesluitVoorbereidenScherm';
 import { ContactmomentScherm } from './ContactmomentScherm';
@@ -172,6 +173,13 @@ const SCHERMEN: readonly Scherm[] = [
   // Met de rol beheerder (en nooit een andere, BH2) is Beheer het startscherm (R-023, ADR-0035).
   scherm('/', 'beheerder', DOELEN.beheer, () => <BeheerScherm />, '/beheer'),
   scherm('/beheer', 'beheerder', DOELEN.beheer, () => <BeheerScherm />),
+  scherm(
+    '/beheer/teams/:team',
+    'beheerder',
+    DOELEN.beheerTeam,
+    ({ parameters }) => <BeheerTeamScherm id={parameters.team} />,
+    '/beheer',
+  ),
 ];
 
 const NAAR_HET_BEGIN = (

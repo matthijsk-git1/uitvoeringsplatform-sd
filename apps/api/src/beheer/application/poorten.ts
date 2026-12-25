@@ -2,6 +2,7 @@ import type { AuditRegel } from '../../audit/audittrail.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
 import type { Domein } from '../../autorisatie/domain/doelomschrijving.js';
 import type { RolInTeam } from '../../autorisatie/domain/teamrollen.js';
+import type { SoortTeamwijziging } from '../domain/beheer.js';
 
 /** Wie beheert: het interne ID uit het token, de gemeente uit de issuer en de rollen (ADR-0014). */
 export interface Beheerder {
@@ -36,6 +37,26 @@ export interface MedewerkerRij {
   readonly ingelogd: boolean;
 }
 
+/** Een medewerker bij een wijziging: het ID, en de naam van nu of null als die er niet is. */
+export interface Wie {
+  readonly id: string;
+  readonly naam: string | null;
+}
+
+/** Eén wijziging van een team (R-023, AUD-075). Wat niet bij de soort hoort, is null. */
+export interface Teamwijziging {
+  readonly tijdstip: Date;
+  readonly soort: SoortTeamwijziging;
+  /** De beheerder die het deed, of null als het buiten de werkplek om gebeurde, met de beheerrol van de database. */
+  readonly door: Wie | null;
+  /** De naam die het team kreeg, en de naam ervoor. */
+  readonly naam: string | null;
+  readonly naamOud: string | null;
+  /** Van wie het lidmaatschap is, en met welke rol. */
+  readonly lid: Wie | null;
+  readonly rol: RolInTeam | null;
+}
+
 /**
  * De opslag van het beheer binnen één transactie in de database van één gemeente, als `teambeheer_<gemeente>`
  * (migratie 0027). Elke wijziging laat via de trigger van migratie 0026 een rij in de geschiedenis en een auditregel
@@ -49,6 +70,8 @@ export interface Beheeropslag {
   teams(): Promise<TeamRij[]>;
   team(id: string): Promise<TeamRij | undefined>;
   leden(teams: readonly string[]): Promise<LidRij[]>;
+  /** De nieuwste wijzigingen van dit team, de laatste eerst, hoogstens `hoogstens` (migratie 0077). */
+  wijzigingen(team: string, hoogstens: number): Promise<Teamwijziging[]>;
   medewerkers(): Promise<MedewerkerRij[]>;
   medewerker(id: string): Promise<MedewerkerRij | undefined>;
   /**

@@ -91,3 +91,18 @@ export function magNieuweZakenKrijgen(
   if (huidig === null) return 'domein staat uit';
   return leden.some((l) => leidt(l.rol)) ? null : 'team zonder teamleider';
 }
+
+/** Hoeveel wijzigingen de beheerder per team ziet: de nieuwste [P] (AUD-075). De geschiedenis zelf blijft heel. */
+export const LAATSTE_WIJZIGINGEN = 20;
+
+/** Wat er aan een team kan veranderen (de view `teamwijziging`, migratie 0077). */
+export const SOORTEN_TEAMWIJZIGING = [
+  'team aangemaakt',
+  'naam gewijzigd',
+  'lid toegevoegd',
+  'lidmaatschap beeindigd',
+  'nieuwe zaken hier',
+  'nieuwe zaken elders',
+] as const;
+
+export type SoortTeamwijziging = (typeof SOORTEN_TEAMWIJZIGING)[number];

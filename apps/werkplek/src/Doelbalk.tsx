@@ -141,8 +141,7 @@ export const DOELEN = {
   // `toegang inrichten` (teams-beheren.ts): `raadplegen` per team en per medewerker in de lijsten, `<handeling>
   // geweigerd` of `bezet` bij een weigering, en de trigger van migratie 0026 bij elke wijziging (`toevoegen`,
   // `wijzigen`, `verwijderen`). De grondslag van `toegang inrichten` is een open vraag (domain/doel.ts, BH7); de balk
-  // noemt daarom geen grondslag, zoals bij `werk verdelen`. Kiezen welk team nieuwe zaken krijgt (AUD-017), schrijft
-  // `inrichting beheren`, ook bij een weigering; dat staat in de zin over de audit, zoals bij de teamwerkvoorraad.
+  // noemt daarom geen grondslag, zoals bij `werk verdelen`.
   beheer: {
     code: 'toegang inrichten',
     uitleg:
@@ -150,7 +149,20 @@ export const DOELEN = {
       'niet de meldingen.',
     audit:
       'Elk team en elke medewerker in de lijsten komt met dit doel in de audittrail, elke wijziging ook, en een poging ' +
-      'die de API weigert. Kies je welk team nieuwe meldingen of aanvragen krijgt, dan is het doel inrichting beheren.',
+      'die de API weigert.',
+  },
+  // Eén team (`/beheer/teams/:team`, AUD-075): `raadplegen` en `geschiedenis raadplegen` op het team, en `raadplegen` per medewerker voor de
+  // keuzelijst. Kiezen welk team nieuwe zaken krijgt (AUD-017), schrijft `inrichting beheren`, ook bij een weigering; dat staat in de zin
+  // over de audit, zoals bij de teamwerkvoorraad.
+  beheerTeam: {
+    code: 'toegang inrichten',
+    uitleg:
+      'Je richt dit team in: wie erin zit, met welke rol (R-023). Je ziet ook wat collega’s het laatst aan dit team ' +
+      'veranderden, niet de meldingen.',
+    audit:
+      'Dat je dit team en de wijzigingen bekijkt, komt met dit doel in de audittrail, elke medewerker in de keuzelijst ook, ' +
+      'elke wijziging, en een poging die de API weigert. Kies je dat nieuwe meldingen of aanvragen hier binnenkomen, dan is het ' +
+      'doel inrichting beheren.',
   },
   // Besluit voorbereiden (W6), `/meldingen/:id/besluit`: `GET /meldingen/:id/beschikking`, het concept opslaan en
   // aanbieden schrijven `besluit voorbereiden` (beschikking-voorbereiden.ts), een aanvraag registreren ook

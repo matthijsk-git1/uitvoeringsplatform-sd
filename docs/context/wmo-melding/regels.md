@@ -1006,13 +1006,19 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   - De beheerder ziet bij elk lid en elke medewerker of er ooit met het account is ingelogd, zonder wanneer (AUD-018, akkoord van
     Matthijs op 2026-12-24) [P]. "Ooit" begint bij de eerste inlog in de werkplek; wie al als medewerker in de audittrail stond, telt
     ook als ingelogd. Een rol die in Keycloak ontbreekt of later vervalt, is zo niet te zien.
+  - **De laatste wijzigingen van een team** [P] (AUD-075, akkoord van Matthijs op 2026-12-24; ADR-0035, aanvulling 2026-12-25): de beheerder ziet per
+    team de laatste twintig wijzigingen, met wie, wanneer en wat (GC-243).
+    - Het gaat om: aangemaakt, een andere naam, een lid erbij, een lidmaatschap beëindigd, en of nieuwe zaken hier of elders binnenkomen.
+    - Wie buiten de werkplek om met de beheerrol wijzigt, heet "Technisch beheer, buiten de werkplek om".
+    - Elke keer dat iemand kijkt, geeft een auditregel `geschiedenis raadplegen` op het team, naast `raadplegen`, met doel `toegang inrichten`.
   - Elke wijziging komt in de geschiedenis en in de audit; de stand van nu bepaalt de toegang (BH5, BH6).
-- Golden cases: GC-237 (welk team nieuwe meldingen krijgt). De specificatie: `tests/specificaties/beheer.feature`, goedgekeurd door Matthijs op 2026-12-07, uitgevoerd sinds 2026-12-08 (via de API, en op drie scenario's na ook via de werkplek). Dat een beheerder geen andere rol
+- Golden cases: GC-237 (welk team nieuwe meldingen krijgt) en GC-243 (de laatste wijzigingen van een team). De specificatie: `tests/specificaties/beheer.feature`, goedgekeurd door Matthijs op 2026-12-07, uitgevoerd sinds 2026-12-08 (via de API, en op drie scenario's na ook via de werkplek). Dat een beheerder geen andere rol
   heeft, regelt ADR-0035 (BH2), niet deze regel.
 - Code: het doel in `apps/api/src/autorisatie/domain/gedeelde-doelen.ts` en `rol-doel.ts`; de rol in
   `apps/api/src/authenticatie/token-controle.ts`; de regels in `apps/api/src/beheer/domain/beheer.ts` en de routes in
   `apps/api/src/beheer/`; de geschiedenis en de trigger in migratie `0026-geschiedenis-teams.ts`, de rol
-  `teambeheer_<gemeente>` in `0027-rol-teambeheer.ts`; het scherm in `apps/werkplek/src/BeheerScherm.tsx` (`/beheer`).
+  `teambeheer_<gemeente>` in `0027-rol-teambeheer.ts`, en wat die rol van de geschiedenis leest in `0077-geschiedenis-van-een-team.ts`; de
+  schermen in `apps/werkplek/src/BeheerScherm.tsx` (`/beheer`) en `BeheerTeamScherm.tsx` (`/beheer/teams/:team`).
 
 ## R-024 Wie zag mijn gegevens (voorlopig)
 

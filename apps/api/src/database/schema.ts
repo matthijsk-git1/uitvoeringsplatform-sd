@@ -11,6 +11,7 @@ export interface Schema {
   team_geschiedenis: TeamGeschiedenisTabel;
   teamlid_geschiedenis: TeamlidGeschiedenisTabel;
   medewerker_geschiedenis: MedewerkerGeschiedenisTabel;
+  teamwijziging: TeamwijzigingView;
   inrichting_geschiedenis: InrichtingGeschiedenisTabel;
   herkomst: HerkomstTabel;
   persoon: PersoonTabel;
@@ -280,6 +281,23 @@ export interface TeamlidGeschiedenisTabel extends GeschiedenisKolommen {
   team: string;
   medewerker: string;
   rol: string;
+}
+
+/** Wat het beheer van de geschiedenis van een team leest (migratie 0077); een view, zonder `beginstand`. */
+export interface TeamwijzigingView {
+  id: ColumnType<string, never, never>;
+  team: ColumnType<string, never, never>;
+  tijdstip: ColumnType<Date, never, never>;
+  actor: ColumnType<string, never, never>;
+  actortype: ColumnType<string, never, never>;
+  soort: ColumnType<string, never, never>;
+  /** Bij een team dat werd aangemaakt of een andere naam kreeg. */
+  naam: ColumnType<string | null, never, never>;
+  /** De naam ervoor; alleen bij een andere naam. */
+  naam_oud: ColumnType<string | null, never, never>;
+  /** Bij een lidmaatschap: van wie, en met welke rol. */
+  medewerker: ColumnType<string | null, never, never>;
+  rol: ColumnType<string | null, never, never>;
 }
 
 export interface MedewerkerGeschiedenisTabel extends GeschiedenisKolommen {

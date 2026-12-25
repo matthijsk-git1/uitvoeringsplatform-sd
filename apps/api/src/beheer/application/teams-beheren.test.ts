@@ -55,6 +55,7 @@ describe('R-023: alleen de beheerder (BH1, BH2)', () => {
   ])('%s: GeenBeheerder, niets gelezen en geen auditregel', async (_omschrijving, rollen) => {
     const ander: Beheerder = { ...BRAM, rollen };
     await expect(beheer.teams(ander)).rejects.toBeInstanceOf(GeenBeheerder);
+    await expect(beheer.team(ander, 'noord')).rejects.toBeInstanceOf(GeenBeheerder);
     await expect(beheer.maakTeam(ander, { naam: 'Team X' })).rejects.toBeInstanceOf(GeenBeheerder);
     await expect(beheer.voegMedewerkerToe(ander, { id: 'u-x', naam: 'X' })).rejects.toBeInstanceOf(GeenBeheerder);
     expect(opslag.actoren).toEqual([]);
@@ -103,6 +104,75 @@ describe('lezen (BH9 A)', () => {
     }
     const { medewerkers } = await beheer.medewerkers(BRAM);
     for (const m of medewerkers) expect(Object.keys(m)).toEqual(BEHEER_VELDEN.medewerker);
+  });
+});
+
+describe('één team met de laatste wijzigingen (AUD-075)', () => {
+  it('GC-243: wie wat wanneer aan het team veranderde, de laatste eerst', async () => {
+    opslag.stand(vlietdorp).medewerkers.push({ id: 'u-daan', naam: 'Daan Synthetisch' });
+    const klok = (tijd: string) => (opslag.nu = () => new Date(`2026-11-16T${tijd}:00+01:00`));
+    klok('09:00');
+    const { id } = await beheer.maakTeam(BRAM, { naam: 'Team Oost' });
+    klok('09:05');
+    await beheer.voegLidToe(BRAM, id, { medewerker: TARA, rol: 'teamleider' });
+    klok('09:10');
+    await beheer.voegLidToe(BRAM, id, { medewerker: 'u-daan', rol: 'consulent' });
+    klok('09:15');
+    await beheer.hernoemTeam(BRAM, id, { naam: 'Wijkteam Oost' });
+    klok('09:20');
+    await beheer.beeindigLid(BRAM, id, { medewerker: 'u-daan', rol: 'consulent' });
+    klok('09:25');
+    await beheer.laatOntvangen({ ...BRAM, id: 'u-lies' }, id);
+    opslag.audit.length = 0;
+
+    const { team, wijzigingen, meer } = await beheer.team(BRAM, id);
+    expect([team.id, team.naam, team.leden.map((l) => l.medewerker)]).toEqual(['team-1', 'Wijkteam Oost', ['u-tara']]);
+    const tijd = (t: Date) => t.toLocaleTimeString('nl-NL', { timeZone: 'Europe/Amsterdam', timeStyle: 'short' });
+    expect(
+      wijzigingen.map((w) => [tijd(w.tijdstip), w.soort, w.naamOud, w.naam, w.lid?.naam, w.rol, w.door?.id]),
+    ).toEqual([
+      ['09:25', 'nieuwe zaken hier', null, null, undefined, null, 'u-lies'],
+      ['09:20', 'lidmaatschap beeindigd', null, null, 'Daan Synthetisch', 'consulent', 'u-bram'],
+      ['09:15', 'naam gewijzigd', 'Team Oost', 'Wijkteam Oost', undefined, null, 'u-bram'],
+      ['09:10', 'lid toegevoegd', null, null, 'Daan Synthetisch', 'consulent', 'u-bram'],
+      ['09:05', 'lid toegevoegd', null, null, 'Tara Synthetisch', 'teamleider', 'u-bram'],
+      ['09:00', 'team aangemaakt', null, 'Team Oost', undefined, null, 'u-bram'],
+    ]);
+    expect(meer).toBe(false);
+    expect(auditVan()).toEqual([
+      regel('raadplegen', 'team', 'team-1'),
+      regel('geschiedenis raadplegen', 'team', 'team-1'),
+    ]);
+
+    // Bij het vorige team staat dat nieuwe zaken er niet meer binnenkomen.
+    const noord = await beheer.team(BRAM, 'noord');
+    expect(noord.wijzigingen.map((w) => [w.soort, w.door?.id])).toEqual([['nieuwe zaken elders', 'u-lies']]);
+  });
+
+  it('hoogstens twintig, en dan zegt het antwoord dat er meer zijn', async () => {
+    for (let i = 1; i <= 21; i++) await beheer.hernoemTeam(BRAM, 'anker', { naam: `Anker ${i}` });
+    const { wijzigingen, meer } = await beheer.team(BRAM, 'anker');
+    expect(wijzigingen).toHaveLength(20);
+    expect(wijzigingen[0]?.naam).toBe('Anker 21');
+    expect(meer).toBe(true);
+  });
+
+  it('een team van een andere gemeente of een onbekend team: niet gevonden, met een auditregel in de eigen gemeente', async () => {
+    await expect(beheer.team(BRAM, 'west')).rejects.toBeInstanceOf(NietGevonden);
+    expect(auditVan()).toEqual([regel('raadplegen geweigerd', 'team', 'west')]);
+    expect(auditVan(heuvelstad)).toEqual([]);
+  });
+
+  it('de velden liggen vast (BE-I1)', async () => {
+    await beheer.voegLidToe(BRAM, 'anker', { medewerker: TARA, rol: 'teamleider' });
+    const antwoord = await beheer.team(BRAM, 'anker');
+    expect(Object.keys(antwoord)).toEqual(BEHEER_VELDEN.teamMetWijzigingen);
+    expect(Object.keys(antwoord.team)).toEqual(BEHEER_VELDEN.team);
+    for (const w of antwoord.wijzigingen) {
+      expect(Object.keys(w)).toEqual(BEHEER_VELDEN.wijziging);
+      expect(Object.keys(w.door ?? {})).toEqual(BEHEER_VELDEN.wie);
+      expect(Object.keys(w.lid ?? {})).toEqual(BEHEER_VELDEN.wie);
+    }
   });
 });
 

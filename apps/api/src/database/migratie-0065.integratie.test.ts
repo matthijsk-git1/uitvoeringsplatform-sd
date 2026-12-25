@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { leesBeheerConfiguratie, leesConfiguratie } from '../gemeente/configuratie.js';
 import { maakPostgresDatabase } from '../gemeente/gemeente-databases.js';
 import * as m0065 from './migraties/0065-geschiedenis-inrichting.js';
+import * as m0077 from './migraties/0077-geschiedenis-van-een-team.js';
 import type { Schema } from './schema.js';
 
 // Migratie 0065 (R-050; ADR-0051, AUD-015): elke wijziging in de inrichting geeft een rij in de geschiedenis, met de waarden ervoor en erna,
@@ -287,6 +288,8 @@ describe('migratie 0065: de geschiedenis van de inrichting', () => {
 
   it('down haalt alles weg; up geeft elke rij een beginstand, zonder auditregel, en nog eens up voegt niets toe', async () => {
     await inTerugdraaiendeTransactie(async (trx) => {
+      // De view van migratie 0077 leest deze geschiedenis; terug gaat altijd in omgekeerde volgorde.
+      await m0077.down(trx);
       await m0065.down(trx);
       const rij = { id, naam: 'Van vóór de migratie', agb_code: '00000099' };
       await trx.insertInto('aanbieder').values(rij).execute();

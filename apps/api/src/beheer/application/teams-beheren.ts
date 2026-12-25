@@ -7,12 +7,21 @@ import { behandelt, type RolInTeam } from '../../autorisatie/domain/teamrollen.j
 import { opNaamDanId } from '../../volgorde.js';
 import {
   type Beheerfout,
+  LAATSTE_WIJZIGINGEN,
   magLidmaatschapEindigen,
   magLidWorden,
   magNieuweZakenKrijgen,
   toetsNaam,
 } from '../domain/beheer.js';
-import type { Beheerder, Beheeropslag, Beheertransacties, LidRij, MedewerkerRij } from './poorten.js';
+import type {
+  Beheerder,
+  Beheeropslag,
+  Beheertransacties,
+  LidRij,
+  MedewerkerRij,
+  Teamwijziging,
+  Wie,
+} from './poorten.js';
 
 // R-023 Beheer van teams en medewerkers (ADR-0035). Alleen de rol `beheerder` in het token met het doel
 // `toegang inrichten` (R-005); zonder die rol 403 zonder auditregel, zoals de teamwerkvoorraad (T6, BE-S1).
@@ -20,7 +29,8 @@ import type { Beheerder, Beheeropslag, Beheertransacties, LidRij, MedewerkerRij 
 // auditregel `<handeling> geweigerd` (BE-R2). Elke wijziging: eerst de lock (team of medewerker, ADR-0033), dan de
 // toetsen, dan de wijziging; de trigger van migratie 0026 schrijft de geschiedenis en de auditregel met de beheerder
 // als actor. Wacht de lock te lang: 503 en een auditregel `<handeling> bezet` (ADR-0033, aanvulling 2026-11-14).
-// Lezen: per team en per medewerker in het antwoord een auditregel `raadplegen` (BE-I1).
+// Lezen: per team en per medewerker in het antwoord een auditregel `raadplegen` (BE-I1). Eén team met zijn laatste wijzigingen geeft er
+// nog een bij, `geschiedenis raadplegen`: die zegt ook wat een collega deed (AUD-075).
 
 const DOEL: Doel = 'toegang inrichten';
 /** Welk team nieuwe zaken krijgt, geeft niemand toegang tot wat er al is: het is inrichting (R-005, ADR-0051). */
@@ -71,6 +81,15 @@ export interface BeheerTeams {
   readonly teams: readonly BeheerTeam[];
 }
 
+/** Eén team, met wie er het laatst iets aan veranderde (AUD-075). */
+export interface BeheerTeamMetWijzigingen {
+  readonly team: BeheerTeam;
+  /** De laatste eerst. */
+  readonly wijzigingen: readonly Teamwijziging[];
+  /** Of er oudere wijzigingen zijn dan deze. */
+  readonly meer: boolean;
+}
+
 export interface BeheerMedewerker {
   readonly id: string;
   readonly naam: string;
@@ -90,12 +109,18 @@ export const BEHEER_VELDEN = {
   teams: ['teams'],
   team: ['id', 'naam', 'domein', 'ontvangtNieuweZaken', 'leden'],
   lid: ['medewerker', 'naam', 'rol', 'ingelogd'],
+  teamMetWijzigingen: ['team', 'wijzigingen', 'meer'],
+  wijziging: ['tijdstip', 'soort', 'door', 'naam', 'naamOud', 'lid', 'rol'],
+  wie: ['id', 'naam'],
   medewerkers: ['medewerkers'],
   medewerker: ['id', 'naam', 'ingelogd'],
 } as const satisfies {
   readonly teams: readonly (keyof BeheerTeams)[];
   readonly team: readonly (keyof BeheerTeam)[];
   readonly lid: readonly (keyof BeheerLid)[];
+  readonly teamMetWijzigingen: readonly (keyof BeheerTeamMetWijzigingen)[];
+  readonly wijziging: readonly (keyof Teamwijziging)[];
+  readonly wie: readonly (keyof Wie)[];
   readonly medewerkers: readonly (keyof BeheerMedewerkers)[];
   readonly medewerker: readonly (keyof BeheerMedewerker)[];
 };
@@ -140,6 +165,32 @@ export class TeamsBeheren {
         })),
       };
     });
+  }
+
+  /**
+   * Eén team met zijn leden en de laatste wijzigingen (R-023, AUD-075). De geschiedenis zegt wat een collega deed; daarom een eigen
+   * auditregel naast `raadplegen`.
+   */
+  async team(beheerder: Beheerder, id: string): Promise<BeheerTeamMetWijzigingen> {
+    this.eisBeheerder(beheerder);
+    const antwoord = await this.transacties.binnen(beheerder.gemeente, beheerder.id, async (opslag) => {
+      const team = await opslag.team(id);
+      if (team === undefined) {
+        await opslag.schrijfAudit(this.regel(beheerder, 'raadplegen geweigerd', 'team', id));
+        return undefined;
+      }
+      const leden = (await opslag.leden([id])).map(alsLid).sort(opLid);
+      const wijzigingen = await opslag.wijzigingen(id, LAATSTE_WIJZIGINGEN + 1);
+      await opslag.schrijfAudit(this.regel(beheerder, 'raadplegen', 'team', id));
+      await opslag.schrijfAudit(this.regel(beheerder, 'geschiedenis raadplegen', 'team', id));
+      return {
+        team: { ...team, leden },
+        wijzigingen: wijzigingen.slice(0, LAATSTE_WIJZIGINGEN),
+        meer: wijzigingen.length > LAATSTE_WIJZIGINGEN,
+      };
+    });
+    if (antwoord === undefined) throw new NietGevonden();
+    return antwoord;
   }
 
   /** BH9 A: de medewerkers van de gemeente met hun naam, voor de keuzelijst. */

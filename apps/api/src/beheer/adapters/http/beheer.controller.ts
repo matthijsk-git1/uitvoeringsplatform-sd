@@ -22,6 +22,7 @@ import {
   type BeheerMedewerkers,
   BeheerGeweigerd,
   type BeheerTeam,
+  type BeheerTeamMetWijzigingen,
   type BeheerTeams,
   GeenBeheerder,
   NietGevonden,
@@ -79,6 +80,13 @@ export class BeheerController {
   @Get('teams')
   teams(@HuidigeGebruiker() gebruiker: Gebruiker): Promise<BeheerTeams> {
     return metHttpFout(() => this.beheer.teams(gebruiker));
+  }
+
+  /** Eén team met zijn leden en de laatste wijzigingen (AUD-075). */
+  @Get('teams/:team')
+  team(@HuidigeGebruiker() gebruiker: Gebruiker, @Param('team') team: unknown): Promise<BeheerTeamMetWijzigingen> {
+    const id = lees(teamIdSchema, team, 'Ongeldig team-ID');
+    return metHttpFout(() => this.beheer.team(gebruiker, id));
   }
 
   @Get('medewerkers')

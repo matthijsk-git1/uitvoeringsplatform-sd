@@ -63,3 +63,5 @@ Optie A, met migratie 0065.
   doel `inrichting beheren` ook bij de rol `beheerder`, en alleen voor die keuze.
 - `teambeheer_<gemeente>` mag de schrijffunctie van de geschiedenis uitvoeren. Die werkt alleen binnen een trigger, dus los aanroepen geeft een
   fout. Lezen of wijzigen mag de rol de geschiedenis niet (`migratie-0065.integratie.test.ts`).
+- Sinds AUD-075 ziet de beheerder per team wanneer nieuwe zaken er wel of niet meer binnenkwamen. Dat loopt via een view met alleen die twee
+  velden (migratie 0077; ADR-0035, aanvulling van dezelfde dag). De geschiedenis zelf blijft dicht.

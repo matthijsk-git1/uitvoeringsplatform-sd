@@ -95,6 +95,9 @@ Beheer (rol `beheerder`, R-023, ADR-0035; als `teambeheer_<gemeente>`, `TEAMBEHE
 
 - `GET /beheer/teams` (alle teams met de leden op naam en rol, of elk ooit inlogde, en in `ontvangtNieuweZaken` of nieuwe zaken er binnenkomen; een
   auditregel per team)
+- `GET /beheer/teams/:team` (`team`, zoals in de lijst; `wijzigingen`: hoogstens twintig, de laatste eerst, met `soort`, `tijdstip`, `door`, `lid`,
+  `rol`, `naam` en `naamOud`; `meer`: of er oudere zijn; `door` is leeg bij de beheerrol; auditregels `raadplegen` en `geschiedenis raadplegen` op
+  het team; AUD-075)
 - `GET /beheer/medewerkers` (ook of elk ooit inlogde; een auditregel per medewerker)
 - `POST /beheer/teams` (`naam`, optioneel `domein`: `wmo` of `jeugd`; het ID maakt het systeem)
 - `PUT /beheer/teams/:team/naam`

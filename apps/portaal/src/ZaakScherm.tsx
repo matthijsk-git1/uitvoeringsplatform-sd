@@ -22,6 +22,8 @@ import {
 } from './bff';
 import { GedeeldeDocumenten } from './GedeeldeDocumenten';
 import { datum, datumOfOnbekend, dagVan } from './opmaak';
+import { useInzending } from './useInzending';
+import { useVerzending } from './useVerzending';
 
 // Eén eigen melding (P3): alleen voor de cliënt; anders zegt de API 404 en schrijft een auditregel
 // (R-007). Het portaal maakt geen onderscheid tussen "bestaat niet" en "niet van u".
@@ -216,7 +218,11 @@ const MAX_PLAN_BYTES = 5 * 1024 * 1024;
 
 function PersoonlijkPlan({ id, plan }: { id: string; plan: EigenZaak['persoonlijkPlan'] }) {
   const [ontvangen, zetOntvangen] = useState<readonly string[]>(plan.ontvangen);
-  const [melding, zetMelding] = useState<'verstuurd' | 'kies' | 'bestand' | 'fout' | { bezet: string } | null>(null);
+  const [melding, zetMelding] = useState<
+    'verstuurd' | 'kies' | 'bestand' | 'al ontvangen' | 'fout' | { bezet: string } | null
+  >(null);
+  const [inzending, vernieuwInzending] = useInzending();
+  const { bezig, verzend } = useVerzending();
   const veld = useRef<HTMLInputElement>(null);
 
   async function versturen() {
@@ -231,16 +237,25 @@ function PersoonlijkPlan({ id, plan }: { id: string; plan: EigenZaak['persoonlij
       veld.current?.focus();
       return;
     }
-    try {
-      const op = await dienPlanIn(id, bestand);
-      zetOntvangen([...ontvangen, op]);
-      zetMelding('verstuurd');
-      if (veld.current) veld.current.value = '';
-    } catch (fout) {
-      const bezet = bezetTekst(fout, 'Uw plan is niet verstuurd');
-      if (bezet !== null) zetMelding({ bezet });
-      else zetMelding(fout instanceof BffFout && (fout.status === 422 || fout.status === 413) ? 'bestand' : 'fout');
-    }
+    await verzend(async () => {
+      try {
+        const op = await dienPlanIn(id, bestand, inzending);
+        vernieuwInzending();
+        zetOntvangen([...ontvangen, op]);
+        zetMelding('verstuurd');
+        if (veld.current) veld.current.value = '';
+      } catch (fout) {
+        if (fout instanceof BffFout && fout.status === 409) {
+          // De eerste poging kwam aan, en daarna koos de inwoner een ander bestand: een nieuwe sleutel, zodat nog een keer dit verstuurt.
+          vernieuwInzending();
+          zetMelding('al ontvangen');
+          return;
+        }
+        const bezet = bezetTekst(fout, 'Uw plan is niet verstuurd');
+        if (bezet !== null) zetMelding({ bezet });
+        else zetMelding(fout instanceof BffFout && (fout.status === 422 || fout.status === 413) ? 'bestand' : 'fout');
+      }
+    });
   }
 
   const veldfout =
@@ -276,11 +291,19 @@ function PersoonlijkPlan({ id, plan }: { id: string; plan: EigenZaak['persoonlij
         uitleg="PDF, JPEG of PNG, hoogstens 5 MB. Proof of concept: gebruik alleen verzonnen gegevens."
         fout={veldfout}
       >
-        {(koppeling) => <input ref={veld} type="file" accept="application/pdf,image/jpeg,image/png" {...koppeling} />}
+        {(koppeling) => (
+          <input ref={veld} type="file" accept="application/pdf,image/jpeg,image/png" disabled={bezig} {...koppeling} />
+        )}
       </Veld>
       {melding === 'fout' && (
         <Mededeling soort="fout" rol="alert">
           Uw plan kon niet worden verstuurd. Probeer het opnieuw.
+        </Mededeling>
+      )}
+      {melding === 'al ontvangen' && (
+        <Mededeling soort="fout" rol="alert">
+          Uw vorige plan was al ontvangen. Dit bestand is nog niet verstuurd. Wilt u dit ook versturen? Kies dan nog een
+          keer &quot;Plan versturen&quot;.
         </Mededeling>
       )}
       {typeof melding === 'object' && melding !== null && (
@@ -293,7 +316,7 @@ function PersoonlijkPlan({ id, plan }: { id: string; plan: EigenZaak['persoonlij
           Uw persoonlijk plan is verstuurd.
         </Mededeling>
       )}
-      <Button purpose="secondary" onClick={() => void versturen()}>
+      <Button purpose="secondary" disabled={bezig} onClick={() => void versturen()}>
         Plan versturen
       </Button>
     </Kaart>

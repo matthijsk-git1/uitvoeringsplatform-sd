@@ -249,7 +249,7 @@ Wat de configuratie daarom moet regelen [F]:
   trage verbinding naar de objectopslag, is niet gemeten. [A]
 - **Wat niet verandert:** een 504 blijft "niet zeker" in werkplek en portaal; het scherm haalt de lijst opnieuw.
 - **Een sleutel bij toevoegen**, zodat een tweede poging na een 504 geen tweede document maakt: bij besluit B3 nog open, beantwoord
-  op 2026-12-24 met ADR-0046. Een document toevoegen in de werkplek heeft de sleutel. [F] Het persoonlijk plan nog niet.
+  op 2026-12-24 met ADR-0046. Een document toevoegen in de werkplek heeft de sleutel. [F] Het persoonlijk plan ook (GC-217).
 - Getest in `apps/bff/src/api-proxy/api-proxy.controller.test.ts`. [F]
 
 ## Bronnen

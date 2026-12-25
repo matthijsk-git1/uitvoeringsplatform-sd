@@ -2,13 +2,17 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { beforeEach, describe, expect, it } from 'vitest';
 import { App } from './App';
 import { gebruikNepBff, type Route } from './test/nep-bff';
+import { nogGeenAanvraag } from './voorbeelden/aanvraag';
 import { correctieGevraagd } from './voorbeelden/correctie-gevraagd';
+import { geenDocumenten } from './voorbeelden/documenten';
 import { kees } from './voorbeelden/eigen-gegevens';
 import { ingediend } from './voorbeelden/ingediend';
 import { jeugdhulpAangevraagd } from './voorbeelden/jeugdhulp-aangevraagd';
 import { eenKind } from './voorbeelden/kinderen';
+import { planOntvangen } from './voorbeelden/plan';
 import { reactieOpgeslagen } from './voorbeelden/reactie';
 import { verslag } from './voorbeelden/verslag';
+import { zaak } from './voorbeelden/zaak';
 
 // Hetzelfde verzoek twee keer is één zaak (RG13, besluiten-golden-cases-personen.md; AUD-026). Per verzendknop: twee
 // klikken terwijl het antwoord op de eerste uitblijft, geven één verzoek. Na een fout kan het gewoon opnieuw.
@@ -58,6 +62,18 @@ async function klaarOmEenCorrectieTeVragen() {
   fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Synthetisch: ik woon samen.' } });
 }
 
+async function klaarOmEenPlanInTeDienen() {
+  bff.routes['GET /api/portaal/meldingen/M-1'] = ok({ ...zaak, id: 'M-1' });
+  bff.routes['GET /api/portaal/meldingen/M-1/aanvraag'] = ok(nogGeenAanvraag);
+  bff.routes['GET /api/portaal/meldingen/M-1/documenten'] = ok(geenDocumenten);
+  open('/meldingen/M-1');
+  kiesPlan(await screen.findByLabelText('Kies uw plan'), '%PDF-1.7 synthetisch');
+}
+
+function kiesPlan(veld: HTMLElement, inhoud: string) {
+  fireEvent.change(veld, { target: { files: [new File([inhoud], 'plan.pdf', { type: 'application/pdf' })] } });
+}
+
 describe('twee keer klikken terwijl het antwoord uitblijft (AUD-026)', () => {
   beforeEach(() => bff.ingelogd());
 
@@ -87,6 +103,14 @@ describe('twee keer klikken terwijl het antwoord uitblijft (AUD-026)', () => {
       ok(correctieGevraagd, 201),
       'Uw correctieverzoek is verstuurd.',
     ],
+    [
+      'een persoonlijk plan',
+      klaarOmEenPlanInTeDienen,
+      'Plan versturen',
+      '/meldingen/M-1/persoonlijk-plan',
+      ok(planOntvangen, 201),
+      'Uw persoonlijk plan is verstuurd.',
+    ],
   ])('%s: één verzoek; na een fout kan het opnieuw', async (_naam, klaar, naam, pad, gelukt, bevestiging) => {
     const route = `POST /api/portaal${pad}`;
     bff.routes[route] = () => ({ status: 500 });
@@ -95,8 +119,8 @@ describe('twee keer klikken terwijl het antwoord uitblijft (AUD-026)', () => {
     fireEvent.click(knop(naam));
     fireEvent.click(knop(naam));
     expect(knop(naam).getAttribute('aria-disabled')).toBe('true');
-    expect(posts()).toHaveLength(1);
     expect((await screen.findByRole('alert')).textContent).toContain('Probeer het opnieuw');
+    expect(posts()).toHaveLength(1);
 
     bff.routes[route] = gelukt;
     fireEvent.click(knop(naam));
@@ -191,6 +215,42 @@ describe('opnieuw versturen na een verloren antwoord (AUD-026; ADR-0046)', () =>
     bff.routes[route] = ok(correctieGevraagd, 201);
     fireEvent.click(knop('Correctie vragen'));
     expect(await screen.findByText('Uw correctieverzoek is verstuurd.')).toBeTruthy();
+    const [eerste, tweede] = inzendingen();
+    expect(tweede).not.toBe(eerste);
+  });
+
+  it('een persoonlijk plan: dezelfde sleutel tot het gelukt is; het volgende plan krijgt een nieuwe', async () => {
+    const route = 'POST /api/portaal/meldingen/M-1/persoonlijk-plan';
+    const verstuur = () => fireEvent.click(knop('Plan versturen'));
+    bff.routes[route] = () => ({ status: 504 });
+    await klaarOmEenPlanInTeDienen();
+    verstuur();
+    await screen.findByText(/Uw plan kon niet worden verstuurd/);
+    bff.routes[route] = ok(planOntvangen, 201);
+    verstuur();
+    await screen.findByText('Uw persoonlijk plan is verstuurd.');
+    kiesPlan(screen.getByLabelText('Kies uw plan'), '%PDF-1.7 nog een plan');
+    verstuur();
+    await waitFor(() => expect(posts()).toHaveLength(3));
+
+    const [eerste, tweede, nieuw] = inzendingen();
+    expect(eerste).not.toBe('geen');
+    expect(tweede).toBe(eerste);
+    expect(nieuw).not.toBe(eerste);
+  });
+
+  it('een persoonlijk plan: met een ander bestand was het vorige al ontvangen (409); nog een keer verstuurt het nieuwe', async () => {
+    const route = 'POST /api/portaal/meldingen/M-1/persoonlijk-plan';
+    bff.routes[route] = () => ({ status: 409, lichaam: { reden: 'al ontvangen' } });
+    await klaarOmEenPlanInTeDienen();
+    fireEvent.click(knop('Plan versturen'));
+
+    const melding = await screen.findByText(/Uw vorige plan was al ontvangen/);
+    expect(melding.textContent).toContain('Dit bestand is nog niet verstuurd');
+
+    bff.routes[route] = ok(planOntvangen, 201);
+    fireEvent.click(knop('Plan versturen'));
+    expect(await screen.findByText('Uw persoonlijk plan is verstuurd.')).toBeTruthy();
     const [eerste, tweede] = inzendingen();
     expect(tweede).not.toBe(eerste);
   });

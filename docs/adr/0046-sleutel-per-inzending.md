@@ -65,7 +65,7 @@ index (migratie 0063).
 - Positief: een nieuwe poging na een storing is veilig, en in de audit is te zien dat er opnieuw is verstuurd.
 - Negatief: herlaadt de inwoner de pagina en vult hij alles opnieuw in, dan is dat een nieuwe inzending en dus een tweede zaak.
 - Negatief: `apps/api` vergelijkt per domein zelf of de inhoud gelijk is. Komt er een veld bij, dan hoort het ook in die vergelijking.
-- Nog niet: het persoonlijk plan van de inwoner (tabel `document`, R-020) stuurt nog geen sleutel mee; dat volgt met het scherm. Een
-  document bij een aanvraag jeugdhulp (`jeugddocument`) valt buiten de vier tabellen van dit besluit. [Q] Of dat er ook een krijgt.
+- Het persoonlijk plan van de inwoner (tabel `document`, R-020) volgde in een eigen stap, met het scherm: dezelfde regels als bij een
+  document van de consulent (GC-217). Een document bij een aanvraag jeugdhulp (`jeugddocument`) valt buiten de vier tabellen van dit besluit. [Q] Of dat er ook een krijgt.
 - [Q] Of beide ouders voor hetzelfde kind apart mogen aanvragen, blijft open. Dat zijn twee inzendingen van twee mensen.
 - Omkeerbaarheid: goed. De kolom kan weg zonder gegevens van een inwoner te verliezen; alleen de herkenning vervalt.

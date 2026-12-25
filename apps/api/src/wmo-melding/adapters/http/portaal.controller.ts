@@ -103,6 +103,8 @@ const planSchema = z.strictObject({
     .string()
     .max(7_000_000)
     .regex(/^[A-Za-z0-9+/]*={0,2}$/),
+  /** Dezelfde sleutel nog een keer is hetzelfde plan (ADR-0046). */
+  inzending: z.uuid().optional(),
 });
 // Alleen de vorm; of het adres klopt, toetst de use case (422 met een auditregel, R-021).
 const voorkeurSchema = z.strictObject({
@@ -335,7 +337,10 @@ export class PortaalController {
     }
   }
 
-  /** Een persoonlijk plan (R-020): alleen de cliënt; nooit geweigerd om de datum (R-VB3); 404 of 422 anders. */
+  /**
+   * Een persoonlijk plan (R-020): alleen de cliënt; nooit geweigerd om de datum (R-VB3); 404 of 422 anders. Met `inzending` geeft
+   * hetzelfde plan nog een keer hetzelfde antwoord, en een ander bestand 409 `al ontvangen` (ADR-0046).
+   */
   @Post('meldingen/:id/persoonlijk-plan')
   @HttpCode(201)
   @Rollen('inwoner')
@@ -353,6 +358,7 @@ export class PortaalController {
         alsInwoner(gebruiker),
         meldingId.data,
         new Uint8Array(Buffer.from(invoer.data.inhoud, 'base64')),
+        invoer.data.inzending,
       );
     } catch (fout) {
       throw alsHttpFout(fout);

@@ -105,7 +105,10 @@ describe('mijn zaken (P3)', () => {
     expect(screen.getByText('Uw persoonlijk plan is ontvangen op 1 december 2026.')).toBeTruthy();
     const post = bff.verzoeken.find((v) => v.methode === 'POST');
     expect(post?.headers.get('X-Werkplek')).toBe('1');
-    expect(JSON.parse(post?.lichaam ?? '')).toEqual({ inhoud: btoa('%PDF-1.7 synthetisch') });
+    expect(JSON.parse(post?.lichaam ?? '')).toEqual({
+      inhoud: btoa('%PDF-1.7 synthetisch'),
+      inzending: expect.stringMatching(/^[0-9a-f-]{36}$/) as unknown,
+    });
   });
 
   it('persoonlijk plan: een bestand van het verkeerde type geeft een foutmelding bij het veld', async () => {

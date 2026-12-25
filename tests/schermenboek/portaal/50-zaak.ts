@@ -169,6 +169,15 @@ export const scherm: Scherm = {
       klaar: (pagina) => pagina.getByRole('alert').getByText(/Uw melding is even bezet\. Uw plan is niet verstuurd/),
     },
     {
+      naam: 'plan-vorige-al-ontvangen',
+      beschrijving:
+        'Na een verloren antwoord een ander bestand (409): het vorige plan is ontvangen, dit nog niet (ADR-0046)',
+      adres,
+      bff: metPlan({ status: 409, lichaam: { reden: 'al ontvangen' } }),
+      handeling: stuurPlan,
+      klaar: (pagina) => pagina.getByRole('alert').getByText(/^Uw vorige plan was al ontvangen/),
+    },
+    {
       naam: 'plan-fout',
       beschrijving: 'Het plan kon niet worden verstuurd',
       adres,

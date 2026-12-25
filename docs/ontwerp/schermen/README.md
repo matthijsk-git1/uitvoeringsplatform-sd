@@ -1542,6 +1542,16 @@ Laptop:
 
 ![Eén eigen melding, De melding is even bezet (503 met Retry-After): het plan is niet verstuurd (laptop)](portaal/zaak--plan-bezet--laptop.png)
 
+#### Na een verloren antwoord een ander bestand (409): het vorige plan is ontvangen, dit nog niet (ADR-0046)
+
+Telefoon:
+
+![Eén eigen melding, Na een verloren antwoord een ander bestand (409): het vorige plan is ontvangen, dit nog niet (ADR-0046) (telefoon)](portaal/zaak--plan-vorige-al-ontvangen--telefoon.png)
+
+Laptop:
+
+![Eén eigen melding, Na een verloren antwoord een ander bestand (409): het vorige plan is ontvangen, dit nog niet (ADR-0046) (laptop)](portaal/zaak--plan-vorige-al-ontvangen--laptop.png)
+
 #### Het plan kon niet worden verstuurd
 
 Telefoon:

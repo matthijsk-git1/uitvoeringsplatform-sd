@@ -405,4 +405,20 @@ describe('dezelfde inzending nog een keer (ADR-0046)', () => {
     expect(anders.status).toBe(409);
     expect(await anders.json()).toMatchObject({ reden: 'al ontvangen' });
   });
+
+  it('hetzelfde persoonlijk plan drie keer tegelijk en daarna nog eens: één plan (GC-217, ADR-0046)', async () => {
+    const pad = `/portaal/meldingen/${melding}/persoonlijk-plan`;
+    const body = { inhoud: pdf.toString('base64'), inzending: randomUUID() };
+    const antwoorden = await Promise.all(Array.from({ length: 3 }, () => vraag('POST', pad, 'kees', body)));
+    antwoorden.push(await vraag('POST', pad, 'kees', body));
+
+    expect(antwoorden.map((a) => a.status)).toEqual([201, 201, 201, 201]);
+    expect(new Set(await Promise.all(antwoorden.map((a) => a.text()))).size).toBe(1);
+    const rijen = databases.voor(vlietdorp).selectFrom('document').select('id').where('inzending', '=', body.inzending);
+    expect(await rijen.execute()).toHaveLength(1);
+    const ander = Buffer.from('%PDF-1.7 een ander plan').toString('base64');
+    const anders = await vraag('POST', pad, 'kees', { ...body, inhoud: ander });
+    expect(anders.status).toBe(409);
+    expect(await anders.json()).toMatchObject({ reden: 'al ontvangen' });
+  });
 });

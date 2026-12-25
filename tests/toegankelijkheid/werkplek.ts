@@ -9,6 +9,7 @@ import {
   nieuweContext,
   sluitBrowser,
 } from '../drivers/browser/werk-via-de-browser.ts';
+import { formatenVoor } from './formaten.ts';
 import { alleSchermen, type Gebruiker, TESTGEBRUIKERS } from './werkplek/scherm.ts';
 
 // Geautomatiseerde toegankelijkheidscheck van de werkplek (PoC-plan week 2, ADR-0006): axe op
@@ -20,12 +21,9 @@ import { alleSchermen, type Gebruiker, TESTGEBRUIKERS } from './werkplek/scherm.
 // op de volgorde van hun nummer, en per scherm de toestanden op volgorde.
 
 const NORMEN = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
-// Medewerkers werken op een groot scherm, maar 400% vergroten maakt van 1280 pixels een venster van 320 (WCAG 1.4.10, AUD-058).
-// De laptop als laatste: op dat formaat gaat de volgende toestand verder.
-const FORMATEN = [
-  { naam: 'smal', breedte: 320, hoogte: 800 },
-  { naam: 'laptop', breedte: 1280, hoogte: 800 },
-];
+const FORMATEN = formatenVoor(process.env['AXE_FORMATEN']);
+// Een groene run zegt alleen iets over wat hij controleerde (LES-0003).
+console.log(`Formaten: ${FORMATEN.map((formaat) => `${formaat.naam} (${formaat.breedte} pixels breed)`).join(' en ')}`);
 
 let overtredingen = 0;
 

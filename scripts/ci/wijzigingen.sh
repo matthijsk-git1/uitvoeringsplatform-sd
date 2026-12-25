@@ -1,6 +1,6 @@
 #!/bin/bash
 # De job wijzigingen van ci.yml: zegt per job of hij voor deze gebeurtenis moet draaien (ADR-0021, aanvullingen
-# 2026-11-12, 2026-12-08, twee van 2026-12-09, 2026-12-10, 2026-12-12 en 2026-12-21; ADR-0022, aanvulling 2026-12-08). Schrijft naar GITHUB_OUTPUT per job
+# 2026-11-12, 2026-12-08, twee van 2026-12-09, 2026-12-10, 2026-12-12, 2026-12-21 en 2026-12-25; ADR-0022, aanvulling 2026-12-08). Schrijft naar GITHUB_OUTPUT per job
 # precies `ja` (draaien) of `nee` (overslaan): controles, geheimen, kwetsbaarheden, sast, images, cluster,
 # images_van_anderen (de job images-van-anderen), omgeving, schermenboek en omgeving_browser (de job omgeving-browser). Per job een regel met de reden naar
 # GITHUB_STEP_SUMMARY. Daarnaast cluster_scenarios: `cluster` (de selectie) of `alle`. Exitcode altijd 0.
@@ -59,9 +59,13 @@ poort=""
 # Het label cluster op de pull request geeft ook alles; dat leest ci.yml zelf, zoals bij de `if` van de job.
 scenarios=alle
 scenarios_reden="${gebeurtenis:-geen gebeurtenis}: altijd alle scenario's"
-# Een pad dat de uitrol zelf verandert: daar komt een fout die alleen het cluster vindt het vaakst vandaan.
+# Een pad dat de uitrol zelf verandert: daar komt een fout die alleen het cluster vindt het vaakst vandaan. Niet de
+# scripts voor back-up, herstel, vernietigen en de oefeningen: die draaien in cluster.sh pas na de scenario's en
+# veranderen daar dus niets aan (aanvulling 2026-12-25; test-wijzigingen.sh bewaakt dat). De job oefent ze ook met de selectie.
 uitrol() { # pad
   case "$1" in
+    scripts/cluster/back-up.sh | scripts/cluster/herstel.sh | scripts/cluster/herstelzaken.sh) return 1 ;;
+    scripts/cluster/oefen-herstel.sh | scripts/cluster/oefen-uitval.sh | scripts/cluster/vernietig.sh) return 1 ;;
     infra/* | scripts/cluster/*) return 0 ;;
   esac
   return 1
@@ -125,7 +129,7 @@ case "$gebeurtenis" in
       vraag images-van-anderen-nodig.sh images_van_anderen
       # De selectie alleen als er paden zijn en elk pad een gewoon pad buiten de uitrol is.
       scenarios=cluster
-      scenarios_reden="geen pad raakt de uitrol (infra/, scripts/cluster/): de selectie IN_HET_CLUSTER"
+      scenarios_reden="geen pad raakt de uitrol (infra/, scripts/cluster/ zonder herstel en oefeningen): de selectie IN_HET_CLUSTER"
       [ -n "$paden" ] || { scenarios=alle; scenarios_reden="geen gewijzigd pad: bij twijfel alle scenario's"; }
       while IFS= read -r pad; do
         if [ -z "$pad" ] || [[ "$pad" == [\"/]* ]] || [[ "$pad" == *[[:cntrl:]]* ]]; then

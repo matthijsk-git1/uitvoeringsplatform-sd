@@ -35,7 +35,8 @@ Akkoord van Matthijs op het voorstel, 2026-12-12. Vervangt de aanvulling van 202
 - [F] Tegen het cluster draait op een pull request en op `main` niet meer dezelfde browserrun, maar de selectie
   `IN_HET_CLUSTER` uit `tests/scenarios.ts`. Alle scenario's draaien er wekelijks, handmatig, met het label
   `cluster` en als de pull request de uitrol zelf raakt (ADR-0021, aanvulling 2026-12-12). Axe draait er nog
-  steeds op elk scherm.
+  steeds op elk scherm. Sinds 2026-12-25 op de werkplek alleen op laptopformaat; de omgevingstest doet ook 320 pixels
+  (ADR-0021, aanvulling van die datum).
 - [P] De keuze: per specificatie het scenario dat door de meeste lagen schrijft die alleen het cluster echt heeft
   (nginx met zijn grens op de body, de BFF achter de proxy, TLS naar postgres, https naar de objectopslag), liefst
   door werkplek en portaal allebei. Een tweede alleen voor een duidelijk ander pad.

@@ -57,8 +57,9 @@ Uitsluitend naar de context `kind-uitvoeringsplatform`. De CI-job `cluster` staa
 - `pnpm cluster:specificaties`: na `cluster:op` de specificaties via de browser tegen de werkplek en
   het portaal in het cluster (achter nginx, https; een inwoner via het portaal; zonder de scenario's in
   `ALLEEN_VIA_DE_API`; met `SCENARIOS=cluster` alleen de selectie `IN_HET_CLUSTER`, zoals de CI-job `cluster` op een
-  PR die `infra/` en `scripts/cluster/` niet raakt en op main; alles met het label `cluster`, wekelijks en handmatig,
-  ADR-0021, aanvulling 2026-12-12), en axe tegen de werkplek en tegen het portaal (telefoon en laptop), en
+  PR die `infra/` en `scripts/cluster/` niet raakt (herstel en oefeningen tellen niet mee) en op main; alles met het
+  label `cluster`, wekelijks en handmatig, ADR-0021, aanvullingen 2026-12-12 en 2026-12-25), en axe tegen de werkplek
+  (alleen laptop; de omgevingstest doet ook 320 pixels) en tegen het portaal (telefoon en laptop), en
   `terug-na-uitloggen` achter het echte nginx (VS8), en `vol-verslag`: Fatima slaat zeven onderwerpen van 10.000
   tekens op en de grootste body die Zod doorlaat komt door nginx tot de API (dreigingsmodel `verslag.md` D2, #258).
   Testgegevens via `kubectl port-forward` naar postgres; zet daarna verse wachtwoorden voor de

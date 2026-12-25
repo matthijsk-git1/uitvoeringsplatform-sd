@@ -98,6 +98,9 @@ bash scripts/ci/test-zware-jobs-nodig.sh
 stap "De job wijzigingen (ADR-0021)" "Bij twijfel draait elke job; ci.yml en wijzigingen.sh noemen dezelfde jobs, dezelfde if en dezelfde cron"
 bash scripts/ci/test-wijzigingen.sh
 
+stap "Formaten van axe op de werkplek (ADR-0021)" "Altijd 320 pixels en laptop; alleen het cluster mag de smalle breedte overslaan"
+node scripts/ci/test-axe-formaten.mjs
+
 stap "Wat main mag overslaan (ADR-0021)" "Alleen een job die op de pull request al groen was op precies dezelfde inhoud, hoogstens 24 uur geleden"
 bash scripts/ci/test-al-groen.sh
 

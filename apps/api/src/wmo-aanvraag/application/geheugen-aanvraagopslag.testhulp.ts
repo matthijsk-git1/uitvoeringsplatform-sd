@@ -100,6 +100,8 @@ export class GeheugenAanvraagopslag implements Beschikkingtransacties {
   namen = new Map<string, string>();
   /** Melding naar de laatst verstrekte versie van het verslag. */
   verslagen = new Map<string, VerstrektVerslag>();
+  /** Melding naar het aantal open correctieverzoeken; wie er niet in staat, heeft er geen. */
+  openCorrectieverzoeken = new Map<string, number>();
   berichten: (NieuwAanvraagbericht | NieuwBeschikkingbericht | NieuwIntrekkingsbericht)[] = [];
   audit: { gemeente: GemeenteId; regel: AuditRegel }[] = [];
   /** Meldingen waarvan de lock bezet blijft: `vergrendelMelding` geeft dan `MeldingBezet`. */
@@ -184,6 +186,7 @@ export class GeheugenAanvraagopslag implements Beschikkingtransacties {
             return verslag === undefined ? [] : [[m, verslag.versie] as const];
           }),
         ),
+      aantalOpenCorrectieverzoeken: async (melding) => this.openCorrectieverzoeken.get(melding) ?? 0,
       aanvraag: async (id) => this.aanvragen.find((a) => a.id === id),
       voorzieningen: async () => [...this.voorzieningen].sort((a, b) => a.naam.localeCompare(b.naam, 'nl')),
       instelling: async () => this.instelling,

@@ -531,6 +531,29 @@ describe('de conceptbeschikking (R-028)', () => {
   });
 
   it.each([
+    [
+      'bericht niet geldig',
+      'De gegevens van de inwoner in de BRP passen niet in het bericht aan de aanbieder, bijvoorbeeld door een straatnaam van meer dan 24 tekens. Neem contact op met beheer.',
+    ],
+    ['cliënt zonder BSN', 'Van de inwoner is geen BSN bekend. Zonder BSN kan er geen toewijzing naar de aanbieder.'],
+    [
+      'cliënt niet in de BRP',
+      'De inwoner is niet gevonden in de BRP. Zonder die gegevens kan er geen toewijzing naar de aanbieder.',
+    ],
+    [
+      'gemeente niet ingesteld',
+      'Voor deze gemeente is het besluit of het berichtenverkeer nog niet ingesteld. Neem contact op met beheer.',
+    ],
+  ])('aanbieden geweigerd om het bericht aan de aanbieder (422 %s, AUD-024)', async (reden, tekst) => {
+    bff.routes[BESCHIKKING] = ok(conceptVolledig);
+    bff.routes[AANBIEDEN] = () => ({ status: 422, lichaam: { reden } });
+    open();
+    fireEvent.click(await screen.findByRole('button', { name: 'Aanbieden voor de toets' }));
+
+    expect((await screen.findByRole('alert')).textContent).toBe(`${tekst} Het concept is niet aangeboden.`);
+  });
+
+  it.each([
     ['concept veranderd', 'Het concept is intussen veranderd.'],
     ['al aangeboden', 'Deze versie is al aangeboden.'],
     [
@@ -825,6 +848,7 @@ describe('een beschikking per post versturen (R-030)', () => {
 
   it.each([
     [422, 'cliënt niet in de BRP', /niet gevonden in de BRP/],
+    [422, 'bericht niet geldig', /passen niet in het bericht aan de aanbieder/],
     [404, '', /niet \(meer\) aan jou toegewezen/],
     [500, '', /Probeer het opnieuw\.$/],
   ])('geweigerd (%i %s): niets vastgelegd, en waarom', async (status, reden, tekst) => {

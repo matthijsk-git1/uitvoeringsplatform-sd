@@ -9,6 +9,7 @@ import { Besluiten } from './besluiten.js';
 import { StandVeranderd } from './dossier.js';
 import { GeheugenAanvraagopslag } from './geheugen-aanvraagopslag.testhulp.js';
 import { BeschikkingVaststellen } from './vaststellen.js';
+import { BERICHT_PAST } from './vaststellen.testhulp.js';
 
 // GC-192 tot en met GC-195 (docs/context/wmo-aanvraag/golden-cases/; ADR-0037, aanvulling 2026-12-23; #533): een
 // aanbieding en haar goedkeuring gelden voor één versie van het verslag. GC-212 en GC-213 (aanvulling 2026-12-24; AUD-016): en voor de
@@ -75,7 +76,7 @@ function opzet(toets: 'altijd' | 'nooit', verslag: 'met verslag' | 'zonder versl
       if (opslag.instelling === undefined) throw new Error('De geheugenopslag heeft geen instelling');
       opslag.instelling = { ...opslag.instelling, ...anders };
     },
-    voorbereiden: new BeschikkingVoorbereiden(opslag, nu),
+    voorbereiden: new BeschikkingVoorbereiden(opslag, nu, BERICHT_PAST),
     besluiten: new Besluiten(opslag, nu),
     vaststellen: new BeschikkingVaststellen(
       opslag,

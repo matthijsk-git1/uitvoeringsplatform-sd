@@ -226,7 +226,9 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     Een andere versie geeft 409 met reden `concept veranderd` en een auditregel voor de weigering.
   - Het concept mag onvolledig worden opgeslagen, zoals het concept van het verslag (R-012). **Aanbieden** (aan de
     toets of, zonder toets, aan de besluitvormer) kan alleen als elk verplicht deel er is; anders `422` met wat
-    ontbreekt. Vaststellen toetst hetzelfde nog eens (R-030).
+    ontbreekt. [P] (akkoord van Matthijs, 2026-12-24; AUD-024) Het systeem maakt dan ook een proef van het bericht aan de aanbieder, met de
+    cliënt uit de BRP. Kan dat bericht er niet komen, dan is het `422` met de reden (R-031), zodat de consulent het ziet vóór de toets.
+    Van de proef blijft niets staan. Vaststellen toetst alles nog eens (R-030).
   - **Een aanbieding geldt voor één versie van het verslag.** [P] (eigen productregel, besloten door Matthijs op
     2026-12-23, ADR-0037; geen bron schrijft dit voor. Achtergrond: het college houdt rekening met de uitkomsten van
     het onderzoek, B-001 art. 2.3.5 lid 3 [F].) Het systeem legt bij het aanbieden vast welke versie van het verslag de
@@ -254,7 +256,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     juridische toets.
   - [Q] Het verslag is geen advies in de zin van B-007 art. 3:49 [A] (besluit 7).
   - [Q] Sjablonen per gemeente en per voorziening (I-013): een wens zonder bron.
-- Golden cases: GC-144, GC-145 en GC-146; GC-192, GC-194 en GC-195; GC-212, GC-213 en GC-218
+- Golden cases: GC-144, GC-145 en GC-146; GC-192, GC-194 en GC-195; GC-212, GC-213, GC-218 en GC-220
 - Code: het sjabloon, de vorm en wat ontbreekt in `apps/api/src/wmo-aanvraag/domain/conceptbeschikking.ts`; opslaan en
   aanbieden in `application/beschikking-voorbereiden.ts` (`GET /meldingen/:id/beschikking`,
   `PUT /meldingen/:id/beschikking/concept` en `POST /meldingen/:id/beschikking/aanbieden`, stap B6). Eenheid en
@@ -296,6 +298,10 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - **Wat de toetser ziet:** de aanvraag, de laatst verstrekte versie van het verslag en de conceptbeschikking. Niet
     de documenten en niet de werkaantekeningen. Elke raadpleging schrijft een auditregel met het doel `besluit
     toetsen`.
+  - Ook ziet de toetser **hoeveel correctieverzoeken** van de cliënt bij het verslag nog openstaan (R-017), zonder de tekst [P] (GC-221; AUD-022,
+    akkoord van Matthijs op 2026-12-24). Het houdt het toetsen niet tegen: of een open verzoek ertoe doet voor dit besluit, weegt de toetser
+    (B-007 art. 3:2 [F]: de relevante feiten verzamelen). Het aantal is er zonder de tekst, omdat die niet nodig is om te weten dat de
+    consulent nog iets moet afhandelen (B-020 art. 5 lid 1 onder c [F]).
   - De toetser en de besluitvormer vinden hun werk in één lijst (PL6): wat wacht op toetsen of op vaststellen, met
     vaste velden zonder inhoud (zaaknummer, voorziening, uiterste datum; onbekend staat onderaan), en een auditregel per getoonde zaak.
   - De stand van een conceptbeschikking wordt afgeleid uit wat er is gebeurd, niet apart bijgehouden (ADR-0029): [P]
@@ -309,7 +315,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     steunt?
   - [Q] De flows zeiden: "wil de consulent afwijken van de standaardroute, dan vraagt het systeem een motivering".
     Dat vervalt in stap 8: de instelling is altijd of nooit (plan, aannames).
-- Golden cases: GC-144; GC-147 tot en met GC-150; GC-192 en GC-195
+- Golden cases: GC-144; GC-147 tot en met GC-150; GC-192 en GC-195; GC-221
 - Code: de stand en "eigen zaak" in `apps/api/src/wmo-aanvraag/domain/conceptbeschikking.ts`; de lijst, inzien,
   goedkeuren en terugsturen in `application/besluiten.ts` (`GET /besluiten`, `GET /besluiten/:aanvraag`,
   `POST /besluiten/:aanvraag/goedkeuren` en `.../terugsturen`, stap B6). De rollen in de tokencontrole (stap B1). Het scherm Besluiten
@@ -340,7 +346,8 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - Via het portaal is het één handeling, `vaststellen en bekendmaken`; per post heet ze `vaststellen` en volgt het
     bekendmaken later (hieronder). Ze gebeurt door een medewerker met de rol `besluitvormer`, met het doel
     `besluit nemen` (PL4; grondslag B-001 art. 5.1.1 lid 1, voor art. 2.3.5 [A]). De toegang volgt uit rol en doel,
-    zonder toewijzing. De besluitvormer ziet hetzelfde als de toetser (R-029).
+    zonder toewijzing. De besluitvormer ziet hetzelfde als de toetser (R-029). Staan er nog correctieverzoeken open, dan zegt ook de
+    vraag vóór het vaststellen dat; vaststellen blijft mogelijk [P] (AUD-022).
   - Geen extra regel over wie voorbereidde of toetste: alleen de rollen bepalen wie vaststelt (PL5). De toetser mag
     dus dezelfde beschikking vaststellen.
   - Het systeem toetst, in deze volgorde, en weigert bij de eerste die niet klopt, elk met een auditregel
@@ -460,10 +467,12 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     [P] Er ontstaat dan wel een toewijzing met een toewijzingsnummer en de reden, zonder bericht (ADR-0038,
     aanvulling C3).
   - **De cliënt in het bericht** komt op het moment van bekendmaken uit de BRP (K6): geslacht, naam en adres. [P]
-    Gaat de toewijzing met een bericht en heeft de cliënt geen BSN, of kent de BRP hem niet, dan weigert het
-    bekendmaken met `422` (`cliënt zonder BSN`, `cliënt niet in de BRP`): zonder die gegevens is er geen geldig
+    Gaat de toewijzing met een bericht en heeft de cliënt geen BSN, of kent de BRP hem niet, dan weigeren het aanbieden, het vaststellen en
+    het bekendmaken met `422` (`cliënt zonder BSN`, `cliënt niet in de BRP`): zonder die gegevens is er geen geldig
     bericht, en het besluit bekendmaken zonder toewijzing zou de regel "één toekenning, één toewijzing" breken. Ook
-    zonder gemeentecode of zonder product bij de voorziening: `422` (`gemeente niet ingesteld`).
+    zonder gemeentecode of zonder product bij de voorziening: `422` (`gemeente niet ingesteld`). Passen de gegevens niet in het formaat,
+    zoals een straatnaam van meer dan 24 posities: `422` (`bericht niet geldig`). Elke weigering staat in de audit. Hetzelfde geldt bij
+    opnieuw versturen (R-033).
   - Alleen natura. Een pgb stuurt geen WMO301; stap 8 kent geen pgb (K7).
   - Elke gemeente heeft één nagebootste aanbieder en één of twee synthetische producten, inspanningsgericht (K8). [A]
     Hulp bij het huishouden (productcategorie 01) en begeleiding (02), elk met een eigen code van hoogstens vijf
@@ -480,18 +489,18 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     gesimuleerde BRP geeft ook het geslacht, het voorvoegsel en de geslachtsnaam los, en het huisnummer als getal
     met een losse huisletter, uit de testset (B-030; ADR-0025, aanvulling 2026-12-12). De WMO301 vraagt ze los
     (B-056).
-  - [Q] Een cliënt zonder BSN, of een die de BRP niet kent: nu weigert het bekendmaken (zie de regel). Of de
+  - [Q] Een cliënt zonder BSN, of een die de BRP niet kent: nu weigert het aanbieden (zie de regel). Of de
     gemeente zo'n toewijzing dan buiten het berichtenverkeer doet, of het besluit toch bekendmaakt en later toewijst,
     staat in geen gelezen bron. OP003 gaat over de veiligheid van de cliënt, niet over een ontbrekend BSN.
   - [Q] De BRP wordt bevraagd binnen de transactie van het bekendmaken, met de lock op de melding. Met de
     gesimuleerde BRP kost dat niets; een echte bevraging hoort vóór de lock (ADR-0033) of krijgt een eigen time-out.
   - [Q] De XSD laat een straatnaam van hoogstens 24 posities toe (B-056). Wat de gemeente stuurt bij een langere
-    straatnaam, staat in geen gelezen bron; nu weigert de toets tegen de XSD zo'n bericht.
+    straatnaam, staat in geen gelezen bron; nu weigert het aanbieden, met `bericht niet geldig` (GC-220).
   - [P] Het naamgebruik is verplicht in de XSD; de gesimuleerde BRP kent het niet. De adapter schrijft "eigen naam"
     (besluit van Matthijs, 2026-12-12; de naam van een partner komt niet in het contract).
     De testset kent het wel (B-030): Marieke Zaal en Paula Prins hebben er een ander naamgebruik, zonder dat het
     contract de naam van een partner geeft.
-- Golden cases: GC-158 tot en met GC-161; GC-170
+- Golden cases: GC-158 tot en met GC-161; GC-170 en GC-220
 - Code: wat er in het bericht gaat in `apps/api/src/berichtenverkeer/domain/toewijzingsbericht.ts`; de poort
   `application/berichtenformaat.ts`; de WMO301 schrijven en tegen de XSD toetsen in
   `apps/api/src/berichtenverkeer/adapters/istandaard/`, met de codes en checksums van iWmo in `adapters/iwmo/xsd.ts` (stap C1, ADR-0039;

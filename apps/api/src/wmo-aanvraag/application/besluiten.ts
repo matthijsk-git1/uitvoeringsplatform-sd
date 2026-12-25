@@ -88,12 +88,17 @@ export interface Besluit {
     readonly verstrektOp: string;
     readonly onderwerpen: readonly Onderwerp[];
   } | null;
+  /**
+   * Hoeveel correctieverzoeken van de cliënt bij het verslag nog openstaan (R-017), zonder de tekst. Ze houden het
+   * toetsen en vaststellen niet tegen: de toetser en de besluitvormer wegen het zelf (R-029, R-030).
+   */
+  readonly openCorrectieverzoeken: number;
   /** Voor de besluitvormer: hoe de beschikking de cliënt bereikt als hij nu vaststelt (R-030). Null voor de toetser. */
   readonly kanaal: Bekendmakingskanaal | null;
 }
 
 export const BESLUIT_VELDEN = {
-  besluit: ['aanvraag', 'stand', 'vast', 'concept', 'verslag', 'kanaal'],
+  besluit: ['aanvraag', 'stand', 'vast', 'concept', 'verslag', 'openCorrectieverzoeken', 'kanaal'],
   verslag: ['versie', 'verstrektOp', 'onderwerpen'],
   onderwerp: ['letter', 'inhoud', 'nietVanToepassingReden', 'herkomst'],
 } as const;
@@ -307,6 +312,7 @@ export class Besluiten {
                 herkomst,
               })),
             },
+      openCorrectieverzoeken: await opslag.aantalOpenCorrectieverzoeken(dossier.aanvraag.melding),
       kanaal: doelBij(medewerker, dossier.stand) === NEMEN ? await kanaalVan(opslag, dossier) : null,
     };
   }

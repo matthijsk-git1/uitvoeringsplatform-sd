@@ -8,7 +8,7 @@ import type { Doel } from '../../autorisatie/domain/doel.js';
 import { meldingsdatumUit } from '../../wmo-melding/domain/meldingsdatum.js';
 import { oordeelOpnieuwVersturen, toetsRedenNietOpnieuwVersturen } from '../domain/opnieuw-versturen.js';
 import { stelToewijzingsberichtOp } from '../domain/toewijzing.js';
-import type { Berichtenformaat } from './berichtenformaat.js';
+import { type Berichtenformaat, geldigeXml } from './berichtenformaat.js';
 import type { Beschikkingtransacties } from './beschikkingopslag.js';
 import { BeschikkingGeweigerd } from './dossier.js';
 
@@ -26,7 +26,7 @@ import { BeschikkingGeweigerd } from './dossier.js';
 // De verstrekking zelf doet de ketenverzender, met een eigen auditregel (R-031).
 // Weigeren, eerst de toegang (ADR-0020): geen toegang, een onbekende taak of een taak van een andere soort 404, op de
 // melding; de taak is al afgehandeld of er is al een later bericht van de toewijzing 409 (GC-169); de cliënt zonder
-// BSN of niet in de BRP, of de gemeente niet ingesteld 422. Elke weigering schrijft `opnieuw versturen geweigerd`;
+// BSN of niet in de BRP, een bericht dat niet in het formaat past, of de gemeente niet ingesteld 422. Elke weigering schrijft `opnieuw versturen geweigerd`;
 // even bezet `opnieuw versturen bezet` (503).
 // [P] Kwam er intussen toch een goedkeurend retourbericht (na een taak `uitgebleven`), dan is er niets te versturen:
 // de taak wordt afgehandeld met de auditregel `taak afhandelen`, zonder nieuw bericht (besloten 2026-12-20).
@@ -160,6 +160,10 @@ export class ToewijzingOpnieuwVersturen {
           });
           // Een toewijzing "niet via het berichtenverkeer" heeft geen bericht en dus nooit een taak `retourbericht`.
           if (bericht === undefined) throw new Error('Een taak retourbericht bij een toewijzing zonder bericht');
+          const inhoud = geldigeXml(this.formaat, bericht);
+          if (inhoud === undefined) {
+            return weiger(new BeschikkingGeweigerd('bericht niet geldig'), 'toewijzing', toewijzing.id);
+          }
           await opslag.voegUitgaandBerichtToe(melding, {
             id: this.nieuwId(),
             toewijzing: toewijzing.id,
@@ -167,8 +171,7 @@ export class ToewijzingOpnieuwVersturen {
             identificatie,
             dagtekening,
             aanleiding: 'opnieuw versturen',
-            // Gooit `OngeldigBericht` als de XML niet geldig is tegen de XSD: dan mislukt de hele transactie.
-            inhoud: this.formaat.maakToewijzingsbericht(bericht),
+            inhoud,
             gemaaktOp: tijdstip,
           });
           await opslag.handelTaakAf(melding, taak, medewerker.id, tijdstip);

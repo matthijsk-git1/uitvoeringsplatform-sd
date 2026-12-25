@@ -155,7 +155,7 @@ export class BeschikkingVaststellen {
             const cliënt = await opslag.cliëntVan(bekend.melding);
             if (cliënt === undefined) return { weigering: new BeschikkingGeweigerd('geen cliënt bij de melding') };
             // 4. De toewijzing kan.
-            const toewijzing = await this.#toewijzing.toets(opslag, gemeente, dossier, cliënt);
+            const toewijzing = await this.#toewijzing.toets(opslag, gemeente, dossier, cliënt, tijdstip);
             if ('weigering' in toewijzing) return toewijzing;
 
             const dagtekening = meldingsdatumUit(tijdstip);

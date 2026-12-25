@@ -24,6 +24,7 @@ import { BeschikkingVoorbereiden } from '../../application/beschikking-voorberei
 import type { Beschikkingtransacties } from '../../application/beschikkingopslag.js';
 import { Besluiten } from '../../application/besluiten.js';
 import { GeheugenAanvraagopslag } from '../../application/geheugen-aanvraagopslag.testhulp.js';
+import { ToewijzingBijBekendmaken } from '../../application/toewijzing-bij-bekendmaken.js';
 import { BeschikkingVaststellen } from '../../application/vaststellen.js';
 import { ToewijzingOpnieuwVersturen } from '../../application/opnieuw-versturen.js';
 import { BeschikkingController, BesluitenController, ToewijzingController } from './beschikking.controller.js';
@@ -60,7 +61,14 @@ const FORMAAT = {
 @Module({
   controllers: [BeschikkingController, BesluitenController, ToewijzingController],
   providers: [
-    { provide: BeschikkingVoorbereiden, useValue: new BeschikkingVoorbereiden(perGemeente, () => NU) },
+    {
+      provide: BeschikkingVoorbereiden,
+      useValue: new BeschikkingVoorbereiden(
+        perGemeente,
+        () => NU,
+        new ToewijzingBijBekendmaken(() => 'TW-1', BRP, FORMAAT),
+      ),
+    },
     { provide: Besluiten, useValue: new Besluiten(perGemeente, () => NU) },
     {
       provide: BeschikkingVaststellen,

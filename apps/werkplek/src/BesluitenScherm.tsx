@@ -31,6 +31,7 @@ import { datum, datumOfOnbekend, tijdstip } from './opmaak';
 import { Uitkomstplek } from './Uitkomstplek';
 import { useWaarschuwBijVertrek } from './useWaarschuwBijVertrek';
 import './verslag.css';
+import { TOEWIJZINGFOUTEN } from './toewijzingfouten';
 
 // Besluiten (PL6; R-029 en R-030, ADR-0037): wat wacht op de toets (rol toetser) of op vaststellen (rol
 // besluitvormer). De lijst heeft vaste velden zonder inhoud; één zaak toont de aanvraag, het laatst verstrekte verslag
@@ -186,8 +187,10 @@ function weigering(u: Geweigerd, handeling: 'goedgekeurd' | 'teruggestuurd' | 'v
         return `De conceptbeschikking is teruggestuurd na de toets. ${niet}`;
       case 'onvolledig':
         return `${niet} Er ontbreekt nog iets: ${u.ontbreekt.map((d) => DEELNAMEN[d]).join(', ')}.`;
-      default:
-        return niet;
+      default: {
+        const toewijzing = TOEWIJZINGFOUTEN[u.reden];
+        return toewijzing === undefined ? niet : `${toewijzing} ${niet}`;
+      }
     }
   }
   return `${niet} Probeer het opnieuw.`;
@@ -340,7 +343,7 @@ export function BesluitScherm({ aanvraag, ik }: { aanvraag: string; ik: Ik }) {
             <p className="uitvoeringsplatform-uitleg">{besluit.aanvraag.beslistermijn.uitleg}</p>
           </Kaart>
 
-          <Verslag verslag={besluit.verslag} />
+          <Verslag verslag={besluit.verslag} openCorrectieverzoeken={besluit.openCorrectieverzoeken} />
           <Beschikkingdelen vast={besluit.vast} />
           <Conceptinhoud concept={besluit.concept} />
 
@@ -411,6 +414,7 @@ export function BesluitScherm({ aanvraag, ik }: { aanvraag: string; ik: Ik }) {
                     onJa={() => void vaststellen()}
                     onAnnuleren={() => naarStap('geen', VASTSTELLEN_KNOP)}
                   >
+                    {besluit.openCorrectieverzoeken > 0 && `${openVerzoeken(besluit.openCorrectieverzoeken)} `}
                     {vaststelwoorden.gevolg} Dit kan niet worden teruggedraaid.
                   </Bevestiging>
                 ) : (
@@ -436,8 +440,18 @@ export function BesluitScherm({ aanvraag, ik }: { aanvraag: string; ik: Ik }) {
   );
 }
 
-/** Het laatst verstrekte verslag, om te lezen (R-029): de onderwerpen zoals de inwoner ze kreeg. */
-function Verslag({ verslag }: { verslag: Besluit['verslag'] }) {
+/** Hoeveel correctieverzoeken nog openstaan, als zin (R-029, R-030). */
+function openVerzoeken(aantal: number): string {
+  return aantal === 1
+    ? 'Er staat nog 1 correctieverzoek van de inwoner bij het verslag open.'
+    : `Er staan nog ${aantal} correctieverzoeken van de inwoner bij het verslag open.`;
+}
+
+/**
+ * Het laatst verstrekte verslag, om te lezen (R-029): de onderwerpen zoals de inwoner ze kreeg, en of er nog
+ * correctieverzoeken openstaan. De tekst van een verzoek staat er niet bij: die leest de consulent.
+ */
+function Verslag({ verslag, openCorrectieverzoeken }: { verslag: Besluit['verslag']; openCorrectieverzoeken: number }) {
   return (
     <Kaart titel="Verslag van het onderzoek">
       {verslag === null ? (
@@ -447,6 +461,12 @@ function Verslag({ verslag }: { verslag: Besluit['verslag'] }) {
           <Paragraph>
             Versie {verslag.versie}, verstrekt op {tijdstip(verslag.verstrektOp)}.
           </Paragraph>
+          {openCorrectieverzoeken > 0 && (
+            <Mededeling>
+              {openVerzoeken(openCorrectieverzoeken)} De consulent handelt {openCorrectieverzoeken === 1 ? 'het' : 'ze'}{' '}
+              af.
+            </Mededeling>
+          )}
           {verslag.onderwerpen.map((o) => (
             <section key={o.letter} aria-label={`Onderwerp ${o.letter}`}>
               <Heading level={3}>Onderwerp {o.letter}</Heading>

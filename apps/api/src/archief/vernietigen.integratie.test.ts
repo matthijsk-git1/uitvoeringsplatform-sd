@@ -506,6 +506,12 @@ describe('vernietigen tegen de database (R-036, ADR-0041)', () => {
 
     expect(verslag.geweigerd).toEqual([{ zaak: zaak.melding, reden: 'toekenning loopt nog', zonderTeamleider: false }]);
     expect(await bestaat(vd, zaak.melding)).toBe(true);
+
+    // Is de toekenning voorbij, dan gaat de zaak met hetzelfde akkoord wel weg. Zo blijft de volle zaak ook niet achter
+    // voor de tests van de migraties, die berichtsoorten weghalen.
+    await sql`update toewijzing_aanbieder set einddatum = '2012-02-29' where id = ${zaak.toewijzing}`.execute(vd);
+    const daarna = await vernietigen().ronde(vlietdorp, { voerUit: true, zaken: [zaak.melding] });
+    expect(daarna.vernietigd).toEqual([zaak.melding]);
   });
 
   it('een lopende zaak met een akkoord van eerder: `niet aan de beurt`, en de zaak blijft', async () => {

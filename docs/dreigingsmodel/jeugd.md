@@ -1,6 +1,6 @@
 # Dreigingsmodel: jeugd
 
-Stand 2026-12-22, bij ADR-0042, ADR-0043 en ADR-0044 (besloten) en de regels R-037 tot en met R-047
+Stand 2026-12-22, bij ADR-0042, ADR-0043 en ADR-0044 (besloten) en de regels R-037 tot en met R-047 en R-049
 (`docs/context/jeugd/regels.md`). Een maatregel met
 "gebouwd" bij de stap staat in de code met een test; elke andere is een voorstel [P], met de stap erbij uit
 `docs/ontwerp/plan-jeugd-als-tweede-domein.md`.
@@ -49,6 +49,10 @@ voorstel, [A] aanname, [Q] open vraag.
 | JG-I3 | G1 | De aanvrager ziet iets van de andere ouder | Portaal kent alleen "in behandeling"; geen naam, adres of uitkomst in een antwoord | J5, gebouwd | V-J9, V-J10; lijst van velden per antwoord |
 | JG-I4 | G4 | Een huisgenoot of ex leest de mail | Geen kind, zaak of "Jeugd" in onderwerp of tekst; toets vóór elke poging. De kennisgever leest de BSN's alleen van berichten die nog open staan, via een view | J6, gebouwd | V-J14, V-J15; lijst van woorden die niet mogen; `jeugdkennisgeving.test.ts` |
 | JG-I5 | G5 | Een geheim adres gaat naar de aanbieder en via die naar de andere ouder | Adres van de gezagsdrager alleen als het gelijk is aan dat van het kind; anders vult een mens een telefoonnummer in; bij gevaar geen bericht (OP003). De consulent leest alleen dat de adressen verschillen, niet welke | J8, gebouwd | V-J16; `aanbiedertoewijzing.test.ts` |
+| JG-I14 | G2, G5 | Een brief met het besluit gaat naar een ouder die geen gezag meer heeft, of naar een adres dat geheim moet blijven | Het openen toetst het gezag opnieuw; daarvoor kan er geen verzenddag zijn. Geen adres in de brief of op het scherm; de consulent zoekt het op in de BRP | AUD-004, gebouwd | GC-198; `besluitroute.test.ts` |
+| JG-R4 | G3 | Achteraf is niet te zien of en wanneer een besluit is verstuurd | De verzenddag met wie en wanneer, één keer en niet te wijzigen; elke keer openen een auditregel | AUD-004, gebouwd; bewijs van de post zelf: [Q] jurist | GC-198; `migratie-0058.integratie.test.ts` |
+| JG-S4 | G1 | Een ander dan de aanvrager, of een ouder zonder gezag, laat het besluit in het portaal komen | Alleen de ouder die aanvroeg, na een verse toets; anders hetzelfde antwoord als bij een aanvraag die niet bestaat. Eén rij per aanvraag, niet te wijzigen, met een auditregel | AUD-004, gebouwd | GC-202; `ouderroute.test.ts`, `migratie-0060.integratie.test.ts` |
+| JG-S5 | G3 | De aanvraag wordt beëindigd zonder dat wie het kind vertegenwoordigt dat wil: door een ouder zonder gezag, door één van twee, of door de consulent zelf | Een verse toets van het gezag; bij gezamenlijk gezag altijd weigeren; de dag, de manier en wie het vastlegde staan vast, alleen toevoegen, met een auditregel; de ouder krijgt een bevestiging met wat hij kan doen als het niet klopt. Niet na het vaststellen | AUD-003, gebouwd. [A] Dat de ouder het vroeg, rust op het woord van de consulent. [Q] Schriftelijk of niet: jurist | GC-204; `jeugdaanvraag-intrekken.test.ts`, `migratie-0062.integratie.test.ts` |
 | JG-I10 | G5 | Het bericht zegt meer dan de aanbieder nodig heeft | Alleen kind, product en één ouder; geen BSN van de ouder, geen hulpvraag, beoordeling of motivering, niets over de andere ouder | J8, gebouwd | V-J16; `ijw-berichten.test.ts`, `jeugdverzending.integratie.test.ts` |
 | JG-I11 | G5 | Via de verzender lekt het gezin uit de database | De rol leest over het gezin alleen twee views, een voor de toets van het gezag en een voor de JW301; allebei leeg zodra het bericht is aangenomen; geen BSN in log, taak of audit | J8, gebouwd; de JW301 sinds issue 545 | `migratie-0052.integratie.test.ts`, `migratie-0055.integratie.test.ts`, `jeugdverzending.integratie.test.ts` |
 | JG-I12 | G5 | Het bericht noemt een ouder die geen gezag meer heeft | Vlak voor elke poging een verse toets; anders blijft het liggen, met een taak | J8, gebouwd | V-J17 |
@@ -57,6 +61,7 @@ voorstel, [A] aanname, [Q] open vraag.
 | JG-I6 | G3 | Een Wmo-collega ziet een Jeugdzaak via zoeken, teller, taak of `/besluiten` | Eigen rollen, tabellen en routes; geen telling over domeinen heen | J4, gebouwd | V-J21, elke route met elke rol; `jeugd-werkplek.integratie.test.ts` |
 | JG-I7 | G6 | Beheer of vernietigen verraadt een Jeugdzaak | Antwoord alleen ja of nee, zonder domein; geen reden in de uitvoer | J2, gebouwd | V-J22; tekst van de weigering bij beheer |
 | JG-I8 | G1, G3 | Een aanvraag voor een al bekende persoon gaat merkbaar anders | Zelfde antwoord en zelfde stappen | J3, gebouwd | met en zonder bestaande Wmo-persoon |
+| JG-I15 | G1 | Met de sleutel van een inzending ziet een ouder het antwoord op een aanvraag van een ander, of zonder gezag dat op de eigen aanvraag | Eerst de verse toets, daarna de vergelijking met de aanvrager en de inhoud; anders dezelfde 409 zonder gegevens, en de audit noemt de aanvraag van een ander niet (ADR-0046) | gebouwd | GC-206 |
 | JG-I9 | alle | De hulpvraag of het antwoord over gezag staat in een log of foutmelding | Vaste foutteksten; geen invoer in excepties | J3, gebouwd | een merkwoord in elk vrij veld, daarna zoeken in log, audit, mail en XML |
 | JG-D1 | G2 | De bron ligt stil en niemand kan meer iets | Portaal dicht, werkplek open; mail en verzending blijven klaarstaan | J3, gebouwd | V-J4 |
 | JG-D2 | G1 | Veel verzoeken om kinderen of nummers te raden | De bestaande inloglimiet; geen verschil tussen antwoorden | J3, gebouwd | V-J5 |
@@ -73,5 +78,8 @@ voorstel, [A] aanname, [Q] open vraag.
 - [A] Wie met een ouder meekijkt op diens scherm, ziet wat die ouder ziet.
 - [A] Verandert het gezag, dan merkt het systeem dat pas bij de volgende handeling. Het krijgt geen bericht uit de BRP.
 - [Q] Een gezagsbron die achterloopt op een uitspraak van de rechter. De blokkade helpt alleen als de gemeente het hoort.
+- [A] Een brief die is afgedrukt, is buiten het systeem: wie hem ziet of kwijtraakt, blijft onbekend.
+- [Q] Wordt het kind tijdens de behandeling twaalf, dan gaat het besluit per post naar de ouder met gezag (ADR-0043, aanvulling
+  2026-12-23, GC-200). Het kind heeft dan ook eigen rechten; of het zelf bericht moet krijgen, is een vraag voor de jurist.
 - [Q] Is een bericht eenmaal weg, dan haalt het systeem het niet terug, ook niet als het gezag daarna verandert.
 - [Q] Een DPIA is nodig voor echt gebruik (B-020 art. 35 lid 3). Voor de PoC met verzonnen gegevens niet.

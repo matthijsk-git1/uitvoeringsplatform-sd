@@ -1,5 +1,6 @@
 import { Button } from '@nl-design-system-candidate/button-react';
 import '@nl-design-system-candidate/button-css/button.css';
+import { Link } from '@nl-design-system-candidate/link-react/css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
 import { AF_TE_SLUITEN_TAKEN, type Jeugdtaak } from './bff/jeugd';
@@ -18,7 +19,17 @@ export const JEUGDTAAK: Record<Jeugdtaak, { naam: string; uitleg: string }> = {
   'kind twaalf geworden': {
     naam: 'Kind twaalf geworden',
     uitleg:
-      'De ouder kan de aanvraag niet meer in het portaal bekijken. Is er nog geen besluit, dan kan dat nu niet worden vastgesteld. Bespreek de aanvraag met het kind en de ouder.',
+      'De ouder kan de aanvraag niet meer in het portaal bekijken. Is er nog geen besluit, dan gaat het straks per post, ook als de ouder berichten via het portaal wilde. Bespreek de aanvraag met het kind en de ouder.',
+  },
+  'besluit opnieuw aanbieden': {
+    naam: 'Besluit opnieuw aanbieden',
+    uitleg:
+      'De gemeente wijzigde na het aanbieden wie het besluit ondertekent. Het wacht daardoor niet meer op vaststellen. Controleer het concept en bied het opnieuw aan.',
+  },
+  'besluit versturen': {
+    naam: 'Besluit versturen',
+    uitleg:
+      'Het besluit is vastgesteld en gaat per post naar de ouder. Druk de brief af, en leg vast wanneer hij is verstuurd. Pas dan is het besluit bekendgemaakt.',
   },
   'bevoegdheid veranderd': {
     naam: 'Bevoegdheid veranderd',
@@ -43,17 +54,17 @@ export const JEUGDTAAK: Record<Jeugdtaak, { naam: string; uitleg: string }> = {
   'toewijzing: niet verzonden': {
     naam: 'Toewijzing nog niet verzonden',
     uitleg:
-      'Het bericht komt al dagen niet aan. Het systeem blijft het proberen; laat de aanbieder zo nodig zelf weten welke hulp is toegekend.',
+      'Het bericht komt al dagen niet aan. Het systeem blijft het proberen, en deze taak verdwijnt als het lukt. Laat de aanbieder zo nodig zelf weten welke hulp is toegekend.',
   },
   'toewijzing: gezagsdrager veranderd': {
     naam: 'Toewijzing wacht op het gezag',
     uitleg:
-      'De ouder die in het bericht staat, mag nu niet voor dit kind handelen. Het bericht gaat niet weg. Zoek uit wie het gezag heeft; klopt het weer, dan verstuurt het systeem het bericht zelf.',
+      'De ouder die in het bericht staat, mag nu niet voor dit kind handelen. Het bericht gaat niet weg. Zoek uit wie het gezag heeft. Klopt het weer, dan verstuurt het systeem het bericht zelf en verdwijnt deze taak.',
   },
   'toewijzing: bron niet bereikbaar': {
     naam: 'Toewijzing wacht op de gezagsbron',
     uitleg:
-      'De gezagsbron antwoordde niet, en zonder antwoord gaat het bericht niet weg. Het systeem probeert het zelf opnieuw.',
+      'De gezagsbron antwoordde niet, en zonder antwoord gaat het bericht niet weg. Het systeem probeert het zelf opnieuw. Lukt het, dan verdwijnt deze taak.',
   },
   'toewijzing: contactgegeven beoordelen': {
     naam: 'Contactgegeven van de ouder beoordelen',
@@ -92,6 +103,11 @@ export function JeugdTaken({ zaak, onAfloop }: Handelprops) {
             <Paragraph>
               <strong>{naam}.</strong> {uitleg}
             </Paragraph>
+            {(taak === 'besluit versturen' || taak === 'besluit opnieuw aanbieden') && (
+              <Paragraph>
+                <Link href={`/jeugd/aanvragen/${encodeURIComponent(zaak.id)}/besluit`}>Naar het besluit</Link>
+              </Paragraph>
+            )}
             {zelf && (zaak.stand === 'in behandeling' || zaak.stand === 'gesloten') && (
               <Button
                 purpose="secondary"

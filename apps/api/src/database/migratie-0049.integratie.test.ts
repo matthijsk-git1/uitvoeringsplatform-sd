@@ -9,6 +9,8 @@ import * as m0049 from './migraties/0049-jeugdbesluit.js';
 import * as m0050 from './migraties/0050-jeugdkennisgeving.js';
 import * as m0052 from './migraties/0052-jeugdtoewijzing-aan-aanbieder.js';
 import * as m0055 from './migraties/0055-ketenverzender-leest-tot-aangenomen.js';
+import * as m0058 from './migraties/0058-jeugdbesluit-per-post.js';
+import * as m0060 from './migraties/0060-alsnog-instemmen.js';
 import type { Schema } from './schema.js';
 
 // Migraties 0049 en 0050 (R-037, R-043 en R-047 in docs/context/jeugd/regels.md; ADR-0031, aanvulling 2026-12-22): de rechten
@@ -243,7 +245,11 @@ describe('migraties 0049 en 0050: het besluit, het bericht en de kennisgeving', 
       for (const grond of WOONPLAATS_GRONDEN) expect(await fout(() => woonplaats(trx, { grond })), grond).toBe('');
       expect(await fout(() => woonplaats(trx, { uitkomst: 'onbekend' }))).toMatch(/uitkomst_geldig/);
       expect(await fout(() => woonplaats(trx, { grond: 'gevoel' }))).toMatch(/grond_geldig/);
-      for (const soort of JEUGDBERICHTSOORTEN) expect(await fout(() => bericht(trx, { soort })), soort).toBe('');
+      // Zonder datum bij een intrekking: daar begint geen termijn (`migratie-0062.integratie.test.ts`).
+      for (const soort of JEUGDBERICHTSOORTEN) {
+        const datum = soort === 'aanvraag ingetrokken' ? { datum: null } : {};
+        expect(await fout(() => bericht(trx, { soort, ...datum })), soort).toBe('');
+      }
       expect(await fout(() => bericht(trx, { soort: 'verslag' }))).toMatch(/soort_geldig/);
       const taak = (naam: string) => () =>
         trx
@@ -276,6 +282,8 @@ describe('migraties 0049 en 0050: het besluit, het bericht en de kennisgeving', 
     await inTerugdraaiendeTransactie(async (trx) => {
       // Alles van na 0049 eerst weg: 0052 verwijst naar deze tabellen.
       await maakJeugdLeeg(trx);
+      await m0060.down(trx);
+      await m0058.down(trx);
       await m0055.down(trx);
       await m0052.down(trx);
       await aanvraag(trx);

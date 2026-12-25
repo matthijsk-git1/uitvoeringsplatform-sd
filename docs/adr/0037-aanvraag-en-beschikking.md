@@ -245,7 +245,8 @@ Aanvulling (2026-12-10, vaststellen en bekendmaken, stap B7) [F]:
   (403 met een auditregel); de aanvraag bestaat (404); al bekendgemaakt (409); de stand is `wacht op vaststellen`,
   anders 422 met de reden `niet aangeboden`, `toets ontbreekt` of `teruggestuurd`; de versie (409 `concept
   veranderd`); de verplichte delen, ook de functie en het mandaatbesluit uit de instelling (422 `onvolledig` met
-  `ontbreekt`); de instemming (422 `bekendmaken per post is nog niet mogelijk`).
+  `ontbreekt`); de instemming (422 `bekendmaken per post is nog niet mogelijk`; vervallen op 2026-12-23, zie de aanvulling over een beschikking per
+  post).
 - In één transactie, na de lock op de melding: de rij in `beschikking` met de volledige tekst als momentopname, het
   bericht `beschikking` voor de cliënt, de melding naar `afgerond` en één auditregel. De status zet `wmo-aanvraag` via
   de poort van `wmo-melding` (`rondAf`, optie 1A); de aanvraag schrijft niet zelf in `melding`.
@@ -316,9 +317,9 @@ Aanvulling (2026-12-20, alsnog instemmen bij het aanvragen):
   `aanvragen` en krijgt geen eigen auditregel, zoals bij het melden (ADR-0028). Het scherm Aanvraag doen toont het
   keuzevakje alleen aan wie nog niet instemde. Uitgewerkt in R-025; concept-case GC-171.
 - [P] De teksten op het scherm ("Ik ontvang berichten van de gemeente via Mijn Wmo" en de uitleg erbij).
-- [Q] Wie al aanvroeg zonder in te stemmen, kan niet alsnog instemmen. Dat vraagt een eigen route en een plek op het
+- [Q], beantwoord op 2026-12-23 (aanvulling "later alsnog instemmen", hieronder). Wie al aanvroeg zonder in te stemmen, kan niet alsnog instemmen. Dat vraagt een eigen route en een plek op het
   scherm van de zaak; het hoort bij de vraag wat er gebeurt als bekendmaken per post nodig is.
-- [Q] Geen scenario in `tests/specificaties/`: een instemming kan niet terug en de testinwoners zijn gedeeld
+- [Q], beantwoord op 2026-12-23 (dezelfde aanvulling). Geen scenario in `tests/specificaties/`: een instemming kan niet terug en de testinwoners zijn gedeeld
   (LES-0011). De unittests, de componenttests en een integratietest met een eigen persoon dekken het gedrag.
 
 Wat wacht op een antwoord van buiten, en dus [Q] blijft: de vragen voor de privacy officer, de juridische toets en het
@@ -404,3 +405,116 @@ De eerdere keuze om alleen de stand op het besluitscherm te tonen vervalt.
   Dezelfde regels voor hervatten en ingetrokken toegang gelden als bij het verslag (ADR-0028).
   Een bekendgemaakte beschikking kan niet worden hervat. Het aanbieden en vaststellen blijven de versies
   van het besluit én het verstrekte verslag controleren volgens AUD-001.
+
+## Aanvulling 2026-12-23 • Een beschikking per post (AUD-004, migratie 0059)
+
+- Status: besloten. Akkoord van Matthijs op 2026-12-23 op het plan "besluit per post", in twee handelingen. Voor Jeugd staat het in
+  ADR-0031, aanvulling 2026-12-23; de opties zijn dezelfde. Vervangt besluit 9 van briefing E waar dat zegt dat een beschikking zonder
+  instemming niet kan worden bekendgemaakt.
+
+Aanleiding:
+
+- [F] Zonder instemming mag een beschikking niet via het portaal (B-007 art. 2:8). Vaststellen weigerde, en de zaak kon niet verder terwijl
+  de beslistermijn doorliep.
+- [F] Een besluit werkt pas na bekendmaking, door toezending of uitreiking (art. 3:40 en 3:41 lid 1).
+
+Besluit:
+
+- Vaststellen en bekendmaken zijn per post twee handelingen. De besluitvormer stelt vast; de consulent van de melding drukt de brief af en legt
+  de dag van verzending vast. Via het portaal blijft het één handeling.
+- `beschikking` krijgt `kanaal` (`portaal` of `post`) en `vastgesteld_op`. Bij `portaal` staat `bekendgemaakt_op` er altijd, bij `post` nooit: de
+  bekendmaking is dan de rij in `beschikking_verzending`, hoogstens één per aanvraag. Geen van beide rijen verandert nog.
+- [P] `vastgesteld_op` stond niet in het plan. Zonder die kolom had een beschikking per post geen tijdstip, want `bekendgemaakt_op` is er dan
+  leeg.
+- Een zevende stand, `vastgesteld, nog te versturen`, afgeleid zoals de andere (optie 2A). Zolang die geldt, blijft de melding `in behandeling`,
+  loopt de beslistermijn door en heeft de zaak nog geen bewaarcategorie (R-034 van archief).
+- De taak `besluit versturen` is afgeleid, zoals `besluit teruggestuurd`: ze verdwijnt met het vastleggen van de verzending.
+- De toewijzing aan de aanbieder ontstaat bij het vastleggen van de verzending. Of ze gemaakt kan worden, toetst het systeem ook al bij het
+  vaststellen, zodat de brief niet weggaat en het vastleggen daarna strandt.
+- Anders dan bij Jeugd is er geen toets op gezag bij het openen van de brief, en dus geen eis dat de brief eerst is geopend.
+- Het systeem drukt niets af en verstuurt niets. De brief heeft geen adres.
+
+Gevolgen:
+
+- Positief: een cliënt zonder instemming krijgt een beschikking, en de bezwaartermijn begint op de echte dag.
+- Negatief: de verzenddag rust op wat de consulent vastlegt. Een vergissing is niet te herstellen in het systeem.
+- Omkeerbaarheid: hoog zolang er geen beschikking per post is. Daarna weigert het terugdraaien van de migratie.
+
+Open:
+
+- [Q] Aangetekend versturen of ander bewijs van verzending: jurist.
+- [Q] Het adres op de brief, ook bij een geheim adres: privacy officer.
+
+## Aanvulling 2026-12-23 • Later alsnog instemmen (AUD-004, migratie 0060)
+
+- Status: besloten. Akkoord van Matthijs op 2026-12-23 op het plan "alsnog instemmen en intrekken", deel 1. Voor Jeugd staat het in
+  ADR-0031, aanvulling met dezelfde naam.
+
+Aanleiding:
+
+- [F] Wie aanvroeg zonder in te stemmen met berichten via het portaal, kon dat daarna niet meer doen. Het besluit ging dan altijd per post,
+  ook als de cliënt intussen liever het portaal had. Hetzelfde gold als de consulent de aanvraag registreerde.
+- [F] De geadresseerde maakt zelf uitdrukkelijk kenbaar dat hij langs die weg bereikbaar is (B-007 art. 2:8 lid 1). De wet noemt geen vast
+  moment.
+
+Opties:
+
+1. Niets doen: het besluit gaat per post. Veilig, maar de cliënt heeft geen keuze meer.
+2. De cliënt stemt later zelf in, bij de eigen zaak, tot het besluit is vastgesteld.
+3. De consulent legt de instemming vast namens de cliënt. Dan is niet te zien dat de cliënt het zelf uitdrukkelijk liet weten.
+
+Besluit: optie 2 [P].
+
+- Alleen de cliënt, met het doel `aanvraag doen`. De knop staat in een eigen blok dat vooraf zegt wat er verandert. Er is geen vinkje dat al aan staat.
+- De instemming is een nieuwe rij in `instemming_portaal`, met de herkomst `later in het portaal`. Ze geldt voor de persoon en voor alle
+  berichten van de Wmo, zoals de andere herkomsten. Eerdere berichten ontstaan niet alsnog.
+- De grens is het vaststellen, niet het versturen van de brief. Het kanaal staat bij de beschikking (aanvulling hierboven) en verandert niet meer.
+- Instemmen neemt dezelfde lock op de melding als vaststellen (ADR-0033).
+- Anders dan bij het melden en het aanvragen heeft deze instemming een eigen auditregel, `instemmen met het portaal`, ook bij een weigering:
+  ze hoort niet bij een andere handeling.
+
+Gevolgen:
+
+- Positief: de cliënt kan zijn keuze herzien zolang dat voor het besluit nog uitmaakt.
+- Negatief: van vastgesteld tot verstuurd kan het niet meer, ook al ligt de brief nog bij de gemeente.
+- Omkeerbaarheid: hoog. Terugdraaien van de migratie laat een gegeven instemming staan; een nieuwe met deze herkomst kan dan niet meer.
+
+Open:
+
+- [Q] De instemming intrekken kan nog steeds niet. Moet dat kunnen, en vanaf wanneer werkt het dan? Jurist.
+
+## Aanvulling 2026-12-24 • Een aanbieding geldt ook voor de inrichting van dat moment (AUD-016, migratie 0066)
+
+- Status: besloten. Akkoord van Matthijs op 2026-12-24 op het voorstel "inrichting met geschiedenis", deel 2. Deel 1 is ADR-0051.
+
+Aanleiding:
+
+- [F] De stand van een aangeboden besluit las de toets en de ondertekening uit de instelling van nu. Zette de gemeente de toets uit, dan ging een
+  besluit dat op de toets wachtte, ongetoetst naar de besluitvormer. Wijzigde ze de functie of het mandaatbesluit, dan ging het besluit uit met een
+  ondertekening die bij de toets niemand had gezien.
+
+Opties:
+
+1. Niets doen, en alleen de geschiedenis van ADR-0051. Dan is het achteraf te zien, maar het besluit is al uit.
+2. De aanbieding legt vast wat er gold, en vervalt als dat verandert. De consulent biedt opnieuw aan.
+3. De aanbieding legt vast wat er gold, en het besluit gaat uit met de oude ondertekening. Dan ondertekent iemand op grond van een mandaat dat
+   misschien niet meer bestaat.
+
+Besluit: optie 2 [P], zoals bij een nieuwe versie van het verslag.
+
+- `aanbieding` krijgt `toets`, `functie` en `mandaatbesluit`. `jeugdaanbieding` krijgt `functie` en `mandaatbesluit`: Jeugd kent geen toets.
+- Het vervallen is afgeleid, zoals elke stand (optie 2A). Zet de gemeente de instelling terug voordat er opnieuw is aangeboden, dan geldt de aanbieding
+  weer.
+- Vaststellen, goedkeuren en terugsturen geven `409` met de reden `inrichting veranderd`. Veranderde ook het verslag, dan gaat dat voor.
+- De consulent wijzigde de instelling niet zelf en merkt er dus niets van. Daarom is er een afgeleide taak `besluit opnieuw aanbieden`, bij de Wmo en bij
+  Jeugd. Bij de Wmo staat er sinds wanneer: de dag van aanbieden, want de app-rol kan de geschiedenis van de inrichting niet lezen (ADR-0051).
+- Jeugd houdt zijn vijf standen: het concept is weer `concept`, met `inrichtingVeranderd`. Ook daar wordt een versie voortaan hoogstens één keer met
+  dezelfde beoordeling aangeboden; dezelfde inhoud opnieuw aanbieden is een nieuwe versie.
+- Van een aanbieding van vóór migratie 0066 is niet bekend wat er gold. Ze houdt het gedrag van toen en vervalt niet. Dat is anders dan bij migratie 0054,
+  omdat hier niets erop wijst dat er iets veranderde.
+
+Gevolgen:
+
+- Positief: een besluit gaat niet uit met een toets of ondertekening die bij het aanbieden niet gold.
+- Negatief: wijzigt een gemeente haar mandaatbesluit, dan moet elk besluit dat op dat moment wacht, opnieuw worden aangeboden en getoetst.
+- Omkeerbaarheid: hoog. Down laat de aanbiedingen staan, met het gedrag van vóór deze aanvulling.

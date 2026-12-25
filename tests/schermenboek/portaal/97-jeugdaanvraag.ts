@@ -1,5 +1,13 @@
 import { inwoner } from '../../../apps/portaal/src/voorbeelden/ik.ts';
-import { jeugdaanvraag, jeugdaanvraagMetBesluit } from '../../../apps/portaal/src/voorbeelden/jeugdaanvraag.ts';
+import {
+  jeugdaanvraag,
+  jeugdaanvraagBesluitPerPost,
+  jeugdaanvraagIngetrokken,
+  jeugdaanvraagIngetrokkenPerPost,
+  jeugdaanvraagMetBesluit,
+  jeugdaanvraagTeLaatVoorInstemmen,
+  jeugdaanvraagZonderInstemming,
+} from '../../../apps/portaal/src/voorbeelden/jeugdaanvraag.ts';
 import { geenJeugddocumenten, jeugddocumenten } from '../../../apps/portaal/src/voorbeelden/jeugddocumenten.ts';
 import { nietGevonden, ok, type Scherm } from '../scherm.ts';
 
@@ -20,11 +28,18 @@ export const scherm: Scherm = {
       klaar: (pagina) => pagina.getByText('Er zijn nog geen documenten met u gedeeld.'),
     },
     {
-      naam: 'zonder-instemming',
-      beschrijving: 'De ouder stemde niet in met berichten via het portaal: het besluit komt hier niet',
+      naam: 'alsnog-instemmen',
+      beschrijving: 'De ouder stemde niet in: alsnog kiezen voor het portaal, tot het besluit is vastgesteld (R-037)',
       adres,
-      bff: { [AANVRAAG]: ok({ ...jeugdaanvraag, instemmingPortaal: false }), [DOCUMENTEN]: ok(geenJeugddocumenten) },
-      klaar: (pagina) => pagina.getByText(/^U krijgt het besluit niet via dit portaal\./),
+      bff: { [AANVRAAG]: ok(jeugdaanvraagZonderInstemming), [DOCUMENTEN]: ok(geenJeugddocumenten) },
+      klaar: (pagina) => pagina.getByRole('button', { name: 'Ik wil berichten in dit portaal krijgen' }),
+    },
+    {
+      naam: 'zonder-instemming',
+      beschrijving: 'De ouder stemde niet in en het besluit is vastgesteld: het komt per post',
+      adres,
+      bff: { [AANVRAAG]: ok(jeugdaanvraagTeLaatVoorInstemmen), [DOCUMENTEN]: ok(geenJeugddocumenten) },
+      klaar: (pagina) => pagina.getByText(/^U krijgt het besluit per post, niet via dit portaal\./),
     },
     {
       naam: 'met-document',
@@ -39,6 +54,27 @@ export const scherm: Scherm = {
       adres,
       bff: { [AANVRAAG]: ok(jeugdaanvraagMetBesluit), [DOCUMENTEN]: ok(jeugddocumenten) },
       klaar: (pagina) => pagina.getByRole('link', { name: 'Lees het besluit' }),
+    },
+    {
+      naam: 'besluit-per-post',
+      beschrijving: 'Het besluit ging per post: de dag van versturen, en geen link naar een bericht (R-043)',
+      adres,
+      bff: { [AANVRAAG]: ok(jeugdaanvraagBesluitPerPost), [DOCUMENTEN]: ok(geenJeugddocumenten) },
+      klaar: (pagina) => pagina.getByText('Per post verstuurd op'),
+    },
+    {
+      naam: 'ingetrokken',
+      beschrijving: 'De ouder trok de aanvraag in: de dag, en een link naar de bevestiging (R-049)',
+      adres,
+      bff: { [AANVRAAG]: ok(jeugdaanvraagIngetrokken), [DOCUMENTEN]: ok(geenJeugddocumenten) },
+      klaar: (pagina) => pagina.getByText(/^U heeft deze aanvraag ingetrokken\./),
+    },
+    {
+      naam: 'ingetrokken-per-post',
+      beschrijving: 'Ingetrokken zonder instemming met het portaal: de bevestiging komt per post (R-049)',
+      adres,
+      bff: { [AANVRAAG]: ok(jeugdaanvraagIngetrokkenPerPost), [DOCUMENTEN]: ok(geenJeugddocumenten) },
+      klaar: (pagina) => pagina.getByText(/^U heeft deze aanvraag ingetrokken\./),
     },
     {
       naam: 'niet-gevonden',

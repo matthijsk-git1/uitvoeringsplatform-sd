@@ -247,13 +247,14 @@ function Teamkaart({
         <Paragraph>Dit team heeft nog geen leden.</Paragraph>
       ) : (
         <Tabel
+          variant="overzicht"
           bijschrift={`Leden van ${team.naam}`}
           bijschriftVerborgen
           kolommen={[
-            { kop: 'Naam' },
+            { kop: 'Naam', smal: 'vrij' },
             { kop: 'ID van het account' },
             { kop: 'Rol' },
-            { kop: 'Wijzigen', verborgen: true },
+            { kop: 'Wijzigen', verborgen: true, smal: 'acties' },
           ]}
           rijen={team.leden.map((lid) => ({
             sleutel: `${lid.medewerker}-${lid.rol}`,
@@ -338,6 +339,11 @@ function TeamAanmaken({ bezig, voerUit }: { bezig: boolean; voerUit: VoerUit }) 
 
   return (
     <Kaart titel="Team aanmaken" kopniveau={3}>
+      {/* AUD-017: het ontvangende team staat vast (`STANDAARDTEAM` bij de Wmo, `jeugdteam` in de instelling bij Jeugd). */}
+      <Paragraph>
+        Een nieuw team krijgt nog geen zaken. Nieuwe meldingen en aanvragen komen altijd bij het vaste team van de Wmo
+        of van Jeugd, en een zaak kan nog niet naar een ander team.
+      </Paragraph>
       <form aria-label="Team aanmaken" onSubmit={(e) => void maak(e)} noValidate>
         <Veld id={`${id}-naam`} label="Naam van het nieuwe team">
           {(koppeling) => <input {...koppeling} type="text" value={naam} onChange={(e) => zetNaam(e.target.value)} />}
@@ -406,9 +412,10 @@ function Medewerkers({
         <Paragraph>Er zijn nog geen medewerkers met een naam.</Paragraph>
       ) : (
         <Tabel
+          variant="overzicht"
           bijschrift="Medewerkers"
           bijschriftVerborgen
-          kolommen={[{ kop: 'Naam' }, { kop: 'ID van het account' }]}
+          kolommen={[{ kop: 'Naam', smal: 'vrij' }, { kop: 'ID van het account' }]}
           rijen={medewerkers.map((m) => ({ sleutel: m.id, cellen: [m.naam, <code key="id">{m.id}</code>] }))}
         />
       )}

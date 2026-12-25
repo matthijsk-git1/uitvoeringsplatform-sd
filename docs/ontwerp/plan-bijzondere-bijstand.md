@@ -1,0 +1,205 @@
+# Plan: een smalle route bijzondere bijstand
+
+- Datum: 2026-12-24
+- **Status: akkoord op hoofdlijnen (Matthijs, 2026-12-24, IB1 tot en met IB8).** De vier voorstellen zijn uitgewerkt en besloten in ADR-0047
+  tot en met ADR-0050. Dit is geen besluit om te bouwen; dat blijft een aparte vraag.
+- Aanleiding: AUD-102 uit de platformaudit, met de ontwerpkant van AUD-099 tot en met AUD-101 en AUD-105.
+- Onderzochte commit: `9dbd8d5` (`main` na #563). Er is niets gedraaid tegen een database, Keycloak of cluster.
+- Peildatum van de bronnen: 2026-12-24. Het recht dat telt, is dat vanaf 2027-01-01.
+
+Labels: [F] feit met bron, [P] voorstel, [A] aanname, [Q] open vraag. Dit plan is geen juridisch advies.
+
+## In het kort
+
+- **De kleinste route die iets bewijst** [P]: één alleenstaande, één kostensoort, één betaling, en later één tweede besluit. Dat raakt rekenen,
+  betalen, besluiten in een reeks en bewaren, zonder maandelijkse uitkering.
+- **De kostensoort** [P]: de eigen bijdrage bij een toevoeging voor rechtsbijstand. Er is een officieel besluit als bewijs, de noodzaak staat in
+  beginsel vast (B-081 [F]), en de Raad kan het bedrag later verlagen (B-077 art. 34a en 34c [F]). Het tweede besluit is dus niet verzonnen.
+- **Bijzondere bijstand is een recht, geen gunst** [F]: wie aan de voorwaarden voldoet, krijgt haar. De gemeente heeft alleen ruimte bij de vraag wat
+  iemand zelf kan dragen, en niet om budgettaire redenen (B-080).
+- **Rekenen is klein, uitleggen is het werk** [P]: de formule past op één regel. Bedragen, percentages en regels veranderen wel, en een oude berekening
+  moet altijd hetzelfde blijven geven.
+- **Het grootste risico is dubbel betalen** [P]: na een time-out of een herstel uit een back-up. Het huidige verzendproces biedt een bericht dan
+  opnieuw aan. Dat is bij ketenberichten een bewuste keuze, en bij geld fout.
+
+## De route
+
+| Stap | Wat er gebeurt | Wie | Regels |
+| --- | --- | --- | --- |
+| 1 | Aanvragen in het portaal, met het besluit van de Raad. Ontvangstbevestiging met de uiterste beslisdatum | inwoner | R-060 tot en met R-062 |
+| 2 | Vier vragen in vaste volgorde, zo nodig één keer om aanvulling vragen | inkomensconsulent | R-063, R-064 |
+| 3 | De berekening, met alle stappen zichtbaar | systeem rekent, consulent controleert | R-065 tot en met R-067 |
+| 4 | Vaststellen en bekendmaken | inkomensbesluitvormer | R-068 |
+| 5 | Vrijgeven, aanbieden aan een nagebootst financieel systeem, terugmelding | uitkeringsadministrateur, systeem | R-069 |
+| 6 | De Raad verlaagt de eigen bijdrage: opnieuw rekenen, wegen, tweede besluit | consulent, besluitvormer | R-070 |
+| 7 | Sluiten, bewaren, en na de termijn vernietigen | consulent, vernietiger | R-071 |
+
+```mermaid
+sequenceDiagram
+  actor I as Inwoner
+  participant C as Consulent
+  participant B as Besluitvormer
+  participant U as Uitkeringsadministrateur
+  participant F as Financieel systeem (nagebootst)
+  I->>C: aanvraag met besluit van de Raad
+  C->>B: beoordeling en berekening
+  B->>I: besluit 1, toekenning
+  B->>U: betaalopdracht klaargezet
+  U->>F: vrijgegeven, met uniek kenmerk
+  F-->>U: aangenomen, daarna uitgevoerd
+  Note over F,U: geen antwoord is stand onbekend, eerst navragen
+  I->>C: de Raad verlaagde de eigen bijdrage
+  C->>B: zelfde berekening, nieuw feit, verschil
+  B->>I: besluit 2, terugvordering of afzien
+```
+
+Wat niet in de route zit, staat in [`docs/context/inkomen/README.md`](../context/inkomen/README.md).
+
+### Waarom niet een andere kostensoort
+
+| Kostensoort | Voor | Tegen |
+| --- | --- | --- |
+| **Eigen bijdrage rechtsbijstand** | landelijk bedrag, officieel bewijs, echte reden voor een tweede besluit | het stuk kan iets zeggen over een rechtszaak |
+| Kosten van bewindvoering | komt veel voor [A] | periodiek, en gemeenten rekenen de draagkracht soms anders (B-080, B-087 art. 6) |
+| Duurzame gebruiksgoederen | herkenbaar | horen in beginsel uit het eigen inkomen (B-087, toelichting); mogen ook als lening (B-073 art. 51 [F]) |
+| Woninginrichting | herkenbaar | bedragen per gemeente en veel beoordeling per geval [A] |
+
+## Vier ontwerpvoorstellen, op hoofdlijnen
+
+Elk voorstel is een eigen ADR, met een eigen akkoord: O1 is ADR-0047, O2 ADR-0048, O3 ADR-0049 en O4 ADR-0050. Wijkt een ADR af van de hoofdlijn
+hieronder, dan geldt het ADR. Alle keuzes hieronder zijn [P].
+
+### O1. Besluiten in een reeks, en twee data bij een feit
+
+**Nu** [F]: een beschikking en een jeugdbesluit hebben de aanvraag als sleutel. Er kan er dus één per aanvraag zijn, en het is altijd een toekenning.
+
+| Optie | Voor | Tegen |
+| --- | --- | --- |
+| **A. Eigen tabel met een reeks** | tweede besluit past, het eerste blijft staan, Wmo en Jeugd veranderen niet | een derde vorm van besluit in de code |
+| B. Eén besluit per zaak, met correcties | lijkt op wat er is | een correctie overschrijft wat er gold |
+| C. Alles met twee tijdassen | elke vraag over vroeger is te beantwoorden | elke query wordt moeilijker, ook waar het niets oplevert |
+
+**Voorstel: A**, met uit C alleen wat nodig is.
+
+- `inkomensbesluit`: aanvraag, volgnummer, soort, verwijzing naar het vorige besluit, berekening, bedrag, vastgesteld door en op. Alleen toevoegen (ADR-0029).
+- Vier soorten feiten krijgen twee data, "geldt vanaf" en "bekend sinds": de eigen bijdrage, het inkomen, het vermogen en de leefvorm. De rest niet.
+- Welk besluit geldt, wordt afgeleid uit de reeks en nergens apart bijgehouden.
+- Rechten over een periode komen pas bij algemene bijstand. De vorm staat dat toe, met een begin en eind per besluit, maar we bouwen het niet vooruit.
+- **Kleinste proef:** drie besluiten op één aanvraag, en voor elke dag klopt de vraag "wat gold er, en wat wisten we".
+
+### O2. Geld, normen en regelversies
+
+**Nu** [F]: geen kolom heeft een geldtype, en instellingen van een gemeente hebben geen geldigheid.
+
+| Optie | Voor | Tegen |
+| --- | --- | --- |
+| **A. Normen als gegevens, rekenregels als code met een versie** | een bedrag wijzigen is geen release; een regel wijzigen is getest | oude regelversies blijven in de code staan |
+| B. Een regelmotor | regels aanpassen zonder ontwikkelaar | zware afhankelijkheid, moeilijk te testen, te groot voor één formule |
+| C. Bedragen in de code | eenvoudig | elke indexering is een release; per gemeente verschillen kan niet |
+
+**Voorstel: A.**
+
+- Bedragen zijn hele centen, met een eigen type in de domeinlaag en `integer` in de database. Nergens een drijvendekommagetal.
+- `parameter`: naam, waarde, geldt vanaf, geregistreerd op, bron-ID, en landelijk of van de gemeente. Alleen toevoegen. Een correctie is een nieuwe rij met dezelfde
+  ingangsdatum en een latere registratie.
+- Een gemeente vult alleen in waar de wet ruimte laat: percentages, periode, drempel ja of nee. Een landelijk bedrag kan ze niet overschrijven.
+- `berekening`: de invoer met herkomst, de gebruikte parameterrijen, de regelversie, de stappen en de uitkomst. Een nieuwe regelversie krijgt een ingangsdatum; welke geldt, volgt uit
+  de datum waar het om gaat, en niet uit de datum van vandaag.
+- Geen nieuwe dependency: vermenigvuldigen en één keer afronden kan met gehele getallen.
+- **Kleinste proef:** V-I6 en V-I7, plus een test die elke bewaarde berekening opnieuw uitvoert en hetzelfde bedrag eist.
+
+### O3. De grens met financiën, en herstel
+
+**Nu** [F]: het verzendproces noemt een time-out een transportfout en biedt opnieuw aan (`apps/api/src/berichtenverkeer/application/verzendproces.ts`). Een herstel uit een back-up
+zet alles terug, behalve onder meer de audit, de verklaringen van vernietiging en de reeksen met nummers (`apps/api/src/database/herstel.ts`).
+
+| Optie | Voor | Tegen |
+| --- | --- | --- |
+| A. Zelf een betaalbestand voor de bank maken | geen ander systeem nodig | het platform wordt bank en grootboek |
+| **B. Een betaalopdracht aan het financiële systeem, met een eigen klein proces** | betalen blijft waar het hoort, wij bewijzen opdracht en antwoord | een extra proces en databaserol |
+| C. Het bestaande verzendproces gebruiken | minste code | opnieuw aanbieden na een time-out is hier een dubbele betaling |
+
+**Voorstel: B**, in de PoC met een nagebootst financieel systeem dat zelf telt wat het ontving.
+
+- Eén opdracht per toekenning, met een kenmerk dat nooit opnieuw wordt uitgegeven, ook niet na een herstel.
+- De stand `onbekend` leidt tot navragen, nooit tot opnieuw aanbieden zonder uitsluitsel.
+- Opdrachten, pogingen en standen vormen een journaal dat alleen groeit, ook bij een herstel, zoals de audit nu.
+- Na een herstel staat het betalen van die gemeente stil. Pas als elke open opdracht met het financiële systeem is vergeleken, zet een mens het weer aan.
+- Een fout bij één opdracht houdt de rest niet op. Dat rust op de oplossing voor AUD-043.
+- **Kleinste proef:** V-I9 en V-I10, waarbij het nagebootste systeem op één opdracht uitkomt.
+
+### O4. Databaserollen
+
+**Nu** [F]: de rol `app_<gemeente>` leest de tabellen van Wmo en Jeugd. Vier processen of taken hebben al een eigen rol: kennisgever, teambeheer, ketenverzender en vernietiger.
+
+| Optie | Voor | Tegen |
+| --- | --- | --- |
+| A. Alles onder de app-rol | niets nieuws in te richten | een vergeten filter in Wmo-code kan inkomensgegevens tonen |
+| **B. Een eigen rol voor Inkomen, en een voor het betaalproces** | de database houdt de domeinen uit elkaar | twee rollen per gemeente erbij, met wachtwoorden en rechten |
+| C. Een eigen database per domein | sterkste scheiding | persoon, audit en herstel over twee databases; ADR-0003 opnieuw bekijken |
+
+**Voorstel: B.**
+
+- `inkomen_<gemeente>` leest en schrijft de inkomenstabellen, en van de gedeelde tabellen alleen wat nodig is. `app_<gemeente>` krijgt er geen rechten op.
+- `betaler_<gemeente>` leest vrijgegeven opdrachten en schrijft pogingen. Het proces ziet geen aanvraag, berekening of document.
+- De database weigert een vrijgave door wie het besluit voorbereidde of vaststelde. Dat beschermt tegen een fout in de API, niet tegen een beheerder [P].
+- Eerst een herhaalbaar commando dat een rol toevoegt aan een gevulde database (AUD-105). [F] Het inrichten gebeurt nu alleen op een leeg volume. De naam `ketenverzender`
+  staat buiten `docs/` in 87 bestanden: dat is de prijs als elke rol weer met de hand door alles heen moet.
+- Wmo en Jeugd blijven voorlopig samen onder de app-rol. Of dat moet veranderen, is AUD-087.
+- **Kleinste proef:** V-I11 punt 2 en V-I14 punt 3, rechtstreeks tegen de database.
+
+## Wat eerst af moet zijn
+
+Deze punten zijn van een ander spoor van het verbeterprogramma. Dit plan verandert er niets aan.
+
+| Punt | Waarom de route erop wacht |
+| --- | --- |
+| AUD-043 | één opdracht die een fout geeft, mag de rest niet ophouden |
+| AUD-052 | de test op de grenzen tussen modules moet een nieuw domein vanzelf zien |
+| AUD-054 | een nieuw domein dat ergens vergeten is, mag niet stil als Wmo tellen |
+| AUD-104 | dit domein heeft naast de consulent een uitkeringsadministrateur |
+
+AUD-103 (partner en huishouden) hoeft niet voor deze route: die is er alleen voor alleenstaanden.
+
+## Wanneer de route bewezen is
+
+1. Elke regel heeft een bron, en een jurist en een uitkeringsadministrateur hebben ze nagelezen.
+2. De inwoner kan het bedrag zelf narekenen met wat op het scherm staat.
+3. Een oude berekening geeft na een wijziging van normen hetzelfde bedrag (V-I7).
+4. Voorbereider, besluitvormer en vrijgever zijn drie mensen, ook buiten de API om (V-I11).
+5. Het tweede besluit laat het eerste staan, en het verschil is een eigen regel (V-I8).
+6. Een time-out geeft geen tweede betaling (V-I9), en een herstel ook niet (V-I10).
+7. Een Wmo-medewerker ziet niets van de zaak (V-I14).
+8. Het dossier is na de termijn te vernietigen, en eerder niet (V-I15).
+
+## Beslissingen voor Matthijs
+
+| # | Beslissing | Advies | Gevolg van een andere keuze |
+| --- | --- | --- | --- |
+| IB1 | De kostensoort | **Eigen bijdrage rechtsbijstand** | R-064, R-070 en de cases worden herschreven; de rest blijft bruikbaar |
+| IB2 | De grenzen: één alleenstaande van 21 tot de pensioenleeftijd, zelf via het portaal, om niet, één betaling | **Ja** | Een partner erbij vraagt eerst AUD-103 |
+| IB3 | Een eigen context `inkomen` met eigen rollen | **Ja**, zoals bij Jeugd | Samenvoegen maakt lekken tussen domeinen makkelijker |
+| IB4 | Verzonnen beleid voor Vlietdorp en Heuvelstad, met verschillende percentages en drempel | **Ja** | Eén gemeente laat niet zien dat parameters per gemeente werken |
+| IB5 | O1, besluitenreeks: optie A | **Ja, uitwerken tot ADR** | Bij B is het tweede besluit niet te bewijzen |
+| IB6 | O2, normen als gegevens en regels als code: optie A | **Ja, uitwerken tot ADR** | B vraagt een grote dependency |
+| IB7 | O3, betaalopdracht met een eigen proces: optie B | **Ja, uitwerken tot ADR** | C kan dubbel betalen |
+| IB8 | O4, eigen databaserollen voor Inkomen en het betaalproces: optie B | **Ja, uitwerken tot ADR** | A leunt op code die geen filter vergeet |
+
+De vragen kunnen nu naar de deskundigen: ze staan per persoon in
+[`docs/context/inkomen/open-vragen.md`](../context/inkomen/open-vragen.md). De eerste drie voor een jurist zijn J4, J7 en J10.
+
+## Wat ik niet heb kunnen vaststellen
+
+- De Participatiewet in de versie van 2027-01-01 stond op 2026-12-24 nog niet in de bron die ik gebruikte. Ik las de versie van 2026-07-01 met de wijzigingswetten ernaast.
+- Van de wijzigingswetten zijn alleen de delen gelezen die deze route raken; de lijst staat in het bronregister.
+- Eén gemeentelijke beleidsregel is te weinig om te zeggen wat gebruikelijk is. Hij laat alleen zien wat kan.
+- Hoe een financieel systeem bij gemeenten antwoordt, is nog een vraag (F2 en F3). De standen in R-069 zijn een aanname.
+
+## Beslislogboek
+
+| Datum | Wat | Door |
+| --- | --- | --- |
+| 2026-12-24 | Bronnen, regels, concept-cases en dit plan opgesteld; wacht op IB1 tot en met IB8 | Claude Code |
+| 2026-12-24 | Akkoord op alle adviezen, IB1 tot en met IB8. Geen besluit om te bouwen | Matthijs |
+| 2026-12-24 | ADR-0047 tot en met ADR-0050 besloten, elk met een eigen akkoord. Geen besluit om te bouwen | Matthijs |
+| 2026-12-24 | Twaalf lessen uit de praktijk goedgekeurd (`lessen-uit-de-praktijk.md`) | Matthijs |

@@ -187,7 +187,6 @@ verwacht "eigen image (API), attestatie van $BOUW_IDENTITEIT" toegelaten "$(toeg
 verwacht "eigen image zonder attestatie" geweigerd "$(toegang proef-zonder "$(proefimage zonder)")"
 
 # Een tweede identiteit in dezelfde realm: Fulcio geeft haar een certificaat, het cluster niet.
-geheim_uit() { k -n "$NS" get secret "$1" -o jsonpath="{.data.$2}" | base64 -d; }
 beheertoken=$(keycloak_beheertoken "$(geheim_uit keycloak-beheer KEYCLOAK_ADMIN_USER)" "$(geheim_uit keycloak-beheer KEYCLOAK_ADMIN_PASSWORD)")
 if [ -z "$(kc "$KEYCLOAK/admin/realms/bouw/clients?clientId=ander" | jq -r '.[0].id // empty')" ]; then
   kc -X POST "$KEYCLOAK/admin/realms/bouw/clients" -d '{"clientId":"ander","enabled":true,"publicClient":false,

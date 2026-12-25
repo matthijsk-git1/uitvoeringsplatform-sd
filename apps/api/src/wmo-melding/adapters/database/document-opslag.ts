@@ -92,6 +92,10 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Documentopsla
       const rij = await metVrijgave().where('document.id', '=', id).executeTakeFirst();
       return rij && documentUit(rij);
     },
+    documentBijInzending: async (inzending) => {
+      const rij = await metVrijgave().where('document.inzending', '=', inzending).executeTakeFirst();
+      return rij && documentUit(rij);
+    },
     voegDocumentToe: async (d) => {
       await trx
         .insertInto('document')
@@ -108,6 +112,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Documentopsla
           objectversie: d.objectversie,
           toegevoegd_door: d.toegevoegdDoor,
           toegevoegd_op: d.toegevoegdOp,
+          inzending: d.inzending ?? null,
         })
         .execute();
     },

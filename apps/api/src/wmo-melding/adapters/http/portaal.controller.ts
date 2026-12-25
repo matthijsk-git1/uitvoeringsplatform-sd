@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   Body,
+  ConflictException,
   Controller,
   ForbiddenException,
   Get,
@@ -52,6 +53,7 @@ import {
   NamensZichzelf,
 } from '../../application/melding-indienen.js';
 import { GeenInwoner } from '../../../personen/application/inwoner.js';
+import { InzendingAlOntvangen } from '../../../inzending/inzending.js';
 import { MeldingNietGevonden } from '../../application/melding-inzien.js';
 import { type Gereageerd, VerslagReageren } from '../../application/verslag-reageren.js';
 import { RaadplegingenBekijken } from '../../application/raadplegingen-bekijken.js';
@@ -76,7 +78,8 @@ const meldingSchema = z.strictObject({
   /** Uitdrukkelijk ingestemd met berichten via het portaal (B-007 art. 2:8; ADR-0028). */
   instemmingPortaal: z.boolean().optional(),
   melding: z.discriminatedUnion('voor', [
-    z.strictObject({ voor: z.literal('zichzelf') }),
+    // `inzending`: dezelfde sleutel nog een keer is hetzelfde verzoek (ADR-0046). Namens een ander kent het portaal nog niet.
+    z.strictObject({ voor: z.literal('zichzelf'), inzending: z.uuid().optional() }),
     z.strictObject({
       voor: z.literal('ander'),
       cliënt: z.union([z.strictObject({ bsn: bsnInvoer }), z.strictObject({ gegevens: gegevensZonderBsn })]),
@@ -85,7 +88,10 @@ const meldingSchema = z.strictObject({
 });
 const meldingIdSchema = z.string().regex(/^[A-Za-z0-9-]{1,64}$/);
 // Alleen de vorm; of de antwoorden kloppen, toetst de use case (422 met een auditregel, R-015).
+/** De versie van het verslag die de inwoner las (GC-209); een andere dan de laatste geeft 409. */
+const gelezenVersie = z.int().positive().optional();
 const reactieSchema = z.strictObject({
+  versie: gelezenVersie,
   verslag: z.string().max(40).optional(),
   oplossing: z.string().max(40).optional(),
   aanvraag: z.string().max(40).optional(),
@@ -104,7 +110,12 @@ const voorkeurSchema = z.strictObject({
   wilKennisgeving: z.boolean().optional(),
 });
 // Alleen de vorm; leeg of te lang toetst de use case (422 met een auditregel, R-017).
-const correctieSchema = z.strictObject({ tekst: z.string().max(4_000).optional() });
+const correctieSchema = z.strictObject({
+  versie: gelezenVersie,
+  tekst: z.string().max(4_000).optional(),
+  /** Dezelfde sleutel nog een keer is hetzelfde verzoek (ADR-0046). */
+  inzending: z.uuid().optional(),
+});
 
 function leesMelding(body: unknown): Meldinginvoer {
   const uitkomst = meldingSchema.safeParse(body);
@@ -119,6 +130,9 @@ function leesMelding(body: unknown): Meldinginvoer {
     instemmingPortaal,
   };
 }
+
+const alOntvangen = (fout: InzendingAlOntvangen): ConflictException =>
+  new ConflictException({ ...(new ConflictException(fout.message).getResponse() as object), reden: fout.reden });
 
 /**
  * Het portaal van de inwoner (R-007, ADR-0025, ADR-0026): de eigen gegevens, melden en de eigen zaken
@@ -167,7 +181,10 @@ export class PortaalController {
     }
   }
 
-  /** 201 met het ID van de melding; 422 als een opgegeven BSN niet te gebruiken is (RG10, RG12). */
+  /**
+   * 201 met het ID van de melding, ook als dezelfde inzending nog een keer komt; 409 als er met die sleutel al iets anders is
+   * ontvangen (ADR-0046); 422 als een opgegeven BSN niet te gebruiken is (RG10, RG12).
+   */
   @Post('meldingen')
   @Rollen('inwoner')
   async indienen(@HuidigeGebruiker() gebruiker: Gebruiker, @Body() body: unknown): Promise<Ingediend> {
@@ -178,6 +195,7 @@ export class PortaalController {
       if (fout instanceof BsnNietBevestigd || fout instanceof NamensZichzelf) {
         throw new UnprocessableEntityException('Het BSN van de cliënt is niet te gebruiken');
       }
+      if (fout instanceof InzendingAlOntvangen) throw alOntvangen(fout);
       throw fout;
     }
   }
@@ -221,7 +239,7 @@ export class PortaalController {
     }
   }
 
-  /** Reageren op het verslag (R-015): alleen de cliënt, op de laatste verstrekte versie; 404 of 422 anders. */
+  /** Reageren op het verslag (R-015): alleen de cliënt, op de laatste verstrekte versie; 404, 409 of 422 anders. */
   @Post('meldingen/:id/verslag/reactie')
   @HttpCode(201)
   @Rollen('inwoner')
@@ -241,7 +259,7 @@ export class PortaalController {
     }
   }
 
-  /** Correctie vragen (R-017): alleen de cliënt, op de laatste verstrekte versie; 404 of 422 anders. */
+  /** Correctie vragen (R-017): alleen de cliënt, op de laatste verstrekte versie; 404, 409 of 422 anders. */
   @Post('meldingen/:id/verslag/correcties')
   @HttpCode(201)
   @Rollen('inwoner')

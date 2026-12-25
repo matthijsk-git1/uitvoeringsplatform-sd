@@ -69,11 +69,18 @@ export const aanleiding: Record<Taak['soort'], string> = {
   'mogelijke dubbele persoon': 'Een persoon zonder BSN bij deze melding lijkt op een persoon die de gemeente al kent.',
   overdracht: 'De teamleider heeft deze melding aan jou toegewezen, herverdeeld of overgedragen.',
   'besluit teruggestuurd': 'Pas het concept aan en bied het opnieuw aan.',
+  'besluit opnieuw aanbieden':
+    'De gemeente wijzigde na het aanbieden de toets of wie er ondertekent. Controleer het concept en bied het opnieuw aan.',
+  'besluit versturen':
+    'De beschikking is vastgesteld. Druk de brief af, verstuur hem en leg vast wanneer hij op de post ging.',
   correctieverzoek: 'De inwoner vraagt een correctie op het verslag.',
   // R-032 van wmo-aanvraag; met de aanleiding erbij: `aanleidingRetourtaak`.
   retourbericht:
     'De aanbieder keurde het toewijzingsbericht af, het retourbericht bleef uit, of het bericht is niet verzonden.',
 };
+
+/** Keurde de aanbieder het bericht van deze taak af? Alleen dan zijn er retourcodes (R-032). */
+export const heeftAfkeur = (retourbericht: { retourcodes: string[] }): boolean => retourbericht.retourcodes.length > 0;
 
 /**
  * De aanleiding van een taak `retourbericht` (R-032): afgekeurd met de retourcodes van de keten, uitgebleven, of niet
@@ -83,16 +90,22 @@ export function aanleidingRetourtaak(retourbericht: {
   aanleiding: 'afgekeurd' | 'uitgebleven' | 'niet verzonden';
   retourcodes: string[];
 }): string {
+  // Alleen een afkeur heeft retourcodes. Kwam die na het ontstaan van de taak, dan is dat het nieuws (AUD-023).
+  if (heeftAfkeur(retourbericht)) {
+    return `De aanbieder keurde de toewijzing af (retourcode ${retourbericht.retourcodes.join(', ')}).`;
+  }
   if (retourbericht.aanleiding === 'niet verzonden') {
     return 'De toewijzing is na drie werkdagen nog niet bij de aanbieder aangekomen: het versturen mislukt steeds. Het systeem blijft het proberen.';
   }
   if (retourbericht.aanleiding === 'uitgebleven') {
     return 'De aanbieder reageerde niet binnen drie werkdagen op de toewijzing.';
   }
-  return retourbericht.retourcodes.length === 0
-    ? 'De aanbieder keurde de toewijzing af.'
-    : `De aanbieder keurde de toewijzing af (retourcode ${retourbericht.retourcodes.join(', ')}).`;
+  return 'De aanbieder keurde de toewijzing af.';
 }
+
+/** De taken over het conceptbesluit zelf (ADR-0037): ze leiden naar het besluit, en verdwijnen vanzelf als het is gedaan. */
+export const isBesluittaak = (soort: Taak['soort']): boolean =>
+  soort === 'besluit teruggestuurd' || soort === 'besluit opnieuw aanbieden' || soort === 'besluit versturen';
 
 /**
  * De soort van een taak (ADR-0029) zoals de consulent hem leest. Van een mogelijke dubbele persoon alleen dat de taak er
@@ -102,6 +115,8 @@ export const taaksoort: Record<Taak['soort'], string> = {
   'mogelijke dubbele persoon': 'Mogelijke dubbele persoon',
   overdracht: 'Overdracht',
   'besluit teruggestuurd': 'Besluit teruggestuurd',
+  'besluit opnieuw aanbieden': 'Besluit opnieuw aanbieden',
+  'besluit versturen': 'Besluit versturen',
   correctieverzoek: 'Correctieverzoek',
   // R-032 van wmo-aanvraag: de aanbieder keurde het toewijzingsbericht af, of het retourbericht bleef uit.
   retourbericht: 'Retourbericht',

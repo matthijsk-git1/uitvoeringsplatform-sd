@@ -3,6 +3,7 @@ import {
   type Geweigerd,
   type JeugdaanvraagBevestigd,
   type JeugdbesluitVoorDeOuder,
+  type JeugdintrekkingVoorDeOuder,
   type JeugddossierVoorDeConsulent,
   type JeugdzaakVoorDeConsulent,
   TEKSTEN,
@@ -152,7 +153,7 @@ export class WerkMetJeugdViaDeApi extends WerkMetJeugd {
     await this.#doe('POST', aanvraag, '/besluit/aanbieden', { versie });
   }
 
-  async stelVast(aanvraag: string): Promise<{ readonly bezwaarTot: string } | Geweigerd> {
+  async stelVast(aanvraag: string): Promise<{ readonly bezwaarTot: string | null } | Geweigerd> {
     const pad = `/jeugd/besluiten/${encodeURIComponent(aanvraag)}`;
     const { versie, beoordelingsversie } = await gelukt<{ versie: number; beoordelingsversie: number }>(
       this.#verzoek,
@@ -160,9 +161,23 @@ export class WerkMetJeugdViaDeApi extends WerkMetJeugd {
       pad,
     );
     const { status, tekst } = await this.#verzoek('POST', `${pad}/vaststellen`, { versie, beoordelingsversie });
-    if (status === 200) return { bezwaarTot: (JSON.parse(tekst) as { bezwaarTot: string }).bezwaarTot };
+    if (status === 200) return { bezwaarTot: (JSON.parse(tekst) as { bezwaarTot: string | null }).bezwaarTot };
     if (status === 422) return { geweigerd: (JSON.parse(tekst) as { reden: string }).reden };
     throw new Error(`POST ${pad}/vaststellen: onverwacht ${status}`);
+  }
+
+  async verstuurBesluitPerPost(aanvraag: string, dag: string): Promise<{ readonly brief: string }> {
+    const brief = await this.#doe<unknown>('POST', aanvraag, '/besluit/brief', {});
+    await this.#doe('POST', aanvraag, '/besluit/verzending', { dag });
+    return { brief: JSON.stringify(brief) };
+  }
+
+  async legIntrekkenVast(aanvraag: string, dag: string): Promise<'ingetrokken' | Geweigerd> {
+    const pad = `/jeugd/aanvragen/${encodeURIComponent(aanvraag)}/intrekking`;
+    const { status, tekst } = await this.#verzoek('POST', pad, { dag, weg: 'telefoon' });
+    if (status === 200) return 'ingetrokken';
+    if (status === 422) return { geweigerd: (JSON.parse(tekst) as { reden: string }).reden };
+    throw new Error(`POST ${pad}: onverwacht ${status}`);
   }
 
   async verstuurToewijzingOpnieuw(aanvraag: string): Promise<void> {
@@ -208,7 +223,7 @@ export class VraagJeugdhulpInHetPortaalViaDeApi extends VraagJeugdhulpInHetPorta
     return kinderen.map((k) => k.voornaam);
   }
 
-  async #dienIn(kind: string): Promise<Antwoord> {
+  async #dienIn(kind: string, instemmingPortaal = true): Promise<Antwoord> {
     await this.kinderen();
     const sleutel = getoondeSleutels.get(kind);
     if (sleutel === undefined) throw new Error(`Het portaal toonde ${kind} nog aan niemand`);
@@ -216,12 +231,12 @@ export class VraagJeugdhulpInHetPortaalViaDeApi extends VraagJeugdhulpInHetPorta
       kind: sleutel,
       voorziening: 'jeugdhulp-ambulant',
       hulpvraag: TEKSTEN.hulpvraag,
-      instemmingPortaal: true,
+      instemmingPortaal,
     });
   }
 
-  async vraagAan(kind: string): Promise<JeugdaanvraagBevestigd> {
-    const { status, tekst } = await this.#dienIn(kind);
+  async vraagAan(kind: string, instemming: boolean): Promise<JeugdaanvraagBevestigd> {
+    const { status, tekst } = await this.#dienIn(kind, instemming);
     if (status !== 201) throw new Error(`POST /portaal/jeugd/aanvragen: onverwacht ${status}`);
     const { id, ontvangstbevestiging: bevestiging } = JSON.parse(tekst) as {
       id: string;
@@ -246,6 +261,12 @@ export class VraagJeugdhulpInHetPortaalViaDeApi extends VraagJeugdhulpInHetPorta
     throw new Error(`POST /portaal/jeugd/aanvragen: onverwacht ${status}`);
   }
 
+  async stemAlsnogIn(aanvraag: string): Promise<void> {
+    const pad = `/portaal/jeugd/aanvragen/${encodeURIComponent(aanvraag)}/instemming`;
+    const { status } = await this.#verzoek('POST', pad, {});
+    if (status !== 204) throw new Error(`POST ${pad}: onverwacht ${status}`);
+  }
+
   async staatBijDeZaken(aanvraag: string): Promise<boolean> {
     const eigen = await gelukt<{ id: string }[]>(this.#verzoek, 'GET', '/portaal/jeugd/aanvragen');
     return eigen.some((a) => a.id === aanvraag);
@@ -265,15 +286,35 @@ export class VraagJeugdhulpInHetPortaalViaDeApi extends VraagJeugdhulpInHetPorta
     return (await this.#berichtenOver(aanvraag)).map((b) => b.soort);
   }
 
-  async besluitBij(aanvraag: string): Promise<JeugdbesluitVoorDeOuder | null> {
-    const bericht = (await this.#berichtenOver(aanvraag)).find((b) => b.soort === 'besluit');
+  async #berichtMet<T>(aanvraag: string, soort: string): Promise<{ id: string; inhoud: T } | null> {
+    const bericht = (await this.#berichtenOver(aanvraag)).find((b) => b.soort === soort);
     if (bericht === undefined) return null;
-    const { inhoud } = await gelukt<{ inhoud: { kind: string; bezwaarTot: string } }>(
-      this.#verzoek,
-      'GET',
-      `/portaal/berichten/${encodeURIComponent(bericht.id)}`,
-    );
-    return { bericht: bericht.id, kind: inhoud.kind, bezwaarTot: inhoud.bezwaarTot };
+    const pad = `/portaal/berichten/${encodeURIComponent(bericht.id)}`;
+    const { inhoud } = await gelukt<{ inhoud: T }>(this.#verzoek, 'GET', pad);
+    return { id: bericht.id, inhoud };
+  }
+
+  async besluitBij(aanvraag: string): Promise<JeugdbesluitVoorDeOuder | null> {
+    const bericht = await this.#berichtMet<{ kind: string; bezwaarTot: string }>(aanvraag, 'besluit');
+    if (bericht === null) return null;
+    return { bericht: bericht.id, kind: bericht.inhoud.kind, bezwaarTot: bericht.inhoud.bezwaarTot };
+  }
+
+  async intrekkingBij(aanvraag: string): Promise<JeugdintrekkingVoorDeOuder | null> {
+    const bericht = await this.#berichtMet<JeugdintrekkingVoorDeOuder>(aanvraag, 'aanvraag ingetrokken');
+    return bericht === null ? null : { kind: bericht.inhoud.kind, ingetrokkenOp: bericht.inhoud.ingetrokkenOp };
+  }
+
+  async ingetrokkenOp(aanvraag: string): Promise<string | null> {
+    const pad = `/portaal/jeugd/aanvragen/${encodeURIComponent(aanvraag)}`;
+    const { intrekking } = await gelukt<{ intrekking: { ingetrokkenOp: string } | null }>(this.#verzoek, 'GET', pad);
+    return intrekking?.ingetrokkenOp ?? null;
+  }
+
+  async besluitVerstuurdOp(aanvraag: string): Promise<string | null> {
+    const pad = `/portaal/jeugd/aanvragen/${encodeURIComponent(aanvraag)}`;
+    const { besluit } = await gelukt<{ besluit: { verzondenOp: string | null } | null }>(this.#verzoek, 'GET', pad);
+    return besluit?.verzondenOp ?? null;
   }
 
   async gedeeldeDocumenten(aanvraag: string): Promise<readonly string[]> {

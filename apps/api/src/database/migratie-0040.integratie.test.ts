@@ -73,6 +73,8 @@ describe('migratie 0040: instemmen met het portaal bij het aanvragen', () => {
 
   it('up mag twee keer; down zet de check van migratie 0011 terug en mag ook twee keer (LES-0014)', async () => {
     await inTerugdraaiendeTransactie(async (trx) => {
+      // Zoals vóór migratie 0060: een latere instemming van een andere test houdt de check van 0040 anders tegen (LES-0011).
+      await sql`delete from instemming_portaal where herkomst = 'later in het portaal'`.execute(trx);
       await m0040.up(trx);
       await m0040.up(trx);
       expect(await voegToe(trx, 'aanvragen in het portaal')).not.toContain('instemming_portaal_herkomst_geldig');

@@ -32,8 +32,12 @@ import {
   type Weg,
   WEGEN,
 } from './bff/besluit';
+import { AanvraagIntrekken, Intrekkingsbrief } from './AanvraagIntrekken';
+import { intrekwegInWoorden } from './Intrekformulier';
 import { Beschikkingdelen, DEELNAMEN } from './Beschikkingdelen';
+import { BesluitVersturen } from './BesluitVersturen';
 import { datum, datumOfOnbekend, tijdstip } from './opmaak';
+import { Uitkomstplek } from './Uitkomstplek';
 import './verslag.css';
 
 // Besluit voorbereiden (W6; R-025 en R-028, ADR-0037): de consulent van de melding registreert een aanvraag die niet
@@ -48,6 +52,11 @@ type Stand =
   | { soort: 'gevonden'; beschikking: Beschikking }
   | { soort: 'niet gevonden' }
   | { soort: 'fout' };
+
+/** Bovenaan: wat er gebeurde als daarna een ander scherm staat, zoals na registreren, intrekken of versturen. */
+const UITKOMST = 'besluit-uitkomst';
+/** Bij de knoppen onder het concept: daar blijft de consulent werken. */
+const CONCEPTUITKOMST = 'concept-uitkomst';
 
 const WEGNAMEN: Record<Weg, string> = { post: 'Per post', 'e-mail': 'Per e-mail', balie: 'Aan de balie' };
 
@@ -100,6 +109,8 @@ function conceptfout(
   if (u.status === 503) return `${bezet(u.opnieuwNa)} ${niet}`;
   if (u.status === 409) {
     if (u.reden === 'al bekendgemaakt') return `De beschikking is al vastgesteld en bekendgemaakt. ${niet}`;
+    if (u.reden === 'al vastgesteld') return `De beschikking is al vastgesteld. ${niet} Vernieuw de pagina.`;
+    if (u.reden === 'ingetrokken') return `De aanvraag is ingetrokken. ${niet} Vernieuw de pagina.`;
     if (u.reden === 'al aangeboden') return 'Deze versie is al aangeboden.';
     if (u.reden === 'concept veranderd')
       return 'Het concept is intussen veranderd. Vernieuw de pagina om de laatste versie te zien; daarna kun je aanbieden.';
@@ -123,6 +134,12 @@ function conceptfout(
 export function BesluitVoorbereidenScherm({ id, peildatum }: { id: string; peildatum: string | undefined }) {
   const [stand, zetStand] = useState<Stand>({ soort: 'laden' });
   const [bericht, zetBericht] = useState('');
+  const focusNa = useFocusNa();
+
+  function meld(tekst: string): void {
+    zetBericht(tekst);
+    focusNa(UITKOMST);
+  }
 
   const laad = useCallback(async () => {
     try {
@@ -143,13 +160,14 @@ export function BesluitVoorbereidenScherm({ id, peildatum }: { id: string; peild
         <Link href={metPeildatum(`/meldingen/${encodeURIComponent(id)}`, peildatum)}>Terug naar de melding</Link>
       </Paragraph>
       <Heading level={1}>Besluit bij melding {id}</Heading>
-      <div role="status">{bericht && <Mededeling soort="info">{bericht}</Mededeling>}</div>
+      <Uitkomstplek id={UITKOMST} bericht={bericht}>
+        {stand.soort === 'gesloten' && (
+          <Mededeling soort="fout" rol="alert">
+            Je sessie is verlopen of je hebt geen toegang meer. Het concept is niet opgeslagen.
+          </Mededeling>
+        )}
+      </Uitkomstplek>
       {stand.soort === 'laden' && <Paragraph>Bezig met laden…</Paragraph>}
-      {stand.soort === 'gesloten' && (
-        <Mededeling soort="fout" rol="alert">
-          Je sessie is verlopen of je hebt geen toegang meer. Het concept is niet opgeslagen.
-        </Mededeling>
-      )}
       {stand.soort === 'niet gevonden' && (
         <Mededeling soort="fout" rol="alert">
           Deze melding is niet gevonden of niet aan jou toegewezen.
@@ -165,8 +183,8 @@ export function BesluitVoorbereidenScherm({ id, peildatum }: { id: string; peild
           melding={id}
           voorzieningen={stand.beschikking.voorzieningen}
           onGeregistreerd={async (tekst) => {
-            zetBericht(tekst);
             await laad();
+            meld(tekst);
           }}
         />
       )}
@@ -175,12 +193,16 @@ export function BesluitVoorbereidenScherm({ id, peildatum }: { id: string; peild
           melding={id}
           beschikking={stand.beschikking}
           onSluiten={() => {
-            zetBericht('');
             zetStand({ soort: 'gesloten' });
+            meld('');
           }}
-          onVeranderd={(beschikking, tekst) => {
-            zetBericht(tekst);
+          onVeranderd={(beschikking) => {
+            zetBericht('');
             zetStand({ soort: 'gevonden', beschikking });
+          }}
+          onAfgerond={async (tekst) => {
+            await laad();
+            meld(tekst);
           }}
         />
       )}
@@ -337,6 +359,8 @@ const zelfde = (a: Formulier, b: Formulier): boolean =>
 function standInWoorden(b: BeschikkingMetAanvraag): string {
   const versie = b.concept ? `versie ${b.concept.versie}, opgeslagen op ${tijdstip(b.concept.opgeslagenOp)}` : '';
   switch (b.stand) {
+    case 'ingetrokken':
+      return `De aanvraag is ingetrokken${b.intrekking ? ` op ${datum(b.intrekking.ingetrokkenOp)}, ${intrekwegInWoorden(b.intrekking.weg)}` : ''}. Er komt geen besluit. ${b.kanaal === 'portaal' ? 'De inwoner kreeg de bevestiging als bericht in Mijn Wmo.' : 'De inwoner krijgt de bevestiging per post.'}`;
     case null:
       return 'Er is nog geen concept opgeslagen.';
     case 'concept':
@@ -350,9 +374,15 @@ function standInWoorden(b: BeschikkingMetAanvraag): string {
         ? `Goedgekeurd bij de toets (${versie}). De conceptbeschikking wacht op vaststellen.`
         : `Aangeboden (${versie}). De conceptbeschikking wacht op vaststellen; deze gemeente toetst niet vooraf.`;
     case 'aanbieding vervallen':
-      return `Aanbieding vervallen (${versie}). Na het aanbieden is een nieuwe versie van het verslag verstrekt. Lees het verslag, controleer het concept en bied het opnieuw aan.`;
+      return b.vervallenDoor === 'inrichting veranderd'
+        ? `Aanbieding vervallen (${versie}). Na het aanbieden wijzigde de gemeente de toets of wie het besluit ondertekent. Controleer het concept en bied het opnieuw aan.`
+        : `Aanbieding vervallen (${versie}). Na het aanbieden is een nieuwe versie van het verslag verstrekt. Lees het verslag, controleer het concept en bied het opnieuw aan.`;
+    case 'vastgesteld, nog te versturen':
+      return `De beschikking is vastgesteld op ${datumOfOnbekend(b.vastgesteld?.dagtekening ?? null)}, en moet nog per post naar de inwoner. Tot die dag is ze niet bekendgemaakt, en loopt de beslistermijn door.`;
     case 'bekendgemaakt':
-      return 'De beschikking is vastgesteld en bekendgemaakt aan de inwoner.';
+      if (b.kanaal !== 'post' || b.vastgesteld === null)
+        return 'De beschikking is vastgesteld en bekendgemaakt aan de inwoner.';
+      return `De beschikking is vastgesteld op ${datum(b.vastgesteld.dagtekening)} en per post verstuurd op ${datumOfOnbekend(b.vastgesteld.bekendgemaaktOp)}. Bezwaar kan tot en met ${datumOfOnbekend(b.vastgesteld.bezwaarTot)}.`;
   }
 }
 
@@ -361,25 +391,36 @@ function Voorbereiden({
   beschikking: b,
   onSluiten,
   onVeranderd,
+  onAfgerond,
 }: {
   melding: string;
   beschikking: BeschikkingMetAanvraag;
   onSluiten: () => void;
-  onVeranderd: (beschikking: Beschikking, tekst: string) => void;
+  /** Het concept is opgeslagen, aangeboden of opnieuw opgehaald. */
+  onVeranderd: (beschikking: Beschikking) => void;
+  onAfgerond: (tekst: string) => Promise<void>;
 }) {
   const focusNa = useFocusNa();
   const [nieuw, zetNieuw] = useState<BeschikkingMetAanvraag>();
   const opgeslagen = formulierVan(b.concept);
   const [formulier, zetFormulier] = useState<Formulier>(opgeslagen);
   const [fout, zetFout] = useState<string | null>(null);
+  const [bericht, zetBericht] = useState('');
   const [bezig, zetBezig] = useState(false);
-  useWaarschuwBijVertrek(!zelfde(formulier, opgeslagen));
-  const afgerond = b.stand === 'bekendgemaakt';
+  const ingetrokken = b.stand === 'ingetrokken';
+  const afgerond = b.vastgesteld !== null || ingetrokken;
+  useWaarschuwBijVertrek(!afgerond && !zelfde(formulier, opgeslagen));
   const zet = (veld: keyof Formulier) => (waarde: string) => zetFormulier((f) => ({ ...f, [veld]: waarde }));
+
+  function meld(tekst: string): void {
+    zetBericht(tekst);
+    focusNa(CONCEPTUITKOMST);
+  }
 
   async function opslaan(gebeurtenis: FormEvent) {
     gebeurtenis.preventDefault();
     if (bezig || nieuw) return;
+    zetBericht('');
     const invoer = invoerVan(formulier);
     if (invoer === undefined) {
       zetFout(`${CONCEPTFOUTEN['volume is geen positief geheel getal']} Het concept is niet opgeslagen.`);
@@ -390,7 +431,8 @@ function Voorbereiden({
     const uitkomst = await slaConceptOp(melding, invoer, b.concept?.versie ?? null);
     if ('gelukt' in uitkomst) {
       if (uitkomst.gelukt.aanvraag !== null) zetFormulier(formulierVan(uitkomst.gelukt.concept));
-      onVeranderd(uitkomst.gelukt, 'Het concept is opgeslagen.');
+      onVeranderd(uitkomst.gelukt);
+      meld('Het concept is opgeslagen.');
     } else if ([401, 403, 404].includes(uitkomst.status)) {
       onSluiten();
     } else if (uitkomst.status === 409 && uitkomst.reden === 'concept veranderd') {
@@ -413,6 +455,7 @@ function Voorbereiden({
 
   async function aanbieden() {
     if (bezig || nieuw) return;
+    zetBericht('');
     if (b.concept === null) {
       zetFout('Er is nog geen concept opgeslagen. Sla het concept eerst op.');
       return;
@@ -428,8 +471,8 @@ function Voorbereiden({
       verslagversie: b.vast.verslag?.versie ?? null,
     });
     if ('gelukt' in uitkomst) {
-      onVeranderd(
-        uitkomst.gelukt,
+      onVeranderd(uitkomst.gelukt);
+      meld(
         b.toets === 'altijd'
           ? 'De conceptbeschikking is aangeboden voor de toets.'
           : 'De conceptbeschikking is aangeboden om vast te stellen.',
@@ -443,9 +486,8 @@ function Voorbereiden({
   function gaVerder(actueel: BeschikkingMetAanvraag, behoud: boolean) {
     if (!behoud) zetFormulier(formulierVan(actueel.concept));
     zetNieuw(undefined);
-    focusNa('concept-motivering');
-    onVeranderd(
-      actueel,
+    onVeranderd(actueel);
+    meld(
       behoud
         ? 'Je eigen invoer staat klaar. Controleer de verschillen en sla daarna op.'
         : 'Je ziet het opgeslagen concept.',
@@ -470,10 +512,20 @@ function Voorbereiden({
           <dd>{datum(b.aanvraag.aanvraagdatum)}</dd>
           <dt>Binnengekomen</dt>
           <dd>{b.aanvraag.weg === 'portaal' ? 'Via Mijn Wmo' : (WEGNAMEN[b.aanvraag.weg as Weg] ?? b.aanvraag.weg)}</dd>
-          <dt>Uiterste beslisdatum</dt>
-          <dd>{datumOfOnbekend(b.aanvraag.beslistermijn.einddatum)}</dd>
+          {!ingetrokken && (
+            <>
+              <dt>Uiterste beslisdatum</dt>
+              <dd>{datumOfOnbekend(b.aanvraag.beslistermijn.einddatum)}</dd>
+              <dt>Besluit naar de inwoner</dt>
+              <dd>
+                {b.kanaal === 'portaal'
+                  ? 'Als bericht in Mijn Wmo'
+                  : 'Per post: de inwoner stemde niet in met berichten via Mijn Wmo'}
+              </dd>
+            </>
+          )}
         </dl>
-        <p className="uitvoeringsplatform-uitleg">{b.aanvraag.beslistermijn.uitleg}</p>
+        {!ingetrokken && <p className="uitvoeringsplatform-uitleg">{b.aanvraag.beslistermijn.uitleg}</p>}
       </Kaart>
 
       <Kaart titel="Stand">
@@ -489,9 +541,13 @@ function Voorbereiden({
         )}
       </Kaart>
 
+      {b.stand === 'vastgesteld, nog te versturen' && <BesluitVersturen melding={melding} onVerstuurd={onAfgerond} />}
+
+      {ingetrokken && b.kanaal === 'post' && <Intrekkingsbrief melding={melding} />}
+
       {b.toewijzing && <ToewijzingAanAanbieder toewijzing={b.toewijzing} />}
 
-      <Beschikkingdelen vast={b.vast} />
+      {!ingetrokken && <Beschikkingdelen vast={b.vast} vastgesteld={b.vastgesteld !== null} />}
 
       {afgerond ? (
         b.concept && <Conceptinhoud concept={b.concept} />
@@ -616,6 +672,7 @@ function Voorbereiden({
                 overnemen={() => gaVerder(nieuw, false)}
               />
             )}
+            <Uitkomstplek id={CONCEPTUITKOMST} bericht={bericht} />
             <div className="uitvoeringsplatform-verslag__knoppen">
               <Button type="submit" purpose="secondary" disabled={bezig || !!nieuw}>
                 Concept opslaan
@@ -629,6 +686,8 @@ function Voorbereiden({
           </form>
         </Kaart>
       )}
+
+      {!afgerond && <AanvraagIntrekken melding={melding} onVeranderd={onAfgerond} />}
     </>
   );
 }

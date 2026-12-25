@@ -213,9 +213,10 @@ jobs:
   # browser, een hersteloefening en de uitval van één gemeente (ADR-0021, ADR-0022, ADR-0006, ADR-0014). Vraagt Docker en netwerk naar
   # GitHub, dl.k8s.io en de registries. Op een pull request alleen als een pad het cluster raakt of
   # met het label cluster; op main als de pull request hem oversloeg, behalve na een push met alleen documentatie.
-  # De scenario's via de browser (ADR-0021 en ADR-0006, aanvullingen 2026-12-12): op een pull request die de uitrol
+  # De scenario's via de browser (ADR-0021, aanvullingen 2026-12-12 en 2026-12-25): op een pull request die de uitrol
   # zelf niet raakt en op main de selectie IN_HET_CLUSTER uit tests/scenarios.ts (SCENARIOS=cluster); alle scenario's
-  # als de pull request infra/ of scripts/cluster/ raakt, met het label cluster, wekelijks en handmatig. wijzigingen
+  # als de pull request infra/ of scripts/cluster/ raakt (zonder de scripts voor herstel en de oefeningen, die pas na de
+  # scenario's draaien), met het label cluster, wekelijks en handmatig. wijzigingen
   # beslist (cluster_scenarios); geeft die niets, dan alles. omgeving-browser draait op elke pull request alle scenario's.
   # timeout-minutes: 25 met de selectie (ongeveer 18 minuten, met de oefening van de uitval), 35 met alles (ongeveer 25);
   # dezelfde voorwaarde als SCENARIOS hieronder (scripts/ci/test-wijzigingen.sh bewaakt dat).
@@ -237,8 +238,11 @@ jobs:
           node-version-file: .nvmrc
       - name: Dependencies installeren
         run: pnpm install --frozen-lockfile
+      # Zonder --with-deps, ook in omgeving, omgeving-browser en schermenboek: de runner heeft de bibliotheken voor
+      # Chromium al. Met die vlag haalt Playwright lettertypen en updates van de pakketserver van Ubuntu, en die is soms
+      # traag: elf minuten in plaats van een halve (run 51460299844, afgebroken op de limiet).
       - name: Chromium voor de browserdriver
-        run: pnpm --filter @uitvoeringsplatform/acceptatietests exec playwright install --with-deps chromium
+        run: pnpm --filter @uitvoeringsplatform/acceptatietests exec playwright install chromium
       # Node lost *.localhost niet zelf op; de tests praten met Keycloak op keycloak.localhost.
       - name: keycloak.localhost naar 127.0.0.1
         run: echo "127.0.0.1 keycloak.localhost" | sudo tee -a /etc/hosts
@@ -323,9 +327,9 @@ jobs:
           node-version-file: .nvmrc
       - name: Dependencies installeren
         run: pnpm install --frozen-lockfile
-      # Chromium met de systeembibliotheken van Ubuntu, voor axe en Terug na uitloggen.
+      # Chromium, zonder pakketten van Ubuntu (zie de job cluster), voor axe en Terug na uitloggen.
       - name: Chromium voor de browserdriver
-        run: pnpm --filter @uitvoeringsplatform/acceptatietests exec playwright install --with-deps chromium
+        run: pnpm --filter @uitvoeringsplatform/acceptatietests exec playwright install chromium
       # De XSD's van iWmo staan niet in de repository (ADR-0039); de API leest ze bij de start. De zip blijft in de
       # cache zolang het script, en dus de checksum, niet verandert; het script toetst haar elke keer opnieuw.
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -369,9 +373,9 @@ jobs:
           node-version-file: .nvmrc
       - name: Dependencies installeren
         run: pnpm install --frozen-lockfile
-      # Chromium met de systeembibliotheken van Ubuntu, voor de browserdriver (ADR-0006).
+      # Chromium, zonder pakketten van Ubuntu (zie de job cluster), voor de browserdriver (ADR-0006).
       - name: Chromium voor de browserdriver
-        run: pnpm --filter @uitvoeringsplatform/acceptatietests exec playwright install --with-deps chromium
+        run: pnpm --filter @uitvoeringsplatform/acceptatietests exec playwright install chromium
       # De XSD's van iWmo staan niet in de repository (ADR-0039); de API leest ze bij de start. De zip blijft in de
       # cache zolang het script, en dus de checksum, niet verandert; het script toetst haar elke keer opnieuw.
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -414,8 +418,8 @@ jobs:
           node-version-file: .nvmrc
       - name: Dependencies installeren
         run: pnpm install --frozen-lockfile
-      # Chromium met de systeembibliotheken van Ubuntu.
+      # Chromium, zonder pakketten van Ubuntu (zie de job cluster).
       - name: Chromium voor het schermenboek
-        run: pnpm --filter @uitvoeringsplatform/acceptatietests exec playwright install --with-deps chromium
+        run: pnpm --filter @uitvoeringsplatform/acceptatietests exec playwright install chromium
       - name: Schermenboek controleren
         run: pnpm schermenboek --controle

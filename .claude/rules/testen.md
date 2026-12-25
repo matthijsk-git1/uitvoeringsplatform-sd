@@ -18,6 +18,8 @@ paths:
   klik doet, dan zit er logica in de frontend: maak er een use case in de backend van.
 - Browserdrivers lokaliseren op rol en toegankelijke naam. Test-id's alleen als laatste
   redmiddel.
+- Een browserdriver wacht op iets dat er tijdens het laden niet kan staan. Toont het scherm de tekst van "niets gevonden"
+  ook al tijdens het ophalen, dan is dat een fout in het scherm: herstel die, met een componenttest (LES-0030).
 - Testdata alleen synthetisch, via data-builders. Nooit geanonimiseerde echte data.
 - Datums in tests altijd expliciet (peildatum), nooit de systeemklok, behalve waar de API zelf
   de echte klok leest en de specificatie "vandaag" zegt.

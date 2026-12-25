@@ -3,8 +3,13 @@ import {
   aangebodenJeugdbesluit,
   bekendgemaaktJeugdbesluit,
   conceptJeugdbesluit,
+  ingetrokkenJeugdbesluit,
   leegJeugdbesluit,
+  opnieuwAanTeBiedenJeugdbesluit,
+  perPostVerstuurdJeugdbesluit,
+  teVersturenJeugdbesluit,
 } from '../../../apps/werkplek/src/voorbeelden/jeugdbesluit.ts';
+import { jeugdbesluitBrief } from '../../../apps/werkplek/src/voorbeelden/jeugdbesluit-brief.ts';
 import { ok, type Scherm } from '../scherm.ts';
 
 // Het besluit op een aanvraag voor jeugdhulp voorbereiden (R-043 van jeugd): de jeugdconsulent slaat een concept op en biedt het
@@ -14,6 +19,8 @@ const ADRES = '/jeugd/aanvragen/JA-1/besluit';
 const BESLUIT = 'GET /api/jeugd/aanvragen/JA-1/besluit';
 const OPSLAAN = 'PUT /api/jeugd/aanvragen/JA-1/besluit';
 const AANBIEDEN = 'POST /api/jeugd/aanvragen/JA-1/besluit/aanbieden';
+const BRIEF = 'POST /api/jeugd/aanvragen/JA-1/besluit/brief';
+const VERZENDING = 'POST /api/jeugd/aanvragen/JA-1/besluit/verzending';
 const geweigerd = (status: number, reden: string, extra: object = {}) => ({
   status,
   lichaam: { message: reden, statusCode: status, reden, ...extra },
@@ -69,6 +76,13 @@ export const scherm: Scherm = {
       klaar: (pagina) => pagina.getByRole('status').getByText(/^Het besluit is aangeboden/),
     },
     {
+      naam: 'opnieuw-aanbieden',
+      beschrijving: 'Na het aanbieden wijzigde de gemeente wie er ondertekent: opnieuw aanbieden (R-043)',
+      adres: ADRES,
+      bff: { [BESLUIT]: ok(opnieuwAanTeBiedenJeugdbesluit) },
+      klaar: (pagina) => pagina.getByText(/^Het concept wacht niet meer op vaststellen/),
+    },
+    {
       naam: 'niet-aangeboden',
       beschrijving: 'Aanbieden geweigerd: het kind heeft zijn woonplaats in een andere gemeente',
       adres: ADRES,
@@ -96,6 +110,66 @@ export const scherm: Scherm = {
       adres: ADRES,
       bff: { [BESLUIT]: ok(bekendgemaaktJeugdbesluit) },
       klaar: (pagina) => pagina.getByText(/^Op uw aanvraag van/),
+    },
+    {
+      naam: 'nog-te-versturen',
+      beschrijving: 'Vastgesteld voor een ouder zonder berichten via het portaal: het besluit moet nog op de post',
+      adres: ADRES,
+      bff: { [BESLUIT]: ok(teVersturenJeugdbesluit) },
+      klaar: (pagina) => pagina.getByRole('button', { name: 'Brief openen' }),
+    },
+    {
+      naam: 'brief',
+      beschrijving: 'De brief om af te drukken, zonder adres; op papier staat alleen de brief',
+      adres: ADRES,
+      bff: { [BESLUIT]: ok(teVersturenJeugdbesluit), [BRIEF]: ok(jeugdbesluitBrief) },
+      handeling: (pagina) => pagina.getByRole('button', { name: 'Brief openen' }).click(),
+      klaar: (pagina) => pagina.getByRole('button', { name: 'Brief afdrukken' }),
+    },
+    {
+      naam: 'brief-geweigerd',
+      beschrijving: 'De ouder heeft nu geen gezag meer (422): geen brief',
+      adres: ADRES,
+      bff: { [BESLUIT]: ok(teVersturenJeugdbesluit), [BRIEF]: geweigerd(422, 'aanvrager niet bevoegd') },
+      handeling: (pagina) => pagina.getByRole('button', { name: 'Brief openen' }).click(),
+      klaar: (pagina) => pagina.getByRole('alert').getByText(/^De brief is niet geopend\./),
+    },
+    {
+      naam: 'verzending-bevestigen',
+      beschrijving: 'De vraag vooraf: de verzending vastleggen kan niet worden teruggedraaid',
+      adres: ADRES,
+      bff: { [BESLUIT]: ok(teVersturenJeugdbesluit) },
+      async handeling(pagina) {
+        await pagina.getByLabel('Dag waarop de brief is verstuurd').fill('2027-02-23');
+        await pagina.getByRole('button', { name: 'Verzending vastleggen' }).click();
+      },
+      klaar: (pagina) => pagina.getByRole('button', { name: 'Ja, het besluit is verstuurd' }),
+    },
+    {
+      naam: 'verzenddag-geweigerd',
+      beschrijving: 'Op die dag was de brief nog niet geopend (422): bij het veld',
+      adres: ADRES,
+      bff: { [BESLUIT]: ok(teVersturenJeugdbesluit), [VERZENDING]: geweigerd(422, 'brief nog niet geopend') },
+      async handeling(pagina) {
+        await pagina.getByLabel('Dag waarop de brief is verstuurd').fill('2027-02-23');
+        await pagina.getByRole('button', { name: 'Verzending vastleggen' }).click();
+        await pagina.getByRole('button', { name: 'Ja, het besluit is verstuurd' }).click();
+      },
+      klaar: (pagina) => pagina.getByText(/^Op die dag was de brief nog niet geopend\./),
+    },
+    {
+      naam: 'per-post-verstuurd',
+      beschrijving: 'Per post verstuurd: de dag, en vanaf wanneer bezwaar kan',
+      adres: ADRES,
+      bff: { [BESLUIT]: ok(perPostVerstuurdJeugdbesluit) },
+      klaar: (pagina) => pagina.getByText('Per post verstuurd op'),
+    },
+    {
+      naam: 'ingetrokken',
+      beschrijving: 'De ouder trok de aanvraag in: alleen lezen, en er komt geen besluit (R-049)',
+      adres: ADRES,
+      bff: { [BESLUIT]: ok(ingetrokkenJeugdbesluit) },
+      klaar: (pagina) => pagina.getByText(/ingetrokken/).first(),
     },
     {
       naam: 'niet-gevonden',

@@ -21,6 +21,8 @@ const taakSchema = z.object({
     'correctieverzoek',
     'retourbericht',
     'besluit teruggestuurd',
+    'besluit opnieuw aanbieden',
+    'besluit versturen',
   ]),
   correctieverzoek: z.string().nullable(),
   /** Bij een taak `retourbericht` (R-032): waarom ze ontstond, en bij een afkeur de retourcodes van de keten. */

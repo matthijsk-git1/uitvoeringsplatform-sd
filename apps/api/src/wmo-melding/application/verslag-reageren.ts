@@ -8,13 +8,14 @@ import type { Inwoner } from '../../personen/application/inwoner.js';
 import { auditInNieuweTransactie, metAuditBijBezet } from '../../bezet/melding-bezet.js';
 import { MeldingNietGevonden } from './melding-inzien.js';
 import type { GegevenReactie, Verslagtransacties } from './verslagopslag.js';
+import { type GelezenVersie, isVeranderd, VerslagVeranderd } from './verslag-veranderd.js';
 
 // R-015 Reageren op het verslag (docs/context/wmo-melding/regels.md; besluiten-briefing-d.md punt 4, 8, 12 en
 // 20; ADR-0029). Alleen de cliënt, op de laatste verstrekte versie, met doel `reageren op eigen zaak`
 // (grondslag B-001 art. 2.3.2 lid 1: het onderzoek in samenspraak met de cliënt). Een tweede reactie is een
 // nieuwe rij; de laatste telt. Er ontstaat geen aanvraag (briefing E).
 // Weigeren: niet de cliënt of geen verstrekte versie `404`; een onbekend antwoord `422`; beide met een
-// auditregel `reageren geweigerd`.
+// auditregel `reageren geweigerd`. Las de inwoner een versie die intussen is vervangen: `409`, met dezelfde auditregel (GC-209).
 
 const DOEL: Doel = 'reageren op eigen zaak';
 
@@ -35,7 +36,7 @@ export class VerslagReageren {
     private readonly nu: () => string,
   ) {}
 
-  async reageren(inwoner: Inwoner, melding: string, invoer: ReactieInvoer): Promise<Gereageerd> {
+  async reageren(inwoner: Inwoner, melding: string, invoer: ReactieInvoer & GelezenVersie): Promise<Gereageerd> {
     const { gemeente } = inwoner;
     const tijdstip = this.nu();
     const persoon = await this.portaal.persoonMetBsn(gemeente, inwoner.bsn);
@@ -74,6 +75,7 @@ export class VerslagReageren {
           }
           const toets = toetsReactie(invoer);
           if (!toets.geldig) return weiger(new OngeldigeInvoer(toets.fout));
+          if (isVeranderd(invoer, laatste)) return weiger(new VerslagVeranderd());
 
           const reactie: GegevenReactie = { ...toets.reactie, tijdstip };
           await opslag.voegReactieToe(verslag, laatste.versie, persoon, reactie);

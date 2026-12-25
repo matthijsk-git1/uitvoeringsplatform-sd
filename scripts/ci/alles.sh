@@ -77,6 +77,9 @@ bash scripts/ci/test-back-upmap.sh
 stap "NetworkPolicy-controles van het cluster (LES-0007)" "Open waar dicht moet, of een mislukte exec, laat de controle falen; tegelijk per pod, in vaste volgorde"
 bash scripts/ci/test-netwerkcontroles.sh
 
+stap "Overdracht van back-up en herstel (LES-0029)" "Kapt kubectl een overdracht af, dan volgt een nieuwe poging of een fout; nooit een halve back-up"
+bash scripts/ci/test-overdracht.sh
+
 stap "Sonde van de herstelpod (ADR-0021)" "De sonde wacht begrensd op het netwerkbeleid van een verse pod, en meldt een doel dat open blijft"
 node scripts/ci/test-herstel-sonde.mjs
 
@@ -94,6 +97,9 @@ bash scripts/ci/test-zware-jobs-nodig.sh
 
 stap "De job wijzigingen (ADR-0021)" "Bij twijfel draait elke job; ci.yml en wijzigingen.sh noemen dezelfde jobs, dezelfde if en dezelfde cron"
 bash scripts/ci/test-wijzigingen.sh
+
+stap "Formaten van axe op de werkplek (ADR-0021)" "Altijd 320 pixels en laptop; alleen het cluster mag de smalle breedte overslaan"
+node scripts/ci/test-axe-formaten.mjs
 
 stap "Wat main mag overslaan (ADR-0021)" "Alleen een job die op de pull request al groen was op precies dezelfde inhoud, hoogstens 24 uur geleden"
 bash scripts/ci/test-al-groen.sh

@@ -632,3 +632,59 @@ de bouw bijkwam, staat onder "Bij de bouw".
 - [Q] Noemt "een besluit op een aanvraag van u" genoeg over de aard en de rechtsgevolgen (B-007 art. 2:10 lid 2)? Jurist en privacy officer
   (vraag 6 in het plan). De link gaat naar het bericht zelf; dat is de andere lezing van hetzelfde lid.
 - [Q] Een echte gezagsbron vraagt een verbinding vanuit het proces dat ook mail verstuurt. Voor echt gebruik opnieuw bekijken.
+
+## Aanvulling (2026-12-23): een besluit van Jeugd per post (AUD-004, migratie 0058)
+
+- Status: besloten. Akkoord van Matthijs op 2026-12-23 op het plan "besluit per post", in twee handelingen. De Wmo volgt in een eigen
+  wijziging (ADR-0037).
+
+### Aanleiding
+
+- [F] Zonder instemming mag een besluit niet via het portaal (B-007 art. 2:8). Het systeem kende geen andere weg: vaststellen weigerde, en de
+  zaak kon niet verder. Dat er geen instemming is, zegt niets over de hulp.
+- [F] Een besluit werkt pas na bekendmaking, door toezending of uitreiking (art. 3:40 en 3:41 lid 1). De termijn voor bezwaar begint de dag
+  daarna (art. 6:8 lid 1).
+
+### Opties
+
+- **Eén handeling:** vaststellen telt meteen als bekendgemaakt. Eenvoudig, maar dan begint de termijn voordat er een brief weg is.
+- **Twee handelingen** [P]: de besluitvormer stelt vast, de consulent verstuurt en legt de dag vast. Een taak erbij, maar de termijn klopt met
+  wat er gebeurde.
+- **Het systeem verstuurt zelf** via een postdienst. Vraagt een nieuwe koppeling en het adres van de ouder; niet nodig voor de PoC.
+
+### Besluit
+
+- Twee handelingen. `jeugdbesluit` krijgt een `kanaal` (`portaal` of `post`). Bij `portaal` staat `bekendgemaakt_op` er altijd, bij `post` nooit:
+  de bekendmaking is dan de rij in `jeugdbesluit_verzending`, hoogstens één per aanvraag. De stand is afgeleid (ADR-0029), en geen van beide
+  rijen verandert nog.
+- De tekst staat vast bij het vaststellen, zonder laatste dag voor bezwaar. Die volgt uit de verzenddag.
+- De toewijzing aan de aanbieder ontstaat bij het vastleggen van de verzending, in dezelfde transactie.
+- De verzenddag kan niet vóór de dag liggen waarop de brief voor het eerst met gezag is geopend. Zo staat vast dat het gezag is getoetst
+  voordat er iets wegging.
+- Vaststellen, de brief openen en de verzending vastleggen schrijven elk een auditregel, ook bij een weigering.
+- Het systeem drukt niets af en verstuurt niets. De brief heeft geen adres.
+
+### Gevolgen
+
+- Positief: een ouder zonder instemming krijgt een besluit, en de termijn voor bezwaar begint op de echte dag.
+- Negatief: de verzenddag rust op wat de consulent vastlegt. Een vergissing is niet te herstellen in het systeem.
+- Negatief: een brief die is afgedrukt, is buiten het systeem. Verandert het gezag daarna, dan haalt niemand hem terug.
+- Omkeerbaarheid: hoog zolang er geen besluit per post is. Daarna weigert het terugdraaien van de migratie.
+
+### Open punten
+
+- [Q] Aangetekend versturen of ander bewijs van verzending: jurist.
+- [Q] Het adres op de brief, ook bij een geheim adres: privacy officer.
+
+## Aanvulling (2026-12-23): later alsnog instemmen bij Jeugd (AUD-004, migratie 0060)
+
+- Status: besloten. Akkoord van Matthijs op 2026-12-23 op het plan "alsnog instemmen en intrekken", deel 1. De aanleiding, de opties en de open
+  vraag over intrekken staan in ADR-0037, aanvulling "Later alsnog instemmen"; hier staat wat bij Jeugd anders is.
+- [P] Alleen de ouder die aanvroeg, na dezelfde toets als bij elke handeling (ADR-0043). Vanaf de twaalfde verjaardag kan het dus niet: de ouder
+  zou het besluit in het portaal niet kunnen openen.
+- De instemming geldt voor één aanvraag, zoals die bij het aanvragen (optie 3A hierboven). Ze staat in de nieuwe tabel `jeugdinstemming`,
+  hoogstens één rij per aanvraag, alleen toevoegen. `jeugdaanvraag.instemming_portaal_op` blijft wat de ouder bij het aanvragen koos: die
+  tabel verandert niet achteraf.
+- Wie de instemming leest, neemt het tijdstip uit een van beide. Instemmen en vaststellen nemen dezelfde lock op de aanvraag.
+- Een herstel van de gemeentedatabase neemt de tabel mee zoals de andere van Jeugd (ADR-0041); vernietigen haalt de rij weg met de aanvraag.
+- Omkeerbaarheid: hoog zolang er geen rij is. Daarna weigert het terugdraaien van de migratie.

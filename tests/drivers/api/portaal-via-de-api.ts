@@ -283,9 +283,24 @@ export class GebruikHetPortaalViaDeApi extends GebruikHetPortaal {
     const antwoord = await this.#vraag(pad);
     if (antwoord.status !== 200) throw new Error(`GET ${pad}: ${antwoord.status}`);
     const { aanvraag } = (await antwoord.json()) as {
-      aanvraag: { aanvraagdatum: string; voorziening: { naam: string } } | null;
+      aanvraag: {
+        aanvraagdatum: string;
+        voorziening: { naam: string };
+        besluit: { bekendgemaaktOp: string; kanaal: 'portaal' | 'post' } | null;
+        intrekking: { ingetrokkenOp: string } | null;
+      } | null;
     };
-    return aanvraag === null ? null : { aanvraagdatum: aanvraag.aanvraagdatum, voorziening: aanvraag.voorziening.naam };
+    if (aanvraag === null) return null;
+    const { aanvraagdatum, voorziening, besluit, intrekking } = aanvraag;
+    const besluitVerstuurdOp = besluit?.kanaal === 'post' ? besluit.bekendgemaaktOp : null;
+    const ingetrokkenOp = intrekking?.ingetrokkenOp ?? null;
+    return { aanvraagdatum, voorziening: voorziening.naam, besluitVerstuurdOp, ingetrokkenOp };
+  }
+
+  async stemAlsnogIn(melding: string): Promise<void> {
+    const pad = `/portaal/meldingen/${encodeURIComponent(melding)}/aanvraag/instemming`;
+    const antwoord = await this.#vraag(pad, {});
+    if (antwoord.status !== 204) throw new Error(`POST ${pad}: ${antwoord.status}`);
   }
 
   /** Het bericht van deze soort bij de melding: het ID en het antwoord als tekst, of null als het er niet is. */
@@ -324,6 +339,12 @@ export class GebruikHetPortaalViaDeApi extends GebruikHetPortaal {
       ondertekening: inhoud.namens,
       tekst: bericht.tekst,
     };
+  }
+
+  async ingetrokkenVolgensHetBericht(melding: string): Promise<string | null> {
+    const bericht = await this.#bericht(melding, 'aanvraag ingetrokken');
+    if (bericht === null) return null;
+    return (JSON.parse(bericht.tekst) as { inhoud: { ingetrokkenOp: string } }).inhoud.ingetrokkenOp;
   }
 
   async staatBevestigingBijDeBerichten(melding: string): Promise<boolean> {

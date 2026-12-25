@@ -233,6 +233,18 @@ describe('R-021 de kennisgeving per e-mail (B-007 art. 2:10 lid 1, ADR-0031)', (
       expect(regels).toContain(LINK);
     });
 
+    it('een ingetrokken aanvraag: dat er een bevestiging is, maar niet dat er is ingetrokken (R-048)', () => {
+      const mail = wmoMail('Vlietdorp', LINK, { soort: 'aanvraag ingetrokken' }, kalenderdatum('2027-02-10'));
+      const regels = mail.tekst.split('\n');
+      expect(regels).toContain('Wat het is: Een bevestiging bij uw aanvraag voor ondersteuning.');
+      expect(regels).toContain(
+        'Wat het betekent: In het bericht leest u wat de gemeente heeft vastgelegd. U hoeft niets te doen.',
+      );
+      expect(`${mail.onderwerp} ${mail.tekst}`).not.toMatch(/ingetrokken|intrek/i);
+      expect(mail.tekst).not.toContain('Termijn:');
+      expect(regels).toContain(LINK);
+    });
+
     it('elke soort bericht heeft een rij in de tabel; een nieuwe soort krijgt pas een kennisgeving met een rij', () => {
       expect(Object.keys(KENNISGEVINGSTEKST).sort()).toEqual([...BERICHTSOORTEN].sort());
     });

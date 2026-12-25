@@ -122,6 +122,9 @@ while (!stoppen) {
       for (const bericht of verslag.geweigerdeRetourberichten) {
         log.waarschuwing(gemeente, `retourbericht bij ${bericht} geweigerd: ongeldig of niet bij dit bericht`);
       }
+      for (const { bericht, fout } of verslag.onverwacht) {
+        log.fout(gemeente, `bericht ${bericht} verwerken mislukt`, fout);
+      }
     } catch (fout) {
       // De volgende ronde probeert het opnieuw; de wachtrij staat in de database. Niet de melding in de log:
       // die kan iets uit een bericht bevatten (KB-I3).

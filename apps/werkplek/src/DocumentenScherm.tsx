@@ -27,6 +27,8 @@ import { eisBijReden, type Fouten, type Veldnaam } from './documenteisen';
 import { bestandInWoorden, bezet, dagVan, foutInBestand, onzeker } from './documentweergave';
 import { useFocusNa } from './focus-na';
 import { documentlinkId, type Vrijgeefafloop, Vrijgeeflijst } from './Vrijgeeflijst';
+import { useInzending } from './useInzending';
+import { useWaarschuwBijVertrek } from './useWaarschuwBijVertrek';
 import './documenten.css';
 
 // De documenten bij een melding (W5; R-018, R-020; plan-werkplek-documenten.md): de lijst, ophalen, toevoegen en
@@ -158,6 +160,12 @@ export function DocumentenScherm({ id, peildatum }: { id: string; peildatum: str
               meld({ fout: onzeker('het document is toegevoegd') });
               void laad();
             }}
+            onAlOntvangen={() => {
+              meld({
+                fout: 'Je vorige document was al toegevoegd en staat in de lijst. Dit document is nog niet toegevoegd. Wil je dit ook toevoegen? Kies dan nog een keer "Document toevoegen".',
+              });
+              void laad();
+            }}
             onNietGevonden={() => {
               meld({});
               zetStand({ soort: 'niet gevonden' });
@@ -215,7 +223,7 @@ function Lijst({ id, documenten, ...afloop }: LijstProps) {
         uitleg="Een document opent niet in de werkplek: de browser slaat het op. Een nieuw document ziet de inwoner pas als je het vrijgeeft."
         bijschrift={`Documenten bij melding ${id}`}
         kolommen={[
-          { kop: 'Omschrijving' },
+          { kop: 'Omschrijving', smal: 'vrij' },
           { kop: 'Soort' },
           { kop: 'Herkomst' },
           { kop: 'Toegevoegd op' },
@@ -269,16 +277,20 @@ interface ToevoegenProps {
   id: string;
   onToegevoegd: (document: Document) => void;
   onOnzeker: () => void;
+  onAlOntvangen: () => void;
   onNietGevonden: () => void;
   onFout: (tekst: string) => void;
 }
 
-function Toevoegen({ id, onToegevoegd, onOnzeker, onNietGevonden, onFout }: ToevoegenProps) {
+function Toevoegen({ id, onToegevoegd, onOnzeker, onAlOntvangen, onNietGevonden, onFout }: ToevoegenProps) {
   const [soort, zetSoort] = useState('');
   const [herkomst, zetHerkomst] = useState('');
   const [omschrijving, zetOmschrijving] = useState('');
+  const [metBestand, zetMetBestand] = useState(false);
+  useWaarschuwBijVertrek(metBestand || omschrijving !== '');
   const [fouten, zetFouten] = useState<Fouten>({});
   const [bezig, zetBezig] = useState(false);
+  const [inzending, vernieuwInzending] = useInzending();
   const bestandsveld = useRef<HTMLInputElement>(null);
   const formulier = useRef<HTMLFormElement>(null);
   // De knop gaat uit tijdens het versturen; daarna de focus naar de link van het nieuwe document, een veld of de knop.
@@ -293,6 +305,7 @@ function Toevoegen({ id, onToegevoegd, onOnzeker, onNietGevonden, onFout }: Toev
 
   async function verstuur(gebeurtenis: FormEvent) {
     gebeurtenis.preventDefault();
+    if (bezig) return;
     const bestand = bestandsveld.current?.files?.[0];
     const tekst = omschrijving.trim();
     const vooraf = toets(bestand, soort, herkomst, tekst);
@@ -308,13 +321,16 @@ function Toevoegen({ id, onToegevoegd, onOnzeker, onNietGevonden, onFout }: Toev
         herkomst,
         onderwerp: tekst,
         inhoud: new Uint8Array(await bestand.arrayBuffer()),
+        inzending,
       });
       if (uitkomst.soort === 'toegevoegd') {
+        vernieuwInzending();
         toon({});
         zetSoort('');
         zetHerkomst('');
         zetOmschrijving('');
         if (bestandsveld.current) bestandsveld.current.value = '';
+        zetMetBestand(false);
         focusNa(documentlinkId(uitkomst.document));
         onToegevoegd(uitkomst.document);
       } else if (uitkomst.soort === 'niet gevonden') onNietGevonden();
@@ -329,6 +345,10 @@ function Toevoegen({ id, onToegevoegd, onOnzeker, onNietGevonden, onFout }: Toev
       } else if (uitkomst.soort === 'onzeker') {
         focusNa(TOEVOEGKNOP);
         onOnzeker();
+      } else if (uitkomst.soort === 'al ontvangen') {
+        vernieuwInzending();
+        focusNa(TOEVOEGKNOP);
+        onAlOntvangen();
       } else {
         focusNa(TOEVOEGKNOP);
         onFout(bezet('melding', 'toegevoegd', uitkomst.opnieuwNa));
@@ -352,7 +372,13 @@ function Toevoegen({ id, onToegevoegd, onOnzeker, onNietGevonden, onFout }: Toev
             fout={fouten.bestand}
           >
             {(koppeling) => (
-              <input ref={bestandsveld} type="file" accept="application/pdf,image/jpeg,image/png" {...koppeling} />
+              <input
+                ref={bestandsveld}
+                type="file"
+                accept="application/pdf,image/jpeg,image/png"
+                onChange={(e) => zetMetBestand((e.target.files?.length ?? 0) > 0)}
+                {...koppeling}
+              />
             )}
           </Veld>
         </div>

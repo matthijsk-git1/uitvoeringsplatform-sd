@@ -52,6 +52,7 @@ export async function laatGezagsbronZeggen(
 
 /** Alle tabellen met iets over een aanvraag jeugdhulp, tot en met de laatste migratie. */
 const JEUGDTABELLEN = [
+  'jeugdintrekking',
   'jeugdsluiting',
   'jeugdkennisgeving',
   'jeugdtaakafsluiting',
@@ -62,6 +63,7 @@ const JEUGDTABELLEN = [
   'jeugduitgaandbericht',
   'jeugdaanbiedertoewijzing',
   'jeugdbericht',
+  'jeugdbesluit_verzending',
   'jeugdbesluit',
   'jeugdaanbieding',
   'jeugdbesluitconcept',
@@ -73,6 +75,7 @@ const JEUGDTABELLEN = [
   'jeugdandereouder',
   'jeugdoppakking',
   'jeugdtoewijzing',
+  'jeugdinstemming',
   'jeugdbevoegdheid',
   'jeugdbetrokkenheid',
   'jeugdaanvraag',

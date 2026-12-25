@@ -15,7 +15,7 @@ import { JeugdhulpAanvragen } from './jeugd/application/jeugdhulp-aanvragen.js';
 import { JeugdwerkVerdelen } from './jeugd/application/jeugdwerk-verdelen.js';
 import { JeugdaanvraagNietGevonden } from './jeugd/application/jeugdmedewerker.js';
 import { JeugdzakenBehandelen } from './jeugd/application/jeugdzaken-behandelen.js';
-import { metNieuwePogingBijBsn } from './jeugd/application/jeugdopslag.js';
+import { metNieuwePogingBijBotsing } from './jeugd/application/jeugdopslag.js';
 import { KinderenToetsen, NietBeschikbaar } from './jeugd/application/kinderen-toetsen.js';
 import { KinderenTonen } from './jeugd/application/kinderen-tonen.js';
 import { nuAlsTijdstip, vandaagInNederland } from './klok.js';
@@ -333,7 +333,7 @@ describe('Wmo en Jeugd naast elkaar', () => {
       koppelOpBsn({ brp, nieuwId: randomUUID }, VLIETDORP, opslag, { bsn, herkomst: 'digid' });
     const [wmo, jeugd] = await Promise.all([
       metNieuwePoging(new ZaakOpslag(databases), VLIETDORP, koppel),
-      metNieuwePogingBijBsn(new JeugdOpslag(databases), VLIETDORP, koppel),
+      metNieuwePogingBijBotsing(new JeugdOpslag(databases), VLIETDORP, koppel),
     ]);
 
     expect(jeugd.persoon).toBe(wmo.persoon);

@@ -1,0 +1,141 @@
+# ADR-0049: Inkomen: de betaalopdracht, het betaaljournaal en herstel
+
+- Status: besloten
+- Datum: 2026-12-24
+- Beslisser: Matthijs (akkoord op 2026-12-24). Dit ADR werkt IB7 uit `docs/ontwerp/plan-bijzondere-bijstand.md` uit. Het is geen besluit
+  om te bouwen, en er gaat niets naar een echt financieel systeem.
+
+## Context
+
+Een toekenning moet één keer tot een betaling leiden (R-069). Twee dingen kunnen dat verstoren: een antwoord dat niet aankomt, en een herstel uit een back-up.
+
+- [F] Het verzendproces noemt een time-out een transportfout en biedt het bericht later opnieuw aan (`berichtenverkeer/application/verzendproces.ts`).
+- [F] Het legt de poging pas vast nadat de keten antwoordde, in dezelfde transactie. Mislukt die, dan is er geen spoor van een geslaagde aanname (AUD-044).
+- [F] Voor ketenberichten is dat aanvaard, omdat de ontvanger een dubbele afkeurt (`verzendproces.ts`, TR056). [Q] F3: of een financieel systeem dat ook doet, weten we niet.
+- [F] Een herstel zet de tabellen terug zoals in de back-up. Een lijst van uitzonderingen groeit alleen: de audit, de verklaringen en de oordelen van vernietiging (ADR-0041), en de
+  toegang die is ingetrokken (AUD-005).
+- [F] Gaat de hele database verloren, dan is ook die lijst weg. Alleen de back-up blijft (AUD-038).
+- [F] De gemeente betaalt binnen zes weken na bekendmaking (B-007 art. 4:87), op de rekening die de inwoner aanwijst (art. 4:89).
+
+## Opties
+
+### 1. Wie betaalt er?
+
+#### Optie 1A: het platform maakt zelf een betaalbestand voor de bank
+- Tegen: het platform wordt dan grootboek en bank. Dat is een ander vak. [P]
+
+#### Optie 1B: een betaalopdracht aan het financiële systeem, met een eigen proces
+- Voor: betalen blijft waar het hoort. Wij bewijzen de opdracht en het antwoord. [P]
+- Tegen: een extra proces en een databaserol. [F]
+
+#### Optie 1C: het bestaande verzendproces
+- Tegen: opnieuw aanbieden na een time-out is hier een dubbele betaling. Een uitzondering inbouwen maakt de regel voor ketenberichten onduidelijk. [P]
+
+### 2. Wanneer leggen we een poging vast?
+
+#### Optie 2A: vóór het aanbieden, in een eigen transactie, en de uitkomst erna
+- Voor: valt het proces ertussen stil, dan staat er een poging zonder uitkomst. Die is `onbekend`, en gaat dus niet vanzelf opnieuw. [P]
+- Tegen: twee transacties per opdracht, en soms een `onbekend` terwijl er niets is verstuurd. [P]
+
+#### Optie 2B: na het antwoord, zoals nu
+- Tegen: valt het proces na de aanname stil, dan weet niemand dat er is betaald. [F]
+
+### 3. Wat gebeurt er bij `onbekend`?
+
+#### Optie 3A: navragen op kenmerk, en zonder uitsluitsel beslist een mens
+- Voor: een tweede aanbieding is altijd een bewuste keuze, met een naam erbij. [P]
+- Tegen: bij een storing kan dat veel taken geven. Zie "Een ronde" voor hoe we dat beperken. [P]
+
+#### Optie 3B: na een vaste tijd automatisch opnieuw
+- Tegen: elke vaste tijd is een gok met geld van de gemeente. [P]
+
+### 4. Wat doet een herstel met betalingen?
+
+#### Optie 4A: het journaal overleeft het herstel, en het betalen staat daarna stil tot een mens heeft vergeleken
+- Voor: na een herstel gaat er nooit vanzelf geld weg. [P]
+- Tegen: betalingen wachten tot iemand kijkt. [P]
+
+#### Optie 4B: het journaal overleeft het herstel, en het betalen loopt door
+- Voor: geen wachttijd. [P]
+- Tegen: bij verlies van de hele database is er geen journaal meer, en betaalt het proces alles van na de back-up opnieuw. [P]
+
+### 5. Hoe bootsen we het financiële systeem na?
+
+#### Optie 5A: een eigen klein proces met een eigen database op dezelfde postgres
+- Voor: een herstel van de gemeente zet het niet terug. Het kan dus eerlijk tellen wat het ontving. [P]
+- Tegen: iets extra's in de lokale omgeving. [P]
+
+#### Optie 5B: in het proces zelf, zoals de nagebootste keten
+- Tegen: de telling verdwijnt met het proces of met het herstel. Dan bewijst V-I10 niets. [P]
+
+## Besluit
+
+**1B, 2A, 3A, 4A en 5A.** Akkoord van Matthijs op 2026-12-24.
+
+### De opdracht
+
+- Een bekendgemaakte toekenning maakt in dezelfde transactie één `betaalopdracht`. Een aanvraag heeft er nooit meer dan één; de database dwingt dat af. Een terugvordering geeft geen
+  opdracht.
+- Het **kenmerk** is willekeurig, niet het volgende nummer uit een reeks. Een reeks begint na verlies van de database weer lager en geeft dan een kenmerk uit dat het financiële systeem al
+  kent. Een willekeurig kenmerk kan dat niet overkomen.
+- De opdracht draagt een kopie van bedrag, rekeningnummer en naam. Wijzigt het rekeningnummer, dan vervalt de vrijgave zolang er nog geen poging is. Daarna kan het niet meer.
+- Vrijgeven doet een derde persoon (R-069). Hoe de database dat bewaakt, staat in ADR-0050.
+
+### Een ronde
+
+Het proces `betaler` loopt per gemeente de vrijgegeven opdrachten af, met een slot per opdracht.
+
+1. Eerst navragen of het financiële systeem het kenmerk al kent. Antwoordt het niet, dan stopt de ronde voor deze gemeente zonder een poging. Zo geeft een storing geen stapel taken.
+   Kent het systeem het kenmerk al, dan volgt er geen aanbieding: het antwoord geldt als stand.
+2. Kent het systeem het kenmerk niet, dan legt het proces poging 1 vast, in een eigen transactie.
+3. Dan pas biedt het de opdracht aan.
+4. Het antwoord is een nieuwe rij. Komt er geen antwoord, of mislukt het opslaan, dan is de stand `onbekend`.
+5. Een opdracht die `onbekend` is, wordt alleen nagevraagd. Kent het systeem haar niet, dan komt er een taak voor de uitkeringsadministrateur.
+6. Alleen met zijn vastgelegde beslissing kan er een poging 2 komen, met hetzelfde kenmerk. De database weigert een tweede poging zonder die beslissing.
+
+De beslissing kan op zijn vroegst een werkdag na de poging [P]: "niet bekend" kan ook "nog niet verwerkt" zijn. Een fout bij één opdracht houdt de andere niet op.
+
+### Het journaal
+
+- `betaalopdracht`, `betaalvrijgave`, `betaalpoging`, `betaalantwoord` en `betaalbeslissing`. Alleen toevoegen. De stand uit R-069 wordt afgeleid.
+- Het journaal verwijst met een ID naar het besluit, **zonder verwijzende sleutel**. Na een herstel kan het besluit weg zijn terwijl de betaling er was.
+- Elke dag een aansluiting: aantal en totaal van vrijgegeven, aangenomen en uitgevoerd ([Q] F4). Een verschil is een taak. Bedragen staan in het scherm en nooit in de audit of de log.
+- Een week voor het einde van de zes weken (B-007 art. 4:87) komt er een taak als de opdracht nog niet `uitgevoerd` is [P].
+
+### Na een herstel
+
+1. Het herstel bewaart het journaal zoals de verklaringen van vernietiging: wat de back-up niet heeft, komt erbij.
+2. In dezelfde transactie schrijft het een rij `betaalstop`. Zolang die er staat, biedt het proces voor deze gemeente niets aan. De andere gemeenten betalen door.
+3. De uitkeringsadministrateur ziet elke opdracht zonder eindstand naast het antwoord van het financiële systeem.
+4. Apart staan betalingen zonder besluit: het besluit is van na de back-up en is weg. Het geld is al bij de inwoner. Een nieuwe toekenning op dezelfde aanvraag geeft geen tweede opdracht, want
+   er is er al een.
+5. Is ook de aanvraag weg en vraagt de inwoner opnieuw aan, dan ziet de database dat niet. Daarom moet elke betaling zonder besluit een uitkomst hebben voordat het betalen weer aan mag.
+6. Een mens zet het betalen weer aan, met een auditregel.
+
+Kende de database de back-up niet, omdat ze leeg of nieuw was, dan is er ook geen journaal van daarna. Dan geldt hetzelfde, en moet de uitkeringsadministrateur alle opdrachten sinds de back-up uit het
+financiële systeem halen. Hij koppelt elke opdracht aan de aanvraag waar ze bij hoort, of legt vast dat die er niet meer is. Zonder die lijst blijft het betalen dicht. [Q] F2: of een financieel systeem zo'n lijst kan geven, moet blijken.
+
+## Kleinste proef
+
+- V-I9: geen antwoord, navragen, één opdracht geteld.
+- V-I10: herstel na de aanname, het betalen staat stil, het journaal is alleen gegroeid, nog steeds één opdracht geteld.
+- V-I20: het proces stopt precies tussen de aanname en het opslaan.
+- V-I21: de hele database is weg en komt terug uit een back-up van vóór de betaling.
+
+De vier proeven tellen aan de kant van het nagebootste systeem, niet aan onze kant.
+
+## Gevolgen
+
+- Positief: er is geen weg waarlangs een opdracht vanzelf twee keer weggaat.
+- Positief: "poging vóór aanbieden" kan het verzendproces later overnemen. Dat besluit hoort bij AUD-044.
+- Negatief: we kiezen voor te laat betalen boven dubbel betalen. Voor een inwoner zonder geld is te laat ook schade. Daarom de taak een week voor het einde van de termijn.
+- Negatief: twee bijna gelijke processen, `ketenverzender` en `betaler`. Ze verschillen juist in wat ze bij twijfel doen.
+- Negatief: het herstel krijgt een taak erbij, en dat is de gevoeligste code van het platform.
+- Omkeerbaarheid: het proces en de tabellen zijn van Inkomen alleen. Een uitgevoerde betaling is niet terug te draaien.
+
+## Open punten
+
+- [Q] F2: welke standen geeft een financieel systeem terug, hoe lang mag een kenmerk zijn, en kan het een lijst per periode geven?
+- [Q] F3: herkent het een dubbel kenmerk? Zo ja, dan is dat een tweede grens. We rekenen er niet op.
+- [Q] F4: welke aansluiting wil een controller zien?
+- [Q] A2, archivaris: hoe lang blijft het journaal, en gaat het rekeningnummer eerder weg dan de rest?

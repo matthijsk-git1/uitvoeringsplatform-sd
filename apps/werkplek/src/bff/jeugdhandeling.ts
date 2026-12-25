@@ -1,10 +1,11 @@
 import { z } from 'zod';
 import { BffFout, CSRF, opnieuwNa, redenVan422 } from './basis';
 import { ONZEKER, verstuur } from './documentinhoud';
+import { type Intrekweg, intrekwegSchema } from './intrekking';
 import { type AF_TE_SLUITEN_TAKEN, jeugdaanvraagPad } from './jeugd';
 
 // Een handeling op een aanvraag voor jeugdhulp: van de jeugdconsulent op een eigen aanvraag (R-039, R-040, R-042 tot en met
-// R-047 van jeugd), of van de jeugdbesluitvormer. Elke route weigert op dezelfde manier: 404 als ze er voor jou niet (meer)
+// R-047 en R-049 van jeugd), of van de jeugdbesluitvormer. Elke route weigert op dezelfde manier: 404 als ze er voor jou niet (meer)
 // is, 409 en 422 met een vaste `reden`, 503 als ze even bezet is.
 
 export type Jeugdhandeling<T> =
@@ -102,3 +103,37 @@ export const sluitTaakAf = (
   taak: (typeof AF_TE_SLUITEN_TAKEN)[number],
 ): Promise<Jeugdhandeling<unknown>> =>
   stuurHandeling('POST', `${jeugdaanvraagPad(aanvraag)}/taken/afhandelen`, { taak }, taakSchema);
+
+/** Na het intrekken (`JEUGDAANVRAAG_INGETROKKEN_VELDEN` in de API); het kanaal is dat van de bevestiging. */
+export const jeugdaanvraagIngetrokkenSchema = z
+  .object({ id: z.string(), ingetrokkenOp: z.string(), weg: intrekwegSchema, kanaal: z.enum(['portaal', 'post']) })
+  .strict();
+export type JeugdaanvraagIngetrokken = z.infer<typeof jeugdaanvraagIngetrokkenSchema>;
+
+/** De bevestiging om af te drukken (`JEUGDINTREKKINGSBRIEF_VELDEN` in de API): zonder adres. */
+export const jeugdintrekkingsbriefSchema = z
+  .object({
+    aanvraag: z.string(),
+    aan: z.string(),
+    dagtekening: z.string(),
+    aanvraagdatum: z.string(),
+    voorziening: z.string(),
+    kind: z.string(),
+    ingetrokkenOp: z.string(),
+    weg: intrekwegSchema,
+    gevolg: z.string(),
+    daarna: z.string(),
+  })
+  .strict();
+export type Jeugdintrekkingsbrief = z.infer<typeof jeugdintrekkingsbriefSchema>;
+
+/** De ouder trok de aanvraag in (R-049); de API vraagt eerst opnieuw wie het gezag heeft. Niet terug te draaien. */
+export const trekAanvraagIn = (
+  aanvraag: string,
+  invoer: { dag: string; weg: Intrekweg },
+): Promise<Jeugdhandeling<JeugdaanvraagIngetrokken>> =>
+  stuurHandeling('POST', `${jeugdaanvraagPad(aanvraag)}/intrekking`, invoer, jeugdaanvraagIngetrokkenSchema);
+
+/** De bevestiging openen; de API vraagt eerst opnieuw wie het gezag heeft, en legt het openen vast. */
+export const openIntrekkingsbrief = (aanvraag: string): Promise<Jeugdhandeling<Jeugdintrekkingsbrief>> =>
+  stuurHandeling('POST', `${jeugdaanvraagPad(aanvraag)}/intrekking/brief`, undefined, jeugdintrekkingsbriefSchema);

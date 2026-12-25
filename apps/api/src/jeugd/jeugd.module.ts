@@ -15,10 +15,13 @@ import { IjwBerichten } from './adapters/ijw/ijw-berichten.js';
 import { IjwXsd } from './adapters/ijw/xsd.js';
 import { HmacKindsleutels, leesKindsleutelGeheim } from './adapters/kindsleutel.js';
 import { Beoordelen } from './application/beoordelen.js';
+import { BesluitPerPost } from './application/besluit-per-post.js';
 import { BesluitVoorbereiden } from './application/besluit-voorbereiden.js';
 import { DossierSluiten } from './application/dossier-sluiten.js';
 import { EigenJeugdaanvragen } from './application/eigen-jeugdaanvragen.js';
 import { GezagBehandelen } from './application/gezag-behandelen.js';
+import { JeugdInstemmen } from './application/jeugd-instemmen.js';
+import { JeugdaanvraagIntrekken } from './application/jeugdaanvraag-intrekken.js';
 import { Jeugdberichten } from './application/jeugdberichten.js';
 import { Jeugdbesluiten } from './application/jeugdbesluiten.js';
 import { JeugddocumentenBehandelen } from './application/jeugddocumenten-consulent.js';
@@ -100,6 +103,18 @@ import { WoonplaatsVastleggen } from './application/woonplaats-vastleggen.js';
       inject: [JeugdwerkOpslag, KinderenToetsen, Toewijzingsberichten],
     },
     {
+      provide: BesluitPerPost,
+      useFactory: (opslag: JeugdwerkOpslag, toets: KinderenToetsen, berichten: Toewijzingsberichten) =>
+        new BesluitPerPost(opslag, toets, berichten, () => nuAlsTijdstip()),
+      inject: [JeugdwerkOpslag, KinderenToetsen, Toewijzingsberichten],
+    },
+    {
+      provide: JeugdaanvraagIntrekken,
+      useFactory: (opslag: JeugdwerkOpslag, toets: KinderenToetsen) =>
+        new JeugdaanvraagIntrekken(opslag, toets, () => nuAlsTijdstip(), randomUUID),
+      inject: [JeugdwerkOpslag, KinderenToetsen],
+    },
+    {
       provide: Jeugdberichten,
       useFactory: (toets: KinderenToetsen, opslag: JeugdOpslag) =>
         new Jeugdberichten(toets, opslag, () => nuAlsTijdstip()),
@@ -152,6 +167,12 @@ import { WoonplaatsVastleggen } from './application/woonplaats-vastleggen.js';
           randomUUID,
         ),
       inject: [KinderenToetsen, JeugdOpslag, HmacKindsleutels],
+    },
+    {
+      provide: JeugdInstemmen,
+      useFactory: (toets: KinderenToetsen, opslag: JeugdOpslag) =>
+        new JeugdInstemmen(toets, opslag, () => nuAlsTijdstip()),
+      inject: [KinderenToetsen, JeugdOpslag],
     },
     {
       provide: EigenJeugdaanvragen,

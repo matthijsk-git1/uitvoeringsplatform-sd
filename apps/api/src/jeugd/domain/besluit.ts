@@ -1,12 +1,14 @@
 import { eersteWerkdagVanaf } from '../../kalender/domain/feestdagen.js';
 import { formatteerLang, type Kalenderdatum, kalenderdatum, plusDagen } from '../../kalender/domain/kalenderdatum.js';
+import { toetsVerzenddag as toetsVerzenddagVanBrief, type Verzenddagfout } from '../../kalender/domain/verzenddag.js';
 import type { RedenAndereOuder } from './andere-ouder.js';
-import type { Bevoegdheidsuitkomst } from './bevoegdheid.js';
+import { type Gezagsuitkomst, LEEFTIJDSGRENS } from './bevoegdheid.js';
 import type { RedenWoonplaats } from './woonplaats.js';
 
 // R-043 Het besluit (docs/context/jeugd/regels.md).
-// - B-007, Awb art. 3:40 en 3:41 lid 1 [F]: een besluit werkt pas na bekendmaking aan de aanvrager. Daarom is vaststellen
-//   en bekendmaken één handeling [P].
+// - B-007, Awb art. 3:40 en 3:41 lid 1 [F]: een besluit werkt pas na bekendmaking aan de aanvrager, door toezending of
+//   uitreiking. Via het portaal is vaststellen en bekendmaken één handeling [P]. Stemde de ouder daar niet mee in (art. 2:8), of is het kind twaalf, dan
+//   gaat het besluit per post: vaststellen legt de tekst vast, en de dag van verzending maakt het bekend [P].
 // - B-007 art. 3:45, 3:46, 3:47 lid 1 en 10:10 [F]: de rechtsmiddelen, de motivering, het wettelijk voorschrift en namens wie.
 // - B-007 art. 6:7 en 6:8 lid 1 [F]: zes weken bezwaar, vanaf de dag na de bekendmaking. [A] De laatste dag schuift volgens
 //   B-006, Atw art. 1 lid 1, zoals bij de Wmo; [Q] juridische toets.
@@ -173,38 +175,60 @@ export const ontbreektInBesluit = (inhoud: Besluitinhoud): Besluitdeel[] =>
     deel === 'omvang' ? Object.values(inhoud.omvang).some((w) => w === null) : inhoud[deel] === null,
   );
 
-export const BESLUITSTANDEN = ['geen concept', 'concept', 'wacht op vaststellen', 'bekendgemaakt'] as const;
+export const BESLUITSTANDEN = [
+  'geen concept',
+  'concept',
+  'wacht op vaststellen',
+  'vastgesteld, nog te versturen',
+  'bekendgemaakt',
+  'ingetrokken',
+] as const;
 export type Besluitstand = (typeof BESLUITSTANDEN)[number];
+
+/** Namens wie de gemeente besluit (B-007 art. 10:3 en 10:10); null wat niet is ingesteld. */
+export interface Ondertekening {
+  readonly functie: string | null;
+  readonly mandaatbesluit: string | null;
+}
+
+/**
+ * Wat is aangeboden, wordt vastgesteld (R-043): een aanbieding geldt voor de ondertekening van toen. Null is een aanbieding van vóór
+ * migratie 0066; daarvan is niet bekend wat er gold, en dan verandert er niets aan.
+ */
+export const isOpHuidigeOndertekening = (aangebodenOp: Ondertekening | null, nu: Ondertekening): boolean =>
+  aangebodenOp === null || (aangebodenOp.functie === nu.functie && aangebodenOp.mandaatbesluit === nu.mandaatbesluit);
 
 /** De stand volgt uit wat er is gebeurd en staat nergens (ADR-0029). */
 export function standVanBesluit(verloop: {
   /** De laatste versie van het concept; 0 als er nog geen is. */
   readonly versie: number;
-  /** Is precies die versie aangeboden, met de laatste versie van de beoordeling? */
+  /** Is precies die versie aangeboden, met de laatste versie van de beoordeling en de ondertekening van nu? */
   readonly aangeboden: boolean;
+  readonly vastgesteld: boolean;
   readonly bekendgemaakt: boolean;
+  /** Trok de ouder de aanvraag in (R-049)? Dan komt er geen besluit. */
+  readonly ingetrokken: boolean;
 }): Besluitstand {
+  if (verloop.ingetrokken) return 'ingetrokken';
   if (verloop.bekendgemaakt) return 'bekendgemaakt';
+  if (verloop.vastgesteld) return 'vastgesteld, nog te versturen';
   if (verloop.versie === 0) return 'geen concept';
   return verloop.aangeboden ? 'wacht op vaststellen' : 'concept';
 }
 
-export type RedenNietVaststellen =
-  | 'eigen zaak'
-  | 'gemeente niet ingesteld'
-  | 'aanvrager niet bevoegd'
-  | 'kind twaalf geworden'
-  | 'gezagsbron niet bereikbaar'
-  | RedenAndereOuder
-  | RedenWoonplaats
-  | 'bekendmaken per post is nog niet mogelijk';
+/** Waarom de gemeente deze ouder nu niets over het besluit laat weten (R-039). */
+export type RedenBevoegdheid = 'aanvrager niet bevoegd' | 'gezagsbron niet bereikbaar';
 
-const BEVOEGDHEID: Readonly<Record<Bevoegdheidsuitkomst, RedenNietVaststellen | null>> = {
+export type RedenNietVaststellen =
+  'eigen zaak' | 'gemeente niet ingesteld' | RedenBevoegdheid | RedenAndereOuder | RedenWoonplaats;
+
+const BEVOEGDHEID: Readonly<Record<Gezagsuitkomst, RedenBevoegdheid | null>> = {
   bevoegd: null,
   'niet bevoegd': 'aanvrager niet bevoegd',
-  'niet ondersteund': 'kind twaalf geworden',
   'bron niet bereikbaar': 'gezagsbron niet bereikbaar',
 };
+
+export const redenVoorBevoegdheid = (uitkomst: Gezagsuitkomst): RedenBevoegdheid | null => BEVOEGDHEID[uitkomst];
 
 /** Waarom een aangeboden concept niet kan worden vastgesteld, of null. De eerste reden telt. */
 export function redenNietVaststellen(feiten: {
@@ -213,28 +237,22 @@ export function redenNietVaststellen(feiten: {
   /** Heeft de gemeente een functie en een mandaatbesluit ingesteld (B-007 art. 10:3 en 10:10)? */
   readonly ondertekend: boolean;
   /** De bevoegdheid van de aanvrager, op dit moment (R-039). */
-  readonly bevoegdheid: Bevoegdheidsuitkomst;
+  readonly bevoegdheid: Gezagsuitkomst;
   /** Wat er over de andere ouder nog in de weg staat (R-040). */
   readonly andereOuder: RedenAndereOuder | null;
   /** Wat er over de woonplaats van het kind nog in de weg staat (R-047). */
   readonly woonplaats: RedenWoonplaats | null;
-  readonly instemmingPortaal: boolean;
 }): RedenNietVaststellen | null {
   if (feiten.eigenZaak) return 'eigen zaak';
   if (!feiten.ondertekend) return 'gemeente niet ingesteld';
-  return (
-    BEVOEGDHEID[feiten.bevoegdheid] ??
-    feiten.andereOuder ??
-    feiten.woonplaats ??
-    (feiten.instemmingPortaal ? null : 'bekendmaken per post is nog niet mogelijk')
-  );
+  return redenVoorBevoegdheid(feiten.bevoegdheid) ?? feiten.andereOuder ?? feiten.woonplaats;
 }
 
 const ZES_WEKEN_IN_DAGEN = 42;
 
 /** Buiten de feestdagentabel een fout, geen gok (ADR-0015). */
-export const laatsteDagVoorBezwaar = (dagtekening: Kalenderdatum): Kalenderdatum =>
-  eersteWerkdagVanaf(plusDagen(dagtekening, ZES_WEKEN_IN_DAGEN));
+export const laatsteDagVoorBezwaar = (bekendgemaakt: Kalenderdatum): Kalenderdatum =>
+  eersteWerkdagVanaf(plusDagen(bekendgemaakt, ZES_WEKEN_IN_DAGEN));
 
 /** Wat het systeem invult; de consulent verandert het niet. */
 export interface VasteTekst {
@@ -260,10 +278,25 @@ export function vasteTekst(gegevens: {
   };
 }
 
-/** Het besluit zoals het is bekendgemaakt: een momentopname die nooit verandert. Zonder naam of ID van een medewerker. */
-export interface Jeugdbesluit {
+/** [F] B-007 art. 2:8 en 3:41: via het portaal alleen met instemming van de ouder, en anders per post. */
+export type Bekendmakingskanaal = 'portaal' | 'post';
+
+/**
+ * [P] Is het kind twaalf, dan is het portaal dicht voor de ouder (R-039): een bericht daar kan hij niet openen, dus het besluit gaat per
+ * post, ook als hij met het portaal instemde.
+ */
+export const kanaalVoor = (feiten: {
+  /** Stemde de ouder in met berichten via het portaal? */
+  readonly instemming: boolean;
+  /** Op de dag van vaststellen; null als de geboortedatum niet bekend is. */
+  readonly leeftijd: number | null;
+}): Bekendmakingskanaal =>
+  feiten.instemming && feiten.leeftijd !== null && feiten.leeftijd < LEEFTIJDSGRENS ? 'portaal' : 'post';
+
+/** De vastgestelde tekst: een momentopname die nooit verandert. Zonder naam of ID van een medewerker. */
+export interface VastgesteldJeugdbesluit {
   readonly sjabloonversie: string;
-  /** De dag van bekendmaken, in Nederlandse tijd. */
+  /** De dag van vaststellen, in Nederlandse tijd; via het portaal ook de dag van bekendmaken. */
   readonly dagtekening: Kalenderdatum;
   readonly aanvraagdatum: Kalenderdatum;
   readonly voorziening: string;
@@ -277,13 +310,17 @@ export interface Jeugdbesluit {
   readonly motivering: string;
   readonly wettelijkVoorschrift: string;
   readonly rechtsmiddelen: string;
-  /** De laatste dag waarop bezwaar kan. */
-  readonly bezwaarTot: Kalenderdatum;
   readonly namens: string;
   readonly mandaatbesluit: string;
 }
 
-export const JEUGDBESLUIT_VELDEN = [
+/** Het besluit zoals het is bekendgemaakt. */
+export interface Jeugdbesluit extends VastgesteldJeugdbesluit {
+  /** De laatste dag waarop bezwaar kan. */
+  readonly bezwaarTot: Kalenderdatum;
+}
+
+export const VASTGESTELD_BESLUIT_VELDEN = [
   'sjabloonversie',
   'dagtekening',
   'aanvraagdatum',
@@ -297,10 +334,41 @@ export const JEUGDBESLUIT_VELDEN = [
   'motivering',
   'wettelijkVoorschrift',
   'rechtsmiddelen',
-  'bezwaarTot',
   'namens',
   'mandaatbesluit',
+] as const satisfies readonly (keyof VastgesteldJeugdbesluit)[];
+
+export const JEUGDBESLUIT_VELDEN = [
+  ...VASTGESTELD_BESLUIT_VELDEN,
+  'bezwaarTot',
 ] as const satisfies readonly (keyof Jeugdbesluit)[];
+
+/** [F] B-007 art. 6:8 lid 1: de termijn voor bezwaar begint na de dag van bekendmaken. */
+export const maakBekend = (besluit: VastgesteldJeugdbesluit, dag: Kalenderdatum): Jeugdbesluit => ({
+  ...besluit,
+  bezwaarTot: laatsteDagVoorBezwaar(dag),
+});
+
+/**
+ * De dag waarop de brief op de post ging. [P] Niet voordat iemand de brief kon afdrukken: anders is het gezag niet getoetst.
+ */
+export function toetsVerzenddag(
+  invoer: string,
+  feiten: {
+    readonly dagtekening: Kalenderdatum;
+    /** De dagen waarop de consulent de brief kreeg. */
+    readonly briefGeopendOp: readonly Kalenderdatum[];
+    readonly vandaag: Kalenderdatum;
+  },
+):
+  | { readonly geldig: true; readonly dag: Kalenderdatum }
+  | { readonly geldig: false; readonly fout: Verzenddagfout | 'brief nog niet geopend' } {
+  const toets = toetsVerzenddagVanBrief(invoer, feiten);
+  if (toets.geldig && !feiten.briefGeopendOp.some((geopend) => geopend <= toets.dag)) {
+    return { geldig: false, fout: 'brief nog niet geopend' };
+  }
+  return toets;
+}
 
 /** Undefined als een verplicht deel of de ondertekening ontbreekt; de use case weigert dan eerder met de reden. */
 export function stelBesluitOp(
@@ -314,7 +382,7 @@ export function stelBesluitOp(
   },
   inhoud: Besluitinhoud,
   dagtekening: Kalenderdatum,
-): Jeugdbesluit | undefined {
+): VastgesteldJeugdbesluit | undefined {
   const { motivering, ingangsdatum, einddatum } = inhoud;
   const { volume, eenheid, frequentie } = inhoud.omvang;
   const { namens, mandaatbesluit } = vast;
@@ -338,7 +406,6 @@ export function stelBesluitOp(
     motivering,
     wettelijkVoorschrift: vast.wettelijkVoorschrift,
     rechtsmiddelen: vast.rechtsmiddelen,
-    bezwaarTot: laatsteDagVoorBezwaar(dagtekening),
     namens,
     mandaatbesluit,
   };

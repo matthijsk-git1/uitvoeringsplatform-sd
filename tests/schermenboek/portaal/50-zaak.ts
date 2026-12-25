@@ -1,7 +1,10 @@
 import type { Page } from 'playwright';
 import {
   aanvraagGedaan,
+  aanvraagIngetrokken,
   aanvraagMetBesluit,
+  aanvraagMetBesluitPerPost,
+  aanvraagZonderInstemming,
   nogGeenAanvraag,
   oudeAanvraag,
 } from '../../../apps/portaal/src/voorbeelden/aanvraag.ts';
@@ -86,6 +89,14 @@ export const scherm: Scherm = {
       klaar: (pagina) => pagina.getByText(/^U heeft op 17 november 2026 hulp bij het huishouden aangevraagd/),
     },
     {
+      naam: 'alsnog-instemmen',
+      beschrijving:
+        'Aangevraagd zonder instemming: alsnog kiezen voor het portaal, tot het besluit is vastgesteld (R-025)',
+      adres,
+      bff: { [ZAAK]: ok(zaak), [AANVRAAG]: ok(aanvraagZonderInstemming), [DOCUMENTEN]: ok(documenten) },
+      klaar: (pagina) => pagina.getByRole('button', { name: 'Ik wil berichten in dit portaal krijgen' }),
+    },
+    {
       naam: 'besluit-bekendgemaakt',
       beschrijving: 'Het besluit is bekendgemaakt en de melding is afgerond: de link naar de berichten (R-030)',
       adres,
@@ -95,6 +106,28 @@ export const scherm: Scherm = {
         [DOCUMENTEN]: ok(documenten),
       },
       klaar: (pagina) => pagina.getByRole('link', { name: 'Lees het besluit bij uw berichten' }),
+    },
+    {
+      naam: 'besluit-per-post',
+      beschrijving: 'Zonder instemming met het portaal: wanneer het besluit per post is verstuurd (R-030)',
+      adres,
+      bff: {
+        [ZAAK]: ok({ ...zaak, status: 'afgerond' }),
+        [AANVRAAG]: ok(aanvraagMetBesluitPerPost),
+        [DOCUMENTEN]: ok(documenten),
+      },
+      klaar: (pagina) => pagina.getByText(/op 25 november 2026 per post naar u verstuurd/),
+    },
+    {
+      naam: 'aanvraag-ingetrokken',
+      beschrijving: 'De inwoner trok de aanvraag in: er komt geen besluit, met de link naar de bevestiging (R-048)',
+      adres,
+      bff: {
+        [ZAAK]: ok({ ...zaak, status: 'afgerond' }),
+        [AANVRAAG]: ok(aanvraagIngetrokken),
+        [DOCUMENTEN]: ok(documenten),
+      },
+      klaar: (pagina) => pagina.getByRole('link', { name: 'Lees de bevestiging bij uw berichten' }),
     },
     {
       naam: 'plan-al-ontvangen',
@@ -149,6 +182,13 @@ export const scherm: Scherm = {
       adres,
       bff: { [AANVRAAG]: ok(nogGeenAanvraag), [ZAAK]: ok(zaak), [DOCUMENTEN]: { status: 500 } },
       klaar: (pagina) => pagina.getByRole('alert').getByText(/De documenten konden niet worden opgehaald/),
+    },
+    {
+      naam: 'aanvraag-fout',
+      beschrijving: 'De melding wel, de aanvraag niet opgehaald: niets over of aanvragen kan',
+      adres,
+      bff: { [AANVRAAG]: { status: 500 }, [ZAAK]: ok(zaak), [DOCUMENTEN]: ok(documenten) },
+      klaar: (pagina) => pagina.getByRole('alert').getByText(/Of u al een aanvraag heeft gedaan/),
     },
     {
       naam: 'niet-gevonden',

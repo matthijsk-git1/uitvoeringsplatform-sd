@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import { MeldingBezet } from '../../bezet/melding-bezet.js';
 import { GeheugenInhoudsopslag } from '../../documentinhoud/application/geheugen-inhoudsopslag.testhulp.js';
 import { parseGemeente } from '../../gemeente/gemeente.js';
+import { InzendingAlOntvangen } from '../../inzending/inzending.js';
 import { GesimuleerdeBrp, SYNTHETISCHE_BRP } from '../../personen/adapters/gesimuleerde-brp.js';
 import { type Gezagsaanwijzing, NagebootsteGezagsbron } from '../../personen/adapters/nagebootste-gezagsbron.js';
 import { TESTINWONERS, TESTKINDEREN } from '../../personen/adapters/testinwoners.js';
@@ -16,6 +18,7 @@ import { GeheugenJeugdopslag } from './geheugen-jeugdopslag.testhulp.js';
 import type { Jeugddocument } from './jeugddocument.js';
 import { JeugddocumentenVoorDeOuder } from './jeugddocumenten-ouder.js';
 import { JEUGDBERICHT_IN_DE_LIJST_VELDEN, Jeugdberichten } from './jeugdberichten.js';
+import { JeugdInstemmen } from './jeugd-instemmen.js';
 import { JeugdaanvraagGeweigerd, JeugdhulpAanvragen } from './jeugdhulp-aanvragen.js';
 import { KinderenToetsen, NietBeschikbaar } from './kinderen-toetsen.js';
 import { KIND_VELDEN, KinderenTonen } from './kinderen-tonen.js';
@@ -43,9 +46,12 @@ let opslag: GeheugenJeugdopslag;
 let aanwijzing: Gezagsaanwijzing | undefined;
 let nu: string;
 let teller: number;
+let toets: KinderenToetsen;
 let kinderen: KinderenTonen;
 let aanvragen: JeugdhulpAanvragen;
 let eigen: EigenJeugdaanvragen;
+let instemmen: JeugdInstemmen;
+let terwijlDeBronNadenkt: () => void;
 let inhoud: GeheugenInhoudsopslag;
 let documenten: JeugddocumentenVoorDeOuder;
 let berichten: Jeugdberichten;
@@ -76,12 +82,15 @@ beforeEach(() => {
   aanwijzing = undefined;
   nu = '2027-02-08T09:00:00.000Z';
   teller = 0;
+  terwijlDeBronNadenkt = () => undefined;
   const nagebootst = new NagebootsteGezagsbron(async (gemeente) =>
     aanwijzing !== undefined && gemeente === VLIETDORP ? [aanwijzing] : [],
   );
   const buitenTransactie = async <T>(vraag: () => Promise<T>): Promise<T> => {
     expect(opslag.inTransactie, 'de bron wordt buiten een transactie gevraagd').toBe(false);
-    return vraag();
+    const antwoord = await vraag();
+    terwijlDeBronNadenkt();
+    return antwoord;
   };
   const bron: Gezagsbron = {
     naam: nagebootst.naam,
@@ -91,10 +100,11 @@ beforeEach(() => {
   const brp = new GesimuleerdeBrp(SYNTHETISCHE_BRP);
   const sleutels = new HmacKindsleutels('een synthetisch geheim van genoeg tekens');
   const nieuwId = () => String((teller += 1));
-  const toets = new KinderenToetsen(bron, brp, opslag, nieuwId);
+  toets = new KinderenToetsen(bron, brp, opslag, nieuwId);
   kinderen = new KinderenTonen(toets, opslag, sleutels, () => nu);
   aanvragen = new JeugdhulpAanvragen(toets, opslag, sleutels, brp, () => nu, nieuwId);
   eigen = new EigenJeugdaanvragen(toets, opslag, () => nu);
+  instemmen = new JeugdInstemmen(toets, opslag, () => nu);
   inhoud = new GeheugenInhoudsopslag();
   documenten = new JeugddocumentenVoorDeOuder(toets, opslag, inhoud, () => nu);
   berichten = new Jeugdberichten(toets, opslag, () => nu);
@@ -117,6 +127,24 @@ async function aangevraagd(): Promise<{ id: string; ouder: string; jeugdige: str
 }
 const regels = () => opslag.audit.map(({ regel }) => regel);
 const uitkomsten = () => opslag.vaststellingen.map((v) => [v.handeling, v.antwoord, v.uitkomst]);
+
+describe('de toets bij een handeling van de gemeente (R-039, R-043)', () => {
+  it('na de twaalfde verjaardag is het portaal dicht, maar mag de gemeente nog beslissen en versturen (AUD-002)', async () => {
+    const { id } = await aangevraagd();
+    nu = '2031-04-01T09:00:00.000Z';
+    await expect(eigen.inzien(KAROLIEN, id)).rejects.toEqual(new NietBeschikbaar());
+    for (const handeling of ['vaststellen', 'brief openen'] as const) {
+      const aanvrager = await toets.vanDeAanvrager(VLIETDORP, id, handeling, nu);
+      expect(aanvrager?.bevoegdheid).toEqual({ regel: 'R-039', uitkomst: 'bevoegd', andereOuderNodig: false });
+      await opslag.binnen(VLIETDORP, async (o) => aanvrager?.legVast(o));
+    }
+    expect(uitkomsten()).toEqual([
+      ['raadplegen', 'eenhoofdig ouderlijk gezag', 'niet ondersteund'],
+      ['vaststellen', 'eenhoofdig ouderlijk gezag', 'bevoegd'],
+      ['brief openen', 'eenhoofdig ouderlijk gezag', 'bevoegd'],
+    ]);
+  });
+});
 
 describe('de berichten (R-037, R-043)', () => {
   const audit = () => regels().map((r) => [r.handeling, r.objecttype, r.objectId, r.doel, r.namens]);
@@ -556,6 +584,122 @@ describe('jeugdhulp aanvragen', () => {
   });
 });
 
+describe('dezelfde aanvraag nog een keer (GC-206; RG13, ADR-0046)', () => {
+  const INZENDING = '3f2c1a90-7c55-4c1e-9a53-0d8f1f6f2b11';
+  const inzendingVan = async (anders: Partial<Parameters<JeugdhulpAanvragen['vraagAan']>[1]> = {}) => ({
+    ...invoer(await sleutelVanKyona()),
+    inzending: INZENDING,
+    ...anders,
+  });
+  const stand = () =>
+    structuredClone({
+      aanvragen: opslag.aanvragen,
+      betrokkenheden: opslag.betrokkenheden,
+      berichten: opslag.berichten,
+      personen: opslag.personen,
+    });
+  async function verzonden() {
+    const eerste = await aanvragen.vraagAan(KAROLIEN, await inzendingVan());
+    const wie = (bsn: string) => opslag.personen.find((p) => p.bsn === bsn)?.id ?? '';
+    return { eerste, ouder: wie(KAROLIEN.bsn), jeugdige: wie(KYONA.bsn), nadien: stand() };
+  }
+  const leegDeSporen = () => {
+    opslag.audit = [];
+    opslag.vaststellingen = [];
+  };
+
+  it('GC-206: hetzelfde antwoord en geen tweede aanvraag of bericht; de toets en de herhaling zijn vastgelegd; anders geweigerd', async () => {
+    const { eerste, ouder, jeugdige, nadien } = await verzonden();
+    expect(eerste.ontvangstbevestiging.beslissing.uitleg).toContain('de aanvraag van 8 februari 2027');
+    const opnieuw = await inzendingVan();
+    const gewijzigd = await inzendingVan({ hulpvraag: 'Synthetisch: iets anders' });
+    leegDeSporen();
+    nu = '2027-02-09T09:00:00.000Z';
+
+    expect(await aanvragen.vraagAan(KAROLIEN, opnieuw)).toEqual(eerste);
+
+    expect(stand()).toEqual(nadien);
+    expect(opslag.vaststellingen).toMatchObject([{ aanvraag: eerste.id, handeling: 'aanvragen', uitkomst: 'bevoegd' }]);
+    expect(regels()).toEqual([
+      {
+        actor: ouder,
+        actortype: 'persoon',
+        handeling: 'aanvragen herhaald',
+        objecttype: 'jeugdaanvraag',
+        objectId: eerste.id,
+        doel: 'jeugdhulp aanvragen',
+        namens: jeugdige,
+      },
+    ]);
+
+    // Wat Karolien verandert, komt er niet in: ze krijgt een weigering, en de aanvraag blijft zoals ze was.
+    leegDeSporen();
+    await expect(aanvragen.vraagAan(KAROLIEN, gewijzigd)).rejects.toMatchObject({ reden: 'al ontvangen' });
+    expect(stand()).toEqual(nadien);
+    expect(regels()).toMatchObject([{ handeling: 'aanvragen geweigerd', objectId: eerste.id }]);
+  });
+
+  it.each([
+    ['een andere hulpvraag', { hulpvraag: 'Synthetisch: iets anders' }],
+    ['een andere keuze voor berichten', { instemmingPortaal: false }],
+  ])('%s: geweigerd, niets gewijzigd, en een auditregel op de bestaande aanvraag', async (_naam, anders) => {
+    const { eerste, ouder, jeugdige, nadien } = await verzonden();
+    const gewijzigd = await inzendingVan(anders);
+    leegDeSporen();
+
+    await expect(aanvragen.vraagAan(KAROLIEN, gewijzigd)).rejects.toBeInstanceOf(InzendingAlOntvangen);
+
+    expect(stand()).toEqual(nadien);
+    expect(regels()).toMatchObject([
+      { actor: ouder, handeling: 'aanvragen geweigerd', objectId: eerste.id, namens: jeugdige },
+    ]);
+  });
+
+  it('later alsnog instemmen verandert niet wat er is ingezonden', async () => {
+    const eerste = await aanvragen.vraagAan(KAROLIEN, await inzendingVan({ instemmingPortaal: false }));
+    await instemmen.stemIn(KAROLIEN, eerste.id);
+    expect(await aanvragen.vraagAan(KAROLIEN, await inzendingVan({ instemmingPortaal: false }))).toEqual(eerste);
+  });
+
+  it('de sleutel van een andere ouder: dezelfde weigering, en de audit noemt die aanvraag niet', async () => {
+    const { eerste, nadien } = await verzonden();
+    zeg('gezamenlijk ouderlijk gezag', 'karolien', 'karel');
+    const eigen = await aanvragen.vraagAan(KAROLIEN, await inzendingVan({ hulpvraag: 'x' })).catch((f: unknown) => f);
+    const kind = (await kinderen.toon(KAREL))[0]?.sleutel ?? '';
+    const vanKarel = await inzendingVan({ kind });
+    leegDeSporen();
+
+    const vreemd = await aanvragen.vraagAan(KAREL, vanKarel).catch((f: unknown) => f);
+
+    expect(vreemd).toBeInstanceOf(InzendingAlOntvangen);
+    expect(vreemd).toEqual(eigen);
+    expect(stand()).toEqual(nadien);
+    expect(regels()).toMatchObject([{ handeling: 'aanvragen geweigerd' }]);
+    expect(JSON.stringify([opslag.audit, opslag.vaststellingen])).not.toContain(eerste.id);
+  });
+
+  it('is de ouder intussen niet meer bevoegd, dan krijgt hij ook de eerste bevestiging niet meer', async () => {
+    await verzonden();
+    const opnieuw = await inzendingVan();
+    zeg('eenhoofdig ouderlijk gezag', 'karel');
+    await expect(aanvragen.vraagAan(KAROLIEN, opnieuw)).rejects.toEqual(new NietBeschikbaar());
+  });
+
+  it('een andere sleutel, of geen sleutel: een nieuwe aanvraag', async () => {
+    await verzonden();
+    await aanvragen.vraagAan(KAROLIEN, await inzendingVan({ inzending: '9b1d7c34-52aa-4f0e-8d0c-6f3f0f1d2c22' }));
+    await aanvragen.vraagAan(KAROLIEN, await inzendingVan({ inzending: undefined }));
+    expect(opslag.aanvragen).toHaveLength(3);
+  });
+
+  it('twee keer tegelijk: de verliezer vindt de aanvraag van de winnaar', async () => {
+    const { eerste, nadien } = await verzonden();
+    opslag.zietInzendingenPasNaBotsing = true;
+    expect(await aanvragen.vraagAan(KAROLIEN, await inzendingVan())).toEqual(eerste);
+    expect(stand()).toEqual(nadien);
+  });
+});
+
 describe('de eigen aanvragen', () => {
   it('Karolien ziet haar aanvraag in de lijst en in het geheel', async () => {
     const { id, ouder, jeugdige } = await aangevraagd();
@@ -568,6 +712,7 @@ describe('de eigen aanvragen', () => {
         datumVanOntvangst: '2027-02-08',
         beslissing: { einddatum: '2027-04-05', uitleg: expect.stringContaining('5 april 2027') },
         besluit: null,
+        intrekking: null,
       },
     ]);
     const heel = await eigen.inzien(KAROLIEN, id);
@@ -584,6 +729,14 @@ describe('de eigen aanvragen', () => {
         namens: jeugdige,
       })),
     );
+  });
+
+  it('een besluit per post: pas na de verzending ziet de ouder dat het er is, en niet wat erin staat', async () => {
+    const { id } = await aangevraagd();
+    opslag.verzondenBesluiten.set(id, { dagtekening: '2027-03-15', verzondenOp: '2027-03-17' });
+    const besluit = { dagtekening: '2027-03-15', bericht: null, verzondenOp: '2027-03-17' };
+    expect(await eigen.bekijk(KAROLIEN)).toMatchObject([{ id, besluit }]);
+    expect(await eigen.inzien(KAROLIEN, id)).toMatchObject({ id, besluit });
   });
 
   it('wie niets aanvroeg, krijgt een lege lijst zonder dat de bron iets gevraagd wordt', async () => {
@@ -658,6 +811,22 @@ describe('de eigen aanvragen', () => {
   });
 });
 
+describe('de aanvrager bij een handeling van de gemeente (R-043)', () => {
+  it('legt vast wat de bron zei, of de uitkomst onder de lock als die anders is', async () => {
+    const { id } = await aangevraagd();
+    const aanvrager = await toets.vanDeAanvrager(VLIETDORP, id, 'brief openen', nu);
+    expect(aanvrager?.bevoegdheid.uitkomst).toBe('bevoegd');
+    await opslag.binnen(VLIETDORP, async (o) => {
+      await aanvrager?.legVast(o);
+      await aanvrager?.legVast(o, 'niet bevoegd');
+    });
+    expect(uitkomsten()).toEqual([
+      ['brief openen', 'eenhoofdig ouderlijk gezag', 'bevoegd'],
+      ['brief openen', 'eenhoofdig ouderlijk gezag', 'niet bevoegd'],
+    ]);
+  });
+});
+
 describe('wat nergens terechtkomt', () => {
   it('JG-I9: geen hulpvraag, naam of BSN in een auditregel, vaststelling of fout', async () => {
     const sleutel = await sleutelVanKyona();
@@ -669,5 +838,141 @@ describe('wat nergens terechtkomt', () => {
     for (const geheim of ['MERKWOORD', KYONA.bsn, KAROLIEN.bsn, KAREL.bsn, 'Kyona', 'Kozijn', 'Kornelissen']) {
       expect(alles).not.toContain(geheim);
     }
+  });
+});
+
+describe('later alsnog instemmen met berichten via het portaal (R-037; AUD-004)', () => {
+  const zonderInstemming = async () => {
+    const wie = await aangevraagd();
+    opslag.aanvragen = opslag.aanvragen.map((a) => ({ ...a, instemmingPortaalOp: null }));
+    opslag.berichten = [];
+    nu = '2027-02-10T09:00:00.000Z';
+    return wie;
+  };
+  const geweigerd = (id: string) => ({
+    handeling: 'instemmen met het portaal geweigerd',
+    objecttype: 'jeugdaanvraag',
+    objectId: id,
+    doel: 'jeugdhulp aanvragen',
+  });
+
+  it('GC-202: de ouder die aanvroeg stemt tot het vaststellen alsnog in, na een verse toets van het gezag', async () => {
+    const { id, ouder, jeugdige } = await zonderInstemming();
+    expect(await eigen.inzien(KAROLIEN, id)).toMatchObject({ instemmingPortaal: false, kanNogInstemmen: true });
+    opslag.audit = [];
+    opslag.vaststellingen = [];
+
+    // 4. Zonder gezag, met een stille bron, vanaf twaalf jaar en voor de andere ouder bestaat de aanvraag niet.
+    const dicht = async (wie: Inwoner, uitkomst: string) => {
+      await expect(instemmen.stemIn(wie, id)).rejects.toEqual(new NietBeschikbaar());
+      expect(regels()).toMatchObject([geweigerd(id)]);
+      expect(opslag.vaststellingen.map((v) => v.uitkomst)).toEqual(uitkomst === '' ? [] : [uitkomst]);
+      expect(opslag.instemmingen).toEqual([]);
+      opslag.audit = [];
+      opslag.vaststellingen = [];
+    };
+    zeg('eenhoofdig ouderlijk gezag', 'karel');
+    await dicht(KAROLIEN, 'niet bevoegd');
+    await dicht(KAREL, '');
+    zeg('niet bereikbaar');
+    await dicht(KAROLIEN, 'bron niet bereikbaar');
+    aanwijzing = undefined;
+    nu = '2031-04-01T09:00:00.000Z';
+    await dicht(KAROLIEN, 'niet ondersteund');
+
+    // 1. Op 2027-02-10 stemt Karolien in.
+    nu = '2027-02-10T09:00:00.000Z';
+    await instemmen.stemIn(KAROLIEN, id);
+    expect(opslag.instemmingen).toEqual([{ aanvraag: id, ouder, tijdstip: '2027-02-10T09:00:00.000Z' }]);
+    expect(opslag.vaststellingen).toMatchObject([{ aanvraag: id, handeling: 'instemmen', uitkomst: 'bevoegd' }]);
+    expect(regels()).toEqual([
+      {
+        actor: ouder,
+        actortype: 'persoon',
+        handeling: 'instemmen met het portaal',
+        objecttype: 'jeugdaanvraag',
+        objectId: id,
+        doel: 'jeugdhulp aanvragen',
+        namens: jeugdige,
+      },
+    ]);
+    expect(opslag.berichten).toEqual([]);
+    expect(await eigen.inzien(KAROLIEN, id)).toMatchObject({ instemmingPortaal: true, kanNogInstemmen: false });
+    opslag.audit = [];
+
+    // 2. Een tweede keer verandert er niets.
+    await expect(instemmen.stemIn(KAROLIEN, id)).rejects.toMatchObject({ reden: 'al ingestemd' });
+    expect(regels()).toMatchObject([{ ...geweigerd(id), handeling: 'instemmen met het portaal geweigerd' }]);
+    expect(opslag.instemmingen).toHaveLength(1);
+
+    // 3. Staat het besluit vast, dan gaat het per post.
+    opslag.instemmingen = [];
+    opslag.vastgesteld.add(id);
+    expect(await eigen.inzien(KAROLIEN, id)).toMatchObject({ instemmingPortaal: false, kanNogInstemmen: false });
+    opslag.audit = [];
+    await expect(instemmen.stemIn(KAROLIEN, id)).rejects.toMatchObject({ reden: 'al vastgesteld' });
+    expect(regels()).toMatchObject([geweigerd(id)]);
+    expect(opslag.instemmingen).toEqual([]);
+  });
+
+  it('een ingetrokken aanvraag (R-049): de ouder ziet de dag en de bevestiging, en instemmen kan niet meer', async () => {
+    const { id, ouder } = await zonderInstemming();
+    expect(await eigen.inzien(KAROLIEN, id)).toMatchObject({ intrekking: null });
+    opslag.ingetrokken.set(id, '2027-02-09');
+    const zonderBericht = { intrekking: { ingetrokkenOp: '2027-02-09', bericht: null }, kanNogInstemmen: false };
+    expect(await eigen.inzien(KAROLIEN, id)).toMatchObject(zonderBericht);
+    opslag.audit = [];
+    await expect(instemmen.stemIn(KAROLIEN, id)).rejects.toMatchObject({ reden: 'ingetrokken' });
+    expect(regels()).toMatchObject([geweigerd(id)]);
+    expect(opslag.instemmingen).toEqual([]);
+
+    opslag.berichten.push({
+      id: 'bericht-in',
+      aanvraag: id,
+      persoon: ouder,
+      soort: 'aanvraag ingetrokken',
+      inhoud: {} as never,
+      toegankelijkOp: nu,
+    });
+    expect(await eigen.bekijk(KAROLIEN)).toMatchObject([
+      { besluit: null, intrekking: { ingetrokkenOp: '2027-02-09', bericht: 'bericht-in' } },
+    ]);
+  });
+
+  it('een blokkade, een andere gemeente en een onbekend nummer: hetzelfde antwoord', async () => {
+    const { id, ouder, jeugdige } = await zonderInstemming();
+    await expect(instemmen.stemIn(KAROLIEN, 'JA-onbekend')).rejects.toEqual(new NietBeschikbaar());
+    await expect(instemmen.stemIn(inwoner('karolien', HEUVELSTAD), 'JA-onbekend')).rejects.toEqual(
+      new NietBeschikbaar(),
+    );
+    opslag.blokkades = [[ouder, jeugdige]];
+    await expect(instemmen.stemIn(KAROLIEN, id)).rejects.toEqual(new NietBeschikbaar());
+    expect(regels().map((r) => r.handeling)).toEqual(Array(3).fill('instemmen met het portaal geweigerd'));
+    expect(opslag.instemmingen).toEqual([]);
+  });
+
+  it('een blokkade terwijl de bron nadenkt, telt mee: niets ingestemd, en de toets zegt niet bevoegd (V-J6)', async () => {
+    const { id, ouder, jeugdige } = await zonderInstemming();
+    terwijlDeBronNadenkt = () => void (opslag.blokkades = [[ouder, jeugdige]]);
+    await expect(instemmen.stemIn(KAROLIEN, id)).rejects.toEqual(new NietBeschikbaar());
+    expect(opslag.instemmingen).toEqual([]);
+    expect(uitkomsten()).toEqual([['instemmen', 'eenhoofdig ouderlijk gezag', 'niet bevoegd']]);
+    expect(regels()).toMatchObject([geweigerd(id)]);
+    // Eerst de aanvraag, dan de ouder en het kind: dezelfde volgorde als het werk van de gemeente.
+    expect(opslag.sloten).toEqual([`aanvraag:${id}`, `blokkade:${ouder}:${jeugdige}`]);
+  });
+
+  it('zonder de rol inwoner niet, en dan is er ook niets getoetst', async () => {
+    const { id } = await zonderInstemming();
+    await expect(instemmen.stemIn({ ...KAROLIEN, rollen: ['jeugdconsulent'] }, id)).rejects.toBeInstanceOf(GeenInwoner);
+    expect(opslag.vaststellingen).toEqual([]);
+  });
+
+  it('de aanvraag is even bezet: een eigen auditregel, en niets veranderd', async () => {
+    const { id } = await zonderInstemming();
+    opslag.bezet.add(id);
+    await expect(instemmen.stemIn(KAROLIEN, id)).rejects.toBeInstanceOf(MeldingBezet);
+    expect(regels()).toMatchObject([{ handeling: 'instemmen met het portaal bezet', objectId: id }]);
+    expect(opslag.instemmingen).toEqual([]);
   });
 });

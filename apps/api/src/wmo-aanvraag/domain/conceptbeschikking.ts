@@ -29,7 +29,9 @@ export const STANDEN = [
   'teruggestuurd',
   'aanbieding vervallen',
   'wacht op vaststellen',
+  'vastgesteld, nog te versturen',
   'bekendgemaakt',
+  'ingetrokken',
 ] as const;
 export type Stand = (typeof STANDEN)[number];
 
@@ -184,7 +186,10 @@ export function zelfdeInhoud(a: Conceptinhoud, b: Conceptinhoud): boolean {
 /** Wat er met de laatste versie van het concept is gebeurd. */
 export interface Verloop {
   readonly toets: Toetsinstelling;
-  /** Is de beschikking vastgesteld en bekendgemaakt (R-030)? */
+  /** Trok de cliënt de aanvraag in (R-048)? Dan komt er geen besluit. */
+  readonly ingetrokken: boolean;
+  /** Is de beschikking vastgesteld (R-030)? Zonder bekendmaking moet ze nog op de post. */
+  readonly vastgesteld: boolean;
   readonly bekendgemaakt: boolean;
   /** Is de laatste versie aangeboden? Een nieuwe versie is dat nog niet, ook niet na een goedkeuring (R-029). */
   readonly aangeboden: boolean;
@@ -192,7 +197,32 @@ export interface Verloop {
   readonly uitkomst: Toetsuitkomst | null;
   /** Is er op de laatst verstrekte versie van het verslag aangeboden (`isOpLaatsteVerslag`)? */
   readonly opLaatsteVerslag: boolean;
+  /** Is er sinds het aanbieden niets veranderd aan de toets en de ondertekening (`isOpHuidigeInrichting`)? */
+  readonly opHuidigeInrichting: boolean;
 }
+
+/** Waar een aangeboden besluit op steunt, uit de instelling van de gemeente (R-029, R-030). */
+export interface Besluitinrichting {
+  readonly toets: Toetsinstelling;
+  readonly functie: string | null;
+  readonly mandaatbesluit: string | null;
+}
+
+/**
+ * Wat is getoetst, wordt vastgesteld (ADR-0037, aanvulling 2026-12-24): een aanbieding geldt voor de toets en de ondertekening van toen. Null
+ * is een aanbieding van vóór migratie 0066. Daarvan is niet bekend wat er gold, en dan verandert er niets aan.
+ */
+export function isOpHuidigeInrichting(aangebodenOp: Besluitinrichting | null, nu: Besluitinrichting): boolean {
+  return (
+    aangebodenOp === null ||
+    (aangebodenOp.toets === nu.toets &&
+      aangebodenOp.functie === nu.functie &&
+      aangebodenOp.mandaatbesluit === nu.mandaatbesluit)
+  );
+}
+
+/** Waarom een aanbieding is vervallen. */
+export type Vervalreden = 'verslag veranderd' | 'inrichting veranderd';
 
 /** In een aanbieding: er was geen verstrekt verslag (R-028, GC-194). Een versie van het verslag begint bij 1. */
 export const ZONDER_VERSLAG = 0;
@@ -216,14 +246,18 @@ export function zagLaatsteVerslag(gezien: number | null | undefined, laatsteVers
 /**
  * De stand van de conceptbeschikking (R-029), afgeleid. Bij de instelling `nooit` wacht een aangeboden versie meteen
  * op vaststellen. De toets gaat over de versie zoals ze is aangeboden: een nieuwe versie is weer `concept`. Komt er
- * na het aanbieden een nieuwe versie van het verslag, dan vervalt de aanbieding met haar goedkeuring (R-028); wat de
- * toetser terugstuurde, blijft teruggestuurd.
+ * na het aanbieden een nieuwe versie van het verslag, of verandert de toets of de ondertekening van de gemeente, dan
+ * vervalt de aanbieding met haar goedkeuring (R-028); wat de
+ * toetser terugstuurde, blijft teruggestuurd. Wat vaststaat of is ingetrokken
+ * (R-048), verandert niet meer.
  */
 export function standVan(verloop: Verloop): Stand {
+  if (verloop.ingetrokken) return 'ingetrokken';
   if (verloop.bekendgemaakt) return 'bekendgemaakt';
+  if (verloop.vastgesteld) return 'vastgesteld, nog te versturen';
   if (!verloop.aangeboden) return 'concept';
   if (verloop.uitkomst === 'teruggestuurd') return 'teruggestuurd';
-  if (!verloop.opLaatsteVerslag) return 'aanbieding vervallen';
+  if (!verloop.opLaatsteVerslag || !verloop.opHuidigeInrichting) return 'aanbieding vervallen';
   if (verloop.toets === 'nooit' || verloop.uitkomst === 'goedgekeurd') return 'wacht op vaststellen';
   return 'wacht op toets';
 }

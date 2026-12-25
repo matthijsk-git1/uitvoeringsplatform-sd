@@ -5,8 +5,10 @@ import type { Medewerker } from '../../wmo-melding/application/poorten.js';
 import type { Doel } from '../../autorisatie/domain/doel.js';
 import { toetsDoel } from '../../autorisatie/domain/rol-doel.js';
 import type { Onderwerp } from '../../wmo-melding/domain/verslag.js';
+import type { Bekendmakingskanaal } from '../domain/beschikking.js';
 import {
   isEigenZaak,
+  isOpHuidigeInrichting,
   isOpLaatsteVerslag,
   type Stand,
   standVan,
@@ -15,7 +17,7 @@ import {
   zagLaatsteVerslag,
 } from '../domain/conceptbeschikking.js';
 import type { OpgeslagenAanvraag } from './aanvraagopslag.js';
-import type { Beschikkingtransacties } from './beschikkingopslag.js';
+import type { Beschikkingopslag, Beschikkingtransacties } from './beschikkingopslag.js';
 import {
   type AanvraagInBeschikking,
   aanvraagInBeschikking,
@@ -27,6 +29,7 @@ import {
   type Dossier,
   GeenRol,
   type GezieneVersies,
+  kanaalVan,
   leesDossier,
   StandVeranderd,
 } from './dossier.js';
@@ -85,10 +88,12 @@ export interface Besluit {
     readonly verstrektOp: string;
     readonly onderwerpen: readonly Onderwerp[];
   } | null;
+  /** Voor de besluitvormer: hoe de beschikking de cliënt bereikt als hij nu vaststelt (R-030). Null voor de toetser. */
+  readonly kanaal: Bekendmakingskanaal | null;
 }
 
 export const BESLUIT_VELDEN = {
-  besluit: ['aanvraag', 'stand', 'vast', 'concept', 'verslag'],
+  besluit: ['aanvraag', 'stand', 'vast', 'concept', 'verslag', 'kanaal'],
   verslag: ['versie', 'verstrektOp', 'onderwerpen'],
   onderwerp: ['letter', 'inhoud', 'nietVanToepassingReden', 'herkomst'],
 } as const;
@@ -118,9 +123,13 @@ export class Besluiten {
       for (const a of aangeboden) {
         const stand = standVan({
           toets: instelling.toets,
+          // De lijst kent alleen wat nog niet is vastgesteld of ingetrokken.
+          ingetrokken: false,
+          vastgesteld: false,
           bekendgemaakt: false,
           aangeboden: true,
           uitkomst: a.uitkomst,
+          opHuidigeInrichting: isOpHuidigeInrichting(a.inrichting, instelling),
           opLaatsteVerslag: isOpLaatsteVerslag(a.verslagversie, verslagversies.get(a.melding)),
         });
         const doel = doelBij(medewerker, stand);
@@ -173,7 +182,7 @@ export class Besluiten {
       const doel = dossier && doelBij(medewerker, dossier.stand);
       if (dossier === undefined || doel === undefined) return weiger(new MeldingNietGevonden());
       await opslag.schrijfAudit(this.#regel(medewerker, doel)('raadplegen', aanvraagId));
-      return { gelukt: this.#beeld(medewerker, dossier) };
+      return { gelukt: await this.#beeld(medewerker, opslag, dossier) };
     });
     if ('gelukt' in uitkomst) return uitkomst.gelukt;
     throw uitkomst.weigering;
@@ -237,8 +246,9 @@ export class Besluiten {
             if (dossier.instelling.toets === 'nooit') {
               return { weigering: new BeschikkingGeweigerd('geen toets in deze gemeente') };
             }
-            // Vóór de andere standen: de toetser hoort dat het verslag veranderde, en niet alleen "niet in deze stand".
-            if (dossier.stand === 'aanbieding vervallen') return { weigering: new StandVeranderd('verslag veranderd') };
+            if (dossier.stand === 'ingetrokken') return { weigering: new StandVeranderd('ingetrokken') };
+            // Vóór de andere standen: de toetser hoort wat er veranderde, en niet alleen "niet in deze stand".
+            if (dossier.vervallenDoor !== null) return { weigering: new StandVeranderd(dossier.vervallenDoor) };
             if (dossier.stand !== 'wacht op toets' || dossier.laatste === undefined) {
               return { weigering: new StandVeranderd('niet in deze stand') };
             }
@@ -265,7 +275,7 @@ export class Besluiten {
             await opslag.schrijfAudit(regel(handeling, bekend.id));
             const opnieuw = await leesDossier(opslag, bekend);
             if (opnieuw === undefined) throw new Error('De instelling van de gemeente verdween in de transactie');
-            return { gelukt: this.#beeld(medewerker, opnieuw) };
+            return { gelukt: await this.#beeld(medewerker, opslag, opnieuw) };
           })();
           if ('weigering' in gedaan) await opslag.schrijfAudit(regel(`${handeling} geweigerd`, bekend.id));
           return gedaan;
@@ -276,7 +286,7 @@ export class Besluiten {
     throw resultaat.weigering;
   }
 
-  #beeld(medewerker: Medewerker, dossier: Dossier): Besluit {
+  async #beeld(medewerker: Medewerker, opslag: Beschikkingopslag, dossier: Dossier): Promise<Besluit> {
     if (dossier.laatste === undefined || dossier.stand === null) throw new Error('Een besluit zonder concept');
     const { verslag } = dossier;
     return {
@@ -297,6 +307,7 @@ export class Besluiten {
                 herkomst,
               })),
             },
+      kanaal: doelBij(medewerker, dossier.stand) === NEMEN ? await kanaalVan(opslag, dossier) : null,
     };
   }
 

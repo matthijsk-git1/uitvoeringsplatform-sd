@@ -16,7 +16,7 @@ import { hoortBij } from './portaal.ts';
 import { vandaag } from './raadplegingen.ts';
 import { WACHT_OP_DE_VERZENDER_MS } from './toewijzing.ts';
 
-// Taken en vragen voor jeugdhulp-aanvragen.feature (R-037 tot en met R-047 van jeugd; ADR-0042 tot en met ADR-0044), in
+// Taken en vragen voor jeugdhulp-aanvragen.feature (R-037 tot en met R-049 van jeugd; ADR-0042 tot en met ADR-0044), in
 // domeintaal (screenplay). Een scenario gaat over één aanvraag; die onthoudt dit bestand, met wie wat probeerde. Geen
 // HTTP-, browser- of databasedetails (.claude/rules/testen.md).
 
@@ -36,7 +36,10 @@ let document: string | undefined;
 let consulent: string | undefined;
 let aanvragenVooraf: number | undefined;
 let eerdereToewijzing: JeugdtoewijzingInDeWachtrij | undefined;
-let vastgesteld: { readonly bezwaarTot: string } | undefined;
+let vastgesteld: { readonly bezwaarTot: string | null } | undefined;
+let berichtenViaHetPortaal = true;
+let verstuurd: { readonly dag: string; readonly brief: string } | undefined;
+let ingetrokken: string | undefined;
 let weigering: (Geweigerd & { readonly openstaand?: readonly string[] }) | undefined;
 export function nieuwScenario(): void {
   aanvraag = undefined;
@@ -45,6 +48,9 @@ export function nieuwScenario(): void {
   aanvragenVooraf = undefined;
   eerdereToewijzing = undefined;
   vastgesteld = undefined;
+  berichtenViaHetPortaal = true;
+  verstuurd = undefined;
+  ingetrokken = undefined;
   weigering = undefined;
 }
 
@@ -78,6 +84,16 @@ export const LaatDeGezagsbronZeggen = (kind: string, gezag: Gezag) =>
   Interaction.where(`#actor laat de nagebootste gezagsbron over ${kind} zeggen: ${gezag.soort}`, (actor) =>
     BeheerJeugdtestgegevens.as(actor).laatDeGezagsbronZeggen(kind, gezag),
   );
+
+/** Het kind wordt vandaag zo oud: dezelfde dag, zoveel jaar terug (12 jaar terug kent 29 februari ook). */
+export const LaatVandaagJarigZijn = (kind: string, jaren: number) =>
+  Interaction.where(`#actor laat ${kind} vandaag ${jaren} worden`, (actor) => {
+    const dag = vandaag();
+    return BeheerJeugdtestgegevens.as(actor).geefGeboortedatum(
+      kind,
+      `${Number(dag.slice(0, 4)) - jaren}${dag.slice(4)}`,
+    );
+  });
 
 export const WijsDeAanvraagJeugdhulpToe = (gemeente: string, aan: string) =>
   Interaction.where(`#actor wijst de aanvraag jeugdhulp toe aan ${aan}`, async (actor) => {
@@ -116,10 +132,21 @@ export const RondDeEmailsAf = (gemeente: string) =>
 
 // De ouder
 
+/** Geldt voor de aanvraag die de ouder hierna doet: het vakje over het portaal blijft leeg. */
+export const WilGeenBerichtenInHetPortaal = () =>
+  Interaction.where(`#actor wil geen berichten over de aanvraag jeugdhulp in het portaal`, () => {
+    berichtenViaHetPortaal = false;
+  });
+
+export const KiesAlsnogVoorBerichtenInHetPortaal = () =>
+  Interaction.where(`#actor kiest alsnog voor berichten over de aanvraag jeugdhulp in het portaal`, (actor) =>
+    VraagJeugdhulpInHetPortaal.as(actor).stemAlsnogIn(nummerVanDeAanvraag()),
+  );
+
 export const VraagJeugdhulpAan = (kind: string) =>
   Interaction.where(`#actor vraagt jeugdhulp aan voor ${kind}`, async (actor) => {
     const voor = vandaag();
-    const bevestigd = await VraagJeugdhulpInHetPortaal.as(actor).vraagAan(kind);
+    const bevestigd = await VraagJeugdhulpInHetPortaal.as(actor).vraagAan(kind, berichtenViaHetPortaal);
     aanvraag = { ...bevestigd, ouder: actor.name, kind, dagen: [voor, vandaag()] };
   });
 
@@ -191,6 +218,27 @@ export const ProbeerDeToekenningVanJeugdhulpVastTeStellen = () =>
   Interaction.where(`#actor probeert de toekenning van jeugdhulp vast te stellen`, async (actor) => {
     const uitkomst = await WerkMetJeugd.as(actor).stelVast(nummerVanDeAanvraag());
     weigering = 'geweigerd' in uitkomst ? uitkomst : { geweigerd: '(niet geweigerd)' };
+  });
+
+export const VerstuurHetBesluitPerPost = () =>
+  Interaction.where(`#actor opent de brief met het besluit en legt vast dat hij is verstuurd`, async (actor) => {
+    const dag = vandaag();
+    verstuurd = { dag, ...(await WerkMetJeugd.as(actor).verstuurBesluitPerPost(nummerVanDeAanvraag(), dag)) };
+  });
+
+/** De ouder belde vandaag; onthoudt de dag, want die staat in de bevestiging. */
+export const LegIntrekkenVanJeugdhulpVast = (ouder: string) =>
+  Interaction.where(`#actor legt vast dat ${ouder} de aanvraag jeugdhulp introk`, async (actor) => {
+    const dag = vandaag();
+    const uitkomst = await WerkMetJeugd.as(actor).legIntrekkenVast(nummerVanDeAanvraag(), dag);
+    if (uitkomst !== 'ingetrokken') throw new Error(`Intrekken is geweigerd: ${uitkomst.geweigerd}`);
+    ingetrokken = dag;
+  });
+
+export const ProbeerIntrekkenVanJeugdhulpVastTeLeggen = (ouder: string) =>
+  Interaction.where(`#actor probeert vast te leggen dat ${ouder} de aanvraag jeugdhulp introk`, async (actor) => {
+    const uitkomst = await WerkMetJeugd.as(actor).legIntrekkenVast(nummerVanDeAanvraag(), vandaag());
+    weigering = uitkomst === 'ingetrokken' ? { geweigerd: '(niet geweigerd)' } : uitkomst;
   });
 
 export const VerstuurDeJeugdtoewijzingOpnieuw = () =>
@@ -314,9 +362,41 @@ export const HetBesluitInHetBericht = () =>
     return besluit === null ? null : { kind: besluit.kind.split(' ')[0], bezwaarTot: besluit.bezwaarTot };
   });
 
+/** De bevestiging van het intrekken in het bericht van de ouder: het kind (de voornaam) en de dag. */
+export const HetIntrekkenInHetBericht = () =>
+  Question.about('het intrekken bij de berichten', async (actor) => {
+    const intrekking = await VraagJeugdhulpInHetPortaal.as(actor).intrekkingBij(nummerVanDeAanvraag());
+    return intrekking === null
+      ? null
+      : { kind: intrekking.kind.split(' ')[0], ingetrokkenOp: intrekking.ingetrokkenOp };
+  });
+
+export const DagWaaropDeAanvraagIsIngetrokken = () =>
+  Question.about('wanneer de aanvraag volgens de eigen aanvraag is ingetrokken', (actor) =>
+    VraagJeugdhulpInHetPortaal.as(actor).ingetrokkenOp(nummerVanDeAanvraag()),
+  );
+
+/** De dag die bij het vastleggen is ingevuld. */
+export const deDagVanIntrekken = (): string => uitEenEerdereStap(ingetrokken, 'aanvraag die is ingetrokken');
+
 /** De laatste dag voor bezwaar zoals het vaststellen hem gaf. */
 export const laatsteDagVoorBezwaar = (): string =>
-  uitEenEerdereStap(vastgesteld, 'besluit dat is bekendgemaakt').bezwaarTot;
+  uitEenEerdereStap(vastgesteld?.bezwaarTot ?? undefined, 'besluit dat is bekendgemaakt');
+
+/** Wat er per post is verstuurd: de dag en de tekst van de brief. */
+export const deVerstuurdeBrief = () => uitEenEerdereStap(verstuurd, 'besluit dat per post is verstuurd');
+
+export const DagWaaropHetBesluitIsVerstuurd = () =>
+  Question.about('wanneer het besluit volgens de eigen aanvraag per post is verstuurd', (actor) =>
+    VraagJeugdhulpInHetPortaal.as(actor).besluitVerstuurdOp(nummerVanDeAanvraag()),
+  );
+
+/** Zes weken na de dag van versturen, of de eerste werkdag daarna (R-043); welke dag precies, staat in GC-198. */
+export const BezwaartermijnHoortBijHetVersturen = () =>
+  Question.about('of de laatste dag voor bezwaar bij de dag van versturen hoort', async (actor) => {
+    const { bezwaarTot } = await WerkMetJeugd.as(actor).dossier(nummerVanDeAanvraag());
+    return bezwaarTot !== null && hoortBij(deVerstuurdeBrief().dag, bezwaarTot, 42);
+  });
 
 /** De mails aan het eigen adres van de ouder; wacht tot er een naar het besluit verwijst. */
 export const MailsOverDeAanvraag = (ouder: string, verwijzing: string) =>
@@ -360,6 +440,11 @@ async function toewijzingVan(actor: Acteur, gemeente: string): Promise<Jeugdtoew
   if (gevonden === null) throw new Error('Geen toewijzing bij de aanvraag jeugdhulp');
   return gevonden;
 }
+
+export const HeeftEenJeugdtoewijzing = (gemeente: string) =>
+  Question.about('of er een toewijzing van jeugdhulp is', async (actor) => {
+    return (await BeheerJeugdtestgegevens.as(actor).toewijzingBij(gemeente, nummerVanDeAanvraag())) !== null;
+  });
 
 export const DeJeugdtoewijzing = (gemeente: string) =>
   Question.about('de toewijzing van jeugdhulp', (actor) => toewijzingVan(actor, gemeente));

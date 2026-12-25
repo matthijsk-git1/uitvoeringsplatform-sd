@@ -31,6 +31,7 @@ import type {
   Jeugdwerkopslag,
   Jeugdwerktransacties,
   LaatsteGezag,
+  VastgelegdeIntrekking,
 } from './jeugdwerkopslag.js';
 import { type ToewijzingVoorDeConsulent, toewijzingVoorDeConsulent } from './toewijzing-volgen.js';
 
@@ -83,6 +84,8 @@ export interface JeugdzaakVoorDeConsulent extends JeugdwerkRegel {
     readonly uitkomsten: readonly VastgelegdeUitkomst[];
   };
   readonly blokkade: Blokkade | null;
+  /** Trok de ouder de aanvraag in (R-049)? Dan komt er geen besluit en loopt er geen beslistermijn meer. */
+  readonly intrekking: VastgelegdeIntrekking | null;
   /** In welke gemeente het kind zijn woonplaats heeft (R-047). */
   readonly woonplaats: {
     /** Waarom deze gemeente nu niet kan besluiten, of null. */
@@ -114,6 +117,7 @@ export const JEUGDZAAK_VELDEN = [
   'gezag',
   'andereOuder',
   'blokkade',
+  'intrekking',
   'woonplaats',
   'toewijzing',
   'dossier',
@@ -137,7 +141,7 @@ export async function zaakdeelVan(
   const uitkomsten = [...(await opslag.uitkomstenAndereOuder(aanvraag.id))].sort((a, b) => b.nummer - a.nummer);
   const laatsteUitkomst = uitkomsten[0]?.uitkomst;
   const woonplaats = await opslag.laatsteWoonplaats(aanvraag.id);
-  const { stand: besluit, stukken } = await leesBesluit(opslag, aanvraag.id);
+  const { stand: besluit, stukken, inrichtingVeranderd } = await leesBesluit(opslag, aanvraag.id);
   const afgesloten = await opslag.taakafsluitingen(aanvraag.id);
   const vastgelegd = await opslag.aanbiedertoewijzing(aanvraag.id);
   const naarAanbieder = toewijzingVoorDeConsulent(vastgelegd, afgesloten);
@@ -149,6 +153,8 @@ export async function zaakdeelVan(
           andereOuderNodig: nodig,
           laatsteUitkomst,
           leeftijd,
+          opnieuwAanbieden: inrichtingVeranderd,
+          teVersturen: besluit === 'vastgesteld, nog te versturen',
           bekendgemaakt: besluit === 'bekendgemaakt',
           toetsen: await opslag.toetsenBijHandelingen(aanvraag.id),
           toewijzing: naarAanbieder.reden,
@@ -167,8 +173,8 @@ export async function zaakdeelVan(
     stand: standVan(aanvraag.toewijzing, geslotenOp),
     besluit,
     taken,
-    kind: { naam: naam(kind), leeftijd, wordtTwaalfOp },
-    aanvrager: { naam: naam(ouder) },
+    kind: { naam: naamVan(kind), leeftijd, wordtTwaalfOp },
+    aanvrager: { naam: naamVan(ouder) },
     instemmingPortaal: aanvraag.instemmingPortaalOp !== null,
     gezag,
     andereOuder: {
@@ -182,6 +188,7 @@ export async function zaakdeelVan(
       })),
     },
     blokkade: (await opslag.laatsteBlokkade(paar))?.blokkade ?? null,
+    intrekking: stukken.intrekking ?? null,
     woonplaats: {
       houdtTegen: woonplaatsHoudtTegen(woonplaats?.uitkomst),
       vastgelegd: woonplaats
@@ -192,7 +199,12 @@ export async function zaakdeelVan(
     dossier: await dossierVan(
       opslag,
       aanvraag,
-      { bekendmaking: stukken.bekendmaking, toewijzing: toewijzing?.stand ?? null, taken },
+      {
+        bekendmaking: stukken.bekendmaking,
+        ingetrokken: stukken.intrekking !== undefined,
+        toewijzing: toewijzing?.stand ?? null,
+        taken,
+      },
       vandaag,
     ),
   };
@@ -220,7 +232,7 @@ const alsRegel = (zaak: Zaakdeel): JeugdwerkRegel => ({
 const opVolgorde = (a: JeugdwerkRegel, b: JeugdwerkRegel): number =>
   Number(a.besluit === 'bekendgemaakt') - Number(b.besluit === 'bekendgemaakt') || opBeslisdatum(a, b);
 
-const naam = (p: { readonly voornamen: string | null; readonly achternaam: string | null } | null): string =>
+export const naamVan = (p: { readonly voornamen: string | null; readonly achternaam: string | null } | null): string =>
   [p?.voornamen, p?.achternaam].filter((deel) => deel).join(' ');
 
 export class JeugdzakenBehandelen {

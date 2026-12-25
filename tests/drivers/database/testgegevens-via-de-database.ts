@@ -367,10 +367,12 @@ export async function zetJeugdaanvraagKlaarAlsTestgegeven(
   team: string,
   gemeente: string,
   leden: Readonly<Record<string, 'jeugdteamleider' | 'jeugdconsulent'>>,
+  /** Het begin van het nummer; een tweede aanvraag in dezelfde run heeft een eigen begin. */
+  nummer = 'JA-axe',
 ): Promise<string> {
   legTeamVast(team, gemeente);
   const id = idVanTeam(team);
-  const aanvraag = uniekId('JA-axe');
+  const aanvraag = uniekId(nummer);
   const [herkomst, kind, ouder] = [randomUUID(), randomUUID(), randomUUID()];
   const teamleden = await Promise.all(
     Object.entries(leden).map(async ([naam, rol]) => ({ team: id, medewerker: await medewerkerId(naam), rol })),
@@ -438,9 +440,18 @@ export async function zetJeugdaanvraagKlaarAlsTestgegeven(
 }
 
 /**
- * Het aangeboden besluit van zo'n aanvraag is bekendgemaakt, met een toewijzing waar nog geen bericht bij is omdat het
- * contactgegeven van de ouder beoordeeld moet worden (R-043 en R-044 van jeugd). Als testgegeven voor de toegankelijkheidscheck:
- * vaststellen via de API vraagt een ouder en een kind die de gezagsbron kent. Geen auditregel, net als de andere testgegevens.
+ * Het aangeboden besluit van zo'n aanvraag is vastgesteld, en moet nog per post naar de ouder (R-043 van jeugd). Als testgegeven
+ * voor de toegankelijkheidscheck: vaststellen via de API vraagt een ouder en een kind die de gezagsbron kent.
+ */
+export async function stelJeugdbesluitVastPerPostAlsTestgegeven(aanvraag: string, gemeente: string): Promise<void> {
+  await sql`insert into jeugdbesluit (aanvraag, concept, inhoud, dagtekening, kanaal, bekendgemaakt_op, vastgesteld_door)
+    select aanvraag, max(concept), '{}', '2026-11-27', 'post', null, 'u-testgegeven'
+    from jeugdaanbieding where aanvraag = ${aanvraag} group by aanvraag`.execute(alsBeheerder(gemeentecode(gemeente)));
+}
+
+/**
+ * Dat besluit is per post verstuurd, met een toewijzing waar nog geen bericht bij is omdat het
+ * contactgegeven van de ouder beoordeeld moet worden (R-043 en R-044 van jeugd). Geen auditregel, net als de andere testgegevens.
  */
 export async function maakJeugdbesluitBekendAlsTestgegeven(aanvraag: string, gemeente: string): Promise<void> {
   const toewijzing = randomUUID();
@@ -448,15 +459,42 @@ export async function maakJeugdbesluitBekendAlsTestgegeven(aanvraag: string, gem
   await alsBeheerder(gemeentecode(gemeente))
     .transaction()
     .execute(async (trx) => {
-      await sql`insert into jeugdbesluit (aanvraag, concept, inhoud, dagtekening, bekendgemaakt_op, vastgesteld_door)
-        select aanvraag, max(concept), '{}', '2026-11-30', ${tijdstip}, 'u-testgegeven'
-        from jeugdaanbieding where aanvraag = ${aanvraag} group by aanvraag`.execute(trx);
+      await sql`insert into jeugdbesluit_verzending (aanvraag, verzonden_op, actor, tijdstip)
+        values (${aanvraag}, '2026-11-30', 'u-testgegeven', ${tijdstip})`.execute(trx);
       await sql`insert into jeugdaanbiedertoewijzing (id, aanvraag, toewijzingsnummer, aanbieder, categorie, code, toegewezen_op,
           ingangsdatum, einddatum, omvang_volume, omvang_eenheid, omvang_frequentie)
         values (${toewijzing}, ${aanvraag}, nextval('jeugdtoewijzingsnummer_reeks'), 'aanbieder-vlietdorp', '45', 'VJ45',
           ${tijdstip}, '2027-02-01', '2027-07-31', 2, 'uur', 'per week')`.execute(trx);
       await sql`insert into jeugdtoewijzingstaak (toewijzing, reden, tijdstip)
         values (${toewijzing}, 'contactgegeven beoordelen', ${tijdstip})`.execute(trx);
+    });
+}
+
+/** De aanvraag ligt bij deze jeugdconsulent (R-041 van jeugd), zonder de weg via de teamleider. */
+export async function geefJeugdaanvraagAanAlsTestgegeven(
+  aanvraag: string,
+  gemeente: string,
+  consulent: string,
+): Promise<void> {
+  await sql`insert into jeugdtoewijzing (aanvraag, nummer, consulent, actor, tijdstip)
+    values (${aanvraag}, 1, ${await medewerkerId(consulent)}, 'u-testgegeven', '2026-11-03T09:00:00.000Z')`.execute(
+    alsBeheerder(gemeentecode(gemeente)),
+  );
+}
+
+/**
+ * De ouder trok zo'n aanvraag in, en het dossier is dicht (R-049 van jeugd). Als testgegeven voor de toegankelijkheidscheck:
+ * intrekken via de API vraagt een ouder en een kind die de gezagsbron kent. Geen auditregel, net als de andere testgegevens.
+ */
+export async function trekJeugdaanvraagInAlsTestgegeven(aanvraag: string, gemeente: string): Promise<void> {
+  const tijdstip = '2026-11-10T10:00:00.000Z';
+  await alsBeheerder(gemeentecode(gemeente))
+    .transaction()
+    .execute(async (trx) => {
+      await sql`insert into jeugdintrekking (aanvraag, ingetrokken_op, weg, actor, tijdstip)
+        values (${aanvraag}, '2026-11-09', 'telefoon', 'u-testgegeven', ${tijdstip})`.execute(trx);
+      await sql`insert into jeugdsluiting (aanvraag, actor, tijdstip, retouren_gezien)
+        values (${aanvraag}, 'u-testgegeven', ${tijdstip}, 0)`.execute(trx);
     });
 }
 
@@ -719,14 +757,6 @@ export async function laatDeKetenAfkeurenAlsTestgegeven(gemeente: string, meldin
     select a.id, 'afkeuren' from aanvraag a where a.melding = ${melding}
     on conflict (aanvraag) do update set gedrag = excluded.gedrag`.execute(alsBeheerder(gemeentecode(gemeente)));
   return (gezet.numAffectedRows ?? 0n) > 0n;
-}
-
-/** Of er bij de aanvraag van deze melding een toewijzing voor de aanbieder is: het besluit is dan bekendgemaakt. */
-export async function heeftToewijzingAlsTestgegeven(gemeente: string, melding: string): Promise<boolean> {
-  const { rows } = await sql<{ aantal: string }>`
-    select count(*) as aantal from toewijzing_aanbieder t join aanvraag a on a.id = t.aanvraag
-    where a.melding = ${melding}`.execute(alsBeheerder(gemeentecode(gemeente)));
-  return Number(rows[0]?.aantal ?? 0) > 0;
 }
 
 /**
@@ -1405,6 +1435,13 @@ export class BeheerTestgegevensViaDeDatabase extends BeheerTestgegevens {
       .executeTakeFirst();
     if (!rij) throw new Error(`${melding} bestaat niet in de gemeente van ${consulent}`);
     return rij.toegewezen_aan === (await medewerkerId(consulent));
+  }
+
+  async heeftNooitIngestemd(inwoner: string): Promise<void> {
+    await sql`delete from instemming_portaal
+      where persoon in (select id from persoon where bsn = ${bsnVan(inwoner)})`.execute(
+      alsBeheerder(gemeenteVan(inwoner)),
+    );
   }
 
   async wijsGemeldeMeldingToe(melding: string, consulent: string): Promise<void> {

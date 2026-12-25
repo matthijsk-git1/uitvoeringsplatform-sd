@@ -7,7 +7,8 @@
 
 # Eén afgesloten Jeugdzaak met een rij in elke tabel die aan jeugdaanvraag hangt. In elke rij staat het merkteken. Het bericht
 # aan de aanbieder heeft een retour en het besluitbericht een kennisgeving: de ketenverzender en de kennisgever, die in het
-# cluster doordraaien, hebben er dus niets mee te doen.
+# cluster doordraaien, hebben er dus niets mee te doen. Een echte zaak heeft een bericht in het portaal of een verzending per
+# post, en na een besluit geen intrekking; hier staan ze er allemaal, omdat elke tabel een rij krijgt.
 jeugdzaak_sql() { # merkteken, aanbieder die al bestaat
   local m="$1" aanbieder="$2"
   cat <<SQL
@@ -15,9 +16,10 @@ insert into team (id, naam, domein) values ('$m-JT', 'Proefteam Jeugd', 'jeugd')
 insert into herkomst (id, soort) values ('$m-JH', 'brp');
 insert into persoon (id, voornamen, achternaam, geboortedatum, gegevens_herkomst) values
   ('$m-KIND', 'Kai', 'Synthetisch', '2019-05-01', '$m-JH'), ('$m-OUDER', 'Olga', 'Synthetisch', '1990-01-01', '$m-JH');
-insert into jeugdaanvraag (id, team, weg, ontvangen_op, datum_van_ontvangst, voorziening, hulpvraag, instemming_portaal_op)
+insert into jeugdaanvraag (id, team, weg, ontvangen_op, datum_van_ontvangst, voorziening, hulpvraag, instemming_portaal_op,
+    inzending)
   values ('$m-JA', '$m-JT', 'portaal', '2027-02-08T09:15:00Z', '2027-02-08', 'jeugdhulp-ambulant', 'Synthetische hulpvraag',
-    '2027-02-08T09:15:00Z');
+    '2027-02-08T09:15:00Z', gen_random_uuid());
 insert into jeugdbetrokkenheid (aanvraag, rol, persoon, koppelgrond, koppelherkomst) values
   ('$m-JA', 'jeugdige', '$m-KIND', 'bsn', '$m-JH'), ('$m-JA', 'aanvrager', '$m-OUDER', 'bsn', '$m-JH');
 insert into jeugdbevoegdheid (id, ouder, jeugdige, aanvraag, handeling, bron, antwoord, uitkomst, tijdstip, in_onderzoek) values
@@ -25,6 +27,7 @@ insert into jeugdbevoegdheid (id, ouder, jeugdige, aanvraag, handeling, bron, an
     '2027-02-08T09:15:00Z', false),
   ('$m-JV2', '$m-OUDER', '$m-KIND', '$m-JA', 'raadplegen', 'nagebootste gezagsbron', 'gezamenlijk ouderlijk gezag',
     'niet bevoegd', '2027-02-09T09:15:00Z', true);
+insert into jeugdinstemming (aanvraag, ouder, tijdstip) values ('$m-JA', '$m-OUDER', '2027-02-09T09:20:00Z');
 insert into jeugdtoewijzing (aanvraag, nummer, consulent, reden, toelichting, actor, tijdstip) values
   ('$m-JA', 1, '$m-U1', null, null, '$m-U0', '2027-02-08T10:00:00Z'),
   ('$m-JA', 2, '$m-U2', 'anders', 'Synthetische toelichting', '$m-U0', '2027-02-09T10:00:00Z');
@@ -52,6 +55,8 @@ insert into jeugdaanbieding (aanvraag, concept, beoordeling, actor, tijdstip)
   values ('$m-JA', 1, 1, '$m-U2', '2027-02-15T10:00:00Z');
 insert into jeugdbesluit (aanvraag, concept, inhoud, dagtekening, bekendgemaakt_op, vastgesteld_door)
   values ('$m-JA', 1, '{"synthetisch": true}', '2027-02-16', '2027-02-16T10:00:00Z', '$m-U3');
+insert into jeugdbesluit_verzending (aanvraag, verzonden_op, actor, tijdstip)
+  values ('$m-JA', '2027-02-16', '$m-U2', '2027-02-16T10:00:00Z');
 insert into jeugdbericht (id, aanvraag, persoon, soort, inhoud, datum, toegankelijk_op) values
   ('$m-JB', '$m-JA', '$m-OUDER', 'besluit', '{"synthetisch": true}', '2027-02-16', '2027-02-16T10:00:00Z');
 insert into kennisgevingvoorkeur (id, persoon, adres, wil_kennisgeving, tijdstip)
@@ -74,6 +79,8 @@ insert into jeugdtoewijzingstaak (id, toewijzing, bericht, reden, tijdstip)
   values ('$m-JTT', '$m-JAT', '$m-JU', 'afgekeurd', '2027-02-16T10:03:00Z');
 insert into jeugdtaakafsluiting (aanvraag, taak, tijdstip, actor, toewijzingstaak)
   values ('$m-JA', 'toewijzing', '2027-02-17T09:00:00Z', '$m-U2', '$m-JTT');
+insert into jeugdintrekking (aanvraag, ingetrokken_op, weg, actor, tijdstip)
+  values ('$m-JA', '2027-02-18', 'telefoon', '$m-U2', '2027-02-18T09:00:00Z');
 insert into jeugdsluiting (aanvraag, actor, tijdstip, retouren_gezien) values ('$m-JA', '$m-U2', '2027-02-18T09:00:00Z', 1);
 SQL
 }
@@ -81,13 +88,14 @@ SQL
 # Haalt de Jeugdzaak van dit merkteken weer weg, en verder niets.
 jeugdzaak_weg_sql() { # merkteken
   local m="$1" tabel
-  echo "delete from jeugdsluiting where aanvraag = '$m-JA'; delete from jeugdtaakafsluiting where aanvraag = '$m-JA';
+  echo "delete from jeugdsluiting where aanvraag = '$m-JA'; delete from jeugdintrekking where aanvraag = '$m-JA';
+    delete from jeugdtaakafsluiting where aanvraag = '$m-JA';
     delete from jeugdtoewijzingstaak where id = '$m-JTT'; delete from jeugdretourbericht where bericht = '$m-JU';
     delete from jeugdverzendpoging where bericht = '$m-JU'; delete from jeugduitgaandbericht where id = '$m-JU';
     delete from jeugdkennisgeving where bericht = '$m-JB'; delete from jeugddocumentvrijgave where document = '$m-JD';"
-  for tabel in jeugdaanbiedertoewijzing jeugdketen_aanwijzing jeugdbericht jeugdbesluit jeugdaanbieding jeugdbesluitconcept \
-    jeugdwoonplaats jeugdbeoordeling jeugddocument jeugdandereouder jeugdblokkade jeugdoppakking jeugdtoewijzing \
-    jeugdbevoegdheid jeugdbetrokkenheid; do
+  for tabel in jeugdaanbiedertoewijzing jeugdketen_aanwijzing jeugdbericht jeugdbesluit_verzending jeugdbesluit \
+    jeugdaanbieding jeugdbesluitconcept jeugdwoonplaats jeugdbeoordeling jeugddocument jeugdandereouder jeugdblokkade \
+    jeugdoppakking jeugdtoewijzing jeugdinstemming jeugdbevoegdheid jeugdbetrokkenheid; do
     echo "delete from $tabel where aanvraag = '$m-JA';"
   done
   echo "delete from jeugdaanvraag where id = '$m-JA'; delete from kennisgevingvoorkeur where id = '$m-JVK';

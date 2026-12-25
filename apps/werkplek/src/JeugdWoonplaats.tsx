@@ -4,7 +4,7 @@ import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
 import { Keuzegroep } from '@uitvoeringsplatform/design-system/keuzegroep';
 import { type FormEvent, useState } from 'react';
-import { type Jeugdzaak, WOONPLAATS_GRONDEN, WOONPLAATS_UITKOMSTEN } from './bff/jeugd';
+import { isVastgesteld, type Jeugdzaak, WOONPLAATS_GRONDEN, WOONPLAATS_UITKOMSTEN } from './bff/jeugd';
 import { legWoonplaatsVast } from './bff/jeugdhandeling';
 import { useFocusNa } from './focus-na';
 import { type Handelprops, hoofdletter, Knoppen, useHandeling } from './Jeugdhandeling';
@@ -45,15 +45,27 @@ export function Woonplaatsgegevens({ woonplaats }: Pick<Jeugdzaak, 'woonplaats'>
   );
 }
 
+const FORMULIER = 'woonplaats-formulier';
+
 export function JeugdWoonplaats({ zaak, onAfloop }: Handelprops) {
   const [open, zetOpen] = useState(false);
   const focusNa = useFocusNa();
   const KNOP = 'woonplaats-vastleggen';
+  function openFormulier() {
+    zetOpen(true);
+    focusNa(FORMULIER);
+  }
   return (
     <Kaart variant="overzicht" titel="Woonplaats van het kind">
-      <Woonplaatsgegevens woonplaats={zaak.woonplaats} />
-      {zaak.stand === 'in behandeling' && zaak.besluit !== 'bekendgemaakt' && !open && (
-        <Button id={KNOP} purpose="secondary" onClick={() => zetOpen(true)}>
+      {zaak.intrekking === null ? (
+        <Woonplaatsgegevens woonplaats={zaak.woonplaats} />
+      ) : (
+        // Er komt geen besluit meer dat de woonplaats kan tegenhouden (R-049).
+        <Woonplaatsgegevens woonplaats={{ ...zaak.woonplaats, houdtTegen: null }} />
+      )}
+      {zaak.intrekking !== null && zaak.woonplaats.vastgelegd === null && <Paragraph>Niet vastgelegd.</Paragraph>}
+      {zaak.stand === 'in behandeling' && !isVastgesteld(zaak.besluit) && !open && (
+        <Button id={KNOP} purpose="secondary" onClick={openFormulier}>
           {zaak.woonplaats.vastgelegd === null ? 'Woonplaats vastleggen' : 'Woonplaats opnieuw vastleggen'}
         </Button>
       )}
@@ -88,7 +100,14 @@ function WoonplaatsFormulier({ zaak, onAfloop, onAnnuleren }: Handelprops & { on
   }
 
   return (
-    <form ref={formulier} noValidate onSubmit={verstuur} aria-label="Woonplaats van het kind">
+    <form
+      id={FORMULIER}
+      tabIndex={-1}
+      ref={formulier}
+      noValidate
+      onSubmit={verstuur}
+      aria-label="Woonplaats van het kind"
+    >
       <Paragraph>
         De gemeente waar het kind zijn woonplaats heeft, besluit (Jeugdwet, art. 2.3 en art. 1.1). Meestal is dat het
         woonadres. Verblijft het kind ergens anders, dan telt het woonadres van vlak daarvoor.

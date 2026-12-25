@@ -3,7 +3,9 @@ import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import {
   type Besluitinhoud,
   JEUGDBESLUIT_VELDEN,
+  kanaalVoor,
   LEGE_BESLUITINHOUD,
+  maakBekend,
   laatsteDagVoorBezwaar,
   MOTIVERING_MAX,
   ontbreektInBesluit,
@@ -11,6 +13,7 @@ import {
   standVanBesluit,
   stelBesluitOp,
   toetsBesluitinvoer,
+  toetsVerzenddag,
   vasteTekst,
 } from './besluit.js';
 
@@ -70,13 +73,34 @@ describe('de invoer van het concept', () => {
 });
 
 describe('de stand', () => {
+  const NIETS = { versie: 0, aangeboden: false, vastgesteld: false, bekendgemaakt: false, ingetrokken: false };
+
   it.each([
-    [{ versie: 0, aangeboden: false, bekendgemaakt: false }, 'geen concept'],
-    [{ versie: 2, aangeboden: false, bekendgemaakt: false }, 'concept'],
-    [{ versie: 2, aangeboden: true, bekendgemaakt: false }, 'wacht op vaststellen'],
-    [{ versie: 2, aangeboden: true, bekendgemaakt: true }, 'bekendgemaakt'],
+    [{}, 'geen concept'],
+    [{ versie: 2 }, 'concept'],
+    [{ versie: 2, aangeboden: true }, 'wacht op vaststellen'],
+    [{ versie: 2, aangeboden: true, vastgesteld: true }, 'vastgesteld, nog te versturen'],
+    [{ versie: 2, aangeboden: true, vastgesteld: true, bekendgemaakt: true }, 'bekendgemaakt'],
+    // R-049: ingetrokken gaat voor elk concept, ook als het al was aangeboden.
+    [{ ingetrokken: true }, 'ingetrokken'],
+    [{ versie: 2, aangeboden: true, ingetrokken: true }, 'ingetrokken'],
   ] as const)('%j is "%s"', (verloop, stand) => {
-    expect(standVanBesluit(verloop)).toBe(stand);
+    expect(standVanBesluit({ ...NIETS, ...verloop })).toBe(stand);
+  });
+});
+
+describe('hoe het besluit de ouder bereikt', () => {
+  it.each([
+    [true, 11, 'portaal'],
+    // Het portaal is dicht voor de ouder zodra het kind twaalf is (R-039); instemming helpt dan niet.
+    [true, 12, 'post'],
+    [true, 17, 'post'],
+    [false, 11, 'post'],
+    [false, 12, 'post'],
+    // Zonder geboortedatum weten we niet of de ouder het bericht kan openen.
+    [true, null, 'post'],
+  ] as const)('instemming %s en leeftijd %s: %s', (instemming, leeftijd, kanaal) => {
+    expect(kanaalVoor({ instemming, leeftijd })).toBe(kanaal);
   });
 });
 
@@ -87,7 +111,6 @@ describe('wat vaststellen tegenhoudt', () => {
     bevoegdheid: 'bevoegd',
     andereOuder: null,
     woonplaats: null,
-    instemmingPortaal: true,
   } as const;
 
   it('niets: dan kan het', () => {
@@ -98,12 +121,10 @@ describe('wat vaststellen tegenhoudt', () => {
     [{ eigenZaak: true }, 'eigen zaak'],
     [{ ondertekend: false }, 'gemeente niet ingesteld'],
     [{ bevoegdheid: 'niet bevoegd' }, 'aanvrager niet bevoegd'],
-    [{ bevoegdheid: 'niet ondersteund' }, 'kind twaalf geworden'],
     [{ bevoegdheid: 'bron niet bereikbaar' }, 'gezagsbron niet bereikbaar'],
     [{ andereOuder: 'bezwaar van de andere ouder' }, 'bezwaar van de andere ouder'],
     [{ andereOuder: 'andere ouder niet vastgelegd' }, 'andere ouder niet vastgelegd'],
     [{ woonplaats: 'woonplaats niet vastgelegd' }, 'woonplaats niet vastgelegd'],
-    [{ instemmingPortaal: false }, 'bekendmaken per post is nog niet mogelijk'],
   ] as const)('%j geeft "%s"', (anders, reden) => {
     expect(redenNietVaststellen({ ...GOED, ...anders })).toBe(reden);
   });
@@ -140,7 +161,12 @@ describe('de tekst van het besluit', () => {
   };
 
   it('noemt wat, voor wie, door wie, hoe lang, waarom, de wet, bezwaar en namens wie', () => {
-    const besluit = stelBesluitOp(vast(), aanvraag, vol(), kalenderdatum('2027-03-15'));
+    const dag = kalenderdatum('2027-03-15');
+    const vastgesteld = stelBesluitOp(vast(), aanvraag, vol(), dag);
+    // De laatste dag voor bezwaar volgt pas uit de dag van bekendmaken.
+    expect(vastgesteld).toBeDefined();
+    expect(vastgesteld).not.toHaveProperty('bezwaarTot');
+    const besluit = vastgesteld && maakBekend(vastgesteld, dag);
     expect(besluit).toEqual({
       sjabloonversie: '2026-12',
       dagtekening: '2027-03-15',
@@ -166,10 +192,45 @@ describe('de tekst van het besluit', () => {
     expect(Object.keys(besluit ?? {}).sort()).toEqual([...JEUGDBESLUIT_VELDEN].sort());
   });
 
+  it('per post later bekendgemaakt: dezelfde tekst en dagtekening, met de termijn vanaf die latere dag', () => {
+    const vastgesteld = stelBesluitOp(vast(), aanvraag, vol(), kalenderdatum('2027-03-15'));
+    if (vastgesteld === undefined) throw new Error('geen besluit');
+    expect(maakBekend(vastgesteld, kalenderdatum('2027-03-17'))).toEqual({ ...vastgesteld, bezwaarTot: '2027-04-28' });
+  });
+
   it('zonder een verplicht deel of zonder ondertekening is er geen besluit', () => {
     const dag = kalenderdatum('2027-03-15');
     expect(stelBesluitOp(vast(), aanvraag, LEGE_BESLUITINHOUD, dag)).toBeUndefined();
     expect(stelBesluitOp(vast({ functie: null }), aanvraag, vol(), dag)).toBeUndefined();
     expect(stelBesluitOp(vast({ mandaatbesluit: null }), aanvraag, vol(), dag)).toBeUndefined();
+  });
+});
+
+describe('de dag waarop een besluit per post is verstuurd', () => {
+  const feiten = {
+    dagtekening: kalenderdatum('2027-03-15'),
+    briefGeopendOp: [kalenderdatum('2027-03-16'), kalenderdatum('2027-03-18')],
+    vandaag: kalenderdatum('2027-03-19'),
+  };
+
+  it.each(['2027-03-16', '2027-03-17', '2027-03-19'])('%s kan', (dag) => {
+    expect(toetsVerzenddag(dag, feiten)).toEqual({ geldig: true, dag });
+  });
+
+  it.each([
+    ['', 'verzenddag is geen datum'],
+    ['17 maart 2027', 'verzenddag is geen datum'],
+    ['2027-03-20', 'verzenddag in de toekomst'],
+    ['2027-03-14', 'verzenddag voor het vaststellen'],
+    ['2027-03-15', 'brief nog niet geopend'],
+  ])('"%s" geeft "%s"', (dag, fout) => {
+    expect(toetsVerzenddag(dag, feiten)).toEqual({ geldig: false, fout });
+  });
+
+  it('zonder geopende brief is er niets verstuurd', () => {
+    expect(toetsVerzenddag('2027-03-19', { ...feiten, briefGeopendOp: [] })).toEqual({
+      geldig: false,
+      fout: 'brief nog niet geopend',
+    });
   });
 });

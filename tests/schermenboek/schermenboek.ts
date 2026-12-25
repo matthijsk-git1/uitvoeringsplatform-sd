@@ -296,6 +296,23 @@ const ZICHTBARE_TEKST =
   `[document.body.innerText, ...Array.from(document.querySelectorAll('input, textarea, select'), (e) => [e.value, e.placeholder].join('\\n'))]` +
   `.join('\\n')`;
 
+/**
+ * Zo smal is een venster van 1280 pixels bij 400% vergroten. Daarop past elk scherm in de breedte, zonder zijwaarts schuiven
+ * (WCAG 1.4.10, AUD-062).
+ */
+const SMALSTE_BREEDTE = 320;
+
+/** Leeg als de pagina past; anders haar breedte en hoogstens drie elementen die het venster uit steken. Als tekst: geen DOM-typen. */
+const BREDER_DAN_HET_VENSTER = `(() => {
+  const breedte = document.documentElement.scrollWidth;
+  if (breedte <= window.innerWidth) return '';
+  const binnenste = Array.from(document.body.querySelectorAll('*')).filter(
+    (e) => e.getBoundingClientRect().right > window.innerWidth + 0.5 &&
+      !Array.from(e.children).some((kind) => kind.getBoundingClientRect().right > window.innerWidth + 0.5));
+  const namen = binnenste.slice(0, 3).map((e) => e.tagName.toLowerCase() + (e.className ? '.' + String(e.className).split(' ')[0] : ''));
+  return breedte + ' pixels (' + namen.join(', ') + ')';
+})()`;
+
 /** Opent één toestand in één formaat en geeft de afbeelding; gooit met alles wat er mis was. */
 async function leg(
   browser: Browser,
@@ -364,7 +381,12 @@ async function leg(
         problemen.push('negen cijfers op het scherm: een BSN hoort niet in een afbeelding');
       // De muis weg van wat de handeling aanklikte, zodat er geen hover in de afbeelding staat.
       await pagina.mouse.move(0, 0);
-      return pagina.screenshot({ fullPage: true, animations: 'disabled', caret: 'hide' });
+      const vastgelegd = await pagina.screenshot({ fullPage: true, animations: 'disabled', caret: 'hide' });
+      // Daarna pas smal: de afbeelding houdt haar eigen formaat.
+      await pagina.setViewportSize({ width: SMALSTE_BREEDTE, height: formaat.hoogte });
+      const teBreed = String(await pagina.evaluate(BREDER_DAN_HET_VENSTER));
+      if (teBreed !== '') problemen.push(`op ${SMALSTE_BREEDTE} pixels breder dan het venster: ${teBreed}`);
+      return vastgelegd;
     })();
     // Na het afbreken loopt `stappen` nog tot de context dicht is; die fout is dan geen nieuws.
     stappen.catch(() => undefined);

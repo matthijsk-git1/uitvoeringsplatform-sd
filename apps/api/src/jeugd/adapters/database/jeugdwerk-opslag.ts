@@ -3,6 +3,7 @@ import { auditrij } from '../../../audit/audittrail.js';
 import type { JeugdbesluitconceptTabel, Schema } from '../../../database/schema.js';
 import type { GemeenteId } from '../../../gemeente/gemeente.js';
 import type { GemeenteDatabases } from '../../../gemeente/gemeente-databases.js';
+import { INTREKWEGEN } from '../../../intrekking/domain/intrekking.js';
 import { kalenderdatum } from '../../../kalender/domain/kalenderdatum.js';
 import { personenopslagIn } from '../../../personen/adapters/database/personen-opslag.js';
 import { GEZAGSANTWOORDEN } from '../../../personen/domain/gezag.js';
@@ -10,7 +11,13 @@ import type { Besluitconcept, Jeugdwerkopslag, Jeugdwerktransacties } from '../.
 import { ANDERE_OUDER_UITKOMSTEN, CONTACTMANIEREN } from '../../domain/andere-ouder.js';
 import { BEVOEGDHEIDSUITKOMSTEN, BRONANTWOORDEN } from '../../domain/bevoegdheid.js';
 import { BLOKKADEREDENEN } from '../../domain/blokkade.js';
-import { EENHEDEN, FREQUENTIES, type Jeugdbesluit } from '../../domain/besluit.js';
+import {
+  EENHEDEN,
+  FREQUENTIES,
+  type Jeugdbesluit,
+  maakBekend,
+  type VastgesteldJeugdbesluit,
+} from '../../domain/besluit.js';
 import { JEUGD_TEAMROLLEN } from '../../domain/jeugdteam.js';
 import { AF_TE_SLUITEN_TAKEN, GETOETSTE_GEMEENTEHANDELINGEN } from '../../domain/taken.js';
 import { WOONPLAATS_GRONDEN, WOONPLAATS_UITKOMSTEN } from '../../domain/woonplaats.js';
@@ -23,6 +30,8 @@ import {
   documentenVanJeugd,
   documentUit,
   uitLijst,
+  vergrendelJeugdaanvraag,
+  vergrendelJeugdblokkade,
   voegBerichtToe,
   voegVaststellingToe,
   zonderDatabasefout,
@@ -70,6 +79,17 @@ const uitRij = (rij: Rij) => ({
   retourenBijSluiten: rij.retouren_gezien,
 });
 
+/** De inhoud is precies wat `voegBesluitToe` schreef; per post zonder laatste dag voor bezwaar, want die volgt uit de verzending. */
+function bekendgemaakt(rij: {
+  readonly inhoud: unknown;
+  readonly kanaal: string;
+  readonly verzonden_op: string | null;
+}): Jeugdbesluit | undefined {
+  if (rij.kanaal !== 'post') return rij.inhoud as Jeugdbesluit;
+  if (rij.verzonden_op === null) return undefined;
+  return maakBekend(rij.inhoud as VastgesteldJeugdbesluit, kalenderdatum(rij.verzonden_op));
+}
+
 const conceptUit = (rij: Selectable<JeugdbesluitconceptTabel>): Besluitconcept => ({
   versie: rij.versie,
   inhoud: {
@@ -97,7 +117,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdwerkopsl
     ...jeugddossieropslagIn(trx, gemeente),
     // Dezelfde sleutel als het beheer (`beheer-opslag.ts`, BE-T3).
     vergrendelTeam: (team) => vergrendel(`verdelen:${team}`),
-    vergrendelAanvraag: (aanvraag) => vergrendel(`jeugdaanvraag:${aanvraag}`),
+    vergrendelAanvraag: (aanvraag) => vergrendelJeugdaanvraag(trx, aanvraag),
     aanvraag: async (id) => {
       const rij = await metToewijzing(trx).where('a.id', '=', id).executeTakeFirst();
       return rij && uitRij(rij);
@@ -177,7 +197,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdwerkopsl
     voegUitkomstAndereOuderToe: async (u) => {
       await trx.insertInto('jeugdandereouder').values(u).execute();
     },
-    vergrendelBlokkade: ({ ouder, jeugdige }) => vergrendel(`jeugdblokkade:${ouder}:${jeugdige}`),
+    vergrendelBlokkade: (wie) => vergrendelJeugdblokkade(trx, wie),
     laatsteBlokkade: async ({ ouder, jeugdige }) => {
       const rij = await blokkadeVan(trx, ouder, jeugdige);
       if (rij === undefined) return undefined;
@@ -306,11 +326,21 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdwerkopsl
         .selectAll()
         .where('aanvraag', '=', aanvraag)
         .orderBy('tijdstip')
+        .orderBy('concept')
         .execute();
       const besluit = await trx
-        .selectFrom('jeugdbesluit')
-        .select(['inhoud', 'bekendgemaakt_op'])
-        .where('aanvraag', '=', aanvraag)
+        .selectFrom('jeugdbesluit as b')
+        .leftJoin('jeugdbesluit_verzending as v', 'v.aanvraag', 'b.aanvraag')
+        .select(['b.inhoud', 'b.kanaal', 'v.verzonden_op'])
+        .where('b.aanvraag', '=', aanvraag)
+        .executeTakeFirst();
+      const intrekking = await trx
+        .selectFrom('jeugdintrekking as i')
+        .leftJoin('jeugdbericht as b', (join) =>
+          join.onRef('b.aanvraag', '=', 'i.aanvraag').on('b.soort', '=', 'aanvraag ingetrokken'),
+        )
+        .select(['i.ingetrokken_op', 'i.weg', 'i.tijdstip', 'b.id as bericht'])
+        .where('i.aanvraag', '=', aanvraag)
         .executeTakeFirst();
       const laatste = concepten.at(-1);
       return {
@@ -319,14 +349,32 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdwerkopsl
         aanbiedingen: aanbiedingen.map((a) => ({
           concept: a.concept,
           beoordeling: a.beoordeling,
+          ondertekening: a.ondertekening_vastgelegd ? { functie: a.functie, mandaatbesluit: a.mandaatbesluit } : null,
           tijdstip: a.tijdstip.toISOString(),
         })),
         // De inhoud is precies wat `voegBesluitToe` schreef; de app-rol kan haar niet wijzigen.
-        bekendmaking: besluit && {
-          besluit: besluit.inhoud as Jeugdbesluit,
-          bekendgemaaktOp: besluit.bekendgemaakt_op.toISOString(),
+        vastgesteld: besluit?.inhoud as VastgesteldJeugdbesluit | undefined,
+        bekendmaking: besluit && bekendgemaakt(besluit),
+        verzondenOp: besluit?.verzonden_op ? kalenderdatum(besluit.verzonden_op) : undefined,
+        intrekking: intrekking && {
+          ingetrokkenOp: kalenderdatum(intrekking.ingetrokken_op),
+          weg: uitLijst(INTREKWEGEN, intrekking.weg),
+          vastgelegdOp: intrekking.tijdstip.toISOString(),
+          kanaal: intrekking.bericht === null ? 'post' : 'portaal',
         },
       };
+    },
+    voegIntrekkingToe: async (i) => {
+      await trx
+        .insertInto('jeugdintrekking')
+        .values({
+          aanvraag: i.aanvraag,
+          ingetrokken_op: i.ingetrokkenOp,
+          weg: i.weg,
+          actor: i.actor,
+          tijdstip: i.tijdstip,
+        })
+        .execute();
     },
     aanvragenMetAanbieding: async () =>
       (
@@ -355,8 +403,11 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdwerkopsl
         })
         .execute();
     },
-    voegAanbiedingToe: async (aanbieding) => {
-      await trx.insertInto('jeugdaanbieding').values(aanbieding).execute();
+    voegAanbiedingToe: async ({ ondertekening, ...aanbieding }) => {
+      await trx
+        .insertInto('jeugdaanbieding')
+        .values({ ...aanbieding, ...ondertekening, ondertekening_vastgelegd: true })
+        .execute();
     },
     voegBesluitToe: async (b) => {
       await trx
@@ -366,9 +417,16 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdwerkopsl
           concept: b.concept,
           inhoud: JSON.stringify(b.besluit),
           dagtekening: b.besluit.dagtekening,
+          kanaal: b.kanaal,
           bekendgemaakt_op: b.bekendgemaaktOp,
           vastgesteld_door: b.actor,
         })
+        .execute();
+    },
+    voegVerzendingToe: async (v) => {
+      await trx
+        .insertInto('jeugdbesluit_verzending')
+        .values({ aanvraag: v.aanvraag, verzonden_op: v.verzondenOp, actor: v.actor, tijdstip: v.tijdstip })
         .execute();
     },
     voegBerichtToe: (bericht) => voegBerichtToe(trx, bericht),

@@ -6,6 +6,7 @@ import { Button } from '@nl-design-system-candidate/button-react';
 import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
 import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { Veld } from '@uitvoeringsplatform/design-system/veld';
+import { AlsnogInstemmen, Ingestemd } from './AlsnogInstemmen';
 import {
   BffFout,
   bezetTekst,
@@ -17,6 +18,7 @@ import {
   haalEigenAanvraag,
   haalEigenDocumenten,
   haalEigenZaak,
+  stemInVoorWmo,
 } from './bff';
 import { GedeeldeDocumenten } from './GedeeldeDocumenten';
 import { datum, datumOfOnbekend, dagVan } from './opmaak';
@@ -112,43 +114,80 @@ function Bewaren({ bewaartermijn }: { bewaartermijn: EigenZaak['bewaartermijn'] 
   );
 }
 
-// R-025, R-030: de aanvraag bij deze melding. Of aanvragen nu kan (R-016) zegt "mijn zaak" zelf; die zin staat er
-// meteen. Daarna haalt het blok de aanvraag op: is ze er, dan wat is aangevraagd, de uiterste beslisdatum en, na het
-// bekendmaken, de verwijzing naar het besluit bij de berichten. Zonder aanvraag de link om haar te doen.
+// R-025, R-030: de aanvraag bij deze melding. Het blok haalt de aanvraag op: is ze er, dan wat is aangevraagd, de
+// uiterste beslisdatum en, na het bekendmaken, de verwijzing naar het besluit bij de berichten. Is ze ingetrokken (R-048),
+// dan staat dat er in plaats van de beslisdatum. Pas als vaststaat dat er geen aanvraag is, zegt het of aanvragen nu kan
+// (R-016, uit "mijn zaak"), met de link om haar te doen (LES-0030).
 function Aanvraag({ id, mogelijk }: { id: string; mogelijk: boolean }) {
   const [aanvraag, zetAanvraag] = useState<EigenAanvraag['aanvraag'] | 'laden' | 'fout'>('laden');
+  const [instemmen, zetInstemmen] = useState<'kan' | 'gedaan' | null>(null);
 
   useEffect(() => {
     haalEigenAanvraag(id).then(
-      (antwoord) => zetAanvraag(antwoord?.aanvraag ?? null),
+      (antwoord) => {
+        zetAanvraag(antwoord ? antwoord.aanvraag : 'fout');
+        zetInstemmen(antwoord?.kanNogInstemmen ? 'kan' : null);
+      },
       () => zetAanvraag('fout'),
     );
   }, [id]);
 
   if (aanvraag !== null && typeof aanvraag === 'object') {
     return (
-      <Kaart titel="Aanvraag">
-        <Paragraph>
-          U heeft op {datum(aanvraag.aanvraagdatum)} {aanvraag.voorziening.naam} aangevraagd.
-        </Paragraph>
-        {aanvraag.besluitBekendgemaaktOp === null ? (
-          <Paragraph>{aanvraag.beslistermijn.uitleg}</Paragraph>
-        ) : (
+      <>
+        <Kaart titel="Aanvraag">
           <Paragraph>
-            De gemeente heeft op {datum(aanvraag.besluitBekendgemaaktOp)} een besluit genomen op uw aanvraag.{' '}
-            <Link href="/berichten">Lees het besluit bij uw berichten</Link>
+            U heeft op {datum(aanvraag.aanvraagdatum)} {aanvraag.voorziening.naam} aangevraagd.
           </Paragraph>
+          {aanvraag.besluit === null && aanvraag.intrekking === null && (
+            <Paragraph>{aanvraag.beslistermijn.uitleg}</Paragraph>
+          )}
+          {aanvraag.intrekking && (
+            <Paragraph>
+              U heeft deze aanvraag op {datum(aanvraag.intrekking.ingetrokkenOp)} ingetrokken. U krijgt er geen besluit
+              over.{' '}
+              {aanvraag.intrekking.kanaal === 'portaal' ? (
+                <Link href="/berichten">Lees de bevestiging bij uw berichten</Link>
+              ) : (
+                'De gemeente stuurt u hierover een brief.'
+              )}
+            </Paragraph>
+          )}
+          {aanvraag.besluit?.kanaal === 'post' && (
+            <Paragraph>
+              De gemeente heeft op {datum(aanvraag.besluit.dagtekening)} een besluit genomen op uw aanvraag. Het besluit
+              is op {datum(aanvraag.besluit.bekendgemaaktOp)} per post naar u verstuurd. In de brief staat ook hoe u
+              bezwaar kunt maken.
+            </Paragraph>
+          )}
+          {aanvraag.besluit?.kanaal === 'portaal' && (
+            <Paragraph>
+              De gemeente heeft op {datum(aanvraag.besluit.bekendgemaaktOp)} een besluit genomen op uw aanvraag.{' '}
+              <Link href="/berichten">Lees het besluit bij uw berichten</Link>
+            </Paragraph>
+          )}
+          {instemmen === 'gedaan' && <Ingestemd />}
+        </Kaart>
+        {instemmen === 'kan' && (
+          <AlsnogInstemmen
+            gevolg="Dit geldt voor alle berichten over uw meldingen en aanvragen bij de Wmo."
+            stemIn={() => stemInVoorWmo(id)}
+            naAfloop={() => zetInstemmen('gedaan')}
+          />
         )}
-      </Kaart>
+      </>
     );
   }
   return (
     <Kaart titel="Aanvraag">
-      <Paragraph>
-        {mogelijk
-          ? 'U kunt nu een aanvraag doen (Wmo 2015, art. 2.3.2 lid 9).'
-          : 'U kunt een aanvraag doen zodra het onderzoek klaar is.'}
-      </Paragraph>
+      {aanvraag === 'laden' && <Paragraph>Bezig met laden…</Paragraph>}
+      {aanvraag === null && (
+        <Paragraph>
+          {mogelijk
+            ? 'U kunt nu een aanvraag doen (Wmo 2015, art. 2.3.2 lid 9).'
+            : 'U kunt een aanvraag doen zodra het onderzoek klaar is.'}
+        </Paragraph>
+      )}
       {aanvraag === 'fout' && (
         <Mededeling soort="fout" rol="alert">
           Of u al een aanvraag heeft gedaan, kon niet worden opgehaald. Probeer het later opnieuw.

@@ -81,10 +81,10 @@ function afhandelingUit(r: {
   throw new Error('Onbekende afhandeling van een correctieverzoek in de database');
 }
 
-/** De correctieverzoeken met hun afhandeling; `waar` kiest op verslag of op ID. */
+/** De correctieverzoeken met hun afhandeling; `waar` kiest op verslag, op ID of op de sleutel van de inzending. */
 async function correctieverzoekenWaar(
   db: Kysely<Schema> | Transaction<Schema>,
-  waar: { readonly verslag: string } | { readonly id: string },
+  waar: { readonly verslag: string } | { readonly id: string } | { readonly inzending: string },
 ): Promise<OpgeslagenCorrectieverzoek[]> {
   let vraag = db
     .selectFrom('correctieverzoek as v')
@@ -102,7 +102,9 @@ async function correctieverzoekenWaar(
       'a.afgehandeld_door',
       'a.tijdstip',
     ]);
-  vraag = 'id' in waar ? vraag.where('v.id', '=', waar.id) : vraag.where('v.verslag', '=', waar.verslag);
+  if ('id' in waar) vraag = vraag.where('v.id', '=', waar.id);
+  else if ('inzending' in waar) vraag = vraag.where('v.inzending', '=', waar.inzending);
+  else vraag = vraag.where('v.verslag', '=', waar.verslag);
   const rijen = await vraag.orderBy('v.ingediend_op').orderBy('v.id').execute();
   return rijen.map((r) => ({
     id: r.id,
@@ -294,6 +296,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Verslagopslag
     onderwerpenVan: (verslag, versie) => onderwerpenVan(trx, verslag, versie),
     correctieverzoeken: (verslag) => correctieverzoekenWaar(trx, { verslag }),
     correctieverzoek: async (id) => (await correctieverzoekenWaar(trx, { id }))[0],
+    correctieverzoekBijInzending: async (inzending) => (await correctieverzoekenWaar(trx, { inzending }))[0],
     voegCorrectieverzoekToe: async (v) => {
       await trx
         .insertInto('correctieverzoek')
@@ -304,6 +307,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Verslagopslag
           persoon: v.persoon,
           tekst: v.tekst,
           ingediend_op: v.ingediendOp,
+          inzending: v.inzending ?? null,
         })
         .execute();
     },

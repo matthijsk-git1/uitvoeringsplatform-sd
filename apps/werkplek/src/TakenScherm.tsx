@@ -11,6 +11,7 @@ import { Veld } from '@uitvoeringsplatform/design-system/veld';
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from 'react';
 import { metPeildatum } from './adres';
 import { correctieverzoekAnker, taakAnker } from './anker';
+import { toegangVerloren } from './ConceptVergelijken';
 import {
   haalTaken,
   handelAfZonderVersturen,
@@ -20,7 +21,8 @@ import {
   REDEN_NIET_OPNIEUW_VERSTUREN_MAX,
   verstuurOpnieuw,
 } from './bff/taken';
-import { aanleiding, aanleidingRetourtaak, taaksoort, tijdstip } from './opmaak';
+import { aanleiding, aanleidingRetourtaak, heeftAfkeur, isBesluittaak, taaksoort, tijdstip } from './opmaak';
+import { useWaarschuwBijVertrek } from './useWaarschuwBijVertrek';
 import './overzicht.css';
 import './taken.css';
 
@@ -44,6 +46,10 @@ async function laad(): Promise<MijnTaken | 'fout'> {
   return haalTaken().catch(() => 'fout' as const);
 }
 
+/** Het bericht is nog niet weg en het systeem probeert het zelf (R-032). Na een afkeur kan de consulent wel opnieuw versturen (R-033). */
+const wachtOpVerzenden = ({ retourbericht }: MijnTaak): boolean =>
+  retourbericht?.aanleiding === 'niet verzonden' && !heeftAfkeur(retourbericht);
+
 export function TakenScherm({ peildatum }: { peildatum: string | undefined }) {
   const [stand, zetStand] = useState<MijnTaken | 'fout'>();
   const [bericht, zetBericht] = useState('');
@@ -57,6 +63,7 @@ export function TakenScherm({ peildatum }: { peildatum: string | undefined }) {
   const focusVoorVernieuwen = useRef<Element | null>(null);
   const naarTaak = useRef<string>(undefined);
   const geblokkeerd = bezig || formulier !== undefined;
+  useWaarschuwBijVertrek(reden !== '');
 
   useEffect(() => {
     let actief = true;
@@ -100,9 +107,17 @@ export function TakenScherm({ peildatum }: { peildatum: string | undefined }) {
   }
 
   async function vernieuw(zin: string, behoudReden = false) {
-    const lijst = await laad();
+    const lijst = await haalTaken().catch((fout: unknown) =>
+      behoudReden && !toegangVerloren(fout) ? undefined : ('fout' as const),
+    );
+    if (lijst === undefined) {
+      // Een storing zegt niets over de taak of de toegang: de lijst en de getypte reden blijven staan (AUD-021).
+      zetBericht(`${zin} De lijst kon ook niet worden vernieuwd.`);
+      zetBezig(false);
+      return;
+    }
     focusVoorVernieuwen.current = document.activeElement;
-    // Ook na een 503 mag de reden alleen bij dezelfde, nog toegewezen taak blijven staan.
+    // De reden mag alleen bij dezelfde, nog toegewezen taak blijven staan.
     if (!behoudReden || lijst === 'fout' || !lijst.taken.some((t) => t.id === formulier)) sluitFormulier();
     zetStand(lijst);
     zetBericht(zin);
@@ -139,7 +154,7 @@ export function TakenScherm({ peildatum }: { peildatum: string | undefined }) {
       zetBezig(false);
       return;
     }
-    await vernieuw(berichtNaNietVersturen(taak.melding, uitkomst), uitkomst.status === 503);
+    await vernieuw(berichtNaNietVersturen(taak.melding, uitkomst), ![200, 404, 409].includes(uitkomst.status));
   }
 
   async function afhandelen(taak: MijnTaak) {
@@ -168,7 +183,7 @@ export function TakenScherm({ peildatum }: { peildatum: string | undefined }) {
   }
 
   function actieBij(t: MijnTaak): ReactNode {
-    if (t.soort === 'besluit teruggestuurd')
+    if (isBesluittaak(t.soort))
       return (
         <Link
           key="besluit"
@@ -204,7 +219,7 @@ export function TakenScherm({ peildatum }: { peildatum: string | undefined }) {
         </Button>
       );
     }
-    if (t.soort === 'retourbericht' && t.retourbericht?.aanleiding === 'niet verzonden') {
+    if (t.soort === 'retourbericht' && wachtOpVerzenden(t)) {
       // R-032: het systeem biedt dit bericht zelf opnieuw aan; opnieuw versturen kan niet (R-033). De consulent
       // handelt de taak af met een reden, bijvoorbeeld nadat de zorg anders is geregeld.
       return (
@@ -245,7 +260,7 @@ export function TakenScherm({ peildatum }: { peildatum: string | undefined }) {
   }
 
   function redenformulier(taak: MijnTaak) {
-    const nietVerzonden = taak.retourbericht?.aanleiding === 'niet verzonden';
+    const nietVerzonden = wachtOpVerzenden(taak);
     return (
       <form noValidate onSubmit={(e) => void afhandelenZonderVersturen(e, taak)}>
         <Heading level={3}>

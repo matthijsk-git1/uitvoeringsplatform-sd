@@ -10,7 +10,8 @@ Eerste domein: Wmo. Alleen synthetische data. Elke gemeente heeft een eigen data
   stop en meld het als [Q].
 - Interne documenten komen nooit in de repository: geen kopieën, citaten,
   schermafbeeldingen, datamodellen of broncode. Alleen de kennis eruit, in eigen woorden.
-  Je krijgt geen interne documenten; je werkt met wat in de repo staat.
+  Je krijgt geen interne documenten, tenzij Matthijs er uitdrukkelijk een geeft voor één doel (ADR-0013, aanvulling
+  2026-12-24); verder werk je met wat in de repo staat.
 - Wat de wet eist, rust altijd op een openbare bron. Een `I-`bron alleen is genoeg voor
   praktijk, randgevallen en productkeuzes, niet voor een wettelijke eis. Spreken bronnen
   elkaar tegen: [Q].

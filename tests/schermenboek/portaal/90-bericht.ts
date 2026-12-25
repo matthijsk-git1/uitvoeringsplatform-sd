@@ -1,5 +1,7 @@
 import {
+  aanvraagIngetrokken,
   beschikking,
+  jeugdaanvraagIngetrokken,
   jeugdbesluit,
   jeugdontvangstbevestiging,
   ontvangstbevestiging,
@@ -63,6 +65,13 @@ export const scherm: Scherm = {
       klaar: (pagina) => pagina.getByRole('heading', { level: 1, name: 'Besluit op uw aanvraag' }),
     },
     {
+      naam: 'aanvraag-ingetrokken',
+      beschrijving: 'De bevestiging dat de aanvraag is ingetrokken (R-048)',
+      adres: `/berichten/${aanvraagIngetrokken.id}`,
+      bff: { [api(aanvraagIngetrokken.id)]: ok(aanvraagIngetrokken) },
+      klaar: (pagina) => pagina.getByRole('heading', { level: 1, name: 'Uw aanvraag is ingetrokken' }),
+    },
+    {
       naam: 'jeugd-ontvangstbevestiging',
       beschrijving: 'De ontvangstbevestiging van een aanvraag voor jeugdhulp (R-037 van jeugd)',
       adres: `/berichten/${jeugdontvangstbevestiging.id}`,
@@ -76,6 +85,13 @@ export const scherm: Scherm = {
       adres: `/berichten/${jeugdbesluit.id}`,
       bff: { [api(jeugdbesluit.id)]: ok(jeugdbesluit) },
       klaar: (pagina) => pagina.getByRole('heading', { level: 1, name: 'Besluit op uw aanvraag voor jeugdhulp' }),
+    },
+    {
+      naam: 'jeugd-aanvraag-ingetrokken',
+      beschrijving: 'De bevestiging dat de aanvraag voor jeugdhulp is ingetrokken (R-049 van jeugd)',
+      adres: `/berichten/${jeugdaanvraagIngetrokken.id}`,
+      bff: { [api(jeugdaanvraagIngetrokken.id)]: ok(jeugdaanvraagIngetrokken) },
+      klaar: (pagina) => pagina.getByRole('heading', { level: 1, name: 'Uw aanvraag voor jeugdhulp is ingetrokken' }),
     },
     {
       naam: 'voorkeur-opnieuw-instellen',

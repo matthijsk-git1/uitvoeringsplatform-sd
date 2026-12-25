@@ -1,6 +1,6 @@
 # language: nl
 # Goedgekeurd door Matthijs op 2026-12-22 (concept van Claude Code, 2026-12-22, stap J10).
-# Bron: docs/context/jeugd/regels.md (R-037 tot en met R-047), met per regel de openbare bron; ADR-0042 tot en met
+# Bron: docs/context/jeugd/regels.md (R-037 tot en met R-049), met per regel de openbare bron; ADR-0042 tot en met
 #   ADR-0044. Concept-cases: V-J1 tot en met V-J25 in docs/context/jeugd/wacht-op-plan/. Elk scenario noemt de zijne.
 # De mensen: Karolien, Karel, Edwina en Ewald (ouders) en Kyona en Esmee (kinderen) zijn gefingeerde personen uit de
 #   testset van RvIG (B-030). Jasmijn en Jelle zijn jeugdconsulent, Joost is teamleider van het Jeugdteam, Jamila is
@@ -114,6 +114,70 @@ Functionaliteit: Jeugdhulp aanvragen voor een kind
     Dan krijgt "Karolien" een e-mail die naar het besluit verwijst
     En noemt geen e-mail aan "Karolien" het kind "Kyona", de aanvraag of jeugdhulp
 
+  # R-043; B-007 art. 2:8, 3:41, 6:7 en 6:8 [F]; ADR-0031, aanvulling 2026-12-23 [P]. GC-198.
+  Scenario: Een besluit over jeugdhulp dat nog op de post moet, is niet bekendgemaakt
+    Gegeven "Karolien" wil over haar aanvraag jeugdhulp geen berichten in het portaal
+    En "Jasmijn" heeft een toekenning aangeboden op de aanvraag van "Karolien" voor "Kyona"
+    Als "Jamila" de toekenning van jeugdhulp vaststelt
+    Dan heeft "Jasmijn" bij de aanvraag jeugdhulp een taak "besluit versturen"
+    En staat bij het jeugddossier nog geen laatste dag voor bezwaar
+    En heeft "Karolien" geen besluit bij de berichten
+    En heeft de jeugdhulpaanbieder nog geen toewijzing voor die aanvraag
+
+  # R-043, R-044; B-007 art. 3:41, 6:7 en 6:8 [F]; ADR-0031, aanvulling 2026-12-23 [P]. GC-198.
+  Scenario: Een besluit over jeugdhulp per post bekendmaken
+    Gegeven "Karolien" wil over haar aanvraag jeugdhulp geen berichten in het portaal
+    En "Jasmijn" heeft een toekenning aangeboden op de aanvraag van "Karolien" voor "Kyona"
+    En "Jamila" heeft die toekenning van jeugdhulp vastgesteld
+    Als "Jasmijn" de brief met het besluit opent en vastlegt dat hij vandaag is verstuurd
+    Dan ziet "Karolien" bij haar aanvraag jeugdhulp dat het besluit vandaag per post is verstuurd
+    En heeft "Karolien" geen besluit bij de berichten
+    En kan er tot zes weken na het versturen bezwaar tegen het besluit worden gemaakt
+    En krijgt de jeugdhulpaanbieder één bericht met "Kyona" als cliënt en "Karolien" als gezagsdrager
+
+  # R-037, R-043; B-007 art. 2:8 en 3:41 [F]; ADR-0031, aanvulling "later alsnog instemmen" [P]. GC-202.
+  Scenario: Een ouder kiest alsnog voor het portaal voordat het besluit er is
+    Gegeven "Karolien" wil over haar aanvraag jeugdhulp geen berichten in het portaal
+    En "Jasmijn" heeft een toekenning aangeboden op de aanvraag van "Karolien" voor "Kyona"
+    Als "Karolien" alsnog kiest voor berichten over haar aanvraag jeugdhulp in het portaal
+    En "Jamila" de toekenning van jeugdhulp vaststelt
+    Dan heeft "Karolien" een bericht met het besluit voor "Kyona" en de laatste dag voor bezwaar
+    En heeft "Jasmijn" bij de aanvraag jeugdhulp geen taken
+    En staat in de audittrail van gemeente "Vlietdorp" dat "Karolien" alsnog instemde met berichten over de aanvraag jeugdhulp
+
+  # R-039, R-043, R-044; B-007 art. 3:41, 6:7 en 6:8, B-057 art. 1:253i [F]; ADR-0043, aanvulling 2026-12-23 [P]. GC-200.
+  Scenario: Een kind wordt twaalf voordat het besluit over jeugdhulp er is
+    Gegeven "Jasmijn" heeft een toekenning aangeboden op de aanvraag van "Karolien" voor "Kyona"
+    En "Kyona" is intussen twaalf geworden
+    En "Jamila" heeft die toekenning van jeugdhulp vastgesteld
+    Als "Jasmijn" de brief met het besluit opent en vastlegt dat hij vandaag is verstuurd
+    Dan kan er tot zes weken na het versturen bezwaar tegen het besluit worden gemaakt
+    En krijgt de jeugdhulpaanbieder één bericht met "Kyona" als cliënt en "Karolien" als gezagsdrager
+    En heeft "Karolien" geen besluit bij de berichten
+    En kan "Karolien" de aanvraag jeugdhulp niet meer openen
+
+  # --- Intrekken (R-049) ------------------------------------------------------------------
+
+  # R-049, R-043, R-046; B-007 art. 1:3 lid 3 en 2:8, B-057 art. 1:253i [F]; ADR-0045, aanvulling Jeugd [P]. GC-204.
+  Scenario: Een ouder trekt de aanvraag jeugdhulp in voordat het besluit er is
+    Gegeven "Jasmijn" heeft een toekenning aangeboden op de aanvraag van "Karolien" voor "Kyona"
+    Als "Jasmijn" vastlegt dat "Karolien" de aanvraag jeugdhulp vandaag per telefoon introk
+    Dan heeft "Karolien" een bericht dat de aanvraag jeugdhulp voor "Kyona" vandaag is ingetrokken
+    En ziet "Karolien" bij haar aanvraag jeugdhulp dat ze vandaag is ingetrokken
+    En heeft "Karolien" geen besluit bij de berichten
+    En is het jeugddossier gesloten zonder bewaartermijn
+    En heeft "Jasmijn" bij de aanvraag jeugdhulp geen taken
+    En heeft de jeugdhulpaanbieder nog geen toewijzing voor die aanvraag
+    En staat in de audittrail van gemeente "Vlietdorp" dat "Jasmijn" het intrekken van de aanvraag jeugdhulp vastlegde
+
+  # R-049, R-040; B-057 art. 1:253i lid 1 [F]; ADR-0045, aanvulling Jeugd [P]. GC-204.
+  Scenario: Een van twee ouders met gezag kan de aanvraag jeugdhulp niet alleen intrekken
+    Gegeven "Jasmijn" heeft een toekenning aangeboden op de aanvraag van "Edwina" voor "Esmee"
+    Als "Jasmijn" probeert vast te leggen dat "Edwina" de aanvraag jeugdhulp introk
+    Dan wordt dat geweigerd omdat de andere ouder ook het gezag heeft
+    En is het jeugddossier nog open
+    En heeft "Edwina" geen bericht dat de aanvraag jeugdhulp is ingetrokken
+
   # --- De aanbieder (R-044, R-045) --------------------------------------------------------
 
   # R-044; B-061 OP001 en OP002 [F]. V-J16.
@@ -173,6 +237,7 @@ Functionaliteit: Jeugdhulp aanvragen voor een kind
     En heeft "Jelle" bij de aanvraag jeugdhulp een taak "andere ouder"
 
   # Niet opgenomen, met de reden:
-  # - V-J2 (beslisdatum op een feestdag) en V-J8 (twaalf jaar): vaste datums; de API leest de echte klok (ADR-0015).
+  # - V-J2 (beslisdatum op een feestdag) en V-J8 (twaalf jaar bij het aanvragen): vaste datums; de API leest de echte klok
+  #   (ADR-0015).
   # - V-J4 (bron ligt stil), V-J6 (blokkade), V-J12, V-J13, V-J15, V-J17, V-J19 en V-J25: in de unit- en integratietests.
   # - V-J22 (vernietigen): een integratietest van archief. V-J23 (andere gemeente): in de routetest, voor elke route.

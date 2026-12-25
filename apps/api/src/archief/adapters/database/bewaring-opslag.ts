@@ -55,6 +55,15 @@ export const GEEN_ZAAK = [
   // De trigger van migratie 0026 schrijft de wijziging van een lidmaatschap met de tabelnaam als objecttype.
   'teamlid',
   'medewerker',
+  // Idem de trigger van migratie 0065, bij een wijziging in de inrichting (R-050, ADR-0051).
+  'gemeente_instelling',
+  'voorziening',
+  'aanbieder',
+  'voorziening_product',
+  'jeugdproduct',
+  'bewaarcategorie',
+  'verdeelregel',
+  'verdeelregel_wijk',
   'inlog',
   'database',
 ] as const;
@@ -116,6 +125,16 @@ export async function leesCategorieen(
 }
 
 /**
+ * De dag waarop de beschikking bij melding `m` is bekendgemaakt (R-030), of null: via het portaal de dagtekening, per post
+ * de dag van verzending (migratie 0059). Een beschikking die nog op de post moet, telt niet.
+ */
+export const BEKENDGEMAAKT_OP = sql<string | null>`
+        (select min(case when bs.kanaal = 'post' then vz.verzonden_op else bs.dagtekening end)
+          from beschikking bs join aanvraag av on av.id = bs.aanvraag
+          left join beschikking_verzending vz on vz.aanvraag = bs.aanvraag
+          where av.melding = m.id)`;
+
+/**
  * De zaak van deze melding binnen de transactie van de aanroeper, zodat de status en de sporen van hetzelfde moment
  * zijn; undefined als de gemeente de melding niet kent.
  */
@@ -126,8 +145,7 @@ export async function leesZaak(
 ): Promise<ZaakVoorBewaring | undefined> {
   const zaak = await sql<Zaakrij>`
       select m.status,
-        (select min(bs.dagtekening) from beschikking bs join aanvraag av on av.id = bs.aanvraag
-          where av.melding = m.id) as bekendgemaakt_op
+        ${BEKENDGEMAAKT_OP} as bekendgemaakt_op
       from melding m
       where m.id = ${melding}`.execute(trx);
   const rij = zaak.rows[0];

@@ -36,12 +36,14 @@ interface Aangevraagd {
 const aanvragen = new Map<string, Aangevraagd>();
 const aanvraagpogingen = new Map<string, UitkomstAanvragen>();
 const besluitpogingen = new Map<string, UitkomstBesluit>();
+const verstuurdPerPost = new Map<string, { readonly dag: string; readonly brief: string }>();
 const lijsten = new Map<string, readonly BesluitInDeLijst[]>();
 const bekeken = new Map<string, BesluitVoorDeToets>();
 export function nieuwScenario(): void {
   aanvragen.clear();
   aanvraagpogingen.clear();
   besluitpogingen.clear();
+  verstuurdPerPost.clear();
   lijsten.clear();
   bekeken.clear();
 }
@@ -180,12 +182,56 @@ export const ProbeerTerugTeSturenZonderReden = (inwoner: string) =>
 
 export const StelVastEnMaakBekend = (inwoner: string) =>
   Interaction.where(`#actor stelt de beschikking voor ${inwoner} vast en maakt haar bekend`, async (actor) => {
-    gelukt(await WerkMetHetPlatform.as(actor).stelVastEnMaakBekend(aanvraagVan(inwoner)), 'Vaststellen en bekendmaken');
+    vastgesteldAls('bekendgemaakt', await WerkMetHetPlatform.as(actor).stelVast(aanvraagVan(inwoner)));
   });
+
+/** Zonder instemming met het portaal: vastgesteld, en de brief moet nog op de post. */
+export const StelVastVoorDePost = (inwoner: string) =>
+  Interaction.where(`#actor stelt de beschikking voor ${inwoner} vast voor verzending per post`, async (actor) => {
+    vastgesteldAls('vastgesteld, nog te versturen', await WerkMetHetPlatform.as(actor).stelVast(aanvraagVan(inwoner)));
+  });
+
+function vastgesteldAls(verwacht: string, uitkomst: UitkomstBesluit): void {
+  const stand = gelukt(uitkomst, 'Vaststellen');
+  if (stand !== verwacht) throw new Error(`Na het vaststellen is de stand ${stand}, niet ${verwacht}`);
+}
+
+export const VerstuurDeBeschikkingPerPost = (inwoner: string) =>
+  Interaction.where(`#actor opent de brief voor ${inwoner} en legt vast dat hij is verstuurd`, async (actor) => {
+    const dag = vandaag();
+    const brief = await WerkMetHetPlatform.as(actor).verstuurBeschikkingPerPost(meldingVan(inwoner), dag);
+    verstuurdPerPost.set(inwoner, { dag, brief });
+  });
+
+/** Wat er per post naar de inwoner ging: de dag en de tekst van de brief. */
+export function deVerstuurdeBeschikking(inwoner: string): { readonly dag: string; readonly brief: string } {
+  const verstuurd = verstuurdPerPost.get(inwoner);
+  if (verstuurd === undefined) throw new Error(`Er is geen beschikking per post verstuurd naar ${inwoner}`);
+  return verstuurd;
+}
+
+/** De inwoner belt dat hij niet verder wil; de medewerker legt dat vast (R-048). */
+export const LegVastDatDeAanvraagIsIngetrokken = (inwoner: string) =>
+  Interaction.where(`#actor legt vast dat ${inwoner} de aanvraag vandaag per telefoon introk`, (actor) =>
+    WerkMetHetPlatform.as(actor).trekAanvraagIn(meldingVan(inwoner), vandaag()),
+  );
+
+/** De dag van intrekken in het bericht aan de inwoner, of null als dat bericht er niet is. */
+export const IngetrokkenVolgensHetBericht = () =>
+  Question.about('de dag van intrekken in het bericht', (actor) =>
+    GebruikHetPortaal.as(actor).ingetrokkenVolgensHetBericht(meldingVan(actor.name)),
+  );
+
+export const TakenBijDeMeldingVan = (inwoner: string) =>
+  Question.about(`de open taken bij de melding van ${inwoner}`, async (actor) =>
+    (await WerkMetHetPlatform.as(actor).takenBij(meldingVan(inwoner)))
+      .filter((t) => t.status === 'open' && t.vanMij)
+      .map((t) => t.soort),
+  );
 
 export const ProbeerVastTeStellen = (inwoner: string) =>
   Interaction.where(`#actor probeert de beschikking voor ${inwoner} vast te stellen`, async (actor) => {
-    besluitpogingen.set(actor.name, await WerkMetHetPlatform.as(actor).stelVastEnMaakBekend(aanvraagVan(inwoner)));
+    besluitpogingen.set(actor.name, await WerkMetHetPlatform.as(actor).stelVast(aanvraagVan(inwoner)));
   });
 
 export const OpenDeBeschikkingOmVastTeStellen = (inwoner: string) =>
@@ -236,6 +282,16 @@ export const RedenVanDeGeweigerdeAanvraag = () =>
 export const DeEigenAanvraag = () =>
   Question.about('de aanvraag bij de eigen zaak', (actor) =>
     GebruikHetPortaal.as(actor).eigenAanvraag(meldingVan(actor.name)),
+  );
+
+export const HeeftNooitIngestemd = (inwoner: string) =>
+  Interaction.where(`#actor zorgt dat ${inwoner} nog nooit instemde met het portaal`, (actor) =>
+    BeheerTestgegevens.as(actor).heeftNooitIngestemd(inwoner),
+  );
+
+export const KiesAlsnogVoorHetPortaal = () =>
+  Interaction.where(`#actor kiest bij de eigen aanvraag alsnog voor berichten in het portaal`, (actor) =>
+    GebruikHetPortaal.as(actor).stemAlsnogIn(meldingVan(actor.name)),
   );
 
 export const aanvraagdatumVan = (inwoner: string): string => aanvraagBij(inwoner).aanvraagdatum;

@@ -98,6 +98,8 @@ export const DOEL_TEKST: Readonly<Record<Doel, string>> = {
   // De doelen van beheer (R-023, ADR-0035, BH7). Voorstel van spoor 9; Matthijs stelt de teksten vast (WZ9). De
   // regels van `toegang inrichten` gaan over teams en medewerkers en zijn niet naar een inwoner te herleiden.
   'toegang inrichten': 'vastleggen welke medewerkers in welk team werken',
+  // R-050, ADR-0051: gaat over de inrichting en is niet naar een inwoner te herleiden. [P] Voorstel, zoals hierboven.
+  'inrichting beheren': 'de instellingen van de gemeente beheren',
   'gegevens veiligstellen': 'een reservekopie maken van de gegevens, of ze daaruit terugzetten',
 };
 
@@ -138,9 +140,12 @@ export function rolInLijst(spoor: Auditspoor): RolInLijst {
   }
 }
 
+/** Een brief openen toont wat er al vastligt (R-030 van wmo-aanvraag). */
+const BEKIJKEN: readonly string[] = ['raadplegen', 'brief openen'];
+
 /** "bekeken" bij raadplegen, "verstrekt" bij een bericht aan de aanbieder (R-031), anders "vastgelegd" (WZ3 B). */
 export function watGebeurde(handeling: string): Wat {
-  if (handeling === 'raadplegen') return 'bekeken';
+  if (BEKIJKEN.includes(handeling)) return 'bekeken';
   return handeling === VERSTREKKEN_AAN_AANBIEDER ? 'verstrekt' : 'vastgelegd';
 }
 

@@ -11,6 +11,8 @@ import * as m0049 from './migraties/0049-jeugdbesluit.js';
 import * as m0050 from './migraties/0050-jeugdkennisgeving.js';
 import * as m0052 from './migraties/0052-jeugdtoewijzing-aan-aanbieder.js';
 import * as m0055 from './migraties/0055-ketenverzender-leest-tot-aangenomen.js';
+import * as m0058 from './migraties/0058-jeugdbesluit-per-post.js';
+import * as m0059 from './migraties/0059-beschikking-per-post.js';
 import type { Schema } from './schema.js';
 
 // Migratie 0032 (R-031, R-032, R-033; ADR-0038, optie 2A, 3A en 4A): de toewijzing aan de aanbieder, de uitgaande
@@ -97,6 +99,7 @@ const BUITEN_BEREIK = [
   'beschikking',
   'bericht',
   'taak',
+  'taakafhandeling',
 ];
 
 /** Een bekendgemaakte beschikking (GC-158: bekendgemaakt op 2027-02-15 om 11:00 Nederlandse tijd); geeft aanvraag en melding. */
@@ -252,10 +255,11 @@ describe('migratie 0032: de toewijzing aan de aanbieder en de uitgaande wachtrij
         // Sinds migratie 0034 voegt de verzender de taak `retourbericht` toe (R-032).
         taak: 'I',
       });
-      // Ook geen enkele kolom van wat buiten bereik is; van een taak alleen of ze er is (migratie 0034).
+      // Ook geen enkele kolom van wat buiten bereik is; van een taak alleen of ze er is, waarom, en of ze is afgehandeld
+      // (migratie 0034 en 0064).
       for (const tabel of BUITEN_BEREIK) {
         expect(await leesbaar(trx, 'ketenverzender_vlietdorp', tabel)).toEqual(
-          tabel === 'taak' ? ['id', 'soort', 'uitgaand_bericht'] : [],
+          { taak: ['id', 'soort', 'uitgaand_bericht', 'aanleiding'], taakafhandeling: ['taak'] }[tabel] ?? [],
         );
       }
       // De verzender van de ene gemeente bestaat niet als rol met rechten in deze database voor een andere gemeente.
@@ -565,6 +569,10 @@ describe('migratie 0032: de toewijzing aan de aanbieder en de uitgaande wachtrij
       // De taak `retourbericht` (migratie 0034) verwijst naar het uitgaande bericht: die gaat eerst terug.
       // Een product van Jeugd verwijst naar een aanbieder.
       await maakJeugdLeeg(trx);
+      // Een beschikking per post houdt migratie 0059 tegen.
+      await sql`truncate beschikking cascade`.execute(trx);
+      await m0059.down(trx);
+      await m0058.down(trx);
       await m0055.down(trx);
       await m0052.down(trx);
       await m0050.down(trx);

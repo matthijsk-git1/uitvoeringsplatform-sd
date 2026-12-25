@@ -114,7 +114,7 @@ verzender_naast_stoppen() { # omschrijving van de run
   else
     ok "geen BSN in de log van de ketenverzender naast de specificaties ($1)"
   fi
-  if grep -q "ronde mislukt" "$verzender_log"; then
+  if grep -Eq "ronde mislukt|verwerken mislukt" "$verzender_log"; then
     nok "geen mislukte ronde van de ketenverzender naast de specificaties ($1)"
     tail -5 "$verzender_log"
   else

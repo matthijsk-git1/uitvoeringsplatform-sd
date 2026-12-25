@@ -50,8 +50,12 @@ export abstract class WerkMetJeugd extends Ability {
   abstract deelDocument(aanvraag: string): Promise<string>;
   /** De woonplaats, een volledige beoordeling en een volledig concept, en dan aanbieden. */
   abstract bereidToekenningVoorEnBiedAan(aanvraag: string): Promise<void>;
-  /** Geeft de laatste dag voor bezwaar (JJJJ-MM-DD), of waarom het niet mag. */
-  abstract stelVast(aanvraag: string): Promise<{ readonly bezwaarTot: string } | Geweigerd>;
+  /** Geeft de laatste dag voor bezwaar (JJJJ-MM-DD; null als het besluit nog op de post moet), of waarom het niet mag. */
+  abstract stelVast(aanvraag: string): Promise<{ readonly bezwaarTot: string | null } | Geweigerd>;
+  /** Opent de brief met het vastgestelde besluit, en legt vast dat hij op `dag` (JJJJ-MM-DD) is verstuurd. */
+  abstract verstuurBesluitPerPost(aanvraag: string, dag: string): Promise<{ readonly brief: string }>;
+  /** De ouder trok de aanvraag op `dag` (JJJJ-MM-DD) per telefoon in; of waarom het niet mag (R-049). */
+  abstract legIntrekkenVast(aanvraag: string, dag: string): Promise<'ingetrokken' | Geweigerd>;
   abstract verstuurToewijzingOpnieuw(aanvraag: string): Promise<void>;
   abstract sluitDossier(
     aanvraag: string,
@@ -76,20 +80,35 @@ export interface JeugdbesluitVoorDeOuder {
   readonly bezwaarTot: string;
 }
 
+/** De bevestiging dat de aanvraag is ingetrokken, zoals de ouder die in het bericht leest (R-049). */
+export interface JeugdintrekkingVoorDeOuder {
+  readonly kind: string;
+  /** JJJJ-MM-DD */
+  readonly ingetrokkenOp: string;
+}
+
 /** Wat een ouder in het portaal met Jeugd doet. */
 export abstract class VraagJeugdhulpInHetPortaal extends Ability {
   /** Voor welke kinderen het portaal nu een aanvraag aanbiedt, op voornaam. */
   abstract kinderen(): Promise<readonly string[]>;
-  /** Vraagt aan, met instemming met berichten via het portaal. */
-  abstract vraagAan(kind: string): Promise<JeugdaanvraagBevestigd>;
+  /** Vraagt aan, met of zonder instemming met berichten via het portaal. */
+  abstract vraagAan(kind: string, instemming: boolean): Promise<JeugdaanvraagBevestigd>;
   /** Een poging voor een kind dat het portaal deze ouder misschien niet aanbiedt. */
   abstract probeerAanTeVragen(kind: string): Promise<'aangevraagd' | 'geweigerd'>;
+  /** Bij de eigen aanvraag later alsnog kiezen voor berichten in het portaal (R-037). */
+  abstract stemAlsnogIn(aanvraag: string): Promise<void>;
   abstract staatBijDeZaken(aanvraag: string): Promise<boolean>;
   /** Alles wat er op dit nummer terugkomt, als tekst. */
   abstract antwoordOpAanvraag(aanvraag: string): Promise<string>;
   /** De soorten berichten over deze aanvraag, de nieuwste eerst. */
   abstract berichtenOver(aanvraag: string): Promise<readonly string[]>;
   abstract besluitBij(aanvraag: string): Promise<JeugdbesluitVoorDeOuder | null>;
+  /** De dag waarop het besluit volgens de eigen aanvraag op de post ging (JJJJ-MM-DD), of null. */
+  abstract besluitVerstuurdOp(aanvraag: string): Promise<string | null>;
+  /** De bevestiging van het intrekken bij de berichten, of null. */
+  abstract intrekkingBij(aanvraag: string): Promise<JeugdintrekkingVoorDeOuder | null>;
+  /** De dag waarop de aanvraag volgens de eigen aanvraag is ingetrokken (JJJJ-MM-DD), of null. */
+  abstract ingetrokkenOp(aanvraag: string): Promise<string | null>;
   /** De ID's van de gedeelde documenten bij de aanvraag. */
   abstract gedeeldeDocumenten(aanvraag: string): Promise<readonly string[]>;
   abstract haalDocumentOp(aanvraag: string, document: string): Promise<'opgehaald' | 'geweigerd'>;
@@ -127,6 +146,8 @@ export abstract class BeheerJeugdtestgegevens extends Ability {
   /** Het Jeugdteam waar aanvragen terechtkomen, met deze leden. */
   abstract zetJeugdteam(gemeente: string, teamleider: string, consulenten: readonly string[]): Promise<void>;
   abstract laatDeGezagsbronZeggen(kind: string, gezag: Gezag): Promise<void>;
+  /** Zet in de administratie van de gemeente een andere geboortedatum (JJJJ-MM-DD); `ruimOp` zet de oude terug. */
+  abstract geefGeboortedatum(kind: string, geboortedatum: string): Promise<void>;
   abstract wijsToe(gemeente: string, aanvraag: string, consulent: string): Promise<void>;
   abstract aantalAanvragenVoor(kind: string): Promise<number>;
   abstract stuurDeNagebootsteKeten(gemeente: string, aanvraag: string, gedrag: Jeugdketengedrag): Promise<void>;
@@ -147,6 +168,6 @@ export abstract class BeheerJeugdtestgegevens extends Ability {
     wie: string,
   ): Promise<readonly { readonly handeling: string; readonly doel: string }[]>;
   abstract persoon(naam: string): PersoonInHetBericht;
-  /** Haalt weg wat een scenario veranderde: wat de bron zegt en de toegevoegde teamleden. */
+  /** Haalt weg wat een scenario veranderde: wat de bron zegt, een geboortedatum en de toegevoegde teamleden. */
   abstract ruimOp(): Promise<void>;
 }

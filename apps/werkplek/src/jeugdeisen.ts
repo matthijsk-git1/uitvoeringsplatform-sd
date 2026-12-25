@@ -23,6 +23,16 @@ const VELDFOUTEN: Readonly<Record<string, Veldfout>> = {
     veld: 'dag',
     tekst: 'De dag ligt voor de aanvraag. Contact van daarvoor ging niet over deze aanvraag.',
   },
+  'verzenddag is geen datum': { veld: 'dag', tekst: 'Vul de dag in waarop de brief op de post ging.' },
+  'verzenddag in de toekomst': {
+    veld: 'dag',
+    tekst: 'De dag ligt in de toekomst. Leg de verzending pas vast als de brief op de post is.',
+  },
+  'verzenddag voor het vaststellen': { veld: 'dag', tekst: 'Op die dag was het besluit nog niet vastgesteld.' },
+  'brief nog niet geopend': {
+    veld: 'dag',
+    tekst: 'Op die dag was de brief nog niet geopend. Open de brief eerst, en druk hem dan af.',
+  },
   'manier ontbreekt': { veld: 'manier', tekst: 'Kies hoe het contact was.' },
   'onbekende manier': { veld: 'manier', tekst: 'Kies een manier uit de lijst.' },
   'grond ontbreekt': { veld: 'grond', tekst: 'Kies waarop dat rust.' },
@@ -44,8 +54,6 @@ const NIET_VASTSTELLEN: Readonly<Record<string, string>> = {
     'Voor deze gemeente is nog niet ingesteld wie namens het college besluit, of met welk mandaatbesluit.',
   'aanvrager niet bevoegd':
     'De ouder die aanvroeg heeft volgens de gezagsbron nu geen gezag over het kind, het gezag is in onderzoek, of de ouder is geblokkeerd.',
-  'kind twaalf geworden':
-    'Het kind is twaalf geworden. Deze proof of concept kent alleen besluiten voor kinderen jonger dan twaalf.',
   'gezagsbron niet bereikbaar':
     'De gezagsbron antwoordt niet. Zonder antwoord kan niet worden vastgesteld wie het gezag heeft; probeer het later opnieuw.',
   'andere ouder niet vastgelegd': 'Er is nog niets vastgelegd over de andere ouder met gezag.',
@@ -53,12 +61,21 @@ const NIET_VASTSTELLEN: Readonly<Record<string, string>> = {
   'bezwaar van de andere ouder': 'De andere ouder met gezag heeft bezwaar.',
   'woonplaats niet vastgelegd': 'Er is nog niet vastgelegd in welke gemeente het kind zijn woonplaats heeft.',
   'woonplaats in een andere gemeente': 'Het kind heeft zijn woonplaats in een andere gemeente.',
-  'bekendmaken per post is nog niet mogelijk':
-    'De ouder stemde niet in met berichten via het portaal, en bekendmaken per post is nog niet mogelijk.',
 };
 
 export const waaromNietVaststellen = (reden: string): string =>
   uit(NIET_VASTSTELLEN, reden) ?? 'Het besluit kan nu niet worden vastgesteld.';
+
+/** Waarom de ouder een aanvraag nu niet kan intrekken (R-049; `RedenNietIntrekken` in de API). */
+const NIET_INTREKKEN: Readonly<Record<string, string>> = {
+  'aanvrager niet bevoegd': NIET_VASTSTELLEN['aanvrager niet bevoegd'] ?? '',
+  'gezagsbron niet bereikbaar': NIET_VASTSTELLEN['gezagsbron niet bereikbaar'] ?? '',
+  'andere ouder heeft ook het gezag':
+    'Een andere ouder heeft ook het gezag. Of één ouder dan alleen mag intrekken, is nog niet beslist; de aanvraag loopt door.',
+};
+
+export const waaromNietIntrekken = (reden: string): string =>
+  uit(NIET_INTREKKEN, reden) ?? 'De aanvraag kan nu niet worden ingetrokken.';
 
 /** Waarom het systeem geen bericht voor de aanbieder kan maken (R-044; `BERICHTGEBREKEN` in de API). */
 const GEEN_BERICHT: Readonly<Record<string, string>> = {
@@ -90,8 +107,15 @@ const STAND_PAST_NIET: Readonly<Record<string, string>> = {
   'concept veranderd':
     'Het concept is intussen veranderd. Kopieer wat je hier schreef en vernieuw de pagina om de laatste versie te zien.',
   'al aangeboden': 'Deze versie was al aangeboden.',
+  'al vastgesteld': 'Het besluit is al vastgesteld. Het moet nog per post worden verstuurd.',
+  'nog niet vastgesteld': 'Het besluit is nog niet vastgesteld.',
   'al bekendgemaakt': 'Het besluit is al vastgesteld en bekendgemaakt.',
+  ingetrokken: 'De ouder heeft de aanvraag ingetrokken. Er komt geen besluit.',
+  'niet ingetrokken': 'De aanvraag is niet ingetrokken.',
+  'staat in het portaal': 'De ouder kreeg de bevestiging als bericht in het portaal.',
   'taak staat niet open': 'De taak was al afgehandeld of is niet meer nodig.',
+  'taak verdwijnt vanzelf':
+    'Het bericht staat nog klaar. De taak verdwijnt vanzelf zodra het bericht bij de aanbieder is.',
   'bericht nog niet verzonden': 'Er staat al een bericht klaar. Het systeem verstuurt het zelf.',
   'niets te versturen': 'Er is nu niets om opnieuw te versturen.',
   'dossier gesloten': 'Het dossier is gesloten. Er kan niets meer bij.',

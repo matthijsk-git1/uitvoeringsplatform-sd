@@ -192,13 +192,17 @@ const titels = {
   aangeboden: ['Conceptbesluit aangeboden', 'conceptbesluiten aangeboden'],
   goedgekeurd: ['Conceptbesluit goedgekeurd', 'conceptbesluiten goedgekeurd'],
   teruggestuurd: ['Conceptbesluit teruggestuurd', 'conceptbesluiten teruggestuurd'],
+  vastgesteld: ['Beschikking vastgesteld', 'beschikkingen vastgesteld'],
   bekendgemaakt: ['Beschikking vastgesteld en bekendgemaakt', 'beschikkingen vastgesteld en bekendgemaakt'],
+  ingetrokken: ['Aanvraag ingetrokken', 'aanvragen ingetrokken'],
   toegevoegd: ['Document toegevoegd', 'documenten toegevoegd'],
   vrijgegeven: ['Document vrijgegeven aan de inwoner', 'documenten vrijgegeven aan de inwoner'],
   reactie: ['Reactie op verslag ontvangen', 'reacties op verslag ontvangen'],
   correctieverzoek: ['Correctieverzoek ontvangen', 'correctieverzoeken ontvangen'],
   afhandeling: ['Correctieverzoek afgehandeld', 'correctieverzoeken afgehandeld'],
 } satisfies Record<Moment['soort'], [string, string]>;
+// Per post zijn vaststellen en bekendmaken twee momenten (R-030).
+const PER_POST: [string, string] = ['Beschikking per post verstuurd', 'beschikkingen per post verstuurd'];
 
 function gegroepeerdeMijlpalen(momenten: Moment[]) {
   const groepen = new Map<string, Moment & { aantal: number }>();
@@ -208,8 +212,9 @@ function gegroepeerdeMijlpalen(momenten: Moment[]) {
     if (groep) groep.aantal++;
     else groepen.set(sleutel, { dag, soort, aantal: 1 });
   }
+  const perPost = momenten.some((m) => m.soort === 'vastgesteld');
   return Array.from(groepen.values(), ({ dag, soort, aantal }) => {
-    const [enkelvoud, meervoud] = titels[soort];
+    const [enkelvoud, meervoud] = perPost && soort === 'bekendgemaakt' ? PER_POST : titels[soort];
     return { dag, titel: aantal === 1 ? enkelvoud : `${aantal} ${meervoud}`, uitleg: null };
   });
 }

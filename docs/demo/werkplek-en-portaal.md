@@ -200,11 +200,12 @@ Ook te zien:
 
 - **Een aanvraag op papier:** zolang er geen aanvraag is, toont Besluit voorbereiden het formulier **Aanvraag
   registreren** (voorziening, hoe ze binnenkwam, dag van ontvangst). Een dag in de toekomst weigert de API.
-- **Zonder instemming met het portaal** (Marieke): vaststellen weigert met "bekendmaken per post is nog niet
-  mogelijk"; de beslistermijn loopt door (besluit 9 van briefing E). Zonder instemming is er ook geen verstrekt
-  verslag, dus een aanvraag kan daar pas als de zes weken van het onderzoek voorbij zijn (R-016); met `pnpm lokaal`
-  is dat niet zomaar na te spelen. Op het scherm Aanvraag doen kan wie nog niet instemde dat alsnog doen met een
-  keuzevakje; daarna kan het besluit wel worden bekendgemaakt.
+- **Zonder instemming met het portaal** (Marieke) gaat de beschikking per post. Tara kiest **Vaststellen**; de
+  beslistermijn loopt door. Fatima krijgt de taak **Besluit versturen**: ze opent de brief, drukt hem af en legt vast
+  wanneer hij is verstuurd. Pas dan is de melding afgerond en gaat de toewijzing weg (R-030). Zonder instemming is er
+  ook geen verstrekt verslag, dus een aanvraag kan daar pas als de zes weken van het onderzoek voorbij zijn (R-016);
+  met `pnpm lokaal` is dat niet zomaar na te spelen. Op het scherm Aanvraag doen kan wie nog niet instemde dat alsnog doen met een
+  keuzevakje; dan komt het besluit als bericht.
 - **Heuvelstad toetst niet:** Iris biedt aan "om vast te stellen" en Hanna (besluitvormer) stelt vast zonder toets.
 
 ### Jeugdhulp aanvragen voor een kind (portaal)
@@ -250,6 +251,11 @@ stap 8, en zet op **Berichten** een e-mailadres op `example.nl` aan voor de mail
 16. In Mailpit staat een mail aan Edwina, zonder de naam van het kind en zonder het woord Jeugd. In het portaal staat het besluit bij **Berichten** en
     bij de aanvraag, met de laatste dag voor bezwaar.
 17. Bij Jasmijn staat nu de taak **bekendmaking aan de andere ouder**, want Ewald heeft ook gezag. Ze sluit haar zelf af.
+
+**Zonder berichten via het portaal** gaat het besluit per post. Vraag met `karolien` jeugdhulp aan voor Kyona en laat het vakje over het portaal
+leeg; herhaal stap 9 (zonder de andere ouder), 13 en 14. Jamila kiest nu **Vaststellen**. Jasmijn krijgt de taak **Besluit versturen**: bij
+**Besluit** opent ze de brief, drukt hem af en legt vast wanneer hij is verstuurd. Pas dan loopt de termijn voor bezwaar en gaat de toewijzing
+weg. Karolien ziet in het portaal de dag van versturen, niet de tekst.
 
 Daarna de toewijzing aan de aanbieder (R-044 en R-045). Edwina en Esmee staan op hetzelfde adres, dus een telefoonnummer is niet nodig.
 

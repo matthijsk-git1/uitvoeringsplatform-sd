@@ -73,6 +73,8 @@ export interface Documentinvoer {
   onderwerp: string;
   /** De inhoud van het bestand; alleen in het geheugen, tot hij verstuurd is. */
   inhoud: Uint8Array;
+  /** Bij elke poging dezelfde (ADR-0046). */
+  inzending: string;
 }
 
 /** Voegt een document toe (`POST`, met de grote body van DOC4). */
@@ -84,6 +86,7 @@ export const voegDocumentToe = (melding: string, invoer: Documentinvoer): Promis
       herkomst: invoer.herkomst,
       onderwerp: invoer.onderwerp,
       inhoud: alsBase64(invoer.inhoud),
+      inzending: invoer.inzending,
     },
     documentSchema,
   );

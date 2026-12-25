@@ -42,6 +42,7 @@ export function JeugdteamScherm() {
   const [open, zetOpen] = useState<string>();
   const [bericht, zetBericht] = useState<Bericht>();
   const [bezig, zetBezig] = useState(false);
+  const [metToelichting, zetMetToelichting] = useState(false);
   const focusNa = useFocusNa();
 
   const laad = useCallback(async (): Promise<Jeugdteams | undefined> => {
@@ -84,7 +85,8 @@ export function JeugdteamScherm() {
   }
 
   function openFormulier(id: string) {
-    if (bezig) return;
+    // Een getypte toelichting verdwijnt alleen met Annuleren (AUD-021).
+    if (bezig || metToelichting) return;
     zetBericht(undefined);
     zetOpen((huidig) => (huidig === id ? undefined : id));
   }
@@ -124,6 +126,8 @@ export function JeugdteamScherm() {
               open={open}
               bezig={bezig}
               zetBezig={zetBezig}
+              metToelichting={metToelichting}
+              onToelichting={zetMetToelichting}
               onOpen={openFormulier}
               onAfloop={(id, gedaan, uitkomst) => void afloop(id, gedaan, uitkomst)}
             />
@@ -140,6 +144,8 @@ function Teamtabel({
   open,
   bezig,
   zetBezig,
+  metToelichting,
+  onToelichting,
   onOpen,
   onAfloop,
 }: {
@@ -148,6 +154,8 @@ function Teamtabel({
   open: string | undefined;
   bezig: boolean;
   zetBezig: (bezig: boolean) => void;
+  metToelichting: boolean;
+  onToelichting: (ingevuld: boolean) => void;
   onOpen: (id: string) => void;
   onAfloop: (id: string, gedaan: string, uitkomst: Afloop) => void;
 }) {
@@ -179,7 +187,7 @@ function Teamtabel({
               <Button
                 key="toewijzen"
                 id={knopId(a.id)}
-                disabled={bezig}
+                disabled={bezig || metToelichting}
                 purpose="secondary"
                 aria-label={`${handeling.naam} aanvraag ${a.id}`}
                 aria-expanded={open === a.id}
@@ -200,6 +208,7 @@ function Teamtabel({
                 namen={namen}
                 bezig={bezig}
                 zetBezig={zetBezig}
+                onToelichting={onToelichting}
                 onAfloop={(uitkomst) => onAfloop(a.id, handeling.gedaan, uitkomst)}
               />
             ),

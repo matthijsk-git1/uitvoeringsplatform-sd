@@ -363,6 +363,12 @@ describe('audittrail is append-only (afgedwongen door de database)', () => {
       'de geschiedenis zelf schrijven',
       sql`select teambeheer_schrijven('team', 'toevoegen', 'x', 'beheer', 'toegang inrichten', '{}'::jsonb)`,
     ],
+    // ADR-0051, migratie 0065: idem voor de inrichting.
+    ['de geschiedenis van de inrichting lezen', sql`select * from inrichting_geschiedenis`],
+    [
+      'de geschiedenis van de inrichting zelf schrijven',
+      sql`select inrichting_schrijven('aanbieder', 'x', 'verwijderen', 'x', 'beheer', 'inrichting beheren', '{}'::jsonb, null)`,
+    ],
     [
       'een verdeelregel aanmaken (ADR-0027)',
       sql`insert into verdeelregel (id, versie, team, soort) values ('indringer', 1, 'standaard', 'caseload')`,

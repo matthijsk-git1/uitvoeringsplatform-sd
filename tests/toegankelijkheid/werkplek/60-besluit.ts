@@ -1,27 +1,28 @@
+import type { Page } from 'playwright';
 import { legVast, uniekId } from '../../drivers/context.ts';
 import {
-  heeftToewijzingAlsTestgegeven,
   laatDeKetenAfkeurenAlsTestgegeven,
   wachtOpRetourtaakAlsTestgegeven,
 } from '../../drivers/database/testgegevens-via-de-database.ts';
-import { type Scherm, TESTGEBRUIKERS, url } from './scherm.ts';
+import { vandaag } from '../../dsl/raadplegingen.ts';
+import { type Scherm, TESTGEBRUIKERS, uitkomstInBeeld, url } from './scherm.ts';
 
 // De aanvraag en het besluit (R-025, R-028 tot en met R-030): Besluit voorbereiden (W6) van de consulent en Besluiten
 // (PL6) van de toetser en besluitvormer. Een eigen melding per run, met Kees als cliënt en een verslag dat op
 // 12 november 2026 is verstrekt, zodat aanvragen kan (R-016). De consulent registreert een aanvraag per post, slaat het
 // concept op en biedt het aan; daarna toetst de teamleider van Vlietdorp, die ook toetser en besluitvormer is: eerst
-// de fout zonder reden bij terugsturen, dan goedkeuren, dan vaststellen. Of vaststellen lukt, hangt af van de
-// instemming van de gedeelde testinwoner met het portaal (LES-0011): de check wacht op de bekendmaking of op de
-// weigering, en toetst het scherm dat er dan staat. De doelbalk van elk scherm wordt met de audittrail vergeleken
-// (`../werkplek.ts`): `besluit voorbereiden` bij de consulent, `besluit toetsen` en `besluit nemen` bij Besluiten.
+// de fout zonder reden bij terugsturen, dan goedkeuren, dan vaststellen. Of de beschikking daarmee is bekendgemaakt, of
+// eerst nog per post moet, hangt af van de instemming van de gedeelde testinwoner met het portaal (LES-0011); in dat
+// tweede geval opent de consulent de brief en legt hij de verzending vast (R-030). De doelbalk van elk scherm wordt met
+// de audittrail vergeleken (`../werkplek.ts`): `besluit voorbereiden` bij de consulent, `besluit toetsen` en `besluit
+// nemen` bij Besluiten.
 //
 // De toewijzing naar de aanbieder (R-031 tot en met R-033; ADR-0038, aanvulling 2026-12-20): zodra de aanvraag er is,
 // krijgt de nagebootste keten de aanwijzing om haar berichten af te keuren. Na het bekendmaken maakt de
 // ketenverzender, die naast deze check draait, dan een taak `retourbericht`. De consulent ziet de kaart "Toewijzing
 // aan de aanbieder" en de taak in Mijn taken, en handelt haar af zonder opnieuw te versturen, met een reden; zo
-// blijft er niets open van deze run (LES-0011). Is het besluit niet bekendgemaakt (de inwoner stemde niet in), dan is
-// er geen toewijzing en toetst de check de schermen zoals ze dan zijn. Is het wel bekendgemaakt en komt de taak niet,
-// dan faalt de check: de verzender draait dan niet naast de check (LES-0003).
+// blijft er niets open van deze run (LES-0011). Komt de taak niet, dan faalt de check: de verzender draait dan niet naast
+// de check (LES-0003).
 
 /** Zo lang wacht de check op de taak: de verzender doet in het cluster elke vijf seconden een ronde. */
 const WACHT_OP_DE_VERZENDER_MS = 60_000;
@@ -41,8 +42,7 @@ export const scherm: Scherm = {
     {
       naam: 'besluit voorbereiden: nog geen aanvraag, het formulier om te registreren',
       async zet(pagina) {
-        // Rechtstreeks naar het scherm: de zaak zelf schrijft een auditregel met een ander doel (`onderzoek`).
-        await pagina.goto(url(`/meldingen/${uniekId(MELDING)}/besluit`));
+        await openBesluit(pagina);
         await pagina.getByRole('group', { name: /^Voorziening/ }).waitFor();
       },
     },
@@ -60,10 +60,7 @@ export const scherm: Scherm = {
         await pagina.getByRole('radio', { name: 'Per post' }).check();
         await pagina.getByLabel('Dag van ontvangst').fill('2026-11-17');
         await pagina.getByRole('button', { name: 'Aanvraag registreren' }).click();
-        await pagina
-          .getByRole('status')
-          .getByText(/De aanvraag is geregistreerd/)
-          .waitFor();
+        await uitkomstInBeeld(pagina, /De aanvraag is geregistreerd/);
         await pagina.getByRole('region', { name: 'Vaste delen van de beschikking' }).waitFor();
         if (!(await laatDeKetenAfkeurenAlsTestgegeven(gemeente, uniekId(MELDING)))) {
           throw new Error('De aanvraag is geregistreerd, maar staat niet in de database');
@@ -75,7 +72,7 @@ export const scherm: Scherm = {
       async zet(pagina) {
         await pagina.getByLabel('Motivering').fill('Synthetisch: uit het onderzoek blijkt dat hulp nodig is.');
         await pagina.getByRole('button', { name: 'Concept opslaan' }).click();
-        await pagina.getByRole('status').getByText('Het concept is opgeslagen.').waitFor();
+        await uitkomstInBeeld(pagina, 'Het concept is opgeslagen.');
         await pagina.getByRole('button', { name: 'Aanbieden voor de toets' }).click();
         await pagina
           .getByRole('alert')
@@ -97,10 +94,7 @@ export const scherm: Scherm = {
           .getByText(/^Concept \(versie 2/)
           .waitFor();
         await pagina.getByRole('button', { name: 'Aanbieden voor de toets' }).click();
-        await pagina
-          .getByRole('status')
-          .getByText(/aangeboden voor de toets/)
-          .waitFor();
+        await uitkomstInBeeld(pagina, /aangeboden voor de toets/);
       },
     },
     {
@@ -150,63 +144,84 @@ export const scherm: Scherm = {
       async zet(pagina) {
         await pagina.getByRole('button', { name: 'Annuleren' }).click();
         await pagina.getByRole('button', { name: 'Goedkeuren' }).click();
-        await pagina
-          .getByRole('status')
-          .getByText(/is goedgekeurd/)
-          .waitFor();
+        await uitkomstInBeeld(pagina, /is goedgekeurd/);
       },
     },
     {
-      naam: 'vaststellen en bekendmaken: de vraag of je het zeker weet',
+      naam: 'vaststellen: de vraag of je het zeker weet',
       wie: 'teamleider',
       async zet(pagina) {
-        await pagina.getByRole('button', { name: 'Vaststellen en bekendmaken' }).click();
-        await pagina.getByRole('heading', { name: 'De beschikking vaststellen en bekendmaken?' }).waitFor();
+        await pagina.getByRole('button', { name: /^Vaststellen( en bekendmaken)?$/ }).click();
+        await pagina.getByRole('heading', { name: /^De beschikking vaststellen( en bekendmaken)?\?$/ }).waitFor();
       },
     },
     {
-      naam: 'vaststellen en bekendmaken: bekendgemaakt, of geweigerd zonder instemming met het portaal',
+      naam: 'vaststellen: bekendgemaakt, of zonder instemming met het portaal nog te versturen',
       wie: 'teamleider',
       async zet(pagina) {
-        await pagina.getByRole('button', { name: 'Ja, vaststellen en bekendmaken' }).click();
-        await pagina
-          .getByRole('region', { name: 'Bekendgemaakt' })
-          .or(pagina.getByRole('alert').getByText(/bekendmaken per post is nog niet mogelijk/))
-          .waitFor();
+        await pagina.getByRole('button', { name: /^Ja, vaststellen/ }).click();
+        await pagina.getByRole('region', { name: /^(Bekendgemaakt|Vastgesteld)$/ }).waitFor();
+        await uitkomstInBeeld(pagina, /^De beschikking is vastgesteld/);
+      },
+    },
+    {
+      naam: 'de beschikking per post: de brief op het scherm',
+      async zet(pagina) {
+        await openBesluit(pagina);
+        const openen = pagina.getByRole('button', { name: 'Brief openen' });
+        if ((await openen.count()) === 0) return;
+        await openen.click();
+        await pagina.getByRole('article', { name: 'Besluit op uw aanvraag' }).waitFor();
+      },
+    },
+    {
+      naam: 'de verzending vastleggen zonder dag: een fout bij het veld',
+      async zet(pagina) {
+        const vastleggen = pagina.getByRole('button', { name: 'Verzending vastleggen' });
+        if ((await vastleggen.count()) === 0) return;
+        await vastleggen.click();
+        await pagina.getByText('Vul de dag in waarop de brief op de post ging.').waitFor();
+      },
+    },
+    {
+      naam: 'de verzending vastleggen, met de vraag',
+      async zet(pagina) {
+        const vastleggen = pagina.getByRole('button', { name: 'Verzending vastleggen' });
+        if ((await vastleggen.count()) === 0) return;
+        await pagina.getByLabel('Dag waarop de brief is verstuurd').fill(vandaag());
+        await vastleggen.click();
+        await pagina.getByRole('button', { name: 'Ja, de beschikking is verstuurd' }).waitFor();
       },
     },
     {
       naam: 'besluit voorbereiden na het bekendmaken: de kaart Toewijzing aan de aanbieder',
       async zet(pagina) {
-        const id = uniekId(MELDING);
-        await pagina.goto(url(`/meldingen/${id}/besluit`));
-        await pagina.getByRole('region', { name: 'Stand' }).waitFor();
-        if (await heeftToewijzingAlsTestgegeven(gemeente, id)) {
-          await pagina.getByRole('region', { name: 'Toewijzing aan de aanbieder' }).waitFor();
+        const verstuurd = pagina.getByRole('button', { name: 'Ja, de beschikking is verstuurd' });
+        if ((await verstuurd.count()) === 1) {
+          await verstuurd.click();
+          await uitkomstInBeeld(pagina, /^Vastgelegd: de beschikking is verstuurd/);
         }
+        await pagina.getByRole('region', { name: 'Toewijzing aan de aanbieder' }).waitFor();
       },
     },
     {
       naam: 'mijn taken: de taak retourbericht met Opnieuw versturen en Niet opnieuw versturen',
       async zet(pagina) {
         const id = uniekId(MELDING);
-        const bekendgemaakt = await heeftToewijzingAlsTestgegeven(gemeente, id);
-        if (bekendgemaakt && !(await wachtOpRetourtaakAlsTestgegeven(gemeente, id, WACHT_OP_DE_VERZENDER_MS))) {
+        if (!(await wachtOpRetourtaakAlsTestgegeven(gemeente, id, WACHT_OP_DE_VERZENDER_MS))) {
           throw new Error(
             `Geen taak retourbericht bij melding ${id} na ${WACHT_OP_DE_VERZENDER_MS / 1000} seconden: draait de ketenverzender naast de check?`,
           );
         }
         await pagina.goto(url('/taken'));
         await pagina.getByRole('heading', { level: 1, name: 'Mijn taken' }).waitFor();
-        if (bekendgemaakt) await pagina.getByRole('button', { name: nietOpnieuwVersturen(id) }).waitFor();
+        await pagina.getByRole('button', { name: nietOpnieuwVersturen(id) }).waitFor();
       },
     },
     {
       naam: 'mijn taken: afhandelen zonder opnieuw te versturen, zonder reden: een fout bij het veld',
       async zet(pagina) {
-        const knop = pagina.getByRole('button', { name: nietOpnieuwVersturen(uniekId(MELDING)) });
-        if ((await knop.count()) === 0) return;
-        await knop.click();
+        await pagina.getByRole('button', { name: nietOpnieuwVersturen(uniekId(MELDING)) }).click();
         await pagina.getByRole('button', { name: 'Taak afhandelen', exact: true }).click();
         await pagina.getByText('Vul een reden in.').waitFor();
       },
@@ -215,12 +230,10 @@ export const scherm: Scherm = {
       naam: 'mijn taken: de taak retourbericht afgehandeld met een reden',
       async zet(pagina) {
         const id = uniekId(MELDING);
-        const afhandelen = pagina.getByRole('button', { name: 'Taak afhandelen', exact: true });
-        if ((await afhandelen.count()) === 0) return;
         await pagina
           .getByRole('textbox', { name: 'Reden', exact: true })
           .fill('Synthetisch: de toegankelijkheidscheck ruimt de taak op.');
-        await afhandelen.click();
+        await pagina.getByRole('button', { name: 'Taak afhandelen', exact: true }).click();
         await pagina
           .getByRole('status')
           .getByText(`De taak bij melding ${id} is afgehandeld. Er is niets opnieuw verstuurd.`)
@@ -229,6 +242,16 @@ export const scherm: Scherm = {
     },
   ],
 };
+
+/** Rechtstreeks naar het scherm: de zaak zelf schrijft een auditregel met een ander doel (`onderzoek`). */
+async function openBesluit(pagina: Page): Promise<void> {
+  await pagina.goto(url(`/meldingen/${uniekId(MELDING)}/besluit`));
+  await pagina
+    .getByRole('region', { name: 'Stand' })
+    .or(pagina.getByRole('group', { name: /^Voorziening/ }))
+    .first()
+    .waitFor();
+}
 
 /** De knop "Niet opnieuw versturen" in de regel van de taak bij deze melding. */
 function nietOpnieuwVersturen(id: string): string {

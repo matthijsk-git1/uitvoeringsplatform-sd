@@ -14,6 +14,7 @@
 // - R-030: de beschikking wordt bekendgemaakt door toezending aan de aanvrager (art. 3:41 lid 1) [F]; met instemming
 //   is het bericht `beschikking` die toezending (art. 2:8, 2:19 onder b) [A] (besluit 9 van briefing E; ADR-0037). De
 //   inhoud maakt de context wmo-aanvraag.
+// - R-048: trok de cliënt de aanvraag in, dan bevestigt het bericht `aanvraag ingetrokken` dat [P] (ADR-0045).
 
 export const BERICHTSOORTEN = [
   'ontvangstbevestiging',
@@ -21,6 +22,7 @@ export const BERICHTSOORTEN = [
   'verslag',
   'ontvangstbevestiging aanvraag',
   'beschikking',
+  'aanvraag ingetrokken',
 ] as const;
 export type Berichtsoort = (typeof BERICHTSOORTEN)[number];
 

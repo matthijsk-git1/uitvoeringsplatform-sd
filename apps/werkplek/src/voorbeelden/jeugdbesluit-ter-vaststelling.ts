@@ -44,6 +44,7 @@ export const terVaststelling: JeugdbesluitTerVaststelling = {
   gezag,
   andereOuder,
   woonplaats: jeugdzaakMetWoonplaats.woonplaats,
+  kanaal: 'portaal',
   houdtTegen: null,
 };
 
@@ -58,4 +59,13 @@ export const terVaststellingMetBezwaar: JeugdbesluitTerVaststelling = {
 export const terVaststellingZonderBericht: JeugdbesluitTerVaststelling = {
   ...terVaststelling,
   concept: { ...terVaststelling.concept, redenNietViaBerichtenverkeer: 'Het adres moet geheim blijven. (synthetisch)' },
+};
+
+/** De ouder stemde niet in met berichten via het portaal. */
+export const terVaststellingPerPost: JeugdbesluitTerVaststelling = { ...terVaststelling, kanaal: 'post' };
+
+/** Het kind is twaalf geworden: het portaal is dicht voor de ouder, ook al stemde die in (R-039). */
+export const terVaststellingNaTwaalf: JeugdbesluitTerVaststelling = {
+  ...terVaststellingPerPost,
+  kind: { naam: 'Kai Synthetisch', leeftijd: 12 },
 };

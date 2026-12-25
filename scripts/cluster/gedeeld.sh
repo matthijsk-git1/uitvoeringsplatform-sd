@@ -29,6 +29,20 @@ keycloak_beheertoken() { # gebruiker, wachtwoord
   echo "$token"
 }
 
+geheim_uit() { k -n "$NS" get secret "$1" -o jsonpath="{.data.$2}" | base64 -d; } # secret, sleutel
+# Een vers wachtwoord voor een testgebruiker, voor een oefening. Vraagt elke keer een nieuw beheertoken: dat is een minuut
+# geldig, en tussen twee wachtwoorden kan een script op de inloglimiet wachten.
+vers_wachtwoord() { # gemeente, gebruiker
+  local beheertoken id wachtwoord
+  beheertoken=$(keycloak_beheertoken "$(geheim_uit keycloak-beheer KEYCLOAK_ADMIN_USER)" "$(geheim_uit keycloak-beheer KEYCLOAK_ADMIN_PASSWORD)")
+  id=$(kc "$KEYCLOAK/admin/realms/$1/users?exact=true&username=$2" | jq -r '.[0].id // empty')
+  [ -n "$id" ] || fout "testgebruiker $2 ontbreekt in $1"
+  wachtwoord=$(openssl rand -base64 12 | tr -d '/+=')
+  kc -X PUT "$KEYCLOAK/admin/realms/$1/users/$id/reset-password" \
+    -d "{\"type\":\"password\",\"value\":\"$wachtwoord\",\"temporary\":false}" >/dev/null || fout "wachtwoord zetten voor $2"
+  echo "$wachtwoord"
+}
+
 # Eigen Sigstore (ADR-0023): Fulcio en de TSA naast het cluster, op 127.0.0.1. Wie ondertekent,
 # bewijst dat met een token van de realm bouw in Keycloak (client sigstore, service-account).
 SIGSTORE="$STAAT/sigstore"
@@ -99,6 +113,25 @@ controleer_context() {
 # geeft stdin door (pg_restore, psql met SQL).
 in_postgres() { k -n "$NS" exec postgres-0 -c postgres -- "$@"; }
 in_postgres_invoer() { k -n "$NS" exec -i postgres-0 -c postgres -- "$@"; }
+
+# kubectl exec kan het einde van de uitvoer weglaten en toch met 0 eindigen (LES-0029). Daarom hoort bij elke overdracht van
+# gegevens een controle, en een nieuwe poging: hoogstens zo vaak.
+POGINGEN=3
+sha_van_stdin() { openssl dgst -sha256 -r | cut -d' ' -f1; }
+haal_uit_postgres() { # pad in de pod, bestand hier: met dezelfde SHA-256 als in de pod, anders faalt het en blijft er niets staan
+  local poging sha hier
+  sha=$(in_postgres sh -c 'sha256sum <"$1"' _ "$1" | cut -d' ' -f1) || return 1
+  [[ "$sha" =~ ^[0-9a-f]{64}$ ]] || { echo "LET OP: geen checksum uit de postgres-pod" >&2; return 1; }
+  for ((poging = 1; poging <= POGINGEN; poging++)); do
+    if in_postgres cat "$1" >"$2"; then
+      hier=$(sha_van_stdin <"$2")
+      [ "$hier" != "$sha" ] || return 0
+      echo "LET OP: poging $poging van $POGINGEN: niet compleet uit de postgres-pod ($(wc -c <"$2" | tr -d ' ') bytes); opnieuw" >&2
+    fi
+  done
+  rm -f "$2"
+  return 1
+}
 
 controleer_gemeente() { # naam; na de regex veilig in SQL
   [[ "$1" =~ ^[a-z][a-z0-9_]*$ ]] || fout "ongeldige gemeente: $1"

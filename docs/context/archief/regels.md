@@ -45,7 +45,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     aan de aanbieder en de berichten in de uitgaande wachtrij.
   - Een zaak heeft een **categorie** uit het selectiebesluit van de gemeente zodra ze is afgehandeld met een
     resultaat waarvoor de gemeente een categorie heeft. Nu is er één: een melding die `afgerond` is door het
-    bekendmaken van een toekenning (R-030) heeft de categorie 8.1.1, "Wmo-voorziening verstrekt", met een
+    bekendmaken van een toekenning (R-030; per post is dat het vastleggen van de verzending) heeft de categorie 8.1.1, "Wmo-voorziening verstrekt", met een
     bewaartermijn van vijftien jaar en de grondslag Wmo 2015 art. 5.3.4.
   - **De laatste wijziging** van een zaak is de kalenderdag in Nederlandse tijd (Europe/Amsterdam) van de laatste
     vastlegging bij die zaak, door wie ook: een medewerker, de inwoner of de systeemactor. Een raadpleging, een
@@ -78,8 +78,9 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     Archiefcollega.
   - [Q] De categorie van een contactmoment zonder melding, van een melding die nooit wordt afgerond en van de
     geschiedenis van teams. Archiefcollega (`contactmoment.md` CA3, `beheer.md` BE-A5).
-  - [Q] De categorieën voor afwijzen, intrekken en "ziet af" (B-052: 8.2 met vijf jaar, 8.4.1 met zes weken): die
-    uitkomsten bestaan nog niet. 8.2 is korter dan de vijftien jaar van de Wmo; dat hoort bij de stap die afwijzen
+  - [Q] De categorieën voor afwijzen, intrekken en "ziet af" (B-052: 8.2 met vijf jaar, 8.4.1 met zes weken).
+    Intrekken bestaat sinds R-048 van wmo-aanvraag en R-049 van jeugd; tot de archivaris antwoordt, heeft zo'n zaak geen
+    categorie. De andere uitkomsten bestaan nog niet. 8.2 is korter dan de vijftien jaar van de Wmo; dat hoort bij de stap die afwijzen
     bouwt.
   - [Q] "Of zoveel langer als nodig": wie bepaalt dat, en hoe? Nu alleen per zaak, met de uitzondering van R-035.
   - [Q] Is er een Selectiebesluit 2027 vastgesteld, en verandert het procestype 8? Archiefcollega.

@@ -1,4 +1,4 @@
-import type { Toewijzingsreden } from './aanbiedertoewijzing.js';
+import { type Toewijzingsreden, verdwijntVanzelf } from './aanbiedertoewijzing.js';
 import type { AndereOuderUitkomst } from './andere-ouder.js';
 import { type Bevoegdheidsuitkomst, type Bronantwoord, LEEFTIJDSGRENS } from './bevoegdheid.js';
 
@@ -18,14 +18,32 @@ export type AfTeSluitenTaak = (typeof AF_TE_SLUITEN_TAKEN)[number];
 
 /** Een taak over de toewijzing noemt meteen waarom, zodat de consulent niet hoeft te zoeken (R-044). */
 export type Jeugdtaak =
-  'andere ouder' | 'kind twaalf geworden' | Exclude<AfTeSluitenTaak, 'toewijzing'> | `toewijzing: ${Toewijzingsreden}`;
+  | 'andere ouder'
+  | 'kind twaalf geworden'
+  | 'besluit opnieuw aanbieden'
+  | 'besluit versturen'
+  | Exclude<AfTeSluitenTaak, 'toewijzing'>
+  | `toewijzing: ${Toewijzingsreden}`;
 
 /** Welke soort de consulent met deze taak afsluit; undefined als ze niet met de hand dichtgaat. */
 export const afTeSluiten = (taak: string): AfTeSluitenTaak | undefined =>
-  AF_TE_SLUITEN_TAKEN.find((t) => (t === 'toewijzing' ? taak.startsWith('toewijzing: ') : t === taak));
+  AF_TE_SLUITEN_TAKEN.find((t) =>
+    t === 'toewijzing' ? taak.startsWith(TOEWIJZING) && !gaatVanzelfDicht(taak) : t === taak,
+  );
+
+const TOEWIJZING = 'toewijzing: ';
+/** Een taak over een toewijzing die nog wacht: het systeem probeert het zelf, en de taak verdwijnt als het lukt (R-044). */
+export const gaatVanzelfDicht = (taak: string): boolean =>
+  taak.startsWith(TOEWIJZING) && verdwijntVanzelf(taak.slice(TOEWIJZING.length));
 
 /** De handelingen van de gemeente waarbij het gezag opnieuw wordt getoetst (R-039). */
-export const GETOETSTE_GEMEENTEHANDELINGEN = ['vaststellen', 'mailen'] as const;
+export const GETOETSTE_GEMEENTEHANDELINGEN = [
+  'vaststellen',
+  'mailen',
+  'brief openen',
+  'intrekken',
+  'intrekkingsbrief openen',
+] as const;
 export type GetoetsteGemeentehandeling = (typeof GETOETSTE_GEMEENTEHANDELINGEN)[number];
 
 /** De uitkomst van één toets bij een handeling van de gemeente. */
@@ -59,6 +77,10 @@ export function openTaken(zaak: {
   readonly leeftijd: number | null;
   /** In volgorde van tijd. */
   readonly toetsen: readonly ToetsBijHandeling[];
+  /** Geldt de laatste aanbieding niet meer, omdat de gemeente daarna wijzigde wie er ondertekent (R-043)? */
+  readonly opnieuwAanbieden: boolean;
+  /** Is het besluit vastgesteld, en moet het nog per post worden verstuurd (R-043)? */
+  readonly teVersturen: boolean;
   readonly bekendgemaakt: boolean;
   /** Waarom de toewijzing nu iemand nodig heeft, of null (R-044, R-045). */
   readonly toewijzing: Toewijzingsreden | null;
@@ -75,6 +97,8 @@ export function openTaken(zaak: {
   if (laatste?.uitkomst === 'niet bevoegd' && isOpen(zaak.afgesloten, 'bevoegdheid veranderd', laatste.tijdstip)) {
     taken.push('bevoegdheid veranderd');
   }
+  if (zaak.opnieuwAanbieden) taken.push('besluit opnieuw aanbieden');
+  if (zaak.teVersturen) taken.push('besluit versturen');
   const besluit = toetsen.filter((t) => t.handeling === 'vaststellen').at(-1);
   if (
     zaak.bekendgemaakt &&

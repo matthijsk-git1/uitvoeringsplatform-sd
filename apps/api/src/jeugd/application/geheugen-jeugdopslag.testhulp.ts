@@ -1,13 +1,17 @@
 import type { AuditRegel } from '../../audit/audittrail.js';
+import { MeldingBezet } from '../../bezet/melding-bezet.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
+import { InzendingBestaatAl } from '../../inzending/inzending.js';
 import { BsnBestaatAl, type Herkomstsoort, type NieuwePersoon } from '../../personen/application/personenopslag.js';
 import type { Jeugdbericht } from './jeugdbericht.js';
 import type { Jeugddocument } from './jeugddocument.js';
 import type {
+  BesluitPerPostVerzonden,
   Bevoegdheidsvaststelling,
   Jeugdaanvraag,
   Jeugdopslag,
   Jeugdtransacties,
+  LatereInstemming,
   NieuweJeugdaanvraag,
   NieuweJeugdbetrokkenheid,
 } from './jeugdopslag.js';
@@ -23,8 +27,21 @@ export class GeheugenJeugdopslag implements Jeugdtransacties {
   blokkades: (readonly [ouder: string, jeugdige: string])[] = [];
   documenten: Jeugddocument[] = [];
   berichten: Jeugdbericht[] = [];
+  /** De besluiten die per post zijn verstuurd, per aanvraag. */
+  verzondenBesluiten = new Map<string, BesluitPerPostVerzonden>();
+  /** De aanvragen waarvan het besluit vaststaat. */
+  vastgesteld = new Set<string>();
+  instemmingen: LatereInstemming[] = [];
+  /** De dag waarop een aanvraag is ingetrokken. */
+  ingetrokken = new Map<string, string>();
+  /** Aanvragen waarvan de lock bezet blijft: `vergrendelAanvraag` geeft dan `MeldingBezet`. */
+  bezet = new Set<string>();
+  /** De genomen locks, op volgorde. */
+  sloten: string[] = [];
   audit: { gemeente: GemeenteId; regel: AuditRegel }[] = [];
   team: string | undefined = 'team-jeugd';
+  /** De andere transactie met dezelfde sleutel is nog niet gecommit: eerst niet te vinden, wel een botsing (ADR-0046). */
+  zietInzendingenPasNaBotsing = false;
   /** Een ander maakt deze persoon aan terwijl de eerste poging loopt (RG2). */
   tegelijkAangemaakt: NieuwePersoon | undefined;
   /** Loopt er een transactie? De bron wordt nooit binnen een transactie gevraagd (ADR-0043). */
@@ -38,6 +55,7 @@ export class GeheugenJeugdopslag implements Jeugdtransacties {
       betrokkenheden: [...this.betrokkenheden],
       vaststellingen: [...this.vaststellingen],
       berichten: [...this.berichten],
+      instemmingen: [...this.instemmingen],
       audit: [...this.audit],
     };
     this.inTransactie = true;
@@ -60,6 +78,8 @@ export class GeheugenJeugdopslag implements Jeugdtransacties {
       this.betrokkenheden.find((b) => b.aanvraag === aanvraag && b.rol === welke)?.persoon ?? '';
     const heel = (a: NieuweJeugdaanvraag): Jeugdaanvraag => ({
       ...a,
+      instemmingPortaalOp:
+        a.instemmingPortaalOp ?? this.instemmingen.find((i) => i.aanvraag === a.id)?.tijdstip ?? null,
       jeugdige: rol(a.id, 'jeugdige'),
       aanvrager: rol(a.id, 'aanvrager'),
     });
@@ -81,7 +101,19 @@ export class GeheugenJeugdopslag implements Jeugdtransacties {
         },
       },
       jeugdteam: async () => this.team,
-      voegAanvraagToe: async (aanvraag) => void this.aanvragen.push(aanvraag),
+      voegAanvraagToe: async (aanvraag) => {
+        if (aanvraag.inzending !== undefined && this.aanvragen.some((a) => a.inzending === aanvraag.inzending)) {
+          this.zietInzendingenPasNaBotsing = false;
+          throw new InzendingBestaatAl();
+        }
+        this.aanvragen.push(aanvraag);
+      },
+      aanvraagBijInzending: async (inzending) => {
+        const a = this.aanvragen.find((x) => x.inzending === inzending);
+        if (a === undefined || this.zietInzendingenPasNaBotsing) return undefined;
+        const { jeugdige, aanvrager } = heel(a);
+        return { ...a, jeugdige, aanvrager, instemmingPortaal: a.instemmingPortaalOp !== null };
+      },
       voegBetrokkenheidToe: async (betrokkenheid) => void this.betrokkenheden.push(betrokkenheid),
       voegVaststellingToe: async (vaststelling) => void this.vaststellingen.push(vaststelling),
       isGeblokkeerd: async (ouder, jeugdige) => this.blokkades.some(([o, j]) => o === ouder && j === jeugdige),
@@ -94,6 +126,18 @@ export class GeheugenJeugdopslag implements Jeugdtransacties {
       documenten: async (aanvraag) => this.documenten.filter((d) => d.aanvraag === aanvraag),
       berichtenVan: async (persoon) => this.berichten.filter((b) => b.persoon === persoon).reverse(),
       bericht: async (id) => this.berichten.find((b) => b.id === id),
+      besluitPerPost: async (aanvraag) => this.verzondenBesluiten.get(aanvraag),
+      vergrendelAanvraag: async (aanvraag) => {
+        if (this.bezet.has(aanvraag)) throw new MeldingBezet();
+        this.sloten.push(`aanvraag:${aanvraag}`);
+      },
+      vergrendelBlokkade: async ({ ouder, jeugdige }) => void this.sloten.push(`blokkade:${ouder}:${jeugdige}`),
+      isVastgesteld: async (aanvraag) => this.vastgesteld.has(aanvraag),
+      intrekking: async (aanvraag) => {
+        const ingetrokkenOp = this.ingetrokken.get(aanvraag);
+        return ingetrokkenOp === undefined ? undefined : { ingetrokkenOp };
+      },
+      voegInstemmingToe: async (instemming) => void this.instemmingen.push(instemming),
       voegBerichtToe: async (bericht) => void this.berichten.push(bericht),
       schrijfAudit: async (regel) => void this.audit.push({ gemeente, regel }),
     };

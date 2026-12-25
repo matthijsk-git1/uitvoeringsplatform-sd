@@ -217,7 +217,7 @@ export function VerslagScherm({ id, peildatum }: { id: string; peildatum: string
   const alleenLezen = bezig || opSlot;
 
   const wijzigingen = stand.soort === 'gevonden' && !opSlot && nietOpgeslagen(stand.verslag, stand.invoer);
-  useWaarschuwBijVertrek(wijzigingen || Boolean(afhandeling?.uitleg));
+  useWaarschuwBijVertrek(wijzigingen || nieuw !== undefined || Boolean(afhandeling?.uitleg));
 
   function wijzig(letter: Letter, wijziging: Partial<Invoer>) {
     if (alleenLezen) return;
@@ -279,6 +279,7 @@ export function VerslagScherm({ id, peildatum }: { id: string; peildatum: string
     if (stand.soort !== 'gevonden') return;
     zetStand({ soort: 'gevonden', verslag: actueel, invoer: behoud ? stand.invoer : invoerVan(actueel.onderwerpen) });
     zetNieuw(undefined);
+    zetCorrectiebericht(null);
     zetDelenstap('knop');
     zetLeeg([]);
     zetOngeldig(null);
@@ -367,7 +368,8 @@ export function VerslagScherm({ id, peildatum }: { id: string; peildatum: string
 
   /** Verwerken of niet overnemen beginnen: de vraag, of het veld voor de uitleg. */
   function beginAfhandeling(verzoek: string, stap: Afhandeling['stap']) {
-    if (bezig) return;
+    // Een knop die uit staat, blijft klikbaar (aria-disabled): tijdens het vergelijken begint er niets nieuws.
+    if (bezig || nieuw) return;
     zetCorrectiebericht(null);
     zetAfhandeling({ verzoek, stap, uitleg: '', uitlegFout: false });
   }
@@ -384,22 +386,34 @@ export function VerslagScherm({ id, peildatum }: { id: string; peildatum: string
    * de consulent typte op het scherm staan; anders is het formulier op slot en staat er wat de API gaf. Lukt ophalen
    * niet (een fout, of 404), dan blijft het scherm zoals het was, met de invoer: anders ging die verloren, terwijl
    * verwerken juist stuurt wat op het scherm staat (review #251, M1). Geeft undefined als ophalen niet lukte.
+   *
+   * Is het concept intussen elders opgeslagen en wijkt de invoer daarvan af, dan vergelijkt de consulent eerst, zoals
+   * bij opslaan (AUD-021). Nam het scherm de nieuwe versie stil over, dan overschreef een gewone klik op Opslaan de
+   * tekst van de collega zonder dat die in beeld was geweest.
    */
-  async function herlaad(): Promise<Verslag | undefined> {
-    const invoer = stand.soort === 'gevonden' ? stand.invoer : undefined;
+  async function herlaad(): Promise<{ verslag: Verslag; vergelijken: boolean } | undefined> {
+    if (stand.soort !== 'gevonden') return undefined;
+    const { verslag: vorige, invoer } = stand;
     const opnieuw = await haalVerslag(id).catch(() => undefined);
     if (opnieuw === undefined) return undefined;
+    if (opnieuw.conceptversie !== vorige.conceptversie && nietOpgeslagen(opnieuw, invoer)) {
+      // De versies en de verzoeken zoals ze nu zijn; het concept zelf pas na de keuze van de consulent (`gaVerder`).
+      const { conceptversie, bijgewerkt, onderwerpen } = vorige;
+      zetStand({ soort: 'gevonden', verslag: { ...opnieuw, conceptversie, bijgewerkt, onderwerpen }, invoer });
+      zetNieuw(opnieuw);
+      return { verslag: opnieuw, vergelijken: true };
+    }
     zetStand({
       soort: 'gevonden',
       verslag: opnieuw,
-      invoer: invoer && heeftOpenVerzoek(opnieuw) ? invoer : invoerVan(opnieuw.onderwerpen),
+      invoer: heeftOpenVerzoek(opnieuw) ? invoer : invoerVan(opnieuw.onderwerpen),
     });
-    return opnieuw;
+    return { verslag: opnieuw, vergelijken: false };
   }
 
   /** Ja, verwerken: één aanroep met de zeven onderwerpen zoals ze op het scherm staan (R-017). */
   async function verwerk(verzoek: string) {
-    if (stand.soort !== 'gevonden' || bezig) return;
+    if (stand.soort !== 'gevonden' || bezig || nieuw) return;
     zetBezig(true);
     zetBericht(null);
     zetCorrectiebericht(null);
@@ -441,7 +455,7 @@ export function VerslagScherm({ id, peildatum }: { id: string; peildatum: string
 
   /** Niet overnemen, met deze uitleg: één aanroep. De API toetst de uitleg. */
   async function neemNietOver(verzoek: string) {
-    if (stand.soort !== 'gevonden' || bezig || afhandeling?.verzoek !== verzoek) return;
+    if (stand.soort !== 'gevonden' || bezig || nieuw || afhandeling?.verzoek !== verzoek) return;
     zetBezig(true);
     zetBericht(null);
     zetCorrectiebericht(null);
@@ -480,14 +494,18 @@ export function VerslagScherm({ id, peildatum }: { id: string; peildatum: string
     ...focus: string[]
   ) {
     if (uitkomst.uitkomst === 'concept veranderd') {
-      // Besluit B5 (#257): het concept is intussen elders opgeslagen. Opnieuw ophalen; staat het verzoek nog open, dan
-      // blijft de invoer op het scherm (`herlaad`), en zegt het scherm wat opnieuw verwerken dan doet.
+      // Besluit B5 (#257): het concept is intussen elders opgeslagen. Opnieuw ophalen en vergelijken (`herlaad`); de
+      // vergelijking neemt zelf de focus.
       const opnieuw = await herlaad();
       zetCorrectiebericht({
         soort: 'fout',
-        tekst: opnieuw ? CONCEPT_VERANDERD_VERWERKEN : nietAfgehandeldTekst(uitkomst),
+        tekst: opnieuw
+          ? opnieuw.vergelijken
+            ? CONCEPT_VERANDERD_VERGELIJKEN
+            : CONCEPT_VERANDERD_VERWERKEN
+          : nietAfgehandeldTekst(uitkomst),
       });
-      focusNa(...focus);
+      if (!opnieuw?.vergelijken) focusNa(...focus);
       return;
     }
     if (uitkomst.uitkomst === 'al afgehandeld' || uitkomst.uitkomst === 'onzeker') {
@@ -496,7 +514,7 @@ export function VerslagScherm({ id, peildatum }: { id: string; peildatum: string
       const opnieuw = await herlaad();
       const nogOpen =
         opnieuw !== undefined &&
-        verzoekenVan(opnieuw).some(({ verzoek: v }) => v.id === verzoek && v.status === 'open');
+        verzoekenVan(opnieuw.verslag).some(({ verzoek: v }) => v.id === verzoek && v.status === 'open');
       if (opnieuw !== undefined && (uitkomst.uitkomst === 'al afgehandeld' || !nogOpen)) {
         if (!nogOpen) zetAfhandeling(null);
         zetCorrectiebericht({
@@ -506,7 +524,7 @@ export function VerslagScherm({ id, peildatum }: { id: string; peildatum: string
               ? 'Dit correctieverzoek was al afgehandeld; het verslag is opnieuw opgehaald.'
               : 'Er kwam geen duidelijk antwoord, maar het correctieverzoek is afgehandeld; het verslag is opnieuw opgehaald.',
         });
-        focusNa(AFGEHANDELD);
+        if (!opnieuw.vergelijken) focusNa(AFGEHANDELD);
         return;
       }
       // Lukte opnieuw ophalen niet, dan staat het scherm er nog zoals het was, met de invoer (`herlaad`). Opnieuw
@@ -519,7 +537,7 @@ export function VerslagScherm({ id, peildatum }: { id: string; peildatum: string
             ? 'Dit correctieverzoek was al afgehandeld, maar het verslag kon niet opnieuw worden opgehaald. Vernieuw de pagina om te zien hoe het is afgehandeld.'
             : 'Het is niet zeker of het correctieverzoek is afgehandeld: er kwam geen duidelijk antwoord, en het verslag kon niet opnieuw worden opgehaald. Je invoer staat nog op het scherm. Probeer het zo opnieuw: was het al afgehandeld, dan zegt het scherm dat.',
       });
-      focusNa(...focus);
+      if (!opnieuw?.vergelijken) focusNa(...focus);
       return;
     }
     zetCorrectiebericht({ soort: 'fout', tekst: nietAfgehandeldTekst(uitkomst) });
@@ -693,9 +711,13 @@ const ONDERWERP_KLOPT_NIET =
 const CONCEPT_VERANDERD_DELEN =
   'Het verslag is niet gedeeld: het is intussen opgeslagen, in een ander tabblad of door een collega. Hierboven staat nu wat er is opgeslagen. Lees het na en deel het opnieuw als het klopt.';
 
-/** Verwerken geweigerd met 409 `concept veranderd`, en het verslag is opnieuw opgehaald (besluit B5). */
+/** Verwerken geweigerd met 409 `concept veranderd`; wat er nu is opgeslagen, wijkt af van de invoer (B5, AUD-021). */
+const CONCEPT_VERANDERD_VERGELIJKEN =
+  'Het correctieverzoek is niet verwerkt: het verslag is intussen opgeslagen, in een ander tabblad of door een collega. Vergelijk eerst je invoer met wat er is opgeslagen. Ga je verder met je invoer en verwerk je opnieuw, dan wordt wat op het scherm staat de nieuwe versie.';
+
+/** Hetzelfde, maar wat er is opgeslagen is gelijk aan de invoer: er valt niets te vergelijken. */
 const CONCEPT_VERANDERD_VERWERKEN =
-  'Het correctieverzoek is niet verwerkt: het verslag is intussen opgeslagen, in een ander tabblad of door een collega. Je invoer staat nog op het scherm. Verwerk je opnieuw, dan wordt wat nu op het scherm staat de nieuwe versie, en vervangt het wat er intussen is opgeslagen.';
+  'Het correctieverzoek is niet verwerkt: het verslag is intussen opgeslagen, in een ander tabblad of door een collega. Wat er is opgeslagen, is gelijk aan wat op het scherm staat. Verwerk het opnieuw als het klopt.';
 
 const EERST_OPSLAAN =
   'Sla het verslag eerst op. Delen deelt wat is opgeslagen, en op het scherm staan wijzigingen die nog niet zijn opgeslagen.';
@@ -731,7 +753,7 @@ function nietAfgehandeldTekst(
     case 'niet verwerkt':
       return 'Het correctieverzoek is niet verwerkt. Controleer of elk onderwerp klopt en probeer het opnieuw.';
     case 'concept veranderd':
-      // Alleen als ook opnieuw ophalen niet lukte; anders zegt `nietAfgehandeld` het (CONCEPT_VERANDERD_VERWERKEN).
+      // Alleen als ook opnieuw ophalen niet lukte; anders zegt `nietAfgehandeld` het (CONCEPT_VERANDERD_VERGELIJKEN).
       return 'Het correctieverzoek is niet verwerkt: het verslag is intussen opgeslagen, in een ander tabblad of door een collega, en kon niet opnieuw worden opgehaald. Vernieuw de pagina om te zien wat er is opgeslagen.';
     case 'ongeldige uitleg':
       return 'Het correctieverzoek is niet afgehandeld: schrijf een uitleg voor de inwoner, van hoogstens 2.000 tekens.';

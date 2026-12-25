@@ -751,6 +751,23 @@ describe('het e-mailadres bij de eerste aanvraag (GC-233; R-021 van wmo-melding,
     expect([opslag.aanvragen, opslag.voorkeuren]).toEqual([[], []]);
   });
 
+  it('is de voorkeur bezet, dan ontstaat er geen aanvraag, met één auditregel en de vaststelling (ADR-0033, V-J5)', async () => {
+    opslag.personen = [persoonsrij('P-K', 'karolien'), persoonsrij('P-Y', 'kyona')];
+    const invoerMetAdres = await metAdres(ADRES);
+    opslag.voorkeurBezet = true;
+    const [vooraf, vaststellingen] = [regels().length, opslag.vaststellingen.length];
+
+    await expect(aanvragen.vraagAan(KAROLIEN, invoerMetAdres)).rejects.toBeInstanceOf(MeldingBezet);
+
+    expect([opslag.aanvragen, opslag.voorkeuren]).toEqual([[], []]);
+    expect(regels().slice(vooraf)).toEqual([
+      expect.objectContaining({ actor: 'P-K', handeling: 'aanvragen bezet', objectId: 'P-K', namens: 'P-Y' }),
+    ]);
+    expect(opslag.vaststellingen.slice(vaststellingen)).toEqual([
+      expect.objectContaining({ aanvraag: null, handeling: 'aanvragen', uitkomst: 'bevoegd' }),
+    ]);
+  });
+
   it('dezelfde inzending: hetzelfde adres is een herhaling, een ander adres is iets anders (ADR-0046)', async () => {
     const eerste = await aanvragen.vraagAan(KAROLIEN, await metAdres(ADRES));
     expect(await aanvragen.vraagAan(KAROLIEN, await metAdres(ADRES))).toEqual(eerste);

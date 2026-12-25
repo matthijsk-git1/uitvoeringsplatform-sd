@@ -41,6 +41,8 @@ export class GeheugenJeugdopslag implements Jeugdtransacties {
   ingetrokken = new Map<string, string>();
   /** Aanvragen waarvan de lock bezet blijft: `vergrendelAanvraag` geeft dan `MeldingBezet`. */
   bezet = new Set<string>();
+  /** Een ander verzoek houdt de voorkeur van deze ouder vast. */
+  voorkeurBezet = false;
   /** De genomen locks, op volgorde. */
   sloten: string[] = [];
   voorkeuren: OpgeslagenVoorkeur[] = [];
@@ -92,6 +94,9 @@ export class GeheugenJeugdopslag implements Jeugdtransacties {
     });
     return {
       ...voorkeurInHetGeheugen(this.voorkeuren),
+      vergrendelVoorkeur: async () => {
+        if (this.voorkeurBezet) throw new MeldingBezet();
+      },
       personen: {
         metBsn: async (bsn) => this.personen.filter((p) => p.bsn === bsn),
         metAchternaamEnGeboortedatum: async () => [],

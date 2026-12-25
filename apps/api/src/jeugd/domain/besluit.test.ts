@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import {
@@ -219,6 +220,18 @@ describe('de tekst van het besluit', () => {
       mandaatbesluit: 'Mandaatbesluit 2027 (synthetisch)',
     });
     expect(Object.keys(besluit ?? {}).sort()).toEqual([...JEUGDBESLUIT_VELDEN].sort());
+  });
+
+  // Uit een oud besluit is met de sjabloonversie terug te vinden welke vaste tekst toen gold (AUD-073). Faalt deze test, dan is de tekst
+  // veranderd: geef SJABLOONVERSIE een nieuwe waarde en zet die er hier bij. Een bestaande regel verandert nooit.
+  it('verandert niet zonder een nieuwe sjabloonversie', () => {
+    const vastgelegd: Record<string, string> = { '2026-12': '521f56215896dba8' };
+    const { sjabloonversie = '', ...tekst } = stelBesluitOp(vast(), aanvraag, vol(), kalenderdatum('2027-03-15')) ?? {};
+    const controlegetal = createHash('sha256')
+      .update(JSON.stringify(Object.entries(tekst).sort()))
+      .digest('hex')
+      .slice(0, 16);
+    expect(controlegetal).toBe(vastgelegd[sjabloonversie]);
   });
 
   it('per post later bekendgemaakt: dezelfde tekst en dagtekening, met de termijn vanaf die latere dag', () => {

@@ -733,7 +733,9 @@ describe('het e-mailadres bij de eerste aanvraag (GC-233; R-021 van wmo-melding,
   it('een eerdere keuze, ook bij de Wmo gemaakt, blijft gelden', async () => {
     opslag.personen = [persoonsrij('P-K', 'karolien')];
     opslag.voorkeuren = [{ persoon: 'P-K', adres: null, wilKennisgeving: false, tijdstip: '2027-01-01T09:00:00.000Z' }];
-    await aanvragen.vraagAan(KAROLIEN, await metAdres(ADRES));
+    const eerste = await aanvragen.vraagAan(KAROLIEN, await metAdres(ADRES));
+    // Het adres telde niet mee, dus ook niet bij een herhaling (ADR-0046).
+    expect(await aanvragen.vraagAan(KAROLIEN, await metAdres(ADRES))).toEqual(eerste);
     expect(opslag.voorkeuren).toHaveLength(1);
     expect(opslag.aanvragen).toHaveLength(1);
     expect(regels().map((r) => r.handeling)).not.toContain('kennisgeving instellen');

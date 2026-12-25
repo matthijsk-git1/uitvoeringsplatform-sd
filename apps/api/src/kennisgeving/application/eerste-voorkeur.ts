@@ -63,3 +63,16 @@ export async function legEersteVoorkeurVast(
     doel: 'eigen zaak volgen',
   });
 }
+
+/**
+ * Hoort dit adres bij dezelfde inzending (ADR-0046)? `eerder` is het adres dat toen is vastgelegd. Bleef er een eerdere keuze gelden,
+ * dan is er niets vastgelegd en verandert een adres ook nu niets: dan telt het niet mee, zodat een herhaling het eerste antwoord krijgt.
+ */
+export async function pastAdresBijInzending(
+  opslag: Pick<Voorkeuropslag, 'voorkeur'>,
+  persoon: string,
+  eerder: string | undefined,
+  adres: string | undefined,
+): Promise<boolean> {
+  return eerder === adres || (eerder === undefined && (await opslag.voorkeur(persoon)) !== undefined);
+}

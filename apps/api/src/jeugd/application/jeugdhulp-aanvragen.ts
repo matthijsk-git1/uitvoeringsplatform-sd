@@ -7,6 +7,7 @@ import {
   legEersteVoorkeurVast,
   OngeldigEmailadres,
   opgegevenAdres,
+  pastAdresBijInzending,
 } from '../../kennisgeving/application/eerste-voorkeur.js';
 import type { Brp } from '../../personen/application/brp.js';
 import type { Inwoner } from '../../personen/application/inwoner.js';
@@ -197,7 +198,7 @@ export class JeugdhulpAanvragen {
       eerder.voorziening === invoer.voorziening &&
       eerder.hulpvraag === invoer.hulpvraag &&
       eerder.instemmingPortaal === invoer.instemmingPortaal &&
-      eerder.emailadres === adres;
+      (await pastAdresBijInzending(opslag, persoon, eerder.emailadres, adres));
     if (!zelfde) return { weigering, aanvraag: eerder.id };
     const { id, jeugdige } = eerder;
     await this.toets.legVast(

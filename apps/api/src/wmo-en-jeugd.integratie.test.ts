@@ -441,8 +441,9 @@ describe('Wmo en Jeugd naast elkaar', () => {
       // Dezelfde inzending met hetzelfde adres is een herhaling; met een ander adres is het iets anders.
       expect(await ouder[eerst](adres)).toEqual(eerste);
       await expect(ouder[eerst](`tikfout.${adres}`)).rejects.toBeInstanceOf(InzendingAlOntvangen);
-      // In het andere domein blijft de keuze van de eerste keer gelden.
-      await ouder[daarna](`later.${adres}`);
+      // In het andere domein blijft de keuze van de eerste keer gelden, en is een herhaling gewoon een herhaling.
+      const tweede = await ouder[daarna](`later.${adres}`);
+      expect(await ouder[daarna](`later.${adres}`)).toEqual(tweede);
       expect(await voorkeurenVan(ouder.wie.bsn)).toEqual([{ adres, wil_kennisgeving: true }]);
     }
   });

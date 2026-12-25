@@ -525,19 +525,24 @@ describe('het e-mailadres bij de eerste melding (GC-233; R-021, ADR-0031)', () =
     ['met een ander adres', { adres: 'eerder@voorbeeld.example', wilKennisgeving: true }],
     ['zonder e-mail, bewust gekozen', { adres: null, wilKennisgeving: false }],
   ])('een eerdere keuze %s blijft gelden: niets erbij en geen auditregel', async (_naam, eerder) => {
-    const { opslag, melden } = opzet([kees], ['M-1', 'B-1']);
+    const { opslag, melden } = opzet([kees], ['M-1', 'B-1', 'M-2']);
     opslag.voorkeuren = [{ persoon: 'P-1', ...eerder, tijdstip: '2026-10-01T10:00:00.000Z' }];
 
-    await melden.indienen(inwoner(BSN['BSN-A']), invoer(ADRES));
+    const eerste = await melden.indienen(inwoner(BSN['BSN-A']), invoer(ADRES));
 
     expect(opslag.voorkeuren).toHaveLength(1);
     expect(opslag.meldingen).toHaveLength(1);
     expect(opslag.audit.map(({ regel }) => regel.handeling)).toEqual(['koppelen', 'melding indienen']);
+
+    // Het adres telde niet mee, dus ook niet bij een herhaling (ADR-0046).
+    expect(await melden.indienen(inwoner(BSN['BSN-A']), invoer(ADRES))).toEqual(eerste);
+    expect([opslag.voorkeuren, opslag.meldingen].map((l) => l.length)).toEqual([1, 1]);
   });
 
-  it('zonder adres komt er geen voorkeur', async () => {
-    const { opslag, melden } = opzet([kees], ['M-1', 'B-1']);
+  it('zonder adres komt er geen voorkeur, en een herhaling met een adres is iets anders (ADR-0046)', async () => {
+    const { opslag, melden } = opzet([kees], ['M-1', 'B-1', 'M-2']);
     await melden.indienen(inwoner(BSN['BSN-A']), invoer());
+    await expect(melden.indienen(inwoner(BSN['BSN-A']), invoer(ADRES))).rejects.toBeInstanceOf(InzendingAlOntvangen);
     expect(opslag.voorkeuren).toEqual([]);
   });
 

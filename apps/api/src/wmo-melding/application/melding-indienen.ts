@@ -7,6 +7,7 @@ import {
   legEersteVoorkeurVast,
   OngeldigEmailadres,
   opgegevenAdres,
+  pastAdresBijInzending,
 } from '../../kennisgeving/application/eerste-voorkeur.js';
 import { kalenderdatum, type Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { meldingsdatumUit } from '../domain/meldingsdatum.js';
@@ -242,7 +243,7 @@ export class MeldingIndienen {
       eigen &&
       eerder.hulpvraag === invoer.hulpvraag &&
       eerder.instemmingPortaal === (invoer.instemmingPortaal === true) &&
-      eerder.emailadres === adres;
+      (await pastAdresBijInzending(opslag, eerder.cliënt, eerder.emailadres, adres));
     await opslag.schrijfAudit({
       ...actorVanInwoner(inwoner, persoon),
       handeling: zelfde ? 'melding indienen herhaald' : 'melding indienen geweigerd',

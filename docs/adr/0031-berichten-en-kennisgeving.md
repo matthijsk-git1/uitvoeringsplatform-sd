@@ -719,13 +719,14 @@ de bouw bijkwam, staat onder "Bij de bouw".
   `kennisgeving instellen` zonder het adres. Geen nieuwe tabel of kolom.
 - Een ongeldig adres geeft 422 en er ontstaat niets. De inwoner staat nog in het formulier en kan het meteen verbeteren.
 - Het adres hoort bij de inhoud van een inzending (ADR-0046). Een nieuwe poging met een ander adres krijgt 409, zodat een verbeterd adres niet
-  ongemerkt verdwijnt. Het adres van de eerste poging is te herkennen aan het tijdstip van ontvangst.
+  ongemerkt verdwijnt. Het adres van de eerste poging is te herkennen aan het tijdstip van ontvangst. Bleef er een eerdere keuze gelden, dan is
+  er geen adres vastgelegd en telt het bij een herhaling niet mee: de inwoner krijgt het eerste antwoord.
 - De pagina Berichten zegt bij iemand zonder zaak dat het adres bij de eerste melding of aanvraag wordt gevraagd.
 
 ### Gevolgen
 
 - Positief: de ontvangstbevestiging van de eerste zaak geeft al een mail.
 - Negatief: de eerste mail gaat meteen naar een adres dat niemand heeft bevestigd (dreigingsmodel KG6, open).
-- Negatief: gaf iemand in een ander tabblad net een ander adres op, dan krijgt een herhaling van dezelfde inzending 409 in plaats van het eerste
-  antwoord. De melding of aanvraag staat er dan wel.
+- Negatief: gaf iemand in een ander tabblad net een ander adres op, dan vervalt het tweede adres zonder melding. De geldende keuze staat onder
+  Berichten.
 - Omkeerbaarheid: hoog. Het veld kan weg; de voorkeuren die er zijn, blijven gewone voorkeuren.

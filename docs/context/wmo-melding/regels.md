@@ -842,7 +842,8 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
     - Een eerdere keuze, ook een afmelding, blijft gelden, ook als een melding en een aanvraag tegelijk binnenkomen.
     - Geen geldige vorm: `422` met reden `geen geldig e-mailadres` en een auditregel van de weigering; er ontstaat geen melding of aanvraag.
     - Een adres zonder instemming geeft `400`: zonder berichten komt er geen mail.
-    - Het adres hoort bij de inhoud van een inzending (RG13): dezelfde sleutel met een ander adres is een andere inzending.
+    - Het adres hoort bij de inhoud van een inzending (RG13): dezelfde sleutel met een ander adres is een andere inzending. Bleef er een eerdere
+      keuze gelden, dan telt het adres niet mee, en krijgt een herhaling het eerste antwoord.
     - Zonder zaak bewaart de gemeente geen adres. De pagina Berichten zegt dat het bij de eerste melding of aanvraag wordt gevraagd.
   - De kennisgeving: binnen 48 uur nadat een bericht toegankelijk werd een e-mail op het opgegeven adres, dat
     er een bericht klaarstaat (art. 2:10 lid 1). De 48 uur lopen door het weekend (B-006 art. 4 onder a) [F];

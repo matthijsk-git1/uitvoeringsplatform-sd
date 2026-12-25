@@ -398,6 +398,10 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Besluit voorbereiden, De API weigert het opslaan (422): de einddatum ligt vóór de ingangsdatum](werkplek/besluit-voorbereiden--opslaan-geweigerd.png)
 
+#### Een typefout in het jaartal (422): de uitleg staat bij het veld
+
+![Besluit voorbereiden, Een typefout in het jaartal (422): de uitleg staat bij het veld](werkplek/besluit-voorbereiden--ingangsdatum-voor-2015.png)
+
 #### Aanbieden terwijl een verplicht deel ontbreekt (422): wat ontbreekt
 
 ![Besluit voorbereiden, Aanbieden terwijl een verplicht deel ontbreekt (422): wat ontbreekt](werkplek/besluit-voorbereiden--aanbieden-onvolledig.png)
@@ -1005,6 +1009,10 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 #### Aanbieden geweigerd: het kind heeft zijn woonplaats in een andere gemeente
 
 ![Besluit voorbereiden (jeugd), Aanbieden geweigerd: het kind heeft zijn woonplaats in een andere gemeente](werkplek/jeugd-besluit--niet-aangeboden.png)
+
+#### Een ingangsdatum ver na de aanvraag: het scherm noemt dat, en opslaan kan gewoon
+
+![Besluit voorbereiden (jeugd), Een ingangsdatum ver na de aanvraag: het scherm noemt dat, en opslaan kan gewoon](werkplek/jeugd-besluit--datum-valt-op.png)
 
 #### Intussen in een ander scherm opgeslagen (409): wat hier is geschreven blijft staan
 

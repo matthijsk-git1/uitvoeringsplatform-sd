@@ -63,6 +63,9 @@ describe('R-028 de vorm van het concept', () => {
   it.each([
     [{ ingangsdatum: '2027-02-30' }, 'ingangsdatum is geen datum'],
     [{ einddatum: 'morgen' }, 'einddatum is geen datum'],
+    [{ ingangsdatum: '0000-01-01' }, 'ingangsdatum is geen datum'],
+    [{ ingangsdatum: '2014-12-31' }, 'ingangsdatum voor 2015'],
+    [{ einddatum: '0027-08-31' }, 'einddatum voor 2015'],
     [{ ingangsdatum: '2027-03-01', einddatum: '2027-02-28' }, 'einddatum voor de ingangsdatum'],
     [{ omvang: { volume: 0 } }, 'volume is geen positief geheel getal'],
     [{ omvang: { volume: 1.5 } }, 'volume is geen positief geheel getal'],
@@ -83,6 +86,14 @@ describe('R-028 de vorm van het concept', () => {
     [{ motivering: 'x'.repeat(MOTIVERING_MAX + 1) }, 'motivering te lang'],
   ])('%j: %s', (invoer, fout) => {
     expect(toetsConceptinvoer(invoer)).toEqual({ geldig: false, fout });
+  });
+
+  it('GC-218: een ingangsdatum met het jaartal 0027 of 2014 kan niet; de eerste dag van de Wmo 2015 wel', () => {
+    const datums = (ingangsdatum: string) => toetsConceptinvoer({ ...VOLLEDIG, ingangsdatum });
+
+    expect(datums('0027-01-04')).toEqual({ geldig: false, fout: 'ingangsdatum voor 2015' });
+    expect(datums('2014-12-31')).toEqual({ geldig: false, fout: 'ingangsdatum voor 2015' });
+    expect(datums('2015-01-01')).toMatchObject({ geldig: true, inhoud: { ingangsdatum: '2015-01-01' } });
   });
 
   it('R-031: de eenheid en de frequentie komen uit de lijsten van de standaard (B-056)', () => {

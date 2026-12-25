@@ -134,6 +134,20 @@ export const scherm: Scherm = {
       klaar: (pagina) => pagina.getByRole('alert').getByText(/De einddatum ligt vóór de ingangsdatum/),
     },
     {
+      naam: 'ingangsdatum-voor-2015',
+      beschrijving: 'Een typefout in het jaartal (422): de uitleg staat bij het veld',
+      adres,
+      bff: {
+        [BESCHIKKING]: ok(conceptVolledig),
+        [OPSLAAN]: { status: 422, lichaam: { reden: 'ingangsdatum voor 2015' } },
+      },
+      async handeling(pagina) {
+        await pagina.getByLabel('Ingangsdatum').fill('0027-12-07');
+        await pagina.getByRole('button', { name: 'Concept opslaan' }).click();
+      },
+      klaar: (pagina) => pagina.getByRole('alert').getByText(/De ingangsdatum ligt vóór 2015/),
+    },
+    {
       naam: 'aanbieden-onvolledig',
       beschrijving: 'Aanbieden terwijl een verplicht deel ontbreekt (422): wat ontbreekt',
       adres,

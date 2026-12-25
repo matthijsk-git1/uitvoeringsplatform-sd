@@ -47,6 +47,7 @@ describe('de keuzes en grenzen van Jeugd in de werkplek', () => {
   it('zijn die van de API', () => {
     const ouder = domein('andere-ouder');
     const beoordeling = domein('beoordeling');
+    const bericht = api('berichtenverkeer/domain/toewijzingsbericht');
 
     expect(lijst(ouder, 'ANDERE_OUDER_UITKOMSTEN')).toEqual([...ANDERE_OUDER_UITKOMSTEN]);
     expect(lijst(ouder, 'CONTACTMANIEREN')).toEqual([...CONTACTMANIEREN]);
@@ -71,8 +72,8 @@ describe('de keuzes en grenzen van Jeugd in de werkplek', () => {
       MOTIVERING_MAX,
       REDEN_MAX,
     ]);
-    expect(lijst(domein('besluit'), 'EENHEDEN')).toEqual([...EENHEDEN]);
-    expect(lijst(domein('besluit'), 'FREQUENTIES')).toEqual([...FREQUENTIES]);
+    expect(lijst(bericht, 'EENHEDEN')).toEqual([...EENHEDEN]);
+    expect(lijst(bericht, 'FREQUENTIES')).toEqual([...FREQUENTIES]);
     expect(beoordeling).toContain(`export const MAX_ONDERDEEL = ${MAX_ONDERDEEL};`);
     expect(beoordeling).toContain(`export const MAX_VERANTWOORDELIJKE = ${MAX_VERANTWOORDELIJKE};`);
     for (const deel of BEOORDELINGSDELEN) expect(beoordeling).toContain(`['${deel}', `);

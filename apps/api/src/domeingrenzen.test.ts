@@ -23,6 +23,7 @@ const GEDEELD = [
   'gemeente',
   'gezondheid',
   'grote-json.ts',
+  'herverdeling',
   'ik',
   'intrekking',
   'inzending',
@@ -212,6 +213,27 @@ function laagovertredingen(bestand: Bestand): string[] {
     .filter((doel) => !mag(doel))
     .map((doel) => `${pad}: importeert ${doel}`);
 }
+
+/** Bestanden met productiecode waarin dit staat. Een migratie telt niet: die verandert nooit en heeft haar eigen kopie. */
+const waarStaat = (patroon: RegExp): string[] =>
+  bestanden
+    .filter((b) => !isTest(b.pad) && !b.pad.startsWith('database/migraties/') && patroon.test(b.tekst))
+    .map((b) => b.pad);
+
+describe('een regel die niet van één domein is, staat één keer in de code (AUD-090)', () => {
+  it.each([
+    ['de zes weken van een termijn', /= 42;/, 'kalender/domain/zes-weken.ts'],
+    ['de redenen om te herverdelen', /\[[^\]]*'te hoge belasting'/, 'herverdeling/domain/reden.ts'],
+    [
+      'de eenheden van de iStandaarden',
+      /\[[^\]]*'stuks \(inspanning\)'/,
+      'berichtenverkeer/domain/toewijzingsbericht.ts',
+    ],
+    ['de frequenties van de iStandaarden', /\[[^\]]*'per maand'/, 'berichtenverkeer/domain/toewijzingsbericht.ts'],
+  ])('%s', (_wat, patroon, plek) => {
+    expect(waarStaat(patroon)).toEqual([plek]);
+  });
+});
 
 describe('de grens tussen de domeinen (ADR-0042)', () => {
   it('elke map en elk los bestand onder src is ingedeeld, en wat hier staat, bestaat', () => {

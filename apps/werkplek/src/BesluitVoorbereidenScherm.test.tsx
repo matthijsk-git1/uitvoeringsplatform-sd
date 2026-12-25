@@ -407,6 +407,42 @@ describe('de conceptbeschikking (R-028)', () => {
     expect((await screen.findByRole('alert')).textContent).toBe(tekst);
   });
 
+  it.each([
+    ['ingangsdatum', 'Ingangsdatum'],
+    ['einddatum', 'Einddatum'],
+  ])('een %s vóór 2015: de uitleg bij het veld, met de focus erop (GC-218)', async (naam, label) => {
+    bff.routes[BESCHIKKING] = ok(conceptVolledig);
+    bff.routes[OPSLAAN] = () => ({ status: 422, lichaam: { message: 'een zin', reden: `${naam} voor 2015` } });
+    open();
+    await kaart('Wat je invult');
+    fireEvent.change(veld(label), { target: { value: '0027-01-04' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Concept opslaan' }));
+
+    await waitFor(() => expect(document.activeElement).toBe(veld(label)));
+    expect(veld(label).getAttribute('aria-invalid')).toBe('true');
+    expect(document.getElementById(`concept-${naam}-fout`)?.textContent).toContain('Controleer het jaartal.');
+    expect(screen.getByRole('alert').textContent).toContain('Het concept is niet opgeslagen.');
+    expect((veld(label) as HTMLInputElement).value).toBe('0027-01-04');
+
+    bff.routes[OPSLAAN] = ok(conceptVolledig);
+    fireEvent.click(screen.getByRole('button', { name: 'Concept opslaan' }));
+    await screen.findByText('Het concept is opgeslagen.');
+    expect(veld(label).getAttribute('aria-invalid')).toBeNull();
+  });
+
+  it('een ingangsdatum die ver van de aanvraag ligt, valt op; opslaan kan gewoon (AUD-047)', async () => {
+    bff.routes[BESCHIKKING] = ok(conceptVolledig);
+    bff.routes[OPSLAAN] = ok(conceptVolledig);
+    open();
+    await kaart('Wat je invult');
+    expect(screen.queryByText(/Controleer het jaartal/)).toBeNull();
+    fireEvent.change(veld('Ingangsdatum'), { target: { value: '2072-12-07' } });
+
+    expect(screen.getByText(/^De ingangsdatum, 7 december 2072, ligt meer dan een jaar na de aanvraag/)).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: 'Concept opslaan' }));
+    await waitFor(() => expect(verzoekenNaar(OPSLAAN)).toHaveLength(1));
+  });
+
   it('vergelijkt na een conflict en slaat pas na opnieuw klikken op met de geziene versie', async () => {
     bff.routes[BESCHIKKING] = ok(zonderConcept);
     bff.routes[OPSLAAN] = () => ({ status: 409, lichaam: { reden: 'concept veranderd' } });

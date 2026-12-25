@@ -1,3 +1,4 @@
+import { Datumcontrole } from './Datumcontrole';
 import { useFocusNa } from './focus-na';
 import { ConceptVergelijken, toegangVerloren } from './ConceptVergelijken';
 import { Button } from '@nl-design-system-candidate/button-react';
@@ -94,10 +95,22 @@ const CONCEPTFOUTEN: Record<string, string> = {
   'motivering te lang': 'De motivering is te lang: hoogstens 10.000 tekens.',
   'ingangsdatum is geen datum': 'De ingangsdatum is geen datum.',
   'einddatum is geen datum': 'De einddatum is geen datum.',
+  'ingangsdatum voor 2015':
+    'De ingangsdatum ligt vóór 2015, en toen gold de Wmo 2015 nog niet. Controleer het jaartal.',
+  'einddatum voor 2015': 'De einddatum ligt vóór 2015, en toen gold de Wmo 2015 nog niet. Controleer het jaartal.',
   'einddatum voor de ingangsdatum': 'De einddatum ligt vóór de ingangsdatum.',
   'volume is geen positief geheel getal': 'Het volume is geen heel getal boven nul.',
   'eenheid staat niet in de lijst': 'Kies een eenheid uit de lijst.',
   'frequentie staat niet in de lijst': 'Kies een frequentie uit de lijst.',
+};
+
+/** Bij welk veld een fout over een datum hoort: daar staat de uitleg ook, en daar gaat de focus heen. */
+const DATUMVELDEN: Readonly<Record<string, 'ingangsdatum' | 'einddatum'>> = {
+  'ingangsdatum is geen datum': 'ingangsdatum',
+  'ingangsdatum voor 2015': 'ingangsdatum',
+  'einddatum is geen datum': 'einddatum',
+  'einddatum voor 2015': 'einddatum',
+  'einddatum voor de ingangsdatum': 'einddatum',
 };
 
 function conceptfout(
@@ -405,6 +418,7 @@ function Voorbereiden({
   const opgeslagen = formulierVan(b.concept);
   const [formulier, zetFormulier] = useState<Formulier>(opgeslagen);
   const [fout, zetFout] = useState<string | null>(null);
+  const [datumfout, zetDatumfout] = useState<{ veld: 'ingangsdatum' | 'einddatum'; tekst: string | undefined }>();
   const [bericht, zetBericht] = useState('');
   const [bezig, zetBezig] = useState(false);
   const ingetrokken = b.stand === 'ingetrokken';
@@ -421,6 +435,7 @@ function Voorbereiden({
     gebeurtenis.preventDefault();
     if (bezig || nieuw) return;
     zetBericht('');
+    zetDatumfout(undefined);
     const invoer = invoerVan(formulier);
     if (invoer === undefined) {
       zetFout(`${CONCEPTFOUTEN['volume is geen positief geheel getal']} Het concept is niet opgeslagen.`);
@@ -449,6 +464,11 @@ function Voorbereiden({
       }
     } else {
       zetFout(conceptfout(uitkomst, 'opgeslagen'));
+      const veld = uitkomst.status === 422 ? DATUMVELDEN[uitkomst.reden] : undefined;
+      if (uitkomst.status === 422 && veld !== undefined) {
+        zetDatumfout({ veld, tekst: CONCEPTFOUTEN[uitkomst.reden] });
+        focusNa(`concept-${veld}`);
+      }
     }
     zetBezig(false);
   }
@@ -569,7 +589,11 @@ function Voorbereiden({
                 />
               )}
             </Veld>
-            <Veld id="concept-ingangsdatum" label="Ingangsdatum">
+            <Veld
+              id="concept-ingangsdatum"
+              label="Ingangsdatum"
+              fout={datumfout?.veld === 'ingangsdatum' ? datumfout.tekst : undefined}
+            >
               {(koppeling) => (
                 <input
                   type="date"
@@ -581,7 +605,11 @@ function Voorbereiden({
                 />
               )}
             </Veld>
-            <Veld id="concept-einddatum" label="Einddatum">
+            <Veld
+              id="concept-einddatum"
+              label="Einddatum"
+              fout={datumfout?.veld === 'einddatum' ? datumfout.tekst : undefined}
+            >
               {(koppeling) => (
                 <input
                   type="date"
@@ -593,6 +621,11 @@ function Voorbereiden({
                 />
               )}
             </Veld>
+            <Datumcontrole
+              ingangsdatum={formulier.ingangsdatum}
+              einddatum={formulier.einddatum}
+              aanvraagdatum={b.aanvraag.aanvraagdatum}
+            />
             <Veld id="concept-volume" label="Omvang: volume" uitleg="Een heel getal, zoals 3.">
               {(koppeling) => (
                 <input

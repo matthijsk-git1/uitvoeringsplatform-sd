@@ -1,4 +1,5 @@
 import type { GemeenteId } from '../../gemeente/gemeente.js';
+import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import type { NaamVanDeel } from '../domain/beoordeling.js';
 import {
   type Besluitdeel,
@@ -44,6 +45,8 @@ import type { Toewijzingsberichten } from './toewijzingsberichten.js';
 /** Het besluit zoals de consulent het voorbereidt; versie 0 en lege delen als er nog niets is. */
 export interface BesluitVoorDeConsulent extends Besluitinhoud {
   readonly aanvraag: string;
+  /** Zo ziet de consulent of de ingangsdatum daarbij past. */
+  readonly datumVanOntvangst: Kalenderdatum;
   readonly stand: Besluitstand;
   /** Het concept was aangeboden, maar daarna wijzigde de gemeente wie er ondertekent: bied het opnieuw aan. */
   readonly inrichtingVeranderd: boolean;
@@ -66,6 +69,7 @@ export interface BesluitVoorDeConsulent extends Besluitinhoud {
 
 export const BESLUIT_VOORBEREIDEN_VELDEN = [
   'aanvraag',
+  'datumVanOntvangst',
   'stand',
   'inrichtingVeranderd',
   'versie',
@@ -89,12 +93,13 @@ export const BESLUIT_VOORBEREIDEN_VELDEN = [
 async function voorDeConsulent(
   opslag: Jeugdwerkopslag,
   gemeente: GemeenteId,
-  aanvraag: Pick<Jeugdaanvraag, 'id' | 'voorziening'>,
+  aanvraag: Pick<Jeugdaanvraag, 'id' | 'voorziening' | 'datumVanOntvangst'>,
 ): Promise<BesluitVoorDeConsulent> {
   const { stukken, stand, beoordelingOntbreekt, inrichtingVeranderd } = await leesBesluit(opslag, aanvraag.id);
   const inhoud = stukken.laatste?.inhoud ?? LEGE_BESLUITINHOUD;
   return {
     aanvraag: aanvraag.id,
+    datumVanOntvangst: aanvraag.datumVanOntvangst,
     stand,
     inrichtingVeranderd,
     versie: stukken.laatste?.versie ?? 0,

@@ -1,3 +1,5 @@
+import { type Herverdeelreden, type Redenfout, toetsReden } from '../../herverdeling/domain/reden.js';
+
 // R-041 Behandelen: wie de zaak heeft (docs/context/jeugd/regels.md). Eigen productregel [P], geen wettelijke eis. Zonder
 // framework, klok of opslag.
 // - Een aanvraag heeft een rij toewijzingen; de laatste geldt. De stand volgt daaruit en staat nergens (ADR-0029).
@@ -5,11 +7,8 @@
 // - [P] De eerste toewijzing heeft geen reden, want er is niemand van wie de zaak weggaat. Herverdelen heeft er een, uit
 //   dezelfde lijst als bij de Wmo (R-010): te tellen, en de inhoud over het gezin blijft uit een veld dat daar niet voor is.
 
-export const HERVERDEELREDENEN = ['afwezig', 'uit dienst', 'te hoge belasting', 'anders'] as const;
-
-export type Herverdeelreden = (typeof HERVERDEELREDENEN)[number];
-
-const MAX_TOELICHTING = 500;
+export { HERVERDEELREDENEN } from '../../herverdeling/domain/reden.js';
+export type { Herverdeelreden };
 
 /** De toewijzing die nu geldt. */
 export interface HuidigeToewijzing {
@@ -35,10 +34,7 @@ export function standVan(
 /** De invoerfouten bij toewijzen, als vaste waarden (422 met `reden`). */
 export type Toewijsfout =
   | 'consulent ontbreekt'
-  | 'reden ontbreekt'
-  | 'onbekende reden'
-  | 'toelichting ontbreekt'
-  | 'toelichting te lang'
+  | Redenfout
   | 'reden hoort niet bij een eerste toewijzing'
   | 'nieuwe consulent is dezelfde als de huidige';
 
@@ -65,12 +61,7 @@ export function toetsToewijzing(huidig: string | null, invoer: Toewijsinvoer): T
     return { geldig: true, reden: null, toelichting: null };
   }
   if (invoer.naar === huidig) return { geldig: false, fout: 'nieuwe consulent is dezelfde als de huidige' };
-  if (reden === '') return { geldig: false, fout: 'reden ontbreekt' };
-  const bekend = HERVERDEELREDENEN.find((r) => r === reden);
-  if (bekend === undefined) return { geldig: false, fout: 'onbekende reden' };
-  if (toelichting.length > MAX_TOELICHTING) return { geldig: false, fout: 'toelichting te lang' };
-  if (bekend === 'anders' && toelichting === '') return { geldig: false, fout: 'toelichting ontbreekt' };
-  return { geldig: true, reden: bekend, toelichting: toelichting === '' ? null : toelichting };
+  return toetsReden(reden, toelichting);
 }
 
 /** De volgorde van een werkvoorraad van Jeugd: wat het eerst besloten moet zijn bovenaan; zonder einddatum onderaan. */

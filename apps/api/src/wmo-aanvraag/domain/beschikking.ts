@@ -1,5 +1,6 @@
-import { eersteWerkdagVanaf, type GeenWerkdag, geenWerkdagVolgensAtw } from '../../kalender/domain/feestdagen.js';
-import { type Kalenderdatum, formatteerLang, plusDagen } from '../../kalender/domain/kalenderdatum.js';
+import type { GeenWerkdag } from '../../kalender/domain/feestdagen.js';
+import { type Kalenderdatum, formatteerLang } from '../../kalender/domain/kalenderdatum.js';
+import { zesWekenVanaf } from '../../kalender/domain/zes-weken.js';
 import type { Voorziening } from './aanvraag.js';
 import {
   type Conceptinhoud,
@@ -22,8 +23,6 @@ import {
 //   juridische toets (R-030).
 // Het domein leest de klok niet: de dag van bekendmaken komt binnen als parameter.
 
-const ZES_WEKEN_IN_DAGEN = 42;
-
 export interface Bezwaartermijn {
   readonly regel: 'R-030';
   /** De dag van bekendmaken; de termijn begint de dag erna (art. 6:8 lid 1). */
@@ -38,15 +37,14 @@ export interface Bezwaartermijn {
 
 /** [A] De laatste dag van de bezwaartermijn (concept-case GC-151). Buiten de feestdagentabel een fout (ADR-0015). */
 export function bepaalBezwaartermijn(dagVanBekendmaken: Kalenderdatum): Bezwaartermijn {
-  const zesWekenNaBekendmaken = plusDagen(dagVanBekendmaken, ZES_WEKEN_IN_DAGEN);
-  const reden = geenWerkdagVolgensAtw(zesWekenNaBekendmaken);
+  const { zesWekenErna, laatsteDag, verschuiving } = zesWekenVanaf(dagVanBekendmaken);
   return {
     regel: 'R-030',
     dagVanBekendmaken,
-    zesWekenNaBekendmaken,
-    laatsteDag: eersteWerkdagVanaf(zesWekenNaBekendmaken),
-    verschuiving: reden === null ? null : { van: zesWekenNaBekendmaken, reden },
-    bronnen: reden === null ? ['B-007'] : ['B-007', 'B-006'],
+    zesWekenNaBekendmaken: zesWekenErna,
+    laatsteDag,
+    verschuiving,
+    bronnen: verschuiving === null ? ['B-007'] : ['B-007', 'B-006'],
   };
 }
 

@@ -154,6 +154,7 @@ describe('het concept', () => {
     const leeg = await voorbereiden.inzien(JASMIJN, 'JA-1');
     expect(Object.keys(leeg).sort()).toEqual([...BESLUIT_VOORBEREIDEN_VELDEN].sort());
     expect(leeg).toMatchObject({
+      datumVanOntvangst: '2027-02-08',
       stand: 'geen concept',
       versie: 0,
       opgeslagenOp: null,

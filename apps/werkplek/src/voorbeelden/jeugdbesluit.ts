@@ -8,6 +8,7 @@ export const schema = jeugdbesluitVoorbereidenSchema;
 /** Nog niets opgeslagen; de beoordeling en de woonplaats ontbreken ook. */
 export const leegJeugdbesluit: JeugdbesluitVoorbereiden = {
   aanvraag: 'JA-1',
+  datumVanOntvangst: '2027-02-08',
   stand: 'geen concept',
   inrichtingVeranderd: false,
   versie: 0,

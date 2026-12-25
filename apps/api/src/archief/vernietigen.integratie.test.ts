@@ -565,6 +565,24 @@ describe('vernietigen tegen de database (R-036, ADR-0041)', () => {
     expect(herkomsten.map((h) => h.id).sort()).toEqual([metMelding.herkomst, metContact.herkomst].sort());
   });
 
+  it('een bericht zonder zaak houdt de persoon niet vast: na een herstel gaat hij gewoon mee (R-036, AUD-039)', async () => {
+    const { persoon } = await maakPersoon();
+    const zaak = await maakVolleZaak(persoon);
+    // Wat stap 10 van het herstel schrijft voor wie zijn voorkeur na de back-up wijzigde, met een mislukte kennisgeving.
+    const bericht = id(`B-HERSTEL-${zaak.melding}`);
+    await sql`insert into bericht (id, persoon, melding, soort, inhoud, toegankelijk_op)
+      values (${bericht}, ${persoon}, null, 'voorkeur opnieuw instellen', '{}', ${OP})`.execute(vd);
+    await sql`update kennisgeving_opnieuw_instellen set bericht = ${bericht} where persoon = ${persoon}`.execute(vd);
+    await sql`insert into kennisgevingverzending (bericht, tijdstip, uitkomst, reden)
+      values (${bericht}, ${OP}, 'niet verstuurd', 'geen adres')`.execute(vd);
+    await geefAkkoord(zaak.melding);
+
+    const verslag = await vernietigen().ronde(vlietdorp, { voerUit: true, zaken: [zaak.melding] });
+
+    expect(verslag).toMatchObject({ vernietigd: [zaak.melding], personen: 1 });
+    expect(Object.entries(await rijenVan(zaak, persoon)).filter(([, n]) => n !== 0)).toEqual([]);
+  });
+
   it('de persoon blijft als alleen een ander domein hem kent, en gaat mee als geen domein hem kent (ADR-0042, V-J22)', async () => {
     // Een nagebootst domein, om beide antwoorden te zien; met de tabellen van Jeugd zelf: `wmo-en-jeugd.integratie.test.ts`
     // (V-J22). De transactie gaat terug.

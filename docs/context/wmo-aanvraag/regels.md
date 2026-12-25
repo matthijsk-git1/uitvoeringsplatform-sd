@@ -189,6 +189,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - B-001, Wmo 2015 art. 2.3.5 lid 1 en 3 [F]: het college beslist op de aanvraag en houdt rekening met de uitkomsten
     van het onderzoek. Art. 2.1.3 lid 2 [F]: criteria staan in de verordening; die is er hier niet.
   - B-051 r.o. 4.4.2 tot en met 4.4.4 [F]: de volgorde van het onderzoek.
+  - B-088 [F]: het college verstrekt maatwerkvoorzieningen op grond van de Wmo 2015 vanaf 2015-01-01.
   - B-002 [F]: wat een toewijzing nodig heeft (ingangsdatum; omvang en einddatum onder voorwaarden; zie R-031).
   - Het vaste sjabloon, de lijst met voorzieningen en "alleen toekennen": eigen productregel [P] (besluit 7). I-013
     als praktijk: beschikkingen uit sjablonen met tekstonderdelen.
@@ -211,7 +212,10 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     - de motivering: vrije tekst die niet leeg mag zijn. Het scherm biedt de volgorde van het onderzoek als kopjes
       ter hulp; het systeem dwingt die niet af;
     - de ingangsdatum, de einddatum en de omvang (volume, eenheid en frequentie) van de voorziening, omdat de
-      toewijzing ze nodig heeft (R-031). [A] De einddatum ligt niet vóór de ingangsdatum. [F] De eenheid en de
+      toewijzing ze nodig heeft (R-031). [A] De einddatum ligt niet vóór de ingangsdatum. [P] Een
+      ingangsdatum of einddatum vóór 2015-01-01 is `422` (`ingangsdatum voor 2015`, `einddatum voor 2015`; GC-218): toen gold de Wmo
+      2015 nog niet (B-088 [F]), dus het is een typefout in het jaartal (AUD-047). [P] Het scherm noemt een ingangsdatum die vóór de
+      aanvraag of meer dan een jaar erna ligt, en een einddatum meer dan tien jaar na de ingangsdatum; opslaan kan dan gewoon. [F] De eenheid en de
       frequentie komen uit de lijsten van de standaard (B-056): minuut, uur, etmaal, dagdeel, stuks (output), euro of
       stuks (inspanning); per dag, per week, per maand of totaal. Een andere waarde is `422`. Verder toetst het
       systeem de inhoud niet;
@@ -250,7 +254,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     juridische toets.
   - [Q] Het verslag is geen advies in de zin van B-007 art. 3:49 [A] (besluit 7).
   - [Q] Sjablonen per gemeente en per voorziening (I-013): een wens zonder bron.
-- Golden cases: GC-144, GC-145 en GC-146; GC-192, GC-194 en GC-195; GC-212 en GC-213
+- Golden cases: GC-144, GC-145 en GC-146; GC-192, GC-194 en GC-195; GC-212, GC-213 en GC-218
 - Code: het sjabloon, de vorm en wat ontbreekt in `apps/api/src/wmo-aanvraag/domain/conceptbeschikking.ts`; opslaan en
   aanbieden in `application/beschikking-voorbereiden.ts` (`GET /meldingen/:id/beschikking`,
   `PUT /meldingen/:id/beschikking/concept` en `POST /meldingen/:id/beschikking/aanbieden`, stap B6). Eenheid en

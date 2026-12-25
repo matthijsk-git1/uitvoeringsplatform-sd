@@ -176,7 +176,8 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     database en in de objectopslag, met alle versies. Eerst de lock op de melding (ADR-0033).
   - **De persoon** gaat mee als dit zijn laatste zaak was en er geen contactmoment van hem is; anders blijft hij
     (P9). Dat geldt over alle domeinen heen: kent een ander domein hem nog, dan blijft hij ook (ADR-0042; R-046 in
-    `docs/context/jeugd/regels.md`). De uitvoer zegt niet waarom iemand blijft.
+    `docs/context/jeugd/regels.md`). De uitvoer zegt niet waarom iemand blijft. Een bericht dat bij geen zaak hoort (het
+    bericht na een herstel, R-021) houdt hem niet vast en gaat met hem mee [P].
   - Per zaak ontstaat een **verklaring van vernietiging**: het nummer van de zaak, de categorie en de grondslag, de
     laatste wijziging en de vroegste dag van vernietigen, het tijdstip, het systeem, hoe er vernietigd is, wie
     akkoord gaf (het ID van de medewerker) en het aantal documenten. Geen naam, geen BSN, geen adres en geen tekst

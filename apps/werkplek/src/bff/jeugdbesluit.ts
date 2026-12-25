@@ -18,7 +18,7 @@ import { type Jeugdhandeling, stuurHandeling } from './jeugdhandeling';
 // De motivering is vrije tekst over een kind: nooit in browseropslag of in een log. De stand, wat ontbreekt en wat er in de
 // weg staat, komen uit de API.
 
-/** De lijsten van iJw 3.2 (`apps/api/src/jeugd/domain/besluit.ts`); een andere waarde weigert de API (422). */
+/** De lijsten van iJw 3.2 (`apps/api/src/berichtenverkeer/domain/toewijzingsbericht.ts`); een andere waarde weigert de API (422). */
 export const EENHEDEN = ['minuut', 'uur', 'etmaal', 'dagdeel', 'stuks (output)', 'euro', 'stuks (inspanning)'] as const;
 export const FREQUENTIES = ['per dag', 'per week', 'per maand', 'totaal'] as const;
 /** De grens van de API, hier alleen voor de uitleg. */
@@ -83,6 +83,7 @@ export const besluitbriefSchema = vastgesteldBesluitSchema.extend({ aanvraag: z.
 export const jeugdbesluitVoorbereidenSchema = z
   .object({
     aanvraag: z.string(),
+    datumVanOntvangst: z.string(),
     stand: besluitstandSchema,
     /** Het concept was aangeboden, maar daarna wijzigde de gemeente wie er ondertekent: opnieuw aanbieden (R-043). */
     inrichtingVeranderd: z.boolean(),

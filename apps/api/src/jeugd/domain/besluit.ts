@@ -1,6 +1,12 @@
-import { eersteWerkdagVanaf } from '../../kalender/domain/feestdagen.js';
-import { formatteerLang, type Kalenderdatum, kalenderdatum, plusDagen } from '../../kalender/domain/kalenderdatum.js';
+import {
+  EENHEDEN,
+  type Eenheid,
+  FREQUENTIES,
+  type Frequentie,
+} from '../../berichtenverkeer/domain/toewijzingsbericht.js';
+import { formatteerLang, type Kalenderdatum, kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { toetsVerzenddag as toetsVerzenddagVanBrief, type Verzenddagfout } from '../../kalender/domain/verzenddag.js';
+import { zesWekenVanaf } from '../../kalender/domain/zes-weken.js';
 import type { RedenAndereOuder } from './andere-ouder.js';
 import { type Gezagsuitkomst, LEEFTIJDSGRENS } from './bevoegdheid.js';
 import type { RedenWoonplaats } from './woonplaats.js';
@@ -20,13 +26,9 @@ import type { RedenWoonplaats } from './woonplaats.js';
 /** De versie van de vaste tekst; ze gaat mee in het besluit. */
 export const SJABLOONVERSIE = '2026-12';
 
-/** [F] B-062, `LDT_Eenheid`. */
-export const EENHEDEN = ['minuut', 'uur', 'etmaal', 'dagdeel', 'stuks (output)', 'euro', 'stuks (inspanning)'] as const;
-export type Eenheid = (typeof EENHEDEN)[number];
-
-/** [F] B-062, `LDT_Frequentie`; `totaal` is binnen de geldigheidsduur van de toewijzing. */
-export const FREQUENTIES = ['per dag', 'per week', 'per maand', 'totaal'] as const;
-export type Frequentie = (typeof FREQUENTIES)[number];
+/** [F] B-062, `LDT_Eenheid` en `LDT_Frequentie`: dezelfde lijsten als bij de Wmo. */
+export { EENHEDEN, FREQUENTIES };
+export type { Eenheid, Frequentie };
 
 /** [P] Grenzen tegen misbruik. */
 export const MOTIVERING_MAX = 10_000;
@@ -77,12 +79,20 @@ export interface Besluitinvoer {
   readonly telefoonOuder?: string | undefined;
 }
 
+/**
+ * Vanaf deze dag beslist het college op grond van de Jeugdwet (B-089 [F]). Een ingangsdatum of einddatum daarvoor kan dus niet, en is
+ * bijna altijd een typefout in het jaartal (R-043; AUD-047).
+ */
+const EERSTE_DAG_JEUGDWET = kalenderdatum('2015-01-01');
+
 /** De invoerfouten, als vaste waarden (422 met `reden`). */
 export type Besluitfout =
   | 'onbekende aanbieder'
   | 'motivering te lang'
   | 'ingangsdatum is geen datum'
   | 'einddatum is geen datum'
+  | 'ingangsdatum voor 2015'
+  | 'einddatum voor 2015'
   | 'einddatum voor de ingangsdatum'
   | 'volume is geen positief geheel getal'
   | 'eenheid staat niet in de lijst'
@@ -134,8 +144,10 @@ export function toetsBesluitinvoer(
   if (motivering !== null && motivering.length > MOTIVERING_MAX) return fout('motivering te lang');
   const ingangsdatum = leesDag(invoer.ingangsdatum);
   if (ingangsdatum === undefined) return fout('ingangsdatum is geen datum');
+  if (ingangsdatum !== null && ingangsdatum < EERSTE_DAG_JEUGDWET) return fout('ingangsdatum voor 2015');
   const einddatum = leesDag(invoer.einddatum);
   if (einddatum === undefined) return fout('einddatum is geen datum');
+  if (einddatum !== null && einddatum < EERSTE_DAG_JEUGDWET) return fout('einddatum voor 2015');
   if (ingangsdatum !== null && einddatum !== null && einddatum < ingangsdatum) {
     return fout('einddatum voor de ingangsdatum');
   }
@@ -248,11 +260,9 @@ export function redenNietVaststellen(feiten: {
   return redenVoorBevoegdheid(feiten.bevoegdheid) ?? feiten.andereOuder ?? feiten.woonplaats;
 }
 
-const ZES_WEKEN_IN_DAGEN = 42;
-
 /** Buiten de feestdagentabel een fout, geen gok (ADR-0015). */
 export const laatsteDagVoorBezwaar = (bekendgemaakt: Kalenderdatum): Kalenderdatum =>
-  eersteWerkdagVanaf(plusDagen(bekendgemaakt, ZES_WEKEN_IN_DAGEN));
+  zesWekenVanaf(bekendgemaakt).laatsteDag;
 
 /** Wat het systeem invult; de consulent verandert het niet. */
 export interface VasteTekst {

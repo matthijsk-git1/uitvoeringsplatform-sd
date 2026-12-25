@@ -94,6 +94,14 @@ export const scherm: Scherm = {
       klaar: (pagina) => pagina.getByText(/^Het besluit is niet aangeboden\./),
     },
     {
+      naam: 'datum-valt-op',
+      beschrijving: 'Een ingangsdatum ver na de aanvraag: het scherm noemt dat, en opslaan kan gewoon',
+      adres: ADRES,
+      bff: { [BESLUIT]: ok(conceptJeugdbesluit) },
+      handeling: (pagina) => pagina.getByLabel('Ingangsdatum').fill('2072-03-08'),
+      klaar: (pagina) => pagina.getByText(/^De ingangsdatum, 8 maart 2072, ligt/),
+    },
+    {
       naam: 'veranderd',
       beschrijving: 'Intussen in een ander scherm opgeslagen (409): wat hier is geschreven blijft staan',
       adres: ADRES,

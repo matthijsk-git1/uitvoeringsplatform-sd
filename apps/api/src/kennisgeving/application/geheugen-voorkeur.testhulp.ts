@@ -4,10 +4,9 @@ import type { Voorkeuropslag } from './eerste-voorkeur.js';
 /** De voorkeuren voor een kennisgeving in het geheugen, voor de unittests van elk domein met berichten. */
 export type OpgeslagenVoorkeur = Kennisgevingvoorkeur & { readonly persoon: string; readonly tijdstip: string };
 
-export const voorkeurInHetGeheugen = (
-  voorkeuren: OpgeslagenVoorkeur[],
-): Pick<Voorkeuropslag, 'voorkeur' | 'voegVoorkeurToe'> => ({
+export const voorkeurInHetGeheugen = (voorkeuren: OpgeslagenVoorkeur[]): Omit<Voorkeuropslag, 'schrijfAudit'> => ({
   voorkeur: async (persoon) => voorkeuren.filter((v) => v.persoon === persoon).at(-1),
+  vergrendelVoorkeur: async () => {},
   voegVoorkeurToe: async (persoon, voorkeur, tijdstip) => void voorkeuren.push({ persoon, ...voorkeur, tijdstip }),
 });
 

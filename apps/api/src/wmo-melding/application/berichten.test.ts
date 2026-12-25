@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AuditRegel } from '../../audit/audittrail.js';
+import { MeldingBezet } from '../../bezet/melding-bezet.js';
 import { type GemeenteId, parseGemeente } from '../../gemeente/gemeente.js';
 import { GesimuleerdeBrp } from '../../personen/adapters/gesimuleerde-brp.js';
 import { parseBsn } from '../../personen/domain/koppelen.js';
@@ -49,6 +50,7 @@ function opzet() {
     'standaard',
   );
   const voorkeuren: { persoon: string; voorkeur: Kennisgevingvoorkeur; tijdstip: string }[] = [];
+  const bezet = { voorkeur: false };
   const audit: { gemeente: GemeenteId; regel: AuditRegel }[] = [];
   // Markeringen van een herstel (KG9): het volgnummer van de laatste voorkeur toen, of null.
   const markeringen: { persoon: string; voorkeur: number | null }[] = [];
@@ -70,6 +72,9 @@ function opzet() {
         bericht: async (id) => alle().find((b) => b.id === id),
         laatsteVersie: async (verslag) => laatsteVersies.get(verslag),
         voorkeur: async (p) => voorkeuren.filter((v) => v.persoon === p).at(-1)?.voorkeur,
+        vergrendelVoorkeur: async () => {
+          if (bezet.voorkeur) throw new MeldingBezet();
+        },
         voegVoorkeurToe: async (p, voorkeur, tijdstip) => void voorkeuren.push({ persoon: p, voorkeur, tijdstip }),
         moetOpnieuwInstellen: async (p) =>
           markeringen.some((m) => m.persoon === p && m.voorkeur === laatsteVoorkeur(p)),
@@ -89,6 +94,7 @@ function opzet() {
     laatsteVersies,
     melden,
     voorkeuren,
+    bezet,
     markeringen,
     laatsteVoorkeur,
     audit,
@@ -206,6 +212,17 @@ describe('berichten: randgevallen (R-021; B-007 art. 2:8)', () => {
     expect(t.voorkeuren).toEqual([]);
     const onbekend = { ...KEES, bsn: parseBsn(TESTBSN_ANDERE_GEMEENTE) };
     expect(statusVoorWeigering(await fout(t.berichten.voorkeur(onbekend)))).toBe(404);
+  });
+
+  it('legt een ander verzoek de voorkeur te lang vast, dan is het bezet: niets opgeslagen, wel een auditregel (ADR-0033)', async () => {
+    const t = opzet();
+    t.bezet.voorkeur = true;
+
+    expect(await fout(t.berichten.stelIn(KEES, { wilKennisgeving: false }))).toBeInstanceOf(MeldingBezet);
+    expect(t.voorkeuren).toEqual([]);
+    expect(t.audit.map((a) => [a.regel.handeling, a.regel.objecttype, a.regel.objectId])).toEqual([
+      ['kennisgeving instellen bezet', 'kennisgeving', 'P-1'],
+    ]);
   });
 
   // KG9 (ADR-0031, aanvulling 2026-11-14): na een herstel moet de voorkeur opnieuw worden ingesteld.

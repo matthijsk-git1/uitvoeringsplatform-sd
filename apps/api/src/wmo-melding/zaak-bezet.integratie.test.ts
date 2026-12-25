@@ -9,7 +9,10 @@ import { GesimuleerdeBrp } from '../personen/adapters/gesimuleerde-brp.js';
 import { type Bsn, parseBsn } from '../personen/domain/koppelen.js';
 import { KEES_GEGEVENS, willekeurigTestnummer } from '../testhulp/bsn.testhulp.js';
 import { STANDAARDTEAM } from '../database/migraties/0004-team.js';
+import { BerichtOpslag } from './adapters/database/bericht-opslag.js';
+import { PortaalOpslag } from './adapters/database/portaal-opslag.js';
 import { ZaakOpslag } from './adapters/database/zaak-opslag.js';
+import { Berichten } from './application/berichten.js';
 import { ContactmomentRegistreren, ContactmomentVastleggen } from './application/contactmoment.js';
 import { MeldingBezet } from '../bezet/melding-bezet.js';
 import { MeldingIndienen } from './application/melding-indienen.js';
@@ -286,5 +289,35 @@ describe('de zaakopslag bij een lock (ADR-0033, aanvulling 2026-12-05)', () => {
       },
     ]);
     expect(JSON.stringify(audit)).not.toContain(bsn);
+  });
+
+  it('de mail instellen terwijl A de voorkeur van deze persoon vasthoudt: MeldingBezet, één auditregel', async () => {
+    const bsn = await nieuwBsn();
+    const persoon = await voegPersoonToe(db, bsn);
+    const berichten = new Berichten(new PortaalOpslag(databases), new BerichtOpslag(databases), () => NU);
+
+    const { fout, wachtteOpA } = await terwijlAVasthoudt(
+      (a) => sql`select pg_advisory_xact_lock(hashtextextended(${`voorkeur:${persoon}`}, 0))`.execute(a),
+      () =>
+        berichten.stelIn(
+          { id: id('inlog-mail'), gemeente: vlietdorp, rollen: ['inwoner'], bsn },
+          { wilKennisgeving: false },
+        ),
+    );
+
+    expect(wachtteOpA).toBe(true);
+    expect(fout).toBeInstanceOf(MeldingBezet);
+    expect(await db.selectFrom('kennisgevingvoorkeur').select('id').where('persoon', '=', persoon).execute()).toEqual(
+      [],
+    );
+    expect(await auditVan(persoon)).toEqual([
+      {
+        handeling: 'kennisgeving instellen bezet',
+        objecttype: 'kennisgeving',
+        object_id: persoon,
+        actortype: 'persoon',
+        doel: 'eigen zaak volgen',
+      },
+    ]);
   });
 });

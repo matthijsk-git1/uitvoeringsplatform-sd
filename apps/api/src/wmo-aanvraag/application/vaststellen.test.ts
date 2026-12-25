@@ -481,6 +481,7 @@ describe('R-030 vaststellen en bekendmaken', () => {
             bericht: async (id) => (o.opslag.berichten as Bericht[]).find((b) => b.id === id),
             laatsteVersie: async () => undefined,
             voorkeur: async () => undefined,
+            vergrendelVoorkeur: async () => {},
             voegVoorkeurToe: async () => {},
             moetOpnieuwInstellen: async () => false,
             schrijfAudit: async (regel) => void gelezen.push(regel),

@@ -40,8 +40,13 @@ export const voorkeurIn = (
   moetOpnieuwInstellen: async (persoon) => moetOpnieuwInstellen(trx, persoon),
 });
 
-/** De app-rol voegt alleen toe; de laatste voorkeur telt. */
-export const nieuweVoorkeurIn = (trx: Transaction<Schema>): Pick<Voorkeuropslag, 'voegVoorkeurToe'> => ({
+/** De app-rol voegt alleen toe; de laatste voorkeur telt. Ze wijzigt niets, dus geen rij-lock maar een advisory lock. */
+export const nieuweVoorkeurIn = (
+  trx: Transaction<Schema>,
+): Pick<Voorkeuropslag, 'vergrendelVoorkeur' | 'voegVoorkeurToe'> => ({
+  vergrendelVoorkeur: async (persoon) => {
+    await sql`select pg_advisory_xact_lock(hashtextextended(${`voorkeur:${persoon}`}, 0))`.execute(trx);
+  },
   voegVoorkeurToe: async (persoon, voorkeur, tijdstip) => {
     await trx
       .insertInto('kennisgevingvoorkeur')

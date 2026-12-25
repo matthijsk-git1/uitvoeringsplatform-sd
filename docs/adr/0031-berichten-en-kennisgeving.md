@@ -713,7 +713,8 @@ de bouw bijkwam, staat onder "Bij de bouw".
 - De tekst: "E-mailadres (niet verplicht). Wij mailen u als er een bericht voor u klaarstaat. Dat geldt voor al uw berichten van de gemeente in
   dit portaal."
 - Het portaal vraagt het alleen als de inwoner nog niets koos. De API bewaakt dat zelf: is er al een voorkeur, ook een afmelding, dan blijft die
-  gelden.
+  gelden. Twee inzendingen tegelijk wachten daarvoor op elkaar, met een lock per persoon; kiezen onder Berichten neemt dezelfde lock en
+  telt dus altijd als laatste. Duurt het wachten te lang, dan 503 met een auditregel `... bezet` (ADR-0033).
 - De voorkeur komt er in dezelfde transactie bij als de melding of de aanvraag, met het tijdstip van ontvangst en een eigen auditregel
   `kennisgeving instellen` zonder het adres. Geen nieuwe tabel of kolom.
 - Een ongeldig adres geeft 422 en er ontstaat niets. De inwoner staat nog in het formulier en kan het meteen verbeteren.

@@ -839,7 +839,7 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
     Koos de inwoner nog niets, dan vraagt het formulier om een adres zodra hij instemt met berichten via het portaal; niet verplicht. Ook
     bij een aanvraag jeugdhulp (R-037 van jeugd). Het adres komt er in dezelfde transactie bij, met een eigen auditregel `kennisgeving
     instellen`, dus de ontvangstbevestiging geeft al een mail (GC-233).
-    - Een eerdere keuze, ook een afmelding, blijft gelden.
+    - Een eerdere keuze, ook een afmelding, blijft gelden, ook als een melding en een aanvraag tegelijk binnenkomen.
     - Geen geldige vorm: `422` met reden `geen geldig e-mailadres` en een auditregel van de weigering; er ontstaat geen melding of aanvraag.
     - Een adres zonder instemming geeft `400`: zonder berichten komt er geen mail.
     - Het adres hoort bij de inhoud van een inzending (RG13): dezelfde sleutel met een ander adres is een andere inzending.

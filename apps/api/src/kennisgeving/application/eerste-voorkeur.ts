@@ -33,13 +33,15 @@ export function opgegevenAdres(
 export interface Voorkeuropslag {
   /** De laatste voorkeur van deze persoon, of undefined als die er nooit een instelde. */
   voorkeur(persoon: string): Promise<Kennisgevingvoorkeur | undefined>;
+  /** Tot het einde van de transactie legt niemand anders voor deze persoon een voorkeur vast. */
+  vergrendelVoorkeur(persoon: string): Promise<void>;
   voegVoorkeurToe(persoon: string, voorkeur: Kennisgevingvoorkeur, tijdstip: string): Promise<void>;
   schrijfAudit(regel: AuditRegel): Promise<void>;
 }
 
 /**
  * Legt het adres vast als eerste voorkeur, met een eigen auditregel zonder het adres. Koos de inwoner al eerder, ook als dat
- * "geen e-mail" was, dan blijft die keuze gelden. Het tijdstip is dat van ontvangst: daaraan herkent een herhaling welk adres
+ * "geen e-mail" was, dan blijft die keuze gelden; daarom eerst de lock en dan pas kijken. Het tijdstip is dat van ontvangst: daaraan herkent een herhaling welk adres
  * bij de inzending hoorde (ADR-0046).
  */
 export async function legEersteVoorkeurVast(
@@ -49,7 +51,9 @@ export async function legEersteVoorkeurVast(
   adres: string | undefined,
   tijdstip: string,
 ): Promise<void> {
-  if (adres === undefined || (await opslag.voorkeur(persoon)) !== undefined) return;
+  if (adres === undefined) return;
+  await opslag.vergrendelVoorkeur(persoon);
+  if ((await opslag.voorkeur(persoon)) !== undefined) return;
   await opslag.voegVoorkeurToe(persoon, { adres, wilKennisgeving: true }, tijdstip);
   await opslag.schrijfAudit({
     ...actorVanInwoner(inwoner, persoon),

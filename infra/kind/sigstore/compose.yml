@@ -52,7 +52,7 @@ services:
       - TCP:uitvoeringsplatform-control-plane:30443
 
   tsa:
-    image: ghcr.io/sigstore/timestamp-server:v2.2.0@sha256:77c615f0bef6ddd907b531099cd1a8cf8f698ca9a08b1abf7397b222c9352306
+    image: ghcr.io/sigstore/timestamp-server:v2.2.2@sha256:f51add454ad771fc1268d9b77ac82a3510928ef955b3c02dbd6a728152ba9fc0
     container_name: uitvoeringsplatform-tsa
     user: '${GEBRUIKER:?}'
     command:

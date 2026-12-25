@@ -254,6 +254,11 @@ describe('mijn taken: de taak retourbericht (R-032, R-033)', () => {
       { reden: 'cliënt niet in de BRP' },
       'De BRP kent de cliënt van melding M-1 niet. De toewijzing is niet verstuurd.',
     ],
+    [
+      422,
+      { reden: 'bericht niet geldig' },
+      'De gegevens van de cliënt van melding M-1 passen niet in het bericht aan de aanbieder. De toewijzing is niet verstuurd. Neem contact op met beheer.',
+    ],
     [404, {}, 'Melding M-1 is niet (meer) aan jou toegewezen. Er is niets verstuurd.'],
     [500, {}, 'Opnieuw versturen van de toewijzing van melding M-1 is niet gelukt. Probeer het opnieuw.'],
   ])('de API antwoordt %i %j: een zin in de statusregio, de lijst opnieuw', async (status, lichaam, zin) => {

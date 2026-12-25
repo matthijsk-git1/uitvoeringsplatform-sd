@@ -52,9 +52,15 @@ beforeAll(async () => {
     .values([
       { team: id('wijk'), medewerker: id('TL'), rol: 'teamleider' },
       { team: id('wijk'), medewerker: id('C-15'), rol: 'consulent' },
+      { team: id('caseload'), medewerker: id('C-10'), rol: 'consulent' },
       { team: id('caseload'), medewerker: id('C-15'), rol: 'consulent' },
       { team: id('caseload'), medewerker: id('C-20'), rol: 'consulent' },
     ])
+    .execute();
+  // Alleen wie ooit inlogde, doet mee (AUD-018). `C-10` niet: op caseload zou die bij een gelijke stand anders winnen.
+  await beheerder
+    .insertInto('ooit_ingelogd')
+    .values([{ medewerker: id('C-15') }, { medewerker: id('C-20') }])
     .execute();
   await beheerder
     .insertInto('verdeelregel')

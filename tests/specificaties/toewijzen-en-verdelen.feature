@@ -71,6 +71,18 @@ Functionaliteit: Toewijzen en verdelen
     Als "Kees" zich meldt voor zichzelf
     Dan staat de melding in de werkvoorraad van "Daan"
 
+  # R-009 (alleen wie ooit inlogde, doet mee); GC-228. Akkoord van Matthijs op 2026-12-24 (AUD-018). Een beheerder typt het ID van
+  # een account over; met een typefout zou "Fatima" hier een account zijn dat niemand heeft. De driver zet het voor de duur van
+  # het scenario.
+  Scenario: Een consulent die nog nooit inlogde, krijgt geen melding, ook niet met de minste openstaande meldingen
+    Gegeven meldingen uit het portaal in gemeente "Vlietdorp" worden verdeeld op caseload
+    En "Fatima" is consulent in het team dat die meldingen krijgt
+    En "Daan" is consulent in het team dat die meldingen krijgt
+    En "Fatima" heeft in dat team minder openstaande meldingen dan "Daan"
+    En "Fatima" logde nog nooit in
+    Als "Kees" zich meldt voor zichzelf
+    Dan staat de melding in de werkvoorraad van "Daan"
+
   # R-009, C-R02, C-R03 (optie A: de melding blijft bij het team, zonder consulent), C-R04; GC-042. Eén auditregel
   # "toewijzen zonder consulent" van de systeemactor, met doel "werk verdelen". Het signaal voor de teamleider met de
   # reden "niemand beschikbaar" wordt geschreven, maar lezen is nog niet gebouwd (ADR-0027); geen stap toetst het, zoals

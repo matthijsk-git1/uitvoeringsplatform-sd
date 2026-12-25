@@ -90,6 +90,8 @@ export interface Zaakopslag {
   voegInstemmingToe(persoon: string, tijdstip: string): Promise<void>;
   /** Heeft de persoon ooit ingestemd met berichten via het portaal (B-007 art. 2:8)? */
   heeftInstemming(persoon: string): Promise<boolean>;
+  /** Zette de gemeente melden namens een ander aan (R-007)? Zonder instelling niet. */
+  magNamensEenAnder(): Promise<boolean>;
   /** Een bericht in het portaal, zoals het toegankelijk werd (R-021; ADR-0031). */
   voegBerichtToe(bericht: NieuwBericht): Promise<void>;
   voegContactmomentToe(contactmoment: Contactmoment): Promise<void>;

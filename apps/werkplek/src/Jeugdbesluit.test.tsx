@@ -7,6 +7,7 @@ import {
   aangebodenJeugdbesluit,
   bekendgemaaktJeugdbesluit,
   conceptJeugdbesluit,
+  jeugdbesluitZonderOndertekening,
   leegJeugdbesluit,
   opnieuwAanTeBiedenJeugdbesluit,
   perPostVerstuurdJeugdbesluit,
@@ -379,6 +380,20 @@ describe('het besluit voorbereiden (R-043)', () => {
     besluit();
     expect(await screen.findByText(/de gemeente wijzigde na het aanbieden wie het besluit ondertekent/)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Aanbieden om vast te stellen' })).toBeTruthy();
+  });
+
+  it('geen functie of mandaatbesluit voor Jeugd: dat staat er al vóór het aanbieden, en waarom het niet kan (GC-225)', async () => {
+    bff.routes[BESLUIT] = ok(jeugdbesluitZonderOndertekening);
+    bff.routes[AANBIEDEN] = geweigerd(422, 'gemeente niet ingesteld');
+    besluit();
+    const stand = await screen.findByRole('region', { name: 'Stand' });
+    const waarom =
+      'Voor Jeugd is in deze gemeente nog niet ingesteld wie namens het college besluit, of met welk mandaatbesluit.';
+    expect(within(stand).getByText(`${waarom} Zo kan het besluit niet worden aangeboden.`)).toBeTruthy();
+    expect(screen.getAllByText(/[Nn]og niet ingesteld\. Aanbieden en vaststellen kunnen dan niet\.$/)).toHaveLength(2);
+
+    await klik('Aanbieden om vast te stellen');
+    expect(await screen.findByText(`Het besluit is niet aangeboden. ${waarom}`)).toBeTruthy();
   });
 
   it('aanbieden: met de versie, en daarna wacht het op een ander', async () => {

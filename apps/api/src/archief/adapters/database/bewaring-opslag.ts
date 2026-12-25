@@ -71,6 +71,7 @@ export const GEEN_ZAAK = [
 interface Zaakrij {
   status: string;
   bekendgemaakt_op: string | null;
+  toegekend_tot: string | null;
 }
 
 interface Spoorrij {
@@ -145,7 +146,8 @@ export async function leesZaak(
 ): Promise<ZaakVoorBewaring | undefined> {
   const zaak = await sql<Zaakrij>`
       select m.status,
-        ${BEKENDGEMAAKT_OP} as bekendgemaakt_op
+        ${BEKENDGEMAAKT_OP} as bekendgemaakt_op,
+        (select max(tw.einddatum) from toewijzing_aanbieder tw where tw.melding = m.id) as toegekend_tot
       from melding m
       where m.id = ${melding}`.execute(trx);
   const rij = zaak.rows[0];
@@ -198,6 +200,7 @@ export async function leesZaak(
       status: rij.status,
       bekendgemaaktOp: rij.bekendgemaakt_op === null ? null : kalenderdatum(rij.bekendgemaakt_op),
     },
+    toegekendTot: rij.toegekend_tot === null ? null : kalenderdatum(rij.toegekend_tot),
     sporen: rows.map(spoorUit),
   };
 }

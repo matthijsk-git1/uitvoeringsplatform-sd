@@ -272,6 +272,8 @@ export const besluitSchema = z.object({
       ),
     })
     .nullable(),
+  /** Hoeveel correctieverzoeken van de inwoner bij het verslag nog openstaan (R-017, R-029); zonder de tekst. */
+  openCorrectieverzoeken: z.number().int().nonnegative(),
   /** Voor de besluitvormer: hoe de beschikking de inwoner bereikt. Null voor de toetser. */
   kanaal: kanaalSchema.nullable(),
 });

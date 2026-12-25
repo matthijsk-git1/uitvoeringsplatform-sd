@@ -37,6 +37,8 @@ export class GeheugenVerdeelopslag implements Verdeeltransacties {
   signalen: NieuwSignaal[] = [];
   /** Automatisch verdelen maakt geen taken (GC-038); herverdelen en overdragen wel (GC-044, GC-047). */
   taken: NieuweOverdrachttaak[] = [];
+  /** Wie nog nooit inlogde (AUD-018); standaard logde iedereen in. */
+  nooitIngelogd: string[] = [];
   audit: { gemeente: GemeenteId; regel: AuditRegel }[] = [];
   vergrendeld: string[] = [];
   /** Teams waarvan de lock bezet blijft: `vergrendelTeam` geeft dan `MeldingBezet`. */
@@ -65,6 +67,7 @@ export class GeheugenVerdeelopslag implements Verdeeltransacties {
       consulentenIn: async (team) =>
         this.teamleden.filter((l) => l.team === team && l.rol === 'consulent').map((l) => l.medewerker),
       afwezighedenVan: async (medewerkers) => this.afwezigheden.filter((a) => medewerkers.includes(a.medewerker)),
+      nooitIngelogdVan: async (medewerkers) => this.nooitIngelogd.filter((m) => medewerkers.includes(m)),
       andereMeldingenIn: async (team, behalve) =>
         this.meldingen
           .filter((m) => m.team === team && m.id !== behalve)

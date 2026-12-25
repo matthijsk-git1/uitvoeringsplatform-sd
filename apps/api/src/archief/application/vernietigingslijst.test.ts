@@ -56,6 +56,7 @@ const m1 = (team = 'T-1'): Zaak => ({
   team,
   zaak: {
     afhandeling: { status: 'afgerond', bekendgemaaktOp: kalenderdatum('2027-02-15') },
+    toegekendTot: kalenderdatum('2028-02-29'),
     sporen: [spoor('2027-01-11T09:00:00+01:00', 'melden'), spoor('2027-02-15T11:00:00+01:00', 'vaststellen')],
   },
 });
@@ -134,6 +135,7 @@ const M1_OP_DE_LIJST = {
   grondslag: 'Wmo 2015 art. 5.3.4',
   laatsteWijziging: '2027-02-15',
   vroegsteDagVanVernietigen: '2042-02-15',
+  toegekendTot: '2028-02-29',
   stand: 'wacht op controle',
 };
 
@@ -163,6 +165,7 @@ describe('R-035 de vernietigingslijst bekijken', () => {
         grondslag: 'Wmo 2015 art. 5.3.4',
         laatsteWijziging: '2027-02-15',
         vroegsteDagVanVernietigen: '2042-02-15',
+        toegekendTot: '2028-02-29',
         stand: 'wacht op controle',
       },
     ]);
@@ -190,6 +193,7 @@ describe('R-035 de vernietigingslijst bekijken', () => {
       team: 'T-1',
       zaak: {
         afhandeling: { status: 'afgerond', bekendgemaaktOp: kalenderdatum('2028-02-29') },
+        toegekendTot: null,
         sporen: [spoor('2028-02-29T11:00:00+01:00', 'vaststellen')],
       },
     });
@@ -203,6 +207,7 @@ describe('R-035 de vernietigingslijst bekijken', () => {
         zaak: 'M-2',
         laatsteWijziging: '2028-02-29',
         vroegsteDagVanVernietigen: '2043-03-01',
+        toegekendTot: null,
       },
     ]);
   });
@@ -213,6 +218,7 @@ describe('R-035 de vernietigingslijst bekijken', () => {
       team: 'T-1',
       zaak: {
         afhandeling: { status: 'in behandeling', bekendgemaaktOp: null },
+        toegekendTot: null,
         sporen: [spoor('2027-02-01T09:00:00+01:00', 'verstrekken')],
       },
     });
@@ -220,6 +226,27 @@ describe('R-035 de vernietigingslijst bekijken', () => {
     const { zaken } = await lijst.voor(TARA, kalenderdatum('2043-06-01'));
 
     expect(zaken.map((z) => z.zaak)).toEqual(['M-1']);
+  });
+
+  it('GC-226: een toekenning tot en met 2047-06-30 houdt M-1 van de lijst; op 2047-07-01 staat ze erop, met die datum', async () => {
+    const { geheugen, klok, lijst, oordelen } = opstelling('2042-02-17T09:00:00+01:00');
+    const zaak = m1();
+    geheugen.zaken.set('M-1', { ...zaak, zaak: { ...zaak.zaak, toegekendTot: kalenderdatum('2047-06-30') } });
+
+    // 1. Voorbij de vroegste dag, en de toekenning loopt nog.
+    expect((await lijst.voor(TARA)).zaken).toEqual([]);
+    expect(geheugen.audit).toEqual([]);
+    // 2.
+    await expect(oordelen.geefAkkoord(TARA, 'M-1')).rejects.toMatchObject({ reden: 'niet op de lijst' });
+    expect(geheugen.oordelen).toEqual([]);
+    expect(geheugen.audit.map((r) => r.handeling)).toEqual(['akkoord op vernietigen geweigerd']);
+    // 3.
+    klok.nu = '2047-06-30T12:00:00+02:00';
+    expect((await lijst.voor(TARA)).zaken).toEqual([]);
+    klok.nu = '2047-07-01T12:00:00+02:00';
+    expect((await lijst.voor(TARA)).zaken).toEqual([
+      { ...M1_OP_DE_LIJST, vroegsteDagVanVernietigen: '2042-02-15', toegekendTot: '2047-06-30' },
+    ]);
   });
 
   it('zonder de rol teamleider: geweigerd zonder auditregel (403)', async () => {
@@ -235,6 +262,7 @@ describe('R-035 de vernietigingslijst bekijken', () => {
       team: 'T-1',
       zaak: {
         afhandeling: { status: 'afgerond', bekendgemaaktOp: kalenderdatum('2026-12-01') },
+        toegekendTot: null,
         sporen: [spoor('2026-12-01T10:00:00+01:00', 'vaststellen')],
       },
     });
@@ -242,6 +270,7 @@ describe('R-035 de vernietigingslijst bekijken', () => {
       team: 'T-1',
       zaak: {
         afhandeling: { status: 'afgerond', bekendgemaaktOp: kalenderdatum('2030-06-03') },
+        toegekendTot: null,
         sporen: [spoor('2030-06-03T10:00:00+02:00', 'vaststellen')],
       },
     });

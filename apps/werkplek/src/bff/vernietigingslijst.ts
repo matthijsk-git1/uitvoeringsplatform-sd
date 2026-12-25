@@ -17,6 +17,8 @@ export const lijstregelSchema = z.object({
   grondslag: z.string(),
   laatsteWijziging: z.string(),
   vroegsteDagVanVernietigen: z.string(),
+  /** Tot en met wanneer de voorziening was toegekend; null als dat niet vastligt. */
+  toegekendTot: z.string().nullable(),
   stand: z.enum(['wacht op controle', 'akkoord']),
 });
 

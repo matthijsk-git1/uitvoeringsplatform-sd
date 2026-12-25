@@ -110,6 +110,33 @@ export function meldingpoortIn(trx: Transaction<Schema>): Meldingpoort {
         .execute();
       return new Map(rijen.map((r) => [r.melding, r.versie]));
     },
+    aantalOpenCorrectieverzoeken: async (melding) => {
+      const { aantal } = await trx
+        .selectFrom('correctieverzoek')
+        .innerJoin('verslag', 'verslag.id', 'correctieverzoek.verslag')
+        .leftJoin('correctieafhandeling', 'correctieafhandeling.correctieverzoek', 'correctieverzoek.id')
+        .select((eb) => eb.fn.countAll<string>().as('aantal'))
+        .where('verslag.melding', '=', melding)
+        .where('correctieafhandeling.correctieverzoek', 'is', null)
+        .executeTakeFirstOrThrow();
+      return Number(aantal);
+    },
+    verslagauteurs: async (melding) => {
+      const rijen = await trx
+        .selectFrom('verslagversie')
+        .innerJoin('verslag', 'verslag.id', 'verslagversie.verslag')
+        .select('verslagversie.verstrekt_door as auteur')
+        .where('verslag.melding', '=', melding)
+        .union(
+          trx
+            .selectFrom('verslagconcept')
+            .innerJoin('verslag', 'verslag.id', 'verslagconcept.verslag')
+            .select('verslagconcept.bijgewerkt_door as auteur')
+            .where('verslag.melding', '=', melding),
+        )
+        .execute();
+      return rijen.map((r) => r.auteur);
+    },
     retourtaak: async (melding, taak) => {
       const rij = await trx
         .selectFrom('taak')

@@ -8,12 +8,14 @@ import type { Beheeropslag, Beheertransacties, MedewerkerRij, TeamRij } from './
 export interface Stand {
   teams: TeamRij[];
   leden: { team: string; medewerker: string; rol: RolInTeam }[];
-  medewerkers: MedewerkerRij[];
+  medewerkers: Pick<MedewerkerRij, 'id' | 'naam'>[];
+  /** De ID's van wie ooit inlogde (AUD-018). */
+  ingelogd: string[];
   /** Per `team|medewerker` het aantal meldingen dat niet is afgerond. */
   open: Record<string, number>;
 }
 
-export const legeStand = (): Stand => ({ teams: [], leden: [], medewerkers: [], open: {} });
+export const legeStand = (): Stand => ({ teams: [], leden: [], medewerkers: [], ingelogd: [], open: {} });
 
 /**
  * Beheertransacties in het geheugen, per gemeente. Een transactie werkt op een kopie en schrijft die pas terug als het
@@ -47,6 +49,10 @@ export class GeheugenBeheeropslag implements Beheertransacties {
       if (this.bezet) throw new MeldingBezet();
       sloten.add(slot);
     };
+    const metInlog = (m: Pick<MedewerkerRij, 'id' | 'naam'>): MedewerkerRij => ({
+      ...m,
+      ingelogd: s.ingelogd.includes(m.id),
+    });
     const opslag: Beheeropslag = {
       vergrendelTeam: (team) => vergrendel(`team:${team}`),
       vergrendelMedewerker: (m) => vergrendel(`medewerker:${m}`),
@@ -55,9 +61,13 @@ export class GeheugenBeheeropslag implements Beheertransacties {
       leden: async (teams) =>
         s.leden
           .filter((l) => teams.includes(l.team))
-          .map((l) => ({ ...l, naam: s.medewerkers.find((m) => m.id === l.medewerker)?.naam ?? null })),
-      medewerkers: async () => s.medewerkers.map((m) => ({ ...m })),
-      medewerker: async (id) => s.medewerkers.find((m) => m.id === id),
+          .map((l) => ({
+            ...l,
+            naam: s.medewerkers.find((m) => m.id === l.medewerker)?.naam ?? null,
+            ingelogd: s.ingelogd.includes(l.medewerker),
+          })),
+      medewerkers: async () => s.medewerkers.map(metInlog),
+      medewerker: async (id) => s.medewerkers.filter((m) => m.id === id).map(metInlog)[0],
       openWerk: async (team, medewerker) => s.open[`${team}|${medewerker}`] ?? 0,
       maakTeam: async (team) => {
         eis(`team:${team.id}`);

@@ -60,6 +60,12 @@ export const opnieuwAanTeBiedenJeugdbesluit: JeugdbesluitVoorbereiden = {
   inrichtingVeranderd: true,
 };
 
+/** De gemeente stelde voor Jeugd nog geen functie en mandaatbesluit in: aanbieden kan dan niet (R-043). */
+export const jeugdbesluitZonderOndertekening: JeugdbesluitVoorbereiden = {
+  ...conceptJeugdbesluit,
+  vast: { ...conceptJeugdbesluit.vast, namens: null, mandaatbesluit: null },
+};
+
 export const aangebodenJeugdbesluit: JeugdbesluitVoorbereiden = {
   ...conceptJeugdbesluit,
   stand: 'wacht op vaststellen',

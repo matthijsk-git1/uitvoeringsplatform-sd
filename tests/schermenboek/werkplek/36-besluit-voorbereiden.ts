@@ -210,6 +210,18 @@ export const scherm: Scherm = {
       klaar: (pagina) => pagina.getByRole('alert').getByText(/^Er is een nieuwe versie van het verslag/),
     },
     {
+      naam: 'aanbieden-bericht-past-niet',
+      beschrijving:
+        'Aanbieden geweigerd (422): met de gegevens uit de BRP is geen geldig bericht aan de aanbieder te maken',
+      adres,
+      bff: {
+        [BESCHIKKING]: ok(conceptVolledig),
+        [AANBIEDEN]: { status: 422, lichaam: { reden: 'bericht niet geldig' } },
+      },
+      handeling: aanbieden,
+      klaar: (pagina) => pagina.getByRole('alert').getByText(/passen niet in het bericht aan de aanbieder/),
+    },
+    {
       naam: 'wacht-op-vaststellen',
       beschrijving: 'Goedgekeurd bij de toets: wacht op vaststellen',
       adres,

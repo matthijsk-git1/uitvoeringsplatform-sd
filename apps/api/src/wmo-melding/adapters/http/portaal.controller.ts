@@ -50,6 +50,7 @@ import {
   type Ingediend,
   MeldingIndienen,
   type Meldinginvoer,
+  NamensEenAnderUit,
   NamensZichzelf,
 } from '../../application/melding-indienen.js';
 import { GeenInwoner } from '../../../personen/application/inwoner.js';
@@ -185,7 +186,8 @@ export class PortaalController {
 
   /**
    * 201 met het ID van de melding, ook als dezelfde inzending nog een keer komt; 409 als er met die sleutel al iets anders is
-   * ontvangen (ADR-0046); 422 als een opgegeven BSN niet te gebruiken is (RG10, RG12).
+   * ontvangen (ADR-0046); 422 als een opgegeven BSN niet te gebruiken is (RG10, RG12), of met een `reden` als de gemeente melden namens
+   * een ander niet aanzette (R-007).
    */
   @Post('meldingen')
   @Rollen('inwoner')
@@ -196,6 +198,9 @@ export class PortaalController {
       if (fout instanceof GeenInwoner) throw new ForbiddenException();
       if (fout instanceof BsnNietBevestigd || fout instanceof NamensZichzelf) {
         throw new UnprocessableEntityException('Het BSN van de cliënt is niet te gebruiken');
+      }
+      if (fout instanceof NamensEenAnderUit) {
+        throw new UnprocessableEntityException({ message: fout.message, reden: fout.reden });
       }
       if (fout instanceof InzendingAlOntvangen) throw alOntvangen(fout);
       throw fout;

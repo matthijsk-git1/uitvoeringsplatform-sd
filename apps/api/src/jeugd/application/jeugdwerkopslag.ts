@@ -159,7 +159,7 @@ export interface VastgelegdeIntrekking {
 
 export interface Besluitstukken {
   readonly laatste: Besluitconcept | undefined;
-  /** Wie een versie opsloeg of aanbood: interne ID's, alleen om te toetsen. */
+  /** Wie een versie van de beoordeling of het concept opsloeg, of het concept aanbood: interne ID's, alleen om te toetsen (R-043). */
   readonly voorbereiders: readonly string[];
   readonly aanbiedingen: readonly Aanbieding[];
   /** De vastgestelde tekst, ook als ze nog niet is bekendgemaakt. */
@@ -240,7 +240,7 @@ export interface Jeugdwerkopslag extends Aanbiedertoewijzingsopslag, Jeugddossie
   voegWoonplaatsToe(rij: Woonplaatsrij & { readonly aanvraag: string; readonly actor: string }): Promise<void>;
   /** De aanbieders met een product bij deze voorziening. */
   aanbiedersVoor(voorziening: string): Promise<readonly { readonly id: string; readonly naam: string }[]>;
-  /** Namens wie de gemeente besluit (B-007 art. 10:3 en 10:10); null wat niet is ingesteld. */
+  /** Namens wie de gemeente over jeugdhulp besluit, los van de Wmo (B-007 art. 10:3 en 10:10; AUD-030); null wat niet is ingesteld. */
   ondertekening(): Promise<Ondertekening>;
   besluitstukken(aanvraag: string): Promise<Besluitstukken>;
   /** Hoogstens één per aanvraag, en alleen zolang er geen besluit is vastgesteld. */

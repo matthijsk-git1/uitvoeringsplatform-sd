@@ -126,7 +126,7 @@ describe('wijzigingen als teambeheer_<gemeente>, met de beheerder als actor', ()
     await beheren().voegLidToe(BRAM, team, { medewerker: m, rol: 'consulent' });
     const na = await beheren().beeindigLid(BRAM, team, { medewerker: m, rol: 'consulent' });
 
-    expect(na.leden).toEqual([{ medewerker: m, naam: 'Mila Synthetisch', rol: 'teamleider' }]);
+    expect(na.leden).toEqual([{ medewerker: m, naam: 'Mila Synthetisch', rol: 'teamleider', ingelogd: false }]);
     expect(
       await vd
         .selectFrom('teamlid_geschiedenis')
@@ -159,7 +159,7 @@ describe('wijzigingen als teambeheer_<gemeente>, met de beheerder als actor', ()
     const { medewerkers } = await beheren().medewerkers(BRAM);
 
     expect(gezien.map((t) => t.id)).toContain(team);
-    expect(medewerkers).toContainEqual({ id: m, naam: 'Lena Synthetisch' });
+    expect(medewerkers).toContainEqual({ id: m, naam: 'Lena Synthetisch', ingelogd: false });
     expect((await auditOver(vd, team)).filter((r) => r.handeling === 'raadplegen')).toEqual([
       {
         actor: BRAM.id,
@@ -170,6 +170,13 @@ describe('wijzigingen als teambeheer_<gemeente>, met de beheerder als actor', ()
       },
     ]);
     expect((await auditOver(vd, m)).filter((r) => r.handeling === 'raadplegen')).toHaveLength(1);
+    // Na de eerste inlog (AUD-018) ziet de beheerder dat, bij de medewerker en in het team.
+    await vd.insertInto('ooit_ingelogd').values({ medewerker: m }).execute();
+    expect((await beheren().medewerkers(BRAM)).medewerkers).toContainEqual({
+      id: m,
+      naam: 'Lena Synthetisch',
+      ingelogd: true,
+    });
   });
 });
 

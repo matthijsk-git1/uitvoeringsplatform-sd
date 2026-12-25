@@ -16,7 +16,7 @@ import {
   type PortaalLezer,
 } from './eigen-zaak-inzien.js';
 import { GeheugenZaakopslag, volgnummers } from './geheugen-zaakopslag.testhulp.js';
-import { MeldingIndienen, NamensZichzelf } from './melding-indienen.js';
+import { MeldingIndienen, NamensEenAnderUit, NamensZichzelf } from './melding-indienen.js';
 import { GeenInwoner, type Inwoner } from '../../personen/application/inwoner.js';
 import { InzendingAlOntvangen } from '../../inzending/inzending.js';
 import { MeldingNietGevonden } from './melding-inzien.js';
@@ -209,6 +209,46 @@ describe('melden in het portaal (golden cases GC-023, GC-024 en GC-026)', () => 
     ).rejects.toBeInstanceOf(NamensZichzelf);
     expect(opslag.meldingen).toEqual([]);
     expect(opslag.audit).toEqual([]);
+  });
+
+  it('GC-222: in een gemeente die het niet aanzette, kan melden namens een ander niet; het BSN wordt niet opgezocht', async () => {
+    const marieke = persoon('P-1', NAMENS['BSN-A'], 'DIGID-1', MARIEKE_GEGEVENS);
+    const kees = persoon('P-2', NAMENS['BSN-B'], 'BRP-1', KEES_GEGEVENS);
+    const { opslag, melden, naOntvangst } = opzet([marieke, kees], ['M-1', 'M-2', 'DIGID-2', 'INVOER-1']);
+    opslag.namensEenAnder = false;
+    const namens = (bsn: (typeof NAMENS)[keyof typeof NAMENS]) =>
+      melden.indienen(inwoner(NAMENS['BSN-A']), { melding: { voor: 'ander', cliënt: { bsn } }, hulpvraag: 'x' });
+
+    // 1. Geweigerd, en er is geen melding, geen betrokkenheid en geen verdeling.
+    await expect(namens(NAMENS['BSN-B'])).rejects.toBeInstanceOf(NamensEenAnderUit);
+    expect([opslag.meldingen, opslag.betrokkenheden, naOntvangst]).toEqual([[], [], []]);
+    // 2. Precies één auditregel, met de inlog als actor en zonder het BSN.
+    expect(opslag.audit).toEqual([
+      {
+        gemeente: 'vlietdorp',
+        regel: {
+          actor: 'u-inwoner',
+          actortype: 'inlog',
+          handeling: 'melding indienen geweigerd',
+          objecttype: 'melding',
+          objectId: 'M-1',
+          doel: 'melden',
+        },
+      },
+    ]);
+    expect(opslag.auditAlsTekst() + log.join('\n')).not.toContain(NAMENS['BSN-B']);
+    // 3. Een BSN dat de BRP niet kent, geeft hetzelfde antwoord: het verschil verraadt niets.
+    opslag.personen = [marieke];
+    await expect(namens(NAMENS['BSN-B'])).rejects.toBeInstanceOf(NamensEenAnderUit);
+  });
+
+  it('in die gemeente meldt een inwoner zich nog wel voor zichzelf', async () => {
+    const { opslag, melden } = opzet([persoon('P-1', BSN['BSN-A'], 'DIGID-1', KEES_GEGEVENS)], ['M-1', 'DIGID-2']);
+    opslag.namensEenAnder = false;
+
+    await expect(
+      melden.indienen(inwoner(BSN['BSN-A']), { melding: { voor: 'zichzelf' }, hulpvraag: 'x' }),
+    ).resolves.toMatchObject({ id: 'M-1' });
   });
 
   it('zonder de rol inwoner: geweigerd, niets geschreven', async () => {

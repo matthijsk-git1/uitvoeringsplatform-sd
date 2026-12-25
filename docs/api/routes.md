@@ -21,7 +21,8 @@ Elk antwoord van API en BFF heeft `Cache-Control: no-store`, op één plek in `p
 
 ## Algemeen
 
-- `GET /ik`: ook voor een inwoner, zonder BSN (ADR-0026), en voor de beheerder (ADR-0035)
+- `GET /ik`: ook voor een inwoner, zonder BSN (ADR-0026), en voor de beheerder (ADR-0035). De eerste keer dat een
+  medewerker hier komt, legt de API vast dat er met het account is ingelogd (AUD-018)
 
 ## Wmo: meldingen en verslag
 
@@ -82,8 +83,8 @@ ADR-0020), behalve voor een inwoner: 403.
 
 Beheer (rol `beheerder`, R-023, ADR-0035; als `teambeheer_<gemeente>`, `TEAMBEHEER_<NAAM>_PASSWORD`):
 
-- `GET /beheer/teams` (alle teams met de leden op naam en rol, een auditregel per team)
-- `GET /beheer/medewerkers` (een auditregel per medewerker)
+- `GET /beheer/teams` (alle teams met de leden op naam en rol, en of elk ooit inlogde; een auditregel per team)
+- `GET /beheer/medewerkers` (ook of elk ooit inlogde; een auditregel per medewerker)
 - `POST /beheer/teams` (`naam`, optioneel `domein`: `wmo` of `jeugd`; het ID maakt het systeem)
 - `PUT /beheer/teams/:team/naam`
 - `POST /beheer/teams/:team/leden` en `.../leden/beeindigen` (`medewerker`, `rol`; 422 `nog werk in dit team` of
@@ -162,7 +163,8 @@ De conceptbeschikking (R-028), voor de consulent van de melding:
   omvang uit de lijsten van iWmo, anders 422; optioneel `nietViaBerichtenverkeer` met een verplichte
   `redenNietViaBerichtenverkeer` en een eigen auditregel, R-031)
 - `POST /meldingen/:id/beschikking/aanbieden` (met `versie` en `verslagversie`, null zonder verslag; 422 met
-  `ontbreekt`, 409 met `reden` `concept veranderd` of `verslag veranderd`). Kan ook in de stand `aanbieding vervallen`:
+  `ontbreekt`, of met `reden` `bericht niet geldig`, `cliënt zonder BSN`, `cliënt niet in de BRP` of `gemeente niet ingesteld` als er geen
+  geldig bericht naar de aanbieder kan, AUD-024; 409 met `reden` `concept veranderd` of `verslag veranderd`). Kan ook in de stand `aanbieding vervallen`:
   dezelfde inhoud wordt dan een nieuwe versie van het concept
 
 Aanbieden, goedkeuren, terugsturen en vaststellen dragen `versie` (het concept) en `verslagversie` (het verslag) zoals ze
@@ -176,7 +178,8 @@ De toets (R-029; rollen `toetser` en `besluitvormer`, op rol en doel zonder toew
 
 - `GET /besluiten` (wat wacht op toetsen of vaststellen, vaste velden zonder inhoud, een auditregel per zaak; een
   vervallen aanbieding staat er niet in, en `GET /besluiten/:aanvraag` geeft er 404 op)
-- `GET /besluiten/:aanvraag` (de aanvraag, het laatst verstrekte verslag, het concept, en voor de besluitvormer `kanaal`)
+- `GET /besluiten/:aanvraag` (de aanvraag, het laatst verstrekte verslag, het concept, `openCorrectieverzoeken` (alleen het aantal), en voor de
+  besluitvormer `kanaal`)
 - `POST /besluiten/:aanvraag/goedkeuren` en `.../terugsturen` (met `versie` en `verslagversie`, terugsturen ook
   `reden`; 409 `verslag veranderd`; 422 `eigen zaak` voor wie voorbereidde, 422 in een gemeente zonder toets, 403 met een
   auditregel zonder de rol)
@@ -185,7 +188,8 @@ Vaststellen en bekendmaken (R-030):
 
 - `POST /besluiten/:aanvraag/vaststellen` (rol `besluitvormer`, met `versie` en `verslagversie`; in één transactie de
   beschikking, het bericht `beschikking` voor de cliënt met de laatste dag voor bezwaar, en de melding naar `afgerond`; 422 met `reden`
-  zonder aanbieding, zonder goedkeuring waar de gemeente toetst of bij een ontbrekend deel (`ontbreekt`); 409 als ze al
+  zonder aanbieding, zonder goedkeuring waar de gemeente toetst, bij een ontbrekend deel (`ontbreekt`) of met `eigen zaak` voor wie aan het
+  verslag of het concept schreef, tenzij de gemeente dat toestaat (migratie 0067); 409 als ze al
   is vastgesteld of bekendgemaakt of het concept of het verslag veranderde; 403 met een auditregel zonder de rol). Zonder
   instemming met het portaal alleen de beschikking: `stand` is dan `vastgesteld, nog te versturen` en `bekendgemaaktOp`
   null
@@ -212,7 +216,8 @@ Portaal (rol `inwoner`, BSN uit de claim `bsn` van de gesimuleerde DigiD, ADR-00
 - `GET /portaal/mijn-gegevens` (eigen gegevens uit de gesimuleerde BRP, zonder BSN, met een auditregel; 404 als de BRP
   het BSN niet kent)
 - `POST /portaal/meldingen` (voor zichzelf of namens een ander, met de ontvangstbevestiging, R-008; 422 als de BRP een
-  opgegeven BSN niet kent, 400 als het de elfproef niet haalt)
+  opgegeven BSN niet kent, 400 als het de elfproef niet haalt; namens een ander 422 met `reden` `melden namens een ander kan niet in deze
+  gemeente` als de gemeente dat niet aanzette, migratie 0067)
 - `GET /portaal/meldingen` (de eigen meldingen als cliënt, audit per melding)
 - `GET /portaal/meldingen/:id` (alleen de cliënt; anders 404 met een auditregel; met `bewaartermijn`: hoe lang de
   gemeente bewaart en op grond waarvan, zonder datum, of null zolang de zaak geen categorie heeft, R-034)
@@ -243,8 +248,8 @@ Na `POST /portaal/meldingen` verdeelt de systeemactor met de verdeelregel van he
 
 De vernietigingslijst (R-035, ADR-0041; module `archief`, rol `teamleider`, doel `bewaartermijn bewaken`):
 
-- `GET /vernietigingslijst` (de afgeronde zaken van de eigen teams die voorbij de vroegste dag van vernietigen zijn en
-  niet zijn uitgezonderd, met vaste velden zonder inhoud en de stand `wacht op controle` of `akkoord`, een auditregel
+- `GET /vernietigingslijst` (de afgeronde zaken van de eigen teams die voorbij de vroegste dag van vernietigen zijn,
+  waarvan de toekenning voorbij is en die niet zijn uitgezonderd, met vaste velden zonder inhoud, `toegekendTot` (of null) en de stand `wacht op controle` of `akkoord`, een auditregel
   per zaak; optioneel `?peildatum=JJJJ-MM-DD`)
 - `POST /vernietigingslijst/:zaak/akkoord` en `POST /vernietigingslijst/:zaak/uitzonderen` (`reden` van hoogstens 500
   tekens en `einddatum` in de toekomst; 422 met `reden` zonder een van beide)
@@ -304,8 +309,8 @@ Het besluit (R-043 en R-047 van jeugd, migraties 0049 tot en met 0051), voor de 
 
 - `POST .../woonplaats` (`uitkomst`, `grond`)
 - `GET` en `PUT .../besluit` (met `versie`)
-- `POST .../besluit/aanbieden` (422 met `ontbreekt` of met `reden` zonder woonplaats in deze gemeente, 409 als het
-  concept veranderde)
+- `POST .../besluit/aanbieden` (422 met `ontbreekt`, of met `reden` zonder woonplaats in deze gemeente of als de gemeente voor Jeugd geen
+  functie en mandaatbesluit instelde (`gemeente niet ingesteld`, migratie 0068); 409 als het concept veranderde)
 - `POST .../taken/afhandelen` (409 `taak verdwijnt vanzelf` zolang het bericht aan de aanbieder nog wacht, R-044)
 - `POST .../besluit/brief`: de brief van een vastgesteld besluit, als dat per post gaat. Toetst het gezag opnieuw
   (422 met de reden; dan geen brief). 409 `nog niet vastgesteld` of `al bekendgemaakt`; zo vaak als nodig

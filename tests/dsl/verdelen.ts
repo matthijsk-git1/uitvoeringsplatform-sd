@@ -20,6 +20,11 @@ export const MaakVandaagAfwezig = (medewerker: string) =>
     BeheerTestgegevens.as(actor).isVandaagAfwezig(medewerker),
   );
 
+export const MaakDatNooitIsIngelogd = (medewerker: string) =>
+  Interaction.where(`#actor legt vast dat met het account van ${medewerker} nog nooit is ingelogd`, (actor) =>
+    BeheerTestgegevens.as(actor).logdeNooitIn(medewerker),
+  );
+
 /** In de gemeente van de verdeelregel uit het scenario. */
 export const MaakAlleConsulentenAfwezig = () =>
   Interaction.where(`#actor legt vast dat alle consulenten van het portaalteam afwezig zijn`, (actor) =>

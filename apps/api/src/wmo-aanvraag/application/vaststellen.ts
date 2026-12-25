@@ -13,7 +13,7 @@ import {
   redenNietVaststellen,
   stelBeschikkingOp,
 } from '../domain/beschikking.js';
-import { zagLaatsteVerslag } from '../domain/conceptbeschikking.js';
+import { isEigenZaak, zagLaatsteVerslag } from '../domain/conceptbeschikking.js';
 import type { Berichtenformaat } from './berichtenformaat.js';
 import type { OpgeslagenAanvraag } from './aanvraagopslag.js';
 import type { Beschikkingtransacties } from './beschikkingopslag.js';
@@ -35,14 +35,16 @@ import { ToewijzingBijBekendmaken } from './toewijzing-bij-bekendmaken.js';
 
 // R-030 Vaststellen en bekendmaken (docs/context/wmo-aanvraag/regels.md; besluiten-briefing-e.md punt 4, 6 en 9; PL4,
 // PL5; ADR-0037). Door een medewerker met de rol `besluitvormer`, met het doel `besluit nemen`; op rol en doel, zonder
-// toewijzing. Wie voorbereidde of toetste, doet er niet toe (PL5).
+// toewijzing. Wie toetste, mag ook vaststellen (PL5); wie het verslag of het concept schreef niet, tenzij de gemeente dat toestaat
+// (aanvulling 2026-12-24, AUD-032).
 // Het systeem toetst in deze volgorde en weigert bij de eerste die niet klopt, elk met de auditregel `vaststellen en
 // bekendmaken geweigerd`:
 //   1. de rol `besluitvormer` (403);
 //   2. er is een aangeboden conceptbeschikking, en waar de gemeente toetst is ze goedgekeurd en daarna niet veranderd
 //      (422);
-//   3. elk verplicht deel is er, ook de functie en het mandaatbesluit uit de configuratie (422 met wat ontbreekt);
-//   4. de toewijzing naar de aanbieder kan (R-031; `toewijzing-bij-bekendmaken.ts`).
+//   3. niet de eigen zaak (422 `eigen zaak`);
+//   4. elk verplicht deel is er, ook de functie en het mandaatbesluit uit de configuratie (422 met wat ontbreekt);
+//   5. de toewijzing naar de aanbieder kan (R-031; `toewijzing-bij-bekendmaken.ts`).
 // Een onbekende aanvraag is 404; een beschikking die al is vastgesteld of bekendgemaakt, een aanbieding die is vervallen
 // door een nieuwe versie van het verslag of een andere toets of ondertekening van de gemeente (R-028), of een andere versie van het concept of het verslag dan de
 // besluitvormer zag, is 409.
@@ -148,14 +150,19 @@ export class BeschikkingVaststellen {
             if (!zagLaatsteVerslag(invoer.verslagversie, dossier.verslag?.versie)) {
               return { weigering: new StandVeranderd('verslag veranderd') };
             }
-            // 3. Elk verplicht deel.
+            // 3. Niet wie het verslag of het concept schreef, tenzij de gemeente dat uitdrukkelijk toestaat.
+            const schrijvers = [...dossier.voorbereiders, ...(await opslag.verslagauteurs(bekend.melding))];
+            if (!dossier.instelling.voorbereiderMagVaststellen && isEigenZaak(medewerker.id, schrijvers)) {
+              return { weigering: new BeschikkingGeweigerd('eigen zaak') };
+            }
+            // 4. Elk verplicht deel.
             const inhoud = inhoudVan(dossier.laatste);
             const ontbreekt = ontbreektVoorVaststellen(inhoud, dossier.instelling);
             if (ontbreekt.length > 0) return { weigering: new BeschikkingGeweigerd('onvolledig', ontbreekt) };
             const cliënt = await opslag.cliëntVan(bekend.melding);
             if (cliënt === undefined) return { weigering: new BeschikkingGeweigerd('geen cliënt bij de melding') };
-            // 4. De toewijzing kan.
-            const toewijzing = await this.#toewijzing.toets(opslag, gemeente, dossier, cliënt);
+            // 5. De toewijzing kan.
+            const toewijzing = await this.#toewijzing.toets(opslag, gemeente, dossier, cliënt, tijdstip);
             if ('weigering' in toewijzing) return toewijzing;
 
             const dagtekening = meldingsdatumUit(tijdstip);

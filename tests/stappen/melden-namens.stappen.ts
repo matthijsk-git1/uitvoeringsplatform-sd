@@ -7,11 +7,13 @@ import {
   MeldingenBijDeEigenZaken,
   MeldtNamens,
   ProbeerDeMeldingTeBekijkenVan,
+  ProbeerTeMeldenNamens,
   StatusVanDeEigenZaak,
   meldingVan,
 } from '../dsl/portaal.ts';
 import { IngevuldeOnderwerpen, ProbeerHetVerslagTeLezen, ZEVEN_ONDERWERPEN, verslagVan } from '../dsl/verslag.ts';
-import { laatste } from './gedeeld.ts';
+import { MerkDeAudittrail, NieuweAuditregelsVan } from '../dsl/contactmoment.ts';
+import { achtergrond, laatste } from './gedeeld.ts';
 import { TESTBEHEER } from './serenity.ts';
 
 // Stappen voor melden-namens-een-ander.feature (R-005, R-007, R-014; ADR-0024 P3 en P6). Alleen via de API: het portaal
@@ -30,6 +32,24 @@ When('{string} zich meldt namens {string} zonder in te stemmen met berichten via
 // De instemming geldt voor de melder zelf, nooit voor de cliënt (R-007).
 Given('{string} heeft zich gemeld namens {string} en ingestemd met berichten via het portaal', (m: string, c: string) =>
   meldNamens(m, c, true),
+);
+
+// Er komt geen melding. Testbeheer merkt daarom de audittrail vlak voor de poging, zoals bij een contactmoment (LES-0011).
+When('{string} probeert zich te melden namens {string}', async (melder: string, cliënt: string) => {
+  laatste.consulent = melder;
+  const inwoner = achtergrond.inwoners.find((i) => i.naam === melder);
+  if (inwoner === undefined) throw new Error(`Het scenario noemt niet waar ${melder} woont`);
+  await actorCalled(TESTBEHEER).attemptsTo(MerkDeAudittrail(inwoner.gemeente));
+  await actorCalled(melder).attemptsTo(ProbeerTeMeldenNamens(cliënt));
+});
+
+// GC-222: de auditregel van de weigering, met de inlog van de melder als actor.
+Then(
+  'staat in de audittrail van gemeente {string} dat {string} probeerde te melden namens een ander, met doel {string}',
+  (gemeente: string, melder: string, doel: string) =>
+    actorCalled(TESTBEHEER).attemptsTo(
+      Ensure.that(NieuweAuditregelsVan(gemeente, melder), contain({ handeling: 'melding indienen geweigerd', doel })),
+    ),
 );
 
 // R-007: de lijst van eigen meldingen toont alleen meldingen waarin de inwoner cliënt is.

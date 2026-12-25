@@ -6,6 +6,7 @@ import {
   type Besluitinhoud,
   type Besluitinvoer,
   type Besluitstand,
+  isIngesteld,
   type Jeugdbesluit,
   LEGE_BESLUITINHOUD,
   ontbreektInBesluit,
@@ -204,6 +205,8 @@ export class BesluitVoorbereiden {
         if (laatste === undefined || beoordeling === undefined || ontbreekt.length > 0) {
           return { weigering: new JeugdbesluitOnvolledig(ontbreekt) };
         }
+        const ondertekening = await opslag.ondertekening();
+        if (!isIngesteld(ondertekening)) return { weigering: new JeugdinvoerGeweigerd('gemeente niet ingesteld') };
         const woonplaats = woonplaatsHoudtTegen((await opslag.laatsteWoonplaats(id))?.uitkomst);
         if (woonplaats !== null) return { weigering: new JeugdinvoerGeweigerd(woonplaats) };
         const tijdstip = this.nu();
@@ -224,7 +227,7 @@ export class BesluitVoorbereiden {
           aanvraag: id,
           concept,
           beoordeling: beoordeling.versie,
-          ondertekening: await opslag.ondertekening(),
+          ondertekening,
           tijdstip,
           actor: consulent.id,
         });

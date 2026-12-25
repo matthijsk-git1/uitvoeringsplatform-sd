@@ -17,6 +17,7 @@ voorstel [P] tot ADR-0040 en ADR-0041 besloten zijn.
 | Vastlegging | `vastlegging` | Een handeling die iets bij de zaak toevoegt of verandert. Een raadpleging, een weigering, een back-up en een herstel zijn dat niet. | R-034 [P] |
 | Laatste wijziging | `laatsteWijziging` | De dag van de laatste vastlegging bij de zaak, in Nederlandse tijd. Afgeleid. | B-001 art. 5.3.4 lid 1 [F]; R-034 |
 | Vroegste dag van vernietigen | `vroegsteDagVanVernietigen` | De laatste wijziging plus de bewaartermijn. Vanaf de dag erna staat de zaak op de vernietigingslijst. Afgeleid. | R-034 [P] |
+| Toegekend tot en met | `toegekendTot` | De einddatum van de toekenning, uit de toewijzing aan de aanbieder. Zolang die dag niet voorbij is, staat de zaak niet op de vernietigingslijst. | R-035 [P] |
 | Vernietigingslijst | `Vernietigingslijst` | De zaken van een gemeente waarvan de vroegste dag van vernietigen voorbij is en die niet zijn uitgezonderd. Afgeleid. | R-035 [P]; I-017 |
 | Controle | `controle` | Het oordeel van de teamleider over een zaak op de lijst: akkoord of uitzonderen. | R-035 [P]; I-017 |
 | Akkoord | `geefAkkoord` | De teamleider stemt in met het vernietigen van een zaak zoals ze nu is. Vervalt bij een nieuwe vastlegging. | R-035 [P] |

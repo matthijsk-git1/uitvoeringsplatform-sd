@@ -37,6 +37,7 @@ import {
   vastgesteldOmTeTonen,
   type VastgesteldInBeschikking,
 } from './dossier.js';
+import type { ToewijzingBijBekendmaken } from './toewijzing-bij-bekendmaken.js';
 import { regelVanConsulent, VOORBEREIDEN, werkAanBeschikking } from './werk-aan-beschikking.js';
 
 // R-028 Besluit voorbereiden (docs/context/wmo-aanvraag/regels.md; besluiten-briefing-e.md punt 7; ADR-0037).
@@ -134,6 +135,7 @@ export class BeschikkingVoorbereiden {
     private readonly transacties: Beschikkingtransacties,
     /** Het tijdstip van nu, ISO met tijdzone. */
     private readonly nu: () => string,
+    private readonly toewijzing: Pick<ToewijzingBijBekendmaken, 'toets'>,
   ) {}
 
   /** Afzonderlijke raadpleging op verzoek, met dezelfde lock, toewijzing en doelbinding als de beschikking. */
@@ -249,7 +251,7 @@ export class BeschikkingVoorbereiden {
 
   /**
    * Biedt de versie aan die de consulent zag: aan de toets, of zonder toets aan de besluitvormer (R-029). 422 met wat
-   * ontbreekt als een verplicht deel leeg is; 409 als het concept of het verslag intussen is veranderd, of als het al
+   * ontbreekt als een verplicht deel leeg is, of met de reden als er geen geldig bericht naar de aanbieder kan (AUD-024); 409 als het concept of het verslag intussen is veranderd, of als het al
    * is aangeboden. Is een eerdere aanbieding vervallen door een nieuwe versie van het verslag of een
    * andere inrichting, dan wordt dezelfde
    * inhoud als nieuwe versie van het concept aangeboden: een versie wordt hoogstens één keer aangeboden (ADR-0037,
@@ -271,6 +273,10 @@ export class BeschikkingVoorbereiden {
       }
       const ontbreekt = ontbrekendeDelen(inhoudVan(dossier.laatste));
       if (ontbreekt.length > 0) return { weigering: new BeschikkingGeweigerd('onvolledig', ontbreekt) };
+      const cliënt = await opslag.cliëntVan(melding);
+      if (cliënt === undefined) return { weigering: new BeschikkingGeweigerd('geen cliënt bij de melding') };
+      const toewijzing = await this.toewijzing.toets(opslag, medewerker.gemeente, dossier, cliënt, tijdstip);
+      if ('weigering' in toewijzing) return toewijzing;
       let { volgnummer } = dossier.laatste;
       if (vervallen) {
         volgnummer += 1;

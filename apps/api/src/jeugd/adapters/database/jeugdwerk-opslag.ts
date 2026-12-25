@@ -310,7 +310,10 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdwerkopsl
         .orderBy('b.naam')
         .execute(),
     ondertekening: async () =>
-      (await trx.selectFrom('gemeente_instelling').select(['functie', 'mandaatbesluit']).executeTakeFirst()) ?? {
+      (await trx
+        .selectFrom('gemeente_instelling')
+        .select(['jeugd_functie as functie', 'jeugd_mandaatbesluit as mandaatbesluit'])
+        .executeTakeFirst()) ?? {
         functie: null,
         mandaatbesluit: null,
       },
@@ -327,6 +330,11 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdwerkopsl
         .where('aanvraag', '=', aanvraag)
         .orderBy('tijdstip')
         .orderBy('concept')
+        .execute();
+      const beoordelaars = await trx
+        .selectFrom('jeugdbeoordeling')
+        .select('actor')
+        .where('aanvraag', '=', aanvraag)
         .execute();
       const besluit = await trx
         .selectFrom('jeugdbesluit as b')
@@ -345,7 +353,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdwerkopsl
       const laatste = concepten.at(-1);
       return {
         laatste: laatste && conceptUit(laatste),
-        voorbereiders: [...new Set([...concepten, ...aanbiedingen].map((r) => r.actor))],
+        voorbereiders: [...new Set([...beoordelaars, ...concepten, ...aanbiedingen].map((r) => r.actor))],
         aanbiedingen: aanbiedingen.map((a) => ({
           concept: a.concept,
           beoordeling: a.beoordeling,

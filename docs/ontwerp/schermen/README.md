@@ -434,6 +434,10 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Besluit voorbereiden, Aanbieden terwijl er intussen een nieuwe versie van het verslag is (409)](werkplek/besluit-voorbereiden--aanbieden-verslag-veranderd.png)
 
+#### Aanbieden geweigerd (422): met de gegevens uit de BRP is geen geldig bericht aan de aanbieder te maken
+
+![Besluit voorbereiden, Aanbieden geweigerd (422): met de gegevens uit de BRP is geen geldig bericht aan de aanbieder te maken](werkplek/besluit-voorbereiden--aanbieden-bericht-past-niet.png)
+
 #### Goedgekeurd bij de toets: wacht op vaststellen
 
 ![Besluit voorbereiden, Goedgekeurd bij de toets: wacht op vaststellen](werkplek/besluit-voorbereiden--wacht-op-vaststellen.png)
@@ -654,6 +658,10 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Besluiten, Eén zaak die op de toets wacht: de aanvraag, het verslag, de vaste delen en het concept](werkplek/besluiten--toetsen.png)
 
+#### De inwoner vroeg om een correctie van het verslag en die is nog niet afgehandeld (R-029, AUD-022)
+
+![Besluiten, De inwoner vroeg om een correctie van het verslag en die is nog niet afgehandeld (R-029, AUD-022)](werkplek/besluiten--open-correctieverzoek.png)
+
 #### Na het goedkeuren: de zaak wacht op vaststellen
 
 ![Besluiten, Na het goedkeuren: de zaak wacht op vaststellen](werkplek/besluiten--goedgekeurd.png)
@@ -681,6 +689,10 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 #### De vraag of je het zeker weet: vaststellen en bekendmaken kan niet terug
 
 ![Besluiten, De vraag of je het zeker weet: vaststellen en bekendmaken kan niet terug](werkplek/besluiten--vaststellen-bevestigen.png)
+
+#### De vraag vóór het vaststellen noemt ook een open correctieverzoek; vaststellen kan wel (R-030)
+
+![Besluiten, De vraag vóór het vaststellen noemt ook een open correctieverzoek; vaststellen kan wel (R-030)](werkplek/besluiten--vaststellen-met-correctieverzoek.png)
 
 #### Na het vaststellen: de dagtekening en of het binnen de beslistermijn was
 
@@ -1021,6 +1033,10 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 #### Aanbieden geweigerd: het kind heeft zijn woonplaats in een andere gemeente
 
 ![Besluit voorbereiden (jeugd), Aanbieden geweigerd: het kind heeft zijn woonplaats in een andere gemeente](werkplek/jeugd-besluit--niet-aangeboden.png)
+
+#### De gemeente stelde voor Jeugd geen functie en mandaatbesluit in: aanbieden kan niet (R-043)
+
+![Besluit voorbereiden (jeugd), De gemeente stelde voor Jeugd geen functie en mandaatbesluit in: aanbieden kan niet (R-043)](werkplek/jeugd-besluit--zonder-ondertekening.png)
 
 #### Een ingangsdatum ver na de aanvraag: het scherm noemt dat, en opslaan kan gewoon
 

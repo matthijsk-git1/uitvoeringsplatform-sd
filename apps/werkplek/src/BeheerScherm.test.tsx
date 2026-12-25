@@ -111,6 +111,31 @@ describe('de teams', () => {
     expect(within(anker).getByText('Dit team heeft nog geen leden.')).toBeTruthy();
   });
 
+  it('wie nog nooit inlogde, valt op, met wat dat betekent; een team waar iedereen inlogde, zegt niets (AUD-018)', async () => {
+    bff.routes['GET /api/beheer/teams'] = ok({
+      teams: [...beheerTeams.teams, ...teamsVanTweeDomeinen.teams.filter((t) => t.domein === 'jeugd')],
+    });
+    render(<App />);
+
+    const noord = await screen.findByRole('region', { name: 'Team Noord' });
+    const rijen = within(noord).getAllByRole('row').slice(1);
+    expect(rijen.map((r) => within(r).getAllByRole('cell').slice(3, 4).map(celtekst))).toEqual([
+      ['Ja'],
+      ['Ja'],
+      ['Nog nooit'],
+    ]);
+    expect(within(noord).getByText(/krijgt niet automatisch meldingen/).textContent).toBe(
+      'Wie nog nooit inlogde, krijgt niet automatisch meldingen. Controleer of het ID van het account klopt.',
+    );
+    // Bij Jeugd wijst de teamleider toe; daar gaat het alleen om het ID.
+    const jeugd = screen.getByRole('region', { name: 'Team Jeugd' });
+    expect(within(jeugd).queryByText(/niet automatisch/)).toBeNull();
+    expect(within(jeugd).getByText(/nog nooit inlogde/).textContent).toBe(
+      'Controleer bij wie nog nooit inlogde of het ID van het account klopt.',
+    );
+    expect(within(screen.getByRole('region', { name: 'Anker' })).queryByText(/nog nooit inlogde/)).toBeNull();
+  });
+
   it('nog geen teams: dat staat er, en een team aanmaken kan', async () => {
     bff.routes['GET /api/beheer/teams'] = ok(geenTeams);
     render(<App />);
@@ -223,8 +248,8 @@ describe('de teams', () => {
         {
           ...NOORD,
           leden: [
-            { medewerker: FATIMA, naam: 'Fatima Synthetisch', rol: 'consulent' },
-            { medewerker: tweede, naam: 'Fatima Synthetisch', rol: 'consulent' },
+            { medewerker: FATIMA, naam: 'Fatima Synthetisch', rol: 'consulent', ingelogd: true },
+            { medewerker: tweede, naam: 'Fatima Synthetisch', rol: 'consulent', ingelogd: true },
           ],
         },
       ],
@@ -337,6 +362,20 @@ describe('de medewerkers', () => {
     render(<App />);
     const tabel = await screen.findByRole('table', { name: 'Medewerkers' });
     expect(within(tabel).getByText(DAAN)).toBeTruthy();
+  });
+
+  it('ook van wie nog in geen team zit, staat er of hij ooit inlogde (AUD-018)', async () => {
+    render(<App />);
+    const kaart = await screen.findByRole('region', { name: 'Medewerkers' });
+    const rijen = within(within(kaart).getByRole('table')).getAllByRole('row').slice(1);
+    expect(rijen.map((r) => within(r).getAllByRole('cell').slice(2).map(celtekst))).toEqual([
+      ['Nog nooit'],
+      ['Ja'],
+      ['Ja'],
+    ]);
+    expect(within(kaart).getByText(/nog nooit inlogde/).textContent).toBe(
+      'Controleer bij wie nog nooit inlogde of het ID van het account klopt.',
+    );
   });
 
   it('een medewerker toevoegen met ID en naam', async () => {

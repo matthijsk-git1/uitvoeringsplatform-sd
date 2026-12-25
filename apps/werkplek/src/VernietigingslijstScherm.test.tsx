@@ -58,6 +58,7 @@ describe('de vernietigingslijst (ingelogd als teamleider)', () => {
         'Wmo 2015 art. 5.3.4',
         '18 december 2026',
         '18 december 2041',
+        '17 december 2027',
         'Wacht op controle',
         'AkkoordUitzonderen',
       ],
@@ -67,6 +68,7 @@ describe('de vernietigingslijst (ingelogd als teamleider)', () => {
         'Wmo 2015 art. 5.3.4',
         '1 februari 2027',
         '1 februari 2042',
+        'Niet bekend',
         'Akkoord',
         'Uitzonderen',
       ],
@@ -136,7 +138,7 @@ describe('akkoord geven', () => {
     );
     expect(wijzigend()).toHaveLength(1);
     expect(wijzigend()[0]?.headers.get('X-Werkplek')).toBe('1');
-    await waitFor(async () => expect((await rijen()).map((r) => r[5])).toEqual(['Akkoord', 'Akkoord']));
+    await waitFor(async () => expect((await rijen()).map((r) => r[6])).toEqual(['Akkoord', 'Akkoord']));
     expect(screen.queryByRole('button', { name: /^Akkoord/ })).toBeNull();
   });
 

@@ -10,8 +10,9 @@ import {
   maakToewijzing,
   type ProductVanGemeente,
   stelToewijzingsberichtOp,
+  type Toewijzing,
 } from '../domain/toewijzing.js';
-import type { Berichtenformaat } from './berichtenformaat.js';
+import { type Berichtenformaat, geldigeXml } from './berichtenformaat.js';
 import type { Beschikkingopslag } from './beschikkingopslag.js';
 import { BeschikkingGeweigerd, type Dossier, inhoudVan } from './dossier.js';
 
@@ -25,9 +26,11 @@ import { BeschikkingGeweigerd, type Dossier, inhoudVan } from './dossier.js';
 //     ingesteld`);
 //   - gaat de toewijzing met een bericht: de cliënt heeft een BSN en de BRP kent hem (422 `cliënt zonder BSN` of
 //     `cliënt niet in de BRP`) [P]: zonder die gegevens is er geen geldig bericht, en vóór bekendmaking gaat er niets
-//     uit; [Q] in R-031.
-// Is de XML toch niet geldig tegen de XSD, dan is dat een fout in de code en mislukt het bekendmaken als geheel
-// (500; ADR-0038, optie 3A).
+//     uit; [Q] in R-031;
+//   - een proef van het bericht past in het formaat (422 `bericht niet geldig`): een straatnaam in de BRP kan langer zijn dan
+//     de standaard toelaat.
+// Die toets loopt bij het aanbieden (R-028), zodat de consulent het ziet en niet pas de besluitvormer, en nog eens bij het
+// vaststellen en het bekendmaken: de BRP kan intussen veranderd zijn (AUD-024; ADR-0038, aanvulling 2026-12-24).
 
 const DOEL_TOEWIJZEN: Doel = 'levering door aanbieder';
 
@@ -51,12 +54,13 @@ export class ToewijzingBijBekendmaken {
     eis(KETENVERZENDER, DOEL_TOEWIJZEN);
   }
 
-  /** De auditregel van de handeling, ook een geweigerde, dekt de bevraging van de BRP. */
+  /** Slaat niets op. De auditregel van de handeling, ook een geweigerde, dekt de bevraging van de BRP. */
   async toets(
     opslag: Beschikkingopslag,
     gemeente: GemeenteId,
     dossier: Dossier,
     cliënt: string,
+    tijdstip: string,
   ): Promise<{ readonly kan: TeToewijzen } | { readonly weigering: BeschikkingGeweigerd }> {
     const product = await opslag.productBij(dossier.aanvraag.voorziening.id);
     const { gemeentecode } = dossier.instelling;
@@ -71,61 +75,47 @@ export class ToewijzingBijBekendmaken {
     const bsn = parseBsn(nummer);
     const persoon = await this.brp.bevraag(gemeente, bsn);
     if (persoon === undefined) return { weigering: new BeschikkingGeweigerd('cliënt niet in de BRP') };
-    return {
-      kan: {
-        product,
-        gemeentecode,
-        cliënt: {
-          bsn,
-          geboortedatum: persoon.geboortedatum,
-          geslacht: persoon.geslacht,
-          voornamen: persoon.voornamen,
-          voorvoegsel: persoon.voorvoegsel,
-          geslachtsnaam: persoon.geslachtsnaam,
-          straat: persoon.straat,
-          huisnummer: persoon.huisnummerGetal,
-          huisletter: persoon.huisletter,
-          postcode: persoon.postcode,
-          plaats: persoon.woonplaats,
-        },
-      },
+    const voorBericht: CliëntVoorBericht = {
+      bsn,
+      geboortedatum: persoon.geboortedatum,
+      geslacht: persoon.geslacht,
+      voornamen: persoon.voornamen,
+      voorvoegsel: persoon.voorvoegsel,
+      geslachtsnaam: persoon.geslachtsnaam,
+      straat: persoon.straat,
+      huisnummer: persoon.huisnummerGetal,
+      huisletter: persoon.huisletter,
+      postcode: persoon.postcode,
+      plaats: persoon.woonplaats,
     };
+    const kan = { product, gemeentecode, cliënt: voorBericht };
+    // Een proef met een vast nummer: geen toewijzingsnummer en geen berichtidentificatie uit de reeks.
+    const proef = this.#toewijzing(dossier, kan, tijdstip, 'proef', 1);
+    if (this.#xml(proef, kan, voorBericht, '1') === undefined) {
+      return { weigering: new BeschikkingGeweigerd('bericht niet geldig') };
+    }
+    return { kan };
   }
 
   /** `tijdstip` is nu; per post kan de dag van bekendmaken eerder liggen, en dan was de aanbieder nog niet aan zet. */
   async wijsToe(opslag: Beschikkingopslag, dossier: Dossier, kan: TeToewijzen, tijdstip: string): Promise<void> {
-    const { id: aanvraag, melding } = dossier.aanvraag;
-    const { product, gemeentecode, cliënt } = kan;
-    const toewijzing = maakToewijzing({
-      id: this.nieuwId(),
-      aanvraag,
-      melding,
-      toewijzingsnummer: await opslag.volgendToewijzingsnummer(),
-      product,
-      bekendgemaaktOp: tijdstip,
-      inhoud: laatsteInhoud(dossier),
-    });
-    if (toewijzing === undefined) throw new Error('Een volledige conceptbeschikking gaf geen toewijzing');
+    const { cliënt } = kan;
+    const nummer = await opslag.volgendToewijzingsnummer();
+    const toewijzing = this.#toewijzing(dossier, kan, tijdstip, this.nieuwId(), nummer);
     await opslag.voegToewijzingToe(toewijzing);
     if (cliënt !== undefined) {
       const identificatie = await opslag.volgendeBerichtidentificatie();
-      const bericht = stelToewijzingsberichtOp({
-        toewijzing,
-        gemeentecode,
-        agbCode: product.agbCode,
-        identificatie,
-        cliënt,
-      });
-      if (bericht === undefined) throw new Error('Een toewijzing via het berichtenverkeer gaf geen bericht');
-      await opslag.voegUitgaandBerichtToe(melding, {
+      const inhoud = this.#xml(toewijzing, kan, cliënt, identificatie);
+      // De proef in `toets`, in dezelfde transactie en met dezelfde gegevens, paste wel.
+      if (inhoud === undefined) throw new Error('Het toewijzingsbericht past niet, en de proef wel');
+      await opslag.voegUitgaandBerichtToe(dossier.aanvraag.melding, {
         id: this.nieuwId(),
         toewijzing: toewijzing.id,
         soort: 'WMO301',
         identificatie,
         dagtekening: dagInNederland(tijdstip),
         aanleiding: 'bekendmaking',
-        // Gooit `OngeldigBericht` als de XML niet geldig is tegen de XSD: dan mislukt de hele transactie.
-        inhoud: this.formaat.maakToewijzingsbericht(bericht),
+        inhoud,
         gemaaktOp: tijdstip,
       });
     }
@@ -137,6 +127,37 @@ export class ToewijzingBijBekendmaken {
       objectId: toewijzing.id,
       doel: DOEL_TOEWIJZEN,
     });
+  }
+
+  #toewijzing(dossier: Dossier, kan: TeToewijzen, tijdstip: string, id: string, toewijzingsnummer: number): Toewijzing {
+    const { id: aanvraag, melding } = dossier.aanvraag;
+    const inhoud = laatsteInhoud(dossier);
+    const { product } = kan;
+    const toewijzing = maakToewijzing({
+      id,
+      aanvraag,
+      melding,
+      toewijzingsnummer,
+      product,
+      bekendgemaaktOp: tijdstip,
+      inhoud,
+    });
+    if (toewijzing === undefined) throw new Error('Een volledige conceptbeschikking gaf geen toewijzing');
+    return toewijzing;
+  }
+
+  /** De XML van het eerste bericht, of undefined als het niet in het formaat past. */
+  #xml(toewijzing: Toewijzing, kan: TeToewijzen, cliënt: CliëntVoorBericht, identificatie: string): string | undefined {
+    const { gemeentecode, product } = kan;
+    const bericht = stelToewijzingsberichtOp({
+      toewijzing,
+      gemeentecode,
+      agbCode: product.agbCode,
+      identificatie,
+      cliënt,
+    });
+    if (bericht === undefined) throw new Error('Een toewijzing via het berichtenverkeer gaf geen bericht');
+    return geldigeXml(this.formaat, bericht);
   }
 }
 

@@ -90,6 +90,17 @@ Functionaliteit: Melden namens een ander
     Dan wordt dat geweigerd, omdat "Marieke" niet heeft ingestemd met berichten via het portaal
     En kan "Marieke" geen verslag lezen in het portaal
 
+  # --- Alleen als de gemeente het aanzet --------------------------------------------
+
+  # R-007 (melden namens een ander staat uit tot de gemeente het aanzet; AUD-031, akkoord van Matthijs op 2026-12-24), R-005;
+  # GC-222: "melding indienen geweigerd", doel "melden". Vlietdorp heeft het aan, Heuvelstad niet. Er komt geen melding, dus
+  # testbeheer merkt de audittrail vóór de poging. Alleen via de API, zoals de rest van dit bestand.
+  Scenario: Melden namens een ander kan niet in een gemeente die dat niet aanzette
+    Gegeven inwoner "Anita" woont in gemeente "Heuvelstad"
+    Als "Anita" probeert zich te melden namens "Kees"
+    Dan wordt dat geweigerd
+    En staat in de audittrail van gemeente "Heuvelstad" dat "Anita" probeerde te melden namens een ander, met doel "melden"
+
 # Niet opgenomen
 # - Mag de melder namens de status van de melding zien (V1)? Een [Q] in R-007, bij de privacy officer; GC-025 wacht
 #   daarop. Daarom ook geen scenario over wat Marieke na het melden nog van de zaak ziet, behalve de weigeringen.

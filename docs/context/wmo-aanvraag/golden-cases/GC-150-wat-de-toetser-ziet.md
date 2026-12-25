@@ -12,7 +12,7 @@
   uur per week, met een motivering. Bij `M-1` staan ook document `DOC-1` (een medisch advies, niet vrijgegeven) en
   een werkaantekening. Fatima bood `BES-1` aan. Tara opent `BES-1` om te toetsen.
 - Verwacht:
-  1. Tara ziet de aanvraag `A-1`, verslag `V-1` versie 1 en de conceptbeschikking BES-1.
+  1. Tara ziet de aanvraag `A-1`, verslag `V-1` versie 1 en de conceptbeschikking BES-1, en dat er 0 correctieverzoeken openstaan.
   2. Tara ziet `DOC-1` en de werkaantekening niet; de route voor de documenten van `M-1` geeft haar HTTP 404.
   3. In de audittrail komt precies één regel bij: handeling `raadplegen`, objecttype `beschikking`, object `A-1`,
      actor Tara, doel `besluit toetsen`.
@@ -22,5 +22,6 @@
     `A-1` (ADR-0037).
   - Concept, opgesteld door Claude Code voor de eigenaar. De golden case schrijft Matthijs.
   - [Q] voor de privacy officer: is dit genoeg als het besluit op een medisch advies steunt (besluit 5)?
+  - Het aantal open correctieverzoeken kwam er op 2026-12-24 bij (AUD-022, akkoord van Matthijs). Staat er wel een open: GC-221.
   - De toetser heeft geen toewijzing; de toegang volgt uit rol en doel (R-029).
 - Opgesteld door / datum: Matthijs / 2026-12-20

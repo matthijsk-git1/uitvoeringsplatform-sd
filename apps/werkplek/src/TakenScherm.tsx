@@ -426,6 +426,9 @@ function berichtNaOpnieuwVersturen(
     if (u.reden === 'cliënt niet in de BRP') {
       return `De BRP kent de cliënt van melding ${melding} niet. De toewijzing is niet verstuurd.`;
     }
+    if (u.reden === 'bericht niet geldig') {
+      return `De gegevens van de cliënt van melding ${melding} passen niet in het bericht aan de aanbieder. De toewijzing is niet verstuurd. Neem contact op met beheer.`;
+    }
     return `De toewijzing van melding ${melding} kan nu niet worden verstuurd. Neem contact op met beheer.`;
   }
   if (u.status === 404) return `Melding ${melding} is niet (meer) aan jou toegewezen. Er is niets verstuurd.`;

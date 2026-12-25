@@ -9,6 +9,7 @@ import { BeschikkingPerPost } from './beschikking-per-post.js';
 import { BeschikkingVoorbereiden } from './beschikking-voorbereiden.js';
 import { Besluiten } from './besluiten.js';
 import { GeheugenAanvraagopslag } from './geheugen-aanvraagopslag.testhulp.js';
+import { ToewijzingBijBekendmaken } from './toewijzing-bij-bekendmaken.js';
 import { BeschikkingVaststellen } from './vaststellen.js';
 
 // De zaak waarmee de tests van het vaststellen en van een besluit per post beginnen.
@@ -43,6 +44,16 @@ const KEES_IN_DE_BRP: BrpPersoon = {
   woonplaats: "'s-Gravenhage",
 };
 export const KEES = { ...KEES_IN_DE_BRP, bsn: TESTBSN_A };
+/** Voor een test die niet over de toewijzing gaat: het bericht aan de aanbieder past altijd. */
+export const BERICHT_PAST: Pick<ToewijzingBijBekendmaken, 'toets'> = {
+  toets: async () => ({
+    kan: {
+      product: { aanbieder: 'AB-1', agbCode: '01000001', categorie: '01', code: '01A01' },
+      gemeentecode: '0518',
+      cliënt: undefined,
+    },
+  }),
+};
 export const TOEWIJZEN = 'ketenverzender: toewijzen toewijzing TW-1 (levering door aanbieder)';
 
 export function opzet(toets: 'altijd' | 'nooit' = 'altijd') {
@@ -69,6 +80,7 @@ export function opzet(toets: 'altijd' | 'nooit' = 'altijd') {
     functie: 'teammanager Wmo',
     mandaatbesluit: 'Mandaatbesluit Vlietdorp 2026 (synthetisch)',
     gemeentecode: '0518',
+    voorbereiderMagVaststellen: false,
   };
   opslag.meldingen = [
     {
@@ -105,7 +117,11 @@ export function opzet(toets: 'altijd' | 'nooit' = 'altijd') {
     klok,
     formaat,
     brp,
-    voorbereiden: new BeschikkingVoorbereiden(opslag, () => klok.nu),
+    voorbereiden: new BeschikkingVoorbereiden(
+      opslag,
+      () => klok.nu,
+      new ToewijzingBijBekendmaken(nieuwId, bron, formaat),
+    ),
     besluiten: new Besluiten(opslag, () => klok.nu),
     vaststellen: new BeschikkingVaststellen(opslag, () => klok.nu, nieuwId, bron, formaat),
     perPost: new BeschikkingPerPost(opslag, () => klok.nu, nieuwId, bron, formaat),

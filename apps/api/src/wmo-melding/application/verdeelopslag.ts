@@ -66,6 +66,8 @@ export interface Verdeelopslag {
   /** De medewerkers met de rol consulent in het team. */
   consulentenIn(team: string): Promise<string[]>;
   afwezighedenVan(medewerkers: readonly string[]): Promise<Afwezigheid[]>;
+  /** Wie van deze medewerkers nog nooit inlogde (AUD-018). */
+  nooitIngelogdVan(medewerkers: readonly string[]): Promise<string[]>;
   /** De meldingen in het team, behalve deze. */
   andereMeldingenIn(
     team: string,

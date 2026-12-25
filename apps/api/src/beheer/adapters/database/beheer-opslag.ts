@@ -127,7 +127,8 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Beheeropslag 
         .select(['a.weergavenaam as naam_actor', 'm.weergavenaam as naam_lid'])
         .where('w.team', '=', team)
         .orderBy('w.tijdstip', 'desc')
-        .orderBy('w.id', 'desc')
+        .orderBy('w.bron', 'desc')
+        .orderBy('w.nummer', 'desc')
         .limit(hoogstens)
         .execute();
       return rijen.map((r) => ({

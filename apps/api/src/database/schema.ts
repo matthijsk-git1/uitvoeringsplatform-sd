@@ -306,6 +306,9 @@ export interface TeamwijzigingView {
   /** Bij een lidmaatschap: van wie, en met welke rol. */
   medewerker: ColumnType<string | null, never, never>;
   rol: ColumnType<string | null, never, never>;
+  /** De volgorde binnen één transactie: eerst de bron, dan het nummer. */
+  bron: ColumnType<number, never, never>;
+  nummer: ColumnType<string, never, never>;
 }
 
 export interface MedewerkerGeschiedenisTabel extends GeschiedenisKolommen {

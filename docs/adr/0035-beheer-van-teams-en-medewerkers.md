@@ -264,7 +264,8 @@ en krijgen hetzelfde doel.
   - Een zaak ligt bij het team dat haar vlak ervoor had, net als bij de consulent (aanvulling 2026-12-23).
   - Bestond dat team nog niet in de back-up, dan komt het terug zonder leden. De beheerder krijgt het op de lijst.
   - Weet de database niet meer naar welk team een zaak ging, dan komt ze bij een nieuw team zonder leden: "Na herstel: team nagaan". Zo houdt het
-    oude team geen toegang. De beheerder wijst een teamleider aan, en die draagt de zaak over.
+    oude team geen toegang. De beheerder wijst een teamleider aan, en die draagt de zaak over. Heeft het team van een eerder herstel al leden, dan
+    komt er een nieuw team met een volgnummer: wie de vorige zaken mag verdelen, krijgt er niet vanzelf andere bij.
   - Welk team nieuwe zaken krijgt, gaat terug naar de keuze in de back-up, zoals de rest van de inrichting.
 - **Omkeerbaarheid**: hoog zolang niemand een ander team koos. Daarna weigert migratie 0075 terug te gaan, want de keuze zou verdwijnen. [F]
 
@@ -277,6 +278,8 @@ en krijgen hetzelfde doel.
 - **De audit**: twee regels op het team, `raadplegen` en `geschiedenis raadplegen`. De tweede zegt dat iemand zag wat collega's deden.
 - **De rechten**: `teambeheer_<gemeente>` leest de view `teamwijziging` (migratie 0077) en niet de geschiedenis zelf. De view geeft uit de geschiedenis
   van de inrichting (ADR-0051) alleen de keuze welk team nieuwe zaken krijgt. De app-rol krijgt niets.
+- **De volgorde**: de laatste wijziging eerst. Wat in één transactie veranderde, heeft hetzelfde tijdstip. Dan staat het team vóór zijn leden en vóór de
+  keuze voor nieuwe zaken, en telt daarbinnen het nummer in de geschiedenis. [P]
 - **Wat er niet in staat** [P]: wijzigingen van vóór de geschiedenis, en andere namen van een medewerker. Van een lid staat de naam van nu er, en
   zonder bekende naam het ID.
 - De namen van collega's staan nu ook bij wat ze wijzigden. Dat is een gegeven over medewerkers (ADR-0034); de grondslag hoort bij BE-A2 in het

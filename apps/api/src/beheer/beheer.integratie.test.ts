@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { randomInt, randomUUID } from 'node:crypto';
 import { Kysely, PostgresDialect, sql, type Transaction } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Schema } from '../database/schema.js';
@@ -175,6 +175,29 @@ describe('wijzigingen als teambeheer_<gemeente>, met de beheerder als actor', ()
     expect((await auditOver(vd, team)).slice(-2).map((a) => a.handeling)).toEqual([
       'raadplegen',
       'geschiedenis raadplegen',
+    ]);
+  });
+
+  // Het tijdstip is dat van de transactie, dus alles wat de beheerrol in één keer wijzigt heeft hetzelfde.
+  it('wijzigingen uit één transactie staan op volgorde: eerst het team, dan de leden op nummer (AUD-075)', async () => {
+    const team = id('T-tegelijk');
+    // Een nummer van acht en een van negen cijfers: als tekst staat 9… na 1…, als getal ervoor.
+    const [eerder, later] = [randomInt(90_000_000, 100_000_000), randomInt(100_000_000, 200_000_000)];
+    await vd.transaction().execute(async (trx) => {
+      await trx.insertInto('team').values({ id: team, naam: 'Team Tegelijk' }).execute();
+      await sql`insert into teamlid_geschiedenis (id, tijdstip, soort, actor, actortype, team, medewerker, rol)
+        values
+        (${eerder}, now(), 'toevoegen', current_user, 'beheer', ${team}, 'u-eerder', 'consulent'),
+        (${later}, now(), 'toevoegen', current_user, 'beheer', ${team}, 'u-later', 'consulent')`.execute(trx);
+    });
+
+    const { wijzigingen } = await beheren().team(BRAM, team);
+
+    expect(new Set(wijzigingen.map((w) => w.tijdstip.getTime())).size).toBe(1);
+    expect(wijzigingen.map(({ soort, lid }) => [soort, lid?.id ?? null])).toEqual([
+      ['lid toegevoegd', 'u-later'],
+      ['lid toegevoegd', 'u-eerder'],
+      ['team aangemaakt', null],
     ]);
   });
 

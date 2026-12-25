@@ -83,6 +83,7 @@ describe('ADR-0024 P6: de velden per antwoord van het doel onderzoek', () => {
         ],
         hulpvraag: 'Synthetische hulpvraag',
         eersteVerstrekking: '2026-10-20T09:00:00.000Z',
+        toewijzingen: [{ ...EXTRA, consulent: 'C-20', naam: 'Synthetische Collega' }],
         taken: [
           { id: 'T-1', soort: 'correctieverzoek' as const, correctieverzoek: 'CV-1', afgehandeld: null, ...EXTRA },
           // Van een mogelijke dubbele persoon alleen dat de taak er is (besluit 4): dezelfde velden, niets erbij.
@@ -112,6 +113,8 @@ describe('ADR-0024 P6: de velden per antwoord van het doel onderzoek', () => {
     expect(VELDEN_BIJ_TERUGSTUREN).toEqual([...WERKVOORRAAD_VELDEN, 'besluitTeruggestuurd']);
     expect(sleutels(detail)).toEqual(gesorteerd(MELDING_DETAIL_VELDEN.melding));
     expect(detail.cliënt).toEqual(cliënt);
+    // Van de vorige consulent alleen de naam, niet het interne ID (R-010, AUD-067).
+    expect(detail.vorigeConsulent).toEqual({ naam: 'Synthetische Collega' });
     // R-015: alleen de laatste reactie per versie tot en met de Nederlandse peildag.
     expect(detail.verslagmomenten).toEqual([
       { dag: '2026-10-20', soort: 'correctieverzoek' },
@@ -154,12 +157,14 @@ describe('ADR-0024 P6: de velden per antwoord van het doel onderzoek', () => {
         'documentmomenten',
         'verslagmomenten',
         'onderzoek',
+        'vorigeConsulent',
         'taken',
       ],
       cliënt: ['naam', 'geboortedatum'],
       documentmoment: ['dag', 'soort'],
       verslagmoment: ['dag', 'soort'],
       onderzoek: ['uitgevoerdOp', 'dag', 'binnenTermijn'],
+      vorigeConsulent: ['naam'],
       taak: ['id', 'soort', 'correctieverzoek', 'retourbericht', 'status', 'eigenaar'],
     });
   });

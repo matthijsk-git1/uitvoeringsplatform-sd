@@ -21,6 +21,22 @@ export const openOverdrachtenInMijnTaken: Handeling<'openOverdrachtenInMijnTaken
     .count();
 };
 
+const VORIGE = /De vorige consulent was (.+?)\.(?:\s|$)/;
+
+/** Van wie de melding kwam, per regel "Overdracht" bij de melding (R-010, AUD-067). */
+export const vorigeConsulentenInMijnTaken: Handeling<'vorigeConsulentenInMijnTaken'> = async (ingelogd, melding) => {
+  if ((await openOverdrachtenInMijnTaken(ingelogd, melding)) === 0) return [];
+  const pagina = await ingelogd();
+  const nummer = await nummerOpHetScherm(pagina, apiId(melding));
+  const regels = await pagina
+    .getByRole('table', { name: /^Mijn taken/ })
+    .getByRole('row')
+    .filter({ has: pagina.getByRole('link', { name: nummer, exact: true }) })
+    .filter({ hasText: 'Overdracht' })
+    .allInnerTexts();
+  return regels.map((tekst) => VORIGE.exec(tekst)?.[1] ?? null);
+};
+
 // De taak `retourbericht` (R-032, R-033 van wmo-aanvraag): een regel met de aanleiding in gewone taal, en de knop
 // "Toewijzing van melding … opnieuw versturen naar de aanbieder".
 

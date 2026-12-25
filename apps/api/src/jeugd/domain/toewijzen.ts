@@ -1,4 +1,10 @@
-import { type Herverdeelreden, type Redenfout, toetsReden } from '../../herverdeling/domain/reden.js';
+import {
+  type Herverdeelreden,
+  type Redenfout,
+  toetsReden,
+  toetsRedenBijToewijzing,
+  type Toewijsredenfout,
+} from '../../herverdeling/domain/reden.js';
 
 // R-041 Behandelen: wie de zaak heeft (docs/context/jeugd/regels.md). Eigen productregel [P], geen wettelijke eis. Zonder
 // framework, klok of opslag.
@@ -32,11 +38,7 @@ export function standVan(
 }
 
 /** De invoerfouten bij toewijzen, als vaste waarden (422 met `reden`). */
-export type Toewijsfout =
-  | 'consulent ontbreekt'
-  | Redenfout
-  | 'reden hoort niet bij een eerste toewijzing'
-  | 'nieuwe consulent is dezelfde als de huidige';
+export type Toewijsfout = 'consulent ontbreekt' | Toewijsredenfout | 'nieuwe consulent is dezelfde als de huidige';
 
 /** De invoerfouten bij werk overdragen in één keer; dezelfde woorden als bij de Wmo (R-010). */
 export type Overdraagfout =
@@ -82,17 +84,9 @@ export type Toewijstoets =
 
 /** Klopt de invoer bij wie de zaak nu heeft (null als niemand)? */
 export function toetsToewijzing(huidig: string | null, invoer: Toewijsinvoer): Toewijstoets {
-  const reden = invoer.reden?.trim() ?? '';
-  const toelichting = invoer.toelichting?.trim() ?? '';
   if (invoer.naar === '') return { geldig: false, fout: 'consulent ontbreekt' };
-  if (huidig === null) {
-    if (reden !== '' || toelichting !== '') {
-      return { geldig: false, fout: 'reden hoort niet bij een eerste toewijzing' };
-    }
-    return { geldig: true, reden: null, toelichting: null };
-  }
   if (invoer.naar === huidig) return { geldig: false, fout: 'nieuwe consulent is dezelfde als de huidige' };
-  return toetsReden(reden, toelichting);
+  return toetsRedenBijToewijzing(huidig, invoer.reden, invoer.toelichting);
 }
 
 /** De volgorde van een werkvoorraad van Jeugd: wat het eerst besloten moet zijn bovenaan; zonder einddatum onderaan. */

@@ -83,7 +83,7 @@ export function HerverdeelFormulier({
   woord: Zaakwoord;
   verstuur: (zaak: string, invoer: Herverdeelinvoer) => Promise<Herverdeling>;
   verstuurNaarTeam: (zaak: string, invoer: Herverdeelinvoer) => Promise<Teamoverdracht>;
-  /** Of er bij een consulent een reden nodig is: bij de Wmo altijd, bij Jeugd alleen bij het herverdelen. */
+  /** Of er bij een consulent een reden nodig is: alleen als de zaak er al een heeft (R-010 van de Wmo, R-041 van Jeugd). */
   metReden: boolean;
   /** Wat er gebeurt als een consulent de zaak krijgt, in woorden. */
   gevolg: ReactNode;

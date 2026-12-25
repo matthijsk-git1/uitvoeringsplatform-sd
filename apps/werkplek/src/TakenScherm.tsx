@@ -22,7 +22,7 @@ import {
   REDEN_NIET_OPNIEUW_VERSTUREN_MAX,
   verstuurOpnieuw,
 } from './bff/taken';
-import { aanleiding, aanleidingRetourtaak, heeftAfkeur, isBesluittaak, taaksoort, tijdstip } from './opmaak';
+import { aanleidingVan, heeftAfkeur, isBesluittaak, taaksoort, tijdstip } from './opmaak';
 import { useWaarschuwBijVertrek } from './useWaarschuwBijVertrek';
 import './overzicht.css';
 import './taken.css';
@@ -347,9 +347,7 @@ export function TakenScherm({ peildatum }: { peildatum: string | undefined }) {
                     <Link key="melding" href={metPeildatum(`/meldingen/${encodeURIComponent(t.melding)}`, peildatum)}>
                       {t.zaaknummer}
                     </Link>,
-                    t.soort === 'retourbericht' && t.retourbericht
-                      ? aanleidingRetourtaak(t.retourbericht)
-                      : aanleiding[t.soort],
+                    aanleidingVan(t),
                     <time key="sinds" dateTime={t.sinds}>
                       {tijdstip(t.sinds)}
                     </time>,

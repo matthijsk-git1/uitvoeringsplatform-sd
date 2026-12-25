@@ -33,7 +33,8 @@ wijst een zaak aan met het ID, en er is geen route die op nummer zoekt.
 - `GET /werkvoorraad` en `GET /meldingen/:id` (consulent, alleen toegewezen meldingen, audit per melding; na de eerste
   verstrekking van het verslag de termijnstatus `onderzoek uitgevoerd`, in de werkvoorraad onderaan, besluit 9; met
   een aanvraag loopt de beslistermijn: het veld `termijn` noemt welke termijn `einddatum` en `termijnstatus`
-  beschrijven, R-027; de detailroute geeft ook `cliënt`, naam en geboortedatum van de cliënt (R-052), de hulpvraag, of het onderzoek is uitgevoerd en de taken met hun
+  beschrijven, R-027; de detailroute geeft ook `cliënt`, naam en geboortedatum van de cliënt (R-052), `vorigeConsulent` (van wie de melding kwam: een naam, een onbekende
+  naam of null, R-010), de hulpvraag, of het onderzoek is uitgevoerd en de taken met hun
   afgeleide eigenaar, R-011, R-013, ADR-0029, en `bewaring`: de categorie uit het selectiebesluit, de grondslag, de
   laatste wijziging en de vroegste dag van vernietigen, afgeleid uit de audit, of null bij "geen categorie" (R-034,
   ADR-0040; migratie 0037); optioneel `?peildatum=JJJJ-MM-DD`, ADR-0015)
@@ -79,7 +80,7 @@ ADR-0020), behalve voor een inwoner: 403.
   een eigen auditregel als de melding niet in de lijst staat (R-021)
 - `POST /meldingen/:id/herverdelen` (teamleider van het team, met `van` (verplicht: bij wie de melding lag in de
   lijst, of null), `naar`, `reden`, `toelichting`; 404 of 422 met een auditregel, ook 422 als `naar` de huidige
-  consulent is, R-010; 409 met de reden `toewijzing veranderd` en een auditregel als de melding niet meer bij `van`
+  consulent is of als er een reden meekomt bij een melding zonder consulent, R-010; 409 met de reden `toewijzing veranderd` en een auditregel als de melding niet meer bij `van`
   ligt, besluit 11)
 - `POST /meldingen/:id/ander-team` (teamleider van het team, met `van` (verplicht, zoals hierboven), `naar` (het ID van het andere team), `reden`,
   `toelichting`; 200 met `melding` en `team`; 404, 409 en 422 met een auditregel, zoals bij herverdelen; R-010, AUD-017)
@@ -123,7 +124,8 @@ en de auditregel met de beheerder als actor.
 ## Taken
 
 - `GET /taken` (consulent): de open taken van de meldingen die nu aan jou zijn toegewezen, de oudste eerst, met een
-  auditregel `raadplegen` per getoonde melding (W7, ADR-0029, aanvulling 2026-12-05)
+  auditregel `raadplegen` per getoonde melding (W7, ADR-0029, aanvulling 2026-12-05). Van een overdracht alleen de laatste per melding, met
+  `vorigeConsulent` (R-010, AUD-067)
 - `POST /meldingen/:id/taken/:taak/afhandelen` (de consulent van de melding handelt een taak `overdracht` af, met een
   auditregel `taak afhandelen`; 404 met een auditregel bij geen toegang of een andere soort, 409 als ze al is
   afgehandeld; R-010, besluit 6)

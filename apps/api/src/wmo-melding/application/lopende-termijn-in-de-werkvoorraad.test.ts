@@ -83,6 +83,7 @@ function opzet(meldingen: MeldingGegevens[], eersteVerstrekking: string | null =
         documenttijden: [],
         hulpvraag: 'Synthetische hulpvraag',
         eersteVerstrekking,
+        toewijzingen: [],
         taken: [],
       }),
     }),

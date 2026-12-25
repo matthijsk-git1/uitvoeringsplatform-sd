@@ -7,8 +7,8 @@ import type { Documentfout } from '../domain/document.js';
 import {
   type Consulentfout,
   naarHuidigeConsulent,
-  type Redenfout,
-  toetsReden,
+  toetsRedenBijToewijzing,
+  type Toewijsredenfout,
   zelfdeToewijzing,
 } from '../domain/herverdelen.js';
 import { toetsDoel } from '../../autorisatie/domain/rol-doel.js';
@@ -20,7 +20,7 @@ import type { Verdeeltransacties } from './verdeelopslag.js';
 
 // R-010 Herverdelen (docs/context/wmo-melding/regels.md; besluiten-briefing-c.md punt 4, 9 en 11;
 // ADR-0027). De teamleider van het team waar de melding ligt, wijst hem toe aan een andere consulent
-// in dat team, met een reden. In één transactie met een lock op het team: de toewijzing, de
+// in dat team, met een reden als ze al een consulent had (AUD-067). In één transactie met een lock op het team: de toewijzing, de
 // geschiedenis met reden, een taak `overdracht` voor de nieuwe consulent en één auditregel.
 // Weigeringen (ADR-0020, punt 9):
 // - geen teamleider van dit team, de melding bestaat niet, of de nieuwe consulent is geen consulent in
@@ -47,7 +47,8 @@ export class OngeldigeInvoer extends Error {
  * vastleggen (R-009), als vaste waarden (ADR-0028, aanvulling 2026-12-04; #255). Productkeuze, geen wettelijke eis: spoor 4, stap 1 van
  * docs/ontwerp/plan-achterstand-in-sporen.md, met akkoord van Matthijs op 2026-12-03.
  */
-export type Invoerreden = Documentfout | Inhoudfout | Redenfout | Consulentfout | Teamoverdrachtfout | Afwezigheidfout;
+export type Invoerreden =
+  Documentfout | Inhoudfout | Toewijsredenfout | Consulentfout | Teamoverdrachtfout | Afwezigheidfout;
 
 /**
  * Een invoerfout (422) waarvan de API de fout ook als veld `reden` geeft, naast de zin in `message`. Zo hoeft de
@@ -130,7 +131,7 @@ export class MeldingHerverdelen {
             return weiger(new ToewijzingVeranderd());
           }
 
-          const reden = toetsReden(invoer.reden, invoer.toelichting);
+          const reden = toetsRedenBijToewijzing(melding.toegewezenAan, invoer.reden, invoer.toelichting);
           if (!reden.geldig) return weiger(new InvoerMetReden(reden.fout));
           const naar = invoer.naar?.trim() ?? '';
           if (naar === '') return weiger(new InvoerMetReden('consulent ontbreekt'));
@@ -142,9 +143,7 @@ export class MeldingHerverdelen {
           // T3: alleen een consulent in het team waar de melding ligt. Een afwezige mag (ADR-0027).
           if (!(await opslag.teamrollenVan(melding.team, naar)).includes('consulent')) return weiger('niet gevonden');
 
-          if (!(await opslag.herverdeel(id, melding.toegewezenAan, naar))) {
-            throw new Error('De toewijzing veranderde tijdens het herverdelen');
-          }
+          // Eerst de geschiedenis: de database toetst de reden aan wie de melding dan nog heeft (migratie 0081).
           await opslag.voegToewijzingToe({
             melding: id,
             soort: 'herverdelen',
@@ -154,6 +153,9 @@ export class MeldingHerverdelen {
             tijdstip,
             actor: teamleider.id,
           });
+          if (!(await opslag.herverdeel(id, melding.toegewezenAan, naar))) {
+            throw new Error('De toewijzing veranderde tijdens het herverdelen');
+          }
           await opslag.voegTaakToe({ soort: 'overdracht', melding: id });
           await opslag.schrijfAudit(audit('herverdelen'));
           return { herverdeeld: { melding: id, consulent: naar } };

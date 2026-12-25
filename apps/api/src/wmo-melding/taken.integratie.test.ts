@@ -60,9 +60,8 @@ beforeAll(async () => {
   await melding('T-M3', daan);
   await melding('T-H1', iris, heuvelstad);
 
-  // M1: een open overdracht en een afgehandelde. M2: een mogelijke dubbele persoon, via het echte koppelen.
+  // M1: een afgehandelde overdracht en daarna een open (alleen de laatste telt, R-010). M2: een mogelijke dubbele persoon, via het echte koppelen.
   // M3 (van Daan) en H1 (Heuvelstad): elk een open overdracht.
-  taakIds['open'] = await voegOverdrachtToe(vlietdorp, id('T-M1'));
   const af = await voegOverdrachtToe(vlietdorp, id('T-M1'));
   await databases
     .voor(vlietdorp)
@@ -70,6 +69,7 @@ beforeAll(async () => {
     .values({ taak: af, afgehandeld_door: fatima, tijdstip: '2026-11-20T10:00:00.000Z' })
     .execute();
   taakIds['af'] = af;
+  taakIds['open'] = await voegOverdrachtToe(vlietdorp, id('T-M1'));
   taakIds['daan'] = await voegOverdrachtToe(vlietdorp, id('T-M3'));
   taakIds['heuvelstad'] = await voegOverdrachtToe(heuvelstad, id('T-H1'));
 
@@ -147,6 +147,7 @@ describe('GET /taken (W7)', () => {
         'retourbericht',
         'sinds',
         'soort',
+        'vorigeConsulent',
         'zaaknummer',
       ]);
     expect(JSON.stringify(eigen)).not.toContain(`Taken-${run}`);

@@ -69,6 +69,7 @@ function inzien(opslag: GeheugenVerslagopslag) {
           documenttijden: [],
           hulpvraag: null,
           eersteVerstrekking: eerste?.verstrektOp ?? null,
+          toewijzingen: [],
           taken: [],
         };
       },

@@ -79,6 +79,7 @@ import * as m0077 from './0077-geschiedenis-van-een-team.js';
 import * as m0078 from './0078-inrichting-bekijken.js';
 import * as m0079 from './0079-rol-hoort-bij-een-domein.js';
 import * as m0080 from './0080-zaaknummer.js';
+import * as m0081 from './0081-eerste-toewijzing-zonder-reden.js';
 
 // Statisch geïmporteerd, zodat de migraties ook na tsc werken (geen bestanden lezen van schijf).
 const alle: Record<string, Migration> = {
@@ -162,6 +163,7 @@ const alle: Record<string, Migration> = {
   '0078-inrichting-bekijken': m0078,
   '0079-rol-hoort-bij-een-domein': m0079,
   '0080-zaaknummer': m0080,
+  '0081-eerste-toewijzing-zonder-reden': m0081,
 };
 
 export const migraties: MigrationProvider = {

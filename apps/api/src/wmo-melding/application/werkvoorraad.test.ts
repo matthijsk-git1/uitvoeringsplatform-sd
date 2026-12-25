@@ -73,6 +73,7 @@ function opzet(extra: MeldingGegevens[] = []) {
         documenttijden: [],
         hulpvraag: null,
         eersteVerstrekking: null,
+        toewijzingen: [],
         taken: [],
       }),
     }),

@@ -97,6 +97,16 @@ describe('een taak overdracht afhandelen (besluit 6)', () => {
     expect(opslag.taken.find((t) => t.id === 'T-4')?.afgehandeld).toBeNull();
   });
 
+  it('een nieuwere overdracht liet de taak vervallen: 409, en ze blijft onafgehandeld (AUD-067)', async () => {
+    const { opslag, afhandelen } = opzet();
+    opslag.taken.push({ id: 'T-9', melding: 'M-1', soort: 'overdracht', correctieverzoek: null, afgehandeld: null });
+
+    expect(await fout(afhandelen.handelAf(C15, 'M-1', 'T-1'))).toBeInstanceOf(TaakAlAfgehandeld);
+    expect(opslag.audit).toEqual([regel('C-15', 'taak afhandelen geweigerd', 'taak', 'T-1')]);
+    await afhandelen.handelAf(C15, 'M-1', 'T-9');
+    expect(opslag.taken.filter((t) => t.afgehandeld !== null).map((t) => t.id)).toEqual(['T-9']);
+  });
+
   it('even bezet: MeldingBezet en een auditregel "taak afhandelen bezet" op de melding (ADR-0033)', async () => {
     const { opslag, afhandelen } = opzet();
     opslag.bezet.add('M-1');

@@ -66,6 +66,7 @@ function opzet(lidmaatschappen: Record<string, Lidmaatschap[]>) {
         documenttijden: [],
         hulpvraag: null,
         eersteVerstrekking: null,
+        toewijzingen: [],
         taken: [],
       }),
     }),

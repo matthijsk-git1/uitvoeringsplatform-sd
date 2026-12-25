@@ -14,9 +14,12 @@ import type {
   StatusWijziging,
 } from '../../application/poorten.js';
 import { parseStatus, type Status } from '../../domain/status.js';
+import { vorigeConsulent } from '../../domain/herverdelen.js';
 import { alsRetourtaak, alsTaaksoort, TAAKSOORTEN } from '../../domain/taak.js';
 import { vertaalLockTimeout } from '../../../bezet/lock-timeout.js';
 import { wieIsCliënt } from './client-lezen.js';
+import { heeftOpenTaak, nietVervallen } from './open-taak.js';
+import { toewijzingenVan } from './toewijzingen-lezen.js';
 
 export interface MeldingRecord {
   id: string;
@@ -79,19 +82,7 @@ const meldingen = (db: Kysely<Schema>) =>
         .as('aanvraagdatum'),
     )
     // Een open taak telt, ook bij een afgeronde melding (ADR-0038, optie 6A).
-    .select((eb) =>
-      eb
-        .exists(
-          eb
-            .selectFrom('taak')
-            .leftJoin('taakafhandeling', 'taakafhandeling.taak', 'taak.id')
-            .select('taak.id')
-            .whereRef('taak.melding', '=', 'melding.id')
-            .where('taakafhandeling.taak', 'is', null)
-            .where('taak.soort', 'in', TAAKSOORTEN),
-        )
-        .as('open_taak'),
-    );
+    .select((eb) => heeftOpenTaak(eb).as('open_taak'));
 
 // AUD-020: alleen de toets van de hoogste aangeboden versie telt. Een tussentijds
 // opgeslagen concept laat het werk open. De reden blijft achter de aparte raadpleging.
@@ -288,6 +279,7 @@ export class MeldingOpslag implements MeldingenSchrijver, MeldingInhoudLezer, Op
       .execute();
     return {
       cliënt: await wieIsCliënt(db, id),
+      toewijzingen: (await toewijzingenVan(db, [id])).get(id) ?? [],
       reactietijden: reacties.map((r) => ({ versie: r.versie, tijdstip: new Date(r.tijdstip).toISOString() })),
       correctietijden: correcties.map((v) => ({
         ingediendOp: new Date(v.ingediend_op).toISOString(),
@@ -318,7 +310,8 @@ export class MeldingOpslag implements MeldingenSchrijver, MeldingInhoudLezer, Op
   }
 
   /**
-   * De open taken van de meldingen die nu aan deze consulent zijn toegewezen (W7): geen rij in `taakafhandeling`. Alleen
+   * De open taken van de meldingen die nu aan deze consulent zijn toegewezen (W7): geen rij in `taakafhandeling`, en van de
+   * overdrachten alleen de laatste, met van wie de melding kwam (R-010, AUD-067). Alleen
    * de bekende soorten; niets van persoon of kandidaat (besluit 4).
    */
   async openTakenVan(gemeente: GemeenteId, consulentId: string): Promise<OpenTaak[]> {
@@ -357,9 +350,14 @@ export class MeldingOpslag implements MeldingenSchrijver, MeldingInhoudLezer, Op
       .where('melding.toegewezen_aan', '=', consulentId)
       .where('taakafhandeling.taak', 'is', null)
       .where('taak.soort', 'in', TAAKSOORTEN)
+      .where(nietVervallen)
       .orderBy('taak.aangemaakt')
       .orderBy('taak.id')
       .execute();
+    const toewijzingen = await toewijzingenVan(
+      db,
+      rijen.filter((t) => t.soort === 'overdracht').map((t) => t.melding),
+    );
     return [
       ...terug.map((t) => ({
         ...besluitTaak(t),
@@ -394,6 +392,7 @@ export class MeldingOpslag implements MeldingenSchrijver, MeldingInhoudLezer, Op
         zaaknummer: t.zaaknummer,
         correctieverzoek: t.correctieverzoek,
         retourbericht: alsRetourtaak(t.aanleiding, t.retourcodes),
+        vorigeConsulent: vorigeConsulent(toewijzingen.get(t.melding) ?? [], consulentId),
         sinds: new Date(t.aangemaakt).toISOString(),
       })),
     ];

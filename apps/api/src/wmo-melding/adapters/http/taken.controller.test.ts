@@ -44,7 +44,11 @@ const OPEN: Record<string, Record<string, OpenTaak[]>> = {
   vlietdorp: {
     'u-fatima': [
       taak('T-3', 'correctieverzoek', 'M-2', '2026-11-20T10:00:00.000Z', 'CV-1'),
-      { ...taak('T-1', 'overdracht', 'M-1', '2026-11-18T09:00:00.000Z'), ...{ kandidaat: 'P-9' } },
+      {
+        ...taak('T-1', 'overdracht', 'M-1', '2026-11-18T09:00:00.000Z'),
+        vorigeConsulent: { naam: 'Daan' },
+        ...{ kandidaat: 'P-9' },
+      },
       taak('T-2', 'mogelijke dubbele persoon', 'M-1', '2026-11-19T09:00:00.000Z'),
     ],
     'u-daan': [taak('T-9', 'overdracht', 'M-9', '2026-11-18T09:00:00.000Z')],
@@ -151,6 +155,7 @@ describe('GET /taken (W7)', () => {
         zaaknummer: '2027-000001',
         correctieverzoek: null,
         retourbericht: null,
+        vorigeConsulent: { naam: 'Daan' },
         sinds: '2026-11-18T09:00:00.000Z',
       },
       {
@@ -160,6 +165,7 @@ describe('GET /taken (W7)', () => {
         zaaknummer: '2027-000001',
         correctieverzoek: null,
         retourbericht: null,
+        vorigeConsulent: null,
         sinds: '2026-11-19T09:00:00.000Z',
       },
       {
@@ -169,6 +175,7 @@ describe('GET /taken (W7)', () => {
         zaaknummer: '2027-000002',
         correctieverzoek: 'CV-1',
         retourbericht: null,
+        vorigeConsulent: null,
         sinds: '2026-11-20T10:00:00.000Z',
       },
     ]);

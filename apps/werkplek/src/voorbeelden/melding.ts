@@ -22,6 +22,7 @@ export const nieuweMelding: Melding = {
   eindeOnderzoekstermijn: nieuweRegel.einddatum,
   hulpvraag: 'Synthetisch: ik kan mijn huis niet meer zelf schoonhouden sinds mijn heupoperatie.',
   onderzoek: nogNietUitgevoerd,
+  vorigeConsulent: null,
   taken: [],
 };
 
@@ -54,6 +55,7 @@ export const meldingInBehandeling: Melding = {
   hulpvraag:
     'Synthetisch: ik wil weer zelf boodschappen kunnen doen.\nDe trap naar de voordeur lukt niet meer zonder hulp.',
   onderzoek: { uitgevoerdOp: '2026-11-12T10:15:00.000Z', dag: '2026-11-12', binnenTermijn: 'ja' },
+  vorigeConsulent: { naam: 'Daan Vermeer' },
   taken: [
     { id: 'taak-OV-1', soort: 'overdracht', correctieverzoek: null, status: 'open', eigenaar: 'C-15' },
     { id: 'taak-CV-1', soort: 'correctieverzoek', correctieverzoek: 'CV-1', status: 'afgehandeld', eigenaar: 'C-22' },
@@ -74,6 +76,7 @@ export const meldingZonderHulpvraag: Melding = {
   cliënt: kees,
   hulpvraag: null,
   onderzoek: nogNietUitgevoerd,
+  vorigeConsulent: null,
   taken: [],
 };
 
@@ -100,6 +103,7 @@ export const meldingNaDeTermijn: Melding = {
   eindeOnderzoekstermijn: '2026-11-09',
   hulpvraag: 'Synthetisch: ik heb hulp nodig bij het aankleden.',
   onderzoek: { uitgevoerdOp: '2026-11-12T08:30:00.000Z', dag: '2026-11-12', binnenTermijn: 'nee' },
+  vorigeConsulent: null,
   taken: [],
 };
 
@@ -124,6 +128,7 @@ export const meldingZonderEinddatum: Melding = {
   status: 'in behandeling',
   hulpvraag: 'Synthetisch: ik zoek dagbesteding.',
   onderzoek: { uitgevoerdOp: '2027-12-20T09:00:00.000Z', dag: '2027-12-20', binnenTermijn: null },
+  vorigeConsulent: null,
   taken: [],
 };
 
@@ -141,6 +146,7 @@ export const meldingMetAanvraag: Melding = {
   aanvraagdatum: '2026-11-17',
   eindeOnderzoekstermijn: '2026-12-01',
   onderzoek: { uitgevoerdOp: '2026-11-12T10:15:00.000Z', dag: '2026-11-12', binnenTermijn: 'ja' },
+  vorigeConsulent: null,
   taken: [],
 };
 
@@ -166,6 +172,7 @@ export const afgerondeMeldingMetBewaring: Melding = {
   aanvraagdatum: '2027-02-08',
   eindeOnderzoekstermijn: '2027-02-22',
   onderzoek: { uitgevoerdOp: '2027-02-01T09:00:00.000Z', dag: '2027-02-01', binnenTermijn: 'ja' },
+  vorigeConsulent: null,
   taken: [],
   bewaring: {
     categorie: { nummer: '8.1.1', omschrijving: 'Wmo-voorziening verstrekt' },

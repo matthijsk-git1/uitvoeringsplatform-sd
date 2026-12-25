@@ -408,10 +408,15 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   - Alleen de teamleider van het team waar de melding ligt (R-022), herverdeelt of draagt over, en alleen
     naar een consulent in dat team. Een afwezige consulent mag; de taak wacht tot die terug is (ADR-0027).
   - Een reden uit de vaste lijst `afwezig`, `uit dienst`, `te hoge belasting`, `anders`; bij `anders`
-    een toelichting, hoogstens 500 tekens [P] (C-R05).
+    een toelichting, hoogstens 500 tekens [P] (C-R05). Heeft de melding nog geen consulent, dan hoort er geen reden bij: de redenen gaan over
+    de consulent die de melding kwijtraakt. Een reden die toch meekomt, is een invoerfout [P] (AUD-067, akkoord van Matthijs op 2026-12-25;
+    ADR-0027, aanvulling 2026-12-25), zoals bij Jeugd (R-041). GC-246.
   - Herverdelen: de nieuwe toewijzing werkt meteen. In één transactie: de toewijzing, de geschiedenis
     met reden, een taak `overdracht` voor de nieuwe consulent, en één auditregel
     `herverdelen` met doel `werk verdelen`.
+  - Alleen de laatste overdracht is een taak [P] (AUD-067, akkoord 2026-12-25; ADR-0029, aanvulling 2026-12-25). Komt er een nieuwere, dan vervalt
+    de oude: ze is niet meer open, en niemand heeft haar afgehandeld. De taak en de zaak noemen de vorige consulent bij naam. Was er geen, dan staat
+    dat er; is de naam niet bekend, dan ook. Een ID staat er nooit. GC-246.
   - Overdragen (C-R06): alles van de consulent in het team wat niet `afgerond` is, gaat over, in één
     opdracht en alles of niets; per melding een toewijzing, een taak en een auditregel `overdragen`.
     Terugzetten na terugkomst gebeurt nooit vanzelf; dat is een nieuwe herverdeling (4a).
@@ -466,20 +471,22 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
     handeling in het scherm en de audit liggen ter beoordeling voor. [Q] Wanneer de consulent haar afhandelt, zegt de
     regel niet: er is geen termijn.
 - Golden cases: GC-044 t/m GC-049; GC-075 tot en met GC-083 (overdragen), GC-100, GC-101 en GC-126 (herverdelen); GC-236 (naar een ander team, ook in
-  `tests/specificaties/ander-team.feature`) en GC-239 (na een herstel). Toewijzen door de teamleider (een melding
-  zonder consulent herverdelen, met reden "anders") in `tests/specificaties/toewijzen-en-verdelen.feature`, uitgevoerd
+  `tests/specificaties/ander-team.feature`), GC-239 (na een herstel) en GC-246 (één open taak met de vorige consulent, en toewijzen zonder
+  reden). Toewijzen door de teamleider (een melding
+  zonder consulent herverdelen, zonder reden) in `tests/specificaties/toewijzen-en-verdelen.feature`, uitgevoerd
   sinds 2026-12-09. Herverdelen naar de huidige consulent en wat
   de vorige consulent daarna ziet in `tests/specificaties/herverdelen-aanvulling.feature` (goedgekeurd door Matthijs op
   2026-12-08, uitgevoerd sinds 2026-12-09, via de API en de werkplek). Werk overdragen in
   `tests/specificaties/overdragen.feature` (goedgekeurd door Matthijs op 2026-12-08, uitgevoerd sinds 2026-12-09: alle
   negen via de API, zes ook via de werkplek); met GC-075 tot en met GC-083
-- Code: `apps/api/src/herverdeling/domain/reden.ts` (de redenen en `toetsReden`, gedeeld met R-041) en `ander-team.ts` (AUD-017), met de use case
+- Code: `apps/api/src/herverdeling/domain/reden.ts` (de redenen, `toetsReden` en `toetsRedenBijToewijzing`, gedeeld met R-041) en `ander-team.ts` (AUD-017), met de use case
   `melding-aan-ander-team.ts`, de route `POST /meldingen/:id/ander-team` en migratie `0075-ander-team.ts`;
-  `apps/api/src/wmo-melding/domain/herverdelen.ts` (`teOverdragen`, de invoerfouten van
+  `apps/api/src/wmo-melding/domain/herverdelen.ts` (`teOverdragen`, `vorigeConsulent`, de invoerfouten van
   2026-11-13 in `naarHuidigeConsulent` en `overdrachtAanZelfde`, en `zelfdeToewijzing` van besluit 11); de use cases `melding-herverdelen.ts` en
   `werk-overdragen.ts`; de routes `POST /meldingen/:id/herverdelen` en `POST /teams/:team/overdragen`
   in `werkvoorraad.controller.ts`; migratie `0009-taak-overdracht.ts`, en `0018-taak-zonder-eigenaar.ts`
-  (eigenaar en status van de taak weg, ADR-0029); de taak afhandelen in `overdracht-afhandelen.ts` en
+  (eigenaar en status van de taak weg, ADR-0029), en `0081-eerste-toewijzing-zonder-reden.ts`; welke overdracht nog telt in
+  `zonderVervallenOverdracht` (`domain/taak.ts`) en `adapters/database/open-taak.ts`; de taak afhandelen in `overdracht-afhandelen.ts` en
   `taken.controller.ts`. Sinds stap C5 (ADR-0038, optie 6A, besloten 2026-12-10) gaat ook een afgeronde melding met
   een open taak mee bij herverdelen en overdragen, en staat ze in de teamwerkvoorraad, onderaan en zonder termijn
   (`inTeamwerkvoorraad` in `domain/status.ts`, `teOverdragen`, `teamwerkvoorraad-bekijken.ts`)

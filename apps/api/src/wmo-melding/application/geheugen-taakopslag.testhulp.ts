@@ -1,6 +1,6 @@
 import type { AuditRegel } from '../../audit/audittrail.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
-import type { OpgeslagenTaak } from '../domain/taak.js';
+import { type OpgeslagenTaak, zonderVervallenOverdracht } from '../domain/taak.js';
 import { MeldingBezet } from '../../bezet/melding-bezet.js';
 import type { MeldingGegevens } from './poorten.js';
 import type { Taakopslag, Taaktransacties } from './taakopslag.js';
@@ -44,6 +44,7 @@ export class GeheugenTaakopslag implements Taaktransacties {
             soort: gevonden.soort,
             correctieverzoek: gevonden.correctieverzoek,
             afgehandeld: gevonden.afgehandeld,
+            vervallen: !zonderVervallenOverdracht(this.taken.filter((t) => t.melding === melding)).includes(gevonden),
           }
         );
       },

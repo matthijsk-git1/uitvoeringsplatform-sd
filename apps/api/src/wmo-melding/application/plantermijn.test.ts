@@ -158,6 +158,7 @@ describe('de plantermijn en het ontvangsttijdstip (golden cases GC-027 t/m GC-03
           documenttijden: [],
           hulpvraag: null,
           eersteVerstrekking: null,
+          toewijzingen: [],
           taken: [],
         }),
       },

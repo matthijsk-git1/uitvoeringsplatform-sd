@@ -148,6 +148,7 @@ export const UITGEVOERD: readonly string[] = [
   'Herverdelen naar de consulent die de melding al heeft, kan niet',
   'Na herverdelen kan de vorige consulent de melding niet meer inzien',
   'Na herverdelen staat de melding niet meer in de werkvoorraad van de vorige consulent',
+  'Na twee keer herverdelen is er één open taak, met de vorige consulent',
   // berichten-en-kennisgeving.feature (R-008, R-021; ADR-0031; goedgekeurd door Matthijs op 2026-12-08)
   'De inwoner opent de ontvangstbevestiging bij de berichten',
   'Een inwoner kan het bericht van een ander niet openen',

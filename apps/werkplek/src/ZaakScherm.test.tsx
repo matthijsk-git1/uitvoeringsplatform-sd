@@ -394,6 +394,16 @@ describe('een melding in behandeling', () => {
     expect(bff.verzoeken.some((v) => v.pad.includes('/documenten'))).toBe(false);
   });
 
+  it.each([
+    [{ naam: 'Daan Vermeer' }, 'Vorige consulent: Daan Vermeer'],
+    [{ naam: null }, 'Vorige consulent: naam onbekend'],
+    [null, undefined],
+  ])('van wie de melding komt (R-010, AUD-067): %j', async (vorigeConsulent, tekst) => {
+    bff.routes['GET /api/meldingen/M-1'] = ok({ ...meldingInBehandeling, vorigeConsulent });
+    await open('M-1');
+    expect(screen.queryByText(/^Vorige consulent/)?.textContent).toBe(tekst);
+  });
+
   it('telt reacties en correctieverzoeken op dezelfde dag afzonderlijk per soort', async () => {
     const dag = '2026-11-15';
     const momenten = ['reactie', 'correctieverzoek', 'afhandeling'].map((soort) => ({ dag, soort }));

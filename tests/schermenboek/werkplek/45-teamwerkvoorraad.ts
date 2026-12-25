@@ -142,6 +142,14 @@ export const scherm: Scherm = {
       klaar: (pagina) => formulier(pagina),
     },
     {
+      naam: 'toewijzen-formulier',
+      beschrijving: 'Toewijzen: de melding heeft nog geen consulent, dus er is geen reden te kiezen',
+      adres: `/team?peildatum=${PEILDATUM}`,
+      bff: { [LIJST]: ok(teamwerkvoorraad), [TEAMS]: ok(mijnTeams) },
+      handeling: (pagina) => pagina.getByRole('button', { name: 'Toewijzen melding 2026-000003' }).click(),
+      klaar: (pagina) => pagina.getByRole('form', { name: 'Melding 2026-000003 toewijzen' }),
+    },
+    {
       naam: 'ander-team-formulier',
       beschrijving: 'De melding naar een ander team: de teams met een teamleider, en de redenen die daarbij horen',
       adres: `/team?peildatum=${PEILDATUM}`,
@@ -232,7 +240,6 @@ export const scherm: Scherm = {
         await pagina.getByRole('button', { name: 'Toewijzen melding 2026-000003' }).click();
         const form = pagina.getByRole('form', { name: 'Melding 2026-000003 toewijzen' });
         await form.getByRole('combobox', { name: 'Consulent' }).selectOption('C-20');
-        await form.getByRole('combobox', { name: 'Reden' }).selectOption('afwezig');
         await form.getByRole('button', { name: 'Bevestigen' }).click();
       },
       klaar: (pagina) => pagina.getByRole('button', { name: 'Toon 2026-000003 in de lijst' }),

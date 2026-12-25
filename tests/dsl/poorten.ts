@@ -438,6 +438,8 @@ export abstract class WerkMetHetPlatform extends Ability {
    * taken raadpleegt alleen de meldingen die ze toont; een melding zonder open taak raadpleegt ze dus niet.
    */
   abstract openOverdrachtenInMijnTaken(melding: string): Promise<number>;
+  /** Per open overdracht van de melding in Mijn taken: de naam van de vorige consulent, of `null` als er geen is. */
+  abstract vorigeConsulentenInMijnTaken(melding: string): Promise<readonly (string | null)[]>;
   /** Wat er veranderde in een versie ten opzichte van de vorige, per onderwerp; geweigerd: versie 1 of geen toegang. */
   abstract verschillenIn(melding: string, versie: number): Promise<readonly VerschilInEenOnderwerp[] | 'geweigerd'>;
   /** Het verslag openen, zoals in de werkplek: de driver onthoudt het concept zoals de consulent het toen zag (B5). */

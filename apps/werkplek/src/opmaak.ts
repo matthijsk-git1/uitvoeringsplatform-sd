@@ -1,4 +1,5 @@
-import type { Onderzoek, Taak } from './bff/melding';
+import type { Onderzoek, Taak, VorigeConsulent } from './bff/melding';
+import type { MijnTaak } from './bff/taken';
 import type { Werkvoorraadregel } from './bff/werkvoorraad';
 
 // Waarden uit de API in woorden. Hier wordt niets uitgerekend: termijn, termijnstatus, de stand van het onderzoek
@@ -67,13 +68,11 @@ export function onderzoek({ dag, binnenTermijn }: Onderzoek): string {
 
 /**
  * Waarom een taak er is, per soort, in woorden [P] (W7; ADR-0029, aanvulling 2026-12-05). De API geeft de soort; de
- * aanleiding volgt uit de regel die de taak maakt. Een overdracht ontstaat bij toewijzen, herverdelen en overdragen
- * door de teamleider (R-010); een correctieverzoek als de inwoner een correctie vraagt (R-017); een mogelijke dubbele
+ * aanleiding volgt uit de regel die de taak maakt. Van een overdracht (R-010) zegt `aanleidingOverdracht` het; een correctieverzoek als de inwoner een correctie vraagt (R-017); een mogelijke dubbele
  * persoon bij het koppelen zonder BSN (R-006). Van die laatste niets van de persoon of de kandidaat (besluit 4).
  */
-export const aanleiding: Record<Taak['soort'], string> = {
+export const aanleiding: Record<Exclude<Taak['soort'], 'overdracht'>, string> = {
   'mogelijke dubbele persoon': 'Een persoon zonder BSN bij deze melding lijkt op een persoon die de gemeente al kent.',
-  overdracht: 'De teamleider heeft deze melding aan jou toegewezen, herverdeeld of overgedragen.',
   'besluit teruggestuurd': 'Pas het concept aan en bied het opnieuw aan.',
   'besluit opnieuw aanbieden':
     'De gemeente wijzigde na het aanbieden de toets of wie er ondertekent. Controleer het concept en bied het opnieuw aan.',
@@ -84,6 +83,21 @@ export const aanleiding: Record<Taak['soort'], string> = {
   retourbericht:
     'De aanbieder keurde het toewijzingsbericht af, het retourbericht bleef uit, of het bericht is niet verzonden.',
 };
+
+/** Een overdracht ontstaat als de teamleider de melding toewijst, herverdeelt of overdraagt (R-010): van wie komt ze (AUD-067)? */
+export function aanleidingOverdracht(vorige: VorigeConsulent | null): string {
+  if (vorige === null) return 'De teamleider heeft deze melding aan jou toegewezen. Er was nog geen consulent.';
+  return vorige.naam === null
+    ? 'De teamleider heeft deze melding aan jou gegeven. De naam van de vorige consulent is niet bekend.'
+    : `De teamleider heeft deze melding aan jou gegeven. De vorige consulent was ${vorige.naam}.`;
+}
+
+/** Waarom deze taak er is, met wat de API erover meegeeft. */
+export function aanleidingVan(taak: Pick<MijnTaak, 'soort' | 'retourbericht' | 'vorigeConsulent'>): string {
+  if (taak.soort === 'overdracht') return aanleidingOverdracht(taak.vorigeConsulent);
+  if (taak.soort === 'retourbericht' && taak.retourbericht) return aanleidingRetourtaak(taak.retourbericht);
+  return aanleiding[taak.soort];
+}
 
 /** Keurde de aanbieder het bericht van deze taak af? Alleen dan zijn er retourcodes (R-032). */
 export const heeftAfkeur = (retourbericht: { retourcodes: string[] }): boolean => retourbericht.retourcodes.length > 0;

@@ -155,6 +155,10 @@ export class WerkMetHetPlatformViaDeBrowser extends WerkMetHetPlatform {
     return takenscherm.openOverdrachtenInMijnTaken(this.#ingelogd, melding);
   }
 
+  vorigeConsulentenInMijnTaken(melding: string): Promise<readonly (string | null)[]> {
+    return takenscherm.vorigeConsulentenInMijnTaken(this.#ingelogd, melding);
+  }
+
   retourtakenInMijnTaken(melding: string): Promise<readonly RetourtaakInMijnTaken[]> {
     return takenscherm.retourtakenInMijnTaken(this.#ingelogd, melding);
   }

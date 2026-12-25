@@ -72,6 +72,18 @@ export function taakVan(taak: OpgeslagenTaak, toegewezenAan: string | null): Taa
   };
 }
 
+/**
+ * R-010 (AUD-067): alleen de laatste overdracht is een open taak. Een nieuwe laat een oudere die niemand afhandelde vervallen; dat volgt uit de
+ * volgorde en staat nergens (ADR-0029, aanvulling 2026-12-25). `taken` staan op volgorde van ontstaan. In SQL: `nietVervallen` in
+ * `adapters/database/open-taak.ts`.
+ */
+export function zonderVervallenOverdracht<T extends Pick<OpgeslagenTaak, 'soort' | 'afgehandeld'>>(
+  taken: readonly T[],
+): T[] {
+  const laatste = taken.findLast((t) => t.soort === 'overdracht');
+  return taken.filter((t) => t.soort !== 'overdracht' || t.afgehandeld !== null || t === laatste);
+}
+
 export function alsTaaksoort(waarde: string): Taaksoort {
   const soort = TAAKSOORTEN.find((s) => s === waarde);
   if (soort === undefined) throw new Error(`Onbekende taaksoort: ${JSON.stringify(waarde)}`);

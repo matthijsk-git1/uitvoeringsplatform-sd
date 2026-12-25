@@ -8,10 +8,10 @@ import type { Onverdeeld, OnverdeeldLezer } from '../../application/onverdeeld-v
 import type { Verdeelopslag, Verdeeltransacties } from '../../application/verdeelopslag.js';
 import { kalenderdatum } from '../../../kalender/domain/kalenderdatum.js';
 import { parseStatus } from '../../domain/status.js';
-import { TAAKSOORTEN } from '../../domain/taak.js';
 import { parseTeamrol } from '../../domain/team.js';
 import type { Verdeelregel } from '../../domain/verdelen.js';
 import { vertaalLockTimeout } from '../../../bezet/lock-timeout.js';
+import { heeftOpenTaak } from './open-taak.js';
 
 // Verdelen, herverdelen en overdragen in één transactie per gemeente (R-009, R-010; ADR-0027). De lock op het team is een advisory lock
 // voor de duur van de transactie: `select ... for update` op `team` vraagt UPDATE-rechten, en de
@@ -184,19 +184,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Verdeelopslag
           .selectFrom('melding')
           .select(['id', 'zaaknummer', 'status'])
           // Een open taak telt, ook bij een afgeronde melding (ADR-0038, optie 6A).
-          .select((eb) =>
-            eb
-              .exists(
-                eb
-                  .selectFrom('taak')
-                  .leftJoin('taakafhandeling', 'taakafhandeling.taak', 'taak.id')
-                  .select('taak.id')
-                  .whereRef('taak.melding', '=', 'melding.id')
-                  .where('taakafhandeling.taak', 'is', null)
-                  .where('taak.soort', 'in', TAAKSOORTEN),
-              )
-              .as('open_taak'),
-          )
+          .select((eb) => heeftOpenTaak(eb).as('open_taak'))
           .where('team', '=', team)
           .where('toegewezen_aan', '=', consulent)
           .execute()

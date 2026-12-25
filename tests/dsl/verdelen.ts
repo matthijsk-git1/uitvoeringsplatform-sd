@@ -33,10 +33,10 @@ export const MaakAlleConsulentenAfwezig = () =>
 
 /**
  * De teamleider wijst een melding zonder consulent toe (R-010). De API kent geen eigen handeling: het is herverdelen
- * van een melding zonder toewijzing (melding-herverdelen.ts), met een reden uit de vaste lijst.
+ * van een melding zonder toewijzing (melding-herverdelen.ts), zonder reden: er is niemand van wie de melding weggaat.
  */
-export const WijsToe = (melding: string, naar: string, reden: string, toelichting: string) =>
-  Interaction.where(`#actor wijst ${melding} toe aan ${naar} met reden ${reden}`, async (actor) => {
-    const uitkomst = await WerkMetHetPlatform.as(actor).herverdeel(melding, naar, reden, toelichting);
+export const WijsToe = (melding: string, naar: string) =>
+  Interaction.where(`#actor wijst ${melding} toe aan ${naar}`, async (actor) => {
+    const uitkomst = await WerkMetHetPlatform.as(actor).herverdeel(melding, naar, null, null);
     if (uitkomst !== 'herverdeeld') throw new Error(`${melding} kon niet worden toegewezen`);
   });

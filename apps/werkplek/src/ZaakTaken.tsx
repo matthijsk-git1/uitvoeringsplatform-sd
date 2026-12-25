@@ -5,7 +5,7 @@ import { Tabel } from '@uitvoeringsplatform/design-system/tabel';
 import { metPeildatum } from './adres';
 import { correctieverzoekAnker, taakAnker } from './anker';
 import type { Melding, Taak } from './bff/melding';
-import { aanleiding, aanleidingRetourtaak, isBesluittaak, taaksoort } from './opmaak';
+import { aanleiding, aanleidingOverdracht, aanleidingRetourtaak, isBesluittaak, taaksoort } from './opmaak';
 
 /** Het ID uit /api/ik, of onbekend als dat verzoek mislukte. Het ID zelf blijft buiten beeld. */
 export type Ik = { id: string } | 'onbekend' | undefined;
@@ -41,7 +41,7 @@ export function ZaakTaken({ melding, ik, peildatum }: { melding: Melding; ik: Ik
                   <span className="zaak__toelichting">{aanleiding.correctieverzoek}</span>
                 )}
                 {t.status === 'open' && t.soort === 'overdracht' && vanMij && (
-                  <span className="zaak__toelichting">{aanleiding.overdracht}</span>
+                  <span className="zaak__toelichting">{aanleidingOverdracht(melding.vorigeConsulent)}</span>
                 )}
                 {t.status === 'open' && t.soort === 'retourbericht' && t.retourbericht && (
                   <span className="zaak__toelichting">{aanleidingRetourtaak(t.retourbericht)}</span>

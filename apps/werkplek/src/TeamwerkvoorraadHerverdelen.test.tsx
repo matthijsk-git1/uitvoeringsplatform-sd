@@ -130,6 +130,9 @@ describe('het formulier onder de regel', () => {
     expect(opties(f.getByRole('combobox', { name: 'Consulent' }))).toEqual(['Kies een consulent', 'Ravi Synthetisch']);
     expect(f.getByText('De consulenten van Team Zuid.')).toBeDefined();
     expect(f.queryByText(/^Nu bij/)).toBeNull();
+    // Er is niemand van wie de melding weggaat (R-010, AUD-067).
+    expect(f.queryByRole('combobox', { name: 'Reden' })).toBeNull();
+    expect(f.queryByRole('textbox', { name: 'Toelichting' })).toBeNull();
   });
 
   it('twee consulenten met dezelfde naam: de keuzelijst zegt dat er twee zijn, zonder ID', async () => {
@@ -235,7 +238,7 @@ describe('bevestigen', () => {
     await waitFor(async () => expect(document.activeElement).toBe(await knop('Herverdelen melding 2026-000002')));
   });
 
-  it('toewijzen van een melding zonder consulent: dezelfde aanroep, en de bevestiging noemt de naam', async () => {
+  it('toewijzen van een melding zonder consulent: dezelfde aanroep zonder reden, en de bevestiging noemt de naam', async () => {
     let lichaam: unknown;
     bff.routes['POST /api/meldingen/M-3/herverdelen'] = (init) => {
       lichaam = JSON.parse(String(init?.body));
@@ -245,11 +248,10 @@ describe('bevestigen', () => {
     fireEvent.click(await knop('Toewijzen melding 2026-000003'));
     const f = within(await formulier('Melding 2026-000003 toewijzen'));
     kies(f.getByRole('combobox', { name: 'Consulent' }), 'C-15');
-    kies(f.getByRole('combobox', { name: 'Reden' }), 'afwezig');
     fireEvent.click(f.getByRole('button', { name: 'Bevestigen' }));
 
     expect(await screen.findByText('Melding 2026-000003 is toegewezen aan Fatima Synthetisch.')).toBeDefined();
-    expect(lichaam).toEqual({ van: null, naar: 'C-15', reden: 'afwezig' });
+    expect(lichaam).toEqual({ van: null, naar: 'C-15' });
   });
 
   it('naar een consulent zonder naam: de bevestiging zegt dat, zonder ID', async () => {
@@ -617,7 +619,6 @@ it('een collega was eerder, ook buiten de selectie is de actuele toewijzing teru
   fireEvent.click(await knop('Toewijzen melding 2026-000003'));
   const f = within(await formulier('Melding 2026-000003 toewijzen'));
   kies(f.getByRole('combobox', { name: 'Consulent' }), 'C-20');
-  kies(f.getByRole('combobox', { name: 'Reden' }), 'afwezig');
   bff.routes['POST /api/meldingen/M-3/herverdelen'] = () => ({
     status: 409,
     lichaam: {

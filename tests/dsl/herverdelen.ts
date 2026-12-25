@@ -69,3 +69,9 @@ export const OpenTakenVoorDeOverdracht = (melding: string) =>
   Question.about(`de open taken voor de overdracht van ${melding}`, async (actor) =>
     WerkMetHetPlatform.as(actor).openOverdrachtenInMijnTaken(melding),
   );
+
+/** Van wie de melding kwam, per open taak voor de overdracht in Mijn taken (R-010, AUD-067). */
+export const VorigeConsulentenBijDeOverdracht = (melding: string) =>
+  Question.about(`de vorige consulent bij de overdracht van ${melding}`, async (actor) =>
+    WerkMetHetPlatform.as(actor).vorigeConsulentenInMijnTaken(melding),
+  );

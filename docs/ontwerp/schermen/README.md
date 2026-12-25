@@ -562,6 +562,10 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Teamwerkvoorraad, Herverdelen: onder de regel de consulenten van het team van die melding op naam, de reden en de toelichting](werkplek/teamwerkvoorraad--herverdelen-formulier.png)
 
+#### Toewijzen: de melding heeft nog geen consulent, dus er is geen reden te kiezen
+
+![Teamwerkvoorraad, Toewijzen: de melding heeft nog geen consulent, dus er is geen reden te kiezen](werkplek/teamwerkvoorraad--toewijzen-formulier.png)
+
 #### De melding naar een ander team: de teams met een teamleider, en de redenen die daarbij horen
 
 ![Teamwerkvoorraad, De melding naar een ander team: de teams met een teamleider, en de redenen die daarbij horen](werkplek/teamwerkvoorraad--ander-team-formulier.png)

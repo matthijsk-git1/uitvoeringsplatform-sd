@@ -1,5 +1,5 @@
-import type { Page } from 'playwright';
-import { teamnaam, uniekId } from '../../drivers/context.ts';
+import type { Locator, Page } from 'playwright';
+import { legVast, teamnaam, uniekId } from '../../drivers/context.ts';
 import { zaaknummerVan } from '../../drivers/database/zaaknummers.ts';
 import { PEILDATUM, type Scherm, TESTGEBRUIKERS, url } from './scherm.ts';
 
@@ -7,9 +7,10 @@ import { PEILDATUM, type Scherm, TESTGEBRUIKERS, url } from './scherm.ts';
 // team, met een uniek ID per run; de teamleider ziet ook meldingen van eerdere runs en scenario's, dus de toestand
 // wacht op een melding van deze run, niet op "de enige" (LES-0011). Leeg en een fout toetsen de componenttests
 // (`apps/werkplek/src/TeamwerkvoorraadScherm.test.tsx`).
-// Toewijzen (T2): het formulier onder de regel, twee weigeringen van de API bij het veld (zonder reden, en "anders"
-// zonder toelichting; beslispunt D), en daarna toegewezen. Elke weigering schrijft een auditregel `herverdelen
-// geweigerd` op een melding van deze run; de toewijzing ook, en die blijft: de melding is van deze run (LES-0011).
+// Toewijzen (T2): het formulier onder de regel zonder reden (R-010), een weigering van de API bij het veld, en daarna
+// toegewezen. Herverdelen vraagt wel een reden: twee weigeringen (zonder reden, en "anders" zonder toelichting; beslispunt
+// D). Elke weigering schrijft een auditregel `herverdelen geweigerd` op een melding van deze run; de toewijzing ook, en
+// die blijft: de melding is van deze run (LES-0011).
 
 const TEAM_NOORD = 'Team Axe Noord';
 const TEAM_WEST = 'Team Axe West';
@@ -20,6 +21,8 @@ const BIJ_WEST = 'T-team-west';
 const teamleider = TESTGEBRUIKERS.teamleider;
 const consulent = TESTGEBRUIKERS.consulent;
 const beide = TESTGEBRUIKERS['consulent en teamleider'];
+/** Een tweede consulent in dezelfde gemeente, uit de realm van Vlietdorp. */
+const collega = { naam: 'Daan', gemeente: 'Vlietdorp' };
 
 /** Hoe het scherm deze melding noemt (R-051). */
 const nummer = (melding: string, gemeente: string = teamleider.gemeente) => zaaknummerVan(gemeente, uniekId(melding));
@@ -27,12 +30,15 @@ const nummer = (melding: string, gemeente: string = teamleider.gemeente) => zaak
 /** Het formulier onder de regel van de melding die nog aan niemand is toegewezen. */
 const toewijzen = (pagina: Page) => pagina.getByRole('form', { name: /^Melding [0-9-]+ toewijzen$/ });
 
-/** Kiest de consulent op naam (de testgegevens geven elk teamlid zijn synthetische naam). */
-async function kiesConsulent(pagina: Page): Promise<void> {
-  const keuzelijst = toewijzen(pagina).getByRole('combobox', { name: 'Consulent' });
-  const naam = (await keuzelijst.getByRole('option').allTextContents()).find((o) => o.startsWith(consulent.naam));
-  if (!naam) throw new Error(`${consulent.naam} staat niet in de keuzelijst`);
-  await keuzelijst.selectOption({ label: naam });
+/** Het formulier onder de regel van de melding die al bij een consulent ligt. */
+const herverdelen = (pagina: Page) => pagina.getByRole('form', { name: /^Melding [0-9-]+ herverdelen$/ });
+
+/** Kiest een consulent op naam (de testgegevens geven elk teamlid zijn synthetische naam). */
+async function kiesConsulent(formulier: Locator, naam: string): Promise<void> {
+  const keuzelijst = formulier.getByRole('combobox', { name: 'Consulent' });
+  const optie = (await keuzelijst.getByRole('option').allTextContents()).find((o) => o.startsWith(naam));
+  if (!optie) throw new Error(`${naam} staat niet in de keuzelijst`);
+  await keuzelijst.selectOption({ label: optie });
 }
 
 export const scherm: Scherm = {
@@ -41,6 +47,8 @@ export const scherm: Scherm = {
     await beheer.teamBestaat(TEAM_NOORD, teamleider.gemeente);
     await beheer.wordtLid(teamleider.naam, TEAM_NOORD, 'teamleider');
     await beheer.wordtLid(consulent.naam, TEAM_NOORD, 'consulent');
+    legVast(collega.naam, collega.gemeente);
+    await beheer.wordtLid(collega.naam, TEAM_NOORD, 'consulent');
     await beheer.legMeldingBijTeam(TOEGEWEZEN, '2026-11-02', TEAM_NOORD, consulent.naam);
     await beheer.legMeldingBijTeam(NIET_TOEGEWEZEN, '2026-10-12', TEAM_NOORD, null);
 
@@ -70,32 +78,40 @@ export const scherm: Scherm = {
       },
     },
     {
-      naam: 'toewijzen: zonder reden, de fout van de API bij het veld',
+      naam: 'toewijzen: zonder consulent, de fout van de API bij het veld',
       async zet(pagina) {
-        await kiesConsulent(pagina);
         await toewijzen(pagina).getByRole('button', { name: 'Bevestigen' }).click();
-        await toewijzen(pagina).getByText('Kies een reden.', { exact: true }).waitFor();
-      },
-    },
-    {
-      naam: 'toewijzen: "anders" zonder toelichting, de fout bij de toelichting',
-      async zet(pagina) {
-        await toewijzen(pagina).getByRole('combobox', { name: 'Reden' }).selectOption({ label: 'Anders' });
-        await toewijzen(pagina).getByRole('button', { name: 'Bevestigen' }).click();
-        await toewijzen(pagina).getByText('Bij de reden Anders is een toelichting nodig.', { exact: true }).waitFor();
+        await toewijzen(pagina).getByText('Kies een consulent.', { exact: true }).waitFor();
       },
     },
     {
       naam: 'toewijzen: toegewezen, de lijst opnieuw en naar wie',
       async zet(pagina) {
-        await toewijzen(pagina)
-          .getByRole('textbox', { name: 'Toelichting' })
-          .fill('Synthetisch: toegewezen voor de toegankelijkheidscheck.');
+        await kiesConsulent(toewijzen(pagina), consulent.naam);
         await toewijzen(pagina).getByRole('button', { name: 'Bevestigen' }).click();
         await pagina
           .getByRole('status')
           .getByText(`Melding ${await nummer(NIET_TOEGEWEZEN)} is toegewezen aan ${consulent.naam}`)
           .waitFor();
+      },
+    },
+    {
+      naam: 'herverdelen: zonder reden, de fout van de API bij het veld',
+      async zet(pagina) {
+        await pagina
+          .getByRole('button', { name: `Herverdelen melding ${await nummer(TOEGEWEZEN)}`, exact: true })
+          .click();
+        await kiesConsulent(herverdelen(pagina), collega.naam);
+        await herverdelen(pagina).getByRole('button', { name: 'Bevestigen' }).click();
+        await herverdelen(pagina).getByText('Kies een reden.', { exact: true }).waitFor();
+      },
+    },
+    {
+      naam: 'herverdelen: "anders" zonder toelichting, de fout bij de toelichting',
+      async zet(pagina) {
+        await herverdelen(pagina).getByRole('combobox', { name: 'Reden' }).selectOption({ label: 'Anders' });
+        await herverdelen(pagina).getByRole('button', { name: 'Bevestigen' }).click();
+        await herverdelen(pagina).getByText('Bij de reden Anders is een toelichting nodig.', { exact: true }).waitFor();
       },
     },
     {

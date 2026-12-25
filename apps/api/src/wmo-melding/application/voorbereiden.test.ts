@@ -54,6 +54,7 @@ function opzet() {
           documenttijden: [{ toegevoegdOp: '2026-10-19T12:00:00Z', vrijgegevenOp: null }],
           hulpvraag: hulpvragen[id] ?? null,
           eersteVerstrekking: null,
+          toewijzingen: [],
           taken: [],
         };
       },

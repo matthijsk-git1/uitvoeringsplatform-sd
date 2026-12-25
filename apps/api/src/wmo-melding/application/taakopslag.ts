@@ -9,8 +9,8 @@ import type { MeldingGegevens } from './poorten.js';
 export interface Taakopslag {
   /** Neemt de rij-lock op de melding en geeft haar terug; undefined als ze niet bestaat. */
   vergrendelMelding(id: string): Promise<MeldingGegevens | undefined>;
-  /** De taak met dit ID bij deze melding, of undefined. */
-  taak(melding: string, taak: string): Promise<OpgeslagenTaak | undefined>;
+  /** De taak met dit ID bij deze melding, of undefined; met of een nieuwere overdracht haar liet vervallen (R-010, AUD-067). */
+  taak(melding: string, taak: string): Promise<(OpgeslagenTaak & { readonly vervallen: boolean }) | undefined>;
   /** Voegt de afhandeling toe; alleen toevoegen, nooit bijwerken (ADR-0029). */
   handelAf(taak: string, door: string, tijdstip: string): Promise<void>;
   schrijfAudit(regel: AuditRegel): Promise<void>;

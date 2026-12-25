@@ -3,6 +3,7 @@ import type { GemeenteId } from '../../gemeente/gemeente.js';
 import type { Doel } from '../../autorisatie/domain/doel.js';
 import { toetsDoel } from '../../autorisatie/domain/rol-doel.js';
 import type { PersoonInHetKort } from '../../personen/application/personenopslag.js';
+import type { EerderToegewezen, VorigeConsulent } from '../domain/herverdelen.js';
 import type { Status } from '../domain/status.js';
 import type { OpgeslagenTaak, Retourtaak, Taaksoort } from '../domain/taak.js';
 import type { LidMetNaam, Lidmaatschap } from '../domain/team.js';
@@ -58,7 +59,9 @@ export interface MeldingInhoud {
   readonly hulpvraag: string | null;
   /** ISO-tijdstip van de eerste verstrekte versie van het verslag, of null. */
   readonly eersteVerstrekking: string | null;
-  /** De taken bij de melding (TAAKSOORTEN), zonder eigenaar: die wordt afgeleid (ADR-0029). */
+  /** Wie de melding had en heeft, op volgorde van toewijzen, zonder de rijen zonder consulent (R-010, AUD-067). */
+  readonly toewijzingen: readonly EerderToegewezen[];
+  /** De taken bij de melding (TAAKSOORTEN) op volgorde van ontstaan, zonder eigenaar: die wordt afgeleid (ADR-0029). */
   readonly taken: readonly OpgeslagenTaak[];
 }
 
@@ -76,12 +79,14 @@ export interface OpenTaak {
   readonly correctieverzoek: string | null;
   /** Bij een taak `retourbericht` de aanleiding en de retourcodes, anders null of afwezig. */
   readonly retourbericht?: Retourtaak | null;
+  /** Bij een taak `overdracht` van wie de melding kwam (R-010, AUD-067), anders null of afwezig. */
+  readonly vorigeConsulent?: VorigeConsulent | null;
   /** Wanneer de taak ontstond (ISO). */
   readonly sinds: string;
 }
 
 export interface OpenTakenLezer {
-  /** De open taken (zonder afhandeling) van de meldingen die nu aan deze consulent zijn toegewezen. */
+  /** De open taken (zonder afhandeling, en van de overdrachten alleen de laatste) van de meldingen die nu aan deze consulent zijn toegewezen. */
   openTakenVan(gemeente: GemeenteId, consulentId: string): Promise<OpenTaak[]>;
 }
 

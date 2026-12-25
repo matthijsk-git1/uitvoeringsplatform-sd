@@ -156,6 +156,9 @@ export function ZaakScherm({
         )}
       </div>
       {melding && <Cliëntregel cliënt={melding.cliënt} />}
+      {melding?.vorigeConsulent && (
+        <Paragraph>{`Vorige consulent: ${melding.vorigeConsulent.naam ?? 'naam onbekend'}`}</Paragraph>
+      )}
       <div role="status" tabIndex={-1} ref={statusregio}>
         {bericht && <Mededeling soort="info">{bericht}</Mededeling>}
       </div>

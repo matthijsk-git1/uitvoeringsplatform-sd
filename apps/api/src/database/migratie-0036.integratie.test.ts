@@ -57,10 +57,13 @@ async function rechten(trx: Transaction<Schema>, tabel: string) {
   return { leest: rows.map((r) => r.kolom), ...mag.rows[0] };
 }
 
+// `aangemaakt` komt van migratie 0081, die hier blijft staan: alleen de laatste overdracht telt (AUD-067).
+const MET_ONTSTAAN = ['aangemaakt', 'id', 'melding', 'soort'];
+
 describe('migratie 0036: teambeheer ziet of er een open taak is', () => {
-  it('van een taak alleen ID, melding en soort; van een afhandeling alleen de taak; niets schrijven', async () => {
+  it('van een taak alleen ID, melding, soort en het ontstaan; van een afhandeling alleen de taak; niets schrijven', async () => {
     await inTerugdraaiendeTransactie(async (trx) => {
-      expect(await rechten(trx, 'taak')).toEqual({ leest: ['id', 'melding', 'soort'], i: false, u: false, d: false });
+      expect(await rechten(trx, 'taak')).toEqual({ leest: MET_ONTSTAAN, i: false, u: false, d: false });
       expect(await rechten(trx, 'taakafhandeling')).toEqual({ leest: ['taak'], i: false, u: false, d: false });
     });
   });
@@ -69,11 +72,11 @@ describe('migratie 0036: teambeheer ziet of er een open taak is', () => {
     await inTerugdraaiendeTransactie(async (trx) => {
       await m0036.up(trx);
       await m0036.up(trx);
-      expect((await rechten(trx, 'taak')).leest).toEqual(['id', 'melding', 'soort']);
+      expect((await rechten(trx, 'taak')).leest).toEqual(MET_ONTSTAAN);
 
       await m0036.down(trx);
       await m0036.down(trx);
-      expect((await rechten(trx, 'taak')).leest).toEqual([]);
+      expect((await rechten(trx, 'taak')).leest).toEqual(['aangemaakt']);
       expect((await rechten(trx, 'taakafhandeling')).leest).toEqual([]);
 
       await m0036.up(trx);

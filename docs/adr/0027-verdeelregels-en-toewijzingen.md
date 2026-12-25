@@ -225,6 +225,20 @@ Toegang tot één melding blijft alleen via de toewijzing lopen (T3, ADR-0015, A
 - [Q] Hoe lang een afwezigheid die voorbij is, bewaard blijft: voor de privacy officer.
 - **Omkeerbaarheid**: hoog. Zonder de routes en het schrijfrecht is de tabel weer wat ze was. [F]
 
+## Aanvulling (2026-12-25): een eerste toewijzing vraagt geen reden (AUD-067)
+
+- Status: besloten. Akkoord van Matthijs op 2026-12-25 op het vierde voorstel.
+- Aanleiding [F]: bij een melding zonder consulent vroeg het scherm een reden uit een lijst die over de vorige consulent gaat: afwezig, uit dienst,
+  te hoge belasting. Er is dan geen vorige consulent. Het scenario voor toewijzen koos daarom "anders" met een toelichting.
+- **Regel** [P]: heeft de melding nog geen consulent, dan vraagt het scherm geen reden, en de API weigert er een (422,
+  `reden hoort niet bij een eerste toewijzing`). Van de ene consulent naar de andere blijft de reden verplicht. Jeugd had deze regel al (R-041); de
+  toets staat nu op één plek (`toetsRedenBijToewijzing`).
+- **De tabel** (migratie 0081): een rij met de soort `herverdelen` mag zonder reden, maar alleen als de zaak op dat moment bij niemand lag. Een
+  trigger bewaakt dat, want een check ziet de melding niet. De rij komt daarom vóór de wijziging van de melding. De trigger kijkt niet naar de vorige
+  rij: na een herstel uit een back-up kan een zaak bij niemand liggen terwijl de geschiedenis nog een consulent noemt.
+- Weigeren in plaats van negeren: een reden die stil verdwijnt, denkt de teamleider vastgelegd te hebben.
+- **Omkeerbaarheid**: gemiddeld. Migratie 0081 weigert terug te gaan zolang er een toewijzing zonder reden is. [F]
+
 ## Gevolgen
 
 - Positief: elke toewijzing is uit te leggen (welke regel, welke versie, of welke reden en wie); de

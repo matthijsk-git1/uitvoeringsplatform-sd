@@ -6,6 +6,7 @@ import type { GemeenteDatabases } from '../../../gemeente/gemeente-databases.js'
 import type { Taakopslag, Taaktransacties } from '../../application/taakopslag.js';
 import { parseStatus } from '../../domain/status.js';
 import { alsTaaksoort, TAAKSOORTEN } from '../../domain/taak.js';
+import { nietVervallen } from './open-taak.js';
 import { vertaalLockTimeout } from '../../../bezet/lock-timeout.js';
 
 // Een taak afhandelen (ADR-0029, aanvulling 2026-12-05): in één transactie in de database van één gemeente. Eerst de
@@ -43,6 +44,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Taakopslag {
           'taakafhandeling.afgehandeld_door',
           'taakafhandeling.tijdstip',
         ])
+        .select((eb) => eb.not(nietVervallen(eb)).as('vervallen'))
         .where('taak.melding', '=', melding)
         .where('taak.id', '=', taak)
         .where('taak.soort', 'in', TAAKSOORTEN)
@@ -56,6 +58,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Taakopslag {
             rij.afgehandeld_door === null || rij.tijdstip === null
               ? null
               : { door: rij.afgehandeld_door, tijdstip: new Date(rij.tijdstip).toISOString() },
+          vervallen: Boolean(rij.vervallen),
         }
       );
     },

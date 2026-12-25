@@ -1,7 +1,8 @@
 import type { Doel } from '../../autorisatie/domain/doel.js';
 import { dagInNederland } from '../../kalender/domain/dag-in-nederland.js';
 import { kalenderdatum, type Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
-import { type Taak, taakVan } from '../domain/taak.js';
+import { type VorigeConsulent, vorigeConsulent } from '../domain/herverdelen.js';
+import { type Taak, taakVan, zonderVervallenOverdracht } from '../domain/taak.js';
 import { CLIËNT_VELDEN, type CliëntVanDeZaak, cliëntOmTeTonen } from './client-van-de-zaak.js';
 import { type OnderzoekUitgevoerd, onderzoekUitgevoerd } from '../domain/verslag.js';
 import {
@@ -95,6 +96,8 @@ export interface MeldingDetail extends WerkvoorraadRegel {
   readonly documentmomenten: readonly Documentmoment[];
   readonly verslagmomenten: readonly Verslagmoment[];
   readonly onderzoek: OnderzoekUitgevoerd;
+  /** Van wie de melding kwam (R-010, AUD-067), of null als er nog niemand was. */
+  readonly vorigeConsulent: VorigeConsulent | null;
   readonly taken: readonly Taak[];
 }
 
@@ -112,12 +115,14 @@ export const MELDING_DETAIL_VELDEN = {
     'documentmomenten',
     'verslagmomenten',
     'onderzoek',
+    'vorigeConsulent',
     'taken',
   ],
   cliënt: CLIËNT_VELDEN,
   documentmoment: ['dag', 'soort'],
   verslagmoment: ['dag', 'soort'],
   onderzoek: ['uitgevoerdOp', 'dag', 'binnenTermijn'],
+  vorigeConsulent: ['naam'],
   taak: ['id', 'soort', 'correctieverzoek', 'retourbericht', 'status', 'eigenaar'],
 } as const satisfies {
   readonly melding: readonly (keyof MeldingDetail)[];
@@ -125,6 +130,7 @@ export const MELDING_DETAIL_VELDEN = {
   readonly documentmoment: readonly (keyof Documentmoment)[];
   readonly verslagmoment: readonly (keyof Verslagmoment)[];
   readonly onderzoek: readonly (keyof OnderzoekUitgevoerd)[];
+  readonly vorigeConsulent: readonly (keyof VorigeConsulent)[];
   readonly taak: readonly (keyof Taak)[];
 };
 
@@ -179,7 +185,8 @@ export class MeldingInzien {
       documentmomenten: documentmomenten(documenttijden, peildatum),
       verslagmomenten: verslagmomenten(inhoud, peildatum),
       onderzoek: onderzoekUitgevoerd(eersteVerstrekking, eindeOnderzoek),
-      taken: taken.map((t) => taakVan(t, melding.toegewezenAan)),
+      vorigeConsulent: vorigeConsulent(inhoud.toewijzingen, melding.toegewezenAan),
+      taken: zonderVervallenOverdracht(taken).map((t) => taakVan(t, melding.toegewezenAan)),
     };
   }
 }

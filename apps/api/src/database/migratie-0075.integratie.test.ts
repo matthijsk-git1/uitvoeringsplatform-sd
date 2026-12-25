@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { HERVERDEELREDENEN, TEAMOVERDRACHTREDENEN } from '../herverdeling/domain/reden.js';
 import { beheerdatabase, zetJeugdaanvraagKlaar } from '../testhulp/jeugd.testhulp.js';
 import * as m0075 from './migraties/0075-ander-team.js';
+import * as m0081 from './migraties/0081-eerste-toewijzing-zonder-reden.js';
 import type { Schema } from './schema.js';
 
 // Migratie 0075 (R-010 en R-023 van de Wmo, R-041 van Jeugd; ADR-0027 en ADR-0035, aanvulling 2026-12-25; AUD-017): het team dat nieuwe
@@ -244,14 +245,20 @@ describe('migratie 0075: de rechten', () => {
   });
 });
 
-/** In een draaiende omgeving kan een andere test een keuze of een overdracht hebben achtergelaten (LES-0011); hier telt alleen het schema. */
+/**
+ * In een draaiende omgeving kan een andere test een keuze, een overdracht of een toewijzing zonder reden hebben achtergelaten (LES-0011); hier telt
+ * alleen het schema. Migratie 0081 verruimt een constraint van 0075, en gaat dus eerst terug.
+ */
 async function zonderKeuzeOfOverdracht(trx: Transaction<Schema>): Promise<void> {
   await sql`update gemeente_instelling set wmo_team = 'standaard'`.execute(trx);
   await sql`set local session_replication_role = replica`.execute(trx);
-  await sql`delete from toewijzing where naar_team is not null`.execute(trx);
+  await sql`delete from toewijzing where naar_team is not null or (soort = 'herverdelen' and reden is null)`.execute(
+    trx,
+  );
   await sql`delete from jeugdtoewijzing where aanvraag in
     (select aanvraag from jeugdtoewijzing where naar_team is not null)`.execute(trx);
   await sql`set local session_replication_role = origin`.execute(trx);
+  await m0081.down(trx);
 }
 
 describe('migratie 0075: heen en terug', () => {

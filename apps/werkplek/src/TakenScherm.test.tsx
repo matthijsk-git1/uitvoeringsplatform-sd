@@ -39,7 +39,7 @@ describe('mijn taken (ingelogd als consulent)', () => {
       [
         'Overdracht',
         '2026-000001',
-        'De teamleider heeft deze melding aan jou toegewezen, herverdeeld of overgedragen.',
+        'De teamleider heeft deze melding aan jou gegeven. De vorige consulent was Daan Vermeer.',
         '12 november 2026 om 10:15',
         'Afhandelen',
       ],
@@ -138,6 +138,22 @@ describe('mijn taken (ingelogd als consulent)', () => {
 
     expect((await screen.findByRole('alert')).textContent).toContain('De taken konden niet worden opgehaald.');
     expect(screen.queryByRole('table')).toBeNull();
+  });
+});
+
+describe('van wie een overdracht komt (R-010, AUD-067)', () => {
+  it.each([
+    [null, 'De teamleider heeft deze melding aan jou toegewezen. Er was nog geen consulent.'],
+    [
+      { naam: null },
+      'De teamleider heeft deze melding aan jou gegeven. De naam van de vorige consulent is niet bekend.',
+    ],
+  ])('vorige consulent %j: %s', async (vorigeConsulent, tekst) => {
+    bff.routes['GET /api/taken'] = ok({
+      taken: takenVanElkeSoort.taken.map((t) => ({ ...t, vorigeConsulent })),
+    });
+    open();
+    expect((await rijen())[0]?.[2]).toBe(tekst);
   });
 });
 
@@ -583,6 +599,7 @@ it('een vastgestelde beschikking die nog op de post moet: een taak met de weg na
         melding: 'M-1',
         zaaknummer: '2026-000001',
         correctieverzoek: null,
+        vorigeConsulent: null,
         sinds: '2027-02-15T09:00:00.000Z',
       },
     ],
@@ -605,6 +622,7 @@ it('een besluit dat opnieuw moet worden aangeboden: waarom, en de weg naar het b
         melding: 'M-1',
         zaaknummer: '2026-000001',
         correctieverzoek: null,
+        vorigeConsulent: null,
         sinds: '2027-02-15T09:00:00.000Z',
       },
     ],
@@ -627,6 +645,7 @@ it('AUD-020: een teruggestuurd besluit leidt naar het besluit zonder losse afhan
         melding: 'M-1',
         zaaknummer: '2026-000001',
         correctieverzoek: null,
+        vorigeConsulent: null,
         sinds: '2027-02-09T09:00:00.000Z',
       },
     ],

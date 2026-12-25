@@ -6,6 +6,7 @@ import { leesBeheerConfiguratie, leesConfiguratie } from '../gemeente/configurat
 import { type GemeenteId, parseGemeente } from '../gemeente/gemeente.js';
 import { GemeenteDatabases, maakPostgresDatabase } from '../gemeente/gemeente-databases.js';
 import { VerdeelOpslag } from './adapters/database/verdeel-opslag.js';
+import { MeldingHerverdelen } from './application/melding-herverdelen.js';
 import { MeldingVerdelen } from './application/melding-verdelen.js';
 import type { Onverdeeld } from './application/onverdeeld-verdelen.js';
 
@@ -219,6 +220,33 @@ describe('verdelen in de database (R-009, ADR-0027)', () => {
     expect(uitkomsten.map((u) => u.uitkomst).sort()).toEqual(['al verdeeld', 'verdeeld']);
     expect(await auditVan(id('O-1'))).toHaveLength(1);
     expect(await vanDezeRun()).toEqual([id('O-2')]);
+  });
+
+  it('na een herstel ligt een melding bij niemand, terwijl de geschiedenis een consulent noemt: toewijzen kan zonder reden (AUD-067)', async () => {
+    // Zoals `herstel-toegang.ts` haar achterlaat: wie haar na de back-up kreeg, is niet meer bekend.
+    await beheerder
+      .insertInto('melding')
+      .values({ id: id('H-1'), meldingsdatum: '2026-11-02', team: id('wijk'), toegewezen_aan: null })
+      .execute();
+    await beheerder
+      .insertInto('toewijzing')
+      .values({
+        melding: id('H-1'),
+        soort: 'herverdelen',
+        consulent: id('C-20'),
+        actor: id('TL'),
+        reden: 'afwezig',
+        tijdstip: '2026-11-03T09:00:00Z',
+      })
+      .execute();
+    const teamleider = { id: id('TL'), gemeente: vlietdorp, rollen: ['teamleider'] };
+    const herverdelen = new MeldingHerverdelen(new VerdeelOpslag(databases), () => new Date().toISOString());
+
+    expect(await herverdelen.herverdeel(teamleider, id('H-1'), { van: null, naar: id('C-15') })).toEqual({
+      melding: id('H-1'),
+      consulent: id('C-15'),
+    });
+    expect(await auditVan(id('H-1'))).toMatchObject([{ handeling: 'herverdelen' }]);
   });
 
   it('opnieuw verdelen van een toegewezen melding verandert niets en schrijft geen auditregel', async () => {

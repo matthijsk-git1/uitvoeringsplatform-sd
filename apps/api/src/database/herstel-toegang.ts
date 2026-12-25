@@ -303,13 +303,17 @@ async function zetToewijzingenTerug(
 ): Promise<{ terug: number; nagaan: string[]; teams: Teams }> {
   const teamsTerug = await zetTeamsTerug(trx);
   const metZaak = new Set<string>();
-  // De Wmo: de geschiedenis van na de back-up, en dan de stand waar de toegang uit volgt.
+  // De Wmo: de geschiedenis van na de back-up, en dan de stand waar de toegang uit volgt. Deze rijen ontstonden al eerder: of er toen
+  // een reden bij moest, toetste de trigger van migratie 0081 op dat moment. Hier ligt de melding nog bij wie haar in de back-up had: dan
+  // klopt die toets niet.
+  await sql`alter table public.toewijzing disable trigger toewijzing_reden`.execute(trx);
   const { rows: historie } = await sql<{ id: string }>`
     insert into public.toewijzing
     select b.* from pg_temp.wmotoewijzing_bewaard b
     where exists (select 1 from public.melding m where m.id = b.melding)
       and not exists (select 1 from public.toewijzing t where t.id = b.id)
     returning melding as id`.execute(trx);
+  await sql`alter table public.toewijzing enable trigger toewijzing_reden`.execute(trx);
   const { rows: stand } = await sql<{ id: string; team: string }>`
     update public.melding m set team = b.team, toegewezen_aan = b.toegewezen_aan
     from pg_temp.melding_bewaard b
@@ -324,8 +328,7 @@ async function zetToewijzingenTerug(
     returning m.id`.execute(trx);
   const wmoOpzij = await zetOpzij(trx, 'melding');
 
-  // Jeugd: de rijen zijn de stand; het hoogste nummer geldt. Deze rijen ontstonden al eerder: of er toen een reden bij moest, toetste
-  // de trigger van migratie 0075 op dat moment. Hier kan de rij ervoor uit de back-up komen, en dan klopt die toets niet.
+  // Jeugd: de rijen zijn de stand; het hoogste nummer geldt. De trigger van migratie 0075 staat hier uit: die toetst aan de rij ervoor, en die kan uit de back-up komen.
   await sql`alter table public.jeugdtoewijzing disable trigger jeugdtoewijzing_reden`.execute(trx);
   const { rows: jeugd } = await sql<{ id: string }>`
     insert into public.jeugdtoewijzing

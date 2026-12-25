@@ -121,3 +121,19 @@ Spoor 3 van `docs/ontwerp/plan-vervolg-in-sporen.md`, met akkoord van Matthijs o
 - [F] Een open taak telt ook bij een afgeronde melding: `GET /taken` toont haar, en de melding blijft in de
   teamwerkvoorraad en herverdeelbaar zolang de taak open is (`inTeamwerkvoorraad`, `teOverdragen`).
 
+## Aanvulling (2026-12-25): alleen de laatste overdracht is een taak (AUD-067)
+
+- Status: besloten. Akkoord van Matthijs op 2026-12-25 op het vierde voorstel.
+- Aanleiding [F]: elke herverdeling zet een taak `overdracht` klaar, en alleen de consulent van dat moment kan haar afhandelen. Ging een melding
+  door naar een volgende consulent, dan had die twee open taken voor dezelfde zaak, en geen daarvan zei van wie de zaak kwam.
+- **Afleiden, niet bijwerken** [P]: een taak `overdracht` telt alleen als er bij dezelfde melding geen nieuwere is. Er wordt niets afgesloten: een rij
+  in `taakafhandeling` zou zeggen dat iemand haar afhandelde. De regel staat in het domein (`zonderVervallenOverdracht`) en in één SQL-voorwaarde
+  (`nietVervallen` in `open-taak.ts`), die elke vraag naar een open taak gebruikt.
+- Een vervallen taak afhandelen geeft 409, zoals een taak die al is afgehandeld: het scherm was van vóór de overdracht.
+- **De vorige consulent** [P] volgt uit `toewijzing`: de laatste consulent vóór die van nu. De taak en de zaak noemen de naam uit
+  `medewerker` (ADR-0034), of zeggen dat er nog geen consulent was of dat de naam niet bekend is. Een ID gaat niet naar buiten.
+- Bij Jeugd verandert niets: daar pakt de consulent de zaak op, en is er geen taak voor een overdracht (R-041).
+- Niet gekozen: de reden in de taak, of een notitie voor de opvolger. De toelichting is vrije tekst voor de geschiedenis (R-010); een
+  notitie vraagt eigen regels over inhoud en bewaren (GC-069).
+- Gevolg [F]: teambeheer mag `taak.aangemaakt` lezen (migratie 0081), want de teamwerkvoorraad telt open taken met dezelfde voorwaarde.
+- **Omkeerbaarheid**: hoog. De oude taken staan er nog; zonder de voorwaarde zijn ze weer open. [F]

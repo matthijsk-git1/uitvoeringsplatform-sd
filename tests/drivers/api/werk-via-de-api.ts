@@ -20,6 +20,7 @@ import {
   type NieuwContactmoment,
   type NieuwDocument,
   type ReactieOpHetVerslag,
+  type RedenGeenDubbele,
   type RetourtaakInMijnTaken,
   type UitkomstOpnieuwVersturen,
   type ZaakVoorDeConsulent,
@@ -38,6 +39,7 @@ import {
   type UitkomstRegistreren,
   type UitkomstVastleggen,
   type UitkomstVerstrekken,
+  type VergelekenPersonen,
   WerkMetHetPlatform,
   type Werkvoorraadregel,
 } from '../../dsl/poorten.ts';
@@ -373,6 +375,29 @@ export class WerkMetHetPlatformViaDeApi extends WerkMetHetPlatform {
     return taken
       .filter((t) => t.soort === 'overdracht' && t.melding === apiId(melding))
       .map((t) => t.vorigeConsulent?.naam ?? null);
+  }
+
+  async #dubbelen(melding: string): Promise<{ id: string }[]> {
+    const antwoord = await this.#vraag('/taken');
+    if (antwoord.status !== 200) throw new Error(`GET /taken: onverwacht ${antwoord.status}`);
+    const { taken } = (await antwoord.json()) as { taken: { id: string; soort: string; melding: string }[] };
+    return taken.filter((t) => t.soort === 'mogelijke dubbele persoon' && t.melding === apiId(melding));
+  }
+
+  async mogelijkeDubbelen(melding: string): Promise<number> {
+    return (await this.#dubbelen(melding)).length;
+  }
+
+  async legGeenDubbeleVast(melding: string, reden: RedenGeenDubbele): Promise<VergelekenPersonen> {
+    const [taak] = await this.#dubbelen(melding);
+    if (taak === undefined) throw new Error(`Geen open taak over een mogelijke dubbele persoon bij ${melding}`);
+    const pad = `/meldingen/${encodeURIComponent(apiId(melding))}/taken/${encodeURIComponent(taak.id)}`;
+    const vergeleken = await this.#vraag(`${pad}/vergelijking`);
+    if (vergeleken.status !== 200) throw new Error(`GET .../vergelijking: onverwacht ${vergeleken.status}`);
+    const { voornamen, postcode, huisnummer } = (await vergeleken.json()) as VergelekenPersonen;
+    const antwoord = await this.#vraag(`${pad}/geen-dubbele`, 'POST', { reden });
+    if (antwoord.status !== 200) throw new Error(`POST .../geen-dubbele: onverwacht ${antwoord.status}`);
+    return { voornamen, postcode, huisnummer };
   }
 
   async herverdeel(

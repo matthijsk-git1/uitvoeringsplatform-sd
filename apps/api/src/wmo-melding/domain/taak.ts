@@ -10,8 +10,8 @@
 // aangenomen (`niet verzonden`; migratie 0042). Ze noemt de aanleiding en bij een afkeur de retourcodes,
 // niets van de cliënt. [P] Ook bij een afgeronde melding telt een open taak: ze blijft bij de consulent van de melding.
 //
-// Van de taak `mogelijke dubbele persoon` ziet de consulent alleen dat ze er is: niets van de persoon of de kandidaat,
-// tot V7 in R-006 besloten is (plan-vervolg-in-sporen.md, besluit 4). Een `Taak` heeft daarom geen veld voor die twee.
+// Van de taak `mogelijke dubbele persoon` staat in een lijst alleen dat ze er is: niets van de persoon of de kandidaat (R-006). Een `Taak`
+// heeft daarom geen veld voor die twee. Vergelijken is een eigen vraag met een eigen auditregel (`dubbele-persoon-beoordelen.ts`).
 
 export const TAAKSOORTEN = ['mogelijke dubbele persoon', 'overdracht', 'correctieverzoek', 'retourbericht'] as const;
 

@@ -137,3 +137,17 @@ Spoor 3 van `docs/ontwerp/plan-vervolg-in-sporen.md`, met akkoord van Matthijs o
   notitie vraagt eigen regels over inhoud en bewaren (GC-069).
 - Gevolg [F]: teambeheer mag `taak.aangemaakt` lezen (migratie 0081), want de teamwerkvoorraad telt open taken met dezelfde voorwaarde.
 - **Omkeerbaarheid**: hoog. De oude taken staan er nog; zonder de voorwaarde zijn ze weer open. [F]
+
+## Aanvulling (2026-12-25): een mogelijke dubbele persoon beoordelen (AUD-076)
+
+- Status: besloten. Akkoord van Matthijs op 2026-12-25 op het vierde voorstel.
+- Aanleiding [F]: de taak `mogelijke dubbele persoon` was te zien en niet af te handelen. Ze bleef dus altijd open, en hield een afgeronde melding in de
+  werkvoorraad van het team (ADR-0038, optie 6A).
+- **Afhandelen** [P] zoals een overdracht: een rij in `taakafhandeling`, door de consulent van de melding, met één auditregel `taak afhandelen`. Er is
+  altijd een reden, uit een vaste lijst van twee. Een trigger bewaakt de lijst (migratie 0082), want de soort staat in een andere tabel.
+- **Wat de consulent ziet** [P]: of drie gegevens gelijk zijn. De API vergelijkt, en geeft de gegevens van de andere persoon niet (B-020, art. 5 lid 1
+  onder c). Ook dat zegt iets over die persoon. Daarom is het een eigen vraag aan de API, en geen veld bij elke taak in de lijst: het gebeurt alleen als
+  iemand beoordeelt, en het staat dan in de audit van beide personen.
+- **Samenvoegen** hoort hier niet bij: dan veranderen zaken van eigenaar, en dat vraagt een eigen ADR (ADR-0024 P4). Tot dan blijft de taak open.
+- Niet gekozen: een toelichting in vrije tekst. Die zou over iemand gaan van wie de consulent niets hoort te weten.
+- **Omkeerbaarheid**: hoog. De routes en de trigger kunnen weg; de afhandelingen blijven kloppen. [F]

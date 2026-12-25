@@ -17,6 +17,7 @@ import { TokenControle } from '../../../authenticatie/token-controle.js';
 import { type GemeenteId, parseGemeente } from '../../../gemeente/gemeente.js';
 import { TESTBSN_A } from '../../../testhulp/bsn.testhulp.js';
 import type { OpenTaak, OpenTakenLezer } from '../../application/poorten.js';
+import { DubbelePersoonBeoordelen } from '../../application/dubbele-persoon-beoordelen.js';
 import { GeheugenTaakopslag } from '../../application/geheugen-taakopslag.testhulp.js';
 import { OverdrachtAfhandelen } from '../../application/overdracht-afhandelen.js';
 import { MIJN_TAAK_VELDEN, TakenBekijken } from '../../application/taken-bekijken.js';
@@ -73,6 +74,10 @@ const taakopslag = new GeheugenTaakopslag();
   providers: [
     { provide: OverdrachtAfhandelen, useValue: new OverdrachtAfhandelen(taakopslag, () => '2026-11-20T10:00:00.000Z') },
     {
+      provide: DubbelePersoonBeoordelen,
+      useValue: new DubbelePersoonBeoordelen(taakopslag, () => '2026-11-20T10:00:00.000Z'),
+    },
+    {
       provide: TakenBekijken,
       useValue: new TakenBekijken(lezer, {
         schrijf: async (gemeente: GemeenteId, regel: AuditRegel) => void audit.push({ gemeente, regel }),
@@ -120,7 +125,14 @@ beforeEach(() => {
       team: 'T-V1',
     },
   ];
-  taakopslag.taken = [{ id: 'T-1', melding: 'M-1', soort: 'overdracht', correctieverzoek: null, afgehandeld: null }];
+  taakopslag.taken = [
+    { id: 'T-1', melding: 'M-1', soort: 'overdracht', correctieverzoek: null, afgehandeld: null },
+    { id: 'T-2', melding: 'M-1', soort: 'mogelijke dubbele persoon', correctieverzoek: null, afgehandeld: null },
+  ];
+  taakopslag.dubbelen.set('T-2', {
+    persoon: { voornamen: 'Sam', postcode: '0000 ZZ', huisnummer: '7' },
+    kandidaat: { id: 'P-9', voornamen: 'Sam', postcode: '0000 YY', huisnummer: null },
+  });
 });
 
 const vraag = async (token?: string) =>
@@ -315,6 +327,90 @@ describe('POST /meldingen/:id/taken/:taak/afhandelen (besluit 6)', () => {
     const token = await maakToken(sleutels, { realm: 'vlietdorp', rollen: ['consulent'], sub: 'u-fatima' });
 
     expect((await handelAf(token, '/meldingen/M-1/taken/T%201/afhandelen')).status).toBe(400);
+    expect(taakopslag.audit).toEqual([]);
+  });
+});
+
+describe('een mogelijke dubbele persoon beoordelen (R-006, AUD-076)', () => {
+  const PAD = '/meldingen/M-1/taken/T-2';
+  const fatima = () => maakToken(sleutels, { realm: 'vlietdorp', rollen: ['consulent'], sub: 'u-fatima' });
+  const vergelijk = async (token?: string) =>
+    fetch(`${basis}${PAD}/vergelijking`, token ? { headers: { authorization: `Bearer ${token}` } } : undefined);
+  const geenDubbele = async (token: string | undefined, lichaam: unknown) =>
+    fetch(`${basis}${PAD}/geen-dubbele`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) },
+      body: JSON.stringify(lichaam),
+    });
+
+  it('fatima vergelijkt: alleen wat gelijk is en wat niet, zonder gegevens of ID van de ander', async () => {
+    const antwoord = await vergelijk(await fatima());
+
+    expect(antwoord.status).toBe(200);
+    expect(antwoord.headers.get('cache-control')).toBe('no-store');
+    expect(await antwoord.json()).toEqual({
+      taak: 'T-2',
+      voornamen: 'gelijk',
+      postcode: 'verschilt',
+      huisnummer: 'onbekend',
+    });
+  });
+
+  it('met een reden: 200; daarna 409, en ook vergelijken is dan 409', async () => {
+    const token = await fatima();
+
+    const antwoord = await geenDubbele(token, { reden: 'identiteit vastgesteld' });
+
+    expect(antwoord.status).toBe(200);
+    expect(await antwoord.json()).toEqual({ taak: 'T-2', status: 'afgehandeld' });
+    expect((await geenDubbele(token, { reden: 'identiteit vastgesteld' })).status).toBe(409);
+    expect((await vergelijk(token)).status).toBe(409);
+  });
+
+  it.each([
+    [{}, 'reden ontbreekt'],
+    [{ reden: 'zomaar' }, 'onbekende reden'],
+  ])('%j: 422 met de reden %s, en de taak blijft open', async (lichaam, reden) => {
+    const antwoord = await geenDubbele(await fatima(), lichaam);
+
+    expect(antwoord.status).toBe(422);
+    expect(await antwoord.json()).toMatchObject({ statusCode: 422, reden });
+    expect(taakopslag.taken[1]?.afgehandeld).toBeNull();
+  });
+
+  it('een onbekend veld: 400, zonder auditregel', async () => {
+    expect((await geenDubbele(await fatima(), { reden: 'identiteit vastgesteld', bsn: '1' })).status).toBe(400);
+    expect(taakopslag.audit).toEqual([]);
+  });
+
+  it.each([
+    ['zonder toewijzing (daan)', ['consulent'], 'u-daan'],
+    ['een teamleider', ['teamleider'], 'u-tara'],
+  ])('%s: twee keer 404 met een auditregel, en niets te zien', async (_naam, rollen, sub) => {
+    const token = await maakToken(sleutels, { realm: 'vlietdorp', rollen, sub });
+
+    const antwoord = await vergelijk(token);
+    expect(antwoord.status).toBe(404);
+    expect(JSON.stringify(await antwoord.json())).not.toContain('gelijk');
+    expect((await geenDubbele(token, { reden: 'identiteit vastgesteld' })).status).toBe(404);
+    expect(taakopslag.audit.map((a) => a.regel.handeling)).toEqual([
+      'raadplegen geweigerd',
+      'taak afhandelen geweigerd',
+    ]);
+  });
+
+  it('zonder token 401, en een inwoner 403: geen auditregel', async () => {
+    const inwoner = await maakToken(sleutels, {
+      realm: 'vlietdorp',
+      rollen: ['inwoner'],
+      sub: 'u-kees',
+      bsn: TESTBSN_A,
+    });
+
+    expect((await vergelijk()).status).toBe(401);
+    expect((await geenDubbele(undefined, {})).status).toBe(401);
+    expect((await vergelijk(inwoner)).status).toBe(403);
+    expect((await geenDubbele(inwoner, {})).status).toBe(403);
     expect(taakopslag.audit).toEqual([]);
   });
 });

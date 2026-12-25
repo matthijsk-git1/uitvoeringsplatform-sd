@@ -69,6 +69,17 @@ Functionaliteit: Een zaak voorbereiden
     Dan wordt dat geweigerd
     En staat de geweigerde poging in de audittrail van gemeente "Vlietdorp"
 
+  # --- Een mogelijke dubbele persoon --------------------------------------------------
+
+  # R-006; GC-247 (AUD-076, akkoord van Matthijs op 2026-12-25): de consulent van de zaak ziet van de andere persoon alleen
+  # wat gelijk is en wat niet, en legt met een vaste reden vast dat het iemand anders is. API en browser (werkplek, Mijn taken).
+  Scenario: De consulent legt vast dat een mogelijke dubbele persoon iemand anders is
+    Gegeven melding "M-1" van 2026-11-02 is toegewezen aan "Fatima"
+    En de cliënt van melding "M-1" lijkt op iemand die de gemeente al kent, op een ander adres
+    Als "Fatima" vastlegt dat de cliënt van melding "M-1" iemand anders is, omdat de gegevens verschillen
+    Dan zag zij van de ander alleen dat de voornamen gelijk zijn en dat het adres verschilt
+    En heeft "Fatima" geen open taak meer over een mogelijke dubbele persoon bij melding "M-1"
+
   # --- Is het onderzoek uitgevoerd ----------------------------------------------------
 
   # R-013, R-001; GC-063: verstrekt op de laatste dag van de termijn is binnen de termijn; de einddatum blijft.

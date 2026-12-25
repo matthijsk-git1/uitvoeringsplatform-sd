@@ -228,15 +228,23 @@ Code verwijst naar het regel-ID.
     K4). Het BSN komt niet in een URL, log of auditregel (P4).
   - Twee bestaande personen met hetzelfde BSN: niet kiezen en niet samenvoegen (RG3); de database
     voorkomt het met een unieke index.
+  - **De taak beoordelen** [P] (V7; AUD-076, akkoord van Matthijs op 2026-12-25; ADR-0029, aanvulling 2026-12-25). De consulent aan wie de melding is
+    toegewezen, met het doel `onderzoek` (GC-247):
+    - Hij ziet van de andere persoon alleen of de voornamen, de postcode en het huisnummer gelijk zijn, verschillen of niet te vergelijken zijn. Geen
+      gegeven, naam of nummer. Dat staat pas op het scherm als hij erom vraagt, en geeft twee auditregels `raadplegen`: op de taak en op de andere
+      persoon. Zo ziet ook die in "wie zag mijn gegevens" dat er gekeken is (R-024).
+    - Is het iemand anders, dan legt hij dat vast met een reden uit een vaste lijst: de identiteit is vastgesteld, of de gegevens verschillen. Dat
+      laatste kan alleen als er iets verschilt. Er is geen toelichting: die zou over de andere persoon gaan. Eén auditregel `taak afhandelen` op de
+      taak, en ze is dicht. De reden staat bij de afhandeling, en de database bewaakt de lijst (migratie 0082).
+    - Is het wel dezelfde persoon, dan blijft de taak open. Het scherm zegt dat samenvoegen nog niet kan.
+    - Weigeren zoals bij een overdracht (R-010): 404 zonder toegang, 409 als ze al is afgehandeld, 422 bij een ongeldige reden, elk met een auditregel.
   - [F] Bij het onderzoek stelt het college de identiteit van de cliënt vast met een
     identiteitsdocument (B-001, art. 2.3.4 lid 1). Een persoon uit invoer is dus nog niet
     geïdentificeerd; dat hoort bij het onderzoek (V6), niet bij het koppelen.
 - Open vragen:
   - [Q] Normalisatie van namen bij het vergelijken (V8); nu exact gelijk.
-  - [Q] Wie de taak afhandelt, wat die van de kandidaat ziet, en of het aanmaken van een taak een
-    auditregel krijgt (V7). [F] Tot dat besloten is, staat de taak bij de taken van de zaak, met alleen de
-    soort, de status en van wie ze is: niets van de persoon of de kandidaat (besluit 4 in
-    `docs/ontwerp/plan-vervolg-in-sporen.md`, akkoord van Matthijs op 2026-12-05). Afhandelen kan nog niet.
+  - [Q] Of het aanmaken van een taak een auditregel krijgt (de rest van V7 is besloten, zie hierboven).
+  - [Q] Twee personen samenvoegen als het wel dezelfde is. Dat vraagt een eigen ADR; tot dan blijft de taak open.
   - [Q] Hoe de auditregel van het koppelen naar de melding verwijst (V9).
   - [F] De officiële test-BSN's als bron (V11): besloten door Matthijs op 2026-12-02. De test-BSN's en
     testgegevens komen uit de testset van de proefomgeving BRP-V van RvIG (B-030), alleen nummers die ook in de
@@ -244,9 +252,9 @@ Code verwijst naar het regel-ID.
     `docs/ontwerp/plan-testgegevens-brp-v.md`. Sinds stap B2 van dat plan zijn de testinwoners personen uit die
     testset. Sinds stap B3 toetst de code de elfproef, en hebben de verzonnen personen van de golden cases
     (`BSN-A`, `BSN-B`) in de tests een gereserveerd testnummer zonder persoon (B-031).
-- Golden cases: GC-019, GC-020, GC-021 en GC-022
-- Code: `apps/api/src/personen/domain/koppelen.ts`; de use case
-  `apps/api/src/wmo-melding/application/persoon-koppelen.ts`; de personen zelf via de poort
+- Golden cases: GC-019, GC-020, GC-021, GC-022 en GC-247 (de taak beoordelen, ook in `tests/specificaties/zaak-voorbereiden.feature`)
+- Code: `apps/api/src/personen/domain/koppelen.ts` en `vergelijken.ts`; `apps/api/src/wmo-melding/domain/dubbele-persoon.ts`; de use cases
+  `apps/api/src/wmo-melding/application/persoon-koppelen.ts` en `dubbele-persoon-beoordelen.ts`; de personen zelf via de poort
   `apps/api/src/personen/application/personenopslag.ts` (ADR-0025, aanvulling 2026-10-27)
 
 ## R-007 Melden door een inwoner (voorlopig)

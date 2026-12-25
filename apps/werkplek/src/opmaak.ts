@@ -129,7 +129,7 @@ export const isBesluittaak = (soort: Taak['soort']): boolean =>
 
 /**
  * De soort van een taak (ADR-0029) zoals de consulent hem leest. Van een mogelijke dubbele persoon alleen dat de taak er
- * is, niets van de kandidaat (R-006, besluit 4 in plan-vervolg-in-sporen.md).
+ * is, niets van de kandidaat (R-006).
  */
 export const taaksoort: Record<Taak['soort'], string> = {
   'mogelijke dubbele persoon': 'Mogelijke dubbele persoon',

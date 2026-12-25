@@ -94,6 +94,10 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Mijn taken, Overdracht en correctieverzoek bij dezelfde melding, en een mogelijke dubbele persoon](werkplek/taken--vol.png)
 
+#### Een mogelijke dubbele persoon beoordelen: alleen wat gelijk is en wat verschilt, geen gegevens (R-006)
+
+![Mijn taken, Een mogelijke dubbele persoon beoordelen: alleen wat gelijk is en wat verschilt, geen gegevens (R-006)](werkplek/taken--dubbele-persoon-beoordelen.png)
+
 #### Na het afhandelen van de overdracht: de bevestiging en de lijst zonder die taak
 
 ![Mijn taken, Na het afhandelen van de overdracht: de bevestiging en de lijst zonder die taak](werkplek/taken--overdracht-afgehandeld.png)

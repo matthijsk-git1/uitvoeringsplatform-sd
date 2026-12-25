@@ -13,6 +13,7 @@ import { Schermkop } from './Schermkop';
 import { metPeildatum } from './adres';
 import { correctieverzoekAnker, taakAnker } from './anker';
 import { toegangVerloren } from './ConceptVergelijken';
+import { DubbeleBeoordelen } from './DubbeleBeoordelen';
 import {
   haalTaken,
   handelAfZonderVersturen,
@@ -29,9 +30,9 @@ import './taken.css';
 
 // Mijn taken (W7; lofi-walking-skeleton.md): de open taken van de meldingen die aan jou zijn toegewezen, uit één
 // verzoek (`GET /api/taken`), in de volgorde van de API (de oudste eerst). Per taak de soort, de melding, de aanleiding
-// en sinds wanneer. Van een mogelijke dubbele persoon alleen dat de taak er is (besluit 4). Een overdracht handel je
+// en sinds wanneer. Een overdracht handel je
 // hier af, met één klik en zonder vraag vooraf [P] (besluit 6, R-010); daarna de lijst opnieuw en een zin in de
-// statusregio. Een correctieverzoek handel je af op het verslag (R-017), een mogelijke dubbele persoon nog niet (V7).
+// statusregio. Een correctieverzoek handel je af op het verslag (R-017), een mogelijke dubbele persoon onder de taak (`DubbeleBeoordelen`, R-006).
 // Bij een retourbericht bepalen de aanleiding en R-033 of opnieuw versturen kan. Afhandelen met een reden
 // gebeurt direct onder de betreffende taak (ADR-0038, aanvulling 2026-12-20).
 
@@ -125,7 +126,7 @@ export function TakenScherm({ peildatum }: { peildatum: string | undefined }) {
     zetBezig(false);
   }
 
-  function openNietVersturen(taak: MijnTaak, knop: HTMLButtonElement) {
+  function openFormulier(taak: MijnTaak, knop: HTMLButtonElement) {
     if (geblokkeerd) return;
     opener.current = knop;
     zetBericht('');
@@ -194,7 +195,19 @@ export function TakenScherm({ peildatum }: { peildatum: string | undefined }) {
           Bekijk besluit
         </Link>
       );
-    if (t.soort === 'mogelijke dubbele persoon') return 'Beoordelen kan nog niet.';
+    if (t.soort === 'mogelijke dubbele persoon') {
+      return (
+        <Button
+          key="beoordelen"
+          purpose="secondary"
+          aria-label={`Mogelijke dubbele persoon bij melding ${t.zaaknummer} beoordelen`}
+          disabled={geblokkeerd}
+          onClick={(e) => openFormulier(t, e.currentTarget)}
+        >
+          Beoordelen
+        </Button>
+      );
+    }
     if (t.soort === 'correctieverzoek' && t.correctieverzoek !== null) {
       const adres = metPeildatum(`/meldingen/${encodeURIComponent(t.melding)}/verslag`, peildatum);
       return (
@@ -229,7 +242,7 @@ export function TakenScherm({ peildatum }: { peildatum: string | undefined }) {
           purpose="secondary"
           aria-label={`Taak afhandelen bij melding ${t.zaaknummer}, de toewijzing is niet verzonden`}
           disabled={geblokkeerd}
-          onClick={(e) => openNietVersturen(t, e.currentTarget)}
+          onClick={(e) => openFormulier(t, e.currentTarget)}
         >
           Taak afhandelen
         </Button>
@@ -250,7 +263,7 @@ export function TakenScherm({ peildatum }: { peildatum: string | undefined }) {
             purpose="secondary"
             aria-label={`Niet opnieuw versturen: taak bij melding ${t.zaaknummer} afhandelen met een reden`}
             disabled={geblokkeerd}
-            onClick={(e) => openNietVersturen(t, e.currentTarget)}
+            onClick={(e) => openFormulier(t, e.currentTarget)}
           >
             Niet opnieuw versturen
           </Button>
@@ -259,6 +272,21 @@ export function TakenScherm({ peildatum }: { peildatum: string | undefined }) {
     }
     return false;
   }
+
+  function annuleer() {
+    sluitFormulier();
+    opener.current?.focus();
+  }
+
+  const beoordelen = (taak: MijnTaak) => (
+    <DubbeleBeoordelen
+      taak={taak}
+      bezig={bezig}
+      zetBezig={zetBezig}
+      onAnnuleren={annuleer}
+      onKlaar={(zin) => vernieuw(zin)}
+    />
+  );
 
   function redenformulier(taak: MijnTaak) {
     const nietVerzonden = wachtOpVerzenden(taak);
@@ -299,9 +327,7 @@ export function TakenScherm({ peildatum }: { peildatum: string | undefined }) {
             purpose="secondary"
             disabled={bezig}
             onClick={() => {
-              if (bezig) return;
-              sluitFormulier();
-              opener.current?.focus();
+              if (!bezig) annuleer();
             }}
           >
             Annuleren
@@ -353,7 +379,7 @@ export function TakenScherm({ peildatum }: { peildatum: string | undefined }) {
                     </time>,
                     actieBij(t),
                   ],
-                  onder: formulier === t.id && redenformulier(t),
+                  onder: formulier === t.id && (t.soort === 'retourbericht' ? redenformulier(t) : beoordelen(t)),
                 }))}
               />
             </>

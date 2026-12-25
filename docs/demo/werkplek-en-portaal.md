@@ -436,7 +436,7 @@ Op een database waarin Kees al eerder meldde (een volume van een vorige `pnpm lo
     (scenario 9, alleen via de API);
   - de taak "mogelijke dubbele persoon" (#354): die ontstaat alleen bij een nieuwe persoon zonder BSN die lijkt op
     iemand die de gemeente al kent (`persoon-koppelen.ts`), en de schermen van de demo maken geen persoon zonder BSN.
-    De zaak en Mijn taken tonen dan alleen dat de taak er is;
+    De taak beoordelen (R-006, AUD-076) staat daarom alleen in de specificaties;
   - de feestdagen van 2028 (#387): een melding vanaf 2027-11-20 krijgt weer een einde van het onderzoek. Een melding
     krijgt in de demo altijd de datum van vandaag, dus dat zie je pas vanaf die dag;
   - een bericht bij een gedeeld verslag: dat is er niet (open vraag bij R-014).

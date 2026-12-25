@@ -3,6 +3,7 @@ import { auditrij } from '../../../audit/audittrail.js';
 import type { Schema } from '../../../database/schema.js';
 import type { GemeenteId } from '../../../gemeente/gemeente.js';
 import type { GemeenteDatabases } from '../../../gemeente/gemeente-databases.js';
+import { omTeVergelijken } from '../../../personen/adapters/database/personen-vergelijken.js';
 import type { Taakopslag, Taaktransacties } from '../../application/taakopslag.js';
 import { parseStatus } from '../../domain/status.js';
 import { alsTaaksoort, TAAKSOORTEN } from '../../domain/taak.js';
@@ -62,8 +63,28 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Taakopslag {
         }
       );
     },
-    handelAf: async (taak, door, tijdstip) => {
-      await trx.insertInto('taakafhandeling').values({ taak, afgehandeld_door: door, tijdstip }).execute();
+    dubbele: async (melding, taak) => {
+      const rij = await trx
+        .selectFrom('taak')
+        .leftJoin('taakafhandeling', 'taakafhandeling.taak', 'taak.id')
+        .select(['taak.persoon', 'taak.kandidaat', 'taakafhandeling.taak as afgehandeld'])
+        .where('taak.melding', '=', melding)
+        .where('taak.id', '=', taak)
+        .where('taak.soort', '=', 'mogelijke dubbele persoon')
+        .executeTakeFirst();
+      if (!rij?.persoon || !rij.kandidaat) return undefined;
+      const persoon = await omTeVergelijken(trx, rij.persoon);
+      const kandidaat = await omTeVergelijken(trx, rij.kandidaat);
+      return (
+        persoon &&
+        kandidaat && { persoon, kandidaat: { ...kandidaat, id: rij.kandidaat }, afgehandeld: rij.afgehandeld !== null }
+      );
+    },
+    handelAf: async (taak, door, tijdstip, reden) => {
+      await trx
+        .insertInto('taakafhandeling')
+        .values({ taak, afgehandeld_door: door, tijdstip, reden: reden ?? null })
+        .execute();
     },
     schrijfAudit: async (regel) => {
       await trx.insertInto('audit').values(auditrij(gemeente, regel)).execute();

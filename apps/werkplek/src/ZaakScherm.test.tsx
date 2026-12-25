@@ -503,7 +503,7 @@ describe('een melding in behandeling', () => {
     expect(await takenrijen()).toEqual([['Overdracht', 'open', 'van niemand', '']]);
   });
 
-  it('een mogelijke dubbele persoon staat bij de taken, zonder link en zonder iets van de kandidaat (besluit 4)', async () => {
+  it('een mogelijke dubbele persoon staat bij de taken, met de weg naar Mijn taken en zonder iets van de kandidaat (R-006)', async () => {
     bff.routes['GET /api/meldingen/M-1'] = ok({
       ...meldingInBehandeling,
       taken: [
@@ -512,8 +512,9 @@ describe('een melding in behandeling', () => {
     });
     await open('M-1');
 
-    expect(await takenrijen()).toEqual([['Mogelijke dubbele persoon', 'open', 'van jou', 'Beoordelen kan nog niet.']]);
-    expect(within(screen.getByRole('table', { name: 'Taken bij melding 2026-000001' })).queryByRole('link')).toBeNull();
+    expect(await takenrijen()).toEqual([['Mogelijke dubbele persoon', 'open', 'van jou', 'Open in Mijn taken']]);
+    const naam = 'Open in Mijn taken, Mogelijke dubbele persoon bij melding 2026-000001';
+    expect(screen.getByRole('link', { name: naam }).getAttribute('href')).toBe('/taken#taak-t');
   });
 
   it('lukt /api/ik niet: van wie is onbekend, de rest van de zaak staat er', async () => {

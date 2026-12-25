@@ -129,6 +129,12 @@ en de auditregel met de beheerder als actor.
 - `POST /meldingen/:id/taken/:taak/afhandelen` (de consulent van de melding handelt een taak `overdracht` af, met een
   auditregel `taak afhandelen`; 404 met een auditregel bij geen toegang of een andere soort, 409 als ze al is
   afgehandeld; R-010, besluit 6)
+- `GET /meldingen/:id/taken/:taak/vergelijking` (de consulent van de melding, bij een open taak `mogelijke dubbele persoon`): `voornamen`, `postcode`
+  en `huisnummer`, elk `gelijk`, `verschilt` of `onbekend`, en geen gegeven van de andere persoon; twee auditregels `raadplegen`, op de taak en op
+  die persoon; 404 en 409 zoals bij afhandelen (R-006, AUD-076)
+- `POST /meldingen/:id/taken/:taak/geen-dubbele` (dezelfde consulent legt vast dat het iemand anders is, met `reden`: `identiteit vastgesteld` of
+  `gegevens verschillen`); een auditregel `taak afhandelen`; 404 en 409 zoals bij afhandelen, 422 met `reden` (`reden ontbreekt`, `onbekende reden`
+  of `gegevens verschillen niet`) en een auditregel (R-006, AUD-076)
 - `POST /meldingen/:id/taken/:taak/opnieuw-versturen` (de consulent van de melding verstuurt de toewijzing opnieuw
   vanuit een open taak `retourbericht`: een nieuw bericht met een nieuwe identificatie en hetzelfde toewijzingsnummer,
   de taak afgehandeld en een auditregel `opnieuw versturen`; 404 met een auditregel bij geen toegang of een andere

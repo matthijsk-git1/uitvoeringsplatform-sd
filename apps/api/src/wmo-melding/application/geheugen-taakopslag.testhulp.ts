@@ -3,7 +3,7 @@ import type { GemeenteId } from '../../gemeente/gemeente.js';
 import { type OpgeslagenTaak, zonderVervallenOverdracht } from '../domain/taak.js';
 import { MeldingBezet } from '../../bezet/melding-bezet.js';
 import type { MeldingGegevens } from './poorten.js';
-import type { Taakopslag, Taaktransacties } from './taakopslag.js';
+import type { Dubbele, Taakopslag, Taaktransacties } from './taakopslag.js';
 
 /**
  * Taken in het geheugen, met alles-of-niets per transactie, voor de unittests van een taak afhandelen. Zoals
@@ -14,6 +14,10 @@ import type { Taakopslag, Taaktransacties } from './taakopslag.js';
 export class GeheugenTaakopslag implements Taaktransacties {
   meldingen: MeldingGegevens[] = [];
   taken: (OpgeslagenTaak & { melding: string })[] = [];
+  /** Bij een taak `mogelijke dubbele persoon` de twee personen, per taak (R-006). */
+  dubbelen = new Map<string, Omit<Dubbele, 'afgehandeld'>>();
+  /** De reden bij een afhandeling, per taak. */
+  redenen = new Map<string, string>();
   audit: { gemeente: GemeenteId; regel: AuditRegel }[] = [];
   /** Meldingen waarvan de lock bezet blijft: `vergrendelMelding` geeft dan `MeldingBezet`. */
   bezet = new Set<string>();
@@ -48,13 +52,21 @@ export class GeheugenTaakopslag implements Taaktransacties {
           }
         );
       },
-      handelAf: async (taak, door, tijdstip) => {
+      dubbele: async (melding, taak) => {
+        const gevonden = this.taken.find(
+          (t) => t.melding === melding && t.id === taak && t.soort === 'mogelijke dubbele persoon',
+        );
+        const personen = this.dubbelen.get(taak);
+        return gevonden && personen && { ...personen, afgehandeld: gevonden.afgehandeld !== null };
+      },
+      handelAf: async (taak, door, tijdstip, reden) => {
         const gevonden = this.taken.find((t) => t.id === taak);
         if (gevonden === undefined || !vast.has(gevonden.melding)) {
           throw new Error(`schrijven zonder lock op de melding (ADR-0033): ${taak}`);
         }
         if (gevonden.afgehandeld !== null) throw new Error('al afgehandeld (primaire sleutel in de database)');
         this.taken = this.taken.map((t) => (t.id === taak ? { ...t, afgehandeld: { door, tijdstip } } : t));
+        if (reden !== undefined) this.redenen.set(taak, reden);
       },
       schrijfAudit: async (regel) => {
         this.audit.push({ gemeente, regel });

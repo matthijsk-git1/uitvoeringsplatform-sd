@@ -5,6 +5,7 @@ import { celtekst } from './test/celtekst';
 import { gebruikNepBff, ok, type Route } from './test/nep-bff';
 import { teamleider } from './voorbeelden/ik';
 import { geenTaken, takenMetRetourbericht, takenNietVerzonden, takenVanElkeSoort } from './voorbeelden/taken';
+import { verhuisd } from './voorbeelden/vergelijking';
 
 // Mijn taken (W7) op `/taken`, in elke toestand.
 
@@ -48,7 +49,7 @@ describe('mijn taken (ingelogd als consulent)', () => {
         '2026-000003',
         'Een persoon zonder BSN bij deze melding lijkt op een persoon die de gemeente al kent.',
         '13 november 2026 om 15:30',
-        'Beoordelen kan nog niet.',
+        'Beoordelen',
       ],
       [
         'Correctieverzoek',
@@ -119,7 +120,7 @@ describe('mijn taken (ingelogd als consulent)', () => {
     expect(kop.getByRole('link', { name: 'Mijn taken' }).getAttribute('aria-current')).toBe('page');
     expect(screen.getByText('Doel: onderzoek.')).toBeDefined();
     expect(screen.getByText(/Elke melding in de lijst telt als een raadpleging/)).toBeDefined();
-    expect(screen.getByText(/een overdracht afhandelen ook/)).toBeDefined();
+    expect(screen.getByText(/een overdracht afhandelen of een mogelijke dubbele persoon beoordelen ook/)).toBeDefined();
   });
 
   it('geen open taken: een zin, geen tabel', async () => {
@@ -204,6 +205,110 @@ describe('een overdracht afhandelen (besluit 6)', () => {
 
     expect(await screen.findByText(zin)).toBeDefined();
     await waitFor(() => expect(bff.verzoeken.filter((v) => v.pad === '/api/taken')).toHaveLength(2));
+  });
+});
+
+describe('een mogelijke dubbele persoon beoordelen (R-006, AUD-076)', () => {
+  const PAD = '/api/meldingen/M-3/taken/T-2';
+
+  async function openBeoordelen() {
+    open();
+    const knop = await screen.findByRole('button', {
+      name: 'Mogelijke dubbele persoon bij melding 2026-000003 beoordelen',
+    });
+    fireEvent.click(knop);
+    return knop;
+  }
+
+  beforeEach(() => {
+    bff.routes[`GET ${PAD}/vergelijking`] = ok(verhuisd);
+  });
+
+  it('pas na Beoordelen vraagt het scherm de vergelijking op; er staat alleen wat gelijk is en wat niet', async () => {
+    open();
+    await rijen();
+    expect(bff.verzoeken.some((v) => v.pad.includes('/vergelijking'))).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: /^Mogelijke dubbele persoon bij melding 2026-000003/ }));
+
+    expect((await screen.findByText('Voornamen:', { exact: false })).textContent).toBe('Voornamen: gelijk');
+    expect(screen.getByText('Postcode:', { exact: false }).textContent).toBe('Postcode: verschilt');
+    expect(screen.getByText('Huisnummer:', { exact: false }).textContent).toBe('Huisnummer: niet te vergelijken');
+    expect(screen.getByText(/Twee personen samenvoegen kan nog niet/)).toBeDefined();
+    expect(bff.verzoeken.filter((v) => v.pad.includes('/vergelijking'))).toHaveLength(1);
+  });
+
+  it('met een reden: één aanroep, de lijst opnieuw en een zin; de taak is weg', async () => {
+    let lichaam: unknown;
+    bff.routes[`POST ${PAD}/geen-dubbele`] = (init) => {
+      lichaam = JSON.parse(String(init?.body));
+      return { status: 200, lichaam: { taak: 'T-2', status: 'afgehandeld' } };
+    };
+    await openBeoordelen();
+    fireEvent.click(await screen.findByRole('radio', { name: 'De gegevens verschillen' }));
+    bff.routes['GET /api/taken'] = ok({ taken: takenVanElkeSoort.taken.filter((t) => t.id !== 'T-2') });
+    fireEvent.click(screen.getByRole('button', { name: 'Het is iemand anders' }));
+
+    expect(
+      await screen.findByText(
+        'Vastgelegd: de persoon bij melding 2026-000003 is iemand anders. De taak is afgehandeld.',
+      ),
+    ).toBeDefined();
+    expect(lichaam).toEqual({ reden: 'gegevens verschillen' });
+    expect(screen.queryByText('Mogelijke dubbele persoon')).toBeNull();
+  });
+
+  it.each([
+    ['reden ontbreekt', 'Kies waarom het iemand anders is.'],
+    ['gegevens verschillen niet', 'Er is geen gegeven dat verschilt. Stel eerst de identiteit vast.'],
+  ])('422 %s: de fout staat bij de keuze, met de focus erop, en het formulier blijft open', async (reden, zin) => {
+    bff.routes[`POST ${PAD}/geen-dubbele`] = () => ({ status: 422, lichaam: { reden } });
+    await openBeoordelen();
+    fireEvent.click(await screen.findByRole('button', { name: 'Het is iemand anders' }));
+
+    const fout = await screen.findByText(zin);
+    expect(screen.getByRole('group', { name: 'Waarom is het iemand anders?' }).getAttribute('aria-describedby')).toBe(
+      fout.id,
+    );
+    await waitFor(() => expect(document.activeElement?.getAttribute('type')).toBe('radio'));
+  });
+
+  it.each([
+    [404, 'Melding 2026-000003 is niet (meer) aan jou toegewezen. De taak is niet afgehandeld.'],
+    [409, 'De taak bij melding 2026-000003 was al afgehandeld.'],
+  ])('%i bij het vergelijken: het blok sluit, de lijst komt opnieuw en er staat waarom', async (status, zin) => {
+    bff.routes[`GET ${PAD}/vergelijking`] = () => ({ status });
+    await openBeoordelen();
+
+    expect(await screen.findByText(zin)).toBeDefined();
+    expect(screen.queryByRole('heading', { level: 3 })).toBeNull();
+  });
+
+  it('een storing bij het vergelijken: een fout, en geen knop om vast te leggen', async () => {
+    bff.routes[`GET ${PAD}/vergelijking`] = () => ({ status: 500 });
+    await openBeoordelen();
+
+    expect((await screen.findByRole('alert')).textContent).toContain('De vergelijking kon niet worden opgehaald.');
+    expect(screen.queryByRole('button', { name: 'Het is iemand anders' })).toBeNull();
+  });
+
+  it('even bezet: de keuze blijft staan, met na hoeveel seconden opnieuw', async () => {
+    bff.routes[`POST ${PAD}/geen-dubbele`] = () => ({ status: 503, headers: { 'retry-after': '5' } });
+    await openBeoordelen();
+    const keuze = await screen.findByRole('radio', { name: 'De identiteit is vastgesteld, en het is iemand anders' });
+    fireEvent.click(keuze);
+    fireEvent.click(screen.getByRole('button', { name: 'Het is iemand anders' }));
+
+    expect((await screen.findByRole('alert')).textContent).toContain('over 5 seconden opnieuw');
+    expect((keuze as HTMLInputElement).checked).toBe(true);
+  });
+
+  it('annuleren sluit het blok zonder iets vast te leggen, met de focus terug op de knop', async () => {
+    const knop = await openBeoordelen();
+    fireEvent.click(await screen.findByRole('button', { name: 'Annuleren' }));
+
+    expect(document.activeElement).toBe(knop);
+    expect(screen.queryByRole('heading', { level: 3 })).toBeNull();
+    expect(bff.verzoeken.some((v) => v.methode === 'POST')).toBe(false);
   });
 });
 

@@ -107,7 +107,10 @@ describe('dekking van de routes', () => {
       'JeugddocumentenController.haal',
       'JeugddocumentenController.lijst',
       'JeugddocumentenController.voegToe',
+      // R-006 (AUD-076): een taak bij één melding, zoals het afhandelen.
+      'TakenController.geenDubbele',
       'TakenController.handelAf',
+      'TakenController.vergelijk',
       // R-033: opnieuw versturen vanuit een taak bij één melding (ADR-0038, optie 7A).
       'ToewijzingController.handelAfZonderVersturen',
       'ToewijzingController.verstuurOpnieuw',

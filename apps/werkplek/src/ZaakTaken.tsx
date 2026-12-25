@@ -77,7 +77,7 @@ export function ZaakTaken({ melding, ik, peildatum }: { melding: Melding; ik: Ik
 }
 
 // V4: ook een afgehandeld correctieverzoek blijft te lezen op het verslag.
-// De consulent handelt een eigen overdracht of retourtaak af in de actuele lijst van Mijn taken.
+// De consulent handelt een eigen overdracht, retourtaak of mogelijke dubbele persoon af in de actuele lijst van Mijn taken.
 function actieBij(t: Taak, { id: melding, zaaknummer }: Melding, peildatum: string | undefined, vanMij: boolean) {
   if (isBesluittaak(t.soort))
     return (
@@ -88,8 +88,7 @@ function actieBij(t: Taak, { id: melding, zaaknummer }: Melding, peildatum: stri
     return <Link href={`${adres}#${correctieverzoekAnker(t.correctieverzoek)}`}>Bekijk correctieverzoek</Link>;
   }
   if (t.status === 'afgehandeld') return null;
-  if (t.soort === 'mogelijke dubbele persoon') return 'Beoordelen kan nog niet.';
-  if (vanMij && (t.soort === 'overdracht' || t.soort === 'retourbericht')) {
+  if (vanMij) {
     return (
       <Link
         href={`${metPeildatum('/taken', peildatum)}#${encodeURIComponent(taakAnker(t.id))}`}

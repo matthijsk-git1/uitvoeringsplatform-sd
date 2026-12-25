@@ -18,7 +18,9 @@ import {
   type NieuwContactmoment,
   type NieuwDocument,
   type ReactieOpHetVerslag,
+  type RedenGeenDubbele,
   type RetourtaakInMijnTaken,
+  type VergelekenPersonen,
   type UitkomstOpnieuwVersturen,
   type ZaakVoorDeConsulent,
   type UitkomstVerwerkenZoalsGeopend,
@@ -157,6 +159,14 @@ export class WerkMetHetPlatformViaDeBrowser extends WerkMetHetPlatform {
 
   vorigeConsulentenInMijnTaken(melding: string): Promise<readonly (string | null)[]> {
     return takenscherm.vorigeConsulentenInMijnTaken(this.#ingelogd, melding);
+  }
+
+  mogelijkeDubbelen(melding: string): Promise<number> {
+    return takenscherm.mogelijkeDubbelen(this.#ingelogd, melding);
+  }
+
+  legGeenDubbeleVast(melding: string, reden: RedenGeenDubbele): Promise<VergelekenPersonen> {
+    return takenscherm.legGeenDubbeleVast(this.#ingelogd, melding, reden);
   }
 
   retourtakenInMijnTaken(melding: string): Promise<readonly RetourtaakInMijnTaken[]> {

@@ -147,6 +147,8 @@ interface Schema {
     voornamen: ColumnType<string | null, string | null | undefined, string | null>;
     achternaam: ColumnType<string | null, string | null | undefined, string | null>;
     geboortedatum: ColumnType<string | null, string | null | undefined, string | null>;
+    postcode: ColumnType<string | null, string | null | undefined, string | null>;
+    huisnummer: ColumnType<string | null, string | null | undefined, string | null>;
     gegevens_herkomst: string;
   };
   /** Migratie 0045 (R-037 van jeugd). */
@@ -205,7 +207,15 @@ interface Schema {
     tijdstip: string;
   };
   /** `aangemaakt` heeft een standaardwaarde (now()); een testgegeven zet een vast tijdstip. */
-  taak: { id: string; soort: string; melding: string; correctieverzoek: string | null; aangemaakt?: string };
+  taak: {
+    id: string;
+    soort: string;
+    melding: string;
+    correctieverzoek: string | null;
+    persoon?: string;
+    kandidaat?: string;
+    aangemaakt?: string;
+  };
   taakafhandeling: { taak: string; afgehandeld_door: string; tijdstip: string };
 }
 
@@ -1107,6 +1117,39 @@ export class BeheerTestgegevensViaDeDatabase extends BeheerTestgegevens {
   // afgeronde melding en zet het tijdstip van verstrekken met de echte klok (ADR-0015). Als beheerrol, zonder
   // auditregel, net als de andere testgegevens. Een besluit van Matthijs (2026-12-08): testgegevens via de database waar
   // de API dat niet kan.
+
+  async cliëntLijktOpEenBekende(melding: string): Promise<void> {
+    const [id, herkomst, persoon, kandidaat] = [uniekId(melding), randomUUID(), randomUUID(), randomUUID()];
+    // Een achternaam van deze run: zo lijkt niemand anders erop.
+    const wie = { voornamen: 'Sam', achternaam: `Synthetisch ${id}`, geboortedatum: '1985-02-14' };
+    await alsBeheerder(await gemeenteVanMelding(id))
+      .transaction()
+      .execute(async (trx) => {
+        await trx.insertInto('herkomst').values({ id: herkomst, soort: 'invoer' }).execute();
+        await trx
+          .insertInto('persoon')
+          .values([
+            { id: kandidaat, ...wie, postcode: '0000 YY', huisnummer: '12', gegevens_herkomst: herkomst },
+            { id: persoon, ...wie, postcode: '0000 ZZ', huisnummer: '7', gegevens_herkomst: herkomst },
+          ])
+          .execute();
+        await trx
+          .insertInto('betrokkenheid')
+          .values({ melding: id, persoon, rol: 'cliënt', koppelgrond: 'zonder BSN', koppelherkomst: herkomst })
+          .execute();
+        await trx
+          .insertInto('taak')
+          .values({
+            id: randomUUID(),
+            soort: 'mogelijke dubbele persoon',
+            melding: id,
+            correctieverzoek: null,
+            persoon,
+            kandidaat,
+          })
+          .execute();
+      });
+  }
 
   async meldingVanInwoner(
     melding: string,

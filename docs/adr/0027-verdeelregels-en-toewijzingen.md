@@ -172,6 +172,9 @@ Toegang tot één melding blijft alleen via de toewijzing lopen (T3, ADR-0015, A
   de teamleider. Er is dus geen kolom nodig om bij te houden wat nog moet.
 - `verdeel` toetst dat na de lock op het team nog een keer. Twee processen tegelijk geven dus één beslissing, één signaal en één auditregel.
 - Een fout bij één melding houdt de andere niet tegen (LES-0033). Er is geen maximum aan het aantal pogingen; elke mislukte poging staat in de log.
+- Een ronde neemt per gemeente hoogstens honderd meldingen, de oudste eerst. Zat ze vol, dan gaat de volgende ronde verder na de laatste, en daarna
+  weer vooraan. Zo houden honderd meldingen die blijven mislukken (een team dat op slot blijft) nieuwere niet tegen. Waar de ronde bleef, staat alleen
+  in het geheugen van het proces: na een herstart begint ze weer bij de oudste.
 - De ronde loopt in het proces van de API. Niet gekozen: een eigen proces zoals de kennisgever. Dat vraagt een eigen databaserol met dezelfde
   rechten als de app-rol, voor werk dat de API al doet.
 - Gevolg [P]: krijgt een team later een verdeelregel, dan verdeelt de eerstvolgende ronde ook wat daar nog zonder consulent lag. Meldingen van vóór

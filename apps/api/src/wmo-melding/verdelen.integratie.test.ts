@@ -7,6 +7,7 @@ import { type GemeenteId, parseGemeente } from '../gemeente/gemeente.js';
 import { GemeenteDatabases, maakPostgresDatabase } from '../gemeente/gemeente-databases.js';
 import { VerdeelOpslag } from './adapters/database/verdeel-opslag.js';
 import { MeldingVerdelen } from './application/melding-verdelen.js';
+import type { Onverdeeld } from './application/onverdeeld-verdelen.js';
 
 // Verdelen tegen de echte database (job omgeving; R-009, ADR-0027). Teams, verdeelregels en
 // afwezigheid zet de beheerrol klaar, want de app-rol mag ze alleen lezen. Het verdelen zelf draait
@@ -200,10 +201,18 @@ describe('verdelen in de database (R-009, ADR-0027)', () => {
       .execute();
     await verdelen().verdeel(vlietdorp, id('O-besloten'));
     const lezer = new VerdeelOpslag(databases);
-    const vanDezeRun = async () =>
-      (await lezer.onverdeeld(vlietdorp, '2098-11-17T08:55:00.000Z')).filter((m) => m.endsWith(`-${run}`));
+    const zoek = (hoogstens: number, na?: Onverdeeld) =>
+      lezer.onverdeeld(vlietdorp, '2098-11-17T08:55:00.000Z', hoogstens, na);
+    const vanDezeRun = async (na?: Onverdeeld) =>
+      (await zoek(1000, na)).map((m) => m.id).filter((m) => m.endsWith(`-${run}`));
 
     expect(await vanDezeRun()).toEqual([id('O-1'), id('O-2')]);
+    // Verder na een melding: ook bij hetzelfde tijdstip, en hoogstens zoveel als gevraagd.
+    const ontvangenOp = '2098-11-17T08:40:00.000Z';
+    expect(await zoek(1000)).toContainEqual({ id: id('O-1'), ontvangenOp });
+    expect(await vanDezeRun({ id: id('O-1'), ontvangenOp })).toEqual([id('O-2')]);
+    expect(await vanDezeRun({ id: id('O-0'), ontvangenOp })).toEqual([id('O-1'), id('O-2')]);
+    expect(await zoek(1)).toHaveLength(1);
 
     // Twee processen tegelijk: de lock op het team laat er één beslissen, dus één signaal en één auditregel.
     const uitkomsten = await Promise.all([1, 2].map(() => verdelen().verdeel(vlietdorp, id('O-1'))));

@@ -361,7 +361,7 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
     melding die al is toegewezen, wordt niet opnieuw verdeeld.
   - **Alsnog verdelen** [P] (AUD-045, akkoord van Matthijs op 2026-12-24; ADR-0027, aanvulling 2026-12-25): elke vijf minuten verdeelt het systeem
     de meldingen die minstens vijf minuten geleden binnenkwamen en nog niet verdeeld zijn: status `nieuw`, geen consulent en geen regel in de
-    geschiedenis van toewijzingen. Mislukt het weer, dan probeert de volgende ronde het opnieuw, zonder einde (GC-235).
+    geschiedenis van toewijzingen. Mislukt het weer, dan probeert een volgende ronde het opnieuw, zonder einde (GC-235).
     - Vond de regel eerder niemand, dan is de melding wel verdeeld: ze krijgt geen tweede ronde en geen tweede signaal (GC-041).
     - Krijgt een team later een verdeelregel, dan verdeelt de eerstvolgende ronde ook wat er bij dat team nog lag zonder consulent.
   - Eén auditregel per verdeling: `toewijzen` of `toewijzen zonder consulent`, objecttype `melding`,

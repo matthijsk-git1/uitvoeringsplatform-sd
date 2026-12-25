@@ -3,7 +3,7 @@ import { auditrij } from '../../../audit/audittrail.js';
 import type { Schema } from '../../../database/schema.js';
 import type { GemeenteId } from '../../../gemeente/gemeente.js';
 import type { GemeenteDatabases } from '../../../gemeente/gemeente-databases.js';
-import type { OnverdeeldLezer } from '../../application/onverdeeld-verdelen.js';
+import type { Onverdeeld, OnverdeeldLezer } from '../../application/onverdeeld-verdelen.js';
 import type { Verdeelopslag, Verdeeltransacties } from '../../application/verdeelopslag.js';
 import { kalenderdatum } from '../../../kalender/domain/kalenderdatum.js';
 import { parseStatus } from '../../domain/status.js';
@@ -198,9 +198,6 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Verdeelopslag
   };
 }
 
-/** Per ronde hoogstens zoveel meldingen: na een lange storing gaat de rest de volgende ronde. */
-const PER_RONDE = 100;
-
 export class VerdeelOpslag implements Verdeeltransacties, OnverdeeldLezer {
   readonly #databases: GemeenteDatabases;
 
@@ -218,11 +215,16 @@ export class VerdeelOpslag implements Verdeeltransacties, OnverdeeldLezer {
     );
   }
 
-  async onverdeeld(gemeente: GemeenteId, ontvangenVoor: string): Promise<string[]> {
+  async onverdeeld(
+    gemeente: GemeenteId,
+    ontvangenVoor: string,
+    hoogstens: number,
+    na?: Onverdeeld,
+  ): Promise<Onverdeeld[]> {
     const rijen = await this.#databases
       .voor(gemeente)
       .selectFrom('melding as m')
-      .select('m.id')
+      .select(['m.id', 'm.ontvangen_op'])
       .where('m.status', '=', 'nieuw')
       .where('m.toegewezen_aan', 'is', null)
       .where('m.ontvangen_op', '<', new Date(ontvangenVoor))
@@ -232,10 +234,16 @@ export class VerdeelOpslag implements Verdeeltransacties, OnverdeeldLezer {
       .where(({ exists, selectFrom }) =>
         exists(selectFrom('verdeelregel as r').select('r.id').whereRef('r.team', '=', 'm.team')),
       )
+      .where((eb) =>
+        na === undefined
+          ? eb.lit(true)
+          : eb(eb.refTuple('m.ontvangen_op', 'm.id'), '>', eb.tuple(new Date(na.ontvangenOp), na.id)),
+      )
       .orderBy('m.ontvangen_op')
       .orderBy('m.id')
-      .limit(PER_RONDE)
+      .limit(hoogstens)
       .execute();
-    return rijen.map((r) => r.id);
+    // Zonder tijdstip van ontvangst komt een melding hier niet: `ontvangen_op` is kleiner dan een tijdstip.
+    return rijen.flatMap((r) => (r.ontvangen_op ? [{ id: r.id, ontvangenOp: r.ontvangen_op.toISOString() }] : []));
   }
 }

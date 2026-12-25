@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { DatabaseOnbereikbaar } from '../../gemeente/gemeente-databases.js';
 import { type GemeenteId, parseGemeente } from '../../gemeente/gemeente.js';
+import { MeldingBezet } from '../../bezet/melding-bezet.js';
 import { type Geheugenmelding, GeheugenVerdeelopslag } from './geheugen-verdeelopslag.testhulp.js';
 import { MeldingVerdelen } from './melding-verdelen.js';
-import { type OnverdeeldLezer, OnverdeeldVerdelen } from './onverdeeld-verdelen.js';
+import { type Onverdeeld, type OnverdeeldLezer, OnverdeeldVerdelen } from './onverdeeld-verdelen.js';
 
 // R-009 Opnieuw verdelen (ADR-0027, aanvulling 2026-12-25; AUD-045). Synthetische teams, wijken en ID's [A].
 const vlietdorp = parseGemeente('vlietdorp', ['vlietdorp', 'heuvelstad']);
@@ -14,9 +15,10 @@ let opslag: GeheugenVerdeelopslag;
 let ontvangen: Record<string, string>;
 let verdelen: MeldingVerdelen;
 
+const plek = (m: Onverdeeld) => `${m.ontvangenOp} ${m.id}`;
 /** Zoals de query in `VerdeelOpslag`; die heeft haar eigen integratietest. */
 const lezer: OnverdeeldLezer = {
-  onverdeeld: async (_gemeente: GemeenteId, voor: string) =>
+  onverdeeld: async (_gemeente, voor, hoogstens, na) =>
     opslag.meldingen
       .filter(
         (m) =>
@@ -26,8 +28,10 @@ const lezer: OnverdeeldLezer = {
           !opslag.toewijzingen.some((t) => t.melding === m.id) &&
           opslag.regels.some((r) => r.team === m.team),
       )
-      .map((m) => m.id)
-      .sort((a, b) => (ontvangen[a] ?? '').localeCompare(ontvangen[b] ?? '')),
+      .map((m) => ({ id: m.id, ontvangenOp: ontvangen[m.id] ?? '' }))
+      .sort((a, b) => plek(a).localeCompare(plek(b)))
+      .filter((m) => na === undefined || plek(m) > plek(na))
+      .slice(0, hoogstens),
 };
 const ronde = (met: Pick<MeldingVerdelen, 'verdeel'> = verdelen) =>
   new OnverdeeldVerdelen(lezer, met, () => nu).ronde(vlietdorp);
@@ -107,6 +111,29 @@ describe('een melding alsnog verdelen (R-009; ADR-0027, aanvulling 2026-12-25)',
     expect((await ronde(metFout)).verdeeld).toEqual(['M-3']);
   });
 
+  it('blijven er meer mislukken dan er in één ronde passen, dan komt de rest in de volgende ronde toch aan de beurt', async () => {
+    // Een team dat op slot blijft, met honderd oudere meldingen dan die van het andere team.
+    const vast = Array.from({ length: 100 }, (_, i) => `V-${String(i).padStart(3, '0')}`);
+    opslag.meldingen = [...vast.map((id) => melding(id, 'W-NOORD')), melding('M-1', 'W-NOORD')];
+    ontvangen = { ...Object.fromEntries(vast.map((id) => [id, '2026-11-16T07:00:00.000Z'])), 'M-1': ontvangen['M-1']! };
+    const geprobeerd: string[] = [];
+    const metSlot = {
+      verdeel: async (gemeente: GemeenteId, id: string) => {
+        geprobeerd.push(id);
+        if (id.startsWith('V-')) throw new MeldingBezet();
+        return verdelen.verdeel(gemeente, id);
+      },
+    };
+    const rondes = new OnverdeeldVerdelen(lezer, metSlot, () => nu);
+
+    expect((await rondes.ronde(vlietdorp)).mislukt).toHaveLength(100);
+    expect(await rondes.ronde(vlietdorp)).toEqual({ verdeeld: ['M-1'], mislukt: [] });
+    // Achteraan gekomen begint het weer bij de oudste.
+    geprobeerd.length = 0;
+    expect((await rondes.ronde(vlietdorp)).mislukt).toHaveLength(100);
+    expect(geprobeerd).toEqual(vast);
+  });
+
   it('is de database weg, dan stopt de ronde: elke volgende melding zou weer op een verbinding wachten', async () => {
     const geprobeerd: string[] = [];
     const weg = {
@@ -122,8 +149,8 @@ describe('een melding alsnog verdelen (R-009; ADR-0027, aanvulling 2026-12-25)',
 
   it('wees de teamleider haar intussen zelf toe, of is ze ingetrokken, dan verandert er niets', async () => {
     const traag: OnverdeeldLezer = {
-      onverdeeld: async (gemeente, voor) => {
-        const gevonden = await lezer.onverdeeld(gemeente, voor);
+      onverdeeld: async (...vraag) => {
+        const gevonden = await lezer.onverdeeld(...vraag);
         // Precies tussen het zoeken en het verdelen.
         opslag.meldingen = opslag.meldingen.map((m) =>
           m.id === 'M-1' ? { ...m, toegewezenAan: 'C-20' } : { ...m, status: 'afgerond' },

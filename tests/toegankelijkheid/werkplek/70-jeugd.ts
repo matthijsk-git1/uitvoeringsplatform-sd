@@ -303,13 +303,24 @@ export const scherm: Scherm = {
       },
     },
     {
-      naam: 'jeugd: het dossier sluiten, met de vraag',
+      naam: 'jeugd: een taak over de toewijzing afhandelen zonder uitkomst, met de fout bij het veld',
       wie: 'jeugdconsulent',
       async zet(pagina) {
         await pagina.goto(url(`/jeugd/aanvragen/${aanvraag}`));
         await pagina
           .getByRole('button', { name: 'Taak afhandelen: Contactgegeven van de ouder beoordelen', exact: true })
           .click();
+        await pagina.getByRole('button', { name: 'Taak afhandelen', exact: true }).click();
+        await pagina.getByText('Kies een uitkomst.', { exact: true }).waitFor();
+      },
+    },
+    {
+      naam: 'jeugd: het dossier sluiten, met de vraag',
+      wie: 'jeugdconsulent',
+      async zet(pagina) {
+        await pagina.getByRole('radio', { name: 'Hulp op een andere manier toegewezen', exact: true }).check();
+        await pagina.getByLabel('Toelichting', { exact: true }).fill('Synthetisch: telefonisch geregeld.');
+        await pagina.getByRole('button', { name: 'Taak afhandelen', exact: true }).click();
         await pagina.getByRole('button', { name: 'Dossier sluiten', exact: true }).click();
         await pagina.getByRole('button', { name: 'Ja, dossier sluiten', exact: true }).waitFor();
       },

@@ -866,6 +866,18 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Aanvraag jeugdhulp, Vlak voor het versturen klopte het gezag niet meer: het bericht blijft liggen, met een taak](werkplek/jeugd-aanvraag--toewijzing-wacht-op-gezag.png)
 
+#### Het bericht wacht en de consulent rondt de toewijzing zelf af: wat er niet meer kan, de uitkomst en de toelichting
+
+![Aanvraag jeugdhulp, Het bericht wacht en de consulent rondt de toewijzing zelf af: wat er niet meer kan, de uitkomst en de toelichting](werkplek/jeugd-aanvraag--toewijzing-zelf-afronden.png)
+
+#### Zonder uitkomst (422): de melding bovenaan en de fout bij het veld
+
+![Aanvraag jeugdhulp, Zonder uitkomst (422): de melding bovenaan en de fout bij het veld](werkplek/jeugd-aanvraag--toewijzing-zelf-afronden-fout.png)
+
+#### Zelf afgerond: het bericht is ingetrokken, met hoe het verder ging; het dossier kan dicht
+
+![Aanvraag jeugdhulp, Zelf afgerond: het bericht is ingetrokken, met hoe het verder ging; het dossier kan dicht](werkplek/jeugd-aanvraag--toewijzing-ingetrokken.png)
+
 #### Geen bericht naar de aanbieder, met de reden: de consulent laat het zelf weten
 
 ![Aanvraag jeugdhulp, Geen bericht naar de aanbieder, met de reden: de consulent laat het zelf weten](werkplek/jeugd-aanvraag--toewijzing-zonder-bericht.png)

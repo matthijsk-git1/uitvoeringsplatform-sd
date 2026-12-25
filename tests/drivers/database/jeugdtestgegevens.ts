@@ -107,6 +107,7 @@ export class BeheerJeugdtestgegevensViaDeDatabase extends BeheerJeugdtestgegeven
     if (!toewijzing) return null;
     const { rows: berichten } = await sql<BerichtVoorDeJeugdhulpaanbieder>`
       select b.identificatie as kenmerk, b.inhoud,
+        exists (select from jeugdverzendpoging p where p.bericht = b.id and p.uitkomst = 'aangenomen') as aangenomen,
         (select r.uitkomst from jeugdretourbericht r where r.bericht = b.id) as retour
       from jeugduitgaandbericht b where b.toewijzing = ${toewijzing.id}
       order by b.gemaakt_op, b.identificatie`.execute(db);

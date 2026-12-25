@@ -38,7 +38,7 @@ import type { Jeugdmedewerker } from './application/jeugdmedewerker.js';
 import { Jeugdverzender } from './application/jeugdverzender.js';
 import { JeugdwerkVerdelen } from './application/jeugdwerk-verdelen.js';
 import { JeugdzakenBehandelen } from './application/jeugdzaken-behandelen.js';
-import { ToewijzingOpnieuwVersturen } from './application/toewijzing-volgen.js';
+import { ToewijzingOpnieuwVersturen, ToewijzingZelfAfronden } from './application/toewijzing-volgen.js';
 import { KinderenToetsen } from './application/kinderen-toetsen.js';
 import { Toewijzingsberichten } from './application/toewijzingsberichten.js';
 import { WoonplaatsVastleggen } from './application/woonplaats-vastleggen.js';
@@ -62,6 +62,7 @@ let voorbereiden: BesluitVoorbereiden;
 let besluiten: Jeugdbesluiten;
 let perPost: BesluitPerPost;
 let opnieuw: ToewijzingOpnieuwVersturen;
+let zelfAfronden: ToewijzingZelfAfronden;
 let zaken: JeugdzakenBehandelen;
 let dossier: DossierSluiten;
 let intrekken: JeugdaanvraagIntrekken;
@@ -123,6 +124,7 @@ beforeAll(() => {
   besluiten = new Jeugdbesluiten(opslag, toets, berichten, klok, randomUUID);
   perPost = new BesluitPerPost(opslag, toets, berichten, klok);
   opnieuw = new ToewijzingOpnieuwVersturen(opslag, berichten, klok);
+  zelfAfronden = new ToewijzingZelfAfronden(opslag, klok);
   zaken = new JeugdzakenBehandelen(opslag, klok);
   dossier = new DossierSluiten(opslag, klok);
   intrekken = new JeugdaanvraagIntrekken(opslag, toets, klok, randomUUID);
@@ -178,6 +180,7 @@ beforeEach(async () => {
   });
 });
 
+const GEREGELD = { uitkomst: 'hulp op een andere manier toegewezen', toelichting: 'Synthetische toelichting' };
 const maakBekend = async (anders: object = {}) => {
   await voorbereiden.slaOp(JASMIJN, aanvraag, 0, {
     aanbieder: 'aanbieder-vlietdorp',
@@ -224,6 +227,16 @@ const ronde = async (op: string, keten: Keten = echteKeten(), gezag: Gezagsbron 
   };
   return new Jeugdverzender(alleenEigen, keten, formaat, gezag, randomUUID).ronde(VLIETDORP, op);
 };
+/** Hoe vaak de verzender het gezag over dit gezin opvroeg. */
+const aantalToetsen = async () =>
+  (
+    await beheer
+      .selectFrom('jeugdbevoegdheid')
+      .select('id')
+      .where('aanvraag', '=', aanvraag)
+      .where('handeling', '=', 'verzenden')
+      .execute()
+  ).length;
 /** Twee keer hetzelfde tegelijk: de lock op de aanvraag laat het tweede verzoek wachten tot het eerste klaar is (LES-0015). */
 async function tegelijk<T>(werk: () => Promise<T>): Promise<PromiseSettledResult<T>[]> {
   let laatLos = () => {};
@@ -591,13 +604,61 @@ describe('van besluit tot antwoord van de aanbieder op een echte database', () =
     laatLos();
     await eerste;
     expect(aangeboden).toBe(1);
-    const geteld = await beheer
-      .selectFrom('jeugdbevoegdheid')
-      .select(({ fn }) => fn.countAll<string>().as('n'))
-      .where('aanvraag', '=', aanvraag)
-      .where('handeling', '=', 'verzenden')
-      .executeTakeFirstOrThrow();
-    expect(Number(geteld.n)).toBe(1);
+    expect(await aantalToetsen()).toBe(1);
+  });
+
+  it('zelf afronden: de verzender laat het bericht liggen en vraagt het gezag niet meer op (GC-229)', async () => {
+    await maakBekend();
+    gezagsdragers = [];
+    await ronde('2027-03-15T10:01:00.000Z');
+    expect((await zaak()).taken).toEqual(['toewijzing: gezagsdrager veranderd']);
+    nu = '2027-03-15T10:02:00.000Z';
+    const twee = await Promise.allSettled([
+      zelfAfronden.rondAf(JASMIJN, aanvraag, GEREGELD),
+      zelfAfronden.rondAf(JASMIJN, aanvraag, GEREGELD),
+    ]);
+    expect(twee.map((p) => p.status).sort()).toEqual(['fulfilled', 'rejected']);
+    expect(twee.find((p) => p.status === 'rejected')?.reason).toEqual(new JeugdstandPastNiet('niets af te ronden'));
+    expect(await zaak()).toEqual({ stand: 'ingetrokken', mag: false, taken: [] });
+    expect((await zaken.inzien(JASMIJN, aanvraag)).toewijzing?.afrondingen).toEqual([
+      { reden: 'gezagsdrager veranderd', ...GEREGELD, vastgelegdOp: nu },
+    ]);
+
+    gezagsdragers = [bsnOuder];
+    const eerder = await aantalToetsen();
+    expect(await ronde('2027-03-16T10:00:00.000Z')).toMatchObject({ aangenomen: 0, tegengehouden: 0, onverwacht: [] });
+    expect(await aantalToetsen()).toBe(eerder);
+  });
+
+  it('zelf afronden terwijl de verzender met het bericht bezig is: het afronden wacht, en het aangenomen bericht telt', async () => {
+    await maakBekend();
+    gezagsdragers = [];
+    await ronde('2027-03-15T10:01:00.000Z');
+    gezagsdragers = [bsnOuder];
+    const echt = echteKeten();
+    let isBezig = () => {};
+    const bezig = new Promise<void>((klaar) => (isBezig = klaar));
+    let laatLos = () => {};
+    const vrij = new Promise<void>((klaar) => (laatLos = klaar));
+    const versturen = ronde('2027-03-15T11:10:00.000Z', {
+      biedAan: async (gemeente, bericht) => {
+        isBezig();
+        await vrij;
+        return echt.biedAan(gemeente, bericht);
+      },
+      haalRetourOp: async () => undefined,
+    });
+    await bezig;
+    const afronden = zelfAfronden.rondAf(JASMIJN, aanvraag, GEREGELD).then(
+      () => 'afgerond',
+      (fout: unknown) => fout,
+    );
+    // Het afronden staat nu te wachten op het slot van de verzender.
+    expect(await Promise.race([afronden, new Promise((klaar) => setTimeout(() => klaar('wacht'), 300))])).toBe('wacht');
+    laatLos();
+    await versturen;
+    expect(await afronden).toEqual(new JeugdstandPastNiet('bericht al verzonden'));
+    expect(await zaak()).toEqual({ stand: 'verzonden', mag: false, taken: [] });
   });
 
   it('niet via het berichtenverkeer: een toewijzing met de reden, zonder bericht, en een taak die één keer sluit', async () => {
@@ -606,9 +667,11 @@ describe('van besluit tot antwoord van de aanbieder op een echte database', () =
     const taak = 'toewijzing: niet via het berichtenverkeer';
     expect(await zaak()).toEqual({ stand: 'geen bericht', mag: false, taken: [taak] });
     expect((await zaken.inzien(JASMIJN, aanvraag)).toewijzing?.redenNietViaBerichtenverkeer).toBe('Synthetische reden');
-    await voorbereiden.sluitTaakAf(JASMIJN, aanvraag, taak);
+    await voorbereiden.sluitTaakAf(JASMIJN, aanvraag, taak, GEREGELD);
     expect((await zaak()).taken).toEqual([]);
-    await expect(voorbereiden.sluitTaakAf(JASMIJN, aanvraag, taak)).rejects.toBeInstanceOf(JeugdstandPastNiet);
+    await expect(voorbereiden.sluitTaakAf(JASMIJN, aanvraag, taak, GEREGELD)).rejects.toBeInstanceOf(
+      JeugdstandPastNiet,
+    );
   });
 
   it('V-J20: sluiten kan na de mail, twee keer tegelijk geeft één sluiting, en een laat antwoord is een taak', async () => {
@@ -616,7 +679,7 @@ describe('van besluit tot antwoord van de aanbieder op een echte database', () =
     await zetGedrag('geen antwoord');
     await ronde('2027-03-15T10:01:00.000Z');
     await ronde('2027-03-19T10:00:00.000Z');
-    await voorbereiden.sluitTaakAf(JASMIJN, aanvraag, 'toewijzing: uitgebleven');
+    await voorbereiden.sluitTaakAf(JASMIJN, aanvraag, 'toewijzing: uitgebleven', GEREGELD);
     await expect(dossier.sluit(JASMIJN, aanvraag)).rejects.toEqual(new DossierNietTeSluiten(['mail niet verstuurd']));
     const mail = await beheer
       .selectFrom('jeugdbericht')

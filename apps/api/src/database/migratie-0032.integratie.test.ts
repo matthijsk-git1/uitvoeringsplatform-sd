@@ -13,6 +13,7 @@ import * as m0052 from './migraties/0052-jeugdtoewijzing-aan-aanbieder.js';
 import * as m0055 from './migraties/0055-ketenverzender-leest-tot-aangenomen.js';
 import * as m0058 from './migraties/0058-jeugdbesluit-per-post.js';
 import * as m0059 from './migraties/0059-beschikking-per-post.js';
+import * as m0071 from './migraties/0071-jeugdtoewijzing-zelf-afronden.js';
 import type { Schema } from './schema.js';
 
 // Migratie 0032 (R-031, R-032, R-033; ADR-0038, optie 2A, 3A en 4A): de toewijzing aan de aanbieder, de uitgaande
@@ -571,6 +572,7 @@ describe('migratie 0032: de toewijzing aan de aanbieder en de uitgaande wachtrij
       await maakJeugdLeeg(trx);
       // Een beschikking per post houdt migratie 0059 tegen.
       await sql`truncate beschikking cascade`.execute(trx);
+      await m0071.down(trx);
       await m0059.down(trx);
       await m0058.down(trx);
       await m0055.down(trx);

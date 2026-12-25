@@ -3,6 +3,7 @@ import type { GemeenteId } from '../../gemeente/gemeente.js';
 import type { Intrekking, Intrekweg } from '../../intrekking/domain/intrekking.js';
 import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import type { PersoonInHetKort } from '../../personen/application/personenopslag.js';
+import type { Afronding } from '../domain/afronding.js';
 import type { UitkomstOverDeAndereOuder } from '../domain/andere-ouder.js';
 import type { Beoordeling } from '../domain/beoordeling.js';
 import type {
@@ -178,6 +179,10 @@ export interface Taakafsluiting {
   readonly toewijzingstaak: string | null;
   /** Bij `retourbericht na sluiten`: hoeveel antwoorden van de aanbieder er toen waren; null bij een andere soort taak. */
   readonly retourenGezien: number | null;
+  /** Hoe het met de hulp verder ging (AUD-028); null bij een andere soort taak, en bij wat er al stond. */
+  readonly afronding: Afronding | null;
+  /** Het bericht dat de consulent hiermee introk (R-044), of null. */
+  readonly ingetrokkenBericht: string | null;
   /** ISO-tijdstip. */
   readonly tijdstip: string;
 }

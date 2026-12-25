@@ -7,10 +7,16 @@ import type { GemeenteId } from '../../../gemeente/gemeente.js';
 import type { GemeenteDatabases } from '../../../gemeente/gemeente-databases.js';
 import { parseBsn } from '../../../personen/domain/koppelen.js';
 import type { Jeugdverzendopslag } from '../../application/jeugdverzender.js';
-import { berichtenMetVerloop, toewijzingstaakUit, toewijzingstaken, verloopUit } from './aanbiedertoewijzing-opslag.js';
+import {
+  berichtenMetVerloop,
+  slotOpBericht,
+  toewijzingstaakUit,
+  toewijzingstaken,
+  verloopUit,
+} from './aanbiedertoewijzing-opslag.js';
 import { uitLijst, voegVaststellingToe } from './jeugd-opslag.js';
 
-// De uitgaande wachtrij van Jeugd voor de verzender (R-044 en R-045; ADR-0044, optie 2A; migratie 0052 en 0055). Draait als de
+// De uitgaande wachtrij van Jeugd voor de verzender (R-044 en R-045; ADR-0044, optie 2A; migratie 0052, 0055 en 0071). Draait als de
 // rol ketenverzender_<gemeente>. Over het gezin leest ze alleen twee views, en alleen zolang het bericht niet is aangenomen:
 // `jeugdbericht_te_verzenden` met wat de toets van het gezag nodig heeft, en `jeugdberichtinhoud_te_verzenden` met de JW301 zelf. Een
 // BSN gaat niet verder dan de gezagsbron en de keten.
@@ -29,9 +35,19 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdverzendo
   return {
     bericht: (id) =>
       trx
-        .selectFrom('jeugduitgaandbericht')
-        .select(['id', 'identificatie', 'dagtekening'])
-        .where('id', '=', id)
+        .selectFrom('jeugduitgaandbericht as b')
+        .select(['b.id', 'b.identificatie', 'b.dagtekening'])
+        .where('b.id', '=', id)
+        // Trok de consulent het in nadat deze ronde begon, dan is er voor de verzender geen bericht meer (R-044).
+        .where(({ exists, not, selectFrom }) =>
+          not(
+            exists(
+              selectFrom('jeugdtaakafsluiting as s')
+                .select('s.ingetrokken_bericht')
+                .whereRef('s.ingetrokken_bericht', '=', 'b.id'),
+            ),
+          ),
+        )
         .executeTakeFirst(),
     inhoud: async (id) =>
       (await trx.selectFrom('jeugdberichtinhoud_te_verzenden').select('inhoud').where('id', '=', id).executeTakeFirst())
@@ -167,9 +183,7 @@ export class JeugdverzendOpslag implements Verzendtransacties<Jeugdverzendopslag
       .transaction()
       .execute(async (trx) => {
         const { rows } = await sql<{ slot: boolean }>`
-          select pg_try_advisory_xact_lock(hashtextextended(${`jeugduitgaandbericht:${bericht}`}, 0)) as slot`.execute(
-          trx,
-        );
+          select pg_try_advisory_xact_lock(hashtextextended(${slotOpBericht(bericht)}, 0)) as slot`.execute(trx);
         return rows[0]?.slot ? werk(opslagIn(trx, gemeente)) : undefined;
       });
   }

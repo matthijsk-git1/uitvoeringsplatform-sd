@@ -3,13 +3,16 @@ import '@nl-design-system-candidate/button-css/button.css';
 import { Link } from '@nl-design-system-candidate/link-react/css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
-import { AF_TE_SLUITEN_TAKEN, type Jeugdtaak } from './bff/jeugd';
-import { sluitTaakAf } from './bff/jeugdhandeling';
+import { useState } from 'react';
+import { AF_TE_SLUITEN_TAKEN, type Jeugdtaak, TAKEN_DIE_VANZELF_VERDWIJNEN, TOEWIJZINGSTAKEN } from './bff/jeugd';
+import { rondToewijzingZelfAf, sluitTaakAf } from './bff/jeugdhandeling';
+import { useFocusNa } from './focus-na';
+import { AFRONDFORMULIER, JeugdAfronden } from './JeugdAfronden';
 import { type Handelprops, useHandeling } from './Jeugdhandeling';
 
 // De open taken bij een aanvraag voor jeugdhulp (R-039, R-040 en R-043 tot en met R-046 van jeugd). De API leidt ze af. Een taak
 // verdwijnt vanzelf als er niets meer te doen is; vraagt ze een oordeel dat het systeem niet kan zien, dan sluit de consulent haar
-// hier af.
+// hier af. Gaat ze over de toewijzing, dan met hoe het met de hulp verder gaat; wacht het bericht nog, dan trekt hij het daarmee in.
 
 export const JEUGDTAAK: Record<Jeugdtaak, { naam: string; uitleg: string }> = {
   'andere ouder': {
@@ -54,17 +57,17 @@ export const JEUGDTAAK: Record<Jeugdtaak, { naam: string; uitleg: string }> = {
   'toewijzing: niet verzonden': {
     naam: 'Toewijzing nog niet verzonden',
     uitleg:
-      'Het bericht komt al dagen niet aan. Het systeem blijft het proberen, en deze taak verdwijnt als het lukt. Laat de aanbieder zo nodig zelf weten welke hulp is toegekend.',
+      'Het bericht komt al dagen niet aan. Het systeem blijft het proberen, en deze taak verdwijnt als het lukt. Regel je het buiten het systeem, rond de toewijzing dan zelf af.',
   },
   'toewijzing: gezagsdrager veranderd': {
     naam: 'Toewijzing wacht op het gezag',
     uitleg:
-      'De ouder die in het bericht staat, mag nu niet voor dit kind handelen. Het bericht gaat niet weg. Zoek uit wie het gezag heeft. Klopt het weer, dan verstuurt het systeem het bericht zelf en verdwijnt deze taak.',
+      'De ouder die in het bericht staat, mag nu niet voor dit kind handelen. Het bericht gaat niet weg. Zoek uit wie het gezag heeft. Klopt het weer, dan verstuurt het systeem het bericht zelf en verdwijnt deze taak. Blijft het gezag weg, rond de toewijzing dan zelf af.',
   },
   'toewijzing: bron niet bereikbaar': {
     naam: 'Toewijzing wacht op de gezagsbron',
     uitleg:
-      'De gezagsbron antwoordde niet, en zonder antwoord gaat het bericht niet weg. Het systeem probeert het zelf opnieuw. Lukt het, dan verdwijnt deze taak.',
+      'De gezagsbron antwoordde niet, en zonder antwoord gaat het bericht niet weg. Het systeem probeert het zelf opnieuw. Lukt het, dan verdwijnt deze taak. Kan de hulp niet wachten, regel het dan buiten het systeem en rond de toewijzing zelf af.',
   },
   'toewijzing: contactgegeven beoordelen': {
     naam: 'Contactgegeven van de ouder beoordelen',
@@ -88,6 +91,8 @@ export const JEUGDTAAK: Record<Jeugdtaak, { naam: string; uitleg: string }> = {
 };
 
 const afTeSluiten = (taak: Jeugdtaak) => AF_TE_SLUITEN_TAKEN.find((t) => t === taak);
+const overDeToewijzing = (taak: Jeugdtaak) => TOEWIJZINGSTAKEN.find((t) => t === taak);
+const bijWachtendBericht = (taak: Jeugdtaak) => TAKEN_DIE_VANZELF_VERDWIJNEN.some((t) => t === taak);
 
 export function JeugdTaken({ zaak, onAfloop }: Handelprops) {
   const { bezig, doe, melding } = useHandeling(zaak.id, onAfloop);
@@ -98,6 +103,7 @@ export function JeugdTaken({ zaak, onAfloop }: Handelprops) {
       {zaak.taken.map((taak) => {
         const { naam, uitleg } = JEUGDTAAK[taak];
         const zelf = afTeSluiten(taak);
+        const toewijzingstaak = overDeToewijzing(taak);
         return (
           <div key={taak}>
             <Paragraph>
@@ -108,7 +114,35 @@ export function JeugdTaken({ zaak, onAfloop }: Handelprops) {
                 <Link href={`/jeugd/aanvragen/${encodeURIComponent(zaak.id)}/besluit`}>Naar het besluit</Link>
               </Paragraph>
             )}
-            {zelf && (zaak.stand === 'in behandeling' || zaak.stand === 'gesloten') && (
+            {bijWachtendBericht(taak) && zaak.toewijzing?.magZelfAfronden && (
+              <MetUitkomst
+                zaak={zaak}
+                onAfloop={onAfloop}
+                titel="Toewijzing zelf afronden"
+                gevolg="Het bericht gaat daarna nooit meer naar de aanbieder, ook niet als het gezag weer klopt of de aanbieder weer bereikbaar is. Dit kun je niet terugdraaien."
+                ja="Ja, zelf afronden"
+                stuur={(invoer) => rondToewijzingZelfAf(zaak.id, invoer)}
+                tekst={{
+                  gedaan: 'De toewijzing is afgerond. Het bericht is ingetrokken.',
+                  nietGedaan: 'De toewijzing is niet afgerond',
+                }}
+              />
+            )}
+            {toewijzingstaak && zaak.stand === 'in behandeling' && (
+              <MetUitkomst
+                zaak={zaak}
+                onAfloop={onAfloop}
+                knop="Taak afhandelen"
+                titel={`Taak afhandelen: ${naam}`}
+                ja="Taak afhandelen"
+                stuur={(invoer) => sluitTaakAf(zaak.id, toewijzingstaak, invoer)}
+                tekst={{
+                  gedaan: `De taak "${naam}" is afgehandeld.`,
+                  nietGedaan: 'De taak is niet afgehandeld',
+                }}
+              />
+            )}
+            {zelf && !toewijzingstaak && (zaak.stand === 'in behandeling' || zaak.stand === 'gesloten') && (
               <Button
                 purpose="secondary"
                 aria-label={`Taak afhandelen: ${naam}`}
@@ -127,5 +161,47 @@ export function JeugdTaken({ zaak, onAfloop }: Handelprops) {
         );
       })}
     </Kaart>
+  );
+}
+
+const KNOP = 'toewijzing-afronden';
+
+/** Een knop die het formulier over de uitkomst opent; er is hoogstens één open taak over de toewijzing. */
+function MetUitkomst({
+  knop,
+  ...formulier
+}: Omit<Parameters<typeof JeugdAfronden>[0], 'onAnnuleren'> & {
+  /** Wat er op de knop staat; leeg: de titel. */
+  knop?: string;
+}) {
+  const [open, zetOpen] = useState(false);
+  const focusNa = useFocusNa();
+  if (open) {
+    return (
+      <JeugdAfronden
+        {...formulier}
+        onAfloop={(bericht) => {
+          zetOpen(false);
+          formulier.onAfloop(bericht);
+        }}
+        onAnnuleren={() => {
+          zetOpen(false);
+          focusNa(KNOP);
+        }}
+      />
+    );
+  }
+  return (
+    <Button
+      id={KNOP}
+      purpose="secondary"
+      aria-label={formulier.titel}
+      onClick={() => {
+        zetOpen(true);
+        focusNa(AFRONDFORMULIER);
+      }}
+    >
+      {knop ?? formulier.titel}
+    </Button>
   );
 }

@@ -162,8 +162,9 @@ export async function zaakdeelVan(
         });
   const toewijzing = naarAanbieder.toewijzing && {
     ...naarAanbieder.toewijzing,
-    // Een gesloten dossier stuurt niets meer.
+    // Een gesloten dossier stuurt niets meer en trekt niets in.
     magOpnieuwVersturen: geslotenOp === null && naarAanbieder.toewijzing.magOpnieuwVersturen,
+    magZelfAfronden: geslotenOp === null && naarAanbieder.toewijzing.magZelfAfronden,
   };
   return {
     id: aanvraag.id,

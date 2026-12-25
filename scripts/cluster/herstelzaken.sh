@@ -77,8 +77,8 @@ insert into jeugdretourbericht (bericht, uitkomst, retourcodes, identificatie_re
   values ('$m-JU', 'afgekeurd', '{PROEF}', 'PROEF', '2027-02-16', '2027-02-16T10:03:00Z');
 insert into jeugdtoewijzingstaak (id, toewijzing, bericht, reden, tijdstip)
   values ('$m-JTT', '$m-JAT', '$m-JU', 'afgekeurd', '2027-02-16T10:03:00Z');
-insert into jeugdtaakafsluiting (aanvraag, taak, tijdstip, actor, toewijzingstaak)
-  values ('$m-JA', 'toewijzing', '2027-02-17T09:00:00Z', '$m-U2', '$m-JTT');
+insert into jeugdtaakafsluiting (aanvraag, taak, tijdstip, actor, toewijzingstaak, uitkomst, toelichting)
+  values ('$m-JA', 'toewijzing', '2027-02-17T09:00:00Z', '$m-U2', '$m-JTT', 'anders', 'Synthetische toelichting $m');
 insert into jeugdintrekking (aanvraag, ingetrokken_op, weg, actor, tijdstip)
   values ('$m-JA', '2027-02-18', 'telefoon', '$m-U2', '2027-02-18T09:00:00Z');
 insert into jeugdsluiting (aanvraag, actor, tijdstip, retouren_gezien) values ('$m-JA', '$m-U2', '2027-02-18T09:00:00Z', 1);

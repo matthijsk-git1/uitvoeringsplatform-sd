@@ -58,6 +58,7 @@ export async function stuurHandeling<T>(
 const woonplaatsSchema = z.object({ id: z.string(), uitkomst: z.string() }).strict();
 const taakSchema = z.object({ id: z.string(), taak: z.string() }).strict();
 const opnieuwVerstuurdSchema = z.object({ id: z.string(), stand: z.string() }).strict();
+const zelfAfgerondSchema = z.object({ id: z.string(), stand: z.string() }).strict();
 const andereOuderSchema = z.object({ id: z.string(), uitkomst: z.string() }).strict();
 const geslotenSchema = z.object({ id: z.string(), stand: z.string() }).strict();
 const blokkadeSchema = z.object({ id: z.string(), geblokkeerd: z.boolean() }).strict();
@@ -97,12 +98,26 @@ export const verstuurToewijzingOpnieuw = (aanvraag: string, telefoon: string): P
 export const sluitDossier = (aanvraag: string): Promise<Jeugdhandeling<unknown>> =>
   stuurHandeling('POST', `${jeugdaanvraagPad(aanvraag)}/sluiten`, undefined, geslotenSchema);
 
-/** Sluit een taak die een oordeel vraagt (R-039, R-043 tot en met R-046); de andere taken verdwijnen vanzelf. */
+/** Hoe het met de hulp verder gaat; de API toetst beide velden (R-044 en R-045). */
+export interface Afrondingsinvoer {
+  uitkomst: string;
+  toelichting: string;
+}
+
+/** Trekt het wachtende bericht in en rondt de toewijzing zelf af (R-044); niet terug te draaien. */
+export const rondToewijzingZelfAf = (aanvraag: string, invoer: Afrondingsinvoer): Promise<Jeugdhandeling<unknown>> =>
+  stuurHandeling('POST', `${jeugdaanvraagPad(aanvraag)}/toewijzing/zelf-afronden`, invoer, zelfAfgerondSchema);
+
+/**
+ * Sluit een taak die een oordeel vraagt (R-039, R-043 tot en met R-046); de andere taken verdwijnen vanzelf. Alleen een taak over de
+ * toewijzing heeft een uitkomst.
+ */
 export const sluitTaakAf = (
   aanvraag: string,
   taak: (typeof AF_TE_SLUITEN_TAKEN)[number],
+  afronding?: Afrondingsinvoer,
 ): Promise<Jeugdhandeling<unknown>> =>
-  stuurHandeling('POST', `${jeugdaanvraagPad(aanvraag)}/taken/afhandelen`, { taak }, taakSchema);
+  stuurHandeling('POST', `${jeugdaanvraagPad(aanvraag)}/taken/afhandelen`, { taak, ...afronding }, taakSchema);
 
 /** Na het intrekken (`JEUGDAANVRAAG_INGETROKKEN_VELDEN` in de API); het kanaal is dat van de bevestiging. */
 export const jeugdaanvraagIngetrokkenSchema = z

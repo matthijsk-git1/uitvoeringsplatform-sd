@@ -13,6 +13,9 @@ import { uitLijst } from './jeugd-opslag.js';
 
 const AANLEIDINGEN = ['bekendmaking', 'opnieuw versturen'] as const satisfies readonly Berichtaanleiding[];
 
+/** Eén slot per bericht: de verzender neemt het bij elke poging, de consulent bij het intrekken (R-044). */
+export const slotOpBericht = (bericht: string): string => `jeugduitgaandbericht:${bericht}`;
+
 /** De berichten van een toewijzing met wat ermee gebeurde, zonder de inhoud. */
 export const berichtenMetVerloop = (trx: Transaction<Schema>) =>
   trx
@@ -29,6 +32,13 @@ export const berichtenMetVerloop = (trx: Transaction<Schema>) =>
           .whereRef('p.bericht', '=', 'b.id')
           .as('v'),
       (join) => join.onTrue(),
+    )
+    .select(({ exists, selectFrom }) =>
+      exists(
+        selectFrom('jeugdtaakafsluiting as s')
+          .select('s.ingetrokken_bericht')
+          .whereRef('s.ingetrokken_bericht', '=', 'b.id'),
+      ).as('ingetrokken'),
     )
     .select([
       'b.id',
@@ -49,6 +59,7 @@ export const verloopUit = (rij: Berichtrij): BerichtMetVerloop => ({
   id: rij.id,
   aangenomen: rij.aangenomen ?? false,
   laatstePogingOp: rij.laatste === null ? null : new Date(rij.laatste).toISOString(),
+  ingetrokken: Boolean(rij.ingetrokken),
   retour:
     rij.uitkomst === null || rij.ontvangen_op === null
       ? null
@@ -140,6 +151,9 @@ export function aanbiedertoewijzingsopslagIn(trx: Transaction<Schema>): Aanbiede
         })),
         taken: taken.map(toewijzingstaakUit),
       };
+    },
+    vergrendelUitgaandBericht: async (bericht) => {
+      await sql`select pg_advisory_xact_lock(hashtextextended(${slotOpBericht(bericht)}, 0))`.execute(trx);
     },
     voegAanbiedertoewijzingToe: async (t) => {
       await trx

@@ -49,7 +49,10 @@ export function useHandeling(aanvraag: string, onAfloop: Handelprops['onAfloop']
       zetVeldfout(fout);
       const uitleg = uitkomst.reden === 'onvolledig' ? `. ${watOntbreekt(uitkomst.ontbreekt)}` : `: ${uitkomst.reden}.`;
       zetMededeling(`${nietGedaan}${fout ? '. Kijk bij het veld wat er mis is.' : uitleg}`);
-      if (fout) formulier.current?.querySelector<HTMLElement>(`[data-veld="${fout.veld}"] input`)?.focus();
+      if (fout) {
+        const veld = formulier.current?.querySelector(`[data-veld="${fout.veld}"]`);
+        veld?.querySelector<HTMLElement>('input, textarea')?.focus();
+      }
       return false;
     }
     const tekst = weigering(aanvraag, uitkomst, nietGedaan);

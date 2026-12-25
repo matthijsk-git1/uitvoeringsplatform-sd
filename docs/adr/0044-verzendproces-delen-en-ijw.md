@@ -134,6 +134,24 @@ opslag, het formaat, de toets vlak voor het verzenden, en wat er gebeurt bij afk
   van de aanbieder, de identificatie en de dagtekening. Een echte keten heeft dat niet nodig.
 - [F] Voor de Wmo verandert er niets: ADR-0038 (optie 4A) geeft de verzender daar de hele wachtrij.
 
+## Aanvulling 2026-12-24: een wachtend bericht intrekken
+
+- Besloten door Matthijs op 2026-12-24 (AUD-027 en AUD-028).
+- [F] Bleef het gezag weg, dan wachtte het bericht voor altijd. De taak en het dossier bleven open, en er was geen handeling om verder te gaan.
+  Sloot de consulent een andere taak over de toewijzing af, dan stond nergens of het kind hulp kreeg.
+- [P] De consulent trekt een wachtend bericht in door de toewijzing zelf af te ronden, met een uitkomst en een toelichting. Bij elke andere taak
+  over de toewijzing legt hij dezelfde twee vast.
+- [P] Dit staat bij de afsluiting van de taak (`jeugdtaakafsluiting`, migratie 0071), niet in een eigen tabel. Het is één handeling van de
+  consulent, en back-up, herstel en bewaren lopen zo vanzelf mee. Een ingetrokken bericht blijft staan met zijn inhoud: het hoort bij het dossier.
+- [F] De twee views van de verzender laten een ingetrokken bericht weg. De verzender leest dus ook de inhoud en de BSN's niet meer, en vraagt de
+  gezagsbron er niets meer over.
+- [F] Samenloop: intrekken neemt hetzelfde slot op het bericht als de verzender, en kijkt pas daarna of het bericht is aangenomen. Getoetst met een
+  verzender die midden in een poging zit. Hij wacht dan tot de verzender klaar is.
+- [P] Niet gekozen: het bericht opnieuw maken met een andere gezagsdrager. Hoe dat volgens de standaard moet, is een vraag voor de servicedesk
+  iStandaarden.
+- [A] Herstelt de beheerder een back-up van vóór het intrekken, dan is het bericht weer klaargezet, net als elke andere handeling van na de
+  back-up. De verzender biedt het dan alsnog aan als het gezag klopt.
+
 ## Open punten
 
 - [Q] Bij gezamenlijk gezag: één gezagsdrager als relatie of beide? Servicedesk iStandaarden.

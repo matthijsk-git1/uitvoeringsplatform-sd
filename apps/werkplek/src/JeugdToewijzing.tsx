@@ -3,15 +3,16 @@ import '@nl-design-system-candidate/button-css/button.css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
 import { Veld } from '@uitvoeringsplatform/design-system/veld';
-import { type FormEvent, useState } from 'react';
+import { type FormEvent, Fragment, useState } from 'react';
 import type { Jeugdtoewijzing } from './bff/jeugd';
 import { verstuurToewijzingOpnieuw } from './bff/jeugdhandeling';
 import { useFocusNa } from './focus-na';
-import { type Handelprops, Knoppen, useHandeling } from './Jeugdhandeling';
+import { type Handelprops, hoofdletter, Knoppen, useHandeling } from './Jeugdhandeling';
 import { tijdstip } from './opmaak';
 
 // De toewijzing aan de aanbieder na het bekendmaken (R-044 en R-045 van jeugd): waar ze staat, per bericht wat ermee gebeurde, en
-// opnieuw versturen als dat iets oplost. Niets uit het bericht zelf. Of het kan, zegt de API; waarom er een taak is, staat bij Taken.
+// opnieuw versturen als dat iets oplost. Rondde de consulent haar zelf af, dan staat er hoe het verder ging, ook na het sluiten. Niets uit
+// het bericht zelf. Of het kan, zegt de API; waarom er een taak is, staat bij Taken.
 
 const STAND: Record<Jeugdtoewijzing['stand'], string> = {
   'geen bericht': 'Er is geen bericht naar de aanbieder.',
@@ -20,6 +21,7 @@ const STAND: Record<Jeugdtoewijzing['stand'], string> = {
   geaccepteerd: 'De aanbieder heeft de toewijzing geaccepteerd.',
   afgekeurd: 'De aanbieder heeft het bericht afgekeurd.',
   uitgebleven: 'De aanbieder antwoordde niet binnen de termijn.',
+  ingetrokken: 'Het bericht is ingetrokken en gaat niet meer naar de aanbieder.',
 };
 
 const BERICHT: Record<Jeugdtoewijzing['stand'], string> = {
@@ -29,6 +31,7 @@ const BERICHT: Record<Jeugdtoewijzing['stand'], string> = {
   geaccepteerd: 'geaccepteerd door de aanbieder',
   afgekeurd: 'afgekeurd door de aanbieder',
   uitgebleven: 'verstuurd, geen antwoord binnen de termijn',
+  ingetrokken: 'ingetrokken, niet verstuurd',
 };
 
 const KNOP = 'toewijzing-opnieuw';
@@ -54,6 +57,16 @@ export function JeugdToewijzing({ zaak, onAfloop }: Handelprops) {
             <dd className="uitvoeringsplatform-vrije-tekst">{reden}</dd>
           </>
         )}
+        {toewijzing.afrondingen.map((a) => (
+          <Fragment key={a.vastgelegdOp}>
+            <dt>Hoe het verder ging</dt>
+            <dd>
+              {hoofdletter(a.uitkomst)}, vastgelegd op {tijdstip(a.vastgelegdOp)}
+            </dd>
+            <dt>Toelichting</dt>
+            <dd className="uitvoeringsplatform-vrije-tekst">{a.toelichting}</dd>
+          </Fragment>
+        ))}
       </dl>
       {berichten.length > 0 && (
         <ul aria-label="Berichten naar de aanbieder">

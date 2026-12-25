@@ -352,6 +352,10 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   - Een nieuwe melding komt binnen bij het team dat de beheerder daarvoor koos (R-023), altijd één team tegelijk (AUD-017).
   - Elk team kan één verdeelregel hebben, met oplopende versies; de hoogste versie geldt. Bij elke
     automatische toewijzing staan regel en versie vastgelegd (C-R04).
+  - **Een versie die is gebruikt, ligt vast** [P] (AUD-097, akkoord van Matthijs op 2026-12-25; ADR-0027, aanvulling 2026-12-25). Gebruikt is: er staat een
+    toewijzing met die regel en die versie. De database weigert dan elke wijziging en het weghalen, ook van de wijken van die versie en ook voor
+    de beheerrol. Een wijziging is altijd een nieuwe versie. Een versie die nog niet is gebruikt, is wel te verbeteren.
+  - **Een team stopt met verdelen** door een nieuwe versie met de soort `geen` [P]. Vanaf dan geldt voor dat team hetzelfde als zonder verdeelregel.
   - Op wijk (C-R01): de wijkcode van de melding wijst naar precies één consulent. Kent de regel de
     wijk niet, of heeft de melding geen wijkcode: geen consulent, reden `wijk onbekend`. Is die
     consulent geen consulent in het team of afwezig: reden `niemand beschikbaar`.
@@ -405,7 +409,7 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
 - Code: `apps/api/src/wmo-melding/domain/verdelen.ts`; de use case
   `apps/api/src/wmo-melding/application/melding-verdelen.ts`; alsnog verdelen in `onverdeeld-verdelen.ts` en `verdeelronde.ts`; migratie
   `0008-verdelen.ts`; afwezigheid in `domain/afwezigheid.ts`, `application/afwezigheid-bijhouden.ts`, `afwezigheid.controller.ts` en migratie
-  `0076-afwezigheid-vastleggen.ts`
+  `0076-afwezigheid-vastleggen.ts`; een gebruikte versie ligt vast in migratie `0085-gebruikte-verdeelregel-ligt-vast.ts`
 
 ## R-010 Herverdelen en overdragen (voorlopig)
 

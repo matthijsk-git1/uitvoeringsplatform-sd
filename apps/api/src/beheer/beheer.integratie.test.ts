@@ -469,6 +469,10 @@ describe('de inrichting bekijken als teambeheer_<gemeente> (R-050, AUD-014)', ()
       { handeling: 'raadplegen', objecttype: 'inrichting', object_id: 'vlietdorp', doel: 'inrichting beheren' },
       { handeling: 'raadplegen', objecttype: 'team', object_id: team, doel: 'inrichting beheren' },
     ]);
+
+    // Stopt het team met de regel, dan staat ze er niet meer bij (AUD-097).
+    await vd.insertInto('verdeelregel').values({ id: regel, versie: 3, team, soort: 'geen' }).execute();
+    expect((await bekijken().inrichting(BRAM)).verdeelregels.filter((r) => r.team.id === team)).toEqual([]);
   });
 
   it('Heuvelstad ziet de eigen inrichting: geen toets, en niets van Vlietdorp', async () => {

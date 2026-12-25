@@ -49,7 +49,8 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Verdeelopslag
         .orderBy('versie', 'desc')
         .limit(1)
         .executeTakeFirst();
-      if (regel === undefined) return undefined;
+      // `geen`: het team stopte met zijn regel (migratie 0085).
+      if (regel === undefined || regel.soort === 'geen') return undefined;
       if (regel.soort === 'caseload') return { id: regel.id, versie: regel.versie, soort: 'caseload' };
       if (regel.soort !== 'wijk') throw new Error(`Onbekende soort verdeelregel: ${JSON.stringify(regel.soort)}`);
       const wijken = await trx
@@ -243,7 +244,23 @@ export class VerdeelOpslag implements Verdeeltransacties, OnverdeeldLezer {
         not(exists(selectFrom('toewijzing as t').select('t.id').whereRef('t.melding', '=', 'm.id'))),
       )
       .where(({ exists, selectFrom }) =>
-        exists(selectFrom('verdeelregel as r').select('r.id').whereRef('r.team', '=', 'm.team')),
+        exists(
+          selectFrom('verdeelregel as r')
+            .select('r.id')
+            .whereRef('r.team', '=', 'm.team')
+            .where('r.soort', '<>', 'geen')
+            .where((eb) =>
+              eb.not(
+                eb.exists(
+                  eb
+                    .selectFrom('verdeelregel as nieuwer')
+                    .select('nieuwer.id')
+                    .whereRef('nieuwer.team', '=', 'r.team')
+                    .whereRef('nieuwer.versie', '>', 'r.versie'),
+                ),
+              ),
+            ),
+        ),
       )
       .where((eb) =>
         na === undefined

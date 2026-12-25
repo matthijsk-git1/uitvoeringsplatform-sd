@@ -83,6 +83,7 @@ import * as m0081 from './0081-eerste-toewijzing-zonder-reden.js';
 import * as m0082 from './0082-geen-dubbele-persoon.js';
 import * as m0083 from './0083-laatste-dag-product.js';
 import * as m0084 from './0084-versie-en-rol-bij-besluit.js';
+import * as m0085 from './0085-gebruikte-verdeelregel-ligt-vast.js';
 
 // Statisch geïmporteerd, zodat de migraties ook na tsc werken (geen bestanden lezen van schijf).
 const alle: Record<string, Migration> = {
@@ -170,6 +171,7 @@ const alle: Record<string, Migration> = {
   '0082-geen-dubbele-persoon': m0082,
   '0083-laatste-dag-product': m0083,
   '0084-versie-en-rol-bij-besluit': m0084,
+  '0085-gebruikte-verdeelregel-ligt-vast': m0085,
 };
 
 export const migraties: MigrationProvider = {

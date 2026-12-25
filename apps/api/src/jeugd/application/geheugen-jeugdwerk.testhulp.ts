@@ -153,6 +153,10 @@ export class GeheugenJeugdwerk implements Jeugdwerktransacties {
       aanvraag: async (id) => alles.find((a) => a.id === id),
       aanvragenBij: async (consulent) => alles.filter((a) => a.toewijzing?.consulent === consulent),
       aanvragenInTeams: async (ids) => alles.filter((a) => ids.includes(a.team)),
+      openKennisgevingen: async (ids) =>
+        this.berichten
+          .filter((b) => !this.gemaild.has(b.id) && alles.some((a) => a.id === b.aanvraag && ids.includes(a.team)))
+          .map((b) => ({ zaak: b.aanvraag, toegankelijkOp: b.toegankelijkOp })),
       teamsGeleidDoor: async (wie) =>
         teams.filter((t) => t.leiders.includes(wie)).map(({ id, naam }) => ({ id, naam })),
       consulentenVan: async (ids) =>

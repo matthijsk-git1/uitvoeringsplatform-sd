@@ -31,8 +31,9 @@
 - [Q] **Gelijktijdig verdelen.** Twee meldingen die tegelijk binnenkomen kunnen allebei
   bij dezelfde "laagste" consulent landen. De telling moet per beslissing consistent
   zijn. Nog geen case.
-- [Q] **Signaal.** Wat als een team meer teamleiders heeft of geen? En wat als de regel
-  opnieuw draait: een tweede signaal of niet?
+- [Q] **Signaal.** Wat als een team meer teamleiders heeft of geen? ~~En wat als de regel
+  opnieuw draait: een tweede signaal of niet?~~ Nee: wat de regel al besloot, verdeelt het systeem niet opnieuw
+  (R-009, "Alsnog verdelen", 2026-12-25).
 - [Q] **Historische toegang.** In GC-047 blijft afgeronde melding `M-3` bij de afwezige
   `C-15`, en dus heeft `C-15` er nog toegang toe (T3). Is dat gewenst, of vervalt
   toegang na afronding? Dat is een besluit over T3, niet over verdelen.

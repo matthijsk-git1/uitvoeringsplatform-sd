@@ -162,6 +162,22 @@ Toegang tot één melding blijft alleen via de toewijzing lopen (T3, ADR-0015, A
   nieuwe koppeling met rechten op alle accounts van de gemeente.
 - **Omkeerbaarheid**: hoog. De toets is één regel in het domein; de tabel hangt nergens aan vast. [F]
 
+## Aanvulling (2026-12-25): een melding alsnog verdelen (AUD-045)
+
+- Status: besloten. Akkoord van Matthijs op 2026-12-24 op het voorstel "inwoner en consulent".
+- Aanleiding [F]: mislukte het verdelen na de ontvangst, dan bleef de melding zonder consulent en zonder signaal liggen, terwijl de
+  onderzoekstermijn loopt.
+- Elke vijf minuten verdeelt het systeem de meldingen die minstens vijf minuten geleden binnenkwamen, status `nieuw` hebben, geen consulent hebben
+  en geen regel in `toewijzing`. Zo'n regel komt er bij elke beslissing van de verdeelregel, ook bij "niemand gevonden", en bij elke toewijzing door
+  de teamleider. Er is dus geen kolom nodig om bij te houden wat nog moet.
+- `verdeel` toetst dat na de lock op het team nog een keer. Twee processen tegelijk geven dus één beslissing, één signaal en één auditregel.
+- Een fout bij één melding houdt de andere niet tegen (LES-0033). Er is geen maximum aan het aantal pogingen; elke mislukte poging staat in de log.
+- De ronde loopt in het proces van de API. Niet gekozen: een eigen proces zoals de kennisgever. Dat vraagt een eigen databaserol met dezelfde
+  rechten als de app-rol, voor werk dat de API al doet.
+- Gevolg [P]: krijgt een team later een verdeelregel, dan verdeelt de eerstvolgende ronde ook wat daar nog zonder consulent lag. Meldingen van vóór
+  migratie 0007 (zonder tijdstip van ontvangst) doen niet mee.
+- **Omkeerbaarheid**: hoog. De ronde kan uit de module; er hangt geen gegeven aan. [F]
+
 ## Gevolgen
 
 - Positief: elke toewijzing is uit te leggen (welke regel, welke versie, of welke reden en wie); de
@@ -174,7 +190,6 @@ Toegang tot één melding blijft alleen via de toewijzing lopen (T3, ADR-0015, A
 - Negatief: nieuwe tabellen met een foreign key naar `melding` (`toewijzing`, `signaal`) moet de
   hersteloefening `oefen-herstel.sh` kennen, anders faalt die zodra er gegevens in staan
   (LES-0010). [F]
-- [Q] Wie het signaal opent en met welke audit; meer of geen teamleiders in een team; een tweede
-  signaal als de regel opnieuw draait (`twijfels-briefing-c.md`).
+- [Q] Wie het signaal opent en met welke audit; meer of geen teamleiders in een team (`twijfels-briefing-c.md`).
 - Omkeerbaarheid: gemiddeld. De regels uit de database halen raakt schema, testgegevens en de
   beheerscripts; de geschiedenis weggooien kan niet zonder verlies, want de tabel groeit alleen.

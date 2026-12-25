@@ -6,6 +6,7 @@ import type { Lidmaatschap } from '../domain/team.js';
 import { MeldingInzien, MeldingNietGevonden } from './melding-inzien.js';
 import type { MeldingGegevens } from './poorten.js';
 import { GeenTeamleider, TEAMWERKVOORRAAD_VELDEN, TeamwerkvoorraadBekijken } from './teamwerkvoorraad-bekijken.js';
+import { geenOpenKennisgevingen } from './open-kennisgevingen.testhulp.js';
 
 // Golden cases GC-016 t/m GC-018: doelbinding voor teamleider en consulent (R-005, ADR-0024 P6).
 // Synthetische gegevens uit de cases; vaste peildatum.
@@ -48,7 +49,14 @@ function opzet(lidmaatschappen: Record<string, Lidmaatschap[]>) {
   };
   return {
     audit,
-    teamwerkvoorraad: new TeamwerkvoorraadBekijken(teams, lezer, schrijver, () => peildatum),
+    teamwerkvoorraad: new TeamwerkvoorraadBekijken(
+      teams,
+      lezer,
+      schrijver,
+      () => peildatum,
+      geenOpenKennisgevingen,
+      () => '2026-11-16T09:00:00.000Z',
+    ),
     inzien: new MeldingInzien(lezer, schrijver, () => peildatum, {
       inhoud: async () => ({
         reactietijden: [],

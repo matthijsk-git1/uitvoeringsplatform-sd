@@ -2,6 +2,7 @@ import type { AuditRegel } from '../../audit/audittrail.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
 import type { Intrekking, Intrekweg } from '../../intrekking/domain/intrekking.js';
 import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
+import type { OpenKennisgeving } from '../../kennisgeving/domain/kennisgeving.js';
 import type { PersoonInHetKort } from '../../personen/application/personenopslag.js';
 import type { Afronding } from '../domain/afronding.js';
 import type { UitkomstOverDeAndereOuder } from '../domain/andere-ouder.js';
@@ -230,6 +231,8 @@ export interface Jeugdwerkopslag extends Aanbiedertoewijzingsopslag, Jeugddossie
   /** De aanvragen die nu aan deze consulent zijn toegewezen. */
   aanvragenBij(consulent: string): Promise<readonly JeugdaanvraagMetToewijzing[]>;
   aanvragenInTeams(teams: readonly string[]): Promise<readonly JeugdaanvraagMetToewijzing[]>;
+  /** De berichten bij aanvragen van deze teams waarvan de kennisgeving nog niet is afgerond. */
+  openKennisgevingen(teams: readonly string[]): Promise<readonly OpenKennisgeving[]>;
   /** De Jeugdteams waarvan deze medewerker jeugdteamleider is. */
   teamsGeleidDoor(medewerker: string): Promise<readonly TeamVanJeugd[]>;
   /** De jeugdconsulenten van deze teams. */

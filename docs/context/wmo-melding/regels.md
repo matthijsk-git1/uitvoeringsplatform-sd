@@ -359,6 +359,11 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   - De systeemactor verdeelt direct na `melding indienen`, in een eigen transactie; mislukt dat, dan
     blijft de melding staan. Een team zonder verdeelregel: er gebeurt niets, ook geen auditregel. Een
     melding die al is toegewezen, wordt niet opnieuw verdeeld.
+  - **Alsnog verdelen** [P] (AUD-045, akkoord van Matthijs op 2026-12-24; ADR-0027, aanvulling 2026-12-25): elke vijf minuten verdeelt het systeem
+    de meldingen die minstens vijf minuten geleden binnenkwamen en nog niet verdeeld zijn: status `nieuw`, geen consulent en geen regel in de
+    geschiedenis van toewijzingen. Mislukt het weer, dan probeert de volgende ronde het opnieuw, zonder einde (GC-235).
+    - Vond de regel eerder niemand, dan is de melding wel verdeeld: ze krijgt geen tweede ronde en geen tweede signaal (GC-041).
+    - Krijgt een team later een verdeelregel, dan verdeelt de eerstvolgende ronde ook wat er bij dat team nog lag zonder consulent.
   - Eén auditregel per verdeling: `toewijzen` of `toewijzen zonder consulent`, objecttype `melding`,
     actor de systeemactor, doel `werk verdelen`. Het signaal hoort bij die handeling (punt 11).
   - Toewijzen verandert de meldingsdatum en de onderzoekstermijn niet (R-001).
@@ -367,14 +372,14 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
     privacy officer loopt (punt 8).
   - [Q] Hoe de wijkcode op de melding komt. Uit het adres is een raadpleging met doel `werk
     verdelen` en een eigen case (punt 1).
-  - [Q] Wie het signaal opent en met welke audit; teams met meer of geen teamleiders; een tweede
-    signaal als de regel opnieuw draait (`twijfels-briefing-c.md`).
+  - [Q] Wie het signaal opent en met welke audit; teams met meer of geen teamleiders (`twijfels-briefing-c.md`).
   - [Q] Wie afwezigheid vastlegt en hoe (`twijfels-briefing-c.md`); nu alleen testgegevens.
-- Golden cases: GC-038 t/m GC-043; GC-102; GC-228 (nog nooit ingelogd); GC-040 en GC-042 en een afwezige consulent ook in
+- Golden cases: GC-038 t/m GC-043; GC-102; GC-228 (nog nooit ingelogd); GC-235 (alsnog verdelen); GC-040 en GC-042 en een afwezige consulent ook in
   `tests/specificaties/toewijzen-en-verdelen.feature` (goedgekeurd door Matthijs op 2026-12-08, uitgevoerd sinds
   2026-12-09, via de API en de browser; caseload, afwezigheid en de laatste toewijzing als testgegevens)
 - Code: `apps/api/src/wmo-melding/domain/verdelen.ts`; de use case
-  `apps/api/src/wmo-melding/application/melding-verdelen.ts`; migratie `0008-verdelen.ts`
+  `apps/api/src/wmo-melding/application/melding-verdelen.ts`; alsnog verdelen in `onverdeeld-verdelen.ts` en `verdeelronde.ts`; migratie
+  `0008-verdelen.ts`
 
 ## R-010 Herverdelen en overdragen (voorlopig)
 
@@ -876,6 +881,12 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   - Geeft één bericht een onverwachte fout, dan krijgen de andere in dezelfde ronde toch hun mail [P] (AUD-043). Het bericht staat
     elke ronde in de log, na de 48 uur ook als te laat. Is de mail al weg en mislukt alleen het vastleggen, dan legt de volgende
     ronde de poging vast zonder tweede mail.
+  - **Signaal voor de teamleider** [P] (AUD-045, akkoord van Matthijs op 2026-12-24; ADR-0031, aanvulling 2026-12-25): boven de teamwerkvoorraad
+    staat bij welke meldingen van zijn teams de e-mail na 48 uur nog niet weg is, ook van een afgeronde melding (GC-234). Alleen de nummers,
+    het oudste bericht eerst; niet het adres, de inwoner of om welk bericht het gaat.
+    - Elke keer opnieuw uitgerekend en nergens bewaard: het staat er zolang het speelt en verdwijnt als de mail alsnog lukt.
+    - Ook zonder één poging, want dan staat de kennisgever stil. Een bewust niet verstuurde mail (`niet verstuurd`) telt niet.
+    - Elke getoonde melding geeft een auditregel `raadplegen` met doel `termijnen bewaken`, zoals in de lijst; staat ze in beide, dan één.
   - Na een herstel uit een back-up [P] (ADR-0031, aanvulling 2026-11-14; besluit van de eigenaar 2026-11-13; KG9):
     wie na de back-up de voorkeur veranderde, krijgt een bericht `voorkeur opnieuw instellen` (bij geen melding,
     met een vaste tekst zonder wettelijke claim) en een markering bij de laatste voorkeur. Zolang die markering
@@ -895,17 +906,17 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
     plangelegenheid een termijn voor een handeling is als een later plan nooit wordt geweigerd (R-VB3), welk recht
     geldt voor een kennisgeving in 2027 over een bericht uit 2026 (V-KG2), en of een verstrekt verslag een bericht is in
     de zin van art. 2:10 lid 1 (vraag 5, aanvulling 2026-12-06). Wie toetst, is open (besluit 15).
-  - [Q] Wie in de werkplek ziet dat een kennisgeving na 48 uur nog niet verstuurd is; nu alleen de log.
   - [Q] Het adres laten bevestigen voordat de eerste kennisgeving gaat (dreigingsmodel KG6). Met optie b staat de soort
     bericht met twee datums in de mailbox; daarom dringender. Niet gebouwd.
   - [Q] Na een herstel niet mailen tot de inwoner kiest: past dat bij art. 2:10 lid 1? Juridisch niet getoetst.
-- Golden cases: GC-051; GC-233 (het adres bij de eerste melding); concepten V-KG1 (een kennisgeving in 2027), V-KG2 (een bericht van 31 december, de
+- Golden cases: GC-051; GC-233 (het adres bij de eerste melding); GC-234 (het signaal voor de teamleider); concepten V-KG1 (een kennisgeving in 2027), V-KG2 (een bericht van 31 december, de
   kennisgeving op 1 januari), V-KG5 (het bericht bij het verslag) in `wacht-op-plan/`, tot de juridische toets; GC-104
   tot en met GC-108, GC-120 tot en met GC-123. De specificatie: `tests/specificaties/berichten-en-kennisgeving.feature`,
   goedgekeurd door Matthijs op 2026-12-08, uitgevoerd sinds 2026-12-09: alle zes via de API, met de kennisgever naast
   de API-run van de omgevingstest en de mail in Mailpit; vier ook via het portaal (besluit van Matthijs, 2026-12-09)
 - Code: `apps/api/src/kennisgeving/application/eerste-voorkeur.ts` (het adres bij de eerste melding of aanvraag) en in het portaal
-  `EersteEmailadres.tsx`; `apps/api/src/wmo-melding/domain/bericht.ts` en `kennisgeving.ts` (`linkNaarBericht`, `KENNISGEVINGSTEKST`, `kennisgevingsmail`); de use cases `berichten.ts` en
+  `EersteEmailadres.tsx`; het signaal in `teamwerkvoorraad-bekijken.ts` (`zakenZonderEmail` in `apps/api/src/kennisgeving/domain/kennisgeving.ts`; migratie
+  `0074-app-leest-uitkomst-kennisgeving`) en in de werkplek `Emailsignaal.tsx`; `apps/api/src/wmo-melding/domain/bericht.ts` en `kennisgeving.ts` (`linkNaarBericht`, `KENNISGEVINGSTEKST`, `kennisgevingsmail`); de use cases `berichten.ts` en
   `kennisgever.ts`; het bericht ontstaat in `melding-indienen.ts`, `contactmoment.ts`, `verslag-verstrekken.ts` en
   `correctie-afhandelen.ts`; de routes in `portaal.controller.ts`; de
   kennisgever in `apps/api/src/kennisgever/main.ts`; migraties `0016-bericht.ts`,

@@ -1,7 +1,12 @@
 import type { Page } from 'playwright';
 import { jeugdteamleider } from '../../../apps/werkplek/src/voorbeelden/ik.ts';
 import { naarJelle } from '../../../apps/werkplek/src/voorbeelden/jeugd-toegewezen.ts';
-import { geenJeugdteams, jeugdteams, jeugdteamZonderWerk } from '../../../apps/werkplek/src/voorbeelden/jeugdteams.ts';
+import {
+  geenJeugdteams,
+  jeugdteams,
+  jeugdteamsMetEmailsignaal,
+  jeugdteamZonderWerk,
+} from '../../../apps/werkplek/src/voorbeelden/jeugdteams.ts';
 import { type Antwoord, ok, type Scherm } from '../scherm.ts';
 
 // De teamwerkvoorraad van de jeugdteamleider (R-041 van jeugd): per Jeugdteam de aanvragen met hun stand en consulent,
@@ -47,6 +52,13 @@ export const scherm: Scherm = {
       adres: '/',
       bff: { [TEAMS]: ok(jeugdteams) },
       klaar: (pagina) => pagina.getByRole('table', { name: /^Aanvragen van Team Jeugd/ }),
+    },
+    {
+      naam: 'email-niet-verstuurd',
+      beschrijving: 'Bij één aanvraag is de e-mail na 48 uur nog niet weg: het signaal boven de teams',
+      adres: '/',
+      bff: { [TEAMS]: ok(jeugdteamsMetEmailsignaal) },
+      klaar: (pagina) => pagina.getByText('Bij 1 aanvraag is de e-mail na 48 uur nog niet verstuurd.'),
     },
     {
       naam: 'toewijzen',

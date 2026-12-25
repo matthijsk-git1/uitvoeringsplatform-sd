@@ -3,6 +3,7 @@ import { auditrij } from '../../../audit/audittrail.js';
 import type { Schema } from '../../../database/schema.js';
 import type { GemeenteId } from '../../../gemeente/gemeente.js';
 import type { GemeenteDatabases } from '../../../gemeente/gemeente-databases.js';
+import type { OnverdeeldLezer } from '../../application/onverdeeld-verdelen.js';
 import type { Verdeelopslag, Verdeeltransacties } from '../../application/verdeelopslag.js';
 import { kalenderdatum } from '../../../kalender/domain/kalenderdatum.js';
 import { parseStatus } from '../../domain/status.js';
@@ -36,6 +37,9 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Verdeelopslag
         }
       );
     },
+    isVerdeeld: async (melding) =>
+      (await trx.selectFrom('toewijzing').select('id').where('melding', '=', melding).limit(1).executeTakeFirst()) !==
+      undefined,
     verdeelregelVan: async (team) => {
       const regel = await trx
         .selectFrom('verdeelregel')
@@ -194,7 +198,10 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Verdeelopslag
   };
 }
 
-export class VerdeelOpslag implements Verdeeltransacties {
+/** Per ronde hoogstens zoveel meldingen: na een lange storing gaat de rest de volgende ronde. */
+const PER_RONDE = 100;
+
+export class VerdeelOpslag implements Verdeeltransacties, OnverdeeldLezer {
   readonly #databases: GemeenteDatabases;
 
   constructor(databases: GemeenteDatabases) {
@@ -209,5 +216,26 @@ export class VerdeelOpslag implements Verdeeltransacties {
         .transaction()
         .execute((trx) => werk(opslagIn(trx, gemeente))),
     );
+  }
+
+  async onverdeeld(gemeente: GemeenteId, ontvangenVoor: string): Promise<string[]> {
+    const rijen = await this.#databases
+      .voor(gemeente)
+      .selectFrom('melding as m')
+      .select('m.id')
+      .where('m.status', '=', 'nieuw')
+      .where('m.toegewezen_aan', 'is', null)
+      .where('m.ontvangen_op', '<', new Date(ontvangenVoor))
+      .where(({ exists, not, selectFrom }) =>
+        not(exists(selectFrom('toewijzing as t').select('t.id').whereRef('t.melding', '=', 'm.id'))),
+      )
+      .where(({ exists, selectFrom }) =>
+        exists(selectFrom('verdeelregel as r').select('r.id').whereRef('r.team', '=', 'm.team')),
+      )
+      .orderBy('m.ontvangen_op')
+      .orderBy('m.id')
+      .limit(PER_RONDE)
+      .execute();
+    return rijen.map((r) => r.id);
   }
 }

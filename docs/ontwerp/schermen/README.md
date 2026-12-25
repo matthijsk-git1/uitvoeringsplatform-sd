@@ -542,6 +542,14 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Teamwerkvoorraad, Een nummer en een teamnaam van echte lengte, en bladeren: Vorige kan nog niet en oogt lichter dan Volgende](werkplek/teamwerkvoorraad--echte-lengte.png)
 
+#### Bij twee meldingen is de e-mail na 48 uur nog niet weg: het signaal boven de lijst, met alleen de nummers
+
+![Teamwerkvoorraad, Bij twee meldingen is de e-mail na 48 uur nog niet weg: het signaal boven de lijst, met alleen de nummers](werkplek/teamwerkvoorraad--email-niet-verstuurd.png)
+
+#### Een storing bij het versturen: twaalf meldingen, de nummers uitgeklapt
+
+![Teamwerkvoorraad, Een storing bij het versturen: twaalf meldingen, de nummers uitgeklapt](werkplek/teamwerkvoorraad--veel-email-niet-verstuurd.png)
+
 #### De nog niet toegewezen melding van Team Zuid waarvan de termijn vandaag afloopt
 
 ![Teamwerkvoorraad, De nog niet toegewezen melding van Team Zuid waarvan de termijn vandaag afloopt](werkplek/teamwerkvoorraad--vandaag-te-verdelen.png)
@@ -951,6 +959,10 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 #### Eén team: JA-2 in behandeling bij Jasmijn, JA-1 nog niet toegewezen
 
 ![Teamwerkvoorraad Jeugd, Eén team: JA-2 in behandeling bij Jasmijn, JA-1 nog niet toegewezen](werkplek/jeugd-team--vol.png)
+
+#### Bij één aanvraag is de e-mail na 48 uur nog niet weg: het signaal boven de teams
+
+![Teamwerkvoorraad Jeugd, Bij één aanvraag is de e-mail na 48 uur nog niet weg: het signaal boven de teams](werkplek/jeugd-team--email-niet-verstuurd.png)
 
 #### Het formulier onder JA-1: alleen de consulent, geen reden
 

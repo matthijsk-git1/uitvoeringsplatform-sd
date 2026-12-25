@@ -1,6 +1,7 @@
 import type { Doel } from '../../autorisatie/domain/doel.js';
 import { auditInNieuweTransactie, metAuditBijBezet } from '../../bezet/melding-bezet.js';
 import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
+import { zakenZonderEmail } from '../../kennisgeving/domain/kennisgeving.js';
 import { opNaamDanId } from '../../volgorde.js';
 import { type Jeugdstand, opBeslisdatum, standVan, toetsToewijzing, type Toewijsfout } from '../domain/toewijzen.js';
 import { type Beslissing, beslissingVoor } from './beslissing.js';
@@ -58,11 +59,16 @@ export interface JeugdteamMetWerk {
   readonly naam: string;
   readonly consulenten: readonly { readonly id: string; readonly naam: string | null }[];
   readonly aanvragen: readonly JeugdteamRegel[];
+  /**
+   * Alleen de nummers van de aanvragen waarbij de e-mail over een bericht 48 uur na het bericht nog niet weg is (R-037, AUD-045), het
+   * oudste bericht eerst. Nooit het adres of het bericht.
+   */
+  readonly emailNietVerstuurd: readonly string[];
 }
 
 /** Vaste velden zonder de inhoud (R-041): geen kind, ouder, voorziening of hulpvraag. Een test bewaakt ze. */
 export const JEUGDTEAM_VELDEN = {
-  team: ['id', 'naam', 'consulenten', 'aanvragen'],
+  team: ['id', 'naam', 'consulenten', 'aanvragen', 'emailNietVerstuurd'],
   aanvraag: ['id', 'datumVanOntvangst', 'beslissing', 'stand', 'bekendgemaakt', 'consulent'],
 } as const satisfies {
   readonly team: readonly (keyof JeugdteamMetWerk)[];
@@ -99,7 +105,10 @@ export class JeugdwerkVerdelen {
       const ids = teams.map((t) => t.id);
       const consulenten = [...(await opslag.consulentenVan(ids))].sort(opNaamDanId);
       const aanvragen: JeugdaanvraagMetToewijzing[] = [];
-      for (const aanvraag of await opslag.aanvragenInTeams(ids)) {
+      const alle = await opslag.aanvragenInTeams(ids);
+      const teamVan = new Map(alle.map((a) => [a.id, a.team]));
+      const zonderEmail = zakenZonderEmail(await opslag.openKennisgevingen(ids), this.nu());
+      for (const aanvraag of alle) {
         if (!(await isAfgedaan(opslag, aanvraag))) aanvragen.push(aanvraag);
       }
       const bekendgemaakt = new Set<string>();
@@ -121,10 +130,11 @@ export class JeugdwerkVerdelen {
             consulent: a.toewijzing?.consulent ?? null,
           }))
           .sort((a, b) => Number(a.bekendgemaakt) - Number(b.bekendgemaakt) || opBeslisdatum(a, b)),
+        emailNietVerstuurd: zonderEmail.filter((id) => teamVan.get(id) === team.id),
       }));
       for (const team of uit) {
         await opslag.schrijfAudit(auditregelVanMedewerker(teamleider, 'raadplegen', team.id, DOEL, 'team'));
-        for (const { id } of team.aanvragen) {
+        for (const id of new Set([...team.aanvragen.map((a) => a.id), ...team.emailNietVerstuurd])) {
           await opslag.schrijfAudit(auditregelVanMedewerker(teamleider, 'raadplegen', id, DOEL));
         }
       }

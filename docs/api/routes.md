@@ -70,7 +70,8 @@ ADR-0020), behalve voor een inwoner: 403.
 ## Teams, verdelen en overdragen
 
 - `GET /teamwerkvoorraad` (teamleider, alleen de teams waarvan je teamleider bent, audit per melding; optioneel
-  `?peildatum=JJJJ-MM-DD`, ADR-0020)
+  `?peildatum=JJJJ-MM-DD`, ADR-0020); in `emailNietVerstuurd` de nummers van de meldingen waarbij de e-mail na 48 uur nog niet weg is, met
+  een eigen auditregel als de melding niet in de lijst staat (R-021)
 - `POST /meldingen/:id/herverdelen` (teamleider van het team, met `van` (verplicht: bij wie de melding lag in de
   lijst, of null), `naar`, `reden`, `toelichting`; 404 of 422 met een auditregel, ook 422 als `naar` de huidige
   consulent is, R-010; 409 met de reden `toewijzing veranderd` en een auditregel als de melding niet meer bij `van`
@@ -289,7 +290,8 @@ aanvraag terechtkomt.
 In de werkplek (R-041 van jeugd):
 
 - `GET /jeugd/werkvoorraad` (rol `jeugdconsulent`, alleen wat aan jou is toegewezen)
-- `GET /jeugd/teams` (rol `jeugdteamleider`: de eigen Jeugdteams met consulenten en aanvragen, zonder inhoud)
+- `GET /jeugd/teams` (rol `jeugdteamleider`: de eigen Jeugdteams met consulenten en aanvragen, zonder inhoud, en in `emailNietVerstuurd` de
+  nummers van de aanvragen waarbij de e-mail na 48 uur nog niet weg is)
 - op één aanvraag `GET /jeugd/aanvragen/:id`, `POST .../oppakken` (de consulent van nu) en `POST .../toewijzen` (de
   teamleider, met `van`, `naar` en bij herverdelen `reden`; 409 `toewijzing veranderd`, 422 met `reden`); elke
   weigering daar is een 404 met een auditregel, voor een inwoner 403.

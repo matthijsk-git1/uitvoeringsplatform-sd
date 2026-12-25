@@ -4,7 +4,9 @@ import { consulentEnTeamleider, teamleider } from '../../../apps/werkplek/src/vo
 import { mijnTeams, teamsEchteLengte } from '../../../apps/werkplek/src/voorbeelden/mijn-teams.ts';
 import {
   legeTeamwerkvoorraad,
+  metEmailsignaal,
   metOpenTaak,
+  metVeelEmailsignalen,
   teamwerkvoorraad,
   tweePaginasEchteLengte,
 } from '../../../apps/werkplek/src/voorbeelden/teamwerkvoorraad.ts';
@@ -72,6 +74,22 @@ export const scherm: Scherm = {
       adres: `/team?peildatum=${PEILDATUM}`,
       bff: { [LIJST]: ok(tweePaginasEchteLengte), [TEAMS]: ok(teamsEchteLengte) },
       klaar: (pagina) => pagina.getByText('Pagina 1 van 2'),
+    },
+    {
+      naam: 'email-niet-verstuurd',
+      beschrijving:
+        'Bij twee meldingen is de e-mail na 48 uur nog niet weg: het signaal boven de lijst, met alleen de nummers',
+      adres: `/team?peildatum=${PEILDATUM}`,
+      bff: { [LIJST]: ok(metEmailsignaal), [TEAMS]: ok(mijnTeams) },
+      klaar: (pagina) => pagina.getByText('Bij 2 meldingen is de e-mail na 48 uur nog niet verstuurd.'),
+    },
+    {
+      naam: 'veel-email-niet-verstuurd',
+      beschrijving: 'Een storing bij het versturen: twaalf meldingen, de nummers uitgeklapt',
+      adres: `/team?peildatum=${PEILDATUM}`,
+      bff: { [LIJST]: ok(metVeelEmailsignalen), [TEAMS]: ok(teamsEchteLengte) },
+      handeling: (pagina) => pagina.getByText('Toon de 12 meldingen').click(),
+      klaar: (pagina) => pagina.getByText('Bij 12 meldingen is de e-mail na 48 uur nog niet verstuurd.'),
     },
     {
       naam: 'vandaag-te-verdelen',

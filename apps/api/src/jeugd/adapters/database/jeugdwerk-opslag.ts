@@ -133,6 +133,27 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdwerkopsl
               .where('a.team', 'in', [...teams])
               .execute()
           ).map(uitRij),
+    openKennisgevingen: async (teams) =>
+      teams.length === 0
+        ? []
+        : (
+            await trx
+              .selectFrom('jeugdbericht as b')
+              .innerJoin('jeugdaanvraag as a', 'a.id', 'b.aanvraag')
+              .select(['b.aanvraag', 'b.toegankelijk_op'])
+              .where('a.team', 'in', [...teams])
+              .where(({ exists, not, selectFrom }) =>
+                not(
+                  exists(
+                    selectFrom('jeugdkennisgeving as k')
+                      .select('k.bericht')
+                      .whereRef('k.bericht', '=', 'b.id')
+                      .where('k.uitkomst', '<>', 'mislukt'),
+                  ),
+                ),
+              )
+              .execute()
+          ).map((b) => ({ zaak: b.aanvraag, toegankelijkOp: b.toegankelijk_op.toISOString() })),
     teamsGeleidDoor: async (medewerker) =>
       trx
         .selectFrom('teamlid as l')

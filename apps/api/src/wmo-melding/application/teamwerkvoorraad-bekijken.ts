@@ -1,6 +1,8 @@
 import type { Doel } from '../../autorisatie/domain/doel.js';
 import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { toetsDoel } from '../../autorisatie/domain/rol-doel.js';
+import type { GemeenteId } from '../../gemeente/gemeente.js';
+import { type OpenKennisgeving, zakenZonderEmail } from '../../kennisgeving/domain/kennisgeving.js';
 import { inTeamwerkvoorraad } from '../domain/status.js';
 import { teamsAlsTeamleider } from '../domain/team.js';
 import type { AuditSchrijver, MeldingenLezer, MeldingGegevens, Medewerker, TeamsLezer } from './poorten.js';
@@ -33,6 +35,16 @@ export const TEAMWERKVOORRAAD_VELDEN = [
 export interface Teamwerkvoorraad {
   readonly peildatum: Kalenderdatum;
   readonly meldingen: readonly TeamwerkvoorraadRegel[];
+  /**
+   * Alleen de nummers van de meldingen van deze teams waarbij de e-mail over een bericht 48 uur na het bericht nog niet weg is
+   * (R-021, AUD-045), ook als de melding is afgerond: juist de mail over het besluit telt. Nooit het adres of het bericht.
+   */
+  readonly emailNietVerstuurd: readonly string[];
+}
+
+export interface OpenKennisgevingenLezer {
+  /** De berichten bij meldingen van deze teams, in elke status, waarvan de kennisgeving nog niet is afgerond. */
+  openKennisgevingen(gemeente: GemeenteId, teams: readonly string[]): Promise<OpenKennisgeving[]>;
 }
 
 /** Zonder de rol teamleider in het token (T6); de route weigert dan al met 403. */
@@ -65,7 +77,8 @@ function afgerondMetOpenTaak(melding: MeldingGegevens, peildatum: Kalenderdatum)
  * met een open taak (ADR-0038, optie 6A),
  * die liggen bij een team waarvan je teamleider bent, toegewezen of niet, gesorteerd volgens
  * R-003. Vereist de rol teamleider in het token én een lidmaatschap als teamleider van het team.
- * Elke getoonde melding geeft een auditregel; een lege lijst geeft er geen.
+ * Elke getoonde melding geeft een auditregel; een lege lijst geeft er geen. Daarboven het signaal over e-mail die na 48 uur nog
+ * niet weg is (R-021): zolang het speelt, telkens opnieuw uitgerekend.
  */
 export class TeamwerkvoorraadBekijken {
   constructor(
@@ -73,6 +86,9 @@ export class TeamwerkvoorraadBekijken {
     private readonly lezer: MeldingenLezer,
     private readonly audit: AuditSchrijver,
     private readonly vandaag: () => Kalenderdatum,
+    private readonly kennisgevingen: OpenKennisgevingenLezer,
+    /** Het tijdstip van nu, ISO met tijdzone: de 48 uur zijn verstreken uren, geen dagen op een peildatum. */
+    private readonly nu: () => string,
   ) {}
 
   async voor(teamleider: Medewerker, peildatum: Kalenderdatum = this.vandaag()): Promise<Teamwerkvoorraad> {
@@ -82,7 +98,7 @@ export class TeamwerkvoorraadBekijken {
     }
 
     const teams = teamsAlsTeamleider(await this.teams.lidmaatschappenVan(teamleider.gemeente, teamleider.id));
-    if (teams.length === 0) return { peildatum, meldingen: [] };
+    if (teams.length === 0) return { peildatum, meldingen: [], emailNietVerstuurd: [] };
 
     const meldingen = (await this.lezer.bijTeams(teamleider.gemeente, teams)).filter(
       (melding) => teams.includes(melding.team) && inTeamwerkvoorraad(melding.status, melding.openTaak === true),
@@ -95,16 +111,22 @@ export class TeamwerkvoorraadBekijken {
       })),
     );
 
-    for (const regel of regels) {
+    const emailNietVerstuurd = zakenZonderEmail(
+      await this.kennisgevingen.openKennisgevingen(teamleider.gemeente, teams),
+      this.nu(),
+    );
+
+    // Een auditregel per getoonde melding, één keer, ook als ze in de lijst en in het signaal staat.
+    for (const id of new Set([...regels.map((regel) => regel.id), ...emailNietVerstuurd])) {
       await this.audit.schrijf(teamleider.gemeente, {
         actor: teamleider.id,
         actortype: 'medewerker',
         handeling: 'raadplegen',
         objecttype: 'melding',
-        objectId: regel.id,
+        objectId: id,
         doel: DOEL,
       });
     }
-    return { peildatum, meldingen: regels };
+    return { peildatum, meldingen: regels, emailNietVerstuurd };
   }
 }

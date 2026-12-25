@@ -6,6 +6,7 @@ import { MeldingInzien, MeldingNietGevonden } from './melding-inzien.js';
 import type { MeldingGegevens } from './poorten.js';
 import { TEAMWERKVOORRAAD_VELDEN, TeamwerkvoorraadBekijken } from './teamwerkvoorraad-bekijken.js';
 import { WerkvoorraadBekijken } from './werkvoorraad-bekijken.js';
+import { geenOpenKennisgevingen } from './open-kennisgevingen.testhulp.js';
 
 // R-027 De beslistermijn in werkvoorraad en teamwerkvoorraad (docs/context/wmo-aanvraag/regels.md; besluit 8 van
 // briefing E). Concept-cases GC-141, GC-142, GC-143 en GC-157 (docs/context/wmo-aanvraag/golden-cases/). Gemeente
@@ -62,7 +63,14 @@ function opzet(meldingen: MeldingGegevens[], eersteVerstrekking: string | null =
   return {
     audit,
     werkvoorraad: new WerkvoorraadBekijken(lezer, schrijver, vandaag),
-    teamwerkvoorraad: new TeamwerkvoorraadBekijken(teams, lezer, schrijver, vandaag),
+    teamwerkvoorraad: new TeamwerkvoorraadBekijken(
+      teams,
+      lezer,
+      schrijver,
+      vandaag,
+      geenOpenKennisgevingen,
+      () => '2027-02-09T09:00:00.000Z',
+    ),
     inzien: new MeldingInzien(lezer, schrijver, vandaag, {
       // Synthetische hulpvraag; in de lijsten mag ze niet voorkomen.
       inhoud: async () => ({

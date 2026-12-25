@@ -72,6 +72,7 @@ import * as m0070 from './0070-ooit-ingelogd.js';
 import * as m0071 from './0071-jeugdtoewijzing-zelf-afronden.js';
 import * as m0072 from './0072-verzendpoging-zonder-uitkomst.js';
 import * as m0073 from './0073-jeugdbesluit-terugsturen.js';
+import * as m0074 from './0074-app-leest-uitkomst-kennisgeving.js';
 
 // Statisch geïmporteerd, zodat de migraties ook na tsc werken (geen bestanden lezen van schijf).
 const alle: Record<string, Migration> = {
@@ -148,6 +149,7 @@ const alle: Record<string, Migration> = {
   '0071-jeugdtoewijzing-zelf-afronden': m0071,
   '0072-verzendpoging-zonder-uitkomst': m0072,
   '0073-jeugdbesluit-terugsturen': m0073,
+  '0074-app-leest-uitkomst-kennisgeving': m0074,
 };
 
 export const migraties: MigrationProvider = {

@@ -11,7 +11,8 @@ paths:
 
 # Processen en commando's van de API
 
-De API zelf en al haar routes: `docs/api/routes.md`. Voeg een nieuwe of gewijzigde route daar toe.
+De API zelf en al haar routes: `docs/api/routes.md`. Voeg een nieuwe of gewijzigde route daar toe. In het proces van de API loopt ook elke vijf
+minuten een ronde langs meldingen die na de ontvangst niet verdeeld werden (`wmo-melding/verdeelronde.ts`; ADR-0027, aanvulling 2026-12-25).
 
 - `pnpm --filter @uitvoeringsplatform/api migreer`: migraties per gemeente als beheerrol
   (ADR-0012); leest `.env` (`DB_HOST`, `DB_PORT`, `GEMEENTEN`, `APP_<NAAM>_PASSWORD`,

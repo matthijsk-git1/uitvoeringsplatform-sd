@@ -11,6 +11,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { haalMijnTeams, type MijnTeams } from './bff/mijn-teams';
 import { herverdeel } from './bff/herverdelen';
 import { haalTeamwerkvoorraad, type Teamwerkvoorraad, type Teamwerkvoorraadregel } from './bff/teamwerkvoorraad';
+import { Emailsignaal } from './Emailsignaal';
 import { type Afloop, HerverdeelFormulier, handelingVoor } from './HerverdeelFormulier';
 import { type Bericht, berichtNaAfloop } from './herverdeelbericht';
 import './herverdelen.css';
@@ -179,6 +180,7 @@ export function TeamwerkvoorraadScherm({ peildatum }: { peildatum: string | unde
         {teamwerkvoorraad && <span>Peildatum {datum(teamwerkvoorraad.peildatum)}.</span>}
       </div>
       {!teamwerkvoorraad && !fout && <p role="status">Teamwerkvoorraad ophalen…</p>}
+      <Emailsignaal zaken={teamwerkvoorraad?.emailNietVerstuurd ?? []} woord="melding" />
       {regels.length > 0 && (
         <Teamfilters regels={regels} namen={namen} keuze={keuze} geblokkeerd={geblokkeerd} kies={kies} />
       )}

@@ -76,6 +76,25 @@ export function teLaat(toegankelijkOp: string, nu: string): boolean {
   return Date.parse(nu) > Date.parse(uiterlijk(toegankelijkOp));
 }
 
+/** Een bericht waarvan de kennisgeving nog niet is afgerond: niet verstuurd, en ook niet bewust niet verstuurd (`afgerond`). */
+export interface OpenKennisgeving {
+  /** Het nummer van de zaak waar het bericht bij hoort: een melding, of bij Jeugd een aanvraag. */
+  readonly zaak: string;
+  /** ISO-tijdstip. */
+  readonly toegankelijkOp: string;
+}
+
+/**
+ * De zaken waarvan de teamleider ziet dat de e-mail na 48 uur nog niet weg is (AUD-045; ADR-0031, aanvulling 2026-12-25). Het oudste
+ * bericht eerst en elke zaak één keer. Zonder poging telt ook: dan staat de kennisgever stil.
+ */
+export function zakenZonderEmail(open: readonly OpenKennisgeving[], nu: string): string[] {
+  const teLate = open
+    .filter((o) => teLaat(o.toegankelijkOp, nu))
+    .sort((a, b) => Date.parse(a.toegankelijkOp) - Date.parse(b.toegankelijkOp) || (a.zaak < b.zaak ? -1 : 1));
+  return [...new Set(teLate.map((o) => o.zaak))];
+}
+
 export type Besluit =
   | { readonly versturen: true; readonly adres: string }
   | { readonly versturen: false; readonly reden: 'geen adres' | 'afgemeld' | 'opnieuw instellen' };

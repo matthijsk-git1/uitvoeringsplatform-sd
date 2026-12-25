@@ -170,6 +170,48 @@ describe('verdelen in de database (R-009, ADR-0027)', () => {
     expect(toegewezen.map((m) => m.toegewezen_aan).sort()).toEqual([id('C-15'), id('C-20')]);
   });
 
+  it('onverdeeld is alleen: nieuw, lang genoeg geleden ontvangen, zonder consulent, zonder geschiedenis en met een verdeelregel (AUD-045)', async () => {
+    // In een verre toekomst: de ronde van een draaiende API raakt deze meldingen niet aan.
+    const rij = (naam: string, deel: object = {}) => ({
+      id: id(naam),
+      meldingsdatum: '2098-11-17',
+      team: id('wijk'),
+      wijkcode: 'W-OOST',
+      toegewezen_aan: null as string | null,
+      ontvangen_op: '2098-11-17T08:50:00Z' as string | null,
+      ...deel,
+    });
+    await beheerder
+      .insertInto('team')
+      .values({ id: id('zonder-regel'), naam: 'Team zonder verdeelregel' })
+      .execute();
+    await beheerder
+      .insertInto('melding')
+      .values([
+        rij('O-2'),
+        rij('O-1', { ontvangen_op: '2098-11-17T08:40:00Z' }),
+        rij('O-pas', { ontvangen_op: '2098-11-17T08:55:00Z' }),
+        rij('O-zonder-tijdstip', { ontvangen_op: null }),
+        rij('O-toegewezen', { toegewezen_aan: id('C-15') }),
+        rij('O-afgerond', { status: 'afgerond' }),
+        rij('O-geen-regel', { team: id('zonder-regel') }),
+        rij('O-besloten'),
+      ])
+      .execute();
+    await verdelen().verdeel(vlietdorp, id('O-besloten'));
+    const lezer = new VerdeelOpslag(databases);
+    const vanDezeRun = async () =>
+      (await lezer.onverdeeld(vlietdorp, '2098-11-17T08:55:00.000Z')).filter((m) => m.endsWith(`-${run}`));
+
+    expect(await vanDezeRun()).toEqual([id('O-1'), id('O-2')]);
+
+    // Twee processen tegelijk: de lock op het team laat er één beslissen, dus één signaal en één auditregel.
+    const uitkomsten = await Promise.all([1, 2].map(() => verdelen().verdeel(vlietdorp, id('O-1'))));
+    expect(uitkomsten.map((u) => u.uitkomst).sort()).toEqual(['al verdeeld', 'verdeeld']);
+    expect(await auditVan(id('O-1'))).toHaveLength(1);
+    expect(await vanDezeRun()).toEqual([id('O-2')]);
+  });
+
   it('opnieuw verdelen van een toegewezen melding verandert niets en schrijft geen auditregel', async () => {
     expect(await verdelen().verdeel(vlietdorp, id('W-1'))).toEqual({ melding: id('W-1'), uitkomst: 'al toegewezen' });
     expect(await auditVan(id('W-1'))).toHaveLength(1);

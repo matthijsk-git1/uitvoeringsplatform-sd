@@ -730,3 +730,34 @@ de bouw bijkwam, staat onder "Bij de bouw".
 - Negatief: gaf iemand in een ander tabblad net een ander adres op, dan vervalt het tweede adres zonder melding. De geldende keuze staat onder
   Berichten.
 - Omkeerbaarheid: hoog. Het veld kan weg; de voorkeuren die er zijn, blijven gewone voorkeuren.
+
+## Aanvulling (2026-12-25): een signaal voor de teamleider na 48 uur (AUD-045, migratie 0074)
+
+- Status: besloten. Akkoord van Matthijs op 2026-12-24 op het voorstel "inwoner en consulent".
+
+### Aanleiding
+
+- [F] De kennisgeving hoort binnen 48 uur weg te zijn (B-007 art. 2:10 lid 1). Lukt dat niet, dan blijft de kennisgever het proberen, maar dat stond
+  alleen in de log. Niemand in de gemeente zag dat inwoners niet wisten dat er een bericht of besluit klaarstond.
+
+### Opties
+
+- **Bij de teamleider** [P]: een storing raakt vaak veel zaken tegelijk, en de teamleider bewaakt de termijnen van het team.
+- **Bij de consulent op de zaak**: dichter bij de inwoner, maar elke consulent ziet dan een stukje van dezelfde storing.
+- **Als taak**: een taak moet iemand afhandelen, terwijl dit vanzelf overgaat.
+
+### Besluit
+
+- Boven de teamwerkvoorraad van de Wmo en van Jeugd staat één signaal met de nummers van de zaken waarbij de e-mail na 48 uur nog niet weg is.
+- De API rekent het bij elk ophalen uit: een bericht dat langer dan 48 uur toegankelijk is, zonder poging met de uitkomst `verstuurd` of `niet
+  verstuurd`. Er is geen tabel, geen taak en niets om weg te klikken.
+- Ook een zaak die niet meer in de lijst staat, telt mee: juist bij het besluit is de Wmo-melding afgerond.
+- Alleen nummers. Het adres, de inwoner, de soort bericht en de reden staan er niet bij. Elke getoonde zaak geeft een auditregel.
+- De app-rol krijgt voor de Wmo het leesrecht op twee kolommen van `kennisgevingverzending`: `bericht` en `uitkomst` (migratie 0074). Bij Jeugd had
+  ze dat al (migratie 0053). [F] Het voorstel noemde geen wijziging van het datamodel; er komt geen tabel of kolom bij, alleen dit recht.
+
+### Gevolgen
+
+- Positief: een storing bij het versturen valt op bij wie er iets mee kan.
+- Negatief: de teamleider kan de storing zelf niet oplossen; het scherm verwijst naar het beheer van het platform.
+- Omkeerbaarheid: hoog. Het signaal en het recht kunnen weg zonder gegevens te verliezen.

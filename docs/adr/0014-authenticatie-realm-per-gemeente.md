@@ -72,13 +72,14 @@ Optie B, met `jose`.
   `GEMEENTEN`.
 - Aanvulling (2026-11-12, #99): een nieuwe gemeente vraagt meer dan een realm en een regel in
   `GEMEENTEN`. De lijst blijft bewust handwerk: de eigenaar koos ervoor de plekken alleen te
-  documenteren. Nu zijn dit de plekken [F]:
+  documenteren. Dit zijn de plekken (bijgewerkt op 2026-12-24, AUD-086) [F]:
   - een realm-bestand in `infra/keycloak/realms/`, en dat bestand in de lijst van de configmap
     `keycloak-realms` in `infra/k8s/base/basis/kustomization.yaml`;
-  - `infra/compose/init/01-gemeenten.sh`: een regel `maak_gemeente` (database, `app_<naam>` en
-    `kennisgever_<naam>`);
-  - `infra/compose/docker-compose.yml`: `APP_<NAAM>_PASSWORD` en `KENNISGEVER_<NAAM>_PASSWORD`
-    bij postgres, en `OBJECTOPSLAG_APP_<NAAM>_PASSWORD` bij de objectopslag; dezelfde wachtwoorden
+  - `infra/compose/init/01-gemeenten.sh`: een regel `maak_gemeente` (de database en de rollen
+    `app_<naam>`, `kennisgever_<naam>`, `teambeheer_<naam>`, `ketenverzender_<naam>` en `vernietiger_<naam>`). Dit
+    script draait alleen bij een leeg volume;
+  - `infra/compose/docker-compose.yml`: `APP_`, `KENNISGEVER_`, `TEAMBEHEER_`, `KETENVERZENDER_` en
+    `VERNIETIGER_<NAAM>_PASSWORD` bij postgres, en `OBJECTOPSLAG_APP_<NAAM>_PASSWORD` bij de objectopslag; dezelfde wachtwoorden
     in `.env` (`scripts/lokaal.sh` vult `.env` aan uit `.env.example`);
   - `GEMEENTEN` in `infra/k8s/base/platform/kustomization.yaml`, in `scripts/cluster/gedeeld.sh`
     (daaruit maakt `op.sh` de wegwerpsecrets per gemeente) en de standaard in `scripts/lokaal.sh`;
@@ -86,7 +87,10 @@ Optie B, met `jose`.
     de gemeenten bij naam noemen;
   - voor de demo en het portaal: demomeldingen in `scripts/lokaal.sh` (anders "geen
     demomeldingen") en testinwoners in de gesimuleerde BRP
-    (`apps/api/src/personen/adapters/gesimuleerde-brp.ts`).
+    (`apps/api/src/personen/adapters/gesimuleerde-brp.ts`);
+  - de inrichting: de instelling van de gemeente, voorzieningen, aanbieders, producten en bewaarcategorieën. De migraties
+    0029, 0032, 0037, 0049 en 0053 vullen die alleen voor de twee gemeenten bij naam; een andere gemeente begint leeg en
+    er is geen scherm of commando voor. [Q] Hoe dat zonder codewijziging gaat (AUD-050).
 - Negatief: inloggen in de werkplek (OIDC met PKCE) en lokale wachtwoorden voor ontwikkelaars
   zijn nog niet geregeld.
 - [Q] Werkt een latere IdP van Centric met een issuer per gemeente of met één issuer? Dan is de

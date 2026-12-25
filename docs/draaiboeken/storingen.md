@@ -1,0 +1,93 @@
+# Draaiboek: er is een storing, wat nu?
+
+Voor de beheerder, per storing één blok. Alleen voor het lokale cluster (`kind-uitvoeringsplatform`) en synthetische data. Is er iets
+weg in plaats van stuk, lees dan [herstel-na-verlies.md](herstel-na-verlies.md).
+
+Er is nog geen alarm: een storing staat in de log en niemand krijgt bericht (AUD-009). Kijk dus zelf.
+
+## Eerst kijken
+
+- Wat draait er: `kubectl --context kind-uitvoeringsplatform -n uitvoeringsplatform get pods`. Let op `READY` en `RESTARTS`.
+- De log van een onderdeel: `kubectl --context kind-uitvoeringsplatform -n uitvoeringsplatform logs deployment/api --timestamps --since=1h`.
+  In plaats van `api` ook `bff`, `bff-portaal`, `kennisgever` of `ketenverzender`. Na een herstart staat de reden in de vorige log:
+  voeg `--previous` toe.
+- Een regel begint met de gemeente. Een `-` betekent: hoort niet bij één gemeente. Van een fout staan er alleen de soort en de code,
+  want de melding zelf kan persoonsgegevens bevatten. Zet die ook niet in een ticket of een chat.
+
+## Eén gemeente krijgt een storing, de andere werkt
+
+- **In de log van de API:** `gereedheid: de database antwoordt niet` of `database onbereikbaar bij`.
+- **Wat de gebruiker ziet:** het scherm zegt dat het even bezet is. De andere gemeenten merken niets.
+- **Doen:** kijk of postgres draait en of de database van die gemeente verbindingen aanneemt. Start de API niet opnieuw: die komt vanzelf
+  terug zodra de database antwoordt, en een herstart raakt ook de andere gemeenten.
+- **Voorbij als:** `gereedheid: weer beschikbaar` in de log staat.
+
+## Het schema van een gemeente loopt achter
+
+- **In de log van de API:** `loopt achter op de code`.
+- **Oorzaak:** de nieuwe versie draait en de migratie van deze gemeente is niet klaar of mislukt.
+- **Doen:** lees de log van de migratie (`logs job/migratie`). Wachtte die te lang op een lock (`55P03`), dan is er niets veranderd en
+  kan de migratie opnieuw. Bij een andere fout: laat het schema staan zoals het is en zoek eerst de oorzaak. Pas het schema niet met de
+  hand aan.
+- **Andersom:** `is nieuwer dan de code` is een waarschuwing. De gemeente werkt, maar er draait een oude versie.
+
+## Geen enkele gemeente werkt
+
+- **In de log van de API:** `gereedheid: geen enkele gemeente is te bedienen`.
+- **Doen:** kijk eerst naar postgres: draait de pod, en is de schijf vol? Bij een volle schijf neemt postgres geen schrijfopdrachten meer
+  aan. Maak dan het volume groter; gooi nooit zelf bestanden uit de datamap weg.
+- Draait postgres en komt er toch geen verbinding, dan zijn de verbindingen misschien op. Tel ze als beheerrol:
+  `select datname, usename, count(*) from pg_stat_activity group by 1, 2 order by 3 desc`.
+
+## Niemand kan inloggen
+
+- **Wat de gebruiker ziet:** inloggen lukt niet. Wie al is ingelogd, werkt door tot de sessie verloopt.
+- **Doen:** kijk of `keycloak` draait. Een nieuwe pod leest de realm opnieuw uit de repository, zonder de wachtwoorden die daarna zijn
+  gezet.
+- **Is alleen de BFF opnieuw gestart**, dan is iedereen uitgelogd: de sessies staan in het geheugen (AUD-010). Opnieuw inloggen is
+  genoeg.
+
+## Inwoners krijgen geen mail
+
+- **In de log van de kennisgever:** `na de termijn van 48 uur nog niet verstuurd`, of een ronde met een aantal achter `mislukt`.
+- **Wat er doorgaat:** het bericht zelf staat in het portaal. Alleen het seintje per mail ontbreekt. De kennisgever probeert het om de vijf
+  minuten opnieuw, zonder einde.
+- **Doen:** kijk of de mailserver bereikbaar is. Is die terug, dan gaat alles wat nog open staat vanzelf weg.
+- **Staat er in de database bij de verzending `geen adres` of `afgemeld`**, dan is dat geen storing: de inwoner krijgt dan geen mail.
+
+## Berichten gaan niet naar aanbieders
+
+- **In de log van de ketenverzender:** een ronde met een aantal achter `transportfout`, `retour uitgebleven`, `niet verzonden` of
+  `tegengehouden`.
+- **Wat er doorgaat:** de wachtrij staat in de database; er raakt niets kwijt. Na een transportfout volgt na vijf minuten een nieuwe poging.
+  Na de termijn krijgt de consulent een taak.
+- **Doen:** bij `transportfout` ligt het aan de verbinding met de keten; wacht of meld het daar. `tegengehouden` komt alleen voor bij Jeugd:
+  de bron voor het gezag was niet bereikbaar of het gezag is veranderd. Verstuur zo'n bericht nooit buiten het platform om.
+- **Bij** `ongeldig of niet bij dit bericht`: er kwam een antwoord dat niet klopt. Het is geweigerd en het bericht wacht nog op het goede.
+
+## Eén bericht of één verdeling lukt niet
+
+- **In de log:** `verwerken mislukt` of `verdelen van melding`, met het interne nummer.
+- **Wat er doorgaat:** de andere berichten gaan gewoon door.
+- **Doen:** een melding die niet is verdeeld, staat in de werkvoorraad van het team; de teamleider wijst haar daar toe. Bij een bericht: geef
+  het nummer en de soort fout door aan wie het platform bouwt.
+
+## De kennisgever of de ketenverzender staat stil
+
+- **In de log:** `hartslag schrijven mislukt`, `ronde mislukt`, of helemaal niets meer.
+- **Wat er vanzelf gebeurt:** Kubernetes start een proces dat hangt na een paar minuten opnieuw. `ronde mislukt` is meestal de database;
+  de volgende ronde probeert het weer.
+- **Doen:** blijft `RESTARTS` oplopen, lees dan de vorige log. Je mag de pod opnieuw starten: de wachtrij staat in de database.
+
+## Losse fouten in de schermen
+
+- **In de log van de API of een BFF:** `onverwachte fout bij`, met de route en de soort fout.
+- **Doen:** staat er vaak dezelfde route, geef dan de route, de soort fout en het tijdstip door. Eén verzoek is nog niet te volgen van BFF
+  tot database (AUD-009).
+- `melding bezet (lock_timeout) bij` is geen fout: twee mensen werkten tegelijk aan dezelfde melding. Komt het telkens terug bij dezelfde
+  gemeente, zoek dan naar een transactie die blijft hangen in `pg_stat_activity`.
+
+## Wanneer het geen storing maar een incident is
+
+Ziet iemand gegevens van een andere gemeente of van een zaak waar die niet bij hoort: stop, haal niets weg en meld het meteen bij de
+privacy officer. Bewaar de audittrail en de log. Wie dat precies is en binnen welke termijn, moet de gemeente nog vastleggen. [Q]

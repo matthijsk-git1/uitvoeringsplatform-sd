@@ -92,7 +92,8 @@ Twee vragen in J2: "wijst er bij jou nog iets naar deze persoon?" (voor het vern
 ## Gevolgen
 
 - Positief: de scheiding rust op tabellen, rollen en modules en niet op een filter per query.
-- Positief: `audit`, `archief` en `beheer` worden los van de Wmo.
+- Positief: `audit` en `beheer` worden los van de Wmo. Voor `archief` geldt dat alleen voor de termijn en voor de vraag of een persoon nog in gebruik is. De
+  vernietigingslijst en het vernietigen kennen nog alleen Wmo-zaken (J9 hieronder). Tot 2026-12-24 stond hier dat ook `archief` los van de Wmo werd (AUD-037).
 - Negatief: dubbele code voor taken, oppakken en versies. Het bewijsrapport telt hoeveel.
 - Negatief: J2 raakt veel Wmo-bestanden (imports). De Wmo-tests veranderen niet in verwachting; dat is de toets.
 - Negatief: de uitvoer van het vernietigen telt verwijderde personen. Bij een run van één zaak is dus te zien dat iemand bleef,
@@ -108,6 +109,8 @@ Twee vragen in J2: "wijst er bij jou nog iets naar deze persoon?" (voor het vern
 - `team.domein` in migratie 0044. [P] Een trigger weigert elke wijziging van het domein, voor elke rol. De geschiedenis van teams
   legt het domein daarom niet apart vast.
 - De grens tussen de domeinen: `apps/api/src/domeingrenzen.test.ts`, op imports en op namen van tabellen.
+  Sinds 2026-12-24 (AUD-052) moet elke map onder `src` en elke tabel zijn ingedeeld, telt elke tabelnaam in een `sql`-template,
+  en gelden de lagen voor elke module. Een nieuw domein dat niet is ingedeeld, laat de test falen.
 - [P] De kalender, de feestdagen en het wachten op een lock verhuizen pas in J3, als Jeugd ze gebruikt.
 - [P] Dat een lid van een Jeugdteam alleen een Jeugdrol heeft, komt in J4 met de rollen zelf. Tot dan kan alleen de beheerrol
   een Jeugdteam maken.
@@ -156,7 +159,8 @@ Twee vragen in J2: "wijst er bij jou nog iets naar deze persoon?" (voor het vern
   alleen de eigen. De rekenregel van R-034 is gedeeld en niet veranderd.
 - Jeugd voegt één ding toe: de termijn begint nooit eerder dan de einddatum van de toekenning (R-046). Dat staat in Jeugd, niet in archief.
 - [P] De Wmo sluit een zaak door bekend te maken, Jeugd met een eigen handeling. Er komt geen gedeeld "sluiten".
-- De vernietigingslijst en het commando dat vernietigt lezen alleen Wmo-zaken (R-035, R-036). Dat blijft zo.
+- De vernietigingslijst en het commando dat vernietigt lezen alleen Wmo-zaken (R-035, R-036). Dat blijft zo. Een dossier van Jeugd is dus niet te
+  vernietigen. [Q] Vóór er echte gegevens van Jeugd in komen, is daar een ontwerp voor nodig: elk domein levert dan zelf wat er weg moet (AUD-037, met AUD-036).
 
 ## Open punten
 

@@ -25,6 +25,9 @@ pg.types.setTypeParser(pg.types.builtins.DATE, (waarde) => waarde);
  */
 const WACHT_OP_VERBINDING_MS = 7000;
 
+/** Hoeveel verbindingen een pool hoogstens opent. `verbindingen.test.ts` toetst dat de som binnen postgres past (AUD-049). */
+export const VERBINDINGEN_PER_POOL = 5;
+
 /** Er is geen verbinding met de database van de gemeente te krijgen. De API antwoordt dan 503 (ADR-0014, aanvulling 2026-12-23). */
 export class DatabaseOnbereikbaar extends Error {
   constructor(oorzaak: unknown) {
@@ -59,7 +62,7 @@ export function maakPool(
     database: verbinding.database,
     user: verbinding.gebruiker,
     password: verbinding.wachtwoord,
-    max: 5,
+    max: VERBINDINGEN_PER_POOL,
     connectionTimeoutMillis: WACHT_OP_VERBINDING_MS,
   });
   pool.on('error', (fout) =>

@@ -28,7 +28,7 @@ back-up van de objectopslag, de back-up versleutelen, Haven).
 
 | ID | Onderdeel | Hoe bereikbaar | Waar het staat |
 | --- | --- | --- | --- |
-| G1 | De host: `$STAAT` (standaard `$TMPDIR/uitvoeringsplatform-cluster`, map 700) met sleutels, certificaten en SBOM's | Alleen de eigenaar van de map | `scripts/cluster/op.sh`; weg met `pnpm cluster:af` (`af.sh`) |
+| G1 | De host: `$STAAT` (standaard `$TMPDIR/uitvoeringsplatform-cluster`, map 700) met sleutels, certificaten en SBOM's | Alleen de eigenaar van de map | `scripts/cluster/op.sh`; weg met `pnpm cluster:af` (`af.sh`), behalve de back-ups in `back-ups/` (I7 in `verslag.md`) |
 | G2 | Registry `registry:3.1.2` op digest | `127.0.0.1:5001`, http, zonder authenticatie; in het Docker-netwerk `kind` als `uitvoeringsplatform-registry:5000` | `infra/kind/registry/compose.yml`; containerd via `hosts.toml` in `op.sh` |
 | G3 | Fulcio en de TSA | `127.0.0.1:5555` en `127.0.0.1:3004`, http; ook op het netwerk `kind` | `infra/kind/sigstore/compose.yml`; ADR-0023, aanvulling 2026-10-20 |
 | G4 | Flux (source- en kustomize-controller) | Haalt een OCI-artefact van `infra/` uit de registry (`insecure: true`, interval 1 minuut, op een tag) | `infra/flux/lokaal-basis.yaml`, `lokaal-platform.yaml` |

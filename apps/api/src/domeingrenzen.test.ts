@@ -1,21 +1,132 @@
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { dirname, join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { DOMEINEN, type Domein } from './autorisatie/domain/doelomschrijving.js';
+import { type Bestand, doelVan, lees, verwijzingen } from './testhulp/grenzen.testhulp.js';
 
 // De grens tussen de domeinen (ADR-0042, optie 1A; dreigingsmodel `jeugd.md` JG-I6): code van het ene domein importeert
-// niets van het andere en noemt geen tabel van het andere. Beide kanten. De gedeelde modules (audit, archief, beheer,
-// personen, autorisatie) en de samenstelling in app.module.ts vallen erbuiten: die kennen de domeinen wel.
+// niets van het andere en noemt geen tabel van het andere. Beide kanten. Een gedeelde module kent geen enkel domein: een domein
+// sluit zich bij haar aan. Alleen wat hieronder bij SAMENSTELLING staat, kent de domeinen wel. Een map of tabel die nergens is
+// ingedeeld, laat de test falen: anders valt een nieuw domein er stil buiten (AUD-052).
 
 const MODULES: Readonly<Record<Domein, readonly string[]>> = {
   wmo: ['wmo-melding', 'wmo-aanvraag'],
   jeugd: ['jeugd'],
 };
 
-/** Gedeelde modules die geen enkel domein kennen: een domein sluit zich bij ze aan, niet andersom (ADR-0044, optie 1A). */
-const GEDEELDE_MODULES = ['berichtenverkeer', 'kennisgeving', 'kalender', 'intrekking'];
+/** Wat onder `src` geen enkel domein kent. */
+const GEDEELD = [
+  'app-instellingen.ts',
+  'audit',
+  'authenticatie',
+  'berichtenverkeer',
+  'bezet',
+  'documentinhoud',
+  'gemeente',
+  'gezondheid',
+  'grote-json.ts',
+  'ik',
+  'intrekking',
+  'inzending',
+  'kalender',
+  'kennisgeving',
+  'klok.ts',
+  'log',
+  'main.ts',
+  'objectopslag',
+  'personen',
+  'vernietiger',
+  'volgorde.ts',
+  'wachtrij',
+];
 
-/** Tabellen die bij geen domein horen. Een tabel van Jeugd begint met `jeugd`; elke andere is van de Wmo. */
+/** Wat de domeinen samenbrengt, en waarom dat mag. */
+const SAMENSTELLING: Readonly<Record<string, string>> = {
+  'app.module.ts': 'zet de API in elkaar',
+  archief: 'bewaren en vernietigen gaat over de zaken zelf (ADR-0040, ADR-0041)',
+  autorisatie: 'de doelen en rollen van elk domein in één tabel (ADR-0042)',
+  beheer: 'telt open werk in elk domein (ADR-0042, optie 4A)',
+  berichten: 'één postvak voor de inwoner',
+  database: 'de migraties, het schema en het herstel',
+  kennisgever: 'het proces dat de mail van elk domein verstuurt',
+  ketenverzender: 'het proces dat de berichten van elk domein verstuurt',
+  testhulp: 'testgegevens',
+};
+
+/** De tabellen per domein. Een nieuwe tabel komt hier of bij de gedeelde. */
+const TABELLEN: Readonly<Record<Domein, readonly string[]>> = {
+  wmo: [
+    'melding',
+    'betrokkenheid',
+    'taak',
+    'verslag',
+    'verdeelregel',
+    'verdeelregel_wijk',
+    'toewijzing',
+    'signaal',
+    'verslagconcept',
+    'conceptonderwerp',
+    'verslagversie',
+    'versieonderwerp',
+    'reactie',
+    'correctieverzoek',
+    'correctieafhandeling',
+    'taakafhandeling',
+    'document',
+    'documentvrijgave',
+    'contactmoment',
+    'contactmomentmelding',
+    'bericht',
+    'kennisgevingverzending',
+    'voorziening',
+    'aanvraag',
+    'aanvraagintrekking',
+    'conceptbeschikking',
+    'aanbieding',
+    'toets',
+    'beschikking',
+    'beschikking_verzending',
+    'voorziening_product',
+    'toewijzing_aanbieder',
+    'uitgaand_bericht',
+    'verzendpoging',
+    'retourbericht',
+    'nagebootste_keten_aanwijzing',
+  ],
+  jeugd: [
+    'jeugdaanvraag',
+    'jeugdintrekking',
+    'jeugdinstemming',
+    'jeugdbetrokkenheid',
+    'jeugdbevoegdheid',
+    'jeugdtoewijzing',
+    'jeugdoppakking',
+    'jeugdandereouder',
+    'jeugdblokkade',
+    'jeugdbeoordeling',
+    'jeugddocument',
+    'jeugddocumentvrijgave',
+    'jeugdwoonplaats',
+    'jeugdproduct',
+    'jeugdbesluitconcept',
+    'jeugdaanbieding',
+    'jeugdbesluit',
+    'jeugdbesluit_verzending',
+    'jeugdbericht',
+    'jeugdkennisgeving',
+    'jeugdbericht_voor_kennisgeving',
+    'jeugdtaakafsluiting',
+    'jeugdsluiting',
+    'jeugdaanbiedertoewijzing',
+    'jeugduitgaandbericht',
+    'jeugdverzendpoging',
+    'jeugdretourbericht',
+    'jeugdtoewijzingstaak',
+    'jeugdketen_aanwijzing',
+    'jeugdbericht_te_verzenden',
+    'jeugdberichtinhoud_te_verzenden',
+  ],
+};
+
+/** Tabellen die bij geen domein horen. */
 const GEDEELDE_TABELLEN = [
   'audit',
   'team',
@@ -28,6 +139,7 @@ const GEDEELDE_TABELLEN = [
   'persoon',
   'afwezigheid',
   'gemeente_instelling',
+  'inrichting_geschiedenis',
   'aanbieder',
   'instemming_portaal',
   'kennisgevingvoorkeur',
@@ -40,103 +152,123 @@ const GEDEELDE_TABELLEN = [
 ];
 
 const hier = import.meta.dirname;
+const bestanden = lees(hier);
+const isTest = (pad: string) => pad.endsWith('.test.ts');
 
+const schema = bestanden.find((b) => b.pad === 'database/schema.ts')?.tekst ?? '';
 const tabellen = [
-  ...(/export interface Schema \{([\s\S]*?)\n\}/
-    .exec(readFileSync(join(hier, 'database/schema.ts'), 'utf8'))?.[1]
-    ?.matchAll(/^ {2}(\w+):/gm) ?? []),
+  ...(/export interface Schema \{([\s\S]*?)\n\}/.exec(schema)?.[1]?.matchAll(/^ {2}(\w+):/gm) ?? []),
 ].map((m) => m[1] ?? '');
 
-const domeinVanTabel = (tabel: string): Domein | null =>
-  GEDEELDE_TABELLEN.includes(tabel) ? null : tabel.startsWith('jeugd') ? 'jeugd' : 'wmo';
+const deel = (pad: string) => pad.split('/')[0] ?? '';
+const domeinVan = (pad: string): Domein | undefined => DOMEINEN.find((d) => MODULES[d].includes(deel(pad)));
 
-interface Bestand {
-  /** Het pad vanaf `src`, met `/`. */
-  readonly pad: string;
-  readonly tekst: string;
-}
+/** De mappen en bestanden onder `src` die nergens zijn ingedeeld. Een los testbestand telt niet mee. */
+const nietIngedeeld = (paden: readonly string[]) =>
+  [...new Set(paden.filter((p) => !(isTest(p) && !p.includes('/'))).map(deel))].filter(
+    (d) => domeinVan(d) === undefined && !GEDEELD.includes(d) && !(d in SAMENSTELLING),
+  );
 
-/** Wat in dit bestand over de grens gaat: een import uit, of een tabel van, een ander domein dan het eigen (null: elk domein). */
-function overtredingen(domein: Domein | null, { pad, tekst }: Bestand, alleTabellen: readonly string[]): string[] {
-  const ander = DOMEINEN.filter((d) => d !== domein);
-  const imports = [...tekst.matchAll(/(?:from|import|mock)\s*\(?\s*'(\.[^']+)'/g)]
-    .map((m) => join(dirname(pad), m[1] ?? '').replaceAll('\\', '/'))
-    .filter((doel) => ander.some((d) => MODULES[d].some((module) => doel.startsWith(`${module}/`))));
-  const genoemd = [
-    ...tekst.matchAll(
-      /(?:\b(?:from|join|into|update)\s+|(?:From|Join|Into|Table|Exists)\(\s*')(?:public\.)?([a-z_]+)\b/g,
-    ),
-  ]
-    .map((m) => m[1] ?? '')
-    .filter((naam) => alleTabellen.includes(naam))
-    .filter((naam) => {
-      const van = domeinVanTabel(naam);
-      return van !== null && van !== domein;
-    });
+/** Wat in dit bestand over de grens gaat: een import uit, of een tabel van, een ander domein dan het eigen. */
+function overtredingen(bestand: Bestand): string[] {
+  const { pad } = bestand;
+  if (deel(pad) in SAMENSTELLING || (isTest(pad) && !pad.includes('/'))) return [];
+  const eigen = domeinVan(pad);
+  const ander = DOMEINEN.filter((d) => d !== eigen);
+  const gevonden = verwijzingen(bestand, tabellen);
   return [
-    ...[...new Set(imports)].map((i) => `${pad}: importeert ${i}`),
-    ...[...new Set(genoemd)].map((t) => `${pad}: noemt de tabel ${t}`),
+    ...gevonden.modules
+      .map((m) => doelVan(pad, m))
+      .filter((doel) => ander.some((d) => MODULES[d].includes(deel(doel))))
+      .map((doel) => `${pad}: importeert ${doel}`),
+    ...gevonden.tabellen
+      .filter((t) => ander.some((d) => TABELLEN[d].includes(t)))
+      .map((t) => `${pad}: noemt de tabel ${t}`),
   ];
 }
 
-const lees = (map: string): Bestand[] =>
-  readdirSync(map, { withFileTypes: true }).flatMap((e) => {
-    const pad = join(map, e.name);
-    if (e.isDirectory()) return lees(pad);
-    return e.name.endsWith('.ts')
-      ? [{ pad: relative(hier, pad).replaceAll('\\', '/'), tekst: readFileSync(pad, 'utf8') }]
-      : [];
-  });
+/** Alleen de module personen raakt `persoon` en `herkomst`; de rest via haar poort (ADR-0025, aanvulling 2026-10-27). */
+const MAG_BIJ_PERSONEN = /^(personen\/adapters\/|database\/|testhulp\/)/;
+const personenOvertredingen = (bestand: Bestand): string[] =>
+  isTest(bestand.pad) || MAG_BIJ_PERSONEN.test(bestand.pad)
+    ? []
+    : verwijzingen(bestand, ['persoon', 'herkomst']).tabellen.map((t) => `${bestand.pad}: noemt de tabel ${t}`);
 
-function bestandenVan(domein: Domein): Bestand[] {
-  return MODULES[domein]
-    .map((module) => join(hier, module))
-    .filter((map) => existsSync(map))
-    .flatMap(lees);
+/**
+ * De lagen (ADR-0001, ADR-0002), in elke module: het domein kent alleen domeincode, de applicatielaag geen adapter, geen database
+ * en geen pakket, alleen wat Node zelf heeft voor een hash.
+ */
+function laagovertredingen(bestand: Bestand): string[] {
+  const { pad } = bestand;
+  const laag = /(?:^|\/)(domain|application)\//.exec(pad)?.[1];
+  if (laag === undefined || /\.(test|testhulp)\.ts$/.test(pad)) return [];
+  const mag = (doel: string) =>
+    laag === 'domain'
+      ? /(^|\/)domain\//.test(doel) || doel === 'volgorde.js'
+      : doel === 'node:crypto' ||
+        (/^[^:@]+\.js$/.test(doel) && !/(^|\/)(adapters|database)\//.test(doel) && !doel.endsWith('.module.js'));
+  return verwijzingen(bestand, [])
+    .modules.map((m) => doelVan(pad, m))
+    .filter((doel) => !mag(doel))
+    .map((doel) => `${pad}: importeert ${doel}`);
 }
 
 describe('de grens tussen de domeinen (ADR-0042)', () => {
-  it('de tabellen en de modules van de Wmo zijn gevonden, en elke gedeelde tabel bestaat', () => {
-    expect(tabellen).toContain('melding');
-    expect(bestandenVan('wmo').length).toBeGreaterThan(50);
-    expect(tabellen).toContain('jeugdaanvraag');
-    expect(bestandenVan('jeugd').length).toBeGreaterThan(10);
-    expect(GEDEELDE_TABELLEN.filter((t) => !tabellen.includes(t))).toEqual([]);
+  it('elke map en elk los bestand onder src is ingedeeld, en wat hier staat, bestaat', () => {
+    const paden = bestanden.map((b) => b.pad);
+    expect(nietIngedeeld(paden)).toEqual([]);
+    const ingedeeld = [...DOMEINEN.flatMap((d) => MODULES[d]), ...GEDEELD, ...Object.keys(SAMENSTELLING)];
+    expect(ingedeeld.filter((d) => !paden.some((p) => deel(p) === d))).toEqual([]);
+    expect(new Set(ingedeeld).size).toBe(ingedeeld.length);
   });
 
-  it.each(DOMEINEN)('%s importeert niets van een ander domein en noemt er geen tabel van', (domein) => {
-    expect(bestandenVan(domein).flatMap((b) => overtredingen(domein, b, tabellen))).toEqual([]);
+  it('elke tabel uit het schema hoort bij precies één domein of is gedeeld', () => {
+    const verdeeld = [...DOMEINEN.flatMap((d) => TABELLEN[d]), ...GEDEELDE_TABELLEN];
+    expect(tabellen.length).toBeGreaterThan(50);
+    expect([...verdeeld].sort()).toEqual([...tabellen].sort());
   });
 
-  it.each(GEDEELDE_MODULES)(
-    'de gedeelde module %s importeert van geen enkel domein iets en noemt er geen tabel van',
-    (module) => {
-      const bestanden = lees(join(hier, module));
-      expect(bestanden.length).toBeGreaterThan(0);
-      expect(bestanden.flatMap((b) => overtredingen(null, b, tabellen))).toEqual([]);
-    },
-  );
+  it('geen module van een domein en geen gedeelde module gaat over de grens', () => {
+    expect(bestanden.flatMap(overtredingen)).toEqual([]);
+  });
+
+  it('alleen de module personen noemt de tabellen persoon en herkomst', () => {
+    expect(bestanden.flatMap(personenOvertredingen)).toEqual([]);
+  });
+
+  it('in elke module kent het domein alleen domeincode, en de applicatielaag geen adapter, database of pakket', () => {
+    expect(bestanden.flatMap(laagovertredingen)).toEqual([]);
+  });
 
   describe('de regel zelf, op verzonnen bestanden', () => {
-    const alle = [...tabellen, 'jeugdaanvraag'];
-    const jeugd = (tekst: string) => overtredingen('jeugd', { pad: 'jeugd/application/x.ts', tekst }, alle);
-    const wmo = (tekst: string) => overtredingen('wmo', { pad: 'wmo-melding/application/x.ts', tekst }, alle);
+    const jeugd = (tekst: string) => overtredingen({ pad: 'jeugd/application/x.ts', tekst });
+    const wmo = (tekst: string) => overtredingen({ pad: 'wmo-melding/application/x.ts', tekst });
 
     it.each([
       `import { x } from '../../wmo-melding/domain/status.js';`,
       `import '../../wmo-aanvraag/domain/beslistermijn.js';`,
+      `export * from '../../wmo-melding/domain/status.js';`,
       `const x = await import('../../wmo-melding/domain/status.js');`,
+      `let x: import('../../wmo-melding/domain/status.js').Status;`,
+      `vi.mock('../../wmo-melding/domain/status.js');`,
     ])('Jeugd mag niet: %s', (tekst) => {
       expect(jeugd(tekst)).toHaveLength(1);
     });
 
     it.each([
       `trx.selectFrom('melding').select('id')`,
+      `trx.selectFrom(['jeugdaanvraag as a', 'melding as m'])`,
       `trx.insertInto('taak').values(x)`,
       `trx.updateTable('bericht')`,
       `q.innerJoin('betrokkenheid', 'a', 'b')`,
       'sql`select 1 from public.melding where id = ${id}`',
       'sql`delete from taak`',
+      'sql`select a.id from jeugdaanvraag a, melding m where m.id = a.id`',
+      'sql<{ id: string }>`select a.id from jeugdaanvraag a, "melding"`',
+      'sql`select 1 from jeugdaanvraag ${sql`join melding on true`}`',
+      'sql`select 1 from ${sql.table("melding")}`',
+      `sql.ref('melding.id')`,
+      `sql.raw('select 1 from jeugdaanvraag a, melding')`,
     ])('Jeugd mag geen tabel van de Wmo noemen: %s', (tekst) => {
       expect(jeugd(tekst)).toHaveLength(1);
     });
@@ -150,11 +282,49 @@ describe('de grens tussen de domeinen (ADR-0042)', () => {
       ]);
     });
 
-    it('het eigen domein en wat gedeeld is, mag', () => {
+    it('het eigen domein en wat gedeeld is, mag; een kolom of een woord dat als een tabel heet ook', () => {
       const gedeeld = `import { eisDoel } from '../../autorisatie/domain/rol-doel.js';
-        trx.selectFrom('persoon'); trx.insertInto('audit');`;
+        // zoals melding m, taak
+        trx.selectFrom('persoon'); trx.insertInto('audit'); const objecttype = 'melding';`;
       expect(jeugd(`${gedeeld} trx.selectFrom('jeugdaanvraag'); import { y } from '../domain/y.js';`)).toEqual([]);
+      expect(jeugd('sql`insert into jeugdbesluitconcept (aanvraag, versie) values (${a}, 1)`')).toEqual([]);
+      expect(jeugd('sql`delete from jeugdbesluit returning aanvraag, id`')).toEqual([]);
+      expect(jeugd("sql`select b.aanvraag from jeugdbesluit b where aanvraag = 'melding'`")).toEqual([]);
       expect(wmo(`${gedeeld} trx.selectFrom('melding');`)).toEqual([]);
+    });
+
+    it('een gedeelde module mag van geen enkel domein iets', () => {
+      expect(
+        overtredingen({ pad: 'personen/domain/x.ts', tekst: `import { x } from '../../jeugd/domain/gezag.js';` }),
+      ).toHaveLength(1);
+      expect(overtredingen({ pad: 'documentinhoud/x.ts', tekst: 'sql`select 1 from melding`' })).toHaveLength(1);
+    });
+
+    it('een nieuwe module die niet is ingedeeld, valt op', () => {
+      expect(nietIngedeeld(['schuldhulp/domain/x.ts', 'jeugd/x.ts', 'audit/x.ts', 'los.test.ts', 'los.ts'])).toEqual([
+        'schuldhulp',
+        'los.ts',
+      ]);
+    });
+
+    it.each([`sql.table('persoon')`, 'sql`select 1 from melding m, persoon p`', `db.selectFrom(['persoon as p'])`])(
+      'persoon buiten de module personen mag niet: %s',
+      (tekst) => {
+        expect(personenOvertredingen({ pad: 'wmo-melding/adapters/x.ts', tekst })).toHaveLength(1);
+        expect(personenOvertredingen({ pad: 'personen/adapters/x.ts', tekst })).toEqual([]);
+      },
+    );
+
+    it.each([
+      ['wmo-melding/application/x.ts', `import { sql } from 'kysely';`],
+      ['wmo-melding/application/x.ts', `import { MeldingOpslag } from '../adapters/database/melding-opslag.js';`],
+      ['wmo-melding/application/x.ts', `import type { Schema } from '../../database/schema.js';`],
+      ['wmo-melding/domain/x.ts', `import { x } from '../application/poorten.js';`],
+      ['wmo-melding/domain/x.ts', `import type { Schema } from '../../database/schema.js';`],
+      ['wmo-melding/domain/x.ts', `import { WmoMeldingModule } from '../wmo-melding.module.js';`],
+      ['wmo-melding/domain/x.ts', `import { createHash } from 'node:crypto';`],
+    ])('de lagen: %s mag niet: %s', (pad, tekst) => {
+      expect(laagovertredingen({ pad, tekst })).toHaveLength(1);
     });
   });
 });

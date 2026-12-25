@@ -1,8 +1,9 @@
 # Uitvoeringsplatform sociaal domein (PoC)
 
 Proof of concept voor een multi-tenant uitvoeringsplatform voor het sociaal domein.
-Eerste domein: Wmo. Eerste functie: een werkvoorraad met de wettelijke onderzoekstermijn,
-bij twee fictieve gemeenten die volledig van elkaar gescheiden zijn.
+Twee domeinen: Wmo, van melding tot besluit en levering, en Jeugd als smalle route van
+aanvraag tot levering. Twee fictieve gemeenten die volledig van elkaar gescheiden zijn, met
+een werkplek voor medewerkers en een portaal voor inwoners.
 
 ## Herkomst en status
 
@@ -20,7 +21,7 @@ bij twee fictieve gemeenten die volledig van elkaar gescheiden zijn.
 ## Snel starten
 
 Vereisten: Docker, Node.js (zie `.nvmrc`), pnpm, jq en openssl. De poorten 3000, 3001,
-5173, 5432 en 8080 moeten vrij zijn.
+3002, 5173 en 5174 moeten vrij zijn, en voor de infra 1025, 5432, 8025, 8080 en 8333.
 
 ```bash
 pnpm lokaal
@@ -28,15 +29,19 @@ pnpm lokaal
 
 Dit ene commando doet het volgende:
 - Het maakt `.env` aan met willekeurige wachtwoorden als die nog niet bestaat.
-- Het installeert de dependencies, start PostgreSQL (een database per gemeente) en Keycloak,
-  en draait de migraties.
-- Het laadt synthetische demomeldingen en start de API, de BFF en de werkplek.
+- Het installeert de dependencies, start PostgreSQL (een database per gemeente), Keycloak,
+  de objectopslag en Mailpit, en draait de migraties.
+- Het laadt synthetische demomeldingen en start de API, de werkplek en het portaal met elk een
+  eigen BFF, en de kennisgever (mail) en de ketenverzender (berichten aan aanbieders). De mail
+  komt in Mailpit en de keten is nagebootst: er gaat niets naar buiten.
 
-Daarna open je <http://localhost:5173> en kies je een gemeente. De testgebruikers en hun
+Daarna open je <http://localhost:5173> (werkplek) of <http://localhost:5174> (portaal) en kies je
+een gemeente. De mail staat op <http://localhost:8025>. Een rondgang langs alle schermen staat in
+[`docs/demo/werkplek-en-portaal.md`](docs/demo/werkplek-en-portaal.md). De testgebruikers en hun
 wachtwoorden staan in de terminal; die wachtwoorden zijn bij elke start nieuw. De demomeldingen
 heten `DEMO-VD-001` (Vlietdorp) en `DEMO-HS-001` (Heuvelstad) enzovoort, en de terminal toont per
 gebruiker welke daarvan bij de start in de werkvoorraad horen. Ctrl-C stopt
-API, BFF en werkplek. Alles weggooien: `pnpm infra:down`.
+alles behalve de infra. Alles weggooien: `pnpm infra:down`.
 
 Dezelfde controles als de pipeline: `pnpm controle`. Met Docker ook `pnpm controle:omgeving`.
 
@@ -44,9 +49,9 @@ Dezelfde controles als de pipeline: `pnpm controle`. Met Docker ook `pnpm contro
 
 | Map | Inhoud |
 | --- | --- |
-| `apps/` | `api` (NestJS), `bff` (inloggen en sessie voor de werkplek) en `werkplek` (React met NL Design System) |
+| `apps/` | `api` (NestJS), `bff` (inloggen en sessie, voor de werkplek en voor het portaal), `werkplek` en `portaal` (React met NL Design System) |
 | `packages/` | Gedeelde code, waaronder het design system |
-| `tests/specificaties/` | Gherkin-scenario's. Alleen door mensen te wijzigen |
+| `tests/specificaties/` | Gherkin-scenario's. Een gewijzigd scenario staat met de reden bovenaan de pull request (ADR-0006) |
 | `tests/dsl/`, `tests/drivers/` | Screenplay-taal (Serenity/JS) en de drivers: API, browser en database |
 | `infra/` | Lokale omgeving, Kubernetes-manifests en GitOps |
 | `docs/adr/` | Architectuurbesluiten |

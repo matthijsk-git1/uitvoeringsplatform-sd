@@ -566,7 +566,8 @@ describe('vernietigen tegen de database (R-036, ADR-0041)', () => {
   });
 
   it('de persoon blijft als alleen een ander domein hem kent, en gaat mee als geen domein hem kent (ADR-0042, V-J22)', async () => {
-    // Een nagebootst domein: Jeugd heeft nog geen tabellen (J3). De transactie gaat terug.
+    // Een nagebootst domein, om beide antwoorden te zien; met de tabellen van Jeugd zelf: `wmo-en-jeugd.integratie.test.ts`
+    // (V-J22). De transactie gaat terug.
     const { persoon, herkomst } = await maakPersoon();
     const zaak = await maakKaleZaak();
     await sql`insert into betrokkenheid (melding, persoon, rol, koppelgrond, koppelherkomst)

@@ -103,7 +103,7 @@ for poort in 3004 5001 5173 5174 5555 8443; do
     fout "poort $poort is bezet (draait er nog een registry, devserver, Keycloak, Fulcio of TSA?)"
   fi
 done
-rm -rf "$STAAT"
+wis_staat
 mkdir -p "$STAAT/tls" "$STAAT/sbom" "$SIGSTORE"
 chmod 700 "$STAAT"
 

@@ -244,7 +244,7 @@ describe('bevestigen', () => {
     bevestig(f);
 
     const bevestiging = await screen.findByText(
-      '3 meldingen van Fatima Synthetisch in Team Noord zijn overgedragen aan Daan Synthetisch: M-2, M-5 en M-8.',
+      '3 meldingen van Fatima Synthetisch in Team Noord zijn overgedragen aan Daan Synthetisch: 2026-000002, 2026-000005 en 2026-000008.',
     );
     expect(bevestiging.closest('[role="status"]')).not.toBeNull();
     expect(vast.lichamen).toEqual([
@@ -268,7 +268,7 @@ describe('bevestigen', () => {
 
     expect(
       await screen.findByText(
-        '1 melding van Fatima Synthetisch in Team Noord is overgedragen aan Daan Synthetisch: M-2.',
+        '1 melding van Fatima Synthetisch in Team Noord is overgedragen aan Daan Synthetisch: 2026-000002.',
       ),
     ).toBeDefined();
   });
@@ -292,7 +292,7 @@ describe('bevestigen', () => {
 
     expect(
       await screen.findByText(
-        '1 melding van Fatima Synthetisch in Team Noord is overgedragen aan een consulent zonder bekende naam: M-2.',
+        '1 melding van Fatima Synthetisch in Team Noord is overgedragen aan een consulent zonder bekende naam: 2026-000002.',
       ),
     ).toBeDefined();
     expect(screen.queryByText(/C-\d/)).toBeNull();

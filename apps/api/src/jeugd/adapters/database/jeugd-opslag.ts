@@ -27,6 +27,7 @@ import { jeugdvoorziening } from '../../domain/voorziening.js';
 
 interface AanvraagRij {
   id: string;
+  zaaknummer: string;
   team: string;
   ontvangen_op: Date;
   datum_van_ontvangst: string;
@@ -42,6 +43,7 @@ export function aanvraagUit(rij: AanvraagRij): Jeugdaanvraag {
   if (voorziening === undefined) throw new Error('Onbekende voorziening van een aanvraag jeugdhulp in de database');
   return {
     id: rij.id,
+    zaaknummer: rij.zaaknummer,
     team: rij.team,
     ontvangenOp: rij.ontvangen_op.toISOString(),
     datumVanOntvangst: kalenderdatum(rij.datum_van_ontvangst),
@@ -61,6 +63,7 @@ export const aanvragenVanJeugd = (trx: Transaction<Schema>) =>
     .leftJoin('jeugdinstemming as i', 'i.aanvraag', 'a.id')
     .select((eb) => [
       'a.id',
+      'a.zaaknummer',
       'a.team',
       'a.ontvangen_op',
       'a.datum_van_ontvangst',
@@ -198,7 +201,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdopslag {
           .executeTakeFirst()
       )?.id,
     voegAanvraagToe: async (a) => {
-      await trx
+      const { zaaknummer } = await trx
         .insertInto('jeugdaanvraag')
         .values({
           id: a.id,
@@ -211,7 +214,9 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdopslag {
           instemming_portaal_op: a.instemmingPortaalOp,
           inzending: a.inzending ?? null,
         })
-        .execute();
+        .returning('zaaknummer')
+        .executeTakeFirstOrThrow();
+      return zaaknummer;
     },
     aanvraagBijInzending: async (inzending) => {
       const rij = await aanvragenVanJeugd(trx)

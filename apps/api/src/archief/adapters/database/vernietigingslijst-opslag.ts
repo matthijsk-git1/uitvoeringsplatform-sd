@@ -32,19 +32,23 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Vernietigings
       ).map((r) => r.team),
     kandidaten: async (teams) => {
       if (teams.length === 0) return [];
-      const { rows } = await sql<{ melding: string; bekendgemaakt_op: string }>`
-        select z.melding, z.bekendgemaakt_op
+      const { rows } = await sql<{ melding: string; zaaknummer: string; bekendgemaakt_op: string }>`
+        select z.melding, z.zaaknummer, z.bekendgemaakt_op
         from (
-          select m.id as melding, ${BEKENDGEMAAKT_OP} as bekendgemaakt_op
+          select m.id as melding, m.zaaknummer, ${BEKENDGEMAAKT_OP} as bekendgemaakt_op
           from melding m
           where m.status = 'afgerond' and m.team = any(${[...teams]})) z
         where z.bekendgemaakt_op is not null
         order by z.melding`.execute(trx);
-      return rows.map((r) => ({ melding: r.melding, bekendgemaaktOp: kalenderdatum(r.bekendgemaakt_op) }));
+      return rows.map((r) => ({
+        melding: r.melding,
+        zaaknummer: r.zaaknummer,
+        bekendgemaaktOp: kalenderdatum(r.bekendgemaakt_op),
+      }));
     },
     categorieen: () => leesCategorieen(trx, 'wmo'),
     vergrendelMelding: async (id) =>
-      trx.selectFrom('melding').select('team').where('id', '=', id).forNoKeyUpdate().executeTakeFirst(),
+      trx.selectFrom('melding').select(['team', 'zaaknummer']).where('id', '=', id).forNoKeyUpdate().executeTakeFirst(),
     teamrollenVan: async (team, medewerker) =>
       (
         await trx

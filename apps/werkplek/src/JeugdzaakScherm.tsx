@@ -1,12 +1,12 @@
 import { Button } from '@nl-design-system-candidate/button-react';
 import '@nl-design-system-candidate/button-css/button.css';
 import { DataBadge } from '@nl-design-system-candidate/data-badge-react/css';
-import { Heading } from '@nl-design-system-candidate/heading-react/css';
 import { Link } from '@nl-design-system-candidate/link-react/css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
 import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { useCallback, useEffect, useState } from 'react';
+import { Schermkop } from './Schermkop';
 import { haalJeugdzaak, isVastgesteld, type Jeugdzaak, pakJeugdaanvraagOp } from './bff/jeugd';
 import { useFocusNa } from './focus-na';
 import { JeugdDossier } from './JeugdDossier';
@@ -49,11 +49,11 @@ export function JeugdzaakScherm({ id }: { id: string }) {
     void laad();
   }, [laad]);
 
-  async function oppakken() {
+  async function oppakken(aanvraag: Jeugdzaak) {
     if (bezig) return;
     zetBezig(true);
     zetBericht(undefined);
-    await naHandeling({ soort: 'info', tekst: await pakJeugdaanvraagOp(id) });
+    await naHandeling({ soort: 'info', tekst: await pakJeugdaanvraagOp(aanvraag) });
     zetBezig(false);
   }
 
@@ -68,7 +68,7 @@ export function JeugdzaakScherm({ id }: { id: string }) {
     <div className="uitvoeringsplatform-thema uitvoeringsplatform-werkplek werkplek-overzicht zaak">
       <Link href="/jeugd">Terug naar de werkvoorraad</Link>
       <div className="zaak__kop">
-        <Heading level={1}>Aanvraag {id}</Heading>
+        <Schermkop titel="Aanvraag" zaaknummer={zaak?.zaaknummer} />
         {zaak && (
           <dl>
             <dt className="uitvoeringsplatform-verborgen">Stand</dt>
@@ -80,9 +80,9 @@ export function JeugdzaakScherm({ id }: { id: string }) {
         {zaak?.stand === 'toegewezen' && (
           <Button
             purpose="primary"
-            aria-label={`Oppakken aanvraag ${id}`}
+            aria-label={`Oppakken aanvraag ${zaak.zaaknummer}`}
             disabled={bezig}
-            onClick={() => void oppakken()}
+            onClick={() => void oppakken(zaak)}
           >
             Oppakken
           </Button>

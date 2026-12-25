@@ -8,7 +8,8 @@ import { jeugdzaakMetBezwaar, jeugdzaakMetWoonplaats, jeugdzaakZonderBezwaar } f
 
 export const schema = jeugdbesluitTerVaststellingSchema;
 
-const { id, voorziening, datumVanOntvangst, beslissing, aanvrager, gezag, andereOuder } = jeugdzaakZonderBezwaar;
+const { id, zaaknummer, voorziening, datumVanOntvangst, beslissing, aanvrager, gezag, andereOuder } =
+  jeugdzaakZonderBezwaar;
 const { motivering, ingangsdatum, einddatum, omvang, redenNietViaBerichtenverkeer, vast } = conceptJeugdbesluit;
 const { hulpvraag, problemen, nodigeHulp, eigenMogelijkheden, andereWet, betrokkenheidKind, verantwoordelijke } =
   volledigeBeoordeling;
@@ -16,6 +17,7 @@ const { hulpvraag, problemen, nodigeHulp, eigenMogelijkheden, andereWet, betrokk
 /** Gezamenlijk gezag, en vastgelegd dat er geen bezwaar is gebleken: vaststellen kan. */
 export const terVaststelling: JeugdbesluitTerVaststelling = {
   id,
+  zaaknummer,
   voorziening,
   datumVanOntvangst,
   beslissing,

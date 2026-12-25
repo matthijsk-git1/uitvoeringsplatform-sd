@@ -64,6 +64,12 @@ interface Getoetst {
   readonly mediatype: Mediatype;
 }
 
+/** De documenten bij een melding, met het nummer waaronder de zaak bekend is (R-051). */
+export interface DocumentenVoorDeConsulent {
+  readonly zaaknummer: string;
+  readonly documenten: readonly DocumentVoorDeConsulent[];
+}
+
 type Uitkomst<T> = { readonly gelukt: T } | { readonly weigering: Error };
 
 /** Vaste velden van een document voor de consulent (ADR-0024 P6, aanvulling 2026-12-03); een test bewaakt ze. */
@@ -229,19 +235,20 @@ export class DocumentenBekijken {
     private readonly inhoudsopslag: Inhoudsopslag,
   ) {}
 
-  async lijst(medewerker: Medewerker, melding: string): Promise<DocumentVoorDeConsulent[]> {
+  async lijst(medewerker: Medewerker, melding: string): Promise<DocumentenVoorDeConsulent> {
     const regel = regelVoor(medewerker);
     return uit(
       await this.transacties.binnen(
         medewerker.gemeente,
-        async (opslag): Promise<Uitkomst<DocumentVoorDeConsulent[]>> => {
-          if (!(await magHet(opslag, medewerker, melding))) {
+        async (opslag): Promise<Uitkomst<DocumentenVoorDeConsulent>> => {
+          const gegevens = await opslag.haalMelding(melding);
+          if (!magBehandelen(medewerker, gegevens, DOEL)) {
             await opslag.schrijfAudit(regel('raadplegen geweigerd', 'melding', melding));
             return { weigering: new MeldingNietGevonden() };
           }
           const documenten = await opslag.documenten(melding);
           for (const d of documenten) await opslag.schrijfAudit(regel('raadplegen', 'document', d.id));
-          return { gelukt: documenten.map(voorDeConsulent) };
+          return { gelukt: { zaaknummer: gegevens.zaaknummer, documenten: documenten.map(voorDeConsulent) } };
         },
       ),
     );

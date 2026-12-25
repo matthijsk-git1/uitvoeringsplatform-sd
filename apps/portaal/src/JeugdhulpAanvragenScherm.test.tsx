@@ -41,6 +41,7 @@ describe('jeugdhulp aanvragen voor een kind (R-037)', () => {
     await vulInEnVerstuur();
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Uw aanvraag is ontvangen' })).toBeTruthy();
+    expect(screen.getByText(jeugdhulpAangevraagd.zaaknummer)).toBeTruthy();
     expect(screen.getByText('ambulante jeugdhulp voor Kyona')).toBeTruthy();
     expect(screen.getByText('16 november 2026')).toBeTruthy();
     expect(screen.getByText('11 januari 2027')).toBeTruthy();

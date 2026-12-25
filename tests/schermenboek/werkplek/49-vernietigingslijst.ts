@@ -20,7 +20,7 @@ const ADRES = '/vernietigingslijst';
 
 const tabel = (pagina: Page) => pagina.getByRole('table', { name: /^Vernietigingslijst/ });
 const openFormulier = (pagina: Page) =>
-  pagina.getByRole('button', { name: 'Uitzonderen: zaak M-4 nog niet vernietigen' }).click();
+  pagina.getByRole('button', { name: 'Uitzonderen: zaak 2026-000004 nog niet vernietigen' }).click();
 
 async function vulIn(pagina: Page): Promise<void> {
   await openFormulier(pagina);
@@ -48,9 +48,10 @@ export const scherm: Scherm = {
         [AKKOORD]: ok(beideAkkoord.zaken[0]),
       },
       handeling: async (pagina) => {
-        await pagina.getByRole('button', { name: 'Akkoord op het vernietigen van zaak M-4' }).click();
+        await pagina.getByRole('button', { name: 'Akkoord op het vernietigen van zaak 2026-000004' }).click();
       },
-      klaar: (pagina) => pagina.getByRole('status').getByText(/^Akkoord op het vernietigen van zaak M-4 is vastgelegd/),
+      klaar: (pagina) =>
+        pagina.getByRole('status').getByText(/^Akkoord op het vernietigen van zaak 2026-000004 is vastgelegd/),
     },
     {
       naam: 'uitzonderen',
@@ -83,7 +84,7 @@ export const scherm: Scherm = {
         await vulIn(pagina);
         await pagina.getByRole('button', { name: 'Zaak uitzonderen' }).click();
       },
-      klaar: (pagina) => pagina.getByRole('status').getByText(/^Zaak M-4 is uitgezonderd van vernietigen/),
+      klaar: (pagina) => pagina.getByRole('status').getByText(/^Zaak 2026-000004 is uitgezonderd van vernietigen/),
     },
     {
       naam: 'peildatum',

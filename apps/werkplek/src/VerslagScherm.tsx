@@ -1,7 +1,7 @@
+import { Schermkop } from './Schermkop';
 import { ConceptVergelijken, sessieVerlopen, toegangVerloren } from './ConceptVergelijken';
 import { Button } from '@nl-design-system-candidate/button-react';
 import '@nl-design-system-candidate/button-css/button.css';
-import { Heading } from '@nl-design-system-candidate/heading-react/css';
 import { Link } from '@nl-design-system-candidate/link-react/css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 import { Bevestiging } from '@uitvoeringsplatform/design-system/bevestiging';
@@ -550,9 +550,13 @@ export function VerslagScherm({ id, peildatum }: { id: string; peildatum: string
       <Paragraph>
         <Link href={metPeildatum(`/meldingen/${encodeURIComponent(id)}`, peildatum)}>Terug naar de zaak</Link>
       </Paragraph>
-      <Heading level={1} id={KOP} tabIndex={-1}>
-        Verslag van melding {id}
-      </Heading>
+      <Schermkop
+        titel="Verslag"
+        bij="van melding"
+        zaaknummer={stand.soort === 'gevonden' ? stand.verslag.zaaknummer : undefined}
+        id={KOP}
+        tabIndex={-1}
+      />
       {stand.soort === 'laden' && <Paragraph>Bezig met laden…</Paragraph>}
       {stand.soort === 'gesloten' && (
         <Mededeling soort="fout" rol="alert">

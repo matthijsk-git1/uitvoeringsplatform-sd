@@ -30,6 +30,7 @@ function zeven(invulling: Partial<Record<Onderwerp['letter'], Invulling>> = {}):
 /** Nog geen verslag: de zeven lege onderwerpen met de wettekst (de API schrijft dan geen auditregel). */
 export const geenVerslag: Verslag = {
   melding: 'M-1',
+  zaaknummer: '2026-000001',
   verslag: null,
   status: 'concept',
   conceptversie: null,
@@ -44,6 +45,7 @@ export const geenVerslag: Verslag = {
  */
 export const concept: Verslag = {
   melding: 'M-1',
+  zaaknummer: '2026-000001',
   verslag: 'V-1',
   status: 'concept',
   conceptversie: 1,

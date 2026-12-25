@@ -33,13 +33,14 @@ const VERZENDEN = 'verzending vastleggen';
 
 /** De vastgestelde tekst om af te drukken. Zonder laatste dag voor bezwaar: die volgt pas uit de dag van verzending. */
 export interface Besluitbrief extends VastgesteldJeugdbesluit {
-  readonly aanvraag: string;
+  /** Het zaaknummer (R-051 van wmo-melding). */
+  readonly zaaknummer: string;
   /** De naam van de aanvrager. */
   readonly aan: string;
 }
 
 export const BRIEF_VELDEN = [
-  'aanvraag',
+  'zaaknummer',
   'aan',
   ...VASTGESTELD_BESLUIT_VELDEN,
 ] as const satisfies readonly (keyof Besluitbrief)[];
@@ -110,7 +111,9 @@ export class BesluitPerPost {
         await aanvrager.legVast(opslag, uitkomst);
         const reden = redenVoorBevoegdheid(uitkomst);
         if (reden !== null) return { weigering: new JeugdinvoerGeweigerd(reden) };
-        return { klaar: { aanvraag: id, aan: naamVan(await opslag.wieIs(paar.ouder)), ...ligt.besluit } };
+        return {
+          klaar: { zaaknummer: aanvraag.zaaknummer, aan: naamVan(await opslag.wieIs(paar.ouder)), ...ligt.besluit },
+        };
       },
       JEUGDBESLUIT,
     );

@@ -1,6 +1,5 @@
 import { Button } from '@nl-design-system-candidate/button-react';
 import '@nl-design-system-candidate/button-css/button.css';
-import { Heading } from '@nl-design-system-candidate/heading-react/css';
 import { Link } from '@nl-design-system-candidate/link-react/css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 // Een mededeling, zoals een fout of een bevestiging; niet te verwarren met een Wmo-melding.
@@ -8,6 +7,7 @@ import { Keuzelijst } from '@uitvoeringsplatform/design-system/keuzelijst';
 import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { Veld, type Veldkoppeling } from '@uitvoeringsplatform/design-system/veld';
 import { type FormEvent, type ReactNode, useEffect, useId, useRef, useState } from 'react';
+import { Schermkop } from './Schermkop';
 import { metPeildatum } from './adres';
 import { BffFout } from './bff/basis';
 import { HERVERDEELREDENEN } from './bff/herverdelen';
@@ -95,7 +95,7 @@ export function OverdragenScherm({ domein, peildatum }: { domein: Overdraagdomei
 
   return (
     <>
-      <Heading level={1}>Werk overdragen</Heading>
+      <Schermkop titel="Werk overdragen" />
       <Paragraph>
         Draag in één keer het werk van een consulent over aan een andere consulent in hetzelfde team, bijvoorbeeld bij
         afwezigheid.

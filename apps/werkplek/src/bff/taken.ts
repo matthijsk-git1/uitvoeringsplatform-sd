@@ -17,6 +17,7 @@ const mijnTaakSchema = z.object({
     'besluit versturen',
   ]),
   melding: z.string(),
+  zaaknummer: z.string(),
   correctieverzoek: z.string().nullable(),
   /** Bij een taak `retourbericht` (R-032): waarom ze ontstond, en bij een afkeur de retourcodes van de keten. */
   retourbericht: z

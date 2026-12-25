@@ -1,10 +1,10 @@
-import { Heading } from '@nl-design-system-candidate/heading-react/css';
 import { Link } from '@nl-design-system-candidate/link-react/css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
 import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { Tabel } from '@uitvoeringsplatform/design-system/tabel';
 import { type ComponentProps, type ReactNode, useEffect, useState } from 'react';
+import { Schermkop } from './Schermkop';
 import { DOMEINWOORD } from './beheerhandeling';
 import { BffFout } from './bff/basis';
 import { haalInrichting, type Inrichting } from './bff/inrichting';
@@ -34,7 +34,7 @@ export function BeheerInrichtingScherm() {
   const waaromNiet = WAAROM_NIET[gegevens.soort];
   return (
     <>
-      <Heading level={1}>Inrichting van de gemeente</Heading>
+      <Schermkop titel="Inrichting van de gemeente" />
       <Paragraph>
         Hier zie je hoe je gemeente is ingericht. Je kunt hier niets wijzigen. Klopt er iets niet, geef dat dan door aan
         de leverancier.

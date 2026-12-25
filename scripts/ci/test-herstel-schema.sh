@@ -287,6 +287,9 @@ sql_proef "update team set naam = 'Proefteam na de back-up' where id = '$merktek
   insert into team (id, naam) values ('$merkteken-NA', 'Proefteam van na de back-up');
   update gemeente_instelling set toets = 'nooit'"
 aanvraag_met_concept "$merkteken-A-NA"
+# Het zaaknummer kent de inwoner (R-051): ook dat komt na het herstel niet bij een andere zaak terecht.
+volgnummer_van() { sql_proef "select substring(zaaknummer from 6)::int from melding where id = '$1'"; }
+volgnummer_na=$(volgnummer_van "$merkteken-A-NA")
 # Wat de geschiedenis van de inrichting en de audit over een tabel zeggen (R-050; ADR-0051, migratie 0065).
 inrichting_spoor() { # tabel
   sql_proef "select (select string_agg(concat_ws(' ', g.soort, g.oud->>'toets', g.nieuw->>'toets'), ', ' order by g.id)
@@ -330,6 +333,9 @@ geval "de app-rol voegt na het herstel toe aan aanvraag en leest de instelling, 
     and not has_table_privilege('aanvraag', 'UPDATE') and not has_table_privilege('gemeente_instelling', 'UPDATE')" 2>&1)" t
 geval "de reeksen van de toewijzing gaan niet terug: een nummer van na de back-up komt niet opnieuw" \
   "$(sql_proef "select concat_ws(' ', $nummers)")" "5 5 5 5"
+sql_proef "insert into melding (id, meldingsdatum, team) values ('$merkteken-B', '2027-02-10', '$merkteken')"
+geval "het zaaknummer van een zaak van na de back-up komt niet bij een andere zaak" \
+  "$(volgnummer_van "$merkteken-B")" "$((volgnummer_na + 1))"
 sql_proef "update team set naam = 'Proefteam na het herstel' where id = '$merkteken'"
 geval "de trigger werkt na het herstel" \
   "$(sql_proef "select count(*) from team_geschiedenis where team = '$merkteken' and naam = 'Proefteam na het herstel'")" 1

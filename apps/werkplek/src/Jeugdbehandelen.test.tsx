@@ -171,7 +171,7 @@ describe('de andere ouder met gezag (R-040)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Vastleggen' }));
 
     expect(
-      await screen.findByText('Aanvraag JA-1 is niet (meer) aan jou toegewezen. De uitkomst is niet vastgelegd.'),
+      await screen.findByText('Deze aanvraag is niet (meer) aan jou toegewezen. De uitkomst is niet vastgelegd.'),
     ).toBeTruthy();
     expect((await screen.findByRole('alert')).textContent).toMatch(/niet gevonden of niet aan jou toegewezen/);
     expect(screen.queryByText(jeugdzaak.hulpvraag)).toBeNull();
@@ -380,7 +380,7 @@ describe('de documenten (R-042)', () => {
     bff.routes[DOCUMENTEN] = ok(jeugddocumenten);
     await openen();
 
-    const tabel = screen.getByRole('table', { name: 'Documenten bij aanvraag JA-1' });
+    const tabel = screen.getByRole('table', { name: 'Documenten bij aanvraag 2026-000041' });
     expect(
       within(tabel)
         .getAllByRole('row')
@@ -397,7 +397,7 @@ describe('de documenten (R-042)', () => {
 
   it('toevoegen: alleen de soort en de inhoud, geen bestandsnaam', async () => {
     bff.routes[DOCUMENTEN] = ok(geenJeugddocumenten);
-    const nieuw: Jeugddocument = { ...(jeugddocumenten[0] as Jeugddocument), vrijgegevenOp: null };
+    const nieuw: Jeugddocument = { ...(jeugddocumenten.documenten[0] as Jeugddocument), vrijgegevenOp: null };
     bff.routes[TOEVOEGEN] = () => ({ status: 201, lichaam: nieuw });
     await openen();
     expect(screen.getByText('Er zijn nog geen documenten bij deze aanvraag.')).toBeTruthy();
@@ -424,7 +424,7 @@ describe('de documenten (R-042)', () => {
     await screen.findByRole('alert');
     expect(vraagt()).toBe(true);
 
-    bff.routes[TOEVOEGEN] = () => ({ status: 201, lichaam: { ...jeugddocumenten[0], vrijgegevenOp: null } });
+    bff.routes[TOEVOEGEN] = () => ({ status: 201, lichaam: { ...jeugddocumenten.documenten[0], vrijgegevenOp: null } });
     await klik('Document toevoegen');
     await screen.findByText(/^Het document is toegevoegd/);
     expect(vraagt()).toBe(false);
@@ -442,7 +442,7 @@ describe('de documenten (R-042)', () => {
 
   it('vrijgeven: na bevestigen, en daarna ziet de ouder het', async () => {
     bff.routes[DOCUMENTEN] = ok(jeugddocumenten);
-    bff.routes[VRIJGEVEN] = ok({ ...jeugddocumenten[1], vrijgegevenOp: '2027-02-17T10:00:00.000Z' });
+    bff.routes[VRIJGEVEN] = ok({ ...jeugddocumenten.documenten[1], vrijgegevenOp: '2027-02-17T10:00:00.000Z' });
     await openen();
     await klik('Vrijgeven: 2. Verslag van een hulpverlener');
     expect(verstuurd(VRIJGEVEN)).toEqual([]);

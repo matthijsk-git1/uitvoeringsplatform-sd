@@ -53,13 +53,14 @@ export const JEUGDAANVRAAG_INGETROKKEN_VELDEN = [
 
 /** De bevestiging om af te drukken. Zonder adres, zoals de brief met een besluit (JG-I5). */
 export interface Jeugdintrekkingsbrief extends Jeugdintrekkingsbevestiging {
-  readonly aanvraag: string;
+  /** Het zaaknummer (R-051 van wmo-melding). */
+  readonly zaaknummer: string;
   /** De naam van de ouder die aanvroeg. */
   readonly aan: string;
 }
 
 export const JEUGDINTREKKINGSBRIEF_VELDEN = [
-  'aanvraag',
+  'zaaknummer',
   'aan',
   ...JEUGDINTREKKINGSBEVESTIGING_VELDEN,
 ] as const satisfies readonly (keyof Jeugdintrekkingsbrief)[];
@@ -141,7 +142,7 @@ export class JeugdaanvraagIntrekken {
       const zaak = await zaakdeelVan(opslag, aanvraag, dagtekening);
       return {
         klaar: {
-          aanvraag: id,
+          zaaknummer: aanvraag.zaaknummer,
           aan: naamVan(await opslag.wieIs(aanvraag.aanvrager)),
           ...bevestigJeugdintrekking(mag.klaar, overAanvraag(zaak), dagtekening),
         },

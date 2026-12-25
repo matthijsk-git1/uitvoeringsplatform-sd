@@ -118,12 +118,12 @@ const invoer = (kind: string) => ({
   instemmingPortaal: true,
 });
 /** Karolien vraagt aan; daarna een lege audit en geen vaststellingen, zodat een test alleen het vervolg ziet. */
-async function aangevraagd(): Promise<{ id: string; ouder: string; jeugdige: string }> {
-  const { id } = await aanvragen.vraagAan(KAROLIEN, invoer(await sleutelVanKyona()));
+async function aangevraagd(): Promise<{ id: string; zaaknummer: string; ouder: string; jeugdige: string }> {
+  const { id, zaaknummer } = await aanvragen.vraagAan(KAROLIEN, invoer(await sleutelVanKyona()));
   const wie = (bsn: string) => opslag.personen.find((p) => p.bsn === bsn)?.id ?? '';
   opslag.audit = [];
   opslag.vaststellingen = [];
-  return { id, ouder: wie(KAROLIEN.bsn), jeugdige: wie(KYONA.bsn) };
+  return { id, zaaknummer, ouder: wie(KAROLIEN.bsn), jeugdige: wie(KYONA.bsn) };
 }
 const regels = () => opslag.audit.map(({ regel }) => regel);
 const uitkomsten = () => opslag.vaststellingen.map((v) => [v.handeling, v.antwoord, v.uitkomst]);
@@ -782,11 +782,12 @@ describe('het e-mailadres bij de eerste aanvraag (GC-233; R-021 van wmo-melding,
 
 describe('de eigen aanvragen', () => {
   it('Karolien ziet haar aanvraag in de lijst en in het geheel', async () => {
-    const { id, ouder, jeugdige } = await aangevraagd();
+    const { id, zaaknummer, ouder, jeugdige } = await aangevraagd();
 
     expect(await eigen.bekijk(KAROLIEN)).toEqual([
       {
         id,
+        zaaknummer,
         voornaam: 'Kyona',
         voorziening: 'ambulante jeugdhulp',
         datumVanOntvangst: '2027-02-08',

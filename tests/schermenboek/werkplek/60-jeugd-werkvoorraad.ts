@@ -26,7 +26,7 @@ export const scherm: Scherm = {
     },
     {
       naam: 'opgepakt',
-      beschrijving: 'JA-1 opgepakt: het bericht erboven, en de aanvraag is in behandeling, zonder knop',
+      beschrijving: '2026-000041 opgepakt: het bericht erboven, en de aanvraag is in behandeling, zonder knop',
       adres: '/',
       bff: {
         [LIJST]: (eerder) =>
@@ -37,8 +37,8 @@ export const scherm: Scherm = {
           ),
         [OPPAKKEN]: ok({ id: 'JA-1', stand: 'in behandeling' }),
       },
-      handeling: (pagina) => pagina.getByRole('button', { name: 'Oppakken aanvraag JA-1' }).click(),
-      klaar: (pagina) => pagina.getByRole('status').getByText(/JA-1/),
+      handeling: (pagina) => pagina.getByRole('button', { name: 'Oppakken aanvraag 2026-000041' }).click(),
+      klaar: (pagina) => pagina.getByRole('status').getByText(/2026-000041/),
     },
     {
       naam: 'besloten',

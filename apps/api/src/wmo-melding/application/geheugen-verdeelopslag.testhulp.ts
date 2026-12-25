@@ -6,6 +6,7 @@ import type { Status } from '../domain/status.js';
 import type { Teamrol } from '../domain/team.js';
 import type { Verdeelregel } from '../domain/verdelen.js';
 import { MeldingBezet } from '../../bezet/melding-bezet.js';
+import { zaaknummerBij } from '../../testhulp/zaaknummer.testhulp.js';
 import type {
   NieuweOverdrachttaak,
   NieuweToewijzing,
@@ -114,7 +115,12 @@ export class GeheugenVerdeelopslag implements Verdeeltransacties {
       meldingenVan: async (team, consulent) =>
         this.meldingen
           .filter((m) => m.team === team && m.toegewezenAan === consulent)
-          .map((m) => ({ id: m.id, status: m.status, openTaak: m.openTaak ?? false })),
+          .map((m) => ({
+            id: m.id,
+            zaaknummer: zaaknummerBij(m.id),
+            status: m.status,
+            openTaak: m.openTaak ?? false,
+          })),
       voegTaakToe: async (taak) => void this.taken.push(taak),
       schrijfAudit: async (regel) => void this.audit.push({ gemeente, regel }),
     };

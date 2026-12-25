@@ -152,6 +152,7 @@ export class MeldingInzien {
     const { hulpvraag, eersteVerstrekking, taken, documenttijden } = inhoud;
     return {
       id: regel.id,
+      zaaknummer: regel.zaaknummer,
       meldingsdatum: regel.meldingsdatum,
       status: regel.status,
       termijn: regel.termijn,

@@ -51,6 +51,8 @@ import {
 interface Schema {
   melding: {
     id: string;
+    /** Uit de reeks van de gemeente (migratie 0080, R-051). */
+    zaaknummer: ColumnType<string, never, never>;
     meldingsdatum: string;
     toegewezen_aan: string | null;
     team: string;
@@ -149,6 +151,7 @@ interface Schema {
   /** Migratie 0045 (R-037 van jeugd). */
   jeugdaanvraag: {
     id: string;
+    zaaknummer: ColumnType<string, never, never>;
     team: string;
     weg: string;
     ontvangen_op: string;

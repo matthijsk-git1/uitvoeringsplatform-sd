@@ -47,6 +47,8 @@ export interface Meldinginvoer {
 
 export interface Ingediend {
   readonly id: string;
+  /** Het zaaknummer (R-051). */
+  readonly zaaknummer: string;
   readonly domein: 'wmo';
   readonly status: 'nieuw';
   readonly meldingsdatum: Kalenderdatum;
@@ -73,8 +75,9 @@ export class NamensEenAnderUit extends Error {
 
 const DOEL: Doel = 'melden';
 
-const alsIngediend = (id: string, meldingsdatum: Kalenderdatum): Ingediend => ({
+const alsIngediend = (id: string, zaaknummer: string, meldingsdatum: Kalenderdatum): Ingediend => ({
   id,
+  zaaknummer,
   domein: 'wmo',
   status: 'nieuw',
   meldingsdatum,
@@ -140,7 +143,7 @@ export class MeldingIndienen {
         if (adres instanceof OngeldigEmailadres) throw adres;
         const eerder = inzending === undefined ? undefined : await opslag.meldingBijInzending(inzending);
         if (eerder !== undefined) return this.#herhaald(opslag, inwoner, invoer, adres, eerder, id);
-        await opslag.voegMeldingToe({
+        const zaaknummer = await opslag.voegMeldingToe({
           id,
           meldingsdatum,
           ontvangenOp,
@@ -158,7 +161,7 @@ export class MeldingIndienen {
         // Hoort bij de handeling melding indienen; geen eigen auditregel (ADR-0028).
         if (invoer.instemmingPortaal === true) await opslag.voegInstemmingToe(melder.persoon, ontvangenOp);
         await legEersteVoorkeurVast(opslag, inwoner, melder.persoon, adres, ontvangenOp);
-        const ingediend = alsIngediend(id, meldingsdatum);
+        const ingediend = alsIngediend(id, zaaknummer, meldingsdatum);
         // De bevestiging als bericht in het portaal (R-021, ADR-0031): alleen voor zichzelf en met instemming
         // (B-007 art. 2:8), toegankelijk op het moment van ontvangst. [Q] Namens een ander: aan wie, en per post.
         // Een eigen ID, niet afgeleid van de melding: de link in de kennisgeving noemt het (ADR-0031, aanvulling
@@ -250,7 +253,10 @@ export class MeldingIndienen {
       doel: DOEL,
     });
     return zelfde
-      ? { soort: 'herhaald', ingediend: alsIngediend(eerder.id, kalenderdatum(eerder.meldingsdatum)) }
+      ? {
+          soort: 'herhaald',
+          ingediend: alsIngediend(eerder.id, eerder.zaaknummer, kalenderdatum(eerder.meldingsdatum)),
+        }
       : { soort: 'geweigerd' };
   }
 }

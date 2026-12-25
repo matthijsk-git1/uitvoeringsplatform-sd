@@ -1,5 +1,6 @@
 import type { Page } from 'playwright';
 import { teamnaam, uniekId } from '../../drivers/context.ts';
+import { zaaknummerVan } from '../../drivers/database/zaaknummers.ts';
 import { PEILDATUM, type Scherm, TESTGEBRUIKERS, url } from './scherm.ts';
 
 // De teamwerkvoorraad (T1): een teamleider ziet de meldingen van de eigen teams, toegewezen of niet. Elk een eigen
@@ -20,8 +21,11 @@ const teamleider = TESTGEBRUIKERS.teamleider;
 const consulent = TESTGEBRUIKERS.consulent;
 const beide = TESTGEBRUIKERS['consulent en teamleider'];
 
+/** Hoe het scherm deze melding noemt (R-051). */
+const nummer = (melding: string, gemeente: string = teamleider.gemeente) => zaaknummerVan(gemeente, uniekId(melding));
+
 /** Het formulier onder de regel van de melding die nog aan niemand is toegewezen. */
-const toewijzen = (pagina: Page) => pagina.getByRole('form', { name: `Melding ${uniekId(NIET_TOEGEWEZEN)} toewijzen` });
+const toewijzen = (pagina: Page) => pagina.getByRole('form', { name: /^Melding [0-9-]+ toewijzen$/ });
 
 /** Kiest de consulent op naam (de testgegevens geven elk teamlid zijn synthetische naam). */
 async function kiesConsulent(pagina: Page): Promise<void> {
@@ -51,8 +55,8 @@ export const scherm: Scherm = {
         await pagina.goto(url(`/team?peildatum=${PEILDATUM}`));
         await pagina.getByRole('combobox', { name: 'Team', exact: true }).selectOption({ label: teamnaam(TEAM_NOORD) });
         const tabel = pagina.getByRole('table', { name: /^Teamwerkvoorraad/ });
-        await tabel.getByRole('cell', { name: uniekId(TOEGEWEZEN), exact: true }).waitFor();
-        await tabel.getByRole('cell', { name: uniekId(NIET_TOEGEWEZEN), exact: true }).waitFor();
+        await tabel.getByRole('cell', { name: await nummer(TOEGEWEZEN), exact: true }).waitFor();
+        await tabel.getByRole('cell', { name: await nummer(NIET_TOEGEWEZEN), exact: true }).waitFor();
         await pagina.getByText('Doel: termijnen bewaken.', { exact: true }).waitFor();
       },
     },
@@ -60,7 +64,7 @@ export const scherm: Scherm = {
       naam: 'toewijzen: het formulier onder de regel',
       async zet(pagina) {
         await pagina
-          .getByRole('button', { name: `Toewijzen melding ${uniekId(NIET_TOEGEWEZEN)}`, exact: true })
+          .getByRole('button', { name: `Toewijzen melding ${await nummer(NIET_TOEGEWEZEN)}`, exact: true })
           .click();
         await toewijzen(pagina).getByRole('combobox', { name: 'Consulent' }).waitFor();
       },
@@ -90,7 +94,7 @@ export const scherm: Scherm = {
         await toewijzen(pagina).getByRole('button', { name: 'Bevestigen' }).click();
         await pagina
           .getByRole('status')
-          .getByText(`Melding ${uniekId(NIET_TOEGEWEZEN)} is toegewezen aan ${consulent.naam}`)
+          .getByText(`Melding ${await nummer(NIET_TOEGEWEZEN)} is toegewezen aan ${consulent.naam}`)
           .waitFor();
       },
     },
@@ -102,7 +106,7 @@ export const scherm: Scherm = {
         await pagina.getByRole('combobox', { name: 'Team', exact: true }).selectOption({ label: teamnaam(TEAM_WEST) });
         await pagina
           .getByRole('table', { name: /^Teamwerkvoorraad/ })
-          .getByRole('cell', { name: uniekId(BIJ_WEST), exact: true })
+          .getByRole('cell', { name: await nummer(BIJ_WEST, beide.gemeente), exact: true })
           .waitFor();
         await pagina
           .getByRole('navigation', { name: 'Werkplek' })

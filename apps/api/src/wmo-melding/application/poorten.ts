@@ -10,6 +10,8 @@ import type { LidMetNaam, Lidmaatschap } from '../domain/team.js';
 
 export interface MeldingGegevens {
   readonly id: string;
+  /** Het nummer waaronder de zaak bekend is (R-051); geeft nooit toegang. */
+  readonly zaaknummer: string;
   /** JJJJ-MM-DD */
   readonly meldingsdatum: string;
   /** Intern ID van de consulent (sub uit het token). */
@@ -66,6 +68,8 @@ export interface OpenTaak {
   readonly id: string;
   readonly soort: Taaksoort;
   readonly melding: string;
+  /** Het zaaknummer van de melding (R-051). */
+  readonly zaaknummer: string;
   readonly correctieverzoek: string | null;
   /** Bij een taak `retourbericht` de aanleiding en de retourcodes, anders null of afwezig. */
   readonly retourbericht?: Retourtaak | null;

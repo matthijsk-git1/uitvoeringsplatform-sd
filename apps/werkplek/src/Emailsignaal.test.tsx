@@ -28,7 +28,7 @@ describe('het signaal over e-mail die niet verstuurd is', () => {
       within(signaal)
         .getAllByRole('listitem')
         .map((li) => li.textContent),
-    ).toEqual(['M-9', 'M-1']);
+    ).toEqual(['2026-000009', '2026-000001']);
     expect(signaal.textContent).toContain('Het systeem blijft het proberen');
     const tabel = await screen.findByRole('table', { name: /^Teamwerkvoorraad/ });
     expect(signaal.compareDocumentPosition(tabel) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();

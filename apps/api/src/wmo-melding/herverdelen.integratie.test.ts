@@ -384,7 +384,10 @@ describe('POST /teams/:team/overdragen (R-010)', () => {
     expect(await antwoord.json()).toEqual({
       team: id('noord'),
       consulent: sub('daan'),
-      meldingen: [id('R-1'), id('R-2')],
+      meldingen: [
+        { id: id('R-1'), zaaknummer: expect.stringMatching(/^\d{4}-\d{6}$/) },
+        { id: id('R-2'), zaaknummer: expect.stringMatching(/^\d{4}-\d{6}$/) },
+      ],
     });
     expect([await toegewezen('R-1'), await toegewezen('R-2'), await toegewezen('R-3')]).toEqual([
       sub('daan'),

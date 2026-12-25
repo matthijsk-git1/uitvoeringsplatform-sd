@@ -3,7 +3,7 @@ import type { Contactkanaal } from '../../../dsl/poorten.ts';
 import { bsnBij } from '../../bsn.ts';
 import { legIdVast } from '../../context.ts';
 import { kalenderdatum } from '../datum.ts';
-import { type Handeling, werkplek } from './browser.ts';
+import { type Handeling, idsBijNummers, werkplek } from './browser.ts';
 
 // Het contactmoment (R-019; W8, plan-werkplek-contactmoment.md), op `/contactmoment`: vastleggen, en daarna in
 // hetzelfde scherm registreren als melding. Het ID van het contactmoment en het tijdstip staan niet op het scherm
@@ -141,8 +141,9 @@ export const registreerAlsMelding: Handeling<'registreerAlsMelding'> = async (in
   }
 
   const kaart = pagina.getByRole('region', { name: 'Geregistreerd als melding' });
-  const melding = (await waardeBij(kaart, 'Melding').innerText()).trim();
-  if (melding === '') throw new Error('Geregistreerd, maar het scherm noemt geen melding');
+  const nummer = (await waardeBij(kaart, 'Zaaknummer').innerText()).trim();
+  const melding = (await idsBijNummers(pagina, [nummer])).get(nummer);
+  if (melding === undefined) throw new Error('Geregistreerd, maar het scherm noemt geen zaaknummer van een melding');
   legIdVast(melding);
   return { melding, meldingsdatum: kalenderdatum(await waardeBij(kaart, 'Meldingsdatum').innerText()) };
 };

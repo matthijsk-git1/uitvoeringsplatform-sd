@@ -5,6 +5,7 @@ import {
   wachtOpRetourtaakAlsTestgegeven,
 } from '../../drivers/database/testgegevens-via-de-database.ts';
 import { vandaag } from '../../dsl/raadplegingen.ts';
+import { zaaknummerVan } from '../../drivers/database/zaaknummers.ts';
 import { type Scherm, TESTGEBRUIKERS, uitkomstInBeeld, url } from './scherm.ts';
 
 // De aanvraag en het besluit (R-025, R-028 tot en met R-030): Besluit voorbereiden (W6) van de consulent en Besluiten
@@ -29,6 +30,9 @@ const WACHT_OP_DE_VERZENDER_MS = 60_000;
 
 const MELDING = 'T-besluit';
 const { naam: consulent, gemeente } = TESTGEBRUIKERS.consulent;
+
+/** Hoe het scherm deze melding noemt (R-051). */
+const zaaknummer = () => zaaknummerVan(gemeente, uniekId(MELDING));
 
 export const scherm: Scherm = {
   wie: 'consulent',
@@ -114,7 +118,7 @@ export const scherm: Scherm = {
         await pagina.getByRole('navigation', { name: 'Werkplek' }).getByRole('link', { name: 'Besluiten' }).waitFor();
         await pagina
           .getByRole('table', { name: /^Besluiten/ })
-          .getByRole('link', { name: uniekId(MELDING), exact: true })
+          .getByRole('link', { name: await zaaknummer(), exact: true })
           .waitFor();
       },
     },
@@ -124,7 +128,7 @@ export const scherm: Scherm = {
       async zet(pagina) {
         await pagina
           .getByRole('table', { name: /^Besluiten/ })
-          .getByRole('link', { name: uniekId(MELDING), exact: true })
+          .getByRole('link', { name: await zaaknummer(), exact: true })
           .click();
         await pagina.getByRole('button', { name: 'Goedkeuren' }).waitFor();
       },
@@ -215,13 +219,13 @@ export const scherm: Scherm = {
         }
         await pagina.goto(url('/taken'));
         await pagina.getByRole('heading', { level: 1, name: 'Mijn taken' }).waitFor();
-        await pagina.getByRole('button', { name: nietOpnieuwVersturen(id) }).waitFor();
+        await pagina.getByRole('button', { name: nietOpnieuwVersturen(await zaaknummer()) }).waitFor();
       },
     },
     {
       naam: 'mijn taken: afhandelen zonder opnieuw te versturen, zonder reden: een fout bij het veld',
       async zet(pagina) {
-        await pagina.getByRole('button', { name: nietOpnieuwVersturen(uniekId(MELDING)) }).click();
+        await pagina.getByRole('button', { name: nietOpnieuwVersturen(await zaaknummer()) }).click();
         await pagina.getByRole('button', { name: 'Taak afhandelen', exact: true }).click();
         await pagina.getByText('Vul een reden in.').waitFor();
       },
@@ -229,14 +233,13 @@ export const scherm: Scherm = {
     {
       naam: 'mijn taken: de taak retourbericht afgehandeld met een reden',
       async zet(pagina) {
-        const id = uniekId(MELDING);
         await pagina
           .getByRole('textbox', { name: 'Reden', exact: true })
           .fill('Synthetisch: de toegankelijkheidscheck ruimt de taak op.');
         await pagina.getByRole('button', { name: 'Taak afhandelen', exact: true }).click();
         await pagina
           .getByRole('status')
-          .getByText(`De taak bij melding ${id} is afgehandeld. Er is niets opnieuw verstuurd.`)
+          .getByText(`De taak bij melding ${await zaaknummer()} is afgehandeld. Er is niets opnieuw verstuurd.`)
           .waitFor();
       },
     },
@@ -254,6 +257,6 @@ async function openBesluit(pagina: Page): Promise<void> {
 }
 
 /** De knop "Niet opnieuw versturen" in de regel van de taak bij deze melding. */
-function nietOpnieuwVersturen(id: string): string {
-  return `Niet opnieuw versturen: taak bij melding ${id} afhandelen met een reden`;
+function nietOpnieuwVersturen(nummer: string): string {
+  return `Niet opnieuw versturen: taak bij melding ${nummer} afhandelen met een reden`;
 }

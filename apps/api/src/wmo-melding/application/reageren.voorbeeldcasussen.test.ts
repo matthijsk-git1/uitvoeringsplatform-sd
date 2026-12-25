@@ -11,6 +11,7 @@ import { EigenZaakInzien, type PortaalLezer } from './eigen-zaak-inzien.js';
 import { GeheugenVerslagopslag } from './geheugen-verslagopslag.testhulp.js';
 import { ConceptInzien } from './verslag-opstellen.js';
 import { VerslagReageren } from './verslag-reageren.js';
+import { zaaknummerBij } from '../../testhulp/zaaknummer.testhulp.js';
 
 // Golden cases GC-084 t/m GC-088 en GC-095: reageren op het verslag en "mijn zaak" (R-014, R-015, R-016;
 // besluiten-briefing-d.md punt 4, 8, 13 en 20; ADR-0029). Gemeente Vlietdorp; ID's synthetisch [A]. M-1 is van
@@ -31,7 +32,14 @@ const onderwerp = (letter: string): Onderwerp => ({
 function opzet({ verstrekt, peildatum }: { verstrekt: boolean; peildatum: string }) {
   const opslag = new GeheugenVerslagopslag();
   opslag.meldingen = [
-    { id: 'M-1', meldingsdatum: '2026-11-02', toegewezenAan: 'C-15', status: 'in behandeling', team: 'T-V1' },
+    {
+      id: 'M-1',
+      zaaknummer: '2027-000001',
+      meldingsdatum: '2026-11-02',
+      toegewezenAan: 'C-15',
+      status: 'in behandeling',
+      team: 'T-V1',
+    },
   ];
   opslag.cliënten.set('M-1', 'P-1');
   opslag.zetConcept('M-1', 'V-1', LETTERS.map(onderwerp));
@@ -48,6 +56,7 @@ function opzet({ verstrekt, peildatum }: { verstrekt: boolean; peildatum: string
       id === 'M-1'
         ? {
             id,
+            zaaknummer: zaaknummerBij(id),
             meldingsdatum: '2026-11-02',
             status: 'in behandeling',
             hulpvraag: null,

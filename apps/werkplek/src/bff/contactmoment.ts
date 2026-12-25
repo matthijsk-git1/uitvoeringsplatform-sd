@@ -38,6 +38,7 @@ export const vastgelegdSchema = z.object({
 export const geregistreerdSchema = z.object({
   contactmoment: z.string(),
   melding: z.string(),
+  zaaknummer: z.string(),
   /** De dag van het contactmoment (besluit B4). */
   meldingsdatum: z.string(),
   /**

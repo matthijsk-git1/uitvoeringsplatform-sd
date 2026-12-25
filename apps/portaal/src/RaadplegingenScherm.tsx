@@ -5,6 +5,7 @@ import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { useEffect, useState } from 'react';
 import { haalRaadplegingen, type Raadpleging } from './bff';
 import { datum } from './opmaak';
+import { Schermkop } from './Schermkop';
 
 // P5 Wie zag mijn gegevens (R-024, ADR-0036; docs/ontwerp/plan-wie-zag-mijn-gegevens.md, WZ1 tot en met WZ12). Per dag:
 // datum, de rol (geen naam, geen team), bekeken of vastgelegd, het aantal keer en het doel in gewone taal (WZ9), en de
@@ -51,7 +52,7 @@ export function RaadplegingenScherm() {
       <Paragraph>
         <Link href="/">Terug naar mijn zaken</Link>
       </Paragraph>
-      <Heading level={1}>Wie zag mijn gegevens?</Heading>
+      <Schermkop titel="Wie zag mijn gegevens?" />
       <Paragraph>
         Elke keer dat de gemeente uw gegevens bekijkt, vastlegt of aan een zorgaanbieder geeft, leggen we vast wanneer,
         in welke rol en waarvoor. Hieronder ziet u dat per dag.

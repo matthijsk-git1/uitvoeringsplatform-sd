@@ -1,10 +1,10 @@
-import { Heading } from '@nl-design-system-candidate/heading-react/css';
 import { Link } from '@nl-design-system-candidate/link-react/css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
 import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { Tabel } from '@uitvoeringsplatform/design-system/tabel';
 import { useEffect, useState } from 'react';
+import { Schermkop } from './Schermkop';
 import { haalJeugdbesluiten, type Jeugdbesluiten } from './bff/jeugdbesluit';
 import { datum, datumOfOnbekend } from './opmaak';
 import './overzicht.css';
@@ -14,7 +14,7 @@ import './werkvoorraad.css';
 // het kind; één auditregel per aanvraag. Los van de besluiten van de Wmo.
 
 const KOLOMMEN = [
-  { kop: 'Aanvraag', smal: 'vrij' },
+  { kop: 'Aanvraag', smal: 'vrij', heel: true },
   { kop: 'Voorziening' },
   { kop: 'Ontvangen op' },
   { kop: 'Besluit uiterlijk' },
@@ -37,7 +37,7 @@ export function JeugdbesluitenScherm() {
   return (
     <div className="uitvoeringsplatform-thema uitvoeringsplatform-werkplek werkplek-overzicht werkvoorraad">
       <div className="werkvoorraad__titel">
-        <Heading level={1}>Besluiten Jeugd</Heading>
+        <Schermkop titel="Besluiten Jeugd" />
       </div>
       {stand === undefined && <p role="status">Besluiten ophalen…</p>}
       {stand === 'fout' && (
@@ -61,7 +61,7 @@ export function JeugdbesluitenScherm() {
                   sleutel: b.id,
                   cellen: [
                     <Link key="id" href={`/jeugd/besluiten/${encodeURIComponent(b.id)}`}>
-                      {b.id}
+                      {b.zaaknummer}
                     </Link>,
                     b.voorziening,
                     <time key="ontvangen" dateTime={b.datumVanOntvangst}>

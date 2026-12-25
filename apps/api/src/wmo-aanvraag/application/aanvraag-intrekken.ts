@@ -50,13 +50,14 @@ export const INGETROKKEN_VELDEN = [
 
 /** De bevestiging om af te drukken. Zonder adres, zoals de brief met een besluit: [Q] in R-030. */
 export interface Intrekkingsbrief extends Intrekkingsbevestiging {
-  readonly melding: string;
+  /** Het zaaknummer (R-051). */
+  readonly zaaknummer: string;
   /** De naam van de cliënt. */
   readonly aan: string;
 }
 
 export const INTREKKINGSBRIEF_VELDEN = [
-  'melding',
+  'zaaknummer',
   'aan',
   ...INTREKKINGSBEVESTIGING_VELDEN,
 ] as const satisfies readonly (keyof Intrekkingsbrief)[];
@@ -106,13 +107,13 @@ export class AanvraagIntrekken {
 
   /** De brief voor wie geen bericht in het portaal kreeg; zo vaak als nodig. */
   openBrief(medewerker: Medewerker, melding: string): Promise<Intrekkingsbrief> {
-    return this.#bijAanvraag(medewerker, melding, OPENEN, async (opslag, aanvraag, cliënt) => {
+    return this.#bijAanvraag(medewerker, melding, OPENEN, async (opslag, aanvraag, cliënt, zaaknummer) => {
       const intrekking = await opslag.intrekking(aanvraag.id);
       if (intrekking === undefined || (await opslag.heeftIntrekkingsbericht(melding))) {
         return { weigering: new StandVeranderd('niet in deze stand') };
       }
       const bevestiging = bevestigIntrekking(intrekking, aanvraag, dagInNederland(intrekking.op));
-      return { klaar: { ...bevestiging, melding, aan: await opslag.naamVan(cliënt) } };
+      return { klaar: { ...bevestiging, zaaknummer, aan: await opslag.naamVan(cliënt) } };
     });
   }
 
@@ -124,7 +125,12 @@ export class AanvraagIntrekken {
     medewerker: Medewerker,
     melding: string,
     handeling: string,
-    werk: (opslag: Beschikkingopslag, aanvraag: OpgeslagenAanvraag, cliënt: string) => Promise<Resultaat<T>>,
+    werk: (
+      opslag: Beschikkingopslag,
+      aanvraag: OpgeslagenAanvraag,
+      cliënt: string,
+      zaaknummer: string,
+    ) => Promise<Resultaat<T>>,
   ): Promise<T> {
     const regel = regelVanConsulent(medewerker);
     const { gemeente } = medewerker;
@@ -138,11 +144,11 @@ export class AanvraagIntrekken {
             aanvraag === undefined ? regel(h, 'melding', melding) : regel(h, 'aanvraag', aanvraag.id);
 
           const gedaan = await (async (): Promise<Resultaat<T>> => {
-            if (!toegang) return { weigering: new MeldingNietGevonden() };
+            if (gegevens === undefined || !toegang) return { weigering: new MeldingNietGevonden() };
             if (aanvraag === undefined) return { weigering: new AanvraagGeweigerd('geen aanvraag') };
             const cliënt = await opslag.cliëntVan(melding);
             if (cliënt === undefined) return { weigering: new AanvraagGeweigerd('geen cliënt bij de melding') };
-            return werk(opslag, aanvraag, cliënt);
+            return werk(opslag, aanvraag, cliënt, gegevens.zaaknummer);
           })();
           await opslag.schrijfAudit(op('klaar' in gedaan ? handeling : `${handeling} geweigerd`));
           return gedaan;

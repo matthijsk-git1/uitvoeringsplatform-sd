@@ -1,4 +1,5 @@
 import { uniekId } from '../../drivers/context.ts';
+import { zaaknummerVan } from '../../drivers/database/zaaknummers.ts';
 import { type Scherm, TESTGEBRUIKERS, url } from './scherm.ts';
 
 // De vernietigingslijst (R-035, ADR-0041): de teamleider ziet de afgeronde zaken van de eigen teams voorbij de
@@ -14,6 +15,9 @@ const ZAAK = 'T-archief';
 const teamleider = TESTGEBRUIKERS.teamleider;
 const consulent = TESTGEBRUIKERS.consulent;
 
+/** Hoe het scherm de zaak noemt (R-051). */
+const zaaknummer = () => zaaknummerVan(teamleider.gemeente, uniekId(ZAAK));
+
 export const scherm: Scherm = {
   wie: 'teamleider',
   async testgegevens(beheer) {
@@ -28,16 +32,18 @@ export const scherm: Scherm = {
         await pagina.goto(url('/vernietigingslijst'));
         await pagina.getByRole('heading', { level: 1, name: 'Vernietigingslijst' }).waitFor();
         const tabel = pagina.getByRole('table', { name: /^Vernietigingslijst/ });
-        await tabel.getByRole('cell', { name: uniekId(ZAAK), exact: true }).waitFor();
+        await tabel.getByRole('cell', { name: await zaaknummer(), exact: true }).waitFor();
         await pagina.getByText('Doel: bewaartermijn bewaken.', { exact: true }).waitFor();
       },
     },
     {
       naam: 'vernietigingslijst: het formulier om uit te zonderen',
       async zet(pagina) {
-        await pagina.getByRole('button', { name: `Uitzonderen: zaak ${uniekId(ZAAK)} nog niet vernietigen` }).click();
         await pagina
-          .getByRole('heading', { level: 2, name: `Zaak ${uniekId(ZAAK)} uitzonderen van vernietigen` })
+          .getByRole('button', { name: `Uitzonderen: zaak ${await zaaknummer()} nog niet vernietigen` })
+          .click();
+        await pagina
+          .getByRole('heading', { level: 2, name: `Zaak ${await zaaknummer()} uitzonderen van vernietigen` })
           .waitFor();
         await pagina.getByLabel('Reden', { exact: true }).waitFor();
       },

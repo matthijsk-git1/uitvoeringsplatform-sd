@@ -192,7 +192,7 @@ describe('R-049 een aanvraag jeugdhulp intrekken', () => {
     const brief = await open();
     expect(Object.keys(brief).sort()).toEqual([...JEUGDINTREKKINGSBRIEF_VELDEN].sort());
     expect(brief).toMatchObject({
-      aanvraag: 'JA-2',
+      zaaknummer: '2027-000002',
       aan: 'Olga Synthetisch',
       kind: 'Kai Synthetisch',
       dagtekening: '2027-03-15',

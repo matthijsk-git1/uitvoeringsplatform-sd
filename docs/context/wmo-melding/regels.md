@@ -1103,3 +1103,26 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
 - Golden cases: GC-211 en GC-244 (de inrichting bekijken). De specificatie: `tests/specificaties/inrichting.feature`.
 - Code: migraties `0065-geschiedenis-inrichting.ts` en `0078-inrichting-bekijken.ts`; het bekijken in `apps/api/src/beheer/` (`domain/inrichting.ts`,
   `application/inrichting-bekijken.ts`) en `apps/werkplek/src/BeheerInrichtingScherm.tsx` (`/beheer/inrichting`); het doel in `apps/api/src/autorisatie/domain/gedeelde-doelen.ts` en `rol-doel.ts`.
+
+## R-051 Elke zaak heeft een zaaknummer (voorlopig)
+
+- Bron: eigen productregel [P] (ADR-0024, aanvulling 2026-12-25; akkoord van Matthijs op 2026-12-25; AUD-019). Geen wettelijke eis. Geldt voor de
+  Wmo en voor Jeugd (R-041).
+- Geldig: vanaf 2026-12-25; productregel, geen wettelijke ingangsdatum.
+- Regel:
+  - Elke melding en elke Jeugdaanvraag krijgt bij het registreren een nummer zoals `2026-000123`: het jaar van registreren in Nederlandse tijd,
+    een streepje, en minstens zes cijfers.
+  - Er is één reeks per gemeente, voor de Wmo en Jeugd samen. Het nummer zegt dus niet om welk domein het gaat. De reeks begint niet elk jaar
+    opnieuw en kan gaten hebben: een nummer dat is uitgegeven, komt niet terug.
+  - Het nummer verandert nooit. Zaken van vóór deze regel kregen er een op volgorde van ontvangst.
+  - De inwoner ziet hetzelfde nummer als de gemeente: in het portaal, in de werkplek en op de brief.
+  - **Het nummer is te raden en geeft daarom nooit toegang.** Het adres van een scherm, de routes van de API, de audittrail en de verklaring van
+    vernietiging houden het interne ID. Wie een nummer noemt, bewijst daarmee niets.
+  - Het nummer staat alleen waar iemand de zaak al mag zien; het geeft dus niemand een nieuwe zaak te zien.
+  - Het tabblad noemt het scherm en, op een scherm van één zaak, het zaaknummer. Nooit een naam: een tabblad en de geschiedenis van de browser zijn
+    ook te lezen voor wie langsloopt.
+- Open vragen:
+  - [Q] Hoort het zaaknummer op de verklaring van vernietiging, naast het interne ID? Archivaris.
+- Golden cases: GC-016 (de vaste velden van de teamwerkvoorraad). De specificaties die een zaak op het scherm aanwijzen, doen dat met dit nummer.
+- Code: migratie `0080-zaaknummer.ts`; het veld `zaaknummer` in de antwoorden van `apps/api/src/wmo-melding`, `wmo-aanvraag`, `jeugd` en
+  `archief`; `apps/werkplek/src/Schermkop.tsx` en `apps/portaal/src/Schermkop.tsx` voor het tabblad.

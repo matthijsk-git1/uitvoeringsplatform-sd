@@ -36,6 +36,7 @@ function opzet(toets: 'altijd' | 'nooit', verslag: 'met verslag' | 'zonder versl
   opslag.meldingen = [
     {
       id: 'M-1',
+      zaaknummer: '2027-000001',
       meldingsdatum: '2027-01-11',
       toegewezenAan: 'C-15',
       status: 'in behandeling',

@@ -24,6 +24,8 @@ const OBJECTTYPE = 'jeugdaanvraag';
 /** Een aanvraag in de lijst. */
 export interface EigenJeugdaanvraag {
   readonly id: string;
+  /** Hetzelfde nummer als de medewerker ziet (R-051 van wmo-melding). */
+  readonly zaaknummer: string;
   readonly voornaam: string;
   readonly voorziening: string;
   /** JJJJ-MM-DD */
@@ -53,6 +55,7 @@ export interface EigenJeugdaanvraagDetail extends EigenJeugdaanvraag {
 
 export const EIGEN_JEUGDAANVRAAG_VELDEN = [
   'id',
+  'zaaknummer',
   'voornaam',
   'voorziening',
   'datumVanOntvangst',
@@ -83,6 +86,7 @@ async function kort(
   const intrekking = await opslag.intrekking(aanvraag.id);
   return {
     id: aanvraag.id,
+    zaaknummer: aanvraag.zaaknummer,
     voornaam: (await opslag.personen.voornamenVan(aanvraag.jeugdige)) ?? '',
     voorziening: JEUGDVOORZIENINGEN.find((v) => v.id === aanvraag.voorziening)?.naam ?? aanvraag.voorziening,
     datumVanOntvangst: aanvraag.datumVanOntvangst,

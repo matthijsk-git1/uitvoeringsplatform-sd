@@ -14,7 +14,7 @@ import {
 import { OngeldigeInvoer } from './melding-herverdelen.js';
 import { auditInNieuweTransactie, metAuditBijBezet } from '../../bezet/melding-bezet.js';
 import { MeldingNietGevonden } from './melding-inzien.js';
-import { magBehandelen, type Medewerker } from './poorten.js';
+import { magBehandelen, type Medewerker, type MeldingGegevens } from './poorten.js';
 import type { GegevenReactie, OpgeslagenConcept, Versie, Verslagopslag, Verslagtransacties } from './verslagopslag.js';
 
 // R-012 Het concept van het verslag (docs/context/wmo-melding/regels.md; besluiten-briefing-d.md punt 19;
@@ -62,6 +62,8 @@ export interface VersieVoorDeConsulent extends Versie, BijDeVersie {
 
 export interface ConceptVoorDeConsulent {
   readonly melding: string;
+  /** Het zaaknummer (R-051). */
+  readonly zaaknummer: string;
   /** null als er nog geen verslag is. */
   readonly verslag: string | null;
   /** `concept` zolang er niets is verstrekt; afgeleid, niet opgeslagen (ADR-0028). */
@@ -77,7 +79,7 @@ export interface ConceptVoorDeConsulent {
  * genest: wat de opslag nog meer meegeeft, komt niet in het antwoord. Een test bewaakt dat er geen veld bij komt.
  */
 export const CONCEPT_VELDEN = {
-  concept: ['melding', 'verslag', 'status', 'conceptversie', 'bijgewerkt', 'onderwerpen', 'versies'],
+  concept: ['melding', 'zaaknummer', 'verslag', 'status', 'conceptversie', 'bijgewerkt', 'onderwerpen', 'versies'],
   onderwerp: ['letter', 'wettekst', 'stand', 'inhoud', 'nietVanToepassingReden', 'herkomst'],
   versie: ['versie', 'verstrektOp', 'verstrektAan', 'reactie', 'correctieverzoeken', 'status'],
   reactie: ['verslag', 'oplossing', 'aanvraag', 'tijdstip'],
@@ -91,13 +93,14 @@ export const CONCEPT_VELDEN = {
 };
 
 function alleZeven(
-  melding: string,
+  melding: MeldingGegevens,
   opgeslagen: OpgeslagenConcept | undefined,
   versies: readonly (Versie & BijDeVersie)[] = [],
 ): ConceptVoorDeConsulent {
   const per = new Map<Letter, Onderwerp>((opgeslagen?.onderwerpen ?? []).map((o) => [o.letter, o]));
   return {
-    melding,
+    melding: melding.id,
+    zaaknummer: melding.zaaknummer,
     verslag: opgeslagen?.verslag ?? null,
     status: versies.length === 0 ? 'concept' : 'verstrekt',
     conceptversie: opgeslagen?.conceptversie ?? null,
@@ -166,14 +169,15 @@ export class ConceptInzien {
 
   async inzien(medewerker: Medewerker, melding: string): Promise<ConceptVoorDeConsulent> {
     const uitkomst = await this.transacties.binnen(medewerker.gemeente, async (opslag) => {
-      if (!magBehandelen(medewerker, await opslag.haalMelding(melding), DOEL)) {
+      const gegevens = await opslag.haalMelding(melding);
+      if (!magBehandelen(medewerker, gegevens, DOEL)) {
         await opslag.schrijfAudit(regel(medewerker, 'raadplegen geweigerd', 'melding', melding));
         return undefined;
       }
       const verslag = await opslag.verslagVan(melding);
-      if (verslag === undefined) return alleZeven(melding, undefined);
+      if (verslag === undefined) return alleZeven(gegevens, undefined);
       await opslag.schrijfAudit(regel(medewerker, 'raadplegen', 'verslag', verslag));
-      return alleZeven(melding, await opslag.concept(verslag), await versiesMetReactie(opslag, verslag));
+      return alleZeven(gegevens, await opslag.concept(verslag), await versiesMetReactie(opslag, verslag));
     });
     if (uitkomst === undefined) throw new MeldingNietGevonden();
     return uitkomst;
@@ -211,7 +215,8 @@ export class ConceptBijwerken {
               return weigering;
             };
             // ADR-0033: eerst de lock op de melding; daarna is de toewijzing vers.
-            if (!magBehandelen(medewerker, await opslag.vergrendelMelding(melding), DOEL)) {
+            const gegevens = await opslag.vergrendelMelding(melding);
+            if (!magBehandelen(medewerker, gegevens, DOEL)) {
               return weiger('niet gevonden' as const);
             }
             const bestaand = await opslag.verslagVan(melding);
@@ -222,7 +227,7 @@ export class ConceptBijwerken {
 
             const verslag = bestaand ?? (await opslag.maakVerslag(this.nieuwId(), melding));
             const zeven = alleZeven(
-              melding,
+              gegevens,
               {
                 verslag,
                 conceptversie: (gezien ?? 0) + 1,

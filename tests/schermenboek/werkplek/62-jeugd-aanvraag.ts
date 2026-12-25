@@ -70,7 +70,7 @@ export const scherm: Scherm = {
       beschrijving: 'Toegewezen en nog niet opgepakt: openen pakt niet op, daarvoor is de knop',
       adres: ADRES,
       bff: { [ZAAK]: ok(jeugdzaak) },
-      klaar: (pagina) => pagina.getByRole('button', { name: `Oppakken aanvraag ${jeugdzaak.id}` }),
+      klaar: (pagina) => pagina.getByRole('button', { name: `Oppakken aanvraag ${jeugdzaak.zaaknummer}` }),
     },
     {
       naam: 'in-behandeling',

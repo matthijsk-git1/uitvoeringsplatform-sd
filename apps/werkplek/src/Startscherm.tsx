@@ -3,6 +3,7 @@ import { Link } from '@nl-design-system-candidate/link-react/css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { useEffect, useState } from 'react';
+import { Schermkop } from './Schermkop';
 import { type Gemeente, haalGemeenten } from './bff/gemeenten';
 import { inloggenBij, type Zaakdoel } from './zaakdoel';
 
@@ -30,7 +31,7 @@ export function Startscherm({
 
   return (
     <>
-      <Heading level={1}>Werkplek Wmo</Heading>
+      <Schermkop titel="Inloggen">Werkplek Wmo</Schermkop>
       <Paragraph>Proof of concept. Alleen synthetische gegevens.</Paragraph>
       {opEenAdres && (
         <Mededeling soort="info">

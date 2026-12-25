@@ -150,3 +150,26 @@ een eigen auditregel. Zie ADR-0037 voor de afleiding.
 - Gevolg: geen inwoner verliest iets op het scherm. Waar een gemeente het aanzet, geldt de [Q] van P3 nog: het systeem toetst daar niet of iemand
   namens die ander mag melden.
 - Omkeerbaarheid: hoog. Down haalt de kolom weg.
+
+## Aanvulling 2026-12-25 • Elke zaak een zaaknummer (AUD-019, migratie 0080)
+
+- Status: besloten. Akkoord van Matthijs op 2026-12-25 ("Ja, alle zeven"). Regel: R-051 in `docs/context/wmo-melding/regels.md`.
+
+- [F] Een zaak heette op elk scherm naar haar interne ID, een UUID van 36 tekens. Een consulent kan dat niet onthouden, niet voorlezen aan de telefoon
+  en niet van een andere zaak onderscheiden. De inwoner zag geen nummer om naar te verwijzen.
+- Opties: (1) het interne ID korter tonen; twee zaken kunnen dan hetzelfde heten; (2) een eigen, kort nummer per gemeente naast het ID; (3) het ID
+  zelf vervangen door zo'n nummer. Optie 3 raakt elke tabel, de audittrail en elk adres, en maakt het ID te raden.
+- Besluit: optie 2 [P]. `melding` en `jeugdaanvraag` krijgen de kolom `zaaknummer`, uit één reeks per gemeente (`zaaknummer_reeks`). De database geeft
+  het nummer als standaardwaarde, zodat geen enkel pad het kan vergeten; de app-rol kan het niet wijzigen.
+- Eén reeks voor beide domeinen [P]: het nummer zegt zo niet of het om de Wmo of om Jeugd gaat. Dat past bij de scheiding tussen de domeinen.
+- Het nummer is te raden en geeft nooit toegang [P]. Routes, adressen, de audittrail en het register van vernietigde zaken houden het interne ID. Er is
+  geen route die een zaak op nummer opzoekt.
+- `zaaknummer` staat in de vaste veldenlijsten van elk antwoord dat een zaak noemt. In de teamwerkvoorraad is het het elfde veld (GC-016). Het
+  signaal over de e-mail (ADR-0031) geeft per zaak het ID en het nummer. De lijst met documenten van een zaak was een kale lijst en is nu een object met
+  `zaaknummer` en `documenten`; andere afnemers dan de werkplek zijn er niet.
+- Gevolg voor een herstel (ADR-0014): de reeks gaat bij een herstel niet terug, anders krijgt een nieuwe zaak een nummer dat al is uitgegeven
+  (`REEKSEN_DIE_NIET_TERUG_GAAN` in `apps/api/src/database/herstel.ts`).
+- Grens [A]: een back-up van vóór migratie 0080 heeft nog geen nummers. Het herstel deelt ze dan opnieuw uit, op volgorde van ontvangst, en dat zijn
+  niet altijd dezelfde. Zolang er alleen synthetische data is, geeft dat niet. Maak vóór het eerste echte gebruik een nieuwe back-up.
+- [Q] Hoort het zaaknummer op de verklaring van vernietiging? Archivaris.
+- Omkeerbaarheid: hoog, zolang er geen brieven met een nummer zijn verstuurd. Down haalt de kolommen en de reeks weg.

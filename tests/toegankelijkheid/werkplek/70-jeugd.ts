@@ -5,6 +5,7 @@ import {
   stelJeugdbesluitVastPerPostAlsTestgegeven,
   zetJeugdaanvraagKlaarAlsTestgegeven,
 } from '../../drivers/database/testgegevens-via-de-database.ts';
+import { zaaknummerVan } from '../../drivers/database/zaaknummers.ts';
 import { type Scherm, TESTGEBRUIKERS, url } from './scherm.ts';
 
 // De werkplek van Jeugd (R-041 van jeugd): Joost wijst een aanvraag van deze run toe aan Jasmijn, die haar opent, oppakt en
@@ -28,9 +29,11 @@ const BEOORDELING = [
 ];
 const { jeugdconsulent, jeugdteamleider } = TESTGEBRUIKERS;
 let aanvraag = '';
+/** Hoe het scherm de aanvraag noemt (R-051 van wmo-melding). */
+let nummer = '';
 
-const toewijzen = (pagina: Page) => pagina.getByRole('form', { name: `Aanvraag ${aanvraag} toewijzen` });
-const oppakken = (pagina: Page) => pagina.getByRole('button', { name: `Oppakken aanvraag ${aanvraag}`, exact: true });
+const toewijzen = (pagina: Page) => pagina.getByRole('form', { name: `Aanvraag ${nummer} toewijzen` });
+const oppakken = (pagina: Page) => pagina.getByRole('button', { name: `Oppakken aanvraag ${nummer}`, exact: true });
 
 export const scherm: Scherm = {
   wie: 'jeugdteamleider',
@@ -39,6 +42,7 @@ export const scherm: Scherm = {
       [jeugdteamleider.naam]: 'jeugdteamleider',
       [jeugdconsulent.naam]: 'jeugdconsulent',
     });
+    nummer = await zaaknummerVan(jeugdteamleider.gemeente, aanvraag);
   },
   toestanden: [
     {
@@ -47,7 +51,7 @@ export const scherm: Scherm = {
         await pagina.goto(url('/jeugd/team'));
         await pagina
           .getByRole('table', { name: new RegExp(`^Aanvragen van ${teamnaam(TEAM)} `) })
-          .getByRole('cell', { name: aanvraag, exact: true })
+          .getByRole('cell', { name: nummer, exact: true })
           .waitFor();
         await pagina.getByText('Doel: jeugd werk verdelen.', { exact: true }).waitFor();
       },
@@ -55,7 +59,7 @@ export const scherm: Scherm = {
     {
       naam: 'jeugd toewijzen: het formulier, zonder consulent de fout van de API bij het veld',
       async zet(pagina) {
-        await pagina.getByRole('button', { name: `Toewijzen aanvraag ${aanvraag}`, exact: true }).click();
+        await pagina.getByRole('button', { name: `Toewijzen aanvraag ${nummer}`, exact: true }).click();
         await toewijzen(pagina).getByRole('button', { name: 'Bevestigen' }).click();
         await toewijzen(pagina).getByText('Kies een consulent.', { exact: true }).waitFor();
       },
@@ -69,7 +73,7 @@ export const scherm: Scherm = {
         await toewijzen(pagina).getByRole('button', { name: 'Bevestigen' }).click();
         await pagina
           .getByRole('status')
-          .getByText(`Aanvraag ${aanvraag} is toegewezen aan ${jeugdconsulent.naam}`)
+          .getByText(`Aanvraag ${nummer} is toegewezen aan ${jeugdconsulent.naam}`)
           .waitFor();
       },
     },
@@ -101,8 +105,8 @@ export const scherm: Scherm = {
       naam: 'jeugd: één aanvraag, nog niet opgepakt',
       wie: 'jeugdconsulent',
       async zet(pagina) {
-        await pagina.getByRole('link', { name: aanvraag, exact: true }).click();
-        await pagina.getByRole('heading', { level: 1, name: `Aanvraag ${aanvraag}` }).waitFor();
+        await pagina.getByRole('link', { name: nummer, exact: true }).click();
+        await pagina.getByRole('heading', { level: 1, name: `Aanvraag ${nummer}` }).waitFor();
         await oppakken(pagina).waitFor();
       },
     },
@@ -272,7 +276,7 @@ export const scherm: Scherm = {
       wie: 'jeugdbesluitvormer',
       async zet(pagina) {
         await pagina.goto(url('/jeugd/besluiten'));
-        await pagina.getByRole('link', { name: aanvraag, exact: true }).waitFor();
+        await pagina.getByRole('link', { name: nummer, exact: true }).waitFor();
         await pagina.getByText(/Doel: jeugdbesluit nemen/).waitFor();
       },
     },
@@ -280,7 +284,7 @@ export const scherm: Scherm = {
       naam: 'jeugd: een besluit vaststellen, met de vraag',
       wie: 'jeugdbesluitvormer',
       async zet(pagina) {
-        await pagina.getByRole('link', { name: aanvraag, exact: true }).click();
+        await pagina.getByRole('link', { name: nummer, exact: true }).click();
         await pagina.getByRole('button', { name: 'Vaststellen en bekendmaken', exact: true }).click();
         await pagina.getByRole('button', { name: 'Ja, vaststellen en bekendmaken', exact: true }).waitFor();
       },

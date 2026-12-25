@@ -83,13 +83,16 @@ export class DocumentenController {
   async lijst(
     @HuidigeGebruiker() gebruiker: Gebruiker,
     @Param('id') id: unknown,
-  ): Promise<(DocumentVoorDeConsulent & { readonly bewaring: BewaringBijEenDocument | null })[]> {
+  ): Promise<{
+    readonly zaaknummer: string;
+    readonly documenten: (DocumentVoorDeConsulent & { readonly bewaring: BewaringBijEenDocument | null })[];
+  }> {
     const meldingId = leesMeldingId(id);
     try {
-      const documenten = await this.bekijken.lijst(gebruiker, meldingId);
-      if (documenten.length === 0) return [];
+      const { zaaknummer, documenten } = await this.bekijken.lijst(gebruiker, meldingId);
+      if (documenten.length === 0) return { zaaknummer, documenten: [] };
       const bewaring = bewaringBijEenDocument(await this.bewaring.vanMelding(gebruiker.gemeente, meldingId));
-      return documenten.map((d) => ({ ...d, bewaring }));
+      return { zaaknummer, documenten: documenten.map((d) => ({ ...d, bewaring })) };
     } catch (fout) {
       throw alsHttpFout(fout);
     }

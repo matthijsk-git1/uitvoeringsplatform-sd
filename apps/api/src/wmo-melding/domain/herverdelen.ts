@@ -27,10 +27,10 @@ export type { Herverdeelreden, Redenfout, Redentoets } from '../../herverdeling/
  * De meldingen die bij overdragen meegaan: alles wat niet afgerond is (C-R06, 4b), en een afgeronde melding met een
  * open taak (ADR-0038, optie 6A).
  */
-export function teOverdragen(
-  meldingen: readonly { readonly id: string; readonly status: Status; readonly openTaak?: boolean }[],
-): string[] {
-  return meldingen.filter((m) => m.status !== 'afgerond' || m.openTaak === true).map((m) => m.id);
+export function teOverdragen<M extends { readonly status: Status; readonly openTaak?: boolean }>(
+  meldingen: readonly M[],
+): M[] {
+  return meldingen.filter((m) => m.status !== 'afgerond' || m.openTaak === true);
 }
 
 /**

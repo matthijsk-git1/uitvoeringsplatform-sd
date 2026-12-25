@@ -16,6 +16,8 @@ export interface MijnTaak {
   readonly id: string;
   readonly soort: Taaksoort;
   readonly melding: string;
+  /** Het zaaknummer van de melding (R-051). */
+  readonly zaaknummer: string;
   /** Bij een taak `correctieverzoek` het verzoek, anders null. */
   readonly correctieverzoek: string | null;
   /** Bij een taak `retourbericht` de aanleiding en de retourcodes (R-032), anders null. Niets van de cliënt. */
@@ -29,6 +31,7 @@ export const MIJN_TAAK_VELDEN = [
   'id',
   'soort',
   'melding',
+  'zaaknummer',
   'correctieverzoek',
   'retourbericht',
   'sinds',
@@ -72,6 +75,7 @@ export class TakenBekijken {
         id: t.id,
         soort: t.soort,
         melding: t.melding,
+        zaaknummer: t.zaaknummer,
         correctieverzoek: t.correctieverzoek,
         retourbericht: t.retourbericht ?? null,
         sinds: t.sinds,

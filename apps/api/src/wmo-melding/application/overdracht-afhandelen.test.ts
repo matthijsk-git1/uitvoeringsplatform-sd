@@ -14,7 +14,14 @@ const TIJDSTIP = '2026-11-20T10:00:00.000Z';
 function opzet() {
   const opslag = new GeheugenTaakopslag();
   opslag.meldingen = [
-    { id: 'M-1', meldingsdatum: '2026-11-02', toegewezenAan: 'C-15', status: 'in behandeling', team: 'T-V1' },
+    {
+      id: 'M-1',
+      zaaknummer: '2027-000001',
+      meldingsdatum: '2026-11-02',
+      toegewezenAan: 'C-15',
+      status: 'in behandeling',
+      team: 'T-V1',
+    },
   ];
   opslag.taken = [
     { id: 'T-1', melding: 'M-1', soort: 'overdracht', correctieverzoek: null, afgehandeld: null },
@@ -78,6 +85,7 @@ describe('een taak overdracht afhandelen (besluit 6)', () => {
     const { opslag, afhandelen } = opzet();
     opslag.meldingen.push({
       id: 'M-2',
+      zaaknummer: '2027-000002',
       meldingsdatum: '2026-11-02',
       toegewezenAan: 'C-20',
       status: 'in behandeling',

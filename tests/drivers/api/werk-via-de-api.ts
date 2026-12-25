@@ -410,7 +410,7 @@ export class WerkMetHetPlatformViaDeApi extends WerkMetHetPlatform {
       ...(toelichting === null ? {} : { toelichting }),
     });
     if (antwoord.status === 200) {
-      const { meldingen } = (await antwoord.json()) as { meldingen: readonly string[] };
+      const { meldingen } = (await antwoord.json()) as { meldingen: readonly unknown[] };
       return { overgedragen: meldingen.length };
     }
     // 403: zonder de rol teamleider (T6); 404: geen teamleider van dit team, of de nieuwe consulent zit er niet in;
@@ -492,13 +492,15 @@ export class WerkMetHetPlatformViaDeApi extends WerkMetHetPlatform {
     // 404: niet toegewezen, onbekend of geen consulent (ADR-0020).
     if (antwoord.status === 404) return 'geweigerd';
     if (antwoord.status !== 200) throw new Error(`GET /meldingen/:id/documenten: onverwacht ${antwoord.status}`);
-    const documenten = (await antwoord.json()) as {
-      id: string;
-      soort: Documentsoort;
-      herkomst: Herkomst;
-      zichtbaarVoorDeInwoner: 'ja' | 'nee';
-      bewaring: { categorie: { nummer: string }; vroegsteDagVanVernietigen: string } | null;
-    }[];
+    const { documenten } = (await antwoord.json()) as {
+      documenten: {
+        id: string;
+        soort: Documentsoort;
+        herkomst: Herkomst;
+        zichtbaarVoorDeInwoner: 'ja' | 'nee';
+        bewaring: { categorie: { nummer: string }; vroegsteDagVanVernietigen: string } | null;
+      }[];
+    };
     return documenten.map((d) => {
       legIdVast(d.id);
       return {

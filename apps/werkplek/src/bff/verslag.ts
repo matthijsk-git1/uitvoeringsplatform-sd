@@ -54,6 +54,7 @@ const versieSchema = z.object({
  */
 export const verslagSchema = z.object({
   melding: z.string(),
+  zaaknummer: z.string(),
   /** null als er nog geen verslag is. */
   verslag: z.string().nullable(),
   status: z.enum(['concept', 'verstrekt']),

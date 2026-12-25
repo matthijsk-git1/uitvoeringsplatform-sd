@@ -77,6 +77,7 @@ describe('de beoordeling (R-042)', () => {
     expect(tweede).toEqual({
       ...VOL,
       aanvraag: 'JA-1',
+      zaaknummer: '2027-000001',
       versie: 2,
       opgeslagenOp: nu,
       betrokkenheidKind: 'Kai is te jong',
@@ -147,7 +148,7 @@ describe('documenten bij de aanvraag (R-042)', () => {
       vrijgegevenOp: null,
     });
     expect(Object.keys(toegevoegd)).toEqual(JEUGDDOCUMENT_VELDEN);
-    expect(await documenten.lijst(JASMIJN, 'JA-1')).toEqual([toegevoegd]);
+    expect(await documenten.lijst(JASMIJN, 'JA-1')).toEqual({ zaaknummer: '2027-000001', documenten: [toegevoegd] });
     expect(await documenten.haal(JASMIJN, 'JA-1', 'JD-1')).toEqual({
       id: 'JD-1',
       mediatype: 'application/pdf',
@@ -180,7 +181,7 @@ describe('documenten bij de aanvraag (R-042)', () => {
 
   it('elke soort uit de lijst mag', async () => {
     for (const soort of JEUGDDOCUMENTSOORTEN) await documenten.voegToe(JASMIJN, 'JA-1', stuk({ soort }));
-    expect((await documenten.lijst(JASMIJN, 'JA-1')).map((d) => d.soort)).toEqual(JEUGDDOCUMENTSOORTEN);
+    expect((await documenten.lijst(JASMIJN, 'JA-1')).documenten.map((d) => d.soort)).toEqual(JEUGDDOCUMENTSOORTEN);
   });
 
   it.each([JELLE, JOOST, FATIMA])('$id krijgt overal "niet gevonden", en er wordt geen inhoud opgehaald', async (m) => {
@@ -207,7 +208,7 @@ describe('documenten bij de aanvraag (R-042)', () => {
     await documenten.voegToe(JASMIJN, 'JA-1', stuk());
     await expect(documenten.haal(JASMIJN, 'JA-2', 'JD-1')).rejects.toThrow(JeugdaanvraagNietGevonden);
     await expect(documenten.geefVrij(JASMIJN, 'JA-2', 'JD-1')).rejects.toThrow(JeugdaanvraagNietGevonden);
-    expect(await documenten.lijst(JASMIJN, 'JA-2')).toEqual([]);
+    expect(await documenten.lijst(JASMIJN, 'JA-2')).toEqual({ zaaknummer: '2027-000002', documenten: [] });
   });
 
   it('V-J11: herverdeeld terwijl de inhoud wordt opgeslagen: het document komt er niet bij', async () => {

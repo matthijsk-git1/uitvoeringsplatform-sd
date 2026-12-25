@@ -7,6 +7,7 @@ export const schema = jeugdbeoordelingSchema;
 
 export const legeBeoordeling: Jeugdbeoordeling = {
   aanvraag: 'JA-1',
+  zaaknummer: '2026-000041',
   versie: 0,
   opgeslagenOp: null,
   hulpvraag: '',

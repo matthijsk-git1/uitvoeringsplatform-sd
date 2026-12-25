@@ -55,7 +55,7 @@ describe('werk overdragen bij Jeugd', () => {
 
     expect(
       await screen.findByText(
-        '2 aanvragen van Jasmijn Synthetisch in Team Jeugd zijn overgedragen aan Jelle Synthetisch: JA-2 en JA-3.',
+        '2 aanvragen van Jasmijn Synthetisch in Team Jeugd zijn overgedragen aan Jelle Synthetisch: 2026-000042 en 2026-000043.',
       ),
     ).toBeDefined();
     expect(screen.getByRole('link', { name: 'Naar de teamwerkvoorraad' }).getAttribute('href')).toBe('/jeugd/team');

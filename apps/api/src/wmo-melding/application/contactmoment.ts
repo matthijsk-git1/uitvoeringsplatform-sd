@@ -71,6 +71,8 @@ export interface Vastgelegd {
 export interface Geregistreerd {
   readonly contactmoment: string;
   readonly melding: string;
+  /** Het zaaknummer (R-051). */
+  readonly zaaknummer: string;
   readonly meldingsdatum: Kalenderdatum;
   readonly bevestiging: Ontvangstbevestiging;
 }
@@ -225,7 +227,7 @@ export class ContactmomentRegistreren {
 
             const id = this.nieuwId();
             const meldingsdatum = meldingsdatumUit(k.tijdstip);
-            await opslag.voegMeldingToe({
+            const zaaknummer = await opslag.voegMeldingToe({
               id,
               meldingsdatum,
               ontvangenOp: k.tijdstip,
@@ -251,7 +253,7 @@ export class ContactmomentRegistreren {
               });
             }
             await opslag.schrijfAudit(regel('registreren als melding', 'melding', id));
-            return { gelukt: { contactmoment: k.id, melding: id, meldingsdatum, bevestiging } };
+            return { gelukt: { contactmoment: k.id, melding: id, zaaknummer, meldingsdatum, bevestiging } };
           }),
         bezet,
       ),

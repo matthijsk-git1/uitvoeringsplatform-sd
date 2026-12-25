@@ -10,6 +10,7 @@ import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { Tabel } from '@uitvoeringsplatform/design-system/tabel';
 import { Veld } from '@uitvoeringsplatform/design-system/veld';
 import { type FormEvent, type ReactNode, useCallback, useEffect, useId, useState } from 'react';
+import { Schermkop } from './Schermkop';
 import { BffFout } from './bff/basis';
 import {
   beeindigLid,
@@ -96,7 +97,7 @@ export function BeheerTeamScherm({ id }: { id: string }) {
       <Paragraph>
         <Link href="/beheer">Terug naar teams en medewerkers</Link>
       </Paragraph>
-      <Heading level={1}>{gegevens.soort === 'binnen' ? gegevens.stand.team.naam : 'Team'}</Heading>
+      <Schermkop titel={gegevens.soort === 'binnen' ? gegevens.stand.team.naam : 'Team'} />
       {bevestiging}
       {gegevens.soort === 'laden' && <Paragraph>Bezig met laden…</Paragraph>}
       {waaromNiet !== undefined && (

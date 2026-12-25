@@ -182,7 +182,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Verdeelopslag
       (
         await trx
           .selectFrom('melding')
-          .select(['id', 'status'])
+          .select(['id', 'zaaknummer', 'status'])
           // Een open taak telt, ook bij een afgeronde melding (ADR-0038, optie 6A).
           .select((eb) =>
             eb
@@ -200,7 +200,12 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Verdeelopslag
           .where('team', '=', team)
           .where('toegewezen_aan', '=', consulent)
           .execute()
-      ).map((r) => ({ id: r.id, status: parseStatus(r.status), openTaak: Boolean(r.open_taak) })),
+      ).map((r) => ({
+        id: r.id,
+        zaaknummer: r.zaaknummer,
+        status: parseStatus(r.status),
+        openTaak: Boolean(r.open_taak),
+      })),
     voegTaakToe: async (taak) => {
       await trx.insertInto('taak').values({ soort: taak.soort, melding: taak.melding }).execute();
     },

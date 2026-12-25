@@ -117,17 +117,26 @@ async function correctieverzoekenWaar(
   }));
 }
 
-const MELDING = ['id', 'meldingsdatum', 'toegewezen_aan', 'status', 'team'] as const;
+const MELDING = ['id', 'zaaknummer', 'meldingsdatum', 'toegewezen_aan', 'status', 'team'] as const;
 
 async function meldingUit(vraag: {
   executeTakeFirst(): Promise<
-    { id: string; meldingsdatum: string; toegewezen_aan: string | null; status: string; team: string } | undefined
+    | {
+        id: string;
+        zaaknummer: string;
+        meldingsdatum: string;
+        toegewezen_aan: string | null;
+        status: string;
+        team: string;
+      }
+    | undefined
   >;
 }): Promise<MeldingGegevens | undefined> {
   const rij = await vraag.executeTakeFirst();
   return (
     rij && {
       id: rij.id,
+      zaaknummer: rij.zaaknummer,
       meldingsdatum: rij.meldingsdatum,
       toegewezenAan: rij.toegewezen_aan,
       status: parseStatus(rij.status),

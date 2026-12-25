@@ -17,7 +17,7 @@ const TEAMS = 'GET /api/jeugd/teams';
 const TOEWIJZEN = `POST /api/jeugd/aanvragen/${naarJelle.id}/toewijzen`;
 const HERVERDELEN = 'POST /api/jeugd/aanvragen/JA-2/toewijzen';
 
-/** De lijst; na het toewijzen ligt JA-1 bij Jelle. */
+/** De lijst; na het toewijzen ligt 2026-000041 bij Jelle. */
 const lijst = (eerder: readonly string[]): Antwoord =>
   ok(
     eerder.includes(TOEWIJZEN)
@@ -30,12 +30,13 @@ const lijst = (eerder: readonly string[]): Antwoord =>
       : jeugdteams,
   );
 
-const toewijzen = (pagina: Page) => pagina.getByRole('form', { name: 'Aanvraag JA-1 toewijzen' });
-const herverdelen = (pagina: Page) => pagina.getByRole('form', { name: 'Aanvraag JA-2 herverdelen' });
-const openToewijzen = (pagina: Page) => pagina.getByRole('button', { name: 'Toewijzen aanvraag JA-1' }).click();
-const openHerverdelen = (pagina: Page) => pagina.getByRole('button', { name: 'Herverdelen aanvraag JA-2' }).click();
+const toewijzen = (pagina: Page) => pagina.getByRole('form', { name: 'Aanvraag 2026-000041 toewijzen' });
+const herverdelen = (pagina: Page) => pagina.getByRole('form', { name: 'Aanvraag 2026-000042 herverdelen' });
+const openToewijzen = (pagina: Page) => pagina.getByRole('button', { name: 'Toewijzen aanvraag 2026-000041' }).click();
+const openHerverdelen = (pagina: Page) =>
+  pagina.getByRole('button', { name: 'Herverdelen aanvraag 2026-000042' }).click();
 
-/** Wijst JA-1 toe aan Jelle. */
+/** Wijst 2026-000041 toe aan Jelle. */
 async function wijsToe(pagina: Page): Promise<void> {
   await openToewijzen(pagina);
   await toewijzen(pagina).getByRole('combobox', { name: 'Consulent' }).selectOption(naarJelle.consulent);
@@ -48,7 +49,7 @@ export const scherm: Scherm = {
   toestanden: [
     {
       naam: 'vol',
-      beschrijving: 'Eén team: JA-2 in behandeling bij Jasmijn, JA-1 nog niet toegewezen',
+      beschrijving: 'Eén team: 2026-000042 in behandeling bij Jasmijn, 2026-000041 nog niet toegewezen',
       adres: '/',
       bff: { [TEAMS]: ok(jeugdteams) },
       klaar: (pagina) => pagina.getByRole('table', { name: /^Aanvragen van Team Jeugd/ }),
@@ -62,7 +63,7 @@ export const scherm: Scherm = {
     },
     {
       naam: 'toewijzen',
-      beschrijving: 'Het formulier onder JA-1: alleen de consulent, geen reden',
+      beschrijving: 'Het formulier onder 2026-000041: alleen de consulent, geen reden',
       adres: '/',
       bff: { [TEAMS]: ok(jeugdteams) },
       handeling: openToewijzen,
@@ -70,7 +71,7 @@ export const scherm: Scherm = {
     },
     {
       naam: 'toegewezen',
-      beschrijving: 'JA-1 toegewezen aan Jelle: de bevestiging, en de lijst opnieuw opgehaald',
+      beschrijving: '2026-000041 toegewezen aan Jelle: de bevestiging, en de lijst opnieuw opgehaald',
       adres: '/',
       bff: { [TEAMS]: lijst, [TOEWIJZEN]: ok(naarJelle) },
       handeling: wijsToe,
@@ -78,7 +79,7 @@ export const scherm: Scherm = {
     },
     {
       naam: 'herverdelen',
-      beschrijving: 'Het formulier onder JA-2: met een reden, uit dezelfde lijst als bij de Wmo',
+      beschrijving: 'Het formulier onder 2026-000042: met een reden, uit dezelfde lijst als bij de Wmo',
       adres: '/',
       bff: { [TEAMS]: ok(jeugdteams) },
       handeling: openHerverdelen,

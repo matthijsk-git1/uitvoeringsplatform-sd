@@ -73,7 +73,7 @@ describe('zolang het dossier open is', () => {
 
     await screen.findByText(/^Het dossier is open\./);
     expect(knop(KNOP)).toBeNull();
-    expect(knop('Oppakken aanvraag JA-1')).toBeTruthy();
+    expect(knop('Oppakken aanvraag 2026-000041')).toBeTruthy();
   });
 
   it('eerst bevestigen, dan pas sluiten; daarna staat er hoe lang het blijft', async () => {

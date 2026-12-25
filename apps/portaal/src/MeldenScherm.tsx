@@ -1,6 +1,5 @@
 import { Button } from '@nl-design-system-candidate/button-react';
 import '@nl-design-system-candidate/button-css/button.css';
-import { Heading } from '@nl-design-system-candidate/heading-react/css';
 import { Link } from '@nl-design-system-candidate/link-react/css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
@@ -15,6 +14,7 @@ import { datum } from './opmaak';
 import { useFocusOpInvoer } from './useFocusOpInvoer';
 import { useInzending } from './useInzending';
 import { useVerzending } from './useVerzending';
+import { Schermkop } from './Schermkop';
 
 // P1 Melden (flows stap 1; lo-fi P1): drie stappen met voortgang. De eigen gegevens komen uit de
 // gesimuleerde BRP en zijn hier niet te wijzigen; de hulpvraag is het enige antwoord. Daarna nakijken,
@@ -107,7 +107,7 @@ export function MeldenScherm() {
       </Paragraph>
       <div ref={kop} tabIndex={-1}>
         <Paragraph className="uitvoeringsplatform-voortgang">Stap {nummer} van 3</Paragraph>
-        <Heading level={1}>{titel}</Heading>
+        <Schermkop titel={titel} />
       </div>
 
       {stap === 'gegevens' && (

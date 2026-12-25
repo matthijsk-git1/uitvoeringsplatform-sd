@@ -755,7 +755,7 @@ describe('vaststellen en bekendmaken (R-043)', () => {
     bff.routes[LIJST] = ok(jeugdbesluiten);
     open('/');
 
-    const link = await screen.findByRole('link', { name: 'JA-1' });
+    const link = await screen.findByRole('link', { name: '2026-000041' });
     expect(link.getAttribute('href')).toBe('/jeugd/besluiten/JA-1');
     expect(document.body.textContent).not.toMatch(/Kai/);
     expect(screen.getByText(/Doel: jeugdbesluit nemen/)).toBeTruthy();

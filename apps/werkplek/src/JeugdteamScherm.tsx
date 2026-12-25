@@ -1,11 +1,11 @@
 import { Button } from '@nl-design-system-candidate/button-react';
 import '@nl-design-system-candidate/button-css/button.css';
-import { Heading } from '@nl-design-system-candidate/heading-react/css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
 import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { Tabel } from '@uitvoeringsplatform/design-system/tabel';
 import { useCallback, useEffect, useState } from 'react';
+import { Schermkop } from './Schermkop';
 import {
   haalJeugdteams,
   jeugdaanvraagNaarTeam,
@@ -31,13 +31,15 @@ import './teamwerkvoorraad.css';
 // toewijzen vraagt geen reden, herverdelen wel.
 
 const KOLOMMEN = [
-  { kop: 'Aanvraag', smal: 'vrij' },
+  { kop: 'Aanvraag', smal: 'vrij', heel: true },
   { kop: 'Ontvangen op' },
   { kop: 'Besluit uiterlijk' },
   { kop: 'Stand' },
   { kop: 'Toegewezen', labelSmal: 'Consulent' },
   { kop: 'Actie', verborgen: true, smal: 'acties' },
 ] as const;
+
+type Zaak = Pick<Jeugdteam['aanvragen'][number], 'id' | 'zaaknummer'>;
 
 const BERICHT_ID = 'jeugdteam-bericht';
 const knopId = (id: string) => `toewijzen-${id}`;
@@ -68,7 +70,7 @@ export function JeugdteamScherm() {
     void laad();
   }, [laad]);
 
-  async function afloop(id: string, gedaan: string, uitkomst: Afloop) {
+  async function afloop({ id, zaaknummer }: Zaak, gedaan: string, uitkomst: Afloop) {
     zetOpen(undefined);
     if (uitkomst.soort === 'geannuleerd') {
       focusNa(knopId(id));
@@ -82,7 +84,7 @@ export function JeugdteamScherm() {
     const aanvraag = getoond.flatMap((t) => t.aanvragen).find((a) => a.id === id);
     zetBericht(
       berichtNaAfloop(
-        { woord: 'aanvraag', id, gedaan, lijst: 'de lijst van jouw teams' },
+        { woord: 'aanvraag', zaaknummer, gedaan, lijst: 'de lijst van jouw teams' },
         uitkomst,
         lijst && { ligtBij: aanvraag && namen.toegewezen(aanvraag.consulent) },
         namen,
@@ -102,7 +104,7 @@ export function JeugdteamScherm() {
   return (
     <div className="uitvoeringsplatform-thema uitvoeringsplatform-werkplek werkplek-overzicht werkvoorraad teamwerkvoorraad">
       <div className="werkvoorraad__titel">
-        <Heading level={1}>Teamwerkvoorraad Jeugd</Heading>
+        <Schermkop titel="Teamwerkvoorraad Jeugd" />
       </div>
       {!teams && !fout && <p role="status">Teamwerkvoorraad ophalen…</p>}
       <Emailsignaal zaken={teams?.flatMap((t) => t.emailNietVerstuurd) ?? []} woord="aanvraag" />
@@ -137,7 +139,7 @@ export function JeugdteamScherm() {
               metToelichting={metToelichting}
               onToelichting={zetMetToelichting}
               onOpen={openFormulier}
-              onAfloop={(id, gedaan, uitkomst) => void afloop(id, gedaan, uitkomst)}
+              onAfloop={(zaak, gedaan, uitkomst) => void afloop(zaak, gedaan, uitkomst)}
             />
           )}
         </Kaart>
@@ -165,7 +167,7 @@ function Teamtabel({
   metToelichting: boolean;
   onToelichting: (ingevuld: boolean) => void;
   onOpen: (id: string) => void;
-  onAfloop: (id: string, gedaan: string, uitkomst: Afloop) => void;
+  onAfloop: (zaak: Zaak, gedaan: string, uitkomst: Afloop) => void;
 }) {
   return (
     <>
@@ -178,12 +180,12 @@ function Teamtabel({
         bijschrift={`Aanvragen van ${team.naam} op volgorde van de uiterste datum van het besluit`}
         kolommen={KOLOMMEN}
         rijen={team.aanvragen.map((a) => {
-          const zaak = { id: a.id, team: team.id, toegewezenAan: a.consulent };
+          const zaak = { id: a.id, zaaknummer: a.zaaknummer, team: team.id, toegewezenAan: a.consulent };
           const handeling = handelingVoor(zaak);
           return {
             sleutel: a.id,
             cellen: [
-              <strong key="nummer">{a.id}</strong>,
+              <strong key="nummer">{a.zaaknummer}</strong>,
               <time key="ontvangen" dateTime={a.datumVanOntvangst}>
                 {datum(a.datumVanOntvangst)}
               </time>,
@@ -197,7 +199,7 @@ function Teamtabel({
                 id={knopId(a.id)}
                 disabled={bezig || metToelichting}
                 purpose="secondary"
-                aria-label={`${handeling.naam} aanvraag ${a.id}`}
+                aria-label={`${handeling.naam} aanvraag ${a.zaaknummer}`}
                 aria-expanded={open === a.id}
                 aria-controls={open === a.id ? formulierId(a.id) : undefined}
                 onClick={() => onOpen(a.id)}
@@ -219,7 +221,7 @@ function Teamtabel({
                 bezig={bezig}
                 zetBezig={zetBezig}
                 onToelichting={onToelichting}
-                onAfloop={(uitkomst, gedaan) => onAfloop(a.id, gedaan, uitkomst)}
+                onAfloop={(uitkomst, gedaan) => onAfloop(a, gedaan, uitkomst)}
               />
             ),
           };

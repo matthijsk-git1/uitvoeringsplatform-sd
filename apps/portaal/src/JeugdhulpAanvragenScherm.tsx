@@ -1,5 +1,4 @@
 import { Button } from '@nl-design-system-candidate/button-react';
-import { Heading } from '@nl-design-system-candidate/heading-react/css';
 import { Link } from '@nl-design-system-candidate/link-react/css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 import { Keuzegroep } from '@uitvoeringsplatform/design-system/keuzegroep';
@@ -14,6 +13,7 @@ import { datum } from './opmaak';
 import { useFocusOpInvoer } from './useFocusOpInvoer';
 import { useInzending } from './useInzending';
 import { useVerzending } from './useVerzending';
+import { Schermkop } from './Schermkop';
 
 // Een ouder vraagt jeugdhulp aan voor een kind (R-037, R-038; ADR-0043). De lijst bevat alleen de kinderen voor wie de
 // API nu vaststelt dat deze ouder mag handelen; bij het versturen toetst ze dat opnieuw. Mag het niet, dan zegt het
@@ -111,7 +111,7 @@ export function JeugdhulpAanvragenScherm() {
       </Paragraph>
       {stand.soort !== 'ontvangen' && (
         <div ref={stand.soort === 'geen kind' ? kop : undefined} tabIndex={-1}>
-          <Heading level={1}>Jeugdhulp aanvragen</Heading>
+          <Schermkop titel="Jeugdhulp aanvragen" />
         </div>
       )}
       {stand.soort === 'laden' && <Paragraph>Bezig met laden…</Paragraph>}
@@ -204,9 +204,11 @@ export function JeugdhulpAanvragenScherm() {
       {stand.soort === 'ontvangen' && (
         <>
           <div ref={kop} tabIndex={-1}>
-            <Heading level={1}>Uw aanvraag is ontvangen</Heading>
+            <Schermkop titel="Uw aanvraag is ontvangen" />
           </div>
           <dl className="uitvoeringsplatform-gegevens">
+            <dt>Zaaknummer</dt>
+            <dd>{stand.aangevraagd.zaaknummer}</dd>
             <dt>Aangevraagd</dt>
             <dd>
               {VOORZIENING.naam} voor {stand.voornaam}

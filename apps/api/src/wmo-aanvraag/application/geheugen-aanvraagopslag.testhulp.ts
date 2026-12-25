@@ -165,6 +165,8 @@ export class GeheugenAanvraagopslag implements Beschikkingtransacties {
         }
         return this.meldingen.find((m) => m.id === id);
       },
+      zaaknummers: async (meldingen) =>
+        new Map(this.meldingen.filter((m) => meldingen.includes(m.id)).map((m) => [m.id, m.zaaknummer])),
       cliëntVan: async (melding) => this.cliënten.get(melding),
       heeftInstemming: async (persoon) => this.instemmingen.has(persoon),
       voegInstemmingBijAanvragenToe: async (persoon) => void this.instemmingen.add(persoon),

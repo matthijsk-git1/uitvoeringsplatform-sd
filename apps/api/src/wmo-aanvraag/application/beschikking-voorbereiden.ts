@@ -51,8 +51,10 @@ const HANDELING = 'beschikking voorbereiden';
 
 /** De beschikking zoals de consulent haar voorbereidt. Zonder aanvraag alleen de lijst met voorzieningen (R-025). */
 export type BeschikkingVoorDeConsulent =
-  | { readonly aanvraag: null; readonly voorzieningen: readonly Voorziening[] }
+  | { readonly zaaknummer: string; readonly aanvraag: null; readonly voorzieningen: readonly Voorziening[] }
   | {
+      /** Het nummer waaronder de zaak bekend is (R-051). */
+      readonly zaaknummer: string;
       readonly aanvraag: AanvraagInBeschikking;
       readonly toets: Toetsinstelling;
       /** Null zolang er geen concept is opgeslagen en de aanvraag niet is ingetrokken. */
@@ -92,6 +94,7 @@ export interface ToewijzingInBeschikking {
 /** Vaste velden, ook genest; een test bewaakt dat er niets bij komt (zoals ADR-0024 P6). */
 export const BESCHIKKING_CONSULENT_VELDEN = {
   beschikking: [
+    'zaaknummer',
     'aanvraag',
     'toets',
     'stand',
@@ -204,7 +207,9 @@ export class BeschikkingVoorbereiden {
       const aanvraag = await opslag.aanvraagBij(melding);
       if (aanvraag === undefined) {
         await opslag.schrijfAudit(regel('raadplegen', 'melding', melding));
-        return { gelukt: { aanvraag: null, voorzieningen: await opslag.voorzieningen() } };
+        return {
+          gelukt: { zaaknummer: gegevens.zaaknummer, aanvraag: null, voorzieningen: await opslag.voorzieningen() },
+        };
       }
       const dossier = await leesDossier(opslag, aanvraag);
       if (dossier === undefined) {
@@ -321,6 +326,7 @@ export class BeschikkingVoorbereiden {
     dossier: Dossier,
   ): Promise<BeschikkingVoorDeConsulent> {
     return {
+      zaaknummer: dossier.zaaknummer,
       aanvraag: aanvraagInBeschikking(dossier.aanvraag),
       toets: dossier.instelling.toets,
       stand: dossier.stand,

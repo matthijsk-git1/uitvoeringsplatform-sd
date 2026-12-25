@@ -29,9 +29,12 @@ export const jeugddocumentSchema = z
     vrijgegevenOp: z.string().nullable(),
   })
   .strict();
-export const jeugddocumentenSchema = z.array(jeugddocumentSchema);
+export const jeugddocumentenSchema = z
+  .object({ zaaknummer: z.string(), documenten: z.array(jeugddocumentSchema) })
+  .strict();
 
 export type Jeugddocument = z.infer<typeof jeugddocumentSchema>;
+export type Jeugddocumenten = z.infer<typeof jeugddocumentenSchema>;
 
 const pad = (aanvraag: string) => `${jeugdaanvraagPad(aanvraag)}/documenten`;
 
@@ -40,7 +43,7 @@ export const jeugddocumentAdres = (aanvraag: string, document: string): string =
   `${pad(aanvraag)}/${encodeURIComponent(document)}`;
 
 /** De documenten; undefined als de aanvraag niet bestaat of niet aan jou is toegewezen (404). */
-export async function haalJeugddocumenten(aanvraag: string): Promise<Jeugddocument[] | undefined> {
+export async function haalJeugddocumenten(aanvraag: string): Promise<Jeugddocumenten | undefined> {
   const antwoord = await haal(pad(aanvraag));
   if (antwoord.status === 404) return undefined;
   return json(antwoord, jeugddocumentenSchema);

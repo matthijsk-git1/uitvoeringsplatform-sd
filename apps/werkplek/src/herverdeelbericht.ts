@@ -11,7 +11,7 @@ export interface Bericht {
 
 interface Zaak {
   readonly woord: Zaakwoord;
-  readonly id: string;
+  readonly zaaknummer: string;
   /** `toegewezen`, `herverdeeld` of `overgedragen` (`handelingVoor` en `OVERDRAGEN`). */
   readonly gedaan: string;
   /** Hoe de lijst op dit scherm heet. */
@@ -31,13 +31,13 @@ const fout = (tekst: string): Bericht => ({ soort: 'fout', tekst });
  * dat (review PR #249, punt 1). `ligtBij` is bij wie de zaak nu ligt, of undefined als ze niet meer in de lijst staat.
  */
 export function berichtNaAfloop(
-  { woord, id, gedaan, lijst }: Zaak,
+  { woord, zaaknummer, gedaan, lijst }: Zaak,
   uitkomst: Exclude<Afloop, { soort: 'geannuleerd' }>,
   opgehaald: { readonly ligtBij: string | undefined } | undefined,
   namen: Pick<Teamnamen, 'consulent' | 'team'> | undefined,
 ): Bericht {
-  const handeling = `${HANDELING[gedaan] ?? 'Herverdelen'} van ${woord} ${id}`;
-  const zaak = `${woord.charAt(0).toUpperCase()}${woord.slice(1)} ${id}`;
+  const handeling = `${HANDELING[gedaan] ?? 'Herverdelen'} van ${woord} ${zaaknummer}`;
+  const zaak = `${woord.charAt(0).toUpperCase()}${woord.slice(1)} ${zaaknummer}`;
   switch (uitkomst.soort) {
     case 'herverdeeld':
       return {
@@ -71,7 +71,7 @@ export function berichtNaAfloop(
       );
     case 'onzeker':
       return fout(
-        `Het is niet zeker of ${woord} ${id} is ${gedaan}: er kwam geen duidelijk antwoord. ` +
+        `Het is niet zeker of ${woord} ${zaaknummer} is ${gedaan}: er kwam geen duidelijk antwoord. ` +
           (opgehaald
             ? 'De lijst is opnieuw opgehaald; kijk daar eerst voordat je het opnieuw probeert.'
             : 'De lijst kon ook niet opnieuw worden opgehaald; vernieuw de pagina voordat je het opnieuw probeert.'),

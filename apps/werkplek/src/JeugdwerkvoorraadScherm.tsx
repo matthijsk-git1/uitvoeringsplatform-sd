@@ -1,12 +1,12 @@
 import { Button } from '@nl-design-system-candidate/button-react';
 import '@nl-design-system-candidate/button-css/button.css';
-import { Heading } from '@nl-design-system-candidate/heading-react/css';
 import { Link } from '@nl-design-system-candidate/link-react/css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
 import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { Tabel } from '@uitvoeringsplatform/design-system/tabel';
 import { useEffect, useState } from 'react';
+import { Schermkop } from './Schermkop';
 import { haalJeugdwerkvoorraad, type Jeugdwerkvoorraad, pakJeugdaanvraagOp } from './bff/jeugd';
 import { useFocusNa } from './focus-na';
 import { JEUGDTAAK } from './JeugdTaken';
@@ -19,7 +19,7 @@ import './werkvoorraad.css';
 // ouder in de lijst: die staan pas op de zaak.
 
 const KOLOMMEN = [
-  { kop: 'Aanvraag', smal: 'vrij' },
+  { kop: 'Aanvraag', smal: 'vrij', heel: true },
   { kop: 'Voorziening' },
   { kop: 'Ontvangen op' },
   { kop: 'Besluit uiterlijk' },
@@ -49,25 +49,25 @@ export function JeugdwerkvoorraadScherm() {
     };
   }, []);
 
-  async function oppakken(id: string) {
+  async function oppakken(aanvraag: Jeugdwerkvoorraad[number]) {
     // De knop blijft bij aria-disabled focusbaar; blokkeer ook een tweede klik.
     if (bezig) return;
     zetBezig(true);
     zetBericht('');
-    const tekst = await pakJeugdaanvraagOp(id);
+    const tekst = await pakJeugdaanvraagOp(aanvraag);
     const lijst = await laad();
     zetStand(lijst);
     zetBericht(tekst);
     zetBezig(false);
     // De knop van deze regel is weg (WCAG 2.4.3); staat de aanvraag er nog, dan naar haar link.
-    focusNa(lijst !== 'fout' && lijst.some((a) => a.id === id) ? linkId(id) : STATUS_ID);
+    focusNa(lijst !== 'fout' && lijst.some((a) => a.id === aanvraag.id) ? linkId(aanvraag.id) : STATUS_ID);
   }
 
   const aanvragen = stand === 'fout' ? undefined : stand;
   return (
     <div className="uitvoeringsplatform-thema uitvoeringsplatform-werkplek werkplek-overzicht werkvoorraad">
       <div className="werkvoorraad__titel">
-        <Heading level={1}>Werkvoorraad Jeugd</Heading>
+        <Schermkop titel="Werkvoorraad Jeugd" />
       </div>
       <div role="status" id={STATUS_ID} tabIndex={-1}>
         {stand === undefined && <Paragraph>Werkvoorraad laden…</Paragraph>}
@@ -96,7 +96,7 @@ export function JeugdwerkvoorraadScherm() {
                   sleutel: a.id,
                   cellen: [
                     <Link key="id" id={linkId(a.id)} href={`/jeugd/aanvragen/${encodeURIComponent(a.id)}`}>
-                      {a.id}
+                      {a.zaaknummer}
                     </Link>,
                     a.voorziening,
                     <time key="ontvangen" dateTime={a.datumVanOntvangst}>
@@ -111,9 +111,9 @@ export function JeugdwerkvoorraadScherm() {
                       <Button
                         key="oppakken"
                         purpose="secondary"
-                        aria-label={`Oppakken aanvraag ${a.id}`}
+                        aria-label={`Oppakken aanvraag ${a.zaaknummer}`}
                         disabled={bezig}
-                        onClick={() => void oppakken(a.id)}
+                        onClick={() => void oppakken(a)}
                       >
                         Oppakken
                       </Button>

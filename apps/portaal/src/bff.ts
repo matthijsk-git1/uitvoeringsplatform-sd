@@ -7,6 +7,9 @@ import { haal } from './sessie';
 /** Verplicht bij elk wijzigend verzoek; de BFF weigert anders (CSRF, ADR-0026: dezelfde header). */
 const CSRF = { 'X-Werkplek': '1' };
 
+/** Het nummer waarmee de inwoner en de gemeente een zaak noemen (R-051 van wmo-melding). Het geeft nooit toegang: links houden het ID. */
+const zaaknummerSchema = z.string();
+
 export const ikSchema = z.object({ gemeente: z.string(), rollen: z.array(z.string()) });
 export const gemeentenSchema = z.array(z.object({ id: z.string(), naam: z.string() }));
 const termijnSchema = z.object({ einddatum: z.string(), uitleg: z.string() });
@@ -21,6 +24,7 @@ export const eigenGegevensSchema = z.object({
 });
 export const ingediendSchema = z.object({
   id: z.string(),
+  zaaknummer: zaaknummerSchema,
   meldingsdatum: z.string(),
   bevestiging: z.object({
     onderzoek: termijnSchema,
@@ -30,6 +34,7 @@ export const ingediendSchema = z.object({
 });
 const eigenMeldingSchema = z.object({
   id: z.string(),
+  zaaknummer: zaaknummerSchema,
   meldingsdatum: z.string(),
   status: z.string(),
   onderzoekstermijn: leestermijnSchema,
@@ -315,6 +320,7 @@ export const kinderenSchema = z.array(
 const uitlegSchema = z.object({ uitleg: z.string() });
 const eigenJeugdaanvraagSchema = z.object({
   id: z.string(),
+  zaaknummer: zaaknummerSchema,
   voornaam: z.string(),
   voorziening: z.string(),
   datumVanOntvangst: z.string(),
@@ -351,6 +357,7 @@ const jeugdontvangstbevestigingSchema = z.object({
 });
 export const jeugdhulpAangevraagdSchema = z.object({
   id: z.string(),
+  zaaknummer: zaaknummerSchema,
   ontvangstbevestiging: jeugdontvangstbevestigingSchema,
 });
 // De berichten over een aanvraag voor jeugdhulp (R-037, R-043 en R-049 van jeugd; ADR-0031, aanvulling 2026-12-22). Ze staan in

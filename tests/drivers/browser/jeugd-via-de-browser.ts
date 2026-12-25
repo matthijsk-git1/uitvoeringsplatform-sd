@@ -10,6 +10,7 @@ import { type Verzoek, VraagJeugdhulpInHetPortaalViaDeApi, WerkMetJeugdViaDeApi 
 import { omgeving } from '../context.ts';
 import { kalenderdatum } from './datum.ts';
 import { logIn, logInInHetPortaal, nieuweContext } from './werk-via-de-browser.ts';
+import { nummerOpHetScherm } from './werkplek/browser.ts';
 
 // Browserdriver van Jeugd (ADR-0006). Wat de vijf scenario's via de browser toetsen, gaat over het scherm: aanvragen, de
 // eigen aanvraag en het besluit lezen, vaststellen en het dossier sluiten. Wat een scenario alleen klaarzet (de beoordeling,
@@ -157,7 +158,7 @@ export class WerkMetJeugdViaDeBrowser extends WerkMetJeugdViaDeApi {
   /** Van de lijst met besluiten naar het besluit, en dan pas vaststellen. */
   override async stelVast(aanvraag: string): Promise<{ readonly bezwaarTot: string } | Geweigerd> {
     const pagina = await this.#open('/jeugd/besluiten');
-    await pagina.getByRole('link', { name: aanvraag, exact: true }).click();
+    await pagina.getByRole('link', { name: await nummerOpHetScherm(pagina, aanvraag), exact: true }).click();
     await pagina.getByRole('button', { name: 'Vaststellen en bekendmaken', exact: true }).click();
     await pagina.getByRole('button', { name: 'Ja, vaststellen en bekendmaken', exact: true }).click();
     const gelukt = pagina.getByRole('status').getByText(/^Het besluit is vastgesteld en bekendgemaakt/);

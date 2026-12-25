@@ -64,7 +64,7 @@ describe('nog geen verslag', () => {
   it('de zeven onderwerpen a tot en met g, elk met de wettekst uit de API als uitleg, leeg', async () => {
     await open();
 
-    expect(screen.getByRole('heading', { level: 1, name: 'Verslag van melding M-1' })).toBeDefined();
+    expect(screen.getByRole('heading', { level: 1, name: 'Verslag van melding 2026-000001' })).toBeDefined();
     expect(screen.getAllByRole('heading', { level: 2, name: /^Onderwerp / }).map((k) => k.textContent)).toEqual(
       LETTERS.map((l) => `Onderwerp ${l}`),
     );
@@ -871,7 +871,7 @@ describe('delen met de inwoner (R-014; plan stap 3)', () => {
         ),
       ).toBeDefined();
       await waitFor(() =>
-        expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1, name: 'Verslag van melding M-1' })),
+        expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1, name: 'Verslag' })),
       );
     });
 
@@ -998,7 +998,7 @@ describe('geen verslag te zien', () => {
     render(<App />);
 
     expect((await screen.findByRole('alert')).textContent).toContain('Deze melding is niet gevonden');
-    expect(screen.getByRole('heading', { level: 1, name: 'Verslag van melding M-1' })).toBeDefined();
+    expect(screen.getByRole('heading', { level: 1, name: 'Verslag' })).toBeDefined();
     expect(screen.queryByRole('region')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Opslaan' })).toBeNull();
   });

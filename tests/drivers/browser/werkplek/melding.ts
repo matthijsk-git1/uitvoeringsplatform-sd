@@ -3,7 +3,7 @@ import type { Taak, UitkomstInzien, UitkomstOppakken, ZaakVoorDeConsulent } from
 import { kalenderdatum } from '../datum.ts';
 import { correctieverzoekAnker } from '../../../../apps/werkplek/src/anker.ts';
 import { apiId, uniekId } from '../../context.ts';
-import { type IngelogdePagina, werkplek } from './browser.ts';
+import { type IngelogdePagina, nummerOpHetScherm, werkplek } from './browser.ts';
 
 // Het scherm van één melding (`/meldingen/:id`): bekijken, oppakken, de status en de taken.
 
@@ -86,7 +86,9 @@ async function bewaringOpDeZaak(pagina: Page): Promise<ZaakVoorDeConsulent['bewa
 
 export async function pakOp(ingelogd: IngelogdePagina, melding: string): Promise<UitkomstOppakken> {
   const pagina = await openMelding(ingelogd, melding);
-  const knop = pagina.getByRole('button', { name: `Oppakken melding ${uniekId(melding)}` });
+  const knop = pagina.getByRole('button', {
+    name: `Oppakken melding ${await nummerOpHetScherm(pagina, uniekId(melding))}`,
+  });
   if (!(await knop.isVisible())) return 'geweigerd';
   await knop.click();
   const status = pagina.getByRole('status');

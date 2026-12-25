@@ -52,8 +52,8 @@ describe('de lijst Besluiten', () => {
       .slice(1)
       .map((r) => within(r).getAllByRole('cell').map(celtekst));
     expect(rijen).toEqual([
-      ['M-4', 'begeleiding', '27 november 2026', 'wacht op vaststellen'],
-      ['M-6', 'hulp bij het huishouden', '1 december 2026', 'wacht op de toets'],
+      ['2026-000004', 'begeleiding', '27 november 2026', 'wacht op vaststellen'],
+      ['2026-000006', 'hulp bij het huishouden', '1 december 2026', 'wacht op de toets'],
     ]);
     expect(
       within(tabel)
@@ -110,7 +110,7 @@ describe('de lijst Besluiten', () => {
     const tabel = await screen.findByRole('table', { name: /^Besluiten/ });
     const laatste = within(tabel).getAllByRole('row').at(-1) as HTMLElement;
     expect(within(laatste).getAllByRole('cell').map(celtekst)).toEqual([
-      'M-0',
+      '2026-000000',
       'begeleiding',
       'onbekend',
       'wacht op vaststellen',
@@ -132,7 +132,7 @@ describe('één zaak', () => {
     bff.routes[ZAAK] = ok(besluitWachtOpToets);
     open('/besluiten/A-6', toetser);
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'Besluit bij zaak M-6' })).toBeDefined();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Besluit bij zaak 2026-000006' })).toBeDefined();
     const aanvraag = await kaart('Aanvraag');
     expect(within(aanvraag).getByText('hulp bij het huishouden')).toBeDefined();
     expect(within(aanvraag).getByText('1 december 2026')).toBeDefined();

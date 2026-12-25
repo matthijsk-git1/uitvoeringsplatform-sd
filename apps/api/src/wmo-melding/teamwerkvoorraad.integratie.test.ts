@@ -218,7 +218,7 @@ describe('GET /teamwerkvoorraad', () => {
         () => nu,
       ).voor({ id: sub('tara'), gemeente: vlietdorp, rollen: ['teamleider'] });
     const signaalOp = async (nu: string) =>
-      (await bekijken(nu)).emailNietVerstuurd.filter((m) => m.endsWith(`-${run}`));
+      (await bekijken(nu)).emailNietVerstuurd.map((m) => m.id).filter((m) => m.endsWith(`-${run}`));
 
     // T-4 is afgerond en telt mee; T-2 kreeg bewust geen mail en T-3 ligt bij een ander team.
     expect(await signaalOp('2098-01-05T09:00:00.001Z')).toEqual([id('T-4'), id('T-1')]);

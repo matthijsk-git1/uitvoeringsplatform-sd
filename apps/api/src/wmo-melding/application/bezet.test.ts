@@ -42,6 +42,7 @@ const pdf = new TextEncoder().encode('%PDF-1.7 synthetisch document');
 
 const M1: MeldingGegevens = {
   id: 'M-1',
+  zaaknummer: '2027-000001',
   meldingsdatum: '2026-11-02',
   toegewezenAan: 'C-15',
   status: 'in behandeling',

@@ -9,6 +9,7 @@ import {
 } from './herverdelen';
 import { intrekwegSchema } from './intrekking';
 import { anderTeamSchema, collegaSchema, type MijnTeams } from './mijn-teams';
+import { zaakverwijzingSchema } from './zaakverwijzing';
 import { haal } from '../sessie';
 
 // Jeugd in de werkplek (R-041 van jeugd, ADR-0042; de routes onder `/api/jeugd/`). De schema's volgen precies de vaste
@@ -81,6 +82,8 @@ export const WOONPLAATS_GRONDEN = [
 const jeugdwerkregelSchema = z
   .object({
     id: z.string(),
+    /** Het nummer waaronder ouder en gemeente de zaak kennen (R-051 van wmo-melding); alleen om te tonen. */
+    zaaknummer: z.string(),
     datumVanOntvangst: z.string(),
     voorziening: z.string(),
     beslissing: beslissingSchema,
@@ -266,6 +269,7 @@ export const jeugdzaakSchema = jeugdwerkregelSchema
 const jeugdteamregelSchema = z
   .object({
     id: z.string(),
+    zaaknummer: z.string(),
     datumVanOntvangst: z.string(),
     beslissing: beslissingSchema,
     stand: standSchema,
@@ -284,8 +288,8 @@ export const jeugdteamsSchema = z.array(
       /** De andere Jeugdteams met een teamleider: daar kan een aanvraag heen (R-041, AUD-017). */
       andereTeams: z.array(anderTeamSchema),
       aanvragen: z.array(jeugdteamregelSchema),
-      /** De aanvragen waarbij de e-mail over een bericht na 48 uur nog niet weg is; alleen nummers. */
-      emailNietVerstuurd: z.array(z.string()),
+      /** De aanvragen waarbij de e-mail over een bericht na 48 uur nog niet weg is; alleen het ID en het zaaknummer. */
+      emailNietVerstuurd: z.array(zaakverwijzingSchema),
     })
     .strict(),
 );
@@ -329,14 +333,14 @@ export async function haalJeugdzaak(id: string): Promise<Jeugdzaak | undefined> 
 }
 
 /** Pakt een aanvraag op en geeft de tekst voor de gebruiker. */
-export async function pakJeugdaanvraagOp(id: string): Promise<string> {
+export async function pakJeugdaanvraagOp({ id, zaaknummer }: Pick<Jeugdzaak, 'id' | 'zaaknummer'>): Promise<string> {
   const status = await haal(`${jeugdaanvraagPad(id)}/oppakken`, { method: 'POST', headers: CSRF }).then(
     (antwoord) => antwoord.status,
     () => 0,
   );
-  if (status === 200) return `Aanvraag ${id} is opgepakt en staat nu in behandeling.`;
-  if (status === 404) return `Aanvraag ${id} is niet (meer) aan jou toegewezen.`;
-  return `Oppakken van aanvraag ${id} is niet gelukt. Probeer het opnieuw.`;
+  if (status === 200) return `Aanvraag ${zaaknummer} is opgepakt en staat nu in behandeling.`;
+  if (status === 404) return `Aanvraag ${zaaknummer} is niet (meer) aan jou toegewezen.`;
+  return `Oppakken van aanvraag ${zaaknummer} is niet gelukt. Probeer het opnieuw.`;
 }
 
 /** De eigen Jeugdteams; een auditregel per team en per aanvraag met het doel `jeugd werk verdelen`. */

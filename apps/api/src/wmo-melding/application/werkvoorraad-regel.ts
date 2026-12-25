@@ -14,7 +14,10 @@ import type { MeldingGegevens } from './poorten.js';
  * of R-026), de termijnstatus (R-002 of R-027) en de status (R-004).
  */
 export interface WerkvoorraadRegel {
+  /** Voor het adres van het scherm. Wat de medewerker leest, is het zaaknummer. */
   readonly id: string;
+  /** Het nummer van de zaak, zoals de inwoner het ook ziet (R-051). */
+  readonly zaaknummer: string;
   readonly meldingsdatum: Kalenderdatum;
   readonly status: Status;
   /** Welke termijn nu loopt: zonder aanvraag de onderzoekstermijn, met een aanvraag de beslistermijn (R-027). */
@@ -32,6 +35,7 @@ export interface WerkvoorraadRegel {
  */
 export const WERKVOORRAAD_VELDEN = [
   'id',
+  'zaaknummer',
   'meldingsdatum',
   'status',
   'termijn',
@@ -64,7 +68,7 @@ export function regelVoor(melding: MeldingGegevens, peildatum: Kalenderdatum): W
         ? null
         : kalenderdatum(melding.aanvraagdatum),
   };
-  const vast = { id: melding.id, meldingsdatum, status: melding.status };
+  const vast = { id: melding.id, zaaknummer: melding.zaaknummer, meldingsdatum, status: melding.status };
   try {
     const lopend = bepaalLopendeTermijn(termijnen, peildatum);
     return {

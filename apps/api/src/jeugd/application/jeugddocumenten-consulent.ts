@@ -3,6 +3,7 @@ import { type Mediatype, toetsInhoud } from '../../documentinhoud/domain/inhoud.
 import { type Jeugddocumentsoort, jeugddocumentsoort } from '../domain/document.js';
 import {
   BEOORDELEN,
+  type EigenAanvraag,
   eigenAanvraag,
   JeugdinvoerGeweigerd,
   JeugdstandPastNiet,
@@ -27,6 +28,12 @@ export interface JeugddocumentVoorDeConsulent {
   readonly toegevoegdOp: string;
   /** ISO-tijdstip, of null zolang de ouder het niet ziet. */
   readonly vrijgegevenOp: string | null;
+}
+
+/** De documenten bij een aanvraag, met het nummer waaronder de zaak bekend is (R-051 van wmo-melding). */
+export interface JeugddocumentenVoorDeConsulent {
+  readonly zaaknummer: string;
+  readonly documenten: readonly JeugddocumentVoorDeConsulent[];
 }
 
 export const JEUGDDOCUMENT_VELDEN = [
@@ -98,11 +105,11 @@ export class JeugddocumentenBehandelen {
   }
 
   /** De documenten bij de aanvraag, met een auditregel per document. */
-  lijst(consulent: Jeugdmedewerker, aanvraag: string): Promise<JeugddocumentVoorDeConsulent[]> {
-    return this.#lees(consulent, aanvraag, async (opslag) => {
+  lijst(consulent: Jeugdmedewerker, aanvraag: string): Promise<JeugddocumentenVoorDeConsulent> {
+    return this.#lees(consulent, aanvraag, async (opslag, { zaaknummer }) => {
       const documenten = await opslag.documenten(aanvraag);
       for (const { id } of documenten) await this.#geraadpleegd(opslag, consulent, id);
-      return documenten.map(voorDeConsulent);
+      return { zaaknummer, documenten: documenten.map(voorDeConsulent) };
     });
   }
 
@@ -161,10 +168,11 @@ export class JeugddocumentenBehandelen {
     consulent: Jeugdmedewerker,
     aanvraag: string,
     /** Undefined als het document niet bij de aanvraag hoort. */
-    werk: (opslag: Jeugdwerkopslag) => Promise<T | undefined>,
+    werk: (opslag: Jeugdwerkopslag, aanvraag: EigenAanvraag) => Promise<T | undefined>,
   ): Promise<T> {
     const gevonden = await this.transacties.binnen(consulent.gemeente, async (opslag) => {
-      const uitkomst = (await eigenAanvraag(opslag, consulent, aanvraag)) && (await werk(opslag));
+      const eigen = await eigenAanvraag(opslag, consulent, aanvraag);
+      const uitkomst = eigen && (await werk(opslag, eigen));
       if (uitkomst === undefined) {
         await opslag.schrijfAudit(auditregelVanMedewerker(consulent, 'raadplegen geweigerd', aanvraag, BEOORDELEN));
       }

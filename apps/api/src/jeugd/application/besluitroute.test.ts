@@ -819,7 +819,7 @@ describe('een besluit per post', () => {
     const brief = await open();
     expect(Object.keys(brief).sort()).toEqual([...BRIEF_VELDEN].sort());
     expect(brief).toMatchObject({
-      aanvraag: 'JA-2',
+      zaaknummer: '2027-000002',
       aan: 'Olga Synthetisch',
       dagtekening: '2027-03-15',
       kind: 'Kai Synthetisch',

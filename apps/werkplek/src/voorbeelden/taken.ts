@@ -8,11 +8,19 @@ export const schema = mijnTakenSchema;
 /** Elke soort één keer, de oudste eerst, zoals de API ze geeft. */
 export const takenVanElkeSoort: MijnTaken = {
   taken: [
-    { id: 'T-1', soort: 'overdracht', melding: 'M-1', correctieverzoek: null, sinds: '2026-11-12T09:15:00.000Z' },
+    {
+      id: 'T-1',
+      soort: 'overdracht',
+      melding: 'M-1',
+      zaaknummer: '2026-000001',
+      correctieverzoek: null,
+      sinds: '2026-11-12T09:15:00.000Z',
+    },
     {
       id: 'T-2',
       soort: 'mogelijke dubbele persoon',
       melding: 'M-3',
+      zaaknummer: '2026-000003',
       correctieverzoek: null,
       sinds: '2026-11-13T14:30:00.000Z',
     },
@@ -20,6 +28,7 @@ export const takenVanElkeSoort: MijnTaken = {
       id: 'T-3',
       soort: 'correctieverzoek',
       melding: 'M-1',
+      zaaknummer: '2026-000001',
       correctieverzoek: 'CV-1',
       sinds: '2026-11-16T08:05:00.000Z',
     },
@@ -33,6 +42,7 @@ export const takenMetRetourbericht: MijnTaken = {
       id: 'T-4',
       soort: 'retourbericht',
       melding: 'M-1',
+      zaaknummer: '2026-000001',
       correctieverzoek: null,
       retourbericht: { aanleiding: 'afgekeurd', retourcodes: ['0001'] },
       sinds: '2026-11-25T09:00:00.000Z',
@@ -41,6 +51,7 @@ export const takenMetRetourbericht: MijnTaken = {
       id: 'T-5',
       soort: 'retourbericht',
       melding: 'M-3',
+      zaaknummer: '2026-000003',
       correctieverzoek: null,
       retourbericht: { aanleiding: 'uitgebleven', retourcodes: [] },
       sinds: '2026-11-27T08:00:00.000Z',
@@ -55,6 +66,7 @@ export const takenNietVerzonden: MijnTaken = {
       id: 'T-6',
       soort: 'retourbericht',
       melding: 'M-4',
+      zaaknummer: '2026-000004',
       correctieverzoek: null,
       retourbericht: { aanleiding: 'niet verzonden', retourcodes: [] },
       sinds: '2026-11-27T08:00:00.000Z',

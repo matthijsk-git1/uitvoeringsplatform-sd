@@ -24,6 +24,7 @@ import {
 } from '../../application/vernietigingslijst.js';
 import { TESTBSN_A } from '../../../testhulp/bsn.testhulp.js';
 import { VernietigingslijstController } from './vernietigingslijst.controller.js';
+import { zaaknummerBij } from '../../../testhulp/zaaknummer.testhulp.js';
 
 // De routes van de vernietigingslijst over HTTP (R-035; ADR-0041), met de echte guards en tokencontrole, en een opslag
 // in het geheugen per gemeente. De negatieve gevallen: zonder, verlopen of vervalst token 401; een consulent, een
@@ -46,7 +47,9 @@ const transacties: Vernietigingslijsttransacties = {
     return werk({
       teamsAlsTeamleider: async (medewerker) => (leiders[medewerker] ? [leiders[medewerker]] : []),
       kandidaten: async (teams) =>
-        hier && teams.includes('noord') ? [{ melding: 'M-1', bekendgemaaktOp: kalenderdatum('2027-02-15') }] : [],
+        hier && teams.includes('noord')
+          ? [{ melding: 'M-1', zaaknummer: zaaknummerBij('M-1'), bekendgemaaktOp: kalenderdatum('2027-02-15') }]
+          : [],
       categorieen: async () => [
         {
           nummer: '8.1.1',
@@ -56,7 +59,8 @@ const transacties: Vernietigingslijsttransacties = {
           resultaat: 'verstrekt',
         },
       ],
-      vergrendelMelding: async (id) => (hier && id === 'M-1' ? { team: 'noord' } : undefined),
+      vergrendelMelding: async (id) =>
+        hier && id === 'M-1' ? { team: 'noord', zaaknummer: zaaknummerBij(id) } : undefined,
       teamrollenVan: async (team, medewerker) => (leiders[medewerker] === team ? ['teamleider'] : []),
       zaken: async (meldingen) =>
         new Map(
@@ -150,6 +154,7 @@ async function vraag(methode: string, pad: string, token?: string, body?: unknow
 const tara = () => maakToken(sleutels, { realm: 'vlietdorp', rollen: ['teamleider'], sub: 'u-tara' });
 const M1 = {
   zaak: 'M-1',
+  zaaknummer: '2027-000001',
   categorie: { nummer: '8.1.1', omschrijving: 'Wmo-voorziening verstrekt' },
   grondslag: 'Wmo 2015 art. 5.3.4',
   laatsteWijziging: '2027-02-15',

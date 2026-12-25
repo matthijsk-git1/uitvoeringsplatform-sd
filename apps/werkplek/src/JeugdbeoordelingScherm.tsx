@@ -1,12 +1,12 @@
 import { Button } from '@nl-design-system-candidate/button-react';
 import '@nl-design-system-candidate/button-css/button.css';
-import { Heading } from '@nl-design-system-candidate/heading-react/css';
 import { Link } from '@nl-design-system-candidate/link-react/css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
 import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { Veld } from '@uitvoeringsplatform/design-system/veld';
 import { type FormEvent, useEffect, useState } from 'react';
+import { Schermkop } from './Schermkop';
 import {
   BEOORDELINGSDELEN,
   type Beoordelingsdeel,
@@ -73,7 +73,11 @@ export function JeugdbeoordelingScherm({ id }: { id: string }) {
       <Paragraph>
         <Link href={`/jeugd/aanvragen/${encodeURIComponent(id)}`}>Terug naar de aanvraag</Link>
       </Paragraph>
-      <Heading level={1}>Beoordeling bij aanvraag {id}</Heading>
+      <Schermkop
+        titel="Beoordeling"
+        bij="bij aanvraag"
+        zaaknummer={stand.soort === 'gevonden' ? stand.beoordeling.zaaknummer : undefined}
+      />
       {stand.soort === 'laden' && <Paragraph>Bezig met laden…</Paragraph>}
       {stand.soort === 'niet gevonden' && (
         <Mededeling soort="fout" rol="alert">
@@ -163,7 +167,7 @@ function Formulier({
     }
     zetBericht({
       soort: 'fout',
-      tekst: uitkomst ? weigering(aanvraag, uitkomst, nietGedaan) : `${nietGedaan}. Probeer het opnieuw.`,
+      tekst: uitkomst ? weigering(uitkomst, nietGedaan) : `${nietGedaan}. Probeer het opnieuw.`,
     });
     focusNa(BERICHT);
   }

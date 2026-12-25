@@ -18,8 +18,22 @@ function opzet(ids: string[] = ['DOC-1', 'DOC-2', 'DOC-3']) {
   // Schrijven zonder lock op de melding is een fout (ADR-0033).
   opslag.eisLock = true;
   opslag.meldingen = [
-    { id: 'M-1', meldingsdatum: '2026-09-28', toegewezenAan: 'C-15', status: 'in behandeling', team: 'T-V1' },
-    { id: 'M-2', meldingsdatum: '2026-09-28', toegewezenAan: 'C-15', status: 'in behandeling', team: 'T-V1' },
+    {
+      id: 'M-1',
+      zaaknummer: '2027-000001',
+      meldingsdatum: '2026-09-28',
+      toegewezenAan: 'C-15',
+      status: 'in behandeling',
+      team: 'T-V1',
+    },
+    {
+      id: 'M-2',
+      zaaknummer: '2027-000002',
+      meldingsdatum: '2026-09-28',
+      toegewezenAan: 'C-15',
+      status: 'in behandeling',
+      team: 'T-V1',
+    },
   ];
   const volgende = [...ids];
   const nu = () => '2026-10-19T10:00:00.000Z';
@@ -228,7 +242,9 @@ describe('documenten: randgevallen (R-018)', () => {
     });
     opslag.audit = [];
 
-    const lijst = await bekijken.lijst(C15, 'M-1');
+    const { zaaknummer, documenten: lijst } = await bekijken.lijst(C15, 'M-1');
+
+    expect(zaaknummer).toBe('2027-000001');
 
     expect(lijst.map((d) => [d.id, d.soort, d.zichtbaarVoorDeInwoner])).toEqual([
       ['DOC-1', 'offerte', 'nee'],

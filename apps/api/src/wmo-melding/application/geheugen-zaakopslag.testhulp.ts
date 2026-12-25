@@ -19,6 +19,7 @@ import {
   type Transacties,
   type Zaakopslag,
 } from './zaakopslag.js';
+import { zaaknummerBij } from '../../testhulp/zaaknummer.testhulp.js';
 
 /** Een melding zoals hij in de geheugenopslag staat. */
 export interface OpgeslagenMelding extends NieuweMelding {
@@ -114,6 +115,7 @@ export class GeheugenZaakopslag implements Transacties {
           throw new InzendingBestaatAl();
         }
         this.meldingen.push({ ...melding, status: 'nieuw' });
+        return zaaknummerBij(melding.id);
       },
       meldingBijInzending: async (inzending) => {
         const m = this.meldingen.find((x) => x.inzending === inzending);
@@ -123,6 +125,7 @@ export class GeheugenZaakopslag implements Transacties {
         const emailadres = adresVanInzending(this.voorkeuren, cliënt, m.ontvangenOp);
         return {
           id: m.id,
+          zaaknummer: zaaknummerBij(m.id),
           cliënt,
           meldingsdatum: m.meldingsdatum,
           hulpvraag: m.hulpvraag,

@@ -40,6 +40,7 @@ export const beoordelingsdelenSchema = z.object(delen).strict();
 export const jeugdbeoordelingSchema = z
   .object({
     aanvraag: z.string(),
+    zaaknummer: z.string(),
     /** 0 als er nog niets is opgeslagen. */
     versie: z.number().int().nonnegative(),
     opgeslagenOp: z.string().nullable(),

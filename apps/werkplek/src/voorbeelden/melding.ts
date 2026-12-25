@@ -67,6 +67,7 @@ export const meldingZonderHulpvraag: Melding = {
   aanvraagdatum: null,
   eindeOnderzoekstermijn: regelInBehandeling.einddatum,
   id: 'M-5',
+  zaaknummer: '2026-000005',
   hulpvraag: null,
   onderzoek: nogNietUitgevoerd,
   taken: [],
@@ -79,6 +80,7 @@ export const meldingZonderHulpvraag: Melding = {
 export const meldingNaDeTermijn: Melding = {
   bewaring: null,
   id: 'M-7',
+  zaaknummer: '2026-000007',
   meldingsdatum: '2026-09-28',
   status: 'in behandeling',
   termijn: 'onderzoekstermijn',
@@ -141,6 +143,7 @@ export const meldingMetAanvraag: Melding = {
  */
 export const afgerondeMeldingMetBewaring: Melding = {
   id: 'M-10',
+  zaaknummer: '2026-000010',
   meldingsdatum: '2027-01-11',
   status: 'afgerond',
   termijn: 'beslistermijn',

@@ -1,4 +1,3 @@
-import { Heading } from '@nl-design-system-candidate/heading-react/css';
 import { Link } from '@nl-design-system-candidate/link-react/css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 import { useEffect, useRef, useState } from 'react';
@@ -24,6 +23,7 @@ import { GedeeldeDocumenten } from './GedeeldeDocumenten';
 import { datum, datumOfOnbekend, dagVan } from './opmaak';
 import { useInzending } from './useInzending';
 import { useVerzending } from './useVerzending';
+import { Schermkop } from './Schermkop';
 
 // Eén eigen melding (P3): alleen voor de cliënt; anders zegt de API 404 en schrijft een auditregel
 // (R-007). Het portaal maakt geen onderscheid tussen "bestaat niet" en "niet van u".
@@ -49,7 +49,7 @@ export function ZaakScherm({ id }: { id: string }) {
       {stand.soort === 'laden' && <Paragraph>Bezig met laden…</Paragraph>}
       {stand.soort === 'niet gevonden' && (
         <>
-          <Heading level={1}>Melding niet gevonden</Heading>
+          <Schermkop titel="Melding niet gevonden" />
           <Mededeling soort="fout" rol="alert">
             Deze melding is niet gevonden.
           </Mededeling>
@@ -62,8 +62,10 @@ export function ZaakScherm({ id }: { id: string }) {
       )}
       {stand.soort === 'gevonden' && (
         <>
-          <Heading level={1}>Melding van {datum(stand.zaak.meldingsdatum)}</Heading>
+          <Schermkop titel={`Melding van ${datum(stand.zaak.meldingsdatum)}`} zaaknummer={stand.zaak.zaaknummer} />
           <dl className="uitvoeringsplatform-gegevens">
+            <dt>Zaaknummer</dt>
+            <dd>{stand.zaak.zaaknummer}</dd>
             <dt>Status</dt>
             <dd>{stand.zaak.status}</dd>
             <dt>Onderzoek uiterlijk klaar op</dt>

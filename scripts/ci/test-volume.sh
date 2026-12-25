@@ -127,9 +127,10 @@ begin
     select coalesce(string_agg(format('|| jsonb_build_object(%L, %s)', a.attname, case
         when a.attname = 'id' then format('case when strpos(t.id, %1\$L) = 1 then replace(t.id, %1\$L, %2\$L || n || ''-'') else gen_random_uuid()::text end', '$1-', '$1')
         when a.atttypid = 'uuid'::regtype then 'gen_random_uuid()'
+        when a.attname = 'zaaknummer' then 'volgend_zaaknummer()'
         else format('((t.%I)::text::bigint * 100000 + n)::text', a.attname) end), ' '), '')
       into eigen from pg_attribute a where a.attrelid = tabel.oid and a.attnum > 0 and not a.attisdropped
-        and a.attname in ('id', 'inzending', 'toewijzingsnummer', 'identificatie');
+        and a.attname in ('id', 'inzending', 'toewijzingsnummer', 'identificatie', 'zaaknummer');
     execute format('insert into %1\$I select r.* from %1\$I t cross join generate_series(1, $2) n
       cross join lateral jsonb_populate_record(null::%1\$I, (%2\$s)::jsonb %3\$s) r
       where strpos(t::text, %4\$L) > 0', tabel.relname, tekst, eigen, '$1-');

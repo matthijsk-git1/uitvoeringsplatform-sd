@@ -90,6 +90,8 @@ export interface GezieneVersies {
 
 export interface Dossier {
   readonly aanvraag: OpgeslagenAanvraag;
+  /** Het nummer waaronder de zaak bekend is (R-051). */
+  readonly zaaknummer: string;
   readonly instelling: Instelling;
   readonly versies: readonly Conceptversie[];
   /** De laatste versie van het concept; undefined als er nog niets is opgeslagen. */
@@ -120,6 +122,8 @@ export async function leesDossier(
 ): Promise<Dossier | undefined> {
   const instelling = await opslag.instelling();
   if (instelling === undefined) return undefined;
+  const zaaknummer = (await opslag.zaaknummers([aanvraag.melding])).get(aanvraag.melding);
+  if (zaaknummer === undefined) throw new Error('Een aanvraag zonder melding');
   const versies = await opslag.conceptversies(aanvraag.id);
   const aanbiedingen = await opslag.aanbiedingen(aanvraag.id);
   const toetsen = await opslag.toetsen(aanvraag.id);
@@ -148,6 +152,7 @@ export async function leesDossier(
         });
   return {
     aanvraag,
+    zaaknummer,
     instelling,
     versies,
     laatste,

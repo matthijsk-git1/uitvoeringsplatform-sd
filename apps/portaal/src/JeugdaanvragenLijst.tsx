@@ -48,6 +48,8 @@ export function JeugdaanvragenLijst() {
                 </Link>
               </Heading>
               <dl className="uitvoeringsplatform-gegevens">
+                <dt>Zaaknummer</dt>
+                <dd>{a.zaaknummer}</dd>
                 <dt>Aangevraagd</dt>
                 <dd>{a.voorziening}</dd>
                 <Uitkomst {...a} />

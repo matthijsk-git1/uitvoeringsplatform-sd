@@ -57,6 +57,8 @@ const TERUGSTUREN = 'terugsturen';
 /** Een regel in de lijst: vaste velden, zonder inhoud en zonder naam van het kind. */
 export interface JeugdbesluitInDeLijst {
   readonly id: string;
+  /** Het zaaknummer (R-051 van wmo-melding). */
+  readonly zaaknummer: string;
   readonly voorziening: string;
   readonly datumVanOntvangst: Kalenderdatum;
   readonly beslissing: Beslissing;
@@ -64,6 +66,7 @@ export interface JeugdbesluitInDeLijst {
 
 export const JEUGDBESLUIT_IN_DE_LIJST_VELDEN = [
   'id',
+  'zaaknummer',
   'voorziening',
   'datumVanOntvangst',
   'beslissing',
@@ -199,8 +202,9 @@ export class Jeugdbesluiten {
       const regels: JeugdbesluitInDeLijst[] = [];
       for (const aanvraag of await opslag.aanvragenMetAanbieding()) {
         if ((await leesBesluit(opslag, aanvraag.id)).stand !== 'wacht op vaststellen') continue;
-        const { id, voorziening, datumVanOntvangst, beslissing } = await zaakdeelVan(opslag, aanvraag, this.#vandaag());
-        regels.push({ id, voorziening, datumVanOntvangst, beslissing });
+        const zaak = await zaakdeelVan(opslag, aanvraag, this.#vandaag());
+        const { id, zaaknummer, voorziening, datumVanOntvangst, beslissing } = zaak;
+        regels.push({ id, zaaknummer, voorziening, datumVanOntvangst, beslissing });
       }
       regels.sort(opBeslisdatum);
       for (const { id } of regels) await opslag.schrijfAudit(this.#regel(besluitvormer, 'raadplegen', id));
@@ -221,6 +225,7 @@ export class Jeugdbesluiten {
       const kanaal = kanaalVoor({ instemming: zaak.instemmingPortaal, leeftijd: zaak.kind.leeftijd });
       return {
         id,
+        zaaknummer: aanvraag.zaaknummer,
         voorziening: zaak.voorziening,
         datumVanOntvangst: zaak.datumVanOntvangst,
         beslissing: zaak.beslissing,

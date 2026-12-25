@@ -10,6 +10,7 @@ import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { Tabel } from '@uitvoeringsplatform/design-system/tabel';
 import { Veld } from '@uitvoeringsplatform/design-system/veld';
 import { type FormEvent, useCallback, useEffect, useId, useState } from 'react';
+import { Schermkop } from './Schermkop';
 import { BffFout } from './bff/basis';
 import {
   type BeheerMedewerker,
@@ -65,7 +66,7 @@ export function BeheerScherm() {
 
   return (
     <>
-      <Heading level={1}>Teams en medewerkers</Heading>
+      <Schermkop titel="Teams en medewerkers" />
       <Paragraph>
         Richt de teams van de gemeente in: wie er in welk team zit, en met welke rol. Elke wijziging komt in de
         geschiedenis en in de audittrail.

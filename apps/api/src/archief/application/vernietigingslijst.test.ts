@@ -21,6 +21,7 @@ import {
   type Vernietigingslijstopslag,
   type Vernietigingslijsttransacties,
 } from './vernietigingslijst.js';
+import { zaaknummerBij } from '../../testhulp/zaaknummer.testhulp.js';
 
 // R-035 De vernietigingslijst en de controle. De cases GC-175, GC-180 tot en met GC-183 en GC-185
 // (docs/context/archief/). Alle ID's zijn verzonnen.
@@ -85,13 +86,17 @@ class Geheugen implements Vernietigingslijsttransacties {
       kandidaten: async (teams) =>
         [...this.zaken]
           .filter(([, z]) => teams.includes(z.team) && z.zaak.afhandeling.bekendgemaaktOp !== null)
-          .map(([melding, z]) => ({ melding, bekendgemaaktOp: z.zaak.afhandeling.bekendgemaaktOp! })),
+          .map(([melding, z]) => ({
+            melding,
+            zaaknummer: zaaknummerBij(melding),
+            bekendgemaaktOp: z.zaak.afhandeling.bekendgemaaktOp!,
+          })),
       categorieen: async () => this.categorieen,
       vergrendelMelding: async (id) => {
         if (this.bezet) throw new MeldingBezet();
         vergrendeld.add(id);
         const zaak = this.zaken.get(id);
-        return zaak && { team: zaak.team };
+        return zaak && { team: zaak.team, zaaknummer: zaaknummerBij(id) };
       },
       teamrollenVan: async (team, medewerker) =>
         this.leden.filter((l) => l.team === team && l.medewerker === medewerker).map((l) => l.rol),
@@ -139,6 +144,7 @@ function opstelling(nu = '2042-02-17T09:00:00+01:00') {
 
 const M1_OP_DE_LIJST = {
   zaak: 'M-1',
+  zaaknummer: '2027-000001',
   categorie: { nummer: '8.1.1', omschrijving: 'Wmo-voorziening verstrekt' },
   grondslag: 'Wmo 2015 art. 5.3.4',
   laatsteWijziging: '2027-02-15',
@@ -169,6 +175,7 @@ describe('R-035 de vernietigingslijst bekijken', () => {
     expect(zaken).toEqual([
       {
         zaak: 'M-1',
+        zaaknummer: '2027-000001',
         categorie: { nummer: '8.1.1', omschrijving: 'Wmo-voorziening verstrekt' },
         grondslag: 'Wmo 2015 art. 5.3.4',
         laatsteWijziging: '2027-02-15',
@@ -213,6 +220,7 @@ describe('R-035 de vernietigingslijst bekijken', () => {
       {
         ...M1_OP_DE_LIJST,
         zaak: 'M-2',
+        zaaknummer: '2027-000002',
         laatsteWijziging: '2028-02-29',
         vroegsteDagVanVernietigen: '2043-03-01',
         toegekendTot: null,

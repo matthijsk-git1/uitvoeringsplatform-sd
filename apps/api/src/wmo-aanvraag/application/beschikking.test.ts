@@ -41,6 +41,7 @@ function opzet(toets: 'altijd' | 'nooit' = 'altijd') {
   opslag.meldingen = [
     {
       id: 'M-1',
+      zaaknummer: '2027-000001',
       meldingsdatum: '2027-01-11',
       toegewezenAan: 'C-15',
       status: 'in behandeling',
@@ -52,6 +53,7 @@ function opzet(toets: 'altijd' | 'nooit' = 'altijd') {
     },
     {
       id: 'M-2',
+      zaaknummer: '2027-000002',
       meldingsdatum: '2027-01-18',
       toegewezenAan: 'C-15',
       status: 'in behandeling',
@@ -115,6 +117,7 @@ describe('R-028 de conceptbeschikking voorbereiden', () => {
     const beeld = await o.voorbereiden.inzien(FATIMA, 'M-2');
 
     expect(beeld).toEqual({
+      zaaknummer: '2027-000002',
       aanvraag: null,
       voorzieningen: [
         { id: 'begeleiding', naam: 'begeleiding' },
@@ -658,6 +661,7 @@ describe('R-029 wat de toetser en de besluitvormer zien (PL6, GC-150)', () => {
       {
         aanvraag: 'A-1',
         melding: 'M-1',
+        zaaknummer: '2027-000001',
         voorziening: 'hulp bij het huishouden',
         uitersteDatum: '2027-02-22',
         stand: 'wacht op toets',

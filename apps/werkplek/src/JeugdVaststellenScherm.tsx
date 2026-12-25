@@ -1,6 +1,5 @@
 import { Button } from '@nl-design-system-candidate/button-react';
 import '@nl-design-system-candidate/button-css/button.css';
-import { Heading } from '@nl-design-system-candidate/heading-react/css';
 import { Link } from '@nl-design-system-candidate/link-react/css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 import { Bevestiging } from '@uitvoeringsplatform/design-system/bevestiging';
@@ -8,6 +7,7 @@ import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
 import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { Veld } from '@uitvoeringsplatform/design-system/veld';
 import { type FormEvent, useCallback, useEffect, useState } from 'react';
+import { Schermkop } from './Schermkop';
 import { BEOORDELINGSDELEN } from './bff/jeugdbeoordeling';
 import {
   haalJeugdbesluit,
@@ -35,8 +35,8 @@ import './verslag.css';
 type Stand =
   | { soort: 'laden' }
   | { soort: 'gevonden'; besluit: JeugdbesluitTerVaststelling }
-  | { soort: 'vastgesteld'; uitkomst: JeugdbesluitVastgesteld }
-  | { soort: 'teruggestuurd' }
+  | { soort: 'vastgesteld'; uitkomst: JeugdbesluitVastgesteld; zaaknummer: string }
+  | { soort: 'teruggestuurd'; zaaknummer: string }
   | { soort: 'weg' }
   | { soort: 'niet gevonden' }
   | { soort: 'fout' };
@@ -73,7 +73,7 @@ export function JeugdVaststellenScherm({ id }: { id: string }) {
     zetFout('');
     const uitkomst = await stelJeugdbesluitVast(id, gezien).catch(() => undefined);
     if (uitkomst?.soort === 'gedaan') {
-      zetStand({ soort: 'vastgesteld', uitkomst: uitkomst.antwoord });
+      zetStand({ soort: 'vastgesteld', uitkomst: uitkomst.antwoord, zaaknummer: gezien.zaaknummer });
     } else {
       zetFout(waaromNiet(uitkomst, NIET_VASTGESTELD, 'vaststelt'));
       // Wat in de weg staat, kan intussen veranderd zijn; na "bezet" of een storing niet, en dat geeft geen auditregel extra.
@@ -87,7 +87,7 @@ export function JeugdVaststellenScherm({ id }: { id: string }) {
     zetFout('');
     const uitkomst = await stuurJeugdbesluitTerug(id, gezien, reden).catch(() => undefined);
     if (uitkomst?.soort === 'gedaan') {
-      zetStand({ soort: 'teruggestuurd' });
+      zetStand({ soort: 'teruggestuurd', zaaknummer: gezien.zaaknummer });
       focusNa(BERICHT);
       return undefined;
     }
@@ -123,15 +123,19 @@ export function JeugdVaststellenScherm({ id }: { id: string }) {
       return `${nietGedaan}: de consulent heeft de beoordeling intussen veranderd. Lees haar opnieuw voordat je ${voordatJe}.`;
     }
     if (uitkomst.soort === 'ongeldig') return `${nietGedaan}. ${waaromNietVaststellen(uitkomst.reden)}`;
-    return weigering(id, uitkomst, nietGedaan);
+    return weigering(uitkomst, nietGedaan);
   }
+
+  // Ook na het vaststellen of terugsturen: het scherm gaat nog over dezelfde aanvraag.
+  const zaaknummer =
+    stand.soort === 'gevonden' ? stand.besluit.zaaknummer : 'zaaknummer' in stand ? stand.zaaknummer : undefined;
 
   return (
     <>
       <Paragraph>
         <Link href="/jeugd/besluiten">Terug naar de besluiten</Link>
       </Paragraph>
-      <Heading level={1}>Besluit bij aanvraag {id}</Heading>
+      <Schermkop titel="Besluit" bij="bij aanvraag" zaaknummer={zaaknummer} />
       <div id={BERICHT} tabIndex={-1}>
         <div role="status">
           {stand.soort === 'vastgesteld' && <Mededeling soort="info">{watErNuIs(stand.uitkomst)}</Mededeling>}

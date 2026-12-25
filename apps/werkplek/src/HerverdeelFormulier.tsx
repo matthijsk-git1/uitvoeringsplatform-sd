@@ -201,7 +201,7 @@ export function HerverdeelFormulier({
   return (
     <form id={formulierId} aria-labelledby={`${id}-kop`} onSubmit={(e) => void bevestig(e)} noValidate>
       <Heading level={2} id={`${id}-kop`} ref={kop} tabIndex={-1}>
-        {hoofdletter(woord)} {zaak.id} {handelingVoor(zaak).naam.toLowerCase()}
+        {hoofdletter(woord)} {zaak.zaaknummer} {handelingVoor(zaak).naam.toLowerCase()}
       </Heading>
       {huidig && <Paragraph>Nu bij {huidig}.</Paragraph>}
       {mededeling && (

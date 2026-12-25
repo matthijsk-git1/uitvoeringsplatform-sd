@@ -32,7 +32,7 @@ describe('de brief', () => {
 
     expect(brief).toMatchObject({
       aanvraag: 'A-1',
-      melding: 'M-1',
+      zaaknummer: '2027-000001',
       aan: 'Kees de Hoop',
       dagtekening: '2027-02-15',
       aanvraagdatum: '2027-02-08',
@@ -41,7 +41,7 @@ describe('de brief', () => {
     expect(brief.rechtsmiddelen).toContain('zes weken');
     // Geen adres, geen BSN, en geen laatste dag voor bezwaar: die volgt pas uit de verzending.
     expect(Object.keys(brief).sort()).toEqual([...BRIEF_VELDEN].sort());
-    expect([...BRIEF_VELDEN].sort()).toEqual(['aan', 'aanvraag', 'melding', ...BESCHIKKINGTEKST_VELDEN].sort());
+    expect([...BRIEF_VELDEN].sort()).toEqual(['aan', 'aanvraag', 'zaaknummer', ...BESCHIKKINGTEKST_VELDEN].sort());
     expect(JSON.stringify(brief)).not.toMatch(new RegExp(`${KEES.bsn}|${KEES.postcode}|bezwaarTot`));
 
     await o.perPost.openBrief(FATIMA, 'M-1');

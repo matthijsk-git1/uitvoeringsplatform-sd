@@ -13,4 +13,4 @@ const { bezwaarTot, ...vastgesteld } = besluit;
 if (bezwaarTot === null)
   throw new Error('Het voorbeeld van een bekendgemaakt besluit heeft geen laatste dag voor bezwaar');
 
-export const jeugdbesluitBrief: Besluitbrief = { aanvraag: 'JA-1', aan: 'Olga Synthetisch', ...vastgesteld };
+export const jeugdbesluitBrief: Besluitbrief = { zaaknummer: '2026-000041', aan: 'Olga Synthetisch', ...vastgesteld };

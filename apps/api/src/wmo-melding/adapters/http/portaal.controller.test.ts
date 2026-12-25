@@ -65,6 +65,7 @@ const zaak = {
     if (id !== 'M-1') throw new MeldingNietGevonden();
     return {
       id: 'M-1',
+      zaaknummer: '2027-000001',
       meldingsdatum: '2026-10-20',
       status: 'nieuw',
       hulpvraag: 'x',
@@ -169,7 +170,9 @@ const gevraagd: Inwoner[] = [];
 const meldingen = {
   bekijk: async (inwoner: Inwoner) => {
     gevraagd.push(inwoner);
-    return [{ id: 'M-1', meldingsdatum: '2026-10-20', status: 'nieuw', onderzoekstermijn: {} }];
+    return [
+      { id: 'M-1', zaaknummer: '2027-000001', meldingsdatum: '2026-10-20', status: 'nieuw', onderzoekstermijn: {} },
+    ];
   },
 };
 const gegevens = {

@@ -1,6 +1,5 @@
 import { Button } from '@nl-design-system-candidate/button-react';
 import '@nl-design-system-candidate/button-css/button.css';
-import { Heading } from '@nl-design-system-candidate/heading-react/css';
 import { Link } from '@nl-design-system-candidate/link-react/css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
@@ -8,11 +7,13 @@ import { Keuzegroep } from '@uitvoeringsplatform/design-system/keuzegroep';
 import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { Veld } from '@uitvoeringsplatform/design-system/veld';
 import { type FormEvent, useCallback, useEffect, useRef, useState } from 'react';
+import { Schermkop } from './Schermkop';
 import { BffFout } from './bff/basis';
 import {
   geefJeugddocumentVrij,
   haalJeugddocumenten,
   type Jeugddocument,
+  type Jeugddocumenten,
   jeugddocumentAdres,
   JEUGDDOCUMENTSOORTEN,
   voegJeugddocumentToe,
@@ -27,10 +28,7 @@ import { useWaarschuwBijVertrek } from './useWaarschuwBijVertrek';
 // soort; daarom telt het scherm ze, zodat twee stukken van dezelfde soort uit elkaar te houden zijn.
 
 type Stand =
-  | { soort: 'laden' }
-  | { soort: 'gevonden'; documenten: readonly Jeugddocument[] }
-  | { soort: 'niet gevonden' }
-  | { soort: 'fout' };
+  { soort: 'laden' } | ({ soort: 'gevonden' } & Jeugddocumenten) | { soort: 'niet gevonden' } | { soort: 'fout' };
 
 const hoofdletter = (tekst: string): string => tekst.charAt(0).toUpperCase() + tekst.slice(1);
 
@@ -44,8 +42,8 @@ export function JeugddocumentenScherm({ id }: { id: string }) {
 
   const laad = useCallback(async () => {
     try {
-      const documenten = await haalJeugddocumenten(id);
-      zetStand(documenten ? { soort: 'gevonden', documenten } : { soort: 'niet gevonden' });
+      const gevonden = await haalJeugddocumenten(id);
+      zetStand(gevonden ? { soort: 'gevonden', ...gevonden } : { soort: 'niet gevonden' });
     } catch {
       zetStand({ soort: 'fout' });
     }
@@ -65,6 +63,8 @@ export function JeugddocumentenScherm({ id }: { id: string }) {
   }
 
   const documenten = stand.soort === 'gevonden' ? stand.documenten : [];
+  const zetDocumenten = (nieuw: Jeugddocument[]) =>
+    zetStand((huidig) => (huidig.soort === 'gevonden' ? { ...huidig, documenten: nieuw } : huidig));
   const naam = (d: Jeugddocument) => `${documenten.findIndex((x) => x.id === d.id) + 1}. ${hoofdletter(d.soort)}`;
 
   return (
@@ -72,7 +72,11 @@ export function JeugddocumentenScherm({ id }: { id: string }) {
       <Paragraph>
         <Link href={`/jeugd/aanvragen/${encodeURIComponent(id)}`}>Terug naar de aanvraag</Link>
       </Paragraph>
-      <Heading level={1}>Documenten bij aanvraag {id}</Heading>
+      <Schermkop
+        titel="Documenten"
+        bij="bij aanvraag"
+        zaaknummer={stand.soort === 'gevonden' ? stand.zaaknummer : undefined}
+      />
       <div role="status">{bevestiging && <Mededeling soort="info">{bevestiging}</Mededeling>}</div>
       {fout && (
         <Mededeling soort="fout" rol="alert">
@@ -97,7 +101,7 @@ export function JeugddocumentenScherm({ id }: { id: string }) {
               documenten={documenten}
               leeg="Er zijn nog geen documenten bij deze aanvraag."
               uitleg="Een document opent niet in de werkplek: de browser slaat het op. De ouder ziet een document pas als je het vrijgeeft."
-              bijschrift={`Documenten bij aanvraag ${id}`}
+              bijschrift={`Documenten bij aanvraag ${stand.zaaknummer}`}
               kolommen={[
                 { kop: 'Document', smal: 'vrij' },
                 { kop: 'Toegevoegd op' },
@@ -117,7 +121,7 @@ export function JeugddocumentenScherm({ id }: { id: string }) {
               zaakwoord="aanvraag"
               geefVrij={(d) => geefJeugddocumentVrij(id, d.id)}
               onVrijgegeven={(d) => {
-                zetStand({ soort: 'gevonden', documenten: documenten.map((x) => (x.id === d.id ? d : x)) });
+                zetDocumenten(documenten.map((x) => (x.id === d.id ? d : x)));
                 meld({ bevestiging: `Het document "${naam(d)}" is vrijgegeven aan de ouder.` });
               }}
               onAlVrijgegeven={(d) => {
@@ -135,7 +139,7 @@ export function JeugddocumentenScherm({ id }: { id: string }) {
           <Toevoegen
             id={id}
             onToegevoegd={(d) => {
-              zetStand({ soort: 'gevonden', documenten: [...documenten, d] });
+              zetDocumenten([...documenten, d]);
               meld({ bevestiging: 'Het document is toegevoegd. De ouder ziet het pas als je het vrijgeeft.' });
             }}
             onOnzeker={() => {

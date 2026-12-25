@@ -79,7 +79,7 @@ function Brieftekst({ brief, kopId }: { brief: Beschikkingbrief; kopId: string }
       <Paragraph>
         Dagtekening: {datum(brief.dagtekening)}
         <br />
-        Zaaknummer: {brief.melding}
+        Zaaknummer: {brief.zaaknummer}
       </Paragraph>
       <Heading level={3} id={kopId}>
         Besluit op uw aanvraag

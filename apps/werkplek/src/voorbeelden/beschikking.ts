@@ -11,12 +11,13 @@ const voorziening = { id: 'hulp-bij-het-huishouden', naam: 'hulp bij het huishou
 
 /** Nog geen aanvraag: alleen de lijst met voorzieningen van de gemeente. */
 export const zonderAanvraag: Beschikking = {
+  zaaknummer: '2026-000006',
   aanvraag: null,
   voorzieningen: [{ id: 'begeleiding', naam: 'begeleiding' }, voorziening],
 };
 
 /** De gemeente heeft geen voorzieningen ingesteld. */
-export const zonderVoorzieningen: Beschikking = { aanvraag: null, voorzieningen: [] };
+export const zonderVoorzieningen: Beschikking = { zaaknummer: '2026-000006', aanvraag: null, voorzieningen: [] };
 
 const aanvraag: BeschikkingMetAanvraag['aanvraag'] = {
   id: 'A-6',
@@ -55,6 +56,7 @@ const volledig = {
 
 /** Een aanvraag via het portaal, nog geen concept. */
 export const zonderConcept: BeschikkingMetAanvraag = {
+  zaaknummer: '2026-000006',
   aanvraag,
   toets: 'altijd',
   stand: null,

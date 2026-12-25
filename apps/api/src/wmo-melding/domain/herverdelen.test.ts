@@ -45,7 +45,7 @@ describe('R-010 overdragen bij afwezigheid (C-R06)', () => {
         { id: 'M-1', status: 'nieuw' },
         { id: 'M-2', status: 'in behandeling' },
         { id: 'M-3', status: 'afgerond' },
-      ]),
+      ]).map((m) => m.id),
     ).toEqual(['M-1', 'M-2']);
   });
 
@@ -55,7 +55,7 @@ describe('R-010 overdragen bij afwezigheid (C-R06)', () => {
         { id: 'M-1', status: 'nieuw', openTaak: false },
         { id: 'M-3', status: 'afgerond', openTaak: false },
         { id: 'M-4', status: 'afgerond', openTaak: true },
-      ]),
+      ]).map((m) => m.id),
     ).toEqual(['M-1', 'M-4']);
   });
 });

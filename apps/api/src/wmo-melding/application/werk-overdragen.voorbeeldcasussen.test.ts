@@ -101,7 +101,11 @@ describe('werk overdragen (concept-cases GC-075 t/m GC-083, R-010, C-R06)', () =
 
     const overgedragen = await overdragen.draagOver(tl1, 'T-V1', { van: 'C-15', naar: 'C-20', reden: 'afwezig' });
 
-    expect(overgedragen).toEqual({ team: 'T-V1', consulent: 'C-20', meldingen: ['M-1'] });
+    expect(overgedragen).toEqual({
+      team: 'T-V1',
+      consulent: 'C-20',
+      meldingen: [{ id: 'M-1', zaaknummer: '2027-000001' }],
+    });
     const m1 = vind(opslag, 'M-1');
     // Eén veld toegewezenAan: aan C-20 en aan niemand anders.
     expect(m1).toEqual({
@@ -354,7 +358,11 @@ describe('werk overdragen (concept-cases GC-075 t/m GC-083, R-010, C-R06)', () =
 
     const overgedragen = await overdragen.draagOver(tl1, 'T-V1', { van: 'C-15', naar: 'C-20', reden: 'afwezig' });
 
-    expect(overgedragen).toEqual({ team: 'T-V1', consulent: 'C-20', meldingen: ['M-1'] });
+    expect(overgedragen).toEqual({
+      team: 'T-V1',
+      consulent: 'C-20',
+      meldingen: [{ id: 'M-1', zaaknummer: '2027-000001' }],
+    });
     expect(vind(opslag, 'M-1')).toMatchObject({ id: 'M-1', status: 'afgerond', toegewezenAan: 'C-20' });
     // 1. De taak is van Daan (C-20) en niet meer van Fatima (C-15).
     const na = taakVan(taak, vind(opslag, 'M-1')?.toegewezenAan ?? null);

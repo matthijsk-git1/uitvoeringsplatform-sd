@@ -85,6 +85,7 @@ export function opzet(toets: 'altijd' | 'nooit' = 'altijd') {
   opslag.meldingen = [
     {
       id: 'M-1',
+      zaaknummer: '2027-000001',
       meldingsdatum: '2027-01-11',
       toegewezenAan: 'C-15',
       status: 'in behandeling',

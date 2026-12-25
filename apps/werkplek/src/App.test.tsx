@@ -31,7 +31,7 @@ describe('het startscherm', () => {
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Teamwerkvoorraad' })).toBeDefined();
     // De kop staat er al voordat het scherm zijn gegevens ophaalt: wacht op de melding, dan pas de verzoeken tellen.
-    await screen.findByText('M-3');
+    await screen.findByText('2026-000003');
     // De teamwerkvoorraad en de eigen teams voor de namen (T2, ADR-0034); de eigen werkvoorraad niet.
     expect(
       bff.verzoeken
@@ -48,7 +48,7 @@ describe('het startscherm', () => {
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Werkvoorraad' })).toBeDefined();
     // Idem: wacht op de melding voordat de verzoeken worden geteld.
-    await screen.findByRole('link', { name: 'M-3' });
+    await screen.findByRole('link', { name: '2026-000003' });
     expect(bff.verzoeken.filter((v) => v.pad.startsWith('/api/')).map((v) => v.pad)).toEqual(['/api/werkvoorraad']);
   });
 
@@ -129,7 +129,7 @@ describe('een melding openen', () => {
     bff.routes['GET /api/werkvoorraad'] = ok(werkvoorraadMetEenMelding);
     render(<App />);
 
-    expect((await screen.findByRole('link', { name: 'M-3' })).getAttribute('href')).toBe('/meldingen/M-3');
+    expect((await screen.findByRole('link', { name: '2026-000003' })).getAttribute('href')).toBe('/meldingen/M-3');
   });
 });
 

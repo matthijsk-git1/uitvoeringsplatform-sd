@@ -32,7 +32,7 @@ export interface OordeelMetTijdstip extends Vernietigingsoordeel {
 export interface Vernietigopslag {
   categorieen(): Promise<Bewaarcategorie[]>;
   /** Elke afgeronde zaak met een bekendgemaakte beschikking, van elk team. */
-  kandidaten(): Promise<Kandidaat[]>;
+  kandidaten(): Promise<Omit<Kandidaat, 'zaaknummer'>[]>;
   /** De zaken zonder verklaring waarvan het laatste oordeel een akkoord is. */
   zakenMetAkkoord(): Promise<string[]>;
   /**

@@ -6,6 +6,7 @@ import { afgerond, type Poging } from '../../kennisgeving/domain/kennisgeving.js
 import type { Lidmaatschap } from '../domain/team.js';
 import type { MeldingGegevens } from './poorten.js';
 import { GeenTeamleider, TEAMWERKVOORRAAD_VELDEN, TeamwerkvoorraadBekijken } from './teamwerkvoorraad-bekijken.js';
+import { zaaknummerBij } from '../../testhulp/zaaknummer.testhulp.js';
 
 // Synthetische gegevens zoals in teamwerkvoorraad.feature; vaste peildatum.
 const vlietdorp = parseGemeente('vlietdorp', ['vlietdorp']);
@@ -15,13 +16,42 @@ const peildatum = kalenderdatum('2026-11-16');
 const NU = '2026-11-16T09:00:00.000Z';
 
 const meldingen: MeldingGegevens[] = [
-  { id: 'M-1', meldingsdatum: '2026-11-02', toegewezenAan: 'u-fatima', status: 'nieuw', team: 'noord' },
-  { id: 'M-3', meldingsdatum: '2026-10-12', toegewezenAan: null, status: 'nieuw', team: 'noord' },
-  { id: 'M-4', meldingsdatum: '2026-10-05', toegewezenAan: 'u-daan', status: 'afgerond', team: 'noord' },
-  { id: 'M-5', meldingsdatum: '2026-10-12', toegewezenAan: null, status: 'nieuw', team: 'zuid' },
+  {
+    id: 'M-1',
+    zaaknummer: '2027-000001',
+    meldingsdatum: '2026-11-02',
+    toegewezenAan: 'u-fatima',
+    status: 'nieuw',
+    team: 'noord',
+  },
+  {
+    id: 'M-3',
+    zaaknummer: '2027-000003',
+    meldingsdatum: '2026-10-12',
+    toegewezenAan: null,
+    status: 'nieuw',
+    team: 'noord',
+  },
+  {
+    id: 'M-4',
+    zaaknummer: '2027-000004',
+    meldingsdatum: '2026-10-05',
+    toegewezenAan: 'u-daan',
+    status: 'afgerond',
+    team: 'noord',
+  },
+  {
+    id: 'M-5',
+    zaaknummer: '2027-000005',
+    meldingsdatum: '2026-10-12',
+    toegewezenAan: null,
+    status: 'nieuw',
+    team: 'zuid',
+  },
   // Zoals GC-063: verslag verstrekt op 2026-11-09 (besluit 9, concepten V-TS1 en V-TS2).
   {
     id: 'M-7',
+    zaaknummer: '2027-000007',
     meldingsdatum: '2026-09-28',
     toegewezenAan: 'u-daan',
     status: 'in behandeling',
@@ -65,7 +95,9 @@ function opzet(lidmaatschappen: Record<string, Lidmaatschap[]>, berichten: Beric
       () => peildatum,
       {
         openKennisgevingen: async (_gemeente, gevraagd) =>
-          berichten.filter((b) => gevraagd.includes(b.team) && !afgerond(b.pogingen)),
+          berichten
+            .filter((b) => gevraagd.includes(b.team) && !afgerond(b.pogingen))
+            .map((b) => ({ ...b, zaaknummer: zaaknummerBij(b.zaak) })),
       },
       () => NU,
     ),
@@ -92,6 +124,7 @@ describe('teamwerkvoorraad bekijken (ADR-0020, besluiten-teamleider T4 t/m T6)',
     // Afgerond na het bekendmaken van het besluit, met een open taak (zoals `retourbericht`).
     meldingen.push({
       id: 'M-8',
+      zaaknummer: '2027-000008',
       meldingsdatum: '2026-09-21',
       toegewezenAan: 'u-fatima',
       status: 'afgerond',
@@ -256,15 +289,19 @@ describe('teamwerkvoorraad bekijken (ADR-0020, besluiten-teamleider T4 t/m T6)',
 
       const eerste = await teamwerkvoorraad.voor(tara, peildatum);
 
-      expect(eerste.emailNietVerstuurd).toEqual(['M-3', 'M-1']);
-      expect(eerste.emailNietVerstuurd).not.toEqual(expect.arrayContaining(['M-2', 'M-4', 'M-5']));
+      expect(eerste.emailNietVerstuurd).toEqual([
+        { id: 'M-3', zaaknummer: '2027-000003' },
+        { id: 'M-1', zaaknummer: '2027-000001' },
+      ]);
+      const nummers = eerste.emailNietVerstuurd.map((z) => z.id);
+      for (const id of ['M-2', 'M-4', 'M-5']) expect(nummers).not.toContain(id);
       expect(audit.map((a) => [a.regel.handeling, a.regel.doel])).toEqual(
         audit.map(() => ['raadplegen', 'termijnen bewaken']),
       );
       for (const id of ['M-3', 'M-1']) expect(audit.filter((a) => a.regel.objectId === id)).toHaveLength(1);
 
       m1.pogingen = [...m1.pogingen, { uitkomst: 'verstuurd', tijdstip: '2026-11-16T09:03:00.000Z' }];
-      expect((await teamwerkvoorraad.voor(tara, peildatum)).emailNietVerstuurd).toEqual(['M-3']);
+      expect((await teamwerkvoorraad.voor(tara, peildatum)).emailNietVerstuurd.map((z) => z.id)).toEqual(['M-3']);
     });
 
     it('een melding die niet in de lijst staat, krijgt door het signaal ook een auditregel', async () => {
@@ -274,7 +311,7 @@ describe('teamwerkvoorraad bekijken (ADR-0020, besluiten-teamleider T4 t/m T6)',
       const { meldingen: regels, emailNietVerstuurd } = await teamwerkvoorraad.voor(tara, peildatum);
 
       expect(regels.map((r) => r.id)).not.toContain('M-4');
-      expect(emailNietVerstuurd).toEqual(['M-4']);
+      expect(emailNietVerstuurd.map((z) => z.id)).toEqual(['M-4']);
       expect(audit.map((a) => a.regel.objectId)).toEqual(['M-3', 'M-1', 'M-7', 'M-4']);
     });
 
@@ -285,7 +322,7 @@ describe('teamwerkvoorraad bekijken (ADR-0020, besluiten-teamleider T4 t/m T6)',
         bericht('M-5', '2026-11-12T10:00:00.000Z', [], 'zuid'),
       ]);
 
-      expect((await teamwerkvoorraad.voor(tara, peildatum)).emailNietVerstuurd).toEqual(['M-1']);
+      expect((await teamwerkvoorraad.voor(tara, peildatum)).emailNietVerstuurd.map((z) => z.id)).toEqual(['M-1']);
     });
   });
 });

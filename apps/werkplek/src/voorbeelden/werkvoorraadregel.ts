@@ -9,6 +9,7 @@ export const schema = werkvoorraadregelSchema;
 /** Nieuw, de termijn op "let op" op 16 november 2026: zes weken na de melding van 12 oktober 2026 (R-001, R-002). */
 export const nieuweRegel: Werkvoorraadregel = {
   id: 'M-3',
+  zaaknummer: '2026-000003',
   meldingsdatum: '2026-10-12',
   status: 'nieuw',
   termijn: 'onderzoekstermijn',
@@ -22,6 +23,7 @@ export const nieuweRegel: Werkvoorraadregel = {
 /** Opgepakt, met een ruime termijn op 16 november 2026. */
 export const regelInBehandeling: Werkvoorraadregel = {
   id: 'M-1',
+  zaaknummer: '2026-000001',
   meldingsdatum: '2026-11-02',
   status: 'in behandeling',
   termijn: 'onderzoekstermijn',
@@ -38,6 +40,7 @@ export const regelInBehandeling: Werkvoorraadregel = {
  */
 export const regelZonderEinddatum: Werkvoorraadregel = {
   id: 'M-9',
+  zaaknummer: '2026-000009',
   meldingsdatum: '2027-12-06',
   status: 'nieuw',
   termijn: 'onderzoekstermijn',
@@ -50,6 +53,7 @@ export const regelZonderEinddatum: Werkvoorraadregel = {
 /** Nieuw, de termijn eindigt op 16 november 2026: zes weken na de melding van 5 oktober 2026 (R-001, R-002). */
 export const regelVandaag: Werkvoorraadregel = {
   id: 'M-4',
+  zaaknummer: '2026-000004',
   meldingsdatum: '2026-10-05',
   status: 'nieuw',
   termijn: 'onderzoekstermijn',
@@ -63,6 +67,7 @@ export const regelVandaag: Werkvoorraadregel = {
 /** Opgepakt, de termijn op 16 november 2026 een week verstreken: zes weken na 28 september 2026 (R-001, R-002). */
 export const regelVerstreken: Werkvoorraadregel = {
   id: 'M-2',
+  zaaknummer: '2026-000002',
   meldingsdatum: '2026-09-28',
   status: 'in behandeling',
   termijn: 'onderzoekstermijn',
@@ -79,6 +84,7 @@ export const regelVerstreken: Werkvoorraadregel = {
  */
 export const regelOnderzoekUitgevoerd: Werkvoorraadregel = {
   id: 'M-8',
+  zaaknummer: '2026-000008',
   meldingsdatum: '2026-09-28',
   status: 'in behandeling',
   termijn: 'onderzoekstermijn',
@@ -95,6 +101,7 @@ export const regelOnderzoekUitgevoerd: Werkvoorraadregel = {
  */
 export const regelMetBeslistermijn: Werkvoorraadregel = {
   id: 'M-6',
+  zaaknummer: '2026-000006',
   meldingsdatum: '2026-10-20',
   status: 'in behandeling',
   termijn: 'beslistermijn',

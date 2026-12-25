@@ -75,6 +75,17 @@ describe('mijn zaken (P3)', () => {
     expect(screen.getByText('27 november 2026')).toBeTruthy();
   });
 
+  it('nog geen zaak (404): de uitleg dat het adres bij de eerste melding of aanvraag komt, geen foutmelding (AUD-046)', async () => {
+    window.history.replaceState({}, '', '/berichten');
+    bff.routes['GET /api/portaal/berichten'] = () => ({ status: 200, lichaam: [] });
+    render(<App />);
+
+    const uitleg = await screen.findByText(/Bij uw eerste melding of aanvraag vragen wij uw e-mailadres/);
+    expect(uitleg.textContent).toContain('Daarna kunt u het hier wijzigen');
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByRole('textbox')).toBeNull();
+  });
+
   it('kennisgeving per e-mail: opslaan met de CSRF-header; aanmelden zonder geldig adres geeft een foutmelding', async () => {
     window.history.replaceState({}, '', '/berichten');
     bff.routes['GET /api/portaal/berichten'] = () => ({ status: 200, lichaam: [] });

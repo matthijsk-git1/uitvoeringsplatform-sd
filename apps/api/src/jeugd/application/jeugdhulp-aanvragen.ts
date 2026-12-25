@@ -1,7 +1,14 @@
 import type { AuditRegel } from '../../audit/audittrail.js';
+import { metAuditBijBezet } from '../../bezet/melding-bezet.js';
 import type { Doel } from '../../autorisatie/domain/doel.js';
 import { InzendingAlOntvangen } from '../../inzending/inzending.js';
 import { dagInNederland } from '../../kalender/domain/dag-in-nederland.js';
+import {
+  legEersteVoorkeurVast,
+  OngeldigEmailadres,
+  opgegevenAdres,
+  pastAdresBijInzending,
+} from '../../kennisgeving/application/eerste-voorkeur.js';
 import type { Brp } from '../../personen/application/brp.js';
 import type { Inwoner } from '../../personen/application/inwoner.js';
 import { koppelOpBsn } from '../../personen/application/koppel-op-bsn.js';
@@ -31,6 +38,7 @@ import type { Kindsleutels } from './kindsleutels.js';
 // (JG-I8). Stemde de ouder in met het portaal, dan staat de ontvangstbevestiging ook als bericht klaar.
 // Kwam er al een aanvraag binnen met dezelfde sleutel (RG13, ADR-0046), dan komt er geen tweede. De bevoegdheid wordt ook dan
 // eerst opnieuw getoetst: wie niet meer mag, krijgt ook het antwoord van de eerste keer niet meer.
+// Blijft een lock te lang bezet (ADR-0033), dan ontstaat er ook niets, en staat er `aanvragen bezet` in de audit.
 
 const DOEL: Doel = 'jeugdhulp aanvragen';
 const HANDELING = 'aanvragen';
@@ -43,6 +51,8 @@ export interface Aanvraaginvoer {
   readonly instemmingPortaal: boolean;
   /** De sleutel waarmee het portaal hetzelfde verzoek nog een keer kan sturen (ADR-0046). */
   readonly inzending?: string | undefined;
+  /** Voor een mail als er een bericht klaarstaat (R-021 van wmo-melding); alleen samen met `instemmingPortaal`. */
+  readonly emailadres?: string | undefined;
 }
 
 export interface JeugdhulpAangevraagd {
@@ -96,12 +106,14 @@ export class JeugdhulpAanvragen {
     if (voorziening === undefined) {
       return this.#weiger(ouder, kind, tijdstip, new JeugdaanvraagGeweigerd('onbekende voorziening'));
     }
+    const adres = opgegevenAdres(invoer.emailadres, invoer.instemmingPortaal);
+    if (adres instanceof OngeldigEmailadres) return this.#weiger(ouder, kind, tijdstip, adres);
     const datumVanOntvangst = dagInNederland(tijdstip);
     const ontvangstbevestiging = bevestigOntvangst(datumVanOntvangst);
 
-    const uitkomst = await metNieuwePogingBijBotsing(this.transacties, gemeente, async (opslag): Promise<Uitkomst> => {
+    const vraagAan = async (opslag: Jeugdopslag): Promise<Uitkomst> => {
       const eerder = invoer.inzending === undefined ? undefined : await opslag.aanvraagBijInzending(invoer.inzending);
-      if (eerder !== undefined) return this.#herhaald(opslag, ouder, kind, invoer, eerder, tijdstip);
+      if (eerder !== undefined) return this.#herhaald(opslag, ouder, kind, invoer, adres, eerder, tijdstip);
       const team = await opslag.jeugdteam();
       if (team === undefined) return { weigering: new JeugdaanvraagGeweigerd('gemeente niet ingesteld') };
       const koppel = (bsn: typeof kind.bsn, herkomst: 'digid' | 'brp') =>
@@ -137,6 +149,7 @@ export class JeugdhulpAanvragen {
           toegankelijkOp: tijdstip,
         });
       }
+      await legEersteVoorkeurVast(opslag, ouder, aanvrager.persoon, adres, tijdstip);
       await this.toets.legVast(
         opslag,
         kind,
@@ -152,7 +165,11 @@ export class JeugdhulpAanvragen {
         }),
       );
       return { aangevraagd: { id: aanvraag, ontvangstbevestiging } };
-    });
+    };
+    const uitkomst = await metAuditBijBezet(
+      () => metNieuwePogingBijBotsing(this.transacties, gemeente, vraagAan),
+      () => this.#legNietGeluktVast(ouder, kind, tijdstip, `${HANDELING} bezet`),
+    );
     if ('weigering' in uitkomst) {
       return this.#weiger(ouder, kind, tijdstip, uitkomst.weigering, uitkomst.aanvraag);
     }
@@ -168,6 +185,7 @@ export class JeugdhulpAanvragen {
     ouder: Inwoner,
     kind: GetoetstKind,
     invoer: Aanvraaginvoer,
+    adres: string | undefined,
     eerder: EerdereJeugdinzending,
     tijdstip: string,
   ): Promise<Uitkomst> {
@@ -179,7 +197,8 @@ export class JeugdhulpAanvragen {
       (await persoonMetBsn(opslag, kind.bsn)) === eerder.jeugdige &&
       eerder.voorziening === invoer.voorziening &&
       eerder.hulpvraag === invoer.hulpvraag &&
-      eerder.instemmingPortaal === invoer.instemmingPortaal;
+      eerder.instemmingPortaal === invoer.instemmingPortaal &&
+      (await pastAdresBijInzending(opslag, persoon, eerder.emailadres, adres));
     if (!zelfde) return { weigering, aanvraag: eerder.id };
     const { id, jeugdige } = eerder;
     await this.toets.legVast(
@@ -207,6 +226,18 @@ export class JeugdhulpAanvragen {
     weigering: Error,
     aanvraag?: string,
   ): Promise<never> {
+    await this.#legNietGeluktVast(ouder, kind, tijdstip, `${HANDELING} geweigerd`, aanvraag);
+    throw weigering;
+  }
+
+  /** In een eigen transactie: de vaststelling als beiden al bekend zijn (V-J5), en één auditregel. */
+  async #legNietGeluktVast(
+    ouder: Inwoner,
+    kind: GetoetstKind | undefined,
+    tijdstip: string,
+    handeling: string,
+    aanvraag?: string,
+  ): Promise<void> {
     await this.transacties.binnen(ouder.gemeente, async (opslag) => {
       const persoon = await persoonMetBsn(opslag, ouder.bsn);
       const jeugdige = kind && (await persoonMetBsn(opslag, kind.bsn));
@@ -219,13 +250,12 @@ export class JeugdhulpAanvragen {
         );
       }
       const regel: AuditRegel = auditregelVanOuder(ouder, persoon, {
-        handeling: `${HANDELING} geweigerd`,
+        handeling,
         ...(aanvraag !== undefined && { object: { objecttype: 'jeugdaanvraag', objectId: aanvraag } }),
         doel: DOEL,
         namens: jeugdige,
       });
       await opslag.schrijfAudit(regel);
     });
-    throw weigering;
   }
 }

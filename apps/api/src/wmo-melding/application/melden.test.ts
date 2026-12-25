@@ -19,6 +19,7 @@ import { GeheugenZaakopslag, volgnummers } from './geheugen-zaakopslag.testhulp.
 import { MeldingIndienen, NamensEenAnderUit, NamensZichzelf } from './melding-indienen.js';
 import { GeenInwoner, type Inwoner } from '../../personen/application/inwoner.js';
 import { InzendingAlOntvangen } from '../../inzending/inzending.js';
+import { OngeldigEmailadres } from '../../kennisgeving/application/eerste-voorkeur.js';
 import { MeldingNietGevonden } from './melding-inzien.js';
 import { PersoonKoppelen } from './persoon-koppelen.js';
 import { BsnNietBevestigd } from '../../personen/application/koppel-op-bsn.js';
@@ -482,6 +483,114 @@ describe('dezelfde inzending nog een keer (GC-205; RG13, ADR-0046)', () => {
     opslag.zietInzendingenPasNaBotsing = true;
     expect(await melden.indienen(inwoner(BSN['BSN-A']), invoer(INZENDING))).toEqual(eerste);
     expect(stand()).toEqual(nadien);
+  });
+});
+
+describe('het e-mailadres bij de eerste melding (GC-233; R-021, ADR-0031)', () => {
+  const INZENDING = '3f2c1a90-7c55-4c1e-9a53-0d8f1f6f2b11';
+  const ADRES = 'kees@voorbeeld.example';
+  const kees = persoon('P-1', BSN['BSN-A'], 'DIGID-1', KEES_GEGEVENS);
+  const invoer = (emailadres?: string, hulpvraag = 'Synthetische hulpvraag') => ({
+    melding: { voor: 'zichzelf', inzending: INZENDING, emailadres } as const,
+    hulpvraag,
+    instemmingPortaal: true,
+  });
+
+  it('GC-233: het adres staat er samen met de melding, als eerste voorkeur; de audit noemt het adres niet', async () => {
+    const { opslag, melden } = opzet([kees], ['M-1', 'B-1']);
+
+    await melden.indienen(inwoner(BSN['BSN-A']), invoer(` ${ADRES} `));
+
+    expect(opslag.voorkeuren).toEqual([
+      { persoon: 'P-1', adres: 'kees@voorbeeld.example', wilKennisgeving: true, tijdstip: testtijdstip },
+    ]);
+    expect(opslag.berichten).toMatchObject([{ persoon: 'P-1', soort: 'ontvangstbevestiging' }]);
+    expect(opslag.audit.map(({ regel }) => regel)).toEqual([
+      expect.objectContaining({ handeling: 'koppelen' }),
+      {
+        actor: 'P-1',
+        actortype: 'persoon',
+        handeling: 'kennisgeving instellen',
+        objecttype: 'kennisgeving',
+        objectId: 'P-1',
+        doel: 'eigen zaak volgen',
+      },
+      expect.objectContaining({ handeling: 'melding indienen', objectId: 'M-1' }),
+    ]);
+    expect(JSON.stringify(opslag.audit)).not.toContain(ADRES);
+    expect(log.join()).not.toContain(ADRES);
+  });
+
+  it.each([
+    ['met een ander adres', { adres: 'eerder@voorbeeld.example', wilKennisgeving: true }],
+    ['zonder e-mail, bewust gekozen', { adres: null, wilKennisgeving: false }],
+  ])('een eerdere keuze %s blijft gelden: niets erbij en geen auditregel', async (_naam, eerder) => {
+    const { opslag, melden } = opzet([kees], ['M-1', 'B-1', 'M-2']);
+    opslag.voorkeuren = [{ persoon: 'P-1', ...eerder, tijdstip: '2026-10-01T10:00:00.000Z' }];
+
+    const eerste = await melden.indienen(inwoner(BSN['BSN-A']), invoer(ADRES));
+
+    expect(opslag.voorkeuren).toHaveLength(1);
+    expect(opslag.meldingen).toHaveLength(1);
+    expect(opslag.audit.map(({ regel }) => regel.handeling)).toEqual(['koppelen', 'melding indienen']);
+
+    // Het adres telde niet mee, dus ook niet bij een herhaling (ADR-0046).
+    expect(await melden.indienen(inwoner(BSN['BSN-A']), invoer(ADRES))).toEqual(eerste);
+    expect([opslag.voorkeuren, opslag.meldingen].map((l) => l.length)).toEqual([1, 1]);
+  });
+
+  it('zonder adres komt er geen voorkeur, en een herhaling met een adres is iets anders (ADR-0046)', async () => {
+    const { opslag, melden } = opzet([kees], ['M-1', 'B-1', 'M-2']);
+    await melden.indienen(inwoner(BSN['BSN-A']), invoer());
+    await expect(melden.indienen(inwoner(BSN['BSN-A']), invoer(ADRES))).rejects.toBeInstanceOf(InzendingAlOntvangen);
+    expect(opslag.voorkeuren).toEqual([]);
+  });
+
+  it('een ongeldig adres: er ontstaat niets, behalve de auditregel van de weigering', async () => {
+    const { opslag, melden } = opzet([kees], ['M-1']);
+
+    const fout = await melden.indienen(inwoner(BSN['BSN-A']), invoer('kees@voorbeeld')).catch((f: unknown) => f);
+
+    expect(fout).toBeInstanceOf(OngeldigEmailadres);
+    expect(fout).toMatchObject({ reden: 'geen geldig e-mailadres' });
+    expect(String(fout)).not.toContain('kees@');
+    expect([opslag.meldingen, opslag.voorkeuren, opslag.berichten, opslag.instemmingen]).toEqual([[], [], [], []]);
+    expect(opslag.audit.map(({ regel }) => regel)).toMatchObject([
+      { handeling: 'melding indienen geweigerd', objecttype: 'melding', objectId: 'M-1', doel: 'melden' },
+    ]);
+  });
+
+  it('zonder instemming met berichten hoort er geen adres bij: er komt dan ook geen mail', async () => {
+    const { opslag, melden } = opzet([kees], ['M-1']);
+    await expect(
+      melden.indienen(inwoner(BSN['BSN-A']), { ...invoer(ADRES), instemmingPortaal: false }),
+    ).rejects.toThrow('instemming');
+    expect([opslag.meldingen, opslag.voorkeuren]).toEqual([[], []]);
+  });
+
+  it('dezelfde inzending: hetzelfde adres is een herhaling, een ander adres is iets anders (ADR-0046)', async () => {
+    const { opslag, melden } = opzet([kees], ['M-1', 'B-1', 'M-2', 'M-3', 'M-4']);
+    const eerste = await melden.indienen(inwoner(BSN['BSN-A']), invoer(ADRES));
+
+    expect(await melden.indienen(inwoner(BSN['BSN-A']), invoer(ADRES))).toEqual(eerste);
+    for (const anders of ['ander@voorbeeld.example', undefined]) {
+      await expect(melden.indienen(inwoner(BSN['BSN-A']), invoer(anders))).rejects.toBeInstanceOf(InzendingAlOntvangen);
+    }
+    expect(opslag.voorkeuren).toHaveLength(1);
+  });
+
+  it('wijzigt de inwoner de voorkeur daarna, dan blijft het een herhaling van dezelfde melding', async () => {
+    const { opslag, melden } = opzet([kees], ['M-1', 'B-1', 'M-2']);
+    const eerste = await melden.indienen(inwoner(BSN['BSN-A']), invoer(ADRES));
+    opslag.voorkeuren.push({
+      persoon: 'P-1',
+      adres: null,
+      wilKennisgeving: false,
+      tijdstip: '2026-10-21T10:00:00.000Z',
+    });
+
+    expect(await melden.indienen(inwoner(BSN['BSN-A']), invoer(ADRES))).toEqual(eerste);
+    expect(opslag.voorkeuren).toHaveLength(2);
   });
 });
 

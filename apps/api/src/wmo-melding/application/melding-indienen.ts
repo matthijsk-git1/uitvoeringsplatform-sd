@@ -3,6 +3,12 @@ import type { Bsn, GegevensZonderBsn } from '../../personen/domain/koppelen.js';
 import { GeenInwoner, type Inwoner } from '../../personen/application/inwoner.js';
 import type { Doel } from '../../autorisatie/domain/doel.js';
 import { InzendingAlOntvangen } from '../../inzending/inzending.js';
+import {
+  legEersteVoorkeurVast,
+  OngeldigEmailadres,
+  opgegevenAdres,
+  pastAdresBijInzending,
+} from '../../kennisgeving/application/eerste-voorkeur.js';
 import { kalenderdatum, type Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { meldingsdatumUit } from '../domain/meldingsdatum.js';
 import { bevestigOntvangst, type Ontvangstbevestiging } from '../domain/ontvangstbevestiging.js';
@@ -17,10 +23,15 @@ import { type EerdereInzending, metNieuwePoging, type Transacties, type Zaakopsl
 
 /**
  * Voor wie de melding is. Namens een ander: het BSN van de cliënt, of de gegevens zonder BSN. Voor zichzelf: `inzending` is de
- * sleutel waarmee het portaal hetzelfde verzoek nog een keer kan sturen (ADR-0046).
+ * sleutel waarmee het portaal hetzelfde verzoek nog een keer kan sturen (ADR-0046), en `emailadres` het adres voor een mail als
+ * er een bericht klaarstaat (R-021), alleen samen met `instemmingPortaal`.
  */
 export type MeldingVoor =
-  | { readonly voor: 'zichzelf'; readonly inzending?: string | undefined }
+  | {
+      readonly voor: 'zichzelf';
+      readonly inzending?: string | undefined;
+      readonly emailadres?: string | undefined;
+    }
   | { readonly voor: 'ander'; readonly cliënt: { readonly bsn: Bsn } | { readonly gegevens: GegevensZonderBsn } };
 
 export interface Meldinginvoer {
@@ -83,7 +94,8 @@ type Uitkomst =
  * transactie één auditregel `melding indienen geweigerd` (#290 punt 1; ADR-0020: elke weigering met een auditregel,
  * zoals `auditInNieuweTransactie` bij `... bezet`). Actor is de inlog, zonder de persoon op te zoeken
  * (`actorVanInwoner`); het object is het ID dat geen melding werd, zoals bij het contactmoment. Het BSN komt er niet in.
- * Hetzelfde geldt voor een melding namens een ander in een gemeente die dat niet aanzette (`NamensEenAnderUit`, 422).
+ * Hetzelfde geldt voor een melding namens een ander in een gemeente die dat niet aanzette (`NamensEenAnderUit`, 422) en voor een
+ * e-mailadres zonder geldige vorm (`OngeldigEmailadres`, 422).
  * Blijft een lock te lang bezet (`MeldingBezet`, 503), dan in dezelfde vorm één auditregel `melding indienen bezet`
  * (ADR-0033, aanvulling 2026-12-05).
  *
@@ -119,14 +131,17 @@ export class MeldingIndienen {
 
     let poging: string | undefined;
     const inzending = melding.voor === 'zichzelf' ? melding.inzending : undefined;
+    const adres =
+      melding.voor === 'zichzelf' ? opgegevenAdres(melding.emailadres, invoer.instemmingPortaal === true) : undefined;
     const indienen = (): Promise<Uitkomst> =>
       metNieuwePoging(this.transacties, gemeente, async (opslag): Promise<Uitkomst> => {
         const id = this.nieuwId();
         poging = id;
         // Vóór het zoeken in de BRP: het antwoord verraadt dan niet of de gemeente of de BRP het BSN kent.
         if (melding.voor === 'ander' && !(await opslag.magNamensEenAnder())) throw new NamensEenAnderUit();
+        if (adres instanceof OngeldigEmailadres) throw adres;
         const eerder = inzending === undefined ? undefined : await opslag.meldingBijInzending(inzending);
-        if (eerder !== undefined) return this.#herhaald(opslag, inwoner, invoer, eerder, id);
+        if (eerder !== undefined) return this.#herhaald(opslag, inwoner, invoer, adres, eerder, id);
         await opslag.voegMeldingToe({
           id,
           meldingsdatum,
@@ -144,6 +159,7 @@ export class MeldingIndienen {
         );
         // Hoort bij de handeling melding indienen; geen eigen auditregel (ADR-0028).
         if (invoer.instemmingPortaal === true) await opslag.voegInstemmingToe(melder.persoon, ontvangenOp);
+        await legEersteVoorkeurVast(opslag, inwoner, melder.persoon, adres, ontvangenOp);
         const ingediend = alsIngediend(id, meldingsdatum);
         // De bevestiging als bericht in het portaal (R-021, ADR-0031): alleen voor zichzelf en met instemming
         // (B-007 art. 2:8), toegankelijk op het moment van ontvangst. [Q] Namens een ander: aan wie, en per post.
@@ -199,8 +215,9 @@ export class MeldingIndienen {
     try {
       uitkomst = await metAuditBijBezet(indienen, weigering('melding indienen bezet'));
     } catch (fout) {
-      if (fout instanceof BsnNietBevestigd || fout instanceof NamensEenAnderUit)
+      if (fout instanceof BsnNietBevestigd || fout instanceof NamensEenAnderUit || fout instanceof OngeldigEmailadres) {
         await weigering('melding indienen geweigerd')();
+      }
       throw fout;
     }
     if (uitkomst.soort === 'geweigerd') throw new InzendingAlOntvangen();
@@ -216,6 +233,7 @@ export class MeldingIndienen {
     opslag: Zaakopslag,
     inwoner: Inwoner,
     invoer: Meldinginvoer,
+    adres: string | undefined,
     eerder: EerdereInzending,
     poging: string,
   ): Promise<Uitkomst> {
@@ -224,7 +242,8 @@ export class MeldingIndienen {
     const zelfde =
       eigen &&
       eerder.hulpvraag === invoer.hulpvraag &&
-      eerder.instemmingPortaal === (invoer.instemmingPortaal === true);
+      eerder.instemmingPortaal === (invoer.instemmingPortaal === true) &&
+      (await pastAdresBijInzending(opslag, eerder.cliënt, eerder.emailadres, adres));
     await opslag.schrijfAudit({
       ...actorVanInwoner(inwoner, persoon),
       handeling: zelfde ? 'melding indienen herhaald' : 'melding indienen geweigerd',

@@ -8,6 +8,7 @@ import { Veld } from '@uitvoeringsplatform/design-system/veld';
 import { useEffect, useRef, useState } from 'react';
 import { AlOntvangen } from './AlOntvangen';
 import { BffFout, bezetTekst, haalKinderen, type JeugdhulpAangevraagd, type Kind, vraagJeugdhulpAan } from './bff';
+import { EersteEmailadres, EMAILADRES_ID, GEEN_GELDIG_ADRES, useVraagtOmEmailadres } from './EersteEmailadres';
 import { Vervolg } from './JeugdaanvraagScherm';
 import { datum } from './opmaak';
 import { useFocusOpInvoer } from './useFocusOpInvoer';
@@ -30,13 +31,15 @@ type Stand =
   | { soort: 'formulier'; kinderen: Kind[] }
   | { soort: 'ontvangen'; voornaam: string; aangevraagd: JeugdhulpAangevraagd };
 
-type Verzendfout = 'niet ingesteld' | 'al ontvangen' | 'fout' | { bezet: string } | null;
+type Verzendfout = 'niet ingesteld' | 'adres' | 'al ontvangen' | 'fout' | { bezet: string } | null;
 
 export function JeugdhulpAanvragenScherm() {
   const [stand, zetStand] = useState<Stand>({ soort: 'laden' });
   const [kind, zetKind] = useState<string | undefined>(undefined);
   const [hulpvraag, zetHulpvraag] = useState('');
   const [instemming, zetInstemming] = useState(false);
+  const vraagtOmEmailadres = useVraagtOmEmailadres();
+  const [emailadres, zetEmailadres] = useState('');
   const [geprobeerd, zetGeprobeerd] = useState(false);
   const [verzendfout, zetVerzendfout] = useState<Verzendfout>(null);
   const { bezig, verzend } = useVerzending();
@@ -72,6 +75,8 @@ export function JeugdhulpAanvragenScherm() {
       focusOpInvoer(gekozen === undefined ? 'kind' : 'hulpvraag');
       return;
     }
+    const adres = instemming && vraagtOmEmailadres ? emailadres.trim() : '';
+    let ongeldigAdres = false;
     await verzend(async () => {
       try {
         const aangevraagd = await vraagJeugdhulpAan({
@@ -80,6 +85,7 @@ export function JeugdhulpAanvragenScherm() {
           hulpvraag: hulpvraag.trim(),
           instemmingPortaal: instemming,
           inzending,
+          emailadres: adres === '' ? undefined : adres,
         });
         zetStand({ soort: 'ontvangen', voornaam: gekozen.voornaam, aangevraagd });
       } catch (fout) {
@@ -88,9 +94,14 @@ export function JeugdhulpAanvragenScherm() {
         // Het mag intussen niet meer: hetzelfde scherm als wanneer het nooit mocht.
         else if (fout instanceof BffFout && fout.status === 404) zetStand({ soort: 'geen kind' });
         else if (fout instanceof BffFout && fout.status === 409) zetVerzendfout('al ontvangen');
-        else zetVerzendfout(fout instanceof BffFout && fout.status === 422 ? 'niet ingesteld' : 'fout');
+        else if (fout instanceof BffFout && fout.reden === GEEN_GELDIG_ADRES) {
+          zetVerzendfout('adres');
+          ongeldigAdres = true;
+        } else zetVerzendfout(fout instanceof BffFout && fout.status === 422 ? 'niet ingesteld' : 'fout');
       }
     });
+    // Pas na het verzenden: tot dan staat het veld uit en neemt het geen focus aan.
+    if (ongeldigAdres) focusOpInvoer(EMAILADRES_ID);
   }
 
   return (
@@ -167,8 +178,16 @@ export function JeugdhulpAanvragenScherm() {
               </label>
             )}
           </Veld>
+          {instemming && vraagtOmEmailadres && (
+            <EersteEmailadres
+              adres={emailadres}
+              onWijzig={zetEmailadres}
+              ongeldig={verzendfout === 'adres'}
+              uitgeschakeld={bezig}
+            />
+          )}
           {verzendfout === 'al ontvangen' && <AlOntvangen wat="aanvraag" />}
-          {verzendfout !== null && verzendfout !== 'al ontvangen' && (
+          {verzendfout !== null && verzendfout !== 'al ontvangen' && verzendfout !== 'adres' && (
             <Mededeling soort="fout" rol="alert">
               {verzendfout === 'niet ingesteld'
                 ? 'Bij uw gemeente kunt u nog geen jeugdhulp aanvragen via dit portaal. Neem contact op met de gemeente.'

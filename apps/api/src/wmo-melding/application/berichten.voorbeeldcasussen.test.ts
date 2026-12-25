@@ -81,6 +81,7 @@ function opzet(...ids: string[]) {
         bericht: async (id) => alle().find((b) => b.id === id),
         laatsteVersie: async (verslag) => laatsteVersies.get(verslag),
         voorkeur: async (p) => voorkeuren.filter((v) => v.persoon === p).at(-1),
+        vergrendelVoorkeur: async () => {},
         voegVoorkeurToe: async (p, voorkeur) =>
           void voorkeuren.push({ id: `VK-${voorkeuren.length + 1}`, persoon: p, ...voorkeur }),
         moetOpnieuwInstellen: async () => false,

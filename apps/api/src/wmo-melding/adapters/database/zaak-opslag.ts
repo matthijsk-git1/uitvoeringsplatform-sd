@@ -1,10 +1,11 @@
-import type { Kysely, Transaction } from 'kysely';
+import type { Transaction } from 'kysely';
 import { auditrij } from '../../../audit/audittrail.js';
 import type { Schema } from '../../../database/schema.js';
 import type { GemeenteId } from '../../../gemeente/gemeente.js';
 import type { GemeenteDatabases } from '../../../gemeente/gemeente-databases.js';
 import { isDubbeleInzending } from '../../../inzending/dubbele-inzending.js';
 import { InzendingBestaatAl } from '../../../inzending/inzending.js';
+import { adresVanInzending, nieuweVoorkeurIn, voorkeurIn } from '../../../kennisgeving/adapters/database/gedeeld.js';
 import { isDubbelBsn, personenopslagIn } from '../../../personen/adapters/database/personen-opslag.js';
 import { BsnBestaatAl } from '../../../personen/application/personenopslag.js';
 import { ContactmomentTegelijkGeregistreerd, type Transacties, type Zaakopslag } from '../../application/zaakopslag.js';
@@ -18,9 +19,11 @@ import { vertaalLockTimeout } from '../../../bezet/lock-timeout.js';
 // van een andere transactie wachten. Duurt dat langer dan `lock_timeout`, dan wordt `55P03` `MeldingBezet`
 // (ADR-0033, aanvulling 2026-11-14; aanvulling 2026-12-05).
 
-function opslagIn(trx: Transaction<Schema> | Kysely<Schema>, gemeente: GemeenteId): Zaakopslag {
+function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Zaakopslag {
   return {
     personen: personenopslagIn(trx),
+    ...voorkeurIn(trx),
+    ...nieuweVoorkeurIn(trx),
     voegBetrokkenheidToe: async (b) => {
       await trx
         .insertInto('betrokkenheid')
@@ -60,6 +63,7 @@ function opslagIn(trx: Transaction<Schema> | Kysely<Schema>, gemeente: GemeenteI
         .select((eb) => [
           'm.id',
           'm.meldingsdatum',
+          'm.ontvangen_op',
           'm.hulpvraag',
           'b.persoon',
           // De instemming bij het melden kreeg het tijdstip van ontvangst (`MeldingIndienen`).
@@ -78,7 +82,8 @@ function opslagIn(trx: Transaction<Schema> | Kysely<Schema>, gemeente: GemeenteI
         .executeTakeFirst();
       if (rij === undefined) return undefined;
       const { id, meldingsdatum, hulpvraag, persoon, ingestemd } = rij;
-      return { id, cliënt: persoon, meldingsdatum, hulpvraag, instemmingPortaal: Boolean(ingestemd) };
+      const emailadres = rij.ontvangen_op ? await adresVanInzending(trx, persoon, rij.ontvangen_op) : undefined;
+      return { id, cliënt: persoon, meldingsdatum, hulpvraag, instemmingPortaal: Boolean(ingestemd), emailadres };
     },
     voegInstemmingToe: async (persoon, tijdstip) => {
       await trx

@@ -700,6 +700,86 @@ describe('dezelfde aanvraag nog een keer (GC-206; RG13, ADR-0046)', () => {
   });
 });
 
+describe('het e-mailadres bij de eerste aanvraag (GC-233; R-021 van wmo-melding, ADR-0031)', () => {
+  const ADRES = 'karolien@voorbeeld.example';
+  const metAdres = async (
+    emailadres?: string,
+    anders: Partial<Parameters<JeugdhulpAanvragen['vraagAan']>[1]> = {},
+  ) => ({
+    ...invoer(await sleutelVanKyona()),
+    inzending: '3f2c1a90-7c55-4c1e-9a53-0d8f1f6f2b11',
+    emailadres,
+    ...anders,
+  });
+  const ouderId = () => opslag.personen.find((p) => p.bsn === KAROLIEN.bsn)?.id;
+
+  it('het adres staat er samen met de aanvraag, voor de ouder en niet voor het kind; de audit noemt het niet', async () => {
+    await aanvragen.vraagAan(KAROLIEN, await metAdres(ADRES));
+
+    expect(opslag.voorkeuren).toEqual([{ persoon: ouderId(), adres: ADRES, wilKennisgeving: true, tijdstip: nu }]);
+    expect(regels().filter((r) => r.objecttype === 'kennisgeving')).toEqual([
+      {
+        actor: ouderId(),
+        actortype: 'persoon',
+        handeling: 'kennisgeving instellen',
+        objecttype: 'kennisgeving',
+        objectId: ouderId(),
+        doel: 'eigen zaak volgen',
+      },
+    ]);
+    expect(JSON.stringify(opslag.audit)).not.toContain(ADRES);
+  });
+
+  it('een eerdere keuze, ook bij de Wmo gemaakt, blijft gelden', async () => {
+    opslag.personen = [persoonsrij('P-K', 'karolien')];
+    opslag.voorkeuren = [{ persoon: 'P-K', adres: null, wilKennisgeving: false, tijdstip: '2027-01-01T09:00:00.000Z' }];
+    const eerste = await aanvragen.vraagAan(KAROLIEN, await metAdres(ADRES));
+    // Het adres telde niet mee, dus ook niet bij een herhaling (ADR-0046).
+    expect(await aanvragen.vraagAan(KAROLIEN, await metAdres(ADRES))).toEqual(eerste);
+    expect(opslag.voorkeuren).toHaveLength(1);
+    expect(opslag.aanvragen).toHaveLength(1);
+    expect(regels().map((r) => r.handeling)).not.toContain('kennisgeving instellen');
+  });
+
+  it('een ongeldig adres, of een adres zonder instemming: er ontstaat geen aanvraag', async () => {
+    await expect(aanvragen.vraagAan(KAROLIEN, await metAdres('karolien@'))).rejects.toMatchObject({
+      name: 'OngeldigEmailadres',
+      reden: 'geen geldig e-mailadres',
+    });
+    expect(regels().at(-1)).toMatchObject({ handeling: 'aanvragen geweigerd' });
+    await expect(aanvragen.vraagAan(KAROLIEN, await metAdres(ADRES, { instemmingPortaal: false }))).rejects.toThrow(
+      'instemming',
+    );
+    expect([opslag.aanvragen, opslag.voorkeuren]).toEqual([[], []]);
+  });
+
+  it('is de voorkeur bezet, dan ontstaat er geen aanvraag, met één auditregel en de vaststelling (ADR-0033, V-J5)', async () => {
+    opslag.personen = [persoonsrij('P-K', 'karolien'), persoonsrij('P-Y', 'kyona')];
+    const invoerMetAdres = await metAdres(ADRES);
+    opslag.voorkeurBezet = true;
+    const [vooraf, vaststellingen] = [regels().length, opslag.vaststellingen.length];
+
+    await expect(aanvragen.vraagAan(KAROLIEN, invoerMetAdres)).rejects.toBeInstanceOf(MeldingBezet);
+
+    expect([opslag.aanvragen, opslag.voorkeuren]).toEqual([[], []]);
+    expect(regels().slice(vooraf)).toEqual([
+      expect.objectContaining({ actor: 'P-K', handeling: 'aanvragen bezet', objectId: 'P-K', namens: 'P-Y' }),
+    ]);
+    expect(opslag.vaststellingen.slice(vaststellingen)).toEqual([
+      expect.objectContaining({ aanvraag: null, handeling: 'aanvragen', uitkomst: 'bevoegd' }),
+    ]);
+  });
+
+  it('dezelfde inzending: hetzelfde adres is een herhaling, een ander adres is iets anders (ADR-0046)', async () => {
+    const eerste = await aanvragen.vraagAan(KAROLIEN, await metAdres(ADRES));
+    expect(await aanvragen.vraagAan(KAROLIEN, await metAdres(ADRES))).toEqual(eerste);
+    await expect(aanvragen.vraagAan(KAROLIEN, await metAdres('ander@voorbeeld.example'))).rejects.toBeInstanceOf(
+      InzendingAlOntvangen,
+    );
+    expect(opslag.voorkeuren).toHaveLength(1);
+  });
+});
+
 describe('de eigen aanvragen', () => {
   it('Karolien ziet haar aanvraag in de lijst en in het geheel', async () => {
     const { id, ouder, jeugdige } = await aangevraagd();

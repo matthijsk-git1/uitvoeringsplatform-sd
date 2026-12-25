@@ -2,6 +2,11 @@ import type { AuditRegel } from '../../audit/audittrail.js';
 import { MeldingBezet } from '../../bezet/melding-bezet.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
 import { InzendingBestaatAl } from '../../inzending/inzending.js';
+import {
+  adresVanInzending,
+  type OpgeslagenVoorkeur,
+  voorkeurInHetGeheugen,
+} from '../../kennisgeving/application/geheugen-voorkeur.testhulp.js';
 import { BsnBestaatAl, type Herkomstsoort, type NieuwePersoon } from '../../personen/application/personenopslag.js';
 import type { Jeugdbericht } from './jeugdbericht.js';
 import type { Jeugddocument } from './jeugddocument.js';
@@ -36,8 +41,11 @@ export class GeheugenJeugdopslag implements Jeugdtransacties {
   ingetrokken = new Map<string, string>();
   /** Aanvragen waarvan de lock bezet blijft: `vergrendelAanvraag` geeft dan `MeldingBezet`. */
   bezet = new Set<string>();
+  /** Een ander verzoek houdt de voorkeur van deze ouder vast. */
+  voorkeurBezet = false;
   /** De genomen locks, op volgorde. */
   sloten: string[] = [];
+  voorkeuren: OpgeslagenVoorkeur[] = [];
   audit: { gemeente: GemeenteId; regel: AuditRegel }[] = [];
   team: string | undefined = 'team-jeugd';
   /** De andere transactie met dezelfde sleutel is nog niet gecommit: eerst niet te vinden, wel een botsing (ADR-0046). */
@@ -55,6 +63,7 @@ export class GeheugenJeugdopslag implements Jeugdtransacties {
       betrokkenheden: [...this.betrokkenheden],
       vaststellingen: [...this.vaststellingen],
       berichten: [...this.berichten],
+      voorkeuren: [...this.voorkeuren],
       instemmingen: [...this.instemmingen],
       audit: [...this.audit],
     };
@@ -84,6 +93,10 @@ export class GeheugenJeugdopslag implements Jeugdtransacties {
       aanvrager: rol(a.id, 'aanvrager'),
     });
     return {
+      ...voorkeurInHetGeheugen(this.voorkeuren),
+      vergrendelVoorkeur: async () => {
+        if (this.voorkeurBezet) throw new MeldingBezet();
+      },
       personen: {
         metBsn: async (bsn) => this.personen.filter((p) => p.bsn === bsn),
         metAchternaamEnGeboortedatum: async () => [],
@@ -112,7 +125,8 @@ export class GeheugenJeugdopslag implements Jeugdtransacties {
         const a = this.aanvragen.find((x) => x.inzending === inzending);
         if (a === undefined || this.zietInzendingenPasNaBotsing) return undefined;
         const { jeugdige, aanvrager } = heel(a);
-        return { ...a, jeugdige, aanvrager, instemmingPortaal: a.instemmingPortaalOp !== null };
+        const emailadres = adresVanInzending(this.voorkeuren, aanvrager, a.ontvangenOp);
+        return { ...a, jeugdige, aanvrager, instemmingPortaal: a.instemmingPortaalOp !== null, emailadres };
       },
       voegBetrokkenheidToe: async (betrokkenheid) => void this.betrokkenheden.push(betrokkenheid),
       voegVaststellingToe: async (vaststelling) => void this.vaststellingen.push(vaststelling),

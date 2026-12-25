@@ -8,6 +8,7 @@ import type { GemeenteDatabases } from '../../../gemeente/gemeente-databases.js'
 import { isDubbeleInzending } from '../../../inzending/dubbele-inzending.js';
 import { InzendingBestaatAl } from '../../../inzending/inzending.js';
 import { kalenderdatum } from '../../../kalender/domain/kalenderdatum.js';
+import { adresVanInzending, nieuweVoorkeurIn, voorkeurIn } from '../../../kennisgeving/adapters/database/gedeeld.js';
 import { isDubbelBsn, personenopslagIn } from '../../../personen/adapters/database/personen-opslag.js';
 import { BsnBestaatAl } from '../../../personen/application/personenopslag.js';
 import { datumVoorDeMail, type Jeugdbericht, JEUGDBERICHTSOORTEN } from '../../application/jeugdbericht.js';
@@ -184,6 +185,8 @@ const berichtUit = (rij: Awaited<ReturnType<ReturnType<typeof berichten>['execut
 function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdopslag {
   return {
     personen: personenopslagIn(trx),
+    ...voorkeurIn(trx),
+    ...nieuweVoorkeurIn(trx),
     // Alleen een team van Jeugd telt (R-041): wijst de instelling naar een Wmo-team, dan is er geen Jeugdteam.
     jeugdteam: async () =>
       (
@@ -215,7 +218,9 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdopslag {
         .select('a.instemming_portaal_op as bij_het_aanvragen')
         .where('a.inzending', '=', inzending)
         .executeTakeFirst();
-      return rij && { ...aanvraagUit(rij), instemmingPortaal: rij.bij_het_aanvragen !== null };
+      if (rij === undefined) return undefined;
+      const emailadres = await adresVanInzending(trx, rij.aanvrager, rij.ontvangen_op);
+      return { ...aanvraagUit(rij), instemmingPortaal: rij.bij_het_aanvragen !== null, emailadres };
     },
     voegBetrokkenheidToe: async (b) => {
       await trx

@@ -75,6 +75,44 @@ describe('jeugdhulp aanvragen voor een kind (R-037)', () => {
     expect(JSON.parse(verstuurd()[0]?.lichaam ?? '{}')).toMatchObject({ instemmingPortaal: true });
   });
 
+  it('bij de eerste aanvraag ook het e-mailadres; is dat ongeldig, dan de fout bij het veld met de focus (R-021, AUD-046)', async () => {
+    bff.routes[AANVRAGEN] = () => ({ status: 422, lichaam: { reden: 'geen geldig e-mailadres' } });
+    opAanvragen();
+    const vakje = await screen.findByRole('checkbox', {
+      name: 'Ik ontvang berichten over deze aanvraag via dit portaal',
+    });
+    expect(screen.queryByRole('textbox', { name: 'E-mailadres (niet verplicht)' })).toBeNull();
+    fireEvent.click(vakje);
+    const veld = await screen.findByRole('textbox', { name: 'E-mailadres (niet verplicht)' });
+    fireEvent.change(veld, { target: { value: 'karolien@' } });
+    await vulInEnVerstuur();
+
+    await waitFor(() => expect(document.activeElement).toBe(veld));
+    expect(beschrijvingVan(veld)).toContain('Vul een geldig e-mailadres in, of laat het veld leeg.');
+    expect(screen.queryByRole('alert')).toBeNull();
+
+    bff.routes[AANVRAGEN] = () => ({ status: 201, lichaam: jeugdhulpAangevraagd });
+    fireEvent.change(veld, { target: { value: 'karolien@example.org' } });
+    verstuur();
+    await screen.findByRole('heading', { level: 1, name: 'Uw aanvraag is ontvangen' });
+    expect(JSON.parse(verstuurd().at(-1)?.lichaam ?? '{}')).toMatchObject({
+      instemmingPortaal: true,
+      emailadres: 'karolien@example.org',
+    });
+  });
+
+  it('wie al koos voor of tegen de mail, krijgt de vraag niet', async () => {
+    bff.routes['GET /api/portaal/kennisgeving'] = () => ({
+      status: 200,
+      lichaam: { adres: null, wilKennisgeving: false, opnieuwInstellen: false },
+    });
+    opAanvragen();
+    fireEvent.click(
+      await screen.findByRole('checkbox', { name: 'Ik ontvang berichten over deze aanvraag via dit portaal' }),
+    );
+    expect(screen.queryByRole('textbox', { name: 'E-mailadres (niet verplicht)' })).toBeNull();
+  });
+
   it('zonder keuze en zonder hulpvraag: twee fouten bij de velden, en geen verzoek', async () => {
     opAanvragen();
     await screen.findByRole('group', { name: 'Voor wie vraagt u hulp?' });

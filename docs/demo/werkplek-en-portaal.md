@@ -68,6 +68,8 @@ schone start: `pnpm infra:down` en dan opnieuw `pnpm lokaal`.
    houden hun adres (ADR-0025, aanvulling 2026-12-02). Vink aan: **Ik ontvang berichten van de gemeente via dit
    portaal**. Zonder die instemming kan Fatima het verslag straks niet delen (Awb 2:8, R-014). [F] De instemming geldt
    daarna voor Kees, ook bij een volgende melding, en kan niet terug (`instemming_portaal`, migratie 0011).
+   Onder het vakje komt dan de vraag naar een e-mailadres (niet verplicht). Vul er een verzonnen adres in, zoals
+   `kees@example.org`: de mail over de ontvangstbevestiging staat daarna in Mailpit.
 3. **Melding versturen.** "Uw melding is ontvangen" noemt de meldingsdatum, de uiterste datum van het onderzoek, tot
    wanneer een persoonlijk plan in elk geval kan en de cliëntondersteuning (R-008). Valt het einde van de zes weken in
    het weekend, dan zegt de uitleg dat het naar de eerstvolgende werkdag schuift (Atw art. 1). Met de instemming staat
@@ -353,15 +355,14 @@ overdrachten in Mijn taken heeft. [F] Het schermenboek heeft deze toestand nog n
 
 ### De mail van de kennisgever (portaal en Mailpit)
 
-- [F] **Bij de eerste melding komt er geen mail.** Een inwoner kan een e-mailadres pas opgeven als hij een persoon is
-  in de gemeente; dat wordt Kees pas met de eerste melding. Daarvoor geven het lezen en instellen van de voorkeur 404
-  (`apps/api/src/wmo-melding/application/berichten.ts`), en op **Berichten van de gemeente** staat onder **E-mail als
-  er een bericht klaarstaat** "Uw voorkeur kon niet worden opgehaald. Probeer het later opnieuw."
+- [F] **Bij de eerste melding komt er een mail als de inwoner een adres opgeeft.** Kruist Kees bij stap 3 van het melden aan dat hij
+  berichten via het portaal ontvangt, dan vraagt het formulier ook een e-mailadres (niet verplicht; R-021). Het veld verschijnt alleen
+  zolang hij nog niets koos. Vóór de eerste melding zegt **Berichten van de gemeente** dat het adres dan wordt gevraagd.
 - [F] **Een later adres helpt niet voor dat eerste bericht.** Zonder adres sluit de kennisgever de ontvangstbevestiging
   af als "niet verstuurd" (reden `geen adres`), en een afgesloten bericht komt niet meer aan de beurt (`besluit`,
   `afgerond` en `aanDeBeurt` in `apps/api/src/wmo-melding/domain/kennisgeving.ts`).
 
-Zo zie je de mail wel:
+Vulde Kees bij het melden geen adres in, dan zie je de mail zo:
 
 1. Kees, na de melding van stap 1: **Berichten van de gemeente**, onder **E-mail als er een bericht klaarstaat** een
    verzonnen e-mailadres (zoals `kees@example.org`), vink **Ik wil een e-mail als er een bericht klaarstaat** aan en
@@ -388,9 +389,8 @@ krijgt een tijdstip in de toekomst, ook de audit. De teksten per soort bericht s
 
 De meldingen die zo ontstaan, komen, net als de eerste, aan niemand toegewezen in de teamwerkvoorraad van Tara.
 
-Op een database waarin Kees al eerder meldde (een volume van een vorige `pnpm lokaal`), kan het adres al vóór stap 1;
-dan komt de mail bij de eerste melding van de demo. [Q] Dat een inwoner vóór de eerste melding geen adres kan opgeven,
-staat in de stand.
+Op een database waarin Kees al eerder meldde (een volume van een vorige `pnpm lokaal`), kan het adres al vóór stap 1 onder
+**Berichten van de gemeente**; het formulier vraagt er dan niet meer om als hij al iets koos.
 
 ## Wat dit laat zien, en wat niet
 

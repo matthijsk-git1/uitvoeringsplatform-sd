@@ -7,6 +7,7 @@ import { GemeenteDatabases } from '../gemeente/gemeente-databases.js';
 import { nuAlsTijdstip, vandaagInNederland } from '../klok.js';
 import { GesimuleerdeBrp, SYNTHETISCHE_BRP } from '../personen/adapters/gesimuleerde-brp.js';
 import { Objectopslag } from '../objectopslag/objectopslag.js';
+import { AfwezigheidOpslag } from './adapters/database/afwezigheid-opslag.js';
 import { DocumentOpslag } from './adapters/database/document-opslag.js';
 import { MeldingOpslag } from './adapters/database/melding-opslag.js';
 import { PortaalOpslag } from './adapters/database/portaal-opslag.js';
@@ -15,6 +16,7 @@ import { VerdeelOpslag } from './adapters/database/verdeel-opslag.js';
 import { VerslagOpslag } from './adapters/database/verslag-opslag.js';
 import { TaakOpslag } from './adapters/database/taak-opslag.js';
 import { ZaakOpslag } from './adapters/database/zaak-opslag.js';
+import { AfwezigheidController } from './adapters/http/afwezigheid.controller.js';
 import { ContactmomentController } from './adapters/http/contactmoment.controller.js';
 import { DocumentenController } from './adapters/http/documenten.controller.js';
 import { MijnTeamsController } from './adapters/http/mijn-teams.controller.js';
@@ -23,6 +25,7 @@ import { PortaalController } from './adapters/http/portaal.controller.js';
 import { VerslagController } from './adapters/http/verslag.controller.js';
 import { VersieVerschillenController } from './adapters/http/versie-verschillen.controller.js';
 import { WerkvoorraadController } from './adapters/http/werkvoorraad.controller.js';
+import { AfwezigheidBijhouden } from './application/afwezigheid-bijhouden.js';
 import { DocumentenBekijken, DocumentToevoegen, DocumentVrijgeven } from './application/documenten-consulent.js';
 import { DocumentenVoorDeInwoner } from './application/documenten-inwoner.js';
 import { PersoonlijkPlanIndienen } from './application/persoonlijk-plan.js';
@@ -71,6 +74,7 @@ import { verdeelNaOntvangst } from './verdelen-na-ontvangst.js';
     DocumentenController,
     ContactmomentController,
     MijnTeamsController,
+    AfwezigheidController,
     TakenController,
   ],
   providers: [
@@ -301,6 +305,12 @@ import { verdeelNaOntvangst } from './verdelen-na-ontvangst.js';
       provide: WerkOverdragen,
       useFactory: (databases: GemeenteDatabases) =>
         new WerkOverdragen(new VerdeelOpslag(databases), () => nuAlsTijdstip()),
+      inject: [GemeenteDatabases],
+    },
+    {
+      provide: AfwezigheidBijhouden,
+      useFactory: (databases: GemeenteDatabases) =>
+        new AfwezigheidBijhouden(new AfwezigheidOpslag(databases), () => vandaagInNederland()),
       inject: [GemeenteDatabases],
     },
     {

@@ -29,6 +29,7 @@ import {
   type UitkomstAfhandelen,
   type UitkomstHerverdelen,
   type UitkomstNaarAnderTeam,
+  type UitkomstAfwezigheid,
   type UitkomstOverdragen,
   type UitkomstInzien,
   type UitkomstOppakken,
@@ -40,11 +41,14 @@ import {
 } from '../../dsl/poorten.ts';
 import {
   apiId,
+  dagInNederland,
+  dagUitSpecificatie,
   gebruikersnaam,
   gemeenteVan,
   idUitSpecificatie,
   isVanDitScenario,
   idVanTeam,
+  idVanTeamOfPortaalteam,
   legIdVast,
   legTeamIdVast,
   omgeving,
@@ -64,14 +68,6 @@ interface ApiRegel {
   uitleg: string;
   einddatum: string | null;
   termijn: string | null;
-}
-
-/** De dag in Nederland, met zoveel dagen erbij; de API leest de echte klok (ADR-0015), de specificatie zegt "vandaag". */
-function dagInNederland(plusDagen = 0): string {
-  const dag = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Amsterdam' }).format(new Date());
-  const datum = new Date(`${dag}T00:00:00Z`);
-  datum.setUTCDate(datum.getUTCDate() + plusDagen);
-  return datum.toISOString().slice(0, 10);
 }
 
 /** De bewaring zoals de API haar bij een zaak en op de vernietigingslijst geeft (R-034, R-035). */
@@ -413,6 +409,36 @@ export class WerkMetHetPlatformViaDeApi extends WerkMetHetPlatform {
     // 422: een invoerfout (R-010).
     if (antwoord.status === 403 || antwoord.status === 404 || antwoord.status === 422) return 'geweigerd';
     throw new Error(`POST /teams/:team/overdragen: onverwacht ${antwoord.status}`);
+  }
+
+  async legAfwezigheidVast(
+    team: string | null,
+    medewerker: string,
+    vanaf: 'vandaag' | 'gisteren',
+  ): Promise<UitkomstAfwezigheid> {
+    const antwoord = await this.#vraag(`/teams/${idVanTeamOfPortaalteam(team)}/afwezigheid`, 'POST', {
+      medewerker: await gebruikerId(gemeenteVan(medewerker), gebruikersnaam(medewerker)),
+      van: dagUitSpecificatie(vanaf),
+      totEnMet: null,
+    });
+    if (antwoord.status === 201) return 'vastgelegd';
+    // 404: geen teamleider van dit team, of geen consulent in dit team (R-022).
+    if (antwoord.status === 404) return 'geweigerd';
+    throw new Error(`POST /teams/:team/afwezigheid: onverwacht ${antwoord.status}`);
+  }
+
+  async legLaatsteDagVast(team: string | null, medewerker: string, dag: 'vandaag' | 'gisteren'): Promise<void> {
+    const pad = `/teams/${idVanTeamOfPortaalteam(team)}/afwezigheid`;
+    const lijst = await this.#vraag(pad, 'GET');
+    if (lijst.status !== 200) throw new Error(`GET /teams/:team/afwezigheid: onverwacht ${lijst.status}`);
+    const { afwezigheden } = (await lijst.json()) as { afwezigheden: readonly { id: string; medewerker: string }[] };
+    const wie = await gebruikerId(gemeenteVan(medewerker), gebruikersnaam(medewerker));
+    const eigen = afwezigheden.filter((a) => a.medewerker === wie);
+    if (eigen.length !== 1) throw new Error(`${medewerker} heeft ${eigen.length} afwezigheden in de lijst, verwacht 1`);
+    const antwoord = await this.#vraag(`${pad}/${eigen[0]?.id}/einddatum`, 'POST', {
+      totEnMet: dagUitSpecificatie(dag),
+    });
+    if (antwoord.status !== 200) throw new Error(`POST …/einddatum: onverwacht ${antwoord.status}`);
   }
 
   /**

@@ -2,6 +2,7 @@ import type { AuditRegel } from '../../audit/audittrail.js';
 import type { Doel } from '../../autorisatie/domain/doel.js';
 import type { Inhoudfout } from '../../documentinhoud/domain/inhoud.js';
 import type { Teamoverdrachtfout } from '../../herverdeling/domain/ander-team.js';
+import type { Afwezigheidfout } from '../domain/afwezigheid.js';
 import type { Documentfout } from '../domain/document.js';
 import {
   type Consulentfout,
@@ -42,11 +43,11 @@ export class OngeldigeInvoer extends Error {
 }
 
 /**
- * De invoerfouten van een document toevoegen (R-018), herverdelen en overdragen, ook aan een ander team (R-010), als vaste
- * waarden (ADR-0028, aanvulling 2026-12-04; #255). Productkeuze, geen wettelijke eis: spoor 4, stap 1 van
+ * De invoerfouten van een document toevoegen (R-018), herverdelen en overdragen, ook aan een ander team (R-010), en afwezigheid
+ * vastleggen (R-009), als vaste waarden (ADR-0028, aanvulling 2026-12-04; #255). Productkeuze, geen wettelijke eis: spoor 4, stap 1 van
  * docs/ontwerp/plan-achterstand-in-sporen.md, met akkoord van Matthijs op 2026-12-03.
  */
-export type Invoerreden = Documentfout | Inhoudfout | Redenfout | Consulentfout | Teamoverdrachtfout;
+export type Invoerreden = Documentfout | Inhoudfout | Redenfout | Consulentfout | Teamoverdrachtfout | Afwezigheidfout;
 
 /**
  * Een invoerfout (422) waarvan de API de fout ook als veld `reden` geeft, naast de zin in `message`. Zo hoeft de

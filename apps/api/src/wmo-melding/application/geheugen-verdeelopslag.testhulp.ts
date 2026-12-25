@@ -1,9 +1,10 @@
 import type { AuditRegel } from '../../audit/audittrail.js';
 import type { Domein } from '../../autorisatie/domain/doelomschrijving.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
+import type { Afwezigheid } from '../domain/afwezigheid.js';
 import type { Status } from '../domain/status.js';
 import type { Teamrol } from '../domain/team.js';
-import type { Afwezigheid, Verdeelregel } from '../domain/verdelen.js';
+import type { Verdeelregel } from '../domain/verdelen.js';
 import { MeldingBezet } from '../../bezet/melding-bezet.js';
 import type {
   NieuweOverdrachttaak,

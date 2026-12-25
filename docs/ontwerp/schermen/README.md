@@ -614,6 +614,32 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Teamwerkvoorraad, Consulent en teamleider op het startscherm: de eigen werkvoorraad](werkplek/teamwerkvoorraad--beide-rollen-startscherm.png)
 
+### Afwezigheid
+
+#### Wie in het team afwezig is of dat nog wordt, met daaronder het formulier; de laatste dag mag nog onbekend zijn
+
+![Afwezigheid, Wie in het team afwezig is of dat nog wordt, met daaronder het formulier; de laatste dag mag nog onbekend zijn](werkplek/afwezigheid--lijst.png)
+
+#### Teamleider van twee teams, Team Noord gekozen: er is niemand afwezig
+
+![Afwezigheid, Teamleider van twee teams, Team Noord gekozen: er is niemand afwezig](werkplek/afwezigheid--niemand.png)
+
+#### Vastgelegd: wie er afwezig is en wanneer; het formulier leeg
+
+![Afwezigheid, Vastgelegd: wie er afwezig is en wanneer; het formulier leeg](werkplek/afwezigheid--vastgelegd.png)
+
+#### Er staat al een afwezigheid in deze periode: de API weigert (422) en dat staat bij het veld
+
+![Afwezigheid, Er staat al een afwezigheid in deze periode: de API weigert (422) en dat staat bij het veld](werkplek/afwezigheid--valt-samen.png)
+
+#### De laatste dag van Fatima wijzigen, onder de rij
+
+![Afwezigheid, De laatste dag van Fatima wijzigen, onder de rij](werkplek/afwezigheid--laatste-dag-wijzigen.png)
+
+#### De vraag voordat een afwezigheid wordt verwijderd
+
+![Afwezigheid, De vraag voordat een afwezigheid wordt verwijderd](werkplek/afwezigheid--verwijderen.png)
+
 ### Werk overdragen
 
 #### Een teamleider van twee teams: eerst het team kiezen, dan van wie en naar wie, de reden en de toelichting
@@ -1007,6 +1033,16 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 #### De lijst is niet op te halen
 
 ![Teamwerkvoorraad Jeugd, De lijst is niet op te halen](werkplek/jeugd-team--niet-opgehaald.png)
+
+### Jeugd: werk overdragen
+
+#### Van Jasmijn naar Jelle, met de reden Afwezig, en wat er daarna met de aanvragen gebeurt
+
+![Jeugd: werk overdragen, Van Jasmijn naar Jelle, met de reden Afwezig, en wat er daarna met de aanvragen gebeurt](werkplek/jeugd-overdragen--ingevuld.png)
+
+#### Overgedragen: hoeveel aanvragen, van wie, naar wie en hun nummers; het formulier leeg
+
+![Jeugd: werk overdragen, Overgedragen: hoeveel aanvragen, van wie, naar wie en hun nummers; het formulier leeg](werkplek/jeugd-overdragen--overgedragen.png)
 
 ### Beoordeling jeugdhulp
 

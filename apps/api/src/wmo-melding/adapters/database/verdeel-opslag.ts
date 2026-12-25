@@ -87,7 +87,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Verdeelopslag
           ).map((r) => ({
             medewerker: r.medewerker,
             van: kalenderdatum(r.van),
-            totEnMet: kalenderdatum(r.tot_en_met),
+            totEnMet: r.tot_en_met === null ? null : kalenderdatum(r.tot_en_met),
           })),
     nooitIngelogdVan: async (medewerkers) => {
       if (medewerkers.length === 0) return [];

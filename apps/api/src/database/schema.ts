@@ -337,14 +337,14 @@ export interface VerdeelregelWijkTabel {
   consulent: string;
 }
 
-/** Afwezigheid van een medewerker; alleen-lezen voor de app-rol (ADR-0027). */
+/** Afwezigheid van een medewerker; de teamleider legt haar vast (ADR-0027, aanvulling 2026-12-25; migratie 0076). */
 export interface AfwezigheidTabel {
   id: Generated<string>;
   medewerker: string;
   /** Kalenderdatum JJJJ-MM-DD. */
   van: string;
-  /** Kalenderdatum JJJJ-MM-DD, tot en met. */
-  tot_en_met: string;
+  /** Kalenderdatum JJJJ-MM-DD, tot en met; null als de einddatum nog niet bekend is. */
+  tot_en_met: string | null;
 }
 
 /** Geschiedenis van toewijzingen; de app-rol voegt alleen toe (ADR-0027). */

@@ -351,6 +351,17 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
     tekst (punt 2; ADR-0027). Toewijzingen van vóór migratie 0008 hebben geen geschiedenis en tellen
     als nooit [A].
   - Alleen consulenten in het team die op de peildatum niet afwezig zijn, doen mee (T3).
+  - **Afwezigheid** [P] (AUD-069, akkoord van Matthijs op 2026-12-24; ADR-0027, aanvulling 2026-12-25): de teamleider legt van een consulent in een
+    eigen team de eerste en de laatste dag vast. De laatste dag mag leeg blijven; dan duurt het tot iemand haar invult (GC-240).
+    - Het systeem vraagt en bewaart geen reden. Ziekte is een gegeven over gezondheid, en voor het verdelen is de reden niet nodig. Niet meer
+      gegevens dan nodig: B-020, AVG art. 5 lid 1 onder c [F].
+    - Wat al op naam staat, blijft daar staan tot de teamleider het overdraagt (R-010).
+    - Hele dagen. De periode hoort bij de medewerker en geldt in elk team; elke teamleider met de consulent in een eigen team ziet en wijzigt haar.
+    - Een nieuwe periode mag in het verleden beginnen, maar niet al voorbij zijn, en valt niet samen met een andere van dezelfde consulent (GC-241).
+      Een nieuwe laatste dag mag wel voorbij zijn: dan is de consulent er weer. Wat voorbij is, is niet meer te zien of te wijzigen.
+    - Weigeren: geen teamleider van het team, of geen consulent in dat team: 404. Een fout in de invoer: 422. Beide met een auditregel op het team.
+    - De lijst geeft één auditregel op het team; vastleggen, wijzigen en verwijderen elk één op de medewerker. Het doel is `werk verdelen`.
+    - Jeugd kent geen afwezigheid: daar wijst het systeem niets zelf toe (R-041 van jeugd).
   - Alleen wie ooit inlogde, doet mee (AUD-018, akkoord van Matthijs op 2026-12-24) [P]. De beheerder typt het ID van een account
     over (BH4); met een typefout hoort er geen account bij, en bleef een melding liggen terwijl de onderzoekstermijn loopt. Is
     daardoor niemand over, dan is de reden `niemand beschikbaar`, met het signaal voor de teamleider. De teamleider kan zelf wel
@@ -375,14 +386,16 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   - [Q] Hoe de wijkcode op de melding komt. Uit het adres is een raadpleging met doel `werk
     verdelen` en een eigen case (punt 1).
   - [Q] Wie het signaal opent en met welke audit; teams met meer of geen teamleiders (`twijfels-briefing-c.md`).
-  - [Q] Wie afwezigheid vastlegt en hoe (`twijfels-briefing-c.md`); nu alleen testgegevens.
+  - [Q] Hoe lang een afwezigheid die voorbij is, bewaard blijft (privacy officer). Nu gooit niets haar weg; ze is alleen niet meer te zien.
   - [Q] Een team kiezen op wijk of postcode van de inwoner. Daar is geen bron voor, en de wijkcode ontbreekt nog (zie hierboven).
-- Golden cases: GC-038 t/m GC-043; GC-102; GC-228 (nog nooit ingelogd); GC-235 (alsnog verdelen); GC-040 en GC-042 en een afwezige consulent ook in
+- Golden cases: GC-038 t/m GC-043; GC-102; GC-228 (nog nooit ingelogd); GC-235 (alsnog verdelen); GC-240 en GC-241 (afwezigheid vastleggen, ook in
+  `tests/specificaties/afwezigheid.feature`); GC-040 en GC-042 en een afwezige consulent ook in
   `tests/specificaties/toewijzen-en-verdelen.feature` (goedgekeurd door Matthijs op 2026-12-08, uitgevoerd sinds
   2026-12-09, via de API en de browser; caseload, afwezigheid en de laatste toewijzing als testgegevens)
 - Code: `apps/api/src/wmo-melding/domain/verdelen.ts`; de use case
   `apps/api/src/wmo-melding/application/melding-verdelen.ts`; alsnog verdelen in `onverdeeld-verdelen.ts` en `verdeelronde.ts`; migratie
-  `0008-verdelen.ts`
+  `0008-verdelen.ts`; afwezigheid in `domain/afwezigheid.ts`, `application/afwezigheid-bijhouden.ts`, `afwezigheid.controller.ts` en migratie
+  `0076-afwezigheid-vastleggen.ts`
 
 ## R-010 Herverdelen en overdragen (voorlopig)
 

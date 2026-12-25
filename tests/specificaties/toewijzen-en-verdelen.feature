@@ -137,4 +137,4 @@ Functionaliteit: Toewijzen en verdelen
 #   weghalen; de hoogste versie geldt, en de demo van pnpm lokaal zet er een. De ketentest toetst het alleen in een
 #   omgeving zonder demogegevens.
 # - Een melding die al is toegewezen, wordt niet opnieuw verdeeld: geen route of handeling leidt daar in de keten heen.
-# - Wie afwezigheid vastlegt en hoe: een [Q] in R-009; hier alleen testgegevens.
+# - Afwezigheid vastleggen door de teamleider: staat in `afwezigheid.feature`; hier zijn het testgegevens.

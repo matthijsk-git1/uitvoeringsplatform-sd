@@ -84,8 +84,13 @@ describe('de vernietigingslijst (ingelogd als teamleider)', () => {
     await tabel();
     expect(screen.getByText('Doel: bewaartermijn bewaken.')).toBeDefined();
     const links = within(screen.getByRole('navigation', { name: 'Werkplek' })).getAllByRole('link');
-    expect(links.map((l) => l.textContent)).toEqual(['Teamwerkvoorraad', 'Werk overdragen', 'Vernietigingslijst']);
-    expect(links[2]?.getAttribute('aria-current')).toBe('page');
+    expect(links.map((l) => l.textContent)).toEqual([
+      'Teamwerkvoorraad',
+      'Werk overdragen',
+      'Afwezigheid',
+      'Vernietigingslijst',
+    ]);
+    expect(links[3]?.getAttribute('aria-current')).toBe('page');
   });
 
   it('een lege lijst zegt dat er niets op staat', async () => {

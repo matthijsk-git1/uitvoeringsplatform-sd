@@ -69,7 +69,7 @@ Labels: [F] feit (staat in de code of is getest), [P] voorstel, [A] aanname, [Q]
 ## Buiten dit model
 
 - Welk team nieuwe zaken krijgt, hoort sinds 2026-12-25 bij dit model (BE-E5; AUD-017).
-- Afwezigheid, verdeelregels en een team opheffen: niet in golf 3 (BH3). Elk krijgt een eigen stap en loopt dit
+- Verdeelregels en een team opheffen: niet in golf 3 (BH3). Afwezigheid legt de teamleider vast (`verdelen.md`, S7, T9 en I10). Elk krijgt een eigen stap en loopt dit
   model dan na.
 - De geschiedenis tonen aan een teamleider of beheerder: geen route in golf 3 (W3 in `verdelen.md`).
 - Integriteit van de audit tegen de beheerrol: M6 in `werkvoorraad.md`, na de PoC.

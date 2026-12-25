@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { tweeOvergedragen } from '../voorbeelden/jeugd-overdragen';
 import { drieOvergedragen } from '../voorbeelden/overdragen';
-import { draagOver, overgedragenSchema } from './overdragen';
+import { draagOver, jeugdwerkOvergedragenSchema, overgedragenSchema } from './overdragen';
 
 // Het antwoord van overdragen noemt alleen ID's: het team, de nieuwe consulent en de overgedragen meldingen
 // (`Overgedragen` in apps/api/src/wmo-melding/application/werk-overdragen.ts; dreigingsmodel `verdelen.md`, I1). Het
@@ -19,6 +20,11 @@ describe('het schema van overdragen', () => {
   ])('%s: geweigerd', (_, antwoord) => {
     expect(overgedragenSchema.safeParse(antwoord).success).toBe(false);
   });
+
+  it('bij Jeugd precies team, consulent en aanvragen', () => {
+    expect(jeugdwerkOvergedragenSchema.parse(tweeOvergedragen)).toEqual(tweeOvergedragen);
+    expect(jeugdwerkOvergedragenSchema.safeParse({ ...tweeOvergedragen, kind: 'x' }).success).toBe(false);
+  });
 });
 
 describe('de aanroep', () => {
@@ -36,12 +42,13 @@ describe('de aanroep', () => {
     return verzoeken;
   }
 
+  const GEDAAN = { soort: 'overgedragen', team: 'noord', consulent: 'C-20', zaken: ['M-2', 'M-5', 'M-8'] };
   const invoer = { van: 'C-15', naar: 'C-20', reden: 'afwezig', toelichting: '' };
 
   it('POST naar het team in het pad, met de CSRF-header en alleen wat is ingevuld', async () => {
     const verzoeken = antwoord(() => Response.json(drieOvergedragen));
 
-    expect(await draagOver('team/noord', invoer)).toEqual({ soort: 'overgedragen', overgedragen: drieOvergedragen });
+    expect(await draagOver('Wmo', 'team/noord', invoer)).toEqual(GEDAAN);
     expect(verzoeken).toHaveLength(1);
     expect(verzoeken[0]?.pad).toBe('/api/teams/team%2Fnoord/overdragen');
     expect(verzoeken[0]?.init?.method).toBe('POST');
@@ -52,7 +59,7 @@ describe('de aanroep', () => {
   it('een leeg veld gaat niet mee: de API zegt wat er ontbreekt', async () => {
     const verzoeken = antwoord(() => Response.json(drieOvergedragen));
 
-    await draagOver('noord', { van: '', naar: '', reden: '', toelichting: '   ' });
+    await draagOver('Wmo', 'noord', { van: '', naar: '', reden: '', toelichting: '   ' });
     expect(JSON.parse(String(verzoeken[0]?.init?.body))).toEqual({});
   });
 
@@ -69,19 +76,19 @@ describe('de aanroep', () => {
       ),
     );
 
-    expect(await draagOver('noord', invoer)).toEqual({ soort: 'ongeldig', reden: 'vorige consulent ontbreekt' });
+    expect(await draagOver('Wmo', 'noord', invoer)).toEqual({ soort: 'ongeldig', reden: 'vorige consulent ontbreekt' });
   });
 
   it('422 met alleen een zin: de werkplek leest de zin niet, de reden is leeg', async () => {
     antwoord(() => Response.json({ message: 'Ongeldige invoer: vorige consulent ontbreekt' }, { status: 422 }));
 
-    expect(await draagOver('noord', invoer)).toEqual({ soort: 'ongeldig', reden: '' });
+    expect(await draagOver('Wmo', 'noord', invoer)).toEqual({ soort: 'ongeldig', reden: '' });
   });
 
   it('422 zonder leesbaar lichaam: een lege reden', async () => {
     antwoord(() => new Response('kapot', { status: 422 }));
 
-    expect(await draagOver('noord', invoer)).toEqual({ soort: 'ongeldig', reden: '' });
+    expect(await draagOver('Wmo', 'noord', invoer)).toEqual({ soort: 'ongeldig', reden: '' });
   });
 
   it.each([
@@ -93,7 +100,7 @@ describe('de aanroep', () => {
   ])('%i', async (status, verwacht) => {
     antwoord(() => new Response(null, { status }));
 
-    expect(await draagOver('noord', invoer)).toEqual(verwacht);
+    expect(await draagOver('Wmo', 'noord', invoer)).toEqual(verwacht);
   });
 
   it.each([
@@ -103,42 +110,60 @@ describe('de aanroep', () => {
   ])('400 op %s: vormfout, met de oorzaak uit de zin van de API', async (_, message, oorzaak) => {
     antwoord(() => Response.json({ message, error: 'Bad Request', statusCode: 400 }, { status: 400 }));
 
-    expect(await draagOver('noord', invoer)).toEqual({ soort: 'vormfout', oorzaak });
+    expect(await draagOver('Wmo', 'noord', invoer)).toEqual({ soort: 'vormfout', oorzaak });
   });
 
   it('400 zonder leesbaar lichaam: vormfout, oorzaak onbekend', async () => {
     antwoord(() => new Response(null, { status: 400 }));
 
-    expect(await draagOver('noord', invoer)).toEqual({ soort: 'vormfout', oorzaak: 'onbekend' });
+    expect(await draagOver('Wmo', 'noord', invoer)).toEqual({ soort: 'vormfout', oorzaak: 'onbekend' });
   });
 
   it('503: bezet, met Retry-After', async () => {
     antwoord(() => new Response(null, { status: 503, headers: { 'Retry-After': '2' } }));
 
-    expect(await draagOver('noord', invoer)).toEqual({ soort: 'bezet', opnieuwNa: 2 });
+    expect(await draagOver('Wmo', 'noord', invoer)).toEqual({ soort: 'bezet', opnieuwNa: 2 });
   });
 
   it('503 zonder Retry-After: bezet, zonder tijd', async () => {
     antwoord(() => new Response(null, { status: 503 }));
 
-    expect(await draagOver('noord', invoer)).toEqual({ soort: 'bezet', opnieuwNa: null });
+    expect(await draagOver('Wmo', 'noord', invoer)).toEqual({ soort: 'bezet', opnieuwNa: null });
   });
 
   it('geen antwoord: niet zeker', async () => {
     antwoord(() => Promise.reject(new TypeError('Failed to fetch')));
 
-    expect(await draagOver('noord', invoer)).toEqual({ soort: 'onzeker' });
+    expect(await draagOver('Wmo', 'noord', invoer)).toEqual({ soort: 'onzeker' });
   });
 
   it('200 met een antwoord dat niet past: niet zeker, want de API kan het gedaan hebben', async () => {
     antwoord(() => Response.json({ ...drieOvergedragen, van: 'C-15' }));
 
-    expect(await draagOver('noord', invoer)).toEqual({ soort: 'onzeker' });
+    expect(await draagOver('Wmo', 'noord', invoer)).toEqual({ soort: 'onzeker' });
   });
 
   it('een andere fout (500): gooit', async () => {
     antwoord(() => new Response(null, { status: 500 }));
 
-    await expect(draagOver('noord', invoer)).rejects.toThrow('BFF antwoordde 500');
+    await expect(draagOver('Wmo', 'noord', invoer)).rejects.toThrow('BFF antwoordde 500');
+  });
+
+  it('bij Jeugd: naar het pad van Jeugd, met de aanvragen als zaken', async () => {
+    const verzoeken = antwoord(() => Response.json(tweeOvergedragen));
+
+    expect(await draagOver('Jeugd', 'jeugd', invoer)).toEqual({
+      soort: 'overgedragen',
+      team: 'jeugd',
+      consulent: 'J-2',
+      zaken: ['JA-2', 'JA-3'],
+    });
+    expect(verzoeken[0]?.pad).toBe('/api/jeugd/teams/jeugd/overdragen');
+  });
+
+  it('bij Jeugd: 400 op het team-ID heeft een andere zin', async () => {
+    antwoord(() => Response.json({ message: 'Ongeldig nummer' }, { status: 400 }));
+
+    expect(await draagOver('Jeugd', 'jeugd', invoer)).toEqual({ soort: 'vormfout', oorzaak: 'team' });
   });
 });

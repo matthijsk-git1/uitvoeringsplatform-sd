@@ -25,6 +25,7 @@ import {
   type UitkomstAfhandelen,
   type UitkomstHerverdelen,
   type UitkomstNaarAnderTeam,
+  type UitkomstAfwezigheid,
   type UitkomstOverdragen,
   type UitkomstInzien,
   type UitkomstOppakken,
@@ -37,6 +38,7 @@ import {
   type Werkvoorraadregel,
 } from '../../../dsl/poorten.ts';
 import { gemeenteVan } from '../../context.ts';
+import * as afwezigheidscherm from './afwezigheid.ts';
 import * as beheerscherm from './beheer.ts';
 import * as besluitscherm from './besluit.ts';
 import { logIn, nieuweContext } from './browser.ts';
@@ -186,6 +188,18 @@ export class WerkMetHetPlatformViaDeBrowser extends WerkMetHetPlatform {
     toelichting: string | null,
   ): Promise<UitkomstOverdragen> {
     return overdragenscherm.draagWerkOver(this.#ingelogd, team, van, naar, reden, toelichting);
+  }
+
+  legAfwezigheidVast(
+    team: string | null,
+    medewerker: string,
+    vanaf: 'vandaag' | 'gisteren',
+  ): Promise<UitkomstAfwezigheid> {
+    return afwezigheidscherm.legAfwezigheidVast(this.#ingelogd, team, medewerker, vanaf);
+  }
+
+  legLaatsteDagVast(team: string | null, medewerker: string, dag: 'vandaag' | 'gisteren'): Promise<void> {
+    return afwezigheidscherm.legLaatsteDagVast(this.#ingelogd, team, medewerker, dag);
   }
 
   voegDocumentToe(melding: string, document: NieuwDocument): Promise<UitkomstToevoegen> {

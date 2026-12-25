@@ -91,6 +91,18 @@ export const DOELEN = {
       'De namen komen per team met dit doel in de audittrail, elke overgedragen melding ook, en een poging die de API ' +
       'inhoudelijk weigert.',
   },
+  // Afwezigheid (R-009, AUD-069), `/team/afwezigheid`: `GET /mijn-teams` (`raadplegen` per team) en de routes onder
+  // `/teams/:team/afwezigheid` (afwezigheid-bijhouden.ts; nagekeken op 2026-12-25): de lijst en een weigering om de inhoud op het team,
+  // vastleggen, wijzigen en verwijderen op de medewerker.
+  afwezigheid: {
+    code: 'werk verdelen',
+    uitleg:
+      'Je ziet en wijzigt wanneer de consulenten van jouw teams afwezig zijn, zodat ze in die periode geen nieuwe ' +
+      'meldingen krijgen (R-009).',
+    audit:
+      'De lijst komt per team met dit doel in de audittrail, elke wijziging bij de consulent ook, en een poging die de ' +
+      'API inhoudelijk weigert.',
+  },
   // De vernietigingslijst (R-035, ADR-0041), `/vernietigingslijst`: `GET /vernietigingslijst` schrijft per getoonde
   // zaak `raadplegen` met het doel `bewaartermijn bewaken`, een akkoord `akkoord op vernietigen` en een uitzondering
   // `uitzonderen van vernietigen`, en een weigering om de inhoud ook (apps/api/src/archief/application/
@@ -231,6 +243,17 @@ export const DOELEN = {
     audit:
       'Elk team en elke aanvraag in de lijst komt met dit doel in de audittrail, elke toewijzing en overdracht aan ' +
       'een ander team ook, en een poging die de API inhoudelijk weigert.',
+  },
+  // Werk overdragen bij Jeugd (AUD-069), `/jeugd/team/overdragen`: `GET /jeugd/mijn-teams` en `POST /jeugd/teams/:team/overdragen`
+  // (jeugdwerk-verdelen.ts; nagekeken op 2026-12-25), met dezelfde regels als bij de Wmo hierboven.
+  jeugdOverdragen: {
+    code: 'jeugd werk verdelen',
+    uitleg:
+      'Je draagt het werk van een consulent over aan een andere consulent in hetzelfde Jeugdteam, met een reden (R-041 ' +
+      'van jeugd). Je ziet de namen van de consulenten van jouw teams, niet de inhoud van de aanvragen.',
+    audit:
+      'De namen komen per team met dit doel in de audittrail, elke overgedragen aanvraag ook, en een poging die de API ' +
+      'inhoudelijk weigert.',
   },
 } as const satisfies Record<string, Doel>;
 

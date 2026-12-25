@@ -93,6 +93,23 @@ export const teamUitNaam = (naam: string): string =>
 
 /** De medewerkers en inwoners uit de specificatie, met hun gemeente (zie legVast). */
 export const bekendeGebruikers = (): readonly string[] => [...werktVoor.keys()];
+
+/** Het team dat de meldingen uit het portaal krijgt: het standaardteam uit migratie 0004 (ADR-0020). */
+export const STANDAARDTEAM = 'standaard';
+/** Null is "dat team" in de specificatie: het team dat de meldingen uit het portaal krijgt. */
+export const idVanTeamOfPortaalteam = (team: string | null): string =>
+  team === null ? STANDAARDTEAM : idVanTeam(team);
+
+/** De dag in Nederland, met zoveel dagen erbij; de API leest de echte klok (ADR-0015), de specificatie zegt "vandaag". */
+export function dagInNederland(plusDagen = 0): string {
+  const dag = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Amsterdam' }).format(new Date());
+  const datum = new Date(`${dag}T00:00:00Z`);
+  datum.setUTCDate(datum.getUTCDate() + plusDagen);
+  return datum.toISOString().slice(0, 10);
+}
+
+export const dagUitSpecificatie = (dag: 'vandaag' | 'gisteren'): string => dagInNederland(dag === 'vandaag' ? 0 : -1);
+
 export function gemeenteVanTeam(team: string): string {
   const gemeente = teamVan.get(team);
   if (!gemeente) throw new Error(`Onbekend bij welke gemeente ${team} hoort`);

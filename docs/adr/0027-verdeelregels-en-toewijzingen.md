@@ -82,7 +82,8 @@ Toegang tot één melding blijft alleen via de toewijzing lopen (T3, ADR-0015, A
   versie of reden en toelichting, en de actor. `melding.toegewezen_aan` blijft de huidige stand en de
   grondslag voor toegang. Beide wijzigen in één transactie met de auditregel.
 - **Afwezigheid** staat in een tabel (medewerker, van, tot en met), alleen te lezen door de app-rol.
-  Wie afwezig is op de peildatum, doet niet mee (GC-042). Invoeren valt buiten deze stap.
+  Wie afwezig is op de peildatum, doet niet mee (GC-042). Invoeren valt buiten deze stap. Sinds 2026-12-25 legt de teamleider haar vast: zie
+  de aanvulling.
 - **Een signaal** voor de teamleider staat in een tabel (melding, team, reden, tijdstip), zonder
   inhoud van de melding (GC-041). Elke teamleider van het team ziet het. Lezen valt buiten deze stap.
 - **De taak `overdracht`** komt in de bestaande tabel `taak` (optie A), met `eigenaar` (medewerker)
@@ -203,6 +204,26 @@ Toegang tot één melding blijft alleen via de toewijzing lopen (T3, ADR-0015, A
 - Niet gekozen: het team van een zaak kiezen op wijk of postcode. Daar is geen bron voor (R-009).
 - **Omkeerbaarheid**: gemiddeld. De route kan weg; de rijen in de geschiedenis blijven, en migratie 0075 weigert terug te gaan zolang ze er zijn. [F]
 
+## Aanvulling (2026-12-25): afwezigheid vastleggen, en bij Jeugd in één keer overdragen (AUD-069)
+
+- Status: besloten. Akkoord van Matthijs op 2026-12-24 op het voorstel "zelf beheren".
+- Aanleiding [F]: de verdeelregel sloeg een afwezige consulent over, maar niemand kon vastleggen dat iemand afwezig was. Dat kon alleen als testgegeven.
+- **Wie en wat**: de teamleider van een team, voor een consulent in dat team: de eerste en de laatste dag. De laatste dag mag leeg blijven. Hij kan
+  haar later invullen of wijzigen, en een afwezigheid die niet doorgaat verwijderen. Er is geen veld voor een reden (R-009).
+- **Alleen consulenten** [P]: het systeem wijst alleen aan hen iets toe.
+- **De datums** [P]: een periode die nog loopt of nog komt, is te zien en te wijzigen. Wat voorbij is niet: dat zou een overzicht van iemands verzuim
+  worden. Perioden van één medewerker vallen niet samen.
+- **De tabel** was er al. De app-rol mag er nu in schrijven: toevoegen, alleen de laatste dag wijzigen, en verwijderen. De kolom met de laatste dag mag
+  leeg zijn (migratie 0076). Terug kan niet zolang er een afwezigheid zonder laatste dag staat.
+- **Een lock op de medewerker**, niet op het team: een consulent kan in twee teams zitten, met twee teamleiders.
+- **De audit** staat bij vastleggen, wijzigen en verwijderen op de medewerker, en bij de lijst of een weigering op het team. Ze noemt de datums niet.
+- **Bij Jeugd** is er geen afwezigheid, want daar wijst het systeem niets zelf toe. Wel draagt de jeugdteamleider het werk van een consulent in één
+  keer over, met de regels van C-R06 (R-041 van jeugd). `GET /jeugd/mijn-teams` geeft daarvoor de namen, zonder de aanvragen.
+- Niet gekozen: het werk vanzelf overdragen of teruggeven. Wie het krijgt, is een keuze van een mens.
+- Niet gekozen: halve dagen of een rooster. Daar is geen vraag naar, en het verdelen rekent per dag.
+- [Q] Hoe lang een afwezigheid die voorbij is, bewaard blijft: voor de privacy officer.
+- **Omkeerbaarheid**: hoog. Zonder de routes en het schrijfrecht is de tabel weer wat ze was. [F]
+
 ## Gevolgen
 
 - Positief: elke toewijzing is uit te leggen (welke regel, welke versie, of welke reden en wie); de
@@ -210,7 +231,7 @@ Toegang tot één melding blijft alleen via de toewijzing lopen (T3, ADR-0015, A
 - Positief: geen nieuwe dependency; migraties, use cases en routes.
 - Negatief: zolang de wijkcode niet uit het adres komt, krijgt in Vlietdorp elke melding uit het
   portaal een signaal `wijk onbekend`. [F]
-- Negatief: verdeelregels, afwezigheid en wijkcodes zijn alleen via testgegevens of de beheerrol te
+- Negatief: verdeelregels en wijkcodes zijn alleen via testgegevens of de beheerrol te
   wijzigen; een beheerfunctie komt later. [P]
 - Negatief: nieuwe tabellen met een foreign key naar `melding` (`toewijzing`, `signaal`) moet de
   hersteloefening `oefen-herstel.sh` kennen, anders faalt die zodra er gegevens in staan

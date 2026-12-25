@@ -22,12 +22,14 @@ const LINKS: readonly { tekst: string; pad: string; rol: string | readonly strin
   { tekst: 'Mijn taken', pad: '/taken', rol: 'consulent' },
   { tekst: 'Teamwerkvoorraad', pad: '/team', rol: 'teamleider' },
   { tekst: 'Werk overdragen', pad: '/team/overdragen', rol: 'teamleider' },
+  { tekst: 'Afwezigheid', pad: '/team/afwezigheid', rol: 'teamleider' },
   { tekst: 'Vernietigingslijst', pad: '/vernietigingslijst', rol: 'teamleider' },
   { tekst: 'Contactmoment vastleggen', pad: '/contactmoment', rol: 'consulent' },
   { tekst: 'Besluiten', pad: '/besluiten', rol: ['toetser', 'besluitvormer'] },
   { tekst: 'Teams en medewerkers', pad: '/beheer', rol: 'beheerder', domein: 'Beheer' },
   { tekst: 'Mijn werkvoorraad', pad: '/jeugd', rol: 'jeugdconsulent', domein: 'Jeugd' },
   { tekst: 'Teamwerkvoorraad', pad: '/jeugd/team', rol: 'jeugdteamleider', domein: 'Jeugd' },
+  { tekst: 'Werk overdragen', pad: '/jeugd/team/overdragen', rol: 'jeugdteamleider', domein: 'Jeugd' },
   { tekst: 'Besluiten', pad: '/jeugd/besluiten', rol: 'jeugdbesluitvormer', domein: 'Jeugd' },
 ];
 

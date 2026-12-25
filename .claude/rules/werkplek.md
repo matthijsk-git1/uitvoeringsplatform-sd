@@ -14,13 +14,13 @@ paths:
   ze zijn (`/meldingen/:id`), het verslag met delen, versies en correcties (`/meldingen/:id/verslag`) en de documenten
   (`/meldingen/:id/documenten`), waar de API beslist wie ze ziet (404 is "niet gevonden"); de teamwerkvoorraad met
   toewijzen en herverdelen (`/team`, rol `teamleider`; met alleen die rol ook op `/`), werk overdragen
-  (`/team/overdragen`), de vernietigingslijst met akkoord geven en uitzonderen (`/vernietigingslijst`, rol `teamleider`, R-035; vernietigt niets), het contactmoment (`/contactmoment`, rol `consulent`), teams en medewerkers beheren (`/beheer`,
+  (`/team/overdragen`, en voor Jeugd `/jeugd/team/overdragen`), afwezigheid vastleggen (`/team/afwezigheid`, rol `teamleider`, R-009; zonder reden), de vernietigingslijst met akkoord geven en uitzonderen (`/vernietigingslijst`, rol `teamleider`, R-035; vernietigt niets), het contactmoment (`/contactmoment`, rol `consulent`), teams en medewerkers beheren (`/beheer`,
   rol `beheerder`; met die rol ook op `/`; R-023, ADR-0035), Jeugd met de eigen werkvoorraad (`/jeugd`, rol `jeugdconsulent`), één aanvraag
   (`/jeugd/aanvragen/:id`, met de andere ouder, de blokkade, de woonplaats, de toewijzing en het dossier sluiten, R-046 van jeugd; `.../beoordeling`, `.../documenten` en `.../besluit`), het team (`/jeugd/team`, rol `jeugdteamleider`; R-041 van jeugd; wie ook voor de Wmo werkt, wisselt in de kop) en de besluiten die op vaststellen wachten
   (`/jeugd/besluiten` en `/jeugd/besluiten/:id`, rol `jeugdbesluitvormer`, R-043 van jeugd), besluit voorbereiden met een aanvraag registreren, het
   concept opslaan en aanbieden, en na het bekendmaken de toewijzing aan de aanbieder (`/meldingen/:id/besluit`, W6, R-025, R-028 en R-031) en Besluiten met toetsen en vaststellen
   (`/besluiten` en `/besluiten/:aanvraag`, rol `toetser` of `besluitvormer`, R-029 en R-030, ADR-0037). De kop toont per
-  rol de links (Mijn werkvoorraad, Mijn taken en Contactmoment vastleggen; Teamwerkvoorraad, Werk overdragen en Vernietigingslijst;
+  rol de links (Mijn werkvoorraad, Mijn taken en Contactmoment vastleggen; Teamwerkvoorraad, Werk overdragen, Afwezigheid en Vernietigingslijst;
   Besluiten; Teams en medewerkers); de
   API beslist per route. Onder de
   kop de doelbalk: het doel dat de route in de audit schrijft, als vaste tekst per scherm (`Doelbalk.tsx`). Elk

@@ -202,7 +202,10 @@ describe('het team van de jeugdteamleider', () => {
     ]);
     expect(within(tabel).queryByRole('link')).toBeNull();
     expect(screen.getByText('Doel: jeugd werk verdelen.')).toBeTruthy();
-    expect(links()).toEqual([['Teamwerkvoorraad', '/jeugd/team']]);
+    expect(links()).toEqual([
+      ['Teamwerkvoorraad', '/jeugd/team'],
+      ['Werk overdragen', '/jeugd/team/overdragen'],
+    ]);
   });
 
   it('toewijzen: alleen de consulent, geen reden; daarna de lijst opnieuw en naar wie', async () => {

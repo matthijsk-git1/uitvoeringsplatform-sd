@@ -8,7 +8,7 @@ import {
   type Teamoverdracht,
 } from './herverdelen';
 import { intrekwegSchema } from './intrekking';
-import { anderTeamSchema, collegaSchema } from './mijn-teams';
+import { anderTeamSchema, collegaSchema, type MijnTeams } from './mijn-teams';
 import { haal } from '../sessie';
 
 // Jeugd in de werkplek (R-041 van jeugd, ADR-0042; de routes onder `/api/jeugd/`). De schema's volgen precies de vaste
@@ -290,6 +290,12 @@ export const jeugdteamsSchema = z.array(
     .strict(),
 );
 
+/** De eigen Jeugdteams met de consulenten, zonder de aanvragen (`GET /api/jeugd/mijn-teams`): voor werk overdragen (AUD-069). */
+export const mijnJeugdteamsSchema = z.array(
+  z.object({ id: z.string(), naam: z.string(), consulenten: z.array(collegaSchema) }).strict(),
+);
+export type MijnJeugdteams = z.infer<typeof mijnJeugdteamsSchema>;
+
 export const jeugdToegewezenSchema = z.object({ id: z.string(), consulent: z.string() }).strict();
 export const jeugdNaarTeamSchema = z.object({ id: z.string(), team: z.string() }).strict();
 
@@ -336,6 +342,12 @@ export async function pakJeugdaanvraagOp(id: string): Promise<string> {
 /** De eigen Jeugdteams; een auditregel per team en per aanvraag met het doel `jeugd werk verdelen`. */
 export async function haalJeugdteams(): Promise<Jeugdteams> {
   return json(await haal('/api/jeugd/teams'), jeugdteamsSchema);
+}
+
+/** De eigen Jeugdteams in de vorm van `GET /api/mijn-teams`; een auditregel per team met het doel `jeugd werk verdelen`. */
+export async function haalMijnJeugdteams(): Promise<MijnTeams> {
+  const teams = await json(await haal('/api/jeugd/mijn-teams'), mijnJeugdteamsSchema);
+  return { teams: teams.map((team) => ({ ...team, andereTeams: [] })) };
 }
 
 /** Wijst een aanvraag toe, of herverdeelt haar met een reden. */

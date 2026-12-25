@@ -23,9 +23,8 @@
 - [Q] **Eindstatussen.** De caseload telt "niet `afgerond`". Kent het statusmodel meer
   eindstatussen (bijvoorbeeld ingetrokken of niet in behandeling genomen), dan moet de
   regel "niet in een eindstatus" worden.
-- [Q] **Afwezigheid.** Wie legt het vast, telt een halve dag, en wat als de vaste
-  wijkconsulent afwezig is? In GC-041 en GC-042 staat afwezigheid vast in de testdata.
-  Vervolgcase: wijk bekend, consulent afwezig → `niemand beschikbaar`.
+- [F] **Afwezigheid.** Beantwoord op 2026-12-24 (Matthijs, AUD-069): de teamleider legt haar vast, in hele dagen (R-009, GC-240
+  en GC-241). Is de vaste wijkconsulent afwezig, dan is de reden `niemand beschikbaar` (R-009).
 - [Q] **Wijkcode uit het adres.** Bepaalt het systeem de wijk uit het woonadres, dan is
   dat een raadpleging van een persoonsgegeven met doel `werk verdelen`. Eigen case.
 - [Q] **Gelijktijdig verdelen.** Twee meldingen die tegelijk binnenkomen kunnen allebei

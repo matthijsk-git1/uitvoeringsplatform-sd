@@ -11,7 +11,8 @@ import {
   woonplaatsSchema,
 } from './jeugd';
 import { beoordelingsdelenSchema } from './jeugdbeoordeling';
-import { type Jeugdhandeling, stuurHandeling } from './jeugdhandeling';
+import { stuurHandeling } from './handeling';
+import type { Jeugdhandeling } from './jeugdhandeling';
 import { haal } from '../sessie';
 
 // Het besluit bij een aanvraag voor jeugdhulp (R-043 van jeugd): de jeugdconsulent bereidt het voor en biedt het aan

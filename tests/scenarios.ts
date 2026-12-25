@@ -55,6 +55,11 @@ export const UITGEVOERD: readonly string[] = [
   'Herverdelen naar een consulent buiten het team kan niet',
   'Een teamleider kan een melding van een ander team niet herverdelen',
   'Een consulent kan een melding niet herverdelen',
+  // afwezigheid.feature (R-009; AUD-069)
+  'Een consulent die de teamleider afwezig meldt, krijgt geen nieuwe melding',
+  'Is de consulent er weer, dan krijgt zij weer nieuwe meldingen',
+  'Meldingen die al op naam staan, blijven bij een afwezige consulent',
+  'Een teamleider kan in een ander team geen afwezigheid vastleggen',
   // ander-team.feature (R-010; AUD-017)
   'Een teamleider draagt een melding over aan een ander team',
   'Na het overdragen aan een ander team kan de consulent van het oude team de melding niet meer inzien',
@@ -259,6 +264,8 @@ const HERVERDELEN_NIET_AANGEBODEN =
   'het scherm biedt deze poging niet aan; de weigering van de API toetst alleen de API-run (T2)';
 const OVERDRAGEN_NIET_AANGEBODEN =
   'Werk overdragen biedt deze poging niet aan; de weigering van de API toetst alleen de API-run (T3, T6)';
+const AFWEZIGHEID_NIET_AANGEBODEN =
+  'het scherm Afwezigheid biedt alleen de eigen teams aan; de weigering van de API toetst alleen de API-run (AUD-069)';
 const TEAMLEIDER_ZONDER_OPPAKKEN =
   'de teamwerkvoorraad biedt de teamleider geen oppakken; de weigering van de API toetst alleen de API-run (T1)';
 // Daan komt in de werkplek niet bij een knop om af te handelen: het verslagscherm geeft hem "niet gevonden", en dat
@@ -485,6 +492,8 @@ export const ALLEEN_VIA_DE_API: Readonly<Record<string, string>> = {
   'Overdragen aan een consulent buiten het team kan niet': OVERDRAGEN_NIET_AANGEBODEN,
   'Een teamleider kan het werk in een ander team niet overdragen': OVERDRAGEN_NIET_AANGEBODEN,
   'Een consulent kan geen werk overdragen': OVERDRAGEN_NIET_AANGEBODEN,
+  // afwezigheid.feature. De andere drie lopen ook via de browser, op het scherm Afwezigheid.
+  'Een teamleider kan in een ander team geen afwezigheid vastleggen': AFWEZIGHEID_NIET_AANGEBODEN,
 };
 
 // De scenario's die de job cluster op een pull request en op main via de browser draait (ADR-0006 en ADR-0021,
@@ -509,6 +518,8 @@ export const IN_HET_CLUSTER: readonly string[] = [
   'De teamleider geeft akkoord',
   // jeugdhulp-aanvragen.feature: van de aanvraag in het portaal tot het besluit, het bericht en de toewijzing.
   'Een toekenning van jeugdhulp vaststellen en bekendmaken',
+  // afwezigheid.feature: de app-rol schrijft in een tabel waar ze tot migratie 0076 alleen in las.
+  'Een consulent die de teamleider afwezig meldt, krijgt geen nieuwe melding',
   // ander-team.feature: de toewijzing gaat eraf en het team verandert, als de app-rol.
   'Een teamleider draagt een melding over aan een ander team',
   // beheer.feature: een wijziging als de rol teambeheer.

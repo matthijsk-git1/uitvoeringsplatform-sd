@@ -35,6 +35,7 @@ import {
   idVanTeam,
   isVanDitScenario,
   legTeamVast,
+  STANDAARDTEAM,
   teamnaam,
   teamsVanHetScenario,
   teamUitNaam,
@@ -213,9 +214,8 @@ interface Geschiedenisrij {
   actortype: string | null;
 }
 
-// Een stap die geen team noemt, legt de melding bij het standaardteam uit migratie 0004
-// (ADR-0020); zo blijft werkvoorraad.feature ongewijzigd geldig.
-const STANDAARDTEAM = 'standaard';
+// Een stap die geen team noemt, legt de melding bij het standaardteam (ADR-0020); zo blijft werkvoorraad.feature
+// ongewijzigd geldig.
 
 // idleTimeoutMillis 0: verbindingen blijven open tot sluitDatabases. Tegen het cluster lopen ze
 // door kubectl port-forward, en een verbinding die halverwege de run sluit, kan de hele
@@ -920,6 +920,8 @@ const tijdelijk = {
   leden: [] as { gemeente: string; medewerker: string }[],
   hulpmeldingen: [] as { gemeente: string; id: string }[],
   afwezigheden: [] as { gemeente: string; id: string }[],
+  /** Wat een teamleider in dit scenario zelf voor deze medewerker vastlegde: alles behalve wat er al was (AUD-069). */
+  afwezigen: [] as { gemeente: string; medewerker: string; behalve: readonly string[] }[],
   /** Wie voor dit scenario nog nooit inlogde, en daarna weer wel (AUD-018). */
   nooitIngelogd: [] as { gemeente: string; medewerker: string }[],
   teamleden: [] as { gemeente: string; team: string; medewerker: string }[],
@@ -996,6 +998,13 @@ async function ruimHetPortaalteamOp(): Promise<void> {
   for (const { gemeente, medewerker } of tijdelijk.nooitIngelogd.splice(0)) await logdeOoitIn(gemeente, medewerker);
   for (const { gemeente, id } of tijdelijk.afwezigheden.splice(0)) {
     await alsBeheerder(gemeente).deleteFrom('afwezigheid').where('id', '=', id).execute();
+  }
+  for (const { gemeente, medewerker, behalve } of tijdelijk.afwezigen.splice(0)) {
+    await alsBeheerder(gemeente)
+      .deleteFrom('afwezigheid')
+      .where('medewerker', '=', medewerker)
+      .$if(behalve.length > 0, (qb) => qb.where('id', 'not in', behalve))
+      .execute();
   }
 }
 
@@ -1588,6 +1597,17 @@ export class BeheerTestgegevensViaDeDatabase extends BeheerTestgegevens {
 
   async isVandaagAfwezig(medewerker: string): Promise<void> {
     await afwezigVandaag(gemeenteVan(medewerker), await medewerkerId(medewerker));
+  }
+
+  async ruimAfwezigheidOp(medewerker: string): Promise<void> {
+    const [gemeente, id] = [gemeenteVan(medewerker), await medewerkerId(medewerker)];
+    if (tijdelijk.afwezigen.some((a) => a.gemeente === gemeente && a.medewerker === id)) return;
+    const eerdere = await alsBeheerder(gemeente)
+      .selectFrom('afwezigheid')
+      .select('id')
+      .where('medewerker', '=', id)
+      .execute();
+    tijdelijk.afwezigen.push({ gemeente, medewerker: id, behalve: eerdere.map((r) => r.id) });
   }
 
   async logdeNooitIn(medewerker: string): Promise<void> {

@@ -1,10 +1,11 @@
 import type { AuditRegel } from '../../audit/audittrail.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
 import type { Teamoverdrachtreden } from '../../herverdeling/domain/reden.js';
+import type { Afwezigheid } from '../domain/afwezigheid.js';
 import type { Herverdeelreden } from '../domain/herverdelen.js';
 import type { Status } from '../domain/status.js';
 import type { Teamrol } from '../domain/team.js';
-import type { Afwezigheid, GeenConsulentReden, Verdeelregel } from '../domain/verdelen.js';
+import type { GeenConsulentReden, Verdeelregel } from '../domain/verdelen.js';
 
 // Poort voor verdelen, herverdelen en overdragen (R-009, R-010; ADR-0027): alles in één transactie in de
 // database van één gemeente, met een lock op het team, zodat twee wijzigingen in één team niet dezelfde

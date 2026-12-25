@@ -387,6 +387,116 @@ describe('naar een ander Jeugdteam (R-041, AUD-017)', () => {
   });
 });
 
+describe('het werk van een consulent in één keer overdragen (R-041, AUD-069)', () => {
+  const allesNaarJelle = (anders: object = {}, m = JOOST, team = 'jeugd') =>
+    werk.draagOver(m, team, { van: 'u-jasmijn', naar: 'u-jelle', reden: 'afwezig', ...anders });
+
+  it('GC-242: alles van Jasmijn wat niet is afgedaan, gaat naar Jelle; wat dicht is en wat bij een ander ligt niet', async () => {
+    opslag.aanvragen.push(
+      { gemeente: 'vlietdorp', aanvraag: jeugdaanvraag('JA-4') },
+      { gemeente: 'vlietdorp', aanvraag: jeugdaanvraag('JA-5') },
+    );
+    await geefAan('u-jasmijn');
+    await zaken.pakOp(JASMIJN, 'JA-1');
+    await geefAan('u-jasmijn', null, {}, 'JA-2');
+    await geefAan('u-jasmijn', null, {}, 'JA-4');
+    await geefAan('u-jelle', null, {}, 'JA-5');
+    opslag.sluitingen.push({ aanvraag: 'JA-4', actor: 'u-jasmijn', tijdstip: NU, retourenGezien: 0 });
+    const vanaf = opslag.audit.length;
+
+    expect(await allesNaarJelle()).toEqual({ team: 'jeugd', consulent: 'u-jelle', aanvragen: ['JA-1', 'JA-2'] });
+
+    expect(auditVanaf(vanaf).map((r) => r.slice(1, 4))).toEqual([
+      ['u-joost', 'overdragen', 'JA-1'],
+      ['u-joost', 'overdragen', 'JA-2'],
+    ]);
+    expect(opslag.toewijzingen.slice(-2)).toEqual(
+      ['JA-1', 'JA-2'].map((aanvraag) => ({
+        aanvraag,
+        nummer: 2,
+        consulent: 'u-jelle',
+        reden: 'afwezig',
+        toelichting: null,
+        actor: 'u-joost',
+        tijdstip: NU,
+      })),
+    );
+    // Jelle pakt haar zelf op, ook als Jasmijn dat al had gedaan; Jasmijn kan er niet meer bij.
+    expect((await zaken.werkvoorraad(JELLE)).map((r) => [r.id, r.stand])).toEqual([
+      ['JA-2', 'toegewezen'],
+      ['JA-1', 'toegewezen'],
+      ['JA-5', 'toegewezen'],
+    ]);
+    await expect(zaken.inzien(JASMIJN, 'JA-1')).rejects.toBeInstanceOf(JeugdaanvraagNietGevonden);
+    // JA-4 is gesloten en blijft bij Jasmijn.
+    expect((await zaken.inzien(JASMIJN, 'JA-4')).stand).toBe('gesloten');
+  });
+
+  it('heeft Jasmijn niets, dan is er niets overgedragen en staat er geen auditregel', async () => {
+    expect(await allesNaarJelle()).toEqual({ team: 'jeugd', consulent: 'u-jelle', aanvragen: [] });
+    expect(opslag.audit).toEqual([]);
+  });
+
+  it.each([
+    ['geen reden', { reden: '' }, 'reden ontbreekt'],
+    ['anders zonder toelichting', { reden: 'anders' }, 'toelichting ontbreekt'],
+    ['geen vorige consulent', { van: ' ' }, 'vorige consulent ontbreekt'],
+    ['geen nieuwe consulent', { naar: undefined }, 'consulent ontbreekt'],
+    ['dezelfde consulent', { naar: ' u-jasmijn ' }, 'nieuwe consulent is dezelfde als de vorige'],
+  ])('%s: 422 met de reden, met een auditregel op het team', async (_naam, anders, reden) => {
+    await geefAan('u-jasmijn');
+    const vanaf = opslag.audit.length;
+
+    await expect(allesNaarJelle(anders)).rejects.toEqual(new ToewijzenGeweigerd(reden as ToewijzenGeweigerd['reden']));
+
+    expect(auditVanaf(vanaf)).toEqual([
+      ['vlietdorp', 'u-joost', 'overdragen geweigerd', 'jeugd', 'jeugd werk verdelen'],
+    ]);
+    expect(opslag.toewijzingen).toHaveLength(1);
+  });
+
+  it.each([
+    ['een consulent buiten het team', { naar: 'u-jip' }, JOOST, 'jeugd'],
+    ['een ander team', {}, JOOST, 'jeugd-oost'],
+    ['een team dat er niet is', {}, JOOST, 'jeugd-west'],
+    ['een jeugdconsulent', {}, JASMIJN, 'jeugd'],
+    ['een Wmo-teamleider met het ID van de teamleider', {}, wie('u-joost', 'teamleider'), 'jeugd'],
+  ])('%s: niet gevonden, met een auditregel op het team', async (_naam, anders, m, team) => {
+    await geefAan('u-jasmijn');
+    const vanaf = opslag.audit.length;
+
+    await expect(allesNaarJelle(anders, m, team)).rejects.toEqual(new JeugdaanvraagNietGevonden());
+
+    expect(auditVanaf(vanaf)).toEqual([['vlietdorp', m.id, 'overdragen geweigerd', team, 'jeugd werk verdelen']]);
+    expect(opslag.toewijzingen).toHaveLength(1);
+  });
+
+  it('bezet: een auditregel, en er verandert niets', async () => {
+    await geefAan('u-jasmijn');
+    opslag.bezet = true;
+
+    await expect(allesNaarJelle()).rejects.toBeInstanceOf(MeldingBezet);
+
+    expect(auditVanaf().at(-1)).toEqual(['vlietdorp', 'u-joost', 'overdragen bezet', 'jeugd', 'jeugd werk verdelen']);
+    expect(opslag.toewijzingen).toHaveLength(1);
+  });
+
+  it('de eigen teams met de consulenten op naam, zonder aanvragen; een auditregel per team', async () => {
+    expect(await werk.eigenTeams(JOOST)).toEqual([
+      {
+        id: 'jeugd',
+        naam: 'Team Jeugd',
+        consulenten: [
+          { id: 'u-jasmijn', naam: 'Jasmijn Synthetisch' },
+          { id: 'u-jelle', naam: 'Jelle Synthetisch' },
+        ],
+      },
+    ]);
+    expect(auditVanaf()).toEqual([['vlietdorp', 'u-joost', 'raadplegen', 'jeugd', 'jeugd werk verdelen']]);
+    await expect(werk.eigenTeams(TARA)).rejects.toBeInstanceOf(GeenJeugdrol);
+  });
+});
+
 describe('wie geen toegang heeft (V-J21, V-J23)', () => {
   const pogingen = (m: Jeugdmedewerker, id: string) => [
     () => zaken.inzien(m, id),

@@ -111,7 +111,7 @@ bijgewerkt: `0025` ging naar het bericht bij het verslag (#391), dus dit besluit
   (ADR-0025; BH2). `controleer-realms.mjs` bewaakt dat geen testgebruiker zo'n combinatie heeft.
 - **Wat te wijzigen is** (BH3): teams aanmaken en hernoemen; medewerkers toevoegen met ID en weergavenaam, en hun
   naam wijzigen (BH4: het ID van het account, getoetst op de vorm); lidmaatschappen toevoegen en beëindigen. Niet:
-  een team opheffen, afwezigheid, verdeelregels, accounts en rollen in Keycloak.
+  een team opheffen, afwezigheid, verdeelregels, accounts en rollen in Keycloak. Sinds 2026-12-25 legt de teamleider afwezigheid vast (ADR-0027).
 - **De stand en de geschiedenis** (optie B; BH5): `team`, `teamlid` en `medewerker` blijven de stand van nu.
   Migratie 0026 maakt per tabel een geschiedenis waaraan alleen wordt toegevoegd, met tijdstip, actor, actortype,
   soort wijziging en de waarden erna, en één rij `beginstand` per bestaande rij. Toegang volgt altijd uit de stand

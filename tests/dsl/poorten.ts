@@ -48,6 +48,8 @@ export type UitkomstAfhandelen = 'afgehandeld' | 'geweigerd';
 export type UitkomstHerverdelen = 'herverdeeld' | 'geweigerd';
 /** Een melding naar een ander team (R-010, AUD-017). */
 export type UitkomstNaarAnderTeam = 'overgedragen' | 'geweigerd';
+/** Afwezigheid vastleggen door de teamleider (R-009, AUD-069). */
+export type UitkomstAfwezigheid = 'vastgelegd' | 'geweigerd';
 /** Hoeveel meldingen er overgingen, of geweigerd (R-010, C-R06). */
 export type UitkomstOverdragen = { readonly overgedragen: number } | 'geweigerd';
 
@@ -422,6 +424,16 @@ export abstract class WerkMetHetPlatform extends Ability {
   abstract reactieOpDeNieuwsteVersie(melding: string): Promise<ReactieOpHetVerslag | null>;
   /** Een melding naar een ander team van hetzelfde domein brengen, met een reden (R-010, AUD-017). */
   abstract draagAanAnderTeamOver(melding: string, team: string, reden: string | null): Promise<UitkomstNaarAnderTeam>;
+  /**
+   * Afwezigheid van een consulent vastleggen zonder laatste dag, en later die laatste dag (R-009, AUD-069). `team` is null voor het team
+   * dat de meldingen uit het portaal krijgt.
+   */
+  abstract legAfwezigheidVast(
+    team: string | null,
+    medewerker: string,
+    vanaf: 'vandaag' | 'gisteren',
+  ): Promise<UitkomstAfwezigheid>;
+  abstract legLaatsteDagVast(team: string | null, medewerker: string, dag: 'vandaag' | 'gisteren'): Promise<void>;
   /** Een melding bij een andere consulent leggen, met een reden en zo nodig een toelichting (R-010). */
   abstract herverdeel(
     melding: string,
@@ -766,6 +778,8 @@ export abstract class BeheerTestgegevens extends Ability {
   abstract logdeNooitIn(medewerker: string): Promise<void>;
   /** Afwezig op de dag van vandaag in Nederland (R-009), voor de duur van het scenario. */
   abstract isVandaagAfwezig(medewerker: string): Promise<void>;
+  /** Wat een teamleider hierna voor deze medewerker vastlegt, gaat na het scenario weg. */
+  abstract ruimAfwezigheidOp(medewerker: string): Promise<void>;
   /**
    * Elke consulent in het portaalteam is vandaag afwezig, voor de duur van het scenario: in de gemeente van de
    * verdeelregel die het scenario het laatst zette (`verdeelPortaalmeldingen`).

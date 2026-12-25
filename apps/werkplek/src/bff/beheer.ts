@@ -4,7 +4,8 @@ import { haal } from '../sessie';
 
 // Beheer van teams en medewerkers (R-023, ADR-0035; de routes onder `/api/beheer/`). Alleen met de rol `beheerder`;
 // de API toetst alles. De schema's volgen precies de vaste velden van de API (`BEHEER_VELDEN` in
-// apps/api/src/beheer/application/teams-beheren.ts): teams met hun domein, leden met ID, naam en rol, medewerkers met ID en naam.
+// apps/api/src/beheer/application/teams-beheren.ts): teams met hun domein, leden met ID, naam en rol, medewerkers met ID en naam, en van beide
+// of ze ooit inlogden.
 // `strict`: komt er in de API een veld bij, dan faalt het scherm hardop, en niet stil.
 
 /** De rollen in een team, per domein (`TEAMROLLEN_PER_DOMEIN` in de API; ADR-0042). */
@@ -18,13 +19,15 @@ export const beheerLidSchema = z
     medewerker: z.string(),
     naam: z.string().nullable(),
     rol: z.enum([...TEAMROLLEN.wmo, ...TEAMROLLEN.jeugd]),
+    /** Of er ooit met dit account is ingelogd (AUD-018). */
+    ingelogd: z.boolean(),
   })
   .strict();
 export const beheerTeamSchema = z
   .object({ id: z.string(), naam: z.string(), domein: z.enum(['wmo', 'jeugd']), leden: z.array(beheerLidSchema) })
   .strict();
 export const beheerTeamsSchema = z.object({ teams: z.array(beheerTeamSchema) }).strict();
-export const beheerMedewerkerSchema = z.object({ id: z.string(), naam: z.string() }).strict();
+export const beheerMedewerkerSchema = z.object({ id: z.string(), naam: z.string(), ingelogd: z.boolean() }).strict();
 export const beheerMedewerkersSchema = z.object({ medewerkers: z.array(beheerMedewerkerSchema) }).strict();
 
 export type BeheerLid = z.infer<typeof beheerLidSchema>;

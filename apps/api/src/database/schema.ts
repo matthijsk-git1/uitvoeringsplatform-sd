@@ -7,6 +7,7 @@ export interface Schema {
   team: TeamTabel;
   teamlid: TeamlidTabel;
   medewerker: MedewerkerTabel;
+  ooit_ingelogd: OoitIngelogdTabel;
   team_geschiedenis: TeamGeschiedenisTabel;
   teamlid_geschiedenis: TeamlidGeschiedenisTabel;
   medewerker_geschiedenis: MedewerkerGeschiedenisTabel;
@@ -243,6 +244,15 @@ export interface MedewerkerTabel {
   id: string;
   /** Een persoonsgegeven van de medewerker; alleen op het scherm, nooit in een log of auditregel. */
   weergavenaam: string;
+}
+
+/**
+ * Wie van de medewerkers ooit inlogde (AUD-018, migratie 0070): alleen dát het gebeurde, niet wanneer. De app-rol voegt toe en
+ * leest, `teambeheer` leest. Geen foreign key: een medewerker zonder naam of team logt ook in.
+ */
+export interface OoitIngelogdTabel {
+  /** Intern ID van de medewerker (sub uit het token). */
+  medewerker: string;
 }
 
 /**
@@ -548,7 +558,7 @@ export interface GemeenteInstellingTabel {
   enig: Generated<boolean>;
   /** altijd | nooit (R-029) */
   toets: string;
-  /** De functie voor de ondertekening (R-030); null als ze niet is ingesteld. Geen naam van een medewerker. */
+  /** De functie voor de ondertekening bij de Wmo (R-030); null als ze niet is ingesteld. Geen naam van een medewerker. */
   functie: string | null;
   /** De verwijzing naar het mandaatbesluit (R-030); null als ze ontbreekt, en dan weigert vaststellen. */
   mandaatbesluit: string | null;
@@ -556,6 +566,13 @@ export interface GemeenteInstellingTabel {
   gemeentecode: string | null;
   /** Het Jeugdteam waar een aanvraag jeugdhulp terechtkomt (R-037 van jeugd; migratie 0045); null als er geen is. */
   jeugdteam: ColumnType<string | null, string | null | undefined, string | null>;
+  /** Mag wie het verslag of het concept schreef, vaststellen (R-030; migratie 0067)? Standaard niet. */
+  voorbereider_mag_vaststellen: Generated<boolean>;
+  /** Mag een inwoner melden namens een ander (R-007; migratie 0067)? Standaard niet. */
+  melden_namens_ander: Generated<boolean>;
+  /** De functie en het mandaatbesluit voor de ondertekening bij Jeugd (R-043 van jeugd; migratie 0068); null als de gemeente ze niet instelde. */
+  jeugd_functie: ColumnType<string | null, string | null | undefined, string | null>;
+  jeugd_mandaatbesluit: ColumnType<string | null, string | null | undefined, string | null>;
 }
 
 /** De lijst met voorzieningen van de gemeente (R-025, R-028; PL3). Alleen de beheerrol schrijft. */
@@ -1147,6 +1164,11 @@ export interface JeugdtaakafsluitingTabel {
   toewijzingstaak: string | null;
   /** Bij de taak `retourbericht na sluiten`: hoeveel antwoorden van de aanbieder er toen waren (migratie 0053). */
   retouren_gezien: ColumnType<number | null, number | null | undefined, never>;
+  /** Bij de taak `toewijzing`: hoe het met de hulp verder ging, met een toelichting (migratie 0071); null van vóór die migratie. */
+  uitkomst: ColumnType<string | null, string | null | undefined, never>;
+  toelichting: ColumnType<string | null, string | null | undefined, never>;
+  /** Het bericht dat de consulent hiermee introk (migratie 0071). */
+  ingetrokken_bericht: ColumnType<string | null, string | null | undefined, never>;
   tijdstip: ColumnType<Date, string, never>;
   actor: string;
 }

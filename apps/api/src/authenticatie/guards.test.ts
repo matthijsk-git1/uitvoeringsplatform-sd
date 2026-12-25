@@ -7,7 +7,8 @@ import { pasInstellingenToe } from '../app-instellingen.js';
 import { parseGemeente } from '../gemeente/gemeente.js';
 import { Beschikbaarheid } from '../gemeente/beschikbaarheid.js';
 import { GezondheidModule } from '../gezondheid/gezondheid.module.js';
-import { IkModule } from '../ik/ik.module.js';
+import { type Inlogopslag, InlogVastleggen } from '../ik/application/inlog-vastleggen.js';
+import { IkController } from '../ik/ik.controller.js';
 import { LogModule } from '../log/log.module.js';
 import { AuthenticatieModule } from './authenticatie.module.js';
 import { leesAuthenticatieConfiguratie } from './configuratie.js';
@@ -76,6 +77,23 @@ const schemaLooptAchter = new Set<string>();
 })
 class NepGemeenteModule {}
 
+/** Wie er inlogde, per gemeente (AUD-018); `inlogValtUit` laat de opslag falen, zoals zonder database. */
+const ingelogd: string[] = [];
+let inlogValtUit = false;
+const inlogopslag: Inlogopslag = {
+  legEersteInlogVast: async (gemeente, medewerker) => {
+    if (inlogValtUit) throw new Error('geen verbinding');
+    ingelogd.push(`${gemeente}: ${medewerker}`);
+  },
+};
+
+/** `GET /ik` zonder de database van een gemeente. */
+@Module({
+  controllers: [IkController],
+  providers: [{ provide: InlogVastleggen, useValue: new InlogVastleggen(inlogopslag, { fout: () => {} }) }],
+})
+class IkModule {}
+
 const gemeenten = ['vlietdorp', 'heuvelstad'].map((g) => parseGemeente(g, ['vlietdorp', 'heuvelstad']));
 
 let sleutels: TestSleutels;
@@ -127,6 +145,26 @@ describe('guards', () => {
 
     expect(antwoord.status).toBe(200);
     expect(await antwoord.json()).toEqual({ id: 'u-fatima', gemeente: 'vlietdorp', rollen: ['consulent'] });
+  });
+
+  it('GET /ik legt vast dat de medewerker inlogde, in de eigen gemeente; van een inwoner en zonder geldig token niets (AUD-018)', async () => {
+    ingelogd.length = 0;
+    await vraag('/ik', await maakToken(sleutels, { realm: 'heuvelstad', rollen: ['consulent'], sub: 'u-iris' }));
+    await vraag(
+      '/ik',
+      await maakToken(sleutels, { realm: 'vlietdorp', rollen: ['inwoner'], sub: 'u-kees', bsn: TESTBSN_A }),
+    );
+    await vraag('/ik', 'ongeldig');
+
+    expect(ingelogd).toEqual(['heuvelstad: u-iris']);
+  });
+
+  it('GET /ik blijft werken als het vastleggen mislukt: anders kan niemand inloggen (AUD-018)', async () => {
+    inlogValtUit = true;
+    const antwoord = await vraag('/ik', await maakToken(sleutels, { realm: 'vlietdorp', rollen: ['consulent'] }));
+    inlogValtUit = false;
+
+    expect(antwoord.status).toBe(200);
   });
 
   it('een beheerder op GET /ik: 200, anders weigert de BFF van de werkplek het inloggen (R-023, ADR-0035)', async () => {

@@ -234,3 +234,16 @@ het alleen wat het zou doen.
   plek. Dat gaat mee met de keuze voor de hosting (AUD-008).
 - [Q] Hoe lang blijft het register zelf? De verklaringen blijven nu altijd (ST7). Archiefcollega.
 - Omkeerbaarheid: hoog; er is geen migratie. De bucket blijft staan als het register vervalt.
+
+## Aanvulling 2026-12-24: een toekenning die nog loopt (AUD-085, migratie 0069)
+
+- Aanleiding: een zaak met een toekenning tot 2035 ging na een akkoord gewoon weg, en de teamleider zag op de lijst niet dat ze nog liep. De termijn
+  telt vanaf de laatste wijziging (B-001 art. 5.3.4 lid 1 [F]), dus tegen die tekst is het niet. Jeugd vernietigt nog niet, maar laat de termijn daar
+  al pas na de einddatum beginnen (R-046 van jeugd).
+- Akkoord van Matthijs op 2026-12-24 ("Ja, alle zes"): de lijst toont de einddatum, en een lopende toekenning houdt de zaak van de lijst (R-035).
+- Het commando toetst dat zelf ook, op het moment van vernietigen (R-036). Zo gaat er ook niets weg op een akkoord van vóór deze regel. Daarvoor leest de
+  rol `vernietiger_<gemeente>` één kolom erbij: `toewijzing_aanbieder.einddatum` (migratie 0069).
+- De einddatum komt uit de toewijzing aan de aanbieder: elke bekendgemaakte toekenning heeft er één (R-031 van wmo-aanvraag), en de vernietiger hoeft de
+  tekst van de beschikking dan niet te lezen. Ligt er geen einddatum vast, dan staat de zaak op de lijst met "niet bekend" [P].
+- [P] De vroegste dag van vernietigen verandert niet. Bij Jeugd wel; [Q] welke van de twee juist is, weet de archiefcollega.
+- Niet gebouwd: vastleggen welke mens het commando startte. Dat hoort bij de vragen aan de archiefcollega.

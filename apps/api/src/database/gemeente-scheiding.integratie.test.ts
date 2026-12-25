@@ -355,6 +355,9 @@ describe('audittrail is append-only (afgedwongen door de database)', () => {
     ['de naam van een medewerker wijzigen', sql`update medewerker set weergavenaam = 'gewijzigd'`],
     ['een medewerker verwijderen', sql`delete from medewerker`],
     ['alle medewerkers leegmaken', sql`truncate medewerker`],
+    // AUD-018, migratie 0070: wie ooit inlogde, kan de app-rol toevoegen, niet wijzigen of weghalen.
+    ['wie ooit inlogde wijzigen', sql`update ooit_ingelogd set medewerker = 'gewijzigd'`],
+    ['wie ooit inlogde verwijderen', sql`delete from ooit_ingelogd`],
     // ADR-0035, migratie 0026: de geschiedenis schrijft alleen de trigger; de app-rol leest haar ook niet.
     ['de geschiedenis van teams lezen', sql`select * from team_geschiedenis`],
     ['de geschiedenis van lidmaatschappen lezen', sql`select * from teamlid_geschiedenis`],

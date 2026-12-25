@@ -111,6 +111,16 @@ export interface Meldingpoort {
    */
   laatsteVerslagversies(meldingen: readonly string[]): Promise<ReadonlyMap<string, number>>;
   /**
+   * Hoeveel correctieverzoeken van de cliënt bij het verslag van deze melding nog niet zijn afgehandeld (R-017), over
+   * alle versies. Alleen het aantal, zonder de tekst: voor de toetser en de besluitvormer (R-029, R-030).
+   */
+  aantalOpenCorrectieverzoeken(melding: string): Promise<number>;
+  /**
+   * Wie aan het verslag van deze melding schreef: interne ID's van wie een versie verstrekte of het concept het laatst opsloeg. Alleen om te
+   * toetsen wie mag vaststellen (R-030). Wie eerder in het concept schreef, en daarna niet meer, bewaart het verslag niet.
+   */
+  verslagauteurs(melding: string): Promise<readonly string[]>;
+  /**
    * De taak `retourbericht` met dit ID bij deze melding (R-032 van wmo-aanvraag), of undefined als ze er niet is of
    * van een andere soort is.
    */

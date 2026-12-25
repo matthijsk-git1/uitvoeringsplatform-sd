@@ -63,6 +63,8 @@ Er is nog geen alarm: een storing staat in de log en niemand krijgt bericht (AUD
   Na de termijn krijgt de consulent een taak.
 - **Doen:** bij `transportfout` ligt het aan de verbinding met de keten; wacht of meld het daar. `tegengehouden` komt alleen voor bij Jeugd:
   de bron voor het gezag was niet bereikbaar of het gezag is veranderd. Verstuur zo'n bericht nooit buiten het platform om.
+- **Viel de database weg terwijl een bericht werd verstuurd**, dan staat de poging er met de uitkomst `onbekend`: de aanbieder kan het bericht al
+  hebben. De verzender biedt het vanzelf opnieuw aan, en de consulent ziet het bij het bericht. Herstel hier niets met de hand.
 - **Bij** `ongeldig of niet bij dit bericht`: er kwam een antwoord dat niet klopt. Het is geweigerd en het bericht wacht nog op het goede.
 
 ## Eén bericht of één verdeling lukt niet

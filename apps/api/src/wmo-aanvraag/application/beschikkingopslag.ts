@@ -20,6 +20,8 @@ export interface Instelling {
   readonly mandaatbesluit: string | null;
   /** De afzender in een bericht aan de aanbieder, vier cijfers (R-031); synthetisch. */
   readonly gemeentecode: string | null;
+  /** Mag wie het verslag of het concept schreef, de beschikking vaststellen (R-030)? Alleen als de gemeente dat uitdrukkelijk toestaat. */
+  readonly voorbereiderMagVaststellen: boolean;
 }
 
 /**
@@ -142,6 +144,8 @@ export interface BerichtInOverzicht {
   readonly stand: Berichtstand;
   /** Bij `afgekeurd`: de retourcodes van de keten. */
   readonly retourcodes: readonly string[];
+  /** ISO-tijdstip van de laatste poging waarvan niet vaststaat of het bericht aankwam (R-033, AUD-044), of null. */
+  readonly uitkomstOnbekendOp: string | null;
 }
 
 export interface Besluitverloop {

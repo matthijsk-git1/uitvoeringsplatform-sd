@@ -23,11 +23,15 @@ export interface LidRij {
   readonly rol: RolInTeam;
   /** De weergavenaam, of null als de medewerker geen rij in `medewerker` heeft (ADR-0034). */
   readonly naam: string | null;
+  /** Of de medewerker ooit inlogde (AUD-018). */
+  readonly ingelogd: boolean;
 }
 
 export interface MedewerkerRij {
   readonly id: string;
   readonly naam: string;
+  /** Of de medewerker ooit inlogde (AUD-018). */
+  readonly ingelogd: boolean;
 }
 
 /**
@@ -54,8 +58,8 @@ export interface Beheeropslag {
   hernoemTeam(team: Pick<TeamRij, 'id' | 'naam'>): Promise<void>;
   voegLidToe(team: string, medewerker: string, rol: RolInTeam): Promise<void>;
   beeindigLid(team: string, medewerker: string, rol: RolInTeam): Promise<void>;
-  voegMedewerkerToe(medewerker: MedewerkerRij): Promise<void>;
-  wijzigNaam(medewerker: MedewerkerRij): Promise<void>;
+  voegMedewerkerToe(medewerker: Pick<MedewerkerRij, 'id' | 'naam'>): Promise<void>;
+  wijzigNaam(medewerker: Pick<MedewerkerRij, 'id' | 'naam'>): Promise<void>;
   schrijfAudit(regel: AuditRegel): Promise<void>;
 }
 

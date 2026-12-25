@@ -44,6 +44,7 @@ insert into jeugdproduct (voorziening, aanbieder, categorie, code) values ('jeug
 insert into team (id, naam) values ('$m-T', 'Proefteam Wmo');
 insert into medewerker (id, weergavenaam) values ('$m-U1', 'Proefmedewerker Synthetisch');
 insert into teamlid (team, medewerker, rol) values ('$m-T', '$m-U1', 'consulent');
+insert into ooit_ingelogd (medewerker) values ('$m-U1');
 insert into afwezigheid (medewerker, van, tot_en_met) values ('$m-U1', '2027-01-04', '2027-01-08');
 insert into verdeelregel (id, versie, team, soort) values ('$m-R', 1, '$m-T', 'wijk');
 insert into verdeelregel_wijk (regel, versie, wijkcode, consulent) values ('$m-R', 1, 'WK051801', '$m-U1');

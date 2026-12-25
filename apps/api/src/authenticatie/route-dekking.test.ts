@@ -96,6 +96,7 @@ describe('dekking van de routes', () => {
       'JeugdbesluitController.concept',
       'JeugdbesluitController.legVerzendingVast',
       'JeugdbesluitController.openBrief',
+      'JeugdbesluitController.rondZelfAf',
       'JeugdbesluitController.slaConceptOp',
       'JeugdbesluitController.sluitTaakAf',
       'JeugdbesluitController.stelVast',

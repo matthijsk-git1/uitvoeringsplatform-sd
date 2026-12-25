@@ -3,6 +3,7 @@ import type { GemeenteId } from '../../gemeente/gemeente.js';
 import type { Intrekking, Intrekweg } from '../../intrekking/domain/intrekking.js';
 import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import type { PersoonInHetKort } from '../../personen/application/personenopslag.js';
+import type { Afronding } from '../domain/afronding.js';
 import type { UitkomstOverDeAndereOuder } from '../domain/andere-ouder.js';
 import type { Beoordeling } from '../domain/beoordeling.js';
 import type {
@@ -159,7 +160,7 @@ export interface VastgelegdeIntrekking {
 
 export interface Besluitstukken {
   readonly laatste: Besluitconcept | undefined;
-  /** Wie een versie opsloeg of aanbood: interne ID's, alleen om te toetsen. */
+  /** Wie een versie van de beoordeling of het concept opsloeg, of het concept aanbood: interne ID's, alleen om te toetsen (R-043). */
   readonly voorbereiders: readonly string[];
   readonly aanbiedingen: readonly Aanbieding[];
   /** De vastgestelde tekst, ook als ze nog niet is bekendgemaakt. */
@@ -178,6 +179,10 @@ export interface Taakafsluiting {
   readonly toewijzingstaak: string | null;
   /** Bij `retourbericht na sluiten`: hoeveel antwoorden van de aanbieder er toen waren; null bij een andere soort taak. */
   readonly retourenGezien: number | null;
+  /** Hoe het met de hulp verder ging (AUD-028); null bij een andere soort taak, en bij wat er al stond. */
+  readonly afronding: Afronding | null;
+  /** Het bericht dat de consulent hiermee introk (R-044), of null. */
+  readonly ingetrokkenBericht: string | null;
   /** ISO-tijdstip. */
   readonly tijdstip: string;
 }
@@ -240,7 +245,7 @@ export interface Jeugdwerkopslag extends Aanbiedertoewijzingsopslag, Jeugddossie
   voegWoonplaatsToe(rij: Woonplaatsrij & { readonly aanvraag: string; readonly actor: string }): Promise<void>;
   /** De aanbieders met een product bij deze voorziening. */
   aanbiedersVoor(voorziening: string): Promise<readonly { readonly id: string; readonly naam: string }[]>;
-  /** Namens wie de gemeente besluit (B-007 art. 10:3 en 10:10); null wat niet is ingesteld. */
+  /** Namens wie de gemeente over jeugdhulp besluit, los van de Wmo (B-007 art. 10:3 en 10:10; AUD-030); null wat niet is ingesteld. */
   ondertekening(): Promise<Ondertekening>;
   besluitstukken(aanvraag: string): Promise<Besluitstukken>;
   /** Hoogstens één per aanvraag, en alleen zolang er geen besluit is vastgesteld. */

@@ -8,6 +8,7 @@ import {
   type JeugdaanvraagBevestigd,
   type Jeugdketengedrag,
   type JeugdtoewijzingInDeWachtrij,
+  TEKSTEN,
   VraagJeugdhulpInHetPortaal,
   WerkMetJeugd,
 } from './poorten-jeugd.ts';
@@ -246,6 +247,29 @@ export const VerstuurDeJeugdtoewijzingOpnieuw = () =>
     WerkMetJeugd.as(actor).verstuurToewijzingOpnieuw(nummerVanDeAanvraag()),
   );
 
+/** Wacht tot de consulent deze taak heeft; de verzender maakt haar als hij het bericht niet mag versturen. */
+export const WachtOpDeTaakBijDeAanvraagJeugdhulp = (taak: string) =>
+  Interaction.where(`#actor wacht op de taak ${taak}`, async (actor) => {
+    const { taken } = await wachtTot(
+      () => WerkMetJeugd.as(actor).zaak(nummerVanDeAanvraag()),
+      (zaak) => zaak.taken.includes(taak),
+      WACHT_OP_DE_VERZENDER_MS,
+    );
+    if (!taken.includes(taak)) throw new Error(`Geen taak ${taak}; wel: ${taken.join(', ') || 'geen'}`);
+  });
+
+export const RondDeJeugdtoewijzingZelfAf = (uitkomst: string) =>
+  Interaction.where(`#actor rondt de toewijzing van jeugdhulp zelf af: ${uitkomst}`, (actor) =>
+    WerkMetJeugd.as(actor).rondToewijzingZelfAf(nummerVanDeAanvraag(), { uitkomst, toelichting: TEKSTEN.toelichting }),
+  );
+
+export const ProbeerDeToewijzingstaakAfTeSluitenZonderUitkomst = () =>
+  Interaction.where(`#actor probeert de taak over de toewijzing af te sluiten zonder uitkomst`, async (actor) => {
+    const invoer = { uitkomst: '', toelichting: TEKSTEN.toelichting };
+    const uitkomst = await WerkMetJeugd.as(actor).sluitToewijzingstaakAf(nummerVanDeAanvraag(), invoer);
+    weigering = uitkomst === 'afgesloten' ? { geweigerd: '(niet geweigerd)' } : uitkomst;
+  });
+
 export const SluitHetJeugddossier = () =>
   Interaction.where(`#actor sluit het jeugddossier`, async (actor) => {
     const uitkomst = await WerkMetJeugd.as(actor).sluitDossier(nummerVanDeAanvraag());
@@ -425,6 +449,13 @@ export const TakenBijDeAanvraagJeugdhulp = () =>
 export const StandVanDeJeugdtoewijzing = () =>
   Question.about('de stand van de toewijzing van jeugdhulp', async (actor) => {
     return (await WerkMetJeugd.as(actor).zaak(nummerVanDeAanvraag())).toewijzing;
+  });
+
+/** De uitkomst en de toelichting die de consulent vastlegde, de nieuwste eerst. */
+export const HoeHetMetDeJeugdhulpVerderGing = () =>
+  Question.about('hoe het met de toegekende jeugdhulp verder ging', async (actor) => {
+    const { afrondingen } = await WerkMetJeugd.as(actor).zaak(nummerVanDeAanvraag());
+    return afrondingen.map(({ uitkomst, toelichting }) => ({ uitkomst, toelichting }));
   });
 
 export const HetJeugddossier = () =>

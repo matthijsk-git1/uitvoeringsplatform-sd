@@ -6,6 +6,7 @@ import {
   type JeugdintrekkingVoorDeOuder,
   type JeugddossierVoorDeConsulent,
   type JeugdzaakVoorDeConsulent,
+  type JeugdhulpAfronding,
   TEKSTEN,
   VraagJeugdhulpInHetPortaal,
   WerkMetJeugd,
@@ -102,8 +103,11 @@ export class WerkMetJeugdViaDeApi extends WerkMetJeugd {
   }
 
   async zaak(aanvraag: string): Promise<JeugdzaakVoorDeConsulent> {
-    const zaak = await this.#doe<{ taken: string[]; toewijzing: { stand: string } | null }>('GET', aanvraag, '');
-    return { taken: zaak.taken, toewijzing: zaak.toewijzing?.stand ?? null };
+    const { taken, toewijzing } = await this.#doe<{
+      taken: string[];
+      toewijzing: { stand: string; afrondingen: JeugdhulpAfronding[] } | null;
+    }>('GET', aanvraag, '');
+    return { taken, toewijzing: toewijzing?.stand ?? null, afrondingen: toewijzing?.afrondingen ?? [] };
   }
 
   async dossier(aanvraag: string): Promise<JeugddossierVoorDeConsulent> {
@@ -182,6 +186,23 @@ export class WerkMetJeugdViaDeApi extends WerkMetJeugd {
 
   async verstuurToewijzingOpnieuw(aanvraag: string): Promise<void> {
     await this.#doe('POST', aanvraag, '/toewijzing/opnieuw-versturen', { telefoon: '' });
+  }
+
+  async rondToewijzingZelfAf(aanvraag: string, { uitkomst, toelichting }: JeugdhulpAfronding): Promise<void> {
+    await this.#doe('POST', aanvraag, '/toewijzing/zelf-afronden', { uitkomst, toelichting });
+  }
+
+  async sluitToewijzingstaakAf(
+    aanvraag: string,
+    { uitkomst, toelichting }: JeugdhulpAfronding,
+  ): Promise<'afgesloten' | Geweigerd> {
+    const taak = (await this.zaak(aanvraag)).taken.find((t) => t.startsWith('toewijzing: '));
+    if (taak === undefined) throw new Error('Er is geen open taak over de toewijzing');
+    const pad = `/jeugd/aanvragen/${encodeURIComponent(aanvraag)}/taken/afhandelen`;
+    const { status, tekst } = await this.#verzoek('POST', pad, { taak, uitkomst, toelichting });
+    if (status === 200) return 'afgesloten';
+    if (status === 422) return { geweigerd: (JSON.parse(tekst) as { reden: string }).reden };
+    throw new Error(`POST ${pad}: onverwacht ${status}`);
   }
 
   async sluitDossier(aanvraag: string): Promise<'gesloten' | (Geweigerd & { readonly openstaand: readonly string[] })> {

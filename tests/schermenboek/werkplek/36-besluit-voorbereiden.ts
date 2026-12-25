@@ -4,6 +4,7 @@ import {
   aanvraagPerPost,
   bekendgemaakt,
   bekendgemaaktNaAfkeur,
+  bekendgemaaktUitkomstOnbekend,
   bekendgemaaktNietViaBerichtenverkeer,
   conceptOnvolledig,
   conceptVolledig,
@@ -210,6 +211,18 @@ export const scherm: Scherm = {
       klaar: (pagina) => pagina.getByRole('alert').getByText(/^Er is een nieuwe versie van het verslag/),
     },
     {
+      naam: 'aanbieden-bericht-past-niet',
+      beschrijving:
+        'Aanbieden geweigerd (422): met de gegevens uit de BRP is geen geldig bericht aan de aanbieder te maken',
+      adres,
+      bff: {
+        [BESCHIKKING]: ok(conceptVolledig),
+        [AANBIEDEN]: { status: 422, lichaam: { reden: 'bericht niet geldig' } },
+      },
+      handeling: aanbieden,
+      klaar: (pagina) => pagina.getByRole('alert').getByText(/passen niet in het bericht aan de aanbieder/),
+    },
+    {
       naam: 'wacht-op-vaststellen',
       beschrijving: 'Goedgekeurd bij de toets: wacht op vaststellen',
       adres,
@@ -284,6 +297,13 @@ export const scherm: Scherm = {
       adres,
       bff: { [BESCHIKKING]: ok(bekendgemaaktNaAfkeur) },
       klaar: (pagina) => pagina.getByText(/Opnieuw verstuurd van/),
+    },
+    {
+      naam: 'bekendgemaakt-uitkomst-onbekend',
+      beschrijving: 'Van een poging is niet bekend of het bericht bij de aanbieder aankwam (R-033)',
+      adres,
+      bff: { [BESCHIKKING]: ok(bekendgemaaktUitkomstOnbekend) },
+      klaar: (pagina) => pagina.getByText(/Het is niet bekend of het toen aankwam/),
     },
     {
       naam: 'bekendgemaakt-niet-via-berichtenverkeer',

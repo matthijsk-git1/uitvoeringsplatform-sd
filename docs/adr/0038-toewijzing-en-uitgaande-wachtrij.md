@@ -430,6 +430,11 @@ officer en het klantpanel in R-031 en R-032.
   De toewijzingsdatum is het tijdstip van vastleggen. Of de toewijzing gemaakt kan worden, toetst het systeem ook al bij
   het vaststellen.
 
+### Een poging staat vast voordat het bericht weggaat (2026-12-24, AUD-044)
+
+- Akkoord van Matthijs op 2026-12-24. De verzender legt de poging nu vast vóór hij het bericht aanbiedt, en de uitkomst erna. Het ontwerp, de
+  rechten en wat niet is gekozen staan in ADR-0044, aanvulling 2026-12-24: het proces is van beide domeinen.
+
 ### Een late afkeur geeft weer een taak (2026-12-24, AUD-023, #485)
 
 - Akkoord van Matthijs op 2026-12-24 op migratie 0064 en het extra leesrecht. Dit vervangt "hoogstens één taak per uitgaand bericht" uit
@@ -445,3 +450,20 @@ officer en het klantpanel in R-031 en R-032.
 - [Q] Handelt de consulent een open taak af op een scherm van vóór de afkeur, dan ziet hij die niet en komt er geen nieuwe taak. Het venster
   is klein; dichtmaken vraagt dat het scherm meestuurt wat de consulent zag.
 - [Q] Hoelang de verzender naar een antwoord blijft vragen, blijft open tot er een echte aansluiting is (#485).
+
+### Een onbruikbaar bericht houdt het aanbieden al tegen (2026-12-24, AUD-024)
+
+- Akkoord van Matthijs op 2026-12-24 ("Ja, zoals bij Jeugd"; ADR-0044 deed dit al voor het JW301). Dit vervangt in optie 3A: "faalt de
+  validatie toch, dan faalt het bekendmaken (`500`)". Dat was geen fout in de code: een straatnaam in de BRP kan langer zijn dan de 24
+  posities van de XSD (B-056).
+- Aanbieden maakt een proef van het WMO301, met dezelfde code als het bekendmaken: het product van de gemeente, de cliënt uit de BRP en de
+  XSD. Kan er geen geldig bericht komen, dan is het `422` met een vaste reden (`gemeente niet ingesteld`, `cliënt zonder BSN`, `cliënt niet in de
+  BRP` of `bericht niet geldig`) en een auditregel `beschikking voorbereiden geweigerd`. De proef gebruikt vaste nummers: er gaat geen
+  toewijzingsnummer en geen berichtidentificatie verloren, en er wordt niets opgeslagen.
+- Vaststellen, de verzending per post vastleggen en opnieuw versturen toetsen hetzelfde nog eens, want de BRP kan veranderd zijn. Ook zij geven
+  nu `422` met `bericht niet geldig` en een auditregel, in plaats van `500` zonder spoor.
+- De BRP wordt daardoor een keer vaker bevraagd, bij het aanbieden. [P] De auditregel van het aanbieden dekt dat, ook als het wordt geweigerd,
+  met het doel `besluit voorbereiden`. Er komt geen recht en geen auditregel bij.
+- "Niet via het berichtenverkeer" (OP003) slaat de proef over. [Q] Of een gemeente dat ook mag kiezen omdat het bericht niet past, staat in geen
+  gelezen bron; het scherm verwijst daarom naar beheer.
+- Omkeerbaarheid: hoog. Eén aanroep in `beschikking-voorbereiden.ts`. [F]

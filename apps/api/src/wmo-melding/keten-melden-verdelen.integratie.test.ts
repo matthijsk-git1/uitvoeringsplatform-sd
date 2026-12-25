@@ -196,6 +196,12 @@ async function maakLid(gemeente: GemeenteId, medewerker: string, rol: 'consulent
     return;
   }
   await beheerder(gemeente).insertInto('teamlid').values({ team: STANDAARDTEAM, medewerker, rol }).execute();
+  // Alleen wie ooit inlogde, krijgt een melding (AUD-018). De rij blijft staan, zoals na een echte inlog.
+  await beheerder(gemeente)
+    .insertInto('ooit_ingelogd')
+    .values({ medewerker })
+    .onConflict((oc) => oc.doNothing())
+    .execute();
   tijdelijk.leden.push({ gemeente, medewerker });
 }
 

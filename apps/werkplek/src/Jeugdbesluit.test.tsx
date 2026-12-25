@@ -7,6 +7,7 @@ import {
   aangebodenJeugdbesluit,
   bekendgemaaktJeugdbesluit,
   conceptJeugdbesluit,
+  jeugdbesluitZonderOndertekening,
   leegJeugdbesluit,
   opnieuwAanTeBiedenJeugdbesluit,
   perPostVerstuurdJeugdbesluit,
@@ -31,7 +32,9 @@ import {
   jeugdzaakMetWoonplaats,
   jeugdzaakNaHetBesluit,
   jeugdzaakToewijzingAfgekeurd,
+  jeugdzaakToewijzingAfgerond,
   jeugdzaakToewijzingOpnieuw,
+  jeugdzaakToewijzingUitkomstOnbekend,
   jeugdzaakToewijzingWacht,
   jeugdzaakZonderBericht,
 } from './voorbeelden/jeugdzaak';
@@ -45,6 +48,8 @@ const PAD = '/api/jeugd/aanvragen/JA-1';
 const ZAAK = `GET ${PAD}`;
 const WOONPLAATS = `POST ${PAD}/woonplaats`;
 const AFHANDELEN = `POST ${PAD}/taken/afhandelen`;
+const AFRONDEN = `POST ${PAD}/toewijzing/zelf-afronden`;
+const ZELF_AFRONDEN = 'Toewijzing zelf afronden';
 const BESLUIT = `GET ${PAD}/besluit`;
 const OPSLAAN = `PUT ${PAD}/besluit`;
 const AANBIEDEN = `POST ${PAD}/besluit/aanbieden`;
@@ -240,9 +245,132 @@ describe('de toewijzing aan de aanbieder (R-044, R-045)', () => {
     zaak();
     expect(await screen.findByText('Toewijzing wacht op het gezag.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: OPENEN })).toBeNull();
-    // De taak is niet weg te zetten zolang het bericht wacht (AUD-027).
+    // De taak is niet weg te zetten zolang het bericht wacht (AUD-027); de toewijzing zelf afronden kan wel.
     expect(screen.getByText(/verstuurt het systeem het bericht zelf en verdwijnt deze taak\./)).toBeTruthy();
     expect(screen.queryByRole('button', { name: /^Taak afhandelen/ })).toBeNull();
+    expect(screen.getByRole('button', { name: ZELF_AFRONDEN })).toBeTruthy();
+  });
+
+  it('zelf afronden: het scherm zegt vooraf dat het niet terug kan, en toont daarna de uitkomst en de toelichting', async () => {
+    bff.routes[ZAAK] = ok(jeugdzaakToewijzingWacht);
+    bff.routes[AFRONDEN] = () => {
+      bff.routes[ZAAK] = ok(jeugdzaakToewijzingAfgerond);
+      return { status: 200, lichaam: { id: 'JA-1', stand: 'ingetrokken' } };
+    };
+    zaak();
+    await klik(ZELF_AFRONDEN);
+    expect(
+      screen.getByText(/^Het bericht gaat daarna nooit meer naar de aanbieder.* Dit kun je niet terugdraaien\.$/),
+    ).toBeTruthy();
+    kies('Hoe gaat het verder met de hulp?', 'Hulp op een andere manier toegewezen');
+    vul('Toelichting', ' Telefonisch geregeld. ');
+    await klik('Ja, zelf afronden');
+
+    expect(await screen.findByText('De toewijzing is afgerond. Het bericht is ingetrokken.')).toBeTruthy();
+    expect(verstuurd(AFRONDEN)[0]?.body).toEqual({
+      uitkomst: 'hulp op een andere manier toegewezen',
+      toelichting: 'Telefonisch geregeld.',
+    });
+    expect(await screen.findByText('Het bericht is ingetrokken en gaat niet meer naar de aanbieder.')).toBeTruthy();
+    expect(screen.getByText('Hulp op een andere manier toegewezen, vastgelegd op 1 maart 2027 om 14:05')).toBeTruthy();
+    expect(screen.getByText(/^De voogd en de aanbieder spraken telefonisch af/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: ZELF_AFRONDEN })).toBeNull();
+  });
+
+  it('AUD-044: van een poging is niet bekend of het bericht aankwam; wie zelf afrondt, leest dat de aanbieder het kan hebben', async () => {
+    const WAARSCHUWING = /De aanbieder kan het bericht al hebben/;
+    bff.routes[ZAAK] = ok(jeugdzaakToewijzingUitkomstOnbekend);
+    bff.routes[AFRONDEN] = () => {
+      const [bericht] = jeugdzaakToewijzingUitkomstOnbekend.toewijzing?.berichten ?? [];
+      const { toewijzing } = jeugdzaakToewijzingAfgerond;
+      if (!bericht || !toewijzing) throw new Error('voorbeeld zonder bericht');
+      bff.routes[ZAAK] = ok({
+        ...jeugdzaakToewijzingAfgerond,
+        toewijzing: { ...toewijzing, berichten: [{ ...bericht, stand: 'ingetrokken' }] },
+      });
+      return { status: 200, lichaam: { id: 'JA-1', stand: 'ingetrokken' } };
+    };
+    zaak();
+    const POGING =
+      'Op 22 februari 2027 om 11:01 begon een poging om dit bericht te versturen. Het is niet bekend of het toen aankwam.';
+    expect(await berichten()).toEqual([
+      `Toewijzingsbericht van 22 februari 2027 om 11:00: staat klaar om te versturen. ${POGING}`,
+    ]);
+    await klik(ZELF_AFRONDEN);
+    expect(screen.getByText(WAARSCHUWING)).toBeTruthy();
+    kies('Hoe gaat het verder met de hulp?', 'Anders');
+    vul('Toelichting', 'Gebeld.');
+    await klik('Ja, zelf afronden');
+
+    // Na het intrekken zegt het scherm niet dat het bericht niet is verstuurd: dat weet niemand.
+    expect(await screen.findByText('De toewijzing is afgerond. Het bericht is ingetrokken.')).toBeTruthy();
+    await waitFor(async () =>
+      expect(await berichten()).toEqual([`Toewijzingsbericht van 22 februari 2027 om 11:00: ingetrokken. ${POGING}`]),
+    );
+  });
+
+  it('zonder zo een poging staat die waarschuwing er niet', async () => {
+    bff.routes[ZAAK] = ok(jeugdzaakToewijzingWacht);
+    zaak();
+    await klik(ZELF_AFRONDEN);
+    expect(screen.queryByText(/De aanbieder kan het bericht al hebben/)).toBeNull();
+  });
+
+  it('zelf afronden zonder toelichting (422): de fout staat bij het veld en de focus ook', async () => {
+    bff.routes[ZAAK] = ok(jeugdzaakToewijzingWacht);
+    bff.routes[AFRONDEN] = geweigerd(422, 'toelichting ontbreekt');
+    zaak();
+    await klik(ZELF_AFRONDEN);
+    kies('Hoe gaat het verder met de hulp?', 'Anders');
+    await klik('Ja, zelf afronden');
+
+    expect(await screen.findByText('Schrijf kort hoe het is geregeld.')).toBeTruthy();
+    expect(await alarm()).toMatch(/^De toewijzing is niet afgerond/);
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('Toelichting')));
+  });
+
+  it('zelf afronden terwijl het bericht net weg is (409): dat zegt het scherm', async () => {
+    bff.routes[ZAAK] = ok(jeugdzaakToewijzingWacht);
+    bff.routes[AFRONDEN] = geweigerd(409, 'bericht al verzonden');
+    zaak();
+    await klik(ZELF_AFRONDEN);
+    await klik('Ja, zelf afronden');
+
+    expect(
+      await screen.findByText(
+        'De toewijzing is niet afgerond. De aanbieder heeft het bericht al; het is niet meer in te trekken.',
+      ),
+    ).toBeTruthy();
+    expect(verstuurd(ZAAK)).toHaveLength(2);
+  });
+
+  it('een afgekeurde toewijzing niet opnieuw versturen: de taak sluit met een uitkomst (R-045, AUD-028)', async () => {
+    bff.routes[ZAAK] = ok(jeugdzaakToewijzingAfgekeurd);
+    bff.routes[AFHANDELEN] = ok({ id: 'JA-1', taak: 'toewijzing: afgekeurd' });
+    zaak();
+    await klik('Taak afhandelen: Toewijzing afgekeurd');
+    kies('Hoe gaat het verder met de hulp?', 'Hulp gaat niet door');
+    vul('Toelichting', 'De ouder ziet ervan af.');
+    fireEvent.click(
+      within(screen.getByRole('form', { name: 'Taak afhandelen: Toewijzing afgekeurd' })).getByRole('button', {
+        name: 'Taak afhandelen',
+      }),
+    );
+    expect(await screen.findByText('De taak "Toewijzing afgekeurd" is afgehandeld.')).toBeTruthy();
+    expect(verstuurd(AFHANDELEN)[0]?.body).toEqual({
+      taak: 'toewijzing: afgekeurd',
+      uitkomst: 'hulp gaat niet door',
+      toelichting: 'De ouder ziet ervan af.',
+    });
+  });
+
+  it('annuleren sluit het formulier en zet de focus terug op de knop', async () => {
+    bff.routes[ZAAK] = ok(jeugdzaakToewijzingWacht);
+    zaak();
+    await klik(ZELF_AFRONDEN);
+    await klik('Annuleren');
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: ZELF_AFRONDEN })));
+    expect(verstuurd(AFRONDEN)).toEqual([]);
   });
 
   it('zonder bericht: de reden staat er, en de consulent sluit de taak af als de aanbieder het weet', async () => {
@@ -253,8 +381,15 @@ describe('de toewijzing aan de aanbieder (R-044, R-045)', () => {
     expect(await screen.findByText('Het adres moet geheim blijven. (synthetisch)')).toBeTruthy();
     expect(screen.queryByRole('list', { name: 'Berichten naar de aanbieder' })).toBeNull();
     await klik('Taak afhandelen: Aanbieder zelf laten weten');
+    kies('Hoe gaat het verder met de hulp?', 'Hulp op een andere manier toegewezen');
+    vul('Toelichting', 'De aanbieder is gebeld.');
+    await klik('Taak afhandelen');
     expect(await screen.findByText('De taak "Aanbieder zelf laten weten" is afgehandeld.')).toBeTruthy();
-    expect(verstuurd(AFHANDELEN)[0]?.body).toEqual({ taak });
+    expect(verstuurd(AFHANDELEN)[0]?.body).toEqual({
+      taak,
+      uitkomst: 'hulp op een andere manier toegewezen',
+      toelichting: 'De aanbieder is gebeld.',
+    });
   });
 });
 
@@ -379,6 +514,20 @@ describe('het besluit voorbereiden (R-043)', () => {
     besluit();
     expect(await screen.findByText(/de gemeente wijzigde na het aanbieden wie het besluit ondertekent/)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Aanbieden om vast te stellen' })).toBeTruthy();
+  });
+
+  it('geen functie of mandaatbesluit voor Jeugd: dat staat er al vóór het aanbieden, en waarom het niet kan (GC-225)', async () => {
+    bff.routes[BESLUIT] = ok(jeugdbesluitZonderOndertekening);
+    bff.routes[AANBIEDEN] = geweigerd(422, 'gemeente niet ingesteld');
+    besluit();
+    const stand = await screen.findByRole('region', { name: 'Stand' });
+    const waarom =
+      'Voor Jeugd is in deze gemeente nog niet ingesteld wie namens het college besluit, of met welk mandaatbesluit.';
+    expect(within(stand).getByText(`${waarom} Zo kan het besluit niet worden aangeboden.`)).toBeTruthy();
+    expect(screen.getAllByText(/[Nn]og niet ingesteld\. Aanbieden en vaststellen kunnen dan niet\.$/)).toHaveLength(2);
+
+    await klik('Aanbieden om vast te stellen');
+    expect(await screen.findByText(`Het besluit is niet aangeboden. ${waarom}`)).toBeTruthy();
   });
 
   it('aanbieden: met de versie, en daarna wacht het op een ander', async () => {

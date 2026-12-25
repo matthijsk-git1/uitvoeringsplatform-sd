@@ -1,4 +1,5 @@
 import type { GemeenteId } from '../../gemeente/gemeente.js';
+import type { UitkomstAanbieding } from '../domain/verzending.js';
 
 // De poort naar de keten (R-031, R-032, R-033; ADR-0038, optie 5A): een bericht aanbieden en het retourbericht
 // ophalen. In de PoC zit er een nagebootste keten achter, in het proces van de verzender; hier komt later een echte
@@ -18,7 +19,7 @@ export interface BerichtVoorDeKeten extends AangenomenBericht {
 }
 
 /** `aangenomen`: de keten heeft het bericht. `transportfout`: het kwam niet aan, of de keten gaf een technische fout. */
-export type Aanbieding = 'aangenomen' | 'transportfout';
+export type Aanbieding = UitkomstAanbieding;
 
 export interface Keten {
   /** Biedt het bericht aan. Een fout (ook een exceptie) telt als transportfout; de reden komt nergens terecht. */

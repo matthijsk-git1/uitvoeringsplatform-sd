@@ -197,7 +197,7 @@ export class Vernietigen {
     const vandaag = kalenderdatum(datumInNederland(nu));
     const bewaring = bewaringVanZaak(gelezen.afhandeling, gelezen.sporen, await opslag.categorieen(), vandaag);
     const oordelen = await opslag.oordelen(zaak);
-    const besluit = besluitOverVernietigen(bewaring, oordelen, vandaag);
+    const besluit = besluitOverVernietigen(bewaring, gelezen.toegekendTot, oordelen, vandaag);
     if (besluit.besluit === 'overslaan') return { soort: 'overgeslagen' };
 
     if (besluit.besluit === 'weigeren') {

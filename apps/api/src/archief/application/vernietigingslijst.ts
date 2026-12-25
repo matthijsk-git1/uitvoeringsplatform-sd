@@ -81,6 +81,8 @@ export interface Lijstregel {
   readonly grondslag: string;
   readonly laatsteWijziging: Kalenderdatum;
   readonly vroegsteDagVanVernietigen: Kalenderdatum;
+  /** Tot en met wanneer de voorziening was toegekend, of null als dat niet vastligt (AUD-085). */
+  readonly toegekendTot: Kalenderdatum | null;
   readonly stand: StandVanDeControle;
 }
 
@@ -94,6 +96,7 @@ export const VERNIETIGINGSLIJST_VELDEN = [
   'grondslag',
   'laatsteWijziging',
   'vroegsteDagVanVernietigen',
+  'toegekendTot',
   'stand',
 ] as const satisfies readonly (keyof Lijstregel)[];
 
@@ -102,13 +105,19 @@ export interface Vernietigingslijst {
   readonly zaken: readonly Lijstregel[];
 }
 
-function regelVoor(zaak: string, bewaring: BewaringVanZaak, stand: StandVanDeControle): Lijstregel {
+function regelVoor(
+  zaak: string,
+  bewaring: BewaringVanZaak,
+  toegekendTot: Kalenderdatum | null,
+  stand: StandVanDeControle,
+): Lijstregel {
   return {
     zaak,
     categorie: bewaring.categorie,
     grondslag: bewaring.grondslag,
     laatsteWijziging: bewaring.laatsteWijziging,
     vroegsteDagVanVernietigen: bewaring.vroegsteDagVanVernietigen,
+    toegekendTot,
     stand,
   };
 }
@@ -153,9 +162,14 @@ export class VernietigingslijstBekijken {
         const zaak = await opslag.zaak(kandidaat.melding);
         if (zaak === undefined) continue;
         const bewaring = bewaringVanZaak(zaak.afhandeling, zaak.sporen, categorieen, peildatum);
-        const plaats = plaatsOpDeLijst(bewaring, await opslag.oordelen(kandidaat.melding), peildatum);
+        const plaats = plaatsOpDeLijst(
+          bewaring,
+          zaak.toegekendTot,
+          await opslag.oordelen(kandidaat.melding),
+          peildatum,
+        );
         if (bewaring === GEEN_CATEGORIE || !plaats.opDeLijst) continue;
-        regels.push(regelVoor(kandidaat.melding, bewaring, plaats.stand));
+        regels.push(regelVoor(kandidaat.melding, bewaring, zaak.toegekendTot, plaats.stand));
       }
       // Wat het langst aan de beurt is eerst; bij een gelijke dag op het nummer van de zaak.
       regels.sort(
@@ -263,7 +277,7 @@ export class VernietigingOordelen {
           const zaak = await opslag.zaak(id);
           if (zaak === undefined) return weiger('niet gevonden');
           const bewaring = bewaringVanZaak(zaak.afhandeling, zaak.sporen, await opslag.categorieen(), vandaag);
-          const plaats = plaatsOpDeLijst(bewaring, await opslag.oordelen(id), vandaag);
+          const plaats = plaatsOpDeLijst(bewaring, zaak.toegekendTot, await opslag.oordelen(id), vandaag);
           if (bewaring === GEEN_CATEGORIE || !plaats.opDeLijst) {
             return weiger(new OordeelNietMogelijk('niet op de lijst'));
           }
@@ -283,7 +297,7 @@ export class VernietigingOordelen {
             laatsteWijziging: bewaring.laatsteWijziging,
           });
           await opslag.schrijfAudit(audit(HANDELING[soort]));
-          return { regel: soort === 'akkoord' ? regelVoor(id, bewaring, 'akkoord') : null };
+          return { regel: soort === 'akkoord' ? regelVoor(id, bewaring, zaak.toegekendTot, 'akkoord') : null };
         }),
       bezet,
     );

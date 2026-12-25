@@ -30,18 +30,21 @@ export class Geheugentoewijzingen {
   berichten: NieuwUitgaandBericht[] = [];
   pogingen: NieuwePoging[] = [];
   retouren: NieuwRetourbericht[] = [];
+  /** De berichten die de consulent introk. */
+  ingetrokken: string[] = [];
   taken: (Toewijzingstaak & { readonly toewijzing: string })[] = [];
   /** Zoals een reeks in de database: gaat nooit terug, ook niet als de transactie mislukt. */
   nummer = 0;
   identificatie = 40;
 
   kopie(): () => void {
-    const { toewijzingen, berichten, pogingen, retouren, taken } = this;
+    const { toewijzingen, berichten, pogingen, retouren, ingetrokken, taken } = this;
     const oud = {
       toewijzingen: [...toewijzingen],
       berichten: [...berichten],
       pogingen: [...pogingen],
       retouren: [...retouren],
+      ingetrokken: [...ingetrokken],
       taken: [...taken],
     };
     return () => void Object.assign(this, oud);
@@ -59,6 +62,8 @@ export class Geheugentoewijzingen {
           gemaaktOp,
           aangenomen: pogingen.some((p) => p.uitkomst === 'aangenomen'),
           laatstePogingOp: pogingen.at(-1)?.tijdstip ?? null,
+          uitkomstOnbekendOp: pogingen.findLast((p) => p.uitkomst === 'onbekend')?.tijdstip ?? null,
+          ingetrokken: this.ingetrokken.includes(id),
           retour: retour
             ? { uitkomst: retour.uitkomst, codes: retour.retourcodes, ontvangenOp: retour.ontvangenOp }
             : null,
@@ -70,8 +75,8 @@ export class Geheugentoewijzingen {
     this.taken.push({ ...taak, id: `taak-${this.taken.length + 1}` });
   }
 
-  /** `eis` faalt als de aanvraag niet vergrendeld is (LES-0015). */
-  opslag(eis: (aanvraag: string) => void): Aanbiedertoewijzingsopslag {
+  /** `eis` faalt als de aanvraag niet vergrendeld is (LES-0015); het slot op een bericht houdt `GeheugenJeugdwerk` bij. */
+  opslag(eis: (aanvraag: string) => void): Omit<Aanbiedertoewijzingsopslag, 'vergrendelUitgaandBericht'> {
     const eisBij = (toewijzing: string) => eis(this.toewijzingen.find((t) => t.id === toewijzing)?.aanvraag ?? '');
     return {
       gemeentecode: async () => this.gemeentecode,
@@ -113,10 +118,12 @@ export class GeheugenJeugdwachtrij implements Verzendtransacties<Jeugdverzendops
   constructor(private readonly werk: GeheugenJeugdwerk) {}
 
   async teVersturen(): Promise<string[]> {
-    const { berichten, pogingen } = this.werk.aanbieder;
+    const { berichten, ingetrokken, pogingen } = this.werk.aanbieder;
     return berichten
       .map((b) => b.id)
-      .filter((id) => !pogingen.some((p) => p.bericht === id && p.uitkomst === 'aangenomen'));
+      .filter(
+        (id) => !ingetrokken.includes(id) && !pogingen.some((p) => p.bericht === id && p.uitkomst === 'aangenomen'),
+      );
   }
 
   async wachtendOpRetour(): Promise<string[]> {
@@ -132,7 +139,8 @@ export class GeheugenJeugdwachtrij implements Verzendtransacties<Jeugdverzendops
     const toewijzing = aanbieder.toewijzingen.find((t) => t.id === bericht?.toewijzing);
     if (bericht === undefined || toewijzing === undefined) throw new Error('onbekend bericht in de test');
     return werk({
-      bericht: async (): Promise<BerichtInWachtrij> => bericht,
+      bericht: async (): Promise<BerichtInWachtrij | undefined> =>
+        aanbieder.ingetrokken.includes(id) ? undefined : bericht,
       // Zoals de view van migratie 0055: na de aanname leest de verzender de inhoud niet meer.
       inhoud: async () =>
         aanbieder.pogingen.some((p) => p.bericht === id && p.uitkomst === 'aangenomen') ? undefined : bericht.inhoud,
@@ -154,6 +162,12 @@ export class GeheugenJeugdwachtrij implements Verzendtransacties<Jeugdverzendops
       voegToewijzingstaakToe: async (taak) => aanbieder.voegTaakToe({ ...taak, toewijzing: toewijzing.id }),
       voegVaststellingToe: async (v) => void this.werk.vaststellingen.push(v),
       voegPogingToe: async (poging) => void aanbieder.pogingen.push(poging),
+      legUitkomstVast: async (_, volgnummer, uitkomst) => {
+        const plek = aanbieder.pogingen.findIndex((p) => p.bericht === id && p.volgnummer === volgnummer);
+        const poging = aanbieder.pogingen[plek];
+        if (poging?.uitkomst !== 'onbekend') throw new Error('geen poging zonder uitkomst');
+        aanbieder.pogingen[plek] = { ...poging, uitkomst };
+      },
       voegRetourberichtToe: async (retour) => void aanbieder.retouren.push(retour),
       schrijfAudit: async (regel) => void this.werk.schrijfAudit(gemeente, regel),
     });

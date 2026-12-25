@@ -6,7 +6,7 @@ weigert een nummer dat in twee bestanden staat.
 
 Stand 2026-12-20: van R-034 zijn het domein en de afleiding gebouwd (stap B1 tot en met B4); R-035 en R-036 zijn niet gebouwd. De tekst volgt de besluiten in
 `docs/ontwerp/plan-stap-10.md` ("ST1" tot en met "ST8" en de aannames, akkoord van Matthijs op 2026-12-20). De golden
-cases GC-172 tot en met GC-191, GC-215 en GC-216 staan in `golden-cases/`.
+cases GC-172 tot en met GC-191, GC-215, GC-216, GC-226 en GC-227 staan in `golden-cases/`.
 Waar deze regels een bestaande regel veranderen (R-005, R-017, R-018, R-019 en R-024 in
 `wmo-melding`), verandert die tekst pas in de pull request van de bouwstap.
 
@@ -115,9 +115,12 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     vroegste dag van vernietigen vóór de peildatum ligt, en die niet is uitgezonderd. Op de vroegste dag zelf
     staat de zaak er nog niet op; de dag erna wel. De lijst wordt afgeleid, niet opgesteld: niemand zet er een
     zaak op of haalt er een af.
+  - Een zaak met een **toekenning die nog loopt** staat er niet op, tot en met de einddatum van de toekenning [P] (AUD-085, akkoord
+    2026-12-24; GC-226). De vroegste dag van vernietigen verandert daar niet door (R-034). Ligt er geen einddatum vast, dan staat de zaak er wel
+    op en zegt de lijst dat ze niet bekend is; de teamleider oordeelt [P].
   - **De teamleider** van het team van de zaak ziet de lijst van de eigen teams, met vaste velden zonder inhoud:
-    het nummer van de zaak, de categorie, de grondslag, de laatste wijziging, de vroegste dag van vernietigen en de
-    stand van de controle. Geen naam, geen BSN, geen tekst uit de zaak, zoals in de teamwerkvoorraad (R-005,
+    het nummer van de zaak, de categorie, de grondslag, de laatste wijziging, de vroegste dag van vernietigen, tot en met
+    wanneer de voorziening was toegekend (AUD-085), en de stand van de controle. Geen naam, geen BSN, geen tekst uit de zaak, zoals in de teamwerkvoorraad (R-005,
     ADR-0020). Elke getoonde zaak schrijft een auditregel.
   - De teamleider geeft per zaak **akkoord** of **zondert uit**. Uitzonderen vraagt een reden en een einddatum in
     de toekomst; zonder een van beide wordt het geweigerd met `422`. Een uitgezonderde zaak staat niet op de lijst
@@ -129,6 +132,8 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - Wie geen teamleider van het team is, krijgt `404` met een auditregel; zonder de rol `teamleider` `403`.
   - Het systeem vernietigt nooit uit zichzelf, ook niet met akkoord (R-036).
 - Open vragen:
+  - [Q] Begint de termijn van de Wmo pas na de einddatum van de toekenning, zoals bij Jeugd (R-046 van jeugd), of vanaf de laatste
+    wijziging (R-034)? Nu het laatste. Archiefcollega.
   - [Q] Wie controleert en accordeert in de praktijk, en kan de teamleider oordelen zonder inhoud te zien?
     Klantpanel of Centric.
   - [Q] Welk doel schrijft de teamleider bij het controleren? [P] Een nieuw doel in R-005, vast te leggen in
@@ -137,7 +142,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     ADR-0041.
   - [Q] Moet de procesbeschrijving van B-038 art. 4.1 een document van de gemeente zijn, naast wat het systeem
     afdwingt? Archiefcollega.
-- Golden cases: GC-180 tot en met GC-183 en GC-185.
+- Golden cases: GC-180 tot en met GC-183, GC-185 en GC-226.
 - Code: `apps/api/src/archief/domain/vernietigingslijst.ts` (op de lijst of niet, de stand, de toets van een
   uitzondering), `application/vernietigingslijst.ts` (de lijst bekijken, akkoord geven en uitzonderen) en
   `adapters/http/vernietigingslijst.controller.ts`: `GET /vernietigingslijst`, `POST /vernietigingslijst/:zaak/akkoord`
@@ -171,7 +176,8 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - Het commando vernietigt een zaak alleen als op dat moment, op de echte klok, alle drie gelden: de zaak staat op
     de vernietigingslijst, het laatste oordeel is een akkoord, en dat akkoord is niet vervallen (R-035). Een
     peildatum in de toekomst kan de lijst tonen, maar nooit iets vernietigen. Anders wordt de zaak overgeslagen
-    met een auditregel `vernietigen geweigerd` en de reden.
+    met een auditregel `vernietigen geweigerd` en de reden. Loopt de toekenning nog, dan is die reden `toekenning loopt nog`, ook als er
+    een akkoord is van vóór die regel (AUD-085; GC-227).
   - Vernietigen is verwijderen, niet onleesbaar maken: alles wat bij de zaak hoort (R-034) gaat weg, in de
     database en in de objectopslag, met alle versies. Eerst de lock op de melding (ADR-0033).
   - **De persoon** gaat mee als dit zijn laatste zaak was en er geen contactmoment van hem is; anders blijft hij
@@ -207,11 +213,11 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - [Q] Mogen oude versies van het concept van het verslag en van de conceptbeschikking, en werkaantekeningen,
     eerder weg dan de zaak (B-052 par. 1.4 en 1.5: concepten hoeven niet bewaard, opschonen mag)? Nu niet: ze gaan
     met de zaak mee (R-017, `besluit.md` BS-I6, GC-069). Privacy officer en archiefcollega.
-- Golden cases: GC-184, GC-186 tot en met GC-191, GC-215 en GC-216.
+- Golden cases: GC-184, GC-186 tot en met GC-191, GC-215, GC-216 en GC-227.
 - Code: `apps/api/src/archief/domain/vernietigen.ts` (het besluit per zaak en de verklaring),
   `application/vernietigen.ts` (de ronde: per zaak een transactie, eerst de lock, dan opnieuw toetsen),
   `adapters/database/vernietig-opslag.ts`, het commando in `apps/api/src/vernietiger/`
-  (`pnpm --filter @uitvoeringsplatform/api vernietig <gemeente>`) en migratie `0039-vernietiger-verwijdert` (de
+  (`pnpm --filter @uitvoeringsplatform/api vernietig <gemeente>`) en migratie `0039-vernietiger-verwijdert`, met `0069-vernietiger-leest-einddatum` (de
   rechten van de rol `vernietiger_<gemeente>`, met een test per tabel en per kolom); stap C4. De tabellen
   `vernietigingsverklaring` en `te_vernietigen_object` staan in migratie 0038. De objectopslag (stap C5):
   `application/objecten-opruimen.ts`, `adapters/database/object-wachtrij.ts` en
@@ -222,8 +228,8 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   vernietigingsregister: `application/vernietigingsregister.ts`, `adapters/objectopslag/registeropslag.ts` en
   `apps/api/src/database/herstel-register.ts`, getoetst in `scripts/ci/test-herstel-register.sh`.
 - Keuzes bij het bouwen van het commando (stap C4), ter beoordeling:
-  - [P] De auditregel bij een weigering heet `vernietigen geweigerd`; de reden (`geen akkoord` of `niet aan de
-    beurt`) staat in de uitvoer van het commando en niet in de audit, want een auditregel heeft geen veld voor een
+  - [P] De auditregel bij een weigering heet `vernietigen geweigerd`; de reden (`geen akkoord`, `niet aan de
+    beurt` of `toekenning loopt nog`) staat in de uitvoer van het commando en niet in de audit, want een auditregel heeft geen veld voor een
     reden. [Q] Moet de reden ook in de audit staan? Dan krijgt de handeling de reden in haar naam.
   - [P] Zonder `--voer-uit` is de run een proef: ze verandert niets en schrijft per bekeken zaak een auditregel
     `raadplegen`. Met `--zaak=<nummer>` (herhaalbaar) alleen die zaken.

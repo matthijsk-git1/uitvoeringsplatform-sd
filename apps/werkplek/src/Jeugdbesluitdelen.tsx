@@ -25,10 +25,10 @@ export function VasteDelen({ vast }: { vast: VasteTekst }) {
         <dt>Ondertekening</dt>
         <dd>
           {vast.namens ??
-            'De functie van wie namens het college besluit, is voor deze gemeente nog niet ingesteld. Vaststellen kan dan niet.'}
+            'De functie van wie namens het college over jeugdhulp besluit, is voor deze gemeente nog niet ingesteld. Aanbieden en vaststellen kunnen dan niet.'}
         </dd>
         <dt>Mandaatbesluit</dt>
-        <dd>{vast.mandaatbesluit ?? 'Nog niet ingesteld. Vaststellen kan dan niet.'}</dd>
+        <dd>{vast.mandaatbesluit ?? 'Nog niet ingesteld. Aanbieden en vaststellen kunnen dan niet.'}</dd>
       </dl>
     </Kaart>
   );

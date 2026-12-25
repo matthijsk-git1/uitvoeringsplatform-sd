@@ -1,10 +1,11 @@
+import { TOELICHTING_MAX } from './bff/jeugd';
 import type { Jeugdhandeling } from './bff/jeugdhandeling';
 
 // Wat het scherm zegt als de API een handeling op een aanvraag voor jeugdhulp weigert: bij het veld (422), of boven de zaak (409,
 // 503, geen duidelijk antwoord). De API geeft een vaste `reden` (ADR-0028, aanvulling 2026-12-04); een reden die hier niet
 // staat, wordt een algemene zin, geen verkeerde.
 
-export type Veldnaam = 'uitkomst' | 'dag' | 'manier' | 'reden' | 'grond' | 'telefoon';
+export type Veldnaam = 'uitkomst' | 'dag' | 'manier' | 'reden' | 'grond' | 'telefoon' | 'toelichting';
 export interface Veldfout {
   veld: Veldnaam;
   tekst: string;
@@ -39,6 +40,11 @@ const VELDFOUTEN: Readonly<Record<string, Veldfout>> = {
   'onbekende grond': { veld: 'grond', tekst: 'Kies een grond uit de lijst.' },
   'reden ontbreekt': { veld: 'reden', tekst: 'Kies een reden.' },
   'onbekende reden': { veld: 'reden', tekst: 'Kies een reden uit de lijst.' },
+  'toelichting ontbreekt': { veld: 'toelichting', tekst: 'Schrijf kort hoe het is geregeld.' },
+  'toelichting te lang': {
+    veld: 'toelichting',
+    tekst: `De toelichting is te lang. Gebruik hoogstens ${TOELICHTING_MAX} tekens.`,
+  },
   'geen Nederlands telefoonnummer': { veld: 'telefoon', tekst: TELEFOON_FOUT },
 };
 
@@ -51,7 +57,7 @@ export const veldfoutBij = (reden: string): Veldfout | undefined => uit(VELDFOUT
 const NIET_VASTSTELLEN: Readonly<Record<string, string>> = {
   'eigen zaak': 'Je hebt dit besluit zelf voorbereid. Een ander stelt het vast.',
   'gemeente niet ingesteld':
-    'Voor deze gemeente is nog niet ingesteld wie namens het college besluit, of met welk mandaatbesluit.',
+    'Voor Jeugd is in deze gemeente nog niet ingesteld wie namens het college besluit, of met welk mandaatbesluit.',
   'aanvrager niet bevoegd':
     'De ouder die aanvroeg heeft volgens de gezagsbron nu geen gezag over het kind, het gezag is in onderzoek, of de ouder is geblokkeerd.',
   'gezagsbron niet bereikbaar':
@@ -118,6 +124,8 @@ const STAND_PAST_NIET: Readonly<Record<string, string>> = {
     'Het bericht staat nog klaar. De taak verdwijnt vanzelf zodra het bericht bij de aanbieder is.',
   'bericht nog niet verzonden': 'Er staat al een bericht klaar. Het systeem verstuurt het zelf.',
   'niets te versturen': 'Er is nu niets om opnieuw te versturen.',
+  'bericht al verzonden': 'De aanbieder heeft het bericht al; het is niet meer in te trekken.',
+  'niets af te ronden': 'Er staat geen bericht meer te wachten.',
   'dossier gesloten': 'Het dossier is gesloten. Er kan niets meer bij.',
   'er staat nog iets open': 'Er staat nog iets open. Bij Dossier en bewaren staat wat.',
 };

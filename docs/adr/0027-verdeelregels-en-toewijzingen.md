@@ -145,6 +145,23 @@ Toegang tot één melding blijft alleen via de toewijzing lopen (T3, ADR-0015, A
   in de werkplek `TeamwerkvoorraadHerverdelen.test.tsx`. GC-126 (was concept V-HV1).
 - **Omkeerbaarheid**: hoog. Het veld optioneel maken of de toets weghalen raakt één functie; er is geen migratie. [F]
 
+## Aanvulling (2026-12-24): wie nog nooit inlogde, krijgt niet automatisch meldingen
+
+- Status: besloten. Akkoord van Matthijs op 2026-12-24, "Ja, alle zes" (AUD-018 uit de platformaudit).
+- Aanleiding [F]: een consulent met een verkeerd overgetypt account-ID kreeg automatisch meldingen. Niemand zag dat, en de
+  onderzoekstermijn liep door.
+- Verdelen slaat een consulent over met wiens account nog nooit is ingelogd. Blijft er niemand over, dan geldt wat er al gold: geen
+  consulent, reden `niemand beschikbaar` en een signaal. Er komt geen eigen reden bij; het beheer toont bij wie het speelt.
+- De tabel `ooit_ingelogd` (migratie 0070) bevat alleen het interne ID, zonder tijdstip. `GET /ik`, dat de BFF van de werkplek bij
+  elke inlog aanroept, zet de medewerker er de eerste keer in, met één auditregel van de systeemactor `inloggen` en het doel `werk
+  verdelen`. Mislukt dat, dan gaat het inloggen door.
+- De beginstand komt uit de audittrail: wie daar als medewerker in staat, heeft ooit ingelogd.
+- Gevolg: een nieuwe consulent krijgt pas automatisch meldingen na de eerste inlog. Na het terugzetten van een back-up van vóór die
+  eerste inlog geldt dat opnieuw, tot de volgende inlog.
+- Niet gekozen: een controle bij Keycloak zelf, met een leesaccount. Die ziet ook een ontbrekende of ingetrokken rol, maar vraagt een
+  nieuwe koppeling met rechten op alle accounts van de gemeente.
+- **Omkeerbaarheid**: hoog. De toets is één regel in het domein; de tabel hangt nergens aan vast. [F]
+
 ## Gevolgen
 
 - Positief: elke toewijzing is uit te leggen (welke regel, welke versie, of welke reden en wie); de

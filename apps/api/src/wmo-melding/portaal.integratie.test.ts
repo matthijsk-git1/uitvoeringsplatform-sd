@@ -22,6 +22,7 @@ const BSN_MARIEKE: string = TESTINWONERS.marieke.bsn;
 const configuratie = leesConfiguratie(process.env);
 const toegestaan = configuratie.gemeenten.map((g) => g.gemeente);
 const vlietdorp: GemeenteId = parseGemeente('vlietdorp', toegestaan);
+const heuvelstad: GemeenteId = parseGemeente('heuvelstad', toegestaan);
 
 const log: string[] = [];
 const vanger: LoggerService = {
@@ -312,6 +313,40 @@ describe('portaal (ADR-0025, R-007)', () => {
     expect(await antwoord.text()).not.toContain(TESTNUMMER_ZONDER_ELFPROEF);
     expect(await persoonMet(TESTNUMMER_ZONDER_ELFPROEF)).toBeUndefined();
     expect(await databases.voor(vlietdorp).selectFrom('melding').select('id').execute()).toHaveLength(voor.length);
+  });
+
+  it('Heuvelstad zette melden namens een ander niet aan: 422, ook bij een onbekend BSN, met één auditregel (GC-222)', async () => {
+    const anita = gebruikers['anita']?.id ?? '';
+    const db = databases.voor(heuvelstad);
+    const geweigerd = () =>
+      db
+        .selectFrom('audit')
+        .select(['actortype', 'objecttype', 'object_id', 'doel'])
+        .where('actor', '=', anita)
+        .where('handeling', '=', 'melding indienen geweigerd')
+        .orderBy('id')
+        .execute();
+    const voor = (await geweigerd()).length;
+
+    const antwoorden = [];
+    for (const bsn of [BSN_KEES, TESTBSN_ONBEKEND]) {
+      const antwoord = await vraag('/portaal/meldingen', 'anita', {
+        hulpvraag: 'x',
+        melding: { voor: 'ander', cliënt: { bsn } },
+      });
+      expect(antwoord.status).toBe(422);
+      antwoorden.push(await antwoord.text());
+    }
+
+    expect(antwoorden[0]).toBe(antwoorden[1]);
+    expect(JSON.parse(antwoorden[0] ?? '')).toMatchObject({
+      reden: 'melden namens een ander kan niet in deze gemeente',
+    });
+    const regels = (await geweigerd()).slice(voor);
+    expect(regels).toHaveLength(2);
+    expect(regels[0]).toMatchObject({ actortype: 'inlog', objecttype: 'melding', doel: 'melden' });
+    const ids = regels.map((r) => r.object_id);
+    expect(await db.selectFrom('melding').select('id').where('id', 'in', ids).execute()).toEqual([]);
   });
 
   it('een inwoner van Heuvelstad ziet de melding van Vlietdorp niet, en Vlietdorp krijgt geen auditregel', async () => {

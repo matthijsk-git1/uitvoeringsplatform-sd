@@ -86,6 +86,8 @@ const berichtSchema = z.object({
   gemaaktOp: z.string(),
   stand: z.enum(['te versturen', 'wacht op retour', 'goedgekeurd', 'afgekeurd']),
   retourcodes: z.array(z.string()),
+  /** Wanneer de laatste poging begon waarvan niet vaststaat of het bericht aankwam (AUD-044), of null. */
+  uitkomstOnbekendOp: z.string().nullable(),
 });
 
 const toewijzingSchema = z.object({
@@ -272,6 +274,8 @@ export const besluitSchema = z.object({
       ),
     })
     .nullable(),
+  /** Hoeveel correctieverzoeken van de inwoner bij het verslag nog openstaan (R-017, R-029); zonder de tekst. */
+  openCorrectieverzoeken: z.number().int().nonnegative(),
   /** Voor de besluitvormer: hoe de beschikking de inwoner bereikt. Null voor de toetser. */
   kanaal: kanaalSchema.nullable(),
 });

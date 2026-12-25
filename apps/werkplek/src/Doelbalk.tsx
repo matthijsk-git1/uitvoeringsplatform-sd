@@ -98,8 +98,8 @@ export const DOELEN = {
   vernietigingslijst: {
     code: 'bewaartermijn bewaken',
     uitleg:
-      'Je ziet van de afgeronde zaken van jouw teams de categorie, de laatste wijziging en vanaf wanneer ze vernietigd ' +
-      'mogen worden, niet de inhoud (Archiefwet 2026, art. 5.3; Wmo 2015, art. 5.3.4).',
+      'Je ziet van de afgeronde zaken van jouw teams de categorie, de laatste wijziging, vanaf wanneer ze vernietigd ' +
+      'mogen worden en tot en met wanneer de voorziening was toegekend, niet de inhoud (Archiefwet 2026, art. 5.3; Wmo 2015, art. 5.3.4).',
     audit:
       'Elke zaak in de lijst komt met dit doel in de audittrail; een akkoord, een uitzondering en een poging die de ' +
       'API inhoudelijk weigert ook.',

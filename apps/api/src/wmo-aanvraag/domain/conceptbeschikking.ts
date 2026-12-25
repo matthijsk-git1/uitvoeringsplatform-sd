@@ -275,11 +275,11 @@ export function standVan(verloop: Verloop): Stand {
 }
 
 /**
- * De toetser is nooit wie het besluit voorbereidde [P]: wie een versie van deze conceptbeschikking opsloeg of aanbood
- * (R-029; dreigingsmodel `besluit.md` BS-E1).
+ * Wie toetst of vaststelt, is niet wie voorbereidde [P] (R-029, R-030; dreigingsmodel `besluit.md` BS-E1 en BS-E2). Bij de toets is dat wie
+ * een versie van de conceptbeschikking opsloeg of aanbood; bij het vaststellen ook wie aan het verslag schreef.
  */
-export function isEigenZaak(toetser: string, voorbereiders: readonly string[]): boolean {
-  return voorbereiders.includes(toetser);
+export function isEigenZaak(medewerker: string, voorbereiders: readonly string[]): boolean {
+  return voorbereiders.includes(medewerker);
 }
 
 /** De vaste blokken van het sjabloon (R-028): door het systeem gevuld, niet te wijzigen. */

@@ -8,6 +8,7 @@ import type { Bevoegdheid, Gezagsuitkomst } from '../domain/bevoegdheid.js';
 import {
   type Bekendmakingskanaal,
   type Besluitinhoud,
+  isIngesteld,
   kanaalVoor,
   maakBekend,
   type RedenNietVaststellen,
@@ -146,12 +147,11 @@ async function redenTegen(
   { aanvraag, voorbereiders }: Aangeboden,
   bevoegdheid: Pick<Bevoegdheid<Gezagsuitkomst>, 'uitkomst' | 'andereOuderNodig'>,
 ): Promise<RedenNietVaststellen | null> {
-  const { functie, mandaatbesluit } = await opslag.ondertekening();
   const blokkade = await opslag.laatsteBlokkade({ ouder: aanvraag.aanvrager, jeugdige: aanvraag.jeugdige });
   const uitkomsten = [...(await opslag.uitkomstenAndereOuder(aanvraag.id))].sort((a, b) => a.nummer - b.nummer);
   return redenNietVaststellen({
     eigenZaak: voorbereiders.includes(besluitvormer.id),
-    ondertekend: functie !== null && mandaatbesluit !== null,
+    ondertekend: isIngesteld(await opslag.ondertekening()),
     bevoegdheid: blokkade?.blokkade ? 'niet bevoegd' : bevoegdheid.uitkomst,
     andereOuder: houdtHetBesluitTegen(bevoegdheid.andereOuderNodig, uitkomsten.at(-1)?.uitkomst),
     woonplaats: woonplaatsHoudtTegen((await opslag.laatsteWoonplaats(aanvraag.id))?.uitkomst),

@@ -434,6 +434,10 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Besluit voorbereiden, Aanbieden terwijl er intussen een nieuwe versie van het verslag is (409)](werkplek/besluit-voorbereiden--aanbieden-verslag-veranderd.png)
 
+#### Aanbieden geweigerd (422): met de gegevens uit de BRP is geen geldig bericht aan de aanbieder te maken
+
+![Besluit voorbereiden, Aanbieden geweigerd (422): met de gegevens uit de BRP is geen geldig bericht aan de aanbieder te maken](werkplek/besluit-voorbereiden--aanbieden-bericht-past-niet.png)
+
 #### Goedgekeurd bij de toets: wacht op vaststellen
 
 ![Besluit voorbereiden, Goedgekeurd bij de toets: wacht op vaststellen](werkplek/besluit-voorbereiden--wacht-op-vaststellen.png)
@@ -473,6 +477,10 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 #### De aanbieder keurde het eerste bericht af; opnieuw verstuurd en goedgekeurd (R-032, R-033)
 
 ![Besluit voorbereiden, De aanbieder keurde het eerste bericht af; opnieuw verstuurd en goedgekeurd (R-032, R-033)](werkplek/besluit-voorbereiden--bekendgemaakt-na-afkeur.png)
+
+#### Van een poging is niet bekend of het bericht bij de aanbieder aankwam (R-033)
+
+![Besluit voorbereiden, Van een poging is niet bekend of het bericht bij de aanbieder aankwam (R-033)](werkplek/besluit-voorbereiden--bekendgemaakt-uitkomst-onbekend.png)
 
 #### Een toewijzing die niet via het berichtenverkeer gaat, met de reden (R-031, OP003)
 
@@ -654,6 +662,10 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Besluiten, Eén zaak die op de toets wacht: de aanvraag, het verslag, de vaste delen en het concept](werkplek/besluiten--toetsen.png)
 
+#### De inwoner vroeg om een correctie van het verslag en die is nog niet afgehandeld (R-029, AUD-022)
+
+![Besluiten, De inwoner vroeg om een correctie van het verslag en die is nog niet afgehandeld (R-029, AUD-022)](werkplek/besluiten--open-correctieverzoek.png)
+
 #### Na het goedkeuren: de zaak wacht op vaststellen
 
 ![Besluiten, Na het goedkeuren: de zaak wacht op vaststellen](werkplek/besluiten--goedgekeurd.png)
@@ -681,6 +693,10 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 #### De vraag of je het zeker weet: vaststellen en bekendmaken kan niet terug
 
 ![Besluiten, De vraag of je het zeker weet: vaststellen en bekendmaken kan niet terug](werkplek/besluiten--vaststellen-bevestigen.png)
+
+#### De vraag vóór het vaststellen noemt ook een open correctieverzoek; vaststellen kan wel (R-030)
+
+![Besluiten, De vraag vóór het vaststellen noemt ook een open correctieverzoek; vaststellen kan wel (R-030)](werkplek/besluiten--vaststellen-met-correctieverzoek.png)
 
 #### Na het vaststellen: de dagtekening en of het binnen de beslistermijn was
 
@@ -854,6 +870,22 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Aanvraag jeugdhulp, Vlak voor het versturen klopte het gezag niet meer: het bericht blijft liggen, met een taak](werkplek/jeugd-aanvraag--toewijzing-wacht-op-gezag.png)
 
+#### Het bericht wacht en de consulent rondt de toewijzing zelf af: wat er niet meer kan, de uitkomst en de toelichting
+
+![Aanvraag jeugdhulp, Het bericht wacht en de consulent rondt de toewijzing zelf af: wat er niet meer kan, de uitkomst en de toelichting](werkplek/jeugd-aanvraag--toewijzing-zelf-afronden.png)
+
+#### Van een eerdere poging is niet bekend of het bericht aankwam: dat staat bij het bericht en in het formulier
+
+![Aanvraag jeugdhulp, Van een eerdere poging is niet bekend of het bericht aankwam: dat staat bij het bericht en in het formulier](werkplek/jeugd-aanvraag--toewijzing-zelf-afronden-uitkomst-onbekend.png)
+
+#### Zonder uitkomst (422): de melding bovenaan en de fout bij het veld
+
+![Aanvraag jeugdhulp, Zonder uitkomst (422): de melding bovenaan en de fout bij het veld](werkplek/jeugd-aanvraag--toewijzing-zelf-afronden-fout.png)
+
+#### Zelf afgerond: het bericht is ingetrokken, met hoe het verder ging; het dossier kan dicht
+
+![Aanvraag jeugdhulp, Zelf afgerond: het bericht is ingetrokken, met hoe het verder ging; het dossier kan dicht](werkplek/jeugd-aanvraag--toewijzing-ingetrokken.png)
+
 #### Geen bericht naar de aanbieder, met de reden: de consulent laat het zelf weten
 
 ![Aanvraag jeugdhulp, Geen bericht naar de aanbieder, met de reden: de consulent laat het zelf weten](werkplek/jeugd-aanvraag--toewijzing-zonder-bericht.png)
@@ -1021,6 +1053,10 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 #### Aanbieden geweigerd: het kind heeft zijn woonplaats in een andere gemeente
 
 ![Besluit voorbereiden (jeugd), Aanbieden geweigerd: het kind heeft zijn woonplaats in een andere gemeente](werkplek/jeugd-besluit--niet-aangeboden.png)
+
+#### De gemeente stelde voor Jeugd geen functie en mandaatbesluit in: aanbieden kan niet (R-043)
+
+![Besluit voorbereiden (jeugd), De gemeente stelde voor Jeugd geen functie en mandaatbesluit in: aanbieden kan niet (R-043)](werkplek/jeugd-besluit--zonder-ondertekening.png)
 
 #### Een ingangsdatum ver na de aanvraag: het scherm noemt dat, en opslaan kan gewoon
 

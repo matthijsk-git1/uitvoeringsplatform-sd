@@ -53,7 +53,13 @@ export class GeheugenAanvraagopslag implements Beschikkingtransacties {
     functie: 'teammanager Wmo',
     mandaatbesluit: 'Mandaatbesluit Vlietdorp 2026 (synthetisch)',
     gemeentecode: '0518',
+    voorbereiderMagVaststellen: false,
   };
+  /** De beheerder wijzigt de instelling van de gemeente. */
+  stelIn(anders: Partial<Instelling>): void {
+    if (this.instelling === undefined) throw new Error('De geheugenopslag heeft geen instelling');
+    this.instelling = { ...this.instelling, ...anders };
+  }
   /** Per voorziening het product en de aanbieder (K8); synthetisch, zoals migratie 0032 voor Vlietdorp. */
   producten = new Map<string, ProductVanGemeente>([
     [
@@ -70,6 +76,8 @@ export class GeheugenAanvraagopslag implements Beschikkingtransacties {
   retouren = new Map<string, 'goedgekeurd' | 'afgekeurd'>();
   /** Berichten die de keten aannam (de verzender schrijft de poging; hier zet een test ze). */
   aangenomen = new Set<string>();
+  /** Per bericht: wanneer de laatste poging begon waarvan de uitkomst niet vaststaat (AUD-044). */
+  uitkomstOnbekend = new Map<string, string>();
   /** De taken `retourbericht` (de verzender maakt ze, hier zet een test ze) en hun afhandeling. */
   retourtaken: {
     readonly id: string;
@@ -100,6 +108,10 @@ export class GeheugenAanvraagopslag implements Beschikkingtransacties {
   namen = new Map<string, string>();
   /** Melding naar de laatst verstrekte versie van het verslag. */
   verslagen = new Map<string, VerstrektVerslag>();
+  /** Melding naar het aantal open correctieverzoeken; wie er niet in staat, heeft er geen. */
+  openCorrectieverzoeken = new Map<string, number>();
+  /** Melding naar wie aan het verslag schreef. */
+  verslagauteurs = new Map<string, readonly string[]>();
   berichten: (NieuwAanvraagbericht | NieuwBeschikkingbericht | NieuwIntrekkingsbericht)[] = [];
   audit: { gemeente: GemeenteId; regel: AuditRegel }[] = [];
   /** Meldingen waarvan de lock bezet blijft: `vergrendelMelding` geeft dan `MeldingBezet`. */
@@ -184,6 +196,8 @@ export class GeheugenAanvraagopslag implements Beschikkingtransacties {
             return verslag === undefined ? [] : [[m, verslag.versie] as const];
           }),
         ),
+      aantalOpenCorrectieverzoeken: async (melding) => this.openCorrectieverzoeken.get(melding) ?? 0,
+      verslagauteurs: async (melding) => this.verslagauteurs.get(melding) ?? [],
       aanvraag: async (id) => this.aanvragen.find((a) => a.id === id),
       voorzieningen: async () => [...this.voorzieningen].sort((a, b) => a.naam.localeCompare(b.naam, 'nl')),
       instelling: async () => this.instelling,
@@ -341,6 +355,7 @@ export class GeheugenAanvraagopslag implements Beschikkingtransacties {
             gemaaktOp: u.gemaaktOp,
             stand: this.retouren.get(u.id) ?? (this.aangenomen.has(u.id) ? 'wacht op retour' : 'te versturen'),
             retourcodes: this.retouren.get(u.id) === 'afgekeurd' ? ['0001'] : [],
+            uitkomstOnbekendOp: this.uitkomstOnbekend.get(u.id) ?? null,
           })),
       retourtaak: async (melding, taak) => {
         const gevonden = this.retourtaken.find((t) => t.id === taak && t.melding === melding);

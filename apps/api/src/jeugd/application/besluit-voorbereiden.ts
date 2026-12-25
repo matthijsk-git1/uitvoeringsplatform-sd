@@ -6,6 +6,7 @@ import {
   type Besluitinhoud,
   type Besluitinvoer,
   type Besluitstand,
+  isIngesteld,
   type Jeugdbesluit,
   LEGE_BESLUITINHOUD,
   ontbreektInBesluit,
@@ -13,6 +14,7 @@ import {
   type VasteTekst,
 } from '../domain/besluit.js';
 import { openToewijzingstaak } from '../domain/aanbiedertoewijzing.js';
+import { type Afrondingsinvoer, GEEN_AFRONDING, toetsAfronding } from '../domain/afronding.js';
 import { afTeSluiten, gaatVanzelfDicht, type Jeugdtaak } from '../domain/taken.js';
 import { type RedenWoonplaats, woonplaatsHoudtTegen } from '../domain/woonplaats.js';
 import {
@@ -122,6 +124,12 @@ async function openTaakBij(opslag: Jeugdwerkopslag, aanvraag: string): Promise<s
   return (vastgelegd && openToewijzingstaak(vastgelegd, afgesloten)?.id) ?? null;
 }
 
+/** Een andere taak heeft geen uitkomst. Kwam er toch een mee, dan zou die ongemerkt verdwijnen; dat zegt het systeem. */
+const zonderAfronding = (invoer: Afrondingsinvoer): { readonly afronding: null } | { readonly fout: string } =>
+  Object.values(invoer).some((waarde) => waarde.trim() !== '')
+    ? { fout: 'uitkomst past niet bij deze taak' }
+    : { afronding: null };
+
 export class BesluitVoorbereiden {
   constructor(
     private readonly transacties: Jeugdwerktransacties,
@@ -204,6 +212,8 @@ export class BesluitVoorbereiden {
         if (laatste === undefined || beoordeling === undefined || ontbreekt.length > 0) {
           return { weigering: new JeugdbesluitOnvolledig(ontbreekt) };
         }
+        const ondertekening = await opslag.ondertekening();
+        if (!isIngesteld(ondertekening)) return { weigering: new JeugdinvoerGeweigerd('gemeente niet ingesteld') };
         const woonplaats = woonplaatsHoudtTegen((await opslag.laatsteWoonplaats(id))?.uitkomst);
         if (woonplaats !== null) return { weigering: new JeugdinvoerGeweigerd(woonplaats) };
         const tijdstip = this.nu();
@@ -224,7 +234,7 @@ export class BesluitVoorbereiden {
           aanvraag: id,
           concept,
           beoordeling: beoordeling.versie,
-          ondertekening: await opslag.ondertekening(),
+          ondertekening,
           tijdstip,
           actor: consulent.id,
         });
@@ -234,16 +244,22 @@ export class BesluitVoorbereiden {
     );
   }
 
-  /** Een taak die een oordeel vraagt, sluit de consulent zelf af (R-039, R-043). */
+  /**
+   * Een taak die een oordeel vraagt, sluit de consulent zelf af (R-039, R-043). Gaat ze over de toewijzing, dan legt hij vast hoe het met de
+   * hulp verder gaat (R-045, AUD-028).
+   */
   sluitTaakAf(
     consulent: Jeugdmedewerker,
     id: string,
     welke: string,
+    invoer: Afrondingsinvoer = GEEN_AFRONDING,
   ): Promise<{ readonly id: string; readonly taak: string }> {
     return werkAanEigenAanvraag(this.transacties, consulent, id, 'taak afhandelen', async (opslag, aanvraag) => {
       if (gaatVanzelfDicht(welke)) return { weigering: new JeugdstandPastNiet('taak verdwijnt vanzelf') };
       const taak = afTeSluiten(welke);
       if (taak === undefined) return { weigering: new JeugdinvoerGeweigerd('onbekende taak') };
+      const uitkomst = taak === 'toewijzing' ? toetsAfronding(invoer) : zonderAfronding(invoer);
+      if ('fout' in uitkomst) return { weigering: new JeugdinvoerGeweigerd(uitkomst.fout) };
       const tijdstip = this.nu();
       // Eerst tellen, dan toetsen, zoals bij het sluiten (R-046).
       const retourenGezien =
@@ -257,6 +273,8 @@ export class BesluitVoorbereiden {
         taak,
         toewijzingstaak,
         retourenGezien,
+        afronding: uitkomst.afronding,
+        ingetrokkenBericht: null,
         tijdstip,
         actor: consulent.id,
       });

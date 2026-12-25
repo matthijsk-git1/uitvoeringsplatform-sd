@@ -26,7 +26,7 @@ export const BESLUITSTANDEN = [
 ] as const;
 export const besluitstandSchema = z.enum(BESLUITSTANDEN);
 /** Een taak over de toewijzing noemt meteen waarom (R-044 en R-045 van jeugd; `TOEWIJZINGSREDENEN` in de API). */
-const TOEWIJZINGSTAKEN = [
+export const TOEWIJZINGSTAKEN = [
   'toewijzing: afgekeurd',
   'toewijzing: uitgebleven',
   'toewijzing: contactgegeven beoordelen',
@@ -149,7 +149,11 @@ export const TOEWIJZINGSSTANDEN = [
   'geaccepteerd',
   'afgekeurd',
   'uitgebleven',
+  'ingetrokken',
 ] as const;
+/** Hoe het met de hulp verder gaat als de toewijzing niet als bericht slaagde (`AFRONDINGSUITKOMSTEN` in de API). */
+export const AFRONDINGSUITKOMSTEN = ['hulp op een andere manier toegewezen', 'hulp gaat niet door', 'anders'] as const;
+export const TOELICHTING_MAX = 500;
 /** Waarom er een bericht aan de aanbieder is (R-044 en R-045 van jeugd). */
 export const BERICHTAANLEIDINGEN = ['bekendmaking', 'opnieuw versturen'] as const;
 const toewijzingsstandSchema = z.enum(TOEWIJZINGSSTANDEN);
@@ -161,6 +165,18 @@ const toewijzingSchema = z
     stand: toewijzingsstandSchema,
     redenNietViaBerichtenverkeer: z.string().nullable(),
     magOpnieuwVersturen: z.boolean(),
+    magZelfAfronden: z.boolean(),
+    /** Bij elke taak over de toewijzing die de consulent afsloot; de nieuwste eerst. */
+    afrondingen: z.array(
+      z
+        .object({
+          reden: z.string(),
+          uitkomst: z.enum(AFRONDINGSUITKOMSTEN),
+          toelichting: z.string(),
+          vastgelegdOp: z.string(),
+        })
+        .strict(),
+    ),
     /** De nieuwste eerst. */
     berichten: z.array(
       z
@@ -169,6 +185,8 @@ const toewijzingSchema = z
           gemaaktOp: z.string(),
           stand: toewijzingsstandSchema,
           retourcodes: z.array(z.string()),
+          /** Wanneer de laatste poging begon waarvan niet vaststaat of het bericht aankwam (AUD-044), of null. */
+          uitkomstOnbekendOp: z.string().nullable(),
         })
         .strict(),
     ),

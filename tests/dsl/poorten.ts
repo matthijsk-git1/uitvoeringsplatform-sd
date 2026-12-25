@@ -753,6 +753,8 @@ export abstract class BeheerTestgegevens extends Ability {
   abstract openstaandInHetPortaalteam(eerste: string, tweede: string, stand: 'evenveel' | 'minder'): Promise<void>;
   /** Een toewijzing aan de eerste met het tijdstip van nu, later dan elke toewijzing aan de tweede (C-R02). */
   abstract laatsteToewijzingLaterDan(eerste: string, tweede: string): Promise<void>;
+  /** Met het account van deze medewerker is nog nooit ingelogd (R-009, AUD-018), voor de duur van het scenario. */
+  abstract logdeNooitIn(medewerker: string): Promise<void>;
   /** Afwezig op de dag van vandaag in Nederland (R-009), voor de duur van het scenario. */
   abstract isVandaagAfwezig(medewerker: string): Promise<void>;
   /**

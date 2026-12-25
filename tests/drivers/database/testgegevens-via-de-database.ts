@@ -76,6 +76,8 @@ interface Schema {
   gemeente_instelling: { jeugdteam: string | null };
   teamlid: { team: string; medewerker: string; rol: string };
   medewerker: { id: string; weergavenaam: string };
+  /** Wie ooit inlogde (AUD-018, migratie 0070). */
+  ooit_ingelogd: { medewerker: string };
   /** De geschiedenis van migratie 0026; alleen de beheerrol leest ze (ADR-0035, BE-T2). */
   team_geschiedenis: Geschiedenisrij & { team: string; naam: string | null };
   teamlid_geschiedenis: Geschiedenisrij & { team: string; medewerker: string; rol: string };
@@ -918,6 +920,8 @@ const tijdelijk = {
   leden: [] as { gemeente: string; medewerker: string }[],
   hulpmeldingen: [] as { gemeente: string; id: string }[],
   afwezigheden: [] as { gemeente: string; id: string }[],
+  /** Wie voor dit scenario nog nooit inlogde, en daarna weer wel (AUD-018). */
+  nooitIngelogd: [] as { gemeente: string; medewerker: string }[],
   teamleden: [] as { gemeente: string; team: string; medewerker: string }[],
 };
 
@@ -989,6 +993,7 @@ async function ruimHetPortaalteamOp(): Promise<void> {
   for (const { gemeente, id } of tijdelijk.hulpmeldingen.splice(0)) {
     await alsBeheerder(gemeente).deleteFrom('melding').where('id', '=', id).execute();
   }
+  for (const { gemeente, medewerker } of tijdelijk.nooitIngelogd.splice(0)) await logdeOoitIn(gemeente, medewerker);
   for (const { gemeente, id } of tijdelijk.afwezigheden.splice(0)) {
     await alsBeheerder(gemeente).deleteFrom('afwezigheid').where('id', '=', id).execute();
   }
@@ -1020,9 +1025,19 @@ async function afwezigVandaag(gemeente: string, medewerker: string): Promise<voi
   tijdelijk.afwezigheden.push({ gemeente, id });
 }
 
+async function logdeOoitIn(gemeente: string, medewerker: string): Promise<void> {
+  await alsBeheerder(gemeente)
+    .insertInto('ooit_ingelogd')
+    .values({ medewerker })
+    .onConflict((oc) => oc.doNothing())
+    .execute();
+}
+
 /** Lid van het portaalteam, alleen als dat nog niet zo was; alleen dan ruimt ruimOp het op. */
 async function lidVanHetPortaalteam(gemeente: string, medewerker: string, rol: Teamrol): Promise<void> {
   const db = alsBeheerder(gemeente);
+  // Alleen wie ooit inlogde, krijgt een melding (AUD-018). De tests melden aan zonder `GET /ik`, en de synthetische collega nooit.
+  await logdeOoitIn(gemeente, medewerker);
   const bestaand = await db
     .selectFrom('teamlid')
     .select('rol')
@@ -1563,6 +1578,15 @@ export class BeheerTestgegevensViaDeDatabase extends BeheerTestgegevens {
 
   async isVandaagAfwezig(medewerker: string): Promise<void> {
     await afwezigVandaag(gemeenteVan(medewerker), await medewerkerId(medewerker));
+  }
+
+  async logdeNooitIn(medewerker: string): Promise<void> {
+    const [gemeente, id] = [gemeenteVan(medewerker), await medewerkerId(medewerker)];
+    const weg = await alsBeheerder(gemeente)
+      .deleteFrom('ooit_ingelogd')
+      .where('medewerker', '=', id)
+      .executeTakeFirst();
+    if (weg.numDeletedRows === 1n) tijdelijk.nooitIngelogd.push({ gemeente, medewerker: id });
   }
 
   async alleConsulentenVanHetPortaalteamAfwezig(): Promise<void> {

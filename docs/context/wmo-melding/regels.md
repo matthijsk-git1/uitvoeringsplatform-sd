@@ -259,6 +259,10 @@ Code verwijst naar het regel-ID.
   - Wie inlogt en meldt, is de melder. Meldt die voor zichzelf, dan heeft die bij de melding de rol
     `cliënt`. Meldt die namens een ander, dan zijn het twee personen: de melder met de rol `melder
 namens` en de ander met de rol `cliënt` (P3). Precies één cliënt per melding.
+  - **Melden namens een ander staat uit, tenzij de gemeente het aanzet** [P] (AUD-031, akkoord van Matthijs op 2026-12-24; ADR-0024). Het
+    systeem toetst nog niet of iemand namens een ander mag melden, ook niet of een ouder gezag heeft. Staat het uit, dan volgt `422` met de
+    reden `melden namens een ander kan niet in deze gemeente` en een auditregel `melding indienen geweigerd`, voordat het BSN wordt
+    opgezocht: een bekend en een onbekend BSN geven hetzelfde antwoord (GC-222). Vlietdorp heeft het aan, Heuvelstad niet.
   - De melding krijgt status `nieuw` en als meldingsdatum de dag van ontvangst (R-001, B4). De
     hulpvraag hoort bij de melding, niet bij de persoon (P2).
   - De auditregel heeft handeling `melding indienen`, objecttype `melding`, de melder als actor en
@@ -287,9 +291,10 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
     status, staat niet in de repository. `besluiten-golden-cases-personen.md` zegt dat ze naar `wacht-op-toets/`
     ging, maar die map bestaat niet, en in de geschiedenis van de repository komt geen bestand GC-025 voor
     (nagegaan 2026-12-05). Bestaat het bestand nog ergens?
-  - [Q] Hoe een melder aantoont namens een ander te mogen melden (P3).
+  - [Q] Hoe een melder aantoont namens een ander te mogen melden (P3), en of een ouder gezag heeft over het kind. Tot dat er is, staat het uit tenzij
+    de gemeente het aanzet.
   - [Q] Een opgegeven BSN dat de BRP niet bevestigt (RG10).
-- Golden cases: GC-023, GC-024 en GC-026; GC-109 tot en met GC-111; GC-205 (dezelfde melding nog een keer). Melden namens een ander, wat de melder daarna niet ziet en dat de
+- Golden cases: GC-023, GC-024 en GC-026; GC-109 tot en met GC-111; GC-205 (dezelfde melding nog een keer); GC-222 (de gemeente zette melden namens niet aan). Melden namens een ander, wat de melder daarna niet ziet en dat de
   instemming van de melder niet voor de cliënt geldt, in `tests/specificaties/melden-namens-een-ander.feature` (goedgekeurd door
   Matthijs op 2026-12-08, uitgevoerd sinds 2026-12-09, alleen via de API: het portaal biedt melden namens niet aan)
 - Code: `apps/api/src/wmo-melding/application/melding-indienen.ts`, `eigen-zaak-inzien.ts` en
@@ -345,6 +350,10 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
     tekst (punt 2; ADR-0027). Toewijzingen van vóór migratie 0008 hebben geen geschiedenis en tellen
     als nooit [A].
   - Alleen consulenten in het team die op de peildatum niet afwezig zijn, doen mee (T3).
+  - Alleen wie ooit inlogde, doet mee (AUD-018, akkoord van Matthijs op 2026-12-24) [P]. De beheerder typt het ID van een account
+    over (BH4); met een typefout hoort er geen account bij, en bleef een melding liggen terwijl de onderzoekstermijn loopt. Is
+    daardoor niemand over, dan is de reden `niemand beschikbaar`, met het signaal voor de teamleider. De teamleider kan zelf wel
+    aan zo iemand toewijzen (R-010).
   - Vindt de regel niemand (C-R03, optie A), dan blijft de melding bij het team zonder consulent en
     krijgen de teamleiders van het team een signaal met de reden, zonder inhoud van de melding.
   - De systeemactor verdeelt direct na `melding indienen`, in een eigen transactie; mislukt dat, dan
@@ -361,7 +370,7 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   - [Q] Wie het signaal opent en met welke audit; teams met meer of geen teamleiders; een tweede
     signaal als de regel opnieuw draait (`twijfels-briefing-c.md`).
   - [Q] Wie afwezigheid vastlegt en hoe (`twijfels-briefing-c.md`); nu alleen testgegevens.
-- Golden cases: GC-038 t/m GC-043; GC-102; GC-040 en GC-042 en een afwezige consulent ook in
+- Golden cases: GC-038 t/m GC-043; GC-102; GC-228 (nog nooit ingelogd); GC-040 en GC-042 en een afwezige consulent ook in
   `tests/specificaties/toewijzen-en-verdelen.feature` (goedgekeurd door Matthijs op 2026-12-08, uitgevoerd sinds
   2026-12-09, via de API en de browser; caseload, afwezigheid en de laatste toewijzing als testgegevens)
 - Code: `apps/api/src/wmo-melding/domain/verdelen.ts`; de use case
@@ -935,6 +944,9 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   - Een nieuw team krijgt nog geen zaken: elke melding komt bij het standaardteam (migratie 0004) en elke aanvraag voor Jeugd bij
     het team in de instelling van de gemeente, en een zaak kan niet naar een ander team. Het scherm zegt dat bij het aanmaken
     [P] (AUD-017). [Q] Een ontvangend team per domein kiezen, en een zaak aan een ander team overdragen.
+  - De beheerder ziet bij elk lid en elke medewerker of er ooit met het account is ingelogd, zonder wanneer (AUD-018, akkoord van
+    Matthijs op 2026-12-24) [P]. "Ooit" begint bij de eerste inlog in de werkplek; wie al als medewerker in de audittrail stond, telt
+    ook als ingelogd. Een rol die in Keycloak ontbreekt of later vervalt, is zo niet te zien.
   - Elke wijziging komt in de geschiedenis en in de audit; de stand van nu bepaalt de toegang (BH5, BH6).
 - Golden cases: nog geen. De specificatie: `tests/specificaties/beheer.feature`, goedgekeurd door Matthijs op 2026-12-07, uitgevoerd sinds 2026-12-08 (via de API, en op drie scenario's na ook via de werkplek). Dat een beheerder geen andere rol
   heeft, regelt ADR-0035 (BH2), niet deze regel.
@@ -968,7 +980,7 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
     lid 1 onder c: de ontvangers [F]): een bericht dat de keten aannam, staat er als "verstrekt", met de rol
     "automatisch", het doel `levering door aanbieder` en de naam van de aanbieder. Dat is een organisatie, geen
     medewerker. Het toewijzen zelf en het verwerken van een retourbericht staan er als "vastgelegd"; een poging die
-    mislukte niet (er is niets verstrekt). De tekst "Verstrekt aan <aanbieder>" is een voorstel [P].
+    mislukte niet (er is niets verstrekt), en het begin van een poging ook niet: de regel `verstrekken aan aanbieder` volgt als ze lukt. De tekst "Verstrekt aan <aanbieder>" is een voorstel [P].
   - Bewaren en vernietigen (sinds stap 10; R-035 en R-036 in `docs/context/archief/regels.md`): de teamleider die de
     vernietigingslijst bekijkt, staat er als "bekeken" met de rol `teamleider` en het doel `bewaartermijn bewaken`;
     een akkoord of een uitzondering als "vastgelegd". De proef van het beheercommando staat er als "bekeken" met de

@@ -160,6 +160,9 @@ export function isGetoond(spoor: Auditspoor, zelf: Zelf): boolean {
   if (spoor.handeling.endsWith(' geweigerd') || spoor.handeling.endsWith(' bezet')) return false;
   // Een poging die mislukte (een transportfout, R-033): er is niets verstrekt.
   if (spoor.handeling.endsWith(' mislukt')) return false;
+  // Het begin van een poging (AUD-044): dezelfde verstrekking staat er al als ze lukte. [P] Bleef de uitkomst onbekend, dan staat de
+  // verstrekking er zodra de verzender hetzelfde bericht weer aanbood en de aanbieder het aannam.
+  if (spoor.handeling === `${VERSTREKKEN_AAN_AANBIEDER} begonnen`) return false;
   if (isEigen(spoor, zelf)) return false;
   if (spoor.objecttype === 'database') return false;
   if (spoor.rolInZaak === 'melder namens') return false;

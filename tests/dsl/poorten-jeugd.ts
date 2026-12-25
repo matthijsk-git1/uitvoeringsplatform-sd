@@ -9,6 +9,7 @@ export const TEKSTEN = {
   hulpvraag: 'Synthetisch: HULPVRAAGTEKST van een ouder.',
   beoordeling: 'Synthetisch: BEOORDELINGSTEKST van de consulent.',
   motivering: 'Synthetisch: MOTIVERINGSTEKST van de consulent.',
+  toelichting: 'Synthetisch: TOELICHTINGSTEKST van de consulent.',
 } as const;
 
 /** Geweigerd, met de reden zoals het platform hem noemt. */
@@ -18,11 +19,19 @@ export interface Geweigerd {
 
 export type AndereOuderUitkomst = 'geen bezwaar gebleken' | 'bezwaar' | 'niet bereikt';
 
+/** Hoe het met de toegekende hulp verder gaat als de toewijzing niet als bericht slaagde (R-044, R-045). */
+export interface JeugdhulpAfronding {
+  readonly uitkomst: string;
+  readonly toelichting: string;
+}
+
 /** Een aanvraag zoals de jeugdconsulent haar ziet; alleen wat de scenario's toetsen. */
 export interface JeugdzaakVoorDeConsulent {
   readonly taken: readonly string[];
   /** De stand van de toewijzing aan de aanbieder, of null zonder toewijzing. */
   readonly toewijzing: string | null;
+  /** Hoe het met de hulp verder ging, zoals de consulent het vastlegde; de nieuwste eerst. */
+  readonly afrondingen: readonly JeugdhulpAfronding[];
 }
 
 export interface JeugddossierVoorDeConsulent {
@@ -57,6 +66,10 @@ export abstract class WerkMetJeugd extends Ability {
   /** De ouder trok de aanvraag op `dag` (JJJJ-MM-DD) per telefoon in; of waarom het niet mag (R-049). */
   abstract legIntrekkenVast(aanvraag: string, dag: string): Promise<'ingetrokken' | Geweigerd>;
   abstract verstuurToewijzingOpnieuw(aanvraag: string): Promise<void>;
+  /** Trekt het wachtende bericht aan de aanbieder in, en zegt hoe het met de hulp verder gaat (R-044). */
+  abstract rondToewijzingZelfAf(aanvraag: string, afronding: JeugdhulpAfronding): Promise<void>;
+  /** Sluit de open taak over de toewijzing af; of waarom het niet mag (R-045). */
+  abstract sluitToewijzingstaakAf(aanvraag: string, afronding: JeugdhulpAfronding): Promise<'afgesloten' | Geweigerd>;
   abstract sluitDossier(
     aanvraag: string,
   ): Promise<'gesloten' | (Geweigerd & { readonly openstaand: readonly string[] })>;
@@ -120,12 +133,14 @@ export interface Gezag {
   readonly gezagsdragers: readonly string[];
 }
 
-export type Jeugdketengedrag = 'goedkeuren' | 'afkeuren';
+export type Jeugdketengedrag = 'goedkeuren' | 'afkeuren' | 'transportfout';
 
 export interface BerichtVoorDeJeugdhulpaanbieder {
   /** Een kort nummer; niet geheim. */
   readonly kenmerk: string;
   readonly inhoud: string;
+  /** Nam de keten het aan? Zo niet, dan heeft de aanbieder het niet. */
+  readonly aangenomen: boolean;
   readonly retour: 'goedgekeurd' | 'afgekeurd' | null;
 }
 

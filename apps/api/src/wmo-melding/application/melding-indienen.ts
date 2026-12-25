@@ -51,6 +51,15 @@ export class NamensZichzelf extends Error {
   }
 }
 
+/** De gemeente zette melden namens een ander niet aan (R-007). */
+export class NamensEenAnderUit extends Error {
+  readonly reden = 'melden namens een ander kan niet in deze gemeente';
+  constructor() {
+    super('Melden namens een ander staat in deze gemeente uit');
+    this.name = 'NamensEenAnderUit';
+  }
+}
+
 const DOEL: Doel = 'melden';
 
 const alsIngediend = (id: string, meldingsdatum: Kalenderdatum): Ingediend => ({
@@ -74,6 +83,7 @@ type Uitkomst =
  * transactie één auditregel `melding indienen geweigerd` (#290 punt 1; ADR-0020: elke weigering met een auditregel,
  * zoals `auditInNieuweTransactie` bij `... bezet`). Actor is de inlog, zonder de persoon op te zoeken
  * (`actorVanInwoner`); het object is het ID dat geen melding werd, zoals bij het contactmoment. Het BSN komt er niet in.
+ * Hetzelfde geldt voor een melding namens een ander in een gemeente die dat niet aanzette (`NamensEenAnderUit`, 422).
  * Blijft een lock te lang bezet (`MeldingBezet`, 503), dan in dezelfde vorm één auditregel `melding indienen bezet`
  * (ADR-0033, aanvulling 2026-12-05).
  *
@@ -113,6 +123,8 @@ export class MeldingIndienen {
       metNieuwePoging(this.transacties, gemeente, async (opslag): Promise<Uitkomst> => {
         const id = this.nieuwId();
         poging = id;
+        // Vóór het zoeken in de BRP: het antwoord verraadt dan niet of de gemeente of de BRP het BSN kent.
+        if (melding.voor === 'ander' && !(await opslag.magNamensEenAnder())) throw new NamensEenAnderUit();
         const eerder = inzending === undefined ? undefined : await opslag.meldingBijInzending(inzending);
         if (eerder !== undefined) return this.#herhaald(opslag, inwoner, invoer, eerder, id);
         await opslag.voegMeldingToe({
@@ -187,7 +199,8 @@ export class MeldingIndienen {
     try {
       uitkomst = await metAuditBijBezet(indienen, weigering('melding indienen bezet'));
     } catch (fout) {
-      if (fout instanceof BsnNietBevestigd) await weigering('melding indienen geweigerd')();
+      if (fout instanceof BsnNietBevestigd || fout instanceof NamensEenAnderUit)
+        await weigering('melding indienen geweigerd')();
       throw fout;
     }
     if (uitkomst.soort === 'geweigerd') throw new InzendingAlOntvangen();

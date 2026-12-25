@@ -147,6 +147,7 @@ export class GeheugenJeugdwerk implements Jeugdwerktransacties {
       ...this.aanbieder.opslag((aanvraag) => eis(`aanvraag:${aanvraag}`)),
       vergrendelTeam: (team) => vergrendel(`team:${team}`),
       vergrendelAanvraag: (id) => vergrendel(`aanvraag:${id}`),
+      vergrendelUitgaandBericht: (id) => vergrendel(`bericht:${id}`),
       aanvraag: async (id) => alles.find((a) => a.id === id),
       aanvragenBij: async (consulent) => alles.filter((a) => a.toewijzing?.consulent === consulent),
       aanvragenInTeams: async (ids) => alles.filter((a) => ids.includes(a.team)),
@@ -211,13 +212,14 @@ export class GeheugenJeugdwerk implements Jeugdwerktransacties {
       besluitstukken: async (aanvraag) => {
         const concepten = this.concepten.filter((c) => c.aanvraag === aanvraag);
         const aanbiedingen = this.aanbiedingen.filter((a) => a.aanvraag === aanvraag);
+        const beoordelingen = this.beoordelingen.filter((b) => b.aanvraag === aanvraag);
         const besluit = this.besluiten.find((b) => b.aanvraag === aanvraag);
         const verzending = this.verzendingen.find((v) => v.aanvraag === aanvraag);
         const intrekking = this.intrekkingen.find((i) => i.aanvraag === aanvraag);
         const bevestigd = this.berichten.some((b) => b.aanvraag === aanvraag && b.soort === 'aanvraag ingetrokken');
         return {
           laatste: concepten.at(-1),
-          voorbereiders: [...concepten, ...aanbiedingen].map((x) => x.actor),
+          voorbereiders: [...beoordelingen, ...concepten, ...aanbiedingen].map((x) => x.actor),
           aanbiedingen,
           vastgesteld: besluit?.besluit,
           bekendmaking:
@@ -271,6 +273,15 @@ export class GeheugenJeugdwerk implements Jeugdwerktransacties {
       taakafsluitingen: async (aanvraag) => this.afsluitingen.filter((a) => a.aanvraag === aanvraag),
       voegTaakafsluitingToe: async (afsluiting) => {
         eis(`aanvraag:${afsluiting.aanvraag}`);
+        if (afsluiting.ingetrokkenBericht !== null) {
+          eis(`bericht:${afsluiting.ingetrokkenBericht}`);
+          this.aanbieder.ingetrokken.push(afsluiting.ingetrokkenBericht);
+        }
+        // Zoals de index van migratie 0071: één afronding per taak. Een afsluiting van vóór die migratie heeft er geen.
+        const { toewijzingstaak, afronding } = afsluiting;
+        if (afronding && this.afsluitingen.some((a) => a.afronding && a.toewijzingstaak === toewijzingstaak)) {
+          throw new Error('jeugdtaakafsluiting_een_per_toewijzingstaak');
+        }
         this.afsluitingen.push(afsluiting);
       },
       voegSluitingToe: async (sluiting) => {

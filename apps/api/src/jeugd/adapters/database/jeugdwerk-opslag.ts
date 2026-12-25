@@ -19,6 +19,7 @@ import {
   type VastgesteldJeugdbesluit,
 } from '../../domain/besluit.js';
 import { JEUGD_TEAMROLLEN } from '../../domain/jeugdteam.js';
+import { AFRONDINGSUITKOMSTEN } from '../../domain/afronding.js';
 import { AF_TE_SLUITEN_TAKEN, GETOETSTE_GEMEENTEHANDELINGEN } from '../../domain/taken.js';
 import { WOONPLAATS_GRONDEN, WOONPLAATS_UITKOMSTEN } from '../../domain/woonplaats.js';
 import { aanbiedertoewijzingsopslagIn } from './aanbiedertoewijzing-opslag.js';
@@ -310,7 +311,10 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdwerkopsl
         .orderBy('b.naam')
         .execute(),
     ondertekening: async () =>
-      (await trx.selectFrom('gemeente_instelling').select(['functie', 'mandaatbesluit']).executeTakeFirst()) ?? {
+      (await trx
+        .selectFrom('gemeente_instelling')
+        .select(['jeugd_functie as functie', 'jeugd_mandaatbesluit as mandaatbesluit'])
+        .executeTakeFirst()) ?? {
         functie: null,
         mandaatbesluit: null,
       },
@@ -327,6 +331,11 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdwerkopsl
         .where('aanvraag', '=', aanvraag)
         .orderBy('tijdstip')
         .orderBy('concept')
+        .execute();
+      const beoordelaars = await trx
+        .selectFrom('jeugdbeoordeling')
+        .select('actor')
+        .where('aanvraag', '=', aanvraag)
         .execute();
       const besluit = await trx
         .selectFrom('jeugdbesluit as b')
@@ -345,7 +354,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdwerkopsl
       const laatste = concepten.at(-1);
       return {
         laatste: laatste && conceptUit(laatste),
-        voorbereiders: [...new Set([...concepten, ...aanbiedingen].map((r) => r.actor))],
+        voorbereiders: [...new Set([...beoordelaars, ...concepten, ...aanbiedingen].map((r) => r.actor))],
         aanbiedingen: aanbiedingen.map((a) => ({
           concept: a.concept,
           beoordeling: a.beoordeling,
@@ -451,7 +460,15 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdwerkopsl
       (
         await trx
           .selectFrom('jeugdtaakafsluiting')
-          .select(['taak', 'toewijzingstaak', 'retouren_gezien', 'tijdstip'])
+          .select([
+            'taak',
+            'toewijzingstaak',
+            'retouren_gezien',
+            'uitkomst',
+            'toelichting',
+            'ingetrokken_bericht',
+            'tijdstip',
+          ])
           .where('aanvraag', '=', aanvraag)
           .orderBy('tijdstip')
           .execute()
@@ -459,12 +476,22 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdwerkopsl
         taak: uitLijst(AF_TE_SLUITEN_TAKEN, r.taak),
         toewijzingstaak: r.toewijzingstaak,
         retourenGezien: r.retouren_gezien,
+        afronding:
+          r.uitkomst === null || r.toelichting === null
+            ? null
+            : { uitkomst: uitLijst(AFRONDINGSUITKOMSTEN, r.uitkomst), toelichting: r.toelichting },
+        ingetrokkenBericht: r.ingetrokken_bericht,
         tijdstip: r.tijdstip.toISOString(),
       })),
-    voegTaakafsluitingToe: async ({ retourenGezien, ...afsluiting }) => {
+    voegTaakafsluitingToe: async ({ retourenGezien, afronding, ingetrokkenBericht, ...afsluiting }) => {
       await trx
         .insertInto('jeugdtaakafsluiting')
-        .values({ ...afsluiting, retouren_gezien: retourenGezien })
+        .values({
+          ...afsluiting,
+          ...afronding,
+          retouren_gezien: retourenGezien,
+          ingetrokken_bericht: ingetrokkenBericht,
+        })
         .execute();
     },
     schrijfAudit: async (regel) => {

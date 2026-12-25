@@ -19,6 +19,7 @@ const VERSTREKT: Bewaarcategorie = {
 
 const M1: ZaakVoorBewaring = {
   afhandeling: { status: 'afgerond', bekendgemaaktOp: kalenderdatum('2027-02-15') },
+  toegekendTot: null,
   sporen: [
     {
       tijdstip: '2027-01-11T09:00:00+01:00',
@@ -80,6 +81,7 @@ describe('R-034 de bewaring van een zaak afleiden', () => {
   it('GC-173: opnieuw versturen op 2027-02-22 schuift de laatste wijziging van M-1 op, en de vroegste dag mee', async () => {
     const later: ZaakVoorBewaring = {
       ...M1,
+      toegekendTot: null,
       sporen: [
         ...M1.sporen,
         {
@@ -103,6 +105,7 @@ describe('R-034 de bewaring van een zaak afleiden', () => {
   it('GC-174: raadplegen, een back-up en een herstel schuiven de dag van M-1 niet op, en er wordt niets geschreven', async () => {
     const bekeken: ZaakVoorBewaring = {
       ...M1,
+      toegekendTot: null,
       sporen: [
         ...M1.sporen,
         {
@@ -140,6 +143,7 @@ describe('R-034 de bewaring van een zaak afleiden', () => {
   it('GC-176: een melding die nog loopt (M-3): `geen categorie`', async () => {
     const lopend: ZaakVoorBewaring = {
       afhandeling: { status: 'in behandeling', bekendgemaaktOp: null },
+      toegekendTot: null,
       sporen: M1.sporen,
     };
 

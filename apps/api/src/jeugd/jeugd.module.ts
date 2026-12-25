@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { Module, type OnModuleDestroy } from '@nestjs/common';
 import { GemeenteDatabases } from '../gemeente/gemeente-databases.js';
 import { nuAlsTijdstip } from '../klok.js';
+import { leesProgrammaversie } from '../programmaversie.js';
 import { Objectopslag } from '../objectopslag/objectopslag.js';
 import { GesimuleerdeBrp, SYNTHETISCHE_BRP } from '../personen/adapters/gesimuleerde-brp.js';
 import { kiesGezagsbron } from '../personen/adapters/gezagsbron-keuze.js';
@@ -104,7 +105,14 @@ import { WoonplaatsVastleggen } from './application/woonplaats-vastleggen.js';
     {
       provide: Jeugdbesluiten,
       useFactory: (opslag: JeugdwerkOpslag, toets: KinderenToetsen, berichten: Toewijzingsberichten) =>
-        new Jeugdbesluiten(opslag, toets, berichten, () => nuAlsTijdstip(), randomUUID),
+        new Jeugdbesluiten(
+          opslag,
+          toets,
+          berichten,
+          () => nuAlsTijdstip(),
+          randomUUID,
+          leesProgrammaversie(process.env),
+        ),
       inject: [JeugdwerkOpslag, KinderenToetsen, Toewijzingsberichten],
     },
     {

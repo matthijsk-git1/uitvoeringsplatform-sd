@@ -23,6 +23,7 @@ import {
   klaarVoorVaststellen,
   MOTIVERING,
   opzet,
+  PROGRAMMAVERSIE,
   TARA,
   TOEWIJZEN,
   vastgesteldVoorDePost,
@@ -100,6 +101,35 @@ describe('R-030 vaststellen en bekendmaken', () => {
       doel: 'besluit nemen',
     });
     expect(o.audit()).toEqual(['T-1: vaststellen en bekendmaken beschikking A-1 (besluit nemen)', TOEWIJZEN]);
+  });
+
+  it('GC-250: de versie van het programma en de rol staan bij de beschikking, en niet in wat de inwoner leest', async () => {
+    const o = opzet();
+    await klaarVoorVaststellen(o);
+    expect(TARA.rollen).toEqual(['teamleider', 'toetser', 'besluitvormer']);
+
+    await o.vaststellen.stelVast(TARA, 'A-1', { versie: 1, verslagversie: 1 });
+
+    // 1 en 2. De versie en de ene rol die telde.
+    const [beschikking] = o.opslag.beschikkingen;
+    expect(beschikking).toMatchObject({
+      aanvraag: 'A-1',
+      programmaversie: '2027.02-proef',
+      sjabloonversie: '2026-12',
+      rol: 'besluitvormer',
+    });
+    // 3. Niet in de tekst en niet in het bericht.
+    const watDeInwonerLeest = JSON.stringify([beschikking?.inhoud, o.opslag.berichten]);
+    expect(watDeInwonerLeest).not.toContain('2027.02-proef');
+    expect(watDeInwonerLeest).not.toContain('besluitvormer');
+  });
+
+  it('per post staan de versie en de rol er ook (GC-250)', async () => {
+    const o = opzet();
+    await vastgesteldVoorDePost(o);
+    expect(o.opslag.beschikkingen).toMatchObject([
+      { kanaal: 'post', programmaversie: PROGRAMMAVERSIE, rol: 'besluitvormer' },
+    ]);
   });
 
   it('daarna staat ze niet meer in de lijst Besluiten en kan de consulent het concept niet meer veranderen (GC-151)', async () => {
@@ -873,6 +903,7 @@ describe('R-031 de toewijzing bij het bekendmaken', () => {
           o.opslag,
           () => BEKENDMAKEN,
           () => 'ID',
+          PROGRAMMAVERSIE,
           { bevraag: async () => undefined },
           o.formaat,
           zonderDoel,

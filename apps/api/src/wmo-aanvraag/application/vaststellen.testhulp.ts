@@ -19,6 +19,8 @@ export const TARA = { id: 'T-1', gemeente: vlietdorp, rollen: ['teamleider', 'to
 export const ALLEEN_TOETSER = { id: 'T-2', gemeente: vlietdorp, rollen: ['toetser'] };
 export const ALLEEN_TEAMLEIDER = { id: 'T-3', gemeente: vlietdorp, rollen: ['teamleider'] };
 /** 2027-02-15 om 11:00 Nederlandse tijd (GC-151). */
+/** De versie van het programma in GC-250. */
+export const PROGRAMMAVERSIE = '2027.02-proef';
 export const BEKENDMAKEN = '2027-02-15T10:00:00.000Z';
 export const MOTIVERING =
   'Synthetische motivering: uit het onderzoek volgt dat ondersteuning bij het huishouden nodig is.';
@@ -124,7 +126,7 @@ export function opzet(toets: 'altijd' | 'nooit' = 'altijd') {
       new ToewijzingBijBekendmaken(nieuwId, bron, formaat),
     ),
     besluiten: new Besluiten(opslag, () => klok.nu),
-    vaststellen: new BeschikkingVaststellen(opslag, () => klok.nu, nieuwId, bron, formaat),
+    vaststellen: new BeschikkingVaststellen(opslag, () => klok.nu, nieuwId, PROGRAMMAVERSIE, bron, formaat),
     perPost: new BeschikkingPerPost(opslag, () => klok.nu, nieuwId, bron, formaat),
     audit: () =>
       opslag.audit.map(

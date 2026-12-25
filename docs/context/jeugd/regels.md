@@ -338,6 +338,8 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     zegt het de ouder vóór de keuze en bij de aanvraag. [P] (AUD-004)
   - Slaagt het, dan ontstaan in één transactie het besluit met de dagtekening, een bericht voor de aanvrager en de toewijzing
     (R-044). De beschikking noemt de laatste dag voor bezwaar.
+  - Bij het besluit staan de versie van het programma en de rol waarin de medewerker besloot, zoals bij de Wmo (R-030 van wmo-aanvraag) [P]
+    (akkoord 2026-12-25; AUD-073). Ook per post. Geen van beide staat in de tekst.
   - **Per post** [P] (akkoord 2026-12-23; AUD-004, AUD-002), voor een ouder die niet instemde met berichten via het portaal, en voor
     elke ouder van een kind dat op de dag van vaststellen twaalf of ouder is of van wie de geboortedatum niet bekend is:
     - Vaststellen legt de tekst en de dagtekening vast. Het besluit is dan `vastgesteld, nog te versturen`: nog niet bekendgemaakt (B-007
@@ -387,8 +389,8 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     naar een bericht dat de ouder niet meer kan openen.
 - Golden cases: GC-198, GC-200, GC-214, GC-219, GC-224, GC-225, GC-232 en GC-249. Concept-cases: V-J10, V-J13, V-J14, V-J15.
 - Code: `apps/api/src/jeugd/domain/besluit.ts`, `application/besluit-voorbereiden.ts`, `jeugdbesluiten.ts`, `besluit-per-post.ts` en `jeugdkennisgeving.ts`,
-  migraties `0049-jeugdbesluit`, `0050-jeugdkennisgeving`, `0058-jeugdbesluit-per-post`, `0068-ondertekening-per-domein` en
-  `0073-jeugdbesluit-terugsturen`; de kennisgever voor alle domeinen in `apps/api/src/kennisgeving/`; in de
+  migraties `0049-jeugdbesluit`, `0050-jeugdkennisgeving`, `0058-jeugdbesluit-per-post`, `0068-ondertekening-per-domein`,
+  `0073-jeugdbesluit-terugsturen` en `0084-versie-en-rol-bij-besluit`; de kennisgever voor alle domeinen in `apps/api/src/kennisgeving/`; in de
   werkplek `JeugdbesluitScherm.tsx`, `JeugdBesluitVersturen.tsx`, `JeugdbesluitenScherm.tsx` en `JeugdVaststellenScherm.tsx`. De toewijzing: R-044.
 
 ## R-044 De toewijzing aan de aanbieder

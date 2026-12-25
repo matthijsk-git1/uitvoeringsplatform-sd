@@ -1,3 +1,4 @@
+import type { Rol } from '../../autorisatie/domain/rol-doel.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
 import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import type { PersoonInHetKort } from '../../personen/application/personenopslag.js';
@@ -90,6 +91,9 @@ export interface VastgesteldeBeschikking {
   readonly bekendgemaaktOp: string | null;
   /** Intern ID van de besluitvormer; staat niet in de beschikking zelf (besluit 6). */
   readonly vastgesteldDoor: string;
+  /** Welke versie van het programma de beschikking maakte, en de rol waarin hij besloot (AUD-073); geen van beide staat in de tekst. */
+  readonly programmaversie: string;
+  readonly rol: Rol;
 }
 
 /** Wat er over een vastgestelde beschikking te zeggen is zonder haar tekst. */

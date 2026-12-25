@@ -97,6 +97,7 @@ function opzet(nu = '2027-02-15T10:00:00.000Z') {
       opslag,
       klok,
       nieuwId,
+      'proefversie',
       { bevraag: nooit },
       { maakToewijzingsbericht: nooit, leesRetourbericht: nooit },
     ),

@@ -50,6 +50,10 @@ COPY --from=bouw /bron/apps/api/iwmo-xsd iwmo-xsd
 COPY --from=bouw /bron/apps/api/ijw-xsd ijw-xsd
 USER nonroot
 EXPOSE 3000
+# De commit waarvan dit image is gebouwd; de API legt hem vast bij elk besluit (ADR-0037, aanvulling 2026-12-25). images.sh geeft hem mee.
+# Als laatste, zodat een nieuwe commit de lagen hierboven niet opnieuw bouwt.
+ARG PROGRAMMAVERSIE=onbekend
+ENV PROGRAMMAVERSIE=$PROGRAMMAVERSIE
 # De migraties en de kennisgever (ADR-0031) draaien met hetzelfde image: CMD ["dist/database/migreer-cli.js"]
 # en CMD ["dist/kennisgever/main.js"]; de ketenverzender (ADR-0038) met CMD ["dist/ketenverzender/main.js"].
 CMD ["dist/main.js"]

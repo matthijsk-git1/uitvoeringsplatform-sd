@@ -100,7 +100,7 @@ async function opzet(): Promise<void> {
       await o.voegVaststellingToe({ ...toets, ...zei });
     },
   });
-  besluiten = new Jeugdbesluiten(opslag, { vanDeAanvrager }, berichten, klok, () => 'bericht-1');
+  besluiten = new Jeugdbesluiten(opslag, { vanDeAanvrager }, berichten, klok, () => 'bericht-1', 'proefversie');
   perPost = new BesluitPerPost(opslag, { vanDeAanvrager }, berichten, klok);
   opnieuw = new ToewijzingOpnieuwVersturen(opslag, berichten, klok);
   zelfAfronden = new ToewijzingZelfAfronden(opslag, klok);

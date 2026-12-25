@@ -123,7 +123,7 @@ beforeAll(() => {
         }),
     }),
   };
-  besluiten = new Jeugdbesluiten(opslag, toets, berichten, klok, randomUUID);
+  besluiten = new Jeugdbesluiten(opslag, toets, berichten, klok, randomUUID, 'proefversie');
   perPost = new BesluitPerPost(opslag, toets, berichten, klok);
   opnieuw = new ToewijzingOpnieuwVersturen(opslag, berichten, klok);
   zelfAfronden = new ToewijzingZelfAfronden(opslag, klok);
@@ -503,11 +503,12 @@ describe('van besluit tot antwoord van de aanbieder op een echte database', () =
     await beheer.deleteFrom('jeugdinstemming').where('aanvraag', '=', aanvraag).execute();
     const [vastgesteld, ingestemd] = await Promise.allSettled([maakBekend(), instemmen.stemIn(ouder, aanvraag)]);
     expect(vastgesteld.status).toBe('fulfilled');
-    const { kanaal } = await beheer
+    const { kanaal, ...vastgelegd } = await beheer
       .selectFrom('jeugdbesluit')
-      .select('kanaal')
+      .select(['kanaal', 'programmaversie', 'rol'])
       .where('aanvraag', '=', aanvraag)
       .executeTakeFirstOrThrow();
+    expect(vastgelegd).toEqual({ programmaversie: 'proefversie', rol: 'jeugdbesluitvormer' });
     expect({ kanaal, rijen: (await rijen()).length }).toEqual(
       ingestemd.status === 'fulfilled' ? { kanaal: 'portaal', rijen: 1 } : { kanaal: 'post', rijen: 0 },
     );

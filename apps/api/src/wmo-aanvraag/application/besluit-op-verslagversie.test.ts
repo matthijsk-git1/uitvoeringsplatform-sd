@@ -83,6 +83,7 @@ function opzet(toets: 'altijd' | 'nooit', verslag: 'met verslag' | 'zonder versl
       opslag,
       nu,
       () => `ID-${(teller += 1)}`,
+      'proefversie',
       {
         bevraag: async () => ({
           voornamen: 'Kees',

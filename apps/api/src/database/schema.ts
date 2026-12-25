@@ -701,6 +701,10 @@ export interface BeschikkingTabel {
   bekendgemaakt_op: ColumnType<Date | null, string | null, never>;
   /** Intern ID van de besluitvormer; staat niet op de beschikking (R-030). */
   vastgesteld_door: string;
+  /** De commit van het image, of `onbekend`; null bij een besluit van vóór migratie 0084. */
+  programmaversie: ColumnType<string | null, string | undefined, never>;
+  /** De rol waarin de medewerker besloot; null bij een besluit van vóór migratie 0084. */
+  rol: ColumnType<string | null, string | undefined, never>;
 }
 
 /** Dat de cliënt de aanvraag introk (migratie 0061); hoogstens één per aanvraag, alleen toevoegen. */
@@ -1116,6 +1120,10 @@ export interface JeugdbesluitTabel {
   /** Null als het besluit per post gaat: dan maakt `jeugdbesluit_verzending` het bekend. */
   bekendgemaakt_op: ColumnType<Date | null, string | null, never>;
   vastgesteld_door: string;
+  /** De commit van het image, of `onbekend`; null bij een besluit van vóór migratie 0084. */
+  programmaversie: ColumnType<string | null, string | undefined, never>;
+  /** De rol waarin de medewerker besloot; null bij een besluit van vóór migratie 0084. */
+  rol: ColumnType<string | null, string | undefined, never>;
 }
 
 /** Wanneer de brief met een besluit op de post ging (migratie 0058); hoogstens één per besluit. */

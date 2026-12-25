@@ -105,7 +105,7 @@ paths:
   scant die met Trivy; faalt op HIGH of CRITICAL (ADR-0022, CI-job `images`), behalve een uitzondering met reden
   en einddatum in `scripts/ci/trivy/uitzonderingen-images.yaml` (aanvulling 2026-11-23). Daarna de Node-versie in
   `api` en `bff` tegen de beveiligingsreleases van Node, die Trivy in distroless niet ziet: na zeven dagen een fout
-  (`scripts/ci/controleer-node-versie.mjs`, aanvulling 2026-12-05). Optioneel
+  (`scripts/ci/controleer-node-versie.mjs`, aanvulling 2026-12-05). Het image van de API krijgt de commit mee als `PROGRAMMAVERSIE` (ADR-0037, AUD-073). Optioneel
   `IMAGE_PREFIX`, `IMAGE_TAG` en `SBOM_MAP`; vereist Docker en node. De werkplek en het portaal draaien nginx met https op
   poort 8443 met de securityheaders (M3) en zetten `/auth` en `/api` door naar `BFF_URL` (in het
   portaal de BFF van het portaal)

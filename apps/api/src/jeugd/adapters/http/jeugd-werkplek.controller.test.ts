@@ -100,6 +100,7 @@ const toets: Pick<KinderenToetsen, 'vanDeAanvrager'> = {
         berichten,
         () => NU,
         () => 'bericht-1',
+        'proefversie',
       ),
     },
     { provide: BesluitPerPost, useValue: new BesluitPerPost(transacties, toets, berichten, () => NU) },
@@ -198,6 +199,8 @@ function zetVastgesteldBesluitNeer(): void {
     besluit,
     kanaal: 'post',
     bekendgemaaktOp: null,
+    programmaversie: 'proefversie',
+    rol: 'jeugdbesluitvormer',
   });
 }
 

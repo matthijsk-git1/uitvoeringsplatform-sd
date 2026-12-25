@@ -76,6 +76,7 @@ const FORMAAT = {
         perGemeente,
         () => NU,
         () => 'BER-1',
+        'proefversie',
         BRP,
         FORMAAT,
       ),

@@ -538,6 +538,8 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdwerkopsl
           kanaal: b.kanaal,
           bekendgemaakt_op: b.bekendgemaaktOp,
           vastgesteld_door: b.actor,
+          programmaversie: b.programmaversie,
+          rol: b.rol,
         })
         .execute();
     },

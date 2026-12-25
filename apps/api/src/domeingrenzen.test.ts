@@ -37,6 +37,7 @@ const GEDEELD = [
   'main.ts',
   'objectopslag',
   'personen',
+  'programmaversie.ts',
   'vernietiger',
   'volgorde.ts',
   'zaakverwijzing.ts',

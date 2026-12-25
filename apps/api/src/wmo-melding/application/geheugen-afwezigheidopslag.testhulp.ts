@@ -8,8 +8,10 @@ export class GeheugenAfwezigheid implements Afwezigheidtransacties {
   perioden: AfwezigheidVanConsulent[] = [];
   /** De lock op elke medewerker blijft bezet. */
   bezet = false;
-  /** Wat een ander deed terwijl deze transactie op de lock wachtte. */
+  /** Wat een ander deed terwijl deze transactie op de lock van de medewerker wachtte. */
   bijVergrendelen: () => void = () => {};
+  /** Hetzelfde, bij de lock van het team. */
+  bijVergrendelenTeam: () => void = () => {};
   #laatste = 0;
 
   constructor(private readonly verdelen: GeheugenVerdeelopslag) {}
@@ -26,6 +28,11 @@ export class GeheugenAfwezigheid implements Afwezigheidtransacties {
       this.verdelen.afwezigheden = perioden;
     };
     return werk({
+      vergrendelTeam: async (team) => {
+        if (this.verdelen.bezet.has(team)) throw new MeldingBezet();
+        if (sloten.size > 0) throw new Error('eerst het team, dan de medewerker: anders wachten twee op elkaar');
+        this.bijVergrendelenTeam();
+      },
       vergrendelMedewerker: async (medewerker) => {
         if (this.bezet) throw new MeldingBezet();
         sloten.add(medewerker);

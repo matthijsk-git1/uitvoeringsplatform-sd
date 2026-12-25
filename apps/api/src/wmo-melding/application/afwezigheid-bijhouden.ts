@@ -24,6 +24,8 @@ import { TeamNietGevonden } from './werk-overdragen.js';
 // - Alleen wat nu loopt of nog komt, is te zien en te wijzigen. Wat voorbij is, blijft staan maar is voor niemand op te vragen.
 // - Geen teamleider van dit team, iemand die er geen consulent is, of een periode die er niet (meer) is: 404. Een invoerfout: 422. Elke
 //   weigering met één auditregel op het team, zoals bij overdragen (R-010).
+// - Wie wijzigt, neemt eerst de lock op het team, zoals het beheer: wie er net uit is gehaald, legt niets meer vast. Dan pas die op de
+//   medewerker, altijd in die volgorde.
 
 const DOEL: Doel = 'werk verdelen';
 
@@ -46,6 +48,8 @@ export const AFWEZIGHEID_VELDEN = {
 };
 
 export interface Afwezigheidopslag {
+  /** De lock op het team, dezelfde als die van het beheer en het verdelen; neem hem vóór de toets op de teamleider. */
+  vergrendelTeam(team: string): Promise<void>;
   /** De lock op één medewerker, dezelfde als die van het beheer: twee perioden tegelijk vastleggen gaat na elkaar. */
   vergrendelMedewerker(medewerker: string): Promise<void>;
   /** De rollen van een medewerker in een team (ADR-0020). */
@@ -94,7 +98,7 @@ export class AfwezigheidBijhouden {
   }
 
   legVast(teamleider: Medewerker, team: string, invoer: Afwezigheidinvoer): Promise<AfwezigheidVanConsulent> {
-    return this.#voorTeam(teamleider, team, 'afwezigheid vastleggen', async (opslag) => {
+    return this.#wijzig(teamleider, team, 'afwezigheid vastleggen', async (opslag) => {
       const medewerker = invoer.medewerker?.trim() ?? '';
       if (medewerker === '') return { weigering: 'medewerker ontbreekt' };
       await opslag.vergrendelMedewerker(medewerker);
@@ -115,7 +119,7 @@ export class AfwezigheidBijhouden {
     id: string,
     totEnMet: string | null,
   ): Promise<AfwezigheidVanConsulent> {
-    return this.#voorTeam(teamleider, team, 'afwezigheid wijzigen', async (opslag) => {
+    return this.#wijzig(teamleider, team, 'afwezigheid wijzigen', async (opslag) => {
       const huidig = await this.#haal(opslag, team, id);
       if (huidig === undefined) return { weigering: 'niet gevonden' };
       const andere = andereDan(id, await opslag.afwezighedenVan([huidig.medewerker]));
@@ -129,7 +133,7 @@ export class AfwezigheidBijhouden {
 
   /** Voor wat ten onrechte is vastgelegd of niet doorgaat; de audittrail houdt vast dat ze er was. */
   verwijder(teamleider: Medewerker, team: string, id: string): Promise<{ readonly id: string }> {
-    return this.#voorTeam(teamleider, team, 'afwezigheid verwijderen', async (opslag) => {
+    return this.#wijzig(teamleider, team, 'afwezigheid verwijderen', async (opslag) => {
       const huidig = await this.#haal(opslag, team, id);
       if (huidig === undefined) return { weigering: 'niet gevonden' };
       await opslag.verwijder(id);
@@ -152,16 +156,27 @@ export class AfwezigheidBijhouden {
     return { actor: teamleider.id, actortype: 'medewerker', handeling, objecttype, objectId, doel: DOEL };
   }
 
-  async #voorTeam<T>(
+  #wijzig<T>(
     teamleider: Medewerker,
     team: string,
     handeling: string,
     werk: (opslag: Afwezigheidopslag) => Promise<Uitkomst<T>>,
   ): Promise<T> {
+    return this.#voorTeam(teamleider, team, handeling, werk, (opslag) => opslag.vergrendelTeam(team));
+  }
+
+  async #voorTeam<T>(
+    teamleider: Medewerker,
+    team: string,
+    handeling: string,
+    werk: (opslag: Afwezigheidopslag) => Promise<Uitkomst<T>>,
+    vooraf: (opslag: Afwezigheidopslag) => Promise<void> = async () => {},
+  ): Promise<T> {
     const mag = teamleider.rollen.includes('teamleider') && toetsDoel(teamleider.rollen, DOEL).toegestaan;
     const uitkomst = await metAuditBijBezet(
       () =>
         this.transacties.binnen(teamleider.gemeente, async (opslag): Promise<Uitkomst<T>> => {
+          if (mag) await vooraf(opslag);
           // R-022: teamleider van dit team.
           const gedaan: Uitkomst<T> =
             mag && isTeamleiderVanTeam(await opslag.teamrollenVan(team, teamleider.id))

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { Kysely } from 'kysely';
+import { type Kysely, sql } from 'kysely';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { Schema } from '../database/schema.js';
 import { leesConfiguratie } from '../gemeente/configuratie.js';
@@ -103,6 +103,18 @@ const auditOver = async (objectId: string) =>
       .execute()
   ).map((r) => [r.actor, r.handeling, r.objecttype]);
 
+/** Wacht tot een andere backend op `pid` wacht. Na vijf seconden: niemand wacht, dus geen lock. */
+async function wachtTotGeblokkeerd(pid: number | undefined): Promise<void> {
+  const tot = Date.now() + 5_000;
+  while (Date.now() < tot) {
+    const { rows } = await sql<{ aantal: number }>`
+      select count(*)::int as aantal from pg_stat_activity where ${pid} = any(pg_blocking_pids(pid))`.execute(beheer);
+    if ((rows[0]?.aantal ?? 0) > 0) return;
+    await new Promise((klaar) => setTimeout(klaar, 20));
+  }
+  throw new Error('Het verzoek wacht niet op de lock van het team');
+}
+
 describe('afwezigheid vastleggen (R-009, AUD-069)', () => {
   it('wie afwezig is, krijgt niets; na de einddatum vanzelf weer wel', async () => {
     const vastgelegd = await legVast('daan', null);
@@ -151,5 +163,23 @@ describe('afwezigheid vastleggen (R-009, AUD-069)', () => {
     expect(uitkomsten.find((u) => u.status === 'rejected')?.reason).toEqual(
       new InvoerMetReden('valt samen met een andere afwezigheid'),
     );
+  });
+
+  // Het beheer neemt de lock op het team, haalt Tara eruit en commit pas als haar verzoek daarop wacht (LES-0015).
+  it('een teamleider die intussen uit het team is, legt niets meer vast', async () => {
+    let verzoek: Promise<unknown> | undefined;
+    await beheer.transaction().execute(async (trx) => {
+      const { rows } = await sql<{ pid: number }>`select pg_backend_pid() as pid,
+        pg_advisory_xact_lock(hashtextextended(${`verdelen:${id('noord')}`}, 0))`.execute(trx);
+      await trx.deleteFrom('teamlid').where('medewerker', '=', id('tara')).execute();
+      verzoek = legVast('daan', null).catch((fout: unknown) => fout);
+      await wachtTotGeblokkeerd(rows[0]?.pid);
+    });
+
+    expect(await verzoek).toBeInstanceOf(TeamNietGevonden);
+    expect(await beheer.selectFrom('afwezigheid').select('id').where('medewerker', '=', id('daan')).execute()).toEqual(
+      [],
+    );
+    expect(await auditOver(id('noord'))).toEqual([[id('tara'), 'afwezigheid vastleggen geweigerd', 'team']]);
   });
 });

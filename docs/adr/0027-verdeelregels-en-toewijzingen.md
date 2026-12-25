@@ -215,7 +215,8 @@ Toegang tot één melding blijft alleen via de toewijzing lopen (T3, ADR-0015, A
   worden. Perioden van één medewerker vallen niet samen.
 - **De tabel** was er al. De app-rol mag er nu in schrijven: toevoegen, alleen de laatste dag wijzigen, en verwijderen. De kolom met de laatste dag mag
   leeg zijn (migratie 0076). Terug kan niet zolang er een afwezigheid zonder laatste dag staat.
-- **Een lock op de medewerker**, niet op het team: een consulent kan in twee teams zitten, met twee teamleiders.
+- **Twee locks**, altijd in deze volgorde. Eerst die op het team, dezelfde als van het beheer en het verdelen: wie er net als teamleider uit is
+  gehaald, legt niets meer vast. Daarna die op de medewerker, want een consulent kan in twee teams zitten, met twee teamleiders.
 - **De audit** staat bij vastleggen, wijzigen en verwijderen op de medewerker, en bij de lijst of een weigering op het team. Ze noemt de datums niet.
 - **Bij Jeugd** is er geen afwezigheid, want daar wijst het systeem niets zelf toe. Wel draagt de jeugdteamleider het werk van een consulent in één
   keer over, met de regels van C-R06 (R-041 van jeugd). `GET /jeugd/mijn-teams` geeft daarvoor de namen, zonder de aanvragen.

@@ -245,4 +245,29 @@ describe('weigeringen (golden case GC-241)', () => {
     opslag.bijVergrendelen = () => (opslag.perioden = []);
     await expect(afwezigheid.zetEinddatum(TARA, 'T-V1', 'AF-1', '2026-11-20')).rejects.toBeInstanceOf(TeamNietGevonden);
   });
+
+  it('wie net geen teamleider meer is, legt niets meer vast: de lock op het team gaat vóór de toets', async () => {
+    await legVast();
+    opslag.bijVergrendelenTeam = () => (verdeel.teamleden = verdeel.teamleden.filter((l) => l.medewerker !== 'TL-1'));
+    const vanaf = verdeel.audit.length;
+
+    await expect(legVast({ medewerker: 'C-20' })).rejects.toBeInstanceOf(TeamNietGevonden);
+    await expect(afwezigheid.zetEinddatum(TARA, 'T-V1', 'AF-1', '2026-11-20')).rejects.toBeInstanceOf(TeamNietGevonden);
+    await expect(afwezigheid.verwijder(TARA, 'T-V1', 'AF-1')).rejects.toBeInstanceOf(TeamNietGevonden);
+
+    expect(opslag.perioden).toEqual([{ id: 'AF-1', medewerker: 'C-15', van: '2026-11-16', totEnMet: null }]);
+    expect(handelingen(vanaf).map((r) => r[1])).toEqual([
+      'afwezigheid vastleggen geweigerd',
+      'afwezigheid wijzigen geweigerd',
+      'afwezigheid verwijderen geweigerd',
+    ]);
+  });
+
+  it('is het team bezet, dan een auditregel en verder niets; bekijken wacht nergens op', async () => {
+    verdeel.bezet.add('T-V1');
+
+    await expect(legVast()).rejects.toBeInstanceOf(MeldingBezet);
+    expect(handelingen()).toEqual([['TL-1', 'afwezigheid vastleggen bezet', 'team', 'T-V1', 'werk verdelen']]);
+    expect(await perioden()).toEqual([]);
+  });
 });

@@ -32,7 +32,10 @@ const uitRij = (rij: {
 
 function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Afwezigheidopslag {
   return {
-    // Dezelfde sleutel als het beheer (`beheer-opslag.ts`).
+    // Allebei dezelfde sleutel als het beheer (`beheer-opslag.ts`).
+    vergrendelTeam: async (team) => {
+      await sql`select pg_advisory_xact_lock(hashtextextended(${`verdelen:${team}`}, 0))`.execute(trx);
+    },
     vergrendelMedewerker: async (medewerker) => {
       await sql`select pg_advisory_xact_lock(hashtextextended(${`medewerker:${medewerker}`}, 0))`.execute(trx);
     },

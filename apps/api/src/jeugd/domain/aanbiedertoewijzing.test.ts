@@ -258,6 +258,16 @@ describe('de open taak', () => {
     expect(open([bericht('JU-1', { laatstePogingOp: LATER })], taken)).toBeNull();
   });
 
+  it.each(REDENEN_DIE_VANZELF_VERDWIJNEN)(
+    'vervalt als het bericht is aangenomen, ook in een ronde van eerder: %s',
+    (reden) => {
+      // Twee verzenders: de ronde die het bericht verstuurde, begon vóór de ronde die de taak maakte (AUD-027).
+      expect(
+        open([bericht('JU-1', { ...weg, laatstePogingOp: '2027-03-15T09:00:00.000Z' })], [taak('1', 'JU-1', reden)]),
+      ).toBe(null);
+    },
+  );
+
   it('dezelfde reden nog een keer is geen nieuwe taak, een andere of een nieuwe aanleiding wel', () => {
     const taken = [taak('1', 'JU-1', 'bron niet bereikbaar')];
     expect(isNieuweReden(taken, bericht('JU-1'), 'bron niet bereikbaar')).toBe(false);

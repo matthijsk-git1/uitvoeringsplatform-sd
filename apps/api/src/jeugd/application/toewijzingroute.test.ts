@@ -435,6 +435,20 @@ describe('verzenden (V-J17)', () => {
     ]);
   });
 
+  it('nam de keten het bericht aan in een ronde die eerder begon dan de taak, dan valt er niets meer in te trekken', async () => {
+    await bekend();
+    // De ronde van een andere verzender vindt geen gezag en maakt de taak. De ronde die eerder begon, komt daarna pas bij het bericht.
+    gezagsdragers = [];
+    await ronde('2027-03-15T10:05:00.000Z');
+    expect((await zaak()).taken).toEqual([VERANDERD]);
+    gezagsdragers = [TESTBSN_A];
+    expect(await ronde('2027-03-15T10:01:00.000Z')).toMatchObject({ aangenomen: 1 });
+
+    expect(await zaak()).toEqual({ stand: 'verzonden', mag: false, taken: [] });
+    expect((await zaken.inzien(JASMIJN, 'JA-1')).toewijzing?.magZelfAfronden).toBe(false);
+    expect(await weigering(rondAf())).toBe('bericht al verzonden');
+  });
+
   it('trekt de consulent het bericht in nadat de ronde begon, dan slaat de verzender het over', async () => {
     await bekend();
     gezagsdragers = [];

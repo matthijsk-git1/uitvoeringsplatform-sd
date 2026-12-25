@@ -266,6 +266,9 @@ function achterhaald({ reden, tijdstip }: Toewijzingstaak, bericht: BerichtMetVe
       return bericht?.aangenomen ?? false;
     case 'gezagsdrager veranderd':
     case 'bron niet bereikbaar':
+      // Is het bericht aangenomen, dan is er niets meer in te trekken. De tijd van de poging zegt dat niet altijd: twee verzenders kunnen
+      // tegelijk lopen, en een poging heeft de tijd waarop haar ronde begon.
+      if (bericht?.aangenomen) return true;
       // Bij een poging was de toets goed.
       return bericht?.laatstePogingOp != null && Date.parse(bericht.laatstePogingOp) > Date.parse(tijdstip);
     default:

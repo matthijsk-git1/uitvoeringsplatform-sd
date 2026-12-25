@@ -84,6 +84,7 @@ async function foutVan(trx: Transaction<Schema>, opdracht: () => Promise<unknown
 
 /** Werk als een andere rol; daarna weer als de beheerrol. */
 async function alsRol<T>(trx: Transaction<Schema>, rol: string, werk: () => Promise<T>): Promise<T> {
+  // nosemgrep: scripts.ci.semgrep.regels.kysely-sql-zonder-parameters -- een vaste rolnaam uit deze test, geen invoer
   await sql`set local role ${sql.id(`${rol}_vlietdorp`)}`.execute(trx);
   const uitkomst = await werk();
   await sql`reset role`.execute(trx);

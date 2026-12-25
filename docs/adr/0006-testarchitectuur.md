@@ -63,6 +63,27 @@ Keuze van Matthijs op 2026-12-22: "Loslaten, met één grens". Vervangt de laats
   request leest. De wijziging zelf staat altijd in de diff.
 - Omkeerbaarheid: hoog; de regel en de hook kunnen terug.
 
+## Aanvulling (2026-12-25, een proef met veel gegevens en een storing)
+
+- Status: besloten. Akkoord van Matthijs op 2026-12-24 ("Akkoord op alle voorstellen"; AUD-051).
+- [F] De tests draaien met weinig gegevens en een gezonde omgeving. Drie zware bevindingen uit de platformaudit bleven daardoor onopgemerkt
+  terwijl alles groen was: AUD-006, AUD-007 en AUD-048.
+- Besluit: elke week een proef (`scripts/ci/test-volume.sh`) met twee gemeenten. De ene heeft zestien jaar aan afgeronde zaken en veel open
+  werk in één team, de andere bijna niets. De proef toetst wat een gebruiker merkt:
+  1. de lijsten komen terug binnen de helft van de tijd waarna de BFF een verzoek afbreekt, met elke zaak die erop hoort en een
+     auditregel per zaak;
+  2. de vernietigingslijst kiest precies de zaken die voorbij hun bewaartermijn zijn;
+  3. valt de database van de ene gemeente weg, dan blijft de API in dienst en werkt de andere door;
+  4. een herstel past in het geheugen van de herstelpod en brengt elke tabel terug, en de andere gemeente werkt intussen door.
+- [A] De aantallen (16.000 afgeronde zaken per domein, 600 open zaken in één team) zijn een eigen keuze en geen gemeten gemeente. Met een
+  ander aantal als argument zoekt het script verder.
+- [F] De zaken ontstaan uit de proefzaken van `test-herstel-zaken.sh`, vermenigvuldigd in elke tabel waar ze een rij hebben. Een tabel
+  die er met een migratie bij komt, doet dus vanzelf mee, want die test eist er een rij in.
+- [F] De eerste keer vond de proef twee lijsten die met de jaren trager worden (AUD-089, LES-0035). Allebei hersteld.
+- Niet getoetst: het scherm met zoveel regels (AUD-063), veel gebruikers tegelijk, en een netwerk tussen de API en de database.
+- Wanneer hij draait en wat dat kost, staat in ADR-0021.
+- Omkeerbaarheid: hoog.
+
 ## Aanvulling (2026-10-27, Matthijs): de geselecteerde kernhandelingen
 
 Aanleiding: de drift-check van 2026-10-27 (#134, punt 3) en beslispunt 1 uit `docs/voortgang/review-week-5.md`. Het besluit noemt "geselecteerde kernhandelingen", maar niet welke. Vanaf het melden (R-007 t/m R-021) toetsten alleen integratietests het gedrag, en die schrijft de agent zelf; de waarborg dat de agent de lat niet kan verlagen, gold dus niet voor de walking skeleton.

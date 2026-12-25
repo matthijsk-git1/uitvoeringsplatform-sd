@@ -28,11 +28,9 @@ import { leesInrichting } from './inrichting-lezen.js';
  * Het open werk van een medewerker in een team, per domein (ADR-0042, optie 4A). Het beheer telt ze op en zegt alleen "nog
  * werk in dit team", nooit van welk domein (dreigingsmodel `jeugd.md` JG-I7).
  */
-const OPEN_WERK_PER_DOMEIN: readonly ((
-  trx: Transaction<Schema>,
-  team: string,
-  medewerker: string,
-) => Promise<number>)[] = [wmoOpenWerk, jeugdOpenWerk];
+const OPEN_WERK_PER_DOMEIN: Readonly<
+  Record<Domein, (trx: Transaction<Schema>, team: string, medewerker: string) => Promise<number>>
+> = { wmo: wmoOpenWerk, jeugd: jeugdOpenWerk };
 
 /** Waar de instelling het ontvangende team van een domein bewaart (AUD-017). */
 const ONTVANGEND_TEAM = { wmo: 'wmo_team', jeugd: 'jeugdteam' } as const satisfies Readonly<Record<Domein, string>>;
@@ -148,7 +146,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Beheeropslag 
     },
     openWerk: async (team, medewerker) => {
       let aantal = 0;
-      for (const tel of OPEN_WERK_PER_DOMEIN) aantal += await tel(trx, team, medewerker);
+      for (const tel of Object.values(OPEN_WERK_PER_DOMEIN)) aantal += await tel(trx, team, medewerker);
       return aantal;
     },
     ontvangendTeam: async (domein) => {
@@ -159,7 +157,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Beheeropslag 
       await zetDoel(trx, 'inrichting beheren');
       await trx
         .updateTable('gemeente_instelling')
-        .set(domein === 'wmo' ? { wmo_team: team } : { jeugdteam: team })
+        .set({ [ONTVANGEND_TEAM[domein]]: team })
         .execute();
       await zetDoel(trx, 'toegang inrichten');
     },

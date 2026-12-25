@@ -12,7 +12,7 @@ import { Objectopslag } from '../objectopslag/objectopslag.js';
 import { Objectvernietiger } from '../objectopslag/objectvernietiger.js';
 import type { Medewerker } from '../wmo-melding/application/poorten.js';
 import { ObjectWachtrij } from './adapters/database/object-wachtrij.js';
-import { DOMEINEN_MET_PERSONEN, GAAT_MEE_MET_PERSOON } from './adapters/database/persoon-in-gebruik.js';
+import { GAAT_MEE_MET_PERSOON, PERSONEN_PER_DOMEIN } from './adapters/database/persoon-in-gebruik.js';
 import { VernietigOpslag, verwijderZaakMetPersonen } from './adapters/database/vernietig-opslag.js';
 import { VernietigingslijstOpslag } from './adapters/database/vernietigingslijst-opslag.js';
 import { ObjectenOpruimen, type Objectverwijderaar } from './application/objecten-opruimen.js';
@@ -391,7 +391,7 @@ describe('de tabellen van een zaak (migratie 0039)', () => {
       where c.contype = 'f' and c.confrelid = 'persoon'::regclass
       order by 1`.execute(vd);
 
-    const bekend = [...DOMEINEN_MET_PERSONEN.flatMap((d) => d.verwijzingen), ...GAAT_MEE_MET_PERSOON];
+    const bekend = [...Object.values(PERSONEN_PER_DOMEIN).flatMap((d) => d.verwijzingen), ...GAAT_MEE_MET_PERSOON];
     expect(rows.map((r) => r.kolom)).toEqual([...bekend].sort());
   });
 });

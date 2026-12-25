@@ -102,7 +102,7 @@ const SCHERMEN: readonly Scherm[] = [
   scherm('/', 'teamleider', DOELEN.teamwerkvoorraad, teamwerkvoorraad, '/team'),
   scherm('/team', 'teamleider', DOELEN.teamwerkvoorraad, teamwerkvoorraad),
   scherm('/team/overdragen', 'teamleider', DOELEN.overdragen, ({ peildatum }) => (
-    <OverdragenScherm peildatum={peildatum} />
+    <OverdragenScherm domein="Wmo" peildatum={peildatum} />
   )),
   // Afwezigheid (R-009, AUD-069): alleen bij de Wmo, want alleen daar wijst het systeem zelf toe.
   scherm('/team/afwezigheid', 'teamleider', DOELEN.afwezigheid, ({ peildatum }) => (

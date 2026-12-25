@@ -1,4 +1,5 @@
 import { sql, type Transaction } from 'kysely';
+import { LEIDENDE_ROLLEN } from '../autorisatie/domain/teamrollen.js';
 import type { GemeenteId } from '../gemeente/gemeente.js';
 import { alsGetoond, DOEL_HERSTEL, HerstelGeweigerd, magGetoond } from './herstel-gedeeld.js';
 
@@ -403,9 +404,9 @@ async function beeindigLedenOpnieuw(trx: Trx, metZaak: readonly string[]): Promi
       where t.team = b.team and t.medewerker = b.medewerker and t.rol = b.rol)
     order by b.team, b.medewerker, b.rol`.execute(trx);
   const { rows: metTeamleider } = await sql<{ team: string }>`
-    select distinct team from public.teamlid where rol in ('teamleider', 'jeugdteamleider')`.execute(trx);
+    select distinct team from public.teamlid where rol = any(${LEIDENDE_ROLLEN})`.execute(trx);
   const heeftTeamleider = new Set(metTeamleider.map((r) => r.team));
-  const teams = [...metZaak, ...beeindigd.filter((r) => r.rol.endsWith('teamleider')).map((r) => r.team)];
+  const teams = [...metZaak, ...beeindigd.filter((r) => LEIDENDE_ROLLEN.includes(r.rol)).map((r) => r.team)];
   return {
     ledenBeeindigd: beeindigd.length,
     ledenToevoegen,

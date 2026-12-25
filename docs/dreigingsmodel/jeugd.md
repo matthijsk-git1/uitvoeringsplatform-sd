@@ -72,6 +72,7 @@ voorstel, [A] aanname, [Q] open vraag.
 | JG-D2 | G1 | Veel verzoeken om kinderen of nummers te raden | De bestaande inloglimiet; geen verschil tussen antwoorden | J3, gebouwd | V-J5 |
 | JG-D3 | G5 | Een fout in de verzending van Jeugd houdt de Wmo tegen, of andersom | Elk domein een eigen ronde; een fout stopt alleen die | J7, gebouwd | `verzendproces.test.ts`: een domein dat faalt |
 | JG-E1 | G3 | Een dubbelrol geeft samen meer dan elk apart | Het doel bepaalt het domein; elke query blijft binnen één domein | J4, gebouwd | V-J21; wie in beide werkt, ziet per lijst één domein |
+| JG-E3 | G3 | Een rol van een nieuw domein telt vanzelf als een rol van de Wmo en krijgt zo toegang tot Wmo-zaken | Elke rol staat met haar domein in de code en in de trigger op `teamlid`; een onbekende rol kan in geen enkel team (ADR-0042, aanvulling 2026-12-25) | AUD-054, gebouwd | `migratie-0079.integratie.test.ts`, `domeingrenzen.test.ts` |
 | JG-E2 | G2 | Iemand zet de toets uit bij een storing of voor een demo | Geen instelling om hem uit te zetten; de nagebootste bron start niet zonder expliciete keuze | J3, gebouwd | configuratie zonder bron: API start niet |
 
 ## Wat blijft over

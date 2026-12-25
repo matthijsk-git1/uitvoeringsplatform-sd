@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
+import { domeinVanPad, LINKS } from './Kop';
 import { gebruikNepBff, ok } from './test/nep-bff';
 import { consulentEnTeamleider, teamleider } from './voorbeelden/ik';
 import { nieuweMelding } from './voorbeelden/melding';
@@ -200,5 +201,41 @@ describe('zonder sessie', () => {
 
     await screen.findByRole('heading', { level: 1, name: 'Werkplek Wmo' });
     expect(screen.queryByRole('banner')).toBeNull();
+  });
+});
+
+describe('elk scherm hoort uitdrukkelijk bij een domein (AUD-054)', () => {
+  const app =
+    import.meta.glob<string>('./App.tsx', { query: '?raw', import: 'default', eager: true })['./App.tsx'] ?? '';
+  const paden = [...new Set([...app.matchAll(/scherm\(\s*'([^']+)'/g)].map((m) => m[1] ?? ''))];
+
+  it('de schermen van de werkplek, elk met een domein', () => {
+    expect(paden.length).toBeGreaterThan(20);
+    expect(paden.filter((pad) => domeinVanPad(pad.replaceAll(/:\w+/g, 'X-1')) === undefined)).toEqual([]);
+  });
+
+  it('een link in de kop staat bij het domein van zijn scherm', () => {
+    for (const link of LINKS) expect(domeinVanPad(link.pad), link.pad).toBe(link.domein);
+  });
+
+  it.each(['/inkomen', '/inkomen/aanvragen/X-1', '/jeugdig', '/teams', '/bestaat-niet'])(
+    '%s hoort bij geen domein, ook niet vanzelf bij de Wmo',
+    (pad) => {
+      expect(domeinVanPad(pad)).toBeUndefined();
+    },
+  );
+
+  it('op een adres dat niet bestaat, blijven de links van het eigen domein staan', async () => {
+    bff.ingelogd({ gemeente: 'vlietdorp', rollen: ['jeugdconsulent', 'jeugdteamleider'] });
+    window.history.replaceState({}, '', '/bestaat-niet');
+    render(<App />);
+    expect((await kop()).getByText('Vlietdorp · Werkplek Jeugd')).toBeDefined();
+  });
+
+  it('zonder rol en op een adres dat niet bestaat, noemt de kop geen domein', async () => {
+    bff.ingelogd({ gemeente: 'vlietdorp', rollen: [] });
+    window.history.replaceState({}, '', '/bestaat-niet');
+    render(<App />);
+    expect((await kop()).getByText('Vlietdorp · Werkplek')).toBeDefined();
   });
 });

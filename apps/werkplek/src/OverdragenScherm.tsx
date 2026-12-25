@@ -82,13 +82,7 @@ function opsomming(nummers: readonly string[]): string {
   return `${nummers.slice(0, -1).join(', ')} en ${nummers.at(-1) ?? ''}`;
 }
 
-export function OverdragenScherm({
-  domein = 'Wmo',
-  peildatum,
-}: {
-  domein?: Overdraagdomein;
-  peildatum: string | undefined;
-}) {
+export function OverdragenScherm({ domein, peildatum }: { domein: Overdraagdomein; peildatum: string | undefined }) {
   const { haalTeams, geenTeamleider } = DOMEINEN[domein];
   const [teams, zetTeams] = useState<Teams>({ soort: 'laden' });
 

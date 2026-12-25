@@ -50,8 +50,16 @@ function tabellenInSql(sql: string, alleTabellen: readonly string[]): string[] {
     .filter((naam) => alleTabellen.includes(naam));
 }
 
+/** Elk bestand één keer ontleden: de grenstests lezen dezelfde bestanden meer keren. */
+const ontleed = new WeakMap<Bestand, ts.SourceFile>();
+function bronVan(bestand: Bestand): ts.SourceFile {
+  const bron = ontleed.get(bestand) ?? ts.createSourceFile(bestand.pad, bestand.tekst, ts.ScriptTarget.Latest, true);
+  ontleed.set(bestand, bron);
+  return bron;
+}
+
 /** Leest een bestand. `alleTabellen`: de namen uit het schema. */
-export function verwijzingen({ pad, tekst }: Bestand, alleTabellen: readonly string[]): Verwijzingen {
+export function verwijzingen(bestand: Bestand, alleTabellen: readonly string[]): Verwijzingen {
   const modules = new Set<string>();
   const tabellen = new Set<string>();
   const noemt = (naam: string) => alleTabellen.includes(naam) && tabellen.add(naam);
@@ -91,7 +99,7 @@ export function verwijzingen({ pad, tekst }: Bestand, alleTabellen: readonly str
     }
     ts.forEachChild(knoop, bezoek);
   };
-  bezoek(ts.createSourceFile(pad, tekst, ts.ScriptTarget.Latest, true));
+  bezoek(bronVan(bestand));
   return { modules: [...modules], tabellen: [...tabellen] };
 }
 

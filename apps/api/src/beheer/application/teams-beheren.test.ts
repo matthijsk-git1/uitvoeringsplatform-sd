@@ -24,6 +24,7 @@ beforeEach(() => {
   beheer = new TeamsBeheren(opslag, () => `team-${++volgnummer}`);
   const s = opslag.stand(vlietdorp);
   s.teams.push({ id: 'noord', naam: 'Team Noord', domein: 'wmo' }, { id: 'anker', naam: 'Anker', domein: 'wmo' });
+  s.ontvangend.wmo = 'noord';
   s.medewerkers.push({ id: TARA, naam: 'Tara Synthetisch' }, { id: FATIMA, naam: 'Fatima Synthetisch' });
   s.ingelogd.push(TARA, FATIMA);
   s.leden.push(
@@ -36,13 +37,13 @@ beforeEach(() => {
 
 const auditVan = (gemeente: GemeenteId = vlietdorp) =>
   opslag.audit.filter((a) => a.gemeente === gemeente).map((a) => a.regel);
-const regel = (handeling: string, objecttype: string, objectId: string) => ({
+const regel = (handeling: string, objecttype: string, objectId: string, doel = 'toegang inrichten') => ({
   actor: 'u-bram',
   actortype: 'medewerker',
   handeling,
   objecttype,
   objectId,
-  doel: 'toegang inrichten',
+  doel,
 });
 
 describe('R-023: alleen de beheerder (BH1, BH2)', () => {
@@ -65,11 +66,12 @@ describe('lezen (BH9 A)', () => {
   it('alle teams van de eigen gemeente op naam, met de leden op naam; een auditregel raadplegen per team', async () => {
     expect(await beheer.teams(BRAM)).toEqual({
       teams: [
-        { id: 'anker', naam: 'Anker', domein: 'wmo', leden: [] },
+        { id: 'anker', naam: 'Anker', domein: 'wmo', ontvangtNieuweZaken: false, leden: [] },
         {
           id: 'noord',
           naam: 'Team Noord',
           domein: 'wmo',
+          ontvangtNieuweZaken: true,
           leden: [
             { medewerker: FATIMA, naam: 'Fatima Synthetisch', rol: 'consulent', ingelogd: true },
             { medewerker: TARA, naam: 'Tara Synthetisch', rol: 'teamleider', ingelogd: true },
@@ -110,6 +112,7 @@ describe('teams aanmaken en hernoemen', () => {
       id: 'team-1',
       naam: 'Team Oost',
       domein: 'wmo',
+      ontvangtNieuweZaken: false,
       leden: [],
     });
     expect(opslag.stand(vlietdorp).teams).toContainEqual({ id: 'team-1', naam: 'Team Oost', domein: 'wmo' });
@@ -126,7 +129,7 @@ describe('teams aanmaken en hernoemen', () => {
 
   it('hernoemen', async () => {
     const team = await beheer.hernoemTeam(BRAM, 'anker', { naam: 'Team Anker' });
-    expect(team).toEqual({ id: 'anker', naam: 'Team Anker', domein: 'wmo', leden: [] });
+    expect(team).toEqual({ id: 'anker', naam: 'Team Anker', domein: 'wmo', ontvangtNieuweZaken: false, leden: [] });
   });
 
   it('een team van een andere gemeente of een onbekend team: niet gevonden, met een auditregel', async () => {
@@ -182,6 +185,67 @@ describe('lidmaatschappen (R-022, R-023, BH8)', () => {
     await expect(beheer.beeindigLid(BRAM, 'anker', { medewerker: FATIMA, rol: 'consulent' })).rejects.toEqual(
       new BeheerGeweigerd('geen lid'),
     );
+  });
+});
+
+describe('welk team de nieuwe zaken krijgt (R-023, AUD-017)', () => {
+  const ontvangt = async () => (await beheer.teams(BRAM)).teams.filter((t) => t.ontvangtNieuweZaken).map((t) => t.id);
+  const maakTeamleider = (team: string, rol: 'teamleider' | 'jeugdteamleider' = 'teamleider') =>
+    opslag.stand(vlietdorp).leden.push({ team, medewerker: FATIMA, rol });
+
+  it('GC-237: Bram kiest Anker; nieuwe meldingen gaan daarheen in plaats van naar Team Noord', async () => {
+    maakTeamleider('anker');
+    expect(await ontvangt()).toEqual(['noord']);
+    const vanaf = auditVan().length;
+
+    expect(await beheer.laatOntvangen(BRAM, 'anker')).toMatchObject({ id: 'anker', ontvangtNieuweZaken: true });
+
+    expect(await ontvangt()).toEqual(['anker']);
+    // De wijziging zelf legt de trigger van de database vast, met het doel `inrichting beheren`; hier staan alleen de raadplegingen.
+    expect(auditVan().slice(vanaf)).toEqual([
+      regel('raadplegen', 'team', 'anker'),
+      regel('raadplegen', 'team', 'noord'),
+    ]);
+    // Een team zonder teamleider kan niet: daar ziet niemand de meldingen.
+    opslag.stand(vlietdorp).teams.push({ id: 'oost', naam: 'Team Oost', domein: 'wmo' });
+    await expect(beheer.laatOntvangen(BRAM, 'oost')).rejects.toEqual(new BeheerGeweigerd('team zonder teamleider'));
+    expect(auditVan().at(-1)).toEqual(regel('ontvangend team kiezen geweigerd', 'team', 'oost', 'inrichting beheren'));
+    expect(await ontvangt()).toEqual(['anker']);
+  });
+
+  it('de Wmo en Jeugd kiezen elk hun eigen team', async () => {
+    const s = opslag.stand(vlietdorp);
+    s.teams.push(
+      { id: 'jeugd', naam: 'Jeugd', domein: 'jeugd' },
+      { id: 'jeugd-2', naam: 'Jeugd Twee', domein: 'jeugd' },
+    );
+    s.ontvangend.jeugd = 'jeugd';
+    maakTeamleider('jeugd-2', 'jeugdteamleider');
+    await beheer.laatOntvangen(BRAM, 'jeugd-2');
+    expect(s.ontvangend.wmo).toBe('noord');
+    expect(await ontvangt()).toEqual(['jeugd-2', 'noord']);
+  });
+
+  it('staat Jeugd uit bij de gemeente, dan zet deze keuze het niet aan', async () => {
+    opslag.stand(vlietdorp).teams.push({ id: 'jeugd', naam: 'Jeugd', domein: 'jeugd' });
+    maakTeamleider('jeugd', 'jeugdteamleider');
+    await expect(beheer.laatOntvangen(BRAM, 'jeugd')).rejects.toEqual(new BeheerGeweigerd('domein staat uit'));
+    expect(opslag.stand(vlietdorp).ontvangend.jeugd).toBeNull();
+  });
+
+  it('een team van een andere gemeente: niet gevonden; zonder de rol beheerder: geweigerd', async () => {
+    await expect(beheer.laatOntvangen(BRAM, 'west')).rejects.toBeInstanceOf(NietGevonden);
+    const tara: Beheerder = { ...BRAM, rollen: ['teamleider'] };
+    await expect(beheer.laatOntvangen(tara, 'noord')).rejects.toBeInstanceOf(GeenBeheerder);
+    expect(opslag.stand(heuvelstad).ontvangend.wmo).toBe('standaard');
+  });
+
+  it('wacht de lock te lang: een auditregel bezet, en er verandert niets', async () => {
+    maakTeamleider('anker');
+    opslag.bezet = true;
+    await expect(beheer.laatOntvangen(BRAM, 'anker')).rejects.toBeInstanceOf(MeldingBezet);
+    expect(auditVan()).toEqual([regel('ontvangend team kiezen bezet', 'team', 'anker', 'inrichting beheren')]);
+    expect(opslag.stand(vlietdorp).ontvangend.wmo).toBe('noord');
   });
 });
 
@@ -250,7 +314,7 @@ describe('teams van Jeugd (ADR-0042; R-041 van jeugd)', () => {
 
   it('een Jeugdteam aanmaken; hernoemen laat het domein staan', async () => {
     const team = await beheer.maakTeam(BRAM, { naam: 'Jeugd Oost', domein: 'jeugd' });
-    expect(team).toEqual({ id: 'team-1', naam: 'Jeugd Oost', domein: 'jeugd', leden: [] });
+    expect(team).toEqual({ id: 'team-1', naam: 'Jeugd Oost', domein: 'jeugd', ontvangtNieuweZaken: false, leden: [] });
     expect(await beheer.hernoemTeam(BRAM, 'team-1', { naam: 'Jeugd Zuid' })).toEqual({ ...team, naam: 'Jeugd Zuid' });
   });
 

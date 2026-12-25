@@ -245,3 +245,25 @@ en krijgen hetzelfde doel.
   `ooit_ingelogd` alleen lezen (migratie 0070; ADR-0027, aanvulling van dezelfde dag).
 - Een typefout in een ID (BH4) valt zo op. Het blijft mogelijk om zo iemand lid te maken: een nieuwe collega heeft ook nog niet
   ingelogd.
+
+## Aanvulling (2026-12-25): welk team nieuwe zaken krijgt (AUD-017)
+
+- Status: besloten. Akkoord van Matthijs op 2026-12-24 op het voorstel "zelf beheren".
+- De beheerder kiest per domein één team dat nieuwe zaken krijgt: `POST /beheer/teams/:team/nieuwe-zaken`. Hij wijst het nieuwe team aan; er is
+  dus altijd precies één. Zaken die er al zijn, blijven waar ze zijn. De lijst van teams zegt per team of het nieuwe zaken krijgt.
+- **Waar het staat**: `gemeente_instelling.wmo_team` (nieuw, migratie 0075, begint bij het standaardteam) en `jeugdteam` (migratie 0045).
+- **Alleen een team met een teamleider** [P]. Zonder teamleider ziet niemand wat er binnenkomt. De laatste teamleider kan niet weg (BH8), dus
+  daarna blijft het kloppen.
+- **Jeugd aanzetten kan niet via deze keuze** [P]. Een leeg `jeugdteam` betekent dat Jeugd uit staat; er hoort meer bij, zoals producten en een
+  mandaat.
+- **Het doel** is `inrichting beheren` en niet `toegang inrichten`: de keuze zegt waar zaken binnenkomen, niet wie bij welke zaak mag. De rol
+  `beheerder` krijgt dat doel erbij, alleen voor deze handeling.
+- **De rechten**: `teambeheer_<gemeente>` leest en wijzigt precies die twee kolommen van de instelling. De triggers van ADR-0051 leggen de
+  wijziging vast; daarvoor mag de rol hun schrijffunctie uitvoeren, die alleen binnen een trigger werkt. De geschiedenis zelf blijft dicht.
+- **Na een herstel uit een back-up**:
+  - Een zaak ligt bij het team dat haar vlak ervoor had, net als bij de consulent (aanvulling 2026-12-23).
+  - Bestond dat team nog niet in de back-up, dan komt het terug zonder leden. De beheerder krijgt het op de lijst.
+  - Weet de database niet meer naar welk team een zaak ging, dan komt ze bij een nieuw team zonder leden: "Na herstel: team nagaan". Zo houdt het
+    oude team geen toegang. De beheerder wijst een teamleider aan, en die draagt de zaak over.
+  - Welk team nieuwe zaken krijgt, gaat terug naar de keuze in de back-up, zoals de rest van de inrichting.
+- **Omkeerbaarheid**: hoog zolang niemand een ander team koos. Daarna weigert migratie 0075 terug te gaan, want de keuze zou verdwijnen. [F]

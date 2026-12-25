@@ -11,11 +11,11 @@ import { type FormEvent, type ReactNode, useEffect, useId, useRef, useState } fr
 import { metPeildatum } from './adres';
 import { BffFout } from './bff/basis';
 import { HERVERDEELREDENEN } from './bff/herverdelen';
-import { haalMijnTeams, type MijnTeam, type MijnTeams } from './bff/mijn-teams';
+import { haalMijnTeams, type MijnTeams } from './bff/mijn-teams';
 import { draagOver, type Overdracht } from './bff/overdragen';
 import { MAX_TOELICHTING, WOORDEN_BIJ_REDEN } from './herverdeeleisen';
 import { foutBijOverdragen, type Overdrachtveld } from './overdrachtfouten';
-import { type Keuze, teamnamen } from './teamnamen';
+import { type Keuze, teamnamen, teamkeuzes } from './teamnamen';
 import { useWaarschuwBijVertrek } from './useWaarschuwBijVertrek';
 
 // Werk overdragen (T3; R-010, R-022; ADR-0027; plan-werkplek-herverdelen-en-overdragen.md): de teamleider draagt in
@@ -41,15 +41,6 @@ type Teams = { soort: 'laden' } | { soort: 'binnen'; teams: MijnTeams } | { soor
 
 /** Wat er in de uitkomst staat, op de vaste plek boven het formulier. */
 type Uitkomst = { soort: 'bevestiging' | 'fout'; inhoud: ReactNode } | undefined;
-
-/** De teams voor de keuzelijst, op naam; bij twee teams met dezelfde naam zegt de keuzelijst dat, zonder ID. */
-function teamkeuzes(teams: readonly MijnTeam[]): Keuze[] {
-  return teams.map((t, i) => {
-    const zelfde = teams.filter((ander) => ander.naam === t.naam).length;
-    const nummer = teams.slice(0, i + 1).filter((ander) => ander.naam === t.naam).length;
-    return { id: t.id, label: zelfde > 1 ? `${t.naam} (${nummer} van ${zelfde} met deze naam)` : t.naam };
-  });
-}
 
 /** "M-2", "M-2 en M-5", "M-2, M-5 en M-8". */
 function opsomming(nummers: readonly string[]): string {

@@ -11,10 +11,18 @@ export interface Collega {
   readonly naam: string | null;
 }
 
+/** Alleen het ID en de naam: niets over wie er in dat team zit. */
+export interface AnderTeam {
+  readonly id: string;
+  readonly naam: string;
+}
+
 export interface MijnTeam {
   readonly id: string;
   readonly naam: string;
   readonly consulenten: readonly Collega[];
+  /** De andere teams van de Wmo met een teamleider: daar kan een melding van dit team heen (R-010, AUD-017). */
+  readonly andereTeams: readonly AnderTeam[];
 }
 
 export interface MijnTeams {
@@ -27,12 +35,14 @@ export interface MijnTeams {
  */
 export const MIJN_TEAMS_VELDEN = {
   antwoord: ['teams'],
-  team: ['id', 'naam', 'consulenten'],
+  team: ['id', 'naam', 'consulenten', 'andereTeams'],
   consulent: ['id', 'naam'],
+  anderTeam: ['id', 'naam'],
 } as const satisfies {
   readonly antwoord: readonly (keyof MijnTeams)[];
   readonly team: readonly (keyof MijnTeam)[];
   readonly consulent: readonly (keyof Collega)[];
+  readonly anderTeam: readonly (keyof AnderTeam)[];
 };
 
 const DOEL: Doel = 'werk verdelen';
@@ -57,6 +67,7 @@ export class MijnTeamsBekijken {
       if (ids.length === 0) return { teams: [] };
 
       const leden = await opslag.ledenVan(ids);
+      const bestemmingen = (await opslag.teamsMetTeamleider()).sort(opNaamDanId);
       const teams = (await opslag.teams(ids))
         .filter((team) => ids.includes(team.id))
         .sort(opNaamDanId)
@@ -64,6 +75,7 @@ export class MijnTeamsBekijken {
           id: team.id,
           naam: team.naam,
           consulenten: consulentenVan(team.id, leden).map(({ id, naam }): Collega => ({ id, naam })),
+          andereTeams: bestemmingen.filter((b) => b.id !== team.id).map(({ id, naam }) => ({ id, naam })),
         }));
 
       for (const team of teams) {

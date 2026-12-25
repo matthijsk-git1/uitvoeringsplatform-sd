@@ -181,6 +181,28 @@ Toegang tot één melding blijft alleen via de toewijzing lopen (T3, ADR-0015, A
   migratie 0007 (zonder tijdstip van ontvangst) doen niet mee.
 - **Omkeerbaarheid**: hoog. De ronde kan uit de module; er hangt geen gegeven aan. [F]
 
+## Aanvulling (2026-12-25): een zaak naar een ander team (AUD-017)
+
+- Status: besloten. Akkoord van Matthijs op 2026-12-24 op het voorstel "zelf beheren".
+- Aanleiding [F]: een zaak bleef altijd bij het team waar ze binnenkwam. Een tweede team aanmaken kon, maar er kwam nooit werk.
+- De teamleider van het team waar de zaak ligt, kiest een ander team van hetzelfde domein en geeft een reden. Dat geldt voor een melding en voor een
+  aanvraag jeugdhulp. De teamleider van het andere team wijst haar daarna toe.
+- **De toegang** volgt uit wat er al was: een teamleider ziet de zaken van zijn teams, een consulent wat aan hem is toegewezen (ADR-0020). De
+  zaak krijgt het andere team en geen consulent, dus het oude team kan er in dezelfde transactie niet meer bij.
+- **De geschiedenis** staat in de tabellen die er al waren, `toewijzing` en `jeugdtoewijzing`: een rij zonder consulent, met `van_team`,
+  `naar_team` en de reden (migratie 0075). Niet gekozen: een eigen tabel. Dan staat wie de zaak wanneer had op twee plekken.
+- **Een eigen lijst met redenen** [P]: `hoort bij een ander team`, `te hoge belasting` en `anders`.
+- **Alleen naar een team met een teamleider** [P]. Anders ziet niemand de zaak.
+- **Het systeem verdeelt haar niet opnieuw** [P], ook niet als het andere team een verdeelregel heeft: er staat al een beslissing in de
+  geschiedenis, en die nam een mens. Het andere team krijgt geen seintje; de zaak staat bij de teamleider in de lijst, zonder consulent.
+- **De app-rol** mag daarvoor de kolom `team` van `melding` en `jeugdaanvraag` bijwerken. Een trigger weigert een team van een ander domein.
+- **Weigeringen en gelijktijdigheid** zijn die van herverdelen: de lock op het eigen team, `van` in het verzoek, en 404, 409 of 422 met een
+  auditregel.
+- De lijst van andere teams (ID en naam) komt mee in `GET /mijn-teams` en `GET /jeugd/teams`: teams van hetzelfde domein met een teamleider,
+  zonder hun leden. Zo is er geen route die zegt welke teams er bestaan aan wie geen teamleider is.
+- Niet gekozen: het team van een zaak kiezen op wijk of postcode. Daar is geen bron voor (R-009).
+- **Omkeerbaarheid**: gemiddeld. De route kan weg; de rijen in de geschiedenis blijven, en migratie 0075 weigert terug te gaan zolang ze er zijn. [F]
+
 ## Gevolgen
 
 - Positief: elke toewijzing is uit te leggen (welke regel, welke versie, of welke reden en wie); de

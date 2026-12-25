@@ -1,6 +1,7 @@
 import type { AuditRegel } from '../../audit/audittrail.js';
 import type { Doel } from '../../autorisatie/domain/doel.js';
 import type { Inhoudfout } from '../../documentinhoud/domain/inhoud.js';
+import type { Teamoverdrachtfout } from '../../herverdeling/domain/ander-team.js';
 import type { Documentfout } from '../domain/document.js';
 import {
   type Consulentfout,
@@ -41,11 +42,11 @@ export class OngeldigeInvoer extends Error {
 }
 
 /**
- * De invoerfouten van een document toevoegen (R-018), herverdelen en overdragen (R-010) als vaste waarden (ADR-0028,
- * aanvulling 2026-12-04; #255). Productkeuze, geen wettelijke eis: spoor 4, stap 1 van
+ * De invoerfouten van een document toevoegen (R-018), herverdelen en overdragen, ook aan een ander team (R-010), als vaste
+ * waarden (ADR-0028, aanvulling 2026-12-04; #255). Productkeuze, geen wettelijke eis: spoor 4, stap 1 van
  * docs/ontwerp/plan-achterstand-in-sporen.md, met akkoord van Matthijs op 2026-12-03.
  */
-export type Invoerreden = Documentfout | Inhoudfout | Redenfout | Consulentfout;
+export type Invoerreden = Documentfout | Inhoudfout | Redenfout | Consulentfout | Teamoverdrachtfout;
 
 /**
  * Een invoerfout (422) waarvan de API de fout ook als veld `reden` geeft, naast de zin in `message`. Zo hoeft de
@@ -122,8 +123,11 @@ export class MeldingHerverdelen {
           if (!isTeamleiderVanTeam(await opslag.teamrollenVan(melding.team, teamleider.id))) {
             return weiger('niet gevonden');
           }
-          // Besluit 11: de toewijzing zoals de teamleider haar zag, vergeleken met die na de lock op het team.
-          if (!zelfdeToewijzing(invoer.van, melding.toegewezenAan)) return weiger(new ToewijzingVeranderd());
+          // Besluit 11: de toewijzing zoals de teamleider haar zag, vergeleken met die na de lock op het team. Ging de melding
+          // intussen naar een ander team (AUD-017), dan geldt die lock niet voor dat team.
+          if (melding.team !== eerst.team || !zelfdeToewijzing(invoer.van, melding.toegewezenAan)) {
+            return weiger(new ToewijzingVeranderd());
+          }
 
           const reden = toetsReden(invoer.reden, invoer.toelichting);
           if (!reden.geldig) return weiger(new InvoerMetReden(reden.fout));

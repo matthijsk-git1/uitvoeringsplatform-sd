@@ -24,7 +24,14 @@ export const beheerLidSchema = z
   })
   .strict();
 export const beheerTeamSchema = z
-  .object({ id: z.string(), naam: z.string(), domein: z.enum(['wmo', 'jeugd']), leden: z.array(beheerLidSchema) })
+  .object({
+    id: z.string(),
+    naam: z.string(),
+    domein: z.enum(['wmo', 'jeugd']),
+    /** Of nieuwe meldingen (Wmo) of aanvragen (Jeugd) bij dit team binnenkomen: hoogstens één team per domein (AUD-017). */
+    ontvangtNieuweZaken: z.boolean(),
+    leden: z.array(beheerLidSchema),
+  })
   .strict();
 export const beheerTeamsSchema = z.object({ teams: z.array(beheerTeamSchema) }).strict();
 export const beheerMedewerkerSchema = z.object({ id: z.string(), naam: z.string(), ingelogd: z.boolean() }).strict();
@@ -105,6 +112,8 @@ export const voegLidToe = (id: string, medewerker: string, rol: Teamrol) =>
   wijzig('POST', `${team(id)}/leden`, { medewerker, rol });
 export const beeindigLid = (id: string, medewerker: string, rol: Teamrol) =>
   wijzig('POST', `${team(id)}/leden/beeindigen`, { medewerker, rol });
+/** Nieuwe zaken van het domein van dit team komen vanaf nu bij dit team binnen. */
+export const laatOntvangen = (id: string) => wijzig('POST', `${team(id)}/nieuwe-zaken`, {});
 export const voegMedewerkerToe = (id: string, naam: string) => wijzig('POST', '/api/beheer/medewerkers', { id, naam });
 export const wijzigNaam = (id: string, naam: string) =>
   wijzig('PUT', `/api/beheer/medewerkers/${encodeURIComponent(id)}/naam`, { naam });

@@ -85,6 +85,18 @@ export const scherm: Scherm = {
       klaar: herverdelen,
     },
     {
+      naam: 'ander-team',
+      beschrijving: 'De aanvraag naar een ander Jeugdteam: altijd met een reden, ook als nog niemand haar heeft',
+      adres: '/',
+      bff: { [TEAMS]: ok(jeugdteams) },
+      async handeling(pagina) {
+        await openToewijzen(pagina);
+        await toewijzen(pagina).getByRole('radio', { name: 'Naar een ander team' }).check();
+        await toewijzen(pagina).getByRole('combobox', { name: 'Team' }).selectOption('jeugd-oost');
+      },
+      klaar: (pagina) => toewijzen(pagina).getByRole('combobox', { name: 'Reden' }),
+    },
+    {
       naam: 'zonder-reden',
       beschrijving: 'Herverdelen zonder reden: de API weigert (422) en dat staat bij het veld',
       adres: '/',

@@ -167,8 +167,70 @@ describe('de teams', () => {
     const kaart = screen.getByRole('region', { name: 'Team aanmaken' });
 
     expect(within(kaart).getByText(/Een nieuw team krijgt nog geen zaken/).textContent).toBe(
-      'Een nieuw team krijgt nog geen zaken. Nieuwe meldingen en aanvragen komen altijd bij het vaste team van de Wmo of van Jeugd, en een zaak kan nog niet naar een ander team.',
+      'Een nieuw team krijgt nog geen zaken. Voeg eerst een teamleider toe. Daarna kun je nieuwe meldingen of aanvragen bij het team laten binnenkomen, en kan een teamleider er zaken naartoe brengen.',
     );
+  });
+
+  describe('welk team nieuwe zaken krijgt (AUD-017)', () => {
+    const ONTVANGEN = 'POST /api/beheer/teams/anker/nieuwe-zaken';
+    const KNOP = 'Laat nieuwe meldingen bij Anker binnenkomen';
+    const vraag = 'Nieuwe meldingen bij Anker laten binnenkomen?';
+
+    it('elk team zegt of nieuwe zaken er binnenkomen; alleen bij een ander team staat de knop', async () => {
+      bff.routes['GET /api/beheer/teams'] = ok({
+        teams: [...beheerTeams.teams, ...teamsVanTweeDomeinen.teams.filter((t) => t.domein === 'jeugd')],
+      });
+      render(<App />);
+
+      const kaart = async (naam: string) => within(await screen.findByRole('region', { name: naam }));
+      expect((await kaart('Team Noord')).getByText('Nieuwe meldingen komen bij dit team binnen.')).toBeTruthy();
+      expect((await kaart('Team Jeugd')).getByText('Nieuwe aanvragen komen bij dit team binnen.')).toBeTruthy();
+      expect((await kaart('Anker')).getByText('Nieuwe meldingen komen niet bij dit team binnen.')).toBeTruthy();
+      expect(screen.getAllByRole('button', { name: /^Laat nieuwe/ })).toHaveLength(1);
+      expect(screen.getByRole('button', { name: KNOP })).toBeTruthy();
+    });
+
+    it('eerst een vraag die zegt wat er gebeurt; ja wijzigt en haalt alles opnieuw op', async () => {
+      bff.routes[ONTVANGEN] = ok({ ...beheerTeams.teams[0], ontvangtNieuweZaken: true });
+      render(<App />);
+      fireEvent.click(await screen.findByRole('button', { name: KNOP }));
+
+      const bevestiging = screen.getByRole('region', { name: vraag });
+      expect(bevestiging.textContent).toContain('Meldingen die er al zijn, blijven waar ze zijn.');
+      expect(bff.verzoeken.some((v) => v.methode === 'POST')).toBe(false);
+      fireEvent.click(within(bevestiging).getByRole('button', { name: 'Ja, wijzigen' }));
+
+      expect(await screen.findByText('Nieuwe meldingen komen vanaf nu bij Anker binnen.')).toBeTruthy();
+      expect(lichaamVan('POST', '/api/beheer/teams/anker/nieuwe-zaken')).toEqual({});
+      expect(screen.queryByRole('region', { name: vraag })).toBeNull();
+    });
+
+    it('annuleren verandert niets, en de focus gaat terug naar de knop', async () => {
+      render(<App />);
+      fireEvent.click(await screen.findByRole('button', { name: KNOP }));
+      fireEvent.click(screen.getByRole('button', { name: 'Annuleren' }));
+
+      expect(bff.verzoeken.some((v) => v.methode === 'POST')).toBe(false);
+      await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: KNOP })));
+    });
+
+    it.each([
+      [
+        'team zonder teamleider',
+        'Dit team heeft geen teamleider, dus niemand kan het werk verdelen. Voeg eerst een teamleider toe.',
+      ],
+      ['domein staat uit', 'Jeugd staat bij deze gemeente nog niet aan. Dat regelt de leverancier.'],
+    ])('%s: de API weigert, en het scherm zegt wat er eerst moet', async (reden, tekst) => {
+      bff.routes[ONTVANGEN] = ongeldig(reden);
+      render(<App />);
+      fireEvent.click(await screen.findByRole('button', { name: KNOP }));
+      fireEvent.click(screen.getByRole('button', { name: 'Ja, wijzigen' }));
+
+      const alert = await screen.findByRole('alert');
+      expect(alert.textContent).toBe(`Er is niets veranderd. ${tekst}`);
+      expect(screen.getByRole('region', { name: 'Anker' }).contains(alert)).toBe(true);
+      await waitFor(() => expect(document.activeElement?.contains(alert)).toBe(true));
+    });
   });
 
   it('een team van Jeugd aanmaken: het domein gaat mee (ADR-0042)', async () => {

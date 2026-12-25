@@ -6,6 +6,7 @@ import type { GemeenteDatabases } from '../../../gemeente/gemeente-databases.js'
 import { vertaalLockTimeout } from '../../../bezet/lock-timeout.js';
 import { wmoOpenWerk } from '../../../wmo-melding/adapters/database/open-werk.js';
 import { jeugdOpenWerk } from '../../../jeugd/adapters/database/open-werk.js';
+import type { Doel } from '../../../autorisatie/domain/doel.js';
 import { DOMEINEN, type Domein } from '../../../autorisatie/domain/doelomschrijving.js';
 import { parseRolInTeam } from '../../../autorisatie/domain/teamrollen.js';
 import type { Beheeropslag, Beheertransacties, MedewerkerRij, TeamRij } from '../../application/poorten.js';
@@ -25,10 +26,27 @@ const OPEN_WERK_PER_DOMEIN: readonly ((
   medewerker: string,
 ) => Promise<number>)[] = [wmoOpenWerk, jeugdOpenWerk];
 
-function teamUit(rij: { id: string; naam: string; domein: string }): TeamRij {
+/** Waar de instelling het ontvangende team van een domein bewaart (AUD-017). */
+const ONTVANGEND_TEAM = { wmo: 'wmo_team', jeugd: 'jeugdteam' } as const satisfies Readonly<Record<Domein, string>>;
+
+const teamsMetOntvangst = (trx: Transaction<Schema>) =>
+  trx
+    .selectFrom('team as t')
+    .leftJoin('gemeente_instelling as i', (join) =>
+      join.on((eb) => eb.or([eb('i.wmo_team', '=', eb.ref('t.id')), eb('i.jeugdteam', '=', eb.ref('t.id'))])),
+    )
+    .select(['t.id', 't.naam', 't.domein', 'i.wmo_team', 'i.jeugdteam']);
+
+function teamUit(rij: {
+  id: string;
+  naam: string;
+  domein: string;
+  wmo_team: string | null;
+  jeugdteam: string | null;
+}): TeamRij {
   const domein = DOMEINEN.find((d): d is Domein => d === rij.domein);
   if (domein === undefined) throw new Error(`Onbekend domein van een team: ${JSON.stringify(rij.domein)}`);
-  return { id: rij.id, naam: rij.naam, domein };
+  return { id: rij.id, naam: rij.naam, domein, ontvangtNieuweZaken: rij[ONTVANGEND_TEAM[domein]] === rij.id };
 }
 
 const medewerkersMetInlog = (trx: Transaction<Schema>) =>
@@ -43,6 +61,11 @@ const medewerkerUit = (rij: { id: string; weergavenaam: string; ingelogd: string
   ingelogd: rij.ingelogd !== null,
 });
 
+/** Het doel waarmee de triggers vastleggen: teams en leden (migratie 0026) een ander dan de inrichting (migratie 0065). */
+async function zetDoel(trx: Transaction<Schema>, doel: Doel): Promise<void> {
+  await sql`select set_config('uitvoeringsplatform.doel', ${doel}, true)`.execute(trx);
+}
+
 function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Beheeropslag {
   return {
     // Dezelfde sleutel als verdelen, herverdelen en overdragen (`verdeel-opslag.ts`): ze wachten op elkaar (BE-T3).
@@ -52,9 +75,9 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Beheeropslag 
     vergrendelMedewerker: async (medewerker) => {
       await sql`select pg_advisory_xact_lock(hashtextextended(${`medewerker:${medewerker}`}, 0))`.execute(trx);
     },
-    teams: async () => (await trx.selectFrom('team').select(['id', 'naam', 'domein']).execute()).map(teamUit),
+    teams: async () => (await teamsMetOntvangst(trx).execute()).map(teamUit),
     team: async (id) => {
-      const rij = await trx.selectFrom('team').select(['id', 'naam', 'domein']).where('id', '=', id).executeTakeFirst();
+      const rij = await teamsMetOntvangst(trx).where('t.id', '=', id).executeTakeFirst();
       return rij && teamUit(rij);
     },
     leden: async (teams) => {
@@ -89,6 +112,18 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Beheeropslag 
       let aantal = 0;
       for (const tel of OPEN_WERK_PER_DOMEIN) aantal += await tel(trx, team, medewerker);
       return aantal;
+    },
+    ontvangendTeam: async (domein) => {
+      const rij = await trx.selectFrom('gemeente_instelling').select(['wmo_team', 'jeugdteam']).executeTakeFirst();
+      return rij?.[ONTVANGEND_TEAM[domein]] ?? null;
+    },
+    kiesOntvangendTeam: async (domein, team) => {
+      await zetDoel(trx, 'inrichting beheren');
+      await trx
+        .updateTable('gemeente_instelling')
+        .set(domein === 'wmo' ? { wmo_team: team } : { jeugdteam: team })
+        .execute();
+      await zetDoel(trx, 'toegang inrichten');
     },
     maakTeam: async (team) => {
       await trx.insertInto('team').values(team).execute();
@@ -138,8 +173,8 @@ export class BeheerOpslag implements Beheertransacties {
         .voor(gemeente)
         .transaction()
         .execute(async (trx) => {
-          await sql`select set_config('uitvoeringsplatform.actor', ${actor}, true),
-            set_config('uitvoeringsplatform.doel', 'toegang inrichten', true)`.execute(trx);
+          await sql`select set_config('uitvoeringsplatform.actor', ${actor}, true)`.execute(trx);
+          await zetDoel(trx, 'toegang inrichten');
           return werk(opslagIn(trx, gemeente));
         }),
     );

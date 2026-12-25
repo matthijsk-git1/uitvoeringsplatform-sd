@@ -56,3 +56,10 @@ Optie A, met migratie 0065.
 - [Q] Hoelang de geschiedenis bewaard blijft: archivaris, samen met die van teams (BE-A5 in `docs/dreigingsmodel/beheer.md`).
 - [Q] De grondslag van het doel `inrichting beheren`: privacy officer, met BE-A2.
 - Omkeerbaarheid: hoog. Down haalt de triggers en de geschiedenis weg; de stand en de auditregels blijven.
+
+## Aanvulling (2026-12-25): de beheerder wijzigt één onderdeel zelf (AUD-017)
+
+- De beheerder kiest welk team nieuwe zaken krijgt (ADR-0035, aanvulling van dezelfde dag; akkoord van Matthijs op 2026-12-24). Daarmee hoort het
+  doel `inrichting beheren` ook bij de rol `beheerder`, en alleen voor die keuze.
+- `teambeheer_<gemeente>` mag de schrijffunctie van de geschiedenis uitvoeren. Die werkt alleen binnen een trigger, dus los aanroepen geeft een
+  fout. Lezen of wijzigen mag de rol de geschiedenis niet (`migratie-0065.integratie.test.ts`).

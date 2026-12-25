@@ -21,6 +21,7 @@ import {
   haalBeheerMedewerkers,
   haalBeheerTeams,
   hernoemTeam,
+  laatOntvangen,
   maakTeam,
   type Teamrol,
   TEAMROLLEN,
@@ -53,6 +54,9 @@ const ROLWOORD: Record<Teamrol, string> = {
 
 const DOMEINWOORD: Record<Domein, string> = { wmo: 'Wmo', jeugd: 'Jeugd' };
 
+/** Hoe de zaken van een domein heten. */
+const ZAKEN: Record<Domein, string> = { wmo: 'meldingen', jeugd: 'aanvragen' };
+
 const metHoofdletter = (woord: string): string => woord.charAt(0).toUpperCase() + woord.slice(1);
 
 /** De redenen van een 422 in woorden (`BEHEERFOUTEN` in apps/api/src/beheer/domain/beheer.ts). */
@@ -66,6 +70,9 @@ export const WOORDEN_BIJ_REDEN: Record<string, string> = {
     'te dragen.',
   'laatste teamleider': 'Dit is de laatste teamleider van het team. Maak eerst iemand anders teamleider.',
   'rol past niet bij het team': 'Deze rol hoort bij een ander domein dan dit team. Kies een andere rol.',
+  'team zonder teamleider':
+    'Dit team heeft geen teamleider, dus niemand kan het werk verdelen. Voeg eerst een teamleider toe.',
+  'domein staat uit': 'Jeugd staat bij deze gemeente nog niet aan. Dat regelt de leverancier.',
 };
 
 type Gegevens =
@@ -250,10 +257,17 @@ function Teamkaart({
   voerUit,
 }: Handelprops & { team: BeheerTeam; medewerkers: readonly BeheerMedewerker[] }) {
   const id = useId();
-  const plek = { leden: `${id}-leden`, lid: `${id}-lid`, hernoem: `${id}-hernoem` };
+  const plek = {
+    leden: `${id}-leden`,
+    lid: `${id}-lid`,
+    hernoem: `${id}-hernoem`,
+    nieuweZaken: `${id}-nieuwe-zaken`,
+  };
   const focusNa = useFocusNa();
   /** Het lid over wie de vraag openstaat of zijn lidmaatschap eindigt. */
   const [teBeeindigen, zetTeBeeindigen] = useState<Lid>();
+  /** Of de vraag openstaat of nieuwe zaken naar dit team gaan. */
+  const [vraagtOntvangen, zetVraagtOntvangen] = useState(false);
   const [medewerker, zetMedewerker] = useState('');
   const [rol, zetRol] = useState('');
   const [naam, zetNaam] = useState('');
@@ -299,9 +313,54 @@ function Teamkaart({
     zetTeBeeindigen(undefined);
   }
 
+  const zaken = ZAKEN[team.domein];
+  const ontvangknop = `${id}-ontvang`;
+
+  async function ontvang() {
+    await voerUit(() => laatOntvangen(team.id), `Nieuwe ${zaken} komen vanaf nu bij ${team.naam} binnen.`, {
+      plek: plek.nieuweZaken,
+      vormfout: 'Vernieuw de pagina.',
+    });
+    zetVraagtOntvangen(false);
+  }
+
   return (
     <Kaart titel={team.naam} kopniveau={3}>
       <Paragraph>Domein: {DOMEINWOORD[team.domein]}.</Paragraph>
+      {team.ontvangtNieuweZaken ? (
+        <Paragraph>Nieuwe {zaken} komen bij dit team binnen.</Paragraph>
+      ) : (
+        <>
+          <Paragraph>Nieuwe {zaken} komen niet bij dit team binnen.</Paragraph>
+          {vraagtOntvangen ? (
+            <Bevestiging
+              kop={`Nieuwe ${zaken} bij ${team.naam} laten binnenkomen?`}
+              niveau={4}
+              ja="Ja, wijzigen"
+              bezig={bezig}
+              onJa={() => void ontvang()}
+              onAnnuleren={() => {
+                zetVraagtOntvangen(false);
+                focusNa(ontvangknop);
+              }}
+            >
+              Dat gaat meteen in, en het geldt voor één team tegelijk: het team dat ze nu krijgt, krijgt ze dan niet
+              meer. {metHoofdletter(zaken)} die er al zijn, blijven waar ze zijn.
+            </Bevestiging>
+          ) : (
+            <Button
+              id={ontvangknop}
+              purpose="secondary"
+              disabled={bezig}
+              aria-label={`Laat nieuwe ${zaken} bij ${team.naam} binnenkomen`}
+              onClick={bezig ? undefined : () => zetVraagtOntvangen(true)}
+            >
+              Laat nieuwe {zaken} hier binnenkomen
+            </Button>
+          )}
+          <Foutmelding plek={plek.nieuweZaken} fout={fout} />
+        </>
+      )}
       {team.leden.some((lid) => !lid.ingelogd) && (
         <Paragraph>
           {team.domein === 'wmo'
@@ -422,10 +481,9 @@ function TeamAanmaken({ bezig, fout, voerUit }: Handelprops) {
 
   return (
     <Kaart titel="Team aanmaken" kopniveau={3}>
-      {/* AUD-017: het ontvangende team staat vast (`STANDAARDTEAM` bij de Wmo, `jeugdteam` in de instelling bij Jeugd). */}
       <Paragraph>
-        Een nieuw team krijgt nog geen zaken. Nieuwe meldingen en aanvragen komen altijd bij het vaste team van de Wmo
-        of van Jeugd, en een zaak kan nog niet naar een ander team.
+        Een nieuw team krijgt nog geen zaken. Voeg eerst een teamleider toe. Daarna kun je nieuwe meldingen of aanvragen
+        bij het team laten binnenkomen, en kan een teamleider er zaken naartoe brengen.
       </Paragraph>
       <form aria-label="Team aanmaken" onSubmit={(e) => void maak(e)} noValidate>
         <Veld id={`${id}-naam`} label="Naam van het nieuwe team" fout={foutBijVeld(fout, `${id}-naam`)}>

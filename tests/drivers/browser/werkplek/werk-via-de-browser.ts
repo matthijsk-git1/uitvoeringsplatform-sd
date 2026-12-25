@@ -24,6 +24,7 @@ import {
   type Taak,
   type UitkomstAfhandelen,
   type UitkomstHerverdelen,
+  type UitkomstNaarAnderTeam,
   type UitkomstOverdragen,
   type UitkomstInzien,
   type UitkomstOppakken,
@@ -173,6 +174,10 @@ export class WerkMetHetPlatformViaDeBrowser extends WerkMetHetPlatform {
     return herverdelenscherm.herverdeel(this.#ingelogd, melding, naar, reden, toelichting);
   }
 
+  draagAanAnderTeamOver(melding: string, team: string, reden: string | null): Promise<UitkomstNaarAnderTeam> {
+    return herverdelenscherm.draagAanAnderTeamOver(this.#ingelogd, melding, team, reden);
+  }
+
   draagWerkOver(
     team: string,
     van: string,
@@ -217,6 +222,10 @@ export class WerkMetHetPlatformViaDeBrowser extends WerkMetHetPlatform {
 
   hernoemTeam(team: string, nieuweNaam: string): Promise<UitkomstBeheer> {
     return beheerscherm.hernoemTeam(this.#ingelogd, team, nieuweNaam);
+  }
+
+  laatNieuweMeldingenBinnenkomen(team: string): Promise<UitkomstBeheer> {
+    return beheerscherm.laatNieuweMeldingenBinnenkomen(this.#ingelogd, team);
   }
 
   voegLidToe(team: string, medewerker: string, rol: Teamrol): Promise<UitkomstBeheer> {

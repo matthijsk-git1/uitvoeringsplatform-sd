@@ -1,12 +1,15 @@
 import type { AuditRegel } from '../../audit/audittrail.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
 import { MeldingBezet } from '../../bezet/melding-bezet.js';
+import type { Domein } from '../../autorisatie/domain/doelomschrijving.js';
 import type { RolInTeam } from '../../autorisatie/domain/teamrollen.js';
 import type { Beheeropslag, Beheertransacties, MedewerkerRij, TeamRij } from './poorten.js';
 
 /** De stand van één gemeente in het geheugen. Synthetisch. */
 export interface Stand {
-  teams: TeamRij[];
+  teams: Omit<TeamRij, 'ontvangtNieuweZaken'>[];
+  /** Het ontvangende team per domein; null als het domein uit staat (AUD-017). */
+  ontvangend: Record<Domein, string | null>;
   leden: { team: string; medewerker: string; rol: RolInTeam }[];
   medewerkers: Pick<MedewerkerRij, 'id' | 'naam'>[];
   /** De ID's van wie ooit inlogde (AUD-018). */
@@ -15,7 +18,14 @@ export interface Stand {
   open: Record<string, number>;
 }
 
-export const legeStand = (): Stand => ({ teams: [], leden: [], medewerkers: [], ingelogd: [], open: {} });
+export const legeStand = (): Stand => ({
+  teams: [],
+  ontvangend: { wmo: 'standaard', jeugd: null },
+  leden: [],
+  medewerkers: [],
+  ingelogd: [],
+  open: {},
+});
 
 /**
  * Beheertransacties in het geheugen, per gemeente. Een transactie werkt op een kopie en schrijft die pas terug als het
@@ -53,11 +63,20 @@ export class GeheugenBeheeropslag implements Beheertransacties {
       ...m,
       ingelogd: s.ingelogd.includes(m.id),
     });
+    const alsRij = (t: Omit<TeamRij, 'ontvangtNieuweZaken'>): TeamRij => ({
+      ...t,
+      ontvangtNieuweZaken: s.ontvangend[t.domein] === t.id,
+    });
     const opslag: Beheeropslag = {
       vergrendelTeam: (team) => vergrendel(`team:${team}`),
       vergrendelMedewerker: (m) => vergrendel(`medewerker:${m}`),
-      teams: async () => s.teams.map((t) => ({ ...t })),
-      team: async (id) => s.teams.find((t) => t.id === id),
+      teams: async () => s.teams.map(alsRij),
+      team: async (id) => s.teams.filter((t) => t.id === id).map(alsRij)[0],
+      ontvangendTeam: async (domein) => s.ontvangend[domein],
+      kiesOntvangendTeam: async (domein, team) => {
+        eis(`team:${team}`);
+        s.ontvangend[domein] = team;
+      },
       leden: async (teams) =>
         s.leden
           .filter((l) => teams.includes(l.team))

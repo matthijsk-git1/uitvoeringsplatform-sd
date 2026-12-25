@@ -173,7 +173,7 @@ Code verwijst naar het regel-ID.
     - inwoner: `eigen zaak volgen`, `melden`, `eigen melding volgen`, `reageren op eigen zaak`
       (R-015), `persoonlijk plan indienen` (R-020), `aanvraag doen` (R-025), en van Jeugd `jeugdhulp aanvragen` en
       `jeugd zaak volgen` (R-037 en R-039 van jeugd; ADR-0042, optie 3A)
-    - beheerder: `toegang inrichten` (R-023)
+    - beheerder: `toegang inrichten` (R-023) en `inrichting beheren` (kiezen welk team nieuwe zaken krijgt, R-023; AUD-017)
     - systeemactor: `persoon koppelen`, `werk verdelen` (R-009), `kennisgeving sturen` (R-021) en `levering door aanbieder` (R-031 van wmo-aanvraag; ADR-0038, optie 1A), en van Jeugd `jeugdhulp laten leveren` (R-044 van jeugd; ADR-0044)
     - beheerrol: `toegang inrichten`, `inrichting beheren` (R-050), `gegevens veiligstellen` en `bewaartermijn bewaken` (vernietigen als beheercommando, R-036 van archief; ADR-0041, optie 6A)
 
@@ -339,6 +339,7 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   wijk of caseload willen verdelen is praktijkwens (I-021, I-022), geen bron voor de rekenregel.
 - Geldig: vanaf 2026-10-22; productregel, geen wettelijke ingangsdatum.
 - Regel:
+  - Een nieuwe melding komt binnen bij het team dat de beheerder daarvoor koos (R-023), altijd één team tegelijk (AUD-017).
   - Elk team kan één verdeelregel hebben, met oplopende versies; de hoogste versie geldt. Bij elke
     automatische toewijzing staan regel en versie vastgelegd (C-R04).
   - Op wijk (C-R01): de wijkcode van de melding wijst naar precies één consulent. Kent de regel de
@@ -364,6 +365,7 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
     geschiedenis van toewijzingen. Mislukt het weer, dan probeert een volgende ronde het opnieuw, zonder einde (GC-235).
     - Vond de regel eerder niemand, dan is de melding wel verdeeld: ze krijgt geen tweede ronde en geen tweede signaal (GC-041).
     - Krijgt een team later een verdeelregel, dan verdeelt de eerstvolgende ronde ook wat er bij dat team nog lag zonder consulent.
+    - Een melding die uit een ander team kwam (R-010), verdeelt het systeem niet: dat doet de teamleider.
   - Eén auditregel per verdeling: `toewijzen` of `toewijzen zonder consulent`, objecttype `melding`,
     actor de systeemactor, doel `werk verdelen`. Het signaal hoort bij die handeling (punt 11).
   - Toewijzen verandert de meldingsdatum en de onderzoekstermijn niet (R-001).
@@ -374,6 +376,7 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
     verdelen` en een eigen case (punt 1).
   - [Q] Wie het signaal opent en met welke audit; teams met meer of geen teamleiders (`twijfels-briefing-c.md`).
   - [Q] Wie afwezigheid vastlegt en hoe (`twijfels-briefing-c.md`); nu alleen testgegevens.
+  - [Q] Een team kiezen op wijk of postcode van de inwoner. Daar is geen bron voor, en de wijkcode ontbreekt nog (zie hierboven).
 - Golden cases: GC-038 t/m GC-043; GC-102; GC-228 (nog nooit ingelogd); GC-235 (alsnog verdelen); GC-040 en GC-042 en een afwezige consulent ook in
   `tests/specificaties/toewijzen-en-verdelen.feature` (goedgekeurd door Matthijs op 2026-12-08, uitgevoerd sinds
   2026-12-09, via de API en de browser; caseload, afwezigheid en de laatste toewijzing als testgegevens)
@@ -418,6 +421,16 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
     productregel [P], besluit 11 (Matthijs, 2026-12-05) en het verplichte veld (Matthijs, 2026-12-06), zoals `bijgewerkt`
     bij het verslag (B5); ADR-0027, aanvulling 2026-12-06; T6 en W7 in `docs/dreigingsmodel/verdelen.md`. Eerst de
     toets op teamleider en melding (`404`), dan deze, dan de invoer (`422`). GC-126.
+  - **Naar een ander team** [P] (AUD-017, akkoord van Matthijs op 2026-12-24; ADR-0027, aanvulling 2026-12-25): de teamleider van het team
+    waar de melding ligt, draagt haar over aan een ander team van de Wmo, met een reden (GC-236).
+    - Het andere team heeft een teamleider. Anders ziet niemand de melding: ze heeft na de overdracht geen consulent.
+    - Een eigen lijst met redenen: `hoort bij een ander team`, `te hoge belasting` en `anders`; bij `anders` een toelichting. Dat een
+      consulent afwezig is, is een reden om hem te vervangen, niet om de melding weg te brengen.
+    - In één transactie: het andere team, geen consulent, een rij `ander team` in de geschiedenis met beide teams en de reden, en één
+      auditregel `aan ander team overdragen`. Het oude team kan er daarna niet meer bij. Een taak komt er pas als de teamleider daar toewijst.
+    - Weigeren zoals bij herverdelen: 404, 409 `toewijzing veranderd` of 422, elk met een auditregel `aan ander team overdragen geweigerd`.
+      Een team van een ander domein is een 404.
+    - Terug kan ook: dan draagt de teamleider van het andere team haar over.
   - Een teamleider die in hetzelfde team ook consulent is, mag een melding naar zichzelf herverdelen,
     en het werk van een andere consulent aan zichzelf overdragen.
     Het blijft zichtbaar in de audit en in de geschiedenis, met een reden. Eigen productregel [P], geen
@@ -425,6 +438,7 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
     `docs/dreigingsmodel/verdelen.md`.
   - Status, meldingsdatum en onderzoekstermijn blijven gelijk (R-001).
 - Open vragen:
+  - [Q] Kan de teamleider van het andere team een melding weigeren? Nu niet: hij kan haar alleen terugbrengen.
   - [Q] Herverdelen van een `afgerond`e melding: nu niet apart behandeld (vervolgcases in GC-044).
   - [Q] Houdt de afwezige consulent toegang tot een afgeronde melding (GC-047,
     `twijfels-briefing-c.md`)? Een besluit over T3.
@@ -438,14 +452,16 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
     409, elk met een auditregel `taak afhandelen geweigerd` (ADR-0029, aanvulling 2026-12-05). [P] De namen van de
     handeling in het scherm en de audit liggen ter beoordeling voor. [Q] Wanneer de consulent haar afhandelt, zegt de
     regel niet: er is geen termijn.
-- Golden cases: GC-044 t/m GC-049; GC-075 tot en met GC-083 (overdragen), GC-100, GC-101 en GC-126 (herverdelen). Toewijzen door de teamleider (een melding
+- Golden cases: GC-044 t/m GC-049; GC-075 tot en met GC-083 (overdragen), GC-100, GC-101 en GC-126 (herverdelen); GC-236 (naar een ander team, ook in
+  `tests/specificaties/ander-team.feature`) en GC-239 (na een herstel). Toewijzen door de teamleider (een melding
   zonder consulent herverdelen, met reden "anders") in `tests/specificaties/toewijzen-en-verdelen.feature`, uitgevoerd
   sinds 2026-12-09. Herverdelen naar de huidige consulent en wat
   de vorige consulent daarna ziet in `tests/specificaties/herverdelen-aanvulling.feature` (goedgekeurd door Matthijs op
   2026-12-08, uitgevoerd sinds 2026-12-09, via de API en de werkplek). Werk overdragen in
   `tests/specificaties/overdragen.feature` (goedgekeurd door Matthijs op 2026-12-08, uitgevoerd sinds 2026-12-09: alle
   negen via de API, zes ook via de werkplek); met GC-075 tot en met GC-083
-- Code: `apps/api/src/herverdeling/domain/reden.ts` (de redenen en `toetsReden`, gedeeld met R-041);
+- Code: `apps/api/src/herverdeling/domain/reden.ts` (de redenen en `toetsReden`, gedeeld met R-041) en `ander-team.ts` (AUD-017), met de use case
+  `melding-aan-ander-team.ts`, de route `POST /meldingen/:id/ander-team` en migratie `0075-ander-team.ts`;
   `apps/api/src/wmo-melding/domain/herverdelen.ts` (`teOverdragen`, de invoerfouten van
   2026-11-13 in `naarHuidigeConsulent` en `overdrachtAanZelfde`, en `zelfdeToewijzing` van besluit 11); de use cases `melding-herverdelen.ts` en
   `werk-overdragen.ts`; de routes `POST /meldingen/:id/herverdelen` en `POST /teams/:team/overdragen`
@@ -937,9 +953,12 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   - Teamleiderschap geeft geen toegang tot de inhoud van een melding (T4, R-005).
   - Na een herstel uit een back-up geldt geen lidmaatschap dat er vlak vóór het herstel niet meer was (ADR-0035, aanvulling
     2026-12-23; besluit van Matthijs). [P]
+  - Een zaak ligt na een herstel bij het team dat haar vlak ervoor had (ADR-0035, aanvulling 2026-12-25). [P]
+  - Bij de eigen teams ziet de teamleider ook de andere teams van de Wmo met een teamleider, alleen met ID en naam: daar kan een melding heen
+    (R-010, AUD-017). [P]
 - Gebruikt door: de teamwerkvoorraad (T4), herverdelen en overdragen (R-010), en de eigen teams met hun consulenten
   (`GET /mijn-teams`, ADR-0034).
-- Golden cases: GC-016 en GC-017; GC-197 (na een herstel); GC-096 tot en met GC-099 (mijn teams); GC-044 t/m GC-046 via R-010; de scenario's in
+- Golden cases: GC-016 en GC-017; GC-197 en GC-239 (na een herstel); GC-096 tot en met GC-099 (mijn teams); GC-044 t/m GC-046 via R-010; de scenario's in
   `tests/specificaties/teamwerkvoorraad.feature`, en voor de eigen teams `tests/specificaties/mijn-teams.feature`
   (goedgekeurd door Matthijs op 2026-12-08, zonder golden case; uitgevoerd sinds 2026-12-08, via de API, en op één
   scenario na ook via de werkplek)
@@ -963,14 +982,19 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   - Een team hoort bij één domein, zonder opgave de Wmo, en dat verandert nooit (ADR-0042, migratie 0044). "Nog werk in
     dit team" telt elk domein mee en noemt er geen. De beheerder kiest het domein bij het aanmaken, en een lid krijgt een rol van
     dat domein; een andere rol wordt geweigerd (R-041 van jeugd, migratie 0046).
-  - Een nieuw team krijgt nog geen zaken: elke melding komt bij het standaardteam (migratie 0004) en elke aanvraag voor Jeugd bij
-    het team in de instelling van de gemeente, en een zaak kan niet naar een ander team. Het scherm zegt dat bij het aanmaken
-    [P] (AUD-017). [Q] Een ontvangend team per domein kiezen, en een zaak aan een ander team overdragen.
+  - **Welk team nieuwe zaken krijgt** [P] (AUD-017, akkoord van Matthijs op 2026-12-24; ADR-0035, aanvulling 2026-12-25): de beheerder kiest per
+    domein één team (GC-237). Nieuwe meldingen komen bij het gekozen team van de Wmo binnen, en nieuwe aanvragen jeugdhulp bij het
+    gekozen Jeugdteam. Zaken die er al zijn, blijven waar ze zijn.
+    - Alleen een team met een teamleider, anders 422 `team zonder teamleider`. De laatste teamleider gaat niet weg, dus dat blijft zo.
+    - Elke gemeente begint bij het standaardteam (migratie 0004). Een nieuw team krijgt dus niets tot de beheerder het kiest, of tot een
+      teamleider er een zaak naartoe brengt (R-010). Het scherm zegt dat bij het aanmaken.
+    - Staat Jeugd uit bij de gemeente, dan zet deze keuze het niet aan: 422 `domein staat uit`.
+    - Het doel is `inrichting beheren` (R-005). De wijziging staat in de geschiedenis van de inrichting (R-050), met de beheerder erbij.
   - De beheerder ziet bij elk lid en elke medewerker of er ooit met het account is ingelogd, zonder wanneer (AUD-018, akkoord van
     Matthijs op 2026-12-24) [P]. "Ooit" begint bij de eerste inlog in de werkplek; wie al als medewerker in de audittrail stond, telt
     ook als ingelogd. Een rol die in Keycloak ontbreekt of later vervalt, is zo niet te zien.
   - Elke wijziging komt in de geschiedenis en in de audit; de stand van nu bepaalt de toegang (BH5, BH6).
-- Golden cases: nog geen. De specificatie: `tests/specificaties/beheer.feature`, goedgekeurd door Matthijs op 2026-12-07, uitgevoerd sinds 2026-12-08 (via de API, en op drie scenario's na ook via de werkplek). Dat een beheerder geen andere rol
+- Golden cases: GC-237 (welk team nieuwe meldingen krijgt). De specificatie: `tests/specificaties/beheer.feature`, goedgekeurd door Matthijs op 2026-12-07, uitgevoerd sinds 2026-12-08 (via de API, en op drie scenario's na ook via de werkplek). Dat een beheerder geen andere rol
   heeft, regelt ADR-0035 (BH2), niet deze regel.
 - Code: het doel in `apps/api/src/autorisatie/domain/gedeelde-doelen.ts` en `rol-doel.ts`; de rol in
   `apps/api/src/authenticatie/token-controle.ts`; de regels in `apps/api/src/beheer/domain/beheer.ts` en de routes in

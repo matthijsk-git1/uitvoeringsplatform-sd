@@ -146,6 +146,7 @@ describe('de beheerder', () => {
           id: 'noord',
           naam: 'Team Noord',
           domein: 'wmo',
+          ontvangtNieuweZaken: false,
           leden: [{ medewerker: FATIMA, naam: 'Fatima Synthetisch', rol: 'consulent', ingelogd: false }],
         },
       ],
@@ -157,7 +158,9 @@ describe('de beheerder', () => {
 
   it('de beheerder van Heuvelstad ziet alleen Heuvelstad (BE-S2)', async () => {
     const antwoord = await vraag('GET', '/beheer/teams', await tokenVan(['beheerder'], 'heuvelstad'));
-    expect(await antwoord.json()).toEqual({ teams: [{ id: 'west', naam: 'Team West', domein: 'wmo', leden: [] }] });
+    expect(await antwoord.json()).toEqual({
+      teams: [{ id: 'west', naam: 'Team West', domein: 'wmo', ontvangtNieuweZaken: false, leden: [] }],
+    });
     const wijzig = await vraag('PUT', '/beheer/teams/noord/naam', await tokenVan(['beheerder'], 'heuvelstad'), {
       naam: 'Overgenomen',
     });
@@ -165,10 +168,29 @@ describe('de beheerder', () => {
     expect(opslag.stand(vlietdorp).teams).toEqual([{ id: 'noord', naam: 'Team Noord', domein: 'wmo' }]);
   });
 
+  it('POST /beheer/teams/:team/nieuwe-zaken: 422 zonder teamleider, 404 zonder team, 200 met het team (AUD-017)', async () => {
+    const kies = async (team: string) =>
+      vraag('POST', `/beheer/teams/${team}/nieuwe-zaken`, await tokenVan(['beheerder']));
+    const geweigerd = await kies('noord');
+    expect(geweigerd.status).toBe(422);
+    expect(await geweigerd.json()).toMatchObject({ reden: 'team zonder teamleider' });
+    expect((await kies('west')).status).toBe(404);
+    opslag.stand(vlietdorp).leden.push({ team: 'noord', medewerker: FATIMA, rol: 'teamleider' });
+    const gelukt = await kies('noord');
+    expect(gelukt.status).toBe(200);
+    expect(await gelukt.json()).toMatchObject({ id: 'noord', ontvangtNieuweZaken: true });
+  });
+
   it('POST /beheer/teams: 201 met het nieuwe team', async () => {
     const antwoord = await vraag('POST', '/beheer/teams', await tokenVan(['beheerder']), { naam: 'Team Oost' });
     expect(antwoord.status).toBe(201);
-    expect(await antwoord.json()).toEqual({ id: 'nieuw-team', naam: 'Team Oost', domein: 'wmo', leden: [] });
+    expect(await antwoord.json()).toEqual({
+      id: 'nieuw-team',
+      naam: 'Team Oost',
+      domein: 'wmo',
+      ontvangtNieuweZaken: false,
+      leden: [],
+    });
   });
 
   it('een fout in de inhoud: 422 met de reden als vaste waarde, en een auditregel', async () => {

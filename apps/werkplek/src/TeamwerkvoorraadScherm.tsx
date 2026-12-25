@@ -9,7 +9,7 @@ import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { Tabel } from '@uitvoeringsplatform/design-system/tabel';
 import { useCallback, useEffect, useState } from 'react';
 import { haalMijnTeams, type MijnTeams } from './bff/mijn-teams';
-import { herverdeel } from './bff/herverdelen';
+import { herverdeel, naarAnderTeam } from './bff/herverdelen';
 import { haalTeamwerkvoorraad, type Teamwerkvoorraad, type Teamwerkvoorraadregel } from './bff/teamwerkvoorraad';
 import { Emailsignaal } from './Emailsignaal';
 import { type Afloop, HerverdeelFormulier, handelingVoor } from './HerverdeelFormulier';
@@ -61,16 +61,12 @@ const formulierId = (melding: string) => `herverdelen-formulier-${melding}`;
 const BERICHT_ID = 'herverdelen-bericht';
 
 /** Wat er met de termijn gebeurt als deze melding naar een ander gaat. */
-function gevolgVanHerverdelen(melding: Teamwerkvoorraadregel): string {
-  const termijn =
-    melding.status === 'afgerond'
-      ? 'De melding blijft afgerond.'
-      : melding.termijnstatus === 'onderzoek uitgevoerd'
-        ? 'Het onderzoek is al uitgevoerd.'
-        : melding.termijn === 'beslistermijn'
-          ? 'De beslistermijn loopt door.'
-          : 'De termijn van het onderzoek loopt door.';
-  return `De consulent krijgt een taak voor de overdracht. ${termijn}`;
+function termijnBijVerdelen(melding: Teamwerkvoorraadregel): string {
+  if (melding.status === 'afgerond') return 'De melding blijft afgerond.';
+  if (melding.termijnstatus === 'onderzoek uitgevoerd') return 'Het onderzoek is al uitgevoerd.';
+  return melding.termijn === 'beslistermijn'
+    ? 'De beslistermijn loopt door.'
+    : 'De termijn van het onderzoek loopt door.';
 }
 
 export function TeamwerkvoorraadScherm({ peildatum }: { peildatum: string | undefined }) {
@@ -298,13 +294,15 @@ export function TeamwerkvoorraadScherm({ peildatum }: { peildatum: string | unde
                           zaak={m}
                           woord="melding"
                           verstuur={herverdeel}
+                          verstuurNaarTeam={naarAnderTeam}
                           metReden
-                          gevolg={gevolgVanHerverdelen(m)}
+                          gevolg="De consulent krijgt een taak voor de overdracht."
+                          termijn={termijnBijVerdelen(m)}
                           namen={namen}
                           bezig={bezig}
                           zetBezig={zetBezig}
                           onToelichting={zetMetToelichting}
-                          onAfloop={(uitkomst) => void afloop(m.id, handeling.gedaan, uitkomst)}
+                          onAfloop={(uitkomst, gedaan) => void afloop(m.id, gedaan, uitkomst)}
                         />
                       ),
                     };

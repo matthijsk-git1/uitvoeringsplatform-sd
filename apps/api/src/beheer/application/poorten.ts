@@ -15,6 +15,8 @@ export interface TeamRij {
   readonly naam: string;
   /** Het domein van het team; verandert nooit (ADR-0042). */
   readonly domein: Domein;
+  /** Of dit het team is dat de nieuwe zaken van zijn domein krijgt (AUD-017). */
+  readonly ontvangtNieuweZaken: boolean;
 }
 
 export interface LidRij {
@@ -54,7 +56,14 @@ export interface Beheeropslag {
    * meldingen met een status anders dan `afgerond` of met een open taak (ADR-0038, optie 6A).
    */
   openWerk(team: string, medewerker: string): Promise<number>;
-  maakTeam(team: TeamRij): Promise<void>;
+  /** Het team dat de nieuwe zaken van dit domein krijgt, of null als het domein uit staat (AUD-017). */
+  ontvangendTeam(domein: Domein): Promise<string | null>;
+  /**
+   * Kiest het team dat voortaan de nieuwe zaken van dit domein krijgt. De trigger van migratie 0065 legt de wijziging vast, met het doel
+   * `inrichting beheren`; is het dit team al, dan verandert er niets en komt er niets bij.
+   */
+  kiesOntvangendTeam(domein: Domein, team: string): Promise<void>;
+  maakTeam(team: Omit<TeamRij, 'ontvangtNieuweZaken'>): Promise<void>;
   hernoemTeam(team: Pick<TeamRij, 'id' | 'naam'>): Promise<void>;
   voegLidToe(team: string, medewerker: string, rol: RolInTeam): Promise<void>;
   beeindigLid(team: string, medewerker: string, rol: RolInTeam): Promise<void>;

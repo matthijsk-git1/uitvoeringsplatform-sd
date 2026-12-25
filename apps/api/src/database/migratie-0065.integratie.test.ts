@@ -244,15 +244,23 @@ describe('migratie 0065: de geschiedenis van de inrichting', () => {
     });
   });
 
-  it('geen enkele rol van de toepassing heeft rechten op de geschiedenis of de schrijffunctie', async () => {
-    const { rows } = await sql<{ rol: string }>`
-      select r.rolname as rol from pg_roles r
-      where r.rolname like '%\\_vlietdorp' and not r.rolsuper and (
-        has_function_privilege(r.oid, 'inrichting_schrijven(text, text, text, text, text, text, jsonb, jsonb)', 'EXECUTE')
-        or has_table_privilege(r.oid, 'inrichting_geschiedenis', 'SELECT, INSERT, UPDATE, DELETE, TRUNCATE'))`.execute(
-      db,
-    );
-    expect(rows).toEqual([]);
+  it('geen enkele rol van de toepassing leest of schrijft de geschiedenis; alleen het beheer kan bij de schrijffunctie', async () => {
+    const rollen = async (recht: ReturnType<typeof sql<boolean>>) =>
+      (
+        await sql<{ rol: string }>`select r.rolname as rol from pg_roles r
+          where r.rolname like '%\\_vlietdorp' and not r.rolsuper and ${recht}`.execute(db)
+      ).rows.map((r) => r.rol);
+    expect(
+      await rollen(
+        sql<boolean>`has_table_privilege(r.oid, 'inrichting_geschiedenis', 'SELECT, INSERT, UPDATE, DELETE, TRUNCATE')`,
+      ),
+    ).toEqual([]);
+    // Sinds migratie 0075 kiest de beheerder welk team nieuwe zaken krijgt; de functie werkt alleen binnen een trigger (hieronder).
+    expect(
+      await rollen(
+        sql<boolean>`has_function_privilege(r.oid, 'inrichting_schrijven(text, text, text, text, text, text, jsonb, jsonb)', 'EXECUTE')`,
+      ),
+    ).toEqual(['teambeheer_vlietdorp']);
   });
 
   it('de schrijffunctie werkt alleen vanuit de trigger, ook voor de beheerrol', async () => {

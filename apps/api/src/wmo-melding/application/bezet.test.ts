@@ -372,7 +372,6 @@ describe('lock bezet: MeldingBezet met één auditregel `... bezet` (ADR-0033, a
           koppelen,
           volgende,
           () => NU,
-          'standaard',
           async (_g, m) => {
             verdeeld.push(m);
           },
@@ -382,7 +381,6 @@ describe('lock bezet: MeldingBezet met één auditregel `... bezet` (ADR-0033, a
           koppelen,
           volgende,
           () => NU,
-          'standaard',
           async (_g, m) => {
             verdeeld.push(m);
           },

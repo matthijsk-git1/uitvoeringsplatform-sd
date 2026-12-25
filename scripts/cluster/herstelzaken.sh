@@ -12,7 +12,7 @@
 jeugdzaak_sql() { # merkteken, aanbieder die al bestaat
   local m="$1" aanbieder="$2"
   cat <<SQL
-insert into team (id, naam, domein) values ('$m-JT', 'Proefteam Jeugd', 'jeugd');
+insert into team (id, naam, domein) values ('$m-JT', 'Proefteam Jeugd', 'jeugd'), ('$m-JT0', 'Proefteam Jeugd van eerst', 'jeugd');
 insert into herkomst (id, soort) values ('$m-JH', 'brp');
 insert into persoon (id, voornamen, achternaam, geboortedatum, gegevens_herkomst) values
   ('$m-KIND', 'Kai', 'Synthetisch', '2019-05-01', '$m-JH'), ('$m-OUDER', 'Olga', 'Synthetisch', '1990-01-01', '$m-JH');
@@ -28,10 +28,11 @@ insert into jeugdbevoegdheid (id, ouder, jeugdige, aanvraag, handeling, bron, an
   ('$m-JV2', '$m-OUDER', '$m-KIND', '$m-JA', 'raadplegen', 'nagebootste gezagsbron', 'gezamenlijk ouderlijk gezag',
     'niet bevoegd', '2027-02-09T09:15:00Z', true);
 insert into jeugdinstemming (aanvraag, ouder, tijdstip) values ('$m-JA', '$m-OUDER', '2027-02-09T09:20:00Z');
-insert into jeugdtoewijzing (aanvraag, nummer, consulent, reden, toelichting, actor, tijdstip) values
-  ('$m-JA', 1, '$m-U1', null, null, '$m-U0', '2027-02-08T10:00:00Z'),
-  ('$m-JA', 2, '$m-U2', 'anders', 'Synthetische toelichting', '$m-U0', '2027-02-09T10:00:00Z');
-insert into jeugdoppakking (aanvraag, nummer, tijdstip) values ('$m-JA', 2, '2027-02-09T11:00:00Z');
+insert into jeugdtoewijzing (aanvraag, nummer, consulent, van_team, naar_team, reden, toelichting, actor, tijdstip) values
+  ('$m-JA', 1, '$m-U1', null, null, null, null, '$m-U0', '2027-02-08T10:00:00Z'),
+  ('$m-JA', 2, null, '$m-JT0', '$m-JT', 'anders', 'Synthetische toelichting', '$m-U0', '2027-02-09T09:30:00Z'),
+  ('$m-JA', 3, '$m-U2', null, null, null, null, '$m-U0', '2027-02-09T10:00:00Z');
+insert into jeugdoppakking (aanvraag, nummer, tijdstip) values ('$m-JA', 3, '2027-02-09T11:00:00Z');
 insert into jeugdblokkade (ouder, jeugdige, nummer, soort, reden, aanvraag, actor, tijdstip) values
   ('$m-OUDER', '$m-KIND', 1, 'geblokkeerd', 'uitspraak nog niet in de bron', '$m-JA', '$m-U2', '2027-02-09T12:00:00Z'),
   ('$m-OUDER', '$m-KIND', 2, 'opgeheven', null, '$m-JA', '$m-U2', '2027-02-10T12:00:00Z');
@@ -103,7 +104,7 @@ jeugdzaak_weg_sql() { # merkteken
   done
   echo "delete from jeugdaanvraag where id = '$m-JA'; delete from kennisgevingvoorkeur where id = '$m-JVK';
     delete from persoon where id in ('$m-KIND', '$m-OUDER'); delete from herkomst where id = '$m-JH';
-    delete from team where id = '$m-JT'"
+    delete from team where id in ('$m-JT', '$m-JT0')"
 }
 
 # Per tabel een regel `<tabel> <aantal> <vingerafdruk>` over de rijen waar het merkteken in staat. Zonder tweede argument elke

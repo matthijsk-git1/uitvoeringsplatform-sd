@@ -90,3 +90,10 @@ productkeuze. [F]
   op het scherm) krijgen er regels bij.
 - Omkeerbaarheid: goed. De tabel en de route zijn nieuw en worden alleen door de werkplek gelezen; weghalen kost
   een migratie en het scherm valt terug op ID's.
+
+## Aanvulling (2026-12-25): de andere teams (AUD-017)
+
+- Status: besloten. Akkoord van Matthijs op 2026-12-24 op het voorstel "zelf beheren".
+- `GET /mijn-teams` geeft per team één veld meer: `andereTeams`, de andere teams van de Wmo met een teamleider, elk met `id` en `naam`. Daar kan een
+  melding heen (ADR-0027, aanvulling 2026-12-25). `GET /jeugd/teams` geeft hetzelfde voor Jeugd.
+- Hun leden en hun werk staan er niet bij. De naam van een team is geen persoonsgegeven, dus er komt geen auditregel bij voor die teams.

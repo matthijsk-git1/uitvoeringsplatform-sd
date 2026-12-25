@@ -20,6 +20,7 @@ import {
   ProbeerEenTeamZonderNaamAanTeMaken,
   ProbeerLidmaatschapTeBeeindigen,
   ProbeerLidToeTeVoegen,
+  ProbeerNieuweMeldingenTeLatenBinnenkomen,
   ProbeerTeHernoemen,
   RedenVanDeWeigering,
   TeamVolgensDeGemeente,
@@ -41,8 +42,10 @@ import { TESTBEHEER } from './serenity.ts';
 // audittrail: de weigering van een team zonder naam heeft geen ID in het antwoord, en "niets over" telt alleen wat er
 // na de poging bij kwam.
 
-/** Het doel van elke beheerhandeling (R-005, ADR-0035). */
+/** Het doel van het beheer van teams en medewerkers (R-005, ADR-0035). */
 const DOEL = 'toegang inrichten';
+/** Waar nieuwe meldingen binnenkomen is inrichting, geen toegang (R-005; ADR-0035, aanvulling 2026-12-25). */
+const DOEL_INRICHTING = 'inrichting beheren';
 
 /** Welke handeling de API in de audit zet, met `geweigerd` erachter bij een weigering (teams-beheren.ts). */
 const HANDELING = {
@@ -50,6 +53,7 @@ const HANDELING = {
   hernoemen: 'team hernoemen',
   toevoegen: 'lid toevoegen',
   beeindigen: 'lidmaatschap beeindigen',
+  ontvangen: 'ontvangend team kiezen',
 } as const;
 
 const ROL = '(consulent|teamleider)';
@@ -153,6 +157,13 @@ When('{string} probeert {string} te hernoemen tot {string}', async (wie: string,
   return actorCalled(wie).attemptsTo(ProbeerTeHernoemen(team, naam));
 });
 
+When('{string} probeert nieuwe meldingen bij {string} te laten binnenkomen', async (wie: string, team: string) => {
+  await probeer(wie, { team }, HANDELING.ontvangen);
+  laatste.beheerdoel = DOEL_INRICHTING;
+  laatste.beheerobject = team;
+  return actorCalled(wie).attemptsTo(ProbeerNieuweMeldingenTeLatenBinnenkomen(team));
+});
+
 // "is ... consulent in", "is ... nog consulent in", "is ... geen consulent (meer) in", "is ... nog teamleider van".
 Then(
   new RegExp(`^is "([^"]+)" (nog |geen )?${ROL} (?:meer )?(?:in|van) "([^"]+)"$`),
@@ -192,6 +203,13 @@ Then('wordt dat geweigerd, omdat {string} dan geen teamleider meer heeft', (team
   zelfde(team);
   return actorCalled(bekend(laatste.consulent, 'beheerder')).attemptsTo(
     Ensure.that(RedenVanDeWeigering(), equals('laatste teamleider')),
+  );
+});
+
+Then('wordt dat geweigerd, omdat {string} geen teamleider heeft', (team: string) => {
+  zelfde(team);
+  return actorCalled(bekend(laatste.consulent, 'beheerder')).attemptsTo(
+    Ensure.that(RedenVanDeWeigering(), equals('team zonder teamleider')),
   );
 });
 
@@ -297,7 +315,10 @@ export const beheerGeweigerdInDeAudit = (gemeente: string) =>
   actorCalled(TESTBEHEER).attemptsTo(
     Ensure.that(
       NieuweAuditregelsVan(gemeente, bekend(laatste.consulent, 'beheerder')),
-      contain({ handeling: `${bekend(laatste.beheerhandeling, 'beheerhandeling')} geweigerd`, doel: DOEL }),
+      contain({
+        handeling: `${bekend(laatste.beheerhandeling, 'beheerhandeling')} geweigerd`,
+        doel: laatste.beheerdoel ?? DOEL,
+      }),
     ),
   );
 

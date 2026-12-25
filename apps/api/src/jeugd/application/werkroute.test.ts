@@ -173,6 +173,7 @@ describe('wat de teamleider ziet', () => {
     expect(teams[0]?.consulenten.map((c) => c.naam)).toEqual(['Jasmijn Synthetisch', 'Jelle Synthetisch']);
     for (const team of teams) {
       expect(Object.keys(team)).toEqual(JEUGDTEAM_VELDEN.team);
+      for (const ander of team.andereTeams) expect(Object.keys(ander)).toEqual(['id', 'naam']);
       for (const a of team.aanvragen) expect(Object.keys(a)).toEqual(JEUGDTEAM_VELDEN.aanvraag);
     }
     const alles = JSON.stringify(teams);
@@ -291,11 +292,107 @@ describe('herverdelen (V-J11)', () => {
   });
 });
 
+describe('naar een ander Jeugdteam (R-041, AUD-017)', () => {
+  const ANDER = wie('u-ander', 'jeugdteamleider');
+  const JIP = wie('u-jip', 'jeugdconsulent');
+  const naarOost = (anders: object = {}, m = JOOST, id = 'JA-1') =>
+    werk.naarAnderTeam(m, id, { van: 'u-jasmijn', naar: 'jeugd-oost', reden: 'hoort bij een ander team', ...anders });
+
+  it('GC-238: JA-1 gaat naar Jeugd Oost, zonder consulent; het oude team kan er niet meer bij', async () => {
+    await geefAan('u-jasmijn');
+    await zaken.pakOp(JASMIJN, 'JA-1');
+    const vanaf = opslag.audit.length;
+
+    expect(await naarOost()).toEqual({ id: 'JA-1', team: 'jeugd-oost' });
+
+    expect(opslag.teamoverdrachten).toEqual([
+      {
+        aanvraag: 'JA-1',
+        nummer: 2,
+        vanTeam: 'jeugd',
+        naarTeam: 'jeugd-oost',
+        reden: 'hoort bij een ander team',
+        toelichting: null,
+        actor: 'u-joost',
+        tijdstip: NU,
+      },
+    ]);
+    await expect(zaken.inzien(JASMIJN, 'JA-1')).rejects.toBeInstanceOf(JeugdaanvraagNietGevonden);
+    await expect(geefAan('u-jelle')).rejects.toBeInstanceOf(JeugdaanvraagNietGevonden);
+    expect((await werk.teams(JOOST))[0]?.aanvragen.map((a) => a.id)).toEqual(['JA-2']);
+    const [oost] = await werk.teams(ANDER);
+    expect(oost?.aanvragen.filter((a) => a.id === 'JA-1')).toMatchObject([
+      { stand: 'nog niet toegewezen', consulent: null, datumVanOntvangst: '2027-02-08' },
+    ]);
+
+    // De teamleider van Jeugd Oost wijst toe zonder reden: er is niemand van wie de zaak weggaat.
+    await werk.wijsToe(ANDER, 'JA-1', { van: null, naar: 'u-jip' });
+    expect((await zaken.inzien(JIP, 'JA-1')).stand).toBe('toegewezen');
+    expect(opslag.toewijzingen.at(-1)).toMatchObject({ nummer: 3, consulent: 'u-jip', reden: null });
+    expect(
+      auditVanaf(vanaf)
+        .filter((r) => r[2] !== 'raadplegen')
+        .map((r) => r.slice(1, 4)),
+    ).toEqual([
+      ['u-joost', 'aan ander team overdragen', 'JA-1'],
+      ['u-jasmijn', 'raadplegen geweigerd', 'JA-1'],
+      ['u-joost', 'toewijzen geweigerd', 'JA-1'],
+      ['u-ander', 'toewijzen', 'JA-1'],
+    ]);
+  });
+
+  it('per team staan de andere Jeugdteams met een teamleider, alleen met ID en naam', async () => {
+    opslag.teams.push({ gemeente: 'vlietdorp', id: 'jeugd-leeg', naam: 'Jeugd Leeg', leiders: [], consulenten: [] });
+    expect((await werk.teams(JOOST))[0]?.andereTeams).toEqual([{ id: 'jeugd-oost', naam: 'Jeugd Oost' }]);
+  });
+
+  it.each([
+    ['zonder team', { naar: '' }, 'team ontbreekt'],
+    ['het eigen team', { naar: 'jeugd' }, 'zaak ligt al bij dit team'],
+    ['een team zonder teamleider', { naar: 'jeugd-leeg' }, 'team zonder teamleider'],
+    ['zonder reden', { reden: undefined }, 'reden ontbreekt'],
+    ['een reden van herverdelen', { reden: 'uit dienst' }, 'onbekende reden'],
+  ] as const)('%s: 422 met de reden, met een auditregel', async (_omschrijving, anders, reden) => {
+    opslag.teams.push({ gemeente: 'vlietdorp', id: 'jeugd-leeg', naam: 'Jeugd Leeg', leiders: [], consulenten: [] });
+    await geefAan('u-jasmijn');
+    await expect(naarOost(anders)).rejects.toEqual(new ToewijzenGeweigerd(reden));
+    expect(auditVanaf().at(-1)?.[2]).toBe('aan ander team overdragen geweigerd');
+    expect(opslag.teamoverdrachten).toEqual([]);
+  });
+
+  it.each([
+    ['de teamleider van het andere team', {}, ANDER, 'JA-1'],
+    ['de consulent van de zaak', {}, JASMIJN, 'JA-1'],
+    ['een teamleider van de Wmo', {}, TARA, 'JA-1'],
+    ['een team dat er niet is, zoals een van de Wmo', { naar: 'standaard' }, JOOST, 'JA-1'],
+    ['een nummer dat niet bestaat', {}, JOOST, 'JA-9'],
+  ] as const)('%s: niet gevonden, met één auditregel', async (_omschrijving, anders, m, id) => {
+    await geefAan('u-jasmijn');
+    const vanaf = opslag.audit.length;
+    await expect(naarOost(anders, m, id)).rejects.toBeInstanceOf(JeugdaanvraagNietGevonden);
+    expect(auditVanaf(vanaf).map((r) => r[2])).toEqual(['aan ander team overdragen geweigerd']);
+    expect(opslag.teamoverdrachten).toEqual([]);
+  });
+
+  it('op een verouderde lijst: 409; bezet: een auditregel; er verandert niets', async () => {
+    await geefAan('u-jelle');
+    await expect(naarOost()).rejects.toBeInstanceOf(JeugdtoewijzingVeranderd);
+    opslag.bezet = true;
+    await expect(naarOost({ van: 'u-jelle' })).rejects.toBeInstanceOf(MeldingBezet);
+    expect(auditVanaf(1).map((r) => r[2])).toEqual([
+      'aan ander team overdragen geweigerd',
+      'aan ander team overdragen bezet',
+    ]);
+    expect(opslag.teamoverdrachten).toEqual([]);
+  });
+});
+
 describe('wie geen toegang heeft (V-J21, V-J23)', () => {
   const pogingen = (m: Jeugdmedewerker, id: string) => [
     () => zaken.inzien(m, id),
     () => zaken.pakOp(m, id),
     () => werk.wijsToe(m, id, { van: 'u-jasmijn', naar: 'u-jelle', reden: 'afwezig' }),
+    () => werk.naarAnderTeam(m, id, { van: 'u-jasmijn', naar: 'jeugd-oost', reden: 'te hoge belasting' }),
   ];
 
   it.each([

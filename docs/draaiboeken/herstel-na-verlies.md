@@ -24,7 +24,7 @@ en een back-up buiten het cluster zijn er nog niet: dat wacht op de keuze voor d
    - **van een andere gemeente**: stop, en zoek uit hoe dat kan.
 8. Alleen als je weet dat er na de back-up niets is vernietigd, of als je het risico neemt: `--zonder-volledig-register`. De
    auditregel van het herstel noemt dat. Laat zaken die terugkwamen opnieuw vernietigen.
-9. Loop daarna de teams, de toewijzingen en de blokkades van ouders na. Wat na de back-up is ingetrokken, weet niemand meer.
+9. Loop daarna de teams, welk team nieuwe zaken krijgt, de toewijzingen en de blokkades van ouders na. Wat na de back-up is ingetrokken, weet niemand meer.
 10. Draai `pnpm cluster:vernietig <gemeente> --voer-uit`. Dat ruimt op wat in de objectopslag nog weg moest en werkt het register bij.
 
 ## De objectopslag is weg

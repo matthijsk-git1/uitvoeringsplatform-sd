@@ -23,6 +23,26 @@ export const ProbeerTeHerverdelen = (
     legPogingVast(actor, uitkomst === 'geweigerd' ? 'geweigerd' : 'getoond');
   });
 
+// Naar een ander team van hetzelfde domein (R-010, AUD-017).
+
+export const DraagMeldingAanAnderTeamOver = (melding: string, team: string, reden: string) =>
+  Interaction.where(`#actor draagt ${melding} over aan ${team} met reden ${reden}`, async (actor) => {
+    const uitkomst = await WerkMetHetPlatform.as(actor).draagAanAnderTeamOver(melding, team, reden);
+    if (uitkomst !== 'overgedragen') throw new Error(`${melding} kon niet worden overgedragen aan ${team}`);
+  });
+
+export const ProbeerZonderRedenAanAnderTeamOverTeDragen = (melding: string, team: string) =>
+  Interaction.where(`#actor probeert ${melding} zonder reden over te dragen aan ${team}`, async (actor) => {
+    const uitkomst = await WerkMetHetPlatform.as(actor).draagAanAnderTeamOver(melding, team, null);
+    legPogingVast(actor, uitkomst === 'geweigerd' ? 'geweigerd' : 'getoond');
+  });
+
+/** Of de melding bij dit team ligt en nog bij geen consulent, buiten de gebruiker om. */
+export const LigtZonderConsulentBij = (melding: string, team: string) =>
+  Question.about(`of ${melding} zonder consulent bij ${team} ligt`, (actor) =>
+    BeheerTestgegevens.as(actor).ligtZonderConsulentBij(melding, team),
+  );
+
 /** Of de melding aan de consulent is toegewezen, buiten de gebruiker om. */
 export const IsToegewezenAan = (melding: string, consulent: string) =>
   Question.about(`of ${melding} is toegewezen aan ${consulent}`, (actor) =>

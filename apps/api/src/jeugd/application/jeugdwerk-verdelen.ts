@@ -1,5 +1,6 @@
 import type { Doel } from '../../autorisatie/domain/doel.js';
 import { auditInNieuweTransactie, metAuditBijBezet } from '../../bezet/melding-bezet.js';
+import { type Teamoverdrachtfout, toetsTeamoverdracht } from '../../herverdeling/domain/ander-team.js';
 import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { zakenZonderEmail } from '../../kennisgeving/domain/kennisgeving.js';
 import { opNaamDanId } from '../../volgorde.js';
@@ -14,20 +15,24 @@ import {
 } from './jeugdmedewerker.js';
 import { JeugdstandPastNiet } from './eigen-aanvraag.js';
 import { isAfgedaan } from './jeugddossier.js';
-import type { JeugdaanvraagMetToewijzing, Jeugdwerktransacties } from './jeugdwerkopslag.js';
+import type { JeugdaanvraagMetToewijzing, Jeugdwerkopslag, Jeugdwerktransacties } from './jeugdwerkopslag.js';
 
 // R-041 Verdelen (docs/context/jeugd/regels.md): de jeugdteamleider ziet van de aanvragen van het eigen team vaste velden
 // zonder de inhoud, en wijst toe. In één transactie met een lock op het team en op de aanvraag.
 // - Geen jeugdteamleider van dit team, de aanvraag bestaat niet, of `naar` is geen jeugdconsulent van het team: 404.
 // - De aanvraag ligt niet meer bij wie de teamleider zag (`van`): 409 `toewijzing veranderd`, zoals bij de Wmo.
 // - De invoer klopt niet: 422 met de reden. Elke weigering met één auditregel.
+// Een aanvraag kan met een reden naar een ander Jeugdteam (AUD-017; ADR-0035, aanvulling 2026-12-25). Ze heeft daarna geen consulent, en
+// de toegang volgt uit het team en de toewijzing: de oude consulent en teamleider kunnen er niet meer bij. De teamleider van het andere
+// team wijst haar toe, zonder reden, want er is niemand van wie ze weggaat.
 
 const DOEL: Doel = 'jeugd werk verdelen';
 const ROL = 'jeugdteamleider';
+const NAAR_TEAM = 'aan ander team overdragen';
 
 /** Een invoerfout: 422 met een vaste reden, zonder gegevens van de aanvraag. */
 export class ToewijzenGeweigerd extends Error {
-  constructor(readonly reden: Toewijsfout) {
+  constructor(readonly reden: Toewijsfout | Teamoverdrachtfout) {
     super(`Ongeldige invoer: ${reden}`);
     this.name = 'ToewijzenGeweigerd';
   }
@@ -64,11 +69,13 @@ export interface JeugdteamMetWerk {
    * oudste bericht eerst. Nooit het adres of het bericht.
    */
   readonly emailNietVerstuurd: readonly string[];
+  /** De andere Jeugdteams met een jeugdteamleider: daar kan een aanvraag van dit team heen (AUD-017). Alleen het ID en de naam. */
+  readonly andereTeams: readonly { readonly id: string; readonly naam: string }[];
 }
 
 /** Vaste velden zonder de inhoud (R-041): geen kind, ouder, voorziening of hulpvraag. Een test bewaakt ze. */
 export const JEUGDTEAM_VELDEN = {
-  team: ['id', 'naam', 'consulenten', 'aanvragen', 'emailNietVerstuurd'],
+  team: ['id', 'naam', 'consulenten', 'aanvragen', 'emailNietVerstuurd', 'andereTeams'],
   aanvraag: ['id', 'datumVanOntvangst', 'beslissing', 'stand', 'bekendgemaakt', 'consulent'],
 } as const satisfies {
   readonly team: readonly (keyof JeugdteamMetWerk)[];
@@ -83,12 +90,33 @@ export interface Toewijsverzoek {
   readonly toelichting?: string | undefined;
 }
 
+export interface Teamverzoek {
+  /** Bij wie de aanvraag lag toen de teamleider de lijst zag, of null. */
+  readonly van: string | null;
+  /** Het ID van het andere Jeugdteam. */
+  readonly naar: string;
+  readonly reden?: string | undefined;
+  readonly toelichting?: string | undefined;
+}
+
+export interface JeugdaanvraagNaarTeam {
+  readonly id: string;
+  readonly team: string;
+}
+
 export interface JeugdaanvraagToegewezen {
   readonly id: string;
   readonly consulent: string;
 }
 
-type Uitkomst = { readonly klaar: JeugdaanvraagToegewezen } | { readonly weigering: Error };
+type Uitkomst<T> = { readonly klaar: T } | { readonly weigering: Error };
+
+/** Wat er na de rol, het team en de locks nog te doen is met een aanvraag die de teamleider mag verdelen. */
+interface Verdeelwerk {
+  readonly opslag: Jeugdwerkopslag;
+  readonly aanvraag: JeugdaanvraagMetToewijzing;
+  readonly weiger: (weigering: Error) => Promise<{ readonly weigering: Error }>;
+}
 
 export class JeugdwerkVerdelen {
   constructor(
@@ -107,6 +135,7 @@ export class JeugdwerkVerdelen {
       const aanvragen: JeugdaanvraagMetToewijzing[] = [];
       const alle = await opslag.aanvragenInTeams(ids);
       const teamVan = new Map(alle.map((a) => [a.id, a.team]));
+      const bestemmingen = [...(await opslag.teamsMetTeamleider())].sort(opNaamDanId);
       const zonderEmail = zakenZonderEmail(await opslag.openKennisgevingen(ids), this.nu());
       for (const aanvraag of alle) {
         if (!(await isAfgedaan(opslag, aanvraag))) aanvragen.push(aanvraag);
@@ -131,6 +160,7 @@ export class JeugdwerkVerdelen {
           }))
           .sort((a, b) => Number(a.bekendgemaakt) - Number(b.bekendgemaakt) || opBeslisdatum(a, b)),
         emailNietVerstuurd: zonderEmail.filter((id) => teamVan.get(id) === team.id),
+        andereTeams: bestemmingen.filter((b) => b.id !== team.id).map(({ id, naam }) => ({ id, naam })),
       }));
       for (const team of uit) {
         await opslag.schrijfAudit(auditregelVanMedewerker(teamleider, 'raadplegen', team.id, DOEL, 'team'));
@@ -143,44 +173,88 @@ export class JeugdwerkVerdelen {
   }
 
   async wijsToe(teamleider: Jeugdmedewerker, id: string, verzoek: Toewijsverzoek): Promise<JeugdaanvraagToegewezen> {
-    const regel = (handeling: string) => auditregelVanMedewerker(teamleider, handeling, id, DOEL);
+    return this.#verdeel(teamleider, id, verzoek.van, 'toewijzen', async ({ opslag, aanvraag, weiger }) => {
+      const huidig = aanvraag.toewijzing?.consulent ?? null;
+      const toets = toetsToewijzing(huidig, verzoek);
+      if (!toets.geldig) return weiger(new ToewijzenGeweigerd(toets.fout));
+      if (!(await opslag.consulentenVan([aanvraag.team])).some((c) => c.id === verzoek.naar)) {
+        return weiger(new JeugdaanvraagNietGevonden());
+      }
+      await opslag.voegToewijzingToe({
+        aanvraag: id,
+        nummer: await opslag.volgendNummer(id),
+        consulent: verzoek.naar,
+        reden: toets.reden,
+        toelichting: toets.toelichting,
+        actor: teamleider.id,
+        tijdstip: this.nu(),
+      });
+      await opslag.schrijfAudit(
+        auditregelVanMedewerker(teamleider, huidig === null ? 'toewijzen' : 'herverdelen', id, DOEL),
+      );
+      return { klaar: { id, consulent: verzoek.naar } };
+    });
+  }
+
+  /** Naar een ander Jeugdteam, met een reden (AUD-017). Daarna heeft de aanvraag geen consulent. */
+  async naarAnderTeam(teamleider: Jeugdmedewerker, id: string, verzoek: Teamverzoek): Promise<JeugdaanvraagNaarTeam> {
+    return this.#verdeel(teamleider, id, verzoek.van, NAAR_TEAM, async ({ opslag, aanvraag, weiger }) => {
+      if (verzoek.naar === '') return weiger(new ToewijzenGeweigerd('team ontbreekt'));
+      const team = await opslag.jeugdteam(verzoek.naar);
+      if (team === undefined) return weiger(new JeugdaanvraagNietGevonden());
+      const toets = toetsTeamoverdracht(aanvraag.team, team, verzoek);
+      if (!toets.geldig) return weiger(new ToewijzenGeweigerd(toets.fout));
+      await opslag.naarTeam({
+        aanvraag: id,
+        nummer: await opslag.volgendNummer(id),
+        vanTeam: aanvraag.team,
+        naarTeam: team.id,
+        reden: toets.reden,
+        toelichting: toets.toelichting,
+        actor: teamleider.id,
+        tijdstip: this.nu(),
+      });
+      await opslag.schrijfAudit(auditregelVanMedewerker(teamleider, NAAR_TEAM, id, DOEL));
+      return { klaar: { id, team: team.id } };
+    });
+  }
+
+  /**
+   * De rol, het team, de locks en of de aanvraag nog ligt zoals de teamleider haar zag; daarna het werk. Een weigering geeft één
+   * auditregel `<handeling> geweigerd`, een lock die te lang wacht `<handeling> bezet` (ADR-0033).
+   */
+  async #verdeel<T>(
+    teamleider: Jeugdmedewerker,
+    id: string,
+    van: string | null,
+    handeling: string,
+    werk: (w: Verdeelwerk) => Promise<Uitkomst<T>>,
+  ): Promise<T> {
+    const regel = (wat: string) => auditregelVanMedewerker(teamleider, wat, id, DOEL);
     const uitkomst = await metAuditBijBezet(
       () =>
-        this.transacties.binnen(teamleider.gemeente, async (opslag): Promise<Uitkomst> => {
-          const weiger = async (weigering: Error): Promise<Uitkomst> => {
-            await opslag.schrijfAudit(regel('toewijzen geweigerd'));
+        this.transacties.binnen(teamleider.gemeente, async (opslag): Promise<Uitkomst<T>> => {
+          const weiger = async (weigering: Error) => {
+            await opslag.schrijfAudit(regel(`${handeling} geweigerd`));
             return { weigering };
           };
           const nietGevonden = () => weiger(new JeugdaanvraagNietGevonden());
           if (!heeftDoel(teamleider, ROL, DOEL)) return nietGevonden();
-          // Het team van een aanvraag verandert nooit; wie haar heeft wel. Daarom eerst het team, dan de locks, dan opnieuw.
+          // De lock op het team heeft het team nodig; daarna opnieuw lezen, want wie haar heeft en het team kunnen veranderen.
           const team = (await opslag.aanvraag(id))?.team;
           if (team === undefined) return nietGevonden();
           await opslag.vergrendelTeam(team);
           await opslag.vergrendelAanvraag(id);
-          if (!(await opslag.teamsGeleidDoor(teamleider.id)).some((t) => t.id === team)) return nietGevonden();
           const aanvraag = await opslag.aanvraag(id);
           if (aanvraag === undefined) return nietGevonden();
+          if (!(await opslag.teamsGeleidDoor(teamleider.id)).some((t) => t.id === aanvraag.team)) return nietGevonden();
           if (await isAfgedaan(opslag, aanvraag)) return weiger(new JeugdstandPastNiet('dossier gesloten'));
-          const huidig = aanvraag.toewijzing;
-          if ((huidig?.consulent ?? null) !== verzoek.van) return weiger(new JeugdtoewijzingVeranderd());
-          const toets = toetsToewijzing(huidig?.consulent ?? null, verzoek);
-          if (!toets.geldig) return weiger(new ToewijzenGeweigerd(toets.fout));
-          if (!(await opslag.consulentenVan([team])).some((c) => c.id === verzoek.naar)) return nietGevonden();
-
-          await opslag.voegToewijzingToe({
-            aanvraag: id,
-            nummer: (huidig?.nummer ?? 0) + 1,
-            consulent: verzoek.naar,
-            reden: toets.reden,
-            toelichting: toets.toelichting,
-            actor: teamleider.id,
-            tijdstip: this.nu(),
-          });
-          await opslag.schrijfAudit(regel(huidig === null ? 'toewijzen' : 'herverdelen'));
-          return { klaar: { id, consulent: verzoek.naar } };
+          if (aanvraag.team !== team || (aanvraag.toewijzing?.consulent ?? null) !== van) {
+            return weiger(new JeugdtoewijzingVeranderd());
+          }
+          return werk({ opslag, aanvraag, weiger });
         }),
-      auditInNieuweTransactie(this.transacties, teamleider.gemeente, regel('toewijzen bezet')),
+      auditInNieuweTransactie(this.transacties, teamleider.gemeente, regel(`${handeling} bezet`)),
     );
     if ('weigering' in uitkomst) throw uitkomst.weigering;
     return uitkomst.klaar;

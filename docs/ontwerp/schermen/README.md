@@ -562,6 +562,14 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Teamwerkvoorraad, Herverdelen: onder de regel de consulenten van het team van die melding op naam, de reden en de toelichting](werkplek/teamwerkvoorraad--herverdelen-formulier.png)
 
+#### De melding naar een ander team: de teams met een teamleider, en de redenen die daarbij horen
+
+![Teamwerkvoorraad, De melding naar een ander team: de teams met een teamleider, en de redenen die daarbij horen](werkplek/teamwerkvoorraad--ander-team-formulier.png)
+
+#### De melding ligt bij Team Oost: de bevestiging, en de melding staat niet meer in de lijst
+
+![Teamwerkvoorraad, De melding ligt bij Team Oost: de bevestiging, en de melding staat niet meer in de lijst](werkplek/teamwerkvoorraad--naar-ander-team.png)
+
 #### Bevestigd zonder reden: het scherm toetst niets zelf, de API weigert (422) en dat staat bij het veld
 
 ![Teamwerkvoorraad, Bevestigd zonder reden: het scherm toetst niets zelf, de API weigert (422) en dat staat bij het veld](werkplek/teamwerkvoorraad--herverdelen-zonder-reden.png)
@@ -976,6 +984,10 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Teamwerkvoorraad Jeugd, Het formulier onder JA-2: met een reden, uit dezelfde lijst als bij de Wmo](werkplek/jeugd-team--herverdelen.png)
 
+#### De aanvraag naar een ander Jeugdteam: altijd met een reden, ook als nog niemand haar heeft
+
+![Teamwerkvoorraad Jeugd, De aanvraag naar een ander Jeugdteam: altijd met een reden, ook als nog niemand haar heeft](werkplek/jeugd-team--ander-team.png)
+
 #### Herverdelen zonder reden: de API weigert (422) en dat staat bij het veld
 
 ![Teamwerkvoorraad Jeugd, Herverdelen zonder reden: de API weigert (422) en dat staat bij het veld](werkplek/jeugd-team--zonder-reden.png)
@@ -1265,6 +1277,14 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 #### Een team zonder naam: de API weigert (422), de reden in woorden bij het veld
 
 ![Teams en medewerkers, Een team zonder naam: de API weigert (422), de reden in woorden bij het veld](werkplek/beheer--naam-ongeldig.png)
+
+#### De vraag voordat nieuwe meldingen bij een ander team binnenkomen (AUD-017)
+
+![Teams en medewerkers, De vraag voordat nieuwe meldingen bij een ander team binnenkomen (AUD-017)](werkplek/beheer--nieuwe-zaken-vraag.png)
+
+#### Een team zonder teamleider krijgt geen nieuwe meldingen: geweigerd (422), met wat er eerst moet
+
+![Teams en medewerkers, Een team zonder teamleider krijgt geen nieuwe meldingen: geweigerd (422), met wat er eerst moet](werkplek/beheer--nieuwe-zaken-geweigerd.png)
 
 #### De vraag voor het beëindigen van een lidmaatschap
 

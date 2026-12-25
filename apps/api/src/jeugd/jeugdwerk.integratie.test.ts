@@ -201,6 +201,51 @@ describe('behandelen en verdelen op een echte database', () => {
     ]);
   });
 
+  it('naar een ander Jeugdteam: niemand van het oude team kan er nog bij, en het nieuwe team wijst zelf toe, zonder reden (AUD-017)', async () => {
+    const oost = `jeugd-oost-${run}`;
+    const JUDITH: Jeugdmedewerker = { id: `u-judith-${run}`, gemeente: VLIETDORP, rollen: ['jeugdteamleider'] };
+    const JANNES: Jeugdmedewerker = { id: `u-jannes-${run}`, gemeente: VLIETDORP, rollen: ['jeugdconsulent'] };
+    await beheer.insertInto('team').values({ id: oost, naam: 'Jeugd Oost', domein: 'jeugd' }).execute();
+    await beheer
+      .insertInto('teamlid')
+      .values([
+        { team: oost, medewerker: JUDITH.id, rol: 'jeugdteamleider' },
+        { team: oost, medewerker: JANNES.id, rol: 'jeugdconsulent' },
+      ])
+      .execute();
+    await geefAan(JASMIJN);
+    await zaken.pakOp(JASMIJN, aanvraag);
+    const eigen = (await werk.teams(JOOST)).find((t) => t.id === team);
+    expect(eigen?.andereTeams.filter((t) => t.id.endsWith(run))).toEqual([{ id: oost, naam: 'Jeugd Oost' }]);
+
+    expect(
+      await werk.naarAnderTeam(JOOST, aanvraag, {
+        van: JASMIJN.id,
+        naar: oost,
+        reden: 'anders',
+        toelichting: 'Synthetische toelichting',
+      }),
+    ).toEqual({ id: aanvraag, team: oost });
+
+    await expect(zaken.inzien(JASMIJN, aanvraag)).rejects.toBeInstanceOf(JeugdaanvraagNietGevonden);
+    expect((await werk.teams(JOOST)).flatMap((t) => t.aanvragen)).toEqual([]);
+    expect((await werk.teams(JUDITH)).flatMap((t) => t.aanvragen)).toMatchObject([
+      { id: aanvraag, stand: 'nog niet toegewezen', consulent: null },
+    ]);
+    await expect(geefAan(JELLE, JASMIJN)).rejects.toBeInstanceOf(JeugdaanvraagNietGevonden);
+
+    await werk.wijsToe(JUDITH, aanvraag, { van: null, naar: JANNES.id });
+    expect(await zaken.inzien(JANNES, aanvraag)).toMatchObject({ id: aanvraag });
+    expect(await toewijzingen()).toEqual([
+      { nummer: 1, consulent: JASMIJN.id, reden: null },
+      { nummer: 2, consulent: null, reden: 'anders' },
+      { nummer: 3, consulent: JANNES.id, reden: null },
+    ]);
+    expect((await auditOver()).filter(([, h]) => h?.startsWith('aan ander team'))).toEqual([
+      [JOOST.id, 'aan ander team overdragen'],
+    ]);
+  });
+
   it('in een andere gemeente bestaat het nummer niet; de auditregel staat daar (V-J23)', async () => {
     await geefAan(JASMIJN);
     const voor = await auditOver();

@@ -29,6 +29,9 @@ const vraagBeeindigen = (pagina: Page) =>
     })
     .click();
 
+const vraagOntvangen = (pagina: Page) =>
+  pagina.getByRole('button', { name: 'Laat nieuwe meldingen bij Anker binnenkomen' }).click();
+
 async function beeindigFatima(pagina: Page) {
   await vraagBeeindigen(pagina);
   await pagina.getByRole('button', { name: 'Ja, beëindigen' }).click();
@@ -65,7 +68,10 @@ export const scherm: Scherm = {
       adres: ADRES,
       bff: {
         ...lijsten,
-        'POST /api/beheer/teams': { status: 201, lichaam: { id: 't-1', naam: 'Team Oost', domein: 'wmo', leden: [] } },
+        'POST /api/beheer/teams': {
+          status: 201,
+          lichaam: { id: 't-1', naam: 'Team Oost', domein: 'wmo', ontvangtNieuweZaken: false, leden: [] },
+        },
       },
       async handeling(pagina) {
         const f = pagina.getByRole('form', { name: 'Team aanmaken' });
@@ -82,6 +88,25 @@ export const scherm: Scherm = {
       handeling: (pagina) =>
         pagina.getByRole('form', { name: 'Team aanmaken' }).getByRole('button', { name: 'Team aanmaken' }).click(),
       klaar: (pagina) => pagina.getByRole('alert').getByText(/Vul een naam in van 1 tot 200 tekens/),
+    },
+    {
+      naam: 'nieuwe-zaken-vraag',
+      beschrijving: 'De vraag voordat nieuwe meldingen bij een ander team binnenkomen (AUD-017)',
+      adres: ADRES,
+      bff: lijsten,
+      handeling: vraagOntvangen,
+      klaar: (pagina) => pagina.getByRole('button', { name: 'Ja, wijzigen' }),
+    },
+    {
+      naam: 'nieuwe-zaken-geweigerd',
+      beschrijving: 'Een team zonder teamleider krijgt geen nieuwe meldingen: geweigerd (422), met wat er eerst moet',
+      adres: ADRES,
+      bff: { ...lijsten, 'POST /api/beheer/teams/anker/nieuwe-zaken': ongeldig('team zonder teamleider') },
+      async handeling(pagina) {
+        await vraagOntvangen(pagina);
+        await pagina.getByRole('button', { name: 'Ja, wijzigen' }).click();
+      },
+      klaar: (pagina) => pagina.getByRole('alert').getByText(/geen teamleider/),
     },
     {
       naam: 'lid-beeindigen',

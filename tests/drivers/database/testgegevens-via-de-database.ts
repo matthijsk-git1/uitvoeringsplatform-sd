@@ -1452,6 +1452,16 @@ export class BeheerTestgegevensViaDeDatabase extends BeheerTestgegevens {
     return rij.toegewezen_aan === (await medewerkerId(consulent));
   }
 
+  async ligtZonderConsulentBij(melding: string, team: string): Promise<boolean> {
+    const rij = await database(gemeenteVanTeam(team))
+      .selectFrom('melding')
+      .select(['team', 'toegewezen_aan'])
+      .where('id', '=', apiId(melding))
+      .executeTakeFirst();
+    if (!rij) throw new Error(`${melding} bestaat niet in de gemeente van ${team}`);
+    return rij.team === idVanTeam(team) && rij.toegewezen_aan === null;
+  }
+
   async heeftNooitIngestemd(inwoner: string): Promise<void> {
     await sql`delete from instemming_portaal
       where persoon in (select id from persoon where bsn = ${bsnVan(inwoner)})`.execute(

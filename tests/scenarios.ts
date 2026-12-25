@@ -55,6 +55,11 @@ export const UITGEVOERD: readonly string[] = [
   'Herverdelen naar een consulent buiten het team kan niet',
   'Een teamleider kan een melding van een ander team niet herverdelen',
   'Een consulent kan een melding niet herverdelen',
+  // ander-team.feature (R-010; AUD-017)
+  'Een teamleider draagt een melding over aan een ander team',
+  'Na het overdragen aan een ander team kan de consulent van het oude team de melding niet meer inzien',
+  'Na het overdragen aan een ander team ziet de teamleider van het oude team de melding niet meer',
+  'Een melding overdragen aan een ander team zonder reden kan niet',
   // documenten.feature (D2, plan-werkplek-documenten.md)
   'De consulent voegt een document toe; de inwoner ziet het pas na het vrijgeven',
   'Na het vrijgeven haalt de inwoner het document op',
@@ -81,6 +86,7 @@ export const UITGEVOERD: readonly string[] = [
   'Een beheerder beëindigt een lidmaatschap zonder open werk',
   'Een consulent met open werk in het team blijft lid',
   'De laatste teamleider van een team blijft lid',
+  'Bij een team zonder teamleider kunnen geen nieuwe meldingen binnenkomen',
   'Een beheerder voegt een medewerker toe en wijzigt de naam',
   'Een beheerder kan een team van een andere gemeente niet wijzigen',
   'Een teamleider kan geen lid aan een team toevoegen',
@@ -503,6 +509,8 @@ export const IN_HET_CLUSTER: readonly string[] = [
   'De teamleider geeft akkoord',
   // jeugdhulp-aanvragen.feature: van de aanvraag in het portaal tot het besluit, het bericht en de toewijzing.
   'Een toekenning van jeugdhulp vaststellen en bekendmaken',
+  // ander-team.feature: de toewijzing gaat eraf en het team verandert, als de app-rol.
+  'Een teamleider draagt een melding over aan een ander team',
   // beheer.feature: een wijziging als de rol teambeheer.
   'Een beheerder maakt een consulent lid van een team',
   // berichten-en-kennisgeving.feature: een bericht lezen en de voorkeur voor de kennisgeving schrijven.

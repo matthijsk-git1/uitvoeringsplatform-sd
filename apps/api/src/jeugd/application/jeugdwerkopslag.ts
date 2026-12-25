@@ -1,5 +1,6 @@
 import type { AuditRegel } from '../../audit/audittrail.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
+import type { Teamoverdrachtreden } from '../../herverdeling/domain/reden.js';
 import type { Intrekking, Intrekweg } from '../../intrekking/domain/intrekking.js';
 import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import type { OpenKennisgeving } from '../../kennisgeving/domain/kennisgeving.js';
@@ -49,8 +50,21 @@ export interface NieuweToewijzing {
   readonly aanvraag: string;
   readonly nummer: number;
   readonly consulent: string;
-  /** Null bij de eerste toewijzing. */
+  /** Null als er niemand was van wie de zaak wegging. */
   readonly reden: Herverdeelreden | null;
+  readonly toelichting: string | null;
+  readonly actor: string;
+  /** ISO-tijdstip. */
+  readonly tijdstip: string;
+}
+
+/** De aanvraag gaat naar een ander Jeugdteam en heeft daarna geen consulent (AUD-017). */
+export interface Teamoverdracht {
+  readonly aanvraag: string;
+  readonly nummer: number;
+  readonly vanTeam: string;
+  readonly naarTeam: string;
+  readonly reden: Teamoverdrachtreden;
   readonly toelichting: string | null;
   readonly actor: string;
   /** ISO-tijdstip. */
@@ -238,7 +252,15 @@ export interface Jeugdwerkopslag extends Aanbiedertoewijzingsopslag, Jeugddossie
   /** De jeugdconsulenten van deze teams. */
   consulentenVan(teams: readonly string[]): Promise<readonly ConsulentVanEenTeam[]>;
   wieIs(persoon: string): Promise<PersoonInHetKort | null>;
+  /** De Jeugdteams met een jeugdteamleider: daar kan een aanvraag heen (AUD-017). */
+  teamsMetTeamleider(): Promise<readonly TeamVanJeugd[]>;
+  /** Een Jeugdteam, en of het een jeugdteamleider heeft; undefined als het er niet is of van een ander domein is. */
+  jeugdteam(id: string): Promise<{ readonly id: string; readonly heeftTeamleider: boolean } | undefined>;
+  /** Het nummer na de laatste rij in de geschiedenis van wie de aanvraag had; 1 als er nog geen rij is. */
+  volgendNummer(aanvraag: string): Promise<number>;
   voegToewijzingToe(toewijzing: NieuweToewijzing): Promise<void>;
+  /** Zet het team van de aanvraag en voegt de rij toe. */
+  naarTeam(overdracht: Teamoverdracht): Promise<void>;
   voegOppakkingToe(aanvraag: string, nummer: number, tijdstip: string): Promise<void>;
   /** Het laatste antwoord van de bron over dit gezag; een keer dat ze zweeg, telt niet. */
   laatsteAntwoordOverGezag(wie: OuderEnKind): Promise<LaatsteGezag | undefined>;

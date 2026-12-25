@@ -46,6 +46,8 @@ export interface VerschilInEenOnderwerp {
 export type UitkomstAfhandelen = 'afgehandeld' | 'geweigerd';
 
 export type UitkomstHerverdelen = 'herverdeeld' | 'geweigerd';
+/** Een melding naar een ander team (R-010, AUD-017). */
+export type UitkomstNaarAnderTeam = 'overgedragen' | 'geweigerd';
 /** Hoeveel meldingen er overgingen, of geweigerd (R-010, C-R06). */
 export type UitkomstOverdragen = { readonly overgedragen: number } | 'geweigerd';
 
@@ -180,6 +182,7 @@ export type Beheerweigering =
   | 'medewerker bestaat al'
   | 'nog werk in dit team'
   | 'laatste teamleider'
+  | 'team zonder teamleider'
   | 'niet gevonden'
   | 'geen beheerder';
 
@@ -417,6 +420,8 @@ export abstract class WerkMetHetPlatform extends Ability {
   abstract verwerkCorrectieZoalsGeopend(melding: string, correctie: string): Promise<UitkomstVerwerkenZoalsGeopend>;
   /** De laatste reactie van de cliënt op de nieuwste verstrekte versie van het verslag, of null (R-015, ADR-0029). */
   abstract reactieOpDeNieuwsteVersie(melding: string): Promise<ReactieOpHetVerslag | null>;
+  /** Een melding naar een ander team van hetzelfde domein brengen, met een reden (R-010, AUD-017). */
+  abstract draagAanAnderTeamOver(melding: string, team: string, reden: string | null): Promise<UitkomstNaarAnderTeam>;
   /** Een melding bij een andere consulent leggen, met een reden en zo nodig een toelichting (R-010). */
   abstract herverdeel(
     melding: string,
@@ -456,6 +461,8 @@ export abstract class WerkMetHetPlatform extends Ability {
   abstract maakTeam(team: string): Promise<UitkomstBeheer>;
   abstract hernoemTeam(team: string, nieuweNaam: string): Promise<UitkomstBeheer>;
   abstract voegLidToe(team: string, medewerker: string, rol: Teamrol): Promise<UitkomstBeheer>;
+  /** Nieuwe meldingen vanaf nu bij dit team laten binnenkomen (R-023, AUD-017). */
+  abstract laatNieuweMeldingenBinnenkomen(team: string): Promise<UitkomstBeheer>;
   /** Alleen een lidmaatschap eindigt; de medewerker blijft bestaan (BH8). */
   abstract beeindigLidmaatschap(team: string, medewerker: string, rol: Teamrol): Promise<UitkomstBeheer>;
   /** Een nieuwe medewerker met een vers ID in de vorm van een account-ID (BH4); geeft dat ID, of de weigering. */
@@ -738,6 +745,8 @@ export abstract class BeheerTestgegevens extends Ability {
   abstract isToegewezen(gemeente: string, melding: string): Promise<boolean>;
   /** Of de melding aan deze consulent is toegewezen, in de database van diens gemeente. */
   abstract isToegewezenAan(melding: string, consulent: string): Promise<boolean>;
+  /** Of de melding bij dit team ligt en aan niemand is toegewezen, in de database van de gemeente van het team. */
+  abstract ligtZonderConsulentBij(melding: string, team: string): Promise<boolean>;
   /** Wijst een melding die een inwoner in het portaal deed, toe aan een consulent van dezelfde gemeente. */
   abstract wijsGemeldeMeldingToe(melding: string, consulent: string): Promise<void>;
   /**

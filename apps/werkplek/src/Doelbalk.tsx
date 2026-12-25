@@ -63,7 +63,7 @@ export const DOELEN = {
   // worden gehaald, zonder de inhoud; B-001, art. 2.3.2 lid 1 en art. 2.3.5 lid 2. Zonder inhoud: T4.
   // Sinds T2 (2026-11-14) vraagt het scherm ook `GET /mijn-teams` voor de namen en herverdeelt het
   // (`POST /meldingen/:id/herverdelen`): beide met het doel `werk verdelen` (mijn-teams-bekijken.ts,
-  // melding-herverdelen.ts). [A] Een scherm met twee doelen, zonder het doel als veld in de API: de tweede staat in
+  // melding-herverdelen.ts). Naar een ander team ook (melding-aan-ander-team.ts, AUD-017). [A] Een scherm met twee doelen, zonder het doel als veld in de API: de tweede staat in
   // de zin over de audit, als vaste tekst.
   teamwerkvoorraad: {
     code: 'termijnen bewaken',
@@ -72,7 +72,7 @@ export const DOELEN = {
       '(Wmo 2015, art. 2.3.2 lid 1 en art. 2.3.5 lid 2).',
     audit:
       'Deze raadpleging komt met dit doel in de audittrail. De namen van de consulenten van jouw teams komen er per ' +
-      'team in met het doel werk verdelen, en elke toewijzing en herverdeling ook.',
+      'team in met het doel werk verdelen, en elke toewijzing, herverdeling en overdracht aan een ander team ook.',
   },
   // [A] Werk overdragen (T3), `/team/overdragen`: `GET /mijn-teams` en `POST /teams/:team/overdragen` schrijven beide
   // `werk verdelen` (mijn-teams-bekijken.ts, werk-overdragen.ts; nagekeken op 2026-11-14): per team in het antwoord
@@ -129,7 +129,8 @@ export const DOELEN = {
   // `toegang inrichten` (teams-beheren.ts): `raadplegen` per team en per medewerker in de lijsten, `<handeling>
   // geweigerd` of `bezet` bij een weigering, en de trigger van migratie 0026 bij elke wijziging (`toevoegen`,
   // `wijzigen`, `verwijderen`). De grondslag van `toegang inrichten` is een open vraag (domain/doel.ts, BH7); de balk
-  // noemt daarom geen grondslag, zoals bij `werk verdelen`.
+  // noemt daarom geen grondslag, zoals bij `werk verdelen`. Kiezen welk team nieuwe zaken krijgt (AUD-017), schrijft
+  // `inrichting beheren`, ook bij een weigering; dat staat in de zin over de audit, zoals bij de teamwerkvoorraad.
   beheer: {
     code: 'toegang inrichten',
     uitleg:
@@ -137,7 +138,7 @@ export const DOELEN = {
       'niet de meldingen.',
     audit:
       'Elk team en elke medewerker in de lijsten komt met dit doel in de audittrail, elke wijziging ook, en een poging ' +
-      'die de API weigert.',
+      'die de API weigert. Kies je welk team nieuwe meldingen of aanvragen krijgt, dan is het doel inrichting beheren.',
   },
   // Besluit voorbereiden (W6), `/meldingen/:id/besluit`: `GET /meldingen/:id/beschikking`, het concept opslaan en
   // aanbieden schrijven `besluit voorbereiden` (beschikking-voorbereiden.ts), een aanvraag registreren ook
@@ -228,8 +229,8 @@ export const DOELEN = {
       'Je ziet van de aanvragen van jouw Jeugdteams de datums, de stand en bij wie ze liggen, niet de inhoud, en je ' +
       'verdeelt het werk (R-041 van jeugd).',
     audit:
-      'Elk team en elke aanvraag in de lijst komt met dit doel in de audittrail, elke toewijzing ook, en een poging die ' +
-      'de API inhoudelijk weigert.',
+      'Elk team en elke aanvraag in de lijst komt met dit doel in de audittrail, elke toewijzing en overdracht aan ' +
+      'een ander team ook, en een poging die de API inhoudelijk weigert.',
   },
 } as const satisfies Record<string, Doel>;
 

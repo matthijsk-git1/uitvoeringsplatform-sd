@@ -3,7 +3,6 @@ import { Module } from '@nestjs/common';
 import { ArchiefModule } from '../archief/archief.module.js';
 import { BewaringAfleiden } from '../archief/application/bewaring-afleiden.js';
 import { Audittrail } from '../audit/audittrail.js';
-import { STANDAARDTEAM } from '../database/migraties/0004-team.js';
 import { GemeenteDatabases } from '../gemeente/gemeente-databases.js';
 import { nuAlsTijdstip, vandaagInNederland } from '../klok.js';
 import { GesimuleerdeBrp, SYNTHETISCHE_BRP } from '../personen/adapters/gesimuleerde-brp.js';
@@ -38,6 +37,7 @@ import { MeldingIndienen } from './application/melding-indienen.js';
 import { MijnTeamsBekijken } from './application/mijn-teams-bekijken.js';
 import { MeldingInzien } from './application/melding-inzien.js';
 import { MeldingOppakken } from './application/melding-oppakken.js';
+import { MeldingAanAnderTeam } from './application/melding-aan-ander-team.js';
 import { MeldingHerverdelen } from './application/melding-herverdelen.js';
 import { MeldingVerdelen } from './application/melding-verdelen.js';
 import { WerkOverdragen } from './application/werk-overdragen.js';
@@ -292,6 +292,12 @@ import { verdeelNaOntvangst } from './verdelen-na-ontvangst.js';
       inject: [GemeenteDatabases],
     },
     {
+      provide: MeldingAanAnderTeam,
+      useFactory: (databases: GemeenteDatabases) =>
+        new MeldingAanAnderTeam(new VerdeelOpslag(databases), () => nuAlsTijdstip()),
+      inject: [GemeenteDatabases],
+    },
+    {
       provide: WerkOverdragen,
       useFactory: (databases: GemeenteDatabases) =>
         new WerkOverdragen(new VerdeelOpslag(databases), () => nuAlsTijdstip()),
@@ -300,14 +306,7 @@ import { verdeelNaOntvangst } from './verdelen-na-ontvangst.js';
     {
       provide: MeldingIndienen,
       useFactory: (zaken: ZaakOpslag, koppelen: PersoonKoppelen, verdelen: MeldingVerdelen) =>
-        new MeldingIndienen(
-          zaken,
-          koppelen,
-          randomUUID,
-          () => nuAlsTijdstip(),
-          STANDAARDTEAM,
-          verdeelNaOntvangst(verdelen),
-        ),
+        new MeldingIndienen(zaken, koppelen, randomUUID, () => nuAlsTijdstip(), verdeelNaOntvangst(verdelen)),
       inject: [ZaakOpslag, PersoonKoppelen, MeldingVerdelen],
     },
     {
@@ -318,14 +317,7 @@ import { verdeelNaOntvangst } from './verdelen-na-ontvangst.js';
     {
       provide: ContactmomentRegistreren,
       useFactory: (zaken: ZaakOpslag, koppelen: PersoonKoppelen, verdelen: MeldingVerdelen) =>
-        new ContactmomentRegistreren(
-          zaken,
-          koppelen,
-          randomUUID,
-          () => nuAlsTijdstip(),
-          STANDAARDTEAM,
-          verdeelNaOntvangst(verdelen),
-        ),
+        new ContactmomentRegistreren(zaken, koppelen, randomUUID, () => nuAlsTijdstip(), verdeelNaOntvangst(verdelen)),
       inject: [ZaakOpslag, PersoonKoppelen, MeldingVerdelen],
     },
     {

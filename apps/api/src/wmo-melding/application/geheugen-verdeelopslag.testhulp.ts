@@ -1,4 +1,5 @@
 import type { AuditRegel } from '../../audit/audittrail.js';
+import type { Domein } from '../../autorisatie/domain/doelomschrijving.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
 import type { Status } from '../domain/status.js';
 import type { Teamrol } from '../domain/team.js';
@@ -16,7 +17,7 @@ import type {
 export interface Geheugenmelding {
   readonly id: string;
   readonly meldingsdatum: string;
-  readonly team: string;
+  team: string;
   readonly wijkcode: string | null;
   toegewezenAan: string | null;
   readonly status: Status;
@@ -32,6 +33,8 @@ export class GeheugenVerdeelopslag implements Verdeeltransacties {
   meldingen: Geheugenmelding[] = [];
   regels: (Verdeelregel & { readonly team: string })[] = [];
   teamleden: { readonly team: string; readonly medewerker: string; readonly rol: Teamrol }[] = [];
+  /** Alleen nodig bij overdragen aan een ander team. */
+  teams: { readonly id: string; readonly naam: string; readonly domein: Domein }[] = [];
   afwezigheden: Afwezigheid[] = [];
   toewijzingen: NieuweToewijzing[] = [];
   signalen: NieuwSignaal[] = [];
@@ -43,6 +46,8 @@ export class GeheugenVerdeelopslag implements Verdeeltransacties {
   vergrendeld: string[] = [];
   /** Teams waarvan de lock bezet blijft: `vergrendelTeam` geeft dan `MeldingBezet`. */
   bezet = new Set<string>();
+  /** Wat een ander deed terwijl deze transactie op de lock wachtte. */
+  bijVergrendelen: () => void = () => {};
 
   async binnen<T>(gemeente: GemeenteId, werk: (opslag: Verdeelopslag) => Promise<T>): Promise<T> {
     const kopie = {
@@ -57,6 +62,7 @@ export class GeheugenVerdeelopslag implements Verdeeltransacties {
         // Zoals de echte opslag na lock_timeout (ADR-0033, aanvulling 2026-11-14).
         if (this.bezet.has(team)) throw new MeldingBezet();
         this.vergrendeld.push(team);
+        this.bijVergrendelen();
       },
       haalMelding: async (id) => {
         const m = this.meldingen.find((x) => x.id === id);
@@ -90,6 +96,16 @@ export class GeheugenVerdeelopslag implements Verdeeltransacties {
         const m = this.meldingen.find((x) => x.id === melding);
         if (!m || m.toegewezenAan !== van) return false;
         m.toegewezenAan = naar;
+        return true;
+      },
+      wmoTeam: async (id) => {
+        const team = this.teams.find((t) => t.id === id && t.domein === 'wmo');
+        return team && { id, heeftTeamleider: this.teamleidersVan(id).length > 0 };
+      },
+      naarTeam: async (melding, van, naar) => {
+        const m = this.meldingen.find((x) => x.id === melding);
+        if (!m || m.team !== van.team || m.toegewezenAan !== van.consulent) return false;
+        Object.assign(m, { team: naar, toegewezenAan: null });
         return true;
       },
       teamrollenVan: async (team, medewerker) =>

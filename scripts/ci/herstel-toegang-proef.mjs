@@ -46,6 +46,7 @@ async function gebruik() {
   const { MeldingOpslag } = await van('wmo-melding/adapters/database/melding-opslag.js');
   const { MeldingInzien } = await van('wmo-melding/application/melding-inzien.js');
   const { MeldingHerverdelen } = await van('wmo-melding/application/melding-herverdelen.js');
+  const { MeldingAanAnderTeam } = await van('wmo-melding/application/melding-aan-ander-team.js');
   const { VerdeelOpslag } = await van('wmo-melding/adapters/database/verdeel-opslag.js');
   const { Audittrail } = await van('audit/audittrail.js');
   const { TeamsBeheren } = await van('beheer/application/teams-beheren.js');
@@ -75,6 +76,7 @@ async function gebruik() {
     teamwerkvoorraad: new TeamwerkvoorraadBekijken(new TeamOpslag(databases), meldingen, audit, vandaag, meldingen, nu),
     inzien: new MeldingInzien(meldingen, audit, vandaag, meldingen),
     herverdelen: new MeldingHerverdelen(new VerdeelOpslag(databases), nu),
+    anderTeam: new MeldingAanAnderTeam(new VerdeelOpslag(databases), nu),
     teams: new TeamsBeheren(new BeheerOpslag(teambeheer), randomUUID),
     nu,
   };
@@ -85,6 +87,7 @@ const ouder = (p) => ({ id: `inlog-${p.voornamen}`, gemeente, rollen: ['inwoner'
 const tess = medewerker('tess', 'teamleider', 'jeugdteamleider');
 const tom = medewerker('tom', 'teamleider', 'jeugdteamleider');
 const joost = medewerker('joost', 'consulent', 'jeugdconsulent');
+const olga = medewerker('olga', 'jeugdteamleider');
 const jasmijn = medewerker('jasmijn', 'consulent', 'jeugdconsulent');
 const bram = medewerker('bram', 'beheerder');
 
@@ -103,7 +106,7 @@ async function aanvraag(id, aanvrager, jeugdige) {
 }
 
 // Karolien vroeg jeugdhulp aan voor Kyona (JA-1), Edwina (JA-2) en Ewald (JA-3) voor Esmee. Joost behandelt JA-1, JA-3 en de
-// Wmo-melding M-1. Ewald is al geblokkeerd.
+// Wmo-melding M-1. Ewald is al geblokkeerd. M-3 en JA-4 (van Karolien voor Esmee, zonder gezag) gaan later naar een ander team.
 async function beginstand() {
   await sql`insert into herkomst (id, soort) values ('H', 'brp')`.execute(db);
   await sql`insert into team (id, naam, domein) values ('proef-jeugd', 'Proef Jeugd', 'jeugd'), ('proef-wmo', 'Proef Wmo', 'wmo'),
@@ -117,7 +120,7 @@ async function beginstand() {
     db,
   );
   await sql`insert into melding (id, meldingsdatum, team, toegewezen_aan) values ('M-1', '2027-01-11', 'proef-wmo', 'joost'),
-    ('M-2', '2027-01-12', 'proef-wmo', 'jasmijn')`.execute(db);
+    ('M-2', '2027-01-12', 'proef-wmo', 'jasmijn'), ('M-3', '2027-01-13', 'proef-wmo', 'joost')`.execute(db);
   for (const [id, p] of [
     ['karolien', T.karolien],
     ['edwina', T.edwina],
@@ -131,16 +134,18 @@ async function beginstand() {
   await aanvraag('JA-1', 'karolien', 'kyona');
   await aanvraag('JA-2', 'edwina', 'esmee');
   await aanvraag('JA-3', 'ewald', 'esmee');
+  await aanvraag('JA-4', 'karolien', 'esmee');
   const u = await gebruik();
-  for (const id of ['JA-1', 'JA-3']) {
+  for (const id of ['JA-1', 'JA-3', 'JA-4']) {
     await u.verdelen.wijsToe(tom, id, { van: null, naar: 'joost' });
     await u.zaken.pakOp(joost, id);
   }
   await u.gezag.blokkeer(joost, 'JA-3', { reden: 'onduidelijk wie het gezag heeft' });
 }
 
-// Karolien wordt geblokkeerd en de blokkade van Ewald opgeheven; de zaken van Joost gaan naar Jasmijn; Joost en Tess gaan uit
-// de teams; Nadia komt erbij, als consulent en als de nieuwe teamleider van het kleine team.
+// Karolien wordt geblokkeerd en de blokkade van Ewald opgeheven; de zaken van Joost gaan naar Jasmijn, en twee ervan naar een team dat
+// er nog niet was: M-3 en JA-4, en die laatste wijst Olga daar toe aan Ilse. Joost en Tess gaan uit de teams; Nadia komt erbij, als
+// consulent en als de nieuwe teamleider van het kleine team.
 async function naBackUp() {
   const u = await gebruik();
   await u.gezag.blokkeer(joost, 'JA-1', { reden: 'uitspraak nog niet in de bron' });
@@ -149,6 +154,14 @@ async function naBackUp() {
     await u.verdelen.wijsToe(tom, id, { van: 'joost', naar: 'jasmijn', reden: 'uit dienst' });
   }
   await u.herverdelen.herverdeel(tom, 'M-1', { van: 'joost', naar: 'jasmijn', reden: 'uit dienst' });
+  await sql`insert into team (id, naam, domein) values ('proef-oost', 'Proef Oost', 'wmo'),
+    ('proef-jeugd-oost', 'Proef Jeugd Oost', 'jeugd')`.execute(db);
+  await sql`insert into teamlid (team, medewerker, rol) values ('proef-oost', 'olga', 'teamleider'),
+    ('proef-jeugd-oost', 'olga', 'jeugdteamleider'), ('proef-jeugd-oost', 'ilse', 'jeugdconsulent')`.execute(db);
+  const reden = 'hoort bij een ander team';
+  await u.anderTeam.draagOver(tom, 'M-3', { van: 'joost', naar: 'proef-oost', reden });
+  await u.verdelen.naarAnderTeam(tom, 'JA-4', { van: 'joost', naar: 'proef-jeugd-oost', reden });
+  await u.verdelen.wijsToe(olga, 'JA-4', { van: null, naar: 'ilse' });
   await sql`insert into medewerker (id, weergavenaam) values ('nadia', 'Nadia')`.execute(db);
   await sql`insert into teamlid (team, medewerker, rol) values ('proef-wmo', 'nadia', 'consulent'),
     ('proef-klein', 'nadia', 'teamleider')`.execute(db);

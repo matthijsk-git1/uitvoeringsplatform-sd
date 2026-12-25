@@ -22,6 +22,7 @@ const WEIGERINGEN: readonly (readonly [string, Beheerweigering])[] = [
   ['Er is al een medewerker met dit ID.', 'medewerker bestaat al'],
   ['Deze consulent heeft in dit team nog meldingen of aanvragen die niet zijn afgerond.', 'nog werk in dit team'],
   ['Dit is de laatste teamleider van het team.', 'laatste teamleider'],
+  ['Dit team heeft geen teamleider,', 'team zonder teamleider'],
   ['Niet gevonden: het team of de medewerker bestaat niet (meer).', 'niet gevonden'],
   ['Alleen een beheerder kan teams en medewerkers beheren.', 'geen beheerder'],
 ];
@@ -113,6 +114,15 @@ export const maakTeam = async (ingelogd: IngelogdePagina, team: string, gemeente
 /** Een team van een andere gemeente staat niet op het scherm (R-023, ADR-0003): alleen via de API (tests/scenarios.ts). */
 export const hernoemTeam: Handeling<'hernoemTeam'> = async () => {
   throw new Error('Het scherm biedt een team van een andere gemeente niet aan; dit scenario loopt alleen via de API');
+};
+
+export const laatNieuweMeldingenBinnenkomen: Handeling<'laatNieuweMeldingenBinnenkomen'> = async (ingelogd, team) => {
+  const pagina = await beheerscherm(ingelogd);
+  const naam = teamnaam(team);
+  const regio = teamregio(pagina, team);
+  await regio.getByRole('button', { name: `Laat nieuwe meldingen bij ${naam} binnenkomen`, exact: true }).click();
+  await regio.getByRole('button', { name: 'Ja, wijzigen' }).click();
+  return uitkomst(pagina, `Nieuwe meldingen komen vanaf nu bij ${naam} binnen.`);
 };
 
 export const voegLidToe: Handeling<'voegLidToe'> = async (ingelogd, team, medewerker, rol) => {

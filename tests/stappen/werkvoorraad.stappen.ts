@@ -43,6 +43,7 @@ const GEWEIGERD = {
   corrigeren: { handeling: 'corrigeren geweigerd', doel: 'onderzoek' },
   // R-010: herverdelen zonder geldige reden, buiten het team of zonder teamleiderschap.
   herverdelen: { handeling: 'herverdelen geweigerd', doel: 'werk verdelen' },
+  'aan ander team overdragen': { handeling: 'aan ander team overdragen geweigerd', doel: 'werk verdelen' },
   // R-018: een document dat de API niet aanneemt (op de melding), of een tweede vrijgave (op het document).
   toevoegen: { handeling: 'toevoegen geweigerd', doel: 'onderzoek' },
   vrijgeven: { handeling: 'vrijgeven geweigerd', doel: 'onderzoek' },

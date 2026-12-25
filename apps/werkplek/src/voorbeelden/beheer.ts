@@ -14,11 +14,12 @@ const ZONDER_NAAM = '1a2b3c4d-0000-4000-8000-000000000004';
 /** Twee teams: Noord met een teamleider en twee consulenten (één zonder naam, die ook nog nooit inlogde), en Anker nog zonder leden. */
 export const beheerTeams: BeheerTeams = {
   teams: [
-    { id: 'anker', naam: 'Anker', domein: 'wmo', leden: [] },
+    { id: 'anker', naam: 'Anker', domein: 'wmo', ontvangtNieuweZaken: false, leden: [] },
     {
       id: 'noord',
       naam: 'Team Noord',
       domein: 'wmo',
+      ontvangtNieuweZaken: true,
       leden: [
         { medewerker: FATIMA, naam: 'Fatima Synthetisch', rol: 'consulent', ingelogd: true },
         { medewerker: TARA, naam: 'Tara Synthetisch', rol: 'teamleider', ingelogd: true },
@@ -35,6 +36,7 @@ export const teamsVanTweeDomeinen: BeheerTeams = {
       id: 'jeugd',
       naam: 'Team Jeugd',
       domein: 'jeugd',
+      ontvangtNieuweZaken: true,
       leden: [
         {
           medewerker: '1a2b3c4d-0000-4000-8000-000000000011',
@@ -54,6 +56,7 @@ export const teamsVanTweeDomeinen: BeheerTeams = {
       id: 'noord',
       naam: 'Team Noord',
       domein: 'wmo',
+      ontvangtNieuweZaken: true,
       leden: [{ medewerker: FATIMA, naam: 'Fatima Synthetisch', rol: 'consulent', ingelogd: true }],
     },
   ],

@@ -196,7 +196,6 @@ describe('de zaakopslag bij een lock (ADR-0033, aanvulling 2026-12-05)', () => {
           koppelen(bsn),
           () => meldingVanB,
           () => NU,
-          STANDAARDTEAM,
         ).registreer(C1, contactmoment),
     );
 
@@ -270,7 +269,6 @@ describe('de zaakopslag bij een lock (ADR-0033, aanvulling 2026-12-05)', () => {
           koppelen(bsn),
           () => melding,
           () => NU,
-          STANDAARDTEAM,
         ).indienen(inwoner, { melding: { voor: 'zichzelf' }, hulpvraag: 'Synthetische hulpvraag' }),
     );
 

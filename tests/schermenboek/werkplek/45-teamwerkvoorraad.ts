@@ -22,6 +22,7 @@ import { type Antwoord, ok, PEILDATUM, type Scherm } from '../scherm.ts';
 const LIJST = 'GET /api/teamwerkvoorraad';
 const TEAMS = 'GET /api/mijn-teams';
 const TOEWIJZEN = 'POST /api/meldingen/M-3/herverdelen';
+const NAAR_TEAM = `POST /api/meldingen/${naarDaan.melding}/ander-team`;
 const HERVERDELEN = `POST /api/meldingen/${naarDaan.melding}/herverdelen`;
 
 /** De lijst; na het herverdelen staat melding M-2 bij Daan. */
@@ -43,6 +44,14 @@ const ongeldig = (fout: string): Antwoord => ({
   lichaam: { message: `Ongeldige invoer: ${fout}`, error: 'Unprocessable Entity', statusCode: 422, reden: fout },
 });
 
+/** De lijst; na het overdragen ligt melding M-2 bij een ander team en staat ze hier niet meer. */
+const lijstNaOverdragen = (eerder: readonly string[]): Antwoord =>
+  ok(
+    eerder.includes(NAAR_TEAM)
+      ? { ...teamwerkvoorraad, meldingen: teamwerkvoorraad.meldingen.filter((m) => m.id !== naarDaan.melding) }
+      : teamwerkvoorraad,
+  );
+
 const formulier = (pagina: Page) => pagina.getByRole('form', { name: `Melding ${naarDaan.melding} herverdelen` });
 
 /** Opent het formulier van M-2 en kiest Daan, met deze reden (of geen). */
@@ -50,6 +59,14 @@ async function herverdeelNaarDaan(pagina: Page, reden?: string): Promise<void> {
   await pagina.getByRole('button', { name: `Herverdelen melding ${naarDaan.melding}` }).click();
   await formulier(pagina).getByRole('combobox', { name: 'Consulent' }).selectOption(naarDaan.consulent);
   if (reden) await formulier(pagina).getByRole('combobox', { name: 'Reden' }).selectOption(reden);
+}
+
+/** Opent het formulier van M-2 en kiest Team Oost in plaats van een consulent. */
+async function kiesTeamOost(pagina: Page): Promise<void> {
+  await pagina.getByRole('button', { name: `Herverdelen melding ${naarDaan.melding}` }).click();
+  await formulier(pagina).getByRole('radio', { name: 'Naar een ander team' }).check();
+  await formulier(pagina).getByRole('combobox', { name: 'Team' }).selectOption('oost');
+  await formulier(pagina).getByRole('combobox', { name: 'Reden' }).selectOption('hoort bij een ander team');
 }
 
 const bevestig = (pagina: Page) => formulier(pagina).getByRole('button', { name: 'Bevestigen' }).click();
@@ -121,6 +138,29 @@ export const scherm: Scherm = {
       bff: { [LIJST]: ok(teamwerkvoorraad), [TEAMS]: ok(mijnTeams) },
       handeling: (pagina) => pagina.getByRole('button', { name: `Herverdelen melding ${naarDaan.melding}` }).click(),
       klaar: (pagina) => formulier(pagina),
+    },
+    {
+      naam: 'ander-team-formulier',
+      beschrijving: 'De melding naar een ander team: de teams met een teamleider, en de redenen die daarbij horen',
+      adres: `/team?peildatum=${PEILDATUM}`,
+      bff: { [LIJST]: ok(teamwerkvoorraad), [TEAMS]: ok(mijnTeams) },
+      handeling: kiesTeamOost,
+      klaar: (pagina) => formulier(pagina).getByText(/^Team Noord kan daarna niet meer bij de melding/),
+    },
+    {
+      naam: 'naar-ander-team',
+      beschrijving: 'De melding ligt bij Team Oost: de bevestiging, en de melding staat niet meer in de lijst',
+      adres: `/team?peildatum=${PEILDATUM}`,
+      bff: {
+        [LIJST]: lijstNaOverdragen,
+        [TEAMS]: ok(mijnTeams),
+        [NAAR_TEAM]: ok({ melding: naarDaan.melding, team: 'oost' }),
+      },
+      handeling: async (pagina) => {
+        await kiesTeamOost(pagina);
+        await bevestig(pagina);
+      },
+      klaar: (pagina) => pagina.getByRole('status').getByText(/ligt nu bij Team Oost/),
     },
     {
       naam: 'herverdelen-zonder-reden',

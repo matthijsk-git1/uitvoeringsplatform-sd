@@ -1,11 +1,12 @@
-import { uniekId } from '../../context.ts';
-import { type Handeling, werkplek } from './browser.ts';
+import type { Locator, Page } from 'playwright';
+import { teamnaam, uniekId } from '../../context.ts';
+import { type Handeling, type IngelogdePagina, werkplek } from './browser.ts';
 
 // Toewijzen en herverdelen door de teamleider (R-010; T2), op de teamwerkvoorraad (`/team`): per regel de knop, en
 // onder de regel het formulier met de consulent (op naam, uit de consulenten van het team van de melding), de reden
 // en de toelichting. Het scherm toetst niets zelf (beslispunt D): een poging zonder reden gaat naar de API, die met
 // 422 weigert. Alleen de pogingen die het scherm aanbiedt; de andere drie scenario's van `herverdelen.feature` staan in
-// ALLEEN_VIA_DE_API (tests/scenarios.ts).
+// ALLEEN_VIA_DE_API (tests/scenarios.ts). Met hetzelfde formulier gaat een melding naar een ander team (AUD-017).
 
 const escape = (tekst: string): string => tekst.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -16,7 +17,11 @@ const escape = (tekst: string): string => tekst.replace(/[.*+?^${}()|[\]\\]/g, '
  */
 const GEWEIGERD = /Kijk bij het veld wat er mist\.|is geweigerd:/;
 
-export const herverdeel: Handeling<'herverdeel'> = async (ingelogd, melding, naar, reden, toelichting) => {
+/** Opent bij de melding het formulier op de teamwerkvoorraad. */
+async function openFormulier(
+  ingelogd: IngelogdePagina,
+  melding: string,
+): Promise<{ readonly pagina: Page; readonly formulier: Locator; readonly fout: Locator }> {
   const pagina = await ingelogd();
   await pagina.goto(werkplek('/team'));
   const id = uniekId(melding);
@@ -37,8 +42,31 @@ export const herverdeel: Handeling<'herverdeel'> = async (ingelogd, melding, naa
   while (!(await knop.count()) && (await volgende.isVisible()) && (await volgende.isEnabled())) await volgende.click();
   if ((await knop.count()) !== 1) throw new Error(`De teamwerkvoorraad biedt ${melding} niet aan om te herverdelen`);
   await knop.click();
-
   const formulier = pagina.getByRole('form', { name: new RegExp(`^Melding ${escape(id)} (toewijzen|herverdelen)$`) });
+  return { pagina, formulier, fout };
+}
+
+async function kiesReden(formulier: Locator, reden: string): Promise<void> {
+  const keuzelijst = formulier.getByRole('combobox', { name: 'Reden' });
+  const label = (await keuzelijst.getByRole('option').allInnerTexts()).find(
+    (o) => o.trim().toLowerCase() === reden.toLowerCase(),
+  );
+  if (!label) throw new Error(`De keuzelijst biedt de reden ${reden} niet aan`);
+  await keuzelijst.selectOption({ label: label.trim() });
+}
+
+/** Bevestigt, en zegt of de bevestiging kwam of een weigering; elke andere fout laat de handeling falen. */
+async function bevestig(formulier: Locator, bevestiging: Locator, fout: Locator, wat: string): Promise<boolean> {
+  await formulier.getByRole('button', { name: 'Bevestigen' }).click();
+  await bevestiging.or(fout).first().waitFor();
+  if (await bevestiging.isVisible()) return true;
+  const tekst = await fout.innerText();
+  if (GEWEIGERD.test(tekst)) return false;
+  throw new Error(`${wat}: ${tekst}`);
+}
+
+export const herverdeel: Handeling<'herverdeel'> = async (ingelogd, melding, naar, reden, toelichting) => {
+  const { pagina, formulier, fout } = await openFormulier(ingelogd, melding);
   const consulent = formulier.getByRole('combobox', { name: 'Consulent' });
   // De consulent op naam, zoals de teamleider hem kiest: de testgegevens geven elk teamlid zijn synthetische naam.
   const opties = (await consulent.getByRole('option').allInnerTexts()).filter((o) =>
@@ -48,21 +76,24 @@ export const herverdeel: Handeling<'herverdeel'> = async (ingelogd, melding, naa
     throw new Error(`De keuzelijst biedt ${naar} niet precies één keer aan: ${opties.join(', ')}`);
   await consulent.selectOption({ label: opties[0]?.trim() ?? '' });
 
-  if (reden !== null) {
-    const keuzelijst = formulier.getByRole('combobox', { name: 'Reden' });
-    const label = (await keuzelijst.getByRole('option').allInnerTexts()).find(
-      (o) => o.trim().toLowerCase() === reden.toLowerCase(),
-    );
-    if (!label) throw new Error(`De keuzelijst biedt de reden ${reden} niet aan`);
-    await keuzelijst.selectOption({ label: label.trim() });
-  }
+  if (reden !== null) await kiesReden(formulier, reden);
   if (toelichting !== null) await formulier.getByRole('textbox', { name: 'Toelichting' }).fill(toelichting);
-  await formulier.getByRole('button', { name: 'Bevestigen' }).click();
 
-  const bevestiging = pagina.getByRole('status').getByText(`Melding ${id} is toegewezen aan`);
-  await bevestiging.or(fout).first().waitFor();
-  if (await bevestiging.isVisible()) return 'herverdeeld';
-  const tekst = await fout.innerText();
-  if (GEWEIGERD.test(tekst)) return 'geweigerd';
-  throw new Error(`Herverdelen van ${melding}: ${tekst}`);
+  const bevestiging = pagina.getByRole('status').getByText(`Melding ${uniekId(melding)} is toegewezen aan`);
+  const gelukt = await bevestig(formulier, bevestiging, fout, `Herverdelen van ${melding}`);
+  return gelukt ? 'herverdeeld' : 'geweigerd';
+};
+
+/** Naar een ander team: in hetzelfde formulier eerst "Naar een ander team", en dan het team op naam (AUD-017). */
+export const draagAanAnderTeamOver: Handeling<'draagAanAnderTeamOver'> = async (ingelogd, melding, team, reden) => {
+  const { pagina, formulier, fout } = await openFormulier(ingelogd, melding);
+  await formulier.getByRole('radio', { name: 'Naar een ander team' }).check();
+  await formulier.getByRole('combobox', { name: 'Team' }).selectOption({ label: teamnaam(team) });
+  if (reden !== null) await kiesReden(formulier, reden);
+
+  const bevestiging = pagina
+    .getByRole('status')
+    .getByText(`Melding ${uniekId(melding)} ligt nu bij ${teamnaam(team)}.`, { exact: false });
+  const gelukt = await bevestig(formulier, bevestiging, fout, `Overdragen van ${melding} aan ${team}`);
+  return gelukt ? 'overgedragen' : 'geweigerd';
 };

@@ -146,9 +146,9 @@ function opzet(...ids: string[]) {
     audit,
     pogingen,
     mails,
-    melden: new MeldingIndienen(zaken, koppelen, volgende, klok, 'standaard'),
+    melden: new MeldingIndienen(zaken, koppelen, volgende, klok),
     vastleggen: new ContactmomentVastleggen(zaken, klok, volgende),
-    registreren: new ContactmomentRegistreren(zaken, koppelen, volgende, klok, 'standaard', async () => {}),
+    registreren: new ContactmomentRegistreren(zaken, koppelen, volgende, klok, async () => {}),
     berichten: new Berichten(portaal, berichttransacties, klok),
     kennisgever: new Kennisgever([kennisgevingsbron], mailer, () => 'Vlietdorp', PORTAAL_URL),
   };

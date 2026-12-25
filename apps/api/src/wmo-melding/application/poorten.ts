@@ -89,6 +89,8 @@ export interface MijnTeamsopslag {
   lidmaatschappenVan(medewerker: string): Promise<Lidmaatschap[]>;
   /** ID en naam van deze teams. */
   teams(ids: readonly string[]): Promise<{ readonly id: string; readonly naam: string }[]>;
+  /** Alle teams van de Wmo met een teamleider: daar kan een melding heen (R-010, AUD-017). */
+  teamsMetTeamleider(): Promise<{ readonly id: string; readonly naam: string }[]>;
   /** Alle lidmaatschappen in deze teams, met de weergavenaam van het lid (of null als die er niet is). */
   ledenVan(teams: readonly string[]): Promise<LidMetNaam[]>;
   schrijfAudit(regel: AuditRegel): Promise<void>;

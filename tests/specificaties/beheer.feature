@@ -107,6 +107,18 @@ Functionaliteit: Teams en medewerkers beheren
     En is "Tara" nog teamleider van "Team Noord"
     En staat de geweigerde poging in de audittrail van gemeente "Vlietdorp"
 
+  # --- Waar nieuwe meldingen binnenkomen ------------------------------------------------
+
+  # R-023 (AUD-017, 2026-12-24): alleen een team met een teamleider, anders ziet niemand een melding zonder consulent. De
+  # poging heeft een eigen doel, `inrichting beheren`: dit gaat over waar zaken binnenkomen, niet over wie toegang heeft.
+  # De geslaagde keuze staat hier niet: in een gedeelde omgeving verandert die waar de meldingen van andere scenario's
+  # binnenkomen (LES-0011); GC-237 en ander-team.integratie.test.ts toetsen haar. API en browser.
+  Scenario: Bij een team zonder teamleider kunnen geen nieuwe meldingen binnenkomen
+    Gegeven "Team Zuid" is een team van gemeente "Vlietdorp"
+    Als "Bram" probeert nieuwe meldingen bij "Team Zuid" te laten binnenkomen
+    Dan wordt dat geweigerd, omdat "Team Zuid" geen teamleider heeft
+    En staat de geweigerde poging in de audittrail van gemeente "Vlietdorp"
+
   # --- Medewerkers ----------------------------------------------------------------------
 
   # R-023: een medewerker met het ID van zijn account en een weergavenaam (BH4 A, ADR-0034); een naam wijzigen komt in

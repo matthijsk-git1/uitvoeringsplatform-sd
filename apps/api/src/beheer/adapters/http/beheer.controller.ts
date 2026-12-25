@@ -104,6 +104,14 @@ export class BeheerController {
     return metHttpFout(() => this.beheer.hernoemTeam(gebruiker, id, invoer));
   }
 
+  /** Dit team krijgt voortaan de nieuwe zaken van zijn domein (AUD-017). */
+  @Post('teams/:team/nieuwe-zaken')
+  @HttpCode(200)
+  laatOntvangen(@HuidigeGebruiker() gebruiker: Gebruiker, @Param('team') team: unknown): Promise<BeheerTeam> {
+    const id = lees(teamIdSchema, team, 'Ongeldig team-ID');
+    return metHttpFout(() => this.beheer.laatOntvangen(gebruiker, id));
+  }
+
   @Post('teams/:team/leden')
   @HttpCode(200)
   voegLidToe(

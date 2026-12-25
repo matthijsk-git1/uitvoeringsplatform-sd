@@ -47,7 +47,6 @@ function opzet() {
     new PersoonKoppelen(new GesimuleerdeBrp({}), volgende),
     volgende,
     () => ONTVANGEN,
-    'standaard',
   );
   const voorkeuren: { persoon: string; voorkeur: Kennisgevingvoorkeur; tijdstip: string }[] = [];
   const bezet = { voorkeur: false };

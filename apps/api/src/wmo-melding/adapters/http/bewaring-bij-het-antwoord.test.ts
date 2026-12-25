@@ -10,6 +10,7 @@ import type {
 } from '../../application/documenten-consulent.js';
 import type { EigenZaakInzien } from '../../application/eigen-zaak-inzien.js';
 import { type MeldingInzien, MeldingNietGevonden } from '../../application/melding-inzien.js';
+import type { MeldingAanAnderTeam } from '../../application/melding-aan-ander-team.js';
 import type { MeldingHerverdelen } from '../../application/melding-herverdelen.js';
 import type { MeldingOppakken } from '../../application/melding-oppakken.js';
 import type { TeamwerkvoorraadBekijken } from '../../application/teamwerkvoorraad-bekijken.js';
@@ -57,6 +58,7 @@ function werkvoorraad(inzien: MeldingInzien['inzien'], bewaring: Bewaringlezer):
     {} as MeldingOppakken,
     {} as TeamwerkvoorraadBekijken,
     {} as MeldingHerverdelen,
+    {} as MeldingAanAnderTeam,
     {} as WerkOverdragen,
     bewaring,
   );

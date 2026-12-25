@@ -12,8 +12,10 @@ export interface Keuze {
 }
 
 export interface Teamnamen {
-  /** De naam van het team, of undefined als het niet bij de eigen teams staat. */
+  /** De naam van een eigen team, of van een team waar een zaak heen kan; anders undefined. */
   team(id: string): string | undefined;
+  /** De teams waar een zaak van dit team heen kan, in de volgorde van de API (R-010, AUD-017). */
+  andereTeams(team: string): Keuze[];
   /**
    * Aan wie een melding is toegewezen, in woorden: de naam, of wat er bekend is. `null` is aan niemand.
    */
@@ -29,13 +31,23 @@ export type Zaakwoord = 'melding' | 'aanvraag';
 
 const ONBEKEND = 'Naam onbekend';
 
+/** De teams voor een keuzelijst, op naam; bij twee teams met dezelfde naam zegt de keuzelijst dat, zonder ID. */
+export function teamkeuzes(teams: readonly { readonly id: string; readonly naam: string }[]): Keuze[] {
+  return teams.map((t, i) => {
+    const zelfde = teams.filter((ander) => ander.naam === t.naam).length;
+    const nummer = teams.slice(0, i + 1).filter((ander) => ander.naam === t.naam).length;
+    return { id: t.id, label: zelfde > 1 ? `${t.naam} (${nummer} van ${zelfde} met deze naam)` : t.naam };
+  });
+}
+
 /** De namen uit de eigen teams. Een consulent in meer teams heeft overal dezelfde naam: die volgt uit zijn ID. */
 export function teamnamen(mijnTeams: MijnTeams, zaakwoord: Zaakwoord = 'melding'): Teamnamen {
   const namen = new Map<string, string | null>();
   for (const team of mijnTeams.teams) for (const c of team.consulenten) namen.set(c.id, c.naam);
 
   return {
-    team: (id) => mijnTeams.teams.find((t) => t.id === id)?.naam,
+    team: (id) => [...mijnTeams.teams, ...mijnTeams.teams.flatMap((t) => t.andereTeams)].find((t) => t.id === id)?.naam,
+    andereTeams: (team) => teamkeuzes(mijnTeams.teams.find((t) => t.id === team)?.andereTeams ?? []),
     toegewezen(consulent) {
       if (consulent === null) return 'niet toegewezen';
       if (!namen.has(consulent)) return 'toegewezen, niet aan een consulent van jouw teams';

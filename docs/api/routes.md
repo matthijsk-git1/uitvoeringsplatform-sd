@@ -76,18 +76,24 @@ ADR-0020), behalve voor een inwoner: 403.
   lijst, of null), `naar`, `reden`, `toelichting`; 404 of 422 met een auditregel, ook 422 als `naar` de huidige
   consulent is, R-010; 409 met de reden `toewijzing veranderd` en een auditregel als de melding niet meer bij `van`
   ligt, besluit 11)
+- `POST /meldingen/:id/ander-team` (teamleider van het team, met `van` (verplicht, zoals hierboven), `naar` (het ID van het andere team), `reden`,
+  `toelichting`; 200 met `melding` en `team`; 404, 409 en 422 met een auditregel, zoals bij herverdelen; R-010, AUD-017)
 - `POST /teams/:team/overdragen` (`van`, `naar`, `reden`; zonder rol teamleider 403, 422 als `van` gelijk is aan
   `naar`, ADR-0027)
-- `GET /mijn-teams` (teamleider): de eigen teams met hun consulenten op naam, een auditregel per team (ADR-0034)
+- `GET /mijn-teams` (teamleider): de eigen teams met hun consulenten op naam, en in `andereTeams` waar een melding heen kan; een auditregel per
+  eigen team (ADR-0034)
 
 ## Beheer van teams en medewerkers
 
 Beheer (rol `beheerder`, R-023, ADR-0035; als `teambeheer_<gemeente>`, `TEAMBEHEER_<NAAM>_PASSWORD`):
 
-- `GET /beheer/teams` (alle teams met de leden op naam en rol, en of elk ooit inlogde; een auditregel per team)
+- `GET /beheer/teams` (alle teams met de leden op naam en rol, of elk ooit inlogde, en in `ontvangtNieuweZaken` of nieuwe zaken er binnenkomen; een
+  auditregel per team)
 - `GET /beheer/medewerkers` (ook of elk ooit inlogde; een auditregel per medewerker)
 - `POST /beheer/teams` (`naam`, optioneel `domein`: `wmo` of `jeugd`; het ID maakt het systeem)
 - `PUT /beheer/teams/:team/naam`
+- `POST /beheer/teams/:team/nieuwe-zaken` (zonder body: nieuwe zaken van het domein komen voortaan hier binnen; 422 `team zonder teamleider` of
+  `domein staat uit`; doel `inrichting beheren`, AUD-017)
 - `POST /beheer/teams/:team/leden` en `.../leden/beeindigen` (`medewerker`, `rol`; 422 `nog werk in dit team` of
   `laatste teamleider`, BH8; een afgeronde melding met een open taak telt als werk, migratie 0036)
 - `POST /beheer/medewerkers` (`id` in de vorm van een UUID, `naam`)
@@ -291,9 +297,10 @@ In de werkplek (R-041 van jeugd):
 
 - `GET /jeugd/werkvoorraad` (rol `jeugdconsulent`, alleen wat aan jou is toegewezen)
 - `GET /jeugd/teams` (rol `jeugdteamleider`: de eigen Jeugdteams met consulenten en aanvragen, zonder inhoud, en in `emailNietVerstuurd` de
-  nummers van de aanvragen waarbij de e-mail na 48 uur nog niet weg is)
+  nummers van de aanvragen waarbij de e-mail na 48 uur nog niet weg is, en in `andereTeams` de Jeugdteams waar een aanvraag heen kan)
 - op één aanvraag `GET /jeugd/aanvragen/:id`, `POST .../oppakken` (de consulent van nu) en `POST .../toewijzen` (de
-  teamleider, met `van`, `naar` en bij herverdelen `reden`; 409 `toewijzing veranderd`, 422 met `reden`); elke
+  teamleider, met `van`, `naar` en bij herverdelen `reden`; 409 `toewijzing veranderd`, 422 met `reden`) en `POST .../ander-team` (de
+  teamleider, naar een ander Jeugdteam, altijd met `reden`; AUD-017); elke
   weigering daar is een 404 met een auditregel, voor een inwoner 403.
 
 Een rol past bij het domein van het team (migratie 0046).

@@ -151,6 +151,7 @@ interface Team {
   id: string;
   naam: string;
   consulenten: { id: string; naam: string | null }[];
+  andereTeams: { id: string; naam: string }[];
 }
 
 async function mijnTeamsVan(gebruiker: string): Promise<{ teams: Team[] }> {
@@ -171,11 +172,16 @@ const auditVan = (gemeente: GemeenteId, actor: string) =>
     .execute();
 
 describe('GET /mijn-teams (ADR-0034)', () => {
-  it('tara: Anker en Noord, op naam; in Noord de consulenten op naam, zonder naam achteraan', async () => {
+  it('tara: Anker en Noord, op naam; in Noord de consulenten op naam, zonder naam achteraan; en de andere teams met een teamleider', async () => {
     const teams = vanDezeRun((await mijnTeamsVan('tara')).teams);
+    const andereTeams = expect.arrayContaining([
+      { id: id('vd-hanna'), naam: 'Team van Hanna in Vlietdorp' },
+    ]) as unknown;
+    // Zuid heeft geen teamleider: daar kan geen melding heen (R-010, AUD-017).
+    expect(teams.flatMap((t) => t.andereTeams.map((ander) => ander.id))).not.toContain(id('zuid'));
 
     expect(teams).toEqual([
-      { id: id('anker'), naam: 'Team Anker', consulenten: [] },
+      { id: id('anker'), naam: 'Team Anker', consulenten: [], andereTeams },
       {
         id: id('noord'),
         naam: 'Team Noord',
@@ -184,6 +190,7 @@ describe('GET /mijn-teams (ADR-0034)', () => {
           { id: sub('fatima'), naam: 'Fatima Synthetisch' },
           { id: id('u-zonder-naam'), naam: null },
         ],
+        andereTeams,
       },
     ]);
   });
@@ -254,13 +261,14 @@ describe('GET /mijn-teams (ADR-0034)', () => {
   it('hanna in Heuvelstad krijgt niets van Vlietdorp, ook niet waar haar interne ID daar teamleider is', async () => {
     const teams = vanDezeRun((await mijnTeamsVan('hanna')).teams);
 
-    expect(teams).toEqual([
+    expect(teams).toMatchObject([
       {
         id: id('noord'),
         naam: 'Team Noord (Heuvelstad)',
         consulenten: [{ id: sub('iris'), naam: 'Iris Synthetisch' }],
       },
     ]);
+    expect(teams.flatMap((t) => t.andereTeams.map((ander) => ander.id))).not.toContain(id('zuid'));
     expect(await auditVan(vlietdorp, sub('hanna'))).toEqual([]);
   });
 

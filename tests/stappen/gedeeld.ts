@@ -17,6 +17,8 @@ export const laatste: {
     | 'oppakken'
     | 'corrigeren'
     | 'herverdelen'
+    // ander-team.feature: de weigering staat op de melding (R-010, AUD-017).
+    | 'aan ander team overdragen'
     | 'toevoegen'
     | 'vrijgeven'
     | 'registreren'
@@ -40,6 +42,8 @@ export const laatste: {
   team?: string;
   /** Bij een poging `beheer`: de handeling zoals de audit haar noemt, zonder `geweigerd` (R-023). */
   beheerhandeling?: string;
+  /** Bij een poging `beheer`: het doel in de audit, als dat niet `toegang inrichten` is (AUD-017). */
+  beheerdoel?: string;
   /** Bij een poging `beheer`: over wie of welk team de weigering gaat. */
   beheerobject?: string;
   /** De inwoner die zich het laatst meldde, of van wie iemand de melding probeerde te bekijken. */
@@ -71,6 +75,7 @@ export function nieuwScenario(): void {
   delete laatste.toegewezenAan;
   delete laatste.kijker;
   delete laatste.beheerhandeling;
+  delete laatste.beheerdoel;
   delete laatste.beheerobject;
   raadpleegdoel.clear();
   achtergrond.inwoners.length = 0;

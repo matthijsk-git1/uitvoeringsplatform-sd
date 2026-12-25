@@ -242,6 +242,45 @@ describe('het team van de jeugdteamleider', () => {
     expect(lichaamVan(HERVERDELEN)).toEqual({ van: 'J-1', naar: 'J-2', reden: 'afwezig' });
   });
 
+  it('naar een ander Jeugdteam: altijd een reden, ook als nog niemand de aanvraag heeft (AUD-017)', async () => {
+    const NAAR_TEAM = 'POST /api/jeugd/aanvragen/JA-1/ander-team';
+    bff.routes[NAAR_TEAM] = () => {
+      bff.routes[TEAMS] = ok(jeugdteams.map((t) => ({ ...t, aanvragen: t.aanvragen.filter((a) => a.id !== 'JA-1') })));
+      return { status: 200, lichaam: { id: 'JA-1', team: 'jeugd-oost' } };
+    };
+    open('/jeugd/team');
+    fireEvent.click(await screen.findByRole('button', { name: 'Toewijzen aanvraag JA-1' }));
+    const f = within(screen.getByRole('form', { name: 'Aanvraag JA-1 toewijzen' }));
+    expect(f.queryByRole('combobox', { name: 'Reden' })).toBeNull();
+    fireEvent.click(f.getByRole('radio', { name: 'Naar een ander team' }));
+    fireEvent.change(f.getByRole('combobox', { name: 'Team' }), { target: { value: 'jeugd-oost' } });
+    fireEvent.change(f.getByRole('combobox', { name: 'Reden' }), { target: { value: 'te hoge belasting' } });
+    expect(
+      f.getByText('Team Jeugd kan daarna niet meer bij de aanvraag. De termijn van het besluit loopt door.'),
+    ).toBeTruthy();
+    fireEvent.click(f.getByRole('button', { name: 'Bevestigen' }));
+
+    expect(
+      await screen.findByText('Aanvraag JA-1 ligt nu bij Team Jeugd Oost. De teamleider van dat team wijst haar toe.'),
+    ).toBeTruthy();
+    expect(lichaamVan(NAAR_TEAM)).toEqual({ van: null, naar: 'jeugd-oost', reden: 'te hoge belasting' });
+  });
+
+  it('terug naar een consulent zonder reden: een getypte toelichting gaat niet ongezien mee', async () => {
+    bff.routes[TOEWIJZEN] = ok(naarJelle);
+    open('/jeugd/team');
+    fireEvent.click(await screen.findByRole('button', { name: 'Toewijzen aanvraag JA-1' }));
+    const f = within(screen.getByRole('form', { name: 'Aanvraag JA-1 toewijzen' }));
+    fireEvent.click(f.getByRole('radio', { name: 'Naar een ander team' }));
+    fireEvent.change(f.getByRole('textbox', { name: 'Toelichting' }), { target: { value: 'Synthetisch.' } });
+    fireEvent.click(f.getByRole('radio', { name: 'Naar een consulent van Team Jeugd' }));
+    fireEvent.change(f.getByRole('combobox', { name: 'Consulent' }), { target: { value: 'J-2' } });
+    fireEvent.click(f.getByRole('button', { name: 'Bevestigen' }));
+
+    expect(await screen.findByText('Aanvraag JA-1 is toegewezen aan Jelle Synthetisch.')).toBeTruthy();
+    expect(lichaamVan(TOEWIJZEN)).toEqual({ van: null, naar: 'J-2' });
+  });
+
   it('met een toelichting: een waarschuwing bij vertrek, en een andere regel wist haar niet (AUD-021)', async () => {
     const vraagt = () => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
     open('/jeugd/team');

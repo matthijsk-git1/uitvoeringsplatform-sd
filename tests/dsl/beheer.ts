@@ -67,6 +67,11 @@ export const ProbeerTeHernoemen = (team: string, nieuweNaam: string) =>
     legVast(actor, await WerkMetHetPlatform.as(actor).hernoemTeam(team, nieuweNaam)),
   );
 
+export const ProbeerNieuweMeldingenTeLatenBinnenkomen = (team: string) =>
+  Interaction.where(`#actor probeert nieuwe meldingen bij ${team} te laten binnenkomen`, async (actor) =>
+    legVast(actor, await WerkMetHetPlatform.as(actor).laatNieuweMeldingenBinnenkomen(team)),
+  );
+
 export const VoegLidToe = (medewerker: string, team: string, rol: Teamrol) =>
   Interaction.where(`#actor maakt ${medewerker} ${rol} in ${team}`, async (actor) =>
     moetLukken(actor, `${medewerker} toevoegen`, await WerkMetHetPlatform.as(actor).voegLidToe(team, medewerker, rol)),

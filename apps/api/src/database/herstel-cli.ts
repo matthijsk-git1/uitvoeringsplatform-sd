@@ -105,6 +105,7 @@ try {
   for (const { team, medewerker, rol } of toegang.ledenToevoegen) {
     log.info(gemeente, `lid opnieuw toevoegen ${alsGetoond(team)} ${alsGetoond(medewerker)} ${rol}`);
   }
+  for (const team of toegang.teamsTerug) log.info(gemeente, `team terug zonder leden ${alsGetoond(team)}`);
   for (const team of toegang.teamsZonderTeamleider) {
     log.info(gemeente, `team zonder teamleider ${alsGetoond(team)}`);
   }

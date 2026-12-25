@@ -28,6 +28,7 @@ import {
   type UitkomstVrijgeven,
   type UitkomstAfhandelen,
   type UitkomstHerverdelen,
+  type UitkomstNaarAnderTeam,
   type UitkomstOverdragen,
   type UitkomstInzien,
   type UitkomstOppakken,
@@ -377,6 +378,19 @@ export class WerkMetHetPlatformViaDeApi extends WerkMetHetPlatform {
     throw new Error(`POST /meldingen/:id/herverdelen: onverwacht ${antwoord.status}`);
   }
 
+  async draagAanAnderTeamOver(melding: string, team: string, reden: string | null): Promise<UitkomstNaarAnderTeam> {
+    const id = apiId(melding);
+    const antwoord = await this.#vraag(`/meldingen/${encodeURIComponent(id)}/ander-team`, 'POST', {
+      van: await this.#toegewezenInDeTeamwerkvoorraad(id),
+      naar: idVanTeam(team),
+      ...(reden === null ? {} : { reden }),
+    });
+    if (antwoord.status === 200) return 'overgedragen';
+    // 404: geen teamleider van het team, of geen team van dit domein; 422: een invoerfout (R-010).
+    if (antwoord.status === 404 || antwoord.status === 422) return 'geweigerd';
+    throw new Error(`POST /meldingen/:id/ander-team: onverwacht ${antwoord.status}`);
+  }
+
   async draagWerkOver(
     team: string,
     van: string,
@@ -583,6 +597,11 @@ export class WerkMetHetPlatformViaDeApi extends WerkMetHetPlatform {
   async hernoemTeam(team: string, nieuweNaam: string): Promise<UitkomstBeheer> {
     const pad = `/beheer/teams/${encodeURIComponent(idVanTeam(team))}/naam`;
     return beheeruitkomst(await this.#vraag(pad, 'PUT', { naam: teamnaam(nieuweNaam) }), `PUT ${pad}`);
+  }
+
+  async laatNieuweMeldingenBinnenkomen(team: string): Promise<UitkomstBeheer> {
+    const pad = `/beheer/teams/${encodeURIComponent(idVanTeam(team))}/nieuwe-zaken`;
+    return beheeruitkomst(await this.#vraag(pad, 'POST'), `POST ${pad}`);
   }
 
   async voegLidToe(team: string, medewerker: string, rol: Teamrol): Promise<UitkomstBeheer> {
@@ -888,6 +907,7 @@ const BEHEERFOUTEN: readonly Beheerweigering[] = [
   'medewerker bestaat al',
   'nog werk in dit team',
   'laatste teamleider',
+  'team zonder teamleider',
 ];
 
 /** 200 of 201 is gelukt; anders de weigering (R-023, BE-R2). */

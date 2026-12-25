@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { HuidigeGebruiker, Rollen, ToegangInUseCase } from '../../../authenticatie/decorators.js';
 import type { Gebruiker } from '../../../authenticatie/token-controle.js';
 import {
+  type JeugdaanvraagNaarTeam,
   type JeugdaanvraagToegewezen,
   type JeugdteamMetWerk,
   JeugdwerkVerdelen,
@@ -129,6 +130,20 @@ export class JeugdWerkplekController {
     const aanvraag = leesId(id);
     const invoer = lees(toewijsSchema, body);
     return metHttpFout(() => this.werk.wijsToe(gebruiker, aanvraag, invoer));
+  }
+
+  /** Naar een ander Jeugdteam, met een reden (AUD-017); 409 als de aanvraag intussen bij een ander ligt. */
+  @Post('aanvragen/:id/ander-team')
+  @HttpCode(200)
+  @ToegangInUseCase()
+  naarAnderTeam(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('id') id: unknown,
+    @Body() body: unknown,
+  ): Promise<JeugdaanvraagNaarTeam> {
+    const aanvraag = leesId(id);
+    const invoer = lees(toewijsSchema, body);
+    return metHttpFout(() => this.werk.naarAnderTeam(gebruiker, aanvraag, invoer));
   }
 
   /** Wat er over de andere ouder met gezag bekend is (R-040); de laatste vastlegging telt. */

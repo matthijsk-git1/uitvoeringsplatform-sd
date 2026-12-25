@@ -1,5 +1,6 @@
 import type { AuditRegel } from '../../audit/audittrail.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
+import type { Teamoverdrachtreden } from '../../herverdeling/domain/reden.js';
 import type { Herverdeelreden } from '../domain/herverdelen.js';
 import type { Status } from '../domain/status.js';
 import type { Teamrol } from '../domain/team.js';
@@ -34,6 +35,19 @@ export type NieuweToewijzing =
       readonly soort: 'herverdelen' | 'overdragen';
       readonly consulent: string;
       readonly reden: Herverdeelreden;
+      readonly toelichting: string | null;
+      /** ISO-tijdstip. */
+      readonly tijdstip: string;
+      readonly actor: string;
+    }
+  | {
+      readonly melding: string;
+      /** Naar een ander team van de Wmo (R-010, AUD-017): de teamleider daar wijst haar toe. */
+      readonly soort: 'ander team';
+      readonly consulent: null;
+      readonly vanTeam: string;
+      readonly naarTeam: string;
+      readonly reden: Teamoverdrachtreden;
       readonly toelichting: string | null;
       /** ISO-tijdstip. */
       readonly tijdstip: string;
@@ -80,6 +94,14 @@ export interface Verdeelopslag {
   wijsToe(melding: string, consulent: string): Promise<void>;
   /** Alleen als de melding nog aan `van` is toegewezen; false als iemand anders hem net wijzigde. */
   herverdeel(melding: string, van: string | null, naar: string): Promise<boolean>;
+  /** Een team van de Wmo, en of het een teamleider heeft; undefined als het er niet is of van een ander domein is. */
+  wmoTeam(id: string): Promise<{ readonly id: string; readonly heeftTeamleider: boolean } | undefined>;
+  /** Naar een ander team, zonder consulent. Alleen als het team en de consulent nog zijn zoals `van`; anders false. */
+  naarTeam(
+    melding: string,
+    van: { readonly team: string; readonly consulent: string | null },
+    naar: string,
+  ): Promise<boolean>;
   /** De rollen van een medewerker in een team (ADR-0020). */
   teamrollenVan(team: string, medewerker: string): Promise<Teamrol[]>;
   /** De meldingen in het team die aan deze consulent zijn toegewezen. */

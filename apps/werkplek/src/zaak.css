@@ -26,7 +26,8 @@
 }
 @media (width > 62rem) {
   .zaak__overzicht {
-    grid-template-rows: min-content auto;
+    /* 1fr: een lang zaakverloop links rekt de rij van de termijnen rechts niet op. */
+    grid-template-rows: min-content 1fr;
   }
   .zaak__werk {
     grid-area: 1 / 1 / 3 / 2;
@@ -64,6 +65,10 @@
 
 .zaak .uitvoeringsplatform-uitleg {
   color: var(--uitvoeringsplatform-color-ondersteunend);
+}
+
+.zaak .uitvoeringsplatform-uitleg + .nl-button {
+  margin-block-start: 0.75rem;
 }
 
 .zaak summary {

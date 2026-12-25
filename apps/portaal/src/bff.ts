@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { haal } from './sessie';
 
 // Het portaal praat alleen met de eigen BFF op dezelfde origin (ADR-0018, ADR-0026). Cookies gaan
 // vanzelf mee; tokens en het BSN ziet het portaal nooit. Elk antwoord wordt gevalideerd: Zod op elke grens.
@@ -478,7 +479,7 @@ export async function haalGemeenten(): Promise<Gemeente[]> {
 
 /** De eigen gegevens uit de BRP; undefined als de BRP ze niet kent (404). */
 export async function haalEigenGegevens(): Promise<EigenGegevens | undefined> {
-  const antwoord = await fetch('/api/portaal/mijn-gegevens');
+  const antwoord = await haal('/api/portaal/mijn-gegevens');
   if (antwoord.status === 404) return undefined;
   return json(antwoord, eigenGegevensSchema);
 }
@@ -489,7 +490,7 @@ export async function haalEigenGegevens(): Promise<EigenGegevens | undefined> {
  * iets anders is ontvangen.
  */
 export async function meld(hulpvraag: string, instemmingPortaal: boolean, inzending: string): Promise<Ingediend> {
-  const antwoord = await fetch('/api/portaal/meldingen', {
+  const antwoord = await haal('/api/portaal/meldingen', {
     method: 'POST',
     headers: { ...CSRF, 'content-type': 'application/json' },
     body: JSON.stringify({ hulpvraag, melding: { voor: 'zichzelf', inzending }, instemmingPortaal }),
@@ -498,26 +499,26 @@ export async function meld(hulpvraag: string, instemmingPortaal: boolean, inzend
 }
 
 export async function haalEigenMeldingen(): Promise<EigenMelding[]> {
-  return json(await fetch('/api/portaal/meldingen'), eigenMeldingenSchema);
+  return json(await haal('/api/portaal/meldingen'), eigenMeldingenSchema);
 }
 
 /** Eén eigen melding; undefined als die niet bestaat of niet van jou is (404). */
 export async function haalEigenZaak(id: string): Promise<EigenZaak | undefined> {
-  const antwoord = await fetch(`/api/portaal/meldingen/${encodeURIComponent(id)}`);
+  const antwoord = await haal(`/api/portaal/meldingen/${encodeURIComponent(id)}`);
   if (antwoord.status === 404) return undefined;
   return json(antwoord, eigenZaakSchema);
 }
 
 /** De aanvraag bij een eigen melding (R-025); undefined als de melding niet bestaat of niet van jou is (404). */
 export async function haalEigenAanvraag(id: string): Promise<EigenAanvraag | undefined> {
-  const antwoord = await fetch(`/api/portaal/meldingen/${encodeURIComponent(id)}/aanvraag`);
+  const antwoord = await haal(`/api/portaal/meldingen/${encodeURIComponent(id)}/aanvraag`);
   if (antwoord.status === 404) return undefined;
   return json(antwoord, eigenAanvraagSchema);
 }
 
 /** Een aanvraag doen voor één voorziening uit de lijst van de gemeente (R-025). */
 export async function vraagAan(id: string, voorziening: string, instemmingPortaal = false): Promise<Aangevraagd> {
-  const antwoord = await fetch(`/api/portaal/meldingen/${encodeURIComponent(id)}/aanvraag`, {
+  const antwoord = await haal(`/api/portaal/meldingen/${encodeURIComponent(id)}/aanvraag`, {
     method: 'POST',
     headers: { ...CSRF, 'content-type': 'application/json' },
     // Alleen als de inwoner het vakje aankruiste: alsnog instemmen met berichten via het portaal (Awb art. 2:8).
@@ -528,7 +529,7 @@ export async function vraagAan(id: string, voorziening: string, instemmingPortaa
 
 /** Later alsnog instemmen met berichten via het portaal (Awb art. 2:8); 204, of een `BffFout` met bij 409 de reden. */
 async function stemIn(aanvraag: string): Promise<void> {
-  const antwoord = await fetch(`${aanvraag}/instemming`, { method: 'POST', headers: CSRF });
+  const antwoord = await haal(`${aanvraag}/instemming`, { method: 'POST', headers: CSRF });
   if (!antwoord.ok) throw await alsBffFout(antwoord);
 }
 
@@ -542,7 +543,7 @@ export const stemInVoorJeugd = (aanvraag: string): Promise<void> =>
 
 /** Het verslag van een eigen melding; undefined als er nog geen verstrekt verslag is of het niet van jou is (404). */
 export async function haalEigenVerslag(id: string): Promise<EigenVerslag | undefined> {
-  const antwoord = await fetch(`/api/portaal/meldingen/${encodeURIComponent(id)}/verslag`);
+  const antwoord = await haal(`/api/portaal/meldingen/${encodeURIComponent(id)}/verslag`);
   if (antwoord.status === 404) return undefined;
   return json(antwoord, eigenVerslagSchema);
 }
@@ -557,7 +558,7 @@ export async function reageer(
   versie: number,
   antwoorden: { verslag: string; oplossing?: string; aanvraag?: string },
 ): Promise<Reactie> {
-  const antwoord = await fetch(`/api/portaal/meldingen/${encodeURIComponent(id)}/verslag/reactie`, {
+  const antwoord = await haal(`/api/portaal/meldingen/${encodeURIComponent(id)}/verslag/reactie`, {
     method: 'POST',
     headers: { ...CSRF, 'content-type': 'application/json' },
     body: JSON.stringify({ versie, ...antwoorden }),
@@ -575,7 +576,7 @@ export async function vraagCorrectie(
   tekst: string,
   inzending: string,
 ): Promise<CorrectieInHetVerslag> {
-  const antwoord = await fetch(`/api/portaal/meldingen/${encodeURIComponent(id)}/verslag/correcties`, {
+  const antwoord = await haal(`/api/portaal/meldingen/${encodeURIComponent(id)}/verslag/correcties`, {
     method: 'POST',
     headers: { ...CSRF, 'content-type': 'application/json' },
     body: JSON.stringify({ versie, tekst, inzending }),
@@ -592,7 +593,7 @@ export async function vraagCorrectie(
 
 /** Een eigen correctieverzoek met de afhandeling; undefined als het niet bestaat of niet van jou is (404). */
 export async function haalCorrectie(id: string, correctie: string): Promise<Correctie | undefined> {
-  const antwoord = await fetch(
+  const antwoord = await haal(
     `/api/portaal/meldingen/${encodeURIComponent(id)}/verslag/correcties/${encodeURIComponent(correctie)}`,
   );
   if (antwoord.status === 404) return undefined;
@@ -601,7 +602,7 @@ export async function haalCorrectie(id: string, correctie: string): Promise<Corr
 
 /** De documenten die de consulent met de inwoner deelde (R-018); undefined als de melding niet van jou is (404). */
 export async function haalEigenDocumenten(id: string): Promise<EigenDocument[] | undefined> {
-  const antwoord = await fetch(`/api/portaal/meldingen/${encodeURIComponent(id)}/documenten`);
+  const antwoord = await haal(`/api/portaal/meldingen/${encodeURIComponent(id)}/documenten`);
   if (antwoord.status === 404) return undefined;
   return json(antwoord, eigenDocumentenSchema);
 }
@@ -618,7 +619,7 @@ function alsBase64(bytes: Uint8Array): string {
  * elke poging dezelfde (ADR-0046); 409 als er met die sleutel al een ander bestand is ontvangen.
  */
 export async function dienPlanIn(id: string, bestand: Blob, inzending: string): Promise<string> {
-  const antwoord = await fetch(`/api/portaal/meldingen/${encodeURIComponent(id)}/persoonlijk-plan`, {
+  const antwoord = await haal(`/api/portaal/meldingen/${encodeURIComponent(id)}/persoonlijk-plan`, {
     method: 'POST',
     headers: { ...CSRF, 'content-type': 'application/json' },
     body: JSON.stringify({ inhoud: alsBase64(new Uint8Array(await bestand.arrayBuffer())), inzending }),
@@ -628,28 +629,28 @@ export async function dienPlanIn(id: string, bestand: Blob, inzending: string): 
 
 /** De eigen berichten, nieuwste eerst (R-021, ADR-0031). */
 export async function haalBerichten(): Promise<BerichtInDeLijst[]> {
-  return json(await fetch('/api/portaal/berichten'), berichtenSchema);
+  return json(await haal('/api/portaal/berichten'), berichtenSchema);
 }
 
 /** Eén eigen bericht; undefined als het niet bestaat of niet van jou is (404). */
 export async function haalBericht(id: string): Promise<Bericht | undefined> {
-  const antwoord = await fetch(`/api/portaal/berichten/${encodeURIComponent(id)}`);
+  const antwoord = await haal(`/api/portaal/berichten/${encodeURIComponent(id)}`);
   if (antwoord.status === 404) return undefined;
   return json(antwoord, berichtSchema);
 }
 
 /** Wie zag mijn gegevens: de nieuwste dag eerst (R-024). */
 export async function haalRaadplegingen(): Promise<Raadpleging[]> {
-  return json(await fetch('/api/portaal/raadplegingen'), raadplegingenSchema);
+  return json(await haal('/api/portaal/raadplegingen'), raadplegingenSchema);
 }
 
 export async function haalVoorkeur(): Promise<VoorkeurVanDeApi> {
-  return json(await fetch('/api/portaal/kennisgeving'), voorkeurVanDeApiSchema);
+  return json(await haal('/api/portaal/kennisgeving'), voorkeurVanDeApiSchema);
 }
 
 /** De voorkeur voor een kennisgeving per e-mail (Awb art. 2:10 lid 1); 422 zonder geldig adres. */
 export async function stelVoorkeurIn(voorkeur: Kennisgevingvoorkeur): Promise<VoorkeurVanDeApi> {
-  const antwoord = await fetch('/api/portaal/kennisgeving', {
+  const antwoord = await haal('/api/portaal/kennisgeving', {
     method: 'PUT',
     headers: { ...CSRF, 'content-type': 'application/json' },
     body: JSON.stringify({ adres: voorkeur.adres, wilKennisgeving: voorkeur.wilKennisgeving }),
@@ -663,7 +664,7 @@ export const documentUrl = (melding: string, document: string): string =>
 
 /** De kinderen voor wie deze ouder nu jeugdhulp mag aanvragen (R-037); leeg als dat niet is vast te stellen. */
 export async function haalKinderen(): Promise<Kind[]> {
-  return json(await fetch('/api/portaal/jeugd/kinderen'), kinderenSchema);
+  return json(await haal('/api/portaal/jeugd/kinderen'), kinderenSchema);
 }
 
 /** Jeugdhulp aanvragen voor een kind uit de lijst (R-037). De API toetst de bevoegdheid opnieuw; 404 als het niet mag. */
@@ -675,7 +676,7 @@ export async function vraagJeugdhulpAan(aanvraag: {
   /** Bij elke poging dezelfde (ADR-0046); 409 als er met die sleutel al iets anders is ontvangen. */
   inzending: string;
 }): Promise<JeugdhulpAangevraagd> {
-  const antwoord = await fetch('/api/portaal/jeugd/aanvragen', {
+  const antwoord = await haal('/api/portaal/jeugd/aanvragen', {
     method: 'POST',
     headers: { ...CSRF, 'content-type': 'application/json' },
     body: JSON.stringify(aanvraag),
@@ -685,19 +686,19 @@ export async function vraagJeugdhulpAan(aanvraag: {
 
 /** De aanvragen die deze ouder deed, voor kinderen voor wie hij nu mag handelen (R-039). */
 export async function haalEigenJeugdaanvragen(): Promise<EigenJeugdaanvraag[]> {
-  return json(await fetch('/api/portaal/jeugd/aanvragen'), eigenJeugdaanvragenSchema);
+  return json(await haal('/api/portaal/jeugd/aanvragen'), eigenJeugdaanvragenSchema);
 }
 
 /** Eén eigen aanvraag; undefined als die niet bestaat, of als deze ouder nu niet mag meekijken (404). */
 export async function haalJeugdaanvraag(id: string): Promise<Jeugdaanvraag | undefined> {
-  const antwoord = await fetch(`/api/portaal/jeugd/aanvragen/${encodeURIComponent(id)}`);
+  const antwoord = await haal(`/api/portaal/jeugd/aanvragen/${encodeURIComponent(id)}`);
   if (antwoord.status === 404) return undefined;
   return json(antwoord, jeugdaanvraagSchema);
 }
 
 /** De documenten die de gemeente deelde; undefined als deze ouder nu niet mag meekijken (404). */
 export async function haalJeugddocumenten(aanvraag: string): Promise<EigenJeugddocument[] | undefined> {
-  const antwoord = await fetch(`/api/portaal/jeugd/aanvragen/${encodeURIComponent(aanvraag)}/documenten`);
+  const antwoord = await haal(`/api/portaal/jeugd/aanvragen/${encodeURIComponent(aanvraag)}/documenten`);
   if (antwoord.status === 404) return undefined;
   return json(antwoord, eigenJeugddocumentenSchema);
 }

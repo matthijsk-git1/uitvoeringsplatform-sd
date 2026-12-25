@@ -28,3 +28,11 @@ export const mijnTeams: MijnTeams = {
 
 /** Teamleider van geen team: een lege lijst, zonder auditregel (T6). */
 export const geenTeams: MijnTeams = { teams: [] };
+
+/** Het team dat een nieuwe gemeente krijgt, met een naam die als één woord in een smalle kolom moet passen (AUD-096). */
+export const teamsEchteLengte: MijnTeams = {
+  teams: [
+    { id: 'standaard', naam: 'Standaardteam', consulenten: [{ id: 'C-15', naam: 'Fatima Synthetisch' }] },
+    { id: 'zuid', naam: 'Team Zuid', consulenten: [{ id: 'C-41', naam: 'Ravi Synthetisch' }] },
+  ],
+};

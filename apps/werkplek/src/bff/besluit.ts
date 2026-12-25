@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { metPeildatum } from '../adres';
 import { CSRF, json, opnieuwNa } from './basis';
 import { type Intrekweg, intrekwegSchema } from './intrekking';
+import { haal } from '../sessie';
 
 // De aanvraag en de beschikking (R-025, R-028 tot en met R-030; ADR-0037): het scherm Besluit voorbereiden (W6) van
 // de consulent, en het scherm Besluiten van de toetser en de besluitvormer (PL6). De API leidt de stand af en zegt
@@ -185,14 +186,14 @@ async function uitkomst<T>(verzoek: Promise<Response>, schema: z.ZodType<T>): Pr
 }
 
 const post = (pad: string, body: unknown): Promise<Response> =>
-  fetch(pad, { method: 'POST', headers: { ...CSRF, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  haal(pad, { method: 'POST', headers: { ...CSRF, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 
 const vanMelding = (melding: string) => `/api/meldingen/${encodeURIComponent(melding)}`;
 const vanAanvraag = (aanvraag: string) => `/api/besluiten/${encodeURIComponent(aanvraag)}`;
 
 /** De beschikking bij een melding; undefined als de melding niet bestaat of niet aan jou is toegewezen (404). */
 export async function haalBeschikking(melding: string): Promise<Beschikking | undefined> {
-  const antwoord = await fetch(`${vanMelding(melding)}/beschikking`);
+  const antwoord = await haal(`${vanMelding(melding)}/beschikking`);
   if (antwoord.status === 404) return undefined;
   return json(antwoord, beschikkingSchema);
 }
@@ -215,7 +216,7 @@ export function slaConceptOp(
   conceptversie: number | null,
 ): Promise<Uitkomst<Beschikking>> {
   return uitkomst(
-    fetch(`${vanMelding(melding)}/beschikking/concept`, {
+    haal(`${vanMelding(melding)}/beschikking/concept`, {
       method: 'PUT',
       headers: { ...CSRF, 'Content-Type': 'application/json' },
       body: JSON.stringify({ ...invoer, conceptversie }),
@@ -291,12 +292,12 @@ export const vastgesteldSchema = z.object({
 export type Vastgesteld = z.infer<typeof vastgesteldSchema>;
 
 export async function haalBesluiten(): Promise<Besluiten> {
-  return json(await fetch('/api/besluiten'), besluitenSchema);
+  return json(await haal('/api/besluiten'), besluitenSchema);
 }
 
 /** Eén zaak; undefined als ze niet (meer) op jouw rol wacht of niet bestaat (404). */
 export async function haalBesluit(aanvraag: string): Promise<Besluit | undefined> {
-  const antwoord = await fetch(vanAanvraag(aanvraag));
+  const antwoord = await haal(vanAanvraag(aanvraag));
   if (antwoord.status === 404) return undefined;
   return json(antwoord, besluitSchema);
 }
@@ -407,5 +408,5 @@ export type Besluitmomenten = z.infer<typeof besluitmomentenSchema>;
 
 export async function haalBesluitmomenten(id: string, peildatum?: string): Promise<Besluitmomenten> {
   const pad = metPeildatum(`/api/meldingen/${encodeURIComponent(id)}/beschikking/momenten`, peildatum);
-  return json(await fetch(pad), besluitmomentenSchema);
+  return json(await haal(pad), besluitmomentenSchema);
 }

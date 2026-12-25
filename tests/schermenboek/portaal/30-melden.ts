@@ -72,6 +72,21 @@ export const scherm: Scherm = {
       klaar: (pagina) => pagina.getByRole('alert').getByText(/Uw melding kon niet worden verstuurd/),
     },
     {
+      naam: 'sessie-verlopen',
+      beschrijving: 'De sessie verliep tijdens het invullen (401): bovenaan, zoals op elke pagina, hoe u verder kunt',
+      adres: '/melden',
+      bff: { [GEGEVENS]: ok(kees), [MELDEN]: { status: 401 } },
+      async handeling(pagina) {
+        await naarNakijken(pagina);
+        await pagina.getByRole('button', { name: 'Melding versturen' }).click();
+        await pagina.getByText(/^Uw sessie is verlopen/).waitFor();
+        // De melding blijft in beeld bij het schuiven; bovenaan staat zij in het beeld niet over de tekst.
+        await pagina.evaluate('window.scrollTo(0, 0)');
+        await pagina.waitForFunction('window.scrollY === 0');
+      },
+      klaar: (pagina) => pagina.getByText(/^Uw sessie is verlopen/),
+    },
+    {
       naam: 'versturen-bezet',
       beschrijving: 'Stap 3: even bezet (503); niets verstuurd, de invoer blijft staan (ADR-0033)',
       adres: '/melden',

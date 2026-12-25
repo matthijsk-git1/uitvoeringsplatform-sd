@@ -3,6 +3,7 @@ import '@nl-design-system-candidate/button-css/button.css';
 import { Heading } from '@nl-design-system-candidate/heading-react/css';
 import { Link } from '@nl-design-system-candidate/link-react/css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
+import { Bevestiging } from '@uitvoeringsplatform/design-system/bevestiging';
 import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
 import { Keuzegroep } from '@uitvoeringsplatform/design-system/keuzegroep';
 import { Keuzelijst } from '@uitvoeringsplatform/design-system/keuzelijst';
@@ -10,7 +11,7 @@ import { Keuzelijst } from '@uitvoeringsplatform/design-system/keuzelijst';
 import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { Tabel } from '@uitvoeringsplatform/design-system/tabel';
 import { Veld } from '@uitvoeringsplatform/design-system/veld';
-import { type FormEvent, type ReactNode, useCallback, useEffect, useId, useRef, useState } from 'react';
+import { type FormEvent, type ReactNode, useCallback, useEffect, useId, useState } from 'react';
 import { BffFout } from './bff/basis';
 import {
   beeindigLid,
@@ -28,12 +29,13 @@ import {
   type Wijziging,
   wijzigNaam,
 } from './bff/beheer';
+import { useFocusNa } from './focus-na';
 
 // Beheer van teams en medewerkers (R-023, ADR-0035; plan-beheer-teams-en-medewerkers.md, stap 5). Alleen voor de rol
 // `beheerder`. Teams aanmaken en hernoemen, medewerkers toevoegen met het ID van hun account (BH4) en een naam, de naam
 // wijzigen, en lidmaatschappen toevoegen en beëindigen. Het scherm toetst niets zelf: de API weigert met een vaste
-// reden (422) of 404, met een auditregel, en het scherm zegt dat in woorden op één vaste plek bovenaan, met de focus
-// erop. Na elke wijziging haalt het scherm teams en medewerkers opnieuw op, zodat het toont wat er nu staat. Een
+// reden (422) of 404, met een auditregel, en het scherm zegt dat in woorden bij het formulier waar het misging, met de
+// focus op het veld dat niet klopt, of anders op de melding (AUD-075). Wat lukte, staat op één vaste plek bovenaan. Na elke wijziging haalt het scherm teams en medewerkers opnieuw op, zodat het toont wat er nu staat. Een
 // medewerker staat in een keuzelijst met naam en ID: twee medewerkers met dezelfde naam zijn zo te onderscheiden, en
 // na het toevoegen ziet de beheerder de naam bij het ID dat hij intypte (BE-T4).
 // Een team hoort bij één domein, de Wmo of Jeugd, en een lid heeft een rol van dat domein (ADR-0042): het domein kiest de
@@ -72,7 +74,17 @@ type Gegevens =
   | { soort: 'geweigerd' }
   | { soort: 'fout' };
 
-type Uitkomst = { soort: 'bevestiging' | 'fout'; inhoud: ReactNode } | undefined;
+/** Wat niet lukte: bij welk formulier (`plek`), en bij welk veld als het aan een veld ligt. */
+type Fout = { plek: string; inhoud: ReactNode; veld?: string | undefined; veldfout?: string } | undefined;
+
+/** Waar een fout thuishoort: het formulier, wat een vormfout (400) betekent, en het veld per reden (422) of vormfout. */
+interface Plek {
+  plek: string;
+  vormfout: string;
+  veldBij?: (reden: string) => string | undefined;
+}
+
+const VORMFOUT = 'vormfout';
 
 const naamVan = (naam: string | null): string => naam ?? '(geen naam)';
 
@@ -110,10 +122,11 @@ function foutBij(wijziging: Exclude<Wijziging, { soort: 'gelukt' }>, vormfout: s
 
 export function BeheerScherm() {
   const [gegevens, zetGegevens] = useState<Gegevens>({ soort: 'laden' });
-  const [uitkomst, zetUitkomst] = useState<Uitkomst>();
+  const [gelukt, zetGelukt] = useState<string>();
+  const [fout, zetFout] = useState<Fout>();
   const [bezig, zetBezig] = useState(false);
-  const uitkomstplek = useRef<HTMLDivElement>(null);
-  const [focus, zetFocus] = useState(0);
+  const uitkomstplek = useId();
+  const focusNa = useFocusNa();
 
   const haal = useCallback(async () => {
     try {
@@ -128,25 +141,30 @@ export function BeheerScherm() {
     void haal();
   }, [haal]);
 
-  // Na een uitkomst de focus op de vaste plek (WCAG 2.4.3); een teller, zodat dezelfde plek twee keer na elkaar werkt.
-  useEffect(() => {
-    if (focus > 0) uitkomstplek.current?.focus();
-  }, [focus]);
-
-  /** Voert een wijziging uit; gelukt: de bevestiging en alles opnieuw ophalen. Geeft terug of het lukte. */
-  async function voerUit(werk: () => Promise<Wijziging>, gelukt: string, vormfout: string): Promise<boolean> {
+  /**
+   * Voert een wijziging uit; gelukt: de bevestiging bovenaan en alles opnieuw ophalen. Anders de fout bij het formulier.
+   * De focus gaat mee (WCAG 2.4.3). Geeft terug of het lukte.
+   */
+  async function voerUit(werk: () => Promise<Wijziging>, bevestiging: string, waar: Plek): Promise<boolean> {
     if (bezig) return false;
     zetBezig(true);
-    zetUitkomst(undefined);
+    zetGelukt(undefined);
+    zetFout(undefined);
     const wijziging = await werk().catch((): Wijziging => ({ soort: 'onzeker' }));
     if (wijziging.soort === 'gelukt') {
       await haal();
-      zetUitkomst({ soort: 'bevestiging', inhoud: gelukt });
+      zetGelukt(bevestiging);
+      focusNa(uitkomstplek);
     } else {
-      zetUitkomst({ soort: 'fout', inhoud: foutBij(wijziging, vormfout) });
+      const inhoud = foutBij(wijziging, waar.vormfout);
+      const reden =
+        wijziging.soort === 'ongeldig' ? wijziging.reden : wijziging.soort === 'vormfout' ? VORMFOUT : undefined;
+      const veld = reden === undefined ? undefined : waar.veldBij?.(reden);
+      const veldfout = (reden === VORMFOUT ? undefined : WOORDEN_BIJ_REDEN[reden ?? '']) ?? waar.vormfout;
+      zetFout({ plek: waar.plek, inhoud, veld, veldfout });
+      focusNa(veld ?? foutplek(waar.plek));
     }
     zetBezig(false);
-    zetFocus((f) => f + 1);
     return wijziging.soort === 'gelukt';
   }
 
@@ -157,15 +175,8 @@ export function BeheerScherm() {
         Richt de teams van de gemeente in: wie er in welk team zit, en met welke rol. Elke wijziging komt in de
         geschiedenis en in de audittrail.
       </Paragraph>
-      <div ref={uitkomstplek} tabIndex={-1}>
-        <div role="status">
-          {uitkomst?.soort === 'bevestiging' && <Mededeling soort="info">{uitkomst.inhoud}</Mededeling>}
-        </div>
-        {uitkomst?.soort === 'fout' && (
-          <Mededeling soort="fout" rol="alert">
-            {uitkomst.inhoud}
-          </Mededeling>
-        )}
+      <div id={uitkomstplek} tabIndex={-1}>
+        <div role="status">{gelukt !== undefined && <Mededeling soort="info">{gelukt}</Mededeling>}</div>
       </div>
       {gegevens.soort === 'laden' && <Paragraph>Bezig met laden…</Paragraph>}
       {gegevens.soort === 'geweigerd' && (
@@ -183,33 +194,62 @@ export function BeheerScherm() {
           <Kaart titel="Teams">
             {gegevens.teams.length === 0 && <Paragraph>Er zijn nog geen teams.</Paragraph>}
             {gegevens.teams.map((team) => (
-              <Teamkaart key={team.id} team={team} medewerkers={gegevens.medewerkers} bezig={bezig} voerUit={voerUit} />
+              <Teamkaart
+                key={team.id}
+                team={team}
+                medewerkers={gegevens.medewerkers}
+                bezig={bezig}
+                fout={fout}
+                voerUit={voerUit}
+              />
             ))}
-            <TeamAanmaken bezig={bezig} voerUit={voerUit} />
+            <TeamAanmaken bezig={bezig} fout={fout} voerUit={voerUit} />
           </Kaart>
-          <Medewerkers medewerkers={gegevens.medewerkers} bezig={bezig} voerUit={voerUit} />
+          <Medewerkers medewerkers={gegevens.medewerkers} bezig={bezig} fout={fout} voerUit={voerUit} />
         </>
       )}
     </>
   );
 }
 
-type VoerUit = (werk: () => Promise<Wijziging>, gelukt: string, vormfout: string) => Promise<boolean>;
+interface Handelprops {
+  bezig: boolean;
+  fout: Fout;
+  voerUit: (werk: () => Promise<Wijziging>, bevestiging: string, waar: Plek) => Promise<boolean>;
+}
+
+const foutplek = (plek: string): string => `${plek}-melding`;
+
+/** De fout bij dit formulier, als die er is. */
+function Foutmelding({ plek, fout }: { plek: string; fout: Fout }) {
+  if (fout?.plek !== plek) return null;
+  return (
+    <div id={foutplek(plek)} tabIndex={-1}>
+      <Mededeling soort="fout" rol="alert">
+        {fout.inhoud}
+      </Mededeling>
+    </div>
+  );
+}
+
+const foutBijVeld = (fout: Fout, veld: string): string | undefined => (fout?.veld === veld ? fout.veldfout : undefined);
 
 const medewerkerLabel = (m: BeheerMedewerker) => `${m.naam} (${m.id})`;
+
+type Lid = BeheerTeam['leden'][number];
 
 function Teamkaart({
   team,
   medewerkers,
   bezig,
+  fout,
   voerUit,
-}: {
-  team: BeheerTeam;
-  medewerkers: readonly BeheerMedewerker[];
-  bezig: boolean;
-  voerUit: VoerUit;
-}) {
+}: Handelprops & { team: BeheerTeam; medewerkers: readonly BeheerMedewerker[] }) {
   const id = useId();
+  const plek = { leden: `${id}-leden`, lid: `${id}-lid`, hernoem: `${id}-hernoem` };
+  const focusNa = useFocusNa();
+  /** Het lid over wie de vraag openstaat of zijn lidmaatschap eindigt. */
+  const [teBeeindigen, zetTeBeeindigen] = useState<Lid>();
   const [medewerker, zetMedewerker] = useState('');
   const [rol, zetRol] = useState('');
   const [naam, zetNaam] = useState('');
@@ -222,7 +262,11 @@ function Teamkaart({
     const gelukt = await voerUit(
       () => voegLidToe(team.id, medewerker, gekozenRol),
       `${wie?.naam ?? 'De medewerker'} is ${ROLWOORD[gekozenRol] ?? rol} in ${team.naam}.`,
-      'Kies een medewerker en een rol.',
+      {
+        plek: plek.lid,
+        vormfout: 'Kies een medewerker en een rol.',
+        veldBij: (reden) => (reden === VORMFOUT && medewerker === '' ? `${id}-medewerker` : `${id}-rol`),
+      },
     );
     if (gelukt) {
       zetMedewerker('');
@@ -232,12 +276,23 @@ function Teamkaart({
 
   async function hernoem(e: FormEvent) {
     e.preventDefault();
-    const gelukt = await voerUit(
-      () => hernoemTeam(team.id, naam),
-      `${team.naam} heet nu ${naam.trim()}.`,
-      'Een naam is hoogstens 200 tekens.',
-    );
+    const gelukt = await voerUit(() => hernoemTeam(team.id, naam), `${team.naam} heet nu ${naam.trim()}.`, {
+      plek: plek.hernoem,
+      vormfout: 'Een naam is hoogstens 200 tekens.',
+      veldBij: () => `${id}-naam`,
+    });
     if (gelukt) zetNaam('');
+  }
+
+  const knopVan = (lid: Lid) => `${id}-${lid.medewerker}-${lid.rol}`;
+
+  async function beeindig(lid: Lid) {
+    await voerUit(
+      () => beeindigLid(team.id, lid.medewerker, lid.rol),
+      `${naamVan(lid.naam)} is geen ${ROLWOORD[lid.rol]} meer in ${team.naam}.`,
+      { plek: plek.leden, vormfout: 'Vernieuw de pagina.' },
+    );
+    zetTeBeeindigen(undefined);
   }
 
   return (
@@ -264,16 +319,11 @@ function Teamkaart({
               ROLWOORD[lid.rol],
               <Button
                 key="beeindigen"
+                id={knopVan(lid)}
                 purpose="secondary"
                 disabled={bezig}
                 aria-label={`Lidmaatschap beëindigen van ${naamVan(lid.naam)} (${lid.medewerker}) als ${ROLWOORD[lid.rol]} in ${team.naam}`}
-                onClick={() =>
-                  void voerUit(
-                    () => beeindigLid(team.id, lid.medewerker, lid.rol),
-                    `${naamVan(lid.naam)} is geen ${ROLWOORD[lid.rol]} meer in ${team.naam}.`,
-                    'Vernieuw de pagina.',
-                  )
-                }
+                onClick={bezig ? undefined : () => zetTeBeeindigen(lid)}
               >
                 Lidmaatschap beëindigen
               </Button>,
@@ -281,9 +331,27 @@ function Teamkaart({
           }))}
         />
       )}
+      {teBeeindigen && (
+        <Bevestiging
+          key={knopVan(teBeeindigen)}
+          kop={`Lidmaatschap van ${naamVan(teBeeindigen.naam)} beëindigen?`}
+          niveau={4}
+          ja="Ja, beëindigen"
+          bezig={bezig}
+          onJa={() => void beeindig(teBeeindigen)}
+          onAnnuleren={() => {
+            zetTeBeeindigen(undefined);
+            focusNa(knopVan(teBeeindigen));
+          }}
+        >
+          {naamVan(teBeeindigen.naam)} ({teBeeindigen.medewerker}) is dan geen {ROLWOORD[teBeeindigen.rol]} meer in{' '}
+          {team.naam}. Dat gaat meteen in. Je kunt het lidmaatschap later opnieuw toevoegen.
+        </Bevestiging>
+      )}
+      <Foutmelding plek={plek.leden} fout={fout} />
       <Heading level={4}>Lid toevoegen</Heading>
       <form aria-label={`Lid toevoegen aan ${team.naam}`} onSubmit={(e) => void lidToevoegen(e)} noValidate>
-        <Veld id={`${id}-medewerker`} label="Medewerker">
+        <Veld id={`${id}-medewerker`} label="Medewerker" fout={foutBijVeld(fout, `${id}-medewerker`)}>
           {(koppeling) => (
             <Keuzelijst
               koppeling={koppeling}
@@ -294,7 +362,7 @@ function Teamkaart({
             />
           )}
         </Veld>
-        <Veld id={`${id}-rol`} label="Rol in het team">
+        <Veld id={`${id}-rol`} label="Rol in het team" fout={foutBijVeld(fout, `${id}-rol`)}>
           {(koppeling) => (
             <Keuzelijst
               koppeling={koppeling}
@@ -305,15 +373,17 @@ function Teamkaart({
             />
           )}
         </Veld>
+        <Foutmelding plek={plek.lid} fout={fout} />
         <Button type="submit" purpose="secondary" disabled={bezig}>
           Lid toevoegen
         </Button>
       </form>
       <Heading level={4}>Naam van het team wijzigen</Heading>
       <form aria-label={`Naam van ${team.naam} wijzigen`} onSubmit={(e) => void hernoem(e)} noValidate>
-        <Veld id={`${id}-naam`} label="Nieuwe naam van het team">
+        <Veld id={`${id}-naam`} label="Nieuwe naam van het team" fout={foutBijVeld(fout, `${id}-naam`)}>
           {(koppeling) => <input {...koppeling} type="text" value={naam} onChange={(e) => zetNaam(e.target.value)} />}
         </Veld>
+        <Foutmelding plek={plek.hernoem} fout={fout} />
         <Button type="submit" purpose="secondary" disabled={bezig}>
           Naam wijzigen
         </Button>
@@ -322,18 +392,18 @@ function Teamkaart({
   );
 }
 
-function TeamAanmaken({ bezig, voerUit }: { bezig: boolean; voerUit: VoerUit }) {
+function TeamAanmaken({ bezig, fout, voerUit }: Handelprops) {
   const id = useId();
   const [naam, zetNaam] = useState('');
   const [domein, zetDomein] = useState<Domein>('wmo');
 
   async function maak(e: FormEvent) {
     e.preventDefault();
-    const gelukt = await voerUit(
-      () => maakTeam(naam, domein),
-      `${naam.trim()} is aangemaakt, nog zonder leden.`,
-      'Een naam is hoogstens 200 tekens.',
-    );
+    const gelukt = await voerUit(() => maakTeam(naam, domein), `${naam.trim()} is aangemaakt, nog zonder leden.`, {
+      plek: id,
+      vormfout: 'Een naam is hoogstens 200 tekens.',
+      veldBij: () => `${id}-naam`,
+    });
     if (gelukt) zetNaam('');
   }
 
@@ -345,7 +415,7 @@ function TeamAanmaken({ bezig, voerUit }: { bezig: boolean; voerUit: VoerUit }) 
         of van Jeugd, en een zaak kan nog niet naar een ander team.
       </Paragraph>
       <form aria-label="Team aanmaken" onSubmit={(e) => void maak(e)} noValidate>
-        <Veld id={`${id}-naam`} label="Naam van het nieuwe team">
+        <Veld id={`${id}-naam`} label="Naam van het nieuwe team" fout={foutBijVeld(fout, `${id}-naam`)}>
           {(koppeling) => <input {...koppeling} type="text" value={naam} onChange={(e) => zetNaam(e.target.value)} />}
         </Veld>
         <Keuzegroep
@@ -356,6 +426,7 @@ function TeamAanmaken({ bezig, voerUit }: { bezig: boolean; voerUit: VoerUit }) 
           gekozen={domein}
           onKies={zetDomein}
         />
+        <Foutmelding plek={id} fout={fout} />
         <Button type="submit" purpose="primary" disabled={bezig}>
           Team aanmaken
         </Button>
@@ -367,13 +438,11 @@ function TeamAanmaken({ bezig, voerUit }: { bezig: boolean; voerUit: VoerUit }) 
 function Medewerkers({
   medewerkers,
   bezig,
+  fout,
   voerUit,
-}: {
-  medewerkers: readonly BeheerMedewerker[];
-  bezig: boolean;
-  voerUit: VoerUit;
-}) {
+}: Handelprops & { medewerkers: readonly BeheerMedewerker[] }) {
   const id = useId();
+  const plek = { voegToe: `${id}-voeg-toe`, hernoem: `${id}-hernoem` };
   const [account, zetAccount] = useState('');
   const [naam, zetNaam] = useState('');
   const [wie, zetWie] = useState('');
@@ -384,7 +453,12 @@ function Medewerkers({
     const gelukt = await voerUit(
       () => voegMedewerkerToe(account.trim(), naam),
       `${naam.trim()} is toegevoegd met het ID ${account.trim()}.`,
-      'Het ID heeft niet de vorm van een account-ID, zoals 0f8fad5b-d9cb-469f-a165-70867728950e (kleine letters).',
+      {
+        plek: plek.voegToe,
+        vormfout:
+          'Het ID heeft niet de vorm van een account-ID, zoals 0f8fad5b-d9cb-469f-a165-70867728950e (kleine letters).',
+        veldBij: (reden) => (reden === 'naam ongeldig' ? `${id}-naam` : `${id}-account`),
+      },
     );
     if (gelukt) {
       zetAccount('');
@@ -398,7 +472,11 @@ function Medewerkers({
     const gelukt = await voerUit(
       () => wijzigNaam(wie, nieuweNaam),
       `${oud?.naam ?? 'De medewerker'} heet nu ${nieuweNaam.trim()}.`,
-      'Kies een medewerker; een naam is hoogstens 200 tekens.',
+      {
+        plek: plek.hernoem,
+        vormfout: 'Kies een medewerker; een naam is hoogstens 200 tekens.',
+        veldBij: () => (wie === '' ? `${id}-wie` : `${id}-nieuwe-naam`),
+      },
     );
     if (gelukt) {
       zetWie('');
@@ -425,14 +503,16 @@ function Medewerkers({
           id={`${id}-account`}
           label="ID van het account"
           uitleg="Het ID van het account in Keycloak, zoals 0f8fad5b-d9cb-469f-a165-70867728950e. Typ het precies over: een verkeerd ID geeft een medewerker zonder account."
+          fout={foutBijVeld(fout, `${id}-account`)}
         >
           {(koppeling) => (
             <input {...koppeling} type="text" value={account} onChange={(e) => zetAccount(e.target.value)} />
           )}
         </Veld>
-        <Veld id={`${id}-naam`} label="Naam">
+        <Veld id={`${id}-naam`} label="Naam" fout={foutBijVeld(fout, `${id}-naam`)}>
           {(koppeling) => <input {...koppeling} type="text" value={naam} onChange={(e) => zetNaam(e.target.value)} />}
         </Veld>
+        <Foutmelding plek={plek.voegToe} fout={fout} />
         <Button type="submit" purpose="primary" disabled={bezig}>
           Medewerker toevoegen
         </Button>
@@ -441,7 +521,7 @@ function Medewerkers({
         <>
           <Heading level={3}>Naam van een medewerker wijzigen</Heading>
           <form aria-label="Naam van een medewerker wijzigen" onSubmit={(e) => void hernoem(e)} noValidate>
-            <Veld id={`${id}-wie`} label="Medewerker">
+            <Veld id={`${id}-wie`} label="Medewerker" fout={foutBijVeld(fout, `${id}-wie`)}>
               {(koppeling) => (
                 <Keuzelijst
                   koppeling={koppeling}
@@ -452,11 +532,12 @@ function Medewerkers({
                 />
               )}
             </Veld>
-            <Veld id={`${id}-nieuwe-naam`} label="Nieuwe naam">
+            <Veld id={`${id}-nieuwe-naam`} label="Nieuwe naam" fout={foutBijVeld(fout, `${id}-nieuwe-naam`)}>
               {(koppeling) => (
                 <input {...koppeling} type="text" value={nieuweNaam} onChange={(e) => zetNieuweNaam(e.target.value)} />
               )}
             </Veld>
+            <Foutmelding plek={plek.hernoem} fout={fout} />
             <Button type="submit" purpose="secondary" disabled={bezig}>
               Naam wijzigen
             </Button>

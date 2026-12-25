@@ -55,13 +55,20 @@ export const scherm: Scherm = {
       },
     },
     {
-      naam: 'beheer: het lidmaatschap beëindigd',
+      naam: 'beheer: de vraag voor het beëindigen',
       async zet(pagina) {
         await teamkaart(pagina)
           .getByRole('button', {
             name: new RegExp(`^Lidmaatschap beëindigen van ${consulent.naam} Synthetisch \\(.*\\) als consulent in `),
           })
           .click();
+        await teamkaart(pagina).getByRole('button', { name: 'Ja, beëindigen' }).waitFor();
+      },
+    },
+    {
+      naam: 'beheer: het lidmaatschap beëindigd',
+      async zet(pagina) {
+        await teamkaart(pagina).getByRole('button', { name: 'Ja, beëindigen' }).click();
         await pagina.getByRole('status').getByText(`is geen consulent meer in ${TEAM}.`, { exact: false }).waitFor();
       },
     },

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { BffFout, CSRF, opnieuwNa, redenVan422 } from './basis';
+import { haal } from '../sessie';
 
 // Werk overdragen door de teamleider (T3; R-010, R-022; ADR-0027; `POST /api/teams/:team/overdragen`). Eén aanroep
 // met `van`, `naar`, `reden` en `toelichting`; alles van `van` in het team wat niet is afgerond, gaat over, alles of
@@ -76,7 +77,7 @@ function lichaam({ van, naar, reden, toelichting }: Overdrachtinvoer): Record<st
 export async function draagOver(team: string, invoer: Overdrachtinvoer): Promise<Overdracht> {
   let antwoord: Response;
   try {
-    antwoord = await fetch(`/api/teams/${encodeURIComponent(team)}/overdragen`, {
+    antwoord = await haal(`/api/teams/${encodeURIComponent(team)}/overdragen`, {
       method: 'POST',
       headers: { ...CSRF, 'content-type': 'application/json' },
       body: JSON.stringify(lichaam(invoer)),

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { CSRF } from './basis';
+import { haal } from '../sessie';
 
 // Het contactmoment (W8; R-019, R-VB2, ADR-0032): vastleggen (`POST /api/contactmomenten`) en registreren als
 // melding (`POST /api/contactmomenten/:id/melding`). De schema's volgen precies wat de API geeft
@@ -70,7 +71,7 @@ const GEEN_ANTWOORD = [502, 504];
 async function verstuur<T>(pad: string, body: unknown, schema: z.ZodType<T>): Promise<Uitkomst<T>> {
   let antwoord: Response;
   try {
-    antwoord = await fetch(pad, {
+    antwoord = await haal(pad, {
       method: 'POST',
       ...(body === undefined
         ? { headers: CSRF }

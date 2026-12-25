@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { BffFout, CSRF, opnieuwNa, redenVan422 } from './basis';
+import { haal } from '../sessie';
 
 // Herverdelen of toewijzen door de teamleider (R-010, R-022; ADR-0027; `POST /api/meldingen/:id/herverdelen`). Eén
 // aanroep met `van` (bij wie de melding lag toen de lijst werd opgehaald, of null; besluit 11, ADR-0027 aanvulling
@@ -78,7 +79,7 @@ export async function stuurToewijzing(
 ): Promise<Herverdeling> {
   let antwoord: Response;
   try {
-    antwoord = await fetch(pad, {
+    antwoord = await haal(pad, {
       method: 'POST',
       headers: { ...CSRF, 'content-type': 'application/json' },
       body: JSON.stringify(lichaam(invoer)),

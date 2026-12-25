@@ -84,6 +84,9 @@
   --nl-button-secondary-active-background-color: #e8eef5;
   --nl-button-secondary-active-border-color: var(--uitvoeringsplatform-color-primair-hover);
   --nl-button-secondary-active-color: var(--uitvoeringsplatform-color-primair-hover);
+  --nl-button-secondary-disabled-background-color: #ffffff;
+  --nl-button-secondary-disabled-border-color: #b8b8b8;
+  --nl-button-secondary-disabled-color: #6f6f6f;
 
   --nl-data-badge-background-color: #e8eef5;
   --nl-data-badge-border-color: transparent;
@@ -256,4 +259,11 @@ h3 {
   --uitvoeringsplatform-kaart-kop-font-size: 1.125rem;
   --uitvoeringsplatform-kaart-radius: 0.875rem;
   --nl-button-border-radius: 0.5rem;
+}
+
+/* Een mededeling die bij het schuiven bovenaan in beeld blijft, zoals een verlopen sessie bij een lang formulier. */
+.uitvoeringsplatform-blijft-in-beeld {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
 }

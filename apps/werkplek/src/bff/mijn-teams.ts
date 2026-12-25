@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { json } from './basis';
+import { haal } from '../sessie';
 
 // De eigen teams met hun consulenten (ADR-0034; `GET /api/mijn-teams`): de teams waarvan je teamleider bent, met per
 // team de consulenten met hun interne ID en weergavenaam. Voor de keuzelijst bij herverdelen (R-010) en de naam in
@@ -22,5 +23,5 @@ export type MijnTeams = z.infer<typeof mijnTeamsSchema>;
 
 /** De eigen teams; een auditregel per team met het doel `werk verdelen` (ADR-0034). */
 export async function haalMijnTeams(): Promise<MijnTeams> {
-  return json(await fetch('/api/mijn-teams'), mijnTeamsSchema);
+  return json(await haal('/api/mijn-teams'), mijnTeamsSchema);
 }

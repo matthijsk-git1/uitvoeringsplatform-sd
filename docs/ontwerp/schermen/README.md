@@ -22,6 +22,10 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Startscherm, Uitgelogd: kies je gemeente](werkplek/startscherm--uitgelogd.png)
 
+#### Zonder sessie het adres van een zaak geopend: eerst inloggen
+
+![Startscherm, Zonder sessie het adres van een zaak geopend: eerst inloggen](werkplek/startscherm--op-een-adres.png)
+
 #### Na een mislukte inlog
 
 ![Startscherm, Na een mislukte inlog](werkplek/startscherm--inloggen-mislukt.png)
@@ -514,6 +518,10 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Teamwerkvoorraad, Startscherm van een teamleider: vier meldingen van twee teams, twee toegewezen en twee niet, met de namen uit de eigen teams en per regel toewijzen of herverdelen](werkplek/teamwerkvoorraad--vol.png)
 
+#### Een nummer en een teamnaam van echte lengte, en bladeren: Vorige kan nog niet en oogt lichter dan Volgende
+
+![Teamwerkvoorraad, Een nummer en een teamnaam van echte lengte, en bladeren: Vorige kan nog niet en oogt lichter dan Volgende](werkplek/teamwerkvoorraad--echte-lengte.png)
+
 #### De nog niet toegewezen melding van Team Zuid waarvan de termijn vandaag afloopt
 
 ![Teamwerkvoorraad, De nog niet toegewezen melding van Team Zuid waarvan de termijn vandaag afloopt](werkplek/teamwerkvoorraad--vandaag-te-verdelen.png)
@@ -950,6 +958,10 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Beoordeling jeugdhulp, Een ander scherm sloeg intussen op (409): niets gaat verloren](werkplek/jeugd-beoordeling--veranderd.png)
 
+#### De sessie verliep tijdens het schrijven (401): bovenaan, zoals op elk scherm, hoe je verder kunt
+
+![Beoordeling jeugdhulp, De sessie verliep tijdens het schrijven (401): bovenaan, zoals op elk scherm, hoe je verder kunt](werkplek/jeugd-beoordeling--sessie-verlopen.png)
+
 #### Niet aan jou toegewezen, of het nummer bestaat niet
 
 ![Beoordeling jeugdhulp, Niet aan jou toegewezen, of het nummer bestaat niet](werkplek/jeugd-beoordeling--niet-gevonden.png)
@@ -1174,9 +1186,13 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Teams en medewerkers, Een team aangemaakt: de bevestiging bovenaan, de lijsten opnieuw opgehaald](werkplek/beheer--team-aangemaakt.png)
 
-#### Een team zonder naam: de API weigert (422), de reden in woorden bovenaan
+#### Een team zonder naam: de API weigert (422), de reden in woorden bij het veld
 
-![Teams en medewerkers, Een team zonder naam: de API weigert (422), de reden in woorden bovenaan](werkplek/beheer--naam-ongeldig.png)
+![Teams en medewerkers, Een team zonder naam: de API weigert (422), de reden in woorden bij het veld](werkplek/beheer--naam-ongeldig.png)
+
+#### De vraag voor het beëindigen van een lidmaatschap
+
+![Teams en medewerkers, De vraag voor het beëindigen van een lidmaatschap](werkplek/beheer--lid-beeindigen.png)
 
 #### Een consulent met open meldingen in het team: beëindigen geweigerd (422, BH8)
 
@@ -1211,6 +1227,16 @@ Telefoon:
 Laptop:
 
 ![Startscherm, Uitgelogd: kies uw gemeente (laptop)](portaal/startscherm--uitgelogd--laptop.png)
+
+#### Zonder sessie een andere pagina dan een bericht geopend: eerst inloggen
+
+Telefoon:
+
+![Startscherm, Zonder sessie een andere pagina dan een bericht geopend: eerst inloggen (telefoon)](portaal/startscherm--op-een-adres--telefoon.png)
+
+Laptop:
+
+![Startscherm, Zonder sessie een andere pagina dan een bericht geopend: eerst inloggen (laptop)](portaal/startscherm--op-een-adres--laptop.png)
 
 #### Terug na een inlog die niet lukte
 
@@ -1375,6 +1401,16 @@ Telefoon:
 Laptop:
 
 ![Melden, Stap 3: de melding kon niet worden verstuurd (laptop)](portaal/melden--versturen-fout--laptop.png)
+
+#### De sessie verliep tijdens het invullen (401): bovenaan, zoals op elke pagina, hoe u verder kunt
+
+Telefoon:
+
+![Melden, De sessie verliep tijdens het invullen (401): bovenaan, zoals op elke pagina, hoe u verder kunt (telefoon)](portaal/melden--sessie-verlopen--telefoon.png)
+
+Laptop:
+
+![Melden, De sessie verliep tijdens het invullen (401): bovenaan, zoals op elke pagina, hoe u verder kunt (laptop)](portaal/melden--sessie-verlopen--laptop.png)
 
 #### Stap 3: even bezet (503); niets verstuurd, de invoer blijft staan (ADR-0033)
 
@@ -2395,6 +2431,18 @@ Telefoon:
 Laptop:
 
 ![Aanvraag voor jeugdhulp, De aanvraag kon niet worden opgehaald (laptop)](portaal/jeugdaanvraag--fout--laptop.png)
+
+### Onbekend adres
+
+#### Pagina niet gevonden, met een weg terug
+
+Telefoon:
+
+![Onbekend adres, Pagina niet gevonden, met een weg terug (telefoon)](portaal/onbekend-adres--pagina-niet-gevonden--telefoon.png)
+
+Laptop:
+
+![Onbekend adres, Pagina niet gevonden, met een weg terug (laptop)](portaal/onbekend-adres--pagina-niet-gevonden--laptop.png)
 
 ## Bouwstenen
 

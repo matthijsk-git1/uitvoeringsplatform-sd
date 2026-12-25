@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { CSRF, json, opnieuwNa, redenVan422 } from './basis';
+import { haal } from '../sessie';
 
 // Beheer van teams en medewerkers (R-023, ADR-0035; de routes onder `/api/beheer/`). Alleen met de rol `beheerder`;
 // de API toetst alles. De schema's volgen precies de vaste velden van de API (`BEHEER_VELDEN` in
@@ -36,12 +37,12 @@ export type Domein = BeheerTeam['domein'];
 
 /** Alle teams van de gemeente met de leden; een auditregel per team met het doel `toegang inrichten`. */
 export async function haalBeheerTeams(): Promise<BeheerTeams> {
-  return json(await fetch('/api/beheer/teams'), beheerTeamsSchema);
+  return json(await haal('/api/beheer/teams'), beheerTeamsSchema);
 }
 
 /** De medewerkers van de gemeente met hun naam; een auditregel per medewerker. */
 export async function haalBeheerMedewerkers(): Promise<BeheerMedewerkers> {
-  return json(await fetch('/api/beheer/medewerkers'), beheerMedewerkersSchema);
+  return json(await haal('/api/beheer/medewerkers'), beheerMedewerkersSchema);
 }
 
 /** De uitkomst van een wijziging. */
@@ -65,7 +66,7 @@ export type Wijziging =
 async function wijzig(methode: 'POST' | 'PUT', pad: string, lichaam: unknown): Promise<Wijziging> {
   let antwoord: Response;
   try {
-    antwoord = await fetch(pad, {
+    antwoord = await haal(pad, {
       method: methode,
       headers: { ...CSRF, 'Content-Type': 'application/json' },
       body: JSON.stringify(lichaam),

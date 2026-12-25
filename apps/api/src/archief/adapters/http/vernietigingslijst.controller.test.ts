@@ -58,23 +58,30 @@ const transacties: Vernietigingslijsttransacties = {
       ],
       vergrendelMelding: async (id) => (hier && id === 'M-1' ? { team: 'noord' } : undefined),
       teamrollenVan: async (team, medewerker) => (leiders[medewerker] === team ? ['teamleider'] : []),
-      zaak: async (melding) =>
-        hier && melding === 'M-1'
-          ? {
-              afhandeling: { status: 'afgerond', bekendgemaaktOp: kalenderdatum('2027-02-15') },
-              toegekendTot: kalenderdatum('2028-02-29'),
-              sporen: [
-                {
-                  tijdstip: '2027-02-15T11:00:00+01:00',
-                  handeling: 'vaststellen',
-                  actortype: 'medewerker',
-                  objecttype: 'beschikking',
-                  doel: 'besluit nemen',
-                },
-              ],
-            }
-          : undefined,
-      oordelen: async () => [],
+      zaken: async (meldingen) =>
+        new Map(
+          hier && meldingen.includes('M-1')
+            ? [
+                [
+                  'M-1',
+                  {
+                    afhandeling: { status: 'afgerond', bekendgemaaktOp: kalenderdatum('2027-02-15') },
+                    toegekendTot: kalenderdatum('2028-02-29'),
+                    sporen: [
+                      {
+                        tijdstip: '2027-02-15T11:00:00+01:00',
+                        handeling: 'vaststellen',
+                        actortype: 'medewerker',
+                        objecttype: 'beschikking',
+                        doel: 'besluit nemen',
+                      },
+                    ],
+                  },
+                ],
+              ]
+            : [],
+        ),
+      oordelen: async () => new Map(),
       voegOordeelToe: async (oordeel) => void oordelen.push({ ...oordeel, gemeente }),
       schrijfAudit: async (regel) => void audit.push({ gemeente, regel }),
     });

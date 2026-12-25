@@ -22,7 +22,7 @@ import {
   type Jeugdmedewerker,
 } from './jeugdmedewerker.js';
 import { JeugdstandPastNiet } from './eigen-aanvraag.js';
-import { isAfgedaan } from './jeugddossier.js';
+import { isAfgedaan, zonderAfgedane } from './jeugddossier.js';
 import type { JeugdaanvraagMetToewijzing, Jeugdwerkopslag, Jeugdwerktransacties } from './jeugdwerkopslag.js';
 
 // R-041 Verdelen (docs/context/jeugd/regels.md): de jeugdteamleider ziet van de aanvragen van het eigen team vaste velden
@@ -160,18 +160,12 @@ export class JeugdwerkVerdelen {
       const teams = [...(await opslag.teamsGeleidDoor(teamleider.id))].sort(opNaamDanId);
       const ids = teams.map((t) => t.id);
       const consulenten = [...(await opslag.consulentenVan(ids))].sort(opNaamDanId);
-      const aanvragen: JeugdaanvraagMetToewijzing[] = [];
       const alle = await opslag.aanvragenInTeams(ids);
       const teamVan = new Map(alle.map((a) => [a.id, a.team]));
       const bestemmingen = [...(await opslag.teamsMetTeamleider())].sort(opNaamDanId);
       const zonderEmail = zakenZonderEmail(await opslag.openKennisgevingen(ids), this.nu());
-      for (const aanvraag of alle) {
-        if (!(await isAfgedaan(opslag, aanvraag))) aanvragen.push(aanvraag);
-      }
-      const bekendgemaakt = new Set<string>();
-      for (const { id } of aanvragen) {
-        if ((await opslag.besluitstukken(id)).bekendmaking !== undefined) bekendgemaakt.add(id);
-      }
+      const aanvragen = await zonderAfgedane(opslag, alle);
+      const bekendgemaakt = await opslag.bekendgemaakt(aanvragen.map((a) => a.id));
       const uit = teams.map((team): JeugdteamMetWerk => ({
         id: team.id,
         naam: team.naam,
@@ -261,7 +255,8 @@ export class JeugdwerkVerdelen {
   ): Promise<string[]> {
     const vanConsulent = (a: JeugdaanvraagMetToewijzing) => a.team === team && a.toewijzing?.consulent === van;
     // Altijd in dezelfde volgorde, zodat twee opdrachten niet op elkaar blijven wachten.
-    const ids = (await opslag.aanvragenInTeams([team])).filter(vanConsulent).map((a) => a.id);
+    const bijConsulent = (await opslag.aanvragenInTeams([team])).filter(vanConsulent);
+    const ids = (await zonderAfgedane(opslag, bijConsulent)).map((a) => a.id);
     const overgedragen: string[] = [];
     for (const id of ids.sort(opId)) {
       await opslag.vergrendelAanvraag(id);

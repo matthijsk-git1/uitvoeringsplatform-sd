@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Bewaarcategorie } from '../../archief/domain/bewaartermijn.js';
 import type { Aanbieding, Keten } from '../../berichtenverkeer/application/keten.js';
 import type { Toewijzingsbericht } from '../../berichtenverkeer/domain/toewijzingsbericht.js';
@@ -803,6 +803,30 @@ describe('het dossier sluiten (R-046, V-J20)', () => {
       expect((await zaken.inzien(JELLE, 'JA-1')).dossier).toMatchObject({ geslotenOp: '2027-03-22T10:00:00.000Z' });
     },
   );
+
+  it('AUD-089: een lijst vraagt niets per gesloten dossier, want na jaren heeft een team er duizenden', async () => {
+    await laatAntwoord(['0001']);
+    const gevraagd: string[] = [];
+    const binnen = opslag.binnen.bind(opslag);
+    vi.spyOn(opslag, 'binnen').mockImplementation((gemeente, werk) =>
+      binnen(gemeente, (o) =>
+        werk({
+          ...o,
+          aanbiedertoewijzing: (id) => (gevraagd.push(`toewijzing ${id}`), o.aanbiedertoewijzing(id)),
+          taakafsluitingen: (id) => (gevraagd.push(`afsluitingen ${id}`), o.taakafsluitingen(id)),
+          besluitstukken: (id) => (gevraagd.push(`besluit ${id}`), o.besluitstukken(id)),
+          retouren: (ids) => (gevraagd.push(`retouren ${ids.length}`), o.retouren(ids)),
+          bekendgemaakt: (ids) => (gevraagd.push(`bekendgemaakt ${ids.length}`), o.bekendgemaakt(ids)),
+        }),
+      ),
+    );
+    expect((await verdelen.teams(JOOST))[0]?.aanvragen).toMatchObject([{ id: 'JA-1', bekendgemaakt: true }]);
+    expect(gevraagd).toEqual(['retouren 1', 'bekendgemaakt 1']);
+    await voorbereiden.sluitTaakAf(JASMIJN, 'JA-1', 'retourbericht na sluiten');
+    gevraagd.length = 0;
+    expect(await zaken.werkvoorraad(JASMIJN)).toEqual([]);
+    expect(gevraagd).toEqual(['retouren 1']);
+  });
 
   it('ook een antwoord uit een ronde die vóór het sluiten begon, is een taak', async () => {
     // De ronde begon om 09:59:30 en haalde het antwoord pas op na het sluiten van 10:00.

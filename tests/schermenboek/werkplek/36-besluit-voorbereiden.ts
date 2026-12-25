@@ -7,7 +7,12 @@ import {
   bekendgemaaktNietViaBerichtenverkeer,
   conceptOnvolledig,
   conceptVolledig,
+  ingetrokken,
+  ingetrokkenPerPost,
+  perPostVerstuurd,
   teruggestuurd,
+  vastgesteldTeVersturen,
+  vervallenDoorInrichting,
   wachtOpToets,
   wachtOpVaststellen,
   zonderAanvraag,
@@ -16,6 +21,8 @@ import {
   zonderMandaat,
   zonderToets,
 } from '../../../apps/werkplek/src/voorbeelden/beschikking.ts';
+import { beschikkingBrief } from '../../../apps/werkplek/src/voorbeelden/beschikking-brief.ts';
+import { intrekkingsbrief } from '../../../apps/werkplek/src/voorbeelden/intrekkingsbrief.ts';
 import { consulent } from '../../../apps/werkplek/src/voorbeelden/ik.ts';
 import { type Antwoord, nietGevonden, ok, type Scherm } from '../scherm.ts';
 
@@ -26,6 +33,8 @@ const BESCHIKKING = 'GET /api/meldingen/M-6/beschikking';
 const REGISTREREN = 'POST /api/meldingen/M-6/aanvraag';
 const OPSLAAN = 'PUT /api/meldingen/M-6/beschikking/concept';
 const AANBIEDEN = 'POST /api/meldingen/M-6/beschikking/aanbieden';
+const BRIEF = 'POST /api/meldingen/M-6/beschikking/brief';
+const INTREKKINGSBRIEF = 'POST /api/meldingen/M-6/aanvraag/intrekking/brief';
 
 async function registreer(pagina: Page): Promise<void> {
   await pagina.getByRole('radio', { name: 'hulp bij het huishouden' }).check();
@@ -169,6 +178,13 @@ export const scherm: Scherm = {
       klaar: (pagina) => pagina.getByText(/^Aanbieding vervallen/),
     },
     {
+      naam: 'aanbieding-vervallen-inrichting',
+      beschrijving: 'Na het aanbieden wijzigde de gemeente de toets of de ondertekening: opnieuw aanbieden (R-028)',
+      adres,
+      bff: { [BESCHIKKING]: ok(vervallenDoorInrichting) },
+      klaar: (pagina) => pagina.getByText(/^Aanbieding vervallen/),
+    },
+    {
       naam: 'aanbieden-verslag-veranderd',
       beschrijving: 'Aanbieden terwijl er intussen een nieuwe versie van het verslag is (409)',
       adres,
@@ -215,6 +231,40 @@ export const scherm: Scherm = {
       klaar: (pagina) => pagina.getByText('De beschikking is vastgesteld en bekendgemaakt aan de inwoner.'),
     },
     {
+      naam: 'nog-te-versturen',
+      beschrijving:
+        'Vastgesteld voor een inwoner zonder instemming met het portaal: de brief moet nog op de post (R-030)',
+      adres,
+      bff: { [BESCHIKKING]: ok(vastgesteldTeVersturen) },
+      klaar: (pagina) => pagina.getByRole('button', { name: 'Brief openen' }),
+    },
+    {
+      naam: 'brief',
+      beschrijving: 'De brief om af te drukken, zonder adres; op papier staat alleen de brief',
+      adres,
+      bff: { [BESCHIKKING]: ok(vastgesteldTeVersturen), [BRIEF]: ok(beschikkingBrief) },
+      handeling: (pagina) => pagina.getByRole('button', { name: 'Brief openen' }).click(),
+      klaar: (pagina) => pagina.getByRole('article', { name: 'Besluit op uw aanvraag' }),
+    },
+    {
+      naam: 'verzending-bevestigen',
+      beschrijving: 'De vraag of de brief echt is verstuurd: vastleggen kan niet terug',
+      adres,
+      bff: { [BESCHIKKING]: ok(vastgesteldTeVersturen) },
+      handeling: async (pagina) => {
+        await pagina.getByLabel('Dag waarop de brief is verstuurd').fill('2026-11-25');
+        await pagina.getByRole('button', { name: 'Verzending vastleggen' }).click();
+      },
+      klaar: (pagina) => pagina.getByRole('button', { name: 'Ja, de beschikking is verstuurd' }),
+    },
+    {
+      naam: 'per-post-bekendgemaakt',
+      beschrijving: 'Per post verstuurd: de dag, en tot wanneer bezwaar kan',
+      adres,
+      bff: { [BESCHIKKING]: ok(perPostVerstuurd) },
+      klaar: (pagina) => pagina.getByText(/per post verstuurd op 25 november 2026/),
+    },
+    {
       naam: 'bekendgemaakt-na-afkeur',
       beschrijving: 'De aanbieder keurde het eerste bericht af; opnieuw verstuurd en goedgekeurd (R-032, R-033)',
       adres,
@@ -227,6 +277,33 @@ export const scherm: Scherm = {
       adres,
       bff: { [BESCHIKKING]: ok(bekendgemaaktNietViaBerichtenverkeer) },
       klaar: (pagina) => pagina.getByText(/gaat niet via het berichtenverkeer/),
+    },
+    {
+      naam: 'intrekken-bevestigen',
+      beschrijving: 'De inwoner trekt de aanvraag in: de dag, de manier en de vraag met het gevolg (R-048)',
+      adres,
+      bff: { [BESCHIKKING]: ok(conceptVolledig) },
+      handeling: async (pagina) => {
+        await pagina.getByLabel('Dag waarop de inwoner dit liet weten').fill('2026-11-20');
+        await pagina.getByRole('radio', { name: 'Per telefoon' }).check();
+        await pagina.getByRole('button', { name: 'Intrekken vastleggen' }).click();
+      },
+      klaar: (pagina) => pagina.getByRole('button', { name: 'Ja, de aanvraag is ingetrokken' }),
+    },
+    {
+      naam: 'ingetrokken',
+      beschrijving: 'De aanvraag is ingetrokken: alleen lezen, zonder beslisdatum (R-048)',
+      adres,
+      bff: { [BESCHIKKING]: ok(ingetrokken) },
+      klaar: (pagina) => pagina.getByText(/^De aanvraag is ingetrokken op 20 november 2026/),
+    },
+    {
+      naam: 'intrekking-brief',
+      beschrijving: 'Zonder instemming met het portaal: de bevestiging van het intrekken om af te drukken (R-048)',
+      adres,
+      bff: { [BESCHIKKING]: ok(ingetrokkenPerPost), [INTREKKINGSBRIEF]: ok(intrekkingsbrief) },
+      handeling: (pagina) => pagina.getByRole('button', { name: 'Brief openen' }).click(),
+      klaar: (pagina) => pagina.getByRole('article', { name: 'Uw aanvraag is ingetrokken' }),
     },
     {
       naam: 'niet-gevonden',

@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { beforeEach, describe, expect, it } from 'vitest';
 import { App } from './App';
 import type { Jeugddocument } from './bff/jeugddocumenten';
+import { celtekst } from './test/celtekst';
 import { gebruikNepBff, ok, type Route } from './test/nep-bff';
 import { jeugdconsulent } from './voorbeelden/ik';
 import { halveBeoordeling, legeBeoordeling, volledigeBeoordeling } from './voorbeelden/jeugdbeoordeling';
@@ -177,10 +178,10 @@ describe('de andere ouder met gezag (R-040)', () => {
   });
 });
 
-describe('wat het besluit straks tegenhoudt (AUD-002, AUD-004)', () => {
+describe('hoe het besluit de ouder straks bereikt (AUD-002, AUD-004)', () => {
   const kaart = async () => (await screen.findByRole('region', { name: 'Kind en aanvrager' })).textContent;
-  const PER_POST = /per post kan nog niet/;
-  const TWAALF = /Vanaf die dag kan het besluit nog niet worden vastgesteld/;
+  const PER_POST = /Het besluit gaat daarom per post/;
+  const TWAALF = /Vanaf die dag ziet de ouder de aanvraag niet meer in het portaal/;
 
   it('nog vóór het oppakken: de ouder stemde niet in met het portaal, en het kind wordt binnenkort twaalf', async () => {
     bff.routes[ZAAK] = ok(jeugdzaakBijnaTwaalfZonderPortaal);
@@ -191,6 +192,15 @@ describe('wat het besluit straks tegenhoudt (AUD-002, AUD-004)', () => {
     expect(tekst).toMatch(/Berichten via het portaalnee/);
     expect(tekst).toMatch(PER_POST);
     expect(tekst).toMatch(TWAALF);
+  });
+
+  it('ingestemd, en het kind wordt binnenkort twaalf: vanaf die dag gaat het besluit per post', async () => {
+    bff.routes[ZAAK] = ok({ ...jeugdzaakBijnaTwaalfZonderPortaal, instemmingPortaal: true });
+    open();
+
+    const tekst = await kaart();
+    expect(tekst).not.toMatch(PER_POST);
+    expect(tekst).toMatch(/niet meer in het portaal, en gaat het besluit per post\./);
   });
 
   it('ingestemd en nog lang geen twaalf: geen waarschuwing, en geen verjaardag', async () => {
@@ -204,14 +214,17 @@ describe('wat het besluit straks tegenhoudt (AUD-002, AUD-004)', () => {
     expect(tekst).not.toMatch(TWAALF);
   });
 
-  it('na het besluit valt er niets meer te waarschuwen', async () => {
-    bff.routes[ZAAK] = ok({ ...jeugdzaakBijnaTwaalfZonderPortaal, besluit: 'bekendgemaakt' });
-    open();
+  it.each(['vastgesteld, nog te versturen', 'bekendgemaakt'] as const)(
+    '%s: niets meer te waarschuwen',
+    async (besluit) => {
+      bff.routes[ZAAK] = ok({ ...jeugdzaakBijnaTwaalfZonderPortaal, besluit });
+      open();
 
-    const tekst = await kaart();
-    expect(tekst).not.toMatch(PER_POST);
-    expect(tekst).not.toMatch(TWAALF);
-  });
+      const tekst = await kaart();
+      expect(tekst).not.toMatch(PER_POST);
+      expect(tekst).not.toMatch(TWAALF);
+    },
+  );
 });
 
 describe('een blokkade voor de ouder (R-039)', () => {
@@ -231,7 +244,7 @@ describe('een blokkade voor de ouder (R-039)', () => {
     expect(verstuurd(BLOKKADE)[0]?.body).toEqual({ reden: 'uitspraak nog niet in de bron' });
     // Het kind is twaalf: de taak zegt wat dat voor de ouder betekent.
     expect(screen.getByRole('region', { name: 'Taken' }).textContent).toMatch(
-      /Kind twaalf geworden.*Is er nog geen besluit, dan kan dat nu niet worden vastgesteld\./,
+      /Kind twaalf geworden.*Is er nog geen besluit, dan gaat het straks per post/,
     );
   });
 
@@ -372,11 +385,7 @@ describe('de documenten (R-042)', () => {
       within(tabel)
         .getAllByRole('row')
         .slice(1)
-        .map((r) =>
-          within(r)
-            .getAllByRole('cell')
-            .map((c) => c.textContent),
-        ),
+        .map((r) => within(r).getAllByRole('cell').map(celtekst)),
     ).toEqual([
       ['1. Informatie van school', '12 februari 2027', 'PDF, 240\u00a0kB', 'ja, sinds 13 februari 2027', ''],
       ['2. Verslag van een hulpverlener', '15 februari 2027', 'PDF, 1,5\u00a0MB', 'nee', 'Vrijgeven'],
@@ -401,6 +410,24 @@ describe('de documenten (R-042)', () => {
     await waitFor(() =>
       expect(document.activeElement).toBe(screen.getByRole('link', { name: '1. Informatie van school' })),
     );
+  });
+
+  it('waarschuwt bij vertrek zolang er een bestand is gekozen dat nog niet is toegevoegd (AUD-021)', async () => {
+    const vraagt = () => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
+    bff.routes[DOCUMENTEN] = ok(geenJeugddocumenten);
+    bff.routes[TOEVOEGEN] = () => ({ status: 500 });
+    await openen();
+    expect(vraagt()).toBe(false);
+    fireEvent.change(screen.getByLabelText('Bestand'), { target: { files: [pdf()] } });
+    kies('Soort', 'Informatie van school');
+    await klik('Document toevoegen');
+    await screen.findByRole('alert');
+    expect(vraagt()).toBe(true);
+
+    bff.routes[TOEVOEGEN] = () => ({ status: 201, lichaam: { ...jeugddocumenten[0], vrijgegevenOp: null } });
+    await klik('Document toevoegen');
+    await screen.findByText(/^Het document is toegevoegd/);
+    expect(vraagt()).toBe(false);
   });
 
   it('zonder bestand en soort gaat er niets naar de API', async () => {

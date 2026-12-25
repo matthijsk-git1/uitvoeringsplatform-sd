@@ -13,7 +13,7 @@ import { gebruikersnaam, gemeentecode, gemeenteVan, legVast } from '../context.t
 import { alsBeheerder, medewerkerId, stelJeugdteamInAlsTestgegeven } from './testgegevens-via-de-database.ts';
 
 // Testgegevens van Jeugd (ADR-0016; jeugdhulp-aanvragen.feature), als beheerrol, zoals de testgegevens van de Wmo. Wat een
-// scenario verandert aan iets dat alle scenario's delen (wat de gezagsbron zegt, de leden van het Jeugdteam), haalt
+// scenario verandert aan iets dat alle scenario's delen (wat de gezagsbron zegt, een geboortedatum, de leden van het Jeugdteam), haalt
 // `ruimOp` weer weg (LES-0011). Aanvragen en besluiten blijven staan, zoals bij de Wmo.
 
 /** Het team dat `stelJeugdteamInAlsTestgegeven` instelt voor nieuwe aanvragen. */
@@ -29,6 +29,7 @@ function testpersoon(naam: string): Testinwoner {
 
 // Wat er na het scenario weer weg moet; elke stap legt het vast vóór hij iets verandert.
 const aangewezen: Testinwoner[] = [];
+const andereGeboortedatums: { gemeente: string; persoon: string; was: string | null }[] = [];
 const toegevoegdeLeden: { gemeente: string; medewerker: string; rol: string }[] = [];
 
 async function lidVanHetJeugdteam(gemeente: string, naam: string, rol: 'jeugdteamleider' | 'jeugdconsulent') {
@@ -62,6 +63,18 @@ export class BeheerJeugdtestgegevensViaDeDatabase extends BeheerJeugdtestgegeven
         set antwoord = excluded.antwoord, gezagsdragers = excluded.gezagsdragers, in_onderzoek = false`.execute(
       alsBeheerder(over.gemeente),
     );
+  }
+
+  async geefGeboortedatum(kind: string, geboortedatum: string): Promise<void> {
+    const { gemeente, bsn } = testpersoon(kind);
+    const db = alsBeheerder(gemeente);
+    const { id, was } = await db
+      .selectFrom('persoon')
+      .select(['id', 'geboortedatum as was'])
+      .where('bsn', '=', bsn)
+      .executeTakeFirstOrThrow();
+    andereGeboortedatums.push({ gemeente, persoon: id, was });
+    await db.updateTable('persoon').set({ geboortedatum }).where('id', '=', id).execute();
   }
 
   async wijsToe(gemeente: string, aanvraag: string, consulent: string): Promise<void> {
@@ -119,11 +132,20 @@ export class BeheerJeugdtestgegevensViaDeDatabase extends BeheerJeugdtestgegeven
   }
 
   async auditOver(gemeente: string, aanvraag: string, wie: string) {
-    return alsBeheerder(gemeentecode(gemeente))
+    // Een inwoner die de gemeente kent, staat in de audittrail met zijn persoon; anders met zijn login. Een ander scenario kan
+    // hem intussen bekend hebben gemaakt (LES-0011).
+    const db = alsBeheerder(gemeentecode(gemeente));
+    const bsn = PERSONEN[gebruikersnaam(wie)]?.bsn;
+    const personen =
+      bsn === undefined ? [] : await db.selectFrom('persoon').select('id').where('bsn', '=', bsn).execute();
+    return db
       .selectFrom('audit')
       .select(['handeling', 'doel'])
       .where('object_id', '=', aanvraag)
-      .where('actor', '=', await gebruikerId(gemeenteVan(wie), gebruikersnaam(wie)))
+      .where('actor', 'in', [
+        await gebruikerId(gemeenteVan(wie), gebruikersnaam(wie)),
+        ...personen.map((persoon) => persoon.id),
+      ])
       .orderBy('id')
       .execute();
   }
@@ -134,6 +156,13 @@ export class BeheerJeugdtestgegevensViaDeDatabase extends BeheerJeugdtestgegeven
   }
 
   async ruimOp(): Promise<void> {
+    for (const { gemeente, persoon, was } of andereGeboortedatums.splice(0).reverse()) {
+      await alsBeheerder(gemeente)
+        .updateTable('persoon')
+        .set({ geboortedatum: was })
+        .where('id', '=', persoon)
+        .execute();
+    }
     for (const kind of aangewezen.splice(0)) {
       await sql`delete from nagebootste_gezagsbron_aanwijzing where kind = ${kind.persoonslijst}`.execute(
         alsBeheerder(kind.gemeente),

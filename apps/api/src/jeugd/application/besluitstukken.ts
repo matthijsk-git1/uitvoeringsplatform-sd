@@ -3,6 +3,7 @@ import { LEGE_BEOORDELING, type NaamVanDeel, ontbreektInBeoordeling } from '../d
 import {
   type Besluitdeel,
   type Besluitstand,
+  isOpHuidigeOndertekening,
   standVanBesluit,
   type VasteTekst,
   vasteTekst,
@@ -28,6 +29,13 @@ export const naamVanGemeente = (gemeente: GemeenteId): string => gemeente.charAt
 export interface Besluitoverzicht {
   readonly stukken: Besluitstukken;
   readonly stand: Besluitstand;
+  /** Deze versie van het concept is met deze beoordeling al eens aangeboden, ook als die aanbieding niet meer geldt. */
+  readonly eerderAangeboden: boolean;
+  /**
+   * De laatste aanbieding geldt niet meer, omdat de gemeente daarna de ondertekening wijzigde. De consulent biedt opnieuw aan; hij kan
+   * niet weten dat het nodig is, dus is het ook een taak.
+   */
+  readonly inrichtingVeranderd: boolean;
   /** De laatste versie van de beoordeling. */
   readonly beoordeling: Beoordelingsrij | undefined;
   /** Wat er nog in de beoordeling moet (V-J12). */
@@ -36,23 +44,41 @@ export interface Besluitoverzicht {
 
 /** Alles wat over het besluit is vastgelegd, en de stand die daaruit volgt. */
 export async function leesBesluit(
-  opslag: Pick<Jeugdwerkopslag, 'besluitstukken' | 'laatsteBeoordeling'>,
+  opslag: Pick<Jeugdwerkopslag, 'besluitstukken' | 'laatsteBeoordeling' | 'ondertekening'>,
   aanvraag: string,
 ): Promise<Besluitoverzicht> {
   const stukken = await opslag.besluitstukken(aanvraag);
   const beoordeling = await opslag.laatsteBeoordeling(aanvraag);
   const versie = stukken.laatste?.versie ?? 0;
+  const ondertekening = await opslag.ondertekening();
+  const vanNu = stukken.aanbiedingen.filter((a) => a.concept === versie && a.beoordeling === beoordeling?.versie);
+  const laatsteAanbieding = stukken.aanbiedingen.at(-1);
+  const stand = standVanBesluit({
+    versie,
+    aangeboden: vanNu.some((a) => isOpHuidigeOndertekening(a.ondertekening, ondertekening)),
+    vastgesteld: stukken.vastgesteld !== undefined,
+    bekendgemaakt: stukken.bekendmaking !== undefined,
+    ingetrokken: stukken.intrekking !== undefined,
+  });
   return {
     stukken,
     beoordeling,
     beoordelingOntbreekt: ontbreektInBeoordeling(beoordeling?.beoordeling ?? LEGE_BEOORDELING),
-    stand: standVanBesluit({
-      versie,
-      aangeboden: stukken.aanbiedingen.some((a) => a.concept === versie && a.beoordeling === beoordeling?.versie),
-      bekendgemaakt: stukken.bekendmaking !== undefined,
-    }),
+    stand,
+    eerderAangeboden: vanNu.length > 0,
+    inrichtingVeranderd:
+      stand === 'concept' &&
+      laatsteAanbieding !== undefined &&
+      !isOpHuidigeOndertekening(laatsteAanbieding.ondertekening, ondertekening),
   };
 }
+
+/** Waarom er aan het besluit niets meer verandert, of null zolang het nog kan. */
+export const redenNietMeerTeWijzigen = (stand: Besluitstand): string | null => {
+  if (stand === 'bekendgemaakt') return 'al bekendgemaakt';
+  if (stand === 'ingetrokken') return 'ingetrokken';
+  return stand === 'vastgesteld, nog te versturen' ? 'al vastgesteld' : null;
+};
 
 export const vasteTekstVan = async (
   opslag: Pick<Jeugdwerkopslag, 'ondertekening'>,

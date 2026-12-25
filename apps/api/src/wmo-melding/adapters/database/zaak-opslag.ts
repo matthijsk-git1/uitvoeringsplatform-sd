@@ -3,6 +3,8 @@ import { auditrij } from '../../../audit/audittrail.js';
 import type { Schema } from '../../../database/schema.js';
 import type { GemeenteId } from '../../../gemeente/gemeente.js';
 import type { GemeenteDatabases } from '../../../gemeente/gemeente-databases.js';
+import { isDubbeleInzending } from '../../../inzending/dubbele-inzending.js';
+import { InzendingBestaatAl } from '../../../inzending/inzending.js';
 import { isDubbelBsn, personenopslagIn } from '../../../personen/adapters/database/personen-opslag.js';
 import { BsnBestaatAl } from '../../../personen/application/personenopslag.js';
 import { ContactmomentTegelijkGeregistreerd, type Transacties, type Zaakopslag } from '../../application/zaakopslag.js';
@@ -12,7 +14,7 @@ import { vertaalLockTimeout } from '../../../bezet/lock-timeout.js';
 // Koppelen en melden in één transactie per gemeente (R-006, R-007). Alleen toevoegen; de app-rol
 // mag personen en betrokkenheden ook niet wijzigen (migratie 0005). De personen via de adapter van de
 // module personen, in dezelfde transactie (ADR-0025, aanvulling 2026-10-27).
-// Een unieke sleutel (een persoon met hetzelfde BSN, `contactmomentmelding`) of een vreemde sleutel kan op een lock
+// Een unieke sleutel (een persoon met hetzelfde BSN, `contactmomentmelding`, `inzending`) of een vreemde sleutel kan op een lock
 // van een andere transactie wachten. Duurt dat langer dan `lock_timeout`, dan wordt `55P03` `MeldingBezet`
 // (ADR-0033, aanvulling 2026-11-14; aanvulling 2026-12-05).
 
@@ -47,8 +49,36 @@ function opslagIn(trx: Transaction<Schema> | Kysely<Schema>, gemeente: GemeenteI
           team: m.team,
           hulpvraag: m.hulpvraag,
           toegewezen_aan: null,
+          inzending: m.inzending ?? null,
         })
         .execute();
+    },
+    meldingBijInzending: async (inzending) => {
+      const rij = await trx
+        .selectFrom('melding as m')
+        .innerJoin('betrokkenheid as b', (join) => join.onRef('b.melding', '=', 'm.id').on('b.rol', '=', 'cliënt'))
+        .select((eb) => [
+          'm.id',
+          'm.meldingsdatum',
+          'm.hulpvraag',
+          'b.persoon',
+          // De instemming bij het melden kreeg het tijdstip van ontvangst (`MeldingIndienen`).
+          eb
+            .exists(
+              eb
+                .selectFrom('instemming_portaal as i')
+                .select('i.id')
+                .whereRef('i.persoon', '=', 'b.persoon')
+                .whereRef('i.tijdstip', '=', 'm.ontvangen_op')
+                .where('i.herkomst', '=', 'melden in het portaal'),
+            )
+            .as('ingestemd'),
+        ])
+        .where('m.inzending', '=', inzending)
+        .executeTakeFirst();
+      if (rij === undefined) return undefined;
+      const { id, meldingsdatum, hulpvraag, persoon, ingestemd } = rij;
+      return { id, cliënt: persoon, meldingsdatum, hulpvraag, instemmingPortaal: Boolean(ingestemd) };
     },
     voegInstemmingToe: async (persoon, tijdstip) => {
       await trx
@@ -153,6 +183,7 @@ export class ZaakOpslag implements Transacties {
       // Geen databasefout doorgeven: het detail ervan kan de rij noemen, met het BSN (ADR-0024 P4).
       // Daarom bewust geen `cause`: die zou de oorspronkelijke fout, met detail, meenemen.
       if (isDubbelBsn(fout)) throw new BsnBestaatAl();
+      if (isDubbeleInzending(fout, 'melding')) throw new InzendingBestaatAl();
       if (isDubbeleContactmomentmelding(fout)) throw new ContactmomentTegelijkGeregistreerd();
       if (typeof fout === 'object' && fout !== null && 'code' in fout && 'severity' in fout) {
         const { code, constraint } = fout as { code?: unknown; constraint?: unknown };

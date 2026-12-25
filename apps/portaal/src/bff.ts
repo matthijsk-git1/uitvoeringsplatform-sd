@@ -57,11 +57,18 @@ export const eigenAanvraagSchema = z.object({
       aanvraagdatum: z.string(),
       voorziening: z.object({ naam: z.string() }),
       beslistermijn: leestermijnSchema,
-      besluitBekendgemaaktOp: z.string().nullable(),
+      /** Null zolang het besluit niet is bekendgemaakt. Per post is `bekendgemaaktOp` de dag van verzending (R-030). */
+      besluit: z
+        .object({ dagtekening: z.string(), bekendgemaaktOp: z.string(), kanaal: z.enum(['portaal', 'post']) })
+        .nullable(),
+      /** De inwoner trok de aanvraag in (R-048): er komt geen besluit. Het kanaal is dat van de bevestiging. */
+      intrekking: z.object({ ingetrokkenOp: z.string(), kanaal: z.enum(['portaal', 'post']) }).nullable(),
     })
     .nullable(),
   voorzieningen: z.array(z.object({ id: z.string(), naam: z.string() })),
   instemmingPortaal: z.boolean(),
+  /** Kan de inwoner na het aanvragen nog alsnog instemmen? Tot het besluit is vastgesteld. */
+  kanNogInstemmen: z.boolean(),
 });
 /** De ontvangstbevestiging na het aanvragen (R-025; Awb art. 2:17). */
 export const aangevraagdSchema = z.object({
@@ -103,6 +110,14 @@ const bevestigingSchema = z.object({
   onderzoek: z.object({ einddatum: z.string(), uitleg: z.string() }),
   persoonlijkPlan: z.object({ totEnMet: z.string(), uitleg: z.string() }),
   cliëntondersteuning: z.object({ uitleg: z.string() }),
+});
+/** Wat in elke bevestiging van een intrekking staat (R-048 van wmo-aanvraag, R-049 van jeugd), met de zinnen uit de API. */
+const intrekkingsbevestigingSchema = z.object({
+  aanvraagdatum: z.string(),
+  ingetrokkenOp: z.string(),
+  weg: z.enum(['brief', 'e-mail', 'telefoon', 'balie']),
+  gevolg: z.string(),
+  daarna: z.string(),
 });
 /** Wat in elk besluit staat, bij de Wmo en bij Jeugd. */
 const besluittekstSchema = z.object({
@@ -158,6 +173,13 @@ const wmoBerichtInDeLijstSchema = z.discriminatedUnion('soort', [
     soort: z.literal('beschikking'),
     toegankelijkOp: z.string(),
   }),
+  z.object({
+    domein: z.literal('wmo'),
+    id: z.string(),
+    melding: z.string(),
+    soort: z.literal('aanvraag ingetrokken'),
+    toegankelijkOp: z.string(),
+  }),
 ]);
 const wmoBerichtSchema = z.discriminatedUnion('soort', [
   z.object({
@@ -208,6 +230,15 @@ const wmoBerichtSchema = z.discriminatedUnion('soort', [
     soort: z.literal('beschikking'),
     toegankelijkOp: z.string(),
     inhoud: besluittekstSchema.extend({ voorziening: z.object({ naam: z.string() }) }),
+  }),
+  // De bevestiging dat de aanvraag is ingetrokken (R-048), met de zinnen uit de API.
+  z.object({
+    domein: z.literal('wmo'),
+    id: z.string(),
+    melding: z.string(),
+    soort: z.literal('aanvraag ingetrokken'),
+    toegankelijkOp: z.string(),
+    inhoud: intrekkingsbevestigingSchema.extend({ voorziening: z.object({ naam: z.string() }) }),
   }),
 ]);
 const voorkeurSchema = z.object({ adres: z.string().nullable(), wilKennisgeving: z.boolean() });
@@ -287,13 +318,22 @@ const eigenJeugdaanvraagSchema = z.object({
   voorziening: z.string(),
   datumVanOntvangst: z.string(),
   beslissing: leestermijnSchema,
-  /** Het besluit, als het is bekendgemaakt (R-043 van jeugd): de dag, en het bericht waar het in staat. */
-  besluit: z.object({ dagtekening: z.string(), bericht: z.string() }).nullable(),
+  /**
+   * Het besluit, als het is bekendgemaakt (R-043 van jeugd): de dag, en het bericht waar het in staat. Ging het per post, dan is er
+   * geen bericht en staat er wanneer het is verstuurd.
+   */
+  besluit: z
+    .object({ dagtekening: z.string(), bericht: z.string().nullable(), verzondenOp: z.string().nullable() })
+    .nullable(),
+  /** De ouder trok de aanvraag in (R-049 van jeugd): er komt geen besluit. Zonder bericht komt de bevestiging per brief. */
+  intrekking: z.object({ ingetrokkenOp: z.string(), bericht: z.string().nullable() }).nullable(),
 });
 export const eigenJeugdaanvragenSchema = z.array(eigenJeugdaanvraagSchema);
 export const jeugdaanvraagSchema = eigenJeugdaanvraagSchema.extend({
   hulpvraag: z.string(),
   instemmingPortaal: z.boolean(),
+  /** Kan de ouder nog alsnog instemmen? Tot het besluit is vastgesteld of de aanvraag is ingetrokken. */
+  kanNogInstemmen: z.boolean(),
   vertrouwenspersoon: uitlegSchema,
   acuteNood: uitlegSchema,
 });
@@ -312,8 +352,8 @@ export const jeugdhulpAangevraagdSchema = z.object({
   id: z.string(),
   ontvangstbevestiging: jeugdontvangstbevestigingSchema,
 });
-// De berichten over een aanvraag voor jeugdhulp (R-037 en R-043 van jeugd; ADR-0031, aanvulling 2026-12-22). Ze staan in dezelfde
-// lijst; `domein` zegt welk domein ze stuurde. De API laat een bericht weg zodra deze ouder niet meer voor het kind mag handelen.
+// De berichten over een aanvraag voor jeugdhulp (R-037, R-043 en R-049 van jeugd; ADR-0031, aanvulling 2026-12-22). Ze staan in
+// dezelfde lijst; `domein` zegt welk domein ze stuurde. De API laat een bericht weg zodra deze ouder niet meer voor het kind mag handelen.
 const jeugdberichtBasis = {
   domein: z.literal('jeugd'),
   id: z.string(),
@@ -322,7 +362,7 @@ const jeugdberichtBasis = {
 };
 const jeugdberichtInDeLijstSchema = z.object({
   ...jeugdberichtBasis,
-  soort: z.enum(['ontvangstbevestiging', 'besluit']),
+  soort: z.enum(['ontvangstbevestiging', 'besluit', 'aanvraag ingetrokken']),
 });
 const jeugdberichtSchema = z.discriminatedUnion('soort', [
   z.object({
@@ -335,6 +375,11 @@ const jeugdberichtSchema = z.discriminatedUnion('soort', [
     ...jeugdberichtBasis,
     soort: z.literal('besluit'),
     inhoud: besluittekstSchema.extend({ voorziening: z.string(), kind: z.string(), aanbieder: z.string() }),
+  }),
+  z.object({
+    ...jeugdberichtBasis,
+    soort: z.literal('aanvraag ingetrokken'),
+    inhoud: intrekkingsbevestigingSchema.extend({ voorziening: z.string(), kind: z.string() }),
   }),
 ]);
 const berichtInDeLijstSchema = z.union([wmoBerichtInDeLijstSchema, jeugdberichtInDeLijstSchema]);
@@ -362,6 +407,7 @@ export type Bericht = z.infer<typeof berichtSchema>;
 export type WmoBericht = z.infer<typeof wmoBerichtSchema>;
 export type Jeugdbericht = z.infer<typeof jeugdberichtSchema>;
 export type Besluittekst = z.infer<typeof besluittekstSchema>;
+export type Intrekkingsbevestiging = z.infer<typeof intrekkingsbevestigingSchema>;
 export type Kennisgevingvoorkeur = z.infer<typeof voorkeurSchema>;
 export type VoorkeurVanDeApi = z.infer<typeof voorkeurVanDeApiSchema>;
 export type Raadpleging = z.infer<typeof raadplegingSchema>;
@@ -381,6 +427,8 @@ export class BffFout extends Error {
   constructor(
     readonly status: number,
     opnieuwNa: number | null = null,
+    /** De vaste reden bij een 409, zoals `verslag veranderd`; null als die ontbreekt. */
+    readonly reden: string | null = null,
   ) {
     super(`BFF antwoordde ${status}`);
     this.name = 'BffFout';
@@ -405,8 +453,15 @@ export function bezetTekst(fout: unknown, wat: string, wie = 'Uw melding'): stri
   return `${wie} is even bezet. ${wat}; probeer het ${wanneer} opnieuw.`;
 }
 
+async function alsBffFout(antwoord: Response): Promise<BffFout> {
+  if (antwoord.status === 503) return new BffFout(503, opnieuwNa(antwoord));
+  if (antwoord.status !== 409) return new BffFout(antwoord.status);
+  const lichaam = z.object({ reden: z.string() }).safeParse(await antwoord.json().catch(() => null));
+  return new BffFout(409, null, lichaam.success ? lichaam.data.reden : null);
+}
+
 async function json<T>(antwoord: Response, schema: z.ZodType<T>): Promise<T> {
-  if (!antwoord.ok) throw new BffFout(antwoord.status, antwoord.status === 503 ? opnieuwNa(antwoord) : null);
+  if (!antwoord.ok) throw await alsBffFout(antwoord);
   return schema.parse(await antwoord.json());
 }
 
@@ -428,13 +483,16 @@ export async function haalEigenGegevens(): Promise<EigenGegevens | undefined> {
   return json(antwoord, eigenGegevensSchema);
 }
 
-/** Een melding voor zichzelf (keuze 2 van het plan: namens een ander nog niet in de schermen). */
-/** Melden voor zichzelf; `instemmingPortaal` alleen als de inwoner het vakje aanvinkte (Awb art. 2:8). */
-export async function meld(hulpvraag: string, instemmingPortaal = false): Promise<Ingediend> {
+/**
+ * Een melding voor zichzelf (keuze 2 van het plan: namens een ander nog niet in de schermen). `instemmingPortaal` alleen als de
+ * inwoner het vakje aanvinkte (Awb art. 2:8). `inzending` is bij elke poging dezelfde (ADR-0046); 409 als er met die sleutel al
+ * iets anders is ontvangen.
+ */
+export async function meld(hulpvraag: string, instemmingPortaal: boolean, inzending: string): Promise<Ingediend> {
   const antwoord = await fetch('/api/portaal/meldingen', {
     method: 'POST',
     headers: { ...CSRF, 'content-type': 'application/json' },
-    body: JSON.stringify({ hulpvraag, melding: { voor: 'zichzelf' }, instemmingPortaal }),
+    body: JSON.stringify({ hulpvraag, melding: { voor: 'zichzelf', inzending }, instemmingPortaal }),
   });
   return json(antwoord, ingediendSchema);
 }
@@ -468,6 +526,20 @@ export async function vraagAan(id: string, voorziening: string, instemmingPortaa
   return json(antwoord, aangevraagdSchema);
 }
 
+/** Later alsnog instemmen met berichten via het portaal (Awb art. 2:8); 204, of een `BffFout` met bij 409 de reden. */
+async function stemIn(aanvraag: string): Promise<void> {
+  const antwoord = await fetch(`${aanvraag}/instemming`, { method: 'POST', headers: CSRF });
+  if (!antwoord.ok) throw await alsBffFout(antwoord);
+}
+
+/** Voor alle berichten van de Wmo, bij de aanvraag van een eigen melding (R-025). */
+export const stemInVoorWmo = (melding: string): Promise<void> =>
+  stemIn(`/api/portaal/meldingen/${encodeURIComponent(melding)}/aanvraag`);
+
+/** Voor de berichten over deze ene aanvraag jeugdhulp (R-037). */
+export const stemInVoorJeugd = (aanvraag: string): Promise<void> =>
+  stemIn(`/api/portaal/jeugd/aanvragen/${encodeURIComponent(aanvraag)}`);
+
 /** Het verslag van een eigen melding; undefined als er nog geen verstrekt verslag is of het niet van jou is (404). */
 export async function haalEigenVerslag(id: string): Promise<EigenVerslag | undefined> {
   const antwoord = await fetch(`/api/portaal/meldingen/${encodeURIComponent(id)}/verslag`);
@@ -475,25 +547,38 @@ export async function haalEigenVerslag(id: string): Promise<EigenVerslag | undef
   return json(antwoord, eigenVerslagSchema);
 }
 
-/** Reageren op het verslag (R-015); alleen verslag is verplicht, de rest is anders "niet opgegeven". */
+/** Is er een nieuwere versie van het verslag dan de inwoner las (GC-209)? Dan is er niets opgeslagen. */
+export const isVerslagVeranderd = (fout: unknown): boolean =>
+  fout instanceof BffFout && fout.reden === 'verslag veranderd';
+
+/** Reageren op de versie die de inwoner las (R-015); alleen verslag is verplicht, de rest is anders "niet opgegeven". */
 export async function reageer(
   id: string,
+  versie: number,
   antwoorden: { verslag: string; oplossing?: string; aanvraag?: string },
 ): Promise<Reactie> {
   const antwoord = await fetch(`/api/portaal/meldingen/${encodeURIComponent(id)}/verslag/reactie`, {
     method: 'POST',
     headers: { ...CSRF, 'content-type': 'application/json' },
-    body: JSON.stringify(antwoorden),
+    body: JSON.stringify({ versie, ...antwoorden }),
   });
   return (await json(antwoord, reactieOpgeslagenSchema)).reactie;
 }
 
-/** Correctie vragen op de laatste versie van het verslag (R-017); de tekst is verplicht. */
-export async function vraagCorrectie(id: string, tekst: string): Promise<CorrectieInHetVerslag> {
+/**
+ * Correctie vragen op de versie die de inwoner las (R-017); de tekst is verplicht. `inzending` is bij elke poging dezelfde
+ * (ADR-0046); 409 als er met die sleutel al iets anders is ontvangen, of als er een nieuwere versie is.
+ */
+export async function vraagCorrectie(
+  id: string,
+  versie: number,
+  tekst: string,
+  inzending: string,
+): Promise<CorrectieInHetVerslag> {
   const antwoord = await fetch(`/api/portaal/meldingen/${encodeURIComponent(id)}/verslag/correcties`, {
     method: 'POST',
     headers: { ...CSRF, 'content-type': 'application/json' },
-    body: JSON.stringify({ tekst }),
+    body: JSON.stringify({ versie, tekst, inzending }),
   });
   const gevraagd = await json(antwoord, correctieGevraagdSchema);
   return {
@@ -584,6 +669,8 @@ export async function vraagJeugdhulpAan(aanvraag: {
   voorziening: string;
   hulpvraag: string;
   instemmingPortaal: boolean;
+  /** Bij elke poging dezelfde (ADR-0046); 409 als er met die sleutel al iets anders is ontvangen. */
+  inzending: string;
 }): Promise<JeugdhulpAangevraagd> {
   const antwoord = await fetch('/api/portaal/jeugd/aanvragen', {
     method: 'POST',

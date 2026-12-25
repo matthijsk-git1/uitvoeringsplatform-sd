@@ -212,7 +212,8 @@ export const DOELEN = {
     uitleg:
       'Je ziet en schrijft het concept van het besluit op deze aanvraag voor jeugdhulp (Jeugdwet, art. 7.4.0 lid 1, voor ' +
       'art. 2.3).',
-    audit: 'Openen, elke keer opslaan en aanbieden komen met dit doel in de audittrail, zonder wat je schreef.',
+    audit:
+      'Openen, elke keer opslaan, aanbieden en per post versturen komen met dit doel in de audittrail, zonder wat je schreef.',
   },
   jeugdbesluitNemen: {
     code: 'jeugdbesluit nemen',

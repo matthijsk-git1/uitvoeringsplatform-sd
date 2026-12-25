@@ -409,6 +409,28 @@ describe('R-033 een taak retourbericht afhandelen zonder opnieuw te versturen (A
     expect(o.opslag.uitgaand.map((b) => b.id)).toEqual(['UB-1']);
   });
 
+  it('een open taak niet verzonden waarvan het bericht intussen is afgekeurd: opnieuw versturen kan (AUD-023)', async () => {
+    const o = opzet();
+    o.opslag.retourtaken = [{ id: 'TAAK-1', melding: 'M-1', uitgaandBericht: 'UB-1', aanleiding: 'niet verzonden' }];
+
+    const antwoord = await o.opnieuw.verstuurOpnieuw(FATIMA, 'M-1', 'TAAK-1');
+
+    expect(antwoord).toEqual({ taak: 'TAAK-1', status: 'afgehandeld', opnieuwVerstuurd: true });
+    expect(o.opslag.uitgaand.map((b) => [b.id, b.identificatie, b.aanleiding])).toEqual([
+      ['UB-1', '41', 'bekendmaking'],
+      ['UB-2', '42', 'opnieuw versturen'],
+    ]);
+  });
+
+  it('en is het intussen goedgekeurd, dan gaat er geen bericht uit en is de taak klaar', async () => {
+    const o = opzet();
+    o.opslag.retouren.set('UB-1', 'goedgekeurd');
+    o.opslag.retourtaken = [{ id: 'TAAK-1', melding: 'M-1', uitgaandBericht: 'UB-1', aanleiding: 'niet verzonden' }];
+
+    expect((await o.opnieuw.verstuurOpnieuw(FATIMA, 'M-1', 'TAAK-1')).opnieuwVerstuurd).toBe(false);
+    expect(o.opslag.uitgaand).toHaveLength(1);
+  });
+
   it('de taak is al afgehandeld: 409 met een auditregel; de eerste afhandeling blijft', async () => {
     const o = opzet();
     await o.opnieuw.verstuurOpnieuw(FATIMA, 'M-1', 'TAAK-1');

@@ -12,9 +12,15 @@ import {
   type VasteTekst,
 } from '../domain/besluit.js';
 import { openToewijzingstaak } from '../domain/aanbiedertoewijzing.js';
-import { afTeSluiten, type Jeugdtaak } from '../domain/taken.js';
+import { afTeSluiten, gaatVanzelfDicht, type Jeugdtaak } from '../domain/taken.js';
 import { type RedenWoonplaats, woonplaatsHoudtTegen } from '../domain/woonplaats.js';
-import { JEUGDBESLUIT, JeugdbesluitOnvolledig, leesBesluit, vasteTekstVan } from './besluitstukken.js';
+import {
+  JEUGDBESLUIT,
+  JeugdbesluitOnvolledig,
+  leesBesluit,
+  redenNietMeerTeWijzigen,
+  vasteTekstVan,
+} from './besluitstukken.js';
 import {
   BEOORDELEN,
   eigenAanvraag,
@@ -31,7 +37,7 @@ import type { Toewijzingsberichten } from './toewijzingsberichten.js';
 
 // R-043 Het besluit voorbereiden en aanbieden, door de jeugdconsulent met de zaak (docs/context/jeugd/regels.md). Elke keer
 // opslaan is een nieuwe versie. Aanbieden geldt voor precies die versie en voor de beoordeling van dat moment: verandert een
-// van beide, dan staat het concept weer bij de consulent. De inhoud staat nooit in de audit.
+// van beide, of wie er namens de gemeente ondertekent, dan staat het concept weer bij de consulent. De inhoud staat nooit in de audit.
 // Aanbieden kan pas als er ook een geldig bericht voor de aanbieder te maken is (R-044): na het besluit is het te laat om te
 // merken dat er iets mist.
 
@@ -39,6 +45,8 @@ import type { Toewijzingsberichten } from './toewijzingsberichten.js';
 export interface BesluitVoorDeConsulent extends Besluitinhoud {
   readonly aanvraag: string;
   readonly stand: Besluitstand;
+  /** Het concept was aangeboden, maar daarna wijzigde de gemeente wie er ondertekent: bied het opnieuw aan. */
+  readonly inrichtingVeranderd: boolean;
   readonly versie: number;
   /** ISO-tijdstip, of null. */
   readonly opgeslagenOp: string | null;
@@ -52,11 +60,14 @@ export interface BesluitVoorDeConsulent extends Besluitinhoud {
   readonly woonplaatsHoudtTegen: RedenWoonplaats | null;
   /** Zoals het is bekendgemaakt, of null. */
   readonly besluit: Jeugdbesluit | null;
+  /** De dag waarop het op de post ging, of null. */
+  readonly verzondenOp: string | null;
 }
 
 export const BESLUIT_VOORBEREIDEN_VELDEN = [
   'aanvraag',
   'stand',
+  'inrichtingVeranderd',
   'versie',
   'opgeslagenOp',
   'aanbieders',
@@ -72,6 +83,7 @@ export const BESLUIT_VOORBEREIDEN_VELDEN = [
   'beoordelingOntbreekt',
   'woonplaatsHoudtTegen',
   'besluit',
+  'verzondenOp',
 ] as const satisfies readonly (keyof BesluitVoorDeConsulent)[];
 
 async function voorDeConsulent(
@@ -79,11 +91,12 @@ async function voorDeConsulent(
   gemeente: GemeenteId,
   aanvraag: Pick<Jeugdaanvraag, 'id' | 'voorziening'>,
 ): Promise<BesluitVoorDeConsulent> {
-  const { stukken, stand, beoordelingOntbreekt } = await leesBesluit(opslag, aanvraag.id);
+  const { stukken, stand, beoordelingOntbreekt, inrichtingVeranderd } = await leesBesluit(opslag, aanvraag.id);
   const inhoud = stukken.laatste?.inhoud ?? LEGE_BESLUITINHOUD;
   return {
     aanvraag: aanvraag.id,
     stand,
+    inrichtingVeranderd,
     versie: stukken.laatste?.versie ?? 0,
     opgeslagenOp: stukken.laatste?.tijdstip ?? null,
     ...inhoud,
@@ -92,7 +105,8 @@ async function voorDeConsulent(
     ontbreekt: ontbreektInBesluit(inhoud),
     beoordelingOntbreekt,
     woonplaatsHoudtTegen: woonplaatsHoudtTegen((await opslag.laatsteWoonplaats(aanvraag.id))?.uitkomst),
-    besluit: stukken.bekendmaking?.besluit ?? null,
+    besluit: stukken.bekendmaking ?? null,
+    verzondenOp: stukken.verzondenOp ?? null,
   };
 }
 
@@ -137,7 +151,8 @@ export class BesluitVoorbereiden {
       'opslaan',
       async (opslag, aanvraag) => {
         const { stukken, stand } = await leesBesluit(opslag, id);
-        if (stand === 'bekendgemaakt') return { weigering: new JeugdstandPastNiet('al bekendgemaakt') };
+        const vast = redenNietMeerTeWijzigen(stand);
+        if (vast !== null) return { weigering: new JeugdstandPastNiet(vast) };
         const aanbieders = await opslag.aanbiedersVoor(aanvraag.voorziening);
         const toets = toetsBesluitinvoer(
           invoer,
@@ -174,8 +189,9 @@ export class BesluitVoorbereiden {
       id,
       'aanbieden',
       async (opslag, aanvraag) => {
-        const { stukken, stand, beoordeling, beoordelingOntbreekt } = await leesBesluit(opslag, id);
-        if (stand === 'bekendgemaakt') return { weigering: new JeugdstandPastNiet('al bekendgemaakt') };
+        const { stukken, stand, beoordeling, beoordelingOntbreekt, eerderAangeboden } = await leesBesluit(opslag, id);
+        const vast = redenNietMeerTeWijzigen(stand);
+        if (vast !== null) return { weigering: new JeugdstandPastNiet(vast) };
         const { laatste } = stukken;
         if ((laatste?.versie ?? 0) !== gezien) return { weigering: new JeugdstandPastNiet('concept veranderd') };
         if (stand === 'wacht op vaststellen') return { weigering: new JeugdstandPastNiet('al aangeboden') };
@@ -188,10 +204,22 @@ export class BesluitVoorbereiden {
         const tijdstip = this.nu();
         const gebreken = await this.berichten.proef(opslag, consulent.gemeente, aanvraag, laatste.inhoud, tijdstip);
         if (gebreken.length > 0) return { weigering: new JeugdbesluitOnvolledig(gebreken) };
+        // Dezelfde inhoud nog eens aanbieden is een nieuwe versie: een versie wordt hoogstens één keer aangeboden, zoals bij de Wmo.
+        const concept = eerderAangeboden ? laatste.versie + 1 : laatste.versie;
+        if (eerderAangeboden) {
+          await opslag.voegBesluitconceptToe({
+            aanvraag: id,
+            versie: concept,
+            inhoud: laatste.inhoud,
+            tijdstip,
+            actor: consulent.id,
+          });
+        }
         await opslag.voegAanbiedingToe({
           aanvraag: id,
-          concept: laatste.versie,
+          concept,
           beoordeling: beoordeling.versie,
+          ondertekening: await opslag.ondertekening(),
           tijdstip,
           actor: consulent.id,
         });
@@ -208,6 +236,7 @@ export class BesluitVoorbereiden {
     welke: string,
   ): Promise<{ readonly id: string; readonly taak: string }> {
     return werkAanEigenAanvraag(this.transacties, consulent, id, 'taak afhandelen', async (opslag, aanvraag) => {
+      if (gaatVanzelfDicht(welke)) return { weigering: new JeugdstandPastNiet('taak verdwijnt vanzelf') };
       const taak = afTeSluiten(welke);
       if (taak === undefined) return { weigering: new JeugdinvoerGeweigerd('onbekende taak') };
       const tijdstip = this.nu();

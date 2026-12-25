@@ -37,6 +37,8 @@ const documentSchema = z.strictObject({
   herkomst: z.string().max(40).optional(),
   onderwerp: z.string().max(400).optional(),
   inhoud: inhoudInBase64,
+  /** Dezelfde sleutel nog een keer is hetzelfde verzoek (ADR-0046). */
+  inzending: z.uuid().optional(),
 });
 
 /** Alleen de consulent aan wie de melding is toegewezen; elke weigering is 404 of 422 met een auditregel. */

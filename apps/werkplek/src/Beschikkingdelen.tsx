@@ -15,11 +15,20 @@ export const DEELNAMEN: Record<OntbrekendDeel, string> = {
   omvang: 'de omvang (volume, eenheid en frequentie)',
 };
 
-export function Beschikkingdelen({ vast }: { vast: VasteBlokken }) {
+type Beschikkingdelenprops = {
+  vast: VasteBlokken;
+  /** Er is vastgesteld: de API geeft de delen dan zoals ze in de beschikking staan (R-030). */
+  vastgesteld?: boolean;
+};
+
+export function Beschikkingdelen({ vast, vastgesteld = false }: Beschikkingdelenprops) {
   return (
     <Kaart titel="Vaste delen van de beschikking">
       <Paragraph>
-        Deze delen komen uit de aanvraag, het verslag en de instelling van de gemeente (sjabloon {vast.sjabloonversie}).
+        {vastgesteld
+          ? 'Zo staan deze delen in de vastgestelde beschikking'
+          : 'Deze delen komen uit de aanvraag, het verslag en de instelling van de gemeente'}{' '}
+        (sjabloon {vast.sjabloonversie}).
       </Paragraph>
       <dl className="uitvoeringsplatform-gegevens">
         <dt>Besluit</dt>

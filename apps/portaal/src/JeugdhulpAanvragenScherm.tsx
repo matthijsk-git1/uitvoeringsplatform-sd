@@ -6,9 +6,13 @@ import { Keuzegroep } from '@uitvoeringsplatform/design-system/keuzegroep';
 import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { Veld } from '@uitvoeringsplatform/design-system/veld';
 import { useEffect, useRef, useState } from 'react';
+import { AlOntvangen } from './AlOntvangen';
 import { BffFout, bezetTekst, haalKinderen, type JeugdhulpAangevraagd, type Kind, vraagJeugdhulpAan } from './bff';
 import { Vervolg } from './JeugdaanvraagScherm';
 import { datum } from './opmaak';
+import { useFocusOpInvoer } from './useFocusOpInvoer';
+import { useInzending } from './useInzending';
+import { useVerzending } from './useVerzending';
 
 // Een ouder vraagt jeugdhulp aan voor een kind (R-037, R-038; ADR-0043). De lijst bevat alleen de kinderen voor wie de
 // API nu vaststelt dat deze ouder mag handelen; bij het versturen toetst ze dat opnieuw. Mag het niet, dan zegt het
@@ -26,7 +30,7 @@ type Stand =
   | { soort: 'formulier'; kinderen: Kind[] }
   | { soort: 'ontvangen'; voornaam: string; aangevraagd: JeugdhulpAangevraagd };
 
-type Verzendfout = 'niet ingesteld' | 'fout' | { bezet: string } | null;
+type Verzendfout = 'niet ingesteld' | 'al ontvangen' | 'fout' | { bezet: string } | null;
 
 export function JeugdhulpAanvragenScherm() {
   const [stand, zetStand] = useState<Stand>({ soort: 'laden' });
@@ -35,7 +39,9 @@ export function JeugdhulpAanvragenScherm() {
   const [instemming, zetInstemming] = useState(false);
   const [geprobeerd, zetGeprobeerd] = useState(false);
   const [verzendfout, zetVerzendfout] = useState<Verzendfout>(null);
-  const [bezig, zetBezig] = useState(false);
+  const { bezig, verzend } = useVerzending();
+  const [inzending] = useInzending();
+  const focusOpInvoer = useFocusOpInvoer();
   const kop = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -62,25 +68,29 @@ export function JeugdhulpAanvragenScherm() {
     zetGeprobeerd(true);
     zetVerzendfout(null);
     const gekozen = kinderen.find((k) => k.sleutel === kind);
-    if (gekozen === undefined || hulpvraagfout !== undefined) return;
-    zetBezig(true);
-    try {
-      const aangevraagd = await vraagJeugdhulpAan({
-        kind: gekozen.sleutel,
-        voorziening: VOORZIENING.id,
-        hulpvraag: hulpvraag.trim(),
-        instemmingPortaal: instemming,
-      });
-      zetStand({ soort: 'ontvangen', voornaam: gekozen.voornaam, aangevraagd });
-    } catch (fout) {
-      const bezet = bezetTekst(fout, 'Uw aanvraag is niet verstuurd', 'Het portaal');
-      if (bezet !== null) zetVerzendfout({ bezet });
-      // Het mag intussen niet meer: hetzelfde scherm als wanneer het nooit mocht.
-      else if (fout instanceof BffFout && fout.status === 404) zetStand({ soort: 'geen kind' });
-      else zetVerzendfout(fout instanceof BffFout && fout.status === 422 ? 'niet ingesteld' : 'fout');
-    } finally {
-      zetBezig(false);
+    if (gekozen === undefined || hulpvraagfout !== undefined) {
+      focusOpInvoer(gekozen === undefined ? 'kind' : 'hulpvraag');
+      return;
     }
+    await verzend(async () => {
+      try {
+        const aangevraagd = await vraagJeugdhulpAan({
+          kind: gekozen.sleutel,
+          voorziening: VOORZIENING.id,
+          hulpvraag: hulpvraag.trim(),
+          instemmingPortaal: instemming,
+          inzending,
+        });
+        zetStand({ soort: 'ontvangen', voornaam: gekozen.voornaam, aangevraagd });
+      } catch (fout) {
+        const bezet = bezetTekst(fout, 'Uw aanvraag is niet verstuurd', 'Het portaal');
+        if (bezet !== null) zetVerzendfout({ bezet });
+        // Het mag intussen niet meer: hetzelfde scherm als wanneer het nooit mocht.
+        else if (fout instanceof BffFout && fout.status === 404) zetStand({ soort: 'geen kind' });
+        else if (fout instanceof BffFout && fout.status === 409) zetVerzendfout('al ontvangen');
+        else zetVerzendfout(fout instanceof BffFout && fout.status === 422 ? 'niet ingesteld' : 'fout');
+      }
+    });
   }
 
   return (
@@ -141,7 +151,7 @@ export function JeugdhulpAanvragenScherm() {
           </Veld>
           <Veld
             id="instemming"
-            uitleg="De gemeente mag u alleen via dit portaal berichten sturen als u dat zelf aangeeft, zoals het besluit op deze aanvraag (Awb, art. 2:8). Zonder uw instemming kan de gemeente het besluit nog niet aan u bekendmaken: per post kan in deze proef nog niet. Uw keuze geldt alleen voor deze aanvraag."
+            uitleg="De gemeente mag u alleen via dit portaal berichten sturen als u dat zelf aangeeft, zoals het besluit op deze aanvraag (Awb, art. 2:8). Zonder uw instemming krijgt u het besluit per post. Uw keuze geldt alleen voor deze aanvraag."
           >
             {/* Het keuzevakje binnen zijn eigen label; geen ID nodig. */}
             {({ 'aria-describedby': beschrijving }) => (
@@ -157,7 +167,8 @@ export function JeugdhulpAanvragenScherm() {
               </label>
             )}
           </Veld>
-          {verzendfout !== null && (
+          {verzendfout === 'al ontvangen' && <AlOntvangen wat="aanvraag" />}
+          {verzendfout !== null && verzendfout !== 'al ontvangen' && (
             <Mededeling soort="fout" rol="alert">
               {verzendfout === 'niet ingesteld'
                 ? 'Bij uw gemeente kunt u nog geen jeugdhulp aanvragen via dit portaal. Neem contact op met de gemeente.'

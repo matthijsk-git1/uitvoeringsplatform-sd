@@ -10,6 +10,7 @@ export interface Schema {
   team_geschiedenis: TeamGeschiedenisTabel;
   teamlid_geschiedenis: TeamlidGeschiedenisTabel;
   medewerker_geschiedenis: MedewerkerGeschiedenisTabel;
+  inrichting_geschiedenis: InrichtingGeschiedenisTabel;
   herkomst: HerkomstTabel;
   persoon: PersoonTabel;
   betrokkenheid: BetrokkenheidTabel;
@@ -44,6 +45,8 @@ export interface Schema {
   aanbieding: AanbiedingTabel;
   toets: ToetsTabel;
   beschikking: BeschikkingTabel;
+  beschikking_verzending: BeschikkingVerzendingTabel;
+  aanvraagintrekking: AanvraagintrekkingTabel;
   aanbieder: AanbiederTabel;
   voorziening_product: VoorzieningProductTabel;
   toewijzing_aanbieder: ToewijzingAanbiederTabel;
@@ -56,6 +59,7 @@ export interface Schema {
   vernietigingsverklaring: VernietigingsverklaringTabel;
   te_vernietigen_object: TeVernietigenObjectTabel;
   jeugdaanvraag: JeugdaanvraagTabel;
+  jeugdinstemming: JeugdinstemmingTabel;
   jeugdbetrokkenheid: JeugdbetrokkenheidTabel;
   jeugdbevoegdheid: JeugdbevoegdheidTabel;
   jeugdtoewijzing: JeugdtoewijzingTabel;
@@ -70,11 +74,13 @@ export interface Schema {
   jeugdbesluitconcept: JeugdbesluitconceptTabel;
   jeugdaanbieding: JeugdaanbiedingTabel;
   jeugdbesluit: JeugdbesluitTabel;
+  jeugdbesluit_verzending: JeugdbesluitVerzendingTabel;
   jeugdbericht: JeugdberichtTabel;
   jeugdkennisgeving: JeugdkennisgevingTabel;
   jeugdbericht_voor_kennisgeving: JeugdberichtVoorKennisgevingView;
   jeugdtaakafsluiting: JeugdtaakafsluitingTabel;
   jeugdsluiting: JeugdsluitingTabel;
+  jeugdintrekking: JeugdintrekkingTabel;
   jeugdaanbiedertoewijzing: JeugdaanbiedertoewijzingTabel;
   jeugduitgaandbericht: Omit<UitgaandBerichtTabel, 'id' | 'soort'> & { id: string };
   jeugdverzendpoging: VerzendpogingTabel;
@@ -105,6 +111,8 @@ export interface MeldingTabel {
   hulpvraag: ColumnType<string | null, string | null | undefined, string | null>;
   /** Wijkcode die de gemeente beheert (R-009, C-R01); null als die onbekend is. */
   wijkcode: ColumnType<string | null, string | null | undefined, never>;
+  /** De sleutel van de inzending uit het portaal (ADR-0046; migratie 0063); uniek, of null. Zegt niets over de inwoner. */
+  inzending: ColumnType<string | null, string | null | undefined, never>;
 }
 
 /** Waar een persoonsgegeven vandaan komt (ADR-0024 P2); zonder kopie van het BSN. */
@@ -269,6 +277,18 @@ export interface MedewerkerGeschiedenisTabel extends GeschiedenisKolommen {
   weergavenaam: string | null;
 }
 
+/**
+ * Elke wijziging in de inrichting van een gemeente, met de rij ervoor en erna (migratie 0065, ADR-0051, R-050). Alleen de trigger schrijft hier;
+ * geen rol heeft er rechten op.
+ */
+export interface InrichtingGeschiedenisTabel extends GeschiedenisKolommen {
+  tabel: string;
+  /** De sleutel van de rij, delen gescheiden door `/`; bij `gemeente_instelling` de naam van de tabel. */
+  object: string;
+  oud: Record<string, unknown> | null;
+  nieuw: Record<string, unknown> | null;
+}
+
 /** Append-only; de app-rol heeft alleen SELECT en INSERT (ADR-0012). */
 export interface AuditTabel {
   /** bigserial; pg levert bigint als string. */
@@ -377,6 +397,8 @@ export interface CorrectieverzoekTabel {
   persoon: string;
   tekst: string;
   ingediend_op: ColumnType<Date, string, never>;
+  /** De sleutel van de inzending (ADR-0046; migratie 0063); uniek, of null. */
+  inzending: ColumnType<string | null, string | null | undefined, never>;
 }
 
 /** De uitkomst van een correctieverzoek, één per verzoek (R-017; ADR-0029). */
@@ -411,6 +433,8 @@ export interface DocumentTabel {
   /** Intern ID van de consulent. */
   toegevoegd_door: string;
   toegevoegd_op: ColumnType<Date, string, never>;
+  /** De sleutel van de inzending (ADR-0046; migratie 0063); uniek, of null. */
+  inzending: ColumnType<string | null, string | null | undefined, never>;
 }
 
 /** Vrijgegeven aan de inwoner (R-018), één per document; alleen toevoegen. */
@@ -583,6 +607,10 @@ export interface AanbiedingTabel {
   volgnummer: number;
   /** De versie van het verslag waarop is aangeboden; 0 zonder verslag, null van vóór migratie 0054. */
   verslagversie: number | null;
+  /** De toets en de ondertekening die toen golden (migratie 0066, R-028); toets null is van vóór die migratie. */
+  toets: string | null;
+  functie: string | null;
+  mandaatbesluit: string | null;
   aangeboden_door: string;
   aangeboden_op: ColumnType<Date, string, never>;
 }
@@ -609,11 +637,37 @@ export interface BeschikkingTabel {
   sjabloonversie: string;
   /** altijd | nooit: de instelling van de toets die gold bij het vaststellen (dreigingsmodel `besluit.md` BS-T6). */
   toets: string;
-  /** Kalenderdatum JJJJ-MM-DD: de dag van bekendmaken in Nederlandse tijd. */
+  /** 'portaal' of 'post' (migratie 0059). */
+  kanaal: Generated<string>;
+  /** Kalenderdatum JJJJ-MM-DD: de dag van vaststellen in Nederlandse tijd; via het portaal ook die van bekendmaken. */
   dagtekening: string;
-  bekendgemaakt_op: ColumnType<Date, string, never>;
+  /** Null alleen via het portaal van vóór migratie 0059: dan is `bekendgemaakt_op` ook dit tijdstip. */
+  vastgesteld_op: ColumnType<Date | null, string | null | undefined, never>;
+  /** Null als de beschikking per post gaat: dan maakt `beschikking_verzending` haar bekend. */
+  bekendgemaakt_op: ColumnType<Date | null, string | null, never>;
   /** Intern ID van de besluitvormer; staat niet op de beschikking (R-030). */
   vastgesteld_door: string;
+}
+
+/** Dat de cliënt de aanvraag introk (migratie 0061); hoogstens één per aanvraag, alleen toevoegen. */
+export interface AanvraagintrekkingTabel {
+  aanvraag: string;
+  /** De dag waarop de cliënt het liet weten. */
+  ingetrokken_op: string;
+  /** 'brief', 'e-mail', 'telefoon' of 'balie'. */
+  weg: string;
+  /** Intern ID van de consulent. */
+  actor: string;
+  tijdstip: ColumnType<Date, string, never>;
+}
+
+/** Wanneer de brief met een beschikking op de post ging (migratie 0059); hoogstens één per beschikking. */
+export interface BeschikkingVerzendingTabel {
+  aanvraag: string;
+  /** De dag van bekendmaken. */
+  verzonden_op: string;
+  actor: string;
+  tijdstip: ColumnType<Date, string, never>;
 }
 
 /** De nagebootste aanbieder van de gemeente (R-031, K8; migratie 0032). Alleen de beheerrol schrijft. */
@@ -794,8 +848,17 @@ export interface JeugdaanvraagTabel {
   voorziening: string;
   /** Synthetische vrije tekst; kan gezondheidsgegevens van een kind bevatten. Nooit loggen. */
   hulpvraag: string;
-  /** Wanneer de aanvrager voor deze aanvraag instemde met berichten via het portaal (B-007 art. 2:8); null als niet. */
+  /** Wanneer de aanvrager bij het aanvragen instemde met berichten via het portaal (B-007 art. 2:8); null als niet. */
   instemming_portaal_op: ColumnType<Date | null, string | null, never>;
+  /** De sleutel van de inzending uit het portaal (ADR-0046; migratie 0063); uniek, of null. */
+  inzending: ColumnType<string | null, string | null | undefined, never>;
+}
+
+/** De ouder stemde na het aanvragen alsnog in met berichten via het portaal (migratie 0060); hoogstens één per aanvraag. */
+export interface JeugdinstemmingTabel {
+  aanvraag: string;
+  ouder: string;
+  tijdstip: ColumnType<Date, string, never>;
 }
 
 /** Wie het kind en wie de aanvrager is, elk één per aanvraag (R-037 van jeugd). */
@@ -956,6 +1019,10 @@ export interface JeugdaanbiedingTabel {
   aanvraag: string;
   concept: number;
   beoordeling: number;
+  /** Onwaar alleen van vóór migratie 0066; dan zijn functie en mandaatbesluit null. */
+  ondertekening_vastgelegd: ColumnType<boolean, true, never>;
+  functie: string | null;
+  mandaatbesluit: string | null;
   actor: string;
   tijdstip: ColumnType<Date, string, never>;
 }
@@ -966,10 +1033,22 @@ export interface JeugdbesluitTabel {
   concept: number;
   /** De momentopname, als JSON; nooit loggen. */
   inhoud: ColumnType<unknown, string, never>;
-  /** De dag van bekendmaken in Nederlandse tijd. */
+  /** De dag van vaststellen in Nederlandse tijd; via het portaal ook de dag van bekendmaken. */
   dagtekening: string;
-  bekendgemaakt_op: ColumnType<Date, string, never>;
+  /** 'portaal' of 'post' (migratie 0058). */
+  kanaal: Generated<string>;
+  /** Null als het besluit per post gaat: dan maakt `jeugdbesluit_verzending` het bekend. */
+  bekendgemaakt_op: ColumnType<Date | null, string | null, never>;
   vastgesteld_door: string;
+}
+
+/** Wanneer de brief met een besluit op de post ging (migratie 0058); hoogstens één per besluit. */
+export interface JeugdbesluitVerzendingTabel {
+  aanvraag: string;
+  /** De dag van bekendmaken. */
+  verzonden_op: string;
+  actor: string;
+  tijdstip: ColumnType<Date, string, never>;
 }
 
 /** Een bericht voor de ouder in het portaal (ADR-0031, aanvulling 2026-12-22). */
@@ -977,12 +1056,12 @@ export interface JeugdberichtTabel {
   id: string;
   aanvraag: string;
   persoon: string;
-  /** ontvangstbevestiging | besluit */
+  /** ontvangstbevestiging | besluit | aanvraag ingetrokken */
   soort: string;
   /** De momentopname, als JSON; nooit loggen. */
   inhoud: ColumnType<unknown, string, never>;
-  /** De datum die de mail noemt. */
-  datum: string;
+  /** De datum die de mail noemt; null bij `aanvraag ingetrokken`. */
+  datum: string | null;
   toegankelijk_op: ColumnType<Date, string, never>;
 }
 
@@ -999,7 +1078,7 @@ export interface JeugdberichtVoorKennisgevingView {
   /** De ouder voor wie het bericht is. */
   persoon: ColumnType<string, never, never>;
   soort: ColumnType<string, never, never>;
-  datum: ColumnType<string, never, never>;
+  datum: ColumnType<string | null, never, never>;
   toegankelijk_op: ColumnType<Date, never, never>;
   bsn_ouder: ColumnType<string, never, never>;
   jeugdige: ColumnType<string, never, never>;
@@ -1079,6 +1158,16 @@ export interface JeugdsluitingTabel {
   tijdstip: ColumnType<Date, string, never>;
   /** Hoeveel antwoorden van de aanbieder er bij het sluiten waren; wat er later bij komt, is een taak. */
   retouren_gezien: number;
+}
+
+/** De ouder trok de aanvraag in (R-049 van jeugd; migratie 0062); alleen toevoegen. */
+export interface JeugdintrekkingTabel {
+  aanvraag: string;
+  /** De dag waarop de ouder het liet weten. */
+  ingetrokken_op: string;
+  weg: string;
+  actor: string;
+  tijdstip: ColumnType<Date, string, never>;
 }
 
 /** Wat de nagebootste gezagsbron over een testkind zegt (ADR-0043). Alleen de beheerrol schrijft. */

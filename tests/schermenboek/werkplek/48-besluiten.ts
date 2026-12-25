@@ -1,8 +1,12 @@
 import type { Page } from 'playwright';
-import { bekendgemaaktBinnenTermijn } from '../../../apps/werkplek/src/voorbeelden/bekendgemaakt.ts';
+import {
+  bekendgemaaktBinnenTermijn,
+  vastgesteldVoorDePost,
+} from '../../../apps/werkplek/src/voorbeelden/bekendgemaakt.ts';
 import {
   besluitWachtOpToets,
   besluitWachtOpVaststellen,
+  besluitZonderInstemming,
   besluitZonderVerslag,
 } from '../../../apps/werkplek/src/voorbeelden/besluit.ts';
 import { besluiten, geenBesluiten, metOnbekendeDatum } from '../../../apps/werkplek/src/voorbeelden/besluiten.ts';
@@ -160,15 +164,23 @@ export const scherm: Scherm = {
     },
     {
       naam: 'zonder-instemming',
-      beschrijving: 'Vaststellen geweigerd (422): de inwoner stemde niet in met het portaal, per post kan nog niet',
+      beschrijving: 'De inwoner stemde niet in met het portaal: vaststellen, en daarna verstuurt de consulent per post',
       wie: besluitvormer,
       adres: zaak,
-      bff: {
-        [ZAAK]: ok(besluitWachtOpVaststellen),
-        [VASTSTELLEN]: { status: 422, lichaam: { reden: 'bekendmaken per post is nog niet mogelijk' } },
+      bff: { [ZAAK]: ok(besluitZonderInstemming) },
+      klaar: (pagina) => pagina.getByRole('button', { name: 'Vaststellen', exact: true }),
+    },
+    {
+      naam: 'vastgesteld-voor-de-post',
+      beschrijving: 'Vastgesteld, en nog niet bekendgemaakt: de brief moet nog op de post (R-030)',
+      wie: besluitvormer,
+      adres: zaak,
+      bff: { [ZAAK]: ok(besluitZonderInstemming), [VASTSTELLEN]: ok(vastgesteldVoorDePost) },
+      handeling: async (pagina) => {
+        await pagina.getByRole('button', { name: 'Vaststellen', exact: true }).click();
+        await pagina.getByRole('button', { name: 'Ja, vaststellen' }).click();
       },
-      handeling: stelVast,
-      klaar: (pagina) => pagina.getByRole('alert').getByText(/bekendmaken per post is nog niet mogelijk/),
+      klaar: (pagina) => pagina.getByRole('region', { name: 'Vastgesteld', exact: true }),
     },
     {
       naam: 'zonder-verslag',

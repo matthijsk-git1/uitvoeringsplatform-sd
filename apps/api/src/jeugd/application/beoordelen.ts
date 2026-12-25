@@ -12,6 +12,7 @@ import {
   JeugdstandPastNiet,
   werkAanEigenAanvraag,
 } from './eigen-aanvraag.js';
+import { leesBesluit, redenNietMeerTeWijzigen } from './besluitstukken.js';
 import { auditregelVanMedewerker, JeugdaanvraagNietGevonden, type Jeugdmedewerker } from './jeugdmedewerker.js';
 import type { Beoordelingsrij, Jeugdwerktransacties } from './jeugdwerkopslag.js';
 
@@ -85,8 +86,8 @@ export class Beoordelen {
       'opslaan',
       async (opslag) => {
         // Wat aan het besluit ten grondslag lag, blijft zoals het was (R-043).
-        const { bekendmaking } = await opslag.besluitstukken(id);
-        if (bekendmaking !== undefined) return { weigering: new JeugdstandPastNiet('al bekendgemaakt') };
+        const vast = redenNietMeerTeWijzigen((await leesBesluit(opslag, id)).stand);
+        if (vast !== null) return { weigering: new JeugdstandPastNiet(vast) };
         const toets = toetsBeoordeling(invoer);
         if (!toets.geldig) return { weigering: new JeugdinvoerGeweigerd(toets.fout) };
         const laatste = (await opslag.laatsteBeoordeling(id))?.versie ?? 0;

@@ -54,6 +54,8 @@ export type Toevoeging<D> =
    * aanvulling 2026-12-04), of leeg.
    */
   | { soort: 'ongeldig'; reden: string }
+  /** Met deze sleutel is al een ander document ontvangen (409, ADR-0046). */
+  | { soort: 'al ontvangen' }
   | { soort: 'bezet'; opnieuwNa: number | null }
   | { soort: 'onzeker' };
 
@@ -70,6 +72,7 @@ export async function voegToe<D>(
   });
   if (antwoord === undefined || ONZEKER.includes(antwoord.status)) return { soort: 'onzeker' };
   if (antwoord.status === 404) return { soort: 'niet gevonden' };
+  if (antwoord.status === 409 && (await redenVan422(antwoord)) === 'al ontvangen') return { soort: 'al ontvangen' };
   if (antwoord.status === 413) return { soort: 'te groot' };
   if (antwoord.status === 503) return { soort: 'bezet', opnieuwNa: opnieuwNa(antwoord) };
   if (antwoord.status === 422) return { soort: 'ongeldig', reden: await redenVan422(antwoord) };

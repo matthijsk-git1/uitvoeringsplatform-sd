@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
 import { gebruikNepBff, ok } from './test/nep-bff';
+import { uitkomstMetFocus } from './test/uitkomst';
 import {
   aanbiedingVervallen,
   aanvraagPerPost,
@@ -10,7 +11,12 @@ import {
   bekendgemaaktNietViaBerichtenverkeer,
   conceptOnvolledig,
   conceptVolledig,
+  ingetrokken,
+  ingetrokkenPerPost,
+  perPostVerstuurd,
   teruggestuurd,
+  vastgesteldTeVersturen,
+  vervallenDoorInrichting,
   wachtOpToets,
   wachtOpVaststellen,
   zonderAanvraag,
@@ -20,6 +26,10 @@ import {
   zonderToets,
   zonderVoorzieningen,
 } from './voorbeelden/beschikking';
+import { beschikkingBrief } from './voorbeelden/beschikking-brief';
+import { beschikkingVerzonden } from './voorbeelden/beschikking-verzonden';
+import { ingetrokkenMetBericht, ingetrokkenMetBrief } from './voorbeelden/ingetrokken';
+import { intrekkingsbrief } from './voorbeelden/intrekkingsbrief';
 
 // Besluit voorbereiden (W6) op `/meldingen/:id/besluit`: een aanvraag registreren (R-025) en de conceptbeschikking
 // invullen en aanbieden (R-028), in elke toestand.
@@ -126,7 +136,7 @@ describe('een aanvraag registreren (R-025)', () => {
     await vulIn();
     registreer();
 
-    expect((await screen.findByRole('status')).textContent).toContain('De aanvraag is geregistreerd.');
+    await uitkomstMetFocus('De aanvraag is geregistreerd.');
     const [verzoek] = verzoekenNaar(REGISTREREN);
     expect(verzoek?.body).toEqual({
       voorziening: 'hulp-bij-het-huishouden',
@@ -165,7 +175,7 @@ describe('een aanvraag registreren (R-025)', () => {
     await vulIn();
     registreer();
 
-    expect((await screen.findByRole('status')).textContent).toContain('Er is al een aanvraag bij deze melding.');
+    await uitkomstMetFocus('Er is al een aanvraag bij deze melding.');
     expect(within(await kaart('Aanvraag')).getByText('Via Mijn Wmo')).toBeDefined();
   });
 
@@ -202,6 +212,7 @@ describe('de conceptbeschikking (R-028)', () => {
     expect(within(vast).getByText('Wmo 2015, art. 2.3.5')).toBeDefined();
     expect(within(vast).getByText('versie 1, verstrekt op 12 november 2026 om 11:15')).toBeDefined();
     expect(within(vast).getByText(/^namens het college van burgemeester en wethouders van Vlietdorp/)).toBeDefined();
+    expect(within(vast).getByText(/^Deze delen komen uit de aanvraag, het verslag en de instelling/)).toBeDefined();
     expect(veld('Motivering').value).toBe('');
     expect(veld('Omvang: volume').value).toBe('');
   });
@@ -230,7 +241,7 @@ describe('de conceptbeschikking (R-028)', () => {
     fireEvent.change(veld('Omvang: volume'), { target: { value: '3' } });
     fireEvent.click(screen.getByRole('button', { name: 'Concept opslaan' }));
 
-    expect((await screen.findByRole('status')).textContent).toContain('Het concept is opgeslagen.');
+    await uitkomstMetFocus('Het concept is opgeslagen.');
     const [verzoek] = verzoekenNaar(OPSLAAN);
     expect(verzoek?.body).toEqual({
       conceptversie: null,
@@ -268,7 +279,7 @@ describe('de conceptbeschikking (R-028)', () => {
     for (const naam of LIJSTEN) expect(veld(naam).value).toBe('');
 
     wachtend[0]?.();
-    expect((await screen.findByRole('status')).textContent).toContain('Het concept is opgeslagen.');
+    await uitkomstMetFocus('Het concept is opgeslagen.');
     for (const naam of VELDEN) expect(veld(naam).readOnly).toBe(false);
     fireEvent.change(veld('Omvang: eenheid'), { target: { value: 'uur' } });
     expect(veld('Omvang: eenheid').value).toBe('uur');
@@ -299,7 +310,7 @@ describe('de conceptbeschikking (R-028)', () => {
     fireEvent.change(veld('Omvang: frequentie'), { target: { value: 'per week' } });
     fireEvent.click(screen.getByRole('button', { name: 'Concept opslaan' }));
 
-    await screen.findByRole('status');
+    await uitkomstMetFocus('Het concept is opgeslagen.');
     expect(verzoekenNaar(OPSLAAN)[0]?.body).toMatchObject({
       omvang: { volume: 3, eenheid: 'uur', frequentie: 'per week' },
     });
@@ -316,7 +327,7 @@ describe('de conceptbeschikking (R-028)', () => {
 
     fireEvent.change(reden, { target: { value: ' Synthetische reden. ' } });
     fireEvent.click(screen.getByRole('button', { name: 'Concept opslaan' }));
-    await screen.findByRole('status');
+    await uitkomstMetFocus('Het concept is opgeslagen.');
     expect(verzoekenNaar(OPSLAAN)[0]?.body).toMatchObject({
       nietViaBerichtenverkeer: true,
       redenNietViaBerichtenverkeer: 'Synthetische reden.',
@@ -340,7 +351,7 @@ describe('de conceptbeschikking (R-028)', () => {
     fireEvent.change(veld('Omvang: volume'), { target: { value: '4' } });
     fireEvent.click(screen.getByRole('button', { name: 'Concept opslaan' }));
 
-    await screen.findByRole('status');
+    await uitkomstMetFocus('Het concept is opgeslagen.');
     expect(verzoekenNaar(OPSLAAN)[0]?.body).toMatchObject({
       nietViaBerichtenverkeer: true,
       redenNietViaBerichtenverkeer: reden,
@@ -409,6 +420,7 @@ describe('de conceptbeschikking (R-028)', () => {
     expect(veld('Motivering').value).toBe('Mijn synthetische tekst');
     expect(verzoekenNaar(OPSLAAN)[0]?.body).toMatchObject({ conceptversie: null });
     fireEvent.click(hervat);
+    await uitkomstMetFocus('Je eigen invoer staat klaar.');
     expect(verzoekenNaar(OPSLAAN)).toHaveLength(1);
     bff.routes[OPSLAAN] = ok(conceptVolledig);
     bewaar();
@@ -424,7 +436,10 @@ describe('de conceptbeschikking (R-028)', () => {
     bff.routes[BESCHIKKING] = () => ({ status });
     fireEvent.change(veld('Motivering'), { target: { value: 'Mijn synthetische tekst' } });
     fireEvent.click(screen.getByRole('button', { name: 'Concept opslaan' }));
-    expect((await screen.findByRole('alert')).textContent).toContain('geen toegang meer');
+    const fout = await screen.findByRole('alert');
+    expect(fout.textContent).toContain('geen toegang meer');
+    await waitFor(() => expect(document.activeElement?.contains(fout)).toBe(true));
+    expect(document.activeElement).not.toBe(document.body);
     expect(screen.queryByRole('textbox')).toBeNull();
     expect(verzoekenNaar(OPSLAAN)).toHaveLength(1);
   });
@@ -435,9 +450,7 @@ describe('de conceptbeschikking (R-028)', () => {
     open();
     fireEvent.click(await screen.findByRole('button', { name: 'Aanbieden voor de toets' }));
 
-    expect((await screen.findByRole('status')).textContent).toContain(
-      'De conceptbeschikking is aangeboden voor de toets.',
-    );
+    await uitkomstMetFocus('De conceptbeschikking is aangeboden voor de toets.');
     expect(verzoekenNaar(AANBIEDEN)[0]?.body).toEqual({ versie: 2, verslagversie: 1 });
     expect(within(await kaart('Stand')).getByText(/De conceptbeschikking wacht op de toets\.$/)).toBeDefined();
     // Aangeboden: geen knop om nog eens aan te bieden; opslaan maakt een nieuwe versie.
@@ -522,6 +535,19 @@ describe('de conceptbeschikking (R-028)', () => {
     expect(verzoekenNaar(AANBIEDEN).map((v) => v.body)).toEqual([{ versie: 2, verslagversie: 2 }]);
   });
 
+  it('aanbieding vervallen doordat de gemeente de toets of de ondertekening wijzigde: dat staat er, en opnieuw aanbieden kan (GC-212)', async () => {
+    bff.routes[BESCHIKKING] = ok(vervallenDoorInrichting);
+    bff.routes[AANBIEDEN] = ok(wachtOpToets);
+    open();
+
+    const uitleg = within(await kaart('Stand')).getByText(/^Aanbieding vervallen \(versie 2/);
+    expect(uitleg.textContent).toContain('wijzigde de gemeente de toets of wie het besluit ondertekent');
+    expect(uitleg.textContent).not.toContain('verslag');
+    fireEvent.click(screen.getByRole('button', { name: 'Aanbieden voor de toets' }));
+
+    await screen.findByText(/is aangeboden voor de toets/);
+  });
+
   it('teruggestuurd: de reden van de toetser, en geen knop Aanbieden tot er een nieuwe versie is', async () => {
     bff.routes[BESCHIKKING] = ok(teruggestuurd);
     open();
@@ -539,7 +565,7 @@ describe('de conceptbeschikking (R-028)', () => {
     open();
     fireEvent.click(await screen.findByRole('button', { name: 'Aanbieden om vast te stellen' }));
 
-    expect((await screen.findByRole('status')).textContent).toContain('aangeboden om vast te stellen');
+    await uitkomstMetFocus('aangeboden om vast te stellen');
     expect(within(await kaart('Stand')).getByText(/deze gemeente toetst niet vooraf\.$/)).toBeDefined();
   });
 
@@ -608,6 +634,10 @@ describe('de conceptbeschikking (R-028)', () => {
     expect(within(inhoud).getByText('7 december 2026')).toBeDefined();
     expect(screen.queryByRole('button', { name: 'Concept opslaan' })).toBeNull();
     expect(screen.queryByRole('textbox')).toBeNull();
+    // De API geeft de vaste delen van toen (R-030, AUD-074); het scherm zegt niet dat ze uit de instelling van nu komen.
+    const vast = await kaart('Vaste delen van de beschikking');
+    expect(within(vast).getByText(/^Zo staan deze delen in de vastgestelde beschikking/)).toBeDefined();
+    expect(within(vast).queryByText(/instelling van de gemeente/)).toBeNull();
   });
 
   it('de functie en het mandaatbesluit zijn niet ingesteld: het scherm zegt dat vaststellen dan niet kan', async () => {
@@ -635,5 +665,303 @@ describe('de conceptbeschikking (R-028)', () => {
     const aanvraag = await kaart('Aanvraag');
     expect(within(aanvraag).getByText('onbekend')).toBeDefined();
     expect(within(aanvraag).getByText(/feestdagentabel dekt 2010 niet volledig/)).toBeDefined();
+  });
+});
+
+describe('een beschikking per post versturen (R-030)', () => {
+  const BRIEF = 'POST /api/meldingen/M-6/beschikking/brief';
+  const VERZENDING = 'POST /api/meldingen/M-6/beschikking/verzending';
+  const DAG = 'Dag waarop de brief is verstuurd';
+  const VASTLEGGEN = 'Verzending vastleggen';
+  const JA = 'Ja, de beschikking is verstuurd';
+  const klik = async (naam: string) => fireEvent.click(await screen.findByRole('button', { name: naam }));
+  const geweigerd = (status: number, reden: string) => () => ({ status, lichaam: { message: 'een zin', reden } });
+
+  beforeEach(() => {
+    bff.routes[BESCHIKKING] = ok(vastgesteldTeVersturen);
+    bff.routes[BRIEF] = ok(beschikkingBrief);
+  });
+
+  async function legVast(dag: string): Promise<void> {
+    await screen.findByRole('button', { name: VASTLEGGEN });
+    fireEvent.change(screen.getByLabelText(DAG), { target: { value: dag } });
+    await klik(VASTLEGGEN);
+    await klik(JA);
+  }
+
+  it('vóór het vaststellen staat er al dat het besluit per post gaat', async () => {
+    bff.routes[BESCHIKKING] = ok({ ...conceptVolledig, kanaal: 'post' });
+    open();
+
+    const waarde = (await screen.findByText('Besluit naar de inwoner')).nextElementSibling;
+    expect(waarde?.textContent).toBe('Per post: de inwoner stemde niet in met berichten via Mijn Wmo');
+    expect(screen.queryByRole('button', { name: 'Brief openen' })).toBeNull();
+  });
+
+  it('vastgesteld: niets meer te bewerken, de termijn loopt door, en de brief komt pas na een klik', async () => {
+    open();
+
+    expect(await screen.findByRole('button', { name: 'Brief openen' })).toBeDefined();
+    expect(within(await kaart('Stand')).getByText(/^De beschikking is vastgesteld op 24 november 2026/)).toBeDefined();
+    expect(screen.queryByRole('button', { name: 'Concept opslaan' })).toBeNull();
+    expect(screen.queryByText(beschikkingBrief.motivering)).toBeNull();
+    expect(verzoekenNaar(BRIEF)).toHaveLength(0);
+  });
+
+  it('de brief: aan wie, de tekst en hoe bezwaar kan, zonder adres en zonder laatste dag; afdrukken kan', async () => {
+    const afdrukken = vi.fn();
+    window.print = afdrukken;
+    open();
+    await klik('Brief openen');
+
+    const brief = await screen.findByRole('article', { name: 'Besluit op uw aanvraag' });
+    expect(brief.textContent).toMatch(/Aan: Marieke Synthetisch/);
+    expect(brief.textContent).toMatch(/Dagtekening: 24 november 2026/);
+    expect(brief.textContent).toContain(beschikkingBrief.motivering);
+    expect(brief.textContent).toMatch(/binnen zes weken na de dag waarop dit besluit is bekendgemaakt/);
+    expect(brief.textContent).not.toMatch(/Bezwaar kan tot en met/);
+    expect(screen.getByText(/^In de brief staat geen adres/)).toBeDefined();
+    await waitFor(() => expect(document.activeElement).toBe(brief));
+    expect(verzoekenNaar(BRIEF)[0]?.headers.get('X-Werkplek')).toBe('1');
+    await klik('Brief afdrukken');
+    expect(afdrukken).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    [409, 'al bekendgemaakt', 'De verzending is al vastgelegd.'],
+    [404, '', 'Deze melding is niet gevonden of niet (meer) aan jou toegewezen.'],
+    [503, '', 'De melding is even bezet. Probeer het zo opnieuw.'],
+  ])('geen brief (%i %s): waarom, en een eerder geopende brief gaat weg', async (status, reden, tekst) => {
+    open();
+    await klik('Brief openen');
+    await screen.findByRole('article');
+    bff.routes[BRIEF] = geweigerd(status, reden);
+    await klik('Brief openen');
+
+    expect((await screen.findByRole('alert')).textContent).toBe(`De brief is niet geopend. ${tekst}`);
+    expect(screen.queryByRole('article')).toBeNull();
+  });
+
+  it('de verzending: de dag, dan bevestigen, en daarna de bekendgemaakte beschikking met de laatste dag voor bezwaar (GC-199)', async () => {
+    open();
+    await screen.findByRole('button', { name: VASTLEGGEN });
+    fireEvent.change(screen.getByLabelText(DAG), { target: { value: '2026-11-25' } });
+    await klik(VASTLEGGEN);
+    expect(verzoekenNaar(VERZENDING)).toHaveLength(0);
+    expect(screen.getByText(/Dit kan niet worden teruggedraaid\./)).toBeDefined();
+    bff.routes[VERZENDING] = () => {
+      bff.routes[BESCHIKKING] = ok(perPostVerstuurd);
+      return { status: 200, lichaam: beschikkingVerzonden };
+    };
+    await klik(JA);
+
+    expect((await uitkomstMetFocus(/^Vastgelegd:/)).textContent).toBe(
+      'Vastgelegd: de beschikking is verstuurd op 25 november 2026. Daarmee is ze bekendgemaakt.',
+    );
+    expect(verzoekenNaar(VERZENDING)[0]?.body).toEqual({ dag: '2026-11-25' });
+    expect(
+      screen.getByText(/per post verstuurd op 25 november 2026\. Bezwaar kan tot en met 6 januari 2027\.$/),
+    ).toBeDefined();
+    expect(await kaart('Toewijzing aan de aanbieder')).toBeDefined();
+    expect(screen.queryByRole('button', { name: VASTLEGGEN })).toBeNull();
+  });
+
+  it('zonder dag: een fout bij het veld, met de focus erop, en er gaat niets naar de API', async () => {
+    open();
+    await klik(VASTLEGGEN);
+
+    expect(await screen.findByText('Vul de dag in waarop de brief op de post ging.')).toBeDefined();
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText(DAG)));
+    expect(verzoekenNaar(VERZENDING)).toHaveLength(0);
+  });
+
+  it.each([
+    ['verzenddag in de toekomst', 'De dag ligt in de toekomst. Leg de verzending pas vast als de brief op de post is.'],
+    ['verzenddag voor het vaststellen', 'Op die dag was de beschikking nog niet vastgesteld.'],
+  ])('geweigerd (422, %s): bij het veld', async (reden, tekst) => {
+    bff.routes[VERZENDING] = geweigerd(422, reden);
+    open();
+    await legVast('2026-11-25');
+
+    expect(await screen.findByText(tekst)).toBeDefined();
+    expect(screen.getByLabelText(DAG).getAttribute('aria-invalid')).toBe('true');
+  });
+
+  it.each([
+    [422, 'cliënt niet in de BRP', /niet gevonden in de BRP/],
+    [404, '', /niet \(meer\) aan jou toegewezen/],
+    [500, '', /Probeer het opnieuw\.$/],
+  ])('geweigerd (%i %s): niets vastgelegd, en waarom', async (status, reden, tekst) => {
+    bff.routes[VERZENDING] = geweigerd(status, reden);
+    open();
+    await legVast('2026-11-25');
+
+    const fout = await screen.findByRole('alert');
+    expect(fout.textContent).toMatch(/^De verzending is niet vastgelegd\./);
+    expect(fout.textContent).toMatch(tekst);
+    // De vraag is weg; de focus staat bij het formulier, met de fout erboven.
+    await waitFor(() => expect(screen.queryByRole('button', { name: JA })).toBeNull());
+    expect(document.activeElement).toBe(screen.getByLabelText(DAG));
+  });
+
+  it('intussen al verstuurd (409): dat staat er, en het scherm toont wat er nu geldt', async () => {
+    bff.routes[VERZENDING] = () => {
+      bff.routes[BESCHIKKING] = ok(perPostVerstuurd);
+      return { status: 409, lichaam: { message: 'x', reden: 'al bekendgemaakt' } };
+    };
+    open();
+    await legVast('2026-11-25');
+
+    await uitkomstMetFocus('De verzending is al vastgelegd.');
+    expect(screen.getByText(/per post verstuurd op 25 november 2026/)).toBeDefined();
+  });
+});
+
+describe('een aanvraag intrekken (R-048)', () => {
+  const INTREKKING = 'POST /api/meldingen/M-6/aanvraag/intrekking';
+  const BRIEF = `${INTREKKING}/brief`;
+  const DAG = 'Dag waarop de inwoner dit liet weten';
+  const VASTLEGGEN = 'Intrekken vastleggen';
+  const JA = 'Ja, de aanvraag is ingetrokken';
+  const klik = async (naam: string) => fireEvent.click(await screen.findByRole('button', { name: naam }));
+  const geweigerd = (status: number, reden: string) => () => ({ status, lichaam: { message: 'een zin', reden } });
+
+  beforeEach(() => {
+    bff.routes[BESCHIKKING] = ok(conceptVolledig);
+  });
+
+  async function vulIn(): Promise<void> {
+    fireEvent.change(await screen.findByLabelText(DAG), { target: { value: '2026-11-20' } });
+    fireEvent.click(screen.getByRole('radio', { name: 'Per telefoon' }));
+    await klik(VASTLEGGEN);
+  }
+
+  it('de dag en de manier, dan bevestigen met het gevolg; daarna de stand ingetrokken (GC-203)', async () => {
+    open();
+    await vulIn();
+    expect(verzoekenNaar(INTREKKING)).toHaveLength(0);
+    expect(screen.getByText(/op 20 november 2026 introk, per telefoon\./).textContent).toMatch(
+      /Dit kan niet worden teruggedraaid: wil de inwoner toch ondersteuning, dan is een nieuwe melding nodig/,
+    );
+    bff.routes[INTREKKING] = () => {
+      bff.routes[BESCHIKKING] = ok(ingetrokken);
+      return { status: 201, lichaam: ingetrokkenMetBericht };
+    };
+    await klik(JA);
+
+    expect((await uitkomstMetFocus(/^Vastgelegd:/)).textContent).toBe(
+      'Vastgelegd: de aanvraag is ingetrokken op 20 november 2026. De inwoner krijgt de bevestiging als bericht in Mijn Wmo.',
+    );
+    const [verzoek] = verzoekenNaar(INTREKKING);
+    expect(verzoek?.body).toEqual({ dag: '2026-11-20', weg: 'telefoon' });
+    expect(verzoek?.headers.get('X-Werkplek')).toBe('1');
+    expect(within(await kaart('Stand')).getByText(/^De aanvraag is ingetrokken op 20 november 2026/)).toBeDefined();
+    for (const naam of [VASTLEGGEN, 'Concept opslaan', 'Brief openen'])
+      expect(screen.queryByRole('button', { name: naam })).toBeNull();
+    expect(screen.queryByText('Uiterste beslisdatum')).toBeNull();
+    expect(screen.queryByText('toekenning in natura')).toBeNull();
+  });
+
+  it('niet bevestigen: er gaat niets naar de API, en de invoer blijft staan', async () => {
+    open();
+    await vulIn();
+    await klik('Annuleren');
+
+    expect(verzoekenNaar(INTREKKING)).toHaveLength(0);
+    expect((screen.getByLabelText(DAG) as HTMLInputElement).value).toBe('2026-11-20');
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText(DAG)));
+  });
+
+  it('zonder dag en manier: een fout bij elk veld, de focus op de dag, en niets naar de API', async () => {
+    open();
+    await klik(VASTLEGGEN);
+
+    expect(await screen.findByText('Vul de dag in waarop de inwoner dit liet weten.')).toBeDefined();
+    expect(screen.getByText('Kies hoe de inwoner dit liet weten.')).toBeDefined();
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText(DAG)));
+    expect(screen.queryByRole('button', { name: JA })).toBeNull();
+  });
+
+  it.each([
+    ['dag van intrekken in de toekomst', 'De dag ligt in de toekomst. Kies vandaag of een eerdere dag.'],
+    ['dag van intrekken voor de aanvraag', 'Op die dag was er nog geen aanvraag. Kies een latere dag.'],
+  ])('geweigerd (422, %s): bij het veld', async (reden, tekst) => {
+    bff.routes[INTREKKING] = geweigerd(422, reden);
+    open();
+    await vulIn();
+    await klik(JA);
+
+    expect(await screen.findByText(tekst)).toBeDefined();
+    expect(screen.getByLabelText(DAG).getAttribute('aria-invalid')).toBe('true');
+  });
+
+  it.each([
+    [404, '', /niet \(meer\) aan jou toegewezen/],
+    [503, '', /even bezet/],
+    [500, '', /Probeer het opnieuw\.$/],
+  ])('geweigerd (%i): niets vastgelegd, en waarom', async (status, reden, tekst) => {
+    bff.routes[INTREKKING] = geweigerd(status, reden);
+    open();
+    await vulIn();
+    await klik(JA);
+
+    const fout = await screen.findByRole('alert');
+    expect(fout.textContent).toMatch(/^Het intrekken is niet vastgelegd\./);
+    expect(fout.textContent).toMatch(tekst);
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText(DAG)));
+  });
+
+  it('intussen vastgesteld (409): dat staat er, en het scherm toont wat er nu geldt', async () => {
+    bff.routes[INTREKKING] = () => {
+      bff.routes[BESCHIKKING] = ok(vastgesteldTeVersturen);
+      return { status: 409, lichaam: { message: 'x', reden: 'al vastgesteld' } };
+    };
+    open();
+    await vulIn();
+    await klik(JA);
+
+    await uitkomstMetFocus('De beschikking is al vastgesteld. Intrekken kan niet meer.');
+    expect(screen.queryByRole('button', { name: VASTLEGGEN })).toBeNull();
+  });
+
+  it('na het vaststellen of zonder aanvraag is er niets om in te trekken', async () => {
+    bff.routes[BESCHIKKING] = ok(bekendgemaakt);
+    open();
+    await kaart('Stand');
+    expect(screen.queryByRole('button', { name: VASTLEGGEN })).toBeNull();
+  });
+
+  it('zonder instemming met het portaal: de bevestiging openen en afdrukken, zonder adres', async () => {
+    bff.routes[INTREKKING] = () => {
+      bff.routes[BESCHIKKING] = ok(ingetrokkenPerPost);
+      return { status: 201, lichaam: ingetrokkenMetBrief };
+    };
+    bff.routes[BRIEF] = ok(intrekkingsbrief);
+    open();
+    await vulIn();
+    await klik(JA);
+    expect((await screen.findByText(/^Vastgelegd:/)).textContent).toMatch(/Druk de bevestiging hieronder af/);
+    expect(verzoekenNaar(BRIEF)).toHaveLength(0);
+    await klik('Brief openen');
+
+    const brief = await screen.findByRole('article', { name: 'Uw aanvraag is ingetrokken' });
+    expect(brief.textContent).toMatch(/Aan: Marieke Synthetisch/);
+    expect(brief.textContent).toContain(
+      'U heeft de gemeente op 20 november 2026 per telefoon laten weten dat u niet verder wilt met uw aanvraag van 17 november 2026 voor hulp bij het huishouden.',
+    );
+    expect(brief.textContent).toContain(intrekkingsbrief.gevolg);
+    expect(brief.textContent).toContain(intrekkingsbrief.daarna);
+    expect(screen.getByText(/^In de brief staat geen adres/)).toBeDefined();
+    await waitFor(() => expect(document.activeElement).toBe(brief));
+  });
+
+  it('opslaan nadat de aanvraag elders is ingetrokken (409): dat staat er', async () => {
+    bff.routes[OPSLAAN] = geweigerd(409, 'ingetrokken');
+    open();
+    await klik('Concept opslaan');
+
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'De aanvraag is ingetrokken. Het concept is niet opgeslagen. Vernieuw de pagina.',
+    );
   });
 });

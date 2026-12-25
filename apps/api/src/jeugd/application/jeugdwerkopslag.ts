@@ -1,9 +1,17 @@
 import type { AuditRegel } from '../../audit/audittrail.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
+import type { Intrekking, Intrekweg } from '../../intrekking/domain/intrekking.js';
+import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import type { PersoonInHetKort } from '../../personen/application/personenopslag.js';
 import type { UitkomstOverDeAndereOuder } from '../domain/andere-ouder.js';
 import type { Beoordeling } from '../domain/beoordeling.js';
-import type { Besluitinhoud, Jeugdbesluit } from '../domain/besluit.js';
+import type {
+  Bekendmakingskanaal,
+  Besluitinhoud,
+  Jeugdbesluit,
+  Ondertekening,
+  VastgesteldJeugdbesluit,
+} from '../domain/besluit.js';
 import type { Bronantwoord } from '../domain/bevoegdheid.js';
 import type { Blokkade, Blokkadereden } from '../domain/blokkade.js';
 import type { AfTeSluitenTaak, ToetsBijHandeling } from '../domain/taken.js';
@@ -106,14 +114,47 @@ export interface Besluitconcept {
 export interface Aanbieding {
   readonly concept: number;
   readonly beoordeling: number;
+  /** Wie er toen ondertekende; null alleen bij een aanbieding van vóór migratie 0066. */
+  readonly ondertekening: Ondertekening | null;
   /** ISO-tijdstip. */
   readonly tijdstip: string;
 }
 
-export interface Bekendmaking {
-  readonly besluit: Jeugdbesluit;
-  /** ISO-tijdstip. */
-  readonly bekendgemaaktOp: string;
+export interface NieuwBesluit {
+  readonly aanvraag: string;
+  readonly concept: number;
+  readonly actor: string;
+  /** Per post zonder laatste dag voor bezwaar: die volgt uit de verzending. */
+  readonly besluit: Jeugdbesluit | VastgesteldJeugdbesluit;
+  readonly kanaal: Bekendmakingskanaal;
+  /** ISO-tijdstip; null als het besluit per post gaat. */
+  readonly bekendgemaaktOp: string | null;
+}
+
+/** De consulent legde vast dat de brief met het besluit op de post ging (R-043). */
+export interface NieuweVerzending {
+  readonly aanvraag: string;
+  readonly verzondenOp: Kalenderdatum;
+  readonly actor: string;
+  /** ISO-tijdstip van het vastleggen. */
+  readonly tijdstip: string;
+}
+
+/** De consulent legde vast dat de ouder de aanvraag introk (R-049). */
+export interface NieuweJeugdintrekking extends Intrekking {
+  readonly aanvraag: string;
+  readonly actor: string;
+  /** ISO-tijdstip van het vastleggen. */
+  readonly tijdstip: string;
+}
+
+export interface VastgelegdeIntrekking {
+  readonly ingetrokkenOp: Kalenderdatum;
+  readonly weg: Intrekweg;
+  /** ISO-tijdstip van het vastleggen. */
+  readonly vastgelegdOp: string;
+  /** Hoe de bevestiging de ouder bereikt: `portaal` is een bericht, `post` een brief die de consulent afdrukt. */
+  readonly kanaal: Bekendmakingskanaal;
 }
 
 export interface Besluitstukken {
@@ -121,7 +162,14 @@ export interface Besluitstukken {
   /** Wie een versie opsloeg of aanbood: interne ID's, alleen om te toetsen. */
   readonly voorbereiders: readonly string[];
   readonly aanbiedingen: readonly Aanbieding[];
-  readonly bekendmaking: Bekendmaking | undefined;
+  /** De vastgestelde tekst, ook als ze nog niet is bekendgemaakt. */
+  readonly vastgesteld: VastgesteldJeugdbesluit | undefined;
+  /** Het besluit met de laatste dag voor bezwaar; per post pas na de verzending. */
+  readonly bekendmaking: Jeugdbesluit | undefined;
+  /** De dag waarop het besluit op de post ging; undefined via het portaal, of als het nog niet is verstuurd. */
+  readonly verzondenOp: Kalenderdatum | undefined;
+  /** De intrekking van de aanvraag (R-049); dan is er geen besluit en komt er geen. */
+  readonly intrekking: VastgelegdeIntrekking | undefined;
 }
 
 export interface Taakafsluiting {
@@ -193,15 +241,24 @@ export interface Jeugdwerkopslag extends Aanbiedertoewijzingsopslag, Jeugddossie
   /** De aanbieders met een product bij deze voorziening. */
   aanbiedersVoor(voorziening: string): Promise<readonly { readonly id: string; readonly naam: string }[]>;
   /** Namens wie de gemeente besluit (B-007 art. 10:3 en 10:10); null wat niet is ingesteld. */
-  ondertekening(): Promise<{ readonly functie: string | null; readonly mandaatbesluit: string | null }>;
+  ondertekening(): Promise<Ondertekening>;
   besluitstukken(aanvraag: string): Promise<Besluitstukken>;
+  /** Hoogstens één per aanvraag, en alleen zolang er geen besluit is vastgesteld. */
+  voegIntrekkingToe(intrekking: NieuweJeugdintrekking): Promise<void>;
   /** De aanvragen die ooit zijn aangeboden en nog geen besluit hebben. */
   aanvragenMetAanbieding(): Promise<readonly JeugdaanvraagMetToewijzing[]>;
   voegBesluitconceptToe(concept: Besluitconcept & { readonly aanvraag: string; readonly actor: string }): Promise<void>;
-  voegAanbiedingToe(aanbieding: Aanbieding & { readonly aanvraag: string; readonly actor: string }): Promise<void>;
-  voegBesluitToe(
-    bekendmaking: Bekendmaking & { readonly aanvraag: string; readonly concept: number; readonly actor: string },
+  /** Een nieuwe aanbieding legt altijd vast wie er dan ondertekent. */
+  voegAanbiedingToe(
+    aanbieding: Aanbieding & {
+      readonly ondertekening: Ondertekening;
+      readonly aanvraag: string;
+      readonly actor: string;
+    },
   ): Promise<void>;
+  voegBesluitToe(besluit: NieuwBesluit): Promise<void>;
+  /** Hoogstens één per besluit. */
+  voegVerzendingToe(verzending: NieuweVerzending): Promise<void>;
   voegBerichtToe(bericht: Jeugdbericht): Promise<void>;
   voegVaststellingToe(vaststelling: Bevoegdheidsvaststelling): Promise<void>;
   /** De toetsen van het gezag bij een handeling van de gemeente, in volgorde van tijd. */

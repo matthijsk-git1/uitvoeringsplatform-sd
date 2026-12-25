@@ -71,7 +71,10 @@ export function JeugdDossier({ zaak, onAfloop }: Handelprops) {
       )}
       {bewaring === 'geen categorie' && (
         <Paragraph>
-          Geen categorie: de gemeente heeft voor Jeugd geen bewaartermijn ingericht. Het dossier wordt niet vernietigd.
+          {zaak.intrekking === null
+            ? 'Geen categorie: de gemeente heeft voor Jeugd geen bewaartermijn ingericht.'
+            : 'Geen categorie: hoe lang een dossier blijft na het intrekken van de aanvraag, is nog niet beslist.'}{' '}
+          Het dossier wordt niet vernietigd.
         </Paragraph>
       )}
     </Kaart>

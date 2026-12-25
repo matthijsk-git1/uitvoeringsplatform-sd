@@ -144,9 +144,7 @@ export class GeheugenJeugdwachtrij implements Verzendtransacties<Jeugdverzendops
         bsnOuder: parseBsn(aanbieder.bsn['p-ouder'] ?? ''),
         jeugdige: 'p-kind',
         bsnJeugdige: parseBsn(aanbieder.bsn['p-kind'] ?? ''),
-        geboortedatum: this.werk.personen['p-kind']?.geboortedatum ?? '',
         geblokkeerd: this.geblokkeerd,
-        toegewezenOp: toewijzing.toegewezenOp,
       }),
       verloopVan: async () => {
         const verloop = aanbieder.verloop(toewijzing.id).find((b) => b.id === id);

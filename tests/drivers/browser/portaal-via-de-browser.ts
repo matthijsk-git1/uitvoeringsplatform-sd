@@ -124,6 +124,10 @@ const waardeBij = (binnen: Page | ReturnType<Page['locator']>, begrip: string) =
     .filter({ hasText: new RegExp(`^${begrip}$`) })
     .locator('xpath=following-sibling::dd[1]');
 
+/** De twee zinnen in de kaart Aanvraag bij "mijn zaak": er is een aanvraag, of vaststaat dat er geen is. */
+const AANVRAAG_GEDAAN = /^U heeft op .+ aangevraagd\.$/;
+const GEEN_AANVRAAG = /^U kunt (nu een aanvraag doen|een aanvraag doen zodra)/;
+
 export class GebruikHetPortaalViaDeBrowser extends GebruikHetPortaal {
   readonly #inwoner: string;
   #pagina: Promise<Page | 'geweigerd'> | undefined;
@@ -348,7 +352,7 @@ export class GebruikHetPortaalViaDeBrowser extends GebruikHetPortaal {
     const naarHetVerslag = verslag.getByRole('link', { name: 'Bekijk het verslag van het onderzoek' });
     const geenVerslag = verslag.getByText('Er is nog geen verslag.', { exact: true });
     await naarHetVerslag.or(geenVerslag).first().waitFor();
-    const aanvraag = (await pagina.getByRole('region', { name: 'Aanvraag', exact: true }).innerText()).trim();
+    const aanvraag = (await (await this.#opgehaaldeAanvraag(pagina)).innerText()).trim();
     if (!aanvraag.includes('U kunt nu een aanvraag doen') && !aanvraag.includes('zodra het onderzoek klaar is'))
       throw new Error(`Het blok Aanvraag zegt iets onbekends: ${aanvraag}`);
     return {
@@ -597,18 +601,43 @@ export class GebruikHetPortaalViaDeBrowser extends GebruikHetPortaal {
     };
   }
 
+  /**
+   * De kaart Aanvraag bij "mijn zaak", nadat de aanvraag is opgehaald. Tijdens het laden staat geen van beide zinnen
+   * er (LES-0030; `AanvraagScherm.test.tsx`).
+   */
+  async #opgehaaldeAanvraag(pagina: Page): Promise<ReturnType<Page['locator']>> {
+    const kaart = pagina.getByRole('region', { name: 'Aanvraag', exact: true });
+    const fout = kaart.getByRole('alert');
+    await kaart.getByText(AANVRAAG_GEDAAN).or(kaart.getByText(GEEN_AANVRAAG)).or(fout).first().waitFor();
+    if (await fout.isVisible()) throw new Error('Het portaal kon de aanvraag niet ophalen');
+    return kaart;
+  }
+
   /** De kaart Aanvraag bij "mijn zaak": "U heeft op … … aangevraagd." */
   async eigenAanvraag(melding: string): Promise<EigenAanvraag | null> {
     const pagina = await this.#inwonerPagina();
     await pagina.goto(this.#url(`/meldingen/${encodeURIComponent(melding)}`));
-    const kaart = pagina.getByRole('region', { name: 'Aanvraag', exact: true });
-    const gedaan = kaart.getByText(/^U heeft op .+ aangevraagd\.$/);
-    const geen = kaart.getByText(/^U kunt (nu een aanvraag doen|een aanvraag doen zodra)/);
-    await gedaan.or(geen).first().waitFor();
+    const kaart = await this.#opgehaaldeAanvraag(pagina);
+    const gedaan = kaart.getByText(AANVRAAG_GEDAAN);
     if (!(await gedaan.isVisible())) return null;
     const delen = /^U heeft op (\d{1,2} \p{L}+ \d{4}) (.+) aangevraagd\.$/u.exec((await gedaan.innerText()).trim());
     if (!delen) throw new Error('De kaart Aanvraag noemt de aanvraag niet zoals verwacht');
-    return { aanvraagdatum: kalenderdatum(delen[1] ?? ''), voorziening: delen[2] ?? '' };
+    const tekst = await kaart.innerText();
+    const verstuurd = /is op (\d{1,2} \p{L}+ \d{4}) per post naar u verstuurd\./u.exec(tekst)?.[1];
+    const ingetrokken = /^U heeft deze aanvraag op (\d{1,2} \p{L}+ \d{4}) ingetrokken\./mu.exec(tekst)?.[1];
+    return {
+      aanvraagdatum: kalenderdatum(delen[1] ?? ''),
+      voorziening: delen[2] ?? '',
+      besluitVerstuurdOp: verstuurd === undefined ? null : kalenderdatum(verstuurd),
+      ingetrokkenOp: ingetrokken === undefined ? null : kalenderdatum(ingetrokken),
+    };
+  }
+
+  async stemAlsnogIn(melding: string): Promise<void> {
+    const pagina = await this.#inwonerPagina();
+    await pagina.goto(this.#url(`/meldingen/${encodeURIComponent(melding)}`));
+    await pagina.getByRole('button', { name: 'Ik wil berichten in dit portaal krijgen' }).click();
+    await pagina.getByRole('status').getByText('Uw keuze is opgeslagen.').waitFor();
   }
 
   /**
@@ -619,8 +648,11 @@ export class GebruikHetPortaalViaDeBrowser extends GebruikHetPortaal {
     const pagina = await this.#inwonerPagina();
     await pagina.goto(this.#url('/berichten'));
     await pagina.getByRole('heading', { level: 1, name: 'Berichten van de gemeente' }).waitFor();
+    // Elk soort bericht: wie later instemde, heeft een beschikking en geen ontvangstbevestiging (R-025).
     await pagina
-      .getByRole('link', { name: /^Ontvangstbevestiging van / })
+      .getByRole('main')
+      .getByRole('listitem')
+      .getByRole('link')
       .first()
       .or(pagina.getByText('Er zijn nog geen berichten.'))
       .first()
@@ -648,6 +680,11 @@ export class GebruikHetPortaalViaDeBrowser extends GebruikHetPortaal {
       voorziening: (await waardeBij(pagina, 'Aangevraagd').innerText()).trim(),
       uitersteDatum: kalenderdatum(await waardeBij(pagina, 'Beslissing uiterlijk op').innerText()),
     };
+  }
+
+  async ingetrokkenVolgensHetBericht(melding: string): Promise<string | null> {
+    const geopend = await this.#openBerichtBij(melding, /^Bevestiging: uw aanvraag is ingetrokken van /);
+    return geopend === null ? null : kalenderdatum(await waardeBij(geopend.pagina, 'Ingetrokken op').innerText());
   }
 
   /** Het bericht "Besluit op uw aanvraag": de beslissing, de motivering, de rechtsmiddelen en namens wie. */

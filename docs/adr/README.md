@@ -49,3 +49,10 @@ op basis van `0000-sjabloon.md`. Status: voorgesteld, besloten of vervangen.
 | [0042](0042-jeugd-als-eigen-context.md) | Jeugd als eigen context, met eigen rollen, doelen en teams | besloten |
 | [0043](0043-bevoegdheid-om-voor-een-kind-te-handelen.md) | De bevoegdheid om voor een kind te handelen: bij elke handeling, en `namens` in de audit | besloten |
 | [0044](0044-verzendproces-delen-en-ijw.md) | Het verzendproces delen, en iJw als tweede berichtenformaat | besloten |
+| [0045](0045-een-aanvraag-intrekken.md) | Een aanvraag intrekken | besloten |
+| [0046](0046-sleutel-per-inzending.md) | Een sleutel per inzending: opnieuw versturen geeft geen tweede zaak | besloten |
+| [0047](0047-besluitenreeks-en-twee-data-bij-een-feit.md) | Inkomen: besluiten in een reeks, en twee data bij een feit | besloten |
+| [0048](0048-normen-als-gegevens-regels-als-code.md) | Inkomen: normen als gegevens, rekenregels als code met een versie | besloten |
+| [0049](0049-betaalopdracht-en-herstel.md) | Inkomen: de betaalopdracht, het betaaljournaal en herstel | besloten |
+| [0050](0050-databaserollen-voor-inkomen.md) | Inkomen: eigen databaserollen voor het domein en voor het betaalproces | besloten |
+| [0051](0051-geschiedenis-van-de-inrichting.md) | De inrichting van een gemeente heeft een geschiedenis | besloten |

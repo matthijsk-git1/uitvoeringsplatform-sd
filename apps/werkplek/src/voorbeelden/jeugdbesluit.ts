@@ -9,6 +9,7 @@ export const schema = jeugdbesluitVoorbereidenSchema;
 export const leegJeugdbesluit: JeugdbesluitVoorbereiden = {
   aanvraag: 'JA-1',
   stand: 'geen concept',
+  inrichtingVeranderd: false,
   versie: 0,
   opgeslagenOp: null,
   aanbieders: [
@@ -33,6 +34,7 @@ export const leegJeugdbesluit: JeugdbesluitVoorbereiden = {
   beoordelingOntbreekt: ['betrokkenheid van het kind', 'verantwoordelijke'],
   woonplaatsHoudtTegen: 'woonplaats niet vastgelegd',
   besluit: null,
+  verzondenOp: null,
 };
 
 /** Alles ingevuld en opgeslagen; aanbieden kan. */
@@ -51,9 +53,24 @@ export const conceptJeugdbesluit: JeugdbesluitVoorbereiden = {
   woonplaatsHoudtTegen: null,
 };
 
+/** Aangeboden, en daarna wijzigde de gemeente wie er ondertekent: het concept ligt weer bij de consulent (R-043). */
+export const opnieuwAanTeBiedenJeugdbesluit: JeugdbesluitVoorbereiden = {
+  ...conceptJeugdbesluit,
+  inrichtingVeranderd: true,
+};
+
 export const aangebodenJeugdbesluit: JeugdbesluitVoorbereiden = {
   ...conceptJeugdbesluit,
   stand: 'wacht op vaststellen',
+};
+
+/** Aangeboden, en daarna trok de ouder de aanvraag in (R-049). */
+export const ingetrokkenJeugdbesluit: JeugdbesluitVoorbereiden = { ...aangebodenJeugdbesluit, stand: 'ingetrokken' };
+
+/** Vastgesteld voor een ouder die niet instemde met het portaal: de consulent verstuurt het per post. */
+export const teVersturenJeugdbesluit: JeugdbesluitVoorbereiden = {
+  ...conceptJeugdbesluit,
+  stand: 'vastgesteld, nog te versturen',
 };
 
 export const bekendgemaaktJeugdbesluit: JeugdbesluitVoorbereiden = {
@@ -78,4 +95,11 @@ export const bekendgemaaktJeugdbesluit: JeugdbesluitVoorbereiden = {
     namens: 'namens het college van burgemeester en wethouders van Vlietdorp, teammanager sociaal domein',
     mandaatbesluit: 'Mandaatbesluit sociaal domein Vlietdorp 2026 (synthetisch)',
   },
+};
+
+/** Een dag na het vaststellen op de post gedaan: de termijn voor bezwaar loopt vanaf die dag. */
+export const perPostVerstuurdJeugdbesluit: JeugdbesluitVoorbereiden = {
+  ...bekendgemaaktJeugdbesluit,
+  besluit: bekendgemaaktJeugdbesluit.besluit && { ...bekendgemaaktJeugdbesluit.besluit, bezwaarTot: '2027-04-06' },
+  verzondenOp: '2027-02-23',
 };

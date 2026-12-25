@@ -498,7 +498,7 @@ done
 rondes_ok=nee
 for _ in $(seq 1 12); do
   if recent=$(k -n "$NS" logs deploy/ketenverzender -c ketenverzender --since=12s 2>/dev/null) &&
-    ! grep -q 'ronde mislukt' <<<"$recent"; then
+    ! grep -Eq 'ronde mislukt|verwerken mislukt' <<<"$recent"; then
     rondes_ok=ja
     break
   fi

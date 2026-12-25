@@ -58,8 +58,12 @@ export const zonderConcept: BeschikkingMetAanvraag = {
   aanvraag,
   toets: 'altijd',
   stand: null,
+  vervallenDoor: null,
   vast,
   concept: null,
+  kanaal: 'portaal',
+  vastgesteld: null,
+  intrekking: null,
   teruggestuurd: null,
 };
 
@@ -107,15 +111,32 @@ export const wachtOpVaststellen: BeschikkingMetAanvraag = { ...conceptVolledig, 
 export const aanbiedingVervallen: BeschikkingMetAanvraag = {
   ...conceptVolledig,
   stand: 'aanbieding vervallen',
+  vervallenDoor: 'verslag veranderd',
   vast: { ...vast, verslag: { versie: 2, verstrektOp: '2026-11-20T08:40:00.000Z' } },
+};
+
+/** Na het aanbieden wijzigde de gemeente wie er ondertekent: ook dan gelden de aanbieding en de goedkeuring niet meer (R-028). */
+export const vervallenDoorInrichting: BeschikkingMetAanvraag = {
+  ...conceptVolledig,
+  stand: 'aanbieding vervallen',
+  vervallenDoor: 'inrichting veranderd',
 };
 
 /** Een gemeente zonder toets vooraf: na het aanbieden wacht de beschikking meteen op vaststellen. */
 export const zonderToets: BeschikkingMetAanvraag = { ...conceptVolledig, toets: 'nooit' };
 
+/** De inwoner stemde niet in met berichten via het portaal: vastgesteld, en de brief moet nog op de post (R-030). */
+export const vastgesteldTeVersturen: BeschikkingMetAanvraag = {
+  ...conceptVolledig,
+  stand: 'vastgesteld, nog te versturen',
+  kanaal: 'post',
+  vastgesteld: { dagtekening: '2026-11-24', bekendgemaaktOp: null, bezwaarTot: null },
+};
+
 export const bekendgemaakt: BeschikkingMetAanvraag = {
   ...conceptVolledig,
   stand: 'bekendgemaakt',
+  vastgesteld: { dagtekening: '2026-11-24', bekendgemaaktOp: '2026-11-24', bezwaarTot: '2027-01-05' },
   // R-031: de toewijzing voor de aanbieder, met het eerste bericht onderweg. Synthetisch.
   toewijzing: {
     toewijzingsnummer: 7,
@@ -176,3 +197,29 @@ export const zonderEinddatum: BeschikkingMetAanvraag = {
   },
   vast: { ...vast, aanvraagdatum: '2010-06-01' },
 };
+
+/** Per post bekendgemaakt: op 25 november op de post, een dag na het vaststellen. */
+export const perPostVerstuurd: BeschikkingMetAanvraag = {
+  ...bekendgemaakt,
+  kanaal: 'post',
+  vastgesteld: { dagtekening: '2026-11-24', bekendgemaaktOp: '2026-11-25', bezwaarTot: '2027-01-06' },
+  // De toewijzing ontstaat pas bij het vastleggen van de verzending (R-031).
+  toewijzing: {
+    toewijzingsnummer: 7,
+    aanbieder: 'Aanbieder Vlietdorp (synthetisch)',
+    redenNietViaBerichtenverkeer: null,
+    berichten: [
+      { aanleiding: 'bekendmaking', gemaaktOp: '2026-11-25T10:00:00.000Z', stand: 'wacht op retour', retourcodes: [] },
+    ],
+  },
+};
+
+/** De inwoner trok de aanvraag in terwijl er een concept lag; de bevestiging ging als bericht naar Mijn Wmo (R-048). */
+export const ingetrokken: BeschikkingMetAanvraag = {
+  ...conceptVolledig,
+  stand: 'ingetrokken',
+  intrekking: { ingetrokkenOp: '2026-11-20', weg: 'telefoon' },
+};
+
+/** Ingetrokken zonder instemming met het portaal, nog zonder concept: de consulent drukt de bevestiging af (R-048). */
+export const ingetrokkenPerPost: BeschikkingMetAanvraag = { ...ingetrokken, concept: null, kanaal: 'post' };

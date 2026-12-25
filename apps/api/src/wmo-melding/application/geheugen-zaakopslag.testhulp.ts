@@ -1,5 +1,6 @@
 import type { AuditRegel } from '../../audit/audittrail.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
+import { InzendingBestaatAl } from '../../inzending/inzending.js';
 import { BsnBestaatAl, type Herkomstsoort, type NieuwePersoon } from '../../personen/application/personenopslag.js';
 import type { BestaandePersoon, Bsn } from '../../personen/domain/koppelen.js';
 import { MeldingBezet } from '../../bezet/melding-bezet.js';
@@ -45,6 +46,11 @@ export class GeheugenZaakopslag implements Transacties {
    * de auditregel geeft dan `MeldingBezet`, zoals de adapter bij `55P03`. De auditregel neemt geen lock.
    */
   bezet = false;
+  /**
+   * De andere transactie met dezelfde sleutel is nog niet gecommit (ADR-0046): deze transactie vindt haar melding niet en botst
+   * bij het schrijven. Daarna ziet een volgende haar wel.
+   */
+  zietInzendingenPasNaBotsing = false;
 
   async binnen<T>(gemeente: GemeenteId, werk: (opslag: Zaakopslag) => Promise<T>): Promise<T> {
     const kopie = {
@@ -92,7 +98,18 @@ export class GeheugenZaakopslag implements Transacties {
       voegTaakToe: async (taak) => void this.taken.push(taak),
       voegMeldingToe: async (melding) => {
         wachtOpLock();
+        if (melding.inzending !== undefined && this.meldingen.some((m) => m.inzending === melding.inzending)) {
+          this.zietInzendingenPasNaBotsing = false;
+          throw new InzendingBestaatAl();
+        }
         this.meldingen.push({ ...melding, status: 'nieuw' });
+      },
+      meldingBijInzending: async (inzending) => {
+        const m = this.meldingen.find((x) => x.inzending === inzending);
+        if (m === undefined || this.zietInzendingenPasNaBotsing) return undefined;
+        const cliënt = this.betrokkenheden.find((b) => b.melding === m.id && b.rol === 'cliënt')?.persoon ?? '';
+        const instemmingPortaal = this.instemmingen.some((i) => i.persoon === cliënt && i.tijdstip === m.ontvangenOp);
+        return { id: m.id, cliënt, meldingsdatum: m.meldingsdatum, hulpvraag: m.hulpvraag, instemmingPortaal };
       },
       voegInstemmingToe: async (persoon, tijdstip) => void this.instemmingen.push({ persoon, tijdstip }),
       heeftInstemming: async (persoon) => this.instemmingen.some((i) => i.persoon === persoon),

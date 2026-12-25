@@ -66,7 +66,7 @@ beforeEach(() => {
         id: 'bericht-1',
         persoon: 'p-karolien',
         toegankelijkOp: BEKENDGEMAAKT,
-        tekst: tekstBij('besluit', BEZWAAR_TOT),
+        tekst: () => tekstBij('besluit', BEZWAAR_TOT),
       },
     ],
     metSlot: async (_gemeente, _bericht, werk) =>
@@ -115,6 +115,8 @@ const taken = () =>
       uitkomst: v.uitkomst,
       tijdstip: v.tijdstip,
     })),
+    opnieuwAanbieden: false,
+    teVersturen: false,
     bekendgemaakt: true,
     toewijzing: null,
     afgesloten: [],
@@ -123,7 +125,7 @@ const taken = () =>
 describe('de mail bij een bericht van Jeugd (ADR-0031, aanvulling 2026-12-22)', () => {
   it('V-J14: na het bekendmaken gaat er één mail, met de termijn voor bezwaar en een link naar het bericht', async () => {
     const verslag = await kennisgever.ronde(VLIETDORP, EEN_MINUUT_LATER);
-    expect(verslag).toEqual({ verstuurd: 1, mislukt: 0, nietVerstuurd: 0, teLaat: [] });
+    expect(verslag).toEqual({ verstuurd: 1, mislukt: 0, nietVerstuurd: 0, teLaat: [], onverwacht: [] });
     expect(mails).toHaveLength(1);
     expect(mails[0]?.aan).toBe(ADRES);
     expect(mails[0]?.onderwerp).toBe('Er staat een bericht voor u klaar bij gemeente Vlietdorp');
@@ -213,8 +215,12 @@ describe('de mail bij een bericht van Jeugd (ADR-0031, aanvulling 2026-12-22)', 
       const { watHetIs, watHetBetekent, termijn } = tekstBij(soort, BEZWAAR_TOT);
       const tekst = `${watHetIs} ${watHetBetekent} ${termijn ?? ''}`;
       expect(tekst, soort).not.toMatch(/jeugd|kind|zoon|dochter|ouder|gezag|JA-|Wmo/i);
-      expect(tekst, soort).toContain('26 april 2027');
+      // R-049: de bevestiging van een intrekking heeft geen termijn, en de mail zegt niet dat er is ingetrokken.
+      if (soort === 'aanvraag ingetrokken') expect(tekst).not.toMatch(/ingetrokken|intrek|2027/);
+      else expect(tekst, soort).toContain('26 april 2027');
     }
+    expect(tekstBij('aanvraag ingetrokken', null)).toEqual(tekstBij('aanvraag ingetrokken', BEZWAAR_TOT));
+    expect(() => tekstBij('besluit', null)).toThrow(/zonder de datum/);
   });
 
   it('een BSN komt in geen vaststelling, poging, auditregel of mail', async () => {

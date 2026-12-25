@@ -40,6 +40,17 @@ export interface NieuwBeschikkingbericht {
   readonly bezwaarTot: string;
 }
 
+/** De bevestiging dat de cliënt de aanvraag introk (R-048 van wmo-aanvraag), als momentopname (migratie 0061). */
+export interface NieuwIntrekkingsbericht {
+  readonly id: string;
+  readonly persoon: string;
+  readonly melding: string;
+  readonly soort: 'aanvraag ingetrokken';
+  readonly inhoud: unknown;
+  /** ISO-tijdstip. */
+  readonly toegankelijkOp: string;
+}
+
 /** Een verstrekte versie van het verslag zoals de cliënt haar kreeg (R-014). */
 export interface VerstrektVerslag {
   readonly verslag: string;
@@ -76,9 +87,15 @@ export interface Meldingpoort {
    * wordt alleen toegevoegd. Hoort bij de handeling aanvragen: de aanroeper schrijft die auditregel.
    */
   voegInstemmingBijAanvragenToe(persoon: string, tijdstip: string): Promise<void>;
-  voegAanvraagberichtToe(bericht: NieuwAanvraagbericht | NieuwBeschikkingbericht): Promise<void>;
+  /** Legt vast dat de persoon na het aanvragen alsnog instemde, voor alle berichten van de Wmo (R-025). */
+  voegLatereInstemmingToe(persoon: string, tijdstip: string): Promise<void>;
+  voegAanvraagberichtToe(
+    bericht: NieuwAanvraagbericht | NieuwBeschikkingbericht | NieuwIntrekkingsbericht,
+  ): Promise<void>;
+  /** Staat de bevestiging van een intrekking bij de berichten van de cliënt? Anders gaat ze per post. */
+  heeftIntrekkingsbericht(melding: string): Promise<boolean>;
   /**
-   * De melding naar `afgerond` (R-004): bij het bekendmaken van de beschikking (R-030). De aanroeper houdt de lock op
+   * De melding naar `afgerond` (R-004): bij het bekendmaken van de beschikking (R-030) of een intrekking (R-048). De aanroeper houdt de lock op
    * de melding vast en schrijft de auditregel van de handeling in dezelfde transactie. Een melding die al `afgerond`
    * is, blijft dat.
    */

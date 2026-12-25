@@ -4,11 +4,12 @@ import type { Schema } from '../../../database/schema.js';
 import type { GemeenteId } from '../../../gemeente/gemeente.js';
 import type { GemeenteDatabases } from '../../../gemeente/gemeente-databases.js';
 import type { Verzendopslag, Verzendtransacties } from '../../application/ketenverzender.js';
+import { AANLEIDINGEN_RETOURTAAK } from '../../../wmo-melding/domain/taak.js';
 import { opnieuwAlsTransportfoutVoor, UITKOMSTEN_POGING } from '../../../berichtenverkeer/domain/verzending.js';
 
 // De uitgaande wachtrij voor de verzender (R-033, R-032; ADR-0038, optie 2A en 4A; migratie 0032). Draait als de rol
 // ketenverzender_<gemeente>: de wachtrij en de toewijzing lezen, een poging, een retourbericht en een auditregel
-// toevoegen, en een taak `retourbericht` (migratie 0034). Twee verzenders tegelijk: elk bericht pas na pg_try_advisory_xact_lock; wie het slot niet krijgt, slaat
+// toevoegen, en een taak `retourbericht` (migratie 0034 en 0064). Twee verzenders tegelijk: elk bericht pas na pg_try_advisory_xact_lock; wie het slot niet krijgt, slaat
 // het bericht over. De unieke index op de poging `aangenomen` en de sleutel van het retourbericht vangen de rest.
 
 /** [P] Hoogstens zoveel berichten per gemeente per ronde, per soort werk; de rest volgt in de volgende ronde. */
@@ -56,9 +57,19 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Verzendopslag
           .where('b.id', '=', bericht)
           .executeTakeFirst()
       )?.melding,
-    heeftRetourtaak: async (bericht) =>
-      (await trx.selectFrom('taak').select('id').where('uitgaand_bericht', '=', bericht).executeTakeFirst()) !==
-      undefined,
+    retourtakenBij: async (bericht) =>
+      (
+        await trx
+          .selectFrom('taak')
+          .leftJoin('taakafhandeling', 'taakafhandeling.taak', 'taak.id')
+          .select(['taak.aanleiding', 'taakafhandeling.taak as afhandeling'])
+          .where('taak.uitgaand_bericht', '=', bericht)
+          .execute()
+      ).map((r) => {
+        const aanleiding = AANLEIDINGEN_RETOURTAAK.find((a) => a === r.aanleiding);
+        if (aanleiding === undefined) throw new Error('Onbekende aanleiding van een taak in de database');
+        return { aanleiding, afgehandeld: r.afhandeling !== null };
+      }),
     voegRetourtaakToe: async (taak) => {
       await trx
         .insertInto('taak')

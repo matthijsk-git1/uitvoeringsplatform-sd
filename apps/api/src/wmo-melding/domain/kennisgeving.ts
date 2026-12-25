@@ -19,7 +19,8 @@ export type BerichtVoorDeMail =
   | { readonly soort: 'voorkeur opnieuw instellen' }
   | { readonly soort: 'verslag'; readonly versie: number }
   | { readonly soort: 'ontvangstbevestiging aanvraag'; readonly beslissingTot: Kalenderdatum }
-  | { readonly soort: 'beschikking'; readonly bezwaarTot: Kalenderdatum };
+  | { readonly soort: 'beschikking'; readonly bezwaarTot: Kalenderdatum }
+  | { readonly soort: 'aanvraag ingetrokken' };
 
 type TekstPerSoort = {
   readonly [S in Berichtsoort]: (bericht: Extract<BerichtVoorDeMail, { soort: S }>) => Kennisgevingstekst;
@@ -89,6 +90,12 @@ export const KENNISGEVINGSTEKST: TekstPerSoort = {
       `Bezwaar maken kan binnen zes weken na de dag waarop het besluit is bekendgemaakt: tot en met ` +
       `${formatteerLang(bezwaarTot)} (Awb, art. 6:7 en 6:8).`,
   }),
+  // R-048 [P]: de mail zegt niet dat er is ingetrokken; dat leest de cliënt na het inloggen (ADR-0045).
+  'aanvraag ingetrokken': () => ({
+    watHetIs: 'Een bevestiging bij uw aanvraag voor ondersteuning.',
+    watHetBetekent: 'In het bericht leest u wat de gemeente heeft vastgelegd. U hoeft niets te doen.',
+    termijn: null,
+  }),
 };
 
 export function tekstVoor(bericht: BerichtVoorDeMail): Kennisgevingstekst {
@@ -103,5 +110,7 @@ export function tekstVoor(bericht: BerichtVoorDeMail): Kennisgevingstekst {
       return KENNISGEVINGSTEKST['ontvangstbevestiging aanvraag'](bericht);
     case 'beschikking':
       return KENNISGEVINGSTEKST.beschikking(bericht);
+    case 'aanvraag ingetrokken':
+      return KENNISGEVINGSTEKST['aanvraag ingetrokken'](bericht);
   }
 }

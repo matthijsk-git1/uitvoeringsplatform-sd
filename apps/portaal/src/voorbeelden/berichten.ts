@@ -1,5 +1,6 @@
 import { type BerichtInDeLijst, berichtenSchema } from '../bff';
 import {
+  aanvraagIngetrokken,
   beschikking,
   jeugdbesluit,
   jeugdontvangstbevestiging,
@@ -20,7 +21,7 @@ export const schema = berichtenSchema;
 const inDeLijst = (b: {
   id: string;
   melding: string;
-  soort: 'ontvangstbevestiging' | 'verslag' | 'ontvangstbevestiging aanvraag' | 'beschikking';
+  soort: 'ontvangstbevestiging' | 'verslag' | 'ontvangstbevestiging aanvraag' | 'beschikking' | 'aanvraag ingetrokken';
   toegankelijkOp: string;
 }): BerichtInDeLijst => ({
   domein: 'wmo',
@@ -60,6 +61,9 @@ export const berichtenMetAanvraag: BerichtInDeLijst[] = [
 
 /** Na het bekendmaken (R-030): ook de beschikking, bovenaan. */
 export const berichtenMetBeschikking: BerichtInDeLijst[] = [inDeLijst(beschikking), ...berichtenMetAanvraag];
+
+/** Na het intrekken van de aanvraag (R-048): ook de bevestiging, bovenaan. */
+export const berichtenMetIntrekking: BerichtInDeLijst[] = [inDeLijst(aanvraagIngetrokken), ...berichtenMetAanvraag];
 
 /** Berichten van twee domeinen door elkaar, de nieuwste eerst (ADR-0031, aanvulling 2026-12-22). */
 export const berichtenVanTweeDomeinen: BerichtInDeLijst[] = [

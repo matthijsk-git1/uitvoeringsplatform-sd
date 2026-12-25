@@ -23,6 +23,8 @@ export interface NieuwDocument {
   readonly toegevoegdDoor: string;
   /** ISO-tijdstip. */
   readonly toegevoegdOp: string;
+  /** De sleutel van de inzending uit de werkplek (ADR-0046); zonder sleutel leeg. */
+  readonly inzending?: string | undefined;
 }
 
 export interface OpgeslagenDocument extends NieuwDocument {
@@ -42,6 +44,8 @@ export interface Documentopslag {
   /** De documenten bij de melding, in volgorde van toevoegen. */
   documenten(melding: string): Promise<OpgeslagenDocument[]>;
   document(id: string): Promise<OpgeslagenDocument | undefined>;
+  /** Het document dat met deze sleutel binnenkwam, ook als het bij een andere melding hoort (ADR-0046). */
+  documentBijInzending(inzending: string): Promise<OpgeslagenDocument | undefined>;
   voegDocumentToe(document: NieuwDocument): Promise<void>;
   geefVrij(document: string, door: string, tijdstip: string): Promise<void>;
   schrijfAudit(regel: AuditRegel): Promise<void>;

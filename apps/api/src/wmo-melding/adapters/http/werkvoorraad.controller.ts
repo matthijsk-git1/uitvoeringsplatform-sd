@@ -14,6 +14,7 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { z } from 'zod';
+import { InzendingAlOntvangen } from '../../../inzending/inzending.js';
 import { HuidigeGebruiker, Rollen, ToegangInUseCase } from '../../../authenticatie/decorators.js';
 import type { Gebruiker } from '../../../authenticatie/token-controle.js';
 import { type BewaringBijDeZaak, bewaringBijDeZaak, Bewaringlezer } from '../../application/bewaring.js';
@@ -27,6 +28,7 @@ import {
   OngeldigeInvoer,
   ToewijzingVeranderd,
 } from '../../application/melding-herverdelen.js';
+import { VerslagVeranderd } from '../../application/verslag-veranderd.js';
 import { type MeldingDetail, MeldingInzien, MeldingNietGevonden } from '../../application/melding-inzien.js';
 import { MeldingOppakken, type Opgepakt, OppakkenNietMogelijk } from '../../application/melding-oppakken.js';
 import { NietVerstrekt } from '../../application/niet-verstrekt.js';
@@ -75,7 +77,9 @@ export function statusVoorWeigering(fout: unknown): 404 | 409 | 422 | undefined 
     fout instanceof AlAfgehandeld ||
     fout instanceof AlVrijgegeven ||
     fout instanceof AlGeregistreerd ||
-    fout instanceof ToewijzingVeranderd
+    fout instanceof ToewijzingVeranderd ||
+    fout instanceof VerslagVeranderd ||
+    fout instanceof InzendingAlOntvangen
   ) {
     return 409;
   }
@@ -86,8 +90,9 @@ export function statusVoorWeigering(fout: unknown): 404 | 409 | 422 | undefined 
 export function alsHttpFout(fout: unknown): unknown {
   const status = statusVoorWeigering(fout);
   if (status === 404) return new NotFoundException();
-  // Herverdelen op een verouderde lijst: de reden als veld naast de zin (besluit 11; ADR-0027, aanvulling 2026-12-06).
-  if (fout instanceof ToewijzingVeranderd) {
+  // Herverdelen op een verouderde lijst (besluit 11; ADR-0027, aanvulling 2026-12-06), reageren op een verouderd verslag
+  // (GC-209) of een gewijzigde inzending met dezelfde sleutel (ADR-0046): de reden als veld naast de zin.
+  if (fout instanceof ToewijzingVeranderd || fout instanceof VerslagVeranderd || fout instanceof InzendingAlOntvangen) {
     return new ConflictException({
       ...(new ConflictException(fout.message).getResponse() as object),
       reden: fout.reden,

@@ -63,7 +63,11 @@ image=$(api_image)
 # 1. De SQL in de postgres-pod, alleen voor de eigenaar; weg als het script stopt.
 achtervoegsel=$(od -An -N6 -tx1 /dev/urandom | tr -d ' \n')
 sql="/tmp/herstel-$achtervoegsel.sql"
-opruimen() { in_postgres rm -f "$sql" >/dev/null 2>&1 || true; }
+telling=$(mktemp "${tmp%/}/herstel.XXXXXX")
+opruimen() {
+  rm -f "$telling"
+  in_postgres rm -f "$sql" >/dev/null 2>&1 || true
+}
 trap opruimen EXIT
 in_postgres_invoer sh -c 'umask 077; pg_restore -f "$1"' _ "$sql" <"$bestand" ||
   fout "pg_restore van $bestand: geen geldige back-up; niets veranderd"
@@ -73,17 +77,32 @@ copy=$(in_postgres sh -c 'grep -c "^COPY .* FROM stdin;$" "$1" || true' _ "$sql"
 [ "$copy" = 0 ] || fout "$bestand is een back-up met COPY, van vóór deze versie van back-up.sh; herstel-cli kan die niet
 lezen. Niets veranderd. Maak eerst een nieuwe back-up met back-up.sh (die gebruikt --inserts)."
 
-# 3. herstel-cli in een kortlevende pod. De SQL gaat via stdin; de uitvoer is per regel "<gemeente>: <tekst>".
-pod="herstel-$gemeente-$achtervoegsel"
-pod="${pod//_/-}"
+# Compleet in de postgres-pod? Dan komt een slot dat herstel-cli mist door de overdracht, en mag die opnieuw.
+grootte=$(in_postgres sh -c 'tail -n 20 "$1" | grep -qx -- "-- PostgreSQL database dump complete" && wc -c <"$1"' _ "$sql" |
+  tr -d ' ') || fout "de SQL van $bestand is niet compleet; niets veranderd"
+[[ "$grootte" =~ ^[0-9]+$ ]] || fout "de grootte van de SQL van $bestand is onbekend; niets veranderd"
+
+# 3. herstel-cli in een kortlevende pod. De SQL gaat via stdin; de uitvoer is per regel "<gemeente>: <tekst>". Komt het einde van
+# de SQL niet aan (LES-0029), dan weigert herstel-cli en is er niets veranderd: dan opnieuw, in een nieuwe pod.
 # Als JSON-lijst, een per regel gelezen: jq leest een argument dat met -- begint anders als eigen optie.
 argumenten=$(printf '%s\n' dist/database/herstel-cli.js "$gemeente" "$naam" "${@:3}" | jq -Rnc '[inputs]')
-overrides=$(herstelpod_overrides "$pod" "$image" "$argumenten")
-uitvoer=$(in_postgres cat "$sql" | k -n "$NS" run "$pod" -i --rm --quiet --restart=Never --image="$image" \
-  --override-type=strategic --overrides="$overrides" 2>&1) || {
+poging=1
+while :; do
+  pod="herstel-$gemeente-$achtervoegsel-$poging"
+  pod="${pod//_/-}"
+  overrides=$(herstelpod_overrides "$pod" "$image" "$argumenten")
+  : >"$telling"
+  if uitvoer=$(in_postgres cat "$sql" | tee >(wc -c >"$telling") | k -n "$NS" run "$pod" -i --rm --quiet --restart=Never \
+    --image="$image" --override-type=strategic --overrides="$overrides" 2>&1); then break; fi
   echo "$uitvoer" >&2 # kubectl en herstel-cli; herstel-cli logt alleen ID's en soorten fouten (ADR-0003)
-  fout "herstel van gemeente_$gemeente uit $bestand; niets veranderd"
-}
+  if [ "$poging" -ge "$POGINGEN" ] || ! grep -q "^$gemeente: .*niet compleet: het slot ontbreekt" <<<"$uitvoer"; then
+    fout "herstel van gemeente_$gemeente uit $bestand; niets veranderd"
+  fi
+  for _ in 1 2 3 4 5 6 7 8 9 10; do [ -s "$telling" ] || sleep 0.1; done # wc kan net na de pipe klaar zijn
+  echo "LET OP: poging $poging van $POGINGEN: het einde van de SQL kwam niet aan; $(tr -d ' \n' <"$telling") van $grootte bytes" \
+    "kwamen uit de postgres-pod; opnieuw" >&2
+  poging=$((poging + 1))
+done
 regel() { echo "$uitvoer" | sed -n "s/^$gemeente: $1//p"; } # de tekst na het begin
 echo "$uitvoer" | grep -qx "$gemeente: herstel klaar" || {
   echo "$uitvoer" >&2

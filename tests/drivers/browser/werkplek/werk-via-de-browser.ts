@@ -271,8 +271,16 @@ export class WerkMetHetPlatformViaDeBrowser extends WerkMetHetPlatform {
     return besluitscherm.stuurTerug(this.#ingelogd, aanvraag, reden);
   }
 
-  stelVastEnMaakBekend(aanvraag: string): Promise<UitkomstBesluit> {
-    return besluitscherm.stelVastEnMaakBekend(this.#ingelogd, aanvraag);
+  stelVast(aanvraag: string): Promise<UitkomstBesluit> {
+    return besluitscherm.stelVast(this.#ingelogd, aanvraag);
+  }
+
+  verstuurBeschikkingPerPost(melding: string, dag: string): Promise<string> {
+    return besluitscherm.verstuurBeschikkingPerPost(this.#ingelogd, melding, dag);
+  }
+
+  trekAanvraagIn(melding: string, dag: string): Promise<void> {
+    return besluitscherm.trekAanvraagIn(this.#ingelogd, melding, dag);
   }
 
   openOmVastTeStellen(aanvraag: string): Promise<void> {

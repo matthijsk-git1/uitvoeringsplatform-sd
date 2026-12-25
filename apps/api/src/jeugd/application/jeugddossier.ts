@@ -1,10 +1,11 @@
 import type { GEEN_CATEGORIE } from '../../archief/domain/bewaartermijn.js';
 import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
+import type { Jeugdbesluit } from '../domain/besluit.js';
 import { type BewaringVanDossier, bewaringVanDossier, type Dossierpunt, watNogOpenstaat } from '../domain/dossier.js';
 import type { Toewijzingsstand } from '../domain/aanbiedertoewijzing.js';
 import { type Jeugdtaak, takenNaSluiten } from '../domain/taken.js';
 import type { VastgelegdeToewijzing } from './aanbiedertoewijzingsopslag.js';
-import type { Bekendmaking, JeugdaanvraagMetToewijzing, Jeugdwerkopslag, Taakafsluiting } from './jeugdwerkopslag.js';
+import type { JeugdaanvraagMetToewijzing, Jeugdwerkopslag, Taakafsluiting } from './jeugdwerkopslag.js';
 
 // R-046 Hoe het met een dossier staat (docs/context/jeugd/regels.md): wat het sluiten tegenhoudt, en na het sluiten hoe lang de
 // gemeente het bewaart. Afgeleid, nooit opgeslagen (ADR-0029, ADR-0040).
@@ -49,13 +50,14 @@ export async function dossierVan(
   opslag: Pick<Jeugdwerkopslag, 'heeftOpenMail' | 'bewaarcategorieen' | 'sporen'>,
   { id, geslotenOp }: Pick<JeugdaanvraagMetToewijzing, 'id' | 'geslotenOp'>,
   zaak: {
-    readonly bekendmaking: Bekendmaking | undefined;
+    readonly bekendmaking: Jeugdbesluit | undefined;
+    readonly ingetrokken: boolean;
     readonly toewijzing: Toewijzingsstand | null;
     readonly taken: readonly Jeugdtaak[];
   },
   vandaag: Kalenderdatum,
 ): Promise<DossierVoorDeConsulent> {
-  const besluit = zaak.bekendmaking?.besluit;
+  const besluit = zaak.bekendmaking;
   const bezwaarTot = besluit?.bezwaarTot ?? null;
   if (geslotenOp === null) {
     const { toewijzing, taken } = zaak;
@@ -68,6 +70,7 @@ export async function dossierVan(
     return { geslotenOp, openstaand, bezwaarTot, bewaring: null };
   }
   const bewaring = bewaringVanDossier(
+    zaak.ingetrokken,
     besluit?.einddatum ?? null,
     await opslag.sporen(id),
     await opslag.bewaarcategorieen(),

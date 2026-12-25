@@ -14,10 +14,17 @@ import {
 } from '../../../authenticatie/sleutels.testhulp.js';
 import { TokenControle } from '../../../authenticatie/token-controle.js';
 import { parseGemeente } from '../../../gemeente/gemeente.js';
+import { kalenderdatum } from '../../../kalender/domain/kalenderdatum.js';
 import { TESTBSN_A, TESTBSN_B } from '../../../testhulp/bsn.testhulp.js';
 import type { PortaalLezer } from '../../../wmo-melding/application/eigen-zaak-inzien.js';
+import {
+  AanvraagIntrekken,
+  INGETROKKEN_VELDEN,
+  INTREKKINGSBRIEF_VELDEN,
+} from '../../application/aanvraag-intrekken.js';
 import { AanvraagRegistreren } from '../../application/aanvraag-registreren.js';
 import { AanvraagDoen } from '../../application/aanvragen.js';
+import { AlsnogInstemmen } from '../../application/alsnog-instemmen.js';
 import { EIGEN_AANVRAAG_VELDEN, EigenAanvraagInzien } from '../../application/eigen-aanvraag.js';
 import { GeheugenAanvraagopslag } from '../../application/geheugen-aanvraagopslag.testhulp.js';
 import { AanvraagController } from './aanvraag.controller.js';
@@ -61,6 +68,8 @@ const nieuwId = () => String((teller += 1));
   providers: [
     { provide: AanvraagDoen, useValue: new AanvraagDoen(portaal, perGemeente, () => NU, nieuwId) },
     { provide: AanvraagRegistreren, useValue: new AanvraagRegistreren(perGemeente, () => NU, nieuwId) },
+    { provide: AlsnogInstemmen, useValue: new AlsnogInstemmen(portaal, perGemeente, () => NU) },
+    { provide: AanvraagIntrekken, useValue: new AanvraagIntrekken(perGemeente, () => NU, nieuwId) },
     { provide: EigenAanvraagInzien, useValue: new EigenAanvraagInzien(portaal, perGemeente) },
   ],
 })
@@ -96,6 +105,8 @@ beforeEach(() => {
   opslag.aanvragen = [];
   opslag.berichten = [];
   opslag.beschikkingen = [];
+  opslag.verzendingen = [];
+  opslag.intrekkingen = [];
   opslag.meldingen = [
     {
       id: 'M-1',
@@ -307,6 +318,118 @@ describe('POST /meldingen/:id/aanvraag (R-025, registreren door de consulent)', 
   });
 });
 
+describe('POST /meldingen/:id/aanvraag/intrekking en de brief (R-048)', () => {
+  const pad = '/meldingen/M-1/aanvraag/intrekking';
+  const INTREKKING = { dag: '2027-02-08', weg: 'telefoon' };
+  const fatima = () => medewerker('u-fatima', ['consulent']);
+  beforeEach(async () => {
+    await post('/portaal/meldingen/M-1/aanvraag', await inwoner(TESTBSN_A), AANVRAAG);
+    opslag.audit = [];
+    opslag.berichten = [];
+  });
+
+  it('de consulent van de melding: 201 met de vaste velden, no-store; een tweede keer 409 met de reden', async () => {
+    const antwoord = await post(pad, await fatima(), INTREKKING);
+    expect(antwoord.status).toBe(201);
+    expect(antwoord.headers.get('cache-control')).toBe('no-store');
+    const lichaam = (await antwoord.json()) as object;
+    expect(lichaam).toEqual({
+      aanvraag: 'A-1',
+      melding: 'M-1',
+      ingetrokkenOp: '2027-02-08',
+      weg: 'telefoon',
+      kanaal: 'portaal',
+    });
+    expect(Object.keys(lichaam).sort()).toEqual([...INGETROKKEN_VELDEN].sort());
+
+    const nogEens = await post(pad, await fatima(), INTREKKING);
+    expect(nogEens.status).toBe(409);
+    expect(await nogEens.json()).toMatchObject({ reden: 'ingetrokken' });
+    expect(handelingen()).toEqual(['vlietdorp: aanvraag intrekken A-1', 'vlietdorp: aanvraag intrekken geweigerd A-1']);
+  });
+
+  it('de brief: 200 met de vaste velden als er geen bericht in het portaal is; anders 409', async () => {
+    expect((await post(`${pad}/brief`, await fatima())).status).toBe(409);
+    opslag.instemmingen = new Set();
+    await post(pad, await fatima(), INTREKKING);
+
+    const antwoord = await post(`${pad}/brief`, await fatima());
+    expect(antwoord.status).toBe(200);
+    expect(antwoord.headers.get('cache-control')).toBe('no-store');
+    expect(Object.keys((await antwoord.json()) as object).sort()).toEqual([...INTREKKINGSBRIEF_VELDEN].sort());
+  });
+
+  it('een dag in de toekomst en een onbekende manier: 422 met de reden, niets vastgelegd', async () => {
+    const toekomst = await post(pad, await fatima(), { ...INTREKKING, dag: '2027-02-09' });
+    expect(toekomst.status).toBe(422);
+    expect(await toekomst.json()).toMatchObject({ reden: 'dag van intrekken in de toekomst' });
+    expect((await post(pad, await fatima(), { ...INTREKKING, weg: 'sms' })).status).toBe(422);
+    expect(opslag.intrekkingen).toEqual([]);
+  });
+
+  it('zonder toewijzing, met een andere rol of uit een andere gemeente: 404 met een auditregel', async () => {
+    for (const p of [pad, `${pad}/brief`]) {
+      const lichaam = p === pad ? INTREKKING : {};
+      expect((await post(p, await medewerker('u-daan', ['consulent']), lichaam)).status).toBe(404);
+      expect((await post(p, await medewerker('u-fatima', ['besluitvormer']), lichaam)).status).toBe(404);
+      expect((await post(p, await medewerker('u-fatima', ['consulent'], 'heuvelstad'), lichaam)).status).toBe(404);
+    }
+    const geweigerd = (h: string) => [`vlietdorp: ${h} M-1`, `vlietdorp: ${h} M-1`, `heuvelstad: ${h} M-1`];
+    expect(handelingen()).toEqual([
+      ...geweigerd('aanvraag intrekken geweigerd'),
+      ...geweigerd('brief openen geweigerd'),
+    ]);
+    expect(opslag.intrekkingen).toEqual([]);
+  });
+
+  it('de cliënt zelf: 403; zonder token: 401; een onbekend veld of ongeldig ID: 400; alle zonder auditregel', async () => {
+    for (const p of [pad, `${pad}/brief`]) {
+      expect((await post(p, await inwoner(TESTBSN_A), INTREKKING)).status).toBe(403);
+      expect((await post(p, undefined, INTREKKING)).status).toBe(401);
+    }
+    expect((await post(pad, await fatima(), { ...INTREKKING, reden: 'verhuisd' })).status).toBe(400);
+    expect((await post('/meldingen/M%201/aanvraag/intrekking', await fatima(), INTREKKING)).status).toBe(400);
+    expect(handelingen()).toEqual([]);
+  });
+});
+
+describe('POST /portaal/meldingen/:id/aanvraag/instemming (R-025)', () => {
+  const pad = '/portaal/meldingen/M-1/aanvraag/instemming';
+  beforeEach(async () => {
+    opslag.instemmingen = new Set();
+    await post('/portaal/meldingen/M-1/aanvraag', await inwoner(TESTBSN_A), AANVRAAG);
+    opslag.audit = [];
+  });
+
+  it('de cliënt: 204 zonder inhoud; een tweede keer 409 met de reden', async () => {
+    const antwoord = await post(pad, await inwoner(TESTBSN_A));
+    expect(antwoord.status).toBe(204);
+    expect(await antwoord.text()).toBe('');
+    expect(opslag.instemmingen).toEqual(new Set(['P-1']));
+
+    const nogEens = await post(pad, await inwoner(TESTBSN_A));
+    expect(nogEens.status).toBe(409);
+    expect(await nogEens.json()).toMatchObject({ reden: 'al ingestemd' });
+  });
+
+  it('wie namens de cliënt meldde en een andere gemeente: 404 met een auditregel', async () => {
+    expect((await post(pad, await inwoner(TESTBSN_B))).status).toBe(404);
+    expect((await post(pad, await inwoner(TESTBSN_A, 'heuvelstad'))).status).toBe(404);
+    expect(handelingen()).toEqual([
+      'vlietdorp: instemmen met het portaal geweigerd M-1',
+      'heuvelstad: instemmen met het portaal geweigerd M-1',
+    ]);
+    expect(opslag.instemmingen).toEqual(new Set());
+  });
+
+  it('een consulent: 403; zonder token: 401; een ongeldig ID: 400; alle zonder auditregel', async () => {
+    expect((await post(pad, await medewerker('u-fatima', ['consulent']))).status).toBe(403);
+    expect((await post(pad, undefined)).status).toBe(401);
+    expect((await post('/portaal/meldingen/M%201/aanvraag/instemming', await inwoner(TESTBSN_A))).status).toBe(400);
+    expect(handelingen()).toEqual([]);
+  });
+});
+
 describe('GET /portaal/meldingen/:id/aanvraag (R-025, R-030)', () => {
   const pad = '/portaal/meldingen/M-1/aanvraag';
   const get = async (p: string, token: string | undefined) =>
@@ -325,6 +448,7 @@ describe('GET /portaal/meldingen/:id/aanvraag (R-025, R-030)', () => {
         { id: 'hulp-bij-het-huishouden', naam: 'hulp bij het huishouden' },
       ],
       instemmingPortaal: true,
+      kanNogInstemmen: false,
     });
     expect(Object.keys(lichaam).sort()).toEqual([...EIGEN_AANVRAAG_VELDEN.antwoord].sort());
     expect(
@@ -332,7 +456,7 @@ describe('GET /portaal/meldingen/:id/aanvraag (R-025, R-030)', () => {
     ).toEqual(['P-1 raadplegen melding eigen zaak volgen']);
   });
 
-  it('na het aanvragen: wat is aangevraagd en de uiterste beslisdatum; na het bekendmaken ook de dagtekening', async () => {
+  it('na het aanvragen: wat is aangevraagd en de uiterste beslisdatum; na het bekendmaken ook het besluit', async () => {
     await post(pad, await inwoner(TESTBSN_A), AANVRAAG);
 
     const eerst = (await (await get(pad, await inwoner(TESTBSN_A))).json()) as { aanvraag: Record<string, unknown> };
@@ -345,17 +469,28 @@ describe('GET /portaal/meldingen/:id/aanvraag (R-025, R-030)', () => {
         uitleg:
           'De gemeente beslist uiterlijk op 22 februari 2027: twee weken na de aanvraag van 8 februari 2027 (Wmo 2015, art. 2.3.5 lid 2).',
       },
-      besluitBekendgemaaktOp: null,
+      besluit: null,
+      intrekking: null,
     });
     expect(Object.keys(eerst.aanvraag).sort()).toEqual([...EIGEN_AANVRAAG_VELDEN.aanvraag].sort());
 
-    opslag.beschikkingen.push({
-      aanvraag: 'A-1',
-      dagtekening: '2027-02-15',
-      bekendgemaaktOp: '2027-02-15T10:00:00.000Z',
-    } as (typeof opslag.beschikkingen)[number]);
-    const daarna = (await (await get(pad, await inwoner(TESTBSN_A))).json()) as { aanvraag: Record<string, unknown> };
-    expect(daarna.aanvraag.besluitBekendgemaaktOp).toBe('2027-02-15');
+    const besluit = async () =>
+      ((await (await get(pad, await inwoner(TESTBSN_A))).json()) as { aanvraag: { besluit: object | null } }).aanvraag
+        .besluit;
+    const dagtekening = kalenderdatum('2027-02-15');
+    const beschikking = { aanvraag: 'A-1', dagtekening } as (typeof opslag.beschikkingen)[number];
+    opslag.beschikkingen = [{ ...beschikking, kanaal: 'portaal' }];
+    const viaHetPortaal = await besluit();
+    expect(viaHetPortaal).toEqual({ dagtekening: '2027-02-15', bekendgemaaktOp: '2027-02-15', kanaal: 'portaal' });
+    expect(Object.keys(viaHetPortaal ?? {}).sort()).toEqual([...EIGEN_AANVRAAG_VELDEN.besluit].sort());
+
+    // Per post (R-030): tot de brief op de post ging, is er voor de cliënt nog geen besluit.
+    opslag.beschikkingen = [{ ...beschikking, kanaal: 'post' }];
+    expect(await besluit()).toBeNull();
+    opslag.verzendingen = [
+      { aanvraag: 'A-1', verzondenOp: kalenderdatum('2027-02-17'), door: 'u-fatima', op: '2027-02-17T10:00:00.000Z' },
+    ];
+    expect(await besluit()).toEqual({ dagtekening: '2027-02-15', bekendgemaaktOp: '2027-02-17', kanaal: 'post' });
   });
 
   it('zonder instemming met het portaal: instemmingPortaal is false', async () => {

@@ -1,0 +1,37 @@
+# LES-0029: Een overdracht zonder foutmelding is nog geen complete overdracht
+
+- Context: back-up en herstel in het cluster (ADR-0021; `back-up.sh`, `herstel.sh`)
+- Categorie: aanname-zonder-bron
+- Herhaling van: nee. Verwant aan LES-0003 (een groene check bewijst alleen iets over wat hij uitvoert).
+- Status: voorstel
+
+## Wat ging er mis
+
+In de job `cluster` weigerde herstel-cli een goede back-up: het slot ontbrak. Het einde van de SQL was onderweg van de postgres-pod
+naar de herstelpod verdwenen, en geen van beide kubectl-opdrachten gaf een fout. Er veranderde niets, maar het herstel mislukte wel.
+`back-up.sh` haalde de back-up op dezelfde manier op en controleerde niets. Daar was een afgekapt bestand als "gelukt" gemeld.
+
+## Hoe ontdekt
+
+In CI, in 1 van 7 runs met een half miljoen auditregels (run 51467653263). Niet nagespeeld: ruim 900 overdrachten in een eigen
+cluster kwamen compleet aan. Dat `kubectl exec` uitvoer kan afkappen en toch met 0 eindigt, staat in kubernetes#124571. Dat dit hier de
+oorzaak was, is een aanname.
+
+## Oorzaak
+
+We namen aan dat exitcode 0 van kubectl betekent dat alles is aangekomen.
+
+## Oplossing
+
+De back-up moet dezelfde SHA-256 hebben als in de pod. Een herstel dat het einde mist, krijgt een nieuwe poging in een nieuwe pod. Beide
+hoogstens drie keer.
+
+## Les
+
+Gaan er gegevens door `kubectl exec` of `kubectl run -i`, vergelijk dan aan de andere kant wat er aankwam: een checksum, een slot of een
+aantal bytes. De exitcode is niet genoeg.
+
+## Borging
+
+- Gekozen borging: test of invariant.
+- Waar: `scripts/ci/test-overdracht.sh`, in `pnpm controle`, met een nep-kubectl die afkapt.

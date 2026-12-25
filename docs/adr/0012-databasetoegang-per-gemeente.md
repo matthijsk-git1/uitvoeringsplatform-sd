@@ -100,6 +100,9 @@ Optie B.
   (de taak `retourbericht`, R-032) en leest daarvan alleen `id`, `soort` en `uitgaand_bericht`, om te zien of de taak
   er al is. Ze handelt geen taak af. `migratie-0034.integratie.test.ts` en `migratie-0032.integratie.test.ts` toetsen
   de rechten. [F]
+- Aanvulling (2026-12-24, ADR-0038, migratie 0064): de rol `ketenverzender_<naam>` leest van `taak` ook `aanleiding`, en van
+  `taakafhandeling` alleen `taak`, om te zien of een taak is afgehandeld. Niet door wie, wanneer of waarom.
+  `migratie-0064.integratie.test.ts` toetst het. [F]
 - Aanvulling (2026-12-21, ADR-0041 optie 3A, migratie 0038): een vijfde rol per gemeente, `vernietiger_<naam>`, voor
   het beheercommando dat vernietigt; niet voor de API. Ze leest `vernietigingsoordeel` en `bewaarcategorie`, voegt toe
   aan `vernietigingsverklaring`, `te_vernietigen_object` en `audit`, zet op een verklaring alleen de kolom

@@ -12,6 +12,7 @@ import {
   GEZAGSANTWOORDEN,
   JEUGDSTANDEN,
   JEUGDTAKEN,
+  TAKEN_DIE_VANZELF_VERDWIJNEN,
   REDENEN_ANDERE_OUDER,
   REDENEN_WOONPLAATS,
   TOEWIJZINGSSTANDEN,
@@ -20,8 +21,10 @@ import {
 } from './bff/jeugd';
 import { BEOORDELINGSDELEN, MAX_ONDERDEEL, MAX_VERANTWOORDELIJKE } from './bff/jeugdbeoordeling';
 import { EENHEDEN, FREQUENTIES, MOTIVERING_MAX, REDEN_MAX } from './bff/jeugdbesluit';
+import { INTREKWEGEN } from './bff/intrekking';
 import { JEUGDDOCUMENTSOORTEN } from './bff/jeugddocumenten';
-import { veldfoutBij, waaromNietVaststellen, watOntbreekt } from './jeugdeisen';
+import { intrekveldfout } from './Intrekformulier';
+import { veldfoutBij, waaromNietIntrekken, waaromNietVaststellen, watOntbreekt } from './jeugdeisen';
 
 // De keuzes en grenzen van de werkplek zijn die van de API. Als tekst gelezen, niet geïmporteerd: de werkplek hangt niet aan
 // de code van de API.
@@ -54,8 +57,13 @@ describe('de keuzes en grenzen van Jeugd in de werkplek', () => {
     // Een taak over de toewijzing draagt haar reden in de naam.
     const redenen = lijst(domein('aanbiedertoewijzing'), 'TOEWIJZINGSREDENEN').map((reden) => `toewijzing: ${reden}`);
     expect(redenen).toHaveLength(8);
+    const vanzelf = lijst(domein('aanbiedertoewijzing'), 'REDENEN_DIE_VANZELF_VERDWIJNEN').map(
+      (r) => `toewijzing: ${r}`,
+    );
+    expect(vanzelf).toEqual([...TAKEN_DIE_VANZELF_VERDWIJNEN]);
+    const zelf = redenen.filter((taak) => !vanzelf.includes(taak));
     expect(
-      lijst(domein('taken'), 'AF_TE_SLUITEN_TAKEN').flatMap((taak) => (taak === 'toewijzing' ? redenen : [taak])),
+      lijst(domein('taken'), 'AF_TE_SLUITEN_TAKEN').flatMap((taak) => (taak === 'toewijzing' ? zelf : [taak])),
     ).toEqual([...AF_TE_SLUITEN_TAKEN]);
     expect(lijst(domein('aanbiedertoewijzing'), 'TOEWIJZINGSSTANDEN')).toEqual([...TOEWIJZINGSSTANDEN]);
     const getal = (naam: string) => new RegExp(`export const ${naam} = ([\\d_]+);`).exec(domein('besluit'))?.[1];
@@ -82,7 +90,7 @@ describe('de keuzes en grenzen van Jeugd in de werkplek', () => {
     expect(typewaarden(opslag, 'Berichtaanleiding')).toEqual([...BERICHTAANLEIDINGEN]);
     // De eigen taken staan los in het type; `toewijzing` is daar de soort zonder reden. De rest komt uit AF_TE_SLUITEN_TAKEN hierboven.
     const eigen = typewaarden(domein('taken'), 'Jeugdtaak').filter((taak) => taak !== 'toewijzing');
-    expect([...eigen, ...AF_TE_SLUITEN_TAKEN]).toEqual([...JEUGDTAKEN]);
+    expect([...eigen, ...TAKEN_DIE_VANZELF_VERDWIJNEN, ...AF_TE_SLUITEN_TAKEN]).toEqual([...JEUGDTAKEN]);
   });
 
   it('elke invoerfout over de andere ouder, de blokkade en de woonplaats heeft een tekst bij een veld', () => {
@@ -93,6 +101,18 @@ describe('de keuzes en grenzen van Jeugd in de werkplek', () => {
     expect(fouten.length).toBeGreaterThan(5);
     for (const fout of fouten) expect(veldfoutBij(fout), fout).toBeDefined();
     for (const reden of ['iets nieuws', '', 'toString', 'constructor']) expect(veldfoutBij(reden)).toBeUndefined();
+  });
+
+  it('elke fout over de verzenddag heeft een tekst bij het veld', () => {
+    const fouten = [
+      ...(/export type Verzenddagfout =([^;]*);/.exec(api('kalender/domain/verzenddag'))?.[1] ?? '').matchAll(
+        /'([^']+)'/g,
+      ),
+      ...domein('besluit').matchAll(/fout: Verzenddagfout \| '([^']+)'/g),
+    ].map((m) => m[1] ?? '');
+
+    expect(fouten).toHaveLength(4);
+    for (const fout of fouten) expect(veldfoutBij(fout)?.veld, fout).toBe('dag');
   });
 
   it('wat er voor een bericht aan de aanbieder mist, heeft elk een eigen zin; de rest staat als veld in een rij', () => {
@@ -109,13 +129,29 @@ describe('de keuzes en grenzen van Jeugd in de werkplek', () => {
   it('elke reden waarom een besluit niet kan worden vastgesteld, heeft een eigen zin', () => {
     const redenen = (bestand: string, type: string) => typewaarden(domein(bestand), type);
     const alle = [
+      ...redenen('besluit', 'RedenBevoegdheid'),
       ...redenen('besluit', 'RedenNietVaststellen'),
       ...redenen('andere-ouder', 'RedenAndereOuder'),
       ...redenen('woonplaats', 'RedenWoonplaats'),
     ];
 
-    expect(alle.length).toBe(11);
+    expect(alle.length).toBe(9);
     expect(new Set(alle.map(waaromNietVaststellen)).size).toBe(alle.length);
     for (const reden of alle) expect(waaromNietVaststellen(reden), reden).not.toBe(waaromNietVaststellen('x'));
+  });
+
+  it('intrekken: dezelfde manieren, elke invoerfout bij een veld, en elke reden over het gezag een eigen zin (R-049)', () => {
+    const gedeeld = api('intrekking/domain/intrekking');
+    expect(lijst(gedeeld, 'INTREKWEGEN')).toEqual([...INTREKWEGEN]);
+    const fouten = typewaarden(gedeeld, 'Intrekfout');
+    expect(fouten).toHaveLength(4);
+    for (const fout of fouten) expect(intrekveldfout(fout, 'ouder'), fout).toBeDefined();
+
+    const redenen = [
+      ...typewaarden(domein('besluit'), 'RedenBevoegdheid'),
+      ...typewaarden(domein('intrekking'), 'RedenNietIntrekken'),
+    ];
+    expect(redenen).toHaveLength(3);
+    expect(new Set([...redenen, 'x'].map(waaromNietIntrekken)).size).toBe(redenen.length + 1);
   });
 });

@@ -7,16 +7,20 @@ import { Keuzegroep } from '@uitvoeringsplatform/design-system/keuzegroep';
 import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { useEffect, useRef, useState } from 'react';
 import {
+  BffFout,
   bezetTekst,
   type CorrectieInHetVerslag,
   type EigenVerslag,
   haalEigenVerslag,
+  isVerslagVeranderd,
   type Reactie,
   reageer,
   vraagCorrectie,
 } from './bff';
 import { CORRECTIESTATUS } from './CorrectieScherm';
 import { dagVan } from './opmaak';
+import { useInzending } from './useInzending';
+import { useVerzending } from './useVerzending';
 
 // Het verslag van het onderzoek (R-014, ADR-0028; GC-065): alleen voor de cliënt en alleen een verstrekte
 // versie. De zeven onderwerpen van de wet staan er met hun letter en de wettekst als uitleg. Geen verslag,
@@ -25,8 +29,12 @@ import { dagVan } from './opmaak';
 type Stand =
   { soort: 'laden' } | { soort: 'gevonden'; verslag: EigenVerslag } | { soort: 'niet gevonden' } | { soort: 'fout' };
 
+/** Wat er niet is verstuurd omdat de gemeente het verslag intussen aanpaste (409, GC-209). */
+type Wat = 'reactie' | 'correctieverzoek';
+
 export function VerslagScherm({ id }: { id: string }) {
   const [stand, zetStand] = useState<Stand>({ soort: 'laden' });
+  const [veranderd, zetVeranderd] = useState<{ wat: Wat; getoond: boolean } | null>(null);
   const kop = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -38,6 +46,14 @@ export function VerslagScherm({ id }: { id: string }) {
   useEffect(() => {
     if (stand.soort !== 'laden') kop.current?.focus();
   }, [stand.soort]);
+
+  /** Toont de nieuwe versie. Lukt dat niet, dan blijft staan wat er stond, met de invoer. */
+  async function toonNieuweVersie(wat: Wat) {
+    const verslag = await haalEigenVerslag(id).catch(() => undefined);
+    if (verslag) zetStand({ soort: 'gevonden', verslag });
+    zetVeranderd({ wat, getoond: verslag !== undefined });
+    kop.current?.focus();
+  }
 
   return (
     <>
@@ -63,6 +79,14 @@ export function VerslagScherm({ id }: { id: string }) {
           <div ref={kop} tabIndex={-1}>
             <Heading level={1}>Verslag van het onderzoek</Heading>
           </div>
+          {veranderd && (
+            <Mededeling soort="fout" rol="alert">
+              De gemeente heeft het verslag intussen aangepast.{' '}
+              {veranderd.getoond && `Hieronder staat versie ${stand.verslag.versie}. `}
+              Uw {veranderd.wat} is niet verstuurd.{' '}
+              {veranderd.getoond ? 'Lees eerst de nieuwe versie.' : 'Vernieuw de pagina om de nieuwe versie te lezen.'}
+            </Mededeling>
+          )}
           <dl className="uitvoeringsplatform-gegevens">
             {/* Na een correctie komt er een nieuwe versie (R-017); zo ziet de inwoner dat er iets is veranderd. */}
             <dt>Versie</dt>
@@ -83,8 +107,22 @@ export function VerslagScherm({ id }: { id: string }) {
               )}
             </Kaart>
           ))}
-          <ReactieFormulier id={id} huidige={stand.verslag.reactie} />
-          <Correcties id={id} eerdere={stand.verslag.correctieverzoeken} />
+          {/* Bij een nieuwe versie begint de reactie leeg: de antwoorden gingen over de vorige. Een correctietekst blijft staan. */}
+          <ReactieFormulier
+            key={stand.verslag.versie}
+            id={id}
+            versie={stand.verslag.versie}
+            huidige={stand.verslag.reactie}
+            onVerstuurd={() => zetVeranderd(null)}
+            onVeranderd={() => toonNieuweVersie('reactie')}
+          />
+          <Correcties
+            id={id}
+            versie={stand.verslag.versie}
+            eerdere={stand.verslag.correctieverzoeken}
+            onVerstuurd={() => zetVeranderd(null)}
+            onVeranderd={() => toonNieuweVersie('correctieverzoek')}
+          />
         </>
       )}
     </>
@@ -109,23 +147,40 @@ const TEKST: Record<string, string> = {
   'niet opgegeven': 'Niet opgegeven',
 };
 
-function ReactieFormulier({ id, huidige }: { id: string; huidige: Reactie | null }) {
+interface Verzending {
+  id: string;
+  /** De versie die de inwoner leest; de API weigert als er een nieuwere is. */
+  versie: number;
+  onVerstuurd: () => void;
+  onVeranderd: () => Promise<void>;
+}
+
+function ReactieFormulier({ id, versie, huidige, onVerstuurd, onVeranderd }: Verzending & { huidige: Reactie | null }) {
   const [laatste, zetLaatste] = useState<Reactie | null>(huidige);
+  const { bezig, verzend } = useVerzending();
   const [antwoorden, zetAntwoorden] = useState<Record<string, string>>({});
   const [melding, zetMelding] = useState<'opgeslagen' | 'kies' | 'fout' | { bezet: string } | null>(null);
 
   async function versturen() {
-    if (antwoorden['verslag'] === undefined) {
+    const { verslag } = antwoorden;
+    if (verslag === undefined) {
       zetMelding('kies');
       return;
     }
-    try {
-      zetLaatste(await reageer(id, { verslag: antwoorden['verslag'], ...antwoorden }));
-      zetMelding('opgeslagen');
-    } catch (fout) {
-      const bezet = bezetTekst(fout, 'Uw reactie is niet opgeslagen');
-      zetMelding(bezet === null ? 'fout' : { bezet });
-    }
+    await verzend(async () => {
+      try {
+        zetLaatste(await reageer(id, versie, { ...antwoorden, verslag }));
+        zetMelding('opgeslagen');
+        onVerstuurd();
+      } catch (fout) {
+        if (isVerslagVeranderd(fout)) {
+          zetMelding(null);
+          return onVeranderd();
+        }
+        const bezet = bezetTekst(fout, 'Uw reactie is niet opgeslagen');
+        zetMelding(bezet === null ? 'fout' : { bezet });
+      }
+    });
   }
 
   return (
@@ -166,7 +221,7 @@ function ReactieFormulier({ id, huidige }: { id: string; huidige: Reactie | null
           Uw reactie is opgeslagen.
         </Mededeling>
       )}
-      <Button purpose="primary" onClick={() => void versturen()}>
+      <Button purpose="primary" disabled={bezig} onClick={() => void versturen()}>
         Reactie versturen
       </Button>
     </Kaart>
@@ -176,11 +231,23 @@ function ReactieFormulier({ id, huidige }: { id: string; huidige: Reactie | null
 // R-017: klopt er iets niet, dan vraagt de inwoner een correctie in eigen woorden. Het verslag verandert
 // niet vanzelf; de consulent past het aan of legt uit waarom niet. Per verzoek een eigen scherm met de
 // uitleg (GC-061).
-function Correcties({ id, eerdere }: { id: string; eerdere: readonly CorrectieInHetVerslag[] }) {
-  const [verzoeken, zetVerzoeken] = useState<readonly CorrectieInHetVerslag[]>(eerdere);
+function Correcties({
+  id,
+  versie,
+  eerdere,
+  onVerstuurd,
+  onVeranderd,
+}: Verzending & { eerdere: readonly CorrectieInHetVerslag[] }) {
+  const [gevraagd, zetGevraagd] = useState<readonly CorrectieInHetVerslag[]>([]);
+  // Na het tonen van een nieuwe versie staat een verzoek van daarnet ook in de lijst van de API, met de stand van nu.
+  const verzoeken = [...eerdere, ...gevraagd.filter((v) => !eerdere.some((e) => e.id === v.id))];
   const [tekst, zetTekst] = useState('');
-  const [melding, zetMelding] = useState<'verstuurd' | 'leeg' | 'fout' | { bezet: string } | null>(null);
+  const [melding, zetMelding] = useState<'verstuurd' | 'leeg' | 'al ontvangen' | 'fout' | { bezet: string } | null>(
+    null,
+  );
+  const [inzending, vernieuwInzending] = useInzending();
   const veld = useRef<HTMLTextAreaElement>(null);
+  const { bezig, verzend } = useVerzending();
 
   async function versturen() {
     if (tekst.trim() === '') {
@@ -188,15 +255,29 @@ function Correcties({ id, eerdere }: { id: string; eerdere: readonly CorrectieIn
       veld.current?.focus();
       return;
     }
-    try {
-      const nieuw = await vraagCorrectie(id, tekst.trim());
-      zetVerzoeken([...verzoeken, nieuw]);
-      zetTekst('');
-      zetMelding('verstuurd');
-    } catch (fout) {
-      const bezet = bezetTekst(fout, 'Uw correctieverzoek is niet verstuurd');
-      zetMelding(bezet === null ? 'fout' : { bezet });
-    }
+    await verzend(async () => {
+      try {
+        const nieuw = await vraagCorrectie(id, versie, tekst.trim(), inzending);
+        vernieuwInzending();
+        zetGevraagd([...gevraagd, nieuw]);
+        zetTekst('');
+        zetMelding('verstuurd');
+        onVerstuurd();
+      } catch (fout) {
+        if (isVerslagVeranderd(fout)) {
+          zetMelding(null);
+          return onVeranderd();
+        }
+        if (fout instanceof BffFout && fout.status === 409) {
+          // De eerste poging kwam aan, en daarna veranderde de tekst: een nieuwe sleutel, zodat nog een keer dit verstuurt.
+          vernieuwInzending();
+          zetMelding('al ontvangen');
+          return;
+        }
+        const bezet = bezetTekst(fout, 'Uw correctieverzoek is niet verstuurd');
+        zetMelding(bezet === null ? 'fout' : { bezet });
+      }
+    });
   }
 
   return (
@@ -229,6 +310,7 @@ function Correcties({ id, eerdere }: { id: string; eerdere: readonly CorrectieIn
           id="correctie"
           rows={4}
           value={tekst}
+          readOnly={bezig}
           aria-describedby={melding === 'leeg' ? 'correctie-uitleg correctie-fout' : 'correctie-uitleg'}
           aria-invalid={melding === 'leeg' ? true : undefined}
           onChange={(e) => zetTekst(e.target.value)}
@@ -237,6 +319,12 @@ function Correcties({ id, eerdere }: { id: string; eerdere: readonly CorrectieIn
       {melding === 'fout' && (
         <Mededeling soort="fout" rol="alert">
           Uw correctieverzoek kon niet worden verstuurd. Probeer het opnieuw.
+        </Mededeling>
+      )}
+      {melding === 'al ontvangen' && (
+        <Mededeling soort="fout" rol="alert">
+          Uw vorige correctieverzoek was al ontvangen. Deze tekst is nog niet verstuurd. Wilt u deze ook versturen? Kies
+          dan nog een keer &quot;Correctie vragen&quot;.
         </Mededeling>
       )}
       {typeof melding === 'object' && melding !== null && (
@@ -249,7 +337,7 @@ function Correcties({ id, eerdere }: { id: string; eerdere: readonly CorrectieIn
           Uw correctieverzoek is verstuurd.
         </Mededeling>
       )}
-      <Button purpose="secondary" onClick={() => void versturen()}>
+      <Button purpose="secondary" disabled={bezig} onClick={() => void versturen()}>
         Correctie vragen
       </Button>
     </Kaart>

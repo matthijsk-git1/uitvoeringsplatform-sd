@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { CSRF, json } from './basis';
 import { type Herverdeelinvoer, type Herverdeling, stuurToewijzing } from './herverdelen';
+import { intrekwegSchema } from './intrekking';
 import { collegaSchema } from './mijn-teams';
 
 // Jeugd in de werkplek (R-041 van jeugd, ADR-0042; de routes onder `/api/jeugd/`). De schema's volgen precies de vaste
@@ -14,18 +15,28 @@ export const beslissingSchema = z.object({ einddatum: z.string().nullable(), uit
 export const JEUGDSTANDEN = ['nog niet toegewezen', 'toegewezen', 'in behandeling', 'gesloten'] as const;
 const standSchema = z.enum(JEUGDSTANDEN);
 /** Hoe ver het besluit is (R-043 van jeugd). */
-export const BESLUITSTANDEN = ['geen concept', 'concept', 'wacht op vaststellen', 'bekendgemaakt'] as const;
+export const BESLUITSTANDEN = [
+  'geen concept',
+  'concept',
+  'wacht op vaststellen',
+  'vastgesteld, nog te versturen',
+  'bekendgemaakt',
+  'ingetrokken',
+] as const;
 export const besluitstandSchema = z.enum(BESLUITSTANDEN);
 /** Een taak over de toewijzing noemt meteen waarom (R-044 en R-045 van jeugd; `TOEWIJZINGSREDENEN` in de API). */
 const TOEWIJZINGSTAKEN = [
   'toewijzing: afgekeurd',
   'toewijzing: uitgebleven',
-  'toewijzing: niet verzonden',
-  'toewijzing: gezagsdrager veranderd',
-  'toewijzing: bron niet bereikbaar',
   'toewijzing: contactgegeven beoordelen',
   'toewijzing: niet via het berichtenverkeer',
   'toewijzing: bericht niet geldig',
+] as const;
+/** Het bericht wacht nog en het systeem probeert het zelf: deze taken gaan vanzelf weg (R-044 van jeugd). */
+export const TAKEN_DIE_VANZELF_VERDWIJNEN = [
+  'toewijzing: niet verzonden',
+  'toewijzing: gezagsdrager veranderd',
+  'toewijzing: bron niet bereikbaar',
 ] as const;
 /** De taken die een oordeel vragen: die sluit de consulent zelf af (R-039 en R-043 tot en met R-046 van jeugd). */
 export const AF_TE_SLUITEN_TAKEN = [
@@ -35,7 +46,14 @@ export const AF_TE_SLUITEN_TAKEN = [
   'retourbericht na sluiten',
 ] as const;
 /** Wat er voor de consulent openstaat (R-039, R-040, R-043 en R-044 van jeugd); de API leidt het af. */
-export const JEUGDTAKEN = ['andere ouder', 'kind twaalf geworden', ...AF_TE_SLUITEN_TAKEN] as const;
+export const JEUGDTAKEN = [
+  'andere ouder',
+  'kind twaalf geworden',
+  'besluit opnieuw aanbieden',
+  'besluit versturen',
+  ...TAKEN_DIE_VANZELF_VERDWIJNEN,
+  ...AF_TE_SLUITEN_TAKEN,
+] as const;
 const taakSchema = z.enum(JEUGDTAKEN);
 
 /** De keuzes bij het vastleggen (`apps/api/src/jeugd/domain/andere-ouder.ts` en `blokkade.ts`); de API toetst ze. */
@@ -170,7 +188,7 @@ const dossierSchema = z
     geslotenOp: z.string().nullable(),
     openstaand: z.array(dossierpuntSchema),
     bezwaarTot: z.string().nullable(),
-    /** Null zolang het dossier open is; `geen categorie` als de gemeente er geen heeft ingericht. */
+    /** Null zolang het dossier open is; `geen categorie` als de gemeente er geen heeft ingericht, of na het intrekken. */
     bewaring: z
       .union([
         z
@@ -200,6 +218,16 @@ export const jeugdzaakSchema = jeugdwerkregelSchema
     andereOuder: andereOuderSchema,
     blokkade: z
       .object({ reden: z.enum(BLOKKADEREDENEN), sinds: z.string() })
+      .strict()
+      .nullable(),
+    /** De ouder trok de aanvraag in (R-049 van jeugd); het kanaal is dat van de bevestiging. */
+    intrekking: z
+      .object({
+        ingetrokkenOp: z.string(),
+        weg: intrekwegSchema,
+        vastgelegdOp: z.string(),
+        kanaal: z.enum(['portaal', 'post']),
+      })
       .strict()
       .nullable(),
     woonplaats: woonplaatsSchema,
@@ -243,6 +271,10 @@ export type Jeugdtoewijzing = z.infer<typeof toewijzingSchema>;
 export type Jeugddossier = Jeugdzaak['dossier'];
 export type Jeugdtaak = Jeugdzaak['taken'][number];
 export type Besluitstand = Jeugdzaak['besluit'];
+
+/** Vastgesteld is vast, ook als het besluit nog op de post moet. */
+export const isVastgesteld = (besluit: Besluitstand): boolean =>
+  besluit === 'vastgesteld, nog te versturen' || besluit === 'bekendgemaakt';
 
 export const jeugdaanvraagPad = (id: string): string => `/api/jeugd/aanvragen/${encodeURIComponent(id)}`;
 

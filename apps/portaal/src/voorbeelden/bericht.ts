@@ -109,6 +109,24 @@ export const beschikking = {
   },
 } as const;
 
+/** De bevestiging dat de aanvraag is ingetrokken (R-048 van wmo-aanvraag). */
+export const aanvraagIngetrokken = {
+  domein: 'wmo',
+  id: 'B-INGETROKKEN-1',
+  melding: zaak.id,
+  soort: 'aanvraag ingetrokken',
+  toegankelijkOp: '2026-11-23T10:00:00.000Z',
+  inhoud: {
+    aanvraagdatum: '2026-11-17',
+    voorziening: { naam: 'hulp bij het huishouden' },
+    ingetrokkenOp: '2026-11-20',
+    weg: 'telefoon',
+    gevolg: 'De gemeente stopt met het behandelen van uw aanvraag. U krijgt er geen besluit over.',
+    daarna:
+      'Klopt dit niet? Neem dan contact op met de gemeente. Wilt u later toch ondersteuning, dan kunt u een nieuwe melding doen.',
+  },
+} as const;
+
 /** De ontvangstbevestiging van een aanvraag voor jeugdhulp (R-037 van jeugd). */
 export const jeugdontvangstbevestiging: Jeugdbericht = {
   domein: 'jeugd',
@@ -144,5 +162,24 @@ export const jeugdbesluit: Jeugdbericht = {
     bezwaarTot: '2027-01-25',
     namens: 'namens het college van burgemeester en wethouders van Vlietdorp, teammanager',
     mandaatbesluit: 'Mandaatbesluit Vlietdorp 2026 (synthetisch)',
+  },
+};
+
+/** De bevestiging dat de aanvraag voor jeugdhulp is ingetrokken (R-049 van jeugd). */
+export const jeugdaanvraagIngetrokken: Jeugdbericht = {
+  domein: 'jeugd',
+  id: 'JB-3',
+  aanvraag: jeugdhulpAangevraagd.id,
+  soort: 'aanvraag ingetrokken',
+  toegankelijkOp: '2026-11-30T10:00:00.000Z',
+  inhoud: {
+    aanvraagdatum: '2026-11-16',
+    voorziening: 'ambulante jeugdhulp',
+    kind: 'Kyona Synthetisch',
+    ingetrokkenOp: '2026-11-27',
+    weg: 'telefoon',
+    gevolg: 'De gemeente stopt met het behandelen van uw aanvraag. U krijgt er geen besluit over.',
+    daarna:
+      'Klopt dit niet? Neem dan contact op met de gemeente. Wilt u later toch jeugdhulp, dan kunt u opnieuw een aanvraag doen.',
   },
 };

@@ -20,6 +20,7 @@ import {
 import { bestandInWoorden, bezet, dagVan, foutInBestand, onzeker } from './documentweergave';
 import { useFocusNa } from './focus-na';
 import { documentlinkId, Vrijgeeflijst } from './Vrijgeeflijst';
+import { useWaarschuwBijVertrek } from './useWaarschuwBijVertrek';
 
 // De documenten bij een aanvraag voor jeugdhulp (R-042 van jeugd, ADR-0030): de lijst, ophalen, toevoegen en vrijgeven aan de
 // ouder die aanvroeg. De lijst en het vrijgeven zijn die van de Wmo (`./Vrijgeeflijst.tsx`). Een document heeft alleen een
@@ -98,7 +99,7 @@ export function JeugddocumentenScherm({ id }: { id: string }) {
               uitleg="Een document opent niet in de werkplek: de browser slaat het op. De ouder ziet een document pas als je het vrijgeeft."
               bijschrift={`Documenten bij aanvraag ${id}`}
               kolommen={[
-                { kop: 'Document' },
+                { kop: 'Document', smal: 'vrij' },
                 { kop: 'Toegevoegd op' },
                 { kop: 'Bestand' },
                 { kop: 'Ziet de ouder het?' },
@@ -175,6 +176,8 @@ function Toevoegen({
   onFout: (tekst: string) => void;
 }) {
   const [soort, zetSoort] = useState('');
+  const [metBestand, zetMetBestand] = useState(false);
+  useWaarschuwBijVertrek(metBestand);
   const [fouten, zetFouten] = useState<Fouten>({});
   const [bezig, zetBezig] = useState(false);
   const bestandsveld = useRef<HTMLInputElement>(null);
@@ -208,6 +211,7 @@ function Toevoegen({
       if (uitkomst.soort === 'toegevoegd') {
         zetSoort('');
         if (bestandsveld.current) bestandsveld.current.value = '';
+        zetMetBestand(false);
         focusNa(documentlinkId(uitkomst.document));
         onToegevoegd(uitkomst.document);
       } else if (uitkomst.soort === 'niet gevonden') onNietGevonden();
@@ -242,7 +246,13 @@ function Toevoegen({
             fout={fouten.bestand}
           >
             {(koppeling) => (
-              <input ref={bestandsveld} type="file" accept="application/pdf,image/jpeg,image/png" {...koppeling} />
+              <input
+                ref={bestandsveld}
+                type="file"
+                accept="application/pdf,image/jpeg,image/png"
+                onChange={(e) => zetMetBestand((e.target.files?.length ?? 0) > 0)}
+                {...koppeling}
+              />
             )}
           </Veld>
         </div>

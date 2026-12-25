@@ -5,6 +5,7 @@ import { gebruikNepBff } from './test/nep-bff';
 import { eigenMeldingen, geenMeldingen, metOudeMelding } from './voorbeelden/eigen-meldingen';
 import {
   eigenJeugdaanvragen,
+  eigenJeugdaanvragenIngetrokken,
   eigenJeugdaanvragenMetBesluit,
   geenJeugdaanvragen,
 } from './voorbeelden/eigen-jeugdaanvragen';
@@ -77,6 +78,15 @@ describe('jeugdhulp voor uw kind, op Mijn zaken (R-039)', () => {
 
     const lijst = await screen.findByRole('list', { name: 'Uw aanvragen voor jeugdhulp' });
     expect(within(lijst).getByText('Besluit van').nextElementSibling?.textContent).toBe('14 december 2026');
+    expect(within(lijst).queryByText('Beslissing uiterlijk op')).toBeNull();
+  });
+
+  it('na het intrekken: die dag in plaats van de uiterste datum (R-049)', async () => {
+    bff.routes['GET /api/portaal/jeugd/aanvragen'] = () => ({ status: 200, lichaam: eigenJeugdaanvragenIngetrokken });
+    render(<App />);
+
+    const lijst = await screen.findByRole('list', { name: 'Uw aanvragen voor jeugdhulp' });
+    expect(within(lijst).getByText('Ingetrokken op').nextElementSibling?.textContent).toBe('27 november 2026');
     expect(within(lijst).queryByText('Beslissing uiterlijk op')).toBeNull();
   });
 

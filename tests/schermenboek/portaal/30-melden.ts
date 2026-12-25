@@ -82,5 +82,16 @@ export const scherm: Scherm = {
       },
       klaar: (pagina) => pagina.getByRole('alert').getByText(/^Het portaal is even bezet/),
     },
+    {
+      naam: 'al-ontvangen',
+      beschrijving: 'Stap 3: de eerste poging kwam aan, en daarna veranderde de inwoner nog iets (409, ADR-0046)',
+      adres: '/melden',
+      bff: { [GEGEVENS]: ok(kees), [MELDEN]: { status: 409, lichaam: { reden: 'al ontvangen' } } },
+      async handeling(pagina) {
+        await naarNakijken(pagina);
+        await pagina.getByRole('button', { name: 'Melding versturen' }).click();
+      },
+      klaar: (pagina) => pagina.getByRole('alert').getByText(/^Uw melding was al ontvangen/),
+    },
   ],
 };

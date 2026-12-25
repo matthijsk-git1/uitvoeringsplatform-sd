@@ -56,6 +56,15 @@ import * as m0054 from './0054-aanbieding-op-verslagversie.js';
 import * as m0055 from './0055-ketenverzender-leest-tot-aangenomen.js';
 import * as m0056 from './0056-app-leest-de-stand.js';
 import * as m0057 from './0057-verslagconceptversie.js';
+import * as m0058 from './0058-jeugdbesluit-per-post.js';
+import * as m0059 from './0059-beschikking-per-post.js';
+import * as m0060 from './0060-alsnog-instemmen.js';
+import * as m0061 from './0061-aanvraag-intrekken.js';
+import * as m0062 from './0062-jeugdaanvraag-intrekken.js';
+import * as m0063 from './0063-inzending.js';
+import * as m0064 from './0064-taak-per-aanleiding.js';
+import * as m0065 from './0065-geschiedenis-inrichting.js';
+import * as m0066 from './0066-aanbieding-op-inrichting.js';
 
 // Statisch geïmporteerd, zodat de migraties ook na tsc werken (geen bestanden lezen van schijf).
 const alle: Record<string, Migration> = {
@@ -116,6 +125,15 @@ const alle: Record<string, Migration> = {
   '0055-ketenverzender-leest-tot-aangenomen': m0055,
   '0056-app-leest-de-stand': m0056,
   '0057-verslagconceptversie': m0057,
+  '0058-jeugdbesluit-per-post': m0058,
+  '0059-beschikking-per-post': m0059,
+  '0060-alsnog-instemmen': m0060,
+  '0061-aanvraag-intrekken': m0061,
+  '0062-jeugdaanvraag-intrekken': m0062,
+  '0063-inzending': m0063,
+  '0064-taak-per-aanleiding': m0064,
+  '0065-geschiedenis-inrichting': m0065,
+  '0066-aanbieding-op-inrichting': m0066,
 };
 
 export const migraties: MigrationProvider = {

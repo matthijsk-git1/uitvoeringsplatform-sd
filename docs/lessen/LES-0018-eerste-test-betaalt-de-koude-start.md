@@ -62,6 +62,6 @@ van een bestand betaalt de koude start.
 - Gekozen borging: een test. `apps/werkplek/src/test/wachttijd.test.ts` toetst dat de wachttijd in elk testbestand
   geldt, meer is dan 1000 ms en minder dan de tijd per test.
 - Waar: `apps/werkplek/src/test/wachttijd.ts`, `tijden.ts`, `wachttijd.test.ts` en `apps/werkplek/vite.config.ts`.
-- Voorstel, nu niet gebouwd: het portaal heeft dezelfde componenttests met dezelfde standaard van 1000 ms. Dat zit in
-  `apps/portaal/src/`, waar spoor 7 in deze golf werkt; daarom niet in deze PR. Een volgende stap kan dezelfde
-  opzet daar zetten, of in een gedeelde testopzet.
+- Het portaal had dezelfde standaard van 1000 ms en faalde op 2026-12-24 op dezelfde manier: `AlsnogInstemmen.test.tsx`, eerste test,
+  alleen op een drukke machine. Sindsdien geldt daar hetzelfde, met een eigen `wachttijd.ts`, `tijden.ts` en `wachttijd.test.ts` in
+  `apps/portaal/src/test/`.

@@ -48,6 +48,7 @@ describe('het startscherm', () => {
     render(<App />);
 
     expect(await screen.findByText('Voor jouw account is er nog geen werkvoorraad in deze werkplek.')).toBeDefined();
+    expect(screen.getByRole('heading', { level: 1, name: 'Nog geen werkvoorraad' })).toBeDefined();
     expect(bff.verzoeken.some((v) => v.pad.startsWith('/api/'))).toBe(false);
   });
 });
@@ -71,6 +72,7 @@ describe('de teamwerkvoorraad (`/team`)', () => {
     render(<App />);
 
     expect(await screen.findByText('Dit scherm is er niet voor jouw rol.')).toBeDefined();
+    expect(screen.getByRole('heading', { level: 1, name: 'Geen toegang tot dit scherm' })).toBeDefined();
     expect(screen.queryByText(/Doel:/)).toBeNull();
     expect(bff.verzoeken.some((v) => v.pad.startsWith('/api/'))).toBe(false);
   });

@@ -10,8 +10,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { BEOORDELINGSDELEN } from './bff/jeugdbeoordeling';
 import {
   haalJeugdbesluit,
-  type JeugdbesluitBekendgemaakt,
   type JeugdbesluitTerVaststelling,
+  type JeugdbesluitVastgesteld,
   stelJeugdbesluitVast,
 } from './bff/jeugdbesluit';
 import { useFocusNa } from './focus-na';
@@ -31,7 +31,7 @@ import './verslag.css';
 type Stand =
   | { soort: 'laden' }
   | { soort: 'gevonden'; besluit: JeugdbesluitTerVaststelling }
-  | { soort: 'bekendgemaakt'; uitkomst: JeugdbesluitBekendgemaakt }
+  | { soort: 'vastgesteld'; uitkomst: JeugdbesluitVastgesteld }
   | { soort: 'weg' }
   | { soort: 'niet gevonden' }
   | { soort: 'fout' };
@@ -59,7 +59,7 @@ export function JeugdVaststellenScherm({ id }: { id: string }) {
     zetFout('');
     const uitkomst = await stelJeugdbesluitVast(id, gezien).catch(() => undefined);
     if (uitkomst?.soort === 'gedaan') {
-      zetStand({ soort: 'bekendgemaakt', uitkomst: uitkomst.antwoord });
+      zetStand({ soort: 'vastgesteld', uitkomst: uitkomst.antwoord });
     } else {
       zetFout(waaromNiet(uitkomst));
       // Wat in de weg staat, kan intussen veranderd zijn; na "bezet" of een storing niet, en dat geeft geen auditregel extra.
@@ -76,6 +76,9 @@ export function JeugdVaststellenScherm({ id }: { id: string }) {
     if (uitkomst.soort === 'past niet' && uitkomst.reden === 'concept veranderd') {
       return `${NIET_GEDAAN}: de consulent heeft het concept intussen veranderd. Lees de laatste versie als die is aangeboden.`;
     }
+    if (uitkomst.soort === 'past niet' && uitkomst.reden === 'inrichting veranderd') {
+      return `${NIET_GEDAAN}: de gemeente heeft intussen gewijzigd wie het besluit ondertekent. De consulent biedt het opnieuw aan; daarna staat het weer bij de besluiten.`;
+    }
     if (uitkomst.soort === 'past niet' && uitkomst.reden === 'beoordeling veranderd') {
       return `${NIET_GEDAAN}: de consulent heeft de beoordeling intussen veranderd. Lees haar opnieuw voordat je vaststelt.`;
     }
@@ -91,12 +94,7 @@ export function JeugdVaststellenScherm({ id }: { id: string }) {
       <Heading level={1}>Besluit bij aanvraag {id}</Heading>
       <div id={BERICHT} tabIndex={-1}>
         <div role="status">
-          {stand.soort === 'bekendgemaakt' && (
-            <Mededeling soort="info">
-              Het besluit is vastgesteld en bekendgemaakt, met als dagtekening {datum(stand.uitkomst.dagtekening)}. De
-              ouder leest het in het portaal. Bezwaar kan tot en met {datum(stand.uitkomst.bezwaarTot)}.
-            </Mededeling>
-          )}
+          {stand.soort === 'vastgesteld' && <Mededeling soort="info">{watErNuIs(stand.uitkomst)}</Mededeling>}
         </div>
         {fout && (
           <Mededeling soort="fout" rol="alert">
@@ -107,7 +105,8 @@ export function JeugdVaststellenScherm({ id }: { id: string }) {
       {stand.soort === 'laden' && <Paragraph>Bezig met laden…</Paragraph>}
       {stand.soort === 'weg' && (
         <Mededeling soort="info">
-          Dit besluit wacht niet meer op vaststellen: het is al bekendgemaakt, of de consulent werkt er weer aan.
+          Dit besluit wacht niet meer op vaststellen: het is al vastgesteld, de consulent werkt er weer aan, of de ouder
+          heeft de aanvraag ingetrokken.
         </Mededeling>
       )}
       {stand.soort === 'niet gevonden' && (
@@ -123,6 +122,13 @@ export function JeugdVaststellenScherm({ id }: { id: string }) {
       {stand.soort === 'gevonden' && <TerVaststelling besluit={stand.besluit} onVaststellen={vaststellen} />}
     </>
   );
+}
+
+function watErNuIs({ dagtekening, bezwaarTot }: JeugdbesluitVastgesteld): string {
+  if (bezwaarTot === null) {
+    return `Het besluit is vastgesteld, met als dagtekening ${datum(dagtekening)}. De consulent verstuurt het per post; pas dan gaat de termijn voor bezwaar lopen.`;
+  }
+  return `Het besluit is vastgesteld en bekendgemaakt, met als dagtekening ${datum(dagtekening)}. De ouder leest het in het portaal. Bezwaar kan tot en met ${datum(bezwaarTot)}.`;
 }
 
 function TerVaststelling({
@@ -145,6 +151,8 @@ function TerVaststelling({
   }
 
   const { concept } = b;
+  const perPost = b.kanaal === 'post';
+  const metBericht = concept.redenNietViaBerichtenverkeer === null;
   const dag = (waarde: string | null) => (waarde === null ? 'niet ingevuld' : datum(waarde));
   return (
     <>
@@ -179,8 +187,8 @@ function TerVaststelling({
           <dt>Motivering</dt>
           <dd className="uitvoeringsplatform-vrije-tekst">{concept.motivering ?? 'niet ingevuld'}</dd>
           <dt>Toewijzing aan de aanbieder</dt>
-          {concept.redenNietViaBerichtenverkeer === null ? (
-            <dd>Na het vaststellen als bericht naar de aanbieder.</dd>
+          {metBericht ? (
+            <dd>Na het {perPost ? 'versturen van het besluit' : 'vaststellen'} als bericht naar de aanbieder.</dd>
           ) : (
             <dd className="uitvoeringsplatform-vrije-tekst">
               Zonder bericht. Reden van de consulent: {concept.redenNietViaBerichtenverkeer}
@@ -205,14 +213,14 @@ function TerVaststelling({
         <Woonplaatsgegevens woonplaats={b.woonplaats} />
       </Kaart>
       <VasteDelen vast={b.vast} />
-      <Kaart titel="Vaststellen en bekendmaken">
+      <Kaart titel={perPost ? 'Vaststellen' : 'Vaststellen en bekendmaken'}>
         {b.houdtTegen !== null ? (
           <Paragraph>Vaststellen kan nu niet. {waaromNietVaststellen(b.houdtTegen)}</Paragraph>
         ) : vraag ? (
           <Bevestiging
-            kop="Het besluit vaststellen en bekendmaken?"
+            kop={perPost ? 'Het besluit vaststellen?' : 'Het besluit vaststellen en bekendmaken?'}
             niveau={3}
-            ja="Ja, vaststellen en bekendmaken"
+            ja={perPost ? 'Ja, vaststellen' : 'Ja, vaststellen en bekendmaken'}
             bezig={bezig}
             onJa={() => void ja()}
             onAnnuleren={() => {
@@ -220,8 +228,10 @@ function TerVaststelling({
               focusNa(KNOP);
             }}
           >
-            De ouder krijgt het besluit als bericht in het portaal, met de dag van vandaag als dagtekening.{' '}
-            {concept.redenNietViaBerichtenverkeer === null && 'De toewijzing gaat daarna naar de aanbieder. '}
+            {perPost
+              ? 'De consulent verstuurt het besluit daarna per post, met de dag van vandaag als dagtekening. '
+              : 'De ouder krijgt het besluit als bericht in het portaal, met de dag van vandaag als dagtekening. '}
+            {metBericht && 'De toewijzing gaat daarna naar de aanbieder. '}
             Dit kan niet worden teruggedraaid.
           </Bevestiging>
         ) : (
@@ -229,8 +239,16 @@ function TerVaststelling({
             <Paragraph>
               Bij het vaststellen vraagt het systeem de gezagsbron opnieuw of de ouder nu het gezag heeft.
             </Paragraph>
+            {perPost && (
+              <Paragraph>
+                {(b.kind.leeftijd ?? 0) >= 12
+                  ? 'Het kind is twaalf of ouder. De ouder kan de aanvraag dan niet meer in het portaal bekijken.'
+                  : 'De ouder stemde niet in met berichten via het portaal.'}{' '}
+                Na het vaststellen verstuurt de consulent het besluit per post; pas dan is het bekendgemaakt.
+              </Paragraph>
+            )}
             <Button id={KNOP} purpose="primary" onClick={() => zetVraag(true)}>
-              Vaststellen en bekendmaken
+              {perPost ? 'Vaststellen' : 'Vaststellen en bekendmaken'}
             </Button>
           </>
         )}

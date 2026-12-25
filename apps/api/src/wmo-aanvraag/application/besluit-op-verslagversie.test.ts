@@ -3,6 +3,7 @@ import { parseGemeente } from '../../gemeente/gemeente.js';
 import { MeldingNietGevonden } from '../../wmo-melding/application/melding-inzien.js';
 import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { TESTBSN_A } from '../../testhulp/bsn.testhulp.js';
+import type { Besluitinrichting } from '../domain/conceptbeschikking.js';
 import { BeschikkingVoorbereiden } from './beschikking-voorbereiden.js';
 import { Besluiten } from './besluiten.js';
 import { StandVeranderd } from './dossier.js';
@@ -10,7 +11,8 @@ import { GeheugenAanvraagopslag } from './geheugen-aanvraagopslag.testhulp.js';
 import { BeschikkingVaststellen } from './vaststellen.js';
 
 // GC-192 tot en met GC-195 (docs/context/wmo-aanvraag/golden-cases/; ADR-0037, aanvulling 2026-12-23; #533): een
-// aanbieding en haar goedkeuring gelden voor één versie van het verslag. M-1 is van Kees (P-1), toegewezen aan C-15
+// aanbieding en haar goedkeuring gelden voor één versie van het verslag. GC-212 en GC-213 (aanvulling 2026-12-24; AUD-016): en voor de
+// toets en de ondertekening van dat moment. M-1 is van Kees (P-1), toegewezen aan C-15
 // (Fatima); aanvraag A-1; T-2 toetst en T-1 stelt vast. De ID's zijn synthetisch [A].
 const vlietdorp = parseGemeente('vlietdorp', ['vlietdorp']);
 const FATIMA = { id: 'C-15', gemeente: vlietdorp, rollen: ['consulent'] };
@@ -68,6 +70,11 @@ function opzet(toets: 'altijd' | 'nooit', verslag: 'met verslag' | 'zonder versl
   return {
     opslag,
     verstrek,
+    /** De beheerder wijzigt de instelling van de gemeente. */
+    stelIn: (anders: Partial<Besluitinrichting>) => {
+      if (opslag.instelling === undefined) throw new Error('De geheugenopslag heeft geen instelling');
+      opslag.instelling = { ...opslag.instelling, ...anders };
+    },
     voorbereiden: new BeschikkingVoorbereiden(opslag, nu),
     besluiten: new Besluiten(opslag, nu),
     vaststellen: new BeschikkingVaststellen(
@@ -348,6 +355,99 @@ describe('wat de consulent, de toetser en de besluitvormer meesturen', () => {
     await o.voorbereiden.aanbieden(FATIMA, 'M-1', { versie: 1, verslagversie: 2 });
 
     expect(await fout(o.besluiten.keurGoed(TOETSER, 'A-1', V1))).toMatchObject({ reden: 'concept veranderd' });
+  });
+});
+
+describe('R-028, R-029 en R-030: een andere toets of ondertekening laat de aanbieding vervallen', () => {
+  it('GC-212: een andere ondertekening na de goedkeuring: vaststellen geweigerd zonder gevolgen, opnieuw aanbieden en toetsen', async () => {
+    const o = opzet('altijd');
+    o.stelIn({ functie: 'teammanager Wmo', mandaatbesluit: 'Mandaatbesluit 2026 (synthetisch)' });
+    await goedgekeurd(o);
+    o.stelIn({ functie: 'afdelingshoofd', mandaatbesluit: 'Mandaatbesluit 2027 (synthetisch)' });
+    o.opslag.audit = [];
+
+    // 1.
+    expect(await fout(o.vaststellen.stelVast(BESLUITVORMER, 'A-1', V1))).toMatchObject({
+      reden: 'inrichting veranderd',
+    });
+    expect(o.gevolgen()).toEqual(NIETS);
+    expect(o.regels().map((r) => [r.actor, r.handeling, r.objectId])).toEqual([
+      ['T-1', 'vaststellen en bekendmaken geweigerd', 'A-1'],
+    ]);
+
+    // 2.
+    expect(await o.voorbereiden.inzien(FATIMA, 'M-1')).toMatchObject({
+      stand: 'aanbieding vervallen',
+      vervallenDoor: 'inrichting veranderd',
+    });
+    expect((await o.besluiten.lijst(BESLUITVORMER)).besluiten).toEqual([]);
+
+    // 3. Dezelfde tekst als nieuwe versie; de oude goedkeuring telt niet mee.
+    expect(await o.voorbereiden.aanbieden(FATIMA, 'M-1', V1)).toMatchObject({
+      stand: 'wacht op toets',
+      vervallenDoor: null,
+      concept: { versie: 2, ...CONCEPT },
+    });
+    const V2 = { versie: 2, verslagversie: 1 };
+    await o.besluiten.keurGoed(TOETSER, 'A-1', V2);
+    await o.vaststellen.stelVast(BESLUITVORMER, 'A-1', V2);
+    expect(o.gevolgen()).toEqual(BEKENDGEMAAKT);
+    const besluit = JSON.stringify(o.opslag.beschikkingen);
+    expect(besluit).toContain('afdelingshoofd');
+    expect(besluit).toContain('Mandaatbesluit 2027 (synthetisch)');
+    expect(besluit).not.toContain('teammanager Wmo');
+
+    // Daarna verandert een vastgesteld besluit niet meer mee.
+    o.stelIn({ functie: 'teammanager Wmo' });
+    expect(await o.voorbereiden.inzien(FATIMA, 'M-1')).toMatchObject({ stand: 'bekendgemaakt', vervallenDoor: null });
+  });
+
+  it('GC-213: een toets die er bij komt of wegvalt laat een aangeboden besluit niet ongemerkt door', async () => {
+    // 1. De toets valt weg terwijl het besluit erop wacht.
+    const weg = opzet('altijd');
+    await aangeboden(weg);
+    weg.stelIn({ toets: 'nooit' });
+    expect((await weg.besluiten.lijst(BESLUITVORMER)).besluiten).toEqual([]);
+    expect(await fout(weg.vaststellen.stelVast(BESLUITVORMER, 'A-1', V1))).toMatchObject({
+      reden: 'inrichting veranderd',
+    });
+    expect(weg.gevolgen()).toEqual(NIETS);
+    expect(await weg.voorbereiden.aanbieden(FATIMA, 'M-1', V1)).toMatchObject({ stand: 'wacht op vaststellen' });
+
+    // 2. De toets komt erbij terwijl het besluit op vaststellen wacht.
+    const erbij = opzet('nooit');
+    await aangeboden(erbij);
+    erbij.stelIn({ toets: 'altijd' });
+    expect((await erbij.besluiten.lijst(TOETSER)).besluiten).toEqual([]);
+    expect(await fout(erbij.besluiten.keurGoed(TOETSER, 'A-1', V1))).toMatchObject({ reden: 'inrichting veranderd' });
+    expect(erbij.opslag.toetsen).toEqual([]);
+    expect(await erbij.voorbereiden.aanbieden(FATIMA, 'M-1', V1)).toMatchObject({ stand: 'wacht op toets' });
+
+    // 3. Teruggezet zonder opnieuw aan te bieden: wat er was aangeboden, klopt weer.
+    const terug = opzet('altijd');
+    await goedgekeurd(terug);
+    terug.stelIn({ toets: 'nooit' });
+    terug.stelIn({ toets: 'altijd' });
+    await terug.vaststellen.stelVast(BESLUITVORMER, 'A-1', V1);
+    expect(terug.gevolgen()).toEqual(BEKENDGEMAAKT);
+  });
+
+  it('veranderde ook het verslag, dan heet het `verslag veranderd`', async () => {
+    const o = opzet('altijd');
+    await goedgekeurd(o);
+    o.stelIn({ functie: 'afdelingshoofd' });
+    o.verstrek(2);
+    expect(await o.voorbereiden.inzien(FATIMA, 'M-1')).toMatchObject({ vervallenDoor: 'verslag veranderd' });
+    expect(await fout(o.vaststellen.stelVast(BESLUITVORMER, 'A-1', V1))).toMatchObject(VERSLAG_VERANDERD);
+  });
+
+  it('een aanbieding van vóór migratie 0066 volgt de instelling van nu, zoals toen', async () => {
+    const o = opzet('altijd');
+    await goedgekeurd(o);
+    o.opslag.aanbiedingen = o.opslag.aanbiedingen.map((a) => ({ ...a, inrichting: null }));
+    o.stelIn({ functie: 'afdelingshoofd' });
+    await o.vaststellen.stelVast(BESLUITVORMER, 'A-1', V1);
+    expect(o.gevolgen()).toEqual(BEKENDGEMAAKT);
   });
 });
 

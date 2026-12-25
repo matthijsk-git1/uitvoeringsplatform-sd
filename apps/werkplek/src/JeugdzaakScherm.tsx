@@ -7,10 +7,11 @@ import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
 import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { useCallback, useEffect, useState } from 'react';
-import { haalJeugdzaak, type Jeugdzaak, pakJeugdaanvraagOp } from './bff/jeugd';
+import { haalJeugdzaak, isVastgesteld, type Jeugdzaak, pakJeugdaanvraagOp } from './bff/jeugd';
 import { useFocusNa } from './focus-na';
 import { JeugdDossier } from './JeugdDossier';
 import { JeugdGezag, JeugdToegang } from './JeugdGezag';
+import { JeugdIntrekken } from './JeugdIntrekken';
 import { JeugdTaken } from './JeugdTaken';
 import { JeugdToewijzing } from './JeugdToewijzing';
 import { JeugdWoonplaats } from './JeugdWoonplaats';
@@ -126,7 +127,7 @@ export function JeugdzaakScherm({ id }: { id: string }) {
                 <dt>Berichten via het portaal</dt>
                 <dd>{zaak.instemmingPortaal ? 'ja' : 'nee'}</dd>
               </dl>
-              <StaatHetBesluitStraksInDeWeg zaak={zaak} />
+              <HoeHetBesluitAankomt zaak={zaak} />
             </Kaart>
             <JeugdGezag zaak={zaak} onAfloop={(b) => void naHandeling(b)} />
             <JeugdWoonplaats zaak={zaak} onAfloop={(b) => void naHandeling(b)} />
@@ -138,12 +139,16 @@ export function JeugdzaakScherm({ id }: { id: string }) {
                 <dd>{zaak.voorziening}</dd>
                 <dt>Ontvangen op</dt>
                 <dd>{datum(zaak.datumVanOntvangst)}</dd>
-                <dt>Besluit uiterlijk</dt>
-                <dd>{datumOfOnbekend(zaak.beslissing.einddatum)}</dd>
+                {zaak.intrekking === null && (
+                  <>
+                    <dt>Besluit uiterlijk</dt>
+                    <dd>{datumOfOnbekend(zaak.beslissing.einddatum)}</dd>
+                  </>
+                )}
                 <dt>Stand van het besluit</dt>
                 <dd>{zaak.besluit}</dd>
               </dl>
-              <p className="uitvoeringsplatform-uitleg">{zaak.beslissing.uitleg}</p>
+              {zaak.intrekking === null && <p className="uitvoeringsplatform-uitleg">{zaak.beslissing.uitleg}</p>}
             </Kaart>
             <Kaart variant="overzicht" titel="Beoordelen en besluiten">
               <ul className="zaak__links">
@@ -158,6 +163,7 @@ export function JeugdzaakScherm({ id }: { id: string }) {
                 </li>
               </ul>
             </Kaart>
+            <JeugdIntrekken zaak={zaak} onAfloop={(b) => void naHandeling(b)} />
             <JeugdToegang zaak={zaak} onAfloop={(b) => void naHandeling(b)} />
             <JeugdDossier zaak={zaak} onAfloop={(b) => void naHandeling(b)} />
           </div>
@@ -167,21 +173,21 @@ export function JeugdzaakScherm({ id }: { id: string }) {
   );
 }
 
-/** Wat het vaststellen straks tegenhoudt, zodat de consulent het niet pas op het eind hoort (R-039 en R-043 van jeugd). */
-function StaatHetBesluitStraksInDeWeg({ zaak }: { zaak: Jeugdzaak }) {
-  if (zaak.besluit === 'bekendgemaakt') return null;
+/** Hoe het besluit de ouder straks bereikt, zodat de consulent het niet pas op het eind hoort (R-039 en R-043 van jeugd). */
+function HoeHetBesluitAankomt({ zaak }: { zaak: Jeugdzaak }) {
+  if (isVastgesteld(zaak.besluit) || zaak.intrekking !== null) return null;
   return (
     <>
       {!zaak.instemmingPortaal && (
         <p className="uitvoeringsplatform-uitleg">
-          De ouder stemde niet in met berichten via het portaal. Het besluit kan daarom nog niet worden bekendgemaakt:
-          per post kan nog niet.
+          De ouder stemde niet in met berichten via het portaal. Het besluit gaat daarom per post: na het vaststellen
+          druk je de brief af en leg je vast wanneer hij is verstuurd.
         </p>
       )}
       {zaak.kind.wordtTwaalfOp !== null && (
         <p className="uitvoeringsplatform-uitleg">
-          Het kind wordt twaalf op {datum(zaak.kind.wordtTwaalfOp)}. Vanaf die dag kan het besluit nog niet worden
-          vastgesteld, en ziet de ouder de aanvraag niet meer in het portaal.
+          Het kind wordt twaalf op {datum(zaak.kind.wordtTwaalfOp)}. Vanaf die dag ziet de ouder de aanvraag niet meer
+          in het portaal{zaak.instemmingPortaal && ', en gaat het besluit per post'}.
         </p>
       )}
     </>

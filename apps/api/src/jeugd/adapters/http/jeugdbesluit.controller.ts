@@ -2,9 +2,10 @@ import { Body, Controller, Get, HttpCode, Inject, Param, Post, Put } from '@nest
 import { z } from 'zod';
 import { HuidigeGebruiker, Rollen, ToegangInUseCase } from '../../../authenticatie/decorators.js';
 import type { Gebruiker } from '../../../authenticatie/token-controle.js';
+import { type Besluitbrief, BesluitPerPost, type JeugdbesluitVerzonden } from '../../application/besluit-per-post.js';
 import { type BesluitVoorDeConsulent, BesluitVoorbereiden } from '../../application/besluit-voorbereiden.js';
 import {
-  type JeugdbesluitBekendgemaakt,
+  type JeugdbesluitVastgesteld,
   Jeugdbesluiten,
   type JeugdbesluitInDeLijst,
   type JeugdbesluitTerVaststelling,
@@ -32,11 +33,13 @@ const conceptSchema = z.strictObject({
 const versieSchema = z.strictObject({ versie });
 const gezienSchema = z.strictObject({ versie, beoordelingsversie: versie });
 const opnieuwSchema = z.strictObject({ telefoon: keuze });
+// De inhoud toetst de use case (422 met de reden).
+const verzendingSchema = z.strictObject({ dag: keuze });
 const taakSchema = z.strictObject({ taak: keuze });
 
 /**
  * Het besluit bij een aanvraag jeugdhulp (R-043 in docs/context/jeugd/regels.md): de jeugdconsulent bereidt het voor en biedt het
- * aan, de jeugdbesluitvormer stelt het vast en maakt het bekend. De lijst eist de rol (403); op één aanvraag beslist de use
+ * aan, de jeugdbesluitvormer stelt het vast. Gaat het per post, dan verstuurt de consulent het daarna. De lijst eist de rol (403); op één aanvraag beslist de use
  * case, zodat elke weigering een 404 met een auditregel is.
  */
 @Controller('jeugd')
@@ -44,6 +47,7 @@ export class JeugdbesluitController {
   constructor(
     @Inject(BesluitVoorbereiden) private readonly voorbereiden: BesluitVoorbereiden,
     @Inject(Jeugdbesluiten) private readonly besluiten: Jeugdbesluiten,
+    @Inject(BesluitPerPost) private readonly perPost: BesluitPerPost,
     @Inject(ToewijzingOpnieuwVersturen) private readonly opnieuw: ToewijzingOpnieuwVersturen,
   ) {}
 
@@ -80,6 +84,32 @@ export class JeugdbesluitController {
     const aanvraag = leesId(id);
     const { versie: gezien } = lees(versieSchema, body);
     return metHttpFout(() => this.voorbereiden.biedAan(gebruiker, aanvraag, gezien));
+  }
+
+  /**
+   * De brief met het vastgestelde besluit, om af te drukken; het gezag wordt nu opnieuw opgevraagd. POST, want de toets wordt
+   * vastgelegd. 409 als er niets te versturen is.
+   */
+  @Post('aanvragen/:id/besluit/brief')
+  @HttpCode(200)
+  @ToegangInUseCase()
+  openBrief(@HuidigeGebruiker() gebruiker: Gebruiker, @Param('id') id: unknown): Promise<Besluitbrief> {
+    const aanvraag = leesId(id);
+    return metHttpFout(() => this.perPost.openBrief(gebruiker, aanvraag));
+  }
+
+  /** De dag waarop de brief op de post ging: die maakt het besluit bekend. Eén keer; 422 als de dag niet kan. */
+  @Post('aanvragen/:id/besluit/verzending')
+  @HttpCode(200)
+  @ToegangInUseCase()
+  legVerzendingVast(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('id') id: unknown,
+    @Body() body: unknown,
+  ): Promise<JeugdbesluitVerzonden> {
+    const aanvraag = leesId(id);
+    const { dag } = lees(verzendingSchema, body);
+    return metHttpFout(() => this.perPost.legVerzendingVast(gebruiker, aanvraag, dag));
   }
 
   /** Een nieuw bericht voor de aanbieder bij dezelfde toewijzing (R-045); 409 als er niets te versturen is. */
@@ -125,7 +155,8 @@ export class JeugdbesluitController {
   }
 
   /**
-   * Vaststellen en bekendmaken in één handeling; het gezag wordt nu opnieuw opgevraagd. 409 als het concept of de beoordeling
+   * Vaststellen, en met instemming voor het portaal meteen bekendmaken; anders is `bezwaarTot` null en verstuurt de consulent het
+   * besluit per post. Het gezag wordt nu opnieuw opgevraagd. 409 als het concept of de beoordeling
    * intussen veranderde.
    */
   @Post('besluiten/:id/vaststellen')
@@ -135,7 +166,7 @@ export class JeugdbesluitController {
     @HuidigeGebruiker() gebruiker: Gebruiker,
     @Param('id') id: unknown,
     @Body() body: unknown,
-  ): Promise<JeugdbesluitBekendgemaakt> {
+  ): Promise<JeugdbesluitVastgesteld> {
     const aanvraag = leesId(id);
     const gezien = lees(gezienSchema, body);
     return metHttpFout(() => this.besluiten.stelVast(gebruiker, aanvraag, gezien));

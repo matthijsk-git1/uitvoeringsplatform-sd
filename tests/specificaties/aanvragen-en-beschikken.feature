@@ -44,6 +44,9 @@
 #   - "Nog in behandeling" is "nog niet afgerond": zonder oppakken is de status van de melding `nieuw` (R-004).
 # Toegevoegd op 2026-12-23 (AUD-001, #533; ADR-0037, aanvulling; GC-192 tot en met GC-195): de twee scenario's over een
 #   nieuwe versie van het verslag na de goedkeuring. De bestaande scenario's zijn niet veranderd.
+# Toegevoegd op 2026-12-23 (AUD-004; ADR-0037, aanvulling "later alsnog instemmen"; GC-201): "Alsnog kiezen voor het
+#   portaal voordat het besluit er is". Marieke mag nooit instemmen; dit scenario gebruikt daarom Karel. Een instemming
+#   blijft staan, dus de eerste stap haalt weg wat een eerdere run bij Karel vastlegde.
 # [Q] Open bij dit concept, voor Matthijs:
 #   1. Het doel `aanvraag doen` voor de inwoner (R-025) is een voorstel.
 #   2. Of de kennisgeving de laatste dag van de bezwaartermijn noemt of alleen "zes weken" (R-030). Het scenario
@@ -213,17 +216,57 @@ Functionaliteit: Aanvragen en beschikken
     Dan heeft "Anita" een bericht "beschikking"
     En legt de beschikking vast dat er geen toets gold
 
-  # R-030, R-027; B-007 art. 2:8 en 3:40 [F]; besluit 9 [P]. GC-152. Voorstel: API en browser.
-  Scenario: Zonder instemming met het portaal kan de beschikking nog niet worden bekendgemaakt
+  # R-030, R-027; B-007 art. 2:8 en 3:40 [F]; ADR-0037, aanvulling 2026-12-23 [P]. GC-152. API en browser.
+  Scenario: Zonder instemming met het portaal is de beschikking vastgesteld, maar nog niet bekendgemaakt
     Gegeven "Marieke" heeft zich gemeld zonder in te stemmen met berichten via het portaal
     En de melding van "Marieke" is toegewezen aan "Fatima"
     En de onderzoekstermijn bij de melding van "Marieke" is verstreken zonder verslag
     En voor "Marieke" is een aanvraag geregistreerd en een conceptbeschikking goedgekeurd
-    Als "Tara" probeert de beschikking vast te stellen en bekend te maken
-    Dan wordt dat geweigerd omdat bekendmaken per post nog niet mogelijk is
+    Als "Tara" de beschikking vaststelt voor verzending per post
+    Dan heeft "Fatima" bij de melding van "Marieke" een open taak "besluit versturen"
     En heeft "Marieke" geen bericht "beschikking"
+    En is er geen toewijzing bij de beschikking
     En staat de melding van "Marieke" nog in de werkvoorraad met de termijn "beslistermijn"
-    En staat de geweigerde poging van "Tara" in de audittrail van gemeente "Vlietdorp"
+    En staat in de audittrail van gemeente "Vlietdorp" dat "Tara" de beschikking heeft vastgesteld, met doel "besluit nemen"
+
+  # R-030, R-004, R-031; B-007 art. 2:8 en 3:41 [F]; ADR-0037, aanvulling 2026-12-23 [P]. GC-199. API en browser.
+  Scenario: Een beschikking per post bekendmaken
+    Gegeven "Marieke" heeft zich gemeld zonder in te stemmen met berichten via het portaal
+    En de melding van "Marieke" is toegewezen aan "Fatima"
+    En de onderzoekstermijn bij de melding van "Marieke" is verstreken zonder verslag
+    En voor "Marieke" is een aanvraag geregistreerd en een conceptbeschikking goedgekeurd
+    En "Tara" heeft de beschikking vastgesteld voor verzending per post
+    Als "Fatima" de brief met de beschikking opent en vastlegt dat hij vandaag is verstuurd
+    Dan ziet "Marieke" bij haar melding dat het besluit vandaag per post is verstuurd
+    En heeft "Marieke" geen bericht "beschikking"
+    En is de melding van "Marieke" afgerond en staat ze niet meer in de werkvoorraad van "Fatima"
+    En is er één toewijzing bij de beschikking, met één toewijzingsnummer
+    En staat in de audittrail van gemeente "Vlietdorp" dat "Fatima" de verzending heeft vastgelegd, met doel "besluit voorbereiden"
+
+  # R-025, R-030; B-007 art. 2:8 en 3:41 [F]; ADR-0037, aanvulling "later alsnog instemmen" [P]. GC-201. API en browser.
+  Scenario: Alsnog kiezen voor het portaal voordat het besluit er is
+    Gegeven inwoner "Karel" woont in gemeente "Vlietdorp"
+    En "Karel" heeft nog nooit ingestemd met berichten via het portaal
+    En "Karel" heeft zich gemeld zonder in te stemmen met berichten via het portaal
+    En de melding van "Karel" is toegewezen aan "Fatima"
+    En de onderzoekstermijn bij de melding van "Karel" is verstreken zonder verslag
+    En voor "Karel" is een aanvraag geregistreerd en een conceptbeschikking goedgekeurd
+    Als "Karel" bij zijn aanvraag alsnog kiest voor berichten in het portaal
+    En "Tara" de beschikking vaststelt en bekendmaakt
+    Dan heeft "Karel" een bericht "beschikking"
+    En staat in de audittrail van gemeente "Vlietdorp" dat "Karel" alsnog instemde met het portaal, met doel "aanvraag doen"
+
+  # R-048, R-004, R-021; B-007 art. 1:3 lid 3 en 2:8 [F]; ADR-0045 [P]. GC-203. API en browser.
+  Scenario: De inwoner trekt de aanvraag in voordat het besluit er is
+    Gegeven een conceptbeschikking voor "Kees" van "Fatima" is goedgekeurd door "Tara"
+    Als "Fatima" vastlegt dat "Kees" de aanvraag vandaag per telefoon introk
+    Dan ziet "Kees" bij zijn melding dat de aanvraag vandaag is ingetrokken
+    En heeft "Kees" een bericht "aanvraag ingetrokken" met vandaag als dag
+    En heeft "Kees" geen bericht "beschikking"
+    En is de melding van "Kees" afgerond en staat ze niet meer in de werkvoorraad van "Fatima"
+    En ziet "Tara" de zaak van "Kees" niet in de lijst Besluiten
+    En is er geen toewijzing bij de beschikking
+    En staat in de audittrail van gemeente "Vlietdorp" dat "Fatima" het intrekken heeft vastgelegd, met doel "besluit voorbereiden"
 
   # R-028, R-029, R-030; ADR-0037, aanvulling 2026-12-23 [P]. GC-192. API en browser: Tara heeft het scherm al open.
   Scenario: Een nieuwe versie van het verslag laat de goedkeuring vervallen

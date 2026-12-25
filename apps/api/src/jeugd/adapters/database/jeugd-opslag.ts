@@ -1,10 +1,12 @@
-import type { Transaction } from 'kysely';
+import { sql, type Transaction } from 'kysely';
 import { auditrij } from '../../../audit/audittrail.js';
 import { vertaalLockTimeout } from '../../../bezet/lock-timeout.js';
 import type { Schema } from '../../../database/schema.js';
 import { MEDIATYPEN } from '../../../documentinhoud/domain/inhoud.js';
 import type { GemeenteId } from '../../../gemeente/gemeente.js';
 import type { GemeenteDatabases } from '../../../gemeente/gemeente-databases.js';
+import { isDubbeleInzending } from '../../../inzending/dubbele-inzending.js';
+import { InzendingBestaatAl } from '../../../inzending/inzending.js';
 import { kalenderdatum } from '../../../kalender/domain/kalenderdatum.js';
 import { isDubbelBsn, personenopslagIn } from '../../../personen/adapters/database/personen-opslag.js';
 import { BsnBestaatAl } from '../../../personen/application/personenopslag.js';
@@ -55,17 +57,32 @@ export const aanvragenVanJeugd = (trx: Transaction<Schema>) =>
     .selectFrom('jeugdaanvraag as a')
     .innerJoin('jeugdbetrokkenheid as j', (join) => join.onRef('j.aanvraag', '=', 'a.id').on('j.rol', '=', 'jeugdige'))
     .innerJoin('jeugdbetrokkenheid as o', (join) => join.onRef('o.aanvraag', '=', 'a.id').on('o.rol', '=', 'aanvrager'))
-    .select([
+    .leftJoin('jeugdinstemming as i', 'i.aanvraag', 'a.id')
+    .select((eb) => [
       'a.id',
       'a.team',
       'a.ontvangen_op',
       'a.datum_van_ontvangst',
       'a.voorziening',
       'a.hulpvraag',
-      'a.instemming_portaal_op',
+      // Bij het aanvragen gegeven, of later alsnog (R-037).
+      eb.fn.coalesce('a.instemming_portaal_op', 'i.tijdstip').as('instemming_portaal_op'),
       'j.persoon as jeugdige',
       'o.persoon as aanvrager',
     ]);
+
+/** De lock van elke schrijvende handeling op een aanvraag. De app-rol wijzigt hier niets, dus geen rij-lock. */
+export async function vergrendelJeugdaanvraag(trx: Transaction<Schema>, aanvraag: string): Promise<void> {
+  await sql`select pg_advisory_xact_lock(hashtextextended(${`jeugdaanvraag:${aanvraag}`}, 0))`.execute(trx);
+}
+
+/** De lock op een ouder en een kind, van wie een blokkade vastlegt en van wie daarop beslist. */
+export async function vergrendelJeugdblokkade(
+  trx: Transaction<Schema>,
+  { ouder, jeugdige }: { readonly ouder: string; readonly jeugdige: string },
+): Promise<void> {
+  await sql`select pg_advisory_xact_lock(hashtextextended(${`jeugdblokkade:${ouder}:${jeugdige}`}, 0))`.execute(trx);
+}
 
 /** De laatste vastlegging over een blokkade; opgeheven telt als geen blokkade. */
 export const blokkadeVan = (trx: Transaction<Schema>, ouder: string, jeugdige: string) =>
@@ -189,8 +206,16 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdopslag {
           voorziening: a.voorziening,
           hulpvraag: a.hulpvraag,
           instemming_portaal_op: a.instemmingPortaalOp,
+          inzending: a.inzending ?? null,
         })
         .execute();
+    },
+    aanvraagBijInzending: async (inzending) => {
+      const rij = await aanvragenVanJeugd(trx)
+        .select('a.instemming_portaal_op as bij_het_aanvragen')
+        .where('a.inzending', '=', inzending)
+        .executeTakeFirst();
+      return rij && { ...aanvraagUit(rij), instemmingPortaal: rij.bij_het_aanvragen !== null };
     },
     voegBetrokkenheidToe: async (b) => {
       await trx
@@ -228,6 +253,31 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdopslag {
       const rij = await berichten(trx).where('id', '=', id).executeTakeFirst();
       return rij && berichtUit(rij);
     },
+    besluitPerPost: async (aanvraag) => {
+      const rij = await trx
+        .selectFrom('jeugdbesluit as b')
+        .innerJoin('jeugdbesluit_verzending as v', 'v.aanvraag', 'b.aanvraag')
+        .select(['b.dagtekening', 'v.verzonden_op'])
+        .where('b.aanvraag', '=', aanvraag)
+        .executeTakeFirst();
+      return rij && { dagtekening: rij.dagtekening, verzondenOp: rij.verzonden_op };
+    },
+    vergrendelAanvraag: (aanvraag) => vergrendelJeugdaanvraag(trx, aanvraag),
+    vergrendelBlokkade: (wie) => vergrendelJeugdblokkade(trx, wie),
+    isVastgesteld: async (aanvraag) =>
+      (await trx.selectFrom('jeugdbesluit').select('aanvraag').where('aanvraag', '=', aanvraag).executeTakeFirst()) !==
+      undefined,
+    intrekking: async (aanvraag) => {
+      const rij = await trx
+        .selectFrom('jeugdintrekking')
+        .select('ingetrokken_op')
+        .where('aanvraag', '=', aanvraag)
+        .executeTakeFirst();
+      return rij && { ingetrokkenOp: rij.ingetrokken_op };
+    },
+    voegInstemmingToe: async (instemming) => {
+      await trx.insertInto('jeugdinstemming').values(instemming).execute();
+    },
     voegBerichtToe: (b) => voegBerichtToe(trx, b),
     schrijfAudit: async (regel) => {
       await trx.insertInto('audit').values(auditrij(gemeente, regel)).execute();
@@ -237,13 +287,14 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdopslag {
 
 /**
  * Geen databasefout doorgeven: het detail kan de rij noemen, met een BSN of de hulpvraag (JG-I9). Daarom ook geen `cause`.
- * Een lock die te lang wacht wordt `MeldingBezet`, een dubbel BSN `BsnBestaatAl`.
+ * Een lock die te lang wacht wordt `MeldingBezet`, een dubbel BSN `BsnBestaatAl`, een dubbele sleutel `InzendingBestaatAl`.
  */
 export async function zonderDatabasefout<T>(werk: () => Promise<T>): Promise<T> {
   try {
     return await vertaalLockTimeout(werk);
   } catch (fout) {
     if (isDubbelBsn(fout)) throw new BsnBestaatAl();
+    if (isDubbeleInzending(fout, 'jeugdaanvraag')) throw new InzendingBestaatAl();
     if (typeof fout === 'object' && fout !== null && 'code' in fout && 'severity' in fout) {
       const { code, constraint } = fout as { code?: unknown; constraint?: unknown };
       // eslint-disable-next-line preserve-caught-error -- zie hierboven

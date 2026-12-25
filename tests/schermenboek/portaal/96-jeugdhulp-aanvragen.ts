@@ -81,6 +81,14 @@ export const scherm: Scherm = {
       klaar: (pagina) => pagina.getByRole('alert').getByText(/Uw aanvraag kon niet worden verstuurd/),
     },
     {
+      naam: 'al-ontvangen',
+      beschrijving: 'De eerste poging kwam aan, en daarna veranderde de ouder nog iets (409, ADR-0046)',
+      adres,
+      bff: formulier({ status: 409, lichaam: { reden: 'al ontvangen' } }),
+      handeling: verstuur,
+      klaar: (pagina) => pagina.getByRole('alert').getByText(/^Uw aanvraag was al ontvangen/),
+    },
+    {
       naam: 'fout',
       beschrijving: 'De kinderen konden niet worden opgehaald',
       adres,

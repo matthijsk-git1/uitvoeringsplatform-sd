@@ -13,7 +13,12 @@ const voorzieningen = [
 ];
 
 /** Nog geen aanvraag: de lijst om uit te kiezen; de inwoner stemde in met berichten via het portaal. */
-export const nogGeenAanvraag: EigenAanvraag = { aanvraag: null, voorzieningen, instemmingPortaal: true };
+export const nogGeenAanvraag: EigenAanvraag = {
+  aanvraag: null,
+  voorzieningen,
+  instemmingPortaal: true,
+  kanNogInstemmen: false,
+};
 
 /** Nog geen aanvraag, en de inwoner stemde niet in met berichten via het portaal (besluit 9). */
 export const nogGeenAanvraagZonderInstemming: EigenAanvraag = { ...nogGeenAanvraag, instemmingPortaal: false };
@@ -29,16 +34,57 @@ export const aanvraagGedaan: EigenAanvraag = {
       uitleg:
         'De gemeente beslist uiterlijk op 1 december 2026: twee weken na de aanvraag van 17 november 2026 (Wmo 2015, art. 2.3.5 lid 2).',
     },
-    besluitBekendgemaaktOp: null,
+    besluit: null,
+    intrekking: null,
   },
   voorzieningen,
   instemmingPortaal: true,
+  kanNogInstemmen: false,
+};
+
+/** Aangevraagd zonder in te stemmen met berichten via het portaal: dat kan nog tot het besluit is vastgesteld. */
+export const aanvraagZonderInstemming: EigenAanvraag = {
+  ...aanvraagGedaan,
+  instemmingPortaal: false,
+  kanNogInstemmen: true,
 };
 
 /** Het besluit is bekendgemaakt; de beschikking staat bij de berichten (R-030). */
 export const aanvraagMetBesluit: EigenAanvraag = {
   ...aanvraagGedaan,
-  aanvraag: aanvraagGedaan.aanvraag && { ...aanvraagGedaan.aanvraag, besluitBekendgemaaktOp: '2026-11-24' },
+  aanvraag: aanvraagGedaan.aanvraag && {
+    ...aanvraagGedaan.aanvraag,
+    besluit: { dagtekening: '2026-11-24', bekendgemaaktOp: '2026-11-24', kanaal: 'portaal' },
+  },
+};
+
+/** Zonder instemming met het portaal: het besluit ging per post, een dag na het vaststellen (R-030). */
+export const aanvraagMetBesluitPerPost: EigenAanvraag = {
+  ...aanvraagGedaan,
+  aanvraag: aanvraagGedaan.aanvraag && {
+    ...aanvraagGedaan.aanvraag,
+    besluit: { dagtekening: '2026-11-24', bekendgemaaktOp: '2026-11-25', kanaal: 'post' },
+  },
+  instemmingPortaal: false,
+};
+
+/** De inwoner trok de aanvraag in; de bevestiging staat bij de berichten (R-048). */
+export const aanvraagIngetrokken: EigenAanvraag = {
+  ...aanvraagGedaan,
+  aanvraag: aanvraagGedaan.aanvraag && {
+    ...aanvraagGedaan.aanvraag,
+    intrekking: { ingetrokkenOp: '2026-11-20', kanaal: 'portaal' },
+  },
+};
+
+/** Ingetrokken zonder instemming met het portaal: de bevestiging komt per post (R-048). */
+export const aanvraagIngetrokkenPerPost: EigenAanvraag = {
+  ...aanvraagGedaan,
+  aanvraag: aanvraagGedaan.aanvraag && {
+    ...aanvraagGedaan.aanvraag,
+    intrekking: { ingetrokkenOp: '2026-11-20', kanaal: 'post' },
+  },
+  instemmingPortaal: false,
 };
 
 /** De aanvraag bij een oude zaak: de uiterste beslisdatum is niet te bepalen (#505). */

@@ -1,11 +1,15 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { App } from './App';
-import { gebruikNepBff } from './test/nep-bff';
+import { beschrijvingVan } from './test/beschrijving';
+import { gebruikNepBff, type NepAntwoord } from './test/nep-bff';
 import { aangevraagd } from './voorbeelden/aangevraagd';
 import {
   aanvraagGedaan,
   aanvraagMetBesluit,
+  aanvraagIngetrokken,
+  aanvraagIngetrokkenPerPost,
+  aanvraagMetBesluitPerPost,
   nogGeenAanvraag,
   nogGeenAanvraagZonderInstemming,
 } from './voorbeelden/aanvraag';
@@ -46,12 +50,13 @@ describe('een aanvraag doen (R-025)', () => {
     );
   });
 
-  it('zonder instemming: het portaal zegt dat het besluit nog niet via Mijn Wmo kan komen (besluit 9)', async () => {
+  it('zonder instemming: het portaal zegt dat het besluit per post komt (R-030)', async () => {
     opAanvragen(nogGeenAanvraagZonderInstemming);
 
     expect(
       await screen.findByText(/U heeft nog niet ingestemd met berichten van de gemeente via Mijn Wmo/),
     ).toBeTruthy();
+    expect(screen.getByText(/Zonder uw instemming krijgt u het besluit op uw aanvraag per post\./)).toBeTruthy();
     const vakje = screen.getByRole<HTMLInputElement>('checkbox', {
       name: 'Ik ontvang berichten van de gemeente via Mijn Wmo',
     });
@@ -103,6 +108,20 @@ describe('een aanvraag doen (R-025)', () => {
     expect(bff.verzoeken.filter((v) => v.methode === 'POST')).toEqual([]);
   });
 
+  // Een schermlezer leest bij de focus de fout voor, als beschrijving van de groep (WCAG 4.1.3, AUD-057).
+  it('bevestigen zonder keuze zet de focus op de eerste keuze, met de fout erbij, ook bij een tweede poging', async () => {
+    opAanvragen();
+    const knop = await screen.findByRole('button', { name: 'Aanvraag bevestigen' });
+    const groep = screen.getByRole('group', { name: 'Wat vraagt u aan?' });
+
+    for (let poging = 0; poging < 2; poging += 1) {
+      knop.focus();
+      fireEvent.click(knop);
+      await waitFor(() => expect(document.activeElement).toBe(within(groep).getAllByRole('radio')[0]));
+      expect(beschrijvingVan(groep)).toContain('Kies wat u aanvraagt.');
+    }
+  });
+
   it('bevestigen: de voorziening met de CSRF-header; daarna de ontvangstbevestiging met tijdstip en uiterste datum', async () => {
     bff.routes[`POST ${AANVRAAG}`] = () => ({ status: 201, lichaam: aangevraagd });
     opAanvragen();
@@ -149,6 +168,14 @@ describe('een aanvraag doen (R-025)', () => {
 
     expect(await screen.findByRole('heading', { level: 1, name: 'U heeft al een aanvraag gedaan' })).toBeTruthy();
     expect(screen.getByText(/U heeft op 17 november 2026 hulp bij het huishouden aangevraagd\./)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Aanvraag bevestigen' })).toBeNull();
+  });
+
+  it('de aanvraag is ingetrokken: geen beslisdatum en geen formulier, wel hoe het verder kan (R-048)', async () => {
+    opAanvragen(aanvraagIngetrokken);
+
+    expect(await screen.findByText(/^Deze aanvraag is ingetrokken\. .+ een nieuwe melding doen\.$/)).toBeTruthy();
+    expect(screen.queryByText(/De gemeente beslist uiterlijk/)).toBeNull();
     expect(screen.queryByRole('button', { name: 'Aanvraag bevestigen' })).toBeNull();
   });
 
@@ -230,6 +257,32 @@ describe('het blok Aanvraag bij "mijn zaak" (R-025, R-030)', () => {
     );
   });
 
+  it('het besluit ging per post: de dag van verzending, en geen link naar een bericht (GC-199)', async () => {
+    opDeZaak({ ...zaak, status: 'afgerond' }, aanvraagMetBesluitPerPost);
+
+    expect(await screen.findByText(/^De gemeente heeft op 24 november 2026 een besluit genomen/)).toBeTruthy();
+    expect(screen.getByText(/op 25 november 2026 per post naar u verstuurd\./)).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Lees het besluit bij uw berichten' })).toBeNull();
+  });
+
+  it('ingetrokken (R-048): de dag, dat er geen besluit komt, en waar de bevestiging staat; geen beslisdatum', async () => {
+    opDeZaak({ ...zaak, status: 'afgerond' }, aanvraagIngetrokken);
+
+    expect(
+      await screen.findByText(/^U heeft deze aanvraag op 20 november 2026 ingetrokken\. U krijgt er/),
+    ).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Lees de bevestiging bij uw berichten' })).toBeTruthy();
+    expect(screen.queryByText(/De gemeente beslist uiterlijk/)).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Aanvraag doen' })).toBeNull();
+  });
+
+  it('ingetrokken zonder instemming met het portaal: de bevestiging komt per brief', async () => {
+    opDeZaak({ ...zaak, status: 'afgerond' }, aanvraagIngetrokkenPerPost);
+
+    expect(await screen.findByText(/De gemeente stuurt u hierover een brief\.$/)).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Lees de bevestiging bij uw berichten' })).toBeNull();
+  });
+
   it('de aanvraag kon niet worden opgehaald: een melding in het blok, de rest van de zaak blijft', async () => {
     window.history.replaceState({}, '', `/meldingen/${zaak.id}`);
     bff.routes[`GET /api/portaal/meldingen/${zaak.id}`] = () => ({ status: 200, lichaam: zaak });
@@ -238,5 +291,37 @@ describe('het blok Aanvraag bij "mijn zaak" (R-025, R-030)', () => {
 
     expect(await screen.findByText(/Of u al een aanvraag heeft gedaan, kon niet worden opgehaald/)).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Melding van 20 oktober 2026' })).toBeTruthy();
+    expect(screen.queryByText(/^U kunt (nu )?een aanvraag doen/)).toBeNull();
+  });
+
+  // LES-0030: "u kunt een aanvraag doen" staat er pas als vaststaat dat er geen aanvraag is.
+  it.each([
+    ['het onderzoek is klaar', zaak],
+    ['het onderzoek loopt nog', zaakZonderVerslag],
+  ])('zolang de aanvraag wordt opgehaald (%s): laden, en nog niets over aanvragen', async (_, eigenZaak) => {
+    let antwoord: (met: NepAntwoord) => void = () => undefined;
+    const aanvraag = new Promise<NepAntwoord>((klaar) => (antwoord = klaar));
+    window.history.replaceState({}, '', `/meldingen/${zaak.id}`);
+    bff.routes[`GET /api/portaal/meldingen/${zaak.id}`] = () => ({ status: 200, lichaam: eigenZaak });
+    bff.routes[`GET ${AANVRAAG}`] = () => aanvraag;
+    render(<App />);
+
+    const blok = within(await screen.findByRole('region', { name: 'Aanvraag' }));
+    expect(blok.getByText('Bezig met laden…')).toBeTruthy();
+    expect(blok.queryByText(/^U kunt (nu )?een aanvraag doen/)).toBeNull();
+
+    antwoord({ status: 200, lichaam: aanvraagGedaan });
+    expect(await blok.findByText('U heeft op 17 november 2026 hulp bij het huishouden aangevraagd.')).toBeTruthy();
+    expect(blok.queryByText('Bezig met laden…')).toBeNull();
+  });
+
+  it('de aanvraag is niet gevonden (404): een melding, en niet "u kunt een aanvraag doen"', async () => {
+    window.history.replaceState({}, '', `/meldingen/${zaak.id}`);
+    bff.routes[`GET /api/portaal/meldingen/${zaak.id}`] = () => ({ status: 200, lichaam: zaak });
+    bff.routes[`GET ${AANVRAAG}`] = () => ({ status: 404 });
+    render(<App />);
+
+    expect(await screen.findByText(/Of u al een aanvraag heeft gedaan, kon niet worden opgehaald/)).toBeTruthy();
+    expect(screen.queryByText(/^U kunt (nu )?een aanvraag doen/)).toBeNull();
   });
 });

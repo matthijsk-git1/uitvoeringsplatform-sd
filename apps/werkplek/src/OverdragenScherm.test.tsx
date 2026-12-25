@@ -496,3 +496,23 @@ describe('andere antwoorden: in de uitkomst, met de focus op de vaste plek', () 
     globalThis.fetch = echteFetch;
   });
 });
+
+describe('onopgeslagen invoer (AUD-021)', () => {
+  it('waarschuwt bij vertrek zolang er een toelichting staat; na een fout nog steeds, na het overdragen niet meer', async () => {
+    const vraagt = () => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
+    const f = await vulIn();
+    expect(vraagt()).toBe(false);
+    kies(within(f).getByRole('textbox', { name: 'Toelichting' }), 'Synthetisch: verlof tot het voorjaar.');
+    expect(vraagt()).toBe(true);
+
+    bff.routes[POST_NOORD] = () => ({ status: 500 });
+    bevestig(f);
+    await screen.findByRole('alert');
+    expect(vraagt()).toBe(true);
+
+    bff.routes[POST_NOORD] = ok(eenOvergedragen);
+    bevestig(f);
+    await screen.findByRole('link', { name: 'Naar de teamwerkvoorraad' });
+    await waitFor(() => expect(vraagt()).toBe(false));
+  });
+});

@@ -19,6 +19,7 @@ import { alsBrpPersoon, GesimuleerdeBrp } from '../../../personen/adapters/gesim
 import { TESTINWONERS } from '../../../personen/adapters/testinwoners.js';
 import { TESTBSN_A } from '../../../testhulp/bsn.testhulp.js';
 import { kalenderdatum } from '../../../kalender/domain/kalenderdatum.js';
+import { BeschikkingPerPost, BRIEF_VELDEN } from '../../application/beschikking-per-post.js';
 import { BeschikkingVoorbereiden } from '../../application/beschikking-voorbereiden.js';
 import type { Beschikkingtransacties } from '../../application/beschikkingopslag.js';
 import { Besluiten } from '../../application/besluiten.js';
@@ -48,6 +49,14 @@ const perGemeente: Beschikkingtransacties = {
         ),
 };
 
+const BRP = new GesimuleerdeBrp({ vlietdorp: { [TESTINWONERS.kees.bsn]: alsBrpPersoon(TESTINWONERS.kees) } });
+const FORMAAT = {
+  maakToewijzingsbericht: () => '<nagebootst/>',
+  leesRetourbericht: () => {
+    throw new Error('niet in deze test');
+  },
+};
+
 @Module({
   controllers: [BeschikkingController, BesluitenController, ToewijzingController],
   providers: [
@@ -59,13 +68,18 @@ const perGemeente: Beschikkingtransacties = {
         perGemeente,
         () => NU,
         () => 'BER-1',
-        new GesimuleerdeBrp({ vlietdorp: { [TESTINWONERS.kees.bsn]: alsBrpPersoon(TESTINWONERS.kees) } }),
-        {
-          maakToewijzingsbericht: () => '<nagebootst/>',
-          leesRetourbericht: () => {
-            throw new Error('niet in deze test');
-          },
-        },
+        BRP,
+        FORMAAT,
+      ),
+    },
+    {
+      provide: BeschikkingPerPost,
+      useValue: new BeschikkingPerPost(
+        perGemeente,
+        () => NU,
+        () => 'BER-1',
+        BRP,
+        FORMAAT,
       ),
     },
     {
@@ -74,13 +88,8 @@ const perGemeente: Beschikkingtransacties = {
         perGemeente,
         () => NU,
         () => 'UB-2',
-        new GesimuleerdeBrp({ vlietdorp: { [TESTINWONERS.kees.bsn]: alsBrpPersoon(TESTINWONERS.kees) } }),
-        {
-          maakToewijzingsbericht: () => '<nagebootst/>',
-          leesRetourbericht: () => {
-            throw new Error('niet in deze test');
-          },
-        },
+        BRP,
+        FORMAAT,
       ),
     },
   ],
@@ -117,6 +126,7 @@ beforeEach(() => {
   opslag.aanbiedingen = [];
   opslag.toetsen = [];
   opslag.beschikkingen = [];
+  opslag.verzendingen = [];
   opslag.berichten = [];
   opslag.toewijzingen = [];
   opslag.uitgaand = [];
@@ -209,6 +219,7 @@ describe('besluitmomenten in het zaakverloop', () => {
       aanvraag: 'A-1',
       volgnummer: 2,
       verslagversie: 1,
+      inrichting: null,
       door: 'u-fatima',
       op: '2027-02-11T09:00:00Z',
     });
@@ -703,18 +714,6 @@ describe('vaststellen en bekendmaken over HTTP (R-030)', () => {
     expect(handelingen()).toEqual(['vlietdorp: u-hanna vaststellen en bekendmaken geweigerd beschikking A-1']);
   });
 
-  it('zonder instemming met het portaal: 422 met de reden, niets geschreven', async () => {
-    await goedgekeurd();
-    opslag.instemmingen = new Set();
-
-    const antwoord = await vraag('POST', '/besluiten/A-1/vaststellen', await hanna(), { versie: 1, verslagversie: 1 });
-
-    expect(antwoord.status).toBe(422);
-    expect(await antwoord.json()).toMatchObject({ reden: 'bekendmaken per post is nog niet mogelijk' });
-    expect(opslag.berichten).toEqual([]);
-    expect(opslag.meldingen.map((m) => m.status)).toEqual(['in behandeling']);
-  });
-
   it('zonder de rol besluitvormer (consulent, toetser): 403 met een auditregel, niets geschreven', async () => {
     await goedgekeurd();
 
@@ -954,4 +953,83 @@ describe('opnieuw versturen over HTTP (R-033)', () => {
       expect(handelingen()).toEqual([]);
     });
   });
+});
+
+describe('een beschikking per post over HTTP (R-030)', () => {
+  const briefPad = '/meldingen/M-1/beschikking/brief';
+  const verzendPad = '/meldingen/M-1/beschikking/verzending';
+  const hanna = () => token('u-hanna', ['teamleider', 'besluitvormer']);
+
+  /** Zonder instemming met het portaal vastgesteld; de audit begint daarna leeg. */
+  async function vastgesteld() {
+    await aangeboden();
+    opslag.instemmingen.clear();
+    await vraag('POST', '/besluiten/A-1/goedkeuren', await tara(), { versie: 1, verslagversie: 1 });
+    expect(await (await vraag('GET', '/besluiten/A-1', await hanna())).json()).toMatchObject({ kanaal: 'post' });
+    const antwoord = await vraag('POST', '/besluiten/A-1/vaststellen', await hanna(), { versie: 1, verslagversie: 1 });
+    expect(antwoord.status).toBe(200);
+    expect(await antwoord.json()).toMatchObject({ stand: 'vastgesteld, nog te versturen', bekendgemaaktOp: null });
+    opslag.audit = [];
+  }
+
+  it('de consulent opent de brief en legt de verzending vast: 200, no-store, vaste velden en een auditregel', async () => {
+    await vastgesteld();
+
+    const brief = await vraag('POST', briefPad, await fatima(), {});
+    expect(brief.status).toBe(200);
+    expect(brief.headers.get('cache-control')).toBe('no-store');
+    expect(Object.keys((await brief.json()) as object).sort()).toEqual([...BRIEF_VELDEN].sort());
+
+    const verzonden = await vraag('POST', verzendPad, await fatima(), { dag: '2027-02-09' });
+    expect(verzonden.status).toBe(200);
+    expect(await verzonden.json()).toEqual({
+      aanvraag: 'A-1',
+      melding: 'M-1',
+      verzondenOp: '2027-02-09',
+      bezwaarTot: '2027-03-23',
+      uitersteDatum: '2027-02-22',
+      binnenBeslistermijn: true,
+    });
+    expect(handelingen()).toEqual([
+      'vlietdorp: u-fatima brief openen beschikking A-1',
+      'vlietdorp: ketenverzender toewijzen toewijzing BER-1',
+      'vlietdorp: u-fatima verzending vastleggen beschikking A-1',
+    ]);
+
+    const nogEens = await vraag('POST', verzendPad, await fatima(), { dag: '2027-02-09' });
+    expect(nogEens.status).toBe(409);
+    expect(await nogEens.json()).toMatchObject({ reden: 'al bekendgemaakt' });
+  });
+
+  it('422 met de reden als de dag niet kan; 400 als de vorm niet klopt, zonder auditregel', async () => {
+    await vastgesteld();
+    const morgen = await vraag('POST', verzendPad, await fatima(), { dag: '2027-02-10' });
+    expect(morgen.status).toBe(422);
+    expect(await morgen.json()).toMatchObject({ reden: 'verzenddag in de toekomst' });
+    opslag.audit = [];
+    for (const body of [{}, { dag: 9 }, { dag: '2027-02-09', extra: true }]) {
+      expect((await vraag('POST', verzendPad, await fatima(), body)).status).toBe(400);
+    }
+    expect(handelingen()).toEqual([]);
+  });
+
+  it.each([
+    [briefPad, 'brief openen'],
+    [verzendPad, 'verzending vastleggen'],
+  ])(
+    '%s: 401 zonder token, 404 met een auditregel zonder toewijzing, zonder rol en uit een andere gemeente',
+    async (pad, handeling) => {
+      await vastgesteld();
+      const body = pad === verzendPad ? { dag: '2027-02-09' } : {};
+      expect((await vraag('POST', pad, undefined, body)).status).toBe(401);
+      const anderen = [
+        ['u-karim', await token('u-karim', ['consulent']), 'vlietdorp'],
+        ['u-tara', await tara(), 'vlietdorp'],
+        ['u-fatima', await token('u-fatima', ['consulent'], 'heuvelstad'), 'heuvelstad'],
+      ] as const;
+      for (const [, sleutel] of anderen) expect((await vraag('POST', pad, sleutel, body)).status).toBe(404);
+      expect(handelingen()).toEqual(anderen.map(([wie, , g]) => `${g}: ${wie} ${handeling} geweigerd melding M-1`));
+      expect(opslag.verzendingen).toEqual([]);
+    },
+  );
 });

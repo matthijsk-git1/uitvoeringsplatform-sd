@@ -90,25 +90,97 @@ const meldingen = (db: Kysely<Schema>) =>
 // AUD-020: alleen de toets van de hoogste aangeboden versie telt. Een tussentijds
 // opgeslagen concept laat het werk open. De reden blijft achter de aparte raadpleging.
 function teruggestuurd(db: Kysely<Schema>) {
+  return (
+    db
+      .selectFrom('aanvraag as a')
+      .innerJoin('aanbieding as ab', 'ab.aanvraag', 'a.id')
+      .innerJoin('toets as t', (j) =>
+        j.onRef('t.aanvraag', '=', 'ab.aanvraag').onRef('t.volgnummer', '=', 'ab.volgnummer'),
+      )
+      .select(['a.melding', 'ab.volgnummer', 't.getoetst_op'])
+      .where('t.uitkomst', '=', 'teruggestuurd')
+      // Na een intrekking valt er niets meer aan te passen (R-048 van wmo-aanvraag).
+      .where((eb) =>
+        eb.not(
+          eb.exists(eb.selectFrom('aanvraagintrekking as i').select('i.aanvraag').whereRef('i.aanvraag', '=', 'a.id')),
+        ),
+      )
+      .where((eb) =>
+        eb.not(
+          eb.exists(
+            eb
+              .selectFrom('aanbieding as later')
+              .select('later.volgnummer')
+              .whereRef('later.aanvraag', '=', 'ab.aanvraag')
+              .whereRef('later.volgnummer', '>', 'ab.volgnummer'),
+          ),
+        ),
+      )
+  );
+}
+
+// R-028 van wmo-aanvraag: de laatste aanbieding ging uit van een andere toets of ondertekening dan de gemeente nu heeft
+// (`isOpHuidigeInrichting`). Een aanbieding zonder toets is van vóór migratie 0066 en telt niet.
+function opnieuwAanTeBieden(db: Kysely<Schema>) {
   return db
     .selectFrom('aanvraag as a')
     .innerJoin('aanbieding as ab', 'ab.aanvraag', 'a.id')
-    .innerJoin('toets as t', (j) =>
-      j.onRef('t.aanvraag', '=', 'ab.aanvraag').onRef('t.volgnummer', '=', 'ab.volgnummer'),
-    )
-    .select(['a.melding', 'ab.volgnummer', 't.getoetst_op'])
-    .where('t.uitkomst', '=', 'teruggestuurd')
+    .innerJoin('gemeente_instelling as i', (j) => j.onTrue())
+    .select(['a.melding', 'ab.volgnummer', 'ab.aangeboden_op'])
+    .where('ab.toets', 'is not', null)
     .where((eb) =>
-      eb.not(
-        eb.exists(
-          eb
-            .selectFrom('aanbieding as later')
+      eb.or([
+        eb('ab.toets', 'is distinct from', eb.ref('i.toets')),
+        eb('ab.functie', 'is distinct from', eb.ref('i.functie')),
+        eb('ab.mandaatbesluit', 'is distinct from', eb.ref('i.mandaatbesluit')),
+      ]),
+    )
+    .where(({ not, exists, selectFrom }) =>
+      not(
+        exists(
+          selectFrom('aanbieding as later')
             .select('later.volgnummer')
             .whereRef('later.aanvraag', '=', 'ab.aanvraag')
             .whereRef('later.volgnummer', '>', 'ab.volgnummer'),
         ),
       ),
+    )
+    .where(({ not, exists, selectFrom }) =>
+      not(
+        exists(
+          selectFrom('toets as t')
+            .select('t.aanvraag')
+            .whereRef('t.aanvraag', '=', 'ab.aanvraag')
+            .whereRef('t.volgnummer', '=', 'ab.volgnummer')
+            .where('t.uitkomst', '=', 'teruggestuurd'),
+        ),
+      ),
+    )
+    .where(({ not, exists, selectFrom }) =>
+      not(exists(selectFrom('beschikking as b').select('b.aanvraag').whereRef('b.aanvraag', '=', 'a.id'))),
+    )
+    .where(({ not, exists, selectFrom }) =>
+      not(exists(selectFrom('aanvraagintrekking as w').select('w.aanvraag').whereRef('w.aanvraag', '=', 'a.id'))),
     );
+}
+
+function opnieuwAanbiedenTaak(rij: { melding: string; volgnummer: number }) {
+  return { ...besluitTaak(rij), soort: 'besluit opnieuw aanbieden' as const };
+}
+
+// R-030: een vastgestelde beschikking die nog op de post moet. Afgeleid, zoals het teruggestuurde besluit.
+function teVersturen(db: Kysely<Schema>) {
+  return db
+    .selectFrom('beschikking as b')
+    .innerJoin('aanvraag as a', 'a.id', 'b.aanvraag')
+    .leftJoin('beschikking_verzending as v', 'v.aanvraag', 'b.aanvraag')
+    .select(['a.melding', 'b.volgnummer', 'b.vastgesteld_op'])
+    .where('b.kanaal', '=', 'post')
+    .where('v.aanvraag', 'is', null);
+}
+
+function versturenTaak(rij: { melding: string; volgnummer: number }) {
+  return { ...besluitTaak(rij), soort: 'besluit versturen' as const };
 }
 
 function besluitTaak(rij: { melding: string; volgnummer: number }) {
@@ -186,6 +258,8 @@ export class MeldingOpslag implements MeldingenSchrijver, MeldingInhoudLezer, Op
       .where('verslag.melding', '=', id)
       .execute();
     const terug = await teruggestuurd(db).where('a.melding', '=', id).executeTakeFirst();
+    const opnieuw = await opnieuwAanTeBieden(db).where('a.melding', '=', id).executeTakeFirst();
+    const versturen = await teVersturen(db).where('a.melding', '=', id).executeTakeFirst();
     const taken = await db
       .selectFrom('taak')
       .leftJoin('taakafhandeling', 'taakafhandeling.taak', 'taak.id')
@@ -218,6 +292,8 @@ export class MeldingOpslag implements MeldingenSchrijver, MeldingInhoudLezer, Op
       eersteVerstrekking: eerste?.eerste ? new Date(eerste.eerste).toISOString() : null,
       taken: [
         ...(terug ? [{ ...besluitTaak(terug), afgehandeld: null }] : []),
+        ...(opnieuw ? [{ ...opnieuwAanbiedenTaak(opnieuw), afgehandeld: null }] : []),
+        ...(versturen ? [{ ...versturenTaak(versturen), afgehandeld: null }] : []),
         ...taken.map((t) => ({
           id: t.id,
           soort: alsTaaksoort(t.soort),
@@ -242,6 +318,15 @@ export class MeldingOpslag implements MeldingenSchrijver, MeldingInhoudLezer, Op
       .innerJoin('melding', 'melding.id', 'a.melding')
       .where('melding.toegewezen_aan', '=', consulentId)
       .execute();
+    const opnieuw = await opnieuwAanTeBieden(db)
+      .innerJoin('melding', 'melding.id', 'a.melding')
+      .where('melding.toegewezen_aan', '=', consulentId)
+      .execute();
+    const versturen = await teVersturen(db)
+      .innerJoin('melding', 'melding.id', 'a.melding')
+      .where('melding.toegewezen_aan', '=', consulentId)
+      .orderBy('b.vastgesteld_op')
+      .execute();
     const rijen = await db
       .selectFrom('taak')
       .innerJoin('melding', 'melding.id', 'taak.melding')
@@ -264,6 +349,18 @@ export class MeldingOpslag implements MeldingenSchrijver, MeldingInhoudLezer, Op
       .execute();
     return [
       ...terug.map((t) => ({ ...besluitTaak(t), melding: t.melding, sinds: new Date(t.getoetst_op).toISOString() })),
+      // Wanneer de instelling veranderde, weet de app-rol niet (ADR-0051): de dag van aanbieden.
+      ...opnieuw.map((t) => ({
+        ...opnieuwAanbiedenTaak(t),
+        melding: t.melding,
+        sinds: new Date(t.aangeboden_op).toISOString(),
+      })),
+      ...versturen.flatMap((t) =>
+        // De check in migratie 0059 laat per post geen beschikking zonder tijdstip toe.
+        t.vastgesteld_op === null
+          ? []
+          : [{ ...versturenTaak(t), melding: t.melding, sinds: new Date(t.vastgesteld_op).toISOString() }],
+      ),
       ...rijen.map((t) => ({
         id: t.id,
         soort: alsTaaksoort(t.soort),

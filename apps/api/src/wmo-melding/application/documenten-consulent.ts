@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import type { AuditRegel } from '../../audit/audittrail.js';
 import type { Doel } from '../../autorisatie/domain/doel.js';
 import type { Documentinhoud, Inhoudsopslag } from '../../documentinhoud/application/inhoudsopslag.js';
@@ -9,6 +10,7 @@ import {
   type Herkomst,
   toetsDocument,
 } from '../domain/document.js';
+import { InzendingAlOntvangen } from '../../inzending/inzending.js';
 import type { Documentopslag, Documenttransacties, OpgeslagenDocument } from './documentopslag.js';
 import { InvoerMetReden } from './melding-herverdelen.js';
 import { auditInNieuweTransactie, metAuditBijBezet } from '../../bezet/melding-bezet.js';
@@ -21,6 +23,9 @@ import { magBehandelen, type Medewerker } from './poorten.js';
 //   buiten de transactie; dan de transactie: lock op de melding, de toegang opnieuw, en het document met
 //   één auditregel `toevoegen` (ADR-0033: geen trage stap onder de lock). Mislukt de transactie, dan
 //   blijft hoogstens een los object over; de database verwijst nooit naar iets wat er niet is (ADR-0030).
+// - Hetzelfde document nog een keer (RG13, ADR-0046), bijvoorbeeld na een 504: dezelfde sleutel, gegevens en inhoud geven het
+//   document dat er al is, met een auditregel `toevoegen herhaald`; anders `409`. De eerste toets kijkt al, zodat er geen tweede
+//   object in de opslag komt. Onder de lock nog een keer: de eerste poging kan toen nog bezig zijn geweest.
 // - De lijst: per document een auditregel `raadplegen`, zoals de werkvoorraad per melding; de lijst
 //   toont persoonsgegevens (soort, onderwerp).
 // - Ophalen: eerst de inhoud, met controle van het SHA-256; dan de auditregel `raadplegen`; dan het
@@ -52,6 +57,11 @@ export interface DocumentVoorDeConsulent {
   readonly toegevoegdOp: string;
   /** Afgeleid uit de vrijgave (ADR-0029). */
   readonly zichtbaarVoorDeInwoner: 'ja' | 'nee';
+}
+
+interface Getoetst {
+  readonly gegevens: Documentgegevens;
+  readonly mediatype: Mediatype;
 }
 
 type Uitkomst<T> = { readonly gelukt: T } | { readonly weigering: Error };
@@ -125,7 +135,7 @@ export class DocumentToevoegen {
   async toevoegen(
     medewerker: Medewerker,
     melding: string,
-    invoer: DocumentInvoer & { readonly inhoud: Uint8Array },
+    invoer: DocumentInvoer & { readonly inhoud: Uint8Array; readonly inzending?: string | undefined },
   ): Promise<DocumentVoorDeConsulent> {
     const tijdstip = this.nu();
     const regel = regelVoor(medewerker);
@@ -138,20 +148,42 @@ export class DocumentToevoegen {
         return { weigering };
       };
 
+    /** Wat er al is met deze sleutel: hetzelfde document, een weigering, of niets. */
+    const eerder = async (
+      opslag: Documentopslag,
+      gegevens: Documentgegevens,
+    ): Promise<Uitkomst<DocumentVoorDeConsulent> | undefined> => {
+      const document = invoer.inzending === undefined ? undefined : await opslag.documentBijInzending(invoer.inzending);
+      if (document === undefined) return undefined;
+      const weigering = new InzendingAlOntvangen();
+      // De audit koppelt het document van een ander, of bij een andere melding, niet aan dit verzoek.
+      if (document.melding !== melding || document.toegevoegdDoor !== medewerker.id) return weiger(opslag)(weigering);
+      const zelfde =
+        document.soort === gegevens.soort &&
+        document.herkomst === gegevens.herkomst &&
+        document.onderwerp === gegevens.onderwerp &&
+        document.sha256 === createHash('sha256').update(invoer.inhoud).digest('hex');
+      await opslag.schrijfAudit(regel(zelfde ? 'toevoegen herhaald' : 'toevoegen geweigerd', 'document', document.id));
+      return zelfde ? { gelukt: voorDeConsulent(document) } : { weigering };
+    };
+
     // 1. De toegang en de invoer, zonder lock.
     const getoetst = uit(
       await this.transacties.binnen(
         gemeente,
-        async (opslag): Promise<Uitkomst<{ gegevens: Documentgegevens; mediatype: Mediatype }>> => {
+        async (opslag): Promise<Uitkomst<Getoetst | { readonly eerder: DocumentVoorDeConsulent }>> => {
           if (!(await magHet(opslag, medewerker, melding))) return weiger(opslag)(new MeldingNietGevonden());
           const gegevens = toetsDocument(invoer);
           if (!gegevens.geldig) return weiger(opslag)(new InvoerMetReden(gegevens.fout));
           const inhoud = toetsInhoud(invoer.inhoud);
           if (!inhoud.geldig) return weiger(opslag)(new InvoerMetReden(inhoud.fout));
+          const al = await eerder(opslag, gegevens.gegevens);
+          if (al !== undefined) return 'gelukt' in al ? { gelukt: { eerder: al.gelukt } } : al;
           return { gelukt: { gegevens: gegevens.gegevens, mediatype: inhoud.mediatype } };
         },
       ),
     );
+    if ('eerder' in getoetst) return getoetst.eerder;
 
     // 2. De inhoud naar de objectopslag, buiten de transactie en dus buiten de lock (ADR-0033).
     const bewaard = await this.inhoudsopslag.bewaar(gemeente, invoer.inhoud, getoetst.mediatype);
@@ -166,6 +198,8 @@ export class DocumentToevoegen {
             await opslag.vergrendelMelding(melding);
             // Intussen herverdeeld: 404. Het object blijft los in de bucket; dat accepteert ADR-0030.
             if (!(await magHet(opslag, medewerker, melding))) return weiger(opslag)(new MeldingNietGevonden());
+            const al = await eerder(opslag, getoetst.gegevens);
+            if (al !== undefined) return al;
             const document = {
               id: this.nieuwId(),
               melding,
@@ -177,6 +211,7 @@ export class DocumentToevoegen {
               objectversie: bewaard.versie,
               toegevoegdDoor: medewerker.id,
               toegevoegdOp: tijdstip,
+              inzending: invoer.inzending,
             };
             await opslag.voegDocumentToe(document);
             await opslag.schrijfAudit(regel('toevoegen', 'document', document.id));

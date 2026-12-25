@@ -21,7 +21,7 @@ Hoe je een test schrijft, staat in `.claude/rules/testen.md`.
   en daarna geen BSN en geen mislukte ronde in zijn log; ook naast de run via de browser; de scenario's over vernietigen starten het gebouwde commando dat vernietigt, met `--voer-uit` en altijd met `--zaak` voor hun eigen zaken, ADR-0041), zet per realm een wegwerpsecret voor de clients `werkplek` en `portaal` en start de
   BFF (ADR-0018), voert de specificaties nog eens uit via de werkplek en het portaal in Chromium onder de
   securityheaders van nginx (browserdriver; elke CSP-schending faalt, LES-0006;
-  ADR-0006), controleert de toegankelijkheid van de werkplek met axe (WCAG A en AA; met de ketenverzender ernaast, voor de taak retourbericht), start de gebouwde
+  ADR-0006), controleert de toegankelijkheid van de werkplek met axe op laptopformaat en op 320 pixels breed (WCAG A en AA; met de ketenverzender ernaast, voor de taak retourbericht), start de gebouwde
   kennisgever (een ronde per gemeente, netjes stoppen, geen adres in de log; ADR-0031) en de gebouwde ketenverzender
   (een ronde per gemeente, de probe, netjes stoppen, geen BSN in de log; ADR-0038), start de BFF
   van het portaal en het portaal en controleert dat met axe op elk scherm, op telefoon- en
@@ -46,7 +46,7 @@ Hoe je een test schrijft, staat in `.claude/rules/testen.md`.
   (`<app>/<scherm>--<toestand>[--<formaat>].png`, met een gegenereerde `README.md`; wat er niet meer is, gaat weg).
   Per scherm een bestand in `tests/schermenboek/<app>/`; werkplek en portaal lezen de voorbeelden van hun
   componenttests (`apps/<app>/src/voorbeelden/`). Faalt op een schending van de CSP, een verzoek zonder nagebootst
-  antwoord of een BSN op het scherm. Geen database, Keycloak of Docker, en geen vergelijking op pixels. Met
+  antwoord, een BSN op het scherm of een scherm dat op 320 pixels breder is dan het venster (WCAG 1.4.10). Geen database, Keycloak of Docker, en geen vergelijking op pixels. Met
   `--controle` alles openen en niets schrijven; zo draait het in de CI-job `schermenboek` (#266; een eigen job sinds 2026-12-12, ADR-0021). `SCHERMENBOEK_CHROMIUM=<pad>`
   voor een andere Chromium dan die van Playwright. Met `pnpm schermenboek <app>/<scherm> ...` (of `<app>`) alleen
   die schermen; de rest blijft staan. Het lettertype verschilt per machine: een PR legt alleen de eigen schermen

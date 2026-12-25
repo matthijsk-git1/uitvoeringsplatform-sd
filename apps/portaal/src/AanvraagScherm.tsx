@@ -18,11 +18,13 @@ import {
   vraagAan,
 } from './bff';
 import { dagEnTijdVan, datum } from './opmaak';
+import { useFocusOpInvoer } from './useFocusOpInvoer';
 
 // Een aanvraag doen bij een eigen melding (R-025; besluit 1 en 9 van briefing E): de inwoner kiest de voorziening uit
 // de lijst van de gemeente, ziet zijn naam en adres uit de BRP en of hij instemde met berichten via het portaal, en
 // bevestigt. Wie nog niet instemde, kan dat hier alsnog doen met een keuzevakje (besluit 9; Awb art. 2:8); zonder
-// instemming kan de gemeente het besluit nog niet bekendmaken (R-030). Een aanvraag is een verzoek om een besluit met naam, adres en de gevraagde beschikking (Awb art. 4:2);
+// instemming krijgt hij het besluit per post (R-030). Een aanvraag is een verzoek om een besluit met naam, adres en de
+// gevraagde beschikking (Awb art. 4:2);
 // het bevestigen na het inloggen geldt als ondertekening [A]. De API beslist of het mag (alleen de cliënt, R-016, één
 // aanvraag per melding); het portaal toont wat ze zegt. Daarna de ontvangstbevestiging (Awb art. 2:17).
 
@@ -42,6 +44,7 @@ export function AanvraagScherm({ id }: { id: string }) {
   const [melding, zetMelding] = useState<Melding>(null);
   const [instemming, zetInstemming] = useState(false);
   const [bezig, zetBezig] = useState(false);
+  const focusOpInvoer = useFocusOpInvoer();
   const kop = useRef<HTMLDivElement>(null);
   const terug = `/meldingen/${encodeURIComponent(id)}`;
 
@@ -64,6 +67,7 @@ export function AanvraagScherm({ id }: { id: string }) {
   async function bevestigen() {
     if (gekozen === undefined) {
       zetMelding('kies');
+      focusOpInvoer('voorziening');
       return;
     }
     zetBezig(true);
@@ -111,7 +115,11 @@ export function AanvraagScherm({ id }: { id: string }) {
             U heeft op {datum(stand.aanvraag.aanvraagdatum)} {stand.aanvraag.voorziening.naam} aangevraagd. Bij één
             melding hoort één aanvraag.
           </Paragraph>
-          <Paragraph>{stand.aanvraag.beslistermijn.uitleg}</Paragraph>
+          <Paragraph>
+            {stand.aanvraag.intrekking === null
+              ? stand.aanvraag.beslistermijn.uitleg
+              : 'Deze aanvraag is ingetrokken. Wilt u toch ondersteuning, dan kunt u een nieuwe melding doen.'}
+          </Paragraph>
         </>
       )}
       {stand.soort === 'formulier' && (
@@ -166,8 +174,7 @@ export function AanvraagScherm({ id }: { id: string }) {
               <>
                 <Paragraph>
                   U heeft nog niet ingestemd met berichten van de gemeente via Mijn Wmo (Awb, art. 2:8). Zonder uw
-                  instemming kan de gemeente het besluit op uw aanvraag nog niet via Mijn Wmo aan u sturen. Per post kan
-                  in deze proef nog niet.
+                  instemming krijgt u het besluit op uw aanvraag per post.
                 </Paragraph>
                 <Veld
                   id="instemming"

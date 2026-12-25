@@ -230,6 +230,10 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Documenten, Toevoegen terwijl de melding even bezet is (503): niet toegevoegd, met wanneer opnieuw](werkplek/documenten--toevoegen-even-bezet.png)
 
+#### De eerste poging kwam aan, en daarna veranderde de consulent nog iets (409, ADR-0046)
+
+![Documenten, De eerste poging kwam aan, en daarna veranderde de consulent nog iets (409, ADR-0046)](werkplek/documenten--toevoegen-al-ontvangen.png)
+
 #### Vrijgeven terwijl de melding even bezet is (503): niet vrijgegeven, met wanneer opnieuw
 
 ![Documenten, Vrijgeven terwijl de melding even bezet is (503): niet vrijgegeven, met wanneer opnieuw](werkplek/documenten--vrijgeven-even-bezet.png)
@@ -264,9 +268,9 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Verslag, Even bezet (503, ADR-0033): opnieuw proberen](werkplek/verslag--even-bezet.png)
 
-#### De sessie is verlopen (401): de invoer blijft staan, opnieuw inloggen in een nieuw tabblad
+#### Na een verlopen sessie bij opslaan sluit het formulier en verdwijnt de dossierinhoud
 
-![Verslag, De sessie is verlopen (401): de invoer blijft staan, opnieuw inloggen in een nieuw tabblad](werkplek/verslag--sessie-verlopen.png)
+![Verslag, Na een verlopen sessie bij opslaan sluit het formulier en verdwijnt de dossierinhoud](werkplek/verslag--sessie-verlopen.png)
 
 #### Een volledig verslag delen: eerst de vraag, want het kan niet terug
 
@@ -320,9 +324,9 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Verslag, Niet verwerkt: het verslag is niet veranderd sinds de laatste versie (reden uit de API)](werkplek/verslag--niet-verwerkt-geen-wijziging.png)
 
-#### Niet verwerkt: intussen opgeslagen in een ander tabblad (409, B5); de invoer blijft staan
+#### Niet verwerkt: intussen opgeslagen in een ander tabblad (409, B5); eerst vergelijken (AUD-021)
 
-![Verslag, Niet verwerkt: intussen opgeslagen in een ander tabblad (409, B5); de invoer blijft staan](werkplek/verslag--niet-verwerkt-concept-veranderd.png)
+![Verslag, Niet verwerkt: intussen opgeslagen in een ander tabblad (409, B5); eerst vergelijken (AUD-021)](werkplek/verslag--niet-verwerkt-concept-veranderd.png)
 
 #### Niet verwerkt: onderwerp d klopt niet, met de fout aan dat veld en de focus erop (#256)
 
@@ -414,6 +418,10 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Besluit voorbereiden, Na het aanbieden kwam er een nieuwe versie van het verslag: opnieuw aanbieden (R-028)](werkplek/besluit-voorbereiden--aanbieding-vervallen.png)
 
+#### Na het aanbieden wijzigde de gemeente de toets of de ondertekening: opnieuw aanbieden (R-028)
+
+![Besluit voorbereiden, Na het aanbieden wijzigde de gemeente de toets of de ondertekening: opnieuw aanbieden (R-028)](werkplek/besluit-voorbereiden--aanbieding-vervallen-inrichting.png)
+
 #### Aanbieden terwijl er intussen een nieuwe versie van het verslag is (409)
 
 ![Besluit voorbereiden, Aanbieden terwijl er intussen een nieuwe versie van het verslag is (409)](werkplek/besluit-voorbereiden--aanbieden-verslag-veranderd.png)
@@ -438,6 +446,22 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Besluit voorbereiden, Vastgesteld en bekendgemaakt: alleen lezen](werkplek/besluit-voorbereiden--bekendgemaakt.png)
 
+#### Vastgesteld voor een inwoner zonder instemming met het portaal: de brief moet nog op de post (R-030)
+
+![Besluit voorbereiden, Vastgesteld voor een inwoner zonder instemming met het portaal: de brief moet nog op de post (R-030)](werkplek/besluit-voorbereiden--nog-te-versturen.png)
+
+#### De brief om af te drukken, zonder adres; op papier staat alleen de brief
+
+![Besluit voorbereiden, De brief om af te drukken, zonder adres; op papier staat alleen de brief](werkplek/besluit-voorbereiden--brief.png)
+
+#### De vraag of de brief echt is verstuurd: vastleggen kan niet terug
+
+![Besluit voorbereiden, De vraag of de brief echt is verstuurd: vastleggen kan niet terug](werkplek/besluit-voorbereiden--verzending-bevestigen.png)
+
+#### Per post verstuurd: de dag, en tot wanneer bezwaar kan
+
+![Besluit voorbereiden, Per post verstuurd: de dag, en tot wanneer bezwaar kan](werkplek/besluit-voorbereiden--per-post-bekendgemaakt.png)
+
 #### De aanbieder keurde het eerste bericht af; opnieuw verstuurd en goedgekeurd (R-032, R-033)
 
 ![Besluit voorbereiden, De aanbieder keurde het eerste bericht af; opnieuw verstuurd en goedgekeurd (R-032, R-033)](werkplek/besluit-voorbereiden--bekendgemaakt-na-afkeur.png)
@@ -445,6 +469,18 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 #### Een toewijzing die niet via het berichtenverkeer gaat, met de reden (R-031, OP003)
 
 ![Besluit voorbereiden, Een toewijzing die niet via het berichtenverkeer gaat, met de reden (R-031, OP003)](werkplek/besluit-voorbereiden--bekendgemaakt-niet-via-berichtenverkeer.png)
+
+#### De inwoner trekt de aanvraag in: de dag, de manier en de vraag met het gevolg (R-048)
+
+![Besluit voorbereiden, De inwoner trekt de aanvraag in: de dag, de manier en de vraag met het gevolg (R-048)](werkplek/besluit-voorbereiden--intrekken-bevestigen.png)
+
+#### De aanvraag is ingetrokken: alleen lezen, zonder beslisdatum (R-048)
+
+![Besluit voorbereiden, De aanvraag is ingetrokken: alleen lezen, zonder beslisdatum (R-048)](werkplek/besluit-voorbereiden--ingetrokken.png)
+
+#### Zonder instemming met het portaal: de bevestiging van het intrekken om af te drukken (R-048)
+
+![Besluit voorbereiden, Zonder instemming met het portaal: de bevestiging van het intrekken om af te drukken (R-048)](werkplek/besluit-voorbereiden--intrekking-brief.png)
 
 #### Niet gevonden of niet aan jou toegewezen (404)
 
@@ -642,9 +678,13 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Besluiten, Vaststellen geweigerd (409): er is intussen een nieuwe versie van het verslag (R-030)](werkplek/besluiten--verslag-veranderd.png)
 
-#### Vaststellen geweigerd (422): de inwoner stemde niet in met het portaal, per post kan nog niet
+#### De inwoner stemde niet in met het portaal: vaststellen, en daarna verstuurt de consulent per post
 
-![Besluiten, Vaststellen geweigerd (422): de inwoner stemde niet in met het portaal, per post kan nog niet](werkplek/besluiten--zonder-instemming.png)
+![Besluiten, De inwoner stemde niet in met het portaal: vaststellen, en daarna verstuurt de consulent per post](werkplek/besluiten--zonder-instemming.png)
+
+#### Vastgesteld, en nog niet bekendgemaakt: de brief moet nog op de post (R-030)
+
+![Besluiten, Vastgesteld, en nog niet bekendgemaakt: de brief moet nog op de post (R-030)](werkplek/besluiten--vastgesteld-voor-de-post.png)
 
 #### Een zaak zonder verstrekt verslag
 
@@ -774,6 +814,10 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Aanvraag jeugdhulp, Het kind heeft zijn woonplaats in een andere gemeente: deze gemeente kan niet besluiten](werkplek/jeugd-aanvraag--andere-gemeente.png)
 
+#### Vastgesteld voor een ouder zonder berichten via het portaal: de taak om het besluit te versturen
+
+![Aanvraag jeugdhulp, Vastgesteld voor een ouder zonder berichten via het portaal: de taak om het besluit te versturen](werkplek/jeugd-aanvraag--besluit-versturen.png)
+
 #### Het besluit is bekendgemaakt en de toewijzing geaccepteerd: twee taken die de consulent zelf afsluit
 
 ![Aanvraag jeugdhulp, Het besluit is bekendgemaakt en de toewijzing geaccepteerd: twee taken die de consulent zelf afsluit](werkplek/jeugd-aanvraag--na-het-besluit.png)
@@ -817,6 +861,22 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 #### De aanbieder antwoordde pas na het sluiten: één taak, en het dossier blijft dicht
 
 ![Aanvraag jeugdhulp, De aanbieder antwoordde pas na het sluiten: één taak, en het dossier blijft dicht](werkplek/jeugd-aanvraag--dossier-laat-antwoord.png)
+
+#### De ouder trekt de aanvraag in: de dag, de manier en de vraag met het gevolg (R-049)
+
+![Aanvraag jeugdhulp, De ouder trekt de aanvraag in: de dag, de manier en de vraag met het gevolg (R-049)](werkplek/jeugd-aanvraag--intrekken-bevestigen.png)
+
+#### De andere ouder heeft ook het gezag (422): er is niets vastgelegd, en het systeem zegt waarom
+
+![Aanvraag jeugdhulp, De andere ouder heeft ook het gezag (422): er is niets vastgelegd, en het systeem zegt waarom](werkplek/jeugd-aanvraag--intrekken-geweigerd.png)
+
+#### Ingetrokken: de dag, de manier en de bevestiging, en het dossier is dicht zonder categorie
+
+![Aanvraag jeugdhulp, Ingetrokken: de dag, de manier en de bevestiging, en het dossier is dicht zonder categorie](werkplek/jeugd-aanvraag--ingetrokken.png)
+
+#### Zonder instemming met het portaal: de bevestiging om af te drukken, zonder adres
+
+![Aanvraag jeugdhulp, Zonder instemming met het portaal: de bevestiging om af te drukken, zonder adres](werkplek/jeugd-aanvraag--intrekking-brief.png)
 
 #### Niet aan jou toegewezen, of het nummer bestaat niet: dezelfde zin
 
@@ -938,6 +998,10 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Besluit voorbereiden (jeugd), Aangeboden: een ander stelt het vast](werkplek/jeugd-besluit--aangeboden.png)
 
+#### Na het aanbieden wijzigde de gemeente wie er ondertekent: opnieuw aanbieden (R-043)
+
+![Besluit voorbereiden (jeugd), Na het aanbieden wijzigde de gemeente wie er ondertekent: opnieuw aanbieden (R-043)](werkplek/jeugd-besluit--opnieuw-aanbieden.png)
+
 #### Aanbieden geweigerd: het kind heeft zijn woonplaats in een andere gemeente
 
 ![Besluit voorbereiden (jeugd), Aanbieden geweigerd: het kind heeft zijn woonplaats in een andere gemeente](werkplek/jeugd-besluit--niet-aangeboden.png)
@@ -949,6 +1013,34 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 #### Het besluit zoals de ouder het kreeg, om te lezen
 
 ![Besluit voorbereiden (jeugd), Het besluit zoals de ouder het kreeg, om te lezen](werkplek/jeugd-besluit--bekendgemaakt.png)
+
+#### Vastgesteld voor een ouder zonder berichten via het portaal: het besluit moet nog op de post
+
+![Besluit voorbereiden (jeugd), Vastgesteld voor een ouder zonder berichten via het portaal: het besluit moet nog op de post](werkplek/jeugd-besluit--nog-te-versturen.png)
+
+#### De brief om af te drukken, zonder adres; op papier staat alleen de brief
+
+![Besluit voorbereiden (jeugd), De brief om af te drukken, zonder adres; op papier staat alleen de brief](werkplek/jeugd-besluit--brief.png)
+
+#### De ouder heeft nu geen gezag meer (422): geen brief
+
+![Besluit voorbereiden (jeugd), De ouder heeft nu geen gezag meer (422): geen brief](werkplek/jeugd-besluit--brief-geweigerd.png)
+
+#### De vraag vooraf: de verzending vastleggen kan niet worden teruggedraaid
+
+![Besluit voorbereiden (jeugd), De vraag vooraf: de verzending vastleggen kan niet worden teruggedraaid](werkplek/jeugd-besluit--verzending-bevestigen.png)
+
+#### Op die dag was de brief nog niet geopend (422): bij het veld
+
+![Besluit voorbereiden (jeugd), Op die dag was de brief nog niet geopend (422): bij het veld](werkplek/jeugd-besluit--verzenddag-geweigerd.png)
+
+#### Per post verstuurd: de dag, en vanaf wanneer bezwaar kan
+
+![Besluit voorbereiden (jeugd), Per post verstuurd: de dag, en vanaf wanneer bezwaar kan](werkplek/jeugd-besluit--per-post-verstuurd.png)
+
+#### De ouder trok de aanvraag in: alleen lezen, en er komt geen besluit (R-049)
+
+![Besluit voorbereiden (jeugd), De ouder trok de aanvraag in: alleen lezen, en er komt geen besluit (R-049)](werkplek/jeugd-besluit--ingetrokken.png)
 
 #### Niet aan jou toegewezen, of het nummer bestaat niet: dezelfde zin
 
@@ -981,6 +1073,18 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 #### Vastgesteld en bekendgemaakt, met de dagtekening en de laatste dag voor bezwaar
 
 ![Besluit vaststellen (jeugd), Vastgesteld en bekendgemaakt, met de dagtekening en de laatste dag voor bezwaar](werkplek/jeugd-vaststellen--bekendgemaakt.png)
+
+#### De ouder stemde niet in met het portaal: vaststellen maakt het besluit nog niet bekend
+
+![Besluit vaststellen (jeugd), De ouder stemde niet in met het portaal: vaststellen maakt het besluit nog niet bekend](werkplek/jeugd-vaststellen--per-post.png)
+
+#### De ouder stemde in, maar het kind is intussen twaalf: het besluit gaat toch per post
+
+![Besluit vaststellen (jeugd), De ouder stemde in, maar het kind is intussen twaalf: het besluit gaat toch per post](werkplek/jeugd-vaststellen--per-post-na-twaalf.png)
+
+#### Vastgesteld; de consulent verstuurt het besluit per post
+
+![Besluit vaststellen (jeugd), Vastgesteld; de consulent verstuurt het besluit per post](werkplek/jeugd-vaststellen--vastgesteld-per-post.png)
 
 #### De consulent koos voor geen bericht naar de aanbieder: de besluitvormer leest de reden
 
@@ -1274,6 +1378,16 @@ Laptop:
 
 ![Melden, Stap 3: even bezet (503); niets verstuurd, de invoer blijft staan (ADR-0033) (laptop)](portaal/melden--versturen-bezet--laptop.png)
 
+#### Stap 3: de eerste poging kwam aan, en daarna veranderde de inwoner nog iets (409, ADR-0046)
+
+Telefoon:
+
+![Melden, Stap 3: de eerste poging kwam aan, en daarna veranderde de inwoner nog iets (409, ADR-0046) (telefoon)](portaal/melden--al-ontvangen--telefoon.png)
+
+Laptop:
+
+![Melden, Stap 3: de eerste poging kwam aan, en daarna veranderde de inwoner nog iets (409, ADR-0046) (laptop)](portaal/melden--al-ontvangen--laptop.png)
+
 ### Ontvangstbevestiging
 
 #### Na het versturen van een melding
@@ -1338,6 +1452,16 @@ Laptop:
 
 ![Eén eigen melding, De aanvraag is gedaan: wat is aangevraagd en de uiterste beslisdatum (R-025) (laptop)](portaal/zaak--aanvraag-gedaan--laptop.png)
 
+#### Aangevraagd zonder instemming: alsnog kiezen voor het portaal, tot het besluit is vastgesteld (R-025)
+
+Telefoon:
+
+![Eén eigen melding, Aangevraagd zonder instemming: alsnog kiezen voor het portaal, tot het besluit is vastgesteld (R-025) (telefoon)](portaal/zaak--alsnog-instemmen--telefoon.png)
+
+Laptop:
+
+![Eén eigen melding, Aangevraagd zonder instemming: alsnog kiezen voor het portaal, tot het besluit is vastgesteld (R-025) (laptop)](portaal/zaak--alsnog-instemmen--laptop.png)
+
 #### Het besluit is bekendgemaakt en de melding is afgerond: de link naar de berichten (R-030)
 
 Telefoon:
@@ -1347,6 +1471,26 @@ Telefoon:
 Laptop:
 
 ![Eén eigen melding, Het besluit is bekendgemaakt en de melding is afgerond: de link naar de berichten (R-030) (laptop)](portaal/zaak--besluit-bekendgemaakt--laptop.png)
+
+#### Zonder instemming met het portaal: wanneer het besluit per post is verstuurd (R-030)
+
+Telefoon:
+
+![Eén eigen melding, Zonder instemming met het portaal: wanneer het besluit per post is verstuurd (R-030) (telefoon)](portaal/zaak--besluit-per-post--telefoon.png)
+
+Laptop:
+
+![Eén eigen melding, Zonder instemming met het portaal: wanneer het besluit per post is verstuurd (R-030) (laptop)](portaal/zaak--besluit-per-post--laptop.png)
+
+#### De inwoner trok de aanvraag in: er komt geen besluit, met de link naar de bevestiging (R-048)
+
+Telefoon:
+
+![Eén eigen melding, De inwoner trok de aanvraag in: er komt geen besluit, met de link naar de bevestiging (R-048) (telefoon)](portaal/zaak--aanvraag-ingetrokken--telefoon.png)
+
+Laptop:
+
+![Eén eigen melding, De inwoner trok de aanvraag in: er komt geen besluit, met de link naar de bevestiging (R-048) (laptop)](portaal/zaak--aanvraag-ingetrokken--laptop.png)
 
 #### Een persoonlijk plan is al ontvangen, na de wettelijke plangelegenheid (R-VB3)
 
@@ -1417,6 +1561,16 @@ Telefoon:
 Laptop:
 
 ![Eén eigen melding, De melding wel, de documenten niet opgehaald (laptop)](portaal/zaak--documenten-fout--laptop.png)
+
+#### De melding wel, de aanvraag niet opgehaald: niets over of aanvragen kan
+
+Telefoon:
+
+![Eén eigen melding, De melding wel, de aanvraag niet opgehaald: niets over of aanvragen kan (telefoon)](portaal/zaak--aanvraag-fout--telefoon.png)
+
+Laptop:
+
+![Eén eigen melding, De melding wel, de aanvraag niet opgehaald: niets over of aanvragen kan (laptop)](portaal/zaak--aanvraag-fout--laptop.png)
 
 #### Niet gevonden, of niet van u (404)
 
@@ -1641,6 +1795,26 @@ Telefoon:
 Laptop:
 
 ![Verslag, Een correctie vragen terwijl de melding even bezet is (503 met Retry-After): niet verstuurd (laptop)](portaal/verslag--correctie-bezet--laptop.png)
+
+#### De gemeente deelde intussen versie 2 (409, GC-209): die staat er nu, en de tekst is er nog
+
+Telefoon:
+
+![Verslag, De gemeente deelde intussen versie 2 (409, GC-209): die staat er nu, en de tekst is er nog (telefoon)](portaal/verslag--correctie-verslag-veranderd--telefoon.png)
+
+Laptop:
+
+![Verslag, De gemeente deelde intussen versie 2 (409, GC-209): die staat er nu, en de tekst is er nog (laptop)](portaal/verslag--correctie-verslag-veranderd--laptop.png)
+
+#### De eerste poging kwam aan, en daarna veranderde de inwoner de tekst (409, ADR-0046)
+
+Telefoon:
+
+![Verslag, De eerste poging kwam aan, en daarna veranderde de inwoner de tekst (409, ADR-0046) (telefoon)](portaal/verslag--correctie-al-ontvangen--telefoon.png)
+
+Laptop:
+
+![Verslag, De eerste poging kwam aan, en daarna veranderde de inwoner de tekst (409, ADR-0046) (laptop)](portaal/verslag--correctie-al-ontvangen--laptop.png)
 
 #### Het correctieverzoek kon niet worden verstuurd
 
@@ -1888,6 +2062,16 @@ Laptop:
 
 ![Bericht, De beschikking: het besluit, de motivering, bezwaar en namens wie (R-030) (laptop)](portaal/bericht--beschikking--laptop.png)
 
+#### De bevestiging dat de aanvraag is ingetrokken (R-048)
+
+Telefoon:
+
+![Bericht, De bevestiging dat de aanvraag is ingetrokken (R-048) (telefoon)](portaal/bericht--aanvraag-ingetrokken--telefoon.png)
+
+Laptop:
+
+![Bericht, De bevestiging dat de aanvraag is ingetrokken (R-048) (laptop)](portaal/bericht--aanvraag-ingetrokken--laptop.png)
+
 #### De ontvangstbevestiging van een aanvraag voor jeugdhulp (R-037 van jeugd)
 
 Telefoon:
@@ -1907,6 +2091,16 @@ Telefoon:
 Laptop:
 
 ![Bericht, Het besluit op een aanvraag voor jeugdhulp, met voor wie, de aanbieder en bezwaar (R-043 van jeugd) (laptop)](portaal/bericht--jeugd-besluit--laptop.png)
+
+#### De bevestiging dat de aanvraag voor jeugdhulp is ingetrokken (R-049 van jeugd)
+
+Telefoon:
+
+![Bericht, De bevestiging dat de aanvraag voor jeugdhulp is ingetrokken (R-049 van jeugd) (telefoon)](portaal/bericht--jeugd-aanvraag-ingetrokken--telefoon.png)
+
+Laptop:
+
+![Bericht, De bevestiging dat de aanvraag voor jeugdhulp is ingetrokken (R-049 van jeugd) (laptop)](portaal/bericht--jeugd-aanvraag-ingetrokken--laptop.png)
 
 #### Na een herstel uit een back-up: stel uw keuze voor e-mail opnieuw in
 
@@ -2062,6 +2256,16 @@ Laptop:
 
 ![Jeugdhulp aanvragen, De aanvraag kon niet worden verstuurd; wat is ingevuld blijft staan (laptop)](portaal/jeugdhulp-aanvragen--fout-bij-versturen--laptop.png)
 
+#### De eerste poging kwam aan, en daarna veranderde de ouder nog iets (409, ADR-0046)
+
+Telefoon:
+
+![Jeugdhulp aanvragen, De eerste poging kwam aan, en daarna veranderde de ouder nog iets (409, ADR-0046) (telefoon)](portaal/jeugdhulp-aanvragen--al-ontvangen--telefoon.png)
+
+Laptop:
+
+![Jeugdhulp aanvragen, De eerste poging kwam aan, en daarna veranderde de ouder nog iets (409, ADR-0046) (laptop)](portaal/jeugdhulp-aanvragen--al-ontvangen--laptop.png)
+
 #### De kinderen konden niet worden opgehaald
 
 Telefoon:
@@ -2084,15 +2288,25 @@ Laptop:
 
 ![Aanvraag voor jeugdhulp, Voor wie, wat, de hulpvraag en de uiterste beslisdatum (laptop)](portaal/jeugdaanvraag--aanvraag--laptop.png)
 
-#### De ouder stemde niet in met berichten via het portaal: het besluit komt hier niet
+#### De ouder stemde niet in: alsnog kiezen voor het portaal, tot het besluit is vastgesteld (R-037)
 
 Telefoon:
 
-![Aanvraag voor jeugdhulp, De ouder stemde niet in met berichten via het portaal: het besluit komt hier niet (telefoon)](portaal/jeugdaanvraag--zonder-instemming--telefoon.png)
+![Aanvraag voor jeugdhulp, De ouder stemde niet in: alsnog kiezen voor het portaal, tot het besluit is vastgesteld (R-037) (telefoon)](portaal/jeugdaanvraag--alsnog-instemmen--telefoon.png)
 
 Laptop:
 
-![Aanvraag voor jeugdhulp, De ouder stemde niet in met berichten via het portaal: het besluit komt hier niet (laptop)](portaal/jeugdaanvraag--zonder-instemming--laptop.png)
+![Aanvraag voor jeugdhulp, De ouder stemde niet in: alsnog kiezen voor het portaal, tot het besluit is vastgesteld (R-037) (laptop)](portaal/jeugdaanvraag--alsnog-instemmen--laptop.png)
+
+#### De ouder stemde niet in en het besluit is vastgesteld: het komt per post
+
+Telefoon:
+
+![Aanvraag voor jeugdhulp, De ouder stemde niet in en het besluit is vastgesteld: het komt per post (telefoon)](portaal/jeugdaanvraag--zonder-instemming--telefoon.png)
+
+Laptop:
+
+![Aanvraag voor jeugdhulp, De ouder stemde niet in en het besluit is vastgesteld: het komt per post (laptop)](portaal/jeugdaanvraag--zonder-instemming--laptop.png)
 
 #### De gemeente deelde een document (R-042)
 
@@ -2113,6 +2327,36 @@ Telefoon:
 Laptop:
 
 ![Aanvraag voor jeugdhulp, Het besluit is bekendgemaakt: de dag en een link naar het bericht (R-043) (laptop)](portaal/jeugdaanvraag--met-besluit--laptop.png)
+
+#### Het besluit ging per post: de dag van versturen, en geen link naar een bericht (R-043)
+
+Telefoon:
+
+![Aanvraag voor jeugdhulp, Het besluit ging per post: de dag van versturen, en geen link naar een bericht (R-043) (telefoon)](portaal/jeugdaanvraag--besluit-per-post--telefoon.png)
+
+Laptop:
+
+![Aanvraag voor jeugdhulp, Het besluit ging per post: de dag van versturen, en geen link naar een bericht (R-043) (laptop)](portaal/jeugdaanvraag--besluit-per-post--laptop.png)
+
+#### De ouder trok de aanvraag in: de dag, en een link naar de bevestiging (R-049)
+
+Telefoon:
+
+![Aanvraag voor jeugdhulp, De ouder trok de aanvraag in: de dag, en een link naar de bevestiging (R-049) (telefoon)](portaal/jeugdaanvraag--ingetrokken--telefoon.png)
+
+Laptop:
+
+![Aanvraag voor jeugdhulp, De ouder trok de aanvraag in: de dag, en een link naar de bevestiging (R-049) (laptop)](portaal/jeugdaanvraag--ingetrokken--laptop.png)
+
+#### Ingetrokken zonder instemming met het portaal: de bevestiging komt per post (R-049)
+
+Telefoon:
+
+![Aanvraag voor jeugdhulp, Ingetrokken zonder instemming met het portaal: de bevestiging komt per post (R-049) (telefoon)](portaal/jeugdaanvraag--ingetrokken-per-post--telefoon.png)
+
+Laptop:
+
+![Aanvraag voor jeugdhulp, Ingetrokken zonder instemming met het portaal: de bevestiging komt per post (R-049) (laptop)](portaal/jeugdaanvraag--ingetrokken-per-post--laptop.png)
 
 #### Bestaat niet, of deze ouder mag nu niet meekijken (404)
 

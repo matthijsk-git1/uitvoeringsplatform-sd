@@ -4,12 +4,14 @@ import { MeldingBezet } from '../../bezet/melding-bezet.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
 import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import type { PersoonInHetKort } from '../../personen/application/personenopslag.js';
+import { type Jeugdbesluit, maakBekend } from '../domain/besluit.js';
 import { GETOETSTE_GEMEENTEHANDELINGEN } from '../domain/taken.js';
 import { Geheugentoewijzingen } from './geheugen-toewijzing.testhulp.js';
 import type { Jeugddocument } from './jeugddocument.js';
 import type { Jeugdbericht } from './jeugdbericht.js';
 import type { Bevoegdheidsvaststelling, Jeugdaanvraag } from './jeugdopslag.js';
 import type {
+  Aanbieding,
   JeugdaanvraagMetToewijzing,
   Jeugdwerkopslag,
   Jeugdwerktransacties,
@@ -48,8 +50,10 @@ export class GeheugenJeugdwerk implements Jeugdwerktransacties {
   documenten: Jeugddocument[] = [];
   woonplaatsen: Parameters<Jeugdwerkopslag['voegWoonplaatsToe']>[0][] = [];
   concepten: Parameters<Jeugdwerkopslag['voegBesluitconceptToe']>[0][] = [];
-  aanbiedingen: Parameters<Jeugdwerkopslag['voegAanbiedingToe']>[0][] = [];
+  aanbiedingen: (Aanbieding & { readonly aanvraag: string; readonly actor: string })[] = [];
   besluiten: Parameters<Jeugdwerkopslag['voegBesluitToe']>[0][] = [];
+  verzendingen: Parameters<Jeugdwerkopslag['voegVerzendingToe']>[0][] = [];
+  intrekkingen: Parameters<Jeugdwerkopslag['voegIntrekkingToe']>[0][] = [];
   berichten: Jeugdbericht[] = [];
   vaststellingen: Bevoegdheidsvaststelling[] = [];
   afsluitingen: Parameters<Jeugdwerkopslag['voegTaakafsluitingToe']>[0][] = [];
@@ -86,6 +90,8 @@ export class GeheugenJeugdwerk implements Jeugdwerktransacties {
       concepten: [...this.concepten],
       aanbiedingen: [...this.aanbiedingen],
       besluiten: [...this.besluiten],
+      verzendingen: [...this.verzendingen],
+      intrekkingen: [...this.intrekkingen],
       berichten: [...this.berichten],
       vaststellingen: [...this.vaststellingen],
       afsluitingen: [...this.afsluitingen],
@@ -205,11 +211,26 @@ export class GeheugenJeugdwerk implements Jeugdwerktransacties {
       besluitstukken: async (aanvraag) => {
         const concepten = this.concepten.filter((c) => c.aanvraag === aanvraag);
         const aanbiedingen = this.aanbiedingen.filter((a) => a.aanvraag === aanvraag);
+        const besluit = this.besluiten.find((b) => b.aanvraag === aanvraag);
+        const verzending = this.verzendingen.find((v) => v.aanvraag === aanvraag);
+        const intrekking = this.intrekkingen.find((i) => i.aanvraag === aanvraag);
+        const bevestigd = this.berichten.some((b) => b.aanvraag === aanvraag && b.soort === 'aanvraag ingetrokken');
         return {
           laatste: concepten.at(-1),
           voorbereiders: [...concepten, ...aanbiedingen].map((x) => x.actor),
           aanbiedingen,
-          bekendmaking: this.besluiten.find((b) => b.aanvraag === aanvraag),
+          vastgesteld: besluit?.besluit,
+          bekendmaking:
+            besluit?.kanaal === 'post'
+              ? verzending && maakBekend(besluit.besluit, verzending.verzondenOp)
+              : (besluit?.besluit as Jeugdbesluit | undefined),
+          verzondenOp: verzending?.verzondenOp,
+          intrekking: intrekking && {
+            ingetrokkenOp: intrekking.ingetrokkenOp,
+            weg: intrekking.weg,
+            vastgelegdOp: intrekking.tijdstip,
+            kanaal: bevestigd ? 'portaal' : 'post',
+          },
         };
       },
       aanvragenMetAanbieding: async () =>
@@ -228,6 +249,14 @@ export class GeheugenJeugdwerk implements Jeugdwerktransacties {
       voegBesluitToe: async (besluit) => {
         eis(`aanvraag:${besluit.aanvraag}`);
         this.besluiten.push(besluit);
+      },
+      voegVerzendingToe: async (verzending) => {
+        eis(`aanvraag:${verzending.aanvraag}`);
+        this.verzendingen.push(verzending);
+      },
+      voegIntrekkingToe: async (intrekking) => {
+        eis(`aanvraag:${intrekking.aanvraag}`);
+        this.intrekkingen.push(intrekking);
       },
       voegBerichtToe: async (bericht) => {
         eis(`aanvraag:${bericht.aanvraag}`);

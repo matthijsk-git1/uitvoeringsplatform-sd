@@ -78,7 +78,11 @@ export const scherm: Scherm = {
       async zet(pagina) {
         await pagina.goto(url('/jeugd/team/overdragen'));
         const formulier = pagina.getByRole('form', { name: 'Werk overdragen' });
-        await formulier.getByRole('combobox', { name: 'Team' }).selectOption({ label: teamnaam(TEAM) });
+        await formulier.waitFor();
+        // Met één team staat het er als zin, met meer is het een keuze (LES-0011: een andere run kan hem een team gegeven hebben).
+        const teamkeuze = formulier.getByRole('combobox', { name: 'Team' });
+        if ((await teamkeuze.count()) > 0) await teamkeuze.selectOption({ label: teamnaam(TEAM) });
+        else await formulier.getByText(`Het werk gaat over binnen ${teamnaam(TEAM)}.`, { exact: true }).waitFor();
         await formulier.getByRole('button', { name: 'Overdragen' }).click();
         await formulier.getByText('Kies een reden.', { exact: true }).waitFor();
         await pagina.getByText('Doel: jeugd werk verdelen.', { exact: true }).waitFor();

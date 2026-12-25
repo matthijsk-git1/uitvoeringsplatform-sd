@@ -28,7 +28,7 @@ export async function rondeLangsDomeinen(
     }
   }
   if (fouten.length > 0) throw fouten[0];
-  const som = (veld: Exclude<keyof Rondeverslag, 'geweigerdeRetourberichten'>) =>
+  const som = (veld: Exclude<keyof Rondeverslag, 'geweigerdeRetourberichten' | 'onverwacht'>) =>
     verslagen.reduce((totaal, verslag) => totaal + verslag[veld], 0);
   return {
     aangenomen: som('aangenomen'),
@@ -39,5 +39,6 @@ export async function rondeLangsDomeinen(
     nietVerzonden: som('nietVerzonden'),
     tegengehouden: som('tegengehouden'),
     geweigerdeRetourberichten: verslagen.flatMap((verslag) => verslag.geweigerdeRetourberichten),
+    onverwacht: verslagen.flatMap((verslag) => verslag.onverwacht),
   };
 }

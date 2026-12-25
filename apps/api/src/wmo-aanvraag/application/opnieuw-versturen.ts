@@ -106,13 +106,11 @@ export class ToewijzingOpnieuwVersturen {
           if (gevonden.afgehandeld) {
             return weiger(new OpnieuwVersturenKanNiet('taak al afgehandeld'), 'toewijzing', toewijzing.id);
           }
-          // Een taak `niet verzonden` (R-032): de verzender biedt dat bericht zelf opnieuw aan; een tweede bericht
-          // ernaast zou de aanbieder dubbel bereiken zodra het transport weer werkt (R-033).
-          if (gevonden.aanleiding === 'niet verzonden') {
-            return weiger(new OpnieuwVersturenKanNiet('bericht nog niet verzonden'), 'toewijzing', toewijzing.id);
-          }
-          const oordeel = oordeelOpnieuwVersturen(await opslag.berichtenVan(toewijzing.id), gevonden.uitgaandBericht);
-          if (oordeel === 'al een bericht onderweg') {
+          const oordeel = oordeelOpnieuwVersturen(await opslag.berichtenVan(toewijzing.id), {
+            bericht: gevonden.uitgaandBericht,
+            aanleiding: gevonden.aanleiding,
+          });
+          if (oordeel === 'al een bericht onderweg' || oordeel === 'bericht nog niet verzonden') {
             return weiger(new OpnieuwVersturenKanNiet(oordeel), 'toewijzing', toewijzing.id);
           }
           if (oordeel === 'intussen goedgekeurd') {

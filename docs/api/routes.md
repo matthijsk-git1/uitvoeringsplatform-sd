@@ -105,7 +105,8 @@ en de auditregel met de beheerder als actor.
 - `POST /meldingen/:id/taken/:taak/opnieuw-versturen` (de consulent van de melding verstuurt de toewijzing opnieuw
   vanuit een open taak `retourbericht`: een nieuw bericht met een nieuwe identificatie en hetzelfde toewijzingsnummer,
   de taak afgehandeld en een auditregel `opnieuw versturen`; 404 met een auditregel bij geen toegang of een andere
-  soort taak, 409 met `reden` als de taak al is afgehandeld of er al een later bericht is, 422 met `reden` zonder BSN
+  soort taak, 409 met `reden` als de taak al is afgehandeld, er al een later bericht is of het
+  bericht nog wacht op verzenden, 422 met `reden` zonder BSN
   of buiten de BRP; R-033, ADR-0038)
 - `POST /meldingen/:id/taken/:taak/niet-opnieuw-versturen` (dezelfde consulent handelt de taak af zonder nieuw
   bericht, met een verplichte `reden` van hoogstens 500 tekens; de reden staat bij de afhandeling, niet in de audit
@@ -300,7 +301,7 @@ Het besluit (R-043 en R-047 van jeugd, migraties 0049 tot en met 0051), voor de 
 - `GET` en `PUT .../besluit` (met `versie`)
 - `POST .../besluit/aanbieden` (422 met `ontbreekt` of met `reden` zonder woonplaats in deze gemeente, 409 als het
   concept veranderde)
-- `POST .../taken/afhandelen`
+- `POST .../taken/afhandelen` (409 `taak verdwijnt vanzelf` zolang het bericht aan de aanbieder nog wacht, R-044)
 - `POST .../besluit/brief`: de brief van een vastgesteld besluit, als dat per post gaat. Toetst het gezag opnieuw
   (422 met de reden; dan geen brief). 409 `nog niet vastgesteld` of `al bekendgemaakt`; zo vaak als nodig
 - `POST .../besluit/verzending` (`dag`): de dag waarop de brief op de post ging. Daarmee is het besluit bekendgemaakt en gaat de

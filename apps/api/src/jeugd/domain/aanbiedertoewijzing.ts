@@ -185,6 +185,17 @@ export const TOEWIJZINGSREDENEN = [
 ] as const;
 export type Toewijzingsreden = (typeof TOEWIJZINGSREDENEN)[number];
 
+/**
+ * R-044 Bij deze redenen staat het bericht nog klaar en probeert het systeem het zelf. De taak gaat vanzelf weg als het bericht weg is,
+ * en niet eerder: anders wacht de toegekende hulp zonder dat iemand het ziet (AUD-027).
+ */
+export const REDENEN_DIE_VANZELF_VERDWIJNEN = [
+  'niet verzonden',
+  'gezagsdrager veranderd',
+  'bron niet bereikbaar',
+] as const satisfies readonly Toewijzingsreden[];
+export const verdwijntVanzelf = (reden: string): boolean => REDENEN_DIE_VANZELF_VERDWIJNEN.some((r) => r === reden);
+
 /** De reden als er bij het bekendmaken geen bericht kwam. */
 export const redenZonderBericht = (ontbreekt: readonly Berichtgebrek[]): Toewijzingsreden =>
   ontbreekt.every((o) => o === 'contactgegeven van de ouder') ? 'contactgegeven beoordelen' : 'bericht niet geldig';
@@ -261,14 +272,18 @@ const geldendeTaak = (taken: readonly Toewijzingstaak[], bericht: BerichtMetVerl
   return laatste === undefined || achterhaald(laatste, bericht) ? undefined : laatste;
 };
 
-/** De taak die nu openstaat. Ze vervalt vanzelf als er een nieuwer bericht is of als het alsnog goed kwam. */
+/**
+ * De taak die nu openstaat. Ze vervalt vanzelf als er een nieuwer bericht is of als het alsnog goed kwam. Een afsluiting telt niet zolang
+ * het bericht nog wacht; van vóór AUD-027 kunnen die er staan.
+ */
 export function openToewijzingstaak(
   { berichten, taken }: Toewijzingsverloop,
   /** De ID's van de taken die de consulent afsloot. */
   afgesloten: readonly string[],
 ): Toewijzingstaak | null {
   const taak = geldendeTaak(taken, berichten.at(-1));
-  return taak === undefined || afgesloten.includes(taak.id) ? null : taak;
+  if (taak === undefined) return null;
+  return afgesloten.includes(taak.id) && !verdwijntVanzelf(taak.reden) ? null : taak;
 }
 
 /** Is dit nieuws? Dezelfde reden nog een keer is geen nieuwe taak, ook niet als de consulent de vorige afsloot. */

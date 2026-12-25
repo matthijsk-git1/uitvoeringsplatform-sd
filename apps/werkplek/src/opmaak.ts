@@ -77,6 +77,9 @@ export const aanleiding: Record<Taak['soort'], string> = {
     'De aanbieder keurde het toewijzingsbericht af, het retourbericht bleef uit, of het bericht is niet verzonden.',
 };
 
+/** Keurde de aanbieder het bericht van deze taak af? Alleen dan zijn er retourcodes (R-032). */
+export const heeftAfkeur = (retourbericht: { retourcodes: string[] }): boolean => retourbericht.retourcodes.length > 0;
+
 /**
  * De aanleiding van een taak `retourbericht` (R-032): afgekeurd met de retourcodes van de keten, uitgebleven, of niet
  * verzonden (het versturen mislukt steeds; het systeem blijft het proberen). Niets van de cliënt.
@@ -85,15 +88,17 @@ export function aanleidingRetourtaak(retourbericht: {
   aanleiding: 'afgekeurd' | 'uitgebleven' | 'niet verzonden';
   retourcodes: string[];
 }): string {
+  // Alleen een afkeur heeft retourcodes. Kwam die na het ontstaan van de taak, dan is dat het nieuws (AUD-023).
+  if (heeftAfkeur(retourbericht)) {
+    return `De aanbieder keurde de toewijzing af (retourcode ${retourbericht.retourcodes.join(', ')}).`;
+  }
   if (retourbericht.aanleiding === 'niet verzonden') {
     return 'De toewijzing is na drie werkdagen nog niet bij de aanbieder aangekomen: het versturen mislukt steeds. Het systeem blijft het proberen.';
   }
   if (retourbericht.aanleiding === 'uitgebleven') {
     return 'De aanbieder reageerde niet binnen drie werkdagen op de toewijzing.';
   }
-  return retourbericht.retourcodes.length === 0
-    ? 'De aanbieder keurde de toewijzing af.'
-    : `De aanbieder keurde de toewijzing af (retourcode ${retourbericht.retourcodes.join(', ')}).`;
+  return 'De aanbieder keurde de toewijzing af.';
 }
 
 /**

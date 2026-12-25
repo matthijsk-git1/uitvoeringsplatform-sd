@@ -118,7 +118,7 @@ export class KennisgevingOpslag implements Kennisgevingsbron {
       id: r.id,
       persoon: r.persoon,
       toegankelijkOp: tijd(r.toegankelijk_op),
-      tekst: tekstVoor(voorDeMail(r)),
+      tekst: () => tekstVoor(voorDeMail(r)),
     }));
   }
 

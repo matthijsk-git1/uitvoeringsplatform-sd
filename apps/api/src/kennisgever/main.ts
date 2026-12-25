@@ -91,6 +91,9 @@ while (!stoppen) {
       for (const bericht of verslag.teLaat) {
         log.waarschuwing(gemeente, `kennisgeving bij ${bericht} na de termijn van 48 uur nog niet verstuurd`);
       }
+      for (const { bericht, fout } of verslag.onverwacht) {
+        log.fout(gemeente, `kennisgeving bij ${bericht} verwerken mislukt`, fout);
+      }
     } catch (fout) {
       // De volgende ronde probeert het opnieuw; de wachtrij staat in de database. Niet de melding in de log:
       // die kan een adres bevatten (KG3).

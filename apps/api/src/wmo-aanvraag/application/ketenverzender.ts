@@ -9,6 +9,7 @@ import {
   type Verzendtransacties as GedeeldeVerzendtransacties,
 } from '../../berichtenverkeer/application/verzendproces.js';
 import type { AanleidingRetourtaak } from '../../wmo-melding/domain/taak.js';
+import { type RetourtaakBijBericht, vraagtNieuweTaak } from '../domain/retourtaak.js';
 
 export type { BerichtInWachtrij, NieuwRetourbericht } from '../../berichtenverkeer/application/verzendproces.js';
 
@@ -33,7 +34,8 @@ export interface NieuweRetourtaak {
 export interface Verzendopslag extends GedeeldeVerzendopslag {
   /** De melding van de toewijzing waar het bericht bij hoort; daar komt de taak (R-032). */
   meldingBij(bericht: string): Promise<string | undefined>;
-  heeftRetourtaak(bericht: string): Promise<boolean>;
+  /** De taken `retourbericht` bij dit bericht; van de afhandeling alleen dát ze er is (migratie 0064). */
+  retourtakenBij(bericht: string): Promise<readonly RetourtaakBijBericht[]>;
   voegRetourtaakToe(taak: NieuweRetourtaak): Promise<void>;
 }
 
@@ -53,7 +55,7 @@ export class Ketenverzender extends Verzendproces<Verzendopslag> {
 }
 
 async function maakTaak(bericht: string, aanleiding: AanleidingRetourtaak, opslag: Verzendopslag): Promise<boolean> {
-  if (await opslag.heeftRetourtaak(bericht)) return false;
+  if (!vraagtNieuweTaak(await opslag.retourtakenBij(bericht), aanleiding)) return false;
   const melding = await opslag.meldingBij(bericht);
   if (melding === undefined) throw new Error('Een uitgaand bericht zonder toewijzing in de database');
   await opslag.voegRetourtaakToe({ melding, bericht, aanleiding });

@@ -8,9 +8,9 @@ import { AppModule } from '../app.module.js';
 import { pasInstellingenToe } from '../app-instellingen.js';
 import type { Schema } from '../database/schema.js';
 import { leesKennisgeverConfiguratie } from '../gemeente/configuratie.js';
-import { parseGemeente } from '../gemeente/gemeente.js';
+import { type GemeenteId, parseGemeente } from '../gemeente/gemeente.js';
 import { GemeenteDatabases } from '../gemeente/gemeente-databases.js';
-import { Kennisgever, type Mail } from '../kennisgeving/application/kennisgever.js';
+import { Kennisgever, type Kennisgevingopslag, type Mail } from '../kennisgeving/application/kennisgever.js';
 import { kiesGezagsbron } from '../personen/adapters/gezagsbron-keuze.js';
 import { TESTINWONERS, TESTKINDEREN } from '../personen/adapters/testinwoners.js';
 import { beheerdatabase, laatGezagsbronZeggen, TESTTEAM_JEUGD, zetJeugdteam } from '../testhulp/jeugd.testhulp.js';
@@ -97,12 +97,40 @@ async function vraag(methode: string, pad: string, gebruiker: string, body?: unk
   return { status: antwoord.status, body: (await antwoord.json()) as unknown };
 }
 
-/** Eén ronde van de kennisgever met de rol kennisgever_vlietdorp; geeft de mails aan dit adres. */
-async function kennisgeverRonde(adres: string): Promise<Mail[]> {
+/** De opslag van de kennisgever, die de auditregel van dit bericht één keer niet kan schrijven: de mail is dan al weg. */
+class EersteVastleggingMislukt extends JeugdkennisgevingOpslag {
+  mislukt = false;
+
+  constructor(
+    private readonly bericht: string | undefined,
+    ...rest: ConstructorParameters<typeof JeugdkennisgevingOpslag>
+  ) {
+    super(...rest);
+  }
+
+  override metSlot<T>(gemeente: GemeenteId, bericht: string, werk: (opslag: Kennisgevingopslag) => Promise<T>) {
+    return super.metSlot(gemeente, bericht, (opslag) =>
+      werk({
+        ...opslag,
+        schrijfAudit: async (regel) => {
+          if (bericht === this.bericht && !this.mislukt) {
+            this.mislukt = true;
+            throw new Error('synthetisch: de verbinding viel weg');
+          }
+          await opslag.schrijfAudit(regel);
+        },
+      }),
+    );
+  }
+}
+
+/** Rondes van één kennisgever met de rol kennisgever_vlietdorp; elke ronde geeft de mails aan dit adres. */
+function kennisgeverVoor(adres: string, nietMeteenVastgelegd?: string): () => Promise<Mail[]> {
   const mails: Mail[] = [];
   const kennisgever = new Kennisgever(
     [
-      new JeugdkennisgevingOpslag(
+      new EersteVastleggingMislukt(
+        nietMeteenVastgelegd,
         kennisgeverDatabases,
         kiesGezagsbron({ GEZAGSBRON: 'nagebootst' }, kennisgeverDatabases),
         randomUUID,
@@ -112,9 +140,13 @@ async function kennisgeverRonde(adres: string): Promise<Mail[]> {
     () => 'Vlietdorp',
     'https://portaal.example',
   );
-  await kennisgever.ronde(parseGemeente('vlietdorp', ['vlietdorp']), new Date().toISOString());
-  return mails.filter((mail) => mail.aan === adres);
+  return async () => {
+    await kennisgever.ronde(parseGemeente('vlietdorp', ['vlietdorp']), new Date().toISOString());
+    return mails.splice(0).filter((mail) => mail.aan === adres);
+  };
 }
+
+const kennisgeverRonde = (adres: string): Promise<Mail[]> => kennisgeverVoor(adres)();
 
 const eigenBerichten = async () =>
   (
@@ -216,16 +248,31 @@ describe('jeugdhulp met gezamenlijk gezag, van portaal tot werkplek en terug', (
     expect((await vraag('GET', eigen(), 'edwina')).status).toBe(200);
   });
 
-  it('een ontvangstbevestiging staat bij de berichten van Edwina, en de kennisgever mailt haar daarover', async () => {
+  it('een ontvangstbevestiging staat bij de berichten van Edwina, en de kennisgever mailt haar daarover, precies één keer', async () => {
     const adres = `edwina.${randomUUID()}@example.org`;
     expect((await vraag('PUT', '/portaal/kennisgeving', 'edwina', { adres, wilKennisgeving: true })).status).toBe(200);
     const [bericht] = await eigenBerichten();
     expect(bericht).toMatchObject({ soort: 'ontvangstbevestiging', domein: 'jeugd' });
-    const mails = await kennisgeverRonde(adres);
-    const deze = mails.filter((mail) => mail.tekst.includes(`/berichten/${bericht?.id}`));
+    const gezagstoetsen = () =>
+      beheer
+        .selectFrom('jeugdbevoegdheid')
+        .select(['handeling', 'uitkomst'])
+        .where('aanvraag', '=', aanvraag)
+        .where('handeling', '=', 'mailen')
+        .execute();
+
+    // De mail gaat weg, maar het vastleggen lukt de eerste keer niet: dan is er ook geen gezagstoets bewaard.
+    const ronde = kennisgeverVoor(adres, bericht?.id);
+    const deze = (await ronde()).filter((mail) => mail.tekst.includes(`/berichten/${bericht?.id}`));
     expect(deze).toHaveLength(1);
     expect(deze[0]?.tekst).not.toMatch(/Esmee|MERKWOORD|jeugd/i);
+    expect(await gezagstoetsen()).toEqual([]);
+
+    // De volgende ronde legt alles alsnog vast, zonder tweede mail (R-039: de toets hoort bij de mail).
+    expect(await ronde()).toEqual([]);
+    expect(await gezagstoetsen()).toEqual([{ handeling: 'mailen', uitkomst: 'bevoegd' }]);
     expect(await kennisgeverRonde(adres)).toEqual([]);
+    expect(await gezagstoetsen()).toHaveLength(1);
   });
 
   it('Jasmijn legt de woonplaats vast, bereidt voor en biedt aan; alleen Jamila stelt vast (V-J13, V-J14)', async () => {

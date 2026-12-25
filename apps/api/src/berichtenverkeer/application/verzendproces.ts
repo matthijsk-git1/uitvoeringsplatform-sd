@@ -4,6 +4,7 @@ import { eisDoel } from '../../autorisatie/domain/rol-doel.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
 import { dagInNederland } from '../../kalender/domain/dag-in-nederland.js';
 import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
+import { type MisluktBericht, perBericht } from '../../wachtrij/per-bericht.js';
 import { retourberichtUitgebleven } from '../domain/retourtermijn.js';
 import {
   aanDeBeurt,
@@ -37,8 +38,10 @@ import type { Aanbieding, AangenomenBericht, Keten } from './keten.js';
 //   auditregel `bericht niet verzonden`; het proces blijft het aanbieden. Blijft het retourbericht uit, dan ontstaat de taak
 //   op de eerste werkdag na de retourtermijn, gerekend vanaf de dag waarop de keten het bericht aannam (Nederlandse tijd), met
 //   een auditregel `retourbericht uitgebleven`. Hoogstens één taak per bericht.
-// [A] Een dag buiten de feestdagentabel geeft een fout (ADR-0015); de ronde van die gemeente stopt dan en staat in
-// de log, tot de tabel is aangevuld.
+// - Een onverwachte fout bij één bericht houdt de andere niet tegen (AUD-043): het bericht komt in `onverwacht`, en zo in de log,
+//   en krijgt na de retourtermijn dezelfde taak als een bericht zonder antwoord.
+// [A] Een dag buiten de feestdagentabel geeft een fout (ADR-0015); elk bericht dat die dag nodig heeft, staat dan elke ronde
+// in de log, tot de tabel is aangevuld.
 
 /** De vaste systeemactor van de toewijzing en het berichtenverkeer (ADR-0038, optie 1A). */
 export const KETENVERZENDER = { id: 'ketenverzender', rollen: ['systeem'] } as const;
@@ -129,6 +132,8 @@ export interface Rondeverslag {
   readonly tegengehouden: number;
   /** Berichten met een retourbericht dat niet is verwerkt: ongeldig, of het hoort niet bij het bericht (interne ID's). */
   readonly geweigerdeRetourberichten: readonly string[];
+  /** Berichten waarvan het verwerken een onverwachte fout gaf. De volgende ronde probeert ze opnieuw. */
+  readonly onverwacht: readonly MisluktBericht[];
 }
 
 export interface Verzendinstellingen {
@@ -169,31 +174,54 @@ export class Verzendproces<O extends Verzendopslag> {
     let tegengehouden = 0;
     const geweigerd: string[] = [];
 
-    for (const id of await this.#domein.transacties.teVersturen(gemeente, nu, this.#opnieuwNaSeconden)) {
-      const uitkomst = await this.#domein.transacties.metSlot(gemeente, id, (opslag) =>
-        this.#verstuur(gemeente, id, nu, opslag),
-      );
-      await naElkBericht();
-      if (uitkomst === undefined) continue;
-      if (uitkomst === 'tegengehouden') {
-        tegengehouden += 1;
-        continue;
-      }
-      telling[uitkomst.poging] += 1;
-      if (uitkomst.taak) telling.nietVerzonden += 1;
-    }
+    const { transacties } = this.#domein;
+    const metSlot = <T>(id: string, werk: (opslag: O) => Promise<T>) => transacties.metSlot(gemeente, id, werk);
+
+    const bijVersturen = await perBericht(
+      await transacties.teVersturen(gemeente, nu, this.#opnieuwNaSeconden),
+      async (id) => {
+        const uitkomst = await metSlot(id, (opslag) => this.#verstuur(gemeente, id, nu, opslag));
+        if (uitkomst === undefined) return;
+        if (uitkomst === 'tegengehouden') {
+          tegengehouden += 1;
+          return;
+        }
+        telling[uitkomst.poging] += 1;
+        if (uitkomst.taak) telling.nietVerzonden += 1;
+      },
+      naElkBericht,
+    );
 
     // Ook de berichten die zojuist zijn aangenomen: een keten die meteen antwoordt, is in dezelfde ronde klaar.
-    for (const id of await this.#domein.transacties.wachtendOpRetour(gemeente)) {
-      const uitkomst = await this.#domein.transacties.metSlot(gemeente, id, (opslag) =>
-        this.#verwerkRetour(gemeente, id, nu, opslag),
-      );
-      await naElkBericht();
-      if (uitkomst === undefined) continue;
-      if (uitkomst === 'geweigerd' || uitkomst === 'geweigerd en uitgebleven') geweigerd.push(id);
-      if (uitkomst === 'uitgebleven' || uitkomst === 'geweigerd en uitgebleven') telling.uitgebleven += 1;
-      if (uitkomst === 'goedgekeurd' || uitkomst === 'afgekeurd') telling[uitkomst] += 1;
-    }
+    const bijRetour = await perBericht(
+      await transacties.wachtendOpRetour(gemeente),
+      async (id) => {
+        const uitkomst = await metSlot(id, (opslag) => this.#verwerkRetour(gemeente, id, nu, opslag));
+        if (uitkomst === undefined) return;
+        if (uitkomst === 'geweigerd' || uitkomst === 'geweigerd en uitgebleven') geweigerd.push(id);
+        if (uitkomst === 'uitgebleven' || uitkomst === 'geweigerd en uitgebleven') telling.uitgebleven += 1;
+        if (uitkomst === 'goedgekeurd' || uitkomst === 'afgekeurd') telling[uitkomst] += 1;
+      },
+      naElkBericht,
+    );
+
+    // De transactie van een kapot bericht is teruggedraaid, dus ook de toets op de retourtermijn. Daarom die toets hier nog eens,
+    // los van wat er misging: anders merkt niemand het (R-032). Mislukt ook deze, dan staat het bericht al bij `onverwacht`.
+    const zonderHartslag = async () => {};
+    await perBericht(
+      bijVersturen.map((m) => m.bericht),
+      async (id) => {
+        if (await metSlot(id, (opslag) => this.#nietVerzondenNaTermijn(id, nu, opslag))) telling.nietVerzonden += 1;
+      },
+      zonderHartslag,
+    );
+    await perBericht(
+      bijRetour.map((m) => m.bericht),
+      async (id) => {
+        if (await metSlot(id, (opslag) => this.#uitgeblevenNaTermijn(id, nu, opslag))) telling.uitgebleven += 1;
+      },
+      zonderHartslag,
+    );
 
     return {
       aangenomen: telling.aangenomen,
@@ -204,6 +232,7 @@ export class Verzendproces<O extends Verzendopslag> {
       nietVerzonden: telling.nietVerzonden,
       tegengehouden,
       geweigerdeRetourberichten: geweigerd,
+      onverwacht: [...bijVersturen, ...bijRetour],
     };
   }
 
@@ -244,11 +273,11 @@ export class Verzendproces<O extends Verzendopslag> {
     const bericht = await opslag.bericht(id);
     if (bericht === undefined) return undefined;
     // Binnen het slot opnieuw: alleen een bericht dat op retour wacht, en hoogstens één keer (IV028; KB-S2).
-    const aangenomen = (await opslag.pogingen(id)).find((p) => p.uitkomst === 'aangenomen');
-    if (aangenomen === undefined || (await opslag.heeftRetourbericht(id))) return undefined;
+    const aangenomenOp = await this.#aangenomenOp(id, opslag);
+    if (aangenomenOp === undefined || (await opslag.heeftRetourbericht(id))) return undefined;
     /** Geen bruikbaar retourbericht in deze ronde: is de retourtermijn voorbij, dan nu de taak (R-032). */
     const zonderRetour = async (geweigerd: boolean): Promise<Retouruitkomst | undefined> => {
-      const taak = await this.#taakBijUitblijven(id, aangenomen.tijdstip, nu, opslag);
+      const taak = await this.#taakBijUitblijven(id, aangenomenOp, nu, opslag);
       if (geweigerd) return taak ? 'geweigerd en uitgebleven' : 'geweigerd';
       return taak ? 'uitgebleven' : undefined;
     };
@@ -302,6 +331,24 @@ export class Verzendproces<O extends Verzendopslag> {
     if (!(await this.#domein.maakTaak(id, 'niet verzonden', opslag, nu))) return false;
     await opslag.schrijfAudit(this.#auditregel('bericht niet verzonden', id));
     return true;
+  }
+
+  /** Na een onverwachte fout bij het versturen: de taak `niet verzonden`, als geen keten het bericht intussen aannam. */
+  async #nietVerzondenNaTermijn(id: string, nu: string, opslag: O): Promise<boolean> {
+    const bericht = await opslag.bericht(id);
+    if (bericht === undefined || (await this.#aangenomenOp(id, opslag)) !== undefined) return false;
+    return this.#taakBijNietVerzonden(id, bericht.dagtekening, nu, opslag);
+  }
+
+  /** Na een onverwachte fout bij het retourbericht: de taak `uitgebleven`, als dat er intussen niet is. */
+  async #uitgeblevenNaTermijn(id: string, nu: string, opslag: O): Promise<boolean> {
+    const aangenomenOp = await this.#aangenomenOp(id, opslag);
+    if (aangenomenOp === undefined || (await opslag.heeftRetourbericht(id))) return false;
+    return this.#taakBijUitblijven(id, aangenomenOp, nu, opslag);
+  }
+
+  async #aangenomenOp(id: string, opslag: O): Promise<string | undefined> {
+    return (await opslag.pogingen(id)).find((p) => p.uitkomst === 'aangenomen')?.tijdstip;
   }
 
   #auditregel(handeling: string, bericht: string): AuditRegel {

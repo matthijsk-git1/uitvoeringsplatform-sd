@@ -9,6 +9,7 @@ import {
   maakAanbiedertoewijzing,
   magOpnieuwVersturen,
   openToewijzingstaak,
+  REDENEN_DIE_VANZELF_VERDWIJNEN,
   type PersoonVoorBericht,
   redenZonderBericht,
   standVanToewijzing,
@@ -225,6 +226,12 @@ describe('de open taak', () => {
     expect(
       open([bericht('JU-1', weg)], [taak('1', 'JU-1', 'uitgebleven'), taak('2', 'JU-1', 'afgekeurd')], ['1']),
     ).toBe('afgekeurd');
+  });
+
+  it.each(REDENEN_DIE_VANZELF_VERDWIJNEN)('blijft open zolang het bericht wacht, ook na het afsluiten: %s', (reden) => {
+    const taken = [taak('1', 'JU-1', reden)];
+    expect(open([bericht('JU-1')], taken, ['1'])).toBe(reden);
+    expect(open([bericht('JU-1', { ...weg, laatstePogingOp: LATER })], taken, ['1'])).toBeNull();
   });
 
   it('vervalt vanzelf bij een nieuwer bericht, of als het alsnog goed kwam', () => {

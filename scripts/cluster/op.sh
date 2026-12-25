@@ -238,8 +238,10 @@ done
 secret database-vernietiger "${vernietiger_wachtwoorden[@]}"
 # Het geheim waarmee de API de sleutel van een kind uitrekent (Jeugd, ADR-0043, optie 2A); alleen voor de API.
 secret kindsleutel --from-literal=KINDSLEUTEL_GEHEIM="$(geheim)"
-# De objectopslag (ADR-0030): de sleutel beheer alleen voor de migratie, per gemeente app_<gemeente>.
+# De objectopslag (ADR-0030): de sleutel beheer voor de migratie en vernietig.sh, de sleutel register voor herstel.sh (alleen
+# het vernietigingsregister lezen; ADR-0041), en per gemeente app_<gemeente>.
 secret objectopslag-beheer --from-literal=OBJECTOPSLAG_BEHEER_PASSWORD="$(geheim)"
+secret objectopslag-register --from-literal=OBJECTOPSLAG_REGISTER_PASSWORD="$(geheim)"
 objectopslag_geheimen=()
 for gemeente in "${GEMEENTEN[@]}"; do
   objectopslag_geheimen+=("--from-literal=OBJECTOPSLAG_APP_$(hoofdletters "$gemeente")_PASSWORD=$(geheim)")

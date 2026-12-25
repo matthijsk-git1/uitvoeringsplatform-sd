@@ -257,6 +257,30 @@ echo "$vernietigd" | grep -qxF "$gemeente: vernietigd $merkteken-V" || fout "ver
   fout "de auditregels van de proef, het vernietigen en de objecten staan er niet zo"
 [ "$(sql "gemeente_$gemeente" "select count(*) from audit where object_id = '$merkteken-V' and handeling = 'melding indienen'")" = 1 ] ||
   fout "de auditregels van de vernietigde zaak zelf zijn weg"
+# Het vernietigingsregister (AUD-038; ADR-0041, aanvulling 2026-12-24), gelezen zoals herstel.sh dat na het verlies van een
+# database doet: in de herstelpod, met de sleutel die alleen het register leest. Het beleid van de verse pod kan even op zich
+# laten wachten, dus hoogstens vijf pogingen. Het herstel zelf in een lege database toetst scripts/ci/test-herstel-register.sh.
+register_pod="herstel-register-$(od -An -N4 -tx1 /dev/urandom | tr -d ' \n')"
+register_js='const dist = "file:///app/dist/";
+  const { ObjectRegisteropslag } = await import(dist + "archief/adapters/objectopslag/registeropslag.js");
+  const { leesObjectopslagRegister } = await import(dist + "objectopslag/configuratie.js");
+  const [gemeente, zaak] = process.argv.slice(1);
+  const opslag = new ObjectRegisteropslag(leesObjectopslagRegister(process.env), gemeente);
+  for (let poging = 1; ; poging += 1) {
+    try {
+      const r = await opslag.lees(gemeente);
+      console.log("register " + r?.volledig + " " + r?.verklaringen.some((v) => v.zaak === zaak));
+      break;
+    } catch (fout) {
+      if (poging === 5) throw fout;
+      await new Promise((klaar) => setTimeout(klaar, 1000));
+    }
+  }'
+register_uitvoer=$(pod_uitvoer "$register_pod" "$(herstelpod_overrides "$register_pod" "$(api_image)" \
+  "$(jq -cn --arg js "$register_js" --arg g "$gemeente" --arg z "$merkteken-V" '["--input-type=module", "-e", $js, $g, $z]')")")
+grep -qx "register true true" <<<"$register_uitvoer" ||
+  { echo "$register_uitvoer"; fout "het vernietigingsregister kent de vernietigde zaak niet, of de herstelpod kan het niet lezen"; }
+echo "   ok: de herstelpod leest het vernietigingsregister, met de vernietigde zaak erin"
 [ "$(versies)" = "$((versies_voor_vernietigen - 1))" ] ||
   fout "de objectopslag heeft na het vernietigen $(versies) versies, verwacht $((versies_voor_vernietigen - 1))"
 if in_api "$opslag_js

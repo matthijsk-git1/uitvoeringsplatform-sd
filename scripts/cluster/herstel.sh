@@ -23,6 +23,10 @@
 #   - een blokkade hoort bij een aanvraag die na de back-up ontstond, en kan dus niet terug: --blokkade-vervalt=<aanvraag>;
 #   - de database kent deze back-up niet (leeg of opnieuw begonnen), en weet dus niet wat er daarna is ingetrokken:
 #     --toegang-uit-back-up.
+# In dat tweede geval weet de database ook niet welke zaken na de back-up zijn vernietigd. Het herstel leest dan het
+# vernietigingsregister uit de objectopslag en vernietigt die zaken opnieuw (AUD-038; ADR-0041, aanvulling 2026-12-24). Ontbreekt
+# het register, is het onvolledig of van een andere gemeente, dan weigert het herstel, tot de beheerder dat bevestigt:
+# --zonder-volledig-register. Wat te doen na het verlies van een database: docs/draaiboeken/herstel-na-verlies.md.
 #
 # Zo gaat het:
 #   1. pg_restore maakt in de postgres-pod eerst een SQL-bestand (/tmp, een emptyDir). Een kapotte back-up faalt
@@ -35,17 +39,18 @@
 # gemeenten blijven ongemoeid. Een back-up van een andere gemeente weigert herstel-cli: op de grants (een rol van een
 # andere gemeente) en op de audit (een auditregel van een andere gemeente); ADR-0021, aanvulling 2026-12-04. Gebruik:
 #   bash scripts/cluster/herstel.sh <gemeente> <bestand> [--blokkade-vervalt=<aanvraag> ...] [--toegang-uit-back-up]
+#     [--zonder-volledig-register]
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 . scripts/cluster/gedeeld.sh
 
-GEBRUIK="gebruik: herstel.sh <gemeente> <bestand> [--blokkade-vervalt=<aanvraag> ...] [--toegang-uit-back-up]"
+GEBRUIK="gebruik: herstel.sh <gemeente> <bestand> [--blokkade-vervalt=<aanvraag> ...] [--toegang-uit-back-up] [--zonder-volledig-register]"
 gemeente="${1:-}"
 bestand="${2:-}"
 [ -n "$gemeente" ] && [ -n "$bestand" ] || fout "$GEBRUIK"
 for argument in "${@:3}"; do
   case "$argument" in
-    --toegang-uit-back-up) ;;
+    --toegang-uit-back-up | --zonder-volledig-register) ;;
     --blokkade-vervalt=?*)
       # Alleen de tekens van een intern ID: het nummer komt in de argumenten van de pod.
       [[ "${argument#*=}" =~ ^[A-Za-z0-9._-]+$ ]] || fout "ongeldig nummer van een aanvraag: ${argument#*=}"
@@ -124,6 +129,17 @@ echo "ok: ${bewaard:-?} auditregel(s) van na de back-up bewaard, plus een auditr
 if [ "${afwijkend:-0}" != 0 ]; then
   echo "LET OP: $afwijkend auditregel(s) wijken af van de back-up; nu staat de versie uit de back-up er"
 fi
+hernummerd=$(regel 'hernummerd ')
+if [ "${hernummerd:-0}" != 0 ]; then
+  echo "ok: $hernummerd auditregel(s) van deze database hadden een nummer dat ook in de back-up staat; ze kregen een nieuw nummer"
+fi
+case "$(regel 'vernietigingsregister ')" in
+  volledig) echo "ok: het vernietigingsregister gelezen; wat na de back-up is vernietigd, blijft vernietigd" ;;
+  'niet volledig')
+    echo "LET OP: hersteld zonder volledig vernietigingsregister, zoals bevestigd. Een zaak die na de back-up is vernietigd, kan"
+    echo "terug zijn. Zoek na wat er vernietigd is, en laat die zaken opnieuw vernietigen."
+    ;;
+esac
 reeksen=$(regel 'reeks verder ')
 if [ -n "$reeksen" ]; then
   echo "LET OP: na de back-up zijn toewijzingen of berichten voor de aanbieder gemaakt; die zijn nu weg, maar de"

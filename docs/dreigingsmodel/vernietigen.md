@@ -1,6 +1,6 @@
 # Dreigingsmodel: bewaren en vernietigen
 
-Stand 2026-12-23, bij ADR-0040 en ADR-0041 (beide besloten op 2026-12-20) en de regels R-034 tot en met R-036
+Stand 2026-12-24, bij ADR-0040 en ADR-0041 (beide besloten op 2026-12-20) en de regels R-034 tot en met R-036
 (`docs/context/archief/regels.md`). Fase B en C van `docs/ontwerp/plan-stap-10.md` zijn gebouwd; de kolom Stand noemt per
 dreiging de stap en de test. Wat nog openstaat, heeft daar [Q] of [A].
 
@@ -27,6 +27,7 @@ synthetische data. Labels: [F] feit, [P] voorstel, [A] aanname, [Q] open vraag.
 | G4 commando → database | Verwijderen uit de tabellen van een zaak; toevoegen aan de verklaring en de audit | De rol `vernietiger_<gemeente>` |
 | G5 commando → objectopslag | Alle versies van de documenten van een zaak verwijderen, met omzeilen van de lock | De sleutel beheer |
 | G6 herstel → database | Een back-up van vóór een vernietiging terugzetten | De beheerrol |
+| G8 herstel → objectopslag | Het vernietigingsregister lezen | De sleutel `register`, die alleen dat leest |
 | G7 beheerrol → `bewaarcategorie` | De termijn en de grondslag per categorie | Wie de wachtwoorden van de beheerrol heeft |
 
 ## Dreigingen en maatregelen
@@ -40,6 +41,7 @@ synthetische data. Labels: [F] feit, [P] voorstel, [A] aanname, [Q] open vraag.
 | VN-T3 | Een akkoord wordt gebruikt voor een zaak die daarna veranderde | Het oordeel draagt de laatste wijziging van toen; wijkt die af, dan telt het akkoord niet (ADR-0041, optie 1A); GC-185 | Gebouwd in stap C2 en C4; GC-185 in `vernietigen.integratie.test.ts` |
 | VN-T4 | Een verklaring of een oordeel wordt achteraf aangepast of verwijderd | De app-rol en de rol `vernietiger_` voegen alleen toe; het herstel bewaart ze zoals de audit (LES-0009) | Gebouwd in stap C1 en C6: `test-herstel-schema.sh`, geval 7 |
 | VN-T5 | Twee runs tegelijk, of een run tegelijk met een schrijvende use case | Eerst de lock op de melding, dan opnieuw toetsen (ADR-0033, LES-0015); GC-191 | Gebouwd in stap C4; GC-191 met twee echte transacties |
+| VN-T6 | Iemand past het register aan of haalt er een zaak uit, zodat een herstel haar terugbrengt | Alleen de sleutel beheer schrijft; elke versie blijft staan onder een lock; het commando overschrijft geen register dat meer weet dan de database | Gebouwd (AUD-038): `register.integratie.test.ts`, `vernietigingsregister.test.ts`. [A] Wie de sleutel beheer heeft, kan een nieuwe versie schrijven |
 | VN-R1 | Niemand kan later zeggen wie akkoord gaf of wat er weg is | Het oordeel, de verklaring en de auditregel `vernietigen`, die alle drie de zaak overleven; de auditregels van de zaak blijven (ST6) | Gebouwd in stap C4; GC-186, GC-188 |
 | VN-R2 | De teamleider zegt dat hij niet wist wat hij goedkeurde | [Q] Hij ziet vaste velden zonder inhoud; of dat genoeg is om te oordelen, is een vraag voor het klantpanel (R-035) | [Q] |
 | VN-I1 | De lijst lekt wie er een zaak had | Vaste velden zonder naam, BSN of tekst; alleen de eigen teams; een auditregel per getoonde zaak (ADR-0020) | Gebouwd in stap C2: GC-181 in `vernietigingslijst.test.ts` en `vernietigingslijst.integratie.test.ts` |
@@ -47,6 +49,8 @@ synthetische data. Labels: [F] feit, [P] voorstel, [A] aanname, [Q] open vraag.
 | VN-I3 | De reden van een uitzondering bevat gegevens over de inwoner en blijft na het vernietigen staan | [Q] Niet af te dwingen; een hint bij het veld en een grens op de lengte. Privacy officer | [Q] ADR-0041, optie 1A |
 | VN-I4 | Een vernietigde zaak staat nog in een back-up | Het herstel vernietigt opnieuw wat een verklaring heeft (ST7); de back-up zelf blijft bestaan | Gebouwd in stap C6 (GC-189; `test-herstel-schema.sh`, geval 7), zolang de database zelf er nog is. Niet gedekt: gaat de hele database verloren, dan is ook de verklaring weg en komt de zaak bij een herstel terug. Een register buiten de database is nodig vóór de eerste echte vernietiging [Q] (AUD-038); [Q] de bewaartermijn van back-ups, na de PoC (DOC8, VS3) |
 | VN-I5 | Een object blijft liggen nadat de database is opgeschoond | `te_vernietigen_object` houdt bij wat nog moet; een volgende run maakt het af; de verklaring is pas compleet met het tijdstip "objecten verwijderd"; een controle die de lijst leest | Gebouwd in stap C5: de proef telt wat wacht, en het commando eindigt met een fout zolang er iets blijft staan |
+| VN-I7 | De hele database is weg, en een oudere back-up brengt een vernietigde zaak terug in een nieuwe | Het vernietigingsregister in de objectopslag; zonder volledig register weigert het herstel tot de beheerder dat opheft, met een auditregel (ADR-0041, aanvulling 2026-12-24) | Gebouwd (AUD-038): GC-215 en GC-216 in `test-herstel-register.sh`. [A] Een ander volume, maar hetzelfde cluster: gaat alles tegelijk weg, dan ook het register |
+| VN-I8 | Het register bevat gegevens over een inwoner | Alleen de velden van de verklaring, met een streng schema bij schrijven en lezen; geen oordelen, want daar staat vrije tekst | Gebouwd (AUD-038): `registeropslag.test.ts` en `test-herstel-register.sh` |
 | VN-I6 | Auditregels houden ID's van een persoon vast na het vernietigen | Besloten: ze blijven (ST6). [Q] voor de archiefcollega en de privacy officer | [Q] R-036 |
 | VN-D1 | Een grote lijst laat het commando of de API vastlopen | De lijst per team en per pagina; het commando per zaak een transactie, met een grens op het aantal per run | Gebouwd in stap C2 en C4: hoogstens 500 zaken per run, de rest uitgesteld |
 | VN-D2 | Het commando houdt een lock vast terwijl een consulent werkt | `lock_timeout` zoals elke verbinding (ADR-0033); een bezette zaak wordt overgeslagen en gemeld | Gebouwd in stap C4: auditregel `vernietigen bezet` |

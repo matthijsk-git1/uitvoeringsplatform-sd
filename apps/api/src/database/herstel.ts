@@ -6,6 +6,7 @@ import { VOORKEUR_OPNIEUW_INSTELLEN } from '../wmo-melding/domain/bericht.js';
 import type { Doel } from '../autorisatie/domain/doel.js';
 import { opdrachtenUit } from './back-up-sql.js';
 import { DOEL_HERSTEL, HerstelGeweigerd, INTERN_ID, magGetoond } from './herstel-gedeeld.js';
+import { neemRegisterOver, type Registergebruik, type RegisterOpties } from './herstel-register.js';
 import {
   bewaarToegang,
   BlokkadeNietTerug,
@@ -29,7 +30,9 @@ export { HerstelGeweigerd, magGetoond };
 // personen (ADR-0025, aanvulling 2026-12-04; besluit B7).
 // Vernietigd blijft vernietigd (R-036, ST7; ADR-0041, optie 5A): de oordelen, de verklaringen van vernietiging en de
 // lijst van objecten die nog weg moeten, blijven zoals ze vóór het herstel waren, en elke zaak met een verklaring die
-// de back-up terugbracht, gaat in dezelfde transactie opnieuw weg, met een auditregel per zaak.
+// de back-up terugbracht, gaat in dezelfde transactie opnieuw weg, met een auditregel per zaak. Kent de database de back-up
+// niet, omdat ze leeg of opnieuw begonnen is, dan komen de verklaringen uit het vernietigingsregister (AUD-038): zie
+// herstel-register.ts.
 // Niemand krijgt meer toegang dan vlak ervoor (AUD-005): zie herstel-toegang.ts.
 
 /** Een migratie faalde binnen het herstel; de transactie gaat terug. */
@@ -64,6 +67,13 @@ export interface HerstelUitkomst {
   /** Auditregels met hetzelfde ID maar een andere inhoud dan in de back-up; nu staat de versie uit de back-up. */
   afwijkend: number;
   /**
+   * Auditregels van een database die de back-up niet kent, met een ID dat ook in de back-up voorkomt: beide regels
+   * blijven, en de regel van deze database kreeg een nieuw ID (AUD-038).
+   */
+  hernummerd: number;
+  /** Of het herstel het vernietigingsregister nodig had, en of dat volledig was (AUD-038). */
+  register: Registergebruik;
+  /**
    * Personen die na de back-up hun voorkeur voor de kennisgeving veranderden (ADR-0031, KG9); alleen het ID. Per
    * getoond ID een auditregel `raadplegen` (besluit B8).
    */
@@ -88,6 +98,12 @@ export interface HerstelUitkomst {
 
 /** De auditregel per zaak die het herstel opnieuw vernietigt [P]. */
 export const HANDELING_OPNIEUW_VERNIETIGEN = 'opnieuw vernietigen na herstel';
+/** Wat de auditregel van het herstel over het vernietigingsregister zegt (AUD-038). */
+const HANDELING_REGISTER: Readonly<Record<Registergebruik, string>> = {
+  'niet nodig': '',
+  volledig: ', met het vernietigingsregister',
+  'niet volledig': ', zonder volledig vernietigingsregister',
+};
 /** Het doel van die regel (R-005: de beheerrol; ADR-0041, optie 2A). */
 const DOEL_VERNIETIGEN: Doel = 'bewaartermijn bewaken';
 
@@ -377,7 +393,7 @@ async function zetTerug(
   return Number(rows[0]?.aantal ?? 0);
 }
 
-export interface HerstelOpties extends ToegangOpties {
+export interface HerstelOpties extends ToegangOpties, RegisterOpties {
   gemeente: GemeenteId;
   /** De naam van het bestand van de back-up, voor de auditregel; alleen letters, cijfers, punt, - en _. */
   naam: string;
@@ -498,7 +514,12 @@ async function herstelIn(
   // 7b. Weet de database wat er na de back-up is ingetrokken? (AUD-005)
   const { opvolger } = await vergelijkMetBackUp(trx, opties);
 
-  // 8. De bewaarde auditregels terug, met een expliciete kolomlijst. Eerst tellen wat afwijkt.
+  // 7c. Weet de database welke zaken na de back-up zijn vernietigd? Zo niet, dan het register erbij (AUD-038).
+  const register = await neemRegisterOver(trx, opties.gemeente, opvolger, opties);
+
+  // 8. De bewaarde auditregels terug, met een expliciete kolomlijst. In een opvolger van de back-up is een regel met hetzelfde
+  // ID dezelfde regel: eerst tellen wat afwijkt; de back-up wint. In een andere database is het een andere gebeurtenis: die
+  // regel krijgt een nieuw ID, na alle andere, en blijft (AUD-038).
   const namen = await kolommenVanAudit(trx);
   // nosemgrep: scripts.ci.semgrep.regels.kysely-sql-zonder-parameters -- kolomnamen uit pg_attribute (kolommenVanAudit), als identifier gequote
   const kolommen = sql.join(namen.map((k) => sql.id(k)));
@@ -506,9 +527,21 @@ async function herstelIn(
   const bKolommen = sql.join(namen.map((k) => sql.id('b', k)));
   // nosemgrep: scripts.ci.semgrep.regels.kysely-sql-zonder-parameters -- kolomnamen uit pg_attribute (kolommenVanAudit), als identifier gequote
   const aKolommen = sql.join(namen.map((k) => sql.id('a', k)));
-  const { rows: afwijkend } = await sql<{ aantal: string }>`
+  const { rows: afwijkendeRegels } = await sql<{ aantal: string }>`
     select count(*) as aantal from pg_temp.audit_bewaard b join public.audit a on a.id = b.id
     where (${aKolommen}) is distinct from (${bKolommen})`.execute(trx);
+  const andereInhoud = Number(afwijkendeRegels[0]?.aantal ?? 0);
+  if (!opvolger && andereInhoud > 0) {
+    await sql`
+      with hoogste as (
+        select greatest((select max(id) from public.audit), (select max(id) from pg_temp.audit_bewaard)) as id),
+      dubbel as (
+        select b.id, row_number() over (order by b.id) as volgorde
+        from pg_temp.audit_bewaard b join public.audit a on a.id = b.id
+        where (${aKolommen}) is distinct from (${bKolommen}))
+      update pg_temp.audit_bewaard b set id = hoogste.id + dubbel.volgorde
+      from hoogste, dubbel where dubbel.id = b.id`.execute(trx);
+  }
   const { rows: voorkeuren } = await sql<{ persoon: string }>`
     select b.object_id as persoon from pg_temp.audit_bewaard b
     where b.handeling = 'kennisgeving instellen' and b.objecttype = 'kennisgeving'
@@ -549,9 +582,12 @@ async function herstelIn(
   await sql`update public.vernietigingsverklaring v set objecten_verwijderd_op = b.objecten_verwijderd_op
     from pg_temp.verklaring_bewaard b
     where b.zaak = v.zaak and v.objecten_verwijderd_op is null and b.objecten_verwijderd_op is not null`.execute(trx);
-  await sql`delete from public.te_vernietigen_object`.execute(trx);
+  // Zonder volledig register weet niemand of een object uit de back-up al weg is: dan blijft het op de lijst, en vindt de
+  // volgende run het of niet.
+  if (register !== 'niet volledig') await sql`delete from public.te_vernietigen_object`.execute(trx);
   await sql`insert into public.te_vernietigen_object (zaak, objectsleutel)
-    select zaak, objectsleutel from pg_temp.object_bewaard`.execute(trx);
+    select zaak, objectsleutel from pg_temp.object_bewaard
+    on conflict do nothing`.execute(trx);
 
   // 9d. Vernietigd blijft vernietigd: elke zaak met een verklaring die de back-up terugbracht, gaat opnieuw weg,
   // met de persoon waar daarna niets meer naar wijst, en met een auditregel per zaak. De auditregels van de zaak
@@ -574,7 +610,8 @@ async function herstelIn(
   const laatste = standNa.at(-1) ?? null;
   const handeling =
     `herstel uit ${opties.naam}, stand ${standBackUp ?? 'geen'}` +
-    (uitgevoerd.length > 0 ? `, daarna gemigreerd tot ${laatste}` : '');
+    (uitgevoerd.length > 0 ? `, daarna gemigreerd tot ${laatste}` : '') +
+    HANDELING_REGISTER[register];
   const doel = DOEL_HERSTEL;
   await sql`insert into public.audit (gemeente, actor, handeling, objecttype, object_id, doel)
     values (${opties.gemeente}, current_user, ${handeling}, 'database', ${`gemeente_${opties.gemeente}`}, ${doel})`.execute(
@@ -629,7 +666,9 @@ async function herstelIn(
     uitgevoerd,
     stand: laatste,
     bewaard: Number(bewaard[0]?.aantal ?? 0),
-    afwijkend: Number(afwijkend[0]?.aantal ?? 0),
+    afwijkend: opvolger ? andereInhoud : 0,
+    hernummerd: opvolger ? 0 : andereInhoud,
+    register,
     voorkeuren: voorkeuren.map((v) => (magGetoond(v.persoon) ? v.persoon : '(ID niet getoond)')),
     opnieuwInstellen,
     zonderPersoon,

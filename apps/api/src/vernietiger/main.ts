@@ -1,14 +1,21 @@
 import { ObjectWachtrij } from '../archief/adapters/database/object-wachtrij.js';
 import { VernietigOpslag } from '../archief/adapters/database/vernietig-opslag.js';
+import { DatabaseRegisterbron } from '../archief/adapters/database/registerbron.js';
+import { ObjectRegisteropslag } from '../archief/adapters/objectopslag/registeropslag.js';
 import { ObjectenOpruimen } from '../archief/application/objecten-opruimen.js';
 import { Vernietigen } from '../archief/application/vernietigen.js';
+import {
+  RegisterKentMeer,
+  RegisterVanAndereGemeente,
+  Registreren,
+} from '../archief/application/vernietigingsregister.js';
 import { leesVernietigerConfiguratie } from '../gemeente/configuratie.js';
 import { maakPostgresDatabase } from '../gemeente/gemeente-databases.js';
 import { nuAlsTijdstip } from '../klok.js';
 import { GEEN_GEMEENTE, log } from '../log/log.js';
 import { leesObjectopslagBeheer } from '../objectopslag/configuratie.js';
 import { Objectvernietiger } from '../objectopslag/objectvernietiger.js';
-import { GEBRUIK, leesOpdracht, objectenregel, verslagregels } from './opdracht.js';
+import { GEBRUIK, leesOpdracht, objectenregel, registerregel, verslagregels } from './opdracht.js';
 
 // Het beheercommando dat vernietigt (R-036; ADR-0041, opties 3A, 4A en 6A): één run voor één gemeente, door een mens
 // gestart, met de rol vernietiger_<gemeente>. Gebruik:
@@ -23,6 +30,10 @@ import { GEBRUIK, leesOpdracht, objectenregel, verslagregels } from './opdracht.
 // `OBJECTOPSLAG_BEHEER_PASSWORD`), ook wat een eerdere run liet liggen. Met `--voer-uit` moet die sleutel er zijn
 // vóór er iets gebeurt; een proef vraagt de objectopslag niets. Blijft er een object staan, dan eindigt het commando
 // met een fout en maakt een volgende run het af.
+//
+// Met `--voer-uit` schrijft het commando ook het vernietigingsregister buiten de database (AUD-038; ADR-0041, aanvulling
+// 2026-12-24): vóór de run als onvolledig, erna met alle verklaringen. Lukt het eerste niet, dan wordt er niets vernietigd;
+// lukt het laatste niet, dan eindigt het commando met een fout en schrijft een volgende run alles alsnog.
 //
 // Elke regel begint met de gemeente (ADR-0003); alleen nummers van zaken, redenen en aantallen. Van een fout alleen
 // de soort.
@@ -57,9 +68,12 @@ function leesConfiguratieNamen(): string[] {
 
 // Met `--voer-uit` eerst de sleutel van de objectopslag: ontbreekt hij, dan gebeurt er niets, ook niet in de database.
 let objectvernietiger: Objectvernietiger | undefined;
+let registeropslag: ObjectRegisteropslag | undefined;
 if (opdracht.voerUit) {
   try {
-    objectvernietiger = new Objectvernietiger(leesObjectopslagBeheer(process.env), gemeente);
+    const beheer = leesObjectopslagBeheer(process.env);
+    objectvernietiger = new Objectvernietiger(beheer, gemeente);
+    registeropslag = new ObjectRegisteropslag(beheer, gemeente);
   } catch (fout) {
     log.fout(gemeente, 'de objectopslag is niet ingesteld; er is niets vernietigd', fout);
     process.exit(2);
@@ -82,11 +96,33 @@ const databases = {
     return db;
   },
 };
-try {
+const registreren =
+  registeropslag && new Registreren(new DatabaseRegisterbron(databases), registeropslag, () => nuAlsTijdstip());
+
+/** De tekst van een weigering noemt alleen aantallen en mag in de log; van een andere fout alleen de soort. */
+function registerfout(bericht: string, fout: unknown): void {
+  const reden =
+    fout instanceof RegisterKentMeer || fout instanceof RegisterVanAndereGemeente ? `: ${fout.message}` : '';
+  log.fout(gemeente, `${bericht}${reden}`, fout);
+  process.exitCode = 1;
+}
+
+/** Geeft false als het register niet te schrijven is; dan begint de run niet. */
+async function registerBegint(): Promise<boolean> {
+  try {
+    await registreren?.begin(gemeente);
+    return true;
+  } catch (fout) {
+    registerfout('het vernietigingsregister is niet te schrijven; er is niets vernietigd', fout);
+    return false;
+  }
+}
+
+async function vernietig(voerUit: boolean, zaken: readonly string[] | undefined): Promise<void> {
   try {
     const verslag = await new Vernietigen(new VernietigOpslag(databases), () => nuAlsTijdstip(), SYSTEEM).ronde(
       gemeente,
-      { voerUit: opdracht.voerUit, zaken: opdracht.zaken },
+      { voerUit, zaken },
     );
     for (const regel of verslagregels(verslag)) log.info(gemeente, regel);
   } catch (fout) {
@@ -99,7 +135,7 @@ try {
     const objecten = await new ObjectenOpruimen(new ObjectWachtrij(databases), () => nuAlsTijdstip()).ronde(
       gemeente,
       objectvernietiger,
-      { zaken: opdracht.zaken },
+      { zaken },
     );
     log.info(gemeente, objectenregel(objecten));
     if (objecten.mislukt.length > 0) process.exitCode = 1;
@@ -107,7 +143,19 @@ try {
     log.fout(gemeente, 'objecten vernietigen afgebroken', fout);
     process.exitCode = 1;
   }
+  // Als laatste, ook na een fout hierboven: het register krijgt elke verklaring die er nu is.
+  if (registreren === undefined) return;
+  try {
+    log.info(gemeente, registerregel(await registreren.rondAf(gemeente)));
+  } catch (fout) {
+    registerfout('het vernietigingsregister is niet bijgewerkt; start het commando opnieuw', fout);
+  }
+}
+
+try {
+  if (await registerBegint()) await vernietig(opdracht.voerUit, opdracht.zaken);
 } finally {
   objectvernietiger?.sluit();
+  registeropslag?.sluit();
   await db.destroy();
 }

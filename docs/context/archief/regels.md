@@ -6,7 +6,7 @@ weigert een nummer dat in twee bestanden staat.
 
 Stand 2026-12-20: van R-034 zijn het domein en de afleiding gebouwd (stap B1 tot en met B4); R-035 en R-036 zijn niet gebouwd. De tekst volgt de besluiten in
 `docs/ontwerp/plan-stap-10.md` ("ST1" tot en met "ST8" en de aannames, akkoord van Matthijs op 2026-12-20). De golden
-cases GC-172 tot en met GC-191 staan in `golden-cases/`.
+cases GC-172 tot en met GC-191, GC-215 en GC-216 staan in `golden-cases/`.
 Waar deze regels een bestaande regel veranderen (R-005, R-017, R-018, R-019 en R-024 in
 `wmo-melding`), verandert die tekst pas in de pull request van de bouwstap.
 
@@ -186,6 +186,10 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - De verklaringen groeien alleen, zoals de audit. **Een herstel** uit een back-up van vóór de vernietiging laat
     de verklaringen staan en vernietigt in dezelfde transactie opnieuw wat een verklaring heeft (ST7). Vernietigd
     blijft vernietigd.
+  - Dat geldt ook als de hele database weg is. Elke echte run schrijft daarom **het vernietigingsregister** buiten de
+    database: alle verklaringen en de objecten die nog weg moeten. Een herstel in een database die de back-up niet kent,
+    gebruikt het. Ontbreekt het of is het onvolledig, dan weigert het herstel, tot de beheerder dat uitdrukkelijk opheft;
+    de auditregel van het herstel noemt dat (ADR-0041, aanvulling 2026-12-24) [P].
   - Twee runs tegelijk maken één verklaring per zaak. De andere gemeente blijft ongemoeid.
   - De inwoner ziet een vernietigde zaak niet meer in het portaal. Wat "wie zag mijn gegevens" van de vernietiging
     toont, staat in R-024 zodra het gebouwd is.
@@ -202,7 +206,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - [Q] Mogen oude versies van het concept van het verslag en van de conceptbeschikking, en werkaantekeningen,
     eerder weg dan de zaak (B-052 par. 1.4 en 1.5: concepten hoeven niet bewaard, opschonen mag)? Nu niet: ze gaan
     met de zaak mee (R-017, `besluit.md` BS-I6, GC-069). Privacy officer en archiefcollega.
-- Golden cases: GC-184 en GC-186 tot en met GC-191.
+- Golden cases: GC-184, GC-186 tot en met GC-191, GC-215 en GC-216.
 - Code: `apps/api/src/archief/domain/vernietigen.ts` (het besluit per zaak en de verklaring),
   `application/vernietigen.ts` (de ronde: per zaak een transactie, eerst de lock, dan opnieuw toetsen),
   `adapters/database/vernietig-opslag.ts`, het commando in `apps/api/src/vernietiger/`
@@ -213,7 +217,9 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   `apps/api/src/objectopslag/objectvernietiger.ts` (elke versie en elke delete-marker, met de sleutel beheer;
   ADR-0030, aanvulling 2026-12-21). Het herstel (stap C6): `apps/api/src/database/herstel.ts`, stappen 9c en 9d,
   getoetst in `scripts/ci/test-herstel-schema.sh`, geval 7. Het cluster (stap C7): `scripts/cluster/vernietig.sh`
-  (`pnpm cluster:vernietig`), het netwerkbeleid `vernietig` en de oefening in `scripts/cluster/oefen-herstel.sh`.
+  (`pnpm cluster:vernietig`), het netwerkbeleid `vernietig` en de oefening in `scripts/cluster/oefen-herstel.sh`. Het
+  vernietigingsregister: `application/vernietigingsregister.ts`, `adapters/objectopslag/registeropslag.ts` en
+  `apps/api/src/database/herstel-register.ts`, getoetst in `scripts/ci/test-herstel-register.sh`.
 - Keuzes bij het bouwen van het commando (stap C4), ter beoordeling:
   - [P] De auditregel bij een weigering heet `vernietigen geweigerd`; de reden (`geen akkoord` of `niet aan de
     beurt`) staat in de uitvoer van het commando en niet in de audit, want een auditregel heeft geen veld voor een

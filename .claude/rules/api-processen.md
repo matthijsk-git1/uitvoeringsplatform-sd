@@ -15,7 +15,7 @@ De API zelf en al haar routes: `docs/api/routes.md`. Voeg een nieuwe of gewijzig
 
 - `pnpm --filter @uitvoeringsplatform/api migreer`: migraties per gemeente als beheerrol
   (ADR-0012); leest `.env` (`DB_HOST`, `DB_PORT`, `GEMEENTEN`, `APP_<NAAM>_PASSWORD`,
-  `POSTGRES_ADMIN_USER`, `POSTGRES_ADMIN_PASSWORD`); richt daarna per gemeente een bucket in met
+  `POSTGRES_ADMIN_USER`, `POSTGRES_ADMIN_PASSWORD`); richt daarna per gemeente twee buckets in (de documenten en het vernietigingsregister) met
   versiebeheer en Object Lock, met de sleutel beheer (`OBJECTOPSLAG_URL`, `OBJECTOPSLAG_BEHEER_PASSWORD`,
   ADR-0030)
 - `pnpm --filter @uitvoeringsplatform/api test:integratie`: integratietests tegen een
@@ -61,5 +61,7 @@ De API zelf en al haar routes: `docs/api/routes.md`. Voeg een nieuwe of gewijzig
   Daarna de objectopslag (optie 4A): van elke verklaring zonder het tijdstip "objecten verwijderd" elke versie en elke
   delete-marker van elk object, met de sleutel beheer (`OBJECTOPSLAG_URL`, `OBJECTOPSLAG_BEHEER_PASSWORD`; met
   `--voer-uit` zonder die sleutel exit 2 en niets gedaan), dan het tijdstip en een auditregel `objecten vernietigen`;
-  blijft er een object staan, dan exit 1 en maakt een volgende run het af (ADR-0030, aanvulling 2026-12-21). Nooit
+  blijft er een object staan, dan exit 1 en maakt een volgende run het af (ADR-0030, aanvulling 2026-12-21). Vóór en
+  na een echte run schrijft het commando het vernietigingsregister (`register-<gemeente>`; ADR-0041, aanvulling 2026-12-24):
+  lukt het vooraf niet, of kent het register zaken die de database niet kent, dan exit 1 en niets vernietigd. Nooit
   tegen iets buiten de lokale omgeving

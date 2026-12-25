@@ -108,7 +108,7 @@ Bij elke [A] die over de uitrol gaat: klopt ze in het cluster?
 | `werkvoorraad.md` D1 | Wie 1000 pogingen openzet, blokkeert het inloggen | [F] Achter nginx telt het adres dat nginx doorgeeft (`VERTROUWDE_PROXY_HOPS=1`), getest in `controleer-inloglimiet.sh`. De [Q] over een loadbalancer vóór nginx blijft |
 | `werkvoorraad.md` E5 | `kube-system`, `flux-system`, `cosign-system` vallen erbuiten; kubectl-beheer kan alles | [F] Klopt; zie CL23. Ook Flux kan de regels vervangen, via het artefact (CL4) |
 | `werkvoorraad.md`, "Buiten dit model" | Een beheerder van Keycloak of de database kan alles | [F] Klopt, en in het cluster is de beheerder van Keycloak ook de beheerder van de bouwidentiteit (CL1) |
-| `documenten.md` DOC2 | De beheersleutel kan de lock omzeilen | [F] In het cluster heeft alleen de migratie de beheersleutel (Secret `objectopslag-beheer`); de herstelpod niet |
+| `documenten.md` DOC2 | De beheersleutel kan de lock omzeilen | [F] In het cluster hebben alleen de migratie en, bij een echte run, de pod van `vernietig.sh` de beheersleutel (Secret `objectopslag-beheer`); de herstelpod niet: die heeft een sleutel die alleen het vernietigingsregister leest |
 | `documenten.md` DOC3 | Lokaal (compose) S3 zonder TLS | [F] In het cluster https op 8443; de poort zonder TLS (8333) luistert in de pod, maar de NetworkPolicy laat alleen 8443 door |
 | `documenten.md` DOC4 | In het cluster begrenst nginx de body al | [F] Klopt (`client_max_body_size`), getest met `vol-verslag` in `cluster:specificaties` |
 | `kennisgeving.md` KG4, KG7 | Lokaal (compose) zonder TLS en zonder wachtwoord | [F] In het cluster SMTP alleen met TLS; de webinterface alleen via `port-forward` (CL14) |

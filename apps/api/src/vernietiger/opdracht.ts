@@ -72,3 +72,11 @@ export function objectenregel(verslag: Objectenverslag): string {
     `verklaring compleet voor ${aantal(verslag.zaken.length, 'zaak', 'zaken')}${mislukt}`
   );
 }
+
+/** De regel over het vernietigingsregister, na een echte run (AUD-038). `scripts/cluster/vernietig.sh` leest hem. */
+export function registerregel(geschreven: { readonly verklaringen: number; readonly objecten: number }): string {
+  return (
+    `register: bijgewerkt, ${aantal(geschreven.verklaringen, 'verklaring', 'verklaringen')}, ` +
+    `${aantal(geschreven.objecten, 'object wacht', 'objecten wachten')} nog`
+  );
+}

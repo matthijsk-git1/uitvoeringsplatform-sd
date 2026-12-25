@@ -207,3 +207,30 @@ het alleen wat het zou doen.
   `docs/context/archief/golden-cases/`, goedgekeurd door Matthijs. Een script is daarvoor niet meer nodig (ADR-0006, aanvulling
   2026-12-22).
 
+## Aanvulling 2026-12-24: het vernietigingsregister buiten de database (AUD-038)
+
+- Status: besloten. Akkoord van Matthijs op 2026-12-24 ("Ja, nu het register"), op het voorstel om het register nu te bouwen en
+  geplande back-ups te laten wachten op de keuze voor de hosting.
+- [F] Optie 5A bewaart de verklaringen uit de database waarin het herstel draait. Is die database weg, dan zijn de verklaringen dat
+  ook: een oudere back-up bracht een vernietigde zaak terug, met de persoon erbij, zonder dat het herstel iets zei. Nagespeeld in
+  `scripts/ci/test-herstel-register.sh`, eerst rood.
+- Besluit: elke run met `--voer-uit` schrijft **het vernietigingsregister** van die gemeente in de objectopslag: alle verklaringen,
+  en de lijst van objecten die nog weg moeten. Geen naam, BSN of adres, en geen oordelen, want de reden van een uitzondering is
+  vrije tekst.
+- [P] Het register staat vóór de run op onvolledig en erna op volledig. Lukt het eerste schrijven niet, dan wordt er niets
+  vernietigd. Lukt het laatste niet, dan eindigt het commando met een fout en schrijft de volgende run alles alsnog. Zo ziet een
+  herstel ook dat een run begon en het register daarna niet bijkwam. Het voorstel noemde alleen het schrijven na de run.
+- [P] Het commando weigert als het register zaken kent die de database niet kent: anders wist een nieuwe, lege database bij haar
+  eerste run wat het register van de vorige wist.
+- **De plek:** een eigen bucket `register-<gemeente>`, met hetzelfde versiebeheer en dezelfde lock als de documenten (ADR-0030).
+  De app-sleutels komen er niet bij. Het commando schrijft met de sleutel beheer, die het al had. Het herstel leest met een nieuwe
+  sleutel `register`, die nergens kan schrijven en geen documenten leest. De herstelpod krijgt dus niet de sleutel beheer.
+- **Het herstel:** zie de aanvulling van dezelfde dag in ADR-0021.
+- De ruil: twee buckets per gemeente, een sleutel erbij, en de herstelpod mag nu ook naar de objectopslag. Vernietigen kan niet meer
+  als de objectopslag niet bereikbaar is; dat kon al niet afgerond worden (optie 4A).
+- [A] Eén run tegelijk per gemeente. Twee runs schrijven om de beurt, dus het register mist na afloop niets. Gaat de database
+  verloren terwijl de ene run al klaar is en de andere nog loopt, dan staat het register op volledig terwijl het een zaak mist.
+- [A] Het register staat op een ander volume dan de database, maar in hetzelfde cluster. Met echte gegevens hoort het op een aparte
+  plek. Dat gaat mee met de keuze voor de hosting (AUD-008).
+- [Q] Hoe lang blijft het register zelf? De verklaringen blijven nu altijd (ST7). Archiefcollega.
+- Omkeerbaarheid: hoog; er is geen migratie. De bucket blijft staan als het register vervalt.

@@ -172,7 +172,9 @@ proef_migreer_tot "$laatste"
 herstel geweigerd
 geval "het herstel zegt dat het niet weet wie er toegang had" "$(grep -c -- '--toegang-uit-back-up' <<<"$uitvoer")" 1
 geval "de database is nog leeg" "$(stand)" ""
-herstel gelukt --toegang-uit-back-up
+# Ook het vernietigingsregister ontbreekt hier (AUD-038): dat vraagt een eigen bevestiging. Zie test-herstel-register.sh.
+herstel geweigerd --toegang-uit-back-up
+herstel gelukt --toegang-uit-back-up --zonder-volledig-register
 meet
 geval "met de bevestiging geldt de toegang uit de back-up" "$(is 'karolien leest' 'JA-1')$(is 'tess teamlijst jeugd' 'JA-1 JA-2 JA-3')\
 $(is 'joost opent M-1' 'mag')" ""

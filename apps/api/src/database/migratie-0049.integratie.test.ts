@@ -154,7 +154,9 @@ describe('migraties 0049 en 0050: het besluit, het bericht en de kennisgeving', 
         'jeugdkennisgeving:insert',
         'jeugdkennisgeving:select',
       ]);
-      for (const rol of ['teambeheer', 'ketenverzender', 'vernietiger']) expect(await rechten(rol), rol).toEqual([]);
+      // De producten zijn inrichting; het beheer leest ze sinds migratie 0078 (AUD-014).
+      expect(await rechten('teambeheer')).toEqual(['jeugdproduct:select']);
+      for (const rol of ['ketenverzender', 'vernietiger']) expect(await rechten(rol), rol).toEqual([]);
     });
   });
 

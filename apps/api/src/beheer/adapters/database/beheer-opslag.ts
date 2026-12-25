@@ -17,6 +17,7 @@ import type {
   TeamRij,
 } from '../../application/poorten.js';
 import { SOORTEN_TEAMWIJZIGING } from '../../domain/beheer.js';
+import { leesInrichting } from './inrichting-lezen.js';
 
 // De opslag van het beheer (R-023, ADR-0035). `databases` verbindt als teambeheer_<gemeente> (migratie 0027,
 // `leesTeambeheerConfiguratie`), niet als de app-rol: die mag teams alleen lezen. Elke transactie zet eerst de
@@ -188,6 +189,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Beheeropslag 
         .where('id', '=', medewerker.id)
         .execute();
     },
+    inrichting: () => leesInrichting(trx),
     schrijfAudit: async (regel) => {
       await trx.insertInto('audit').values(auditrij(gemeente, regel)).execute();
     },

@@ -53,11 +53,11 @@ describe('R-005 welk doel bij welke rol past (ADR-0024 P6, besluit Q1 en K1)', (
     // ADR-0044, optie 2A: hetzelfde voor Jeugd, met een eigen doel (R-044 van jeugd).
     ['systeem', 'jeugdhulp laten leveren'],
     ['beheerder', 'toegang inrichten'],
-    // Kiezen welk team nieuwe zaken krijgt (R-023, AUD-017).
+    // Kiezen welk team nieuwe zaken krijgt (R-023, AUD-017), en de inrichting bekijken (R-050, AUD-014).
     ['beheerder', 'inrichting beheren'],
     ['beheer', 'toegang inrichten'],
     ['beheer', 'gegevens veiligstellen'],
-    // ADR-0051: alleen de beheerrol van de database, tot er een beheerscherm is (AUD-014).
+    // ADR-0051: al het andere van de inrichting wijzigt alleen de beheerrol van de database.
     ['beheer', 'inrichting beheren'],
   ] as const)('%s mag %s', (rol, doel) => {
     expect(toetsDoel([rol], doel)).toEqual({ regel: 'R-005', toegestaan: true, rol });

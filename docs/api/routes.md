@@ -107,6 +107,9 @@ Beheer (rol `beheerder`, R-023, ADR-0035; als `teambeheer_<gemeente>`, `TEAMBEHE
   `laatste teamleider`, BH8; een afgeronde melding met een open taak telt als werk, migratie 0036)
 - `POST /beheer/medewerkers` (`id` in de vorm van een UUID, `naam`)
 - `PUT /beheer/medewerkers/:medewerker/naam`
+- `GET /beheer/inrichting` (alleen lezen: `instelling`, leeg als ze ontbreekt, `voorzieningen`, `producten`, `aanbieders`, `bewaartermijnen`,
+  `verdeelregels`, en `laatstGewijzigd` per onderdeel; doel `inrichting beheren`; een auditregel `raadplegen` op de inrichting en op elk team met een
+  verdeelregel op wijk; R-050, AUD-014)
 
 Zonder de rol 403 zonder auditregel, een vormfout 400, onbekend 404 en een fout in de inhoud 422 met `reden`, beide
 met een auditregel `<handeling> geweigerd`; elke wijziging schrijft via de trigger van migratie 0026 de geschiedenis

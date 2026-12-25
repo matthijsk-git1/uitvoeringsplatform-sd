@@ -8,6 +8,7 @@ import { type ReactNode, useEffect, useState } from 'react';
 import { leesPad, leesPeildatum, metPeildatum, type Padparameters } from './adres';
 import { haalIk, type Ik, logUit } from './bff/ik';
 import { AfwezigheidScherm } from './AfwezigheidScherm';
+import { BeheerInrichtingScherm } from './BeheerInrichtingScherm';
 import { BeheerScherm } from './BeheerScherm';
 import { BeheerTeamScherm } from './BeheerTeamScherm';
 import { BesluitenScherm, BesluitScherm } from './BesluitenScherm';
@@ -173,6 +174,7 @@ const SCHERMEN: readonly Scherm[] = [
   // Met de rol beheerder (en nooit een andere, BH2) is Beheer het startscherm (R-023, ADR-0035).
   scherm('/', 'beheerder', DOELEN.beheer, () => <BeheerScherm />, '/beheer'),
   scherm('/beheer', 'beheerder', DOELEN.beheer, () => <BeheerScherm />),
+  scherm('/beheer/inrichting', 'beheerder', DOELEN.beheerInrichting, () => <BeheerInrichtingScherm />),
   scherm(
     '/beheer/teams/:team',
     'beheerder',

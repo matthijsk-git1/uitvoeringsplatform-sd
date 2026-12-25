@@ -150,7 +150,7 @@ Code verwijst naar het regel-ID.
     uitdrukkelijk een eigen productregel.
   - Werkvoorraad bekijken, een melding inzien en oppakken: `onderzoek`. De teamwerkvoorraad:
     `termijnen bewaken`. Teams, medewerkers en lidmaatschappen inrichten: `toegang inrichten` (R-023). Een back-up
-    maken of terugzetten: `gegevens veiligstellen` (ADR-0035, BH7). De inrichting van de gemeente wijzigen: `inrichting beheren` (R-050).
+    maken of terugzetten: `gegevens veiligstellen` (ADR-0035, BH7). De inrichting van de gemeente bekijken of wijzigen: `inrichting beheren` (R-050).
   - De vernietigingslijst controleren en een zaak vernietigen: `bewaartermijn bewaken` (ADR-0041, optie 2A, besloten
     2026-12-20). [A] De grondslag is een eigen lezing: B-022 art. 5.3 en B-001 art. 5.3.4.
   - [Q] De grondslag van `toegang inrichten` en `gegevens veiligstellen` is een voorstel, geen feit: B-020 (AVG)
@@ -173,7 +173,7 @@ Code verwijst naar het regel-ID.
     - inwoner: `eigen zaak volgen`, `melden`, `eigen melding volgen`, `reageren op eigen zaak`
       (R-015), `persoonlijk plan indienen` (R-020), `aanvraag doen` (R-025), en van Jeugd `jeugdhulp aanvragen` en
       `jeugd zaak volgen` (R-037 en R-039 van jeugd; ADR-0042, optie 3A)
-    - beheerder: `toegang inrichten` (R-023) en `inrichting beheren` (kiezen welk team nieuwe zaken krijgt, R-023; AUD-017)
+    - beheerder: `toegang inrichten` (R-023) en `inrichting beheren` (kiezen welk team nieuwe zaken krijgt, R-023; AUD-017; en de inrichting bekijken, R-050; AUD-014)
     - systeemactor: `persoon koppelen`, `werk verdelen` (R-009), `kennisgeving sturen` (R-021) en `levering door aanbieder` (R-031 van wmo-aanvraag; ADR-0038, optie 1A), en van Jeugd `jeugdhulp laten leveren` (R-044 van jeugd; ADR-0044)
     - beheerrol: `toegang inrichten`, `inrichting beheren` (R-050), `gegevens veiligstellen` en `bewaartermijn bewaken` (vernietigen als beheercommando, R-036 van archief; ADR-0041, optie 6A)
 
@@ -1087,9 +1087,19 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
     één auditregel, met alleen de tabel en de sleutel. Dat geldt langs elk pad, ook buiten de toepassing om. Een wijziging zonder verschil telt
     niet.
   - De geschiedenis groeit alleen. Wat er al stond toen de geschiedenis begon, heet `beginstand`, zonder tijdstip en zonder naam.
-  - Nu wijzigt alleen de beheerrol van de database de inrichting; geen rol in de werkplek heeft dit doel (AUD-014).
+  - De beheerder kiest zelf welk team nieuwe zaken krijgt (R-023, AUD-017). Al het andere wijzigt alleen de beheerrol van de database.
+  - **De beheerder ziet de inrichting van de eigen gemeente op één pagina, alleen om te lezen** [P] (AUD-014, akkoord van Matthijs op 2026-12-24;
+    ADR-0035 en ADR-0051, aanvulling 2026-12-25; GC-244).
+    - Er staat: de toets en of de voorbereider mag vaststellen, wie ondertekent, melden voor een ander, de gemeentecode, de voorzieningen, de
+      producten, de aanbieders, de bewaartermijnen en de verdeelregels die nu gelden.
+    - Bij elk onderdeel staat wanneer het voor het laatst veranderde. Niet wie dat deed, en niet wat er eerst stond.
+    - Niet op deze pagina: welk team nieuwe zaken krijgt (dat staat bij de teams, R-023), en dat Jeugd aan of uit staat.
+    - Elke keer dat iemand kijkt, geeft een auditregel `raadplegen` op de inrichting. Een team met een verdeelregel op wijk krijgt er ook een, want
+      daar staan namen van collega's.
+    - Wijzigen in een scherm komt later: eerst is een besluit nodig over wie een wijziging goedkeurt.
   - Na een herstel staat de geschiedenis zoals in de back-up. De auditregels van na de back-up blijven.
 - Open vragen:
   - [Q] Hoelang de geschiedenis bewaard blijft (archivaris) en de grondslag van het doel (privacy officer).
-- Golden cases: GC-211
-- Code: migratie `0065-geschiedenis-inrichting.ts`; het doel in `apps/api/src/autorisatie/domain/gedeelde-doelen.ts` en `rol-doel.ts`.
+- Golden cases: GC-211 en GC-244 (de inrichting bekijken). De specificatie: `tests/specificaties/inrichting.feature`.
+- Code: migraties `0065-geschiedenis-inrichting.ts` en `0078-inrichting-bekijken.ts`; het bekijken in `apps/api/src/beheer/` (`domain/inrichting.ts`,
+  `application/inrichting-bekijken.ts`) en `apps/werkplek/src/BeheerInrichtingScherm.tsx` (`/beheer/inrichting`); het doel in `apps/api/src/autorisatie/domain/gedeelde-doelen.ts` en `rol-doel.ts`.

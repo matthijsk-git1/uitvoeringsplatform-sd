@@ -164,6 +164,15 @@ export const DOELEN = {
       'elke wijziging, en een poging die de API weigert. Kies je dat nieuwe meldingen of aanvragen hier binnenkomen, dan is het ' +
       'doel inrichting beheren.',
   },
+  // De inrichting van de gemeente (`/beheer/inrichting`, R-050, AUD-014): `raadplegen` op de inrichting, en op elk team met een verdeelregel
+  // op wijk, want daar staan collega's in. De grondslag van `inrichting beheren` is een open vraag, zoals die van `toegang inrichten`.
+  beheerInrichting: {
+    code: 'inrichting beheren',
+    uitleg:
+      'Je bekijkt hoe de gemeente is ingericht (R-050). Bij een verdeelregel op wijk zie je de namen van collega’s, geen ' +
+      'meldingen.',
+    audit: 'Dat je dit bekijkt, komt met dit doel in de audittrail, en ook bij elk team met een verdeelregel op wijk.',
+  },
   // Besluit voorbereiden (W6), `/meldingen/:id/besluit`: `GET /meldingen/:id/beschikking`, het concept opslaan en
   // aanbieden schrijven `besluit voorbereiden` (beschikking-voorbereiden.ts), een aanvraag registreren ook
   // (aanvraag-registreren.ts); elk ook bij een weigering. Nagekeken op 2026-12-10. De grondslag volgt doel.ts: B-001

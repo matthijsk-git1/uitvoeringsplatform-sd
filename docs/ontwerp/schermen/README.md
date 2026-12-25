@@ -1372,6 +1372,24 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Eén team beheren, Een team dat er niet is: alleen de weg terug](werkplek/beheer-team--niet-gevonden.png)
 
+### De inrichting van de gemeente
+
+#### Elk onderdeel van de inrichting, met de datum van de laatste wijziging
+
+![De inrichting van de gemeente, Elk onderdeel van de inrichting, met de datum van de laatste wijziging](werkplek/beheer-inrichting--ingericht.png)
+
+#### Een gemeente zonder mandaat voor Jeugd, producten, bewaartermijnen en verdeelregels
+
+![De inrichting van de gemeente, Een gemeente zonder mandaat voor Jeugd, producten, bewaartermijnen en verdeelregels](werkplek/beheer-inrichting--deels-ingericht.png)
+
+#### Een nieuwe gemeente, waar nog bijna niets is ingesteld
+
+![De inrichting van de gemeente, Een nieuwe gemeente, waar nog bijna niets is ingesteld](werkplek/beheer-inrichting--nog-niet-ingericht.png)
+
+#### De inrichting kon niet worden opgehaald
+
+![De inrichting van de gemeente, De inrichting kon niet worden opgehaald](werkplek/beheer-inrichting--niet-opgehaald.png)
+
 ## Portaal
 
 ### Startscherm

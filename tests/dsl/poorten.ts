@@ -202,6 +202,14 @@ export interface TeamVoorDeBeheerder {
   readonly leden: readonly LidOpNaam[];
 }
 
+/** Wat de beheerder van de inrichting van de eigen gemeente ziet, voor zover de specificatie ernaar kijkt (R-050; AUD-014). */
+export interface InrichtingVanDeGemeente {
+  /** Of een collega een besluit van de Wmo toetst voordat het wordt vastgesteld (R-029). */
+  readonly toets: 'altijd' | 'nooit';
+  /** De functie onder een besluit van de Wmo (R-030). */
+  readonly ondertekenaarWmo: string | null;
+}
+
 /**
  * Een wijziging van een team zoals de beheerder haar op de pagina van het team ziet (AUD-075). `lid` en `door` zijn namen uit de
  * specificatie, of "een ander". Van wat geen lidmaatschap is, alleen dat het iets anders was.
@@ -482,6 +490,8 @@ export abstract class WerkMetHetPlatform extends Ability {
   abstract teamsVanDeGemeente(): Promise<readonly TeamVoorDeBeheerder[]>;
   /** Als beheerder: wat er aan dit team het laatst veranderde, de laatste eerst (AUD-075). */
   abstract laatsteWijzigingen(team: string): Promise<readonly Teamwijziging[]>;
+  /** Als beheerder: hoe de eigen gemeente is ingericht (AUD-014). */
+  abstract inrichting(): Promise<InrichtingVanDeGemeente>;
   /** Een team aanmaken; het ID maakt het systeem (BH1). Een lege naam is "zonder naam". */
   abstract maakTeam(team: string): Promise<UitkomstBeheer>;
   abstract hernoemTeam(team: string, nieuweNaam: string): Promise<UitkomstBeheer>;

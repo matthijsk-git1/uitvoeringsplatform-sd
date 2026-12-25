@@ -282,3 +282,17 @@ en krijgen hetzelfde doel.
 - De namen van collega's staan nu ook bij wat ze wijzigden. Dat is een gegeven over medewerkers (ADR-0034); de grondslag hoort bij BE-A2 in het
   dreigingsmodel en de bewaartermijn bij BE-A5. [Q]
 - **Omkeerbaarheid**: hoog. Migratie 0077 terugdraaien haalt alleen de view weg. [F]
+
+## Aanvulling (2026-12-25): de inrichting bekijken (AUD-014)
+
+- Status: besloten. Akkoord van Matthijs op 2026-12-24 op het voorstel "zelf beheren".
+- De beheerder ziet op `/beheer/inrichting` hoe de eigen gemeente is ingericht: de toets, wie ondertekent, de voorzieningen, de producten, de
+  aanbieders, de bewaartermijnen en de verdeelregels, met per onderdeel de datum van de laatste wijziging. Alleen om te lezen.
+- **De route**: `GET /beheer/inrichting`, met het doel `inrichting beheren`. De rol `beheerder` had dat doel al voor de keuze van het team (AUD-017).
+- **De audit**: één regel `raadplegen` op de inrichting, en één op elk team met een verdeelregel op wijk. Daar staat welke collega welke wijk heeft.
+- **De rechten**: `teambeheer_<gemeente>` leest de acht tabellen met inrichting, en de view uit ADR-0051 (aanvulling van dezelfde dag). Wijzigen mag
+  ze er nog steeds maar twee kolommen van (AUD-017). Het voorstel zei "Datamodel: Nee"; er komt geen tabel of kolom bij, maar wel migratie 0078
+  voor de rechten en de view. [F]
+- **Wat er niet op staat** [P]: welk team nieuwe zaken krijgt (dat staat bij de teams), en of Jeugd aan staat.
+- **Zelf wijzigen** komt later. Dat vraagt eerst een besluit over wie een wijziging goedkeurt.
+- **Omkeerbaarheid**: hoog. Migratie 0078 terugdraaien haalt de view en de leesrechten weg. [F]

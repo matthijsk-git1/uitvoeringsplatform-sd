@@ -11,6 +11,7 @@ import {
   type DocumentBijDeMelding,
   type EigenTeam,
   type Teamrol,
+  type InrichtingVanDeGemeente,
   type Teamwijziging,
   type TeamVoorDeBeheerder,
   type UitkomstBeheer,
@@ -41,6 +42,7 @@ import {
 import { gemeenteVan } from '../../context.ts';
 import * as afwezigheidscherm from './afwezigheid.ts';
 import * as beheerscherm from './beheer.ts';
+import * as inrichtingscherm from './inrichting.ts';
 import * as besluitscherm from './besluit.ts';
 import { logIn, nieuweContext } from './browser.ts';
 import * as contactmomentscherm from './contactmoment.ts';
@@ -233,6 +235,10 @@ export class WerkMetHetPlatformViaDeBrowser extends WerkMetHetPlatform {
 
   laatsteWijzigingen(team: string): Promise<readonly Teamwijziging[]> {
     return beheerscherm.laatsteWijzigingen(this.#ingelogd, team);
+  }
+
+  inrichting(): Promise<InrichtingVanDeGemeente> {
+    return inrichtingscherm.inrichting(this.#ingelogd);
   }
 
   maakTeam(team: string): Promise<UitkomstBeheer> {

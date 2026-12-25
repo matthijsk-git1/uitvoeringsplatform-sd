@@ -1,0 +1,223 @@
+import { Heading } from '@nl-design-system-candidate/heading-react/css';
+import { Link } from '@nl-design-system-candidate/link-react/css';
+import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
+import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
+import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
+import { Tabel } from '@uitvoeringsplatform/design-system/tabel';
+import { type ComponentProps, type ReactNode, useEffect, useState } from 'react';
+import { DOMEINWOORD } from './beheerhandeling';
+import { BffFout } from './bff/basis';
+import { haalInrichting, type Inrichting } from './bff/inrichting';
+import { tijdstip } from './opmaak';
+
+// Hoe de gemeente is ingericht (`/beheer/inrichting`; R-050, AUD-014). Alleen om te lezen: wie een wijziging goedkeurt, is nog geen besluit.
+// Per onderdeel staat wanneer het voor het laatst veranderde. Welk team nieuwe zaken krijgt, staat bij de teams (`BeheerScherm.tsx`).
+
+type Gegevens = { soort: 'laden' } | { soort: 'binnen'; inrichting: Inrichting } | { soort: 'geweigerd' | 'fout' };
+
+const WAAROM_NIET: Partial<Record<Gegevens['soort'], string>> = {
+  geweigerd: 'Alleen een beheerder kan de inrichting bekijken.',
+  fout: 'De inrichting kon niet worden opgehaald. Vernieuw de pagina om het opnieuw te proberen.',
+};
+
+export function BeheerInrichtingScherm() {
+  const [gegevens, zetGegevens] = useState<Gegevens>({ soort: 'laden' });
+
+  useEffect(() => {
+    void haalInrichting()
+      .then((inrichting) => zetGegevens({ soort: 'binnen', inrichting }))
+      .catch((fout: unknown) =>
+        zetGegevens({ soort: fout instanceof BffFout && fout.status === 403 ? 'geweigerd' : 'fout' }),
+      );
+  }, []);
+
+  const waaromNiet = WAAROM_NIET[gegevens.soort];
+  return (
+    <>
+      <Heading level={1}>Inrichting van de gemeente</Heading>
+      <Paragraph>
+        Hier zie je hoe je gemeente is ingericht. Je kunt hier niets wijzigen. Klopt er iets niet, geef dat dan door aan
+        de leverancier.
+      </Paragraph>
+      {gegevens.soort === 'laden' && <Paragraph>Bezig met laden…</Paragraph>}
+      {waaromNiet !== undefined && (
+        <Mededeling soort="fout" rol="alert">
+          {waaromNiet}
+        </Mededeling>
+      )}
+      {gegevens.soort === 'binnen' && <Onderdelen {...gegevens.inrichting} />}
+    </>
+  );
+}
+
+const NIET_INGESTELD = 'Nog niet ingesteld';
+const jaNee = (ja: boolean): string => (ja ? 'Ja' : 'Nee');
+
+/** Eén onderdeel, met onder de titel wanneer het voor het laatst veranderde. */
+function Onderdeel({ titel, gewijzigd, children }: { titel: string; gewijzigd: string | null; children: ReactNode }) {
+  return (
+    <Kaart titel={titel}>
+      <Paragraph>
+        {gewijzigd === null
+          ? 'Niet gewijzigd sinds het platform dat bijhoudt.'
+          : `Laatst gewijzigd: ${tijdstip(gewijzigd)}.`}
+      </Paragraph>
+      {children}
+    </Kaart>
+  );
+}
+
+type Tabelprops = ComponentProps<typeof Tabel>;
+
+/** Een lijst als tabel, of een zin als er niets in staat. De naam van de tabel is die van het onderdeel. */
+function Lijst({
+  naam,
+  leeg,
+  kolommen,
+  rijen,
+}: {
+  naam: string;
+  leeg: string;
+  kolommen: readonly string[];
+  rijen: readonly (readonly ReactNode[])[];
+}) {
+  if (rijen.length === 0) return <Paragraph>{leeg}</Paragraph>;
+  return (
+    <Tabel
+      variant="overzicht"
+      bijschrift={naam}
+      bijschriftVerborgen
+      kolommen={kolommen.map((kop, i): Tabelprops['kolommen'][number] => (i === 0 ? { kop, smal: 'vrij' } : { kop }))}
+      // De lijst verandert niet terwijl je kijkt: de plek is de sleutel.
+      rijen={rijen.map((cellen, i) => ({ sleutel: String(i), cellen: [...cellen] }))}
+    />
+  );
+}
+
+function Onderdelen({
+  instelling,
+  voorzieningen,
+  producten,
+  aanbieders,
+  bewaartermijnen,
+  verdeelregels,
+  laatstGewijzigd: gewijzigd,
+}: Inrichting) {
+  return (
+    <>
+      <Onderdeel titel="Toetsen en vaststellen" gewijzigd={gewijzigd.toets}>
+        {instelling === null ? (
+          <Paragraph>{NIET_INGESTELD}.</Paragraph>
+        ) : (
+          <dl className="uitvoeringsplatform-gegevens">
+            <dt>Een collega toetst elk besluit van de Wmo vóór het vaststellen</dt>
+            <dd>{instelling.toets === 'altijd' ? 'Ja, altijd' : 'Nee, nooit'}</dd>
+            <dt>Wie een besluit van de Wmo voorbereidde, mag het vaststellen</dt>
+            <dd>{jaNee(instelling.voorbereiderMagVaststellen)}</dd>
+          </dl>
+        )}
+        <Paragraph>
+          Bij Jeugd is er geen toets, en stelt altijd een ander het besluit vast dan wie het voorbereidde. Dat is voor
+          elke gemeente gelijk.
+        </Paragraph>
+      </Onderdeel>
+      <Onderdeel titel="Ondertekening" gewijzigd={gewijzigd.ondertekening}>
+        {(instelling?.ondertekening ?? [null]).some((o) => o?.functie == null || o.mandaatbesluit === null) && (
+          <Paragraph>Zonder functie en mandaatbesluit kan niemand een besluit van dat domein vaststellen.</Paragraph>
+        )}
+        <Lijst
+          naam="Ondertekening"
+          leeg={`${NIET_INGESTELD}.`}
+          kolommen={['Domein', 'Functie onder het besluit', 'Mandaatbesluit']}
+          rijen={(instelling?.ondertekening ?? []).map((o) => [
+            DOMEINWOORD[o.domein],
+            o.functie ?? NIET_INGESTELD,
+            o.mandaatbesluit ?? NIET_INGESTELD,
+          ])}
+        />
+      </Onderdeel>
+      <Onderdeel titel="Melden en berichten" gewijzigd={gewijzigd.melden}>
+        {instelling === null ? (
+          <Paragraph>{NIET_INGESTELD}.</Paragraph>
+        ) : (
+          <dl className="uitvoeringsplatform-gegevens">
+            <dt>Een inwoner mag melden voor iemand anders</dt>
+            <dd>{jaNee(instelling.meldenNamensAnder)}</dd>
+            <dt>Gemeentecode in berichten aan aanbieders</dt>
+            <dd>{instelling.gemeentecode ?? NIET_INGESTELD}</dd>
+          </dl>
+        )}
+      </Onderdeel>
+      <Onderdeel titel="Voorzieningen" gewijzigd={gewijzigd.voorzieningen}>
+        <Paragraph>De voorzieningen van Jeugd zijn voor elke gemeente gelijk.</Paragraph>
+        <Lijst
+          naam="Voorzieningen"
+          leeg="Er zijn nog geen voorzieningen."
+          kolommen={['Voorziening', 'Domein']}
+          rijen={voorzieningen.map((v) => [v.naam, DOMEINWOORD[v.domein]])}
+        />
+      </Onderdeel>
+      <Onderdeel titel="Producten" gewijzigd={gewijzigd.producten}>
+        <Lijst
+          naam="Producten"
+          leeg="Er zijn nog geen producten."
+          kolommen={['Voorziening', 'Domein', 'Aanbieder', 'Productcategorie', 'Productcode']}
+          rijen={producten.map((p) => [p.voorziening, DOMEINWOORD[p.domein], p.aanbieder, p.categorie, p.code])}
+        />
+      </Onderdeel>
+      <Onderdeel titel="Aanbieders" gewijzigd={gewijzigd.aanbieders}>
+        <Lijst
+          naam="Aanbieders"
+          leeg="Er zijn nog geen aanbieders."
+          kolommen={['Aanbieder', 'AGB-code']}
+          rijen={aanbieders.map((a) => [a.naam, a.agbCode])}
+        />
+      </Onderdeel>
+      <Onderdeel titel="Bewaartermijnen" gewijzigd={gewijzigd.bewaartermijnen}>
+        <Lijst
+          naam="Bewaartermijnen"
+          leeg="Er zijn nog geen bewaartermijnen."
+          kolommen={['Soort zaak', 'Domein', 'Termijn', 'Nummer in de selectielijst', 'Grondslag']}
+          rijen={bewaartermijnen.map((b) => [
+            b.omschrijving,
+            DOMEINWOORD[b.domein],
+            `${b.jaren} jaar`,
+            b.nummer,
+            b.grondslag,
+          ])}
+        />
+      </Onderdeel>
+      <Onderdeel titel="Verdeelregels" gewijzigd={gewijzigd.verdeelregels}>
+        <Paragraph>
+          Met een verdeelregel krijgt een nieuwe melding van de Wmo vanzelf een consulent. In een team zonder
+          verdeelregel wijst de teamleider haar toe.
+        </Paragraph>
+        <Lijst
+          naam="Verdeelregels"
+          leeg="Geen team heeft een verdeelregel. De teamleider wijst elke melding zelf toe."
+          kolommen={['Team', 'Wie krijgt een nieuwe melding', 'Versie']}
+          rijen={verdeelregels.map(({ team, soort, versie, wijken }) => [
+            <Link key="team" href={`/beheer/teams/${encodeURIComponent(team.id)}`}>
+              {team.naam}
+            </Link>,
+            soort === 'caseload' ? (
+              'De consulent met de minste open meldingen'
+            ) : (
+              <>
+                De consulent van de wijk
+                <ul>
+                  {wijken.map(({ wijkcode, consulent }) => (
+                    <li key={wijkcode}>
+                      {wijkcode}: {consulent.naam ?? <code>{consulent.id}</code>}
+                    </li>
+                  ))}
+                </ul>
+              </>
+            ),
+            versie,
+          ])}
+        />
+      </Onderdeel>
+    </>
+  );
+}

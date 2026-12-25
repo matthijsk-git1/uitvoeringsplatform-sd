@@ -83,6 +83,9 @@ export const UITGEVOERD: readonly string[] = [
   'Een contactmoment wordt maar één keer een melding',
   'Een anoniem contactmoment kan geen melding worden',
   'Een teamleider kan geen contactmoment vastleggen',
+  // inrichting.feature (R-050; AUD-014)
+  'Een beheerder ziet hoe de gemeente is ingericht',
+  'Een beheerder ziet de inrichting van de eigen gemeente en niet die van een andere',
   // beheer.feature (R-023, ADR-0035; goedgekeurd door Matthijs op 2026-12-07)
   'Een beheerder ziet de teams van de eigen gemeente met de leden op naam en rol',
   'Een beheerder maakt een team',
@@ -525,6 +528,8 @@ export const IN_HET_CLUSTER: readonly string[] = [
   'Een teamleider draagt een melding over aan een ander team',
   // beheer.feature: een wijziging als de rol teambeheer.
   'Een beheerder maakt een consulent lid van een team',
+  // inrichting.feature: het beheer leest tabellen waar het tot migratie 0078 geen recht op had.
+  'Een beheerder ziet hoe de gemeente is ingericht',
   // berichten-en-kennisgeving.feature: een bericht lezen en de voorkeur voor de kennisgeving schrijven.
   'De inwoner opent de ontvangstbevestiging bij de berichten',
   'De inwoner geeft een e-mailadres op voor de kennisgeving',

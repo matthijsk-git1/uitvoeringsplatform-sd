@@ -12,6 +12,7 @@ export interface Schema {
   teamlid_geschiedenis: TeamlidGeschiedenisTabel;
   medewerker_geschiedenis: MedewerkerGeschiedenisTabel;
   teamwijziging: TeamwijzigingView;
+  inrichting_laatst_gewijzigd: InrichtingLaatstGewijzigdView;
   inrichting_geschiedenis: InrichtingGeschiedenisTabel;
   herkomst: HerkomstTabel;
   persoon: PersoonTabel;
@@ -281,6 +282,13 @@ export interface TeamlidGeschiedenisTabel extends GeschiedenisKolommen {
   team: string;
   medewerker: string;
   rol: string;
+}
+
+/** Wanneer de inrichting voor het laatst veranderde, per tabel en bij de instelling per veld (AUD-014; migratie 0078). Alleen lezen. */
+export interface InrichtingLaatstGewijzigdView {
+  tabel: ColumnType<string, never, never>;
+  veld: ColumnType<string | null, never, never>;
+  tijdstip: ColumnType<Date, never, never>;
 }
 
 /** Wat het beheer van de geschiedenis van een team leest (migratie 0077); een view, zonder `beginstand`. */

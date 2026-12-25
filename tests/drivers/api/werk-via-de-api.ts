@@ -11,6 +11,7 @@ import {
   type DocumentBijDeMelding,
   type EigenTeam,
   type Teamrol,
+  type InrichtingVanDeGemeente,
   type Teamwijziging,
   type TeamVoorDeBeheerder,
   type UitkomstBeheer,
@@ -603,6 +604,19 @@ export class WerkMetHetPlatformViaDeApi extends WerkMetHetPlatform {
       const team = teamBijId(t.id);
       return team === undefined ? [] : [{ team, consulenten: t.consulenten.map((c) => c.naam) }];
     });
+  }
+
+  async inrichting(): Promise<InrichtingVanDeGemeente> {
+    const antwoord = await this.#vraag('/beheer/inrichting');
+    if (antwoord.status !== 200) throw new Error(`GET /beheer/inrichting: ${antwoord.status}`);
+    const { instelling } = (await antwoord.json()) as {
+      instelling: { toets: 'altijd' | 'nooit'; ondertekening: { domein: string; functie: string | null }[] } | null;
+    };
+    if (instelling === null) throw new Error('De gemeente heeft geen instelling');
+    return {
+      toets: instelling.toets,
+      ondertekenaarWmo: instelling.ondertekening.find((o) => o.domein === 'wmo')?.functie ?? null,
+    };
   }
 
   async teamsVanDeGemeente(): Promise<readonly TeamVoorDeBeheerder[]> {

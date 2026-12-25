@@ -238,7 +238,6 @@ describe('migratie 0075: de rechten', () => {
       const weigert = async (opdracht: () => Promise<unknown>) =>
         expect(await foutAls(trx, rol, opdracht)).toContain('permission denied');
       await weigert(() => sql`update gemeente_instelling set toets = 'nooit'`.execute(trx));
-      await weigert(() => sql`select * from gemeente_instelling`.execute(trx));
       await weigert(() => sql`select * from inrichting_geschiedenis`.execute(trx));
       await weigert(() => sql`update melding set team = ${OOST}`.execute(trx));
     });

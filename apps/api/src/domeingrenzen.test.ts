@@ -144,6 +144,7 @@ const GEDEELDE_TABELLEN = [
   'afwezigheid',
   'gemeente_instelling',
   'inrichting_geschiedenis',
+  'inrichting_laatst_gewijzigd',
   'aanbieder',
   'instemming_portaal',
   'kennisgevingvoorkeur',

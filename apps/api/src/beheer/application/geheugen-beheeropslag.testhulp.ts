@@ -3,7 +3,29 @@ import type { GemeenteId } from '../../gemeente/gemeente.js';
 import { MeldingBezet } from '../../bezet/melding-bezet.js';
 import type { Domein } from '../../autorisatie/domain/doelomschrijving.js';
 import type { RolInTeam } from '../../autorisatie/domain/teamrollen.js';
-import type { Beheeropslag, Beheertransacties, MedewerkerRij, Teamwijziging, TeamRij } from './poorten.js';
+import type {
+  Beheeropslag,
+  Beheertransacties,
+  Inrichtingsrijen,
+  MedewerkerRij,
+  Teamwijziging,
+  TeamRij,
+} from './poorten.js';
+
+/** De inrichting, waar een test iets in kan zetten. */
+type Inrichtingstand = {
+  -readonly [K in keyof Inrichtingsrijen]: Inrichtingsrijen[K] extends readonly (infer T)[] ? T[] : Inrichtingsrijen[K];
+};
+
+export const legeInrichting = (): Inrichtingstand => ({
+  instelling: null,
+  voorzieningen: [],
+  producten: [],
+  aanbieders: [],
+  bewaartermijnen: [],
+  verdeelregels: [],
+  wijzigingen: [],
+});
 
 /** De stand van één gemeente in het geheugen. Synthetisch. */
 export interface Stand {
@@ -18,6 +40,8 @@ export interface Stand {
   open: Record<string, number>;
   /** Wat de trigger van migratie 0026 en 0065 over een team vastlegt, de oudste eerst; een medewerker alleen met het ID. */
   geschiedenis: Vastgelegd[];
+  /** Hoe de gemeente is ingericht (AUD-014). */
+  inrichting: Inrichtingstand;
 }
 
 interface Vastgelegd {
@@ -39,6 +63,7 @@ export const legeStand = (): Stand => ({
   ingelogd: [],
   open: {},
   geschiedenis: [],
+  inrichting: legeInrichting(),
 });
 
 /**
@@ -156,6 +181,7 @@ export class GeheugenBeheeropslag implements Beheertransacties {
         eis(`medewerker:${m.id}`);
         s.medewerkers = s.medewerkers.map((x) => (x.id === m.id ? { ...m } : x));
       },
+      inrichting: async () => s.inrichting,
       schrijfAudit: async (regel) => void audit.push(regel),
     };
     const uitkomst = await werk(opslag);

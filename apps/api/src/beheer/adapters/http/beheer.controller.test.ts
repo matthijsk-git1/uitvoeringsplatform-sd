@@ -16,6 +16,8 @@ import { TokenControle } from '../../../authenticatie/token-controle.js';
 import { parseGemeente } from '../../../gemeente/gemeente.js';
 import { TESTBSN_A } from '../../../testhulp/bsn.testhulp.js';
 import { GeheugenBeheeropslag } from '../../application/geheugen-beheeropslag.testhulp.js';
+import type { Beheertransacties } from '../../application/poorten.js';
+import { InrichtingBekijken } from '../../application/inrichting-bekijken.js';
 import { TeamsBeheren } from '../../application/teams-beheren.js';
 import { BeheerController } from './beheer.controller.js';
 
@@ -30,14 +32,17 @@ const FATIMA = '0f8fad5b-d9cb-469f-a165-70867728950e';
 const DAAN = '7c9e6679-7425-40de-944b-e07fc1f90ae7';
 
 let opslag: GeheugenBeheeropslag;
-const beheer = new TeamsBeheren(
-  {
-    binnen: (gemeente, actor, werk) => opslag.binnen(gemeente, actor, werk),
-  },
-  () => 'nieuw-team',
-);
+const transacties: Beheertransacties = {
+  binnen: (gemeente, actor, werk) => opslag.binnen(gemeente, actor, werk),
+};
 
-@Module({ controllers: [BeheerController], providers: [{ provide: TeamsBeheren, useValue: beheer }] })
+@Module({
+  controllers: [BeheerController],
+  providers: [
+    { provide: TeamsBeheren, useValue: new TeamsBeheren(transacties, () => 'nieuw-team') },
+    { provide: InrichtingBekijken, useValue: new InrichtingBekijken(transacties) },
+  ],
+})
 class TestModule {}
 
 let sleutels: TestSleutels;
@@ -96,6 +101,7 @@ const ROUTES: [string, string, unknown?][] = [
   ['GET', '/beheer/teams'],
   ['GET', '/beheer/teams/noord'],
   ['GET', '/beheer/medewerkers'],
+  ['GET', '/beheer/inrichting'],
   ['POST', '/beheer/teams', { naam: 'Team Oost' }],
   ['PUT', '/beheer/teams/noord/naam', { naam: 'Team N' }],
   ['POST', '/beheer/teams/noord/nieuwe-zaken', {}],
@@ -186,6 +192,25 @@ describe('de beheerder', () => {
     expect(opslag.audit.map((a) => [a.gemeente, a.regel.handeling, a.regel.objectId])).toEqual([
       ['vlietdorp', 'raadplegen', 'noord'],
     ]);
+  });
+
+  it('GET /beheer/inrichting: de eigen gemeente, no-store, met een auditregel op de inrichting (R-050, AUD-014)', async () => {
+    const tijdstip = new Date('2026-11-02T10:00:00Z');
+    opslag.stand(vlietdorp).inrichting.aanbieders.push({ naam: 'Aanbieder Vlietdorp', agbCode: '00000001' });
+    opslag.stand(vlietdorp).inrichting.wijzigingen.push({ tabel: 'aanbieder', veld: null, tijdstip });
+    const antwoord = await vraag('GET', '/beheer/inrichting', await tokenVan(['beheerder']));
+    expect(antwoord.status).toBe(200);
+    expect(antwoord.headers.get('cache-control')).toBe('no-store');
+    expect(await antwoord.json()).toMatchObject({
+      instelling: null,
+      aanbieders: [{ naam: 'Aanbieder Vlietdorp', agbCode: '00000001' }],
+      laatstGewijzigd: { aanbieders: '2026-11-02T10:00:00.000Z', toets: null },
+    });
+    expect(opslag.audit.map((a) => [a.gemeente, a.regel.objecttype, a.regel.objectId, a.regel.doel])).toEqual([
+      ['vlietdorp', 'inrichting', 'vlietdorp', 'inrichting beheren'],
+    ]);
+    const buren = await vraag('GET', '/beheer/inrichting', await tokenVan(['beheerder'], 'heuvelstad'));
+    expect(await buren.json()).toMatchObject({ aanbieders: [] });
   });
 
   it('de beheerder van Heuvelstad ziet alleen Heuvelstad (BE-S2)', async () => {

@@ -27,6 +27,7 @@ const LINKS: readonly { tekst: string; pad: string; rol: string | readonly strin
   { tekst: 'Contactmoment vastleggen', pad: '/contactmoment', rol: 'consulent' },
   { tekst: 'Besluiten', pad: '/besluiten', rol: ['toetser', 'besluitvormer'] },
   { tekst: 'Teams en medewerkers', pad: '/beheer', rol: 'beheerder', domein: 'Beheer' },
+  { tekst: 'Inrichting', pad: '/beheer/inrichting', rol: 'beheerder', domein: 'Beheer' },
   { tekst: 'Mijn werkvoorraad', pad: '/jeugd', rol: 'jeugdconsulent', domein: 'Jeugd' },
   { tekst: 'Teamwerkvoorraad', pad: '/jeugd/team', rol: 'jeugdteamleider', domein: 'Jeugd' },
   { tekst: 'Werk overdragen', pad: '/jeugd/team/overdragen', rol: 'jeugdteamleider', domein: 'Jeugd' },

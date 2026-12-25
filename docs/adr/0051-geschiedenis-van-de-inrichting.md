@@ -65,3 +65,13 @@ Optie A, met migratie 0065.
   fout. Lezen of wijzigen mag de rol de geschiedenis niet (`migratie-0065.integratie.test.ts`).
 - Sinds AUD-075 ziet de beheerder per team wanneer nieuwe zaken er wel of niet meer binnenkwamen. Dat loopt via een view met alleen die twee
   velden (migratie 0077; ADR-0035, aanvulling van dezelfde dag). De geschiedenis zelf blijft dicht.
+
+## Aanvulling (2026-12-25): de beheerder ziet wanneer iets veranderde (AUD-014)
+
+- De beheerder bekijkt de inrichting op één pagina (ADR-0035, aanvulling van dezelfde dag; akkoord van Matthijs op 2026-12-24). Het doel `inrichting
+  beheren` hoort daarmee bij twee handelingen van de rol `beheerder`: kiezen welk team nieuwe zaken krijgt, en de inrichting bekijken.
+- De datum van de laatste wijziging komt uit deze geschiedenis, via de view `inrichting_laatst_gewijzigd` (migratie 0078). De view geeft per tabel
+  alleen het tijdstip, en bij de instelling per veld. Wie iets wijzigde en welke waarden er stonden, geeft ze niet. De geschiedenis zelf blijft
+  dicht voor `teambeheer_<gemeente>`.
+- Een regel `beginstand` telt niet als wijziging. Het scherm zegt dan "Niet gewijzigd sinds het platform dat bijhoudt."
+- De ingangsdatum en de goedkeuring door een tweede persoon horen nu bij het scherm waarin de gemeente zelf wijzigt. Dat is er nog niet.

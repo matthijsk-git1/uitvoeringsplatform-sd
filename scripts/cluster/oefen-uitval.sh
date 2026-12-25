@@ -128,9 +128,9 @@ wacht_tot "vlietdorp krijgt 503" 15 geeft vlietdorp 503
 meet "uitval van vlietdorp" 30
 open vlietdorp
 wacht_tot "vlietdorp werkt weer" 15 geeft vlietdorp 200
-wacht_tot "de log meldt het herstel" 15 log_meldt "$begin" 'vlietdorp: gereedheid: weer beschikbaar'
+wacht_tot "de log meldt het herstel" 15 log_meldt "$begin" '"gemeente":"vlietdorp","tekst":"gereedheid: weer beschikbaar'
 log=$(log_sinds "$begin")
-if [ "$(grep -c 'vlietdorp: gereedheid: de database antwoordt niet' <<<"$log")" = 1 ] && ! grep -q 'heuvelstad:' <<<"$log"; then
+if [ "$(grep -c '"gemeente":"vlietdorp","tekst":"gereedheid: de database antwoordt niet' <<<"$log")" = 1 ] && ! grep -q '"gemeente":"heuvelstad"' <<<"$log"; then
   ok "de log meldt de uitval één keer, met de gemeente"
 else
   nok "de log meldt de uitval niet precies één keer met alleen vlietdorp: $log"
@@ -151,7 +151,7 @@ if [ "$(pod_stand)" = "False $herstarts" ]; then ok "zonder herstart: het proces
 for gemeente in "${GEMEENTEN[@]}"; do open "$gemeente"; done
 wacht_tot "de API komt weer in dienst" 45 api_is True
 for gemeente in vlietdorp heuvelstad; do wacht_tot "$gemeente werkt weer" 30 geeft "$gemeente" 200; done
-if [ "$(log_sinds "$begin" | grep -c -- '-: gereedheid: geen enkele gemeente is te bedienen')" = 1 ]; then
+if [ "$(log_sinds "$begin" | grep -c '"gemeente":"-","tekst":"gereedheid: geen enkele gemeente is te bedienen')" = 1 ]; then
   ok "de log meldt één keer dat geen enkele gemeente te bedienen is"
 else
   nok "de log meldt niet precies één keer dat geen enkele gemeente te bedienen is: $(log_sinds "$begin")"

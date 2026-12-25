@@ -105,6 +105,7 @@ const ikAls = (rollen: string[]): Api => ({
 let app: INestApplication | undefined;
 let api: Server | undefined;
 afterEach(async () => {
+  vi.restoreAllMocks();
   await app?.close();
   api?.close();
   app = undefined;
@@ -465,7 +466,43 @@ describe('/api/* naar de API (ADR-0018)', () => {
     api?.close();
     api?.closeAllConnections();
 
-    expect((await vraag('/api/ik', { headers: { cookie: sessie } })).status).toBe(502);
+    const regels: Record<string, unknown>[] = [];
+    vi.spyOn(console, 'error').mockImplementation((regel: string) => void regels.push(JSON.parse(regel)));
+    const antwoord = await vraag('/api/ik', { headers: { cookie: sessie } });
+
+    expect(antwoord.status).toBe(502);
+    // De API weet hier niets van: alleen deze regel hoort bij het nummer op het foutscherm (AUD-009).
+    expect(regels).toMatchObject([
+      {
+        gemeente: 'vlietdorp',
+        tekst: 'de API gaf geen antwoord bij GET',
+        soort: expect.stringMatching(/^TypeError/) as unknown,
+        verzoek: antwoord.headers.get('x-verzoeknummer'),
+      },
+    ]);
+  });
+
+  it('504 als de API niet op tijd antwoordt, met een regel in de log', async () => {
+    const { vraag, sessie } = await opzet();
+    const regels: Record<string, unknown>[] = [];
+    vi.spyOn(console, 'error').mockImplementation((regel: string) => void regels.push(JSON.parse(regel)));
+    vi.spyOn(AbortSignal, 'timeout').mockReturnValue(AbortSignal.abort(new DOMException('te laat', 'TimeoutError')));
+
+    expect((await vraag('/api/ik', { headers: { cookie: sessie } })).status).toBe(504);
+    expect(regels).toMatchObject([
+      { tekst: 'de API gaf niet op tijd antwoord bij GET', soort: expect.stringMatching(/^TimeoutError/) as unknown },
+    ]);
+  });
+
+  it('stuurt per verzoek een eigen nummer mee, en geeft het aan de browser (AUD-009)', async () => {
+    const { vraag, sessie, ontvangen } = await opzet();
+    const headers = { cookie: sessie, 'x-verzoeknummer': 'AAAA-AAAA-AAAA' };
+    const nummers = [await vraag('/api/ik', { headers }), await vraag('/api/ik', { headers })].map((a) =>
+      a.headers.get('x-verzoeknummer'),
+    );
+
+    expect(ontvangen.map((o) => o.headers['x-verzoeknummer'])).toEqual(nummers);
+    expect(new Set([...nummers, 'AAAA-AAAA-AAAA']).size).toBe(3);
   });
 });
 

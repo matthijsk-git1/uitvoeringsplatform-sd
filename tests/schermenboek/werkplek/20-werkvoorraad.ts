@@ -98,9 +98,12 @@ export const scherm: Scherm = {
     },
     {
       naam: 'fout',
-      beschrijving: 'De werkvoorraad kon niet worden opgehaald',
+      beschrijving: 'De werkvoorraad kon niet worden opgehaald, met het verzoeknummer om door te geven',
       adres: `/?peildatum=${PEILDATUM}`,
-      bff: { [LIJST]: { status: 500 } },
+      bff: { [LIJST]: { status: 500, headers: { 'X-Verzoeknummer': '7K2M-Q9XD-4TWH' } } },
+      async handeling(pagina) {
+        await pagina.getByText(/verzoeknummer door aan je beheerder: 7K2M-Q9XD-4TWH/).waitFor();
+      },
       klaar: (pagina) => pagina.getByRole('alert').getByText(/kon niet worden opgehaald/),
     },
     {

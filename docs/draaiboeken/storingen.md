@@ -11,8 +11,20 @@ Er is nog geen alarm: een storing staat in de log en niemand krijgt bericht (AUD
 - De log van een onderdeel: `kubectl --context kind-uitvoeringsplatform -n uitvoeringsplatform logs deployment/api --timestamps --since=1h`.
   In plaats van `api` ook `bff`, `bff-portaal`, `kennisgever` of `ketenverzender`. Na een herstart staat de reden in de vorige log:
   voeg `--previous` toe.
-- Een regel begint met de gemeente. Een `-` betekent: hoort niet bij één gemeente. Van een fout staan er alleen de soort en de code,
-  want de melding zelf kan persoonsgegevens bevatten. Zet die ook niet in een ticket of een chat.
+- Elke regel is JSON, met `tijd` (UTC), `niveau`, `gemeente` en `tekst`. Bij `gemeente` betekent een `-`: hoort niet bij één gemeente. Van een
+  fout staan er alleen de soort, de code en de plek in de code, want de melding zelf kan persoonsgegevens bevatten. Zet die ook niet in een
+  ticket of een chat.
+- Alleen de fouten van één gemeente: zet achter het commando hierboven `| grep '"niveau":"fout","gemeente":"vlietdorp"'`.
+
+## Een medewerker geeft een verzoeknummer door
+
+- **Wat de gebruiker ziet:** boven het scherm staat een nummer, zoals `7K2M-Q9XD-4TWH`. Dat nummer hoort bij één verzoek en zegt niets over de zaak
+  of de cliënt; je mag het dus in een ticket zetten.
+- **Doen:** zoek het nummer in de log van `bff` en van `api`: zet `| grep 7K2M-Q9XD-4TWH` achter het commando hierboven. De regel zegt bij welke route het
+  misging, welke soort fout het was en waar in de code (`plek`).
+- **Staat het alleen in de log van de BFF**, met `geen antwoord bij`, `niet op tijd antwoord bij` of `TimeoutError`, dan antwoordde de API niet
+  of niet binnen tien seconden. Kijk of de API draait, en in haar log wat er op dat moment gebeurde.
+- **Staat het nergens**, dan is de log al weg, bijvoorbeeld na een herstart. Vraag de medewerker om het nummer van een nieuwe poging.
 
 ## Eén gemeente krijgt een storing, de andere werkt
 
@@ -97,8 +109,8 @@ Er is nog geen alarm: een storing staat in de log en niemand krijgt bericht (AUD
 ## Losse fouten in de schermen
 
 - **In de log van de API of een BFF:** `onverwachte fout bij`, met de route en de soort fout.
-- **Doen:** staat er vaak dezelfde route, geef dan de route, de soort fout en het tijdstip door. Eén verzoek is nog niet te volgen van BFF
-  tot database (AUD-009).
+- **Doen:** staat er vaak dezelfde route, geef dan de hele regel door aan wie het platform bouwt. Er staan geen persoonsgegevens in, en
+  `plek` zegt waar in de code het misging. Met `verzoek` vind je de andere regels van hetzelfde verzoek.
 - `melding bezet (lock_timeout) bij` is geen fout: twee mensen werkten tegelijk aan dezelfde melding. Komt het telkens terug bij dezelfde
   gemeente, zoek dan naar een transactie die blijft hangen in `pg_stat_activity`.
 

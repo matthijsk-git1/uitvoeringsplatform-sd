@@ -21,6 +21,9 @@ import { migraties } from './migraties/index.js';
 // leest de regels `bewaard`, `afwijkend`, `voorkeur`, `opnieuw instellen`, `zonder persoon`, `reeks verder`, `hernummerd`, die over het register, die over de toegang
 // en `herstel klaar`.
 
+// Een mens en `herstel.sh` lezen deze uitvoer; daarom tekst en geen JSON (ADR-0003, aanvulling 2026-12-25).
+log.schrijfTekst();
+
 const VERVALT = '--blokkade-vervalt=';
 const UIT_BACK_UP = '--toegang-uit-back-up';
 const ZONDER_REGISTER = '--zonder-volledig-register';

@@ -1,6 +1,7 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
+import { haalIk } from './bff/ik';
 import { haalWerkvoorraad } from './bff/werkvoorraad';
 import { gebruikNepBff, ok } from './test/nep-bff';
 import { consulent, consulentEnTeamleider, teamleider, zonderRol } from './voorbeelden/ik';
@@ -163,6 +164,54 @@ describe('een scherm dat vastloopt (AUD-094)', () => {
     expect(screen.getByRole('link', { name: 'Naar het begin van de werkplek' }).getAttribute('href')).toBe('/');
     expect(screen.getByRole('button', { name: 'Uitloggen' })).toBeDefined();
     consolefout.mockRestore();
+  });
+});
+
+describe('het verzoeknummer bij een storing (AUD-009)', () => {
+  const NUMMER = '7K2M-Q9XD-4TWH';
+  const headers = { 'X-Verzoeknummer': NUMMER };
+
+  it.each([500, 502, 504])(
+    '%i: naast de uitleg van het scherm staat het nummer om door te geven; lukt het weer, dan is het weg',
+    async (status) => {
+      bff.ingelogd(consulent);
+      bff.routes['GET /api/werkvoorraad'] = () => ({ status, headers });
+      render(<App />);
+
+      const melding = await screen.findByText(
+        new RegExp(`Geef dan dit verzoeknummer door aan je beheerder: ${NUMMER}`),
+      );
+      expect(melding.closest('[aria-live="polite"]')).not.toBeNull();
+      expect(await screen.findByRole('alert')).toBeDefined();
+
+      // Een ander verzoek dat lukt, zegt niets over dit verzoek.
+      await haalIk();
+      expect(screen.queryByText(new RegExp(NUMMER))).not.toBeNull();
+      bff.routes['GET /api/werkvoorraad'] = ok(werkvoorraadMetEenMelding);
+      await haalWerkvoorraad();
+      await waitFor(() => expect(screen.queryByText(new RegExp(NUMMER))).toBeNull());
+    },
+  );
+
+  it('ook als de werkplek zelf niet opstart', async () => {
+    bff.routes['GET /auth/ik'] = () => ({ status: 502, headers });
+    render(<App />);
+
+    expect((await screen.findByRole('alert')).textContent).toContain('De werkplek is nu niet bereikbaar.');
+    expect(await screen.findByText(new RegExp(NUMMER))).toBeDefined();
+  });
+
+  it.each([
+    ['even bezet (503)', { status: 503, headers: { ...headers, 'Retry-After': '1' } }],
+    ['geen toegang (403)', { status: 403, headers }],
+    ['een storing zonder nummer, zoals van nginx', { status: 502 }],
+  ])('%s: geen nummer', async (_naam, antwoord) => {
+    bff.ingelogd(consulent);
+    bff.routes['GET /api/werkvoorraad'] = () => antwoord;
+    render(<App />);
+
+    await screen.findByRole('alert');
+    expect(screen.queryByText(/verzoeknummer/)).toBeNull();
   });
 });
 

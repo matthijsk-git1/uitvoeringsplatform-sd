@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { AuditRegel } from '../../audit/audittrail.js';
 import { type GemeenteId, parseGemeente } from '../../gemeente/gemeente.js';
-import { Log } from '../../log/log.js';
+import { alsTekst, Log } from '../../log/log.js';
 import { parseBsn } from '../../personen/domain/koppelen.js';
 import { LETTERS, type Onderwerp } from '../domain/verslag.js';
 import { verdeelNaOntvangst } from '../verdelen-na-ontvangst.js';
@@ -318,7 +318,10 @@ describe('lock bezet: MeldingBezet met één auditregel `... bezet` (ADR-0033, a
       const opslag = verdelenBezet();
       opslag.meldingen = [{ ...M1, toegewezenAan: null, status: 'nieuw', wijkcode: null }];
       const log: string[] = [];
-      const logboek = new Log({ info: () => undefined, waarschuwing: () => undefined, fout: (r) => log.push(r) });
+      const logboek = new Log(
+        { info: () => undefined, waarschuwing: () => undefined, fout: (r) => log.push(r) },
+        alsTekst,
+      );
 
       await verdeelNaOntvangst(new MeldingVerdelen(opslag, () => NU), logboek)(vlietdorp, 'M-1');
 

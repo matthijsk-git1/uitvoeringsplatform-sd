@@ -2,6 +2,7 @@ import { Kysely, PostgresDialect } from 'kysely';
 import pg from 'pg';
 import type { Schema } from '../database/schema.js';
 import { log, type Log, type LogGemeente } from '../log/log.js';
+import { buitenVerzoek } from '../log/verzoeknummer.js';
 import { type Configuratie, leesLockTimeout, leesStatementTimeout, timeoutMsSchema } from './configuratie.js';
 import type { GemeenteId } from './gemeente.js';
 
@@ -68,15 +69,15 @@ export function maakPool(
     max: VERBINDINGEN_PER_POOL,
     connectionTimeoutMillis: WACHT_OP_VERBINDING_MS,
   });
-  pool.on('error', (fout) =>
-    logboek.fout(gemeente, `verbinding met ${verbinding.database} in de pool verbroken`, fout),
-  );
+  // Een verbinding leeft langer dan het verzoek dat haar opende; dat nummer hoort niet bij deze regels (AUD-009).
+  const meld = (tekst: string, fout: Error) => buitenVerzoek(() => logboek.fout(gemeente, tekst, fout));
+  pool.on('error', (fout) => meld(`verbinding met ${verbinding.database} in de pool verbroken`, fout));
   // De pool luistert alleen naar een verbinding die vrij is. Valt een verbinding weg terwijl ze in gebruik is (in een
   // transactie, tussen twee queries), dan krijgt de verbinding zelf de fout; zonder luisteraar stopt het hele proces
   // (LES-0012). De query die nog liep, faalt toch; de aanroeper handelt dat af.
   pool.on('connect', (client) =>
     client.on('error', (fout) =>
-      logboek.fout(gemeente, `verbinding met ${verbinding.database} verbroken terwijl ze in gebruik was`, fout),
+      meld(`verbinding met ${verbinding.database} verbroken terwijl ze in gebruik was`, fout),
     ),
   );
   return pool;

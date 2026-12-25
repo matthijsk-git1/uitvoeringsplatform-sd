@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseGemeente } from '../gemeente/gemeente.js';
-import { Log } from '../log/log.js';
+import { alsTekst, Log } from '../log/log.js';
 import { synthetischNummer } from '../testhulp/bsn.testhulp.js';
 import type { MeldingVerdelen } from './application/melding-verdelen.js';
 import { verdeelNaOntvangst } from './verdelen-na-ontvangst.js';
@@ -10,11 +10,14 @@ const heuvelstad = parseGemeente('heuvelstad', ['vlietdorp', 'heuvelstad']);
 
 function opgevangen() {
   const regels: string[] = [];
-  const logboek = new Log({
-    info: (regel) => regels.push(regel),
-    waarschuwing: (regel) => regels.push(regel),
-    fout: (regel) => regels.push(regel),
-  });
+  const logboek = new Log(
+    {
+      info: (regel) => regels.push(regel),
+      waarschuwing: (regel) => regels.push(regel),
+      fout: (regel) => regels.push(regel),
+    },
+    alsTekst,
+  );
   return { regels, logboek };
 }
 

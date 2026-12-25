@@ -481,6 +481,9 @@ portaal_toegankelijkheid() {
   fi
 }
 
+# Een regel in de log van een proces: JSON, met de gemeente en de tekst naast elkaar (ADR-0003, aanvulling 2026-12-25).
+meldt() { grep -qF "\"gemeente\":\"$1\",\"tekst\":\"$2" "$3"; } # gemeente of -, begin van de tekst, logbestand
+
 # De gebouwde kennisgever (ADR-0031): start als de eigen rol, rondt per gemeente een ronde af, schrijft
 # geen adres in de log en stopt netjes bij SIGTERM. Wat hij verstuurt, toetsen de integratietests.
 kennisgever_controleren() {
@@ -492,10 +495,10 @@ kennisgever_controleren() {
   pid=$!
   for gemeente in vlietdorp heuvelstad; do
     for _ in $(seq 1 30); do
-      grep -q "^$gemeente: eerste ronde klaar" "$log" && break
+      meldt "$gemeente" "eerste ronde klaar" "$log" && break
       sleep 1
     done
-    if grep -q "^$gemeente: eerste ronde klaar" "$log"; then
+    if meldt "$gemeente" "eerste ronde klaar" "$log"; then
       ok "kennisgever rondt een ronde af in $gemeente"
     else
       nok "kennisgever rondt een ronde af in $gemeente"
@@ -518,7 +521,7 @@ kennisgever_controleren() {
     ok "probe van de kennisgever: niet levend met een hartslag van tien minuten oud"
   fi
   rm -f "$hartslag"
-  if [ "$status" -eq 0 ] && grep -q "^-: kennisgever: gestopt" "$log"; then
+  if [ "$status" -eq 0 ] && meldt - "kennisgever: gestopt" "$log"; then
     ok "kennisgever stopt netjes bij SIGTERM"
   else
     nok "kennisgever stopt netjes bij SIGTERM (status $status)"
@@ -541,10 +544,10 @@ ketenverzender_controleren() {
   pid=$!
   for gemeente in vlietdorp heuvelstad; do
     for _ in $(seq 1 30); do
-      grep -q "^$gemeente: eerste ronde klaar" "$log" && break
+      meldt "$gemeente" "eerste ronde klaar" "$log" && break
       sleep 1
     done
-    if grep -q "^$gemeente: eerste ronde klaar" "$log"; then
+    if meldt "$gemeente" "eerste ronde klaar" "$log"; then
       ok "ketenverzender rondt een ronde af in $gemeente"
     else
       nok "ketenverzender rondt een ronde af in $gemeente"
@@ -566,7 +569,7 @@ ketenverzender_controleren() {
     ok "probe van de ketenverzender: niet levend met een hartslag van tien minuten oud"
   fi
   rm -f "$hartslag"
-  if [ "$status" -eq 0 ] && grep -q "^-: ketenverzender: gestopt" "$log"; then
+  if [ "$status" -eq 0 ] && meldt - "ketenverzender: gestopt" "$log"; then
     ok "ketenverzender stopt netjes bij SIGTERM"
   else
     nok "ketenverzender stopt netjes bij SIGTERM (status $status)"

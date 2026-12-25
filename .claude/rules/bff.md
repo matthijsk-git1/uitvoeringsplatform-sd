@@ -19,6 +19,8 @@ paths:
   `?scherm=<naam>&zaak=<nummer>`: terug naar dezelfde zaak, `doel-na-inloggen.ts`), `GET /auth/terug`, `GET /auth/ik`,
   `POST /auth/uitloggen`, en `/api/*` door naar de API met het token uit de sessie; elk
   wijzigend verzoek vereist de header `X-Werkplek: 1` (CSRF)
+- Elk antwoord heeft een `X-Verzoeknummer`; hetzelfde nummer gaat naar de API en staat in de log van beide (ADR-0003, aanvulling 2026-12-25).
+  `log/plek.ts` en `log/verzoeknummer.ts` staan ook in de API, met dezelfde inhoud: wijzig ze samen
 - `pnpm --filter @uitvoeringsplatform/bff test:integratie`: inloggen en `/api/*` via de BFF van de
   werkplek en die van het portaal tegen de echte Keycloak en API, met dezelfde variabelen als de
   integratietests van de API plus `API_URL`, `WERKPLEK_URL`, `PORTAAL_URL` en de client-secrets van

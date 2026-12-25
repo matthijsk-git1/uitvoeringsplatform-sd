@@ -5,6 +5,7 @@ import {
   type INestApplication,
   Module,
   NotFoundException,
+  Post,
   Param,
   UnprocessableEntityException,
 } from '@nestjs/common';
@@ -23,6 +24,8 @@ import {
 import { TokenControle } from '../authenticatie/token-controle.js';
 import { parseGemeente } from '../gemeente/gemeente.js';
 import { synthetischNummer } from '../testhulp/bsn.testhulp.js';
+import { logtekst } from '../testhulp/log.testhulp.js';
+import { pasInstellingenToe } from '../app-instellingen.js';
 import { MeldingBezet } from '../bezet/melding-bezet.js';
 import { DatabaseOnbereikbaar } from '../gemeente/gemeente-databases.js';
 import { LogModule } from './log.module.js';
@@ -45,6 +48,13 @@ class TestController {
   @Get('kapot')
   @Rollen('consulent')
   kapot(): never {
+    throw new DatabaseFout();
+  }
+
+  @Post('kapot')
+  @Rollen('consulent')
+  async kapotNaDeBody(): Promise<never> {
+    await new Promise((klaar) => setTimeout(klaar, 1));
     throw new DatabaseFout();
   }
 
@@ -116,6 +126,7 @@ async function start(metFilter: boolean): Promise<INestApplication> {
     .useValue(controle)
     .compile();
   const app = module.createNestApplication({ logger: false });
+  if (metFilter) pasInstellingenToe(app);
   await app.listen(0, '127.0.0.1');
   return app;
 }
@@ -184,13 +195,46 @@ describe('het filter verandert het antwoord aan de client niet', () => {
   }
 });
 
+describe('elke regel bij een verzoek draagt het verzoeknummer (AUD-009)', () => {
+  it('het nummer dat de BFF stuurde, ook bij een verzoek met een body, en waar in de code het misging', async () => {
+    const regels = vangLog();
+    const headers = { authorization: `Bearer ${await consulent()}`, 'x-verzoeknummer': '7K2M-Q9XD-4TWH' };
+    await fetch(`${await met.getUrl()}/test/kapot`, { headers });
+    await fetch(`${await met.getUrl()}/test/kapot`, {
+      method: 'POST',
+      headers: { ...headers, 'content-type': 'application/json' },
+      body: JSON.stringify({ tekst: 'x'.repeat(50_000) }),
+    });
+
+    expect(regels).toHaveLength(2);
+    for (const regel of regels) {
+      expect(JSON.parse(regel)).toMatchObject({
+        niveau: 'fout',
+        verzoek: '7K2M-Q9XD-4TWH',
+        plek: [expect.stringMatching(/^log\/onverwachte-fout\.filter\.test\.ts:\d+$/)],
+      });
+    }
+  });
+
+  it('zonder nummer, of met iets anders in de kop, maakt de API er zelf een', async () => {
+    const regels = vangLog();
+    for (const kop of [{}, { 'x-verzoeknummer': NUMMER }]) {
+      await fetch(`${await met.getUrl()}/test/kapot-zonder-token`, { headers: kop });
+    }
+    expect(regels.join()).not.toContain(NUMMER);
+    const nummers = regels.map((regel) => (JSON.parse(regel) as { verzoek: string }).verzoek);
+    expect(nummers).toEqual([expect.stringMatching(/^(\w{4}-?){3}$/), expect.stringMatching(/^(\w{4}-?){3}$/)]);
+    expect(nummers[0]).not.toBe(nummers[1]);
+  });
+});
+
 describe('het filter logt een onverwachte fout met de gemeente en de foutnaam (ADR-0003, I7)', () => {
   it('met token: één regel met de gemeente uit het token, de route en de naam en code van de fout', async () => {
     const regels = vangLog();
 
     await antwoord(met, '/test/kapot', await consulent());
 
-    expect(regels).toEqual(['heuvelstad: onverwachte fout bij GET /test/kapot: error (23505)']);
+    expect(regels.map(logtekst)).toEqual(['heuvelstad: onverwachte fout bij GET /test/kapot: error (23505)']);
   });
 
   it('zonder token: de gemeente is "-"', async () => {
@@ -198,7 +242,7 @@ describe('het filter logt een onverwachte fout met de gemeente en de foutnaam (A
 
     await antwoord(met, '/test/kapot-zonder-token');
 
-    expect(regels).toEqual(['-: onverwachte fout bij GET /test/kapot-zonder-token: TypeError']);
+    expect(regels.map(logtekst)).toEqual(['-: onverwachte fout bij GET /test/kapot-zonder-token: TypeError']);
   });
 
   it('nooit de melding van de fout', async () => {
@@ -216,7 +260,7 @@ describe('het filter logt een onverwachte fout met de gemeente en de foutnaam (A
 
     await antwoord(met, '/test/bezet', await consulent());
 
-    expect(regels).toEqual(['heuvelstad: melding bezet (lock_timeout) bij GET /test/bezet']);
+    expect(regels.map(logtekst)).toEqual(['heuvelstad: melding bezet (lock_timeout) bij GET /test/bezet']);
   });
 
   it('een bekende HTTP-fout logt niets', async () => {
@@ -227,7 +271,7 @@ describe('het filter logt een onverwachte fout met de gemeente en de foutnaam (A
     await antwoord(met, '/test/ongeldig', await consulent());
     await antwoord(met, '/test/bestaat-niet', await consulent());
 
-    expect(regels).toEqual([]);
+    expect(regels.map(logtekst)).toEqual([]);
   });
 });
 
@@ -259,7 +303,9 @@ describe('een query die te lang duurt wordt 503 met Retry-After (AUD-049; ADR-00
     expect(r.status).toBe(503);
     expect(r.headers.get('retry-after')).toBe('30');
     expect(await r.json()).toEqual({ statusCode: 503, message: 'Even bezet, probeer het zo opnieuw' });
-    expect(regels).toEqual(['heuvelstad: query duurde te lang en is gestopt bij GET /test/te-lang: error (57014)']);
+    expect(regels.map(logtekst)).toEqual([
+      'heuvelstad: query duurde te lang en is gestopt bij GET /test/te-lang: error (57014)',
+    ]);
   });
 });
 
@@ -273,7 +319,7 @@ describe('DatabaseOnbereikbaar wordt 503 met Retry-After (AUD-007; ADR-0014, aan
     expect(r.status).toBe(503);
     expect(r.headers.get('retry-after')).toBe('30');
     expect(await r.json()).toEqual({ statusCode: 503, message: 'Nu niet beschikbaar, probeer het later opnieuw' });
-    expect(regels).toEqual([
+    expect(regels.map(logtekst)).toEqual([
       'heuvelstad: database onbereikbaar bij GET /test/onbereikbaar: DatabaseOnbereikbaar (ECONNREFUSED)',
     ]);
   });

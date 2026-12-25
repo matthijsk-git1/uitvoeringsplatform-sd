@@ -1,8 +1,11 @@
 import type { GemeenteId } from '../gemeente/gemeente.js';
+import { plekVan } from './plek.js';
+import { huidigVerzoek } from './verzoeknummer.js';
 
-// De enige weg naar de log in de API, de kennisgever en de migratie (ADR-0003: gedeelde voorzieningen dragen de
-// gemeente als verplicht kenmerk). Elke regel begint met de gemeente, zoals `vlietdorp: ronde mislukt: SmtpFout`.
-// Van een fout komen alleen de naam en de code in de regel, nooit de melding: die kan een BSN, een adres of een
+// De enige weg naar de log in de API, de kennisgever, de ketenverzender en de beheercommando's (ADR-0003: gedeelde voorzieningen dragen de
+// gemeente als verplicht kenmerk). Een proces schrijft per regel JSON, met tijd, niveau, gemeente en verzoeknummer (AUD-009; ADR-0003,
+// aanvulling 2026-12-25). Een commando dat een mens of een script leest, schrijft tekst: `vlietdorp: ronde mislukt: SmtpFout`.
+// Van een fout komen alleen de naam, de code en de plek in de code erin, nooit de melding: die kan een BSN, een adres of een
 // waarde uit de database bevatten (security.md, dreigingsmodel I7 en KG3). De tekst zelf noemt alleen interne ID's.
 
 /**
@@ -47,10 +50,30 @@ export function soortVan(fout: unknown): string {
   return code === undefined ? naam : `${naam} (${code})`;
 }
 
-/** De regel: de gemeente, de tekst en bij een fout de soort ervan. */
-export function logregel(gemeente: LogGemeente, tekst: string, ...fout: [] | [unknown]): string {
-  return fout.length === 0 ? `${gemeente}: ${tekst}` : `${gemeente}: ${tekst}: ${soortVan(fout[0])}`;
+type Niveau = 'info' | 'waarschuwing' | 'fout';
+
+/** Eén regel in de log. Scripts en het draaiboek zoeken op `"gemeente":"…","tekst":"…`: die twee blijven naast elkaar. */
+interface Logregel {
+  readonly tijd: string;
+  readonly niveau: Niveau;
+  readonly gemeente: LogGemeente;
+  readonly tekst: string;
+  /** Bij een fout: de naam en de code (`soortVan`). */
+  readonly soort?: string;
+  /** Bij een verzoek: het nummer dat de BFF gaf (`verzoeknummer.ts`). */
+  readonly verzoek?: string;
+  /** Bij een fout: waar in de code (`plek.ts`). */
+  readonly plek?: readonly string[];
 }
+
+type Vorm = (regel: Logregel) => string;
+
+/** Voor een proces. JSON maakt van een nieuwe regel in de tekst `\n`, dus één regel blijft één regel. */
+const alsJson: Vorm = (regel) => JSON.stringify(regel);
+
+/** Voor een commando: de gemeente, de tekst en bij een fout de soort ervan. */
+export const alsTekst: Vorm = ({ gemeente, tekst, soort }) =>
+  soort === undefined ? `${gemeente}: ${tekst}` : `${gemeente}: ${tekst}: ${soort}`;
 
 /** Waar de regels heen gaan; in tests een lijst. */
 export interface Logschrijver {
@@ -69,19 +92,53 @@ const naarConsole: Logschrijver = {
 /* eslint-enable no-console */
 
 export class Log {
-  constructor(private readonly schrijver: Logschrijver = naarConsole) {}
+  #vorm: Vorm;
+
+  constructor(
+    private readonly schrijver: Logschrijver = naarConsole,
+    vorm: Vorm = alsJson,
+  ) {
+    this.#vorm = vorm;
+  }
+
+  /** Voor een commando dat een mens of een script leest, zoals `migreer` en het herstel. Een proces roept dit niet aan. */
+  schrijfTekst(): void {
+    this.#vorm = alsTekst;
+  }
 
   info(gemeente: LogGemeente, tekst: string): void {
-    this.schrijver.info(logregel(gemeente, tekst));
+    this.#schrijf('info', gemeente, tekst);
   }
 
   waarschuwing(gemeente: LogGemeente, tekst: string): void {
-    this.schrijver.waarschuwing(logregel(gemeente, tekst));
+    this.#schrijf('waarschuwing', gemeente, tekst);
   }
 
-  /** Met de fout erbij komt de soort achter de tekst; de melding van de fout nooit. */
+  /** Met de fout erbij komen de soort en de plek in de regel; de melding van de fout nooit. */
   fout(gemeente: LogGemeente, tekst: string, ...fout: [] | [unknown]): void {
-    this.schrijver.fout(logregel(gemeente, tekst, ...fout));
+    if (fout.length === 0) return this.#schrijf('fout', gemeente, tekst);
+    const plek = plekVan(fout[0]);
+    this.#schrijf('fout', gemeente, tekst, { soort: soortVan(fout[0]), ...(plek.length > 0 && { plek }) });
+  }
+
+  #schrijf(
+    niveau: Niveau,
+    gemeente: LogGemeente,
+    tekst: string,
+    { soort, plek }: Pick<Logregel, 'soort' | 'plek'> = {},
+  ): void {
+    const verzoek = huidigVerzoek();
+    this.schrijver[niveau](
+      this.#vorm({
+        tijd: new Date().toISOString(),
+        niveau,
+        gemeente,
+        tekst,
+        ...(soort !== undefined && { soort }),
+        ...(verzoek !== undefined && { verzoek }),
+        ...(plek !== undefined && { plek }),
+      }),
+    );
   }
 }
 

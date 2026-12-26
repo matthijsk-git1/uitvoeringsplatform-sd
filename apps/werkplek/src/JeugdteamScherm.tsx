@@ -20,7 +20,6 @@ import { type Afloop, HerverdeelFormulier, handelingVoor } from './HerverdeelFor
 import './herverdelen.css';
 import { datum, datumOfOnbekend, standVanJeugdwerk } from './opmaak';
 import { type Teamnamen, teamnamen } from './teamnamen';
-import './overzicht.css';
 import './werkvoorraad.css';
 import './teamwerkvoorraad.css';
 
@@ -102,7 +101,7 @@ export function JeugdteamScherm() {
 
   const namen = teamnamen({ teams: teams ?? [] }, 'aanvraag');
   return (
-    <div className="uitvoeringsplatform-thema uitvoeringsplatform-werkplek werkplek-overzicht werkvoorraad teamwerkvoorraad">
+    <div className="werkvoorraad teamwerkvoorraad">
       <div className="werkvoorraad__titel">
         <Schermkop titel="Teamwerkvoorraad Jeugd" />
       </div>

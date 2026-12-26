@@ -56,6 +56,3 @@
 .werkvoorraad__filters .uitvoeringsplatform-veld {
   flex: 1 1 13rem;
 }
-.werkvoorraad__filters select:not(:disabled) {
-  background-color: var(--uitvoeringsplatform-color-achtergrond, white);
-}

@@ -7,7 +7,6 @@ import { useEffect, useState } from 'react';
 import { Schermkop } from './Schermkop';
 import { haalJeugdbesluiten, type Jeugdbesluiten } from './bff/jeugdbesluit';
 import { datum, datumOfOnbekend } from './opmaak';
-import './overzicht.css';
 import './werkvoorraad.css';
 
 // De besluiten van Jeugd die op vaststellen wachten (R-043 van jeugd), voor de jeugdbesluitvormer. Vaste velden zonder naam van
@@ -35,7 +34,7 @@ export function JeugdbesluitenScherm() {
   }, []);
 
   return (
-    <div className="uitvoeringsplatform-thema uitvoeringsplatform-werkplek werkplek-overzicht werkvoorraad">
+    <div className="werkvoorraad">
       <div className="werkvoorraad__titel">
         <Schermkop titel="Besluiten Jeugd" />
       </div>

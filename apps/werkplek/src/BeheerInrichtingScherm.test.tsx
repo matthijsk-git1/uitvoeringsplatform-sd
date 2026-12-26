@@ -41,7 +41,7 @@ describe('de inrichting van de gemeente', () => {
     expect(screen.getByRole('link', { name: 'Inrichting' }).getAttribute('aria-current')).toBe('page');
     await kaart('Verdeelregels');
     expect(screen.queryByRole('form')).toBeNull();
-    expect(screen.getAllByRole('button').map((knop) => knop.textContent)).toEqual(['Uitloggen']);
+    expect(screen.getAllByRole('button').map((knop) => knop.textContent)).toEqual(['Uitloggen', 'Meer over dit doel']);
   });
 
   it('de toets, wie er ondertekent en wat er bij het melden mag', async () => {

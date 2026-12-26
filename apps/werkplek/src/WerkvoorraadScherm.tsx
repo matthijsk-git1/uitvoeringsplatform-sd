@@ -26,7 +26,6 @@ import {
   type Termijnkeuze,
   zoeksleutel,
 } from './werkvoorraadselectie';
-import './overzicht.css';
 import './werkvoorraad.css';
 
 const KOLOMMEN = [
@@ -124,7 +123,7 @@ export function WerkvoorraadScherm({ peildatum }: { peildatum: string | undefine
       : 'Geen meldingen met deze termijnstatus.';
 
   return (
-    <div className="uitvoeringsplatform-thema uitvoeringsplatform-werkplek werkplek-overzicht werkvoorraad">
+    <div className="werkvoorraad">
       <div className="werkvoorraad__titel">
         <Schermkop titel="Werkvoorraad" />
         {werkvoorraad && <span>Peildatum {datum(werkvoorraad.peildatum)}.</span>}

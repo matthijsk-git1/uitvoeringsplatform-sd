@@ -11,7 +11,6 @@ import { haalJeugdwerkvoorraad, type Jeugdwerkvoorraad, pakJeugdaanvraagOp } fro
 import { useFocusNa } from './focus-na';
 import { JEUGDTAAK } from './JeugdTaken';
 import { datum, datumOfOnbekend, standVanJeugdwerk } from './opmaak';
-import './overzicht.css';
 import './werkvoorraad.css';
 
 // De werkvoorraad van de jeugdconsulent (R-041 van jeugd): de aanvragen die nu aan jou zijn toegewezen, wat het eerst
@@ -65,7 +64,7 @@ export function JeugdwerkvoorraadScherm() {
 
   const aanvragen = stand === 'fout' ? undefined : stand;
   return (
-    <div className="uitvoeringsplatform-thema uitvoeringsplatform-werkplek werkplek-overzicht werkvoorraad">
+    <div className="werkvoorraad">
       <div className="werkvoorraad__titel">
         <Schermkop titel="Werkvoorraad Jeugd" />
       </div>

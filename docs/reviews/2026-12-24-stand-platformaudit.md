@@ -96,16 +96,16 @@ bevinding bij; dit document verandert alleen als een besluit verandert.
 | AUD-041 | Audit, contactmomenten en medewerkergegevens hebben geen bewaartermijn | Tot het antwoord van de archivaris over de termijnen |
 | AUD-042 | Een nieuwe bewaartermijn werkt met terugwerkende kracht | Tot het antwoord van de archivaris: welke selectielijst geldt over een jaargrens |
 | AUD-053 | Het contract tussen API en schermen is overgetypt | Tot een derde domein. Vraagt een ADR |
-| AUD-055 | Navigatie, titels en gesloten lijsten gaan uit van twee domeinen | Tot een derde domein, na AUD-054 |
-| AUD-059 | Het eerste beeld bestaat uit uitleg en filters, niet uit werk | Hangt af van AUD-078 |
-| AUD-060 | Uitzonderingen zien er hetzelfde uit als gewone gegevens | Hangt af van AUD-078 |
+| AUD-055 | Navigatie, titels en gesloten lijsten gaan uit van twee domeinen | De kop en de titel van de werkplek zijn klaar voor meer domeinen (2026-12-26); de rest bij het derde domein |
+| AUD-059 | Het eerste beeld bestaat uit uitleg en filters, niet uit werk | De doelbalk is één regel (2026-12-26); de lijsten zelf volgen in stap 2 van de nieuwe stijl |
+| AUD-060 | Uitzonderingen zien er hetzelfde uit als gewone gegevens | Volgt in stap 3 van de nieuwe stijl (akkoord 2026-12-26) |
 | AUD-061 | Het Wmo-verslag is een lang wettelijk formulier, ook voor de inwoner | Tot de titels zijn vastgesteld en getoetst bij inwoners |
-| AUD-063 | Lange lijsten zijn niet te overzien | Hangt af van AUD-078 |
-| AUD-065 | De lijst zegt niet wie aan zet is, en afgerond werk is onvindbaar | Hangt af van AUD-078 |
-| AUD-068 | Wmo en Jeugd gedragen zich verschillend zonder functionele reden | Hangt af van AUD-078 |
+| AUD-063 | Lange lijsten zijn niet te overzien | Volgt in stap 2 van de nieuwe stijl (akkoord 2026-12-26) |
+| AUD-065 | De lijst zegt niet wie aan zet is, en afgerond werk is onvindbaar | Volgt in stap 4 van de nieuwe stijl (akkoord 2026-12-26) |
+| AUD-068 | Wmo en Jeugd gedragen zich verschillend zonder functionele reden | Volgt in stap 2 en 3 van de nieuwe stijl (akkoord 2026-12-26) |
 | AUD-070 | De productinrichting is te smal voor een echte gemeente | Tot het besluit of tarieven en facturatie bij het platform horen |
 | AUD-072 | Gemeentenaam, teksten, signaalgrenzen en afzender zijn voor elke gemeente gelijk of afgeleid | Tot een gemeente aansluit, zoals eerder besloten bij issue #487 |
-| AUD-078 | Twee ontwerpstijlen in één taak, en een schil die niet uitlijnt | Tot de keuze of ontwerpvariant A de standaard wordt, na een proef met gebruikers |
+| AUD-078 | Twee ontwerpstijlen in één taak, en een schil die niet uitlijnt | Variant A is voorlopig de standaard (ADR-0007, aanvulling 2026-12-26). De werkplek is om; het portaal volgt in stap 6 van de nieuwe stijl. De proef met gebruikers moet nog |
 | AUD-079 | De status van een Wmo-melding is nergens een voorwaarde | Geen gevolg voor een besluit gevonden, de telling van nieuwe zaken klopt alleen minder goed. Mee met een wijziging in de Wmo-route |
 | AUD-080 | De BRP wordt bevraagd terwijl de zaak is vergrendeld | Tot een echte koppeling met de BRP, zoals eerder besloten bij issue #484 |
 | AUD-081 | Een nieuwe taak "bevoegdheid veranderd" kan door een tijdvenster als afgesloten gelden | Klein tijdvenster. Mee met een wijziging in de gezagstoets |

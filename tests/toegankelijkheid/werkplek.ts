@@ -31,7 +31,7 @@ let overtredingen = 0;
 // (`Doelbalk.tsx`), maar het doel in de audit zet de API. Per toestand merken we de audittrail van de gemeente vóór
 // `zet`, en lezen daarna de nieuwe auditregels van deze gebruiker. Staat er een doelbalk op het scherm, dan moet de
 // laatste auditregel, en elke andere die erbij kwam, een doel hebben dat de balk noemt: de code ("Doel: …") of de
-// zin over de audit (zoals "werk verdelen" op de teamwerkvoorraad). Zonder balk of zonder nieuwe regel valt er niets
+// zin over de audit (zoals "werk verdelen" op de teamwerkvoorraad), ook als die nog dichtgeklapt is. Zonder balk of zonder nieuwe regel valt er niets
 // te vergelijken. Verandert de API het doel van een route, dan faalt deze check in plaats van dat de balk stil fout is.
 let doelbalkVergeleken = 0;
 
@@ -62,9 +62,9 @@ async function vergelijkDoelbalk(
   merkteken: string | undefined,
 ): Promise<void> {
   if (wie === 'anoniem' || merkteken === undefined) return;
-  const balk = pagina.locator('p', { has: pagina.locator('strong', { hasText: /^Doel: / }) });
+  const balk = pagina.locator('.doelbalk');
   if ((await balk.count()) === 0) return;
-  const tekst = (await balk.first().innerText()).replace(/\s+/g, ' ');
+  const tekst = ((await balk.first().textContent()) ?? '').replace(/\s+/g, ' ');
   const code = /Doel: ([^.]+)\./.exec(tekst)?.[1];
   const { naam: medewerker, gemeente } = TESTGEBRUIKERS[wie];
   // Wacht tot de verzoeken van het scherm klaar zijn, zodat hun auditregels er staan en niet in de volgende toestand

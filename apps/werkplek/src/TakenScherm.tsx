@@ -25,7 +25,6 @@ import {
 } from './bff/taken';
 import { aanleidingVan, heeftAfkeur, isBesluittaak, taaksoort, tijdstip } from './opmaak';
 import { useWaarschuwBijVertrek } from './useWaarschuwBijVertrek';
-import './overzicht.css';
 import './taken.css';
 
 // Mijn taken (W7; lofi-walking-skeleton.md): de open taken van de meldingen die aan jou zijn toegewezen, uit één
@@ -338,7 +337,7 @@ export function TakenScherm({ peildatum }: { peildatum: string | undefined }) {
   }
 
   return (
-    <div className="uitvoeringsplatform-thema uitvoeringsplatform-werkplek werkplek-overzicht mijn-taken">
+    <div className="mijn-taken">
       <Schermkop titel="Mijn taken" />
       <div role="status" ref={statusregio} tabIndex={-1}>
         {stand === undefined && <Paragraph>Bezig met laden…</Paragraph>}

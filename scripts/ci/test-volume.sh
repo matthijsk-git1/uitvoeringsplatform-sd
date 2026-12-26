@@ -193,7 +193,8 @@ api="http://127.0.0.1:$poort"
 export NO_PROXY=127.0.0.1 no_proxy=127.0.0.1
 PORT="$poort" KEYCLOAK_URL="$inlog" API_AUDIENCE=uitvoeringsplatform-api GEZAGSBRON=nagebootst \
   OBJECTOPSLAG_URL="http://127.0.0.1:$(cat "$map/objectpoort")" OBJECTOPSLAG_APP_GROOT_PASSWORD=ongebruikt \
-  OBJECTOPSLAG_APP_KLEIN_PASSWORD=ongebruikt KINDSLEUTEL_GEHEIM="$(proef_willekeurig)$(proef_willekeurig)$(proef_willekeurig)$(proef_willekeurig)" \
+  OBJECTOPSLAG_APP_KLEIN_PASSWORD=ongebruikt \
+  OBJECTOPSLAG_INKOMEN_GROOT_PASSWORD=ongebruikt OBJECTOPSLAG_INKOMEN_KLEIN_PASSWORD=ongebruikt KINDSLEUTEL_GEHEIM="$(proef_willekeurig)$(proef_willekeurig)$(proef_willekeurig)$(proef_willekeurig)" \
   node apps/api/dist/main.js >"$map/api.log" 2>&1 &
 processen+=("$!")
 for _ in $(seq 100); do

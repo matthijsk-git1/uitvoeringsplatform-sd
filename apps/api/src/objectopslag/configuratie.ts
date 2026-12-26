@@ -42,12 +42,23 @@ export function bucketVan(gemeente: GemeenteId): string {
   return `gemeente-${gemeente.replaceAll('_', '-')}`;
 }
 
+/**
+ * De bucket met de documenten van Inkomen (ADR-0050, optie 3A), met een eigen sleutel. Heet er ook een gemeente zo dat haar gewone bucket deze naam
+ * krijgt, dan zou haar sleutel deze documenten openen; `leesInkomensopslagConfiguratie` weigert dat.
+ */
+export function inkomensbucketVan(gemeente: GemeenteId): string {
+  return `${bucketVan(gemeente)}-inkomen`;
+}
+
 /** De bucket van het vernietigingsregister; geen enkele app-sleutel komt erbij. */
 export function registerbucketVan(gemeente: GemeenteId): string {
   return `register-${gemeente.replaceAll('_', '-')}`;
 }
 
-const geheimVariabele = (gemeente: GemeenteId) => `OBJECTOPSLAG_APP_${gemeente.toUpperCase()}_PASSWORD`;
+type Sleutelsoort = 'app' | 'inkomen';
+
+const geheimVariabele = (soort: Sleutelsoort, gemeente: GemeenteId) =>
+  `OBJECTOPSLAG_${soort.toUpperCase()}_${gemeente.toUpperCase()}_PASSWORD`;
 
 function ontbrekend(variabelen: readonly string[]): Error {
   return new Error(`Ongeldige of ontbrekende configuratie: ${variabelen.join(', ')}`);
@@ -59,23 +70,44 @@ function leesUrl(omgeving: Omgeving): string {
   return uitkomst.data.OBJECTOPSLAG_URL;
 }
 
-/** De toegang per gemeente; de gemeenten komen uit de databaseconfiguratie (GEMEENTEN). */
-export function leesObjectopslagConfiguratie(
+function leesToegang(
   omgeving: Omgeving,
   gemeenten: readonly GemeenteId[],
+  soort: Sleutelsoort,
+  bucket: (gemeente: GemeenteId) => string,
 ): ObjectopslagConfiguratie {
   const url = leesUrl(omgeving);
-  const fout = gemeenten.map(geheimVariabele).filter((v) => !geheimSchema.safeParse(omgeving[v]).success);
+  const variabele = (gemeente: GemeenteId) => geheimVariabele(soort, gemeente);
+  const fout = gemeenten.map(variabele).filter((v) => !geheimSchema.safeParse(omgeving[v]).success);
   if (fout.length > 0) throw ontbrekend(fout);
   return {
     url,
     gemeenten: gemeenten.map((gemeente) => ({
       gemeente,
-      bucket: bucketVan(gemeente),
-      sleutel: `app_${gemeente}`,
-      geheim: omgeving[geheimVariabele(gemeente)] as string,
+      bucket: bucket(gemeente),
+      sleutel: `${soort}_${gemeente}`,
+      geheim: omgeving[variabele(gemeente)] as string,
     })),
   };
+}
+
+/** De toegang per gemeente; de gemeenten komen uit de databaseconfiguratie (GEMEENTEN). */
+export function leesObjectopslagConfiguratie(
+  omgeving: Omgeving,
+  gemeenten: readonly GemeenteId[],
+): ObjectopslagConfiguratie {
+  return leesToegang(omgeving, gemeenten, 'app', bucketVan);
+}
+
+/** Idem voor de documenten van Inkomen: de sleutel `inkomen_<gemeente>` op de eigen bucket (ADR-0050, optie 3A). */
+export function leesInkomensopslagConfiguratie(
+  omgeving: Omgeving,
+  gemeenten: readonly GemeenteId[],
+): ObjectopslagConfiguratie {
+  const gewoon = new Set(gemeenten.map(bucketVan));
+  const dubbel = gemeenten.find((gemeente) => gewoon.has(inkomensbucketVan(gemeente)));
+  if (dubbel !== undefined) throw new Error(`De bucket van Inkomen van ${dubbel} is ook die van een andere gemeente`);
+  return leesToegang(omgeving, gemeenten, 'inkomen', inkomensbucketVan);
 }
 
 function leesGeheim(omgeving: Omgeving, variabele: string): string {

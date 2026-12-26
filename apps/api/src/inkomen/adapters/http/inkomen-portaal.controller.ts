@@ -16,9 +16,15 @@ import { z } from 'zod';
 import { alsInwoner } from '../../../authenticatie/als-inwoner.js';
 import { HuidigeGebruiker, Rollen } from '../../../authenticatie/decorators.js';
 import type { Gebruiker } from '../../../authenticatie/token-controle.js';
+import { inhoudInBase64, uitBase64 } from '../../../documentinhoud/adapters/http/bijlage.js';
 import { InzendingAlOntvangen } from '../../../inzending/inzending.js';
 import { GeenInwoner } from '../../../personen/application/inwoner.js';
 import { InkomensaanvraagNietGevonden } from '../../application/aanvrager.js';
+import {
+  BesluitRaadToevoegen,
+  type DocumentOntvangen,
+  InkomensdocumentGeweigerd,
+} from '../../application/besluit-raad-toevoegen.js';
 import {
   BijstandAanvragen,
   type BijstandAangevraagd,
@@ -51,7 +57,15 @@ const aanvraagSchema = z.strictObject({
   /** Dezelfde sleutel nog een keer is hetzelfde verzoek (ADR-0046). */
   inzending: z.uuid().optional(),
 });
+// De inhoud komt als base64 in JSON; alleen deze route mag een grote body hebben (`app-instellingen.ts`).
+const documentSchema = z.strictObject({ inhoud: inhoudInBase64, inzending: z.uuid().optional() });
 const idSchema = z.string().regex(/^[A-Za-z0-9-]{1,64}$/);
+
+function leesId(waarde: unknown): string {
+  const id = idSchema.safeParse(waarde);
+  if (!id.success) throw new BadRequestException('Ongeldig nummer');
+  return id.data;
+}
 
 /** Bestaat niet en niet van jou geven dezelfde 404, zonder reden. */
 function alsHttpFout(fout: unknown): unknown {
@@ -63,7 +77,7 @@ function alsHttpFout(fout: unknown): unknown {
       reden: fout.reden,
     });
   }
-  if (fout instanceof BijstandsaanvraagGeweigerd) {
+  if (fout instanceof BijstandsaanvraagGeweigerd || fout instanceof InkomensdocumentGeweigerd) {
     return new UnprocessableEntityException({
       ...(new UnprocessableEntityException(fout.message).getResponse() as object),
       reden: fout.reden,
@@ -77,6 +91,7 @@ function alsHttpFout(fout: unknown): unknown {
 export class InkomenPortaalController {
   constructor(
     @Inject(BijstandAanvragen) private readonly aanvragen: BijstandAanvragen,
+    @Inject(BesluitRaadToevoegen) private readonly besluiten: BesluitRaadToevoegen,
     @Inject(EigenBijstandsaanvragen) private readonly eigen: EigenBijstandsaanvragen,
   ) {}
 
@@ -112,9 +127,27 @@ export class InkomenPortaalController {
     @HuidigeGebruiker() gebruiker: Gebruiker,
     @Param('id') waarde: unknown,
   ): Promise<EigenBijstandsaanvraagDetail> {
-    const id = idSchema.safeParse(waarde);
-    if (!id.success) throw new BadRequestException('Ongeldig nummer');
-    return this.#metHttpFout(() => this.eigen.inzien(alsInwoner(gebruiker), id.data));
+    const id = leesId(waarde);
+    return this.#metHttpFout(() => this.eigen.inzien(alsInwoner(gebruiker), id));
+  }
+
+  /**
+   * Het besluit van de Raad voor Rechtsbijstand bij de eigen aanvraag (R-060). 201, ook als dezelfde inzending nog een keer komt; 404 als de
+   * aanvraag niet van jou is; 422 met de reden als het bestand niet past; 409 `al ontvangen`.
+   */
+  @Post('aanvragen/:id/documenten')
+  @HttpCode(201)
+  @Rollen('inwoner')
+  voegDocumentToe(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('id') waarde: unknown,
+    @Body() body: unknown,
+  ): Promise<DocumentOntvangen> {
+    const id = leesId(waarde);
+    const invoer = documentSchema.safeParse(body);
+    if (!invoer.success) throw new BadRequestException('Ongeldig document');
+    const { inhoud, inzending } = invoer.data;
+    return this.#metHttpFout(() => this.besluiten.voegToe(alsInwoner(gebruiker), id, uitBase64(inhoud), inzending));
   }
 
   async #metHttpFout<T>(werk: () => Promise<T>): Promise<T> {

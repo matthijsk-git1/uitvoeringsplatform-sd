@@ -24,6 +24,18 @@ export const persoonVan = async (opslag: Inkomensopslag, inwoner: Inwoner): Prom
   (await opslag.personen.metBsn(inwoner.bsn))[0]?.id;
 
 export const AANVRAAG = 'inkomensaanvraag';
+const DOCUMENT = 'inkomensdocument';
+
+const objectVan = ({
+  document,
+  aanvraag,
+}: {
+  readonly document?: string | undefined;
+  readonly aanvraag?: string | undefined;
+}) => {
+  if (document !== undefined) return { objecttype: DOCUMENT, objectId: document };
+  return aanvraag === undefined ? undefined : { objecttype: AANVRAAG, objectId: aanvraag };
+};
 
 /**
  * Een auditregel van de inwoner. Zonder aanvraag is de inwoner zelf het object. Dat heet dan `inkomensaanvrager` en niet `persoon`: alleen een
@@ -32,13 +44,16 @@ export const AANVRAAG = 'inkomensaanvraag';
 export function auditregelVanAanvrager(
   inwoner: Inwoner,
   persoon: string | undefined,
-  regel: Pick<AuditRegel, 'handeling' | 'doel'> & { readonly aanvraag?: string | undefined },
+  regel: Pick<AuditRegel, 'handeling' | 'doel'> & {
+    readonly aanvraag?: string | undefined;
+    /** Gaat de regel over een document, dan is dat het object. */
+    readonly document?: string | undefined;
+  },
 ): AuditRegel {
   return {
     ...actorVanInwoner(inwoner, persoon),
     handeling: regel.handeling,
-    objecttype: regel.aanvraag === undefined ? 'inkomensaanvrager' : AANVRAAG,
-    objectId: regel.aanvraag ?? persoon ?? inwoner.id,
+    ...(objectVan(regel) ?? { objecttype: 'inkomensaanvrager', objectId: persoon ?? inwoner.id }),
     doel: regel.doel,
   };
 }

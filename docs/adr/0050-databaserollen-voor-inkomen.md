@@ -130,6 +130,17 @@ Migratie 0089 maakt de tabellen van een aanvraag, en de module `inkomen` van de 
 - De pool van deze rol is drie verbindingen per gemeente, waar de andere er vijf hebben. Met vijf past de som bij twee gemeenten niet meer binnen postgres zodra bij een uitrol twee pods naast elkaar draaien
   (`verbindingen.test.ts`). [Q] Met het betaalproces (stap I7) of een derde gemeente past het opnieuw niet. Dan moet `max_connections` omhoog, of er komt een gedeelde pool voor postgres.
 
+### De eigen bucket: gebouwd op 2026-12-26
+
+Per gemeente is er een bucket `gemeente-<gemeente>-inkomen` met een eigen sleutel `inkomen_<gemeente>` (optie 3A), en migratie 0090 maakt de tabel met de verwijzingen. [F]
+
+- De bucket heeft hetzelfde versiebeheer en dezelfde lock van vijftien jaar als die van de andere documenten (ADR-0030). [Q] Voor een dossier van Inkomen kan de bewaartermijn korter zijn (R-071). Verwijderen vóór het einde
+  van de lock kan alleen de sleutel `beheer`; dat hoort bij het vernietigen van een inkomenszaak.
+- `objectopslag.integratie.test.ts` toetst tegen de echte SeaweedFS dat de sleutel van de app niet leest, schrijft of een lijst krijgt in deze bucket, en omgekeerd.
+- Een gemeente waarvan de gewone bucket zo zou heten als de inkomensbucket van een andere, houdt de API tegen bij de start.
+- Een inkomensdocument valt niet onder een klasse van een ander domein: de module gebruikt een eigen type opslag (`InkomensInhoudsopslag`).
+- `-volume.max` van SeaweedFS gaat van 40 naar 60. [A] Zeven volumes per bucket; drie buckets per gemeente vragen er bij twee gemeenten 42.
+
 ### Wat we niet doen
 
 - Wmo en Jeugd blijven samen onder de app-rol. Of dat moet veranderen, is AUD-087.

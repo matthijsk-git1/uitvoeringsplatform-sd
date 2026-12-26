@@ -7,9 +7,12 @@ import {
   VERBINDINGEN_VOOR_INKOMEN,
 } from '../gemeente/gemeente-databases.js';
 import { nuAlsTijdstip } from '../klok.js';
+import { leesInkomensopslagConfiguratie } from '../objectopslag/configuratie.js';
 import { GesimuleerdeBrp, SYNTHETISCHE_BRP } from '../personen/adapters/gesimuleerde-brp.js';
+import { InkomensInhoudsopslag } from './adapters/inkomens-inhoudsopslag.js';
 import { InkomensOpslag } from './adapters/database/inkomens-opslag.js';
 import { InkomenPortaalController } from './adapters/http/inkomen-portaal.controller.js';
+import { BesluitRaadToevoegen } from './application/besluit-raad-toevoegen.js';
 import { BijstandAanvragen } from './application/bijstand-aanvragen.js';
 import { EigenBijstandsaanvragen } from './application/eigen-bijstandsaanvragen.js';
 
@@ -17,7 +20,7 @@ import { EigenBijstandsaanvragen } from './application/eigen-bijstandsaanvragen.
 export const INKOMEN_DATABASES = Symbol('INKOMEN_DATABASES');
 
 // De context inkomen (ADR-0042, ADR-0050): koppelt de applicatielaag aan de adapters, met expliciete tokens. Zonder de wachtwoorden van de rol
-// inkomen_<gemeente> start de API niet.
+// inkomen_<gemeente>, in de database en in de objectopslag, start de API niet.
 @Module({
   controllers: [InkomenPortaalController],
   providers: [
@@ -35,6 +38,22 @@ export const INKOMEN_DATABASES = Symbol('INKOMEN_DATABASES');
       useFactory: (opslag: InkomensOpslag) =>
         new BijstandAanvragen(opslag, new GesimuleerdeBrp(SYNTHETISCHE_BRP), () => nuAlsTijdstip(), randomUUID),
       inject: [InkomensOpslag],
+    },
+    {
+      provide: InkomensInhoudsopslag,
+      useFactory: () =>
+        new InkomensInhoudsopslag(
+          leesInkomensopslagConfiguratie(
+            process.env,
+            leesInkomenConfiguratie(process.env).gemeenten.map((g) => g.gemeente),
+          ),
+        ),
+    },
+    {
+      provide: BesluitRaadToevoegen,
+      useFactory: (opslag: InkomensOpslag, inhoud: InkomensInhoudsopslag) =>
+        new BesluitRaadToevoegen(opslag, inhoud, () => nuAlsTijdstip(), randomUUID),
+      inject: [InkomensOpslag, InkomensInhoudsopslag],
     },
     {
       provide: EigenBijstandsaanvragen,

@@ -308,6 +308,9 @@ Bijzondere bijstand, voor de eigen bijdrage bij een toevoeging (R-060 tot en met
   met het zaaknummer en de ontvangstbevestiging, ook voor wie buiten de route valt; 422 met `reden`: `gemeente niet ingesteld`, `geen geldig rekeningnummer`,
   `grens gewijzigd` of `vermogen niet boven de grens`; 409 `al ontvangen` zoals bij een melding; 400 bij een extra veld)
 - `GET /portaal/inkomen/aanvragen` en `GET /portaal/inkomen/aanvragen/:id` (alleen wie aanvroeg; anders 404 zonder reden, met een auditregel)
+- `POST /portaal/inkomen/aanvragen/:id/documenten` (het besluit van de Raad voor Rechtsbijstand bij de eigen aanvraag: `inhoud` als base64, optioneel `inzending`; PDF, JPEG of
+  PNG tot 5 MB; 201 met `id`, `soort` en `toegevoegdOp`; 422 met `reden`, 409 `al ontvangen`, anders 404). Het staat daarna zonder inhoud in `documenten` bij de aanvraag. De inhoud
+  gaat naar de bucket van Inkomen, met de sleutel `inkomen_<gemeente>` (`OBJECTOPSLAG_INKOMEN_<NAAM>_PASSWORD`); zonder die geheimen start de API niet
 
 Een foutmelding noemt nooit een bedrag of rekeningnummer.
 

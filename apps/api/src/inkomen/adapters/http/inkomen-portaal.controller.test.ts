@@ -16,6 +16,8 @@ import { TokenControle } from '../../../authenticatie/token-controle.js';
 import { parseGemeente } from '../../../gemeente/gemeente.js';
 import { GesimuleerdeBrp, SYNTHETISCHE_BRP } from '../../../personen/adapters/gesimuleerde-brp.js';
 import { TESTINWONERS } from '../../../personen/adapters/testinwoners.js';
+import { GeheugenInhoudsopslag } from '../../../documentinhoud/application/geheugen-inhoudsopslag.testhulp.js';
+import { BesluitRaadToevoegen } from '../../application/besluit-raad-toevoegen.js';
 import { BijstandAanvragen } from '../../application/bijstand-aanvragen.js';
 import { EIGEN_BIJSTANDSAANVRAAG_VELDEN, EigenBijstandsaanvragen } from '../../application/eigen-bijstandsaanvragen.js';
 import { GeheugenInkomensopslag } from '../../application/geheugen-inkomensopslag.testhulp.js';
@@ -34,6 +36,7 @@ const perGemeente: GeheugenInkomensopslag['binnen'] = (gemeente, werk) =>
   (gemeente === 'vlietdorp' ? opslag : new GeheugenInkomensopslag()).binnen(gemeente, werk);
 const transacties = { binnen: perGemeente };
 let teller = 0;
+const inhoud = new GeheugenInhoudsopslag();
 
 @Module({
   controllers: [InkomenPortaalController],
@@ -43,6 +46,15 @@ let teller = 0;
       useValue: new BijstandAanvragen(
         transacties,
         new GesimuleerdeBrp(SYNTHETISCHE_BRP),
+        () => NU,
+        () => String((teller += 1)),
+      ),
+    },
+    {
+      provide: BesluitRaadToevoegen,
+      useValue: new BesluitRaadToevoegen(
+        transacties,
+        inhoud,
         () => NU,
         () => String((teller += 1)),
       ),
@@ -166,6 +178,37 @@ describe('/portaal/inkomen', () => {
     });
   });
 
+  it('het besluit van de Raad: 201, terug te zien zonder inhoud; een ander krijgt 404 (R-060)', async () => {
+    const token = await inwoner('karolien');
+    const { id } = (await vraag('/aanvragen', token, AANVRAAG)).body as { id: string };
+    const pad = `/aanvragen/${id}/documenten`;
+    const pdf = { inhoud: Buffer.from(`%PDF-1.7 ${'x'.repeat(200 * 1024)}`).toString('base64') };
+    const ontvangen = await vraag(pad, token, pdf);
+    expect(ontvangen).toMatchObject({ status: 201, body: { soort: 'besluit van de Raad', toegevoegdOp: NU } });
+    expect((await vraag(`/aanvragen/${id}`, token)).body).toMatchObject({ documenten: [ontvangen.body] });
+
+    const bestaatNiet = await vraag('/aanvragen/IA-bestaat-niet/documenten', token, pdf);
+    expect(bestaatNiet.status).toBe(404);
+    for (const ander of [await inwoner('karel'), await inwoner('karolien', 'heuvelstad')]) {
+      const antwoord = await vraag(pad, ander, pdf);
+      expect([antwoord.status, antwoord.body]).toEqual([404, bestaatNiet.body]);
+    }
+    expect(opslag.documenten).toHaveLength(1);
+  });
+
+  it.each([
+    ['geen PDF, JPEG of PNG', { inhoud: Buffer.from('tekst').toString('base64') }, 422, 'alleen PDF, JPEG of PNG'],
+    ['een leeg bestand', { inhoud: '' }, 422, 'het document is leeg'],
+    ['een bestandsnaam erbij', { inhoud: 'JVBERi0=', naam: 'echtscheiding.pdf' }, 400, undefined],
+    ['geen base64', { inhoud: 'geen base64!' }, 400, undefined],
+  ])('weigert als document %s', async (_, body, status, reden) => {
+    const token = await inwoner('karolien');
+    const { id } = (await vraag('/aanvragen', token, AANVRAAG)).body as { id: string };
+    const antwoord = await vraag(`/aanvragen/${id}/documenten`, token, body);
+    expect([antwoord.status, (antwoord.body as { reden?: string }).reden]).toEqual([status, reden]);
+    expect(opslag.documenten).toEqual([]);
+  });
+
   it('een ander, een andere gemeente en een nummer dat niet bestaat geven precies dezelfde 404', async () => {
     const { body } = await vraag('/aanvragen', await inwoner('karolien'), AANVRAAG);
     const { id } = body as { id: string };
@@ -183,6 +226,7 @@ describe('/portaal/inkomen', () => {
     ['POST', '/aanvragen', AANVRAAG],
     ['GET', '/aanvragen', undefined],
     ['GET', '/aanvragen/IA-1', undefined],
+    ['POST', '/aanvragen/IA-1/documenten', { inhoud: 'JVBERi0=' }],
   ])('%s %s: zonder token 401, en voor een medewerker 403, ook van Inkomen zelf', async (_, pad, body) => {
     expect((await vraag(pad, undefined, body)).status).toBe(401);
     for (const rol of ['inkomensconsulent', 'consulent', 'beheerder']) {

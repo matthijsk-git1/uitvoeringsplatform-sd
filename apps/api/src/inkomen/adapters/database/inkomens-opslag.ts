@@ -4,19 +4,26 @@ import { vertaalLockTimeout } from '../../../bezet/lock-timeout.js';
 import type { Schema } from '../../../database/schema.js';
 import type { GemeenteId } from '../../../gemeente/gemeente.js';
 import type { GemeenteDatabases } from '../../../gemeente/gemeente-databases.js';
+import { MEDIATYPEN } from '../../../documentinhoud/domain/inhoud.js';
 import { isDubbeleInzending } from '../../../inzending/dubbele-inzending.js';
 import { InzendingBestaatAl } from '../../../inzending/inzending.js';
 import { kalenderdatum } from '../../../kalender/domain/kalenderdatum.js';
 import { isDubbelBsn, personenopslagIn } from '../../../personen/adapters/database/personen-opslag.js';
 import { BsnBestaatAl } from '../../../personen/application/personenopslag.js';
-import type { Inkomensaanvraag, Inkomensopslag, Inkomenstransacties } from '../../application/inkomensopslag.js';
+import type {
+  Inkomensaanvraag,
+  Inkomensdocument,
+  Inkomensopslag,
+  Inkomenstransacties,
+} from '../../application/inkomensopslag.js';
 import { type Centen, centen } from '../../domain/centen.js';
+import { INKOMENSDOCUMENTSOORTEN } from '../../domain/document.js';
 import type { Feitwaarde, Inkomensfeit } from '../../domain/inkomensfeit.js';
 import { leesRekeningnummer } from '../../domain/rekeningnummer.js';
 import { LEEFVORMEN, REDENEN_BUITEN_DE_ROUTE } from '../../domain/route.js';
 import { leesParameters } from './parameters.js';
 
-// De tabellen van Inkomen (migratie 0089; ADR-0047, ADR-0050) in één transactie per gemeente, met de rol inkomen_<gemeente>. Alleen lezen en
+// De tabellen van Inkomen (migraties 0089 en 0090; ADR-0047, ADR-0050) in één transactie per gemeente, met de rol inkomen_<gemeente>. Alleen lezen en
 // toevoegen. De personen gaan via hun eigen poort.
 
 /** De waarde uit de vaste lijst; de database bewaakt dezelfde lijst met een check. */
@@ -56,6 +63,39 @@ const aanvraagUit = (rij: Aanvraagrij): Inkomensaanvraag => ({
   persoon: rij.persoon,
   buitenDeRoute: rij.buiten_de_route.map((reden) => uitLijst(REDENEN_BUITEN_DE_ROUTE, reden)),
   instemmingPortaalOp: rij.instemming_portaal_op?.toISOString() ?? null,
+});
+
+const documenten = (trx: Transaction<Schema>) =>
+  trx
+    .selectFrom('inkomensdocument')
+    .select([
+      'id',
+      'aanvraag',
+      'soort',
+      'mediatype',
+      'grootte',
+      'sha256',
+      'objectsleutel',
+      'objectversie',
+      'herkomst',
+      'toegevoegd_door',
+      'toegevoegd_op',
+    ]);
+
+type Documentrij = Awaited<ReturnType<ReturnType<typeof documenten>['execute']>>[number];
+
+const documentUit = (rij: Documentrij): Inkomensdocument => ({
+  id: rij.id,
+  aanvraag: rij.aanvraag,
+  soort: uitLijst(INKOMENSDOCUMENTSOORTEN, rij.soort),
+  mediatype: uitLijst(MEDIATYPEN, rij.mediatype),
+  grootte: rij.grootte,
+  sha256: rij.sha256,
+  objectsleutel: rij.objectsleutel,
+  objectversie: rij.objectversie,
+  door: rij.toegevoegd_door,
+  herkomst: uitLijst(['inwoner'], rij.herkomst),
+  toegevoegdOp: rij.toegevoegd_op.toISOString(),
 });
 
 /** De kolommen die per soort feit verschillen. */
@@ -197,6 +237,33 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Inkomensopsla
         if (nummer === null) throw new Error('Een rekeningnummer in de database klopt niet');
         return nummer;
       }),
+    voegDocumentToe: async (d) => {
+      await trx
+        .insertInto('inkomensdocument')
+        .values({
+          id: d.id,
+          aanvraag: d.aanvraag,
+          soort: d.soort,
+          mediatype: d.mediatype,
+          grootte: d.grootte,
+          sha256: d.sha256,
+          objectsleutel: d.objectsleutel,
+          objectversie: d.objectversie,
+          herkomst: d.herkomst,
+          toegevoegd_door: d.door,
+          toegevoegd_op: d.toegevoegdOp,
+          inzending: d.inzending ?? null,
+        })
+        .execute();
+    },
+    documenten: async (aanvraag) =>
+      (await documenten(trx).where('aanvraag', '=', aanvraag).orderBy('toegevoegd_op').orderBy('id').execute()).map(
+        documentUit,
+      ),
+    documentBijInzending: async (inzending) => {
+      const rij = await documenten(trx).where('inzending', '=', inzending).executeTakeFirst();
+      return rij && documentUit(rij);
+    },
     schrijfAudit: async (regel) => {
       await trx.insertInto('audit').values(auditrij(gemeente, regel)).execute();
     },
@@ -212,7 +279,8 @@ async function zonderDatabasefout<T>(werk: () => Promise<T>): Promise<T> {
     return await vertaalLockTimeout(werk);
   } catch (fout) {
     if (isDubbelBsn(fout)) throw new BsnBestaatAl();
-    if (isDubbeleInzending(fout, 'inkomensaanvraag')) throw new InzendingBestaatAl();
+    if (isDubbeleInzending(fout, 'inkomensaanvraag') || isDubbeleInzending(fout, 'inkomensdocument'))
+      throw new InzendingBestaatAl();
     if (typeof fout === 'object' && fout !== null && 'code' in fout && 'severity' in fout) {
       const { code, constraint } = fout as { code?: unknown; constraint?: unknown };
       // eslint-disable-next-line preserve-caught-error -- zie hierboven

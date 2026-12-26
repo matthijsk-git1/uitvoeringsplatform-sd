@@ -4,6 +4,7 @@ import {
   GetBucketVersioningCommand,
   GetObjectCommand,
   ListBucketsCommand,
+  ListObjectVersionsCommand,
   PutBucketVersioningCommand,
   PutObjectCommand,
   PutObjectLockConfigurationCommand,
@@ -14,7 +15,13 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { leesConfiguratie } from '../gemeente/configuratie.js';
 import { type GemeenteId, parseGemeente } from '../gemeente/gemeente.js';
 import { BEWAARJAREN, richtBucketsIn } from './buckets.js';
-import { bucketVan, leesObjectopslagBeheer, leesObjectopslagConfiguratie } from './configuratie.js';
+import {
+  bucketVan,
+  inkomensbucketVan,
+  leesInkomensopslagConfiguratie,
+  leesObjectopslagBeheer,
+  leesObjectopslagConfiguratie,
+} from './configuratie.js';
 import { InhoudKloptNiet, Objectopslag } from './objectopslag.js';
 import { maakS3Client } from './s3-client.js';
 
@@ -103,6 +110,32 @@ describe('objectopslag per gemeente (ADR-0030)', () => {
     expect(await geweigerd(appVlietdorp.send(new CreateBucketCommand({ Bucket: 'gemeente-indringer' })))).toBe(403);
   });
 
+  it('scheiding binnen een gemeente: de app-sleutel komt niet bij de bucket van Inkomen, en omgekeerd (ADR-0050)', async () => {
+    const inkomen = leesInkomensopslagConfiguratie(process.env, namen);
+    const eigen = new Objectopslag(inkomen);
+    const toegang = inkomen.gemeenten.find((g) => g.gemeente === vlietdorp)!;
+    const client = maakS3Client(inkomen.url, toegang.sleutel, toegang.geheim);
+    try {
+      const bewaard = await eigen.bewaar(vlietdorp, inhoud, 'application/pdf');
+      expect(await eigen.haal(vlietdorp, bewaard)).toEqual(inhoud);
+      const Bucket = inkomensbucketVan(vlietdorp);
+      const object = { Bucket, Key: bewaard.sleutel, VersionId: bewaard.versie };
+      for (const app of [appVlietdorp, appHeuvelstad]) {
+        expect(await geweigerd(app.send(new GetObjectCommand(object)))).toBe(403);
+        expect(await geweigerd(app.send(new ListObjectVersionsCommand({ Bucket })))).toBe(403);
+        expect(await geweigerd(app.send(new PutObjectCommand({ Bucket, Key: 'x', Body: 'x' })))).toBe(403);
+      }
+      const gewoon = await opslag.bewaar(vlietdorp, inhoud, 'application/pdf');
+      const vanDeWmo = { Bucket: bucketVan(vlietdorp), Key: gewoon.sleutel, VersionId: gewoon.versie };
+      expect(await geweigerd(client.send(new GetObjectCommand(vanDeWmo)))).toBe(403);
+      expect(await geweigerd(client.send(new PutObjectCommand({ ...vanDeWmo, Body: 'x' })))).toBe(403);
+      expect(await geweigerd(client.send(new DeleteObjectCommand(object)))).toBe(403);
+    } finally {
+      eigen.sluit();
+      client.destroy();
+    }
+  });
+
   it('alleen toevoegen: de app verwijdert geen versie, ook niet met omzeilrecht, en verkort geen termijn', async () => {
     const bewaard = await opslag.bewaar(vlietdorp, inhoud, 'application/pdf');
     const versie = { Bucket: bucketVan(vlietdorp), Key: bewaard.sleutel, VersionId: bewaard.versie };
@@ -175,8 +208,10 @@ describe('objectopslag per gemeente (ADR-0030)', () => {
     expect(uitkomsten.map((u) => [u.bucket, u.aangemaakt])).toEqual([
       ['gemeente-vlietdorp', false],
       ['register-vlietdorp', false],
+      ['gemeente-vlietdorp-inkomen', false],
       ['gemeente-heuvelstad', false],
       ['register-heuvelstad', false],
+      ['gemeente-heuvelstad-inkomen', false],
     ]);
   });
 });

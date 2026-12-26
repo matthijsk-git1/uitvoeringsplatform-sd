@@ -5,6 +5,9 @@ import type { Inhoudsopslag } from './inhoudsopslag.js';
 /** De objectopslag in het geheugen, per gemeente apart. Doet niet mee aan een transactie, net als de echte. */
 export class GeheugenInhoudsopslag implements Inhoudsopslag {
   objecten = new Map<string, Uint8Array>();
+  /** Zonder argument genummerd; op een echte database moet een sleutel uniek zijn. */
+  constructor(private readonly nieuweSleutel?: () => string) {}
+
   /** Elke keer dat er inhoud werd opgehaald. */
   gehaald: string[] = [];
   /** Wat er gebeurt terwijl de inhoud wordt opgeslagen, bijvoorbeeld een herverdeling. */
@@ -12,7 +15,7 @@ export class GeheugenInhoudsopslag implements Inhoudsopslag {
 
   async bewaar(gemeente: GemeenteId, inhoud: Uint8Array) {
     this.tijdensBewaren();
-    const sleutel = `obj-${this.objecten.size + 1}`;
+    const sleutel = this.nieuweSleutel?.() ?? `obj-${this.objecten.size + 1}`;
     this.objecten.set(`${gemeente}/${sleutel}/v1`, inhoud);
     return {
       sleutel,

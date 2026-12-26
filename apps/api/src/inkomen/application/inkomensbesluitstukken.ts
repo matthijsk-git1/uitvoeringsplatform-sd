@@ -1,5 +1,6 @@
 import type { GemeenteId } from '../../gemeente/gemeente.js';
 import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
+import type { Beoordeling } from '../domain/beoordeling.js';
 import type { Bijstandsberekening } from '../domain/bijstandsberekening.js';
 import {
   besluitfout,
@@ -14,12 +15,14 @@ import {
   type Ondertekening,
   schrijfBesluit,
   standVanBesluit,
+  type VastgesteldBesluit,
   voorstelUit,
 } from '../domain/inkomensbesluit.js';
+import { feitenVoorDeBeoordeling } from '../domain/inkomensfeit.js';
 import { leesBeoordeling } from './bijstand-beoordelen.js';
 import { leesBerekening } from './bijstand-berekenen.js';
 import type { Inkomensaanvraag } from './inkomensopslag.js';
-import type { Besluitconcept, Inkomenswerkopslag, Onderbouwing } from './inkomenswerkopslag.js';
+import type { Besluitconcept, Besluitstukken, Inkomenswerkopslag, Onderbouwing } from './inkomenswerkopslag.js';
 
 // R-068 Waar een besluit op rust, en wat er al over is vastgelegd (docs/context/inkomen/regels.md; ADR-0047). Voor de consulent en de
 // inkomensbesluitvormer dezelfde functie, zodat ze nooit iets anders zien.
@@ -33,6 +36,7 @@ export const EERSTE_BESLUIT = 1;
 
 export interface Besluitoverzicht {
   readonly buitenDeRoute: boolean;
+  readonly beoordeling: Beoordeling;
   readonly voorstel: Besluitvoorstel;
   /** Waar een concept van nu op zou rusten. */
   readonly rustOp: Onderbouwing;
@@ -45,6 +49,9 @@ export interface Besluitoverzicht {
   /** Het concept is aangeboden, maar daarna wijzigde de gemeente wie er ondertekent. */
   readonly inrichtingVeranderd: boolean;
   readonly stand: Besluitstand;
+  readonly ooitAangeboden: boolean;
+  readonly terugsturing: Besluitstukken['terugsturing'];
+  readonly besluit: VastgesteldBesluit | undefined;
   readonly voorbereiders: readonly string[];
 }
 
@@ -64,7 +71,8 @@ export async function leesBesluit(
   const beoordeling = await leesBeoordeling(opslag, aanvraag, vandaag);
   const laatste = await leesBerekening(opslag, aanvraag, vandaag);
   const ondertekening = await opslag.ondertekening();
-  const { concept, aanbieding, voorbereiders } = await opslag.besluitstukken(aanvraag.id, EERSTE_BESLUIT);
+  const stukken = await opslag.besluitstukken(aanvraag.id, EERSTE_BESLUIT);
+  const { concept, aanbieding, terugsturing, besluit, ooitAangeboden, voorbereiders } = stukken;
 
   const voorstel = voorstelUit(beoordeling.uitkomst, laatste ?? null);
   // Alleen als de beoordeling om een bedrag vraagt, rust het besluit op een berekening.
@@ -76,12 +84,16 @@ export async function leesBesluit(
   };
   const kern = concept ? kernMet(voorstel, concept.keuzes) : null;
   const veranderd =
+    besluit === undefined &&
     concept !== undefined &&
     !(kern !== null && isZelfdeKern(kern, concept.kern) && isZelfdeOnderbouwing(concept.rustOp, rustOp));
   const inrichtingVeranderd =
-    aanbieding !== undefined && !isZelfdeOndertekening(aanbieding.ondertekening, ondertekening);
+    besluit === undefined &&
+    aanbieding !== undefined &&
+    !isZelfdeOndertekening(aanbieding.ondertekening, ondertekening);
   return {
     buitenDeRoute: beoordeling.buitenDeRoute.length > 0,
+    beoordeling: beoordeling.antwoorden,
     voorstel,
     rustOp,
     berekening: rekent && laatste !== undefined && !laatste.verouderd ? laatste.berekening : null,
@@ -92,19 +104,25 @@ export async function leesBesluit(
     stand: standVanBesluit({
       versie: concept?.versie ?? 0,
       aangeboden: aanbieding !== undefined && !veranderd && !inrichtingVeranderd,
+      teruggestuurd: terugsturing !== undefined,
+      vastgesteld: besluit !== undefined,
     }),
+    ooitAangeboden,
+    terugsturing,
+    besluit,
     voorbereiders,
   };
 }
 
 const naamVanGemeente = (gemeente: GemeenteId): string => gemeente.charAt(0).toUpperCase() + gemeente.slice(1);
 
-/** De brief zoals ze met dit concept wordt; null zonder concept, of als het niet meer past bij wat er nu ligt. */
+/** De brief zoals ze is vastgesteld, of zoals ze met dit concept wordt; null zonder concept, of als het niet meer past bij wat er nu ligt. */
 export function tekstVan(
-  { concept, veranderd, berekening, ondertekening }: Besluitoverzicht,
+  { concept, veranderd, berekening, ondertekening, besluit }: Besluitoverzicht,
   aanvraag: Pick<Inkomensaanvraag, 'datumVanOntvangst'>,
   gemeente: GemeenteId,
-): Besluittekst | null {
+): Besluittekst | VastgesteldBesluit | null {
+  if (besluit !== undefined) return besluit;
   if (concept === undefined || veranderd) return null;
   return schrijfBesluit({
     gemeente: naamVanGemeente(gemeente),
@@ -114,4 +132,23 @@ export function tekstVan(
     berekening,
     ondertekening,
   });
+}
+
+/**
+ * Een afwijzing die rust op een inkomen of vermogen dat de gemeente zelf vastlegde: de inwoner krijgt dan eerst gelegenheid te reageren (R-063; B-007
+ * art. 4:7). Het systeem houdt niets tegen; een mens beoordeelt of het feit van de opgave van de inwoner afwijkt.
+ */
+export async function eerstLatenReageren(
+  opslag: Inkomenswerkopslag,
+  aanvraag: Pick<Inkomensaanvraag, 'id' | 'datumVanOntvangst'>,
+  { voorstel, besluit }: Pick<Besluitoverzicht, 'voorstel' | 'besluit'>,
+  vandaag: Kalenderdatum,
+): Promise<boolean> {
+  if (besluit !== undefined || voorstel.soort !== 'afwijzing') return false;
+  const feiten = await opslag.feiten(aanvraag.id);
+  const { inkomen, vermogen } = feitenVoorDeBeoordeling(feiten, aanvraag.datumVanOntvangst, vandaag);
+  return feiten.some(
+    (f) =>
+      f.herkomst === 'medewerker' && (f.volgnummer === inkomen?.volgnummer || f.volgnummer === vermogen?.volgnummer),
+  );
 }

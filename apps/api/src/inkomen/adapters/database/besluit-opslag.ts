@@ -4,13 +4,21 @@ import type {
   Besluitconcept,
   Besluitstukken,
   Inkomensaanbieding,
+  Inkomensterugsturing,
+  NieuwInkomensbesluit,
   Vastgelegd,
 } from '../../application/inkomenswerkopslag.js';
 import { type Centen, centen } from '../../domain/centen.js';
-import { AFWIJZINGSGRONDEN, type Besluitkern, type Ondertekening } from '../../domain/inkomensbesluit.js';
+import {
+  AFWIJZINGSGRONDEN,
+  type Besluitkern,
+  type Ondertekening,
+  type VastgesteldBesluit,
+} from '../../domain/inkomensbesluit.js';
 import { uitLijst } from './uit-lijst.js';
 
-// Het voorbereiden van een besluit over bijzondere bijstand (migratie 0096; R-068, ADR-0047). Alleen lezen en toevoegen.
+// Het voorbereiden van een besluit over bijzondere bijstand (migratie 0096), en het vaststellen of terugsturen (migratie 0097; R-068,
+// ADR-0047). Alleen lezen en toevoegen.
 
 export async function leesOndertekening(trx: Transaction<Schema>): Promise<Ondertekening> {
   const rij = await trx
@@ -58,6 +66,19 @@ export async function leesBesluitstukken(
     )
     .execute();
   const rij = concepten.at(-1);
+  const terugsturing = await trx
+    .selectFrom('inkomensterugsturing')
+    .select(['reden', 'tijdstip'])
+    .where('aanvraag', '=', aanvraag)
+    .where('volgnummer', '=', volgnummer)
+    .where('versie', '=', rij?.versie ?? 0)
+    .executeTakeFirst();
+  const besluit = await trx
+    .selectFrom('inkomensbesluit')
+    .select('tekst')
+    .where('aanvraag', '=', aanvraag)
+    .where('volgnummer', '=', volgnummer)
+    .executeTakeFirst();
   const aanbieding = aanbiedingen.find((a) => a.versie === rij?.versie);
   const kern = rij && kernUit(rij);
   return {
@@ -82,6 +103,16 @@ export async function leesBesluitstukken(
       versie: aanbieding.versie,
       ondertekening: { functie: aanbieding.functie, mandaatbesluit: aanbieding.mandaatbesluit },
     },
+    ooitAangeboden: aanbiedingen.length > 0,
+    terugsturing: rij &&
+      terugsturing && {
+        volgnummer,
+        versie: rij.versie,
+        reden: terugsturing.reden,
+        tijdstip: terugsturing.tijdstip.toISOString(),
+      },
+    // De momentopname zoals `schrijfInkomensbesluit` haar opsloeg; niemand kan haar daarna wijzigen.
+    besluit: besluit && (besluit.tekst as VastgesteldBesluit),
     voorbereiders: [...new Set([...eerder, ...concepten, ...aanbiedingen].map((v) => v.actor))],
   };
 }
@@ -122,5 +153,39 @@ export async function schrijfInkomensaanbieding(
   await trx
     .insertInto('inkomensaanbieding')
     .values({ aanvraag, volgnummer, versie, functie, mandaatbesluit, actor, tijdstip })
+    .execute();
+}
+
+export async function schrijfInkomensbesluit(
+  trx: Transaction<Schema>,
+  { aanvraag, volgnummer, versie, actor, tijdstip, besluit, programmaversie, rol }: Vastgelegd & NieuwInkomensbesluit,
+): Promise<void> {
+  await trx
+    .insertInto('inkomensbesluit')
+    .values({
+      aanvraag,
+      volgnummer,
+      vorig: volgnummer === 1 ? null : volgnummer - 1,
+      versie,
+      soort: besluit.kern.soort,
+      bedrag: bedragVan(besluit.kern),
+      kenmerk: besluit.kenmerk,
+      dagtekening: besluit.dagtekening,
+      tekst: JSON.stringify(besluit),
+      vastgesteld_door: actor,
+      vastgesteld_op: tijdstip,
+      programmaversie,
+      rol,
+    })
+    .execute();
+}
+
+export async function schrijfInkomensterugsturing(
+  trx: Transaction<Schema>,
+  { aanvraag, volgnummer, versie, actor, tijdstip, reden }: Vastgelegd & Inkomensterugsturing,
+): Promise<void> {
+  await trx
+    .insertInto('inkomensterugsturing')
+    .values({ aanvraag, volgnummer, versie, reden, actor, tijdstip })
     .execute();
 }

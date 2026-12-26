@@ -230,6 +230,12 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - Elke keer opslaan is een nieuwe versie. Aanbieden geldt voor precies die versie. Komt er daarna een feit, een beoordeling, een berekening of een gecorrigeerd bedrag bij, dan vervalt de aanbieding en biedt
     de consulent opnieuw aan [P]. Hetzelfde geldt als de gemeente wijzigt wie er ondertekent.
   - De functie en het mandaatbesluit staan in de inrichting van de gemeente, zoals bij Jeugd (B-007 art. 10:3 en 10:10 [F]). Zonder die twee kan niemand een besluit aanbieden.
+  - Vaststellen of terugsturen kan alleen de versie die de besluitvormer las. Is er intussen iets veranderd, dan hoort hij dat en gebeurt er niets.
+  - Wie beoordeelde, rekende, een feit vastlegde, een versie opsloeg of haar aanbood, stelt niet vast en stuurt ook niet terug [P] (F1). De database weigert het ook.
+  - Terugsturen vraagt een reden. De consulent leest haar en biedt daarna een nieuwe versie aan. De beslistermijn loopt door [P].
+  - Een vastgesteld besluit krijgt een dagtekening en een kenmerk zoals `B-2027-000012`, uit een reeks die ook na een herstel niet teruggaat (ADR-0047). De tekst is daarna een momentopname. De
+    beoordeling, de feiten, de berekening en een vraag om stukken staan dan vast, tot er een tweede besluit komt (R-070) [P].
+  - De besluitvormer ziet de naam en de leeftijd van de inwoner, de brief, de beoordeling, de berekening en de stukken, zolang het besluit bij hem ligt. Geen BSN en geen rekeningnummer [P].
   - Rust een afwijzing op een inkomen of vermogen dat de gemeente zelf vastlegde, dan toont het systeem dat de inwoner misschien eerst mag reageren (R-063). De consulent beoordeelt dat [P].
 - Open vragen: J9, J14 (is afzien een besluit met bezwaar), F1 (is een tweede persoon bij elk bedrag nodig).
 - Concept-cases: V-I1, V-I4, V-I11, V-I18.

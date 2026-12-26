@@ -32,6 +32,12 @@ import {
   type BesluitVoorDeConsulent,
   BijstandsbesluitVoorbereiden,
 } from '../../application/bijstandsbesluit-voorbereiden.js';
+import {
+  type BijstandsbesluitInDeLijst,
+  type BijstandsbesluitTerVaststelling,
+  type BijstandsbesluitVastgesteld,
+  Bijstandsbesluiten,
+} from '../../application/bijstandsbesluiten.js';
 import { type InkomensteamMetWerk, InkomenswerkVerdelen } from '../../application/inkomenswerk-verdelen.js';
 import { ANTWOORDEN } from '../../domain/beoordeling.js';
 import { centen, HOOGSTE_BEDRAG } from '../../domain/centen.js';
@@ -114,6 +120,9 @@ const besluitSchema = z.strictObject({
   aanbieden: z.boolean(),
 });
 
+const vaststelSchema = z.strictObject({ versie: z.int().min(1) });
+const terugstuurSchema = z.strictObject({ versie: z.int().min(1), reden: tekst });
+
 const soort = z.enum(INKOMENSDOCUMENTSOORTEN);
 const aanvulSchema = z.strictObject({ stukken: z.array(soort).max(INKOMENSDOCUMENTSOORTEN.length), uiterlijk: datum });
 const ontvangstSchema = z.strictObject({ soort, ontvangenOp: datum });
@@ -140,6 +149,7 @@ export class InkomenWerkplekController {
     @Inject(BijstandAanvullen) private readonly aanvullen: BijstandAanvullen,
     @Inject(BijstandBerekenen) private readonly berekenen: BijstandBerekenen,
     @Inject(BijstandsbesluitVoorbereiden) private readonly voorbereiden: BijstandsbesluitVoorbereiden,
+    @Inject(Bijstandsbesluiten) private readonly besluiten: Bijstandsbesluiten,
   ) {}
 
   @Get('werkvoorraad')
@@ -161,7 +171,7 @@ export class InkomenWerkplekController {
     return metHttpFout(() => this.zaken.inzien(gebruiker, aanvraag));
   }
 
-  /** Het besluit van de Raad kan iets zeggen over een rechtszaak: alleen de consulent van de aanvraag opent het (R-072). */
+  /** Het besluit van de Raad kan iets zeggen over een rechtszaak: alleen de consulent van de aanvraag opent het hier (R-072). */
   @Get('aanvragen/:id/documenten/:document')
   @ToegangInUseCase()
   async document(
@@ -345,5 +355,61 @@ export class InkomenWerkplekController {
     const aanvraag = leesId(id);
     const { versie: gezien, rustOp, aanbieden, ...keuzes } = lees(besluitSchema, body);
     return metHttpFout(() => this.voorbereiden.slaOp(gebruiker, aanvraag, { gezien, rustOp, aanbieden, keuzes }));
+  }
+
+  /** Wat op vaststellen wacht (R-068). */
+  @Get('besluiten')
+  @Rollen('inkomensbesluitvormer')
+  terVaststelling(@HuidigeGebruiker() gebruiker: Gebruiker): Promise<BijstandsbesluitInDeLijst[]> {
+    return metHttpFout(() => this.besluiten.lijst(gebruiker));
+  }
+
+  @Get('besluiten/:id')
+  @ToegangInUseCase()
+  terVaststellingInzien(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('id') id: unknown,
+  ): Promise<BijstandsbesluitTerVaststelling> {
+    const aanvraag = leesId(id);
+    return metHttpFout(() => this.besluiten.inzien(gebruiker, aanvraag));
+  }
+
+  @Get('besluiten/:id/documenten/:document')
+  @ToegangInUseCase()
+  async documentBijBesluit(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('id') id: unknown,
+    @Param('document') document: unknown,
+    @Res({ passthrough: true }) antwoord: DownloadAntwoord,
+  ): Promise<StreamableFile> {
+    const [aanvraag, stuk] = [leesId(id), leesId(document)];
+    return alsBijlage(antwoord, await metHttpFout(() => this.besluiten.haalDocument(gebruiker, aanvraag, stuk)));
+  }
+
+  /** Met de `versie` die de besluitvormer las; 409 als er intussen iets veranderde, 422 in een eigen zaak. */
+  @Post('besluiten/:id/vaststellen')
+  @HttpCode(200)
+  @ToegangInUseCase()
+  stelVast(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('id') id: unknown,
+    @Body() body: unknown,
+  ): Promise<BijstandsbesluitVastgesteld> {
+    const aanvraag = leesId(id);
+    const { versie } = lees(vaststelSchema, body);
+    return metHttpFout(() => this.besluiten.stelVast(gebruiker, aanvraag, versie));
+  }
+
+  @Post('besluiten/:id/terugsturen')
+  @HttpCode(200)
+  @ToegangInUseCase()
+  stuurTerug(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('id') id: unknown,
+    @Body() body: unknown,
+  ): Promise<{ readonly id: string }> {
+    const aanvraag = leesId(id);
+    const { versie, reden } = lees(terugstuurSchema, body);
+    return metHttpFout(() => this.besluiten.stuurTerug(gebruiker, aanvraag, versie, reden));
   }
 }

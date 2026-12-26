@@ -83,6 +83,8 @@ const TABELLEN: Readonly<Record<Domein, readonly string[]>> = {
     'inkomensberekening_andere_kosten',
     'inkomensbesluitconcept',
     'inkomensaanbieding',
+    'inkomensbesluit',
+    'inkomensterugsturing',
   ],
   wmo: [
     'melding',

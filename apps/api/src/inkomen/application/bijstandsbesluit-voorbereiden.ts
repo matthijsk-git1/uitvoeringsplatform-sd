@@ -13,13 +13,14 @@ import {
   isIngesteld,
   kernVan,
   ontbreektInBesluit,
+  type VastgesteldBesluit,
 } from '../domain/inkomensbesluit.js';
-import { feitenVoorDeBeoordeling } from '../domain/inkomensfeit.js';
 import { InkomensinvoerGeweigerd, InkomensstandPastNiet, vergrendelOpgepakte } from './bijstand-beoordelen.js';
 import { BEOORDELEN, type EigenAanvraag, leesBijEigenAanvraag, werkOnderLock } from './eigen-aanvraag.js';
 import {
   BESLUIT,
   type Besluitoverzicht,
+  eerstLatenReageren,
   EERSTE_BESLUIT,
   isZelfdeOnderbouwing,
   leesBesluit,
@@ -59,13 +60,12 @@ export interface BesluitVoorDeConsulent extends Besluitkeuzes {
   /** Heeft de gemeente voor Inkomen een functie en een mandaatbesluit ingesteld? Zonder kan aanbieden niet. */
   readonly ingesteld: boolean;
   readonly ontbreekt: readonly Besluitdeel[];
-  /**
-   * Een afwijzing die rust op een feit dat de gemeente zelf vastlegde: de inwoner krijgt dan eerst gelegenheid te reageren (R-063; B-007 art. 4:7). Het
-   * systeem houdt niets tegen; de consulent beoordeelt of het feit van de opgave van de inwoner afwijkt.
-   */
+  /** De inwoner krijgt misschien eerst gelegenheid te reageren (R-063); de consulent beoordeelt dat. */
   readonly eerstLatenReageren: boolean;
-  /** De brief zoals ze met het opgeslagen concept wordt. */
-  readonly tekst: Besluittekst | null;
+  /** De besluitvormer stuurde de laatste versie terug, en waarom. */
+  readonly teruggestuurd: { readonly reden: string; readonly op: string } | null;
+  /** De brief zoals ze met het opgeslagen concept wordt, of zoals ze is vastgesteld: dan met `kenmerk` en `dagtekening`. */
+  readonly tekst: Besluittekst | VastgesteldBesluit | null;
 }
 
 /** Vaste velden: een test bewaakt dat er geen veld bij komt. */
@@ -85,6 +85,7 @@ export const BESLUIT_VOORBEREIDEN_VELDEN = [
   'ingesteld',
   'ontbreekt',
   'eerstLatenReageren',
+  'teruggestuurd',
   'tekst',
 ] as const satisfies readonly (keyof BesluitVoorDeConsulent)[];
 
@@ -156,7 +157,7 @@ export class BijstandsbesluitVoorbereiden {
     aanvraag: EigenAanvraag,
   ): Promise<BesluitVoorDeConsulent> {
     const overzicht = await leesBesluit(opslag, aanvraag, this.#vandaag());
-    const { concept, voorstel } = overzicht;
+    const { concept, voorstel, terugsturing } = overzicht;
     const keuzes = concept?.keuzes ?? GEEN_KEUZES;
     return {
       aanvraag: aanvraag.id,
@@ -171,7 +172,8 @@ export class BijstandsbesluitVoorbereiden {
       inrichtingVeranderd: overzicht.inrichtingVeranderd,
       ingesteld: isIngesteld(overzicht.ondertekening),
       ontbreekt: ontbreektInBesluit(voorstel, keuzes),
-      eerstLatenReageren: voorstel.soort === 'afwijzing' && (await rustOpEigenFeit(opslag, aanvraag, this.#vandaag())),
+      eerstLatenReageren: await eerstLatenReageren(opslag, aanvraag, overzicht, this.#vandaag()),
+      teruggestuurd: terugsturing ? { reden: terugsturing.reden, op: terugsturing.tijdstip } : null,
       tekst: tekstVan(overzicht, aanvraag, gemeente),
     };
   }
@@ -193,18 +195,4 @@ function waaromNiet(nu: Besluitoverzicht, nieuw: OpTeSlaan): Error | null {
   const ontbreekt = ontbreektInBesluit(nu.voorstel, nieuw.keuzes);
   if (ontbreekt.length > 0) return new InkomensbesluitOnvolledig(ontbreekt);
   return isIngesteld(nu.ondertekening) ? null : new InkomensinvoerGeweigerd('gemeente niet ingesteld');
-}
-
-/** Legde de gemeente het inkomen of het vermogen waar het besluit op rust zelf vast? */
-async function rustOpEigenFeit(
-  opslag: Inkomenswerkopslag,
-  aanvraag: EigenAanvraag,
-  vandaag: Kalenderdatum,
-): Promise<boolean> {
-  const feiten = await opslag.feiten(aanvraag.id);
-  const { inkomen, vermogen } = feitenVoorDeBeoordeling(feiten, aanvraag.datumVanOntvangst, vandaag);
-  return feiten.some(
-    (f) =>
-      f.herkomst === 'medewerker' && (f.volgnummer === inkomen?.volgnummer || f.volgnummer === vermogen?.volgnummer),
-  );
 }

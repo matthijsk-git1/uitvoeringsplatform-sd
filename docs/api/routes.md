@@ -355,9 +355,15 @@ Verdelen, oppakken en openen (R-072 van inkomen, ADR-0050; migratie 0092). Dezel
   `ontbreekt`, en de `tekst` van de brief; `veranderd` of `inrichtingVeranderd` als het daardoor opnieuw moet; R-068, migratie 0096)
 - `PUT /inkomen/aanvragen/:id/besluit` (`versie` en `rustOp` van het scherm, `motivering`, `weigertOmDrempel`, `afwijking` met `bedrag` en `reden` of null, en `aanbieden`: meteen ter vaststelling. Geeft
   terug wat `GET` geeft. 409 met `besluit veranderd`, `onderbouwing veranderd`, `berekening nodig` of `berekening verouderd`; 422 met `onvolledig` en wat er `ontbreekt`, of `gemeente niet ingesteld`)
+- `GET /inkomen/besluiten` (rol `inkomensbesluitvormer`: wat in de hele gemeente op vaststellen wacht, zonder inwoner en zonder bedrag)
+- `GET /inkomen/besluiten/:id` (de besluitvormer: de `versie`, de inwoner, de `tekst` van de brief, de beoordeling, de berekening en de documenten zonder inhoud; `houdtTegen` is `eigen zaak` als hij
+  eraan meewerkte. 404 als het niet, of niet meer, ter vaststelling ligt)
+- `GET /inkomen/besluiten/:id/documenten/:document` (de inhoud als bijlage, met een auditregel op het document)
+- `POST /inkomen/besluiten/:id/vaststellen` (`versie`; geeft het `kenmerk` en de `dagtekening`. Migratie 0097. Het maakt het besluit nog niet bekend)
+- `POST /inkomen/besluiten/:id/terugsturen` (`versie` en `reden`)
 
 Een feit en een raadsbesluit dragen ook `gezien` (het hoogste volgnummer op het scherm), `bekendOp` en `vervangt` (bij een correctie het volgnummer dat niet klopte, anders null). Schrijven
-bij de beoordeling geeft de hele beoordeling terug, zoals `GET` (migratie 0093). 409 met `nog niet opgepakt`, `buiten de route`, `beoordeling veranderd`, `feiten veranderd` of `aanvulling al gevraagd`, en bij rekenen met `beoordeling niet klaar`, `berekening veranderd`, `uitkomst veranderd` of wat er ontbreekt; 422 met de `reden`
+bij de beoordeling geeft de hele beoordeling terug, zoals `GET` (migratie 0093). 409 met `nog niet opgepakt`, `buiten de route`, `beoordeling veranderd`, `feiten veranderd`, `aanvulling al gevraagd` of `besluit vastgesteld`, en bij rekenen met `beoordeling niet klaar`, `berekening veranderd`, `uitkomst veranderd` of wat er ontbreekt; 422 met de `reden`
 bij een invoerfout; 400 zonder de waarde bij een verzoek dat niet klopt.
 
 De lijsten geven 403 zonder de rol. Op één aanvraag is elke weigering een 404 met een auditregel, ook voor wie alleen een rol van de Wmo of Jeugd heeft (V-I14); voor een inwoner 403.

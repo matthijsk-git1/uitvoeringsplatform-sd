@@ -23,6 +23,8 @@ import { leesAanvullingen, schrijfAanvulverzoek } from './aanvulling-opslag.js';
 import { leesLaatsteBerekening, schrijfBerekening } from './berekening-opslag.js';
 import {
   leesBesluitstukken,
+  schrijfInkomensbesluit,
+  schrijfInkomensterugsturing,
   leesOndertekening,
   schrijfBesluitconcept,
   schrijfInkomensaanbieding,
@@ -232,6 +234,44 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Inkomenswerko
     besluitstukken: (aanvraag, volgnummer) => leesBesluitstukken(trx, aanvraag, volgnummer),
     voegBesluitconceptToe: (concept) => schrijfBesluitconcept(trx, concept),
     voegInkomensaanbiedingToe: (aanbieding) => schrijfInkomensaanbieding(trx, aanbieding),
+    aanvragenMetAanbieding: async (volgnummer) =>
+      (
+        await metToewijzing(trx)
+          .where(({ and, exists, not, selectFrom }) =>
+            and([
+              exists(
+                selectFrom('inkomensaanbieding as b')
+                  .select('b.aanvraag')
+                  .whereRef('b.aanvraag', '=', 'a.id')
+                  .where('b.volgnummer', '=', volgnummer),
+              ),
+              not(
+                exists(
+                  selectFrom('inkomensbesluit as b')
+                    .select('b.aanvraag')
+                    .whereRef('b.aanvraag', '=', 'a.id')
+                    .where('b.volgnummer', '=', volgnummer),
+                ),
+              ),
+            ]),
+          )
+          .execute()
+      ).map(uitRij),
+    heeftBesluit: async (aanvraag) =>
+      (await trx
+        .selectFrom('inkomensbesluit')
+        .select('volgnummer')
+        .where('aanvraag', '=', aanvraag)
+        .limit(1)
+        .executeTakeFirst()) !== undefined,
+    volgendKenmerknummer: async () => {
+      const { rows } = await sql<{ nummer: string }>`select nextval('inkomensbesluitkenmerk_reeks') as nummer`.execute(
+        trx,
+      );
+      return Number(rows[0]?.nummer);
+    },
+    voegInkomensbesluitToe: (besluit) => schrijfInkomensbesluit(trx, besluit),
+    voegInkomensterugsturingToe: async (terugsturing) => schrijfInkomensterugsturing(trx, terugsturing),
     aanvullingen: (aanvragen) => leesAanvullingen(trx, aanvragen),
     voegAanvulverzoekToe: (aanvraag, actor, verzoek) => schrijfAanvulverzoek(trx, aanvraag, actor, verzoek),
     voegOntvangstToe: async (vastgelegd, { soort, ontvangenOp }) => {

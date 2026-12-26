@@ -278,7 +278,8 @@ sql_proef "insert into gemeente_instelling (toets, functie) values ('altijd', 'p
 aanvraag_met_concept "$merkteken-A"
 # De reeksen van de toewijzing (ADR-0038, aanvulling C7; voor Jeugd ADR-0044): één nummer vóór de back-up, drie erna.
 nummers="nextval('toewijzingsnummer_reeks'), nextval('berichtidentificatie_reeks'),
-  nextval('jeugdtoewijzingsnummer_reeks'), nextval('jeugdberichtidentificatie_reeks')"
+  nextval('jeugdtoewijzingsnummer_reeks'), nextval('jeugdberichtidentificatie_reeks'),
+  nextval('inkomensbesluitkenmerk_reeks')"
 sql_proef "select $nummers" >/dev/null
 bestand="$map/$proef_gemeente.dump"
 proef_back_up "$bestand"
@@ -332,7 +333,7 @@ geval "de app-rol voegt na het herstel toe aan aanvraag en leest de instelling, 
     has_table_privilege('aanvraag', 'INSERT') and has_table_privilege('gemeente_instelling', 'SELECT')
     and not has_table_privilege('aanvraag', 'UPDATE') and not has_table_privilege('gemeente_instelling', 'UPDATE')" 2>&1)" t
 geval "de reeksen van de toewijzing gaan niet terug: een nummer van na de back-up komt niet opnieuw" \
-  "$(sql_proef "select concat_ws(' ', $nummers)")" "5 5 5 5"
+  "$(sql_proef "select concat_ws(' ', $nummers)")" "5 5 5 5 5"
 sql_proef "insert into melding (id, meldingsdatum, team) values ('$merkteken-B', '2027-02-10', '$merkteken')"
 geval "het zaaknummer van een zaak van na de back-up komt niet bij een andere zaak" \
   "$(volgnummer_van "$merkteken-B")" "$((volgnummer_na + 1))"

@@ -80,6 +80,8 @@ export interface Schema {
   inkomensberekening_andere_kosten: InkomensberekeningAndereKostenTabel;
   inkomensbesluitconcept: InkomensbesluitconceptTabel;
   inkomensaanbieding: InkomensaanbiedingTabel;
+  inkomensbesluit: InkomensbesluitTabel;
+  inkomensterugsturing: InkomensterugsturingTabel;
   vernietigingsoordeel: VernietigingsoordeelTabel;
   vernietigingsverklaring: VernietigingsverklaringTabel;
   te_vernietigen_object: TeVernietigenObjectTabel;
@@ -568,6 +570,43 @@ export interface InkomensbesluitconceptTabel {
   afwijking_reden: ColumnType<string | null, string | null, never>;
   motivering: ColumnType<string, string, never>;
   /** Intern ID van de inkomensconsulent. */
+  actor: ColumnType<string, string, never>;
+  tijdstip: ColumnType<Date, string, never>;
+}
+
+/** Een vastgesteld besluit over bijzondere bijstand (R-068; migratie 0097). Het verandert nooit. */
+export interface InkomensbesluitTabel {
+  aanvraag: ColumnType<string, string, never>;
+  volgnummer: ColumnType<number, number, never>;
+  /** Het nummer van het vorige besluit; null bij het eerste. */
+  vorig: ColumnType<number | null, number | null, never>;
+  /** De aangeboden versie van het concept. */
+  versie: ColumnType<number, number, never>;
+  /** toekenning | afwijzing */
+  soort: ColumnType<string, string, never>;
+  /** In centen; alleen bij een toekenning. */
+  bedrag: ColumnType<number | null, number | null, never>;
+  /** Staat in de brief; uit `inkomensbesluitkenmerk_reeks`. */
+  kenmerk: ColumnType<string, string, never>;
+  /** De dag van vaststellen in Nederlandse tijd. */
+  dagtekening: ColumnType<string, string, never>;
+  /** De momentopname, als JSON; nooit loggen. */
+  tekst: ColumnType<unknown, string, never>;
+  /** Intern ID van de inkomensbesluitvormer. */
+  vastgesteld_door: ColumnType<string, string, never>;
+  vastgesteld_op: ColumnType<Date, string, never>;
+  /** De commit van het image, of `onbekend`. */
+  programmaversie: ColumnType<string, string, never>;
+  rol: ColumnType<string, string, never>;
+}
+
+/** Een aangeboden versie die de besluitvormer terugstuurde (migratie 0097). De reden is vrije tekst over een inwoner: nooit loggen. */
+export interface InkomensterugsturingTabel {
+  aanvraag: ColumnType<string, string, never>;
+  volgnummer: ColumnType<number, number, never>;
+  versie: ColumnType<number, number, never>;
+  reden: ColumnType<string, string, never>;
+  /** Intern ID van de inkomensbesluitvormer. */
   actor: ColumnType<string, string, never>;
   tijdstip: ColumnType<Date, string, never>;
 }

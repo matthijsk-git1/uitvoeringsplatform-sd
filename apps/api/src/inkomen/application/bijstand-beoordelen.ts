@@ -73,6 +73,7 @@ export type Invoerreden =
   | Besluitfout
   | 'onvolledig'
   | 'gemeente niet ingesteld'
+  | 'eigen zaak'
   | 'stuk niet gevraagd'
   | 'stuk is er al'
   | 'ontvangen vóór de vraag';
@@ -97,6 +98,9 @@ export type Standreden =
   | 'besluit veranderd'
   | 'onderbouwing veranderd'
   | Voorstelreden
+  | 'inrichting veranderd'
+  | 'teruggestuurd'
+  | 'besluit vastgesteld'
   | NietTeBerekenen['soort'];
 
 /** De aanvraag is niet, of niet meer, zoals het verzoek aanneemt; er is niets opgeslagen. */
@@ -186,9 +190,10 @@ export async function vergrendelOpgepakte(
   await opslag.vergrendelAanvraag(id);
   const aanvraag = await eigenAanvraag(opslag, consulent, id);
   if (aanvraag === undefined) return { weigering: new InkomensaanvraagNietGevonden() };
-  return aanvraag.toewijzing.opgepakt
-    ? { klaar: aanvraag }
-    : { weigering: new InkomensstandPastNiet('nog niet opgepakt') };
+  if (!aanvraag.toewijzing.opgepakt) return { weigering: new InkomensstandPastNiet('nog niet opgepakt') };
+  // Wat er na het besluit nog bij kan, komt met het tweede besluit (stap I8).
+  if (await opslag.heeftBesluit(id)) return { weigering: new InkomensstandPastNiet('besluit vastgesteld') };
+  return { klaar: aanvraag };
 }
 
 export class BijstandBeoordelen {

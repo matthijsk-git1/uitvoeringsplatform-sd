@@ -142,7 +142,13 @@ export const isIngesteld = (o: Ondertekening): boolean => o.functie !== null && 
 export const isZelfdeOndertekening = (a: Ondertekening, b: Ondertekening): boolean =>
   a.functie === b.functie && a.mandaatbesluit === b.mandaatbesluit;
 
-export const BESLUITSTANDEN = ['geen concept', 'concept', 'wacht op vaststellen'] as const;
+export const BESLUITSTANDEN = [
+  'geen concept',
+  'concept',
+  'wacht op vaststellen',
+  'teruggestuurd',
+  'vastgesteld',
+] as const;
 export type Besluitstand = (typeof BESLUITSTANDEN)[number];
 
 /** De stand volgt uit wat er is gebeurd en staat nergens (ADR-0029). */
@@ -151,9 +157,28 @@ export function standVanBesluit(verloop: {
   readonly versie: number;
   /** Is precies die versie aangeboden, en is er daarna niets veranderd waar ze op rust? */
   readonly aangeboden: boolean;
+  /** Stuurde de besluitvormer precies die versie terug? */
+  readonly teruggestuurd: boolean;
+  readonly vastgesteld: boolean;
 }): Besluitstand {
+  if (verloop.vastgesteld) return 'vastgesteld';
   if (verloop.versie === 0) return 'geen concept';
+  // Ook als er daarna iets verandert: de consulent hoort waarom het terugkwam, tot hij een nieuwe versie opslaat.
+  if (verloop.teruggestuurd) return 'teruggestuurd';
   return verloop.aangeboden ? 'wacht op vaststellen' : 'concept';
+}
+
+/** Waarom deze medewerker het besluit niet vaststelt of terugstuurt, of null: wie voorbereidde, besluit nooit zelf [P]. */
+export const redenNietBesluiten = (medewerker: string, voorbereiders: readonly string[]): 'eigen zaak' | null =>
+  voorbereiders.includes(medewerker) ? 'eigen zaak' : null;
+
+/** [P] Grens tegen misbruik, zoals bij Jeugd. */
+export const MAX_TERUGSTUURREDEN = 2_000;
+
+/** Waarom het besluit nog niet goed is, in vrije tekst over een inwoner: nooit loggen, nooit in de audit (R-072). */
+export function terugstuurfout(reden: string): 'geen reden' | 'reden te lang' | null {
+  if (reden.trim() === '') return 'geen reden';
+  return reden.length > MAX_TERUGSTUURREDEN ? 'reden te lang' : null;
 }
 
 const REDEN: Readonly<Record<Afwijzingsgrond, string>> = {
@@ -253,4 +278,15 @@ export function schrijfBesluit(besluit: {
     namens: functie === null ? null : `namens ${college}, ${functie}`,
     mandaatbesluit,
   };
+}
+
+/** Het kenmerk in de brief: het jaar en een nummer uit de reeks van de gemeente. De B houdt het uit elkaar met een zaaknummer [P]. */
+export const besluitkenmerk = (dagtekening: Kalenderdatum, nummer: number): string =>
+  `B-${dagtekening.slice(0, 4)}-${String(nummer).padStart(6, '0')}`;
+
+/** Het vastgestelde besluit zoals het blijft: de tekst van het concept, met een kenmerk en de dag. */
+export interface VastgesteldBesluit extends Besluittekst {
+  readonly kenmerk: string;
+  /** De dag van vaststellen in Nederlandse tijd. */
+  readonly dagtekening: Kalenderdatum;
 }

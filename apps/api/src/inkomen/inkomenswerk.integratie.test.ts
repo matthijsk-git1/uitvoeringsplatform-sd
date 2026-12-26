@@ -17,6 +17,7 @@ import { BijstandAanvullen } from './application/bijstand-aanvullen.js';
 import { BijstandBehandelen } from './application/bijstand-behandelen.js';
 import { BijstandBerekenen } from './application/bijstand-berekenen.js';
 import { BijstandBeoordelen, InkomensstandPastNiet } from './application/bijstand-beoordelen.js';
+import { Bijstandsbesluiten } from './application/bijstandsbesluiten.js';
 import { BijstandsbesluitVoorbereiden } from './application/bijstandsbesluit-voorbereiden.js';
 import type { Inkomensmedewerker } from './application/inkomensmedewerker.js';
 import { LEGE_BEOORDELING } from './domain/beoordeling.js';
@@ -38,6 +39,7 @@ let beoordelen: BijstandBeoordelen;
 let rekenen: BijstandBerekenen;
 let aanvullen: BijstandAanvullen;
 let voorbereiden: BijstandsbesluitVoorbereiden;
+let besluiten: Bijstandsbesluiten;
 let nu = NU;
 let werk: InkomenswerkVerdelen;
 let teams: TeamsBeheren;
@@ -47,6 +49,7 @@ let aanvraag: string;
 let IVO: Inkomensmedewerker;
 let IMRE: Inkomensmedewerker;
 let TESSA: Inkomensmedewerker;
+let INES: Inkomensmedewerker;
 
 beforeAll(() => {
   const configuratie = leesInkomenConfiguratie(process.env);
@@ -64,6 +67,7 @@ beforeAll(() => {
   rekenen = new BijstandBerekenen(opslag, () => nu);
   aanvullen = new BijstandAanvullen(opslag, () => nu, randomUUID);
   voorbereiden = new BijstandsbesluitVoorbereiden(opslag, () => nu);
+  besluiten = new Bijstandsbesluiten(opslag, new GeheugenInhoudsopslag(), () => nu, 'proefversie');
   teams = new TeamsBeheren(new BeheerOpslag(teambeheer), randomUUID);
 });
 afterAll(async () => {
@@ -83,6 +87,7 @@ beforeEach(async () => {
   IVO = wie('ivo', 'inkomensconsulent');
   IMRE = wie('imre', 'inkomensconsulent');
   TESSA = wie('tessa', 'inkomensteamleider');
+  INES = wie('ines', 'inkomensbesluitvormer');
   await beheer.transaction().execute(async (trx) => {
     ({ team, aanvraag } = await zetBijstandsaanvraagKlaar(trx, run));
     await trx
@@ -440,6 +445,86 @@ describe('bijzondere bijstand verdelen en behandelen op een echte database', () 
         'raadplegen IA',
         'raadplegen IA',
       ]);
+    });
+
+    /** Klaar om vast te stellen: versie 1, door Ivo. */
+    async function biedAan() {
+      await klaarOmTeRekenen();
+      await zetInkomensteam(beheer);
+      await rekenen.legVast(IVO, aanvraag, { ...NIETS, gezien: 0, bijstand: centen(4_996) });
+      const rustOp = { beoordeling: 1, berekening: 1, feit: 5 };
+      const keuzes = { ...GEEN_KEUZES, motivering: 'Synthetische motivering' };
+      return voorbereiden.slaOp(IVO, aanvraag, { gezien: 0, rustOp, keuzes, aanbieden: true });
+    }
+    const auditVanHetBesluit = async () => {
+      const regels = await beheer
+        .selectFrom('audit')
+        .select(['handeling', 'object_id'])
+        .where('objecttype', '=', 'inkomensbesluit')
+        .where('actor', '=', INES.id)
+        .execute();
+      return regels.map((r) => `${r.handeling} ${r.object_id.replace(aanvraag, 'IA')}`).sort();
+    };
+
+    it('R-068: Ines ziet het, stelt vast, en de momentopname komt precies zo terug', async () => {
+      const { tekst } = await biedAan();
+      expect((await besluiten.lijst(INES)).map((b) => b.id)).toContain(aanvraag);
+      expect(await besluiten.inzien(INES, aanvraag)).toMatchObject({
+        versie: 1,
+        inwoner: { naam: 'Nora Synthetisch', leeftijd: 34 },
+        tekst,
+        documenten: [{ soort: 'besluit van de Raad' }],
+      });
+      const vast = await besluiten.stelVast(INES, aanvraag, 1);
+      expect(vast).toMatchObject({ dagtekening: '2027-02-22' });
+      expect(vast.kenmerk).toMatch(/^B-2027-[0-9]{6}$/);
+      expect((await besluiten.lijst(INES)).map((b) => b.id)).not.toContain(aanvraag);
+      expect(await voorbereiden.inzien(IVO, aanvraag)).toMatchObject({
+        stand: 'vastgesteld',
+        tekst: { ...tekst, kenmerk: vast.kenmerk, dagtekening: '2027-02-22' },
+      });
+      await expect(legInkomenVast(5, 5)).rejects.toEqual(new InkomensstandPastNiet('besluit vastgesteld'));
+    });
+
+    it('twee besluitvormers tegelijk: één besluit, en de ander hoort dat het er al is', async () => {
+      await biedAan();
+      const uitkomsten = await Promise.allSettled([1, 2, 3].map(() => besluiten.stelVast(INES, aanvraag, 1)));
+      expect(uitkomsten.filter((u) => u.status === 'fulfilled')).toHaveLength(1);
+      expect(uitkomsten.flatMap((u) => (u.status === 'rejected' ? [u.reason as unknown] : []))).toEqual([
+        new InkomensstandPastNiet('besluit vastgesteld'),
+        new InkomensstandPastNiet('besluit vastgesteld'),
+      ]);
+      expect(await auditVanHetBesluit()).toEqual([
+        'vaststellen IA/1',
+        'vaststellen geweigerd IA',
+        'vaststellen geweigerd IA',
+      ]);
+    });
+
+    it('vaststellen en een nieuw feit tegelijk: nooit een besluit op iets anders dan er is bekeken', async () => {
+      await biedAan();
+      const [besluit, nieuwFeit] = await Promise.allSettled([
+        besluiten.stelVast(INES, aanvraag, 1),
+        legInkomenVast(5, 5),
+      ]);
+      const redenen = [besluit, nieuwFeit].map((u) =>
+        u?.status === 'rejected' ? (u.reason as { reden: string }).reden : null,
+      );
+      expect([
+        [null, 'besluit vastgesteld'],
+        ['onderbouwing veranderd', null],
+      ]).toContainEqual(redenen);
+    });
+
+    it('terugsturen: de reden komt terug bij de consulent en staat niet in de audit', async () => {
+      await biedAan();
+      await besluiten.stuurTerug(INES, aanvraag, 1, 'Synthetische reden');
+      expect(await voorbereiden.inzien(IVO, aanvraag)).toMatchObject({
+        stand: 'teruggestuurd',
+        teruggestuurd: { reden: 'Synthetische reden', op: NU },
+      });
+      expect((await besluiten.lijst(INES)).map((b) => b.id)).not.toContain(aanvraag);
+      expect(await auditVanHetBesluit()).toEqual(['terugsturen IA/1']);
     });
   });
 });

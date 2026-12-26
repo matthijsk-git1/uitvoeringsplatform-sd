@@ -3,16 +3,13 @@ import { dagInNederland } from '../../kalender/domain/dag-in-nederland.js';
 import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { berekeningsfout, type Bijstandsberekening, isGelijk } from '../domain/bijstandsberekening.js';
 import type { Centen } from '../domain/centen.js';
-import { InkomensaanvraagNietGevonden } from './aanvrager.js';
-import { InkomensinvoerGeweigerd, InkomensstandPastNiet, leesBeoordeling } from './bijstand-beoordelen.js';
 import {
-  BEOORDELEN,
-  type EigenAanvraag,
-  eigenAanvraag,
-  leesBijEigenAanvraag,
-  type Werkuitkomst,
-  werkOnderLock,
-} from './eigen-aanvraag.js';
+  InkomensinvoerGeweigerd,
+  InkomensstandPastNiet,
+  leesBeoordeling,
+  vergrendelOpgepakte,
+} from './bijstand-beoordelen.js';
+import { BEOORDELEN, type EigenAanvraag, leesBijEigenAanvraag, werkOnderLock } from './eigen-aanvraag.js';
 import { auditregelVanMedewerker, type Inkomensmedewerker } from './inkomensmedewerker.js';
 import type { BewaardeBerekening, Inkomenswerkopslag, Inkomenswerktransacties } from './inkomenswerkopslag.js';
 import type { Inkomensaanvraag } from './inkomensopslag.js';
@@ -92,11 +89,7 @@ export class BijstandBerekenen {
       consulent,
       regel,
       'vastleggen',
-      async (opslag): Promise<Werkuitkomst<EigenAanvraag>> => {
-        await opslag.vergrendelAanvraag(id);
-        const aanvraag = await eigenAanvraag(opslag, consulent, id);
-        return aanvraag === undefined ? { weigering: new InkomensaanvraagNietGevonden() } : { klaar: aanvraag };
-      },
+      (opslag) => vergrendelOpgepakte(opslag, consulent, id),
       async (opslag, aanvraag) => {
         const volgnummer = (await opslag.laatsteBerekening(id))?.volgnummer ?? 0;
         if (volgnummer !== nieuw.gezien) return { weigering: new InkomensstandPastNiet('berekening veranderd') };

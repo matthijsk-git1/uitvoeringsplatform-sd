@@ -70,6 +70,7 @@ const VELDFOUTEN: Readonly<Record<string, Veldfout>> = {
     veld: 'aanbieden',
     tekst: 'De functie of het mandaatbesluit voor de ondertekening ontbreekt. Neem contact op met beheer.',
   },
+  'eigen zaak': { veld: 'aanbieden', tekst: 'Je werkte zelf aan deze aanvraag. Een ander stelt het besluit vast.' },
   'motivering te lang': { veld: 'motivering', tekst: 'Deze motivering is te lang.' },
   'geen keuze over het drempelbedrag nodig': {
     veld: 'drempel',
@@ -98,6 +99,10 @@ const STAND_PAST_NIET: Readonly<Record<string, string>> = {
   'besluit veranderd': 'Het besluit is intussen in een ander scherm opgeslagen. Vernieuw de pagina.',
   'onderbouwing veranderd':
     'De beoordeling, de berekening of een gegeven is intussen veranderd. Vernieuw de pagina en kijk het besluit na.',
+  'inrichting veranderd':
+    'De gemeente veranderde de ondertekening van besluiten. De consulent biedt het besluit opnieuw aan.',
+  teruggestuurd: 'Het besluit is al teruggestuurd naar de consulent.',
+  'besluit vastgesteld': 'Het besluit is al vastgesteld.',
   'berekening nodig': 'Leg eerst een berekening vast.',
   'berekening verouderd': 'De berekening is verouderd. Reken opnieuw en leg de nieuwe vast.',
   'feiten ontbreken': 'Er ontbreken gegevens. Reken opnieuw om te zien welke.',

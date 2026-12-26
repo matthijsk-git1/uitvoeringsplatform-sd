@@ -6,7 +6,7 @@ import type { PersoonInHetKort } from '../../personen/application/personenopslag
 import type { Aanvulverzoek, OntvangenStuk } from '../domain/aanvulling.js';
 import type { Beoordeling } from '../domain/beoordeling.js';
 import type { Bijstandsberekening } from '../domain/bijstandsberekening.js';
-import type { Besluitkern, Besluitkeuzes, Ondertekening } from '../domain/inkomensbesluit.js';
+import type { Besluitkern, Besluitkeuzes, Ondertekening, VastgesteldBesluit } from '../domain/inkomensbesluit.js';
 import type { Inkomensfeit, VastgelegdFeit } from '../domain/inkomensfeit.js';
 import type { Parameterrij } from '../domain/parameters.js';
 import type { Raadsbesluit } from '../domain/raadsbesluit.js';
@@ -82,11 +82,29 @@ export interface Inkomensaanbieding extends Besluitversie {
   readonly ondertekening: Ondertekening;
 }
 
+/** De besluitvormer stuurde een aangeboden versie terug. De reden is vrije tekst over een inwoner: nooit loggen. */
+export interface Inkomensterugsturing extends Besluitversie {
+  readonly reden: string;
+}
+
+/** Een besluit zoals het wordt opgeslagen; het verandert nooit meer. */
+export interface NieuwInkomensbesluit extends Besluitversie {
+  readonly besluit: VastgesteldBesluit;
+  /** Welke versie van het programma draaide, en in welke rol de medewerker besloot (AUD-073). */
+  readonly programmaversie: string;
+  readonly rol: string;
+}
+
 export interface Besluitstukken {
   /** De laatste versie. */
   readonly concept: Besluitconcept | undefined;
   /** Alleen als de laatste versie is aangeboden. */
   readonly aanbieding: Inkomensaanbieding | undefined;
+  /** Is er ooit een versie aangeboden? Zo niet, dan bestaat dit besluit voor de besluitvormer niet. */
+  readonly ooitAangeboden: boolean;
+  /** Alleen als de laatste versie is teruggestuurd. */
+  readonly terugsturing: (Inkomensterugsturing & { readonly tijdstip: string }) | undefined;
+  readonly besluit: VastgesteldBesluit | undefined;
   /** Wie beoordeelde, rekende, een feit vastlegde, een versie opsloeg of aanbood. */
   readonly voorbereiders: readonly string[];
 }
@@ -157,6 +175,13 @@ export interface Inkomenswerkopslag extends Aanvullingenlezer {
   voegBesluitconceptToe(concept: Vastgelegd & Besluitconcept): Promise<void>;
   /** Hoort bij een versie die er al staat. */
   voegInkomensaanbiedingToe(aanbieding: Vastgelegd & Inkomensaanbieding): Promise<void>;
+  /** De aanvragen waarvan dit besluit ooit is aangeboden en nog niet is vastgesteld. */
+  aanvragenMetAanbieding(volgnummer: number): Promise<readonly AanvraagMetToewijzing[]>;
+  heeftBesluit(aanvraag: string): Promise<boolean>;
+  /** Een nummer dat deze gemeente nog nooit in een kenmerk gebruikte, ook niet na een herstel (ADR-0047). */
+  volgendKenmerknummer(): Promise<number>;
+  voegInkomensbesluitToe(besluit: Vastgelegd & NieuwInkomensbesluit): Promise<void>;
+  voegInkomensterugsturingToe(terugsturing: Vastgelegd & Inkomensterugsturing): Promise<void>;
   /** Hoogstens één keer per aanvraag. */
   voegAanvulverzoekToe(aanvraag: string, actor: string, verzoek: Aanvulverzoek): Promise<void>;
   /** Een gevraagd stuk dat niet via het portaal kwam. */

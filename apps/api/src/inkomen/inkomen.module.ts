@@ -7,6 +7,7 @@ import {
   VERBINDINGEN_VOOR_INKOMEN,
 } from '../gemeente/gemeente-databases.js';
 import { nuAlsTijdstip } from '../klok.js';
+import { leesProgrammaversie } from '../programmaversie.js';
 import { leesInkomensopslagConfiguratie } from '../objectopslag/configuratie.js';
 import { GesimuleerdeBrp, SYNTHETISCHE_BRP } from '../personen/adapters/gesimuleerde-brp.js';
 import { InkomensInhoudsopslag } from './adapters/inkomens-inhoudsopslag.js';
@@ -20,6 +21,7 @@ import { BijstandAanvragen } from './application/bijstand-aanvragen.js';
 import { BijstandBehandelen } from './application/bijstand-behandelen.js';
 import { BijstandBeoordelen } from './application/bijstand-beoordelen.js';
 import { BijstandBerekenen } from './application/bijstand-berekenen.js';
+import { Bijstandsbesluiten } from './application/bijstandsbesluiten.js';
 import { BijstandsbesluitVoorbereiden } from './application/bijstandsbesluit-voorbereiden.js';
 import { EigenBijstandsaanvragen } from './application/eigen-bijstandsaanvragen.js';
 import { Inkomensberichten } from './application/inkomensberichten.js';
@@ -103,6 +105,12 @@ export const INKOMEN_DATABASES = Symbol('INKOMEN_DATABASES');
       provide: BijstandsbesluitVoorbereiden,
       useFactory: (opslag: InkomenswerkOpslag) => new BijstandsbesluitVoorbereiden(opslag, () => nuAlsTijdstip()),
       inject: [InkomenswerkOpslag],
+    },
+    {
+      provide: Bijstandsbesluiten,
+      useFactory: (opslag: InkomenswerkOpslag, inhoud: InkomensInhoudsopslag) =>
+        new Bijstandsbesluiten(opslag, inhoud, () => nuAlsTijdstip(), leesProgrammaversie(process.env)),
+      inject: [InkomenswerkOpslag, InkomensInhoudsopslag],
     },
     {
       provide: BijstandBehandelen,

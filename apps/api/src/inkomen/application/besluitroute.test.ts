@@ -7,7 +7,7 @@ import { type Besluitkeuzes, GEEN_KEUZES } from '../domain/inkomensbesluit.js';
 import type { VastgelegdFeit } from '../domain/inkomensfeit.js';
 import { rij } from '../domain/parameters.testhulp.js';
 import { InkomensaanvraagNietGevonden } from './aanvrager.js';
-import { InkomensinvoerGeweigerd, InkomensstandPastNiet } from './bijstand-beoordelen.js';
+import { BijstandBeoordelen, InkomensinvoerGeweigerd, InkomensstandPastNiet } from './bijstand-beoordelen.js';
 import { BijstandBerekenen } from './bijstand-berekenen.js';
 import {
   BESLUIT_VOORBEREIDEN_VELDEN,
@@ -15,18 +15,29 @@ import {
   InkomensbesluitOnvolledig,
   type OpTeSlaan,
 } from './bijstandsbesluit-voorbereiden.js';
+import {
+  BIJSTANDSBESLUIT_IN_DE_LIJST_VELDEN,
+  BIJSTANDSBESLUIT_TER_VASTSTELLING_VELDEN,
+  Bijstandsbesluiten,
+} from './bijstandsbesluiten.js';
 import { bijstandsaanvraag, FEITEN_VAN_NORA, GeheugenInkomenswerk } from './geheugen-inkomenswerk.testhulp.js';
-import type { Inkomensmedewerker } from './inkomensmedewerker.js';
+import { BijstandAanvullen } from './bijstand-aanvullen.js';
+import { GeheugenInhoudsopslag } from '../../documentinhoud/application/geheugen-inhoudsopslag.testhulp.js';
+import { GeenInkomensrol, type Inkomensmedewerker } from './inkomensmedewerker.js';
 
 // R-068 Het besluit voorbereiden en aanbieden (docs/context/inkomen/regels.md; ADR-0047). Synthetische ID's.
 const VLIETDORP = parseGemeente('vlietdorp', ['vlietdorp', 'heuvelstad']);
 const IVO: Inkomensmedewerker = { id: 'u-ivo', gemeente: VLIETDORP, rollen: ['inkomensconsulent'] };
+const INES: Inkomensmedewerker = { id: 'u-ines', gemeente: VLIETDORP, rollen: ['inkomensbesluitvormer'] };
 const BEOORDELEN = 'bijstand beoordelen';
+const BESLISSEN = 'inkomensbesluit nemen';
 const NU = '2027-02-22T10:00:00.000Z';
 const RUST_OP = { beoordeling: 1, berekening: 1, feit: 5 };
 
 let opslag: GeheugenInkomenswerk;
 let voorbereiden: BijstandsbesluitVoorbereiden;
+let besluiten: Bijstandsbesluiten;
+let inhoud: GeheugenInhoudsopslag;
 
 const ja = { antwoord: 'ja', toelichting: '' } as const;
 const ALLES_JA: Beoordeling = { ...LEGE_BEOORDELING, kosten: ja, noodzaak: ja, omstandigheden: ja };
@@ -62,6 +73,8 @@ async function klaarVoorEenBesluit(inkomen: number, bijstand: number): Promise<v
 beforeEach(async () => {
   opslag = new GeheugenInkomenswerk();
   voorbereiden = new BijstandsbesluitVoorbereiden(opslag, () => NU);
+  inhoud = new GeheugenInhoudsopslag();
+  besluiten = new Bijstandsbesluiten(opslag, inhoud, () => NU, 'proefversie');
   opslag.aanvragen = [{ gemeente: 'vlietdorp', aanvraag: bijstandsaanvraag('IA-1') }];
   opslag.toewijzingen = [
     { aanvraag: 'IA-1', nummer: 1, consulent: 'u-ivo', reden: null, toelichting: null, actor: 'u-tessa', tijdstip: NU },
@@ -257,5 +270,169 @@ describe('niet op te slaan of aan te bieden', () => {
       await expect(voorbereiden.slaOp(ander, 'IA-1', op())).rejects.toBeInstanceOf(InkomensaanvraagNietGevonden);
     }
     expect(opslag.concepten).toEqual([]);
+  });
+});
+
+describe('vaststellen en terugsturen (R-068)', () => {
+  const biedAan = (gezien = 0) => voorbereiden.slaOp(IVO, 'IA-1', op({ gezien, aanbieden: true }));
+
+  it('V-I1: Ivo bereidt voor, Ines ziet de brief en de berekening en stelt vast; daarna verandert er niets meer', async () => {
+    const aangeboden = await biedAan();
+    opslag.audit = [];
+    const lijst = await besluiten.lijst(INES);
+    expect(lijst).toMatchObject([{ id: 'IA-1' }]);
+    expect(Object.keys(lijst[0] ?? {}).sort()).toEqual([...BIJSTANDSBESLUIT_IN_DE_LIJST_VELDEN].sort());
+
+    const gelezen = await besluiten.inzien(INES, 'IA-1');
+    expect(Object.keys(gelezen).sort()).toEqual([...BIJSTANDSBESLUIT_TER_VASTSTELLING_VELDEN].sort());
+    expect(gelezen).toMatchObject({
+      versie: 1,
+      tekst: aangeboden.tekst,
+      beoordeling: ALLES_JA,
+      berekening: { bijstand: 4_996 },
+      eerstLatenReageren: false,
+      houdtTegen: null,
+    });
+    expect(JSON.stringify(gelezen)).not.toMatch(/bsn|rekeningnummer/i);
+
+    const vast = await besluiten.stelVast(INES, 'IA-1', 1);
+    expect(vast).toEqual({ id: 'IA-1', kenmerk: 'B-2027-000001', dagtekening: '2027-02-22' });
+    expect(opslag.besluiten).toMatchObject([
+      { volgnummer: 1, versie: 1, actor: 'u-ines', programmaversie: 'proefversie', rol: 'inkomensbesluitvormer' },
+    ]);
+    expect(audit()).toEqual([
+      ['u-ines', 'raadplegen', 'inkomensbesluit', 'IA-1', BESLISSEN],
+      ['u-ines', 'raadplegen', 'inkomensbesluit', 'IA-1', BESLISSEN],
+      ['u-ines', 'vaststellen', 'inkomensbesluit', 'IA-1/1', BESLISSEN],
+    ]);
+    expect(await besluiten.lijst(INES)).toEqual([]);
+
+    // Een latere correctie van een norm of een andere ondertekening raakt het besluit niet.
+    opslag.parameters = [
+      ...opslag.parameters,
+      rij('norm alleenstaande', 145_005, { id: 'correctie', geregistreerdOp: new Date('2027-02-23T09:00:00Z') }),
+    ];
+    opslag.ondertekening = { ...opslag.ondertekening, functie: 'afdelingshoofd Inkomen' };
+    expect(await voorbereiden.inzien(IVO, 'IA-1')).toMatchObject({
+      stand: 'vastgesteld',
+      veranderd: false,
+      inrichtingVeranderd: false,
+      tekst: { ...aangeboden.tekst, kenmerk: 'B-2027-000001', dagtekening: '2027-02-22' },
+    });
+  });
+
+  it('na het besluit weigert elke wijziging van waar het op rust', async () => {
+    await biedAan();
+    await besluiten.stelVast(INES, 'IA-1', 1);
+    const vast = geweigerd('besluit vastgesteld');
+    await expect(voorbereiden.slaOp(IVO, 'IA-1', op({ gezien: 1 }))).rejects.toEqual(vast);
+    await expect(new BijstandBeoordelen(opslag, () => NU).slaOp(IVO, 'IA-1', 1, ALLES_JA)).rejects.toEqual(vast);
+    const rekenen = new BijstandBerekenen(opslag, () => NU);
+    const opnieuw = { andereKosten: [], eerdereKosten: null, gezien: 1, bijstand: centen(4_996) };
+    await expect(rekenen.legVast(IVO, 'IA-1', opnieuw)).rejects.toEqual(vast);
+    const aanvullen = new BijstandAanvullen(
+      opslag,
+      () => NU,
+      () => 'IB-1',
+    );
+    const vraag = { stukken: ['bewijs van inkomen'], uiterlijk: kalenderdatum('2027-03-08') } as const;
+    await expect(aanvullen.vraag(IVO, 'IA-1', vraag)).rejects.toEqual(vast);
+    await expect(besluiten.stelVast(INES, 'IA-1', 1)).rejects.toEqual(vast);
+    await expect(besluiten.stuurTerug(INES, 'IA-1', 1, 'Toch niet')).rejects.toEqual(vast);
+    expect(opslag.besluiten).toHaveLength(1);
+  });
+
+  it('terugsturen: de consulent ziet waarom, past aan en biedt opnieuw aan', async () => {
+    await biedAan();
+    await expect(besluiten.stuurTerug(INES, 'IA-1', 1, ' ')).rejects.toEqual(new InkomensinvoerGeweigerd('geen reden'));
+    expect(await besluiten.stuurTerug(INES, 'IA-1', 1, ' De nota ontbreekt ')).toEqual({ id: 'IA-1' });
+    expect(await besluiten.lijst(INES)).toEqual([]);
+    expect(await voorbereiden.inzien(IVO, 'IA-1')).toMatchObject({
+      stand: 'teruggestuurd',
+      teruggestuurd: { reden: 'De nota ontbreekt', op: NU },
+    });
+    await expect(besluiten.stelVast(INES, 'IA-1', 1)).rejects.toEqual(geweigerd('teruggestuurd'));
+    expect(JSON.stringify(opslag.audit)).not.toMatch(/nota/);
+
+    expect(await biedAan(1)).toMatchObject({ stand: 'wacht op vaststellen', versie: 2, teruggestuurd: null });
+    // Wie nog naar de vorige versie kijkt, stelt de nieuwe niet vast.
+    await expect(besluiten.stelVast(INES, 'IA-1', 1)).rejects.toEqual(geweigerd('besluit veranderd'));
+    expect(await besluiten.stelVast(INES, 'IA-1', 2)).toMatchObject({ kenmerk: 'B-2027-000001' });
+  });
+
+  it.each([
+    ['een nieuw feit', 'onderbouwing veranderd'],
+    ['een andere ondertekening', 'inrichting veranderd'],
+    ['een nieuwe versie die nog niet is aangeboden', 'besluit veranderd'],
+  ] as const)('%s na het aanbieden: geen besluit, en Ines ziet het niet meer', async (wat, reden) => {
+    await biedAan();
+    if (reden === 'onderbouwing veranderd') {
+      opslag.feiten['IA-1'] = [...(opslag.feiten['IA-1'] ?? []), feit({ soort: 'leefvorm', leefvorm: 'alleen' }, 6)];
+    } else if (reden === 'inrichting veranderd') {
+      opslag.ondertekening = { ...opslag.ondertekening, mandaatbesluit: 'Mandaatbesluit Inkomen 2028' };
+    } else {
+      await voorbereiden.slaOp(IVO, 'IA-1', op({ gezien: 1 }));
+    }
+    await expect(besluiten.stelVast(INES, 'IA-1', 1), wat).rejects.toEqual(geweigerd(reden));
+    await expect(besluiten.inzien(INES, 'IA-1')).rejects.toBeInstanceOf(InkomensaanvraagNietGevonden);
+    expect(await besluiten.lijst(INES)).toEqual([]);
+    expect(opslag.besluiten).toEqual([]);
+  });
+
+  it('wie voorbereidde, stelt niet vast en stuurt niet terug, ook niet met beide rollen', async () => {
+    await biedAan();
+    const ivoMetBeide = { ...IVO, rollen: ['inkomensconsulent', 'inkomensbesluitvormer'] };
+    const eigen = new InkomensinvoerGeweigerd('eigen zaak');
+    expect(await besluiten.inzien(ivoMetBeide, 'IA-1')).toMatchObject({ houdtTegen: 'eigen zaak' });
+    await expect(besluiten.stelVast(ivoMetBeide, 'IA-1', 1)).rejects.toEqual(eigen);
+    await expect(besluiten.stuurTerug(ivoMetBeide, 'IA-1', 1, 'Reden')).rejects.toEqual(eigen);
+    expect(audit().at(-1)).toEqual(['u-ivo', 'terugsturen geweigerd', 'inkomensbesluit', 'IA-1', BESLISSEN]);
+    // Ook wie alleen een feit vastlegde of beoordeelde, bereidde voor.
+    opslag.beoordelingen = opslag.beoordelingen.map((b) => ({ ...b, actor: 'u-ines' }));
+    await expect(besluiten.stelVast(INES, 'IA-1', 1)).rejects.toEqual(eigen);
+  });
+
+  it('de besluitvormer opent een stuk zolang het besluit bij hem ligt, met een auditregel op het document (R-072)', async () => {
+    const PDF = new TextEncoder().encode('%PDF-1.7 synthetisch');
+    const bewaard = await inhoud.bewaar(VLIETDORP, PDF);
+    opslag.documenten = [
+      {
+        id: 'ID-1',
+        aanvraag: 'IA-1',
+        soort: 'besluit van de Raad',
+        mediatype: 'application/pdf',
+        grootte: bewaard.grootte,
+        sha256: bewaard.sha256,
+        objectsleutel: bewaard.sleutel,
+        objectversie: bewaard.versie,
+        door: 'p-nora',
+        herkomst: 'inwoner',
+        toegevoegdOp: '2027-02-08T09:20:00.000Z',
+      },
+    ];
+    const nietGevonden = () =>
+      expect(besluiten.haalDocument(INES, 'IA-1', 'ID-1')).rejects.toBeInstanceOf(InkomensaanvraagNietGevonden);
+    await nietGevonden();
+    await biedAan();
+    expect(await besluiten.haalDocument(INES, 'IA-1', 'ID-1')).toMatchObject({ id: 'ID-1', inhoud: PDF });
+    expect(audit().at(-1)).toEqual(['u-ines', 'raadplegen', 'inkomensdocument', 'ID-1', BESLISSEN]);
+    await expect(besluiten.haalDocument(INES, 'IA-1', 'ID-9')).rejects.toBeInstanceOf(InkomensaanvraagNietGevonden);
+    await besluiten.stelVast(INES, 'IA-1', 1);
+    await nietGevonden();
+  });
+
+  it('V-I14: zonder de rol, of voordat er iets is aangeboden, bestaat het niet', async () => {
+    await voorbereiden.slaOp(IVO, 'IA-1', op());
+    await expect(besluiten.stelVast(INES, 'IA-1', 1)).rejects.toBeInstanceOf(InkomensaanvraagNietGevonden);
+    await biedAan(1);
+    for (const ander of [IVO, { ...INES, rollen: ['jeugdbesluitvormer'] }]) {
+      await expect(besluiten.lijst(ander)).rejects.toBeInstanceOf(GeenInkomensrol);
+      await expect(besluiten.inzien(ander, 'IA-1')).rejects.toBeInstanceOf(InkomensaanvraagNietGevonden);
+      await expect(besluiten.stelVast(ander, 'IA-1', 2)).rejects.toBeInstanceOf(InkomensaanvraagNietGevonden);
+      await expect(besluiten.stuurTerug(ander, 'IA-1', 2, 'Reden')).rejects.toBeInstanceOf(
+        InkomensaanvraagNietGevonden,
+      );
+    }
+    expect(opslag.besluiten).toEqual([]);
   });
 });

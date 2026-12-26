@@ -20,6 +20,7 @@ import { BijstandAanvullen } from '../../application/bijstand-aanvullen.js';
 import { BijstandBehandelen } from '../../application/bijstand-behandelen.js';
 import { BijstandBeoordelen } from '../../application/bijstand-beoordelen.js';
 import { BijstandBerekenen } from '../../application/bijstand-berekenen.js';
+import { Bijstandsbesluiten } from '../../application/bijstandsbesluiten.js';
 import { BijstandsbesluitVoorbereiden } from '../../application/bijstandsbesluit-voorbereiden.js';
 import { bijstandsaanvraag, GeheugenInkomenswerk } from '../../application/geheugen-inkomenswerk.testhulp.js';
 import type { Inkomenswerktransacties } from '../../application/inkomenswerkopslag.js';
@@ -45,6 +46,10 @@ const inhoud = new GeheugenInhoudsopslag();
     { provide: BijstandAanvullen, useValue: new BijstandAanvullen(transacties, () => NU, randomUUID) },
     { provide: BijstandBerekenen, useValue: new BijstandBerekenen(transacties, () => NU) },
     { provide: BijstandsbesluitVoorbereiden, useValue: new BijstandsbesluitVoorbereiden(transacties, () => NU) },
+    {
+      provide: Bijstandsbesluiten,
+      useValue: new Bijstandsbesluiten(transacties, new GeheugenInhoudsopslag(), () => NU, 'proefversie'),
+    },
   ],
 })
 class TestModule {}
@@ -82,6 +87,7 @@ beforeEach(() => {
 const token = (sub: string, rollen: string[], realm = 'vlietdorp') => maakToken(sleutels, { realm, sub, rollen });
 const ivo = () => token('u-ivo', ['inkomensconsulent']);
 const tessa = () => token('u-tessa', ['inkomensteamleider']);
+const ines = () => token('u-ines', ['inkomensbesluitvormer']);
 
 async function vraag(pad: string, bearer: string | undefined, body?: unknown, methode = 'POST') {
   const antwoord = await fetch(`${basis}/inkomen${pad}`, {
@@ -305,6 +311,26 @@ describe('bijzondere bijstand in de werkplek, over HTTP', () => {
       status: 409,
       body: { reden: 'besluit veranderd' },
     });
+
+    // Een ander stelt het vast; terug kan daarna niet meer.
+    expect(await vraag('/besluiten', await ines())).toMatchObject({ status: 200, body: [{ id: 'IA-1' }] });
+    expect(await vraag('/besluiten/IA-1', await ines())).toMatchObject({
+      status: 200,
+      body: { versie: 1, tekst: { kern: { soort: 'toekenning', bedrag: 19_600 } }, houdtTegen: null },
+    });
+    expect(await vraag('/besluiten/IA-1/terugsturen', await ines(), { versie: 1, reden: ' ' })).toMatchObject({
+      status: 422,
+      body: { reden: 'geen reden' },
+    });
+    expect((await vraag('/besluiten/IA-1/vaststellen', await ines(), {})).status).toBe(400);
+    expect(await vraag('/besluiten/IA-1/vaststellen', await ines(), { versie: 1 })).toMatchObject({
+      status: 200,
+      body: { id: 'IA-1', kenmerk: 'B-2027-000001', dagtekening: '2027-02-22' },
+    });
+    expect(await vraag('/besluiten/IA-1/terugsturen', await ines(), { versie: 1, reden: 'Toch' })).toMatchObject({
+      status: 409,
+      body: { reden: 'besluit vastgesteld' },
+    });
   });
 
   it.each([
@@ -339,6 +365,11 @@ describe('bijzondere bijstand in de werkplek, over HTTP', () => {
       expect((await vraag('/aanvragen/IA-1/besluit', bearer)).status).toBe(404);
       const concept = { versie: 0, rustOp: { beoordeling: 0, berekening: null, feit: 3 }, aanbieden: false };
       expect((await vraag('/aanvragen/IA-1/besluit', bearer, concept, 'PUT')).status).toBe(404);
+      expect((await vraag('/besluiten', bearer)).status).toBe(403);
+      expect((await vraag('/besluiten/IA-1', bearer)).status).toBe(404);
+      expect((await vraag('/besluiten/IA-1/documenten/ID-1', bearer)).status).toBe(404);
+      expect((await vraag('/besluiten/IA-1/vaststellen', bearer, { versie: 1 })).status).toBe(404);
+      expect((await vraag('/besluiten/IA-1/terugsturen', bearer, { versie: 1, reden: 'Reden' })).status).toBe(404);
       expect((await vraag('/aanvragen/IA-1/proefberekening', bearer, {})).status).toBe(404);
       expect((await vraag('/aanvragen/IA-1/berekening', bearer, { gezien: 0, bijstand: 0 })).status).toBe(404);
     }

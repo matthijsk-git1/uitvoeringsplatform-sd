@@ -8,6 +8,7 @@ import {
   type Besluitvoorstel,
   BESLUITTEKST_VELDEN,
   besluitfout,
+  besluitkenmerk,
   GEEN_KEUZES,
   isIngesteld,
   isZelfdeKern,
@@ -15,9 +16,12 @@ import {
   kernVan,
   MAX_AFWIJKREDEN,
   MAX_MOTIVERING,
+  MAX_TERUGSTUURREDEN,
   ontbreektInBesluit,
   schrijfBesluit,
+  redenNietBesluiten,
   standVanBesluit,
+  terugstuurfout,
   voorstelUit,
 } from './inkomensbesluit.js';
 import { HEUVELSTAD, VLIETDORP } from './parameters.testhulp.js';
@@ -148,9 +152,27 @@ describe('wat de consulent kiest', () => {
 
 describe('de stand en de ondertekening', () => {
   it('volgen uit wat er is vastgelegd', () => {
-    expect(standVanBesluit({ versie: 0, aangeboden: false })).toBe('geen concept');
-    expect(standVanBesluit({ versie: 2, aangeboden: false })).toBe('concept');
-    expect(standVanBesluit({ versie: 2, aangeboden: true })).toBe('wacht op vaststellen');
+    const nee = { aangeboden: false, teruggestuurd: false, vastgesteld: false };
+    expect(standVanBesluit({ ...nee, versie: 0 })).toBe('geen concept');
+    expect(standVanBesluit({ ...nee, versie: 2 })).toBe('concept');
+    expect(standVanBesluit({ ...nee, versie: 2, aangeboden: true })).toBe('wacht op vaststellen');
+    // Ook als er na het terugsturen iets veranderde.
+    expect(standVanBesluit({ ...nee, versie: 2, teruggestuurd: true })).toBe('teruggestuurd');
+    expect(standVanBesluit({ ...nee, versie: 2, aangeboden: true, teruggestuurd: true })).toBe('teruggestuurd');
+    expect(standVanBesluit({ ...nee, versie: 2, vastgesteld: true })).toBe('vastgesteld');
+  });
+
+  it('wie voorbereidde, besluit niet zelf; terugsturen vraagt een reden', () => {
+    expect(redenNietBesluiten('u-ivo', ['u-ivo', 'u-imre'])).toBe('eigen zaak');
+    expect(redenNietBesluiten('u-ines', ['u-ivo', 'u-imre'])).toBeNull();
+    expect(terugstuurfout(' ')).toBe('geen reden');
+    expect(terugstuurfout('x'.repeat(MAX_TERUGSTUURREDEN + 1))).toBe('reden te lang');
+    expect(terugstuurfout('De nota ontbreekt')).toBeNull();
+  });
+
+  it('het kenmerk noemt het jaar en het nummer uit de reeks', () => {
+    expect(besluitkenmerk(kalenderdatum('2027-03-01'), 12)).toBe('B-2027-000012');
+    expect(besluitkenmerk(kalenderdatum('2027-03-01'), 1_234_567)).toBe('B-2027-1234567');
   });
 
   it('zonder functie of mandaatbesluit is een gemeente niet ingesteld', () => {

@@ -110,6 +110,8 @@ describe('migratie 0086: de audit per domein', () => {
       'inkomensberekening_parameter SELECT',
       'inkomensbericht INSERT',
       'inkomensbericht SELECT',
+      'inkomensbesluit INSERT',
+      'inkomensbesluit SELECT',
       'inkomensbesluitconcept INSERT',
       'inkomensbesluitconcept SELECT',
       'inkomensdocument INSERT',
@@ -128,6 +130,8 @@ describe('migratie 0086: de audit per domein', () => {
       'inkomensraadsbesluit SELECT',
       'inkomensrekening INSERT',
       'inkomensrekening SELECT',
+      'inkomensterugsturing INSERT',
+      'inkomensterugsturing SELECT',
       'inkomenstoewijzing INSERT',
       'inkomenstoewijzing SELECT',
       // Alleen het ID en de naam.

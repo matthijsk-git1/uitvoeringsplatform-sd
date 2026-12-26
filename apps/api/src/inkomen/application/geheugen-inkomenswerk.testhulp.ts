@@ -23,6 +23,8 @@ import type {
   BewaardeBerekening,
   EerdereMelding,
   Inkomensaanbieding,
+  Inkomensterugsturing,
+  NieuwInkomensbesluit,
   Inkomenswerkopslag,
   Inkomenswerktransacties,
   NieuweToewijzing,
@@ -69,6 +71,10 @@ export class GeheugenInkomenswerk implements Inkomenswerktransacties {
   berekeningen: (BewaardeBerekening & { aanvraag: string; actor: string })[] = [];
   concepten: (Vastgelegd & Besluitconcept)[] = [];
   aanbiedingen: (Vastgelegd & Inkomensaanbieding)[] = [];
+  terugsturingen: (Vastgelegd & Inkomensterugsturing)[] = [];
+  besluiten: (Vastgelegd & NieuwInkomensbesluit)[] = [];
+  /** Het laatste nummer uit de reeks; een mislukte transactie geeft het niet terug. */
+  kenmerknummer = 0;
   /** Namens wie de gemeente over bijstand besluit; synthetisch. */
   ondertekening: Ondertekening = { functie: 'teammanager Inkomen', mandaatbesluit: 'Mandaatbesluit Inkomen 2027' };
   aanvulverzoeken: { aanvraag: string; actor: string; verzoek: Aanvulverzoek }[] = [];
@@ -96,6 +102,8 @@ export class GeheugenInkomenswerk implements Inkomenswerktransacties {
       berekeningen: [...this.berekeningen],
       concepten: [...this.concepten],
       aanbiedingen: [...this.aanbiedingen],
+      terugsturingen: [...this.terugsturingen],
+      besluiten: [...this.besluiten],
       aanvulverzoeken: [...this.aanvulverzoeken],
       ontvangsten: [...this.ontvangsten],
       berichten: [...this.berichten],
@@ -224,6 +232,9 @@ export class GeheugenInkomenswerk implements Inkomenswerktransacties {
         return {
           concept,
           aanbieding: aanbiedingen.find((a) => a.versie === concept?.versie),
+          ooitAangeboden: aanbiedingen.length > 0,
+          terugsturing: this.terugsturingen.filter(bij).find((t) => t.versie === concept?.versie),
+          besluit: this.besluiten.find(bij)?.besluit,
           voorbereiders: [
             ...new Set(
               [
@@ -242,6 +253,22 @@ export class GeheugenInkomenswerk implements Inkomenswerktransacties {
       voegInkomensaanbiedingToe: async (aanbieding) => {
         eis(aanbieding.aanvraag);
         this.aanbiedingen.push(aanbieding);
+      },
+      aanvragenMetAanbieding: async (volgnummer) =>
+        alles().filter(
+          (a) =>
+            this.aanbiedingen.some((b) => b.aanvraag === a.id && b.volgnummer === volgnummer) &&
+            !this.besluiten.some((b) => b.aanvraag === a.id && b.volgnummer === volgnummer),
+        ),
+      heeftBesluit: async (aanvraag) => this.besluiten.some((b) => b.aanvraag === aanvraag),
+      volgendKenmerknummer: async () => ++this.kenmerknummer,
+      voegInkomensbesluitToe: async (besluit) => {
+        eis(besluit.aanvraag);
+        this.besluiten.push(besluit);
+      },
+      voegInkomensterugsturingToe: async (terugsturing) => {
+        eis(terugsturing.aanvraag);
+        this.terugsturingen.push(terugsturing);
       },
       aanvullingen: async (ids) =>
         new Map(

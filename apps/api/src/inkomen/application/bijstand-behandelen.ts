@@ -1,5 +1,6 @@
 import type { Documentinhoud, Inhoudsopslag } from '../../documentinhoud/application/inhoudsopslag.js';
 import type { Mediatype } from '../../documentinhoud/domain/inhoud.js';
+import type { GemeenteId } from '../../gemeente/gemeente.js';
 import { dagInNederland } from '../../kalender/domain/dag-in-nederland.js';
 import { type Kalenderdatum, kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { leeftijdOp } from '../../kalender/domain/leeftijd.js';
@@ -14,7 +15,8 @@ import { InkomensaanvraagNietGevonden } from './aanvrager.js';
 import { type AanvullingVoorDeConsulent, leesAanvulling, toonAanvulling } from './bijstand-aanvullen.js';
 import { BEOORDELEN, CONSULENT, eigenAanvraag, leesBijEigenAanvraag, werkOnderLock } from './eigen-aanvraag.js';
 import { auditregelVanMedewerker, GeenInkomensrol, heeftDoel, type Inkomensmedewerker } from './inkomensmedewerker.js';
-import type { AanvraagMetToewijzing, Inkomenswerktransacties } from './inkomenswerkopslag.js';
+import type { Inkomensdocument } from './inkomensopslag.js';
+import type { AanvraagMetToewijzing, Inkomenswerkopslag, Inkomenswerktransacties } from './inkomenswerkopslag.js';
 
 // R-062, R-063 en R-072 Behandelen (docs/context/inkomen/regels.md): de inkomensconsulent ziet en behandelt alleen de aanvragen die nu aan hem zijn
 // toegewezen. Rol, doel en toewijzing samen, bij elk verzoek opnieuw en in dezelfde transactie als het werk. Elke weigering op een nummer is "bestaat
@@ -73,6 +75,52 @@ export const BIJSTANDSZAAK_VELDEN = [
   'aanvulling',
 ] as const satisfies readonly (keyof BijstandszaakVoorDeConsulent)[];
 
+/** Zonder wie het toevoegde en waar het staat. */
+export const toonDocument = ({
+  id,
+  soort,
+  mediatype,
+  grootte,
+  toegevoegdOp,
+}: Inkomensdocument): DocumentBijDeAanvraag => ({
+  id,
+  soort,
+  mediatype,
+  grootte,
+  toegevoegdOp,
+});
+
+/** De inhoud, of `undefined` als dit document niet bij de aanvraag hoort. */
+export async function haalInhoud(
+  opslag: Pick<Inkomenswerkopslag, 'documenten'>,
+  inhoudsopslag: Pick<Inhoudsopslag, 'haal'>,
+  gemeente: GemeenteId,
+  aanvraag: string,
+  document: string,
+): Promise<Documentinhoud | undefined> {
+  const gevonden = (await opslag.documenten(aanvraag)).find((d) => d.id === document);
+  if (gevonden === undefined) return undefined;
+  const inhoud = await inhoudsopslag.haal(gemeente, {
+    sleutel: gevonden.objectsleutel,
+    versie: gevonden.objectversie,
+    sha256: gevonden.sha256,
+  });
+  return { id: document, mediatype: gevonden.mediatype, inhoud };
+}
+
+/** De inwoner met de leeftijd op de dag van aanvraag, want die dag telt (R-062). */
+export async function inwonerVan(
+  opslag: Pick<Inkomenswerkopslag, 'wieIs'>,
+  aanvraag: Pick<AanvraagMetToewijzing, 'persoon' | 'datumVanOntvangst'>,
+): Promise<BijstandszaakVoorDeConsulent['inwoner']> {
+  const inwoner = await opslag.wieIs(aanvraag.persoon);
+  const geboren = inwoner?.geboortedatum;
+  return {
+    naam: naamVan(inwoner),
+    leeftijd: geboren ? leeftijdOp(kalenderdatum(geboren), aanvraag.datumVanOntvangst) : null,
+  };
+}
+
 function regelVan(
   aanvraag: AanvraagMetToewijzing,
   feiten: readonly Inkomensfeit[],
@@ -120,27 +168,16 @@ export class BijstandBehandelen {
   /** Eén aanvraag met de inhoud. Openen is geen oppakken. */
   inzien(consulent: Inkomensmedewerker, id: string): Promise<BijstandszaakVoorDeConsulent> {
     return leesBijEigenAanvraag(this.transacties, consulent, id, async (opslag, aanvraag) => {
-      const inwoner = await opslag.wieIs(aanvraag.persoon);
-      const geboren = inwoner?.geboortedatum;
       const documenten = await opslag.documenten(id);
       const feiten = await opslag.feiten(id);
       const aanvulling = await leesAanvulling(opslag, id);
       const vandaag = dagInNederland(this.nu());
       const zaak: BijstandszaakVoorDeConsulent = {
         ...regelVan(aanvraag, feiten, aanvulling, vandaag),
-        inwoner: {
-          naam: naamVan(inwoner),
-          leeftijd: geboren ? leeftijdOp(kalenderdatum(geboren), aanvraag.datumVanOntvangst) : null,
-        },
+        inwoner: await inwonerVan(opslag, aanvraag),
         antwoorden: antwoordenUit(feiten),
         instemmingPortaal: aanvraag.instemmingPortaalOp !== null,
-        documenten: documenten.map((d) => ({
-          id: d.id,
-          soort: d.soort,
-          mediatype: d.mediatype,
-          grootte: d.grootte,
-          toegevoegdOp: d.toegevoegdOp,
-        })),
+        documenten: documenten.map(toonDocument),
         aanvulling: aanvulling ? toonAanvulling(aanvraag, aanvulling, vandaag) : null,
       };
       await opslag.schrijfAudit(auditregelVanMedewerker(consulent, 'raadplegen', id, BEOORDELEN));
@@ -151,17 +188,12 @@ export class BijstandBehandelen {
   /** De inhoud van een document. Eerst de inhoud, dan de auditregel: er staat geen raadpleging in de audit als er niets is geleverd. */
   haalDocument(consulent: Inkomensmedewerker, id: string, document: string): Promise<Documentinhoud> {
     return leesBijEigenAanvraag(this.transacties, consulent, id, async (opslag) => {
-      const gevonden = (await opslag.documenten(id)).find((d) => d.id === document);
-      if (gevonden === undefined) return undefined;
-      const inhoud = await this.inhoudsopslag.haal(consulent.gemeente, {
-        sleutel: gevonden.objectsleutel,
-        versie: gevonden.objectversie,
-        sha256: gevonden.sha256,
-      });
+      const inhoud = await haalInhoud(opslag, this.inhoudsopslag, consulent.gemeente, id, document);
+      if (inhoud === undefined) return undefined;
       await opslag.schrijfAudit(
         auditregelVanMedewerker(consulent, 'raadplegen', document, BEOORDELEN, 'inkomensdocument'),
       );
-      return { id: document, mediatype: gevonden.mediatype, inhoud };
+      return inhoud;
     });
   }
 

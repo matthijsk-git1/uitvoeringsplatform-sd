@@ -118,6 +118,7 @@ export const REEKSEN_DIE_NIET_TERUG_GAAN = [
   'jeugdtoewijzingsnummer_reeks',
   'jeugdberichtidentificatie_reeks',
   'zaaknummer_reeks',
+  'inkomensbesluitkenmerk_reeks',
 ] as const;
 
 /** De volgende waarde die de reeks zou geven, of null als ze niet bestaat. Verbruikt geen nummer. */

@@ -105,6 +105,10 @@ ligt() { # nummer van een zaak, het team waar ze hoort te liggen; geeft niets al
 geval "GC-239: de zaken liggen bij het team van vlak ervoor; het oude team ziet ze niet, en Ilse houdt JA-4" \
   "$(ligt 'M-3' 'proef-oost')$(ligt 'JA-4' 'proef-jeugd-oost')$([ "$(heeft 'JA-4')" = 'ilse' ] || echo 'JA-4 is niet van ilse')\
 $(is 'tom teamlijst wmo' 'M-1 M-2')$(is 'tom teamlijst jeugd' 'JA-1 JA-2 JA-3')" ""
+geval "de toewijzing zonder reden na de overdracht aan een ander team is terug, ook als de rijen niet op volgorde staan" \
+  "$(heeft 'M-3') $(sql_proef "select string_agg(soort || ' ' || coalesce(consulent, '-') || ' ' || coalesce(reden, 'zonder reden'), ', '
+    order by tijdstip) from toewijzing where melding = 'M-3'")" \
+  "ilse herverdelen joost zonder reden, ander team - hoort bij een ander team, herverdelen ilse zonder reden"
 geval "het nieuwe team is terug, zonder leden, en staat op de lijst voor de beheerder" \
   "$(gemeld 'team terug zonder leden ' | tr '\n' ' ')$(sql_proef "select count(*) from teamlid where team like 'proef-%oost'")" \
   "proef-jeugd-oost proef-oost 0"
@@ -119,7 +123,7 @@ geval "het herstel meldt de zaken waarvan de toewijzing terug is" "$(gemeld 'toe
 geval "het herstel meldt de opnieuw beëindigde lidmaatschappen" "$(gemeld 'lidmaatschappen beëindigd ')" 5
 geval "de controlelijst noemt wie de beheerder opnieuw moet toevoegen" \
   "$(gemeld 'lid opnieuw toevoegen ' | tr '\n' ',')" "proef-jeugd-oost ilse jeugdconsulent,proef-jeugd-oost olga jeugdteamleider,\
-proef-klein nadia teamleider,proef-oost olga teamleider,proef-wmo nadia consulent,"
+proef-klein nadia teamleider,proef-oost ilse consulent,proef-oost olga teamleider,proef-wmo nadia consulent,"
 geval "de controlelijst noemt de teams zonder teamleider" "$(gemeld 'team zonder teamleider ' | tr '\n' ' ')" \
   "proef-jeugd-oost proef-klein proef-oost "
 geval "geen naam, BSN of reden in de uitvoer" "$(grep -ciE 'karolien|ewald|kyona|esmee|[0-9]{9}|uitspraak|onduidelijk' <<<"$uitvoer" || true)" 0

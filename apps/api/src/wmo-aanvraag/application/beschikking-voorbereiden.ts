@@ -1,3 +1,4 @@
+import { isGestopt } from '../../berichtenverkeer/domain/aanbod.js';
 import { dagInNederland } from '../../kalender/domain/dag-in-nederland.js';
 import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { auditInNieuweTransactie, metAuditBijBezet } from '../../bezet/melding-bezet.js';
@@ -73,6 +74,8 @@ export type BeschikkingVoorDeConsulent =
       readonly stand: Stand | null;
       /** In de stand `aanbieding vervallen`: waarom, en anders null. */
       readonly vervallenDoor: Vervalreden | null;
+      /** De laatste dag waarop de voorziening nog kan ingaan, omdat het product of de aanbieder stopt; null zonder einde. */
+      readonly laatsteDag: Kalenderdatum | null;
       readonly vast: VasteBlokken;
       readonly concept: ConceptInBeschikking | null;
       /**
@@ -112,6 +115,7 @@ export const BESCHIKKING_CONSULENT_VELDEN = {
     'toets',
     'stand',
     'vervallenDoor',
+    'laatsteDag',
     'vast',
     'concept',
     'kanaal',
@@ -280,7 +284,7 @@ export class BeschikkingVoorbereiden {
 
   /**
    * Biedt de versie aan die de consulent zag: aan de toets, of zonder toets aan de besluitvormer (R-029). 422 met wat
-   * ontbreekt als een verplicht deel leeg is, of met de reden als er geen geldig bericht naar de aanbieder kan (AUD-024); 409 als het concept of het verslag intussen is veranderd, of als het al
+   * ontbreekt als een verplicht deel leeg is, of met de reden als het product op de ingangsdatum is gestopt (AUD-071) of er geen geldig bericht naar de aanbieder kan (AUD-024); 409 als het concept of het verslag intussen is veranderd, of als het al
    * is aangeboden. Is een eerdere aanbieding vervallen door een nieuwe versie van het verslag of een
    * andere inrichting, dan wordt dezelfde
    * inhoud als nieuwe versie van het concept aangeboden: een versie wordt hoogstens één keer aangeboden (ADR-0037,
@@ -302,6 +306,10 @@ export class BeschikkingVoorbereiden {
       }
       const ontbreekt = ontbrekendeDelen(inhoudVan(dossier.laatste));
       if (ontbreekt.length > 0) return { weigering: new BeschikkingGeweigerd('onvolledig', ontbreekt) };
+      // R-028: na de laatste dag van het product gaat er geen nieuwe hulp meer in; een andere ingangsdatum kan de consulent zelf kiezen.
+      if (isGestopt(dossier.laatsteDag, dossier.laatste.ingangsdatum)) {
+        return { weigering: new BeschikkingGeweigerd('product beëindigd') };
+      }
       const cliënt = await opslag.cliëntVan(melding);
       if (cliënt === undefined) return { weigering: new BeschikkingGeweigerd('geen cliënt bij de melding') };
       const toewijzing = await this.toewijzing.toets(opslag, medewerker.gemeente, dossier, cliënt, tijdstip);
@@ -356,6 +364,7 @@ export class BeschikkingVoorbereiden {
       toets: dossier.instelling.toets,
       stand: dossier.stand,
       vervallenDoor: dossier.vervallenDoor,
+      laatsteDag: dossier.laatsteDag,
       vast: await blokkenOmTeTonen(opslag, medewerker.gemeente, dossier),
       concept: dossier.laatste === undefined ? null : conceptInBeschikking(dossier.laatste),
       kanaal: await kanaalVan(opslag, dossier),

@@ -4,6 +4,7 @@ import type { GemeenteId } from '../../gemeente/gemeente.js';
 import { binnenDeTabel, uitlegBuitenDeTabel } from '../../kalender/domain/feestdagen.js';
 import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { bepaalBeslistermijn, binnenBeslistermijn } from '../domain/beslistermijn.js';
+import { isGestopt } from '../../berichtenverkeer/domain/aanbod.js';
 import { type Bekendmakingskanaal, bepaalBezwaartermijn, type OntbrekendDeel } from '../domain/beschikking.js';
 import {
   type Besluitinrichting,
@@ -11,6 +12,7 @@ import {
   isOpHuidigeInrichting,
   isOpLaatsteVerslag,
   ontbrekendeDelen,
+  redenVervallen,
   type Stand,
   standVan,
   type VasteBlokken,
@@ -56,6 +58,8 @@ export class StandVeranderd extends Error {
       | 'verslag veranderd'
       /** De toets of de ondertekening van de gemeente is sinds het aanbieden veranderd (ADR-0037, aanvulling 2026-12-24). */
       | 'inrichting veranderd'
+      /** De gemeente kent het product op de ingangsdatum niet meer toe (ADR-0051, aanvulling 2026-12-25). */
+      | 'product beëindigd'
       | 'al aangeboden'
       | 'niet in deze stand'
       | 'al vastgesteld'
@@ -107,8 +111,10 @@ export interface Dossier {
   readonly intrekking: VastgelegdeIntrekking | undefined;
   /** Null zolang er geen concept is en de aanvraag niet is ingetrokken. */
   readonly stand: Stand | null;
-  /** Alleen in de stand `aanbieding vervallen`: waarom. Bij beide gaat het verslag voor. */
+  /** Alleen in de stand `aanbieding vervallen`: waarom (`redenVervallen`). */
   readonly vervallenDoor: Vervalreden | null;
+  /** De laatste dag waarop de gevraagde voorziening nog kan ingaan, of null (R-028). */
+  readonly laatsteDag: Kalenderdatum | null;
   /** Wie een versie opsloeg of aanbood (R-029). */
   readonly voorbereiders: readonly string[];
   /** De laatste toets, als die terugstuurde: de consulent ziet de reden (GC-148). */
@@ -134,7 +140,12 @@ export async function leesDossier(
   const aanbieding = laatste && aanbiedingen.find((a) => a.volgnummer === laatste.volgnummer);
   const toets = laatste && toetsen.find((t) => t.volgnummer === laatste.volgnummer);
   const laatsteToets = [...toetsen].sort((a, b) => a.volgnummer - b.volgnummer).at(-1);
-  const opLaatsteVerslag = aanbieding !== undefined && isOpLaatsteVerslag(aanbieding.verslagversie, verslag?.versie);
+  const laatsteDag = (await opslag.productBij(aanvraag.voorziening.id))?.laatsteDag ?? null;
+  const geldigheid = {
+    opLaatsteVerslag: aanbieding !== undefined && isOpLaatsteVerslag(aanbieding.verslagversie, verslag?.versie),
+    opHuidigeInrichting: aanbieding !== undefined && isOpHuidigeInrichting(aanbieding.inrichting, instelling),
+    productBeeindigd: isGestopt(laatsteDag, laatste?.ingangsdatum ?? null),
+  };
   const stand =
     laatste === undefined
       ? intrekking === undefined
@@ -147,8 +158,7 @@ export async function leesDossier(
           bekendgemaakt: vaststelling?.bekendgemaaktOp != null,
           aangeboden: aanbieding !== undefined,
           uitkomst: toets?.uitkomst ?? null,
-          opLaatsteVerslag,
-          opHuidigeInrichting: aanbieding !== undefined && isOpHuidigeInrichting(aanbieding.inrichting, instelling),
+          ...geldigheid,
         });
   return {
     aanvraag,
@@ -162,8 +172,8 @@ export async function leesDossier(
     vaststelling,
     intrekking,
     stand,
-    vervallenDoor:
-      stand !== 'aanbieding vervallen' ? null : opLaatsteVerslag ? 'inrichting veranderd' : 'verslag veranderd',
+    vervallenDoor: stand === 'aanbieding vervallen' ? redenVervallen(geldigheid) : null,
+    laatsteDag,
     voorbereiders: [...new Set([...versies.map((v) => v.opgeslagenDoor), ...aanbiedingen.map((a) => a.door)])],
     teruggestuurd: laatsteToets?.uitkomst === 'teruggestuurd' ? laatsteToets : undefined,
   };

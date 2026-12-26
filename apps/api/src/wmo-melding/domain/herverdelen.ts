@@ -20,8 +20,32 @@ export type Consulentfout =
   | 'nieuwe consulent is dezelfde als de vorige';
 
 /** De reden zelf is voor elk domein dezelfde. */
-export { HERVERDEELREDENEN, toetsReden } from '../../herverdeling/domain/reden.js';
-export type { Herverdeelreden, Redenfout, Redentoets } from '../../herverdeling/domain/reden.js';
+export { HERVERDEELREDENEN, toetsReden, toetsRedenBijToewijzing } from '../../herverdeling/domain/reden.js';
+export type { Herverdeelreden, Redenfout, Redentoets, Toewijsredenfout } from '../../herverdeling/domain/reden.js';
+
+/** Een consulent uit de geschiedenis van toewijzingen, met de weergavenaam (of null als die er niet is). */
+export interface EerderToegewezen {
+  readonly consulent: string;
+  readonly naam: string | null;
+}
+
+export interface VorigeConsulent {
+  /** Null als de gemeente de naam niet (meer) kent. */
+  readonly naam: string | null;
+}
+
+/**
+ * R-010 [P] (AUD-067): van wie de melding komt, dus de laatste in de geschiedenis die haar nu niet heeft. Een overdracht aan een ander team
+ * telt niet als consulent, dus daarna is het nog steeds de consulent van het oude team. Null: er was nog niemand. `geschiedenis` staat op
+ * volgorde van toewijzen.
+ */
+export function vorigeConsulent(
+  geschiedenis: readonly EerderToegewezen[],
+  huidig: string | null,
+): VorigeConsulent | null {
+  const vorige = geschiedenis.findLast((t) => t.consulent !== huidig);
+  return vorige === undefined ? null : { naam: vorige.naam };
+}
 
 /**
  * De meldingen die bij overdragen meegaan: alles wat niet afgerond is (C-R06, 4b), en een afgeronde melding met een

@@ -368,6 +368,15 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - Wijzigt de gemeente na het aanbieden wie er ondertekent of het mandaatbesluit, dan vervalt de aanbieding ook (besloten door Matthijs op
     2026-12-24; ADR-0037, aanvulling 2026-12-24; AUD-016). Vaststellen geeft `409`, `inrichting veranderd`. De consulent krijgt de taak
     `besluit opnieuw aanbieden`, die vanzelf verdwijnt. Dezelfde inhoud opnieuw aanbieden maakt een nieuwe versie van het concept.
+  - Een product of aanbieder stopt op een dag (besloten door Matthijs op 2026-12-25; ADR-0051, aanvulling 2026-12-25; AUD-071). De vroegste laatste
+    dag van het product en de aanbieder telt; op die dag zelf kan jeugdhulp nog ingaan.
+    - Na die dag staat de aanbieder niet meer in de lijst waaruit de consulent kiest. Staat hij al in het concept, dan blijft hij daar staan: de
+      ingangsdatum kan vóór de laatste dag liggen. De lijst noemt de laatste dag.
+    - Ligt de ingangsdatum na de laatste dag, dan geeft aanbieden `422` met `product beëindigd`. Wacht het besluit al op vaststellen, dan geeft
+      vaststellen `409` met dezelfde reden, gaat het van de lijst van de jeugdbesluitvormer en krijgt de consulent de taak `besluit opnieuw
+      aanbieden`.
+    - Een vastgesteld besluit verandert niet, ook niet als het nog op de post moet. Jeugdhulp die al is toegekend, loopt door.
+    - Een product dat een concept of een toewijzing gebruikt, gaat niet weg. De database weigert dat, ook voor de beheerrol.
   - Is er na het bekendmaken gezamenlijk gezag, dan krijgt de consulent de taak `bekendmaking aan de andere ouder` (R-040). Hij sluit haar
     zelf af; wat hij besloot, legt het systeem niet vast.
   - Eén e-mailadres en één keuze per persoon, voor beide domeinen; de instemming per aanvraag (ADR-0031, aanvulling 2026-12-22, optie 3A).
@@ -376,7 +385,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     liggen, met een taak. Wat dan moet, is nog niet gebouwd (AUD-003).
   - Stond het besluit al in het portaal voordat het kind twaalf werd, en is de mail nog niet weg, dan gaat er geen mail meer: die wijst
     naar een bericht dat de ouder niet meer kan openen.
-- Golden cases: GC-198, GC-200, GC-214, GC-219, GC-224, GC-225 en GC-232. Concept-cases: V-J10, V-J13, V-J14, V-J15.
+- Golden cases: GC-198, GC-200, GC-214, GC-219, GC-224, GC-225, GC-232 en GC-249. Concept-cases: V-J10, V-J13, V-J14, V-J15.
 - Code: `apps/api/src/jeugd/domain/besluit.ts`, `application/besluit-voorbereiden.ts`, `jeugdbesluiten.ts`, `besluit-per-post.ts` en `jeugdkennisgeving.ts`,
   migraties `0049-jeugdbesluit`, `0050-jeugdkennisgeving`, `0058-jeugdbesluit-per-post`, `0068-ondertekening-per-domein` en
   `0073-jeugdbesluit-terugsturen`; de kennisgever voor alle domeinen in `apps/api/src/kennisgeving/`; in de

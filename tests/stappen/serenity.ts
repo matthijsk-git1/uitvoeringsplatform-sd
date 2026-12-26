@@ -97,8 +97,8 @@ Before(({ pickle }) => {
 });
 
 // Wat een scenario verandert (een extra rol in Keycloak, een verdeelregel of lidmaatschap van het
-// portaalteam, de lidmaatschappen van de teams van het scenario; bij Jeugd wat de gezagsbron zegt en de leden van het
-// Jeugdteam), gaat er na elk scenario weer af, ook als het scenario faalt.
+// portaalteam, de lidmaatschappen van de teams van het scenario; bij Jeugd wat de gezagsbron zegt, de laatste dag van
+// een product en de leden van het Jeugdteam), gaat er na elk scenario weer af, ook als het scenario faalt.
 After(() => new BeheerTestgegevensViaDeDatabase().ruimOp());
 After(() => new BeheerJeugdtestgegevensViaDeDatabase().ruimOp());
 

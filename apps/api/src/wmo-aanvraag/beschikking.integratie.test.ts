@@ -362,6 +362,59 @@ describe('Vlietdorp: voorbereiden, aanbieden en toetsen (toets altijd)', () => {
     expect((await auditOp(vd, aanvraag)).every((a) => a.objecttype === 'beschikking')).toBe(true);
   });
 
+  it('AUD-071: stopt het product vóór de ingangsdatum, dan vervalt de aanbieding en krijgt de consulent een taak; een eerdere ingangsdatum kan', async () => {
+    const { melding, aanvraag, persoon } = await maakZaak(vd, FATIMA.id, 'begeleiding');
+    await stemIn(vd, persoon);
+    await voorbereiden().opslaan(FATIMA, melding, CONCEPT, null);
+    await voorbereiden().aanbieden(FATIMA, melding, V1);
+    await besluiten().keurGoed(TARA, aanvraag, V1);
+    const taken = async () =>
+      (await new TakenBekijken(new MeldingOpslag(databases), new Audittrail(databases)).voor(FATIMA)).taken.filter(
+        (t) => t.melding === melding,
+      );
+    const dag = CONCEPT.ingangsdatum;
+    const stopProduct = (laatste_dag: string | null) =>
+      vd.updateTable('voorziening_product').set({ laatste_dag }).where('voorziening', '=', 'begeleiding').execute();
+    const stopAanbieder = (laatste_dag: string | null) =>
+      vd.updateTable('aanbieder').set({ laatste_dag }).where('id', '=', 'aanbieder-vlietdorp').execute();
+
+    try {
+      // Op de laatste dag zelf kan hulp nog ingaan.
+      await stopProduct(dag);
+      expect((await inDeLijst(TARA, aanvraag))?.stand).toBe('wacht op vaststellen');
+      expect(await taken()).toEqual([]);
+
+      // De vroegste van het product en de aanbieder telt.
+      await stopAanbieder('2027-02-10');
+      expect(await fout(vaststellen().stelVast(TARA, aanvraag, V1))).toMatchObject({ reden: 'product beëindigd' });
+      expect(await inDeLijst(TARA, aanvraag)).toBeUndefined();
+      expect(await taken()).toMatchObject([{ soort: 'besluit opnieuw aanbieden', sinds: NU }]);
+      expect(await voorbereiden().inzien(FATIMA, melding)).toMatchObject({
+        stand: 'aanbieding vervallen',
+        vervallenDoor: 'product beëindigd',
+        laatsteDag: '2027-02-10',
+      });
+      expect(await fout(voorbereiden().aanbieden(FATIMA, melding, V1))).toMatchObject({ reden: 'product beëindigd' });
+
+      await voorbereiden().opslaan(FATIMA, melding, { ...CONCEPT, ingangsdatum: '2027-02-10' }, 1);
+      const V2 = { ...V1, versie: 2 };
+      expect(await voorbereiden().aanbieden(FATIMA, melding, V2)).toMatchObject({ stand: 'wacht op toets' });
+      expect(await taken()).toEqual([]);
+      await besluiten().keurGoed(TARA, aanvraag, V2);
+      await vaststellen().stelVast(TARA, aanvraag, V2);
+      // Hulp die is toegekend, loopt door: na het besluit verandert er niets.
+      await stopAanbieder('2027-01-31');
+      expect(await voorbereiden().inzien(FATIMA, melding)).toMatchObject({
+        stand: 'bekendgemaakt',
+        vervallenDoor: null,
+      });
+      expect(await taken()).toEqual([]);
+    } finally {
+      await stopProduct(null);
+      await stopAanbieder(null);
+    }
+  });
+
   it('AUD-016: wijzigt de gemeente de ondertekening, dan vervalt de aanbieding en krijgt de consulent een taak; teruggezet geldt ze weer', async () => {
     const { melding, aanvraag, persoon } = await maakZaak(vd, FATIMA.id, 'begeleiding');
     await stemIn(vd, persoon);

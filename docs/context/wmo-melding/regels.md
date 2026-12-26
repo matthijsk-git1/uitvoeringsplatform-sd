@@ -228,15 +228,25 @@ Code verwijst naar het regel-ID.
     K4). Het BSN komt niet in een URL, log of auditregel (P4).
   - Twee bestaande personen met hetzelfde BSN: niet kiezen en niet samenvoegen (RG3); de database
     voorkomt het met een unieke index.
+  - **De taak beoordelen** [P] (V7; AUD-076, akkoord van Matthijs op 2026-12-25; ADR-0029, aanvulling 2026-12-25). De consulent aan wie de melding is
+    toegewezen, met het doel `onderzoek` (GC-247):
+    - Hij ziet van de andere persoon alleen of de voornamen, de postcode en het huisnummer gelijk zijn, verschillen of niet te vergelijken zijn. Geen
+      gegeven, naam of nummer. Dat staat pas op het scherm als hij erom vraagt, en geeft twee auditregels `raadplegen`: op de taak en op de andere
+      persoon. Zo ziet ook die in "wie zag mijn gegevens" dat er gekeken is (R-024).
+    - Is het iemand anders, dan legt hij dat vast met een reden uit een vaste lijst: de identiteit is vastgesteld, of de gegevens verschillen. Dat
+      laatste kan alleen als er iets verschilt. Er is geen toelichting: die zou over de andere persoon gaan. Eén auditregel `taak afhandelen` op de
+      taak, en ze is dicht. De reden staat bij de afhandeling, en de database bewaakt de lijst (migratie 0082). Met de reden dat de gegevens
+      verschillen, vergelijkt de API opnieuw. Dan is er ook een auditregel `raadplegen` op de andere persoon, ook als de reden wordt geweigerd: de
+      weigering zegt namelijk dat er niets verschilt.
+    - Is het wel dezelfde persoon, dan blijft de taak open. Het scherm zegt dat samenvoegen nog niet kan.
+    - Weigeren zoals bij een overdracht (R-010): 404 zonder toegang, 409 als ze al is afgehandeld, 422 bij een ongeldige reden, elk met een auditregel.
   - [F] Bij het onderzoek stelt het college de identiteit van de cliënt vast met een
     identiteitsdocument (B-001, art. 2.3.4 lid 1). Een persoon uit invoer is dus nog niet
     geïdentificeerd; dat hoort bij het onderzoek (V6), niet bij het koppelen.
 - Open vragen:
   - [Q] Normalisatie van namen bij het vergelijken (V8); nu exact gelijk.
-  - [Q] Wie de taak afhandelt, wat die van de kandidaat ziet, en of het aanmaken van een taak een
-    auditregel krijgt (V7). [F] Tot dat besloten is, staat de taak bij de taken van de zaak, met alleen de
-    soort, de status en van wie ze is: niets van de persoon of de kandidaat (besluit 4 in
-    `docs/ontwerp/plan-vervolg-in-sporen.md`, akkoord van Matthijs op 2026-12-05). Afhandelen kan nog niet.
+  - [Q] Of het aanmaken van een taak een auditregel krijgt (de rest van V7 is besloten, zie hierboven).
+  - [Q] Twee personen samenvoegen als het wel dezelfde is. Dat vraagt een eigen ADR; tot dan blijft de taak open.
   - [Q] Hoe de auditregel van het koppelen naar de melding verwijst (V9).
   - [F] De officiële test-BSN's als bron (V11): besloten door Matthijs op 2026-12-02. De test-BSN's en
     testgegevens komen uit de testset van de proefomgeving BRP-V van RvIG (B-030), alleen nummers die ook in de
@@ -244,9 +254,9 @@ Code verwijst naar het regel-ID.
     `docs/ontwerp/plan-testgegevens-brp-v.md`. Sinds stap B2 van dat plan zijn de testinwoners personen uit die
     testset. Sinds stap B3 toetst de code de elfproef, en hebben de verzonnen personen van de golden cases
     (`BSN-A`, `BSN-B`) in de tests een gereserveerd testnummer zonder persoon (B-031).
-- Golden cases: GC-019, GC-020, GC-021 en GC-022
-- Code: `apps/api/src/personen/domain/koppelen.ts`; de use case
-  `apps/api/src/wmo-melding/application/persoon-koppelen.ts`; de personen zelf via de poort
+- Golden cases: GC-019, GC-020, GC-021, GC-022 en GC-247 (de taak beoordelen, ook in `tests/specificaties/zaak-voorbereiden.feature`)
+- Code: `apps/api/src/personen/domain/koppelen.ts` en `vergelijken.ts`; `apps/api/src/wmo-melding/domain/dubbele-persoon.ts`; de use cases
+  `apps/api/src/wmo-melding/application/persoon-koppelen.ts` en `dubbele-persoon-beoordelen.ts`; de personen zelf via de poort
   `apps/api/src/personen/application/personenopslag.ts` (ADR-0025, aanvulling 2026-10-27)
 
 ## R-007 Melden door een inwoner (voorlopig)
@@ -408,10 +418,15 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   - Alleen de teamleider van het team waar de melding ligt (R-022), herverdeelt of draagt over, en alleen
     naar een consulent in dat team. Een afwezige consulent mag; de taak wacht tot die terug is (ADR-0027).
   - Een reden uit de vaste lijst `afwezig`, `uit dienst`, `te hoge belasting`, `anders`; bij `anders`
-    een toelichting, hoogstens 500 tekens [P] (C-R05).
+    een toelichting, hoogstens 500 tekens [P] (C-R05). Heeft de melding nog geen consulent, dan hoort er geen reden bij: de redenen gaan over
+    de consulent die de melding kwijtraakt. Een reden die toch meekomt, is een invoerfout [P] (AUD-067, akkoord van Matthijs op 2026-12-25;
+    ADR-0027, aanvulling 2026-12-25), zoals bij Jeugd (R-041). GC-246.
   - Herverdelen: de nieuwe toewijzing werkt meteen. In één transactie: de toewijzing, de geschiedenis
     met reden, een taak `overdracht` voor de nieuwe consulent, en één auditregel
     `herverdelen` met doel `werk verdelen`.
+  - Alleen de laatste overdracht is een taak [P] (AUD-067, akkoord 2026-12-25; ADR-0029, aanvulling 2026-12-25). Komt er een nieuwere, dan vervalt
+    de oude: ze is niet meer open, en niemand heeft haar afgehandeld. De taak en de zaak noemen de vorige consulent bij naam. Was er geen, dan staat
+    dat er; is de naam niet bekend, dan ook. Een ID staat er nooit. GC-246.
   - Overdragen (C-R06): alles van de consulent in het team wat niet `afgerond` is, gaat over, in één
     opdracht en alles of niets; per melding een toewijzing, een taak en een auditregel `overdragen`.
     Terugzetten na terugkomst gebeurt nooit vanzelf; dat is een nieuwe herverdeling (4a).
@@ -466,20 +481,22 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
     handeling in het scherm en de audit liggen ter beoordeling voor. [Q] Wanneer de consulent haar afhandelt, zegt de
     regel niet: er is geen termijn.
 - Golden cases: GC-044 t/m GC-049; GC-075 tot en met GC-083 (overdragen), GC-100, GC-101 en GC-126 (herverdelen); GC-236 (naar een ander team, ook in
-  `tests/specificaties/ander-team.feature`) en GC-239 (na een herstel). Toewijzen door de teamleider (een melding
-  zonder consulent herverdelen, met reden "anders") in `tests/specificaties/toewijzen-en-verdelen.feature`, uitgevoerd
+  `tests/specificaties/ander-team.feature`), GC-239 (na een herstel) en GC-246 (één open taak met de vorige consulent, en toewijzen zonder
+  reden). Toewijzen door de teamleider (een melding
+  zonder consulent herverdelen, zonder reden) in `tests/specificaties/toewijzen-en-verdelen.feature`, uitgevoerd
   sinds 2026-12-09. Herverdelen naar de huidige consulent en wat
   de vorige consulent daarna ziet in `tests/specificaties/herverdelen-aanvulling.feature` (goedgekeurd door Matthijs op
   2026-12-08, uitgevoerd sinds 2026-12-09, via de API en de werkplek). Werk overdragen in
   `tests/specificaties/overdragen.feature` (goedgekeurd door Matthijs op 2026-12-08, uitgevoerd sinds 2026-12-09: alle
   negen via de API, zes ook via de werkplek); met GC-075 tot en met GC-083
-- Code: `apps/api/src/herverdeling/domain/reden.ts` (de redenen en `toetsReden`, gedeeld met R-041) en `ander-team.ts` (AUD-017), met de use case
+- Code: `apps/api/src/herverdeling/domain/reden.ts` (de redenen, `toetsReden` en `toetsRedenBijToewijzing`, gedeeld met R-041) en `ander-team.ts` (AUD-017), met de use case
   `melding-aan-ander-team.ts`, de route `POST /meldingen/:id/ander-team` en migratie `0075-ander-team.ts`;
-  `apps/api/src/wmo-melding/domain/herverdelen.ts` (`teOverdragen`, de invoerfouten van
+  `apps/api/src/wmo-melding/domain/herverdelen.ts` (`teOverdragen`, `vorigeConsulent`, de invoerfouten van
   2026-11-13 in `naarHuidigeConsulent` en `overdrachtAanZelfde`, en `zelfdeToewijzing` van besluit 11); de use cases `melding-herverdelen.ts` en
   `werk-overdragen.ts`; de routes `POST /meldingen/:id/herverdelen` en `POST /teams/:team/overdragen`
   in `werkvoorraad.controller.ts`; migratie `0009-taak-overdracht.ts`, en `0018-taak-zonder-eigenaar.ts`
-  (eigenaar en status van de taak weg, ADR-0029); de taak afhandelen in `overdracht-afhandelen.ts` en
+  (eigenaar en status van de taak weg, ADR-0029), en `0081-eerste-toewijzing-zonder-reden.ts`; welke overdracht nog telt in
+  `zonderVervallenOverdracht` (`domain/taak.ts`) en `adapters/database/open-taak.ts`; de taak afhandelen in `overdracht-afhandelen.ts` en
   `taken.controller.ts`. Sinds stap C5 (ADR-0038, optie 6A, besloten 2026-12-10) gaat ook een afgeronde melding met
   een open taak mee bij herverdelen en overdragen, en staat ze in de teamwerkvoorraad, onderaan en zonder termijn
   (`inTeamwerkvoorraad` in `domain/status.ts`, `teOverdragen`, `teamwerkvoorraad-bekijken.ts`)
@@ -1098,11 +1115,14 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
     - Elke keer dat iemand kijkt, geeft een auditregel `raadplegen` op de inrichting. Een team met een verdeelregel op wijk krijgt er ook een, want
       daar staan namen van collega's.
     - Wijzigen in een scherm komt later: eerst is een besluit nodig over wie een wijziging goedkeurt.
+  - **Een product of een aanbieder kan een laatste dag krijgen** [P] (AUD-071, akkoord van Matthijs op 2026-12-25; ADR-0051, aanvulling
+    2026-12-25). De beheerrol van de database legt die vast. De beheerder ziet de dag bij het product en bij de aanbieder. Wat er dan met een
+    besluit gebeurt, staat in R-028 van wmo-aanvraag en R-043 van jeugd.
   - Na een herstel staat de geschiedenis zoals in de back-up. De auditregels van na de back-up blijven.
 - Open vragen:
   - [Q] Hoelang de geschiedenis bewaard blijft (archivaris) en de grondslag van het doel (privacy officer).
 - Golden cases: GC-211 en GC-244 (de inrichting bekijken). De specificatie: `tests/specificaties/inrichting.feature`.
-- Code: migraties `0065-geschiedenis-inrichting.ts` en `0078-inrichting-bekijken.ts`; het bekijken in `apps/api/src/beheer/` (`domain/inrichting.ts`,
+- Code: migraties `0065-geschiedenis-inrichting.ts`, `0078-inrichting-bekijken.ts` en `0083-laatste-dag-product.ts`; het bekijken in `apps/api/src/beheer/` (`domain/inrichting.ts`,
   `application/inrichting-bekijken.ts`) en `apps/werkplek/src/BeheerInrichtingScherm.tsx` (`/beheer/inrichting`); het doel in `apps/api/src/autorisatie/domain/gedeelde-doelen.ts` en `rol-doel.ts`.
 
 ## R-051 Elke zaak heeft een zaaknummer (voorlopig)

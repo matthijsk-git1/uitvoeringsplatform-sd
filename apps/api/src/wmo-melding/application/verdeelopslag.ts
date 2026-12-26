@@ -35,7 +35,8 @@ export type NieuweToewijzing =
       /** Door de teamleider (R-010). */
       readonly soort: 'herverdelen' | 'overdragen';
       readonly consulent: string;
-      readonly reden: Herverdeelreden;
+      /** Null als de melding nog geen consulent had (AUD-067); de database toetst dat ook (migratie 0081). */
+      readonly reden: Herverdeelreden | null;
       readonly toelichting: string | null;
       /** ISO-tijdstip. */
       readonly tijdstip: string;

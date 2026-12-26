@@ -10,6 +10,7 @@ import {
   ProbeerTeHerverdelen,
   ProbeerZonderRedenAanAnderTeamOverTeDragen,
   TaakVoorDeOverdracht,
+  VorigeConsulentenBijDeOverdracht,
 } from '../dsl/herverdelen.ts';
 import { AuditregelsOver, BekijkDeTeamwerkvoorraad, EinddatumVan, HeeftEenTijdstip } from '../dsl/werkvoorraad.ts';
 import { bekend, laatste } from './gedeeld.ts';
@@ -71,6 +72,15 @@ Then('heeft {string} een open taak voor de overdracht van melding {string}', (co
   actorCalled(consulent).attemptsTo(
     Ensure.that(TaakVoorDeOverdracht(melding), equals({ soort: 'overdracht', status: 'open', vanMij: true })),
   ),
+);
+
+// De testgegevens geven elk teamlid zijn synthetische naam (BeheerTestgegevens).
+Then(
+  'heeft {string} één open taak voor de overdracht van melding {string}, met {string} als vorige consulent',
+  (consulent: string, melding: string, vorige: string) =>
+    actorCalled(consulent).attemptsTo(
+      Ensure.that(VorigeConsulentenBijDeOverdracht(melding), equals([`${vorige} Synthetisch`])),
+    ),
 );
 
 // Herverdelen verandert de termijn niet (R-001, R-010); de teamleider ziet de termijn in de teamwerkvoorraad (T4).

@@ -94,6 +94,10 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Mijn taken, Overdracht en correctieverzoek bij dezelfde melding, en een mogelijke dubbele persoon](werkplek/taken--vol.png)
 
+#### Een mogelijke dubbele persoon beoordelen: alleen wat gelijk is en wat verschilt, geen gegevens (R-006)
+
+![Mijn taken, Een mogelijke dubbele persoon beoordelen: alleen wat gelijk is en wat verschilt, geen gegevens (R-006)](werkplek/taken--dubbele-persoon-beoordelen.png)
+
 #### Na het afhandelen van de overdracht: de bevestiging en de lijst zonder die taak
 
 ![Mijn taken, Na het afhandelen van de overdracht: de bevestiging en de lijst zonder die taak](werkplek/taken--overdracht-afgehandeld.png)
@@ -442,6 +446,10 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Besluit voorbereiden, Na het aanbieden wijzigde de gemeente de toets of de ondertekening: opnieuw aanbieden (R-028)](werkplek/besluit-voorbereiden--aanbieding-vervallen-inrichting.png)
 
+#### Na het aanbieden legde de gemeente een laatste dag vast, vóór de ingangsdatum: opnieuw aanbieden (R-028)
+
+![Besluit voorbereiden, Na het aanbieden legde de gemeente een laatste dag vast, vóór de ingangsdatum: opnieuw aanbieden (R-028)](werkplek/besluit-voorbereiden--aanbieding-vervallen-product.png)
+
 #### Aanbieden terwijl er intussen een nieuwe versie van het verslag is (409)
 
 ![Besluit voorbereiden, Aanbieden terwijl er intussen een nieuwe versie van het verslag is (409)](werkplek/besluit-voorbereiden--aanbieden-verslag-veranderd.png)
@@ -561,6 +569,10 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 #### Herverdelen: onder de regel de consulenten van het team van die melding op naam, de reden en de toelichting
 
 ![Teamwerkvoorraad, Herverdelen: onder de regel de consulenten van het team van die melding op naam, de reden en de toelichting](werkplek/teamwerkvoorraad--herverdelen-formulier.png)
+
+#### Toewijzen: de melding heeft nog geen consulent, dus er is geen reden te kiezen
+
+![Teamwerkvoorraad, Toewijzen: de melding heeft nog geen consulent, dus er is geen reden te kiezen](werkplek/teamwerkvoorraad--toewijzen-formulier.png)
 
 #### De melding naar een ander team: de teams met een teamleider, en de redenen die daarbij horen
 
@@ -1125,6 +1137,10 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 #### Na het aanbieden wijzigde de gemeente wie er ondertekent: opnieuw aanbieden (R-043)
 
 ![Besluit voorbereiden (jeugd), Na het aanbieden wijzigde de gemeente wie er ondertekent: opnieuw aanbieden (R-043)](werkplek/jeugd-besluit--opnieuw-aanbieden.png)
+
+#### Na het aanbieden legde de gemeente een laatste dag vast voor de aanbieder, vóór de ingangsdatum (R-043)
+
+![Besluit voorbereiden (jeugd), Na het aanbieden legde de gemeente een laatste dag vast voor de aanbieder, vóór de ingangsdatum (R-043)](werkplek/jeugd-besluit--aanbieder-stopt.png)
 
 #### De jeugdbesluitvormer stuurde het terug: de reden, en aanpassen of opnieuw aanbieden (R-043)
 

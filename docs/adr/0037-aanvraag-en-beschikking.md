@@ -551,3 +551,9 @@ Gevolgen:
 - Positief: een besluit van één persoon kan alleen als de gemeente daar zelf voor koos, en dat is later terug te zien.
 - Negatief: een gemeente met één besluitvormer die ook onderzoek doet, moet de instelling aanzetten of iemand anders laten vaststellen.
 - Omkeerbaarheid: hoog. Down haalt de kolom weg; de regel is één voorwaarde in `vaststellen.ts`.
+
+## Aanvulling 2026-12-25 • Een aanbieding vervalt ook als het product stopt (AUD-071)
+
+- Status: besloten, met ADR-0051, aanvulling 2026-12-25. Daar staan de opties en de gevolgen.
+- `vervallenDoor` kent een derde waarde, `product beëindigd`. De volgorde is: verslag, product, inrichting. Het verslag gaat voor omdat de consulent dan de
+  inhoud opnieuw moet bekijken; het product gaat vóór de inrichting omdat hij dan zelf iets moet aanpassen.

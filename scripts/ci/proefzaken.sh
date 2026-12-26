@@ -62,7 +62,8 @@ insert into correctieverzoek (id, verslag, versie, persoon, tekst, ingediend_op,
 insert into correctieafhandeling (correctieverzoek, verslag, uitkomst, nieuwe_versie, afgehandeld_door, tijdstip)
   values ('$m-CV', '$m-V', 'verwerkt', 2, '$m-U1', '2027-01-25T09:00:00Z');
 insert into taak (id, soort, melding, persoon, kandidaat) values ('$m-TK', 'mogelijke dubbele persoon', '$m-M', '$m-P', '$m-P2');
-insert into taakafhandeling (taak, afgehandeld_door, tijdstip) values ('$m-TK', '$m-U1', '2027-01-13T09:00:00Z');
+insert into taakafhandeling (taak, afgehandeld_door, tijdstip, reden)
+  values ('$m-TK', '$m-U1', '2027-01-13T09:00:00Z', 'identiteit vastgesteld');
 insert into aanvraag (id, melding, voorziening, aanvraagdatum, weg, ontvangen_op)
   values ('$m-A', '$m-M', '$m-vz', '2027-02-08', 'portaal', '2027-02-08T09:15:00Z');
 insert into conceptbeschikking (aanvraag, volgnummer, motivering, ingangsdatum, einddatum, omvang_volume, omvang_eenheid,

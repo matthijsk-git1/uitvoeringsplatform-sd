@@ -45,3 +45,25 @@ export function toetsRedenUit<R extends string>(
 export function toetsReden(reden: string | undefined, toelichting: string | undefined): Redentoets {
   return toetsRedenUit(HERVERDEELREDENEN, reden, toelichting);
 }
+
+export type Toewijsredenfout = Redenfout | 'reden hoort niet bij een eerste toewijzing';
+
+export type Toewijsredentoets =
+  | { readonly geldig: true; readonly reden: Herverdeelreden | null; readonly toelichting: string | null }
+  | { readonly geldig: false; readonly fout: Toewijsredenfout };
+
+/**
+ * De reden bij wie de zaak nu heeft. Heeft niemand haar, dan hoort er geen reden bij: de redenen gaan over de consulent die de zaak kwijtraakt
+ * (R-041 van Jeugd; R-010 van de Wmo, AUD-067). Van de ene consulent naar de andere is ze verplicht.
+ */
+export function toetsRedenBijToewijzing(
+  huidig: string | null,
+  reden: string | undefined,
+  toelichting: string | undefined,
+): Toewijsredentoets {
+  if (huidig !== null) return toetsReden(reden?.trim(), toelichting);
+  if ((reden?.trim() ?? '') !== '' || (toelichting?.trim() ?? '') !== '') {
+    return { geldig: false, fout: 'reden hoort niet bij een eerste toewijzing' };
+  }
+  return { geldig: true, reden: null, toelichting: null };
+}

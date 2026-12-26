@@ -98,6 +98,7 @@ function meldingInzien(opslag: GeheugenVerslagopslag, peildatum: string) {
           documenttijden: [],
           hulpvraag: null,
           eersteVerstrekking: eerste?.verstrektOp ?? null,
+          toewijzingen: [],
           taken: [],
         };
       },

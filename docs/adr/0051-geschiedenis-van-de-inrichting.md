@@ -75,3 +75,44 @@ Optie A, met migratie 0065.
   dicht voor `teambeheer_<gemeente>`.
 - Een regel `beginstand` telt niet als wijziging. Het scherm zegt dan "Niet gewijzigd sinds het platform dat bijhoudt."
 - De ingangsdatum en de goedkeuring door een tweede persoon horen nu bij het scherm waarin de gemeente zelf wijzigt. Dat is er nog niet.
+
+## Aanvulling (2026-12-25): een product of aanbieder stopt op een dag (AUD-071, migratie 0083)
+
+- Status: besloten. Akkoord van Matthijs op 2026-12-25 op het vierde voorstel van het verbeterprogramma.
+
+Aanleiding:
+
+- [F] Een gemeente kon een product of aanbieder alleen weghalen. Deed ze dat terwijl een besluit over jeugdhulp op vaststellen wachtte, dan gaf
+  vaststellen een systeemfout en liep het besluit vast. Nagespeeld bij de audit (AUD-071).
+- [F] Een product draagt sinds migratie 0032 en 0051 de code die in het bericht aan de aanbieder gaat. Weg is dus ook weg voor een toewijzing die
+  opnieuw verstuurd moet worden.
+
+Opties:
+
+1. Alleen weigeren dat een gebruikt product weggaat. Dan loopt niets meer vast, maar een consulent kan een product van een afgelopen contract blijven
+   toekennen.
+2. Een laatste dag op het product en op de aanbieder, die telt voor nieuwe besluiten.
+3. Een aparte tabel met contracten en periodes. Dat past bij een echte contractadministratie, maar daar ligt geen bron en geen vraag voor.
+
+Besluit: optie 2, samen met de weigering van optie 1 [P].
+
+- `voorziening_product`, `jeugdproduct` en `aanbieder` krijgen `laatste_dag`. Leeg is: geen einde. De vroegste van product en aanbieder telt. Een
+  aanbieder kan met alles stoppen of met één product, dus staat de dag op allebei.
+- De dag wordt vergeleken met de ingangsdatum van het besluit, niet met de dag van vandaag: een besluit van vandaag kan over hulp gaan die pas na het
+  contract ingaat. Alleen de keuzelijst van Jeugd kijkt naar vandaag.
+- Het vervallen van een aanbieding is afgeleid, zoals bij AUD-016 (ADR-0037). Er is geen taak die de gemeente hoeft te starten op de laatste dag.
+- Vaststellen, goedkeuren en terugsturen geven `409` met `product beëindigd`. Aanbieden geeft `422` met dezelfde reden.
+- Een vastgesteld besluit blijft staan, ook als het nog op de post moet: de inwoner krijgt wat de gemeente besloot.
+- Een trigger houdt een product tegen dat in gebruik is, ook voor de beheerrol. Een aanbieder in gebruik hield de verwijzende sleutel al tegen.
+
+Gevolgen:
+
+- Positief: een besluit loopt niet meer vast, en de consulent leest waarom hij opnieuw moet kiezen.
+- Negatief: bij de Wmo heeft een voorziening één product (B-056 en K8 in R-031 van wmo-aanvraag). Stopt dat, dan kan de consulent niet zelf een ander
+  kiezen; de gemeente wijzigt het product van de voorziening. Tot dan wachten besluiten met een latere ingangsdatum.
+- Negatief: een product dat per ongeluk is toegevoegd en al is gebruikt, blijft voor altijd staan, met een laatste dag.
+- De beheerder ziet de laatste dag, en legt haar niet zelf vast. Dat hoort bij het scherm waarin de gemeente zelf wijzigt.
+- [Q] Wat een gemeente doet met hulp die doorloopt na het einde van een contract (overgangsrecht, overdracht aan een andere aanbieder), staat in geen
+  gelezen bron. Het systeem laat die hulp ongemoeid.
+- Omkeerbaarheid: redelijk. Down haalt de kolommen en de triggers weg, en weigert zolang er een laatste dag staat: anders is een gestopt product
+  ongemerkt weer te kiezen.

@@ -78,6 +78,7 @@ function opzet(opslag: GeheugenVerslagopslag, vandaag: Kalenderdatum) {
         documenttijden: [],
         hulpvraag: null,
         eersteVerstrekking: eersteVerstrekking(id),
+        toewijzingen: [],
         taken: [],
       }),
     }),

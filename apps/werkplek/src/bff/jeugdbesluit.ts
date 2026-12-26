@@ -90,12 +90,15 @@ export const jeugdbesluitVoorbereidenSchema = z
     stand: besluitstandSchema,
     /** Het concept was aangeboden, maar daarna wijzigde de gemeente wie er ondertekent: opnieuw aanbieden (R-043). */
     inrichtingVeranderd: z.boolean(),
+    /** Het concept was aangeboden, maar de ingangsdatum ligt na de laatste dag van de aanbieder of het product (R-043). */
+    productBeeindigd: z.boolean(),
     /** Waarom de besluitvormer het terugstuurde, en wanneer; null als dat niet gebeurde of er opnieuw is aangeboden (R-043). */
     teruggestuurd: z.object({ reden: z.string(), tijdstip: z.string() }).strict().nullable(),
     /** 0 als er nog niets is opgeslagen. */
     versie: z.number().int().nonnegative(),
     opgeslagenOp: z.string().nullable(),
-    aanbieders: z.array(z.object({ id: z.string(), naam: z.string() }).strict()),
+    /** Met de laatste dag waarop hulp van deze aanbieder nog kan ingaan, of null. */
+    aanbieders: z.array(z.object({ id: z.string(), naam: z.string(), laatsteDag: z.string().nullable() }).strict()),
     ...inhoud,
     /** Alleen voor het bericht aan de aanbieder; de besluitvormer ziet het niet. */
     telefoonOuder: z.string().nullable(),

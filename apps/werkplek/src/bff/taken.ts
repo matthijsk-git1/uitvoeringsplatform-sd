@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { CSRF, json, opnieuwNa } from './basis';
+import { vorigeConsulentSchema } from './melding';
 import { haal } from '../sessie';
 
 // Mijn taken (W7): de open taken van de meldingen die aan jou zijn toegewezen (`GET /api/taken`, ADR-0029, aanvulling
@@ -23,6 +24,8 @@ const mijnTaakSchema = z.object({
   retourbericht: z
     .object({ aanleiding: z.enum(['afgekeurd', 'uitgebleven', 'niet verzonden']), retourcodes: z.array(z.string()) })
     .nullish(),
+  /** Bij een taak `overdracht` van wie de melding kwam (R-010, AUD-067); null als er nog niemand was. */
+  vorigeConsulent: vorigeConsulentSchema.nullable(),
   /** Wanneer de taak ontstond (ISO). */
   sinds: z.string(),
 });

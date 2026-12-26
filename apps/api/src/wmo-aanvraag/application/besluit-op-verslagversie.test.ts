@@ -6,7 +6,7 @@ import { TESTBSN_A } from '../../testhulp/bsn.testhulp.js';
 import type { Besluitinrichting } from '../domain/conceptbeschikking.js';
 import { BeschikkingVoorbereiden } from './beschikking-voorbereiden.js';
 import { Besluiten } from './besluiten.js';
-import { StandVeranderd } from './dossier.js';
+import { BeschikkingGeweigerd, StandVeranderd } from './dossier.js';
 import { GeheugenAanvraagopslag } from './geheugen-aanvraagopslag.testhulp.js';
 import { BeschikkingVaststellen } from './vaststellen.js';
 import { BERICHT_PAST } from './vaststellen.testhulp.js';
@@ -450,6 +450,91 @@ describe('R-028, R-029 en R-030: een andere toets of ondertekening laat de aanbi
     o.stelIn({ functie: 'afdelingshoofd' });
     await o.vaststellen.stelVast(BESLUITVORMER, 'A-1', V1);
     expect(o.gevolgen()).toEqual(BEKENDGEMAAKT);
+  });
+});
+
+describe('een product dat stopt (R-028, AUD-071)', () => {
+  const HULP = 'hulp-bij-het-huishouden';
+  const LAATSTE_DAG = '2027-02-28';
+  const GESTOPT = { reden: 'product beëindigd' };
+
+  it('GC-248: na de goedkeuring stopt het product: vaststellen geweigerd zonder gevolgen, en met een eerdere ingangsdatum kan het weer', async () => {
+    const o = opzet('altijd');
+    await goedgekeurd(o);
+    o.opslag.stopProduct(HULP, kalenderdatum(LAATSTE_DAG));
+    o.opslag.audit = [];
+
+    // 1. De reden is een 409, geen fout van het systeem.
+    const geweigerd = await fout(o.vaststellen.stelVast(BESLUITVORMER, 'A-1', V1));
+    expect(geweigerd).toBeInstanceOf(StandVeranderd);
+    expect(geweigerd).toMatchObject({ reden: 'product beëindigd' });
+    expect(o.gevolgen()).toEqual(NIETS);
+    expect(o.regels().map((r) => [r.actor, r.handeling, r.objectId])).toEqual([
+      ['T-1', 'vaststellen en bekendmaken geweigerd', 'A-1'],
+    ]);
+
+    // 2.
+    expect(await o.voorbereiden.inzien(FATIMA, 'M-1')).toMatchObject({
+      stand: 'aanbieding vervallen',
+      vervallenDoor: 'product beëindigd',
+      laatsteDag: '2027-02-28',
+    });
+    expect((await o.besluiten.lijst(BESLUITVORMER)).besluiten).toEqual([]);
+
+    // 3.
+    const opnieuw = await fout(o.voorbereiden.aanbieden(FATIMA, 'M-1', V1));
+    expect(opnieuw).toBeInstanceOf(BeschikkingGeweigerd);
+    expect(opnieuw).toMatchObject(GESTOPT);
+    expect(o.opslag.versies).toHaveLength(1);
+
+    // 4. Op de laatste dag zelf kan hulp nog ingaan.
+    await o.voorbereiden.opslaan(FATIMA, 'M-1', { ...CONCEPT, ingangsdatum: '2027-02-28' }, 1);
+    const V2 = { versie: 2, verslagversie: 1 };
+    expect(await o.voorbereiden.aanbieden(FATIMA, 'M-1', V2)).toMatchObject({ stand: 'wacht op toets' });
+    await o.besluiten.keurGoed(TOETSER, 'A-1', V2);
+    await o.vaststellen.stelVast(BESLUITVORMER, 'A-1', V2);
+    expect(o.gevolgen()).toEqual(BEKENDGEMAAKT);
+
+    // 5.
+    o.opslag.stopProduct(HULP, kalenderdatum('2027-01-31'));
+    expect(await o.voorbereiden.inzien(FATIMA, 'M-1')).toMatchObject({ stand: 'bekendgemaakt', vervallenDoor: null });
+  });
+
+  it('terwijl het op de toets wacht: goedkeuren en terugsturen kunnen ook niet meer', async () => {
+    const o = opzet('altijd');
+    await aangeboden(o);
+    o.opslag.stopProduct(HULP, kalenderdatum(LAATSTE_DAG));
+    expect(await fout(o.besluiten.keurGoed(TOETSER, 'A-1', V1))).toMatchObject(GESTOPT);
+    expect(await fout(o.besluiten.stuurTerug(TOETSER, 'A-1', { ...V1, reden: 'Synthetisch' }))).toMatchObject(GESTOPT);
+    expect(o.opslag.toetsen).toEqual([]);
+  });
+
+  it('een laatste dag na de ingangsdatum verandert niets, en zonder laatste dag geldt de aanbieding weer', async () => {
+    const o = opzet('altijd');
+    await goedgekeurd(o);
+    o.opslag.stopProduct(HULP, kalenderdatum('2027-03-01'));
+    expect(await o.voorbereiden.inzien(FATIMA, 'M-1')).toMatchObject({ stand: 'wacht op vaststellen' });
+    o.opslag.stopProduct(HULP, kalenderdatum(LAATSTE_DAG));
+    o.opslag.stopProduct(HULP, null);
+    await o.vaststellen.stelVast(BESLUITVORMER, 'A-1', V1);
+    expect(o.gevolgen()).toEqual(BEKENDGEMAAKT);
+  });
+
+  it('een aanbieding van vóór migratie 0066 vervalt wel als het product stopt', async () => {
+    const o = opzet('altijd');
+    await goedgekeurd(o);
+    o.opslag.aanbiedingen = o.opslag.aanbiedingen.map((a) => ({ ...a, inrichting: null }));
+    o.opslag.stopProduct(HULP, kalenderdatum(LAATSTE_DAG));
+    expect(await fout(o.vaststellen.stelVast(BESLUITVORMER, 'A-1', V1))).toMatchObject(GESTOPT);
+  });
+
+  it('is het besluit vastgesteld voor de post, dan houdt een gestopt product het versturen niet tegen', async () => {
+    const o = opzet('altijd');
+    o.opslag.instemmingen.clear();
+    await goedgekeurd(o);
+    await o.vaststellen.stelVast(BESLUITVORMER, 'A-1', V1);
+    o.opslag.stopProduct(HULP, kalenderdatum(LAATSTE_DAG));
+    expect(await o.voorbereiden.inzien(FATIMA, 'M-1')).toMatchObject({ stand: 'vastgesteld, nog te versturen' });
   });
 });
 

@@ -394,6 +394,16 @@ describe('een melding in behandeling', () => {
     expect(bff.verzoeken.some((v) => v.pad.includes('/documenten'))).toBe(false);
   });
 
+  it.each([
+    [{ naam: 'Daan Vermeer' }, 'Vorige consulent: Daan Vermeer'],
+    [{ naam: null }, 'Vorige consulent: naam onbekend'],
+    [null, undefined],
+  ])('van wie de melding komt (R-010, AUD-067): %j', async (vorigeConsulent, tekst) => {
+    bff.routes['GET /api/meldingen/M-1'] = ok({ ...meldingInBehandeling, vorigeConsulent });
+    await open('M-1');
+    expect(screen.queryByText(/^Vorige consulent/)?.textContent).toBe(tekst);
+  });
+
   it('telt reacties en correctieverzoeken op dezelfde dag afzonderlijk per soort', async () => {
     const dag = '2026-11-15';
     const momenten = ['reactie', 'correctieverzoek', 'afhandeling'].map((soort) => ({ dag, soort }));
@@ -493,7 +503,7 @@ describe('een melding in behandeling', () => {
     expect(await takenrijen()).toEqual([['Overdracht', 'open', 'van niemand', '']]);
   });
 
-  it('een mogelijke dubbele persoon staat bij de taken, zonder link en zonder iets van de kandidaat (besluit 4)', async () => {
+  it('een mogelijke dubbele persoon staat bij de taken, met de weg naar Mijn taken en zonder iets van de kandidaat (R-006)', async () => {
     bff.routes['GET /api/meldingen/M-1'] = ok({
       ...meldingInBehandeling,
       taken: [
@@ -502,8 +512,9 @@ describe('een melding in behandeling', () => {
     });
     await open('M-1');
 
-    expect(await takenrijen()).toEqual([['Mogelijke dubbele persoon', 'open', 'van jou', 'Beoordelen kan nog niet.']]);
-    expect(within(screen.getByRole('table', { name: 'Taken bij melding 2026-000001' })).queryByRole('link')).toBeNull();
+    expect(await takenrijen()).toEqual([['Mogelijke dubbele persoon', 'open', 'van jou', 'Open in Mijn taken']]);
+    const naam = 'Open in Mijn taken, Mogelijke dubbele persoon bij melding 2026-000001';
+    expect(screen.getByRole('link', { name: naam }).getAttribute('href')).toBe('/taken#taak-t');
   });
 
   it('lukt /api/ik niet: van wie is onbekend, de rest van de zaak staat er', async () => {

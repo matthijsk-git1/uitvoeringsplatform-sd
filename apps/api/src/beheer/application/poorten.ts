@@ -101,8 +101,14 @@ export interface Inrichtingsrijen {
     readonly aanbieder: string;
     readonly categorie: string;
     readonly code: string;
+    /** De eigen laatste dag van het product, JJJJ-MM-DD, of null; die van de aanbieder staat bij de aanbieder. */
+    readonly laatsteDag: string | null;
   }[];
-  readonly aanbieders: readonly { readonly naam: string; readonly agbCode: string }[];
+  readonly aanbieders: readonly {
+    readonly naam: string;
+    readonly agbCode: string;
+    readonly laatsteDag: string | null;
+  }[];
   readonly bewaartermijnen: readonly {
     readonly domein: Domein;
     readonly nummer: string;

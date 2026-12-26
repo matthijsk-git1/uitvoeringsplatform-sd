@@ -33,7 +33,8 @@ wijst een zaak aan met het ID, en er is geen route die op nummer zoekt.
 - `GET /werkvoorraad` en `GET /meldingen/:id` (consulent, alleen toegewezen meldingen, audit per melding; na de eerste
   verstrekking van het verslag de termijnstatus `onderzoek uitgevoerd`, in de werkvoorraad onderaan, besluit 9; met
   een aanvraag loopt de beslistermijn: het veld `termijn` noemt welke termijn `einddatum` en `termijnstatus`
-  beschrijven, R-027; de detailroute geeft ook `cliënt`, naam en geboortedatum van de cliënt (R-052), de hulpvraag, of het onderzoek is uitgevoerd en de taken met hun
+  beschrijven, R-027; de detailroute geeft ook `cliënt`, naam en geboortedatum van de cliënt (R-052), `vorigeConsulent` (van wie de melding kwam: een naam, een onbekende
+  naam of null, R-010), de hulpvraag, of het onderzoek is uitgevoerd en de taken met hun
   afgeleide eigenaar, R-011, R-013, ADR-0029, en `bewaring`: de categorie uit het selectiebesluit, de grondslag, de
   laatste wijziging en de vroegste dag van vernietigen, afgeleid uit de audit, of null bij "geen categorie" (R-034,
   ADR-0040; migratie 0037); optioneel `?peildatum=JJJJ-MM-DD`, ADR-0015)
@@ -79,7 +80,7 @@ ADR-0020), behalve voor een inwoner: 403.
   een eigen auditregel als de melding niet in de lijst staat (R-021)
 - `POST /meldingen/:id/herverdelen` (teamleider van het team, met `van` (verplicht: bij wie de melding lag in de
   lijst, of null), `naar`, `reden`, `toelichting`; 404 of 422 met een auditregel, ook 422 als `naar` de huidige
-  consulent is, R-010; 409 met de reden `toewijzing veranderd` en een auditregel als de melding niet meer bij `van`
+  consulent is of als er een reden meekomt bij een melding zonder consulent, R-010; 409 met de reden `toewijzing veranderd` en een auditregel als de melding niet meer bij `van`
   ligt, besluit 11)
 - `POST /meldingen/:id/ander-team` (teamleider van het team, met `van` (verplicht, zoals hierboven), `naar` (het ID van het andere team), `reden`,
   `toelichting`; 200 met `melding` en `team`; 404, 409 en 422 met een auditregel, zoals bij herverdelen; R-010, AUD-017)
@@ -114,7 +115,7 @@ Beheer (rol `beheerder`, R-023, ADR-0035; als `teambeheer_<gemeente>`, `TEAMBEHE
 - `PUT /beheer/medewerkers/:medewerker/naam`
 - `GET /beheer/inrichting` (alleen lezen: `instelling`, leeg als ze ontbreekt, `voorzieningen`, `producten`, `aanbieders`, `bewaartermijnen`,
   `verdeelregels`, en `laatstGewijzigd` per onderdeel; doel `inrichting beheren`; een auditregel `raadplegen` op de inrichting en op elk team met een
-  verdeelregel op wijk; R-050, AUD-014)
+  verdeelregel op wijk; R-050, AUD-014). Een product en een aanbieder dragen `laatsteDag`, `null` zonder einde (AUD-071)
 
 Zonder de rol 403 zonder auditregel, een vormfout 400, onbekend 404 en een fout in de inhoud 422 met `reden`, beide
 met een auditregel `<handeling> geweigerd`; elke wijziging schrijft via de trigger van migratie 0026 de geschiedenis
@@ -123,10 +124,17 @@ en de auditregel met de beheerder als actor.
 ## Taken
 
 - `GET /taken` (consulent): de open taken van de meldingen die nu aan jou zijn toegewezen, de oudste eerst, met een
-  auditregel `raadplegen` per getoonde melding (W7, ADR-0029, aanvulling 2026-12-05)
+  auditregel `raadplegen` per getoonde melding (W7, ADR-0029, aanvulling 2026-12-05). Van een overdracht alleen de laatste per melding, met
+  `vorigeConsulent` (R-010, AUD-067)
 - `POST /meldingen/:id/taken/:taak/afhandelen` (de consulent van de melding handelt een taak `overdracht` af, met een
   auditregel `taak afhandelen`; 404 met een auditregel bij geen toegang of een andere soort, 409 als ze al is
   afgehandeld; R-010, besluit 6)
+- `GET /meldingen/:id/taken/:taak/vergelijking` (de consulent van de melding, bij een open taak `mogelijke dubbele persoon`): `voornamen`, `postcode`
+  en `huisnummer`, elk `gelijk`, `verschilt` of `onbekend`, en geen gegeven van de andere persoon; twee auditregels `raadplegen`, op de taak en op
+  die persoon; 404 en 409 zoals bij afhandelen (R-006, AUD-076)
+- `POST /meldingen/:id/taken/:taak/geen-dubbele` (dezelfde consulent legt vast dat het iemand anders is, met `reden`: `identiteit vastgesteld` of
+  `gegevens verschillen`); een auditregel `taak afhandelen`, en bij `gegevens verschillen` ook `raadplegen` op de andere persoon; 404 en 409 zoals bij afhandelen, 422 met `reden` (`reden ontbreekt`, `onbekende reden`
+  of `gegevens verschillen niet`) en een auditregel (R-006, AUD-076)
 - `POST /meldingen/:id/taken/:taak/opnieuw-versturen` (de consulent van de melding verstuurt de toewijzing opnieuw
   vanuit een open taak `retourbericht`: een nieuw bericht met een nieuwe identificatie en hetzelfde toewijzingsnummer,
   de taak afgehandeld en een auditregel `opnieuw versturen`; 404 met een auditregel bij geen toegang of een andere
@@ -141,7 +149,8 @@ en de auditregel met de beheerder als actor.
 Bij een teruggestuurde laatste aanbieding bevat de eigen regel in `GET /werkvoorraad` ook
 `besluitTeruggestuurd: true`. In `GET /taken` en `GET /meldingen/:id` staat dan een afgeleide taak
 `besluit teruggestuurd` tot opnieuw aanbieden. De reden staat alleen bij het besluit (ADR-0037, AUD-020). Wijzigde de gemeente na het aanbieden de
-toets of de ondertekening, dan staat er een afgeleide taak `besluit opnieuw aanbieden` (R-028, AUD-016).
+toets of de ondertekening, of stopt het product vóór de ingangsdatum, dan staat er een afgeleide taak `besluit opnieuw aanbieden` (R-028, AUD-016 en
+AUD-071).
 
 Een taak `retourbericht` noemt in `GET /taken` en bij de zaak de aanleiding en de retourcodes; een afgeronde melding
 met een open taak staat in `GET /teamwerkvoorraad` (onderaan, zonder termijn) en kan worden herverdeeld en
@@ -197,7 +206,8 @@ op het scherm stonden; `verslagversie` is `null` als er geen verslag stond. Is e
 verslag, of ontbreekt het veld, dan volgt 409 `verslag veranderd` met een auditregel en verandert er niets. Een nieuwe
 versie van het verslag laat een open aanbieding en haar goedkeuring vervallen (ADR-0037, aanvulling 2026-12-23). Hetzelfde geldt als de gemeente na het
 aanbieden de toets of de ondertekening wijzigde: goedkeuren, terugsturen en vaststellen geven dan 409 `inrichting veranderd` (aanvulling 2026-12-24).
-Het antwoord aan de consulent noemt in `vervallenDoor` welke van de twee het is.
+Stopt het product of de aanbieder vóór de ingangsdatum, dan is de reden `product beëindigd` (AUD-071); aanbieden geeft dan 422 met dezelfde reden.
+Het antwoord aan de consulent noemt in `vervallenDoor` welke van de drie redenen het is, en in `laatsteDag` de laatste dag waarop de voorziening nog kan ingaan (`null` zonder einde).
 
 De toets (R-029; rollen `toetser` en `besluitvormer`, op rol en doel zonder toewijzing):
 
@@ -359,7 +369,9 @@ Vaststellen:
   `beoordelingsversie`; rol `jeugdbesluitvormer`; nooit wie voorbereidde; het gezag opnieuw getoetst; in één
   transactie het besluit, het bericht voor de aanvrager en de toewijzing met één JW301). Stemde de ouder niet in met het portaal,
   of is het kind twaalf of ouder, dan alleen het besluit, en is `bezwaarTot` null: de consulent verstuurt het per post. 409
-  `inrichting veranderd` als de gemeente na het aanbieden wijzigde wie er ondertekent; de consulent leest dat in `inrichtingVeranderd`
+  `inrichting veranderd` als de gemeente na het aanbieden wijzigde wie er ondertekent; de consulent leest dat in `inrichtingVeranderd`. 409
+  `product beëindigd` als de aanbieder of het product vóór de ingangsdatum stopt; de consulent leest dat in `productBeeindigd`, en elke aanbieder in
+  `aanbieders` draagt `laatsteDag` (AUD-071). Aanbieden geeft dan 422 met dezelfde reden
 - `POST /jeugd/besluiten/:id/terugsturen` (`versie`, `beoordelingsversie` en `reden`; rol `jeugdbesluitvormer`; nooit wie voorbereidde):
   terug naar de consulent, 200 met `id`. 422 `reden ontbreekt`, `reden te lang` of `eigen zaak`; 409 als het niet meer wacht of een
   versie veranderde, met `teruggestuurd` als een ander het al terugstuurde. De consulent leest de reden in `teruggestuurd` bij `GET

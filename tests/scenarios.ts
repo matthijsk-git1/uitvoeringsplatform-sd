@@ -133,6 +133,7 @@ export const UITGEVOERD: readonly string[] = [
   'Een correctie verwerken terwijl het concept intussen elders is opgeslagen, kan niet', // zaak-voorbereiden.feature (R-011, R-013; goedgekeurd door Matthijs op 2026-12-08)
   'De consulent bereidt het gesprek voor met alleen de eigen melding',
   'De consulent ziet op de eigen zaak van wie die is', // R-052 (AUD-019)
+  'De consulent legt vast dat een mogelijke dubbele persoon iemand anders is', // R-006 (AUD-076)
   'Een eerdere melding van dezelfde inwoner is niet zichtbaar',
   'Verstrekt op de laatste dag van de termijn is binnen de termijn',
   'Verstrekt een dag na de termijn is na de termijn',
@@ -148,6 +149,7 @@ export const UITGEVOERD: readonly string[] = [
   'Herverdelen naar de consulent die de melding al heeft, kan niet',
   'Na herverdelen kan de vorige consulent de melding niet meer inzien',
   'Na herverdelen staat de melding niet meer in de werkvoorraad van de vorige consulent',
+  'Na twee keer herverdelen is er één open taak, met de vorige consulent',
   // berichten-en-kennisgeving.feature (R-008, R-021; ADR-0031; goedgekeurd door Matthijs op 2026-12-08)
   'De inwoner opent de ontvangstbevestiging bij de berichten',
   'Een inwoner kan het bericht van een ander niet openen',
@@ -238,6 +240,7 @@ export const UITGEVOERD: readonly string[] = [
   'De andere ouder heeft bezwaar',
   'Een toekenning van jeugdhulp vaststellen en bekendmaken',
   'Een besluit over jeugdhulp terugsturen naar de consulent',
+  'Een aanbieder van jeugdhulp stopt terwijl het besluit wacht',
   'De e-mail over het besluit noemt het kind en Jeugd niet',
   'Een besluit over jeugdhulp dat nog op de post moet, is niet bekendgemaakt',
   'Een besluit over jeugdhulp per post bekendmaken',
@@ -381,6 +384,7 @@ export const ALLEEN_VIA_DE_API: Readonly<Record<string, string>> = {
   'Zonder uitkomst over de andere ouder komt er geen besluit': JEUGD_SCHERM_ELDERS,
   'De andere ouder heeft bezwaar': JEUGD_SCHERM_ELDERS,
   'Een besluit over jeugdhulp terugsturen naar de consulent': JEUGD_SCHERM_ELDERS,
+  'Een aanbieder van jeugdhulp stopt terwijl het besluit wacht': JEUGD_SCHERM_ELDERS,
   'De e-mail over het besluit noemt het kind en Jeugd niet': JEUGD_ZONDER_SCHERM,
   'Een besluit over jeugdhulp dat nog op de post moet, is niet bekendgemaakt': JEUGD_SCHERM_ELDERS,
   'Een besluit over jeugdhulp per post bekendmaken': JEUGD_SCHERM_ELDERS,

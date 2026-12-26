@@ -205,8 +205,8 @@ describe('migratie 0065: de geschiedenis van de inrichting', () => {
       await trx.updateTable('aanbieder').set({ naam: 'Proefaanbieder' }).where('id', '=', id).execute();
       await trx.deleteFrom('aanbieder').where('id', '=', id).execute();
       expect((await geschiedenis(trx, 'aanbieder')).map(({ soort, oud, nieuw }) => ({ soort, oud, nieuw }))).toEqual([
-        { soort: 'toevoegen', oud: null, nieuw: rij },
-        { soort: 'verwijderen', oud: rij, nieuw: null },
+        { soort: 'toevoegen', oud: null, nieuw: { ...rij, laatste_dag: null } },
+        { soort: 'verwijderen', oud: { ...rij, laatste_dag: null }, nieuw: null },
       ]);
       expect((await audit(trx, 'aanbieder')).map((a) => a.handeling)).toEqual(['toevoegen', 'verwijderen']);
     });
@@ -309,7 +309,7 @@ describe('migratie 0065: de geschiedenis van de inrichting', () => {
           tabel: 'aanbieder',
           object: id,
           oud: null,
-          nieuw: rij,
+          nieuw: { ...rij, laatste_dag: null },
         },
       ]);
       const instelling = await over.where('tabel', '=', 'gemeente_instelling').execute();

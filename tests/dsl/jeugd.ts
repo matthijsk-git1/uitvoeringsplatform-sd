@@ -221,6 +221,14 @@ export const ProbeerDeToekenningVanJeugdhulpVastTeStellen = () =>
     weigering = 'geweigerd' in uitkomst ? uitkomst : { geweigerd: '(niet geweigerd)' };
   });
 
+/** De dag vóór elke ingangsdatum die de drivers gebruiken: het aangeboden besluit gaat over hulp van daarna. */
+const LAATSTE_DAG = '2027-01-31';
+
+export const LaatDeJeugdhulpaanbiederStoppen = (gemeente: string) =>
+  Interaction.where(`#actor legt de laatste dag van de jeugdhulpaanbieders van ${gemeente} vast`, (actor) =>
+    BeheerJeugdtestgegevens.as(actor).laatAanbiedersStoppen(gemeente, LAATSTE_DAG),
+  );
+
 export const StuurDeToekenningVanJeugdhulpTerug = (reden: string) =>
   Interaction.where(`#actor stuurt de toekenning van jeugdhulp terug met de reden ${reden}`, (actor) =>
     WerkMetJeugd.as(actor).stuurBesluitTerug(nummerVanDeAanvraag(), reden),

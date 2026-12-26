@@ -84,6 +84,7 @@ function opzet(nu: string) {
         documenttijden: [],
         hulpvraag: null,
         eersteVerstrekking: opslag.versies.get('V-1')?.[0]?.verstrektOp ?? null,
+        toewijzingen: [],
         taken: opslag.taken.map((t) => ({
           id: `taak-${t.correctieverzoek}`,
           soort: 'correctieverzoek' as const,

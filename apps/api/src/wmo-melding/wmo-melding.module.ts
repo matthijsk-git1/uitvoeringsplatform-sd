@@ -53,6 +53,7 @@ import { ConceptBijwerken, ConceptInzien } from './application/verslag-opstellen
 import { VersieVerschillenInzien } from './application/versie-verschillen.js';
 import { VerslagReageren } from './application/verslag-reageren.js';
 import { VerslagVerstrekken } from './application/verslag-verstrekken.js';
+import { DubbelePersoonBeoordelen } from './application/dubbele-persoon-beoordelen.js';
 import { OverdrachtAfhandelen } from './application/overdracht-afhandelen.js';
 import { Bewaringlezer } from './application/bewaring.js';
 import { TakenBekijken } from './application/taken-bekijken.js';
@@ -159,6 +160,12 @@ import { verdeelNaOntvangst } from './verdelen-na-ontvangst.js';
       provide: OverdrachtAfhandelen,
       useFactory: (databases: GemeenteDatabases) =>
         new OverdrachtAfhandelen(new TaakOpslag(databases), () => nuAlsTijdstip()),
+      inject: [GemeenteDatabases],
+    },
+    {
+      provide: DubbelePersoonBeoordelen,
+      useFactory: (databases: GemeenteDatabases) =>
+        new DubbelePersoonBeoordelen(new TaakOpslag(databases), () => nuAlsTijdstip()),
       inject: [GemeenteDatabases],
     },
     {

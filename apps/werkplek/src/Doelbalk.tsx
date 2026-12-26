@@ -43,7 +43,7 @@ export const DOELEN = {
       'Je ziet de open taken bij de meldingen die aan jou zijn toegewezen, voor het onderzoek na de melding ' +
       '(Wmo 2015, art. 5.1.1 lid 1). Elke melding in de lijst telt als een raadpleging.',
     audit:
-      'Deze raadpleging komt met dit doel in de audittrail; een overdracht afhandelen ook. ' +
+      'Deze raadpleging komt met dit doel in de audittrail; een overdracht afhandelen of een mogelijke dubbele persoon beoordelen ook. ' +
       'Een toewijzing opnieuw versturen of een taak retourbericht afhandelen komt erin met het doel besluit voorbereiden.',
   },
   // GET /meldingen/:id/beschikking/momenten is een afzonderlijke raadpleging op verzoek (ADR-0037).

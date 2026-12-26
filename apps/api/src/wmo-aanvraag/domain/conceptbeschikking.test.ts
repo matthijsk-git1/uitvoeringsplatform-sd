@@ -9,6 +9,7 @@ import {
   REDEN_NIET_VIA_BERICHTENVERKEER_MAX,
   isOpHuidigeInrichting,
   isOpLaatsteVerslag,
+  redenVervallen,
   standVan,
   toetsConceptinvoer,
   vasteBlokken,
@@ -152,8 +153,10 @@ describe('R-029 de stand, afgeleid', () => {
     uitkomst: null,
     opLaatsteVerslag: true,
     opHuidigeInrichting: true,
+    productBeeindigd: false,
   } as const;
   const nieuwVerslag = { ...basis, aangeboden: true, opLaatsteVerslag: false } as const;
+  const gestopt = { ...basis, aangeboden: true, productBeeindigd: true } as const;
   const andereInrichting = { ...basis, aangeboden: true, opHuidigeInrichting: false } as const;
 
   it.each([
@@ -195,6 +198,12 @@ describe('R-029 de stand, afgeleid', () => {
       { ...andereInrichting, vastgesteld: true },
       'vastgesteld, nog te versturen',
     ],
+    ['GC-248: goedgekeurd, daarna stopt het product', { ...gestopt, uitkomst: 'goedgekeurd' }, 'aanbieding vervallen'],
+    ['zonder toets, daarna stopt het product', { ...gestopt, toets: 'nooit' }, 'aanbieding vervallen'],
+    ['teruggestuurd, daarna stopt het product', { ...gestopt, uitkomst: 'teruggestuurd' }, 'teruggestuurd'],
+    ['een gestopt product in een concept', { ...gestopt, aangeboden: false }, 'concept'],
+    ['een product stopt na het vaststellen', { ...gestopt, vastgesteld: true }, 'vastgesteld, nog te versturen'],
+    ['een product stopt na het bekendmaken', { ...gestopt, bekendgemaakt: true }, 'bekendgemaakt'],
     [
       'GC-203: ingetrokken, wat er ook al lag',
       { ...nieuwVerslag, ingetrokken: true, uitkomst: 'teruggestuurd' },
@@ -202,6 +211,19 @@ describe('R-029 de stand, afgeleid', () => {
     ],
   ] as const)('%s: %j is %s', (_naam, verloop, stand) => {
     expect(standVan(verloop)).toBe(stand);
+  });
+
+  it.each([
+    ['niets veranderde', {}, null],
+    [
+      'alles veranderde',
+      { opLaatsteVerslag: false, productBeeindigd: true, opHuidigeInrichting: false },
+      'verslag veranderd',
+    ],
+    ['het product en de inrichting', { productBeeindigd: true, opHuidigeInrichting: false }, 'product beëindigd'],
+    ['alleen de inrichting', { opHuidigeInrichting: false }, 'inrichting veranderd'],
+  ] as const)('waarom een aanbieding vervalt: %s', (_naam, anders, reden) => {
+    expect(redenVervallen({ ...basis, ...anders })).toBe(reden);
   });
 
   it.each([

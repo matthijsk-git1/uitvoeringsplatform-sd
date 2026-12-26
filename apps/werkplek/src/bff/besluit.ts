@@ -109,7 +109,9 @@ const metAanvraagSchema = z.object({
   /** Null zolang er geen concept is opgeslagen. */
   stand: standSchema.nullable(),
   /** Alleen in de stand `aanbieding vervallen`: wat er na het aanbieden veranderde. */
-  vervallenDoor: z.enum(['verslag veranderd', 'inrichting veranderd']).nullable(),
+  vervallenDoor: z.enum(['verslag veranderd', 'product beëindigd', 'inrichting veranderd']).nullable(),
+  /** De laatste dag waarop de voorziening nog kan ingaan, omdat het product of de aanbieder stopt; null zonder einde (R-028). */
+  laatsteDag: z.string().nullable(),
   vast: vastSchema,
   concept: conceptSchema.nullable(),
   /**

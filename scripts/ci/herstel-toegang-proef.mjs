@@ -53,8 +53,8 @@ async function gebruik() {
   const { BeheerOpslag } = await van('beheer/adapters/database/beheer-opslag.js');
   const { kiesGezagsbron } = await van('personen/adapters/gezagsbron-keuze.js');
   const { GesimuleerdeBrp } = await van('personen/adapters/gesimuleerde-brp.js');
-  // Een vaste dag: Kyona en Esmee zijn dan jonger dan twaalf (R-039).
-  let klok = Date.parse('2027-02-10T09:00:00Z');
+  // Een vaste dag: Kyona en Esmee zijn dan jonger dan twaalf (R-039). Wat na de beginstand gebeurt, is ook later op die dag.
+  let klok = Date.parse(actie === 'beginstand' ? '2027-02-10T09:00:00Z' : '2027-02-10T10:00:00Z');
   const nu = () => new Date((klok += 1000)).toISOString();
   const vandaag = () => '2027-02-10';
   const jeugd = new JeugdOpslag(databases);
@@ -87,7 +87,7 @@ const ouder = (p) => ({ id: `inlog-${p.voornamen}`, gemeente, rollen: ['inwoner'
 const tess = medewerker('tess', 'teamleider', 'jeugdteamleider');
 const tom = medewerker('tom', 'teamleider', 'jeugdteamleider');
 const joost = medewerker('joost', 'consulent', 'jeugdconsulent');
-const olga = medewerker('olga', 'jeugdteamleider');
+const olga = medewerker('olga', 'teamleider', 'jeugdteamleider');
 const jasmijn = medewerker('jasmijn', 'consulent', 'jeugdconsulent');
 const bram = medewerker('bram', 'beheerder');
 
@@ -120,7 +120,7 @@ async function beginstand() {
     db,
   );
   await sql`insert into melding (id, meldingsdatum, team, toegewezen_aan) values ('M-1', '2027-01-11', 'proef-wmo', 'joost'),
-    ('M-2', '2027-01-12', 'proef-wmo', 'jasmijn'), ('M-3', '2027-01-13', 'proef-wmo', 'joost')`.execute(db);
+    ('M-2', '2027-01-12', 'proef-wmo', 'jasmijn'), ('M-3', '2027-01-13', 'proef-wmo', null)`.execute(db);
   for (const [id, p] of [
     ['karolien', T.karolien],
     ['edwina', T.edwina],
@@ -140,11 +140,12 @@ async function beginstand() {
     await u.verdelen.wijsToe(tom, id, { van: null, naar: 'joost' });
     await u.zaken.pakOp(joost, id);
   }
+  await u.herverdelen.herverdeel(tom, 'M-3', { van: null, naar: 'joost' });
   await u.gezag.blokkeer(joost, 'JA-3', { reden: 'onduidelijk wie het gezag heeft' });
 }
 
 // Karolien wordt geblokkeerd en de blokkade van Ewald opgeheven; de zaken van Joost gaan naar Jasmijn, en twee ervan naar een team dat
-// er nog niet was: M-3 en JA-4, en die laatste wijst Olga daar toe aan Ilse. Joost en Tess gaan uit de teams; Nadia komt erbij, als
+// er nog niet was: M-3 en JA-4. Olga wijst ze daar toe aan Ilse, zonder reden. Joost en Tess gaan uit de teams; Nadia komt erbij, als
 // consulent en als de nieuwe teamleider van het kleine team.
 async function naBackUp() {
   const u = await gebruik();
@@ -157,11 +158,15 @@ async function naBackUp() {
   await sql`insert into team (id, naam, domein) values ('proef-oost', 'Proef Oost', 'wmo'),
     ('proef-jeugd-oost', 'Proef Jeugd Oost', 'jeugd')`.execute(db);
   await sql`insert into teamlid (team, medewerker, rol) values ('proef-oost', 'olga', 'teamleider'),
+    ('proef-oost', 'ilse', 'consulent'),
     ('proef-jeugd-oost', 'olga', 'jeugdteamleider'), ('proef-jeugd-oost', 'ilse', 'jeugdconsulent')`.execute(db);
   const reden = 'hoort bij een ander team';
   await u.anderTeam.draagOver(tom, 'M-3', { van: 'joost', naar: 'proef-oost', reden });
   await u.verdelen.naarAnderTeam(tom, 'JA-4', { van: 'joost', naar: 'proef-jeugd-oost', reden });
   await u.verdelen.wijsToe(olga, 'JA-4', { van: null, naar: 'ilse' });
+  await u.herverdelen.herverdeel(olga, 'M-3', { van: null, naar: 'ilse' });
+  // Postgres hergebruikt vrijgekomen ruimte: een latere rij kan dus vóór een eerdere staan. Hier staat de overdracht na de toewijzing.
+  await sql`update toewijzing set actor = actor where melding = 'M-3' and soort = 'ander team'`.execute(db);
   await sql`insert into medewerker (id, weergavenaam) values ('nadia', 'Nadia')`.execute(db);
   await sql`insert into teamlid (team, medewerker, rol) values ('proef-wmo', 'nadia', 'consulent'),
     ('proef-klein', 'nadia', 'teamleider')`.execute(db);

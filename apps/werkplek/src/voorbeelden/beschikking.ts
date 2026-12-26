@@ -69,6 +69,7 @@ export const zonderConcept: BeschikkingMetAanvraag = {
   toets: 'altijd',
   stand: null,
   vervallenDoor: null,
+  laatsteDag: null,
   vast,
   concept: null,
   kanaal: 'portaal',
@@ -130,6 +131,14 @@ export const vervallenDoorInrichting: BeschikkingMetAanvraag = {
   ...conceptVolledig,
   stand: 'aanbieding vervallen',
   vervallenDoor: 'inrichting veranderd',
+};
+
+/** Na het aanbieden legde de gemeente een laatste dag vast voor het product, vóór de ingangsdatum (R-028, AUD-071). */
+export const vervallenDoorProduct: BeschikkingMetAanvraag = {
+  ...conceptVolledig,
+  stand: 'aanbieding vervallen',
+  vervallenDoor: 'product beëindigd',
+  laatsteDag: '2026-11-30',
 };
 
 /** Een gemeente zonder toets vooraf: na het aanbieden wacht de beschikking meteen op vaststellen. */

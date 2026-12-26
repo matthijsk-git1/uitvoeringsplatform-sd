@@ -167,6 +167,8 @@ export abstract class BeheerJeugdtestgegevens extends Ability {
   abstract laatDeGezagsbronZeggen(kind: string, gezag: Gezag): Promise<void>;
   /** Zet in de administratie van de gemeente een andere geboortedatum (JJJJ-MM-DD); `ruimOp` zet de oude terug. */
   abstract geefGeboortedatum(kind: string, geboortedatum: string): Promise<void>;
+  /** De laatste dag waarop hulp van deze aanbieders nog kan ingaan (JJJJ-MM-DD); `ruimOp` zet de oude terug. */
+  abstract laatAanbiedersStoppen(gemeente: string, laatsteDag: string): Promise<void>;
   abstract wijsToe(gemeente: string, aanvraag: string, consulent: string): Promise<void>;
   abstract aantalAanvragenVoor(kind: string): Promise<number>;
   abstract stuurDeNagebootsteKeten(gemeente: string, aanvraag: string, gedrag: Jeugdketengedrag): Promise<void>;

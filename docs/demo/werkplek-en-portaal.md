@@ -86,11 +86,11 @@ schone start: `pnpm infra:down` en dan opnieuw `pnpm lokaal`.
    een lange willekeurige code. De doelbalk zegt "Doel: termijnen bewaken". In de kop: Teamwerkvoorraad en Werk
    overdragen.
 2. Bij de melding van Kees: **Toewijzen**. Onder de lijst komt het formulier: de consulenten van het standaardteam
-   op naam (Daan Synthetisch, Fatima Synthetisch), de reden en de toelichting.
-3. Laat eerst de reden leeg en kies **Bevestigen**: de API weigert (422, met een auditregel). Bovenaan het formulier
-   staat "Toewijzen is niet gelukt. Kijk bij het veld wat er mist.", en bij het veld "Kies een reden." Het scherm
+   op naam (Daan Synthetisch, Fatima Synthetisch). Een reden vraagt het scherm niet, want de melding ligt nog bij niemand (R-010).
+3. Kies eerst niemand en dan **Bevestigen**: de API weigert (422, met een auditregel). Bovenaan het formulier
+   staat "Toewijzen is niet gelukt. Kijk bij het veld wat er mist.", en bij het veld "Kies een consulent." Het scherm
    toetst niets zelf (beslispunt D in het plan voor herverdelen).
-4. Kies **Fatima Synthetisch**, reden **Te hoge belasting** (of **Anders**, met een toelichting) en **Bevestigen**.
+4. Kies **Fatima Synthetisch** en **Bevestigen**.
    De lijst wordt opnieuw opgehaald en zegt naar wie de melding ging; in de kolom Toegewezen staat nu Fatima.
 5. **Uitloggen.**
 
@@ -436,7 +436,7 @@ Op een database waarin Kees al eerder meldde (een volume van een vorige `pnpm lo
     (scenario 9, alleen via de API);
   - de taak "mogelijke dubbele persoon" (#354): die ontstaat alleen bij een nieuwe persoon zonder BSN die lijkt op
     iemand die de gemeente al kent (`persoon-koppelen.ts`), en de schermen van de demo maken geen persoon zonder BSN.
-    De zaak en Mijn taken tonen dan alleen dat de taak er is;
+    De taak beoordelen (R-006, AUD-076) staat daarom alleen in de specificaties;
   - de feestdagen van 2028 (#387): een melding vanaf 2027-11-20 krijgt weer een einde van het onderzoek. Een melding
     krijgt in de demo altijd de datum van vandaag, dus dat zie je pas vanaf die dag;
   - een bericht bij een gedeeld verslag: dat is er niet (open vraag bij R-014).

@@ -100,7 +100,8 @@ describe('een melding naar een ander team (R-010, AUD-017)', () => {
     const verdeeld = await new MeldingVerdelen(opslag, () => NU).verdeel(vlietdorp, 'M-1');
     expect(verdeeld.uitkomst).toBe('al verdeeld');
     const herverdelen = new MeldingHerverdelen(opslag, () => NU);
-    const poging = { van: null, naar: 'C-20', reden: 'anders', toelichting: 'Kwam uit Team Noord' };
+    // Zonder reden: na de overdracht is er niemand van wie de melding weggaat (AUD-067).
+    const poging = { van: null, naar: 'C-20' };
     expect(String(statusVoorWeigering(await fout(herverdelen.herverdeel(tara, 'M-1', poging))))).toBe('404');
     await herverdelen.herverdeel(zoe, 'M-1', poging);
     expect(opslag.meldingen[0]?.toegewezenAan).toBe('C-20');

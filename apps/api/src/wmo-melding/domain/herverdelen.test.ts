@@ -5,6 +5,8 @@ import {
   naarHuidigeConsulent,
   overdrachtAanZelfde,
   toetsReden,
+  toetsRedenBijToewijzing,
+  vorigeConsulent,
 } from './herverdelen.js';
 
 describe('R-010 reden bij herverdelen en overdragen (C-R05)', () => {
@@ -78,5 +80,46 @@ describe('R-010 invoerfout: naar wie het werk al heeft (besluit eigenaar 2026-11
   it('overdragen met van gelijk aan naar is een invoerfout; aan een ander niet', () => {
     expect(overdrachtAanZelfde('C-15', 'C-15')).toBe(true);
     expect(overdrachtAanZelfde('C-15', 'C-20')).toBe(false);
+  });
+});
+
+describe('R-010: van wie de melding komt (AUD-067)', () => {
+  const [fatima, daan, vertrokken] = [
+    { consulent: 'C-15', naam: 'Fatima' },
+    { consulent: 'C-20', naam: 'Daan' },
+    { consulent: 'C-9', naam: null },
+  ];
+
+  it('de laatste in de geschiedenis die haar nu niet heeft', () => {
+    expect(vorigeConsulent([fatima, daan], 'C-20')).toEqual({ naam: 'Fatima' });
+    expect(vorigeConsulent([fatima, daan, fatima], 'C-15')).toEqual({ naam: 'Daan' });
+    // Na een overdracht aan een ander team heeft nog niemand haar.
+    expect(vorigeConsulent([fatima, daan], null)).toEqual({ naam: 'Daan' });
+  });
+
+  it('niemand had haar eerder: null; een onbekende naam is iets anders', () => {
+    expect(vorigeConsulent([], 'C-15')).toBeNull();
+    expect(vorigeConsulent([fatima], 'C-15')).toBeNull();
+    expect(vorigeConsulent([vertrokken, fatima], 'C-15')).toEqual({ naam: null });
+  });
+});
+
+describe('R-010: de reden bij wie de melding nu heeft (AUD-067)', () => {
+  it('heeft niemand haar, dan hoort er geen reden of toelichting bij', () => {
+    const geen = { geldig: true, reden: null, toelichting: null };
+    expect(toetsRedenBijToewijzing(null, undefined, undefined)).toEqual(geen);
+    expect(toetsRedenBijToewijzing(null, ' ', '')).toEqual(geen);
+    const fout = { geldig: false, fout: 'reden hoort niet bij een eerste toewijzing' };
+    expect(toetsRedenBijToewijzing(null, 'anders', undefined)).toEqual(fout);
+    expect(toetsRedenBijToewijzing(null, undefined, 'omdat')).toEqual(fout);
+  });
+
+  it('van de ene consulent naar de andere is ze verplicht', () => {
+    expect(toetsRedenBijToewijzing('C-15', undefined, undefined)).toEqual({ geldig: false, fout: 'reden ontbreekt' });
+    expect(toetsRedenBijToewijzing('C-15', 'afwezig', '')).toEqual({
+      geldig: true,
+      reden: 'afwezig',
+      toelichting: null,
+    });
   });
 });

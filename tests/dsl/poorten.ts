@@ -438,6 +438,12 @@ export abstract class WerkMetHetPlatform extends Ability {
    * taken raadpleegt alleen de meldingen die ze toont; een melding zonder open taak raadpleegt ze dus niet.
    */
   abstract openOverdrachtenInMijnTaken(melding: string): Promise<number>;
+  /** Per open overdracht van de melding in Mijn taken: de naam van de vorige consulent, of `null` als er geen is. */
+  abstract vorigeConsulentenInMijnTaken(melding: string): Promise<readonly (string | null)[]>;
+  /** Hoeveel open taken over een mogelijke dubbele persoon er bij de melding staan in Mijn taken (R-006). */
+  abstract mogelijkeDubbelen(melding: string): Promise<number>;
+  /** Vergelijkt, en legt dan vast dat het iemand anders is. Geeft wat de consulent van de vergelijking zag (R-006, AUD-076). */
+  abstract legGeenDubbeleVast(melding: string, reden: RedenGeenDubbele): Promise<VergelekenPersonen>;
   /** Wat er veranderde in een versie ten opzichte van de vorige, per onderwerp; geweigerd: versie 1 of geen toegang. */
   abstract verschillenIn(melding: string, versie: number): Promise<readonly VerschilInEenOnderwerp[] | 'geweigerd'>;
   /** Het verslag openen, zoals in de werkplek: de driver onthoudt het concept zoals de consulent het toen zag (B5). */
@@ -708,6 +714,15 @@ export interface Auditregel {
 }
 
 /** Testgegevens klaarzetten en de audittrail uitlezen, buiten de gebruikersinterface om. */
+/** Van een mogelijke dubbele persoon alleen of een gegeven gelijk is (R-006, AUD-076). */
+export type Overeenkomst = 'gelijk' | 'verschilt' | 'onbekend';
+export interface VergelekenPersonen {
+  readonly voornamen: Overeenkomst;
+  readonly postcode: Overeenkomst;
+  readonly huisnummer: Overeenkomst;
+}
+export type RedenGeenDubbele = 'identiteit vastgesteld' | 'gegevens verschillen';
+
 export abstract class BeheerTestgegevens extends Ability {
   abstract gemeentenBestaan(gemeenten: readonly string[]): Promise<void>;
   abstract consulentWerktVoor(consulent: string, gemeente: string): Promise<void>;
@@ -740,6 +755,11 @@ export abstract class BeheerTestgegevens extends Ability {
     consulent: string,
     opties: { readonly hulpvraag: boolean; readonly afgerond: boolean },
   ): Promise<void>;
+  /**
+   * De cliënt van de melding heeft geen BSN, en de gemeente kende al iemand met dezelfde achternaam, geboortedatum en voornamen op een ander
+   * adres: met de open taak die het koppelen dan maakt (R-006). Als testgegeven, want een melding zonder BSN kan nog niet via de API.
+   */
+  abstract cliëntLijktOpEenBekende(melding: string): Promise<void>;
   /** Versie 1 van het verslag, verstrekt op die dag om 10:00 Nederlandse tijd (R-013), als testgegeven (ADR-0015). */
   abstract verslagVerstrektOp(melding: string, dag: string): Promise<void>;
   /** Wat een melding herkenbaar maakt in een andere zaak: haar ID van de API en haar hulpvraag. */

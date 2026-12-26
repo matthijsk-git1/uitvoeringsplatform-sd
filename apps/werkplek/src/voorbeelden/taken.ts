@@ -14,6 +14,7 @@ export const takenVanElkeSoort: MijnTaken = {
       melding: 'M-1',
       zaaknummer: '2026-000001',
       correctieverzoek: null,
+      vorigeConsulent: { naam: 'Daan Vermeer' },
       sinds: '2026-11-12T09:15:00.000Z',
     },
     {
@@ -22,6 +23,7 @@ export const takenVanElkeSoort: MijnTaken = {
       melding: 'M-3',
       zaaknummer: '2026-000003',
       correctieverzoek: null,
+      vorigeConsulent: null,
       sinds: '2026-11-13T14:30:00.000Z',
     },
     {
@@ -30,6 +32,7 @@ export const takenVanElkeSoort: MijnTaken = {
       melding: 'M-1',
       zaaknummer: '2026-000001',
       correctieverzoek: 'CV-1',
+      vorigeConsulent: null,
       sinds: '2026-11-16T08:05:00.000Z',
     },
   ],
@@ -45,6 +48,7 @@ export const takenMetRetourbericht: MijnTaken = {
       zaaknummer: '2026-000001',
       correctieverzoek: null,
       retourbericht: { aanleiding: 'afgekeurd', retourcodes: ['0001'] },
+      vorigeConsulent: null,
       sinds: '2026-11-25T09:00:00.000Z',
     },
     {
@@ -54,6 +58,7 @@ export const takenMetRetourbericht: MijnTaken = {
       zaaknummer: '2026-000003',
       correctieverzoek: null,
       retourbericht: { aanleiding: 'uitgebleven', retourcodes: [] },
+      vorigeConsulent: null,
       sinds: '2026-11-27T08:00:00.000Z',
     },
   ],
@@ -69,6 +74,7 @@ export const takenNietVerzonden: MijnTaken = {
       zaaknummer: '2026-000004',
       correctieverzoek: null,
       retourbericht: { aanleiding: 'niet verzonden', retourcodes: [] },
+      vorigeConsulent: null,
       sinds: '2026-11-27T08:00:00.000Z',
     },
   ],

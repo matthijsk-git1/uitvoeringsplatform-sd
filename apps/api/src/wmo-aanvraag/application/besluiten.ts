@@ -4,6 +4,7 @@ import { MeldingNietGevonden } from '../../wmo-melding/application/melding-inzie
 import type { Medewerker } from '../../wmo-melding/application/poorten.js';
 import type { Doel } from '../../autorisatie/domain/doel.js';
 import { toetsDoel } from '../../autorisatie/domain/rol-doel.js';
+import { isGestopt } from '../../berichtenverkeer/domain/aanbod.js';
 import type { Onderwerp } from '../../wmo-melding/domain/verslag.js';
 import type { Bekendmakingskanaal } from '../domain/beschikking.js';
 import {
@@ -141,6 +142,7 @@ export class Besluiten {
           uitkomst: a.uitkomst,
           opHuidigeInrichting: isOpHuidigeInrichting(a.inrichting, instelling),
           opLaatsteVerslag: isOpLaatsteVerslag(a.verslagversie, verslagversies.get(a.melding)),
+          productBeeindigd: isGestopt(a.laatsteDag, a.ingangsdatum),
         });
         const doel = doelBij(medewerker, stand);
         if (doel === undefined || (stand !== 'wacht op toets' && stand !== 'wacht op vaststellen')) continue;

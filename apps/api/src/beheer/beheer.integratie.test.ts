@@ -436,6 +436,7 @@ describe('de inrichting bekijken als teambeheer_<gemeente> (R-050, AUD-014)', ()
       aanbieder: 'Aanbieder Vlietdorp (synthetisch)',
       categorie: '45',
       code: 'VJ45',
+      laatsteDag: null,
     });
     expect(inrichting.voorzieningen).toContainEqual({ domein: 'wmo', naam: 'begeleiding' });
     expect(inrichting.bewaartermijnen.map((b) => [b.domein, b.nummer, b.jaren])).toEqual([

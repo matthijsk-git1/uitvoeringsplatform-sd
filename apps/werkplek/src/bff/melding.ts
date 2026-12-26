@@ -14,6 +14,10 @@ const onderzoekSchema = z.object({
   binnenTermijn: z.enum(['ja', 'nee']).nullable(),
 });
 
+/** De vorige consulent (R-010, AUD-067): alleen de naam, of null als de gemeente die niet kent. */
+export const vorigeConsulentSchema = z.object({ naam: z.string().nullable() });
+export type VorigeConsulent = z.infer<typeof vorigeConsulentSchema>;
+
 /** Een taak bij de melding (ADR-0029): de eigenaar is afgeleid in de API, het scherm toont hem (nog) niet. */
 const taakSchema = z.object({
   id: z.string(),
@@ -65,6 +69,8 @@ export const meldingSchema = werkvoorraadregelSchema.extend({
   aanvraagdatum: z.string().nullable(),
   eindeOnderzoekstermijn: z.string().nullable(),
   onderzoek: onderzoekSchema,
+  /** Van wie de melding kwam (R-010, AUD-067); null als er nog niemand was. */
+  vorigeConsulent: vorigeConsulentSchema.nullable(),
   taken: z.array(taakSchema),
   bewaring: bewaringSchema.nullable(),
 });

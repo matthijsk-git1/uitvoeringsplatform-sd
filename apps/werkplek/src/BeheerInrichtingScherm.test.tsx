@@ -67,14 +67,11 @@ describe('de inrichting van de gemeente', () => {
       ['hulp bij het huishouden', 'Wmo'],
       ['ambulante jeugdhulp', 'Jeugd'],
     ]);
-    expect((await rijen('Producten')).at(-1)).toEqual([
-      'ambulante jeugdhulp',
-      'Jeugd',
-      'Aanbieder Vlietdorp (synthetisch)',
-      '45',
-      'VJ45',
+    expect((await rijen('Producten')).slice(1)).toEqual([
+      ['hulp bij het huishouden', 'Wmo', 'Aanbieder Vlietdorp (synthetisch)', '01', 'VH01', '31 december 2026'],
+      ['ambulante jeugdhulp', 'Jeugd', 'Aanbieder Vlietdorp (synthetisch)', '45', 'VJ45', 'Geen'],
     ]);
-    expect(await rijen('Aanbieders')).toEqual([['Aanbieder Vlietdorp (synthetisch)', '00000001']]);
+    expect(await rijen('Aanbieders')).toEqual([['Aanbieder Vlietdorp (synthetisch)', '00000001', 'Geen']]);
     expect((await rijen('Bewaartermijnen'))[0]).toEqual([
       'Wmo-voorziening verstrekt',
       'Wmo',

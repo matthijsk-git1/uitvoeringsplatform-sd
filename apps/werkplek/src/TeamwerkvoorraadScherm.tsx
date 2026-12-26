@@ -295,7 +295,7 @@ export function TeamwerkvoorraadScherm({ peildatum }: { peildatum: string | unde
                           woord="melding"
                           verstuur={herverdeel}
                           verstuurNaarTeam={naarAnderTeam}
-                          metReden
+                          metReden={m.toegewezenAan !== null}
                           gevolg="De consulent krijgt een taak voor de overdracht."
                           termijn={termijnBijVerdelen(m)}
                           namen={namen}

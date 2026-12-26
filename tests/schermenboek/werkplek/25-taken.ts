@@ -5,6 +5,7 @@ import {
   takenNietVerzonden,
   takenVanElkeSoort,
 } from '../../../apps/werkplek/src/voorbeelden/taken.ts';
+import { verhuisd } from '../../../apps/werkplek/src/voorbeelden/vergelijking.ts';
 import { ok, PEILDATUM, type Scherm } from '../scherm.ts';
 
 // Mijn taken (W7): de open taken van de meldingen die aan jou zijn toegewezen, met soort, melding, aanleiding en sinds
@@ -20,6 +21,19 @@ export const scherm: Scherm = {
       adres: `/taken?peildatum=${PEILDATUM}`,
       bff: { 'GET /api/taken': ok(takenVanElkeSoort) },
       klaar: (pagina) => pagina.getByRole('table', { name: /^Mijn taken/ }),
+    },
+    {
+      naam: 'dubbele-persoon-beoordelen',
+      beschrijving:
+        'Een mogelijke dubbele persoon beoordelen: alleen wat gelijk is en wat verschilt, geen gegevens (R-006)',
+      adres: `/taken?peildatum=${PEILDATUM}`,
+      bff: {
+        'GET /api/taken': ok(takenVanElkeSoort),
+        'GET /api/meldingen/M-3/taken/T-2/vergelijking': ok(verhuisd),
+      },
+      handeling: (pagina) =>
+        pagina.getByRole('button', { name: 'Mogelijke dubbele persoon bij melding 2026-000003 beoordelen' }).click(),
+      klaar: (pagina) => pagina.getByRole('group', { name: 'Waarom is het iemand anders?' }),
     },
     {
       naam: 'overdracht-afgehandeld',

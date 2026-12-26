@@ -119,6 +119,9 @@ export function JeugdVaststellenScherm({ id }: { id: string }) {
     if (uitkomst.soort === 'past niet' && uitkomst.reden === 'inrichting veranderd') {
       return `${nietGedaan}: de gemeente heeft intussen gewijzigd wie het besluit ondertekent. De consulent biedt het opnieuw aan; daarna staat het weer bij de besluiten.`;
     }
+    if (uitkomst.soort === 'past niet' && uitkomst.reden === 'product beëindigd') {
+      return `${nietGedaan}: de aanbieder of het product stopt vóór de ingangsdatum. De consulent past het concept aan en biedt het opnieuw aan; daarna staat het weer bij de besluiten.`;
+    }
     if (uitkomst.soort === 'past niet' && uitkomst.reden === 'beoordeling veranderd') {
       return `${nietGedaan}: de consulent heeft de beoordeling intussen veranderd. Lees haar opnieuw voordat je ${voordatJe}.`;
     }

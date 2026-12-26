@@ -1548,6 +1548,42 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Besluit over bijzondere bijstand voorbereiden, Bekendgemaakt in het portaal, met de laatste dag voor bezwaar](werkplek/bijstand-besluit--bekendgemaakt.png)
 
+### Besluiten bijzondere bijstand
+
+#### Wat op vaststellen wacht, met de uiterste datum van het besluit; geen naam en geen bedrag
+
+![Besluiten bijzondere bijstand, Wat op vaststellen wacht, met de uiterste datum van het besluit; geen naam en geen bedrag](werkplek/bijstand-besluiten--gevuld.png)
+
+#### Er wacht niets
+
+![Besluiten bijzondere bijstand, Er wacht niets](werkplek/bijstand-besluiten--leeg.png)
+
+### Besluit over bijzondere bijstand vaststellen
+
+#### Een toekenning voor een inwoner die voor het portaal koos: vaststellen maakt haar meteen bekend
+
+![Besluit over bijzondere bijstand vaststellen, Een toekenning voor een inwoner die voor het portaal koos: vaststellen maakt haar meteen bekend](werkplek/bijstand-vaststellen--toekenning.png)
+
+#### De vraag vóór het vaststellen: dit is niet terug te draaien
+
+![Besluit over bijzondere bijstand vaststellen, De vraag vóór het vaststellen: dit is niet terug te draaien](werkplek/bijstand-vaststellen--bevestiging.png)
+
+#### Een afwijzing zonder berekening en zonder documenten; de consulent verstuurt haar per post
+
+![Besluit over bijzondere bijstand vaststellen, Een afwijzing zonder berekening en zonder documenten; de consulent verstuurt haar per post](werkplek/bijstand-vaststellen--afwijzing-per-post.png)
+
+#### Terugsturen zonder te schrijven wat er mankeert, kan niet
+
+![Besluit over bijzondere bijstand vaststellen, Terugsturen zonder te schrijven wat er mankeert, kan niet](werkplek/bijstand-vaststellen--terugsturen.png)
+
+#### De afwijzing rust op een gegeven van de gemeente: laat de inwoner misschien eerst reageren
+
+![Besluit over bijzondere bijstand vaststellen, De afwijzing rust op een gegeven van de gemeente: laat de inwoner misschien eerst reageren](werkplek/bijstand-vaststellen--eerst-reageren.png)
+
+#### De besluitvormer werkte zelf aan de aanvraag: een ander stelt vast
+
+![Besluit over bijzondere bijstand vaststellen, De besluitvormer werkte zelf aan de aanvraag: een ander stelt vast](werkplek/bijstand-vaststellen--eigen-zaak.png)
+
 ### Contactmoment
 
 #### Het lege formulier, met de uitleg en de doelbalk

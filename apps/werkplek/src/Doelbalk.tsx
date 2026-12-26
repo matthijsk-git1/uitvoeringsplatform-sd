@@ -255,6 +255,14 @@ export const DOELEN = {
       'Je bereidt het besluit over bijzondere bijstand voor (Participatiewet, art. 35 lid 1). Een ander stelt het vast.',
     audit: 'Openen, opslaan, aanbieden en versturen komen met dit doel in de audittrail, zonder bedrag of motivering.',
   },
+  // `GET /inkomen/besluiten` en alles onder `/inkomen/besluiten/:id` (bijstandsbesluiten.ts). Nagekeken op 2026-12-26.
+  bijstandsbesluitNemen: {
+    code: 'inkomensbesluit nemen',
+    uitleg:
+      'Je stelt besluiten over bijzondere bijstand vast die een consulent voorbereidde (Participatiewet, art. 35 lid 1).',
+    audit:
+      'Elk besluit dat je ziet komt met dit doel in de audittrail; een document ophalen, vaststellen en terugsturen ook.',
+  },
   bijstandteam: {
     code: 'inkomen werk verdelen',
     uitleg:

@@ -11,8 +11,11 @@ export interface Bericht {
   tekst: string;
 }
 
-/** `V` zijn de velden van dit formulier; elk staat in `<div data-veld="...">`. Bij een fout blijft het formulier open met wat er is ingevuld. */
-export function useBijstandshandeling<V extends string>(velden: readonly V[]) {
+/**
+ * `V` zijn de velden van dit formulier; elk staat in `<div data-veld="...">`. Bij een fout blijft het formulier open met wat er is ingevuld.
+ * `nietGevonden` is wat een 404 betekent, als het niet over een toegewezen aanvraag gaat.
+ */
+export function useBijstandshandeling<V extends string>(velden: readonly V[], nietGevonden?: string) {
   const [bezig, zetBezig] = useState(false);
   const [fouten, zetFouten] = useState<Partial<Record<V, string>>>({});
   const [mededeling, zetMededeling] = useState('');
@@ -58,7 +61,7 @@ export function useBijstandshandeling<V extends string>(velden: readonly V[]) {
       );
       return undefined;
     }
-    toon({}, uitkomst ? bijstandsweigering(uitkomst, nietGedaan) : `${nietGedaan}. Probeer het opnieuw.`);
+    toon({}, uitkomst ? bijstandsweigering(uitkomst, nietGedaan, nietGevonden) : `${nietGedaan}. Probeer het opnieuw.`);
     return undefined;
   }
 

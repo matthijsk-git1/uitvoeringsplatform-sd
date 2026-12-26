@@ -26,7 +26,7 @@ import { useWaarschuwBijVertrek } from './useWaarschuwBijVertrek';
 // antwoord in. Een vraag komt pas als alles ervoor ja is; wat iemand daar al schreef, blijft bewaard. Heeft een ander scherm intussen opgeslagen, dan
 // weigert de API en blijft staan wat hier is ingevuld.
 
-const VRAAG: Readonly<Record<Onderdeel, { kort: string; vraag: string; uitleg: string }>> = {
+export const VRAAG: Readonly<Record<Onderdeel, { kort: string; vraag: string; uitleg: string }>> = {
   kosten: {
     kort: 'de kosten',
     vraag: '1. Doen de kosten zich voor?',

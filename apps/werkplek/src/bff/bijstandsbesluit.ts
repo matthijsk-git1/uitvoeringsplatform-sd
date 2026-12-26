@@ -1,11 +1,12 @@
 import { z } from 'zod';
 import { json } from './basis';
+import { antwoordenSchema, bijstandsberekeningSchema } from './bijstandsbeoordeling';
 import { type Handeling, stuurHandeling } from './handeling';
-import { BESLUITSTANDEN, bijstandsaanvraagPad, centenSchema } from './inkomen';
+import { BESLUITSTANDEN, bijstandsaanvraagPad, bijstandszaakSchema, centenSchema } from './inkomen';
 import { haal } from '../sessie';
 
-// Het besluit over bijzondere bijstand voorbereiden en versturen (R-068 van inkomen, ADR-0047). De schema's volgen precies de vaste velden van de API
-// (`BESLUIT_VOORBEREIDEN_VELDEN` en `BESLUITTEKST_VELDEN` in apps/api/src/inkomen/). Alle bedragen zijn hele centen. Soort, bedrag en de brief komen uit
+// Het besluit over bijzondere bijstand voorbereiden, vaststellen en versturen (R-068 van inkomen, ADR-0047). De schema's volgen precies de vaste velden van
+// de API (`BESLUIT_VOORBEREIDEN_VELDEN`, `BIJSTANDSBESLUIT_TER_VASTSTELLING_VELDEN` en `BESLUITTEKST_VELDEN` in apps/api/src/inkomen/). Alle bedragen zijn hele centen. Soort, bedrag en de brief komen uit
 // de API: de werkplek schrijft en rekent niets.
 
 // De vaste waarden zijn die van de API; `inkomen.test.ts` legt ze ernaast (ADR-0028).
@@ -23,6 +24,7 @@ export const BEKENDMAKINGSKANALEN = ['portaal', 'post'] as const;
 /** De grenzen van de API, hier alleen voor de uitleg; de API toetst. */
 export const MAX_MOTIVERING = 10_000;
 export const MAX_AFWIJKREDEN = 2_000;
+export const MAX_TERUGSTUURREDEN = 2_000;
 
 const toekenning = { soort: z.literal('toekenning'), bedrag: centenSchema };
 const afwijzing = { soort: z.literal('afwijzing'), grond: z.enum(AFWIJZINGSGRONDEN) };
@@ -130,3 +132,75 @@ export const slaBijstandsbesluitOp = (
 /** De dag waarop de brief op de post ging. Daarmee is het besluit bekendgemaakt; dit kan één keer. */
 export const legBijstandsverzendingVast = (aanvraag: string, dag: string): Promise<Handeling<Bijstandsbesluit>> =>
   stuurHandeling('POST', `${pad(aanvraag)}/verzending`, { dag }, bijstandsbesluitSchema);
+
+/** Een besluit dat op vaststellen wacht: zonder inwoner en zonder bedrag. */
+const inDeLijstSchema = bijstandszaakSchema.pick({
+  id: true,
+  zaaknummer: true,
+  datumVanOntvangst: true,
+  beslissing: true,
+});
+export const bijstandsbesluitenSchema = z.array(inDeLijstSchema);
+
+/** Wat de besluitvormer nodig heeft. Nooit een BSN of rekeningnummer. */
+export const terVaststellingSchema = inDeLijstSchema
+  .extend({
+    /** De aangeboden versie; vaststellen kan alleen met wat de besluitvormer zag. */
+    versie: z.number().int().positive(),
+    inwoner: bijstandszaakSchema.shape.inwoner,
+    tekst: besluittekstSchema,
+    beoordeling: antwoordenSchema,
+    /** Null als er niets te rekenen was. */
+    berekening: bijstandsberekeningSchema.nullable(),
+    documenten: bijstandszaakSchema.shape.documenten,
+    eerstLatenReageren: z.boolean(),
+    kanaal: z.enum(BEKENDMAKINGSKANALEN),
+    /** Wie voorbereidde, besluit nooit zelf. */
+    houdtTegen: z.literal('eigen zaak').nullable(),
+  })
+  .strict();
+
+export const vastgesteldBesluitSchema = z
+  .object({
+    id: z.string(),
+    kenmerk: z.string(),
+    dagtekening: z.string(),
+    /** Null als het besluit nog per post moet worden verstuurd. */
+    bezwaarTot: z.string().nullable(),
+  })
+  .strict();
+const teruggestuurdSchema = z.object({ id: z.string() }).strict();
+
+export type Bijstandsbesluiten = z.infer<typeof bijstandsbesluitenSchema>;
+export type BijstandsbesluitTerVaststelling = z.infer<typeof terVaststellingSchema>;
+export type VastgesteldBijstandsbesluit = z.infer<typeof vastgesteldBesluitSchema>;
+
+const besluitpad = (id: string) => `/api/inkomen/besluiten/${encodeURIComponent(id)}`;
+
+/** Wat op vaststellen wacht; een auditregel per besluit met het doel `inkomensbesluit nemen`. */
+export async function haalBijstandsbesluiten(): Promise<Bijstandsbesluiten> {
+  return json(await haal('/api/inkomen/besluiten'), bijstandsbesluitenSchema);
+}
+
+/** Undefined als het besluit niet (meer) op vaststellen wacht (404). */
+export async function haalBijstandsbesluitTerVaststelling(
+  id: string,
+): Promise<BijstandsbesluitTerVaststelling | undefined> {
+  const antwoord = await haal(besluitpad(id));
+  return antwoord.status === 404 ? undefined : json(antwoord, terVaststellingSchema);
+}
+
+/** Het adres van een stuk bij een aangeboden besluit; de API geeft het altijd als bijlage. */
+export const besluitdocumentAdres = (id: string, document: string): string =>
+  `${besluitpad(id)}/documenten/${encodeURIComponent(document)}`;
+
+export const stelBijstandsbesluitVast = (id: string, versie: number): Promise<Handeling<VastgesteldBijstandsbesluit>> =>
+  stuurHandeling('POST', `${besluitpad(id)}/vaststellen`, { versie }, vastgesteldBesluitSchema);
+
+/** De consulent leest de reden bij het besluit. */
+export const stuurBijstandsbesluitTerug = (
+  id: string,
+  versie: number,
+  reden: string,
+): Promise<Handeling<{ id: string }>> =>
+  stuurHandeling('POST', `${besluitpad(id)}/terugsturen`, { versie, reden }, teruggestuurdSchema);

@@ -89,16 +89,19 @@ function Letop({ besluit: b }: { besluit: Bijstandsbesluit }) {
           op met beheer.
         </Mededeling>
       )}
-      {b.eerstLatenReageren && (
-        <Mededeling>
-          <strong>Laat de inwoner misschien eerst reageren.</strong> Dit voorstel rust op een inkomen of vermogen dat de
-          gemeente zelf vastlegde. Wijkt dat af van wat de inwoner opgaf, geef dan eerst gelegenheid te reageren
-          (Algemene wet bestuursrecht, art. 4:7).
-        </Mededeling>
-      )}
+      {b.eerstLatenReageren && <EerstLatenReageren />}
     </>
   );
 }
+
+/** Een mens beoordeelt of dat hier nodig is (R-063). */
+export const EerstLatenReageren = () => (
+  <Mededeling>
+    <strong>Laat de inwoner misschien eerst reageren.</strong> Dit voorstel rust op een inkomen of vermogen dat de
+    gemeente zelf vastlegde. Wijkt dat af van wat de inwoner opgaf, geef dan eerst gelegenheid te reageren (Algemene wet
+    bestuursrecht, art. 4:7).
+  </Mededeling>
+);
 
 function NogGeenVoorstel({
   aanvraag,

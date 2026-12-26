@@ -10,10 +10,10 @@ import { useCallback, useEffect, useState } from 'react';
 import { BijstandStukken } from './BijstandStukken';
 import { Schermkop } from './Schermkop';
 import { bijstandsdocumentAdres, type Bijstandszaak, haalBijstandszaak, pakBijstandsaanvraagOp } from './bff/inkomen';
-import { bestandInWoorden, dagVan } from './documentweergave';
+import { Documentenlijst } from './BijstandDocumentenlijst';
 import { useFocusNa } from './focus-na';
 import { datum, maand } from './opmaak';
-import { besluitUiterlijk, BUITEN_DE_ROUTE, DOCUMENTTEKST, LEEFVORMTEKST, werkstand } from './opmaak-bijstand';
+import { besluitUiterlijk, BUITEN_DE_ROUTE, LEEFVORMTEKST, werkstand } from './opmaak-bijstand';
 import './zaak.css';
 import './bijstand.css';
 
@@ -225,23 +225,7 @@ function Documenten({ zaak: { id, documenten } }: { zaak: Bijstandszaak }) {
       {documenten.length === 0 ? (
         <Paragraph>De inwoner heeft nog geen documenten toegevoegd.</Paragraph>
       ) : (
-        <>
-          <p className="uitvoeringsplatform-uitleg">
-            Een document opent niet in de werkplek: de browser slaat het op. Elke keer ophalen komt in de audittrail.
-          </p>
-          <ul className="zaak__links">
-            {documenten.map((d) => (
-              <li key={d.id}>
-                <Link href={bijstandsdocumentAdres(id, d.id)} download>
-                  {DOCUMENTTEKST[d.soort]}
-                </Link>
-                <span>
-                  Ontvangen op {dagVan(d.toegevoegdOp)}. {bestandInWoorden(d)}.
-                </span>
-              </li>
-            ))}
-          </ul>
-        </>
+        <Documentenlijst documenten={documenten} adres={(document) => bijstandsdocumentAdres(id, document)} />
       )}
     </Kaart>
   );

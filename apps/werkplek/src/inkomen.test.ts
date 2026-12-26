@@ -16,6 +16,7 @@ import {
   BESLUITDELEN,
   MAX_AFWIJKREDEN,
   MAX_MOTIVERING,
+  MAX_TERUGSTUURREDEN,
   VOORSTELREDENEN,
 } from './bff/bijstandsbesluit';
 import {
@@ -70,6 +71,7 @@ describe('de vaste waarden van bijzondere bijstand', () => {
     ['bijstandsberekening', 'MAX_HERKOMST', MAX_HERKOMST],
     ['inkomensbesluit', 'MAX_MOTIVERING', MAX_MOTIVERING],
     ['inkomensbesluit', 'MAX_AFWIJKREDEN', MAX_AFWIJKREDEN],
+    ['inkomensbesluit', 'MAX_TERUGSTUURREDEN', MAX_TERUGSTUURREDEN],
   ])('%s: %s', (bestand, naam, grens) => {
     expect(domein(bestand).replace(/(?<=\d)_(?=\d)/g, '')).toContain(`export const ${naam} = ${grens};`);
   });

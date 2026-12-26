@@ -16,6 +16,8 @@ import { BesluitenScherm, BesluitScherm } from './BesluitenScherm';
 import { BesluitVoorbereidenScherm } from './BesluitVoorbereidenScherm';
 import { BijstandbeoordelingScherm } from './BijstandbeoordelingScherm';
 import { BijstandbesluitScherm } from './BijstandbesluitScherm';
+import { BijstandbesluitenScherm } from './BijstandbesluitenScherm';
+import { BijstandVaststellenScherm } from './BijstandVaststellenScherm';
 import { BijstandberekeningScherm } from './BijstandberekeningScherm';
 import { BijstandswerkvoorraadScherm } from './BijstandswerkvoorraadScherm';
 import { BijstandszaakScherm } from './BijstandszaakScherm';
@@ -201,6 +203,23 @@ const SCHERMEN: readonly Scherm[] = [
   scherm('/bijstand/aanvragen/:id/besluit', null, DOELEN.bijstandsbesluitVoorbereiden, ({ parameters }) => (
     <BijstandbesluitScherm id={parameters.id} />
   )),
+  scherm(
+    '/',
+    'inkomensbesluitvormer',
+    DOELEN.bijstandsbesluitNemen,
+    () => <BijstandbesluitenScherm />,
+    '/bijstand/besluiten',
+  ),
+  scherm('/bijstand/besluiten', 'inkomensbesluitvormer', DOELEN.bijstandsbesluitNemen, () => (
+    <BijstandbesluitenScherm />
+  )),
+  scherm(
+    '/bijstand/besluiten/:id',
+    'inkomensbesluitvormer',
+    DOELEN.bijstandsbesluitNemen,
+    ({ parameters }) => <BijstandVaststellenScherm id={parameters.id} />,
+    '/bijstand/besluiten',
+  ),
   // Met de rol beheerder (en nooit een andere, BH2) is Beheer het startscherm (R-023, ADR-0035).
   scherm('/', 'beheerder', DOELEN.beheer, () => <BeheerScherm />, '/beheer'),
   scherm('/beheer', 'beheerder', DOELEN.beheer, () => <BeheerScherm />),

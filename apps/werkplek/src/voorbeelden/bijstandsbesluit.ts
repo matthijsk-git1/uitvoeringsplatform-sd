@@ -12,7 +12,12 @@ export const schema = bijstandsbesluitSchema;
 const MOTIVERING =
   'Synthetische motivering: u heeft een advocaat met een toevoeging, en de Raad voor Rechtsbijstand stelde uw eigen bijdrage vast op € 424,00.';
 
-function brief(kern: Besluitkern, motivering: string, afwijking: string | null = null): Bijstandsbesluittekst {
+function brief(
+  kern: Besluitkern,
+  motivering: string,
+  afwijking: string | null = null,
+  gerekend = true,
+): Bijstandsbesluittekst {
   const { berekening, uitleg, ...rest } = schrijfBesluit({
     gemeente: 'Vlietdorp',
     aanvraagdatum: kalenderdatum('2027-02-08'),
@@ -23,7 +28,7 @@ function brief(kern: Besluitkern, motivering: string, afwijking: string | null =
       afwijking: afwijking !== null && kern.soort === 'toekenning' ? { bedrag: kern.bedrag, reden: afwijking } : null,
     },
     // Hetzelfde antwoord, zonder de merktypes van de API.
-    berekening: deelZelfDragen as unknown as Bijstandsberekening,
+    berekening: gerekend ? (deelZelfDragen as unknown as Bijstandsberekening) : null,
     ondertekening: { functie: 'teammanager Inkomen', mandaatbesluit: 'Mandaatbesluit Inkomen 2027 (synthetisch)' },
   });
   return { ...rest, berekening: [...berekening], uitleg: [...uitleg] };
@@ -106,6 +111,20 @@ export const besluitAfwijzen: Bijstandsbesluit = {
   ...nogGeenBesluit,
   voorstel: { soort: 'afwijzing', grond: 'draagkracht', drempelkeuze: false, afwijkenTot: 42_400 },
   eerstLatenReageren: true,
+};
+
+/** Afgewezen om een nee bij de beoordeling: er is niets berekend. */
+export const afwijzingZonderBerekening: Bijstandsbesluit = {
+  ...besluitAangeboden,
+  motivering: 'Synthetische motivering: de Raad voor Rechtsbijstand trok uw toevoeging in.',
+  voorstel: { soort: 'afwijzing', grond: 'noodzaak', drempelkeuze: false, afwijkenTot: null },
+  rustOp: { beoordeling: 3, berekening: null, feit: 4 },
+  tekst: brief(
+    { soort: 'afwijzing', grond: 'noodzaak' },
+    'Synthetische motivering: de Raad voor Rechtsbijstand trok uw toevoeging in.',
+    null,
+    false,
+  ),
 };
 
 /** De gemeente stelde de ondertekening voor Inkomen nog niet in. */

@@ -141,10 +141,11 @@ export const bijstandsstand = (reden: string): string | undefined => uit(STAND_P
 export function bijstandsweigering(
   uitkomst: Exclude<Handeling<unknown>, { soort: 'gedaan' } | { soort: 'ongeldig' }>,
   nietGedaan: string,
+  nietGevonden = 'Deze aanvraag is niet (meer) aan jou toegewezen',
 ): string {
   switch (uitkomst.soort) {
     case 'niet gevonden':
-      return `Deze aanvraag is niet (meer) aan jou toegewezen. ${nietGedaan}.`;
+      return `${nietGevonden}. ${nietGedaan}.`;
     case 'past niet':
       return `${nietGedaan}. ${bijstandsstand(uitkomst.reden) ?? 'De aanvraag is intussen veranderd. Vernieuw de pagina.'}`;
     case 'bezet':

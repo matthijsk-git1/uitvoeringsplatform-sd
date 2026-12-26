@@ -46,6 +46,9 @@ export const inkomensconsulent: Ik = { gemeente: 'vlietdorp', rollen: ['inkomens
 /** Een teamleider van een team van Inkomen, zoals Imke in Vlietdorp. */
 export const inkomensteamleider: Ik = { gemeente: 'vlietdorp', rollen: ['inkomensteamleider'] };
 
+/** Wie over bijzondere bijstand besluit, zoals Ines in Vlietdorp (R-068 van inkomen). */
+export const inkomensbesluitvormer: Ik = { gemeente: 'vlietdorp', rollen: ['inkomensbesluitvormer'] };
+
 /** Een consulent die in alle drie de domeinen werkt: de kop noemt elk ander domein. */
 export const consulentInDrieDomeinen: Ik = {
   gemeente: 'vlietdorp',

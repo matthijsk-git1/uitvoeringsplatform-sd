@@ -11,8 +11,8 @@ import {
   teamleider,
 } from './voorbeelden/ik';
 import { naarJelle } from './voorbeelden/jeugd-toegewezen';
-import { geenJeugdteams, jeugdteams, jeugdteamZonderWerk } from './voorbeelden/jeugdteams';
-import { jeugdwerkvoorraad, legeJeugdwerkvoorraad } from './voorbeelden/jeugdwerkvoorraad';
+import { geenJeugdteams, groteJeugdteams, jeugdteams, jeugdteamZonderWerk } from './voorbeelden/jeugdteams';
+import { groteJeugdwerkvoorraad, jeugdwerkvoorraad, legeJeugdwerkvoorraad } from './voorbeelden/jeugdwerkvoorraad';
 import { jeugdzaak, jeugdzaakInBehandeling } from './voorbeelden/jeugdzaak';
 import { werkvoorraad } from './voorbeelden/werkvoorraad';
 
@@ -62,29 +62,29 @@ describe('de werkvoorraad van de jeugdconsulent', () => {
     expect(within(tabel).getAllByRole('row').slice(1).map(cellen)).toEqual([
       [
         '2026-000042',
+        'let op, nog 14 dagen',
+        'Besluit uiterlijk 30 maart 2027',
         'Voorziening ambulante jeugdhulp',
-        'Ontvangen op 1 februari 2027',
-        'Besluit uiterlijk 29 maart 2027',
+        'Open taken Andere ouder',
         'Stand in behandeling',
-        'Taken Andere ouder',
         '',
       ],
       [
         '2026-000041',
-        'Voorziening ambulante jeugdhulp',
-        'Ontvangen op 8 februari 2027',
+        'ruim, nog 20 dagen',
         'Besluit uiterlijk 5 april 2027',
+        'Voorziening ambulante jeugdhulp',
+        'Open taken geen',
         'Stand toegewezen',
-        'Taken geen',
         'Oppakken',
       ],
       [
         '2026-000049',
-        'Voorziening ambulante jeugdhulp',
-        'Ontvangen op 20 december 2028',
+        'Ontvangen op 20 december 2028. De uiterste datum van het besluit is voor deze aanvraag niet te berekenen.',
         'Besluit uiterlijk onbekend',
+        'Voorziening ambulante jeugdhulp',
+        'Open taken geen',
         'Stand toegewezen',
-        'Taken geen',
         'Oppakken',
       ],
     ]);
@@ -128,6 +128,98 @@ describe('de werkvoorraad van de jeugdconsulent', () => {
     open('/jeugd');
     expect((await screen.findByRole('alert')).textContent).toMatch(/kon niet worden opgehaald/);
     expect(screen.queryByText(/geen aanvragen/)).toBeNull();
+  });
+});
+
+describe('zoeken, filters en bladeren in de lijsten van Jeugd (AUD-063, AUD-068)', () => {
+  const nummers = () =>
+    within(screen.getByRole('table'))
+      .getAllByRole('row')
+      .slice(1)
+      .map((rij) => cellen(rij)[0]);
+  const kies = (name: string, value: string) =>
+    fireEvent.change(screen.getByRole('combobox', { name }), { target: { value } });
+  const zoek = (value: string) =>
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Zoek op zaaknummer' }), { target: { value } });
+
+  it('de eigen werkvoorraad: de termijn met aantallen, de stand en het nummer, zonder nieuw verzoek', async () => {
+    bff.routes[WERKVOORRAAD] = ok(groteJeugdwerkvoorraad);
+    open('/jeugd');
+    expect(await screen.findByText(/^20 aanvragen, eerst wat het eerst besloten moet zijn/)).toBeTruthy();
+    const aantal = bff.verzoeken.length;
+    expect(screen.getAllByRole('radio').map((r) => r.closest('label')?.textContent)).toEqual([
+      ' Alle 20',
+      ' Verstreken 1',
+      ' Vandaag 1',
+      ' Let op 1',
+    ]);
+    expect(nummers()).toHaveLength(15);
+    fireEvent.click(screen.getByRole('button', { name: 'Volgende' }));
+    expect(nummers()).toEqual(groteJeugdwerkvoorraad.slice(15).map((a) => a.zaaknummer));
+    expect(within(screen.getByRole('table')).getByText('geen lopende termijn')).toBeTruthy();
+    fireEvent.click(screen.getByRole('radio', { name: /^Verstreken/ }));
+    expect(nummers()).toEqual(['2026-000101']);
+    kies('Stand', 'gesloten');
+    expect(screen.getByText(/^Geen aanvragen met deze filters/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Alles wissen' }));
+    expect(document.activeElement).toBe(screen.getByRole('searchbox'));
+    zoek('2026-103');
+    expect(nummers()).toEqual(['2026-000103']);
+    expect(bff.verzoeken).toHaveLength(aantal);
+    expect(window.location.href).not.toContain('103');
+  });
+
+  it('de uitleg bij alle termijnen met één klik', async () => {
+    open('/jeugd');
+    expect(await screen.findByText('let op, nog 14 dagen')).toBeTruthy();
+    expect(screen.queryByText(/acht weken na de aanvraag/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Toon uitleg bij de termijnen' }));
+    expect(screen.getAllByText(/acht weken na de aanvraag/)).toHaveLength(2);
+  });
+
+  it('het team: twee teams in één lijst op beslisdatum, met zoeken en filters op team, termijn en consulent', async () => {
+    bff.ingelogd(jeugdteamleider);
+    bff.routes[TEAMS] = ok(groteJeugdteams);
+    open('/jeugd/team');
+    expect(await screen.findByText(/^20 aanvragen/)).toBeTruthy();
+    const aantal = bff.verzoeken.length;
+    expect(nummers()).toEqual(groteJeugdwerkvoorraad.slice(0, 15).map((a) => a.zaaknummer));
+    fireEvent.click(screen.getByRole('button', { name: 'Volgende' }));
+    // Zonder einddatum bijna onderaan, en besloten onderaan.
+    expect(nummers()).toEqual(groteJeugdwerkvoorraad.slice(15).map((a) => a.zaaknummer));
+    kies('Team', 'jeugd-oost');
+    kies('Consulent', 'J-3');
+    expect(screen.getByRole('option', { name: 'Joost Synthetisch (5)' })).toBeTruthy();
+    kies('Termijn', 'vandaag');
+    expect(nummers()).toEqual(['2026-000102']);
+    fireEvent.click(screen.getByRole('button', { name: 'Filters wissen' }));
+    zoek('000101');
+    expect(nummers()).toEqual(['2026-000101']);
+    expect(bff.verzoeken).toHaveLength(aantal);
+  });
+
+  it('valt een toegewezen aanvraag buiten het filter, dan is er een weg naar haar regel', async () => {
+    bff.ingelogd(jeugdteamleider);
+    bff.routes[TOEWIJZEN] = () => {
+      bff.routes[TEAMS] = ok(
+        jeugdteams.map((t) => ({
+          ...t,
+          aanvragen: t.aanvragen.map((a) => (a.id === 'JA-1' ? { ...a, consulent: 'J-2' } : a)),
+        })),
+      );
+      return { status: 200, lichaam: naarJelle };
+    };
+    open('/jeugd/team');
+    await screen.findByRole('table');
+    kies('Consulent', 'niemand');
+    fireEvent.click(screen.getByRole('button', { name: 'Toewijzen aanvraag 2026-000041' }));
+    const f = screen.getByRole('form', { name: 'Aanvraag 2026-000041 toewijzen' });
+    fireEvent.change(within(f).getByRole('combobox', { name: 'Consulent' }), { target: { value: 'J-2' } });
+    fireEvent.click(within(f).getByRole('button', { name: 'Bevestigen' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Toon 2026-000041 in de lijst' }));
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Herverdelen aanvraag 2026-000041' })),
+    );
   });
 });
 
@@ -181,19 +273,21 @@ describe('het team van de jeugdteamleider', () => {
   it('is het startscherm: de aanvragen met stand en consulent op naam, zonder inhoud en zonder link', async () => {
     open('/');
 
-    const tabel = await screen.findByRole('table', { name: /^Aanvragen van Team Jeugd/ });
+    const tabel = await screen.findByRole('table', { name: /^Teamwerkvoorraad Jeugd/ });
     expect(within(tabel).getAllByRole('row').slice(1).map(cellen)).toEqual([
       [
         '2026-000042',
-        'Ontvangen op 1 februari 2027',
-        'Besluit uiterlijk 29 maart 2027',
+        'Team Team Jeugd',
+        'let op, nog 14 dagen',
+        'Besluit uiterlijk 30 maart 2027',
         'Stand in behandeling',
         'Consulent Jasmijn Synthetisch',
         'Herverdelen',
       ],
       [
         '2026-000041',
-        'Ontvangen op 8 februari 2027',
+        'Team Team Jeugd',
+        'ruim, nog 20 dagen',
         'Besluit uiterlijk 5 april 2027',
         'Stand nog niet toegewezen',
         'Consulent niet toegewezen',
@@ -340,7 +434,7 @@ describe('het team van de jeugdteamleider', () => {
   it('geen werk, geen team en niet op te halen: elk een eigen zin', async () => {
     bff.routes[TEAMS] = ok(jeugdteamZonderWerk);
     const { unmount } = render(<App />);
-    expect(await screen.findByText('Er liggen geen aanvragen bij dit team.')).toBeTruthy();
+    expect(await screen.findByText('Er liggen geen aanvragen bij jouw teams.')).toBeTruthy();
     unmount();
     bff.routes[TEAMS] = ok(geenJeugdteams);
     const tweede = render(<App />);

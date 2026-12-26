@@ -63,7 +63,7 @@ describe('het signaal over e-mail die niet verstuurd is', () => {
     unmount();
     bff.routes['GET /api/jeugd/teams'] = ok(jeugdteams);
     render(<App />);
-    await screen.findByRole('table', { name: /^Aanvragen van Team Jeugd/ });
+    await screen.findByRole('table', { name: /^Teamwerkvoorraad Jeugd/ });
     expect(screen.queryByText(/nog niet verstuurd/)).toBeNull();
   });
 });

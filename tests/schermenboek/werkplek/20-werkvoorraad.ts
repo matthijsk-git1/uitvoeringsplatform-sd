@@ -26,11 +26,28 @@ export const scherm: Scherm = {
       klaar: (pagina) => pagina.getByRole('table', { name: /Werkvoorraad/ }),
     },
     {
+      naam: 'met-uitleg',
+      beschrijving: 'De uitleg bij alle termijnen, met één knop aangezet',
+      adres: `/?peildatum=${PEILDATUM}`,
+      bff: { [LIJST]: ok(werkvoorraadMetAlleTermijnstatussen) },
+      handeling: (pagina) => pagina.getByRole('button', { name: 'Toon uitleg bij de termijnen' }).click(),
+      klaar: (pagina) => pagina.getByRole('button', { name: 'Verberg uitleg bij de termijnen' }),
+    },
+    {
+      naam: 'lange-lijst',
+      beschrijving: 'Vierenzestig meldingen: vijftien per pagina, hier de tweede',
+      adres: `/?peildatum=${PEILDATUM}`,
+      bff: { [LIJST]: ok(groteWerkvoorraad) },
+      handeling: (pagina) => pagina.getByRole('button', { name: 'Volgende', exact: true }).click(),
+      klaar: (pagina) => pagina.getByText('16 tot en met 30 van 64'),
+    },
+    {
       naam: 'in-behandeling-beslistermijn',
       beschrijving: 'Alleen meldingen in behandeling met een beslistermijn',
       adres: '/?peildatum=2026-11-23',
       bff: { [LIJST]: ok(werkvoorraadMetBeslistermijn) },
       async handeling(pagina) {
+        await pagina.getByRole('button', { name: 'Meer filters' }).click();
         await pagina.getByRole('combobox', { name: 'Status' }).selectOption('in behandeling');
         await pagina.getByRole('combobox', { name: 'Termijnsoort' }).selectOption('beslistermijn');
       },
@@ -38,7 +55,7 @@ export const scherm: Scherm = {
     },
     {
       naam: 'vandaag',
-      beschrijving: 'Vandaag geselecteerd, alleen 2026-000004 met de volledige termijnuitleg',
+      beschrijving: 'Vandaag geselecteerd, alleen 2026-000004',
       adres: `/?peildatum=${PEILDATUM}`,
       bff: { [LIJST]: ok(werkvoorraadMetAlleTermijnstatussen) },
       handeling: (pagina) => pagina.getByRole('radio', { name: 'Vandaag' }).check(),

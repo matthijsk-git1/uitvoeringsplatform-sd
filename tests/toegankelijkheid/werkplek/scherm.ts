@@ -13,6 +13,13 @@ export const PEILDATUM = '2026-11-16';
 
 export const url = (pad: string): string => new URL(pad, omgeving('WERKPLEK_URL')).href;
 
+/**
+ * Zoekt in een werkvoorraad op zaaknummer. Na eerdere runs en scenario's kan de lijst langer zijn dan één pagina
+ * (vijftien regels), en staat een zaak van deze run niet vanzelf in beeld (LES-0011).
+ */
+export const zoekZaak = (pagina: Page, nummer: string): Promise<void> =>
+  pagina.getByRole('searchbox', { name: 'Zoek op zaaknummer' }).fill(nummer);
+
 /** Met welke rollen een scherm wordt bekeken; `anoniem` is zonder sessie. */
 export type Gebruiker =
   | 'anoniem'

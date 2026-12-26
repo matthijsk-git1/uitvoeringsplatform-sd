@@ -79,6 +79,12 @@ export const WOONPLAATS_GRONDEN = [
   'werkelijk verblijf',
 ] as const;
 
+/** Hoe de beslistermijn ervoor staat (R-038 van jeugd); null als er geen loopt of de einddatum niet te berekenen is. */
+const lopendeTermijnSchema = z
+  .object({ status: z.enum(['ruim', 'let op', 'vandaag', 'verstreken']), resterendeDagen: z.number().int() })
+  .strict()
+  .nullable();
+
 const jeugdwerkregelSchema = z
   .object({
     id: z.string(),
@@ -87,6 +93,7 @@ const jeugdwerkregelSchema = z
     datumVanOntvangst: z.string(),
     voorziening: z.string(),
     beslissing: beslissingSchema,
+    termijn: lopendeTermijnSchema,
     stand: standSchema,
     besluit: besluitstandSchema,
     taken: z.array(taakSchema),
@@ -272,6 +279,7 @@ const jeugdteamregelSchema = z
     zaaknummer: z.string(),
     datumVanOntvangst: z.string(),
     beslissing: beslissingSchema,
+    termijn: lopendeTermijnSchema,
     stand: standSchema,
     bekendgemaakt: z.boolean(),
     consulent: z.string().nullable(),

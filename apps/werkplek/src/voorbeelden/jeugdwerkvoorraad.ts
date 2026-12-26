@@ -1,7 +1,7 @@
 import { type Jeugdwerkvoorraad, jeugdwerkvoorraadSchema } from '../bff/jeugd';
 
 // Voorbeelden van de werkvoorraad van een jeugdconsulent (`GET /api/jeugd/werkvoorraad`, R-041 van jeugd). Alleen
-// synthetisch, met vaste datums; de uitleg is die van R-038. De componenttests en het schermenboek lezen dezelfde
+// synthetisch, met vaste datums en op 16 maart 2027 bekeken; de uitleg is die van R-038. De componenttests en het schermenboek lezen dezelfde
 // voorbeelden; `voorbeelden.test.ts` haalt elk door `schema`. Elke andere export hier is een voorbeeld.
 
 export const schema = jeugdwerkvoorraadSchema;
@@ -11,13 +11,14 @@ export const jeugdwerkvoorraad: Jeugdwerkvoorraad = [
   {
     id: 'JA-2',
     zaaknummer: '2026-000042',
-    datumVanOntvangst: '2027-02-01',
+    datumVanOntvangst: '2027-02-02',
     voorziening: 'ambulante jeugdhulp',
     beslissing: {
-      einddatum: '2027-03-29',
+      einddatum: '2027-03-30',
       uitleg:
-        'De gemeente beslist uiterlijk op 29 maart 2027: acht weken na de aanvraag van 1 februari 2027 (Algemene wet bestuursrecht, art. 4:13).',
+        'De gemeente beslist uiterlijk op 30 maart 2027: acht weken na de aanvraag van 2 februari 2027 (Algemene wet bestuursrecht, art. 4:13).',
     },
+    termijn: { status: 'let op', resterendeDagen: 14 },
     stand: 'in behandeling',
     besluit: 'geen concept',
     taken: ['andere ouder'],
@@ -32,6 +33,7 @@ export const jeugdwerkvoorraad: Jeugdwerkvoorraad = [
       uitleg:
         'De gemeente beslist uiterlijk op 5 april 2027: acht weken na de aanvraag van 8 februari 2027 (Algemene wet bestuursrecht, art. 4:13).',
     },
+    termijn: { status: 'ruim', resterendeDagen: 20 },
     stand: 'toegewezen',
     besluit: 'geen concept',
     taken: [],
@@ -45,6 +47,7 @@ export const jeugdwerkvoorraad: Jeugdwerkvoorraad = [
       einddatum: null,
       uitleg: 'De uiterste datum van het besluit is voor deze aanvraag niet te berekenen.',
     },
+    termijn: null,
     stand: 'toegewezen',
     besluit: 'geen concept',
     taken: [],
@@ -54,8 +57,54 @@ export const jeugdwerkvoorraad: Jeugdwerkvoorraad = [
 /** Eén aanvraag waarover al is besloten, met de twee taken die de consulent zelf afsluit. */
 export const jeugdwerkvoorraadMetBesluit: Jeugdwerkvoorraad = jeugdwerkvoorraad.slice(0, 1).map((a) => ({
   ...a,
+  termijn: null,
   besluit: 'bekendgemaakt',
   taken: ['bevoegdheid veranderd', 'bekendmaking aan de andere ouder'],
 }));
+
+const [letOp, ruim, onbekend] = jeugdwerkvoorraad;
+if (!letOp || !ruim || !onbekend) throw new Error('De voorbeelden van de werkvoorraad ontbreken');
+
+const regelVoorDag = (nummer: number, uiterlijk: string, ontvangen: string) => ({
+  id: `JA-${nummer}`,
+  zaaknummer: `2026-${String(nummer).padStart(6, '0')}`,
+  datumVanOntvangst: ontvangen,
+  beslissing: {
+    einddatum: uiterlijk,
+    uitleg: 'De gemeente beslist uiterlijk acht weken na de aanvraag. (synthetisch)',
+  },
+});
+
+/** Twintig aanvragen in de volgorde van de API: elke termijnstatus, zonder einddatum bijna onderaan en besloten onderaan. */
+export const groteJeugdwerkvoorraad: Jeugdwerkvoorraad = [
+  {
+    ...letOp,
+    ...regelVoorDag(101, '2027-03-12', '2027-01-15'),
+    termijn: { status: 'verstreken', resterendeDagen: -4 },
+    taken: [],
+  },
+  {
+    ...letOp,
+    ...regelVoorDag(102, '2027-03-16', '2027-01-19'),
+    termijn: { status: 'vandaag', resterendeDagen: 0 },
+    taken: ['besluit teruggestuurd'],
+  },
+  letOp,
+  ruim,
+  ...Array.from({ length: 14 }, (_, i) => ({
+    ...ruim,
+    ...regelVoorDag(201 + i, `2027-04-${12 + i}`, `2027-02-${15 + i}`),
+    termijn: { status: 'ruim' as const, resterendeDagen: 27 + i },
+    stand: 'in behandeling' as const,
+  })),
+  onbekend,
+  {
+    ...letOp,
+    ...regelVoorDag(103, '2027-03-08', '2027-01-11'),
+    termijn: null,
+    besluit: 'bekendgemaakt',
+    taken: ['bekendmaking aan de andere ouder'],
+  },
+];
 
 export const legeJeugdwerkvoorraad: Jeugdwerkvoorraad = [];

@@ -75,7 +75,7 @@ Een toekenning moet één keer tot een betaling leiden (R-069). Twee dingen kunn
 ### De opdracht
 
 - Een bekendgemaakte toekenning maakt in dezelfde transactie één `betaalopdracht`. Een aanvraag heeft er nooit meer dan één; de database dwingt dat af (na een
-  teruggeboekte betaling: zie de aanvulling van 2026-12-26). Een terugvordering geeft geen opdracht.
+  teruggeboekte of geweigerde betaling: zie de aanvulling van 2026-12-26). Een terugvordering geeft geen opdracht.
 - Het **kenmerk** is willekeurig, niet het volgende nummer uit een reeks. Een reeks begint na verlies van de database weer lager en geeft dan een kenmerk uit dat het financiële systeem al
   kent. Een willekeurig kenmerk kan dat niet overkomen.
 - De opdracht draagt een kopie van bedrag, rekeningnummer en naam. Wijzigt het rekeningnummer, dan vervalt de vrijgave zolang er nog geen poging is. Daarna kan het niet meer.
@@ -155,7 +155,7 @@ Besloten door Matthijs op 2026-12-26 (vragen F2 en F3). Geen besluit om te bouwe
 - [P] `uitgevoerd` betekent: het financiële systeem bevestigde de afschrijving. Een bericht dat de opdracht is ontvangen, is `aangenomen`.
 - [P] **Een vervangende opdracht.** De consulent legt het juiste rekeningnummer vast en laat een vervangende opdracht klaarzetten. Die heeft hetzelfde bedrag en hetzelfde besluit, een nieuw
   kenmerk, en een verwijzing naar de opdracht die terugkwam. Vanzelf ontstaat ze nooit.
-- [P] Zo verandert de regel "nooit meer dan één opdracht per aanvraag" in: **nooit meer dan één opdracht die niet is teruggeboekt.** Een opdracht kan maar één keer worden vervangen. De database
+- [P] Zo verandert de regel "nooit meer dan één opdracht per aanvraag" in: **nooit meer dan één opdracht die niet is teruggeboekt of geweigerd.** Een opdracht kan maar één keer worden vervangen. De database
   dwingt beide af. Na `onbekend` kan er geen vervangende opdracht komen; daar geldt de beslissing over poging 2.
 - [P] Vrijgeven doet opnieuw een derde persoon: niet de voorbereider, niet de besluitvormer, en ook niet degene die het nieuwe rekeningnummer vastlegde.
 - [P] Zolang de teruggeboekte opdracht niet is vervangen en uitgevoerd, heeft de inwoner niets gekregen. Er kan dan geen besluit `terugvordering` worden vastgesteld.
@@ -163,13 +163,24 @@ Besloten door Matthijs op 2026-12-26 (vragen F2 en F3). Geen besluit om te bouwe
 - [P] **Het kenmerk is hoogstens 35 tekens** (B-099 [F]): een willekeurige UUID zonder streepjes, dus 32 tekens. Met streepjes zijn het er 36, en dat past niet.
 - [F] Een bank kan een dubbele betaling weigeren (B-099). Een plicht om op het kenmerk te controleren, is niet gevonden. We rekenen er nog steeds niet op.
 
+### Ook na een weigering om het rekeningnummer
+
+Besloten door Matthijs op 2026-12-26, na de rest van deze aanvulling.
+
+- [F] Hetzelfde gat bestond na `geweigerd`. Klopt het rekeningnummer niet, dan helpt een tweede poging met datzelfde nummer niet, en het nummer ligt vast na de eerste poging.
+- [P] Weigert het financiële systeem een opdracht om het rekeningnummer, dan kan er één vervangende opdracht komen. Alles wat hierboven over die opdracht staat, geldt ook hier: hetzelfde bedrag en
+  besluit, een nieuw kenmerk, nooit vanzelf, en een vrijgave door iemand anders.
+- [P] Het nieuwe rekeningnummer is een ander dan het geweigerde. De database dwingt dat af.
+- [P] De weigering moet een uitdrukkelijk antwoord zijn, met het rekeningnummer als reden, en geen andere poging van die opdracht mag nog `onbekend` zijn. Een systeem kan ook weigeren omdat het het
+  kenmerk al kent. Dan is er misschien wel betaald, en een vervangende opdracht zou dubbel betalen.
+- [P] Bij elke andere reden, of zonder reden, komt er een taak voor de uitkeringsadministrateur en geen vervangende opdracht. [Q] F2: of een financieel pakket een reden meegeeft.
+
 ### Kleinste proef
 
-Concept-case V-I23: uitgevoerd, teruggeboekt, één vervangende opdracht. Het nagebootste systeem telt twee opdrachten en één bedrag dat bij de inwoner bleef. Een tweede vervanging wordt geweigerd.
+- Concept-case V-I23: uitgevoerd, teruggeboekt, één vervangende opdracht. Het nagebootste systeem telt twee opdrachten en één bedrag dat bij de inwoner bleef. Een tweede vervanging wordt geweigerd.
+- Concept-case V-I27: geweigerd om het rekeningnummer, één vervangende opdracht. Geweigerd omdat het kenmerk al bekend is: geen vervangende opdracht.
 
 ### Open punten
 
-- [Q] Hetzelfde gat bestaat na `geweigerd`: klopt het rekeningnummer niet, dan helpt een tweede poging met datzelfde nummer niet. [P] Een vervangende opdracht kan dat ook oplossen, want het geld
-  is dan nooit weggegaan. Dat is nog niet besloten.
 - [Q] F2: of het financiële pakket van een gemeente een teruggave doorgeeft, en hoe snel. Komt ze niet door, dan moet de uitkeringsadministrateur haar zelf kunnen vastleggen, met het afschrift als
   bewijs. Dat is nog niet ontworpen.

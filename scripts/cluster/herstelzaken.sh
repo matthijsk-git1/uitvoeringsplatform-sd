@@ -125,7 +125,14 @@ insert into inkomensfeit (aanvraag, volgnummer, soort, bedrag, getoonde_grens, l
   ('$m-IA', 1, 'inkomen', 144805, null, null, '2027-01-01', '2027-02-08', null, 'inwoner', '$m-NORA', '2027-02-08T09:15:00Z'),
   ('$m-IA', 2, 'vermogen', null, 826500, null, '2027-02-08', '2027-02-08', null, 'inwoner', '$m-NORA', '2027-02-08T09:15:00Z'),
   ('$m-IA', 3, 'leefvorm', null, null, 'met partner', '2027-02-08', '2027-02-08', null, 'inwoner', '$m-NORA', '2027-02-08T09:15:00Z'),
-  ('$m-IA', 4, 'inkomen', 150000, null, null, '2027-01-01', '2027-02-10', 1, 'medewerker', '$m-U4', '2027-02-10T09:15:00Z');
+  ('$m-IA', 4, 'inkomen', 150000, null, null, '2027-01-01', '2027-02-10', 1, 'medewerker', '$m-U4', '2027-02-10T09:15:00Z'),
+  ('$m-IA', 5, 'eigen bijdrage', 19600, null, null, '2027-02-01', '2027-02-10', null, 'medewerker', '$m-U4', '2027-02-10T09:20:00Z');
+insert into inkomensraadsbesluit (aanvraag, volgnummer, datum, kenmerk, toevoeging, verlaging) values
+  ('$m-IA', 5, '2027-02-01', '$m-RB', 'gewone toevoeging', true);
+insert into inkomensmelding (aanvraag, volgnummer, gemeld_op, reden, actor, tijdstip) values
+  ('$m-IA', 1, '2027-02-01', 'Synthetisch', '$m-U4', '2027-02-10T09:25:00Z');
+insert into inkomensbeoordeling (aanvraag, versie, kosten, kosten_toelichting, noodzaak_toelichting, omstandigheden_toelichting,
+    uitzondering_toelichting, actor, tijdstip) values ('$m-IA', 1, 'ja', 'Synthetisch', '', '', '', '$m-U4', '2027-02-10T09:30:00Z');
 insert into inkomensrekening (aanvraag, volgnummer, rekeningnummer, herkomst, vastgelegd_door, vastgelegd_op) values
   ('$m-IA', 1, 'NL91ABNA0417164300', 'inwoner', '$m-NORA', '2027-02-08T09:15:00Z');
 insert into inkomensdocument (id, aanvraag, soort, mediatype, grootte, sha256, objectsleutel, objectversie, herkomst, toegevoegd_door,
@@ -148,7 +155,9 @@ SQL
 inkomenszaak_weg_sql() { # merkteken
   local m="$1"
   echo "delete from inkomenskennisgeving where bericht = '$m-IB'; delete from inkomensbericht where aanvraag = '$m-IA';
-    delete from kennisgevingvoorkeur where id = '$m-IVK'; delete from inkomensrekening where aanvraag = '$m-IA'; delete from inkomensfeit where aanvraag = '$m-IA';
+    delete from kennisgevingvoorkeur where id = '$m-IVK'; delete from inkomensrekening where aanvraag = '$m-IA';
+    delete from inkomensbeoordeling where aanvraag = '$m-IA'; delete from inkomensmelding where aanvraag = '$m-IA';
+    delete from inkomensraadsbesluit where aanvraag = '$m-IA'; delete from inkomensfeit where aanvraag = '$m-IA';
     delete from inkomensdocument where aanvraag = '$m-IA'; delete from inkomensoppakking where aanvraag = '$m-IA';
     delete from inkomenstoewijzing where aanvraag = '$m-IA';
     delete from inkomensaanvraag where id = '$m-IA'; delete from persoon where id = '$m-NORA';

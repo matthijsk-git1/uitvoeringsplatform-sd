@@ -80,8 +80,13 @@ describe('dekking van de routes', () => {
       'DocumentenController.voegToe',
       // R-041 van jeugd: één aanvraag jeugdhulp, alleen voor de rollen van Jeugd (ADR-0042).
       'InkomenWerkplekController.aanvraag',
+      'InkomenWerkplekController.beoordeling',
       'InkomenWerkplekController.document',
+      'InkomenWerkplekController.legFeitVast',
+      'InkomenWerkplekController.legMeldingVast',
+      'InkomenWerkplekController.legRaadsbesluitVast',
       'InkomenWerkplekController.pakOp',
+      'InkomenWerkplekController.slaBeoordelingOp',
       'InkomenWerkplekController.wijsToe',
       'JeugdWerkplekController.aanvraag',
       'JeugdWerkplekController.beoordeling',

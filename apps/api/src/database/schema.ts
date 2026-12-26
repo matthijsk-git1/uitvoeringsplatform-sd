@@ -69,6 +69,9 @@ export interface Schema {
   inkomenstoewijzing: InkomenstoewijzingTabel;
   inkomensoppakking: InkomensoppakkingTabel;
   inkomen_open_werk: InkomenOpenWerkView;
+  inkomensraadsbesluit: InkomensraadsbesluitTabel;
+  inkomensmelding: InkomensmeldingTabel;
+  inkomensbeoordeling: InkomensbeoordelingTabel;
   vernietigingsoordeel: VernietigingsoordeelTabel;
   vernietigingsverklaring: VernietigingsverklaringTabel;
   te_vernietigen_object: TeVernietigenObjectTabel;
@@ -399,6 +402,8 @@ export interface InkomensfeitTabel {
   /** Alleen bij vermogen: de grens die de inwoner zag. */
   getoonde_grens: ColumnType<number | null, number | null, never>;
   leefvorm: ColumnType<string | null, string | null, never>;
+  /** Alleen bij een inkomen: het gemiddelde van drie maanden vanaf `geldt_vanaf` (migratie 0093). */
+  over_drie_maanden: ColumnType<boolean, boolean | undefined, never>;
   geldt_vanaf: ColumnType<string, string, never>;
   bekend_op: ColumnType<string, string, never>;
   vervangt: ColumnType<number | null, number | null, never>;
@@ -480,6 +485,50 @@ export interface InkomenstoewijzingTabel {
 export interface InkomensoppakkingTabel {
   aanvraag: ColumnType<string, string, never>;
   nummer: ColumnType<number, number, never>;
+  tijdstip: ColumnType<Date, string, never>;
+}
+
+/** Wat de consulent uit het besluit van de Raad overnam, bij het feit met de eigen bijdrage (R-060; migratie 0093). Alleen toevoegen. */
+export interface InkomensraadsbesluitTabel {
+  aanvraag: ColumnType<string, string, never>;
+  /** Het volgnummer van het feit. */
+  volgnummer: ColumnType<number, number, never>;
+  soort: ColumnType<string, never, never>;
+  datum: ColumnType<string, string, never>;
+  /** Nooit loggen (R-072). */
+  kenmerk: ColumnType<string, string, never>;
+  /** gewone toevoeging | eenvoudig rechtskundig advies */
+  toevoeging: ColumnType<string, string, never>;
+  verlaging: ColumnType<boolean, boolean, never>;
+  ontvangen_door_advocaat: ColumnType<string | null, string | null, never>;
+}
+
+/** Een melding van vóór de aanvraag (R-060; migratie 0093). Het hoogste volgnummer geldt. Alleen toevoegen. */
+export interface InkomensmeldingTabel {
+  aanvraag: ColumnType<string, string, never>;
+  volgnummer: ColumnType<number, number, never>;
+  gemeld_op: ColumnType<string, string, never>;
+  reden: ColumnType<string, string, never>;
+  /** Intern ID van de inkomensconsulent. */
+  actor: ColumnType<string, string, never>;
+  tijdstip: ColumnType<Date, string, never>;
+}
+
+/** De beoordeling (R-063; migratie 0093). Elke versie is een rij; de hoogste geldt. Vrije tekst over een inwoner: nooit loggen. */
+export interface InkomensbeoordelingTabel {
+  aanvraag: ColumnType<string, string, never>;
+  versie: ColumnType<number, number, never>;
+  /** ja | nee, of null zolang er geen antwoord is; zo ook de andere drie. */
+  kosten: ColumnType<string | null, string | null, never>;
+  kosten_toelichting: ColumnType<string, string, never>;
+  noodzaak: ColumnType<string | null, string | null, never>;
+  noodzaak_toelichting: ColumnType<string, string, never>;
+  omstandigheden: ColumnType<string | null, string | null, never>;
+  omstandigheden_toelichting: ColumnType<string, string, never>;
+  uitzondering: ColumnType<string | null, string | null, never>;
+  uitzondering_toelichting: ColumnType<string, string, never>;
+  /** Intern ID van de inkomensconsulent. */
+  actor: ColumnType<string, string, never>;
   tijdstip: ColumnType<Date, string, never>;
 }
 

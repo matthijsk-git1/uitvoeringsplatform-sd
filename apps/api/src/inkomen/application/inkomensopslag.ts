@@ -41,7 +41,7 @@ export interface Inkomensaanvraag extends Omit<NieuweInkomensaanvraag, 'inzendin
 /** Wie een feit of rekeningnummer vastlegde: het interne ID, en of dat de inwoner zelf was. */
 export interface Vastlegging {
   readonly aanvraag: string;
-  readonly herkomst: 'inwoner';
+  readonly herkomst: 'inwoner' | 'medewerker';
   readonly door: string;
   /** ISO-tijdstip. */
   readonly op: string;

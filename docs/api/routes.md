@@ -329,8 +329,19 @@ Verdelen, oppakken en openen (R-072 van inkomen, ADR-0050; migratie 0092). Dezel
   rekeningnummer)
 - `GET /inkomen/aanvragen/:id/documenten/:document` (de consulent van nu: de inhoud als bijlage, met een auditregel op het document)
 - `POST /inkomen/aanvragen/:id/oppakken` (de consulent van nu; nog een keer verandert niets)
+- `GET /inkomen/aanvragen/:id/beoordeling` (de consulent van nu: de vier `antwoorden` met `versie`, wat eruit volgt in `uitkomst` (`onvolledig` met `ontbreekt`, `afwijzen` met
+  `wegens`, of `rekenen`; null buiten de route), alle `feiten` met `telt`, het overgenomen `raadsbesluit` met `signalen`, `opTijd`, een eerdere `melding` en de `vermogensgrens`)
+- `PUT /inkomen/aanvragen/:id/beoordeling` (`versie` zoals het scherm haar toonde, en `kosten`, `noodzaak`, `omstandigheden` en `uitzondering`, elk met `antwoord` (`ja`, `nee` of null) en
+  `toelichting`; onvolledig mag)
+- `POST /inkomen/aanvragen/:id/raadsbesluit` (`eigenBijdrage` en in `besluit` de `datum`, het `kenmerk`, de `soort`, `verlaging` en `ontvangenDoorAdvocaat` of null)
+- `POST /inkomen/aanvragen/:id/feiten` (`waarde` met `soort` `inkomen`, `vermogen` of `leefvorm`, en `geldtVanaf`)
+- `POST /inkomen/aanvragen/:id/melding` (`gemeldOp` vóór de dag van de aanvraag, en `reden`)
 - `POST /inkomen/aanvragen/:id/toewijzen` (de teamleider van het team: `van`, `naar` en bij herverdelen `reden`, en bij `anders` een `toelichting`; 409 `toewijzing veranderd`, 422 met
   `reden`)
+
+Een feit en een raadsbesluit dragen ook `gezien` (het hoogste volgnummer op het scherm), `bekendOp` en `vervangt` (bij een correctie het volgnummer dat niet klopte, anders null). Schrijven
+bij de beoordeling geeft de hele beoordeling terug, zoals `GET` (migratie 0093). 409 met `nog niet opgepakt`, `buiten de route`, `beoordeling veranderd` of `feiten veranderd`; 422 met de `reden`
+bij een invoerfout; 400 zonder de waarde bij een verzoek dat niet klopt.
 
 De lijsten geven 403 zonder de rol. Op één aanvraag is elke weigering een 404 met een auditregel, ook voor wie alleen een rol van de Wmo of Jeugd heeft (V-I14); voor een inwoner 403.
 Een aanvraag naar een ander team en al het werk van een consulent tegelijk overdragen kan hier nog niet.

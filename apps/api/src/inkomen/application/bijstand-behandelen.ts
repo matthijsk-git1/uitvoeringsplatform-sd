@@ -1,12 +1,14 @@
 import type { Documentinhoud, Inhoudsopslag } from '../../documentinhoud/application/inhoudsopslag.js';
 import type { Mediatype } from '../../documentinhoud/domain/inhoud.js';
+import { dagInNederland } from '../../kalender/domain/dag-in-nederland.js';
 import { type Kalenderdatum, kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { leeftijdOp } from '../../kalender/domain/leeftijd.js';
 import { naamVan } from '../../personen/domain/naam.js';
 import { type Antwoorden, antwoordenUit } from '../domain/aanvraagformulier.js';
 import { bepaalBeslistermijn } from '../domain/beslistermijn.js';
 import type { Inkomensdocumentsoort } from '../domain/document.js';
-import type { RedenBuitenDeRoute } from '../domain/route.js';
+import { feitenVoorDeBeoordeling, type Inkomensfeit } from '../domain/inkomensfeit.js';
+import { buitenDeRouteNu, type RedenBuitenDeRoute } from '../domain/route.js';
 import { type Inkomensstand, opBeslisdatum, standVan } from '../domain/toewijzen.js';
 import { InkomensaanvraagNietGevonden } from './aanvrager.js';
 import { BEOORDELEN, CONSULENT, eigenAanvraag, leesBijEigenAanvraag, werkOnderLock } from './eigen-aanvraag.js';
@@ -67,7 +69,12 @@ export const BIJSTANDSZAAK_VELDEN = [
   'documenten',
 ] as const satisfies readonly (keyof BijstandszaakVoorDeConsulent)[];
 
-function regelVan(aanvraag: AanvraagMetToewijzing): BijstandswerkRegel {
+function regelVan(
+  aanvraag: AanvraagMetToewijzing,
+  feiten: readonly Inkomensfeit[],
+  vandaag: Kalenderdatum,
+): BijstandswerkRegel {
+  const { leefvorm } = feitenVoorDeBeoordeling(feiten, aanvraag.datumVanOntvangst, vandaag);
   const { einddatum, uitleg } = bepaalBeslistermijn(aanvraag.datumVanOntvangst);
   return {
     id: aanvraag.id,
@@ -75,7 +82,7 @@ function regelVan(aanvraag: AanvraagMetToewijzing): BijstandswerkRegel {
     datumVanOntvangst: aanvraag.datumVanOntvangst,
     beslissing: { einddatum, uitleg },
     stand: standVan(aanvraag.toewijzing),
-    buitenDeRoute: aanvraag.buitenDeRoute,
+    buitenDeRoute: buitenDeRouteNu(aanvraag.buitenDeRoute, leefvorm?.leefvorm ?? null),
   };
 }
 
@@ -91,7 +98,11 @@ export class BijstandBehandelen {
   async werkvoorraad(consulent: Inkomensmedewerker): Promise<BijstandswerkRegel[]> {
     if (!heeftDoel(consulent, CONSULENT, BEOORDELEN)) throw new GeenInkomensrol();
     return this.transacties.binnen(consulent.gemeente, async (opslag) => {
-      const regels = (await opslag.aanvragenBij(consulent.id)).map(regelVan).sort(opBeslisdatum);
+      const regels: BijstandswerkRegel[] = [];
+      for (const aanvraag of await opslag.aanvragenBij(consulent.id)) {
+        regels.push(regelVan(aanvraag, await opslag.feiten(aanvraag.id), dagInNederland(this.nu())));
+      }
+      regels.sort(opBeslisdatum);
       for (const { id } of regels) {
         await opslag.schrijfAudit(auditregelVanMedewerker(consulent, 'raadplegen', id, BEOORDELEN));
       }
@@ -105,13 +116,14 @@ export class BijstandBehandelen {
       const inwoner = await opslag.wieIs(aanvraag.persoon);
       const geboren = inwoner?.geboortedatum;
       const documenten = await opslag.documenten(id);
+      const feiten = await opslag.feiten(id);
       const zaak: BijstandszaakVoorDeConsulent = {
-        ...regelVan(aanvraag),
+        ...regelVan(aanvraag, feiten, dagInNederland(this.nu())),
         inwoner: {
           naam: naamVan(inwoner),
           leeftijd: geboren ? leeftijdOp(kalenderdatum(geboren), aanvraag.datumVanOntvangst) : null,
         },
-        antwoorden: antwoordenUit(await opslag.feiten(id)),
+        antwoorden: antwoordenUit(feiten),
         instemmingPortaal: aanvraag.instemmingPortaalOp !== null,
         documenten: documenten.map((d) => ({
           id: d.id,

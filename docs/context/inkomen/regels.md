@@ -3,7 +3,7 @@
 Elke regel heeft een ID, een bron, een geldigheidsperiode en minstens één concept-case. De nummers R-050 tot en met R-059 zijn
 vrijgelaten voor het lopende werk aan Wmo en Jeugd.
 
-Stand 2026-12-24: **concept, niet nagelezen door een jurist of uitkeringsadministrateur.** R-065 tot en met R-067 staan als rekenregels in de code (stap I1 van het plan). Aanvragen, het besluit van de Raad toevoegen, terugzien en de bevestiging in het postvak werken in het portaal (R-060 tot en met R-062, stap I4); nog niemand behandelt een aanvraag in de werkplek. De rest is nog niet gebouwd. De keuzes met [P]
+Stand 2026-12-24: **concept, niet nagelezen door een jurist of uitkeringsadministrateur.** R-065 tot en met R-067 staan als rekenregels in de code (stap I1 van het plan). Aanvragen, het besluit van de Raad toevoegen, terugzien en de bevestiging in het postvak werken in het portaal (R-060 tot en met R-062, stap I4); Verdelen, oppakken, beoordelen en feiten vastleggen kan via de API, nog zonder scherm (R-063, R-064 en R-072, stap I5). De datum waarop de zes weken van R-064 voorbij zijn, toont het systeem nog niet. De rest is nog niet gebouwd. De keuzes met [P]
 zijn op hoofdlijnen akkoord (IB1 tot en met IB8 in `docs/ontwerp/plan-bijzondere-bijstand.md`, 2026-12-24); de uitwerking staat in ADR's met een eigen akkoord. De vragen staan met een nummer in
 `open-vragen.md`; hieronder staat waar ze horen.
 
@@ -91,6 +91,9 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - Wie aan de voorwaarden voldoet, heeft recht. Het systeem kent dus geen budgetplafond en geen reden "geen geld".
   - Ontbreekt er iets, dan vraagt de consulent één keer om aanvulling, met een termijn. Wijkt de gemeente af van wat de inwoner zelf opgaf en
     leidt dat tot een afwijzing, dan krijgt hij eerst gelegenheid te reageren.
+  - Een nee vraagt altijd een toelichting. Elke keer opslaan is een nieuwe versie; onvolledig mag [P].
+  - Is er te laat aangevraagd (R-064), dan komt er na vraag 3 een vraag bij: vragen de omstandigheden toch een uitzondering? Ook daar hoort altijd een toelichting bij [P].
+  - Woont de inwoner toch niet alleen, dan legt de consulent dat vast, en valt de aanvraag alsnog buiten de route (R-062). Andersom kan ook [P].
   - Het systeem vult geen antwoord in. Het toont per vraag de bron en welk stuk erbij hoort [P]. Bij vraag 3 staat als toelichting "ja, tenzij iets daartegen pleit" [P] (J3).
   - De consulent vraagt standaard twee stukken: het besluit van de Raad en een bewijs van inkomen. De nota van de advocaat vraagt hij alleen bij twijfel [P] (U1).
 - Open vragen: J3 (vraag 3 bij deze kostensoort), U1.
@@ -111,15 +114,15 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - B-084 r.o. 4.1, B-085 [F]: in beginsel geen bijstand voor kosten van vóór de aanvraag. B-073 art. 44 lid 5 [F]: toekennen tot drie maanden vóór
     de melding kan, als individuele omstandigheden daartoe noodzaken. B-087 art. 23 [F]: een gemeente koos voor deze kosten een eigen termijn.
 - Regel:
-  - Uitgangspunt is de eigen bijdrage uit het besluit van de Raad. Het systeem rekent haar niet zelf na: het toont alleen een waarschuwing als het
-    bedrag niet voorkomt in de bekendgemaakte bedragen van dat jaar [P].
+  - De noodzakelijke kosten zijn de eigen bijdrage uit het besluit van de Raad; een ander bedrag kan de consulent in deze route niet kiezen [P]. Het systeem rekent haar niet zelf na: het toont
+    alleen een waarschuwing als het bedrag niet voorkomt in de bekendgemaakte bedragen van het jaar van dat besluit, of als die bedragen er niet zijn [P].
   - De gemeente trekt zelf geen verlaging af [P] (J5). Ontbreekt de verlaging bij een gewone toevoeging, dan krijgt de consulent een signaal en vraagt hij de inwoner dit bij de Raad na te
     gaan. Bij eenvoudig rechtskundig advies komt er geen signaal, want daar geldt ze niet. De gemeente wacht er niet op met beslissen; een lagere eigen bijdrage volgt R-070.
   - Kan een nieuw besluit van de Raad tot een lagere eigen bijdrage leiden, dan wijst de gemeente de inwoner daarop, met de datum waarop de zes
     weken voorbij zijn [P]. Ze wacht er niet op met beslissen.
   - De kosten ontstaan op de dag waarop de advocaat het besluit ontving. Is die dag niet bekend, dan telt de datum op het besluit [P] (J4).
   - Een aanvraag of eerdere melding (R-060) tot en met drie maanden na die dag telt als op tijd. Dit is beleid van de gemeente in het voordeel van de inwoner en geen uitleg van de
-    wet. Het is een parameter per gemeente [P]. Later aanvragen beoordeelt een mens.
+    wet. Het is een parameter per gemeente, `aanvraagtermijn` [P]. Later aanvragen beoordeelt een mens. Zonder die parameter zegt het systeem niets over op tijd, en beoordeelt de consulent het zelf.
 - Open vragen: J1, J4 (nalezen), J5 (blijft de verlaging in 2027 automatisch), U2.
 - Concept-cases: V-I1, V-I2, V-I13, V-I24, V-I25.
 

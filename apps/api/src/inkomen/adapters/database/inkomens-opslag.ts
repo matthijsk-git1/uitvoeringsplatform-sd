@@ -16,10 +16,11 @@ import type {
   Inkomensdocument,
   Inkomensopslag,
   Inkomenstransacties,
+  Vastlegging,
 } from '../../application/inkomensopslag.js';
 import { type Centen, centen } from '../../domain/centen.js';
 import { INKOMENSDOCUMENTSOORTEN } from '../../domain/document.js';
-import type { Feitwaarde, Inkomensfeit } from '../../domain/inkomensfeit.js';
+import type { Feitwaarde, Inkomensfeit, VastgelegdFeit } from '../../domain/inkomensfeit.js';
 import { leesRekeningnummer } from '../../domain/rekeningnummer.js';
 import { LEEFVORMEN, REDENEN_BUITEN_DE_ROUTE } from '../../domain/route.js';
 import { leesParameters } from './parameters.js';
@@ -126,6 +127,7 @@ const kolommenVan = (waarde: Feitwaarde) => ({
   bedrag: waarde.soort === 'leefvorm' ? null : waarde.bedrag,
   getoonde_grens: waarde.soort === 'vermogen' ? waarde.getoondeGrens : null,
   leefvorm: waarde.soort === 'leefvorm' ? waarde.leefvorm : null,
+  over_drie_maanden: waarde.soort === 'inkomen' && waarde.overDrieMaanden === true,
 });
 
 function waardeUit(rij: {
@@ -133,11 +135,17 @@ function waardeUit(rij: {
   bedrag: number | null;
   getoonde_grens: number | null;
   leefvorm: string | null;
+  over_drie_maanden: boolean;
 }): Feitwaarde {
   switch (rij.soort) {
     case 'eigen bijdrage':
-    case 'inkomen':
       return { soort: rij.soort, bedrag: bedragUit(rij.bedrag) };
+    case 'inkomen':
+      return {
+        soort: rij.soort,
+        bedrag: bedragUit(rij.bedrag),
+        ...(rij.over_drie_maanden && { overDrieMaanden: true }),
+      };
     case 'vermogen':
       return {
         soort: rij.soort,
@@ -151,10 +159,34 @@ function waardeUit(rij: {
   }
 }
 
-export async function leesFeiten(trx: Transaction<Schema>, aanvraag: string): Promise<readonly Inkomensfeit[]> {
+export async function schrijfFeiten(
+  trx: Transaction<Schema>,
+  v: Vastlegging,
+  feiten: readonly Inkomensfeit[],
+): Promise<void> {
+  await trx
+    .insertInto('inkomensfeit')
+    .values(
+      feiten.map((feit) => ({
+        aanvraag: v.aanvraag,
+        volgnummer: feit.volgnummer,
+        ...kolommenVan(feit),
+        geldt_vanaf: feit.geldtVanaf,
+        bekend_op: feit.bekendOp,
+        vervangt: feit.vervangt,
+        herkomst: v.herkomst,
+        vastgelegd_door: v.door,
+        vastgelegd_op: v.op,
+      })),
+    )
+    .execute();
+}
+
+/** Op volgorde van vastleggen, met van wie elk feit komt. */
+export async function leesFeiten(trx: Transaction<Schema>, aanvraag: string): Promise<readonly VastgelegdFeit[]> {
   const rijen = await trx
     .selectFrom('inkomensfeit')
-    .select(['volgnummer', 'soort', 'bedrag', 'getoonde_grens', 'leefvorm', 'geldt_vanaf', 'bekend_op', 'vervangt'])
+    .selectAll()
     .where('aanvraag', '=', aanvraag)
     .orderBy('volgnummer')
     .execute();
@@ -164,6 +196,8 @@ export async function leesFeiten(trx: Transaction<Schema>, aanvraag: string): Pr
     geldtVanaf: kalenderdatum(rij.geldt_vanaf),
     bekendOp: kalenderdatum(rij.bekend_op),
     vervangt: rij.vervangt,
+    herkomst: uitLijst(['inwoner', 'medewerker'], rij.herkomst),
+    vastgelegdOp: rij.vastgelegd_op.toISOString(),
   }));
 }
 
@@ -202,24 +236,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Inkomensopsla
         .executeTakeFirstOrThrow();
       return zaaknummer;
     },
-    voegFeitenToe: async (v, feiten) => {
-      await trx
-        .insertInto('inkomensfeit')
-        .values(
-          feiten.map((feit) => ({
-            aanvraag: v.aanvraag,
-            volgnummer: feit.volgnummer,
-            ...kolommenVan(feit),
-            geldt_vanaf: feit.geldtVanaf,
-            bekend_op: feit.bekendOp,
-            vervangt: feit.vervangt,
-            herkomst: v.herkomst,
-            vastgelegd_door: v.door,
-            vastgelegd_op: v.op,
-          })),
-        )
-        .execute();
-    },
+    voegFeitenToe: (v, feiten) => schrijfFeiten(trx, v, feiten),
     voegRekeningnummerToe: async (v, volgnummer, rekeningnummer) => {
       await trx
         .insertInto('inkomensrekening')

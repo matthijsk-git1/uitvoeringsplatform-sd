@@ -14,7 +14,11 @@ import { InkomenswerkOpslag } from './adapters/database/inkomenswerk-opslag.js';
 import { inkomenOpenWerk } from './adapters/database/open-werk.js';
 import { InkomensaanvraagNietGevonden } from './application/aanvrager.js';
 import { BijstandBehandelen } from './application/bijstand-behandelen.js';
+import { BijstandBeoordelen, InkomensstandPastNiet } from './application/bijstand-beoordelen.js';
 import type { Inkomensmedewerker } from './application/inkomensmedewerker.js';
+import { LEGE_BEOORDELING } from './domain/beoordeling.js';
+import { centen } from './domain/centen.js';
+import { kalenderdatum } from '../kalender/domain/kalenderdatum.js';
 import { InkomenswerkVerdelen, ToewijzingVeranderd } from './application/inkomenswerk-verdelen.js';
 
 // Behandelen en verdelen bij Inkomen op een echte database (R-072 van inkomen; migratie 0092), met de rechten van inkomen_<gemeente> en van het
@@ -25,6 +29,7 @@ let databases: GemeenteDatabases;
 let teambeheer: GemeenteDatabases;
 let beheer: Kysely<Schema>;
 let zaken: BijstandBehandelen;
+let beoordelen: BijstandBeoordelen;
 let werk: InkomenswerkVerdelen;
 let teams: TeamsBeheren;
 
@@ -46,6 +51,7 @@ beforeAll(() => {
   const opslag = new InkomenswerkOpslag(databases);
   zaken = new BijstandBehandelen(opslag, new GeheugenInhoudsopslag(), () => NU);
   werk = new InkomenswerkVerdelen(opslag, () => NU);
+  beoordelen = new BijstandBeoordelen(opslag, () => NU);
   teams = new TeamsBeheren(new BeheerOpslag(teambeheer), randomUUID);
 });
 afterAll(async () => {
@@ -188,5 +194,67 @@ describe('bijzondere bijstand verdelen en behandelen op een echte database', () 
     await geefAan(IMRE, IVO);
     expect([await telling(IVO.id), await telling(IMRE.id)]).toEqual([0, 1]);
     await teams.beeindigLid(BRAM, team, { medewerker: IVO.id, rol: 'inkomensconsulent' });
+  });
+
+  it('beoordelen: elke versie, elk feit en het besluit van de Raad komen terug zoals ze zijn vastgelegd', async () => {
+    await geefAan(IVO);
+    await zaken.pakOp(IVO, aanvraag);
+    const verzoek = { bekendOp: kalenderdatum('2027-02-22'), vervangt: null };
+    const besluit = {
+      datum: kalenderdatum('2027-02-01'),
+      kenmerk: '4AB1234',
+      soort: 'gewone toevoeging',
+      verlaging: true,
+      ontvangenDoorAdvocaat: kalenderdatum('2027-02-03'),
+    } as const;
+    const eigenBijdrage = centen(19_600);
+    await beoordelen.legRaadsbesluitVast(IVO, aanvraag, { ...verzoek, gezien: 3, eigenBijdrage, besluit });
+    const waarde = { soort: 'inkomen', bedrag: centen(150_000), overDrieMaanden: true } as const;
+    const geldtVanaf = kalenderdatum('2026-11-01');
+    await beoordelen.legFeitVast(IVO, aanvraag, { ...verzoek, gezien: 4, vervangt: 1, waarde, geldtVanaf });
+    await beoordelen.legMeldingVast(IVO, aanvraag, { gemeldOp: kalenderdatum('2027-02-01'), reden: 'Belde' });
+    const nee = { antwoord: 'nee', toelichting: 'Synthetisch' } as const;
+    const antwoorden = { ...LEGE_BEOORDELING, kosten: nee };
+    await beoordelen.slaOp(IVO, aanvraag, 0, antwoorden);
+
+    const gelezen = await beoordelen.inzien(IVO, aanvraag);
+    expect(gelezen).toMatchObject({
+      versie: 1,
+      opgeslagenOp: NU,
+      antwoorden,
+      uitkomst: { uitkomst: 'afwijzen', wegens: 'kosten' },
+      raadsbesluit: { ...besluit, eigenBijdrage, volgnummer: 4, signalen: [] },
+      melding: { gemeldOp: '2027-02-01', reden: 'Belde' },
+    });
+    expect(gelezen.feiten.at(-1)).toMatchObject({ ...waarde, geldtVanaf, herkomst: 'medewerker', telt: true });
+    // De inwoner ziet nog wat hij zelf invulde.
+    expect((await zaken.inzien(IVO, aanvraag)).antwoorden.maandinkomen).toBe(144_805);
+    const audit = await beheer
+      .selectFrom('audit')
+      .select(['handeling', 'objecttype', 'object_id'])
+      .where('object_id', 'like', `${aanvraag}%`)
+      .where('objecttype', 'in', ['inkomensfeit', 'inkomensmelding', 'inkomensbeoordeling'])
+      .orderBy('id')
+      .execute();
+    expect(audit.map((r) => `${r.handeling} ${r.objecttype} ${r.object_id.replace(aanvraag, 'IA')}`)).toEqual([
+      'vastleggen inkomensfeit IA/4',
+      'vastleggen inkomensfeit IA/5',
+      'vastleggen inkomensmelding IA',
+      'opslaan inkomensbeoordeling IA',
+      'raadplegen inkomensbeoordeling IA',
+    ]);
+  });
+
+  it('twee schermen tegelijk: één versie, en het andere hoort dat er iets veranderde', async () => {
+    await geefAan(IVO);
+    await zaken.pakOp(IVO, aanvraag);
+    const uitkomsten = await Promise.allSettled(
+      [1, 2, 3].map(() => beoordelen.slaOp(IVO, aanvraag, 0, LEGE_BEOORDELING)),
+    );
+    expect(uitkomsten.filter((u) => u.status === 'fulfilled')).toHaveLength(1);
+    expect(uitkomsten.flatMap((u) => (u.status === 'rejected' ? [u.reason as unknown] : []))).toEqual([
+      new InkomensstandPastNiet('beoordeling veranderd'),
+      new InkomensstandPastNiet('beoordeling veranderd'),
+    ]);
   });
 });

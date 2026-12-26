@@ -17,6 +17,7 @@ import { InkomenWerkplekController } from './adapters/http/inkomen-werkplek.cont
 import { BesluitRaadToevoegen } from './application/besluit-raad-toevoegen.js';
 import { BijstandAanvragen } from './application/bijstand-aanvragen.js';
 import { BijstandBehandelen } from './application/bijstand-behandelen.js';
+import { BijstandBeoordelen } from './application/bijstand-beoordelen.js';
 import { EigenBijstandsaanvragen } from './application/eigen-bijstandsaanvragen.js';
 import { Inkomensberichten } from './application/inkomensberichten.js';
 import { InkomenswerkVerdelen } from './application/inkomenswerk-verdelen.js';
@@ -78,6 +79,11 @@ export const INKOMEN_DATABASES = Symbol('INKOMEN_DATABASES');
     {
       provide: InkomenswerkVerdelen,
       useFactory: (opslag: InkomenswerkOpslag) => new InkomenswerkVerdelen(opslag, () => nuAlsTijdstip()),
+      inject: [InkomenswerkOpslag],
+    },
+    {
+      provide: BijstandBeoordelen,
+      useFactory: (opslag: InkomenswerkOpslag) => new BijstandBeoordelen(opslag, () => nuAlsTijdstip()),
       inject: [InkomenswerkOpslag],
     },
     {

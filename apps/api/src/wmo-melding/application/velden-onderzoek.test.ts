@@ -29,6 +29,10 @@ const EXTRA = {
 };
 const WAARDEN = Object.values(EXTRA);
 
+/** R-052: naam en geboortedatum van de cliënt mogen wel, en alleen die. */
+const CLIËNT = { voornamen: 'Kees', achternaam: 'de Hoop', geboortedatum: '1967-04-19', ...EXTRA };
+const cliënt = { naam: 'Kees de Hoop', geboortedatum: '1967-04-19' };
+
 const sleutels = (o: object | null | undefined): string[] => Object.keys(o ?? {}).sort();
 const gesorteerd = (lijst: readonly string[]): string[] => [...lijst].sort();
 
@@ -41,6 +45,7 @@ describe('ADR-0024 P6: de velden per antwoord van het doel onderzoek', () => {
   it('werkvoorraad en detail: alleen de vaste velden, ook in het onderzoek en de taken', async () => {
     const melding = {
       id: 'M-1',
+      zaaknummer: '2027-000001',
       meldingsdatum: '2026-10-19',
       toegewezenAan: 'C-15',
       status: 'in behandeling',
@@ -59,6 +64,7 @@ describe('ADR-0024 P6: de velden per antwoord van het doel onderzoek', () => {
     };
     const inhoud = {
       inhoud: async () => ({
+        cliënt: CLIËNT,
         reactietijden: [
           { versie: 1, tijdstip: '2026-10-21T22:15:00Z', ...EXTRA },
           { versie: 1, tijdstip: '2026-10-20T22:15:00Z', ...EXTRA },
@@ -105,6 +111,7 @@ describe('ADR-0024 P6: de velden per antwoord van het doel onderzoek', () => {
     expect(sleutels(terug.meldingen[0] ?? {})).toEqual(gesorteerd(VELDEN_BIJ_TERUGSTUREN));
     expect(VELDEN_BIJ_TERUGSTUREN).toEqual([...WERKVOORRAAD_VELDEN, 'besluitTeruggestuurd']);
     expect(sleutels(detail)).toEqual(gesorteerd(MELDING_DETAIL_VELDEN.melding));
+    expect(detail.cliënt).toEqual(cliënt);
     // R-015: alleen de laatste reactie per versie tot en met de Nederlandse peildag.
     expect(detail.verslagmomenten).toEqual([
       { dag: '2026-10-20', soort: 'correctieverzoek' },
@@ -127,6 +134,7 @@ describe('ADR-0024 P6: de velden per antwoord van het doel onderzoek', () => {
     expect(gesorteerd(WERKVOORRAAD_VELDEN)).toEqual(
       gesorteerd([
         'id',
+        'zaaknummer',
         'meldingsdatum',
         'status',
         'termijn',
@@ -139,6 +147,7 @@ describe('ADR-0024 P6: de velden per antwoord van het doel onderzoek', () => {
     expect(MELDING_DETAIL_VELDEN).toEqual({
       melding: [
         ...WERKVOORRAAD_VELDEN,
+        'cliënt',
         'hulpvraag',
         'eindeOnderzoekstermijn',
         'aanvraagdatum',
@@ -147,6 +156,7 @@ describe('ADR-0024 P6: de velden per antwoord van het doel onderzoek', () => {
         'onderzoek',
         'taken',
       ],
+      cliënt: ['naam', 'geboortedatum'],
       documentmoment: ['dag', 'soort'],
       verslagmoment: ['dag', 'soort'],
       onderzoek: ['uitgevoerdOp', 'dag', 'binnenTermijn'],
@@ -164,8 +174,17 @@ describe('ADR-0024 P6: de velden per antwoord van het doel onderzoek', () => {
     }));
     const opslag = new LekkendeVerslagopslag();
     opslag.meldingen = [
-      { id: 'M-1', meldingsdatum: '2026-09-28', toegewezenAan: 'C-15', status: 'in behandeling', team: 'T-V1' },
+      {
+        id: 'M-1',
+        zaaknummer: '2027-000001',
+        meldingsdatum: '2026-09-28',
+        toegewezenAan: 'C-15',
+        status: 'in behandeling',
+        team: 'T-V1',
+      },
     ];
+    opslag.cliënten.set('M-1', 'P-1');
+    opslag.personen.set('P-1', CLIËNT);
     opslag.zetConcept('M-1', 'V-1', onderwerpen);
     opslag.versies.set('V-1', [
       { versie: 1, verstrektOp: '2026-10-20T09:00:00.000Z', verstrektAan: 'P-1', onderwerpen },
@@ -197,6 +216,7 @@ describe('ADR-0024 P6: de velden per antwoord van het doel onderzoek', () => {
     const concept = await new ConceptInzien(opslag).inzien(C15, 'M-1');
 
     expect(sleutels(concept)).toEqual(gesorteerd(CONCEPT_VELDEN.concept));
+    expect(concept.cliënt).toEqual(cliënt);
     expect(concept.onderwerpen).toHaveLength(7);
     for (const o of concept.onderwerpen) expect(sleutels(o)).toEqual(gesorteerd(CONCEPT_VELDEN.onderwerp));
     expect(concept.versies).toHaveLength(2);
@@ -208,7 +228,18 @@ describe('ADR-0024 P6: de velden per antwoord van het doel onderzoek', () => {
     geenExtra(concept);
 
     expect(CONCEPT_VELDEN).toEqual({
-      concept: ['melding', 'verslag', 'status', 'conceptversie', 'bijgewerkt', 'onderwerpen', 'versies'],
+      concept: [
+        'melding',
+        'zaaknummer',
+        'cliënt',
+        'verslag',
+        'status',
+        'conceptversie',
+        'bijgewerkt',
+        'onderwerpen',
+        'versies',
+      ],
+      cliënt: ['naam', 'geboortedatum'],
       onderwerp: ['letter', 'wettekst', 'stand', 'inhoud', 'nietVanToepassingReden', 'herkomst'],
       versie: ['versie', 'verstrektOp', 'verstrektAan', 'reactie', 'correctieverzoeken', 'status'],
       reactie: ['verslag', 'oplossing', 'aanvraag', 'tijdstip'],
@@ -227,7 +258,14 @@ describe('ADR-0024 P6: de velden per antwoord van het doel onderzoek', () => {
       }));
     const opslag = new LekkendeVerslagopslag();
     opslag.meldingen = [
-      { id: 'M-1', meldingsdatum: '2026-09-28', toegewezenAan: 'C-15', status: 'in behandeling', team: 'T-V1' },
+      {
+        id: 'M-1',
+        zaaknummer: '2027-000001',
+        meldingsdatum: '2026-09-28',
+        toegewezenAan: 'C-15',
+        status: 'in behandeling',
+        team: 'T-V1',
+      },
     ];
     opslag.zetConcept('M-1', 'V-1', onderwerpen('Synthetisch: woont samen'));
     opslag.versies.set('V-1', [
@@ -271,8 +309,17 @@ describe('ADR-0024 P6: de velden per antwoord van het doel onderzoek', () => {
 
   it('de documenten: alleen de vaste velden, niet de sleutel in de objectopslag, de hash of wie toevoegde of vrijgaf', async () => {
     const opslag = new GeheugenDocumentopslag();
+    opslag.betrokkenheden.push({ melding: 'M-1', persoon: 'P-1', rol: 'cliënt' });
+    opslag.personen.set('P-1', CLIËNT);
     opslag.meldingen = [
-      { id: 'M-1', meldingsdatum: '2026-09-28', toegewezenAan: 'C-15', status: 'in behandeling', team: 'T-V1' },
+      {
+        id: 'M-1',
+        zaaknummer: '2027-000001',
+        meldingsdatum: '2026-09-28',
+        toegewezenAan: 'C-15',
+        status: 'in behandeling',
+        team: 'T-V1',
+      },
     ];
     opslag.documenten.push({
       id: 'DOC-1',
@@ -291,7 +338,9 @@ describe('ADR-0024 P6: de velden per antwoord van het doel onderzoek', () => {
       ...EXTRA,
     } as (typeof opslag.documenten)[number]);
 
-    const lijst = await new DocumentenBekijken(opslag, opslag).lijst(C15, 'M-1');
+    const { documenten: lijst, ...kop } = await new DocumentenBekijken(opslag, opslag).lijst(C15, 'M-1');
+
+    expect(kop).toEqual({ zaaknummer: '2027-000001', cliënt });
 
     expect(lijst).toHaveLength(1);
     for (const d of lijst) expect(sleutels(d)).toEqual(gesorteerd(DOCUMENT_VELDEN));

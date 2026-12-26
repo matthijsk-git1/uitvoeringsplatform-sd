@@ -46,7 +46,14 @@ const invoer = (a: string) =>
 function opzet(nu: string) {
   const opslag = new GeheugenVerslagopslag();
   opslag.meldingen = [
-    { id: 'M-1', meldingsdatum: '2026-09-28', toegewezenAan: 'C-15', status: 'in behandeling', team: 'T-V1' },
+    {
+      id: 'M-1',
+      zaaknummer: '2027-000001',
+      meldingsdatum: '2026-09-28',
+      toegewezenAan: 'C-15',
+      status: 'in behandeling',
+      team: 'T-V1',
+    },
   ];
   opslag.cliënten.set('M-1', 'P-1');
   opslag.instemmingen.add('P-1');
@@ -71,6 +78,7 @@ function opzet(nu: string) {
     () => kalenderdatum('2026-11-16'),
     {
       inhoud: async () => ({
+        cliënt: null,
         reactietijden: [],
         correctietijden: [],
         documenttijden: [],

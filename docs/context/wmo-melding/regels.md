@@ -515,8 +515,8 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   - [P] Bij opslaan vereist `conceptversie` de gelezen `conceptversie` of null bij de eerste opslag.
     Een andere versie geeft 409 met reden `concept veranderd` en een auditregel voor de weigering.
   - Bijwerken vervangt het hele concept. Eén auditregel `verslag bijwerken` per keer opslaan; lezen is
-    `raadplegen`; beide met objecttype `verslag`. Zonder verslag ziet de consulent alleen de lege
-    onderwerpen, zonder auditregel.
+    `raadplegen`; beide met objecttype `verslag`. Zonder verslag ziet de consulent de lege onderwerpen en van
+    wie de zaak is (R-052): dan staat `raadplegen` op de melding.
   - Weigeren: geen toegang `404`, een invoerfout `422`, beide met een auditregel op de melding
     (`raadplegen geweigerd` of `verslag bijwerken geweigerd`).
   - "Mijn zaak" in het portaal toont geen verslagtekst; het verslag krijgt een eigen route met alleen
@@ -739,7 +739,8 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
     `toevoegen geweigerd`. Het persoonlijk plan (R-020) werkt net zo.
   - Een nieuw document is niet zichtbaar voor de inwoner. De consulent geeft het één keer vrij, met een
     auditregel `vrijgeven`; daarna `409`. Intrekken bestaat nog niet.
-  - Auditregels: `toevoegen` op het document; de lijst een regel `raadplegen` per document; ophalen
+  - Auditregels: `toevoegen` op het document; de lijst een regel `raadplegen` per document, en zonder documenten één op de
+    melding, want het scherm zegt van wie de zaak is (R-052); ophalen
     `raadplegen` op het document, pas nadat de inhoud er is. Weigeren: geen toegang of een document bij een
     andere melding `404`; een invoerfout `422`; elke weigering met een auditregel. Onderwerp en inhoud
     komen nooit in een log of foutmelding.
@@ -1103,3 +1104,46 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
 - Golden cases: GC-211 en GC-244 (de inrichting bekijken). De specificatie: `tests/specificaties/inrichting.feature`.
 - Code: migraties `0065-geschiedenis-inrichting.ts` en `0078-inrichting-bekijken.ts`; het bekijken in `apps/api/src/beheer/` (`domain/inrichting.ts`,
   `application/inrichting-bekijken.ts`) en `apps/werkplek/src/BeheerInrichtingScherm.tsx` (`/beheer/inrichting`); het doel in `apps/api/src/autorisatie/domain/gedeelde-doelen.ts` en `rol-doel.ts`.
+
+## R-051 Elke zaak heeft een zaaknummer (voorlopig)
+
+- Bron: eigen productregel [P] (ADR-0024, aanvulling 2026-12-25; akkoord van Matthijs op 2026-12-25; AUD-019). Geen wettelijke eis. Geldt voor de
+  Wmo en voor Jeugd (R-041).
+- Geldig: vanaf 2026-12-25; productregel, geen wettelijke ingangsdatum.
+- Regel:
+  - Elke melding en elke Jeugdaanvraag krijgt bij het registreren een nummer zoals `2026-000123`: het jaar van registreren in Nederlandse tijd,
+    een streepje, en minstens zes cijfers.
+  - Er is één reeks per gemeente, voor de Wmo en Jeugd samen. Het nummer zegt dus niet om welk domein het gaat. De reeks begint niet elk jaar
+    opnieuw en kan gaten hebben: een nummer dat is uitgegeven, komt niet terug.
+  - Het nummer verandert nooit. Zaken van vóór deze regel kregen er een op volgorde van ontvangst.
+  - De inwoner ziet hetzelfde nummer als de gemeente: in het portaal, in de werkplek en op de brief.
+  - **Het nummer is te raden en geeft daarom nooit toegang.** Het adres van een scherm, de routes van de API, de audittrail en de verklaring van
+    vernietiging houden het interne ID. Wie een nummer noemt, bewijst daarmee niets.
+  - Het nummer staat alleen waar iemand de zaak al mag zien; het geeft dus niemand een nieuwe zaak te zien.
+  - Het tabblad noemt het scherm en, op een scherm van één zaak, het zaaknummer. Nooit een naam: een tabblad en de geschiedenis van de browser zijn
+    ook te lezen voor wie langsloopt.
+- Open vragen:
+  - [Q] Hoort het zaaknummer op de verklaring van vernietiging, naast het interne ID? Archivaris.
+- Golden cases: GC-016 (de vaste velden van de teamwerkvoorraad). De specificaties die een zaak op het scherm aanwijzen, doen dat met dit nummer.
+- Code: migratie `0080-zaaknummer.ts`; het veld `zaaknummer` in de antwoorden van `apps/api/src/wmo-melding`, `wmo-aanvraag`, `jeugd` en
+  `archief`; `apps/werkplek/src/Schermkop.tsx` en `apps/portaal/src/Schermkop.tsx` voor het tabblad.
+
+## R-052 De consulent ziet van wie haar zaak is (voorlopig)
+
+- Bron: het college onderzoekt samen met degene door of namens wie is gemeld (B-001 art. 2.3.2 lid 1) en stelt de identiteit van de cliënt
+  vast (B-001 art. 2.3.4 lid 1) [F]. Wie de naam ziet, op welke schermen en welke velden: eigen productregel [P] (ADR-0024, aanvulling
+  2026-12-25; akkoord van Matthijs op 2026-12-25; AUD-019).
+- Geldig: vanaf 2026-12-25; productregel, geen wettelijke ingangsdatum.
+- Regel:
+  - De consulent aan wie een melding is toegewezen, ziet op de zaak, het verslag, de documenten en het besluit de naam en de geboortedatum
+    van de cliënt. Geen BSN en geen adres. Kent de gemeente een van beide niet, dan staat er dat het onbekend is.
+  - Niemand anders krijgt dit erbij: niet de teamleider, de toetser, de besluitvormer of een andere consulent. Na het herverdelen ziet de
+    vorige consulent het niet meer.
+  - Het staat niet in een lijst (de werkvoorraad, de taken), niet in het tabblad (R-051) en niet in een log.
+  - De auditregel `raadplegen` van het scherm dekt de naam. Zonder verslag en zonder documenten was er geen auditregel, omdat er geen
+    persoonsgegevens stonden; nu komt er dan één op de melding.
+- Open vragen:
+  - [Q] De naam in de werkvoorraad en zoeken op naam: elke regel in de lijst is dan een raadpleging van een naam. Privacy officer.
+- Golden cases: GC-245.
+- Code: `apps/api/src/wmo-melding/application/client-van-de-zaak.ts`, het veld `cliënt` in `melding-inzien.ts`, `verslag-opstellen.ts`,
+  `documenten-consulent.ts` en `wmo-aanvraag/application/beschikking-voorbereiden.ts`; `apps/werkplek/src/Clientregel.tsx`.

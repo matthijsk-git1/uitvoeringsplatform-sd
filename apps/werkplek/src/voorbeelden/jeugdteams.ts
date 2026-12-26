@@ -6,8 +6,9 @@ import { jeugdwerkvoorraad } from './jeugdwerkvoorraad';
 
 export const schema = jeugdteamsSchema;
 
-const [eerste, tweede] = jeugdwerkvoorraad.map(({ id, datumVanOntvangst, beslissing }) => ({
+const [eerste, tweede] = jeugdwerkvoorraad.map(({ id, zaaknummer, datumVanOntvangst, beslissing }) => ({
   id,
+  zaaknummer,
   datumVanOntvangst,
   beslissing,
 }));
@@ -32,7 +33,10 @@ export const jeugdteams: Jeugdteams = [
 ];
 
 /** Bij één aanvraag is de e-mail na 48 uur nog niet weg (R-037). */
-export const jeugdteamsMetEmailsignaal: Jeugdteams = jeugdteams.map((t) => ({ ...t, emailNietVerstuurd: [eerste.id] }));
+export const jeugdteamsMetEmailsignaal: Jeugdteams = jeugdteams.map((t) => ({
+  ...t,
+  emailNietVerstuurd: [{ id: eerste.id, zaaknummer: eerste.zaaknummer }],
+}));
 
 /** Een team zonder aanvragen. */
 export const jeugdteamZonderWerk: Jeugdteams = jeugdteams.map((t) => ({ ...t, aanvragen: [] }));

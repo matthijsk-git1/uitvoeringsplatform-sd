@@ -11,6 +11,7 @@ import { MeldingInzien } from './melding-inzien.js';
 import { PersoonKoppelen } from './persoon-koppelen.js';
 import type { MeldingGegevens } from './poorten.js';
 import { KEES_GEGEVENS, TESTBSN_A } from '../../testhulp/bsn.testhulp.js';
+import { zaaknummerBij } from '../../testhulp/zaaknummer.testhulp.js';
 
 // Golden cases GC-027 t/m GC-032, GC-036 en GC-050: de plantermijn en het ontvangsttijdstip (R-001,
 // R-008; besluiten-briefing-b.md). Elke case loopt via de use case: van het tijdstip van ontvangst naar
@@ -134,6 +135,7 @@ describe('de plantermijn en het ontvangsttijdstip (golden cases GC-027 t/m GC-03
     const gelezen = (): MeldingGegevens[] =>
       opslag.meldingen.map((m) => ({
         id: m.id,
+        zaaknummer: zaaknummerBij(m.id),
         meldingsdatum: m.meldingsdatum,
         toegewezenAan: 'C-15',
         status: m.status as Status,
@@ -150,6 +152,7 @@ describe('de plantermijn en het ontvangsttijdstip (golden cases GC-027 t/m GC-03
       () => kalenderdatum('2026-11-23'),
       {
         inhoud: async () => ({
+          cliënt: null,
           reactietijden: [],
           correctietijden: [],
           documenttijden: [],

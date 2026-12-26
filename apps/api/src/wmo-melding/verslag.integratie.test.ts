@@ -103,6 +103,7 @@ const auditVan = (gemeente: GemeenteId, actor: string) =>
     .execute();
 
 interface Concept {
+  cliënt: { naam: string | null; geboortedatum: string | null };
   conceptversie: number | null;
   verslag: string | null;
   onderwerpen: { letter: string; wettekst: string; inhoud: string | null; nietVanToepassingReden: string | null }[];
@@ -155,14 +156,18 @@ describe('het concept van het verslag (R-012, ADR-0028)', () => {
     expect(inVlietdorp).toEqual([]);
   });
 
-  it('nog geen verslag: de zeven onderwerpen, leeg, zonder auditregel', async () => {
+  it('nog geen verslag: de zeven onderwerpen, leeg, van wie de zaak is, en een auditregel op de melding (R-052)', async () => {
     const antwoord = await vraag(pad(), 'fatima');
 
     expect(antwoord.status).toBe(200);
     const concept = (await antwoord.json()) as Concept;
     expect(concept.verslag).toBeNull();
     expect(concept.onderwerpen.map((o) => o.letter)).toEqual(['a', 'b', 'c', 'd', 'e', 'f', 'g']);
-    expect(await auditVan(vlietdorp, sub('fatima'))).toEqual([]);
+    // De inwoner van deze melding heeft in de database geen naam: dan staat er null.
+    expect(concept.cliënt).toEqual({ naam: null, geboortedatum: null });
+    expect(await auditVan(vlietdorp, sub('fatima'))).toEqual([
+      { handeling: 'raadplegen', objecttype: 'melding', doel: 'onderzoek' },
+    ]);
   });
 
   it('een invoerfout: 422, geen verslag, een auditregel; een onbekend veld: 400', async () => {
@@ -177,7 +182,11 @@ describe('het concept van het verslag (R-012, ADR-0028)', () => {
       .where('melding', '=', id('M-1'))
       .execute();
     expect(verslagen).toEqual([]);
-    expect((await auditVan(vlietdorp, sub('fatima'))).map((r) => r.handeling)).toEqual(['verslag bijwerken geweigerd']);
+    // De eerste is van het openen hierboven.
+    expect((await auditVan(vlietdorp, sub('fatima'))).map((r) => r.handeling)).toEqual([
+      'raadplegen',
+      'verslag bijwerken geweigerd',
+    ]);
   });
 
   it('fatima werkt het concept bij en leest het terug, met een auditregel per keer', async () => {
@@ -211,6 +220,7 @@ describe('het concept van het verslag (R-012, ADR-0028)', () => {
       .execute();
     expect(rijen).toHaveLength(7);
     expect((await auditVan(vlietdorp, sub('fatima'))).map((r) => [r.handeling, r.objecttype, r.doel])).toEqual([
+      ['raadplegen', 'melding', 'onderzoek'],
       ['verslag bijwerken geweigerd', 'melding', 'onderzoek'],
       ['verslag bijwerken', 'verslag', 'onderzoek'],
       ['verslag bijwerken', 'verslag', 'onderzoek'],

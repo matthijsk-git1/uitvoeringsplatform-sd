@@ -3,6 +3,7 @@ import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { toetsDoel } from '../../autorisatie/domain/rol-doel.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
 import { type OpenKennisgeving, zakenZonderEmail } from '../../kennisgeving/domain/kennisgeving.js';
+import type { Zaakverwijzing } from '../../zaakverwijzing.js';
 import { inTeamwerkvoorraad } from '../domain/status.js';
 import { teamsAlsTeamleider } from '../domain/team.js';
 import type { AuditSchrijver, MeldingenLezer, MeldingGegevens, Medewerker, TeamsLezer } from './poorten.js';
@@ -21,6 +22,7 @@ export interface TeamwerkvoorraadRegel extends WerkvoorraadRegel {
  */
 export const TEAMWERKVOORRAAD_VELDEN = [
   'id',
+  'zaaknummer',
   'meldingsdatum',
   'status',
   'termijn',
@@ -36,10 +38,10 @@ export interface Teamwerkvoorraad {
   readonly peildatum: Kalenderdatum;
   readonly meldingen: readonly TeamwerkvoorraadRegel[];
   /**
-   * Alleen de nummers van de meldingen van deze teams waarbij de e-mail over een bericht 48 uur na het bericht nog niet weg is
+   * Alleen het ID en het zaaknummer van de meldingen van deze teams waarbij de e-mail over een bericht 48 uur na het bericht nog niet weg is
    * (R-021, AUD-045), ook als de melding is afgerond: juist de mail over het besluit telt. Nooit het adres of het bericht.
    */
-  readonly emailNietVerstuurd: readonly string[];
+  readonly emailNietVerstuurd: readonly Zaakverwijzing[];
 }
 
 export interface OpenKennisgevingenLezer {
@@ -117,7 +119,7 @@ export class TeamwerkvoorraadBekijken {
     );
 
     // Een auditregel per getoonde melding, één keer, ook als ze in de lijst en in het signaal staat.
-    for (const id of new Set([...regels.map((regel) => regel.id), ...emailNietVerstuurd])) {
+    for (const id of new Set([...regels.map((regel) => regel.id), ...emailNietVerstuurd.map((z) => z.id)])) {
       await this.audit.schrijf(teamleider.gemeente, {
         actor: teamleider.id,
         actortype: 'medewerker',

@@ -2,7 +2,7 @@ import type { Locator, Page } from 'playwright';
 import type { UitkomstBesluit } from '../../../dsl/poorten.ts';
 import { dagInNederland, idUitSpecificatie, isVanDitScenario, legIdVast } from '../../context.ts';
 import { kalenderdatum } from '../datum.ts';
-import { type Handeling, type IngelogdePagina, werkplek } from './browser.ts';
+import { type Handeling, idsBijNummers, type IngelogdePagina, werkplek } from './browser.ts';
 
 // De aanvraag en het besluit in de werkplek (R-025, R-028 tot en met R-030; ADR-0037): Besluit voorbereiden van de
 // consulent (`/meldingen/:id/besluit`, W6) en Besluiten van de toetser en de besluitvormer (`/besluiten` en
@@ -194,10 +194,14 @@ export const besluiten: Handeling<'besluiten'> = async (ingelogd) => {
     return index;
   };
   const [zaak, datum, stand] = [kolom('Zaak'), kolom('Uiterste beslisdatum'), kolom('Stand')];
+  const ids = await idsBijNummers(
+    pagina,
+    cellen.filter((_, i) => i % koppen.length === zaak),
+  );
   const lijst = [];
   for (let start = 0; start < cellen.length; start += koppen.length) {
     const rij = cellen.slice(start, start + koppen.length);
-    const melding = rij[zaak] ?? '';
+    const melding = ids.get(rij[zaak] ?? '') ?? '';
     if (!isVanDitScenario(melding)) continue;
     const waarde = STAND[rij[stand] ?? ''];
     if (!waarde) throw new Error(`Een onbekende stand in Besluiten: ${rij[stand]}`);

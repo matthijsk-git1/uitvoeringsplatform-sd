@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { BffFout, CSRF, opnieuwNa, redenVan422 } from './basis';
 import { haal } from '../sessie';
+import { zaakverwijzingSchema } from './zaakverwijzing';
 
 // Werk overdragen door de teamleider (T3; R-010, R-022; ADR-0027; `POST /api/teams/:team/overdragen`), en bij Jeugd hetzelfde door de
 // jeugdteamleider (R-041 van jeugd, AUD-069; `POST /api/jeugd/teams/:team/overdragen`). Eén aanroep
@@ -9,19 +10,19 @@ import { haal } from '../sessie';
 // gaat niet mee, en de API zegt met 422 wat er ontbreekt, met een auditregel `overdragen geweigerd` op het team.
 
 /**
- * Het antwoord: alleen ID's, van het team, de nieuwe consulent en de overgedragen meldingen op volgorde van ID
+ * Het antwoord: alleen de ID's van het team en de nieuwe consulent, en van elke overgedragen melding het ID en het zaaknummer
  * (`Overgedragen` in apps/api/src/wmo-melding/application/werk-overdragen.ts; dreigingsmodel `verdelen.md`, I1).
  * `strict`: een veld erbij is een antwoord dat het scherm niet kent.
  */
 export const overgedragenSchema = z
-  .object({ team: z.string(), consulent: z.string(), meldingen: z.array(z.string()) })
+  .object({ team: z.string(), consulent: z.string(), meldingen: z.array(zaakverwijzingSchema) })
   .strict();
 
 export type Overgedragen = z.infer<typeof overgedragenSchema>;
 
 /** Bij Jeugd hetzelfde, met aanvragen (`JeugdwerkOvergedragen` in apps/api/src/jeugd/application/jeugdwerk-verdelen.ts). */
 export const jeugdwerkOvergedragenSchema = z
-  .object({ team: z.string(), consulent: z.string(), aanvragen: z.array(z.string()) })
+  .object({ team: z.string(), consulent: z.string(), aanvragen: z.array(zaakverwijzingSchema) })
   .strict();
 
 export type JeugdwerkOvergedragen = z.infer<typeof jeugdwerkOvergedragenSchema>;
@@ -37,7 +38,7 @@ export interface Overdrachtinvoer {
 }
 
 export type Overdracht =
-  /** `zaken`: de nummers van de meldingen of aanvragen. */
+  /** `zaken`: de zaaknummers van de meldingen of aanvragen. */
   | { soort: 'overgedragen'; team: string; consulent: string; zaken: string[] }
   /** Zonder de rol teamleider (403, zonder auditregel). */
   | { soort: 'geen teamleider' }
@@ -77,12 +78,18 @@ const ROUTES = {
   Wmo: {
     teams: '/api/teams',
     vormfout: VORMFOUT,
-    schema: overgedragenSchema.transform(({ meldingen, ...rest }) => ({ ...rest, zaken: meldingen })),
+    schema: overgedragenSchema.transform(({ meldingen, ...rest }) => ({
+      ...rest,
+      zaken: meldingen.map((m) => m.zaaknummer),
+    })),
   },
   Jeugd: {
     teams: '/api/jeugd/teams',
     vormfout: VORMFOUT_JEUGD,
-    schema: jeugdwerkOvergedragenSchema.transform(({ aanvragen, ...rest }) => ({ ...rest, zaken: aanvragen })),
+    schema: jeugdwerkOvergedragenSchema.transform(({ aanvragen, ...rest }) => ({
+      ...rest,
+      zaken: aanvragen.map((a) => a.zaaknummer),
+    })),
   },
 };
 

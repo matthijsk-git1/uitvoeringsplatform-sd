@@ -53,7 +53,11 @@ export function onthoudTermijnkeuze(keuze: Termijnkeuze) {
   window.history.replaceState(window.history.state, '', adres);
 }
 
-/** Zoek zoals in het voorbeeld van het designsysteem. M-550, m550 en M 550 geven dezelfde treffer. */
-export function zoeksleutel(nummer: string) {
-  return nummer.toUpperCase().replace(/[-\s]/g, '');
+/** Het getypte nummer zonder streepje en spaties: 2026-000550, 2026000550 en 2026 000550 geven dezelfde treffer. */
+export const zoeksleutel = (nummer: string): string => nummer.replace(/[-\s]/g, '');
+
+/** Een deel van het zaaknummer is genoeg, en de nullen in het midden mogen weg: 2026-550 vindt 2026-000550. */
+export function pastBijZoekterm(zaaknummer: string, zoekterm: string): boolean {
+  const [jaar = '', volgnummer = ''] = zaaknummer.split('-');
+  return [volgnummer, volgnummer.replace(/^0+/, '')].some((n) => (jaar + n).includes(zoekterm));
 }

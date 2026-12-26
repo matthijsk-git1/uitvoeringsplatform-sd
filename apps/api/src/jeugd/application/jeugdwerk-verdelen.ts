@@ -4,6 +4,7 @@ import { type Teamoverdrachtfout, toetsTeamoverdracht } from '../../herverdeling
 import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { zakenZonderEmail } from '../../kennisgeving/domain/kennisgeving.js';
 import { opId, opNaamDanId } from '../../volgorde.js';
+import { type Zaakverwijzing, zaakverwijzingen } from '../../zaakverwijzing.js';
 import {
   type Jeugdstand,
   opBeslisdatum,
@@ -61,6 +62,8 @@ export class JeugdtoewijzingVeranderd extends Error {
 
 export interface JeugdteamRegel {
   readonly id: string;
+  /** Het zaaknummer (R-051 van wmo-melding). */
+  readonly zaaknummer: string;
   readonly datumVanOntvangst: Kalenderdatum;
   readonly beslissing: Beslissing;
   readonly stand: Jeugdstand;
@@ -76,10 +79,10 @@ export interface JeugdteamMetWerk {
   readonly consulenten: readonly { readonly id: string; readonly naam: string | null }[];
   readonly aanvragen: readonly JeugdteamRegel[];
   /**
-   * Alleen de nummers van de aanvragen waarbij de e-mail over een bericht 48 uur na het bericht nog niet weg is (R-037, AUD-045), het
+   * Alleen het ID en het zaaknummer van de aanvragen waarbij de e-mail over een bericht 48 uur na het bericht nog niet weg is (R-037, AUD-045), het
    * oudste bericht eerst. Nooit het adres of het bericht.
    */
-  readonly emailNietVerstuurd: readonly string[];
+  readonly emailNietVerstuurd: readonly Zaakverwijzing[];
   /** De andere Jeugdteams met een jeugdteamleider: daar kan een aanvraag van dit team heen (AUD-017). Alleen het ID en de naam. */
   readonly andereTeams: readonly { readonly id: string; readonly naam: string }[];
 }
@@ -90,7 +93,7 @@ export type EigenJeugdteam = Pick<JeugdteamMetWerk, 'id' | 'naam' | 'consulenten
 /** Vaste velden zonder de inhoud (R-041): geen kind, ouder, voorziening of hulpvraag. Een test bewaakt ze. */
 export const JEUGDTEAM_VELDEN = {
   team: ['id', 'naam', 'consulenten', 'aanvragen', 'emailNietVerstuurd', 'andereTeams'],
-  aanvraag: ['id', 'datumVanOntvangst', 'beslissing', 'stand', 'bekendgemaakt', 'consulent'],
+  aanvraag: ['id', 'zaaknummer', 'datumVanOntvangst', 'beslissing', 'stand', 'bekendgemaakt', 'consulent'],
 } as const satisfies {
   readonly team: readonly (keyof JeugdteamMetWerk)[];
   readonly aanvraag: readonly (keyof JeugdteamRegel)[];
@@ -123,8 +126,8 @@ export interface Overdraagverzoek {
 export interface JeugdwerkOvergedragen {
   readonly team: string;
   readonly consulent: string;
-  /** De overgedragen aanvragen, op volgorde van nummer. */
-  readonly aanvragen: readonly string[];
+  /** De overgedragen aanvragen, op volgorde van zaaknummer. */
+  readonly aanvragen: readonly Zaakverwijzing[];
 }
 
 export interface JeugdaanvraagNaarTeam {
@@ -174,6 +177,7 @@ export class JeugdwerkVerdelen {
           .filter((a) => a.team === team.id)
           .map((a) => ({
             id: a.id,
+            zaaknummer: a.zaaknummer,
             datumVanOntvangst: a.datumVanOntvangst,
             beslissing: beslissingVoor(a.datumVanOntvangst),
             stand: standVan(a.toewijzing, a.geslotenOp),
@@ -181,12 +185,12 @@ export class JeugdwerkVerdelen {
             consulent: a.toewijzing?.consulent ?? null,
           }))
           .sort((a, b) => Number(a.bekendgemaakt) - Number(b.bekendgemaakt) || opBeslisdatum(a, b)),
-        emailNietVerstuurd: zonderEmail.filter((id) => teamVan.get(id) === team.id),
+        emailNietVerstuurd: zonderEmail.filter((zaak) => teamVan.get(zaak.id) === team.id),
         andereTeams: bestemmingen.filter((b) => b.id !== team.id).map(({ id, naam }) => ({ id, naam })),
       }));
       for (const team of uit) {
         await opslag.schrijfAudit(auditregelVanMedewerker(teamleider, 'raadplegen', team.id, DOEL, 'team'));
-        for (const id of new Set([...team.aanvragen.map((a) => a.id), ...team.emailNietVerstuurd])) {
+        for (const id of new Set([...team.aanvragen, ...team.emailNietVerstuurd].map((zaak) => zaak.id))) {
           await opslag.schrijfAudit(auditregelVanMedewerker(teamleider, 'raadplegen', id, DOEL));
         }
       }
@@ -252,12 +256,12 @@ export class JeugdwerkVerdelen {
     teamleider: Jeugdmedewerker,
     team: string,
     { van, naar, reden, toelichting }: Extract<ReturnType<typeof toetsOverdracht>, { geldig: true }>,
-  ): Promise<string[]> {
+  ): Promise<Zaakverwijzing[]> {
     const vanConsulent = (a: JeugdaanvraagMetToewijzing) => a.team === team && a.toewijzing?.consulent === van;
     // Altijd in dezelfde volgorde, zodat twee opdrachten niet op elkaar blijven wachten.
     const bijConsulent = (await opslag.aanvragenInTeams([team])).filter(vanConsulent);
     const ids = (await zonderAfgedane(opslag, bijConsulent)).map((a) => a.id);
-    const overgedragen: string[] = [];
+    const overgedragen: JeugdaanvraagMetToewijzing[] = [];
     for (const id of ids.sort(opId)) {
       await opslag.vergrendelAanvraag(id);
       // Opnieuw lezen: de consulent kan het dossier net hebben gesloten. Wie haar heeft, kan niet veranderen: het team is vergrendeld.
@@ -273,9 +277,9 @@ export class JeugdwerkVerdelen {
         tijdstip: this.nu(),
       });
       await opslag.schrijfAudit(auditregelVanMedewerker(teamleider, OVERDRAGEN, id, DOEL));
-      overgedragen.push(id);
+      overgedragen.push(aanvraag);
     }
-    return overgedragen;
+    return zaakverwijzingen(overgedragen);
   }
 
   async wijsToe(teamleider: Jeugdmedewerker, id: string, verzoek: Toewijsverzoek): Promise<JeugdaanvraagToegewezen> {

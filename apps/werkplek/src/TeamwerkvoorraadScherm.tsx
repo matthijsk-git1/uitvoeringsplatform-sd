@@ -1,13 +1,13 @@
 import { Button } from '@nl-design-system-candidate/button-react';
 import '@nl-design-system-candidate/button-css/button.css';
 import { DataBadge } from '@nl-design-system-candidate/data-badge-react/css';
-import { Heading } from '@nl-design-system-candidate/heading-react/css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
 // Een mededeling, zoals een fout of een bevestiging; niet te verwarren met een Wmo-melding.
 import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { Tabel } from '@uitvoeringsplatform/design-system/tabel';
 import { useCallback, useEffect, useState } from 'react';
+import { Schermkop } from './Schermkop';
 import { haalMijnTeams, type MijnTeams } from './bff/mijn-teams';
 import { herverdeel, naarAnderTeam } from './bff/herverdelen';
 import { haalTeamwerkvoorraad, type Teamwerkvoorraad, type Teamwerkvoorraadregel } from './bff/teamwerkvoorraad';
@@ -39,7 +39,7 @@ import './teamwerkvoorraad.css';
 // Filter en blader lokaal over dezelfde geautoriseerde lijst. De API auditeert ook de andere pagina's.
 const PAGINAGROOTTE = 15;
 const KOLOMMEN = [
-  { kop: 'Melding', smal: 'vrij' },
+  { kop: 'Melding', smal: 'vrij', heel: true },
   { kop: 'Team' },
   { kop: 'Termijn', smal: 'accent' },
   { kop: 'Einde termijn', labelSmal: 'Uiterlijk' },
@@ -78,7 +78,7 @@ export function TeamwerkvoorraadScherm({ peildatum }: { peildatum: string | unde
   const focusNa = useFocusNa();
   const [keuze, zetKeuze] = useState(alles);
   const [pagina, zetPagina] = useState(0);
-  const [terug, zetTerug] = useState<string>();
+  const [terug, zetTerug] = useState<Teamwerkvoorraadregel>();
   const [bezig, zetBezig] = useState(false);
   const [metToelichting, zetMetToelichting] = useState(false);
   const regels = teamwerkvoorraad?.meldingen ?? [];
@@ -125,7 +125,7 @@ export function TeamwerkvoorraadScherm({ peildatum }: { peildatum: string | unde
 
   const namen = teams.soort === 'binnen' ? teamnamen(teams.teams) : undefined;
 
-  async function afloop(melding: string, gedaan: string, uitkomst: Afloop) {
+  async function afloop({ id: melding, zaaknummer }: Teamwerkvoorraadregel, gedaan: string, uitkomst: Afloop) {
     zetOpen(undefined);
     if (uitkomst.soort === 'geannuleerd') {
       focusNa(knopId(melding));
@@ -143,7 +143,7 @@ export function TeamwerkvoorraadScherm({ peildatum }: { peildatum: string | unde
 
     zetBericht(
       berichtNaAfloop(
-        { woord: 'melding', id: melding, gedaan, lijst: 'je teamwerkvoorraad' },
+        { woord: 'melding', zaaknummer, gedaan, lijst: 'je teamwerkvoorraad' },
         uitkomst,
         lijst && { ligtBij: actueel && (namen ?? zonderNamen).toegewezen(actueel.toegewezenAan) },
         namen,
@@ -157,7 +157,7 @@ export function TeamwerkvoorraadScherm({ peildatum }: { peildatum: string | unde
         ? Math.floor(index / PAGINAGROOTTE)
         : Math.min(pagina, Math.max(0, Math.ceil(nieuw.length / PAGINAGROOTTE) - 1)),
     );
-    if (index < 0 && actueel) zetTerug(melding);
+    if (index < 0 && actueel) zetTerug(actueel);
     focusNa(index >= 0 ? knopId(melding) : BERICHT_ID);
   }
 
@@ -172,7 +172,7 @@ export function TeamwerkvoorraadScherm({ peildatum }: { peildatum: string | unde
   return (
     <div className="uitvoeringsplatform-thema uitvoeringsplatform-werkplek werkplek-overzicht werkvoorraad teamwerkvoorraad">
       <div className="werkvoorraad__titel">
-        <Heading level={1}>Teamwerkvoorraad</Heading>
+        <Schermkop titel="Teamwerkvoorraad" />
         {teamwerkvoorraad && <span>Peildatum {datum(teamwerkvoorraad.peildatum)}.</span>}
       </div>
       {!teamwerkvoorraad && !fout && <p role="status">Teamwerkvoorraad ophalen…</p>}
@@ -196,11 +196,11 @@ export function TeamwerkvoorraadScherm({ peildatum }: { peildatum: string | unde
             <Button
               purpose="secondary"
               onClick={() => {
-                kies(alles, Math.floor(regels.findIndex((m) => m.id === terug) / PAGINAGROOTTE));
-                focusNa(knopId(terug));
+                kies(alles, Math.floor(regels.findIndex((m) => m.id === terug.id) / PAGINAGROOTTE));
+                focusNa(knopId(terug.id));
               }}
             >
-              Toon {terug} in de lijst
+              Toon {terug.zaaknummer} in de lijst
             </Button>
           </p>
         )}
@@ -244,7 +244,7 @@ export function TeamwerkvoorraadScherm({ peildatum }: { peildatum: string | unde
                     return {
                       sleutel: m.id,
                       cellen: [
-                        <strong key="nummer">{m.id}</strong>,
+                        <strong key="nummer">{m.zaaknummer}</strong>,
                         <div key="team" className="teamnaam">
                           {namen?.team(m.team) ?? m.team}
                         </div>,
@@ -252,7 +252,7 @@ export function TeamwerkvoorraadScherm({ peildatum }: { peildatum: string | unde
                           {m.status === 'afgerond' ? <DataBadge>Open taak</DataBadge> : <TermijnBadge melding={m} />}
                           <details>
                             <summary>
-                              Datums en uitleg<span className="uitvoeringsplatform-verborgen"> bij {m.id}</span>
+                              Datums en uitleg<span className="uitvoeringsplatform-verborgen"> bij {m.zaaknummer}</span>
                             </summary>
                             Gemeld op <time dateTime={m.meldingsdatum}>{datum(m.meldingsdatum)}</time>.{' '}
                             <p>{m.uitleg}</p>
@@ -279,7 +279,7 @@ export function TeamwerkvoorraadScherm({ peildatum }: { peildatum: string | unde
                             id={knopId(m.id)}
                             disabled={bezig || metToelichting}
                             purpose="secondary"
-                            aria-label={`${handeling.naam} melding ${m.id}`}
+                            aria-label={`${handeling.naam} melding ${m.zaaknummer}`}
                             aria-expanded={open === m.id}
                             aria-controls={open === m.id ? formulierId(m.id) : undefined}
                             onClick={() => openFormulier(m.id)}
@@ -302,7 +302,7 @@ export function TeamwerkvoorraadScherm({ peildatum }: { peildatum: string | unde
                           bezig={bezig}
                           zetBezig={zetBezig}
                           onToelichting={zetMetToelichting}
-                          onAfloop={(uitkomst, gedaan) => void afloop(m.id, gedaan, uitkomst)}
+                          onAfloop={(uitkomst, gedaan) => void afloop(m, gedaan, uitkomst)}
                         />
                       ),
                     };

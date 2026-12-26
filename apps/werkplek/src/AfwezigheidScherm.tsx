@@ -1,6 +1,5 @@
 import { Button } from '@nl-design-system-candidate/button-react';
 import '@nl-design-system-candidate/button-css/button.css';
-import { Heading } from '@nl-design-system-candidate/heading-react/css';
 import { Link } from '@nl-design-system-candidate/link-react/css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 import { Bevestiging } from '@uitvoeringsplatform/design-system/bevestiging';
@@ -10,6 +9,7 @@ import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { Tabel } from '@uitvoeringsplatform/design-system/tabel';
 import { Veld } from '@uitvoeringsplatform/design-system/veld';
 import { type FormEvent, useCallback, useEffect, useState } from 'react';
+import { Schermkop } from './Schermkop';
 import { type Afwezigheidveld, foutBijAfwezigheid, weigeringBijAfwezigheid } from './afwezigheidfouten';
 import { metPeildatum } from './adres';
 import {
@@ -64,7 +64,7 @@ export function AfwezigheidScherm({ peildatum }: { peildatum: string | undefined
   const team = eigen.length === 1 ? eigen[0]?.id : eigen.find((t) => t.id === gekozen)?.id;
   return (
     <div className="uitvoeringsplatform-thema uitvoeringsplatform-werkplek werkplek-overzicht">
-      <Heading level={1}>Afwezigheid</Heading>
+      <Schermkop titel="Afwezigheid" />
       <Paragraph>
         Leg vast wanneer een consulent van jouw team er niet is. In die periode wijst het systeem geen nieuwe meldingen
         aan de consulent toe, daarna vanzelf weer wel. Een reden vragen we niet.

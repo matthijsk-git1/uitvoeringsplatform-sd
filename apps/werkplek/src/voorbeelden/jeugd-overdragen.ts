@@ -5,11 +5,14 @@ import { type JeugdwerkOvergedragen, jeugdwerkOvergedragenSchema } from '../bff/
 
 export const schema = jeugdwerkOvergedragenSchema;
 
-/** Het werk van Jasmijn (J-1) naar Jelle (J-2): twee aanvragen, op volgorde van nummer. */
+/** Het werk van Jasmijn (J-1) naar Jelle (J-2): twee aanvragen, op volgorde van zaaknummer. */
 export const tweeOvergedragen: JeugdwerkOvergedragen = {
   team: 'jeugd',
   consulent: 'J-2',
-  aanvragen: ['JA-2', 'JA-3'],
+  aanvragen: [
+    { id: 'JA-2', zaaknummer: '2026-000042' },
+    { id: 'JA-3', zaaknummer: '2026-000043' },
+  ],
 };
 
 /** Niets: de vorige consulent had in het team niets wat niet is afgedaan. */

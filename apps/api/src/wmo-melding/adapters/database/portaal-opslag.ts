@@ -35,7 +35,7 @@ export class PortaalOpslag implements PortaalLezer {
     const db = this.#databases.voor(gemeente);
     const rij = await db
       .selectFrom('melding')
-      .select(['id', 'meldingsdatum', 'status', 'hulpvraag'])
+      .select(['id', 'zaaknummer', 'meldingsdatum', 'status', 'hulpvraag'])
       .where('id', '=', melding)
       .executeTakeFirst();
     if (!rij) return undefined;
@@ -66,7 +66,7 @@ export class PortaalOpslag implements PortaalLezer {
       .voor(gemeente)
       .selectFrom('melding')
       .innerJoin('betrokkenheid', 'betrokkenheid.melding', 'melding.id')
-      .select(['melding.id', 'melding.meldingsdatum', 'melding.status'])
+      .select(['melding.id', 'melding.zaaknummer', 'melding.meldingsdatum', 'melding.status'])
       .where('betrokkenheid.persoon', '=', persoon)
       .where('betrokkenheid.rol', '=', 'cliënt')
       .orderBy('melding.meldingsdatum', 'desc')

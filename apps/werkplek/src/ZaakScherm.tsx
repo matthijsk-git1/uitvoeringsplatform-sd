@@ -1,13 +1,14 @@
 import { Button } from '@nl-design-system-candidate/button-react';
 import '@nl-design-system-candidate/button-css/button.css';
 import { DataBadge } from '@nl-design-system-candidate/data-badge-react/css';
-import { Heading } from '@nl-design-system-candidate/heading-react/css';
 import { Link } from '@nl-design-system-candidate/link-react/css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
 // Een mededeling, zoals een fout of een bevestiging; niet te verwarren met een Wmo-melding.
 import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Cliëntregel } from './Clientregel';
+import { Schermkop } from './Schermkop';
 import { metPeildatum } from './adres';
 import { type Besluitmomenten, haalBesluitmomenten } from './bff/besluit';
 import { BffFout } from './bff/basis';
@@ -82,11 +83,11 @@ export function ZaakScherm({
     focusNaOppakken.current = false;
   }, [stand]);
 
-  async function oppakken() {
+  async function oppakken(opTePakken: Melding) {
     if (bezig) return;
     zetBezig(true);
     zetBericht('');
-    zetBericht(await pakOpMetMelding(id));
+    zetBericht(await pakOpMetMelding(opTePakken));
     await laad();
     zetBezig(false);
   }
@@ -133,7 +134,7 @@ export function ZaakScherm({
         {melding && peildatum && <span>Peildatum {datum(peildatum)}</span>}
       </div>
       <div className="zaak__kop">
-        <Heading level={1}>Melding {id}</Heading>
+        <Schermkop titel="Melding" zaaknummer={melding?.zaaknummer} />
         {melding && (
           <dl>
             <dt className="uitvoeringsplatform-verborgen">Status</dt>
@@ -146,14 +147,15 @@ export function ZaakScherm({
           <Button
             ref={oppakknop}
             purpose="primary"
-            aria-label={`Oppakken melding ${id}`}
+            aria-label={`Oppakken melding ${melding.zaaknummer}`}
             disabled={bezig}
-            onClick={() => void oppakken()}
+            onClick={() => void oppakken(melding)}
           >
             Oppakken
           </Button>
         )}
       </div>
+      {melding && <Cliëntregel cliënt={melding.cliënt} />}
       <div role="status" tabIndex={-1} ref={statusregio}>
         {bericht && <Mededeling soort="info">{bericht}</Mededeling>}
       </div>

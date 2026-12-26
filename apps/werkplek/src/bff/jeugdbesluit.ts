@@ -79,12 +79,13 @@ const vastgesteldBesluitSchema = z
 const bekendgemaaktBesluitSchema = vastgesteldBesluitSchema.extend({ bezwaarTot: z.string() }).strict();
 
 /** De brief met een vastgesteld besluit (`BRIEF_VELDEN` in de API): zonder adres, en nog zonder laatste dag voor bezwaar. */
-export const besluitbriefSchema = vastgesteldBesluitSchema.extend({ aanvraag: z.string(), aan: z.string() }).strict();
+export const besluitbriefSchema = vastgesteldBesluitSchema.extend({ zaaknummer: z.string(), aan: z.string() }).strict();
 
 /** `BESLUIT_VOORBEREIDEN_VELDEN` in de API. */
 export const jeugdbesluitVoorbereidenSchema = z
   .object({
     aanvraag: z.string(),
+    zaaknummer: z.string(),
     datumVanOntvangst: z.string(),
     stand: besluitstandSchema,
     /** Het concept was aangeboden, maar daarna wijzigde de gemeente wie er ondertekent: opnieuw aanbieden (R-043). */
@@ -111,6 +112,7 @@ export const jeugdbesluitVoorbereidenSchema = z
 const regelSchema = z
   .object({
     id: z.string(),
+    zaaknummer: z.string(),
     voorziening: z.string(),
     datumVanOntvangst: z.string(),
     beslissing: beslissingSchema,

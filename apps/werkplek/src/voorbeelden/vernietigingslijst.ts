@@ -16,6 +16,7 @@ export const tweeZaken: Vernietigingslijst = {
   zaken: [
     {
       zaak: 'M-4',
+      zaaknummer: '2026-000004',
       categorie: CATEGORIE,
       grondslag: GRONDSLAG,
       laatsteWijziging: '2026-12-18',
@@ -25,6 +26,7 @@ export const tweeZaken: Vernietigingslijst = {
     },
     {
       zaak: 'M-9',
+      zaaknummer: '2026-000009',
       categorie: CATEGORIE,
       grondslag: GRONDSLAG,
       laatsteWijziging: '2027-02-01',

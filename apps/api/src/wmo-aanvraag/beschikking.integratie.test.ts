@@ -328,6 +328,7 @@ describe('Vlietdorp: voorbereiden, aanbieden en toetsen (toets altijd)', () => {
       {
         aanvraag,
         melding,
+        zaaknummer: expect.stringMatching(/^\d{4}-\d{6}$/),
         voorziening: 'hulp bij het huishouden',
         uitersteDatum: '2027-02-22',
         stand: 'wacht op toets',
@@ -857,6 +858,7 @@ describe('vaststellen en bekendmaken (R-030)', () => {
     expect(antwoord).toEqual({
       aanvraag,
       melding,
+      zaaknummer: expect.stringMatching(/^\d{4}-\d{6}$/),
       stand: 'bekendgemaakt',
       dagtekening: '2027-02-15',
       bekendgemaaktOp: BEKENDMAKEN,

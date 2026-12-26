@@ -52,6 +52,14 @@ Functionaliteit: Een zaak voorbereiden
     En ziet zij niets van melding "M-2"
     En staat in de audittrail dat "Fatima" melding "M-1" heeft geraadpleegd, met doel en tijdstip
 
+  # R-052; GC-245 (AUD-019, 2026-12-25): alleen de toegewezen consulent ziet van wie de zaak is; voor een ander is de zaak
+  # er niet (GC-053 hieronder). Kees meldt zich zelf, dus de gemeente kent zijn naam. API en browser (werkplek, de zaak).
+  Scenario: De consulent ziet op de eigen zaak van wie die is
+    Gegeven "Kees" heeft zich gemeld en ingestemd met berichten via het portaal
+    En de melding van "Kees" is toegewezen aan "Fatima"
+    Als "Fatima" de melding van "Kees" bekijkt
+    Dan ziet zij op de zaak de naam en de geboortedatum van "Kees"
+
   # R-011, T3, ADR-0020; GC-053: dezelfde inwoner geeft geen toegang; een weigering met een auditregel
   # `raadplegen geweigerd`. Voorstel: API en browser (werkplek, het adres van de zaak; "niet gevonden").
   Scenario: Een eerdere melding van dezelfde inwoner is niet zichtbaar

@@ -8,9 +8,18 @@ import { jeugdaanvraag, jeugdaanvraagIngetrokken, jeugdaanvraagMetBesluit } from
 
 export const schema = eigenJeugdaanvragenSchema;
 
-const { id, voornaam, voorziening, datumVanOntvangst, beslissing, besluit, intrekking } = jeugdaanvraag;
+const { id, zaaknummer, voornaam, voorziening, datumVanOntvangst, beslissing, besluit, intrekking } = jeugdaanvraag;
 
-const aanvraag: EigenJeugdaanvraag = { id, voornaam, voorziening, datumVanOntvangst, beslissing, besluit, intrekking };
+const aanvraag: EigenJeugdaanvraag = {
+  id,
+  zaaknummer,
+  voornaam,
+  voorziening,
+  datumVanOntvangst,
+  beslissing,
+  besluit,
+  intrekking,
+};
 
 export const eigenJeugdaanvragen: EigenJeugdaanvraag[] = [aanvraag];
 

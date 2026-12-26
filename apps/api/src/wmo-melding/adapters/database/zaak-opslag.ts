@@ -44,7 +44,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Zaakopslag {
         .execute();
     },
     voegMeldingToe: async (m) => {
-      await trx
+      const { zaaknummer } = await trx
         .insertInto('melding')
         .values({
           id: m.id,
@@ -55,7 +55,9 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Zaakopslag {
           toegewezen_aan: null,
           inzending: m.inzending ?? null,
         })
-        .execute();
+        .returning('zaaknummer')
+        .executeTakeFirstOrThrow();
+      return zaaknummer;
     },
     meldingBijInzending: async (inzending) => {
       const rij = await trx
@@ -63,6 +65,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Zaakopslag {
         .innerJoin('betrokkenheid as b', (join) => join.onRef('b.melding', '=', 'm.id').on('b.rol', '=', 'cliënt'))
         .select((eb) => [
           'm.id',
+          'm.zaaknummer',
           'm.meldingsdatum',
           'm.ontvangen_op',
           'm.hulpvraag',
@@ -82,9 +85,10 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Zaakopslag {
         .where('m.inzending', '=', inzending)
         .executeTakeFirst();
       if (rij === undefined) return undefined;
-      const { id, meldingsdatum, hulpvraag, persoon, ingestemd } = rij;
+      const { id, zaaknummer, meldingsdatum, hulpvraag, persoon, ingestemd } = rij;
       const emailadres = rij.ontvangen_op ? await adresVanInzending(trx, persoon, rij.ontvangen_op) : undefined;
-      return { id, cliënt: persoon, meldingsdatum, hulpvraag, instemmingPortaal: Boolean(ingestemd), emailadres };
+      const instemmingPortaal = Boolean(ingestemd);
+      return { id, zaaknummer, cliënt: persoon, meldingsdatum, hulpvraag, instemmingPortaal, emailadres };
     },
     voegInstemmingToe: async (persoon, tijdstip) => {
       await trx

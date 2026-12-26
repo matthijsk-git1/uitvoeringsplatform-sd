@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { bewaarcategorieSchema } from './melding';
 import { json } from './basis';
+import { cliëntSchema } from './client';
 import {
   alsBase64,
   geefVrij,
@@ -46,9 +47,14 @@ export const documentSchema = z.object({
     .nullish(),
 });
 
-export const documentenSchema = z.array(documentSchema);
+export const documentenSchema = z.object({
+  zaaknummer: z.string(),
+  cliënt: cliëntSchema,
+  documenten: z.array(documentSchema),
+});
 
 export type Document = z.infer<typeof documentSchema>;
+export type Documenten = z.infer<typeof documentenSchema>;
 export type Documentsoort = Document['soort'];
 export type Herkomst = Document['herkomst'];
 
@@ -59,7 +65,7 @@ export const documentAdres = (melding: string, document: string): string =>
   `${pad(melding)}/${encodeURIComponent(document)}`;
 
 /** De documenten bij een melding; undefined als de melding niet bestaat of niet aan jou is toegewezen (404). */
-export async function haalDocumenten(melding: string): Promise<Document[] | undefined> {
+export async function haalDocumenten(melding: string): Promise<Documenten | undefined> {
   const antwoord = await haal(pad(melding));
   if (antwoord.status === 404) return undefined;
   return json(antwoord, documentenSchema);

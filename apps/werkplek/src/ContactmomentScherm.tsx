@@ -1,6 +1,5 @@
 import { Button } from '@nl-design-system-candidate/button-react';
 import '@nl-design-system-candidate/button-css/button.css';
-import { Heading } from '@nl-design-system-candidate/heading-react/css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
 import { Keuzegroep } from '@uitvoeringsplatform/design-system/keuzegroep';
@@ -8,6 +7,7 @@ import { Keuzegroep } from '@uitvoeringsplatform/design-system/keuzegroep';
 import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { Veld } from '@uitvoeringsplatform/design-system/veld';
 import { type FormEvent, useEffect, useRef, useState } from 'react';
+import { Schermkop } from './Schermkop';
 import {
   BSN_VORM,
   type Geregistreerd,
@@ -212,7 +212,7 @@ export function ContactmomentScherm() {
 
   return (
     <>
-      <Heading level={1}>Contactmoment vastleggen</Heading>
+      <Schermkop titel="Contactmoment vastleggen" />
       {/* R-019 en R-VB2; B-008 par. 3.4 en besluit vraag 4 (besluiten-briefing-b.md). Niet "anders is het een melding":
           dat zegt geen bron (review #243, M1), en de twijfelregel is nog niet besloten (twijfels-briefing-b.md punt 2). */}
       <Paragraph>
@@ -330,8 +330,8 @@ function GeregistreerdeMelding({ geregistreerd }: { geregistreerd: Geregistreerd
   return (
     <Kaart titel="Geregistreerd als melding">
       <dl className="uitvoeringsplatform-gegevens">
-        <dt>Melding</dt>
-        <dd>{geregistreerd.melding}</dd>
+        <dt>Zaaknummer</dt>
+        <dd>{geregistreerd.zaaknummer}</dd>
         <dt>Meldingsdatum</dt>
         <dd>{datum(geregistreerd.meldingsdatum)}</dd>
       </dl>

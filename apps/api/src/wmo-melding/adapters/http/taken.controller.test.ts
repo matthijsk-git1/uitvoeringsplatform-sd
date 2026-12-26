@@ -21,6 +21,7 @@ import { GeheugenTaakopslag } from '../../application/geheugen-taakopslag.testhu
 import { OverdrachtAfhandelen } from '../../application/overdracht-afhandelen.js';
 import { MIJN_TAAK_VELDEN, TakenBekijken } from '../../application/taken-bekijken.js';
 import { TakenController } from './taken.controller.js';
+import { zaaknummerBij } from '../../../testhulp/zaaknummer.testhulp.js';
 
 // GET /taken over HTTP (W7; ADR-0029, aanvulling 2026-12-05), met de echte guards en tokencontrole, en open taken in
 // het geheugen per gemeente en consulent. De negatieve gevallen (security.md): zonder, verlopen of vervalst token 401;
@@ -35,7 +36,7 @@ const taak = (
   melding: string,
   sinds: string,
   correctieverzoek: string | null = null,
-) => ({ id, soort, melding, correctieverzoek, sinds }) satisfies OpenTaak;
+) => ({ id, soort, melding, zaaknummer: zaaknummerBij(melding), correctieverzoek, sinds }) satisfies OpenTaak;
 
 // Per gemeente, per consulent; wat de database bij de toewijzing zou vinden. Een extra veld laat zien dat de use case
 // alleen de vaste velden doorgeeft.
@@ -106,7 +107,14 @@ beforeEach(() => {
   gelezen.length = 0;
   taakopslag.audit = [];
   taakopslag.meldingen = [
-    { id: 'M-1', meldingsdatum: '2026-11-02', toegewezenAan: 'u-fatima', status: 'in behandeling', team: 'T-V1' },
+    {
+      id: 'M-1',
+      zaaknummer: '2027-000001',
+      meldingsdatum: '2026-11-02',
+      toegewezenAan: 'u-fatima',
+      status: 'in behandeling',
+      team: 'T-V1',
+    },
   ];
   taakopslag.taken = [{ id: 'T-1', melding: 'M-1', soort: 'overdracht', correctieverzoek: null, afgehandeld: null }];
 });
@@ -140,6 +148,7 @@ describe('GET /taken (W7)', () => {
         id: 'T-1',
         soort: 'overdracht',
         melding: 'M-1',
+        zaaknummer: '2027-000001',
         correctieverzoek: null,
         retourbericht: null,
         sinds: '2026-11-18T09:00:00.000Z',
@@ -148,6 +157,7 @@ describe('GET /taken (W7)', () => {
         id: 'T-2',
         soort: 'mogelijke dubbele persoon',
         melding: 'M-1',
+        zaaknummer: '2027-000001',
         correctieverzoek: null,
         retourbericht: null,
         sinds: '2026-11-19T09:00:00.000Z',
@@ -156,6 +166,7 @@ describe('GET /taken (W7)', () => {
         id: 'T-3',
         soort: 'correctieverzoek',
         melding: 'M-2',
+        zaaknummer: '2027-000002',
         correctieverzoek: 'CV-1',
         retourbericht: null,
         sinds: '2026-11-20T10:00:00.000Z',

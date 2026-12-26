@@ -93,6 +93,7 @@ describe('melden in het portaal (golden cases GC-023, GC-024 en GC-026)', () => 
 
     expect(ingediend).toEqual({
       id: 'M-1',
+      zaaknummer: '2027-000001',
       domein: 'wmo',
       status: 'nieuw',
       meldingsdatum: '2026-10-20',
@@ -139,6 +140,7 @@ describe('melden in het portaal (golden cases GC-023, GC-024 en GC-026)', () => 
 
     expect(ingediend).toEqual({
       id: 'M-1',
+      zaaknummer: '2027-000001',
       domein: 'wmo',
       status: 'nieuw',
       meldingsdatum: '2026-10-20',
@@ -333,6 +335,7 @@ function portaal(rollen: Record<string, Betrokkenheidsrol[]>, personen: Record<s
   const audit: { gemeente: GemeenteId; regel: AuditRegel }[] = [];
   const m1: OpgeslagenZaak = {
     id: 'M-1',
+    zaaknummer: '2027-000001',
     meldingsdatum: '2026-10-20',
     status: 'in behandeling',
     hulpvraag: 'Synthetische hulpvraag over Kees',
@@ -342,6 +345,7 @@ function portaal(rollen: Record<string, Betrokkenheidsrol[]>, personen: Record<s
   // Een tweede, nieuwere melding van P-2 voor zichzelf, voor de lijst (P3).
   const m2: OpgeslagenZaak = {
     id: 'M-2',
+    zaaknummer: '2027-000002',
     meldingsdatum: '2026-11-07',
     status: 'nieuw',
     hulpvraag: 'Synthetische tweede hulpvraag',
@@ -359,7 +363,7 @@ function portaal(rollen: Record<string, Betrokkenheidsrol[]>, personen: Record<s
     meldingenAlsCliënt: async (_g, persoon) =>
       [m2, m1]
         .filter((m) => rolBij(m.id, persoon).includes('cliënt'))
-        .map(({ id, meldingsdatum, status }) => ({ id, meldingsdatum, status })),
+        .map(({ id, zaaknummer, meldingsdatum, status }) => ({ id, zaaknummer, meldingsdatum, status })),
   };
   const schrijver = {
     schrijf: async (gemeente: GemeenteId, regel: AuditRegel) => void audit.push({ gemeente, regel }),
@@ -413,7 +417,7 @@ describe('dezelfde inzending nog een keer (GC-205; RG13, ADR-0046)', () => {
 
   it('GC-205: hetzelfde antwoord, geen tweede melding, bericht of verdeling, en een eigen auditregel; anders geweigerd', async () => {
     const { melden, eerste, stand, nadien, nieuweRegels, auditlengte } = await gemeld();
-    expect(eerste).toMatchObject({ id: 'M-1', meldingsdatum: '2026-10-20' });
+    expect(eerste).toMatchObject({ id: 'M-1', zaaknummer: '2027-000001', meldingsdatum: '2026-10-20' });
     expect(nadien.meldingen).toHaveLength(1);
     expect(nadien.berichten).toHaveLength(1);
 

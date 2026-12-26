@@ -46,6 +46,7 @@ export interface NieuweMelding {
 /** Wat er al binnen is met dezelfde sleutel: genoeg om te zien of het hetzelfde verzoek van dezelfde persoon is (ADR-0046). */
 export interface EerdereInzending {
   readonly id: string;
+  readonly zaaknummer: string;
   readonly cliënt: string;
   readonly meldingsdatum: string;
   readonly hulpvraag: string | null;
@@ -86,7 +87,8 @@ export interface Zaakopslag extends Voorkeuropslag {
   readonly personen: Personenopslag;
   voegBetrokkenheidToe(betrokkenheid: NieuweBetrokkenheid): Promise<void>;
   voegTaakToe(taak: NieuweTaak): Promise<void>;
-  voegMeldingToe(melding: NieuweMelding): Promise<void>;
+  /** Geeft het zaaknummer dat de database de melding gaf (R-051). */
+  voegMeldingToe(melding: NieuweMelding): Promise<string>;
   /** De melding die met deze sleutel binnenkwam, of undefined (ADR-0046). */
   meldingBijInzending(inzending: string): Promise<EerdereInzending | undefined>;
   /** De persoon stemt in met berichten via het portaal (B-007 art. 2:8; ADR-0028). */

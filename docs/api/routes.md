@@ -20,6 +20,9 @@ Elk antwoord van API en BFF heeft `Cache-Control: no-store`, op één plek in `p
 `no-store` op de HTML van werkplek en portaal (niet op `/assets/`), zodat geen scherm in de back/forward-cache komt
 (VS8).
 
+Elk antwoord dat een zaak noemt, heeft naast het ID ook `zaaknummer` (zoals `2026-000123`; R-051). Dat nummer is alleen om te tonen: elke route
+wijst een zaak aan met het ID, en er is geen route die op nummer zoekt.
+
 ## Algemeen
 
 - `GET /ik`: ook voor een inwoner, zonder BSN (ADR-0026), en voor de beheerder (ADR-0035). De eerste keer dat een
@@ -30,12 +33,13 @@ Elk antwoord van API en BFF heeft `Cache-Control: no-store`, op één plek in `p
 - `GET /werkvoorraad` en `GET /meldingen/:id` (consulent, alleen toegewezen meldingen, audit per melding; na de eerste
   verstrekking van het verslag de termijnstatus `onderzoek uitgevoerd`, in de werkvoorraad onderaan, besluit 9; met
   een aanvraag loopt de beslistermijn: het veld `termijn` noemt welke termijn `einddatum` en `termijnstatus`
-  beschrijven, R-027; de detailroute geeft ook de hulpvraag, of het onderzoek is uitgevoerd en de taken met hun
+  beschrijven, R-027; de detailroute geeft ook `cliënt`, naam en geboortedatum van de cliënt (R-052), de hulpvraag, of het onderzoek is uitgevoerd en de taken met hun
   afgeleide eigenaar, R-011, R-013, ADR-0029, en `bewaring`: de categorie uit het selectiebesluit, de grondslag, de
   laatste wijziging en de vroegste dag van vernietigen, afgeleid uit de audit, of null bij "geen categorie" (R-034,
   ADR-0040; migratie 0037); optioneel `?peildatum=JJJJ-MM-DD`, ADR-0015)
 - `POST /meldingen/:id/oppakken` (consulent, R-004; 409 als de melding niet meer kan worden opgepakt)
-- `GET` en `PUT /meldingen/:id/verslag` (het concept van het verslag, consulent met toewijzing, R-012, ADR-0028).
+- `GET` en `PUT /meldingen/:id/verslag` (het concept van het verslag, consulent met toewijzing, R-012, ADR-0028; `cliënt`,
+  R-052; zonder verslag één auditregel op de melding).
   PUT vereist de gelezen `conceptversie` of null bij eerste opslag. Ontbrekend geeft 400, verouderd 409
   met reden `concept veranderd`.
 - `POST /meldingen/:id/verslag/verstrekken` (R-014; met `bijgewerkt` van het concept zoals opgehaald; 422 zonder
@@ -53,7 +57,7 @@ Elk antwoord van API en BFF heeft `Cache-Control: no-store`, op één plek in `p
   het persoonlijk plan de routes met een body tot 7 MB, één per app, R-018, ADR-0030; het concept van het verslag en
   verwerken tot 1 MB, `VERSLAG_JSON_LIMIET` in API en BFF; elke andere route de standaard; optioneel `inzending`, een
   uuid: dezelfde nog een keer geeft hetzelfde document, of 409 `al ontvangen` als er iets anders in staat, ADR-0046)
-- `GET /meldingen/:id/documenten` (audit per document; elk document met `bewaring`: de categorie, de grondslag en de
+- `GET /meldingen/:id/documenten` (`{ zaaknummer, cliënt, documenten }`; audit per document, of één op de melding als de lijst leeg is; elk document met `bewaring`: de categorie, de grondslag en de
   vroegste dag van vernietigen van de zaak, R-034)
 - `GET /meldingen/:id/documenten/:doc` (de inhoud als bijlage)
 - `POST /meldingen/:id/documenten/:doc/vrijgeven` (409 als het al vrijgegeven is)
@@ -71,7 +75,7 @@ ADR-0020), behalve voor een inwoner: 403.
 ## Teams, verdelen en overdragen
 
 - `GET /teamwerkvoorraad` (teamleider, alleen de teams waarvan je teamleider bent, audit per melding; optioneel
-  `?peildatum=JJJJ-MM-DD`, ADR-0020); in `emailNietVerstuurd` de nummers van de meldingen waarbij de e-mail na 48 uur nog niet weg is, met
+  `?peildatum=JJJJ-MM-DD`, ADR-0020); in `emailNietVerstuurd` het ID en het zaaknummer van de meldingen waarbij de e-mail na 48 uur nog niet weg is, met
   een eigen auditregel als de melding niet in de lijst staat (R-021)
 - `POST /meldingen/:id/herverdelen` (teamleider van het team, met `van` (verplicht: bij wie de melding lag in de
   lijst, of null), `naar`, `reden`, `toelichting`; 404 of 422 met een auditregel, ook 422 als `naar` de huidige
@@ -79,7 +83,7 @@ ADR-0020), behalve voor een inwoner: 403.
   ligt, besluit 11)
 - `POST /meldingen/:id/ander-team` (teamleider van het team, met `van` (verplicht, zoals hierboven), `naar` (het ID van het andere team), `reden`,
   `toelichting`; 200 met `melding` en `team`; 404, 409 en 422 met een auditregel, zoals bij herverdelen; R-010, AUD-017)
-- `POST /teams/:team/overdragen` (`van`, `naar`, `reden`; zonder rol teamleider 403, 422 als `van` gelijk is aan
+- `POST /teams/:team/overdragen` (`van`, `naar`, `reden`; 200 met `team`, `consulent` en van elke melding het ID en het zaaknummer; zonder rol teamleider 403, 422 als `van` gelijk is aan
   `naar`, ADR-0027)
 - `GET /mijn-teams` (teamleider): de eigen teams met hun consulenten op naam, en in `andereTeams` waar een melding heen kan; een auditregel per
   eigen team (ADR-0034)
@@ -169,7 +173,7 @@ het niet mag, elk met een auditregel.
 
 De conceptbeschikking (R-028), voor de consulent van de melding:
 
-- `GET /meldingen/:id/beschikking` (de aanvraag, de vaste blokken van het sjabloon, het concept en de afgeleide stand;
+- `GET /meldingen/:id/beschikking` (`cliënt`, R-052; de aanvraag, de vaste blokken van het sjabloon, het concept en de afgeleide stand;
   zonder aanvraag de lijst met voorzieningen; na het bekendmaken ook `toewijzing`: het toewijzingsnummer, de aanbieder
   en per bericht de aanleiding, de stand, de retourcodes en `uitkomstOnbekendOp` (wanneer de laatste poging begon waarvan niet
   bekend is of het bericht aankwam, of null; R-033), zonder XML; `kanaal` zegt hoe het besluit de inwoner bereikt,
@@ -309,11 +313,11 @@ aanvraag terechtkomt.
 In de werkplek (R-041 van jeugd):
 
 - `GET /jeugd/werkvoorraad` (rol `jeugdconsulent`, alleen wat aan jou is toegewezen)
-- `GET /jeugd/teams` (rol `jeugdteamleider`: de eigen Jeugdteams met consulenten en aanvragen, zonder inhoud, en in `emailNietVerstuurd` de
-  nummers van de aanvragen waarbij de e-mail na 48 uur nog niet weg is, en in `andereTeams` de Jeugdteams waar een aanvraag heen kan)
+- `GET /jeugd/teams` (rol `jeugdteamleider`: de eigen Jeugdteams met consulenten en aanvragen, zonder inhoud, en in `emailNietVerstuurd` het ID
+  en het zaaknummer van de aanvragen waarbij de e-mail na 48 uur nog niet weg is, en in `andereTeams` de Jeugdteams waar een aanvraag heen kan)
 - `GET /jeugd/mijn-teams` (rol `jeugdteamleider`: de eigen Jeugdteams met de namen van de consulenten, zonder de aanvragen; één auditregel per team)
-- `POST /jeugd/teams/:team/overdragen` (rol `jeugdteamleider`: `van`, `naar`, `reden`, zoals `POST /teams/:team/overdragen`; 200 met de nummers van de
-  aanvragen, 404 of 422 met een auditregel; AUD-069)
+- `POST /jeugd/teams/:team/overdragen` (rol `jeugdteamleider`: `van`, `naar`, `reden`, zoals `POST /teams/:team/overdragen`; 200 met het ID en
+  het zaaknummer van elke aanvraag, 404 of 422 met een auditregel; AUD-069)
 - op één aanvraag `GET /jeugd/aanvragen/:id`, `POST .../oppakken` (de consulent van nu) en `POST .../toewijzen` (de
   teamleider, met `van`, `naar` en bij herverdelen `reden`; 409 `toewijzing veranderd`, 422 met `reden`) en `POST .../ander-team` (de
   teamleider, naar een ander Jeugdteam, altijd met `reden`; AUD-017); elke
@@ -326,7 +330,7 @@ Op dezelfde aanvraag, na het oppakken (anders 409 `nog niet opgepakt`):
 - `POST .../andere-ouder` (`uitkomst`, `dag`, `manier`; R-040)
 - `POST .../blokkade` (`reden`) en `.../blokkade/opheffen` (R-039; migratie 0047)
 - `GET` en `PUT .../beoordeling` (met `versie`; 409 `beoordeling veranderd`; R-042, migratie 0048)
-- `POST` en `GET .../documenten`, `GET .../documenten/:doc` en `POST .../documenten/:doc/vrijgeven` (`soort` uit de
+- `POST` en `GET .../documenten` (`{ zaaknummer, documenten }`), `GET .../documenten/:doc` en `POST .../documenten/:doc/vrijgeven` (`soort` uit de
   lijst van Jeugd; 409 `al vrijgegeven`)
 - de ouder ziet wat is vrijgegeven via `GET /portaal/jeugd/aanvragen/:id/documenten` en `.../documenten/:doc`.
 

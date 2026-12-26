@@ -190,6 +190,7 @@ describe('melden (P1) en de ontvangstbevestiging (P2)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Melding versturen' }));
     await screen.findByRole('heading', { name: 'Uw melding is ontvangen' });
 
+    expect(screen.getByText(ingediend.zaaknummer)).toBeTruthy();
     expect(screen.getByText('7 november 2026')).toBeTruthy();
     expect(screen.getByText('21 december 2026')).toBeTruthy();
     expect(screen.getByText('16 november 2026')).toBeTruthy();

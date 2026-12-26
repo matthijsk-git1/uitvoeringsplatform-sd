@@ -3,7 +3,7 @@ import { tweeOvergedragen } from '../voorbeelden/jeugd-overdragen';
 import { drieOvergedragen } from '../voorbeelden/overdragen';
 import { draagOver, jeugdwerkOvergedragenSchema, overgedragenSchema } from './overdragen';
 
-// Het antwoord van overdragen noemt alleen ID's: het team, de nieuwe consulent en de overgedragen meldingen
+// Het antwoord van overdragen noemt alleen het team, de nieuwe consulent en van elke overgedragen melding het ID en het zaaknummer
 // (`Overgedragen` in apps/api/src/wmo-melding/application/werk-overdragen.ts; dreigingsmodel `verdelen.md`, I1). Het
 // schema is `strict`: komt er in de API een veld bij, dan weigert de werkplek het antwoord in plaats van het stil weg
 // te laten, en zegt het scherm dat het niet zeker is.
@@ -16,7 +16,11 @@ describe('het schema van overdragen', () => {
   it.each([
     ['een veld erbij', { ...drieOvergedragen, van: 'C-15' }],
     ['zonder meldingen', { team: 'noord', consulent: 'C-20' }],
-    ['een melding die geen tekst is', { ...drieOvergedragen, meldingen: [1] }],
+    ['een melding zonder zaaknummer', { ...drieOvergedragen, meldingen: [{ id: 'M-2' }] }],
+    [
+      'een melding met een veld erbij',
+      { ...drieOvergedragen, meldingen: [{ id: 'M-2', zaaknummer: '2026-000002', status: 'nieuw' }] },
+    ],
   ])('%s: geweigerd', (_, antwoord) => {
     expect(overgedragenSchema.safeParse(antwoord).success).toBe(false);
   });
@@ -42,7 +46,12 @@ describe('de aanroep', () => {
     return verzoeken;
   }
 
-  const GEDAAN = { soort: 'overgedragen', team: 'noord', consulent: 'C-20', zaken: ['M-2', 'M-5', 'M-8'] };
+  const GEDAAN = {
+    soort: 'overgedragen',
+    team: 'noord',
+    consulent: 'C-20',
+    zaken: ['2026-000002', '2026-000005', '2026-000008'],
+  };
   const invoer = { van: 'C-15', naar: 'C-20', reden: 'afwezig', toelichting: '' };
 
   it('POST naar het team in het pad, met de CSRF-header en alleen wat is ingevuld', async () => {
@@ -156,7 +165,7 @@ describe('de aanroep', () => {
       soort: 'overgedragen',
       team: 'jeugd',
       consulent: 'J-2',
-      zaken: ['JA-2', 'JA-3'],
+      zaken: ['2026-000042', '2026-000043'],
     });
     expect(verzoeken[0]?.pad).toBe('/api/jeugd/teams/jeugd/overdragen');
   });

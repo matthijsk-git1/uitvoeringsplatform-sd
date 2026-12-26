@@ -44,6 +44,7 @@ export const metOpenTaak: Teamwerkvoorraad = {
     {
       ...regelInBehandeling,
       id: 'M-10',
+      zaaknummer: '2026-000010',
       team: 'zuid',
       toegewezenAan: 'C-41',
       status: 'afgerond',
@@ -56,23 +57,30 @@ export const metOpenTaak: Teamwerkvoorraad = {
   ],
 };
 
-/** Zestien meldingen met een nummer en een teamnaam van echte lengte: een pagina vol en een tweede (AUD-096). */
+/** Zestien meldingen met een teamnaam van echte lengte: een pagina vol en een tweede (AUD-096). */
 export const tweePaginasEchteLengte: Teamwerkvoorraad = {
   peildatum,
   emailNietVerstuurd: [],
   meldingen: Array.from({ length: 16 }, (_, i) => ({
     ...nieuweRegel,
     id: `4f1c2a7e-9b3d-4c58-8e16-7a2d5f0b9c${(i + 10).toString(16).padStart(2, '0')}`,
+    zaaknummer: `2026-${String(i + 101).padStart(6, '0')}`,
     team: 'standaard',
     toegewezenAan: null,
   })),
 };
 
 /** Bij twee meldingen is de e-mail na 48 uur nog niet weg; M-9 is afgerond en staat dus niet in de lijst (R-021). */
-export const metEmailsignaal: Teamwerkvoorraad = { ...teamwerkvoorraad, emailNietVerstuurd: ['M-9', 'M-1'] };
+export const metEmailsignaal: Teamwerkvoorraad = {
+  ...teamwerkvoorraad,
+  emailNietVerstuurd: [
+    { id: 'M-9', zaaknummer: '2026-000009' },
+    { id: 'M-1', zaaknummer: '2026-000001' },
+  ],
+};
 
-/** Een storing bij het versturen: bij veel meldingen tegelijk, met nummers van echte lengte. */
+/** Een storing bij het versturen: bij veel meldingen tegelijk. */
 export const metVeelEmailsignalen: Teamwerkvoorraad = {
   ...tweePaginasEchteLengte,
-  emailNietVerstuurd: tweePaginasEchteLengte.meldingen.slice(0, 12).map((m) => m.id),
+  emailNietVerstuurd: tweePaginasEchteLengte.meldingen.slice(0, 12).map(({ id, zaaknummer }) => ({ id, zaaknummer })),
 };

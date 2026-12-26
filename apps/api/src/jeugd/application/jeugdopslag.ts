@@ -31,6 +31,7 @@ export interface NieuweJeugdaanvraag {
 /** Wat er al binnen is met dezelfde sleutel: genoeg om te zien of het hetzelfde verzoek van dezelfde ouder is (ADR-0046). */
 export interface EerdereJeugdinzending {
   readonly id: string;
+  readonly zaaknummer: string;
   readonly aanvrager: string;
   readonly jeugdige: string;
   readonly datumVanOntvangst: Kalenderdatum;
@@ -43,6 +44,8 @@ export interface EerdereJeugdinzending {
 }
 
 export interface Jeugdaanvraag extends Omit<NieuweJeugdaanvraag, 'inzending'> {
+  /** Van de database, uit dezelfde reeks als de Wmo (R-051 van wmo-melding). */
+  readonly zaaknummer: string;
   /** De interne ID's van het kind en van de ouder die aanvroeg. */
   readonly jeugdige: string;
   readonly aanvrager: string;
@@ -103,7 +106,8 @@ export interface Jeugdopslag extends Voorkeuropslag {
   readonly personen: Personenopslag;
   /** Het Jeugdteam waar een aanvraag terechtkomt, of undefined als de gemeente er geen heeft ingesteld. */
   jeugdteam(): Promise<string | undefined>;
-  voegAanvraagToe(aanvraag: NieuweJeugdaanvraag): Promise<void>;
+  /** Geeft het zaaknummer dat de database de aanvraag gaf (R-051 van wmo-melding). */
+  voegAanvraagToe(aanvraag: NieuweJeugdaanvraag): Promise<string>;
   /** De aanvraag die met deze sleutel binnenkwam, of undefined (ADR-0046). */
   aanvraagBijInzending(inzending: string): Promise<EerdereJeugdinzending | undefined>;
   voegBetrokkenheidToe(betrokkenheid: NieuweJeugdbetrokkenheid): Promise<void>;

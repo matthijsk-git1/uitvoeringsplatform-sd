@@ -16,6 +16,7 @@ import { toetsReactie } from '../../domain/reactie.js';
 import { parseStatus } from '../../domain/status.js';
 import { type Letter, LETTERS } from '../../domain/verslag.js';
 import { vertaalLockTimeout } from '../../../bezet/lock-timeout.js';
+import { cliëntVan, wieIsCliënt } from './client-lezen.js';
 
 // Het verslag in één transactie per gemeente (ADR-0028). Het concept wordt vervangen met een upsert per
 // onderwerp: de app-rol mag het concept bijwerken, maar niets verwijderen.
@@ -117,17 +118,26 @@ async function correctieverzoekenWaar(
   }));
 }
 
-const MELDING = ['id', 'meldingsdatum', 'toegewezen_aan', 'status', 'team'] as const;
+const MELDING = ['id', 'zaaknummer', 'meldingsdatum', 'toegewezen_aan', 'status', 'team'] as const;
 
 async function meldingUit(vraag: {
   executeTakeFirst(): Promise<
-    { id: string; meldingsdatum: string; toegewezen_aan: string | null; status: string; team: string } | undefined
+    | {
+        id: string;
+        zaaknummer: string;
+        meldingsdatum: string;
+        toegewezen_aan: string | null;
+        status: string;
+        team: string;
+      }
+    | undefined
   >;
 }): Promise<MeldingGegevens | undefined> {
   const rij = await vraag.executeTakeFirst();
   return (
     rij && {
       id: rij.id,
+      zaaknummer: rij.zaaknummer,
       meldingsdatum: rij.meldingsdatum,
       toegewezenAan: rij.toegewezen_aan,
       status: parseStatus(rij.status),
@@ -139,6 +149,7 @@ async function meldingUit(vraag: {
 function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Verslagopslag {
   return {
     haalMelding: (id) => meldingUit(trx.selectFrom('melding').select(MELDING).where('id', '=', id)),
+    wieIsCliënt: (melding) => wieIsCliënt(trx, melding),
     // ADR-0033: `for no key update`, niet `for update`; dat zou een insert met een foreign key naar de
     // melding (een taak, een verslag) laten wachten. De app-rol heeft UPDATE op `melding` (migratie 0007).
     vergrendelMelding: (id) =>
@@ -208,15 +219,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Verslagopslag
         .execute();
     },
     versies: (verslag) => versiesVan(trx, verslag),
-    cliëntVan: async (melding) =>
-      (
-        await trx
-          .selectFrom('betrokkenheid')
-          .select('persoon')
-          .where('melding', '=', melding)
-          .where('rol', '=', 'cliënt')
-          .executeTakeFirst()
-      )?.persoon,
+    cliëntVan: (melding) => cliëntVan(trx, melding),
     heeftInstemming: async (persoon) =>
       (await trx.selectFrom('instemming_portaal').select('id').where('persoon', '=', persoon).executeTakeFirst()) !==
       undefined,

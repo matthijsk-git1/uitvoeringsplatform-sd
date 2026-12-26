@@ -7,6 +7,7 @@ import { BuitenFeestdagentabel } from '../../kalender/domain/feestdagen.js';
 import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { bevestigOntvangst } from '../domain/ontvangstbevestiging.js';
 import { EigenMeldingenBekijken, EigenZaakInzien, type PortaalLezer } from './eigen-zaak-inzien.js';
+import { zaaknummerBij } from '../../testhulp/zaaknummer.testhulp.js';
 
 // #505: lezen werkt ook als een termijn niet te bepalen is, omdat de feestdagentabel het jaar niet dekt (ADR-0015,
 // aanvulling 2026-12-22). De termijn is dan onbekend; er wordt niets gegokt. Datums en ID's synthetisch.
@@ -22,6 +23,7 @@ function opzet(meldingsdatums: Record<string, string>, eersteVerstrekking: strin
     rollenBij: async () => ['cliënt'],
     zaak: async (_g, id) => ({
       id,
+      zaaknummer: zaaknummerBij(id),
       meldingsdatum: meldingsdatums[id] ?? '',
       status: 'afgerond',
       hulpvraag: null,
@@ -29,7 +31,12 @@ function opzet(meldingsdatums: Record<string, string>, eersteVerstrekking: strin
       persoonlijkePlannen: [],
     }),
     meldingenAlsCliënt: async () =>
-      Object.entries(meldingsdatums).map(([id, meldingsdatum]) => ({ id, meldingsdatum, status: 'afgerond' })),
+      Object.entries(meldingsdatums).map(([id, meldingsdatum]) => ({
+        id,
+        zaaknummer: zaaknummerBij(id),
+        meldingsdatum,
+        status: 'afgerond',
+      })),
   };
   return {
     audit,

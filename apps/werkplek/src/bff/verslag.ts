@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { CSRF, json, opnieuwNa } from './basis';
+import { cliëntSchema } from './client';
 import { haal } from '../sessie';
 
 // Het verslag van het onderzoek (W4; R-012, R-014, ADR-0028): het concept lezen en opslaan, en delen met de inwoner
@@ -54,6 +55,8 @@ const versieSchema = z.object({
  */
 export const verslagSchema = z.object({
   melding: z.string(),
+  zaaknummer: z.string(),
+  cliënt: cliëntSchema,
   /** null als er nog geen verslag is. */
   verslag: z.string().nullable(),
   status: z.enum(['concept', 'verstrekt']),

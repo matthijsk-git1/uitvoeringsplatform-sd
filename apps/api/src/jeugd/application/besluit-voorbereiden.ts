@@ -47,6 +47,8 @@ import type { Toewijzingsberichten } from './toewijzingsberichten.js';
 /** Het besluit zoals de consulent het voorbereidt; versie 0 en lege delen als er nog niets is. */
 export interface BesluitVoorDeConsulent extends Besluitinhoud {
   readonly aanvraag: string;
+  /** Het zaaknummer (R-051 van wmo-melding). */
+  readonly zaaknummer: string;
   /** Zo ziet de consulent of de ingangsdatum daarbij past. */
   readonly datumVanOntvangst: Kalenderdatum;
   readonly stand: Besluitstand;
@@ -73,6 +75,7 @@ export interface BesluitVoorDeConsulent extends Besluitinhoud {
 
 export const BESLUIT_VOORBEREIDEN_VELDEN = [
   'aanvraag',
+  'zaaknummer',
   'datumVanOntvangst',
   'stand',
   'inrichtingVeranderd',
@@ -98,7 +101,7 @@ export const BESLUIT_VOORBEREIDEN_VELDEN = [
 async function voorDeConsulent(
   opslag: Jeugdwerkopslag,
   gemeente: GemeenteId,
-  aanvraag: Pick<Jeugdaanvraag, 'id' | 'voorziening' | 'datumVanOntvangst'>,
+  aanvraag: Pick<Jeugdaanvraag, 'id' | 'zaaknummer' | 'voorziening' | 'datumVanOntvangst'>,
 ): Promise<BesluitVoorDeConsulent> {
   const { stukken, stand, beoordelingOntbreekt, inrichtingVeranderd, teruggestuurd } = await leesBesluit(
     opslag,
@@ -107,6 +110,7 @@ async function voorDeConsulent(
   const inhoud = stukken.laatste?.inhoud ?? LEGE_BESLUITINHOUD;
   return {
     aanvraag: aanvraag.id,
+    zaaknummer: aanvraag.zaaknummer,
     datumVanOntvangst: aanvraag.datumVanOntvangst,
     stand,
     inrichtingVeranderd,

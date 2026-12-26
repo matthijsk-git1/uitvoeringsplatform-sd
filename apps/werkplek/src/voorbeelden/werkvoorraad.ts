@@ -36,9 +36,13 @@ export const groteWerkvoorraad: Werkvoorraad = {
     regelVerstreken,
     regelVandaag,
     nieuweRegel,
-    ...Array.from({ length: 9 }, (_, i) => ({ ...nieuweRegel, id: `M-${101 + i}` })),
+    ...Array.from({ length: 9 }, (_, i) => ({ ...nieuweRegel, id: `M-${101 + i}`, zaaknummer: `2026-000${101 + i}` })),
     regelInBehandeling,
-    ...Array.from({ length: 50 }, (_, i) => ({ ...regelInBehandeling, id: `M-${501 + i}` })),
+    ...Array.from({ length: 50 }, (_, i) => ({
+      ...regelInBehandeling,
+      id: `M-${501 + i}`,
+      zaaknummer: `2026-000${501 + i}`,
+    })),
     regelOnderzoekUitgevoerd,
   ],
 };

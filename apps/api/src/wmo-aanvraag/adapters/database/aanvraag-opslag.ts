@@ -288,10 +288,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Beschikkingop
       // Een momentopname die deze code zelf schreef en die niemand verandert.
       (await trx.selectFrom('beschikking').select('inhoud').where('aanvraag', '=', aanvraag).executeTakeFirst())
         ?.inhoud as Beschikkingtekst | undefined,
-    naamVan: async (persoon) => {
-      const wie = await personenopslagIn(trx).wieIs(persoon);
-      return [wie?.voornamen, wie?.achternaam].filter(Boolean).join(' ');
-    },
+    wieIs: (persoon) => personenopslagIn(trx).wieIs(persoon),
     // De lijst Besluiten (PL6): de aanvragen waarvan de laatste versie van het concept is aangeboden en die nog niet
     // zijn vastgesteld of ingetrokken, met de uitkomst van de toets op die aanbieding. Eén query, zonder inhoud.
     aangebodenAanvragen: async () => {

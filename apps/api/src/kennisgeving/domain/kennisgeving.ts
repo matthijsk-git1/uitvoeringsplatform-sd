@@ -1,4 +1,5 @@
 import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
+import type { Zaakverwijzing } from '../../zaakverwijzing.js';
 import { GEEN_VOORKEUR, type Kennisgevingvoorkeur } from './voorkeur.js';
 
 // R-021 De kennisgeving per e-mail (docs/context/wmo-melding/regels.md; ADR-0031, bouw B3b).
@@ -78,8 +79,10 @@ export function teLaat(toegankelijkOp: string, nu: string): boolean {
 
 /** Een bericht waarvan de kennisgeving nog niet is afgerond: niet verstuurd, en ook niet bewust niet verstuurd (`afgerond`). */
 export interface OpenKennisgeving {
-  /** Het nummer van de zaak waar het bericht bij hoort: een melding, of bij Jeugd een aanvraag. */
+  /** Het ID van de zaak waar het bericht bij hoort: een melding, of bij Jeugd een aanvraag. */
   readonly zaak: string;
+  /** Het zaaknummer: dat leest de teamleider (R-051). */
+  readonly zaaknummer: string;
   /** ISO-tijdstip. */
   readonly toegankelijkOp: string;
 }
@@ -88,11 +91,11 @@ export interface OpenKennisgeving {
  * De zaken waarvan de teamleider ziet dat de e-mail na 48 uur nog niet weg is (AUD-045; ADR-0031, aanvulling 2026-12-25). Het oudste
  * bericht eerst en elke zaak één keer. Zonder poging telt ook: dan staat de kennisgever stil.
  */
-export function zakenZonderEmail(open: readonly OpenKennisgeving[], nu: string): string[] {
+export function zakenZonderEmail(open: readonly OpenKennisgeving[], nu: string): Zaakverwijzing[] {
   const teLate = open
     .filter((o) => teLaat(o.toegankelijkOp, nu))
     .sort((a, b) => Date.parse(a.toegankelijkOp) - Date.parse(b.toegankelijkOp) || (a.zaak < b.zaak ? -1 : 1));
-  return [...new Set(teLate.map((o) => o.zaak))];
+  return [...new Map(teLate.map((o) => [o.zaak, { id: o.zaak, zaaknummer: o.zaaknummer }])).values()];
 }
 
 export type Besluit =

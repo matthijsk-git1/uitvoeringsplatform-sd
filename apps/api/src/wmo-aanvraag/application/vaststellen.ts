@@ -63,8 +63,9 @@ const VASTSTELLEN = 'vaststellen';
 export interface Vastgesteld {
   /** Het ID van de aanvraag. */
   readonly aanvraag: string;
-  /** Het zaaknummer. */
   readonly melding: string;
+  /** Het zaaknummer (R-051). */
+  readonly zaaknummer: string;
   readonly stand: 'vastgesteld, nog te versturen' | 'bekendgemaakt';
   /** De dag van vaststellen in Nederlandse tijd. */
   readonly dagtekening: string;
@@ -79,6 +80,7 @@ export interface Vastgesteld {
 export const VASTGESTELD_VELDEN = [
   'aanvraag',
   'melding',
+  'zaaknummer',
   'stand',
   'dagtekening',
   'bekendgemaaktOp',
@@ -183,7 +185,13 @@ export class BeschikkingVaststellen {
             });
             await opslag.schrijfAudit(regel(perPost ? VASTSTELLEN : HANDELING));
             const einde = beslistermijnOmTeTonen(bekend.aanvraagdatum).einddatum;
-            const antwoord = { aanvraag: bekend.id, melding: bekend.melding, dagtekening, uitersteDatum: einde };
+            const antwoord = {
+              aanvraag: bekend.id,
+              melding: bekend.melding,
+              zaaknummer: dossier.zaaknummer,
+              dagtekening,
+              uitersteDatum: einde,
+            };
             if (perPost) {
               const stand = 'vastgesteld, nog te versturen';
               return { gelukt: { ...antwoord, stand, bekendgemaaktOp: null, binnenBeslistermijn: null } };

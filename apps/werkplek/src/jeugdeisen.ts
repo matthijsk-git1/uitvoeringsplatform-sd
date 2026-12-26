@@ -132,13 +132,12 @@ const STAND_PAST_NIET: Readonly<Record<string, string>> = {
 
 /** Wat er bij een weigering niet gedaan is, zoals "De uitkomst is niet vastgelegd". */
 export function weigering(
-  aanvraag: string,
   uitkomst: Exclude<Jeugdhandeling<unknown>, { soort: 'gedaan' } | { soort: 'ongeldig' }>,
   nietGedaan: string,
 ): string {
   switch (uitkomst.soort) {
     case 'niet gevonden':
-      return `Aanvraag ${aanvraag} is niet (meer) aan jou toegewezen. ${nietGedaan}.`;
+      return `Deze aanvraag is niet (meer) aan jou toegewezen. ${nietGedaan}.`;
     case 'past niet':
       return `${nietGedaan}. ${uit(STAND_PAST_NIET, uitkomst.reden) ?? 'De aanvraag is intussen veranderd.'}`;
     case 'bezet':

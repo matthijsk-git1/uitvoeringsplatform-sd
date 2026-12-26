@@ -1,6 +1,5 @@
 import { Button } from '@nl-design-system-candidate/button-react';
 import '@nl-design-system-candidate/button-css/button.css';
-import { Heading } from '@nl-design-system-candidate/heading-react/css';
 import { Link } from '@nl-design-system-candidate/link-react/css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
@@ -8,6 +7,7 @@ import { Keuzelijst } from '@uitvoeringsplatform/design-system/keuzelijst';
 import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { Veld, type Veldkoppeling } from '@uitvoeringsplatform/design-system/veld';
 import { type FormEvent, type ReactNode, useCallback, useEffect, useState } from 'react';
+import { Schermkop } from './Schermkop';
 import type { Besluitstand } from './bff/jeugd';
 import {
   biedBesluitAan,
@@ -128,7 +128,11 @@ export function JeugdbesluitScherm({ id }: { id: string }) {
       <Paragraph>
         <Link href={`/jeugd/aanvragen/${encodeURIComponent(id)}`}>Terug naar de aanvraag</Link>
       </Paragraph>
-      <Heading level={1}>Besluit bij aanvraag {id}</Heading>
+      <Schermkop
+        titel="Besluit"
+        bij="bij aanvraag"
+        zaaknummer={stand.soort === 'gevonden' ? stand.besluit.zaaknummer : undefined}
+      />
       {stand.soort === 'laden' && <Paragraph>Bezig met laden…</Paragraph>}
       {stand.soort === 'niet gevonden' && (
         <Mededeling soort="fout" rol="alert">
@@ -217,7 +221,7 @@ function Voorbereiden({
   }
 
   function weiger(uitkomst: Exclude<Jeugdhandeling<unknown>, { soort: 'gedaan' }>, nietGedaan: string) {
-    if (uitkomst.soort !== 'ongeldig') return meld('fout', weigering(aanvraag, uitkomst, nietGedaan));
+    if (uitkomst.soort !== 'ongeldig') return meld('fout', weigering(uitkomst, nietGedaan));
     const bijVeld = veldfoutVan(uitkomst.reden);
     if (bijVeld) {
       zetFout(bijVeld);

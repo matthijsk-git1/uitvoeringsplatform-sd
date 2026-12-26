@@ -50,9 +50,9 @@ export function JeugdIntrekken({ zaak, onAfloop }: Handelprops) {
             onAfloop({ soort: 'fout', tekst: `${NIET_GEDAAN}. ${waaromNietIntrekken(uitkomst.reden)}` });
             return undefined;
           case 'bezet':
-            return { reden: '', tekst: weigering(zaak.id, uitkomst, NIET_GEDAAN) };
+            return { reden: '', tekst: weigering(uitkomst, NIET_GEDAAN) };
           default:
-            onAfloop({ soort: 'fout', tekst: weigering(zaak.id, uitkomst, NIET_GEDAAN) });
+            onAfloop({ soort: 'fout', tekst: weigering(uitkomst, NIET_GEDAAN) });
             return undefined;
         }
       }}
@@ -101,7 +101,7 @@ function Intrekkingsbrief({ aanvraag }: { aanvraag: string }) {
         if (uitkomst.soort === 'ongeldig') {
           return { fout: `${nietGeopend}. ${waaromNietIntrekken(uitkomst.reden)} Verstuur de bevestiging nu niet.` };
         }
-        return { fout: weigering(aanvraag, uitkomst, nietGeopend) };
+        return { fout: weigering(uitkomst, nietGeopend) };
       }}
     >
       {(brief, kopId) => (
@@ -110,7 +110,7 @@ function Intrekkingsbrief({ aanvraag }: { aanvraag: string }) {
           <Paragraph>
             Dagtekening: {datum(brief.dagtekening)}
             <br />
-            Aanvraag: {brief.aanvraag}
+            Zaaknummer: {brief.zaaknummer}
           </Paragraph>
           <Heading level={3} id={kopId}>
             Uw aanvraag voor jeugdhulp is ingetrokken

@@ -1,5 +1,6 @@
 import { uniekId } from '../../drivers/context.ts';
 import { meldingenToegewezenAan } from '../../drivers/database/testgegevens-via-de-database.ts';
+import { zaaknummerVan } from '../../drivers/database/zaaknummers.ts';
 import { PEILDATUM, type Scherm, TESTGEBRUIKERS, url } from './scherm.ts';
 
 /** Een van de meldingen hieronder; het scherm van één melding gebruikt hem ook. */
@@ -7,6 +8,9 @@ export const MELDING_LET_OP = 'T-let-op';
 
 const { naam: consulent, gemeente } = TESTGEBRUIKERS.consulent;
 const zonderMeldingen = TESTGEBRUIKERS['consulent en teamleider'];
+
+/** Hoe het scherm deze melding noemt (R-051). */
+const nummer = (melding: string) => zaaknummerVan(gemeente, uniekId(melding));
 
 // De werkvoorraad van de consulent. Synthetische meldingen voor de consulent (Fatima), zo gekozen dat op de
 // peildatum alle vier de termijnstatussen (R-002) op het scherm staan.
@@ -42,13 +46,13 @@ export const scherm: Scherm = {
       async zet(pagina) {
         await pagina.goto(url(`/?peildatum=${PEILDATUM}`));
         await pagina.getByRole('radio', { name: 'Vandaag' }).check();
-        await pagina.getByRole('link', { name: uniekId('T-vandaag'), exact: true }).waitFor();
+        await pagina.getByRole('link', { name: await nummer('T-vandaag'), exact: true }).waitFor();
       },
     },
     {
       naam: 'een melding zoeken die buiten Vandaag valt',
       async zet(pagina) {
-        await pagina.getByRole('searchbox', { name: 'Zoek op meldingnummer' }).fill(uniekId(MELDING_LET_OP));
+        await pagina.getByRole('searchbox', { name: 'Zoek op zaaknummer' }).fill(await nummer(MELDING_LET_OP));
         await pagina.getByRole('button', { name: 'Zoek in alle meldingen' }).waitFor();
       },
     },
@@ -56,17 +60,17 @@ export const scherm: Scherm = {
       naam: 'de gezochte melding in alle eigen meldingen',
       async zet(pagina) {
         await pagina.getByRole('button', { name: 'Zoek in alle meldingen' }).click();
-        await pagina.getByRole('link', { name: uniekId(MELDING_LET_OP), exact: true }).waitFor();
+        await pagina.getByRole('link', { name: await nummer(MELDING_LET_OP), exact: true }).waitFor();
       },
     },
     {
       naam: 'Vandaag hervat vanuit de gevonden zaak',
       async zet(pagina) {
-        await pagina.getByRole('link', { name: uniekId(MELDING_LET_OP), exact: true }).click();
+        await pagina.getByRole('link', { name: await nummer(MELDING_LET_OP), exact: true }).click();
         await pagina.getByRole('region', { name: 'Termijnen' }).waitFor();
         await pagina.getByRole('link', { name: 'Terug naar Vandaag' }).click();
         await pagina.getByRole('radio', { name: 'Vandaag', checked: true }).waitFor();
-        await pagina.getByRole('link', { name: uniekId('T-vandaag'), exact: true }).waitFor();
+        await pagina.getByRole('link', { name: await nummer('T-vandaag'), exact: true }).waitFor();
       },
     },
     {

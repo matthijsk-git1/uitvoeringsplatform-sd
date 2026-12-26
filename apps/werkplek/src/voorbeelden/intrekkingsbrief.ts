@@ -6,10 +6,10 @@ import { ingetrokkenPerPost } from './beschikking';
 
 export const schema = intrekkingsbriefSchema;
 
-const { aanvraag } = ingetrokkenPerPost;
+const { aanvraag, zaaknummer } = ingetrokkenPerPost;
 
 export const intrekkingsbrief: Intrekkingsbrief = {
-  melding: aanvraag.melding,
+  zaaknummer,
   aan: 'Marieke Synthetisch',
   dagtekening: '2026-11-23',
   aanvraagdatum: aanvraag.aanvraagdatum,

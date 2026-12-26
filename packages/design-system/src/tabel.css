@@ -65,6 +65,10 @@
   display: none;
 }
 
+.uitvoeringsplatform-tabel__heel {
+  white-space: nowrap;
+}
+
 /* Een lang nummer mag de andere kolommen niet verdringen. */
 .uitvoeringsplatform-tabel__vrij {
   max-inline-size: 16rem;

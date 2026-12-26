@@ -11,6 +11,7 @@ export const schema = eigenZaakSchema;
 /** Met een verstrekt verslag: een aanvraag is nu mogelijk (R-016). */
 export const zaak: EigenZaak = {
   id: 'M-1',
+  zaaknummer: '2026-000001',
   meldingsdatum: '2026-10-20',
   status: 'in behandeling',
   onderzoekstermijn: {
@@ -52,6 +53,7 @@ export const afgerondeZaak: EigenZaak = {
 export const oudeZaak: EigenZaak = {
   ...zaak,
   id: 'M-0',
+  zaaknummer: '2010-000009',
   meldingsdatum: '2010-05-03',
   onderzoekstermijn: {
     einddatum: null,

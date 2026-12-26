@@ -1,3 +1,5 @@
+import { Cliëntregel } from './Clientregel';
+import { Schermkop } from './Schermkop';
 import { Datumcontrole } from './Datumcontrole';
 import { useFocusNa } from './focus-na';
 import { ConceptVergelijken, sessieVerlopen, toegangVerloren } from './ConceptVergelijken';
@@ -176,7 +178,12 @@ export function BesluitVoorbereidenScherm({ id, peildatum }: { id: string; peild
       <Paragraph>
         <Link href={metPeildatum(`/meldingen/${encodeURIComponent(id)}`, peildatum)}>Terug naar de melding</Link>
       </Paragraph>
-      <Heading level={1}>Besluit bij melding {id}</Heading>
+      <Schermkop
+        titel="Besluit"
+        bij="bij melding"
+        zaaknummer={stand.soort === 'gevonden' ? stand.beschikking.zaaknummer : undefined}
+      />
+      {stand.soort === 'gevonden' && <Cliëntregel cliënt={stand.beschikking.cliënt} />}
       <Uitkomstplek id={UITKOMST} bericht={bericht}>
         {stand.soort === 'gesloten' && (
           <Mededeling soort="fout" rol="alert">

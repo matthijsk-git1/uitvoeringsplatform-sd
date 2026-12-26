@@ -1,6 +1,7 @@
 import { auditInNieuweTransactie, metAuditBijBezet } from '../../bezet/melding-bezet.js';
 import { dagInNederland } from '../../kalender/domain/dag-in-nederland.js';
 import { type Kalenderdatum, kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
+import { naamVan } from '../../personen/domain/naam.js';
 import {
   andereOuderNodig,
   houdtHetBesluitTegen,
@@ -43,6 +44,8 @@ import { type ToewijzingVoorDeConsulent, toewijzingVoorDeConsulent } from './toe
 const DOEL = BEOORDELEN;
 export interface JeugdwerkRegel {
   readonly id: string;
+  /** Het zaaknummer (R-051 van wmo-melding). */
+  readonly zaaknummer: string;
   readonly datumVanOntvangst: Kalenderdatum;
   readonly voorziening: string;
   readonly beslissing: Beslissing;
@@ -101,6 +104,7 @@ export interface JeugdzaakVoorDeConsulent extends JeugdwerkRegel {
 /** Vaste velden, ook genest (ADR-0024 P6): een test bewaakt dat er geen veld bij komt. Nooit een BSN. */
 export const JEUGDWERK_VELDEN = [
   'id',
+  'zaaknummer',
   'datumVanOntvangst',
   'voorziening',
   'beslissing',
@@ -169,6 +173,7 @@ export async function zaakdeelVan(
   };
   return {
     id: aanvraag.id,
+    zaaknummer: aanvraag.zaaknummer,
     datumVanOntvangst: aanvraag.datumVanOntvangst,
     voorziening: JEUGDVOORZIENINGEN.find((v) => v.id === aanvraag.voorziening)?.naam ?? aanvraag.voorziening,
     beslissing: beslissingVoor(aanvraag.datumVanOntvangst),
@@ -222,6 +227,7 @@ export const takenVan = async (
 
 const alsRegel = (zaak: Zaakdeel): JeugdwerkRegel => ({
   id: zaak.id,
+  zaaknummer: zaak.zaaknummer,
   datumVanOntvangst: zaak.datumVanOntvangst,
   voorziening: zaak.voorziening,
   beslissing: zaak.beslissing,
@@ -233,9 +239,6 @@ const alsRegel = (zaak: Zaakdeel): JeugdwerkRegel => ({
 /** Na het besluit loopt er geen beslistermijn meer: die zaken staan onderaan. */
 const opVolgorde = (a: JeugdwerkRegel, b: JeugdwerkRegel): number =>
   Number(a.besluit === 'bekendgemaakt') - Number(b.besluit === 'bekendgemaakt') || opBeslisdatum(a, b);
-
-export const naamVan = (p: { readonly voornamen: string | null; readonly achternaam: string | null } | null): string =>
-  [p?.voornamen, p?.achternaam].filter((deel) => deel).join(' ');
 
 export class JeugdzakenBehandelen {
   constructor(

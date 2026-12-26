@@ -28,6 +28,8 @@ export interface TermijnVoorDeInwoner {
 /** Wat de cliënt van de eigen melding ziet. */
 export interface EigenZaak {
   readonly id: string;
+  /** Hetzelfde nummer als de medewerker ziet (R-051). */
+  readonly zaaknummer: string;
   /** JJJJ-MM-DD */
   readonly meldingsdatum: string;
   readonly status: string;
@@ -47,6 +49,7 @@ export interface EigenZaak {
 /** Vaste velden; een test bewaakt dat er geen bij komt (P6). */
 export const EIGEN_ZAAK_VELDEN = [
   'id',
+  'zaaknummer',
   'meldingsdatum',
   'status',
   'onderzoekstermijn',
@@ -59,6 +62,8 @@ export const EIGEN_ZAAK_VELDEN = [
 /** Een regel in de lijst van eigen meldingen (P3 Mijn zaak), zonder hulpvraag of verslag. */
 export interface EigenMelding {
   readonly id: string;
+  /** Het zaaknummer (R-051). */
+  readonly zaaknummer: string;
   /** JJJJ-MM-DD */
   readonly meldingsdatum: string;
   readonly status: string;
@@ -67,6 +72,7 @@ export interface EigenMelding {
 
 export const EIGEN_MELDING_VELDEN = [
   'id',
+  'zaaknummer',
   'meldingsdatum',
   'status',
   'onderzoekstermijn',
@@ -75,6 +81,7 @@ export const EIGEN_MELDING_VELDEN = [
 /** Zoals de opslag een melding geeft; de termijn rekent de use case uit. */
 export interface OpgeslagenZaak {
   readonly id: string;
+  readonly zaaknummer: string;
   /** JJJJ-MM-DD */
   readonly meldingsdatum: string;
   readonly status: string;
@@ -144,6 +151,7 @@ export class EigenZaakInzien {
     if (!zaak) throw new MeldingNietGevonden();
     return {
       id: zaak.id,
+      zaaknummer: zaak.zaaknummer,
       meldingsdatum: zaak.meldingsdatum,
       status: zaak.status,
       onderzoekstermijn: termijn(zaak.meldingsdatum),
@@ -191,6 +199,7 @@ export class EigenMeldingenBekijken {
     }
     return meldingen.map((m) => ({
       id: m.id,
+      zaaknummer: m.zaaknummer,
       meldingsdatum: m.meldingsdatum,
       status: m.status,
       onderzoekstermijn: termijn(m.meldingsdatum),

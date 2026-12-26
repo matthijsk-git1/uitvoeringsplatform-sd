@@ -1,12 +1,10 @@
 import type { RetourtaakInMijnTaken } from '../../../dsl/poorten.ts';
 import { apiId } from '../../context.ts';
-import { type Handeling, werkplek } from './browser.ts';
+import { type Handeling, nummerOpHetScherm, werkplek } from './browser.ts';
 
 // Mijn taken van de consulent (W7; ADR-0029, aanvulling 2026-12-05), op `/taken`: per open taak een regel, en bij een
 // overdracht de knop "Overdracht van melding … van … afhandelen". De API raadpleegt alleen de meldingen die de lijst
 // toont.
-
-const escape = (tekst: string): string => tekst.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 export const openOverdrachtenInMijnTaken: Handeling<'openOverdrachtenInMijnTaken'> = async (ingelogd, melding) => {
   const pagina = await ingelogd();
@@ -17,8 +15,9 @@ export const openOverdrachtenInMijnTaken: Handeling<'openOverdrachtenInMijnTaken
   await tabel.or(geen).or(fout).first().waitFor();
   if (await fout.isVisible()) throw new Error(`Mijn taken: ${await fout.innerText()}`);
   if (await geen.isVisible()) return 0;
+  const nummer = await nummerOpHetScherm(pagina, apiId(melding));
   return tabel
-    .getByRole('button', { name: new RegExp(`^Overdracht van melding ${escape(apiId(melding))} van .* afhandelen$`) })
+    .getByRole('button', { name: new RegExp(`^Overdracht van melding ${nummer} van .* afhandelen$`) })
     .count();
 };
 
@@ -38,9 +37,10 @@ export const retourtakenInMijnTaken: Handeling<'retourtakenInMijnTaken'> = async
   await tabel.or(geen).or(fout).first().waitFor();
   if (await fout.isVisible()) throw new Error(`Mijn taken: ${await fout.innerText()}`);
   if (await geen.isVisible()) return [];
+  const nummer = await nummerOpHetScherm(pagina, apiId(melding));
   const rijen = tabel
     .getByRole('row')
-    .filter({ has: pagina.getByRole('link', { name: apiId(melding), exact: true }) })
+    .filter({ has: pagina.getByRole('link', { name: nummer, exact: true }) })
     .filter({ hasText: 'Retourbericht' });
   const taken: RetourtaakInMijnTaken[] = [];
   for (const tekst of await rijen.allInnerTexts()) {
@@ -61,9 +61,9 @@ export const retourtakenInMijnTaken: Handeling<'retourtakenInMijnTaken'> = async
 export const verstuurToewijzingOpnieuw: Handeling<'verstuurToewijzingOpnieuw'> = async (ingelogd, melding) => {
   const pagina = await ingelogd();
   await pagina.goto(werkplek('/taken'));
-  const id = apiId(melding);
+  const nummer = await nummerOpHetScherm(pagina, apiId(melding));
   const knop = pagina.getByRole('button', {
-    name: `Toewijzing van melding ${id} opnieuw versturen naar de aanbieder`,
+    name: `Toewijzing van melding ${nummer} opnieuw versturen naar de aanbieder`,
     exact: true,
   });
   await knop.waitFor();
@@ -71,11 +71,13 @@ export const verstuurToewijzingOpnieuw: Handeling<'verstuurToewijzingOpnieuw'> =
   // De uitkomst staat in het statusgebied, ook als het niet lukte; ze noemt de melding.
   const uitkomst = pagina
     .getByRole('status')
-    .filter({ hasText: `melding ${id}` })
+    .filter({ hasText: `melding ${nummer}` })
     .first();
   await uitkomst.waitFor();
   const tekst = (await uitkomst.innerText()).trim();
-  if (tekst !== `De toewijzing van melding ${id} wordt opnieuw naar de aanbieder verstuurd. De taak is afgehandeld.`)
+  if (
+    tekst !== `De toewijzing van melding ${nummer} wordt opnieuw naar de aanbieder verstuurd. De taak is afgehandeld.`
+  )
     throw new Error(`Opnieuw versturen: ${tekst}`);
   return 'opnieuw verstuurd';
 };

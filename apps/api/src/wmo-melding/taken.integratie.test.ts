@@ -140,7 +140,15 @@ describe('GET /taken (W7)', () => {
     expect(eigen[0]).toMatchObject({ id: taakIds['open'], correctieverzoek: null });
     expect(eigen.map((t) => t.id)).not.toContain(taakIds['af']);
     for (const t of eigen)
-      expect(Object.keys(t).sort()).toEqual(['correctieverzoek', 'id', 'melding', 'retourbericht', 'sinds', 'soort']);
+      expect(Object.keys(t).sort()).toEqual([
+        'correctieverzoek',
+        'id',
+        'melding',
+        'retourbericht',
+        'sinds',
+        'soort',
+        'zaaknummer',
+      ]);
     expect(JSON.stringify(eigen)).not.toContain(`Taken-${run}`);
   });
 

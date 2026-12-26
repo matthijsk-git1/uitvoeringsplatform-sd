@@ -109,13 +109,15 @@ const DOEL_VERNIETIGEN: Doel = 'bewaartermijn bewaken';
 
 /**
  * Reeksen waarvan een waarde het platform verlaat (R-031, R-033: het toewijzingsnummer en de identificatie van een
- * bericht aan de aanbieder; voor Jeugd R-044 en R-045). Het herstel zet ze nooit terug onder de stand van vóór het herstel.
+ * bericht aan de aanbieder; voor Jeugd R-044 en R-045; en het zaaknummer dat de inwoner kent, R-051). Het herstel zet ze nooit terug
+ * onder de stand van vóór het herstel.
  */
 export const REEKSEN_DIE_NIET_TERUG_GAAN = [
   'toewijzingsnummer_reeks',
   'berichtidentificatie_reeks',
   'jeugdtoewijzingsnummer_reeks',
   'jeugdberichtidentificatie_reeks',
+  'zaaknummer_reeks',
 ] as const;
 
 /** De volgende waarde die de reeks zou geven, of null als ze niet bestaat. Verbruikt geen nummer. */

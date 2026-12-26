@@ -1,6 +1,5 @@
 import { Button } from '@nl-design-system-candidate/button-react';
 import '@nl-design-system-candidate/button-css/button.css';
-import { Heading } from '@nl-design-system-candidate/heading-react/css';
 import { Link } from '@nl-design-system-candidate/link-react/css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 import { Foutgrens } from '@uitvoeringsplatform/design-system/foutgrens';
@@ -21,6 +20,7 @@ import { type Inlogmelding, Startscherm } from './Startscherm';
 import { useSessieVerlopen } from './sessie';
 import { VerslagScherm } from './VerslagScherm';
 import { ZaakScherm } from './ZaakScherm';
+import { Schermkop } from './Schermkop';
 
 function leesInlogmelding(zoek: string): Inlogmelding {
   const waarde = new URLSearchParams(zoek).get('inloggen');
@@ -122,7 +122,7 @@ export function App({ navigeer = (url: string) => window.location.assign(url) }:
           )}
           {stand.soort === 'ingelogd' && pagina.soort === 'niet gevonden' && (
             <>
-              <Heading level={1}>Pagina niet gevonden</Heading>
+              <Schermkop titel="Pagina niet gevonden" />
               <Paragraph>Dit adres bestaat niet in Mijn Wmo.</Paragraph>
               {NAAR_MIJN_ZAKEN}
             </>

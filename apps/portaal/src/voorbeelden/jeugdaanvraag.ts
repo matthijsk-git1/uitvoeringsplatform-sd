@@ -13,6 +13,7 @@ const { datumVanOntvangst, beslissing, vertrouwenspersoon, acuteNood } = jeugdhu
 
 export const jeugdaanvraag: Jeugdaanvraag = {
   id: jeugdhulpAangevraagd.id,
+  zaaknummer: jeugdhulpAangevraagd.zaaknummer,
   voornaam: eenKind[0]?.voornaam ?? '',
   voorziening: 'ambulante jeugdhulp',
   datumVanOntvangst,

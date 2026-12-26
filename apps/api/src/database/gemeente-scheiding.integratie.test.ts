@@ -50,6 +50,7 @@ describe('scheiding tussen gemeenten', () => {
 
     expect(await opslag.haal(vlietdorp, id)).toEqual({
       id,
+      zaaknummer: expect.stringMatching(/^\d{4}-\d{6}$/),
       meldingsdatum: '2026-11-02',
       toegewezenAan: 'consulent-fatima',
       status: 'nieuw',

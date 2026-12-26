@@ -61,7 +61,7 @@ describe('de werkvoorraad van de jeugdconsulent', () => {
     const tabel = await screen.findByRole('table', { name: /^Werkvoorraad Jeugd/ });
     expect(within(tabel).getAllByRole('row').slice(1).map(cellen)).toEqual([
       [
-        'JA-2',
+        '2026-000042',
         'Voorziening ambulante jeugdhulp',
         'Ontvangen op 1 februari 2027',
         'Besluit uiterlijk 29 maart 2027',
@@ -70,7 +70,7 @@ describe('de werkvoorraad van de jeugdconsulent', () => {
         '',
       ],
       [
-        'JA-1',
+        '2026-000041',
         'Voorziening ambulante jeugdhulp',
         'Ontvangen op 8 februari 2027',
         'Besluit uiterlijk 5 april 2027',
@@ -79,7 +79,7 @@ describe('de werkvoorraad van de jeugdconsulent', () => {
         'Oppakken',
       ],
       [
-        'JA-9',
+        '2026-000049',
         'Voorziening ambulante jeugdhulp',
         'Ontvangen op 20 december 2028',
         'Besluit uiterlijk onbekend',
@@ -88,7 +88,7 @@ describe('de werkvoorraad van de jeugdconsulent', () => {
         'Oppakken',
       ],
     ]);
-    expect(within(tabel).getByRole('link', { name: 'JA-1' }).getAttribute('href')).toBe('/jeugd/aanvragen/JA-1');
+    expect(within(tabel).getByRole('link', { name: '2026-000041' }).getAttribute('href')).toBe('/jeugd/aanvragen/JA-1');
     expect(screen.getByText('Doel: jeugdhulp beoordelen.')).toBeTruthy();
     expect(screen.getByText('Vlietdorp · Werkplek Jeugd')).toBeTruthy();
     expect(links()).toEqual([['Mijn werkvoorraad', '/jeugd']]);
@@ -102,12 +102,12 @@ describe('de werkvoorraad van de jeugdconsulent', () => {
       return { status: 200, lichaam: { id: 'JA-1', stand: 'in behandeling' } };
     };
     open('/jeugd');
-    fireEvent.click(await screen.findByRole('button', { name: 'Oppakken aanvraag JA-1' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Oppakken aanvraag 2026-000041' }));
 
-    expect(await screen.findByText('Aanvraag JA-1 is opgepakt en staat nu in behandeling.')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Oppakken aanvraag JA-1' })).toBeNull();
+    expect(await screen.findByText('Aanvraag 2026-000041 is opgepakt en staat nu in behandeling.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Oppakken aanvraag 2026-000041' })).toBeNull();
     expect(bff.verzoeken.find((v) => v.methode === 'POST')?.headers.get('x-werkplek')).toBe('1');
-    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('link', { name: 'JA-1' })));
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('link', { name: '2026-000041' })));
   });
 
   it('is de aanvraag intussen herverdeeld, dan zegt het scherm dat en staat ze er niet meer', async () => {
@@ -116,9 +116,9 @@ describe('de werkvoorraad van de jeugdconsulent', () => {
       return { status: 404 };
     };
     open('/jeugd');
-    fireEvent.click(await screen.findByRole('button', { name: 'Oppakken aanvraag JA-1' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Oppakken aanvraag 2026-000041' }));
 
-    expect(await screen.findByText('Aanvraag JA-1 is niet (meer) aan jou toegewezen.')).toBeTruthy();
+    expect(await screen.findByText('Aanvraag 2026-000041 is niet (meer) aan jou toegewezen.')).toBeTruthy();
     expect(screen.getByText('Er zijn geen aanvragen voor jeugdhulp aan jou toegewezen.')).toBeTruthy();
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('status')));
   });
@@ -136,7 +136,7 @@ describe('één aanvraag', () => {
     open('/jeugd/aanvragen/JA-1');
 
     expect(await screen.findByText(jeugdzaak.hulpvraag)).toBeTruthy();
-    expect(screen.getByRole('heading', { level: 1, name: 'Aanvraag JA-1' })).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 1, name: 'Aanvraag 2026-000041' })).toBeTruthy();
     for (const tekst of ['Kai Synthetisch', '7 jaar', 'Olga Synthetisch', '8 februari 2027', '5 april 2027']) {
       expect(screen.getByText(tekst)).toBeTruthy();
     }
@@ -150,9 +150,9 @@ describe('één aanvraag', () => {
       return { status: 200, lichaam: { id: 'JA-1', stand: 'in behandeling' } };
     };
     open('/jeugd/aanvragen/JA-1');
-    fireEvent.click(await screen.findByRole('button', { name: 'Oppakken aanvraag JA-1' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Oppakken aanvraag 2026-000041' }));
 
-    expect(await screen.findByText('Aanvraag JA-1 is opgepakt en staat nu in behandeling.')).toBeTruthy();
+    expect(await screen.findByText('Aanvraag 2026-000041 is opgepakt en staat nu in behandeling.')).toBeTruthy();
     await waitFor(() => expect(screen.queryByRole('button', { name: /^Oppakken/ })).toBeNull());
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('status')));
   });
@@ -184,7 +184,7 @@ describe('het team van de jeugdteamleider', () => {
     const tabel = await screen.findByRole('table', { name: /^Aanvragen van Team Jeugd/ });
     expect(within(tabel).getAllByRole('row').slice(1).map(cellen)).toEqual([
       [
-        'JA-2',
+        '2026-000042',
         'Ontvangen op 1 februari 2027',
         'Besluit uiterlijk 29 maart 2027',
         'Stand in behandeling',
@@ -192,7 +192,7 @@ describe('het team van de jeugdteamleider', () => {
         'Herverdelen',
       ],
       [
-        'JA-1',
+        '2026-000041',
         'Ontvangen op 8 februari 2027',
         'Besluit uiterlijk 5 april 2027',
         'Stand nog niet toegewezen',
@@ -211,28 +211,28 @@ describe('het team van de jeugdteamleider', () => {
   it('toewijzen: alleen de consulent, geen reden; daarna de lijst opnieuw en naar wie', async () => {
     bff.routes[TOEWIJZEN] = ok(naarJelle);
     open('/jeugd/team');
-    fireEvent.click(await screen.findByRole('button', { name: 'Toewijzen aanvraag JA-1' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Toewijzen aanvraag 2026-000041' }));
 
-    const f = screen.getByRole('form', { name: 'Aanvraag JA-1 toewijzen' });
+    const f = screen.getByRole('form', { name: 'Aanvraag 2026-000041 toewijzen' });
     expect(within(f).queryByRole('combobox', { name: 'Reden' })).toBeNull();
     expect(within(f).queryByRole('textbox', { name: 'Toelichting' })).toBeNull();
     fireEvent.change(within(f).getByRole('combobox', { name: 'Consulent' }), { target: { value: 'J-2' } });
     fireEvent.click(within(f).getByRole('button', { name: 'Bevestigen' }));
 
-    expect(await screen.findByText('Aanvraag JA-1 is toegewezen aan Jelle Synthetisch.')).toBeTruthy();
+    expect(await screen.findByText('Aanvraag 2026-000041 is toegewezen aan Jelle Synthetisch.')).toBeTruthy();
     expect(lichaamVan(TOEWIJZEN)).toEqual({ van: null, naar: 'J-2' });
     expect(bff.verzoeken.filter((v) => v.pad === '/api/jeugd/teams')).toHaveLength(2);
     await waitFor(() =>
-      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Toewijzen aanvraag JA-1' })),
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Toewijzen aanvraag 2026-000041' })),
     );
   });
 
   it('herverdelen: met een reden, en bij wie de aanvraag lag', async () => {
     bff.routes[HERVERDELEN] = ok({ id: 'JA-2', consulent: 'J-2' });
     open('/jeugd/team');
-    fireEvent.click(await screen.findByRole('button', { name: 'Herverdelen aanvraag JA-2' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Herverdelen aanvraag 2026-000042' }));
 
-    const f = screen.getByRole('form', { name: 'Aanvraag JA-2 herverdelen' });
+    const f = screen.getByRole('form', { name: 'Aanvraag 2026-000042 herverdelen' });
     const consulenten = within(f).getByRole('combobox', { name: 'Consulent' });
     expect(
       within(consulenten).getByRole('option', { name: 'Jasmijn Synthetisch (heeft deze aanvraag nu)' }),
@@ -241,7 +241,7 @@ describe('het team van de jeugdteamleider', () => {
     fireEvent.change(within(f).getByRole('combobox', { name: 'Reden' }), { target: { value: 'afwezig' } });
     fireEvent.click(within(f).getByRole('button', { name: 'Bevestigen' }));
 
-    expect(await screen.findByText('Aanvraag JA-2 is toegewezen aan Jelle Synthetisch.')).toBeTruthy();
+    expect(await screen.findByText('Aanvraag 2026-000042 is toegewezen aan Jelle Synthetisch.')).toBeTruthy();
     expect(lichaamVan(HERVERDELEN)).toEqual({ van: 'J-1', naar: 'J-2', reden: 'afwezig' });
   });
 
@@ -252,8 +252,8 @@ describe('het team van de jeugdteamleider', () => {
       return { status: 200, lichaam: { id: 'JA-1', team: 'jeugd-oost' } };
     };
     open('/jeugd/team');
-    fireEvent.click(await screen.findByRole('button', { name: 'Toewijzen aanvraag JA-1' }));
-    const f = within(screen.getByRole('form', { name: 'Aanvraag JA-1 toewijzen' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Toewijzen aanvraag 2026-000041' }));
+    const f = within(screen.getByRole('form', { name: 'Aanvraag 2026-000041 toewijzen' }));
     expect(f.queryByRole('combobox', { name: 'Reden' })).toBeNull();
     fireEvent.click(f.getByRole('radio', { name: 'Naar een ander team' }));
     fireEvent.change(f.getByRole('combobox', { name: 'Team' }), { target: { value: 'jeugd-oost' } });
@@ -264,7 +264,9 @@ describe('het team van de jeugdteamleider', () => {
     fireEvent.click(f.getByRole('button', { name: 'Bevestigen' }));
 
     expect(
-      await screen.findByText('Aanvraag JA-1 ligt nu bij Team Jeugd Oost. De teamleider van dat team wijst haar toe.'),
+      await screen.findByText(
+        'Aanvraag 2026-000041 ligt nu bij Team Jeugd Oost. De teamleider van dat team wijst haar toe.',
+      ),
     ).toBeTruthy();
     expect(lichaamVan(NAAR_TEAM)).toEqual({ van: null, naar: 'jeugd-oost', reden: 'te hoge belasting' });
   });
@@ -272,29 +274,29 @@ describe('het team van de jeugdteamleider', () => {
   it('terug naar een consulent zonder reden: een getypte toelichting gaat niet ongezien mee', async () => {
     bff.routes[TOEWIJZEN] = ok(naarJelle);
     open('/jeugd/team');
-    fireEvent.click(await screen.findByRole('button', { name: 'Toewijzen aanvraag JA-1' }));
-    const f = within(screen.getByRole('form', { name: 'Aanvraag JA-1 toewijzen' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Toewijzen aanvraag 2026-000041' }));
+    const f = within(screen.getByRole('form', { name: 'Aanvraag 2026-000041 toewijzen' }));
     fireEvent.click(f.getByRole('radio', { name: 'Naar een ander team' }));
     fireEvent.change(f.getByRole('textbox', { name: 'Toelichting' }), { target: { value: 'Synthetisch.' } });
     fireEvent.click(f.getByRole('radio', { name: 'Naar een consulent van Team Jeugd' }));
     fireEvent.change(f.getByRole('combobox', { name: 'Consulent' }), { target: { value: 'J-2' } });
     fireEvent.click(f.getByRole('button', { name: 'Bevestigen' }));
 
-    expect(await screen.findByText('Aanvraag JA-1 is toegewezen aan Jelle Synthetisch.')).toBeTruthy();
+    expect(await screen.findByText('Aanvraag 2026-000041 is toegewezen aan Jelle Synthetisch.')).toBeTruthy();
     expect(lichaamVan(TOEWIJZEN)).toEqual({ van: null, naar: 'J-2' });
   });
 
   it('met een toelichting: een waarschuwing bij vertrek, en een andere regel wist haar niet (AUD-021)', async () => {
     const vraagt = () => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
     open('/jeugd/team');
-    fireEvent.click(await screen.findByRole('button', { name: 'Herverdelen aanvraag JA-2' }));
-    const f = screen.getByRole('form', { name: 'Aanvraag JA-2 herverdelen' });
+    fireEvent.click(await screen.findByRole('button', { name: 'Herverdelen aanvraag 2026-000042' }));
+    const f = screen.getByRole('form', { name: 'Aanvraag 2026-000042 herverdelen' });
     expect(vraagt()).toBe(false);
     fireEvent.change(within(f).getByRole('textbox', { name: 'Toelichting' }), { target: { value: 'Synthetisch.' } });
     expect(vraagt()).toBe(true);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Toewijzen aanvraag JA-1' }));
-    expect(screen.queryByRole('form', { name: 'Aanvraag JA-1 toewijzen' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Toewijzen aanvraag 2026-000041' }));
+    expect(screen.queryByRole('form', { name: 'Aanvraag 2026-000041 toewijzen' })).toBeNull();
     expect(f.isConnected).toBe(true);
 
     fireEvent.click(within(f).getByRole('button', { name: 'Annuleren' }));
@@ -308,11 +310,11 @@ describe('het team van de jeugdteamleider', () => {
   ])('een weigering van de API (422, %s) staat bij het veld', async (reden, tekst) => {
     bff.routes[HERVERDELEN] = geweigerd(422, reden);
     open('/jeugd/team');
-    fireEvent.click(await screen.findByRole('button', { name: 'Herverdelen aanvraag JA-2' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Herverdelen aanvraag 2026-000042' }));
     fireEvent.click(screen.getByRole('button', { name: 'Bevestigen' }));
 
     expect(await screen.findByText(tekst)).toBeTruthy();
-    expect(screen.getByRole('form', { name: 'Aanvraag JA-2 herverdelen' })).toBeTruthy();
+    expect(screen.getByRole('form', { name: 'Aanvraag 2026-000042 herverdelen' })).toBeTruthy();
   });
 
   it('een verouderde lijst (409): niet gedaan, en bij wie ze nu ligt', async () => {
@@ -326,11 +328,11 @@ describe('het team van de jeugdteamleider', () => {
       return geweigerd(409, 'toewijzing veranderd')();
     };
     open('/jeugd/team');
-    fireEvent.click(await screen.findByRole('button', { name: 'Toewijzen aanvraag JA-1' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Toewijzen aanvraag 2026-000041' }));
     fireEvent.click(screen.getByRole('button', { name: 'Bevestigen' }));
 
     expect((await screen.findByRole('alert')).textContent).toBe(
-      'Toewijzen van aanvraag JA-1 is niet gedaan: de aanvraag ligt intussen bij een andere consulent. ' +
+      'Toewijzen van aanvraag 2026-000041 is niet gedaan: de aanvraag ligt intussen bij een andere consulent. ' +
         'De lijst is opnieuw opgehaald. Huidige toewijzing: Jasmijn Synthetisch.',
     );
   });

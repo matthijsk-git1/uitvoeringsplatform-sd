@@ -14,6 +14,7 @@ import {
   zakenZonderEmail,
 } from '../../kennisgeving/domain/kennisgeving.js';
 import { type BerichtVoorDeMail, KENNISGEVINGSTEKST, tekstVoor } from './kennisgeving.js';
+import { zaaknummerBij } from '../../testhulp/zaaknummer.testhulp.js';
 
 /** De mail zoals de kennisgever haar voor een bericht van de Wmo maakt. */
 const wmoMail = (gemeente: string, link: string, bericht: BerichtVoorDeMail, peildatum: Kalenderdatum) =>
@@ -38,14 +39,20 @@ describe('R-021 de kennisgeving per e-mail (B-007 art. 2:10 lid 1, ADR-0031)', (
   });
 
   it('voor de teamleider: elke zaak met een te laat bericht één keer, het oudste bericht eerst (AUD-045)', () => {
+    const bericht = (zaak: string, toegankelijkOp: string) => ({
+      zaak,
+      zaaknummer: zaaknummerBij(zaak),
+      toegankelijkOp,
+    });
     const open = [
-      { zaak: 'M-2', toegankelijkOp: '2026-11-20T13:00:00.000Z' },
-      { zaak: 'M-1', toegankelijkOp: '2026-11-19T13:00:00.000Z' },
-      { zaak: 'M-3', toegankelijkOp: '2026-11-18T13:00:00.000Z' },
-      { zaak: 'M-1', toegankelijkOp: '2026-11-17T13:00:00.000Z' },
+      bericht('M-2', '2026-11-20T13:00:00.000Z'),
+      bericht('M-1', '2026-11-19T13:00:00.000Z'),
+      bericht('M-3', '2026-11-18T13:00:00.000Z'),
+      bericht('M-1', '2026-11-17T13:00:00.000Z'),
     ];
-    expect(zakenZonderEmail(open, '2026-11-22T13:00:00.000Z')).toEqual(['M-1', 'M-3']);
-    expect(zakenZonderEmail(open, '2026-11-22T13:00:00.001Z')).toEqual(['M-1', 'M-3', 'M-2']);
+    const m = (nummer: number) => ({ id: `M-${nummer}`, zaaknummer: `2027-00000${nummer}` });
+    expect(zakenZonderEmail(open, '2026-11-22T13:00:00.000Z')).toEqual([m(1), m(3)]);
+    expect(zakenZonderEmail(open, '2026-11-22T13:00:00.001Z')).toEqual([m(1), m(3), m(2)]);
   });
 
   describe('aan de beurt', () => {

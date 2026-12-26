@@ -10,6 +10,7 @@ export const schema = jeugdwerkvoorraadSchema;
 export const jeugdwerkvoorraad: Jeugdwerkvoorraad = [
   {
     id: 'JA-2',
+    zaaknummer: '2026-000042',
     datumVanOntvangst: '2027-02-01',
     voorziening: 'ambulante jeugdhulp',
     beslissing: {
@@ -23,6 +24,7 @@ export const jeugdwerkvoorraad: Jeugdwerkvoorraad = [
   },
   {
     id: 'JA-1',
+    zaaknummer: '2026-000041',
     datumVanOntvangst: '2027-02-08',
     voorziening: 'ambulante jeugdhulp',
     beslissing: {
@@ -36,6 +38,7 @@ export const jeugdwerkvoorraad: Jeugdwerkvoorraad = [
   },
   {
     id: 'JA-9',
+    zaaknummer: '2026-000049',
     datumVanOntvangst: '2028-12-20',
     voorziening: 'ambulante jeugdhulp',
     beslissing: {

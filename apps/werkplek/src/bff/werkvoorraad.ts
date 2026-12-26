@@ -11,6 +11,8 @@ const termijnstatusSchema = z.enum(['ruim', 'let op', 'vandaag', 'verstreken', '
 /** Eén regel van de werkvoorraad. Het schema van één melding (`./melding.ts`) breidt dit uit. */
 export const werkvoorraadregelSchema = z.object({
   id: z.string(),
+  /** Het nummer waaronder inwoner en gemeente de zaak kennen (R-051); alleen om te tonen. */
+  zaaknummer: z.string(),
   meldingsdatum: z.string(),
   status: z.enum(['nieuw', 'in behandeling', 'afgerond']),
   /** Welke termijn `einddatum`, `termijnstatus` en `uitleg` beschrijven: met een aanvraag de beslistermijn (R-027). */

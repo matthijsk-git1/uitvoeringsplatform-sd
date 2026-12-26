@@ -7,7 +7,7 @@ import { jeugdzaak } from './jeugdzaak';
 export const schema = jeugdintrekkingsbriefSchema;
 
 export const jeugdintrekkingsbrief: Jeugdintrekkingsbrief = {
-  aanvraag: jeugdzaak.id,
+  zaaknummer: jeugdzaak.zaaknummer,
   aan: jeugdzaak.aanvrager.naam,
   dagtekening: '2027-03-15',
   aanvraagdatum: jeugdzaak.datumVanOntvangst,

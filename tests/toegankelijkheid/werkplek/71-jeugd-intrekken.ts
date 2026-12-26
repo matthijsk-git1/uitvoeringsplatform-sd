@@ -3,6 +3,7 @@ import {
   trekJeugdaanvraagInAlsTestgegeven,
   zetJeugdaanvraagKlaarAlsTestgegeven,
 } from '../../drivers/database/testgegevens-via-de-database.ts';
+import { zaaknummerVan } from '../../drivers/database/zaaknummers.ts';
 import { type Scherm, TESTGEBRUIKERS, url } from './scherm.ts';
 
 // Een aanvraag jeugdhulp intrekken (R-049 van jeugd; ADR-0045, aanvulling Jeugd), met een eigen aanvraag en een eigen team per run
@@ -29,7 +30,9 @@ export const scherm: Scherm = {
       naam: 'jeugd intrekken zonder invoer: een fout per veld',
       async zet(pagina) {
         await pagina.goto(url(`/jeugd/aanvragen/${aanvraag}`));
-        await pagina.getByRole('button', { name: `Oppakken aanvraag ${aanvraag}`, exact: true }).click();
+        await pagina
+          .getByRole('button', { name: `Oppakken aanvraag ${await zaaknummerVan(gemeente, aanvraag)}`, exact: true })
+          .click();
         await pagina.getByRole('button', { name: 'Intrekken vastleggen', exact: true }).click();
         await pagina.getByText('Kies hoe de ouder dit liet weten.', { exact: true }).waitFor();
       },

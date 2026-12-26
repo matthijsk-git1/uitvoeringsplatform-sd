@@ -48,6 +48,7 @@ describe('R-030 vaststellen en bekendmaken', () => {
     expect(antwoord).toEqual({
       aanvraag: 'A-1',
       melding: 'M-1',
+      zaaknummer: '2027-000001',
       stand: 'bekendgemaakt',
       dagtekening: '2027-02-15',
       bekendgemaaktOp: BEKENDMAKEN,
@@ -325,6 +326,7 @@ describe('R-030 vaststellen en bekendmaken', () => {
     expect(antwoord).toEqual({
       aanvraag: 'A-1',
       melding: 'M-1',
+      zaaknummer: '2027-000001',
       stand: 'vastgesteld, nog te versturen',
       dagtekening: '2027-02-15',
       bekendgemaaktOp: null,

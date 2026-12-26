@@ -13,6 +13,7 @@ import { haal } from '../sessie';
  */
 export const lijstregelSchema = z.object({
   zaak: z.string(),
+  zaaknummer: z.string(),
   categorie: z.object({ nummer: z.string(), omschrijving: z.string() }),
   grondslag: z.string(),
   laatsteWijziging: z.string(),

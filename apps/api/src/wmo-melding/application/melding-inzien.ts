@@ -2,6 +2,7 @@ import type { Doel } from '../../autorisatie/domain/doel.js';
 import { dagInNederland } from '../../kalender/domain/dag-in-nederland.js';
 import { kalenderdatum, type Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { type Taak, taakVan } from '../domain/taak.js';
+import { CLIËNT_VELDEN, type CliëntVanDeZaak, cliëntOmTeTonen } from './client-van-de-zaak.js';
 import { type OnderzoekUitgevoerd, onderzoekUitgevoerd } from '../domain/verslag.js';
 import {
   type AuditSchrijver,
@@ -84,6 +85,8 @@ function documentmomenten(tijden: MeldingInhoud['documenttijden'], peildatum: Ka
  * eigenaar (ADR-0029). Niets van andere meldingen.
  */
 export interface MeldingDetail extends WerkvoorraadRegel {
+  /** Van wie de zaak is (R-052): alleen hier, niet in de werkvoorraad. */
+  readonly cliënt: CliëntVanDeZaak;
   readonly hulpvraag: string | null;
   /** Het einde van de onderzoekstermijn (R-001), ook als de beslistermijn loopt (R-027); null zonder feestdagentabel. */
   readonly eindeOnderzoekstermijn: Kalenderdatum | null;
@@ -96,12 +99,13 @@ export interface MeldingDetail extends WerkvoorraadRegel {
 }
 
 /**
- * Vaste velden van het detail, ook genest (ADR-0024 P6, aanvulling 2026-12-03): de regel uit de werkvoorraad plus de
+ * Vaste velden van het detail, ook genest (ADR-0024 P6, aanvulling 2026-12-03): de regel uit de werkvoorraad plus de cliënt, de
  * hulpvraag, de aanvraagdatum, de document- en verslagmomenten, het onderzoek en de taken. Een test bewaakt dat er geen veld bij komt.
  */
 export const MELDING_DETAIL_VELDEN = {
   melding: [
     ...WERKVOORRAAD_VELDEN,
+    'cliënt',
     'hulpvraag',
     'eindeOnderzoekstermijn',
     'aanvraagdatum',
@@ -110,12 +114,14 @@ export const MELDING_DETAIL_VELDEN = {
     'onderzoek',
     'taken',
   ],
+  cliënt: CLIËNT_VELDEN,
   documentmoment: ['dag', 'soort'],
   verslagmoment: ['dag', 'soort'],
   onderzoek: ['uitgevoerdOp', 'dag', 'binnenTermijn'],
   taak: ['id', 'soort', 'correctieverzoek', 'retourbericht', 'status', 'eigenaar'],
 } as const satisfies {
   readonly melding: readonly (keyof MeldingDetail)[];
+  readonly cliënt: readonly (keyof CliëntVanDeZaak)[];
   readonly documentmoment: readonly (keyof Documentmoment)[];
   readonly verslagmoment: readonly (keyof Verslagmoment)[];
   readonly onderzoek: readonly (keyof OnderzoekUitgevoerd)[];
@@ -152,6 +158,7 @@ export class MeldingInzien {
     const { hulpvraag, eersteVerstrekking, taken, documenttijden } = inhoud;
     return {
       id: regel.id,
+      zaaknummer: regel.zaaknummer,
       meldingsdatum: regel.meldingsdatum,
       status: regel.status,
       termijn: regel.termijn,
@@ -159,6 +166,7 @@ export class MeldingInzien {
       termijnstatus: regel.termijnstatus,
       resterendeDagen: regel.resterendeDagen,
       uitleg: regel.uitleg,
+      cliënt: cliëntOmTeTonen(inhoud.cliënt),
       hulpvraag,
       // Het onderzoek toetst op de onderzoekstermijn, ook als intussen de beslistermijn loopt (R-027): een
       // overschreden onderzoekstermijn blijft zo zichtbaar in de zaak.

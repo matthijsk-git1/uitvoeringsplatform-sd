@@ -1,6 +1,7 @@
 import type { AuditRegel } from '../../audit/audittrail.js';
 import type { Mediatype } from '../../documentinhoud/domain/inhoud.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
+import type { PersoonInHetKort } from '../../personen/application/personenopslag.js';
 import type { Documentsoort, Herkomst } from '../domain/document.js';
 import type { MeldingGegevens } from './poorten.js';
 import type { Betrokkenheidsrol } from './zaakopslag.js';
@@ -39,6 +40,8 @@ export interface Documentopslag {
    */
   vergrendelMelding(id: string): Promise<void>;
   haalMelding(id: string): Promise<MeldingGegevens | undefined>;
+  /** Van wie de zaak is, voor haar consulent (R-052). Pas na de toets van de toegang. */
+  wieIsCliënt(melding: string): Promise<PersoonInHetKort | null>;
   /** De rollen van de persoon bij de melding, gelezen in deze transactie (na de lock: vers). */
   rollenBij(melding: string, persoon: string): Promise<Betrokkenheidsrol[]>;
   /** De documenten bij de melding, in volgorde van toevoegen. */

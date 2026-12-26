@@ -185,7 +185,9 @@ describe('behandelen en verdelen op een echte database', () => {
     await poging('mislukt', 'gezagsbron', '2098-01-03T09:01:00Z');
 
     expect(await signaalOp('2098-01-05T09:00:00.000Z')).toEqual([[team, []]]);
-    expect(await signaalOp('2098-01-05T09:00:00.001Z')).toEqual([[team, [aanvraag]]]);
+    expect(await signaalOp('2098-01-05T09:00:00.001Z')).toEqual([
+      [team, [{ id: aanvraag, zaaknummer: expect.stringMatching(/^\d{4}-\d{6}$/) }]],
+    ]);
 
     await poging('niet verstuurd', 'niet meer bevoegd', '2098-01-05T09:02:00Z');
     expect(await signaalOp('2098-01-05T09:03:00.000Z')).toEqual([[team, []]]);
@@ -447,6 +449,7 @@ describe('behandelen en verdelen op een echte database', () => {
     expect(await beoordelen.inzien(JASMIJN, aanvraag)).toEqual({
       ...VOL,
       aanvraag,
+      zaaknummer: expect.stringMatching(/^\d{4}-\d{6}$/),
       versie: 1,
       opgeslagenOp: NU,
       ontbreekt: [],
@@ -466,7 +469,10 @@ describe('behandelen en verdelen op een echte database', () => {
     const toegevoegd = await documenten.voegToe(JASMIJN, aanvraag, { soort: 'stuk van de ouder', inhoud });
     expect((await documenten.haal(JASMIJN, aanvraag, id)).inhoud).toEqual(inhoud);
     await documenten.geefVrij(JASMIJN, aanvraag, id);
-    expect(await documenten.lijst(JASMIJN, aanvraag)).toEqual([{ ...toegevoegd, vrijgegevenOp: NU }]);
+    expect(await documenten.lijst(JASMIJN, aanvraag)).toEqual({
+      zaaknummer: expect.stringMatching(/^\d{4}-\d{6}$/),
+      documenten: [{ ...toegevoegd, vrijgegevenOp: NU }],
+    });
     const vanDeOuder = await new JeugdOpslag(databases).binnen(VLIETDORP, (o) => o.documenten(aanvraag));
     expect(vanDeOuder.map((d) => [d.id, d.soort, d.vrijgegevenOp])).toEqual([[id, 'stuk van de ouder', NU]]);
   });

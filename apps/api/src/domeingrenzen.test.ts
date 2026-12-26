@@ -39,6 +39,7 @@ const GEDEELD = [
   'personen',
   'vernietiger',
   'volgorde.ts',
+  'zaakverwijzing.ts',
   'wachtrij',
 ];
 
@@ -221,7 +222,7 @@ function laagovertredingen(bestand: Bestand): string[] {
   if (laag === undefined || /\.(test|testhulp)\.ts$/.test(pad)) return [];
   const mag = (doel: string) =>
     laag === 'domain'
-      ? /(^|\/)domain\//.test(doel) || doel === 'volgorde.js'
+      ? /(^|\/)domain\//.test(doel) || ['volgorde.js', 'zaakverwijzing.js'].includes(doel)
       : doel === 'node:crypto' ||
         (/^[^:@]+\.js$/.test(doel) && !/(^|\/)(adapters|database)\//.test(doel) && !doel.endsWith('.module.js'));
   return verwijzingen(bestand, [])

@@ -10,6 +10,7 @@ export const schema = besluitSchema;
 if (conceptVolledig.concept === null) throw new Error('Het voorbeeld conceptVolledig heeft geen concept');
 
 export const besluitWachtOpToets: Besluit = {
+  zaaknummer: '2026-000006',
   aanvraag: conceptVolledig.aanvraag,
   stand: 'wacht op toets',
   vast: conceptVolledig.vast,

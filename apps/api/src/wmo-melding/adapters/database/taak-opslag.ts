@@ -17,13 +17,14 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Taakopslag {
     vergrendelMelding: async (id) => {
       const rij = await trx
         .selectFrom('melding')
-        .select(['id', 'meldingsdatum', 'toegewezen_aan', 'status', 'team'])
+        .select(['id', 'zaaknummer', 'meldingsdatum', 'toegewezen_aan', 'status', 'team'])
         .where('id', '=', id)
         .forNoKeyUpdate()
         .executeTakeFirst();
       return (
         rij && {
           id: rij.id,
+          zaaknummer: rij.zaaknummer,
           meldingsdatum: rij.meldingsdatum,
           toegewezenAan: rij.toegewezen_aan,
           status: parseStatus(rij.status),

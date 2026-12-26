@@ -57,6 +57,8 @@ export interface Aanvraaginvoer {
 
 export interface JeugdhulpAangevraagd {
   readonly id: string;
+  /** Het zaaknummer (R-051 van wmo-melding). */
+  readonly zaaknummer: string;
   readonly ontvangstbevestiging: Ontvangstbevestiging;
 }
 
@@ -121,7 +123,7 @@ export class JeugdhulpAanvragen {
       const aanvrager = await koppel(ouder.bsn, 'digid');
       const jeugdige = await koppel(kind.bsn, 'brp');
       const aanvraag = `JA-${this.nieuwId()}`;
-      await opslag.voegAanvraagToe({
+      const zaaknummer = await opslag.voegAanvraagToe({
         id: aanvraag,
         team,
         ontvangenOp: tijdstip,
@@ -164,7 +166,7 @@ export class JeugdhulpAanvragen {
           namens: jeugdige.persoon,
         }),
       );
-      return { aangevraagd: { id: aanvraag, ontvangstbevestiging } };
+      return { aangevraagd: { id: aanvraag, zaaknummer, ontvangstbevestiging } };
     };
     const uitkomst = await metAuditBijBezet(
       () => metNieuwePogingBijBotsing(this.transacties, gemeente, vraagAan),
@@ -215,7 +217,8 @@ export class JeugdhulpAanvragen {
         namens: jeugdige,
       }),
     );
-    return { aangevraagd: { id, ontvangstbevestiging: bevestigOntvangst(eerder.datumVanOntvangst) } };
+    const ontvangstbevestiging = bevestigOntvangst(eerder.datumVanOntvangst);
+    return { aangevraagd: { id, zaaknummer: eerder.zaaknummer, ontvangstbevestiging } };
   }
 
   /** Legt de weigering vast en geeft haar door. Zonder aanvraag is de ouder zelf het object. */

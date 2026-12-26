@@ -1,10 +1,10 @@
-import { Heading } from '@nl-design-system-candidate/heading-react/css';
 import { Link } from '@nl-design-system-candidate/link-react/css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 import { Foutgrens } from '@uitvoeringsplatform/design-system/foutgrens';
 // Een mededeling, zoals een fout of een bevestiging; niet te verwarren met een Wmo-melding.
 import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { type ReactNode, useEffect, useState } from 'react';
+import { Schermkop } from './Schermkop';
 import { leesPad, leesPeildatum, metPeildatum, type Padparameters } from './adres';
 import { haalIk, type Ik, logUit } from './bff/ik';
 import { AfwezigheidScherm } from './AfwezigheidScherm';
@@ -311,7 +311,7 @@ function Ingelogd({ keuze, pad }: { keuze: Keuze; pad: string }) {
     const start = leesPad('/', pad) !== undefined;
     return (
       <>
-        <Heading level={1}>{start ? 'Nog geen werkvoorraad' : 'Geen toegang tot dit scherm'}</Heading>
+        <Schermkop titel={start ? 'Nog geen werkvoorraad' : 'Geen toegang tot dit scherm'} />
         <Paragraph>
           {start
             ? 'Voor jouw account is er nog geen werkvoorraad in deze werkplek.'
@@ -323,7 +323,7 @@ function Ingelogd({ keuze, pad }: { keuze: Keuze; pad: string }) {
   if (keuze.soort === 'onbekend') {
     return (
       <>
-        <Heading level={1}>Pagina niet gevonden</Heading>
+        <Schermkop titel="Pagina niet gevonden" />
         <Paragraph>Dit adres bestaat niet in de werkplek.</Paragraph>
         {NAAR_HET_BEGIN}
       </>

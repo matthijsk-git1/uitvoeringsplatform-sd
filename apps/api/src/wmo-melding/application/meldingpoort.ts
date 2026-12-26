@@ -78,6 +78,8 @@ export interface Meldingpoort {
   vergrendelMelding(
     id: string,
   ): Promise<(MeldingGegevens & { readonly eersteVerstrekking: string | null }) | undefined>;
+  /** Het zaaknummer per melding (R-051), in één query; een melding die er niet is, ontbreekt. */
+  zaaknummers(meldingen: readonly string[]): Promise<ReadonlyMap<string, string>>;
   /** De persoon met de rol cliënt bij de melding. */
   cliëntVan(melding: string): Promise<string | undefined>;
   /** Heeft de persoon ingestemd met berichten via het portaal (B-007 art. 2:8)? */

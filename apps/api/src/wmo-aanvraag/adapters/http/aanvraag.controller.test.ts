@@ -110,6 +110,7 @@ beforeEach(() => {
   opslag.meldingen = [
     {
       id: 'M-1',
+      zaaknummer: '2027-000001',
       meldingsdatum: '2027-01-11',
       toegewezenAan: 'u-fatima',
       status: 'in behandeling',

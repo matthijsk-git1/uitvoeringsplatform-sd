@@ -1,6 +1,7 @@
 import { type Intrekking, type Intrekweg, toetsIntrekking } from '../../intrekking/domain/intrekking.js';
 import { dagInNederland } from '../../kalender/domain/dag-in-nederland.js';
 import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
+import { naamVan } from '../../personen/domain/naam.js';
 import { type Bekendmakingskanaal, kanaalVoor, redenVoorBevoegdheid } from '../domain/besluit.js';
 import type { Gezagsuitkomst } from '../domain/bevoegdheid.js';
 import {
@@ -22,7 +23,7 @@ import {
 } from './eigen-aanvraag.js';
 import { auditregelVanMedewerker, type Jeugdmedewerker } from './jeugdmedewerker.js';
 import type { Jeugdwerkopslag, Jeugdwerktransacties, VastgelegdeIntrekking } from './jeugdwerkopslag.js';
-import { naamVan, zaakdeelVan } from './jeugdzaken-behandelen.js';
+import { zaakdeelVan } from './jeugdzaken-behandelen.js';
 import type { GetoetsteAanvrager, KinderenToetsen } from './kinderen-toetsen.js';
 
 // R-049 Een aanvraag jeugdhulp intrekken (docs/context/jeugd/regels.md; ADR-0045, aanvulling Jeugd). De ouder die aanvroeg, laat weten
@@ -53,13 +54,14 @@ export const JEUGDAANVRAAG_INGETROKKEN_VELDEN = [
 
 /** De bevestiging om af te drukken. Zonder adres, zoals de brief met een besluit (JG-I5). */
 export interface Jeugdintrekkingsbrief extends Jeugdintrekkingsbevestiging {
-  readonly aanvraag: string;
+  /** Het zaaknummer (R-051 van wmo-melding). */
+  readonly zaaknummer: string;
   /** De naam van de ouder die aanvroeg. */
   readonly aan: string;
 }
 
 export const JEUGDINTREKKINGSBRIEF_VELDEN = [
-  'aanvraag',
+  'zaaknummer',
   'aan',
   ...JEUGDINTREKKINGSBEVESTIGING_VELDEN,
 ] as const satisfies readonly (keyof Jeugdintrekkingsbrief)[];
@@ -141,7 +143,7 @@ export class JeugdaanvraagIntrekken {
       const zaak = await zaakdeelVan(opslag, aanvraag, dagtekening);
       return {
         klaar: {
-          aanvraag: id,
+          zaaknummer: aanvraag.zaaknummer,
           aan: naamVan(await opslag.wieIs(aanvraag.aanvrager)),
           ...bevestigJeugdintrekking(mag.klaar, overAanvraag(zaak), dagtekening),
         },

@@ -52,6 +52,16 @@ const zaakVan = (actor: { readonly name: string }, melding?: string): ZaakVoorDe
 export const HulpvraagInDeZaak = (melding: string) =>
   Question.about(`de hulpvraag bij ${melding}`, (actor) => zaakVan(actor, melding).hulpvraag);
 
+/** Van wie de bekeken zaak is (R-052). */
+export const CliëntInDeZaak = (melding: string) =>
+  Question.about(`de cliënt bij ${melding}`, (actor) => zaakVan(actor, melding).cliënt);
+
+/** De cliënt van de melding, zoals de gemeente die kent (buiten de gebruiker om). */
+export const CliëntVolgensDeGemeente = (melding: string) =>
+  Question.about(`de cliënt van ${melding} volgens de gemeente`, (actor) =>
+    BeheerTestgegevens.as(actor).cliëntVan(melding),
+  );
+
 /** Of de bekeken zaak iets noemt waaraan een andere melding te herkennen is (GC-052). */
 export const NoemtDeZaak = (kenmerken: readonly string[]) =>
   Question.about('of de zaak een andere melding noemt', (actor) =>

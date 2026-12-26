@@ -27,6 +27,7 @@ describe('mijn zaken (P3)', () => {
       ['Melding van 7 november 2026', '/meldingen/M-2'],
       ['Melding van 20 oktober 2026', '/meldingen/M-1'],
     ]);
+    for (const { zaaknummer } of eigenMeldingen) expect(within(lijst).getByText(zaaknummer)).toBeTruthy();
     expect(within(lijst).getByText('in behandeling')).toBeTruthy();
     expect(within(lijst).getByText('1 december 2026')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Een nieuwe melding doen' }).getAttribute('href')).toBe('/melden');
@@ -65,6 +66,7 @@ describe('jeugdhulp voor uw kind, op Mijn zaken (R-039)', () => {
     expect(
       within(lijst).getByRole('link', { name: 'Aanvraag voor Kyona van 16 november 2026' }).getAttribute('href'),
     ).toBe('/jeugd/aanvragen/JA-1');
+    for (const { zaaknummer } of eigenJeugdaanvragen) expect(within(lijst).getByText(zaaknummer)).toBeTruthy();
     expect(within(lijst).getByText('11 januari 2027')).toBeTruthy();
     expect(within(deel).getByRole('link', { name: 'Jeugdhulp aanvragen' }).getAttribute('href')).toBe(
       '/jeugd/aanvragen',

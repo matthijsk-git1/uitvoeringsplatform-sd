@@ -20,6 +20,7 @@ import {
   uitBase64,
 } from '../../../documentinhoud/adapters/http/bijlage.js';
 import { type BewaringBijEenDocument, bewaringBijEenDocument, Bewaringlezer } from '../../application/bewaring.js';
+import type { CliëntVanDeZaak } from '../../application/client-van-de-zaak.js';
 import {
   DocumentenBekijken,
   DocumentToevoegen,
@@ -83,13 +84,17 @@ export class DocumentenController {
   async lijst(
     @HuidigeGebruiker() gebruiker: Gebruiker,
     @Param('id') id: unknown,
-  ): Promise<(DocumentVoorDeConsulent & { readonly bewaring: BewaringBijEenDocument | null })[]> {
+  ): Promise<{
+    readonly zaaknummer: string;
+    readonly cliënt: CliëntVanDeZaak;
+    readonly documenten: (DocumentVoorDeConsulent & { readonly bewaring: BewaringBijEenDocument | null })[];
+  }> {
     const meldingId = leesMeldingId(id);
     try {
-      const documenten = await this.bekijken.lijst(gebruiker, meldingId);
-      if (documenten.length === 0) return [];
+      const { zaaknummer, cliënt, documenten } = await this.bekijken.lijst(gebruiker, meldingId);
+      if (documenten.length === 0) return { zaaknummer, cliënt, documenten: [] };
       const bewaring = bewaringBijEenDocument(await this.bewaring.vanMelding(gebruiker.gemeente, meldingId));
-      return documenten.map((d) => ({ ...d, bewaring }));
+      return { zaaknummer, cliënt, documenten: documenten.map((d) => ({ ...d, bewaring })) };
     } catch (fout) {
       throw alsHttpFout(fout);
     }

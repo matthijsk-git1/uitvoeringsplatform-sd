@@ -98,6 +98,8 @@ export interface Schema {
 
 export interface MeldingTabel {
   id: string;
+  /** Het nummer voor mensen, zoals 2026-000123 (R-051; migratie 0080). De database geeft het; het geeft nooit toegang. */
+  zaaknummer: ColumnType<string, string | undefined, never>;
   /** Kalenderdatum JJJJ-MM-DD, zonder tijdzone (zie pg-typeparser in gemeente-databases.ts). */
   meldingsdatum: string;
   /**
@@ -891,6 +893,8 @@ export interface TeVernietigenObjectTabel {
 /** Een aanvraag jeugdhulp (R-037 van jeugd; migratie 0045). De app-rol leest en voegt toe. */
 export interface JeugdaanvraagTabel {
   id: string;
+  /** Het nummer voor mensen, zoals 2026-000123 (R-051; migratie 0080). De database geeft het; het geeft nooit toegang. */
+  zaaknummer: ColumnType<string, string | undefined, never>;
   team: string;
   /** portaal */
   weg: string;

@@ -59,7 +59,8 @@ describe('het scherm zelf', () => {
     bff.routes[BESCHIKKING] = ok(zonderConcept);
     open('?peildatum=2026-11-18');
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'Besluit bij melding M-6' })).toBeDefined();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Besluit bij melding 2026-000006' })).toBeDefined();
+    expect(screen.getByText('Cliënt: Kees de Hoop, geboren op 19 april 1967')).toBeDefined();
     expect(screen.getByText('Doel: besluit voorbereiden.')).toBeDefined();
     expect(screen.getByRole('link', { name: 'Terug naar de melding' }).getAttribute('href')).toBe(
       '/meldingen/M-6?peildatum=2026-11-18',

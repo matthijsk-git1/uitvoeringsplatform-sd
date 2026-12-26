@@ -174,7 +174,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdwerkopsl
             await trx
               .selectFrom('jeugdbericht as b')
               .innerJoin('jeugdaanvraag as a', 'a.id', 'b.aanvraag')
-              .select(['b.aanvraag', 'b.toegankelijk_op'])
+              .select(['b.aanvraag', 'a.zaaknummer', 'b.toegankelijk_op'])
               .where('a.team', 'in', [...teams])
               .where(({ exists, not, selectFrom }) =>
                 not(
@@ -187,7 +187,11 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdwerkopsl
                 ),
               )
               .execute()
-          ).map((b) => ({ zaak: b.aanvraag, toegankelijkOp: b.toegankelijk_op.toISOString() })),
+          ).map((b) => ({
+            zaak: b.aanvraag,
+            zaaknummer: b.zaaknummer,
+            toegankelijkOp: b.toegankelijk_op.toISOString(),
+          })),
     teamsGeleidDoor: async (medewerker) =>
       trx
         .selectFrom('teamlid as l')

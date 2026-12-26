@@ -109,7 +109,9 @@ export interface Verdeelopslag {
   meldingenVan(
     team: string,
     consulent: string,
-  ): Promise<{ readonly id: string; readonly status: Status; readonly openTaak?: boolean }[]>;
+  ): Promise<
+    { readonly id: string; readonly zaaknummer: string; readonly status: Status; readonly openTaak?: boolean }[]
+  >;
   voegToewijzingToe(toewijzing: NieuweToewijzing): Promise<void>;
   voegSignaalToe(signaal: NieuwSignaal): Promise<void>;
   voegTaakToe(taak: NieuweOverdrachttaak): Promise<void>;

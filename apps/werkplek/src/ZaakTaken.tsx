@@ -25,7 +25,7 @@ export function ZaakTaken({ melding, ik, peildatum }: { melding: Melding; ik: Ik
     return (
       <Tabel
         variant="overzicht"
-        bijschrift={`${bijschrift} bij melding ${melding.id}`}
+        bijschrift={`${bijschrift} bij melding ${melding.zaaknummer}`}
         bijschriftVerborgen
         kolommen={KOLOMMEN}
         rijen={taken.map((t) => {
@@ -46,7 +46,7 @@ export function ZaakTaken({ melding, ik, peildatum }: { melding: Melding; ik: Ik
                 {t.status === 'open' && t.soort === 'retourbericht' && t.retourbericht && (
                   <span className="zaak__toelichting">{aanleidingRetourtaak(t.retourbericht)}</span>
                 )}
-                {actieBij(t, melding.id, peildatum, vanMij)}
+                {actieBij(t, melding, peildatum, vanMij)}
               </div>,
             ],
           };
@@ -78,7 +78,7 @@ export function ZaakTaken({ melding, ik, peildatum }: { melding: Melding; ik: Ik
 
 // V4: ook een afgehandeld correctieverzoek blijft te lezen op het verslag.
 // De consulent handelt een eigen overdracht of retourtaak af in de actuele lijst van Mijn taken.
-function actieBij(t: Taak, melding: string, peildatum: string | undefined, vanMij: boolean) {
+function actieBij(t: Taak, { id: melding, zaaknummer }: Melding, peildatum: string | undefined, vanMij: boolean) {
   if (isBesluittaak(t.soort))
     return (
       <Link href={metPeildatum(`/meldingen/${encodeURIComponent(melding)}/besluit`, peildatum)}>Bekijk besluit</Link>
@@ -93,7 +93,7 @@ function actieBij(t: Taak, melding: string, peildatum: string | undefined, vanMi
     return (
       <Link
         href={`${metPeildatum('/taken', peildatum)}#${encodeURIComponent(taakAnker(t.id))}`}
-        aria-label={`Open in Mijn taken, ${taaksoort[t.soort]} bij melding ${melding}`}
+        aria-label={`Open in Mijn taken, ${taaksoort[t.soort]} bij melding ${zaaknummer}`}
       >
         Open in Mijn taken
       </Link>

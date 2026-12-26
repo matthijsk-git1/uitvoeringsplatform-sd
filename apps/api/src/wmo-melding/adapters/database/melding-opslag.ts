@@ -16,9 +16,12 @@ import type {
 import { parseStatus, type Status } from '../../domain/status.js';
 import { alsRetourtaak, alsTaaksoort, TAAKSOORTEN } from '../../domain/taak.js';
 import { vertaalLockTimeout } from '../../../bezet/lock-timeout.js';
+import { wieIsCliënt } from './client-lezen.js';
 
 export interface MeldingRecord {
   id: string;
+  /** Van de database (R-051). */
+  zaaknummer: string;
   /** JJJJ-MM-DD */
   meldingsdatum: string;
   /** Intern ID van de consulent. */
@@ -43,6 +46,7 @@ type MeldingRij = Selectable<MeldingTabel> & {
 
 const naarRecord = (rij: MeldingRij): MeldingRecord => ({
   id: rij.id,
+  zaaknummer: rij.zaaknummer,
   meldingsdatum: rij.meldingsdatum,
   toegewezenAan: rij.toegewezen_aan,
   status: parseStatus(rij.status),
@@ -205,7 +209,9 @@ export class MeldingOpslag implements MeldingenSchrijver, MeldingInhoudLezer, Op
   /** Zonder status wordt een melding nieuw (R-004). */
   async opslaan(
     gemeente: GemeenteId,
-    melding: Omit<MeldingRecord, 'status' | 'eersteVerstrekking' | 'aanvraagdatum'> & { status?: Status },
+    melding: Omit<MeldingRecord, 'zaaknummer' | 'status' | 'eersteVerstrekking' | 'aanvraagdatum'> & {
+      status?: Status;
+    },
   ): Promise<void> {
     await this.#databases
       .voor(gemeente)
@@ -226,7 +232,7 @@ export class MeldingOpslag implements MeldingenSchrijver, MeldingInhoudLezer, Op
   }
 
   /**
-   * Hulpvraag, document- en verslagmomenten, eerste verstrekking en de taken; de use case leest dit pas na de
+   * Van wie de zaak is, hulpvraag, document- en verslagmomenten, eerste verstrekking en de taken; de use case leest dit pas na de
    * toegangscontrole. De eigenaar van een taak leidt de use case af (ADR-0029).
    */
   async inhoud(gemeente: GemeenteId, id: string): Promise<MeldingInhoud> {
@@ -281,6 +287,7 @@ export class MeldingOpslag implements MeldingenSchrijver, MeldingInhoudLezer, Op
       .orderBy('taak.id')
       .execute();
     return {
+      cliënt: await wieIsCliënt(db, id),
       reactietijden: reacties.map((r) => ({ versie: r.versie, tijdstip: new Date(r.tijdstip).toISOString() })),
       correctietijden: correcties.map((v) => ({
         ingediendOp: new Date(v.ingediend_op).toISOString(),
@@ -318,14 +325,17 @@ export class MeldingOpslag implements MeldingenSchrijver, MeldingInhoudLezer, Op
     const db = this.#databases.voor(gemeente);
     const terug = await teruggestuurd(db)
       .innerJoin('melding', 'melding.id', 'a.melding')
+      .select('melding.zaaknummer')
       .where('melding.toegewezen_aan', '=', consulentId)
       .execute();
     const opnieuw = await opnieuwAanTeBieden(db)
       .innerJoin('melding', 'melding.id', 'a.melding')
+      .select('melding.zaaknummer')
       .where('melding.toegewezen_aan', '=', consulentId)
       .execute();
     const versturen = await teVersturen(db)
       .innerJoin('melding', 'melding.id', 'a.melding')
+      .select('melding.zaaknummer')
       .where('melding.toegewezen_aan', '=', consulentId)
       .orderBy('b.vastgesteld_op')
       .execute();
@@ -338,6 +348,7 @@ export class MeldingOpslag implements MeldingenSchrijver, MeldingInhoudLezer, Op
         'taak.id',
         'taak.soort',
         'taak.melding',
+        'melding.zaaknummer',
         'taak.correctieverzoek',
         'taak.aanleiding',
         'retourbericht.retourcodes',
@@ -350,23 +361,37 @@ export class MeldingOpslag implements MeldingenSchrijver, MeldingInhoudLezer, Op
       .orderBy('taak.id')
       .execute();
     return [
-      ...terug.map((t) => ({ ...besluitTaak(t), melding: t.melding, sinds: new Date(t.getoetst_op).toISOString() })),
+      ...terug.map((t) => ({
+        ...besluitTaak(t),
+        melding: t.melding,
+        zaaknummer: t.zaaknummer,
+        sinds: new Date(t.getoetst_op).toISOString(),
+      })),
       // Wanneer de instelling veranderde, weet de app-rol niet (ADR-0051): de dag van aanbieden.
       ...opnieuw.map((t) => ({
         ...opnieuwAanbiedenTaak(t),
         melding: t.melding,
+        zaaknummer: t.zaaknummer,
         sinds: new Date(t.aangeboden_op).toISOString(),
       })),
       ...versturen.flatMap((t) =>
         // De check in migratie 0059 laat per post geen beschikking zonder tijdstip toe.
         t.vastgesteld_op === null
           ? []
-          : [{ ...versturenTaak(t), melding: t.melding, sinds: new Date(t.vastgesteld_op).toISOString() }],
+          : [
+              {
+                ...versturenTaak(t),
+                melding: t.melding,
+                zaaknummer: t.zaaknummer,
+                sinds: new Date(t.vastgesteld_op).toISOString(),
+              },
+            ],
       ),
       ...rijen.map((t) => ({
         id: t.id,
         soort: alsTaaksoort(t.soort),
         melding: t.melding,
+        zaaknummer: t.zaaknummer,
         correctieverzoek: t.correctieverzoek,
         retourbericht: alsRetourtaak(t.aanleiding, t.retourcodes),
         sinds: new Date(t.aangemaakt).toISOString(),
@@ -402,7 +427,7 @@ export class MeldingOpslag implements MeldingenSchrijver, MeldingInhoudLezer, Op
       .voor(gemeente)
       .selectFrom('bericht as b')
       .innerJoin('melding as m', 'm.id', 'b.melding')
-      .select(['m.id', 'b.toegankelijk_op'])
+      .select(['m.id', 'm.zaaknummer', 'b.toegankelijk_op'])
       .where('m.team', 'in', teams)
       .where(({ exists, not, selectFrom }) =>
         not(
@@ -415,7 +440,11 @@ export class MeldingOpslag implements MeldingenSchrijver, MeldingInhoudLezer, Op
         ),
       )
       .execute();
-    return rijen.map((r) => ({ zaak: r.id, toegankelijkOp: r.toegankelijk_op.toISOString() }));
+    return rijen.map((r) => ({
+      zaak: r.id,
+      zaaknummer: r.zaaknummer,
+      toegankelijkOp: r.toegankelijk_op.toISOString(),
+    }));
   }
 
   /**

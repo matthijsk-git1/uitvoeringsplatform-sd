@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react';
 import { type EigenMelding, haalEigenMeldingen } from './bff';
 import { JeugdaanvragenLijst } from './JeugdaanvragenLijst';
 import { datum, datumOfOnbekend } from './opmaak';
+import { Schermkop } from './Schermkop';
 
 // P3 Mijn zaak, eenvoudige vorm (ADR-0026): de meldingen waarin u cliënt bent, met status en de
 // uiterste datum van het onderzoek (R-001). Nog zonder de naam van de consulent ([Q] P8).
@@ -24,7 +25,7 @@ export function MijnZakenScherm() {
 
   return (
     <>
-      <Heading level={1}>Mijn zaken</Heading>
+      <Schermkop titel="Mijn zaken" />
       <Paragraph>
         <Link href="/melden">Een nieuwe melding doen</Link>
       </Paragraph>
@@ -49,6 +50,8 @@ export function MijnZakenScherm() {
                 <Link href={`/meldingen/${encodeURIComponent(m.id)}`}>Melding van {datum(m.meldingsdatum)}</Link>
               </Heading>
               <dl className="uitvoeringsplatform-gegevens">
+                <dt>Zaaknummer</dt>
+                <dd>{m.zaaknummer}</dd>
                 <dt>Status</dt>
                 <dd>{m.status}</dd>
                 <dt>Onderzoek uiterlijk klaar op</dt>

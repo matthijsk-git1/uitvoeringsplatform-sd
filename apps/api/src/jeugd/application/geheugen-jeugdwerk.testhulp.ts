@@ -25,10 +25,12 @@ import type {
   Teamoverdracht,
   LaatsteGezag,
 } from './jeugdwerkopslag.js';
+import { zaaknummerBij } from '../../testhulp/zaaknummer.testhulp.js';
 
 /** Een aanvraag jeugdhulp met verzonnen inhoud. */
 export const jeugdaanvraag = (id: string, anders: Partial<Jeugdaanvraag> = {}): Jeugdaanvraag => ({
   id,
+  zaaknummer: zaaknummerBij(id),
   team: 'jeugd',
   ontvangenOp: '2027-02-08T09:15:00.000Z',
   datumVanOntvangst: kalenderdatum('2027-02-08'),
@@ -183,7 +185,11 @@ export class GeheugenJeugdwerk implements Jeugdwerktransacties {
       openKennisgevingen: async (ids) =>
         this.berichten
           .filter((b) => !this.gemaild.has(b.id) && alles.some((a) => a.id === b.aanvraag && ids.includes(a.team)))
-          .map((b) => ({ zaak: b.aanvraag, toegankelijkOp: b.toegankelijkOp })),
+          .map((b) => ({
+            zaak: b.aanvraag,
+            zaaknummer: zaaknummerBij(b.aanvraag),
+            toegankelijkOp: b.toegankelijkOp,
+          })),
       teamsGeleidDoor: async (wie) =>
         teams.filter((t) => t.leiders.includes(wie)).map(({ id, naam }) => ({ id, naam })),
       consulentenVan: async (ids) =>

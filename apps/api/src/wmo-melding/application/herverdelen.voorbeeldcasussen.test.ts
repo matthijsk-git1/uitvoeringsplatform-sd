@@ -10,6 +10,7 @@ import type { MeldingenLezer } from './poorten.js';
 import { TeamwerkvoorraadBekijken } from './teamwerkvoorraad-bekijken.js';
 import { WerkvoorraadBekijken } from './werkvoorraad-bekijken.js';
 import { geenOpenKennisgevingen } from './open-kennisgevingen.testhulp.js';
+import { zaaknummerBij } from '../../testhulp/zaaknummer.testhulp.js';
 
 // Golden cases GC-100, GC-101, GC-102 en GC-126: herverdelen (R-010) en verdelen (R-009, C-R02), en de werkvoorraad
 // na herverdelen (R-003). Peildatum maandag 2026-11-16, 10:00 Nederlandse tijd. Teams, regels en ID's zijn
@@ -47,6 +48,7 @@ function lezerOp(opslag: GeheugenVerdeelopslag): MeldingenLezer {
   const gelezen = () =>
     opslag.meldingen.map((m) => ({
       id: m.id,
+      zaaknummer: zaaknummerBij(m.id),
       meldingsdatum: m.meldingsdatum,
       toegewezenAan: m.toegewezenAan,
       status: m.status,

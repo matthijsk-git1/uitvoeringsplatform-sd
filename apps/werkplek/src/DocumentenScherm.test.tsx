@@ -4,6 +4,7 @@ import { App } from './App';
 import type { Document } from './bff/documenten';
 import { celtekst } from './test/celtekst';
 import { gebruikNepBff, ok, type Route } from './test/nep-bff';
+import { kees } from './voorbeelden/client';
 import {
   fotoVanDeConsulent,
   medischAdvies,
@@ -18,6 +19,8 @@ import {
 const bff = gebruikNepBff();
 
 const LIJST = 'GET /api/meldingen/M-1/documenten';
+/** Het antwoord op `LIJST`, met deze documenten. */
+const lijst = (documenten: unknown[]) => ({ zaaknummer: '2026-000001', cliënt: kees, documenten });
 const TOEVOEGEN = 'POST /api/meldingen/M-1/documenten';
 const vrijgeven = (id: string) => `POST /api/meldingen/M-1/documenten/${id}/vrijgeven`;
 
@@ -40,7 +43,7 @@ async function status(): Promise<string | null> {
   return screen.getByRole('status').textContent;
 }
 
-const tabel = () => screen.getByRole('table', { name: 'Documenten bij melding M-1' });
+const tabel = () => screen.getByRole('table', { name: 'Documenten bij melding 2026-000001' });
 const rijen = () => within(tabel()).getAllByRole('row').slice(1);
 const cellen = (rij: HTMLElement) => within(rij).getAllByRole('cell').map(celtekst);
 
@@ -73,14 +76,15 @@ function foutBij(veld: HTMLElement): string | null | undefined {
 
 beforeEach(() => {
   bff.ingelogd();
-  bff.routes[LIJST] = ok([offerte, medischAdvies, persoonlijkPlan]);
+  bff.routes[LIJST] = ok(lijst([offerte, medischAdvies, persoonlijkPlan]));
 });
 
 describe('de lijst', () => {
   it('per document de omschrijving, soort, herkomst, dag, het bestand en of de inwoner het ziet', async () => {
     await open();
 
-    expect(screen.getByRole('heading', { level: 1, name: 'Documenten bij melding M-1' })).toBeDefined();
+    expect(screen.getByRole('heading', { level: 1, name: 'Documenten bij melding 2026-000001' })).toBeDefined();
+    expect(screen.getByText('Cliënt: Kees de Hoop, geboren op 19 april 1967')).toBeDefined();
     expect(
       within(tabel())
         .getAllByRole('columnheader')
@@ -134,7 +138,7 @@ describe('de lijst', () => {
   });
 
   it('leeg: dat staat er, zonder tabel, met het formulier', async () => {
-    bff.routes[LIJST] = ok([]);
+    bff.routes[LIJST] = ok(lijst([]));
     await open();
 
     expect(screen.getByText('Er zijn nog geen documenten bij deze melding.')).toBeDefined();
@@ -156,7 +160,7 @@ describe('de lijst', () => {
   });
 
   it('lukt het ophalen niet, of past het antwoord niet bij het schema: een foutmelding, geen halve lijst', async () => {
-    bff.routes[LIJST] = ok([{ ...offerte, soort: 'brief' }]);
+    bff.routes[LIJST] = ok(lijst([{ ...offerte, soort: 'brief' }]));
     window.history.replaceState({}, '', '/meldingen/M-1/documenten');
     render(<App />);
 
@@ -264,7 +268,10 @@ describe('toevoegen', () => {
 
   it('opnieuw na een onzeker antwoord: dezelfde sleutel en één rij; het volgende document krijgt een nieuwe', async () => {
     let gevraagd = 0;
-    bff.routes[LIJST] = () => ({ status: 200, lichaam: gevraagd++ === 0 ? [offerte] : [offerte, fotoVanDeConsulent] });
+    bff.routes[LIJST] = () => ({
+      status: 200,
+      lichaam: lijst(gevraagd++ === 0 ? [offerte] : [offerte, fotoVanDeConsulent]),
+    });
     bff.routes[TOEVOEGEN] = onthoud({ status: 504 });
     await open();
     vulIn({ bestand: pdf(), soort: 'Overig', herkomst: 'Consulent', omschrijving: 'foto' });
@@ -288,7 +295,7 @@ describe('toevoegen', () => {
 
   it('na een wijziging was het eerste document al toegevoegd (409): dat staat er, met de lijst opnieuw; nog een keer voegt het nieuwe toe', async () => {
     let gevraagd = 0;
-    bff.routes[LIJST] = () => ({ status: 200, lichaam: gevraagd++ === 0 ? [] : [offerte] });
+    bff.routes[LIJST] = () => ({ status: 200, lichaam: lijst(gevraagd++ === 0 ? [] : [offerte]) });
     bff.routes[TOEVOEGEN] = onthoud({ status: 409, lichaam: { reden: 'al ontvangen' } });
     await open();
     vulIn({ bestand: pdf(), soort: 'Overig', herkomst: 'Consulent', omschrijving: 'foto' });
@@ -497,7 +504,7 @@ describe('toevoegen', () => {
     let gevraagd = 0;
     bff.routes[LIJST] = () => {
       gevraagd++;
-      return { status: 200, lichaam: gevraagd === 1 ? [offerte] : [offerte, fotoVanDeConsulent] };
+      return { status: 200, lichaam: lijst(gevraagd === 1 ? [offerte] : [offerte, fotoVanDeConsulent]) };
     };
     bff.routes[TOEVOEGEN] = route;
     await open();
@@ -566,7 +573,7 @@ describe('vrijgeven', () => {
     let gevraagd = 0;
     bff.routes[LIJST] = () => {
       gevraagd++;
-      return { status: 200, lichaam: gevraagd === 1 ? [offerte] : [vrijgegeven] };
+      return { status: 200, lichaam: lijst(gevraagd === 1 ? [offerte] : [vrijgegeven]) };
     };
     bff.routes[vrijgeven('DOC-1')] = () => ({ status: 409, lichaam: { message: 'Het document is al vrijgegeven' } });
     await open();
@@ -659,7 +666,7 @@ describe('vrijgeven', () => {
     let gevraagd = 0;
     bff.routes[LIJST] = () => {
       gevraagd++;
-      return { status: 200, lichaam: gevraagd === 1 ? [offerte] : [vrijgegeven] };
+      return { status: 200, lichaam: lijst(gevraagd === 1 ? [offerte] : [vrijgegeven]) };
     };
     bff.routes[vrijgeven('DOC-1')] = route;
     await open();
@@ -700,7 +707,7 @@ describe('bewaren en vernietigen bij de documenten (R-034)', () => {
     screen.getAllByRole('term').find((t) => t.textContent === begrip)?.nextElementSibling?.textContent;
 
   it('de categorie, de grondslag en de vroegste dag van de zaak, één keer voor alle documenten (GC-177)', async () => {
-    bff.routes[LIJST] = ok([offerteMetBewaring, { ...medischAdvies, bewaring: offerteMetBewaring.bewaring }]);
+    bff.routes[LIJST] = ok(lijst([offerteMetBewaring, { ...medischAdvies, bewaring: offerteMetBewaring.bewaring }]));
     await open();
 
     expect(screen.getByText('Bewaren en vernietigen: de documenten volgen de zaak.')).toBeDefined();
@@ -711,7 +718,7 @@ describe('bewaren en vernietigen bij de documenten (R-034)', () => {
   });
 
   it('bij een zaak die nog loopt: geen categorie, geen dag (GC-176)', async () => {
-    bff.routes[LIJST] = ok([offerteZonderCategorie]);
+    bff.routes[LIJST] = ok(lijst([offerteZonderCategorie]));
     await open();
 
     expect(screen.getByText(/^Bewaren en vernietigen: geen categorie\./)).toBeDefined();
@@ -719,7 +726,7 @@ describe('bewaren en vernietigen bij de documenten (R-034)', () => {
   });
 
   it('na het vrijgeven van het enige document blijft de bewaring staan (het antwoord heeft het veld niet)', async () => {
-    bff.routes[LIJST] = ok([offerteMetBewaring]);
+    bff.routes[LIJST] = ok(lijst([offerteMetBewaring]));
     bff.routes[vrijgeven('DOC-1')] = ok({ ...offerte, zichtbaarVoorDeInwoner: 'ja' });
     await open();
 

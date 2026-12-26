@@ -227,8 +227,15 @@ export interface EigenTeam {
   readonly consulenten: readonly (string | null)[];
 }
 
+export interface CliëntVanDeZaak {
+  readonly naam: string | null;
+  readonly geboortedatum: string | null;
+}
+
 /** Eén melding zoals de consulent haar bij het voorbereiden ziet (R-011, R-013): de zaak in de werkplek. */
 export interface ZaakVoorDeConsulent {
+  /** Van wie de zaak is (R-052): naam en geboortedatum (JJJJ-MM-DD), elk null als de gemeente ze niet kent. */
+  readonly cliënt: CliëntVanDeZaak;
   readonly hulpvraag: string | null;
   /** De uiterste datum van het onderzoek (JJJJ-MM-DD), of null als die niet te bepalen is (R-001). */
   readonly einddatum: string | null;
@@ -740,6 +747,9 @@ export abstract class BeheerTestgegevens extends Ability {
   /** De status zoals die in de database van de gemeente staat, buiten de gebruiker om. */
   abstract statusVan(gemeente: string, melding: string): Promise<string>;
   // Berichten en de kennisgeving (R-021, ADR-0031; berichten-en-kennisgeving.feature).
+  /** De naam en de geboortedatum van de cliënt van een melding zoals de gemeente ze kent (R-052). */
+  abstract cliëntVan(melding: string): Promise<CliëntVanDeZaak>;
+
   /** De hulpvraag van een melding zoals de gemeente hem kent, of null. */
   abstract hulpvraagBij(gemeente: string, melding: string): Promise<string | null>;
   /** Het ID van de ontvangstbevestiging bij een melding, in de database van de gemeente. */

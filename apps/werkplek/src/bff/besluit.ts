@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { metPeildatum } from '../adres';
 import { CSRF, json, opnieuwNa } from './basis';
+import { cliëntSchema } from './client';
 import { type Intrekweg, intrekwegSchema } from './intrekking';
 import { haal } from '../sessie';
 
@@ -101,6 +102,8 @@ export type Toewijzing = z.infer<typeof toewijzingSchema>;
 export type BerichtVoorAanbieder = z.infer<typeof berichtSchema>;
 
 const metAanvraagSchema = z.object({
+  zaaknummer: z.string(),
+  cliënt: cliëntSchema,
   aanvraag: aanvraagSchema,
   toets: z.enum(['altijd', 'nooit']),
   /** Null zolang er geen concept is opgeslagen. */
@@ -131,7 +134,12 @@ const metAanvraagSchema = z.object({
  * registreren, R-025); met een aanvraag de vaste blokken, het concept en de afgeleide stand.
  */
 export const beschikkingSchema = z.union([
-  z.object({ aanvraag: z.null(), voorzieningen: z.array(voorzieningSchema) }),
+  z.object({
+    zaaknummer: z.string(),
+    cliënt: cliëntSchema,
+    aanvraag: z.null(),
+    voorzieningen: z.array(voorzieningSchema),
+  }),
   metAanvraagSchema,
 ]);
 
@@ -246,6 +254,7 @@ export function biedAan(melding: string, gezien: GezieneVersies): Promise<Uitkom
 const besluitInDeLijstSchema = z.object({
   aanvraag: z.string(),
   melding: z.string(),
+  zaaknummer: z.string(),
   voorziening: z.string(),
   uitersteDatum: z.string().nullable(),
   stand: z.enum(['wacht op toets', 'wacht op vaststellen']),
@@ -256,6 +265,7 @@ export type Besluiten = z.infer<typeof besluitenSchema>;
 
 /** Wat de toetser en de besluitvormer van één zaak zien: de aanvraag, het laatst verstrekte verslag en het concept. */
 export const besluitSchema = z.object({
+  zaaknummer: z.string(),
   aanvraag: aanvraagSchema,
   stand: standSchema,
   vast: vastSchema,
@@ -285,6 +295,7 @@ export type Besluit = z.infer<typeof besluitSchema>;
 export const vastgesteldSchema = z.object({
   aanvraag: z.string(),
   melding: z.string(),
+  zaaknummer: z.string(),
   stand: z.enum(['vastgesteld, nog te versturen', 'bekendgemaakt']),
   dagtekening: z.string(),
   /** Null als de brief nog op de post moet. */
@@ -321,7 +332,7 @@ export function stelVast(aanvraag: string, gezien: GezieneVersies): Promise<Uitk
 /** De brief met de vastgestelde beschikking (`BRIEF_VELDEN` in de API): zonder adres, en zonder laatste dag voor bezwaar. */
 export const beschikkingbriefSchema = z.object({
   aanvraag: z.string(),
-  melding: z.string(),
+  zaaknummer: z.string(),
   aan: z.string(),
   sjabloonversie: z.string(),
   dagtekening: z.string(),
@@ -374,7 +385,7 @@ export type Ingetrokken = z.infer<typeof ingetrokkenSchema>;
 
 /** De bevestiging om af te drukken (`INTREKKINGSBRIEF_VELDEN` in de API): zonder adres. */
 export const intrekkingsbriefSchema = z.object({
-  melding: z.string(),
+  zaaknummer: z.string(),
   aan: z.string(),
   dagtekening: z.string(),
   aanvraagdatum: z.string(),

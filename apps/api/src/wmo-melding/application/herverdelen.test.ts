@@ -10,6 +10,7 @@ import { MeldingHerverdelen, OngeldigeInvoer, ToewijzingVeranderd } from './meld
 import { MeldingInzien, MeldingNietGevonden } from './melding-inzien.js';
 import { MeldingVerdelen } from './melding-verdelen.js';
 import { WerkOverdragen } from './werk-overdragen.js';
+import { zaaknummerBij } from '../../testhulp/zaaknummer.testhulp.js';
 
 // Golden cases GC-044 t/m GC-049: herverdelen en overdragen door de teamleider (R-010;
 // besluiten-briefing-c.md; ADR-0027). Gemeente Vlietdorp, team T-V1 met teamleider TL-1 en de
@@ -77,6 +78,7 @@ function inzienOp(
   const gelezen = () =>
     opslag.meldingen.map((m) => ({
       id: m.id,
+      zaaknummer: zaaknummerBij(m.id),
       meldingsdatum: m.meldingsdatum,
       toegewezenAan: m.toegewezenAan,
       status: m.status,
@@ -92,6 +94,7 @@ function inzienOp(
     () => kalenderdatum('2026-11-16'),
     {
       inhoud: async () => ({
+        cliënt: null,
         reactietijden: [],
         correctietijden: [],
         documenttijden: [],
@@ -224,7 +227,7 @@ describe('herverdelen en overdragen (golden cases GC-044 t/m GC-049)', () => {
   it('GC-047: overdragen bij afwezigheid: M-1 en M-2 naar C-20, M-3 (afgerond) blijft bij C-15', async () => {
     const { opslag, overgedragen } = await na047();
 
-    expect(overgedragen.meldingen).toEqual(['M-1', 'M-2']);
+    expect(overgedragen.meldingen.map((m) => m.id)).toEqual(['M-1', 'M-2']);
     expect(vind(opslag, 'M-1')).toMatchObject({ toegewezenAan: 'C-20', status: 'nieuw', team: 'T-V1' });
     expect(vind(opslag, 'M-2')).toMatchObject({ toegewezenAan: 'C-20', status: 'in behandeling', team: 'T-V1' });
     expect(vind(opslag, 'M-3')).toMatchObject({ toegewezenAan: 'C-15', status: 'afgerond', team: 'T-V1' });

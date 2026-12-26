@@ -9,6 +9,7 @@ import {
   type AuditregelOverDeZaak,
   type AuditregelOverMelding,
   type BerichtVoorDeAanbieder,
+  type CliëntVanDeZaak,
   type Ketengedrag,
   type ToewijzingInDeWachtrij,
   type Verzendmoment,
@@ -51,6 +52,8 @@ import {
 interface Schema {
   melding: {
     id: string;
+    /** Uit de reeks van de gemeente (migratie 0080, R-051). */
+    zaaknummer: ColumnType<string, never, never>;
     meldingsdatum: string;
     toegewezen_aan: string | null;
     team: string;
@@ -149,6 +152,7 @@ interface Schema {
   /** Migratie 0045 (R-037 van jeugd). */
   jeugdaanvraag: {
     id: string;
+    zaaknummer: ColumnType<string, never, never>;
     team: string;
     weg: string;
     ontvangen_op: string;
@@ -1213,6 +1217,20 @@ export class BeheerTestgegevensViaDeDatabase extends BeheerTestgegevens {
           )
           .execute();
       });
+  }
+
+  async cliëntVan(melding: string): Promise<CliëntVanDeZaak> {
+    const id = apiId(melding);
+    const { voornamen, achternaam, geboortedatum } = await alsBeheerder(await gemeenteVanMelding(id))
+      .selectFrom('betrokkenheid')
+      .innerJoin('persoon', 'persoon.id', 'betrokkenheid.persoon')
+      .select(['persoon.voornamen', 'persoon.achternaam'])
+      .select(sql<string | null>`to_char(persoon.geboortedatum, 'YYYY-MM-DD')`.as('geboortedatum'))
+      .where('betrokkenheid.melding', '=', id)
+      .where('betrokkenheid.rol', '=', 'cliënt')
+      .executeTakeFirstOrThrow();
+    const naam = [voornamen, achternaam].filter((deel) => deel !== null).join(' ');
+    return { naam: naam === '' ? null : naam, geboortedatum };
   }
 
   async kenmerkenVan(melding: string): Promise<readonly string[]> {

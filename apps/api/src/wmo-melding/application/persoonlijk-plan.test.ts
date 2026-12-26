@@ -7,6 +7,7 @@ import { GeheugenDocumentopslag } from './geheugen-documentopslag.testhulp.js';
 import { PersoonlijkPlanIndienen } from './persoonlijk-plan.js';
 import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { TESTBSN_A, TESTBSN_ANDERE_GEMEENTE, TESTBSN_B } from '../../testhulp/bsn.testhulp.js';
+import { zaaknummerBij } from '../../testhulp/zaaknummer.testhulp.js';
 
 // Golden case GC-037 en randgevallen bij het persoonlijk plan (R-020; R-VB3; besluiten-briefing-b.md,
 // besluiten voor de bouw punt 6 t/m 10). Gemeente Vlietdorp; ID's synthetisch [A]. Kees de Hoop is P-1
@@ -31,6 +32,7 @@ function opzet(nu = '2026-12-01T09:00:00.000Z') {
       id === 'M-1'
         ? {
             id,
+            zaaknummer: zaaknummerBij(id),
             meldingsdatum: '2026-11-20',
             status: 'in behandeling',
             hulpvraag: null,

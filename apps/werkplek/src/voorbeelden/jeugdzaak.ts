@@ -8,6 +8,7 @@ export const schema = jeugdzaakSchema;
 /** Toegewezen en nog niet opgepakt. */
 export const jeugdzaak: Jeugdzaak = {
   id: 'JA-1',
+  zaaknummer: '2026-000041',
   datumVanOntvangst: '2027-02-08',
   voorziening: 'ambulante jeugdhulp',
   beslissing: {

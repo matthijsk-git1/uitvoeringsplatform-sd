@@ -1,5 +1,4 @@
 import { Button } from '@nl-design-system-candidate/button-react';
-import { Heading } from '@nl-design-system-candidate/heading-react/css';
 import { Link } from '@nl-design-system-candidate/link-react/css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
@@ -21,6 +20,7 @@ import {
 import { Intrekkingsbevestiging } from './Intrekkingsbevestiging';
 import { JEUGDBERICHT, JeugdberichtInhoud } from './JeugdberichtInhoud';
 import { dagVan, datum } from './opmaak';
+import { Schermkop } from './Schermkop';
 
 // Berichten van de gemeente (R-021, ADR-0031): alleen voor wie instemde met berichten via het portaal
 // (Awb art. 2:8). Een bericht geldt als verzonden zodra het hier staat (art. 2:19 onder b). Binnen 48 uur
@@ -72,7 +72,7 @@ export function BerichtenScherm() {
       <Paragraph>
         <Link href="/">Terug naar mijn zaken</Link>
       </Paragraph>
-      <Heading level={1}>Berichten van de gemeente</Heading>
+      <Schermkop titel="Berichten van de gemeente" />
       {berichten === 'laden' && <Paragraph>Bezig met laden…</Paragraph>}
       {berichten === 'fout' && (
         <Mededeling soort="fout" rol="alert">
@@ -232,7 +232,7 @@ export function BerichtScherm({ id }: { id: string }) {
       {stand.soort === 'laden' && <Paragraph>Bezig met laden…</Paragraph>}
       {stand.soort === 'niet gevonden' && (
         <div ref={kop} tabIndex={-1}>
-          <Heading level={1}>Bericht niet gevonden</Heading>
+          <Schermkop titel="Bericht niet gevonden" />
           <Mededeling soort="fout" rol="alert">
             Dit bericht kunt u niet bekijken.
           </Mededeling>
@@ -246,7 +246,7 @@ export function BerichtScherm({ id }: { id: string }) {
       {stand.soort === 'gevonden' && (
         <>
           <div ref={kop} tabIndex={-1}>
-            <Heading level={1}>{kopVan(stand.bericht)}</Heading>
+            <Schermkop titel={kopVan(stand.bericht)} />
           </div>
           <Paragraph>Ontvangen op {dagVan(stand.bericht.toegankelijkOp)}.</Paragraph>
           {stand.bericht.domein === 'jeugd' ? (

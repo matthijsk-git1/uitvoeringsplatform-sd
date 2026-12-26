@@ -13,11 +13,18 @@ export const schema = eigenMeldingenSchema;
 export const eigenMeldingen: EigenMelding[] = [
   {
     id: ingediend.id,
+    zaaknummer: ingediend.zaaknummer,
     meldingsdatum: ingediend.meldingsdatum,
     status: 'nieuw',
     onderzoekstermijn: ingediend.bevestiging.onderzoek,
   },
-  { id: zaak.id, meldingsdatum: zaak.meldingsdatum, status: zaak.status, onderzoekstermijn: zaak.onderzoekstermijn },
+  {
+    id: zaak.id,
+    zaaknummer: zaak.zaaknummer,
+    meldingsdatum: zaak.meldingsdatum,
+    status: zaak.status,
+    onderzoekstermijn: zaak.onderzoekstermijn,
+  },
 ];
 
 /** Met een oude zaak erbij, waarvan de termijn niet te bepalen is (#505). */
@@ -25,6 +32,7 @@ export const metOudeMelding: EigenMelding[] = [
   ...eigenMeldingen,
   {
     id: oudeZaak.id,
+    zaaknummer: oudeZaak.zaaknummer,
     meldingsdatum: oudeZaak.meldingsdatum,
     status: oudeZaak.status,
     onderzoekstermijn: oudeZaak.onderzoekstermijn,

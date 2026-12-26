@@ -5,6 +5,8 @@ import { meldingVan } from '../dsl/portaal.ts';
 import { dagVanVerstrekken } from '../dsl/verslag.ts';
 import {
   BekijkDeZaak,
+  CliëntInDeZaak,
+  CliëntVolgensDeGemeente,
   HulpvraagInDeZaak,
   HulpvraagVolgensDeGemeente,
   KenmerkenVan,
@@ -64,6 +66,15 @@ Then('ziet zij/hij de hulpvraag bij melding {string}', async (melding: string) =
     Ensure.that(hulpvraag, not(equals<string | null>(null))),
     Ensure.that(HulpvraagInDeZaak(melding), equals(hulpvraag)),
   );
+});
+
+// R-052: wat de gemeente van de cliënt weet, moet er zijn; anders zou "onbekend" hier ook slagen.
+Then('ziet zij/hij op de zaak de naam en de geboortedatum van {string}', async (inwoner: string) => {
+  const melding = meldingVan(inwoner);
+  const cliënt = await actorCalled(TESTBEHEER).answer(CliëntVolgensDeGemeente(melding));
+  if (cliënt.naam === null || cliënt.geboortedatum === null)
+    throw new Error(`De gemeente kent de naam of de geboortedatum van ${inwoner} niet`);
+  return actorCalled(consulent()).attemptsTo(Ensure.that(CliëntInDeZaak(melding), equals(cliënt)));
 });
 
 Then('ziet zij/hij niets van melding {string}', async (melding: string) => {

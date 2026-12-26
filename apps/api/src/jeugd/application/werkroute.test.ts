@@ -73,6 +73,7 @@ describe('de route: toewijzen, zien, oppakken', () => {
 
     const regel = {
       id: 'JA-1',
+      zaaknummer: '2027-000001',
       datumVanOntvangst: '2027-02-08',
       voorziening: 'ambulante jeugdhulp',
       beslissing: { einddatum: '2027-04-05', uitleg: expect.stringContaining('Algemene wet bestuursrecht') },
@@ -209,7 +210,9 @@ describe('wat de teamleider ziet', () => {
     const vanaf = opslag.audit.length;
 
     // JA-2 is precies 48 uur geleden; JA-3 ligt bij een team van een ander.
-    expect((await werk.teams(JOOST)).map((t) => [t.id, t.emailNietVerstuurd])).toEqual([['jeugd', ['JA-1']]]);
+    expect((await werk.teams(JOOST)).map((t) => [t.id, t.emailNietVerstuurd])).toEqual([
+      ['jeugd', [{ id: 'JA-1', zaaknummer: '2027-000001' }]],
+    ]);
     expect(auditVanaf(vanaf).map((r) => r[3])).toEqual(['jeugd', 'JA-2', 'JA-1']);
 
     opslag.gemaild.add('b-1');
@@ -404,7 +407,14 @@ describe('het werk van een consulent in één keer overdragen (R-041, AUD-069)',
     opslag.sluitingen.push({ aanvraag: 'JA-4', actor: 'u-jasmijn', tijdstip: NU, retourenGezien: 0 });
     const vanaf = opslag.audit.length;
 
-    expect(await allesNaarJelle()).toEqual({ team: 'jeugd', consulent: 'u-jelle', aanvragen: ['JA-1', 'JA-2'] });
+    expect(await allesNaarJelle()).toEqual({
+      team: 'jeugd',
+      consulent: 'u-jelle',
+      aanvragen: [
+        { id: 'JA-1', zaaknummer: '2027-000001' },
+        { id: 'JA-2', zaaknummer: '2027-000002' },
+      ],
+    });
 
     expect(auditVanaf(vanaf).map((r) => r.slice(1, 4))).toEqual([
       ['u-joost', 'overdragen', 'JA-1'],

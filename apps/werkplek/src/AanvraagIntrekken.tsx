@@ -87,7 +87,7 @@ export function Intrekkingsbrief({ melding }: { melding: string }) {
           <Paragraph>
             Dagtekening: {datum(brief.dagtekening)}
             <br />
-            Zaaknummer: {brief.melding}
+            Zaaknummer: {brief.zaaknummer}
           </Paragraph>
           <Heading level={3} id={kopId}>
             Uw aanvraag is ingetrokken

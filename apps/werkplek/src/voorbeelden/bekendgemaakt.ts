@@ -9,6 +9,7 @@ export const schema = vastgesteldSchema;
 export const bekendgemaaktBinnenTermijn: Vastgesteld = {
   aanvraag: 'A-6',
   melding: 'M-6',
+  zaaknummer: '2026-000006',
   stand: 'bekendgemaakt',
   dagtekening: '2026-11-24',
   bekendgemaaktOp: '2026-11-24T10:00:00.000Z',

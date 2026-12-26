@@ -35,7 +35,7 @@ const wijzigend = () => bff.verzoeken.filter((v) => v.methode === 'POST');
 
 /** Opent het formulier voor M-4 en vult het in. */
 async function vulUitzonderingIn(reden: string, einddatum: string): Promise<void> {
-  fireEvent.click(await knop('Uitzonderen: zaak M-4 nog niet vernietigen'));
+  fireEvent.click(await knop('Uitzonderen: zaak 2026-000004 nog niet vernietigen'));
   fireEvent.change(await screen.findByLabelText(/^Reden/), { target: { value: reden } });
   fireEvent.change(screen.getByLabelText(/^Einddatum/), { target: { value: einddatum } });
 }
@@ -53,7 +53,7 @@ describe('de vernietigingslijst (ingelogd als teamleider)', () => {
 
     expect(await rijen()).toEqual([
       [
-        'M-4',
+        '2026-000004',
         '8.1.1 Wmo-voorziening verstrekt',
         'Wmo 2015 art. 5.3.4',
         '18 december 2026',
@@ -63,7 +63,7 @@ describe('de vernietigingslijst (ingelogd als teamleider)', () => {
         'AkkoordUitzonderen',
       ],
       [
-        'M-9',
+        '2026-000009',
         '8.1.1 Wmo-voorziening verstrekt',
         'Wmo 2015 art. 5.3.4',
         '1 februari 2027',
@@ -136,10 +136,12 @@ describe('akkoord geven', () => {
     };
     open();
 
-    fireEvent.click(await knop('Akkoord op het vernietigen van zaak M-4'));
+    fireEvent.click(await knop('Akkoord op het vernietigen van zaak 2026-000004'));
 
     await waitFor(() =>
-      expect(status()).toBe('Akkoord op het vernietigen van zaak M-4 is vastgelegd. Beheer kan de zaak vernietigen.'),
+      expect(status()).toBe(
+        'Akkoord op het vernietigen van zaak 2026-000004 is vastgelegd. Beheer kan de zaak vernietigen.',
+      ),
     );
     expect(wijzigend()).toHaveLength(1);
     expect(wijzigend()[0]?.headers.get('X-Werkplek')).toBe('1');
@@ -148,15 +150,19 @@ describe('akkoord geven', () => {
   });
 
   it.each([
-    [409, { reden: 'al akkoord' }, 'Zaak M-4 had al akkoord.'],
-    [409, { reden: 'niet op de lijst' }, 'Zaak M-4 staat niet meer op de vernietigingslijst. Er is niets vastgelegd.'],
-    [404, {}, 'Zaak M-4 is niet (meer) van een van jouw teams. Er is niets vastgelegd.'],
-    [500, {}, 'Akkoord geven op zaak M-4 is niet gelukt. Probeer het opnieuw.'],
+    [409, { reden: 'al akkoord' }, 'Zaak 2026-000004 had al akkoord.'],
+    [
+      409,
+      { reden: 'niet op de lijst' },
+      'Zaak 2026-000004 staat niet meer op de vernietigingslijst. Er is niets vastgelegd.',
+    ],
+    [404, {}, 'Zaak 2026-000004 is niet (meer) van een van jouw teams. Er is niets vastgelegd.'],
+    [500, {}, 'Akkoord geven op zaak 2026-000004 is niet gelukt. Probeer het opnieuw.'],
   ])('een %i %j zegt wat er aan de hand is', async (code, lichaam, zin) => {
     bff.routes[AKKOORD] = () => ({ status: code, lichaam });
     open();
 
-    fireEvent.click(await knop('Akkoord op het vernietigen van zaak M-4'));
+    fireEvent.click(await knop('Akkoord op het vernietigen van zaak 2026-000004'));
 
     await waitFor(() => expect(status()).toBe(zin));
   });
@@ -165,9 +171,9 @@ describe('akkoord geven', () => {
     bff.routes[AKKOORD] = () => ({ status: 503, headers: { 'Retry-After': '2' } });
     open();
 
-    fireEvent.click(await knop('Akkoord op het vernietigen van zaak M-4'));
+    fireEvent.click(await knop('Akkoord op het vernietigen van zaak 2026-000004'));
 
-    await waitFor(() => expect(status()).toBe('Zaak M-4 is even bezet. Probeer het over 2 seconden opnieuw.'));
+    await waitFor(() => expect(status()).toBe('Zaak 2026-000004 is even bezet. Probeer het over 2 seconden opnieuw.'));
   });
 });
 
@@ -180,21 +186,25 @@ describe('uitzonderen', () => {
     open();
 
     await vulUitzonderingIn('Er loopt een bezwaar.', '2027-06-30');
-    expect(screen.getByRole('heading', { level: 2, name: 'Zaak M-4 uitzonderen van vernietigen' })).toBeDefined();
+    expect(
+      screen.getByRole('heading', { level: 2, name: 'Zaak 2026-000004 uitzonderen van vernietigen' }),
+    ).toBeDefined();
     await verstuur();
 
-    await waitFor(() => expect(status()).toBe('Zaak M-4 is uitgezonderd van vernietigen tot en met 30 juni 2027.'));
+    await waitFor(() =>
+      expect(status()).toBe('Zaak 2026-000004 is uitgezonderd van vernietigen tot en met 30 juni 2027.'),
+    );
     expect(wijzigend()).toHaveLength(1);
     expect(wijzigend()[0]?.body).toEqual({ reden: 'Er loopt een bezwaar.', einddatum: '2027-06-30' });
     expect(wijzigend()[0]?.headers.get('X-Werkplek')).toBe('1');
-    await waitFor(async () => expect((await rijen()).map((r) => r[0])).toEqual(['M-9']));
+    await waitFor(async () => expect((await rijen()).map((r) => r[0])).toEqual(['2026-000009']));
     expect(screen.queryByRole('heading', { level: 2 })).toBeNull();
   });
 
   it('zonder reden en zonder einddatum: de fout bij elk veld, en geen verzoek', async () => {
     open();
 
-    fireEvent.click(await knop('Uitzonderen: zaak M-4 nog niet vernietigen'));
+    fireEvent.click(await knop('Uitzonderen: zaak 2026-000004 nog niet vernietigen'));
     await verstuur();
 
     expect(await screen.findByText('Vul een reden in.')).toBeDefined();
@@ -232,7 +242,7 @@ describe('uitzonderen', () => {
     await verstuur();
 
     await waitFor(() =>
-      expect(status()).toBe('Zaak M-4 staat niet meer op de vernietigingslijst. Er is niets vastgelegd.'),
+      expect(status()).toBe('Zaak 2026-000004 staat niet meer op de vernietigingslijst. Er is niets vastgelegd.'),
     );
     expect(screen.queryByRole('heading', { level: 2 })).toBeNull();
   });
@@ -244,7 +254,7 @@ describe('uitzonderen', () => {
     await vulUitzonderingIn('Er loopt een bezwaar.', '2027-06-30');
     await verstuur();
 
-    await waitFor(() => expect(status()).toBe('Zaak M-4 is even bezet. Probeer het over 2 seconden opnieuw.'));
+    await waitFor(() => expect(status()).toBe('Zaak 2026-000004 is even bezet. Probeer het over 2 seconden opnieuw.'));
     expect((screen.getByLabelText(/^Reden/) as HTMLTextAreaElement).value).toBe('Er loopt een bezwaar.');
   });
 
@@ -263,21 +273,23 @@ describe('uitzonderen', () => {
     await waitFor(() => expect(wachtend).toHaveLength(1));
 
     // Het verzoek is onderweg: de knoppen van elke rij staan uit, ook die van de andere zaak.
-    const andere = screen.getByRole('button', { name: 'Uitzonderen: zaak M-9 nog niet vernietigen' });
+    const andere = screen.getByRole('button', { name: 'Uitzonderen: zaak 2026-000009 nog niet vernietigen' });
     // NL Design System schakelt de knop uit met aria-disabled; het scherm negeert de klik zelf.
     expect(andere.getAttribute('aria-disabled')).toBe('true');
     fireEvent.click(andere);
 
     wachtend[0]?.();
     expect(await screen.findByText('Kies een einddatum na vandaag.')).toBeDefined();
-    expect(screen.getByRole('heading', { level: 2, name: 'Zaak M-4 uitzonderen van vernietigen' })).toBeDefined();
+    expect(
+      screen.getByRole('heading', { level: 2, name: 'Zaak 2026-000004 uitzonderen van vernietigen' }),
+    ).toBeDefined();
     expect((screen.getByLabelText(/^Reden/) as HTMLTextAreaElement).value).toBe('Er loopt een bezwaar.');
   });
 
   it('annuleren sluit het formulier zonder verzoek', async () => {
     open();
 
-    fireEvent.click(await knop('Uitzonderen: zaak M-4 nog niet vernietigen'));
+    fireEvent.click(await knop('Uitzonderen: zaak 2026-000004 nog niet vernietigen'));
     fireEvent.click(await knop('Annuleren'));
 
     expect(screen.queryByRole('heading', { level: 2 })).toBeNull();

@@ -48,17 +48,17 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Werkvoorraad, Alleen meldingen in behandeling met een beslistermijn](werkplek/werkvoorraad--in-behandeling-beslistermijn.png)
 
-#### Vandaag geselecteerd, alleen M-4 met de volledige termijnuitleg
+#### Vandaag geselecteerd, alleen 2026-000004 met de volledige termijnuitleg
 
-![Werkvoorraad, Vandaag geselecteerd, alleen M-4 met de volledige termijnuitleg](werkplek/werkvoorraad--vandaag.png)
+![Werkvoorraad, Vandaag geselecteerd, alleen 2026-000004 met de volledige termijnuitleg](werkplek/werkvoorraad--vandaag.png)
 
-#### M-550 valt buiten Vandaag. De consulent kan de zoekopdracht uitbreiden
+#### 2026-000550 valt buiten Vandaag. De consulent kan de zoekopdracht uitbreiden
 
-![Werkvoorraad, M-550 valt buiten Vandaag. De consulent kan de zoekopdracht uitbreiden](werkplek/werkvoorraad--zoeken-in-selectie.png)
+![Werkvoorraad, 2026-000550 valt buiten Vandaag. De consulent kan de zoekopdracht uitbreiden](werkplek/werkvoorraad--zoeken-in-selectie.png)
 
-#### M-550 gevonden in de eigen werkvoorraad, met de mogelijkheid om Vandaag te hervatten
+#### 2026-000550 gevonden in de eigen werkvoorraad, met de mogelijkheid om Vandaag te hervatten
 
-![Werkvoorraad, M-550 gevonden in de eigen werkvoorraad, met de mogelijkheid om Vandaag te hervatten](werkplek/werkvoorraad--zoeken-in-alle.png)
+![Werkvoorraad, 2026-000550 gevonden in de eigen werkvoorraad, met de mogelijkheid om Vandaag te hervatten](werkplek/werkvoorraad--zoeken-in-alle.png)
 
 #### Wel meldingen toegewezen, geen met de gekozen termijnstatus
 
@@ -136,9 +136,9 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ### Zaak
 
-#### Vanuit de gevonden zaak M-550 terug naar de eerdere termijnkeuze Vandaag
+#### Vanuit de gevonden zaak 2026-000550 terug naar de eerdere termijnkeuze Vandaag
 
-![Zaak, Vanuit de gevonden zaak M-550 terug naar de eerdere termijnkeuze Vandaag](werkplek/zaak--terug-naar-vandaag.png)
+![Zaak, Vanuit de gevonden zaak 2026-000550 terug naar de eerdere termijnkeuze Vandaag](werkplek/zaak--terug-naar-vandaag.png)
 
 #### In behandeling met documentmomenten, reacties op het verslag en een afgehandeld en een open correctieverzoek
 
@@ -822,9 +822,9 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Werkvoorraad Jeugd, Drie aanvragen: in behandeling, nog op te pakken, en één zonder te berekenen beslisdatum](werkplek/jeugd-werkvoorraad--vol.png)
 
-#### JA-1 opgepakt: het bericht erboven, en de aanvraag is in behandeling, zonder knop
+#### 2026-000041 opgepakt: het bericht erboven, en de aanvraag is in behandeling, zonder knop
 
-![Werkvoorraad Jeugd, JA-1 opgepakt: het bericht erboven, en de aanvraag is in behandeling, zonder knop](werkplek/jeugd-werkvoorraad--opgepakt.png)
+![Werkvoorraad Jeugd, 2026-000041 opgepakt: het bericht erboven, en de aanvraag is in behandeling, zonder knop](werkplek/jeugd-werkvoorraad--opgepakt.png)
 
 #### Een aanvraag waarover al is besloten staat onderaan, met de taken die nog open zijn
 
@@ -990,25 +990,25 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ### Teamwerkvoorraad Jeugd
 
-#### Eén team: JA-2 in behandeling bij Jasmijn, JA-1 nog niet toegewezen
+#### Eén team: 2026-000042 in behandeling bij Jasmijn, 2026-000041 nog niet toegewezen
 
-![Teamwerkvoorraad Jeugd, Eén team: JA-2 in behandeling bij Jasmijn, JA-1 nog niet toegewezen](werkplek/jeugd-team--vol.png)
+![Teamwerkvoorraad Jeugd, Eén team: 2026-000042 in behandeling bij Jasmijn, 2026-000041 nog niet toegewezen](werkplek/jeugd-team--vol.png)
 
 #### Bij één aanvraag is de e-mail na 48 uur nog niet weg: het signaal boven de teams
 
 ![Teamwerkvoorraad Jeugd, Bij één aanvraag is de e-mail na 48 uur nog niet weg: het signaal boven de teams](werkplek/jeugd-team--email-niet-verstuurd.png)
 
-#### Het formulier onder JA-1: alleen de consulent, geen reden
+#### Het formulier onder 2026-000041: alleen de consulent, geen reden
 
-![Teamwerkvoorraad Jeugd, Het formulier onder JA-1: alleen de consulent, geen reden](werkplek/jeugd-team--toewijzen.png)
+![Teamwerkvoorraad Jeugd, Het formulier onder 2026-000041: alleen de consulent, geen reden](werkplek/jeugd-team--toewijzen.png)
 
-#### JA-1 toegewezen aan Jelle: de bevestiging, en de lijst opnieuw opgehaald
+#### 2026-000041 toegewezen aan Jelle: de bevestiging, en de lijst opnieuw opgehaald
 
-![Teamwerkvoorraad Jeugd, JA-1 toegewezen aan Jelle: de bevestiging, en de lijst opnieuw opgehaald](werkplek/jeugd-team--toegewezen.png)
+![Teamwerkvoorraad Jeugd, 2026-000041 toegewezen aan Jelle: de bevestiging, en de lijst opnieuw opgehaald](werkplek/jeugd-team--toegewezen.png)
 
-#### Het formulier onder JA-2: met een reden, uit dezelfde lijst als bij de Wmo
+#### Het formulier onder 2026-000042: met een reden, uit dezelfde lijst als bij de Wmo
 
-![Teamwerkvoorraad Jeugd, Het formulier onder JA-2: met een reden, uit dezelfde lijst als bij de Wmo](werkplek/jeugd-team--herverdelen.png)
+![Teamwerkvoorraad Jeugd, Het formulier onder 2026-000042: met een reden, uit dezelfde lijst als bij de Wmo](werkplek/jeugd-team--herverdelen.png)
 
 #### De aanvraag naar een ander Jeugdteam: altijd met een reden, ook als nog niemand haar heeft
 

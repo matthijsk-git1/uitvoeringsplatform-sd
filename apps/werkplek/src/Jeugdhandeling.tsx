@@ -55,7 +55,7 @@ export function useHandeling(aanvraag: string, onAfloop: Handelprops['onAfloop']
       }
       return false;
     }
-    const tekst = weigering(aanvraag, uitkomst, nietGedaan);
+    const tekst = weigering(uitkomst, nietGedaan);
     if (uitkomst.soort === 'bezet') {
       zetMededeling(tekst);
       return false;

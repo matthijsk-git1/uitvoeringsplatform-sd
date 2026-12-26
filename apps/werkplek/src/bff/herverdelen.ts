@@ -27,6 +27,7 @@ export type NaarTeam = z.infer<typeof naarTeamSchema>;
 /** Bij wie de zaak nu ligt: bij de Wmo een melding, bij Jeugd een aanvraag. */
 export interface TeVerdelenZaak {
   id: string;
+  zaaknummer: string;
   team: string;
   toegewezenAan: string | null;
 }

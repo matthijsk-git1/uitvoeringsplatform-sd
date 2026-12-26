@@ -183,7 +183,9 @@ describe('een nieuwe melding', () => {
   it('kop met status, hulpvraag, termijnen, nog geen onderzoek en geen taken, en de knop oppakken', async () => {
     await open('M-3', '?peildatum=2026-11-16');
 
-    expect(screen.getByRole('heading', { level: 1, name: 'Melding M-3' })).toBeDefined();
+    expect(screen.getByRole('heading', { level: 1, name: 'Melding 2026-000003' })).toBeDefined();
+    expect(screen.getByText('Cliënt: Kees de Hoop, geboren op 19 april 1967')).toBeDefined();
+    expect(document.title).not.toContain('Kees');
     expect(waarde('Status')).toBe('nieuw');
     const hulpvraag = screen.getByRole('region', { name: 'Hulpvraag' });
     expect(within(hulpvraag).getByText(/ik kan mijn huis niet meer zelf schoonhouden/)).toBeDefined();
@@ -196,7 +198,7 @@ describe('een nieuwe melding', () => {
     const taken = within(screen.getByRole('region', { name: 'Taken' }));
     expect(taken.getByText('Er zijn geen taken bij deze melding.')).toBeDefined();
     expect(taken.queryByRole('table')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Oppakken melding M-3' })).toBeDefined();
+    expect(screen.getByRole('button', { name: 'Oppakken melding 2026-000003' })).toBeDefined();
   });
 
   it('één verzoek naar de API, met de peildatum; het verslag vraagt het scherm niet op', async () => {
@@ -231,11 +233,11 @@ describe('een nieuwe melding', () => {
     });
     await open('M-3');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Oppakken melding M-3' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Oppakken melding 2026-000003' }));
 
-    expect(await screen.findByText(/Melding M-3 is opgepakt/)).toBeDefined();
+    expect(await screen.findByText(/Melding 2026-000003 is opgepakt/)).toBeDefined();
     expect(await screen.findByText('in behandeling')).toBeDefined();
-    expect(screen.queryByRole('button', { name: 'Oppakken melding M-3' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Oppakken melding 2026-000003' })).toBeNull();
     const post = bff.verzoeken.find((v) => v.methode === 'POST');
     expect(post?.headers.get('x-werkplek')).toBe('1');
   });
@@ -244,7 +246,7 @@ describe('een nieuwe melding', () => {
     await open('M-3');
     bff.routes['POST /api/meldingen/M-3/oppakken'] = ok({ id: 'M-3', status: 'in behandeling' });
     bff.routes['GET /api/meldingen/M-3'] = ok({ ...nieuweMelding, status: 'in behandeling' });
-    const knop = screen.getByRole('button', { name: 'Oppakken melding M-3' });
+    const knop = screen.getByRole('button', { name: 'Oppakken melding 2026-000003' });
     knop.focus();
     fireEvent.click(knop);
     fireEvent.click(knop);
@@ -260,7 +262,7 @@ describe('een nieuwe melding', () => {
       bff.routes['POST /api/meldingen/M-3/oppakken'] = () => ({ status: 404 });
       bff.routes['GET /api/meldingen/M-3'] = () => ({ status });
       const terug = screen.getByRole('link', { name: 'Terug naar de werkvoorraad' });
-      const knop = screen.getByRole('button', { name: 'Oppakken melding M-3' });
+      const knop = screen.getByRole('button', { name: 'Oppakken melding 2026-000003' });
       knop.focus();
       fireEvent.click(knop);
       terug.focus();
@@ -276,9 +278,9 @@ describe('een nieuwe melding', () => {
     bff.routes['POST /api/meldingen/M-3/oppakken'] = () => ({ status: 409, lichaam: { message: 'afgerond' } });
     await open('M-3');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Oppakken melding M-3' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Oppakken melding 2026-000003' }));
 
-    expect(await screen.findByText(/Melding M-3 kan niet meer worden opgepakt/)).toBeDefined();
+    expect(await screen.findByText(/Melding 2026-000003 kan niet meer worden opgepakt/)).toBeDefined();
     expect(screen.queryByRole('alert')).toBeNull();
   });
 });
@@ -303,7 +305,7 @@ describe('een melding in behandeling', () => {
   /** De cellen van elke rij van de tabel met taken. */
   const takenrijen = async (): Promise<(string | null)[][]> => {
     const tabel = await within(screen.getByRole('region', { name: 'Taken' })).findByRole('table', {
-      name: 'Taken bij melding M-1',
+      name: 'Taken bij melding 2026-000001',
     });
     return within(tabel)
       .getAllByRole('row')
@@ -319,7 +321,7 @@ describe('een melding in behandeling', () => {
     await open('M-1');
 
     const rijen = await takenrijen();
-    const tabel = within(screen.getByRole('table', { name: 'Taken bij melding M-1' }));
+    const tabel = within(screen.getByRole('table', { name: 'Taken bij melding 2026-000001' }));
     expect(tabel.getAllByRole('columnheader').map((k) => k.textContent)).toEqual([
       'Taak',
       'Status',
@@ -333,7 +335,7 @@ describe('een melding in behandeling', () => {
     const historie = screen.getByText('Afgehandelde taken (1)');
     expect(historie.closest('details')?.open).toBe(false);
     fireEvent.click(historie);
-    const afgehandeld = within(screen.getByRole('table', { name: 'Afgehandelde taken bij melding M-1' }));
+    const afgehandeld = within(screen.getByRole('table', { name: 'Afgehandelde taken bij melding 2026-000001' }));
     expect(afgehandeld.getAllByRole('cell').map((c) => c.textContent)).toEqual([
       'Correctieverzoek',
       'afgehandeld',
@@ -501,7 +503,7 @@ describe('een melding in behandeling', () => {
     await open('M-1');
 
     expect(await takenrijen()).toEqual([['Mogelijke dubbele persoon', 'open', 'van jou', 'Beoordelen kan nog niet.']]);
-    expect(within(screen.getByRole('table', { name: 'Taken bij melding M-1' })).queryByRole('link')).toBeNull();
+    expect(within(screen.getByRole('table', { name: 'Taken bij melding 2026-000001' })).queryByRole('link')).toBeNull();
   });
 
   it('lukt /api/ik niet: van wie is onbekend, de rest van de zaak staat er', async () => {
@@ -557,7 +559,7 @@ describe('andere toestanden van de zaak', () => {
     render(<App />);
 
     expect((await screen.findByRole('alert')).textContent).toContain('Deze melding is niet gevonden');
-    expect(screen.getByRole('heading', { level: 1, name: 'Melding M-2' })).toBeDefined();
+    expect(screen.getByRole('heading', { level: 1, name: 'Melding' })).toBeDefined();
     expect(screen.queryByRole('region')).toBeNull();
     expect(screen.queryByRole('button', { name: /Oppakken/ })).toBeNull();
   });
@@ -582,14 +584,13 @@ describe('andere toestanden van de zaak', () => {
     expect(screen.queryByRole('region')).toBeNull();
   });
 
-  it('een ID met tekens die in een adres gecodeerd zijn: gedecodeerd in de kop, gecodeerd naar de API', async () => {
+  it('een ID met tekens die in een adres gecodeerd zijn: gecodeerd naar de API, en niet in de kop (R-051)', async () => {
     bff.routes['GET /api/meldingen/M%2010'] = ok({ ...nieuweMelding, id: 'M 10' });
     window.history.replaceState({}, '', '/meldingen/M%2010');
     render(<App />);
 
-    // De kop komt uit het adres en staat er al vóór het verzoek; wacht op wat pas na het antwoord verschijnt.
     await screen.findByRole('region', { name: 'Termijnen' });
-    expect(screen.getByRole('heading', { level: 1, name: 'Melding M 10' })).toBeDefined();
+    expect(screen.getByRole('heading', { level: 1, name: 'Melding 2026-000003' })).toBeDefined();
     expect(bff.verzoeken.find((v) => v.pad.startsWith('/api/'))?.pad).toBe('/api/meldingen/M%2010');
   });
 });

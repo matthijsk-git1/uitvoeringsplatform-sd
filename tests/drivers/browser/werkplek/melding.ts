@@ -3,7 +3,7 @@ import type { Taak, UitkomstInzien, UitkomstOppakken, ZaakVoorDeConsulent } from
 import { kalenderdatum } from '../datum.ts';
 import { correctieverzoekAnker } from '../../../../apps/werkplek/src/anker.ts';
 import { apiId, uniekId } from '../../context.ts';
-import { type IngelogdePagina, werkplek } from './browser.ts';
+import { type IngelogdePagina, nummerOpHetScherm, werkplek } from './browser.ts';
 
 // Het scherm van één melding (`/meldingen/:id`): bekijken, oppakken, de status en de taken.
 
@@ -43,6 +43,7 @@ export async function zaak(
   const uitgevoerd = await waarde('Onderzoek uitgevoerd');
   const op = /^Uitgevoerd op (\d{1,2} \p{L}+ \d{4})/u.exec(uitgevoerd);
   return {
+    cliënt: await cliëntOpDeZaak(pagina),
     hulpvraag: hulpvraagtekst === 'Geen hulpvraag vastgelegd.' ? null : hulpvraagtekst,
     einddatum: einde === 'onbekend' ? null : kalenderdatum(einde),
     onderzoek: {
@@ -55,6 +56,17 @@ export async function zaak(
     },
     tekst: await pagina.getByRole('main').innerText(),
     bewaring: await bewaringOpDeZaak(pagina),
+  };
+}
+
+/** De regel "Cliënt: Kees de Hoop, geboren op 19 april 1967" onder de kop (R-052; `Clientregel.tsx`). */
+async function cliëntOpDeZaak(pagina: Page): Promise<ZaakVoorDeConsulent['cliënt']> {
+  const regel = await pagina.getByText(/^Cliënt: /).innerText();
+  const [, naam = '', geboren] = /^Cliënt: (.+), (?:geboren op (.+)|geboortedatum onbekend)$/u.exec(regel.trim()) ?? [];
+  if (naam === '') throw new Error(`Onbekende regel over de cliënt: ${regel}`);
+  return {
+    naam: naam === 'naam onbekend' ? null : naam,
+    geboortedatum: geboren === undefined ? null : kalenderdatum(geboren),
   };
 }
 
@@ -86,7 +98,9 @@ async function bewaringOpDeZaak(pagina: Page): Promise<ZaakVoorDeConsulent['bewa
 
 export async function pakOp(ingelogd: IngelogdePagina, melding: string): Promise<UitkomstOppakken> {
   const pagina = await openMelding(ingelogd, melding);
-  const knop = pagina.getByRole('button', { name: `Oppakken melding ${uniekId(melding)}` });
+  const knop = pagina.getByRole('button', {
+    name: `Oppakken melding ${await nummerOpHetScherm(pagina, uniekId(melding))}`,
+  });
   if (!(await knop.isVisible())) return 'geweigerd';
   await knop.click();
   const status = pagina.getByRole('status');

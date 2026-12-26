@@ -20,6 +20,7 @@ import type {
   NieuweJeugdaanvraag,
   NieuweJeugdbetrokkenheid,
 } from './jeugdopslag.js';
+import { zaaknummerBij } from '../../testhulp/zaaknummer.testhulp.js';
 
 /** De opslag van één gemeente in het geheugen, voor unittests: alles of niets, zoals een transactie. */
 export class GeheugenJeugdopslag implements Jeugdtransacties {
@@ -87,6 +88,7 @@ export class GeheugenJeugdopslag implements Jeugdtransacties {
       this.betrokkenheden.find((b) => b.aanvraag === aanvraag && b.rol === welke)?.persoon ?? '';
     const heel = (a: NieuweJeugdaanvraag): Jeugdaanvraag => ({
       ...a,
+      zaaknummer: zaaknummerBij(a.id),
       instemmingPortaalOp:
         a.instemmingPortaalOp ?? this.instemmingen.find((i) => i.aanvraag === a.id)?.tijdstip ?? null,
       jeugdige: rol(a.id, 'jeugdige'),
@@ -120,13 +122,15 @@ export class GeheugenJeugdopslag implements Jeugdtransacties {
           throw new InzendingBestaatAl();
         }
         this.aanvragen.push(aanvraag);
+        return zaaknummerBij(aanvraag.id);
       },
       aanvraagBijInzending: async (inzending) => {
         const a = this.aanvragen.find((x) => x.inzending === inzending);
         if (a === undefined || this.zietInzendingenPasNaBotsing) return undefined;
-        const { jeugdige, aanvrager } = heel(a);
+        const { zaaknummer, jeugdige, aanvrager } = heel(a);
         const emailadres = adresVanInzending(this.voorkeuren, aanvrager, a.ontvangenOp);
-        return { ...a, jeugdige, aanvrager, instemmingPortaal: a.instemmingPortaalOp !== null, emailadres };
+        const instemmingPortaal = a.instemmingPortaalOp !== null;
+        return { ...a, zaaknummer, jeugdige, aanvrager, instemmingPortaal, emailadres };
       },
       voegBetrokkenheidToe: async (betrokkenheid) => void this.betrokkenheden.push(betrokkenheid),
       voegVaststellingToe: async (vaststelling) => void this.vaststellingen.push(vaststelling),

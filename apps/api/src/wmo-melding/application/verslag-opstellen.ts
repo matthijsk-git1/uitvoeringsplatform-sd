@@ -1,3 +1,4 @@
+import { CLIËNT_VELDEN, type CliëntVanDeZaak, cliëntOmTeTonen } from './client-van-de-zaak.js';
 import { ConceptVeranderd } from './concept-veranderd.js';
 import type { AuditRegel } from '../../audit/audittrail.js';
 import { type Correctiestatus, correctiestatus } from '../domain/correctie.js';
@@ -14,14 +15,14 @@ import {
 import { OngeldigeInvoer } from './melding-herverdelen.js';
 import { auditInNieuweTransactie, metAuditBijBezet } from '../../bezet/melding-bezet.js';
 import { MeldingNietGevonden } from './melding-inzien.js';
-import { magBehandelen, type Medewerker } from './poorten.js';
+import { magBehandelen, type Medewerker, type MeldingGegevens } from './poorten.js';
 import type { GegevenReactie, OpgeslagenConcept, Versie, Verslagopslag, Verslagtransacties } from './verslagopslag.js';
 
 // R-012 Het concept van het verslag (docs/context/wmo-melding/regels.md; besluiten-briefing-d.md punt 19;
 // ADR-0028). Alleen de consulent aan wie de melding is toegewezen (T3), met doel `onderzoek`.
 // - Lezen is een raadpleging: auditregel `raadplegen` met objecttype `verslag`. Is er nog geen verslag,
-//   dan ziet de consulent alleen de zeven lege onderwerpen met de wettekst: geen persoonsgegevens, dus
-//   geen auditregel.
+//   dan ziet de consulent de zeven lege onderwerpen met de wettekst, en van wie de zaak is (R-052): daarom ook dan een
+//   auditregel `raadplegen`, op de melding.
 // - Bijwerken vervangt het hele concept: een onderwerp dat niet wordt meegestuurd, wordt leeg. Eén
 //   auditregel `verslag bijwerken` per keer opslaan, niet per onderwerp.
 // - Weigeren (ADR-0020; besluiten-briefing-c.md punt 9): geen toegang `404`, een invoerfout `422`; beide
@@ -62,6 +63,10 @@ export interface VersieVoorDeConsulent extends Versie, BijDeVersie {
 
 export interface ConceptVoorDeConsulent {
   readonly melding: string;
+  /** Het zaaknummer (R-051). */
+  readonly zaaknummer: string;
+  /** Van wie de zaak is (R-052). */
+  readonly cliënt: CliëntVanDeZaak;
   /** null als er nog geen verslag is. */
   readonly verslag: string | null;
   /** `concept` zolang er niets is verstrekt; afgeleid, niet opgeslagen (ADR-0028). */
@@ -77,13 +82,25 @@ export interface ConceptVoorDeConsulent {
  * genest: wat de opslag nog meer meegeeft, komt niet in het antwoord. Een test bewaakt dat er geen veld bij komt.
  */
 export const CONCEPT_VELDEN = {
-  concept: ['melding', 'verslag', 'status', 'conceptversie', 'bijgewerkt', 'onderwerpen', 'versies'],
+  concept: [
+    'melding',
+    'zaaknummer',
+    'cliënt',
+    'verslag',
+    'status',
+    'conceptversie',
+    'bijgewerkt',
+    'onderwerpen',
+    'versies',
+  ],
+  cliënt: CLIËNT_VELDEN,
   onderwerp: ['letter', 'wettekst', 'stand', 'inhoud', 'nietVanToepassingReden', 'herkomst'],
   versie: ['versie', 'verstrektOp', 'verstrektAan', 'reactie', 'correctieverzoeken', 'status'],
   reactie: ['verslag', 'oplossing', 'aanvraag', 'tijdstip'],
   correctie: ['id', 'tekst', 'ingediendOp', 'status', 'uitleg', 'nieuweVersie'],
 } as const satisfies {
   readonly concept: readonly (keyof ConceptVoorDeConsulent)[];
+  readonly cliënt: readonly (keyof CliëntVanDeZaak)[];
   readonly onderwerp: readonly (keyof ConceptOnderwerp)[];
   readonly versie: readonly (keyof VersieVoorDeConsulent)[];
   readonly reactie: readonly (keyof GegevenReactie)[];
@@ -91,13 +108,16 @@ export const CONCEPT_VELDEN = {
 };
 
 function alleZeven(
-  melding: string,
+  melding: MeldingGegevens,
+  cliënt: CliëntVanDeZaak,
   opgeslagen: OpgeslagenConcept | undefined,
   versies: readonly (Versie & BijDeVersie)[] = [],
 ): ConceptVoorDeConsulent {
   const per = new Map<Letter, Onderwerp>((opgeslagen?.onderwerpen ?? []).map((o) => [o.letter, o]));
   return {
-    melding,
+    melding: melding.id,
+    zaaknummer: melding.zaaknummer,
+    cliënt,
     verslag: opgeslagen?.verslag ?? null,
     status: versies.length === 0 ? 'concept' : 'verstrekt',
     conceptversie: opgeslagen?.conceptversie ?? null,
@@ -166,14 +186,19 @@ export class ConceptInzien {
 
   async inzien(medewerker: Medewerker, melding: string): Promise<ConceptVoorDeConsulent> {
     const uitkomst = await this.transacties.binnen(medewerker.gemeente, async (opslag) => {
-      if (!magBehandelen(medewerker, await opslag.haalMelding(melding), DOEL)) {
+      const gegevens = await opslag.haalMelding(melding);
+      if (!magBehandelen(medewerker, gegevens, DOEL)) {
         await opslag.schrijfAudit(regel(medewerker, 'raadplegen geweigerd', 'melding', melding));
         return undefined;
       }
+      const cliënt = cliëntOmTeTonen(await opslag.wieIsCliënt(melding));
       const verslag = await opslag.verslagVan(melding);
-      if (verslag === undefined) return alleZeven(melding, undefined);
+      if (verslag === undefined) {
+        await opslag.schrijfAudit(regel(medewerker, 'raadplegen', 'melding', melding));
+        return alleZeven(gegevens, cliënt, undefined);
+      }
       await opslag.schrijfAudit(regel(medewerker, 'raadplegen', 'verslag', verslag));
-      return alleZeven(melding, await opslag.concept(verslag), await versiesMetReactie(opslag, verslag));
+      return alleZeven(gegevens, cliënt, await opslag.concept(verslag), await versiesMetReactie(opslag, verslag));
     });
     if (uitkomst === undefined) throw new MeldingNietGevonden();
     return uitkomst;
@@ -211,7 +236,8 @@ export class ConceptBijwerken {
               return weigering;
             };
             // ADR-0033: eerst de lock op de melding; daarna is de toewijzing vers.
-            if (!magBehandelen(medewerker, await opslag.vergrendelMelding(melding), DOEL)) {
+            const gegevens = await opslag.vergrendelMelding(melding);
+            if (!magBehandelen(medewerker, gegevens, DOEL)) {
               return weiger('niet gevonden' as const);
             }
             const bestaand = await opslag.verslagVan(melding);
@@ -222,7 +248,8 @@ export class ConceptBijwerken {
 
             const verslag = bestaand ?? (await opslag.maakVerslag(this.nieuwId(), melding));
             const zeven = alleZeven(
-              melding,
+              gegevens,
+              cliëntOmTeTonen(await opslag.wieIsCliënt(melding)),
               {
                 verslag,
                 conceptversie: (gezien ?? 0) + 1,

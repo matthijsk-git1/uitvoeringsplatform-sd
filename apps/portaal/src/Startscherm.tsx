@@ -4,6 +4,7 @@ import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { useEffect, useState } from 'react';
 import { type Gemeente, haalGemeenten } from './bff';
+import { Schermkop } from './Schermkop';
 
 /** Wat de BFF na het inloggen in `?inloggen=` meegeeft (ADR-0018, ADR-0026). */
 export type Inlogmelding = 'mislukt' | 'geweigerd' | null;
@@ -38,7 +39,7 @@ export function Startscherm({
 
   return (
     <>
-      <Heading level={1}>Mijn Wmo</Heading>
+      <Schermkop titel="Inloggen">Mijn Wmo</Schermkop>
       <Paragraph>
         Hier meldt u zich voor ondersteuning en volgt u uw melding. Proof of concept: inloggen gaat met een gesimuleerde
         DigiD, met alleen synthetische gegevens.

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { metPeildatum } from '../adres';
 import { CSRF, json } from './basis';
+import { cliëntSchema } from './client';
 import { werkvoorraadregelSchema } from './werkvoorraad';
 import { haal } from '../sessie';
 
@@ -54,6 +55,7 @@ export const bewaringSchema = z.object({
 export type Bewaring = z.infer<typeof bewaringSchema>;
 
 export const meldingSchema = werkvoorraadregelSchema.extend({
+  cliënt: cliëntSchema,
   hulpvraag: z.string().nullable(),
   /** Het einde van de onderzoekstermijn (R-001), ook als de beslistermijn loopt (R-027); null als het niet te bepalen is. */
   verslagmomenten: z.array(

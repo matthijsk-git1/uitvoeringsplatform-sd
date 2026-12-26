@@ -82,7 +82,7 @@ export type JeugdaanvraagIngetrokken = z.infer<typeof jeugdaanvraagIngetrokkenSc
 /** De bevestiging om af te drukken (`JEUGDINTREKKINGSBRIEF_VELDEN` in de API): zonder adres. */
 export const jeugdintrekkingsbriefSchema = z
   .object({
-    aanvraag: z.string(),
+    zaaknummer: z.string(),
     aan: z.string(),
     dagtekening: z.string(),
     aanvraagdatum: z.string(),

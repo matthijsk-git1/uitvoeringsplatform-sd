@@ -1,6 +1,5 @@
 import { Button } from '@nl-design-system-candidate/button-react';
 import '@nl-design-system-candidate/button-css/button.css';
-import { Heading } from '@nl-design-system-candidate/heading-react/css';
 import { Link } from '@nl-design-system-candidate/link-react/css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
@@ -10,8 +9,9 @@ import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { Tabel } from '@uitvoeringsplatform/design-system/tabel';
 import { Veld } from '@uitvoeringsplatform/design-system/veld';
 import { useEffect, useRef, useState } from 'react';
+import { Schermkop } from './Schermkop';
 import { metPeildatum } from './adres';
-import { haalWerkvoorraad, type Werkvoorraad } from './bff/werkvoorraad';
+import { haalWerkvoorraad, type Werkvoorraad, type Werkvoorraadregel } from './bff/werkvoorraad';
 import { datum } from './opmaak';
 import { pakOpMetMelding } from './oppakken';
 import { Termijn } from './Termijn';
@@ -21,6 +21,7 @@ import {
   STATUSSEN,
   leesTermijnkeuze,
   onthoudTermijnkeuze,
+  pastBijZoekterm,
   TERMIJNKEUZES,
   type Termijnkeuze,
   zoeksleutel,
@@ -29,7 +30,7 @@ import './overzicht.css';
 import './werkvoorraad.css';
 
 const KOLOMMEN = [
-  { kop: 'Melding', smal: 'vrij' },
+  { kop: 'Melding', smal: 'vrij', heel: true },
   { kop: 'Meldingsdatum', labelSmal: 'Gemeld op' },
   { kop: 'Einde termijn', labelSmal: 'Uiterlijk' },
   { kop: 'Termijn' },
@@ -91,14 +92,14 @@ export function WerkvoorraadScherm({ peildatum }: { peildatum: string | undefine
     zoekveld.current?.focus();
   }
 
-  async function oppakken(id: string, knop: HTMLButtonElement) {
+  async function oppakken(melding: Werkvoorraadregel, knop: HTMLButtonElement) {
     // De NL-knop blijft bij aria-disabled focusbaar. Blokkeer ook een tweede klik.
     if (bezig) return;
     zetBezig(true);
     zetBericht('');
-    const resultaat = await pakOpMetMelding(id);
+    const resultaat = await pakOpMetMelding(melding);
     const lijst = await laad(peildatum);
-    if (document.activeElement === knop) focusNaOppakken.current = { id, knop };
+    if (document.activeElement === knop) focusNaOppakken.current = { id: melding.id, knop };
     zetStand(lijst);
     zetBericht(resultaat);
     zetBezig(false);
@@ -114,7 +115,7 @@ export function WerkvoorraadScherm({ peildatum }: { peildatum: string | undefine
       (actief.waarde === 'alle' || m.termijnstatus === actief.waarde) &&
       (!actief.status || m.status === actief.status) &&
       (!actief.soort || m.termijn === actief.soort) &&
-      zoeksleutel(m.id).includes(zoekterm),
+      pastBijZoekterm(m.zaaknummer, zoekterm),
   );
   const geenResultaat = zoekterm
     ? 'Geen meldingen gevonden.'
@@ -125,7 +126,7 @@ export function WerkvoorraadScherm({ peildatum }: { peildatum: string | undefine
   return (
     <div className="uitvoeringsplatform-thema uitvoeringsplatform-werkplek werkplek-overzicht werkvoorraad">
       <div className="werkvoorraad__titel">
-        <Heading level={1}>Werkvoorraad</Heading>
+        <Schermkop titel="Werkvoorraad" />
         {werkvoorraad && <span>Peildatum {datum(werkvoorraad.peildatum)}.</span>}
       </div>
       <div role="status" ref={status} tabIndex={-1}>
@@ -163,13 +164,13 @@ export function WerkvoorraadScherm({ peildatum }: { peildatum: string | undefine
             onKies={(waarde) => selecteer(combineer(waarde, actief.status, actief.soort))}
           />
           <div className="werkvoorraad__zoeken">
-            <Veld id="meldingnummer" label="Zoek op meldingnummer">
+            <Veld id="zaaknummer" label="Zoek op zaaknummer">
               {(koppeling) => (
                 <input
                   {...koppeling}
                   type="search"
                   ref={zoekveld}
-                  placeholder="Bijvoorbeeld M-4"
+                  placeholder="Bijvoorbeeld 2026-000123"
                   autoComplete="off"
                   spellCheck={false}
                   disabled={bezig}
@@ -223,7 +224,7 @@ export function WerkvoorraadScherm({ peildatum }: { peildatum: string | undefine
                 <Paragraph>{geenResultaat}</Paragraph>
                 {zoekterm &&
                   (!actief.anker ? (
-                    <Paragraph>Controleer het meldingnummer of wis je zoekopdracht.</Paragraph>
+                    <Paragraph>Controleer het zaaknummer of wis je zoekopdracht.</Paragraph>
                   ) : (
                     <>
                       <Paragraph>Dit nummer staat niet in de huidige selectie.</Paragraph>
@@ -267,7 +268,7 @@ function Werkvoorraadtabel({
   peildatum: string | undefined;
   terug: Termijnkeuze;
   bezig: boolean;
-  onOppakken: (id: string, knop: HTMLButtonElement) => void;
+  onOppakken: (melding: Werkvoorraadregel, knop: HTMLButtonElement) => void;
 }) {
   return (
     <>
@@ -285,7 +286,7 @@ function Werkvoorraadtabel({
               id={`melding-${m.id}`}
               href={metPeildatum(`/meldingen/${encodeURIComponent(m.id)}`, peildatum) + terug.anker}
             >
-              {m.id}
+              {m.zaaknummer}
             </Link>,
             <time key="gemeld" dateTime={m.meldingsdatum}>
               {datum(m.meldingsdatum)}
@@ -311,7 +312,7 @@ function Werkvoorraadtabel({
               <Link
                 key="besluit"
                 href={metPeildatum(`/meldingen/${encodeURIComponent(m.id)}/besluit`, peildatum)}
-                aria-label={`Bekijk besluit bij melding ${m.id}`}
+                aria-label={`Bekijk besluit bij melding ${m.zaaknummer}`}
               >
                 Bekijk besluit
               </Link>
@@ -320,9 +321,9 @@ function Werkvoorraadtabel({
                 <Button
                   key="oppakken"
                   purpose="secondary"
-                  aria-label={`Oppakken melding ${m.id}`}
+                  aria-label={`Oppakken melding ${m.zaaknummer}`}
                   disabled={bezig}
-                  onClick={(event) => onOppakken(m.id, event.currentTarget)}
+                  onClick={(event) => onOppakken(m, event.currentTarget)}
                 >
                   Oppakken
                 </Button>

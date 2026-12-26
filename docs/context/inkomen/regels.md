@@ -261,4 +261,4 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - Elke raadpleging en wijziging schrijft een auditregel met het doel. Bedragen, het rekeningnummer en het juridische probleem komen nooit in de audit of in een log.
   - Het besluit van de Raad kan iets zeggen over de rechtszaak. Alleen de consulent en de besluitvormer van die zaak kunnen het openen.
 - Open vragen: P2, P3.
-- Concept-cases: V-I14.
+- Concept-cases: V-I14, V-I22.

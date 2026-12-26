@@ -167,6 +167,8 @@ Besloten door Matthijs op 2026-12-26 (vragen J7 en U4). Geen besluit om te bouwe
   een bedrag dat niemand heeft bekeken.
 - [P] Verlaagt de Raad later een eigen bijdrage, dan was er bij de eerste aanvraag minder verbruik nodig. Het vastgelegde verbruik verandert dan **niet**, en een latere toekenning ook niet. De
   consulent krijgt een melding. [Q] J15, jurist: of dat mag of moet.
+- [P] Een melding of scherm over draagkracht toont alleen dat de rest is veranderd en hoeveel er over is. Door welke andere aanvraag dat komt, staat er alleen bij als de medewerker die zaak zelf
+  mag zien (R-072). De server bepaalt dat, en dat geldt ook voor de herkomst van een verbruik.
 
 ### Kleinste proef
 
@@ -174,4 +176,4 @@ Concept-case V-I22, tegen een echte database: twee aanvragen in één periode, e
 
 ### Gevolg
 
-- Negatief: het vaststellen raakt nu ook andere aanvragen van dezelfde inwoner. De melding aan de tweede besluitvormer noemt die andere aanvraag, en niets uit andere domeinen.
+- Negatief: het vaststellen raakt nu ook andere aanvragen van dezelfde inwoner. Een medewerker kan daardoor stuiten op verbruik uit een zaak die niet aan hem is toegewezen.

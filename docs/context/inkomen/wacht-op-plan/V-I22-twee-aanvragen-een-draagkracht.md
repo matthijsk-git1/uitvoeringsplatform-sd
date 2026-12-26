@@ -1,6 +1,6 @@
 # V-I22: Twee aanvragen in één draagkrachtperiode
 
-- Regel: R-065, R-067
+- Regel: R-065, R-067, R-072
 - Bron: B-073 art. 35 lid 1 [F]; B-079 art. 3 [F]; B-098 art. 8 [F] als voorbeeld; het verbruik is een eigen productregel [P] (ADR-0048, aanvulling 2026-12-26).
 - Peildatum: 2027-06-14 (maandag)
 - Gegeven: [A] Nora heeft het inkomen van V-I3, dus een draagkracht van € 374,04 voor 2027-02-01 tot en met 2028-01-31. Zij vraagt op 2027-02-08 aan voor eenvoudig rechtskundig
@@ -12,6 +12,7 @@
   4. Zonder het verbruik zou aanvraag 2 op € 49,96 uitkomen. Dat is fout: Nora zou € 105,00 twee keer uitgeven.
   5. Besteedde Nora in april al € 50,00 aan andere bijzondere kosten, dan legt Ivo dat vast met de herkomst. De bijstand is dan € 204,96.
   6. Worden beide besluiten tegelijk vastgesteld, dan slaagt er één. De ander krijgt de melding dat de draagkracht is veranderd, en het voorstel gaat terug naar Ivo.
+  7. Die melding noemt aanvraag 1 alleen als de besluitvormer die zaak zelf mag zien (R-072). Anders staat er alleen hoeveel draagkracht er over is.
 - Toelichting:
   - Bij eenzelfde peiljaar horen € 105,00 en € 496,00 bij dezelfde inkomensklasse (B-079 art. 2 en 3 [F]).
   - [Q] U4: of een weigering wegens het drempelbedrag ook draagkracht verbruikt.

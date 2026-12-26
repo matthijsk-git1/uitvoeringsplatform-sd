@@ -62,6 +62,7 @@ export interface Schema {
   inkomensaanvraag: InkomensaanvraagTabel;
   inkomensfeit: InkomensfeitTabel;
   inkomensrekening: InkomensrekeningTabel;
+  inkomensdocument: InkomensdocumentTabel;
   vernietigingsoordeel: VernietigingsoordeelTabel;
   vernietigingsverklaring: VernietigingsverklaringTabel;
   te_vernietigen_object: TeVernietigenObjectTabel;
@@ -411,6 +412,26 @@ export interface InkomensrekeningTabel {
   herkomst: ColumnType<string, string, never>;
   vastgelegd_door: ColumnType<string, string, never>;
   vastgelegd_op: ColumnType<Date, string, never>;
+}
+
+/** Wat er bij een document van Inkomen hoort; de inhoud staat in de bucket van Inkomen (ADR-0050, optie 3A; migratie 0090). */
+export interface InkomensdocumentTabel {
+  id: ColumnType<string, string, never>;
+  aanvraag: ColumnType<string, string, never>;
+  /** besluit van de Raad */
+  soort: ColumnType<string, string, never>;
+  mediatype: ColumnType<string, string, never>;
+  grootte: ColumnType<number, number, never>;
+  sha256: ColumnType<string, string, never>;
+  objectsleutel: ColumnType<string, string, never>;
+  objectversie: ColumnType<string, string, never>;
+  /** inwoner | medewerker */
+  herkomst: ColumnType<string, string, never>;
+  /** Intern ID van een persoon of medewerker. */
+  toegevoegd_door: ColumnType<string, string, never>;
+  toegevoegd_op: ColumnType<Date, string, never>;
+  /** De sleutel van de inzending uit het portaal (ADR-0046); uniek, of null. */
+  inzending: ColumnType<string | null, string | null | undefined, never>;
 }
 
 /** Append-only; de app-rol heeft alleen SELECT en INSERT (ADR-0012). */

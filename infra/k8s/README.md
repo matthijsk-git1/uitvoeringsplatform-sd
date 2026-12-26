@@ -58,7 +58,7 @@ Staan nooit in git. Het script maakt ze per cluster aan, met wegwerpwaarden:
 | `portaal-client`                                              | Secret       | `PORTAAL_CLIENT_SECRET_<GEMEENTE>`               | BFF van het portaal                   |
 | `objectopslag-beheer`                                         | Secret       | `OBJECTOPSLAG_BEHEER_PASSWORD`                   | objectopslag, migratie; de pod van `vernietig.sh` bij een echte run |
 | `objectopslag-register` | Secret | `OBJECTOPSLAG_REGISTER_PASSWORD` | objectopslag; de pod van `herstel.sh`, die alleen het vernietigingsregister leest (ADR-0041) |
-| `objectopslag-gemeenten`                                      | Secret       | `OBJECTOPSLAG_APP_<GEMEENTE>_PASSWORD`           | objectopslag, API                     |
+| `objectopslag-gemeenten`                                      | Secret       | `OBJECTOPSLAG_APP_<GEMEENTE>_PASSWORD` en `OBJECTOPSLAG_INKOMEN_<GEMEENTE>_PASSWORD` (ADR-0050) | objectopslag, API                     |
 | `werkplek-tls`, `portaal-tls`, `keycloak-tls`, `postgres-tls` | Secret (TLS) | `tls.crt`, `tls.key`                             | werkplek, portaal, Keycloak, postgres |
 | `objectopslag-tls`, `mailpit-tls`                             | Secret (TLS) | `tls.crt`, `tls.key`                             | objectopslag, Mailpit                 |
 | `platform-ca`                                                 | ConfigMap    | `ca.crt`                                         | API, BFF, migratie, kennisgever       |

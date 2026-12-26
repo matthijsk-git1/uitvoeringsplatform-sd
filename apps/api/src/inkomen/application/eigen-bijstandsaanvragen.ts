@@ -3,6 +3,7 @@ import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import type { Inwoner } from '../../personen/application/inwoner.js';
 import { type Antwoorden, antwoordenUit, inkomensmaand } from '../domain/aanvraagformulier.js';
 import { bepaalBeslistermijn } from '../domain/beslistermijn.js';
+import type { Inkomensdocumentsoort } from '../domain/document.js';
 import { MEDEWERKER_BEHANDELT } from '../domain/ontvangstbevestiging.js';
 import { auditregelVanAanvrager, eisAanvrager, InkomensaanvraagNietGevonden, persoonVan } from './aanvrager.js';
 import type { Inkomensaanvraag, Inkomenstransacties } from './inkomensopslag.js';
@@ -23,12 +24,21 @@ export interface EigenBijstandsaanvraag {
   readonly behandeling: { readonly uitleg: string } | null;
 }
 
+export interface EigenDocument {
+  readonly id: string;
+  readonly soort: Inkomensdocumentsoort;
+  /** ISO-tijdstip. */
+  readonly toegevoegdOp: string;
+}
+
 /** Een aanvraag met wat de inwoner zelf invulde. */
 export interface EigenBijstandsaanvraagDetail extends EigenBijstandsaanvraag, Antwoorden {
   /** De eerste dag van de maand waarover het inkomen gaat. */
   readonly inkomensmaand: Kalenderdatum;
   readonly rekeningnummer: string;
   readonly instemmingPortaal: boolean;
+  /** Wat de inwoner toevoegde, zonder de inhoud. */
+  readonly documenten: readonly EigenDocument[];
 }
 
 export const EIGEN_BIJSTANDSAANVRAAG_VELDEN = [
@@ -44,6 +54,7 @@ export const EIGEN_BIJSTANDSAANVRAAG_VELDEN = [
   'vermogen',
   'rekeningnummer',
   'instemmingPortaal',
+  'documenten',
 ] as const satisfies readonly (keyof EigenBijstandsaanvraagDetail)[];
 
 function kort({ id, zaaknummer, datumVanOntvangst, buitenDeRoute }: Inkomensaanvraag): EigenBijstandsaanvraag {
@@ -97,6 +108,11 @@ export class EigenBijstandsaanvragen {
         inkomensmaand: inkomensmaand(aanvraag.datumVanOntvangst),
         rekeningnummer,
         instemmingPortaal: aanvraag.instemmingPortaalOp !== null,
+        documenten: (await opslag.documenten(id)).map((d) => ({
+          id: d.id,
+          soort: d.soort,
+          toegevoegdOp: d.toegevoegdOp,
+        })),
       };
     });
     if (gevonden === undefined) throw new InkomensaanvraagNietGevonden();

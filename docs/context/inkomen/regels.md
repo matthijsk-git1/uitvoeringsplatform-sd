@@ -3,7 +3,7 @@
 Elke regel heeft een ID, een bron, een geldigheidsperiode en minstens één concept-case. De nummers R-050 tot en met R-059 zijn
 vrijgelaten voor het lopende werk aan Wmo en Jeugd.
 
-Stand 2026-12-24: **concept, niet nagelezen door een jurist of uitkeringsadministrateur.** R-065 tot en met R-067 staan als rekenregels in de code (stap I1 van het plan). Aanvragen en terugzien via de API werkt (R-060 tot en met R-062, stap I4); het besluit van de Raad toevoegen, het bericht en het scherm volgen in dezelfde stap. De rest is nog niet gebouwd. De keuzes met [P]
+Stand 2026-12-24: **concept, niet nagelezen door een jurist of uitkeringsadministrateur.** R-065 tot en met R-067 staan als rekenregels in de code (stap I1 van het plan). Aanvragen, het besluit van de Raad toevoegen en terugzien via de API werkt (R-060 tot en met R-062, stap I4); het bericht en het scherm volgen in dezelfde stap. De rest is nog niet gebouwd. De keuzes met [P]
 zijn op hoofdlijnen akkoord (IB1 tot en met IB8 in `docs/ontwerp/plan-bijzondere-bijstand.md`, 2026-12-24); de uitwerking staat in ADR's met een eigen akkoord. De vragen staan met een nummer in
 `open-vragen.md`; hieronder staat waar ze horen.
 
@@ -41,6 +41,8 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - Het rekeningnummer is een geldig IBAN: het controlegetal klopt, en een Nederlands nummer heeft de Nederlandse opbouw. Een nummer uit een ander land mag. Dat de rekening bestaat en van de
     inwoner is, toetst het systeem hier niet (R-069).
   - Heeft de gemeente geen team van Inkomen, of is er voor die dag geen vermogensgrens bekend, dan kan aanvragen in het portaal niet [P].
+  - Het besluit van de Raad kan met de aanvraag mee of later komen, en meer dan een keer, bijvoorbeeld als de eerste foto niet leesbaar was [P]. Een PDF, JPEG of PNG tot 5 MB, zoals bij de
+    andere domeinen. Het systeem bewaart geen bestandsnaam: die kan zeggen waar de rechtszaak over gaat.
   - De consulent neemt vijf gegevens uit het besluit van de Raad over: de datum, het kenmerk, de soort toevoeging, de eigen bijdrage en of de verlaging is toegepast. Bij het
     uploaden staat dat de inwoner de omschrijving van de zaak mag weglakken [P] (P1).
   - De datum van ontvangst is de dag in Nederlandse tijd. De inwoner krijgt een ontvangstbevestiging met de uiterste beslisdatum (R-061).

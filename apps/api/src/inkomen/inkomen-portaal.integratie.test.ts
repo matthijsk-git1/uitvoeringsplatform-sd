@@ -11,9 +11,11 @@ import { parseBsn } from '../personen/domain/koppelen.js';
 import { vrijeTestnummers } from '../testhulp/bsn.testhulp.js';
 import { TESTTEAM_INKOMEN, zetInkomensteam, zetVermogensgrens } from '../testhulp/inkomen.testhulp.js';
 import { beheerdatabase } from '../testhulp/jeugd.testhulp.js';
+import { GeheugenInhoudsopslag } from '../documentinhoud/application/geheugen-inhoudsopslag.testhulp.js';
 import { InkomensOpslag } from './adapters/database/inkomens-opslag.js';
 import { InkomensaanvraagNietGevonden } from './application/aanvrager.js';
 import { type Aanvraaginvoer, BijstandAanvragen } from './application/bijstand-aanvragen.js';
+import { BesluitRaadToevoegen } from './application/besluit-raad-toevoegen.js';
 import { EigenBijstandsaanvragen } from './application/eigen-bijstandsaanvragen.js';
 import { centen } from './domain/centen.js';
 
@@ -160,6 +162,26 @@ describe('bijzondere bijstand aanvragen, met de rol inkomen_<gemeente>', () => {
       'aanvragen',
       ...Array<string>(4).fill('aanvragen herhaald'),
       'raadplegen',
+    ]);
+  });
+
+  it('V-I25: het besluit van de Raad komt later, ook vijf keer tegelijk met dezelfde sleutel (ADR-0046)', async () => {
+    const nora = nieuweInwoner();
+    const { id } = await aanvragen.vraagAan(nora, invoer());
+    const besluiten = new BesluitRaadToevoegen(
+      new InkomensOpslag(databases),
+      new GeheugenInhoudsopslag(randomUUID),
+      () => NU,
+      randomUUID,
+    );
+    const pdf = new TextEncoder().encode('%PDF-1.7 synthetisch besluit');
+    const inzending = randomUUID();
+    const ontvangen = await Promise.all(Array.from({ length: 5 }, () => besluiten.voegToe(nora, id, pdf, inzending)));
+    for (const document of ontvangen) expect(document).toEqual(ontvangen[0]);
+    expect((await eigen.inzien(nora, id)).documenten).toEqual([ontvangen[0]]);
+    const rijen = await beheer.selectFrom('inkomensdocument').selectAll().where('aanvraag', '=', id).execute();
+    expect(rijen).toEqual([
+      expect.objectContaining({ soort: 'besluit van de Raad', mediatype: 'application/pdf', herkomst: 'inwoner' }),
     ]);
   });
 

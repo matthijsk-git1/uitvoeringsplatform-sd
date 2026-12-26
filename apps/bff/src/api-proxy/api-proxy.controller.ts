@@ -36,7 +36,7 @@ const MEE_NAAR_BROWSER = [
 export const TIMEOUT_MS = 10_000;
 
 /**
- * Op de twee routes met de grote body (7 MB; ADR-0030, aanvulling 2026-12-04; besluit B3, #265) wacht de BFF langer:
+ * Op de routes met de grote body (7 MB; ADR-0030, aanvulling 2026-12-04; besluit B3, #265) wacht de BFF langer:
  * een document van 5 MB kan er langer dan 10 seconden over doen, en na een 504 werkt de API gewoon door. Probeert de
  * consulent het dan opnieuw, dan staat er een tweede document dat door Object Lock niet weg kan. Onder de 60
  * seconden die nginx standaard op de BFF wacht (`proxy_read_timeout` staat niet in het template van werkplek en
@@ -47,7 +47,7 @@ export const GROTE_TIMEOUT_MS = 45_000;
 
 const GROTE_ROUTES_TIMEOUT: Readonly<Record<App, RegExp>> = {
   werkplek: /^\/(meldingen|jeugd\/aanvragen)\/[^/]+\/documenten\/?$/,
-  portaal: /^\/portaal\/meldingen\/[^/]+\/persoonlijk-plan\/?$/,
+  portaal: /^\/portaal\/(meldingen\/[^/]+\/persoonlijk-plan|inkomen\/aanvragen\/[^/]+\/documenten)\/?$/,
 };
 
 /** De time-out voor dit verzoek naar de API: ruimer alleen op de grote route van deze app, en alleen bij POST. */

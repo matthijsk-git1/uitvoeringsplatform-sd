@@ -4,6 +4,8 @@ import { InzendingBestaatAl } from '../../inzending/inzending.js';
 import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { BsnBestaatAl, type Personenopslag } from '../../personen/application/personenopslag.js';
 import type { Koppelgrond } from '../../personen/domain/koppelen.js';
+import type { Mediatype } from '../../documentinhoud/domain/inhoud.js';
+import type { Inkomensdocumentsoort } from '../domain/document.js';
 import type { Inkomensfeit } from '../domain/inkomensfeit.js';
 import type { Parameterrij } from '../domain/parameters.js';
 import type { Rekeningnummer } from '../domain/rekeningnummer.js';
@@ -44,6 +46,23 @@ export interface Vastlegging {
   readonly op: string;
 }
 
+/** Een document bij een aanvraag, met waar de inhoud staat (ADR-0030; ADR-0050, optie 3A). */
+export interface Inkomensdocument {
+  readonly id: string;
+  readonly aanvraag: string;
+  readonly soort: Inkomensdocumentsoort;
+  readonly mediatype: Mediatype;
+  readonly grootte: number;
+  readonly sha256: string;
+  readonly objectsleutel: string;
+  readonly objectversie: string;
+  /** Het interne ID van wie het toevoegde, en of dat de inwoner zelf was. */
+  readonly door: string;
+  readonly herkomst: 'inwoner';
+  /** ISO-tijdstip. */
+  readonly toegevoegdOp: string;
+}
+
 export interface Inkomensopslag {
   readonly personen: Personenopslag;
   /** Het team waar een aanvraag terechtkomt, of undefined als de gemeente het domein niet gebruikt. */
@@ -62,6 +81,11 @@ export interface Inkomensopslag {
   feiten(aanvraag: string): Promise<readonly Inkomensfeit[]>;
   /** Op volgorde van vastleggen; het laatste geldt. */
   rekeningnummers(aanvraag: string): Promise<readonly Rekeningnummer[]>;
+  voegDocumentToe(document: Inkomensdocument & { readonly inzending?: string | undefined }): Promise<void>;
+  /** Op volgorde van toevoegen. */
+  documenten(aanvraag: string): Promise<readonly Inkomensdocument[]>;
+  /** Het document dat met deze sleutel binnenkwam, van wie dan ook, of undefined (ADR-0046). */
+  documentBijInzending(inzending: string): Promise<Inkomensdocument | undefined>;
   schrijfAudit(regel: AuditRegel): Promise<void>;
 }
 

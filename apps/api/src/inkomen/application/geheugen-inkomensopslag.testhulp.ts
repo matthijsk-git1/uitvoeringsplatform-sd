@@ -10,6 +10,7 @@ import type { Parameterrij } from '../domain/parameters.js';
 import type { Rekeningnummer } from '../domain/rekeningnummer.js';
 import type {
   Inkomensaanvraag,
+  Inkomensdocument,
   Inkomensopslag,
   Inkomenstransacties,
   NieuweInkomensaanvraag,
@@ -34,6 +35,7 @@ export class GeheugenInkomensopslag implements Inkomenstransacties {
   aanvragen: NieuweInkomensaanvraag[] = [];
   feiten: { vastlegging: Vastlegging; feit: Inkomensfeit }[] = [];
   rekeningen: { vastlegging: Vastlegging; volgnummer: number; nummer: Rekeningnummer }[] = [];
+  documenten: (Inkomensdocument & { readonly inzending?: string | undefined })[] = [];
   audit: { gemeente: GemeenteId; regel: AuditRegel }[] = [];
   team: string | undefined = 'team-inkomen';
   normen: readonly Parameterrij[] = [VERMOGENSGRENS_2027];
@@ -49,6 +51,7 @@ export class GeheugenInkomensopslag implements Inkomenstransacties {
       aanvragen: [...this.aanvragen],
       feiten: [...this.feiten],
       rekeningen: [...this.rekeningen],
+      documenten: [...this.documenten],
       audit: [...this.audit],
     };
     try {
@@ -119,6 +122,17 @@ export class GeheugenInkomensopslag implements Inkomenstransacties {
       feiten: async (aanvraag) => this.feiten.filter((f) => f.vastlegging.aanvraag === aanvraag).map((f) => f.feit),
       rekeningnummers: async (aanvraag) =>
         this.rekeningen.filter((r) => r.vastlegging.aanvraag === aanvraag).map((r) => r.nummer),
+      voegDocumentToe: async (document) => {
+        if (this.bezet) throw new MeldingBezet();
+        if (document.inzending !== undefined && this.documenten.some((d) => d.inzending === document.inzending)) {
+          this.zietInzendingenPasNaBotsing = false;
+          throw new InzendingBestaatAl();
+        }
+        this.documenten.push(document);
+      },
+      documenten: async (aanvraag) => this.documenten.filter((d) => d.aanvraag === aanvraag),
+      documentBijInzending: async (inzending) =>
+        this.zietInzendingenPasNaBotsing ? undefined : this.documenten.find((d) => d.inzending === inzending),
       schrijfAudit: async (regel) => void this.audit.push({ gemeente, regel }),
     };
   }

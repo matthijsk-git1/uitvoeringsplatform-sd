@@ -219,6 +219,7 @@ describe('de eigen aanvragen (R-072)', () => {
       vermogen: 900_000,
       rekeningnummer: 'NL91ABNA0417164300',
       instemmingPortaal: true,
+      documenten: [],
     });
     expect(Object.keys(detail).sort()).toEqual([...EIGEN_BIJSTANDSAANVRAAG_VELDEN].sort());
     expect(audit().filter(([, handeling]) => handeling === 'raadplegen')).toHaveLength(3);

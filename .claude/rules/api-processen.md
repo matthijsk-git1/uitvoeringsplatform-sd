@@ -16,12 +16,12 @@ minuten een ronde langs meldingen die na de ontvangst niet verdeeld werden (`wmo
 
 - `pnpm --filter @uitvoeringsplatform/api migreer`: migraties per gemeente als beheerrol
   (ADR-0012); leest `.env` (`DB_HOST`, `DB_PORT`, `GEMEENTEN`, `APP_<NAAM>_PASSWORD`,
-  `POSTGRES_ADMIN_USER`, `POSTGRES_ADMIN_PASSWORD`); richt daarna per gemeente twee buckets in (de documenten en het vernietigingsregister) met
+  `POSTGRES_ADMIN_USER`, `POSTGRES_ADMIN_PASSWORD`); richt daarna per gemeente drie buckets in (de documenten, het vernietigingsregister en de documenten van Inkomen) met
   versiebeheer en Object Lock, met de sleutel beheer (`OBJECTOPSLAG_URL`, `OBJECTOPSLAG_BEHEER_PASSWORD`,
   ADR-0030)
 - `pnpm --filter @uitvoeringsplatform/api test:integratie`: integratietests tegen een
   draaiende database en Keycloak, met dezelfde variabelen plus `KEYCLOAK_URL`,
-  `API_AUDIENCE`, `KEYCLOAK_ADMIN_USER`, `KEYCLOAK_ADMIN_PASSWORD` en `OBJECTOPSLAG_APP_<NAAM>_PASSWORD`
+  `API_AUDIENCE`, `KEYCLOAK_ADMIN_USER`, `KEYCLOAK_ADMIN_PASSWORD` en `OBJECTOPSLAG_APP_<NAAM>_PASSWORD` en `OBJECTOPSLAG_INKOMEN_<NAAM>_PASSWORD`
   in de omgeving, en voor de kennisgever `KENNISGEVER_<NAAM>_PASSWORD`, `SMTP_HOST`, `SMTP_PORT` en
   `MAILPIT_URL` (de HTTP-API van Mailpit); vereist de testclient
 - `pnpm --filter @uitvoeringsplatform/api kennisgever`: de kennisgever na `pnpm build` (ADR-0031): elke

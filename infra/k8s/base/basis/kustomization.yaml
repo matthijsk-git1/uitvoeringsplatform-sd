@@ -28,6 +28,7 @@ configMapGenerator:
   - name: postgres-init
     files:
       - ../../../compose/init/01-gemeenten.sh
+      - ../../../compose/init/rollen-per-gemeente.txt
   # Het startscript van de objectopslag, gedeeld met compose (ADR-0030).
   - name: objectopslag-start
     files:

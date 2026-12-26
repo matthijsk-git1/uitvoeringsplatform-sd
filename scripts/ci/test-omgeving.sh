@@ -196,34 +196,16 @@ for paar in "vlietdorp heuvelstad" "heuvelstad vlietdorp"; do
   else
     nok "app_$1 wordt geweigerd bij de beheerdatabase ($uitkomst)"
   fi
-  # De kennisgever (ADR-0031) heeft een eigen rol, ook alleen voor de eigen gemeente.
-  uitkomst=$(psql_als "kennisgever_$1" "KENNISGEVER_$(echo "$1" | tr '[:lower:]' '[:upper:]')_PASSWORD" "gemeente_$2")
-  if echo "$uitkomst" | grep -q "does not have CONNECT privilege"; then
-    ok "kennisgever_$1 wordt geweigerd bij gemeente_$2"
-  else
-    nok "kennisgever_$1 wordt geweigerd bij gemeente_$2 ($uitkomst)"
-  fi
-  # De beheerroutes (ADR-0035) hebben een eigen rol, ook alleen voor de eigen gemeente (BE-S2).
-  uitkomst=$(psql_als "teambeheer_$1" "TEAMBEHEER_$(echo "$1" | tr '[:lower:]' '[:upper:]')_PASSWORD" "gemeente_$2")
-  if echo "$uitkomst" | grep -q "does not have CONNECT privilege"; then
-    ok "teambeheer_$1 wordt geweigerd bij gemeente_$2"
-  else
-    nok "teambeheer_$1 wordt geweigerd bij gemeente_$2 ($uitkomst)"
-  fi
-  # De ketenverzender (ADR-0038) heeft een eigen rol, ook alleen voor de eigen gemeente.
-  uitkomst=$(psql_als "ketenverzender_$1" "KETENVERZENDER_$(echo "$1" | tr '[:lower:]' '[:upper:]')_PASSWORD" "gemeente_$2")
-  if echo "$uitkomst" | grep -q "does not have CONNECT privilege"; then
-    ok "ketenverzender_$1 wordt geweigerd bij gemeente_$2"
-  else
-    nok "ketenverzender_$1 wordt geweigerd bij gemeente_$2 ($uitkomst)"
-  fi
-  # Het beheercommando dat vernietigt (ADR-0041) heeft een eigen rol, ook alleen voor de eigen gemeente.
-  uitkomst=$(psql_als "vernietiger_$1" "VERNIETIGER_$(echo "$1" | tr '[:lower:]' '[:upper:]')_PASSWORD" "gemeente_$2")
-  if echo "$uitkomst" | grep -q "does not have CONNECT privilege"; then
-    ok "vernietiger_$1 wordt geweigerd bij gemeente_$2"
-  else
-    nok "vernietiger_$1 wordt geweigerd bij gemeente_$2 ($uitkomst)"
-  fi
+  # Elke andere rol uit de lijst (ADR-0012, ADR-0050) komt ook alleen bij de eigen gemeente.
+  while read -r rol; do
+    [ "$rol" = app ] && continue
+    uitkomst=$(psql_als "${rol}_$1" "${rol^^}_${1^^}_PASSWORD" "gemeente_$2" </dev/null)
+    if echo "$uitkomst" | grep -q "does not have CONNECT privilege"; then
+      ok "${rol}_$1 wordt geweigerd bij gemeente_$2"
+    else
+      nok "${rol}_$1 wordt geweigerd bij gemeente_$2 ($uitkomst)"
+    fi
+  done <infra/compose/init/rollen-per-gemeente.txt
 done
 
 # Migraties en integratietests van de API, via de willekeurige host-poort uit de override.

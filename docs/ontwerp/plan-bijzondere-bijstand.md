@@ -179,6 +179,7 @@ AUD-103 (partner en huishouden) hoeft niet voor deze route: die is er alleen voo
 | I9 | Het dossier sluit en krijgt een bewaartermijn | R-071 |
 | I10 | De hele route is te zien en te toetsen | specificatie, toegankelijkheid, demo en bewijs |
 
+- I2 bestaat uit twee pull requests: eerst de lijst met rollen en het commando, zonder nieuwe rol; daarna de rollen van Inkomen, de audit per rol en de bucket.
 - De bouw rust op de voorstellen in [`open-vragen.md`](../context/inkomen/open-vragen.md). Ze gelden als keuze voor het ontwerp. Een jurist en een uitkeringsadministrateur
   hebben ze nog niet bevestigd; dat moet vóór gebruik met echte gegevens.
 - AUD-103 (huishouden) en AUD-106 (goedkeuren van de inrichting) zitten niet in deze stappen. De route kent alleen alleenstaanden, en de normen komen uit de repository en een

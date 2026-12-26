@@ -31,8 +31,8 @@ const cellen = (rij: HTMLElement) =>
   within(rij)
     .getAllByRole('cell')
     .map((c) => c.textContent);
-const links = () =>
-  within(screen.getByRole('navigation', { name: 'Werkplek' }))
+const links = (naam = 'Werkplek') =>
+  within(screen.getByRole('navigation', { name: naam }))
     .getAllByRole('link')
     .map((l) => [l.textContent, l.getAttribute('href')]);
 const bij = (naam: string) => screen.getByText(naam).nextElementSibling?.textContent?.replace(/\s/g, ' ');
@@ -234,15 +234,16 @@ describe('het team van de inkomensteamleider', () => {
 });
 
 describe('de grens met de andere domeinen in de kop', () => {
-  it('wie in drie domeinen werkt, ziet de links van dit domein en één link naar elk ander', async () => {
+  it('wie in drie domeinen werkt, ziet de links van dit domein en kiest bovenaan een ander', async () => {
     bff.ingelogd(consulentInDrieDomeinen);
     open('/bijstand');
 
     expect(await screen.findByText('Vlietdorp · Bijzondere bijstand')).toBeTruthy();
-    expect(links()).toEqual([
-      ['Mijn werkvoorraad', '/bijstand'],
-      ['Naar Wmo', '/'],
-      ['Naar Jeugd', '/jeugd'],
+    expect(links()).toEqual([['Mijn werkvoorraad', '/bijstand']]);
+    expect(links('Domeinen')).toEqual([
+      ['Wmo', '/'],
+      ['Jeugd', '/jeugd'],
+      ['Bijzondere bijstand', '/bijstand'],
     ]);
   });
 

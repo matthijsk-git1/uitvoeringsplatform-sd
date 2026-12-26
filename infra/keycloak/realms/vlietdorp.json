@@ -231,6 +231,56 @@
       "requiredActions": []
     },
     {
+      "username": "ivo",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Ivo",
+      "lastName": "Synthetisch",
+      "email": "ivo@vlietdorp.example",
+      "realmRoles": ["inkomensconsulent"],
+      "requiredActions": []
+    },
+    {
+      "username": "ilona",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Ilona",
+      "lastName": "Synthetisch",
+      "email": "ilona@vlietdorp.example",
+      "realmRoles": ["inkomensconsulent"],
+      "requiredActions": []
+    },
+    {
+      "username": "imke",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Imke",
+      "lastName": "Synthetisch",
+      "email": "imke@vlietdorp.example",
+      "realmRoles": ["inkomensteamleider"],
+      "requiredActions": []
+    },
+    {
+      "username": "ines",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Ines",
+      "lastName": "Synthetisch",
+      "email": "ines@vlietdorp.example",
+      "realmRoles": ["inkomensbesluitvormer"],
+      "requiredActions": []
+    },
+    {
+      "username": "udo",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Udo",
+      "lastName": "Synthetisch",
+      "email": "udo@vlietdorp.example",
+      "realmRoles": ["uitkeringsadministrateur"],
+      "requiredActions": []
+    },
+    {
       "username": "bram",
       "enabled": true,
       "emailVerified": true,

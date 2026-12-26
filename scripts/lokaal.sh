@@ -174,10 +174,20 @@ jeugdteam() { # per lid: ID van de medewerker (gecontroleerd hierboven) en rol
     delete from teamlid where team = 'jeugd' and medewerker in ($ids);
     insert into teamlid (team, medewerker, rol) values $leden;"
 }
-# Het team waar een aanvraag voor bijzondere bijstand uit het portaal terechtkomt (R-060 en R-072 van inkomen). Nog zonder leden: de testmedewerkers
-# komen met de werkplek van Inkomen.
-INKOMENSTEAM="insert into team (id, naam, domein) values ('inkomen', 'Team Inkomen', 'inkomen') on conflict (id) do nothing;
-  update gemeente_instelling set inkomensteam = 'inkomen';"
+# Het team waar een aanvraag voor bijzondere bijstand uit het portaal terechtkomt (R-060 en R-072 van inkomen), op dezelfde manier als het Jeugdteam.
+# De inkomensbesluitvormer en de uitkeringsadministrateur werken voor de hele gemeente en zitten in geen team (ADR-0050).
+inkomensteam() { # per lid: ID van de medewerker (gecontroleerd hierboven) en rol
+  local ids="" leden=""
+  while [ $# -ge 2 ]; do
+    ids="$ids${ids:+, }'$1'"
+    leden="$leden${leden:+, }$(lidmaatschap inkomen "$1" "$2")"
+    shift 2
+  done
+  echo "insert into team (id, naam, domein) values ('inkomen', 'Team Inkomen', 'inkomen') on conflict (id) do nothing;
+    update gemeente_instelling set inkomensteam = 'inkomen';
+    delete from teamlid where team = 'inkomen' and medewerker in ($ids);
+    insert into teamlid (team, medewerker, rol) values $leden;"
+}
 # De testmedewerkers met hun synthetische naam uit de realm in de tabel medewerker (ADR-0034), zodat een teamleider
 # een collega op naam ziet (GET /mijn-teams). Een naam die er al staat, krijgt de naam uit de realm. Alleen letters,
 # spaties en -, omdat de naam in SQL komt.
@@ -219,8 +229,10 @@ for gemeente in $gemeenten; do
         fout "testgebruiker tara, fatima of daan ontbreekt in vlietdorp"
       [ -n "${ID_JOOST:-}" ] && [ -n "${ID_JASMIJN:-}" ] && [ -n "${ID_JELLE:-}" ] && [ -n "${ID_JAMILA:-}" ] ||
         fout "testgebruiker joost, jasmijn, jelle of jamila ontbreekt in vlietdorp (Keycloak heeft nog de oude realm: eerst pnpm infra:down)"
+      [ -n "${ID_IMKE:-}" ] && [ -n "${ID_IVO:-}" ] && [ -n "${ID_ILONA:-}" ] && [ -n "${ID_INES:-}" ] && [ -n "${ID_UDO:-}" ] ||
+        fout "testgebruiker imke, ivo, ilona, ines of udo ontbreekt in vlietdorp (Keycloak heeft nog de oude realm: eerst pnpm infra:down)"
       # Als toewijzing, zodat een fout in medewerkers het script stopt (set -e).
-      namen=$(medewerkers tara fatima daan joost jasmijn jelle jamila)
+      namen=$(medewerkers tara fatima daan joost jasmijn jelle jamila imke ivo ilona ines udo)
       laad_demogegevens vlietdorp \
         "insert into team (id, naam) values ('demo-noord', 'Team Noord');
          insert into teamlid (team, medewerker, rol) values
@@ -229,7 +241,7 @@ for gemeente in $gemeenten; do
          $(lidmaatschap demo-noord "$ID_DAAN" consulent);
          $(standaardteam wijk "$ID_TARA" teamleider "$ID_FATIMA" consulent "$ID_DAAN" consulent)
          $(jeugdteam "$ID_JOOST" jeugdteamleider "$ID_JASMIJN" jeugdconsulent "$ID_JELLE" jeugdconsulent)
-         $INKOMENSTEAM
+         $(inkomensteam "$ID_IMKE" inkomensteamleider "$ID_IVO" inkomensconsulent "$ID_ILONA" inkomensconsulent)
          $namen" \
         "$(demomelding DEMO-VD-001 2 "${ID_FATIMA:-}" nieuw demo-noord)" \
         "$(demomelding DEMO-VD-002 12 "${ID_FATIMA:-}" 'in behandeling' demo-noord)" \
@@ -240,7 +252,7 @@ for gemeente in $gemeenten; do
         "$(demomelding DEMO-VD-007 10 "${ID_DAAN:-}" nieuw demo-noord)" \
         "$(demomelding DEMO-VD-008 38 "${ID_DAAN:-}" nieuw demo-noord)" \
         "$(demomelding DEMO-VD-009 5 '' nieuw demo-noord)"
-      echo "ok: vlietdorp (Team Noord: fatima 6, daan 2, niet toegewezen 1; tara teamleider, ook van het standaardteam, met een regel op wijk, en fatima en daan als consulent; namen van tara, fatima en daan; Team Jeugd: joost teamleider, jasmijn en jelle als consulent; Team Inkomen, nog zonder leden)"
+      echo "ok: vlietdorp (Team Noord: fatima 6, daan 2, niet toegewezen 1; tara teamleider, ook van het standaardteam, met een regel op wijk, en fatima en daan als consulent; namen van tara, fatima en daan; Team Jeugd: joost teamleider, jasmijn en jelle als consulent; Team Inkomen: imke teamleider, ivo en ilona als consulent)"
       verwachting="$verwachting  vlietdorp    fatima     6 meldingen: DEMO-VD-001 tot en met 006
   vlietdorp    daan       2 meldingen: DEMO-VD-007 en 008
   vlietdorp    tara       teamleider van Team Noord en van het standaardteam: in de werkplek de teamwerkvoorraad,
@@ -259,29 +271,36 @@ for gemeente in $gemeenten; do
   vlietdorp    karel      inwoner: ook ouder van Kyona, zonder gezag; ziet in het portaal geen kind en geen aanvraag
   vlietdorp    edwina     inwoner: heeft samen met ewald het gezag over Esmee; elk van beiden kan voor haar aanvragen, en de
                           consulent legt vast wat de andere ouder ervan vindt
+  vlietdorp    imke       teamleider van Team Inkomen: in de werkplek elke aanvraag voor bijzondere bijstand, zonder de
+                          inwoner of de bedragen, om toe te wijzen of te herverdelen
+  vlietdorp    ivo        inkomensconsulent in Team Inkomen: ziet een aanvraag pas als imke haar toewijst; ilona ook
+  vlietdorp    ines       inkomensbesluitvormer, en udo uitkeringsadministrateur: nog zonder scherm
   vlietdorp    kees       inwoner: in het portaal melden, en vanaf 1 januari 2027 bijzondere bijstand aanvragen (de landelijke bedragen
-                          beginnen dan); nog niemand behandelt die aanvraag
+                          beginnen dan)
   vlietdorp    bram       beheerder (ADR-0035): in de werkplek Teams en medewerkers (/beheer), geen werkvoorraad
 " ;;
     heuvelstad)
       [ -n "${ID_HANNA:-}" ] && [ -n "${ID_IRIS:-}" ] || fout "testgebruiker hanna of iris ontbreekt in heuvelstad"
       [ -n "${ID_JORIEN:-}" ] || fout "testgebruiker jorien ontbreekt in heuvelstad (Keycloak heeft nog de oude realm: eerst pnpm infra:down)"
-      namen=$(medewerkers hanna iris jorien)
+      [ -n "${ID_INGE:-}" ] || fout "testgebruiker inge ontbreekt in heuvelstad (Keycloak heeft nog de oude realm: eerst pnpm infra:down)"
+      namen=$(medewerkers hanna iris jorien inge)
       laad_demogegevens heuvelstad \
         "$(standaardteam caseload "$ID_HANNA" teamleider "$ID_IRIS" consulent)
          $(jeugdteam "$ID_JORIEN" jeugdconsulent)
+         $(inkomensteam "$ID_INGE" inkomensconsulent)
          $namen" \
         "$(demomelding DEMO-HS-001 7 "${ID_IRIS:-}" nieuw standaard)" \
         "$(demomelding DEMO-HS-002 30 "${ID_IRIS:-}" nieuw standaard)" \
         "$(demomelding DEMO-HS-003 40 "${ID_IRIS:-}" 'in behandeling' standaard)" \
         "$(demomelding DEMO-HS-004 46 "${ID_IRIS:-}" nieuw standaard)"
-      echo "ok: heuvelstad (iris 4; hanna teamleider van het standaardteam, met een regel op caseload; namen van hanna, iris en jorien; Team Jeugd: jorien als consulent, nog zonder teamleider)"
+      echo "ok: heuvelstad (iris 4; hanna teamleider van het standaardteam, met een regel op caseload; namen van hanna, iris, jorien en inge; Team Jeugd: jorien als consulent, nog zonder teamleider; Team Inkomen: inge als consulent, nog zonder teamleider)"
       verwachting="$verwachting  heuvelstad   iris       4 meldingen: DEMO-HS-001 tot en met 004, niets uit vlietdorp
   heuvelstad   iris       krijgt ook elke nieuwe portaalmelding van Heuvelstad (regel op caseload, de enige consulent)
   heuvelstad   hanna      teamleider van het standaardteam: GET /api/teamwerkvoorraad geeft de 4 DEMO-HS-*
                           en de portaalmeldingen van Heuvelstad; GET /api/mijn-teams het Standaardteam met Iris op naam;
                           ook besluitvormer (ADR-0037; Heuvelstad toetst niet), nog zonder scherm
   heuvelstad   jorien     jeugdconsulent in Team Jeugd, met een lege werkvoorraad: niets uit vlietdorp
+  heuvelstad   inge       inkomensconsulent in Team Inkomen, met een lege werkvoorraad: niets uit vlietdorp
   heuvelstad   lotte      beheerder (ADR-0035): in de werkplek Teams en medewerkers (/beheer), geen werkvoorraad
 " ;;
     *) echo "geen demomeldingen voor $gemeente" ;;

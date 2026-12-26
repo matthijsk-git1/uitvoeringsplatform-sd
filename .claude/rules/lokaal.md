@@ -24,7 +24,7 @@ paths:
   met willekeurige wachtwoorden (en vult een bestaande `.env` aan met wat ontbreekt), start de infra, migreert, zet de landelijke bedragen van Inkomen erin (`normen`, ADR-0048), laadt synthetische demomeldingen
   (`DEMO-*`, zonder persoonsgegevens) en geeft het standaardteam, waar portaalmeldingen terechtkomen, per gemeente een
   teamleider en een verdeelregel (Vlietdorp: Tara, op wijk, met Fatima en Daan als consulent; Heuvelstad: Hanna, op caseload
-  met Iris), zet Joost (teamleider), Jasmijn en Jelle (Vlietdorp) en Jorien (Heuvelstad) in Team Jeugd (R-041 van jeugd; Jamila is de jeugdbesluitvormer van Vlietdorp, zonder team, R-043 van jeugd), zet de testmedewerkers met hun synthetische naam uit de realm in `medewerker` (ADR-0034), zet per start een vers secret voor de clients `werkplek` en
+  met Iris), zet Joost (teamleider), Jasmijn en Jelle (Vlietdorp) en Jorien (Heuvelstad) in Team Jeugd (R-041 van jeugd; Jamila is de jeugdbesluitvormer van Vlietdorp, zonder team, R-043 van jeugd), zet Imke (teamleider), Ivo en Ilona (Vlietdorp) en Inge (Heuvelstad) in Team Inkomen (R-072 van inkomen; Ines, inkomensbesluitvormer, en Udo, uitkeringsadministrateur, werken zonder team), zet de testmedewerkers met hun synthetische naam uit de realm in `medewerker` (ADR-0034), zet per start een vers secret voor de clients `werkplek` en
   `portaal` en een vers wachtwoord per testgebruiker in Keycloak (alleen in het geheugen en in de
   terminal; ook voor de testbeheerders `bram` (Vlietdorp) en `lotte` (Heuvelstad), met alleen de rol `beheerder`,
   ADR-0035), en start API, BFF en werkplek (5173), en de BFF van het portaal (3002) en het portaal

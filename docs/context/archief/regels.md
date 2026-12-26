@@ -6,7 +6,7 @@ weigert een nummer dat in twee bestanden staat.
 
 Stand 2026-12-20: van R-034 zijn het domein en de afleiding gebouwd (stap B1 tot en met B4); R-035 en R-036 zijn niet gebouwd. De tekst volgt de besluiten in
 `docs/ontwerp/plan-stap-10.md` ("ST1" tot en met "ST8" en de aannames, akkoord van Matthijs op 2026-12-20). De golden
-cases GC-172 tot en met GC-191, GC-215, GC-216, GC-226 en GC-227 staan in `golden-cases/`.
+cases GC-172 tot en met GC-191, GC-215, GC-216, GC-226, GC-227 en GC-252 staan in `golden-cases/`.
 Waar deze regels een bestaande regel veranderen (R-005, R-017, R-018, R-019 en R-024 in
 `wmo-melding`), verandert die tekst pas in de pull request van de bouwstap.
 
@@ -127,6 +127,8 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     tot en met de einddatum en komt daarna terug, zonder akkoord.
   - Een akkoord geldt voor de zaak zoals ze toen was. Komt er daarna een vastlegging bij de zaak, dan verschuift
     de vroegste dag (R-034), gaat de zaak van de lijst en **vervalt het akkoord**.
+  - Een akkoord van tijdens de toekenning telt nooit, ook niet als de toekenning daarna afloopt [P]: de teamleider oordeelt dan opnieuw (AUD-085;
+    GC-252).
   - Akkoord en uitzondering zijn vastleggingen met een auditregel en veranderen niet meer; een nieuw oordeel is een
     nieuwe rij. Het laatste oordeel telt.
   - Wie geen teamleider van het team is, krijgt `404` met een auditregel; zonder de rol `teamleider` `403`.
@@ -142,7 +144,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     ADR-0041.
   - [Q] Moet de procesbeschrijving van B-038 art. 4.1 een document van de gemeente zijn, naast wat het systeem
     afdwingt? Archiefcollega.
-- Golden cases: GC-180 tot en met GC-183, GC-185 en GC-226.
+- Golden cases: GC-180 tot en met GC-183, GC-185, GC-226 en GC-252.
 - Code: `apps/api/src/archief/domain/vernietigingslijst.ts` (op de lijst of niet, de stand, de toets van een
   uitzondering), `application/vernietigingslijst.ts` (de lijst bekijken, akkoord geven en uitzonderen) en
   `adapters/http/vernietigingslijst.controller.ts`: `GET /vernietigingslijst`, `POST /vernietigingslijst/:zaak/akkoord`
@@ -177,7 +179,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     de vernietigingslijst, het laatste oordeel is een akkoord, en dat akkoord is niet vervallen (R-035). Een
     peildatum in de toekomst kan de lijst tonen, maar nooit iets vernietigen. Anders wordt de zaak overgeslagen
     met een auditregel `vernietigen geweigerd` en de reden. Loopt de toekenning nog, dan is die reden `toekenning loopt nog`, ook als er
-    een akkoord is van vóór die regel (AUD-085; GC-227).
+    een akkoord is van vóór die regel (AUD-085; GC-227). Na de einddatum is de reden `geen akkoord`, tot de teamleider opnieuw oordeelt (GC-252).
   - Vernietigen is verwijderen, niet onleesbaar maken: alles wat bij de zaak hoort (R-034) gaat weg, in de
     database en in de objectopslag, met alle versies. Eerst de lock op de melding (ADR-0033).
   - **De persoon** gaat mee als dit zijn laatste zaak was en er geen contactmoment van hem is; anders blijft hij
@@ -213,7 +215,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - [Q] Mogen oude versies van het concept van het verslag en van de conceptbeschikking, en werkaantekeningen,
     eerder weg dan de zaak (B-052 par. 1.4 en 1.5: concepten hoeven niet bewaard, opschonen mag)? Nu niet: ze gaan
     met de zaak mee (R-017, `besluit.md` BS-I6, GC-069). Privacy officer en archiefcollega.
-- Golden cases: GC-184, GC-186 tot en met GC-191, GC-215, GC-216 en GC-227.
+- Golden cases: GC-184, GC-186 tot en met GC-191, GC-215, GC-216, GC-227 en GC-252.
 - Code: `apps/api/src/archief/domain/vernietigen.ts` (het besluit per zaak en de verklaring),
   `application/vernietigen.ts` (de ronde: per zaak een transactie, eerst de lock, dan opnieuw toetsen),
   `adapters/database/vernietig-opslag.ts`, het commando in `apps/api/src/vernietiger/`

@@ -29,7 +29,7 @@ export type Vernietigbesluit =
  * akkoord is en dat akkoord niet is vervallen (R-035). Staat ze op de lijst zonder zo'n akkoord, dan weigert het
  * commando met `geen akkoord`. Staat ze er niet op terwijl het laatste oordeel een akkoord is (de zaak veranderde
  * daarna, of ze heeft geen categorie meer), dan met `niet aan de beurt`. Loopt de toekenning nog, dan met
- * `toekenning loopt nog`: een akkoord van vóór die regel telt niet (AUD-085).
+ * `toekenning loopt nog`: een akkoord van vóór die regel telt niet, ook niet als de toekenning daarna afloopt (AUD-085).
  */
 export function besluitOverVernietigen(
   bewaring: BewaringVanZaak | typeof GEEN_CATEGORIE,

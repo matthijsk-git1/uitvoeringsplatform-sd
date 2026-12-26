@@ -3,8 +3,8 @@ import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { type BewaringVanZaak, GEEN_CATEGORIE } from './bewaartermijn.js';
 import { laatsteOordeel, plaatsOpDeLijst, toetsUitzondering, type Vernietigingsoordeel } from './vernietigingslijst.js';
 
-// R-035 De vernietigingslijst en de controle (docs/context/archief/regels.md). De cases GC-180, GC-182, GC-183 en GC-185
-// (docs/context/archief/).
+// R-035 De vernietigingslijst en de controle (docs/context/archief/regels.md). De cases GC-180, GC-182, GC-183, GC-185,
+// GC-226 en GC-252 (docs/context/archief/).
 
 /** De zaak van Kees zoals in GC-180: de laatste wijziging op 15 februari 2027, de vroegste dag op 15 februari 2042. */
 const M1: BewaringVanZaak = {
@@ -55,6 +55,19 @@ describe('R-035 de vernietigingslijst', () => {
     expect(plaatsOpDeLijst(M1, tot, [], kalenderdatum('2042-02-16'))).toEqual(nietOpDeLijst);
     expect(plaatsOpDeLijst(M1, tot, [oordeel(1, '2042-02-16')], kalenderdatum('2047-06-30'))).toEqual(nietOpDeLijst);
     expect(plaatsOpDeLijst(M1, tot, [], kalenderdatum('2047-07-01'))).toMatchObject({ opDeLijst: true });
+  });
+
+  it('een akkoord van tijdens de toekenning herleeft niet als ze voorbij is; een akkoord van daarna telt wel (GC-252)', () => {
+    const tot = kalenderdatum('2047-06-30');
+    const opDeDag = (dag: string, ...oordelen: Vernietigingsoordeel[]) =>
+      plaatsOpDeLijst(M1, tot, oordelen, kalenderdatum(dag));
+    const wacht = { opDeLijst: true, stand: 'wacht op controle', akkoord: null };
+
+    expect(opDeDag('2047-07-01', oordeel(1, '2042-02-17'))).toEqual(wacht);
+    expect(opDeDag('2047-07-01', oordeel(1, '2047-06-30'))).toEqual(wacht);
+    expect(opDeDag('2047-07-01', oordeel(1, '2042-02-17'), oordeel(2, '2047-07-01'))).toMatchObject({
+      stand: 'akkoord',
+    });
   });
 
   it('loopt de bewaartermijn ook nog, dan is dat de reden', () => {

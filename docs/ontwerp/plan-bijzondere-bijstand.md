@@ -204,3 +204,4 @@ De vragen kunnen nu naar de deskundigen: ze staan per persoon in
 | 2026-12-24 | ADR-0047 tot en met ADR-0050 besloten, elk met een eigen akkoord. Geen besluit om te bouwen | Matthijs |
 | 2026-12-24 | Twaalf lessen uit de praktijk goedgekeurd (`lessen-uit-de-praktijk.md`) | Matthijs |
 | 2026-12-26 | Voorstel bij elke open vraag verwerkt, met aanvullingen op ADR-0047, ADR-0048 en ADR-0049. Geen besluit om te bouwen | Matthijs |
+| 2026-12-26 | Alle voorstellen bij de open vragen gekozen als uitgangspunt, tot een deskundige ze bevestigt. Ook na een weigering om het rekeningnummer één vervangende betaling (ADR-0049). Geen besluit om te bouwen | Matthijs |

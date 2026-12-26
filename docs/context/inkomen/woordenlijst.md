@@ -27,6 +27,6 @@ Wmo of Jeugd geldt hier niet vanzelf: een aanvraag bijzondere bijstand is geen m
 | Besluit | `inkomensbesluit` | Eén beschikking in de reeks bij een aanvraag, met een volgnummer en een soort. | O1 in het plan [P] |
 | Terugvordering | `terugvordering` | Een besluit dat de inwoner bijstand moet terugbetalen. | B-073 art. 58 [F] |
 | Betaalopdracht | `betaalopdracht` | De opdracht aan het financiële systeem om één bedrag aan één rekening te betalen, met een uniek kenmerk. | R-069 [P] |
-| Vervangende opdracht | `vervangendeOpdracht` | Een nieuwe betaalopdracht voor hetzelfde besluit, nadat de eerste is teruggeboekt. | R-069 [P] |
+| Vervangende opdracht | `vervangendeOpdracht` | Een nieuwe betaalopdracht voor hetzelfde besluit, nadat de eerste is teruggeboekt, of is geweigerd om het rekeningnummer. | R-069 [P] |
 | Betaalstatus | `betaalstatus` | Wat wij over de betaalopdracht weten. `onbekend` is een eigen status, geen fout. | R-069 [P] |
 | Vrijgeven | `vrijgeven` | Een ander dan de voorbereider en de besluitvormer laat de betaalopdracht door. | R-069 [P] |

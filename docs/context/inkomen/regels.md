@@ -7,7 +7,8 @@ Stand 2026-12-24: **concept, niet nagelezen door een jurist of uitkeringsadminis
 zijn op hoofdlijnen akkoord (IB1 tot en met IB8 in `docs/ontwerp/plan-bijzondere-bijstand.md`, 2026-12-24); de uitwerking staat in ADR's met een eigen akkoord. De vragen staan met een nummer in
 `open-vragen.md`; hieronder staat waar ze horen.
 
-Bijgewerkt op 2026-12-26 met de antwoordvoorstellen van Matthijs. Dat zijn voorstellen, geen antwoorden van een deskundige; waar een vraag openstaat, blijft ze [Q].
+Bijgewerkt op 2026-12-26 met de antwoordvoorstellen op de open vragen. Matthijs koos ze dezelfde dag allemaal als uitgangspunt voor het ontwerp. Het zijn geen antwoorden van een deskundige: een vraag blijft
+[Q] tot die haar bevestigt.
 
 Geldigheid, voor alle regels hieronder: [P] aanvragen vanaf 2027-01-01. De Participatiewet is gelezen in de versie van 2026-07-01, met de
 vastgestelde wijzigingen per 2027-01-01 ernaast (B-074, B-075, B-076). Vóór de bouw lezen we de artikelen opnieuw in de versie van 2027. Welk recht geldt voor kosten of besluiten uit 2026, is vraag J13.
@@ -168,7 +169,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
 - Regel:
   - Bijstand = noodzakelijke kosten − de draagkracht die in deze periode nog over is (R-065), en niet lager dan nul. Bij nul volgt een afwijzing wegens draagkracht.
   - Alle bedragen zijn hele centen. Tussenstappen worden niet afgerond. Alleen de draagkracht wordt aan het eind afgerond op hele centen, **naar
-    beneden**, in het voordeel van de inwoner. [Q] U5: er is geen bron gevonden die een afronding voorschrijft.
+    beneden**, in het voordeel van de inwoner. De gemeente zet dat in haar beleid [P]. [Q] U5: er is geen bron gevonden die een afronding voorschrijft.
   - Een berekening legt vast: de invoer met herkomst, elke gebruikte parameter met ingangsdatum en bron, de regelversie, de stappen en de uitkomst.
     Ze verandert nooit meer. Opnieuw uitvoeren geeft hetzelfde bedrag, ook als er intussen nieuwe parameters zijn.
   - De inwoner ziet de stappen in gewone taal bij het besluit.
@@ -183,7 +184,9 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - Elk besluit is een nieuwe rij in de reeks bij de aanvraag. Een later besluit verwijst naar het eerdere; het eerdere blijft leesbaar zoals het was.
   - De inkomensconsulent bereidt voor, de inkomensbesluitvormer stelt vast. Dat zijn nooit dezelfde persoon.
   - Het besluit noemt het bedrag, de berekening, waarvoor de bijstand bedoeld is, de termijn van betalen, en hoe en tot wanneer bezwaar kan.
-  - Er is geen besluit zonder mens. Een voorstel van het systeem is geen besluit.
+  - Er is geen besluit zonder mens. Een voorstel van het systeem is geen besluit. Het systeem mag termijnen, volledigheid, de berekening en een concepttekst voorbereiden; elk oordeel is van een
+    mens [P] (J9).
+  - Van afzien krijgt de inwoner een brief, met hoe en tot wanneer bezwaar kan. Deels afzien is een `terugvordering` met een lager bedrag [P] (J14).
 - Open vragen: J9, J14 (is afzien een besluit met bezwaar), F1 (is een tweede persoon bij elk bedrag nodig).
 - Concept-cases: V-I1, V-I4, V-I11, V-I18.
 
@@ -197,18 +200,22 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - Vrijgeven, kenmerk en standen: eigen productregel [P] (O3).
 - Regel:
   - Een bekendgemaakte toekenning geeft precies één betaalopdracht, met een uniek kenmerk van hoogstens 35 tekens. Een afwijzing geeft er geen.
-  - Een derde persoon geeft de opdracht vrij: niet de voorbereider en niet de besluitvormer van dat besluit.
+  - Een derde persoon geeft de opdracht vrij: niet de voorbereider en niet de besluitvormer van dat besluit. Dat geldt bij elk bedrag. Vrijgeven kan voor
+    een hele run tegelijk [P] (F1).
   - Standen: `klaargezet`, `vrijgegeven`, `aangeboden`, `aangenomen`, `uitgevoerd`, `geweigerd`, `onbekend` en `teruggeboekt`. `uitgevoerd` is er pas na een bevestigde
     afschrijving, niet na een ontvangstmelding [P] (F2).
   - Komt een uitgevoerde betaling terug, dan is de stand `teruggeboekt` en krijgt de consulent een taak. Hij legt het juiste rekeningnummer vast en laat één vervangende opdracht
     klaarzetten, met een nieuw kenmerk. Wie dat deed, geeft haar niet vrij (ADR-0049, aanvulling 2026-12-26).
+  - Weigert het financiële systeem een opdracht om het rekeningnummer, dan geldt hetzelfde: één vervangende opdracht, naar een ander rekeningnummer. Bij een andere reden of zonder reden komt er
+    alleen een taak voor een mens, want dan kan er toch zijn betaald [P].
   - Komt er geen antwoord, dan is de stand `onbekend`. Het systeem biedt de opdracht dan niet opnieuw aan, maar vraagt de stand op bij het kenmerk. Geeft dat
     geen uitsluitsel, dan komt er een taak voor een mens.
   - Na een herstel uit een back-up staat het betalen van die gemeente stil, tot een mens elke open opdracht met het financiële systeem heeft vergeleken (ADR-0049).
   - De rekening staat op naam van de inwoner. Betalen aan de advocaat zit niet in deze route.
   - Wijzigt het rekeningnummer na de toekenning, dan vervalt een vrijgave die nog niet is aangeboden.
+  - De aansluiting toont aantal en totaal per dag en per run, met een maandtotaal voor het grootboek. Terugboekingen staan apart [P] (F4).
 - Open vragen: F2, F3, F4 en F5 (de uitgave van 2027 nalezen).
-- Concept-cases: V-I1, V-I8, V-I9, V-I10, V-I11, V-I12, V-I20, V-I21, V-I23.
+- Concept-cases: V-I1, V-I8, V-I9, V-I10, V-I11, V-I12, V-I20, V-I21, V-I23, V-I27.
 
 ## R-070 De eigen bijdrage wordt later lager
 
@@ -242,10 +249,11 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
 - Bron: B-052, resultaten 8.1, 8.2, 8.4.1, 12.1.1 en 18.3 [F]; B-022 art. 12.2 [F]: de lijst van 2020 geldt vanaf 2027-01-01 als selectiebesluit; B-038 art. 2.5 [F]; B-097 [F]: een nieuw
   selectiebesluit wordt in het voorjaar van 2027 verwacht en werkt dan terug tot 2027-01-01.
 - Regel:
-  - Sluiten kan pas als er geen taak openstaat, en elke betaalopdracht `uitgevoerd` is of door een mens is afgehandeld.
+  - Sluiten kan pas als er geen taak openstaat, en elke betaalopdracht `uitgevoerd` is, is vervangen of door een mens is afgehandeld.
   - Verstrekt: tien jaar. Afgewezen: vijf jaar. Afgebroken: zes weken. Een vordering heeft een eigen termijn van zeven jaar.
   - Loopt er een vordering, dan is het dossier niet te vernietigen. Bij twijfel geldt de langste termijn [P].
   - Termijn, beginmoment en bron staan vast als gegevens met een ingangsdatum. Vóór het vernietigen wordt de termijn opnieuw afgeleid [P] (A3).
+  - De termijn begint bij het sluiten, en na heropenen bij de laatste sluiting. Een terugvordering hoort bij de zaak [P] (A1, A2).
   - Staat er een maand na de betaling niets meer open, dan krijgt de consulent een taak om te sluiten [P] (A1).
   - De teksten van Wmo en Jeugd over bewaren gelden hier niet. Zonder categorie voor dit domein staat er `geen categorie`.
 - Open vragen: A1 (wanneer begint de termijn bij een eenmalige betaling), A2, A3.
@@ -257,7 +265,8 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   een eigen databaserol: eigen productregel [P] (IB3, O4).
 - Regel:
   - Een medewerker ziet een zaak alleen met een rol van dit domein en een toewijzing. Een Wmo- of Jeugdrol geeft geen toegang, ook geen teken dát er een zaak is.
-  - Wie in twee domeinen werkt, ziet ze nooit op één scherm.
+  - Wie in twee domeinen werkt, ziet ze nooit op één scherm, en heeft per domein een eigen toewijzing nodig. Is dezelfde inwoner in beide bekend, dan waarschuwt het systeem niet, want dat verraadt
+    dat er een zaak is. De controle is achteraf, met de audit [P] (P3).
   - Elke raadpleging en wijziging schrijft een auditregel met het doel. Bedragen, het rekeningnummer en het juridische probleem komen nooit in de audit of in een log.
   - Het besluit van de Raad kan iets zeggen over de rechtszaak. Alleen de consulent en de besluitvormer van die zaak kunnen het openen.
 - Open vragen: P2, P3.

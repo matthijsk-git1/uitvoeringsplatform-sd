@@ -30,8 +30,9 @@ personen zijn verzonnen: Nora (inwoner), Ivo (inkomensconsulent), Ines (inkomens
 | V-I19 | Zonder norm voor de maand van aanvraag wordt er niet gerekend | R-065 |
 | V-I20 | Het betaalproces stopt tussen de aanname en het opslaan | R-069 |
 | V-I21 | De database gaat verloren na een betaling | R-069 |
-| V-I22 | Twee aanvragen in één draagkrachtperiode | R-065, R-067 |
+| V-I22 | Twee aanvragen in één draagkrachtperiode | R-065, R-067, R-072 |
 | V-I23 | Een betaling komt terug en wordt één keer vervangen | R-069 |
 | V-I24 | Eerder gemeld dan aangevraagd | R-060, R-061, R-064 |
 | V-I25 | Aanvragen voordat de toevoeging er is | R-060, R-061, R-063, R-064 |
 | V-I26 | De eigen bijdrage is nooit betaald | R-070 |
+| V-I27 | Een betaling wordt geweigerd om het rekeningnummer | R-069 |

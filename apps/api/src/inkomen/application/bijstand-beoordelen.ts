@@ -1,6 +1,7 @@
 import type { AuditRegel } from '../../audit/audittrail.js';
 import { dagInNederland } from '../../kalender/domain/dag-in-nederland.js';
 import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
+import type { Verzenddagfout } from '../../kalender/domain/verzenddag.js';
 import {
   type Beoordeling,
   beoordelingsfout,
@@ -71,6 +72,7 @@ export type Invoerreden =
   | 'reden te lang'
   | Aanvulfout
   | Besluitfout
+  | Verzenddagfout
   | 'onvolledig'
   | 'gemeente niet ingesteld'
   | 'eigen zaak'
@@ -102,6 +104,8 @@ export type Standreden =
   | 'draagkracht veranderd'
   | 'teruggestuurd'
   | 'besluit vastgesteld'
+  | 'nog niet vastgesteld'
+  | 'al bekendgemaakt'
   | NietTeBerekenen['soort'];
 
 /** De aanvraag is niet, of niet meer, zoals het verzoek aanneemt; er is niets opgeslagen. */

@@ -26,6 +26,7 @@ import type {
   Inkomensterugsturing,
   NieuwDraagkrachtverbruik,
   NieuwInkomensbesluit,
+  NieuweBekendmaking,
   Inkomenswerkopslag,
   Inkomenswerktransacties,
   NieuweToewijzing,
@@ -74,6 +75,7 @@ export class GeheugenInkomenswerk implements Inkomenswerktransacties {
   aanbiedingen: (Vastgelegd & Inkomensaanbieding)[] = [];
   terugsturingen: (Vastgelegd & Inkomensterugsturing)[] = [];
   besluiten: (Vastgelegd & NieuwInkomensbesluit)[] = [];
+  bekendmakingen: (Vastgelegd & NieuweBekendmaking)[] = [];
   draagkracht: (Vastgelegd & NieuwDraagkrachtverbruik)[] = [];
   /** Het laatste nummer uit de reeks; een mislukte transactie geeft het niet terug. */
   kenmerknummer = 0;
@@ -106,6 +108,7 @@ export class GeheugenInkomenswerk implements Inkomenswerktransacties {
       aanbiedingen: [...this.aanbiedingen],
       terugsturingen: [...this.terugsturingen],
       besluiten: [...this.besluiten],
+      bekendmakingen: [...this.bekendmakingen],
       draagkracht: [...this.draagkracht],
       aanvulverzoeken: [...this.aanvulverzoeken],
       ontvangsten: [...this.ontvangsten],
@@ -268,6 +271,9 @@ export class GeheugenInkomenswerk implements Inkomenswerktransacties {
           ooitAangeboden: aanbiedingen.length > 0,
           terugsturing: this.terugsturingen.filter(bij).find((t) => t.versie === concept?.versie),
           besluit: this.besluiten.find(bij)?.besluit,
+          bekendmaking: this.bekendmakingen
+            .filter(bij)
+            .map(({ kanaal, bekendgemaaktOp, bezwaarTot }) => ({ kanaal, bekendgemaaktOp, bezwaarTot }))[0],
           voorbereiders: [
             ...new Set(
               [
@@ -298,6 +304,10 @@ export class GeheugenInkomenswerk implements Inkomenswerktransacties {
       voegInkomensbesluitToe: async (besluit) => {
         eis(besluit.aanvraag);
         this.besluiten.push(besluit);
+      },
+      voegBekendmakingToe: async (bekendmaking) => {
+        eis(bekendmaking.aanvraag);
+        this.bekendmakingen.push(bekendmaking);
       },
       voegInkomensterugsturingToe: async (terugsturing) => {
         eis(terugsturing.aanvraag);

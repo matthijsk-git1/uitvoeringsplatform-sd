@@ -1,5 +1,6 @@
 import type { GemeenteId } from '../../gemeente/gemeente.js';
 import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
+import type { Bekendmaking } from '../domain/bekendmaking.js';
 import type { Beoordeling } from '../domain/beoordeling.js';
 import type { Bijstandsberekening } from '../domain/bijstandsberekening.js';
 import type { Centen } from '../domain/centen.js';
@@ -55,6 +56,7 @@ export interface Besluitoverzicht {
   readonly ooitAangeboden: boolean;
   readonly terugsturing: Besluitstukken['terugsturing'];
   readonly besluit: VastgesteldBesluit | undefined;
+  readonly bekendmaking: Bekendmaking | undefined;
   readonly voorbereiders: readonly string[];
 }
 
@@ -75,7 +77,7 @@ export async function leesBesluit(
   const laatste = await leesBerekening(opslag, aanvraag, vandaag);
   const ondertekening = await opslag.ondertekening();
   const stukken = await opslag.besluitstukken(aanvraag.id, EERSTE_BESLUIT);
-  const { concept, aanbieding, terugsturing, besluit, ooitAangeboden, voorbereiders } = stukken;
+  const { concept, aanbieding, terugsturing, besluit, bekendmaking, ooitAangeboden, voorbereiders } = stukken;
 
   const voorstel = voorstelUit(beoordeling.uitkomst, laatste ?? null);
   // Alleen als de beoordeling om een bedrag vraagt, rust het besluit op een berekening.
@@ -110,10 +112,12 @@ export async function leesBesluit(
       aangeboden: aanbieding !== undefined && !veranderd && !inrichtingVeranderd,
       teruggestuurd: terugsturing !== undefined,
       vastgesteld: besluit !== undefined,
+      bekendgemaakt: bekendmaking !== undefined,
     }),
     ooitAangeboden,
     terugsturing,
     besluit,
+    bekendmaking,
     voorbereiders,
   };
 }

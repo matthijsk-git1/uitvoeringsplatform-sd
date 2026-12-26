@@ -104,6 +104,8 @@ describe('migratie 0086: de audit per domein', () => {
       'inkomensaanvraag SELECT',
       'inkomensaanvulling INSERT',
       'inkomensaanvulling SELECT',
+      'inkomensbekendmaking INSERT',
+      'inkomensbekendmaking SELECT',
       'inkomensbeoordeling INSERT',
       'inkomensbeoordeling SELECT',
       'inkomensberekening INSERT',
@@ -126,6 +128,8 @@ describe('migratie 0086: de audit per domein', () => {
       'inkomensdocument SELECT',
       'inkomensfeit INSERT',
       'inkomensfeit SELECT',
+      'inkomensinstemming INSERT',
+      'inkomensinstemming SELECT',
       // Alleen of een kennisgeving klaar is (migratie 0092).
       'inkomenskennisgeving SELECT',
       'inkomensmelding INSERT',

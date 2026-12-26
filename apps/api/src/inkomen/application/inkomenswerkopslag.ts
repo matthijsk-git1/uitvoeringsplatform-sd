@@ -4,6 +4,7 @@ import type { Herverdeelreden } from '../../herverdeling/domain/reden.js';
 import type { OpenKennisgeving } from '../../kennisgeving/domain/kennisgeving.js';
 import type { PersoonInHetKort } from '../../personen/application/personenopslag.js';
 import type { Aanvulverzoek, OntvangenStuk } from '../domain/aanvulling.js';
+import type { Bekendmaking } from '../domain/bekendmaking.js';
 import type { Beoordeling } from '../domain/beoordeling.js';
 import type { Bijstandsberekening, OpgegevenBedrag } from '../domain/bijstandsberekening.js';
 import type { Centen } from '../domain/centen.js';
@@ -97,6 +98,12 @@ export interface NieuwInkomensbesluit extends Besluitversie {
   readonly rol: string;
 }
 
+/** Hoort bij een besluit dat er al staat. */
+export interface NieuweBekendmaking extends Bekendmaking {
+  /** Het volgnummer van het besluit. */
+  readonly volgnummer: number;
+}
+
 /** Wat een vastgesteld besluit met de draagkracht van de inwoner doet (R-065): alles samen, in de transactie van het besluit. */
 export interface NieuwDraagkrachtverbruik {
   readonly persoon: string;
@@ -122,6 +129,8 @@ export interface Besluitstukken {
   /** Alleen als de laatste versie is teruggestuurd. */
   readonly terugsturing: (Inkomensterugsturing & { readonly tijdstip: string }) | undefined;
   readonly besluit: VastgesteldBesluit | undefined;
+  /** Hoe en wanneer het besluit is bekendgemaakt; undefined zolang het nog verstuurd moet worden. */
+  readonly bekendmaking: Bekendmaking | undefined;
   /** Wie beoordeelde, rekende, een feit vastlegde, een versie opsloeg of aanbood. */
   readonly voorbereiders: readonly string[];
 }
@@ -207,6 +216,8 @@ export interface Inkomenswerkopslag extends Aanvullingenlezer {
   /** Een nummer dat deze gemeente nog nooit in een kenmerk gebruikte, ook niet na een herstel (ADR-0047). */
   volgendKenmerknummer(): Promise<number>;
   voegInkomensbesluitToe(besluit: Vastgelegd & NieuwInkomensbesluit): Promise<void>;
+  /** Hoogstens één keer per besluit. */
+  voegBekendmakingToe(bekendmaking: Vastgelegd & NieuweBekendmaking): Promise<void>;
   voegInkomensterugsturingToe(terugsturing: Vastgelegd & Inkomensterugsturing): Promise<void>;
   /** Hoogstens één keer per aanvraag. */
   voegAanvulverzoekToe(aanvraag: string, actor: string, verzoek: Aanvulverzoek): Promise<void>;

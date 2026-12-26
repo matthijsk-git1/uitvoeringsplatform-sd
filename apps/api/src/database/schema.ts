@@ -82,6 +82,8 @@ export interface Schema {
   inkomensaanbieding: InkomensaanbiedingTabel;
   inkomensbesluit: InkomensbesluitTabel;
   inkomensterugsturing: InkomensterugsturingTabel;
+  inkomensbekendmaking: InkomensbekendmakingTabel;
+  inkomensinstemming: InkomensinstemmingTabel;
   draagkrachtperiode: DraagkrachtperiodeTabel;
   draagkrachtvaststelling: DraagkrachtvaststellingTabel;
   draagkrachtverbruik: DraagkrachtverbruikTabel;
@@ -463,13 +465,35 @@ export interface InkomensdocumentTabel {
 export interface InkomensberichtTabel {
   id: ColumnType<string, string, never>;
   aanvraag: ColumnType<string, string, never>;
-  /** ontvangstbevestiging | aanvulling gevraagd */
+  /** ontvangstbevestiging | aanvulling gevraagd | besluit */
   soort: ColumnType<string, string, never>;
+  /** Welk besluit in de reeks; alleen bij de soort besluit (migratie 0099). */
+  besluit: ColumnType<number | null, number | null | undefined, never>;
   /** De momentopname, als JSON; nooit loggen. */
   inhoud: ColumnType<unknown, string, never>;
   /** De datum die de mail noemt. */
   datum: ColumnType<string, string, never>;
   toegankelijk_op: ColumnType<Date, string, never>;
+}
+
+/** Hoe en wanneer een besluit is bekendgemaakt (R-068 van inkomen; migratie 0099). Alleen toevoegen. */
+export interface InkomensbekendmakingTabel {
+  aanvraag: ColumnType<string, string, never>;
+  /** Het volgnummer van het besluit. */
+  volgnummer: ColumnType<number, number, never>;
+  /** portaal | post */
+  kanaal: ColumnType<string, string, never>;
+  /** Per post de dag van verzending. */
+  bekendgemaakt_op: ColumnType<string, string, never>;
+  bezwaar_tot: ColumnType<string, string, never>;
+  actor: ColumnType<string, string, never>;
+  tijdstip: ColumnType<Date, string, never>;
+}
+
+/** De inwoner stemde later alsnog in met berichten via het portaal (R-060 van inkomen; migratie 0099). Alleen toevoegen. */
+export interface InkomensinstemmingTabel {
+  aanvraag: ColumnType<string, string, never>;
+  tijdstip: ColumnType<Date, string, never>;
 }
 
 /** Wat de kennisgever leest van een bericht van Inkomen dat nog niet is afgehandeld (migratie 0091); een view. */

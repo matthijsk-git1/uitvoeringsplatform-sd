@@ -75,7 +75,13 @@ beforeEach(async () => {
   opslag = new GeheugenInkomenswerk();
   voorbereiden = new BijstandsbesluitVoorbereiden(opslag, () => NU);
   inhoud = new GeheugenInhoudsopslag();
-  besluiten = new Bijstandsbesluiten(opslag, inhoud, () => NU, 'proefversie');
+  besluiten = new Bijstandsbesluiten(
+    opslag,
+    inhoud,
+    () => NU,
+    'proefversie',
+    () => 'IB-1',
+  );
   opslag.aanvragen = [{ gemeente: 'vlietdorp', aanvraag: bijstandsaanvraag('IA-1') }];
   opslag.toewijzingen = [
     { aanvraag: 'IA-1', nummer: 1, consulent: 'u-ivo', reden: null, toelichting: null, actor: 'u-tessa', tijdstip: NU },
@@ -292,12 +298,13 @@ describe('vaststellen en terugsturen (R-068)', () => {
       beoordeling: ALLES_JA,
       berekening: { bijstand: 4_996 },
       eerstLatenReageren: false,
+      kanaal: 'post',
       houdtTegen: null,
     });
     expect(JSON.stringify(gelezen)).not.toMatch(/bsn|rekeningnummer/i);
 
     const vast = await besluiten.stelVast(INES, 'IA-1', 1);
-    expect(vast).toEqual({ id: 'IA-1', kenmerk: 'B-2027-000001', dagtekening: '2027-02-22' });
+    expect(vast).toEqual({ id: 'IA-1', kenmerk: 'B-2027-000001', dagtekening: '2027-02-22', bezwaarTot: null });
     expect(opslag.besluiten).toMatchObject([
       { volgnummer: 1, versie: 1, actor: 'u-ines', programmaversie: 'proefversie', rol: 'inkomensbesluitvormer' },
     ]);
@@ -316,7 +323,8 @@ describe('vaststellen en terugsturen (R-068)', () => {
     ];
     opslag.ondertekening = { ...opslag.ondertekening, functie: 'afdelingshoofd Inkomen' };
     expect(await voorbereiden.inzien(IVO, 'IA-1')).toMatchObject({
-      stand: 'vastgesteld',
+      stand: 'vastgesteld, nog te versturen',
+      bekendmaking: null,
       veranderd: false,
       inrichtingVeranderd: false,
       tekst: { ...aangeboden.tekst, kenmerk: 'B-2027-000001', dagtekening: '2027-02-22' },

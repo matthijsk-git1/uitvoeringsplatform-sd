@@ -138,6 +138,85 @@ export async function zetBijstandsaanvraagKlaar(
   return { team, aanvraag, persoon };
 }
 
+/** Wanneer het besluit van `zetInkomensbesluit` is vastgesteld: 22 februari 2027. */
+export const BESLOTEN_OP = '2027-02-22T10:00:00Z';
+
+/** Een aanvraag met een berekening en een vastgestelde afwijzing. */
+export async function zetInkomensbesluit(trx: Transaction<Schema>, aanvraag: string): Promise<void> {
+  const vast = { aanvraag, actor: 'u-ivo', tijdstip: BESLOTEN_OP };
+  await trx
+    .insertInto('inkomensbeoordeling')
+    .values({
+      ...vast,
+      versie: 1,
+      kosten_toelichting: '',
+      noodzaak_toelichting: '',
+      omstandigheden_toelichting: '',
+      uitzondering_toelichting: '',
+    })
+    .execute();
+  await trx
+    .insertInto('inkomensberekening')
+    .values({
+      ...vast,
+      volgnummer: 1,
+      regels: '2027-01-01, uitgave 1',
+      eerdere_kosten: null,
+      eerdere_kosten_herkomst: null,
+      uit_vermogen: 0,
+      vrijgesteld_inkomen_tienduizendsten: 0,
+      inkomen_daarboven_tienduizendsten: 0,
+      uit_inkomen_voor_afronden: '37404',
+      uit_inkomen: 37_404,
+      draagkracht: 37_404,
+      draagkracht_nog_over: 37_404,
+      zelf_te_dragen: 10_500,
+      bijstand: 0,
+      drempel: 'niet toegepast',
+      drempelbedrag: null,
+    })
+    .execute();
+  const versie = { ...vast, volgnummer: 1, versie: 1 };
+  await trx
+    .insertInto('inkomensbesluitconcept')
+    .values({
+      ...versie,
+      soort: 'afwijzing',
+      bedrag: null,
+      grond: 'draagkracht',
+      beoordeling: 1,
+      berekening: 1,
+      feit: 3,
+      weigert_om_drempel: null,
+      afwijking_reden: null,
+      motivering: 'Synthetisch',
+    })
+    .execute();
+  await trx
+    .insertInto('inkomensaanbieding')
+    .values({ ...versie, functie: 'Synthetisch', mandaatbesluit: 'Synthetisch' })
+    .execute();
+  await trx
+    .insertInto('inkomensbesluit')
+    .values({
+      aanvraag,
+      volgnummer: 1,
+      vorig: null,
+      versie: 1,
+      soort: 'afwijzing',
+      bedrag: null,
+      // Een nummer dat de reeks niet geeft.
+      kenmerk: `B-1999-${String(Math.trunc(Math.random() * 1e12)).padStart(12, '0')}`,
+      dagtekening: '2027-02-22',
+      tekst: '{}',
+      vastgesteld_door: 'u-ines',
+      vastgesteld_op: BESLOTEN_OP,
+      programmaversie: 'proef',
+      rol: 'inkomensbesluitvormer',
+    })
+    .execute();
+}
+
 /**
  * Alleen in een transactie die teruggaat: een migratie onder die van Inkomen kan pas terug als er niets van Inkomen meer is, ook geen team en geen
  * auditregel.

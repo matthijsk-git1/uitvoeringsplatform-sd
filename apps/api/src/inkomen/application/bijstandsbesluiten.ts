@@ -3,6 +3,7 @@ import type { Documentinhoud, Inhoudsopslag } from '../../documentinhoud/applica
 import { dagInNederland } from '../../kalender/domain/dag-in-nederland.js';
 import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { type Beslissing, beslissingOver } from '../domain/aanvulling.js';
+import { type Bekendmakingskanaal, kanaalBij, maakBekend } from '../domain/bekendmaking.js';
 import type { Beoordeling } from '../domain/beoordeling.js';
 import { type Bijstandsberekening, nieuweVaststelling, verbruikBij } from '../domain/bijstandsberekening.js';
 import { besluitkenmerk, type Besluittekst, redenNietBesluiten, terugstuurfout } from '../domain/inkomensbesluit.js';
@@ -72,6 +73,8 @@ export interface BijstandsbesluitTerVaststelling extends BijstandsbesluitInDeLij
   readonly documenten: readonly DocumentBijDeAanvraag[];
   /** De inwoner krijgt misschien eerst gelegenheid te reageren (R-063); de besluitvormer beoordeelt dat ook. */
   readonly eerstLatenReageren: boolean;
+  /** Hoe het besluit de inwoner bereikt; per post maakt vaststellen het nog niet bekend. */
+  readonly kanaal: Bekendmakingskanaal;
   /** Waarom deze medewerker dit besluit niet vaststelt of terugstuurt, of null. */
   readonly houdtTegen: 'eigen zaak' | null;
 }
@@ -85,6 +88,7 @@ export const BIJSTANDSBESLUIT_TER_VASTSTELLING_VELDEN = [
   'berekening',
   'documenten',
   'eerstLatenReageren',
+  'kanaal',
   'houdtTegen',
 ] as const satisfies readonly (keyof BijstandsbesluitTerVaststelling)[];
 
@@ -92,6 +96,8 @@ export interface BijstandsbesluitVastgesteld {
   readonly id: string;
   readonly kenmerk: string;
   readonly dagtekening: Kalenderdatum;
+  /** De laatste dag waarop bezwaar kan; null als het besluit nog per post moet worden verstuurd. */
+  readonly bezwaarTot: Kalenderdatum | null;
 }
 
 interface Aangeboden {
@@ -108,6 +114,8 @@ export class Bijstandsbesluiten {
     private readonly nu: () => string,
     /** Welke versie van het programma draait; komt bij het besluit te staan (AUD-073). */
     private readonly programmaversie: string,
+    /** Willekeurig: het ID van het bericht staat in de link van de mail. */
+    private readonly nieuwId: () => string,
   ) {}
 
   /** Wat nu op vaststellen wacht, wat het eerst besloten moet zijn bovenaan; een auditregel per aanvraag. */
@@ -138,6 +146,7 @@ export class Bijstandsbesluiten {
         berekening: overzicht.berekening,
         documenten: (await opslag.documenten(id)).map(toonDocument),
         eerstLatenReageren: await eerstLatenReageren(opslag, aanvraag, overzicht, this.#vandaag()),
+        kanaal: kanaalBij(aanvraag),
         houdtTegen: redenNietBesluiten(besluitvormer.id, overzicht.voorbereiders),
       };
       await opslag.schrijfAudit(this.#regel(besluitvormer, 'raadplegen', id));
@@ -159,24 +168,48 @@ export class Bijstandsbesluiten {
 
   /** `versie` is de versie die de besluitvormer zag. */
   stelVast(besluitvormer: Inkomensmedewerker, id: string, versie: number): Promise<BijstandsbesluitVastgesteld> {
-    return this.#beslis(besluitvormer, id, versie, 'vaststellen', async (opslag, { aanvraag, overzicht }) => {
-      const tekst = tekstVan(overzicht, aanvraag, besluitvormer.gemeente);
-      if (tekst === null) throw new Error('Een aangeboden besluit zonder tekst');
-      const dagtekening = this.#vandaag();
-      const kenmerk = besluitkenmerk(dagtekening, await opslag.volgendKenmerknummer());
-      await opslag.voegInkomensbesluitToe({
-        aanvraag: id,
-        volgnummer: EERSTE_BESLUIT,
-        versie,
-        actor: besluitvormer.id,
-        tijdstip: this.nu(),
-        besluit: { ...tekst, kenmerk, dagtekening },
-        programmaversie: this.programmaversie,
-        rol: ROL,
-      });
-      await this.#verbruikDraagkracht(opslag, besluitvormer, aanvraag, overzicht);
-      return { klaar: { id, kenmerk, dagtekening } };
-    });
+    return this.#beslis<BijstandsbesluitVastgesteld>(
+      besluitvormer,
+      id,
+      versie,
+      'vaststellen',
+      async (opslag, { aanvraag, overzicht }) => {
+        const tekst = tekstVan(overzicht, aanvraag, besluitvormer.gemeente);
+        if (tekst === null) throw new Error('Een aangeboden besluit zonder tekst');
+        const tijdstip = this.nu();
+        const dagtekening = dagInNederland(tijdstip);
+        const kenmerk = besluitkenmerk(dagtekening, await opslag.volgendKenmerknummer());
+        const besluit = { ...tekst, kenmerk, dagtekening };
+        const vastgelegd = {
+          aanvraag: id,
+          volgnummer: EERSTE_BESLUIT,
+          actor: besluitvormer.id,
+          tijdstip,
+        };
+        await opslag.voegInkomensbesluitToe({
+          ...vastgelegd,
+          versie,
+          besluit,
+          programmaversie: this.programmaversie,
+          rol: ROL,
+        });
+        await this.#verbruikDraagkracht(opslag, besluitvormer, aanvraag, overzicht);
+        // Zonder instemming maakt pas de verzending per post het besluit bekend (`bijstandsbesluit-versturen.ts`).
+        if (kanaalBij(aanvraag) === 'post') return { klaar: { id, kenmerk, dagtekening, bezwaarTot: null } };
+        const bekendmaking = maakBekend('portaal', dagtekening);
+        const { bezwaarTot } = bekendmaking;
+        await opslag.voegBekendmakingToe({ ...vastgelegd, ...bekendmaking });
+        await opslag.voegBerichtToe({
+          id: this.nieuwId(),
+          aanvraag: id,
+          soort: 'besluit',
+          inhoud: { ...besluit, volgnummer: EERSTE_BESLUIT, bezwaarTot },
+          toegankelijkOp: tijdstip,
+        });
+        await opslag.schrijfAudit(this.#regel(besluitvormer, 'bekendmaken', `${id}/${EERSTE_BESLUIT}`));
+        return { klaar: { id, kenmerk, dagtekening, bezwaarTot } };
+      },
+    );
   }
 
   /** In dezelfde transactie als het besluit: de periode als die er nog niet is, en wat dit besluit ervan verbruikt (R-065). Een concept verbruikt niets. */
@@ -238,7 +271,7 @@ export class Bijstandsbesluiten {
     const { stand, concept } = overzicht;
     // Wat nooit is aangeboden, bestaat voor hem niet; wat intussen weer bij de consulent ligt, is veranderd.
     if (!overzicht.ooitAangeboden) return { weigering: new InkomensaanvraagNietGevonden() };
-    if (stand === 'vastgesteld') return { weigering: new InkomensstandPastNiet('besluit vastgesteld') };
+    if (overzicht.besluit !== undefined) return { weigering: new InkomensstandPastNiet('besluit vastgesteld') };
     if (stand === 'teruggestuurd') return { weigering: new InkomensstandPastNiet('teruggestuurd') };
     if (stand !== 'wacht op vaststellen' || concept === undefined) {
       if (overzicht.draagkrachtNu !== null) return { weigering: new DraagkrachtVeranderd(overzicht.draagkrachtNu) };

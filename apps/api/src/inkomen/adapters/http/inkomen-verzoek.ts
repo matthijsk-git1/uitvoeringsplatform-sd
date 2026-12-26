@@ -17,6 +17,7 @@ import {
   InkomensinvoerGeweigerd,
   InkomensstandPastNiet,
 } from '../../application/bijstand-beoordelen.js';
+import { InstemmenPastNiet } from '../../application/bijstand-instemmen.js';
 import { InkomensbesluitOnvolledig } from '../../application/bijstandsbesluit-voorbereiden.js';
 import { GeenInkomensrol } from '../../application/inkomensmedewerker.js';
 import { ToewijzenGeweigerd, ToewijzingVeranderd } from '../../application/inkomenswerk-verdelen.js';
@@ -45,7 +46,8 @@ function alsHttpFout(fout: unknown): unknown {
   if (
     fout instanceof InzendingAlOntvangen ||
     fout instanceof ToewijzingVeranderd ||
-    fout instanceof InkomensstandPastNiet
+    fout instanceof InkomensstandPastNiet ||
+    fout instanceof InstemmenPastNiet
   ) {
     return metReden(ConflictException, fout);
   }

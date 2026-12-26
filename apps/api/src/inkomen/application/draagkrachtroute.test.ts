@@ -47,7 +47,13 @@ beforeEach(() => {
   opslag = new GeheugenInkomenswerk();
   rekenen = new BijstandBerekenen(opslag, () => NU);
   voorbereiden = new BijstandsbesluitVoorbereiden(opslag, () => NU);
-  besluiten = new Bijstandsbesluiten(opslag, new GeheugenInhoudsopslag(), () => NU, 'proefversie');
+  besluiten = new Bijstandsbesluiten(
+    opslag,
+    new GeheugenInhoudsopslag(),
+    () => NU,
+    'proefversie',
+    () => 'IB-1',
+  );
   opslag.aanvragen = [
     { gemeente: 'vlietdorp', aanvraag: bijstandsaanvraag(EEN) },
     {

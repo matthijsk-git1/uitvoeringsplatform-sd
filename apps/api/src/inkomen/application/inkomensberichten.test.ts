@@ -111,6 +111,7 @@ describe('de mail bij een bericht van Inkomen (B-007 art. 2:10 lid 2; ADR-0050)'
   it.each([
     ['ontvangstbevestiging', 'De gemeente beslist uiterlijk op 5 april 2027.'],
     ['aanvulling gevraagd', 'Termijn: U kunt de stukken sturen tot en met 5 april 2027.'],
+    ['besluit', 'Termijn: Bezwaar maken kan tot en met 5 april 2027'],
   ] as const)('%s: noemt de datum, en niet waar het over gaat', (soort, zin) => {
     const mail = kennisgevingsmail(
       'Vlietdorp',

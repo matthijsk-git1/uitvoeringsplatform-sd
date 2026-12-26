@@ -1,7 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { type Kysely, sql, type Transaction } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { maakInkomenLeeg, zetBijstandsaanvraagKlaar } from '../testhulp/inkomen.testhulp.js';
+import {
+  BESLOTEN_OP,
+  maakInkomenLeeg,
+  zetBijstandsaanvraagKlaar,
+  zetInkomensbesluit,
+} from '../testhulp/inkomen.testhulp.js';
 import { beheerdatabase } from '../testhulp/jeugd.testhulp.js';
 import * as m0098 from './migraties/0098-inkomen-draagkracht.js';
 import type { Schema } from './schema.js';
@@ -24,84 +29,6 @@ interface Inwoner {
   readonly aanvragen: readonly [string, string];
 }
 
-const TIJDSTIP = '2027-02-22T10:00:00Z';
-
-/** Een aanvraag met een berekening en een vastgestelde afwijzing. */
-async function zetBesluit(trx: Transaction<Schema>, aanvraag: string): Promise<void> {
-  const vast = { aanvraag, actor: 'u-ivo', tijdstip: TIJDSTIP };
-  await trx
-    .insertInto('inkomensbeoordeling')
-    .values({
-      ...vast,
-      versie: 1,
-      kosten_toelichting: '',
-      noodzaak_toelichting: '',
-      omstandigheden_toelichting: '',
-      uitzondering_toelichting: '',
-    })
-    .execute();
-  await trx
-    .insertInto('inkomensberekening')
-    .values({
-      ...vast,
-      volgnummer: 1,
-      regels: '2027-01-01, uitgave 1',
-      eerdere_kosten: null,
-      eerdere_kosten_herkomst: null,
-      uit_vermogen: 0,
-      vrijgesteld_inkomen_tienduizendsten: 0,
-      inkomen_daarboven_tienduizendsten: 0,
-      uit_inkomen_voor_afronden: '37404',
-      uit_inkomen: 37_404,
-      draagkracht: 37_404,
-      draagkracht_nog_over: 37_404,
-      zelf_te_dragen: 10_500,
-      bijstand: 0,
-      drempel: 'niet toegepast',
-      drempelbedrag: null,
-    })
-    .execute();
-  const versie = { ...vast, volgnummer: 1, versie: 1 };
-  await trx
-    .insertInto('inkomensbesluitconcept')
-    .values({
-      ...versie,
-      soort: 'afwijzing',
-      bedrag: null,
-      grond: 'draagkracht',
-      beoordeling: 1,
-      berekening: 1,
-      feit: 3,
-      weigert_om_drempel: null,
-      afwijking_reden: null,
-      motivering: 'Synthetisch',
-    })
-    .execute();
-  await trx
-    .insertInto('inkomensaanbieding')
-    .values({ ...versie, functie: 'Synthetisch', mandaatbesluit: 'Synthetisch' })
-    .execute();
-  await trx
-    .insertInto('inkomensbesluit')
-    .values({
-      aanvraag,
-      volgnummer: 1,
-      vorig: null,
-      versie: 1,
-      soort: 'afwijzing',
-      bedrag: null,
-      // Een nummer dat de reeks niet geeft.
-      kenmerk: `B-1999-${String(Math.trunc(Math.random() * 1e12)).padStart(12, '0')}`,
-      dagtekening: '2027-02-22',
-      tekst: '{}',
-      vastgesteld_door: 'u-ines',
-      vastgesteld_op: TIJDSTIP,
-      programmaversie: 'proef',
-      rol: 'inkomensbesluitvormer',
-    })
-    .execute();
-}
-
 const inTransactie = async (
   werk: (trx: Transaction<Schema>, nora: Inwoner) => Promise<void>,
   eerst?: typeof maakInkomenLeeg,
@@ -111,8 +38,8 @@ const inTransactie = async (
       await eerst?.(trx);
       const { aanvraag, team, persoon } = await zetBijstandsaanvraagKlaar(trx, randomUUID());
       const volgende = await zetBijstandsaanvraagKlaar(trx, randomUUID(), { team, persoon, dag: '2027-06-14' });
-      await zetBesluit(trx, aanvraag);
-      await zetBesluit(trx, volgende.aanvraag);
+      await zetInkomensbesluit(trx, aanvraag);
+      await zetInkomensbesluit(trx, volgende.aanvraag);
       await werk(trx, { persoon, aanvragen: [aanvraag, volgende.aanvraag] });
       throw new TerugDraaien();
     }),
@@ -153,7 +80,7 @@ const steltVast = (
       aanvraag: aanvragen[0],
       berekening: 1,
       actor: 'u-ines',
-      tijdstip: TIJDSTIP,
+      tijdstip: BESLOTEN_OP,
       ...anders,
     })
     .execute();
@@ -225,7 +152,7 @@ describe('migratie 0098: draagkracht per periode', () => {
       await opent(trx, nora);
       await steltVast(trx, nora, 1, 37_404);
       const ander = await zetBijstandsaanvraagKlaar(trx, randomUUID());
-      await zetBesluit(trx, ander.aanvraag);
+      await zetInkomensbesluit(trx, ander.aanvraag);
       expect(await fout(trx, () => verbruikt(trx, nora, 100, { aanvraag: ander.aanvraag }))).toContain(
         'van_de_inwoner',
       );

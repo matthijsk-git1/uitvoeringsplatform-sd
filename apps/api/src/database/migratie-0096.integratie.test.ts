@@ -7,6 +7,7 @@ import { beheerdatabase } from '../testhulp/jeugd.testhulp.js';
 import * as m0096 from './migraties/0096-inkomensbesluit-voorbereiden.js';
 import * as m0097 from './migraties/0097-inkomensbesluit-vaststellen.js';
 import * as m0098 from './migraties/0098-inkomen-draagkracht.js';
+import * as m0099 from './migraties/0099-inkomensbesluit-bekendmaken.js';
 import type { Schema } from './schema.js';
 
 // Migratie 0096 (R-068 van inkomen; ADR-0047): een besluit voorbereiden en aanbieden. Als beheerrol in een transactie die altijd teruggaat (LES-0011).
@@ -193,6 +194,7 @@ describe('migratie 0096: een besluit over bijzondere bijstand voorbereiden', () 
       expect(await fout(trx, () => m0096.down(trx))).toContain('de tabellen gaan niet weg');
       await sql`truncate inkomensbesluitconcept cascade`.execute(trx);
       // Migratie 0097 wijst ernaar.
+      await m0099.down(trx);
       await m0098.down(trx);
       await m0097.down(trx);
       await m0096.down(trx);

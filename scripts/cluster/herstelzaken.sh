@@ -179,6 +179,11 @@ insert into inkomenstoewijzing (aanvraag, nummer, consulent, reden, actor, tijds
 insert into inkomensoppakking (aanvraag, nummer, tijdstip) values ('$m-IA', 2, '2027-02-10T09:15:00Z');
 insert into inkomensbericht (id, aanvraag, soort, inhoud, datum, toegankelijk_op) values
   ('$m-IB', '$m-IA', 'ontvangstbevestiging', '{"synthetisch": true}', '2027-04-05', '2027-02-08T09:15:00Z');
+insert into inkomensinstemming (aanvraag, tijdstip) values ('$m-IA', '2027-02-09T09:15:00Z');
+insert into inkomensbekendmaking (aanvraag, volgnummer, kanaal, bekendgemaakt_op, bezwaar_tot, actor, tijdstip) values
+  ('$m-IA', 1, 'portaal', '2027-02-12', '2027-03-26', '$m-U5', '2027-02-12T10:00:00Z');
+insert into inkomensbericht (id, aanvraag, soort, besluit, inhoud, datum, toegankelijk_op) values
+  ('$m-IB2', '$m-IA', 'besluit', 1, '{"synthetisch": true}', '2027-02-12', '2027-02-12T10:00:00Z');
 insert into kennisgevingvoorkeur (id, persoon, adres, wil_kennisgeving, tijdstip)
   values ('$m-IVK', '$m-NORA', 'proef-inkomen@example.org', true, '2027-02-08T09:15:00Z');
 insert into inkomenskennisgeving (bericht, tijdstip, uitkomst, voorkeur)
@@ -190,6 +195,7 @@ SQL
 inkomenszaak_weg_sql() { # merkteken
   local m="$1"
   echo "delete from inkomenskennisgeving where bericht = '$m-IB'; delete from inkomensbericht where aanvraag = '$m-IA';
+    delete from inkomensbekendmaking where aanvraag = '$m-IA'; delete from inkomensinstemming where aanvraag = '$m-IA';
     delete from kennisgevingvoorkeur where id = '$m-IVK'; delete from inkomensrekening where aanvraag = '$m-IA';
     delete from inkomensberekening_draagkracht where aanvraag = '$m-IA'; delete from draagkrachtverbruik where aanvraag = '$m-IA';
     delete from draagkrachtvaststelling where aanvraag = '$m-IA'; delete from draagkrachtperiode where persoon = '$m-NORA';

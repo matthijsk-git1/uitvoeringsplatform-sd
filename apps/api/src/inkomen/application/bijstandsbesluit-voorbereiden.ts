@@ -2,6 +2,7 @@ import type { AuditRegel } from '../../audit/audittrail.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
 import { dagInNederland } from '../../kalender/domain/dag-in-nederland.js';
 import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
+import type { Bekendmaking } from '../domain/bekendmaking.js';
 import type { Centen } from '../domain/centen.js';
 import {
   type Besluitdeel,
@@ -69,6 +70,8 @@ export interface BesluitVoorDeConsulent extends Besluitkeuzes {
   readonly teruggestuurd: { readonly reden: string; readonly op: string } | null;
   /** De brief zoals ze met het opgeslagen concept wordt, of zoals ze is vastgesteld: dan met `kenmerk` en `dagtekening`. */
   readonly tekst: Besluittekst | VastgesteldBesluit | null;
+  /** Null zolang het besluit de inwoner nog niet heeft bereikt; per post legt de consulent de dag van verzending vast. */
+  readonly bekendmaking: Bekendmaking | null;
 }
 
 /** Vaste velden: een test bewaakt dat er geen veld bij komt. */
@@ -91,6 +94,7 @@ export const BESLUIT_VOORBEREIDEN_VELDEN = [
   'eerstLatenReageren',
   'teruggestuurd',
   'tekst',
+  'bekendmaking',
 ] as const satisfies readonly (keyof BesluitVoorDeConsulent)[];
 
 export interface OpTeSlaan {
@@ -112,7 +116,7 @@ export class BijstandsbesluitVoorbereiden {
 
   inzien(consulent: Inkomensmedewerker, id: string): Promise<BesluitVoorDeConsulent> {
     return leesBijEigenAanvraag(this.transacties, consulent, id, async (opslag, aanvraag) => {
-      const gelezen = await this.#lees(opslag, consulent.gemeente, aanvraag);
+      const gelezen = await toonBesluit(opslag, consulent.gemeente, aanvraag, this.#vandaag());
       await opslag.schrijfAudit(auditregelVanMedewerker(consulent, 'raadplegen', id, BEOORDELEN, BESLUIT));
       return gelezen;
     });
@@ -150,42 +154,45 @@ export class BijstandsbesluitVoorbereiden {
         });
         if (nieuw.aanbieden) await opslag.voegInkomensaanbiedingToe({ ...vastgelegd, ondertekening });
         await opslag.schrijfAudit(regel(handeling, `${id}/${EERSTE_BESLUIT}`));
-        return { klaar: await this.#lees(opslag, consulent.gemeente, aanvraag) };
+        return { klaar: await toonBesluit(opslag, consulent.gemeente, aanvraag, this.#vandaag()) };
       },
     );
-  }
-
-  async #lees(
-    opslag: Inkomenswerkopslag,
-    gemeente: GemeenteId,
-    aanvraag: EigenAanvraag,
-  ): Promise<BesluitVoorDeConsulent> {
-    const overzicht = await leesBesluit(opslag, aanvraag, this.#vandaag());
-    const { concept, voorstel, terugsturing } = overzicht;
-    const keuzes = concept?.keuzes ?? GEEN_KEUZES;
-    return {
-      aanvraag: aanvraag.id,
-      zaaknummer: aanvraag.zaaknummer,
-      stand: overzicht.stand,
-      versie: concept?.versie ?? 0,
-      opgeslagenOp: concept?.tijdstip ?? null,
-      ...keuzes,
-      voorstel,
-      rustOp: overzicht.rustOp,
-      veranderd: overzicht.veranderd,
-      draagkrachtNu: overzicht.draagkrachtNu,
-      inrichtingVeranderd: overzicht.inrichtingVeranderd,
-      ingesteld: isIngesteld(overzicht.ondertekening),
-      ontbreekt: ontbreektInBesluit(voorstel, keuzes),
-      eerstLatenReageren: await eerstLatenReageren(opslag, aanvraag, overzicht, this.#vandaag()),
-      teruggestuurd: terugsturing ? { reden: terugsturing.reden, op: terugsturing.tijdstip } : null,
-      tekst: tekstVan(overzicht, aanvraag, gemeente),
-    };
   }
 
   #vandaag(): Kalenderdatum {
     return dagInNederland(this.nu());
   }
+}
+
+/** Alles over het besluit, zonder auditregel: die schrijft wie het vraagt. */
+export async function toonBesluit(
+  opslag: Inkomenswerkopslag,
+  gemeente: GemeenteId,
+  aanvraag: EigenAanvraag,
+  vandaag: Kalenderdatum,
+): Promise<BesluitVoorDeConsulent> {
+  const overzicht = await leesBesluit(opslag, aanvraag, vandaag);
+  const { concept, voorstel, terugsturing } = overzicht;
+  const keuzes = concept?.keuzes ?? GEEN_KEUZES;
+  return {
+    aanvraag: aanvraag.id,
+    zaaknummer: aanvraag.zaaknummer,
+    stand: overzicht.stand,
+    versie: concept?.versie ?? 0,
+    opgeslagenOp: concept?.tijdstip ?? null,
+    ...keuzes,
+    voorstel,
+    rustOp: overzicht.rustOp,
+    veranderd: overzicht.veranderd,
+    draagkrachtNu: overzicht.draagkrachtNu,
+    inrichtingVeranderd: overzicht.inrichtingVeranderd,
+    ingesteld: isIngesteld(overzicht.ondertekening),
+    ontbreekt: ontbreektInBesluit(voorstel, keuzes),
+    eerstLatenReageren: await eerstLatenReageren(opslag, aanvraag, overzicht, vandaag),
+    teruggestuurd: terugsturing ? { reden: terugsturing.reden, op: terugsturing.tijdstip } : null,
+    tekst: tekstVan(overzicht, aanvraag, gemeente),
+    bekendmaking: overzicht.bekendmaking ?? null,
+  };
 }
 
 /** Waarom er nu niets wordt opgeslagen, of null. */

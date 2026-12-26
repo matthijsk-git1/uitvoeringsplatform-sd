@@ -90,6 +90,7 @@ describe('dekking van de routes', () => {
       'InkomenWerkplekController.legMeldingVast',
       'InkomenWerkplekController.legOntvangstVast',
       'InkomenWerkplekController.legRaadsbesluitVast',
+      'InkomenWerkplekController.legVerzendingVast',
       'InkomenWerkplekController.pakOp',
       'InkomenWerkplekController.proefberekening',
       'InkomenWerkplekController.slaBeoordelingOp',

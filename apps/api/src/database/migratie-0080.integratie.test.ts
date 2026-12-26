@@ -14,6 +14,7 @@ import * as m0095 from './migraties/0095-inkomen-aanvullen.js';
 import * as m0096 from './migraties/0096-inkomensbesluit-voorbereiden.js';
 import * as m0097 from './migraties/0097-inkomensbesluit-vaststellen.js';
 import * as m0098 from './migraties/0098-inkomen-draagkracht.js';
+import * as m0099 from './migraties/0099-inkomensbesluit-bekendmaken.js';
 import type { Schema } from './schema.js';
 
 // Migratie 0080 (R-051; ADR-0024, aanvulling 2026-12-25; AUD-019): elke zaak krijgt een kort nummer uit één reeks voor Wmo en Jeugd. Als
@@ -138,6 +139,7 @@ describe('migratie 0080: het zaaknummer', () => {
     await inTerugdraaiendeTransactie(async (trx) => {
       // Een aanvraag van Inkomen neemt haar nummer uit dezelfde reeks (migratie 0089).
       await maakInkomenLeeg(trx);
+      await m0099.down(trx);
       await m0098.down(trx);
       await m0097.down(trx);
       await m0096.down(trx);

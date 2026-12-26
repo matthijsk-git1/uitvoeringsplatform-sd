@@ -159,14 +159,15 @@ describe('wat de consulent kiest', () => {
 
 describe('de stand en de ondertekening', () => {
   it('volgen uit wat er is vastgelegd', () => {
-    const nee = { aangeboden: false, teruggestuurd: false, vastgesteld: false };
+    const nee = { aangeboden: false, teruggestuurd: false, vastgesteld: false, bekendgemaakt: false };
     expect(standVanBesluit({ ...nee, versie: 0 })).toBe('geen concept');
     expect(standVanBesluit({ ...nee, versie: 2 })).toBe('concept');
     expect(standVanBesluit({ ...nee, versie: 2, aangeboden: true })).toBe('wacht op vaststellen');
     // Ook als er na het terugsturen iets veranderde.
     expect(standVanBesluit({ ...nee, versie: 2, teruggestuurd: true })).toBe('teruggestuurd');
     expect(standVanBesluit({ ...nee, versie: 2, aangeboden: true, teruggestuurd: true })).toBe('teruggestuurd');
-    expect(standVanBesluit({ ...nee, versie: 2, vastgesteld: true })).toBe('vastgesteld');
+    expect(standVanBesluit({ ...nee, versie: 2, vastgesteld: true })).toBe('vastgesteld, nog te versturen');
+    expect(standVanBesluit({ ...nee, versie: 2, vastgesteld: true, bekendgemaakt: true })).toBe('bekendgemaakt');
   });
 
   it('wie voorbereidde, besluit niet zelf; terugsturen vraagt een reden', () => {

@@ -22,6 +22,7 @@ import { BijstandBeoordelen } from '../../application/bijstand-beoordelen.js';
 import { BijstandBerekenen } from '../../application/bijstand-berekenen.js';
 import { Bijstandsbesluiten } from '../../application/bijstandsbesluiten.js';
 import { BijstandsbesluitVoorbereiden } from '../../application/bijstandsbesluit-voorbereiden.js';
+import { BijstandsbesluitVersturen } from '../../application/bijstandsbesluit-versturen.js';
 import { bijstandsaanvraag, GeheugenInkomenswerk } from '../../application/geheugen-inkomenswerk.testhulp.js';
 import type { Inkomenswerktransacties } from '../../application/inkomenswerkopslag.js';
 import { InkomenswerkVerdelen } from '../../application/inkomenswerk-verdelen.js';
@@ -48,8 +49,9 @@ const inhoud = new GeheugenInhoudsopslag();
     { provide: BijstandsbesluitVoorbereiden, useValue: new BijstandsbesluitVoorbereiden(transacties, () => NU) },
     {
       provide: Bijstandsbesluiten,
-      useValue: new Bijstandsbesluiten(transacties, new GeheugenInhoudsopslag(), () => NU, 'proefversie'),
+      useValue: new Bijstandsbesluiten(transacties, new GeheugenInhoudsopslag(), () => NU, 'proefversie', randomUUID),
     },
+    { provide: BijstandsbesluitVersturen, useValue: new BijstandsbesluitVersturen(transacties, () => NU) },
   ],
 })
 class TestModule {}
@@ -331,6 +333,20 @@ describe('bijzondere bijstand in de werkplek, over HTTP', () => {
       status: 409,
       body: { reden: 'besluit vastgesteld' },
     });
+    // Karolien stemde niet in met het portaal: de brief gaat op de post, en met die dag is het besluit bekendgemaakt.
+    const verzending = `${pad}/besluit/verzending`;
+    expect(await vraag(verzending, await ivo(), { dag: '22-02-2027' })).toMatchObject({
+      status: 422,
+      body: { reden: 'verzenddag is geen datum' },
+    });
+    expect(await vraag(verzending, await ivo(), { dag: '2027-02-22' })).toMatchObject({
+      status: 200,
+      body: { stand: 'bekendgemaakt', bekendmaking: { kanaal: 'post', bezwaarTot: '2027-04-05' } },
+    });
+    expect(await vraag(verzending, await ivo(), { dag: '2027-02-22' })).toMatchObject({
+      status: 409,
+      body: { reden: 'al bekendgemaakt' },
+    });
   });
 
   it.each([
@@ -343,6 +359,7 @@ describe('bijzondere bijstand in de werkplek, over HTTP', () => {
     ['/ontvangst', 'POST', { soort: 'besluit van de Raad' }],
     ['/melding', 'POST', { gemeldOp: '01-02-2027', reden: 'Belde' }],
     ['/beoordeling', 'PUT', { versie: 0 }],
+    ['/besluit/verzending', 'POST', { dag: 'Belde' }],
     ['/besluit', 'PUT', { versie: 0, motivering: 'Belde', aanbieden: true }],
   ])('een verzoek op %s dat niet klopt geeft 400, zonder de waarde', async (pad, methode, body) => {
     const verzoek = { gezien: 3, bekendOp: '2027-02-22', vervangt: null, geldtVanaf: '2027-01-01', ...body };
@@ -365,6 +382,8 @@ describe('bijzondere bijstand in de werkplek, over HTTP', () => {
       expect((await vraag('/aanvragen/IA-1/besluit', bearer)).status).toBe(404);
       const concept = { versie: 0, rustOp: { beoordeling: 0, berekening: null, feit: 3 }, aanbieden: false };
       expect((await vraag('/aanvragen/IA-1/besluit', bearer, concept, 'PUT')).status).toBe(404);
+      const verzending = await vraag('/aanvragen/IA-1/besluit/verzending', bearer, { dag: '2027-02-22' });
+      expect(verzending.status).toBe(404);
       expect((await vraag('/besluiten', bearer)).status).toBe(403);
       expect((await vraag('/besluiten/IA-1', bearer)).status).toBe(404);
       expect((await vraag('/besluiten/IA-1/documenten/ID-1', bearer)).status).toBe(404);

@@ -147,7 +147,8 @@ export const BESLUITSTANDEN = [
   'concept',
   'wacht op vaststellen',
   'teruggestuurd',
-  'vastgesteld',
+  'vastgesteld, nog te versturen',
+  'bekendgemaakt',
 ] as const;
 export type Besluitstand = (typeof BESLUITSTANDEN)[number];
 
@@ -160,8 +161,10 @@ export function standVanBesluit(verloop: {
   /** Stuurde de besluitvormer precies die versie terug? */
   readonly teruggestuurd: boolean;
   readonly vastgesteld: boolean;
+  readonly bekendgemaakt: boolean;
 }): Besluitstand {
-  if (verloop.vastgesteld) return 'vastgesteld';
+  if (verloop.bekendgemaakt) return 'bekendgemaakt';
+  if (verloop.vastgesteld) return 'vastgesteld, nog te versturen';
   if (verloop.versie === 0) return 'geen concept';
   // Ook als er daarna iets verandert: de consulent hoort waarom het terugkwam, tot hij een nieuwe versie opslaat.
   if (verloop.teruggestuurd) return 'teruggestuurd';

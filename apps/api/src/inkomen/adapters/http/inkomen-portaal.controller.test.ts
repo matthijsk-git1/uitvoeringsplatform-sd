@@ -19,6 +19,7 @@ import { TESTINWONERS } from '../../../personen/adapters/testinwoners.js';
 import { GeheugenInhoudsopslag } from '../../../documentinhoud/application/geheugen-inhoudsopslag.testhulp.js';
 import { InkomensdocumentToevoegen } from '../../application/inkomensdocument-toevoegen.js';
 import { BijstandAanvragen } from '../../application/bijstand-aanvragen.js';
+import { BijstandInstemmen } from '../../application/bijstand-instemmen.js';
 import { EIGEN_BIJSTANDSAANVRAAG_VELDEN, EigenBijstandsaanvragen } from '../../application/eigen-bijstandsaanvragen.js';
 import { GeheugenInkomensopslag } from '../../application/geheugen-inkomensopslag.testhulp.js';
 import { InkomenPortaalController } from './inkomen-portaal.controller.js';
@@ -60,6 +61,7 @@ const inhoud = new GeheugenInhoudsopslag();
       ),
     },
     { provide: EigenBijstandsaanvragen, useValue: new EigenBijstandsaanvragen(transacties, () => NU) },
+    { provide: BijstandInstemmen, useValue: new BijstandInstemmen(transacties, () => NU) },
   ],
 })
 class TestModule {}
@@ -102,7 +104,12 @@ async function vraag(pad: string, token: string | undefined, body?: unknown) {
     },
     ...(body !== undefined && { body: JSON.stringify(body) }),
   });
-  return { status: antwoord.status, body: (await antwoord.json()) as unknown, kop: antwoord.headers };
+  const tekst = await antwoord.text();
+  return {
+    status: antwoord.status,
+    body: tekst === '' ? undefined : (JSON.parse(tekst) as unknown),
+    kop: antwoord.headers,
+  };
 }
 
 const AANVRAAG = {
@@ -218,6 +225,24 @@ describe('/portaal/inkomen', () => {
     expect(opslag.documenten).toEqual([]);
   });
 
+  it('later alsnog instemmen: 204, een tweede keer 409, en een ander krijgt 404 (R-060)', async () => {
+    const token = await inwoner('karolien');
+    const { id } = (await vraag('/aanvragen', token, { ...AANVRAAG, instemmingPortaal: false })).body as { id: string };
+    const pad = `/aanvragen/${id}/instemming`;
+    expect((await vraag(pad, await inwoner('karel'), {})).status).toBe(404);
+    expect(await vraag(`/aanvragen/${id}`, token)).toMatchObject({
+      body: { instemmingPortaal: false, kanNogInstemmen: true },
+    });
+    expect(await vraag(pad, token, {})).toMatchObject({ status: 204, body: undefined });
+    expect(await vraag(`/aanvragen/${id}`, token)).toMatchObject({
+      body: { instemmingPortaal: true, kanNogInstemmen: false },
+    });
+    expect(await vraag(pad, token, {})).toMatchObject({
+      status: 409,
+      body: { reden: 'al ingestemd' },
+    });
+  });
+
   it('een ander, een andere gemeente en een nummer dat niet bestaat geven precies dezelfde 404', async () => {
     const { body } = await vraag('/aanvragen', await inwoner('karolien'), AANVRAAG);
     const { id } = body as { id: string };
@@ -236,6 +261,7 @@ describe('/portaal/inkomen', () => {
     ['GET', '/aanvragen', undefined],
     ['GET', '/aanvragen/IA-1', undefined],
     ['POST', '/aanvragen/IA-1/documenten', { inhoud: 'JVBERi0=' }],
+    ['POST', '/aanvragen/IA-1/instemming', {}],
   ])('%s %s: zonder token 401, en voor een medewerker 403, ook van Inkomen zelf', async (_, pad, body) => {
     expect((await vraag(pad, undefined, body)).status).toBe(401);
     for (const rol of ['inkomensconsulent', 'consulent', 'beheerder']) {

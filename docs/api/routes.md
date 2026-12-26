@@ -311,13 +311,16 @@ Bijzondere bijstand, voor de eigen bijdrage bij een toevoeging (R-060 tot en met
   met het zaaknummer en de ontvangstbevestiging, ook voor wie buiten de route valt; 422 met `reden`: `gemeente niet ingesteld`, `geen geldig rekeningnummer`,
   `andere maand`, `grens gewijzigd` of `vermogen niet boven de grens`; 409 `al ontvangen` zoals bij een melding; 400 bij een extra veld)
 - `GET /portaal/inkomen/aanvragen` en `GET /portaal/inkomen/aanvragen/:id` (alleen wie aanvroeg; anders 404 zonder reden, met een auditregel). `beslissing` heeft `staatStil` zolang de gemeente op stukken
-  wacht; bij `:id` staat in `aanvulling` waar ze om vroeg, `uiterlijk` wanneer en wat er al is, of null
+  wacht; bij `:id` staat in `aanvulling` waar ze om vroeg, `uiterlijk` wanneer en wat er al is, of null.
+  `beslotenOp` is de dag van de laatste bekendmaking, of null; bij `:id` staan in `besluiten` de bekendgemaakte besluiten met de hele tekst, de berekening, `kanaal`, `bekendgemaaktOp` en `bezwaarTot`,
+  en zegt `kanNogInstemmen` of de inwoner nog voor het portaal kan kiezen
+- `POST /portaal/inkomen/aanvragen/:id/instemming` (later alsnog instemmen met berichten via het portaal, zonder inhoud; 204. 409 met `al ingestemd` of `al vastgesteld`, anders 404. Migratie 0099)
 - `POST /portaal/inkomen/aanvragen/:id/documenten` (een stuk bij de eigen aanvraag: `inhoud` als base64, optioneel `inzending` en `soort`: `besluit van de Raad` (ook zonder `soort`),
   `bewijs van inkomen` of `nota van de advocaat`, die laatste twee alleen als de gemeente erom vroeg, anders 422 `stuk niet gevraagd`; PDF, JPEG of
   PNG tot 5 MB; 201 met `id`, `soort` en `toegevoegdOp`; 422 met `reden`, 409 `al ontvangen`, anders 404). Het staat daarna zonder inhoud in `documenten` bij de aanvraag. De inhoud
   gaat naar de bucket van Inkomen, met de sleutel `inkomen_<gemeente>` (`OBJECTOPSLAG_INKOMEN_<NAAM>_PASSWORD`); zonder die geheimen start de API niet
 
-Stemde de inwoner in, dan staan de ontvangstbevestiging en de vraag om stukken (`aanvulling gevraagd`) ook in `GET /portaal/berichten`, met `domein` `inkomen` en `aanvraag`. De kennisgever mailt erover zonder te zeggen dat het om
+Stemde de inwoner in, dan staan de ontvangstbevestiging, de vraag om stukken (`aanvulling gevraagd`) en het `besluit` ook in `GET /portaal/berichten`, met `domein` `inkomen` en `aanvraag`. De kennisgever mailt erover zonder te zeggen dat het om
 bijstand gaat (ADR-0031, ADR-0050).
 
 Een foutmelding noemt nooit een bedrag of rekeningnummer.
@@ -355,15 +358,17 @@ Verdelen, oppakken en openen (R-072 van inkomen, ADR-0050; migratie 0092). Dezel
   wat er ontbreekt, zoals `parameters ontbreken` met de `namen`)
 - `POST /inkomen/aanvragen/:id/berekening` (hetzelfde, met `gezien` en de `bijstand` van de proefberekening op het scherm; geeft terug wat `GET` geeft, migratie 0094)
 - `GET /inkomen/aanvragen/:id/besluit` (het `voorstel` dat uit de beoordeling en de berekening volgt, het laatst opgeslagen concept met zijn `versie`, waar het op `rustOp`, de `stand`, wat er
-  `ontbreekt`, en de `tekst` van de brief; `veranderd` of `inrichtingVeranderd` als het daardoor opnieuw moet; R-068, migratie 0096)
+  `ontbreekt`, de `tekst` van de brief en de `bekendmaking` of null; `veranderd` of `inrichtingVeranderd` als het daardoor opnieuw moet; R-068, migratie 0096)
 - `PUT /inkomen/aanvragen/:id/besluit` (`versie` en `rustOp` van het scherm, `motivering`, `weigertOmDrempel`, `afwijking` met `bedrag` en `reden` of null, en `aanbieden`: meteen ter vaststelling. Geeft
   terug wat `GET` geeft, ook met `draagkrachtNu`. 409 met `besluit veranderd`, `onderbouwing veranderd`, `berekening nodig` of `berekening verouderd`; 422 met `onvolledig` en wat er `ontbreekt`, of `gemeente niet ingesteld`)
+- `POST /inkomen/aanvragen/:id/besluit/verzending` (de consulent van nu, voor een inwoner die niet voor het portaal koos: `dag`, waarop de brief op de post ging. Dat maakt het besluit bekend; geeft terug wat
+  `GET` geeft. 409 met `nog niet vastgesteld` of `al bekendgemaakt`; 422 met `verzenddag is geen datum`, `verzenddag in de toekomst` of `verzenddag voor het vaststellen`; R-068, migratie 0099)
 - `GET /inkomen/besluiten` (rol `inkomensbesluitvormer`: wat in de hele gemeente op vaststellen wacht, zonder inwoner en zonder bedrag)
-- `GET /inkomen/besluiten/:id` (de besluitvormer: de `versie`, de inwoner, de `tekst` van de brief, de beoordeling, de berekening en de documenten zonder inhoud; `houdtTegen` is `eigen zaak` als hij
+- `GET /inkomen/besluiten/:id` (de besluitvormer: de `versie`, de inwoner, de `tekst` van de brief, de beoordeling, de berekening en de documenten zonder inhoud; `kanaal` is `portaal` of `post`; `houdtTegen` is `eigen zaak` als hij
   eraan meewerkte. 404 als het niet, of niet meer, ter vaststelling ligt)
 - `GET /inkomen/besluiten/:id/documenten/:document` (de inhoud als bijlage, met een auditregel op het document)
-- `POST /inkomen/besluiten/:id/vaststellen` (`versie`; geeft het `kenmerk` en de `dagtekening`. Migratie 0097. Verbruikt in dezelfde transactie draagkracht; veranderde die intussen door een
-  ander besluit van dezelfde inwoner, dan 409 met `draagkracht veranderd` en `draagkrachtNogOver`. Het maakt het besluit nog niet bekend)
+- `POST /inkomen/besluiten/:id/vaststellen` (`versie`; geeft het `kenmerk`, de `dagtekening` en `bezwaarTot`. Migratie 0097. Verbruikt in dezelfde transactie draagkracht; veranderde die intussen door een
+  ander besluit van dezelfde inwoner, dan 409 met `draagkracht veranderd` en `draagkrachtNogOver`. Stemde de inwoner in met het portaal, dan is het besluit meteen bekendgemaakt; anders is `bezwaarTot` null tot de verzending)
 - `POST /inkomen/besluiten/:id/terugsturen` (`versie` en `reden`)
 
 Een feit en een raadsbesluit dragen ook `gezien` (het hoogste volgnummer op het scherm), `bekendOp` en `vervangt` (bij een correctie het volgnummer dat niet klopte, anders null). Schrijven

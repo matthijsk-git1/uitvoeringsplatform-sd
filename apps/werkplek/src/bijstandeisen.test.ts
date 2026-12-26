@@ -5,8 +5,8 @@ import { bijstandsfout, bijstandsstand } from './bijstandeisen';
 
 // Elke reden waarmee de API iets bij een aanvraag voor bijzondere bijstand weigert, heeft hier een tekst (ADR-0028). Als tekst gelezen, niet geïmporteerd:
 // de werkplek hangt niet aan de code van de API.
-const bronnen = ['domain', 'application'].flatMap((map) => {
-  const adres = new URL(`../../api/src/inkomen/${map}/`, import.meta.url);
+const bronnen = ['inkomen/domain', 'inkomen/application', 'kalender/domain'].flatMap((map) => {
+  const adres = new URL(`../../api/src/${map}/`, import.meta.url);
   return readdirSync(adres)
     .filter((b) => b.endsWith('.ts') && !b.endsWith('.test.ts'))
     .map((b) => readFileSync(new URL(b, adres), 'utf8'));

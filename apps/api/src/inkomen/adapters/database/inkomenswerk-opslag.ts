@@ -14,12 +14,15 @@ import {
   aanvragenVanInkomen,
   leesDocumenten,
   leesFeiten,
+  neemLock,
   schrijfBericht,
   schrijfFeiten,
+  vergrendelAanvraag,
   zonderDatabasefout,
 } from './inkomens-opslag.js';
 import { uitLijst } from './uit-lijst.js';
 import { leesAanvullingen, schrijfAanvulverzoek } from './aanvulling-opslag.js';
+import { heeftBesluit, schrijfBekendmaking } from './bekendmaking-opslag.js';
 import { leesLaatsteBerekening, schrijfBerekening } from './berekening-opslag.js';
 import { leesDraagkrachtperioden, schrijfDraagkrachtverbruik } from './draagkracht-opslag.js';
 import {
@@ -70,15 +73,13 @@ const antwoordUit = (antwoord: string | null, toelichting: string): Antwoord => 
 });
 
 function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Inkomenswerkopslag {
-  const vergrendel = async (sleutel: string) => {
-    await sql`select pg_advisory_xact_lock(hashtextextended(${sleutel}, 0))`.execute(trx);
-  };
+  const vergrendel = (sleutel: string) => neemLock(trx, sleutel);
   return {
     // Dezelfde sleutel als het beheer (`beheer-opslag.ts`, BE-T3).
     vergrendelTeam: (team) => vergrendel(`verdelen:${team}`),
     // Dezelfde sleutel als de trigger van migratie 0098.
     vergrendelInwoner: (persoon) => vergrendel(`inkomensinwoner:${persoon}`),
-    vergrendelAanvraag: (aanvraag) => vergrendel(`inkomensaanvraag:${aanvraag}`),
+    vergrendelAanvraag: (aanvraag) => vergrendelAanvraag(trx, aanvraag),
     aanvraag: async (id) => {
       const rij = await metToewijzing(trx).where('a.id', '=', id).executeTakeFirst();
       return rij && uitRij(rij);
@@ -262,13 +263,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Inkomenswerko
           )
           .execute()
       ).map(uitRij),
-    heeftBesluit: async (aanvraag) =>
-      (await trx
-        .selectFrom('inkomensbesluit')
-        .select('volgnummer')
-        .where('aanvraag', '=', aanvraag)
-        .limit(1)
-        .executeTakeFirst()) !== undefined,
+    heeftBesluit: (aanvraag) => heeftBesluit(trx, aanvraag),
     volgendKenmerknummer: async () => {
       const { rows } = await sql<{ nummer: string }>`select nextval('inkomensbesluitkenmerk_reeks') as nummer`.execute(
         trx,
@@ -276,6 +271,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Inkomenswerko
       return Number(rows[0]?.nummer);
     },
     voegInkomensbesluitToe: (besluit) => schrijfInkomensbesluit(trx, besluit),
+    voegBekendmakingToe: (bekendmaking) => schrijfBekendmaking(trx, bekendmaking),
     voegInkomensterugsturingToe: async (terugsturing) => schrijfInkomensterugsturing(trx, terugsturing),
     aanvullingen: (aanvragen) => leesAanvullingen(trx, aanvragen),
     voegAanvulverzoekToe: (aanvraag, actor, verzoek) => schrijfAanvulverzoek(trx, aanvraag, actor, verzoek),

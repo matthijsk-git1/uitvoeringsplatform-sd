@@ -32,6 +32,7 @@ import {
   type BesluitVoorDeConsulent,
   BijstandsbesluitVoorbereiden,
 } from '../../application/bijstandsbesluit-voorbereiden.js';
+import { BijstandsbesluitVersturen } from '../../application/bijstandsbesluit-versturen.js';
 import {
   type BijstandsbesluitInDeLijst,
   type BijstandsbesluitTerVaststelling,
@@ -121,6 +122,8 @@ const besluitSchema = z.strictObject({
   aanbieden: z.boolean(),
 });
 
+// De use case toetst of het een dag is (422 met een auditregel).
+const verzendSchema = z.strictObject({ dag: z.string().max(40) });
 const vaststelSchema = z.strictObject({ versie: z.int().min(1) });
 const terugstuurSchema = z.strictObject({ versie: z.int().min(1), reden: tekst });
 
@@ -150,6 +153,7 @@ export class InkomenWerkplekController {
     @Inject(BijstandAanvullen) private readonly aanvullen: BijstandAanvullen,
     @Inject(BijstandBerekenen) private readonly berekenen: BijstandBerekenen,
     @Inject(BijstandsbesluitVoorbereiden) private readonly voorbereiden: BijstandsbesluitVoorbereiden,
+    @Inject(BijstandsbesluitVersturen) private readonly versturen: BijstandsbesluitVersturen,
     @Inject(Bijstandsbesluiten) private readonly besluiten: Bijstandsbesluiten,
   ) {}
 
@@ -356,6 +360,20 @@ export class InkomenWerkplekController {
     const aanvraag = leesId(id);
     const { versie: gezien, rustOp, aanbieden, ...keuzes } = lees(besluitSchema, body);
     return metHttpFout(() => this.voorbereiden.slaOp(gebruiker, aanvraag, { gezien, rustOp, aanbieden, keuzes }));
+  }
+
+  /** De dag waarop de brief op de post ging: daarmee is het besluit bekendgemaakt (R-068). 409 als dat al is gebeurd of het nog niet is vastgesteld. */
+  @Post('aanvragen/:id/besluit/verzending')
+  @HttpCode(200)
+  @ToegangInUseCase()
+  legVerzendingVast(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('id') id: unknown,
+    @Body() body: unknown,
+  ): Promise<BesluitVoorDeConsulent> {
+    const aanvraag = leesId(id);
+    const { dag } = lees(verzendSchema, body);
+    return metHttpFout(() => this.versturen.legVerzendingVast(gebruiker, aanvraag, dag));
   }
 
   /** Wat op vaststellen wacht (R-068). */

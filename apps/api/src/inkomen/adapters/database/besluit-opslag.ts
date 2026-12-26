@@ -15,6 +15,7 @@ import {
   type Ondertekening,
   type VastgesteldBesluit,
 } from '../../domain/inkomensbesluit.js';
+import { leesBekendmaking } from './bekendmaking-opslag.js';
 import { uitLijst } from './uit-lijst.js';
 
 // Het voorbereiden van een besluit over bijzondere bijstand (migratie 0096), en het vaststellen of terugsturen (migratie 0097; R-068,
@@ -113,6 +114,7 @@ export async function leesBesluitstukken(
       },
     // De momentopname zoals `schrijfInkomensbesluit` haar opsloeg; niemand kan haar daarna wijzigen.
     besluit: besluit && (besluit.tekst as VastgesteldBesluit),
+    bekendmaking: await leesBekendmaking(trx, aanvraag, volgnummer),
     voorbereiders: [...new Set([...eerder, ...concepten, ...aanbiedingen].map((v) => v.actor))],
   };
 }

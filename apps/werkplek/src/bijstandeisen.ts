@@ -77,6 +77,16 @@ const VELDFOUTEN: Readonly<Record<string, Veldfout>> = {
     tekst: 'De functie of het mandaatbesluit voor de ondertekening ontbreekt. Neem contact op met beheer.',
   },
   'eigen zaak': { veld: 'aanbieden', tekst: 'Je werkte zelf aan deze aanvraag. Een ander stelt het besluit vast.' },
+  // Het besluit versturen (R-068).
+  'verzenddag is geen datum': { veld: 'verzenddag', tekst: 'Vul de dag in waarop de brief op de post ging.' },
+  'verzenddag in de toekomst': {
+    veld: 'verzenddag',
+    tekst: 'De dag ligt in de toekomst. Leg de verzending pas vast als de brief op de post is.',
+  },
+  'verzenddag voor het vaststellen': {
+    veld: 'verzenddag',
+    tekst: 'Op die dag was het besluit nog niet vastgesteld.',
+  },
   'motivering te lang': { veld: 'motivering', tekst: 'Deze motivering is te lang.' },
   'geen keuze over het drempelbedrag nodig': {
     veld: 'drempel',
@@ -110,6 +120,8 @@ const STAND_PAST_NIET: Readonly<Record<string, string>> = {
     'De gemeente veranderde de ondertekening van besluiten. De consulent biedt het besluit opnieuw aan.',
   teruggestuurd: 'Het besluit is al teruggestuurd naar de consulent.',
   'besluit vastgesteld': 'Het besluit is al vastgesteld.',
+  'nog niet vastgesteld': 'Het besluit is nog niet vastgesteld. Daarna kan de brief op de post.',
+  'al bekendgemaakt': 'Het besluit is al bekendgemaakt.',
   'berekening nodig': 'Leg eerst een berekening vast.',
   'berekening verouderd': 'De berekening is verouderd. Reken opnieuw en leg de nieuwe vast.',
   'feiten ontbreken': 'Er ontbreken gegevens. Reken opnieuw om te zien welke.',

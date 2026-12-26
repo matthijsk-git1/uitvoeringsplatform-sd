@@ -102,6 +102,11 @@ export async function bewaarToegang(trx: Trx): Promise<void> {
   await sql`create temp table jeugdtoewijzing_bewaard on commit drop as select * from public.jeugdtoewijzing`.execute(
     trx,
   );
+  await sql`create temp table inkomensaanvraag_bewaard on commit drop as select id, team from public.inkomensaanvraag`.execute(
+    trx,
+  );
+  await sql`create temp table inkomenstoewijzing_bewaard on commit drop as
+    select * from public.inkomenstoewijzing`.execute(trx);
 }
 
 /**
@@ -125,7 +130,7 @@ export async function vergelijkMetBackUp(trx: Trx, opties: ToegangOpties): Promi
   await sql`create temp table zaak_verhuisd on commit drop as
     select b.objecttype, b.object_id as id, bool_or(b.handeling = 'aan ander team overdragen') as ander_team
     from pg_temp.audit_bewaard b
-    where b.objecttype in ('melding', 'jeugdaanvraag')
+    where b.objecttype in ('melding', 'jeugdaanvraag', 'inkomensaanvraag')
       and b.handeling in ('toewijzen', 'herverdelen', 'overdragen', 'aan ander team overdragen')
       and not exists (select 1 from public.audit a where a.id = b.id)
     group by b.objecttype, b.object_id`.execute(trx);
@@ -256,6 +261,7 @@ async function zetTeamsTerug(trx: Trx): Promise<string[]> {
     where not exists (select 1 from public.team p where p.id = t.id) and t.id in (
       select b.team from pg_temp.melding_bewaard b join public.melding m on m.id = b.id
       union select b.team from pg_temp.jeugdaanvraag_bewaard b join public.jeugdaanvraag a on a.id = b.id
+      union select b.team from pg_temp.inkomensaanvraag_bewaard b join public.inkomensaanvraag a on a.id = b.id
       union select unnest(array[b.van_team, b.naar_team]) from pg_temp.wmotoewijzing_bewaard b
         join public.melding m on m.id = b.melding
       union select unnest(array[b.van_team, b.naar_team]) from pg_temp.jeugdtoewijzing_bewaard b
@@ -294,6 +300,42 @@ async function zetOpzij(
     update ${sql.table(`public.${objecttype}`)} m set team = ${team.id}
     from pg_temp.zaak_verhuisd z where z.id = m.id and ${verhuisd} returning m.id`.execute(trx);
   return { team: team.id, zaken: rows.map((r) => r.id) };
+}
+
+/**
+ * Inkomen, zoals Jeugd: het hoogste nummer geldt. Een aanvraag gaat hier niet naar een ander team (R-072 van inkomen), dus het team klopt al en er is
+ * geen trigger die aan de rij ervoor toetst.
+ */
+async function zetInkomenTerug(trx: Trx): Promise<{ readonly terug: string[]; readonly nagaan: string[] }> {
+  const { rows: historie } = await sql<{ id: string }>`
+    insert into public.inkomenstoewijzing
+    select b.* from pg_temp.inkomenstoewijzing_bewaard b
+    where exists (select 1 from public.inkomensaanvraag a where a.id = b.aanvraag)
+      and not exists (select 1 from public.inkomenstoewijzing t where t.aanvraag = b.aanvraag and t.nummer = b.nummer)
+    returning aanvraag as id`.execute(trx);
+  const { rows: alsnog } = await sql<{ id: string }>`
+    with ervoor as (
+      select distinct on (aanvraag) aanvraag, consulent from pg_temp.inkomenstoewijzing_bewaard
+      order by aanvraag, nummer desc),
+    nu as (
+      select distinct on (aanvraag) aanvraag, nummer, consulent from public.inkomenstoewijzing
+      order by aanvraag, nummer desc)
+    insert into public.inkomenstoewijzing (aanvraag, nummer, consulent, reden, toelichting, actor, tijdstip)
+    select nu.aanvraag, nu.nummer + 1, ervoor.consulent, 'anders', ${TOELICHTING_TOEWIJZING}, current_user, now()
+    from nu join ervoor on ervoor.aanvraag = nu.aanvraag
+    where ervoor.consulent <> nu.consulent
+    returning aanvraag as id`.execute(trx);
+  const { rows: nagaan } = await sql<{ id: string }>`
+    select distinct t.aanvraag as id from public.inkomenstoewijzing t
+    where case when exists (select 1 from pg_temp.inkomensaanvraag_bewaard b where b.id = t.aanvraag)
+      then not exists (select 1 from pg_temp.inkomenstoewijzing_bewaard b where b.aanvraag = t.aanvraag)
+      else exists (select 1 from pg_temp.zaak_verhuisd z where z.objecttype = 'inkomensaanvraag' and z.id = t.aanvraag) end
+    order by id`.execute(trx);
+  for (const { id } of nagaan) {
+    await sql`delete from public.inkomensoppakking where aanvraag = ${id}`.execute(trx);
+    await sql`delete from public.inkomenstoewijzing where aanvraag = ${id}`.execute(trx);
+  }
+  return { terug: [...historie, ...alsnog].map((r) => r.id), nagaan: nagaan.map((r) => r.id) };
 }
 
 /** Geeft per soort zaak wat er terug is en wat de teamleider opnieuw moet toewijzen. */
@@ -367,6 +409,7 @@ async function zetToewijzingenTerug(
     await sql`delete from public.jeugdtoewijzing where aanvraag = ${id}`.execute(trx);
   }
   const jeugdOpzij = await zetOpzij(trx, 'jeugdaanvraag');
+  const inkomen = await zetInkomenTerug(trx);
 
   for (const { team } of [...stand, ...jeugdstand]) metZaak.add(team);
   for (const { team, zaken } of [wmoOpzij, jeugdOpzij]) if (zaken.length > 0) metZaak.add(team);
@@ -375,19 +418,21 @@ async function zetToewijzingenTerug(
   const terug = {
     melding: uniek(ids([...historie, ...stand])),
     jeugdaanvraag: uniek(ids([...jeugd, ...jeugdstand, ...jeugdAlsnog])),
+    inkomensaanvraag: uniek(inkomen.terug),
   };
   const nagaan = {
     melding: uniek([...ids(wmoNagaan), ...wmoOpzij.zaken]),
     jeugdaanvraag: uniek([...ids(jeugdNagaan), ...jeugdOpzij.zaken]),
+    inkomensaanvraag: uniek(inkomen.nagaan),
   };
-  for (const objecttype of ['melding', 'jeugdaanvraag'] as const) {
+  for (const objecttype of ['melding', 'jeugdaanvraag', 'inkomensaanvraag'] as const) {
     for (const id of terug[objecttype]) await audit(HANDELING_TOEWIJZING_TERUG, objecttype, id);
     // Deze regel zegt ook dat het nummer is getoond: een aparte regel `raadplegen` voegt niets toe.
     for (const id of nagaan[objecttype]) await audit(HANDELING_TOEWIJZING_INGETROKKEN, objecttype, id);
   }
   return {
-    terug: terug.melding.length + terug.jeugdaanvraag.length,
-    nagaan: [...nagaan.jeugdaanvraag, ...nagaan.melding],
+    terug: terug.melding.length + terug.jeugdaanvraag.length + terug.inkomensaanvraag.length,
+    nagaan: [...nagaan.inkomensaanvraag, ...nagaan.jeugdaanvraag, ...nagaan.melding],
     teams: { terug: teamsTerug, metZaak: [...metZaak] },
   };
 }

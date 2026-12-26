@@ -163,6 +163,7 @@ describe('migratie 0091: berichten van Inkomen', () => {
     expect(rows.map((r) => r.recht)).toEqual([
       'inkomen inkomensbericht INSERT',
       'inkomen inkomensbericht SELECT',
+      'inkomen inkomenskennisgeving SELECT',
       'kennisgever inkomensbericht_voor_kennisgeving SELECT',
       'kennisgever inkomenskennisgeving INSERT',
       'kennisgever inkomenskennisgeving SELECT',

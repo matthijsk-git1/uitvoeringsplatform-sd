@@ -69,6 +69,9 @@ const TABELLEN: Readonly<Record<Domein, readonly string[]>> = {
     'inkomensbericht',
     'inkomenskennisgeving',
     'inkomensbericht_voor_kennisgeving',
+    'inkomenstoewijzing',
+    'inkomensoppakking',
+    'inkomen_open_werk',
   ],
   wmo: [
     'melding',

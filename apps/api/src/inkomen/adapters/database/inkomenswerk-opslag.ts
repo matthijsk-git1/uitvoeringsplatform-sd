@@ -1,0 +1,142 @@
+import { sql, type Transaction } from 'kysely';
+import { auditrij } from '../../../audit/audittrail.js';
+import type { Schema } from '../../../database/schema.js';
+import type { GemeenteId } from '../../../gemeente/gemeente.js';
+import type { GemeenteDatabases } from '../../../gemeente/gemeente-databases.js';
+import { personenopslagIn } from '../../../personen/adapters/database/personen-opslag.js';
+import type { Inkomenswerkopslag, Inkomenswerktransacties } from '../../application/inkomenswerkopslag.js';
+import { INKOMEN_TEAMROLLEN } from '../../domain/inkomensteam.js';
+import { aanvraagUit, aanvragenVanInkomen, leesDocumenten, leesFeiten, zonderDatabasefout } from './inkomens-opslag.js';
+
+// De tabellen van Inkomen voor de medewerkers (migratie 0092; R-072) in één transactie per gemeente, met de rol inkomen_<gemeente>. Alleen lezen en
+// toevoegen. Met een advisory lock per aanvraag wachten alle handelingen op elkaar.
+
+const metToewijzing = (trx: Transaction<Schema>) =>
+  aanvragenVanInkomen(trx)
+    .leftJoinLateral(
+      (eb) =>
+        eb
+          .selectFrom('inkomenstoewijzing as t')
+          .select(['t.nummer', 't.consulent'])
+          .whereRef('t.aanvraag', '=', 'a.id')
+          .orderBy('t.nummer', 'desc')
+          .limit(1)
+          .as('nu'),
+      (join) => join.onTrue(),
+    )
+    .leftJoin('inkomensoppakking as p', (join) =>
+      join.onRef('p.aanvraag', '=', 'a.id').onRef('p.nummer', '=', 'nu.nummer'),
+    )
+    .select(['nu.nummer as toewijzing', 'nu.consulent as consulent', 'p.nummer as opgepakt'])
+    .orderBy('a.id');
+
+type Rij = Awaited<ReturnType<ReturnType<typeof metToewijzing>['execute']>>[number];
+
+const uitRij = (rij: Rij) => ({
+  ...aanvraagUit(rij),
+  toewijzing:
+    rij.toewijzing === null || rij.consulent === null
+      ? null
+      : { nummer: rij.toewijzing, consulent: rij.consulent, opgepakt: rij.opgepakt !== null },
+});
+
+function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Inkomenswerkopslag {
+  const vergrendel = async (sleutel: string) => {
+    await sql`select pg_advisory_xact_lock(hashtextextended(${sleutel}, 0))`.execute(trx);
+  };
+  return {
+    // Dezelfde sleutel als het beheer (`beheer-opslag.ts`, BE-T3).
+    vergrendelTeam: (team) => vergrendel(`verdelen:${team}`),
+    vergrendelAanvraag: (aanvraag) => vergrendel(`inkomensaanvraag:${aanvraag}`),
+    aanvraag: async (id) => {
+      const rij = await metToewijzing(trx).where('a.id', '=', id).executeTakeFirst();
+      return rij && uitRij(rij);
+    },
+    aanvragenBij: async (consulent) =>
+      (await metToewijzing(trx).where('nu.consulent', '=', consulent).execute()).map(uitRij),
+    aanvragenInTeams: async (teams) =>
+      teams.length === 0
+        ? []
+        : (
+            await metToewijzing(trx)
+              .where('a.team', 'in', [...teams])
+              .execute()
+          ).map(uitRij),
+    teamsGeleidDoor: async (medewerker) =>
+      trx
+        .selectFrom('teamlid as l')
+        .innerJoin('team as t', 't.id', 'l.team')
+        .select(['t.id', 't.naam'])
+        .where('l.medewerker', '=', medewerker)
+        .where('l.rol', '=', INKOMEN_TEAMROLLEN.leidt)
+        .where('t.domein', '=', 'inkomen')
+        .execute(),
+    consulentenVan: async (teams) =>
+      teams.length === 0
+        ? []
+        : (
+            await trx
+              .selectFrom('teamlid as l')
+              .leftJoin('medewerker as m', 'm.id', 'l.medewerker')
+              .select(['l.team', 'l.medewerker', 'm.weergavenaam'])
+              .where('l.team', 'in', [...teams])
+              .where('l.rol', '=', INKOMEN_TEAMROLLEN.behandelt)
+              .execute()
+          ).map((r) => ({ team: r.team, id: r.medewerker, naam: r.weergavenaam })),
+    openKennisgevingen: async (teams) =>
+      teams.length === 0
+        ? []
+        : (
+            await trx
+              .selectFrom('inkomensbericht as b')
+              .innerJoin('inkomensaanvraag as a', 'a.id', 'b.aanvraag')
+              .select(['b.aanvraag', 'a.zaaknummer', 'b.toegankelijk_op'])
+              .where('a.team', 'in', [...teams])
+              .where(({ exists, not, selectFrom }) =>
+                not(
+                  exists(
+                    selectFrom('inkomenskennisgeving as k')
+                      .select('k.bericht')
+                      .whereRef('k.bericht', '=', 'b.id')
+                      .where('k.uitkomst', '<>', 'mislukt'),
+                  ),
+                ),
+              )
+              .execute()
+          ).map((b) => ({
+            zaak: b.aanvraag,
+            zaaknummer: b.zaaknummer,
+            toegankelijkOp: b.toegankelijk_op.toISOString(),
+          })),
+    voegToewijzingToe: async (toewijzing) => {
+      await trx.insertInto('inkomenstoewijzing').values(toewijzing).execute();
+    },
+    voegOppakkingToe: async (aanvraag, nummer, tijdstip) => {
+      await trx.insertInto('inkomensoppakking').values({ aanvraag, nummer, tijdstip }).execute();
+    },
+    wieIs: (persoon) => personenopslagIn(trx).wieIs(persoon),
+    feiten: (aanvraag) => leesFeiten(trx, aanvraag),
+    documenten: (aanvraag) => leesDocumenten(trx, aanvraag),
+    schrijfAudit: async (regel) => {
+      await trx.insertInto('audit').values(auditrij(gemeente, regel)).execute();
+    },
+  };
+}
+
+/** Geef de verbindingen van de rol inkomen_<gemeente> mee; de app-rol heeft geen recht op deze tabellen. */
+export class InkomenswerkOpslag implements Inkomenswerktransacties {
+  readonly #databases: Pick<GemeenteDatabases, 'voor'>;
+
+  constructor(databases: Pick<GemeenteDatabases, 'voor'>) {
+    this.#databases = databases;
+  }
+
+  async binnen<T>(gemeente: GemeenteId, werk: (opslag: Inkomenswerkopslag) => Promise<T>): Promise<T> {
+    return zonderDatabasefout(() =>
+      this.#databases
+        .voor(gemeente)
+        .transaction()
+        .execute((trx) => werk(opslagIn(trx, gemeente))),
+    );
+  }
+}

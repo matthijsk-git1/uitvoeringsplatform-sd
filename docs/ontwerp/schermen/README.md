@@ -1334,6 +1334,10 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Werkvoorraad bijzondere bijstand, 2027-000007 opgepakt: het bericht erboven, en de aanvraag is in behandeling, zonder knop](werkplek/bijstand-werkvoorraad--opgepakt.png)
 
+#### De stand van het besluit: teruggestuurd, wacht op vaststellen, en bekendgemaakt onderaan
+
+![Werkvoorraad bijzondere bijstand, De stand van het besluit: teruggestuurd, wacht op vaststellen, en bekendgemaakt onderaan](werkplek/bijstand-werkvoorraad--besluiten.png)
+
 #### Er is geen aanvraag aan jou toegewezen
 
 ![Werkvoorraad bijzondere bijstand, Er is geen aanvraag aan jou toegewezen](werkplek/bijstand-werkvoorraad--leeg.png)
@@ -1501,6 +1505,48 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 #### Een ander besluit verbruikte daarna draagkracht: hoeveel er nog over is, en waar het bleef
 
 ![Bijzondere bijstand berekenen, Een ander besluit verbruikte daarna draagkracht: hoeveel er nog over is, en waar het bleef](werkplek/bijstand-berekening--draagkracht-veranderd.png)
+
+### Besluit over bijzondere bijstand voorbereiden
+
+#### Het voorstel uit de berekening; de motivering is nog leeg en er is nog geen brief
+
+![Besluit over bijzondere bijstand voorbereiden, Het voorstel uit de berekening; de motivering is nog leeg en er is nog geen brief](werkplek/bijstand-besluit--voorstel.png)
+
+#### Een opgeslagen concept, met de brief zoals ze wordt
+
+![Besluit over bijzondere bijstand voorbereiden, Een opgeslagen concept, met de brief zoals ze wordt](werkplek/bijstand-besluit--concept.png)
+
+#### De kosten komen niet boven het drempelbedrag uit: aanbieden zonder keuze en motivering kan niet
+
+![Besluit over bijzondere bijstand voorbereiden, De kosten komen niet boven het drempelbedrag uit: aanbieden zonder keuze en motivering kan niet](werkplek/bijstand-besluit--drempelkeuze.png)
+
+#### De gemeente wijkt af van haar beleid en kent meer toe dan berekend, met de reden
+
+![Besluit over bijzondere bijstand voorbereiden, De gemeente wijkt af van haar beleid en kent meer toe dan berekend, met de reden](werkplek/bijstand-besluit--afwijking.png)
+
+#### Een voorstel om af te wijzen op een gegeven van de gemeente: laat de inwoner misschien eerst reageren
+
+![Besluit over bijzondere bijstand voorbereiden, Een voorstel om af te wijzen op een gegeven van de gemeente: laat de inwoner misschien eerst reageren](werkplek/bijstand-besluit--afwijzen.png)
+
+#### Aangeboden: een ander stelt het vast
+
+![Besluit over bijzondere bijstand voorbereiden, Aangeboden: een ander stelt het vast](werkplek/bijstand-besluit--aangeboden.png)
+
+#### Teruggestuurd door de besluitvormer, met de reden
+
+![Besluit over bijzondere bijstand voorbereiden, Teruggestuurd door de besluitvormer, met de reden](werkplek/bijstand-besluit--teruggestuurd.png)
+
+#### Een ander besluit verbruikte draagkracht: eerst opnieuw rekenen
+
+![Besluit over bijzondere bijstand voorbereiden, Een ander besluit verbruikte draagkracht: eerst opnieuw rekenen](werkplek/bijstand-besluit--verouderd.png)
+
+#### Vastgesteld, en de inwoner koos niet voor het portaal: de brief afdrukken en de verzending vastleggen
+
+![Besluit over bijzondere bijstand voorbereiden, Vastgesteld, en de inwoner koos niet voor het portaal: de brief afdrukken en de verzending vastleggen](werkplek/bijstand-besluit--versturen.png)
+
+#### Bekendgemaakt in het portaal, met de laatste dag voor bezwaar
+
+![Besluit over bijzondere bijstand voorbereiden, Bekendgemaakt in het portaal, met de laatste dag voor bezwaar](werkplek/bijstand-besluit--bekendgemaakt.png)
 
 ### Contactmoment
 

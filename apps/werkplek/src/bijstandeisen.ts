@@ -78,13 +78,13 @@ const VELDFOUTEN: Readonly<Record<string, Veldfout>> = {
   },
   'eigen zaak': { veld: 'aanbieden', tekst: 'Je werkte zelf aan deze aanvraag. Een ander stelt het besluit vast.' },
   // Het besluit versturen (R-068).
-  'verzenddag is geen datum': { veld: 'verzenddag', tekst: 'Vul de dag in waarop de brief op de post ging.' },
+  'verzenddag is geen datum': { veld: 'dag', tekst: 'Vul de dag in waarop de brief op de post ging.' },
   'verzenddag in de toekomst': {
-    veld: 'verzenddag',
+    veld: 'dag',
     tekst: 'De dag ligt in de toekomst. Leg de verzending pas vast als de brief op de post is.',
   },
   'verzenddag voor het vaststellen': {
-    veld: 'verzenddag',
+    veld: 'dag',
     tekst: 'Op die dag was het besluit nog niet vastgesteld.',
   },
   'motivering te lang': { veld: 'motivering', tekst: 'Deze motivering is te lang.' },

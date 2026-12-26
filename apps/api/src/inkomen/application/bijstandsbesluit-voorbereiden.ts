@@ -17,6 +17,7 @@ import {
   ontbreektInBesluit,
   type VastgesteldBesluit,
 } from '../domain/inkomensbesluit.js';
+import { inwonerVan } from './bijstand-behandelen.js';
 import { InkomensinvoerGeweigerd, InkomensstandPastNiet, vergrendelOpgepakte } from './bijstand-beoordelen.js';
 import { BEOORDELEN, type EigenAanvraag, leesBijEigenAanvraag, werkOnderLock } from './eigen-aanvraag.js';
 import {
@@ -47,6 +48,8 @@ export interface BesluitVoorDeConsulent extends Besluitkeuzes {
   readonly aanvraag: string;
   /** Het zaaknummer (R-051 van wmo-melding). */
   readonly zaaknummer: string;
+  /** De naam van de inwoner, want de consulent drukt de brief af. */
+  readonly aan: string;
   readonly stand: Besluitstand;
   /** 0 als er nog niets is opgeslagen. */
   readonly versie: number;
@@ -78,6 +81,7 @@ export interface BesluitVoorDeConsulent extends Besluitkeuzes {
 export const BESLUIT_VOORBEREIDEN_VELDEN = [
   'aanvraag',
   'zaaknummer',
+  'aan',
   'stand',
   'versie',
   'opgeslagenOp',
@@ -177,6 +181,7 @@ export async function toonBesluit(
   return {
     aanvraag: aanvraag.id,
     zaaknummer: aanvraag.zaaknummer,
+    aan: (await inwonerVan(opslag, aanvraag)).naam,
     stand: overzicht.stand,
     versie: concept?.versie ?? 0,
     opgeslagenOp: concept?.tijdstip ?? null,

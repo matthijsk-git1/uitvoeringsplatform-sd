@@ -10,7 +10,7 @@ import { Schermkop } from './Schermkop';
 import { type Bijstandswerkvoorraad, haalBijstandswerkvoorraad, pakBijstandsaanvraagOp } from './bff/inkomen';
 import { useFocusNa } from './focus-na';
 import { datum } from './opmaak';
-import { besluitUiterlijk } from './opmaak-bijstand';
+import { besluitUiterlijk, werkstand } from './opmaak-bijstand';
 import './werkvoorraad.css';
 
 // De werkvoorraad van de inkomensconsulent (R-072 van inkomen): de aanvragen die nu aan jou zijn toegewezen, wat het eerst besloten moet zijn
@@ -81,7 +81,9 @@ export function BijstandswerkvoorraadScherm() {
             <Paragraph>Er zijn geen aanvragen voor bijzondere bijstand aan jou toegewezen.</Paragraph>
           ) : (
             <>
-              <p className="werkvoorraad__volgorde">Op volgorde van de uiterste datum van het besluit.</p>
+              <p className="werkvoorraad__volgorde">
+                Op volgorde van de uiterste datum van het besluit. Wat besloten is, staat onderaan.
+              </p>
               <Tabel
                 variant="overzicht"
                 bijschrift="Werkvoorraad bijzondere bijstand: aanvragen op volgorde van de uiterste datum van het besluit"
@@ -96,9 +98,9 @@ export function BijstandswerkvoorraadScherm() {
                     <time key="ontvangen" dateTime={a.datumVanOntvangst}>
                       {datum(a.datumVanOntvangst)}
                     </time>,
-                    besluitUiterlijk(a.beslissing),
+                    a.besluit === 'bekendgemaakt' ? 'besloten' : besluitUiterlijk(a.beslissing),
                     <span key="stand" className="werkvoorraad__status">
-                      {a.stand}
+                      {werkstand(a)}
                     </span>,
                     a.buitenDeRoute.length === 0 ? 'geen' : 'buiten de route',
                     a.stand === 'toegewezen' && (

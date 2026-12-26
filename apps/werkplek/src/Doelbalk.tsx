@@ -247,6 +247,14 @@ export const DOELEN = {
     uitleg: 'Je rekent uit welk deel van de kosten de inwoner zelf draagt (Participatiewet, art. 35 lid 1).',
     audit: 'Openen, rekenen en vastleggen komen met dit doel in de audittrail, zonder bedragen.',
   },
+  // `GET .../besluit`, opslaan en aanbieden (bijstandsbesluit-voorbereiden.ts), en de verzending per post (bijstandsbesluit-versturen.ts). Nagekeken op
+  // 2026-12-26.
+  bijstandsbesluitVoorbereiden: {
+    code: 'bijstand beoordelen',
+    uitleg:
+      'Je bereidt het besluit over bijzondere bijstand voor (Participatiewet, art. 35 lid 1). Een ander stelt het vast.',
+    audit: 'Openen, opslaan, aanbieden en versturen komen met dit doel in de audittrail, zonder bedrag of motivering.',
+  },
   bijstandteam: {
     code: 'inkomen werk verdelen',
     uitleg:

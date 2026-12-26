@@ -8,12 +8,14 @@ import { naamVan } from '../../personen/domain/naam.js';
 import { type Antwoorden, antwoordenUit } from '../domain/aanvraagformulier.js';
 import { type Aanvulling, type Beslissing, beslissingOver } from '../domain/aanvulling.js';
 import type { Inkomensdocumentsoort } from '../domain/document.js';
+import type { Besluitstand } from '../domain/inkomensbesluit.js';
 import { feitenVoorDeBeoordeling, type Inkomensfeit } from '../domain/inkomensfeit.js';
 import { buitenDeRouteNu, type RedenBuitenDeRoute } from '../domain/route.js';
 import { type Inkomensstand, opBeslisdatum, standVan } from '../domain/toewijzen.js';
 import { InkomensaanvraagNietGevonden } from './aanvrager.js';
 import { type AanvullingVoorDeConsulent, leesAanvulling, toonAanvulling } from './bijstand-aanvullen.js';
 import { BEOORDELEN, CONSULENT, eigenAanvraag, leesBijEigenAanvraag, werkOnderLock } from './eigen-aanvraag.js';
+import { leesBesluit } from './inkomensbesluitstukken.js';
 import { auditregelVanMedewerker, GeenInkomensrol, heeftDoel, type Inkomensmedewerker } from './inkomensmedewerker.js';
 import type { Inkomensdocument } from './inkomensopslag.js';
 import type { AanvraagMetToewijzing, Inkomenswerkopslag, Inkomenswerktransacties } from './inkomenswerkopslag.js';
@@ -31,6 +33,8 @@ export interface BijstandswerkRegel {
   readonly stand: Inkomensstand;
   /** Waarom de consulent deze aanvraag buiten het systeem behandelt (R-062); leeg als ze in de route past. */
   readonly buitenDeRoute: readonly RedenBuitenDeRoute[];
+  /** Hoe het met het besluit staat (R-068), zoals teruggestuurd of nog te versturen. */
+  readonly besluit: Besluitstand;
 }
 
 export interface DocumentBijDeAanvraag {
@@ -65,6 +69,7 @@ export const BIJSTANDSWERK_VELDEN = [
   'beslissing',
   'stand',
   'buitenDeRoute',
+  'besluit',
 ] as const satisfies readonly (keyof BijstandswerkRegel)[];
 export const BIJSTANDSZAAK_VELDEN = [
   ...BIJSTANDSWERK_VELDEN,
@@ -125,6 +130,7 @@ function regelVan(
   aanvraag: AanvraagMetToewijzing,
   feiten: readonly Inkomensfeit[],
   aanvulling: Aanvulling | undefined,
+  besluit: Besluitstand,
   vandaag: Kalenderdatum,
 ): BijstandswerkRegel {
   const { leefvorm } = feitenVoorDeBeoordeling(feiten, aanvraag.datumVanOntvangst, vandaag);
@@ -135,8 +141,22 @@ function regelVan(
     beslissing: beslissingOver(aanvraag.datumVanOntvangst, aanvulling, vandaag),
     stand: standVan(aanvraag.toewijzing),
     buitenDeRoute: buitenDeRouteNu(aanvraag.buitenDeRoute, leefvorm?.leefvorm ?? null),
+    besluit,
   };
 }
+
+/** Wie nog niets oppakte, bereidde ook niets voor. */
+const besluitstandVan = async (
+  opslag: Inkomenswerkopslag,
+  aanvraag: AanvraagMetToewijzing,
+  vandaag: Kalenderdatum,
+): Promise<Besluitstand> =>
+  standVan(aanvraag.toewijzing) === 'in behandeling'
+    ? (await leesBesluit(opslag, aanvraag, vandaag)).stand
+    : 'geen concept';
+
+/** Een bekendgemaakt besluit heeft geen beslistermijn meer: dat staat onderaan. */
+const isBesloten = ({ besluit }: BijstandswerkRegel): number => Number(besluit === 'bekendgemaakt');
 
 export class BijstandBehandelen {
   constructor(
@@ -155,9 +175,12 @@ export class BijstandBehandelen {
       const aanvullingen = await opslag.aanvullingen(aanvragen.map((a) => a.id));
       const regels: BijstandswerkRegel[] = [];
       for (const aanvraag of aanvragen) {
-        regels.push(regelVan(aanvraag, await opslag.feiten(aanvraag.id), aanvullingen.get(aanvraag.id), vandaag));
+        const besluit = await besluitstandVan(opslag, aanvraag, vandaag);
+        regels.push(
+          regelVan(aanvraag, await opslag.feiten(aanvraag.id), aanvullingen.get(aanvraag.id), besluit, vandaag),
+        );
       }
-      regels.sort(opBeslisdatum);
+      regels.sort((a, b) => isBesloten(a) - isBesloten(b) || opBeslisdatum(a, b));
       for (const { id } of regels) {
         await opslag.schrijfAudit(auditregelVanMedewerker(consulent, 'raadplegen', id, BEOORDELEN));
       }
@@ -173,7 +196,7 @@ export class BijstandBehandelen {
       const aanvulling = await leesAanvulling(opslag, id);
       const vandaag = dagInNederland(this.nu());
       const zaak: BijstandszaakVoorDeConsulent = {
-        ...regelVan(aanvraag, feiten, aanvulling, vandaag),
+        ...regelVan(aanvraag, feiten, aanvulling, await besluitstandVan(opslag, aanvraag, vandaag), vandaag),
         inwoner: await inwonerVan(opslag, aanvraag),
         antwoorden: antwoordenUit(feiten),
         instemmingPortaal: aanvraag.instemmingPortaalOp !== null,

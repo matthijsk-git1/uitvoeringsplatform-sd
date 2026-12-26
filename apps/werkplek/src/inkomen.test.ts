@@ -10,7 +10,22 @@ import {
   TOEVOEGINGSOORTEN,
   VRAGEN,
 } from './bff/bijstandsbeoordeling';
-import { AANVULSTANDEN, BIJSTANDSSTANDEN, DOCUMENTSOORTEN, LEEFVORMEN, REDENEN_BUITEN_DE_ROUTE } from './bff/inkomen';
+import {
+  AFWIJZINGSGRONDEN,
+  BEKENDMAKINGSKANALEN,
+  BESLUITDELEN,
+  MAX_AFWIJKREDEN,
+  MAX_MOTIVERING,
+  VOORSTELREDENEN,
+} from './bff/bijstandsbesluit';
+import {
+  AANVULSTANDEN,
+  BESLUITSTANDEN,
+  BIJSTANDSSTANDEN,
+  DOCUMENTSOORTEN,
+  LEEFVORMEN,
+  REDENEN_BUITEN_DE_ROUTE,
+} from './bff/inkomen';
 
 // De vaste waarden van de werkplek zijn die van de API (ADR-0028). Als tekst gelezen, niet geïmporteerd: de werkplek hangt niet aan de code van de API.
 const domein = (bestand: string) =>
@@ -35,6 +50,11 @@ describe('de vaste waarden van bijzondere bijstand', () => {
     ['beoordeling', 'ANTWOORDEN', ANTWOORDEN],
     ['raadsbesluit', 'TOEVOEGINGSOORTEN', TOEVOEGINGSOORTEN],
     ['raadsbesluit', 'Raadsbesluitsignaal', RAADSBESLUITSIGNALEN],
+    ['inkomensbesluit', 'AFWIJZINGSGRONDEN', AFWIJZINGSGRONDEN],
+    ['inkomensbesluit', 'BESLUITSTANDEN', BESLUITSTANDEN],
+    ['inkomensbesluit', 'Besluitdeel', BESLUITDELEN],
+    ['inkomensbesluit', 'Voorstelreden', VOORSTELREDENEN],
+    ['bekendmaking', 'BEKENDMAKINGSKANALEN', BEKENDMAKINGSKANALEN],
   ])('%s: %s', (bestand, naam, keuzes) => {
     expect([...keuzes]).toEqual(waarden(bestand, naam));
   });
@@ -48,7 +68,9 @@ describe('de vaste waarden van bijzondere bijstand', () => {
   it.each([
     ['beoordeling', 'MAX_TOELICHTING', MAX_TOELICHTING],
     ['bijstandsberekening', 'MAX_HERKOMST', MAX_HERKOMST],
+    ['inkomensbesluit', 'MAX_MOTIVERING', MAX_MOTIVERING],
+    ['inkomensbesluit', 'MAX_AFWIJKREDEN', MAX_AFWIJKREDEN],
   ])('%s: %s', (bestand, naam, grens) => {
-    expect(domein(bestand)).toContain(`export const ${naam} = ${grens};`);
+    expect(domein(bestand).replace(/(?<=\d)_(?=\d)/g, '')).toContain(`export const ${naam} = ${grens};`);
   });
 });

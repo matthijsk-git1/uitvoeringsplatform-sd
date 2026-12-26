@@ -19,6 +19,7 @@ export const bijstandszaak: Bijstandszaak = {
   },
   stand: 'toegewezen',
   buitenDeRoute: [],
+  besluit: 'geen concept',
   inwoner: { naam: 'Nora Synthetisch', leeftijd: 34 },
   antwoorden: {
     leefvorm: 'alleen',
@@ -77,3 +78,13 @@ export const bijstandszaakStukkenPerPost: Bijstandszaak = {
   instemmingPortaal: false,
   aanvulling: aanvullingPerPost,
 };
+
+/** Het besluit is vastgesteld; de consulent stuurt de brief nog per post. */
+export const bijstandszaakNogTeVersturen: Bijstandszaak = {
+  ...bijstandszaakInBehandeling,
+  instemmingPortaal: false,
+  besluit: 'vastgesteld, nog te versturen',
+};
+
+/** Het besluit is bekendgemaakt: er loopt geen beslistermijn meer. */
+export const bijstandszaakBesloten: Bijstandszaak = { ...bijstandszaakInBehandeling, besluit: 'bekendgemaakt' };

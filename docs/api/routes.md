@@ -329,7 +329,7 @@ Een foutmelding noemt nooit een bedrag of rekeningnummer.
 
 Verdelen, oppakken en openen (R-072 van inkomen, ADR-0050; migratie 0092). Dezelfde module en databaserol als het portaal hierboven.
 
-- `GET /inkomen/werkvoorraad` (rol `inkomensconsulent`: alleen wat nu aan jou is toegewezen, op uiterste beslisdatum)
+- `GET /inkomen/werkvoorraad` (rol `inkomensconsulent`: alleen wat nu aan jou is toegewezen, op uiterste beslisdatum; met de stand van het `besluit`, en wat bekendgemaakt is onderaan)
 - `GET /inkomen/teams` (rol `inkomensteamleider`: de eigen teams van Inkomen met consulenten en aanvragen, zonder inwoner, bedragen, rekeningnummer of waarom een aanvraag buiten de
   route valt; in `emailNietVerstuurd` de aanvragen waarbij de e-mail na 48 uur nog niet weg is)
 - `GET /inkomen/aanvragen/:id` (de consulent van nu: de inwoner, de antwoorden, de documenten zonder inhoud, de `aanvulling` of null en waarom de aanvraag buiten de route
@@ -357,7 +357,7 @@ Verdelen, oppakken en openen (R-072 van inkomen, ADR-0050; migratie 0092). Dezel
   vraagt, of null; legt niets vast. Het antwoord is `soort` `berekend` met de `berekening`, of
   wat er ontbreekt, zoals `parameters ontbreken` met de `namen`)
 - `POST /inkomen/aanvragen/:id/berekening` (hetzelfde, met `gezien` en de `bijstand` van de proefberekening op het scherm; geeft terug wat `GET` geeft, migratie 0094)
-- `GET /inkomen/aanvragen/:id/besluit` (het `voorstel` dat uit de beoordeling en de berekening volgt, het laatst opgeslagen concept met zijn `versie`, waar het op `rustOp`, de `stand`, wat er
+- `GET /inkomen/aanvragen/:id/besluit` (de naam van de inwoner in `aan`, voor de brief; het `voorstel` dat uit de beoordeling en de berekening volgt, het laatst opgeslagen concept met zijn `versie`, waar het op `rustOp`, de `stand`, wat er
   `ontbreekt`, de `tekst` van de brief en de `bekendmaking` of null; `veranderd` of `inrichtingVeranderd` als het daardoor opnieuw moet; R-068, migratie 0096)
 - `PUT /inkomen/aanvragen/:id/besluit` (`versie` en `rustOp` van het scherm, `motivering`, `weigertOmDrempel`, `afwijking` met `bedrag` en `reden` of null, en `aanbieden`: meteen ter vaststelling. Geeft
   terug wat `GET` geeft, ook met `draagkrachtNu`. 409 met `besluit veranderd`, `onderbouwing veranderd`, `berekening nodig` of `berekening verouderd`; 422 met `onvolledig` en wat er `ontbreekt`, of `gemeente niet ingesteld`)

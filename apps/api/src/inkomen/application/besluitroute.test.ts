@@ -22,6 +22,8 @@ import {
 } from './bijstandsbesluiten.js';
 import { bijstandsaanvraag, FEITEN_VAN_NORA, GeheugenInkomenswerk } from './geheugen-inkomenswerk.testhulp.js';
 import { BijstandAanvullen } from './bijstand-aanvullen.js';
+import { BijstandBehandelen } from './bijstand-behandelen.js';
+import { BijstandsbesluitVersturen } from './bijstandsbesluit-versturen.js';
 import { GeheugenInhoudsopslag } from '../../documentinhoud/application/geheugen-inhoudsopslag.testhulp.js';
 import { GeenInkomensrol, type Inkomensmedewerker } from './inkomensmedewerker.js';
 
@@ -83,6 +85,7 @@ beforeEach(async () => {
     () => 'IB-1',
   );
   opslag.aanvragen = [{ gemeente: 'vlietdorp', aanvraag: bijstandsaanvraag('IA-1') }];
+  opslag.personen = { 'p-nora': { voornamen: 'Nora', achternaam: 'Synthetisch', geboortedatum: '1992-02-09' } };
   opslag.toewijzingen = [
     { aanvraag: 'IA-1', nummer: 1, consulent: 'u-ivo', reden: null, toelichting: null, actor: 'u-tessa', tijdstip: NU },
   ];
@@ -106,6 +109,7 @@ describe('voorbereiden en aanbieden (R-068)', () => {
     const eerst = await voorbereiden.inzien(IVO, 'IA-1');
     expect(Object.keys(eerst).sort()).toEqual([...BESLUIT_VOORBEREIDEN_VELDEN].sort());
     expect(eerst).toMatchObject({
+      aan: 'Nora Synthetisch',
       stand: 'geen concept',
       versie: 0,
       voorstel: { soort: 'toekenning', bedrag: 4_996 },
@@ -368,6 +372,33 @@ describe('vaststellen en terugsturen (R-068)', () => {
     // Wie nog naar de vorige versie kijkt, stelt de nieuwe niet vast.
     await expect(besluiten.stelVast(INES, 'IA-1', 1)).rejects.toEqual(geweigerd('besluit veranderd'));
     expect(await besluiten.stelVast(INES, 'IA-1', 2)).toMatchObject({ kenmerk: 'B-2027-000001' });
+  });
+
+  it('de werkvoorraad en de aanvraag noemen de stand van het besluit; wat bekendgemaakt is, staat onderaan', async () => {
+    const zaken = new BijstandBehandelen(opslag, inhoud, () => NU);
+    const standen = async () => (await zaken.werkvoorraad(IVO)).map((r) => [r.id, r.besluit]);
+    opslag.aanvragen.push({
+      gemeente: 'vlietdorp',
+      aanvraag: bijstandsaanvraag('IA-2', { datumVanOntvangst: kalenderdatum('2027-02-15') }),
+    });
+    opslag.toewijzingen = opslag.toewijzingen.flatMap((t) => [t, { ...t, aanvraag: 'IA-2' }]);
+    opslag.feiten['IA-2'] = FEITEN_VAN_NORA;
+    expect(await standen()).toEqual([
+      ['IA-1', 'geen concept'],
+      ['IA-2', 'geen concept'],
+    ]);
+    await biedAan();
+    await besluiten.stuurTerug(INES, 'IA-1', 1, 'De nota ontbreekt');
+    expect((await standen())[0]).toEqual(['IA-1', 'teruggestuurd']);
+    expect((await zaken.inzien(IVO, 'IA-1')).besluit).toBe('teruggestuurd');
+    await biedAan(1);
+    await besluiten.stelVast(INES, 'IA-1', 2);
+    expect((await standen())[0]).toEqual(['IA-1', 'vastgesteld, nog te versturen']);
+    await new BijstandsbesluitVersturen(opslag, () => NU).legVerzendingVast(IVO, 'IA-1', '2027-02-22');
+    expect(await standen()).toEqual([
+      ['IA-2', 'geen concept'],
+      ['IA-1', 'bekendgemaakt'],
+    ]);
   });
 
   it.each([

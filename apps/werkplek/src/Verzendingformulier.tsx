@@ -15,6 +15,8 @@ export const VERZENDDAG = 'verzenddag';
 
 export function Verzendingformulier({
   verstuurd,
+  gevolg = 'Vanaf de dag erna loopt de termijn van zes weken voor bezwaar, en de aanbieder krijgt dan pas de toewijzing.',
+  variant,
   bezig,
   fout,
   mededeling,
@@ -24,6 +26,9 @@ export function Verzendingformulier({
 }: {
   /** Wat er is verstuurd, zoals "het besluit". */
   verstuurd: string;
+  /** Wat er na de verzending gebeurt. */
+  gevolg?: string;
+  variant?: 'overzicht';
   bezig: boolean;
   fout: string | undefined;
   mededeling?: ReactNode;
@@ -48,11 +53,8 @@ export function Verzendingformulier({
   }
 
   return (
-    <Kaart titel="Verzending vastleggen">
-      <Paragraph>
-        Leg dit vast als de brief op de post is. Vanaf de dag erna loopt de termijn van zes weken voor bezwaar, en de
-        aanbieder krijgt dan pas de toewijzing.
-      </Paragraph>
+    <Kaart titel="Verzending vastleggen" {...(variant && { variant })}>
+      <Paragraph>Leg dit vast als de brief op de post is. {gevolg}</Paragraph>
       {mededeling}
       <form ref={formulier} noValidate onSubmit={vastleggen} aria-label="Verzending">
         <div data-veld="dag">

@@ -56,8 +56,11 @@ sql_proef() { sql_beheer "gemeente_$proef_gemeente" "$1"; }
 
 proef_willekeurig() { od -An -N8 -tx1 /dev/urandom | tr -d ' \n'; }
 
-# De rollen per gemeente, uit dezelfde lijst als het init-script (ADR-0050).
-mapfile -t proef_rollen <"$(dirname "${BASH_SOURCE[0]}")/../../infra/compose/init/rollen-per-gemeente.txt"
+# De rollen per gemeente, uit dezelfde lijst als het init-script (ADR-0050). Zonder mapfile en ^^: bash 3.2 op macOS (ADR-0021).
+proef_rollen=()
+while read -r rol; do proef_rollen+=("$rol"); done <"$(dirname "${BASH_SOURCE[0]}")/../../infra/compose/init/rollen-per-gemeente.txt"
+unset rol
+proef_wachtwoordvariabele() { echo "$1_$2_PASSWORD" | tr '[:lower:]' '[:upper:]'; } # rol, gemeente
 
 # Een wegwerpgemeente herstelproef_<willekeurig>: database gemeente_<naam> en per rol uit de lijst <rol>_<naam>, met een
 # wegwerpwachtwoord. De migraties leiden de rollen af uit current_database(); een andere databasenaam kan dus niet. Zet $proef_gemeente en de
@@ -70,7 +73,7 @@ proef_maak_gemeente() { # [naam]
   for rol in "${proef_rollen[@]}"; do
     opdrachten+=(-c "create role ${rol}_$proef_gemeente login password '$wachtwoord'"
       -c "grant connect on database gemeente_$proef_gemeente to ${rol}_$proef_gemeente")
-    export "${rol^^}_${proef_gemeente^^}_PASSWORD=$wachtwoord"
+    export "$(proef_wachtwoordvariabele "$rol" "$proef_gemeente")=$wachtwoord"
   done
   pg psql -X -q -v ON_ERROR_STOP=1 -d postgres "${opdrachten[@]}" || proef_fout "wegwerpgemeente maken"
   export GEMEENTEN="$proef_gemeente"

@@ -199,7 +199,8 @@ for paar in "vlietdorp heuvelstad" "heuvelstad vlietdorp"; do
   # Elke andere rol uit de lijst (ADR-0012, ADR-0050) komt ook alleen bij de eigen gemeente.
   while read -r rol; do
     [ "$rol" = app ] && continue
-    uitkomst=$(psql_als "${rol}_$1" "${rol^^}_${1^^}_PASSWORD" "gemeente_$2" </dev/null)
+    variabele=$(echo "${rol}_$1_PASSWORD" | tr '[:lower:]' '[:upper:]')
+    uitkomst=$(psql_als "${rol}_$1" "$variabele" "gemeente_$2" </dev/null)
     if echo "$uitkomst" | grep -q "does not have CONNECT privilege"; then
       ok "${rol}_$1 wordt geweigerd bij gemeente_$2"
     else

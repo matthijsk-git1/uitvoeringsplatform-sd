@@ -209,15 +209,15 @@ secret() { k -n "$NS" create secret generic "$@" >/dev/null; }
 secret postgres-beheer --from-literal=POSTGRES_ADMIN_USER=beheer --from-literal=POSTGRES_ADMIN_PASSWORD="$(geheim)"
 # Per databaserol een eigen Secret met een wachtwoord per gemeente (ADR-0012, ADR-0050), zodat een pod alleen de rollen krijgt die hij nodig heeft:
 # database-gemeenten voor de app-rol, en database-<rol> voor elke andere.
-mapfile -t rollen <infra/compose/init/rollen-per-gemeente.txt
-for rol in "${rollen[@]}"; do
+# De lijst op 3, zodat een commando in de lus er niet uit leest. Geen mapfile: bash 3.2 op macOS (ADR-0021).
+while read -r rol <&3; do
   wachtwoorden=()
   for gemeente in "${GEMEENTEN[@]}"; do
     wachtwoorden+=("--from-literal=$(hoofdletters "$rol")_$(hoofdletters "$gemeente")_PASSWORD=$(geheim)")
   done
   if [ "$rol" = app ]; then naam=database-gemeenten; else naam="database-$rol"; fi
   secret "$naam" "${wachtwoorden[@]}"
-done
+done 3<infra/compose/init/rollen-per-gemeente.txt
 # Het geheim waarmee de API de sleutel van een kind uitrekent (Jeugd, ADR-0043, optie 2A); alleen voor de API.
 secret kindsleutel --from-literal=KINDSLEUTEL_GEHEIM="$(geheim)"
 # De objectopslag (ADR-0030): de sleutel beheer voor de migratie en vernietig.sh, de sleutel register voor herstel.sh (alleen

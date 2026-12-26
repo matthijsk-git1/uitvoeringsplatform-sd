@@ -79,7 +79,7 @@ KENNISGEVER_ZUIDSTAD_PASSWORD="" rollen 1 --voer-uit
 geval "noemt de variabele die ontbreekt" "$(telt KENNISGEVER_ZUIDSTAD_PASSWORD)" 1
 
 # Een gemeente zonder database houdt de andere niet op.
-for rol in "${proef_rollen[@]}"; do export "${rol^^}_NERGENS_PASSWORD=geheim-van-nergens"; done
+for rol in "${proef_rollen[@]}"; do export "$(proef_wachtwoordvariabele "$rol" nergens)=geheim-van-nergens"; done
 GEMEENTEN=nergens,zuidstad rollen 1 --voer-uit
 geval "de andere gemeente gaat door" "$(telt 'zuidstad: was er al')" "$aantal"
 geval "geen wachtwoord in de uitvoer" "$(telt geheim-van-nergens)" 0

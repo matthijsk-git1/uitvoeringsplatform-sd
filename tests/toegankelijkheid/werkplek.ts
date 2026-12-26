@@ -1,6 +1,7 @@
 import { AxeBuilder } from '@axe-core/playwright';
 import type { Page, Request } from 'playwright';
 import { legVast, nieuwScenario } from '../drivers/context.ts';
+import { BeheerInkomenstestgegevensViaDeDatabase } from '../drivers/database/inkomenstestgegevens.ts';
 import { BeheerTestgegevensViaDeDatabase, sluitDatabases } from '../drivers/database/testgegevens-via-de-database.ts';
 import {
   bewaarSporen,
@@ -161,6 +162,7 @@ try {
   // de lidmaatschappen van de testteams, zodat de teamwerkvoorraad van Tara niet groeit (#275).
   try {
     await beheer.ruimOp();
+    await new BeheerInkomenstestgegevensViaDeDatabase().ruimOp();
   } finally {
     await sluitDatabases();
   }

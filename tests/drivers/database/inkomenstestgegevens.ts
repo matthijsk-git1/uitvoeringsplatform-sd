@@ -29,7 +29,18 @@ export async function laatAanvragenVoorBijstandToeAlsTestgegeven(gemeente: strin
     .values({ id: INKOMENSTEAM, naam: 'Team Inkomen', domein: 'inkomen' })
     .onConflict((c) => c.column('id').doNothing())
     .execute();
-  await db.updateTable('gemeente_instelling').set({ inkomensteam: INKOMENSTEAM }).execute();
+  // Zonder functie en mandaatbesluit biedt niemand een besluit aan (R-068); wat er al staat, blijft.
+  await db
+    .updateTable('gemeente_instelling')
+    .set((eb) => ({
+      inkomensteam: INKOMENSTEAM,
+      inkomen_functie: eb.fn.coalesce('inkomen_functie', eb.val('teammanager Inkomen')),
+      inkomen_mandaatbesluit: eb.fn.coalesce(
+        'inkomen_mandaatbesluit',
+        eb.val('Mandaatbesluit Inkomen 2027 (synthetisch)'),
+      ),
+    }))
+    .execute();
   // De stand op de eerste dag van de maand telt (R-065).
   const peildag = `${dagInNederland().slice(0, 7)}-01`;
   const grens = { naam: 'vermogensgrens alleenstaande', niveau: 'landelijk', eenheid: 'centen' } as const;

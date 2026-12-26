@@ -3,6 +3,7 @@ import {
   type BijstandBevestigd,
   type Bijstandskeuzes,
   type Bijstandsstuk,
+  type GelezenBesluit,
   type GevraagdeStukken,
   VraagBijstandInHetPortaal,
 } from '../../dsl/poorten-inkomen.ts';
@@ -31,6 +32,17 @@ interface Gevraagd {
   uiterlijk: string;
   stukken: { soort: string; ontvangenOp: string | null }[];
 }
+
+/** Een bekendgemaakt besluit, voor zover de drivers het lezen; bij de aanvraag en in het bericht dezelfde velden. */
+interface Besluit {
+  besluit: string;
+  motivering: string;
+  bezwaarTot: string;
+}
+const gelezen = ({ besluit, motivering, bezwaarTot }: Besluit): GelezenBesluit => ({
+  tekst: `${besluit}\n${motivering}`,
+  bezwaarTot,
+});
 
 export class VraagBijstandInHetPortaalViaDeApi extends VraagBijstandInHetPortaal {
   readonly #verzoek: Verzoek;
@@ -118,12 +130,25 @@ export class VraagBijstandInHetPortaalViaDeApi extends VraagBijstandInHetPortaal
     );
   }
 
+  async besluitBij(aanvraag: string): Promise<GelezenBesluit | null> {
+    const { besluiten } = await gelukt<{ besluiten: Besluit[] }>(this.#verzoek, 'GET', aanvraagpad(aanvraag));
+    const laatste = besluiten.at(-1);
+    return laatste === undefined ? null : gelezen(laatste);
+  }
+
+  async besluitberichtBij(aanvraag: string): Promise<GelezenBesluit | null> {
+    const inhoud = await this.#bericht<Besluit>(aanvraag, 'besluit');
+    return inhoud && gelezen(inhoud);
+  }
+
   async vraagOmStukkenBij(aanvraag: string): Promise<string | null> {
     return (await this.#bericht<{ uiterlijk: string }>(aanvraag, 'aanvulling gevraagd'))?.uiterlijk ?? null;
   }
 }
 
 const werkpad = (aanvraag: string, deel = ''): string => `/inkomen/aanvragen/${encodeURIComponent(aanvraag)}${deel}`;
+
+const besluitpad = (aanvraag: string, deel = ''): string => `/inkomen/besluiten/${encodeURIComponent(aanvraag)}${deel}`;
 
 export class BehandelBijstandViaDeApi extends BehandelBijstand {
   readonly #verzoek: Verzoek;
@@ -155,5 +180,67 @@ export class BehandelBijstandViaDeApi extends BehandelBijstand {
 
   async antwoordOpAanvraag(aanvraag: string): Promise<string> {
     return alsTekst(await this.#verzoek('GET', werkpad(aanvraag)));
+  }
+
+  /** Nee op de eerste vraag: daar stopt de beoordeling, en er is niets te rekenen. */
+  protected async beoordeelGeenKosten(aanvraag: string, toelichting: string): Promise<void> {
+    const open = { antwoord: null, toelichting: '' };
+    await gelukt(this.#verzoek, 'PUT', werkpad(aanvraag, '/beoordeling'), {
+      versie: 0,
+      kosten: { antwoord: 'nee', toelichting },
+      noodzaak: open,
+      omstandigheden: open,
+      uitzondering: open,
+    });
+  }
+
+  async biedAfwijzingAan(aanvraag: string, toelichting: string, motivering: string): Promise<void> {
+    await this.beoordeelGeenKosten(aanvraag, toelichting);
+    const { versie, rustOp } = await gelukt<{ versie: number; rustOp: object }>(
+      this.#verzoek,
+      'GET',
+      werkpad(aanvraag, '/besluit'),
+    );
+    await gelukt(this.#verzoek, 'PUT', werkpad(aanvraag, '/besluit'), {
+      versie,
+      rustOp,
+      motivering,
+      weigertOmDrempel: null,
+      afwijking: null,
+      aanbieden: true,
+    });
+  }
+
+  /** De versie die de besluitvormer ziet. */
+  async #versie(aanvraag: string): Promise<number> {
+    return (await gelukt<{ versie: number }>(this.#verzoek, 'GET', besluitpad(aanvraag))).versie;
+  }
+
+  async stelBesluitVast(aanvraag: string): Promise<void> {
+    const versie = await this.#versie(aanvraag);
+    await gelukt(this.#verzoek, 'POST', besluitpad(aanvraag, '/vaststellen'), { versie });
+  }
+
+  /** Zonder eerst te lezen: wie het niet mag, ziet ook de versie niet. */
+  async antwoordOpVaststellen(aanvraag: string): Promise<string> {
+    return alsTekst(await this.#verzoek('POST', besluitpad(aanvraag, '/vaststellen'), { versie: 1 }));
+  }
+
+  async stuurBesluitTerug(aanvraag: string, reden: string): Promise<void> {
+    const versie = await this.#versie(aanvraag);
+    await gelukt(this.#verzoek, 'POST', besluitpad(aanvraag, '/terugsturen'), { versie, reden });
+  }
+
+  async redenVanTerugsturen(aanvraag: string): Promise<string | null> {
+    const { teruggestuurd } = await gelukt<{ teruggestuurd: { reden: string } | null }>(
+      this.#verzoek,
+      'GET',
+      werkpad(aanvraag, '/besluit'),
+    );
+    return teruggestuurd?.reden ?? null;
+  }
+
+  async legVerzendingVast(aanvraag: string, dag: string): Promise<void> {
+    await gelukt(this.#verzoek, 'POST', werkpad(aanvraag, '/besluit/verzending'), { dag });
   }
 }

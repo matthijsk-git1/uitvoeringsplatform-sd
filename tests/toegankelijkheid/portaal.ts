@@ -4,7 +4,10 @@ import { TESTINWONERS } from '../../apps/api/src/personen/adapters/testinwoners.
 import { maakTijdelijkeInwoner, verwijderTijdelijkeGebruikers } from '../drivers/api/aanmelden.ts';
 import { ONBEKEND_BSN } from '../drivers/bsn.ts';
 import { legVast, omgeving, uniekId } from '../drivers/context.ts';
-import { laatAanvragenVoorBijstandToeAlsTestgegeven } from '../drivers/database/inkomenstestgegevens.ts';
+import {
+  BeheerInkomenstestgegevensViaDeDatabase,
+  laatAanvragenVoorBijstandToeAlsTestgegeven,
+} from '../drivers/database/inkomenstestgegevens.ts';
 import {
   berichtBijVerslagAlsTestgegeven,
   deelDocumentAlsTestgegeven,
@@ -324,6 +327,8 @@ try {
   await sluitBrowser();
   try {
     await verwijderTijdelijkeGebruikers();
+    // De leden van het team van Inkomen (LES-0011), zoals bij de werkplek.
+    await new BeheerInkomenstestgegevensViaDeDatabase().ruimOp();
   } finally {
     await sluitDatabases();
   }

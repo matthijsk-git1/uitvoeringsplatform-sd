@@ -1,5 +1,11 @@
 import type { Page } from 'playwright';
-import type { BijstandBevestigd, Bijstandskeuzes, Bijstandsstuk, GevraagdeStukken } from '../../dsl/poorten-inkomen.ts';
+import type {
+  BijstandBevestigd,
+  Bijstandskeuzes,
+  Bijstandsstuk,
+  GelezenBesluit,
+  GevraagdeStukken,
+} from '../../dsl/poorten-inkomen.ts';
 import {
   BehandelBijstandViaDeApi,
   BESLUIT_VAN_DE_RAAD,
@@ -11,7 +17,7 @@ import { pad, sessieVan, waardeBij } from './sessie.ts';
 import { logIn, logInInHetPortaal } from './werk-via-de-browser.ts';
 
 // Browserdriver van Inkomen (ADR-0006): aanvragen, het besluit van de Raad toevoegen, en de eigen aanvraag en de berichten lezen in het portaal; om stukken
-// vragen in de werkplek. Wat een scenario alleen klaarzet (toewijzen, oppakken), gaat door de BFF heen met de sessie van de browser, zoals bij Jeugd.
+// vragen, een afwijzing aanbieden en een besluit vaststellen in de werkplek. Wat een scenario alleen klaarzet (toewijzen, oppakken), gaat door de BFF heen met de sessie van de browser, zoals bij Jeugd.
 
 const EIGEN_AANVRAAG = '/bijstand/aanvragen';
 const datums = async (pagina: Page) => ({
@@ -132,6 +138,31 @@ export class VraagBijstandInHetPortaalViaDeBrowser extends VraagBijstandInHetPor
     );
     return pagina && kalenderdatum(await waardeBij(pagina, 'Sturen tot en met'));
   }
+
+  override async besluitBij(aanvraag: string): Promise<GelezenBesluit | null> {
+    const pagina = await this.#aanvraag(aanvraag);
+    const besluit = pagina.getByRole('heading', { level: 2, name: 'Het besluit van de gemeente' });
+    return (await besluit.count()) === 0 ? null : leesBesluit(pagina);
+  }
+
+  override async besluitberichtBij(aanvraag: string): Promise<GelezenBesluit | null> {
+    const pagina = await this.#bericht(
+      /^Besluit op uw aanvraag voor bijzondere bijstand van /,
+      'Besluit op uw aanvraag voor bijzondere bijstand',
+      'Bekijk uw aanvraag',
+      aanvraag,
+    );
+    return pagina && leesBesluit(pagina);
+  }
+}
+
+/** De tekst van het besluit op dit scherm, met de laatste dag voor bezwaar. */
+async function leesBesluit(pagina: Page): Promise<GelezenBesluit> {
+  const bezwaar = await pagina.getByText(/^Bezwaar maken kan tot en met /).innerText();
+  return {
+    tekst: await pagina.getByRole('main').innerText(),
+    bezwaarTot: kalenderdatum(/tot en met (.+)\.$/.exec(bezwaar.trim())?.[1] ?? ''),
+  };
 }
 
 /** Hoe het scherm een stuk noemt. */
@@ -162,6 +193,31 @@ export class BehandelBijstandViaDeBrowser extends BehandelBijstandViaDeApi {
     await pagina
       .getByRole('status')
       .getByText(/^De vraag om stukken staat in het portaal van de inwoner\./)
+      .waitFor();
+  }
+
+  /** De beoordeling gaat met de sessie van de browser; het besluit voorbereiden en aanbieden via het scherm. */
+  override async biedAfwijzingAan(aanvraag: string, toelichting: string, motivering: string): Promise<void> {
+    await this.beoordeelGeenKosten(aanvraag, toelichting);
+    const pagina = await this.#sessie.pagina();
+    await pagina.goto(this.#sessie.url(pad('/bijstand/aanvragen', aanvraag)));
+    await pagina.getByRole('link', { name: 'Besluit', exact: true }).click();
+    await pagina.getByText('Afwijzen: de inwoner heeft deze kosten niet', { exact: true }).waitFor();
+    await pagina.getByLabel('Motivering').fill(motivering);
+    await pagina.getByRole('button', { name: 'Ter vaststelling aanbieden' }).click();
+    await pagina.getByRole('status').getByText('Het besluit is aangeboden. Een ander stelt het vast.').waitFor();
+  }
+
+  /** Vanuit de lijst: daar begint een besluitvormer. */
+  override async stelBesluitVast(aanvraag: string): Promise<void> {
+    const pagina = await this.#sessie.pagina();
+    await pagina.goto(this.#sessie.url('/bijstand/besluiten'));
+    await pagina.locator(`a[href="${pad('/bijstand/besluiten', aanvraag)}"]`).click();
+    await pagina.getByRole('button', { name: 'Vaststellen en bekendmaken', exact: true }).click();
+    await pagina.getByRole('button', { name: 'Ja, vaststellen en bekendmaken' }).click();
+    await pagina
+      .getByRole('status')
+      .getByText(/^Het besluit is vastgesteld en bekendgemaakt op /)
       .waitFor();
   }
 }

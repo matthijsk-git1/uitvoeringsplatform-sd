@@ -88,7 +88,13 @@ interface Schema {
   verdeelregel_wijk: { regel: string; versie: number; wijkcode: string; consulent: string };
   /** Zonder domein is een team van de Wmo (migratie 0044, ADR-0042). */
   team: { id: string; naam: string; domein?: string };
-  gemeente_instelling: { jeugdteam: string | null; inkomensteam: string | null };
+  gemeente_instelling: {
+    jeugdteam: string | null;
+    inkomensteam: string | null;
+    /** Wie besluiten van Inkomen ondertekent (R-068 van inkomen, migratie 0096). */
+    inkomen_functie: string | null;
+    inkomen_mandaatbesluit: string | null;
+  };
   /** De bedragen van Inkomen (ADR-0048, migratie 0088). */
   parameter: {
     id: Generated<number>;

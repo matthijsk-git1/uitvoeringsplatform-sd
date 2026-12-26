@@ -286,7 +286,8 @@ for gemeente in $gemeenten; do
   vlietdorp    imke       teamleider van Team Inkomen: in de werkplek elke aanvraag voor bijzondere bijstand, zonder de
                           inwoner of de bedragen, om toe te wijzen of te herverdelen
   vlietdorp    ivo        inkomensconsulent in Team Inkomen: ziet een aanvraag pas als imke haar toewijst; ilona ook
-  vlietdorp    ines       inkomensbesluitvormer, en udo uitkeringsadministrateur: nog zonder scherm
+  vlietdorp    ines       inkomensbesluitvormer: stelt een besluit over bijzondere bijstand vast dat ivo of ilona aanbood
+  vlietdorp    udo        uitkeringsadministrateur: nog zonder scherm
   vlietdorp    kees       inwoner: in het portaal melden, en vanaf 1 januari 2027 bijzondere bijstand aanvragen (de landelijke bedragen
                           beginnen dan)
   vlietdorp    bram       beheerder (ADR-0035): in de werkplek Teams en medewerkers (/beheer), geen werkvoorraad

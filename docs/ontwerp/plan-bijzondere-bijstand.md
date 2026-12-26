@@ -182,7 +182,7 @@ AUD-103 (partner en huishouden) hoeft niet voor deze route: die is er alleen voo
 I5 is te groot voor één pull request en gaat in vijf delen: 5a verdelen, oppakken en openen; 5b beoordelen en feiten vastleggen; 5c de berekening; 5d om aanvulling vragen;
 5e de schermen in de werkplek, in twee pull requests: eerst de werkvoorraad, het team en de aanvraag, daarna beoordelen, rekenen en om stukken vragen. De vraag om stukken
 van 5d staat al in het portaal. [P]
-Twee dingen schuiven door [P]. Het scenario waarin de consulent rekent, komt met I6: de rekenregels gelden vanaf 1 januari 2027 en de API leest de echte klok (ADR-0015). De bedragen
+Twee dingen schuiven door [P]. Het scenario waarin de consulent rekent, kan pas vanaf 1 januari 2027: dan gaan de rekenregels in, en de API leest de echte klok (ADR-0015). De bedragen
 en het beleid op het beheerscherm Inrichting komen met I10; tot dan staan ze bij elke berekening, met hun bron.
 
 - I2 bestaat uit twee pull requests: eerst de lijst met rollen en het commando, zonder nieuwe rol; daarna de rol `inkomen_<gemeente>` en de audit per domein.
@@ -195,7 +195,8 @@ en het beleid op het beheerscherm Inrichting komen met I10; tot dan staan ze bij
   haar eigen periode. Ook het commando dat elke bewaarde berekening narekent (ADR-0048) komt met I6, want dan rust er voor het eerst een besluit op. Welk doel bij zijn auditregels hoort, is dan nog te
   kiezen. Tot dan toetsen `bijstandsberekening.test.ts` en `inkomenswerk.integratie.test.ts` dat narekenen hetzelfde geeft. [P]
 - I6 bestaat uit meer delen, elk een pull request [P]: 6a het besluit voorbereiden en aanbieden, in de API; 6b vaststellen en terugsturen; 6c de draagkrachtperiode en het verbruik; 6d bekendmaken, met
-  later alsnog instemmen met het portaal, eerst in de API en daarna in het portaal; 6e de schermen van de medewerker, met het scenario waarin wordt gerekend. De functie en het mandaatbesluit voor Inkomen komen met 6a in het inrichtingsbestand, en staan op het
+  later alsnog instemmen met het portaal, eerst in de API en daarna in het portaal; 6e de schermen van de medewerker, eerst die van de consulent en daarna die van de besluitvormer, met het scenario van aanvraag tot besluit. Dat scenario eindigt in een
+  afwijzing om de kosten, want daarvoor hoeft niemand te rekenen. De functie en het mandaatbesluit voor Inkomen komen met 6a in het inrichtingsbestand, en staan op het
   beheerscherm Inrichting.
 - De bouw rust op de voorstellen in [`open-vragen.md`](../context/inkomen/open-vragen.md). Ze gelden als keuze voor het ontwerp. Een jurist en een uitkeringsadministrateur
   hebben ze nog niet bevestigd; dat moet vóór gebruik met echte gegevens.

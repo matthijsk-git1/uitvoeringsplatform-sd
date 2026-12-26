@@ -18,6 +18,7 @@ import { GezagBehandelen } from './application/gezag-behandelen.js';
 import { JeugdtoewijzingVeranderd, JeugdwerkVerdelen } from './application/jeugdwerk-verdelen.js';
 import { JeugddocumentenBehandelen } from './application/jeugddocumenten-consulent.js';
 import { JeugdaanvraagNietGevonden, type Jeugdmedewerker } from './application/jeugdmedewerker.js';
+import type { Jeugdwerkopslag } from './application/jeugdwerkopslag.js';
 import { JeugdzakenBehandelen } from './application/jeugdzaken-behandelen.js';
 
 // Behandelen en verdelen bij Jeugd op een echte database (R-041 in docs/context/jeugd/regels.md; migratie 0046), met de
@@ -117,6 +118,35 @@ const toewijzingen = () =>
     .orderBy('nummer')
     .execute();
 
+/** Een andere transactie met de lock op de aanvraag, en zo nodig op het team; ze doet haar werk pas na `laatDoor`. */
+async function metLock(
+  opTeam: boolean,
+  werkMetLock: (opslag: Jeugdwerkopslag) => Promise<void>,
+): Promise<{ readonly klaar: Promise<void>; readonly laatDoor: () => void }> {
+  let laatDoor = () => {};
+  const wacht = new Promise<void>((ok) => (laatDoor = ok));
+  let heeftLock = () => {};
+  const gelockt = new Promise<void>((ok) => (heeftLock = ok));
+  const klaar = new JeugdwerkOpslag(databases).binnen(VLIETDORP, async (opslag) => {
+    if (opTeam) await opslag.vergrendelTeam(team);
+    await opslag.vergrendelAanvraag(aanvraag);
+    heeftLock();
+    await wacht;
+    await werkMetLock(opslag);
+  });
+  await gelockt;
+  return { klaar, laatDoor };
+}
+
+const totIemandWacht = () =>
+  expect
+    .poll(async () => {
+      const { rows } = await sql<{ n: string }>`select count(*) n from pg_stat_activity
+        where datname = current_database() and cardinality(pg_blocking_pids(pid)) > 0`.execute(beheer);
+      return Number(rows[0]?.n);
+    })
+    .toBeGreaterThan(0);
+
 describe('behandelen en verdelen op een echte database', () => {
   it('boven het team de aanvragen waarbij de e-mail na 48 uur niet weg is, tot de kennisgever klaar is (R-037, AUD-045)', async () => {
     // In een verre toekomst, met een klok die nog verder staat: een draaiende kennisgever raakt het bericht niet aan.
@@ -201,6 +231,90 @@ describe('behandelen en verdelen op een echte database', () => {
     ]);
   });
 
+  it('naar een ander Jeugdteam: niemand van het oude team kan er nog bij, en het nieuwe team wijst zelf toe, zonder reden (AUD-017)', async () => {
+    const oost = `jeugd-oost-${run}`;
+    const JUDITH: Jeugdmedewerker = { id: `u-judith-${run}`, gemeente: VLIETDORP, rollen: ['jeugdteamleider'] };
+    const JANNES: Jeugdmedewerker = { id: `u-jannes-${run}`, gemeente: VLIETDORP, rollen: ['jeugdconsulent'] };
+    await beheer.insertInto('team').values({ id: oost, naam: 'Jeugd Oost', domein: 'jeugd' }).execute();
+    await beheer
+      .insertInto('teamlid')
+      .values([
+        { team: oost, medewerker: JUDITH.id, rol: 'jeugdteamleider' },
+        { team: oost, medewerker: JANNES.id, rol: 'jeugdconsulent' },
+      ])
+      .execute();
+    await geefAan(JASMIJN);
+    await zaken.pakOp(JASMIJN, aanvraag);
+    const eigen = (await werk.teams(JOOST)).find((t) => t.id === team);
+    expect(eigen?.andereTeams.filter((t) => t.id.endsWith(run))).toEqual([{ id: oost, naam: 'Jeugd Oost' }]);
+
+    expect(
+      await werk.naarAnderTeam(JOOST, aanvraag, {
+        van: JASMIJN.id,
+        naar: oost,
+        reden: 'anders',
+        toelichting: 'Synthetische toelichting',
+      }),
+    ).toEqual({ id: aanvraag, team: oost });
+
+    await expect(zaken.inzien(JASMIJN, aanvraag)).rejects.toBeInstanceOf(JeugdaanvraagNietGevonden);
+    expect((await werk.teams(JOOST)).flatMap((t) => t.aanvragen)).toEqual([]);
+    expect((await werk.teams(JUDITH)).flatMap((t) => t.aanvragen)).toMatchObject([
+      { id: aanvraag, stand: 'nog niet toegewezen', consulent: null },
+    ]);
+    await expect(geefAan(JELLE, JASMIJN)).rejects.toBeInstanceOf(JeugdaanvraagNietGevonden);
+
+    await werk.wijsToe(JUDITH, aanvraag, { van: null, naar: JANNES.id });
+    expect(await zaken.inzien(JANNES, aanvraag)).toMatchObject({ id: aanvraag });
+    expect(await toewijzingen()).toEqual([
+      { nummer: 1, consulent: JASMIJN.id, reden: null },
+      { nummer: 2, consulent: null, reden: 'anders' },
+      { nummer: 3, consulent: JANNES.id, reden: null },
+    ]);
+    expect((await auditOver()).filter(([, h]) => h?.startsWith('aan ander team'))).toEqual([
+      [JOOST.id, 'aan ander team overdragen'],
+    ]);
+  });
+
+  it('het werk van een consulent in één keer overdragen: wat intussen dichtging, gaat niet mee (AUD-069)', async () => {
+    await geefAan(JASMIJN);
+    await zaken.pakOp(JASMIJN, aanvraag);
+
+    expect(await werk.eigenTeams(JOOST)).toEqual([
+      {
+        id: team,
+        naam: expect.any(String),
+        consulenten: [
+          { id: JASMIJN.id, naam: 'Jasmijn Synthetisch' },
+          { id: JELLE.id, naam: null },
+        ],
+      },
+    ]);
+    const verzoek = { van: JASMIJN.id, naar: JELLE.id, reden: 'anders', toelichting: 'Synthetische toelichting' };
+    // Twee opdrachten tegelijk: de tweede wacht op het team en vindt dan niets meer bij Jasmijn.
+    const beide = await Promise.all([werk.draagOver(JOOST, team, verzoek), werk.draagOver(JOOST, team, verzoek)]);
+
+    expect(beide.map((o) => o.aanvragen.length).sort()).toEqual([0, 1]);
+    expect(await toewijzingen()).toEqual([
+      { nummer: 1, consulent: JASMIJN.id, reden: null },
+      { nummer: 2, consulent: JELLE.id, reden: 'anders' },
+    ]);
+    await expect(zaken.inzien(JASMIJN, aanvraag)).rejects.toBeInstanceOf(JeugdaanvraagNietGevonden);
+    expect(await zaken.inzien(JELLE, aanvraag)).toMatchObject({ stand: 'toegewezen' });
+    expect((await auditOver()).filter(([, h]) => h === 'overdragen')).toEqual([[JOOST.id, 'overdragen']]);
+
+    // Sluit Jelle het dossier terwijl de volgende opdracht wacht, dan blijft het bij Jelle.
+    const { klaar, laatDoor } = await metLock(false, (opslag) =>
+      opslag.voegSluitingToe({ aanvraag, actor: JELLE.id, tijdstip: NU, retourenGezien: 0 }),
+    );
+    const terug = werk.draagOver(JOOST, team, { van: JELLE.id, naar: JASMIJN.id, reden: 'afwezig' });
+    await totIemandWacht();
+    laatDoor();
+    await klaar;
+    expect((await terug).aanvragen).toEqual([]);
+    expect(await toewijzingen()).toHaveLength(2);
+  });
+
   it('in een andere gemeente bestaat het nummer niet; de auditregel staat daar (V-J23)', async () => {
     await geefAan(JASMIJN);
     const voor = await auditOver();
@@ -227,16 +341,8 @@ describe('behandelen en verdelen op een echte database', () => {
 
   it('oppakken wacht op een herverdeling die loopt, en wordt daarna geweigerd (LES-0015)', async () => {
     await geefAan(JASMIJN);
-    let door = () => {};
-    const wacht = new Promise<void>((ok) => (door = ok));
-    let heeftLock = () => {};
-    const gelockt = new Promise<void>((ok) => (heeftLock = ok));
-    const herverdeling = new JeugdwerkOpslag(databases).binnen(VLIETDORP, async (opslag) => {
-      await opslag.vergrendelTeam(team);
-      await opslag.vergrendelAanvraag(aanvraag);
-      heeftLock();
-      await wacht;
-      await opslag.voegToewijzingToe({
+    const { klaar: herverdeling, laatDoor } = await metLock(true, async (opslag) =>
+      opslag.voegToewijzingToe({
         aanvraag,
         nummer: 2,
         consulent: JELLE.id,
@@ -244,18 +350,11 @@ describe('behandelen en verdelen op een echte database', () => {
         toelichting: null,
         actor: JOOST.id,
         tijdstip: NU,
-      });
-    });
-    await gelockt;
+      }),
+    );
     const oppakken = zaken.pakOp(JASMIJN, aanvraag).catch((f: unknown) => f);
-    await expect
-      .poll(async () => {
-        const { rows } = await sql<{ n: string }>`select count(*) n from pg_stat_activity
-          where datname = current_database() and cardinality(pg_blocking_pids(pid)) > 0`.execute(beheer);
-        return Number(rows[0]?.n);
-      })
-      .toBeGreaterThan(0);
-    door();
+    await totIemandWacht();
+    laatDoor();
     await herverdeling;
     expect(await oppakken).toBeInstanceOf(JeugdaanvraagNietGevonden);
   });

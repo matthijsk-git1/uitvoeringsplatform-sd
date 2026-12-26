@@ -339,6 +339,17 @@ Doe dit na het verhaal hierboven: het verplaatst meldingen.
 5. In de teamwerkvoorraad staan de twee meldingen nu bij Fatima. Als Fatima: beide in de werkvoorraad, en in **Mijn
    taken** elk met een taak **Overdracht** en een knop **Afhandelen**.
 
+### Afwezigheid vastleggen (werkplek)
+
+1. Als `tara`: **Afwezigheid** in de kop, en weer Team Noord. Het scherm vraagt geen reden, en zegt dat ook.
+2. Bij **Consulent** Daan Synthetisch, bij **Eerste dag** vandaag, en **Laatste dag** leeg. **Afwezigheid vastleggen**: Daan staat in de lijst, met "nog
+   niet bekend" als laatste dag.
+3. Een melding die de verdeelregel nu toewijst, slaat Daan over (R-009, GC-240). Wat al op zijn naam stond, blijft daar: dat gaat via
+   **Werk overdragen**.
+4. Is Daan er weer, vul dan bij de periode als laatste dag gisteren in. De periode verdwijnt uit de lijst en Daan doet weer mee.
+5. Voor Jeugd draagt `joost` het werk van een consulent ook in één keer over: **Werk overdragen** in de kop (R-041 van jeugd, GC-242). Afwezigheid
+   is er daar niet, want bij Jeugd wijst altijd een mens toe.
+
 ### Herverdelen als de melding intussen bij een ander ligt (werkplek)
 
 [F] Het verzoek noemt de consulent zoals de lijst hem toonde. Ligt de melding intussen bij een ander, dan doet de API

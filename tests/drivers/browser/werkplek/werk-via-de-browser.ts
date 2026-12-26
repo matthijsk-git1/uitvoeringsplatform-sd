@@ -11,6 +11,8 @@ import {
   type DocumentBijDeMelding,
   type EigenTeam,
   type Teamrol,
+  type InrichtingVanDeGemeente,
+  type Teamwijziging,
   type TeamVoorDeBeheerder,
   type UitkomstBeheer,
   type NieuwContactmoment,
@@ -24,6 +26,8 @@ import {
   type Taak,
   type UitkomstAfhandelen,
   type UitkomstHerverdelen,
+  type UitkomstNaarAnderTeam,
+  type UitkomstAfwezigheid,
   type UitkomstOverdragen,
   type UitkomstInzien,
   type UitkomstOppakken,
@@ -36,7 +40,9 @@ import {
   type Werkvoorraadregel,
 } from '../../../dsl/poorten.ts';
 import { gemeenteVan } from '../../context.ts';
+import * as afwezigheidscherm from './afwezigheid.ts';
 import * as beheerscherm from './beheer.ts';
+import * as inrichtingscherm from './inrichting.ts';
 import * as besluitscherm from './besluit.ts';
 import { logIn, nieuweContext } from './browser.ts';
 import * as contactmomentscherm from './contactmoment.ts';
@@ -173,6 +179,10 @@ export class WerkMetHetPlatformViaDeBrowser extends WerkMetHetPlatform {
     return herverdelenscherm.herverdeel(this.#ingelogd, melding, naar, reden, toelichting);
   }
 
+  draagAanAnderTeamOver(melding: string, team: string, reden: string | null): Promise<UitkomstNaarAnderTeam> {
+    return herverdelenscherm.draagAanAnderTeamOver(this.#ingelogd, melding, team, reden);
+  }
+
   draagWerkOver(
     team: string,
     van: string,
@@ -181,6 +191,18 @@ export class WerkMetHetPlatformViaDeBrowser extends WerkMetHetPlatform {
     toelichting: string | null,
   ): Promise<UitkomstOverdragen> {
     return overdragenscherm.draagWerkOver(this.#ingelogd, team, van, naar, reden, toelichting);
+  }
+
+  legAfwezigheidVast(
+    team: string | null,
+    medewerker: string,
+    vanaf: 'vandaag' | 'gisteren',
+  ): Promise<UitkomstAfwezigheid> {
+    return afwezigheidscherm.legAfwezigheidVast(this.#ingelogd, team, medewerker, vanaf);
+  }
+
+  legLaatsteDagVast(team: string | null, medewerker: string, dag: 'vandaag' | 'gisteren'): Promise<void> {
+    return afwezigheidscherm.legLaatsteDagVast(this.#ingelogd, team, medewerker, dag);
   }
 
   voegDocumentToe(melding: string, document: NieuwDocument): Promise<UitkomstToevoegen> {
@@ -211,12 +233,24 @@ export class WerkMetHetPlatformViaDeBrowser extends WerkMetHetPlatform {
     return beheerscherm.teamsVanDeGemeente(this.#ingelogd);
   }
 
+  laatsteWijzigingen(team: string): Promise<readonly Teamwijziging[]> {
+    return beheerscherm.laatsteWijzigingen(this.#ingelogd, team);
+  }
+
+  inrichting(): Promise<InrichtingVanDeGemeente> {
+    return inrichtingscherm.inrichting(this.#ingelogd);
+  }
+
   maakTeam(team: string): Promise<UitkomstBeheer> {
     return beheerscherm.maakTeam(this.#ingelogd, team, gemeenteVan(this.#consulent));
   }
 
   hernoemTeam(team: string, nieuweNaam: string): Promise<UitkomstBeheer> {
     return beheerscherm.hernoemTeam(this.#ingelogd, team, nieuweNaam);
+  }
+
+  laatNieuweMeldingenBinnenkomen(team: string): Promise<UitkomstBeheer> {
+    return beheerscherm.laatNieuweMeldingenBinnenkomen(this.#ingelogd, team);
   }
 
   voegLidToe(team: string, medewerker: string, rol: Teamrol): Promise<UitkomstBeheer> {

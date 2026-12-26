@@ -78,12 +78,8 @@ beforeAll(async () => {
   kinderen = new KinderenTonen(toets, opslag, sleutels, () => nuAlsTijdstip());
   aanvragen = new JeugdhulpAanvragen(toets, opslag, sleutels, brp, () => nuAlsTijdstip(), randomUUID);
   eigen = new EigenJeugdaanvragen(toets, opslag, () => nuAlsTijdstip());
-  melden = new MeldingIndienen(
-    new ZaakOpslag(databases),
-    new PersoonKoppelen(brp, randomUUID),
-    randomUUID,
-    () => nuAlsTijdstip(),
-    'standaard',
+  melden = new MeldingIndienen(new ZaakOpslag(databases), new PersoonKoppelen(brp, randomUUID), randomUUID, () =>
+    nuAlsTijdstip(),
   );
 });
 
@@ -391,7 +387,6 @@ describe('Wmo en Jeugd naast elkaar', () => {
       new PersoonKoppelen(brp, randomUUID),
       randomUUID,
       () => nuAlsTijdstip(),
-      'standaard',
     );
     const inzendingen = { jeugd: randomUUID(), wmo: randomUUID() };
     return {

@@ -1,6 +1,6 @@
 import type { Locator, Page } from 'playwright';
 import type { UitkomstBesluit } from '../../../dsl/poorten.ts';
-import { idUitSpecificatie, isVanDitScenario, legIdVast } from '../../context.ts';
+import { dagInNederland, idUitSpecificatie, isVanDitScenario, legIdVast } from '../../context.ts';
 import { kalenderdatum } from '../datum.ts';
 import { type Handeling, type IngelogdePagina, werkplek } from './browser.ts';
 
@@ -38,14 +38,6 @@ const TOEKENNING = {
   eenheid: 'uur',
   frequentie: 'per week',
 };
-
-/** De dag in Nederland, met zoveel dagen erbij; de specificatie zegt "vandaag" (ADR-0015). */
-function dagInNederland(plusDagen = 0): string {
-  const dag = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Amsterdam' }).format(new Date());
-  const datum = new Date(`${dag}T00:00:00Z`);
-  datum.setUTCDate(datum.getUTCDate() + plusDagen);
-  return datum.toISOString().slice(0, 10);
-}
 
 /** Opent Besluit voorbereiden en wacht tot het formulier, de aanvraag of een fout er staat. */
 async function openVoorbereiden(ingelogd: IngelogdePagina, melding: string): Promise<Page> {

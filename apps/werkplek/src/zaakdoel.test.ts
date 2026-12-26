@@ -14,6 +14,7 @@ describe('leesZaakdoel', () => {
     '/besluiten',
     '/jeugd/besluiten',
     '/beheer',
+    '/beheer/teams/T-1',
     '/meldingen',
     '/meldingen/M-1/onbekend',
   ])('%s is geen scherm over één zaak', (pad) => {
@@ -27,13 +28,14 @@ describe('leesZaakdoel', () => {
     },
   );
 
-  it('elk scherm van de werkplek met een nummer in het pad staat in de tabel', () => {
+  // De pagina van een team gaat over geen zaak: de beheerder begint na het inloggen op de lijst met teams (AUD-075).
+  it('elk scherm van de werkplek met een nummer in het pad staat in de tabel, behalve die van het beheer', () => {
     const app =
       import.meta.glob<string>('./App.tsx', { query: '?raw', import: 'default', eager: true })['./App.tsx'] ?? '';
     const paden = new Set(
       [...app.matchAll(/'(\/[a-z/]+\/:[a-z]+[a-z/]*)'/g)].map((m) => m[1]?.replace(/:[a-z]+/, ':nummer')),
     );
-    expect([...paden].sort()).toEqual(Object.values(ZAAKSCHERMEN).sort());
+    expect([...paden].filter((pad) => !pad?.startsWith('/beheer/')).sort()).toEqual(Object.values(ZAAKSCHERMEN).sort());
   });
 });
 

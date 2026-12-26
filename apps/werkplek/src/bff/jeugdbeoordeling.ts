@@ -1,7 +1,8 @@
 import { z } from 'zod';
 import { json } from './basis';
 import { jeugdaanvraagPad } from './jeugd';
-import { type Jeugdhandeling, stuurHandeling } from './jeugdhandeling';
+import { stuurHandeling } from './handeling';
+import type { Jeugdhandeling } from './jeugdhandeling';
 import { haal } from '../sessie';
 
 // De beoordeling van een aanvraag voor jeugdhulp (R-042 van jeugd; `GET` en `PUT /api/jeugd/aanvragen/:id/beoordeling`).

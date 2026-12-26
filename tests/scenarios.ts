@@ -55,6 +55,16 @@ export const UITGEVOERD: readonly string[] = [
   'Herverdelen naar een consulent buiten het team kan niet',
   'Een teamleider kan een melding van een ander team niet herverdelen',
   'Een consulent kan een melding niet herverdelen',
+  // afwezigheid.feature (R-009; AUD-069)
+  'Een consulent die de teamleider afwezig meldt, krijgt geen nieuwe melding',
+  'Is de consulent er weer, dan krijgt zij weer nieuwe meldingen',
+  'Meldingen die al op naam staan, blijven bij een afwezige consulent',
+  'Een teamleider kan in een ander team geen afwezigheid vastleggen',
+  // ander-team.feature (R-010; AUD-017)
+  'Een teamleider draagt een melding over aan een ander team',
+  'Na het overdragen aan een ander team kan de consulent van het oude team de melding niet meer inzien',
+  'Na het overdragen aan een ander team ziet de teamleider van het oude team de melding niet meer',
+  'Een melding overdragen aan een ander team zonder reden kan niet',
   // documenten.feature (D2, plan-werkplek-documenten.md)
   'De consulent voegt een document toe; de inwoner ziet het pas na het vrijgeven',
   'Na het vrijgeven haalt de inwoner het document op',
@@ -73,14 +83,19 @@ export const UITGEVOERD: readonly string[] = [
   'Een contactmoment wordt maar één keer een melding',
   'Een anoniem contactmoment kan geen melding worden',
   'Een teamleider kan geen contactmoment vastleggen',
+  // inrichting.feature (R-050; AUD-014)
+  'Een beheerder ziet hoe de gemeente is ingericht',
+  'Een beheerder ziet de inrichting van de eigen gemeente en niet die van een andere',
   // beheer.feature (R-023, ADR-0035; goedgekeurd door Matthijs op 2026-12-07)
   'Een beheerder ziet de teams van de eigen gemeente met de leden op naam en rol',
   'Een beheerder maakt een team',
   'Een team zonder naam wordt niet aangemaakt',
   'Een beheerder maakt een consulent lid van een team',
   'Een beheerder beëindigt een lidmaatschap zonder open werk',
+  'Een beheerder ziet wie een team het laatst heeft gewijzigd',
   'Een consulent met open werk in het team blijft lid',
   'De laatste teamleider van een team blijft lid',
+  'Bij een team zonder teamleider kunnen geen nieuwe meldingen binnenkomen',
   'Een beheerder voegt een medewerker toe en wijzigt de naam',
   'Een beheerder kan een team van een andere gemeente niet wijzigen',
   'Een teamleider kan geen lid aan een team toevoegen',
@@ -253,6 +268,8 @@ const HERVERDELEN_NIET_AANGEBODEN =
   'het scherm biedt deze poging niet aan; de weigering van de API toetst alleen de API-run (T2)';
 const OVERDRAGEN_NIET_AANGEBODEN =
   'Werk overdragen biedt deze poging niet aan; de weigering van de API toetst alleen de API-run (T3, T6)';
+const AFWEZIGHEID_NIET_AANGEBODEN =
+  'het scherm Afwezigheid biedt alleen de eigen teams aan; de weigering van de API toetst alleen de API-run (AUD-069)';
 const TEAMLEIDER_ZONDER_OPPAKKEN =
   'de teamwerkvoorraad biedt de teamleider geen oppakken; de weigering van de API toetst alleen de API-run (T1)';
 // Daan komt in de werkplek niet bij een knop om af te handelen: het verslagscherm geeft hem "niet gevonden", en dat
@@ -479,6 +496,8 @@ export const ALLEEN_VIA_DE_API: Readonly<Record<string, string>> = {
   'Overdragen aan een consulent buiten het team kan niet': OVERDRAGEN_NIET_AANGEBODEN,
   'Een teamleider kan het werk in een ander team niet overdragen': OVERDRAGEN_NIET_AANGEBODEN,
   'Een consulent kan geen werk overdragen': OVERDRAGEN_NIET_AANGEBODEN,
+  // afwezigheid.feature. De andere drie lopen ook via de browser, op het scherm Afwezigheid.
+  'Een teamleider kan in een ander team geen afwezigheid vastleggen': AFWEZIGHEID_NIET_AANGEBODEN,
 };
 
 // De scenario's die de job cluster op een pull request en op main via de browser draait (ADR-0006 en ADR-0021,
@@ -503,8 +522,14 @@ export const IN_HET_CLUSTER: readonly string[] = [
   'De teamleider geeft akkoord',
   // jeugdhulp-aanvragen.feature: van de aanvraag in het portaal tot het besluit, het bericht en de toewijzing.
   'Een toekenning van jeugdhulp vaststellen en bekendmaken',
+  // afwezigheid.feature: de app-rol schrijft in een tabel waar ze tot migratie 0076 alleen in las.
+  'Een consulent die de teamleider afwezig meldt, krijgt geen nieuwe melding',
+  // ander-team.feature: de toewijzing gaat eraf en het team verandert, als de app-rol.
+  'Een teamleider draagt een melding over aan een ander team',
   // beheer.feature: een wijziging als de rol teambeheer.
   'Een beheerder maakt een consulent lid van een team',
+  // inrichting.feature: het beheer leest tabellen waar het tot migratie 0078 geen recht op had.
+  'Een beheerder ziet hoe de gemeente is ingericht',
   // berichten-en-kennisgeving.feature: een bericht lezen en de voorkeur voor de kennisgeving schrijven.
   'De inwoner opent de ontvangstbevestiging bij de berichten',
   'De inwoner geeft een e-mailadres op voor de kennisgeving',

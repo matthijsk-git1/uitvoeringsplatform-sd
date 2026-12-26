@@ -11,11 +11,12 @@ import { type FormEvent, type ReactNode, useEffect, useId, useRef, useState } fr
 import { metPeildatum } from './adres';
 import { BffFout } from './bff/basis';
 import { HERVERDEELREDENEN } from './bff/herverdelen';
-import { haalMijnTeams, type MijnTeam, type MijnTeams } from './bff/mijn-teams';
-import { draagOver, type Overdracht } from './bff/overdragen';
+import { haalMijnJeugdteams } from './bff/jeugd';
+import { haalMijnTeams, type MijnTeams } from './bff/mijn-teams';
+import { draagOver, type Overdraagdomein, type Overdracht } from './bff/overdragen';
 import { MAX_TOELICHTING, WOORDEN_BIJ_REDEN } from './herverdeeleisen';
 import { foutBijOverdragen, type Overdrachtveld } from './overdrachtfouten';
-import { type Keuze, teamnamen } from './teamnamen';
+import { type Keuze, teamnamen, teamkeuzes } from './teamnamen';
 import { useWaarschuwBijVertrek } from './useWaarschuwBijVertrek';
 
 // Werk overdragen (T3; R-010, R-022; ADR-0027; plan-werkplek-herverdelen-en-overdragen.md): de teamleider draagt in
@@ -30,9 +31,42 @@ import { useWaarschuwBijVertrek } from './useWaarschuwBijVertrek';
 // scherm "Kies een team" bij dat veld, zonder aanroep. Zo'n poging komt niet in de audit, want de API ziet hem niet.
 // Hoeveel meldingen er overgaan, staat er pas na het bevestigen: geen route geeft dat vooraf, en de teamwerkvoorraad
 // tellen is rekenwerk in de frontend (plan, T3).
+//
+// Bij Jeugd werkt het hetzelfde, op `/jeugd/team/overdragen` (R-041 van jeugd, AUD-069). Wat verschilt, staat in `DOMEINEN`.
 
-/** De vaste zin bij een 403: zonder de rol teamleider, zowel bij de teams als bij overdragen. */
-const GEEN_TEAMLEIDER = 'Alleen een teamleider kan werk overdragen.';
+interface Domeinteksten {
+  haalTeams: () => Promise<MijnTeams>;
+  /** De teamwerkvoorraad van dit domein. */
+  lijst: string;
+  een: string;
+  meer: string;
+  /** De vaste zin bij een 403: zonder de rol, zowel bij de teams als bij overdragen. */
+  geenTeamleider: string;
+  /** Wat er met een zaak gebeurt na het overdragen, en met de termijn. */
+  daarna: string;
+}
+
+const DOMEINEN: Readonly<Record<Overdraagdomein, Domeinteksten>> = {
+  Wmo: {
+    haalTeams: haalMijnTeams,
+    lijst: '/team',
+    een: 'melding',
+    meer: 'meldingen',
+    geenTeamleider: 'Alleen een teamleider kan werk overdragen.',
+    // De taak per melding (`werk-overdragen.ts`, ADR-0029); de termijn loopt door (GC-044).
+    daarna: 'Elke melding krijgt een taak voor de overdracht; de termijn van het onderzoek loopt door.',
+  },
+  Jeugd: {
+    haalTeams: haalMijnJeugdteams,
+    lijst: '/jeugd/team',
+    een: 'aanvraag',
+    meer: 'aanvragen',
+    geenTeamleider: 'Alleen een teamleider van Jeugd kan werk overdragen.',
+    // Bij Jeugd zijn er geen taken voor een overdracht: de nieuwe consulent pakt haar zelf op (R-041).
+    daarna:
+      'De nieuwe consulent vindt elke aanvraag in de eigen werkvoorraad en pakt haar daar op; de termijn van het besluit loopt door.',
+  },
+};
 
 type Veldnaam = Overdrachtveld | 'team';
 
@@ -42,30 +76,28 @@ type Teams = { soort: 'laden' } | { soort: 'binnen'; teams: MijnTeams } | { soor
 /** Wat er in de uitkomst staat, op de vaste plek boven het formulier. */
 type Uitkomst = { soort: 'bevestiging' | 'fout'; inhoud: ReactNode } | undefined;
 
-/** De teams voor de keuzelijst, op naam; bij twee teams met dezelfde naam zegt de keuzelijst dat, zonder ID. */
-function teamkeuzes(teams: readonly MijnTeam[]): Keuze[] {
-  return teams.map((t, i) => {
-    const zelfde = teams.filter((ander) => ander.naam === t.naam).length;
-    const nummer = teams.slice(0, i + 1).filter((ander) => ander.naam === t.naam).length;
-    return { id: t.id, label: zelfde > 1 ? `${t.naam} (${nummer} van ${zelfde} met deze naam)` : t.naam };
-  });
-}
-
 /** "M-2", "M-2 en M-5", "M-2, M-5 en M-8". */
 function opsomming(nummers: readonly string[]): string {
   if (nummers.length <= 1) return nummers.join('');
   return `${nummers.slice(0, -1).join(', ')} en ${nummers.at(-1) ?? ''}`;
 }
 
-export function OverdragenScherm({ peildatum }: { peildatum: string | undefined }) {
+export function OverdragenScherm({
+  domein = 'Wmo',
+  peildatum,
+}: {
+  domein?: Overdraagdomein;
+  peildatum: string | undefined;
+}) {
+  const { haalTeams, geenTeamleider } = DOMEINEN[domein];
   const [teams, zetTeams] = useState<Teams>({ soort: 'laden' });
 
   useEffect(() => {
-    haalMijnTeams().then(
+    haalTeams().then(
       (gevonden) => zetTeams({ soort: 'binnen', teams: gevonden }),
       (fout: unknown) => zetTeams({ soort: fout instanceof BffFout && fout.status === 403 ? 'geweigerd' : 'fout' }),
     );
-  }, []);
+  }, [haalTeams]);
 
   return (
     <>
@@ -77,7 +109,7 @@ export function OverdragenScherm({ peildatum }: { peildatum: string | undefined 
       {teams.soort === 'laden' && <Paragraph>Bezig met laden…</Paragraph>}
       {teams.soort === 'geweigerd' && (
         <Mededeling soort="fout" rol="alert">
-          {GEEN_TEAMLEIDER}
+          {geenTeamleider}
         </Mededeling>
       )}
       {teams.soort === 'fout' && (
@@ -89,14 +121,23 @@ export function OverdragenScherm({ peildatum }: { peildatum: string | undefined 
         <Paragraph>Je bent van geen team teamleider. Er is geen werk om over te dragen.</Paragraph>
       )}
       {teams.soort === 'binnen' && teams.teams.teams.length > 0 && (
-        <Overdrachtformulier mijnTeams={teams.teams} peildatum={peildatum} />
+        <Overdrachtformulier domein={domein} mijnTeams={teams.teams} peildatum={peildatum} />
       )}
     </>
   );
 }
 
-function Overdrachtformulier({ mijnTeams, peildatum }: { mijnTeams: MijnTeams; peildatum: string | undefined }) {
+function Overdrachtformulier({
+  domein,
+  mijnTeams,
+  peildatum,
+}: {
+  domein: Overdraagdomein;
+  mijnTeams: MijnTeams;
+  peildatum: string | undefined;
+}) {
   const id = useId();
+  const { lijst, een, meer, geenTeamleider, daarna } = DOMEINEN[domein];
   const namen = teamnamen(mijnTeams);
   const eenTeam = mijnTeams.teams.length === 1 ? mijnTeams.teams[0] : undefined;
   const [team, zetTeam] = useState(eenTeam?.id ?? '');
@@ -127,7 +168,7 @@ function Overdrachtformulier({ mijnTeams, peildatum }: { mijnTeams: MijnTeams; p
       : consulenten.length === 0
         ? `${teamnaam} heeft geen consulenten.`
         : `De consulenten van ${teamnaam}.`;
-  const teamwerkvoorraad = metPeildatum('/team', peildatum);
+  const teamwerkvoorraad = metPeildatum(lijst, peildatum);
 
   // Wat er overgaat, in woorden, met de namen zoals in de keuzelijsten (ook "(1 van 2 met deze naam)"); geen ID.
   const label = (keuzes: readonly Keuze[], gekozen: string) => keuzes.find((k) => k.id === gekozen)?.label;
@@ -158,18 +199,18 @@ function Overdrachtformulier({ mijnTeams, peildatum }: { mijnTeams: MijnTeams; p
     }
     switch (overdracht.soort) {
       case 'overgedragen': {
-        const { meldingen, consulent } = overdracht.overgedragen;
+        const { zaken, consulent } = overdracht;
         const wie = namen.consulent(vanId);
-        const waar = namen.team(overdracht.overgedragen.team) ?? 'het team';
+        const waar = namen.team(overdracht.team) ?? 'het team';
         zetUitkomst({
           soort: 'bevestiging',
           inhoud: (
             <>
-              {meldingen.length === 0
-                ? `Er is niets overgedragen: ${wie} heeft in ${waar} geen meldingen die niet zijn afgerond.`
-                : `${meldingen.length} ${meldingen.length === 1 ? 'melding' : 'meldingen'} van ${wie} in ${waar} ` +
-                  `${meldingen.length === 1 ? 'is' : 'zijn'} overgedragen aan ${namen.consulent(consulent)}: ` +
-                  `${opsomming(meldingen)}.`}{' '}
+              {zaken.length === 0
+                ? `Er is niets overgedragen: ${wie} heeft in ${waar} geen ${meer} die niet zijn afgerond.`
+                : `${zaken.length} ${zaken.length === 1 ? een : meer} van ${wie} in ${waar} ` +
+                  `${zaken.length === 1 ? 'is' : 'zijn'} overgedragen aan ${namen.consulent(consulent)}: ` +
+                  `${opsomming(zaken)}.`}{' '}
               <Link href={teamwerkvoorraad}>Naar de teamwerkvoorraad</Link>
             </>
           ),
@@ -182,7 +223,7 @@ function Overdrachtformulier({ mijnTeams, peildatum }: { mijnTeams: MijnTeams; p
         return;
       }
       case 'geen teamleider':
-        fout(GEEN_TEAMLEIDER);
+        fout(geenTeamleider);
         return;
       case 'niet gevonden':
         fout(
@@ -207,7 +248,7 @@ function Overdrachtformulier({ mijnTeams, peildatum }: { mijnTeams: MijnTeams; p
         fout(
           overdracht.oorzaak === 'team'
             ? 'Er is niets overgedragen: de API kan dit team niet in het adres lezen, dus kan het werk van dit team ' +
-                'niet in één keer over. Herverdeel de meldingen een voor een op de teamwerkvoorraad.'
+                `niet in één keer over. Herverdeel de ${meer} een voor een op de teamwerkvoorraad.`
             : overdracht.oorzaak === 'invoer'
               ? `Er is niets overgedragen: het verzoek had niet de goede vorm. Een toelichting is hoogstens ${MAX_TOELICHTING} tekens.`
               : 'Er is niets overgedragen: het verzoek had niet de goede vorm.',
@@ -229,7 +270,7 @@ function Overdrachtformulier({ mijnTeams, peildatum }: { mijnTeams: MijnTeams; p
         fout(
           <>
             Het is niet zeker of het werk is overgedragen: er kwam geen duidelijk antwoord. Kijk in de{' '}
-            <Link href={teamwerkvoorraad}>teamwerkvoorraad</Link> bij wie de meldingen nu liggen, voordat je het opnieuw
+            <Link href={teamwerkvoorraad}>teamwerkvoorraad</Link> bij wie de {meer} nu liggen, voordat je het opnieuw
             probeert.
           </>,
         );
@@ -265,7 +306,7 @@ function Overdrachtformulier({ mijnTeams, peildatum }: { mijnTeams: MijnTeams; p
     zetBezig(true);
     let overdracht: Overdracht | undefined;
     try {
-      overdracht = await draagOver(team, { van, naar, reden, toelichting });
+      overdracht = await draagOver(domein, team, { van, naar, reden, toelichting });
     } catch {
       overdracht = undefined;
     }
@@ -339,13 +380,11 @@ function Overdrachtformulier({ mijnTeams, peildatum }: { mijnTeams: MijnTeams; p
             <textarea {...koppeling} rows={3} value={toelichting} onChange={(e) => zetToelichting(e.target.value)} />
           )}
         </Veld>
-        {/* C-R06 (alles wat niet afgerond is), de taak per melding (`werk-overdragen.ts`, ADR-0029), de termijn loopt
-            door (GC-044) en geen terugkeer vanzelf (R-010 4a, GC-048). */}
+        {/* C-R06 (alles wat niet afgerond is), wat er daarna gebeurt (`DOMEINEN`) en geen terugkeer vanzelf (R-010 4a, GC-048). */}
         {/* De beschrijving van de knop, met de gekozen namen: wie met Tab naar Overdragen gaat, hoort hem ook (review
             #250, 3; dreigingsmodel `verdelen.md`, T7). */}
         <Paragraph id={`${id}-gevolg`}>
-          {gevolg} Elke melding krijgt een taak voor de overdracht; de termijn van het onderzoek loopt door. Komt de
-          consulent terug, dan gaat het werk niet vanzelf terug.
+          {gevolg} {daarna} Komt de consulent terug, dan gaat het werk niet vanzelf terug.
         </Paragraph>
         <Button type="submit" purpose="primary" disabled={bezig} aria-describedby={`${id}-gevolg`}>
           Overdragen

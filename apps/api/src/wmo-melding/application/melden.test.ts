@@ -63,7 +63,6 @@ function opzet(personen: NieuwePersoon[], ids: string[]) {
     new PersoonKoppelen(new GesimuleerdeBrp({}), volgende),
     volgende,
     () => testtijdstip,
-    'standaard',
     async (gemeente, melding) =>
       void naOntvangst.push({ gemeente, melding, vastgelegd: opslag.meldingen.some((m) => m.id === melding) }),
   );
@@ -394,7 +393,6 @@ describe('dezelfde inzending nog een keer (GC-205; RG13, ADR-0046)', () => {
       new PersoonKoppelen(new GesimuleerdeBrp({}), volgende),
       volgende,
       () => testtijdstip,
-      'standaard',
       async (gemeente, melding) => void o.naOntvangst.push({ gemeente, melding, vastgelegd: true }),
     );
     const eerste = await melden.indienen(inwoner(BSN['BSN-A']), invoer(INZENDING));

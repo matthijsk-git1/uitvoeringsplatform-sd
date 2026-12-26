@@ -43,8 +43,8 @@ export const DOELEN_PER_ROL = {
   inwoner: ['eigen zaak volgen', ...WMO_DOELEN_PER_ROL.inwoner, ...JEUGD_DOELEN_PER_ROL.inwoner],
   // Het automatische koppelen (K1), en de kennisgeving per e-mail (ADR-0031).
   systeem: ['persoon koppelen', 'kennisgeving sturen', ...WMO_DOELEN_PER_ROL.systeem, ...JEUGD_DOELEN_PER_ROL.systeem],
-  // Teams, medewerkers en lidmaatschappen inrichten (R-023, ADR-0035).
-  beheerder: ['toegang inrichten'],
+  // Teams, medewerkers en lidmaatschappen inrichten, en kiezen welk team nieuwe zaken krijgt (R-023, ADR-0035).
+  beheerder: ['toegang inrichten', 'inrichting beheren'],
   // De beheerrol: teams als testgegevens (lokaal.sh, de testdrivers), en back-up en herstel (ADR-0035, BH7), en het
   // vernietigen als beheercommando (ADR-0041, optie 6A; R-036 in docs/context/archief/regels.md).
   beheer: ['toegang inrichten', 'inrichting beheren', 'gegevens veiligstellen', 'bewaartermijn bewaken'],

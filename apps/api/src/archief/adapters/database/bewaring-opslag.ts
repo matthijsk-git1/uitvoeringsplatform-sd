@@ -64,6 +64,8 @@ export const GEEN_ZAAK = [
   'bewaarcategorie',
   'verdeelregel',
   'verdeelregel_wijk',
+  // De beheerder die de inrichting bekijkt (AUD-014).
+  'inrichting',
   'inlog',
   'database',
 ] as const;

@@ -27,6 +27,8 @@ function opzet(data: Partial<Record<string, Gemeentedata>>) {
       lidmaatschappenVan: async (medewerker) =>
         d.leden.filter((l) => l.medewerker === medewerker).map(({ team, rol }) => ({ team, rol })),
       teams: async (ids) => d.teams.filter((t) => ids.includes(t.id)),
+      teamsMetTeamleider: async () =>
+        d.teams.filter((t) => d.leden.some((l) => l.team === t.id && l.rol === 'teamleider')),
       ledenVan: async (teams) =>
         d.leden.filter((l) => teams.includes(l.team)).map((l) => ({ ...l, naam: d.namen[l.medewerker] ?? null })),
       schrijfAudit: async (regel) => {
@@ -97,7 +99,7 @@ describe('mijn teams bekijken (ADR-0034)', () => {
 
     expect(await mijnTeams.voor(tara)).toEqual({
       teams: [
-        { id: 'anker', naam: 'Team Anker', consulenten: [] },
+        { id: 'anker', naam: 'Team Anker', consulenten: [], andereTeams: [{ id: 'noord', naam: 'Team Noord' }] },
         {
           id: 'noord',
           naam: 'Team Noord',
@@ -106,6 +108,7 @@ describe('mijn teams bekijken (ADR-0034)', () => {
             { id: 'u-fatima', naam: 'Fatima Synthetisch' },
             { id: 'u-zonder-naam', naam: null },
           ],
+          andereTeams: [{ id: 'anker', naam: 'Team Anker' }],
         },
       ],
     });
@@ -115,6 +118,22 @@ describe('mijn teams bekijken (ADR-0034)', () => {
     const { mijnTeams } = opzet({ vlietdorp: VLIETDORP });
 
     expect((await mijnTeams.voor(tara)).teams.map((t) => t.id)).not.toContain('zuid');
+  });
+
+  it('een melding kan naar elk ander team met een teamleider, ook een waarvan tara geen lid is; niet naar Zuid (AUD-017)', async () => {
+    const oost = { id: 'oost', naam: 'Team Oost' };
+    const { mijnTeams } = opzet({
+      vlietdorp: {
+        ...VLIETDORP,
+        teams: [...VLIETDORP.teams, oost],
+        leden: [...VLIETDORP.leden, { team: 'oost', medewerker: 'u-iemand', rol: 'teamleider' }],
+      },
+    });
+
+    const noord = (await mijnTeams.voor(tara)).teams.find((t) => t.id === 'noord');
+
+    // Zuid heeft geen teamleider: daar ziet niemand de melding.
+    expect(noord?.andereTeams).toEqual([{ id: 'anker', naam: 'Team Anker' }, oost]);
   });
 
   it('wie alleen teamleider is, staat niet bij de consulenten; tara zelf ook niet', async () => {
@@ -139,14 +158,16 @@ describe('mijn teams bekijken (ADR-0034)', () => {
       for (const consulent of team.consulenten) {
         expect(Object.keys(consulent).sort()).toEqual([...MIJN_TEAMS_VELDEN.consulent].sort());
       }
+      for (const ander of team.andereTeams) expect(Object.keys(ander)).toEqual(MIJN_TEAMS_VELDEN.anderTeam);
     }
   });
 
   it('de vaste velden zelf: een veld erbij laat deze test falen (zoals T4)', () => {
     expect(MIJN_TEAMS_VELDEN).toEqual({
       antwoord: ['teams'],
-      team: ['id', 'naam', 'consulenten'],
+      team: ['id', 'naam', 'consulenten', 'andereTeams'],
       consulent: ['id', 'naam'],
+      anderTeam: ['id', 'naam'],
     });
   });
 
@@ -175,7 +196,12 @@ describe('mijn teams bekijken (ADR-0034)', () => {
 
     expect(await mijnTeams.voor(hanna)).toEqual({
       teams: [
-        { id: 'noord', naam: 'Team Noord (Heuvelstad)', consulenten: [{ id: 'u-iris', naam: 'Iris Synthetisch' }] },
+        {
+          id: 'noord',
+          naam: 'Team Noord (Heuvelstad)',
+          consulenten: [{ id: 'u-iris', naam: 'Iris Synthetisch' }],
+          andereTeams: [],
+        },
       ],
     });
     expect(transacties.map((t) => t.gemeente)).toEqual(['heuvelstad']);

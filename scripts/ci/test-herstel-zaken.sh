@@ -41,14 +41,14 @@ insert into aanbieder (id, naam, agb_code) values ('$m-ab', 'Proefaanbieder', '0
 insert into voorziening (id, naam) values ('$m-vz', 'Proefvoorziening');
 insert into voorziening_product (voorziening, aanbieder, categorie, code) values ('$m-vz', '$m-ab', '02', 'PROEF');
 insert into jeugdproduct (voorziening, aanbieder, categorie, code) values ('jeugdhulp-ambulant', '$m-ab', '45', 'PROEF');
-insert into team (id, naam) values ('$m-T', 'Proefteam Wmo');
+insert into team (id, naam) values ('$m-T', 'Proefteam Wmo'), ('$m-T0', 'Proefteam Wmo van eerst');
 insert into medewerker (id, weergavenaam) values ('$m-U1', 'Proefmedewerker Synthetisch');
 insert into teamlid (team, medewerker, rol) values ('$m-T', '$m-U1', 'consulent');
 insert into ooit_ingelogd (medewerker) values ('$m-U1');
 insert into afwezigheid (medewerker, van, tot_en_met) values ('$m-U1', '2027-01-04', '2027-01-08');
 insert into verdeelregel (id, versie, team, soort) values ('$m-R', 1, '$m-T', 'wijk');
 insert into verdeelregel_wijk (regel, versie, wijkcode, consulent) values ('$m-R', 1, 'WK051801', '$m-U1');
-insert into gemeente_instelling (toets, functie) values ('altijd', '$m-functie');
+insert into gemeente_instelling (toets, functie, wmo_team) values ('altijd', '$m-functie', '$m-T');
 insert into nagebootste_gezagsbron_aanwijzing (kind, antwoord, gezagsdragers) values ('Lg01_1', 'niet te bepalen', '{$m-X}');
 SQL
 }
@@ -64,6 +64,8 @@ insert into melding (id, meldingsdatum, toegewezen_aan, status, team, hulpvraag,
 insert into betrokkenheid (melding, persoon, rol, koppelgrond, koppelherkomst) values ('$m-M', '$m-P', 'cliënt', 'zonder BSN', '$m-H');
 insert into toewijzing (melding, consulent, tijdstip, soort, verdeelregel, verdeelregel_versie, actor)
   values ('$m-M', '$m-U1', '2027-01-11T09:00:00Z', 'verdeelregel', '$m-R', 1, 'verdeling');
+insert into toewijzing (melding, tijdstip, soort, van_team, naar_team, reden, actor)
+  values ('$m-M', '2027-01-11T08:45:00Z', 'ander team', '$m-T0', '$m-T', 'hoort bij een ander team', '$m-U0');
 insert into signaal (melding, team, reden, tijdstip) values ('$m-M', '$m-T', 'niemand beschikbaar', '2027-01-11T09:00:00Z');
 insert into contactmoment (id, kanaal, onderwerp, tijdstip, persoon, vastgelegd_door)
   values ('$m-C', 'telefoon', 'algemene voorziening', '2027-01-11T08:00:00Z', '$m-P', '$m-U1');

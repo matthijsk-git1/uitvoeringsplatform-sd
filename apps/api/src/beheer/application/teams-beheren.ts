@@ -5,8 +5,23 @@ import { toetsDoel } from '../../autorisatie/domain/rol-doel.js';
 import type { Domein } from '../../autorisatie/domain/doelomschrijving.js';
 import { behandelt, type RolInTeam } from '../../autorisatie/domain/teamrollen.js';
 import { opNaamDanId } from '../../volgorde.js';
-import { type Beheerfout, magLidmaatschapEindigen, magLidWorden, toetsNaam } from '../domain/beheer.js';
-import type { Beheerder, Beheeropslag, Beheertransacties, LidRij, MedewerkerRij } from './poorten.js';
+import {
+  type Beheerfout,
+  LAATSTE_WIJZIGINGEN,
+  magLidmaatschapEindigen,
+  magLidWorden,
+  magNieuweZakenKrijgen,
+  toetsNaam,
+} from '../domain/beheer.js';
+import type {
+  Beheerder,
+  Beheeropslag,
+  Beheertransacties,
+  LidRij,
+  MedewerkerRij,
+  Teamwijziging,
+  Wie,
+} from './poorten.js';
 
 // R-023 Beheer van teams en medewerkers (ADR-0035). Alleen de rol `beheerder` in het token met het doel
 // `toegang inrichten` (R-005); zonder die rol 403 zonder auditregel, zoals de teamwerkvoorraad (T6, BE-S1).
@@ -14,9 +29,12 @@ import type { Beheerder, Beheeropslag, Beheertransacties, LidRij, MedewerkerRij 
 // auditregel `<handeling> geweigerd` (BE-R2). Elke wijziging: eerst de lock (team of medewerker, ADR-0033), dan de
 // toetsen, dan de wijziging; de trigger van migratie 0026 schrijft de geschiedenis en de auditregel met de beheerder
 // als actor. Wacht de lock te lang: 503 en een auditregel `<handeling> bezet` (ADR-0033, aanvulling 2026-11-14).
-// Lezen: per team en per medewerker in het antwoord een auditregel `raadplegen` (BE-I1).
+// Lezen: per team en per medewerker in het antwoord een auditregel `raadplegen` (BE-I1). Eén team met zijn laatste wijzigingen geeft er
+// nog een bij, `geschiedenis raadplegen`: die zegt ook wat een collega deed (AUD-075).
 
 const DOEL: Doel = 'toegang inrichten';
+/** Welk team nieuwe zaken krijgt, geeft niemand toegang tot wat er al is: het is inrichting (R-005, ADR-0051). */
+const DOEL_INRICHTING: Doel = 'inrichting beheren';
 
 /** Zonder de rol beheerder of het doel: 403, zonder auditregel (T6). */
 export class GeenBeheerder extends Error {
@@ -54,11 +72,22 @@ export interface BeheerTeam {
   readonly id: string;
   readonly naam: string;
   readonly domein: Domein;
+  /** Of dit het team is dat de nieuwe zaken van zijn domein krijgt (AUD-017). */
+  readonly ontvangtNieuweZaken: boolean;
   readonly leden: readonly BeheerLid[];
 }
 
 export interface BeheerTeams {
   readonly teams: readonly BeheerTeam[];
+}
+
+/** Eén team, met wie er het laatst iets aan veranderde (AUD-075). */
+export interface BeheerTeamMetWijzigingen {
+  readonly team: BeheerTeam;
+  /** De laatste eerst. */
+  readonly wijzigingen: readonly Teamwijziging[];
+  /** Of er oudere wijzigingen zijn dan deze. */
+  readonly meer: boolean;
 }
 
 export interface BeheerMedewerker {
@@ -78,14 +107,20 @@ export interface BeheerMedewerkers {
  */
 export const BEHEER_VELDEN = {
   teams: ['teams'],
-  team: ['id', 'naam', 'domein', 'leden'],
+  team: ['id', 'naam', 'domein', 'ontvangtNieuweZaken', 'leden'],
   lid: ['medewerker', 'naam', 'rol', 'ingelogd'],
+  teamMetWijzigingen: ['team', 'wijzigingen', 'meer'],
+  wijziging: ['tijdstip', 'soort', 'door', 'naam', 'naamOud', 'lid', 'rol'],
+  wie: ['id', 'naam'],
   medewerkers: ['medewerkers'],
   medewerker: ['id', 'naam', 'ingelogd'],
 } as const satisfies {
   readonly teams: readonly (keyof BeheerTeams)[];
   readonly team: readonly (keyof BeheerTeam)[];
   readonly lid: readonly (keyof BeheerLid)[];
+  readonly teamMetWijzigingen: readonly (keyof BeheerTeamMetWijzigingen)[];
+  readonly wijziging: readonly (keyof Teamwijziging)[];
+  readonly wie: readonly (keyof Wie)[];
   readonly medewerkers: readonly (keyof BeheerMedewerkers)[];
   readonly medewerker: readonly (keyof BeheerMedewerker)[];
 };
@@ -122,6 +157,7 @@ export class TeamsBeheren {
           id: team.id,
           naam: team.naam,
           domein: team.domein,
+          ontvangtNieuweZaken: team.ontvangtNieuweZaken,
           leden: leden
             .filter((l) => l.team === team.id)
             .map(alsLid)
@@ -129,6 +165,32 @@ export class TeamsBeheren {
         })),
       };
     });
+  }
+
+  /**
+   * Eén team met zijn leden en de laatste wijzigingen (R-023, AUD-075). De geschiedenis zegt wat een collega deed; daarom een eigen
+   * auditregel naast `raadplegen`.
+   */
+  async team(beheerder: Beheerder, id: string): Promise<BeheerTeamMetWijzigingen> {
+    this.eisBeheerder(beheerder);
+    const antwoord = await this.transacties.binnen(beheerder.gemeente, beheerder.id, async (opslag) => {
+      const team = await opslag.team(id);
+      if (team === undefined) {
+        await opslag.schrijfAudit(this.regel(beheerder, 'raadplegen geweigerd', 'team', id));
+        return undefined;
+      }
+      const leden = (await opslag.leden([id])).map(alsLid).sort(opLid);
+      const wijzigingen = await opslag.wijzigingen(id, LAATSTE_WIJZIGINGEN + 1);
+      await opslag.schrijfAudit(this.regel(beheerder, 'raadplegen', 'team', id));
+      await opslag.schrijfAudit(this.regel(beheerder, 'geschiedenis raadplegen', 'team', id));
+      return {
+        team: { ...team, leden },
+        wijzigingen: wijzigingen.slice(0, LAATSTE_WIJZIGINGEN),
+        meer: wijzigingen.length > LAATSTE_WIJZIGINGEN,
+      };
+    });
+    if (antwoord === undefined) throw new NietGevonden();
+    return antwoord;
   }
 
   /** BH9 A: de medewerkers van de gemeente met hun naam, voor de keuzelijst. */
@@ -153,7 +215,7 @@ export class TeamsBeheren {
       if (!naam.geldig) return { weigering: naam.fout };
       await opslag.vergrendelTeam(id);
       await opslag.maakTeam({ id, naam: naam.naam, domein });
-      return { klaar: { id, naam: naam.naam, domein, leden: [] } };
+      return { klaar: { id, naam: naam.naam, domein, ontvangtNieuweZaken: false, leden: [] } };
     });
   }
 
@@ -168,6 +230,29 @@ export class TeamsBeheren {
       const leden = (await opslag.leden([team])).map(alsLid).sort(opLid);
       return { klaar: { ...gevonden, naam: naam.naam, leden } };
     });
+  }
+
+  /**
+   * Dit team krijgt voortaan de nieuwe zaken van zijn domein (AUD-017). Eén team tegelijk; zaken die er al zijn, blijven waar ze zijn.
+   */
+  async laatOntvangen(beheerder: Beheerder, team: string): Promise<BeheerTeam> {
+    return this.wijzig(
+      beheerder,
+      'ontvangend team kiezen',
+      'team',
+      team,
+      async (opslag) => {
+        await opslag.vergrendelTeam(team);
+        const gevonden = await opslag.team(team);
+        if (gevonden === undefined) return { weigering: 'niet gevonden' };
+        const leden = await opslag.leden([team]);
+        const fout = magNieuweZakenKrijgen(leden, await opslag.ontvangendTeam(gevonden.domein));
+        if (fout !== null) return { weigering: fout };
+        await opslag.kiesOntvangendTeam(gevonden.domein, team);
+        return { klaar: { ...gevonden, ontvangtNieuweZaken: true, leden: leden.map(alsLid).sort(opLid) } };
+      },
+      DOEL_INRICHTING,
+    );
   }
 
   async voegLidToe(
@@ -239,14 +324,20 @@ export class TeamsBeheren {
     });
   }
 
-  private eisBeheerder(beheerder: Beheerder): void {
-    if (!beheerder.rollen.includes('beheerder') || !toetsDoel(beheerder.rollen, DOEL).toegestaan) {
+  private eisBeheerder(beheerder: Beheerder, doel: Doel = DOEL): void {
+    if (!beheerder.rollen.includes('beheerder') || !toetsDoel(beheerder.rollen, doel).toegestaan) {
       throw new GeenBeheerder();
     }
   }
 
-  private regel(beheerder: Beheerder, handeling: string, objecttype: string, objectId: string): AuditRegel {
-    return { actor: beheerder.id, actortype: 'medewerker', handeling, objecttype, objectId, doel: DOEL };
+  private regel(
+    beheerder: Beheerder,
+    handeling: string,
+    objecttype: string,
+    objectId: string,
+    doel: Doel = DOEL,
+  ): AuditRegel {
+    return { actor: beheerder.id, actortype: 'medewerker', handeling, objecttype, objectId, doel };
   }
 
   /**
@@ -259,20 +350,21 @@ export class TeamsBeheren {
     objecttype: string,
     objectId: string,
     werk: (opslag: Beheeropslag) => Promise<Uitkomst<T>>,
+    doel: Doel = DOEL,
   ): Promise<T> {
-    this.eisBeheerder(beheerder);
+    this.eisBeheerder(beheerder, doel);
     const uitkomst = await metAuditBijBezet(
       () =>
         this.transacties.binnen(beheerder.gemeente, beheerder.id, async (opslag) => {
           const u = await werk(opslag);
           if ('weigering' in u) {
-            await opslag.schrijfAudit(this.regel(beheerder, `${handeling} geweigerd`, objecttype, objectId));
+            await opslag.schrijfAudit(this.regel(beheerder, `${handeling} geweigerd`, objecttype, objectId, doel));
           }
           return u;
         }),
       () =>
         this.transacties.binnen(beheerder.gemeente, beheerder.id, (opslag) =>
-          opslag.schrijfAudit(this.regel(beheerder, `${handeling} bezet`, objecttype, objectId)),
+          opslag.schrijfAudit(this.regel(beheerder, `${handeling} bezet`, objecttype, objectId, doel)),
         ),
     );
     if ('klaar' in uitkomst) return uitkomst.klaar;

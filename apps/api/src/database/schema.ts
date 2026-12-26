@@ -11,6 +11,8 @@ export interface Schema {
   team_geschiedenis: TeamGeschiedenisTabel;
   teamlid_geschiedenis: TeamlidGeschiedenisTabel;
   medewerker_geschiedenis: MedewerkerGeschiedenisTabel;
+  teamwijziging: TeamwijzigingView;
+  inrichting_laatst_gewijzigd: InrichtingLaatstGewijzigdView;
   inrichting_geschiedenis: InrichtingGeschiedenisTabel;
   herkomst: HerkomstTabel;
   persoon: PersoonTabel;
@@ -282,6 +284,33 @@ export interface TeamlidGeschiedenisTabel extends GeschiedenisKolommen {
   rol: string;
 }
 
+/** Wanneer de inrichting voor het laatst veranderde, per tabel en bij de instelling per veld (AUD-014; migratie 0078). Alleen lezen. */
+export interface InrichtingLaatstGewijzigdView {
+  tabel: ColumnType<string, never, never>;
+  veld: ColumnType<string | null, never, never>;
+  tijdstip: ColumnType<Date, never, never>;
+}
+
+/** Wat het beheer van de geschiedenis van een team leest (migratie 0077); een view, zonder `beginstand`. */
+export interface TeamwijzigingView {
+  id: ColumnType<string, never, never>;
+  team: ColumnType<string, never, never>;
+  tijdstip: ColumnType<Date, never, never>;
+  actor: ColumnType<string, never, never>;
+  actortype: ColumnType<string, never, never>;
+  soort: ColumnType<string, never, never>;
+  /** Bij een team dat werd aangemaakt of een andere naam kreeg. */
+  naam: ColumnType<string | null, never, never>;
+  /** De naam ervoor; alleen bij een andere naam. */
+  naam_oud: ColumnType<string | null, never, never>;
+  /** Bij een lidmaatschap: van wie, en met welke rol. */
+  medewerker: ColumnType<string | null, never, never>;
+  rol: ColumnType<string | null, never, never>;
+  /** De volgorde binnen één transactie: eerst de bron, dan het nummer. */
+  bron: ColumnType<number, never, never>;
+  nummer: ColumnType<string, never, never>;
+}
+
 export interface MedewerkerGeschiedenisTabel extends GeschiedenisKolommen {
   medewerker: string;
   /** De naam erna; null bij verwijderen. Een persoonsgegeven van de medewerker (BE-I2). */
@@ -337,33 +366,36 @@ export interface VerdeelregelWijkTabel {
   consulent: string;
 }
 
-/** Afwezigheid van een medewerker; alleen-lezen voor de app-rol (ADR-0027). */
+/** Afwezigheid van een medewerker; de teamleider legt haar vast (ADR-0027, aanvulling 2026-12-25; migratie 0076). */
 export interface AfwezigheidTabel {
   id: Generated<string>;
   medewerker: string;
   /** Kalenderdatum JJJJ-MM-DD. */
   van: string;
-  /** Kalenderdatum JJJJ-MM-DD, tot en met. */
-  tot_en_met: string;
+  /** Kalenderdatum JJJJ-MM-DD, tot en met; null als de einddatum nog niet bekend is. */
+  tot_en_met: string | null;
 }
 
 /** Geschiedenis van toewijzingen; de app-rol voegt alleen toe (ADR-0027). */
 export interface ToewijzingTabel {
   id: Generated<string>;
   melding: string;
-  /** null als de verdeelregel niemand vond. */
+  /** null als de verdeelregel niemand vond, en bij `ander team`. */
   consulent: string | null;
   tijdstip: ColumnType<Date, string, never>;
-  /** verdeelregel | herverdelen | overdragen, met een check in de database. */
+  /** verdeelregel | herverdelen | overdragen | ander team, met een check in de database. */
   soort: string;
   verdeelregel: string | null;
   verdeelregel_versie: number | null;
   /** wijk onbekend | niemand beschikbaar, als de verdeelregel niemand vond. */
   geen_consulent_reden: string | null;
-  /** De reden van de teamleider bij herverdelen en overdragen (stap 3b). */
+  /** De reden van de teamleider bij herverdelen en overdragen (stap 3b), ook aan een ander team. */
   reden: string | null;
   toelichting: string | null;
   actor: string;
+  /** Alleen bij `ander team` (migratie 0075): van welk team en naar welk. */
+  van_team: ColumnType<string | null, string | undefined, never>;
+  naar_team: ColumnType<string | null, string | undefined, never>;
 }
 
 /** Signaal voor de teamleiders van een team; zonder inhoud van de melding (ADR-0027, GC-041). */
@@ -567,6 +599,8 @@ export interface GemeenteInstellingTabel {
   gemeentecode: string | null;
   /** Het Jeugdteam waar een aanvraag jeugdhulp terechtkomt (R-037 van jeugd; migratie 0045); null als er geen is. */
   jeugdteam: ColumnType<string | null, string | null | undefined, string | null>;
+  /** Het team van de Wmo waar nieuwe meldingen terechtkomen (R-023; migratie 0075); nooit leeg. */
+  wmo_team: ColumnType<string, string | undefined, string>;
   /** Mag wie het verslag of het concept schreef, vaststellen (R-030; migratie 0067)? Standaard niet. */
   voorbereider_mag_vaststellen: Generated<boolean>;
   /** Mag een inwoner melden namens een ander (R-007; migratie 0067)? Standaard niet. */
@@ -909,14 +943,17 @@ export interface JeugdbevoegdheidTabel {
 export interface JeugdtoewijzingTabel {
   aanvraag: string;
   nummer: number;
-  /** Intern ID van de jeugdconsulent, geen naam. */
-  consulent: string;
-  /** Null bij de eerste toewijzing; daarna verplicht, uit een vaste lijst. */
+  /** Intern ID van de jeugdconsulent, geen naam; null als de aanvraag naar een ander team ging (migratie 0075). */
+  consulent: string | null;
+  /** Null als er niemand was van wie de zaak wegging; anders verplicht, uit een vaste lijst. */
   reden: string | null;
   toelichting: string | null;
   /** Intern ID van de jeugdteamleider. */
   actor: string;
   tijdstip: ColumnType<Date, string, never>;
+  /** Alleen zonder consulent (migratie 0075): van welk Jeugdteam en naar welk. */
+  van_team: ColumnType<string | null, string | undefined, never>;
+  naar_team: ColumnType<string | null, string | undefined, never>;
 }
 
 /** De consulent pakte precies deze toewijzing op (R-041 van jeugd; migratie 0046). Alleen toevoegen. */

@@ -59,6 +59,7 @@ export class GeheugenZaakopslag implements Transacties {
   zietInzendingenPasNaBotsing = false;
   /** Of de gemeente melden namens een ander aanzette (R-007). Standaard zoals Vlietdorp. */
   namensEenAnder = true;
+  ontvangendTeam = 'standaard';
 
   async binnen<T>(gemeente: GemeenteId, werk: (opslag: Zaakopslag) => Promise<T>): Promise<T> {
     const kopie = {
@@ -132,6 +133,7 @@ export class GeheugenZaakopslag implements Transacties {
       voegInstemmingToe: async (persoon, tijdstip) => void this.instemmingen.push({ persoon, tijdstip }),
       heeftInstemming: async (persoon) => this.instemmingen.some((i) => i.persoon === persoon),
       magNamensEenAnder: async () => this.namensEenAnder,
+      ontvangendTeam: async () => this.ontvangendTeam,
       voegBerichtToe: async (bericht) => void this.berichten.push(bericht),
       voegContactmomentToe: async (k) => {
         wachtOpLock();

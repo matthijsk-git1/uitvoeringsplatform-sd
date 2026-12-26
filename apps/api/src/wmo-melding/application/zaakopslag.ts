@@ -95,6 +95,8 @@ export interface Zaakopslag extends Voorkeuropslag {
   heeftInstemming(persoon: string): Promise<boolean>;
   /** Zette de gemeente melden namens een ander aan (R-007)? Zonder instelling niet. */
   magNamensEenAnder(): Promise<boolean>;
+  /** Het team van de Wmo dat nieuwe meldingen krijgt; de beheerder kiest het (R-023, AUD-017). */
+  ontvangendTeam(): Promise<string>;
   /** Een bericht in het portaal, zoals het toegankelijk werd (R-021; ADR-0031). */
   voegBerichtToe(bericht: NieuwBericht): Promise<void>;
   voegContactmomentToe(contactmoment: Contactmoment): Promise<void>;

@@ -39,7 +39,6 @@ async function keesMeldt(ontvangenOp: string) {
     new PersoonKoppelen(new GesimuleerdeBrp({}), volgende),
     volgende,
     () => ontvangenOp,
-    'standaard',
   );
   const ingediend = await melden.indienen(kees, {
     melding: { voor: 'zichzelf' },

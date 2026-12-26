@@ -14,6 +14,7 @@ import type { Teamrol } from '../domain/team.js';
 import { type Geheugenmelding, GeheugenVerdeelopslag } from './geheugen-verdeelopslag.testhulp.js';
 import type { Bewaringlezer } from './bewaring.js';
 import type { MeldingInzien } from './melding-inzien.js';
+import { MeldingAanAnderTeam } from './melding-aan-ander-team.js';
 import { InvoerMetReden, MeldingHerverdelen, OngeldigeInvoer } from './melding-herverdelen.js';
 import type { MeldingOppakken } from './melding-oppakken.js';
 import type { TeamwerkvoorraadBekijken } from './teamwerkvoorraad-bekijken.js';
@@ -305,6 +306,7 @@ describe('werk overdragen (concept-cases GC-075 t/m GC-083, R-010, C-R06)', () =
       {} as MeldingOppakken,
       {} as TeamwerkvoorraadBekijken,
       new MeldingHerverdelen(opslag, () => PEILMOMENT),
+      new MeldingAanAnderTeam(opslag, () => PEILMOMENT),
       overdragen,
       {} as Bewaringlezer,
     );

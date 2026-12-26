@@ -72,10 +72,11 @@ describe('de lijst Besluiten', () => {
     expect(links.map((l) => l.textContent)).toEqual([
       'Teamwerkvoorraad',
       'Werk overdragen',
+      'Afwezigheid',
       'Vernietigingslijst',
       'Besluiten',
     ]);
-    expect(links[3]?.getAttribute('aria-current')).toBe('page');
+    expect(links[4]?.getAttribute('aria-current')).toBe('page');
     expect(screen.getByText('Doel: besluit toetsen.')).toBeDefined();
   });
 

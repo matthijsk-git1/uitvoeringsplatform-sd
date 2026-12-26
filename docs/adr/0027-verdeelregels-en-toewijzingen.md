@@ -82,7 +82,8 @@ Toegang tot één melding blijft alleen via de toewijzing lopen (T3, ADR-0015, A
   versie of reden en toelichting, en de actor. `melding.toegewezen_aan` blijft de huidige stand en de
   grondslag voor toegang. Beide wijzigen in één transactie met de auditregel.
 - **Afwezigheid** staat in een tabel (medewerker, van, tot en met), alleen te lezen door de app-rol.
-  Wie afwezig is op de peildatum, doet niet mee (GC-042). Invoeren valt buiten deze stap.
+  Wie afwezig is op de peildatum, doet niet mee (GC-042). Invoeren valt buiten deze stap. Sinds 2026-12-25 legt de teamleider haar vast: zie
+  de aanvulling.
 - **Een signaal** voor de teamleider staat in een tabel (melding, team, reden, tijdstip), zonder
   inhoud van de melding (GC-041). Elke teamleider van het team ziet het. Lezen valt buiten deze stap.
 - **De taak `overdracht`** komt in de bestaande tabel `taak` (optie A), met `eigenaar` (medewerker)
@@ -181,6 +182,49 @@ Toegang tot één melding blijft alleen via de toewijzing lopen (T3, ADR-0015, A
   migratie 0007 (zonder tijdstip van ontvangst) doen niet mee.
 - **Omkeerbaarheid**: hoog. De ronde kan uit de module; er hangt geen gegeven aan. [F]
 
+## Aanvulling (2026-12-25): een zaak naar een ander team (AUD-017)
+
+- Status: besloten. Akkoord van Matthijs op 2026-12-24 op het voorstel "zelf beheren".
+- Aanleiding [F]: een zaak bleef altijd bij het team waar ze binnenkwam. Een tweede team aanmaken kon, maar er kwam nooit werk.
+- De teamleider van het team waar de zaak ligt, kiest een ander team van hetzelfde domein en geeft een reden. Dat geldt voor een melding en voor een
+  aanvraag jeugdhulp. De teamleider van het andere team wijst haar daarna toe.
+- **De toegang** volgt uit wat er al was: een teamleider ziet de zaken van zijn teams, een consulent wat aan hem is toegewezen (ADR-0020). De
+  zaak krijgt het andere team en geen consulent, dus het oude team kan er in dezelfde transactie niet meer bij.
+- **De geschiedenis** staat in de tabellen die er al waren, `toewijzing` en `jeugdtoewijzing`: een rij zonder consulent, met `van_team`,
+  `naar_team` en de reden (migratie 0075). Niet gekozen: een eigen tabel. Dan staat wie de zaak wanneer had op twee plekken.
+- **Een eigen lijst met redenen** [P]: `hoort bij een ander team`, `te hoge belasting` en `anders`.
+- **Alleen naar een team met een teamleider** [P]. Anders ziet niemand de zaak.
+- **Het systeem verdeelt haar niet opnieuw** [P], ook niet als het andere team een verdeelregel heeft: er staat al een beslissing in de
+  geschiedenis, en die nam een mens. Het andere team krijgt geen seintje; de zaak staat bij de teamleider in de lijst, zonder consulent.
+- **De app-rol** mag daarvoor de kolom `team` van `melding` en `jeugdaanvraag` bijwerken. Een trigger weigert een team van een ander domein.
+- **Weigeringen en gelijktijdigheid** zijn die van herverdelen: de lock op het eigen team, `van` in het verzoek, en 404, 409 of 422 met een
+  auditregel.
+- De lijst van andere teams (ID en naam) komt mee in `GET /mijn-teams` en `GET /jeugd/teams`: teams van hetzelfde domein met een teamleider,
+  zonder hun leden. Zo is er geen route die zegt welke teams er bestaan aan wie geen teamleider is.
+- Niet gekozen: het team van een zaak kiezen op wijk of postcode. Daar is geen bron voor (R-009).
+- **Omkeerbaarheid**: gemiddeld. De route kan weg; de rijen in de geschiedenis blijven, en migratie 0075 weigert terug te gaan zolang ze er zijn. [F]
+
+## Aanvulling (2026-12-25): afwezigheid vastleggen, en bij Jeugd in één keer overdragen (AUD-069)
+
+- Status: besloten. Akkoord van Matthijs op 2026-12-24 op het voorstel "zelf beheren".
+- Aanleiding [F]: de verdeelregel sloeg een afwezige consulent over, maar niemand kon vastleggen dat iemand afwezig was. Dat kon alleen als testgegeven.
+- **Wie en wat**: de teamleider van een team, voor een consulent in dat team: de eerste en de laatste dag. De laatste dag mag leeg blijven. Hij kan
+  haar later invullen of wijzigen, en een afwezigheid die niet doorgaat verwijderen. Er is geen veld voor een reden (R-009).
+- **Alleen consulenten** [P]: het systeem wijst alleen aan hen iets toe.
+- **De datums** [P]: een periode die nog loopt of nog komt, is te zien en te wijzigen. Wat voorbij is niet: dat zou een overzicht van iemands verzuim
+  worden. Perioden van één medewerker vallen niet samen.
+- **De tabel** was er al. De app-rol mag er nu in schrijven: toevoegen, alleen de laatste dag wijzigen, en verwijderen. De kolom met de laatste dag mag
+  leeg zijn (migratie 0076). Terug kan niet zolang er een afwezigheid zonder laatste dag staat.
+- **Twee locks**, altijd in deze volgorde. Eerst die op het team, dezelfde als van het beheer en het verdelen: wie er net als teamleider uit is
+  gehaald, legt niets meer vast. Daarna die op de medewerker, want een consulent kan in twee teams zitten, met twee teamleiders.
+- **De audit** staat bij vastleggen, wijzigen en verwijderen op de medewerker, en bij de lijst of een weigering op het team. Ze noemt de datums niet.
+- **Bij Jeugd** is er geen afwezigheid, want daar wijst het systeem niets zelf toe. Wel draagt de jeugdteamleider het werk van een consulent in één
+  keer over, met de regels van C-R06 (R-041 van jeugd). `GET /jeugd/mijn-teams` geeft daarvoor de namen, zonder de aanvragen.
+- Niet gekozen: het werk vanzelf overdragen of teruggeven. Wie het krijgt, is een keuze van een mens.
+- Niet gekozen: halve dagen of een rooster. Daar is geen vraag naar, en het verdelen rekent per dag.
+- [Q] Hoe lang een afwezigheid die voorbij is, bewaard blijft: voor de privacy officer.
+- **Omkeerbaarheid**: hoog. Zonder de routes en het schrijfrecht is de tabel weer wat ze was. [F]
+
 ## Gevolgen
 
 - Positief: elke toewijzing is uit te leggen (welke regel, welke versie, of welke reden en wie); de
@@ -188,7 +232,7 @@ Toegang tot één melding blijft alleen via de toewijzing lopen (T3, ADR-0015, A
 - Positief: geen nieuwe dependency; migraties, use cases en routes.
 - Negatief: zolang de wijkcode niet uit het adres komt, krijgt in Vlietdorp elke melding uit het
   portaal een signaal `wijk onbekend`. [F]
-- Negatief: verdeelregels, afwezigheid en wijkcodes zijn alleen via testgegevens of de beheerrol te
+- Negatief: verdeelregels en wijkcodes zijn alleen via testgegevens of de beheerrol te
   wijzigen; een beheerfunctie komt later. [P]
 - Negatief: nieuwe tabellen met een foreign key naar `melding` (`toewijzing`, `signaal`) moet de
   hersteloefening `oefen-herstel.sh` kennen, anders faalt die zodra er gegevens in staan

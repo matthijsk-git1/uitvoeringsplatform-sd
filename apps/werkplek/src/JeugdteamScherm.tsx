@@ -6,7 +6,13 @@ import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
 import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { Tabel } from '@uitvoeringsplatform/design-system/tabel';
 import { useCallback, useEffect, useState } from 'react';
-import { haalJeugdteams, type Jeugdteam, type Jeugdteams, wijsJeugdaanvraagToe } from './bff/jeugd';
+import {
+  haalJeugdteams,
+  jeugdaanvraagNaarTeam,
+  type Jeugdteam,
+  type Jeugdteams,
+  wijsJeugdaanvraagToe,
+} from './bff/jeugd';
 import { Emailsignaal } from './Emailsignaal';
 import { useFocusNa } from './focus-na';
 import { type Bericht, berichtNaAfloop } from './herverdeelbericht';
@@ -205,13 +211,15 @@ function Teamtabel({
                 zaak={zaak}
                 woord="aanvraag"
                 verstuur={wijsJeugdaanvraagToe}
+                verstuurNaarTeam={jeugdaanvraagNaarTeam}
                 metReden={a.consulent !== null}
-                gevolg="De consulent ziet de aanvraag daarna in de eigen werkvoorraad en pakt haar zelf op. De termijn van het besluit loopt door."
+                gevolg="De consulent ziet de aanvraag daarna in de eigen werkvoorraad en pakt haar zelf op."
+                termijn="De termijn van het besluit loopt door."
                 namen={namen}
                 bezig={bezig}
                 zetBezig={zetBezig}
                 onToelichting={onToelichting}
-                onAfloop={(uitkomst) => onAfloop(a.id, handeling.gedaan, uitkomst)}
+                onAfloop={(uitkomst, gedaan) => onAfloop(a.id, gedaan, uitkomst)}
               />
             ),
           };

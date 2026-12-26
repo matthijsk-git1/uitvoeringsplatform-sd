@@ -64,7 +64,8 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
 - Keuzes bij het bouwen (J3) [P]:
   - Is er geen kind om te tonen, om welke reden ook, dan zegt het portaal: "U kunt nu niet via dit portaal jeugdhulp aanvragen",
     met de verwijzing naar de gemeente en 112. Een weigering bij het versturen geeft hetzelfde scherm.
-  - Zonder ingesteld Jeugdteam kan niemand aanvragen: 422 met een reden, en er ontstaat niets.
+  - Zonder ingesteld Jeugdteam kan niemand aanvragen: 422 met een reden, en er ontstaat niets. Welk Jeugdteam nieuwe aanvragen krijgt, kiest de
+    beheerder (R-023 van wmo-melding; AUD-017); Jeugd aanzetten kan zo niet.
   - De instemming met berichten wordt vastgelegd bij de aanvraag. Zonder instemming staat de ontvangstbevestiging alleen op het scherm.
   - "Wie zag mijn gegevens" (R-024) zegt dat jeugdhulp er nog niet volledig in staat.
 - Golden cases: GC-202 en GC-206. Concept-cases: V-J1, V-J5, V-J23.
@@ -236,6 +237,13 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - De jeugdteamleider ziet van de aanvragen van het eigen team vaste velden zonder inhoud: nummer, datum van ontvangst, uiterste
     beslisdatum, stand en consulent. Hij wijst toe, en herverdeelt met een reden. [P] De eerste keer toewijzen vraagt geen reden:
     er is dan niemand om de aanvraag van over te nemen. De redenen zijn die van R-010.
+  - Hij draagt een aanvraag ook over aan een ander Jeugdteam met een teamleider, altijd met een reden [P] (AUD-017, akkoord 2026-12-24;
+    ADR-0027, aanvulling 2026-12-25). De regels zijn die van R-010 van wmo-melding: daarna is ze `nog niet toegewezen`, en het oude team kan er
+    niet meer bij. De eerste toewijzing in het nieuwe team vraagt geen reden (GC-238). De beslistermijn verandert niet (R-038).
+  - Hij draagt het werk van een jeugdconsulent ook in één keer over aan een andere in hetzelfde team, met een reden [P] (AUD-069, akkoord 2026-12-24;
+    ADR-0027, aanvulling 2026-12-25). De regels zijn die van R-010 van wmo-melding: elke aanvraag waarvan het dossier nog open is, alles of niets, met
+    per aanvraag een toewijzing en een auditregel `overdragen` (GC-242). Een taak komt er niet: de nieuwe consulent pakt elke aanvraag zelf op.
+  - Afwezigheid (R-009 van wmo-melding) kent Jeugd niet. Die houdt bij de Wmo alleen het systeem tegen, en bij Jeugd wijst altijd een mens toe.
   - Boven die lijst ziet hij bij welke aanvragen de e-mail over een bericht na 48 uur nog niet weg is [P] (AUD-045, akkoord 2026-12-24; ADR-0031,
     aanvulling 2026-12-25): alleen nummers, zolang het speelt, met dezelfde regels als bij de Wmo (R-021 van wmo-melding).
   - De jeugdconsulent ziet en behandelt alleen de zaken die nu aan hem zijn toegewezen. **Oppakken** is een eigen handeling;
@@ -245,12 +253,13 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - Na herverdelen heeft de vorige consulent direct geen toegang meer; opslaan wat nog openstond, wordt geweigerd. Open
     taken horen bij de nieuwe consulent (afgeleid, ADR-0029).
   - Na een herstel uit een back-up blijft een herverdeelde zaak bij wie haar vlak ervoor had, en heeft een oud-lid geen toegang tot het
-    team (ADR-0021 en ADR-0035, aanvullingen 2026-12-23). [P] (akkoord 2026-12-23)
+    team (ADR-0021 en ADR-0035, aanvullingen 2026-12-23). [P] (akkoord 2026-12-23) Ook het team blijft dat van vlak ervoor (GC-239).
   - De jeugdbesluitvormer ziet alleen wat ter vaststelling is aangeboden, van de hele gemeente en zonder toewijzing (ADR-0042, J6).
 - Open vragen: geen.
+- Golden cases: GC-238 (naar een ander Jeugdteam); GC-242 (in één keer overdragen).
 - Concept-cases: V-J11, V-J21, V-J23.
 - Code: het domein van een team in migratie `0044-domein-bij-team`; welke rol bij welk domein past, het Jeugdteam bij een aanvraag, de
-  toewijzingen en het oppakken in `0046-jeugd-toewijzen`; `apps/api/src/autorisatie/domain/teamrollen.ts`;
+  toewijzingen en het oppakken in `0046-jeugd-toewijzen`, naar een ander team in `0075-ander-team`; `apps/api/src/autorisatie/domain/teamrollen.ts`;
   `apps/api/src/jeugd/domain/toewijzen.ts` (de redenen uit `herverdeling/domain/reden.ts`), `application/jeugdzaken-behandelen.ts` en `jeugdwerk-verdelen.ts`; de schermen
   `Jeugd*Scherm.tsx` in `apps/werkplek/src/`. De jeugdbesluitvormer: `application/jeugdbesluiten.ts` (J6).
 

@@ -188,8 +188,6 @@ export class ContactmomentRegistreren {
     private readonly nieuwId: () => string,
     /** Het tijdstip van nu, ISO met tijdzone. */
     private readonly nu: () => string,
-    /** [P] Zoals een melding uit het portaal: bij het standaardteam (ADR-0020). */
-    private readonly team: string,
     /** Na de transactie: verdelen (R-009, ADR-0027), zoals bij melding indienen. */
     private readonly naOntvangst: (gemeente: GemeenteId, melding: string) => Promise<void> = async () => {},
   ) {}
@@ -231,7 +229,8 @@ export class ContactmomentRegistreren {
               id,
               meldingsdatum,
               ontvangenOp: k.tijdstip,
-              team: this.team,
+              // Zoals een melding uit het portaal.
+              team: await opslag.ontvangendTeam(),
               hulpvraag: null,
             });
             const cliënt = await this.koppelen.koppel(gemeente, opslag, id, 'cliënt', {

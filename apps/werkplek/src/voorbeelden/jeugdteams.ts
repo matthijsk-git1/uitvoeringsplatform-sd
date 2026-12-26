@@ -22,6 +22,7 @@ export const jeugdteams: Jeugdteams = [
       { id: 'J-1', naam: 'Jasmijn Synthetisch' },
       { id: 'J-2', naam: 'Jelle Synthetisch' },
     ],
+    andereTeams: [{ id: 'jeugd-oost', naam: 'Team Jeugd Oost' }],
     aanvragen: [
       { ...eerste, stand: 'in behandeling', bekendgemaakt: false, consulent: 'J-1' },
       { ...tweede, stand: 'nog niet toegewezen', bekendgemaakt: false, consulent: null },

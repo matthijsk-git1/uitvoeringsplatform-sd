@@ -138,7 +138,8 @@ Twee vragen in J2: "wijst er bij jou nog iets naar deze persoon?" (voor het vern
 - [P] Geen gezamenlijke lijst. Wie in beide domeinen werkt, wisselt in de kop van de werkplek; het doel erboven wisselt mee.
 - Gedeeld met de Wmo: het formulier om te herverdelen, de berichten na afloop, de redenen (R-010), het wachten op een lock en de toets
   "de lijst was verouderd" (409). Niet gedeeld: de tabellen, de routes, de use cases en de stand.
-- [P] Een heel team overdragen (R-010) en afwezigheid zijn voor Jeugd niet gebouwd; R-041 vraagt er niet om.
+- [P] Een heel team overdragen (R-010) en afwezigheid zijn voor Jeugd niet gebouwd; R-041 vraagt er niet om. Sinds 2026-12-25 kan het werk van
+  één consulent wel in één keer over (AUD-069; ADR-0027).
 
 ## Uitgewerkt in J6 (2026-12-22)
 

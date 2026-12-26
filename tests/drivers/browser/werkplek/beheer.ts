@@ -1,13 +1,20 @@
 import { randomUUID } from 'node:crypto';
 import type { Locator, Page } from 'playwright';
-import type { Beheerweigering, EigenTeam, Teamrol, TeamVoorDeBeheerder, UitkomstBeheer } from '../../../dsl/poorten.ts';
-import { gebruikerId } from '../../api/aanmelden.ts';
+import type {
+  Beheerweigering,
+  EigenTeam,
+  Teamrol,
+  TeamVoorDeBeheerder,
+  Teamwijziging,
+  UitkomstBeheer,
+} from '../../../dsl/poorten.ts';
+import { gebruikerId, wieIs } from '../../api/aanmelden.ts';
 import { gebruikersnaam, gemeenteVan, idVanTeam, legTeamIdVast, teamnaam, teamsVanHetScenario } from '../../context.ts';
 import { type Handeling, type IngelogdePagina, werkplek } from './browser.ts';
 
-// Teams en medewerkers (R-023, ADR-0035; `/beheer`, BeheerScherm.tsx) en de eigen teams van de teamleider op Werk
-// overdragen (`/team/overdragen`, ADR-0034). Zoeken op rol en toegankelijke naam (testen.md): een team is een regio met
-// zijn naam, met de formulieren "Lid toevoegen aan …" en "Naam van … wijzigen". Een team van dit scenario heet met het
+// Teams en medewerkers (R-023, ADR-0035; `/beheer`, BeheerScherm.tsx), de pagina van één team (`/beheer/teams/:team`, BeheerTeamScherm.tsx,
+// AUD-075) en de eigen teams van de teamleider op Werk overdragen (`/team/overdragen`, ADR-0034). Zoeken op rol en toegankelijke naam
+// (testen.md): een team is een link met zijn naam in de tabel Teams, en heeft een eigen pagina. Een team van dit scenario heet met het
 // achtervoegsel van het scenario (`teamnaam`), zodat de driver het vindt tussen de teams uit eerdere runs (LES-0011).
 // Het ID dat het systeem een nieuw team geeft, staat niet op het scherm; de driver leest het uit het antwoord van de
 // API, zoals bij het contactmoment. Een medewerker staat in de keuzelijst met naam en ID; de driver kiest op het ID.
@@ -22,6 +29,7 @@ const WEIGERINGEN: readonly (readonly [string, Beheerweigering])[] = [
   ['Er is al een medewerker met dit ID.', 'medewerker bestaat al'],
   ['Deze consulent heeft in dit team nog meldingen of aanvragen die niet zijn afgerond.', 'nog werk in dit team'],
   ['Dit is de laatste teamleider van het team.', 'laatste teamleider'],
+  ['Dit team heeft geen teamleider,', 'team zonder teamleider'],
   ['Niet gevonden: het team of de medewerker bestaat niet (meer).', 'niet gevonden'],
   ['Alleen een beheerder kan teams en medewerkers beheren.', 'geen beheerder'],
 ];
@@ -39,8 +47,25 @@ async function beheerscherm(ingelogd: IngelogdePagina): Promise<Page> {
   return pagina;
 }
 
-const teamregio = (pagina: Page, team: string): Locator =>
-  pagina.getByRole('region', { name: teamnaam(team), exact: true });
+/** De link naar de pagina van een team, in de tabel met teams. */
+const teamlink = (pagina: Page, team: string): Locator =>
+  pagina.getByRole('table', { name: 'Teams' }).getByRole('link', { name: teamnaam(team), exact: true });
+
+/** De pagina van een team dat al op de lijst staat: zoeken op de naam, en de link volgen. */
+async function openTeam(pagina: Page, team: string): Promise<void> {
+  await pagina.getByRole('searchbox', { name: 'Zoek een team' }).fill(teamnaam(team));
+  const link = teamlink(pagina, team);
+  if ((await link.count()) !== 1) throw new Error(`${team} staat niet precies één keer op de lijst`);
+  await link.click();
+  await pagina.getByRole('heading', { level: 1, name: teamnaam(team), exact: true }).waitFor();
+}
+
+/** Vanaf de lijst naar de pagina van een team. */
+async function teampagina(ingelogd: IngelogdePagina, team: string): Promise<Page> {
+  const pagina = await beheerscherm(ingelogd);
+  await openTeam(pagina, team);
+  return pagina;
+}
 
 /** Wacht op de bevestiging bovenaan of op de fout bij het formulier, en zegt wat het was. */
 async function uitkomst(pagina: Page, bevestiging: string): Promise<UitkomstBeheer> {
@@ -68,9 +93,9 @@ export const teamsVanDeGemeente = async (ingelogd: IngelogdePagina): Promise<rea
   const pagina = await beheerscherm(ingelogd);
   const teams: TeamVoorDeBeheerder[] = [];
   for (const { team } of teamsVanHetScenario()) {
-    const regio = teamregio(pagina, team);
-    if ((await regio.count()) === 0) continue;
-    const tabel = regio.getByRole('table', { name: `Leden van ${teamnaam(team)}` });
+    if ((await teamlink(pagina, team).count()) === 0) continue;
+    await openTeam(pagina, team);
+    const tabel = pagina.getByRole('table', { name: `Leden van ${teamnaam(team)}` });
     const leden: { naam: string | null; rol: Teamrol }[] = [];
     if ((await tabel.count()) > 0) {
       for (const rij of await tabel.getByRole('row').all()) {
@@ -83,8 +108,39 @@ export const teamsVanDeGemeente = async (ingelogd: IngelogdePagina): Promise<rea
       }
     }
     teams.push({ team, leden });
+    await pagina.getByRole('link', { name: 'Terug naar teams en medewerkers' }).click();
+    await pagina.getByRole('table', { name: 'Teams' }).waitFor();
   }
   return teams;
+};
+
+/** Wat er in een rij van Laatste wijzigingen staat, als het om een lidmaatschap gaat (`wat` in BeheerTeamScherm.tsx). */
+const LIDWIJZIGING = {
+  'lid toegevoegd': /^(.+) toegevoegd als (\w+)$/,
+  'lidmaatschap beëindigd': /^Lidmaatschap van (.+) als (\w+) beëindigd$/,
+} as const;
+
+export const laatsteWijzigingen: Handeling<'laatsteWijzigingen'> = async (ingelogd, team) => {
+  const pagina = await teampagina(ingelogd, team);
+  const tabel = pagina.getByRole('table', { name: `Laatste wijzigingen van ${teamnaam(team)}` });
+  await tabel.waitFor();
+  const gemeente = teamsVanHetScenario().find((t) => t.team === team)?.gemeente;
+  if (!gemeente) throw new Error(`${team} is geen team van dit scenario`);
+  const wijzigingen: Teamwijziging[] = [];
+  for (const rij of (await tabel.getByRole('row').all()).slice(1)) {
+    const [wat = '', , door = ''] = (await rij.getByRole('cell').allInnerTexts()).map((t) => t.trim());
+    const gevonden = (Object.keys(LIDWIJZIGING) as (keyof typeof LIDWIJZIGING)[]).flatMap((soort) => {
+      const delen = LIDWIJZIGING[soort].exec(wat);
+      return delen?.[1] && delen[2] ? [{ soort, lid: delen[1], rol: delen[2] }] : [];
+    })[0];
+    wijzigingen.push({
+      wat: gevonden?.soort ?? 'iets anders',
+      lid: gevonden ? await wieIs(gevonden.lid, gemeente) : null,
+      rol: gevonden?.rol ?? null,
+      door: await wieIs(door, gemeente),
+    });
+  }
+  return wijzigingen;
 };
 
 /** Een team aanmaken; de gemeente is die van de beheerder, voor het ID dat de driver vastlegt. */
@@ -115,11 +171,22 @@ export const hernoemTeam: Handeling<'hernoemTeam'> = async () => {
   throw new Error('Het scherm biedt een team van een andere gemeente niet aan; dit scenario loopt alleen via de API');
 };
 
+export const laatNieuweMeldingenBinnenkomen: Handeling<'laatNieuweMeldingenBinnenkomen'> = async (ingelogd, team) => {
+  const pagina = await teampagina(ingelogd, team);
+  const naam = teamnaam(team);
+  await pagina.getByRole('button', { name: `Laat nieuwe meldingen bij ${naam} binnenkomen`, exact: true }).click();
+  await pagina.getByRole('button', { name: 'Ja, wijzigen' }).click();
+  return uitkomst(pagina, `Nieuwe meldingen komen vanaf nu bij ${naam} binnen.`);
+};
+
 export const voegLidToe: Handeling<'voegLidToe'> = async (ingelogd, team, medewerker, rol) => {
-  const pagina = await beheerscherm(ingelogd);
-  const regio = teamregio(pagina, team);
-  if ((await regio.count()) !== 1) throw new Error(`${team} staat niet precies één keer op het scherm`);
-  const formulier = regio.getByRole('form', { name: `Lid toevoegen aan ${teamnaam(team)}` });
+  const pagina = await teampagina(ingelogd, team);
+  const formulier = pagina.getByRole('form', { name: `Lid toevoegen aan ${teamnaam(team)}` });
+  // De medewerkers komen na het team binnen.
+  await formulier
+    .getByRole('option', { name: /\(.+\)$/ })
+    .first()
+    .waitFor({ state: 'attached' });
   await kiesMedewerker(formulier.getByRole('combobox', { name: 'Medewerker' }), await medewerkerId(medewerker));
   await formulier.getByRole('combobox', { name: 'Rol in het team' }).selectOption(rol);
   await formulier.getByRole('button', { name: 'Lid toevoegen' }).click();
@@ -128,14 +195,14 @@ export const voegLidToe: Handeling<'voegLidToe'> = async (ingelogd, team, medewe
 };
 
 export const beeindigLidmaatschap: Handeling<'beeindigLidmaatschap'> = async (ingelogd, team, medewerker, rol) => {
-  const pagina = await beheerscherm(ingelogd);
+  const pagina = await teampagina(ingelogd, team);
   const id = await medewerkerId(medewerker);
-  const knop = teamregio(pagina, team).getByRole('button', {
+  const knop = pagina.getByRole('button', {
     name: new RegExp(`^Lidmaatschap beëindigen van .* \\(${escape(id)}\\) als ${rol} in ${escape(teamnaam(team))}$`),
   });
   if ((await knop.count()) !== 1) throw new Error(`Het scherm biedt het lidmaatschap van ${medewerker} niet aan`);
   await knop.click();
-  await teamregio(pagina, team).getByRole('button', { name: 'Ja, beëindigen' }).click();
+  await pagina.getByRole('button', { name: 'Ja, beëindigen' }).click();
   return uitkomstMetEinde(pagina, ` is geen ${ROLWOORD[rol]} meer in ${teamnaam(team)}.`);
 };
 

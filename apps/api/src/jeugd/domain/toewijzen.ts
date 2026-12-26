@@ -38,6 +38,37 @@ export type Toewijsfout =
   | 'reden hoort niet bij een eerste toewijzing'
   | 'nieuwe consulent is dezelfde als de huidige';
 
+/** De invoerfouten bij werk overdragen in één keer; dezelfde woorden als bij de Wmo (R-010). */
+export type Overdraagfout =
+  Redenfout | 'vorige consulent ontbreekt' | 'consulent ontbreekt' | 'nieuwe consulent is dezelfde als de vorige';
+
+export type Overdraagtoets =
+  | {
+      readonly geldig: true;
+      readonly van: string;
+      readonly naar: string;
+      readonly reden: Herverdeelreden;
+      readonly toelichting: string | null;
+    }
+  | { readonly geldig: false; readonly fout: Overdraagfout };
+
+/** Klopt de invoer bij werk overdragen? Eén fout per keer: eerst de reden, dan van wie, dan naar wie. */
+export function toetsOverdracht(invoer: {
+  readonly van?: string | undefined;
+  readonly naar?: string | undefined;
+  readonly reden?: string | undefined;
+  readonly toelichting?: string | undefined;
+}): Overdraagtoets {
+  const reden = toetsReden(invoer.reden, invoer.toelichting);
+  if (!reden.geldig) return reden;
+  const van = invoer.van?.trim() ?? '';
+  const naar = invoer.naar?.trim() ?? '';
+  if (van === '') return { geldig: false, fout: 'vorige consulent ontbreekt' };
+  if (naar === '') return { geldig: false, fout: 'consulent ontbreekt' };
+  if (van === naar) return { geldig: false, fout: 'nieuwe consulent is dezelfde als de vorige' };
+  return { ...reden, van, naar };
+}
+
 export interface Toewijsinvoer {
   /** Leeg als er niemand is gekozen. */
   readonly naar: string;

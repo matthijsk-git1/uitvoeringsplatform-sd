@@ -562,6 +562,14 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Teamwerkvoorraad, Herverdelen: onder de regel de consulenten van het team van die melding op naam, de reden en de toelichting](werkplek/teamwerkvoorraad--herverdelen-formulier.png)
 
+#### De melding naar een ander team: de teams met een teamleider, en de redenen die daarbij horen
+
+![Teamwerkvoorraad, De melding naar een ander team: de teams met een teamleider, en de redenen die daarbij horen](werkplek/teamwerkvoorraad--ander-team-formulier.png)
+
+#### De melding ligt bij Team Oost: de bevestiging, en de melding staat niet meer in de lijst
+
+![Teamwerkvoorraad, De melding ligt bij Team Oost: de bevestiging, en de melding staat niet meer in de lijst](werkplek/teamwerkvoorraad--naar-ander-team.png)
+
 #### Bevestigd zonder reden: het scherm toetst niets zelf, de API weigert (422) en dat staat bij het veld
 
 ![Teamwerkvoorraad, Bevestigd zonder reden: het scherm toetst niets zelf, de API weigert (422) en dat staat bij het veld](werkplek/teamwerkvoorraad--herverdelen-zonder-reden.png)
@@ -605,6 +613,32 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 #### Consulent en teamleider op het startscherm: de eigen werkvoorraad
 
 ![Teamwerkvoorraad, Consulent en teamleider op het startscherm: de eigen werkvoorraad](werkplek/teamwerkvoorraad--beide-rollen-startscherm.png)
+
+### Afwezigheid
+
+#### Wie in het team afwezig is of dat nog wordt, met daaronder het formulier; de laatste dag mag nog onbekend zijn
+
+![Afwezigheid, Wie in het team afwezig is of dat nog wordt, met daaronder het formulier; de laatste dag mag nog onbekend zijn](werkplek/afwezigheid--lijst.png)
+
+#### Teamleider van twee teams, Team Noord gekozen: er is niemand afwezig
+
+![Afwezigheid, Teamleider van twee teams, Team Noord gekozen: er is niemand afwezig](werkplek/afwezigheid--niemand.png)
+
+#### Vastgelegd: wie er afwezig is en wanneer; het formulier leeg
+
+![Afwezigheid, Vastgelegd: wie er afwezig is en wanneer; het formulier leeg](werkplek/afwezigheid--vastgelegd.png)
+
+#### Er staat al een afwezigheid in deze periode: de API weigert (422) en dat staat bij het veld
+
+![Afwezigheid, Er staat al een afwezigheid in deze periode: de API weigert (422) en dat staat bij het veld](werkplek/afwezigheid--valt-samen.png)
+
+#### De laatste dag van Fatima wijzigen, onder de rij
+
+![Afwezigheid, De laatste dag van Fatima wijzigen, onder de rij](werkplek/afwezigheid--laatste-dag-wijzigen.png)
+
+#### De vraag voordat een afwezigheid wordt verwijderd
+
+![Afwezigheid, De vraag voordat een afwezigheid wordt verwijderd](werkplek/afwezigheid--verwijderen.png)
 
 ### Werk overdragen
 
@@ -976,6 +1010,10 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Teamwerkvoorraad Jeugd, Het formulier onder JA-2: met een reden, uit dezelfde lijst als bij de Wmo](werkplek/jeugd-team--herverdelen.png)
 
+#### De aanvraag naar een ander Jeugdteam: altijd met een reden, ook als nog niemand haar heeft
+
+![Teamwerkvoorraad Jeugd, De aanvraag naar een ander Jeugdteam: altijd met een reden, ook als nog niemand haar heeft](werkplek/jeugd-team--ander-team.png)
+
 #### Herverdelen zonder reden: de API weigert (422) en dat staat bij het veld
 
 ![Teamwerkvoorraad Jeugd, Herverdelen zonder reden: de API weigert (422) en dat staat bij het veld](werkplek/jeugd-team--zonder-reden.png)
@@ -995,6 +1033,16 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 #### De lijst is niet op te halen
 
 ![Teamwerkvoorraad Jeugd, De lijst is niet op te halen](werkplek/jeugd-team--niet-opgehaald.png)
+
+### Jeugd: werk overdragen
+
+#### Van Jasmijn naar Jelle, met de reden Afwezig, en wat er daarna met de aanvragen gebeurt
+
+![Jeugd: werk overdragen, Van Jasmijn naar Jelle, met de reden Afwezig, en wat er daarna met de aanvragen gebeurt](werkplek/jeugd-overdragen--ingevuld.png)
+
+#### Overgedragen: hoeveel aanvragen, van wie, naar wie en hun nummers; het formulier leeg
+
+![Jeugd: werk overdragen, Overgedragen: hoeveel aanvragen, van wie, naar wie en hun nummers; het formulier leeg](werkplek/jeugd-overdragen--overgedragen.png)
 
 ### Beoordeling jeugdhulp
 
@@ -1246,13 +1294,21 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ### Teams en medewerkers
 
-#### De teams met hun leden op naam en rol (Anker nog zonder leden), en de medewerkers met het ID
+#### De teams met teamleider, aantal leden en of ze nieuwe zaken krijgen, en de medewerkers met het ID
 
-![Teams en medewerkers, De teams met hun leden op naam en rol (Anker nog zonder leden), en de medewerkers met het ID](werkplek/beheer--lijsten.png)
+![Teams en medewerkers, De teams met teamleider, aantal leden en of ze nieuwe zaken krijgen, en de medewerkers met het ID](werkplek/beheer--lijsten.png)
 
-#### Een team van Jeugd en een team van de Wmo, elk met de rollen van het eigen domein (ADR-0042)
+#### Een team van Jeugd en een team van de Wmo (ADR-0042)
 
-![Teams en medewerkers, Een team van Jeugd en een team van de Wmo, elk met de rollen van het eigen domein (ADR-0042)](werkplek/beheer--twee-domeinen.png)
+![Teams en medewerkers, Een team van Jeugd en een team van de Wmo (ADR-0042)](werkplek/beheer--twee-domeinen.png)
+
+#### Een team gezocht op de naam van een lid: hoeveel er over zijn, en alleen dat team (AUD-075)
+
+![Teams en medewerkers, Een team gezocht op de naam van een lid: hoeveel er over zijn, en alleen dat team (AUD-075)](werkplek/beheer--gezocht.png)
+
+#### Geen team met deze tekst: dat staat er, zonder lege tabel
+
+![Teams en medewerkers, Geen team met deze tekst: dat staat er, zonder lege tabel](werkplek/beheer--niets-gevonden.png)
 
 #### Nog geen teams: alleen team aanmaken
 
@@ -1266,18 +1322,6 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Teams en medewerkers, Een team zonder naam: de API weigert (422), de reden in woorden bij het veld](werkplek/beheer--naam-ongeldig.png)
 
-#### De vraag voor het beëindigen van een lidmaatschap
-
-![Teams en medewerkers, De vraag voor het beëindigen van een lidmaatschap](werkplek/beheer--lid-beeindigen.png)
-
-#### Een consulent met open meldingen in het team: beëindigen geweigerd (422, BH8)
-
-![Teams en medewerkers, Een consulent met open meldingen in het team: beëindigen geweigerd (422, BH8)](werkplek/beheer--nog-werk.png)
-
-#### Een lidmaatschap beëindigd: de bevestiging bovenaan
-
-![Teams en medewerkers, Een lidmaatschap beëindigd: de bevestiging bovenaan](werkplek/beheer--lid-beeindigd.png)
-
 #### Een medewerker met een ID dat geen account-ID is: de API weigert (400), de vorm in woorden
 
 ![Teams en medewerkers, Een medewerker met een ID dat geen account-ID is: de API weigert (400), de vorm in woorden](werkplek/beheer--id-geen-account.png)
@@ -1289,6 +1333,62 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 #### De lijsten zijn niet op te halen: geen formulieren
 
 ![Teams en medewerkers, De lijsten zijn niet op te halen: geen formulieren](werkplek/beheer--niet-opgehaald.png)
+
+### Eén team beheren
+
+#### De leden met naam, ID en rol, waar nieuwe meldingen binnenkomen, de naam en de laatste wijzigingen
+
+![Eén team beheren, De leden met naam, ID en rol, waar nieuwe meldingen binnenkomen, de naam en de laatste wijzigingen](werkplek/beheer-team--team.png)
+
+#### Een team zonder leden, waar geen nieuwe meldingen meer binnenkomen
+
+![Eén team beheren, Een team zonder leden, waar geen nieuwe meldingen meer binnenkomen](werkplek/beheer-team--nog-geen-leden.png)
+
+#### Een team van Jeugd (ADR-0042), waar nog niets aan veranderde
+
+![Eén team beheren, Een team van Jeugd (ADR-0042), waar nog niets aan veranderde](werkplek/beheer-team--jeugd-zonder-wijzigingen.png)
+
+#### De vraag voordat nieuwe meldingen bij een ander team binnenkomen (AUD-017)
+
+![Eén team beheren, De vraag voordat nieuwe meldingen bij een ander team binnenkomen (AUD-017)](werkplek/beheer-team--nieuwe-zaken-vraag.png)
+
+#### Een team zonder teamleider krijgt geen nieuwe meldingen: geweigerd (422), met wat er eerst moet
+
+![Eén team beheren, Een team zonder teamleider krijgt geen nieuwe meldingen: geweigerd (422), met wat er eerst moet](werkplek/beheer-team--nieuwe-zaken-geweigerd.png)
+
+#### De vraag voor het beëindigen van een lidmaatschap
+
+![Eén team beheren, De vraag voor het beëindigen van een lidmaatschap](werkplek/beheer-team--lid-beeindigen.png)
+
+#### Een consulent met open meldingen in het team: beëindigen geweigerd (422, BH8)
+
+![Eén team beheren, Een consulent met open meldingen in het team: beëindigen geweigerd (422, BH8)](werkplek/beheer-team--nog-werk.png)
+
+#### Een lidmaatschap beëindigd: de bevestiging bovenaan
+
+![Eén team beheren, Een lidmaatschap beëindigd: de bevestiging bovenaan](werkplek/beheer-team--lid-beeindigd.png)
+
+#### Een team dat er niet is: alleen de weg terug
+
+![Eén team beheren, Een team dat er niet is: alleen de weg terug](werkplek/beheer-team--niet-gevonden.png)
+
+### De inrichting van de gemeente
+
+#### Elk onderdeel van de inrichting, met de datum van de laatste wijziging
+
+![De inrichting van de gemeente, Elk onderdeel van de inrichting, met de datum van de laatste wijziging](werkplek/beheer-inrichting--ingericht.png)
+
+#### Een gemeente zonder mandaat voor Jeugd, producten, bewaartermijnen en verdeelregels
+
+![De inrichting van de gemeente, Een gemeente zonder mandaat voor Jeugd, producten, bewaartermijnen en verdeelregels](werkplek/beheer-inrichting--deels-ingericht.png)
+
+#### Een nieuwe gemeente, waar nog bijna niets is ingesteld
+
+![De inrichting van de gemeente, Een nieuwe gemeente, waar nog bijna niets is ingesteld](werkplek/beheer-inrichting--nog-niet-ingericht.png)
+
+#### De inrichting kon niet worden opgehaald
+
+![De inrichting van de gemeente, De inrichting kon niet worden opgehaald](werkplek/beheer-inrichting--niet-opgehaald.png)
 
 ## Portaal
 

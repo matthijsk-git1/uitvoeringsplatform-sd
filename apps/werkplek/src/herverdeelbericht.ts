@@ -12,11 +12,17 @@ export interface Bericht {
 interface Zaak {
   readonly woord: Zaakwoord;
   readonly id: string;
-  /** `toegewezen` of `herverdeeld` (`handelingVoor`). */
+  /** `toegewezen`, `herverdeeld` of `overgedragen` (`handelingVoor` en `OVERDRAGEN`). */
   readonly gedaan: string;
   /** Hoe de lijst op dit scherm heet. */
   readonly lijst: string;
 }
+
+const HANDELING: Readonly<Record<string, string>> = {
+  toegewezen: 'Toewijzen',
+  herverdeeld: 'Herverdelen',
+  overgedragen: 'Overdragen',
+};
 
 const fout = (tekst: string): Bericht => ({ soort: 'fout', tekst });
 
@@ -28,21 +34,27 @@ export function berichtNaAfloop(
   { woord, id, gedaan, lijst }: Zaak,
   uitkomst: Exclude<Afloop, { soort: 'geannuleerd' }>,
   opgehaald: { readonly ligtBij: string | undefined } | undefined,
-  namen: Pick<Teamnamen, 'consulent'> | undefined,
+  namen: Pick<Teamnamen, 'consulent' | 'team'> | undefined,
 ): Bericht {
-  const handeling = `${gedaan === 'toegewezen' ? 'Toewijzen' : 'Herverdelen'} van ${woord} ${id}`;
+  const handeling = `${HANDELING[gedaan] ?? 'Herverdelen'} van ${woord} ${id}`;
+  const zaak = `${woord.charAt(0).toUpperCase()}${woord.slice(1)} ${id}`;
   switch (uitkomst.soort) {
     case 'herverdeeld':
       return {
         soort: 'bevestiging',
-        tekst:
-          `${woord.charAt(0).toUpperCase()}${woord.slice(1)} ${id} is toegewezen aan ` +
-          `${namen?.consulent(uitkomst.consulent) ?? 'een consulent'}.`,
+        tekst: `${zaak} is toegewezen aan ` + `${namen?.consulent(uitkomst.consulent) ?? 'een consulent'}.`,
+      };
+    case 'ander team':
+      return {
+        soort: 'bevestiging',
+        tekst: `${zaak} ligt nu bij ${namen?.team(uitkomst.team) ?? 'een ander team'}. De teamleider van dat team wijst haar toe.`,
       };
     case 'niet gevonden':
       return fout(
-        `${handeling} is geweigerd: de ${woord} ligt niet (meer) bij een team waarvan je teamleider bent, of de gekozen ` +
-          'consulent is geen consulent in dat team. ' +
+        `${handeling} is geweigerd: de ${woord} ligt niet (meer) bij een team waarvan je teamleider bent, of ` +
+          (gedaan === 'overgedragen'
+            ? 'het gekozen team bestaat niet meer. '
+            : 'de gekozen consulent is geen consulent in dat team. ') +
           (opgehaald
             ? 'De lijst is opnieuw opgehaald.'
             : 'De lijst kon niet opnieuw worden opgehaald; wat er staat, kan verouderd zijn.'),

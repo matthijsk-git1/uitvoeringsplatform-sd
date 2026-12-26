@@ -26,6 +26,7 @@ import { nieuwScenario as nieuwBeheerScenario } from '../dsl/beheer.ts';
 import { nieuwScenario as nieuwBerichtenScenario } from '../dsl/berichten.ts';
 import { nieuwScenario as nieuwContactmomentScenario } from '../dsl/contactmoment.ts';
 import { nieuwScenario as nieuwDocumentenScenario } from '../dsl/documenten.ts';
+import { nieuwScenario as nieuwInrichtingScenario } from '../dsl/inrichting.ts';
 import { nieuwScenario as nieuwJeugdScenario } from '../dsl/jeugd.ts';
 import { nieuwScenario as nieuwMijnTeamsScenario } from '../dsl/mijn-teams.ts';
 import { nieuwScenario as nieuwPortaalScenario } from '../dsl/portaal.ts';
@@ -90,6 +91,7 @@ Before(({ pickle }) => {
   nieuwAanvraagScenario();
   nieuwArchiefScenario();
   nieuwToewijzingScenario();
+  nieuwInrichtingScenario();
   nieuwJeugdScenario();
   nieuwStappenScenario();
 });

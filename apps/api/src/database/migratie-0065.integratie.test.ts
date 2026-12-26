@@ -4,6 +4,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { leesBeheerConfiguratie, leesConfiguratie } from '../gemeente/configuratie.js';
 import { maakPostgresDatabase } from '../gemeente/gemeente-databases.js';
 import * as m0065 from './migraties/0065-geschiedenis-inrichting.js';
+import * as m0077 from './migraties/0077-geschiedenis-van-een-team.js';
+import * as m0078 from './migraties/0078-inrichting-bekijken.js';
 import type { Schema } from './schema.js';
 
 // Migratie 0065 (R-050; ADR-0051, AUD-015): elke wijziging in de inrichting geeft een rij in de geschiedenis, met de waarden ervoor en erna,
@@ -244,15 +246,23 @@ describe('migratie 0065: de geschiedenis van de inrichting', () => {
     });
   });
 
-  it('geen enkele rol van de toepassing heeft rechten op de geschiedenis of de schrijffunctie', async () => {
-    const { rows } = await sql<{ rol: string }>`
-      select r.rolname as rol from pg_roles r
-      where r.rolname like '%\\_vlietdorp' and not r.rolsuper and (
-        has_function_privilege(r.oid, 'inrichting_schrijven(text, text, text, text, text, text, jsonb, jsonb)', 'EXECUTE')
-        or has_table_privilege(r.oid, 'inrichting_geschiedenis', 'SELECT, INSERT, UPDATE, DELETE, TRUNCATE'))`.execute(
-      db,
-    );
-    expect(rows).toEqual([]);
+  it('geen enkele rol van de toepassing leest of schrijft de geschiedenis; alleen het beheer kan bij de schrijffunctie', async () => {
+    const rollen = async (recht: ReturnType<typeof sql<boolean>>) =>
+      (
+        await sql<{ rol: string }>`select r.rolname as rol from pg_roles r
+          where r.rolname like '%\\_vlietdorp' and not r.rolsuper and ${recht}`.execute(db)
+      ).rows.map((r) => r.rol);
+    expect(
+      await rollen(
+        sql<boolean>`has_table_privilege(r.oid, 'inrichting_geschiedenis', 'SELECT, INSERT, UPDATE, DELETE, TRUNCATE')`,
+      ),
+    ).toEqual([]);
+    // Sinds migratie 0075 kiest de beheerder welk team nieuwe zaken krijgt; de functie werkt alleen binnen een trigger (hieronder).
+    expect(
+      await rollen(
+        sql<boolean>`has_function_privilege(r.oid, 'inrichting_schrijven(text, text, text, text, text, text, jsonb, jsonb)', 'EXECUTE')`,
+      ),
+    ).toEqual(['teambeheer_vlietdorp']);
   });
 
   it('de schrijffunctie werkt alleen vanuit de trigger, ook voor de beheerrol', async () => {
@@ -279,6 +289,9 @@ describe('migratie 0065: de geschiedenis van de inrichting', () => {
 
   it('down haalt alles weg; up geeft elke rij een beginstand, zonder auditregel, en nog eens up voegt niets toe', async () => {
     await inTerugdraaiendeTransactie(async (trx) => {
+      // De view van migratie 0077 leest deze geschiedenis; terug gaat altijd in omgekeerde volgorde.
+      await m0078.down(trx);
+      await m0077.down(trx);
       await m0065.down(trx);
       const rij = { id, naam: 'Van vóór de migratie', agb_code: '00000099' };
       await trx.insertInto('aanbieder').values(rij).execute();

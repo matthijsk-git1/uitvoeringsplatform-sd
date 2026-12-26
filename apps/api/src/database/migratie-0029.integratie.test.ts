@@ -137,7 +137,7 @@ const bied = (trx: Transaction<Schema>, aanvraagId: string, volgnummer: number) 
     .execute();
 
 describe('migratie 0029: aanvraag en beschikking', () => {
-  it('de app-rol voegt alleen toe aan de vijf tabellen en leest de instelling; de andere rollen niets', async () => {
+  it('de app-rol voegt alleen toe aan de vijf tabellen en leest de instelling; de kennisgever niets, het beheer alleen de inrichting', async () => {
     await inTerugdraaiendeTransactie(async (trx) => {
       const alle = [...GROEIT, ...INSTELLING];
       expect(await rechten(trx, 'app_vlietdorp', alle)).toEqual({
@@ -151,7 +151,12 @@ describe('migratie 0029: aanvraag en beschikking', () => {
       });
       const niets = Object.fromEntries(alle.map((t) => [t, '']));
       expect(await rechten(trx, 'kennisgever_vlietdorp', alle)).toEqual(niets);
-      expect(await rechten(trx, 'teambeheer_vlietdorp', alle)).toEqual(niets);
+      // Sinds migratie 0078 (AUD-014).
+      expect(await rechten(trx, 'teambeheer_vlietdorp', alle)).toEqual({
+        ...niets,
+        gemeente_instelling: 'S',
+        voorziening: 'S',
+      });
     });
   });
 

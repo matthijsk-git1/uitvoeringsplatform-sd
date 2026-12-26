@@ -182,7 +182,7 @@ describe('het scherm', () => {
 
   it('twee teams met dezelfde naam: de keuzelijst zegt dat er twee zijn, zonder ID', async () => {
     bff.routes['GET /api/mijn-teams'] = ok({
-      teams: [...mijnTeams.teams, { id: 'noord-2', naam: 'Team Noord', consulenten: [] }],
+      teams: [...mijnTeams.teams, { id: 'noord-2', naam: 'Team Noord', consulenten: [], andereTeams: [] }],
     });
     render(<App />);
 
@@ -195,7 +195,9 @@ describe('het scherm', () => {
   });
 
   it('een team zonder consulenten: dat staat erbij, en overdragen kan nog steeds (de API beslist)', async () => {
-    bff.routes['GET /api/mijn-teams'] = ok({ teams: [{ id: 'noord', naam: 'Team Noord', consulenten: [] }] });
+    bff.routes['GET /api/mijn-teams'] = ok({
+      teams: [{ id: 'noord', naam: 'Team Noord', consulenten: [], andereTeams: [] }],
+    });
     render(<App />);
     const f = await formulier();
 

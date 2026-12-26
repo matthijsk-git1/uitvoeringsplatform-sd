@@ -1,4 +1,5 @@
 import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
+import { type Afwezigheid, isAfwezigOp } from './afwezigheid.js';
 import type { Status } from './status.js';
 
 // R-009 Verdelen (docs/context/wmo-melding/regels.md; besluiten-briefing-c.md punt 1 t/m 3; ADR-0027).
@@ -22,12 +23,6 @@ export type Verdeelregel =
       readonly wijken: ReadonlyMap<string, string>;
     }
   | { readonly id: string; readonly versie: number; readonly soort: 'caseload' };
-
-export interface Afwezigheid {
-  readonly medewerker: string;
-  readonly van: Kalenderdatum;
-  readonly totEnMet: Kalenderdatum;
-}
 
 export interface Verdeelsituatie {
   readonly peildatum: Kalenderdatum;
@@ -60,9 +55,7 @@ const NIEMAND: Verdeeluitkomst = { soort: 'geen consulent', reden: 'niemand besc
 
 function beschikbaar(situatie: Verdeelsituatie): string[] {
   const afwezig = (consulent: string) =>
-    situatie.afwezigheden.some(
-      (a) => a.medewerker === consulent && a.van <= situatie.peildatum && situatie.peildatum <= a.totEnMet,
-    );
+    situatie.afwezigheden.some((a) => a.medewerker === consulent && isAfwezigOp(a, situatie.peildatum));
   return [...new Set(situatie.consulenten)].filter((c) => !afwezig(c) && !situatie.nooitIngelogd.includes(c));
 }
 

@@ -8,7 +8,8 @@ import { alsGetoond, DOEL_HERSTEL, HerstelGeweigerd, magGetoond } from './herste
 // - een blokkade van een ouder, en het opheffen ervan (R-039): elke vastlegging van na de back-up komt terug;
 // - een lidmaatschap van een team dat er vlak voor het herstel niet meer was (R-022, R-023, R-041): het eindigt opnieuw, via de
 //   trigger van migratie 0026, met geschiedenis en audit. Een lid van na de back-up komt niet vanzelf terug;
-// - wie de zaak heeft (R-010, R-041): een consulent krijgt toegang door de toewijzing, niet door het lidmaatschap.
+// - wie de zaak heeft (R-010, R-041): een consulent krijgt toegang door de toewijzing, niet door het lidmaatschap, en een
+//   teamleider door het team van de zaak (AUD-017). Bestond dat team in de back-up nog niet, dan komt het terug, zonder leden.
 // Bij twijfel blijft het dicht. Ontstond de aanvraag van een blokkade pas na de back-up, dan is er niets om de blokkade aan te
 // hangen: het herstel weigert, tot de beheerder per aanvraag zegt dat ze mag vervallen. En is de database niet de opvolger van
 // de back-up (leeg, of opnieuw begonnen), dan weet ze niet wat er is ingetrokken: ook dan weigert het herstel.
@@ -58,7 +59,9 @@ export interface ToegangUitkomst {
   readonly ledenBeeindigd: number;
   /** Lidmaatschappen van na de back-up, die de beheerder opnieuw toevoegt. */
   readonly ledenToevoegen: readonly { readonly team: string; readonly medewerker: string; readonly rol: string }[];
-  /** Teams die door het herstel geen teamleider meer hebben. */
+  /** Teams van na de back-up die terug zijn, zonder leden, omdat er een zaak bij ligt. */
+  readonly teamsTerug: readonly string[];
+  /** Teams die door het herstel geen teamleider meer hebben, of een zaak kregen zonder dat er een teamleider is. */
   readonly teamsZonderTeamleider: readonly string[];
 }
 
@@ -70,18 +73,31 @@ const UIT_BACK_UP: ToegangUitkomst = {
   toewijzingenNagaan: [],
   ledenBeeindigd: 0,
   ledenToevoegen: [],
+  teamsTerug: [],
   teamsZonderTeamleider: [],
 };
+
+/**
+ * Het team voor een zaak die na de back-up naar een ander team ging, terwijl de database niet meer weet naar welk. Het heeft geen
+ * leden, dus niemand kan bij de zaak: ook het team van de back-up niet. De beheerder wijst er een teamleider voor aan; die draagt de
+ * zaak over aan het goede team. Heeft het team van een eerder herstel al leden, dan komt er een nieuw team met een volgnummer.
+ */
+const HERSTELTEAMS = {
+  melding: { id: 'na-herstel-wmo', label: 'Wmo', domein: 'wmo' },
+  jeugdaanvraag: { id: 'na-herstel-jeugd', label: 'Jeugd', domein: 'jeugd' },
+} as const;
 
 /** Vóór het schema weggaat: de stand waar de toegang uit volgt. */
 export async function bewaarToegang(trx: Trx): Promise<void> {
   await sql`create temp table blokkade_bewaard on commit drop as select * from public.jeugdblokkade`.execute(trx);
   await sql`create temp table teamlid_bewaard on commit drop as select * from public.teamlid`.execute(trx);
-  await sql`create temp table melding_bewaard on commit drop as select id, toegewezen_aan from public.melding`.execute(
+  await sql`create temp table team_bewaard on commit drop as select * from public.team`.execute(trx);
+  await sql`create temp table melding_bewaard on commit drop as
+    select id, team, toegewezen_aan from public.melding`.execute(trx);
+  await sql`create temp table wmotoewijzing_bewaard on commit drop as select * from public.toewijzing`.execute(trx);
+  await sql`create temp table jeugdaanvraag_bewaard on commit drop as select id, team from public.jeugdaanvraag`.execute(
     trx,
   );
-  await sql`create temp table wmotoewijzing_bewaard on commit drop as select * from public.toewijzing`.execute(trx);
-  await sql`create temp table jeugdaanvraag_bewaard on commit drop as select id from public.jeugdaanvraag`.execute(trx);
   await sql`create temp table jeugdtoewijzing_bewaard on commit drop as select * from public.jeugdtoewijzing`.execute(
     trx,
   );
@@ -106,9 +122,12 @@ export async function vergelijkMetBackUp(trx: Trx, opties: ToegangOpties): Promi
     );
   }
   await sql`create temp table zaak_verhuisd on commit drop as
-    select distinct b.objecttype, b.object_id as id from pg_temp.audit_bewaard b
-    where b.objecttype in ('melding', 'jeugdaanvraag') and b.handeling in ('toewijzen', 'herverdelen', 'overdragen')
-      and not exists (select 1 from public.audit a where a.id = b.id)`.execute(trx);
+    select b.objecttype, b.object_id as id, bool_or(b.handeling = 'aan ander team overdragen') as ander_team
+    from pg_temp.audit_bewaard b
+    where b.objecttype in ('melding', 'jeugdaanvraag')
+      and b.handeling in ('toewijzen', 'herverdelen', 'overdragen', 'aan ander team overdragen')
+      and not exists (select 1 from public.audit a where a.id = b.id)
+    group by b.objecttype, b.object_id`.execute(trx);
   return { opvolger };
 }
 
@@ -220,22 +239,81 @@ async function zetBlokkadesTerug(
 
 const TOELICHTING_TOEWIJZING = 'Na een herstel uit een back-up weer bij wie de zaak vlak ervoor had';
 
+interface Teams {
+  /** Teams van na de back-up die terug zijn, zonder leden. */
+  readonly terug: readonly string[];
+  /** Teams waar het herstel een zaak naartoe bracht. */
+  readonly metZaak: readonly string[];
+}
+
+/** Een team van na de back-up, als er een zaak bij ligt of als de geschiedenis van een zaak het noemt. De leden komen niet mee. */
+async function zetTeamsTerug(trx: Trx): Promise<string[]> {
+  // De trigger van migratie 0026 schrijft de geschiedenis en de auditregel, met het doel `toegang inrichten`.
+  const { rows } = await sql<{ id: string }>`
+    insert into public.team
+    select t.* from pg_temp.team_bewaard t
+    where not exists (select 1 from public.team p where p.id = t.id) and t.id in (
+      select b.team from pg_temp.melding_bewaard b join public.melding m on m.id = b.id
+      union select b.team from pg_temp.jeugdaanvraag_bewaard b join public.jeugdaanvraag a on a.id = b.id
+      union select unnest(array[b.van_team, b.naar_team]) from pg_temp.wmotoewijzing_bewaard b
+        join public.melding m on m.id = b.melding
+      union select unnest(array[b.van_team, b.naar_team]) from pg_temp.jeugdtoewijzing_bewaard b
+        join public.jeugdaanvraag a on a.id = b.aanvraag)
+    returning id`.execute(trx);
+  return rows.map((r) => r.id).sort();
+}
+
+/** Het eerste hersteam zonder leden, nu en vlak vóór het herstel: een lid van een eerder hersteam krijgt er geen zaken bij. */
+async function vrijHersteam(trx: Trx, objecttype: keyof typeof HERSTELTEAMS): Promise<{ id: string; naam: string }> {
+  const { id, label } = HERSTELTEAMS[objecttype];
+  const { rows } = await sql<{ team: string }>`
+    select team from public.teamlid union select team from pg_temp.teamlid_bewaard`.execute(trx);
+  const metLeden = new Set(rows.map((r) => r.team));
+  for (let n = 1; ; n += 1) {
+    const kandidaat = n === 1 ? id : `${id}-${n}`;
+    if (!metLeden.has(kandidaat)) {
+      return { id: kandidaat, naam: `Na herstel: team nagaan (${n === 1 ? label : `${label} ${n}`})` };
+    }
+  }
+}
+
+/** De zaken die vóór het herstel kwijt waren, en die na de back-up naar een ander team gingen: niet terug naar het team van toen. */
+async function zetOpzij(
+  trx: Trx,
+  objecttype: keyof typeof HERSTELTEAMS,
+): Promise<{ readonly team: string; readonly zaken: readonly string[] }> {
+  const team = await vrijHersteam(trx, objecttype);
+  const verhuisd = sql`z.objecttype = ${objecttype} and z.ander_team
+    and not exists (select 1 from ${sql.table(`pg_temp.${objecttype}_bewaard`)} b where b.id = z.id)`;
+  await sql`insert into public.team (id, naam, domein)
+    select ${team.id}, ${team.naam}, ${HERSTELTEAMS[objecttype].domein} where exists (
+      select 1 from pg_temp.zaak_verhuisd z join ${sql.table(`public.${objecttype}`)} m on m.id = z.id where ${verhuisd})
+    on conflict (id) do nothing`.execute(trx);
+  const { rows } = await sql<{ id: string }>`
+    update ${sql.table(`public.${objecttype}`)} m set team = ${team.id}
+    from pg_temp.zaak_verhuisd z where z.id = m.id and ${verhuisd} returning m.id`.execute(trx);
+  return { team: team.id, zaken: rows.map((r) => r.id) };
+}
+
 /** Geeft per soort zaak wat er terug is en wat de teamleider opnieuw moet toewijzen. */
-async function zetToewijzingenTerug(trx: Trx, audit: Auditschrijver): Promise<{ terug: number; nagaan: string[] }> {
+async function zetToewijzingenTerug(
+  trx: Trx,
+  audit: Auditschrijver,
+): Promise<{ terug: number; nagaan: string[]; teams: Teams }> {
+  const teamsTerug = await zetTeamsTerug(trx);
+  const metZaak = new Set<string>();
   // De Wmo: de geschiedenis van na de back-up, en dan de stand waar de toegang uit volgt.
-  const { rows: wmo } = await sql<{ id: string }>`
-    with historie as (
-      insert into public.toewijzing
-      select b.* from pg_temp.wmotoewijzing_bewaard b
-      where exists (select 1 from public.melding m where m.id = b.melding)
-        and not exists (select 1 from public.toewijzing t where t.id = b.id)
-      returning melding),
-    stand as (
-      update public.melding m set toegewezen_aan = b.toegewezen_aan
-      from pg_temp.melding_bewaard b
-      where b.id = m.id and b.toegewezen_aan is distinct from m.toegewezen_aan
-      returning m.id)
-    select melding as id from historie union select id from stand order by id`.execute(trx);
+  const { rows: historie } = await sql<{ id: string }>`
+    insert into public.toewijzing
+    select b.* from pg_temp.wmotoewijzing_bewaard b
+    where exists (select 1 from public.melding m where m.id = b.melding)
+      and not exists (select 1 from public.toewijzing t where t.id = b.id)
+    returning melding as id`.execute(trx);
+  const { rows: stand } = await sql<{ id: string; team: string }>`
+    update public.melding m set team = b.team, toegewezen_aan = b.toegewezen_aan
+    from pg_temp.melding_bewaard b
+    where b.id = m.id and (b.team, b.toegewezen_aan) is distinct from (m.team, m.toegewezen_aan)
+    returning m.id, m.team`.execute(trx);
   // Een melding die vóór het herstel kwijt was, en die na de back-up naar een ander ging: niet terug naar de vorige.
   const { rows: wmoNagaan } = await sql<{ id: string }>`
     update public.melding m set toegewezen_aan = null
@@ -243,28 +321,37 @@ async function zetToewijzingenTerug(trx: Trx, audit: Auditschrijver): Promise<{ 
       and not exists (select 1 from pg_temp.melding_bewaard b where b.id = m.id)
       and exists (select 1 from pg_temp.zaak_verhuisd z where z.objecttype = 'melding' and z.id = m.id)
     returning m.id`.execute(trx);
+  const wmoOpzij = await zetOpzij(trx, 'melding');
 
-  // Jeugd: de rijen zijn de stand; het hoogste nummer geldt.
+  // Jeugd: de rijen zijn de stand; het hoogste nummer geldt. Deze rijen ontstonden al eerder: of er toen een reden bij moest, toetste
+  // de trigger van migratie 0075 op dat moment. Hier kan de rij ervoor uit de back-up komen, en dan klopt die toets niet.
+  await sql`alter table public.jeugdtoewijzing disable trigger jeugdtoewijzing_reden`.execute(trx);
   const { rows: jeugd } = await sql<{ id: string }>`
     insert into public.jeugdtoewijzing
     select b.* from pg_temp.jeugdtoewijzing_bewaard b
     where exists (select 1 from public.jeugdaanvraag a where a.id = b.aanvraag)
       and not exists (select 1 from public.jeugdtoewijzing t where t.aanvraag = b.aanvraag and t.nummer = b.nummer)
     returning aanvraag as id`.execute(trx);
-  // Heeft de back-up met hetzelfde nummer een ander, dan een rij erbij: de laatste telt.
+  await sql`alter table public.jeugdtoewijzing enable trigger jeugdtoewijzing_reden`.execute(trx);
+  const { rows: jeugdstand } = await sql<{ id: string; team: string }>`
+    update public.jeugdaanvraag a set team = b.team from pg_temp.jeugdaanvraag_bewaard b
+    where b.id = a.id and b.team <> a.team returning a.id, a.team`.execute(trx);
+  // Heeft de back-up met hetzelfde nummer een ander, dan een rij erbij: de laatste telt. Had niemand de zaak, omdat ze net naar een
+  // ander team was, dan is ook dat een rij.
   const { rows: jeugdAlsnog } = await sql<{ id: string }>`
     with ervoor as (
-      select distinct on (aanvraag) aanvraag, consulent from pg_temp.jeugdtoewijzing_bewaard
+      select distinct on (aanvraag) aanvraag, consulent, van_team, naar_team from pg_temp.jeugdtoewijzing_bewaard
       order by aanvraag, nummer desc),
     nu as (
       select distinct on (aanvraag) aanvraag, nummer, consulent from public.jeugdtoewijzing
       order by aanvraag, nummer desc)
-    insert into public.jeugdtoewijzing (aanvraag, nummer, consulent, reden, toelichting, actor, tijdstip)
-    select nu.aanvraag, nu.nummer + 1, ervoor.consulent, 'anders', ${TOELICHTING_TOEWIJZING}, current_user, now()
+    insert into public.jeugdtoewijzing (aanvraag, nummer, consulent, van_team, naar_team, reden, toelichting, actor, tijdstip)
+    select nu.aanvraag, nu.nummer + 1, ervoor.consulent, ervoor.van_team, ervoor.naar_team, 'anders', ${TOELICHTING_TOEWIJZING},
+      current_user, now()
     from nu join ervoor on ervoor.aanvraag = nu.aanvraag
-    where ervoor.consulent <> nu.consulent
+    where ervoor.consulent is distinct from nu.consulent
     returning aanvraag as id`.execute(trx);
-  // Niemand kan de zaak hebben: een toewijzing zonder consulent bestaat niet. Daarom gaan de rijen uit de back-up weg.
+  // Niemand kan de zaak hebben: de rijen uit de back-up gaan weg, dan is ze nog niet toegewezen.
   const { rows: jeugdNagaan } = await sql<{ id: string }>`
     select distinct t.aanvraag as id from public.jeugdtoewijzing t
     where case when exists (select 1 from pg_temp.jeugdaanvraag_bewaard b where b.id = t.aanvraag)
@@ -275,10 +362,20 @@ async function zetToewijzingenTerug(trx: Trx, audit: Auditschrijver): Promise<{ 
     await sql`delete from public.jeugdoppakking where aanvraag = ${id}`.execute(trx);
     await sql`delete from public.jeugdtoewijzing where aanvraag = ${id}`.execute(trx);
   }
+  const jeugdOpzij = await zetOpzij(trx, 'jeugdaanvraag');
 
-  const uniek = (rijen: readonly { id: string }[]) => [...new Set(rijen.map((r) => r.id))].sort();
-  const terug = { melding: uniek(wmo), jeugdaanvraag: uniek([...jeugd, ...jeugdAlsnog]) };
-  const nagaan = { melding: uniek(wmoNagaan), jeugdaanvraag: uniek(jeugdNagaan) };
+  for (const { team } of [...stand, ...jeugdstand]) metZaak.add(team);
+  for (const { team, zaken } of [wmoOpzij, jeugdOpzij]) if (zaken.length > 0) metZaak.add(team);
+  const uniek = (ids: readonly string[]) => [...new Set(ids)].sort();
+  const ids = (rijen: readonly { id: string }[]) => rijen.map((r) => r.id);
+  const terug = {
+    melding: uniek(ids([...historie, ...stand])),
+    jeugdaanvraag: uniek(ids([...jeugd, ...jeugdstand, ...jeugdAlsnog])),
+  };
+  const nagaan = {
+    melding: uniek([...ids(wmoNagaan), ...wmoOpzij.zaken]),
+    jeugdaanvraag: uniek([...ids(jeugdNagaan), ...jeugdOpzij.zaken]),
+  };
   for (const objecttype of ['melding', 'jeugdaanvraag'] as const) {
     for (const id of terug[objecttype]) await audit(HANDELING_TOEWIJZING_TERUG, objecttype, id);
     // Deze regel zegt ook dat het nummer is getoond: een aparte regel `raadplegen` voegt niets toe.
@@ -287,12 +384,13 @@ async function zetToewijzingenTerug(trx: Trx, audit: Auditschrijver): Promise<{ 
   return {
     terug: terug.melding.length + terug.jeugdaanvraag.length,
     nagaan: [...nagaan.jeugdaanvraag, ...nagaan.melding],
+    teams: { terug: teamsTerug, metZaak: [...metZaak] },
   };
 }
 
 type Leden = Pick<ToegangUitkomst, 'ledenBeeindigd' | 'ledenToevoegen' | 'teamsZonderTeamleider'>;
 
-async function beeindigLedenOpnieuw(trx: Trx): Promise<Leden> {
+async function beeindigLedenOpnieuw(trx: Trx, metZaak: readonly string[]): Promise<Leden> {
   // De trigger van migratie 0026 schrijft per lid de geschiedenis en de auditregel, met het doel `toegang inrichten`.
   const { rows: beeindigd } = await sql<{ team: string; rol: string }>`
     delete from public.teamlid t
@@ -307,7 +405,7 @@ async function beeindigLedenOpnieuw(trx: Trx): Promise<Leden> {
   const { rows: metTeamleider } = await sql<{ team: string }>`
     select distinct team from public.teamlid where rol in ('teamleider', 'jeugdteamleider')`.execute(trx);
   const heeftTeamleider = new Set(metTeamleider.map((r) => r.team));
-  const teams = beeindigd.filter((r) => r.rol.endsWith('teamleider')).map((r) => r.team);
+  const teams = [...metZaak, ...beeindigd.filter((r) => r.rol.endsWith('teamleider')).map((r) => r.team)];
   return {
     ledenBeeindigd: beeindigd.length,
     ledenToevoegen,
@@ -329,9 +427,10 @@ export async function zetToegangTerug(
   }
   const blokkades = await zetBlokkadesTerug(trx, audit, opties.blokkadeVervalt ?? []);
   const toewijzingen = await zetToewijzingenTerug(trx, audit);
-  const leden = await beeindigLedenOpnieuw(trx);
+  const leden = await beeindigLedenOpnieuw(trx, toewijzingen.teams.metZaak);
   await legRaadplegingVast(trx, gemeente, 'team', [
     ...leden.ledenToevoegen.map((l) => l.team),
+    ...toewijzingen.teams.terug,
     ...leden.teamsZonderTeamleider,
   ]);
   return {
@@ -340,6 +439,7 @@ export async function zetToegangTerug(
     blokkadesVervallen: blokkades.vervallen,
     toewijzingen: toewijzingen.terug,
     toewijzingenNagaan: toewijzingen.nagaan,
+    teamsTerug: toewijzingen.teams.terug,
     ...leden,
   };
 }

@@ -3,6 +3,7 @@ import { auditrij } from '../../../audit/audittrail.js';
 import type { JeugdbesluitconceptTabel, Schema } from '../../../database/schema.js';
 import type { GemeenteId } from '../../../gemeente/gemeente.js';
 import type { GemeenteDatabases } from '../../../gemeente/gemeente-databases.js';
+import { teamsMetTeamleider, teamVanDomein } from '../../../herverdeling/adapters/database/teams-van-domein.js';
 import { INTREKWEGEN } from '../../../intrekking/domain/intrekking.js';
 import { kalenderdatum } from '../../../kalender/domain/kalenderdatum.js';
 import { personenopslagIn } from '../../../personen/adapters/database/personen-opslag.js';
@@ -39,8 +40,8 @@ import {
 } from './jeugd-opslag.js';
 
 // De tabellen van Jeugd voor de medewerkers (migratie 0045 en 0046; R-041) in één transactie per gemeente. De app-rol leest
-// en voegt toe. Een `select ... for update` vraagt het recht om te wijzigen, en dat heeft ze hier niet; daarom een
-// advisory lock per aanvraag.
+// en voegt toe; ze wijzigt alleen het team van een aanvraag (migratie 0075). Met een advisory lock per aanvraag wachten alle
+// handelingen op elkaar, ook die alleen iets toevoegen.
 
 const metToewijzing = (trx: Transaction<Schema>) =>
   aanvragenVanJeugd(trx)
@@ -176,8 +177,25 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdwerkopsl
               .execute()
           ).map((r) => ({ team: r.team, id: r.medewerker, naam: r.weergavenaam })),
     wieIs: (persoon) => personenopslagIn(trx).wieIs(persoon),
+    teamsMetTeamleider: () => teamsMetTeamleider(trx, 'jeugd'),
+    jeugdteam: (id) => teamVanDomein(trx, 'jeugd', id),
+    volgendNummer: async (aanvraag) => {
+      const rij = await trx
+        .selectFrom('jeugdtoewijzing')
+        .select((eb) => eb.fn.max('nummer').as('laatste'))
+        .where('aanvraag', '=', aanvraag)
+        .executeTakeFirst();
+      return (rij?.laatste ?? 0) + 1;
+    },
     voegToewijzingToe: async (t) => {
       await trx.insertInto('jeugdtoewijzing').values(t).execute();
+    },
+    naarTeam: async ({ vanTeam, naarTeam, ...t }) => {
+      await trx.updateTable('jeugdaanvraag').set({ team: naarTeam }).where('id', '=', t.aanvraag).execute();
+      await trx
+        .insertInto('jeugdtoewijzing')
+        .values({ ...t, consulent: null, van_team: vanTeam, naar_team: naarTeam })
+        .execute();
     },
     voegOppakkingToe: async (aanvraag, nummer, tijdstip) => {
       await trx.insertInto('jeugdoppakking').values({ aanvraag, nummer, tijdstip }).execute();

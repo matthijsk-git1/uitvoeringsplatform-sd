@@ -110,8 +110,6 @@ export class MeldingIndienen {
     private readonly nieuwId: () => string,
     /** Het tijdstip van ontvangst, ISO met tijdzone; de meldingsdatum volgt eruit (R-001, B4). */
     private readonly nu: () => string,
-    /** [P] Een melding uit het portaal komt bij het standaardteam (ADR-0020). */
-    private readonly team: string,
     /**
      * Na de transactie, in een eigen transactie: verdelen (R-009, ADR-0027). Mislukt dat, dan blijft de
      * melding staan; de aanroeper vangt en logt de fout zelf, zodat de inwoner de bevestiging krijgt.
@@ -146,7 +144,7 @@ export class MeldingIndienen {
           id,
           meldingsdatum,
           ontvangenOp,
-          team: this.team,
+          team: await opslag.ontvangendTeam(),
           hulpvraag: invoer.hulpvraag,
           inzending,
         });

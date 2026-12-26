@@ -74,6 +74,21 @@ export const scherm: Scherm = {
       },
     },
     {
+      naam: 'jeugd: werk in één keer overdragen, zonder keuzes de fout van de API bij het veld',
+      async zet(pagina) {
+        await pagina.goto(url('/jeugd/team/overdragen'));
+        const formulier = pagina.getByRole('form', { name: 'Werk overdragen' });
+        await formulier.waitFor();
+        // Met één team staat het er als zin, met meer is het een keuze (LES-0011: een andere run kan hem een team gegeven hebben).
+        const teamkeuze = formulier.getByRole('combobox', { name: 'Team' });
+        if ((await teamkeuze.count()) > 0) await teamkeuze.selectOption({ label: teamnaam(TEAM) });
+        else await formulier.getByText(`Het werk gaat over binnen ${teamnaam(TEAM)}.`, { exact: true }).waitFor();
+        await formulier.getByRole('button', { name: 'Overdragen' }).click();
+        await formulier.getByText('Kies een reden.', { exact: true }).waitFor();
+        await pagina.getByText('Doel: jeugd werk verdelen.', { exact: true }).waitFor();
+      },
+    },
+    {
       naam: 'jeugd: de werkvoorraad van de consulent',
       wie: 'jeugdconsulent',
       async zet(pagina) {

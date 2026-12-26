@@ -51,7 +51,6 @@ function melden(p1: NieuwePersoon, p2: NieuwePersoon) {
     new PersoonKoppelen(new GesimuleerdeBrp({}), volgende),
     volgende,
     () => tijdstip,
-    'standaard',
   );
   // Het portaal leest uit dezelfde opslag: wie wie is, en wie welke rol heeft bij welke melding.
   const rollenBij = (melding: string, persoon: string) =>

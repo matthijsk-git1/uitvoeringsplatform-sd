@@ -159,7 +159,7 @@ describe('teamwerkvoorraad (ingelogd als teamleider)', () => {
       'Doel: termijnen bewaken. Je ziet van de meldingen van jouw teams de termijn, de status en aan wie ze zijn ' +
         'toegewezen, niet de inhoud (Wmo 2015, art. 2.3.2 lid 1 en art. 2.3.5 lid 2). ' +
         'Deze raadpleging komt met dit doel in de audittrail. De namen van de consulenten van jouw teams komen er ' +
-        'per team in met het doel werk verdelen, en elke toewijzing en herverdeling ook.',
+        'per team in met het doel werk verdelen, en elke toewijzing, herverdeling en overdracht aan een ander team ook.',
     );
   });
 

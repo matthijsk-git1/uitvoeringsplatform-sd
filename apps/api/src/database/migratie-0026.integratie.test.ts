@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { leesBeheerConfiguratie, leesConfiguratie } from '../gemeente/configuratie.js';
 import { maakPostgresDatabase } from '../gemeente/gemeente-databases.js';
 import * as m0026 from './migraties/0026-geschiedenis-teams.js';
+import * as m0077 from './migraties/0077-geschiedenis-van-een-team.js';
 import type { Schema } from './schema.js';
 
 // Migratie 0026 (R-023; ADR-0035, BH5 B en BH6 B): de geschiedenis van teams, lidmaatschappen en medewerkers, en de
@@ -319,6 +320,8 @@ describe('migratie 0026: geschiedenis van teams, lidmaatschappen en medewerkers'
 
   it('down haalt alles weg; up geeft elke rij zonder geschiedenis een beginstand, zonder auditregel', async () => {
     await inTerugdraaiendeTransactie(async (trx) => {
+      // De view van migratie 0077 leest deze geschiedenis; terug gaat altijd in omgekeerde volgorde.
+      await m0077.down(trx);
       await m0026.down(trx);
       const team = id('t-oud');
       const mw = id('m-oud');

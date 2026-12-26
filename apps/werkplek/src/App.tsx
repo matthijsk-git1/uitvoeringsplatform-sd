@@ -7,7 +7,10 @@ import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { type ReactNode, useEffect, useState } from 'react';
 import { leesPad, leesPeildatum, metPeildatum, type Padparameters } from './adres';
 import { haalIk, type Ik, logUit } from './bff/ik';
+import { AfwezigheidScherm } from './AfwezigheidScherm';
+import { BeheerInrichtingScherm } from './BeheerInrichtingScherm';
 import { BeheerScherm } from './BeheerScherm';
+import { BeheerTeamScherm } from './BeheerTeamScherm';
 import { BesluitenScherm, BesluitScherm } from './BesluitenScherm';
 import { BesluitVoorbereidenScherm } from './BesluitVoorbereidenScherm';
 import { ContactmomentScherm } from './ContactmomentScherm';
@@ -100,6 +103,10 @@ const SCHERMEN: readonly Scherm[] = [
   scherm('/team/overdragen', 'teamleider', DOELEN.overdragen, ({ peildatum }) => (
     <OverdragenScherm peildatum={peildatum} />
   )),
+  // Afwezigheid (R-009, AUD-069): alleen bij de Wmo, want alleen daar wijst het systeem zelf toe.
+  scherm('/team/afwezigheid', 'teamleider', DOELEN.afwezigheid, ({ peildatum }) => (
+    <AfwezigheidScherm peildatum={peildatum} />
+  )),
   // De vernietigingslijst (R-035, ADR-0041): alleen de vaste velden, met het doel `bewaartermijn bewaken`.
   scherm('/vernietigingslijst', 'teamleider', DOELEN.vernietigingslijst, ({ peildatum }) => (
     <VernietigingslijstScherm peildatum={peildatum} />
@@ -142,6 +149,9 @@ const SCHERMEN: readonly Scherm[] = [
   scherm('/jeugd', 'jeugdconsulent', DOELEN.jeugdwerkvoorraad, () => <JeugdwerkvoorraadScherm />),
   scherm('/', 'jeugdteamleider', DOELEN.jeugdteam, () => <JeugdteamScherm />, '/jeugd/team'),
   scherm('/jeugd/team', 'jeugdteamleider', DOELEN.jeugdteam, () => <JeugdteamScherm />),
+  scherm('/jeugd/team/overdragen', 'jeugdteamleider', DOELEN.jeugdOverdragen, ({ peildatum }) => (
+    <OverdragenScherm domein="Jeugd" peildatum={peildatum} />
+  )),
   scherm('/jeugd/aanvragen/:id', null, DOELEN.jeugdzaak, ({ parameters }) => <JeugdzaakScherm id={parameters.id} />),
   scherm('/jeugd/aanvragen/:id/beoordeling', null, DOELEN.jeugdbeoordeling, ({ parameters }) => (
     <JeugdbeoordelingScherm id={parameters.id} />
@@ -164,6 +174,14 @@ const SCHERMEN: readonly Scherm[] = [
   // Met de rol beheerder (en nooit een andere, BH2) is Beheer het startscherm (R-023, ADR-0035).
   scherm('/', 'beheerder', DOELEN.beheer, () => <BeheerScherm />, '/beheer'),
   scherm('/beheer', 'beheerder', DOELEN.beheer, () => <BeheerScherm />),
+  scherm('/beheer/inrichting', 'beheerder', DOELEN.beheerInrichting, () => <BeheerInrichtingScherm />),
+  scherm(
+    '/beheer/teams/:team',
+    'beheerder',
+    DOELEN.beheerTeam,
+    ({ parameters }) => <BeheerTeamScherm id={parameters.team} />,
+    '/beheer',
+  ),
 ];
 
 const NAAR_HET_BEGIN = (

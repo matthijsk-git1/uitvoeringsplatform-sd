@@ -4,7 +4,7 @@ import { App } from './App';
 import { gebruikNepBff, ok, type Route } from './test/nep-bff';
 import { naarDaan, toegewezenAanFatima } from './voorbeelden/herverdelen';
 import { teamleider } from './voorbeelden/ik';
-import { mijnTeams } from './voorbeelden/mijn-teams';
+import { eenTeam, mijnTeams } from './voorbeelden/mijn-teams';
 import { teamwerkvoorraad } from './voorbeelden/teamwerkvoorraad';
 
 // Toewijzen en herverdelen op de teamwerkvoorraad (T2; R-010, R-022; plan-werkplek-herverdelen-en-overdragen.md).
@@ -339,6 +339,98 @@ describe('het scherm toetst de invoer niet zelf (beslispunt D): de API zegt wat 
 
     expect(await screen.findByText('Melding M-2 is toegewezen aan Daan Synthetisch.')).toBeDefined();
     expect(screen.queryByText('Kies een reden.')).toBeNull();
+  });
+});
+
+describe('naar een ander team (R-010, AUD-017)', () => {
+  const NAAR_TEAM = 'POST /api/meldingen/M-2/ander-team';
+
+  /** Opent het formulier van M-2 en kiest een ander team in plaats van een consulent. */
+  async function openAnderTeam() {
+    const f = await openM2();
+    fireEvent.click(f.getByRole('radio', { name: 'Naar een ander team' }));
+    return f;
+  }
+
+  it('eerst staat het formulier op een consulent; bij een ander team zijn er andere namen en andere redenen', async () => {
+    const f = await openM2();
+    const keuze = within(f.getByRole('group', { name: 'Waar gaat de melding heen?' }));
+    expect(keuze.getAllByRole('radio').map((r) => (r as HTMLInputElement).checked)).toEqual([true, false]);
+    kies(f.getByRole('combobox', { name: 'Consulent' }), 'C-20');
+    kies(f.getByRole('combobox', { name: 'Reden' }), 'afwezig');
+    fireEvent.click(keuze.getByRole('radio', { name: 'Naar een ander team' }));
+
+    expect(f.queryByRole('combobox', { name: 'Consulent' })).toBeNull();
+    expect(opties(f.getByRole('combobox', { name: 'Team' }))).toEqual(['Kies een team', 'Team Oost', 'Team Zuid']);
+    expect(opties(f.getByRole('combobox', { name: 'Reden' }))).toEqual([
+      'Kies een reden',
+      'Hoort bij een ander team',
+      'Te hoge belasting',
+      'Anders',
+    ]);
+    // Wat er bij de consulent gekozen was, gaat niet stil mee.
+    expect((f.getByRole('combobox', { name: 'Team' }) as HTMLSelectElement).value).toBe('');
+    expect((f.getByRole('combobox', { name: 'Reden' }) as HTMLSelectElement).value).toBe('');
+    expect(
+      f.getByText('Team Noord kan daarna niet meer bij de melding. De termijn van het onderzoek loopt door.'),
+    ).toBeDefined();
+  });
+
+  it('een gemeente met één team: geen keuze, het formulier van altijd', async () => {
+    bff.routes['GET /api/mijn-teams'] = ok(eenTeam);
+    const f = await openM2();
+    expect(f.queryByRole('radio')).toBeNull();
+    expect(f.getByRole('combobox', { name: 'Consulent' })).toBeDefined();
+  });
+
+  it('één aanroep; daarna staat de melding niet meer in de lijst, en het scherm zegt bij welk team ze ligt', async () => {
+    let lichaam: unknown;
+    bff.routes[NAAR_TEAM] = (init) => {
+      lichaam = JSON.parse(String(init?.body));
+      bff.routes['GET /api/teamwerkvoorraad'] = ok(zonderM2);
+      return { status: 200, lichaam: { melding: 'M-2', team: 'oost' } };
+    };
+    const f = await openAnderTeam();
+    kies(f.getByRole('combobox', { name: 'Team' }), 'oost');
+    kies(f.getByRole('combobox', { name: 'Reden' }), 'hoort bij een ander team');
+    fireEvent.click(f.getByRole('button', { name: 'Bevestigen' }));
+
+    const tekst = await screen.findByText(
+      'Melding M-2 ligt nu bij Team Oost. De teamleider van dat team wijst haar toe.',
+    );
+    expect(lichaam).toEqual({ van: 'C-15', naar: 'oost', reden: 'hoort bij een ander team' });
+    expect(screen.queryByRole('button', { name: 'Herverdelen melding M-2' })).toBeNull();
+    await waitFor(() => expect(focusOpFoutmelding(tekst)).toBe(true));
+  });
+
+  it.each([
+    ['team ontbreekt', 'Team', 'Kies een team.'],
+    ['zaak ligt al bij dit team', 'Team', 'De melding ligt al bij dit team. Kies een ander team.'],
+    [
+      'team zonder teamleider',
+      'Team',
+      'Dit team heeft geen teamleider meer, dus niemand kan de melding daar toewijzen. Kies een ander team.',
+    ],
+    ['reden ontbreekt', 'Reden', 'Kies een reden.'],
+  ])('422 %s: bij het veld %s', async (fout, veld, tekst) => {
+    bff.routes[NAAR_TEAM] = ongeldig(fout);
+    const f = await openAnderTeam();
+    fireEvent.click(f.getByRole('button', { name: 'Bevestigen' }));
+
+    expect((await f.findByRole('alert')).textContent).toBe('Overdragen is niet gelukt. Kijk bij het veld wat er mist.');
+    expect(f.getByRole('combobox', { name: veld }).getAttribute('aria-invalid')).toBe('true');
+    expect(f.getByText(tekst)).toBeDefined();
+  });
+
+  it('404: geweigerd, met wat er mis kan zijn bij een team', async () => {
+    bff.routes[NAAR_TEAM] = () => ({ status: 404 });
+    const f = await openAnderTeam();
+    fireEvent.click(f.getByRole('button', { name: 'Bevestigen' }));
+
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'Overdragen van melding M-2 is geweigerd: de melding ligt niet (meer) bij een team waarvan je teamleider ' +
+        'bent, of het gekozen team bestaat niet meer. De lijst is opnieuw opgehaald.',
+    );
   });
 });
 

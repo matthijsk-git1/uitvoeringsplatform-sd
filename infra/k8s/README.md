@@ -140,6 +140,10 @@ pnpm cluster:oefen-herstel vlietdorp      # merkteken, back-up, verlies, kapotte
   back-up die je wilt houden. Een schema, een bewaartermijn en een vaste plek zijn er nog niet (AUD-008).
 - Herstel zet de audit eerst op slot: een auditregel die de app tijdens het herstel schrijft, wacht tot
   het herstel klaar is en gaat niet verloren.
+- Een zaak ligt na het herstel bij het team en de consulent van vlak ervoor. Bestond het team nog niet in de back-up, dan komt het terug zonder
+  leden, en `herstel.sh` noemt het. Weet de database het team niet meer, dan staat de zaak bij "Na herstel: team nagaan": wijs daar in het beheer een
+  teamleider voor aan, die haar overdraagt aan het goede team (ADR-0035, aanvulling 2026-12-25). Welk team nieuwe zaken krijgt, is weer de keuze uit de
+  back-up; kijk dat na in het beheer.
 - Back-up en herstel gaan als beheerrol buiten de API om. Beide schrijven een auditregel in de
   gemeente, met de databaserol als actor (ADR-0012, aanvulling).
 

@@ -2,6 +2,8 @@ import type { AuditRegel } from '../../audit/audittrail.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
 import type { Domein } from '../../autorisatie/domain/doelomschrijving.js';
 import type { RolInTeam } from '../../autorisatie/domain/teamrollen.js';
+import type { SoortTeamwijziging } from '../domain/beheer.js';
+import type { Inrichtingswijziging } from '../domain/inrichting.js';
 
 /** Wie beheert: het interne ID uit het token, de gemeente uit de issuer en de rollen (ADR-0014). */
 export interface Beheerder {
@@ -15,6 +17,8 @@ export interface TeamRij {
   readonly naam: string;
   /** Het domein van het team; verandert nooit (ADR-0042). */
   readonly domein: Domein;
+  /** Of dit het team is dat de nieuwe zaken van zijn domein krijgt (AUD-017). */
+  readonly ontvangtNieuweZaken: boolean;
 }
 
 export interface LidRij {
@@ -34,6 +38,83 @@ export interface MedewerkerRij {
   readonly ingelogd: boolean;
 }
 
+/** Een medewerker bij een wijziging: het ID, en de naam van nu of null als die er niet is. */
+export interface Wie {
+  readonly id: string;
+  readonly naam: string | null;
+}
+
+/** Eén wijziging van een team (R-023, AUD-075). Wat niet bij de soort hoort, is null. */
+export interface Teamwijziging {
+  readonly tijdstip: Date;
+  readonly soort: SoortTeamwijziging;
+  /** De beheerder die het deed, of null als het buiten de werkplek om gebeurde, met de beheerrol van de database. */
+  readonly door: Wie | null;
+  /** De naam die het team kreeg, en de naam ervoor. */
+  readonly naam: string | null;
+  readonly naamOud: string | null;
+  /** Van wie het lidmaatschap is, en met welke rol. */
+  readonly lid: Wie | null;
+  readonly rol: RolInTeam | null;
+}
+
+/** De instelling van de gemeente (R-007, R-029 en R-030; R-043 van jeugd). Welk team nieuwe zaken krijgt, staat bij de teams. */
+export interface Instelling {
+  /** Of een collega een besluit van de Wmo toetst voordat het wordt vastgesteld (R-029). */
+  readonly toets: 'altijd' | 'nooit';
+  /** Of wie het verslag of het concept schreef, het besluit van de Wmo mag vaststellen (R-030). */
+  readonly voorbereiderMagVaststellen: boolean;
+  /** Per domein de functie onder een besluit en het mandaatbesluit; null als de gemeente ze niet instelde. */
+  readonly ondertekening: readonly {
+    readonly domein: Domein;
+    readonly functie: string | null;
+    readonly mandaatbesluit: string | null;
+  }[];
+  readonly meldenNamensAnder: boolean;
+  /** De afzender in een bericht aan een aanbieder (R-031 van wmo-aanvraag). */
+  readonly gemeentecode: string | null;
+}
+
+export interface Wijkregel {
+  readonly wijkcode: string;
+  readonly consulent: Wie;
+}
+
+/** De verdeelregel van een team, in de versie die nu geldt (R-009). */
+export interface VerdeelregelRij {
+  readonly id: string;
+  readonly team: { readonly id: string; readonly naam: string };
+  readonly soort: 'wijk' | 'caseload';
+  readonly versie: number;
+  /** Alleen bij een regel op wijk. */
+  readonly wijken: readonly Wijkregel[];
+}
+
+/** De inrichting van een gemeente zoals ze nu is (R-050, AUD-014). */
+export interface Inrichtingsrijen {
+  /** null als de gemeente nog geen instelling heeft. */
+  readonly instelling: Instelling | null;
+  readonly voorzieningen: readonly { readonly domein: Domein; readonly naam: string }[];
+  readonly producten: readonly {
+    readonly domein: Domein;
+    readonly voorziening: string;
+    readonly aanbieder: string;
+    readonly categorie: string;
+    readonly code: string;
+  }[];
+  readonly aanbieders: readonly { readonly naam: string; readonly agbCode: string }[];
+  readonly bewaartermijnen: readonly {
+    readonly domein: Domein;
+    readonly nummer: string;
+    readonly omschrijving: string;
+    readonly jaren: number;
+    readonly grondslag: string;
+  }[];
+  readonly verdeelregels: readonly VerdeelregelRij[];
+  /** De laatste wijziging per tabel, en bij de instelling per veld (migratie 0078). */
+  readonly wijzigingen: readonly Inrichtingswijziging[];
+}
+
 /**
  * De opslag van het beheer binnen één transactie in de database van één gemeente, als `teambeheer_<gemeente>`
  * (migratie 0027). Elke wijziging laat via de trigger van migratie 0026 een rij in de geschiedenis en een auditregel
@@ -47,6 +128,8 @@ export interface Beheeropslag {
   teams(): Promise<TeamRij[]>;
   team(id: string): Promise<TeamRij | undefined>;
   leden(teams: readonly string[]): Promise<LidRij[]>;
+  /** De nieuwste wijzigingen van dit team, de laatste eerst, hoogstens `hoogstens` (migratie 0077). */
+  wijzigingen(team: string, hoogstens: number): Promise<Teamwijziging[]>;
   medewerkers(): Promise<MedewerkerRij[]>;
   medewerker(id: string): Promise<MedewerkerRij | undefined>;
   /**
@@ -54,12 +137,21 @@ export interface Beheeropslag {
    * meldingen met een status anders dan `afgerond` of met een open taak (ADR-0038, optie 6A).
    */
   openWerk(team: string, medewerker: string): Promise<number>;
-  maakTeam(team: TeamRij): Promise<void>;
+  /** Het team dat de nieuwe zaken van dit domein krijgt, of null als het domein uit staat (AUD-017). */
+  ontvangendTeam(domein: Domein): Promise<string | null>;
+  /**
+   * Kiest het team dat voortaan de nieuwe zaken van dit domein krijgt. De trigger van migratie 0065 legt de wijziging vast, met het doel
+   * `inrichting beheren`; is het dit team al, dan verandert er niets en komt er niets bij.
+   */
+  kiesOntvangendTeam(domein: Domein, team: string): Promise<void>;
+  maakTeam(team: Omit<TeamRij, 'ontvangtNieuweZaken'>): Promise<void>;
   hernoemTeam(team: Pick<TeamRij, 'id' | 'naam'>): Promise<void>;
   voegLidToe(team: string, medewerker: string, rol: RolInTeam): Promise<void>;
   beeindigLid(team: string, medewerker: string, rol: RolInTeam): Promise<void>;
   voegMedewerkerToe(medewerker: Pick<MedewerkerRij, 'id' | 'naam'>): Promise<void>;
   wijzigNaam(medewerker: Pick<MedewerkerRij, 'id' | 'naam'>): Promise<void>;
+  /** De inrichting van de gemeente, alleen om te lezen (AUD-014). */
+  inrichting(): Promise<Inrichtingsrijen>;
   schrijfAudit(regel: AuditRegel): Promise<void>;
 }
 

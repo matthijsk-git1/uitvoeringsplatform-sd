@@ -17,11 +17,13 @@ import { HuidigeGebruiker, Rollen } from '../../../authenticatie/decorators.js';
 import type { Gebruiker } from '../../../authenticatie/token-controle.js';
 import { DOMEINEN } from '../../../autorisatie/domain/doelomschrijving.js';
 import { ROLLEN_IN_EEN_TEAM } from '../../../autorisatie/domain/teamrollen.js';
+import { type Inrichting, InrichtingBekijken } from '../../application/inrichting-bekijken.js';
 import {
   type BeheerMedewerker,
   type BeheerMedewerkers,
   BeheerGeweigerd,
   type BeheerTeam,
+  type BeheerTeamMetWijzigingen,
   type BeheerTeams,
   GeenBeheerder,
   NietGevonden,
@@ -74,11 +76,27 @@ async function metHttpFout<T>(werk: () => Promise<T>): Promise<T> {
 @Controller('beheer')
 @Rollen('beheerder')
 export class BeheerController {
-  constructor(@Inject(TeamsBeheren) private readonly beheer: TeamsBeheren) {}
+  constructor(
+    @Inject(TeamsBeheren) private readonly beheer: TeamsBeheren,
+    @Inject(InrichtingBekijken) private readonly bekijken: InrichtingBekijken,
+  ) {}
+
+  /** Hoe de gemeente is ingericht, alleen om te lezen (R-050, AUD-014). */
+  @Get('inrichting')
+  inrichting(@HuidigeGebruiker() gebruiker: Gebruiker): Promise<Inrichting> {
+    return metHttpFout(() => this.bekijken.inrichting(gebruiker));
+  }
 
   @Get('teams')
   teams(@HuidigeGebruiker() gebruiker: Gebruiker): Promise<BeheerTeams> {
     return metHttpFout(() => this.beheer.teams(gebruiker));
+  }
+
+  /** Eén team met zijn leden en de laatste wijzigingen (AUD-075). */
+  @Get('teams/:team')
+  team(@HuidigeGebruiker() gebruiker: Gebruiker, @Param('team') team: unknown): Promise<BeheerTeamMetWijzigingen> {
+    const id = lees(teamIdSchema, team, 'Ongeldig team-ID');
+    return metHttpFout(() => this.beheer.team(gebruiker, id));
   }
 
   @Get('medewerkers')
@@ -102,6 +120,14 @@ export class BeheerController {
     const id = lees(teamIdSchema, team, 'Ongeldig team-ID');
     const invoer = lees(naamSchema, body);
     return metHttpFout(() => this.beheer.hernoemTeam(gebruiker, id, invoer));
+  }
+
+  /** Dit team krijgt voortaan de nieuwe zaken van zijn domein (AUD-017). */
+  @Post('teams/:team/nieuwe-zaken')
+  @HttpCode(200)
+  laatOntvangen(@HuidigeGebruiker() gebruiker: Gebruiker, @Param('team') team: unknown): Promise<BeheerTeam> {
+    const id = lees(teamIdSchema, team, 'Ongeldig team-ID');
+    return metHttpFout(() => this.beheer.laatOntvangen(gebruiker, id));
   }
 
   @Post('teams/:team/leden')

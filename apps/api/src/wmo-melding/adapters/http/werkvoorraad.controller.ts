@@ -21,6 +21,7 @@ import { type BewaringBijDeZaak, bewaringBijDeZaak, Bewaringlezer } from '../../
 import { AlGeregistreerd } from '../../application/contactmoment.js';
 import { AlAfgehandeld } from '../../application/correctie-afhandelen.js';
 import { AlVrijgegeven } from '../../application/documenten-consulent.js';
+import { MeldingAanAnderTeam, type NaarAnderTeam } from '../../application/melding-aan-ander-team.js';
 import {
   type Herverdeeld,
   InvoerMetReden,
@@ -152,6 +153,7 @@ export class WerkvoorraadController {
     @Inject(MeldingOppakken) private readonly oppakken: MeldingOppakken,
     @Inject(TeamwerkvoorraadBekijken) private readonly teamwerkvoorraad: TeamwerkvoorraadBekijken,
     @Inject(MeldingHerverdelen) private readonly herverdelen: MeldingHerverdelen,
+    @Inject(MeldingAanAnderTeam) private readonly anderTeam: MeldingAanAnderTeam,
     @Inject(WerkOverdragen) private readonly overdragen: WerkOverdragen,
     @Inject(Bewaringlezer) private readonly bewaring: Bewaringlezer,
   ) {}
@@ -250,6 +252,27 @@ export class WerkvoorraadController {
     const invoer = leesBody(herverdeelSchema, body);
     try {
       return await this.herverdelen.herverdeel(gebruiker, meldingId, invoer);
+    } catch (fout) {
+      throw alsHttpFout(fout);
+    }
+  }
+
+  /**
+   * Naar een ander team van de Wmo, door de teamleider van het team waar de melding ligt (R-010, AUD-017). Weigeringen zoals bij
+   * herverdelen; ook een team dat niet bestaat of van een ander domein is, geeft 404.
+   */
+  @Post('meldingen/:id/ander-team')
+  @HttpCode(200)
+  @ToegangInUseCase()
+  async naarAnderTeam(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('id') id: unknown,
+    @Body() body: unknown,
+  ): Promise<NaarAnderTeam> {
+    const meldingId = leesMeldingId(id);
+    const invoer = leesBody(herverdeelSchema, body);
+    try {
+      return await this.anderTeam.draagOver(gebruiker, meldingId, invoer);
     } catch (fout) {
       throw alsHttpFout(fout);
     }

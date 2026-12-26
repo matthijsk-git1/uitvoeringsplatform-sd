@@ -126,14 +126,16 @@ describe('de kop van de teamleider', () => {
 
   const links = async () => within((await kop()).getByRole('navigation', { name: 'Werkplek' })).getAllByRole('link');
 
-  it('alleen teamleider, op het startscherm: de teamwerkvoorraad als huidig scherm, werk overdragen en de vernietigingslijst', async () => {
+  it('alleen teamleider, op het startscherm: de teamwerkvoorraad als huidig scherm, werk overdragen, afwezigheid en de vernietigingslijst', async () => {
     bff.ingelogd(teamleider);
     render(<App />);
 
-    const [link, overdragen, vernietigingslijst, ...rest] = await links();
+    const [link, overdragen, afwezigheid, vernietigingslijst, ...rest] = await links();
     expect(rest).toHaveLength(0);
     expect(vernietigingslijst?.textContent).toBe('Vernietigingslijst');
     expect(vernietigingslijst?.getAttribute('href')).toBe('/vernietigingslijst');
+    expect(afwezigheid?.textContent).toBe('Afwezigheid');
+    expect(afwezigheid?.getAttribute('href')).toBe('/team/afwezigheid');
     expect(overdragen?.textContent).toBe('Werk overdragen');
     expect(overdragen?.getAttribute('href')).toBe('/team/overdragen');
     expect(overdragen?.hasAttribute('aria-current')).toBe(false);
@@ -153,10 +155,11 @@ describe('de kop van de teamleider', () => {
       'Mijn taken',
       'Teamwerkvoorraad',
       'Werk overdragen',
+      'Afwezigheid',
       'Vernietigingslijst',
       'Contactmoment vastleggen',
     ]);
-    expect(gevonden.map((l) => l.getAttribute('aria-current'))).toEqual(['page', null, null, null, null, null]);
+    expect(gevonden.map((l) => l.getAttribute('aria-current'))).toEqual(['page', null, null, null, null, null, null]);
     expect((await kop()).getByText('Heuvelstad · Werkplek Wmo')).toBeDefined();
   });
 
@@ -172,10 +175,11 @@ describe('de kop van de teamleider', () => {
       '/taken?peildatum=2026-11-16',
       '/team?peildatum=2026-11-16',
       '/team/overdragen?peildatum=2026-11-16',
+      '/team/afwezigheid?peildatum=2026-11-16',
       '/vernietigingslijst?peildatum=2026-11-16',
       '/contactmoment?peildatum=2026-11-16',
     ]);
-    expect(gevonden.map((l) => l.getAttribute('aria-current'))).toEqual([null, null, 'page', null, null, null]);
+    expect(gevonden.map((l) => l.getAttribute('aria-current'))).toEqual([null, null, 'page', null, null, null, null]);
   });
 
   it('op het adres van een zaak: de teamwerkvoorraad is een link terug, niet het huidige scherm', async () => {

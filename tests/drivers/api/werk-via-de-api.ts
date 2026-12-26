@@ -11,6 +11,8 @@ import {
   type DocumentBijDeMelding,
   type EigenTeam,
   type Teamrol,
+  type InrichtingVanDeGemeente,
+  type Teamwijziging,
   type TeamVoorDeBeheerder,
   type UitkomstBeheer,
   type Documentsoort,
@@ -28,6 +30,8 @@ import {
   type UitkomstVrijgeven,
   type UitkomstAfhandelen,
   type UitkomstHerverdelen,
+  type UitkomstNaarAnderTeam,
+  type UitkomstAfwezigheid,
   type UitkomstOverdragen,
   type UitkomstInzien,
   type UitkomstOppakken,
@@ -39,11 +43,14 @@ import {
 } from '../../dsl/poorten.ts';
 import {
   apiId,
+  dagInNederland,
+  dagUitSpecificatie,
   gebruikersnaam,
   gemeenteVan,
   idUitSpecificatie,
   isVanDitScenario,
   idVanTeam,
+  idVanTeamOfPortaalteam,
   legIdVast,
   legTeamIdVast,
   omgeving,
@@ -53,7 +60,7 @@ import {
 } from '../context.ts';
 import { randomUUID } from 'node:crypto';
 import { bsnBij } from '../bsn.ts';
-import { gebruikerId, token } from './aanmelden.ts';
+import { gebruikerId, token, wieIs } from './aanmelden.ts';
 
 // API-driver (ADR-0016): alle HTTP-details staan hier, niet in de DSL.
 
@@ -63,14 +70,6 @@ interface ApiRegel {
   uitleg: string;
   einddatum: string | null;
   termijn: string | null;
-}
-
-/** De dag in Nederland, met zoveel dagen erbij; de API leest de echte klok (ADR-0015), de specificatie zegt "vandaag". */
-function dagInNederland(plusDagen = 0): string {
-  const dag = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Amsterdam' }).format(new Date());
-  const datum = new Date(`${dag}T00:00:00Z`);
-  datum.setUTCDate(datum.getUTCDate() + plusDagen);
-  return datum.toISOString().slice(0, 10);
 }
 
 /** De bewaring zoals de API haar bij een zaak en op de vernietigingslijst geeft (R-034, R-035). */
@@ -95,6 +94,12 @@ interface BeschikkingVanDeApi {
   vast: { verslag: { versie: number } | null };
   teruggestuurd: { reden: string } | null;
 }
+
+/** De wijzigingen van een lidmaatschap in de woorden van de specificatie (AUD-075); de rest is "iets anders". */
+const WAT: Readonly<Record<string, Teamwijziging['wat']>> = {
+  'lid toegevoegd': 'lid toegevoegd',
+  'lidmaatschap beeindigd': 'lidmaatschap beëindigd',
+};
 
 /** Een toekenning met elk verplicht deel (R-028); synthetisch, met vaste datums. */
 const TOEKENNING = {
@@ -377,6 +382,19 @@ export class WerkMetHetPlatformViaDeApi extends WerkMetHetPlatform {
     throw new Error(`POST /meldingen/:id/herverdelen: onverwacht ${antwoord.status}`);
   }
 
+  async draagAanAnderTeamOver(melding: string, team: string, reden: string | null): Promise<UitkomstNaarAnderTeam> {
+    const id = apiId(melding);
+    const antwoord = await this.#vraag(`/meldingen/${encodeURIComponent(id)}/ander-team`, 'POST', {
+      van: await this.#toegewezenInDeTeamwerkvoorraad(id),
+      naar: idVanTeam(team),
+      ...(reden === null ? {} : { reden }),
+    });
+    if (antwoord.status === 200) return 'overgedragen';
+    // 404: geen teamleider van het team, of geen team van dit domein; 422: een invoerfout (R-010).
+    if (antwoord.status === 404 || antwoord.status === 422) return 'geweigerd';
+    throw new Error(`POST /meldingen/:id/ander-team: onverwacht ${antwoord.status}`);
+  }
+
   async draagWerkOver(
     team: string,
     van: string,
@@ -399,6 +417,36 @@ export class WerkMetHetPlatformViaDeApi extends WerkMetHetPlatform {
     // 422: een invoerfout (R-010).
     if (antwoord.status === 403 || antwoord.status === 404 || antwoord.status === 422) return 'geweigerd';
     throw new Error(`POST /teams/:team/overdragen: onverwacht ${antwoord.status}`);
+  }
+
+  async legAfwezigheidVast(
+    team: string | null,
+    medewerker: string,
+    vanaf: 'vandaag' | 'gisteren',
+  ): Promise<UitkomstAfwezigheid> {
+    const antwoord = await this.#vraag(`/teams/${idVanTeamOfPortaalteam(team)}/afwezigheid`, 'POST', {
+      medewerker: await gebruikerId(gemeenteVan(medewerker), gebruikersnaam(medewerker)),
+      van: dagUitSpecificatie(vanaf),
+      totEnMet: null,
+    });
+    if (antwoord.status === 201) return 'vastgelegd';
+    // 404: geen teamleider van dit team, of geen consulent in dit team (R-022).
+    if (antwoord.status === 404) return 'geweigerd';
+    throw new Error(`POST /teams/:team/afwezigheid: onverwacht ${antwoord.status}`);
+  }
+
+  async legLaatsteDagVast(team: string | null, medewerker: string, dag: 'vandaag' | 'gisteren'): Promise<void> {
+    const pad = `/teams/${idVanTeamOfPortaalteam(team)}/afwezigheid`;
+    const lijst = await this.#vraag(pad, 'GET');
+    if (lijst.status !== 200) throw new Error(`GET /teams/:team/afwezigheid: onverwacht ${lijst.status}`);
+    const { afwezigheden } = (await lijst.json()) as { afwezigheden: readonly { id: string; medewerker: string }[] };
+    const wie = await gebruikerId(gemeenteVan(medewerker), gebruikersnaam(medewerker));
+    const eigen = afwezigheden.filter((a) => a.medewerker === wie);
+    if (eigen.length !== 1) throw new Error(`${medewerker} heeft ${eigen.length} afwezigheden in de lijst, verwacht 1`);
+    const antwoord = await this.#vraag(`${pad}/${eigen[0]?.id}/einddatum`, 'POST', {
+      totEnMet: dagUitSpecificatie(dag),
+    });
+    if (antwoord.status !== 200) throw new Error(`POST …/einddatum: onverwacht ${antwoord.status}`);
   }
 
   /**
@@ -558,6 +606,19 @@ export class WerkMetHetPlatformViaDeApi extends WerkMetHetPlatform {
     });
   }
 
+  async inrichting(): Promise<InrichtingVanDeGemeente> {
+    const antwoord = await this.#vraag('/beheer/inrichting');
+    if (antwoord.status !== 200) throw new Error(`GET /beheer/inrichting: ${antwoord.status}`);
+    const { instelling } = (await antwoord.json()) as {
+      instelling: { toets: 'altijd' | 'nooit'; ondertekening: { domein: string; functie: string | null }[] } | null;
+    };
+    if (instelling === null) throw new Error('De gemeente heeft geen instelling');
+    return {
+      toets: instelling.toets,
+      ondertekenaarWmo: instelling.ondertekening.find((o) => o.domein === 'wmo')?.functie ?? null,
+    };
+  }
+
   async teamsVanDeGemeente(): Promise<readonly TeamVoorDeBeheerder[]> {
     const antwoord = await this.#vraag('/beheer/teams');
     if (antwoord.status !== 200) throw new Error(`GET /beheer/teams: ${antwoord.status}`);
@@ -568,6 +629,24 @@ export class WerkMetHetPlatformViaDeApi extends WerkMetHetPlatform {
       const team = teamBijId(t.id);
       return team === undefined ? [] : [{ team, leden: t.leden.map(({ naam, rol }) => ({ naam, rol })) }];
     });
+  }
+
+  async laatsteWijzigingen(team: string): Promise<readonly Teamwijziging[]> {
+    const pad = `/beheer/teams/${encodeURIComponent(idVanTeam(team))}`;
+    const antwoord = await this.#vraag(pad);
+    if (antwoord.status !== 200) throw new Error(`GET ${pad}: ${antwoord.status}`);
+    const { wijzigingen } = (await antwoord.json()) as {
+      wijzigingen: { soort: string; door: { id: string } | null; lid: { id: string } | null; rol: string | null }[];
+    };
+    const gemeente = gemeenteVan(this.#consulent);
+    return Promise.all(
+      wijzigingen.map(async ({ soort, door, lid, rol }) => ({
+        wat: WAT[soort] ?? 'iets anders',
+        lid: lid && (await wieIs(lid.id, gemeente)),
+        rol,
+        door: door === null ? 'het beheer' : await wieIs(door.id, gemeente),
+      })),
+    );
   }
 
   async maakTeam(team: string): Promise<UitkomstBeheer> {
@@ -583,6 +662,11 @@ export class WerkMetHetPlatformViaDeApi extends WerkMetHetPlatform {
   async hernoemTeam(team: string, nieuweNaam: string): Promise<UitkomstBeheer> {
     const pad = `/beheer/teams/${encodeURIComponent(idVanTeam(team))}/naam`;
     return beheeruitkomst(await this.#vraag(pad, 'PUT', { naam: teamnaam(nieuweNaam) }), `PUT ${pad}`);
+  }
+
+  async laatNieuweMeldingenBinnenkomen(team: string): Promise<UitkomstBeheer> {
+    const pad = `/beheer/teams/${encodeURIComponent(idVanTeam(team))}/nieuwe-zaken`;
+    return beheeruitkomst(await this.#vraag(pad, 'POST'), `POST ${pad}`);
   }
 
   async voegLidToe(team: string, medewerker: string, rol: Teamrol): Promise<UitkomstBeheer> {
@@ -888,6 +972,7 @@ const BEHEERFOUTEN: readonly Beheerweigering[] = [
   'medewerker bestaat al',
   'nog werk in dit team',
   'laatste teamleider',
+  'team zonder teamleider',
 ];
 
 /** 200 of 201 is gelukt; anders de weigering (R-023, BE-R2). */

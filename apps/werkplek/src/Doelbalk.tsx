@@ -63,7 +63,7 @@ export const DOELEN = {
   // worden gehaald, zonder de inhoud; B-001, art. 2.3.2 lid 1 en art. 2.3.5 lid 2. Zonder inhoud: T4.
   // Sinds T2 (2026-11-14) vraagt het scherm ook `GET /mijn-teams` voor de namen en herverdeelt het
   // (`POST /meldingen/:id/herverdelen`): beide met het doel `werk verdelen` (mijn-teams-bekijken.ts,
-  // melding-herverdelen.ts). [A] Een scherm met twee doelen, zonder het doel als veld in de API: de tweede staat in
+  // melding-herverdelen.ts). Naar een ander team ook (melding-aan-ander-team.ts, AUD-017). [A] Een scherm met twee doelen, zonder het doel als veld in de API: de tweede staat in
   // de zin over de audit, als vaste tekst.
   teamwerkvoorraad: {
     code: 'termijnen bewaken',
@@ -72,7 +72,7 @@ export const DOELEN = {
       '(Wmo 2015, art. 2.3.2 lid 1 en art. 2.3.5 lid 2).',
     audit:
       'Deze raadpleging komt met dit doel in de audittrail. De namen van de consulenten van jouw teams komen er per ' +
-      'team in met het doel werk verdelen, en elke toewijzing en herverdeling ook.',
+      'team in met het doel werk verdelen, en elke toewijzing, herverdeling en overdracht aan een ander team ook.',
   },
   // [A] Werk overdragen (T3), `/team/overdragen`: `GET /mijn-teams` en `POST /teams/:team/overdragen` schrijven beide
   // `werk verdelen` (mijn-teams-bekijken.ts, werk-overdragen.ts; nagekeken op 2026-11-14): per team in het antwoord
@@ -90,6 +90,18 @@ export const DOELEN = {
     audit:
       'De namen komen per team met dit doel in de audittrail, elke overgedragen melding ook, en een poging die de API ' +
       'inhoudelijk weigert.',
+  },
+  // Afwezigheid (R-009, AUD-069), `/team/afwezigheid`: `GET /mijn-teams` (`raadplegen` per team) en de routes onder
+  // `/teams/:team/afwezigheid` (afwezigheid-bijhouden.ts; nagekeken op 2026-12-25): de lijst en een weigering om de inhoud op het team,
+  // vastleggen, wijzigen en verwijderen op de medewerker.
+  afwezigheid: {
+    code: 'werk verdelen',
+    uitleg:
+      'Je ziet en wijzigt wanneer de consulenten van jouw teams afwezig zijn, zodat ze in die periode geen nieuwe ' +
+      'meldingen krijgen (R-009).',
+    audit:
+      'De lijst komt per team met dit doel in de audittrail, elke wijziging bij de consulent ook, en een poging die de ' +
+      'API inhoudelijk weigert.',
   },
   // De vernietigingslijst (R-035, ADR-0041), `/vernietigingslijst`: `GET /vernietigingslijst` schrijft per getoonde
   // zaak `raadplegen` met het doel `bewaartermijn bewaken`, een akkoord `akkoord op vernietigen` en een uitzondering
@@ -138,6 +150,28 @@ export const DOELEN = {
     audit:
       'Elk team en elke medewerker in de lijsten komt met dit doel in de audittrail, elke wijziging ook, en een poging ' +
       'die de API weigert.',
+  },
+  // Eén team (`/beheer/teams/:team`, AUD-075): `raadplegen` en `geschiedenis raadplegen` op het team, en `raadplegen` per medewerker voor de
+  // keuzelijst. Kiezen welk team nieuwe zaken krijgt (AUD-017), schrijft `inrichting beheren`, ook bij een weigering; dat staat in de zin
+  // over de audit, zoals bij de teamwerkvoorraad.
+  beheerTeam: {
+    code: 'toegang inrichten',
+    uitleg:
+      'Je richt dit team in: wie erin zit, met welke rol (R-023). Je ziet ook wat collega’s het laatst aan dit team ' +
+      'veranderden, niet de meldingen.',
+    audit:
+      'Dat je dit team en de wijzigingen bekijkt, komt met dit doel in de audittrail, elke medewerker in de keuzelijst ook, ' +
+      'elke wijziging, en een poging die de API weigert. Kies je dat nieuwe meldingen of aanvragen hier binnenkomen, dan is het ' +
+      'doel inrichting beheren.',
+  },
+  // De inrichting van de gemeente (`/beheer/inrichting`, R-050, AUD-014): `raadplegen` op de inrichting, en op elk team met een verdeelregel
+  // op wijk, want daar staan collega's in. De grondslag van `inrichting beheren` is een open vraag, zoals die van `toegang inrichten`.
+  beheerInrichting: {
+    code: 'inrichting beheren',
+    uitleg:
+      'Je bekijkt hoe de gemeente is ingericht (R-050). Bij een verdeelregel op wijk zie je de namen van collega’s, geen ' +
+      'meldingen.',
+    audit: 'Dat je dit bekijkt, komt met dit doel in de audittrail, en ook bij elk team met een verdeelregel op wijk.',
   },
   // Besluit voorbereiden (W6), `/meldingen/:id/besluit`: `GET /meldingen/:id/beschikking`, het concept opslaan en
   // aanbieden schrijven `besluit voorbereiden` (beschikking-voorbereiden.ts), een aanvraag registreren ook
@@ -228,8 +262,19 @@ export const DOELEN = {
       'Je ziet van de aanvragen van jouw Jeugdteams de datums, de stand en bij wie ze liggen, niet de inhoud, en je ' +
       'verdeelt het werk (R-041 van jeugd).',
     audit:
-      'Elk team en elke aanvraag in de lijst komt met dit doel in de audittrail, elke toewijzing ook, en een poging die ' +
-      'de API inhoudelijk weigert.',
+      'Elk team en elke aanvraag in de lijst komt met dit doel in de audittrail, elke toewijzing en overdracht aan ' +
+      'een ander team ook, en een poging die de API inhoudelijk weigert.',
+  },
+  // Werk overdragen bij Jeugd (AUD-069), `/jeugd/team/overdragen`: `GET /jeugd/mijn-teams` en `POST /jeugd/teams/:team/overdragen`
+  // (jeugdwerk-verdelen.ts; nagekeken op 2026-12-25), met dezelfde regels als bij de Wmo hierboven.
+  jeugdOverdragen: {
+    code: 'jeugd werk verdelen',
+    uitleg:
+      'Je draagt het werk van een consulent over aan een andere consulent in hetzelfde Jeugdteam, met een reden (R-041 ' +
+      'van jeugd). Je ziet de namen van de consulenten van jouw teams, niet de inhoud van de aanvragen.',
+    audit:
+      'De namen komen per team met dit doel in de audittrail, elke overgedragen aanvraag ook, en een poging die de API ' +
+      'inhoudelijk weigert.',
   },
 } as const satisfies Record<string, Doel>;
 

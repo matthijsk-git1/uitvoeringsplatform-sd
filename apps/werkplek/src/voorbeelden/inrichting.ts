@@ -1,0 +1,133 @@
+import { type Inrichting, inrichtingSchema } from '../bff/inrichting';
+
+// Voorbeelden van de inrichting zoals de beheerder die ziet (`GET /api/beheer/inrichting`; R-050, AUD-014). Alleen synthetische namen en codes.
+
+export const schema = inrichtingSchema;
+
+/** Een gemeente met de Wmo en Jeugd, en drie teams met een verdeelregel: twee op caseload en een op wijk. */
+export const ingericht: Inrichting = {
+  instelling: {
+    toets: 'altijd',
+    voorbereiderMagVaststellen: false,
+    ondertekening: [
+      {
+        domein: 'wmo',
+        functie: 'teammanager Wmo',
+        mandaatbesluit: 'Mandaatbesluit Vlietdorp 2026 (synthetisch)',
+      },
+      {
+        domein: 'jeugd',
+        functie: 'teammanager Jeugd',
+        mandaatbesluit: 'Mandaatbesluit Jeugd Vlietdorp 2026 (synthetisch)',
+      },
+    ],
+    meldenNamensAnder: true,
+    gemeentecode: '0518',
+  },
+  voorzieningen: [
+    { domein: 'wmo', naam: 'begeleiding' },
+    { domein: 'wmo', naam: 'hulp bij het huishouden' },
+    { domein: 'jeugd', naam: 'ambulante jeugdhulp' },
+  ],
+  producten: [
+    {
+      domein: 'wmo',
+      voorziening: 'begeleiding',
+      aanbieder: 'Aanbieder Vlietdorp (synthetisch)',
+      categorie: '02',
+      code: 'VB01',
+    },
+    {
+      domein: 'wmo',
+      voorziening: 'hulp bij het huishouden',
+      aanbieder: 'Aanbieder Vlietdorp (synthetisch)',
+      categorie: '01',
+      code: 'VH01',
+    },
+    {
+      domein: 'jeugd',
+      voorziening: 'ambulante jeugdhulp',
+      aanbieder: 'Aanbieder Vlietdorp (synthetisch)',
+      categorie: '45',
+      code: 'VJ45',
+    },
+  ],
+  aanbieders: [{ naam: 'Aanbieder Vlietdorp (synthetisch)', agbCode: '00000001' }],
+  bewaartermijnen: [
+    {
+      domein: 'wmo',
+      nummer: '8.1.1',
+      omschrijving: 'Wmo-voorziening verstrekt',
+      jaren: 15,
+      grondslag: 'Wmo 2015 art. 5.3.4',
+    },
+    {
+      domein: 'jeugd',
+      nummer: '8.1.2',
+      omschrijving: 'Individuele jeugdhulpvoorziening verstrekt',
+      jaren: 20,
+      grondslag: 'Selectielijst gemeenten 2020, 8.1.2',
+    },
+  ],
+  verdeelregels: [
+    { team: { id: 'anker', naam: 'Anker' }, soort: 'caseload', versie: 1, wijken: [] },
+    {
+      team: { id: 'noord', naam: 'Team Noord' },
+      soort: 'wijk',
+      versie: 2,
+      wijken: [
+        {
+          wijkcode: 'W-NOORD',
+          consulent: { id: '1a2b3c4d-0000-4000-8000-000000000002', naam: 'Fatima Synthetisch' },
+        },
+        { wijkcode: 'W-ZUID', consulent: { id: '1a2b3c4d-0000-4000-8000-000000000004', naam: null } },
+      ],
+    },
+  ],
+  laatstGewijzigd: {
+    toets: '2026-11-02T10:00:00Z',
+    ondertekening: '2026-11-12T13:30:00Z',
+    melden: null,
+    voorzieningen: null,
+    producten: '2026-11-10T08:15:00Z',
+    aanbieders: null,
+    bewaartermijnen: null,
+    verdeelregels: '2026-11-09T14:45:00Z',
+  },
+};
+
+/** Een gemeente die nog bijna niets instelde: geen mandaat voor Jeugd, geen producten en geen verdeelregel. */
+export const deelsIngericht: Inrichting = {
+  ...ingericht,
+  instelling: {
+    toets: 'nooit',
+    voorbereiderMagVaststellen: true,
+    ondertekening: [
+      { domein: 'wmo', functie: 'teammanager Wmo', mandaatbesluit: 'Mandaatbesluit Heuvelstad 2026 (synthetisch)' },
+      { domein: 'jeugd', functie: null, mandaatbesluit: null },
+    ],
+    meldenNamensAnder: false,
+    gemeentecode: null,
+  },
+  producten: [],
+  aanbieders: [],
+  bewaartermijnen: [],
+  verdeelregels: [],
+  laatstGewijzigd: {
+    toets: null,
+    ondertekening: null,
+    melden: null,
+    voorzieningen: null,
+    producten: null,
+    aanbieders: null,
+    bewaartermijnen: null,
+    verdeelregels: null,
+  },
+};
+
+/** Een nieuwe gemeente: ook geen instellingen. Alleen de voorziening van Jeugd staat vast in het platform. */
+export const nogNiets: Inrichting = {
+  ...deelsIngericht,
+  instelling: null,
+  voorzieningen: [{ domein: 'jeugd', naam: 'ambulante jeugdhulp' }],
+};

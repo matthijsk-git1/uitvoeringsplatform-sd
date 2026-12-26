@@ -4,6 +4,7 @@ import { leesTeambeheerConfiguratie } from '../gemeente/configuratie.js';
 import { GemeenteDatabases } from '../gemeente/gemeente-databases.js';
 import { BeheerOpslag } from './adapters/database/beheer-opslag.js';
 import { BeheerController } from './adapters/http/beheer.controller.js';
+import { InrichtingBekijken } from './application/inrichting-bekijken.js';
 import { TeamsBeheren } from './application/teams-beheren.js';
 
 /** De verbindingen als teambeheer_<gemeente> (migratie 0027); alleen voor de beheerroutes (ADR-0035). */
@@ -22,6 +23,11 @@ export const TEAMBEHEER_DATABASES = Symbol('TEAMBEHEER_DATABASES');
       provide: TeamsBeheren,
       inject: [TEAMBEHEER_DATABASES],
       useFactory: (databases: GemeenteDatabases) => new TeamsBeheren(new BeheerOpslag(databases), () => randomUUID()),
+    },
+    {
+      provide: InrichtingBekijken,
+      inject: [TEAMBEHEER_DATABASES],
+      useFactory: (databases: GemeenteDatabases) => new InrichtingBekijken(new BeheerOpslag(databases)),
     },
   ],
 })

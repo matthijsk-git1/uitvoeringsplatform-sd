@@ -3,6 +3,7 @@ import { auditrij } from '../../../audit/audittrail.js';
 import type { Schema } from '../../../database/schema.js';
 import type { GemeenteId } from '../../../gemeente/gemeente.js';
 import type { GemeenteDatabases } from '../../../gemeente/gemeente-databases.js';
+import { teamVanDomein } from '../../../herverdeling/adapters/database/teams-van-domein.js';
 import type { Onverdeeld, OnverdeeldLezer } from '../../application/onverdeeld-verdelen.js';
 import type { Verdeelopslag, Verdeeltransacties } from '../../application/verdeelopslag.js';
 import { kalenderdatum } from '../../../kalender/domain/kalenderdatum.js';
@@ -86,7 +87,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Verdeelopslag
           ).map((r) => ({
             medewerker: r.medewerker,
             van: kalenderdatum(r.van),
-            totEnMet: kalenderdatum(r.tot_en_met),
+            totEnMet: r.tot_en_met === null ? null : kalenderdatum(r.tot_en_met),
           })),
     nooitIngelogdVan: async (medewerkers) => {
       if (medewerkers.length === 0) return [];
@@ -138,7 +139,11 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Verdeelopslag
                 verdeelregel_versie: t.verdeelregel.versie,
                 geen_consulent_reden: t.geenConsulentReden,
               }
-            : { reden: t.reden, toelichting: t.toelichting }),
+            : {
+                reden: t.reden,
+                toelichting: t.toelichting,
+                ...(t.soort === 'ander team' ? { van_team: t.vanTeam, naar_team: t.naarTeam } : {}),
+              }),
         })
         .execute();
     },
@@ -148,6 +153,19 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Verdeelopslag
         .set({ toegewezen_aan: naar })
         .where('id', '=', melding)
         .where((eb) => (van === null ? eb('toegewezen_aan', 'is', null) : eb('toegewezen_aan', '=', van)))
+        .executeTakeFirst();
+      return uitkomst.numUpdatedRows === 1n;
+    },
+    wmoTeam: (id) => teamVanDomein(trx, 'wmo', id),
+    naarTeam: async (melding, van, naar) => {
+      const uitkomst = await trx
+        .updateTable('melding')
+        .set({ team: naar, toegewezen_aan: null })
+        .where('id', '=', melding)
+        .where('team', '=', van.team)
+        .where((eb) =>
+          van.consulent === null ? eb('toegewezen_aan', 'is', null) : eb('toegewezen_aan', '=', van.consulent),
+        )
         .executeTakeFirst();
       return uitkomst.numUpdatedRows === 1n;
     },

@@ -2,7 +2,8 @@ import { z } from 'zod';
 import { BffFout, CSRF, opnieuwNa, redenVan422 } from './basis';
 import { haal } from '../sessie';
 
-// Werk overdragen door de teamleider (T3; R-010, R-022; ADR-0027; `POST /api/teams/:team/overdragen`). Eén aanroep
+// Werk overdragen door de teamleider (T3; R-010, R-022; ADR-0027; `POST /api/teams/:team/overdragen`), en bij Jeugd hetzelfde door de
+// jeugdteamleider (R-041 van jeugd, AUD-069; `POST /api/jeugd/teams/:team/overdragen`). Eén aanroep
 // met `van`, `naar`, `reden` en `toelichting`; alles van `van` in het team wat niet is afgerond, gaat over, alles of
 // niets (C-R06). Het scherm toetst de invoer niet zelf (plan herverdelen en overdragen, beslispunt D): een leeg veld
 // gaat niet mee, en de API zegt met 422 wat er ontbreekt, met een auditregel `overdragen geweigerd` op het team.
@@ -18,6 +19,13 @@ export const overgedragenSchema = z
 
 export type Overgedragen = z.infer<typeof overgedragenSchema>;
 
+/** Bij Jeugd hetzelfde, met aanvragen (`JeugdwerkOvergedragen` in apps/api/src/jeugd/application/jeugdwerk-verdelen.ts). */
+export const jeugdwerkOvergedragenSchema = z
+  .object({ team: z.string(), consulent: z.string(), aanvragen: z.array(z.string()) })
+  .strict();
+
+export type JeugdwerkOvergedragen = z.infer<typeof jeugdwerkOvergedragenSchema>;
+
 export interface Overdrachtinvoer {
   /** Het interne ID van de consulent van wie het werk overgaat, of leeg. */
   van: string;
@@ -29,7 +37,8 @@ export interface Overdrachtinvoer {
 }
 
 export type Overdracht =
-  | { soort: 'overgedragen'; overgedragen: Overgedragen }
+  /** `zaken`: de nummers van de meldingen of aanvragen. */
+  | { soort: 'overgedragen'; team: string; consulent: string; zaken: string[] }
   /** Zonder de rol teamleider (403, zonder auditregel). */
   | { soort: 'geen teamleider' }
   /** Geen teamleider van dit team, of de nieuwe consulent is geen consulent in het team (404, met een auditregel). */
@@ -60,6 +69,24 @@ const vormfoutSchema = z.object({ message: z.string() });
  * de API.
  */
 export const VORMFOUT = { team: 'Ongeldig melding-ID', invoer: 'Ongeldig verzoek' } as const;
+/** Bij Jeugd (`werkplek-verzoek.ts`): een andere zin over het nummer in het pad. */
+export const VORMFOUT_JEUGD = { ...VORMFOUT, team: 'Ongeldig nummer' } as const;
+
+/** Wat per domein verschilt: waar het heen gaat, welke zin een onleesbaar team-ID geeft, en hoe de zaken heten. */
+const ROUTES = {
+  Wmo: {
+    teams: '/api/teams',
+    vormfout: VORMFOUT,
+    schema: overgedragenSchema.transform(({ meldingen, ...rest }) => ({ ...rest, zaken: meldingen })),
+  },
+  Jeugd: {
+    teams: '/api/jeugd/teams',
+    vormfout: VORMFOUT_JEUGD,
+    schema: jeugdwerkOvergedragenSchema.transform(({ aanvragen, ...rest }) => ({ ...rest, zaken: aanvragen })),
+  },
+};
+
+export type Overdraagdomein = keyof typeof ROUTES;
 
 const ONZEKER = [502, 504];
 
@@ -74,10 +101,11 @@ function lichaam({ van, naar, reden, toelichting }: Overdrachtinvoer): Record<st
 }
 
 /** Draagt het werk over binnen dit team. Een weigering die het scherm niet apart noemt, gooit `BffFout`. */
-export async function draagOver(team: string, invoer: Overdrachtinvoer): Promise<Overdracht> {
+export async function draagOver(domein: Overdraagdomein, team: string, invoer: Overdrachtinvoer): Promise<Overdracht> {
+  const { teams, vormfout, schema } = ROUTES[domein];
   let antwoord: Response;
   try {
-    antwoord = await haal(`/api/teams/${encodeURIComponent(team)}/overdragen`, {
+    antwoord = await haal(`${teams}/${encodeURIComponent(team)}/overdragen`, {
       method: 'POST',
       headers: { ...CSRF, 'content-type': 'application/json' },
       body: JSON.stringify(lichaam(invoer)),
@@ -92,13 +120,13 @@ export async function draagOver(team: string, invoer: Overdrachtinvoer): Promise
   if (antwoord.status === 400) {
     const weigering = vormfoutSchema.safeParse(await antwoord.json().catch(() => null));
     const message = weigering.success ? weigering.data.message : '';
-    const oorzaak = message === VORMFOUT.team ? 'team' : message === VORMFOUT.invoer ? 'invoer' : 'onbekend';
+    const oorzaak = message === vormfout.team ? 'team' : message === vormfout.invoer ? 'invoer' : 'onbekend';
     return { soort: 'vormfout', oorzaak };
   }
   if (antwoord.status === 503) return { soort: 'bezet', opnieuwNa: opnieuwNa(antwoord) };
   if (antwoord.status === 422) return { soort: 'ongeldig', reden: await redenVan422(antwoord) };
   if (!antwoord.ok) throw new BffFout(antwoord.status);
-  const overgedragen = overgedragenSchema.safeParse(await antwoord.json().catch(() => null));
+  const overgedragen = schema.safeParse(await antwoord.json().catch(() => null));
   // Geslaagd, maar niet te lezen: de API deed het wel; het scherm zegt dat het niet zeker is.
-  return overgedragen.success ? { soort: 'overgedragen', overgedragen: overgedragen.data } : { soort: 'onzeker' };
+  return overgedragen.success ? { soort: 'overgedragen', ...overgedragen.data } : { soort: 'onzeker' };
 }

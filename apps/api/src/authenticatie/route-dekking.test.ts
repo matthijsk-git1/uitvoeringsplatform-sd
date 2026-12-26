@@ -85,6 +85,7 @@ describe('dekking van de routes', () => {
       'JeugdWerkplekController.hefBlokkadeOp',
       'JeugdWerkplekController.legAndereOuderVast',
       'JeugdWerkplekController.legWoonplaatsVast',
+      'JeugdWerkplekController.naarAnderTeam',
       'JeugdWerkplekController.openIntrekkingsbrief',
       'JeugdWerkplekController.pakOp',
       'JeugdWerkplekController.slaBeoordelingOp',
@@ -118,6 +119,7 @@ describe('dekking van de routes', () => {
       'VerslagController.verwerk',
       'WerkvoorraadController.herverdeel',
       'WerkvoorraadController.inzien',
+      'WerkvoorraadController.naarAnderTeam',
       'WerkvoorraadController.pakOp',
     ]);
   });

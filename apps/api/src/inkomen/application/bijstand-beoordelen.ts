@@ -116,6 +116,11 @@ export type Standreden =
   | 'niets te vervangen'
   | 'niet opnieuw aan te bieden'
   | 'nog te vroeg om opnieuw aan te bieden'
+  | 'betalen staat niet stil'
+  | 'betalingen niet bekend'
+  | 'nog niet vergeleken'
+  | 'betalingen nog nagaan'
+  | 'niets na te gaan'
   | NietTeBerekenen['soort'];
 
 /** De aanvraag is niet, of niet meer, zoals het verzoek aanneemt; er is niets opgeslagen. */

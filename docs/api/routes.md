@@ -377,12 +377,17 @@ Verdelen, oppakken en openen (R-072 van inkomen, ADR-0050; migratie 0092). Dezel
   ander besluit van dezelfde inwoner, dan 409 met `draagkracht veranderd` en `draagkrachtNogOver`. Stemde de inwoner in met het portaal, dan is het besluit meteen bekendgemaakt; anders is `bezwaarTot` null tot de verzending)
 - `POST /inkomen/besluiten/:id/terugsturen` (`versie` en `reden`)
 - `GET /inkomen/betalingen` (rol `uitkeringsadministrateur`: elke betaalopdracht van de gemeente die nog niet is uitgevoerd, met alleen het `kenmerk`, de `naam`, het `rekeningnummer`, het `bedrag`, welke `rekening` dat is, de
-  `stand`, de `weigerreden`, het aantal `pogingen`, `opnieuwVanaf`, de laatste dag om te betalen (`uiterlijk`, en `dringend` vanaf een week ervoor) en `houdtTegen`; een
+  `stand`, de `weigerreden`, het aantal `pogingen`, `opnieuwVanaf`, de laatste dag om te betalen (`uiterlijk`, en `dringend` vanaf een week ervoor), `eerderBetaald` (er ging na een herstel al een betaling zonder besluit naar dit rekeningnummer) en `houdtTegen`; een
   auditregel per opdracht. Een opdracht ontstaat als een toekenning is bekendgemaakt. Migraties 0100 en 0102)
 - `POST /inkomen/betalingen/:kenmerk/vrijgeven` (`rekening`: het volgnummer op het scherm. 409 met `al vrijgegeven`, `rekeningnummer veranderd` of `besluit ontbreekt`; 422 met `eigen zaak` voor wie de
   toekenning voorbereidde of vaststelde; anders 404, met een auditregel)
 - `POST /inkomen/betalingen/:kenmerk/opnieuw-aanbieden` (`poging`: het aantal pogingen op het scherm. Alleen als het financiële systeem de opdracht na die poging niet kent, en op zijn vroegst een werkdag
   later (`opnieuwVanaf`); anders 409 met `niet opnieuw aan te bieden` of `nog te vroeg om opnieuw aan te bieden`. 422 en 404 zoals bij het vrijgeven; een auditregel. Migratie 0102)
+- `GET /inkomen/betaalstop` (rol `uitkeringsadministrateur`: `stil` is null als het betalen loopt. Na een herstel uit een back-up: de `stop`, `begonnenOp`, `sinds` (het laatste moment in de back-up), `wachtOp` (waarom het
+  betalen nog niet aan kan, of null) en per betaling het `kenmerk`, de `naam`, het `rekeningnummer`, het `bedrag`, de `stand`, de `vergelijking` met het financiële systeem, `zonderBesluit` en `nagegaan`; een
+  auditregel per betaling. Migratie 0105, ADR-0049)
+- `POST /inkomen/betaalstop/:stop/betalingen/:kenmerk/nagegaan` (een betaling zonder besluit is uitgezocht. 409 met `niets na te gaan` of `betalen staat niet stil`; een auditregel)
+- `POST /inkomen/betaalstop/:stop/hervatten` (zet het betalen weer aan. 409 met `nog niet vergeleken`, `betalingen nog nagaan`, `betalingen niet bekend` of `betalen staat niet stil`; een auditregel)
 
 Een feit en een raadsbesluit dragen ook `gezien` (het hoogste volgnummer op het scherm), `bekendOp` en `vervangt` (bij een correctie het volgnummer dat niet klopte, anders null). Schrijven
 bij de beoordeling geeft de hele beoordeling terug, zoals `GET` (migratie 0093). 409 met `nog niet opgepakt`, `buiten de route`, `beoordeling veranderd`, `feiten veranderd`, `aanvulling al gevraagd` of `besluit vastgesteld`, en bij rekenen met `beoordeling niet klaar`, `berekening veranderd`, `uitkomst veranderd` of wat er ontbreekt; 422 met de `reden`

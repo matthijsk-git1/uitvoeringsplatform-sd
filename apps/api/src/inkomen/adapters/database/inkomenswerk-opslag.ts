@@ -25,6 +25,10 @@ import { leesAanvullingen, schrijfAanvulverzoek } from './aanvulling-opslag.js';
 import { heeftBesluit, schrijfBekendmaking } from './bekendmaking-opslag.js';
 import {
   leesBetaalopdrachten,
+  leesBetaalstop,
+  leesBetalingenNaHerstel,
+  schrijfHervattingen,
+  schrijfNagegaan,
   leesGeweigerdeRekeningnummers,
   leesInkomensrekening,
   schrijfBetaalbeslissing,
@@ -304,6 +308,11 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Inkomenswerko
     voegBetaalrekeningToe: (rekening) => schrijfBetaalrekening(trx, rekening),
     voegBetaalvrijgaveToe: (vrijgave) => schrijfBetaalvrijgave(trx, vrijgave),
     voegBetaalbeslissingToe: (beslissing) => schrijfBetaalbeslissing(trx, beslissing),
+    vergrendelBetaalstop: () => vergrendel('betaalstop'),
+    betaalstop: () => leesBetaalstop(trx),
+    betalingenNaHerstel: (stop) => leesBetalingenNaHerstel(trx, stop),
+    voegNagegaanToe: (nagegaan) => schrijfNagegaan(trx, nagegaan),
+    hervatBetalen: (door) => schrijfHervattingen(trx, door),
     parameters: () => leesParameters(trx),
     documenten: (aanvraag) => leesDocumenten(trx, aanvraag),
     schrijfAudit: async (regel) => {

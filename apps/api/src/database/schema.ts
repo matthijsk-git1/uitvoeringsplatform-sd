@@ -90,6 +90,11 @@ export interface Schema {
   betaalpoging: BetaalpogingTabel;
   betaalantwoord: BetaalantwoordTabel;
   betaalbeslissing: BetaalbeslissingTabel;
+  betaalstop: BetaalstopTabel;
+  betaalvergelijking: BetaalvergelijkingTabel;
+  betaling_nagegaan: BetalingNagegaanTabel;
+  betaalhervatting: BetaalhervattingTabel;
+  betaling_bij_besluit: BetalingBijBesluitView;
   betaling_voor_betaler: BetalingVoorBetalerView;
   betaling_om_aan_te_bieden: BetalingOmAanTeBiedenView;
   draagkrachtperiode: DraagkrachtperiodeTabel;
@@ -472,6 +477,8 @@ export interface BetalingVoorBetalerView {
   niet_bekend: ColumnType<boolean, never, never>;
   uitgevoerd_op: ColumnType<Date | null, never, never>;
   vrijgegeven_op: ColumnType<Date | null, never, never>;
+  /** De stop waarvoor het betaalproces haar nog moet navragen (migratie 0105), of null. */
+  te_vergelijken: ColumnType<string | null, never, never>;
 }
 
 /** Een opdracht die het betaalproces nu mag aanbieden (migratie 0103); een view. Nooit loggen (R-072). */
@@ -520,6 +527,51 @@ export interface BetaalantwoordTabel {
 export interface BetaalbeslissingTabel {
   kenmerk: ColumnType<string, string, never>;
   poging: ColumnType<number, number, never>;
+  actor: ColumnType<string, string, never>;
+  rol: ColumnType<string, string, never>;
+  tijdstip: ColumnType<Date, string, never>;
+}
+
+/** Het betalen staat stil na een herstel, tot er een hervatting is (migratie 0105, ADR-0049). Het herstel schrijft haar, als beheerrol. */
+export interface BetaalstopTabel {
+  id: ColumnType<string, string, never>;
+  /** Onwaar als de database de back-up niet kende: dan weet niemand wat er na de back-up is betaald. */
+  journaal_bekend: ColumnType<boolean, boolean, never>;
+  /** Het laatste moment dat de back-up kent. */
+  sinds: ColumnType<Date | null, string | null, never>;
+  begonnen_op: ColumnType<Date, string, never>;
+  actor: ColumnType<string, string, never>;
+}
+
+/** Het betaalproces vroeg deze opdracht na, na deze stop (migratie 0105). */
+export interface BetaalvergelijkingTabel {
+  stop: ColumnType<string, string, never>;
+  kenmerk: ColumnType<string, string, never>;
+  /** gelijk | nieuwe stand | niet bekend | tegenspraak */
+  uitkomst: ColumnType<string, string, never>;
+  tijdstip: ColumnType<Date, string, never>;
+}
+
+/** Iemand keek naar een betaling waarvan het besluit er niet meer is (migratie 0105). */
+export interface BetalingNagegaanTabel {
+  stop: ColumnType<string, string, never>;
+  kenmerk: ColumnType<string, string, never>;
+  actor: ColumnType<string, string, never>;
+  rol: ColumnType<string, string, never>;
+  tijdstip: ColumnType<Date, string, never>;
+}
+
+/** Of een opdracht bij het besluit van nu hoort (migratie 0105); een view. */
+export interface BetalingBijBesluitView {
+  kenmerk: ColumnType<string, never, never>;
+  bij_besluit: ColumnType<boolean, never, never>;
+  /** Ze hoort er niet bij, en het geld kan wel bij de inwoner zijn. */
+  zonder_besluit: ColumnType<boolean, never, never>;
+}
+
+/** Iemand zette het betalen weer aan (migratie 0105). */
+export interface BetaalhervattingTabel {
+  stop: ColumnType<string, string, never>;
   actor: ColumnType<string, string, never>;
   rol: ColumnType<string, string, never>;
   tijdstip: ColumnType<Date, string, never>;

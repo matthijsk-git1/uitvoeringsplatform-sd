@@ -141,6 +141,12 @@ const STAND_PAST_NIET: Readonly<Record<string, string>> = {
   'rekeningnummer veranderd': 'Er is intussen een ander rekeningnummer. Bekijk de betaling opnieuw.',
   'al vrijgegeven': 'De betaling is al vrijgegeven.',
   'betaling loopt al': 'De betaling is al aangeboden. Het rekeningnummer kan nu niet meer veranderen.',
+  'betalen staat niet stil': 'Het betalen staat niet meer stil. Vernieuw de pagina.',
+  'betalingen niet bekend':
+    'Welke betalingen er na de back-up waren, is hier niet bekend. Het betalen kan nog niet aan.',
+  'nog niet vergeleken': 'Nog niet elke betaling is met het financiële systeem vergeleken. Probeer het later opnieuw.',
+  'betalingen nog nagaan': 'Ga eerst elke betaling zonder besluit na.',
+  'niets na te gaan': 'Deze betaling hoeft u niet na te gaan. Vernieuw de pagina.',
   'niets te vervangen': 'Er is nu geen betaling om te vervangen. Vernieuw de pagina.',
   'niet opnieuw aan te bieden': 'Deze betaling kan nu niet opnieuw worden aangeboden. Bekijk haar opnieuw.',
   'nog te vroeg om opnieuw aan te bieden':

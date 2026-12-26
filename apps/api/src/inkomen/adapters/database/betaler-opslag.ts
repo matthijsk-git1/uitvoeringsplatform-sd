@@ -11,7 +11,7 @@ import { rekeningnummerUit } from './betaling-opslag.js';
 import { zonderDatabasefout } from './inkomens-opslag.js';
 import { uitLijst } from './uit-lijst.js';
 
-// Het betaaljournaal voor het betaalproces (migratie 0103; R-069, ADR-0049), met de rol betaler_<gemeente>. Ze leest twee views en voegt alleen toe.
+// Het betaaljournaal voor het betaalproces (migraties 0103 en 0105; R-069, ADR-0049), met de rol betaler_<gemeente>. Ze leest twee views en voegt alleen toe.
 
 const naarBetaling = (rij: Selectable<BetalingVoorBetalerView>): OpenBetaling => ({
   kenmerk: rij.kenmerk,
@@ -19,6 +19,7 @@ const naarBetaling = (rij: Selectable<BetalingVoorBetalerView>): OpenBetaling =>
   antwoorden: rij.antwoorden,
   standen: rij.standen.map((stand) => uitLijst(SYSTEEMSTANDEN, stand)),
   nietBekend: rij.niet_bekend,
+  teVergelijken: rij.te_vergelijken,
 });
 
 function transactieIn(trx: Transaction<Schema>, gemeente: GemeenteId): Betaaltransactie {
@@ -55,6 +56,9 @@ function transactieIn(trx: Transaction<Schema>, gemeente: GemeenteId): Betaaltra
         .insertInto('betaalantwoord')
         .values({ ...antwoord, ontvangen_op: tijdstip })
         .execute();
+    },
+    voegVergelijkingToe: async (vergelijking) => {
+      await trx.insertInto('betaalvergelijking').values(vergelijking).execute();
     },
     schrijfAudit: async (regel) => {
       await trx.insertInto('audit').values(auditrij(gemeente, regel)).execute();

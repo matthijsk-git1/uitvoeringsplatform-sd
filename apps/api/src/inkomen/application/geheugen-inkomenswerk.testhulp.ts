@@ -7,7 +7,13 @@ import type { PersoonInHetKort } from '../../personen/application/personenopslag
 import { zaaknummerBij } from '../../testhulp/zaaknummer.testhulp.js';
 import { feitenUitHetFormulier } from '../domain/aanvraagformulier.js';
 import type { Aanvulverzoek, OntvangenStuk } from '../domain/aanvulling.js';
-import type { Betaalopdracht, Betaalpoging } from '../domain/betaling.js';
+import {
+  type Betaalopdracht,
+  type Betaalpoging,
+  type Betaalstop,
+  isAangeboden,
+  type Vergelijkuitkomst,
+} from '../domain/betaling.js';
 import { centen } from '../domain/centen.js';
 import { leesRekeningnummer, type Rekeningnummer } from '../domain/rekeningnummer.js';
 import type { Beoordeling } from '../domain/beoordeling.js';
@@ -18,6 +24,7 @@ import { rij, VLIETDORP } from '../domain/parameters.testhulp.js';
 import type { Parameterrij } from '../domain/parameters.js';
 import type { Raadsbesluit } from '../domain/raadsbesluit.js';
 import type {
+  Naherstelhandeling,
   NieuweBetaalbeslissing,
   NieuweBetaalopdracht,
   NieuweBetaalrekening,
@@ -107,6 +114,12 @@ export class GeheugenInkomenswerk implements Inkomenswerktransacties {
     }
   > = {};
   betaalbeslissingen: NieuweBetaalbeslissing[] = [];
+  /** De stops van een herstel die nog openstaan; de laatste achteraan. */
+  betaalstops: Betaalstop[] = [];
+  /** Per kenmerk wat het betaalproces na de laatste stop vond. */
+  vergelijkingen: Record<string, Vergelijkuitkomst> = {};
+  nagegaan: (Naherstelhandeling & { readonly kenmerk: string })[] = [];
+  hervattingen: Naherstelhandeling[] = [];
   /** Het laatste nummer uit de reeks; een mislukte transactie geeft het niet terug. */
   kenmerknummer = 0;
   /** Namens wie de gemeente over bijstand besluit; synthetisch. */
@@ -148,6 +161,9 @@ export class GeheugenInkomenswerk implements Inkomenswerktransacties {
       betaalrekeningen: [...this.betaalrekeningen],
       vrijgaven: [...this.vrijgaven],
       betaalbeslissingen: [...this.betaalbeslissingen],
+      betaalstops: [...this.betaalstops],
+      nagegaan: [...this.nagegaan],
+      hervattingen: [...this.hervattingen],
       audit: [...this.audit],
     };
     try {
@@ -182,6 +198,20 @@ export class GeheugenInkomenswerk implements Inkomenswerktransacties {
     return this.betaalopdrachten.some((o) => o.vervangt === kenmerk);
   }
 
+  /** Zoals de view `betaling_bij_besluit` van migratie 0105. */
+  #bijBesluit(o: NieuweBetaalopdracht): Pick<Betaalopdracht, 'bijBesluit' | 'zonderBesluit'> {
+    const bijBesluit = this.bekendmakingen.some(
+      (b) => b.aanvraag === o.aanvraag && b.volgnummer === o.besluit && b.tijdstip <= o.tijdstip,
+    );
+    const { pogingen = [], systeemstand = null, weigerreden = null } = this.betaalverloop[o.kenmerk] ?? {};
+    const isTerug =
+      systeemstand === 'teruggeboekt' || (systeemstand === 'geweigerd' && weigerreden === 'rekeningnummer');
+    return {
+      bijBesluit,
+      zonderBesluit: !bijBesluit && isAangeboden({ pogingen: pogingen as never, systeemstand }) && !isTerug,
+    };
+  }
+
   #betaalopdracht(o: NieuweBetaalopdracht): Betaalopdracht {
     const nieuwer = this.betaalrekeningen.filter((r) => r.kenmerk === o.kenmerk);
     const rekening = nieuwer.at(-1) ?? { volgnummer: 1, rekeningnummer: o.rekeningnummer };
@@ -209,6 +239,15 @@ export class GeheugenInkomenswerk implements Inkomenswerktransacties {
       })),
       systeemstand: this.betaalverloop[o.kenmerk]?.systeemstand ?? null,
       weigerreden: this.betaalverloop[o.kenmerk]?.weigerreden ?? null,
+      ...this.#bijBesluit(o),
+      eerderBetaald: this.betaalopdrachten.some(
+        (e) =>
+          e.kenmerk !== o.kenmerk &&
+          this.#bijBesluit(e).zonderBesluit &&
+          [e, ...this.betaalrekeningen.filter((r) => r.kenmerk === e.kenmerk)].some(
+            (r) => r.rekeningnummer === rekening.rekeningnummer,
+          ),
+      ),
       bekendgemaaktOp: this.bekendmakingen.find(bij)?.bekendgemaaktOp ?? null,
       betrokkenen: [...new Set(wie.map((v) => v.actor))],
     };
@@ -420,6 +459,11 @@ export class GeheugenInkomenswerk implements Inkomenswerktransacties {
         if (this.betaalopdrachten.some((o) => o.aanvraag === opdracht.aanvraag && o.vervangt === opdracht.vervangt)) {
           throw new Error('een tweede betaalopdracht bij dezelfde aanvraag');
         }
+        // Zoals de trigger van migratie 0105: wat nog gewoon kan worden aangeboden, wordt niet vervangen.
+        const oud = this.betaalopdrachten.find((o) => o.kenmerk === opdracht.vervangt);
+        if (oud && this.betaalverloop[oud.kenmerk] === undefined && this.#bijBesluit(oud).bijBesluit) {
+          throw new Error('een tweede betaalopdracht bij hetzelfde besluit');
+        }
         this.betaalopdrachten.push(opdracht);
       },
       betaalopdracht: async (kenmerk) => {
@@ -452,6 +496,35 @@ export class GeheugenInkomenswerk implements Inkomenswerktransacties {
       voegBetaalbeslissingToe: async (beslissing) => {
         eis(this.betaalopdrachten.find((o) => o.kenmerk === beslissing.kenmerk)?.aanvraag ?? '');
         this.betaalbeslissingen.push(beslissing);
+      },
+      vergrendelBetaalstop: () => vergrendel('betaalstop'),
+      betaalstop: async () => {
+        const laatste = this.betaalstops.at(-1);
+        return laatste && { ...laatste, journaalBekend: this.betaalstops.every((s) => s.journaalBekend) };
+      },
+      betalingenNaHerstel: async () =>
+        this.betaalopdrachten
+          .filter((o) => vanHier(o.aanvraag) && !this.#isVervangen(o))
+          .map((o) => ({
+            opdracht: this.#betaalopdracht(o),
+            vergelijking: this.vergelijkingen[o.kenmerk] ?? null,
+            nagegaan: this.nagegaan.some((n) => n.kenmerk === o.kenmerk),
+          }))
+          .filter(
+            ({ opdracht, vergelijking }) =>
+              vergelijking !== null ||
+              opdracht.zonderBesluit ||
+              opdracht.systeemstand === null ||
+              opdracht.systeemstand === 'aangenomen',
+          ),
+      voegNagegaanToe: async (nagegaan) => {
+        eis('betaalstop');
+        this.nagegaan.push(nagegaan);
+      },
+      hervatBetalen: async (door) => {
+        eis('betaalstop');
+        this.hervattingen.push(...this.betaalstops.map(({ id }) => ({ ...door, stop: id })));
+        this.betaalstops = [];
       },
       parameters: async () => this.parameters,
       documenten: async (aanvraag) => this.documenten.filter((d) => d.aanvraag === aanvraag),

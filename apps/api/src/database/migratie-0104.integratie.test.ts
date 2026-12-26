@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { maakInkomenLeeg, zetBetaalopdrachtKlaar, zetBijstandsaanvraagKlaar } from '../testhulp/inkomen.testhulp.js';
 import { beheerdatabase } from '../testhulp/jeugd.testhulp.js';
 import * as m0104 from './migraties/0104-vervangende-betaalopdracht.js';
+import * as m0105 from './migraties/0105-betaalstop.js';
 import type { Schema } from './schema.js';
 
 // Migratie 0104 (R-069 van inkomen; ADR-0049, aanvulling 2026-12-26; V-I23, V-I27): een opdracht vervangen die terugkwam of om het rekeningnummer is
@@ -226,6 +227,7 @@ describe('migratie 0104: een vervangende betaalopdracht', () => {
       await m0104.up(trx);
       expect(await fout(trx, () => m0104.down(trx))).toContain('het betaaljournaal gaat niet weg');
       await sql`rollback to savepoint zonder`.execute(trx);
+      await m0105.down(trx);
       await m0104.down(trx);
       await m0104.down(trx);
       expect(await fout(trx, () => vervang(trx, aanvraag, undefined as never))).toContain(

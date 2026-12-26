@@ -3,7 +3,13 @@ import type { Doel } from '../../autorisatie/domain/doel.js';
 import { eisDoel } from '../../autorisatie/domain/rol-doel.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
 import { DatabaseOnbereikbaar } from '../../gemeente/gemeente-databases.js';
-import { NAVRAGEN_NA_UITVOERING_DAGEN, type Systeemstand, vervolgOp, type Weigerreden } from '../domain/betaling.js';
+import {
+  NAVRAGEN_NA_UITVOERING_DAGEN,
+  type Systeemstand,
+  type Vergelijkuitkomst,
+  vervolgOp,
+  type Weigerreden,
+} from '../domain/betaling.js';
 import { BETALING } from './bijstand-betalen.js';
 import {
   type AanTeBiedenBetaling,
@@ -18,6 +24,10 @@ import {
 // 2. Kent het haar niet en mag ze worden aangeboden, leg dan eerst de poging vast, in een eigen transactie.
 // 3. Bied haar dan pas aan. Het antwoord is een nieuwe rij. Zonder antwoord is de opdracht `onbekend`: de poging staat er, en gaat nooit vanzelf opnieuw.
 // 4. Kent het systeem een opdracht die al is aangeboden niet, leg dat dan één keer vast. Een mens beslist of ze nog een keer mag.
+//
+// Na een herstel uit een back-up staat het betalen stil tot een mens het weer aanzet (migratie 0105). Stap 1 gaat door: elke opdracht zonder eindstand wordt één keer
+// nagevraagd, ook een die nooit is aangeboden, en het proces legt vast wat daaruit kwam. Zo ziet een mens wat het financiële systeem weet voordat hij het
+// betalen weer aanzet.
 //
 // Geeft het systeem geen antwoord, dan stopt de ronde voor deze gemeente: anders krijgt bij een storing elke opdracht een poging zonder uitkomst. Een andere fout
 // bij één opdracht houdt de rest niet op.
@@ -36,6 +46,16 @@ export interface OpenBetaling {
   readonly standen: readonly Systeemstand[];
   /** Het systeem kende de opdracht niet na de laatste poging. */
   readonly nietBekend: boolean;
+  /** De betaalstop waarvoor deze opdracht nog moet worden vergeleken, of null. */
+  readonly teVergelijken: string | null;
+}
+
+/** Wat het navragen na een herstel opleverde. Bij `tegenspraak` past het antwoord niet op wat het journaal al wist. */
+export interface NieuweVergelijking {
+  readonly stop: string;
+  readonly kenmerk: string;
+  readonly uitkomst: Vergelijkuitkomst;
+  readonly tijdstip: string;
 }
 
 export interface NieuwBetaalantwoord {
@@ -55,11 +75,12 @@ export interface Betaaltransactie {
   omAanTeBieden(kenmerk: string): Promise<(AanTeBiedenBetaling & { readonly rekening: number }) | undefined>;
   voegPogingToe(poging: { kenmerk: string; nummer: number; rekening: number; tijdstip: string }): Promise<void>;
   voegAntwoordToe(antwoord: NieuwBetaalantwoord): Promise<void>;
+  voegVergelijkingToe(vergelijking: NieuweVergelijking): Promise<void>;
   schrijfAudit(regel: AuditRegel): Promise<void>;
 }
 
 export interface Betaleropslag {
-  /** Wat is vrijgegeven of al eens aangeboden, zonder wat is geweigerd, teruggeboekt of vóór `uitgevoerdSinds` uitgevoerd. Het langst geleden vrijgegeven eerst. */
+  /** Wat is vrijgegeven, al eens aangeboden of na een herstel nog te vergelijken, zonder wat is geweigerd, teruggeboekt of vóór `uitgevoerdSinds` uitgevoerd. Het langst geleden vrijgegeven eerst. */
   open(gemeente: GemeenteId, uitgevoerdSinds: string): Promise<readonly OpenBetaling[]>;
   /** Doet `werk` als niemand anders met deze opdracht bezig is. Het werk opent zelf zijn transacties. */
   metSlot(gemeente: GemeenteId, kenmerk: string, werk: () => Promise<void>): Promise<void>;
@@ -145,9 +166,13 @@ export class Betaler {
     return { ...telling, geenAntwoord: false, onverwacht };
   }
 
-  /** Een nieuwe opdracht altijd; verder pas na de wachttijd. */
-  #isAanDeBeurt(gemeente: GemeenteId, { kenmerk, pogingen, antwoorden }: OpenBetaling, nu: string): boolean {
-    if (pogingen === 0 && antwoorden === 0) return true;
+  /** Een nieuwe opdracht altijd, en ook wat na een herstel nog moet worden vergeleken; verder pas na de wachttijd. */
+  #isAanDeBeurt(
+    gemeente: GemeenteId,
+    { kenmerk, pogingen, antwoorden, teVergelijken }: OpenBetaling,
+    nu: string,
+  ): boolean {
+    if ((pogingen === 0 && antwoorden === 0) || teVergelijken !== null) return true;
     const laatst = this.#gevraagd.get(`${gemeente}:${kenmerk}`);
     return laatst === undefined || Date.parse(nu) - laatst >= this.#navraagNaMs;
   }
@@ -166,7 +191,11 @@ export class Betaler {
     const stap = await this.#opslag.binnen(gemeente, async (t) => {
       const betaling = await t.betaling(kenmerk);
       if (betaling === undefined) return undefined;
-      if (betaling.standen.length > 0) throw new AntwoordKloptNiet();
+      if (betaling.standen.length > 0) {
+        if (await this.#vergelijk(t, betaling, 'tegenspraak', nu())) return undefined;
+        throw new AntwoordKloptNiet();
+      }
+      await this.#vergelijk(t, betaling, 'niet bekend', nu());
       const opdracht = await t.omAanTeBieden(kenmerk);
       if (opdracht !== undefined) {
         const nummer = betaling.pogingen + 1;
@@ -196,6 +225,19 @@ export class Betaler {
     return 'aangeboden';
   }
 
+  /** Na een herstel, één keer per opdracht. False als er niets te vergelijken is. */
+  async #vergelijk(
+    t: Betaaltransactie,
+    { kenmerk, teVergelijken }: OpenBetaling,
+    uitkomst: Vergelijkuitkomst,
+    tijdstip: string,
+  ): Promise<boolean> {
+    if (teVergelijken === null) return false;
+    await t.voegVergelijkingToe({ stop: teVergelijken, kenmerk, uitkomst, tijdstip });
+    await t.schrijfAudit(auditregel('vergelijken na een herstel', kenmerk));
+    return true;
+  }
+
   /** Legt vast wat nog niet bekend was. False als er niets nieuws is. */
   #legVast(
     gemeente: GemeenteId,
@@ -208,7 +250,11 @@ export class Betaler {
       const betaling = await t.betaling(kenmerk);
       if (betaling === undefined) return false;
       const nieuw = vervolgOp(betaling.standen, gezegd);
-      if (nieuw === null) throw new AntwoordKloptNiet();
+      if (nieuw === null) {
+        if (await this.#vergelijk(t, betaling, 'tegenspraak', tijdstip)) return false;
+        throw new AntwoordKloptNiet();
+      }
+      await this.#vergelijk(t, betaling, nieuw.length > 0 ? 'nieuwe stand' : 'gelijk', tijdstip);
       for (const [i, { stand, reden }] of nieuw.entries()) {
         const volgnummer = betaling.antwoorden + 1 + i;
         await t.voegAntwoordToe({ kenmerk, volgnummer, poging, soort: stand, reden, tijdstip });

@@ -8,6 +8,7 @@ import {
   type Betaalstand,
   betaalstandVan,
   betalenUiterlijk,
+  isAangeboden,
   isDringend,
   opnieuwVanaf,
   redenNietVrijgeven,
@@ -49,6 +50,8 @@ export interface BetalingInDeLijst {
   readonly uiterlijk: Kalenderdatum | null;
   /** Die dag is over een week of eerder. */
   readonly dringend: boolean;
+  /** Er ging al een betaling zonder besluit naar dit rekeningnummer: kijk of dit een tweede aanvraag voor hetzelfde is (ADR-0049, "Na een herstel"). */
+  readonly eerderBetaald: boolean;
   /** Waarom deze medewerker haar niet vrijgeeft of opnieuw laat aanbieden, of null. */
   readonly houdtTegen: 'eigen zaak' | null;
 }
@@ -65,10 +68,16 @@ export const BETALING_VELDEN = [
   'opnieuwVanaf',
   'uiterlijk',
   'dringend',
+  'eerderBetaald',
   'houdtTegen',
 ] as const satisfies readonly (keyof BetalingInDeLijst)[];
 
-/** Een toekenning die net is bekendgemaakt, in dezelfde transactie. Een afwijzing geeft geen opdracht. */
+/**
+ * Een toekenning die net is bekendgemaakt, in dezelfde transactie. Geeft het kenmerk van de nieuwe opdracht. Een afwijzing geeft geen opdracht.
+ *
+ * Na een herstel kan er al een opdracht van deze aanvraag zijn, bij een besluit dat weg is. Is die nooit aangeboden, dan komt de nieuwe ervoor in de plaats. Anders
+ * komt er geen tweede: het geld kan al bij de inwoner zijn (ADR-0049, "Na een herstel").
+ */
 export async function zetBetalingKlaar(
   opslag: Inkomenswerkopslag,
   aanvraag: Pick<AanvraagMetToewijzing, 'id' | 'persoon' | 'datumVanOntvangst'>,
@@ -78,6 +87,11 @@ export async function zetBetalingKlaar(
   if (kern.soort !== 'toekenning') return null;
   const rekening = await opslag.inkomensrekening(aanvraag.id);
   if (rekening === undefined) throw new Error('Een toekenning zonder rekeningnummer');
+  const gevonden = await opslag.laatsteBetaalopdracht(aanvraag.id);
+  if (gevonden !== undefined) await opslag.vergrendelBetaling(gevonden.kenmerk);
+  // Nog een keer lezen: het betaalproces kan haar tot de lock hebben aangeboden (LES-0015).
+  const eerder = gevonden && (await opslag.betaalopdracht(gevonden.kenmerk));
+  if (eerder !== undefined && isAangeboden(eerder)) return null;
   const kenmerk = betaalkenmerk(door.uuid);
   await opslag.voegBetaalopdrachtToe({
     kenmerk,
@@ -86,7 +100,7 @@ export async function zetBetalingKlaar(
     bedrag: kern.bedrag,
     naam: (await inwonerVan(opslag, aanvraag)).naam,
     rekeningnummer: rekening.rekeningnummer,
-    vervangt: null,
+    vervangt: eerder?.kenmerk ?? null,
     actor: door.actor,
     tijdstip: door.tijdstip,
   });
@@ -113,8 +127,8 @@ export class BijstandBetalen {
   /** `rekening` is het rekeningnummer dat hij zag; is er intussen een ander, dan geeft hij niets vrij. */
   async geefVrij(medewerker: Inkomensmedewerker, kenmerk: string, rekening: number): Promise<BetalingInDeLijst> {
     return this.#opOpdracht(medewerker, kenmerk, 'vrijgeven', async (opslag, opdracht) => {
-      // Na een herstel kan het besluit weg zijn; dan is er niets om op te betalen (ADR-0049).
-      if (opdracht.bekendgemaaktOp === null) return new InkomensstandPastNiet('besluit ontbreekt');
+      // Na een herstel kan het besluit weg zijn, of opnieuw genomen; dan is er niets om op te betalen (ADR-0049).
+      if (!opdracht.bijBesluit) return new InkomensstandPastNiet('besluit ontbreekt');
       if (opdracht.rekening.volgnummer !== rekening) return new InkomensstandPastNiet('rekeningnummer veranderd');
       if (opdracht.vrijgegeven) return new InkomensstandPastNiet('al vrijgegeven');
       await opslag.voegBetaalvrijgaveToe({ kenmerk, rekening, actor: medewerker.id, tijdstip: this.nu() });
@@ -184,6 +198,7 @@ export class BijstandBetalen {
       opnieuwVanaf: opnieuwVanaf(opdracht),
       uiterlijk: betalenUiterlijk(opdracht),
       dringend: isDringend(opdracht, dagInNederland(this.nu())),
+      eerderBetaald: opdracht.eerderBetaald,
       houdtTegen: redenNietVrijgeven(medewerker.id, opdracht),
     };
   }

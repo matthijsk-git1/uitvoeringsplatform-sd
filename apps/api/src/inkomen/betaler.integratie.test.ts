@@ -23,6 +23,7 @@ import { BetalerOpslag } from './adapters/database/betaler-opslag.js';
 import { InkomenswerkOpslag } from './adapters/database/inkomenswerk-opslag.js';
 import { NagebootstFinancieelSysteem } from './adapters/financieel/nagebootst-financieel-systeem.js';
 import { Betaler } from './application/betaler.js';
+import { BetalenHervatten } from './application/betalen-hervatten.js';
 import { InkomensinvoerGeweigerd, InkomensstandPastNiet } from './application/bijstand-beoordelen.js';
 import { BijstandBetalen } from './application/bijstand-betalen.js';
 import type { Inkomensmedewerker } from './application/inkomensmedewerker.js';
@@ -318,5 +319,82 @@ describe('een vervangende opdracht (ADR-0049, aanvulling 2026-12-26)', () => {
         new InkomensstandPastNiet('betaling loopt al'),
         ['NL91ABNA0417164300'],
       ]);
+  });
+});
+
+describe('na een herstel uit een back-up (ADR-0049, V-I10; het herstel zelf in scripts/ci/test-herstel-schema.sh, geval 8)', () => {
+  const STOP = `BS-${randomUUID()}`;
+  const UDO: Inkomensmedewerker = { id: 'u-udo', gemeente: vlietdorp, rollen: ['uitkeringsadministrateur'] };
+  let hervatten: BetalenHervatten;
+  let betalen: BijstandBetalen;
+
+  beforeEach(async () => {
+    hervatten = new BetalenHervatten(new InkomenswerkOpslag(inkomen), () => nu);
+    betalen = new BijstandBetalen(new InkomenswerkOpslag(inkomen), () => nu);
+  });
+  const legStil = () =>
+    beheer
+      .insertInto('betaalstop')
+      .values({ id: STOP, journaal_bekend: true, sinds: null, begonnen_op: nu, actor: 'beheer' })
+      .execute();
+  afterEach(async () => {
+    for (const tabel of ['betaalhervatting', 'betaling_nagegaan', 'betaalvergelijking'] as const) {
+      await beheer.deleteFrom(tabel).where('stop', '=', STOP).execute();
+    }
+    await beheer.deleteFrom('betaalstop').where('id', '=', STOP).execute();
+  });
+  const dezeBetaling = async () => (await hervatten.inzien(UDO))?.betalingen.find((b) => b.kenmerk === kenmerk);
+  /** Een andere test kan opdrachten hebben achtergelaten: ook die gaat hij na. */
+  const gaAllesNa = async () => {
+    for (const b of (await hervatten.inzien(UDO))?.betalingen ?? []) {
+      if (b.zonderBesluit && !b.nagegaan) await hervatten.gaNa(UDO, STOP, b.kenmerk);
+    }
+  };
+
+  it('ligt het betalen stil tot de uitkeringsadministrateur het aanzet, ook als hij vijf keer tegelijk klikt', async () => {
+    await legStil();
+    await ronde();
+    expect(await ontvangen()).toEqual([]);
+    expect(await dezeBetaling()).toMatchObject({
+      stand: 'vrijgegeven',
+      vergelijking: 'niet bekend',
+      zonderBesluit: false,
+    });
+    await gaAllesNa();
+    const klikken = await Promise.allSettled(Array.from({ length: 5 }, () => hervatten.hervat(UDO, STOP)));
+    expect(klikken.filter((k) => k.status === 'fulfilled')).toHaveLength(1);
+    expect(klikken.find((k) => k.status === 'rejected')?.reason).toEqual(
+      new InkomensstandPastNiet('betalen staat niet stil'),
+    );
+    expect(await hervatten.inzien(UDO)).toBeNull();
+    await ronde();
+    expect(await ontvangen()).toHaveLength(1);
+  });
+
+  it('toont een betaling waarvan het besluit weg is, met wat het financiële systeem zegt, en waarschuwt bij het vrijgeven', async () => {
+    await ronde();
+    await beheer.deleteFrom('inkomensbekendmaking').where('aanvraag', '=', aanvraag).execute();
+    await legStil();
+    later(5);
+    await ronde();
+    expect(await dezeBetaling()).toEqual({
+      kenmerk,
+      naam: 'Nora Synthetisch',
+      rekeningnummer: 'NL91ABNA0417164300',
+      bedrag: 19_600,
+      stand: 'uitgevoerd',
+      vergelijking: 'nieuwe stand',
+      zonderBesluit: true,
+      nagegaan: false,
+    });
+    await expect(hervatten.hervat(UDO, STOP)).rejects.toEqual(new InkomensstandPastNiet('betalingen nog nagaan'));
+    const tweede = await beheer.transaction().execute(async (trx) => {
+      const { aanvraag: opnieuw } = await zetBijstandsaanvraagKlaar(trx, randomUUID());
+      return zetBetaalopdrachtKlaar(trx, opnieuw, { vrijgegeven: false });
+    });
+    expect((await betalen.lijst(UDO)).find((b) => b.kenmerk === tweede)).toMatchObject({ eerderBetaald: true });
+    await beheer.transaction().execute((trx) => haalBetaalopdrachtWeg(trx, tweede));
+    await gaAllesNa();
+    await hervatten.hervat(UDO, STOP);
   });
 });

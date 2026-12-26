@@ -305,6 +305,8 @@ export async function haalBetaalopdrachtWeg(trx: Transaction<Schema>, kenmerk: s
   // Ook een opdracht die deze verving.
   const alle = trx.selectFrom('betaalopdracht').select('kenmerk').where('aanvraag', '=', aanvraag);
   for (const tabel of [
+    'betaling_nagegaan',
+    'betaalvergelijking',
     'betaalbeslissing',
     'betaalantwoord',
     'betaalpoging',

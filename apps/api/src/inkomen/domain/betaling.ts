@@ -12,6 +12,10 @@ import type { Rekeningnummer } from './rekeningnummer.js';
 export const SYSTEEMSTANDEN = ['aangenomen', 'uitgevoerd', 'geweigerd', 'teruggeboekt'] as const;
 export type Systeemstand = (typeof SYSTEEMSTANDEN)[number];
 
+/** Wat het navragen van een opdracht na een herstel opleverde. Bij `tegenspraak` zegt het systeem iets dat niet kan volgen op wat het eerder zei. */
+export const VERGELIJKUITKOMSTEN = ['gelijk', 'nieuwe stand', 'niet bekend', 'tegenspraak'] as const;
+export type Vergelijkuitkomst = (typeof VERGELIJKUITKOMSTEN)[number];
+
 /** `kenmerk bekend` betekent dat er misschien wel is betaald (ADR-0049, aanvulling 2026-12-26). */
 export const WEIGERREDENEN = ['rekeningnummer', 'kenmerk bekend', 'anders'] as const;
 export type Weigerreden = (typeof WEIGERREDENEN)[number];
@@ -57,10 +61,50 @@ export interface Betaalopdracht {
   readonly systeemstand: Systeemstand | null;
   /** Alleen bij `geweigerd`, en alleen als het financiële systeem een reden gaf. */
   readonly weigerreden: Weigerreden | null;
+  /** Ze hoort bij het besluit van nu. Onwaar als dat er na een herstel niet meer is, of daarna opnieuw is genomen. */
+  readonly bijBesluit: boolean;
+  /** Ze hoort daar niet bij, en het geld kan wel bij de inwoner zijn. */
+  readonly zonderBesluit: boolean;
+  /** Er is een andere betaling zonder besluit naar hetzelfde rekeningnummer: misschien is dit al betaald. */
+  readonly eerderBetaald: boolean;
   /** Wanneer het besluit is bekendgemaakt, of null als het besluit er na een herstel niet meer is. */
   readonly bekendgemaaktOp: Kalenderdatum | null;
   /** Wie dit besluit voorbereidde of vaststelde, een rekeningnummer vastlegde of een vervangende opdracht klaarzette. */
   readonly betrokkenen: readonly string[];
+}
+
+/** Een opdracht zoals ze na een herstel op de lijst staat: zonder eindstand, vergeleken, of zonder besluit. */
+export interface BetalingNaHerstel {
+  readonly opdracht: Betaalopdracht;
+  /** Wat het navragen na deze stop opleverde; null als dat nog niet is gebeurd. */
+  readonly vergelijking: Vergelijkuitkomst | null;
+  /** Een mens keek naar deze betaling zonder besluit. */
+  readonly nagegaan: boolean;
+}
+
+/** Het betalen van een gemeente staat stil sinds een herstel (ADR-0049). */
+export interface Betaalstop {
+  readonly id: string;
+  /** Onwaar als de database de back-up niet kende: dan weet hier niemand wat er na de back-up is betaald. */
+  readonly journaalBekend: boolean;
+  /** Het laatste moment dat de back-up kent; null als dat er niet is. */
+  readonly sinds: string | null;
+  readonly begonnenOp: string;
+}
+
+const EINDSTANDEN: readonly (Systeemstand | null)[] = ['uitgevoerd', 'geweigerd', 'teruggeboekt'];
+export const nogTeVergelijken = ({ opdracht, vergelijking }: BetalingNaHerstel): boolean =>
+  vergelijking === null && !EINDSTANDEN.includes(opdracht.systeemstand);
+export const nogNaTeGaan = ({ opdracht, nagegaan }: BetalingNaHerstel): boolean => opdracht.zonderBesluit && !nagegaan;
+
+/** Waarom het betalen na een herstel nog niet aan kan, of null. De database toetst dit ook (migratie 0105). */
+export function redenNietHervatten(
+  { journaalBekend }: Betaalstop,
+  betalingen: readonly BetalingNaHerstel[],
+): 'betalingen niet bekend' | 'nog niet vergeleken' | 'betalingen nog nagaan' | null {
+  if (!journaalBekend) return 'betalingen niet bekend';
+  if (betalingen.some(nogTeVergelijken)) return 'nog niet vergeleken';
+  return betalingen.some(nogNaTeGaan) ? 'betalingen nog nagaan' : null;
 }
 
 /**
@@ -78,6 +122,10 @@ export function betaalstandVan({
   if (pogingen.length > 0) return 'onbekend';
   return vrijgegeven ? 'vrijgegeven' : 'klaargezet';
 }
+
+/** Ze ging naar het financiële systeem, of dat systeem kent haar. */
+export const isAangeboden = ({ pogingen, systeemstand }: Pick<Betaalopdracht, 'pogingen' | 'systeemstand'>): boolean =>
+  pogingen.length > 0 || systeemstand !== null;
 
 /**
  * Vanaf welke dag een mens mag besluiten de opdracht nog een keer aan te bieden, of null als dat niet aan de orde is. [P] Op zijn vroegst een werkdag na de

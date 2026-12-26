@@ -140,6 +140,25 @@ Uit de aanvulling van 2026-12-26, migratie 0104. [F]
 Kende de database de back-up niet, omdat ze leeg of nieuw was, dan is er ook geen journaal van daarna. Dan geldt hetzelfde, en moet de uitkeringsadministrateur alle opdrachten sinds de back-up uit het
 financiële systeem halen. Hij koppelt elke opdracht aan de aanvraag waar ze bij hoort, of legt vast dat die er niet meer is. Zonder die lijst blijft het betalen dicht. [Q] F2: of een financieel systeem zo'n lijst kan geven, moet blijken.
 
+### Na een herstel: gebouwd op 2026-12-26
+
+Migratie 0105, `apps/api/src/database/herstel-betalingen.ts` en `apps/api/src/inkomen/application/betalen-hervatten.ts`. [F]
+
+- Elk herstel legt het betalen van die gemeente stil, ook als er geen betaling is. Na een volgend herstel begint het nagaan opnieuw.
+- Het betaalproces vraagt tijdens een stop elke opdracht zonder eindstand één keer na, ook een die nooit is aangeboden, en legt vast wat daaruit kwam (`betaalvergelijking`). Zegt het systeem iets
+  dat niet past op wat het eerder zei, dan staat er `tegenspraak`. Dat houdt het hervatten niet tegen: een mens ziet het, en die opdracht gaat nooit vanzelf opnieuw weg.
+- De database weigert een poging zolang er een stop is. Ze weigert het hervatten zolang er een opdracht zonder vergelijking is, of een betaling zonder besluit die niemand naging.
+- Een betaling is **zonder besluit** als ze is aangeboden en het besluit er niet meer is, of na het herstel opnieuw is genomen. Is ze `teruggeboekt` of geweigerd om het
+  rekeningnummer, dan is het geld zeker niet bij de inwoner, en telt ze niet mee.
+- Neemt de gemeente het besluit na het herstel opnieuw, dan geldt een opdracht die nooit is aangeboden niet meer. De nieuwe opdracht komt ervoor in de plaats, met een eigen vrijgave: het bedrag of de
+  mensen kunnen anders zijn. Is ze wel aangeboden, dan komt er geen tweede.
+- Een tweede aanvraag voor hetzelfde ziet de database niet (punt 5). Daarom waarschuwt de lijst om vrij te geven als er al een betaling zonder besluit naar hetzelfde rekeningnummer ging [P].
+- Een ander rekeningnummer dat de consulent na de back-up vastlegde, blijft ook als de aanvraag er nog is [P]. Anders ging een volgende betaling naar het oude nummer.
+- Kende de database de back-up niet, dan staat dat bij de stop, en kan het betalen niet aan. De lijst uit het financiële systeem halen en koppelen volgt nog.
+- [Q] F7: na het herstel kent de gemeente een ander bedrag toe dan er al is betaald. Het systeem doet dan niets vanzelf.
+- V-I10 is beproefd in `scripts/ci/test-herstel-schema.sh` (geval 8), met het echte herstel en het echte betaalproces. Hetzelfde geval doet het begin van V-I21: na een herstel in een lege
+  database gaat er niets twee keer weg.
+
 ## Kleinste proef
 
 - V-I9: geen antwoord, navragen, één opdracht geteld.

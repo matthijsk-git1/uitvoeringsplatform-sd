@@ -5,6 +5,7 @@ import { maakInkomenLeeg, zetBijstandsaanvraagKlaar, zetToekenningBekend } from 
 import { beheerdatabase } from '../testhulp/jeugd.testhulp.js';
 import * as m0102 from './migraties/0102-betaalpoging.js';
 import * as m0103 from './migraties/0103-betaler.js';
+import * as m0105 from './migraties/0105-betaalstop.js';
 import type { Schema } from './schema.js';
 
 // Migratie 0102 (R-069 van inkomen; ADR-0049): een betaalopdracht aanbieden, en wat het financiële systeem antwoordt. Als beheerrol in een transactie die
@@ -257,11 +258,13 @@ describe('migratie 0102: een betaalopdracht aanbieden', () => {
         await m0102.up(trx);
         expect(
           await fout(trx, async () => {
+            await m0105.down(trx);
             await m0103.down(trx);
             await m0102.down(trx);
           }),
         ).toContain('het betaaljournaal gaat niet weg');
         await sql`rollback to savepoint leeg`.execute(trx);
+        await m0105.down(trx);
         await m0103.down(trx);
         await m0102.down(trx);
         await m0102.down(trx);

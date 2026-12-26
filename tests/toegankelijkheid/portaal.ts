@@ -4,6 +4,7 @@ import { TESTINWONERS } from '../../apps/api/src/personen/adapters/testinwoners.
 import { maakTijdelijkeInwoner, verwijderTijdelijkeGebruikers } from '../drivers/api/aanmelden.ts';
 import { ONBEKEND_BSN } from '../drivers/bsn.ts';
 import { legVast, omgeving, uniekId } from '../drivers/context.ts';
+import { laatAanvragenVoorBijstandToeAlsTestgegeven } from '../drivers/database/inkomenstestgegevens.ts';
 import {
   berichtBijVerslagAlsTestgegeven,
   deelDocumentAlsTestgegeven,
@@ -20,6 +21,7 @@ import {
   nieuweContext,
   sluitBrowser,
 } from '../drivers/browser/werk-via-de-browser.ts';
+import { controleerBijstand } from './portaal/bijstand.ts';
 import { controleerJeugdhulp } from './portaal/jeugdhulp.ts';
 import { controleerRaadplegingen } from './portaal/raadplegingen.ts';
 
@@ -86,6 +88,7 @@ try {
   legVast('Karolien', 'Vlietdorp');
   legVast(NIEMAND, 'Vlietdorp');
   await stelJeugdteamInAlsTestgegeven('Vlietdorp');
+  await laatAanvragenVoorBijstandToeAlsTestgegeven('Vlietdorp');
   await maakTijdelijkeInwoner('vlietdorp', NIEMAND, ONBEKEND_BSN);
 
   const anoniem = await (await nieuweContext()).newPage();
@@ -309,6 +312,8 @@ try {
   await controleer(niemand, 'melden, stap 1: de BRP kent u niet');
   // Wie zag mijn gegevens (R-024), in een eigen bestand.
   await controleerRaadplegingen(pagina, niemand, url, controleer);
+  // Bijzondere bijstand (R-060 tot en met R-062 van inkomen), ook in een eigen bestand.
+  await controleerBijstand(pagina, url, controleer);
   // Jeugdhulp voor een kind (R-037 tot en met R-039 van jeugd), ook in een eigen bestand.
   const karolien = await logInInHetPortaal(await nieuweContext(), 'Karolien');
   await controleerJeugdhulp(karolien, niemand, url, controleer);

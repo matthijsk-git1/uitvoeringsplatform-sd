@@ -1,6 +1,7 @@
 import {
   aanvraagIngetrokken,
   beschikking,
+  bijstandsontvangstbevestiging,
   jeugdaanvraagIngetrokken,
   jeugdbesluit,
   jeugdontvangstbevestiging,
@@ -99,6 +100,14 @@ export const scherm: Scherm = {
       adres: `/berichten/${voorkeurOpnieuwInstellen.id}`,
       bff: { [api(voorkeurOpnieuwInstellen.id)]: ok(voorkeurOpnieuwInstellen) },
       klaar: (pagina) => pagina.getByRole('link', { name: 'Naar uw keuze voor e-mail' }),
+    },
+    {
+      naam: 'bijstand-ontvangstbevestiging',
+      beschrijving: 'De ontvangstbevestiging van een aanvraag voor bijzondere bijstand (R-060 van inkomen)',
+      adres: `/berichten/${bijstandsontvangstbevestiging.id}`,
+      bff: { [api(bijstandsontvangstbevestiging.id)]: ok(bijstandsontvangstbevestiging) },
+      klaar: (pagina) =>
+        pagina.getByRole('heading', { level: 1, name: 'Uw aanvraag voor bijzondere bijstand is ontvangen' }),
     },
     {
       naam: 'niet-gevonden',

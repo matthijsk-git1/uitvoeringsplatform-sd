@@ -60,7 +60,7 @@ export const scherm: Scherm = {
       wie: consulentInDrieDomeinen,
       adres: '/bijstand',
       bff: { [LIJST]: ok(bijstandswerkvoorraad) },
-      klaar: (pagina) => pagina.getByRole('link', { name: 'Naar Jeugd' }),
+      klaar: (pagina) => pagina.getByRole('link', { name: 'Jeugd', exact: true }),
     },
   ],
 };

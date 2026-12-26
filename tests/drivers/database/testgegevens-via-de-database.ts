@@ -5,6 +5,7 @@ import { type ColumnType, type Generated, Kysely, PostgresDialect, sql } from 'k
 import pg from 'pg';
 import type {
   InkomensaanvraagTabel,
+  InkomensaanvullingTabel,
   InkomensdocumentTabel,
   InkomensfeitTabel,
 } from '../../../apps/api/src/database/schema.ts';
@@ -101,6 +102,7 @@ interface Schema {
   };
   inkomensaanvraag: InkomensaanvraagTabel;
   inkomensfeit: InkomensfeitTabel;
+  inkomensaanvulling: InkomensaanvullingTabel;
   inkomensdocument: InkomensdocumentTabel;
   teamlid: { team: string; medewerker: string; rol: string };
   medewerker: { id: string; weergavenaam: string };

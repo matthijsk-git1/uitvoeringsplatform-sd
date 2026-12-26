@@ -188,6 +188,16 @@ inkomensteam() { # per lid: ID van de medewerker (gecontroleerd hierboven) en ro
     delete from teamlid where team = 'inkomen' and medewerker in ($ids);
     insert into teamlid (team, medewerker, rol) values $leden;"
 }
+# Het beleid waar de berekening van bijzondere bijstand mee rekent (R-064 tot en met R-066 van inkomen, de tabel bij R-065): verzonnen, en per
+# gemeente anders. Een bedrag verandert nooit (ADR-0048), dus alleen wat er nog niet staat, komt erbij. Zonder dit beleid rekent het systeem niet.
+inkomensbeleid() { # vrijgesteld en draagkrachtpercentage in honderdste procent, drempel toepassen (1 of 0)
+  echo "insert into parameter (naam, niveau, eenheid, waarde, geldt_van, geldt_tot_en_met, bron)
+    select naam, 'gemeente', eenheid, waarde, date '2027-01-01', date '2027-12-31', 'Beleidsregels bijzondere bijstand 2027 (synthetisch)'
+    from (values ('vrijgesteld percentage', 'honderdste procent', $1), ('draagkrachtpercentage', 'honderdste procent', $2),
+      ('draagkrachtperiode', 'maanden', 12), ('drempelbedrag toepassen', 'ja of nee', $3), ('aanvraagtermijn', 'maanden', 3))
+      as beleid (naam, eenheid, waarde)
+    where not exists (select 1 from parameter p where p.naam = beleid.naam);"
+}
 # De testmedewerkers met hun synthetische naam uit de realm in de tabel medewerker (ADR-0034), zodat een teamleider
 # een collega op naam ziet (GET /mijn-teams). Een naam die er al staat, krijgt de naam uit de realm. Alleen letters,
 # spaties en -, omdat de naam in SQL komt.
@@ -242,6 +252,7 @@ for gemeente in $gemeenten; do
          $(standaardteam wijk "$ID_TARA" teamleider "$ID_FATIMA" consulent "$ID_DAAN" consulent)
          $(jeugdteam "$ID_JOOST" jeugdteamleider "$ID_JASMIJN" jeugdconsulent "$ID_JELLE" jeugdconsulent)
          $(inkomensteam "$ID_IMKE" inkomensteamleider "$ID_IVO" inkomensconsulent "$ID_ILONA" inkomensconsulent)
+         $(inkomensbeleid 12000 5000 0)
          $namen" \
         "$(demomelding DEMO-VD-001 2 "${ID_FATIMA:-}" nieuw demo-noord)" \
         "$(demomelding DEMO-VD-002 12 "${ID_FATIMA:-}" 'in behandeling' demo-noord)" \
@@ -288,6 +299,7 @@ for gemeente in $gemeenten; do
         "$(standaardteam caseload "$ID_HANNA" teamleider "$ID_IRIS" consulent)
          $(jeugdteam "$ID_JORIEN" jeugdconsulent)
          $(inkomensteam "$ID_INGE" inkomensconsulent)
+         $(inkomensbeleid 10000 3500 1)
          $namen" \
         "$(demomelding DEMO-HS-001 7 "${ID_IRIS:-}" nieuw standaard)" \
         "$(demomelding DEMO-HS-002 30 "${ID_IRIS:-}" nieuw standaard)" \

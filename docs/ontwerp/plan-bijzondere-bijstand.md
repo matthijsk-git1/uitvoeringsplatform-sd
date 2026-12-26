@@ -182,6 +182,8 @@ AUD-103 (partner en huishouden) hoeft niet voor deze route: die is er alleen voo
 I5 is te groot voor één pull request en gaat in vijf delen: 5a verdelen, oppakken en openen; 5b beoordelen en feiten vastleggen; 5c de berekening; 5d om aanvulling vragen;
 5e de schermen in de werkplek, in twee pull requests: eerst de werkvoorraad, het team en de aanvraag, daarna beoordelen, rekenen en om stukken vragen. De vraag om stukken
 van 5d staat al in het portaal. [P]
+Twee dingen schuiven door [P]. Het scenario waarin de consulent rekent, komt met I6: de rekenregels gelden vanaf 1 januari 2027 en de API leest de echte klok (ADR-0015). De bedragen
+en het beleid op het beheerscherm Inrichting komen met I10; tot dan staan ze bij elke berekening, met hun bron.
 
 - I2 bestaat uit twee pull requests: eerst de lijst met rollen en het commando, zonder nieuwe rol; daarna de rol `inkomen_<gemeente>` en de audit per domein.
   De rol `betaler_<gemeente>` schuift naar I7 en de bucket naar I4, waar ze voor het eerst nodig zijn (ADR-0050).

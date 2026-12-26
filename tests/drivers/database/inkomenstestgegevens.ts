@@ -151,6 +151,21 @@ export async function zetBijstandsaanvragenKlaarAlsTestgegeven(
   return { buitenDeRoute, inDeRoute };
 }
 
+/** De gemeente vroeg vandaag om twee stukken, voor de toegankelijkheidscheck van het portaal: zonder consulent, bericht of auditregel. */
+export async function vraagOmStukkenAlsTestgegeven(gemeente: string, aanvraag: string): Promise<void> {
+  await alsBeheerder(gemeentecode(gemeente))
+    .insertInto('inkomensaanvulling')
+    .values({
+      aanvraag,
+      stukken: ['besluit van de Raad', 'bewijs van inkomen'],
+      gevraagd_op: dagInNederland(),
+      uiterlijk: dagInNederland(14),
+      actor: 'u-testgegeven',
+      tijdstip: new Date().toISOString(),
+    })
+    .execute();
+}
+
 export class BeheerInkomenstestgegevensViaDeDatabase extends BeheerInkomenstestgegevens {
   laatAanvragenToe(gemeente: string): Promise<void> {
     return laatAanvragenVoorBijstandToeAlsTestgegeven(gemeente);

@@ -2,6 +2,7 @@ import type { GemeenteId } from '../../gemeente/gemeente.js';
 import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import type { Beoordeling } from '../domain/beoordeling.js';
 import type { Bijstandsberekening } from '../domain/bijstandsberekening.js';
+import type { Centen } from '../domain/centen.js';
 import {
   besluitfout,
   type Besluitkern,
@@ -42,6 +43,8 @@ export interface Besluitoverzicht {
   readonly rustOp: Onderbouwing;
   /** De berekening waar het voorstel uit volgt; null als er niets te rekenen was. */
   readonly berekening: Bijstandsberekening | null;
+  /** Een ander besluit verbruikte intussen draagkracht: dit is er nu nog over. Null als dat niet speelt. */
+  readonly draagkrachtNu: Centen | null;
   readonly ondertekening: Ondertekening;
   readonly concept: Besluitconcept | undefined;
   /** Er is na het opslaan iets veranderd waar het concept op rust: sla het opnieuw op. */
@@ -97,6 +100,7 @@ export async function leesBesluit(
     voorstel,
     rustOp,
     berekening: rekent && laatste !== undefined && !laatste.verouderd ? laatste.berekening : null,
+    draagkrachtNu: rekent ? (laatste?.draagkrachtNu ?? null) : null,
     ondertekening,
     concept,
     veranderd,

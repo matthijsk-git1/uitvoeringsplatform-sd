@@ -160,6 +160,14 @@ insert into inkomensbesluit (aanvraag, volgnummer, versie, soort, bedrag, kenmer
     programmaversie, rol) select '$m-IA', 1, 2, 'toekenning', 19600,
   'B-2027-' || lpad(nextval('inkomensbesluitkenmerk_reeks')::text, 6, '0'), '2027-02-12', '{"synthetisch": true}', '$m-U5', '2027-02-12T10:00:00Z',
   'proef', 'inkomensbesluitvormer';
+insert into draagkrachtperiode (persoon, vanaf, tot_en_met) values ('$m-NORA', '2027-02-01', '2028-01-31');
+insert into draagkrachtvaststelling (persoon, vanaf, volgnummer, bedrag, reden, aanvraag, berekening, actor, tijdstip) values
+  ('$m-NORA', '2027-02-01', 1, 100, null, '$m-IA', 1, '$m-U5', '2027-02-12T10:00:00Z'),
+  ('$m-NORA', '2027-02-01', 2, 0, 'Synthetisch', '$m-IA', 1, '$m-U5', '2027-02-12T10:00:00Z');
+insert into draagkrachtverbruik (aanvraag, besluit, nummer, persoon, vanaf, bedrag, herkomst) values
+  ('$m-IA', 1, 1, '$m-NORA', '2027-02-01', 0, 'Synthetisch'), ('$m-IA', 1, 0, '$m-NORA', '2027-02-01', 0, null);
+insert into inkomensberekening_draagkracht (aanvraag, berekening, persoon, vanaf, vaststelling, verbruikt, verlaging)
+  values ('$m-IA', 1, '$m-NORA', '2027-02-01', 1, 0, 'Synthetisch');
 insert into inkomensrekening (aanvraag, volgnummer, rekeningnummer, herkomst, vastgelegd_door, vastgelegd_op) values
   ('$m-IA', 1, 'NL91ABNA0417164300', 'inwoner', '$m-NORA', '2027-02-08T09:15:00Z');
 insert into inkomensdocument (id, aanvraag, soort, mediatype, grootte, sha256, objectsleutel, objectversie, herkomst, toegevoegd_door,
@@ -183,6 +191,8 @@ inkomenszaak_weg_sql() { # merkteken
   local m="$1"
   echo "delete from inkomenskennisgeving where bericht = '$m-IB'; delete from inkomensbericht where aanvraag = '$m-IA';
     delete from kennisgevingvoorkeur where id = '$m-IVK'; delete from inkomensrekening where aanvraag = '$m-IA';
+    delete from inkomensberekening_draagkracht where aanvraag = '$m-IA'; delete from draagkrachtverbruik where aanvraag = '$m-IA';
+    delete from draagkrachtvaststelling where aanvraag = '$m-IA'; delete from draagkrachtperiode where persoon = '$m-NORA';
     delete from inkomensbesluit where aanvraag = '$m-IA'; delete from inkomensterugsturing where aanvraag = '$m-IA';
     delete from inkomensaanbieding where aanvraag = '$m-IA'; delete from inkomensbesluitconcept where aanvraag = '$m-IA';
     delete from inkomensberekening_andere_kosten where aanvraag = '$m-IA'; delete from inkomensberekening_parameter where aanvraag = '$m-IA';

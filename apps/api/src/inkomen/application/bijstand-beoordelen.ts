@@ -99,6 +99,7 @@ export type Standreden =
   | 'onderbouwing veranderd'
   | Voorstelreden
   | 'inrichting veranderd'
+  | 'draagkracht veranderd'
   | 'teruggestuurd'
   | 'besluit vastgesteld'
   | NietTeBerekenen['soort'];
@@ -108,6 +109,14 @@ export class InkomensstandPastNiet extends Error {
   constructor(readonly reden: Standreden) {
     super(`Past niet bij de stand van de aanvraag: ${reden}`);
     this.name = 'InkomensstandPastNiet';
+  }
+}
+
+/** Een ander besluit verbruikte intussen draagkracht van deze inwoner. Alleen hoeveel er over is, nooit door welke aanvraag (R-072, V-I22). */
+export class DraagkrachtVeranderd extends InkomensstandPastNiet {
+  constructor(readonly draagkrachtNogOver: Centen) {
+    super('draagkracht veranderd');
+    this.name = 'DraagkrachtVeranderd';
   }
 }
 

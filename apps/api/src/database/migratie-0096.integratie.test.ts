@@ -6,6 +6,7 @@ import { zetBijstandsaanvraagKlaar } from '../testhulp/inkomen.testhulp.js';
 import { beheerdatabase } from '../testhulp/jeugd.testhulp.js';
 import * as m0096 from './migraties/0096-inkomensbesluit-voorbereiden.js';
 import * as m0097 from './migraties/0097-inkomensbesluit-vaststellen.js';
+import * as m0098 from './migraties/0098-inkomen-draagkracht.js';
 import type { Schema } from './schema.js';
 
 // Migratie 0096 (R-068 van inkomen; ADR-0047): een besluit voorbereiden en aanbieden. Als beheerrol in een transactie die altijd teruggaat (LES-0011).
@@ -184,7 +185,7 @@ describe('migratie 0096: een besluit over bijzondere bijstand voorbereiden', () 
 
   it('up mag twee keer; down weigert zolang er een besluit is voorbereid', async () => {
     await inTransactie(async (trx) => {
-      await sql`truncate inkomensaanvraag cascade`.execute(trx);
+      await sql`truncate inkomensaanvraag, draagkrachtperiode cascade`.execute(trx);
       const { aanvraag } = await zetBijstandsaanvraagKlaar(trx, randomUUID());
       await zetOnderbouwing(trx, aanvraag);
       await schrijf(trx, aanvraag);
@@ -192,6 +193,7 @@ describe('migratie 0096: een besluit over bijzondere bijstand voorbereiden', () 
       expect(await fout(trx, () => m0096.down(trx))).toContain('de tabellen gaan niet weg');
       await sql`truncate inkomensbesluitconcept cascade`.execute(trx);
       // Migratie 0097 wijst ernaar.
+      await m0098.down(trx);
       await m0097.down(trx);
       await m0096.down(trx);
       await m0096.down(trx);

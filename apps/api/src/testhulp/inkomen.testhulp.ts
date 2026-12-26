@@ -65,18 +65,27 @@ async function zetParameter(beheer: Kysely<Schema>, naam: Parameternaam, waarde:
 export async function zetBijstandsaanvraagKlaar(
   trx: Transaction<Schema>,
   run: string,
+  /** Een volgende aanvraag van dezelfde inwoner, in hetzelfde team. */
+  volgende?: { readonly team: string; readonly persoon: string; readonly dag: string },
 ): Promise<{ readonly team: string; readonly aanvraag: string; readonly persoon: string }> {
-  const [team, aanvraag, persoon, herkomst] = [`inkomen-${run}`, `IA-${run}`, `nora-${run}`, `h-${run}`];
-  await trx
-    .insertInto('team')
-    .values({ id: team, naam: `Proef Inkomen ${run}`, domein: 'inkomen' })
-    .execute();
+  const [aanvraag, herkomst] = [`IA-${run}`, `h-${run}`];
+  const team = volgende?.team ?? `inkomen-${run}`;
+  const persoon = volgende?.persoon ?? `nora-${run}`;
+  const dag = volgende?.dag ?? '2027-02-08';
+  if (volgende === undefined) {
+    await trx
+      .insertInto('team')
+      .values({ id: team, naam: `Proef Inkomen ${run}`, domein: 'inkomen' })
+      .execute();
+  }
   /* eslint-disable no-restricted-syntax -- testgegevens als beheerrol; de poort Personenopslag is voor de API zelf */
   await sql`insert into herkomst (id, soort) values (${herkomst}, 'brp')`.execute(trx);
-  await sql`insert into persoon (id, voornamen, achternaam, geboortedatum, gegevens_herkomst)
-    values (${persoon}, 'Nora', 'Synthetisch', '1992-06-15', ${herkomst})`.execute(trx);
+  if (volgende === undefined) {
+    await sql`insert into persoon (id, voornamen, achternaam, geboortedatum, gegevens_herkomst)
+      values (${persoon}, 'Nora', 'Synthetisch', '1992-06-15', ${herkomst})`.execute(trx);
+  }
   /* eslint-enable no-restricted-syntax */
-  const ontvangen_op = '2027-02-08T09:15:00Z';
+  const ontvangen_op = `${dag}T09:15:00Z`;
   await trx
     .insertInto('inkomensaanvraag')
     .values({
@@ -85,7 +94,7 @@ export async function zetBijstandsaanvraagKlaar(
       weg: 'portaal',
       kostensoort: 'eigen bijdrage rechtsbijstand',
       ontvangen_op,
-      datum_van_ontvangst: '2027-02-08',
+      datum_van_ontvangst: dag,
       persoon,
       koppelgrond: 'gelijk BSN',
       koppelherkomst: herkomst,
@@ -95,7 +104,7 @@ export async function zetBijstandsaanvraagKlaar(
     .execute();
   const vastgelegd = {
     aanvraag,
-    bekend_op: '2027-02-08',
+    bekend_op: dag,
     vervangt: null,
     herkomst: 'inwoner',
     vastgelegd_door: persoon,
@@ -106,8 +115,8 @@ export async function zetBijstandsaanvraagKlaar(
     .insertInto('inkomensfeit')
     .values([
       { ...vastgelegd, ...leeg, volgnummer: 1, soort: 'inkomen', bedrag: 144_805, geldt_vanaf: '2027-01-01' },
-      { ...vastgelegd, ...leeg, volgnummer: 2, soort: 'vermogen', getoonde_grens: 826_500, geldt_vanaf: '2027-02-08' },
-      { ...vastgelegd, ...leeg, volgnummer: 3, soort: 'leefvorm', leefvorm: 'alleen', geldt_vanaf: '2027-02-08' },
+      { ...vastgelegd, ...leeg, volgnummer: 2, soort: 'vermogen', getoonde_grens: 826_500, geldt_vanaf: dag },
+      { ...vastgelegd, ...leeg, volgnummer: 3, soort: 'leefvorm', leefvorm: 'alleen', geldt_vanaf: dag },
     ])
     .execute();
   await trx
@@ -134,7 +143,7 @@ export async function zetBijstandsaanvraagKlaar(
  * auditregel.
  */
 export async function maakInkomenLeeg(trx: Transaction<Schema>): Promise<void> {
-  await sql`truncate inkomensaanvraag cascade`.execute(trx);
+  await sql`truncate inkomensaanvraag, draagkrachtperiode cascade`.execute(trx);
   await trx.updateTable('gemeente_instelling').set({ inkomensteam: null }).execute();
   await sql`delete from teamlid where team in (select id from team where domein = 'inkomen')`.execute(trx);
   await sql`delete from team where domein = 'inkomen'`.execute(trx);

@@ -27,7 +27,10 @@ export function legBerekeningUit(
   /** Weigert de gemeente om het drempelbedrag, dan staat ook die vergelijking erbij (R-066). */
   metDrempel: boolean,
 ): readonly Berekeningsstap[] {
-  const { invoer, parameters, stappen, periode, drempel } = berekening;
+  const { invoer, parameters, stappen, periode, lopend, drempel } = berekening;
+  const dagen = `voor ${formatteerLang(periode.begin)} tot en met ${formatteerLang(periode.einde)}`;
+  // Loopt er een periode en gaat de draagkracht niet omlaag, dan telt wat eerder is vastgesteld: het inkomen van nu doet er niet toe.
+  const opnieuwBepaald = lopend === null || berekening.geldendeDraagkracht < lopend.bedrag;
   const norm = `${procent(parameters['vrijgesteld percentage'].waarde)} van de bijstandsnorm van ${formatteerBedrag(centen(parameters['norm alleenstaande'].waarde))}`;
   const deel = `${procent(parameters.draagkrachtpercentage.waarde)} daarvan, over ${maanden(parameters.draagkrachtperiode.waarde)}`;
   const grens = formatteerBedrag(centen(parameters['vermogensgrens alleenstaande'].waarde));
@@ -36,7 +39,7 @@ export function legBerekeningUit(
     stap: tekst,
     uitkomst: formatteerBedrag(bedrag),
   });
-  return [
+  const uitInkomenEnVermogen = [
     stap('Uw inkomen per maand', invoer.maandinkomen),
     {
       stap: `Dit deel telt niet mee: ${norm}`,
@@ -45,16 +48,19 @@ export function legBerekeningUit(
     { stap: 'Wat u daarboven heeft', uitkomst: formatteerPrecies(stappen.inkomenDaarbovenInTienduizendsten) },
     stap(`Wat u uit uw inkomen kunt betalen: ${deel}`, stappen.uitInkomen),
     stap(`Wat u uit uw vermogen kunt betalen: alles boven ${grens}`, stappen.uitVermogen),
-    stap(
-      `Samen, voor ${formatteerLang(periode.begin)} tot en met ${formatteerLang(periode.einde)}`,
-      berekening.draagkracht,
-    ),
-    ...(invoer.andereKosten.length === 0
+    stap(`Samen, ${dagen}`, berekening.draagkracht),
+  ];
+  return [
+    ...(lopend === null ? [] : [stap(`Wat u volgens een eerder besluit zelf kunt betalen, ${dagen}`, lopend.bedrag)]),
+    ...(opnieuwBepaald ? uitInkomenEnVermogen : []),
+    ...(lopend !== null && opnieuwBepaald
+      ? [stap('Wij rekenen op uw verzoek met het lagere bedrag', berekening.geldendeDraagkracht)]
+      : []),
+    ...(lopend === null ? [] : [stap('Daarvan ging al op aan eerdere kosten', lopend.verbruikt)]),
+    ...(invoer.andereKosten.length === 0 ? [] : [stap('Daarvan betaalde u al andere bijzondere kosten', anders)]),
+    ...(lopend === null && invoer.andereKosten.length === 0
       ? []
-      : [
-          stap('Daarvan betaalde u al andere bijzondere kosten', anders),
-          stap('Dit is er nog over', berekening.draagkrachtNogOver),
-        ]),
+      : [stap('Dit is er nog over', berekening.draagkrachtNogOver)]),
     stap('Uw eigen bijdrage voor de advocaat', invoer.noodzakelijkeKosten),
     stap('Dit deel betaalt u zelf', berekening.zelfTeDragen),
     stap('Dit blijft over', berekening.bijstand),

@@ -3,7 +3,7 @@
 Elke regel heeft een ID, een bron, een geldigheidsperiode en minstens één concept-case. De nummers R-050 tot en met R-059 zijn
 vrijgelaten voor het lopende werk aan Wmo en Jeugd.
 
-Stand 2026-12-24: **concept, niet nagelezen door een jurist of uitkeringsadministrateur.** R-065 tot en met R-067 staan als rekenregels in de code (stap I1 van het plan). Aanvragen, het besluit van de Raad toevoegen, terugzien en de bevestiging in het postvak werken in het portaal (R-060 tot en met R-062, stap I4); verdelen, oppakken, beoordelen, feiten vastleggen, om aanvulling vragen en rekenen kan via de API, nog zonder scherm voor de medewerker (R-063 tot en met R-067 en R-072, stap I5). De inwoner ziet de vraag om stukken wel in het portaal, en stuurt ze daar. Eén draagkracht voor meer aanvragen in een periode, en die draagkracht op verzoek verlagen, komt met het besluit (stap I6). Buiten behandeling stellen (R-063) komt ook met het besluit. De rest is nog niet gebouwd. De keuzes met [P]
+Stand 2026-12-24: **concept, niet nagelezen door een jurist of uitkeringsadministrateur.** R-065 tot en met R-067 staan als rekenregels in de code (stap I1 van het plan). Aanvragen, het besluit van de Raad toevoegen, terugzien en de bevestiging in het postvak werken in het portaal (R-060 tot en met R-062, stap I4); verdelen, oppakken, beoordelen, feiten vastleggen, om aanvulling vragen en rekenen kan via de API, nog zonder scherm voor de medewerker (R-063 tot en met R-067 en R-072, stap I5). De inwoner ziet de vraag om stukken wel in het portaal, en stuurt ze daar. Eén draagkracht voor meer aanvragen in een periode, en die draagkracht op verzoek verlagen, werkt sinds stap I6. Buiten behandeling stellen (R-063) komt ook met het besluit. De rest is nog niet gebouwd. De keuzes met [P]
 zijn op hoofdlijnen akkoord (IB1 tot en met IB8 in `docs/ontwerp/plan-bijzondere-bijstand.md`, 2026-12-24); de uitwerking staat in ADR's met een eigen akkoord. De vragen staan met een nummer in
 `open-vragen.md`; hieronder staat waar ze horen.
 
@@ -160,9 +160,13 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - De periode is twaalf maanden vanaf de eerste dag van de maand van aanvraag. De norm van die maand geldt voor de hele periode [P].
   - **De draagkracht staat één keer per periode vast, en elke aanvraag in die periode verbruikt er een deel van** [P] (U4; ADR-0048, aanvulling 2026-12-26):
     - Een aanvraag binnen de periode opent geen nieuwe periode. Alleen wat over is, gaat van de kosten af.
-    - Het verbruik is het deel van de noodzakelijke kosten dat de inwoner zelf draagt. Een afwijzing wegens draagkracht verbruikt dus ook.
+    - Een periode begint pas te bestaan als een besluit is vastgesteld; een concept verbruikt niets. Is eerder over een latere aanvraag besloten, dan telt die periode ook voor een aanvraag van vóór haar
+      begin, als de twee perioden elkaar zouden overlappen. Dezelfde maanden tellen zo nooit twee keer [P].
+    - Het verbruik is het deel van de noodzakelijke kosten dat de inwoner zelf draagt. Een afwijzing wegens draagkracht verbruikt dus ook. Zo ook, als eigen keuze van
+      de bouw, een weigering wegens het drempelbedrag: de inwoner betaalt die kosten zelf [P] ([Q] U4). Het verbruik is nooit meer dan er over is.
     - Verbruik voor andere bijzondere kosten kent het systeem niet. De consulent legt dat vast, met de herkomst.
-  - Daalt het inkomen, dan kan de draagkracht op verzoek omlaag voor aanvragen daarna. Ze gaat binnen een periode nooit omhoog [P] (J6).
+  - Daalt het inkomen, dan kan de draagkracht op verzoek omlaag voor aanvragen daarna. Ze gaat binnen een periode nooit omhoog [P] (J6). De consulent legt bij de volgende berekening vast waarom de
+    inwoner het vraagt. De lagere draagkracht geldt vanaf het besluit dat daarop rust; wat al is verbruikt, blijft verbruikt.
   - De parameters staan per gemeente en per periode vast, met de bron erbij (ADR-0048). Ontbreekt er een voor de maand van aanvraag, dan wordt er niet gerekend.
   - Een bedrag of percentage verandert nooit. Een correctie is een nieuwe rij, en de laatst vastgelegde telt voor nieuwe berekeningen. De landelijke bedragen zijn in elke gemeente gelijk; een
     gemeente kan ze niet wijzigen. De landelijke bedragen van 2027 staan erin tot en met 30 juni: daarna moet iemand nakijken of ze veranderd zijn [P].
@@ -206,6 +210,8 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - Verandert daarna een feit, een antwoord of een parameter, dan blijft de vastgelegde berekening staan en toont het systeem dat ze verouderd is. Ook als het bedrag gelijk zou blijven [P].
   - Een andere toelichting bij hetzelfde antwoord maakt de berekening niet verouderd: er is mee gerekend dat elk antwoord ja is, niet met de tekst. Gaat een antwoord naar nee en daarna terug naar ja, dan
     klopt de berekening weer [P]. Elke versie van de beoordeling blijft bewaard.
+  - Verbruikt een ander besluit van dezelfde inwoner intussen draagkracht, dan is de berekening ook verouderd, en is vaststellen niet mogelijk. Het systeem zegt hoeveel er nog over is. De consulent ziet
+    waar het bleef alleen bij aanvragen die hij zelf mag zien; de besluitvormer ziet alleen het bedrag (R-072) [P].
   - Bij elk bedrag dat de consulent zelf opgeeft (ander verbruik, R-065; eerdere kosten, R-066) staat waar het uit blijkt [P].
   - De inwoner ziet de stappen in gewone taal bij het besluit.
 - Concept-cases: V-I1 tot en met V-I7, V-I17, V-I22.

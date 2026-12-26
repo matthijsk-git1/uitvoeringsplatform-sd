@@ -347,19 +347,23 @@ Verdelen, oppakken en openen (R-072 van inkomen, ADR-0050; migratie 0092). Dezel
   `reden`)
 
 - `GET /inkomen/aanvragen/:id/berekening` (de laatst vastgelegde `berekening` met haar `volgnummer`, 0 als er nog geen is: de invoer, de gebruikte parameters met hun bron, de periode, elke stap, de
-  drempel en de `bijstand`; `verouderd` als er nu iets anders uit zou komen)
-- `POST /inkomen/aanvragen/:id/proefberekening` (`andereKosten`, elk met `bedrag` en `herkomst`, en `eerdereKosten` of null; legt niets vast. Het antwoord is `soort` `berekend` met de `berekening`, of
+  drempel en de `bijstand`; `verouderd` als er nu iets anders uit zou komen. Loopt er al een draagkrachtperiode, dan staat in `lopend` wat eerdere besluiten vaststelden en verbruikten, en in
+  `geldendeDraagkracht` wat telt. `draagkrachtNu` is wat er nog over is als een ander besluit daarna draagkracht verbruikte, anders null; `eerderVerbruik` noemt alleen aanvragen die deze consulent zelf
+  mag zien, met een auditregel per aanvraag; migratie 0098)
+- `POST /inkomen/aanvragen/:id/proefberekening` (`andereKosten`, elk met `bedrag` en `herkomst`, `eerdereKosten` of null, en `verlaging`: waarom de inwoner om een lagere draagkracht
+  vraagt, of null; legt niets vast. Het antwoord is `soort` `berekend` met de `berekening`, of
   wat er ontbreekt, zoals `parameters ontbreken` met de `namen`)
 - `POST /inkomen/aanvragen/:id/berekening` (hetzelfde, met `gezien` en de `bijstand` van de proefberekening op het scherm; geeft terug wat `GET` geeft, migratie 0094)
 - `GET /inkomen/aanvragen/:id/besluit` (het `voorstel` dat uit de beoordeling en de berekening volgt, het laatst opgeslagen concept met zijn `versie`, waar het op `rustOp`, de `stand`, wat er
   `ontbreekt`, en de `tekst` van de brief; `veranderd` of `inrichtingVeranderd` als het daardoor opnieuw moet; R-068, migratie 0096)
 - `PUT /inkomen/aanvragen/:id/besluit` (`versie` en `rustOp` van het scherm, `motivering`, `weigertOmDrempel`, `afwijking` met `bedrag` en `reden` of null, en `aanbieden`: meteen ter vaststelling. Geeft
-  terug wat `GET` geeft. 409 met `besluit veranderd`, `onderbouwing veranderd`, `berekening nodig` of `berekening verouderd`; 422 met `onvolledig` en wat er `ontbreekt`, of `gemeente niet ingesteld`)
+  terug wat `GET` geeft, ook met `draagkrachtNu`. 409 met `besluit veranderd`, `onderbouwing veranderd`, `berekening nodig` of `berekening verouderd`; 422 met `onvolledig` en wat er `ontbreekt`, of `gemeente niet ingesteld`)
 - `GET /inkomen/besluiten` (rol `inkomensbesluitvormer`: wat in de hele gemeente op vaststellen wacht, zonder inwoner en zonder bedrag)
 - `GET /inkomen/besluiten/:id` (de besluitvormer: de `versie`, de inwoner, de `tekst` van de brief, de beoordeling, de berekening en de documenten zonder inhoud; `houdtTegen` is `eigen zaak` als hij
   eraan meewerkte. 404 als het niet, of niet meer, ter vaststelling ligt)
 - `GET /inkomen/besluiten/:id/documenten/:document` (de inhoud als bijlage, met een auditregel op het document)
-- `POST /inkomen/besluiten/:id/vaststellen` (`versie`; geeft het `kenmerk` en de `dagtekening`. Migratie 0097. Het maakt het besluit nog niet bekend)
+- `POST /inkomen/besluiten/:id/vaststellen` (`versie`; geeft het `kenmerk` en de `dagtekening`. Migratie 0097. Verbruikt in dezelfde transactie draagkracht; veranderde die intussen door een
+  ander besluit van dezelfde inwoner, dan 409 met `draagkracht veranderd` en `draagkrachtNogOver`. Het maakt het besluit nog niet bekend)
 - `POST /inkomen/besluiten/:id/terugsturen` (`versie` en `reden`)
 
 Een feit en een raadsbesluit dragen ook `gezien` (het hoogste volgnummer op het scherm), `bekendOp` en `vervangt` (bij een correctie het volgnummer dat niet klopte, anders null). Schrijven

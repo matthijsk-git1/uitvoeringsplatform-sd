@@ -98,7 +98,11 @@ export function BijstandberekeningScherm({ id }: { id: string }) {
   );
 }
 
-function Vastgelegd({ bij: { berekening, volgnummer, vastgelegdOp, verouderd } }: { bij: BerekeningBijAanvraag }) {
+function Vastgelegd({
+  bij: { berekening, volgnummer, vastgelegdOp, verouderd, draagkrachtNu, eerderVerbruik },
+}: {
+  bij: BerekeningBijAanvraag;
+}) {
   return (
     <Kaart variant="overzicht" titel="Vastgelegde berekening">
       {berekening === null || vastgelegdOp === null ? (
@@ -110,11 +114,28 @@ function Vastgelegd({ bij: { berekening, volgnummer, vastgelegdOp, verouderd } }
           </p>
           {verouderd && (
             <Mededeling>
-              <strong>Deze berekening is verouderd.</strong> Daarna veranderde een gegeven, een antwoord of een regel
-              van de gemeente. Reken opnieuw en leg de nieuwe vast.
+              <strong>Deze berekening is verouderd.</strong>{' '}
+              {draagkrachtNu === null
+                ? 'Daarna veranderde een gegeven, een antwoord of een regel van de gemeente.'
+                : `Daarna verbruikte een ander besluit draagkracht van deze inwoner. Er is nu nog ${toonBedrag(draagkrachtNu)} over.`}{' '}
+              Reken opnieuw en leg de nieuwe vast.
             </Mededeling>
           )}
           <Berekeningsstappen berekening={berekening} />
+          {eerderVerbruik.length > 0 && (
+            <>
+              <Paragraph>Eerder verbruikt, voor zover je die aanvragen mag zien:</Paragraph>
+              <ul>
+                {eerderVerbruik.map(({ aanvraag, zaaknummer, bedrag, herkomst }, i) => (
+                  <li key={i}>
+                    {toonBedrag(bedrag)} bij{' '}
+                    <Link href={`/bijstand/aanvragen/${encodeURIComponent(aanvraag)}`}>aanvraag {zaaknummer}</Link>
+                    {herkomst !== null && `: ${herkomst}`}
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
         </>
       )}
     </Kaart>
@@ -128,7 +149,7 @@ interface Regel {
 }
 
 const alsInvoer = (centen: number) => (centen / 100).toFixed(2).replace('.', ',');
-const VELDEN = ['opgave', 'eerdere'] as const;
+const VELDEN = ['opgave', 'eerdere', 'verlaging'] as const;
 
 function Rekenen({
   bij: { aanvraag, volgnummer, berekening },
@@ -149,6 +170,8 @@ function Rekenen({
       ? { bedrag: alsInvoer(eerst.eerdereKosten.bedrag), herkomst: eerst.eerdereKosten.herkomst }
       : undefined,
   );
+  /** Undefined zolang de draagkracht van de lopende periode niet lager kan (R-065); leeg als de inwoner daar niet om vraagt. */
+  const [verlaging, zetVerlaging] = useState<string | undefined>(eerst?.verlaging ?? undefined);
   const [proef, zetProef] = useState<{ opgave: Rekenopgave; uitkomst: Proefberekening }>();
   const [gewijzigd, zetGewijzigd] = useState(false);
   const focusNa = useFocusNa();
@@ -181,6 +204,7 @@ function Rekenen({
     const opgave: Rekenopgave = {
       andereKosten: regels.map((r) => ({ ...leesRegel(r), bedrag: leesBedrag(r.bedrag) ?? 0 })),
       eerdereKosten: eerdere ? { ...leesRegel(eerdere), bedrag: leesBedrag(eerdere.bedrag) ?? 0 } : null,
+      verlaging: verlaging?.trim() ? verlaging.trim() : null,
     };
     const uitkomst = await doe(() => rekenOpProef(aanvraag, opgave), 'Er is niet gerekend', {
       ...(fout.opgave && { opgave: fout.opgave }),
@@ -188,8 +212,10 @@ function Rekenen({
     });
     if (!uitkomst) return;
     zetProef({ opgave, uitkomst });
-    if (uitkomst.soort === 'berekend' && uitkomst.berekening.drempel.uitkomst === 'eerdere kosten nodig') {
-      zetEerdere((e) => e ?? { bedrag: '', herkomst: '' });
+    if (uitkomst.soort === 'berekend') {
+      const { drempel, lopend, draagkracht } = uitkomst.berekening;
+      if (drempel.uitkomst === 'eerdere kosten nodig') zetEerdere((e) => e ?? { bedrag: '', herkomst: '' });
+      if (lopend !== null && draagkracht < lopend.bedrag) zetVerlaging((v) => v ?? '');
     }
     focusNa(PROEF_ID);
   }
@@ -221,7 +247,7 @@ function Rekenen({
         <div data-veld="opgave">
           <Paragraph>
             Heeft de inwoner in deze draagkrachtperiode al andere bijzondere kosten zelf betaald? Die gaan van de
-            draagkracht af.
+            draagkracht af. Wat bij een eerder besluit al is meegeteld, telt het systeem zelf.
           </Paragraph>
           {regels.map((regel, i) => (
             <fieldset key={regel.sleutel} className="uitvoeringsplatform-keuzegroep">
@@ -293,6 +319,26 @@ function Rekenen({
                 Eerdere kosten weghalen
               </Button>
             </fieldset>
+          </div>
+        )}
+        {verlaging !== undefined && (
+          <div data-veld="verlaging">
+            <Veld
+              id="verlaging"
+              label="Waarom vraagt de inwoner om een lagere draagkracht?"
+              uitleg="De gegevens van nu geven een lagere draagkracht dan bij een eerder besluit is vastgesteld. Op verzoek telt de lagere. Laat leeg als de inwoner er niet om vraagt."
+              fout={foutBij('verlaging')}
+            >
+              {(koppeling) => (
+                <input
+                  {...koppeling}
+                  type="text"
+                  autoComplete="off"
+                  value={verlaging}
+                  onChange={(e) => wijzig(() => zetVerlaging(e.target.value))}
+                />
+              )}
+            </Veld>
           </div>
         )}
         <div className="uitvoeringsplatform-verslag__knoppen">

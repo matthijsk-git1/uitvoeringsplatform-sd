@@ -17,6 +17,7 @@ export const deelZelfDragen: Bijstandsberekening = {
     },
     andereKosten: [],
     eerdereKosten: null,
+    verlaging: null,
   },
   parameters: {
     'norm alleenstaande': {
@@ -88,6 +89,7 @@ export const deelZelfDragen: Bijstandsberekening = {
     begin: '2027-02-01',
     einde: '2028-01-31',
   },
+  lopend: null,
   stappen: {
     uitVermogen: 0,
     vrijgesteldInkomenInTienduizendsten: 1737660000,
@@ -96,6 +98,7 @@ export const deelZelfDragen: Bijstandsberekening = {
     uitInkomen: 37404,
   },
   draagkracht: 37404,
+  geldendeDraagkracht: 37404,
   draagkrachtNogOver: 37404,
   zelfTeDragen: 37404,
   bijstand: 4996,
@@ -116,6 +119,7 @@ export const nietsZelfDragen: Bijstandsberekening = {
     },
     andereKosten: [],
     eerdereKosten: null,
+    verlaging: null,
   },
   parameters: {
     'norm alleenstaande': {
@@ -187,6 +191,7 @@ export const nietsZelfDragen: Bijstandsberekening = {
     begin: '2027-02-01',
     einde: '2028-01-31',
   },
+  lopend: null,
   stappen: {
     uitVermogen: 0,
     vrijgesteldInkomenInTienduizendsten: 1737660000,
@@ -195,6 +200,7 @@ export const nietsZelfDragen: Bijstandsberekening = {
     uitInkomen: 0,
   },
   draagkracht: 0,
+  geldendeDraagkracht: 0,
   draagkrachtNogOver: 0,
   zelfTeDragen: 0,
   bijstand: 42400,
@@ -215,6 +221,7 @@ export const allesZelfDragen: Bijstandsberekening = {
     },
     andereKosten: [],
     eerdereKosten: null,
+    verlaging: null,
   },
   parameters: {
     'norm alleenstaande': {
@@ -286,6 +293,7 @@ export const allesZelfDragen: Bijstandsberekening = {
     begin: '2027-02-01',
     einde: '2028-01-31',
   },
+  lopend: null,
   stappen: {
     uitVermogen: 73500,
     vrijgesteldInkomenInTienduizendsten: 1737660000,
@@ -294,6 +302,7 @@ export const allesZelfDragen: Bijstandsberekening = {
     uitInkomen: 157404,
   },
   draagkracht: 230904,
+  geldendeDraagkracht: 230904,
   draagkrachtNogOver: 230904,
   zelfTeDragen: 42400,
   bijstand: 0,
@@ -319,6 +328,7 @@ export const metAndereKosten: Bijstandsberekening = {
       },
     ],
     eerdereKosten: null,
+    verlaging: null,
   },
   parameters: {
     'norm alleenstaande': {
@@ -390,6 +400,7 @@ export const metAndereKosten: Bijstandsberekening = {
     begin: '2027-02-01',
     einde: '2028-01-31',
   },
+  lopend: null,
   stappen: {
     uitVermogen: 0,
     vrijgesteldInkomenInTienduizendsten: 1737660000,
@@ -398,6 +409,7 @@ export const metAndereKosten: Bijstandsberekening = {
     uitInkomen: 37404,
   },
   draagkracht: 37404,
+  geldendeDraagkracht: 37404,
   draagkrachtNogOver: 30000,
   zelfTeDragen: 30000,
   bijstand: 12400,
@@ -418,6 +430,7 @@ export const eerdereKostenNodig: Bijstandsberekening = {
     },
     andereKosten: [],
     eerdereKosten: null,
+    verlaging: null,
   },
   parameters: {
     'norm alleenstaande': {
@@ -489,6 +502,7 @@ export const eerdereKostenNodig: Bijstandsberekening = {
     begin: '2027-02-01',
     einde: '2028-01-31',
   },
+  lopend: null,
   stappen: {
     uitVermogen: 0,
     vrijgesteldInkomenInTienduizendsten: 1448050000,
@@ -497,6 +511,7 @@ export const eerdereKostenNodig: Bijstandsberekening = {
     uitInkomen: 0,
   },
   draagkracht: 0,
+  geldendeDraagkracht: 0,
   draagkrachtNogOver: 0,
   zelfTeDragen: 0,
   bijstand: 10500,
@@ -521,6 +536,7 @@ export const onderDeDrempel: Bijstandsberekening = {
       bedrag: 5000,
       herkomst: 'nota van een verhuizing',
     },
+    verlaging: null,
   },
   parameters: {
     'norm alleenstaande': {
@@ -592,6 +608,7 @@ export const onderDeDrempel: Bijstandsberekening = {
     begin: '2027-02-01',
     einde: '2028-01-31',
   },
+  lopend: null,
   stappen: {
     uitVermogen: 0,
     vrijgesteldInkomenInTienduizendsten: 1448050000,
@@ -600,6 +617,7 @@ export const onderDeDrempel: Bijstandsberekening = {
     uitInkomen: 0,
   },
   draagkracht: 0,
+  geldendeDraagkracht: 0,
   draagkrachtNogOver: 0,
   zelfTeDragen: 0,
   bijstand: 10500,
@@ -607,4 +625,25 @@ export const onderDeDrempel: Bijstandsberekening = {
     uitkomst: 'weigeren kan',
     drempelbedrag: 18100,
   },
+};
+
+/** V-I22: over een eerdere aanvraag is al besloten. Die draagkracht telt, min wat dat besluit verbruikte. */
+export const lopendePeriode: Bijstandsberekening = {
+  ...deelZelfDragen,
+  periode: { begin: '2027-01-01', einde: '2027-12-31' },
+  lopend: { begin: '2027-01-01', einde: '2027-12-31', vaststelling: 1, bedrag: 60000, verbruikt: 42400 },
+  geldendeDraagkracht: 60000,
+  draagkrachtNogOver: 17600,
+  zelfTeDragen: 17600,
+  bijstand: 24800,
+};
+
+/** Dezelfde periode, op verzoek met de lagere draagkracht van nu. Daar is al meer van verbruikt dan er is: alles is bijstand. */
+export const opVerzoekVerlaagd: Bijstandsberekening = {
+  ...lopendePeriode,
+  invoer: { ...lopendePeriode.invoer, verlaging: 'Verdient minder sinds januari' },
+  geldendeDraagkracht: 37404,
+  draagkrachtNogOver: 0,
+  zelfTeDragen: 0,
+  bijstand: 42400,
 };

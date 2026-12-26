@@ -102,6 +102,7 @@ const opgave = {
   // [P] Een grens tegen misbruik.
   andereKosten: z.array(opgegeven).max(50).default([]),
   eerdereKosten: opgegeven.nullable().default(null),
+  verlaging: tekst.nullable().default(null),
 };
 const proefSchema = z.strictObject(opgave);
 const berekeningSchema = z.strictObject({ ...opgave, gezien: z.int().min(0), bijstand: bedrag });

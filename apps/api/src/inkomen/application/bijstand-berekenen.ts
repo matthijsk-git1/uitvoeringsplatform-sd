@@ -2,6 +2,7 @@ import type { AuditRegel } from '../../audit/audittrail.js';
 import { dagInNederland } from '../../kalender/domain/dag-in-nederland.js';
 import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { berekeningsfout, type Bijstandsberekening, isGelijk } from '../domain/bijstandsberekening.js';
+import { isZelfdeLopende } from '../domain/draagkrachtperiode.js';
 import type { Centen } from '../domain/centen.js';
 import {
   InkomensinvoerGeweigerd,
@@ -9,7 +10,13 @@ import {
   leesBeoordeling,
   vergrendelOpgepakte,
 } from './bijstand-beoordelen.js';
-import { BEOORDELEN, type EigenAanvraag, leesBijEigenAanvraag, werkOnderLock } from './eigen-aanvraag.js';
+import {
+  BEOORDELEN,
+  type EigenAanvraag,
+  eigenAanvraag,
+  leesBijEigenAanvraag,
+  werkOnderLock,
+} from './eigen-aanvraag.js';
 import { auditregelVanMedewerker, type Inkomensmedewerker } from './inkomensmedewerker.js';
 import type { BewaardeBerekening, Inkomenswerkopslag, Inkomenswerktransacties } from './inkomenswerkopslag.js';
 import type { Inkomensaanvraag } from './inkomensopslag.js';
@@ -20,6 +27,8 @@ import { type NietTeBerekenen, type Opgave, rekenMetFeiten, type Rekenpoging } f
 // besluit vaststaat (R-068). Bedragen en herkomst staan nooit in de audit (R-072).
 
 export const BEREKENING = 'inkomensberekening';
+/** De draagkracht van een inwoner in een periode; het nummer in de audit is dat van de aanvraag die haar vaststelde of verbruikte. */
+export const DRAAGKRACHT = 'inkomensdraagkracht';
 
 export interface BerekeningVoorDeConsulent {
   readonly aanvraag: string;
@@ -32,6 +41,18 @@ export interface BerekeningVoorDeConsulent {
   readonly berekening: Bijstandsberekening | null;
   /** De feiten, de beoordeling of een parameter is veranderd: wie nu rekent, krijgt iets anders. De vastgelegde berekening blijft zoals ze is. */
   readonly verouderd: boolean;
+  /** Een ander besluit verbruikte daarna draagkracht van deze inwoner: dit is er nu nog over. Null als dat niet speelt. */
+  readonly draagkrachtNu: Centen | null;
+  /** Waar eerder verbruik vandaan komt, alleen uit aanvragen die deze consulent zelf mag zien (R-072); de berekening noemt altijd het totaal. */
+  readonly eerderVerbruik: readonly EerderVerbruik[];
+}
+
+export interface EerderVerbruik {
+  readonly aanvraag: string;
+  readonly zaaknummer: string;
+  readonly bedrag: Centen;
+  /** Null voor de kosten van die aanvraag zelf; anders waar het aan opging. */
+  readonly herkomst: string | null;
 }
 
 /** Vaste velden: een test bewaakt dat er geen veld bij komt. */
@@ -42,6 +63,8 @@ export const BEREKENING_VELDEN = [
   'vastgelegdOp',
   'berekening',
   'verouderd',
+  'draagkrachtNu',
+  'eerderVerbruik',
 ] as const satisfies readonly (keyof BerekeningVoorDeConsulent)[];
 
 export type Proefberekening =
@@ -63,7 +86,7 @@ export class BijstandBerekenen {
 
   inzien(consulent: Inkomensmedewerker, id: string): Promise<BerekeningVoorDeConsulent> {
     return leesBijEigenAanvraag(this.transacties, consulent, id, async (opslag, aanvraag) => {
-      const gelezen = await this.#lees(opslag, aanvraag);
+      const gelezen = await this.#lees(opslag, consulent, aanvraag);
       await opslag.schrijfAudit(this.#regel(consulent, 'raadplegen', id));
       return gelezen;
     });
@@ -106,7 +129,7 @@ export class BijstandBerekenen {
           { volgnummer: volgnummer + 1, feiten: poging.feiten, berekening: poging.berekening },
         );
         await opslag.schrijfAudit(regel('vastleggen', `${id}/${volgnummer + 1}`));
-        return { klaar: await this.#lees(opslag, aanvraag) };
+        return { klaar: await this.#lees(opslag, consulent, aanvraag) };
       },
     );
   }
@@ -116,8 +139,13 @@ export class BijstandBerekenen {
     return rekenNu(opslag, aanvraag, opgave, this.#vandaag());
   }
 
-  async #lees(opslag: Inkomenswerkopslag, aanvraag: EigenAanvraag): Promise<BerekeningVoorDeConsulent> {
+  async #lees(
+    opslag: Inkomenswerkopslag,
+    consulent: Inkomensmedewerker,
+    aanvraag: EigenAanvraag,
+  ): Promise<BerekeningVoorDeConsulent> {
     const laatste = await leesBerekening(opslag, aanvraag, this.#vandaag());
+    const lopend = laatste?.berekening.lopend ?? null;
     return {
       aanvraag: aanvraag.id,
       zaaknummer: aanvraag.zaaknummer,
@@ -125,7 +153,28 @@ export class BijstandBerekenen {
       vastgelegdOp: laatste?.tijdstip ?? null,
       berekening: laatste?.berekening ?? null,
       verouderd: laatste?.verouderd ?? false,
+      draagkrachtNu: laatste?.draagkrachtNu ?? null,
+      eerderVerbruik: lopend === null ? [] : await this.#eerderVerbruik(opslag, consulent, aanvraag, lopend.begin),
     };
+  }
+
+  /** Alleen uit aanvragen die deze consulent nu zelf mag zien; een auditregel per aanvraag. */
+  async #eerderVerbruik(
+    opslag: Inkomenswerkopslag,
+    consulent: Inkomensmedewerker,
+    { id, persoon }: EigenAanvraag,
+    begin: Kalenderdatum,
+  ): Promise<readonly EerderVerbruik[]> {
+    const periode = (await opslag.draagkrachtperioden(persoon)).find((p) => p.begin === begin);
+    const andere = (periode?.verbruik ?? []).filter((v) => v.aanvraag !== id);
+    const gezien: EerderVerbruik[] = [];
+    for (const nummer of new Set(andere.map((v) => v.aanvraag))) {
+      const eigen = await eigenAanvraag(opslag, consulent, nummer);
+      if (eigen === undefined) continue;
+      gezien.push(...andere.filter((v) => v.aanvraag === nummer).map((v) => ({ ...v, zaaknummer: eigen.zaaknummer })));
+      await opslag.schrijfAudit(auditregelVanMedewerker(consulent, 'raadplegen', nummer, BEOORDELEN, DRAAGKRACHT));
+    }
+    return gezien;
   }
 
   #vandaag(): Kalenderdatum {
@@ -141,7 +190,7 @@ export class BijstandBerekenen {
 async function rekenNu(
   opslag: Inkomenswerkopslag,
   aanvraag: Inkomensaanvraag,
-  { andereKosten, eerdereKosten }: Opgave,
+  { andereKosten, eerdereKosten, verlaging }: Opgave,
   vandaag: Kalenderdatum,
 ): Promise<Rekenpoging | InkomensstandPastNiet> {
   const { buitenDeRoute, uitkomst } = await leesBeoordeling(opslag, aanvraag, vandaag);
@@ -151,9 +200,16 @@ async function rekenNu(
     aanvraag,
     await opslag.feiten(aanvraag.id),
     await opslag.parameters(),
-    { andereKosten, eerdereKosten },
+    await opslag.draagkrachtperioden(aanvraag.persoon),
+    { andereKosten, eerdereKosten, verlaging },
     vandaag,
   );
+}
+
+export interface GelezenBerekening extends BewaardeBerekening {
+  readonly verouderd: boolean;
+  /** Zie `BerekeningVoorDeConsulent`. */
+  readonly draagkrachtNu: Centen | null;
 }
 
 /** De laatste vastgelegde berekening, en of wie nu rekent iets anders krijgt. Ook het besluit rust hierop (R-068). */
@@ -161,14 +217,22 @@ export async function leesBerekening(
   opslag: Inkomenswerkopslag,
   aanvraag: Inkomensaanvraag,
   vandaag: Kalenderdatum,
-): Promise<(BewaardeBerekening & { readonly verouderd: boolean }) | undefined> {
+): Promise<GelezenBerekening | undefined> {
   const laatste = await opslag.laatsteBerekening(aanvraag.id);
   if (laatste === undefined) return undefined;
+  // Een besluit staat vast, en verbruikte zelf draagkracht: opnieuw rekenen zegt dan niets meer. Een tweede besluit komt met stap I8.
+  if (await opslag.heeftBesluit(aanvraag.id)) return { ...laatste, verouderd: false, draagkrachtNu: null };
   const nu = await rekenNu(opslag, aanvraag, laatste.berekening.invoer, vandaag);
   const kloptNog =
     !(nu instanceof Error) &&
     nu.soort === 'berekend' &&
     nu.feiten.join() === laatste.feiten.join() &&
     isGelijk(nu.berekening, laatste.berekening);
-  return { ...laatste, verouderd: !kloptNog };
+  const draagkrachtNu =
+    !(nu instanceof Error) &&
+    nu.soort === 'berekend' &&
+    !isZelfdeLopende(nu.berekening.lopend, laatste.berekening.lopend)
+      ? nu.berekening.draagkrachtNogOver
+      : null;
+  return { ...laatste, verouderd: !kloptNog, draagkrachtNu };
 }

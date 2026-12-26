@@ -89,6 +89,12 @@ describe('migratie 0086: de audit per domein', () => {
     expect(rows.map((r) => r.recht)).toEqual([
       'audit INSERT',
       'audit SELECT',
+      'draagkrachtperiode INSERT',
+      'draagkrachtperiode SELECT',
+      'draagkrachtvaststelling INSERT',
+      'draagkrachtvaststelling SELECT',
+      'draagkrachtverbruik INSERT',
+      'draagkrachtverbruik SELECT',
       // Alleen de kolom met het team van Inkomen (migratie 0089).
       'gemeente_instelling SELECT',
       'herkomst INSERT',
@@ -104,6 +110,8 @@ describe('migratie 0086: de audit per domein', () => {
       'inkomensberekening SELECT',
       'inkomensberekening_andere_kosten INSERT',
       'inkomensberekening_andere_kosten SELECT',
+      'inkomensberekening_draagkracht INSERT',
+      'inkomensberekening_draagkracht SELECT',
       'inkomensberekening_feit INSERT',
       'inkomensberekening_feit SELECT',
       'inkomensberekening_parameter INSERT',

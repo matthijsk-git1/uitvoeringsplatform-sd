@@ -191,8 +191,8 @@ en het beleid op het beheerscherm Inrichting komen met I10; tot dan staan ze bij
   2026-12-26).
 - I4 bestaat uit vier: eerst de tabellen en de API; daarna het besluit van de Raad als document; daarna de bevestiging in het postvak; daarna het scherm in het portaal, in de nieuwe stijl. Later alsnog instemmen
   met berichten via het portaal komt met I6: tot dan is er na de bevestiging geen bericht.
-- De draagkrachtperiode, de vaststelling en het verbruik (ADR-0048, aanvulling 2026-12-26) komen in de database met het besluit, in I6: zonder besluit verbruikt er niets, en opent elke aanvraag haar
-  eigen periode. Ook het commando dat elke bewaarde berekening narekent (ADR-0048) komt met I6, want dan rust er voor het eerst een besluit op. Welk doel bij zijn auditregels hoort, is dan nog te
+- De draagkrachtperiode, de vaststelling en het verbruik (ADR-0048, aanvulling 2026-12-26) staan in de database sinds I6 (deel 6c, migratie 0098): zonder besluit verbruikt er niets, en opent elke aanvraag
+  haar eigen periode. Ook het commando dat elke bewaarde berekening narekent (ADR-0048) komt met I6, want dan rust er voor het eerst een besluit op. Welk doel bij zijn auditregels hoort, is dan nog te
   kiezen. Tot dan toetsen `bijstandsberekening.test.ts` en `inkomenswerk.integratie.test.ts` dat narekenen hetzelfde geeft. [P]
 - I6 bestaat uit meer delen, elk een pull request [P]: 6a het besluit voorbereiden en aanbieden, in de API; 6b vaststellen en terugsturen; 6c de draagkrachtperiode en het verbruik; 6d bekendmaken, met
   later alsnog instemmen met het portaal; 6e de schermen, met het scenario waarin wordt gerekend. De functie en het mandaatbesluit voor Inkomen komen met 6a in het inrichtingsbestand, en staan op het

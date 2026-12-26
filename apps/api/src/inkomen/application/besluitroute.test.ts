@@ -64,6 +64,7 @@ async function klaarVoorEenBesluit(inkomen: number, bijstand: number): Promise<v
   await new BijstandBerekenen(opslag, () => NU).legVast(IVO, 'IA-1', {
     andereKosten: [],
     eerdereKosten: null,
+    verlaging: null,
     gezien: 0,
     bijstand: centen(bijstand),
   });
@@ -303,6 +304,7 @@ describe('vaststellen en terugsturen (R-068)', () => {
     expect(audit()).toEqual([
       ['u-ines', 'raadplegen', 'inkomensbesluit', 'IA-1', BESLISSEN],
       ['u-ines', 'raadplegen', 'inkomensbesluit', 'IA-1', BESLISSEN],
+      ['u-ines', 'verbruiken', 'inkomensdraagkracht', 'IA-1/1', BESLISSEN],
       ['u-ines', 'vaststellen', 'inkomensbesluit', 'IA-1/1', BESLISSEN],
     ]);
     expect(await besluiten.lijst(INES)).toEqual([]);
@@ -328,7 +330,7 @@ describe('vaststellen en terugsturen (R-068)', () => {
     await expect(voorbereiden.slaOp(IVO, 'IA-1', op({ gezien: 1 }))).rejects.toEqual(vast);
     await expect(new BijstandBeoordelen(opslag, () => NU).slaOp(IVO, 'IA-1', 1, ALLES_JA)).rejects.toEqual(vast);
     const rekenen = new BijstandBerekenen(opslag, () => NU);
-    const opnieuw = { andereKosten: [], eerdereKosten: null, gezien: 1, bijstand: centen(4_996) };
+    const opnieuw = { andereKosten: [], eerdereKosten: null, verlaging: null, gezien: 1, bijstand: centen(4_996) };
     await expect(rekenen.legVast(IVO, 'IA-1', opnieuw)).rejects.toEqual(vast);
     const aanvullen = new BijstandAanvullen(
       opslag,

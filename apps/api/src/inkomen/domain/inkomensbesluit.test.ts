@@ -25,13 +25,18 @@ import {
   voorstelUit,
 } from './inkomensbesluit.js';
 import { HEUVELSTAD, VLIETDORP } from './parameters.testhulp.js';
+import type { VastgesteldePeriode } from './draagkrachtperiode.js';
 import type { Parameterrij } from './parameters.js';
 
 // R-068 Het besluit (docs/context/inkomen/regels.md; ADR-0047).
 const AANGEVRAAGD = kalenderdatum('2027-02-08');
 const REKENEN: Beoordelingsuitkomst = { uitkomst: 'rekenen' };
 
-function reken(invoer: Partial<Bijstandsinvoer>, rijen: readonly Parameterrij[] = VLIETDORP): Bijstandsberekening {
+function reken(
+  invoer: Partial<Bijstandsinvoer>,
+  rijen: readonly Parameterrij[] = VLIETDORP,
+  perioden: readonly VastgesteldePeriode[] = [],
+): Bijstandsberekening {
   const poging = berekenAanvraag(
     {
       noodzakelijkeKosten: centen(42_400),
@@ -39,10 +44,12 @@ function reken(invoer: Partial<Bijstandsinvoer>, rijen: readonly Parameterrij[] 
       vermogen: { bovenDeGrens: false, getoondeGrens: centen(826_500) },
       andereKosten: [],
       eerdereKosten: null,
+      verlaging: null,
       ...invoer,
     },
     AANGEVRAAGD,
     rijen,
+    perioden,
   );
   if (poging.soort !== 'berekend') throw new Error(poging.soort);
   return poging.berekening;
@@ -237,6 +244,43 @@ describe('de tekst van het besluit', () => {
       { stap: 'Dit deel betaalt u zelf', uitkomst: '€ 374,04' },
       { stap: 'Dit blijft over', uitkomst: '€ 49,96' },
     ]);
+  });
+
+  it('V-I22: binnen een lopende periode staat er wat eerder is vastgesteld en wat er nog over is', () => {
+    const perioden = [
+      {
+        ...V_I3.periode,
+        vaststelling: 1,
+        bedrag: centen(37_404),
+        verbruik: [{ aanvraag: 'IA-1', bedrag: centen(10_500), herkomst: null }],
+      },
+    ];
+    const DAGEN = 'voor 1 februari 2027 tot en met 31 januari 2028';
+    expect(schrijf(reken({ maandinkomen: centen(180_000) }, VLIETDORP, perioden)).berekening).toEqual([
+      { stap: `Wat u volgens een eerder besluit zelf kunt betalen, ${DAGEN}`, uitkomst: '€ 374,04' },
+      { stap: 'Daarvan ging al op aan eerdere kosten', uitkomst: '€ 105,00' },
+      { stap: 'Dit is er nog over', uitkomst: '€ 269,04' },
+      { stap: 'Uw eigen bijdrage voor de advocaat', uitkomst: '€ 424,00' },
+      { stap: 'Dit deel betaalt u zelf', uitkomst: '€ 269,04' },
+      { stap: 'Dit blijft over', uitkomst: '€ 154,96' },
+    ]);
+    const lager = schrijf(reken({ maandinkomen: centen(175_766), verlaging: 'Verzoek' }, VLIETDORP, perioden));
+    expect(lager.berekening.map((s) => s.stap.split(',')[0])).toEqual([
+      'Wat u volgens een eerder besluit zelf kunt betalen',
+      'Uw inkomen per maand',
+      'Dit deel telt niet mee: 120% van de bijstandsnorm van € 1.448',
+      'Wat u daarboven heeft',
+      'Wat u uit uw inkomen kunt betalen: 50% daarvan',
+      'Wat u uit uw vermogen kunt betalen: alles boven € 8.265',
+      'Samen',
+      'Wij rekenen op uw verzoek met het lagere bedrag',
+      'Daarvan ging al op aan eerdere kosten',
+      'Dit is er nog over',
+      'Uw eigen bijdrage voor de advocaat',
+      'Dit deel betaalt u zelf',
+      'Dit blijft over',
+    ]);
+    expect(JSON.stringify(lager)).not.toMatch(/IA-1|Verzoek/);
   });
 
   it('een halve cent in een tussenstap blijft staan, en andere kosten staan erbij zonder waar ze uit blijken', () => {

@@ -6,11 +6,12 @@ import type { Schema } from '../../../database/schema.js';
 // (`archief/adapters/database/persoon-in-gebruik.ts`).
 
 /** Elke kolom van Inkomen die naar een persoon verwijst; een integratietest legt de lijst naast de database. */
-export const INKOMEN_VERWIJZINGEN_NAAR_PERSOON = ['inkomensaanvraag.persoon'] as const;
+export const INKOMEN_VERWIJZINGEN_NAAR_PERSOON = ['inkomensaanvraag.persoon', 'draagkrachtperiode.persoon'] as const;
 
 export async function inkomenKentPersoon(trx: Transaction<Schema>, persoon: string): Promise<boolean> {
   const { rows } = await sql<{ kent: boolean }>`
-    select exists (select 1 from inkomensaanvraag where persoon = ${persoon}) as kent`.execute(trx);
+    select exists (select 1 from inkomensaanvraag where persoon = ${persoon})
+      or exists (select 1 from draagkrachtperiode where persoon = ${persoon}) as kent`.execute(trx);
   // Alleen een uitdrukkelijk nee telt als nee: bij twijfel blijft de persoon.
   return rows[0]?.kent !== false;
 }

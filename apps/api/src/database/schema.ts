@@ -82,6 +82,10 @@ export interface Schema {
   inkomensaanbieding: InkomensaanbiedingTabel;
   inkomensbesluit: InkomensbesluitTabel;
   inkomensterugsturing: InkomensterugsturingTabel;
+  draagkrachtperiode: DraagkrachtperiodeTabel;
+  draagkrachtvaststelling: DraagkrachtvaststellingTabel;
+  draagkrachtverbruik: DraagkrachtverbruikTabel;
+  inkomensberekening_draagkracht: InkomensberekeningDraagkrachtTabel;
   vernietigingsoordeel: VernietigingsoordeelTabel;
   vernietigingsverklaring: VernietigingsverklaringTabel;
   te_vernietigen_object: TeVernietigenObjectTabel;
@@ -609,6 +613,60 @@ export interface InkomensterugsturingTabel {
   /** Intern ID van de inkomensbesluitvormer. */
   actor: ColumnType<string, string, never>;
   tijdstip: ColumnType<Date, string, never>;
+}
+
+/** Een periode waarvoor de draagkracht van een inwoner vaststaat (R-065; migratie 0098). */
+export interface DraagkrachtperiodeTabel {
+  persoon: ColumnType<string, string, never>;
+  vanaf: ColumnType<string, string, never>;
+  /** De laatste dag. */
+  tot_en_met: ColumnType<string, string, never>;
+}
+
+/** Hoeveel draagkracht; een volgende vaststelling is altijd lager (migratie 0098). Bedrag en reden nooit loggen. */
+export interface DraagkrachtvaststellingTabel {
+  persoon: ColumnType<string, string, never>;
+  vanaf: ColumnType<string, string, never>;
+  volgnummer: ColumnType<number, number, never>;
+  /** In centen. */
+  bedrag: ColumnType<number, number, never>;
+  /** Waarom ze omlaag ging; null bij de eerste. */
+  reden: ColumnType<string | null, string | null, never>;
+  /** De berekening waar ze uit komt. */
+  aanvraag: ColumnType<string, string, never>;
+  berekening: ColumnType<number, number, never>;
+  /** Intern ID van de inkomensbesluitvormer. */
+  actor: ColumnType<string, string, never>;
+  tijdstip: ColumnType<Date, string, never>;
+}
+
+/** Wat een vastgesteld besluit van de draagkracht verbruikte (migratie 0098). Bedrag en herkomst nooit loggen. */
+export interface DraagkrachtverbruikTabel {
+  aanvraag: ColumnType<string, string, never>;
+  /** Het volgnummer van het besluit. */
+  besluit: ColumnType<number, number, never>;
+  /** 0 voor de kosten van de aanvraag zelf; vanaf 1 andere bijzondere kosten. */
+  nummer: ColumnType<number, number, never>;
+  persoon: ColumnType<string, string, never>;
+  vanaf: ColumnType<string, string, never>;
+  /** In centen. */
+  bedrag: ColumnType<number, number, never>;
+  /** Waar andere kosten uit blijken; null bij nummer 0. */
+  herkomst: ColumnType<string | null, string | null, never>;
+}
+
+/** Waarmee een berekening binnen een lopende periode rekende (migratie 0098). */
+export interface InkomensberekeningDraagkrachtTabel {
+  aanvraag: ColumnType<string, string, never>;
+  berekening: ColumnType<number, number, never>;
+  persoon: ColumnType<string, string, never>;
+  vanaf: ColumnType<string, string, never>;
+  /** Het volgnummer van de vaststelling die toen gold. */
+  vaststelling: ColumnType<number, number, never>;
+  /** Het eerdere verbruik, in centen. */
+  verbruikt: ColumnType<number, number, never>;
+  /** Waarom de inwoner om een lagere draagkracht vroeg, of null. */
+  verlaging: ColumnType<string | null, string | null, never>;
 }
 
 /** Een versie die ter vaststelling is aangeboden, met wie er toen namens de gemeente ondertekende (migratie 0096). */

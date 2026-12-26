@@ -5,10 +5,11 @@ import type { BewaardeBerekening, NieuweBerekening, Vastgelegd } from '../../app
 import { vermogenUit } from '../../application/rekeninvoer.js';
 import { type Centen, centen } from '../../domain/centen.js';
 import type { Bijstandsberekening } from '../../domain/bijstandsberekening.js';
-import { nieuwePeriode } from '../../domain/draagkrachtperiode.js';
+import { geldendeDraagkracht, nieuwePeriode } from '../../domain/draagkrachtperiode.js';
 import type { Feitsoort, VastgelegdFeit } from '../../domain/inkomensfeit.js';
 import type { Parameterrij, Parameterset } from '../../domain/parameters.js';
 import type { Drempeluitkomst } from '../../domain/rekenregels.js';
+import { leesLopendeDraagkracht, schrijfLopendeDraagkracht } from './draagkracht-opslag.js';
 import { leesFeiten } from './inkomens-opslag.js';
 import { uitLijst } from './uit-lijst.js';
 import { leesParameters } from './parameters.js';
@@ -57,6 +58,7 @@ export async function schrijfBerekening(
       ),
     )
     .execute();
+  await schrijfLopendeDraagkracht(trx, aanvraag, volgnummer, berekening);
   if (invoer.andereKosten.length > 0) {
     await trx
       .insertInto('inkomensberekening_andere_kosten')
@@ -106,6 +108,8 @@ export async function leesLaatsteBerekening(
     .orderBy('nummer')
     .execute();
 
+  const { lopend, verlaging } = await leesLopendeDraagkracht(trx, aanvraag, rij.volgnummer);
+  const draagkracht = centen(rij.draagkracht);
   const berekening: Bijstandsberekening = {
     regels: rij.regels,
     invoer: {
@@ -117,9 +121,13 @@ export async function leesLaatsteBerekening(
         rij.eerdere_kosten === null || rij.eerdere_kosten_herkomst === null
           ? null
           : { bedrag: centen(rij.eerdere_kosten), herkomst: rij.eerdere_kosten_herkomst },
+      verlaging,
     },
     parameters,
-    periode: nieuwePeriode(kalenderdatum(rij.datum_van_ontvangst), parameters.draagkrachtperiode.waarde),
+    periode: lopend
+      ? { begin: lopend.begin, einde: lopend.einde }
+      : nieuwePeriode(kalenderdatum(rij.datum_van_ontvangst), parameters.draagkrachtperiode.waarde),
+    lopend,
     stappen: {
       uitVermogen: centen(rij.uit_vermogen),
       // pg levert bigint als tekst; elke waarde past precies in een gewoon getal, want zo kwam ze erin.
@@ -128,7 +136,8 @@ export async function leesLaatsteBerekening(
       uitInkomenVoorAfronden: rij.uit_inkomen_voor_afronden,
       uitInkomen: centen(rij.uit_inkomen),
     },
-    draagkracht: centen(rij.draagkracht),
+    draagkracht,
+    geldendeDraagkracht: geldendeDraagkracht(draagkracht, lopend, verlaging !== null),
     draagkrachtNogOver: centen(rij.draagkracht_nog_over),
     zelfTeDragen: centen(rij.zelf_te_dragen),
     bijstand: centen(rij.bijstand),

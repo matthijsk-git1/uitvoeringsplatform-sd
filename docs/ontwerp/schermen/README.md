@@ -1478,6 +1478,10 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Bijzondere bijstand berekenen, Ook met de eerdere kosten onder de drempel: de gemeente kan weigeren, en hoeft dat niet](werkplek/bijstand-berekening--onder-de-drempel.png)
 
+#### Er loopt al een draagkrachtperiode: wat ervan over is telt, en op verzoek kan de draagkracht omlaag
+
+![Bijzondere bijstand berekenen, Er loopt al een draagkrachtperiode: wat ervan over is telt, en op verzoek kan de draagkracht omlaag](werkplek/bijstand-berekening--lopende-periode.png)
+
 #### Andere kosten toegevoegd zonder bedrag: de fout bij het veld, en er is niet gerekend
 
 ![Bijzondere bijstand berekenen, Andere kosten toegevoegd zonder bedrag: de fout bij het veld, en er is niet gerekend](werkplek/bijstand-berekening--andere-kosten-fout.png)
@@ -1493,6 +1497,10 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 #### Na het vastleggen veranderde er iets: dat staat erbij, en de berekening blijft staan
 
 ![Bijzondere bijstand berekenen, Na het vastleggen veranderde er iets: dat staat erbij, en de berekening blijft staan](werkplek/bijstand-berekening--verouderd.png)
+
+#### Een ander besluit verbruikte daarna draagkracht: hoeveel er nog over is, en waar het bleef
+
+![Bijzondere bijstand berekenen, Een ander besluit verbruikte daarna draagkracht: hoeveel er nog over is, en waar het bleef](werkplek/bijstand-berekening--draagkracht-veranderd.png)
 
 ### Contactmoment
 

@@ -4,7 +4,7 @@ import { dagInNederland } from '../../kalender/domain/dag-in-nederland.js';
 import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { type Beslissing, beslissingOver } from '../domain/aanvulling.js';
 import type { Beoordeling } from '../domain/beoordeling.js';
-import type { Bijstandsberekening } from '../domain/bijstandsberekening.js';
+import { type Bijstandsberekening, nieuweVaststelling, verbruikBij } from '../domain/bijstandsberekening.js';
 import { besluitkenmerk, type Besluittekst, redenNietBesluiten, terugstuurfout } from '../domain/inkomensbesluit.js';
 import { opBeslisdatum } from '../domain/toewijzen.js';
 import { InkomensaanvraagNietGevonden } from './aanvrager.js';
@@ -15,7 +15,8 @@ import {
   inwonerVan,
   toonDocument,
 } from './bijstand-behandelen.js';
-import { InkomensinvoerGeweigerd, InkomensstandPastNiet } from './bijstand-beoordelen.js';
+import { DraagkrachtVeranderd, InkomensinvoerGeweigerd, InkomensstandPastNiet } from './bijstand-beoordelen.js';
+import { DRAAGKRACHT } from './bijstand-berekenen.js';
 import { type Werkuitkomst, werkOnderLock } from './eigen-aanvraag.js';
 import {
   BESLUIT,
@@ -173,8 +174,34 @@ export class Bijstandsbesluiten {
         programmaversie: this.programmaversie,
         rol: ROL,
       });
+      await this.#verbruikDraagkracht(opslag, besluitvormer, aanvraag, overzicht);
       return { klaar: { id, kenmerk, dagtekening } };
     });
+  }
+
+  /** In dezelfde transactie als het besluit: de periode als die er nog niet is, en wat dit besluit ervan verbruikt (R-065). Een concept verbruikt niets. */
+  async #verbruikDraagkracht(
+    opslag: Inkomenswerkopslag,
+    besluitvormer: Inkomensmedewerker,
+    { id, persoon }: AanvraagMetToewijzing,
+    { berekening, rustOp, concept }: Besluitoverzicht,
+  ): Promise<void> {
+    if (berekening === null || rustOp.berekening === null || concept === undefined) return;
+    const { kern } = concept;
+    await opslag.voegDraagkrachtverbruikToe({
+      aanvraag: id,
+      persoon,
+      periode: berekening.periode,
+      besluit: EERSTE_BESLUIT,
+      berekening: rustOp.berekening,
+      vaststelling: nieuweVaststelling(berekening),
+      eigenKosten: verbruikBij(berekening, kern.soort === 'toekenning' ? kern.bedrag : null),
+      andereKosten: berekening.invoer.andereKosten,
+      actor: besluitvormer.id,
+      tijdstip: this.nu(),
+    });
+    const object = `${id}/${EERSTE_BESLUIT}`;
+    await opslag.schrijfAudit(auditregelVanMedewerker(besluitvormer, 'verbruiken', object, DOEL, DRAAGKRACHT));
   }
 
   /** Terug naar de consulent, met waarom. De beslistermijn loopt door. */
@@ -214,6 +241,7 @@ export class Bijstandsbesluiten {
     if (stand === 'vastgesteld') return { weigering: new InkomensstandPastNiet('besluit vastgesteld') };
     if (stand === 'teruggestuurd') return { weigering: new InkomensstandPastNiet('teruggestuurd') };
     if (stand !== 'wacht op vaststellen' || concept === undefined) {
+      if (overzicht.draagkrachtNu !== null) return { weigering: new DraagkrachtVeranderd(overzicht.draagkrachtNu) };
       if (overzicht.veranderd) return { weigering: new InkomensstandPastNiet('onderbouwing veranderd') };
       const reden = overzicht.inrichtingVeranderd ? 'inrichting veranderd' : 'besluit veranderd';
       return { weigering: new InkomensstandPastNiet(reden) };
@@ -254,6 +282,10 @@ export class Bijstandsbesluiten {
       regel,
       handeling,
       async (opslag) => {
+        // De inwoner van een aanvraag verandert nooit. Eerst zijn lock, dan die op de aanvraag: twee besluiten over dezelfde inwoner wachten op elkaar.
+        const persoon = heeftDoel(besluitvormer, ROL, DOEL) ? (await opslag.aanvraag(id))?.persoon : undefined;
+        if (persoon === undefined) return { weigering: new InkomensaanvraagNietGevonden() };
+        await opslag.vergrendelInwoner(persoon);
         await opslag.vergrendelAanvraag(id);
         return this.#aangeboden(opslag, besluitvormer, id);
       },

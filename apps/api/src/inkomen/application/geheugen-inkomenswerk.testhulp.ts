@@ -24,6 +24,7 @@ import type {
   EerdereMelding,
   Inkomensaanbieding,
   Inkomensterugsturing,
+  NieuwDraagkrachtverbruik,
   NieuwInkomensbesluit,
   Inkomenswerkopslag,
   Inkomenswerktransacties,
@@ -73,6 +74,7 @@ export class GeheugenInkomenswerk implements Inkomenswerktransacties {
   aanbiedingen: (Vastgelegd & Inkomensaanbieding)[] = [];
   terugsturingen: (Vastgelegd & Inkomensterugsturing)[] = [];
   besluiten: (Vastgelegd & NieuwInkomensbesluit)[] = [];
+  draagkracht: (Vastgelegd & NieuwDraagkrachtverbruik)[] = [];
   /** Het laatste nummer uit de reeks; een mislukte transactie geeft het niet terug. */
   kenmerknummer = 0;
   /** Namens wie de gemeente over bijstand besluit; synthetisch. */
@@ -104,6 +106,7 @@ export class GeheugenInkomenswerk implements Inkomenswerktransacties {
       aanbiedingen: [...this.aanbiedingen],
       terugsturingen: [...this.terugsturingen],
       besluiten: [...this.besluiten],
+      draagkracht: [...this.draagkracht],
       aanvulverzoeken: [...this.aanvulverzoeken],
       ontvangsten: [...this.ontvangsten],
       berichten: [...this.berichten],
@@ -167,6 +170,12 @@ export class GeheugenInkomenswerk implements Inkomenswerktransacties {
         });
     return {
       vergrendelTeam: (team) => vergrendel(`team ${team}`),
+      vergrendelInwoner: async (persoon) => {
+        // Andersom kan een deadlock geven (ADR-0048).
+        if (alles().some((a) => sloten.has(a.id)))
+          throw new Error('de lock op de inwoner komt vóór die op een aanvraag');
+        await vergrendel(`inwoner ${persoon}`);
+      },
       vergrendelAanvraag: vergrendel,
       aanvraag: async (id) => alles().find((a) => a.id === id),
       aanvragenBij: async (consulent) => alles().filter((a) => a.toewijzing?.consulent === consulent),
@@ -221,6 +230,30 @@ export class GeheugenInkomenswerk implements Inkomenswerktransacties {
       voegBerekeningToe: async (vastgelegd, berekening) => {
         eis(vastgelegd.aanvraag);
         this.berekeningen.push({ ...vastgelegd, ...berekening });
+      },
+      draagkrachtperioden: async (persoon) => {
+        const vanHaar = this.draagkracht.filter((d) => d.persoon === persoon);
+        return [...new Set(vanHaar.map((d) => d.periode.begin))].map((begin) => {
+          const bij = vanHaar.filter((d) => d.periode.begin === begin);
+          const laatste = bij.flatMap((d) => d.vaststelling ?? []).at(-1);
+          const einde = bij[0]?.periode.einde;
+          if (laatste === undefined || einde === undefined) throw new Error('een periode zonder vaststelling');
+          return {
+            begin,
+            einde,
+            vaststelling: laatste.volgnummer,
+            bedrag: laatste.bedrag,
+            verbruik: bij.flatMap(({ aanvraag, eigenKosten, andereKosten }) => [
+              { aanvraag, bedrag: eigenKosten, herkomst: null },
+              ...andereKosten.map((k) => ({ aanvraag, ...k })),
+            ]),
+          };
+        });
+      },
+      voegDraagkrachtverbruikToe: async (verbruik) => {
+        eis(`inwoner ${verbruik.persoon}`);
+        eis(verbruik.aanvraag);
+        this.draagkracht.push(verbruik);
       },
       ondertekening: async () => this.ondertekening,
       besluitstukken: async (aanvraag, volgnummer) => {

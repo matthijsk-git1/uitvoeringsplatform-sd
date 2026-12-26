@@ -12,7 +12,11 @@ import { GeenInwoner } from '../../../personen/application/inwoner.js';
 import { InkomensaanvraagNietGevonden } from '../../application/aanvrager.js';
 import { InkomensdocumentGeweigerd } from '../../application/inkomensdocument-toevoegen.js';
 import { BijstandsaanvraagGeweigerd } from '../../application/bijstand-aanvragen.js';
-import { InkomensinvoerGeweigerd, InkomensstandPastNiet } from '../../application/bijstand-beoordelen.js';
+import {
+  DraagkrachtVeranderd,
+  InkomensinvoerGeweigerd,
+  InkomensstandPastNiet,
+} from '../../application/bijstand-beoordelen.js';
 import { InkomensbesluitOnvolledig } from '../../application/bijstandsbesluit-voorbereiden.js';
 import { GeenInkomensrol } from '../../application/inkomensmedewerker.js';
 import { ToewijzenGeweigerd, ToewijzingVeranderd } from '../../application/inkomenswerk-verdelen.js';
@@ -34,6 +38,10 @@ const metReden = (Soort: new (antwoord: object | string) => HttpException, fout:
 function alsHttpFout(fout: unknown): unknown {
   if (fout instanceof GeenInwoner || fout instanceof GeenInkomensrol) return new ForbiddenException();
   if (fout instanceof InkomensaanvraagNietGevonden) return new NotFoundException();
+  if (fout instanceof DraagkrachtVeranderd) {
+    const { draagkrachtNogOver, reden } = fout;
+    return new ConflictException({ statusCode: 409, message: fout.message, reden, draagkrachtNogOver });
+  }
   if (
     fout instanceof InzendingAlOntvangen ||
     fout instanceof ToewijzingVeranderd ||

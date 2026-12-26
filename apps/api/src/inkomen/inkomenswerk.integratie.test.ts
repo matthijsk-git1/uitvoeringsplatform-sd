@@ -16,7 +16,7 @@ import { InkomensaanvraagNietGevonden } from './application/aanvrager.js';
 import { BijstandAanvullen } from './application/bijstand-aanvullen.js';
 import { BijstandBehandelen } from './application/bijstand-behandelen.js';
 import { BijstandBerekenen } from './application/bijstand-berekenen.js';
-import { BijstandBeoordelen, InkomensstandPastNiet } from './application/bijstand-beoordelen.js';
+import { BijstandBeoordelen, DraagkrachtVeranderd, InkomensstandPastNiet } from './application/bijstand-beoordelen.js';
 import { Bijstandsbesluiten } from './application/bijstandsbesluiten.js';
 import { BijstandsbesluitVoorbereiden } from './application/bijstandsbesluit-voorbereiden.js';
 import type { Inkomensmedewerker } from './application/inkomensmedewerker.js';
@@ -46,6 +46,7 @@ let teams: TeamsBeheren;
 
 let team: string;
 let aanvraag: string;
+let persoon: string;
 let IVO: Inkomensmedewerker;
 let IMRE: Inkomensmedewerker;
 let TESSA: Inkomensmedewerker;
@@ -89,7 +90,7 @@ beforeEach(async () => {
   TESSA = wie('tessa', 'inkomensteamleider');
   INES = wie('ines', 'inkomensbesluitvormer');
   await beheer.transaction().execute(async (trx) => {
-    ({ team, aanvraag } = await zetBijstandsaanvraagKlaar(trx, run));
+    ({ team, aanvraag, persoon } = await zetBijstandsaanvraagKlaar(trx, run));
     await trx
       .insertInto('teamlid')
       .values([IVO, IMRE, TESSA].map((m) => ({ team, medewerker: m.id, rol: m.rollen[0] ?? '' })))
@@ -322,7 +323,7 @@ describe('bijzondere bijstand verdelen en behandelen op een echte database', () 
   });
 
   describe('rekenen (R-065 tot en met R-067)', () => {
-    const NIETS = { andereKosten: [], eerdereKosten: null };
+    const NIETS = { andereKosten: [], eerdereKosten: null, verlaging: null };
     const verzoek = { bekendOp: kalenderdatum('2027-02-22'), vervangt: null };
 
     /** V-I3: een inkomen van € 1.800,00 en een eigen bijdrage van € 424,00, en elke vraag met ja beantwoord. */
@@ -514,6 +515,72 @@ describe('bijzondere bijstand verdelen en behandelen op een echte database', () 
         [null, 'besluit vastgesteld'],
         ['onderbouwing veranderd', null],
       ]).toContainEqual(redenen);
+    });
+
+    describe('V-I22: twee aanvragen in één draagkrachtperiode', () => {
+      let eerste: string;
+      /** Van dezelfde inwoner twee aanvragen, elk aangeboden met alle draagkracht. Vanaf hier is `aanvraag` de tweede. */
+      async function biedTweeAan() {
+        nu = '2027-06-28T10:00:00.000Z';
+        await biedAan();
+        eerste = aanvraag;
+        const run = randomUUID().slice(0, 8);
+        ({ aanvraag } = await beheer
+          .transaction()
+          .execute((trx) => zetBijstandsaanvraagKlaar(trx, run, { team, persoon, dag: '2027-06-14' })));
+        await biedAan();
+      }
+      const verbruik = () =>
+        beheer
+          .selectFrom('draagkrachtverbruik')
+          .select(['aanvraag', 'nummer', 'bedrag'])
+          .where('persoon', '=', persoon)
+          .orderBy('aanvraag')
+          .orderBy('nummer')
+          .execute();
+
+      it('tegelijk vastgesteld: er slaagt er één, en de ander hoort hoeveel er over is', async () => {
+        await biedTweeAan();
+        const uitkomsten = await Promise.allSettled([
+          besluiten.stelVast(INES, eerste, 1),
+          besluiten.stelVast(INES, aanvraag, 1),
+        ]);
+        const [gelukt] = uitkomsten.flatMap((u) => (u.status === 'fulfilled' ? [u.value.id] : []));
+        expect(uitkomsten.flatMap((u) => (u.status === 'rejected' ? [u.reason as unknown] : []))).toEqual([
+          new DraagkrachtVeranderd(centen(0)),
+        ]);
+        expect(await verbruik()).toEqual([{ aanvraag: gelukt, nummer: 0, bedrag: 37_404 }]);
+      });
+
+      it('opnieuw gerekend komt de lopende periode precies zo terug, en is de berekening na te rekenen', async () => {
+        await biedTweeAan();
+        await besluiten.stelVast(INES, eerste, 1);
+        expect(await voorbereiden.inzien(IVO, aanvraag)).toMatchObject({ stand: 'concept', draagkrachtNu: 0 });
+        const andereKosten = [{ bedrag: centen(5_000), herkomst: 'Synthetische nota' }];
+        const opgave = { ...NIETS, andereKosten, gezien: 1, bijstand: centen(42_400) };
+        const na = await rekenen.legVast(IVO, aanvraag, opgave);
+        expect(na).toMatchObject({
+          verouderd: false,
+          draagkrachtNu: null,
+          eerderVerbruik: [{ aanvraag: eerste, bedrag: 37_404, herkomst: null }],
+          berekening: {
+            periode: { begin: '2027-02-01', einde: '2028-01-31' },
+            lopend: { vaststelling: 1, bedrag: 37_404, verbruikt: 37_404 },
+          },
+        });
+        if (na.berekening === null) throw new Error('geen berekening');
+        expect(rekenNa(na.berekening, kalenderdatum('2027-06-14'))).toEqual(na.berekening);
+
+        const rustOp = { beoordeling: 1, berekening: 2, feit: 5 };
+        const keuzes = { ...GEEN_KEUZES, motivering: 'Synthetische motivering' };
+        await voorbereiden.slaOp(IVO, aanvraag, { gezien: 1, rustOp, keuzes, aanbieden: true });
+        await besluiten.stelVast(INES, aanvraag, 2);
+        const regels = await verbruik();
+        expect(regels).toHaveLength(3);
+        expect(regels).toContainEqual({ aanvraag, nummer: 0, bedrag: 0 });
+        expect(regels).toContainEqual({ aanvraag, nummer: 1, bedrag: 5_000 });
+        expect(await rekenen.inzien(IVO, aanvraag)).toEqual(na);
+      });
     });
 
     it('terugsturen: de reden komt terug bij de consulent en staat niet in de audit', async () => {

@@ -16,7 +16,7 @@ const VLIETDORP = parseGemeente('vlietdorp', ['vlietdorp', 'heuvelstad']);
 const IVO: Inkomensmedewerker = { id: 'u-ivo', gemeente: VLIETDORP, rollen: ['inkomensconsulent'] };
 const BEOORDELEN = 'bijstand beoordelen';
 const NU = '2027-02-22T10:00:00.000Z';
-const NIETS = { andereKosten: [], eerdereKosten: null } as const;
+const NIETS = { andereKosten: [], eerdereKosten: null, verlaging: null } as const;
 
 let opslag: GeheugenInkomenswerk;
 let rekenen: BijstandBerekenen;

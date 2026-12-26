@@ -85,6 +85,10 @@ const TABELLEN: Readonly<Record<Domein, readonly string[]>> = {
     'inkomensaanbieding',
     'inkomensbesluit',
     'inkomensterugsturing',
+    'draagkrachtperiode',
+    'draagkrachtvaststelling',
+    'draagkrachtverbruik',
+    'inkomensberekening_draagkracht',
   ],
   wmo: [
     'melding',

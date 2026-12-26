@@ -2,6 +2,7 @@ import type { AuditRegel } from '../../audit/audittrail.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
 import { dagInNederland } from '../../kalender/domain/dag-in-nederland.js';
 import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
+import type { Centen } from '../domain/centen.js';
 import {
   type Besluitdeel,
   besluitfout,
@@ -55,6 +56,8 @@ export interface BesluitVoorDeConsulent extends Besluitkeuzes {
   readonly rustOp: Onderbouwing;
   /** Na het opslaan veranderde er iets waar het concept op rust: sla het opnieuw op. */
   readonly veranderd: boolean;
+  /** Dat komt door een ander besluit over deze inwoner: dit is er nu nog van de draagkracht over (V-I22). Anders null. */
+  readonly draagkrachtNu: Centen | null;
   /** Het concept was aangeboden, maar daarna wijzigde de gemeente wie er ondertekent: bied het opnieuw aan. */
   readonly inrichtingVeranderd: boolean;
   /** Heeft de gemeente voor Inkomen een functie en een mandaatbesluit ingesteld? Zonder kan aanbieden niet. */
@@ -81,6 +84,7 @@ export const BESLUIT_VOORBEREIDEN_VELDEN = [
   'voorstel',
   'rustOp',
   'veranderd',
+  'draagkrachtNu',
   'inrichtingVeranderd',
   'ingesteld',
   'ontbreekt',
@@ -169,6 +173,7 @@ export class BijstandsbesluitVoorbereiden {
       voorstel,
       rustOp: overzicht.rustOp,
       veranderd: overzicht.veranderd,
+      draagkrachtNu: overzicht.draagkrachtNu,
       inrichtingVeranderd: overzicht.inrichtingVeranderd,
       ingesteld: isIngesteld(overzicht.ondertekening),
       ontbreekt: ontbreektInBesluit(voorstel, keuzes),

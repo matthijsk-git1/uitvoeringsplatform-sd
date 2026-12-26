@@ -5,7 +5,9 @@ import type { OpenKennisgeving } from '../../kennisgeving/domain/kennisgeving.js
 import type { PersoonInHetKort } from '../../personen/application/personenopslag.js';
 import type { Aanvulverzoek, OntvangenStuk } from '../domain/aanvulling.js';
 import type { Beoordeling } from '../domain/beoordeling.js';
-import type { Bijstandsberekening } from '../domain/bijstandsberekening.js';
+import type { Bijstandsberekening, OpgegevenBedrag } from '../domain/bijstandsberekening.js';
+import type { Centen } from '../domain/centen.js';
+import type { Draagkrachtperiode, VastgesteldePeriode } from '../domain/draagkrachtperiode.js';
 import type { Besluitkern, Besluitkeuzes, Ondertekening, VastgesteldBesluit } from '../domain/inkomensbesluit.js';
 import type { Inkomensfeit, VastgelegdFeit } from '../domain/inkomensfeit.js';
 import type { Parameterrij } from '../domain/parameters.js';
@@ -95,6 +97,21 @@ export interface NieuwInkomensbesluit extends Besluitversie {
   readonly rol: string;
 }
 
+/** Wat een vastgesteld besluit met de draagkracht van de inwoner doet (R-065): alles samen, in de transactie van het besluit. */
+export interface NieuwDraagkrachtverbruik {
+  readonly persoon: string;
+  readonly periode: Draagkrachtperiode;
+  /** Het volgnummer van het besluit, en de berekening waar het op rust. */
+  readonly besluit: number;
+  readonly berekening: number;
+  /** Null als de vaststelling die er al stond, blijft gelden. */
+  readonly vaststelling: { readonly volgnummer: number; readonly bedrag: Centen; readonly reden: string | null } | null;
+  /** Wat de inwoner van de kosten van deze aanvraag zelf draagt. */
+  readonly eigenKosten: Centen;
+  /** Andere bijzondere kosten die de consulent opgaf. */
+  readonly andereKosten: readonly OpgegevenBedrag[];
+}
+
 export interface Besluitstukken {
   /** De laatste versie. */
   readonly concept: Besluitconcept | undefined;
@@ -140,6 +157,11 @@ export interface Inkomenswerkopslag extends Aanvullingenlezer {
    * vóór de lock op een aanvraag.
    */
   vergrendelTeam(team: string): Promise<void>;
+  /**
+   * De lock op de draagkracht van één inwoner (R-065; ADR-0048): twee aanvragen van dezelfde inwoner wachten daarop op elkaar. Altijd vóór de lock op een
+   * aanvraag.
+   */
+  vergrendelInwoner(persoon: string): Promise<void>;
   /** De lock op één aanvraag, vóór elke handeling die iets toevoegt (LES-0015). */
   vergrendelAanvraag(aanvraag: string): Promise<void>;
   aanvraag(id: string): Promise<AanvraagMetToewijzing | undefined>;
@@ -169,6 +191,10 @@ export interface Inkomenswerkopslag extends Aanvullingenlezer {
   voegBeoordelingToe(vastgelegd: Vastgelegd, versie: number, beoordeling: Beoordeling): Promise<void>;
   laatsteBerekening(aanvraag: string): Promise<BewaardeBerekening | undefined>;
   voegBerekeningToe(vastgelegd: Vastgelegd, berekening: NieuweBerekening): Promise<void>;
+  /** Elke periode waarvoor de draagkracht van deze inwoner is vastgesteld, met wat besluiten ervan verbruikten. */
+  draagkrachtperioden(persoon: string): Promise<readonly VastgesteldePeriode[]>;
+  /** Hoort bij een besluit dat er al staat. */
+  voegDraagkrachtverbruikToe(verbruik: Vastgelegd & NieuwDraagkrachtverbruik): Promise<void>;
   /** Namens wie de gemeente over bijstand besluit. */
   ondertekening(): Promise<Ondertekening>;
   besluitstukken(aanvraag: string, volgnummer: number): Promise<Besluitstukken>;

@@ -378,6 +378,7 @@ describe('de tabellen van een zaak (migratie 0039)', () => {
       where a.tabel <> 'contactmoment'::regclass
         and a.tabel::regclass::text not like 'jeugd%'
         and a.tabel::regclass::text not like 'inkomen%'
+        and a.tabel::regclass::text not like 'draagkracht%'
         and not has_table_privilege('vernietiger_vlietdorp', a.tabel, 'DELETE')
       order by 1`.execute(vd);
 

@@ -21,6 +21,7 @@ import {
 import { uitLijst } from './uit-lijst.js';
 import { leesAanvullingen, schrijfAanvulverzoek } from './aanvulling-opslag.js';
 import { leesLaatsteBerekening, schrijfBerekening } from './berekening-opslag.js';
+import { leesDraagkrachtperioden, schrijfDraagkrachtverbruik } from './draagkracht-opslag.js';
 import {
   leesBesluitstukken,
   schrijfInkomensbesluit,
@@ -75,6 +76,8 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Inkomenswerko
   return {
     // Dezelfde sleutel als het beheer (`beheer-opslag.ts`, BE-T3).
     vergrendelTeam: (team) => vergrendel(`verdelen:${team}`),
+    // Dezelfde sleutel als de trigger van migratie 0098.
+    vergrendelInwoner: (persoon) => vergrendel(`inkomensinwoner:${persoon}`),
     vergrendelAanvraag: (aanvraag) => vergrendel(`inkomensaanvraag:${aanvraag}`),
     aanvraag: async (id) => {
       const rij = await metToewijzing(trx).where('a.id', '=', id).executeTakeFirst();
@@ -230,6 +233,8 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Inkomenswerko
     },
     laatsteBerekening: (aanvraag) => leesLaatsteBerekening(trx, aanvraag),
     voegBerekeningToe: (vastgelegd, berekening) => schrijfBerekening(trx, vastgelegd, berekening),
+    draagkrachtperioden: (persoon) => leesDraagkrachtperioden(trx, persoon),
+    voegDraagkrachtverbruikToe: (verbruik) => schrijfDraagkrachtverbruik(trx, verbruik),
     ondertekening: () => leesOndertekening(trx),
     besluitstukken: (aanvraag, volgnummer) => leesBesluitstukken(trx, aanvraag, volgnummer),
     voegBesluitconceptToe: (concept) => schrijfBesluitconcept(trx, concept),

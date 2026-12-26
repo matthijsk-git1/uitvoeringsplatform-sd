@@ -56,6 +56,12 @@ const VELDFOUTEN: Readonly<Record<string, Veldfout>> = {
     tekst: 'Vul de eerdere noodzakelijke kosten in. Vul 0 in als die er niet zijn.',
   },
   'eerdere kosten niet nodig': { veld: 'eerdere', tekst: 'De eerdere kosten zijn hier niet nodig. Reken opnieuw.' },
+  'draagkracht wordt niet lager': {
+    veld: 'verlaging',
+    tekst: 'Met deze gegevens wordt de draagkracht niet lager. Maak dit veld leeg.',
+  },
+  'verlaging zonder reden': { veld: 'verlaging', tekst: 'Schrijf waarom de draagkracht omlaag gaat.' },
+  'reden voor verlaging te lang': { veld: 'verlaging', tekst: 'Deze tekst is te lang.' },
   // Om stukken vragen (R-063).
   'geen stuk gekozen': { veld: 'stukken', tekst: 'Kies minstens één stuk.' },
   'stuk dubbel': { veld: 'stukken', tekst: 'Kies elk stuk één keer.' },
@@ -95,6 +101,7 @@ const STAND_PAST_NIET: Readonly<Record<string, string>> = {
     'Beantwoord eerst alle vragen van de beoordeling met ja en neem het besluit van de Raad over.',
   'berekening veranderd': 'Er is intussen een andere berekening vastgelegd. Vernieuw de pagina.',
   'uitkomst veranderd': 'Er komt nu een ander bedrag uit. Reken opnieuw en kijk wat er staat.',
+  'draagkracht veranderd': 'Een ander besluit verbruikte intussen draagkracht van deze inwoner. Reken opnieuw.',
   'aanvulling al gevraagd': 'Er is al om stukken gevraagd. Dat kan één keer.',
   'besluit veranderd': 'Het besluit is intussen in een ander scherm opgeslagen. Vernieuw de pagina.',
   'onderbouwing veranderd':

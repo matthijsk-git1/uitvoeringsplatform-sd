@@ -5,6 +5,7 @@ import { DATABASEROLLEN } from '../gemeente/configuratie.js';
 import { zetBijstandsaanvraagKlaar } from '../testhulp/inkomen.testhulp.js';
 import { beheerdatabase } from '../testhulp/jeugd.testhulp.js';
 import * as m0097 from './migraties/0097-inkomensbesluit-vaststellen.js';
+import * as m0098 from './migraties/0098-inkomen-draagkracht.js';
 import type { Schema } from './schema.js';
 
 // Migratie 0097 (R-068 van inkomen; ADR-0047): een besluit vaststellen of terugsturen. Als beheerrol in een transactie die altijd teruggaat (LES-0011).
@@ -224,7 +225,7 @@ describe('migratie 0097: een besluit over bijzondere bijstand vaststellen', () =
 
   it('up mag twee keer; down weigert zolang er een besluit of een terugsturing is', async () => {
     await inTransactie(async (trx) => {
-      await sql`truncate inkomensaanvraag cascade`.execute(trx);
+      await sql`truncate inkomensaanvraag, draagkrachtperiode cascade`.execute(trx);
       const { aanvraag } = await zetBijstandsaanvraagKlaar(trx, randomUUID());
       await zetOnderbouwing(trx, aanvraag);
       await schrijf(trx, aanvraag);
@@ -232,10 +233,12 @@ describe('migratie 0097: een besluit over bijzondere bijstand vaststellen', () =
       await stelVast(trx, aanvraag);
       await m0097.up(trx);
       expect(await fout(trx, () => m0097.down(trx))).toContain('de tabellen gaan niet weg');
-      await sql`truncate inkomensbesluit`.execute(trx);
+      await sql`truncate inkomensbesluit cascade`.execute(trx);
       await stuurTerug(trx, aanvraag);
       expect(await fout(trx, () => m0097.down(trx))).toContain('de tabellen gaan niet weg');
       await sql`truncate inkomensterugsturing`.execute(trx);
+      // Migratie 0098 wijst ernaar.
+      await m0098.down(trx);
       await m0097.down(trx);
       await m0097.down(trx);
       await m0097.up(trx);

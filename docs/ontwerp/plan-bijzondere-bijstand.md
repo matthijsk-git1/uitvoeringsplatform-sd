@@ -169,7 +169,7 @@ AUD-103 (partner en huishouden) hoeft niet voor deze route: die is er alleen voo
 | Stap | Wat er daarna kan | Wat erbij hoort |
 | --- | --- | --- |
 | I1 | De draagkracht, het verbruik, het drempelbedrag en de bijstand zijn uit te rekenen, en een oude berekening blijft gelijk | alleen de domeinlaag (ADR-0048) |
-| I2 | Een rol is toe te voegen aan een gevulde database, en Wmo en Jeugd zien in de audit niets van Inkomen | rollen, rechten, bucket en herstel (ADR-0050, AUD-105); volle run |
+| I2 | Een rol is toe te voegen aan een gevulde database, en Wmo en Jeugd zien in de audit niets van Inkomen | rollen, rechten en herstel (ADR-0050, AUD-105); volle run |
 | I3 | Een medewerker heeft een rol en een team van Inkomen, en de normen staan in elke database | rollen en doelen (AUD-104, eerst akkoord), het dreigingsmodel, `parameter` met het beheercommando |
 | I4 | Een inwoner vraagt aan in het portaal en krijgt een bevestiging | R-060 tot en met R-062, feiten met twee data (ADR-0047) |
 | I5 | De consulent pakt op, beoordeelt, vraagt aan te vullen en rekent | R-063 tot en met R-067 |
@@ -179,7 +179,8 @@ AUD-103 (partner en huishouden) hoeft niet voor deze route: die is er alleen voo
 | I9 | Het dossier sluit en krijgt een bewaartermijn | R-071 |
 | I10 | De hele route is te zien en te toetsen | specificatie, toegankelijkheid, demo en bewijs |
 
-- I2 bestaat uit twee pull requests: eerst de lijst met rollen en het commando, zonder nieuwe rol; daarna de rollen van Inkomen, de audit per rol en de bucket.
+- I2 bestaat uit twee pull requests: eerst de lijst met rollen en het commando, zonder nieuwe rol; daarna de rol `inkomen_<gemeente>` en de audit per domein.
+  De rol `betaler_<gemeente>` schuift naar I7 en de bucket naar I4, waar ze voor het eerst nodig zijn (ADR-0050).
 - De bouw rust op de voorstellen in [`open-vragen.md`](../context/inkomen/open-vragen.md). Ze gelden als keuze voor het ontwerp. Een jurist en een uitkeringsadministrateur
   hebben ze nog niet bevestigd; dat moet vóór gebruik met echte gegevens.
 - AUD-103 (huishouden) en AUD-106 (goedkeuren van de inrichting) zitten niet in deze stappen. De route kent alleen alleenstaanden, en de normen komen uit de repository en een
@@ -230,3 +231,4 @@ De vragen kunnen nu naar de deskundigen: ze staan per persoon in
 | 2026-12-26 | Voorstel bij elke open vraag verwerkt, met aanvullingen op ADR-0047, ADR-0048 en ADR-0049. Geen besluit om te bouwen | Matthijs |
 | 2026-12-26 | Alle voorstellen bij de open vragen gekozen als uitgangspunt, tot een deskundige ze bevestigt. Ook na een weigering om het rekeningnummer één vervangende betaling (ADR-0049). Geen besluit om te bouwen | Matthijs |
 | 2026-12-26 | Bouwen: "Begin ook maar met bouwen!" Volgorde volgens "Bouwstappen" | Matthijs |
+| 2026-12-26 | Akkoord op vier rollen voor stap I3: inkomensconsulent en inkomensteamleider in een team, inkomensbesluitvormer en uitkeringsadministrateur voor de hele gemeente en buiten de teams | Matthijs |

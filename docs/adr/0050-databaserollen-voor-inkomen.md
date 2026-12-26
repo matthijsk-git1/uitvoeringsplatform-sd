@@ -100,13 +100,24 @@ andere tabel kijken.
 - Volgorde: eerst het commando, dan de migratie met de rechten. De migratie blijft weigeren als de rol ontbreekt.
 - Elke nieuwe rol krijgt de bestaande toets dat ze geen verbinding krijgt met de database van een andere gemeente.
 
-Gebouwd op 2026-12-26, nog zonder nieuwe rol: de lijst is `infra/compose/init/rollen-per-gemeente.txt` en het commando `rollen` (`apps/api/src/database/rollen-cli.ts`). [F]
+Gebouwd op 2026-12-26: de lijst is `infra/compose/init/rollen-per-gemeente.txt` en het commando `rollen` (`apps/api/src/database/rollen-cli.ts`). [F]
 
 - De API heeft de lijst ook in de code, want `infra/` zit niet in haar image. `databaserollen.test.ts` houdt de twee gelijk, en toetst dat compose, het cluster, `.env.example` en `test-omgeving.sh` elke rol een wachtwoord geven.
 - Zonder `--voer-uit` is het een proef. Per gemeente is het één transactie: alle ontbrekende rollen, of geen.
 - Een rol die er is maar niet mag verbinden, krijgt dat recht terug.
 - `scripts/ci/test-rollen.sh` bewijst dit in `pnpm controle` op twee gevulde wegwerpgemeenten.
 - In het cluster draait het commando nog niet. [Q] Moet dat, zodra er een cluster is dat blijft staan?
+
+### Audit per domein: gebouwd op 2026-12-26
+
+Migratie 0086 maakt de scheiding in de audit (optie 2A) en geeft `inkomen_<gemeente>` haar eerste rechten. [F]
+
+- Een auditregel is van Inkomen als het objecttype begint met `inkomen`. Een nieuw objecttype dat zo heet, valt er vanzelf onder. **Een objecttype van Inkomen dat anders heet, is wel zichtbaar voor de Wmo.** De eerste code die in de audit schrijft (stap I4), krijgt daarom een test op die naam.
+- Elke andere rol dan `inkomen_` ziet deze regels niet, ook de vernietiger en de kennisgever niet. De beheerrol ziet alles, en back-up en herstel dus ook.
+- De regel vergelijkt de naam van de rol. Een back-up is daardoor terug te zetten waar de rol nog ontbreekt.
+- De rol krijgt nu alleen de audit. Elke andere tabel uit "Wat elke rol mag" volgt met de stap die haar nodig heeft, met een test per tabel.
+- `betaler_<gemeente>` komt met het betaalproces (stap I7), en de bucket met het eerste document (stap I4). Een inlog of sleutel die niets gebruikt, is alleen een risico.
+- `migratie-0086.integratie.test.ts` toetst wat elke rol ziet en toevoegt. `scripts/ci/test-volume.sh` blijft met twee miljoen rijen binnen de grenzen.
 
 ### Wat we niet doen
 

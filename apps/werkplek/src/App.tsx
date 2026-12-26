@@ -7,6 +7,7 @@ import { type ReactNode, useEffect, useState } from 'react';
 import { Schermkop } from './Schermkop';
 import { leesPad, leesPeildatum, metPeildatum, type Padparameters } from './adres';
 import { haalIk, type Ik, logUit } from './bff/ik';
+import { AfgerondScherm } from './AfgerondScherm';
 import { AfwezigheidScherm } from './AfwezigheidScherm';
 import { BeheerInrichtingScherm } from './BeheerInrichtingScherm';
 import { BeheerScherm } from './BeheerScherm';
@@ -32,7 +33,7 @@ import { TeamwerkvoorraadScherm } from './TeamwerkvoorraadScherm';
 import { VernietigingslijstScherm } from './VernietigingslijstScherm';
 import { VerslagScherm } from './VerslagScherm';
 import { WerkvoorraadScherm } from './WerkvoorraadScherm';
-import { leesTermijnkeuze } from './werkvoorraadselectie';
+import { AFGEROND_ANKER, leesTermijnkeuze } from './werkvoorraadselectie';
 import { useSessieVerlopen } from './sessie';
 import { useStoringsnummer } from './storing';
 import { leesZaakdoel } from './zaakdoel';
@@ -83,6 +84,8 @@ function scherm<P extends string>(
 function startschermVan(ik: Ik, peildatum: string | undefined) {
   const href = metPeildatum('/', peildatum);
   if (ik.rollen.includes('consulent')) {
+    if (window.location.hash === AFGEROND_ANKER)
+      return { href: metPeildatum('/afgerond', peildatum), naam: 'Afgerond' };
     const keuze = leesTermijnkeuze(window.location.hash);
     if (keuze.anker) return { href: href + keuze.anker, naam: keuze.label };
     return { href, naam: 'de werkvoorraad' };
@@ -98,6 +101,8 @@ const teamwerkvoorraad = ({ peildatum }: { peildatum: string | undefined }) => (
 // en op je rollen, wint.
 const SCHERMEN: readonly Scherm[] = [
   scherm('/', 'consulent', DOELEN.werkvoorraad, ({ peildatum }) => <WerkvoorraadScherm peildatum={peildatum} />),
+  // De eigen afgeronde meldingen, nog zes weken (R-004): een tabblad van de werkvoorraad met een eigen raadpleging.
+  scherm('/afgerond', 'consulent', DOELEN.afgerond, ({ peildatum }) => <AfgerondScherm peildatum={peildatum} />, '/'),
   scherm('/taken', 'consulent', DOELEN.taken, ({ peildatum }) => <TakenScherm peildatum={peildatum} />),
   // Met alleen de rol teamleider is de teamwerkvoorraad het startscherm (plan van aanpak, keuze 5).
   scherm('/', 'teamleider', DOELEN.teamwerkvoorraad, teamwerkvoorraad, '/team'),

@@ -23,6 +23,8 @@ export const werkvoorraadregelSchema = z.object({
   uitleg: z.string(),
 });
 
+export type Meldingsregel = z.infer<typeof werkvoorraadregelSchema>;
+
 /** De stand en de termijn in de kop van elk onderdeel van de zaak (`ZAAKKOP_VELDEN` in de API; R-052). */
 export const zaakkopSchema = werkvoorraadregelSchema.pick({
   status: true,
@@ -32,14 +34,50 @@ export const zaakkopSchema = werkvoorraadregelSchema.pick({
 });
 export type Zaakkop = z.infer<typeof zaakkopSchema>;
 
+/** De soorten taken bij een melding (ADR-0029, R-032); de laatste drie leidt de API af uit het besluit. */
+export const taaksoortSchema = z.enum([
+  'mogelijke dubbele persoon',
+  'overdracht',
+  'correctieverzoek',
+  'retourbericht',
+  'besluit teruggestuurd',
+  'besluit opnieuw aanbieden',
+  'besluit versturen',
+]);
+
+/** Op wie een melding wacht (R-004, AUD-065); de API leidt het af. */
+export const WACHT_OP = ['consulent', 'inwoner', 'toetser', 'besluitvormer', 'teamleider'] as const;
+export const wachtOpSchema = z.enum(WACHT_OP);
+
 export const werkvoorraadSchema = z.object({
   peildatum: z.string(),
-  meldingen: z.array(werkvoorraadregelSchema.extend({ besluitTeruggestuurd: z.literal(true).optional() })),
+  meldingen: z.array(werkvoorraadregelSchema.extend({ wachtOp: wachtOpSchema, taken: z.array(taaksoortSchema) })),
 });
+
+/** De eigen afgeronde meldingen, nog zes weken na het afronden (R-004); alleen opgehaald als de consulent de lijst opent. */
+export const afgerondSchema = z.object({
+  peildatum: z.string(),
+  zaken: z.array(
+    z
+      .object({
+        id: z.string(),
+        zaaknummer: z.string(),
+        meldingsdatum: z.string(),
+        afgerondOp: z.string(),
+        wijze: z.enum(['besluit bekendgemaakt', 'aanvraag ingetrokken']),
+      })
+      .strict(),
+  ),
+});
+export type Afgerond = z.infer<typeof afgerondSchema>;
 
 export type Werkvoorraadregel = Werkvoorraad['meldingen'][number];
 export type Werkvoorraad = z.infer<typeof werkvoorraadSchema>;
 
 export async function haalWerkvoorraad(peildatum?: string): Promise<Werkvoorraad> {
   return json(await haal(metPeildatum('/api/werkvoorraad', peildatum)), werkvoorraadSchema);
+}
+
+export async function haalAfgerond(peildatum?: string): Promise<Afgerond> {
+  return json(await haal(metPeildatum('/api/werkvoorraad/afgerond', peildatum)), afgerondSchema);
 }

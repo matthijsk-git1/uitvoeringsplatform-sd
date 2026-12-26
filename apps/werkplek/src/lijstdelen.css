@@ -11,7 +11,7 @@
 }
 
 .lijstfilters .uitvoeringsplatform-veld {
-  flex: 1 1 12rem;
+  flex: 1 1 10rem;
   max-inline-size: 18rem;
   min-inline-size: 0;
   margin: 0;
@@ -167,10 +167,49 @@
   .lijst .uitvoeringsplatform-tabel__knoppen {
     justify-content: end;
   }
+
+  /* Een los woord zoals "besluitvormer" of "behandeling" breekt niet middenin af. */
+  .lijst :is(.lijst__wacht-op, .werkvoorraad__status) {
+    overflow-wrap: break-word;
+  }
 }
 
 @container tabel (min-width: 64rem) {
-  .lijst .uitvoeringsplatform-termijn {
+  .lijst :is(.uitvoeringsplatform-termijn, .lijst__wacht-op) {
     white-space: nowrap;
   }
+}
+
+/* Wat niet op jou wacht, is rustiger. */
+.lijst__wacht-op {
+  color: var(--uitvoeringsplatform-color-ondersteunend);
+}
+
+/* Het team onder het nummer; een lange naam breekt af, het nummer niet. */
+.lijst__team {
+  display: block;
+  color: var(--uitvoeringsplatform-color-ondersteunend);
+  font-size: 0.875rem;
+  line-height: 1.3;
+  white-space: normal;
+}
+
+/* Met tabbladen staat de titel er alleen voor schermlezers: het gekozen tabblad zegt welke lijst dit is. */
+.lijst--tabbladen > .uitvoeringsplatform-kaart > .uitvoeringsplatform-kaart__kop {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.lijst > .uitvoeringsplatform-kaart > .tabbladen {
+  flex: 0 1 auto;
+}
+
+.lijst .tabbladen ul {
+  margin: 0 0 0.5rem;
+  border-block-end: 0;
 }

@@ -3,7 +3,7 @@ import '@nl-design-system-candidate/button-css/button.css';
 import type { Lijstkeuze } from '@uitvoeringsplatform/design-system/keuzelijst';
 import { useRef } from 'react';
 import { telPer } from './lijst';
-import { Filterlijst, Lijstfilters, Zoekveld } from './Lijstdelen';
+import { Filterlijst, Lijstfilters, wachtOpKeuzes, Zoekveld } from './Lijstdelen';
 import {
   alles,
   consulentkeuze,
@@ -29,12 +29,14 @@ interface Props {
   termijnen: readonly Lijstkeuze[];
   /** De consulenten van de eigen teams op naam; leeg zolang de namen er niet zijn. */
   consulenten: readonly Lijstkeuze[];
+  /** Wie er in dit domein aan zet kan zijn. */
+  wachtOp: readonly string[];
   geblokkeerd: boolean;
   kies: (selectie: Teamselectie) => void;
 }
 
 /** Zoeken en filteren in de teamwerkvoorraad, in elk domein gelijk (`./teamlijst.ts`). */
-export function Teamfilters({ regels, keuze, teams, termijnen, consulenten, geblokkeerd, kies }: Props) {
+export function Teamfilters({ regels, keuze, teams, termijnen, consulenten, wachtOp, geblokkeerd, kies }: Props) {
   const zoekveld = useRef<HTMLInputElement>(null);
   const bekend = new Set(consulenten.map((c) => c.waarde));
   const iemandAnders = regels.some((r) => consulentkeuze(r.toegewezenAan, bekend) === IEMAND_ANDERS);
@@ -77,6 +79,15 @@ export function Teamfilters({ regels, keuze, teams, termijnen, consulenten, gebl
         aantal={aantal('consulent', (r) => consulentkeuze(r.toegewezenAan, bekend))}
         gekozen={keuze.consulent}
         onKies={zet('consulent')}
+      />
+      <Filterlijst
+        id="filter-wacht-op"
+        label="Wacht op"
+        leeg="Iedereen"
+        opties={wachtOpKeuzes(wachtOp)}
+        aantal={aantal('wachtOp', (r) => r.wachtOp)}
+        gekozen={keuze.wachtOp}
+        onKies={zet('wachtOp')}
       />
       <Button
         purpose="secondary"

@@ -1,5 +1,4 @@
 import { DataBadge } from '@nl-design-system-candidate/data-badge-react/css';
-import { Link } from '@nl-design-system-candidate/link-react/css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 import type { ReactNode } from 'react';
 import { metPeildatum } from './adres';
@@ -9,6 +8,7 @@ import type { Zaakkop as Wmokop } from './bff/werkvoorraad';
 import { Cliëntregel } from './Clientregel';
 import { datum } from './opmaak';
 import { Schermkop } from './Schermkop';
+import { Tabbladen } from './Tabbladen';
 import { TermijnBadge } from './Termijn';
 import './zaakkop.css';
 
@@ -87,17 +87,10 @@ function Zaakkop({
       </div>
       {wie}
       {!geenToegang && (
-        <nav className="zaakkop__delen" aria-label="Onderdelen van de zaak">
-          <ul>
-            {delen.map((d) => (
-              <li key={d}>
-                <Link href={adres(PAD[d])} {...(d === deel ? { 'aria-current': 'page' as const } : {})}>
-                  {d}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </nav>
+        <Tabbladen
+          label="Onderdelen van de zaak"
+          tabbladen={delen.map((d) => ({ naam: d, href: adres(PAD[d]), huidig: d === deel }))}
+        />
       )}
     </div>
   );

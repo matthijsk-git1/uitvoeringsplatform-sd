@@ -10,11 +10,12 @@ import { Schermkop } from './Schermkop';
 import { haalMijnTeams, type MijnTeams } from './bff/mijn-teams';
 import { herverdeel, naarAnderTeam } from './bff/herverdelen';
 import { haalTeamwerkvoorraad, type Teamwerkvoorraad, type Teamwerkvoorraadregel } from './bff/teamwerkvoorraad';
+import { WACHT_OP } from './bff/werkvoorraad';
 import { Emailsignaal } from './Emailsignaal';
 import { type Afloop, HerverdeelFormulier, handelingVoor } from './HerverdeelFormulier';
 import { type Bericht, berichtNaAfloop } from './herverdeelbericht';
 import './herverdelen.css';
-import { Bladeren, Lijstkaart, telling } from './Lijstdelen';
+import { Bladeren, Lijstkaart, NummerMetTeam, telling, WachtOp } from './Lijstdelen';
 import { datum } from './opmaak';
 import { Teamfilters, TERMIJNKEUZES } from './Teamfilters';
 import { useTeamlijst } from './teamlijst';
@@ -40,9 +41,9 @@ import './teamwerkvoorraad.css';
 // andere pagina's.
 const KOLOMMEN = [
   { kop: 'Melding', smal: 'vrij', heel: true },
-  { kop: 'Team' },
   { kop: 'Termijn', smal: 'accent' },
   { kop: 'Einde termijn', labelSmal: 'Uiterlijk' },
+  { kop: 'Wacht op' },
   { kop: 'Status' },
   { kop: 'Toegewezen', labelSmal: 'Consulent' },
   { kop: 'Actie', verborgen: true, smal: 'acties' },
@@ -172,6 +173,7 @@ export function TeamwerkvoorraadScherm({ peildatum }: { peildatum: string | unde
           teams={Array.from(new Set(regels.map((m) => m.team)), (id) => ({ waarde: id, label: namen?.team(id) ?? id }))}
           termijnen={TERMIJNEN}
           consulenten={namen?.consulenten.map((c) => ({ waarde: c.id, label: c.label })) ?? []}
+          wachtOp={WACHT_OP}
           geblokkeerd={geblokkeerd}
           kies={lijst.kies}
         />
@@ -234,10 +236,7 @@ export function TeamwerkvoorraadScherm({ peildatum }: { peildatum: string | unde
                   return {
                     sleutel: m.id,
                     cellen: [
-                      <strong key="nummer">{m.zaaknummer}</strong>,
-                      <div key="team" className="teamnaam">
-                        {namen?.team(m.team) ?? m.team}
-                      </div>,
+                      <NummerMetTeam key="nummer" zaaknummer={m.zaaknummer} team={namen?.team(m.team) ?? m.team} />,
                       <Fragment key="termijn">
                         {m.status === 'afgerond' ? <DataBadge>Open taak</DataBadge> : <TermijnBadge melding={m} />}
                         {/* Zonder badge zegt alleen de uitleg waarom er geen termijn staat. */}
@@ -256,6 +255,7 @@ export function TeamwerkvoorraadScherm({ peildatum }: { peildatum: string | unde
                       ) : (
                         'onbekend'
                       ),
+                      <WachtOp key="wacht-op" wie={m.wachtOp} />,
                       <span key="status" className="werkvoorraad__status">
                         {m.status}
                       </span>,

@@ -3,8 +3,8 @@ import { useFocusNa } from './focus-na';
 import { paginaMet, paginaVan, pastBijZoekterm, zoeksleutel } from './lijst';
 import { LIJST_ID } from './Lijstdelen';
 
-// De teamwerkvoorraad van een teamleider in elk domein (AUD-063, AUD-068): zoeken, filteren op team, termijn en consulent,
-// en bladeren over de lijst die de API gaf. Na het verdelen volgt de lijst de regel, ook naar een andere pagina.
+// De teamwerkvoorraad van een teamleider in elk domein (AUD-063, AUD-068): zoeken, filteren op team, termijn, consulent
+// en wie aan zet is, en bladeren over de lijst die de API gaf. Na het verdelen volgt de lijst de regel, ook naar een andere pagina.
 
 /** Wat de lijst van een regel moet weten; het scherm vertaalt zijn eigen velden hierheen. */
 export interface Teamregel {
@@ -13,6 +13,8 @@ export interface Teamregel {
   readonly team: string;
   /** De waarde in het filter Termijn. */
   readonly termijnkeuze: string;
+  /** Wie nu aan zet is: de waarde in het filter Wacht op. */
+  readonly wachtOp: string;
   /** Het interne ID van de consulent, of null als de zaak nog bij niemand ligt. */
   readonly toegewezenAan: string | null;
 }
@@ -21,7 +23,7 @@ export interface Teamregel {
 export const NIEMAND = 'niemand';
 export const IEMAND_ANDERS = 'iemand anders';
 
-export const alles = { zoek: '', team: '', termijn: '', consulent: '' };
+export const alles = { zoek: '', team: '', termijn: '', consulent: '', wachtOp: '' };
 export type Teamselectie = typeof alles;
 
 /** De waarde van een regel in het filter Consulent; `bekend` zijn de consulenten met een naam in de keuzelijst. */
@@ -41,6 +43,7 @@ export function selecteer<R extends Teamregel>(
       (!keuze.team || r.team === keuze.team) &&
       (!keuze.termijn || r.termijnkeuze === keuze.termijn) &&
       (!keuze.consulent || consulentkeuze(r.toegewezenAan, bekend) === keuze.consulent) &&
+      (!keuze.wachtOp || r.wachtOp === keuze.wachtOp) &&
       pastBijZoekterm(r.zaaknummer, zoekterm),
   );
 }

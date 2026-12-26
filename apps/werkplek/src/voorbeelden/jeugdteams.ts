@@ -26,8 +26,8 @@ export const jeugdteams: Jeugdteams = [
     ],
     andereTeams: [{ id: 'jeugd-oost', naam: 'Team Jeugd Oost' }],
     aanvragen: [
-      { ...eerste, stand: 'in behandeling', bekendgemaakt: false, consulent: 'J-1' },
-      { ...tweede, stand: 'nog niet toegewezen', bekendgemaakt: false, consulent: null },
+      { ...eerste, stand: 'in behandeling', bekendgemaakt: false, wachtOp: 'consulent', consulent: 'J-1' },
+      { ...tweede, stand: 'nog niet toegewezen', bekendgemaakt: false, wachtOp: 'teamleider', consulent: null },
     ],
     emailNietVerstuurd: [],
   },
@@ -53,7 +53,7 @@ export const groteJeugdteams: Jeugdteams = [0, 1].map((team) => ({
   andereTeams: [],
   aanvragen: groteJeugdwerkvoorraad
     .filter((_, i) => i % 2 === team)
-    .map(({ id, zaaknummer, datumVanOntvangst, beslissing, termijn, besluit }, i) => ({
+    .map(({ id, zaaknummer, datumVanOntvangst, beslissing, termijn, besluit, wachtOp }, i) => ({
       id,
       zaaknummer,
       datumVanOntvangst,
@@ -61,6 +61,7 @@ export const groteJeugdteams: Jeugdteams = [0, 1].map((team) => ({
       termijn,
       stand: i % 2 === 0 ? 'in behandeling' : 'nog niet toegewezen',
       bekendgemaakt: besluit === 'bekendgemaakt',
+      wachtOp: i % 2 === 0 ? wachtOp : 'teamleider',
       consulent: i % 2 === 0 ? (team === 0 ? 'J-1' : 'J-3') : null,
     })),
   emailNietVerstuurd: [],

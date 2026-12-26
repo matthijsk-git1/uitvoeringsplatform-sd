@@ -22,7 +22,7 @@ type Domein = 'Wmo' | 'Jeugd' | 'Beheer';
  * telt niet vanzelf als de Wmo (AUD-054).
  */
 const PADEN: Readonly<Record<Domein, readonly string[]>> = {
-  Wmo: ['', 'taken', 'team', 'vernietigingslijst', 'contactmoment', 'besluiten', 'meldingen'],
+  Wmo: ['', 'afgerond', 'taken', 'team', 'vernietigingslijst', 'contactmoment', 'besluiten', 'meldingen'],
   Jeugd: ['jeugd'],
   Beheer: ['beheer'],
 };

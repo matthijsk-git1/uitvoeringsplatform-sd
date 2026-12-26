@@ -92,7 +92,7 @@ describe('het formulier onder de regel', () => {
 
     // Direct onder de regel van M-2, in de tabel.
     const rijen = within(await tabel()).getAllByRole('row');
-    expect(within(rijen[1] as HTMLElement).getAllByRole('cell')[0]?.textContent).toBe('2026-000002');
+    expect(within(rijen[1] as HTMLElement).getAllByRole('cell')[0]?.textContent).toBe('2026-000002Team Noord');
     expect(
       within(rijen[2] as HTMLElement).getByRole('form', { name: 'Melding 2026-000002 herverdelen' }),
     ).toBeDefined();

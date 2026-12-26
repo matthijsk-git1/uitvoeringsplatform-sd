@@ -20,6 +20,7 @@ export const jeugdzaak: Jeugdzaak = {
   stand: 'toegewezen',
   besluit: 'geen concept',
   taken: [],
+  wachtOp: 'consulent',
   hulpvraag: 'Mijn kind slaapt slecht en wil niet naar school. (synthetisch)',
   kind: { naam: 'Kai Synthetisch', leeftijd: 7, wordtTwaalfOp: null },
   aanvrager: { naam: 'Olga Synthetisch' },

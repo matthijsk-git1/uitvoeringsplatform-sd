@@ -37,6 +37,7 @@ import { useSessieVerlopen } from './sessie';
 import { useStoringsnummer } from './storing';
 import { leesZaakdoel } from './zaakdoel';
 import { ZaakScherm } from './ZaakScherm';
+import './werkplek.css';
 
 function leesInlogmelding(zoek: string): Inlogmelding {
   const waarde = new URLSearchParams(zoek).get('inloggen');

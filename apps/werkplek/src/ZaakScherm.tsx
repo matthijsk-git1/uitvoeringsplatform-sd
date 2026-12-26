@@ -18,7 +18,6 @@ import { datum, onderzoek } from './opmaak';
 import { pakOpMetMelding } from './oppakken';
 import { Termijn, TermijnBadge } from './Termijn';
 import { type Ik, ZaakTaken } from './ZaakTaken';
-import './overzicht.css';
 import './zaak.css';
 
 // De zaak (W2): één melding met de hulpvraag, de termijnen, of het onderzoek is uitgevoerd en de taken. Eén
@@ -128,7 +127,7 @@ export function ZaakScherm({
     </div>
   );
   return (
-    <div className="uitvoeringsplatform-thema uitvoeringsplatform-werkplek werkplek-overzicht zaak">
+    <div className="zaak">
       <div className="zaak__terug">
         <Link href={terugNaar.href}>{`Terug naar ${terugNaar.naam}`}</Link>
         {melding && peildatum && <span>Peildatum {datum(peildatum)}</span>}

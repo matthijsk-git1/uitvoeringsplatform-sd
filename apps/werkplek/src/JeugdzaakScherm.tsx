@@ -16,7 +16,6 @@ import { JeugdTaken } from './JeugdTaken';
 import { JeugdToewijzing } from './JeugdToewijzing';
 import { JeugdWoonplaats } from './JeugdWoonplaats';
 import { datum, datumOfOnbekend } from './opmaak';
-import './overzicht.css';
 import './zaak.css';
 
 // Eén aanvraag voor jeugdhulp, voor de jeugdconsulent bij wie ze ligt (R-041 van jeugd). `GET /api/jeugd/aanvragen/:id`:
@@ -65,7 +64,7 @@ export function JeugdzaakScherm({ id }: { id: string }) {
 
   const zaak = stand.soort === 'gevonden' ? stand.zaak : undefined;
   return (
-    <div className="uitvoeringsplatform-thema uitvoeringsplatform-werkplek werkplek-overzicht zaak">
+    <div className="zaak">
       <Link href="/jeugd">Terug naar de werkvoorraad</Link>
       <div className="zaak__kop">
         <Schermkop titel="Aanvraag" zaaknummer={zaak?.zaaknummer} />

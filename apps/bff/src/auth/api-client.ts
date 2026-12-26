@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { TIMEOUT_MS } from '../api-proxy/api-proxy.controller.js';
+import { huidigVerzoek, VERZOEKKOP } from '../log/verzoeknummer.js';
 import type { Api, Ik } from './poorten.js';
 
 const ikSchema = z.object({ id: z.string(), gemeente: z.string(), rollen: z.array(z.string()) });
@@ -9,9 +10,12 @@ export class ApiClient implements Api {
   constructor(private readonly apiUrl: string) {}
 
   async ik(accessToken: string): Promise<{ status: number; lichaam?: Ik }> {
+    const headers = new Headers({ authorization: `Bearer ${accessToken}` });
+    const nummer = huidigVerzoek();
+    if (nummer !== undefined) headers.set(VERZOEKKOP, nummer);
     // Hangt de API, dan een fout na tien seconden, zoals bij `/api/*`.
     const antwoord = await fetch(`${this.apiUrl}/ik`, {
-      headers: { authorization: `Bearer ${accessToken}` },
+      headers,
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
     if (antwoord.status !== 200) return { status: antwoord.status };

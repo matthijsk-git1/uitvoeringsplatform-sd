@@ -7,6 +7,7 @@ import { TOEVOEGINGSOORTEN } from '../inkomen/domain/raadsbesluit.js';
 import { zetBijstandsaanvraagKlaar } from '../testhulp/inkomen.testhulp.js';
 import { beheerdatabase } from '../testhulp/jeugd.testhulp.js';
 import * as m0093 from './migraties/0093-inkomen-beoordelen.js';
+import * as m0096 from './migraties/0096-inkomensbesluit-voorbereiden.js';
 import type { Schema } from './schema.js';
 
 // Migratie 0093 (R-060, R-063 en R-064 van inkomen; ADR-0047, ADR-0048): beoordelen. Als beheerrol in een transactie die altijd teruggaat (LES-0011).
@@ -180,7 +181,9 @@ describe('migratie 0093: een aanvraag bijzondere bijstand beoordelen', () => {
       await m0093.up(trx);
       await beoordeel(trx, aanvraag);
       expect(await fout(trx, () => m0093.down(trx))).toContain('de tabellen gaan niet weg');
-      await sql`truncate inkomensbeoordeling`.execute(trx);
+      await sql`truncate inkomensbeoordeling cascade`.execute(trx);
+      // Migratie 0096 wijst ernaar.
+      await m0096.down(trx);
       await m0093.down(trx);
       await m0093.down(trx);
       await m0093.up(trx);

@@ -44,9 +44,9 @@ export interface Inrichtingsbestand {
     readonly jeugd: Domeininstelling | null;
     /**
      * null: deze gemeente gebruikt het platform niet voor Inkomen. Het beleid telt voor de draagkracht en het drempelbedrag (R-065 en R-066 van
-     * inkomen); de landelijke bedragen komen uit `infra/normen/inkomen.json`. De ondertekening komt met het besluit (stap I6).
+     * inkomen); de landelijke bedragen komen uit `infra/normen/inkomen.json`.
      */
-    readonly inkomen: { readonly team: string; readonly beleid: readonly Parameterinvoer[] } | null;
+    readonly inkomen: (Domeininstelling & { readonly beleid: readonly Parameterinvoer[] }) | null;
   };
   readonly aanbieders: readonly {
     readonly id: string;
@@ -103,6 +103,8 @@ export const KOLOMMEN: Readonly<Record<Tabel, readonly string[]>> = {
     'jeugd_functie',
     'jeugd_mandaatbesluit',
     'inkomensteam',
+    'inkomen_functie',
+    'inkomen_mandaatbesluit',
   ],
   bewaarcategorie: ['nummer', 'domein', 'omschrijving', 'bewaartermijn_jaren', 'grondslag', 'resultaat'],
 };
@@ -178,6 +180,8 @@ export function rijenUit(bestand: Inrichtingsbestand): Readonly<Record<Tabel, re
         jeugd_functie: instelling.jeugd?.functie ?? null,
         jeugd_mandaatbesluit: instelling.jeugd?.mandaatbesluit ?? null,
         inkomensteam: instelling.inkomen?.team ?? null,
+        inkomen_functie: instelling.inkomen?.functie ?? null,
+        inkomen_mandaatbesluit: instelling.inkomen?.mandaatbesluit ?? null,
       },
     ],
     bewaarcategorie: bestand.bewaarcategorieen.map((c) => ({

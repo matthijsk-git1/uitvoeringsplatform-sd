@@ -20,6 +20,7 @@ import { BijstandAanvullen } from '../../application/bijstand-aanvullen.js';
 import { BijstandBehandelen } from '../../application/bijstand-behandelen.js';
 import { BijstandBeoordelen } from '../../application/bijstand-beoordelen.js';
 import { BijstandBerekenen } from '../../application/bijstand-berekenen.js';
+import { BijstandsbesluitVoorbereiden } from '../../application/bijstandsbesluit-voorbereiden.js';
 import { bijstandsaanvraag, GeheugenInkomenswerk } from '../../application/geheugen-inkomenswerk.testhulp.js';
 import type { Inkomenswerktransacties } from '../../application/inkomenswerkopslag.js';
 import { InkomenswerkVerdelen } from '../../application/inkomenswerk-verdelen.js';
@@ -43,6 +44,7 @@ const inhoud = new GeheugenInhoudsopslag();
     { provide: BijstandBeoordelen, useValue: new BijstandBeoordelen(transacties, () => NU) },
     { provide: BijstandAanvullen, useValue: new BijstandAanvullen(transacties, () => NU, randomUUID) },
     { provide: BijstandBerekenen, useValue: new BijstandBerekenen(transacties, () => NU) },
+    { provide: BijstandsbesluitVoorbereiden, useValue: new BijstandsbesluitVoorbereiden(transacties, () => NU) },
   ],
 })
 class TestModule {}
@@ -282,6 +284,27 @@ describe('bijzondere bijstand in de werkplek, over HTTP', () => {
       body: { volgnummer: 1, verouderd: false },
     });
     expect(await vraag(`${pad}/berekening`, await ivo())).toMatchObject({ status: 200, body: { volgnummer: 1 } });
+
+    // R-068: het besluit rust op die beoordeling en berekening.
+    const rustOp = { beoordeling: 1, berekening: 1, feit: 4 };
+    expect(await vraag(`${pad}/besluit`, await ivo())).toMatchObject({
+      status: 200,
+      body: { stand: 'geen concept', voorstel: { soort: 'toekenning', bedrag: 19_600 }, rustOp },
+    });
+    const concept = { versie: 0, rustOp, aanbieden: true };
+    expect(await vraag(`${pad}/besluit`, await ivo(), concept, 'PUT')).toMatchObject({
+      status: 422,
+      body: { reden: 'onvolledig', ontbreekt: ['motivering'] },
+    });
+    const motivering = 'De kosten zijn aangetoond.';
+    expect(await vraag(`${pad}/besluit`, await ivo(), { ...concept, motivering }, 'PUT')).toMatchObject({
+      status: 200,
+      body: { stand: 'wacht op vaststellen', versie: 1, tekst: { motivering } },
+    });
+    expect(await vraag(`${pad}/besluit`, await ivo(), { ...concept, motivering }, 'PUT')).toMatchObject({
+      status: 409,
+      body: { reden: 'besluit veranderd' },
+    });
   });
 
   it.each([
@@ -294,6 +317,7 @@ describe('bijzondere bijstand in de werkplek, over HTTP', () => {
     ['/ontvangst', 'POST', { soort: 'besluit van de Raad' }],
     ['/melding', 'POST', { gemeldOp: '01-02-2027', reden: 'Belde' }],
     ['/beoordeling', 'PUT', { versie: 0 }],
+    ['/besluit', 'PUT', { versie: 0, motivering: 'Belde', aanbieden: true }],
   ])('een verzoek op %s dat niet klopt geeft 400, zonder de waarde', async (pad, methode, body) => {
     const verzoek = { gezien: 3, bekendOp: '2027-02-22', vervangt: null, geldtVanaf: '2027-01-01', ...body };
     const antwoord = await vraag(`/aanvragen/IA-1${pad}`, await ivo(), verzoek, methode);
@@ -312,6 +336,9 @@ describe('bijzondere bijstand in de werkplek, over HTTP', () => {
       const ontvangst = { soort: 'besluit van de Raad', ontvangenOp: '2027-02-22' };
       expect((await vraag('/aanvragen/IA-1/ontvangst', bearer, ontvangst)).status).toBe(404);
       expect((await vraag('/aanvragen/IA-1/berekening', bearer)).status).toBe(404);
+      expect((await vraag('/aanvragen/IA-1/besluit', bearer)).status).toBe(404);
+      const concept = { versie: 0, rustOp: { beoordeling: 0, berekening: null, feit: 3 }, aanbieden: false };
+      expect((await vraag('/aanvragen/IA-1/besluit', bearer, concept, 'PUT')).status).toBe(404);
       expect((await vraag('/aanvragen/IA-1/proefberekening', bearer, {})).status).toBe(404);
       expect((await vraag('/aanvragen/IA-1/berekening', bearer, { gezien: 0, bijstand: 0 })).status).toBe(404);
     }

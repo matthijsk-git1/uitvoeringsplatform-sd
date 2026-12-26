@@ -212,7 +212,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
 
 ## R-068 Besluiten en bekendmaken
 
-- Bron: B-073 art. 7 lid 4 en 48 lid 1 [F]; B-007 art. 3:41, 3:45, 3:46, 4:86 en 10:3 [F]; twee mensen: eigen productregel [P].
+- Bron: B-073 art. 7 lid 4 en 48 lid 1 [F]; B-007 art. 3:41, 3:45, 3:46, 4:84, 4:86, 10:3 en 10:10 [F]; twee mensen: eigen productregel [P].
 - Regel:
   - De soorten in deze route zijn `toekenning`, `afwijzing`, `terugvordering` en `afzien van terugvordering` (ADR-0047). Een toekenning is om niet.
   - Een terugvordering komt naast de toekenning en vervangt haar niet. Per saldo geldt de toekenning min wat is teruggevorderd.
@@ -222,6 +222,15 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - Er is geen besluit zonder mens. Een voorstel van het systeem is geen besluit. Het systeem mag termijnen, volledigheid, de berekening en een concepttekst voorbereiden; elk oordeel is van een
     mens [P] (J9).
   - Van afzien krijgt de inwoner een brief, met hoe en tot wanneer bezwaar kan. Deels afzien is een `terugvordering` met een lager bedrag [P] (J14).
+- Voorbereiden en aanbieden:
+  - Soort en bedrag volgen uit de beoordeling en de laatst vastgelegde berekening. De consulent typt geen bedrag over. Is een van de twee niet klaar of verouderd, dan is er nog geen besluit voor te
+    bereiden [P].
+  - De consulent schrijft altijd een motivering (B-007 art. 3:46 [F]). Ligt het totaal niet boven het drempelbedrag, dan kiest hij of de gemeente daarom weigert (R-066); het systeem kiest niet.
+  - Afwijken van het eigen beleid kan, met de reden in de brief (B-007 art. 4:84 [F]). Hier is dat alleen een hoger bedrag dan berekend, tot en met de noodzakelijke kosten [P].
+  - Elke keer opslaan is een nieuwe versie. Aanbieden geldt voor precies die versie. Komt er daarna een feit, een beoordeling, een berekening of een gecorrigeerd bedrag bij, dan vervalt de aanbieding en biedt
+    de consulent opnieuw aan [P]. Hetzelfde geldt als de gemeente wijzigt wie er ondertekent.
+  - De functie en het mandaatbesluit staan in de inrichting van de gemeente, zoals bij Jeugd (B-007 art. 10:3 en 10:10 [F]). Zonder die twee kan niemand een besluit aanbieden.
+  - Rust een afwijzing op een inkomen of vermogen dat de gemeente zelf vastlegde, dan toont het systeem dat de inwoner misschien eerst mag reageren (R-063). De consulent beoordeelt dat [P].
 - Open vragen: J9, J14 (is afzien een besluit met bezwaar), F1 (is een tweede persoon bij elk bedrag nodig).
 - Concept-cases: V-I1, V-I4, V-I11, V-I18.
 

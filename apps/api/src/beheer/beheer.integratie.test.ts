@@ -428,6 +428,7 @@ describe('de inrichting bekijken als teambeheer_<gemeente> (R-050, AUD-014)', ()
       ondertekening: [
         { domein: 'wmo', functie: 'teammanager Wmo' },
         { domein: 'jeugd', functie: 'teammanager Jeugd' },
+        { domein: 'inkomen' },
       ],
     });
     expect(inrichting.producten).toContainEqual({

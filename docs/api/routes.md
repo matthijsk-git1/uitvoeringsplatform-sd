@@ -351,6 +351,10 @@ Verdelen, oppakken en openen (R-072 van inkomen, ADR-0050; migratie 0092). Dezel
 - `POST /inkomen/aanvragen/:id/proefberekening` (`andereKosten`, elk met `bedrag` en `herkomst`, en `eerdereKosten` of null; legt niets vast. Het antwoord is `soort` `berekend` met de `berekening`, of
   wat er ontbreekt, zoals `parameters ontbreken` met de `namen`)
 - `POST /inkomen/aanvragen/:id/berekening` (hetzelfde, met `gezien` en de `bijstand` van de proefberekening op het scherm; geeft terug wat `GET` geeft, migratie 0094)
+- `GET /inkomen/aanvragen/:id/besluit` (het `voorstel` dat uit de beoordeling en de berekening volgt, het laatst opgeslagen concept met zijn `versie`, waar het op `rustOp`, de `stand`, wat er
+  `ontbreekt`, en de `tekst` van de brief; `veranderd` of `inrichtingVeranderd` als het daardoor opnieuw moet; R-068, migratie 0096)
+- `PUT /inkomen/aanvragen/:id/besluit` (`versie` en `rustOp` van het scherm, `motivering`, `weigertOmDrempel`, `afwijking` met `bedrag` en `reden` of null, en `aanbieden`: meteen ter vaststelling. Geeft
+  terug wat `GET` geeft. 409 met `besluit veranderd`, `onderbouwing veranderd`, `berekening nodig` of `berekening verouderd`; 422 met `onvolledig` en wat er `ontbreekt`, of `gemeente niet ingesteld`)
 
 Een feit en een raadsbesluit dragen ook `gezien` (het hoogste volgnummer op het scherm), `bekendOp` en `vervangt` (bij een correctie het volgnummer dat niet klopte, anders null). Schrijven
 bij de beoordeling geeft de hele beoordeling terug, zoals `GET` (migratie 0093). 409 met `nog niet opgepakt`, `buiten de route`, `beoordeling veranderd`, `feiten veranderd` of `aanvulling al gevraagd`, en bij rekenen met `beoordeling niet klaar`, `berekening veranderd`, `uitkomst veranderd` of wat er ontbreekt; 422 met de `reden`

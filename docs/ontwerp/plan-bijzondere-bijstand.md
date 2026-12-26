@@ -194,6 +194,9 @@ en het beleid op het beheerscherm Inrichting komen met I10; tot dan staan ze bij
 - De draagkrachtperiode, de vaststelling en het verbruik (ADR-0048, aanvulling 2026-12-26) komen in de database met het besluit, in I6: zonder besluit verbruikt er niets, en opent elke aanvraag haar
   eigen periode. Ook het commando dat elke bewaarde berekening narekent (ADR-0048) komt met I6, want dan rust er voor het eerst een besluit op. Welk doel bij zijn auditregels hoort, is dan nog te
   kiezen. Tot dan toetsen `bijstandsberekening.test.ts` en `inkomenswerk.integratie.test.ts` dat narekenen hetzelfde geeft. [P]
+- I6 bestaat uit meer delen, elk een pull request [P]: 6a het besluit voorbereiden en aanbieden, in de API; 6b vaststellen en terugsturen; 6c de draagkrachtperiode en het verbruik; 6d bekendmaken, met
+  later alsnog instemmen met het portaal; 6e de schermen, met het scenario waarin wordt gerekend. De functie en het mandaatbesluit voor Inkomen komen met 6a in het inrichtingsbestand, en staan op het
+  beheerscherm Inrichting.
 - De bouw rust op de voorstellen in [`open-vragen.md`](../context/inkomen/open-vragen.md). Ze gelden als keuze voor het ontwerp. Een jurist en een uitkeringsadministrateur
   hebben ze nog niet bevestigd; dat moet vóór gebruik met echte gegevens.
 - AUD-103 (huishouden) en AUD-106 (goedkeuren van de inrichting) zitten niet in deze stappen. De route kent alleen alleenstaanden, en de normen komen uit bestanden met een

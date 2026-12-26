@@ -8,6 +8,7 @@ import * as m0077 from './migraties/0077-geschiedenis-van-een-team.js';
 import * as m0078 from './migraties/0078-inrichting-bekijken.js';
 import * as m0088 from './migraties/0088-parameter.js';
 import * as m0094 from './migraties/0094-inkomen-berekenen.js';
+import * as m0096 from './migraties/0096-inkomensbesluit-voorbereiden.js';
 import type { Schema } from './schema.js';
 
 // Migratie 0065 (R-050; ADR-0051, AUD-015): elke wijziging in de inrichting geeft een rij in de geschiedenis, met de waarden ervoor en erna,
@@ -297,6 +298,7 @@ describe('migratie 0065: de geschiedenis van de inrichting', () => {
       // De view van migratie 0077 leest deze geschiedenis; terug gaat altijd in omgekeerde volgorde.
       // Terug van achteren naar voren: een berekening wijst naar haar parameters (migratie 0094).
       await sql`truncate inkomensaanvraag cascade`.execute(trx);
+      await m0096.down(trx);
       await m0094.down(trx);
       await m0088.down(trx);
       await m0078.down(trx);

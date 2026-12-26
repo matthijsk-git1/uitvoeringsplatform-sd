@@ -20,6 +20,7 @@ import { BijstandAanvragen } from './application/bijstand-aanvragen.js';
 import { BijstandBehandelen } from './application/bijstand-behandelen.js';
 import { BijstandBeoordelen } from './application/bijstand-beoordelen.js';
 import { BijstandBerekenen } from './application/bijstand-berekenen.js';
+import { BijstandsbesluitVoorbereiden } from './application/bijstandsbesluit-voorbereiden.js';
 import { EigenBijstandsaanvragen } from './application/eigen-bijstandsaanvragen.js';
 import { Inkomensberichten } from './application/inkomensberichten.js';
 import { InkomenswerkVerdelen } from './application/inkomenswerk-verdelen.js';
@@ -96,6 +97,11 @@ export const INKOMEN_DATABASES = Symbol('INKOMEN_DATABASES');
     {
       provide: BijstandBerekenen,
       useFactory: (opslag: InkomenswerkOpslag) => new BijstandBerekenen(opslag, () => nuAlsTijdstip()),
+      inject: [InkomenswerkOpslag],
+    },
+    {
+      provide: BijstandsbesluitVoorbereiden,
+      useFactory: (opslag: InkomenswerkOpslag) => new BijstandsbesluitVoorbereiden(opslag, () => nuAlsTijdstip()),
       inject: [InkomenswerkOpslag],
     },
     {

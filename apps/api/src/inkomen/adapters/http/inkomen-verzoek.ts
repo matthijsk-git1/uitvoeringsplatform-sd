@@ -13,6 +13,7 @@ import { InkomensaanvraagNietGevonden } from '../../application/aanvrager.js';
 import { InkomensdocumentGeweigerd } from '../../application/inkomensdocument-toevoegen.js';
 import { BijstandsaanvraagGeweigerd } from '../../application/bijstand-aanvragen.js';
 import { InkomensinvoerGeweigerd, InkomensstandPastNiet } from '../../application/bijstand-beoordelen.js';
+import { InkomensbesluitOnvolledig } from '../../application/bijstandsbesluit-voorbereiden.js';
 import { GeenInkomensrol } from '../../application/inkomensmedewerker.js';
 import { ToewijzenGeweigerd, ToewijzingVeranderd } from '../../application/inkomenswerk-verdelen.js';
 
@@ -39,6 +40,10 @@ function alsHttpFout(fout: unknown): unknown {
     fout instanceof InkomensstandPastNiet
   ) {
     return metReden(ConflictException, fout);
+  }
+  if (fout instanceof InkomensbesluitOnvolledig) {
+    const { ontbreekt, reden } = fout;
+    return new UnprocessableEntityException({ statusCode: 422, message: fout.message, reden, ontbreekt });
   }
   if (
     fout instanceof BijstandsaanvraagGeweigerd ||

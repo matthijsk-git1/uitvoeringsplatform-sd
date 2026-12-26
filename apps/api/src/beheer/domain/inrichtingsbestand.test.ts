@@ -25,6 +25,8 @@ const BELEID = BELEIDSRIJEN.map(({ naam, waarde, geldtVan, geldtTotEnMet, bron }
   bron,
 }));
 
+const INKOMEN = { team: 'inkomen', functie: 'teammanager Inkomen', mandaatbesluit: 'Mandaatbesluit Inkomen 2027' };
+
 const BESTAND: Inrichtingsbestand = {
   gemeente: 'polderveen',
   teams: [
@@ -39,7 +41,7 @@ const BESTAND: Inrichtingsbestand = {
     meldenNamensAnder: true,
     wmo: { team: 'standaard', functie: 'teammanager Wmo', mandaatbesluit: 'Mandaatbesluit 2027' },
     jeugd: { team: 'jeugd', functie: 'teammanager Jeugd', mandaatbesluit: 'Mandaatbesluit Jeugd 2027' },
-    inkomen: { team: 'inkomen', beleid: BELEID },
+    inkomen: { ...INKOMEN, beleid: BELEID },
   },
   aanbieders: [{ id: 'aanbieder-een', naam: 'Aanbieder Een', agbCode: '00000011', laatsteDag: null }],
   voorzieningen: [
@@ -127,7 +129,7 @@ describe('het bestand vooraf controleren (R-050, AUD-050)', () => {
     ],
     [
       'een gemeente met Inkomen zonder volledig beleid',
-      { instelling: { ...BESTAND.instelling, inkomen: { team: 'inkomen', beleid: BELEID.slice(1) } } },
+      { instelling: { ...BESTAND.instelling, inkomen: { ...INKOMEN, beleid: BELEID.slice(1) } } },
       'instelling.inkomen.beleid: vrijgesteld percentage ontbreekt',
     ],
     [
@@ -135,14 +137,14 @@ describe('het bestand vooraf controleren (R-050, AUD-050)', () => {
       {
         instelling: {
           ...BESTAND.instelling,
-          inkomen: { team: 'inkomen', beleid: [...BELEID, { ...eerste(BELEID), naam: 'drempelbedrag' }] },
+          inkomen: { ...INKOMEN, beleid: [...BELEID, { ...eerste(BELEID), naam: 'drempelbedrag' }] },
         },
       },
       'instelling.inkomen.beleid: drempelbedrag is van niveau landelijk, niet gemeente',
     ],
     [
       'een team van een ander domein bij inkomen',
-      { instelling: { ...BESTAND.instelling, inkomen: { team: 'jeugd', beleid: BELEID } } },
+      { instelling: { ...BESTAND.instelling, inkomen: { ...INKOMEN, team: 'jeugd', beleid: BELEID } } },
       'instelling.inkomen: team jeugd is geen team van inkomen',
     ],
     [
@@ -285,7 +287,7 @@ describe('wat er zou veranderen (R-050, AUD-050)', () => {
 
   describe('het beleid van Inkomen (R-065 van inkomen, ADR-0048)', () => {
     const metBeleid = (beleid: typeof BELEID) =>
-      met({ instelling: { ...BESTAND.instelling, inkomen: { team: 'inkomen', beleid } } });
+      met({ instelling: { ...BESTAND.instelling, inkomen: { ...INKOMEN, beleid } } });
 
     it('een ander percentage is een nieuwe rij, nooit een wijziging', () => {
       const [vrijgesteld, ...rest] = BELEID;

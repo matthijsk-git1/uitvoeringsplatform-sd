@@ -10,6 +10,7 @@ import type { Aanvulverzoek, OntvangenStuk } from '../domain/aanvulling.js';
 import { centen } from '../domain/centen.js';
 import type { Beoordeling } from '../domain/beoordeling.js';
 import type { Inkomensdocumentsoort } from '../domain/document.js';
+import type { Ondertekening } from '../domain/inkomensbesluit.js';
 import type { VastgelegdFeit } from '../domain/inkomensfeit.js';
 import { rij, VLIETDORP } from '../domain/parameters.testhulp.js';
 import type { Parameterrij } from '../domain/parameters.js';
@@ -18,11 +19,14 @@ import type { NieuwInkomensbericht } from './inkomensbericht.js';
 import type { Inkomensaanvraag, Inkomensdocument } from './inkomensopslag.js';
 import type {
   AanvraagMetToewijzing,
+  Besluitconcept,
   BewaardeBerekening,
   EerdereMelding,
+  Inkomensaanbieding,
   Inkomenswerkopslag,
   Inkomenswerktransacties,
   NieuweToewijzing,
+  Vastgelegd,
 } from './inkomenswerkopslag.js';
 
 const RAAD: Inkomensdocumentsoort = 'besluit van de Raad';
@@ -63,6 +67,10 @@ export class GeheugenInkomenswerk implements Inkomenswerktransacties {
   meldingen: (EerdereMelding & { aanvraag: string; volgnummer: number })[] = [];
   beoordelingen: { aanvraag: string; versie: number; beoordeling: Beoordeling; tijdstip: string; actor: string }[] = [];
   berekeningen: (BewaardeBerekening & { aanvraag: string; actor: string })[] = [];
+  concepten: (Vastgelegd & Besluitconcept)[] = [];
+  aanbiedingen: (Vastgelegd & Inkomensaanbieding)[] = [];
+  /** Namens wie de gemeente over bijstand besluit; synthetisch. */
+  ondertekening: Ondertekening = { functie: 'teammanager Inkomen', mandaatbesluit: 'Mandaatbesluit Inkomen 2027' };
   aanvulverzoeken: { aanvraag: string; actor: string; verzoek: Aanvulverzoek }[] = [];
   ontvangsten: (OntvangenStuk & { aanvraag: string; actor: string })[] = [];
   berichten: NieuwInkomensbericht[] = [];
@@ -86,6 +94,8 @@ export class GeheugenInkomenswerk implements Inkomenswerktransacties {
       meldingen: [...this.meldingen],
       beoordelingen: [...this.beoordelingen],
       berekeningen: [...this.berekeningen],
+      concepten: [...this.concepten],
+      aanbiedingen: [...this.aanbiedingen],
       aanvulverzoeken: [...this.aanvulverzoeken],
       ontvangsten: [...this.ontvangsten],
       berichten: [...this.berichten],
@@ -203,6 +213,35 @@ export class GeheugenInkomenswerk implements Inkomenswerktransacties {
       voegBerekeningToe: async (vastgelegd, berekening) => {
         eis(vastgelegd.aanvraag);
         this.berekeningen.push({ ...vastgelegd, ...berekening });
+      },
+      ondertekening: async () => this.ondertekening,
+      besluitstukken: async (aanvraag, volgnummer) => {
+        const bij = (b: { aanvraag: string; volgnummer: number }) =>
+          b.aanvraag === aanvraag && b.volgnummer === volgnummer;
+        const concepten = this.concepten.filter(bij);
+        const aanbiedingen = this.aanbiedingen.filter(bij);
+        const concept = concepten.at(-1);
+        return {
+          concept,
+          aanbieding: aanbiedingen.find((a) => a.versie === concept?.versie),
+          voorbereiders: [
+            ...new Set(
+              [
+                ...[...this.beoordelingen, ...this.berekeningen].filter((v) => v.aanvraag === aanvraag),
+                ...concepten,
+                ...aanbiedingen,
+              ].map((v) => v.actor),
+            ),
+          ],
+        };
+      },
+      voegBesluitconceptToe: async (concept) => {
+        eis(concept.aanvraag);
+        this.concepten.push(concept);
+      },
+      voegInkomensaanbiedingToe: async (aanbieding) => {
+        eis(aanbieding.aanvraag);
+        this.aanbiedingen.push(aanbieding);
       },
       aanvullingen: async (ids) =>
         new Map(

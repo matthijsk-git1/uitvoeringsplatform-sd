@@ -5,6 +5,7 @@ import { parameterfout, PARAMETERNAMEN, PARAMETERS, type Parameternaam } from '.
 import { beheerdatabase } from '../testhulp/jeugd.testhulp.js';
 import * as m0088 from './migraties/0088-parameter.js';
 import * as m0094 from './migraties/0094-inkomen-berekenen.js';
+import * as m0096 from './migraties/0096-inkomensbesluit-voorbereiden.js';
 import type { Schema } from './schema.js';
 
 // Migratie 0088 (R-065 en R-066 van inkomen; ADR-0048): bedragen en percentages die nooit veranderen. Als beheerrol in een transactie die
@@ -174,6 +175,7 @@ describe('migratie 0088: de bedragen van Inkomen', () => {
       ]);
       // Een berekening wijst naar haar parameters (migratie 0094).
       await sql`truncate inkomensaanvraag cascade`.execute(trx);
+      await m0096.down(trx);
       await m0094.down(trx);
       await m0088.down(trx);
       await m0088.up(trx);

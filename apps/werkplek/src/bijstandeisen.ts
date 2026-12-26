@@ -64,6 +64,24 @@ const VELDFOUTEN: Readonly<Record<string, Veldfout>> = {
   'uiterste dag te ver weg': { veld: 'uiterlijk', tekst: 'Kies een dag binnen acht weken.' },
   'stuk niet gevraagd': { veld: 'datum', tekst: 'Om dit stuk is niet gevraagd. Vernieuw de pagina.' },
   'ontvangen vóór de vraag': { veld: 'datum', tekst: 'Deze dag ligt vóór de vraag om stukken.' },
+  // Het besluit voorbereiden (R-068).
+  onvolledig: { veld: 'aanbieden', tekst: 'Er ontbreekt nog iets aan het besluit.' },
+  'gemeente niet ingesteld': {
+    veld: 'aanbieden',
+    tekst: 'De functie of het mandaatbesluit voor de ondertekening ontbreekt. Neem contact op met beheer.',
+  },
+  'motivering te lang': { veld: 'motivering', tekst: 'Deze motivering is te lang.' },
+  'geen keuze over het drempelbedrag nodig': {
+    veld: 'drempel',
+    tekst: 'Over het drempelbedrag valt hier niets te kiezen. Vernieuw de pagina.',
+  },
+  'afwijken past niet': { veld: 'afwijkbedrag', tekst: 'Bij dit besluit kun je geen ander bedrag toekennen.' },
+  'afwijkend bedrag past niet': {
+    veld: 'afwijkbedrag',
+    tekst: 'Kies een bedrag dat hoger is dan berekend, en niet hoger dan de noodzakelijke kosten.',
+  },
+  'afwijken zonder reden': { veld: 'afwijkreden', tekst: 'Schrijf waarom de gemeente hier meer toekent.' },
+  'reden voor afwijken te lang': { veld: 'afwijkreden', tekst: 'Deze tekst is te lang.' },
 };
 
 const STAND_PAST_NIET: Readonly<Record<string, string>> = {
@@ -77,6 +95,11 @@ const STAND_PAST_NIET: Readonly<Record<string, string>> = {
   'berekening veranderd': 'Er is intussen een andere berekening vastgelegd. Vernieuw de pagina.',
   'uitkomst veranderd': 'Er komt nu een ander bedrag uit. Reken opnieuw en kijk wat er staat.',
   'aanvulling al gevraagd': 'Er is al om stukken gevraagd. Dat kan één keer.',
+  'besluit veranderd': 'Het besluit is intussen in een ander scherm opgeslagen. Vernieuw de pagina.',
+  'onderbouwing veranderd':
+    'De beoordeling, de berekening of een gegeven is intussen veranderd. Vernieuw de pagina en kijk het besluit na.',
+  'berekening nodig': 'Leg eerst een berekening vast.',
+  'berekening verouderd': 'De berekening is verouderd. Reken opnieuw en leg de nieuwe vast.',
   'feiten ontbreken': 'Er ontbreken gegevens. Reken opnieuw om te zien welke.',
   'parameters ontbreken': 'Er ontbreken bedragen of regels van de gemeente. Reken opnieuw om te zien welke.',
   'eigen drempelbedrag te hoog': 'Het drempelbedrag van de gemeente klopt niet. Neem contact op met beheer.',

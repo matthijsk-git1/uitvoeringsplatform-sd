@@ -1,0 +1,265 @@
+import { describe, expect, it } from 'vitest';
+import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
+import type { Beoordelingsuitkomst } from './beoordeling.js';
+import { type Bijstandsberekening, type Bijstandsinvoer, berekenAanvraag } from './bijstandsberekening.js';
+import { type Centen, centen } from './centen.js';
+import {
+  type Besluitkeuzes,
+  type Besluitvoorstel,
+  BESLUITTEKST_VELDEN,
+  besluitfout,
+  GEEN_KEUZES,
+  isIngesteld,
+  isZelfdeKern,
+  isZelfdeOndertekening,
+  kernVan,
+  MAX_AFWIJKREDEN,
+  MAX_MOTIVERING,
+  ontbreektInBesluit,
+  schrijfBesluit,
+  standVanBesluit,
+  voorstelUit,
+} from './inkomensbesluit.js';
+import { HEUVELSTAD, VLIETDORP } from './parameters.testhulp.js';
+import type { Parameterrij } from './parameters.js';
+
+// R-068 Het besluit (docs/context/inkomen/regels.md; ADR-0047).
+const AANGEVRAAGD = kalenderdatum('2027-02-08');
+const REKENEN: Beoordelingsuitkomst = { uitkomst: 'rekenen' };
+
+function reken(invoer: Partial<Bijstandsinvoer>, rijen: readonly Parameterrij[] = VLIETDORP): Bijstandsberekening {
+  const poging = berekenAanvraag(
+    {
+      noodzakelijkeKosten: centen(42_400),
+      maandinkomen: centen(144_805),
+      vermogen: { bovenDeGrens: false, getoondeGrens: centen(826_500) },
+      andereKosten: [],
+      eerdereKosten: null,
+      ...invoer,
+    },
+    AANGEVRAAGD,
+    rijen,
+  );
+  if (poging.soort !== 'berekend') throw new Error(poging.soort);
+  return poging.berekening;
+}
+
+const V_I1 = reken({ noodzakelijkeKosten: centen(19_600) });
+const V_I3 = reken({ maandinkomen: centen(180_000) });
+const V_I4 = reken({ maandinkomen: centen(190_000) });
+const V_I5 = reken(
+  { noodzakelijkeKosten: centen(10_500), eerdereKosten: { bedrag: centen(5_000), herkomst: 'nota' } },
+  HEUVELSTAD,
+);
+
+type Voorstel = Exclude<Besluitvoorstel, { readonly soort: 'geen' }>;
+const uit = (berekening: Bijstandsberekening) => voorstelUit(REKENEN, { berekening, verouderd: false }) as Voorstel;
+const keuzes = (anders: Partial<Besluitkeuzes> = {}): Besluitkeuzes => ({
+  ...GEEN_KEUZES,
+  motivering: 'De kosten zijn aangetoond.',
+  ...anders,
+});
+const afwijking = (bedrag: number, reden = 'Onevenredig voor deze inwoner'): Besluitkeuzes['afwijking'] => ({
+  bedrag: bedrag as Centen,
+  reden,
+});
+
+describe('wat er uit de beoordeling en de berekening volgt', () => {
+  it('V-I1 en V-I3: een toekenning van het berekende bedrag', () => {
+    expect(uit(V_I1)).toEqual({ soort: 'toekenning', bedrag: 19_600, drempelkeuze: false, afwijkenTot: null });
+    expect(uit(V_I3)).toEqual({ soort: 'toekenning', bedrag: 4_996, drempelkeuze: false, afwijkenTot: 42_400 });
+  });
+
+  it('V-I4: is de draagkracht hoger dan de kosten, dan een afwijzing wegens draagkracht', () => {
+    expect(uit(V_I4)).toEqual({
+      soort: 'afwijzing',
+      grond: 'draagkracht',
+      drempelkeuze: false,
+      afwijkenTot: 42_400,
+    });
+  });
+
+  it('V-I5: onder het drempelbedrag is er iets te kiezen; het systeem weigert niet zelf', () => {
+    expect(uit(V_I5)).toMatchObject({ soort: 'toekenning', bedrag: 10_500, drempelkeuze: true });
+  });
+
+  it('een vraag met nee geeft een afwijzing met die reden, ook als er ooit is gerekend', () => {
+    const wegens = (o: Extract<Beoordelingsuitkomst, { uitkomst: 'afwijzen' }>['wegens']) =>
+      voorstelUit({ uitkomst: 'afwijzen', wegens: o }, { berekening: V_I1, verouderd: false });
+    expect(wegens('noodzaak')).toEqual({
+      soort: 'afwijzing',
+      grond: 'noodzaak',
+      drempelkeuze: false,
+      afwijkenTot: null,
+    });
+    expect(wegens('uitzondering')).toMatchObject({ grond: 'te laat' });
+  });
+
+  it('zonder een beoordeling en een berekening die nog klopt, is er geen besluit', () => {
+    const geen = (reden: string) => ({ soort: 'geen', reden });
+    expect(voorstelUit(null, null)).toEqual(geen('beoordeling niet klaar'));
+    expect(voorstelUit({ uitkomst: 'onvolledig', ontbreekt: ['kosten'] }, null)).toEqual(
+      geen('beoordeling niet klaar'),
+    );
+    expect(voorstelUit(REKENEN, null)).toEqual(geen('berekening nodig'));
+    expect(voorstelUit(REKENEN, { berekening: V_I1, verouderd: true })).toEqual(geen('berekening verouderd'));
+  });
+});
+
+describe('wat de consulent kiest', () => {
+  it('weigeren om het drempelbedrag is een keuze, en alleen als het voorstel daarom vraagt', () => {
+    expect(ontbreektInBesluit(uit(V_I5), keuzes())).toEqual(['keuze over het drempelbedrag']);
+    expect(ontbreektInBesluit(uit(V_I5), keuzes({ weigertOmDrempel: false }))).toEqual([]);
+    expect(kernVan(uit(V_I5), keuzes({ weigertOmDrempel: false }))).toEqual({ soort: 'toekenning', bedrag: 10_500 });
+    expect(kernVan(uit(V_I5), keuzes({ weigertOmDrempel: true }))).toEqual({
+      soort: 'afwijzing',
+      grond: 'drempelbedrag',
+    });
+    expect(besluitfout(uit(V_I1), keuzes({ weigertOmDrempel: false }))).toBe('geen keuze over het drempelbedrag nodig');
+  });
+
+  it('afwijken van het beleid kan alleen naar een hoger bedrag, tot de kosten, en met een reden', () => {
+    const fout = (voorstel: Voorstel, anders: Partial<Besluitkeuzes>) => besluitfout(voorstel, keuzes(anders));
+    expect(fout(uit(V_I4), { afwijking: afwijking(1) })).toBeNull();
+    expect(kernVan(uit(V_I4), keuzes({ afwijking: afwijking(20_000) }))).toEqual({
+      soort: 'toekenning',
+      bedrag: 20_000,
+    });
+    expect(fout(uit(V_I3), { afwijking: afwijking(42_400) })).toBeNull();
+    expect(fout(uit(V_I3), { afwijking: afwijking(42_401) })).toBe('afwijkend bedrag past niet');
+    expect(fout(uit(V_I3), { afwijking: afwijking(4_996) })).toBe('afwijkend bedrag past niet');
+    expect(fout(uit(V_I3), { afwijking: afwijking(5_000, ' ') })).toBe('afwijken zonder reden');
+    expect(fout(uit(V_I3), { afwijking: afwijking(5_000, 'x'.repeat(MAX_AFWIJKREDEN + 1)) })).toBe(
+      'reden voor afwijken te lang',
+    );
+    // De hele eigen bijdrage is al bijstand, of de vraag was nee.
+    expect(fout(uit(V_I1), { afwijking: afwijking(19_600) })).toBe('afwijken past niet');
+    const nee = voorstelUit({ uitkomst: 'afwijzen', wegens: 'kosten' }, null) as Voorstel;
+    expect(fout(nee, { afwijking: afwijking(100) })).toBe('afwijken past niet');
+  });
+
+  it('een motivering hoort er altijd bij, maar een concept mag nog zonder', () => {
+    expect(ontbreektInBesluit(uit(V_I1), GEEN_KEUZES)).toEqual(['motivering']);
+    expect(ontbreektInBesluit({ soort: 'geen', reden: 'berekening nodig' }, keuzes())).toEqual([]);
+    expect(besluitfout(uit(V_I1), GEEN_KEUZES)).toBeNull();
+    expect(besluitfout(uit(V_I1), keuzes({ motivering: 'x'.repeat(MAX_MOTIVERING + 1) }))).toBe('motivering te lang');
+  });
+});
+
+describe('de stand en de ondertekening', () => {
+  it('volgen uit wat er is vastgelegd', () => {
+    expect(standVanBesluit({ versie: 0, aangeboden: false })).toBe('geen concept');
+    expect(standVanBesluit({ versie: 2, aangeboden: false })).toBe('concept');
+    expect(standVanBesluit({ versie: 2, aangeboden: true })).toBe('wacht op vaststellen');
+  });
+
+  it('zonder functie of mandaatbesluit is een gemeente niet ingesteld', () => {
+    const o = { functie: 'teammanager Inkomen', mandaatbesluit: 'Mandaat 2027' };
+    expect(isIngesteld(o)).toBe(true);
+    expect([isIngesteld({ ...o, functie: null }), isIngesteld({ ...o, mandaatbesluit: null })]).toEqual([false, false]);
+    expect(isZelfdeOndertekening(o, { ...o })).toBe(true);
+    expect(isZelfdeOndertekening(o, { ...o, mandaatbesluit: 'Mandaat 2028' })).toBe(false);
+  });
+
+  it('twee besluiten zijn gelijk bij dezelfde soort en hetzelfde bedrag of dezelfde grond', () => {
+    const toe = (bedrag: number) => ({ soort: 'toekenning', bedrag: centen(bedrag) }) as const;
+    const af = (grond: 'kosten' | 'noodzaak') => ({ soort: 'afwijzing', grond }) as const;
+    expect([isZelfdeKern(toe(1), toe(1)), isZelfdeKern(af('kosten'), af('kosten'))]).toEqual([true, true]);
+    expect([
+      isZelfdeKern(toe(1), toe(2)),
+      isZelfdeKern(af('kosten'), af('noodzaak')),
+      isZelfdeKern(toe(1), af('kosten')),
+      isZelfdeKern(af('kosten'), toe(1)),
+    ]).toEqual([false, false, false, false]);
+  });
+});
+
+describe('de tekst van het besluit', () => {
+  const ondertekening = { functie: 'teammanager Inkomen', mandaatbesluit: 'Mandaatbesluit 2027 (synthetisch)' };
+  const schrijf = (berekening: Bijstandsberekening, anders: Partial<Besluitkeuzes> = {}) =>
+    schrijfBesluit({
+      gemeente: 'Vlietdorp',
+      aanvraagdatum: AANGEVRAAGD,
+      kern: kernVan(uit(berekening), keuzes(anders)),
+      keuzes: keuzes(anders),
+      berekening,
+      ondertekening,
+    });
+
+  it('V-I1: noemt bedrag, bestemming, berekening, betaaltermijn, bezwaar en namens wie', () => {
+    const tekst = schrijf(V_I1);
+    expect(Object.keys(tekst).sort()).toEqual([...BESLUITTEKST_VELDEN].sort());
+    expect(tekst.besluit).toBe(
+      'Op uw aanvraag van 8 februari 2027 kennen wij u € 196,00 bijzondere bijstand toe, voor de eigen bijdrage voor uw advocaat.',
+    );
+    expect(tekst.uitleg.join(' ')).toMatch(/geen lening.*binnen zes weken.*Raad voor Rechtsbijstand/);
+    expect(tekst).toMatchObject({
+      motivering: 'De kosten zijn aangetoond.',
+      afwijking: null,
+      wettelijkVoorschrift: 'Participatiewet, art. 35 lid 1 en 48 lid 1',
+      namens: 'namens het college van burgemeester en wethouders van Vlietdorp, teammanager Inkomen',
+      mandaatbesluit: 'Mandaatbesluit 2027 (synthetisch)',
+    });
+    expect(tekst.rechtsmiddelen).toMatch(/binnen zes weken .* bezwaar .* van Vlietdorp/);
+  });
+
+  it('V-I3: de stappen van de berekening in gewone taal', () => {
+    expect(schrijf(V_I3).berekening).toEqual([
+      { stap: 'Uw inkomen per maand', uitkomst: '€ 1.800,00' },
+      { stap: 'Dit deel telt niet mee: 120% van de bijstandsnorm van € 1.448,05', uitkomst: '€ 1.737,66' },
+      { stap: 'Wat u daarboven heeft', uitkomst: '€ 62,34' },
+      { stap: 'Wat u uit uw inkomen kunt betalen: 50% daarvan, over 12 maanden', uitkomst: '€ 374,04' },
+      { stap: 'Wat u uit uw vermogen kunt betalen: alles boven € 8.265,00', uitkomst: '€ 0,00' },
+      { stap: 'Samen, voor 1 februari 2027 tot en met 31 januari 2028', uitkomst: '€ 374,04' },
+      { stap: 'Uw eigen bijdrage voor de advocaat', uitkomst: '€ 424,00' },
+      { stap: 'Dit deel betaalt u zelf', uitkomst: '€ 374,04' },
+      { stap: 'Dit blijft over', uitkomst: '€ 49,96' },
+    ]);
+  });
+
+  it('een halve cent in een tussenstap blijft staan, en andere kosten staan erbij zonder waar ze uit blijken', () => {
+    const rijen = VLIETDORP.map((r) => (r.naam === 'vrijgesteld percentage' ? { ...r, waarde: 11_000 } : r));
+    const tekst = schrijf(
+      reken(
+        { maandinkomen: centen(170_000), andereKosten: [{ bedrag: centen(5_000), herkomst: 'Synthetische nota' }] },
+        rijen,
+      ),
+    );
+    const uitkomst = (begin: string) => tekst.berekening.find((s) => s.stap.startsWith(begin))?.uitkomst;
+    expect(uitkomst('Dit deel telt niet mee')).toBe('€ 1.592,855');
+    expect(uitkomst('Daarvan betaalde u al')).toBe('€ 50,00');
+    expect(JSON.stringify(tekst)).not.toContain('Synthetische nota');
+  });
+
+  it('V-I4 en V-I5: een afwijzing noemt de reden, en bij de drempel ook de vergelijking', () => {
+    expect(schrijf(V_I4)).toMatchObject({
+      besluit:
+        'Op uw aanvraag van 8 februari 2027 geven wij u geen bijzondere bijstand voor de eigen bijdrage voor uw advocaat, omdat u deze kosten volgens de berekening zelf kunt betalen.',
+      uitleg: [],
+      wettelijkVoorschrift: 'Participatiewet, art. 35 lid 1',
+    });
+    const drempel = schrijf(V_I5, { weigertOmDrempel: true });
+    expect(drempel.wettelijkVoorschrift).toBe('Participatiewet, art. 35 lid 2');
+    expect(drempel.berekening.slice(-2)).toEqual([
+      { stap: 'Uw bijzondere kosten in twaalf maanden, met deze kosten erbij', uitkomst: '€ 155,00' },
+      { stap: 'Het drempelbedrag', uitkomst: '€ 181,00' },
+    ]);
+    expect(schrijf(V_I5, { weigertOmDrempel: false }).berekening.at(-1)?.stap).toBe('Dit blijft over');
+  });
+
+  it('wijkt de gemeente af, dan staat de reden erbij; zonder ondertekening staat er niet namens wie', () => {
+    expect(schrijf(V_I4, { afwijking: afwijking(20_000, ' Onevenredig ') })).toMatchObject({
+      afwijking: 'Onevenredig',
+      kern: { soort: 'toekenning', bedrag: 20_000 },
+    });
+    const zonder = schrijfBesluit({
+      gemeente: 'Vlietdorp',
+      aanvraagdatum: AANGEVRAAGD,
+      kern: { soort: 'afwijzing', grond: 'kosten' },
+      keuzes: keuzes(),
+      berekening: null,
+      ondertekening: { functie: null, mandaatbesluit: null },
+    });
+    expect(zonder).toMatchObject({ berekening: [], namens: null, mandaatbesluit: null });
+  });
+});

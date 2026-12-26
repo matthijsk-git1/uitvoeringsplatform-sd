@@ -15,7 +15,8 @@ import {
 } from './eigen-aanvraag.js';
 import { auditregelVanMedewerker, type Inkomensmedewerker } from './inkomensmedewerker.js';
 import type { BewaardeBerekening, Inkomenswerkopslag, Inkomenswerktransacties } from './inkomenswerkopslag.js';
-import { type NietTeBerekenen, type Opgave, rekenMetFeiten } from './rekeninvoer.js';
+import type { Inkomensaanvraag } from './inkomensopslag.js';
+import { type NietTeBerekenen, type Opgave, rekenMetFeiten, type Rekenpoging } from './rekeninvoer.js';
 
 // R-065 tot en met R-067 Rekenen (docs/context/inkomen/regels.md; ADR-0048). De consulent van de aanvraag rekent op proef zo vaak hij wil, en legt vast wat
 // hij wil aanbieden. Een vastgelegde berekening verandert nooit; opnieuw vastleggen is een volgende. Het is een voorstel: er verbruikt pas iets als een
@@ -117,41 +118,21 @@ export class BijstandBerekenen {
     );
   }
 
-  /** Alleen als elke vraag van R-063 met ja is beantwoord: anders is er niets te berekenen. */
-  async #reken(opslag: Inkomenswerkopslag, aanvraag: EigenAanvraag, { andereKosten, eerdereKosten }: Opgave) {
+  async #reken(opslag: Inkomenswerkopslag, aanvraag: EigenAanvraag, opgave: Opgave) {
     if (!aanvraag.toewijzing.opgepakt) return new InkomensstandPastNiet('nog niet opgepakt');
-    const { buitenDeRoute, uitkomst } = await leesBeoordeling(opslag, aanvraag, this.#vandaag());
-    if (buitenDeRoute.length > 0) return new InkomensstandPastNiet('buiten de route');
-    if (uitkomst?.uitkomst !== 'rekenen') return new InkomensstandPastNiet('beoordeling niet klaar');
-    return rekenMetFeiten(
-      aanvraag,
-      await opslag.feiten(aanvraag.id),
-      await opslag.parameters(),
-      { andereKosten, eerdereKosten },
-      this.#vandaag(),
-    );
+    return rekenNu(opslag, aanvraag, opgave, this.#vandaag());
   }
 
   async #lees(opslag: Inkomenswerkopslag, aanvraag: EigenAanvraag): Promise<BerekeningVoorDeConsulent> {
-    const laatste = await opslag.laatsteBerekening(aanvraag.id);
+    const laatste = await leesBerekening(opslag, aanvraag, this.#vandaag());
     return {
       aanvraag: aanvraag.id,
       zaaknummer: aanvraag.zaaknummer,
       volgnummer: laatste?.volgnummer ?? 0,
       vastgelegdOp: laatste?.tijdstip ?? null,
       berekening: laatste?.berekening ?? null,
-      verouderd: laatste !== undefined && !(await this.#kloptNog(opslag, aanvraag, laatste)),
+      verouderd: laatste?.verouderd ?? false,
     };
-  }
-
-  async #kloptNog(opslag: Inkomenswerkopslag, aanvraag: EigenAanvraag, laatste: BewaardeBerekening): Promise<boolean> {
-    const nu = await this.#reken(opslag, aanvraag, laatste.berekening.invoer);
-    return (
-      !(nu instanceof Error) &&
-      nu.soort === 'berekend' &&
-      nu.feiten.join() === laatste.feiten.join() &&
-      isGelijk(nu.berekening, laatste.berekening)
-    );
   }
 
   #vandaag(): Kalenderdatum {
@@ -161,4 +142,40 @@ export class BijstandBerekenen {
   #regel(consulent: Inkomensmedewerker, handeling: string, object: string): AuditRegel {
     return auditregelVanMedewerker(consulent, handeling, object, BEOORDELEN, BEREKENING);
   }
+}
+
+/** Rekent met wat er nu ligt. Alleen als elke vraag van R-063 met ja is beantwoord: anders is er niets te berekenen. */
+async function rekenNu(
+  opslag: Inkomenswerkopslag,
+  aanvraag: Inkomensaanvraag,
+  { andereKosten, eerdereKosten }: Opgave,
+  vandaag: Kalenderdatum,
+): Promise<Rekenpoging | InkomensstandPastNiet> {
+  const { buitenDeRoute, uitkomst } = await leesBeoordeling(opslag, aanvraag, vandaag);
+  if (buitenDeRoute.length > 0) return new InkomensstandPastNiet('buiten de route');
+  if (uitkomst?.uitkomst !== 'rekenen') return new InkomensstandPastNiet('beoordeling niet klaar');
+  return rekenMetFeiten(
+    aanvraag,
+    await opslag.feiten(aanvraag.id),
+    await opslag.parameters(),
+    { andereKosten, eerdereKosten },
+    vandaag,
+  );
+}
+
+/** De laatste vastgelegde berekening, en of wie nu rekent iets anders krijgt. Ook het besluit rust hierop (R-068). */
+export async function leesBerekening(
+  opslag: Inkomenswerkopslag,
+  aanvraag: Inkomensaanvraag,
+  vandaag: Kalenderdatum,
+): Promise<(BewaardeBerekening & { readonly verouderd: boolean }) | undefined> {
+  const laatste = await opslag.laatsteBerekening(aanvraag.id);
+  if (laatste === undefined) return undefined;
+  const nu = await rekenNu(opslag, aanvraag, laatste.berekening.invoer, vandaag);
+  const kloptNog =
+    !(nu instanceof Error) &&
+    nu.soort === 'berekend' &&
+    nu.feiten.join() === laatste.feiten.join() &&
+    isGelijk(nu.berekening, laatste.berekening);
+  return { ...laatste, verouderd: !kloptNog };
 }

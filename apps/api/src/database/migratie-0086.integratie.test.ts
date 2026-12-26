@@ -92,6 +92,8 @@ describe('migratie 0086: de audit per domein', () => {
       // Alleen de kolom met het team van Inkomen (migratie 0089).
       'gemeente_instelling SELECT',
       'herkomst INSERT',
+      'inkomensaanbieding INSERT',
+      'inkomensaanbieding SELECT',
       'inkomensaanvraag INSERT',
       'inkomensaanvraag SELECT',
       'inkomensaanvulling INSERT',
@@ -108,6 +110,8 @@ describe('migratie 0086: de audit per domein', () => {
       'inkomensberekening_parameter SELECT',
       'inkomensbericht INSERT',
       'inkomensbericht SELECT',
+      'inkomensbesluitconcept INSERT',
+      'inkomensbesluitconcept SELECT',
       'inkomensdocument INSERT',
       'inkomensdocument SELECT',
       'inkomensfeit INSERT',

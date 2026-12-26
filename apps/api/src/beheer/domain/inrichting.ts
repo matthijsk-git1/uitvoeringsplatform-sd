@@ -29,6 +29,8 @@ const PLEK: Readonly<Record<Onderdeel, readonly string[]>> = {
     'gemeente_instelling.mandaatbesluit',
     'gemeente_instelling.jeugd_functie',
     'gemeente_instelling.jeugd_mandaatbesluit',
+    'gemeente_instelling.inkomen_functie',
+    'gemeente_instelling.inkomen_mandaatbesluit',
   ],
   melden: ['gemeente_instelling.melden_namens_ander', 'gemeente_instelling.gemeentecode'],
   voorzieningen: ['voorziening'],

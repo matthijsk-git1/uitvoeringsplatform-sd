@@ -94,6 +94,7 @@ import * as m0092 from './0092-inkomen-behandelen.js';
 import * as m0093 from './0093-inkomen-beoordelen.js';
 import * as m0094 from './0094-inkomen-berekenen.js';
 import * as m0095 from './0095-inkomen-aanvullen.js';
+import * as m0096 from './0096-inkomensbesluit-voorbereiden.js';
 
 // Statisch geïmporteerd, zodat de migraties ook na tsc werken (geen bestanden lezen van schijf).
 const alle: Record<string, Migration> = {
@@ -192,6 +193,7 @@ const alle: Record<string, Migration> = {
   '0093-inkomen-beoordelen': m0093,
   '0094-inkomen-berekenen': m0094,
   '0095-inkomen-aanvullen': m0095,
+  '0096-inkomensbesluit-voorbereiden': m0096,
 };
 
 export const migraties: MigrationProvider = {

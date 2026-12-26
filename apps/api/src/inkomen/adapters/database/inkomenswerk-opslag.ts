@@ -21,6 +21,12 @@ import {
 import { uitLijst } from './uit-lijst.js';
 import { leesAanvullingen, schrijfAanvulverzoek } from './aanvulling-opslag.js';
 import { leesLaatsteBerekening, schrijfBerekening } from './berekening-opslag.js';
+import {
+  leesBesluitstukken,
+  leesOndertekening,
+  schrijfBesluitconcept,
+  schrijfInkomensaanbieding,
+} from './besluit-opslag.js';
 import { leesParameters } from './parameters.js';
 
 // De tabellen van Inkomen voor de medewerkers (migratie 0092; R-072) in één transactie per gemeente, met de rol inkomen_<gemeente>. Alleen lezen en
@@ -222,6 +228,10 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Inkomenswerko
     },
     laatsteBerekening: (aanvraag) => leesLaatsteBerekening(trx, aanvraag),
     voegBerekeningToe: (vastgelegd, berekening) => schrijfBerekening(trx, vastgelegd, berekening),
+    ondertekening: () => leesOndertekening(trx),
+    besluitstukken: (aanvraag, volgnummer) => leesBesluitstukken(trx, aanvraag, volgnummer),
+    voegBesluitconceptToe: (concept) => schrijfBesluitconcept(trx, concept),
+    voegInkomensaanbiedingToe: (aanbieding) => schrijfInkomensaanbieding(trx, aanbieding),
     aanvullingen: (aanvragen) => leesAanvullingen(trx, aanvragen),
     voegAanvulverzoekToe: (aanvraag, actor, verzoek) => schrijfAanvulverzoek(trx, aanvraag, actor, verzoek),
     voegOntvangstToe: async (vastgelegd, { soort, ontvangenOp }) => {

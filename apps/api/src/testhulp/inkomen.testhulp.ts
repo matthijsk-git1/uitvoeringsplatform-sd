@@ -13,7 +13,14 @@ export async function zetInkomensteam(beheer: Kysely<Schema>): Promise<void> {
     .values({ id: TESTTEAM_INKOMEN, naam: 'Team Inkomen', domein: 'inkomen' })
     .onConflict((c) => c.column('id').doNothing())
     .execute();
-  await beheer.updateTable('gemeente_instelling').set({ inkomensteam: TESTTEAM_INKOMEN }).execute();
+  await beheer
+    .updateTable('gemeente_instelling')
+    .set({
+      inkomensteam: TESTTEAM_INKOMEN,
+      inkomen_functie: 'teammanager Inkomen',
+      inkomen_mandaatbesluit: 'Mandaatbesluit Inkomen 2027 (synthetisch)',
+    })
+    .execute();
 }
 
 /** De vermogensgrens van B-076 voor de eerste helft van 2027, als het commando `normen` nog niet draaide. */

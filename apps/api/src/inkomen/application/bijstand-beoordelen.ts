@@ -11,6 +11,7 @@ import {
 } from '../domain/beoordeling.js';
 import type { Aanvulfout } from '../domain/aanvulling.js';
 import type { Berekeningsfout } from '../domain/bijstandsberekening.js';
+import type { Besluitfout, Voorstelreden } from '../domain/inkomensbesluit.js';
 import { type Centen, centen } from '../domain/centen.js';
 import {
   type Feitfout,
@@ -43,6 +44,7 @@ import {
 } from './eigen-aanvraag.js';
 import { auditregelVanMedewerker, type Inkomensmedewerker } from './inkomensmedewerker.js';
 import type { NietTeBerekenen } from './rekeninvoer.js';
+import type { Inkomensaanvraag } from './inkomensopslag.js';
 import type { EerdereMelding, Inkomenswerkopslag, Inkomenswerktransacties } from './inkomenswerkopslag.js';
 
 // R-060, R-063 en R-064 Beoordelen (docs/context/inkomen/regels.md): de consulent van de aanvraag beantwoordt de vragen in hun volgorde, neemt over wat in
@@ -68,6 +70,9 @@ export type Invoerreden =
   | 'geen reden'
   | 'reden te lang'
   | Aanvulfout
+  | Besluitfout
+  | 'onvolledig'
+  | 'gemeente niet ingesteld'
   | 'stuk niet gevraagd'
   | 'stuk is er al'
   | 'ontvangen vóór de vraag';
@@ -89,6 +94,9 @@ export type Standreden =
   | 'berekening veranderd'
   | 'uitkomst veranderd'
   | 'aanvulling al gevraagd'
+  | 'besluit veranderd'
+  | 'onderbouwing veranderd'
+  | Voorstelreden
   | NietTeBerekenen['soort'];
 
 /** De aanvraag is niet, of niet meer, zoals het verzoek aanneemt; er is niets opgeslagen. */
@@ -343,7 +351,7 @@ function vermogensfout(
 /** De beoordeling zoals ze nu is; ook de berekening rust hierop (R-067). */
 export async function leesBeoordeling(
   opslag: Inkomenswerkopslag,
-  aanvraag: EigenAanvraag,
+  aanvraag: Inkomensaanvraag,
   vandaag: Kalenderdatum,
 ): Promise<BeoordelingVoorDeConsulent> {
   const { id, datumVanOntvangst } = aanvraag;

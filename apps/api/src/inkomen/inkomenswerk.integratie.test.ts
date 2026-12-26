@@ -8,7 +8,7 @@ import { GeheugenInhoudsopslag } from '../documentinhoud/application/geheugen-in
 import { leesInkomenConfiguratie, leesTeambeheerConfiguratie } from '../gemeente/configuratie.js';
 import { type GemeenteId, parseGemeente } from '../gemeente/gemeente.js';
 import { GemeenteDatabases } from '../gemeente/gemeente-databases.js';
-import { zetBedragenEnBeleid, zetBijstandsaanvraagKlaar } from '../testhulp/inkomen.testhulp.js';
+import { zetBedragenEnBeleid, zetBijstandsaanvraagKlaar, zetInkomensteam } from '../testhulp/inkomen.testhulp.js';
 import { beheerdatabase } from '../testhulp/jeugd.testhulp.js';
 import { InkomenswerkOpslag } from './adapters/database/inkomenswerk-opslag.js';
 import { inkomenOpenWerk } from './adapters/database/open-werk.js';
@@ -17,10 +17,12 @@ import { BijstandAanvullen } from './application/bijstand-aanvullen.js';
 import { BijstandBehandelen } from './application/bijstand-behandelen.js';
 import { BijstandBerekenen } from './application/bijstand-berekenen.js';
 import { BijstandBeoordelen, InkomensstandPastNiet } from './application/bijstand-beoordelen.js';
+import { BijstandsbesluitVoorbereiden } from './application/bijstandsbesluit-voorbereiden.js';
 import type { Inkomensmedewerker } from './application/inkomensmedewerker.js';
 import { LEGE_BEOORDELING } from './domain/beoordeling.js';
 import { rekenNa } from './domain/bijstandsberekening.js';
 import { centen } from './domain/centen.js';
+import { GEEN_KEUZES } from './domain/inkomensbesluit.js';
 import { kalenderdatum } from '../kalender/domain/kalenderdatum.js';
 import { InkomenswerkVerdelen, ToewijzingVeranderd } from './application/inkomenswerk-verdelen.js';
 
@@ -35,6 +37,7 @@ let zaken: BijstandBehandelen;
 let beoordelen: BijstandBeoordelen;
 let rekenen: BijstandBerekenen;
 let aanvullen: BijstandAanvullen;
+let voorbereiden: BijstandsbesluitVoorbereiden;
 let nu = NU;
 let werk: InkomenswerkVerdelen;
 let teams: TeamsBeheren;
@@ -60,6 +63,7 @@ beforeAll(() => {
   beoordelen = new BijstandBeoordelen(opslag, () => nu);
   rekenen = new BijstandBerekenen(opslag, () => nu);
   aanvullen = new BijstandAanvullen(opslag, () => nu, randomUUID);
+  voorbereiden = new BijstandsbesluitVoorbereiden(opslag, () => nu);
   teams = new TeamsBeheren(new BeheerOpslag(teambeheer), randomUUID);
 });
 afterAll(async () => {
@@ -392,6 +396,49 @@ describe('bijzondere bijstand verdelen en behandelen op een echte database', () 
         'vastleggen IA/1',
         'vastleggen geweigerd IA',
         'vastleggen geweigerd IA',
+      ]);
+    });
+
+    it('R-068: opslaan en aanbieden komen precies zo terug; drie schermen geven één versie, zonder bedrag in de audit', async () => {
+      await klaarOmTeRekenen();
+      await zetInkomensteam(beheer);
+      await rekenen.legVast(IVO, aanvraag, { ...NIETS, gezien: 0, bijstand: centen(4_996) });
+      const rustOp = { beoordeling: 1, berekening: 1, feit: 5 };
+      const afwijking = { bedrag: centen(10_000), reden: 'Synthetische reden' };
+      const keuzes = { ...GEEN_KEUZES, motivering: 'Synthetische motivering', afwijking };
+      const eerste = { gezien: 0, rustOp, keuzes, aanbieden: false };
+      const uitkomsten = await Promise.allSettled([1, 2, 3].map(() => voorbereiden.slaOp(IVO, aanvraag, eerste)));
+      expect(uitkomsten.filter((u) => u.status === 'fulfilled')).toHaveLength(1);
+      expect(uitkomsten.flatMap((u) => (u.status === 'rejected' ? [u.reason as unknown] : []))).toEqual([
+        new InkomensstandPastNiet('besluit veranderd'),
+        new InkomensstandPastNiet('besluit veranderd'),
+      ]);
+
+      const na = await voorbereiden.slaOp(IVO, aanvraag, { ...eerste, gezien: 1, aanbieden: true });
+      expect(na).toMatchObject({
+        stand: 'wacht op vaststellen',
+        versie: 2,
+        ...keuzes,
+        rustOp,
+        tekst: { kern: { soort: 'toekenning', bedrag: 10_000 }, afwijking: 'Synthetische reden' },
+      });
+      expect(await voorbereiden.inzien(IVO, aanvraag)).toEqual(na);
+
+      await legInkomenVast(5, 5);
+      expect(await voorbereiden.inzien(IVO, aanvraag)).toMatchObject({ stand: 'concept', veranderd: true });
+      const audit = await beheer
+        .selectFrom('audit')
+        .select(['handeling', 'object_id'])
+        .where('objecttype', '=', 'inkomensbesluit')
+        .where('object_id', 'like', `${aanvraag}%`)
+        .execute();
+      expect(audit.map((r) => `${r.handeling} ${r.object_id.replace(aanvraag, 'IA')}`).sort()).toEqual([
+        'aanbieden IA/1',
+        'opslaan IA/1',
+        'opslaan geweigerd IA',
+        'opslaan geweigerd IA',
+        'raadplegen IA',
+        'raadplegen IA',
       ]);
     });
   });

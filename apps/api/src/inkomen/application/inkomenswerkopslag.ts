@@ -6,6 +6,7 @@ import type { PersoonInHetKort } from '../../personen/application/personenopslag
 import type { Aanvulverzoek, OntvangenStuk } from '../domain/aanvulling.js';
 import type { Beoordeling } from '../domain/beoordeling.js';
 import type { Bijstandsberekening } from '../domain/bijstandsberekening.js';
+import type { Besluitkern, Besluitkeuzes, Ondertekening } from '../domain/inkomensbesluit.js';
 import type { Inkomensfeit, VastgelegdFeit } from '../domain/inkomensfeit.js';
 import type { Parameterrij } from '../domain/parameters.js';
 import type { Raadsbesluit } from '../domain/raadsbesluit.js';
@@ -53,6 +54,41 @@ export interface NieuweBerekening {
 export interface BewaardeBerekening extends NieuweBerekening {
   /** ISO-tijdstip. */
   readonly tijdstip: string;
+}
+
+/** Waar een besluit op rust: de versie van de beoordeling, de berekening als er is gerekend, en het laatste feit dat er toen was. */
+export interface Onderbouwing {
+  readonly beoordeling: number;
+  readonly berekening: number | null;
+  readonly feit: number;
+}
+
+/** Bij welk besluit in de reeks (ADR-0047), en welke versie van het concept. */
+export interface Besluitversie {
+  readonly volgnummer: number;
+  readonly versie: number;
+}
+
+export interface Besluitconcept extends Besluitversie {
+  readonly kern: Besluitkern;
+  readonly keuzes: Besluitkeuzes;
+  readonly rustOp: Onderbouwing;
+  /** ISO-tijdstip. */
+  readonly tijdstip: string;
+}
+
+/** Een aanbieding geldt voor één versie en voor wie er toen namens de gemeente ondertekende. */
+export interface Inkomensaanbieding extends Besluitversie {
+  readonly ondertekening: Ondertekening;
+}
+
+export interface Besluitstukken {
+  /** De laatste versie. */
+  readonly concept: Besluitconcept | undefined;
+  /** Alleen als de laatste versie is aangeboden. */
+  readonly aanbieding: Inkomensaanbieding | undefined;
+  /** Wie beoordeelde, rekende, een feit vastlegde, een versie opsloeg of aanbood. */
+  readonly voorbereiders: readonly string[];
 }
 
 /** De inwoner meldde zich al vóór de aanvraag (R-060). */
@@ -115,6 +151,12 @@ export interface Inkomenswerkopslag extends Aanvullingenlezer {
   voegBeoordelingToe(vastgelegd: Vastgelegd, versie: number, beoordeling: Beoordeling): Promise<void>;
   laatsteBerekening(aanvraag: string): Promise<BewaardeBerekening | undefined>;
   voegBerekeningToe(vastgelegd: Vastgelegd, berekening: NieuweBerekening): Promise<void>;
+  /** Namens wie de gemeente over bijstand besluit. */
+  ondertekening(): Promise<Ondertekening>;
+  besluitstukken(aanvraag: string, volgnummer: number): Promise<Besluitstukken>;
+  voegBesluitconceptToe(concept: Vastgelegd & Besluitconcept): Promise<void>;
+  /** Hoort bij een versie die er al staat. */
+  voegInkomensaanbiedingToe(aanbieding: Vastgelegd & Inkomensaanbieding): Promise<void>;
   /** Hoogstens één keer per aanvraag. */
   voegAanvulverzoekToe(aanvraag: string, actor: string, verzoek: Aanvulverzoek): Promise<void>;
   /** Een gevraagd stuk dat niet via het portaal kwam. */

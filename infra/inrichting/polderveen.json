@@ -1,0 +1,75 @@
+{
+  "gemeente": "polderveen",
+  "teams": [
+    { "id": "standaard", "naam": "Team Wmo Polderveen", "domein": "wmo" },
+    { "id": "jeugd", "naam": "Team Jeugd Polderveen", "domein": "jeugd" }
+  ],
+  "instelling": {
+    "gemeentecode": "9998",
+    "toets": "altijd",
+    "voorbereiderMagVaststellen": false,
+    "meldenNamensAnder": false,
+    "wmo": {
+      "team": "standaard",
+      "functie": "teammanager Wmo",
+      "mandaatbesluit": "Mandaatbesluit Polderveen 2027 (synthetisch)"
+    },
+    "jeugd": {
+      "team": "jeugd",
+      "functie": "teammanager Jeugd",
+      "mandaatbesluit": "Mandaatbesluit Jeugd Polderveen 2027 (synthetisch)"
+    }
+  },
+  "aanbieders": [
+    {
+      "id": "aanbieder-polderveen",
+      "naam": "Aanbieder Polderveen (synthetisch)",
+      "agbCode": "00000003",
+      "laatsteDag": "2031-12-31"
+    }
+  ],
+  "voorzieningen": [
+    {
+      "id": "hulp-bij-het-huishouden",
+      "naam": "hulp bij het huishouden",
+      "product": { "aanbieder": "aanbieder-polderveen", "categorie": "01", "code": "PH01", "laatsteDag": "2030-12-31" }
+    },
+    {
+      "id": "begeleiding",
+      "naam": "begeleiding",
+      "product": { "aanbieder": "aanbieder-polderveen", "categorie": "02", "code": "PB01" }
+    }
+  ],
+  "jeugdproducten": [
+    {
+      "voorziening": "jeugdhulp-ambulant",
+      "aanbieder": "aanbieder-polderveen",
+      "categorie": "45",
+      "code": "PJ45",
+      "laatsteDag": "2030-12-31"
+    }
+  ],
+  "bewaarcategorieen": [
+    {
+      "domein": "wmo",
+      "nummer": "8.1.1",
+      "omschrijving": "Wmo-voorziening verstrekt",
+      "jaren": 15,
+      "grondslag": "Wmo 2015 art. 5.3.4"
+    },
+    {
+      "domein": "jeugd",
+      "nummer": "8.1.2",
+      "omschrijving": "Individuele jeugdhulpvoorziening verstrekt",
+      "jaren": 20,
+      "grondslag": "Selectielijst gemeenten 2020, 8.1.2"
+    }
+  ],
+  "verdeelregels": [
+    {
+      "team": "standaard",
+      "soort": "wijk",
+      "wijken": [{ "wijkcode": "W-POLDER", "consulent": "00000000-0000-4000-8000-000000000001" }]
+    }
+  ]
+}

@@ -1,0 +1,359 @@
+import type { Domein } from '../../autorisatie/domain/doelomschrijving.js';
+
+// R-050 Een gemeente inrichten uit een bestand (docs/context/wmo-melding/regels.md; ADR-0051, aanvulling 2026-12-25, AUD-050; akkoord van
+// Matthijs op 2026-12-25). Eigen productregel [P]. Hier staat wat er aan het bestand niet klopt (`fouten`) en wat er zou veranderen
+// (`vergelijk`). Er gaat nooit iets weg: wat niet in het bestand staat, blijft staan en komt in het verslag.
+
+/** Wie voor een domein nieuwe zaken krijgt en wie er ondertekent. */
+export interface Domeininstelling {
+  readonly team: string;
+  readonly functie: string;
+  readonly mandaatbesluit: string;
+}
+
+export interface Product {
+  readonly aanbieder: string;
+  readonly categorie: string;
+  readonly code: string;
+  readonly laatsteDag: string | null;
+}
+
+export type Verdeelregel = { readonly team: string } & (
+  | { readonly soort: 'caseload' | 'geen' }
+  | { readonly soort: 'wijk'; readonly wijken: readonly { readonly wijkcode: string; readonly consulent: string }[] }
+);
+
+export interface Inrichtingsbestand {
+  readonly gemeente: string;
+  readonly teams: readonly { readonly id: string; readonly naam: string; readonly domein: Domein }[];
+  readonly instelling: {
+    readonly gemeentecode: string;
+    readonly toets: 'altijd' | 'nooit';
+    readonly voorbereiderMagVaststellen: boolean;
+    readonly meldenNamensAnder: boolean;
+    readonly wmo: Domeininstelling;
+    /** null: deze gemeente gebruikt het platform niet voor Jeugd. */
+    readonly jeugd: Domeininstelling | null;
+  };
+  readonly aanbieders: readonly {
+    readonly id: string;
+    readonly naam: string;
+    readonly agbCode: string;
+    readonly laatsteDag: string | null;
+  }[];
+  /** De voorzieningen van de Wmo. Die van Jeugd zijn voor elke gemeente gelijk (R-037 van jeugd). */
+  readonly voorzieningen: readonly { readonly id: string; readonly naam: string; readonly product: Product }[];
+  readonly jeugdproducten: readonly (Product & { readonly voorziening: string })[];
+  readonly bewaarcategorieen: readonly {
+    readonly domein: Domein;
+    readonly nummer: string;
+    readonly omschrijving: string;
+    readonly jaren: number;
+    readonly grondslag: string;
+  }[];
+  readonly verdeelregels: readonly Verdeelregel[];
+}
+
+export type Waarde = string | number | boolean | null;
+export type Rij = Readonly<Record<string, Waarde>>;
+
+/** De tabellen die het bestand vult, met hun sleutel, in de volgorde waarin een rij naar een eerdere mag verwijzen. */
+export const SLEUTELS = {
+  team: ['id'],
+  aanbieder: ['id'],
+  voorziening: ['id'],
+  voorziening_product: ['voorziening'],
+  jeugdproduct: ['voorziening', 'aanbieder'],
+  gemeente_instelling: [],
+  bewaarcategorie: ['nummer'],
+} as const satisfies Readonly<Record<string, readonly string[]>>;
+
+export type Tabel = keyof typeof SLEUTELS;
+export const TABELLEN = Object.keys(SLEUTELS) as readonly Tabel[];
+
+/** De kolommen die het bestand vult; een test houdt ze gelijk aan `rijenUit`, en `scripts/ci/test-inrichten.sh` aan de database. */
+export const KOLOMMEN: Readonly<Record<Tabel, readonly string[]>> = {
+  team: ['id', 'naam', 'domein'],
+  aanbieder: ['id', 'naam', 'agb_code', 'laatste_dag'],
+  voorziening: ['id', 'naam'],
+  voorziening_product: ['voorziening', 'aanbieder', 'categorie', 'code', 'laatste_dag'],
+  jeugdproduct: ['voorziening', 'aanbieder', 'categorie', 'code', 'laatste_dag'],
+  gemeente_instelling: [
+    'gemeentecode',
+    'toets',
+    'voorbereider_mag_vaststellen',
+    'melden_namens_ander',
+    'wmo_team',
+    'functie',
+    'mandaatbesluit',
+    'jeugdteam',
+    'jeugd_functie',
+    'jeugd_mandaatbesluit',
+  ],
+  bewaarcategorie: ['nummer', 'domein', 'omschrijving', 'bewaartermijn_jaren', 'grondslag', 'resultaat'],
+};
+
+/** De verdeelregel die nu voor een team geldt: de hoogste versie. */
+export interface GeldendeVerdeelregel {
+  readonly team: string;
+  readonly versie: number;
+  readonly soort: string;
+  readonly wijken: readonly { readonly wijkcode: string; readonly consulent: string }[];
+}
+
+/** Wat er nu in de database van de gemeente staat. */
+export interface Stand {
+  readonly rijen: Readonly<Record<Tabel, readonly Rij[]>>;
+  readonly verdeelregels: readonly GeldendeVerdeelregel[];
+}
+
+export interface Wijziging {
+  readonly soort: 'toevoegen' | 'wijzigen';
+  readonly tabel: Tabel | 'verdeelregel' | 'verdeelregel_wijk';
+  /** De sleutel zoals in de geschiedenis (migratie 0065): de kolommen met een `/` ertussen. */
+  readonly object: string;
+  /** Bij toevoegen de hele rij, bij wijzigen alleen de kolommen die anders worden. */
+  readonly waarden: Rij;
+  /** Bij wijzigen: wat er nu staat, en welke rij het is. */
+  readonly was: Rij;
+  readonly sleutel: Rij;
+}
+
+export interface Verschil {
+  readonly wijzigingen: readonly Wijziging[];
+  /** Zoveel onderdelen uit het bestand staan er al precies zo. */
+  readonly ongewijzigd: number;
+  /** Staat in de database en niet in het bestand. */
+  readonly blijft: readonly { readonly tabel: string; readonly object: string }[];
+  /** Wat de database nooit toestaat; dan verandert er niets. */
+  readonly fouten: readonly string[];
+}
+
+/** De rijen die het bestand beschrijft, per tabel. */
+export function rijenUit(bestand: Inrichtingsbestand): Readonly<Record<Tabel, readonly Rij[]>> {
+  const { instelling } = bestand;
+  const product = (p: Product) => ({
+    aanbieder: p.aanbieder,
+    categorie: p.categorie,
+    code: p.code,
+    laatste_dag: p.laatsteDag,
+  });
+  return {
+    team: bestand.teams.map(({ id, naam, domein }) => ({ id, naam, domein })),
+    aanbieder: bestand.aanbieders.map((a) => ({
+      id: a.id,
+      naam: a.naam,
+      agb_code: a.agbCode,
+      laatste_dag: a.laatsteDag,
+    })),
+    voorziening: bestand.voorzieningen.map(({ id, naam }) => ({ id, naam })),
+    voorziening_product: bestand.voorzieningen.map((v) => ({ voorziening: v.id, ...product(v.product) })),
+    jeugdproduct: bestand.jeugdproducten.map((p) => ({ voorziening: p.voorziening, ...product(p) })),
+    gemeente_instelling: [
+      {
+        gemeentecode: instelling.gemeentecode,
+        toets: instelling.toets,
+        voorbereider_mag_vaststellen: instelling.voorbereiderMagVaststellen,
+        melden_namens_ander: instelling.meldenNamensAnder,
+        wmo_team: instelling.wmo.team,
+        functie: instelling.wmo.functie,
+        mandaatbesluit: instelling.wmo.mandaatbesluit,
+        jeugdteam: instelling.jeugd?.team ?? null,
+        jeugd_functie: instelling.jeugd?.functie ?? null,
+        jeugd_mandaatbesluit: instelling.jeugd?.mandaatbesluit ?? null,
+      },
+    ],
+    bewaarcategorie: bestand.bewaarcategorieen.map((c) => ({
+      nummer: c.nummer,
+      domein: c.domein,
+      omschrijving: c.omschrijving,
+      bewaartermijn_jaren: c.jaren,
+      grondslag: c.grondslag,
+      resultaat: 'verstrekt',
+    })),
+  };
+}
+
+const dubbel = (waarden: readonly string[]): string[] => [
+  ...new Set(waarden.filter((w, i) => waarden.indexOf(w) !== i)),
+];
+
+/** Wat er in het bestand zelf niet klopt of ontbreekt. Leeg: het bestand is te gebruiken. */
+export function fouten(bestand: Inrichtingsbestand): string[] {
+  const { teams, aanbieders, voorzieningen, jeugdproducten, bewaarcategorieen, verdeelregels, instelling } = bestand;
+  const uit: string[] = [];
+  const uniek = (wat: string, waarden: readonly string[]) => {
+    for (const w of dubbel(waarden)) uit.push(`${wat} ${w} staat er twee keer in`);
+  };
+  uniek(
+    'team',
+    teams.map((t) => t.id),
+  );
+  uniek(
+    'aanbieder',
+    aanbieders.map((a) => a.id),
+  );
+  uniek(
+    'AGB-code',
+    aanbieders.map((a) => a.agbCode),
+  );
+  uniek(
+    'voorziening',
+    voorzieningen.map((v) => v.id),
+  );
+  uniek(
+    'jeugdproduct',
+    jeugdproducten.map((p) => `${p.voorziening}/${p.aanbieder}`),
+  );
+  uniek(
+    'bewaarcategorie',
+    bewaarcategorieen.map((c) => c.nummer),
+  );
+  uniek(
+    'verdeelregel voor team',
+    verdeelregels.map((r) => r.team),
+  );
+  for (const r of verdeelregels) {
+    uniek(
+      `team ${r.team}: wijk`,
+      wijkenUit(r).map((w) => w.wijkcode),
+    );
+  }
+
+  const domeinVan = new Map(teams.map((t) => [t.id, t.domein]));
+  const teamVan = (waar: string, team: string, domein: Domein) => {
+    const gevonden = domeinVan.get(team);
+    if (gevonden === undefined) uit.push(`${waar}: team ${team} staat niet bij teams`);
+    else if (gevonden !== domein) uit.push(`${waar}: team ${team} is geen team van ${domein}`);
+  };
+  teamVan('instelling.wmo', instelling.wmo.team, 'wmo');
+  if (instelling.jeugd !== null) teamVan('instelling.jeugd', instelling.jeugd.team, 'jeugd');
+  // Alleen de Wmo verdeelt met een regel (R-009); bij Jeugd verdeelt de jeugdteamleider (R-041 van jeugd).
+  for (const r of verdeelregels) teamVan('verdeelregels', r.team, 'wmo');
+
+  const bekend = new Set(aanbieders.map((a) => a.id));
+  for (const { waar, aanbieder } of [
+    ...voorzieningen.map((v) => ({ waar: `voorziening ${v.id}`, aanbieder: v.product.aanbieder })),
+    ...jeugdproducten.map((p) => ({ waar: `jeugdproduct ${p.voorziening}`, aanbieder: p.aanbieder })),
+  ]) {
+    if (!bekend.has(aanbieder)) uit.push(`${waar}: aanbieder ${aanbieder} staat niet bij aanbieders`);
+  }
+
+  // Zonder categorie blijft de vernietigingslijst van een domein leeg, zonder melding (R-034 van archief; AUD-050).
+  const categorieen = (domein: Domein) => bewaarcategorieen.filter((c) => c.domein === domein).length;
+  if (categorieen('wmo') !== 1) uit.push('bewaarcategorieen: precies één voor wmo');
+  if (instelling.jeugd === null) {
+    if (jeugdproducten.length > 0) uit.push('jeugdproducten: deze gemeente heeft geen instelling voor jeugd');
+    if (categorieen('jeugd') > 0) uit.push('bewaarcategorieen: deze gemeente heeft geen instelling voor jeugd');
+  } else {
+    if (jeugdproducten.length === 0)
+      uit.push('jeugdproducten: minstens één, want de gemeente heeft een instelling voor jeugd');
+    if (categorieen('jeugd') !== 1) uit.push('bewaarcategorieen: precies één voor jeugd');
+  }
+  return uit;
+}
+
+const objectVan = (tabel: Tabel, rij: Rij): string =>
+  SLEUTELS[tabel].length === 0 ? tabel : SLEUTELS[tabel].map((k) => String(rij[k])).join('/');
+
+type Wijken = GeldendeVerdeelregel['wijken'];
+const wijkenUit = (regel: Verdeelregel): Wijken => (regel.soort === 'wijk' ? regel.wijken : []);
+/** Alleen om te vergelijken: de volgorde van de wijken telt niet. */
+const alsTekst = (wijken: Wijken): string => JSON.stringify(wijken.map((w) => `${w.wijkcode}/${w.consulent}`).sort());
+
+const toevoegen = (tabel: Wijziging['tabel'], object: string, waarden: Rij): Wijziging => ({
+  soort: 'toevoegen',
+  tabel,
+  object,
+  waarden,
+  was: {},
+  sleutel: {},
+});
+
+/** Een andere verdeelregel is altijd een nieuwe versie (R-009, AUD-097), met de wijken erbij. */
+function verdeelregelwijzigingen(regel: Verdeelregel, versie: number): Wijziging[] {
+  const id = `verdeelregel-${regel.team}`;
+  return [
+    toevoegen('verdeelregel', `${id}/${versie}`, { id, versie, team: regel.team, soort: regel.soort }),
+    ...wijkenUit(regel).map(({ wijkcode, consulent }) =>
+      toevoegen('verdeelregel_wijk', `${id}/${versie}/${wijkcode}`, { regel: id, versie, wijkcode, consulent }),
+    ),
+  ];
+}
+
+/** Wat de database niet toestaat, omdat er al iets staat dat nooit verandert of niet weggaat. */
+function botsingen(stand: Stand, bestand: Inrichtingsbestand): string[] {
+  const uit: string[] = [];
+  for (const t of bestand.teams) {
+    const nu = stand.rijen.team.find((r) => r.id === t.id);
+    if (nu !== undefined && nu.domein !== t.domein) {
+      uit.push(`team ${t.id} is van ${String(nu.domein)}; het domein van een team verandert nooit`);
+    }
+  }
+  for (const a of bestand.aanbieders) {
+    const ander = stand.rijen.aanbieder.find((r) => r.agb_code === a.agbCode && r.id !== a.id);
+    if (ander !== undefined)
+      uit.push(`aanbieder ${a.id}: AGB-code ${a.agbCode} hoort al bij aanbieder ${String(ander.id)}`);
+  }
+  for (const c of bestand.bewaarcategorieen) {
+    const ander = stand.rijen.bewaarcategorie.find((r) => r.domein === c.domein && r.nummer !== c.nummer);
+    if (ander !== undefined) {
+      uit.push(
+        `bewaarcategorie ${c.nummer}: ${c.domein} heeft al categorie ${String(ander.nummer)}, en die gaat niet weg`,
+      );
+    }
+  }
+  return uit;
+}
+
+/** Wat er zou veranderen als dit bestand wordt uitgevoerd. */
+export function vergelijk(stand: Stand, bestand: Inrichtingsbestand): Verschil {
+  const wijzigingen: Wijziging[] = [];
+  const blijft: { tabel: string; object: string }[] = [];
+  let ongewijzigd = 0;
+  const gewenst = rijenUit(bestand);
+  for (const tabel of TABELLEN) {
+    const nu = new Map(stand.rijen[tabel].map((rij) => [objectVan(tabel, rij), rij]));
+    for (const rij of gewenst[tabel]) {
+      const object = objectVan(tabel, rij);
+      const staand = nu.get(object);
+      nu.delete(object);
+      if (staand === undefined) {
+        wijzigingen.push(toevoegen(tabel, object, rij));
+        continue;
+      }
+      const anders = Object.keys(rij).filter((kolom) => rij[kolom] !== staand[kolom]);
+      if (anders.length === 0) {
+        ongewijzigd += 1;
+        continue;
+      }
+      const uit = (bron: Rij, kolommen: readonly string[]): Rij =>
+        Object.fromEntries(kolommen.map((kolom) => [kolom, bron[kolom] ?? null]));
+      const sleutel = uit(rij, SLEUTELS[tabel]);
+      wijzigingen.push({
+        soort: 'wijzigen',
+        tabel,
+        object,
+        waarden: uit(rij, anders),
+        was: uit(staand, anders),
+        sleutel,
+      });
+    }
+    for (const object of nu.keys()) blijft.push({ tabel, object });
+  }
+  for (const regel of bestand.verdeelregels) {
+    const nu = stand.verdeelregels.find((r) => r.team === regel.team);
+    const zelfde =
+      nu === undefined
+        ? regel.soort === 'geen'
+        : nu.soort === regel.soort && alsTekst(nu.wijken) === alsTekst(wijkenUit(regel));
+    if (zelfde) ongewijzigd += 1;
+    else wijzigingen.push(...verdeelregelwijzigingen(regel, (nu?.versie ?? 0) + 1));
+  }
+  for (const nu of stand.verdeelregels) {
+    if (nu.soort !== 'geen' && !bestand.verdeelregels.some((r) => r.team === nu.team)) {
+      blijft.push({ tabel: 'verdeelregel', object: `team ${nu.team}` });
+    }
+  }
+  return { wijzigingen, ongewijzigd, blijft, fouten: botsingen(stand, bestand) };
+}

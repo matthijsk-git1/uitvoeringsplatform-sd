@@ -249,6 +249,37 @@ describe('verdelen in de database (R-009, ADR-0027)', () => {
     expect(await auditVan(id('H-1'))).toMatchObject([{ handeling: 'herverdelen' }]);
   });
 
+  it('een team dat stopte met zijn regel (soort geen) verdeelt niet, en krijgt geen tweede ronde (AUD-097)', async () => {
+    const team = id('gestopt');
+    await beheerder.insertInto('team').values({ id: team, naam: 'Team gestopt' }).execute();
+    await beheerder
+      .insertInto('verdeelregel')
+      .values([
+        { id: id('VR-S'), versie: 1, team, soort: 'caseload' },
+        { id: id('VR-S'), versie: 2, team, soort: 'geen' },
+      ])
+      .execute();
+    await beheerder
+      .insertInto('melding')
+      .values({ id: id('S-1'), meldingsdatum: '2098-11-17', team, ontvangen_op: '2098-11-17T08:40:00Z' })
+      .execute();
+    expect(await verdelen().verdeel(vlietdorp, id('S-1'))).toEqual({
+      melding: id('S-1'),
+      uitkomst: 'geen verdeelregel',
+    });
+    const lezer = new VerdeelOpslag(databases);
+    const onverdeeld = async () =>
+      (await lezer.onverdeeld(vlietdorp, '2098-11-17T08:55:00.000Z', 1000)).map((m) => m.id);
+    expect(await onverdeeld()).not.toContain(id('S-1'));
+
+    // Begint het team weer, met een nieuwe versie, dan doet de melding weer mee.
+    await beheerder
+      .insertInto('verdeelregel')
+      .values({ id: id('VR-S'), versie: 3, team, soort: 'caseload' })
+      .execute();
+    expect(await onverdeeld()).toContain(id('S-1'));
+  });
+
   it('opnieuw verdelen van een toegewezen melding verandert niets en schrijft geen auditregel', async () => {
     expect(await verdelen().verdeel(vlietdorp, id('W-1'))).toEqual({ melding: id('W-1'), uitkomst: 'al toegewezen' });
     expect(await auditVan(id('W-1'))).toHaveLength(1);

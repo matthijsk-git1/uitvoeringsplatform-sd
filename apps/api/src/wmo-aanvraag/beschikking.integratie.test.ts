@@ -203,7 +203,14 @@ const besluiten = () => new Besluiten(new AanvraagOpslag(databases), () => NU);
 /** 2027-02-15 om 11:00 Nederlandse tijd (GC-151). */
 const BEKENDMAKEN = '2027-02-15T10:00:00.000Z';
 const vaststellen = () =>
-  new BeschikkingVaststellen(new AanvraagOpslag(databases), () => BEKENDMAKEN, randomUUID, brp, new IwmoBerichten(xsd));
+  new BeschikkingVaststellen(
+    new AanvraagOpslag(databases),
+    () => BEKENDMAKEN,
+    randomUUID,
+    'proefversie',
+    brp,
+    new IwmoBerichten(xsd),
+  );
 /** 2027-02-17 om 11:00 Nederlandse tijd: twee dagen na het vaststellen (GC-199). */
 const VERSTUREN = '2027-02-17T10:00:00.000Z';
 const perPost = () =>
@@ -929,6 +936,8 @@ describe('vaststellen en bekendmaken (R-030)', () => {
       toets: 'altijd',
       dagtekening: '2027-02-15',
       vastgesteld_door: TARA.id,
+      programmaversie: 'proefversie',
+      rol: 'besluitvormer',
       inhoud: {
         dagtekening: '2027-02-15',
         aanvraagdatum: '2027-02-08',
@@ -1136,6 +1145,7 @@ describe('vaststellen en bekendmaken (R-030)', () => {
       new AanvraagOpslag(databases),
       () => BEKENDMAKEN,
       randomUUID,
+      'proefversie',
       verhuisd,
       bericht,
     );

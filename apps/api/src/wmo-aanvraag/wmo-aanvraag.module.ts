@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { Module, type OnModuleDestroy } from '@nestjs/common';
 import { GemeenteDatabases } from '../gemeente/gemeente-databases.js';
 import { nuAlsTijdstip } from '../klok.js';
+import { leesProgrammaversie } from '../programmaversie.js';
 import { GesimuleerdeBrp, SYNTHETISCHE_BRP } from '../personen/adapters/gesimuleerde-brp.js';
 import { PortaalOpslag } from '../wmo-melding/adapters/database/portaal-opslag.js';
 import { AanvraagOpslag } from './adapters/database/aanvraag-opslag.js';
@@ -91,6 +92,7 @@ import { BeschikkingVaststellen } from './application/vaststellen.js';
           new AanvraagOpslag(databases),
           () => nuAlsTijdstip(),
           randomUUID,
+          leesProgrammaversie(process.env),
           new GesimuleerdeBrp(SYNTHETISCHE_BRP),
           new IwmoBerichten(xsd),
         ),

@@ -399,6 +399,8 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Beschikkingop
           vastgesteld_op: b.vastgesteldOp,
           bekendgemaakt_op: b.bekendgemaaktOp,
           vastgesteld_door: b.vastgesteldDoor,
+          programmaversie: b.programmaversie,
+          rol: b.rol,
         })
         .execute();
     },

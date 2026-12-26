@@ -13,6 +13,7 @@ import { type GemeenteId, parseGemeente } from '../gemeente/gemeente.js';
 import { GemeenteDatabases, maakPostgresDatabase } from '../gemeente/gemeente-databases.js';
 import { vandaagInNederland } from '../klok.js';
 import { meldAan, type TestGebruiker } from '../testhulp/keycloak.testhulp.js';
+import { type GeldendeRegel, geldendeRegel, zetRegelTerug } from '../testhulp/verdeelregel.testhulp.js';
 
 // De keten melden → verdelen → werkvoorraad, tegen de echte AppModule, Keycloak en database (job omgeving;
 // R-009, ADR-0027, audit T-02). De koppeling tussen melden en verdelen wordt niet vervangen: juist die moet
@@ -63,7 +64,7 @@ const sub = (gebruiker: string) => gebruikers[gebruiker]?.id ?? '';
 
 /** Wat de test tijdelijk toevoegt; afterAll haalt precies dit weer weg. */
 const tijdelijk = {
-  regels: [] as { gemeente: GemeenteId; id: string; versie: number }[],
+  regels: [] as { gemeente: GemeenteId; was: GeldendeRegel | undefined }[],
   leden: [] as { gemeente: GemeenteId; medewerker: string }[],
   hulpmeldingen: [] as { gemeente: GemeenteId; id: string }[],
 };
@@ -86,15 +87,14 @@ beforeAll(async () => {
 
 afterAll(async () => {
   // Opruimen, ook als een test faalde. Daarna nagaan dat er niets van deze run is achtergebleven dat
-  // andere tests kan raken: geen verdeelregel, geen lidmaatschap, geen hulpmelding.
+  // andere tests kan raken: geen verdeelregel die nog geldt, geen lidmaatschap, geen hulpmelding.
   const resten: string[] = [];
   try {
-    for (const { gemeente, id: regel, versie } of tijdelijk.regels) {
+    for (const { gemeente, was } of tijdelijk.regels) {
       const db = beheerder(gemeente);
-      await db.deleteFrom('verdeelregel_wijk').where('regel', '=', regel).where('versie', '=', versie).execute();
-      await db.deleteFrom('verdeelregel').where('id', '=', regel).where('versie', '=', versie).execute();
-      const over = await db.selectFrom('verdeelregel').select('id').where('id', '=', regel).execute();
-      if (over.length > 0) resten.push(`verdeelregel ${regel} in ${gemeente}`);
+      await zetRegelTerug(db, STANDAARDTEAM, was);
+      const nu = await geldendeRegel(db, STANDAARDTEAM);
+      if ((nu?.soort ?? 'geen') !== (was?.soort ?? 'geen')) resten.push(`verdeelregel ${nu?.id} in ${gemeente}`);
     }
     for (const { gemeente, medewerker } of tijdelijk.leden) {
       const db = beheerder(gemeente);
@@ -164,21 +164,19 @@ const verdeelauditVan = (gemeente: GemeenteId, melding: string) =>
 const signalenVan = (gemeente: GemeenteId, melding: string) =>
   beheerder(gemeente).selectFrom('signaal').select(['team', 'reden']).where('melding', '=', melding).execute();
 
-const regelsOpStandaardteam = (gemeente: GemeenteId) =>
-  beheerder(gemeente).selectFrom('verdeelregel').select(['id', 'versie']).where('team', '=', STANDAARDTEAM).execute();
-
 /**
  * Een verdeelregel op het standaardteam met een versie boven de hoogste die er al is. Die geldt dan (ADR-0027), ook
- * als er al een regel staat, zoals in de demo van pnpm lokaal; na het opruimen geldt die weer.
+ * als er al een regel staat, zoals in de demo van pnpm lokaal; na het opruimen geldt die weer, als nieuwe versie.
  */
 async function zetRegel(gemeente: GemeenteId, soort: 'wijk' | 'caseload'): Promise<{ id: string; versie: number }> {
-  const hoogste = Math.max(0, ...(await regelsOpStandaardteam(gemeente)).map((r) => r.versie));
-  const regel = { id: id(`VR-${soort}`), versie: hoogste + 1 };
+  const was = await geldendeRegel(beheerder(gemeente), STANDAARDTEAM);
+  const regel = { id: id(`VR-${soort}`), versie: (was?.versie ?? 0) + 1 };
   await beheerder(gemeente)
     .insertInto('verdeelregel')
     .values({ ...regel, team: STANDAARDTEAM, soort })
     .execute();
-  tijdelijk.regels.push({ gemeente, ...regel });
+  // Alleen wat er vóór de eerste regel van deze test gold, komt terug.
+  if (!tijdelijk.regels.some((r) => r.gemeente === gemeente)) tijdelijk.regels.push({ gemeente, was });
   return regel;
 }
 
@@ -219,12 +217,12 @@ const openMeldingenVan = async (gemeente: GemeenteId, consulent: string) =>
 
 describe('zonder verdeelregel (ADR-0027)', () => {
   it('Anita meldt bij een team zonder regel: geen toewijzing, geen geschiedenis, geen auditregel van verdelen', async () => {
-    // Voorwaarde voor deze test, geen aanname: het standaardteam heeft geen regel. De demo van pnpm lokaal zet er wel
+    // Voorwaarde voor deze test, geen aanname: voor het standaardteam geldt geen regel. De demo van pnpm lokaal zet er wel
     // een (besluiten-briefing-c.md, punt 14); deze ene test vraagt een omgeving zonder demogegevens.
     expect(
-      await regelsOpStandaardteam(heuvelstad),
+      (await geldendeRegel(beheerder(heuvelstad), STANDAARDTEAM))?.soort ?? 'geen',
       'het standaardteam heeft al een verdeelregel (de demo van pnpm lokaal?); draai deze test met pnpm controle:omgeving',
-    ).toEqual([]);
+    ).toBe('geen');
 
     const melding = await meld('anita');
 

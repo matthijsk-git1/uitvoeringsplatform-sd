@@ -33,7 +33,7 @@ async function instelling(trx: Transaction<Schema>): Promise<Instelling | null> 
   };
 }
 
-/** Per team de hoogste versie: dezelfde die het verdelen gebruikt (`verdeelregelVan` in `verdeel-opslag.ts`). */
+/** Per team de hoogste versie: dezelfde die het verdelen gebruikt (`verdeelregelVan` in `verdeel-opslag.ts`). Een team dat stopte, heeft er geen. */
 async function verdeelregels(trx: Transaction<Schema>): Promise<VerdeelregelRij[]> {
   const regels = await trx
     .selectFrom('verdeelregel as r')
@@ -48,7 +48,8 @@ async function verdeelregels(trx: Transaction<Schema>): Promise<VerdeelregelRij[
     .leftJoin('medewerker as m', 'm.id', 'w.consulent')
     .select(['w.regel', 'w.versie', 'w.wijkcode', 'w.consulent', 'm.weergavenaam'])
     .execute();
-  return regels.map(({ id, versie, soort, team, naam }) => {
+  const geldend = regels.filter(({ soort }) => soort !== 'geen');
+  return geldend.map(({ id, versie, soort, team, naam }) => {
     if (soort !== 'wijk' && soort !== 'caseload') throw new Error(`Onbekende verdeelregel: ${JSON.stringify(soort)}`);
     return {
       id,

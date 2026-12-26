@@ -105,7 +105,7 @@ beforeEach(async () => {
   woonplaats = new WoonplaatsVastleggen(opslag, klok);
   const berichten = toewijzingsberichtenInDeTest();
   voorbereiden = new BesluitVoorbereiden(opslag, berichten, klok);
-  besluiten = new Jeugdbesluiten(opslag, toets, berichten, klok, () => 'bericht-1');
+  besluiten = new Jeugdbesluiten(opslag, toets, berichten, klok, () => 'bericht-1', 'proefversie');
   perPost = new BesluitPerPost(opslag, toets, berichten, klok);
   opslag.personen = {
     'p-kind': { voornamen: 'Kai', achternaam: 'Synthetisch', geboortedatum: '2016-05-01' },
@@ -504,6 +504,9 @@ describe('vaststellen en bekendmaken', () => {
         '2 uur per week, van 1 april 2027 tot en met 30 september 2027, door Aanbieder A (synthetisch).',
     );
     expect(opslag.besluiten).toMatchObject([{ aanvraag: 'JA-1', concept: 1, actor: 'u-jamila', bekendgemaaktOp: nu }]);
+    // AUD-073: de versie van het programma en de rol staan bij het besluit, niet in de tekst.
+    expect(opslag.besluiten).toMatchObject([{ programmaversie: 'proefversie', rol: 'jeugdbesluitvormer' }]);
+    expect(JSON.stringify(besluit)).not.toMatch(/proefversie|jeugdbesluitvormer/);
     expect(opslag.berichten).toEqual([
       { id: 'bericht-1', aanvraag: 'JA-1', persoon: 'p-ouder', soort: 'besluit', inhoud: besluit, toegankelijkOp: nu },
     ]);
@@ -739,6 +742,9 @@ describe('een besluit per post', () => {
     nu = '2027-03-08T10:00:00.000Z';
     await aangeboden('JA-2');
     expect(await stelVast(JAMILA, 1, 'JA-2')).toMatchObject({ dagtekening: '2027-03-08', bezwaarTot: null });
+    expect(opslag.besluiten).toMatchObject([
+      { kanaal: 'post', programmaversie: 'proefversie', rol: 'jeugdbesluitvormer' },
+    ]);
     const zaak = async () => zaken.inzien(JASMIJN, 'JA-2');
     expect(await zaak()).toMatchObject({ besluit: 'vastgesteld, nog te versturen', taken: ['besluit versturen'] });
     expect([opslag.berichten, naarAanbieder()]).toEqual([[], 0]);

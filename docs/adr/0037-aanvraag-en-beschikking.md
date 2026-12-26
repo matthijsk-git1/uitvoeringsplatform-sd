@@ -557,3 +557,36 @@ Gevolgen:
 - Status: besloten, met ADR-0051, aanvulling 2026-12-25. Daar staan de opties en de gevolgen.
 - `vervallenDoor` kent een derde waarde, `product beëindigd`. De volgorde is: verslag, product, inrichting. Het verslag gaat voor omdat de consulent dan de
   inhoud opnieuw moet bekijken; het product gaat vóór de inrichting omdat hij dan zelf iets moet aanpassen.
+
+## Aanvulling 2026-12-25 • De versie van het programma en de rol staan bij het besluit (AUD-073, migratie 0084)
+
+- Status: besloten. Akkoord van Matthijs op 2026-12-25 op het vierde voorstel van het verbeterprogramma. Geldt ook voor Jeugd (ADR-0042).
+
+Aanleiding:
+
+- [F] Bij een besluit staan de tekst, de versie van het sjabloon, wie besloot en wanneer. Met welke code het is gemaakt, staat er niet. Verandert een
+  regel, dan is achteraf niet na te gaan volgens welke versie van die regel een oud besluit is genomen.
+- [F] Een medewerker kan meer rollen hebben, en zijn rollen kunnen veranderen. In welke rol hij besloot, is later niet meer af te leiden.
+
+Opties:
+
+1. Een versienummer dat iemand ophoogt. Leesbaar, maar het klopt alleen als niemand het vergeet.
+2. De commit waarvan het image is gebouwd. Klopt altijd, en leidt naar de precieze code, de regels en de specificaties van die dag.
+3. De versie van elke gebruikte regel apart. Het meest precies, maar de regels hebben nu geen eigen versie.
+
+Besluit: optie 2 [P].
+
+- `beschikking` en `jeugdbesluit` krijgen `programmaversie` en `rol`. Ze zijn er allebei of geen van beide.
+- `scripts/ci/images.sh` geeft de commit mee bij het bouwen, met `-gewijzigd` erachter als de werkmap anders was. De API leest hem bij de start uit
+  `PROGRAMMAVERSIE`. Buiten een image is de versie `onbekend`. Het script faalt als het image de commit niet draagt.
+- De rol is de rol die het besluit toestond: `besluitvormer` of `jeugdbesluitvormer`. Zijn andere rollen komen er niet bij.
+- Een besluit van vóór de migratie houdt beide velden leeg: invullen zou een aanname zijn.
+- Een test bewaakt dat de tekst van een besluit niet verandert zonder een nieuwe versie van het sjabloon.
+
+Gevolgen:
+
+- Positief: van een besluit is de code terug te vinden, zolang de repository bestaat.
+- Negatief: de commit zegt een jurist of een inwoner niets. Wie de regel van toen wil lezen, heeft iemand nodig die in de repository kan kijken.
+- De velden staan in de database en nog niet op een scherm.
+- De inrichting van de gemeente op dat moment staat niet bij het besluit, op de toets en de ondertekening na. Daarvoor is de geschiedenis van ADR-0051.
+- Omkeerbaarheid: redelijk. Down weigert zolang een besluit een versie draagt.

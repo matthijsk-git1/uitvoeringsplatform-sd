@@ -1,3 +1,4 @@
+import type { Rol } from '../../autorisatie/domain/rol-doel.js';
 import type { AuditRegel } from '../../audit/audittrail.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
 import type { Teamoverdrachtreden } from '../../herverdeling/domain/reden.js';
@@ -175,6 +176,9 @@ export interface NieuwBesluit {
   readonly kanaal: Bekendmakingskanaal;
   /** ISO-tijdstip; null als het besluit per post gaat. */
   readonly bekendgemaaktOp: string | null;
+  /** Welke versie van het programma het besluit maakte, en de rol waarin de medewerker besloot (AUD-073); geen van beide staat in de tekst. */
+  readonly programmaversie: string;
+  readonly rol: Rol;
 }
 
 /** De consulent legde vast dat de brief met het besluit op de post ging (R-043). */

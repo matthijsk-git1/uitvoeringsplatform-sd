@@ -382,6 +382,10 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
        vaststellen en nog eens bij het vastleggen van de verzending.
   - Slaagt het en stemde de cliënt in met berichten via het portaal, dan gebeurt in één transactie:
     - de beschikking wordt vastgelegd en verandert daarna nooit meer;
+    - **bij de beschikking staan de versie van het programma en de rol waarin de medewerker besloot** [P] (eigen productregel, besloten door
+      Matthijs op 2026-12-25, ADR-0037; AUD-073), naast de versie van het sjabloon. Ook per post. Geen van beide staat in de tekst of in het
+      bericht. De versie is de commit waarvan het image is gebouwd; buiten een image staat er `onbekend`. Een beschikking van vóór die dag houdt
+      beide velden leeg;
     - de **dagtekening** is de dag van bekendmaken, in Nederlandse tijd; het tijdstip wordt bewaard;
     - voor de cliënt ontstaat een bericht van de soort `beschikking`, met de volledige tekst van de beschikking,
       toegankelijk op dat tijdstip (R-021). [A] De beschikking is een bericht met de tekst uit het sjabloon, geen PDF
@@ -429,7 +433,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - [Q] Privacy officer: het adres op de brief, ook bij een geheim adres.
   - [Q] Een vergissing in de verzenddag is in het systeem niet te herstellen.
   - [Q] Hoe een zaak met "ziet af" de werkvoorraad uit kan zonder een latere aanvraag te blokkeren (besluit 4).
-- Golden cases: GC-144, GC-145 en GC-151 tot en met GC-157; GC-192 tot en met GC-194; GC-199; GC-201; GC-223
+- Golden cases: GC-144, GC-145 en GC-151 tot en met GC-157; GC-192 tot en met GC-194; GC-199; GC-201; GC-223; GC-250
 - Code: het domein in `apps/api/src/wmo-aanvraag/domain/beschikking.ts` (de tekst van de beschikking, wat ontbreekt
   en de laatste dag van de bezwaartermijn); de use case in `apps/api/src/wmo-aanvraag/application/vaststellen.ts`
   (`POST /besluiten/:aanvraag/vaststellen`, stap B7); het bericht `beschikking` met `bezwaar_tot` in migratie 0031 en

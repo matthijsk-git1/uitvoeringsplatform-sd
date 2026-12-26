@@ -4,6 +4,11 @@ import { fileURLToPath } from 'node:url';
 import { type ColumnType, Kysely, PostgresDialect, sql } from 'kysely';
 import pg from 'pg';
 import {
+  type GeldendeRegel,
+  geldendeRegel,
+  zetRegelTerug,
+} from '../../../apps/api/src/testhulp/verdeelregel.testhulp.ts';
+import {
   type Auditregel,
   type AuditregelOverDeToewijzing,
   type AuditregelOverDeZaak,
@@ -930,7 +935,8 @@ export async function geefMedewerkerEenNaamAlsTestgegeven(medewerker: string, we
  * de teamwerkvoorraad van Tara niet in een omgeving die blijft staan (#275).
  */
 const tijdelijk = {
-  regels: [] as { gemeente: string; id: string; versie: number }[],
+  /** Welke verdeelregel voor het standaardteam gold vóór de eerste van dit scenario. */
+  regels: [] as { gemeente: string; was: GeldendeRegel | undefined }[],
   leden: [] as { gemeente: string; medewerker: string }[],
   hulpmeldingen: [] as { gemeente: string; id: string }[],
   afwezigheden: [] as { gemeente: string; id: string }[],
@@ -994,10 +1000,9 @@ async function gemeenteVanMedewerkerId(id: string): Promise<string> {
 }
 
 async function ruimHetPortaalteamOp(): Promise<void> {
-  for (const { gemeente, id, versie } of tijdelijk.regels.splice(0)) {
-    const db = alsBeheerder(gemeente);
-    await db.deleteFrom('verdeelregel_wijk').where('regel', '=', id).where('versie', '=', versie).execute();
-    await db.deleteFrom('verdeelregel').where('id', '=', id).where('versie', '=', versie).execute();
+  // Een regel die een melding toewees, gaat niet meer weg (AUD-097). Wat ervoor gold, komt terug als nieuwe versie.
+  for (const { gemeente, was } of tijdelijk.regels.splice(0)) {
+    await zetRegelTerug(alsBeheerder(gemeente), STANDAARDTEAM, was);
   }
   for (const { gemeente, medewerker } of tijdelijk.leden.splice(0)) {
     await alsBeheerder(gemeente)
@@ -1552,13 +1557,13 @@ export class BeheerTestgegevensViaDeDatabase extends BeheerTestgegevens {
   async verdeelPortaalmeldingen(gemeente: string, soort: Verdeling): Promise<void> {
     const code = gemeentecode(gemeente);
     const db = alsBeheerder(code);
-    const bestaand = await db.selectFrom('verdeelregel').select('versie').where('team', '=', STANDAARDTEAM).execute();
-    const regel = { id: uniekId(`VR-${soort}`), versie: Math.max(0, ...bestaand.map((r) => r.versie)) + 1 };
+    const was = await geldendeRegel(db, STANDAARDTEAM);
+    const regel = { id: uniekId(`VR-${soort}`), versie: (was?.versie ?? 0) + 1 };
     await db
       .insertInto('verdeelregel')
       .values({ ...regel, team: STANDAARDTEAM, soort })
       .execute();
-    tijdelijk.regels.push({ gemeente: code, ...regel });
+    if (!tijdelijk.regels.some((r) => r.gemeente === code)) tijdelijk.regels.push({ gemeente: code, was });
     // Een wijk met een synthetische consulent; een melding uit het portaal heeft geen wijkcode (GC-041).
     if (soort === 'wijk') {
       await db

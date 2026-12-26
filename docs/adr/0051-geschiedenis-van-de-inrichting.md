@@ -116,3 +116,46 @@ Gevolgen:
   gelezen bron. Het systeem laat die hulp ongemoeid.
 - Omkeerbaarheid: redelijk. Down haalt de kolommen en de triggers weg, en weigert zolang er een laatste dag staat: anders is een gestopt product
   ongemerkt weer te kiezen.
+
+## Aanvulling (2026-12-25): een gemeente inrichten uit een bestand (AUD-050)
+
+- Status: besloten. Akkoord van Matthijs op 2026-12-25 op het vierde voorstel van het verbeterprogramma.
+
+Aanleiding:
+
+- [F] Zeven migraties vullen de inrichting, alleen voor `vlietdorp` en `heuvelstad`. Een derde gemeente begon leeg: niets om aan te vragen, geen
+  ondertekening, en een vernietigingslijst die zonder melding leeg blijft. Er was geen manier om dat te vullen zonder code te wijzigen.
+
+Opties:
+
+1. Een migratie per gemeente, zoals nu. Dan is elke nieuwe gemeente een codewijziging, en staat haar inrichting in elke andere omgeving.
+2. SQL met de hand, als beheerrol. De geschiedenis legt het vast, maar niemand ziet vooraf wat er verandert of wat ontbreekt.
+3. Een bestand per gemeente en een beheercommando.
+4. Een scherm waarin de gemeente zelf wijzigt. Dat vraagt eerst een besluit over wie een wijziging goedkeurt (R-050).
+
+Besluit: optie 3 [P].
+
+- `inrichten <gemeente> <bestand.json>` toont wat er zou veranderen. Alleen met `--voer-uit` gebeurt het. De proef leest in een transactie waarin de
+  database elke wijziging weigert.
+- Het bestand wordt eerst helemaal gecontroleerd, en alle fouten komen tegelijk in beeld. Elk onderdeel is verplicht. Het moet compleet zijn om een
+  gemeente te laten werken: elke voorziening een product, en per domein precies één bewaarcategorie en een ondertekening.
+- Het commando voegt toe en wijzigt, en haalt nooit iets weg. Wat niet in het bestand staat, blijft staan en komt in het verslag. Stoppen met een
+  product of aanbieder gaat met een laatste dag (AUD-071), stoppen met een verdeelregel met de soort `geen` (AUD-097).
+- Alles gaat in één transactie: het slaagt helemaal of er verandert niets. Tegelijk wijzigt niemand anders de inrichting of de teams.
+- Het werkt met de beheerrol van de database, zoals de migraties. Er komt geen rol bij. De triggers van dit ADR en van ADR-0035 leggen elke wijziging
+  vast, met die rol als actor.
+- JSON, want dat leest Node zelf; YAML zou een nieuwe dependency vragen.
+- Een nieuwe migratie noemt geen gemeente bij naam (`migraties.test.ts`). `scripts/ci/test-inrichten.sh` richt in `pnpm controle` een verzonnen derde
+  gemeente in, en faalt als een tabel met deze geschiedenis of een kolom daarvan leeg blijft. Een nieuwe tabel komt dus vanzelf ook in het bestand.
+
+Gevolgen:
+
+- Positief: een nieuwe gemeente krijgt haar inrichting zonder codewijziging, en hetzelfde bestand kan later een wijziging doorvoeren.
+- Negatief: het bestand kan achterlopen. Kiest de beheerder in de werkplek een ander team voor nieuwe zaken (AUD-017) of een andere naam voor een
+  team, dan zet het commando dat terug. De proef laat dat zien.
+- Negatief: een wijziging werkt nog steeds direct door, zoals bij elke wijziging in de inrichting. Een andere bewaartermijn verschuift ook de
+  vroegste dag van bestaande zaken.
+- Het commando is er alleen op de opdrachtregel naast de database. In het lokale cluster is er nog geen script voor.
+- De derde gemeente doorloopt in CI geen melding tot en met beschikking. Dat kost elke volle run extra minuten, en is weggelaten in het voorstel.
+- [A] De proef geeft geen auditregel. Ze toont de inrichting en van een consulent alleen het ID, geen naam en niets van een inwoner.
+- Omkeerbaarheid: hoog. Er is geen migratie; zonder het commando blijft de inrichting zoals ze is.

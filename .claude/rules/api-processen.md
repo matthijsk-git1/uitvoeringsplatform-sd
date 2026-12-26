@@ -49,6 +49,12 @@ minuten een ronde langs meldingen die na de ontvangst niet verdeeld werden (`wmo
   dus ze start niet zonder `GEZAGSBRON=nagebootst`; mag het niet, dan blijft het bericht liggen met een taak die de reden noemt. Stopt netjes bij SIGTERM; optioneel `KETENVERZENDER_HARTSLAG` met de probe
   `dist/ketenverzender/probe.js`. In het cluster een eigen Deployment met het image van de API, alleen naar postgres
   (ADR-0038, aanvulling C7)
+- `pnpm --filter @uitvoeringsplatform/api inrichten <gemeente> <bestand.json> [--voer-uit]`: richt een gemeente in uit een bestand, na
+  `pnpm build` en de migraties (R-050; ADR-0051, aanvulling 2026-12-25; geen route), als beheerrol. Het bestand bevat de hele inrichting en de
+  teams (`infra/inrichting/polderveen.json` is het voorbeeld, met een verzonnen gemeente); een pad geldt vanaf de map waar je het typt. Eerst de
+  controle van het bestand, dan het verschil met de database. Zonder `--voer-uit` een proef in een transactie die alleen leest. Voegt toe en
+  wijzigt in één transactie, en haalt nooit iets weg. Exit 2: de opdracht of het bestand klopt niet; exit 1: het kan niet of brak af. In
+  beide gevallen is er niets veranderd. Nog niet in het cluster
 - `pnpm --filter @uitvoeringsplatform/api vernietig <gemeente> [--voer-uit] [--zaak=<nummer> ...]`: het beheercommando
   dat vernietigt, na `pnpm build` (R-036, ADR-0041; geen route, geen Deployment): voor één gemeente, als de rol
   `vernietiger_<gemeente>` (alleen `VERNIETIGER_<NAAM>_PASSWORD` van die gemeente; migratie 0039 geeft de rol het recht

@@ -239,6 +239,25 @@ Toegang tot één melding blijft alleen via de toewijzing lopen (T3, ADR-0015, A
 - Weigeren in plaats van negeren: een reden die stil verdwijnt, denkt de teamleider vastgelegd te hebben.
 - **Omkeerbaarheid**: gemiddeld. Migratie 0081 weigert terug te gaan zolang er een toewijzing zonder reden is. [F]
 
+## Aanvulling (2026-12-25): een gebruikte versie van een verdeelregel ligt vast (AUD-097, migratie 0085)
+
+- Status: besloten. Akkoord van Matthijs op 2026-12-25 op het vierde voorstel van het verbeterprogramma.
+- Aanleiding [F]: bij elke automatische toewijzing staan de regel en de versie, zodat later is uit te leggen waarom een consulent de melding kreeg. De
+  beheerrol kon die versie daarna nog wijzigen of weghalen. De uitleg klopte dan niet meer, en dat was alleen in de geschiedenis van de
+  inrichting (ADR-0051) te zien.
+- Opties: (1) alleen de geschiedenis raadplegen; dat kan, maar niemand ziet aan de toewijzing dat het nodig is; (2) een verwijzende sleutel van
+  `toewijzing` naar de regel; die houdt weghalen tegen, maar wijzigen niet, en kan niet op toewijzingen van een regel die al weg is; (3) een trigger.
+- **Besluit** [P]: optie 3. Een trigger op `verdeelregel` en `verdeelregel_wijk` weigert wijzigen en weghalen zodra er een toewijzing met die versie is,
+  ook voor de beheerrol. Een versie die nog niet is gebruikt, is wel te verbeteren.
+- De trigger neemt dezelfde lock op het team als het verdelen. Een wijziging tijdens een lopende toewijzing wacht dus, en wordt daarna geweigerd.
+- **Stoppen met een regel** was: haar weghalen. Dat kan na het eerste gebruik niet meer. Daarom is er een soort `geen`: een nieuwe versie waarmee het
+  team geen verdeelregel meer heeft. Voor de code is dat hetzelfde als een team zonder regel.
+- Gevolg: `scripts/lokaal.sh` en de tests halen hun regel niet meer weg. De demo zet alleen een nieuwe versie neer als er iets anders geldt; de tests zetten
+  na afloop terug wat gold, als nieuwe versie.
+- [A] De beheerrol is eigenaar van de tabellen en kan een trigger uitzetten (M6 in `docs/dreigingsmodel/werkvoorraad.md`).
+- **Omkeerbaarheid**: hoog zolang geen team is gestopt. Migratie 0085 weigert terug te gaan als er een versie `geen` is: anders zou de vorige regel weer
+  gaan verdelen. [F]
+
 ## Gevolgen
 
 - Positief: elke toewijzing is uit te leggen (welke regel, welke versie, of welke reden en wie); de

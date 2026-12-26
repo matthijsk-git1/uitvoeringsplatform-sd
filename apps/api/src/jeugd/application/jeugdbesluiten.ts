@@ -194,6 +194,8 @@ export class Jeugdbesluiten {
     private readonly nu: () => string,
     /** Een willekeurig ID voor het bericht. */
     private readonly nieuwId: () => string,
+    /** Welke versie van het programma draait; komt bij het besluit te staan (AUD-073). */
+    private readonly programmaversie: string,
   ) {}
 
   /** Wat nu op vaststellen wacht, wat het eerst besloten moet zijn bovenaan; een auditregel per aanvraag. */
@@ -309,7 +311,13 @@ export class Jeugdbesluiten {
             dagtekening,
           );
           if (vastgesteld === undefined) throw new Error('Een aangeboden besluit is niet volledig');
-          const nieuw = { aanvraag: id, concept: concept.versie, actor: besluitvormer.id };
+          const nieuw = {
+            aanvraag: id,
+            concept: concept.versie,
+            actor: besluitvormer.id,
+            programmaversie: this.programmaversie,
+            rol: ROL,
+          } as const;
           // B-007 art. 2:8: via het portaal alleen met instemming, en alleen als de ouder het daar kan openen. Per post maakt pas de
           // verzending het besluit bekend.
           if (kanaalVoor({ instemming: zaak.instemmingPortaal, leeftijd: zaak.kind.leeftijd }) === 'post') {

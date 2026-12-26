@@ -154,7 +154,19 @@ function leesVerbindingen(
   };
 }
 
-/** Alleen voor migraties (ADR-0012); de API zelf gebruikt deze gegevens nooit. */
+/** De server en de gemeenten van deze omgeving, zonder een wachtwoord: voor een commando met de beheerrol (R-050, AUD-050). */
+export function leesServer(omgeving: Omgeving): {
+  readonly host: string;
+  readonly poort: number;
+  readonly gemeenten: readonly GemeenteId[];
+} {
+  const basis = basisSchema.safeParse(omgeving);
+  if (!basis.success) throw fout(basis.error);
+  const namen = basis.data.GEMEENTEN;
+  return { host: basis.data.DB_HOST, poort: basis.data.DB_PORT, gemeenten: namen.map((n) => parseGemeente(n, namen)) };
+}
+
+/** Alleen voor de migraties en de beheercommando's (ADR-0012); de API zelf gebruikt deze gegevens nooit. */
 export function leesBeheerConfiguratie(omgeving: Omgeving): BeheerConfiguratie {
   const beheer = beheerSchema.safeParse(omgeving);
   if (!beheer.success) throw fout(beheer.error);

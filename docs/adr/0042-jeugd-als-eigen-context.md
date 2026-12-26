@@ -213,3 +213,8 @@ Twee vragen in J2: "wijst er bij jou nog iets naar deze persoon?" (voor het vern
 - Wat blijft: een team zonder opgegeven domein is een team van de Wmo, zoals hierboven besloten (de standaard van `team.domein`). De API vraagt
   het domein altijd; alleen een script dat zelf in de database schrijft, kan het weglaten.
 - [Q] Meer dan één behandelrol per domein (AUD-104) komt bij de start van Werk en Inkomen.
+
+## Aanvulling 2026-12-25 • De versie van het programma en de rol staan bij het jeugdbesluit (AUD-073, migratie 0084)
+
+- Akkoord van Matthijs op 2026-12-25. De opties, het besluit en de gevolgen staan in ADR-0037, aanvulling van dezelfde dag. De regel staat in R-043.
+- `jeugdbesluit` krijgt dezelfde twee velden als `beschikking`. De rol is hier altijd `jeugdbesluitvormer`; de database weigert een rol van de Wmo.

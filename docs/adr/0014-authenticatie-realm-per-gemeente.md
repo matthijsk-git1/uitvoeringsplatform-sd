@@ -72,7 +72,7 @@ Optie B, met `jose`.
   `GEMEENTEN`.
 - Aanvulling (2026-11-12, #99): een nieuwe gemeente vraagt meer dan een realm en een regel in
   `GEMEENTEN`. De lijst blijft bewust handwerk: de eigenaar koos ervoor de plekken alleen te
-  documenteren. Dit zijn de plekken (bijgewerkt op 2026-12-24, AUD-086) [F]:
+  documenteren. Dit zijn de plekken (bijgewerkt op 2026-12-25, AUD-050) [F]:
   - een realm-bestand in `infra/keycloak/realms/`, en dat bestand in de lijst van de configmap
     `keycloak-realms` in `infra/k8s/base/basis/kustomization.yaml`;
   - `infra/compose/init/01-gemeenten.sh`: een regel `maak_gemeente` (de database en de rollen
@@ -88,9 +88,11 @@ Optie B, met `jose`.
   - voor de demo en het portaal: demomeldingen in `scripts/lokaal.sh` (anders "geen
     demomeldingen") en testinwoners in de gesimuleerde BRP
     (`apps/api/src/personen/adapters/gesimuleerde-brp.ts`);
-  - de inrichting: de instelling van de gemeente, voorzieningen, aanbieders, producten en bewaarcategorieën. De migraties
-    0029, 0032, 0037, 0049 en 0053 vullen die alleen voor de twee gemeenten bij naam; een andere gemeente begint leeg en
-    er is geen scherm of commando voor. [Q] Hoe dat zonder codewijziging gaat (AUD-050).
+  - de inrichting: een bestand zoals `infra/inrichting/polderveen.json`, en na de migraties
+    `pnpm --filter @uitvoeringsplatform/api inrichten <gemeente> <bestand.json> --voer-uit` (ADR-0051, aanvulling 2026-12-25). Daarin
+    staan de teams, de instelling van de gemeente, voorzieningen, aanbieders, producten, bewaarcategorieën en verdeelregels. De leden van
+    een team voegt de beheerder toe in de werkplek (R-023). Zonder deze stap is de inrichting leeg: de migraties 0029, 0032, 0037, 0049,
+    0053, 0067 en 0068 vullen haar alleen voor de twee gemeenten van toen, en een nieuwe migratie noemt geen gemeente bij naam.
 - Negatief: inloggen in de werkplek (OIDC met PKCE) en lokale wachtwoorden voor ontwikkelaars
   zijn nog niet geregeld.
 - [Q] Werkt een latere IdP van Centric met een issuer per gemeente of met één issuer? Dan is de

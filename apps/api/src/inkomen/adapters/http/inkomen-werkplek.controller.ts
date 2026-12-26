@@ -18,6 +18,11 @@ import { alsBijlage, type DownloadAntwoord } from '../../../documentinhoud/adapt
 import { kalenderdatum } from '../../../kalender/domain/kalenderdatum.js';
 import { BijstandBeoordelen, type BeoordelingVoorDeConsulent } from '../../application/bijstand-beoordelen.js';
 import {
+  BijstandBerekenen,
+  type BerekeningVoorDeConsulent,
+  type Proefberekening,
+} from '../../application/bijstand-berekenen.js';
+import {
   BijstandBehandelen,
   type BijstandswerkRegel,
   type BijstandszaakVoorDeConsulent,
@@ -80,6 +85,15 @@ const raadsbesluitSchema = z.strictObject({
   }),
 });
 
+const opgegeven = z.strictObject({ bedrag, herkomst: tekst });
+const opgave = {
+  // [P] Een grens tegen misbruik.
+  andereKosten: z.array(opgegeven).max(50).default([]),
+  eerdereKosten: opgegeven.nullable().default(null),
+};
+const proefSchema = z.strictObject(opgave);
+const berekeningSchema = z.strictObject({ ...opgave, gezien: z.int().min(0), bijstand: bedrag });
+
 const meldingSchema = z.strictObject({ gemeldOp: datum, reden: tekst });
 
 /** Zonder de waarde: die kan een bedrag of een kenmerk zijn (R-072). */
@@ -99,6 +113,7 @@ export class InkomenWerkplekController {
     @Inject(BijstandBehandelen) private readonly zaken: BijstandBehandelen,
     @Inject(InkomenswerkVerdelen) private readonly werk: InkomenswerkVerdelen,
     @Inject(BijstandBeoordelen) private readonly beoordelen: BijstandBeoordelen,
+    @Inject(BijstandBerekenen) private readonly berekenen: BijstandBerekenen,
   ) {}
 
   @Get('werkvoorraad')
@@ -219,5 +234,41 @@ export class InkomenWerkplekController {
     const aanvraag = leesId(id);
     const melding = lees(meldingSchema, body);
     return metHttpFout(() => this.beoordelen.legMeldingVast(gebruiker, aanvraag, melding));
+  }
+
+  /** De laatst vastgelegde berekening met alle stappen, en of ze nog klopt met wat er nu bekend is (R-067). */
+  @Get('aanvragen/:id/berekening')
+  @ToegangInUseCase()
+  berekening(@HuidigeGebruiker() gebruiker: Gebruiker, @Param('id') id: unknown): Promise<BerekeningVoorDeConsulent> {
+    const aanvraag = leesId(id);
+    return metHttpFout(() => this.berekenen.inzien(gebruiker, aanvraag));
+  }
+
+  /** Rekent en legt niets vast; ontbreekt er iets, dan zegt `soort` wat. */
+  @Post('aanvragen/:id/proefberekening')
+  @HttpCode(200)
+  @ToegangInUseCase()
+  proefberekening(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('id') id: unknown,
+    @Body() body: unknown,
+  ): Promise<Proefberekening> {
+    const aanvraag = leesId(id);
+    const invoer = lees(proefSchema, body);
+    return metHttpFout(() => this.berekenen.proef(gebruiker, aanvraag, invoer));
+  }
+
+  /** Legt vast wat de proefberekening op het scherm toonde; 409 als er iets anders uit zou komen. */
+  @Post('aanvragen/:id/berekening')
+  @HttpCode(200)
+  @ToegangInUseCase()
+  legBerekeningVast(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('id') id: unknown,
+    @Body() body: unknown,
+  ): Promise<BerekeningVoorDeConsulent> {
+    const aanvraag = leesId(id);
+    const invoer = lees(berekeningSchema, body);
+    return metHttpFout(() => this.berekenen.legVast(gebruiker, aanvraag, invoer));
   }
 }

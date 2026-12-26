@@ -3,7 +3,7 @@
 Elke regel heeft een ID, een bron, een geldigheidsperiode en minstens één concept-case. De nummers R-050 tot en met R-059 zijn
 vrijgelaten voor het lopende werk aan Wmo en Jeugd.
 
-Stand 2026-12-24: **concept, niet nagelezen door een jurist of uitkeringsadministrateur.** R-065 tot en met R-067 staan als rekenregels in de code (stap I1 van het plan). Aanvragen, het besluit van de Raad toevoegen, terugzien en de bevestiging in het postvak werken in het portaal (R-060 tot en met R-062, stap I4); Verdelen, oppakken, beoordelen en feiten vastleggen kan via de API, nog zonder scherm (R-063, R-064 en R-072, stap I5). De datum waarop de zes weken van R-064 voorbij zijn, toont het systeem nog niet. De rest is nog niet gebouwd. De keuzes met [P]
+Stand 2026-12-24: **concept, niet nagelezen door een jurist of uitkeringsadministrateur.** R-065 tot en met R-067 staan als rekenregels in de code (stap I1 van het plan). Aanvragen, het besluit van de Raad toevoegen, terugzien en de bevestiging in het postvak werken in het portaal (R-060 tot en met R-062, stap I4); Verdelen, oppakken, beoordelen, feiten vastleggen en rekenen kan via de API, nog zonder scherm (R-063 tot en met R-067 en R-072, stap I5). Eén draagkracht voor meer aanvragen in een periode, en die draagkracht op verzoek verlagen, komt met het besluit (stap I6). De datum waarop de zes weken van R-064 voorbij zijn, toont het systeem nog niet. De rest is nog niet gebouwd. De keuzes met [P]
 zijn op hoofdlijnen akkoord (IB1 tot en met IB8 in `docs/ontwerp/plan-bijzondere-bijstand.md`, 2026-12-24); de uitwerking staat in ADR's met een eigen akkoord. De vragen staan met een nummer in
 `open-vragen.md`; hieronder staat waar ze horen.
 
@@ -189,6 +189,9 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     beneden**, in het voordeel van de inwoner. De gemeente zet dat in haar beleid [P]. [Q] U5: er is geen bron gevonden die een afronding voorschrijft.
   - Een berekening legt vast: de invoer met herkomst, elke gebruikte parameter met ingangsdatum en bron, de regelversie, de stappen en de uitkomst.
     Ze verandert nooit meer. Opnieuw uitvoeren geeft hetzelfde bedrag, ook als er intussen nieuwe parameters zijn.
+  - De consulent rekent pas als elke vraag van R-063 met ja is beantwoord. Hij rekent zo vaak op proef als hij wil; dat legt niets vast. Vastleggen kan alleen met het bedrag dat hij op het scherm zag [P].
+  - Verandert daarna een feit, een antwoord of een parameter, dan blijft de vastgelegde berekening staan en toont het systeem dat ze verouderd is. Ook als het bedrag gelijk zou blijven [P].
+  - Bij elk bedrag dat de consulent zelf opgeeft (ander verbruik, R-065; eerdere kosten, R-066) staat waar het uit blijkt [P].
   - De inwoner ziet de stappen in gewone taal bij het besluit.
 - Concept-cases: V-I1 tot en met V-I7, V-I17, V-I22.
 

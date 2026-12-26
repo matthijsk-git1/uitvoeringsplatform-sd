@@ -75,6 +75,10 @@ const TABELLEN: Readonly<Record<Domein, readonly string[]>> = {
     'inkomensraadsbesluit',
     'inkomensmelding',
     'inkomensbeoordeling',
+    'inkomensberekening',
+    'inkomensberekening_feit',
+    'inkomensberekening_parameter',
+    'inkomensberekening_andere_kosten',
   ],
   wmo: [
     'melding',

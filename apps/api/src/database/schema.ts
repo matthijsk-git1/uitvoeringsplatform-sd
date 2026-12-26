@@ -72,6 +72,10 @@ export interface Schema {
   inkomensraadsbesluit: InkomensraadsbesluitTabel;
   inkomensmelding: InkomensmeldingTabel;
   inkomensbeoordeling: InkomensbeoordelingTabel;
+  inkomensberekening: InkomensberekeningTabel;
+  inkomensberekening_feit: InkomensberekeningFeitTabel;
+  inkomensberekening_parameter: InkomensberekeningParameterTabel;
+  inkomensberekening_andere_kosten: InkomensberekeningAndereKostenTabel;
   vernietigingsoordeel: VernietigingsoordeelTabel;
   vernietigingsverklaring: VernietigingsverklaringTabel;
   te_vernietigen_object: TeVernietigenObjectTabel;
@@ -530,6 +534,55 @@ export interface InkomensbeoordelingTabel {
   /** Intern ID van de inkomensconsulent. */
   actor: ColumnType<string, string, never>;
   tijdstip: ColumnType<Date, string, never>;
+}
+
+/** Een vastgelegde berekening (R-067; migratie 0094, ADR-0048). Alleen toevoegen. Bedragen en herkomst: nooit loggen (R-072). */
+export interface InkomensberekeningTabel {
+  aanvraag: ColumnType<string, string, never>;
+  volgnummer: ColumnType<number, number, never>;
+  /** De versie van de rekenregels, zoals "2027-01-01, uitgave 1". */
+  regels: ColumnType<string, string, never>;
+  eerdere_kosten: ColumnType<number | null, number | null, never>;
+  eerdere_kosten_herkomst: ColumnType<string | null, string | null, never>;
+  uit_vermogen: ColumnType<number, number, never>;
+  /** pg levert bigint als string. */
+  vrijgesteld_inkomen_tienduizendsten: ColumnType<string, number, never>;
+  inkomen_daarboven_tienduizendsten: ColumnType<string, number, never>;
+  uit_inkomen_voor_afronden: ColumnType<string, string, never>;
+  uit_inkomen: ColumnType<number, number, never>;
+  draagkracht: ColumnType<number, number, never>;
+  draagkracht_nog_over: ColumnType<number, number, never>;
+  zelf_te_dragen: ColumnType<number, number, never>;
+  bijstand: ColumnType<number, number, never>;
+  /** niet toegepast | erboven | weigeren kan */
+  drempel: ColumnType<string, string, never>;
+  drempelbedrag: ColumnType<number | null, number | null, never>;
+  /** Intern ID van de inkomensconsulent. */
+  actor: ColumnType<string, string, never>;
+  tijdstip: ColumnType<Date, string, never>;
+}
+
+/** De feiten waar een berekening op rust. */
+export interface InkomensberekeningFeitTabel {
+  aanvraag: ColumnType<string, string, never>;
+  berekening: ColumnType<number, number, never>;
+  feit: ColumnType<number, number, never>;
+}
+
+/** De parameterrijen waar een berekening op rust. */
+export interface InkomensberekeningParameterTabel {
+  aanvraag: ColumnType<string, string, never>;
+  berekening: ColumnType<number, number, never>;
+  parameter: ColumnType<string, string, never>;
+}
+
+/** Andere bijzondere kosten die al uit de draagkracht zijn betaald, zoals de consulent ze opgaf (R-065). */
+export interface InkomensberekeningAndereKostenTabel {
+  aanvraag: ColumnType<string, string, never>;
+  berekening: ColumnType<number, number, never>;
+  nummer: ColumnType<number, number, never>;
+  bedrag: ColumnType<number, number, never>;
+  herkomst: ColumnType<string, string, never>;
 }
 
 /** Bij welke consulent van welk team van Inkomen nog werk ligt (migratie 0092); een view, voor het teambeheer. */

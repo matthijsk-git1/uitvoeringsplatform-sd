@@ -4,6 +4,7 @@ import type { Herverdeelreden } from '../../herverdeling/domain/reden.js';
 import type { OpenKennisgeving } from '../../kennisgeving/domain/kennisgeving.js';
 import type { PersoonInHetKort } from '../../personen/application/personenopslag.js';
 import type { Beoordeling } from '../domain/beoordeling.js';
+import type { Bijstandsberekening } from '../domain/bijstandsberekening.js';
 import type { Inkomensfeit, VastgelegdFeit } from '../domain/inkomensfeit.js';
 import type { Parameterrij } from '../domain/parameters.js';
 import type { Raadsbesluit } from '../domain/raadsbesluit.js';
@@ -35,6 +36,19 @@ export interface NieuweToewijzing {
 export interface Beoordelingsversie {
   readonly versie: number;
   readonly beoordeling: Beoordeling;
+  /** ISO-tijdstip. */
+  readonly tijdstip: string;
+}
+
+/** Een vastgelegde berekening (R-067): ze verandert nooit meer. */
+export interface NieuweBerekening {
+  readonly volgnummer: number;
+  /** De volgnummers van de gebruikte feiten, oplopend. */
+  readonly feiten: readonly number[];
+  readonly berekening: Bijstandsberekening;
+}
+
+export interface BewaardeBerekening extends NieuweBerekening {
   /** ISO-tijdstip. */
   readonly tijdstip: string;
 }
@@ -97,6 +111,8 @@ export interface Inkomenswerkopslag {
   voegMeldingToe(vastgelegd: Vastgelegd, volgnummer: number, melding: EerdereMelding): Promise<void>;
   laatsteBeoordeling(aanvraag: string): Promise<Beoordelingsversie | undefined>;
   voegBeoordelingToe(vastgelegd: Vastgelegd, versie: number, beoordeling: Beoordeling): Promise<void>;
+  laatsteBerekening(aanvraag: string): Promise<BewaardeBerekening | undefined>;
+  voegBerekeningToe(vastgelegd: Vastgelegd, berekening: NieuweBerekening): Promise<void>;
   parameters(): Promise<readonly Parameterrij[]>;
   /** Op volgorde van toevoegen. */
   documenten(aanvraag: string): Promise<readonly Inkomensdocument[]>;

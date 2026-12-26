@@ -14,6 +14,7 @@ import type { Raadsbesluit } from '../domain/raadsbesluit.js';
 import type { Inkomensaanvraag, Inkomensdocument } from './inkomensopslag.js';
 import type {
   AanvraagMetToewijzing,
+  BewaardeBerekening,
   EerdereMelding,
   Inkomenswerkopslag,
   Inkomenswerktransacties,
@@ -55,6 +56,7 @@ export class GeheugenInkomenswerk implements Inkomenswerktransacties {
   raadsbesluiten: { aanvraag: string; volgnummer: number; besluit: Raadsbesluit }[] = [];
   meldingen: (EerdereMelding & { aanvraag: string; volgnummer: number })[] = [];
   beoordelingen: { aanvraag: string; versie: number; beoordeling: Beoordeling; tijdstip: string; actor: string }[] = [];
+  berekeningen: (BewaardeBerekening & { aanvraag: string; actor: string })[] = [];
   /** Het beleid van Vlietdorp, met de drie maanden van R-064. */
   parameters: readonly Parameterrij[] = [...VLIETDORP, rij('aanvraagtermijn', 3)];
   teams: { gemeente: string; id: string; naam: string; leiders: string[]; consulenten: string[] }[] = [];
@@ -74,6 +76,7 @@ export class GeheugenInkomenswerk implements Inkomenswerktransacties {
       raadsbesluiten: [...this.raadsbesluiten],
       meldingen: [...this.meldingen],
       beoordelingen: [...this.beoordelingen],
+      berekeningen: [...this.berekeningen],
       audit: [...this.audit],
     };
     try {
@@ -167,6 +170,11 @@ export class GeheugenInkomenswerk implements Inkomenswerktransacties {
       voegBeoordelingToe: async (vastgelegd, versie, beoordeling) => {
         eis(vastgelegd.aanvraag);
         this.beoordelingen.push({ ...vastgelegd, versie, beoordeling });
+      },
+      laatsteBerekening: async (aanvraag) => this.berekeningen.filter((b) => b.aanvraag === aanvraag).at(-1),
+      voegBerekeningToe: async (vastgelegd, berekening) => {
+        eis(vastgelegd.aanvraag);
+        this.berekeningen.push({ ...vastgelegd, ...berekening });
       },
       parameters: async () => this.parameters,
       documenten: async (aanvraag) => this.documenten.filter((d) => d.aanvraag === aanvraag),

@@ -339,8 +339,14 @@ Verdelen, oppakken en openen (R-072 van inkomen, ADR-0050; migratie 0092). Dezel
 - `POST /inkomen/aanvragen/:id/toewijzen` (de teamleider van het team: `van`, `naar` en bij herverdelen `reden`, en bij `anders` een `toelichting`; 409 `toewijzing veranderd`, 422 met
   `reden`)
 
+- `GET /inkomen/aanvragen/:id/berekening` (de laatst vastgelegde `berekening` met haar `volgnummer`, 0 als er nog geen is: de invoer, de gebruikte parameters met hun bron, de periode, elke stap, de
+  drempel en de `bijstand`; `verouderd` als er nu iets anders uit zou komen)
+- `POST /inkomen/aanvragen/:id/proefberekening` (`andereKosten`, elk met `bedrag` en `herkomst`, en `eerdereKosten` of null; legt niets vast. Het antwoord is `soort` `berekend` met de `berekening`, of
+  wat er ontbreekt, zoals `parameters ontbreken` met de `namen`)
+- `POST /inkomen/aanvragen/:id/berekening` (hetzelfde, met `gezien` en de `bijstand` van de proefberekening op het scherm; geeft terug wat `GET` geeft, migratie 0094)
+
 Een feit en een raadsbesluit dragen ook `gezien` (het hoogste volgnummer op het scherm), `bekendOp` en `vervangt` (bij een correctie het volgnummer dat niet klopte, anders null). Schrijven
-bij de beoordeling geeft de hele beoordeling terug, zoals `GET` (migratie 0093). 409 met `nog niet opgepakt`, `buiten de route`, `beoordeling veranderd` of `feiten veranderd`; 422 met de `reden`
+bij de beoordeling geeft de hele beoordeling terug, zoals `GET` (migratie 0093). 409 met `nog niet opgepakt`, `buiten de route`, `beoordeling veranderd` of `feiten veranderd`, en bij rekenen met `beoordeling niet klaar`, `berekening veranderd`, `uitkomst veranderd` of wat er ontbreekt; 422 met de `reden`
 bij een invoerfout; 400 zonder de waarde bij een verzoek dat niet klopt.
 
 De lijsten geven 403 zonder de rol. Op één aanvraag is elke weigering een 404 met een auditregel, ook voor wie alleen een rol van de Wmo of Jeugd heeft (V-I14); voor een inwoner 403.

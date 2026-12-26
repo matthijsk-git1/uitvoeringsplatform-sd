@@ -179,7 +179,7 @@ AUD-103 (partner en huishouden) hoeft niet voor deze route: die is er alleen voo
 | I9 | Het dossier sluit en krijgt een bewaartermijn | R-071 |
 | I10 | De hele route is te zien en te toetsen | specificatie, toegankelijkheid, demo en bewijs |
 
-I5 is te groot voor één pull request en gaat in vijf delen: 5a verdelen, oppakken en openen; 5b beoordelen en feiten vastleggen; 5c de berekening met de draagkrachtperiode; 5d om aanvulling vragen;
+I5 is te groot voor één pull request en gaat in vijf delen: 5a verdelen, oppakken en openen; 5b beoordelen en feiten vastleggen; 5c de berekening; 5d om aanvulling vragen;
 5e de schermen in de werkplek. 5a tot en met 5d hebben nog geen scherm. [P]
 
 - I2 bestaat uit twee pull requests: eerst de lijst met rollen en het commando, zonder nieuwe rol; daarna de rol `inkomen_<gemeente>` en de audit per domein.
@@ -188,6 +188,9 @@ I5 is te groot voor één pull request en gaat in vijf delen: 5a verdelen, oppak
   2026-12-26).
 - I4 bestaat uit vier: eerst de tabellen en de API; daarna het besluit van de Raad als document; daarna de bevestiging in het postvak; daarna het scherm in het portaal, in de nieuwe stijl. Later alsnog instemmen
   met berichten via het portaal komt met I6: tot dan is er na de bevestiging geen bericht.
+- De draagkrachtperiode, de vaststelling en het verbruik (ADR-0048, aanvulling 2026-12-26) komen in de database met het besluit, in I6: zonder besluit verbruikt er niets, en opent elke aanvraag haar
+  eigen periode. Ook het commando dat elke bewaarde berekening narekent (ADR-0048) komt met I6, want dan rust er voor het eerst een besluit op. Welk doel bij zijn auditregels hoort, is dan nog te
+  kiezen. Tot dan toetsen `bijstandsberekening.test.ts` en `inkomenswerk.integratie.test.ts` dat narekenen hetzelfde geeft. [P]
 - De bouw rust op de voorstellen in [`open-vragen.md`](../context/inkomen/open-vragen.md). Ze gelden als keuze voor het ontwerp. Een jurist en een uitkeringsadministrateur
   hebben ze nog niet bevestigd; dat moet vóór gebruik met echte gegevens.
 - AUD-103 (huishouden) en AUD-106 (goedkeuren van de inrichting) zitten niet in deze stappen. De route kent alleen alleenstaanden, en de normen komen uit bestanden met een

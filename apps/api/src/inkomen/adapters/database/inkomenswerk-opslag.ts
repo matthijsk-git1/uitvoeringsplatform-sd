@@ -18,6 +18,7 @@ import {
   uitLijst,
   zonderDatabasefout,
 } from './inkomens-opslag.js';
+import { leesLaatsteBerekening, schrijfBerekening } from './berekening-opslag.js';
 import { leesParameters } from './parameters.js';
 
 // De tabellen van Inkomen voor de medewerkers (migratie 0092; R-072) in één transactie per gemeente, met de rol inkomen_<gemeente>. Alleen lezen en
@@ -217,6 +218,8 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Inkomenswerko
         })
         .execute();
     },
+    laatsteBerekening: (aanvraag) => leesLaatsteBerekening(trx, aanvraag),
+    voegBerekeningToe: (vastgelegd, berekening) => schrijfBerekening(trx, vastgelegd, berekening),
     parameters: () => leesParameters(trx),
     documenten: (aanvraag) => leesDocumenten(trx, aanvraag),
     schrijfAudit: async (regel) => {

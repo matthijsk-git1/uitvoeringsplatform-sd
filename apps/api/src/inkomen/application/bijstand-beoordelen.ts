@@ -9,6 +9,7 @@ import {
   LEGE_BEOORDELING,
   uitkomstVan,
 } from '../domain/beoordeling.js';
+import type { Berekeningsfout } from '../domain/bijstandsberekening.js';
 import { type Centen, centen } from '../domain/centen.js';
 import {
   type Feitfout,
@@ -39,6 +40,7 @@ import {
   werkOnderLock,
 } from './eigen-aanvraag.js';
 import { auditregelVanMedewerker, type Inkomensmedewerker } from './inkomensmedewerker.js';
+import type { NietTeBerekenen } from './rekeninvoer.js';
 import type { EerdereMelding, Inkomenswerkopslag, Inkomenswerktransacties } from './inkomenswerkopslag.js';
 
 // R-060, R-063 en R-064 Beoordelen (docs/context/inkomen/regels.md): de consulent van de aanvraag beantwoordt de vragen in hun volgorde, neemt over wat in
@@ -56,6 +58,7 @@ export type Invoerreden =
   | Feitfout
   | Raadsbesluitfout
   | Beoordelingsfout
+  | Berekeningsfout
   | 'grens gewijzigd'
   | 'geen vermogensgrens bekend'
   | 'vermogen niet boven de grens'
@@ -71,7 +74,15 @@ export class InkomensinvoerGeweigerd extends Error {
   }
 }
 
-export type Standreden = 'nog niet opgepakt' | 'buiten de route' | 'beoordeling veranderd' | 'feiten veranderd';
+export type Standreden =
+  | 'nog niet opgepakt'
+  | 'buiten de route'
+  | 'beoordeling veranderd'
+  | 'feiten veranderd'
+  | 'beoordeling niet klaar'
+  | 'berekening veranderd'
+  | 'uitkomst veranderd'
+  | NietTeBerekenen['soort'];
 
 /** De aanvraag is niet, of niet meer, zoals het verzoek aanneemt; er is niets opgeslagen. */
 export class InkomensstandPastNiet extends Error {
@@ -158,7 +169,7 @@ export class BijstandBeoordelen {
 
   inzien(consulent: Inkomensmedewerker, id: string): Promise<BeoordelingVoorDeConsulent> {
     return leesBijEigenAanvraag(this.transacties, consulent, id, async (opslag, aanvraag) => {
-      const gelezen = await this.#lees(opslag, aanvraag);
+      const gelezen = await leesBeoordeling(opslag, aanvraag, this.#vandaag());
       await opslag.schrijfAudit(auditregelVanMedewerker(consulent, 'raadplegen', id, BEOORDELEN, BEOORDELING));
       return gelezen;
     });
@@ -172,7 +183,7 @@ export class BijstandBeoordelen {
     antwoorden: Beoordeling,
   ): Promise<BeoordelingVoorDeConsulent> {
     return this.#werk(consulent, id, 'opslaan', BEOORDELING, async (opslag, aanvraag) => {
-      const nu = await this.#lees(opslag, aanvraag);
+      const nu = await leesBeoordeling(opslag, aanvraag, this.#vandaag());
       if (nu.buitenDeRoute.length > 0) return new InkomensstandPastNiet('buiten de route');
       const fout = beoordelingsfout(antwoorden);
       if (fout !== null) return new InkomensinvoerGeweigerd(fout);
@@ -278,60 +289,9 @@ export class BijstandBeoordelen {
         const object = await werk(opslag, aanvraag);
         if (object instanceof Error) return { weigering: object };
         if (object !== null) await opslag.schrijfAudit(regel(handeling, object));
-        return { klaar: await this.#lees(opslag, aanvraag) };
+        return { klaar: await leesBeoordeling(opslag, aanvraag, this.#vandaag()) };
       },
     );
-  }
-
-  async #lees(opslag: Inkomenswerkopslag, aanvraag: EigenAanvraag): Promise<BeoordelingVoorDeConsulent> {
-    const { id, datumVanOntvangst } = aanvraag;
-    const feiten = await opslag.feiten(id);
-    const besluiten = await opslag.raadsbesluiten(id);
-    const melding = await opslag.melding(id);
-    const versie = await opslag.laatsteBeoordeling(id);
-    const parameters = await opslag.parameters();
-
-    const tellend = feitenVoorDeBeoordeling(feiten, datumVanOntvangst, this.#vandaag());
-    const nummers = new Set(Object.values(tellend).map((f) => f?.volgnummer));
-    const bijdrage = tellend['eigen bijdrage'];
-    const besluit = bijdrage && besluiten.get(bijdrage.volgnummer);
-    const opTijd = besluit
-      ? isOpTijd({
-          kostenOntstaanOp: kostenOntstaanOp(besluit),
-          aangevraagdOp: datumVanOntvangst,
-          gemeldOp: melding?.gemeldOp ?? null,
-          termijnInMaanden: parameterVoor(parameters, 'aanvraagtermijn', datumVanOntvangst)?.waarde ?? null,
-        })
-      : null;
-    const buitenDeRoute = buitenDeRouteNu(aanvraag.buitenDeRoute, tellend.leefvorm?.leefvorm ?? null);
-    const antwoorden = versie?.beoordeling ?? LEGE_BEOORDELING;
-    return {
-      aanvraag: id,
-      zaaknummer: aanvraag.zaaknummer,
-      versie: versie?.versie ?? 0,
-      opgeslagenOp: versie?.tijdstip ?? null,
-      antwoorden,
-      uitkomst:
-        buitenDeRoute.length > 0
-          ? null
-          : uitkomstVan(antwoorden, {
-              eigenBijdrageBekend: bijdrage !== null,
-              teLaat: opTijd?.uitkomst === 'te laat',
-            }),
-      buitenDeRoute,
-      feiten: feiten.map((f) => ({ ...f, telt: nummers.has(f.volgnummer) })),
-      raadsbesluit: besluit
-        ? {
-            ...besluit,
-            volgnummer: bijdrage.volgnummer,
-            eigenBijdrage: bijdrage.bedrag,
-            signalen: signalenBij(besluit, bijdrage.bedrag),
-          }
-        : null,
-      opTijd,
-      melding: melding ? { gemeldOp: melding.gemeldOp, reden: melding.reden } : null,
-      vermogensgrens: grensUit(parameters, aanvraag),
-    };
   }
 
   #vandaag(): Kalenderdatum {
@@ -362,4 +322,60 @@ function vermogensfout(
   if (grens === null) return 'geen vermogensgrens bekend';
   if (vermogen.getoondeGrens !== grens) return 'grens gewijzigd';
   return vermogen.bedrag !== null && vermogen.bedrag <= grens ? 'vermogen niet boven de grens' : null;
+}
+
+/** De beoordeling zoals ze nu is; ook de berekening rust hierop (R-067). */
+export async function leesBeoordeling(
+  opslag: Inkomenswerkopslag,
+  aanvraag: EigenAanvraag,
+  vandaag: Kalenderdatum,
+): Promise<BeoordelingVoorDeConsulent> {
+  const { id, datumVanOntvangst } = aanvraag;
+  const feiten = await opslag.feiten(id);
+  const besluiten = await opslag.raadsbesluiten(id);
+  const melding = await opslag.melding(id);
+  const versie = await opslag.laatsteBeoordeling(id);
+  const parameters = await opslag.parameters();
+
+  const tellend = feitenVoorDeBeoordeling(feiten, datumVanOntvangst, vandaag);
+  const nummers = new Set(Object.values(tellend).map((f) => f?.volgnummer));
+  const bijdrage = tellend['eigen bijdrage'];
+  const besluit = bijdrage && besluiten.get(bijdrage.volgnummer);
+  const opTijd = besluit
+    ? isOpTijd({
+        kostenOntstaanOp: kostenOntstaanOp(besluit),
+        aangevraagdOp: datumVanOntvangst,
+        gemeldOp: melding?.gemeldOp ?? null,
+        termijnInMaanden: parameterVoor(parameters, 'aanvraagtermijn', datumVanOntvangst)?.waarde ?? null,
+      })
+    : null;
+  const buitenDeRoute = buitenDeRouteNu(aanvraag.buitenDeRoute, tellend.leefvorm?.leefvorm ?? null);
+  const antwoorden = versie?.beoordeling ?? LEGE_BEOORDELING;
+  return {
+    aanvraag: id,
+    zaaknummer: aanvraag.zaaknummer,
+    versie: versie?.versie ?? 0,
+    opgeslagenOp: versie?.tijdstip ?? null,
+    antwoorden,
+    uitkomst:
+      buitenDeRoute.length > 0
+        ? null
+        : uitkomstVan(antwoorden, {
+            eigenBijdrageBekend: bijdrage !== null,
+            teLaat: opTijd?.uitkomst === 'te laat',
+          }),
+    buitenDeRoute,
+    feiten: feiten.map((f) => ({ ...f, telt: nummers.has(f.volgnummer) })),
+    raadsbesluit: besluit
+      ? {
+          ...besluit,
+          volgnummer: bijdrage.volgnummer,
+          eigenBijdrage: bijdrage.bedrag,
+          signalen: signalenBij(besluit, bijdrage.bedrag),
+        }
+      : null,
+    opTijd,
+    melding: melding ? { gemeldOp: melding.gemeldOp, reden: melding.reden } : null,
+    vermogensgrens: grensUit(parameters, aanvraag),
+  };
 }

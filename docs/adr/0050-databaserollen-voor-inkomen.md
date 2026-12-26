@@ -100,6 +100,14 @@ andere tabel kijken.
 - Volgorde: eerst het commando, dan de migratie met de rechten. De migratie blijft weigeren als de rol ontbreekt.
 - Elke nieuwe rol krijgt de bestaande toets dat ze geen verbinding krijgt met de database van een andere gemeente.
 
+Gebouwd op 2026-12-26, nog zonder nieuwe rol: de lijst is `infra/compose/init/rollen-per-gemeente.txt` en het commando `rollen` (`apps/api/src/database/rollen-cli.ts`). [F]
+
+- De API heeft de lijst ook in de code, want `infra/` zit niet in haar image. `databaserollen.test.ts` houdt de twee gelijk, en toetst dat compose, het cluster, `.env.example` en `test-omgeving.sh` elke rol een wachtwoord geven.
+- Zonder `--voer-uit` is het een proef. Per gemeente is het één transactie: alle ontbrekende rollen, of geen.
+- Een rol die er is maar niet mag verbinden, krijgt dat recht terug.
+- `scripts/ci/test-rollen.sh` bewijst dit in `pnpm controle` op twee gevulde wegwerpgemeenten.
+- In het cluster draait het commando nog niet. [Q] Moet dat, zodra er een cluster is dat blijft staan?
+
 ### Wat we niet doen
 
 - Wmo en Jeugd blijven samen onder de app-rol. Of dat moet veranderen, is AUD-087.

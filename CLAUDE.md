@@ -69,6 +69,8 @@ Lokaal draaien (`.claude/rules/lokaal.md`, `.claude/rules/api-processen.md`):
 - `pnpm infra:up` / `pnpm infra:down`: postgres, Keycloak, objectopslag en Mailpit starten en weggooien. `infra:down`
   gooit ook de gegevens weg. Eerst `pnpm infra:down` na een realmwijziging, of als een migratie een oud volume weigert
 - `pnpm --filter @uitvoeringsplatform/api migreer`: migraties per gemeente, als beheerrol
+- `pnpm --filter @uitvoeringsplatform/api rollen [--voer-uit]`: voegt ontbrekende databaserollen toe aan een gevulde database, vóór de
+  migraties. Zonder `--voer-uit` een proef; haalt nooit iets weg
 - `pnpm --filter @uitvoeringsplatform/api start`: de API na `pnpm build`. Alle routes staan in `docs/api/routes.md`:
   een nieuwe of gewijzigde route komt daar, niet hier
 - `pnpm --filter @uitvoeringsplatform/api kennisgever` en `... ketenverzender`: mail en berichten aan aanbieders; de

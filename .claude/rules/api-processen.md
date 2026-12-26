@@ -55,6 +55,10 @@ minuten een ronde langs meldingen die na de ontvangst niet verdeeld werden (`wmo
   controle van het bestand, dan het verschil met de database. Zonder `--voer-uit` een proef in een transactie die alleen leest. Voegt toe en
   wijzigt in één transactie, en haalt nooit iets weg. Exit 2: de opdracht of het bestand klopt niet; exit 1: het kan niet of brak af. In
   beide gevallen is er niets veranderd. Nog niet in het cluster
+- `pnpm --filter @uitvoeringsplatform/api rollen [--voer-uit]`: voegt in elke gemeente van `GEMEENTEN` de databaserollen toe die nog ontbreken
+  (ADR-0050; geen route), als beheerrol en met de wachtwoorden uit de omgeving. Zonder `--voer-uit` een proef. Laat staan wat er is,
+  ook een wachtwoord, en haalt nooit iets weg. Daarna pas de migratie met de rechten van de rol. Exit 1: bij minstens één gemeente mislukt, en
+  daar is niets veranderd; exit 2: de opdracht klopt niet. Nog niet in het cluster
 - `pnpm --filter @uitvoeringsplatform/api vernietig <gemeente> [--voer-uit] [--zaak=<nummer> ...]`: het beheercommando
   dat vernietigt, na `pnpm build` (R-036, ADR-0041; geen route, geen Deployment): voor één gemeente, als de rol
   `vernietiger_<gemeente>` (alleen `VERNIETIGER_<NAAM>_PASSWORD` van die gemeente; migratie 0039 geeft de rol het recht

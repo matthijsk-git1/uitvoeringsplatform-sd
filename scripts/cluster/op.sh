@@ -207,35 +207,17 @@ stap "Namespace, wegwerpsecrets en certificaten in het cluster"
 k create namespace "$NS" >/dev/null
 secret() { k -n "$NS" create secret generic "$@" >/dev/null; }
 secret postgres-beheer --from-literal=POSTGRES_ADMIN_USER=beheer --from-literal=POSTGRES_ADMIN_PASSWORD="$(geheim)"
-gemeente_wachtwoorden=()
-for gemeente in "${GEMEENTEN[@]}"; do
-  gemeente_wachtwoorden+=("--from-literal=APP_$(hoofdletters "$gemeente")_PASSWORD=$(geheim)")
-done
-secret database-gemeenten "${gemeente_wachtwoorden[@]}"
-# De eigen rol van de kennisgever per gemeente (ADR-0031); niet voor de API.
-kennisgever_wachtwoorden=()
-for gemeente in "${GEMEENTEN[@]}"; do
-  kennisgever_wachtwoorden+=("--from-literal=KENNISGEVER_$(hoofdletters "$gemeente")_PASSWORD=$(geheim)")
-done
-secret database-kennisgever "${kennisgever_wachtwoorden[@]}"
-# De eigen rol van de beheerroutes per gemeente (ADR-0035, migratie 0027); alleen voor de API.
-teambeheer_wachtwoorden=()
-for gemeente in "${GEMEENTEN[@]}"; do
-  teambeheer_wachtwoorden+=("--from-literal=TEAMBEHEER_$(hoofdletters "$gemeente")_PASSWORD=$(geheim)")
-done
-secret database-teambeheer "${teambeheer_wachtwoorden[@]}"
-# De eigen rol van de ketenverzender per gemeente (ADR-0038, migratie 0032); niet voor de API.
-ketenverzender_wachtwoorden=()
-for gemeente in "${GEMEENTEN[@]}"; do
-  ketenverzender_wachtwoorden+=("--from-literal=KETENVERZENDER_$(hoofdletters "$gemeente")_PASSWORD=$(geheim)")
-done
-secret database-ketenverzender "${ketenverzender_wachtwoorden[@]}"
-# De eigen rol van het beheercommando dat vernietigt, per gemeente (ADR-0041, migratie 0038); niet voor de API.
-vernietiger_wachtwoorden=()
-for gemeente in "${GEMEENTEN[@]}"; do
-  vernietiger_wachtwoorden+=("--from-literal=VERNIETIGER_$(hoofdletters "$gemeente")_PASSWORD=$(geheim)")
-done
-secret database-vernietiger "${vernietiger_wachtwoorden[@]}"
+# Per databaserol een eigen Secret met een wachtwoord per gemeente (ADR-0012, ADR-0050), zodat een pod alleen de rollen krijgt die hij nodig heeft:
+# database-gemeenten voor de app-rol, en database-<rol> voor elke andere.
+# De lijst op 3, zodat een commando in de lus er niet uit leest. Geen mapfile: bash 3.2 op macOS (ADR-0021).
+while read -r rol <&3; do
+  wachtwoorden=()
+  for gemeente in "${GEMEENTEN[@]}"; do
+    wachtwoorden+=("--from-literal=$(hoofdletters "$rol")_$(hoofdletters "$gemeente")_PASSWORD=$(geheim)")
+  done
+  if [ "$rol" = app ]; then naam=database-gemeenten; else naam="database-$rol"; fi
+  secret "$naam" "${wachtwoorden[@]}"
+done 3<infra/compose/init/rollen-per-gemeente.txt
 # Het geheim waarmee de API de sleutel van een kind uitrekent (Jeugd, ADR-0043, optie 2A); alleen voor de API.
 secret kindsleutel --from-literal=KINDSLEUTEL_GEHEIM="$(geheim)"
 # De objectopslag (ADR-0030): de sleutel beheer voor de migratie en vernietig.sh, de sleutel register voor herstel.sh (alleen

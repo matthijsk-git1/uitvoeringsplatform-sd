@@ -70,6 +70,9 @@ fi
 stap "Postgres, Keycloak, de objectopslag en Mailpit starten"
 pnpm --silent infra:up
 
+stap "Databaserollen die in een ouder volume nog ontbreken (ADR-0050)"
+pnpm --silent --filter @uitvoeringsplatform/api rollen --voer-uit
+
 stap "Migraties per gemeente"
 pnpm --silent --filter @uitvoeringsplatform/api migreer
 

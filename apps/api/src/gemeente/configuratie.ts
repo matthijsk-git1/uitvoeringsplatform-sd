@@ -128,15 +128,28 @@ export function leesVernietigerConfiguratie(omgeving: Omgeving): Configuratie {
   return leesVerbindingen(omgeving, 'vernietiger');
 }
 
-function leesVerbindingen(
-  omgeving: Omgeving,
-  rol: 'app' | 'kennisgever' | 'teambeheer' | 'ketenverzender' | 'vernietiger',
-): Configuratie {
+/**
+ * De databaserollen van elke gemeente: `<rol>_<gemeente>` (ADR-0012, ADR-0050). Dezelfde lijst als
+ * `infra/compose/init/rollen-per-gemeente.txt`; `databaserollen.test.ts` houdt ze gelijk.
+ */
+export const DATABASEROLLEN = ['app', 'kennisgever', 'teambeheer', 'ketenverzender', 'vernietiger'] as const;
+
+export type Databaserol = (typeof DATABASEROLLEN)[number];
+
+const wachtwoordvariabele = (rol: Databaserol, gemeente: string) =>
+  `${rol.toUpperCase()}_${gemeente.toUpperCase()}_PASSWORD`;
+
+/** Alle rollen van elke gemeente, met hun wachtwoord: alleen voor het commando dat ontbrekende rollen toevoegt (ADR-0050). */
+export function leesAlleRollen(omgeving: Omgeving): readonly GemeenteVerbinding[] {
+  return DATABASEROLLEN.flatMap((rol) => leesVerbindingen(omgeving, rol).gemeenten);
+}
+
+function leesVerbindingen(omgeving: Omgeving, rol: Databaserol): Configuratie {
   const basis = basisSchema.safeParse(omgeving);
   if (!basis.success) throw fout(basis.error);
 
   const namen = basis.data.GEMEENTEN;
-  const variabele = (naam: string) => `${rol.toUpperCase()}_${naam.toUpperCase()}_PASSWORD`;
+  const variabele = (naam: string) => wachtwoordvariabele(rol, naam);
   const ontbrekend = namen.map(variabele).filter((v) => !omgeving[v]);
   if (ontbrekend.length > 0) {
     throw new Error(`Ongeldige of ontbrekende configuratie: ${ontbrekend.join(', ')}`);

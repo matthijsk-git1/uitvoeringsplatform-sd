@@ -168,6 +168,9 @@ bash scripts/ci/test-herstel-register.sh
 stap "Een nieuwe gemeente inrichten uit een bestand (AUD-050, ADR-0051)" "Een verzonnen derde gemeente krijgt haar hele inrichting; een tabel of kolom die het bestand niet kent, laat de controle falen"
 bash scripts/ci/test-inrichten.sh
 
+stap "Een databaserol toevoegen aan een gevulde gemeente (AUD-105, ADR-0050)" "Maakt wat ontbreekt en laat de rest staan, ook wachtwoorden en gegevens; een tweede keer verandert niets"
+bash scripts/ci/test-rollen.sh
+
 stap "Herstel past in het geheugen van de herstelpod (AUD-006, ADR-0021)" "Een half miljoen auditregels binnen de limiet van de pod; afgebroken, mislukt of gestopt halverwege verandert niets"
 bash scripts/ci/test-herstel-geheugen.sh
 

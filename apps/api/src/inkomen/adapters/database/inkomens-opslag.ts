@@ -1,6 +1,6 @@
 import type { Transaction } from 'kysely';
 import { auditrij } from '../../../audit/audittrail.js';
-import { vertaalLockTimeout } from '../../../bezet/lock-timeout.js';
+import { databasefoutZonderInhoud, vertaalLockTimeout } from '../../../bezet/lock-timeout.js';
 import type { Schema } from '../../../database/schema.js';
 import type { GemeenteId } from '../../../gemeente/gemeente.js';
 import type { GemeenteDatabases } from '../../../gemeente/gemeente-databases.js';
@@ -281,11 +281,8 @@ async function zonderDatabasefout<T>(werk: () => Promise<T>): Promise<T> {
     if (isDubbelBsn(fout)) throw new BsnBestaatAl();
     if (isDubbeleInzending(fout, 'inkomensaanvraag') || isDubbeleInzending(fout, 'inkomensdocument'))
       throw new InzendingBestaatAl();
-    if (typeof fout === 'object' && fout !== null && 'code' in fout && 'severity' in fout) {
-      const { code, constraint } = fout as { code?: unknown; constraint?: unknown };
-      // eslint-disable-next-line preserve-caught-error -- zie hierboven
-      throw new Error(`Databasefout in de opslag van Inkomen: ${String(code)} ${String(constraint ?? '')}`.trim());
-    }
+    const veilig = databasefoutZonderInhoud(fout, 'opslag van Inkomen');
+    if (veilig !== null) throw veilig;
     throw fout;
   }
 }

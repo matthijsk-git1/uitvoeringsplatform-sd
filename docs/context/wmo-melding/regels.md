@@ -235,7 +235,9 @@ Code verwijst naar het regel-ID.
       persoon. Zo ziet ook die in "wie zag mijn gegevens" dat er gekeken is (R-024).
     - Is het iemand anders, dan legt hij dat vast met een reden uit een vaste lijst: de identiteit is vastgesteld, of de gegevens verschillen. Dat
       laatste kan alleen als er iets verschilt. Er is geen toelichting: die zou over de andere persoon gaan. Eén auditregel `taak afhandelen` op de
-      taak, en ze is dicht. De reden staat bij de afhandeling, en de database bewaakt de lijst (migratie 0082).
+      taak, en ze is dicht. De reden staat bij de afhandeling, en de database bewaakt de lijst (migratie 0082). Met de reden dat de gegevens
+      verschillen, vergelijkt de API opnieuw. Dan is er ook een auditregel `raadplegen` op de andere persoon, ook als de reden wordt geweigerd: de
+      weigering zegt namelijk dat er niets verschilt.
     - Is het wel dezelfde persoon, dan blijft de taak open. Het scherm zegt dat samenvoegen nog niet kan.
     - Weigeren zoals bij een overdracht (R-010): 404 zonder toegang, 409 als ze al is afgehandeld, 422 bij een ongeldige reden, elk met een auditregel.
   - [F] Bij het onderzoek stelt het college de identiteit van de cliënt vast met een

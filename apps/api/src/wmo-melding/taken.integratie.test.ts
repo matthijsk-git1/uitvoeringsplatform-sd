@@ -316,6 +316,11 @@ describe('een mogelijke dubbele persoon beoordelen (R-006, AUD-076)', () => {
       });
     expect((await geenDubbele()).status).toBe(200);
     expect((await geenDubbele()).status).toBe(409);
+    expect((await auditVan('fatima', ['taak', 'persoon'])).slice(2)).toEqual([
+      { handeling: 'raadplegen', objecttype: 'persoon' },
+      { handeling: 'taak afhandelen', objecttype: 'taak' },
+      { handeling: 'taak afhandelen geweigerd', objecttype: 'taak' },
+    ]);
     expect(vanDezeRun((await taken('fatima')).taken).map((t) => t.id)).not.toContain(taak);
     const { reden } = await databases
       .voor(vlietdorp)

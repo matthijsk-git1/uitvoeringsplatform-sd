@@ -2,7 +2,7 @@ import type { AuditRegel } from '../../audit/audittrail.js';
 import type { Doel } from '../../autorisatie/domain/doel.js';
 import { auditInNieuweTransactie, metAuditBijBezet } from '../../bezet/melding-bezet.js';
 import { type Vergelijking, vergelijkPersonen } from '../../personen/domain/vergelijken.js';
-import { type FoutGeenDubbele, toetsGeenDubbele } from '../domain/dubbele-persoon.js';
+import { type FoutGeenDubbele, toetsGeenDubbele, toetstDeGegevens } from '../domain/dubbele-persoon.js';
 import { MeldingNietGevonden } from './melding-inzien.js';
 import { type Afgehandeld, TaakAlAfgehandeld } from './overdracht-afhandelen.js';
 import { magBehandelen, type Medewerker } from './poorten.js';
@@ -12,7 +12,8 @@ import type { Dubbele, Taakopslag, Taaktransacties } from './taakopslag.js';
 // aanvulling 2026-12-25). Alleen de consulent aan wie de melding nu is toegewezen, met het doel `onderzoek`.
 // - Vergelijken: zegt van drie gegevens of ze gelijk zijn, en niets anders van de andere persoon. Dat is een raadpleging van beide personen, dus
 //   twee auditregels `raadplegen`: op de taak (die hoort bij de persoon van deze melding) en op de andere persoon.
-// - Geen dubbele: met een reden uit een vaste lijst. Eén auditregel `taak afhandelen` op de taak; de reden staat bij de afhandeling.
+// - Geen dubbele: met een reden uit een vaste lijst. Eén auditregel `taak afhandelen` op de taak; de reden staat bij de afhandeling. De reden
+//   "gegevens verschillen" vergelijkt opnieuw, en of ze mag, zegt iets over de andere persoon. Daarom dan ook `raadplegen` op die persoon.
 // Weigeren zoals bij de overdracht (overdracht-afhandelen.ts): 404 op de melding, 409 op de taak, elk met een auditregel; 422 bij een invoerfout.
 
 const DOEL: Doel = 'onderzoek';
@@ -62,6 +63,7 @@ export class DubbelePersoonBeoordelen {
     reden: string | undefined,
   ): Promise<Afgehandeld> {
     return this.#bijDeTaak(medewerker, melding, taak, 'taak afhandelen', async (opslag, dubbele, regel, weiger) => {
+      if (toetstDeGegevens(reden)) await opslag.schrijfAudit(regel('raadplegen', 'persoon', dubbele.kandidaat.id));
       const toets = toetsGeenDubbele(reden, vergelijkPersonen(dubbele.persoon, dubbele.kandidaat));
       if (!toets.geldig) return weiger(new RedenGeenDubbeleOngeldig(toets.fout), 'taak', taak);
       await opslag.handelAf(taak, medewerker.id, this.nu(), toets.reden);

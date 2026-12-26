@@ -147,7 +147,8 @@ Spoor 3 van `docs/ontwerp/plan-vervolg-in-sporen.md`, met akkoord van Matthijs o
   altijd een reden, uit een vaste lijst van twee. Een trigger bewaakt de lijst (migratie 0082), want de soort staat in een andere tabel.
 - **Wat de consulent ziet** [P]: of drie gegevens gelijk zijn. De API vergelijkt, en geeft de gegevens van de andere persoon niet (B-020, art. 5 lid 1
   onder c). Ook dat zegt iets over die persoon. Daarom is het een eigen vraag aan de API, en geen veld bij elke taak in de lijst: het gebeurt alleen als
-  iemand beoordeelt, en het staat dan in de audit van beide personen.
+  iemand beoordeelt, en het staat dan in de audit van beide personen. Afhandelen met de reden dat de gegevens verschillen, vergelijkt opnieuw en staat
+  daarom ook bij de andere persoon in de audit, ook als de reden wordt geweigerd.
 - **Samenvoegen** hoort hier niet bij: dan veranderen zaken van eigenaar, en dat vraagt een eigen ADR (ADR-0024 P4). Tot dan blijft de taak open.
 - Niet gekozen: een toelichting in vrije tekst. Die zou over iemand gaan van wie de consulent niets hoort te weten.
 - **Omkeerbaarheid**: hoog. De routes en de trigger kunnen weg; de afhandelingen blijven kloppen. [F]

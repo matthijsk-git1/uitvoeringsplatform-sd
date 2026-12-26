@@ -13,7 +13,8 @@
   - de vergelijking zegt van de voornamen `gelijk`, en van de postcode en het huisnummer `verschilt`. Van `P-9` staat er verder niets: geen naam, geen
     adres en geen nummer;
   - het opvragen geeft twee auditregels `raadplegen`: op `T-1` en op `P-9`;
-  - daarna is `T-1` `afgehandeld` door `C-15` met de reden `gegevens verschillen`, met precies één auditregel `taak afhandelen` op `T-1`;
+  - daarna is `T-1` `afgehandeld` door `C-15` met de reden `gegevens verschillen`, met precies één auditregel `taak afhandelen` op `T-1`. Deze
+    reden vergelijkt opnieuw, dus er komt ook een auditregel `raadplegen` op `P-9`;
   - de twee personen blijven twee personen. Er is niets samengevoegd of gewijzigd.
 - Toelichting:
   - Had alles overeengestemd, dan zou de reden `gegevens verschillen` geweigerd worden. Dan blijft over dat de identiteit is vastgesteld en het iemand

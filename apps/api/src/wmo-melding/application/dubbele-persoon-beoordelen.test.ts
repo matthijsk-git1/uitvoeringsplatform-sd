@@ -65,7 +65,11 @@ describe('een mogelijke dubbele persoon beoordelen (R-006, AUD-076)', () => {
     });
     expect(opslag.taken[0]?.afgehandeld).toEqual({ door: 'C-15', tijdstip: TIJDSTIP });
     expect(opslag.redenen.get('T-1')).toBe('gegevens verschillen');
-    expect(opslag.audit).toEqual([regel('C-15', 'taak afhandelen', 'taak', 'T-1')]);
+    // De reden toetst of er echt iets verschilt: ook dat is een raadpleging van de andere persoon.
+    expect(opslag.audit).toEqual([
+      regel('C-15', 'raadplegen', 'persoon', 'P-9'),
+      regel('C-15', 'taak afhandelen', 'taak', 'T-1'),
+    ]);
   });
 
   it('alles gelijk: alleen met een vastgestelde identiteit is het geen dubbele', async () => {
@@ -74,11 +78,17 @@ describe('een mogelijke dubbele persoon beoordelen (R-006, AUD-076)', () => {
     const geweigerd = await fout(beoordelen.geenDubbele(C15, 'M-1', 'T-1', 'gegevens verschillen'));
     expect(geweigerd).toBeInstanceOf(RedenGeenDubbeleOngeldig);
     expect((geweigerd as RedenGeenDubbeleOngeldig).reden).toBe('gegevens verschillen niet');
-    expect(opslag.audit).toEqual([regel('C-15', 'taak afhandelen geweigerd', 'taak', 'T-1')]);
+    // De weigering zegt dat alles overeenkomt: ook dan een raadpleging van de andere persoon.
+    expect(opslag.audit).toEqual([
+      regel('C-15', 'raadplegen', 'persoon', 'P-9'),
+      regel('C-15', 'taak afhandelen geweigerd', 'taak', 'T-1'),
+    ]);
     expect(opslag.taken[0]?.afgehandeld).toBeNull();
 
+    opslag.audit = [];
     await beoordelen.geenDubbele(C15, 'M-1', 'T-1', 'identiteit vastgesteld');
     expect(opslag.redenen.get('T-1')).toBe('identiteit vastgesteld');
+    expect(opslag.audit).toEqual([regel('C-15', 'taak afhandelen', 'taak', 'T-1')]);
   });
 
   it.each([
@@ -89,6 +99,7 @@ describe('een mogelijke dubbele persoon beoordelen (R-006, AUD-076)', () => {
     const geweigerd = await fout(beoordelen.geenDubbele(C15, 'M-1', 'T-1', reden));
     expect((geweigerd as RedenGeenDubbeleOngeldig).reden).toBe(verwacht);
     expect(opslag.taken[0]?.afgehandeld).toBeNull();
+    expect(opslag.audit).toEqual([regel('C-15', 'taak afhandelen geweigerd', 'taak', 'T-1')]);
   });
 
   it.each([

@@ -14,12 +14,16 @@ export type ToetsGeenDubbele =
   | { readonly geldig: true; readonly reden: RedenGeenDubbele }
   | { readonly geldig: false; readonly fout: FoutGeenDubbele };
 
+/** Alleen bij deze reden hangt de uitkomst af van de gegevens van de andere persoon. */
+export const toetstDeGegevens = (reden: string | undefined): boolean =>
+  reden === ('gegevens verschillen' satisfies RedenGeenDubbele);
+
 /** De reden "de gegevens verschillen" kan alleen als er echt iets verschilt: ze staat straks bij de afhandeling. */
 export function toetsGeenDubbele(reden: string | undefined, vergelijking: Vergelijking): ToetsGeenDubbele {
   if (reden === undefined || reden.trim() === '') return { geldig: false, fout: 'reden ontbreekt' };
   const bekend = REDENEN_GEEN_DUBBELE.find((r) => r === reden);
   if (bekend === undefined) return { geldig: false, fout: 'onbekende reden' };
-  if (bekend === 'gegevens verschillen' && !Object.values(vergelijking).includes('verschilt')) {
+  if (toetstDeGegevens(bekend) && !Object.values(vergelijking).includes('verschilt')) {
     return { geldig: false, fout: 'gegevens verschillen niet' };
   }
   return { geldig: true, reden: bekend };

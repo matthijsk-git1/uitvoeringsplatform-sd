@@ -15,6 +15,12 @@ const MODULES: Readonly<Record<Domein, readonly string[]>> = {
   jeugd: ['jeugd'],
 };
 
+/**
+ * Een domein waarvan alleen de domeinlaag er is: nog zonder rollen, doelen en tabellen, dus nog niet in `DOMEINEN`. Het kent geen ander domein,
+ * en niets kent het. Met de eerste rol verhuist het naar MODULES (ADR-0050; AUD-104).
+ */
+const IN_OPBOUW = ['inkomen'];
+
 /** Wat onder `src` geen enkel domein kent. */
 const GEDEELD = [
   'app-instellingen.ts',
@@ -185,7 +191,7 @@ const domeinVan = (pad: string): Domein | undefined => DOMEINEN.find((d) => MODU
 /** De mappen en bestanden onder `src` die nergens zijn ingedeeld. Een los testbestand telt niet mee. */
 const nietIngedeeld = (paden: readonly string[]) =>
   [...new Set(paden.filter((p) => !(isTest(p) && !p.includes('/'))).map(deel))].filter(
-    (d) => domeinVan(d) === undefined && !GEDEELD.includes(d) && !(d in SAMENSTELLING),
+    (d) => domeinVan(d) === undefined && !IN_OPBOUW.includes(d) && !GEDEELD.includes(d) && !(d in SAMENSTELLING),
   );
 
 /** Wat in dit bestand over de grens gaat: een import uit, of een tabel van, een ander domein dan het eigen. */
@@ -198,7 +204,11 @@ function overtredingen(bestand: Bestand): string[] {
   return [
     ...gevonden.modules
       .map((m) => doelVan(pad, m))
-      .filter((doel) => ander.some((d) => MODULES[d].includes(deel(doel))))
+      .filter(
+        (doel) =>
+          ander.some((d) => MODULES[d].includes(deel(doel))) ||
+          (IN_OPBOUW.includes(deel(doel)) && deel(doel) !== deel(pad)),
+      )
       .map((doel) => `${pad}: importeert ${doel}`),
     ...gevonden.tabellen
       .filter((t) => ander.some((d) => TABELLEN[d].includes(t)))
@@ -257,7 +267,7 @@ describe('de grens tussen de domeinen (ADR-0042)', () => {
   it('elke map en elk los bestand onder src is ingedeeld, en wat hier staat, bestaat', () => {
     const paden = bestanden.map((b) => b.pad);
     expect(nietIngedeeld(paden)).toEqual([]);
-    const ingedeeld = [...DOMEINEN.flatMap((d) => MODULES[d]), ...GEDEELD, ...Object.keys(SAMENSTELLING)];
+    const ingedeeld = [...DOMEINEN.flatMap((d) => MODULES[d]), ...IN_OPBOUW, ...GEDEELD, ...Object.keys(SAMENSTELLING)];
     expect(ingedeeld.filter((d) => !paden.some((p) => deel(p) === d))).toEqual([]);
     expect(new Set(ingedeeld).size).toBe(ingedeeld.length);
   });
@@ -315,6 +325,15 @@ describe('de grens tussen de domeinen (ADR-0042)', () => {
       `vi.mock('../../wmo-melding/domain/status.js');`,
     ])('Jeugd mag niet: %s', (tekst) => {
       expect(jeugd(tekst)).toHaveLength(1);
+    });
+
+    it('een domein in opbouw kent geen ander domein, en geen ander kent het', () => {
+      const inkomen = (tekst: string) => overtredingen({ pad: 'inkomen/domain/x.ts', tekst });
+      expect(inkomen(`import { x } from '../../jeugd/domain/besluit.js';`)).toHaveLength(1);
+      expect(inkomen(`trx.selectFrom('melding')`)).toHaveLength(1);
+      expect(inkomen(`import { x } from './centen.js';`)).toEqual([]);
+      expect(wmo(`import { x } from '../../inkomen/domain/centen.js';`)).toHaveLength(1);
+      expect(jeugd(`import { x } from '../../inkomen/domain/centen.js';`)).toHaveLength(1);
     });
 
     it.each([

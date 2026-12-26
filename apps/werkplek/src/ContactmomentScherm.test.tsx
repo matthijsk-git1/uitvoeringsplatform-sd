@@ -121,9 +121,10 @@ describe('het lege formulier', () => {
   it('de doelbalk: contact vastleggen, en wanneer er een regel in de audittrail komt', async () => {
     await open();
 
-    const balk = screen.getByText(/^Doel: contact vastleggen\./).closest('p');
-    expect(balk?.textContent).toContain('Met een BSN komt het vastleggen met dit doel in de audittrail');
-    expect(balk?.textContent).toContain('een anoniem contactmoment niet');
+    expect(screen.getByText('Doel: contact vastleggen.')).toBeDefined();
+    const uitleg = screen.getByText(/^Je legt een vraag vast die geen melding is/);
+    expect(uitleg.textContent).toContain('Met een BSN komt het vastleggen met dit doel in de audittrail');
+    expect(uitleg.textContent).toContain('een anoniem contactmoment niet');
   });
 
   it('in de kop: "Contactmoment vastleggen" als huidig scherm', async () => {

@@ -76,13 +76,42 @@ describe('de doelbalk', () => {
     bff.routes['GET /api/meldingen/M-3'] = ok(nieuweMelding);
   });
 
-  it('op de werkvoorraad: het doel onderzoek en dat de raadpleging in de audittrail komt', async () => {
+  const meer = () => screen.findByRole('button', { name: 'Meer over dit doel' });
+
+  it('op de werkvoorraad: één regel met het doel onderzoek en dat elke raadpleging in de audittrail komt', async () => {
     render(<App />);
 
-    const balk = await screen.findByText(/^Doel: onderzoek\./);
+    const balk = await screen.findByText('Doel: onderzoek.');
     expect(balk.closest('p')?.textContent).toBe(
-      'Doel: onderzoek. Je ziet de meldingen die aan jou zijn toegewezen, voor het onderzoek na de melding ' +
+      'Doel: onderzoek. Elke raadpleging komt in de audittrail. Meer over dit doel',
+    );
+    expect((await meer()).getAttribute('aria-expanded')).toBe('false');
+    expect(screen.getByText(/art\. 5\.1\.1 lid 1/).hidden).toBe(true);
+  });
+
+  it('meer over dit doel: de uitleg met de grondslag en wat er in de audittrail komt, met één klik open en dicht', async () => {
+    render(<App />);
+
+    const knop = await meer();
+    fireEvent.click(knop);
+    const uitleg = document.getElementById(knop.getAttribute('aria-controls') ?? '');
+    expect(knop.getAttribute('aria-expanded')).toBe('true');
+    expect(uitleg?.hidden).toBe(false);
+    expect(uitleg?.textContent).toBe(
+      'Je ziet de meldingen die aan jou zijn toegewezen, voor het onderzoek na de melding ' +
         '(Wmo 2015, art. 5.1.1 lid 1). Deze raadpleging komt met dit doel in de audittrail.',
+    );
+    fireEvent.click(knop);
+    expect(uitleg?.hidden).toBe(true);
+  });
+
+  it('bij een contactmoment belooft de regel niet meer dan er gebeurt: anoniem komt er geen auditregel (R-019)', async () => {
+    window.history.replaceState({}, '', '/contactmoment');
+    render(<App />);
+
+    const balk = await screen.findByText('Doel: contact vastleggen.');
+    expect(balk.closest('p')?.textContent).toBe(
+      'Doel: contact vastleggen. Vastleggen met een BSN komt in de audittrail. Meer over dit doel',
     );
   });
 
@@ -91,9 +120,8 @@ describe('de doelbalk', () => {
     render(<App />);
 
     await screen.findByRole('alert');
-    expect(screen.getByText(/^Doel: onderzoek\./).closest('p')?.textContent).toContain(
-      'Je ziet wat je nodig hebt voor het onderzoek na deze melding',
-    );
+    expect(screen.getByText('Doel: onderzoek.')).toBeDefined();
+    expect(screen.getByText(/^Je ziet wat je nodig hebt voor het onderzoek na deze melding/)).toBeDefined();
   });
 
   it('is geen live-gebied: geen status en geen alert naast die van het scherm', async () => {

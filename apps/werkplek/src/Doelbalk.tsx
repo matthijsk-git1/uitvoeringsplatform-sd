@@ -1,7 +1,9 @@
-import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
+import { useId, useState } from 'react';
+import './doelbalk.css';
 
 // De doelbalk (lo-fi W2; lofi-walking-skeleton.md, "Wat we leerden"): bovenaan elk scherm dat persoonsgegevens
-// raadpleegt staat met welk doel (R-005, ADR-0024), en dat de raadpleging in de audittrail komt.
+// raadpleegt staat met welk doel (R-005, ADR-0024), en dat de raadpleging in de audittrail komt. Eén regel, zodat het
+// werk in beeld komt; de uitleg met de grondslag staat één klik verder (AUD-059).
 //
 // [A] Een vaste tekst per scherm (besluit 4 in docs/ontwerp/plan-werkplek-zaak-en-verslag.md), met het doel dat de
 // route van dat scherm in de audit schrijft. Nagekeken in de API op 2026-11-14:
@@ -23,6 +25,8 @@ export interface Doel {
   uitleg: string;
   /** Wanneer er een regel in de audittrail komt, als dat niet bij elke raadpleging is. */
   audit?: string;
+  /** De zin over de audittrail die altijd in beeld staat, als de gewone zin niet klopt voor dit scherm. */
+  auditKort?: string;
 }
 
 export const DOELEN = {
@@ -133,6 +137,7 @@ export const DOELEN = {
   contactmoment: {
     code: 'contact vastleggen',
     uitleg: 'Je legt een vraag vast die geen melding is (R-019).',
+    auditKort: 'Vastleggen met een BSN komt in de audittrail.',
     audit:
       'Met een BSN komt het vastleggen met dit doel in de audittrail, ook als het wordt geweigerd; een anoniem ' +
       'contactmoment niet. Registreren als melding komt erin met het doel melding ontvangen.',
@@ -279,12 +284,19 @@ export const DOELEN = {
 } as const satisfies Record<string, Doel>;
 
 export function Doelbalk({ doel }: { doel: Doel }) {
+  const uitlegId = useId();
+  const [open, zetOpen] = useState(false);
   return (
-    <Mededeling soort="neutraal">
+    <div className="doelbalk">
       <p>
-        <strong>Doel: {doel.code}.</strong> {doel.uitleg}{' '}
-        {doel.audit ?? 'Deze raadpleging komt met dit doel in de audittrail.'}
+        <strong>Doel: {doel.code}.</strong> {doel.auditKort ?? 'Elke raadpleging komt in de audittrail.'}{' '}
+        <button type="button" aria-expanded={open} aria-controls={uitlegId} onClick={() => zetOpen(!open)}>
+          Meer over dit doel
+        </button>
       </p>
-    </Mededeling>
+      <p id={uitlegId} hidden={!open}>
+        {doel.uitleg} {doel.audit ?? 'Deze raadpleging komt met dit doel in de audittrail.'}
+      </p>
+    </div>
   );
 }

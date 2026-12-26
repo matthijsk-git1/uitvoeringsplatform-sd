@@ -15,6 +15,11 @@
   margin-block-start: 0.5rem;
 }
 
+/* Op een gekleurde pagina wit, anders valt het blok weg tegen de achtergrond. */
+.uitvoeringsplatform-mededeling--neutraal {
+  background-color: var(--uitvoeringsplatform-color-oppervlak, var(--uitvoeringsplatform-color-vlak));
+}
+
 .uitvoeringsplatform-mededeling--info {
   border-inline-start-color: var(--uitvoeringsplatform-color-primair);
   background-color: var(--uitvoeringsplatform-color-info-vlak);

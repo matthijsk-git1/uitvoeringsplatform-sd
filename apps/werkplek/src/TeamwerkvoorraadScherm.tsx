@@ -20,7 +20,6 @@ import { alles, selecteer, Teamfilters } from './Teamfilters';
 import { teamnamen, zonderNamen } from './teamnamen';
 import { TermijnBadge } from './Termijn';
 import { useFocusNa } from './focus-na';
-import './overzicht.css';
 import './werkvoorraad.css';
 import './teamwerkvoorraad.css';
 
@@ -170,7 +169,7 @@ export function TeamwerkvoorraadScherm({ peildatum }: { peildatum: string | unde
   }
 
   return (
-    <div className="uitvoeringsplatform-thema uitvoeringsplatform-werkplek werkplek-overzicht werkvoorraad teamwerkvoorraad">
+    <div className="werkvoorraad teamwerkvoorraad">
       <div className="werkvoorraad__titel">
         <Schermkop titel="Teamwerkvoorraad" />
         {teamwerkvoorraad && <span>Peildatum {datum(teamwerkvoorraad.peildatum)}.</span>}

@@ -32,8 +32,8 @@ it('vult het nummer aan zodra de zaak er is', () => {
 });
 
 it('kan in de kop iets anders zeggen dan in het tabblad', () => {
-  render(<Schermkop titel="Inloggen">Werkplek Wmo</Schermkop>);
+  render(<Schermkop titel="Inloggen">Welkom in de werkplek</Schermkop>);
 
-  expect(screen.getByRole('heading', { level: 1, name: 'Werkplek Wmo' })).toBeDefined();
+  expect(screen.getByRole('heading', { level: 1, name: 'Welkom in de werkplek' })).toBeDefined();
   expect(document.title).toBe('Inloggen · Werkplek');
 });

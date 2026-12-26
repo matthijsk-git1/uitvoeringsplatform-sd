@@ -31,7 +31,7 @@ export function Startscherm({
 
   return (
     <>
-      <Schermkop titel="Inloggen">Werkplek Wmo</Schermkop>
+      <Schermkop titel="Inloggen">Werkplek</Schermkop>
       <Paragraph>Proof of concept. Alleen synthetische gegevens.</Paragraph>
       {opEenAdres && (
         <Mededeling soort="info">

@@ -1,0 +1,26 @@
+/* Wat voor elk scherm van de werkplek geldt, binnen `main`. Het thema zelf staat op `body` (`index.html`). Bewust met weinig
+   gewicht: een scherm mag er in zijn eigen CSS van afwijken. */
+main a {
+  display: inline-block;
+  padding-block: 0.25rem;
+  font-weight: 600;
+}
+
+/* Laat een nummer of uitleg afbreken, maar houd de korte kolomkoppen leesbaar. */
+main th {
+  overflow-wrap: normal;
+}
+
+/* Een tabel die niet in een kaart staat, krijgt zelf het witte vlak. */
+main > .uitvoeringsplatform-tabelruimte {
+  margin-block-end: 1rem;
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--uitvoeringsplatform-color-rand);
+  border-radius: var(--uitvoeringsplatform-kaart-radius);
+  background-color: var(--uitvoeringsplatform-color-oppervlak);
+}
+
+/* Voor het inloggen is er geen kop: dan wat lucht boven de titel. */
+#root > :first-child + main {
+  padding-block-start: 2.5rem;
+}

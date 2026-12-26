@@ -154,9 +154,9 @@ describe('teamwerkvoorraad (ingelogd als teamleider)', () => {
   it('de doelbalk: termijnen bewaken zonder de inhoud, en de namen en elke toewijzing met het doel werk verdelen', async () => {
     render(<App />);
 
-    const balk = await screen.findByText(/^Doel: termijnen bewaken\./);
-    expect(balk.closest('p')?.textContent).toBe(
-      'Doel: termijnen bewaken. Je ziet van de meldingen van jouw teams de termijn, de status en aan wie ze zijn ' +
+    await screen.findByText('Doel: termijnen bewaken.');
+    expect(screen.getByText(/^Je ziet van de meldingen van jouw teams/).textContent).toBe(
+      'Je ziet van de meldingen van jouw teams de termijn, de status en aan wie ze zijn ' +
         'toegewezen, niet de inhoud (Wmo 2015, art. 2.3.2 lid 1 en art. 2.3.5 lid 2). ' +
         'Deze raadpleging komt met dit doel in de audittrail. De namen van de consulenten van jouw teams komen er ' +
         'per team in met het doel werk verdelen, en elke toewijzing, herverdeling en overdracht aan een ander team ook.',

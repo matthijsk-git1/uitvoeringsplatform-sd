@@ -79,7 +79,7 @@ describe('het scherm zelf', () => {
     expect((await screen.findByRole('alert')).textContent).toBe(
       'Deze melding is niet gevonden of niet aan jou toegewezen.',
     );
-    expect(screen.queryByRole('button')?.textContent).toBe('Uitloggen');
+    expect(screen.getAllByRole('button').map((knop) => knop.textContent)).toEqual(['Uitloggen', 'Meer over dit doel']);
   });
 
   it('de API antwoordt niet goed (500): een fout', async () => {

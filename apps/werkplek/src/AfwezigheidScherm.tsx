@@ -25,7 +25,6 @@ import { haalMijnTeams, type MijnTeams } from './bff/mijn-teams';
 import { useFocusNa } from './focus-na';
 import './herverdelen.css';
 import { datum } from './opmaak';
-import './overzicht.css';
 import { teamkeuzes, teamnamen } from './teamnamen';
 import { Uitkomstplek } from './Uitkomstplek';
 
@@ -63,7 +62,7 @@ export function AfwezigheidScherm({ peildatum }: { peildatum: string | undefined
   const eigen = teams.soort === 'binnen' ? teams.teams.teams : [];
   const team = eigen.length === 1 ? eigen[0]?.id : eigen.find((t) => t.id === gekozen)?.id;
   return (
-    <div className="uitvoeringsplatform-thema uitvoeringsplatform-werkplek werkplek-overzicht">
+    <>
       <Schermkop titel="Afwezigheid" />
       <Paragraph>
         Leg vast wanneer een consulent van jouw team er niet is. In die periode wijst het systeem geen nieuwe meldingen
@@ -101,7 +100,7 @@ export function AfwezigheidScherm({ peildatum }: { peildatum: string | undefined
       {teams.soort === 'binnen' && team !== undefined && (
         <AfwezigheidVanTeam key={team} team={team} mijnTeams={teams.teams} />
       )}
-    </div>
+    </>
   );
 }
 

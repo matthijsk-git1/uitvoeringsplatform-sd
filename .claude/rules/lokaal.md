@@ -10,7 +10,8 @@ paths:
 
 - `pnpm infra:up` / `pnpm infra:down`: lokale omgeving starten en weggooien: postgres, Keycloak,
   de objectopslag (SeaweedFS, ADR-0030; S3 op `127.0.0.1:8333`, per gemeente een bucket met Object
-  Lock; vereist `OBJECTOPSLAG_BEHEER_PASSWORD`, `OBJECTOPSLAG_REGISTER_PASSWORD` en `OBJECTOPSLAG_APP_<NAAM>_PASSWORD` in `.env`) en
+  Lock, en een voor Inkomen (ADR-0050); vereist `OBJECTOPSLAG_BEHEER_PASSWORD`, `OBJECTOPSLAG_REGISTER_PASSWORD`, `OBJECTOPSLAG_APP_<NAAM>_PASSWORD` en
+  `OBJECTOPSLAG_INKOMEN_<NAAM>_PASSWORD` in `.env`) en
   Mailpit (ADR-0031; vangt alle mail op en stuurt niets door: SMTP op `127.0.0.1:1025`, de mail in de
   browser op `http://127.0.0.1:8025`). Postgres maakt bij een leeg volume per gemeente ook de rol
   `kennisgever_<gemeente>` (`KENNISGEVER_<NAAM>_PASSWORD` in `.env`) en `teambeheer_<gemeente>` voor de beheerroutes

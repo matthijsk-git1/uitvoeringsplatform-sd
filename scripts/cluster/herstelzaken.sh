@@ -127,6 +127,10 @@ insert into inkomensfeit (aanvraag, volgnummer, soort, bedrag, getoonde_grens, l
   ('$m-IA', 4, 'inkomen', 150000, null, null, '2027-01-01', '2027-02-10', 1, 'medewerker', '$m-U4', '2027-02-10T09:15:00Z');
 insert into inkomensrekening (aanvraag, volgnummer, rekeningnummer, herkomst, vastgelegd_door, vastgelegd_op) values
   ('$m-IA', 1, 'NL91ABNA0417164300', 'inwoner', '$m-NORA', '2027-02-08T09:15:00Z');
+insert into inkomensdocument (id, aanvraag, soort, mediatype, grootte, sha256, objectsleutel, objectversie, herkomst, toegevoegd_door,
+    toegevoegd_op, inzending) values
+  ('$m-ID', '$m-IA', 'besluit van de Raad', 'application/pdf', 9, repeat('0', 64), '$m-ID', 'v1', 'inwoner', '$m-NORA',
+    '2027-02-08T09:16:00Z', gen_random_uuid());
 SQL
 }
 
@@ -134,6 +138,7 @@ SQL
 inkomenszaak_weg_sql() { # merkteken
   local m="$1"
   echo "delete from inkomensrekening where aanvraag = '$m-IA'; delete from inkomensfeit where aanvraag = '$m-IA';
+    delete from inkomensdocument where aanvraag = '$m-IA';
     delete from inkomensaanvraag where id = '$m-IA'; delete from persoon where id = '$m-NORA';
     delete from herkomst where id = '$m-IH'; delete from team where id = '$m-IT'"
 }

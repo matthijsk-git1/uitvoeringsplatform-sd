@@ -221,12 +221,13 @@ done 3<infra/compose/init/rollen-per-gemeente.txt
 # Het geheim waarmee de API de sleutel van een kind uitrekent (Jeugd, ADR-0043, optie 2A); alleen voor de API.
 secret kindsleutel --from-literal=KINDSLEUTEL_GEHEIM="$(geheim)"
 # De objectopslag (ADR-0030): de sleutel beheer voor de migratie en vernietig.sh, de sleutel register voor herstel.sh (alleen
-# het vernietigingsregister lezen; ADR-0041), en per gemeente app_<gemeente>.
+# het vernietigingsregister lezen; ADR-0041), en per gemeente app_<gemeente> en inkomen_<gemeente> (ADR-0050).
 secret objectopslag-beheer --from-literal=OBJECTOPSLAG_BEHEER_PASSWORD="$(geheim)"
 secret objectopslag-register --from-literal=OBJECTOPSLAG_REGISTER_PASSWORD="$(geheim)"
 objectopslag_geheimen=()
 for gemeente in "${GEMEENTEN[@]}"; do
   objectopslag_geheimen+=("--from-literal=OBJECTOPSLAG_APP_$(hoofdletters "$gemeente")_PASSWORD=$(geheim)")
+  objectopslag_geheimen+=("--from-literal=OBJECTOPSLAG_INKOMEN_$(hoofdletters "$gemeente")_PASSWORD=$(geheim)")
 done
 secret objectopslag-gemeenten "${objectopslag_geheimen[@]}"
 keycloak_beheerder=beheer

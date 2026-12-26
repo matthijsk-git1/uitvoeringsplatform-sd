@@ -50,7 +50,7 @@ spec:
             # De rol inkomen_<gemeente>, alleen voor de module Inkomen (ADR-0050, migraties 0086 tot en met 0089).
             - secretRef:
                 name: database-inkomen
-            # Per gemeente de sleutel app_<gemeente>; niet de sleutel beheer (ADR-0030).
+            # Per gemeente de sleutels app_<gemeente> en inkomen_<gemeente>; niet de sleutel beheer (ADR-0030).
             - secretRef:
                 name: objectopslag-gemeenten
             # Het geheim voor de sleutel van een kind (Jeugd, ADR-0043, optie 2A).

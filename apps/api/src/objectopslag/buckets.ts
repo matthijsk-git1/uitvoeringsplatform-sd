@@ -6,7 +6,7 @@ import {
   PutObjectLockConfigurationCommand,
 } from '@aws-sdk/client-s3';
 import type { GemeenteId } from '../gemeente/gemeente.js';
-import { bucketVan, type ObjectopslagBeheer, registerbucketVan } from './configuratie.js';
+import { bucketVan, inkomensbucketVan, type ObjectopslagBeheer, registerbucketVan } from './configuratie.js';
 import { maakS3Client } from './s3-client.js';
 
 // Per gemeente een bucket met versiebeheer en Object Lock (ADR-0030), aangemaakt door de migratie met de
@@ -16,7 +16,7 @@ import { maakS3Client } from './s3-client.js';
 // [P] Vijftien jaar, naar de bewaartermijn van het dossier (B-001 art. 5.3.4: vijftien jaar na de laatste
 // wijziging; de lock telt vanaf het opslaan, dus nooit langer dan de wet vraagt). [Q] in ADR-0030.
 // Daarnaast per gemeente een bucket voor het vernietigingsregister (ADR-0041, aanvulling 2026-12-24), met hetzelfde
-// versiebeheer en dezelfde lock.
+// versiebeheer en dezelfde lock, en een bucket voor de documenten van Inkomen (ADR-0050, optie 3A).
 
 export const BEWAARJAREN = 15;
 
@@ -26,7 +26,7 @@ export interface BucketUitkomst {
   readonly aangemaakt: boolean;
 }
 
-/** Per gemeente twee buckets: de documenten en het vernietigingsregister. Maakt ze aan als ze ontbreken en controleert bij elke bucket versiebeheer en de standaardtermijn. */
+/** Per gemeente drie buckets: de documenten, het vernietigingsregister en de documenten van Inkomen. Maakt ze aan als ze ontbreken en controleert bij elke bucket versiebeheer en de standaardtermijn. */
 export async function richtBucketsIn(
   beheer: ObjectopslagBeheer,
   gemeenten: readonly GemeenteId[],
@@ -37,6 +37,7 @@ export async function richtBucketsIn(
     const buckets = gemeenten.flatMap((gemeente) => [
       { gemeente, bucket: bucketVan(gemeente) },
       { gemeente, bucket: registerbucketVan(gemeente) },
+      { gemeente, bucket: inkomensbucketVan(gemeente) },
     ]);
     for (const { gemeente, bucket } of buckets) {
       const bestaat = await client.send(new HeadBucketCommand({ Bucket: bucket })).then(

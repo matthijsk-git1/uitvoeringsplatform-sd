@@ -11,7 +11,7 @@ import { isDubbelBsn, personenopslagIn } from '../../../personen/adapters/databa
 import { BsnBestaatAl } from '../../../personen/application/personenopslag.js';
 import { ContactmomentTegelijkGeregistreerd, type Transacties, type Zaakopslag } from '../../application/zaakopslag.js';
 import { toetsContactmoment } from '../../domain/contactmoment.js';
-import { vertaalLockTimeout } from '../../../bezet/lock-timeout.js';
+import { databasefoutZonderInhoud, vertaalLockTimeout } from '../../../bezet/lock-timeout.js';
 
 // Koppelen en melden in één transactie per gemeente (R-006, R-007). Alleen toevoegen; de app-rol
 // mag personen en betrokkenheden ook niet wijzigen (migratie 0005). De personen via de adapter van de
@@ -201,11 +201,8 @@ export class ZaakOpslag implements Transacties {
       if (isDubbelBsn(fout)) throw new BsnBestaatAl();
       if (isDubbeleInzending(fout, 'melding')) throw new InzendingBestaatAl();
       if (isDubbeleContactmomentmelding(fout)) throw new ContactmomentTegelijkGeregistreerd();
-      if (typeof fout === 'object' && fout !== null && 'code' in fout && 'severity' in fout) {
-        const { code, constraint } = fout as { code?: unknown; constraint?: unknown };
-        // eslint-disable-next-line preserve-caught-error -- de oorzaak kan een BSN bevatten (zie hierboven)
-        throw new Error(`Databasefout in de zaakopslag: ${String(code)} ${String(constraint ?? '')}`.trim());
-      }
+      const veilig = databasefoutZonderInhoud(fout, 'zaakopslag');
+      if (veilig !== null) throw veilig;
       throw fout;
     }
   }

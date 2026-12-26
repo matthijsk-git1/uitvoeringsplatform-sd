@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { parseGemeente } from '../gemeente/gemeente.js';
 import {
   bucketVan,
+  inkomensbucketVan,
+  leesInkomensopslagConfiguratie,
   leesObjectopslagBeheer,
   leesObjectopslagConfiguratie,
   leesObjectopslagRegister,
@@ -35,6 +37,39 @@ describe('configuratie van de objectopslag (ADR-0030)', () => {
       'Ongeldige of ontbrekende configuratie: OBJECTOPSLAG_APP_NIEUW_DORP_PASSWORD',
     );
     expect(() => leesObjectopslagConfiguratie(zonder, gemeenten)).not.toThrow('geheim');
+  });
+
+  it('Inkomen heeft een eigen bucket en een eigen sleutel (ADR-0050, optie 3A)', () => {
+    const inkomen = {
+      ...omgeving,
+      OBJECTOPSLAG_INKOMEN_VLIETDORP_PASSWORD: 'mno345',
+      OBJECTOPSLAG_INKOMEN_NIEUW_DORP_PASSWORD: 'pqr678',
+    };
+    expect(leesInkomensopslagConfiguratie(inkomen, gemeenten).gemeenten).toEqual([
+      { gemeente: gemeenten[0], bucket: 'gemeente-vlietdorp-inkomen', sleutel: 'inkomen_vlietdorp', geheim: 'mno345' },
+      {
+        gemeente: gemeenten[1],
+        bucket: 'gemeente-nieuw-dorp-inkomen',
+        sleutel: 'inkomen_nieuw_dorp',
+        geheim: 'pqr678',
+      },
+    ]);
+    // De gewone sleutel telt hier niet.
+    expect(() => leesInkomensopslagConfiguratie(omgeving, gemeenten)).toThrow(
+      'OBJECTOPSLAG_INKOMEN_VLIETDORP_PASSWORD, OBJECTOPSLAG_INKOMEN_NIEUW_DORP_PASSWORD',
+    );
+  });
+
+  it('weigert een gemeente waarvan de gewone bucket die van Inkomen van een ander zou zijn', () => {
+    const twee = ['vlietdorp', 'vlietdorp_inkomen'];
+    const samen = twee.map((n) => parseGemeente(n, twee));
+    const inkomen = {
+      ...omgeving,
+      OBJECTOPSLAG_INKOMEN_VLIETDORP_PASSWORD: 'a',
+      OBJECTOPSLAG_INKOMEN_VLIETDORP_INKOMEN_PASSWORD: 'b',
+    };
+    expect(bucketVan(samen[1]!)).toBe(inkomensbucketVan(samen[0]!));
+    expect(() => leesInkomensopslagConfiguratie(inkomen, samen)).toThrow(/van vlietdorp is ook die van een andere/);
   });
 
   it('alleen http of https als adres', () => {

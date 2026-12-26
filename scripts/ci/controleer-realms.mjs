@@ -21,6 +21,10 @@ const MEDEWERKERSROLLEN = [
   'jeugdconsulent',
   'jeugdteamleider',
   'jeugdbesluitvormer',
+  'inkomensconsulent',
+  'inkomensteamleider',
+  'inkomensbesluitvormer',
+  'uitkeringsadministrateur',
 ];
 
 // De tabel met testinwoners: per account de gemeente en het BSN. Zonder tabel is geen inwoner toegestaan.

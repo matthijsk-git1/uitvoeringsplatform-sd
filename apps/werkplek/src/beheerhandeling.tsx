@@ -18,12 +18,14 @@ export const ROLWOORD: Record<Teamrol, string> = {
   teamleider: 'teamleider',
   jeugdconsulent: 'jeugdconsulent',
   jeugdteamleider: 'jeugdteamleider',
+  inkomensconsulent: 'inkomensconsulent',
+  inkomensteamleider: 'inkomensteamleider',
 };
 
-export const DOMEINWOORD: Record<Domein, string> = { wmo: 'Wmo', jeugd: 'Jeugd' };
+export const DOMEINWOORD: Record<Domein, string> = { wmo: 'Wmo', jeugd: 'Jeugd', inkomen: 'Inkomen' };
 
 /** Hoe de zaken van een domein heten. */
-export const ZAKEN: Record<Domein, string> = { wmo: 'meldingen', jeugd: 'aanvragen' };
+export const ZAKEN: Record<Domein, string> = { wmo: 'meldingen', jeugd: 'aanvragen', inkomen: 'aanvragen' };
 
 export const metHoofdletter = (woord: string): string => woord.charAt(0).toUpperCase() + woord.slice(1);
 

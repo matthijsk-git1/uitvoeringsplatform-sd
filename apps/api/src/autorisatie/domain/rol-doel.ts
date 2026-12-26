@@ -1,3 +1,4 @@
+import { INKOMEN_DOELEN_PER_ROL } from '../../inkomen/domain/inkomen-doelen.js';
 import { JEUGD_DOELEN_PER_ROL } from '../../jeugd/domain/jeugd-doelen.js';
 import { WMO_DOELEN_PER_ROL } from '../../wmo-melding/domain/wmo-doelen.js';
 import type { Doel } from './doel.js';
@@ -21,6 +22,10 @@ export const ROLLEN = [
   'jeugdconsulent',
   'jeugdteamleider',
   'jeugdbesluitvormer',
+  'inkomensconsulent',
+  'inkomensteamleider',
+  'inkomensbesluitvormer',
+  'uitkeringsadministrateur',
   'inwoner',
   'beheerder',
   'systeem',
@@ -40,6 +45,11 @@ export const DOELEN_PER_ROL = {
   jeugdconsulent: JEUGD_DOELEN_PER_ROL.jeugdconsulent,
   jeugdteamleider: JEUGD_DOELEN_PER_ROL.jeugdteamleider,
   jeugdbesluitvormer: JEUGD_DOELEN_PER_ROL.jeugdbesluitvormer,
+  // Ook Inkomen heeft eigen rollen met alleen eigen doelen (R-072 van inkomen; AUD-104).
+  inkomensconsulent: INKOMEN_DOELEN_PER_ROL.inkomensconsulent,
+  inkomensteamleider: INKOMEN_DOELEN_PER_ROL.inkomensteamleider,
+  inkomensbesluitvormer: INKOMEN_DOELEN_PER_ROL.inkomensbesluitvormer,
+  uitkeringsadministrateur: INKOMEN_DOELEN_PER_ROL.uitkeringsadministrateur,
   inwoner: ['eigen zaak volgen', ...WMO_DOELEN_PER_ROL.inwoner, ...JEUGD_DOELEN_PER_ROL.inwoner],
   // Het automatische koppelen (K1), en de kennisgeving per e-mail (ADR-0031).
   systeem: ['persoon koppelen', 'kennisgeving sturen', ...WMO_DOELEN_PER_ROL.systeem, ...JEUGD_DOELEN_PER_ROL.systeem],

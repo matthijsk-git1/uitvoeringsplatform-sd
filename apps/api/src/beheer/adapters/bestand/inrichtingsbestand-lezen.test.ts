@@ -53,7 +53,7 @@ describe('het inrichtingsbestand lezen (R-050, AUD-050)', () => {
     ['bewaarcategorieen.0.jaren', 0],
     ['bewaarcategorieen.0.jaren', 15.5],
     ['jeugdproducten.0.voorziening', 'jeugdhulp-anders'],
-    ['teams.0.domein', 'inkomen'],
+    ['teams.0.domein', 'schuldhulp'],
     ['voorzieningen', []],
     ['verdeelregels.0.wijken', []],
     ['verdeelregels.0.soort', 'caseload'],

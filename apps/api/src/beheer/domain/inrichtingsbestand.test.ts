@@ -18,6 +18,7 @@ const BESTAND: Inrichtingsbestand = {
   teams: [
     { id: 'standaard', naam: 'Team Wmo', domein: 'wmo' },
     { id: 'jeugd', naam: 'Team Jeugd', domein: 'jeugd' },
+    { id: 'inkomen', naam: 'Team Inkomen', domein: 'inkomen' },
   ],
   instelling: {
     gemeentecode: '9998',
@@ -26,6 +27,7 @@ const BESTAND: Inrichtingsbestand = {
     meldenNamensAnder: true,
     wmo: { team: 'standaard', functie: 'teammanager Wmo', mandaatbesluit: 'Mandaatbesluit 2027' },
     jeugd: { team: 'jeugd', functie: 'teammanager Jeugd', mandaatbesluit: 'Mandaatbesluit Jeugd 2027' },
+    inkomen: { team: 'inkomen' },
   },
   aanbieders: [{ id: 'aanbieder-een', naam: 'Aanbieder Een', agbCode: '00000011', laatsteDag: null }],
   voorzieningen: [
@@ -109,6 +111,11 @@ describe('het bestand vooraf controleren (R-050, AUD-050)', () => {
       'instelling.wmo: team weg staat niet bij teams',
     ],
     [
+      'een team van een ander domein bij inkomen',
+      { instelling: { ...BESTAND.instelling, inkomen: { team: 'jeugd' } } },
+      'instelling.inkomen: team jeugd is geen team van inkomen',
+    ],
+    [
       'een team van het andere domein',
       { instelling: { ...BESTAND.instelling, wmo: { ...BESTAND.instelling.wmo, team: 'jeugd' } } },
       'instelling.wmo: team jeugd is geen team van wmo',
@@ -182,6 +189,7 @@ describe('wat er zou veranderen (R-050, AUD-050)', () => {
     expect(verschil.wijzigingen.map(kort)).toEqual([
       'toevoegen team standaard',
       'toevoegen team jeugd',
+      'toevoegen team inkomen',
       'toevoegen aanbieder aanbieder-een',
       'toevoegen voorziening begeleiding',
       'toevoegen voorziening_product begeleiding',
@@ -200,7 +208,7 @@ describe('wat er zou veranderen (R-050, AUD-050)', () => {
   });
 
   it('hetzelfde bestand nog een keer verandert niets', () => {
-    expect(vergelijk(stand(), BESTAND)).toEqual({ wijzigingen: [], ongewijzigd: 10, blijft: [], fouten: [] });
+    expect(vergelijk(stand(), BESTAND)).toEqual({ wijzigingen: [], ongewijzigd: 11, blijft: [], fouten: [] });
   });
 
   // Peildatum 2026-12-28. De naam van aanbieder een wijzigt, aanbieder twee komt erbij, en aanbieder drie staat alleen in de database.

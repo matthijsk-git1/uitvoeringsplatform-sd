@@ -49,6 +49,22 @@
         "description": "Medewerker die namens het college een besluit over jeugdhulp vaststelt (ADR-0042)"
       },
       {
+        "name": "inkomensconsulent",
+        "description": "Medewerker die aanvragen bijzondere bijstand behandelt; geeft geen toegang tot de Wmo of Jeugd (R-072 van inkomen)"
+      },
+      {
+        "name": "inkomensteamleider",
+        "description": "Medewerker die het werk van een team van Inkomen verdeelt, zonder de inhoud te zien (R-072 van inkomen)"
+      },
+      {
+        "name": "inkomensbesluitvormer",
+        "description": "Medewerker die namens het college een besluit over bijzondere bijstand vaststelt (R-072 van inkomen)"
+      },
+      {
+        "name": "uitkeringsadministrateur",
+        "description": "Medewerker die een betaling van bijzondere bijstand vrijgeeft; ziet de aanvraag en het besluit niet (R-069 van inkomen)"
+      },
+      {
         "name": "beheerder",
         "description": "Medewerker die teams, medewerkers en lidmaatschappen inricht; geen andere rol (ADR-0035)"
       },

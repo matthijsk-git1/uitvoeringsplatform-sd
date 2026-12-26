@@ -5,6 +5,7 @@ import type { GemeenteId } from '../../../gemeente/gemeente.js';
 import type { GemeenteDatabases } from '../../../gemeente/gemeente-databases.js';
 import { vertaalLockTimeout } from '../../../bezet/lock-timeout.js';
 import { wmoOpenWerk } from '../../../wmo-melding/adapters/database/open-werk.js';
+import { inkomenOpenWerk } from '../../../inkomen/adapters/database/open-werk.js';
 import { jeugdOpenWerk } from '../../../jeugd/adapters/database/open-werk.js';
 import type { Doel } from '../../../autorisatie/domain/doel.js';
 import { DOMEINEN, type Domein } from '../../../autorisatie/domain/doelomschrijving.js';
@@ -30,18 +31,26 @@ import { leesInrichting } from './inrichting-lezen.js';
  */
 const OPEN_WERK_PER_DOMEIN: Readonly<
   Record<Domein, (trx: Transaction<Schema>, team: string, medewerker: string) => Promise<number>>
-> = { wmo: wmoOpenWerk, jeugd: jeugdOpenWerk };
+> = { wmo: wmoOpenWerk, jeugd: jeugdOpenWerk, inkomen: inkomenOpenWerk };
 
 /** Waar de instelling het ontvangende team van een domein bewaart (AUD-017). */
-const ONTVANGEND_TEAM = { wmo: 'wmo_team', jeugd: 'jeugdteam' } as const satisfies Readonly<Record<Domein, string>>;
+const ONTVANGEND_TEAM = { wmo: 'wmo_team', jeugd: 'jeugdteam', inkomen: 'inkomensteam' } as const satisfies Readonly<
+  Record<Domein, string>
+>;
 
 const teamsMetOntvangst = (trx: Transaction<Schema>) =>
   trx
     .selectFrom('team as t')
     .leftJoin('gemeente_instelling as i', (join) =>
-      join.on((eb) => eb.or([eb('i.wmo_team', '=', eb.ref('t.id')), eb('i.jeugdteam', '=', eb.ref('t.id'))])),
+      join.on((eb) =>
+        eb.or([
+          eb('i.wmo_team', '=', eb.ref('t.id')),
+          eb('i.jeugdteam', '=', eb.ref('t.id')),
+          eb('i.inkomensteam', '=', eb.ref('t.id')),
+        ]),
+      ),
     )
-    .select(['t.id', 't.naam', 't.domein', 'i.wmo_team', 'i.jeugdteam']);
+    .select(['t.id', 't.naam', 't.domein', 'i.wmo_team', 'i.jeugdteam', 'i.inkomensteam']);
 
 function teamUit(rij: {
   id: string;
@@ -49,6 +58,7 @@ function teamUit(rij: {
   domein: string;
   wmo_team: string | null;
   jeugdteam: string | null;
+  inkomensteam: string | null;
 }): TeamRij {
   const domein = DOMEINEN.find((d): d is Domein => d === rij.domein);
   if (domein === undefined) throw new Error(`Onbekend domein van een team: ${JSON.stringify(rij.domein)}`);
@@ -150,7 +160,10 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Beheeropslag 
       return aantal;
     },
     ontvangendTeam: async (domein) => {
-      const rij = await trx.selectFrom('gemeente_instelling').select(['wmo_team', 'jeugdteam']).executeTakeFirst();
+      const rij = await trx
+        .selectFrom('gemeente_instelling')
+        .select(['wmo_team', 'jeugdteam', 'inkomensteam'])
+        .executeTakeFirst();
       return rij?.[ONTVANGEND_TEAM[domein]] ?? null;
     },
     kiesOntvangendTeam: async (domein, team) => {

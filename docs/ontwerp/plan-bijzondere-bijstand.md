@@ -158,7 +158,7 @@ Nagekeken op 2026-12-26, op `main`.
 | AUD-043 | één opdracht die een fout geeft, mag de rest niet ophouden | klaar (#577) |
 | AUD-052 | de test op de grenzen tussen modules moet een nieuw domein vanzelf zien | klaar (#582) |
 | AUD-054 | een nieuw domein dat ergens vergeten is, mag niet stil als Wmo tellen | klaar (#603) |
-| AUD-104 | dit domein heeft naast de consulent een uitkeringsadministrateur | open; hoort bij stap I3 |
+| AUD-104 | dit domein heeft naast de consulent een uitkeringsadministrateur | gebouwd in stap I3 (ADR-0042, aanvulling 2026-12-26) |
 
 AUD-103 (partner en huishouden) hoeft niet voor deze route: die is er alleen voor alleenstaanden.
 
@@ -181,6 +181,7 @@ AUD-103 (partner en huishouden) hoeft niet voor deze route: die is er alleen voo
 
 - I2 bestaat uit twee pull requests: eerst de lijst met rollen en het commando, zonder nieuwe rol; daarna de rol `inkomen_<gemeente>` en de audit per domein.
   De rol `betaler_<gemeente>` schuift naar I7 en de bucket naar I4, waar ze voor het eerst nodig zijn (ADR-0050).
+- I3 ook: eerst de rollen, de teams en het dreigingsmodel; daarna de normen in de database.
 - De bouw rust op de voorstellen in [`open-vragen.md`](../context/inkomen/open-vragen.md). Ze gelden als keuze voor het ontwerp. Een jurist en een uitkeringsadministrateur
   hebben ze nog niet bevestigd; dat moet vóór gebruik met echte gegevens.
 - AUD-103 (huishouden) en AUD-106 (goedkeuren van de inrichting) zitten niet in deze stappen. De route kent alleen alleenstaanden, en de normen komen uit de repository en een

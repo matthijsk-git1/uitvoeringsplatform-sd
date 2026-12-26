@@ -104,7 +104,7 @@ geval "na de proef is niets veranderd" "$(alles)" "$eerst"
 echo "Uitvoeren:"
 regels_eerst=$(sql_proef "select count(*) from audit")
 richt_in 0 polderveen "$voorbeeld" --voer-uit
-bevat "alles is toegevoegd; het standaardteam bestond al" "klaar: toegevoegd 12, gewijzigd 1, ongewijzigd 0, niet in het bestand 0"
+bevat "alles is toegevoegd; het standaardteam bestond al" "klaar: toegevoegd 13, gewijzigd 1, ongewijzigd 0, niet in het bestand 0"
 ontbreekt=""
 for tabel in $(tabellen); do
   for kolom in $(sql_proef "select attname from pg_attribute where attrelid = '$tabel'::regclass and attnum > 0 and not attisdropped"); do
@@ -114,13 +114,13 @@ done
 geval "elke tabel en elke kolom van de inrichting is gevuld" "$ontbreekt" ""
 geval "elke wijziging geeft één auditregel, op naam van de beheerrol" \
   "$(sql_proef "select count(*) || ' ' || string_agg(distinct actortype || ' ' || doel, ', ' order by actortype || ' ' || doel) from audit where id > $regels_eerst")" \
-  "13 beheer inrichting beheren, beheer toegang inrichten"
+  "14 beheer inrichting beheren, beheer toegang inrichten"
 geval "elke wijziging staat in de geschiedenis" \
-  "$(sql_proef "select (select count(*) from inrichting_geschiedenis where soort <> 'beginstand') || ' ' || (select count(*) from team_geschiedenis where soort <> 'beginstand')")" "11 2"
+  "$(sql_proef "select (select count(*) from inrichting_geschiedenis where soort <> 'beginstand') || ' ' || (select count(*) from team_geschiedenis where soort <> 'beginstand')")" "11 3"
 
 daarna=$(alles)
 richt_in 0 polderveen "$voorbeeld" --voer-uit
-bevat "nog een keer: niets te doen" "klaar: toegevoegd 0, gewijzigd 0, ongewijzigd 12, niet in het bestand 0"
+bevat "nog een keer: niets te doen" "klaar: toegevoegd 0, gewijzigd 0, ongewijzigd 13, niet in het bestand 0"
 geval "nog een keer: niets veranderd" "$(alles)" "$daarna"
 
 echo "Een gewijzigd bestand:"

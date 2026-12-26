@@ -236,7 +236,7 @@ export interface TeamlidTabel {
   team: string;
   /** Intern ID van de medewerker (sub uit het token), geen naam. */
   medewerker: string;
-  /** consulent | teamleider, of in een Jeugdteam jeugdconsulent | jeugdteamleider; de database toetst beide (0046). */
+  /** consulent | teamleider, of in een team van een ander domein de rollen van dat domein; de database toetst beide (0087). */
   rol: string;
 }
 
@@ -601,6 +601,8 @@ export interface GemeenteInstellingTabel {
   gemeentecode: string | null;
   /** Het Jeugdteam waar een aanvraag jeugdhulp terechtkomt (R-037 van jeugd; migratie 0045); null als er geen is. */
   jeugdteam: ColumnType<string | null, string | null | undefined, string | null>;
+  /** Het team van Inkomen waar een aanvraag bijzondere bijstand terechtkomt (migratie 0087); null als de gemeente het domein niet gebruikt. */
+  inkomensteam: ColumnType<string | null, string | null | undefined, string | null>;
   /** Het team van de Wmo waar nieuwe meldingen terechtkomen (R-023; migratie 0075); nooit leeg. */
   wmo_team: ColumnType<string, string | undefined, string>;
   /** Mag wie het verslag of het concept schreef, vaststellen (R-030; migratie 0067)? Standaard niet. */

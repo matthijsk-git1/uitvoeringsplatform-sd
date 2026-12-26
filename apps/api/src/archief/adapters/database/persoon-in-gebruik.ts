@@ -2,6 +2,10 @@ import type { Transaction } from 'kysely';
 import type { Domein } from '../../../autorisatie/domain/doelomschrijving.js';
 import type { Schema } from '../../../database/schema.js';
 import {
+  INKOMEN_VERWIJZINGEN_NAAR_PERSOON,
+  inkomenKentPersoon,
+} from '../../../inkomen/adapters/database/persoon-in-gebruik.js';
+import {
   JEUGD_VERWIJZINGEN_NAAR_PERSOON,
   jeugdKentPersoon,
 } from '../../../jeugd/adapters/database/persoon-in-gebruik.js';
@@ -24,6 +28,7 @@ export const PERSONEN_PER_DOMEIN: Readonly<
 > = {
   wmo: { kentPersoon: wmoKentPersoon, verwijzingen: WMO_VERWIJZINGEN_NAAR_PERSOON },
   jeugd: { kentPersoon: jeugdKentPersoon, verwijzingen: JEUGD_VERWIJZINGEN_NAAR_PERSOON },
+  inkomen: { kentPersoon: inkomenKentPersoon, verwijzingen: INKOMEN_VERWIJZINGEN_NAAR_PERSOON },
 };
 
 /**

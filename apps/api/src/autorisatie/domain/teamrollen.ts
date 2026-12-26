@@ -1,8 +1,9 @@
+import { INKOMEN_TEAMROLLEN } from '../../inkomen/domain/inkomensteam.js';
 import { JEUGD_TEAMROLLEN } from '../../jeugd/domain/jeugdteam.js';
 import type { Domein } from './doelomschrijving.js';
 
 // De rollen in een team, per domein (R-022, R-023; ADR-0042). Een lid van een team heeft alleen een rol van het domein van dat
-// team; de database bewaakt dat ook (migratie 0046). Per domein één rol die behandelt en één die leidt: daar hangen de
+// team; de database bewaakt dat ook (migratie 0087). Per domein één rol die behandelt en één die leidt: daar hangen de
 // regels van het beheer aan (BH8).
 
 interface Teamrollen {
@@ -13,6 +14,7 @@ interface Teamrollen {
 export const TEAMROLLEN_PER_DOMEIN = {
   wmo: { behandelt: 'consulent', leidt: 'teamleider' },
   jeugd: JEUGD_TEAMROLLEN,
+  inkomen: INKOMEN_TEAMROLLEN,
 } as const satisfies Readonly<Record<Domein, Teamrollen>>;
 
 type PerDomein = (typeof TEAMROLLEN_PER_DOMEIN)[Domein];

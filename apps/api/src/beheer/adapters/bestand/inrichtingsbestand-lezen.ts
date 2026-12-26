@@ -31,6 +31,7 @@ const bestandSchema = z.strictObject({
     meldenNamensAnder: z.boolean(),
     wmo: domeininstelling,
     jeugd: domeininstelling.nullable(),
+    inkomen: z.strictObject({ team: teamId }).nullable(),
   }),
   aanbieders: z
     .array(z.strictObject({ id: naamId, naam: gevuld, agbCode: vorm(/^[0-9]{8}$/, 'acht cijfers'), laatsteDag }))

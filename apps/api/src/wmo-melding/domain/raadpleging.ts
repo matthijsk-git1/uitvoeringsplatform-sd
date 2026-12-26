@@ -95,6 +95,12 @@ export const DOEL_TEKST: Readonly<Record<Doel, string>> = {
   'jeugd werk verdelen': 'een aanvraag voor jeugdhulp aan een consulent toewijzen, zonder de inhoud',
   'jeugdbesluit nemen': 'een besluit over jeugdhulp nemen',
   'jeugdhulp laten leveren': 'de aanbieder laten weten welke jeugdhulp is toegekend',
+  // De doelen van de medewerkers van Inkomen (R-072 van inkomen). [P] Idem. De Wmo ziet deze regels niet: de database houdt ze apart
+  // (ADR-0050, migratie 0086).
+  'bijstand beoordelen': 'een aanvraag voor bijzondere bijstand beoordelen',
+  'inkomen werk verdelen': 'een aanvraag voor bijzondere bijstand aan een consulent toewijzen, zonder de inhoud',
+  'inkomensbesluit nemen': 'een besluit over bijzondere bijstand nemen',
+  'bijstand betalen': 'bijzondere bijstand betalen',
   // De doelen van beheer (R-023, ADR-0035, BH7). Voorstel van spoor 9; Matthijs stelt de teksten vast (WZ9). De
   // regels van `toegang inrichten` gaan over teams en medewerkers en zijn niet naar een inwoner te herleiden.
   'toegang inrichten': 'vastleggen welke medewerkers in welk team werken',

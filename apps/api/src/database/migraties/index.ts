@@ -85,6 +85,7 @@ import * as m0083 from './0083-laatste-dag-product.js';
 import * as m0084 from './0084-versie-en-rol-bij-besluit.js';
 import * as m0085 from './0085-gebruikte-verdeelregel-ligt-vast.js';
 import * as m0086 from './0086-audit-per-domein.js';
+import * as m0087 from './0087-inkomen-rollen-in-een-team.js';
 
 // Statisch geïmporteerd, zodat de migraties ook na tsc werken (geen bestanden lezen van schijf).
 const alle: Record<string, Migration> = {
@@ -174,6 +175,7 @@ const alle: Record<string, Migration> = {
   '0084-versie-en-rol-bij-besluit': m0084,
   '0085-gebruikte-verdeelregel-ligt-vast': m0085,
   '0086-audit-per-domein': m0086,
+  '0087-inkomen-rollen-in-een-team': m0087,
 };
 
 export const migraties: MigrationProvider = {

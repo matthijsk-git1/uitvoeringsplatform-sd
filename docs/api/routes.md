@@ -105,7 +105,7 @@ Beheer (rol `beheerder`, R-023, ADR-0035; als `teambeheer_<gemeente>`, `TEAMBEHE
   `rol`, `naam` en `naamOud`; `meer`: of er oudere zijn; `door` is leeg bij de beheerrol; auditregels `raadplegen` en `geschiedenis raadplegen` op
   het team; AUD-075)
 - `GET /beheer/medewerkers` (ook of elk ooit inlogde; een auditregel per medewerker)
-- `POST /beheer/teams` (`naam`, optioneel `domein`: `wmo` of `jeugd`; het ID maakt het systeem)
+- `POST /beheer/teams` (`naam`, optioneel `domein`: `wmo`, `jeugd` of `inkomen`; het ID maakt het systeem)
 - `PUT /beheer/teams/:team/naam`
 - `POST /beheer/teams/:team/nieuwe-zaken` (zonder body: nieuwe zaken van het domein komen voortaan hier binnen; 422 `team zonder teamleider` of
   `domein staat uit`; doel `inrichting beheren`, AUD-017)

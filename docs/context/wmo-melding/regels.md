@@ -170,6 +170,10 @@ Code verwijst naar het regel-ID.
     - jeugdconsulent: `jeugdhulp beoordelen` (R-041 van jeugd; ADR-0042, optie 2A)
     - jeugdteamleider: `jeugd werk verdelen` (R-041 van jeugd)
     - jeugdbesluitvormer: `jeugdbesluit nemen` (R-043 van jeugd)
+    - inkomensconsulent: `bijstand beoordelen` (R-072 van inkomen; AUD-104)
+    - inkomensteamleider: `inkomen werk verdelen` (R-072 van inkomen)
+    - inkomensbesluitvormer: `inkomensbesluit nemen` (R-072 van inkomen)
+    - uitkeringsadministrateur: `bijstand betalen` (R-072 van inkomen)
     - inwoner: `eigen zaak volgen`, `melden`, `eigen melding volgen`, `reageren op eigen zaak`
       (R-015), `persoonlijk plan indienen` (R-020), `aanvraag doen` (R-025), en van Jeugd `jeugdhulp aanvragen` en
       `jeugd zaak volgen` (R-037 en R-039 van jeugd; ADR-0042, optie 3A)

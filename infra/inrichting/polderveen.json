@@ -2,7 +2,8 @@
   "gemeente": "polderveen",
   "teams": [
     { "id": "standaard", "naam": "Team Wmo Polderveen", "domein": "wmo" },
-    { "id": "jeugd", "naam": "Team Jeugd Polderveen", "domein": "jeugd" }
+    { "id": "jeugd", "naam": "Team Jeugd Polderveen", "domein": "jeugd" },
+    { "id": "inkomen", "naam": "Team Inkomen Polderveen", "domein": "inkomen" }
   ],
   "instelling": {
     "gemeentecode": "9998",
@@ -18,7 +19,8 @@
       "team": "jeugd",
       "functie": "teammanager Jeugd",
       "mandaatbesluit": "Mandaatbesluit Jeugd Polderveen 2027 (synthetisch)"
-    }
+    },
+    "inkomen": { "team": "inkomen" }
   },
   "aanbieders": [
     {

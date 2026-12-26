@@ -4,7 +4,7 @@ import { App } from './App';
 import { celtekst } from './test/celtekst';
 import { gebruikNepBff, ok, type Route } from './test/nep-bff';
 import { beheerMedewerkers } from './voorbeelden/beheer-medewerkers';
-import { teamAnker, teamJeugd, teamNoord } from './voorbeelden/beheer-team';
+import { teamAnker, teamInkomen, teamJeugd, teamNoord } from './voorbeelden/beheer-team';
 import { beheerder, teamleider } from './voorbeelden/ik';
 
 // Eén team op `/beheer/teams/:team` (R-023, ADR-0035, AUD-075): de leden, nieuwe zaken, de naam en de laatste wijzigingen. Het scherm
@@ -43,7 +43,7 @@ const lichaamVan = (methode: string, pad: string) =>
   bff.verzoeken.find((v) => v.methode === methode && v.pad === pad)?.body;
 
 /** De teams waar de BFF van weet; open er een. */
-const open = (id: 'noord' | 'anker' | 'jeugd') => {
+const open = (id: 'noord' | 'anker' | 'jeugd' | 'inkomen') => {
   window.history.replaceState({}, '', `/beheer/teams/${id}`);
   render(<App />);
 };
@@ -53,6 +53,7 @@ beforeEach(() => {
   bff.routes['GET /api/beheer/teams/noord'] = ok(teamNoord);
   bff.routes['GET /api/beheer/teams/anker'] = ok(teamAnker);
   bff.routes['GET /api/beheer/teams/jeugd'] = ok(teamJeugd);
+  bff.routes['GET /api/beheer/teams/inkomen'] = ok(teamInkomen);
   bff.routes['GET /api/beheer/medewerkers'] = ok(beheerMedewerkers);
 });
 
@@ -251,6 +252,7 @@ describe('de leden, nieuwe zaken en de naam', () => {
 
   it.each([
     ['jeugd', 'Team Jeugd', 'Domein: Jeugd.', ['Kies een rol', 'Jeugdconsulent', 'Jeugdteamleider']],
+    ['inkomen', 'Team Inkomen', 'Domein: Inkomen.', ['Kies een rol', 'Inkomensconsulent', 'Inkomensteamleider']],
     ['noord', 'Team Noord', 'Domein: Wmo.', ['Kies een rol', 'Consulent', 'Teamleider']],
   ] as const)(
     '%s noemt zijn domein en biedt alleen de rollen van dat domein aan (ADR-0042)',

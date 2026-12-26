@@ -57,7 +57,7 @@ interface Vastgelegd {
 
 export const legeStand = (): Stand => ({
   teams: [],
-  ontvangend: { wmo: 'standaard', jeugd: null },
+  ontvangend: { wmo: 'standaard', jeugd: null, inkomen: null },
   leden: [],
   medewerkers: [],
   ingelogd: [],

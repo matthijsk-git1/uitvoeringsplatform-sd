@@ -25,7 +25,7 @@ async function metTeams(stappen: (trx: Transaction<Schema>) => Promise<void>): P
     db.transaction().execute(async (trx) => {
       await sql`alter table team drop constraint team_domein_geldig`.execute(trx);
       await sql`alter table teamlid drop constraint teamlid_rol_geldig`.execute(trx);
-      for (const domein of [...DOMEINEN, 'inkomen']) {
+      for (const domein of [...DOMEINEN, 'schuldhulp']) {
         await sql`insert into team (id, naam, domein) values (${`${domein}-0079`}, 'Proef', ${domein})`.execute(trx);
       }
       await stappen(trx);
@@ -63,11 +63,11 @@ describe('migratie 0079: een rol in een team hoort uitdrukkelijk bij een domein'
     });
   });
 
-  it.each(['inkomensconsulent', 'jeugdregisseur', 'toetser', ''])(
+  it.each(['schuldhulpconsulent', 'jeugdregisseur', 'toetser', ''])(
     'een onbekende rol (%j) kan in geen enkel team',
     async (rol) => {
       await metTeams(async (trx) => {
-        for (const domein of [...DOMEINEN, 'inkomen']) {
+        for (const domein of [...DOMEINEN, 'schuldhulp']) {
           expect(await foutBij(trx, domein, rol), domein).toContain('hoort bij geen domein');
         }
       });
@@ -77,7 +77,9 @@ describe('migratie 0079: een rol in een team hoort uitdrukkelijk bij een domein'
   it('een rol van de Wmo of Jeugd kan niet in een team van een ander, onbekend domein', async () => {
     await metTeams(async (trx) => {
       for (const rol of ROLLEN_IN_EEN_TEAM) {
-        expect(await foutBij(trx, 'inkomen', rol), rol).toContain('past niet bij een team van het domein inkomen');
+        expect(await foutBij(trx, 'schuldhulp', rol), rol).toContain(
+          'past niet bij een team van het domein schuldhulp',
+        );
       }
     });
   });
@@ -85,14 +87,14 @@ describe('migratie 0079: een rol in een team hoort uitdrukkelijk bij een domein'
   it('kan nog een keer, en terug', async () => {
     await metTeams(async (trx) => {
       await m0079.up(trx);
-      expect(await foutBij(trx, 'wmo', 'inkomensconsulent')).toContain('hoort bij geen domein');
+      expect(await foutBij(trx, 'wmo', 'schuldhulpconsulent')).toContain('hoort bij geen domein');
       await m0079.down(trx);
       await m0079.down(trx);
       // Zo was het: alles wat niet met `jeugd` begint, telt als de Wmo.
-      expect(await foutBij(trx, 'wmo', 'inkomensconsulent')).toBe('');
+      expect(await foutBij(trx, 'wmo', 'schuldhulpconsulent')).toBe('');
       expect(await foutBij(trx, 'jeugd', 'consulent')).toContain('past niet bij een team van het domein');
       await m0079.up(trx);
-      expect(await foutBij(trx, 'wmo', 'inkomensconsulent')).toContain('hoort bij geen domein');
+      expect(await foutBij(trx, 'wmo', 'schuldhulpconsulent')).toContain('hoort bij geen domein');
     });
   });
 });

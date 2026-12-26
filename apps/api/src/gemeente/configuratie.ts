@@ -129,10 +129,18 @@ export function leesVernietigerConfiguratie(omgeving: Omgeving): Configuratie {
 }
 
 /**
+ * De rol inkomen_<gemeente> (ADR-0050, optie 1B; migratie 0086): voor de code van Inkomen, en voor niets anders. Ze ziet in de audit alleen
+ * de regels van Inkomen. Leest INKOMEN_<NAAM>_PASSWORD.
+ */
+export function leesInkomenConfiguratie(omgeving: Omgeving): Configuratie {
+  return leesVerbindingen(omgeving, 'inkomen');
+}
+
+/**
  * De databaserollen van elke gemeente: `<rol>_<gemeente>` (ADR-0012, ADR-0050). Dezelfde lijst als
  * `infra/compose/init/rollen-per-gemeente.txt`; `databaserollen.test.ts` houdt ze gelijk.
  */
-export const DATABASEROLLEN = ['app', 'kennisgever', 'teambeheer', 'ketenverzender', 'vernietiger'] as const;
+export const DATABASEROLLEN = ['app', 'kennisgever', 'teambeheer', 'ketenverzender', 'vernietiger', 'inkomen'] as const;
 
 export type Databaserol = (typeof DATABASEROLLEN)[number];
 

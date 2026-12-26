@@ -52,6 +52,7 @@ Staan nooit in git. Het script maakt ze per cluster aan, met wegwerpwaarden:
 | `database-ketenverzender` | Secret | `KETENVERZENDER_<GEMEENTE>_PASSWORD` | postgres (init), ketenverzender (ADR-0038) |
 | `kindsleutel` | Secret | `KINDSLEUTEL_GEHEIM` | API (ADR-0043) |
 | `database-vernietiger` | Secret | `VERNIETIGER_<GEMEENTE>_PASSWORD` | postgres (init); de pod van `vernietig.sh`, alleen de sleutel van de ene gemeente (ADR-0041) |
+| `database-inkomen` | Secret | `INKOMEN_<GEMEENTE>_PASSWORD` | postgres (init); nog geen pod (ADR-0050) |
 | `keycloak-beheer`                                             | Secret       | `KEYCLOAK_ADMIN_USER`, `KEYCLOAK_ADMIN_PASSWORD` | Keycloak                              |
 | `werkplek-client`                                             | Secret       | `WERKPLEK_CLIENT_SECRET_<GEMEENTE>`              | BFF                                   |
 | `portaal-client`                                              | Secret       | `PORTAAL_CLIENT_SECRET_<GEMEENTE>`               | BFF van het portaal                   |

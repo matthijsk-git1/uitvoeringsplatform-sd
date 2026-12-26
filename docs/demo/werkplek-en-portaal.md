@@ -51,6 +51,11 @@ gegevens van echte mensen.
 [F] De consulenten staan in de werkplek op naam (Fatima Synthetisch, Daan Synthetisch): `lokaal.sh` zet de
 synthetische naam uit de realm in de tabel `medewerker` (ADR-0034).
 
+[F] De schermen tonen een kort zaaknummer, zoals `2026-000001`, en niet de naam `DEMO-VD-001` die hier en in de terminal
+staat (R-051, ADR-0024). Na `pnpm infra:down` en een nieuwe start lopen ze in Vlietdorp gelijk op: `DEMO-VD-009` eindigt dan op
+`000009`. Start je opnieuw zonder `infra:down`, dan krijgen de demomeldingen nieuwe, hogere nummers. De naam staat ook in het
+adres van de zaak.
+
 De verdeelregel op het standaardteam in Vlietdorp is op wijk. Een melding uit het portaal heeft geen wijk, dus
 komt ze bij het team te liggen, aan niemand toegewezen (R-009, C-R01). Dat is het begin van het verhaal.
 
@@ -82,8 +87,8 @@ schone start: `pnpm infra:down` en dan opnieuw `pnpm lokaal`.
 ### 2. Tara wijst de melding toe (werkplek, browser A)
 
 1. Kies Vlietdorp en log in als `tara`. Het startscherm is de **teamwerkvoorraad**: de negen `DEMO-VD-*` van Team
-   Noord (`DEMO-VD-009` aan niemand toegewezen) en de melding van Kees in het standaardteam, "niet toegewezen". Het nummer van een melding uit het portaal is
-   een lange willekeurige code. De doelbalk zegt "Doel: termijnen bewaken". In de kop: Teamwerkvoorraad en Werk
+   Noord (`DEMO-VD-009` aan niemand toegewezen) en de melding van Kees in het standaardteam, "niet toegewezen". Haar
+   zaaknummer is hetzelfde als op het scherm van Kees na het versturen. De doelbalk zegt "Doel: termijnen bewaken". In de kop: Teamwerkvoorraad en Werk
    overdragen.
 2. Bij de melding van Kees: **Toewijzen**. Onder de lijst komt het formulier: de consulenten van het standaardteam
    op naam (Daan Synthetisch, Fatima Synthetisch). Een reden vraagt het scherm niet, want de melding ligt nog bij niemand (R-010).
@@ -356,9 +361,9 @@ Doe dit na het verhaal hierboven: het verplaatst meldingen.
 niets en geeft 409, met een auditregel (besluit 11, #385). Zo zie je het, als Tara:
 
 1. Open de **Teamwerkvoorraad** in twee tabbladen.
-2. In het eerste tabblad: bij `DEMO-VD-009` (niet toegewezen) **Toewijzen** aan Fatima Synthetisch, met een reden, en **Bevestigen**.
+2. In het eerste tabblad: bij `DEMO-VD-009` (niet toegewezen) **Toewijzen** aan Fatima Synthetisch en **Bevestigen**.
 3. In het tweede tabblad (dat nog "niet toegewezen" toont): dezelfde melding **Toewijzen** aan Daan Synthetisch. Het
-   scherm zegt "Toewijzen van melding DEMO-VD-009 is niet gedaan: de melding ligt intussen bij een andere
+   scherm zegt "Toewijzen van melding … is niet gedaan: de melding ligt intussen bij een andere
    consulent. De lijst is opnieuw opgehaald; kijk daar bij wie ze nu ligt." In de lijst staat ze bij Fatima.
 
 Bij **Herverdelen** gaat het net zo. Doe dit vóór het overdragen hierboven, of reken erop dat Fatima dan drie

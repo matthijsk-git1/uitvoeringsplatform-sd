@@ -9,6 +9,8 @@ import { useEffect, useState } from 'react';
 import { haalIk, logUit } from './bff';
 import { AanvraagScherm } from './AanvraagScherm';
 import { BerichtenScherm, BerichtScherm } from './BerichtenScherm';
+import { BijstandAanvragenScherm } from './BijstandAanvragenScherm';
+import { BijstandsaanvraagScherm } from './BijstandsaanvraagScherm';
 import { CorrectieScherm } from './CorrectieScherm';
 import { JeugdaanvraagScherm } from './JeugdaanvraagScherm';
 import { JeugdhulpAanvragenScherm } from './JeugdhulpAanvragenScherm';
@@ -117,6 +119,10 @@ export function App({ navigeer = (url: string) => window.location.assign(url) }:
           {stand.soort === 'ingelogd' && pagina.soort === 'raadplegingen' && <RaadplegingenScherm />}
           {stand.soort === 'ingelogd' && pagina.soort === 'jeugdhulp aanvragen' && <JeugdhulpAanvragenScherm />}
           {stand.soort === 'ingelogd' && pagina.soort === 'jeugdaanvraag' && <JeugdaanvraagScherm id={pagina.id} />}
+          {stand.soort === 'ingelogd' && pagina.soort === 'bijstand aanvragen' && <BijstandAanvragenScherm />}
+          {stand.soort === 'ingelogd' && pagina.soort === 'bijstandsaanvraag' && (
+            <BijstandsaanvraagScherm id={pagina.id} />
+          )}
           {stand.soort === 'ingelogd' && pagina.soort === 'correctie' && (
             <CorrectieScherm id={pagina.id} correctie={pagina.correctie} />
           )}

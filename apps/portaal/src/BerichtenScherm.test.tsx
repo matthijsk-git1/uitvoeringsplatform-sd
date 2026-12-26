@@ -5,6 +5,7 @@ import { gebruikNepBff } from './test/nep-bff';
 import {
   aanvraagIngetrokken,
   beschikking,
+  bijstandsontvangstbevestiging,
   jeugdaanvraagIngetrokken,
   jeugdbesluit,
   jeugdontvangstbevestiging,
@@ -17,6 +18,7 @@ import {
   berichtenMetAanvraag,
   berichtenMetBeschikking,
   berichtenMetIntrekking,
+  berichtenVanDrieDomeinen,
   berichtenVanTweeDomeinen,
 } from './voorbeelden/berichten';
 
@@ -459,5 +461,36 @@ describe('de bevestiging dat de aanvraag is ingetrokken (R-048, GC-203)', () => 
     expect(screen.getByText(aanvraagIngetrokken.inhoud.gevolg)).toBeTruthy();
     expect(screen.getByText(aanvraagIngetrokken.inhoud.daarna)).toBeTruthy();
     expect(screen.queryByText(/bezwaar/i)).toBeNull();
+  });
+});
+
+describe('berichten van Inkomen in dezelfde lijst (R-060 van inkomen)', () => {
+  beforeEach(() => bff.ingelogd());
+
+  it('in de lijst: wat het is, zonder een bedrag', async () => {
+    window.history.replaceState({}, '', '/berichten');
+    bff.routes['GET /api/portaal/berichten'] = () => ({ status: 200, lichaam: berichtenVanDrieDomeinen });
+    render(<App />);
+
+    const link = await screen.findByRole('link', {
+      name: 'Ontvangstbevestiging van uw aanvraag voor bijzondere bijstand van 8 februari 2027',
+    });
+    expect(link.getAttribute('href')).toBe('/berichten/IB-1');
+  });
+
+  it('de ontvangstbevestiging: de datums, wat er nu gebeurt en een link naar de aanvraag', async () => {
+    window.history.replaceState({}, '', '/berichten/IB-1');
+    bff.routes['GET /api/portaal/berichten/IB-1'] = () => ({ status: 200, lichaam: bijstandsontvangstbevestiging });
+    render(<App />);
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Uw aanvraag voor bijzondere bijstand is ontvangen' }),
+    ).toBeTruthy();
+    expect(screen.getByText('Ontvangen op').nextElementSibling?.textContent).toBe('8 februari 2027');
+    expect(screen.getByText('Beslissing uiterlijk op').nextElementSibling?.textContent).toBe('5 april 2027');
+    expect(screen.getByText(bijstandsontvangstbevestiging.inhoud.beslissing.uitleg)).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Bekijk uw aanvraag' }).getAttribute('href')).toBe(
+      '/bijstand/aanvragen/IA-1',
+    );
   });
 });

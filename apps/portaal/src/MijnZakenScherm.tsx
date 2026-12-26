@@ -4,6 +4,7 @@ import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { useEffect, useState } from 'react';
 import { type EigenMelding, haalEigenMeldingen } from './bff';
+import { BijstandsaanvragenLijst } from './BijstandsaanvragenLijst';
 import { JeugdaanvragenLijst } from './JeugdaanvragenLijst';
 import { datum, datumOfOnbekend } from './opmaak';
 import { Schermkop } from './Schermkop';
@@ -62,6 +63,7 @@ export function MijnZakenScherm() {
         </ul>
       )}
       <JeugdaanvragenLijst />
+      <BijstandsaanvragenLijst />
     </>
   );
 }

@@ -1,3 +1,5 @@
+import { schrijfAanvulbrief } from '../../../api/src/inkomen/domain/aanvulbrief';
+import { kalenderdatum } from '../../../api/src/kalender/domain/kalenderdatum';
 import { VOORKEUR_OPNIEUW_INSTELLEN } from '../../../api/src/wmo-melding/domain/bericht';
 import { berichtSchema, type Bijstandsbericht, type Jeugdbericht } from '../bff';
 import { bijstandAangevraagd } from './bijstand-aangevraagd';
@@ -193,4 +195,23 @@ export const bijstandsontvangstbevestiging: Bijstandsbericht = {
   soort: 'ontvangstbevestiging',
   toegankelijkOp: '2027-02-08T10:20:00.000Z',
   inhoud: bijstandAangevraagd.ontvangstbevestiging,
+};
+
+const { gevraagdOp, uiterlijk, stukken, uitleg } = schrijfAanvulbrief(
+  {
+    stukken: ['besluit van de Raad', 'bewijs van inkomen'],
+    gevraagdOp: kalenderdatum('2027-02-15'),
+    uiterlijk: kalenderdatum('2027-03-01'),
+  },
+  kalenderdatum(bijstandAangevraagd.ontvangstbevestiging.datumVanOntvangst),
+);
+
+/** De gemeente vraagt om stukken (R-063 van inkomen): welke, tot en met wanneer, en wat er gebeurt als ze niet komen. */
+export const bijstandsaanvullingGevraagd: Bijstandsbericht = {
+  domein: 'inkomen',
+  id: 'IB-2',
+  aanvraag: bijstandAangevraagd.id,
+  soort: 'aanvulling gevraagd',
+  toegankelijkOp: '2027-02-15T09:00:00.000Z',
+  inhoud: { gevraagdOp, uiterlijk, stukken: [...stukken], uitleg: [...uitleg] },
 };

@@ -2,7 +2,7 @@ import type { Doel } from '../../autorisatie/domain/doel.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
 import type { Inwoner } from '../../personen/application/inwoner.js';
 import { auditregelVanAanvrager, eisAanvrager, InkomensaanvraagNietGevonden, persoonVan } from './aanvrager.js';
-import type { Inkomensbericht, Inkomensberichtsoort } from './inkomensbericht.js';
+import type { Berichtinhoud, Inkomensbericht, Inkomensberichtsoort } from './inkomensbericht.js';
 import type { Inkomenstransacties } from './inkomensopslag.js';
 
 // R-060 en R-072 De berichten over de eigen aanvragen bijzondere bijstand (docs/context/inkomen/regels.md; ADR-0031): de bron van Inkomen voor het
@@ -20,9 +20,7 @@ export interface InkomensberichtInDeLijst {
 }
 
 /** Het bericht zoals het is ontstaan, zonder het interne ID van de inwoner. */
-export interface InkomensberichtVoorDeInwoner extends InkomensberichtInDeLijst {
-  readonly inhoud: Inkomensbericht['inhoud'];
-}
+export type InkomensberichtVoorDeInwoner = InkomensberichtInDeLijst & Berichtinhoud;
 
 const kort = ({ id, aanvraag, soort, toegankelijkOp }: Inkomensbericht): InkomensberichtInDeLijst => ({
   id,
@@ -69,7 +67,9 @@ export class Inkomensberichten {
           bericht: id,
         }),
       );
-      return eigen ? { ...kort(bericht), inhoud: bericht.inhoud } : undefined;
+      if (bericht === undefined) return undefined;
+      const { persoon: eigenaar, ...zonderPersoon } = bericht;
+      return eigenaar === persoon ? zonderPersoon : undefined;
     });
     if (gevonden === undefined) throw new InkomensaanvraagNietGevonden();
     return gevonden;

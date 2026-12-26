@@ -5,12 +5,13 @@ import { type Kalenderdatum, kalenderdatum } from '../../kalender/domain/kalende
 import { leeftijdOp } from '../../kalender/domain/leeftijd.js';
 import { naamVan } from '../../personen/domain/naam.js';
 import { type Antwoorden, antwoordenUit } from '../domain/aanvraagformulier.js';
-import { bepaalBeslistermijn } from '../domain/beslistermijn.js';
+import { type Aanvulling, type Beslissing, beslissingOver } from '../domain/aanvulling.js';
 import type { Inkomensdocumentsoort } from '../domain/document.js';
 import { feitenVoorDeBeoordeling, type Inkomensfeit } from '../domain/inkomensfeit.js';
 import { buitenDeRouteNu, type RedenBuitenDeRoute } from '../domain/route.js';
 import { type Inkomensstand, opBeslisdatum, standVan } from '../domain/toewijzen.js';
 import { InkomensaanvraagNietGevonden } from './aanvrager.js';
+import { type AanvullingVoorDeConsulent, leesAanvulling, toonAanvulling } from './bijstand-aanvullen.js';
 import { BEOORDELEN, CONSULENT, eigenAanvraag, leesBijEigenAanvraag, werkOnderLock } from './eigen-aanvraag.js';
 import { auditregelVanMedewerker, GeenInkomensrol, heeftDoel, type Inkomensmedewerker } from './inkomensmedewerker.js';
 import type { AanvraagMetToewijzing, Inkomenswerktransacties } from './inkomenswerkopslag.js';
@@ -24,7 +25,7 @@ export interface BijstandswerkRegel {
   /** Het zaaknummer (R-051 van wmo-melding). */
   readonly zaaknummer: string;
   readonly datumVanOntvangst: Kalenderdatum;
-  readonly beslissing: { readonly einddatum: Kalenderdatum; readonly uitleg: string };
+  readonly beslissing: Beslissing;
   readonly stand: Inkomensstand;
   /** Waarom de consulent deze aanvraag buiten het systeem behandelt (R-062); leeg als ze in de route past. */
   readonly buitenDeRoute: readonly RedenBuitenDeRoute[];
@@ -50,6 +51,8 @@ export interface BijstandszaakVoorDeConsulent extends BijstandswerkRegel {
   /** Stemde de inwoner in met berichten via het portaal (B-007 art. 2:8)? */
   readonly instemmingPortaal: boolean;
   readonly documenten: readonly DocumentBijDeAanvraag[];
+  /** Waar de consulent om vroeg (R-063); null als dat niet is gebeurd. */
+  readonly aanvulling: AanvullingVoorDeConsulent | null;
 }
 
 /** Vaste velden: een test bewaakt dat er geen veld bij komt. Nooit een BSN of een rekeningnummer. */
@@ -67,20 +70,21 @@ export const BIJSTANDSZAAK_VELDEN = [
   'antwoorden',
   'instemmingPortaal',
   'documenten',
+  'aanvulling',
 ] as const satisfies readonly (keyof BijstandszaakVoorDeConsulent)[];
 
 function regelVan(
   aanvraag: AanvraagMetToewijzing,
   feiten: readonly Inkomensfeit[],
+  aanvulling: Aanvulling | undefined,
   vandaag: Kalenderdatum,
 ): BijstandswerkRegel {
   const { leefvorm } = feitenVoorDeBeoordeling(feiten, aanvraag.datumVanOntvangst, vandaag);
-  const { einddatum, uitleg } = bepaalBeslistermijn(aanvraag.datumVanOntvangst);
   return {
     id: aanvraag.id,
     zaaknummer: aanvraag.zaaknummer,
     datumVanOntvangst: aanvraag.datumVanOntvangst,
-    beslissing: { einddatum, uitleg },
+    beslissing: beslissingOver(aanvraag.datumVanOntvangst, aanvulling, vandaag),
     stand: standVan(aanvraag.toewijzing),
     buitenDeRoute: buitenDeRouteNu(aanvraag.buitenDeRoute, leefvorm?.leefvorm ?? null),
   };
@@ -98,9 +102,12 @@ export class BijstandBehandelen {
   async werkvoorraad(consulent: Inkomensmedewerker): Promise<BijstandswerkRegel[]> {
     if (!heeftDoel(consulent, CONSULENT, BEOORDELEN)) throw new GeenInkomensrol();
     return this.transacties.binnen(consulent.gemeente, async (opslag) => {
+      const vandaag = dagInNederland(this.nu());
+      const aanvragen = await opslag.aanvragenBij(consulent.id);
+      const aanvullingen = await opslag.aanvullingen(aanvragen.map((a) => a.id));
       const regels: BijstandswerkRegel[] = [];
-      for (const aanvraag of await opslag.aanvragenBij(consulent.id)) {
-        regels.push(regelVan(aanvraag, await opslag.feiten(aanvraag.id), dagInNederland(this.nu())));
+      for (const aanvraag of aanvragen) {
+        regels.push(regelVan(aanvraag, await opslag.feiten(aanvraag.id), aanvullingen.get(aanvraag.id), vandaag));
       }
       regels.sort(opBeslisdatum);
       for (const { id } of regels) {
@@ -117,8 +124,10 @@ export class BijstandBehandelen {
       const geboren = inwoner?.geboortedatum;
       const documenten = await opslag.documenten(id);
       const feiten = await opslag.feiten(id);
+      const aanvulling = await leesAanvulling(opslag, id);
+      const vandaag = dagInNederland(this.nu());
       const zaak: BijstandszaakVoorDeConsulent = {
-        ...regelVan(aanvraag, feiten, dagInNederland(this.nu())),
+        ...regelVan(aanvraag, feiten, aanvulling, vandaag),
         inwoner: {
           naam: naamVan(inwoner),
           leeftijd: geboren ? leeftijdOp(kalenderdatum(geboren), aanvraag.datumVanOntvangst) : null,
@@ -132,6 +141,7 @@ export class BijstandBehandelen {
           grootte: d.grootte,
           toegevoegdOp: d.toegevoegdOp,
         })),
+        aanvulling: aanvulling ? toonAanvulling(aanvraag, aanvulling, vandaag) : null,
       };
       await opslag.schrijfAudit(auditregelVanMedewerker(consulent, 'raadplegen', id, BEOORDELEN));
       return zaak;

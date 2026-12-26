@@ -180,7 +180,7 @@ AUD-103 (partner en huishouden) hoeft niet voor deze route: die is er alleen voo
 | I10 | De hele route is te zien en te toetsen | specificatie, toegankelijkheid, demo en bewijs |
 
 I5 is te groot voor één pull request en gaat in vijf delen: 5a verdelen, oppakken en openen; 5b beoordelen en feiten vastleggen; 5c de berekening; 5d om aanvulling vragen;
-5e de schermen in de werkplek. 5a tot en met 5d hebben nog geen scherm. [P]
+5e de schermen in de werkplek. 5a tot en met 5d hebben nog geen scherm in de werkplek; de vraag om stukken van 5d staat wel in het portaal. [P]
 
 - I2 bestaat uit twee pull requests: eerst de lijst met rollen en het commando, zonder nieuwe rol; daarna de rol `inkomen_<gemeente>` en de audit per domein.
   De rol `betaler_<gemeente>` schuift naar I7 en de bucket naar I4, waar ze voor het eerst nodig zijn (ADR-0050).

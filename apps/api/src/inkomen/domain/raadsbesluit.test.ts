@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { centen } from './centen.js';
-import { kostenOntstaanOp, type Raadsbesluit, raadsbesluitfout, signalenBij } from './raadsbesluit.js';
+import {
+  kostenOntstaanOp,
+  nieuwBesluitTotEnMet,
+  type Raadsbesluit,
+  raadsbesluitfout,
+  signalenBij,
+} from './raadsbesluit.js';
 
 // R-060 en R-064 Wat de consulent uit het besluit van de Raad overneemt (docs/context/inkomen/regels.md). Nora en alle nummers zijn verzonnen.
 const VANDAAG = kalenderdatum('2027-02-22');
@@ -69,5 +75,16 @@ describe('wat niet kan', () => {
     ['een te lang kenmerk', { kenmerk: 'x'.repeat(41) }, 'kenmerk te lang'],
   ] as const)('%s', (_, anders, fout) => {
     expect(raadsbesluitfout({ ...NORA, ...anders }, VANDAAG)).toBe(fout);
+  });
+});
+
+describe('een nieuw besluit van de Raad vragen (R-064; B-077 art. 34c)', () => {
+  it('kan tot en met zes weken na de datum op het besluit', () => {
+    expect(nieuwBesluitTotEnMet(NORA)).toBe('2027-03-15');
+    expect(nieuwBesluitTotEnMet({ datum: kalenderdatum('2027-02-15') })).toBe('2027-03-30');
+  });
+
+  it('bij een besluit van buiten de feestdagentabel noemt het systeem geen dag', () => {
+    expect(nieuwBesluitTotEnMet({ datum: kalenderdatum('2025-06-02') })).toBeNull();
   });
 });

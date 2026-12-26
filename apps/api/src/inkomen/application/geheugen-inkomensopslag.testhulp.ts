@@ -2,9 +2,11 @@ import type { AuditRegel } from '../../audit/audittrail.js';
 import { MeldingBezet } from '../../bezet/melding-bezet.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
 import { InzendingBestaatAl } from '../../inzending/inzending.js';
+import { dagInNederland } from '../../kalender/domain/dag-in-nederland.js';
 import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { BsnBestaatAl, type Herkomstsoort, type NieuwePersoon } from '../../personen/application/personenopslag.js';
 import { zaaknummerBij } from '../../testhulp/zaaknummer.testhulp.js';
+import type { Aanvulverzoek } from '../domain/aanvulling.js';
 import type { Inkomensfeit } from '../domain/inkomensfeit.js';
 import type { Parameterrij } from '../domain/parameters.js';
 import type { Rekeningnummer } from '../domain/rekeningnummer.js';
@@ -38,6 +40,8 @@ export class GeheugenInkomensopslag implements Inkomenstransacties {
   rekeningen: { vastlegging: Vastlegging; volgnummer: number; nummer: Rekeningnummer }[] = [];
   documenten: (Inkomensdocument & { readonly inzending?: string | undefined })[] = [];
   berichten: NieuwInkomensbericht[] = [];
+  /** Waar de consulent om vroeg; wat hij zelf vastlegde staat niet in dit geheugen. */
+  aanvulverzoeken = new Map<string, Aanvulverzoek>();
   audit: { gemeente: GemeenteId; regel: AuditRegel }[] = [];
   team: string | undefined = 'team-inkomen';
   normen: readonly Parameterrij[] = [VERMOGENSGRENS_2027];
@@ -140,6 +144,24 @@ export class GeheugenInkomensopslag implements Inkomenstransacties {
       documenten: async (aanvraag) => this.documenten.filter((d) => d.aanvraag === aanvraag),
       documentBijInzending: async (inzending) =>
         this.zietInzendingenPasNaBotsing ? undefined : this.documenten.find((d) => d.inzending === inzending),
+      aanvullingen: async (ids) =>
+        new Map(
+          [...this.aanvulverzoeken]
+            .filter(([aanvraag]) => ids.includes(aanvraag))
+            .map(([aanvraag, verzoek]) => [
+              aanvraag,
+              {
+                verzoek,
+                ontvangen: this.documenten
+                  .filter((d) => d.aanvraag === aanvraag)
+                  .map((d) => ({
+                    soort: d.soort,
+                    ontvangenOp: dagInNederland(d.toegevoegdOp),
+                    vastgelegdOp: d.toegevoegdOp,
+                  })),
+              },
+            ]),
+        ),
       voegBerichtToe: async (bericht) => void this.berichten.push(bericht),
       bericht: async (id) => this.berichten.filter((b) => b.id === id).map(metPersoon)[0],
       berichtenVan: async (persoon) =>

@@ -10,7 +10,13 @@ import { InzendingBestaatAl } from '../../../inzending/inzending.js';
 import { kalenderdatum } from '../../../kalender/domain/kalenderdatum.js';
 import { isDubbelBsn, personenopslagIn } from '../../../personen/adapters/database/personen-opslag.js';
 import { BsnBestaatAl } from '../../../personen/application/personenopslag.js';
-import { datumVoorDeMail, type Inkomensbericht, INKOMENSBERICHTSOORTEN } from '../../application/inkomensbericht.js';
+import {
+  type Berichtinhoud,
+  datumVoorDeMail,
+  type Inkomensbericht,
+  INKOMENSBERICHTSOORTEN,
+  type NieuwInkomensbericht,
+} from '../../application/inkomensbericht.js';
 import type {
   Inkomensaanvraag,
   Inkomensdocument,
@@ -23,17 +29,12 @@ import { INKOMENSDOCUMENTSOORTEN } from '../../domain/document.js';
 import type { Feitwaarde, Inkomensfeit, VastgelegdFeit } from '../../domain/inkomensfeit.js';
 import { leesRekeningnummer } from '../../domain/rekeningnummer.js';
 import { LEEFVORMEN, REDENEN_BUITEN_DE_ROUTE } from '../../domain/route.js';
+import { leesAanvullingen } from './aanvulling-opslag.js';
 import { leesParameters } from './parameters.js';
+import { uitLijst } from './uit-lijst.js';
 
-// De tabellen van Inkomen (migraties 0089 tot en met 0091; ADR-0047, ADR-0050) in één transactie per gemeente, met de rol inkomen_<gemeente>. Alleen lezen en
+// De tabellen van Inkomen (migraties 0089 tot en met 0091 en 0095; ADR-0047, ADR-0050) in één transactie per gemeente, met de rol inkomen_<gemeente>. Alleen lezen en
 // toevoegen. De personen gaan via hun eigen poort.
-
-/** De waarde uit de vaste lijst; de database bewaakt dezelfde lijst met een check. */
-export function uitLijst<T extends string>(lijst: readonly T[], waarde: string | null): T {
-  const gevonden = lijst.find((w) => w === waarde);
-  if (gevonden === undefined) throw new Error('Onbekende waarde in een tabel van Inkomen');
-  return gevonden;
-}
 
 const bedragUit = (waarde: number | null): Centen => {
   if (waarde === null) throw new Error('Bij een feit van Inkomen ontbreekt een bedrag');
@@ -115,11 +116,24 @@ const berichtUit = (rij: Awaited<ReturnType<ReturnType<typeof berichten>['execut
   id: rij.id,
   aanvraag: rij.aanvraag,
   persoon: rij.persoon,
-  soort: uitLijst(INKOMENSBERICHTSOORTEN, rij.soort),
-  // Precies wat `voegBerichtToe` schreef; de rol van Inkomen kan het niet wijzigen.
-  inhoud: rij.inhoud as Inkomensbericht['inhoud'],
+  // Soort en inhoud precies zoals `schrijfBericht` ze schreef; de rol van Inkomen kan ze niet wijzigen.
+  ...({ soort: uitLijst(INKOMENSBERICHTSOORTEN, rij.soort), inhoud: rij.inhoud } as Berichtinhoud),
   toegankelijkOp: rij.toegankelijk_op.toISOString(),
 });
+
+export async function schrijfBericht(trx: Transaction<Schema>, b: NieuwInkomensbericht): Promise<void> {
+  await trx
+    .insertInto('inkomensbericht')
+    .values({
+      id: b.id,
+      aanvraag: b.aanvraag,
+      soort: b.soort,
+      inhoud: JSON.stringify(b.inhoud),
+      datum: datumVoorDeMail(b),
+      toegankelijk_op: b.toegankelijkOp,
+    })
+    .execute();
+}
 
 /** De kolommen die per soort feit verschillen. */
 const kolommenVan = (waarde: Feitwaarde) => ({
@@ -304,19 +318,8 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Inkomensopsla
       const rij = await documenten(trx).where('inzending', '=', inzending).executeTakeFirst();
       return rij && documentUit(rij);
     },
-    voegBerichtToe: async (b) => {
-      await trx
-        .insertInto('inkomensbericht')
-        .values({
-          id: b.id,
-          aanvraag: b.aanvraag,
-          soort: b.soort,
-          inhoud: JSON.stringify(b.inhoud),
-          datum: datumVoorDeMail(b),
-          toegankelijk_op: b.toegankelijkOp,
-        })
-        .execute();
-    },
+    aanvullingen: (aanvragen) => leesAanvullingen(trx, aanvragen),
+    voegBerichtToe: (bericht) => schrijfBericht(trx, bericht),
     bericht: async (id) => {
       const rij = await berichten(trx).where('b.id', '=', id).executeTakeFirst();
       return rij && berichtUit(rij);

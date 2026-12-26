@@ -105,7 +105,13 @@ describe('de vragen beantwoorden (R-063)', () => {
     expect(met).toMatchObject({
       versie: 2,
       uitkomst: { uitkomst: 'rekenen' },
-      raadsbesluit: { eigenBijdrage: 19_600, volgnummer: 4, kenmerk: '4AB1234', signalen: [] },
+      raadsbesluit: {
+        eigenBijdrage: 19_600,
+        volgnummer: 4,
+        kenmerk: '4AB1234',
+        signalen: [],
+        nieuwBesluitTotEnMet: '2027-03-15',
+      },
       opTijd: { uitkomst: 'op tijd', uiterlijk: '2027-05-01' },
     });
     expect(opslag.beoordelingen.map((b) => [b.versie, b.actor])).toEqual([

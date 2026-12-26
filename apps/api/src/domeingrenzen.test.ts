@@ -74,6 +74,8 @@ const TABELLEN: Readonly<Record<Domein, readonly string[]>> = {
     'inkomen_open_werk',
     'inkomensraadsbesluit',
     'inkomensmelding',
+    'inkomensaanvulling',
+    'inkomensontvangst',
     'inkomensbeoordeling',
     'inkomensberekening',
     'inkomensberekening_feit',

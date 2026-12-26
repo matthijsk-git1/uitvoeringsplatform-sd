@@ -5,6 +5,7 @@ import { gebruikNepBff } from './test/nep-bff';
 import {
   aanvraagIngetrokken,
   beschikking,
+  bijstandsaanvullingGevraagd,
   bijstandsontvangstbevestiging,
   jeugdaanvraagIngetrokken,
   jeugdbesluit,
@@ -14,6 +15,7 @@ import {
   verslagVersie1Vervangen,
   verslagVersie2,
 } from './voorbeelden/bericht';
+import { bijstandAangevraagd } from './voorbeelden/bijstand-aangevraagd';
 import {
   berichtenMetAanvraag,
   berichtenMetBeschikking,
@@ -488,8 +490,26 @@ describe('berichten van Inkomen in dezelfde lijst (R-060 van inkomen)', () => {
     ).toBeTruthy();
     expect(screen.getByText('Ontvangen op').nextElementSibling?.textContent).toBe('8 februari 2027');
     expect(screen.getByText('Beslissing uiterlijk op').nextElementSibling?.textContent).toBe('5 april 2027');
-    expect(screen.getByText(bijstandsontvangstbevestiging.inhoud.beslissing.uitleg)).toBeTruthy();
+    expect(screen.getByText(bijstandAangevraagd.ontvangstbevestiging.beslissing.uitleg)).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Bekijk uw aanvraag' }).getAttribute('href')).toBe(
+      '/bijstand/aanvragen/IA-1',
+    );
+  });
+
+  it('de vraag om stukken (R-063): welke, tot en met wanneer, en een link om ze te sturen', async () => {
+    window.history.replaceState({}, '', '/berichten/IB-2');
+    bff.routes['GET /api/portaal/berichten/IB-2'] = () => ({ status: 200, lichaam: bijstandsaanvullingGevraagd });
+    render(<App />);
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'De gemeente vraagt om stukken voor uw aanvraag' }),
+    ).toBeTruthy();
+    expect(screen.getByText('Sturen tot en met').nextElementSibling?.textContent).toBe('1 maart 2027');
+    expect(screen.getByText(/^Een bewijs van uw inkomen in januari 2027/)).toBeTruthy();
+    expect(
+      screen.getByText(/Heeft de Raad voor Rechtsbijstand nog niet beslist\? Dan blijft uw aanvraag staan/),
+    ).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Stuur de stukken bij uw aanvraag' }).getAttribute('href')).toBe(
       '/bijstand/aanvragen/IA-1',
     );
   });

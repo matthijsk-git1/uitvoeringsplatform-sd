@@ -1,16 +1,20 @@
 import type { AuditRegel } from '../../audit/audittrail.js';
 import { MeldingBezet } from '../../bezet/melding-bezet.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
+import { dagInNederland } from '../../kalender/domain/dag-in-nederland.js';
 import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import type { PersoonInHetKort } from '../../personen/application/personenopslag.js';
 import { zaaknummerBij } from '../../testhulp/zaaknummer.testhulp.js';
 import { feitenUitHetFormulier } from '../domain/aanvraagformulier.js';
+import type { Aanvulverzoek, OntvangenStuk } from '../domain/aanvulling.js';
 import { centen } from '../domain/centen.js';
 import type { Beoordeling } from '../domain/beoordeling.js';
+import type { Inkomensdocumentsoort } from '../domain/document.js';
 import type { VastgelegdFeit } from '../domain/inkomensfeit.js';
 import { rij, VLIETDORP } from '../domain/parameters.testhulp.js';
 import type { Parameterrij } from '../domain/parameters.js';
 import type { Raadsbesluit } from '../domain/raadsbesluit.js';
+import type { NieuwInkomensbericht } from './inkomensbericht.js';
 import type { Inkomensaanvraag, Inkomensdocument } from './inkomensopslag.js';
 import type {
   AanvraagMetToewijzing,
@@ -20,6 +24,8 @@ import type {
   Inkomenswerktransacties,
   NieuweToewijzing,
 } from './inkomenswerkopslag.js';
+
+const RAAD: Inkomensdocumentsoort = 'besluit van de Raad';
 
 /** De aanvraag van V-I1 met een ander nummer; synthetisch. */
 export const bijstandsaanvraag = (id: string, anders: Partial<Inkomensaanvraag> = {}): Inkomensaanvraag => ({
@@ -57,6 +63,9 @@ export class GeheugenInkomenswerk implements Inkomenswerktransacties {
   meldingen: (EerdereMelding & { aanvraag: string; volgnummer: number })[] = [];
   beoordelingen: { aanvraag: string; versie: number; beoordeling: Beoordeling; tijdstip: string; actor: string }[] = [];
   berekeningen: (BewaardeBerekening & { aanvraag: string; actor: string })[] = [];
+  aanvulverzoeken: { aanvraag: string; actor: string; verzoek: Aanvulverzoek }[] = [];
+  ontvangsten: (OntvangenStuk & { aanvraag: string; actor: string })[] = [];
+  berichten: NieuwInkomensbericht[] = [];
   /** Het beleid van Vlietdorp, met de drie maanden van R-064. */
   parameters: readonly Parameterrij[] = [...VLIETDORP, rij('aanvraagtermijn', 3)];
   teams: { gemeente: string; id: string; naam: string; leiders: string[]; consulenten: string[] }[] = [];
@@ -77,6 +86,9 @@ export class GeheugenInkomenswerk implements Inkomenswerktransacties {
       meldingen: [...this.meldingen],
       beoordelingen: [...this.beoordelingen],
       berekeningen: [...this.berekeningen],
+      aanvulverzoeken: [...this.aanvulverzoeken],
+      ontvangsten: [...this.ontvangsten],
+      berichten: [...this.berichten],
       audit: [...this.audit],
     };
     try {
@@ -89,6 +101,22 @@ export class GeheugenInkomenswerk implements Inkomenswerktransacties {
 
   #feitenVan(aanvraag: string): readonly VastgelegdFeit[] {
     return this.feiten[aanvraag] ?? FEITEN_VAN_NORA;
+  }
+
+  #ontvangen(aanvraag: string): readonly OntvangenStuk[] {
+    return [
+      ...this.documenten
+        .filter((d) => d.aanvraag === aanvraag)
+        .map((d) => ({
+          soort: d.soort,
+          ontvangenOp: dagInNederland(d.toegevoegdOp),
+          vastgelegdOp: d.toegevoegdOp,
+        })),
+      ...this.ontvangsten.filter((o) => o.aanvraag === aanvraag),
+      ...this.#feitenVan(aanvraag)
+        .filter((f) => f.soort === 'eigen bijdrage')
+        .map((f) => ({ soort: RAAD, ontvangenOp: f.bekendOp, vastgelegdOp: f.vastgelegdOp })),
+    ];
   }
 
   #opslag(gemeente: GemeenteId): Inkomenswerkopslag {
@@ -176,6 +204,21 @@ export class GeheugenInkomenswerk implements Inkomenswerktransacties {
         eis(vastgelegd.aanvraag);
         this.berekeningen.push({ ...vastgelegd, ...berekening });
       },
+      aanvullingen: async (ids) =>
+        new Map(
+          this.aanvulverzoeken
+            .filter((v) => ids.includes(v.aanvraag))
+            .map(({ aanvraag, verzoek }) => [aanvraag, { verzoek, ontvangen: this.#ontvangen(aanvraag) }]),
+        ),
+      voegAanvulverzoekToe: async (aanvraag, actor, verzoek) => {
+        eis(aanvraag);
+        this.aanvulverzoeken.push({ aanvraag, actor, verzoek });
+      },
+      voegOntvangstToe: async ({ aanvraag, actor, tijdstip }, stuk) => {
+        eis(aanvraag);
+        this.ontvangsten.push({ aanvraag, actor, ...stuk, vastgelegdOp: tijdstip });
+      },
+      voegBerichtToe: async (bericht) => void this.berichten.push(bericht),
       parameters: async () => this.parameters,
       documenten: async (aanvraag) => this.documenten.filter((d) => d.aanvraag === aanvraag),
       schrijfAudit: async (regel) => void this.audit.push({ gemeente, regel }),

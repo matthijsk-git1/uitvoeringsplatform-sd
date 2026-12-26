@@ -1,4 +1,6 @@
+import { binnenDeTabel } from '../../kalender/domain/feestdagen.js';
 import { jaar, type Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
+import { zesWekenVanaf } from '../../kalender/domain/zes-weken.js';
 import type { Centen } from './centen.js';
 
 // R-060 en R-064 Wat de consulent uit het besluit van de Raad voor Rechtsbijstand overneemt (docs/context/inkomen/regels.md).
@@ -6,6 +8,8 @@ import type { Centen } from './centen.js';
 //   besluit [P] (J4).
 // - B-079 art. 2, 3 en 4 [F]: de bedragen van 2027, en de verlaging van € 72,00. B-078 art. 2 lid 8 [F]: die verlaging geldt niet bij eenvoudig
 //   rechtskundig advies.
+// - B-077 art. 34c [F]: daalde het inkomen of vermogen met minstens 15% sinds het peiljaar, dan kan de inwoner binnen zes weken na de bekendmaking een
+//   nieuw besluit vragen. Het systeem telt vanaf de datum op het besluit, de vroegste dag van bekendmaking [P]: zo noemt het geen te late dag.
 // - De gemeente rekent de eigen bijdrage niet na en trekt zelf niets af: het systeem waarschuwt alleen [P] (J5).
 
 export const TOEVOEGINGSOORTEN = ['gewone toevoeging', 'eenvoudig rechtskundig advies'] as const;
@@ -23,6 +27,16 @@ export interface Raadsbesluit {
 
 export const kostenOntstaanOp = (besluit: Pick<Raadsbesluit, 'datum' | 'ontvangenDoorAdvocaat'>): Kalenderdatum =>
   besluit.ontvangenDoorAdvocaat ?? besluit.datum;
+
+/**
+ * Tot en met welke dag de inwoner de Raad om een nieuw besluit kan vragen, omdat het inkomen of vermogen sterk daalde. Null bij een besluit van buiten
+ * de feestdagentabel: dan is niet te zeggen op welke dag de termijn eindigt (ADR-0015).
+ */
+export const nieuwBesluitTotEnMet = (besluit: Pick<Raadsbesluit, 'datum'>): Kalenderdatum | null =>
+  binnenDeTabel(
+    () => zesWekenVanaf(besluit.datum).laatsteDag,
+    () => null,
+  );
 
 /** [P] Een grens tegen misbruik. */
 const MAX_KENMERK = 40;

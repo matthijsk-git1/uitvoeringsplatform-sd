@@ -1,8 +1,10 @@
 import type { Doel } from '../../autorisatie/domain/doel.js';
+import { dagInNederland } from '../../kalender/domain/dag-in-nederland.js';
 import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import type { Inwoner } from '../../personen/application/inwoner.js';
 import { type Antwoorden, antwoordenUit } from '../domain/aanvraagformulier.js';
-import { bepaalBeslistermijn } from '../domain/beslistermijn.js';
+import { uitlegVanStuk } from '../domain/aanvulbrief.js';
+import { type Aanvulling, type Beslissing, beslissingOver, standVanDeAanvulling } from '../domain/aanvulling.js';
 import type { Inkomensdocumentsoort } from '../domain/document.js';
 import { MEDEWERKER_BEHANDELT } from '../domain/ontvangstbevestiging.js';
 import { auditregelVanAanvrager, eisAanvrager, InkomensaanvraagNietGevonden, persoonVan } from './aanvrager.js';
@@ -19,7 +21,7 @@ export interface EigenBijstandsaanvraag {
   /** Hetzelfde nummer als de medewerker ziet (R-051 van wmo-melding). */
   readonly zaaknummer: string;
   readonly datumVanOntvangst: Kalenderdatum;
-  readonly beslissing: { readonly einddatum: Kalenderdatum; readonly uitleg: string };
+  readonly beslissing: Beslissing;
   /** Alleen als de aanvraag buiten de route valt (V-I16); zonder de reden. */
   readonly behandeling: { readonly uitleg: string } | null;
 }
@@ -31,12 +33,26 @@ export interface EigenDocument {
   readonly toegevoegdOp: string;
 }
 
+/** Waar de gemeente om vroeg (R-063). */
+export interface GevraagdeAanvulling {
+  /** De laatste dag om de stukken te sturen. */
+  readonly uiterlijk: Kalenderdatum;
+  readonly stukken: readonly {
+    readonly soort: Inkomensdocumentsoort;
+    readonly uitleg: string;
+    /** Null zolang het er nog niet is. */
+    readonly ontvangenOp: Kalenderdatum | null;
+  }[];
+}
+
 /** Een aanvraag met wat de inwoner zelf invulde. */
 export interface EigenBijstandsaanvraagDetail extends EigenBijstandsaanvraag, Antwoorden {
   readonly rekeningnummer: string;
   readonly instemmingPortaal: boolean;
   /** Wat de inwoner toevoegde, zonder de inhoud. */
   readonly documenten: readonly EigenDocument[];
+  /** Null als de gemeente nergens om vroeg. */
+  readonly aanvulling: GevraagdeAanvulling | null;
 }
 
 export const EIGEN_BIJSTANDSAANVRAAG_VELDEN = [
@@ -53,21 +69,42 @@ export const EIGEN_BIJSTANDSAANVRAAG_VELDEN = [
   'rekeningnummer',
   'instemmingPortaal',
   'documenten',
+  'aanvulling',
 ] as const satisfies readonly (keyof EigenBijstandsaanvraagDetail)[];
 
-function kort({ id, zaaknummer, datumVanOntvangst, buitenDeRoute }: Inkomensaanvraag): EigenBijstandsaanvraag {
-  const { einddatum, uitleg } = bepaalBeslistermijn(datumVanOntvangst);
+function kort(
+  { id, zaaknummer, datumVanOntvangst, buitenDeRoute }: Inkomensaanvraag,
+  aanvulling: Aanvulling | undefined,
+  vandaag: Kalenderdatum,
+): EigenBijstandsaanvraag {
   return {
     id,
     zaaknummer,
     datumVanOntvangst,
-    beslissing: { einddatum, uitleg },
+    beslissing: beslissingOver(datumVanOntvangst, aanvulling, vandaag),
     behandeling: buitenDeRoute.length === 0 ? null : { uitleg: MEDEWERKER_BEHANDELT },
   };
 }
 
+const gevraagd = (
+  { datumVanOntvangst }: Inkomensaanvraag,
+  aanvulling: Aanvulling,
+  vandaag: Kalenderdatum,
+): GevraagdeAanvulling => ({
+  uiterlijk: aanvulling.verzoek.uiterlijk,
+  stukken: standVanDeAanvulling(aanvulling, vandaag).stukken.map(({ soort, ontvangenOp }) => ({
+    soort,
+    uitleg: uitlegVanStuk(soort, datumVanOntvangst),
+    ontvangenOp,
+  })),
+});
+
 export class EigenBijstandsaanvragen {
-  constructor(private readonly transacties: Inkomenstransacties) {}
+  constructor(
+    private readonly transacties: Inkomenstransacties,
+    /** Het tijdstip van nu, ISO met tijdzone. */
+    private readonly nu: () => string,
+  ) {}
 
   /** Nieuwste eerst, met een auditregel per aanvraag. */
   async bekijk(inwoner: Inwoner): Promise<EigenBijstandsaanvraag[]> {
@@ -80,7 +117,9 @@ export class EigenBijstandsaanvragen {
           auditregelVanAanvrager(inwoner, persoon, { handeling: 'raadplegen', doel: DOEL, aanvraag: id }),
         );
       }
-      return aanvragen.map(kort);
+      const aanvullingen = await opslag.aanvullingen(aanvragen.map((a) => a.id));
+      const vandaag = dagInNederland(this.nu());
+      return aanvragen.map((a) => kort(a, aanvullingen.get(a.id), vandaag));
     });
   }
 
@@ -100,8 +139,10 @@ export class EigenBijstandsaanvragen {
       if (!eigen) return undefined;
       const [rekeningnummer] = (await opslag.rekeningnummers(id)).slice(-1);
       if (rekeningnummer === undefined) throw new Error('Bij de aanvraag ontbreekt een rekeningnummer');
+      const aanvulling = (await opslag.aanvullingen([id])).get(id);
+      const vandaag = dagInNederland(this.nu());
       return {
-        ...kort(aanvraag),
+        ...kort(aanvraag, aanvulling, vandaag),
         ...antwoordenUit(await opslag.feiten(id)),
         rekeningnummer,
         instemmingPortaal: aanvraag.instemmingPortaalOp !== null,
@@ -110,6 +151,7 @@ export class EigenBijstandsaanvragen {
           soort: d.soort,
           toegevoegdOp: d.toegevoegdOp,
         })),
+        aanvulling: aanvulling ? gevraagd(aanvraag, aanvulling, vandaag) : null,
       };
     });
     if (gevonden === undefined) throw new InkomensaanvraagNietGevonden();

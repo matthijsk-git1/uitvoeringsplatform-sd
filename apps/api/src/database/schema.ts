@@ -71,6 +71,8 @@ export interface Schema {
   inkomen_open_werk: InkomenOpenWerkView;
   inkomensraadsbesluit: InkomensraadsbesluitTabel;
   inkomensmelding: InkomensmeldingTabel;
+  inkomensaanvulling: InkomensaanvullingTabel;
+  inkomensontvangst: InkomensontvangstTabel;
   inkomensbeoordeling: InkomensbeoordelingTabel;
   inkomensberekening: InkomensberekeningTabel;
   inkomensberekening_feit: InkomensberekeningFeitTabel;
@@ -433,7 +435,7 @@ export interface InkomensrekeningTabel {
 export interface InkomensdocumentTabel {
   id: ColumnType<string, string, never>;
   aanvraag: ColumnType<string, string, never>;
-  /** besluit van de Raad */
+  /** besluit van de Raad | bewijs van inkomen | nota van de advocaat */
   soort: ColumnType<string, string, never>;
   mediatype: ColumnType<string, string, never>;
   grootte: ColumnType<number, number, never>;
@@ -453,7 +455,7 @@ export interface InkomensdocumentTabel {
 export interface InkomensberichtTabel {
   id: ColumnType<string, string, never>;
   aanvraag: ColumnType<string, string, never>;
-  /** ontvangstbevestiging */
+  /** ontvangstbevestiging | aanvulling gevraagd */
   soort: ColumnType<string, string, never>;
   /** De momentopname, als JSON; nooit loggen. */
   inhoud: ColumnType<unknown, string, never>;
@@ -513,6 +515,29 @@ export interface InkomensmeldingTabel {
   volgnummer: ColumnType<number, number, never>;
   gemeld_op: ColumnType<string, string, never>;
   reden: ColumnType<string, string, never>;
+  /** Intern ID van de inkomensconsulent. */
+  actor: ColumnType<string, string, never>;
+  tijdstip: ColumnType<Date, string, never>;
+}
+
+/** Waar de consulent om vroeg (migratie 0095, R-063); hoogstens één per aanvraag. */
+export interface InkomensaanvullingTabel {
+  aanvraag: ColumnType<string, string, never>;
+  /** Uit dezelfde lijst als `inkomensdocument.soort`. */
+  stukken: ColumnType<string[], string[], never>;
+  gevraagd_op: ColumnType<string, string, never>;
+  /** De laatste dag om aan te vullen. */
+  uiterlijk: ColumnType<string, string, never>;
+  /** Intern ID van de inkomensconsulent. */
+  actor: ColumnType<string, string, never>;
+  tijdstip: ColumnType<Date, string, never>;
+}
+
+/** Een gevraagd stuk dat niet via het portaal kwam (migratie 0095). */
+export interface InkomensontvangstTabel {
+  aanvraag: ColumnType<string, string, never>;
+  soort: ColumnType<string, string, never>;
+  ontvangen_op: ColumnType<string, string, never>;
   /** Intern ID van de inkomensconsulent. */
   actor: ColumnType<string, string, never>;
   tijdstip: ColumnType<Date, string, never>;

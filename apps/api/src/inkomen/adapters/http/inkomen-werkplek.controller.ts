@@ -16,6 +16,7 @@ import { HuidigeGebruiker, Rollen, ToegangInUseCase } from '../../../authenticat
 import type { Gebruiker } from '../../../authenticatie/token-controle.js';
 import { alsBijlage, type DownloadAntwoord } from '../../../documentinhoud/adapters/http/bijlage.js';
 import { kalenderdatum } from '../../../kalender/domain/kalenderdatum.js';
+import { BijstandAanvullen, type AanvullingVoorDeConsulent } from '../../application/bijstand-aanvullen.js';
 import { BijstandBeoordelen, type BeoordelingVoorDeConsulent } from '../../application/bijstand-beoordelen.js';
 import {
   BijstandBerekenen,
@@ -30,6 +31,7 @@ import {
 import { type InkomensteamMetWerk, InkomenswerkVerdelen } from '../../application/inkomenswerk-verdelen.js';
 import { ANTWOORDEN } from '../../domain/beoordeling.js';
 import { centen, HOOGSTE_BEDRAG } from '../../domain/centen.js';
+import { INKOMENSDOCUMENTSOORTEN } from '../../domain/document.js';
 import { TOEVOEGINGSOORTEN } from '../../domain/raadsbesluit.js';
 import { LEEFVORMEN } from '../../domain/route.js';
 import type { Inkomensstand } from '../../domain/toewijzen.js';
@@ -94,6 +96,10 @@ const opgave = {
 const proefSchema = z.strictObject(opgave);
 const berekeningSchema = z.strictObject({ ...opgave, gezien: z.int().min(0), bijstand: bedrag });
 
+const soort = z.enum(INKOMENSDOCUMENTSOORTEN);
+const aanvulSchema = z.strictObject({ stukken: z.array(soort).max(INKOMENSDOCUMENTSOORTEN.length), uiterlijk: datum });
+const ontvangstSchema = z.strictObject({ soort, ontvangenOp: datum });
+
 const meldingSchema = z.strictObject({ gemeldOp: datum, reden: tekst });
 
 /** Zonder de waarde: die kan een bedrag of een kenmerk zijn (R-072). */
@@ -113,6 +119,7 @@ export class InkomenWerkplekController {
     @Inject(BijstandBehandelen) private readonly zaken: BijstandBehandelen,
     @Inject(InkomenswerkVerdelen) private readonly werk: InkomenswerkVerdelen,
     @Inject(BijstandBeoordelen) private readonly beoordelen: BijstandBeoordelen,
+    @Inject(BijstandAanvullen) private readonly aanvullen: BijstandAanvullen,
     @Inject(BijstandBerekenen) private readonly berekenen: BijstandBerekenen,
   ) {}
 
@@ -234,6 +241,34 @@ export class InkomenWerkplekController {
     const aanvraag = leesId(id);
     const melding = lees(meldingSchema, body);
     return metHttpFout(() => this.beoordelen.legMeldingVast(gebruiker, aanvraag, melding));
+  }
+
+  /** Eén keer per aanvraag om stukken vragen; de beslistermijn staat stil vanaf morgen (R-061 en R-063). 409 als het al is gebeurd. */
+  @Post('aanvragen/:id/aanvulling')
+  @HttpCode(200)
+  @ToegangInUseCase()
+  vraagAanvulling(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('id') id: unknown,
+    @Body() body: unknown,
+  ): Promise<AanvullingVoorDeConsulent> {
+    const aanvraag = leesId(id);
+    const gevraagd = lees(aanvulSchema, body);
+    return metHttpFout(() => this.aanvullen.vraag(gebruiker, aanvraag, gevraagd));
+  }
+
+  /** Een gevraagd stuk dat per post of aan de balie binnenkwam, met de dag van ontvangst. */
+  @Post('aanvragen/:id/ontvangst')
+  @HttpCode(200)
+  @ToegangInUseCase()
+  legOntvangstVast(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('id') id: unknown,
+    @Body() body: unknown,
+  ): Promise<AanvullingVoorDeConsulent> {
+    const aanvraag = leesId(id);
+    const stuk = lees(ontvangstSchema, body);
+    return metHttpFout(() => this.aanvullen.legOntvangstVast(gebruiker, aanvraag, stuk));
   }
 
   /** De laatst vastgelegde berekening met alle stappen, en of ze nog klopt met wat er nu bekend is (R-067). */

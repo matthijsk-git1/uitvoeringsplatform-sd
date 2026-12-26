@@ -5,10 +5,12 @@ import { beschrijvingVan } from './test/beschrijving';
 import { gebruikNepBff } from './test/nep-bff';
 import {
   bijstandsaanvraag,
+  bijstandsaanvraagAangevuld,
   bijstandsaanvraagBijMedewerker,
+  bijstandsaanvraagDieWacht,
   bijstandsaanvraagMetBesluitVanDeRaad,
 } from './voorbeelden/bijstandsaanvraag';
-import { besluitVanDeRaad } from './voorbeelden/bijstandsdocument';
+import { besluitVanDeRaad, bewijsVanInkomen } from './voorbeelden/bijstandsdocument';
 
 // Eén eigen aanvraag voor bijzondere bijstand (`/bijstand/aanvragen/:id`, R-060 tot en met R-062 van inkomen).
 
@@ -91,6 +93,7 @@ describe('het besluit van de Raad voor Rechtsbijstand (R-060; V-I25)', () => {
     const verzoek = bff.verzoeken.find((v) => v.methode === 'POST');
     expect(verzoek?.headers.get('X-Werkplek')).toBe('1');
     expect(JSON.parse(verzoek?.lichaam ?? '{}')).toEqual({
+      soort: 'besluit van de Raad',
       inhoud: btoa('%PDF-1.7 synthetisch'),
       inzending: expect.stringMatching(/^[0-9a-f-]{36}$/),
     });
@@ -137,5 +140,55 @@ describe('het besluit van de Raad voor Rechtsbijstand (R-060; V-I25)', () => {
 
     expect((await screen.findByRole('alert')).textContent).toMatch(tekst);
     expect(screen.queryByText(/Uw besluit is ontvangen op/)).toBeNull();
+  });
+});
+
+describe('de gemeente vraagt om stukken (R-061 en R-063)', () => {
+  beforeEach(() => bff.ingelogd());
+
+  it('wat er nodig is en tot en met wanneer; de laatste dag om te beslissen is nog niet bekend', async () => {
+    opAanvraag(200, bijstandsaanvraagDieWacht);
+
+    expect(await screen.findByRole('heading', { name: 'De gemeente vraagt om stukken' })).toBeTruthy();
+    expect(screen.getByText(/U kunt ze hieronder sturen, tot en met 1 maart 2027\.$/)).toBeTruthy();
+    expect(screen.getAllByText('nog niet ontvangen')).toHaveLength(2);
+    expect(bij('Beslissing uiterlijk op')).toBe('nog niet bekend, de gemeente wacht op uw stukken');
+    expect(screen.getByText(/Daarom staat de termijn om te beslissen stil vanaf 16 februari 2027/)).toBeTruthy();
+    expect(screen.getByText(/^Een bewijs van uw inkomen in januari 2027/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Nota versturen' })).toBeNull();
+  });
+
+  it('een gevraagd stuk versturen: met de soort, en daarna staat er wat er binnen is', async () => {
+    bff.routes[DOCUMENTEN] = () => {
+      bff.routes[`GET ${AANVRAAG}`] = () => ({ status: 200, lichaam: bijstandsaanvraagAangevuld });
+      return { status: 201, lichaam: bewijsVanInkomen };
+    };
+    opAanvraag(200, bijstandsaanvraagDieWacht);
+
+    fireEvent.change(await screen.findByLabelText('Kies het bewijs van uw inkomen'), { target: { files: [PDF()] } });
+    fireEvent.click(screen.getByRole('button', { name: 'Bewijs van inkomen versturen' }));
+
+    expect((await screen.findByRole('status')).textContent).toBe('Uw bewijs van inkomen is verstuurd.');
+    expect(JSON.parse(bff.verzoeken.find((v) => v.methode === 'POST')?.lichaam ?? '{}')).toMatchObject({
+      soort: 'bewijs van inkomen',
+    });
+    expect(screen.getByText('Uw bewijs van inkomen is ontvangen op 22 februari 2027.')).toBeTruthy();
+    expect(screen.getByText('De gemeente heeft alles ontvangen waar zij om vroeg.')).toBeTruthy();
+    // Acht weken na 8 februari, en de zeven dagen van 15 tot 22 februari erbij.
+    expect(bij('Beslissing uiterlijk op')).toBe('12 april 2027');
+  });
+
+  it('verstuurd, maar de aanvraag is niet opnieuw op te halen: het stuk is verstuurd', async () => {
+    bff.routes[DOCUMENTEN] = () => {
+      bff.routes[`GET ${AANVRAAG}`] = () => ({ status: 500 });
+      return { status: 201, lichaam: besluitVanDeRaad };
+    };
+    opAanvraag(200, bijstandsaanvraagDieWacht);
+
+    fireEvent.change(await screen.findByLabelText('Kies het besluit'), { target: { files: [PDF()] } });
+    fireEvent.click(screen.getByRole('button', { name: 'Besluit versturen' }));
+
+    expect((await screen.findByRole('status')).textContent).toBe('Uw besluit is verstuurd.');
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 });

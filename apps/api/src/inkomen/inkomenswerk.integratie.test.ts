@@ -13,6 +13,7 @@ import { beheerdatabase } from '../testhulp/jeugd.testhulp.js';
 import { InkomenswerkOpslag } from './adapters/database/inkomenswerk-opslag.js';
 import { inkomenOpenWerk } from './adapters/database/open-werk.js';
 import { InkomensaanvraagNietGevonden } from './application/aanvrager.js';
+import { BijstandAanvullen } from './application/bijstand-aanvullen.js';
 import { BijstandBehandelen } from './application/bijstand-behandelen.js';
 import { BijstandBerekenen } from './application/bijstand-berekenen.js';
 import { BijstandBeoordelen, InkomensstandPastNiet } from './application/bijstand-beoordelen.js';
@@ -33,6 +34,8 @@ let beheer: Kysely<Schema>;
 let zaken: BijstandBehandelen;
 let beoordelen: BijstandBeoordelen;
 let rekenen: BijstandBerekenen;
+let aanvullen: BijstandAanvullen;
+let nu = NU;
 let werk: InkomenswerkVerdelen;
 let teams: TeamsBeheren;
 
@@ -52,10 +55,11 @@ beforeAll(() => {
   teambeheer = new GemeenteDatabases(leesTeambeheerConfiguratie(process.env));
   beheer = beheerdatabase('vlietdorp');
   const opslag = new InkomenswerkOpslag(databases);
-  zaken = new BijstandBehandelen(opslag, new GeheugenInhoudsopslag(), () => NU);
-  werk = new InkomenswerkVerdelen(opslag, () => NU);
-  beoordelen = new BijstandBeoordelen(opslag, () => NU);
-  rekenen = new BijstandBerekenen(opslag, () => NU);
+  zaken = new BijstandBehandelen(opslag, new GeheugenInhoudsopslag(), () => nu);
+  werk = new InkomenswerkVerdelen(opslag, () => nu);
+  beoordelen = new BijstandBeoordelen(opslag, () => nu);
+  rekenen = new BijstandBerekenen(opslag, () => nu);
+  aanvullen = new BijstandAanvullen(opslag, () => nu, randomUUID);
   teams = new TeamsBeheren(new BeheerOpslag(teambeheer), randomUUID);
 });
 afterAll(async () => {
@@ -65,6 +69,7 @@ afterAll(async () => {
 });
 
 beforeEach(async () => {
+  nu = NU;
   const run = randomUUID().slice(0, 8);
   const wie = (naam: string, rol: string): Inkomensmedewerker => ({
     id: `u-${naam}-${run}`,
@@ -227,7 +232,7 @@ describe('bijzondere bijstand verdelen en behandelen op een echte database', () 
       opgeslagenOp: NU,
       antwoorden,
       uitkomst: { uitkomst: 'afwijzen', wegens: 'kosten' },
-      raadsbesluit: { ...besluit, eigenBijdrage, volgnummer: 4, signalen: [] },
+      raadsbesluit: { ...besluit, eigenBijdrage, volgnummer: 4, signalen: [], nieuwBesluitTotEnMet: '2027-03-15' },
       melding: { gemeldOp: '2027-02-01', reden: 'Belde' },
     });
     expect(gelezen.feiten.at(-1)).toMatchObject({ ...waarde, geldtVanaf, herkomst: 'medewerker', telt: true });
@@ -246,6 +251,51 @@ describe('bijzondere bijstand verdelen en behandelen op een echte database', () 
       'vastleggen inkomensmelding IA',
       'opslaan inkomensbeoordeling IA',
       'raadplegen inkomensbeoordeling IA',
+    ]);
+  });
+
+  it('om stukken vragen: één keer, ook bij twee schermen, en de beslisdatum schuift op (R-061, R-063)', async () => {
+    await geefAan(IVO);
+    await zaken.pakOp(IVO, aanvraag);
+    const vraag = () =>
+      aanvullen.vraag(IVO, aanvraag, {
+        stukken: ['besluit van de Raad', 'bewijs van inkomen'],
+        uiterlijk: kalenderdatum('2027-03-08'),
+      });
+    const uitkomsten = await Promise.allSettled([vraag(), vraag(), vraag()]);
+    expect(uitkomsten.filter((u) => u.status === 'fulfilled')).toHaveLength(1);
+    // Het besluit van de Raad van vóór de vraag was niet genoeg.
+    expect((await zaken.inzien(IVO, aanvraag)).aanvulling).toMatchObject({
+      stand: 'wacht',
+      viaPortaal: false,
+      stukken: [{ ontvangenOp: null }, { ontvangenOp: null }],
+    });
+    // Een week later zijn ze er: een per post, en van het andere nam Ivo de inhoud over.
+    nu = '2027-03-01T10:00:00.000Z';
+    const [gemeldOp, datum] = [kalenderdatum('2027-02-27'), kalenderdatum('2027-02-24')];
+    await aanvullen.legOntvangstVast(IVO, aanvraag, { soort: 'bewijs van inkomen', ontvangenOp: gemeldOp });
+    await beoordelen.legRaadsbesluitVast(IVO, aanvraag, {
+      gezien: 3,
+      bekendOp: kalenderdatum('2027-03-01'),
+      vervangt: null,
+      eigenBijdrage: centen(19_600),
+      besluit: { datum, kenmerk: '4AB1234', soort: 'gewone toevoeging', verlaging: true, ontvangenDoorAdvocaat: null },
+    });
+    const [regel] = await zaken.werkvoorraad(IVO);
+    expect(regel?.beslissing).toMatchObject({ einddatum: '2027-04-12', staatStil: false });
+    expect((await werk.teams(TESSA))[0]?.aanvragen[0]?.beslissing).toEqual(regel?.beslissing);
+    const audit = await beheer
+      .selectFrom('audit')
+      .select('handeling')
+      .where('object_id', '=', aanvraag)
+      .where('objecttype', '=', 'inkomensaanvulling')
+      .orderBy('id')
+      .execute();
+    expect(audit.map((r) => r.handeling).sort()).toEqual([
+      'ontvangst vastleggen',
+      'opvragen',
+      'opvragen geweigerd',
+      'opvragen geweigerd',
     ]);
   });
 

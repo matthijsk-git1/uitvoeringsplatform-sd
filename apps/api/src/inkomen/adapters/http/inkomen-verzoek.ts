@@ -10,7 +10,7 @@ import { z } from 'zod';
 import { InzendingAlOntvangen } from '../../../inzending/inzending.js';
 import { GeenInwoner } from '../../../personen/application/inwoner.js';
 import { InkomensaanvraagNietGevonden } from '../../application/aanvrager.js';
-import { InkomensdocumentGeweigerd } from '../../application/besluit-raad-toevoegen.js';
+import { InkomensdocumentGeweigerd } from '../../application/inkomensdocument-toevoegen.js';
 import { BijstandsaanvraagGeweigerd } from '../../application/bijstand-aanvragen.js';
 import { InkomensinvoerGeweigerd, InkomensstandPastNiet } from '../../application/bijstand-beoordelen.js';
 import { GeenInkomensrol } from '../../application/inkomensmedewerker.js';

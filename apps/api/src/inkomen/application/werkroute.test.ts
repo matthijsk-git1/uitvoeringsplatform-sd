@@ -68,7 +68,7 @@ describe('toewijzen, zien en oppakken', () => {
       id: 'IA-1',
       zaaknummer: '2027-000001',
       datumVanOntvangst: '2027-02-08',
-      beslissing: { einddatum: '2027-04-05', uitleg: expect.stringContaining('acht weken') },
+      beslissing: { einddatum: '2027-04-05', uitleg: expect.stringContaining('acht weken'), staatStil: false },
       stand: 'toegewezen',
       buitenDeRoute: [],
     };
@@ -86,6 +86,7 @@ describe('toewijzen, zien en oppakken', () => {
       },
       instemmingPortaal: false,
       documenten: [],
+      aanvulling: null,
     });
     // Openen is geen oppakken.
     expect(opslag.oppakkingen).toEqual([]);

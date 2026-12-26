@@ -411,12 +411,15 @@ export const bijstandAangevraagdSchema = z.object({
 const eigenBijstandsaanvraagSchema = bijstandsbevestigingSchema.extend({
   id: z.string(),
   zaaknummer: zaaknummerSchema,
+  /** `staatStil`: de gemeente wacht op stukken, en de einddatum is dan nog niet bekend (R-061). */
+  beslissing: termijnSchema.extend({ staatStil: z.boolean() }),
 });
 export const eigenBijstandsaanvragenSchema = z.array(eigenBijstandsaanvraagSchema);
+const bijstandsdocumentsoortSchema = z.enum(['besluit van de Raad', 'bewijs van inkomen', 'nota van de advocaat']);
 /** Een document dat de inwoner toevoegde, zonder de inhoud. */
 export const bijstandsdocumentSchema = z.object({
   id: z.string(),
-  soort: z.literal('besluit van de Raad'),
+  soort: bijstandsdocumentsoortSchema,
   toegevoegdOp: z.string(),
 });
 export const bijstandsaanvraagSchema = eigenBijstandsaanvraagSchema.extend({
@@ -429,15 +432,43 @@ export const bijstandsaanvraagSchema = eigenBijstandsaanvraagSchema.extend({
   rekeningnummer: z.string(),
   instemmingPortaal: z.boolean(),
   documenten: z.array(bijstandsdocumentSchema),
+  /** Waar de gemeente om vroeg (R-063); null als ze nergens om vroeg. */
+  aanvulling: z
+    .object({
+      uiterlijk: z.string(),
+      stukken: z.array(
+        z.object({ soort: bijstandsdocumentsoortSchema, uitleg: z.string(), ontvangenOp: z.string().nullable() }),
+      ),
+    })
+    .nullable(),
 });
-const bijstandsberichtInDeLijstSchema = z.object({
+const bijstandsberichtBasis = {
   domein: z.literal('inkomen'),
   id: z.string(),
   aanvraag: z.string(),
   toegankelijkOp: z.string(),
-  soort: z.literal('ontvangstbevestiging'),
+};
+const bijstandsberichtInDeLijstSchema = z.object({
+  ...bijstandsberichtBasis,
+  soort: z.enum(['ontvangstbevestiging', 'aanvulling gevraagd']),
 });
-const bijstandsberichtSchema = bijstandsberichtInDeLijstSchema.extend({ inhoud: bijstandsbevestigingSchema });
+const bijstandsberichtSchema = z.discriminatedUnion('soort', [
+  z.object({
+    ...bijstandsberichtBasis,
+    soort: z.literal('ontvangstbevestiging'),
+    inhoud: bijstandsbevestigingSchema,
+  }),
+  z.object({
+    ...bijstandsberichtBasis,
+    soort: z.literal('aanvulling gevraagd'),
+    inhoud: z.object({
+      gevraagdOp: z.string(),
+      uiterlijk: z.string(),
+      stukken: z.array(z.object({ soort: bijstandsdocumentsoortSchema, uitleg: z.string() })),
+      uitleg: z.array(z.string()),
+    }),
+  }),
+]);
 const berichtInDeLijstSchema = z.union([
   wmoBerichtInDeLijstSchema,
   jeugdberichtInDeLijstSchema,
@@ -821,16 +852,17 @@ export async function haalBijstandsaanvraag(id: string): Promise<Bijstandsaanvra
   return json(antwoord, bijstandsaanvraagSchema);
 }
 
-/** Het besluit van de Raad voor Rechtsbijstand toevoegen (R-060); 422 of 413 bij een verkeerd bestand, 409 zoals bij het plan. */
-export async function voegBesluitVanDeRaadToe(
+/** Een stuk toevoegen (R-060 en R-063); 422 of 413 bij een verkeerd bestand, 409 zoals bij het plan. */
+export async function voegBijstandsdocumentToe(
   aanvraag: string,
+  soort: Bijstandsdocument['soort'],
   bestand: Blob,
   inzending: string,
 ): Promise<Bijstandsdocument> {
   const antwoord = await haal(`/api/portaal/inkomen/aanvragen/${encodeURIComponent(aanvraag)}/documenten`, {
     method: 'POST',
     headers: { ...CSRF, 'content-type': 'application/json' },
-    body: JSON.stringify({ inhoud: alsBase64(new Uint8Array(await bestand.arrayBuffer())), inzending }),
+    body: JSON.stringify({ soort, inhoud: alsBase64(new Uint8Array(await bestand.arrayBuffer())), inzending }),
   });
   return json(antwoord, bijstandsdocumentSchema);
 }

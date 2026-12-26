@@ -9,6 +9,7 @@ import {
   LEGE_BEOORDELING,
   uitkomstVan,
 } from '../domain/beoordeling.js';
+import type { Aanvulfout } from '../domain/aanvulling.js';
 import type { Berekeningsfout } from '../domain/bijstandsberekening.js';
 import { type Centen, centen } from '../domain/centen.js';
 import {
@@ -23,6 +24,7 @@ import { isOpTijd, type OpTijd } from '../domain/op-tijd.js';
 import { parameterVoor } from '../domain/parameters.js';
 import {
   kostenOntstaanOp,
+  nieuwBesluitTotEnMet,
   type Raadsbesluit,
   raadsbesluitfout,
   type Raadsbesluitfout,
@@ -64,7 +66,11 @@ export type Invoerreden =
   | 'vermogen niet boven de grens'
   | 'melding niet vóór de aanvraag'
   | 'geen reden'
-  | 'reden te lang';
+  | 'reden te lang'
+  | Aanvulfout
+  | 'stuk niet gevraagd'
+  | 'stuk is er al'
+  | 'ontvangen vóór de vraag';
 
 /** Een invoerfout van de consulent; er is niets opgeslagen. */
 export class InkomensinvoerGeweigerd extends Error {
@@ -82,6 +88,7 @@ export type Standreden =
   | 'beoordeling niet klaar'
   | 'berekening veranderd'
   | 'uitkomst veranderd'
+  | 'aanvulling al gevraagd'
   | NietTeBerekenen['soort'];
 
 /** De aanvraag is niet, of niet meer, zoals het verzoek aanneemt; er is niets opgeslagen. */
@@ -97,6 +104,8 @@ export interface OvergenomenRaadsbesluit extends Raadsbesluit {
   readonly volgnummer: number;
   readonly eigenBijdrage: Centen;
   readonly signalen: readonly Raadsbesluitsignaal[];
+  /** Daalde het inkomen of vermogen sterk, dan kan de inwoner tot en met deze dag de Raad om een nieuw besluit vragen (R-064). */
+  readonly nieuwBesluitTotEnMet: Kalenderdatum | null;
 }
 
 export interface BeoordelingVoorDeConsulent {
@@ -159,6 +168,20 @@ export interface NieuwRaadsbesluit extends Vastlegverzoek {
 }
 
 const hoogste = (feiten: readonly Inkomensfeit[]): number => Math.max(0, ...feiten.map((f) => f.volgnummer));
+
+/** Neemt de lock, en geeft de aanvraag als ze van deze consulent is en hij haar oppakte. */
+export async function vergrendelOpgepakte(
+  opslag: Inkomenswerkopslag,
+  consulent: Inkomensmedewerker,
+  id: string,
+): Promise<Werkuitkomst<EigenAanvraag>> {
+  await opslag.vergrendelAanvraag(id);
+  const aanvraag = await eigenAanvraag(opslag, consulent, id);
+  if (aanvraag === undefined) return { weigering: new InkomensaanvraagNietGevonden() };
+  return aanvraag.toewijzing.opgepakt
+    ? { klaar: aanvraag }
+    : { weigering: new InkomensstandPastNiet('nog niet opgepakt') };
+}
 
 export class BijstandBeoordelen {
   constructor(
@@ -277,14 +300,7 @@ export class BijstandBeoordelen {
       consulent,
       regel,
       handeling,
-      async (opslag): Promise<Werkuitkomst<EigenAanvraag>> => {
-        await opslag.vergrendelAanvraag(id);
-        const aanvraag = await eigenAanvraag(opslag, consulent, id);
-        if (aanvraag === undefined) return { weigering: new InkomensaanvraagNietGevonden() };
-        return aanvraag.toewijzing.opgepakt
-          ? { klaar: aanvraag }
-          : { weigering: new InkomensstandPastNiet('nog niet opgepakt') };
-      },
+      (opslag) => vergrendelOpgepakte(opslag, consulent, id),
       async (opslag, aanvraag) => {
         const object = await werk(opslag, aanvraag);
         if (object instanceof Error) return { weigering: object };
@@ -372,6 +388,7 @@ export async function leesBeoordeling(
           volgnummer: bijdrage.volgnummer,
           eigenBijdrage: bijdrage.bedrag,
           signalen: signalenBij(besluit, bijdrage.bedrag),
+          nieuwBesluitTotEnMet: nieuwBesluitTotEnMet(besluit),
         }
       : null,
     opTijd,

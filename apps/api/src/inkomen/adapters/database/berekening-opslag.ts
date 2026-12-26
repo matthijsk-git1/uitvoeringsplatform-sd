@@ -9,7 +9,8 @@ import { nieuwePeriode } from '../../domain/draagkrachtperiode.js';
 import type { Feitsoort, VastgelegdFeit } from '../../domain/inkomensfeit.js';
 import type { Parameterrij, Parameterset } from '../../domain/parameters.js';
 import type { Drempeluitkomst } from '../../domain/rekenregels.js';
-import { leesFeiten, uitLijst } from './inkomens-opslag.js';
+import { leesFeiten } from './inkomens-opslag.js';
+import { uitLijst } from './uit-lijst.js';
 import { leesParameters } from './parameters.js';
 
 // De berekeningen van Inkomen (migratie 0094; R-067, ADR-0048). De invoer uit de feiten en de parameters staat er niet dubbel: een berekening wijst naar

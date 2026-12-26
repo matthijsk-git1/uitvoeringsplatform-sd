@@ -14,10 +14,12 @@ import {
   aanvragenVanInkomen,
   leesDocumenten,
   leesFeiten,
+  schrijfBericht,
   schrijfFeiten,
-  uitLijst,
   zonderDatabasefout,
 } from './inkomens-opslag.js';
+import { uitLijst } from './uit-lijst.js';
+import { leesAanvullingen, schrijfAanvulverzoek } from './aanvulling-opslag.js';
 import { leesLaatsteBerekening, schrijfBerekening } from './berekening-opslag.js';
 import { leesParameters } from './parameters.js';
 
@@ -220,6 +222,15 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Inkomenswerko
     },
     laatsteBerekening: (aanvraag) => leesLaatsteBerekening(trx, aanvraag),
     voegBerekeningToe: (vastgelegd, berekening) => schrijfBerekening(trx, vastgelegd, berekening),
+    aanvullingen: (aanvragen) => leesAanvullingen(trx, aanvragen),
+    voegAanvulverzoekToe: (aanvraag, actor, verzoek) => schrijfAanvulverzoek(trx, aanvraag, actor, verzoek),
+    voegOntvangstToe: async (vastgelegd, { soort, ontvangenOp }) => {
+      await trx
+        .insertInto('inkomensontvangst')
+        .values({ ...vastgelegd, soort, ontvangen_op: ontvangenOp })
+        .execute();
+    },
+    voegBerichtToe: (bericht) => schrijfBericht(trx, bericht),
     parameters: () => leesParameters(trx),
     documenten: (aanvraag) => leesDocumenten(trx, aanvraag),
     schrijfAudit: async (regel) => {

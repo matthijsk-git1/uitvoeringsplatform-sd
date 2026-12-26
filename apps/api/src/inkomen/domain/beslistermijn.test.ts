@@ -11,17 +11,17 @@ describe('de beslistermijn (R-061)', () => {
     ['V-I25: ook zonder besluit van de Raad', '2027-01-25', '2027-03-22'],
     ['Tweede Paasdag schuift op', '2027-02-01', '2027-03-30'],
   ])('%s: aangevraagd op %s, uiterlijk %s', (_, aangevraagdOp, einddatum) => {
-    expect(bepaalBeslistermijn(kalenderdatum(aangevraagdOp)).einddatum).toBe(einddatum);
+    expect(bepaalBeslistermijn(kalenderdatum(aangevraagdOp), null).einddatum).toBe(einddatum);
   });
 
   it('noemt de regel en de bronnen', () => {
-    expect(bepaalBeslistermijn(kalenderdatum('2027-02-08'))).toMatchObject({
+    expect(bepaalBeslistermijn(kalenderdatum('2027-02-08'), null)).toMatchObject({
       regel: 'R-061',
       bronnen: ['B-091', 'B-007'],
     });
   });
 
   it('buiten de feestdagentabel een fout, geen gok (ADR-0015)', () => {
-    expect(() => bepaalBeslistermijn(kalenderdatum('2028-12-01'))).toThrow(BuitenFeestdagentabel);
+    expect(() => bepaalBeslistermijn(kalenderdatum('2028-12-01'), null)).toThrow(BuitenFeestdagentabel);
   });
 });

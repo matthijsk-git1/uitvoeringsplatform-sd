@@ -3,7 +3,11 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { App } from './App';
 import { gebruikNepBff } from './test/nep-bff';
 import { bijstandsformulier, geenBijstandsformulier } from './voorbeelden/bijstandsformulier';
-import { eigenBijstandsaanvragen, geenBijstandsaanvragen } from './voorbeelden/eigen-bijstandsaanvragen';
+import {
+  eigenBijstandsaanvragen,
+  eigenBijstandsaanvragenDieWachten,
+  geenBijstandsaanvragen,
+} from './voorbeelden/eigen-bijstandsaanvragen';
 import { eigenMeldingen, geenMeldingen, metOudeMelding } from './voorbeelden/eigen-meldingen';
 import {
   eigenJeugdaanvragen,
@@ -135,6 +139,14 @@ describe('bijzondere bijstand, op Mijn zaken (R-060 van inkomen)', () => {
     );
     expect(within(lijst).getByText('2027-000007')).toBeTruthy();
     expect(within(lijst).getByText('5 april 2027')).toBeTruthy();
+  });
+
+  it('wacht de gemeente op stukken, dan is de laatste dag nog niet bekend (R-061)', async () => {
+    bff.routes[AANVRAGEN] = () => ({ status: 200, lichaam: eigenBijstandsaanvragenDieWachten });
+    render(<App />);
+
+    expect(await screen.findByText('nog niet bekend, de gemeente wacht op uw stukken')).toBeTruthy();
+    expect(screen.queryByText('5 april 2027')).toBeNull();
   });
 
   it('kan aanvragen in deze gemeente niet (meer), dan staan de eerdere aanvragen er nog wel', async () => {

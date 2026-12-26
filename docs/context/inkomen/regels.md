@@ -36,8 +36,8 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - `gemeld op` staat naast `aangevraagd op`. In het portaal zijn die dagen gelijk; een medewerker kan een eerdere melding vastleggen, met de reden [P] (J1). Voor de vraag of
     iemand op tijd is (R-064), telt de vroegste dag. De beslistermijn (R-061) begint altijd bij de aanvraag.
   - Het formulier vraagt niets wat voor deze ene kostensoort niet nodig is. Bij vermogen vraagt het eerst alleen of het boven de grens ligt, en pas bij ja het bedrag [P] (P1).
-  - Het inkomen is een bedrag over de kalendermaand vóór de aanvraag (R-065). Bij het vermogen bewaart het systeem ook welke grens op het scherm stond. Is die grens intussen veranderd, dan
-    vraagt het formulier opnieuw [P].
+  - Het inkomen is een bedrag over de kalendermaand vóór de aanvraag (R-065). Bij het vermogen bewaart het systeem ook welke grens op het scherm stond. Is die grens intussen veranderd, of
+    is er een nieuwe maand begonnen, dan vraagt het formulier opnieuw [P].
   - Het rekeningnummer is een geldig IBAN: het controlegetal klopt, en een Nederlands nummer heeft de Nederlandse opbouw. Een nummer uit een ander land mag. Dat de rekening bestaat en van de
     inwoner is, toetst het systeem hier niet (R-069).
   - Heeft de gemeente geen team van Inkomen, of is er voor die dag geen vermogensgrens bekend, dan kan aanvragen in het portaal niet [P].

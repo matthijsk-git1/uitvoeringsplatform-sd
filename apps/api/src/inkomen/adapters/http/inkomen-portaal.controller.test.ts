@@ -107,6 +107,7 @@ async function vraag(pad: string, token: string | undefined, body?: unknown) {
 
 const AANVRAAG = {
   leefvorm: 'alleen',
+  inkomensmaand: '2027-01-01',
   maandinkomen: 144_805,
   getoondeGrens: 826_500,
   vermogen: null,
@@ -150,6 +151,7 @@ describe('/portaal/inkomen', () => {
     ['een BSN', { bsn: TESTINWONERS.karel.bsn }],
     ['een bedrag met een komma', { maandinkomen: 1448.05 }],
     ['een negatief bedrag', { vermogen: -1 }],
+    ['een maand die niet bestaat', { inkomensmaand: '2027-13-01' }],
     ['een onbekende leefvorm', { leefvorm: 'weet niet' }],
     ['een ontbrekend antwoord', { maandinkomen: undefined }],
   ])('weigert %s met 400, zonder een waarde te noemen', async (_, over) => {

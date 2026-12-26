@@ -4,6 +4,7 @@ import { GeheugenInhoudsopslag } from '../../documentinhoud/application/geheugen
 import { MAX_DOCUMENT_BYTES } from '../../documentinhoud/domain/inhoud.js';
 import { parseGemeente } from '../../gemeente/gemeente.js';
 import { InzendingAlOntvangen } from '../../inzending/inzending.js';
+import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { alsBrpPersoon } from '../../personen/adapters/gesimuleerde-brp.js';
 import { TESTINWONERS } from '../../personen/adapters/testinwoners.js';
 import { GeenInwoner, type Inwoner } from '../../personen/application/inwoner.js';
@@ -53,6 +54,7 @@ const vraagAan = async (wie: Inwoner) =>
   (
     await aanvragen.vraagAan(wie, {
       leefvorm: 'alleen',
+      inkomensmaand: kalenderdatum('2027-01-01'),
       maandinkomen: centen(144_805),
       getoondeGrens: centen(826_500),
       vermogen: null,

@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { MeldingBezet } from '../../bezet/melding-bezet.js';
 import { parseGemeente } from '../../gemeente/gemeente.js';
 import { InzendingAlOntvangen } from '../../inzending/inzending.js';
+import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { alsBrpPersoon } from '../../personen/adapters/gesimuleerde-brp.js';
 import { TESTINWONERS } from '../../personen/adapters/testinwoners.js';
 import type { BrpPersoon } from '../../personen/application/brp.js';
@@ -26,6 +27,7 @@ const KAROLIEN = inwoner('karolien');
 const KAREL = inwoner('karel');
 const INVOER: Aanvraaginvoer = {
   leefvorm: 'alleen',
+  inkomensmaand: kalenderdatum('2027-01-01'),
   maandinkomen: centen(144_805),
   getoondeGrens: centen(826_500),
   vermogen: null,
@@ -142,6 +144,7 @@ describe('aanvragen (R-060)', () => {
 
   it.each<[string, Partial<Aanvraaginvoer>]>([
     ['geen geldig rekeningnummer', { rekeningnummer: 'NL91ABNA0417164301' }],
+    ['andere maand', { inkomensmaand: kalenderdatum('2026-12-01') }],
     ['grens gewijzigd', { getoondeGrens: centen(800_000) }],
     ['vermogen niet boven de grens', { vermogen: centen(826_500) }],
   ])('%s: er ontstaat niets, en de melding noemt niet wat er is ingevuld', async (reden, over) => {

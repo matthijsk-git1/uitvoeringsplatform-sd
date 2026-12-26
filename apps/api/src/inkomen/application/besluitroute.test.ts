@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { parseGemeente } from '../../gemeente/gemeente.js';
 import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
@@ -394,7 +395,7 @@ describe('vaststellen en terugsturen (R-068)', () => {
     await biedAan(1);
     await besluiten.stelVast(INES, 'IA-1', 2);
     expect((await standen())[0]).toEqual(['IA-1', 'vastgesteld, nog te versturen']);
-    await new BijstandsbesluitVersturen(opslag, () => NU).legVerzendingVast(IVO, 'IA-1', '2027-02-22');
+    await new BijstandsbesluitVersturen(opslag, () => NU, randomUUID).legVerzendingVast(IVO, 'IA-1', '2027-02-22');
     expect(await standen()).toEqual([
       ['IA-2', 'geen concept'],
       ['IA-1', 'bekendgemaakt'],

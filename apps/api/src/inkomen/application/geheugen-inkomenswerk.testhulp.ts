@@ -7,7 +7,9 @@ import type { PersoonInHetKort } from '../../personen/application/personenopslag
 import { zaaknummerBij } from '../../testhulp/zaaknummer.testhulp.js';
 import { feitenUitHetFormulier } from '../domain/aanvraagformulier.js';
 import type { Aanvulverzoek, OntvangenStuk } from '../domain/aanvulling.js';
+import type { Betaalopdracht } from '../domain/betaling.js';
 import { centen } from '../domain/centen.js';
+import { leesRekeningnummer, type Rekeningnummer } from '../domain/rekeningnummer.js';
 import type { Beoordeling } from '../domain/beoordeling.js';
 import type { Inkomensdocumentsoort } from '../domain/document.js';
 import type { Ondertekening } from '../domain/inkomensbesluit.js';
@@ -15,6 +17,7 @@ import type { VastgelegdFeit } from '../domain/inkomensfeit.js';
 import { rij, VLIETDORP } from '../domain/parameters.testhulp.js';
 import type { Parameterrij } from '../domain/parameters.js';
 import type { Raadsbesluit } from '../domain/raadsbesluit.js';
+import type { NieuweBetaalopdracht, NieuweBetaalvrijgave } from './betalingopslag.js';
 import type { NieuwInkomensbericht } from './inkomensbericht.js';
 import type { Inkomensaanvraag, Inkomensdocument } from './inkomensopslag.js';
 import type {
@@ -48,6 +51,11 @@ export const bijstandsaanvraag = (id: string, anders: Partial<Inkomensaanvraag> 
   ...anders,
 });
 
+const nummer = leesRekeningnummer('NL91 ABNA 0417 1643 00');
+if (nummer === null) throw new Error('Het synthetische rekeningnummer klopt niet');
+/** Een voorbeeldnummer uit de documentatie van IBAN; van niemand. */
+export const REKENING_VAN_NORA: Rekeningnummer = nummer;
+
 export const FEITEN_VAN_NORA: readonly VastgelegdFeit[] = feitenUitHetFormulier(
   {
     leefvorm: 'alleen',
@@ -77,6 +85,12 @@ export class GeheugenInkomenswerk implements Inkomenswerktransacties {
   besluiten: (Vastgelegd & NieuwInkomensbesluit)[] = [];
   bekendmakingen: (Vastgelegd & NieuweBekendmaking)[] = [];
   draagkracht: (Vastgelegd & NieuwDraagkrachtverbruik)[] = [];
+  /** Per aanvraag; zonder rij geldt het nummer uit het formulier van Nora. */
+  rekeningen: Record<string, Rekeningnummer> = {};
+  betaalopdrachten: NieuweBetaalopdracht[] = [];
+  /** Een nieuw rekeningnummer na het klaarzetten. */
+  betaalrekeningen: { kenmerk: string; volgnummer: number; rekeningnummer: Rekeningnummer; actor: string }[] = [];
+  vrijgaven: NieuweBetaalvrijgave[] = [];
   /** Het laatste nummer uit de reeks; een mislukte transactie geeft het niet terug. */
   kenmerknummer = 0;
   /** Namens wie de gemeente over bijstand besluit; synthetisch. */
@@ -113,6 +127,8 @@ export class GeheugenInkomenswerk implements Inkomenswerktransacties {
       aanvulverzoeken: [...this.aanvulverzoeken],
       ontvangsten: [...this.ontvangsten],
       berichten: [...this.berichten],
+      betaalopdrachten: [...this.betaalopdrachten],
+      vrijgaven: [...this.vrijgaven],
       audit: [...this.audit],
     };
     try {
@@ -143,6 +159,29 @@ export class GeheugenInkomenswerk implements Inkomenswerktransacties {
     ];
   }
 
+  #betaalopdracht(o: NieuweBetaalopdracht): Betaalopdracht {
+    const nieuwer = this.betaalrekeningen.filter((r) => r.kenmerk === o.kenmerk);
+    const rekening = nieuwer.at(-1) ?? { volgnummer: 1, rekeningnummer: o.rekeningnummer };
+    const bij = (b: { aanvraag: string; volgnummer: number }) =>
+      b.aanvraag === o.aanvraag && b.volgnummer === o.besluit;
+    const wie = [
+      ...[...this.beoordelingen, ...this.berekeningen].filter((v) => v.aanvraag === o.aanvraag),
+      ...[...this.concepten, ...this.aanbiedingen, ...this.besluiten].filter(bij),
+      ...nieuwer,
+    ];
+    return {
+      kenmerk: o.kenmerk,
+      aanvraag: o.aanvraag,
+      besluit: o.besluit,
+      bedrag: o.bedrag,
+      naam: o.naam,
+      rekening: { volgnummer: rekening.volgnummer, rekeningnummer: rekening.rekeningnummer },
+      vrijgegeven: this.vrijgaven.some((v) => v.kenmerk === o.kenmerk && v.rekening === rekening.volgnummer),
+      bekendgemaaktOp: this.bekendmakingen.find(bij)?.bekendgemaaktOp ?? null,
+      betrokkenen: [...new Set(wie.map((v) => v.actor))],
+    };
+  }
+
   #opslag(gemeente: GemeenteId): Inkomenswerkopslag {
     const sloten = new Set<string>();
     const vergrendel = async (slot: string) => {
@@ -171,6 +210,7 @@ export class GeheugenInkomenswerk implements Inkomenswerktransacties {
               : null,
           };
         });
+    const vanHier = (id: string) => alles().some((a) => a.id === id);
     return {
       vergrendelTeam: (team) => vergrendel(`team ${team}`),
       vergrendelInwoner: async (persoon) => {
@@ -328,6 +368,24 @@ export class GeheugenInkomenswerk implements Inkomenswerktransacties {
         this.ontvangsten.push({ aanvraag, actor, ...stuk, vastgelegdOp: tijdstip });
       },
       voegBerichtToe: async (bericht) => void this.berichten.push(bericht),
+      rekeningnummer: async (aanvraag) => this.rekeningen[aanvraag] ?? REKENING_VAN_NORA,
+      voegBetaalopdrachtToe: async (opdracht) => {
+        eis(opdracht.aanvraag);
+        if (this.betaalopdrachten.some((o) => o.aanvraag === opdracht.aanvraag)) {
+          throw new Error('een tweede betaalopdracht bij dezelfde aanvraag');
+        }
+        this.betaalopdrachten.push(opdracht);
+      },
+      betaalopdracht: async (kenmerk) => {
+        const gevonden = this.betaalopdrachten.find((o) => o.kenmerk === kenmerk && vanHier(o.aanvraag));
+        return gevonden && this.#betaalopdracht(gevonden);
+      },
+      openBetaalopdrachten: async () =>
+        this.betaalopdrachten.filter((o) => vanHier(o.aanvraag)).map((o) => this.#betaalopdracht(o)),
+      voegBetaalvrijgaveToe: async (vrijgave) => {
+        eis(this.betaalopdrachten.find((o) => o.kenmerk === vrijgave.kenmerk)?.aanvraag ?? '');
+        this.vrijgaven.push(vrijgave);
+      },
       parameters: async () => this.parameters,
       documenten: async (aanvraag) => this.documenten.filter((d) => d.aanvraag === aanvraag),
       schrijfAudit: async (regel) => void this.audit.push({ gemeente, regel }),

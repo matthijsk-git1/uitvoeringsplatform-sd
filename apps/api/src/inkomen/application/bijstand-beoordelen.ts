@@ -106,6 +106,9 @@ export type Standreden =
   | 'besluit vastgesteld'
   | 'nog niet vastgesteld'
   | 'al bekendgemaakt'
+  | 'besluit ontbreekt'
+  | 'rekeningnummer veranderd'
+  | 'al vrijgegeven'
   | NietTeBerekenen['soort'];
 
 /** De aanvraag is niet, of niet meer, zoals het verzoek aanneemt; er is niets opgeslagen. */

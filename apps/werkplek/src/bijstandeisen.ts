@@ -122,6 +122,10 @@ const STAND_PAST_NIET: Readonly<Record<string, string>> = {
   'besluit vastgesteld': 'Het besluit is al vastgesteld.',
   'nog niet vastgesteld': 'Het besluit is nog niet vastgesteld. Daarna kan de brief op de post.',
   'al bekendgemaakt': 'Het besluit is al bekendgemaakt.',
+  'besluit ontbreekt':
+    'Het besluit bij deze betaling is er niet meer. Vraag de beheerder of er een back-up is teruggezet.',
+  'rekeningnummer veranderd': 'Er is intussen een ander rekeningnummer. Bekijk de betaling opnieuw.',
+  'al vrijgegeven': 'De betaling is al vrijgegeven.',
   'berekening nodig': 'Leg eerst een berekening vast.',
   'berekening verouderd': 'De berekening is verouderd. Reken opnieuw en leg de nieuwe vast.',
   'feiten ontbreken': 'Er ontbreken gegevens. Reken opnieuw om te zien welke.',

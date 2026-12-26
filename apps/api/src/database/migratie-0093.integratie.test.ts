@@ -11,6 +11,7 @@ import * as m0096 from './migraties/0096-inkomensbesluit-voorbereiden.js';
 import * as m0097 from './migraties/0097-inkomensbesluit-vaststellen.js';
 import * as m0098 from './migraties/0098-inkomen-draagkracht.js';
 import * as m0099 from './migraties/0099-inkomensbesluit-bekendmaken.js';
+import * as m0100 from './migraties/0100-betaalopdracht.js';
 import type { Schema } from './schema.js';
 
 // Migratie 0093 (R-060, R-063 en R-064 van inkomen; ADR-0047, ADR-0048): beoordelen. Als beheerrol in een transactie die altijd teruggaat (LES-0011).
@@ -178,7 +179,7 @@ describe('migratie 0093: een aanvraag bijzondere bijstand beoordelen', () => {
 
   it('up mag twee keer; down weigert zolang er iets is beoordeeld, en mag daarna twee keer', async () => {
     await inTransactie(async (trx) => {
-      await sql`truncate inkomensaanvraag, draagkrachtperiode cascade`.execute(trx);
+      await sql`truncate inkomensaanvraag, draagkrachtperiode, betaalopdracht cascade`.execute(trx);
       const { aanvraag } = await zetBijstandsaanvraagKlaar(trx, randomUUID());
       await m0093.up(trx);
       await m0093.up(trx);
@@ -186,6 +187,7 @@ describe('migratie 0093: een aanvraag bijzondere bijstand beoordelen', () => {
       expect(await fout(trx, () => m0093.down(trx))).toContain('de tabellen gaan niet weg');
       await sql`truncate inkomensbeoordeling cascade`.execute(trx);
       // Migratie 0096 wijst ernaar, en 0097 naar haar.
+      await m0100.down(trx);
       await m0099.down(trx);
       await m0098.down(trx);
       await m0097.down(trx);

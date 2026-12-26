@@ -141,8 +141,13 @@ export async function zetBijstandsaanvraagKlaar(
 /** Wanneer het besluit van `zetInkomensbesluit` is vastgesteld: 22 februari 2027. */
 export const BESLOTEN_OP = '2027-02-22T10:00:00Z';
 
-/** Een aanvraag met een berekening en een vastgestelde afwijzing. */
-export async function zetInkomensbesluit(trx: Transaction<Schema>, aanvraag: string): Promise<void> {
+/** Een aanvraag met een berekening en een vastgesteld besluit; zonder `bedrag` een afwijzing. */
+export async function zetInkomensbesluit(
+  trx: Transaction<Schema>,
+  aanvraag: string,
+  bedrag: number | null = null,
+): Promise<void> {
+  const kern = { soort: bedrag === null ? 'afwijzing' : 'toekenning', bedrag };
   const vast = { aanvraag, actor: 'u-ivo', tijdstip: BESLOTEN_OP };
   await trx
     .insertInto('inkomensbeoordeling')
@@ -181,9 +186,8 @@ export async function zetInkomensbesluit(trx: Transaction<Schema>, aanvraag: str
     .insertInto('inkomensbesluitconcept')
     .values({
       ...versie,
-      soort: 'afwijzing',
-      bedrag: null,
-      grond: 'draagkracht',
+      ...kern,
+      grond: bedrag === null ? 'draagkracht' : null,
       beoordeling: 1,
       berekening: 1,
       feit: 3,
@@ -203,8 +207,7 @@ export async function zetInkomensbesluit(trx: Transaction<Schema>, aanvraag: str
       volgnummer: 1,
       vorig: null,
       versie: 1,
-      soort: 'afwijzing',
-      bedrag: null,
+      ...kern,
       // Een nummer dat de reeks niet geeft.
       kenmerk: `B-1999-${String(Math.trunc(Math.random() * 1e12)).padStart(12, '0')}`,
       dagtekening: '2027-02-22',
@@ -222,9 +225,31 @@ export async function zetInkomensbesluit(trx: Transaction<Schema>, aanvraag: str
  * auditregel.
  */
 export async function maakInkomenLeeg(trx: Transaction<Schema>): Promise<void> {
-  await sql`truncate inkomensaanvraag, draagkrachtperiode cascade`.execute(trx);
+  await sql`truncate inkomensaanvraag, draagkrachtperiode, betaalopdracht cascade`.execute(trx);
   await trx.updateTable('gemeente_instelling').set({ inkomensteam: null }).execute();
   await sql`delete from teamlid where team in (select id from team where domein = 'inkomen')`.execute(trx);
   await sql`delete from team where domein = 'inkomen'`.execute(trx);
   await sql`delete from audit where objecttype like 'inkomen%'`.execute(trx);
+}
+
+/** Een toekenning van € 196,00 (V-I1), vastgesteld door u-ines en per post bekendgemaakt. */
+export async function zetToekenningBekend(
+  trx: Transaction<Schema>,
+  aanvraag: string,
+  { bekend = true }: { readonly bekend?: boolean } = {},
+): Promise<void> {
+  await zetInkomensbesluit(trx, aanvraag, 19_600);
+  if (!bekend) return;
+  await trx
+    .insertInto('inkomensbekendmaking')
+    .values({
+      aanvraag,
+      volgnummer: 1,
+      kanaal: 'post',
+      bekendgemaakt_op: '2027-02-22',
+      bezwaar_tot: '2027-04-05',
+      actor: 'u-ivo',
+      tijdstip: BESLOTEN_OP,
+    })
+    .execute();
 }

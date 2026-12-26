@@ -84,6 +84,9 @@ export interface Schema {
   inkomensterugsturing: InkomensterugsturingTabel;
   inkomensbekendmaking: InkomensbekendmakingTabel;
   inkomensinstemming: InkomensinstemmingTabel;
+  betaalopdracht: BetaalopdrachtTabel;
+  betaalrekening: BetaalrekeningTabel;
+  betaalvrijgave: BetaalvrijgaveTabel;
   draagkrachtperiode: DraagkrachtperiodeTabel;
   draagkrachtvaststelling: DraagkrachtvaststellingTabel;
   draagkrachtverbruik: DraagkrachtverbruikTabel;
@@ -428,6 +431,39 @@ export interface InkomensfeitTabel {
   /** Intern ID van een persoon of medewerker. */
   vastgelegd_door: ColumnType<string, string, never>;
   vastgelegd_op: ColumnType<Date, string, never>;
+}
+
+/** Een bekendgemaakte toekenning om te betalen (migratie 0100, ADR-0049). Naam en bedrag: nooit loggen (R-072). */
+export interface BetaalopdrachtTabel {
+  /** 32 tekens, willekeurig. */
+  kenmerk: ColumnType<string, string, never>;
+  aanvraag: ColumnType<string, string, never>;
+  /** Het volgnummer van het besluit; zonder verwijzende sleutel. */
+  besluit: ColumnType<number, number, never>;
+  /** In centen. */
+  bedrag: ColumnType<number, number, never>;
+  naam: ColumnType<string, string, never>;
+  actor: ColumnType<string, string, never>;
+  klaargezet_op: ColumnType<Date, string, never>;
+}
+
+/** Het rekeningnummer bij een betaalopdracht; het hoogste volgnummer geldt (migratie 0100). Nooit loggen (R-072). */
+export interface BetaalrekeningTabel {
+  kenmerk: ColumnType<string, string, never>;
+  volgnummer: ColumnType<number, number, never>;
+  rekeningnummer: ColumnType<string, string, never>;
+  actor: ColumnType<string, string, never>;
+  tijdstip: ColumnType<Date, string, never>;
+}
+
+/** Een derde persoon gaf de opdracht vrij, voor één rekening (migratie 0100). */
+export interface BetaalvrijgaveTabel {
+  kenmerk: ColumnType<string, string, never>;
+  /** Het volgnummer van de rekening. */
+  rekening: ColumnType<number, number, never>;
+  actor: ColumnType<string, string, never>;
+  rol: ColumnType<string, string, never>;
+  tijdstip: ColumnType<Date, string, never>;
 }
 
 /** Het rekeningnummer bij een aanvraag; het hoogste volgnummer geldt (migratie 0089). Nooit loggen (R-072). */

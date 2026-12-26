@@ -1,0 +1,160 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { parseGemeente } from '../../gemeente/gemeente.js';
+import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
+import { centen } from '../domain/centen.js';
+import type { Besluitkern } from '../domain/inkomensbesluit.js';
+import { leesRekeningnummer } from '../domain/rekeningnummer.js';
+import { InkomensaanvraagNietGevonden } from './aanvrager.js';
+import { BETALING_VELDEN, BijstandBetalen, zetBetalingKlaar } from './bijstand-betalen.js';
+import { InkomensinvoerGeweigerd, InkomensstandPastNiet } from './bijstand-beoordelen.js';
+import { bijstandsaanvraag, GeheugenInkomenswerk, REKENING_VAN_NORA } from './geheugen-inkomenswerk.testhulp.js';
+import { GeenInkomensrol, type Inkomensmedewerker } from './inkomensmedewerker.js';
+
+// R-069 Een toekenning klaarzetten en vrijgeven (docs/context/inkomen/regels.md; V-I11). Synthetische ID's, en een rekeningnummer uit de documentatie.
+
+const GEMEENTEN = ['vlietdorp', 'heuvelstad'];
+const VLIETDORP = parseGemeente('vlietdorp', GEMEENTEN);
+const NU = '2027-03-01T10:00:00.000Z';
+const KENMERK = '0a1b2c3d00004000800000000000000f';
+const UUID = '0A1B2C3D-0000-4000-8000-00000000000F';
+const TOEKENNING = { soort: 'toekenning', bedrag: centen(19_600) } as Besluitkern;
+
+const wie = (id: string, ...rollen: string[]): Inkomensmedewerker => ({ id, gemeente: VLIETDORP, rollen });
+const UDO = wie('u-udo', 'uitkeringsadministrateur');
+/** Ines mag van haar rollen ook vrijgeven, maar stelde dit besluit vast (V-I11). */
+const INES = wie('u-ines', 'inkomensbesluitvormer', 'uitkeringsadministrateur');
+const IVO = wie('u-ivo', 'inkomensconsulent', 'uitkeringsadministrateur');
+
+const OP_HET_SCHERM = {
+  kenmerk: KENMERK,
+  naam: 'Nora Synthetisch',
+  rekeningnummer: 'NL91ABNA0417164300',
+  bedrag: 19_600,
+  rekening: 1,
+  stand: 'klaargezet',
+  houdtTegen: null,
+};
+
+let opslag: GeheugenInkomenswerk;
+let betalen: BijstandBetalen;
+const audit = () => opslag.audit.map(({ regel: r }) => [r.actor, r.handeling, r.objecttype, r.objectId, r.doel]);
+
+const zetKlaar = (kern: Besluitkern) =>
+  opslag.binnen(VLIETDORP, async (o) => {
+    const aanvraag = bijstandsaanvraag('IA-1');
+    await o.vergrendelAanvraag('IA-1');
+    return zetBetalingKlaar(o, aanvraag, { kern }, { volgnummer: 1, actor: 'u-ines', tijdstip: NU, uuid: UUID });
+  });
+
+beforeEach(async () => {
+  opslag = new GeheugenInkomenswerk();
+  opslag.aanvragen = [{ gemeente: 'vlietdorp', aanvraag: bijstandsaanvraag('IA-1') }];
+  opslag.personen['p-nora'] = { voornamen: 'Nora', achternaam: 'Synthetisch', geboortedatum: '1992-06-15' };
+  const bij = { aanvraag: 'IA-1', volgnummer: 1, tijdstip: NU };
+  opslag.aanbiedingen = [
+    { ...bij, versie: 1, actor: 'u-ivo', ondertekening: { functie: 'Synthetisch', mandaatbesluit: 'Synthetisch' } },
+  ];
+  opslag.besluiten = [
+    { ...bij, versie: 1, actor: 'u-ines', programmaversie: 'proef', rol: 'inkomensbesluitvormer' } as never,
+  ];
+  const op = kalenderdatum('2027-03-01');
+  opslag.bekendmakingen = [
+    { ...bij, actor: 'u-ines', kanaal: 'portaal', bekendgemaaktOp: op, bezwaarTot: kalenderdatum('2027-04-12') },
+  ];
+  betalen = new BijstandBetalen(opslag, () => NU);
+});
+
+describe('klaarzetten', () => {
+  it('geeft een toekenning precies één opdracht, met een kopie van bedrag, naam en rekeningnummer', async () => {
+    expect(await zetKlaar(TOEKENNING)).toBe(KENMERK);
+    expect(opslag.betaalopdrachten).toEqual([
+      {
+        kenmerk: KENMERK,
+        aanvraag: 'IA-1',
+        besluit: 1,
+        bedrag: 19_600,
+        naam: 'Nora Synthetisch',
+        rekeningnummer: REKENING_VAN_NORA,
+        actor: 'u-ines',
+        tijdstip: NU,
+      },
+    ]);
+    await expect(zetKlaar(TOEKENNING)).rejects.toThrow('een tweede betaalopdracht');
+  });
+
+  it('geeft een afwijzing geen opdracht', async () => {
+    expect(await zetKlaar({ soort: 'afwijzing', grond: 'draagkracht' } as Besluitkern)).toBeNull();
+    expect(opslag.betaalopdrachten).toEqual([]);
+  });
+});
+
+describe('vrijgeven', () => {
+  beforeEach(() => zetKlaar(TOEKENNING));
+
+  it('de uitkeringsadministrateur ziet alleen wat een betaling nodig heeft, met een auditregel per opdracht', async () => {
+    const lijst = await betalen.lijst(UDO);
+    expect(lijst).toEqual([OP_HET_SCHERM]);
+    expect(Object.keys(lijst[0] ?? {}).sort()).toEqual([...BETALING_VELDEN].sort());
+    expect(audit()).toEqual([['u-udo', 'raadplegen', 'inkomensbetaling', KENMERK, 'bijstand betalen']]);
+  });
+
+  it('zonder de rol is er geen lijst, en in een andere gemeente is ze leeg', async () => {
+    await expect(betalen.lijst(wie('u-ivo', 'inkomensconsulent'))).rejects.toBeInstanceOf(GeenInkomensrol);
+    expect(await betalen.lijst({ ...UDO, gemeente: parseGemeente('heuvelstad', GEMEENTEN) })).toEqual([]);
+  });
+
+  it('een derde persoon geeft vrij, één keer, en de audit noemt geen bedrag of rekening', async () => {
+    expect(await betalen.geefVrij(UDO, KENMERK, 1)).toEqual({ ...OP_HET_SCHERM, stand: 'vrijgegeven' });
+    expect(opslag.vrijgaven).toEqual([{ kenmerk: KENMERK, rekening: 1, actor: 'u-udo', tijdstip: NU }]);
+    await expect(betalen.geefVrij(UDO, KENMERK, 1)).rejects.toEqual(new InkomensstandPastNiet('al vrijgegeven'));
+    expect(audit().map((r) => r[1])).toEqual(['vrijgeven', 'vrijgeven geweigerd']);
+    expect(JSON.stringify(opslag.audit)).not.toMatch(/19.?600|ABNA|Nora/);
+  });
+
+  it('V-I11 wie voorbereidde of vaststelde geeft niet vrij, wat de rollen ook zijn', async () => {
+    for (const medewerker of [INES, IVO]) {
+      expect(await betalen.lijst(medewerker)).toMatchObject([{ houdtTegen: 'eigen zaak' }]);
+      await expect(betalen.geefVrij(medewerker, KENMERK, 1)).rejects.toEqual(new InkomensinvoerGeweigerd('eigen zaak'));
+      expect(audit().at(-1)).toEqual([
+        medewerker.id,
+        'vrijgeven geweigerd',
+        'inkomensbetaling',
+        KENMERK,
+        'bijstand betalen',
+      ]);
+    }
+    expect(opslag.vrijgaven).toEqual([]);
+  });
+
+  it('een nieuw rekeningnummer laat de vrijgave vervallen; wie het vastlegde, geeft niet vrij', async () => {
+    await betalen.geefVrij(UDO, KENMERK, 1);
+    const rekeningnummer = leesRekeningnummer('NL20INGB0001234567');
+    if (rekeningnummer === null) throw new Error('Synthetisch nummer klopt niet');
+    opslag.betaalrekeningen = [{ kenmerk: KENMERK, volgnummer: 2, rekeningnummer, actor: 'u-iris' }];
+    expect(await betalen.lijst(UDO)).toMatchObject([{ stand: 'klaargezet', rekening: 2, rekeningnummer }]);
+    await expect(betalen.geefVrij(UDO, KENMERK, 1)).rejects.toEqual(
+      new InkomensstandPastNiet('rekeningnummer veranderd'),
+    );
+    await expect(betalen.geefVrij(wie('u-iris', 'uitkeringsadministrateur'), KENMERK, 2)).rejects.toEqual(
+      new InkomensinvoerGeweigerd('eigen zaak'),
+    );
+    expect(await betalen.geefVrij(UDO, KENMERK, 2)).toMatchObject({ stand: 'vrijgegeven' });
+  });
+
+  it('zonder besluit, na een herstel, is er niets vrij te geven', async () => {
+    opslag.bekendmakingen = [];
+    await expect(betalen.geefVrij(UDO, KENMERK, 1)).rejects.toEqual(new InkomensstandPastNiet('besluit ontbreekt'));
+  });
+
+  it('een kenmerk dat niet bestaat, een andere gemeente en een andere rol geven hetzelfde antwoord', async () => {
+    const pogingen: [Inkomensmedewerker, string][] = [
+      [UDO, 'f'.repeat(32)],
+      [{ ...UDO, gemeente: parseGemeente('heuvelstad', GEMEENTEN) }, KENMERK],
+      [wie('u-daan', 'consulent'), KENMERK],
+    ];
+    for (const [medewerker, kenmerk] of pogingen) {
+      await expect(betalen.geefVrij(medewerker, kenmerk, 1)).rejects.toEqual(new InkomensaanvraagNietGevonden());
+      expect(audit().at(-1)?.slice(0, 4)).toEqual([medewerker.id, 'vrijgeven geweigerd', 'inkomensbetaling', kenmerk]);
+    }
+  });
+});

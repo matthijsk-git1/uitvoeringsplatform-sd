@@ -20,7 +20,13 @@ import { InkomensaanvraagNietGevonden } from './application/aanvrager.js';
 import { BijstandAanvullen } from './application/bijstand-aanvullen.js';
 import { BijstandBehandelen } from './application/bijstand-behandelen.js';
 import { BijstandBerekenen } from './application/bijstand-berekenen.js';
-import { BijstandBeoordelen, DraagkrachtVeranderd, InkomensstandPastNiet } from './application/bijstand-beoordelen.js';
+import {
+  BijstandBeoordelen,
+  DraagkrachtVeranderd,
+  InkomensinvoerGeweigerd,
+  InkomensstandPastNiet,
+} from './application/bijstand-beoordelen.js';
+import { BijstandBetalen } from './application/bijstand-betalen.js';
 import { BijstandInstemmen, InstemmenPastNiet } from './application/bijstand-instemmen.js';
 import { BijstandsbesluitVersturen } from './application/bijstandsbesluit-versturen.js';
 import { EigenBijstandsaanvragen } from './application/eigen-bijstandsaanvragen.js';
@@ -605,6 +611,17 @@ describe('bijzondere bijstand verdelen en behandelen op een echte database', () 
         );
         nora = { id: `sub-${persoon}`, gemeente: VLIETDORP, rollen: ['inwoner'], bsn: parseBsn(nummer) };
         instemmen = new BijstandInstemmen(new InkomensOpslag(databases), () => nu);
+        await beheer
+          .insertInto('inkomensrekening')
+          .values({
+            aanvraag,
+            volgnummer: 1,
+            rekeningnummer: 'NL91ABNA0417164300',
+            herkomst: 'inwoner',
+            vastgelegd_door: persoon,
+            vastgelegd_op: '2027-02-08T09:15:00Z',
+          })
+          .execute();
       });
       const bekendmakingen = () =>
         beheer
@@ -624,21 +641,10 @@ describe('bijzondere bijstand verdelen en behandelen op een echte database', () 
         await biedAan();
         const { kenmerk } = await besluiten.stelVast(INES, aanvraag, 1);
         expect([await bekendmakingen(), await berichten()]).toEqual([[], []]);
-        await beheer
-          .insertInto('inkomensrekening')
-          .values({
-            aanvraag,
-            volgnummer: 1,
-            rekeningnummer: 'NL91ABNA0417164300',
-            herkomst: 'inwoner',
-            vastgelegd_door: persoon,
-            vastgelegd_op: '2027-02-08T09:15:00Z',
-          })
-          .execute();
         const eigen = new EigenBijstandsaanvragen(new InkomensOpslag(databases), () => nu);
         expect(await eigen.inzien(nora, aanvraag)).toMatchObject({ beslotenOp: null, besluiten: [] });
 
-        const versturen = new BijstandsbesluitVersturen(new InkomenswerkOpslag(databases), () => nu);
+        const versturen = new BijstandsbesluitVersturen(new InkomenswerkOpslag(databases), () => nu, randomUUID);
         const uitkomsten = await Promise.allSettled(
           Array.from({ length: 5 }, () => versturen.legVerzendingVast(IVO, aanvraag, '2027-02-22')),
         );
@@ -663,6 +669,33 @@ describe('bijzondere bijstand verdelen en behandelen op een echte database', () 
         expect(await berichten()).toEqual([{ soort: 'besluit', besluit: 1, datum: '2027-04-05' }]);
         const postvak = new Inkomensberichten(new InkomensOpslag(databases));
         expect(await postvak.lijst(nora)).toMatchObject([{ aanvraag, soort: 'besluit' }]);
+      });
+
+      it('R-069: de toekenning staat meteen klaar; vijf keer tegelijk vrijgeven is één keer, en niet door wie eraan werkte', async () => {
+        await biedAan();
+        await instemmen.stemIn(nora, aanvraag);
+        await besluiten.stelVast(INES, aanvraag, 1);
+        const betalen = new BijstandBetalen(new InkomenswerkOpslag(databases), () => nu);
+        const ROL = 'uitkeringsadministrateur';
+        const UDO: Inkomensmedewerker = { ...INES, id: `u-udo-${persoon}`, rollen: [ROL] };
+        const { kenmerk } = await beheer
+          .selectFrom('betaalopdracht')
+          .select('kenmerk')
+          .where('aanvraag', '=', aanvraag)
+          .executeTakeFirstOrThrow();
+        const staat = async () => (await betalen.lijst(UDO)).find((b) => b.kenmerk === kenmerk);
+        expect(await staat()).toMatchObject({ rekening: 1, stand: 'klaargezet', houdtTegen: null });
+        for (const medewerker of [INES, IVO]) {
+          await expect(betalen.geefVrij({ ...medewerker, rollen: [ROL] }, kenmerk, 1)).rejects.toEqual(
+            new InkomensinvoerGeweigerd('eigen zaak'),
+          );
+        }
+        const uitkomsten = await Promise.allSettled(Array.from({ length: 5 }, () => betalen.geefVrij(UDO, kenmerk, 1)));
+        expect(uitkomsten.filter((u) => u.status === 'fulfilled')).toHaveLength(1);
+        expect(uitkomsten.find((u) => u.status === 'rejected')?.reason).toEqual(
+          new InkomensstandPastNiet('al vrijgegeven'),
+        );
+        expect(await staat()).toMatchObject({ stand: 'vrijgegeven' });
       });
 
       it('instemmen en vaststellen tegelijk: het portaal met een bericht, of de post zonder instemming', async () => {

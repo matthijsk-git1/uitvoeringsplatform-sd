@@ -19,13 +19,21 @@ import { parseGemeente } from '../../../gemeente/gemeente.js';
 import { BijstandAanvullen } from '../../application/bijstand-aanvullen.js';
 import { BijstandBehandelen } from '../../application/bijstand-behandelen.js';
 import { BijstandBeoordelen } from '../../application/bijstand-beoordelen.js';
+import { BijstandBetalen } from '../../application/bijstand-betalen.js';
 import { BijstandBerekenen } from '../../application/bijstand-berekenen.js';
 import { Bijstandsbesluiten } from '../../application/bijstandsbesluiten.js';
 import { BijstandsbesluitVoorbereiden } from '../../application/bijstandsbesluit-voorbereiden.js';
 import { BijstandsbesluitVersturen } from '../../application/bijstandsbesluit-versturen.js';
-import { bijstandsaanvraag, GeheugenInkomenswerk } from '../../application/geheugen-inkomenswerk.testhulp.js';
+import {
+  bijstandsaanvraag,
+  GeheugenInkomenswerk,
+  REKENING_VAN_NORA,
+} from '../../application/geheugen-inkomenswerk.testhulp.js';
 import type { Inkomenswerktransacties } from '../../application/inkomenswerkopslag.js';
 import { InkomenswerkVerdelen } from '../../application/inkomenswerk-verdelen.js';
+import { kalenderdatum } from '../../../kalender/domain/kalenderdatum.js';
+import { centen } from '../../domain/centen.js';
+import { InkomenBetalingenController } from './inkomen-betalingen.controller.js';
 import { InkomenWerkplekController } from './inkomen-werkplek.controller.js';
 
 // De routes van Inkomen in de werkplek over HTTP (R-072 van inkomen), met de echte guards en tokencontrole en de opslag in het geheugen. De negatieve
@@ -39,19 +47,20 @@ const transacties: Inkomenswerktransacties = { binnen: (gemeente, werk) => opsla
 const inhoud = new GeheugenInhoudsopslag();
 
 @Module({
-  controllers: [InkomenWerkplekController],
+  controllers: [InkomenWerkplekController, InkomenBetalingenController],
   providers: [
     { provide: BijstandBehandelen, useValue: new BijstandBehandelen(transacties, inhoud, () => NU) },
     { provide: InkomenswerkVerdelen, useValue: new InkomenswerkVerdelen(transacties, () => NU) },
     { provide: BijstandBeoordelen, useValue: new BijstandBeoordelen(transacties, () => NU) },
     { provide: BijstandAanvullen, useValue: new BijstandAanvullen(transacties, () => NU, randomUUID) },
+    { provide: BijstandBetalen, useValue: new BijstandBetalen(transacties, () => NU) },
     { provide: BijstandBerekenen, useValue: new BijstandBerekenen(transacties, () => NU) },
     { provide: BijstandsbesluitVoorbereiden, useValue: new BijstandsbesluitVoorbereiden(transacties, () => NU) },
     {
       provide: Bijstandsbesluiten,
       useValue: new Bijstandsbesluiten(transacties, new GeheugenInhoudsopslag(), () => NU, 'proefversie', randomUUID),
     },
-    { provide: BijstandsbesluitVersturen, useValue: new BijstandsbesluitVersturen(transacties, () => NU) },
+    { provide: BijstandsbesluitVersturen, useValue: new BijstandsbesluitVersturen(transacties, () => NU, randomUUID) },
   ],
 })
 class TestModule {}
@@ -384,6 +393,8 @@ describe('bijzondere bijstand in de werkplek, over HTTP', () => {
       expect((await vraag('/aanvragen/IA-1/besluit', bearer, concept, 'PUT')).status).toBe(404);
       const verzending = await vraag('/aanvragen/IA-1/besluit/verzending', bearer, { dag: '2027-02-22' });
       expect(verzending.status).toBe(404);
+      expect((await vraag('/betalingen', bearer)).status).toBe(403);
+      expect((await vraag(`/betalingen/${'f'.repeat(32)}/vrijgeven`, bearer, { rekening: 1 })).status).toBe(404);
       expect((await vraag('/besluiten', bearer)).status).toBe(403);
       expect((await vraag('/besluiten/IA-1', bearer)).status).toBe(404);
       expect((await vraag('/besluiten/IA-1/documenten/ID-1', bearer)).status).toBe(404);
@@ -393,5 +404,37 @@ describe('bijzondere bijstand in de werkplek, over HTTP', () => {
       expect((await vraag('/aanvragen/IA-1/berekening', bearer, { gezien: 0, bijstand: 0 })).status).toBe(404);
     }
     expect([opslag.meldingen, opslag.aanvulverzoeken]).toEqual([[], []]);
+  });
+
+  it('R-069: de uitkeringsadministrateur geeft een betaling vrij; een verzoek dat niet klopt geeft 400, een eigen zaak 422', async () => {
+    const kenmerk = 'a'.repeat(32);
+    const udo = await token('u-udo', ['uitkeringsadministrateur']);
+    const bij = { aanvraag: 'IA-1', volgnummer: 1, actor: 'u-ines', tijdstip: NU };
+    opslag.betaalopdrachten = [
+      {
+        kenmerk,
+        aanvraag: 'IA-1',
+        besluit: 1,
+        bedrag: centen(19_600),
+        naam: 'Nora Synthetisch',
+        rekeningnummer: REKENING_VAN_NORA,
+        actor: 'u-ines',
+        tijdstip: NU,
+      },
+    ];
+    const [bekendgemaaktOp, bezwaarTot] = [kalenderdatum('2027-02-22'), kalenderdatum('2027-04-05')];
+    opslag.bekendmakingen = [{ ...bij, kanaal: 'portaal', bekendgemaaktOp, bezwaarTot }];
+    opslag.besluiten = [{ ...bij, versie: 1 } as never];
+
+    expect(await vraag('/betalingen', udo)).toMatchObject({ status: 200, body: [{ kenmerk, stand: 'klaargezet' }] });
+    const geefVrij = async (bearer: string, body: unknown) => vraag(`/betalingen/${kenmerk}/vrijgeven`, bearer, body);
+    for (const body of [{}, { rekening: 0 }, { rekening: 1, bedrag: 19_600 }]) {
+      expect((await geefVrij(udo, body)).status).toBe(400);
+    }
+    const eigen = await token('u-ines', ['inkomensbesluitvormer', 'uitkeringsadministrateur']);
+    expect(await geefVrij(eigen, { rekening: 1 })).toMatchObject({ status: 422, body: { reden: 'eigen zaak' } });
+    expect((await geefVrij(udo, { rekening: 2 })).status).toBe(409);
+    expect(await geefVrij(udo, { rekening: 1 })).toMatchObject({ status: 200, body: { stand: 'vrijgegeven' } });
+    expect(await geefVrij(udo, { rekening: 1 })).toMatchObject({ status: 409, body: { reden: 'al vrijgegeven' } });
   });
 });

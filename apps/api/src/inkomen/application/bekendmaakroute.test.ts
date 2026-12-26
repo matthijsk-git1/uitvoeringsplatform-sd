@@ -26,6 +26,7 @@ const VLIETDORP = parseGemeente('vlietdorp', ['vlietdorp', 'heuvelstad']);
 const IVO: Inkomensmedewerker = { id: 'u-ivo', gemeente: VLIETDORP, rollen: ['inkomensconsulent'] };
 const INES: Inkomensmedewerker = { id: 'u-ines', gemeente: VLIETDORP, rollen: ['inkomensbesluitvormer'] };
 const INGESTEMD = '2027-02-08T09:15:00.000Z';
+const KENMERK = '0a1b2c3d00004000800000000000000f';
 const MOTIVERING = 'De Raad legde een toevoeging en een eigen bijdrage op.';
 
 let nu: string;
@@ -76,7 +77,11 @@ beforeEach(() => {
   nu = '2027-02-22T10:00:00.000Z';
   opslag = new GeheugenInkomenswerk();
   voorbereiden = new BijstandsbesluitVoorbereiden(opslag, () => nu);
-  versturen = new BijstandsbesluitVersturen(opslag, () => nu);
+  versturen = new BijstandsbesluitVersturen(
+    opslag,
+    () => nu,
+    () => KENMERK,
+  );
   besluiten = new Bijstandsbesluiten(
     opslag,
     new GeheugenInhoudsopslag(),
@@ -102,8 +107,9 @@ describe('een besluit bekendmaken (R-068)', () => {
         inhoud: { ...vast, volgnummer: 1, motivering: MOTIVERING, kern: { soort: 'toekenning', bedrag: 4_996 } },
       },
     ]);
-    expect(audit().slice(-2)).toEqual([
+    expect(audit().slice(-3)).toEqual([
       ['bekendmaken', 'inkomensbesluit', 'IA-1/1'],
+      ['klaarzetten', 'inkomensbetaling', 'ib1'],
       ['vaststellen', 'inkomensbesluit', 'IA-1/1'],
     ]);
     expect(await voorbereiden.inzien(IVO, 'IA-1')).toMatchObject({
@@ -137,7 +143,12 @@ describe('een besluit bekendmaken (R-068)', () => {
       tekst: { kenmerk: 'B-2027-000001', dagtekening: '2027-02-22' },
       bekendmaking: { kanaal: 'post', bekendgemaaktOp: '2027-02-23', bezwaarTot: '2027-04-06' },
     });
-    expect(audit().at(-1)).toEqual(['verzending vastleggen', 'inkomensbesluit', 'IA-1/1']);
+    // De toekenning staat meteen klaar om te betalen (R-069), en niet eerder dan nu.
+    expect(audit().slice(-2)).toEqual([
+      ['verzending vastleggen', 'inkomensbesluit', 'IA-1/1'],
+      ['klaarzetten', 'inkomensbetaling', KENMERK],
+    ]);
+    expect(opslag.betaalopdrachten).toMatchObject([{ kenmerk: KENMERK, aanvraag: 'IA-1', besluit: 1, bedrag: 4_996 }]);
     expect(opslag.berichten).toEqual([]);
     await expect(versturen.legVerzendingVast(IVO, 'IA-1', '2027-02-24')).rejects.toEqual(pastNiet('al bekendgemaakt'));
   });

@@ -1,16 +1,4 @@
-import {
-  BadRequestException,
-  Body,
-  Controller,
-  Get,
-  HttpCode,
-  Inject,
-  Param,
-  Post,
-  Put,
-  Res,
-  type StreamableFile,
-} from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Inject, Param, Post, Put, Res, type StreamableFile } from '@nestjs/common';
 import { z } from 'zod';
 import { HuidigeGebruiker, Rollen, ToegangInUseCase } from '../../../authenticatie/decorators.js';
 import type { Gebruiker } from '../../../authenticatie/token-controle.js';
@@ -46,7 +34,7 @@ import { INKOMENSDOCUMENTSOORTEN } from '../../domain/document.js';
 import { TOEVOEGINGSOORTEN } from '../../domain/raadsbesluit.js';
 import { LEEFVORMEN } from '../../domain/route.js';
 import type { Inkomensstand } from '../../domain/toewijzen.js';
-import { leesId, metHttpFout } from './inkomen-verzoek.js';
+import { lees, leesId, metHttpFout } from './inkomen-verzoek.js';
 
 const toewijsSchema = z.strictObject({
   van: z.string().min(1).max(64).nullable(),
@@ -132,13 +120,6 @@ const aanvulSchema = z.strictObject({ stukken: z.array(soort).max(INKOMENSDOCUME
 const ontvangstSchema = z.strictObject({ soort, ontvangenOp: datum });
 
 const meldingSchema = z.strictObject({ gemeldOp: datum, reden: tekst });
-
-/** Zonder de waarde: die kan een bedrag of een kenmerk zijn (R-072). */
-function lees<T>(schema: z.ZodType<T>, body: unknown): T {
-  const invoer = schema.safeParse(body);
-  if (!invoer.success) throw new BadRequestException('Ongeldig verzoek');
-  return invoer.data;
-}
 
 /**
  * Bijzondere bijstand in de werkplek (R-063 en R-072 van inkomen; ADR-0050). De lijsten eisen de rol (403). Op één aanvraag beslist de use case, zodat

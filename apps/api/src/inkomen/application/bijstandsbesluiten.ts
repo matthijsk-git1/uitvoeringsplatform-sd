@@ -18,6 +18,7 @@ import {
 } from './bijstand-behandelen.js';
 import { DraagkrachtVeranderd, InkomensinvoerGeweigerd, InkomensstandPastNiet } from './bijstand-beoordelen.js';
 import { DRAAGKRACHT } from './bijstand-berekenen.js';
+import { BETALING, zetBetalingKlaar } from './bijstand-betalen.js';
 import { type Werkuitkomst, werkOnderLock } from './eigen-aanvraag.js';
 import {
   BESLUIT,
@@ -114,7 +115,7 @@ export class Bijstandsbesluiten {
     private readonly nu: () => string,
     /** Welke versie van het programma draait; komt bij het besluit te staan (AUD-073). */
     private readonly programmaversie: string,
-    /** Willekeurig: het ID van het bericht staat in de link van de mail. */
+    /** Een willekeurige UUID: het ID van het bericht staat in de link van de mail, en het kenmerk van een betaling is niet te raden. */
     private readonly nieuwId: () => string,
   ) {}
 
@@ -207,6 +208,10 @@ export class Bijstandsbesluiten {
           toegankelijkOp: tijdstip,
         });
         await opslag.schrijfAudit(this.#regel(besluitvormer, 'bekendmaken', `${id}/${EERSTE_BESLUIT}`));
+        const betaling = await zetBetalingKlaar(opslag, aanvraag, besluit, { ...vastgelegd, uuid: this.nieuwId() });
+        if (betaling !== null) {
+          await opslag.schrijfAudit(auditregelVanMedewerker(besluitvormer, 'klaarzetten', betaling, DOEL, BETALING));
+        }
         return { klaar: { id, kenmerk, dagtekening, bezwaarTot } };
       },
     );

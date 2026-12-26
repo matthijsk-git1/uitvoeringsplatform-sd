@@ -30,6 +30,7 @@ import {
   verwerkCorrectie,
 } from './bff/verslag';
 import { dagInNederland, tijdstip } from './opmaak';
+import { Opslagbalk, Schrijfindeling } from './Schrijfscherm';
 import {
   type Afhandeling,
   Correcties,
@@ -563,6 +564,21 @@ export function VerslagScherm({ id, peildatum }: { id: string; peildatum: string
     focusNa(...focus);
   }
 
+  const opslaguitkomst = (
+    <>
+      {bericht?.soort === 'fout' && (
+        <Mededeling soort="fout" rol="alert">
+          {bericht.tekst}
+        </Mededeling>
+      )}
+      <div role="status">
+        {bericht?.soort === 'opgeslagen' && <Mededeling soort="info">Het concept is opgeslagen.</Mededeling>}
+      </div>
+    </>
+  );
+  const deeluitkomst = <Uitkomst bericht={deelbericht} id={GELUKT} />;
+  const correctieuitkomst = <Uitkomst bericht={correctiebericht} id={AFGEHANDELD} />;
+
   return (
     <>
       <WmoZaakkop
@@ -590,128 +606,132 @@ export function VerslagScherm({ id, peildatum }: { id: string; peildatum: string
         </Mededeling>
       )}
       {stand.soort === 'gevonden' && (
-        <form onSubmit={(e) => void opslaan(e)} noValidate>
-          <Kopgegevens verslag={stand.verslag} opSlot={opSlot} />
-          {stand.verslag.onderwerpen.map((o) => (
-            <OnderwerpVelden
-              key={o.letter}
-              onderwerp={o}
-              invoer={stand.invoer[o.letter]}
-              alleenLezen={alleenLezen}
-              opSlot={opSlot}
-              leeg={leeg.includes(o.letter)}
-              ongeldig={ongeldig === o.letter}
-              onWijzig={(wijziging) => wijzig(o.letter, wijziging)}
+        <Schrijfindeling
+          ernaast={
+            <>
+              <Verslagstand verslag={stand.verslag} />
+              {/* Delen alleen zolang het een concept is; daarna komt een nieuwe versie alleen met een correctie (R-014). */}
+              {!nieuw && stand.verslag.status === 'concept' && (
+                <Kaart titel="Delen met de inwoner">
+                  <Paragraph>
+                    Delen verstrekt het opgeslagen verslag aan de inwoner: die leest het daarna in het portaal. Delen
+                    kan niet worden teruggedraaid; een nieuwe versie komt er alleen met een correctieverzoek van de
+                    inwoner.
+                  </Paragraph>
+                  {delenstap === 'bevestigen' ? (
+                    <Bevestiging
+                      kop="Het opgeslagen verslag delen?"
+                      niveau={3}
+                      ja="Ja, delen"
+                      bezig={bezig}
+                      onJa={() => void deel()}
+                      onAnnuleren={annuleer}
+                    >
+                      De inwoner leest het daarna in het portaal. Delen kan niet worden teruggedraaid; wat nog niet is
+                      opgeslagen, gaat niet mee.
+                    </Bevestiging>
+                  ) : (
+                    <Paragraph>
+                      <Button id={DELEN_KNOP} purpose="secondary" disabled={bezig} onClick={vraagOmTeDelen}>
+                        Delen met de inwoner
+                      </Button>
+                    </Paragraph>
+                  )}
+                </Kaart>
+              )}
+              {deeluitkomst}
+            </>
+          }
+        >
+          <form onSubmit={(e) => void opslaan(e)} noValidate>
+            <Inleiding verslag={stand.verslag} opSlot={opSlot} />
+            {stand.verslag.onderwerpen.map((o) => (
+              <OnderwerpVelden
+                key={o.letter}
+                onderwerp={o}
+                invoer={stand.invoer[o.letter]}
+                alleenLezen={alleenLezen}
+                opSlot={opSlot}
+                leeg={leeg.includes(o.letter)}
+                ongeldig={ongeldig === o.letter}
+                onWijzig={(wijziging) => wijzig(o.letter, wijziging)}
+              />
+            ))}
+            {nieuw && (
+              <ConceptVergelijken
+                velden={nieuw.onderwerpen.flatMap((o) => {
+                  const eigen = stand.invoer[o.letter];
+                  const naam = 'Onderwerp ' + o.letter;
+                  return [
+                    { naam: naam + ' – inhoud', eigen: eigen.inhoud, actueel: o.inhoud ?? '' },
+                    {
+                      naam: naam + ' – niet van toepassing',
+                      eigen: eigen.nietVanToepassing ? 'Ja' : 'Nee',
+                      actueel: o.nietVanToepassingReden === null ? 'Nee' : 'Ja',
+                    },
+                    {
+                      naam: naam + ' – reden',
+                      eigen: eigen.nietVanToepassing ? eigen.reden : '',
+                      actueel: o.nietVanToepassingReden ?? '',
+                    },
+                    { naam: naam + ' – herkomst', eigen: eigen.herkomst, actueel: o.herkomst ?? '' },
+                  ];
+                })}
+                hervat={naHetDelen(nieuw) && !heeftOpenVerzoek(nieuw) ? undefined : () => gaVerder(nieuw, true)}
+                overnemen={() => gaVerder(nieuw, false)}
+              />
+            )}
+            {opSlot ? (
+              opslaguitkomst
+            ) : (
+              <Opslagbalk opgeslagenOp={stand.verslag.bijgewerkt} gewijzigd={wijzigingen} uitkomst={opslaguitkomst}>
+                <Button purpose="primary" type="submit" disabled={bezig || !!nieuw}>
+                  Opslaan
+                </Button>
+              </Opslagbalk>
+            )}
+          </form>
+        </Schrijfindeling>
+      )}
+      {/* Over de volle breedte: een tabel met versies past niet naast de stand. */}
+      {stand.soort === 'gevonden' && (
+        <>
+          {stand.verslag.versies.length > 0 && <MetDeInwoner melding={id} verslag={stand.verslag} />}
+          {verzoekenVan(stand.verslag).length > 0 && (
+            <Correcties
+              verslag={stand.verslag}
+              afhandeling={afhandeling}
+              bezig={bezig || !!nieuw}
+              onBegin={beginAfhandeling}
+              onAnnuleren={annuleerAfhandeling}
+              onVerwerken={(verzoek) => void verwerk(verzoek)}
+              onUitleg={(uitleg) => zetAfhandeling((huidig) => huidig && { ...huidig, uitleg })}
+              onNietOvernemen={(verzoek) => void neemNietOver(verzoek)}
             />
-          ))}
-          {bericht?.soort === 'fout' && (
-            <Mededeling soort="fout" rol="alert">
+          )}
+        </>
+      )}
+      {/* Lukt het opnieuw ophalen niet, dan staat het verslag er niet meer, maar wat er gebeurde wel. */}
+      {stand.soort !== 'gevonden' && deeluitkomst}
+      {correctieuitkomst}
+    </>
+  );
+}
+
+/** Wat het delen of afhandelen opleverde; bij gelukt gaat de focus naar `id`. */
+function Uitkomst({ bericht, id }: { bericht: Deelbericht | Correctiebericht; id: string }) {
+  return (
+    <>
+      {bericht?.soort === 'fout' && (
+        <Mededeling soort="fout" rol="alert">
+          {bericht.tekst}
+        </Mededeling>
+      )}
+      <div role="status">
+        {bericht?.soort === 'gelukt' && (
+          <Mededeling soort="info">
+            <p id={id} tabIndex={-1}>
               {bericht.tekst}
-            </Mededeling>
-          )}
-          <div role="status">
-            {bericht?.soort === 'opgeslagen' && <Mededeling soort="info">Het concept is opgeslagen.</Mededeling>}
-          </div>
-          {nieuw && (
-            <ConceptVergelijken
-              velden={nieuw.onderwerpen.flatMap((o) => {
-                const eigen = stand.invoer[o.letter];
-                const naam = 'Onderwerp ' + o.letter;
-                return [
-                  { naam: naam + ' – inhoud', eigen: eigen.inhoud, actueel: o.inhoud ?? '' },
-                  {
-                    naam: naam + ' – niet van toepassing',
-                    eigen: eigen.nietVanToepassing ? 'Ja' : 'Nee',
-                    actueel: o.nietVanToepassingReden === null ? 'Nee' : 'Ja',
-                  },
-                  {
-                    naam: naam + ' – reden',
-                    eigen: eigen.nietVanToepassing ? eigen.reden : '',
-                    actueel: o.nietVanToepassingReden ?? '',
-                  },
-                  { naam: naam + ' – herkomst', eigen: eigen.herkomst, actueel: o.herkomst ?? '' },
-                ];
-              })}
-              hervat={naHetDelen(nieuw) && !heeftOpenVerzoek(nieuw) ? undefined : () => gaVerder(nieuw, true)}
-              overnemen={() => gaVerder(nieuw, false)}
-            />
-          )}
-          {!opSlot && (
-            <Paragraph>
-              <Button purpose="primary" type="submit" disabled={bezig || !!nieuw}>
-                Opslaan
-              </Button>
-            </Paragraph>
-          )}
-        </form>
-      )}
-      {stand.soort === 'gevonden' && stand.verslag.versies.length > 0 && (
-        <MetDeInwoner melding={id} verslag={stand.verslag} />
-      )}
-      {stand.soort === 'gevonden' && verzoekenVan(stand.verslag).length > 0 && (
-        <Correcties
-          verslag={stand.verslag}
-          afhandeling={afhandeling}
-          bezig={bezig || !!nieuw}
-          onBegin={beginAfhandeling}
-          onAnnuleren={annuleerAfhandeling}
-          onVerwerken={(verzoek) => void verwerk(verzoek)}
-          onUitleg={(uitleg) => zetAfhandeling((huidig) => huidig && { ...huidig, uitleg })}
-          onNietOvernemen={(verzoek) => void neemNietOver(verzoek)}
-        />
-      )}
-      {correctiebericht?.soort === 'fout' && (
-        <Mededeling soort="fout" rol="alert">
-          {correctiebericht.tekst}
-        </Mededeling>
-      )}
-      <div role="status">
-        {correctiebericht?.soort === 'gelukt' && (
-          <Mededeling soort="info">
-            <p id={AFGEHANDELD} tabIndex={-1}>
-              {correctiebericht.tekst}
-            </p>
-          </Mededeling>
-        )}
-      </div>
-      {/* Delen alleen zolang het een concept is; daarna komt een nieuwe versie alleen met een correctie (R-014). */}
-      {stand.soort === 'gevonden' && !nieuw && stand.verslag.status === 'concept' && (
-        <Kaart titel="Delen met de inwoner">
-          <Paragraph>
-            Delen verstrekt het opgeslagen verslag aan de inwoner: die leest het daarna in het portaal. Delen kan niet
-            worden teruggedraaid; een nieuwe versie komt er alleen met een correctieverzoek van de inwoner.
-          </Paragraph>
-          {delenstap === 'bevestigen' ? (
-            <Bevestiging
-              kop="Het opgeslagen verslag delen?"
-              niveau={3}
-              ja="Ja, delen"
-              bezig={bezig}
-              onJa={() => void deel()}
-              onAnnuleren={annuleer}
-            >
-              De inwoner leest het daarna in het portaal. Delen kan niet worden teruggedraaid; wat nog niet is
-              opgeslagen, gaat niet mee.
-            </Bevestiging>
-          ) : (
-            <Paragraph>
-              <Button id={DELEN_KNOP} purpose="secondary" disabled={bezig} onClick={vraagOmTeDelen}>
-                Delen met de inwoner
-              </Button>
-            </Paragraph>
-          )}
-        </Kaart>
-      )}
-      {deelbericht?.soort === 'fout' && (
-        <Mededeling soort="fout" rol="alert">
-          {deelbericht.tekst}
-        </Mededeling>
-      )}
-      <div role="status">
-        {deelbericht?.soort === 'gelukt' && (
-          <Mededeling soort="info">
-            <p id={GELUKT} tabIndex={-1}>
-              {deelbericht.tekst}
             </p>
           </Mededeling>
         )}
@@ -892,11 +912,12 @@ function foutbij(
   }
 }
 
-function Kopgegevens({ verslag, opSlot }: { verslag: Verslag; opSlot: boolean }) {
+/** Of het verslag is gedeeld, en wanneer het voor het laatst is opgeslagen. */
+function Verslagstand({ verslag }: { verslag: Verslag }) {
   // De laatste versie die de inwoner kreeg; alle versies staan in het blok "Met de inwoner".
   const laatste = verslag.versies.find((v) => v.status === 'verstrekt');
   return (
-    <>
+    <Kaart titel="Stand">
       <dl className="uitvoeringsplatform-gegevens">
         <dt>Status van het verslag</dt>
         <dd>{verslag.status === 'concept' ? 'concept, nog niet gedeeld met de inwoner' : 'gedeeld met de inwoner'}</dd>
@@ -911,6 +932,13 @@ function Kopgegevens({ verslag, opSlot }: { verslag: Verslag; opSlot: boolean })
         <dt>Laatst opgeslagen</dt>
         <dd>{verslag.bijgewerkt === null ? 'nog niet' : tijdstip(verslag.bijgewerkt)}</dd>
       </dl>
+    </Kaart>
+  );
+}
+
+function Inleiding({ verslag, opSlot }: { verslag: Verslag; opSlot: boolean }) {
+  return (
+    <>
       <Paragraph>
         Per onderwerp dat de wet noemt (Wmo 2015, art. 2.3.2 lid 4): wat het onderzoek opleverde, of dat het niet van
         toepassing is en waarom, en waar het vandaan komt. De inwoner ziet het concept niet.

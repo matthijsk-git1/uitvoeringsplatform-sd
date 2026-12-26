@@ -142,12 +142,11 @@ export const biedConceptAan: Handeling<'biedConceptAan'> = async (ingelogd, meld
   throw new Error(`Aanbieden: ${zin}`);
 };
 
-/** De kaart Stand: de stand in woorden, en de reden als het concept is teruggestuurd. */
+/** De kaart Stand: de stand in woorden. Is het concept teruggestuurd, dan staat de reden in het blok Eerst nodig. */
 async function leesStand(pagina: Page): Promise<{ stand: string | null; teruggestuurdMet: string | null }> {
   const kaart = pagina.getByRole('region', { name: 'Stand' });
   await kaart.waitFor();
-  const alineas = (await kaart.getByRole('paragraph').allInnerTexts()).map((a) => a.trim());
-  const zin = alineas[0] ?? '';
+  const zin = (await kaart.getByRole('paragraph').first().innerText()).trim();
   const stand = zin.startsWith('Er is nog geen concept')
     ? null
     : zin.startsWith('Concept (')
@@ -164,9 +163,14 @@ async function leesStand(pagina: Page): Promise<{ stand: string | null; terugges
                 ? 'bekendgemaakt'
                 : undefined;
   if (stand === undefined) throw new Error(`Een onbekende stand op Besluit voorbereiden: ${zin}`);
-  // De reden staat in de alinea na "Reden van het terugsturen, op …:".
-  const kop = alineas.findIndex((a) => a.startsWith('Reden van het terugsturen'));
-  return { stand, teruggestuurdMet: stand === 'teruggestuurd' && kop >= 0 ? (alineas[kop + 1] ?? null) : null };
+  if (stand !== 'teruggestuurd') return { stand, teruggestuurdMet: null };
+  const punt = pagina
+    .getByRole('region', { name: 'Eerst nodig' })
+    .getByRole('listitem')
+    .filter({ hasText: 'teruggestuurd na de toets.' });
+  // Na de naam van het punt de reden, en daaronder wat de consulent doet.
+  const reden = /teruggestuurd na de toets\.\s*([\s\S]+?)\s*Pas het concept aan/.exec(await punt.innerText());
+  return { stand, teruggestuurdMet: reden?.[1] ?? null };
 }
 
 export const conceptbeschikking: Handeling<'conceptbeschikking'> = async (ingelogd, melding) => {

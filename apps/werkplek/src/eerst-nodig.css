@@ -75,3 +75,8 @@
   border-radius: var(--uitvoeringsplatform-kaart-radius);
   background-color: var(--uitvoeringsplatform-color-oppervlak);
 }
+
+/* Wat een ander schreef, op een eigen regel: het hoeft niet met een punt te eindigen. */
+.eerstnodig__tekst .uitvoeringsplatform-vrije-tekst {
+  display: block;
+}

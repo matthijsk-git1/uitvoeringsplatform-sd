@@ -302,6 +302,10 @@ const ZICHTBARE_TEKST =
  */
 const SMALSTE_BREEDTE = 320;
 
+/** De balk onder een formulier plakt onderin het venster; in een afbeelding van de hele pagina bedekt hij dan de velden. */
+const BALK_OP_ZIJN_PLEK =
+  "document.querySelectorAll('.opslagbalk').forEach((balk) => { balk.style.position = 'static'; })";
+
 /** Leeg als de pagina past; anders haar breedte en hoogstens drie elementen die het venster uit steken. Als tekst: geen DOM-typen. */
 const BREDER_DAN_HET_VENSTER = `(() => {
   const breedte = document.documentElement.scrollWidth;
@@ -381,6 +385,7 @@ async function leg(
         problemen.push('negen cijfers op het scherm: een BSN hoort niet in een afbeelding');
       // De muis weg van wat de handeling aanklikte, zodat er geen hover in de afbeelding staat.
       await pagina.mouse.move(0, 0);
+      await pagina.evaluate(BALK_OP_ZIJN_PLEK);
       const vastgelegd = await pagina.screenshot({ fullPage: true, animations: 'disabled', caret: 'hide' });
       // Daarna pas smal: de afbeelding houdt haar eigen formaat.
       await pagina.setViewportSize({ width: SMALSTE_BREEDTE, height: formaat.hoogte });

@@ -28,6 +28,7 @@ import {
 } from './bff/besluit';
 import type { Ik } from './bff/ik';
 import { useFocusNa } from './focus-na';
+import { Schrijfindeling } from './Schrijfscherm';
 import { datum, datumOfOnbekend, tijdstip } from './opmaak';
 import { Uitkomstplek } from './Uitkomstplek';
 import { useWaarschuwBijVertrek } from './useWaarschuwBijVertrek';
@@ -336,23 +337,30 @@ export function BesluitScherm({ aanvraag, ik }: { aanvraag: string; ik: Ik }) {
       {stand.soort === 'vastgesteld' && <Uitkomstkaart uitkomst={stand.uitkomst} />}
       {besluit && (
         <>
-          <Kaart titel="Aanvraag">
-            <dl className="uitvoeringsplatform-gegevens">
-              <dt>Voorziening</dt>
-              <dd>{besluit.aanvraag.voorziening.naam}</dd>
-              <dt>Aanvraagdatum</dt>
-              <dd>{datum(besluit.aanvraag.aanvraagdatum)}</dd>
-              <dt>Uiterste beslisdatum</dt>
-              <dd>{datumOfOnbekend(besluit.aanvraag.beslistermijn.einddatum)}</dd>
-              <dt>Stand</dt>
-              <dd>{besluit.stand === 'wacht op toets' ? 'wacht op de toets' : besluit.stand}</dd>
-            </dl>
-            <p className="uitvoeringsplatform-uitleg">{besluit.aanvraag.beslistermijn.uitleg}</p>
-          </Kaart>
-
-          <Verslag verslag={besluit.verslag} openCorrectieverzoeken={besluit.openCorrectieverzoeken} />
-          <Beschikkingdelen vast={besluit.vast} />
-          <Conceptinhoud concept={besluit.concept} />
+          {/* Links wat je toetst, rechts wat vastligt; pas daaronder beslis je. */}
+          <Schrijfindeling
+            ernaast={
+              <>
+                <Kaart titel="Aanvraag">
+                  <dl className="uitvoeringsplatform-gegevens">
+                    <dt>Voorziening</dt>
+                    <dd>{besluit.aanvraag.voorziening.naam}</dd>
+                    <dt>Aanvraagdatum</dt>
+                    <dd>{datum(besluit.aanvraag.aanvraagdatum)}</dd>
+                    <dt>Uiterste beslisdatum</dt>
+                    <dd>{datumOfOnbekend(besluit.aanvraag.beslistermijn.einddatum)}</dd>
+                    <dt>Stand</dt>
+                    <dd>{besluit.stand === 'wacht op toets' ? 'wacht op de toets' : besluit.stand}</dd>
+                  </dl>
+                  <p className="uitvoeringsplatform-uitleg">{besluit.aanvraag.beslistermijn.uitleg}</p>
+                </Kaart>
+                <Beschikkingdelen vast={besluit.vast} />
+              </>
+            }
+          >
+            <Conceptinhoud concept={besluit.concept} />
+            <Verslag verslag={besluit.verslag} openCorrectieverzoeken={besluit.openCorrectieverzoeken} />
+          </Schrijfindeling>
 
           {(magToetsen || magVaststellen) && (
             <Kaart titel={magToetsen ? 'Toetsen' : vaststelwoorden.knop}>

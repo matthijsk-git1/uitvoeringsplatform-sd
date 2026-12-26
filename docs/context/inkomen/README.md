@@ -1,7 +1,7 @@
 # Context: inkomen (bijzondere bijstand, één smalle route)
 
-Stand 2026-12-26: **alleen bronnen en ontwerp. Er is niets gebouwd, en bouwen vraagt een apart besluit van Matthijs.** Dit is de
-bronbasis die in de platformaudit ontbrak (AUD-102). Het plan met de keuzes staat in
+Stand 2026-12-26: **in aanbouw, na het besluit van Matthijs van die dag.** Alleen de rekenregels staan in de code (stap I1, `apps/api/src/inkomen/domain/`); er is
+nog geen scherm, tabel of rol. Dit is de bronbasis die in de platformaudit ontbrak (AUD-102). Het plan met de keuzes staat in
 `docs/ontwerp/plan-bijzondere-bijstand.md`.
 
 De route: een alleenstaande inwoner vraagt in het portaal bijzondere bijstand aan voor de eigen bijdrage bij een toevoeging voor
@@ -30,5 +30,4 @@ invordering en beslag, een voorschot (B-073 art. 52 lid 3), Suwinet en andere br
 2. Een jurist en een uitkeringsadministrateur lezen `regels.md`, de rekenvoorbeelden en de voorstellen in `open-vragen.md` na.
 3. De vier ontwerpvoorstellen zijn uitgewerkt en besloten: ADR-0047 tot en met ADR-0050 (2026-12-24), met aanvullingen op
    de eerste drie (2026-12-26).
-4. Pas daarna een apart besluit over bouwen. Bij de eerste bouwstap komt `inkomen/regels.md` in de lijst van
-   `apps/api/src/regel-ids.test.ts`, en worden de artikelen opnieuw gelezen in de versie van 2027.
+4. Bouwen gaat in stappen; ze staan in het plan. Zodra de Participatiewet in de versie van 2027-01-01 te lezen is, lezen we de artikelen opnieuw.

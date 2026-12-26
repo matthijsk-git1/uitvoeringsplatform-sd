@@ -45,7 +45,8 @@ paths:
   (`nep-objectopslag.mjs`); in `pnpm controle`, vereist de binaries van postgres
 - `bash scripts/ci/test-inrichten.sh`: richt met het gebouwde commando een derde, verzonnen gemeente in uit
   `infra/inrichting/polderveen.json` (AUD-050). Blijft een tabel met de geschiedenis van ADR-0051 of een kolom daarvan leeg, dan faalt hij: een
-  migratie met een nieuwe tabel of kolom vult dus ook `inrichtingsbestand.ts` en het voorbeeld aan (in `pnpm controle`, vereist de binaries
+  migratie met een nieuwe tabel of kolom vult dus ook `inrichtingsbestand.ts` en het voorbeeld aan. Toetst daarna het commando `normen` met
+  `infra/normen/inkomen.json` (ADR-0048) (in `pnpm controle`, vereist de binaries
   van postgres)
 - `bash scripts/ci/test-rollen.sh`: voegt met het gebouwde commando `rollen` een databaserol toe aan een gevulde gemeente (ADR-0050, AUD-105) en
   toetst dat gegevens en wachtwoorden blijven, dat een tweede keer niets verandert en dat de rol alleen bij de eigen gemeente komt (in

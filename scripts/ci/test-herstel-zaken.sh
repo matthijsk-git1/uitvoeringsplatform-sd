@@ -15,6 +15,7 @@ cd "$(dirname "$0")/../.."
 UITGEZONDERD="bewaarcategorie|Inrichting uit een migratie, hoogstens één rij per domein; hangt niet aan een zaak
 kysely_migration|Van de migraties; test-herstel-schema.sh toetst de stand na het herstel
 kysely_migration_lock|Van de migraties; hangt niet aan een zaak
+parameter|Inrichting uit een bestand (ADR-0048); hangt niet aan een zaak
 te_vernietigen_object|Het herstel bewaart de stand van ervoor; test-herstel-schema.sh, geval 7
 vernietigingsoordeel|Het herstel bewaart de stand van ervoor; test-herstel-schema.sh, geval 7
 vernietigingsverklaring|Het herstel bewaart de stand van ervoor; test-herstel-schema.sh, geval 7"

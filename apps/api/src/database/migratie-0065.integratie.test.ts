@@ -6,6 +6,7 @@ import { maakPostgresDatabase } from '../gemeente/gemeente-databases.js';
 import * as m0065 from './migraties/0065-geschiedenis-inrichting.js';
 import * as m0077 from './migraties/0077-geschiedenis-van-een-team.js';
 import * as m0078 from './migraties/0078-inrichting-bekijken.js';
+import * as m0088 from './migraties/0088-parameter.js';
 import type { Schema } from './schema.js';
 
 // Migratie 0065 (R-050; ADR-0051, AUD-015): elke wijziging in de inrichting geeft een rij in de geschiedenis, met de waarden ervoor en erna,
@@ -156,10 +157,13 @@ describe('migratie 0065: de geschiedenis van de inrichting', () => {
       from pg_trigger t join pg_class c on c.oid = t.tgrelid
       where t.tgname like 'inrichting_%' and c.relname <> 'inrichting_geschiedenis' group by 1 order by 1`.execute(db);
     expect(rows).toEqual(
-      TABELLEN.map(({ tabel }) => ({
-        tabel,
-        triggers: 'inrichting_niet_legen inrichting_vastleggen inrichting_vastleggen_wijzigen',
-      })).toSorted((a, b) => (a.tabel < b.tabel ? -1 : 1)),
+      // `parameter` laat geen wijziging toe, alleen een nieuwe rij: `migratie-0088.integratie.test.ts`.
+      [...TABELLEN.map(({ tabel }) => tabel as string), 'parameter']
+        .map((tabel) => ({
+          tabel,
+          triggers: 'inrichting_niet_legen inrichting_vastleggen inrichting_vastleggen_wijzigen',
+        }))
+        .toSorted((a, b) => (a.tabel < b.tabel ? -1 : 1)),
     );
   });
 
@@ -290,6 +294,7 @@ describe('migratie 0065: de geschiedenis van de inrichting', () => {
   it('down haalt alles weg; up geeft elke rij een beginstand, zonder auditregel, en nog eens up voegt niets toe', async () => {
     await inTerugdraaiendeTransactie(async (trx) => {
       // De view van migratie 0077 leest deze geschiedenis; terug gaat altijd in omgekeerde volgorde.
+      await m0088.down(trx);
       await m0078.down(trx);
       await m0077.down(trx);
       await m0065.down(trx);

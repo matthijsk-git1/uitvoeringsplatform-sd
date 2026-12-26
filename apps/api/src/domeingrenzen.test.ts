@@ -60,7 +60,7 @@ const SAMENSTELLING: Readonly<Record<string, string>> = {
 
 /** De tabellen per domein. Een nieuwe tabel komt hier of bij de gedeelde. */
 const TABELLEN: Readonly<Record<Domein, readonly string[]>> = {
-  inkomen: [],
+  inkomen: ['parameter'],
   wmo: [
     'melding',
     'betrokkenheid',

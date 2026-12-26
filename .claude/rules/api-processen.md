@@ -55,6 +55,12 @@ minuten een ronde langs meldingen die na de ontvangst niet verdeeld werden (`wmo
   controle van het bestand, dan het verschil met de database. Zonder `--voer-uit` een proef in een transactie die alleen leest. Voegt toe en
   wijzigt in één transactie, en haalt nooit iets weg. Exit 2: de opdracht of het bestand klopt niet; exit 1: het kan niet of brak af. In
   beide gevallen is er niets veranderd. Nog niet in het cluster
+- `pnpm --filter @uitvoeringsplatform/api normen <bestand.json> [--voer-uit]`: zet de landelijke bedragen van Inkomen uit `infra/normen/inkomen.json`
+  in elke gemeente van `GEMEENTEN`, na de migraties en als beheerrol (ADR-0048; geen route). Zonder `--voer-uit` een proef. Voegt alleen toe: een ander
+  bedrag voor dezelfde periode is een correctie, en de laatste telt. Toont ook wat er de komende dertig dagen afloopt, ook van het beleid van
+  de gemeente, want zonder bedrag wordt er niet gerekend. Het beleid zelf staat in het inrichtingsbestand (`inrichten`). Een nieuw bedrag is een
+  pull request met een bron uit het bronregister. Exit 1: bij minstens één gemeente mislukt, en daar is niets veranderd; exit 2: de opdracht of
+  het bestand klopt niet. Nog niet in het cluster
 - `pnpm --filter @uitvoeringsplatform/api rollen [--voer-uit]`: voegt in elke gemeente van `GEMEENTEN` de databaserollen toe die nog ontbreken
   (ADR-0050; geen route), als beheerrol en met de wachtwoorden uit de omgeving. Zonder `--voer-uit` een proef. Laat staan wat er is,
   ook een wachtwoord, en haalt nooit iets weg. Daarna pas de migratie met de rechten van de rol. Exit 1: bij minstens één gemeente mislukt, en

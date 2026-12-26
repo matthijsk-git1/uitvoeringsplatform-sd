@@ -76,6 +76,9 @@ pnpm --silent --filter @uitvoeringsplatform/api rollen --voer-uit
 stap "Migraties per gemeente"
 pnpm --silent --filter @uitvoeringsplatform/api migreer
 
+stap "Landelijke bedragen van Inkomen (ADR-0048)"
+pnpm --silent --filter @uitvoeringsplatform/api normen "$PWD/infra/normen/inkomen.json" --voer-uit
+
 # De API leest ze bij de start (ADR-0039); ze staan niet in de repository. Ligt de zip er al, dan haalt het niets op.
 stap "XSD's van iWmo 3.2 (istandaarden.nl, op checksum)"
 bash scripts/ci/iwmo-xsd.sh

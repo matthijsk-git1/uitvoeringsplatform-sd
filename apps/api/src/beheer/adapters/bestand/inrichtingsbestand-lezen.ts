@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { DOMEINEN } from '../../../autorisatie/domain/doelomschrijving.js';
+import { parameterinvoerSchema } from '../../../inkomen/adapters/bestand/parameterinvoer-lezen.js';
 import { JEUGDVOORZIENINGEN } from '../../../jeugd/domain/voorziening.js';
 import { fouten, type Inrichtingsbestand } from '../../domain/inrichtingsbestand.js';
 
@@ -31,7 +32,7 @@ const bestandSchema = z.strictObject({
     meldenNamensAnder: z.boolean(),
     wmo: domeininstelling,
     jeugd: domeininstelling.nullable(),
-    inkomen: z.strictObject({ team: teamId }).nullable(),
+    inkomen: z.strictObject({ team: teamId, beleid: z.array(parameterinvoerSchema) }).nullable(),
   }),
   aanbieders: z
     .array(z.strictObject({ id: naamId, naam: gevuld, agbCode: vorm(/^[0-9]{8}$/, 'acht cijfers'), laatsteDag }))

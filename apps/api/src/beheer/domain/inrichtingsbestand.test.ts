@@ -10,8 +10,20 @@ import {
   TABELLEN,
   vergelijk,
 } from './inrichtingsbestand.js';
+import { PARAMETERS } from '../../inkomen/domain/parameters.js';
+import { VLIETDORP } from '../../inkomen/domain/parameters.testhulp.js';
 
 // R-050: een gemeente inrichten uit een bestand (AUD-050). Alleen verzonnen gemeenten, teams en aanbieders.
+
+/** Het beleid van Vlietdorp zoals het in de database staat, en zoals het in het bestand hoort (R-065 van inkomen). */
+const BELEIDSRIJEN = VLIETDORP.filter((r) => PARAMETERS[r.naam].niveau === 'gemeente');
+const BELEID = BELEIDSRIJEN.map(({ naam, waarde, geldtVan, geldtTotEnMet, bron }) => ({
+  naam,
+  waarde,
+  geldtVan,
+  geldtTotEnMet,
+  bron,
+}));
 
 const BESTAND: Inrichtingsbestand = {
   gemeente: 'polderveen',
@@ -27,7 +39,7 @@ const BESTAND: Inrichtingsbestand = {
     meldenNamensAnder: true,
     wmo: { team: 'standaard', functie: 'teammanager Wmo', mandaatbesluit: 'Mandaatbesluit 2027' },
     jeugd: { team: 'jeugd', functie: 'teammanager Jeugd', mandaatbesluit: 'Mandaatbesluit Jeugd 2027' },
-    inkomen: { team: 'inkomen' },
+    inkomen: { team: 'inkomen', beleid: BELEID },
   },
   aanbieders: [{ id: 'aanbieder-een', naam: 'Aanbieder Een', agbCode: '00000011', laatsteDag: null }],
   voorzieningen: [
@@ -50,11 +62,13 @@ const BESTAND: Inrichtingsbestand = {
 const LEEG: Stand = {
   rijen: Object.fromEntries(TABELLEN.map((t) => [t, []])) as unknown as Stand['rijen'],
   verdeelregels: [],
+  parameters: [],
 };
 /** De stand nadat dit bestand is uitgevoerd. */
 const stand = (bestand = BESTAND, verdeelregels?: readonly GeldendeVerdeelregel[]): Stand => ({
   rijen: rijenUit(bestand),
   verdeelregels: verdeelregels ?? [{ team: 'standaard', versie: 1, soort: 'caseload', wijken: [] }],
+  parameters: VLIETDORP,
 });
 const met = (wijziging: Partial<Inrichtingsbestand>): Inrichtingsbestand => ({ ...BESTAND, ...wijziging });
 const eerste = <T>(rijen: readonly T[]): T => {
@@ -65,8 +79,9 @@ const eerste = <T>(rijen: readonly T[]): T => {
 const kort = (w: { soort: string; tabel: string; object: string }) => `${w.soort} ${w.tabel} ${w.object}`;
 
 describe('het bestand vooraf controleren (R-050, AUD-050)', () => {
-  it('een compleet bestand heeft geen fouten, ook zonder jeugd', () => {
+  it('een compleet bestand heeft geen fouten, ook zonder jeugd of inkomen', () => {
     expect(fouten(BESTAND)).toEqual([]);
+    expect(fouten(met({ instelling: { ...BESTAND.instelling, inkomen: null } }))).toEqual([]);
     expect(
       fouten(
         met({
@@ -111,8 +126,23 @@ describe('het bestand vooraf controleren (R-050, AUD-050)', () => {
       'instelling.wmo: team weg staat niet bij teams',
     ],
     [
+      'een gemeente met Inkomen zonder volledig beleid',
+      { instelling: { ...BESTAND.instelling, inkomen: { team: 'inkomen', beleid: BELEID.slice(1) } } },
+      'instelling.inkomen.beleid: vrijgesteld percentage ontbreekt',
+    ],
+    [
+      'een landelijk bedrag in het bestand van een gemeente',
+      {
+        instelling: {
+          ...BESTAND.instelling,
+          inkomen: { team: 'inkomen', beleid: [...BELEID, { ...eerste(BELEID), naam: 'drempelbedrag' }] },
+        },
+      },
+      'instelling.inkomen.beleid: drempelbedrag is van niveau landelijk, niet gemeente',
+    ],
+    [
       'een team van een ander domein bij inkomen',
-      { instelling: { ...BESTAND.instelling, inkomen: { team: 'jeugd' } } },
+      { instelling: { ...BESTAND.instelling, inkomen: { team: 'jeugd', beleid: BELEID } } },
       'instelling.inkomen: team jeugd is geen team van inkomen',
     ],
     [
@@ -198,6 +228,10 @@ describe('wat er zou veranderen (R-050, AUD-050)', () => {
       'toevoegen bewaarcategorie 8.1.1',
       'toevoegen bewaarcategorie 8.1.2',
       'toevoegen verdeelregel verdeelregel-standaard/1',
+      'toevoegen parameter vrijgesteld percentage/2027-01-01',
+      'toevoegen parameter draagkrachtpercentage/2027-01-01',
+      'toevoegen parameter draagkrachtperiode/2027-01-01',
+      'toevoegen parameter drempelbedrag toepassen/2027-01-01',
     ]);
     expect(verschil).toMatchObject({ ongewijzigd: 0, blijft: [], fouten: [] });
   });
@@ -208,7 +242,7 @@ describe('wat er zou veranderen (R-050, AUD-050)', () => {
   });
 
   it('hetzelfde bestand nog een keer verandert niets', () => {
-    expect(vergelijk(stand(), BESTAND)).toEqual({ wijzigingen: [], ongewijzigd: 11, blijft: [], fouten: [] });
+    expect(vergelijk(stand(), BESTAND)).toEqual({ wijzigingen: [], ongewijzigd: 15, blijft: [], fouten: [] });
   });
 
   // Peildatum 2026-12-28. De naam van aanbieder een wijzigt, aanbieder twee komt erbij, en aanbieder drie staat alleen in de database.
@@ -247,6 +281,53 @@ describe('wat er zou veranderen (R-050, AUD-050)', () => {
     ]);
     expect(verschil.blijft).toEqual([{ tabel: 'aanbieder', object: 'aanbieder-drie' }]);
     expect(verschil.fouten).toEqual([]);
+  });
+
+  describe('het beleid van Inkomen (R-065 van inkomen, ADR-0048)', () => {
+    const metBeleid = (beleid: typeof BELEID) =>
+      met({ instelling: { ...BESTAND.instelling, inkomen: { team: 'inkomen', beleid } } });
+
+    it('een ander percentage is een nieuwe rij, nooit een wijziging', () => {
+      const [vrijgesteld, ...rest] = BELEID;
+      if (vrijgesteld === undefined) throw new Error('geen beleid');
+      const verschil = vergelijk(stand(), metBeleid([{ ...vrijgesteld, waarde: 11_000 }, ...rest]));
+      expect(verschil.wijzigingen).toEqual([
+        {
+          soort: 'toevoegen',
+          tabel: 'parameter',
+          object: 'vrijgesteld percentage/2027-01-01',
+          was: {},
+          sleutel: {},
+          waarden: {
+            naam: 'vrijgesteld percentage',
+            niveau: 'gemeente',
+            eenheid: 'honderdste procent',
+            waarde: 11_000,
+            geldt_van: '2027-01-01',
+            geldt_tot_en_met: '2027-06-30',
+            bron: 'B-076',
+          },
+        },
+      ]);
+      expect(verschil.blijft).toEqual([]);
+    });
+
+    it('beleid dat niet in het bestand staat, blijft; de landelijke bedragen horen hier niet bij', () => {
+      const zonder = met({ instelling: { ...BESTAND.instelling, inkomen: null } });
+      const { blijft } = vergelijk(stand(), zonder);
+      expect(blijft.filter((b) => b.tabel === 'parameter')).toEqual(
+        BELEID.map((b) => ({ tabel: 'parameter', object: `${b.naam}/2027-01-01` })),
+      );
+    });
+
+    it('een eigen drempelbedrag boven het landelijke is een fout, en dan verandert er niets (J7)', () => {
+      const eigen = (waarde: number) =>
+        metBeleid([...BELEID, { ...eerste(BELEID), naam: 'eigen drempelbedrag', waarde }]);
+      expect(vergelijk(stand(), eigen(18_100)).fouten).toEqual([]);
+      expect(vergelijk(stand(), eigen(18_101)).fouten).toEqual([
+        'eigen drempelbedrag vanaf 2027-01-01: hoger dan het landelijke bedrag van die periode',
+      ]);
+    });
   });
 
   it('de instelling: alleen wat anders is, met wat er stond', () => {

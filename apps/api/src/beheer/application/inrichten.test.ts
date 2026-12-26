@@ -31,7 +31,11 @@ class Geheugen implements Inrichtopslag {
     });
   };
 }
-const zonderAanbieder = (): Stand => ({ rijen: { ...rijenUit(BESTAND), aanbieder: [] }, verdeelregels: [] });
+const zonderAanbieder = (): Stand => ({
+  rijen: { ...rijenUit(BESTAND), aanbieder: [] },
+  verdeelregels: [],
+  parameters: [],
+});
 
 describe('een gemeente inrichten (R-050, AUD-050)', () => {
   it('een proef schrijft niets, en vraagt een transactie die alleen leest', async () => {

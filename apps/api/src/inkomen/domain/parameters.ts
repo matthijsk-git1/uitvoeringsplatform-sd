@@ -7,10 +7,12 @@ import { type Kalenderdatum, kalenderdatum } from '../../kalender/domain/kalende
 //   productregel [P] (ADR-0048, optie 3A).
 // - Een eigen drempelbedrag ligt nooit boven het landelijke [P] (J7; ADR-0048, aanvulling 2026-12-26).
 
-type Eenheid = 'centen' | 'honderdste procent' | 'maanden' | 'ja of nee';
+export type Eenheid = 'centen' | 'honderdste procent' | 'maanden' | 'ja of nee';
+
+export type Parameterniveau = 'landelijk' | 'gemeente';
 
 interface Parametersoort {
-  readonly niveau: 'landelijk' | 'gemeente';
+  readonly niveau: Parameterniveau;
   readonly eenheid: Eenheid;
   /** Ontbreekt een parameter die mag ontbreken, dan geldt wat de regel zegt. Elke andere houdt het rekenen tegen. */
   readonly magOntbreken: boolean;

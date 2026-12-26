@@ -90,7 +90,8 @@ Optie B, met `jose`.
     (`apps/api/src/personen/adapters/gesimuleerde-brp.ts`);
   - de inrichting: een bestand zoals `infra/inrichting/polderveen.json`, en na de migraties
     `pnpm --filter @uitvoeringsplatform/api inrichten <gemeente> <bestand.json> --voer-uit` (ADR-0051, aanvulling 2026-12-25). Daarin
-    staan de teams, de instelling van de gemeente, voorzieningen, aanbieders, producten, bewaarcategorieën en verdeelregels. De leden van
+    staan de teams, de instelling van de gemeente, voorzieningen, aanbieders, producten, bewaarcategorieën, verdeelregels en het beleid van
+    Inkomen; de landelijke bedragen zet `normen infra/normen/inkomen.json --voer-uit` erin (ADR-0048). De leden van
     een team voegt de beheerder toe in de werkplek (R-023). Zonder deze stap is de inrichting leeg: de migraties 0029, 0032, 0037, 0049,
     0053, 0067 en 0068 vullen haar alleen voor de twee gemeenten van toen, en een nieuwe migratie noemt geen gemeente bij naam.
 - Negatief: inloggen in de werkplek (OIDC met PKCE) en lokale wachtwoorden voor ontwikkelaars

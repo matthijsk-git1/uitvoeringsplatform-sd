@@ -7,6 +7,8 @@ Stand 2026-12-24: **concept, niet nagelezen door een jurist of uitkeringsadminis
 zijn op hoofdlijnen akkoord (IB1 tot en met IB8 in `docs/ontwerp/plan-bijzondere-bijstand.md`, 2026-12-24); de uitwerking staat in ADR's met een eigen akkoord. De vragen staan met een nummer in
 `open-vragen.md`; hieronder staat waar ze horen.
 
+Bijgewerkt op 2026-12-26 met de antwoordvoorstellen van Matthijs. Dat zijn voorstellen, geen antwoorden van een deskundige; waar een vraag openstaat, blijft ze [Q].
+
 Geldigheid, voor alle regels hieronder: [P] aanvragen vanaf 2027-01-01. De Participatiewet is gelezen in de versie van 2026-07-01, met de
 vastgestelde wijzigingen per 2027-01-01 ernaast (B-074, B-075, B-076). Vóór de bouw lezen we de artikelen opnieuw in de versie van 2027. Welk recht geldt voor kosten of besluiten uit 2026, is vraag J13.
 
@@ -20,27 +22,36 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     identificatiemiddel, dan geldt zijn identiteit als vastgesteld.
   - B-073 art. 53a [F]: wat de gemeente zelf al kan weten, vraagt ze niet opnieuw.
   - B-083 r.o. 4.2.5 [F]: van een advocaat vraagt de gemeente geen machtiging om aan te vragen.
+  - B-073 art. 44 lid 1, 2 en 3 [F]: bijstand kan ingaan vanaf de dag van de melding; dient iemand daarna verwijtbaar laat in, dan kan de dag van aanvraag tellen.
+  - B-090 r.o. 4.4.2 [F]: aanvragen vóór de toevoeging mag. Dat de eigen bijdrage dan nog niet bekend is, is geen beletsel.
+  - B-020 art. 5 lid 1 onder c [F]: niet meer gegevens dan nodig.
   - Eén kostensoort, alleen via het portaal: eigen productregel [P] (IB1, IB2).
 - Regel:
   - De inwoner vraagt zelf aan, ingelogd, voor één kostensoort: de eigen bijdrage bij één toevoeging. Hij voegt het besluit van de Raad
     voor Rechtsbijstand toe en vult inkomen, vermogen, leefvorm en rekeningnummer in.
-  - Het formulier vraagt niets wat voor deze ene kostensoort niet nodig is.
+  - **Is er nog geen besluit van de Raad, dan komt de aanvraag toch binnen.** De consulent vraagt het besluit als aanvulling (B-007 art. 4:5 en 4:15 [F]), en
+    stelt de aanvraag niet buiten behandeling zolang de Raad nog niet besliste [P].
+  - `gemeld op` staat naast `aangevraagd op`. In het portaal zijn die dagen gelijk; een medewerker kan een eerdere melding vastleggen, met de reden [P] (J1). Voor de vraag of
+    iemand op tijd is (R-064), telt de vroegste dag. De beslistermijn (R-061) begint altijd bij de aanvraag.
+  - Het formulier vraagt niets wat voor deze ene kostensoort niet nodig is. Bij vermogen vraagt het eerst alleen of het boven de grens ligt, en pas bij ja het bedrag [P] (P1).
+  - De consulent neemt vijf gegevens uit het besluit van de Raad over: de datum, het kenmerk, de soort toevoeging, de eigen bijdrage en of de verlaging is toegepast. Bij het
+    uploaden staat dat de inwoner de omschrijving van de zaak mag weglakken [P] (P1).
   - De datum van ontvangst is de dag in Nederlandse tijd. De inwoner krijgt een ontvangstbevestiging met de uiterste beslisdatum (R-061).
   - Vraagt een advocaat aan, dan valt dat buiten het portaal: een medewerker neemt de aanvraag aan. Ontbreken van een machtiging is geen
     reden om haar niet te behandelen.
 - Open vragen: J1 (vroeger melden dan aanvragen), P1 (welke gegevens mag het formulier vragen).
-- Concept-cases: V-I1, V-I12.
+- Concept-cases: V-I1, V-I12, V-I24, V-I25.
 
 ## R-061 De beslistermijn
 
 - Bron: B-007 art. 4:13, 4:14 lid 3 en 4:15 [F]: zonder wettelijke termijn een redelijke termijn, die in elk geval na acht weken voorbij
-  is als er geen besluit en geen bericht van uitstel is. Vragen om aanvulling schort de termijn op. In de gelezen artikelen van de
-  Participatiewet staat geen eigen termijn voor bijzondere bijstand (B-073) [F]. B-006 art. 1 [F]: een termijn die op een zaterdag, zondag
+  is als er geen besluit en geen bericht van uitstel is. Vragen om aanvulling schort de termijn op. De Participatiewet heeft
+  geen eigen termijn voor bijzondere bijstand, dus geldt die van acht weken; haast van de inwoner maakt haar niet korter (B-091 r.o. 4.3 en 4.4) [F]. B-006 art. 1 [F]: een termijn die op een zaterdag, zondag
   of erkende feestdag eindigt, loopt door tot de eerstvolgende gewone dag.
 - Regel: de uiterste beslisdatum is acht weken na ontvangst, met de rekenregel van R-038. Een gemeente kan een kortere streeftermijn instellen;
   die verandert de wettelijke datum niet [P].
-- Open vragen: J2 (geldt er een andere termijn dan de redelijke).
-- Concept-cases: V-I1.
+- J2 is beantwoord met B-091. Het voorschot dat die uitspraak noemt (B-073 art. 52 lid 3 [F]), zit niet in de route.
+- Concept-cases: V-I1, V-I24, V-I25.
 
 ## R-062 Wie in deze route past
 
@@ -57,7 +68,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
 
 ## R-063 De volgorde van de beoordeling
 
-- Bron: B-080 r.o. 4.2 en 4.6 [F]; B-086 r.o. 4.2 [F]: de aanvrager maakt de feiten aannemelijk; B-007 art. 4:5 en 4:7 [F].
+- Bron: B-080 r.o. 4.2 en 4.6 [F]; B-092 r.o. 4.7 tot en met 4.9 [F]: alleen de noodzaak staat met een toevoeging in beginsel vast; B-086 r.o. 4.2 [F]: de aanvrager maakt de feiten aannemelijk; B-007 art. 4:5 en 4:7 [F].
 - Regel: de consulent beantwoordt vier vragen, in deze volgorde. Is het antwoord op vraag 1, 2 of 3 "nee", dan stopt de beoordeling en volgt
   een afwijzing met die reden. Vraag 4 komt pas daarna, en is een bedrag: de berekening (R-067) zegt welk deel de inwoner zelf draagt.
   1. Doen de kosten zich voor?
@@ -67,9 +78,10 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - Wie aan de voorwaarden voldoet, heeft recht. Het systeem kent dus geen budgetplafond en geen reden "geen geld".
   - Ontbreekt er iets, dan vraagt de consulent één keer om aanvulling, met een termijn. Wijkt de gemeente af van wat de inwoner zelf opgaf en
     leidt dat tot een afwijzing, dan krijgt hij eerst gelegenheid te reageren.
-  - Het systeem vult geen antwoord in. Het toont per vraag de bron en welk stuk erbij hoort [P].
+  - Het systeem vult geen antwoord in. Het toont per vraag de bron en welk stuk erbij hoort [P]. Bij vraag 3 staat als toelichting "ja, tenzij iets daartegen pleit" [P] (J3).
+  - De consulent vraagt standaard twee stukken: het besluit van de Raad en een bewijs van inkomen. De nota van de advocaat vraagt hij alleen bij twijfel [P] (U1).
 - Open vragen: J3 (vraag 3 bij deze kostensoort), U1.
-- Concept-cases: V-I1, V-I4.
+- Concept-cases: V-I1, V-I4, V-I25.
 
 ## R-064 De noodzakelijke kosten bij een toevoeging
 
@@ -77,21 +89,26 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - B-073 art. 15 [F]; B-081 r.o. 4.2 en 4.6 [F]: de Wet op de rechtsbijstand gaat voor, maar voor de eigen bijdrage kan bijzondere bijstand worden
     verleend. Met een toevoeging staat de noodzaak in beginsel vast.
   - B-078 art. 2 lid 6, 7 en 8, B-079 art. 4 [F]: de verlaging na een diagnosedocument, € 72 in 2027; niet bij eenvoudig rechtskundig advies.
-  - B-082 r.o. 4.5 en 4.7 [F]: wie de verlaging had kunnen krijgen, heeft voor dat deel geen noodzakelijke kosten.
+  - B-082 r.o. 4.5 en 4.7 [F]: wie de verlaging had kunnen krijgen, heeft voor dat deel geen noodzakelijke kosten. Die zaak is uit de tijd dat iemand eerst zelf naar het
+    Juridisch Loket moest.
+  - B-094 [F]: de Raad past de verlaging sinds maart 2020 zelf toe, zonder diagnosedocument. De tekst van B-078 en B-079 noemt dat document nog. [Q] J5: praktijk en tekst
+    verschillen, en of het in 2027 zo blijft, staat nergens.
+  - B-090 r.o. 4.4.2 [F]: de kosten ontstaan op de dag waarop de advocaat het besluit van de Raad ontvangt, en uiterlijk die dag moet er zijn aangevraagd.
   - B-077 art. 34c [F]: is het inkomen met minstens 15% gedaald sinds het peiljaar, dan kan de inwoner binnen zes weken een nieuw besluit vragen.
   - B-084 r.o. 4.1, B-085 [F]: in beginsel geen bijstand voor kosten van vóór de aanvraag. B-073 art. 44 lid 5 [F]: toekennen tot drie maanden vóór
     de melding kan, als individuele omstandigheden daartoe noodzaken. B-087 art. 23 [F]: een gemeente koos voor deze kosten een eigen termijn.
 - Regel:
   - Uitgangspunt is de eigen bijdrage uit het besluit van de Raad. Het systeem rekent haar niet zelf na: het toont alleen een waarschuwing als het
     bedrag niet voorkomt in de bekendgemaakte bedragen van dat jaar [P].
-  - Is de verlaging niet toegepast terwijl dat had gekund, dan zijn de noodzakelijke kosten de eigen bijdrage min de verlaging. De consulent legt
-    vast waarom; bij persoonlijke omstandigheden kan het hele bedrag noodzakelijk zijn.
+  - De gemeente trekt zelf geen verlaging af [P] (J5). Ontbreekt de verlaging bij een gewone toevoeging, dan krijgt de consulent een signaal en vraagt hij de inwoner dit bij de Raad na te
+    gaan. Bij eenvoudig rechtskundig advies komt er geen signaal, want daar geldt ze niet. De gemeente wacht er niet op met beslissen; een lagere eigen bijdrage volgt R-070.
   - Kan een nieuw besluit van de Raad tot een lagere eigen bijdrage leiden, dan wijst de gemeente de inwoner daarop, met de datum waarop de zes
     weken voorbij zijn [P]. Ze wacht er niet op met beslissen.
-  - Een aanvraag tot en met drie maanden na de datum van de toevoeging telt als op tijd. Dit is een gemeentelijke keuze in het voordeel van de inwoner, en
-    een parameter per gemeente [P]. Later aanvragen beoordeelt een mens.
-- Open vragen: J4 (op welke dag ontstaan de kosten), J5 (wanneer moet het hele bedrag tellen), U2.
-- Concept-cases: V-I1, V-I2, V-I13.
+  - De kosten ontstaan op de dag waarop de advocaat het besluit ontving. Is die dag niet bekend, dan telt de datum op het besluit [P] (J4).
+  - Een aanvraag of eerdere melding (R-060) tot en met drie maanden na die dag telt als op tijd. Dit is beleid van de gemeente in het voordeel van de inwoner en geen uitleg van de
+    wet. Het is een parameter per gemeente [P]. Later aanvragen beoordeelt een mens.
+- Open vragen: J1, J4 (nalezen), J5 (blijft de verlaging in 2027 automatisch), U2.
+- Concept-cases: V-I1, V-I2, V-I13, V-I24, V-I25.
 
 ## R-065 Draagkracht
 
@@ -100,7 +117,8 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     vrijlatingen van art. 31 lid 2 en 34 lid 2 gelden hier niet.
   - B-080 r.o. 4.2, 4.6.1 en 4.7.2 [F]: het college heeft ruimte in wat het als draagkracht telt, maar niet om budgettaire redenen.
   - B-076 [F]: norm alleenstaande € 1.448,05 per maand en vermogensgrens € 8.265,00 vanaf 2027-01-01.
-  - B-087 art. 5, 6 en 7 [F]: een voorbeeld van zulk beleid.
+  - B-073 art. 19 lid 3 [F]: de bijstandsnorm is inclusief vakantietoeslag.
+  - B-087 art. 5, 6 en 7, en B-098 art. 8 [F]: voorbeelden van zulk beleid.
   - De percentages van onze twee gemeenten zijn verzonnen [A] (IB4).
 - Regel:
   - Draagkracht = draagkracht uit vermogen + draagkracht uit inkomen. **Elk van de twee is minstens nul, vóór het optellen.** Een laag inkomen maakt
@@ -108,7 +126,14 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - Uit vermogen: wat boven de vermogensgrens ligt, geheel; anders nul. Dat is een beleidskeuze; de wet laat hier strenger en ruimer toe.
   - Uit inkomen: (maandinkomen − vrijgesteld percentage × norm) × draagkrachtpercentage × aantal maanden; bij een inkomen onder het
     vrijgestelde bedrag nul.
+  - Het maandinkomen is netto, met vakantietoeslag, over de kalendermaand vóór de aanvraag. Wisselt het sterk, dan telt het gemiddelde van de drie maanden ervoor. De consulent legt één
+    bedrag vast, met de maand of maanden erbij [P] (U3).
   - De periode is twaalf maanden vanaf de eerste dag van de maand van aanvraag. De norm van die maand geldt voor de hele periode [P].
+  - **De draagkracht staat één keer per periode vast, en elke aanvraag in die periode verbruikt er een deel van** [P] (U4; ADR-0048, aanvulling 2026-12-26):
+    - Een aanvraag binnen de periode opent geen nieuwe periode. Alleen wat over is, gaat van de kosten af.
+    - Het verbruik is het deel van de noodzakelijke kosten dat de inwoner zelf draagt. Een afwijzing wegens draagkracht verbruikt dus ook.
+    - Verbruik voor andere bijzondere kosten kent het systeem niet. De consulent legt dat vast, met de herkomst.
+  - Daalt het inkomen, dan kan de draagkracht op verzoek omlaag voor aanvragen daarna. Ze gaat binnen een periode nooit omhoog [P] (J6).
   - De parameters staan per gemeente en per periode vast, met de bron erbij (ADR-0048). Ontbreekt er een voor de maand van aanvraag, dan wordt er niet gerekend.
 
 | Parameter [A] | Vlietdorp | Heuvelstad |
@@ -119,8 +144,8 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
 | Drempelbedrag toepassen (R-066) | nee | ja |
 
   - De consulent kan gemotiveerd afwijken als het beleid voor deze inwoner onevenredig uitpakt (B-007 art. 4:84 [F]).
-- Open vragen: J6 (verandert de norm binnen de periode), U3 (welk inkomen, met of zonder vakantietoeslag), U4 (eerder gebruikte draagkracht).
-- Concept-cases: V-I3, V-I4, V-I6, V-I7, V-I17, V-I19.
+- Open vragen: J6 (verandert de norm binnen de periode), J15 (draagkracht die later vrijkomt), U3 (welk inkomen), U4 (eerder gebruikte draagkracht).
+- Concept-cases: V-I3, V-I4, V-I6, V-I7, V-I17, V-I19, V-I22.
 
 ## R-066 Het drempelbedrag
 
@@ -129,6 +154,9 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
 - Regel:
   - Weigeren kan alleen als de gemeente de drempel toepast, en de noodzakelijke kosten van twaalf maanden samen niet boven het drempelbedrag
     uitkomen. Precies op het drempelbedrag is dus nog weigeren.
+  - Een gemeente kan een eigen bedrag kiezen dat lager is dan het landelijke, nooit hoger [P] (J7; ADR-0048, aanvulling 2026-12-26). Onze twee gemeenten doen dat niet.
+  - De twaalf maanden lopen terug vanaf de dag van aanvraag, met de kosten van nu erbij. Eerdere noodzakelijke kosten tellen mee, ook zonder aanvraag, als de inwoner ze aannemelijk
+    maakt [P] (J8). De consulent vraagt er alleen naar als de gemeente de drempel toepast en de kosten van nu er niet boven uitkomen.
   - De drempel is een bevoegdheid: het systeem stelt voor, een mens besluit.
   - Boven de drempel telt het hele bedrag [P]. B-081 en B-082 laten zien dat beide vormen voorkomen; zie J7.
 - Open vragen: J7 (drempel of eigen risico), J8 (wanneer beginnen de twaalf maanden).
@@ -138,13 +166,13 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
 
 - Bron: B-007 art. 3:46 [F]: een besluit rust op een deugdelijke motivering, en de berekening is daar een deel van. De rest is een eigen productregel [P] (O2).
 - Regel:
-  - Bijstand = noodzakelijke kosten − draagkracht, en niet lager dan nul. Bij nul volgt een afwijzing wegens draagkracht.
+  - Bijstand = noodzakelijke kosten − de draagkracht die in deze periode nog over is (R-065), en niet lager dan nul. Bij nul volgt een afwijzing wegens draagkracht.
   - Alle bedragen zijn hele centen. Tussenstappen worden niet afgerond. Alleen de draagkracht wordt aan het eind afgerond op hele centen, **naar
     beneden**, in het voordeel van de inwoner. [Q] U5: er is geen bron gevonden die een afronding voorschrijft.
   - Een berekening legt vast: de invoer met herkomst, elke gebruikte parameter met ingangsdatum en bron, de regelversie, de stappen en de uitkomst.
     Ze verandert nooit meer. Opnieuw uitvoeren geeft hetzelfde bedrag, ook als er intussen nieuwe parameters zijn.
   - De inwoner ziet de stappen in gewone taal bij het besluit.
-- Concept-cases: V-I1 tot en met V-I7, V-I17.
+- Concept-cases: V-I1 tot en met V-I7, V-I17, V-I22.
 
 ## R-068 Besluiten en bekendmaken
 
@@ -161,19 +189,26 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
 
 ## R-069 Betalen
 
-- Bron: B-007 art. 4:87 en 4:89 [F]: binnen zes weken na bekendmaking, op de rekening die de inwoner aanwijst; betaald is er pas als die rekening is
-  bijgeschreven. B-083 r.o. 4.2.7 [F]: betalen aan de advocaat vraagt instemming van de inwoner. Vrijgeven, kenmerk en statussen: eigen productregel [P] (O3).
+- Bron:
+  - B-007 art. 4:87 en 4:89 [F]: binnen zes weken na bekendmaking, op de rekening die de inwoner aanwijst; betaald is er pas als die rekening is bijgeschreven.
+  - B-083 r.o. 4.2.7 [F]: betalen aan de advocaat vraagt instemming van de inwoner.
+  - B-099 [F]: een overboeking kan na de afschrijving terugkomen, en het kenmerk is hoogstens 35 tekens.
+  - B-100 [F]: eenmalige bijzondere bijstand is onbelast.
+  - Vrijgeven, kenmerk en standen: eigen productregel [P] (O3).
 - Regel:
-  - Een bekendgemaakte toekenning geeft precies één betaalopdracht, met een uniek kenmerk. Een afwijzing geeft er geen.
+  - Een bekendgemaakte toekenning geeft precies één betaalopdracht, met een uniek kenmerk van hoogstens 35 tekens. Een afwijzing geeft er geen.
   - Een derde persoon geeft de opdracht vrij: niet de voorbereider en niet de besluitvormer van dat besluit.
-  - Standen: `klaargezet`, `vrijgegeven`, `aangeboden`, `aangenomen`, `uitgevoerd`, `geweigerd` en `onbekend`.
+  - Standen: `klaargezet`, `vrijgegeven`, `aangeboden`, `aangenomen`, `uitgevoerd`, `geweigerd`, `onbekend` en `teruggeboekt`. `uitgevoerd` is er pas na een bevestigde
+    afschrijving, niet na een ontvangstmelding [P] (F2).
+  - Komt een uitgevoerde betaling terug, dan is de stand `teruggeboekt` en krijgt de consulent een taak. Hij legt het juiste rekeningnummer vast en laat één vervangende opdracht
+    klaarzetten, met een nieuw kenmerk. Wie dat deed, geeft haar niet vrij (ADR-0049, aanvulling 2026-12-26).
   - Komt er geen antwoord, dan is de stand `onbekend`. Het systeem biedt de opdracht dan niet opnieuw aan, maar vraagt de stand op bij het kenmerk. Geeft dat
     geen uitsluitsel, dan komt er een taak voor een mens.
   - Na een herstel uit een back-up staat het betalen van die gemeente stil, tot een mens elke open opdracht met het financiële systeem heeft vergeleken (ADR-0049).
   - De rekening staat op naam van de inwoner. Betalen aan de advocaat zit niet in deze route.
   - Wijzigt het rekeningnummer na de toekenning, dan vervalt een vrijgave die nog niet is aangeboden.
-- Open vragen: F2, F3, F4 en F5 (is deze bijstand belast).
-- Concept-cases: V-I1, V-I8, V-I9, V-I10, V-I11, V-I12, V-I20, V-I21.
+- Open vragen: F2, F3, F4 en F5 (de uitgave van 2027 nalezen).
+- Concept-cases: V-I1, V-I8, V-I9, V-I10, V-I11, V-I12, V-I20, V-I21, V-I23.
 
 ## R-070 De eigen bijdrage wordt later lager
 
@@ -181,27 +216,37 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - B-077 art. 34a lid 1 en 2, 34c en 34d [F]: een nieuw besluit van de Raad vervangt het oude; wat te veel betaald is, kan de inwoner van het bestuur vorderen.
   - B-073 art. 58 lid 2 onder f 2° [F]: de gemeente **kan** terugvorderen als de inwoner bijstand voor een bepaalde bestemming kreeg en daarna een vergoeding
     voor die bestemming ontvangt.
+  - B-093 r.o. 4.1 [F]: voor de grond onder f 1° is terugvorderen een zelfstandige grond. Over 2° zegt de uitspraak niets ([Q] J10).
+  - B-095 [F]: de Raad betaalt het verschil terug of verrekent het met een schuld. Wie de eigen bijdrage nooit betaalde, krijgt niets terug.
+  - B-077 art. 33, 34a en 34g [F]: wanneer een toevoeging wordt ingetrokken of vervalt, en wanneer de inwoner de eigen bijdrage dan kan terugvragen.
   - B-073 art. 58 lid 8, na B-075 [F]: bij dringende redenen, waaronder onevenredige gevolgen, kan de gemeente er geheel of deels van afzien.
   - B-073 art. 58 lid 1, 54 lid 3, na B-075 [F]: is het bedrag te hoog doordat de inwoner iets niet meldde, dan is terugvorderen verplicht, met een grens van
     vijf jaar (soms twintig) en twee verplichte uitzonderingen. Dat geval zit niet in deze route.
 - Regel:
   - Een nieuw besluit van de Raad is een feit met twee data: vanaf wanneer het geldt, en wanneer de gemeente het wist. Beide worden vastgelegd [P] (O1).
+  - Bij een teruggave staat ook wie betaalde, de Raad of de advocaat, en welk stuk dat laat zien. De toekenningsbrief vraagt de inwoner elke wijziging door de Raad te melden [P] (U2).
   - Het systeem rekent opnieuw met de nieuwe eigen bijdrage en verder **dezelfde** invoer, parameters en regelversie als toen. Het verschil is het meeste dat
     terug te vorderen is, en nooit meer dan de inwoner werkelijk terugkreeg [P]. Alle terugvorderingen samen zijn nooit hoger dan de toekenning.
   - Pas als vaststaat dat de inwoner het geld terugkreeg, kan er een besluit `terugvordering` komen. De consulent weegt de gevolgen en motiveert die weging.
   - Het eerste besluit, zijn berekening en de betaling blijven ongewijzigd staan. Het verschil is een eigen regel.
+  - Heeft de inwoner de eigen bijdrage nooit betaald, dan is er geen teruggave en past deze grond niet. Het systeem biedt dan geen terugvordering aan; er komt een taak voor een mens [P].
+  - Wordt de toevoeging ingetrokken, dan is dat een feit met twee data en een reden, en een taak voor een mens. Er volgt nooit vanzelf een terugvordering [P] (J12; ADR-0047, aanvulling
+    2026-12-26).
   - Innen, verrekenen en een betalingsregeling zitten niet in deze route. Verrekenen vraagt altijd een wettelijke grondslag (B-007 art. 4:93 [F]).
-  - Wordt de eigen bijdrage hoger, dan is dat een nieuwe aanvraag [P].
-- Open vragen: J10 (terugvordering zonder herziening), J11 (hogere eigen bijdrage), J12 (intrekken van de toevoeging), J14, U6.
-- Concept-cases: V-I8, V-I18.
+  - Wordt de eigen bijdrage hoger, dan is dat een nieuwe aanvraag [P]. Het bewijs is dan het besluit van de Raad na hercontrole (J11).
+- Open vragen: J10 (terugvordering zonder herziening), J11 (hogere eigen bijdrage), J12 (intrekken van de toevoeging), J14, J15, U2, U6.
+- Concept-cases: V-I8, V-I18, V-I26.
 
 ## R-071 Sluiten en bewaren
 
-- Bron: B-052, resultaten 8.1, 8.2, 8.4.1, 12.1.1 en 18.3 [F]; B-022 art. 12.2 [F]: de lijst van 2020 geldt vanaf 2027-01-01 als selectiebesluit; B-038 art. 2.5 [F].
+- Bron: B-052, resultaten 8.1, 8.2, 8.4.1, 12.1.1 en 18.3 [F]; B-022 art. 12.2 [F]: de lijst van 2020 geldt vanaf 2027-01-01 als selectiebesluit; B-038 art. 2.5 [F]; B-097 [F]: een nieuw
+  selectiebesluit wordt in het voorjaar van 2027 verwacht en werkt dan terug tot 2027-01-01.
 - Regel:
   - Sluiten kan pas als er geen taak openstaat, en elke betaalopdracht `uitgevoerd` is of door een mens is afgehandeld.
   - Verstrekt: tien jaar. Afgewezen: vijf jaar. Afgebroken: zes weken. Een vordering heeft een eigen termijn van zeven jaar.
   - Loopt er een vordering, dan is het dossier niet te vernietigen. Bij twijfel geldt de langste termijn [P].
+  - Termijn, beginmoment en bron staan vast als gegevens met een ingangsdatum. Vóór het vernietigen wordt de termijn opnieuw afgeleid [P] (A3).
+  - Staat er een maand na de betaling niets meer open, dan krijgt de consulent een taak om te sluiten [P] (A1).
   - De teksten van Wmo en Jeugd over bewaren gelden hier niet. Zonder categorie voor dit domein staat er `geen categorie`.
 - Open vragen: A1 (wanneer begint de termijn bij een eenmalige betaling), A2, A3.
 - Concept-cases: V-I15.

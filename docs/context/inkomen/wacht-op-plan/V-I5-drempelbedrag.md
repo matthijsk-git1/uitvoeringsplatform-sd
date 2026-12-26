@@ -11,6 +11,7 @@
   3. Zijn de kosten in Heuvelstad € 196,00, dan is de drempel gepasseerd en is de toekenning € 196,00 [P].
   4. Precies € 181,00 telt als niet te boven gaan.
 - Toelichting:
+  - De verlaging geldt niet bij eenvoudig rechtskundig advies, dus er komt geen signaal (R-064).
   - [Q] J7: als de drempel een eigen risico zou zijn, was de uitkomst bij punt 3 € 15,00.
   - Concept, opgesteld door Claude Code voor de eigenaar. Alle personen en nummers zijn verzonnen.
 - Opgesteld door / datum: voorstel van Claude Code / 2026-12-24 (nog niet beoordeeld)

@@ -2,7 +2,7 @@
 
 - Datum: 2026-12-24
 - **Status: akkoord op hoofdlijnen (Matthijs, 2026-12-24, IB1 tot en met IB8).** De vier voorstellen zijn uitgewerkt en besloten in ADR-0047
-  tot en met ADR-0050. Dit is geen besluit om te bouwen; dat blijft een aparte vraag.
+  tot en met ADR-0050. Op 2026-12-26 zijn ADR-0047, ADR-0048 en ADR-0049 aangevuld. Dit is geen besluit om te bouwen; dat blijft een aparte vraag.
 - Aanleiding: AUD-102 uit de platformaudit, met de ontwerpkant van AUD-099 tot en met AUD-101 en AUD-105.
 - Onderzochte commit: `9dbd8d5` (`main` na #563). Er is niets gedraaid tegen een database, Keycloak of cluster.
 - Peildatum van de bronnen: 2026-12-24. Het recht dat telt, is dat vanaf 2027-01-01.
@@ -186,7 +186,7 @@ AUD-103 (partner en huishouden) hoeft niet voor deze route: die is er alleen voo
 | IB8 | O4, eigen databaserollen voor Inkomen en het betaalproces: optie B | **Ja, uitwerken tot ADR** | A leunt op code die geen filter vergeet |
 
 De vragen kunnen nu naar de deskundigen: ze staan per persoon in
-[`docs/context/inkomen/open-vragen.md`](../context/inkomen/open-vragen.md). De eerste drie voor een jurist zijn J4, J7 en J10.
+[`docs/context/inkomen/open-vragen.md`](../context/inkomen/open-vragen.md). De eerste voor een jurist zijn J1, J5, J7, J8, J12 en J15.
 
 ## Wat ik niet heb kunnen vaststellen
 
@@ -203,3 +203,4 @@ De vragen kunnen nu naar de deskundigen: ze staan per persoon in
 | 2026-12-24 | Akkoord op alle adviezen, IB1 tot en met IB8. Geen besluit om te bouwen | Matthijs |
 | 2026-12-24 | ADR-0047 tot en met ADR-0050 besloten, elk met een eigen akkoord. Geen besluit om te bouwen | Matthijs |
 | 2026-12-24 | Twaalf lessen uit de praktijk goedgekeurd (`lessen-uit-de-praktijk.md`) | Matthijs |
+| 2026-12-26 | Voorstel bij elke open vraag verwerkt, met aanvullingen op ADR-0047, ADR-0048 en ADR-0049. Geen besluit om te bouwen | Matthijs |

@@ -10,6 +10,7 @@ import type { Inkomensfeit } from '../domain/inkomensfeit.js';
 import type { Parameterrij } from '../domain/parameters.js';
 import type { Rekeningnummer } from '../domain/rekeningnummer.js';
 import type { RedenBuitenDeRoute } from '../domain/route.js';
+import type { Inkomensbericht, NieuwInkomensbericht } from './inkomensbericht.js';
 
 // Poort naar de tabellen van Inkomen in de database van één gemeente (R-060; ADR-0047, ADR-0050). Alleen lezen en toevoegen, met de eigen rol
 // inkomen_<gemeente>. De personen komen via hun eigen poort, in dezelfde transactie.
@@ -86,6 +87,10 @@ export interface Inkomensopslag {
   documenten(aanvraag: string): Promise<readonly Inkomensdocument[]>;
   /** Het document dat met deze sleutel binnenkwam, van wie dan ook, of undefined (ADR-0046). */
   documentBijInzending(inzending: string): Promise<Inkomensdocument | undefined>;
+  voegBerichtToe(bericht: NieuwInkomensbericht): Promise<void>;
+  bericht(id: string): Promise<Inkomensbericht | undefined>;
+  /** De berichten bij de aanvragen van deze persoon, nieuwste eerst. */
+  berichtenVan(persoon: string): Promise<readonly Inkomensbericht[]>;
   schrijfAudit(regel: AuditRegel): Promise<void>;
 }
 

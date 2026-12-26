@@ -312,6 +312,9 @@ Bijzondere bijstand, voor de eigen bijdrage bij een toevoeging (R-060 tot en met
   PNG tot 5 MB; 201 met `id`, `soort` en `toegevoegdOp`; 422 met `reden`, 409 `al ontvangen`, anders 404). Het staat daarna zonder inhoud in `documenten` bij de aanvraag. De inhoud
   gaat naar de bucket van Inkomen, met de sleutel `inkomen_<gemeente>` (`OBJECTOPSLAG_INKOMEN_<NAAM>_PASSWORD`); zonder die geheimen start de API niet
 
+Stemde de inwoner in, dan staat de ontvangstbevestiging ook in `GET /portaal/berichten`, met `domein` `inkomen` en `aanvraag`. De kennisgever mailt erover zonder te zeggen dat het om
+bijstand gaat (ADR-0031, ADR-0050).
+
 Een foutmelding noemt nooit een bedrag of rekeningnummer.
 
 ## Jeugd: portaal
@@ -418,7 +421,7 @@ Aanbieden weigert (422 met `ontbreekt`) als er nu geen geldige JW301 te maken is
   bewaring (8.1.2, twintig jaar, nooit eerder begonnen dan de einddatum van de toekenning; R-046 van jeugd, migratie
   0053: `bewaarcategorie` per domein)
 
-`GET /portaal/berichten` geeft de berichten van beide domeinen, elk met `domein`; een bericht van Jeugd opent alleen
+`GET /portaal/berichten` geeft de berichten van alle domeinen, elk met `domein`; een bericht van Jeugd opent alleen
 wie nu bevoegd is.
 
 Gezag dat volgens de bron in onderzoek is, telt als niet bevoegd (R-039 van jeugd).

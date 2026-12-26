@@ -2,8 +2,9 @@ import { randomUUID } from 'node:crypto';
 import { type Kysely, sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Schema } from '../database/schema.js';
-import { DATABASEROLLEN, leesInkomenConfiguratie } from '../gemeente/configuratie.js';
+import { DATABASEROLLEN, leesInkomenConfiguratie, leesKennisgeverConfiguratie } from '../gemeente/configuratie.js';
 import { GemeenteDatabases } from '../gemeente/gemeente-databases.js';
+import { Kennisgever, type Mail } from '../kennisgeving/application/kennisgever.js';
 import { alsBrpPersoon } from '../personen/adapters/gesimuleerde-brp.js';
 import { TESTINWONERS } from '../personen/adapters/testinwoners.js';
 import type { Inwoner } from '../personen/application/inwoner.js';
@@ -13,10 +14,12 @@ import { TESTTEAM_INKOMEN, zetInkomensteam, zetVermogensgrens } from '../testhul
 import { beheerdatabase } from '../testhulp/jeugd.testhulp.js';
 import { GeheugenInhoudsopslag } from '../documentinhoud/application/geheugen-inhoudsopslag.testhulp.js';
 import { InkomensOpslag } from './adapters/database/inkomens-opslag.js';
+import { InkomenskennisgevingOpslag } from './adapters/database/inkomenskennisgeving-opslag.js';
 import { InkomensaanvraagNietGevonden } from './application/aanvrager.js';
 import { type Aanvraaginvoer, BijstandAanvragen } from './application/bijstand-aanvragen.js';
 import { BesluitRaadToevoegen } from './application/besluit-raad-toevoegen.js';
 import { EigenBijstandsaanvragen } from './application/eigen-bijstandsaanvragen.js';
+import { Inkomensberichten } from './application/inkomensberichten.js';
 import { centen } from './domain/centen.js';
 
 // Bijzondere bijstand aanvragen tegen een echte database, met de rol inkomen_<gemeente> (R-060 tot en met R-062; ADR-0046, ADR-0047, ADR-0050). De
@@ -183,6 +186,52 @@ describe('bijzondere bijstand aanvragen, met de rol inkomen_<gemeente>', () => {
     expect(rijen).toEqual([
       expect.objectContaining({ soort: 'besluit van de Raad', mediatype: 'application/pdf', herkomst: 'inwoner' }),
     ]);
+  });
+
+  it('V-I1: de bevestiging staat in het postvak, en de kennisgever mailt één keer, met de eigen rol (ADR-0031)', async () => {
+    const nora = nieuweInwoner();
+    const { id: aanvraag, ontvangstbevestiging } = await aanvragen.vraagAan(nora, invoer());
+    const berichten = new Inkomensberichten(new InkomensOpslag(databases));
+    const lijst = await berichten.lijst(nora);
+    expect(lijst).toMatchObject([{ aanvraag, soort: 'ontvangstbevestiging', toegankelijkOp: NU }]);
+    const id = lijst[0]?.id ?? '';
+    expect((await berichten.inzien(nora, id)).inhoud).toEqual(ontvangstbevestiging);
+
+    const { persoon } = await beheer
+      .selectFrom('inkomensaanvraag')
+      .select('persoon')
+      .where('id', '=', aanvraag)
+      .executeTakeFirstOrThrow();
+    const adres = `nora-${id}@example.org`;
+    await beheer
+      .insertInto('kennisgevingvoorkeur')
+      .values({ persoon, adres, wil_kennisgeving: true, tijdstip: NU })
+      .execute();
+    const alsKennisgever = new GemeenteDatabases(leesKennisgeverConfiguratie(process.env));
+    try {
+      const mails: Mail[] = [];
+      const kennisgever = new Kennisgever(
+        [new InkomenskennisgevingOpslag(alsKennisgever)],
+        { verstuur: async (mail) => void mails.push(mail) },
+        () => 'Vlietdorp',
+        'https://portaal.example',
+      );
+      // Meer rondes: een ronde doet hoogstens 100 berichten, en een tweede mail mag er niet komen.
+      for (let ronde = 0; ronde < 3; ronde += 1) await kennisgever.ronde(nora.gemeente, NU);
+      expect(mails.filter((m) => m.aan === adres).map((m) => m.tekst)).toEqual([
+        expect.stringContaining(`https://portaal.example/berichten/${id}`),
+      ]);
+    } finally {
+      await alsKennisgever.onModuleDestroy();
+    }
+    const regels = await beheer
+      .selectFrom('audit')
+      .select(['actor', 'handeling'])
+      .where('objecttype', '=', 'inkomensbericht')
+      .where('object_id', '=', id)
+      .where('actor', '=', 'kennisgever')
+      .execute();
+    expect(regels).toEqual([{ actor: 'kennisgever', handeling: 'kennisgeving sturen' }]);
   });
 
   it('een ander in dezelfde gemeente en dezelfde persoon in een andere gemeente zien haar niet (V-I14, punt 2)', async () => {

@@ -243,6 +243,8 @@ het alleen wat het zou doen.
 - Akkoord van Matthijs op 2026-12-24 ("Ja, alle zes"): de lijst toont de einddatum, en een lopende toekenning houdt de zaak van de lijst (R-035).
 - Het commando toetst dat zelf ook, op het moment van vernietigen (R-036). Zo gaat er ook niets weg op een akkoord van vóór deze regel. Daarvoor leest de
   rol `vernietiger_<gemeente>` één kolom erbij: `toewijzing_aanbieder.einddatum` (migratie 0069).
+- Verduidelijking 2026-12-26: dat blijft zo als de toekenning daarna afloopt. Een akkoord van tijdens de toekenning telt nooit; de teamleider oordeelt
+  opnieuw (GC-252). Eerst herleefde zo'n akkoord op de dag na de einddatum, want het einde is geen wijziging bij de zaak.
 - De einddatum komt uit de toewijzing aan de aanbieder: elke bekendgemaakte toekenning heeft er één (R-031 van wmo-aanvraag), en de vernietiger hoeft de
   tekst van de beschikking dan niet te lezen. Ligt er geen einddatum vast, dan staat de zaak op de lijst met "niet bekend" [P].
 - [P] De vroegste dag van vernietigen verandert niet. Bij Jeugd wel; [Q] welke van de twee juist is, weet de archiefcollega.

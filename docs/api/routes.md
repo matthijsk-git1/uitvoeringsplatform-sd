@@ -339,7 +339,8 @@ aanvraag terechtkomt.
 
 In de werkplek (R-041 van jeugd):
 
-- `GET /jeugd/werkvoorraad` (rol `jeugdconsulent`, alleen wat aan jou is toegewezen)
+- `GET /jeugd/werkvoorraad` (rol `jeugdconsulent`, alleen wat aan jou is toegewezen). Hier, in `GET /jeugd/teams` en in
+  `GET /jeugd/aanvragen/:id` geeft `termijn` de termijnstatus en de resterende dagen, of `null` als er geen termijn loopt (R-038)
 - `GET /jeugd/teams` (rol `jeugdteamleider`: de eigen Jeugdteams met consulenten en aanvragen, zonder inhoud, en in `emailNietVerstuurd` het ID
   en het zaaknummer van de aanvragen waarbij de e-mail na 48 uur nog niet weg is, en in `andereTeams` de Jeugdteams waar een aanvraag heen kan)
 - `GET /jeugd/mijn-teams` (rol `jeugdteamleider`: de eigen Jeugdteams met de namen van de consulenten, zonder de aanvragen; één auditregel per team)

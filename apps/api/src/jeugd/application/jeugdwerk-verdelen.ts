@@ -1,7 +1,8 @@
 import type { Doel } from '../../autorisatie/domain/doel.js';
 import { auditInNieuweTransactie, metAuditBijBezet } from '../../bezet/melding-bezet.js';
 import { type Teamoverdrachtfout, toetsTeamoverdracht } from '../../herverdeling/domain/ander-team.js';
-import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
+import { dagInNederland } from '../../kalender/domain/dag-in-nederland.js';
+import { type Kalenderdatum, kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { zakenZonderEmail } from '../../kennisgeving/domain/kennisgeving.js';
 import { opId, opNaamDanId } from '../../volgorde.js';
 import { type Zaakverwijzing, zaakverwijzingen } from '../../zaakverwijzing.js';
@@ -14,6 +15,7 @@ import {
   toetsToewijzing,
   type Toewijsfout,
 } from '../domain/toewijzen.js';
+import { type LopendeTermijn, lopendeTermijn } from '../domain/termijnstatus.js';
 import { type Beslissing, beslissingVoor } from './beslissing.js';
 import {
   auditregelVanMedewerker,
@@ -66,6 +68,8 @@ export interface JeugdteamRegel {
   readonly zaaknummer: string;
   readonly datumVanOntvangst: Kalenderdatum;
   readonly beslissing: Beslissing;
+  /** Hoe dringend het besluit is (R-038); null als er geen beslistermijn loopt. */
+  readonly termijn: LopendeTermijn | null;
   readonly stand: Jeugdstand;
   /** Is het besluit bekendgemaakt (R-043)? Dan loopt er geen beslistermijn meer. */
   readonly bekendgemaakt: boolean;
@@ -93,7 +97,7 @@ export type EigenJeugdteam = Pick<JeugdteamMetWerk, 'id' | 'naam' | 'consulenten
 /** Vaste velden zonder de inhoud (R-041): geen kind, ouder, voorziening of hulpvraag. Een test bewaakt ze. */
 export const JEUGDTEAM_VELDEN = {
   team: ['id', 'naam', 'consulenten', 'aanvragen', 'emailNietVerstuurd', 'andereTeams'],
-  aanvraag: ['id', 'zaaknummer', 'datumVanOntvangst', 'beslissing', 'stand', 'bekendgemaakt', 'consulent'],
+  aanvraag: ['id', 'zaaknummer', 'datumVanOntvangst', 'beslissing', 'termijn', 'stand', 'bekendgemaakt', 'consulent'],
 } as const satisfies {
   readonly team: readonly (keyof JeugdteamMetWerk)[];
   readonly aanvraag: readonly (keyof JeugdteamRegel)[];
@@ -160,6 +164,7 @@ export class JeugdwerkVerdelen {
   async teams(teamleider: Jeugdmedewerker): Promise<JeugdteamMetWerk[]> {
     if (!heeftDoel(teamleider, ROL, DOEL)) throw new GeenJeugdrol();
     return this.transacties.binnen(teamleider.gemeente, async (opslag) => {
+      const vandaag = kalenderdatum(dagInNederland(this.nu()));
       const teams = [...(await opslag.teamsGeleidDoor(teamleider.id))].sort(opNaamDanId);
       const ids = teams.map((t) => t.id);
       const consulenten = [...(await opslag.consulentenVan(ids))].sort(opNaamDanId);
@@ -175,15 +180,20 @@ export class JeugdwerkVerdelen {
         consulenten: consulenten.filter((c) => c.team === team.id).map(({ id, naam }) => ({ id, naam })),
         aanvragen: aanvragen
           .filter((a) => a.team === team.id)
-          .map((a) => ({
-            id: a.id,
-            zaaknummer: a.zaaknummer,
-            datumVanOntvangst: a.datumVanOntvangst,
-            beslissing: beslissingVoor(a.datumVanOntvangst),
-            stand: standVan(a.toewijzing, a.geslotenOp),
-            bekendgemaakt: bekendgemaakt.has(a.id),
-            consulent: a.toewijzing?.consulent ?? null,
-          }))
+          .map((a) => {
+            const beslissing = beslissingVoor(a.datumVanOntvangst);
+            const loopt = !bekendgemaakt.has(a.id) && a.geslotenOp === null;
+            return {
+              id: a.id,
+              zaaknummer: a.zaaknummer,
+              datumVanOntvangst: a.datumVanOntvangst,
+              beslissing,
+              termijn: lopendeTermijn({ einddatum: beslissing.einddatum, loopt }, vandaag),
+              stand: standVan(a.toewijzing, a.geslotenOp),
+              bekendgemaakt: bekendgemaakt.has(a.id),
+              consulent: a.toewijzing?.consulent ?? null,
+            };
+          })
           .sort((a, b) => Number(a.bekendgemaakt) - Number(b.bekendgemaakt) || opBeslisdatum(a, b)),
         emailNietVerstuurd: zonderEmail.filter((zaak) => teamVan.get(zaak.id) === team.id),
         andereTeams: bestemmingen.filter((b) => b.id !== team.id).map(({ id, naam }) => ({ id, naam })),

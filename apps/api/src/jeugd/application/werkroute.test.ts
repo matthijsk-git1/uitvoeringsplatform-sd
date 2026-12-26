@@ -77,6 +77,7 @@ describe('de route: toewijzen, zien, oppakken', () => {
       datumVanOntvangst: '2027-02-08',
       voorziening: 'ambulante jeugdhulp',
       beslissing: { einddatum: '2027-04-05', uitleg: expect.stringContaining('Algemene wet bestuursrecht') },
+      termijn: { status: 'ruim', resterendeDagen: 42 },
       besluit: 'geen concept',
       taken: [],
     };
@@ -172,6 +173,11 @@ describe('wat de teamleider ziet', () => {
       ],
     ]);
     expect(teams[0]?.consulenten.map((c) => c.naam)).toEqual(['Jasmijn Synthetisch', 'Jelle Synthetisch']);
+    // De termijnstatus (R-038): JA-2 is een week eerder ontvangen, en schuift door Tweede Paasdag een dag op.
+    expect(teams[0]?.aanvragen.map((a) => a.termijn)).toEqual([
+      { status: 'ruim', resterendeDagen: 36 },
+      { status: 'ruim', resterendeDagen: 42 },
+    ]);
     for (const team of teams) {
       expect(Object.keys(team)).toEqual(JEUGDTEAM_VELDEN.team);
       for (const ander of team.andereTeams) expect(Object.keys(ander)).toEqual(['id', 'naam']);

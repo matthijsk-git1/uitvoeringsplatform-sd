@@ -522,6 +522,8 @@ describe('vaststellen en bekendmaken', () => {
     expect(await zaken.inzien(JASMIJN, 'JA-1')).toMatchObject({
       stand: 'in behandeling',
       besluit: 'bekendgemaakt',
+      // Na het bekendmaken loopt er geen beslistermijn meer (R-038).
+      termijn: null,
       taken: [],
     });
     expect((await voorbereiden.inzien(JASMIJN, 'JA-1')).besluit).toEqual(besluit);

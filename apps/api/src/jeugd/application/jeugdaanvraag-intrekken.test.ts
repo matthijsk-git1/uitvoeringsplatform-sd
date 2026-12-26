@@ -157,6 +157,7 @@ describe('R-049 een aanvraag jeugdhulp intrekken', () => {
     expect(await zaken.inzien(JASMIJN, 'JA-1')).toMatchObject({
       besluit: 'ingetrokken',
       stand: 'gesloten',
+      termijn: null,
       taken: [],
       intrekking: { ingetrokkenOp: '2027-03-12', weg: 'telefoon', vastgelegdOp: nu, kanaal: 'portaal' },
       toewijzing: null,

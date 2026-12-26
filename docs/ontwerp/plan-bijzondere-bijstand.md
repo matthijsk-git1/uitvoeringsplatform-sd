@@ -2,7 +2,8 @@
 
 - Datum: 2026-12-24
 - **Status: akkoord op hoofdlijnen (Matthijs, 2026-12-24, IB1 tot en met IB8).** De vier voorstellen zijn uitgewerkt en besloten in ADR-0047
-  tot en met ADR-0050. Op 2026-12-26 zijn ADR-0047, ADR-0048 en ADR-0049 aangevuld. Dit is geen besluit om te bouwen; dat blijft een aparte vraag.
+  tot en met ADR-0050. Op 2026-12-26 zijn ADR-0047, ADR-0048 en ADR-0049 aangevuld, en besloot Matthijs te gaan bouwen. De stappen staan onder
+  "Bouwstappen".
 - Aanleiding: AUD-102 uit de platformaudit, met de ontwerpkant van AUD-099 tot en met AUD-101 en AUD-105.
 - Onderzochte commit: `9dbd8d5` (`main` na #563). Er is niets gedraaid tegen een database, Keycloak of cluster.
 - Peildatum van de bronnen: 2026-12-24. Het recht dat telt, is dat vanaf 2027-01-01.
@@ -150,16 +151,38 @@ zet alles terug, behalve onder meer de audit, de verklaringen van vernietiging e
 
 ## Wat eerst af moet zijn
 
-Deze punten zijn van een ander spoor van het verbeterprogramma. Dit plan verandert er niets aan.
+Nagekeken op 2026-12-26, op `main`.
 
-| Punt | Waarom de route erop wacht |
-| --- | --- |
-| AUD-043 | één opdracht die een fout geeft, mag de rest niet ophouden |
-| AUD-052 | de test op de grenzen tussen modules moet een nieuw domein vanzelf zien |
-| AUD-054 | een nieuw domein dat ergens vergeten is, mag niet stil als Wmo tellen |
-| AUD-104 | dit domein heeft naast de consulent een uitkeringsadministrateur |
+| Punt | Waarom de route erop wacht | Stand |
+| --- | --- | --- |
+| AUD-043 | één opdracht die een fout geeft, mag de rest niet ophouden | klaar (#577) |
+| AUD-052 | de test op de grenzen tussen modules moet een nieuw domein vanzelf zien | klaar (#582) |
+| AUD-054 | een nieuw domein dat ergens vergeten is, mag niet stil als Wmo tellen | klaar (#603) |
+| AUD-104 | dit domein heeft naast de consulent een uitkeringsadministrateur | open; hoort bij stap I3 |
 
 AUD-103 (partner en huishouden) hoeft niet voor deze route: die is er alleen voor alleenstaanden.
+
+## Bouwstappen
+
+[P] Elke stap is een eigen pull request, met de tests eerst. De volgorde ligt vast, want de stappen raken dezelfde bestanden.
+
+| Stap | Wat er daarna kan | Wat erbij hoort |
+| --- | --- | --- |
+| I1 | De draagkracht, het verbruik, het drempelbedrag en de bijstand zijn uit te rekenen, en een oude berekening blijft gelijk | alleen de domeinlaag (ADR-0048) |
+| I2 | Een rol is toe te voegen aan een gevulde database, en Wmo en Jeugd zien in de audit niets van Inkomen | rollen, rechten, bucket en herstel (ADR-0050, AUD-105); volle run |
+| I3 | Een medewerker heeft een rol en een team van Inkomen, en de normen staan in elke database | rollen en doelen (AUD-104, eerst akkoord), het dreigingsmodel, `parameter` met het beheercommando |
+| I4 | Een inwoner vraagt aan in het portaal en krijgt een bevestiging | R-060 tot en met R-062, feiten met twee data (ADR-0047) |
+| I5 | De consulent pakt op, beoordeelt, vraagt aan te vullen en rekent | R-063 tot en met R-067 |
+| I6 | De besluitvormer stelt vast, en de inwoner ziet besluit en berekening | R-068, de reeks (ADR-0047) en het verbruik met de lock op de inwoner (ADR-0048) |
+| I7 | Een toekenning wordt precies één keer betaald, ook na een time-out of een herstel | R-069, het proces `betaler` en het nagebootste financiële systeem (ADR-0049) |
+| I8 | De Raad verlaagt de eigen bijdrage, en er komt een tweede besluit | R-070 |
+| I9 | Het dossier sluit en krijgt een bewaartermijn | R-071 |
+| I10 | De hele route is te zien en te toetsen | specificatie, toegankelijkheid, demo en bewijs |
+
+- De bouw rust op de voorstellen in [`open-vragen.md`](../context/inkomen/open-vragen.md). Ze gelden als keuze voor het ontwerp. Een jurist en een uitkeringsadministrateur
+  hebben ze nog niet bevestigd; dat moet vóór gebruik met echte gegevens.
+- AUD-103 (huishouden) en AUD-106 (goedkeuren van de inrichting) zitten niet in deze stappen. De route kent alleen alleenstaanden, en de normen komen uit de repository en een
+  migratie (ADR-0048).
 
 ## Wanneer de route bewezen is
 
@@ -205,3 +228,4 @@ De vragen kunnen nu naar de deskundigen: ze staan per persoon in
 | 2026-12-24 | Twaalf lessen uit de praktijk goedgekeurd (`lessen-uit-de-praktijk.md`) | Matthijs |
 | 2026-12-26 | Voorstel bij elke open vraag verwerkt, met aanvullingen op ADR-0047, ADR-0048 en ADR-0049. Geen besluit om te bouwen | Matthijs |
 | 2026-12-26 | Alle voorstellen bij de open vragen gekozen als uitgangspunt, tot een deskundige ze bevestigt. Ook na een weigering om het rekeningnummer één vervangende betaling (ADR-0049). Geen besluit om te bouwen | Matthijs |
+| 2026-12-26 | Bouwen: "Begin ook maar met bouwen!" Volgorde volgens "Bouwstappen" | Matthijs |

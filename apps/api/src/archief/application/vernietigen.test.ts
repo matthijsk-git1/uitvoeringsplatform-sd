@@ -5,6 +5,7 @@ import { type Kalenderdatum, kalenderdatum } from '../../kalender/domain/kalende
 import { datumInNederland } from '../../wmo-melding/domain/raadpleging.js';
 import { type Bewaarcategorie, bewaringVanZaak, type Vastleggingsspoor } from '../domain/bewaartermijn.js';
 import type { Vernietigingsverklaring } from '../domain/vernietigen.js';
+import { plaatsOpDeLijst } from '../domain/vernietigingslijst.js';
 import type { ZaakVoorBewaring } from './bewaring-afleiden.js';
 import {
   type AuditregelVanVernietigen,
@@ -14,7 +15,8 @@ import {
   type Vernietigtransacties,
 } from './vernietigen.js';
 
-// R-036 Vernietigen en de verklaring. De cases GC-184 tot en met GC-188, GC-190 en GC-191 (docs/context/archief/).
+// R-036 Vernietigen en de verklaring. De cases GC-184 tot en met GC-188, GC-190, GC-191, GC-227 en GC-252
+// (docs/context/archief/).
 // Alle ID's zijn verzonnen.
 
 const vlietdorp = 'vlietdorp' as GemeenteId;
@@ -282,6 +284,31 @@ describe('R-036 vernietigen', () => {
     expect(geheugen.zaken.has('M-1')).toBe(true);
     expect(geheugen.audit).toEqual([{ handeling: 'vernietigen geweigerd', zaak: 'M-1' }]);
     expect(geheugen.verklaringen).toEqual([]);
+  });
+
+  it('GC-252: een akkoord van tijdens de toekenning geeft de dag erna `geen akkoord`; pas een nieuw akkoord telt', async () => {
+    const { geheugen, klok, voerUit } = opstelling('2047-07-01T10:00:00+02:00');
+    const zaak = afgerond(['P-1']);
+    geheugen.voegToe('M-1', { ...zaak, zaak: { ...zaak.zaak, toegekendTot: kalenderdatum('2047-06-30') } });
+    geheugen.akkoord('M-1', '2042-02-17T09:00:00+01:00');
+
+    const eerste = await voerUit();
+
+    expect(eerste.vernietigd).toEqual([]);
+    expect(eerste.geweigerd).toEqual([{ zaak: 'M-1', reden: 'geen akkoord', zonderTeamleider: false }]);
+    expect(geheugen.audit).toEqual([{ handeling: 'vernietigen geweigerd', zaak: 'M-1' }]);
+    const { afhandeling, sporen, toegekendTot } = geheugen.zaken.get('M-1')?.zaak ?? zaak.zaak;
+    const dag = kalenderdatum('2047-07-01');
+    const bewaring = bewaringVanZaak(afhandeling, sporen, [VERSTREKT], dag);
+    expect(plaatsOpDeLijst(bewaring, toegekendTot, geheugen.oordelen, dag)).toMatchObject({
+      stand: 'wacht op controle',
+    });
+
+    geheugen.akkoord('M-1', '2047-07-01T11:00:00+02:00');
+    klok.nu = '2047-07-01T12:00:00+02:00';
+
+    expect((await voerUit()).vernietigd).toHaveLength(1);
+    expect(geheugen.zaken.has('M-1')).toBe(false);
   });
 
   it('een vastlegging na het akkoord op dezelfde dag laat het akkoord ook vervallen (GC-185)', async () => {

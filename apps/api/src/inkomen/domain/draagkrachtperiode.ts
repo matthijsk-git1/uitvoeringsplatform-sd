@@ -1,4 +1,4 @@
-import { type Kalenderdatum, kalenderdatum, plusDagen } from '../../kalender/domain/kalenderdatum.js';
+import { type Kalenderdatum, plusDagen, plusMaanden } from '../../kalender/domain/kalenderdatum.js';
 import { type Centen, centen, minderMaarNietOnderNul } from './centen.js';
 import { eersteDagVanDeMaand } from './parameters.js';
 
@@ -17,10 +17,7 @@ export interface Draagkrachtperiode {
 /** De periode die een aanvraag van deze dag opent. */
 export function nieuwePeriode(aangevraagdOp: Kalenderdatum, maanden: number): Draagkrachtperiode {
   const begin = eersteDagVanDeMaand(aangevraagdOp);
-  const maandenSindsNul = Number(begin.slice(0, 4)) * 12 + Number(begin.slice(5, 7)) - 1 + maanden;
-  const jaar = String(Math.trunc(maandenSindsNul / 12)).padStart(4, '0');
-  const maand = String((maandenSindsNul % 12) + 1).padStart(2, '0');
-  return { begin, einde: plusDagen(kalenderdatum(`${jaar}-${maand}-01`), -1) };
+  return { begin, einde: plusDagen(plusMaanden(begin, maanden), -1) };
 }
 
 /** De periode waar deze dag in valt, of null: dan opent de aanvraag een nieuwe. */

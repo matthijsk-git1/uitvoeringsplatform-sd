@@ -61,7 +61,10 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - B-073 art. 3, 4, 11 lid 4 en 43 lid 2 [F]: echtgenoten en wie een gezamenlijke huishouding voert, hebben samen recht en vragen samen aan.
   - Alleen alleenstaanden vanaf 21 jaar tot de pensioenleeftijd, zonder kostendelende medebewoners: eigen productregel [P] (IB2). Zo geldt er
     één norm.
+  - B-101 en B-102 [F]: de pensioenleeftijd is 67 jaar in 2027, en 67 jaar en drie maanden in 2028.
 - Regel:
+  - Het formulier vraagt met wie de inwoner woont: alleen, met een partner, met een kind of met anderen. Alleen het eerste past. Over de ander vraagt het niets [P].
+  - De leeftijd komt uit de BRP, op de dag van aanvraag. Staat er geen geboortedatum, of is de pensioenleeftijd van dat jaar niet bekend in het systeem, dan is er twijfel.
   - Past iemand niet in de route, of is er twijfel, dan wijst het systeem **niet** af. De aanvraag krijgt de stand `buiten de route` met de
     reden, en een medewerker behandelt haar buiten het systeem. De beslistermijn loopt door.
   - Een afwijzing omdat iemand geen recht heeft, is altijd een besluit van een mens, met motivering (R-068).

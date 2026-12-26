@@ -59,7 +59,7 @@ export interface Betaalopdracht {
   readonly weigerreden: Weigerreden | null;
   /** Wanneer het besluit is bekendgemaakt, of null als het besluit er na een herstel niet meer is. */
   readonly bekendgemaaktOp: Kalenderdatum | null;
-  /** Wie dit besluit voorbereidde of vaststelde, of een ander rekeningnummer vastlegde. */
+  /** Wie dit besluit voorbereidde of vaststelde, een rekeningnummer vastlegde of een vervangende opdracht klaarzette. */
   readonly betrokkenen: readonly string[];
 }
 
@@ -112,6 +112,28 @@ export function vervolgOp<T extends { readonly stand: Systeemstand }>(
   gezegd: readonly T[],
 ): readonly T[] | null {
   return bekend.every((stand, i) => gezegd[i]?.stand === stand) ? gezegd.slice(bekend.length) : null;
+}
+
+/** Wat een ander rekeningnummer met de betaling doet: het bij de opdracht zetten die er is, of een vervangende opdracht klaarzetten. */
+export type Rekeningvervolg = 'wijzigen' | 'vervangen';
+
+/**
+ * Wat de consulent met het rekeningnummer kan doen, bij de laatste opdracht van een aanvraag; null als er niets kan. Vanaf de eerste poging ligt het nummer vast.
+ * Een vervangende opdracht kan alleen als het financiële systeem de oude zelf afsloot en er zeker niets is betaald: na een teruggave, of na een weigering om het
+ * rekeningnummer terwijl van geen eerdere poging de uitkomst nog open is (ADR-0049, aanvulling 2026-12-26; V-I23, V-I27).
+ */
+export function rekeningVervolg(
+  laatste:
+    Pick<Betaalopdracht, 'vrijgegeven' | 'pogingen' | 'systeemstand' | 'weigerreden' | 'bekendgemaaktOp'> | undefined,
+): Rekeningvervolg | null {
+  if (laatste === undefined) return 'wijzigen';
+  // Na een herstel kan het besluit weg zijn; dan is er niets om op te betalen.
+  if (laatste.bekendgemaaktOp === null) return null;
+  const stand = betaalstandVan(laatste);
+  if (stand === 'klaargezet' || stand === 'vrijgegeven') return 'wijzigen';
+  if (stand === 'teruggeboekt') return 'vervangen';
+  const eerdereZijnBekend = laatste.pogingen.slice(0, -1).every((p) => p.nietBekend);
+  return stand === 'geweigerd' && laatste.weigerreden === 'rekeningnummer' && eerdereZijnBekend ? 'vervangen' : null;
 }
 
 /** Drie verschillende mensen: voorbereiden, vaststellen en vrijgeven (V-I11). Getoetst op wie het deed, niet op de rol. */

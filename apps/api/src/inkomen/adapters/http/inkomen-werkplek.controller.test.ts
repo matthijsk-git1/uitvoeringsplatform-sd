@@ -30,6 +30,7 @@ import {
   REKENING_VAN_NORA,
 } from '../../application/geheugen-inkomenswerk.testhulp.js';
 import type { Inkomenswerktransacties } from '../../application/inkomenswerkopslag.js';
+import { RekeningnummerWijzigen } from '../../application/rekeningnummer-wijzigen.js';
 import { InkomenswerkVerdelen } from '../../application/inkomenswerk-verdelen.js';
 import { kalenderdatum } from '../../../kalender/domain/kalenderdatum.js';
 import { centen } from '../../domain/centen.js';
@@ -56,6 +57,7 @@ const inhoud = new GeheugenInhoudsopslag();
     { provide: BijstandBetalen, useValue: new BijstandBetalen(transacties, () => NU) },
     { provide: BijstandBerekenen, useValue: new BijstandBerekenen(transacties, () => NU) },
     { provide: BijstandsbesluitVoorbereiden, useValue: new BijstandsbesluitVoorbereiden(transacties, () => NU) },
+    { provide: RekeningnummerWijzigen, useValue: new RekeningnummerWijzigen(transacties, () => NU, randomUUID) },
     {
       provide: Bijstandsbesluiten,
       useValue: new Bijstandsbesluiten(transacties, new GeheugenInhoudsopslag(), () => NU, 'proefversie', randomUUID),
@@ -393,6 +395,11 @@ describe('bijzondere bijstand in de werkplek, over HTTP', () => {
       expect((await vraag('/aanvragen/IA-1/besluit', bearer, concept, 'PUT')).status).toBe(404);
       const verzending = await vraag('/aanvragen/IA-1/besluit/verzending', bearer, { dag: '2027-02-22' });
       expect(verzending.status).toBe(404);
+      expect((await vraag('/aanvragen/IA-1/betaling', bearer)).status).toBe(404);
+      for (const pad of ['rekeningnummer', 'vervangende-betaling']) {
+        const nummer = { gezien: 1, rekeningnummer: 'NL20INGB0001234567' };
+        expect((await vraag(`/aanvragen/IA-1/${pad}`, bearer, nummer)).status).toBe(404);
+      }
       expect((await vraag('/betalingen', bearer)).status).toBe(403);
       expect((await vraag(`/betalingen/${'f'.repeat(32)}/vrijgeven`, bearer, { rekening: 1 })).status).toBe(404);
       const opnieuw = `/betalingen/${'f'.repeat(32)}/opnieuw-aanbieden`;
@@ -420,6 +427,7 @@ describe('bijzondere bijstand in de werkplek, over HTTP', () => {
         bedrag: centen(19_600),
         naam: 'Nora Synthetisch',
         rekeningnummer: REKENING_VAN_NORA,
+        vervangt: null,
         actor: 'u-ines',
         tijdstip: NU,
       },
@@ -448,5 +456,27 @@ describe('bijzondere bijstand in de werkplek, over HTTP', () => {
       status: 200,
       body: { stand: 'onbekend', opnieuwVanaf: null },
     });
+  });
+
+  it('R-069: de consulent legt een ander rekeningnummer vast; geen antwoord en geen fout noemt een nummer', async () => {
+    await vraag('/aanvragen/IA-1/toewijzen', await tessa(), { van: null, naar: 'u-ivo' });
+    await vraag('/aanvragen/IA-1/oppakken', await ivo(), {});
+    const pad = '/aanvragen/IA-1';
+    expect(await vraag(`${pad}/betaling`, await ivo())).toMatchObject({
+      status: 200,
+      body: { rekening: 1, stand: null, mogelijk: 'wijzigen' },
+    });
+    const wijzig = async (body: unknown) => vraag(`${pad}/rekeningnummer`, await ivo(), body);
+    for (const body of [{ gezien: 1 }, { gezien: 0, rekeningnummer: 'NL20INGB0001234567' }]) {
+      expect((await wijzig(body)).status).toBe(400);
+    }
+    const fout = await wijzig({ gezien: 1, rekeningnummer: 'NL21INGB0001234567' });
+    expect(fout).toMatchObject({ status: 422, body: { reden: 'rekeningnummer klopt niet' } });
+    const goed = await wijzig({ gezien: 1, rekeningnummer: 'nl20 ingb 0001 2345 67' });
+    expect(goed).toMatchObject({ status: 200, body: { rekening: 2 } });
+    expect(JSON.stringify([fout.body, goed.body])).not.toContain('INGB');
+    expect(
+      await vraag(`${pad}/vervangende-betaling`, await ivo(), { gezien: 2, rekeningnummer: REKENING_VAN_NORA }),
+    ).toMatchObject({ status: 409, body: { reden: 'niets te vervangen' } });
   });
 });

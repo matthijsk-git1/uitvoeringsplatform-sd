@@ -302,15 +302,17 @@ export async function haalBetaalopdrachtWeg(trx: Transaction<Schema>, kenmerk: s
     .select('aanvraag')
     .where('kenmerk', '=', kenmerk)
     .executeTakeFirstOrThrow();
+  // Ook een opdracht die deze verving.
+  const alle = trx.selectFrom('betaalopdracht').select('kenmerk').where('aanvraag', '=', aanvraag);
   for (const tabel of [
     'betaalbeslissing',
     'betaalantwoord',
     'betaalpoging',
     'betaalvrijgave',
     'betaalrekening',
-    'betaalopdracht',
   ] as const)
-    await trx.deleteFrom(tabel).where('kenmerk', '=', kenmerk).execute();
+    await trx.deleteFrom(tabel).where('kenmerk', 'in', alle).execute();
+  await trx.deleteFrom('betaalopdracht').where('aanvraag', '=', aanvraag).execute();
   for (const tabel of [
     'inkomensbekendmaking',
     'inkomensbesluit',

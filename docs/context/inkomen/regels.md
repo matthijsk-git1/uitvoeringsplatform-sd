@@ -296,9 +296,10 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     uitgevoerd, vraagt aandacht [P] (ADR-0049).
   - Na een herstel uit een back-up staat het betalen van die gemeente stil, tot een mens elke open opdracht met het financiële systeem heeft vergeleken (ADR-0049).
   - De rekening staat op naam van de inwoner. Betalen aan de advocaat zit niet in deze route.
-  - Wijzigt het rekeningnummer na de toekenning, dan vervalt een vrijgave die nog niet is aangeboden.
+  - Wijzigt het rekeningnummer na de toekenning, dan vervalt een vrijgave die nog niet is aangeboden. De consulent van de aanvraag legt het nieuwe nummer vast. Na de eerste poging kan dat niet meer.
+  - Een vervangende opdracht gaat nooit naar een nummer dat bij deze aanvraag al is geweigerd. Na een teruggave mag het hetzelfde nummer zijn [P] (ADR-0049).
   - De aansluiting toont aantal en totaal per dag en per run, met een maandtotaal voor het grootboek. Terugboekingen staan apart [P] (F4).
-- Open vragen: F2, F3, F4 en F5 (de uitgave van 2027 nalezen).
+- Open vragen: F2, F3, F4, F5 (de uitgave van 2027 nalezen) en F6.
 - Concept-cases: V-I1, V-I8, V-I9, V-I10, V-I11, V-I12, V-I20, V-I21, V-I23, V-I27.
 
 ## R-070 De eigen bijdrage wordt later lager
@@ -358,7 +359,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - Verdelen gaat zoals bij de Wmo (R-010 van wmo-melding) en Jeugd [P]: de teamleider van het team wijst toe, en geeft bij herverdelen een reden. De vorige consulent kan er meteen niet meer bij. De
     nieuwe pakt de aanvraag zelf op; dat is de stand `in behandeling`.
   - De teamleider ziet per aanvraag het nummer, de data, de stand en de consulent. Niet de inwoner, het inkomen, het vermogen, het rekeningnummer of waarom de aanvraag buiten de route valt [P].
-  - De consulent ziet het rekeningnummer niet: dat is pas nodig bij het betalen [P].
+  - De consulent ziet het rekeningnummer niet: dat is pas nodig bij het betalen [P]. Geeft de inwoner een ander nummer door, dan legt de consulent dat vast zonder het oude te zien.
   - Het besluit van de Raad kan iets zeggen over de rechtszaak. Alleen de consulent en de besluitvormer van die zaak kunnen het openen.
 - Open vragen: P2, P3.
 - Concept-cases: V-I14, V-I22.

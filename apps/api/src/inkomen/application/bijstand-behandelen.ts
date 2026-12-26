@@ -7,6 +7,7 @@ import { leeftijdOp } from '../../kalender/domain/leeftijd.js';
 import { naamVan } from '../../personen/domain/naam.js';
 import { type Antwoorden, antwoordenUit } from '../domain/aanvraagformulier.js';
 import { type Aanvulling, type Beslissing, beslissingOver } from '../domain/aanvulling.js';
+import { rekeningVervolg } from '../domain/betaling.js';
 import type { Inkomensdocumentsoort } from '../domain/document.js';
 import type { Besluitstand } from '../domain/inkomensbesluit.js';
 import { feitenVoorDeBeoordeling, type Inkomensfeit } from '../domain/inkomensfeit.js';
@@ -35,6 +36,8 @@ export interface BijstandswerkRegel {
   readonly buitenDeRoute: readonly RedenBuitenDeRoute[];
   /** Hoe het met het besluit staat (R-068), zoals teruggestuurd of nog te versturen. */
   readonly besluit: Besluitstand;
+  /** De betaling kwam terug, of het financiële systeem weigerde het rekeningnummer: de inwoner moet een ander doorgeven (R-069). */
+  readonly rekeningnummerNodig: boolean;
 }
 
 export interface DocumentBijDeAanvraag {
@@ -70,6 +73,7 @@ export const BIJSTANDSWERK_VELDEN = [
   'stand',
   'buitenDeRoute',
   'besluit',
+  'rekeningnummerNodig',
 ] as const satisfies readonly (keyof BijstandswerkRegel)[];
 export const BIJSTANDSZAAK_VELDEN = [
   ...BIJSTANDSWERK_VELDEN,
@@ -130,7 +134,7 @@ function regelVan(
   aanvraag: AanvraagMetToewijzing,
   feiten: readonly Inkomensfeit[],
   aanvulling: Aanvulling | undefined,
-  besluit: Besluitstand,
+  { besluit, rekeningnummerNodig }: Pick<BijstandswerkRegel, 'besluit' | 'rekeningnummerNodig'>,
   vandaag: Kalenderdatum,
 ): BijstandswerkRegel {
   const { leefvorm } = feitenVoorDeBeoordeling(feiten, aanvraag.datumVanOntvangst, vandaag);
@@ -142,21 +146,27 @@ function regelVan(
     stand: standVan(aanvraag.toewijzing),
     buitenDeRoute: buitenDeRouteNu(aanvraag.buitenDeRoute, leefvorm?.leefvorm ?? null),
     besluit,
+    rekeningnummerNodig,
   };
 }
 
-/** Wie nog niets oppakte, bereidde ook niets voor. */
-const besluitstandVan = async (
+/** Hoe het met het besluit en de betaling staat. Wie nog niets oppakte, bereidde ook niets voor; en pas na de bekendmaking is er een betaling. */
+async function voortgangVan(
   opslag: Inkomenswerkopslag,
   aanvraag: AanvraagMetToewijzing,
   vandaag: Kalenderdatum,
-): Promise<Besluitstand> =>
-  standVan(aanvraag.toewijzing) === 'in behandeling'
-    ? (await leesBesluit(opslag, aanvraag, vandaag)).stand
-    : 'geen concept';
+): Promise<Pick<BijstandswerkRegel, 'besluit' | 'rekeningnummerNodig'>> {
+  const besluit =
+    standVan(aanvraag.toewijzing) === 'in behandeling'
+      ? (await leesBesluit(opslag, aanvraag, vandaag)).stand
+      : 'geen concept';
+  const opdracht = besluit === 'bekendgemaakt' ? await opslag.laatsteBetaalopdracht(aanvraag.id) : undefined;
+  return { besluit, rekeningnummerNodig: rekeningVervolg(opdracht) === 'vervangen' };
+}
 
-/** Een bekendgemaakt besluit heeft geen beslistermijn meer: dat staat onderaan. */
-const isBesloten = ({ besluit }: BijstandswerkRegel): number => Number(besluit === 'bekendgemaakt');
+/** Een bekendgemaakt besluit heeft geen beslistermijn meer: dat staat onderaan, tenzij de inwoner het geld niet kreeg. */
+const isKlaar = ({ besluit, rekeningnummerNodig }: BijstandswerkRegel): number =>
+  Number(besluit === 'bekendgemaakt' && !rekeningnummerNodig);
 
 export class BijstandBehandelen {
   constructor(
@@ -175,12 +185,12 @@ export class BijstandBehandelen {
       const aanvullingen = await opslag.aanvullingen(aanvragen.map((a) => a.id));
       const regels: BijstandswerkRegel[] = [];
       for (const aanvraag of aanvragen) {
-        const besluit = await besluitstandVan(opslag, aanvraag, vandaag);
+        const voortgang = await voortgangVan(opslag, aanvraag, vandaag);
         regels.push(
-          regelVan(aanvraag, await opslag.feiten(aanvraag.id), aanvullingen.get(aanvraag.id), besluit, vandaag),
+          regelVan(aanvraag, await opslag.feiten(aanvraag.id), aanvullingen.get(aanvraag.id), voortgang, vandaag),
         );
       }
-      regels.sort((a, b) => isBesloten(a) - isBesloten(b) || opBeslisdatum(a, b));
+      regels.sort((a, b) => isKlaar(a) - isKlaar(b) || opBeslisdatum(a, b));
       for (const { id } of regels) {
         await opslag.schrijfAudit(auditregelVanMedewerker(consulent, 'raadplegen', id, BEOORDELEN));
       }
@@ -196,7 +206,7 @@ export class BijstandBehandelen {
       const aanvulling = await leesAanvulling(opslag, id);
       const vandaag = dagInNederland(this.nu());
       const zaak: BijstandszaakVoorDeConsulent = {
-        ...regelVan(aanvraag, feiten, aanvulling, await besluitstandVan(opslag, aanvraag, vandaag), vandaag),
+        ...regelVan(aanvraag, feiten, aanvulling, await voortgangVan(opslag, aanvraag, vandaag), vandaag),
         inwoner: await inwonerVan(opslag, aanvraag),
         antwoorden: antwoordenUit(feiten),
         instemmingPortaal: aanvraag.instemmingPortaalOp !== null,

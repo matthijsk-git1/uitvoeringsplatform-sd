@@ -23,6 +23,7 @@ import { BijstandBehandelen } from './application/bijstand-behandelen.js';
 import { BijstandBeoordelen } from './application/bijstand-beoordelen.js';
 import { BijstandBerekenen } from './application/bijstand-berekenen.js';
 import { BijstandBetalen } from './application/bijstand-betalen.js';
+import { RekeningnummerWijzigen } from './application/rekeningnummer-wijzigen.js';
 import { BijstandInstemmen } from './application/bijstand-instemmen.js';
 import { BijstandsbesluitVersturen } from './application/bijstandsbesluit-versturen.js';
 import { Bijstandsbesluiten } from './application/bijstandsbesluiten.js';
@@ -113,6 +114,11 @@ export const INKOMEN_DATABASES = Symbol('INKOMEN_DATABASES');
     {
       provide: BijstandBetalen,
       useFactory: (opslag: InkomenswerkOpslag) => new BijstandBetalen(opslag, () => nuAlsTijdstip()),
+      inject: [InkomenswerkOpslag],
+    },
+    {
+      provide: RekeningnummerWijzigen,
+      useFactory: (opslag: InkomenswerkOpslag) => new RekeningnummerWijzigen(opslag, () => nuAlsTijdstip(), randomUUID),
       inject: [InkomenswerkOpslag],
     },
     {

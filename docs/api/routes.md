@@ -367,6 +367,11 @@ Verdelen, oppakken en openen (R-072 van inkomen, ADR-0050; migratie 0092). Dezel
 - `GET /inkomen/besluiten` (rol `inkomensbesluitvormer`: wat in de hele gemeente op vaststellen wacht, zonder inwoner en zonder bedrag; `bekendTotEnMet` is bij `niet behandelen` de laatste dag om het besluit bekend te maken. De vroegste van die dag en de beslistermijn staat bovenaan)
 - `GET /inkomen/besluiten/:id` (de besluitvormer: de `versie`, de inwoner, de `tekst` van de brief, de beoordeling, de berekening en de documenten zonder inhoud; `kanaal` is `portaal` of `post`; `houdtTegen` is `eigen zaak` als hij
   eraan meewerkte. 404 als het niet, of niet meer, ter vaststelling ligt)
+- `GET /inkomen/aanvragen/:id/betaling` (de consulent van de aanvraag: welke `rekening` er geldt, als volgnummer en nooit het nummer zelf, de `stand` en `weigerreden` van de laatste betaalopdracht, `uiterlijk`, `dringend` en
+  wat een ander rekeningnummer nu doet: `mogelijk` is `wijzigen`, `vervangen` of null. Migratie 0104)
+- `POST /inkomen/aanvragen/:id/rekeningnummer` (`gezien`: het volgnummer op het scherm, en `rekeningnummer`. Alleen zolang de betaling niet is aangeboden; een vrijgave vervalt. 409 met `betaling loopt al` of
+  `rekeningnummer veranderd`; 422 met `rekeningnummer klopt niet`, `rekeningnummer niet veranderd` of `rekeningnummer al geweigerd`)
+- `POST /inkomen/aanvragen/:id/vervangende-betaling` (dezelfde velden. Eén nieuwe betaalopdracht nadat de vorige is teruggeboekt, of om het rekeningnummer is geweigerd; anders 409 met `niets te vervangen`)
 - `GET /inkomen/besluiten/:id/documenten/:document` (de inhoud als bijlage, met een auditregel op het document)
 - `POST /inkomen/besluiten/:id/vaststellen` (`versie`; geeft het `kenmerk`, de `dagtekening` en `bezwaarTot`. Migratie 0097. Verbruikt in dezelfde transactie draagkracht; veranderde die intussen door een
   ander besluit van dezelfde inwoner, dan 409 met `draagkracht veranderd` en `draagkrachtNogOver`. Stemde de inwoner in met het portaal, dan is het besluit meteen bekendgemaakt; anders is `bezwaarTot` null tot de verzending)

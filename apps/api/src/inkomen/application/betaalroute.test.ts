@@ -80,6 +80,7 @@ describe('klaarzetten', () => {
         bedrag: 19_600,
         naam: 'Nora Synthetisch',
         rekeningnummer: REKENING_VAN_NORA,
+        vervangt: null,
         actor: 'u-ines',
         tijdstip: NU,
       },

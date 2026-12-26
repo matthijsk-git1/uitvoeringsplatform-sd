@@ -76,8 +76,8 @@ export async function zetBetalingKlaar(
   door: { readonly volgnummer: number; readonly actor: string; readonly tijdstip: string; readonly uuid: string },
 ): Promise<string | null> {
   if (kern.soort !== 'toekenning') return null;
-  const rekeningnummer = await opslag.rekeningnummer(aanvraag.id);
-  if (rekeningnummer === undefined) throw new Error('Een toekenning zonder rekeningnummer');
+  const rekening = await opslag.inkomensrekening(aanvraag.id);
+  if (rekening === undefined) throw new Error('Een toekenning zonder rekeningnummer');
   const kenmerk = betaalkenmerk(door.uuid);
   await opslag.voegBetaalopdrachtToe({
     kenmerk,
@@ -85,7 +85,8 @@ export async function zetBetalingKlaar(
     besluit: door.volgnummer,
     bedrag: kern.bedrag,
     naam: (await inwonerVan(opslag, aanvraag)).naam,
-    rekeningnummer,
+    rekeningnummer: rekening.rekeningnummer,
+    vervangt: null,
     actor: door.actor,
     tijdstip: door.tijdstip,
   });
@@ -99,7 +100,7 @@ export class BijstandBetalen {
     private readonly nu: () => string,
   ) {}
 
-  /** Wat nog niet is uitgevoerd; een auditregel per opdracht. */
+  /** Wat nog niet is uitgevoerd of vervangen; een auditregel per opdracht. */
   async lijst(medewerker: Inkomensmedewerker): Promise<BetalingInDeLijst[]> {
     if (!heeftDoel(medewerker, ROL, DOEL)) throw new GeenInkomensrol();
     return this.transacties.binnen(medewerker.gemeente, async (opslag) => {

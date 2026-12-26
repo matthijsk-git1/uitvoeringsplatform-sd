@@ -50,6 +50,8 @@ const werkregelSchema = z
     buitenDeRoute: z.array(z.enum(REDENEN_BUITEN_DE_ROUTE)),
     /** Hoe het met het besluit staat (R-068). */
     besluit: z.enum(BESLUITSTANDEN),
+    /** De betaling kwam terug, of het financiële systeem weigerde het rekeningnummer (R-069). */
+    rekeningnummerNodig: z.boolean(),
   })
   .strict();
 export const bijstandswerkvoorraadSchema = z.array(werkregelSchema);
@@ -116,7 +118,7 @@ export const inkomensteamsSchema = z.array(
       consulenten: z.array(collegaSchema),
       aanvragen: z.array(
         werkregelSchema
-          .omit({ buitenDeRoute: true, besluit: true })
+          .omit({ buitenDeRoute: true, besluit: true, rekeningnummerNodig: true })
           .extend({ consulent: z.string().nullable() })
           .strict(),
       ),

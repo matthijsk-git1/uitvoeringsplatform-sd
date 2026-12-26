@@ -450,6 +450,8 @@ export interface BetaalopdrachtTabel {
   naam: ColumnType<string, string, never>;
   actor: ColumnType<string, string, never>;
   klaargezet_op: ColumnType<Date, string, never>;
+  /** Het kenmerk van de opdracht die deze vervangt (migratie 0104); null bij de eerste. */
+  vervangt: ColumnType<string | null, string | null | undefined, never>;
 }
 
 /** Het rekeningnummer bij een betaalopdracht; het hoogste volgnummer geldt (migratie 0100). Nooit loggen (R-072). */

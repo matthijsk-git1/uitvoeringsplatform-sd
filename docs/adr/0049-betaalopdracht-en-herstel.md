@@ -114,6 +114,19 @@ De beslissing kan op zijn vroegst een werkdag na de poging [P]: "niet bekend" ka
 - Er komt geen aparte taak bij `onbekend` of `niet bekend`. De lijst van de uitkeringsadministrateur toont die standen als aandachtspunt.
 - V-I9 en V-I20 zijn beproefd in `betaler.integratie.test.ts`: het proces praat over HTTP met het nagebootste systeem, en de test telt in de database van dat systeem.
 
+### Een vervangende opdracht: gebouwd op 2026-12-26
+
+Uit de aanvulling van 2026-12-26, migratie 0104. [F]
+
+- `betaalopdracht.vervangt` verwijst naar de oude opdracht. De database staat één eerste opdracht per aanvraag toe, en één vervangende per opdracht. Ze toetst zelf of de oude terugkwam, of om het
+  rekeningnummer is geweigerd terwijl van geen eerdere poging de uitkomst nog open is.
+- De consulent van de aanvraag doet het (`rekeningnummer-wijzigen.ts`). Hij typt het nummer dat de inwoner doorgaf. Het nummer dat er al staat, krijgt hij niet te zien (R-072).
+- Dezelfde weg wijzigt een nummer zolang de opdracht niet is aangeboden. Dan komt er geen nieuwe opdracht, en vervalt de vrijgave.
+- Het wijzigen en vervangen wachten op dezelfde lock als het aanbieden. Een nummer verandert dus nooit tussen de vrijgave en de poging.
+- Een geweigerd nummer komt bij die aanvraag niet nog een keer. Na een teruggave mag het hetzelfde nummer zijn [P]: B-099 noemt ook een rekening die is geblokkeerd, en dat kan voorbijgaan.
+- De zaak waarvan het geld terugkwam, staat bovenaan in de werkvoorraad van de consulent. Een aparte taak is er niet. Het heropenen van een gesloten zaak komt met stap I9.
+- V-I23 en V-I27 zijn beproefd in `migratie-0104.integratie.test.ts` en `betaler.integratie.test.ts`.
+
 ### Na een herstel
 
 1. Het herstel bewaart het journaal zoals de verklaringen van vernietiging: wat de back-up niet heeft, komt erbij.

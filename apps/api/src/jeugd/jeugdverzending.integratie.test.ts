@@ -550,6 +550,31 @@ describe('van besluit tot antwoord van de aanbieder op een echte database', () =
     ]);
   });
 
+  it('AUD-065: op wie een aanvraag wacht; alleen wat bij een ander kan liggen, wordt voor de teamleider helemaal gelezen (R-041)', async () => {
+    const wachtOp = async () => {
+      const [regel] = await zaken.werkvoorraad(JASMIJN);
+      const kandidaten = await new JeugdwerkOpslag(databases).binnen(VLIETDORP, (o) =>
+        o.misschienBijEenAnder([aanvraag, 'onbekend']),
+      );
+      return [regel?.wachtOp, [...kandidaten]];
+    };
+    expect(await wachtOp()).toEqual(['consulent', []]);
+    await voorbereiden.slaOp(JASMIJN, aanvraag, 0, {
+      aanbieder: 'aanbieder-vlietdorp',
+      motivering: 'Synthetisch',
+      ingangsdatum: '2027-04-01',
+      einddatum: '2027-09-30',
+      omvang: { volume: 2, eenheid: 'uur', frequentie: 'per week' },
+    });
+    await voorbereiden.biedAan(JASMIJN, aanvraag, 1);
+    expect(await wachtOp()).toEqual(['besluitvormer', [aanvraag]]);
+    await besluiten.stelVast(JAMILA, aanvraag, { versie: 1, beoordelingsversie: 1 });
+    expect(await wachtOp()).toEqual(['aanbieder', [aanvraag]]);
+    await zetGedrag('goedkeuren');
+    await ronde('2027-03-15T10:01:00.000Z');
+    expect(await wachtOp()).toEqual(['consulent', []]);
+  });
+
   it('AUD-071: stopt de aanbieder vóór de ingangsdatum, dan is het geen fout maar een reden, en ligt het besluit weer bij de consulent (R-043)', async () => {
     const invoer = {
       aanbieder: 'aanbieder-vlietdorp',

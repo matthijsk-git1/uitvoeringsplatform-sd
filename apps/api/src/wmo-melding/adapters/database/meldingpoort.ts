@@ -5,6 +5,7 @@ import { parseStatus } from '../../domain/status.js';
 import { alsRetourtaak } from '../../domain/taak.js';
 import { cliëntVan } from './client-lezen.js';
 import { onderwerpenVan, versiesVan } from './verslag-opslag.js';
+import { laatsteVerslagversies } from './verslagversies-lezen.js';
 
 /**
  * De poort van wmo-melding voor de context wmo-aanvraag (ADR-0037, optie 1A), binnen de transactie van de aanroeper,
@@ -98,17 +99,7 @@ export function meldingpoortIn(trx: Transaction<Schema>): Meldingpoort {
       const rijen = await trx.selectFrom('melding').select(['id', 'zaaknummer']).where('id', 'in', meldingen).execute();
       return new Map(rijen.map((r) => [r.id, r.zaaknummer]));
     },
-    laatsteVerslagversies: async (meldingen) => {
-      if (meldingen.length === 0) return new Map();
-      const rijen = await trx
-        .selectFrom('verslagversie')
-        .innerJoin('verslag', 'verslag.id', 'verslagversie.verslag')
-        .select(['verslag.melding', (eb) => eb.fn.max('verslagversie.versie').as('versie')])
-        .where('verslag.melding', 'in', meldingen)
-        .groupBy('verslag.melding')
-        .execute();
-      return new Map(rijen.map((r) => [r.melding, r.versie]));
-    },
+    laatsteVerslagversies: (meldingen) => laatsteVerslagversies(trx, meldingen),
     aantalOpenCorrectieverzoeken: async (melding) => {
       const { aantal } = await trx
         .selectFrom('correctieverzoek')

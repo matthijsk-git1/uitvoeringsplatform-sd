@@ -12,7 +12,7 @@ import type { MeldingGegevens } from './poorten.js';
 import { CONCEPT_VELDEN, ConceptInzien } from './verslag-opstellen.js';
 import type { Verslagopslag } from './verslagopslag.js';
 import { VERSCHILLEN_VELDEN, VersieVerschillenInzien } from './versie-verschillen.js';
-import { VELDEN_BIJ_TERUGSTUREN, WerkvoorraadBekijken } from './werkvoorraad-bekijken.js';
+import { EIGEN_WERKVOORRAAD_VELDEN, WerkvoorraadBekijken } from './werkvoorraad-bekijken.js';
 import { WERKVOORRAAD_VELDEN } from './werkvoorraad-regel.js';
 import { ZAAKKOP_VELDEN } from './zaakkop.js';
 
@@ -104,14 +104,20 @@ describe('ADR-0024 P6: de velden per antwoord van het doel onderzoek', () => {
     const detail = await new MeldingInzien(lezer, schrijver, () => peildatum, inhoud).inzien(C15, 'M-1', peildatum);
 
     expect(werkvoorraad.meldingen).toHaveLength(1);
-    for (const regel of werkvoorraad.meldingen) expect(sleutels(regel)).toEqual(gesorteerd(WERKVOORRAAD_VELDEN));
+    for (const regel of werkvoorraad.meldingen) expect(sleutels(regel)).toEqual(gesorteerd(EIGEN_WERKVOORRAAD_VELDEN));
     const terug = await new WerkvoorraadBekijken(
-      { ...lezer, toegewezenAan: async () => [{ ...melding, besluitTeruggestuurd: true, reden: 'privé' }] },
+      {
+        ...lezer,
+        toegewezenAan: async () => [
+          { ...melding, openTaken: ['besluit teruggestuurd'], reden: 'privé' } as MeldingGegevens,
+        ],
+      },
       schrijver,
       () => peildatum,
     ).voor(C15);
-    expect(sleutels(terug.meldingen[0] ?? {})).toEqual(gesorteerd(VELDEN_BIJ_TERUGSTUREN));
-    expect(VELDEN_BIJ_TERUGSTUREN).toEqual([...WERKVOORRAAD_VELDEN, 'besluitTeruggestuurd']);
+    expect(sleutels(terug.meldingen[0] ?? {})).toEqual(gesorteerd(EIGEN_WERKVOORRAAD_VELDEN));
+    expect(terug.meldingen[0]).toMatchObject({ wachtOp: 'consulent', taken: ['besluit teruggestuurd'] });
+    expect(EIGEN_WERKVOORRAAD_VELDEN).toEqual([...WERKVOORRAAD_VELDEN, 'wachtOp', 'taken']);
     expect(sleutels(detail)).toEqual(gesorteerd(MELDING_DETAIL_VELDEN.melding));
     expect(detail.cliënt).toEqual(cliënt);
     // Van de vorige consulent alleen de naam, niet het interne ID (R-010, AUD-067).

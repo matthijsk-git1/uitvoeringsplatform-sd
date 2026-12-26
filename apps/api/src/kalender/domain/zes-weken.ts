@@ -5,7 +5,7 @@ import { type Kalenderdatum, plusDagen } from './kalenderdatum.js';
 // - Welke wet de zes weken geeft en welke dag dag 0 is, staat bij de regel zelf.
 // - [F] B-006, Atw art. 1 lid 1: een einde op een zaterdag, zondag of feestdag schuift naar de eerstvolgende dag die dat niet is.
 
-const ZES_WEKEN_IN_DAGEN = 42;
+export const ZES_WEKEN_IN_DAGEN = 42;
 
 export interface TermijnVanZesWeken {
   /** Dag 0 plus 42 dagen, vóór een eventuele verschuiving. */

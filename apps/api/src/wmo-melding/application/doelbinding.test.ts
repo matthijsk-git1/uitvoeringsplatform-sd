@@ -78,7 +78,7 @@ const rubenLeidtTeam1 = { 'MEDEWERKER-2': [{ team: 'TEAM-1', rol: 'teamleider' a
 describe('doelbinding: teamleider en consulent (golden cases GC-016 t/m GC-018)', () => {
   // Sinds R-027 (besluit 8 van briefing E) staat de naam van de lopende termijn erbij, als tiende veld `termijn`;
   // zonder aanvraag is dat `onderzoekstermijn`. GC-016 noemt de tien velden sinds 2026-12-20,
-  // en als elfde het `zaaknummer` sinds 2026-12-25 (R-051).
+  // als elfde het `zaaknummer` sinds 2026-12-25 (R-051) en als twaalfde `wachtOp` sinds 2026-12-26 (R-004).
   it('GC-016: de teamwerkvoorraad toont alleen de vaste velden, met één auditregel per melding', async () => {
     const { teamwerkvoorraad, audit } = opzet(rubenLeidtTeam1);
 
@@ -99,6 +99,7 @@ describe('doelbinding: teamleider en consulent (golden cases GC-016 t/m GC-018)'
         'uitleg',
         'team',
         'toegewezenAan',
+        'wachtOp',
       ].sort(),
     );
     expect([...TEAMWERKVOORRAAD_VELDEN].sort()).toEqual(Object.keys(regel ?? {}).sort());
@@ -114,6 +115,7 @@ describe('doelbinding: teamleider en consulent (golden cases GC-016 t/m GC-018)'
       resterendeDagen: 40,
       team: 'TEAM-1',
       toegewezenAan: 'MEDEWERKER-1',
+      wachtOp: 'consulent',
     });
     expect(regel?.uitleg).toContain('zes weken na de melding');
 

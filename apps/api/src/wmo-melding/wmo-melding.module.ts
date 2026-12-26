@@ -57,6 +57,7 @@ import { DubbelePersoonBeoordelen } from './application/dubbele-persoon-beoordel
 import { OverdrachtAfhandelen } from './application/overdracht-afhandelen.js';
 import { Bewaringlezer } from './application/bewaring.js';
 import { TakenBekijken } from './application/taken-bekijken.js';
+import { AfgerondBekijken } from './application/afgerond-bekijken.js';
 import { WerkvoorraadBekijken } from './application/werkvoorraad-bekijken.js';
 import { OnverdeeldVerdelen } from './application/onverdeeld-verdelen.js';
 import { Verdeelronde } from './verdeelronde.js';
@@ -154,6 +155,12 @@ import { verdeelNaOntvangst } from './verdelen-na-ontvangst.js';
       provide: WerkvoorraadBekijken,
       useFactory: (opslag: MeldingOpslag, audit: Audittrail) =>
         new WerkvoorraadBekijken(opslag, audit, () => vandaagInNederland()),
+      inject: [MeldingOpslag, Audittrail],
+    },
+    {
+      provide: AfgerondBekijken,
+      useFactory: (opslag: MeldingOpslag, audit: Audittrail) =>
+        new AfgerondBekijken(opslag, audit, () => vandaagInNederland()),
       inject: [MeldingOpslag, Audittrail],
     },
     {

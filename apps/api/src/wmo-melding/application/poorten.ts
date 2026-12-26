@@ -36,7 +36,10 @@ export interface MeldingGegevens {
    * optie 6A): de teamwerkvoorraad toont haar dan nog. De opslag vult het altijd.
    */
   readonly openTaak?: boolean;
-  readonly besluitTeruggestuurd?: boolean;
+  /** De soort van elke open taak, ook de afgeleide, zoals in Mijn taken. Alleen bij `toegewezenAan`; weggelaten: niet gelezen. */
+  readonly openTaken?: readonly Taaksoort[];
+  /** Ligt het aangeboden besluit bij de toetser of de besluitvormer (R-029)? Null of weggelaten: nee. De lijsten vullen het altijd. */
+  readonly besluitWachtOp?: 'toetser' | 'besluitvormer' | null;
 }
 
 export interface MeldingenLezer {

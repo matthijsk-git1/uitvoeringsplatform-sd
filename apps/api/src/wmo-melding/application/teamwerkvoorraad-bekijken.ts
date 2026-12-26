@@ -7,13 +7,16 @@ import type { Zaakverwijzing } from '../../zaakverwijzing.js';
 import { inTeamwerkvoorraad } from '../domain/status.js';
 import { teamsAlsTeamleider } from '../domain/team.js';
 import type { AuditSchrijver, MeldingenLezer, MeldingGegevens, Medewerker, TeamsLezer } from './poorten.js';
-import { regelVoor, sorteer, type WerkvoorraadRegel } from './werkvoorraad-regel.js';
+import type { WachtOp } from '../domain/wacht-op.js';
+import { regelVoor, sorteer, wachtOpBij, type WerkvoorraadRegel } from './werkvoorraad-regel.js';
 
 /** Een melding zoals de teamleider hem ziet: de regel van de consulent, plus team en toewijzing. */
 export interface TeamwerkvoorraadRegel extends WerkvoorraadRegel {
   readonly team: string;
   /** Intern ID van de toegewezen consulent, of null als de melding nog aan niemand is toegewezen. */
   readonly toegewezenAan: string | null;
+  /** Wie aan zet is (R-004, AUD-065); zegt niets over de inhoud van de zaak. */
+  readonly wachtOp: WachtOp;
 }
 
 /**
@@ -32,6 +35,7 @@ export const TEAMWERKVOORRAAD_VELDEN = [
   'uitleg',
   'team',
   'toegewezenAan',
+  'wachtOp',
 ] as const satisfies readonly (keyof TeamwerkvoorraadRegel)[];
 
 export interface Teamwerkvoorraad {
@@ -110,6 +114,7 @@ export class TeamwerkvoorraadBekijken {
         ...(melding.status === 'afgerond' ? afgerondMetOpenTaak(melding, peildatum) : regelVoor(melding, peildatum)),
         team: melding.team,
         toegewezenAan: melding.toegewezenAan,
+        wachtOp: wachtOpBij(melding),
       })),
     );
 

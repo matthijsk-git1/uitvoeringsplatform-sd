@@ -150,6 +150,27 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdwerkopsl
         .execute();
       return new Set(rijen.map((r) => r.aanvraag));
     },
+    misschienBijEenAnder: async (aanvragen) => {
+      const deze = [...aanvragen];
+      const aangeboden = await trx
+        .selectFrom('jeugdaanbieding as ab')
+        .leftJoin('jeugdbesluit as b', 'b.aanvraag', 'ab.aanvraag')
+        .select('ab.aanvraag')
+        .distinct()
+        .where(sql<boolean>`ab.aanvraag = any(${deze})`)
+        .where('b.aanvraag', 'is', null)
+        .execute();
+      const zonderAntwoord = await trx
+        .selectFrom('jeugdaanbiedertoewijzing as t')
+        .innerJoin('jeugduitgaandbericht as u', 'u.toewijzing', 't.id')
+        .leftJoin('jeugdretourbericht as r', 'r.bericht', 'u.id')
+        .select('t.aanvraag')
+        .distinct()
+        .where(sql<boolean>`t.aanvraag = any(${deze})`)
+        .where('r.bericht', 'is', null)
+        .execute();
+      return new Set([...aangeboden, ...zonderAntwoord].map((rij) => rij.aanvraag));
+    },
     retouren: async (aanvragen) => {
       const deze = [...aanvragen];
       const aantallen = await trx

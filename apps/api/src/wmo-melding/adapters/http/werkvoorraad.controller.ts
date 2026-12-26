@@ -19,6 +19,7 @@ import { HuidigeGebruiker, Rollen, ToegangInUseCase } from '../../../authenticat
 import type { Gebruiker } from '../../../authenticatie/token-controle.js';
 import { type BewaringBijDeZaak, bewaringBijDeZaak, Bewaringlezer } from '../../application/bewaring.js';
 import { AlGeregistreerd } from '../../application/contactmoment.js';
+import { type AfgerondeZaken, AfgerondBekijken } from '../../application/afgerond-bekijken.js';
 import { AlAfgehandeld } from '../../application/correctie-afhandelen.js';
 import { AlVrijgegeven } from '../../application/documenten-consulent.js';
 import { MeldingAanAnderTeam, type NaarAnderTeam } from '../../application/melding-aan-ander-team.js';
@@ -156,6 +157,7 @@ export class WerkvoorraadController {
     @Inject(MeldingAanAnderTeam) private readonly anderTeam: MeldingAanAnderTeam,
     @Inject(WerkOverdragen) private readonly overdragen: WerkOverdragen,
     @Inject(Bewaringlezer) private readonly bewaring: Bewaringlezer,
+    @Inject(AfgerondBekijken) private readonly afgerond: AfgerondBekijken,
   ) {}
 
   @Get('werkvoorraad')
@@ -168,6 +170,21 @@ export class WerkvoorraadController {
       return await this.werkvoorraad.voor(gebruiker, leesPeildatum(peildatum));
     } catch (fout) {
       // De guard laat alleen een consulent door; de use case toetst rol en doel nog eens (R-005, B1).
+      if (fout instanceof GeenConsulent) throw new ForbiddenException();
+      throw fout;
+    }
+  }
+
+  /** De eigen afgeronde zaken, nog zes weken (R-004): dezelfde toegang als de werkvoorraad, en een auditregel per getoonde zaak. */
+  @Get('werkvoorraad/afgerond')
+  @Rollen('consulent')
+  async bekijkAfgerond(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Query('peildatum') peildatum: unknown,
+  ): Promise<AfgerondeZaken> {
+    try {
+      return await this.afgerond.voor(gebruiker, leesPeildatum(peildatum));
+    } catch (fout) {
       if (fout instanceof GeenConsulent) throw new ForbiddenException();
       throw fout;
     }

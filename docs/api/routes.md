@@ -37,7 +37,10 @@ wijst een zaak aan met het ID, en er is geen route die op nummer zoekt.
   naam of null, R-010), de hulpvraag, of het onderzoek is uitgevoerd en de taken met hun
   afgeleide eigenaar, R-011, R-013, ADR-0029, en `bewaring`: de categorie uit het selectiebesluit, de grondslag, de
   laatste wijziging en de vroegste dag van vernietigen, afgeleid uit de audit, of null bij "geen categorie" (R-034,
-  ADR-0040; migratie 0037); optioneel `?peildatum=JJJJ-MM-DD`, ADR-0015)
+  ADR-0040; migratie 0037); optioneel `?peildatum=JJJJ-MM-DD`, ADR-0015). De werkvoorraad geeft per melding ook `wachtOp`, wie nu aan zet is
+  (`consulent`, `inwoner`, `toetser`, `besluitvormer`; R-004), en `taken`, de soorten van de open taken
+- `GET /werkvoorraad/afgerond` (consulent: de eigen meldingen die in de laatste zes weken zijn afgerond, R-004; per melding `id`, `zaaknummer`,
+  `meldingsdatum`, `afgerondOp` en `wijze`, met een auditregel; optioneel `?peildatum=JJJJ-MM-DD`)
 - `POST /meldingen/:id/oppakken` (consulent, R-004; 409 als de melding niet meer kan worden opgepakt)
 - `GET` en `PUT /meldingen/:id/verslag` (het concept van het verslag, consulent met toewijzing, R-012, ADR-0028; `cliënt`,
   R-052; zonder verslag één auditregel op de melding). De `GET` geeft ook `zaakkop`: de status en de termijn zoals in de werkvoorraad, met
@@ -77,7 +80,7 @@ ADR-0020), behalve voor een inwoner: 403.
 ## Teams, verdelen en overdragen
 
 - `GET /teamwerkvoorraad` (teamleider, alleen de teams waarvan je teamleider bent, audit per melding; optioneel
-  `?peildatum=JJJJ-MM-DD`, ADR-0020); in `emailNietVerstuurd` het ID en het zaaknummer van de meldingen waarbij de e-mail na 48 uur nog niet weg is, met
+  `?peildatum=JJJJ-MM-DD`, ADR-0020); per melding ook `wachtOp`, wie nu aan zet is (R-004), ook de `teamleider` zelf; in `emailNietVerstuurd` het ID en het zaaknummer van de meldingen waarbij de e-mail na 48 uur nog niet weg is, met
   een eigen auditregel als de melding niet in de lijst staat (R-021)
 - `POST /meldingen/:id/herverdelen` (teamleider van het team, met `van` (verplicht: bij wie de melding lag in de
   lijst, of null), `naar`, `reden`, `toelichting`; 404 of 422 met een auditregel, ook 422 als `naar` de huidige
@@ -147,9 +150,8 @@ en de auditregel met de beheerder als actor.
   (migratie 0035); een auditregel `taak afhandelen`; 404 en 409 zoals hierboven, 422 met `reden` zonder reden of met
   een te lange)
 
-Bij een teruggestuurde laatste aanbieding bevat de eigen regel in `GET /werkvoorraad` ook
-`besluitTeruggestuurd: true`. In `GET /taken` en `GET /meldingen/:id` staat dan een afgeleide taak
-`besluit teruggestuurd` tot opnieuw aanbieden. De reden staat alleen bij het besluit (ADR-0037, AUD-020). Wijzigde de gemeente na het aanbieden de
+Bij een teruggestuurde laatste aanbieding staat in `GET /taken`, in `GET /meldingen/:id` en bij `taken` in de eigen regel
+van `GET /werkvoorraad` een afgeleide taak `besluit teruggestuurd` tot opnieuw aanbieden. De reden staat alleen bij het besluit (ADR-0037, AUD-020). Wijzigde de gemeente na het aanbieden de
 toets of de ondertekening, of stopt het product vóór de ingangsdatum, dan staat er een afgeleide taak `besluit opnieuw aanbieden` (R-028, AUD-016 en
 AUD-071).
 
@@ -344,7 +346,8 @@ aanvraag terechtkomt.
 In de werkplek (R-041 van jeugd):
 
 - `GET /jeugd/werkvoorraad` (rol `jeugdconsulent`, alleen wat aan jou is toegewezen). Hier, in `GET /jeugd/teams` en in
-  `GET /jeugd/aanvragen/:id` geeft `termijn` de termijnstatus en de resterende dagen, of `null` als er geen termijn loopt (R-038)
+  `GET /jeugd/aanvragen/:id` geeft `termijn` de termijnstatus en de resterende dagen, of `null` als er geen termijn loopt (R-038), en
+  `wachtOp` wie nu aan zet is (`consulent`, `besluitvormer`, `aanbieder` of `teamleider`, R-041)
 - `GET /jeugd/teams` (rol `jeugdteamleider`: de eigen Jeugdteams met consulenten en aanvragen, zonder inhoud, en in `emailNietVerstuurd` het ID
   en het zaaknummer van de aanvragen waarbij de e-mail na 48 uur nog niet weg is, en in `andereTeams` de Jeugdteams waar een aanvraag heen kan)
 - `GET /jeugd/mijn-teams` (rol `jeugdteamleider`: de eigen Jeugdteams met de namen van de consulenten, zonder de aanvragen; één auditregel per team)

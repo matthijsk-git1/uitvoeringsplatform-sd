@@ -1,7 +1,8 @@
 # Context: inkomen (bijzondere bijstand, één smalle route)
 
 Stand 2026-12-26: **in aanbouw, na het besluit van Matthijs van die dag.** De rekenregels (stap I1, `apps/api/src/inkomen/domain/`), de databaserol
-`inkomen_<gemeente>` met een eigen deel van de audit (I2) en de rollen en teams (I3) staan in de code; er is nog geen scherm en geen aanvraag.
+`inkomen_<gemeente>` met een eigen deel van de audit (I2) en de rollen, teams en normen (I3) staan in de code; er is nog geen scherm en geen aanvraag.
+De landelijke bedragen staan in `infra/normen/inkomen.json`, het beleid van een gemeente in haar inrichtingsbestand (ADR-0048).
 De dreigingen staan in `docs/dreigingsmodel/inkomen.md`. Dit is de bronbasis die in de platformaudit ontbrak (AUD-102). Het plan met de keuzes staat in
 `docs/ontwerp/plan-bijzondere-bijstand.md`.
 

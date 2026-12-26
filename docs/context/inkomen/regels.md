@@ -136,6 +136,8 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     - Verbruik voor andere bijzondere kosten kent het systeem niet. De consulent legt dat vast, met de herkomst.
   - Daalt het inkomen, dan kan de draagkracht op verzoek omlaag voor aanvragen daarna. Ze gaat binnen een periode nooit omhoog [P] (J6).
   - De parameters staan per gemeente en per periode vast, met de bron erbij (ADR-0048). Ontbreekt er een voor de maand van aanvraag, dan wordt er niet gerekend.
+  - Een bedrag of percentage verandert nooit. Een correctie is een nieuwe rij, en de laatst vastgelegde telt voor nieuwe berekeningen. De landelijke bedragen zijn in elke gemeente gelijk; een
+    gemeente kan ze niet wijzigen. De landelijke bedragen van 2027 staan erin tot en met 30 juni: daarna moet iemand nakijken of ze veranderd zijn [P].
 
 | Parameter [A] | Vlietdorp | Heuvelstad |
 | --- | --- | --- |

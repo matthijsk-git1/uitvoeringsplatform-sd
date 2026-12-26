@@ -1134,6 +1134,7 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
     - Wat nooit verandert, houdt alles tegen: het domein van een team, de AGB-code van een andere aanbieder, en een andere bewaarcategorie voor een
       domein dat er al een heeft.
     - Nog een keer hetzelfde bestand verandert niets.
+    - Het beleid van Inkomen (R-065 van inkomen) staat ook in het bestand. Een ander percentage is een nieuwe rij naast de oude, nooit een wijziging.
   - Na een herstel staat de geschiedenis zoals in de back-up. De auditregels van na de back-up blijven.
 - Open vragen:
   - [Q] Hoelang de geschiedenis bewaard blijft (archivaris) en de grondslag van het doel (privacy officer).

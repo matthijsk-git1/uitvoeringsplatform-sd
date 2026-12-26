@@ -63,6 +63,8 @@ export const GEEN_ZAAK = [
   'jeugdproduct',
   'bewaarcategorie',
   'verdeelregel',
+  // De bedragen van Inkomen (migratie 0088): inrichting, niets van een inwoner.
+  'parameter',
   'verdeelregel_wijk',
   // De beheerder die de inrichting bekijkt (AUD-014).
   'inrichting',

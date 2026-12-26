@@ -20,7 +20,39 @@
       "functie": "teammanager Jeugd",
       "mandaatbesluit": "Mandaatbesluit Jeugd Polderveen 2027 (synthetisch)"
     },
-    "inkomen": { "team": "inkomen" }
+    "inkomen": {
+      "team": "inkomen",
+      "beleid": [
+        {
+          "naam": "vrijgesteld percentage",
+          "waarde": 11000,
+          "geldtVan": "2027-01-01",
+          "geldtTotEnMet": "2027-12-31",
+          "bron": "Beleidsregels bijzondere bijstand Polderveen 2027 (synthetisch)"
+        },
+        {
+          "naam": "draagkrachtpercentage",
+          "waarde": 4000,
+          "geldtVan": "2027-01-01",
+          "geldtTotEnMet": "2027-12-31",
+          "bron": "Beleidsregels bijzondere bijstand Polderveen 2027 (synthetisch)"
+        },
+        {
+          "naam": "draagkrachtperiode",
+          "waarde": 12,
+          "geldtVan": "2027-01-01",
+          "geldtTotEnMet": "2027-12-31",
+          "bron": "Beleidsregels bijzondere bijstand Polderveen 2027 (synthetisch)"
+        },
+        {
+          "naam": "drempelbedrag toepassen",
+          "waarde": 1,
+          "geldtVan": "2027-01-01",
+          "geldtTotEnMet": "2027-12-31",
+          "bron": "Beleidsregels bijzondere bijstand Polderveen 2027 (synthetisch)"
+        }
+      ]
+    }
   },
   "aanbieders": [
     {

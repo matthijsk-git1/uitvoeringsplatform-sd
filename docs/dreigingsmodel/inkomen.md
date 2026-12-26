@@ -31,7 +31,7 @@ synthetische data. Labels: [F] feit, [P] voorstel, [A] aanname, [Q] open vraag.
 | --- | --- | --- | --- | --- | --- |
 | IN-I1 | G2 | Een medewerker van de Wmo of Jeugd ziet dat iemand een inkomenszaak heeft | Eigen rollen met alleen eigen doelen; geen rol van een ander domein krijgt een doel van Inkomen | I3, gebouwd; de routes met I4 en I5 | `rol-doel.test.ts`; V-I14 |
 | IN-I2 | G3 | Een vergeten filter in code van de Wmo toont in de audit dat er een inkomenszaak is | De database laat elke andere rol die auditregels niet zien (ADR-0050) | I2, gebouwd | `migratie-0086.integratie.test.ts` |
-| IN-I3 | G3 | Code van de Wmo of Jeugd leest een tabel van Inkomen | `app_<gemeente>` krijgt op geen tabel van Inkomen een recht | I4 | V-I14 punt 3 |
+| IN-I3 | G3 | Code van de Wmo of Jeugd leest een tabel van Inkomen | `app_<gemeente>` krijgt op geen tabel van Inkomen een recht | bij elke tabel; `parameter` in I3, gebouwd | `migratie-0088.integratie.test.ts`; V-I14 punt 3 |
 | IN-I4 | G2 | De uitkeringsadministrateur ziet meer dan nodig is om te betalen | Een eigen rol met één doel; alleen naam, rekeningnummer, bedrag en kenmerk, en niet waarvoor het is | rol in I3, gebouwd; de lijst in I7 | lijst van velden per antwoord |
 | IN-I5 | G2 | De teamleider leest de inhoud van een aanvraag | Vaste velden zonder inkomen, rekeningnummer of reden | I5 | lijst van velden per antwoord |
 | IN-I6 | G2, G4 | Een bedrag, rekeningnummer of het juridische probleem komt in de audit of een log | Nooit in een auditregel of foutmelding; vaste foutteksten | elke stap | een merkwoord in elk vrij veld, daarna zoeken in log en audit |
@@ -42,8 +42,9 @@ synthetische data. Labels: [F] feit, [P] voorstel, [A] aanname, [Q] open vraag.
 | IN-E4 | G2 | Wie in twee domeinen werkt, combineert gegevens | Elk scherm en elke query blijft binnen één domein; per domein een eigen toewijzing. De controle is achteraf, met de audit (P3) | I5 | V-I14 |
 | IN-S1 | G1 | Iemand laat het geld naar een andere rekening gaan | De rekening staat op naam van de inwoner; een nieuw nummer na de toekenning laat een vrijgave vervallen | I7 | V-I12 |
 | IN-T1 | G4 | Een time-out of herstel geeft een tweede betaling | Vast kenmerk per opdracht, `onbekend` nooit vanzelf opnieuw, na een herstel staat betalen stil (ADR-0049) | I7 | V-I9, V-I10, V-I20, V-I21 |
-| IN-T2 | G5 | Een gewijzigde norm verandert een oude berekening | Een norm heeft een begindatum en wijzigt niet meer na gebruik; de berekening bewaart invoer, normen en regelversie | rekenkern in I1, gebouwd; opslag in I3 en I5 | V-I7 |
-| IN-T3 | G5 | Een ontbrekende norm geeft stil een verkeerd bedrag | Zonder norm geen berekening | I1, gebouwd | V-I19 |
+| IN-T2 | G5 | Een gewijzigde norm verandert een oude berekening | Een bedrag verandert nooit, ook niet door de beheerrol: een correctie is een nieuwe rij. De berekening bewaart invoer, normen en regelversie | rekenkern in I1 en normen in I3, gebouwd; de berekening in I5 | `migratie-0088.integratie.test.ts`; V-I7 |
+| IN-T3 | G5 | Een ontbrekende norm geeft stil een verkeerd bedrag | Zonder norm geen berekening; het commando `normen` noemt dertig dagen vooruit wat er afloopt | I1 en I3, gebouwd | V-I19; `normen-opdracht.test.ts` |
+| IN-T4 | G5 | Een typefout of eigen keuze van een gemeente verandert een landelijk bedrag | Landelijke bedragen komen uit één bestand in de repository, met een bron en een review. De database en het inrichtingsbestand weigeren een landelijke naam bij een gemeente | I3, gebouwd | `migratie-0088.integratie.test.ts`, `test-inrichten.sh` |
 | IN-R1 | G2 | Achteraf is niet te zien wie een zaak bekeek of een betaling vrijgaf | Elke raadpleging en wijziging een auditregel met een eigen doel | elke stap | V-I14, V-I11 |
 | IN-D1 | G4 | Het financiële systeem ligt stil | De opdracht wacht; de rest van de zaak gaat door, en andere domeinen merken niets | I7 | V-I9 |
 
@@ -51,6 +52,6 @@ synthetische data. Labels: [F] feit, [P] voorstel, [A] aanname, [Q] open vraag.
 
 - [F] De API is één proces met de wachtwoorden van beide databaserollen. Wie dat proces overneemt, komt bij alles (ADR-0050, optie 1B).
 - [F] `persoon` is gedeeld: code van de Wmo kan zien dát de gemeente iemand kent, niet waarvan.
-- [A] Een objecttype van Inkomen begint met `inkomen`. Heet er een anders, dan ziet de Wmo die auditregel wel. Stap I4 toetst de namen (ADR-0050).
+- [A] Een objecttype van een zaak van Inkomen begint met `inkomen`; dat van een bedrag heet `parameter` en zegt niets over een inwoner. Heet er een anders, dan ziet de Wmo die auditregel wel. Stap I4 toetst de namen (ADR-0050).
 - [Q] Mag een consulent in twee domeinen werken als dezelfde inwoner in beide bekend is (P3)? Tot de privacy officer antwoordt: ja, met controle achteraf.
 - [Q] Een DPIA is nodig voor echt gebruik (B-020 art. 35 lid 3). Voor de PoC met verzonnen gegevens niet.

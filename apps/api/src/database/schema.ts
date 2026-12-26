@@ -58,6 +58,7 @@ export interface Schema {
   retourbericht: RetourberichtTabel;
   nagebootste_keten_aanwijzing: NagebootsteKetenAanwijzingTabel;
   bewaarcategorie: BewaarcategorieTabel;
+  parameter: ParameterTabel;
   vernietigingsoordeel: VernietigingsoordeelTabel;
   vernietigingsverklaring: VernietigingsverklaringTabel;
   te_vernietigen_object: TeVernietigenObjectTabel;
@@ -329,6 +330,25 @@ export interface InrichtingGeschiedenisTabel extends GeschiedenisKolommen {
   object: string;
   oud: Record<string, unknown> | null;
   nieuw: Record<string, unknown> | null;
+}
+
+/**
+ * Een bedrag of percentage van Inkomen, met een begin, een einde en een bron (migratie 0088, ADR-0048). Groeit alleen: de laatst geregistreerde rij
+ * voor een dag telt. Alleen de beheerrol schrijft, alleen `inkomen_<gemeente>` leest.
+ */
+export interface ParameterTabel {
+  /** Een getal van de database; pg levert bigint als string. */
+  id: ColumnType<string, never, never>;
+  naam: ColumnType<string, string, never>;
+  niveau: ColumnType<string, string, never>;
+  eenheid: ColumnType<string, string, never>;
+  waarde: ColumnType<number, number, never>;
+  /** JJJJ-MM-DD */
+  geldt_van: ColumnType<string, string, never>;
+  /** De laatste dag waarop de rij geldt; JJJJ-MM-DD. */
+  geldt_tot_en_met: ColumnType<string, string, never>;
+  bron: ColumnType<string, string, never>;
+  geregistreerd_op: ColumnType<Date, never, never>;
 }
 
 /** Append-only; de app-rol heeft alleen SELECT en INSERT (ADR-0012). */

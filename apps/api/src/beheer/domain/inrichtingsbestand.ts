@@ -1,4 +1,12 @@
 import type { Domein } from '../../autorisatie/domain/doelomschrijving.js';
+import {
+  blijftGelden,
+  invoerfouten,
+  nieuweRijen,
+  type Parameterinvoer,
+  teHoogDrempelbedrag,
+} from '../../inkomen/domain/parameterinvoer.js';
+import { PARAMETERS, type Parameterrij } from '../../inkomen/domain/parameters.js';
 
 // R-050 Een gemeente inrichten uit een bestand (docs/context/wmo-melding/regels.md; ADR-0051, aanvulling 2026-12-25, AUD-050; akkoord van
 // Matthijs op 2026-12-25). Eigen productregel [P]. Hier staat wat er aan het bestand niet klopt (`fouten`) en wat er zou veranderen
@@ -34,8 +42,11 @@ export interface Inrichtingsbestand {
     readonly wmo: Domeininstelling;
     /** null: deze gemeente gebruikt het platform niet voor Jeugd. */
     readonly jeugd: Domeininstelling | null;
-    /** null: deze gemeente gebruikt het platform niet voor Inkomen. De ondertekening komt met het besluit (stap I6). */
-    readonly inkomen: { readonly team: string } | null;
+    /**
+     * null: deze gemeente gebruikt het platform niet voor Inkomen. Het beleid telt voor de draagkracht en het drempelbedrag (R-065 en R-066 van
+     * inkomen); de landelijke bedragen komen uit `infra/normen/inkomen.json`. De ondertekening komt met het besluit (stap I6).
+     */
+    readonly inkomen: { readonly team: string; readonly beleid: readonly Parameterinvoer[] } | null;
   };
   readonly aanbieders: readonly {
     readonly id: string;
@@ -108,11 +119,13 @@ export interface GeldendeVerdeelregel {
 export interface Stand {
   readonly rijen: Readonly<Record<Tabel, readonly Rij[]>>;
   readonly verdeelregels: readonly GeldendeVerdeelregel[];
+  /** De bedragen en percentages van Inkomen, ook de landelijke (ADR-0048). */
+  readonly parameters: readonly Parameterrij[];
 }
 
 export interface Wijziging {
   readonly soort: 'toevoegen' | 'wijzigen';
-  readonly tabel: Tabel | 'verdeelregel' | 'verdeelregel_wijk';
+  readonly tabel: Tabel | 'verdeelregel' | 'verdeelregel_wijk' | 'parameter';
   /** De sleutel zoals in de geschiedenis (migratie 0065): de kolommen met een `/` ertussen. */
   readonly object: string;
   /** Bij toevoegen de hele rij, bij wijzigen alleen de kolommen die anders worden. */
@@ -232,7 +245,12 @@ export function fouten(bestand: Inrichtingsbestand): string[] {
   };
   teamVan('instelling.wmo', instelling.wmo.team, 'wmo');
   if (instelling.jeugd !== null) teamVan('instelling.jeugd', instelling.jeugd.team, 'jeugd');
-  if (instelling.inkomen !== null) teamVan('instelling.inkomen', instelling.inkomen.team, 'inkomen');
+  if (instelling.inkomen !== null) {
+    teamVan('instelling.inkomen', instelling.inkomen.team, 'inkomen');
+    uit.push(
+      ...invoerfouten(instelling.inkomen.beleid, 'gemeente').map((fout) => `instelling.inkomen.beleid: ${fout}`),
+    );
+  }
   // Alleen de Wmo verdeelt met een regel (R-009); bij Jeugd verdeelt de jeugdteamleider (R-041 van jeugd).
   for (const r of verdeelregels) teamVan('verdeelregels', r.team, 'wmo');
 
@@ -286,6 +304,18 @@ function verdeelregelwijzigingen(regel: Verdeelregel, versie: number): Wijziging
   ];
 }
 
+/** Het beleid van Inkomen verandert nooit: iets anders is een nieuwe rij, en de laatst geregistreerde telt (ADR-0048). */
+const parametertoevoeging = (p: Parameterinvoer): Wijziging =>
+  toevoegen('parameter', `${p.naam}/${p.geldtVan}`, {
+    naam: p.naam,
+    niveau: PARAMETERS[p.naam].niveau,
+    eenheid: PARAMETERS[p.naam].eenheid,
+    waarde: p.waarde,
+    geldt_van: p.geldtVan,
+    geldt_tot_en_met: p.geldtTotEnMet,
+    bron: p.bron,
+  });
+
 /** Wat de database niet toestaat, omdat er al iets staat dat nooit verandert of niet weggaat. */
 function botsingen(stand: Stand, bestand: Inrichtingsbestand): string[] {
   const uit: string[] = [];
@@ -307,6 +337,9 @@ function botsingen(stand: Stand, bestand: Inrichtingsbestand): string[] {
         `bewaarcategorie ${c.nummer}: ${c.domein} heeft al categorie ${String(ander.nummer)}, en die gaat niet weg`,
       );
     }
+  }
+  for (const p of teHoogDrempelbedrag(stand.parameters, bestand.instelling.inkomen?.beleid ?? [])) {
+    uit.push(`eigen drempelbedrag vanaf ${p.geldtVan}: hoger dan het landelijke bedrag van die periode`);
   }
   return uit;
 }
@@ -360,5 +393,11 @@ export function vergelijk(stand: Stand, bestand: Inrichtingsbestand): Verschil {
       blijft.push({ tabel: 'verdeelregel', object: `team ${nu.team}` });
     }
   }
+  const beleid = bestand.instelling.inkomen?.beleid ?? [];
+  const nieuwBeleid = nieuweRijen(stand.parameters, beleid);
+  wijzigingen.push(...nieuwBeleid.map(parametertoevoeging));
+  ongewijzigd += beleid.length - nieuwBeleid.length;
+  const eigen = stand.parameters.filter((p) => PARAMETERS[p.naam].niveau === 'gemeente');
+  for (const p of blijftGelden(eigen, beleid)) blijft.push({ tabel: 'parameter', object: `${p.naam}/${p.geldtVan}` });
   return { wijzigingen, ongewijzigd, blijft, fouten: botsingen(stand, bestand) };
 }

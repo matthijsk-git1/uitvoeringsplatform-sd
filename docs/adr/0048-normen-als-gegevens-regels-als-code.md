@@ -177,3 +177,15 @@ Concept-case V-I22, tegen een echte database: twee aanvragen in één periode, e
 ### Gevolg
 
 - Negatief: het vaststellen raakt nu ook andere aanvragen van dezelfde inwoner. Een medewerker kan daardoor stuiten op verbruik uit een zaak die niet aan hem is toegewezen.
+
+## Aanvulling 2026-12-26 (tweede): het beleid van een gemeente staat in haar inrichtingsbestand (stap I3, migratie 0088)
+
+- [F] Dit ADR liet het beleid van een gemeente uit een migratie komen, "net als nu de instellingen". Sinds de aanvulling van 2026-12-25 op ADR-0051 (AUD-050) komen de instellingen uit een bestand per
+  gemeente, met het commando `inrichten`, en noemt een nieuwe migratie geen gemeente meer bij naam.
+- Het beleid volgt daarom de instellingen: `instelling.inkomen.beleid` in het inrichtingsbestand. Een gemeente met Inkomen vult elke verplichte naam in, anders is het bestand niet compleet.
+- De landelijke bedragen staan in `infra/normen/inkomen.json`. Het commando `normen <bestand> [--voer-uit]` zet ze in elke gemeente, en toont dertig dagen vooruit wat er afloopt.
+- Beide commando's voegen aan `parameter` alleen toe. Staat er voor een periode al precies dit bedrag, met dezelfde bron, dan gebeurt er niets; anders komt er een correctie bij. De proef toont bij een landelijk
+  bedrag ook wat er tot dan toe gold.
+- Elke rij geeft een regel in de geschiedenis van de inrichting en in de audit (ADR-0051), met de naam en de begindatum en zonder het bedrag.
+- [P] De drie landelijke bedragen gelden in het bestand tot en met 2027-06-30. B-076 noemt geen einddatum. Ook wat dan niet verandert, krijgt een nieuwe rij (optie 3A).
+- Nog niet gebouwd: de bedragen en het beleid op het scherm Inrichting van de beheerder. Dat komt bij de stap die ermee rekent (I5).

@@ -20,7 +20,7 @@ paths:
   met `pnpm --filter @uitvoeringsplatform/api rollen --voer-uit` (`pnpm lokaal` doet dat zelf), anders weigert migratie 0017, 0027, 0032, 0033, 0034, 0036, 0038, 0039 of 0086. Hetzelfde voor een volume met personen van vóór de
   elfproef (een BSN dat haar niet haalt): anders weigert migratie 0022
 - `pnpm lokaal`: alles lokaal met één commando (`scripts/lokaal.sh`). Maakt zo nodig `.env`
-  met willekeurige wachtwoorden (en vult een bestaande `.env` aan met wat ontbreekt), start de infra, migreert, laadt synthetische demomeldingen
+  met willekeurige wachtwoorden (en vult een bestaande `.env` aan met wat ontbreekt), start de infra, migreert, zet de landelijke bedragen van Inkomen erin (`normen`, ADR-0048), laadt synthetische demomeldingen
   (`DEMO-*`, zonder persoonsgegevens) en geeft het standaardteam, waar portaalmeldingen terechtkomen, per gemeente een
   teamleider en een verdeelregel (Vlietdorp: Tara, op wijk, met Fatima en Daan als consulent; Heuvelstad: Hanna, op caseload
   met Iris), zet Joost (teamleider), Jasmijn en Jelle (Vlietdorp) en Jorien (Heuvelstad) in Team Jeugd (R-041 van jeugd; Jamila is de jeugdbesluitvormer van Vlietdorp, zonder team, R-043 van jeugd), zet de testmedewerkers met hun synthetische naam uit de realm in `medewerker` (ADR-0034), zet per start een vers secret voor de clients `werkplek` en

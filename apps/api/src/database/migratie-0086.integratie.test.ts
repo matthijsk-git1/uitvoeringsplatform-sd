@@ -77,7 +77,7 @@ describe('migratie 0086: de audit per domein', () => {
     });
   });
 
-  it('de rol van Inkomen mag alleen lezen en toevoegen in de audit, en verder niets', async () => {
+  it('de rol van Inkomen mag alleen dit; een nieuw recht komt hier bewust bij', async () => {
     const { rows } = await sql<{ recht: string }>`
       select c.relname || ' ' || p as recht
       from pg_class c, unnest(array['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE']) p
@@ -85,7 +85,7 @@ describe('migratie 0086: de audit per domein', () => {
         and (has_table_privilege('inkomen_vlietdorp', c.oid, p)
           or (p in ('SELECT', 'INSERT', 'UPDATE') and has_any_column_privilege('inkomen_vlietdorp', c.oid, p)))
       order by 1`.execute(db);
-    expect(rows.map((r) => r.recht)).toEqual(['audit INSERT', 'audit SELECT']);
+    expect(rows.map((r) => r.recht)).toEqual(['audit INSERT', 'audit SELECT', 'parameter SELECT']);
   });
 
   it('ze verbindt alleen met de eigen gemeente', async () => {

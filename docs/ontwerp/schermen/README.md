@@ -2782,6 +2782,16 @@ Laptop:
 
 ![Wie zag mijn gegevens, Na het bekendmaken: de gegevens gingen automatisch naar de aanbieder, met diens naam (R-031) (laptop)](portaal/raadplegingen--met-verstrekking--laptop.png)
 
+#### Bij meer dan één melding kan de inwoner er een kiezen
+
+Telefoon:
+
+![Wie zag mijn gegevens, Bij meer dan één melding kan de inwoner er een kiezen (telefoon)](portaal/raadplegingen--twee-meldingen--telefoon.png)
+
+Laptop:
+
+![Wie zag mijn gegevens, Bij meer dan één melding kan de inwoner er een kiezen (laptop)](portaal/raadplegingen--twee-meldingen--laptop.png)
+
 #### Nog niets in de lijst
 
 Telefoon:

@@ -201,7 +201,7 @@ toe, in natura.
    bij het open werk van Fatima. Op het tabblad **Afgerond** van **Mijn werkvoorraad** staat ze nog zes weken (R-004).
 6. Kees, **Berichten**: **Besluit op uw aanvraag**, met de beslissing, **Waarom dit besluit**, **Bent u het niet eens
    met dit besluit?** (bezwaar binnen zes weken, bij het college) en namens wie het besluit is genomen: de functie,
-   geen naam. Onder **Wie zag mijn gegevens** staan de medewerker die het besluit controleert en de medewerker die
+   geen naam. Onder **Wie zag mijn gegevens** staan per dag de medewerker die het besluit controleert en de medewerker die
    het besluit neemt, zonder naam (R-024).
 
 Ook te zien:

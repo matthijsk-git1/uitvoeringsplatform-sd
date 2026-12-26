@@ -186,9 +186,10 @@ toe, in natura.
    **Einde termijn** is de uiterste beslisdatum (R-027). De melding wacht weer op Fatima. Tara ziet in de teamwerkvoorraad dezelfde termijn, zonder
    de voorziening.
 3. Fatima, op de zaak van Kees: het tabblad **Besluit**. De
-   doelbalk noemt het doel `besluit voorbereiden`. Je ziet de aanvraag, de **Vaste delen van de beschikking** uit
-   het sjabloon, en **Wat je invult**: de motivering, de ingangsdatum, de einddatum en de omvang (volume, en de eenheid en de
-   frequentie uit een keuzelijst). Vul alleen de motivering in, **Concept opslaan**, en dan **Aanbieden voor de toets**: "Aanbieden kan
+   doelbalk noemt het doel `besluit voorbereiden`. Links staat **Wat je invult**, ernaast de aanvraag en de **Vaste delen van de beschikking** uit
+   het sjabloon. Je vult in: de motivering, de ingangsdatum, de einddatum en de omvang (volume, en de eenheid en de
+   frequentie uit een keuzelijst). Vul alleen de motivering in. De balk onderin zegt dat je wijzigingen nog
+   niet zijn opgeslagen; kies **Concept opslaan**, en dan **Aanbieden voor de toets**: "Aanbieden kan
    nog niet. Nog niet ingevuld: …" (R-028). Vul de rest in, sla op en bied aan: de **Stand** zegt dat de
    conceptbeschikking op de toets wacht. In **Mijn werkvoorraad** en bij de teamleider wacht de melding nu op de toetser.
 4. Tara: **Besluiten** in de kop. De zaak van Kees staat erin met de uiterste beslisdatum en "wacht op de toets".
@@ -255,7 +256,7 @@ stap 8, en zet op **Berichten** een e-mailadres op `example.nl` aan voor de mail
     vaststellen.
 15. Log in als `jamila`. Onder **Besluiten** staat de aanvraag, zonder naam van het kind. Open haar en kies **Vaststellen en bekendmaken**. `tara`,
     besluitvormer van de Wmo, ziet haar niet. Met **Terugsturen** gaat het besluit met een reden terug naar Jasmijn: zij krijgt de taak
-    **Besluit teruggestuurd**, leest de reden bij **Besluit** en biedt het opnieuw aan.
+    **Besluit teruggestuurd**, leest de reden bij **Besluit** onder **Eerst nodig** en biedt het opnieuw aan.
 16. In Mailpit staat een mail aan Edwina, zonder de naam van het kind en zonder het woord Jeugd. In het portaal staat het besluit bij **Berichten** en
     bij de aanvraag, met de laatste dag voor bezwaar.
 17. Bij Jasmijn staat nu de taak **bekendmaking aan de andere ouder**, want Ewald heeft ook gezag. Ze sluit haar zelf af.

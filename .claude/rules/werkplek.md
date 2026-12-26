@@ -32,5 +32,7 @@ paths:
   (`Zaakkop.tsx`: nummer, van wie, stand, termijn en de onderdelen als tabbladen; het antwoord van elke `GET` onder een zaak
   geeft daarvoor `zaakkop`). Wat een volgende stap tegenhoudt of aandacht vraagt, staat op het overzicht in het blok
   "Eerst nodig" (`EerstNodig.tsx`), met de knop erbij; wat zelden nodig is en niet terug kan, staat dicht onder "Minder
-  vaak nodig". Elk
+  vaak nodig". Op een scherm waar je iets invult of beoordeelt (`Schrijfscherm.tsx`) staat het werk eerst en ernaast wat vastligt
+  (`Schrijfindeling`); de knoppen, de uitkomst en wanneer je het laatst opsloeg staan in de balk onder het formulier
+  (`Opslagbalk`). Wat het besluit tegenhoudt, staat daar ook in "Eerst nodig". Elk
   scherm in elke toestand: `docs/ontwerp/schermen/` (`pnpm schermenboek`)

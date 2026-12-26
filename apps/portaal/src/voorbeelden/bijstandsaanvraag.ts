@@ -3,6 +3,7 @@ import { beslissingOver } from '../../../api/src/inkomen/domain/aanvulling';
 import { kalenderdatum } from '../../../api/src/kalender/domain/kalenderdatum';
 import { type Bijstandsaanvraag, bijstandsaanvraagSchema } from '../bff';
 import { bijstandAangevraagd, bijstandAangevraagdBijMedewerker } from './bijstand-aangevraagd';
+import { bijstandAfgewezen, bijstandToegekend } from './bijstandsbesluit';
 import { besluitVanDeRaad, bewijsVanInkomen } from './bijstandsdocument';
 
 // Eén eigen aanvraag voor bijzondere bijstand (`GET /api/portaal/inkomen/aanvragen/:id`, R-060 van inkomen; Nora uit V-I1). Het rekeningnummer
@@ -25,8 +26,11 @@ export const bijstandsaanvraag: Bijstandsaanvraag = {
   vermogen: null,
   rekeningnummer: 'NL91ABNA0417164300',
   instemmingPortaal: true,
+  kanNogInstemmen: false,
   documenten: [],
   aanvulling: null,
+  beslotenOp: null,
+  besluiten: [],
 };
 
 export const bijstandsaanvraagMetBesluitVanDeRaad: Bijstandsaanvraag = {
@@ -41,6 +45,13 @@ export const bijstandsaanvraagBijMedewerker: Bijstandsaanvraag = {
   leefvorm: 'met partner',
   vermogen: 900_000,
   instemmingPortaal: false,
+};
+
+/** De inwoner koos niet voor het portaal, en kan dat nog doen tot het besluit is vastgesteld (R-060). */
+export const bijstandsaanvraagZonderPortaal: Bijstandsaanvraag = {
+  ...bijstandsaanvraag,
+  instemmingPortaal: false,
+  kanNogInstemmen: true,
 };
 
 const GEVRAAGD = ['besluit van de Raad', 'bewijs van inkomen'] as const;
@@ -91,4 +102,19 @@ export const bijstandsaanvraagAangevuld: Bijstandsaanvraag = {
     uiterlijk: verzoek.uiterlijk,
     stukken: [stuk('besluit van de Raad', '2027-02-18'), stuk('bewijs van inkomen', '2027-02-22')],
   },
+};
+
+/** Het besluit staat in het portaal, met de berekening (R-068; V-I3). */
+export const bijstandsaanvraagMetBesluit: Bijstandsaanvraag = {
+  ...bijstandsaanvraagMetBesluitVanDeRaad,
+  beslotenOp: bijstandToegekend.bekendgemaaktOp,
+  besluiten: [bijstandToegekend],
+};
+
+/** Afgewezen, en per post verstuurd. */
+export const bijstandsaanvraagAfgewezenPerPost: Bijstandsaanvraag = {
+  ...bijstandsaanvraag,
+  instemmingPortaal: false,
+  beslotenOp: bijstandAfgewezen.bekendgemaaktOp,
+  besluiten: [bijstandAfgewezen],
 };

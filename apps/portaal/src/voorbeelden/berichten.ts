@@ -3,6 +3,7 @@ import {
   aanvraagIngetrokken,
   beschikking,
   bijstandsaanvullingGevraagd,
+  bijstandsbesluit,
   bijstandsontvangstbevestiging,
   jeugdbesluit,
   jeugdontvangstbevestiging,
@@ -79,8 +80,15 @@ export const berichtenVanTweeDomeinen: BerichtInDeLijst[] = [
   inDeLijst(ontvangstbevestiging),
 ];
 
-/** Ook berichten van Inkomen (R-060 en R-063 van inkomen). */
+/** Ook berichten van Inkomen (R-060, R-063 en R-068 van inkomen). */
 export const berichtenVanDrieDomeinen: BerichtInDeLijst[] = [
+  {
+    domein: bijstandsbesluit.domein,
+    id: bijstandsbesluit.id,
+    aanvraag: bijstandsbesluit.aanvraag,
+    soort: bijstandsbesluit.soort,
+    toegankelijkOp: bijstandsbesluit.toegankelijkOp,
+  },
   {
     domein: bijstandsaanvullingGevraagd.domein,
     id: bijstandsaanvullingGevraagd.id,

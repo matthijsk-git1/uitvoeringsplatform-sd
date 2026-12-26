@@ -251,7 +251,8 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - Stemde hij niet in, dan verstuurt de consulent de brief en legt hij de dag vast waarop die op de post ging. Die dag is de bekendmaking [P]. Hij ligt niet vóór de dagtekening en niet in de
     toekomst. Eén keer: een verkeerde dag verbeteren kan nog niet.
   - Het bezwaar loopt zes weken vanaf de dag na de bekendmaking (B-007 art. 6:7 en 6:8 lid 1 [F]). Het systeem noemt de laatste dag; valt die op een weekend of een feestdag, dan schuift hij door [A].
-  - Ook een besluit dat per post kwam, staat daarna met de berekening bij de aanvraag in het portaal [P].
+  - Ook een besluit dat per post kwam, staat daarna met de berekening bij de aanvraag in het portaal [P]. Het
+    scherm vraagt dan geen stukken meer; wat de Raad later verandert, hoort bij het tweede besluit (R-070).
 - Open vragen: J9, J14 (is afzien een besluit met bezwaar), F1 (is een tweede persoon bij elk bedrag nodig).
 - Concept-cases: V-I1, V-I4, V-I11, V-I18.
 

@@ -6,6 +6,7 @@ import {
   aanvraagIngetrokken,
   beschikking,
   bijstandsaanvullingGevraagd,
+  bijstandsbesluit,
   bijstandsontvangstbevestiging,
   jeugdaanvraagIngetrokken,
   jeugdbesluit,
@@ -478,6 +479,26 @@ describe('berichten van Inkomen in dezelfde lijst (R-060 van inkomen)', () => {
       name: 'Ontvangstbevestiging van uw aanvraag voor bijzondere bijstand van 8 februari 2027',
     });
     expect(link.getAttribute('href')).toBe('/berichten/IB-1');
+    // Of het een toekenning of een afwijzing is, staat pas in het bericht.
+    const besluit = screen.getByRole('link', { name: /^Besluit op uw aanvraag voor bijzondere bijstand/ });
+    expect(besluit.textContent).not.toMatch(/€|toe|afgewezen/);
+  });
+
+  it('het besluit (R-068): wat, waarom, hoe er is gerekend, en tot wanneer bezwaar kan', async () => {
+    window.history.replaceState({}, '', '/berichten/IB-3');
+    bff.routes['GET /api/portaal/berichten/IB-3'] = () => ({ status: 200, lichaam: bijstandsbesluit });
+    render(<App />);
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Besluit op uw aanvraag voor bijzondere bijstand' }),
+    ).toBeTruthy();
+    expect(screen.getByText(/kennen wij u €\s49,96 bijzondere bijstand toe/)).toBeTruthy();
+    expect(screen.getByText(/^Synthetische motivering: u heeft een advocaat/)).toBeTruthy();
+    expect(screen.getByText('Dit deel betaalt u zelf').nextElementSibling?.textContent).toMatch(/^€\s374,04$/);
+    expect(screen.getByText('Bezwaar maken kan tot en met 5 april 2027.')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Bekijk uw aanvraag' }).getAttribute('href')).toBe(
+      '/bijstand/aanvragen/IA-1',
+    );
   });
 
   it('de ontvangstbevestiging: de datums, wat er nu gebeurt en een link naar de aanvraag', async () => {

@@ -2,6 +2,7 @@ import {
   aanvraagIngetrokken,
   beschikking,
   bijstandsaanvullingGevraagd,
+  bijstandsbesluit,
   bijstandsontvangstbevestiging,
   jeugdaanvraagIngetrokken,
   jeugdbesluit,
@@ -117,6 +118,14 @@ export const scherm: Scherm = {
       bff: { [api(bijstandsaanvullingGevraagd.id)]: ok(bijstandsaanvullingGevraagd) },
       klaar: (pagina) =>
         pagina.getByRole('heading', { level: 1, name: 'De gemeente vraagt om stukken voor uw aanvraag' }),
+    },
+    {
+      naam: 'bijstand-besluit',
+      beschrijving: 'Het besluit over bijzondere bijstand, met de berekening (R-068 van inkomen)',
+      adres: `/berichten/${bijstandsbesluit.id}`,
+      bff: { [api(bijstandsbesluit.id)]: ok(bijstandsbesluit) },
+      klaar: (pagina) =>
+        pagina.getByRole('heading', { level: 1, name: 'Besluit op uw aanvraag voor bijzondere bijstand' }),
     },
     {
       naam: 'niet-gevonden',

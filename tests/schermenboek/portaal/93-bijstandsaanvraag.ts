@@ -2,16 +2,19 @@ import type { Page } from 'playwright';
 import {
   bijstandsaanvraag,
   bijstandsaanvraagAangevuld,
+  bijstandsaanvraagAfgewezenPerPost,
   bijstandsaanvraagBijMedewerker,
   bijstandsaanvraagDieWacht,
+  bijstandsaanvraagMetBesluit,
   bijstandsaanvraagMetBesluitVanDeRaad,
+  bijstandsaanvraagZonderPortaal,
 } from '../../../apps/portaal/src/voorbeelden/bijstandsaanvraag.ts';
 import { besluitVanDeRaad } from '../../../apps/portaal/src/voorbeelden/bijstandsdocument.ts';
 import { inwoner } from '../../../apps/portaal/src/voorbeelden/ik.ts';
 import { type Antwoord, nietGevonden, ok, type Scherm } from '../scherm.ts';
 
-// Eén eigen aanvraag voor bijzondere bijstand, met het besluit van de Raad voor Rechtsbijstand (R-060 van inkomen) en de stukken waar de gemeente
-// om vroeg (R-063).
+// Eén eigen aanvraag voor bijzondere bijstand, met het besluit van de Raad voor Rechtsbijstand (R-060 van inkomen) de stukken waar de gemeente
+// om vroeg (R-063) en het besluit van de gemeente (R-068).
 const adres = `/bijstand/aanvragen/${bijstandsaanvraag.id}`;
 const AANVRAAG = `GET /api/portaal/inkomen/aanvragen/${bijstandsaanvraag.id}`;
 const met = (antwoord: Antwoord) => ({
@@ -93,6 +96,27 @@ export const scherm: Scherm = {
       bff: met({ status: 500 }),
       handeling: kiesEnVerstuur,
       klaar: (pagina) => pagina.getByRole('alert').getByText(/^Uw bestand kon niet worden verstuurd/),
+    },
+    {
+      naam: 'zonder-portaal',
+      beschrijving: 'De inwoner koos niet voor het portaal, en kan dat nog doen tot het besluit is vastgesteld (R-060)',
+      adres,
+      bff: { [AANVRAAG]: ok(bijstandsaanvraagZonderPortaal) },
+      klaar: (pagina) => pagina.getByRole('button', { name: 'Ik wil berichten in dit portaal krijgen' }),
+    },
+    {
+      naam: 'toegekend',
+      beschrijving: 'Het besluit is bekendgemaakt: het bedrag, de berekening en hoe bezwaar kan (R-068)',
+      adres,
+      bff: { [AANVRAAG]: ok(bijstandsaanvraagMetBesluit) },
+      klaar: (pagina) => pagina.getByRole('heading', { name: 'Zo heeft de gemeente gerekend' }),
+    },
+    {
+      naam: 'afgewezen-per-post',
+      beschrijving: 'Een afwijzing die per post kwam, ook hier te lezen (R-068)',
+      adres,
+      bff: { [AANVRAAG]: ok(bijstandsaanvraagAfgewezenPerPost) },
+      klaar: (pagina) => pagina.getByText(/^De gemeente stuurde u dit besluit per post op/),
     },
     {
       naam: 'niet-gevonden',

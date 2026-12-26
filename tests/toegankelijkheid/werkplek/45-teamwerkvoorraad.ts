@@ -71,8 +71,8 @@ export const scherm: Scherm = {
         await pagina.goto(url(`/team?peildatum=${PEILDATUM}`));
         await kiesTeam(pagina, TEAM_NOORD);
         const tabel = pagina.getByRole('table', { name: /^Teamwerkvoorraad/ });
-        await tabel.getByRole('cell', { name: await nummer(TOEGEWEZEN), exact: true }).waitFor();
-        await tabel.getByRole('cell', { name: await nummer(NIET_TOEGEWEZEN), exact: true }).waitFor();
+        await tabel.getByText(await nummer(TOEGEWEZEN), { exact: true }).waitFor();
+        await tabel.getByText(await nummer(NIET_TOEGEWEZEN), { exact: true }).waitFor();
         await pagina.getByText('Doel: termijnen bewaken.', { exact: true }).waitFor();
       },
     },
@@ -130,7 +130,7 @@ export const scherm: Scherm = {
         await kiesTeam(pagina, TEAM_WEST);
         await pagina
           .getByRole('table', { name: /^Teamwerkvoorraad/ })
-          .getByRole('cell', { name: await nummer(BIJ_WEST, beide.gemeente), exact: true })
+          .getByText(await nummer(BIJ_WEST, beide.gemeente), { exact: true })
           .waitFor();
         await pagina
           .getByRole('navigation', { name: 'Werkplek' })

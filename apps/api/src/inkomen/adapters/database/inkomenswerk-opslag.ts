@@ -26,6 +26,7 @@ import { heeftBesluit, schrijfBekendmaking } from './bekendmaking-opslag.js';
 import {
   leesBetaalopdrachten,
   leesRekeningnummerVan,
+  schrijfBetaalbeslissing,
   schrijfBetaalopdracht,
   schrijfBetaalvrijgave,
 } from './betaling-opslag.js';
@@ -293,6 +294,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Inkomenswerko
     betaalopdracht: async (kenmerk) => (await leesBetaalopdrachten(trx, kenmerk))[0],
     openBetaalopdrachten: () => leesBetaalopdrachten(trx),
     voegBetaalvrijgaveToe: (vrijgave) => schrijfBetaalvrijgave(trx, vrijgave),
+    voegBetaalbeslissingToe: (beslissing) => schrijfBetaalbeslissing(trx, beslissing),
     parameters: () => leesParameters(trx),
     documenten: (aanvraag) => leesDocumenten(trx, aanvraag),
     schrijfAudit: async (regel) => {

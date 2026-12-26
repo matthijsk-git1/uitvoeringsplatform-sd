@@ -32,6 +32,11 @@ const OP_HET_SCHERM = {
   bedrag: 19_600,
   rekening: 1,
   stand: 'klaargezet',
+  weigerreden: null,
+  pogingen: 0,
+  opnieuwVanaf: null,
+  uiterlijk: '2027-04-12',
+  dringend: false,
   houdtTegen: null,
 };
 
@@ -156,5 +161,85 @@ describe('vrijgeven', () => {
       await expect(betalen.geefVrij(medewerker, kenmerk, 1)).rejects.toEqual(new InkomensaanvraagNietGevonden());
       expect(audit().at(-1)?.slice(0, 4)).toEqual([medewerker.id, 'vrijgeven geweigerd', 'inkomensbetaling', kenmerk]);
     }
+  });
+});
+
+describe('na het aanbieden (ADR-0049)', () => {
+  /** Poging 1 op woensdag 3 maart; bij navragen kende het financiële systeem de opdracht niet. */
+  const nietBekend = { nummer: 1, tijdstip: '2027-03-03T10:00:00.000Z', nietBekend: true };
+  let nu: string;
+  beforeEach(async () => {
+    nu = '2027-03-04T09:00:00.000Z';
+    betalen = new BijstandBetalen(opslag, () => nu);
+    await zetKlaar(TOEKENNING);
+    await betalen.geefVrij(UDO, KENMERK, 1);
+    opslag.betaalverloop = { [KENMERK]: { pogingen: [nietBekend], systeemstand: null, weigerreden: null } };
+    opslag.audit = [];
+  });
+
+  it('V-I9 een mens besluit de opdracht nog één keer aan te bieden, met een auditregel', async () => {
+    expect(await betalen.lijst(UDO)).toMatchObject([{ stand: 'onbekend', pogingen: 1, opnieuwVanaf: '2027-03-04' }]);
+    const na = await betalen.biedOpnieuwAan(UDO, KENMERK, 1);
+    expect(na).toMatchObject({ stand: 'onbekend', pogingen: 1, opnieuwVanaf: null });
+    expect(opslag.betaalbeslissingen).toEqual([{ kenmerk: KENMERK, poging: 1, actor: 'u-udo', tijdstip: nu }]);
+    await expect(betalen.biedOpnieuwAan(UDO, KENMERK, 1)).rejects.toEqual(
+      new InkomensstandPastNiet('niet opnieuw aan te bieden'),
+    );
+    expect(audit().map((r) => r[1])).toEqual([
+      'raadplegen',
+      'opnieuw laten aanbieden',
+      'opnieuw laten aanbieden geweigerd',
+    ]);
+  });
+
+  it('niet op de dag van de poging, en niet met het nummer van een andere poging', async () => {
+    nu = '2027-03-03T16:00:00.000Z';
+    await expect(betalen.biedOpnieuwAan(UDO, KENMERK, 1)).rejects.toEqual(
+      new InkomensstandPastNiet('nog te vroeg om opnieuw aan te bieden'),
+    );
+    nu = '2027-03-04T09:00:00.000Z';
+    await expect(betalen.biedOpnieuwAan(UDO, KENMERK, 2)).rejects.toEqual(
+      new InkomensstandPastNiet('niet opnieuw aan te bieden'),
+    );
+    expect(opslag.betaalbeslissingen).toEqual([]);
+  });
+
+  it('nooit zolang er niet is nagevraagd, en nooit als het financiële systeem haar kent', async () => {
+    const standen = [
+      { pogingen: [], systeemstand: null },
+      { pogingen: [{ ...nietBekend, nietBekend: false }], systeemstand: null },
+      ...(['aangenomen', 'uitgevoerd', 'geweigerd', 'teruggeboekt'] as const).map((systeemstand) => ({
+        pogingen: [nietBekend],
+        systeemstand,
+      })),
+    ];
+    for (const verloop of standen) {
+      opslag.betaalverloop = { [KENMERK]: { ...verloop, weigerreden: null } };
+      await expect(betalen.biedOpnieuwAan(UDO, KENMERK, 1)).rejects.toEqual(
+        new InkomensstandPastNiet('niet opnieuw aan te bieden'),
+      );
+    }
+  });
+
+  it('wie voorbereidde of vaststelde beslist ook hier niet, en een andere rol ziet niets', async () => {
+    for (const medewerker of [INES, IVO]) {
+      await expect(betalen.biedOpnieuwAan(medewerker, KENMERK, 1)).rejects.toEqual(
+        new InkomensinvoerGeweigerd('eigen zaak'),
+      );
+    }
+    await expect(betalen.biedOpnieuwAan(wie('u-daan', 'consulent'), KENMERK, 1)).rejects.toEqual(
+      new InkomensaanvraagNietGevonden(),
+    );
+  });
+
+  it('wat is uitgevoerd staat niet meer in de lijst; wat is geweigerd wel, met de reden', async () => {
+    opslag.betaalverloop = { [KENMERK]: { pogingen: [nietBekend], systeemstand: 'uitgevoerd', weigerreden: null } };
+    expect(await betalen.lijst(UDO)).toEqual([]);
+    opslag.betaalverloop = {
+      [KENMERK]: { pogingen: [nietBekend], systeemstand: 'geweigerd', weigerreden: 'rekeningnummer' },
+    };
+    expect(await betalen.lijst(UDO)).toMatchObject([{ stand: 'geweigerd', weigerreden: 'rekeningnummer' }]);
+    nu = '2027-04-05T09:00:00.000Z';
+    expect(await betalen.lijst(UDO)).toMatchObject([{ dringend: true, uiterlijk: '2027-04-12' }]);
   });
 });

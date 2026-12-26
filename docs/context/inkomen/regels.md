@@ -3,7 +3,7 @@
 Elke regel heeft een ID, een bron, een geldigheidsperiode en minstens één concept-case. De nummers R-050 tot en met R-059 zijn
 vrijgelaten voor het lopende werk aan Wmo en Jeugd.
 
-Stand 2026-12-24: **concept, niet nagelezen door een jurist of uitkeringsadministrateur.** R-065 tot en met R-067 staan als rekenregels in de code (stap I1 van het plan). Aanvragen, het besluit van de Raad toevoegen, terugzien en de bevestiging in het postvak werken in het portaal (R-060 tot en met R-062, stap I4); verdelen, oppakken, beoordelen, feiten vastleggen, om aanvulling vragen en rekenen kan in de werkplek (R-063 tot en met R-067 en R-072, stap I5). De inwoner ziet de vraag om stukken wel in het portaal, en stuurt ze daar. Eén draagkracht voor meer aanvragen in een periode, en die draagkracht op verzoek verlagen, werkt sinds stap I6, net als besluiten en bekendmaken (R-068), in de werkplek en het portaal. Een aanvraag niet behandelen omdat gevraagde stukken uitbleven (R-063) kan ook sinds stap I6. Een bekendgemaakte toekenning staat sinds stap I7 klaar om te betalen, en een derde persoon geeft haar vrij via de API (R-069); er gaat nog niets naar een financieel systeem. De rest is nog niet gebouwd. De keuzes met [P]
+Stand 2026-12-24: **concept, niet nagelezen door een jurist of uitkeringsadministrateur.** R-065 tot en met R-067 staan als rekenregels in de code (stap I1 van het plan). Aanvragen, het besluit van de Raad toevoegen, terugzien en de bevestiging in het postvak werken in het portaal (R-060 tot en met R-062, stap I4); verdelen, oppakken, beoordelen, feiten vastleggen, om aanvulling vragen en rekenen kan in de werkplek (R-063 tot en met R-067 en R-072, stap I5). De inwoner ziet de vraag om stukken wel in het portaal, en stuurt ze daar. Eén draagkracht voor meer aanvragen in een periode, en die draagkracht op verzoek verlagen, werkt sinds stap I6, net als besluiten en bekendmaken (R-068), in de werkplek en het portaal. Een aanvraag niet behandelen omdat gevraagde stukken uitbleven (R-063) kan ook sinds stap I6. Een bekendgemaakte toekenning staat sinds stap I7 klaar om te betalen, en een derde persoon geeft haar vrij via de API (R-069). Het journaal van het aanbieden en de beslissing om het nog een keer te doen zijn er ook; het proces dat aanbiedt nog niet, dus er gaat niets naar een financieel systeem. De rest is nog niet gebouwd. De keuzes met [P]
 zijn op hoofdlijnen akkoord (IB1 tot en met IB8 in `docs/ontwerp/plan-bijzondere-bijstand.md`, 2026-12-24); de uitwerking staat in ADR's met een eigen akkoord. De vragen staan met een nummer in
 `open-vragen.md`; hieronder staat waar ze horen.
 
@@ -280,14 +280,19 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - Een bekendgemaakte toekenning geeft precies één betaalopdracht, met een uniek kenmerk van hoogstens 35 tekens. Een afwijzing geeft er geen.
   - Een derde persoon geeft de opdracht vrij: niet de voorbereider en niet de besluitvormer van dat besluit. Dat geldt bij elk bedrag. Vrijgeven kan voor
     een hele run tegelijk [P] (F1).
-  - Standen: `klaargezet`, `vrijgegeven`, `aangeboden`, `aangenomen`, `uitgevoerd`, `geweigerd`, `onbekend` en `teruggeboekt`. `uitgevoerd` is er pas na een bevestigde
-    afschrijving, niet na een ontvangstmelding [P] (F2).
+  - Standen: `klaargezet`, `vrijgegeven`, `aangenomen`, `uitgevoerd`, `geweigerd`, `onbekend` en `teruggeboekt`. `uitgevoerd` is er pas na een bevestigde
+    afschrijving, niet na een ontvangstmelding [P] (F2). Een opdracht die is aangeboden en nog geen antwoord heeft, is `onbekend`: het systeem legt de poging vast vóór het aanbieden, en kan
+    niet zien of het antwoord nog komt [P] (ADR-0049).
   - Komt een uitgevoerde betaling terug, dan is de stand `teruggeboekt` en krijgt de consulent een taak. Hij legt het juiste rekeningnummer vast en laat één vervangende opdracht
     klaarzetten, met een nieuw kenmerk. Wie dat deed, geeft haar niet vrij (ADR-0049, aanvulling 2026-12-26).
   - Weigert het financiële systeem een opdracht om het rekeningnummer, dan geldt hetzelfde: één vervangende opdracht, naar een ander rekeningnummer. Bij een andere reden of zonder reden komt er
     alleen een taak voor een mens, want dan kan er toch zijn betaald [P].
   - Komt er geen antwoord, dan is de stand `onbekend`. Het systeem biedt de opdracht dan niet opnieuw aan, maar vraagt de stand op bij het kenmerk. Geeft dat
     geen uitsluitsel, dan komt er een taak voor een mens.
+  - Kent het financiële systeem de opdracht niet, dan kan de uitkeringsadministrateur besluiten haar nog één keer te laten aanbieden, met hetzelfde kenmerk. Dat kan vanaf de eerste werkdag na de poging [P],
+    en hij mag het besluit niet zelf hebben voorbereid of vastgesteld. Een volgende poging vraagt een nieuwe beslissing (ADR-0049).
+  - De laatste dag om te betalen is 42 dagen na de bekendmaking, zonder verlenging voor een weekend of feestdag [P]: dan is het geld nooit te laat. Een opdracht die een week ervoor nog niet is
+    uitgevoerd, vraagt aandacht [P] (ADR-0049).
   - Na een herstel uit een back-up staat het betalen van die gemeente stil, tot een mens elke open opdracht met het financiële systeem heeft vergeleken (ADR-0049).
   - De rekening staat op naam van de inwoner. Betalen aan de advocaat zit niet in deze route.
   - Wijzigt het rekeningnummer na de toekenning, dan vervalt een vrijgave die nog niet is aangeboden.

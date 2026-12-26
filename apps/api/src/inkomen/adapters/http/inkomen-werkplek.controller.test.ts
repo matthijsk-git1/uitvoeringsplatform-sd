@@ -395,6 +395,8 @@ describe('bijzondere bijstand in de werkplek, over HTTP', () => {
       expect(verzending.status).toBe(404);
       expect((await vraag('/betalingen', bearer)).status).toBe(403);
       expect((await vraag(`/betalingen/${'f'.repeat(32)}/vrijgeven`, bearer, { rekening: 1 })).status).toBe(404);
+      const opnieuw = `/betalingen/${'f'.repeat(32)}/opnieuw-aanbieden`;
+      expect((await vraag(opnieuw, bearer, { poging: 1 })).status).toBe(404);
       expect((await vraag('/besluiten', bearer)).status).toBe(403);
       expect((await vraag('/besluiten/IA-1', bearer)).status).toBe(404);
       expect((await vraag('/besluiten/IA-1/documenten/ID-1', bearer)).status).toBe(404);
@@ -436,5 +438,15 @@ describe('bijzondere bijstand in de werkplek, over HTTP', () => {
     expect((await geefVrij(udo, { rekening: 2 })).status).toBe(409);
     expect(await geefVrij(udo, { rekening: 1 })).toMatchObject({ status: 200, body: { stand: 'vrijgegeven' } });
     expect(await geefVrij(udo, { rekening: 1 })).toMatchObject({ status: 409, body: { reden: 'al vrijgegeven' } });
+
+    const opnieuw = (body: unknown) => vraag(`/betalingen/${kenmerk}/opnieuw-aanbieden`, udo, body);
+    expect((await opnieuw({})).status).toBe(400);
+    expect(await opnieuw({ poging: 1 })).toMatchObject({ status: 409, body: { reden: 'niet opnieuw aan te bieden' } });
+    const poging = { nummer: 1, tijdstip: '2027-02-10T10:00:00.000Z', nietBekend: true };
+    opslag.betaalverloop = { [kenmerk]: { pogingen: [poging], systeemstand: null, weigerreden: null } };
+    expect(await opnieuw({ poging: 1 })).toMatchObject({
+      status: 200,
+      body: { stand: 'onbekend', opnieuwVanaf: null },
+    });
   });
 });

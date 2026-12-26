@@ -108,7 +108,7 @@ jeugdzaak_weg_sql() { # merkteken
 }
 
 # Eén aanvraag bijzondere bijstand met een rij in elke tabel die aan inkomensaanvraag hangt. In elke rij staat het merkteken. Het bericht heeft een
-# kennisgeving, dus heeft de kennisgever er niets mee te doen.
+# kennisgeving en de betaling is uitgevoerd, dus hebben de kennisgever en het betaalproces er niets mee te doen.
 inkomenszaak_sql() { # merkteken
   local m="$1"
   cat <<SQL
@@ -188,6 +188,13 @@ insert into betaalrekening (kenmerk, volgnummer, rekeningnummer, actor, tijdstip
   (md5('$m'), 1, 'NL91ABNA0417164300', '$m-U5', '2027-02-12T10:00:00Z');
 insert into betaalvrijgave (kenmerk, rekening, actor, rol, tijdstip) values
   (md5('$m'), 1, '$m-U6', 'uitkeringsadministrateur', '2027-02-13T10:00:00Z');
+insert into betaalpoging (kenmerk, nummer, rekening, tijdstip) values (md5('$m'), 1, 1, '2027-02-15T10:00:00Z');
+insert into betaalantwoord (kenmerk, volgnummer, poging, soort, reden, ontvangen_op) values
+  (md5('$m'), 1, 1, 'niet bekend', null, '2027-02-15T10:05:00Z');
+insert into betaalbeslissing (kenmerk, poging, actor, rol, tijdstip) values
+  (md5('$m'), 1, '$m-U6', 'uitkeringsadministrateur', '2027-02-16T10:00:00Z');
+insert into betaalantwoord (kenmerk, volgnummer, poging, soort, reden, ontvangen_op) values
+  (md5('$m'), 2, null, 'uitgevoerd', null, '2027-02-16T10:05:00Z');
 insert into inkomensbericht (id, aanvraag, soort, besluit, inhoud, datum, toegankelijk_op) values
   ('$m-IB2', '$m-IA', 'besluit', 1, '{"synthetisch": true}', '2027-02-12', '2027-02-12T10:00:00Z');
 insert into kennisgevingvoorkeur (id, persoon, adres, wil_kennisgeving, tijdstip)
@@ -200,7 +207,8 @@ SQL
 # Haalt de zaak van Inkomen van dit merkteken weer weg, en verder niets.
 inkomenszaak_weg_sql() { # merkteken
   local m="$1"
-  echo "delete from betaalvrijgave where kenmerk = md5('$m'); delete from betaalrekening where kenmerk = md5('$m');
+  echo "delete from betaalbeslissing where kenmerk = md5('$m'); delete from betaalantwoord where kenmerk = md5('$m');
+    delete from betaalpoging where kenmerk = md5('$m'); delete from betaalvrijgave where kenmerk = md5('$m'); delete from betaalrekening where kenmerk = md5('$m');
     delete from betaalopdracht where kenmerk = md5('$m'); delete from inkomenskennisgeving where bericht = '$m-IB'; delete from inkomensbericht where aanvraag = '$m-IA';
     delete from inkomensbekendmaking where aanvraag = '$m-IA'; delete from inkomensinstemming where aanvraag = '$m-IA';
     delete from kennisgevingvoorkeur where id = '$m-IVK'; delete from inkomensrekening where aanvraag = '$m-IA';
@@ -219,7 +227,7 @@ inkomenszaak_weg_sql() { # merkteken
     delete from herkomst where id = '$m-IH'; delete from team where id = '$m-IT'"
 }
 
-# Per tabel een regel `<tabel> <aantal> <vingerafdruk>` over de rijen waar het merkteken in staat. Zonder tweede argument elke
+# Per tabel een regel `<tabel> <aantal> <vingerafdruk>` over de rijen waar het merkteken of de md5 ervan (het kenmerk van een betaling) in staat. Zonder tweede argument elke
 # tabel van de gemeente; met een tabel als tweede argument alleen die, en alles wat er direct of via een andere tabel aan hangt.
 rijen_per_tabel_sql() { # merkteken, [tabel]
   local welke="true"
@@ -231,7 +239,7 @@ rijen_per_tabel_sql() { # merkteken, [tabel]
   # query_to_xml voert per tabel een eigen query uit: zo is er geen functie nodig in de database van de gemeente.
   echo "select naam || ' ' || (xpath('/row/n/text()', x))[1] || ' ' || (xpath('/row/v/text()', x))[1] from (
     select c.relname as naam, query_to_xml(format('select count(*) as n, md5(coalesce(string_agg(t::text, chr(10)
-      order by t::text), %L)) as v from public.%I t where strpos(t::text, %L) > 0', '', c.relname, '$1'), false, true, '') as x
+      order by t::text), %L)) as v from public.%I t where strpos(t::text, %L) > 0 or strpos(t::text, md5(%L)) > 0', '', c.relname, '$1', '$1'), false, true, '') as x
     from pg_class c where c.relkind in ('r', 'p') and c.relnamespace = 'public'::regnamespace and $welke) per_tabel order by naam"
 }
 

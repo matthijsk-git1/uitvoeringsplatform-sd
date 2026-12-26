@@ -6,6 +6,7 @@ import { BijstandBetalen, type BetalingInDeLijst } from '../../application/bijst
 import { lees, leesId, metHttpFout } from './inkomen-verzoek.js';
 
 const vrijgaveSchema = z.strictObject({ rekening: z.int().min(1) });
+const opnieuwSchema = z.strictObject({ poging: z.int().min(1) });
 
 /**
  * Bijzondere bijstand betalen (R-069 van inkomen; ADR-0049), voor de uitkeringsadministrateur. De lijst eist de rol (403). Op één opdracht beslist de use
@@ -33,5 +34,19 @@ export class InkomenBetalingenController {
     const opdracht = leesId(kenmerk);
     const { rekening } = lees(vrijgaveSchema, body);
     return metHttpFout(() => this.betalen.geefVrij(gebruiker, opdracht, rekening));
+  }
+
+  /** Alleen als het financiële systeem de opdracht niet kent, op zijn vroegst een werkdag na `poging`; anders 409. */
+  @Post(':kenmerk/opnieuw-aanbieden')
+  @HttpCode(200)
+  @ToegangInUseCase()
+  biedOpnieuwAan(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('kenmerk') kenmerk: unknown,
+    @Body() body: unknown,
+  ): Promise<BetalingInDeLijst> {
+    const opdracht = leesId(kenmerk);
+    const { poging } = lees(opnieuwSchema, body);
+    return metHttpFout(() => this.betalen.biedOpnieuwAan(gebruiker, opdracht, poging));
   }
 }

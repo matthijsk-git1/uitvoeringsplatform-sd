@@ -1,11 +1,17 @@
 import type { Doel } from '../../autorisatie/domain/doel.js';
 import type { VastgesteldBesluit } from '../domain/inkomensbesluit.js';
+import { dagInNederland } from '../../kalender/domain/dag-in-nederland.js';
+import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import {
   betaalkenmerk,
   type Betaalopdracht,
   type Betaalstand,
   betaalstandVan,
+  betalenUiterlijk,
+  isDringend,
+  opnieuwVanaf,
   redenNietVrijgeven,
+  type Weigerreden,
 } from '../domain/betaling.js';
 import type { Centen } from '../domain/centen.js';
 import type { Rekeningnummer } from '../domain/rekeningnummer.js';
@@ -33,7 +39,17 @@ export interface BetalingInDeLijst {
   /** Welk rekeningnummer dit is, voor het vrijgeven. */
   readonly rekening: number;
   readonly stand: Betaalstand;
-  /** Waarom deze medewerker haar niet vrijgeeft, of null. */
+  /** Alleen bij `geweigerd`, en alleen als het financiële systeem een reden gaf. */
+  readonly weigerreden: Weigerreden | null;
+  /** Hoe vaak ze is aangeboden; voor het besluit om haar opnieuw aan te bieden. */
+  readonly pogingen: number;
+  /** Vanaf welke dag een mens mag besluiten haar opnieuw aan te bieden; null als dat niet aan de orde is. */
+  readonly opnieuwVanaf: Kalenderdatum | null;
+  /** De laatste dag om te betalen; null als het besluit er na een herstel niet meer is. */
+  readonly uiterlijk: Kalenderdatum | null;
+  /** Die dag is over een week of eerder. */
+  readonly dringend: boolean;
+  /** Waarom deze medewerker haar niet vrijgeeft of opnieuw laat aanbieden, of null. */
   readonly houdtTegen: 'eigen zaak' | null;
 }
 
@@ -44,6 +60,11 @@ export const BETALING_VELDEN = [
   'bedrag',
   'rekening',
   'stand',
+  'weigerreden',
+  'pogingen',
+  'opnieuwVanaf',
+  'uiterlijk',
+  'dringend',
   'houdtTegen',
 ] as const satisfies readonly (keyof BetalingInDeLijst)[];
 
@@ -78,23 +99,58 @@ export class BijstandBetalen {
     private readonly nu: () => string,
   ) {}
 
-  /** Wat nog niet is betaald; een auditregel per opdracht. */
+  /** Wat nog niet is uitgevoerd; een auditregel per opdracht. */
   async lijst(medewerker: Inkomensmedewerker): Promise<BetalingInDeLijst[]> {
     if (!heeftDoel(medewerker, ROL, DOEL)) throw new GeenInkomensrol();
     return this.transacties.binnen(medewerker.gemeente, async (opslag) => {
       const opdrachten = await opslag.openBetaalopdrachten();
       for (const { kenmerk } of opdrachten) await opslag.schrijfAudit(regel(medewerker, 'raadplegen', kenmerk));
-      return opdrachten.map((opdracht) => toon(medewerker, opdracht));
+      return opdrachten.map((opdracht) => this.#toon(medewerker, opdracht));
     });
   }
 
   /** `rekening` is het rekeningnummer dat hij zag; is er intussen een ander, dan geeft hij niets vrij. */
   async geefVrij(medewerker: Inkomensmedewerker, kenmerk: string, rekening: number): Promise<BetalingInDeLijst> {
+    return this.#opOpdracht(medewerker, kenmerk, 'vrijgeven', async (opslag, opdracht) => {
+      // Na een herstel kan het besluit weg zijn; dan is er niets om op te betalen (ADR-0049).
+      if (opdracht.bekendgemaaktOp === null) return new InkomensstandPastNiet('besluit ontbreekt');
+      if (opdracht.rekening.volgnummer !== rekening) return new InkomensstandPastNiet('rekeningnummer veranderd');
+      if (opdracht.vrijgegeven) return new InkomensstandPastNiet('al vrijgegeven');
+      await opslag.voegBetaalvrijgaveToe({ kenmerk, rekening, actor: medewerker.id, tijdstip: this.nu() });
+      return { ...opdracht, vrijgegeven: true };
+    });
+  }
+
+  /**
+   * Na `onbekend`, als het financiële systeem de opdracht niet kent: het betaalproces mag haar nog één keer aanbieden, met hetzelfde kenmerk (ADR-0049, optie
+   * 3A). `poging` is het aantal pogingen dat hij zag.
+   */
+  async biedOpnieuwAan(medewerker: Inkomensmedewerker, kenmerk: string, poging: number): Promise<BetalingInDeLijst> {
+    return this.#opOpdracht(medewerker, kenmerk, 'opnieuw laten aanbieden', async (opslag, opdracht) => {
+      const vanaf = opnieuwVanaf(opdracht);
+      if (vanaf === null || opdracht.pogingen.length !== poging) {
+        return new InkomensstandPastNiet('niet opnieuw aan te bieden');
+      }
+      const tijdstip = this.nu();
+      if (dagInNederland(tijdstip) < vanaf) return new InkomensstandPastNiet('nog te vroeg om opnieuw aan te bieden');
+      await opslag.voegBetaalbeslissingToe({ kenmerk, poging, actor: medewerker.id, tijdstip });
+      const pogingen = opdracht.pogingen.map((p) => (p.nummer === poging ? { ...p, opnieuwBesloten: true } : p));
+      return { ...opdracht, pogingen };
+    });
+  }
+
+  /** Een handeling op één opdracht onder de lock van haar aanvraag, met een auditregel; ook als ze niet mag. */
+  #opOpdracht(
+    medewerker: Inkomensmedewerker,
+    kenmerk: string,
+    handeling: string,
+    werk: (opslag: Inkomenswerkopslag, opdracht: Betaalopdracht) => Promise<Betaalopdracht | InkomensstandPastNiet>,
+  ): Promise<BetalingInDeLijst> {
     return werkOnderLock(
       this.transacties,
       medewerker,
-      (handeling) => regel(medewerker, handeling, kenmerk),
-      'vrijgeven',
+      (wat) => regel(medewerker, wat, kenmerk),
+      handeling,
       async (opslag) => {
         // De aanvraag van een opdracht verandert nooit. Eerst haar lock, dan lezen wat er nu geldt (LES-0015).
         const gevonden = heeftDoel(medewerker, ROL, DOEL) ? await opslag.betaalopdracht(kenmerk) : undefined;
@@ -106,29 +162,31 @@ export class BijstandBetalen {
       async (opslag, opdracht) => {
         const reden = redenNietVrijgeven(medewerker.id, opdracht);
         if (reden !== null) return { weigering: new InkomensinvoerGeweigerd(reden) };
-        // Na een herstel kan het besluit weg zijn; dan is er niets om op te betalen (ADR-0049).
-        if (opdracht.bekendgemaaktOp === null) return { weigering: new InkomensstandPastNiet('besluit ontbreekt') };
-        if (opdracht.rekening.volgnummer !== rekening) {
-          return { weigering: new InkomensstandPastNiet('rekeningnummer veranderd') };
-        }
-        if (opdracht.vrijgegeven) return { weigering: new InkomensstandPastNiet('al vrijgegeven') };
-        await opslag.voegBetaalvrijgaveToe({ kenmerk, rekening, actor: medewerker.id, tijdstip: this.nu() });
-        await opslag.schrijfAudit(regel(medewerker, 'vrijgeven', kenmerk));
-        return { klaar: toon(medewerker, { ...opdracht, vrijgegeven: true }) };
+        const uitkomst = await werk(opslag, opdracht);
+        if (uitkomst instanceof InkomensstandPastNiet) return { weigering: uitkomst };
+        await opslag.schrijfAudit(regel(medewerker, handeling, kenmerk));
+        return { klaar: this.#toon(medewerker, uitkomst) };
       },
     );
+  }
+
+  #toon(medewerker: Inkomensmedewerker, opdracht: Betaalopdracht): BetalingInDeLijst {
+    return {
+      kenmerk: opdracht.kenmerk,
+      naam: opdracht.naam,
+      rekeningnummer: opdracht.rekening.rekeningnummer,
+      bedrag: opdracht.bedrag,
+      rekening: opdracht.rekening.volgnummer,
+      stand: betaalstandVan(opdracht),
+      weigerreden: opdracht.weigerreden,
+      pogingen: opdracht.pogingen.length,
+      opnieuwVanaf: opnieuwVanaf(opdracht),
+      uiterlijk: betalenUiterlijk(opdracht),
+      dringend: isDringend(opdracht, dagInNederland(this.nu())),
+      houdtTegen: redenNietVrijgeven(medewerker.id, opdracht),
+    };
   }
 }
 
 const regel = (medewerker: Inkomensmedewerker, handeling: string, kenmerk: string) =>
   auditregelVanMedewerker(medewerker, handeling, kenmerk, DOEL, BETALING);
-
-const toon = (medewerker: Inkomensmedewerker, opdracht: Betaalopdracht): BetalingInDeLijst => ({
-  kenmerk: opdracht.kenmerk,
-  naam: opdracht.naam,
-  rekeningnummer: opdracht.rekening.rekeningnummer,
-  bedrag: opdracht.bedrag,
-  rekening: opdracht.rekening.volgnummer,
-  stand: betaalstandVan(opdracht),
-  houdtTegen: redenNietVrijgeven(medewerker.id, opdracht),
-});

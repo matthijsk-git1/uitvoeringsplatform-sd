@@ -24,12 +24,21 @@ export interface NieuweBetaalvrijgave {
   readonly tijdstip: string;
 }
 
+export interface NieuweBetaalbeslissing {
+  readonly kenmerk: string;
+  /** De poging waarna de opdracht nog een keer mag. */
+  readonly poging: number;
+  readonly actor: string;
+  readonly tijdstip: string;
+}
+
 export interface Betalingopslag {
   /** Het rekeningnummer dat nu bij de aanvraag geldt. */
   rekeningnummer(aanvraag: string): Promise<Rekeningnummer | undefined>;
   voegBetaalopdrachtToe(opdracht: NieuweBetaalopdracht): Promise<void>;
   betaalopdracht(kenmerk: string): Promise<Betaalopdracht | undefined>;
-  /** Wat nog niet is betaald, wat het langst geleden is bekendgemaakt bovenaan. */
+  /** Wat nog niet is uitgevoerd, wat het langst geleden is bekendgemaakt bovenaan. */
   openBetaalopdrachten(): Promise<readonly Betaalopdracht[]>;
   voegBetaalvrijgaveToe(vrijgave: NieuweBetaalvrijgave): Promise<void>;
+  voegBetaalbeslissingToe(beslissing: NieuweBetaalbeslissing): Promise<void>;
 }

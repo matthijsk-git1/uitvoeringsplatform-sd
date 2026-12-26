@@ -9,6 +9,7 @@ import {
 } from '../testhulp/inkomen.testhulp.js';
 import { beheerdatabase } from '../testhulp/jeugd.testhulp.js';
 import * as m0100 from './migraties/0100-betaalopdracht.js';
+import * as m0102 from './migraties/0102-betaalpoging.js';
 import type { Schema } from './schema.js';
 
 // Migratie 0100 (R-069 van inkomen; ADR-0049): een toekenning klaarzetten om te betalen, en vrijgeven. Als beheerrol in een transactie die altijd
@@ -186,6 +187,7 @@ describe('migratie 0100: een betaalopdracht', () => {
       await m0100.up(trx);
       expect(await fout(trx, () => m0100.down(trx))).toContain('het betaaljournaal gaat niet weg');
       await sql`rollback to savepoint leeg`.execute(trx);
+      await m0102.down(trx);
       await m0100.down(trx);
       await m0100.down(trx);
       await m0100.up(trx);

@@ -130,6 +130,9 @@ const STAND_PAST_NIET: Readonly<Record<string, string>> = {
     'Het besluit bij deze betaling is er niet meer. Vraag de beheerder of er een back-up is teruggezet.',
   'rekeningnummer veranderd': 'Er is intussen een ander rekeningnummer. Bekijk de betaling opnieuw.',
   'al vrijgegeven': 'De betaling is al vrijgegeven.',
+  'niet opnieuw aan te bieden': 'Deze betaling kan nu niet opnieuw worden aangeboden. Bekijk haar opnieuw.',
+  'nog te vroeg om opnieuw aan te bieden':
+    'Wacht minstens een werkdag na de vorige poging. Het financiële systeem heeft haar misschien nog niet verwerkt.',
   'berekening nodig': 'Leg eerst een berekening vast.',
   'berekening verouderd': 'De berekening is verouderd. Reken opnieuw en leg de nieuwe vast.',
   'feiten ontbreken': 'Er ontbreken gegevens. Reken opnieuw om te zien welke.',

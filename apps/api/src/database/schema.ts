@@ -617,14 +617,16 @@ export interface InkomensbesluitconceptTabel {
   /** Welk besluit in de reeks bij de aanvraag (ADR-0047). */
   volgnummer: ColumnType<number, number, never>;
   versie: ColumnType<number, number, never>;
-  /** toekenning | afwijzing */
+  /** toekenning | afwijzing | niet behandelen */
   soort: ColumnType<string, string, never>;
   /** In centen; alleen bij een toekenning. */
   bedrag: ColumnType<number | null, number | null, never>;
   /** Alleen bij een afwijzing: kosten | noodzaak | omstandigheden | te laat | draagkracht | drempelbedrag */
   grond: ColumnType<string | null, string | null, never>;
-  /** De versie van de beoordeling. */
-  beoordeling: ColumnType<number, number, never>;
+  /** Alleen bij niet behandelen: de gevraagde stukken die er niet zijn. */
+  stukken: ColumnType<string[] | null, string[] | null | undefined, never>;
+  /** De versie van de beoordeling; null als er nog niets was beoordeeld, en dat kan alleen bij niet behandelen. */
+  beoordeling: ColumnType<number | null, number | null, never>;
   /** Het volgnummer van de berekening; null als er niets te rekenen was. */
   berekening: ColumnType<number | null, number | null, never>;
   /** Het laatste feit dat er toen was. */
@@ -646,7 +648,7 @@ export interface InkomensbesluitTabel {
   vorig: ColumnType<number | null, number | null, never>;
   /** De aangeboden versie van het concept. */
   versie: ColumnType<number, number, never>;
-  /** toekenning | afwijzing */
+  /** toekenning | afwijzing | niet behandelen | niet behandelen */
   soort: ColumnType<string, string, never>;
   /** In centen; alleen bij een toekenning. */
   bedrag: ColumnType<number | null, number | null, never>;

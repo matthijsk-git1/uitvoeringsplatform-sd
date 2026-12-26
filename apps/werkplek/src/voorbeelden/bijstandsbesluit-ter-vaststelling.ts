@@ -1,7 +1,7 @@
 import { type BijstandsbesluitTerVaststelling, terVaststellingSchema } from '../bff/bijstandsbesluit';
-import { beoordelingAfwijzen, beoordelingKlaar } from './bijstandsbeoordeling';
+import { beoordelingAfwijzen, beoordelingKlaar, legeBeoordeling } from './bijstandsbeoordeling';
 import { deelZelfDragen } from './bijstandsberekening';
-import { afwijzingZonderBerekening, besluitAangeboden } from './bijstandsbesluit';
+import { afwijzingZonderBerekening, besluitAangeboden, besluitNietBehandelen } from './bijstandsbesluit';
 import { bijstandszaakInBehandeling } from './bijstandszaak';
 
 // Voorbeelden van een besluit dat op vaststellen wacht (`GET /api/inkomen/besluiten/:id`, R-068 van inkomen; Nora uit V-I3). Alleen synthetisch, met vaste
@@ -29,6 +29,7 @@ export const terVaststelling: BijstandsbesluitTerVaststelling = {
   beoordeling: beoordelingKlaar.antwoorden,
   berekening: deelZelfDragen,
   eerstLatenReageren: false,
+  bekendTotEnMet: null,
   kanaal: 'portaal',
   houdtTegen: null,
 };
@@ -41,6 +42,15 @@ export const terVaststellingAfwijzen: BijstandsbesluitTerVaststelling = {
   berekening: null,
   documenten: [],
   kanaal: 'post',
+};
+
+/** V-I28: niet behandelen, omdat het bewijs van inkomen niet kwam. Er is nog niets beoordeeld. */
+export const terVaststellingNietBehandelen: BijstandsbesluitTerVaststelling = {
+  ...terVaststellingAfwijzen,
+  versie: 1,
+  tekst: tekstVan(besluitNietBehandelen),
+  beoordeling: legeBeoordeling.antwoorden,
+  bekendTotEnMet: '2027-03-24',
 };
 
 /** De besluitvormer werkte zelf aan de aanvraag. */

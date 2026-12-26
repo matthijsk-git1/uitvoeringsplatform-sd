@@ -478,3 +478,85 @@ describe('vaststellen en terugsturen (R-068)', () => {
     expect(opslag.besluiten).toEqual([]);
   });
 });
+
+describe('V-I28: niet behandelen als gevraagde stukken uitbleven (R-063; B-007 art. 4:5)', () => {
+  const KAN = {
+    stukken: ['bewijs van inkomen'],
+    gevraagdOp: '2027-02-10',
+    uiterlijk: '2027-02-20',
+    bekendTotEnMet: '2027-03-20',
+  };
+  const rustOp = { beoordeling: 0, berekening: null, feit: 3 };
+  const nietBehandelen = (anders: Partial<OpTeSlaan> = {}) =>
+    op({ rustOp, aanbieden: true, ...anders }, { nietBehandelen: true });
+
+  /** Niets beoordeeld of berekend; Ivo vroeg op 10 februari om twee stukken, en alleen het besluit van de Raad kwam. */
+  beforeEach(() => {
+    opslag.beoordelingen = [];
+    opslag.berekeningen = [];
+    opslag.feiten['IA-1'] = [...FEITEN_VAN_NORA];
+    const verzoek = {
+      stukken: ['besluit van de Raad', 'bewijs van inkomen'],
+      gevraagdOp: kalenderdatum('2027-02-10'),
+      tijdstip: '2027-02-10T10:00:00.000Z',
+      uiterlijk: kalenderdatum('2027-02-20'),
+    } as const;
+    opslag.aanvulverzoeken = [{ aanvraag: 'IA-1', actor: 'u-ivo', verzoek }];
+    opslag.audit = [];
+  });
+
+  it('de consulent stelt het voor zonder beoordeling, en de besluitvormer stelt het vast', async () => {
+    expect(await voorbereiden.inzien(IVO, 'IA-1')).toMatchObject({
+      voorstel: { soort: 'geen', reden: 'beoordeling niet klaar' },
+      nietBehandelen: false,
+      kanNietBehandelen: KAN,
+      rustOp,
+    });
+    const na = await voorbereiden.slaOp(IVO, 'IA-1', nietBehandelen());
+    expect(na).toMatchObject({
+      stand: 'wacht op vaststellen',
+      nietBehandelen: true,
+      eerstLatenReageren: false,
+      tekst: { kern: { soort: 'niet behandelen', stukken: ['bewijs van inkomen'] }, berekening: [] },
+    });
+    expect(await besluiten.inzien(INES, 'IA-1')).toMatchObject({ berekening: null, bekendTotEnMet: '2027-03-20' });
+    expect(await besluiten.stelVast(INES, 'IA-1', 1)).toMatchObject({ kenmerk: 'B-2027-000001' });
+    // Er is niets toegekend: geen draagkracht verbruikt en niets om te betalen.
+    expect([opslag.draagkracht, opslag.betaalopdrachten]).toEqual([[], []]);
+    expect(opslag.besluiten[0]?.besluit.kern).toEqual({ soort: 'niet behandelen', stukken: ['bewijs van inkomen'] });
+    expect(JSON.stringify(opslag.audit)).not.toMatch(/bewijs van inkomen|aangetoond/);
+  });
+
+  it('komt het stuk alsnog, dan vervalt de aanbieding', async () => {
+    await voorbereiden.slaOp(IVO, 'IA-1', nietBehandelen());
+    opslag.ontvangsten.push({
+      aanvraag: 'IA-1',
+      actor: 'u-ivo',
+      soort: 'bewijs van inkomen',
+      ontvangenOp: kalenderdatum('2027-02-22'),
+      vastgelegdOp: NU,
+    });
+    await expect(besluiten.stelVast(INES, 'IA-1', 1)).rejects.toEqual(geweigerd('onderbouwing veranderd'));
+    expect(await voorbereiden.inzien(IVO, 'IA-1')).toMatchObject({ veranderd: true, kanNietBehandelen: null });
+    await expect(voorbereiden.slaOp(IVO, 'IA-1', nietBehandelen({ gezien: 1 }))).rejects.toEqual(
+      new InkomensinvoerGeweigerd('niet behandelen past niet'),
+    );
+  });
+
+  it('na vier weken kan het niet meer, ook niet als het al was aangeboden', async () => {
+    await voorbereiden.slaOp(IVO, 'IA-1', nietBehandelen());
+    const later = new Bijstandsbesluiten(
+      opslag,
+      inhoud,
+      () => '2027-03-21T10:00:00.000Z',
+      'proefversie',
+      () => 'IB-1',
+    );
+    await expect(later.stelVast(INES, 'IA-1', 1)).rejects.toEqual(geweigerd('onderbouwing veranderd'));
+    expect(opslag.besluiten).toEqual([]);
+  });
+
+  it('zonder die keuze blijft er gewoon geen voorstel', async () => {
+    await expect(voorbereiden.slaOp(IVO, 'IA-1', op({ rustOp }))).rejects.toEqual(geweigerd('beoordeling niet klaar'));
+  });
+});

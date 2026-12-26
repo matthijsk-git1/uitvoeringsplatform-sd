@@ -37,10 +37,11 @@ interface Gevraagd {
 interface Besluit {
   besluit: string;
   motivering: string;
+  uitleg: readonly string[];
   bezwaarTot: string;
 }
-const gelezen = ({ besluit, motivering, bezwaarTot }: Besluit): GelezenBesluit => ({
-  tekst: `${besluit}\n${motivering}`,
+const gelezen = ({ besluit, motivering, uitleg, bezwaarTot }: Besluit): GelezenBesluit => ({
+  tekst: [besluit, motivering, ...uitleg].join('\n'),
   bezwaarTot,
 });
 
@@ -196,6 +197,14 @@ export class BehandelBijstandViaDeApi extends BehandelBijstand {
 
   async biedAfwijzingAan(aanvraag: string, toelichting: string, motivering: string): Promise<void> {
     await this.beoordeelGeenKosten(aanvraag, toelichting);
+    await this.#biedAan(aanvraag, { motivering, nietBehandelen: false });
+  }
+
+  biedNietBehandelenAan(aanvraag: string, motivering: string): Promise<void> {
+    return this.#biedAan(aanvraag, { motivering, nietBehandelen: true });
+  }
+
+  async #biedAan(aanvraag: string, keuzes: { motivering: string; nietBehandelen: boolean }): Promise<void> {
     const { versie, rustOp } = await gelukt<{ versie: number; rustOp: object }>(
       this.#verzoek,
       'GET',
@@ -204,7 +213,7 @@ export class BehandelBijstandViaDeApi extends BehandelBijstand {
     await gelukt(this.#verzoek, 'PUT', werkpad(aanvraag, '/besluit'), {
       versie,
       rustOp,
-      motivering,
+      ...keuzes,
       weigertOmDrempel: null,
       afwijking: null,
       aanbieden: true,

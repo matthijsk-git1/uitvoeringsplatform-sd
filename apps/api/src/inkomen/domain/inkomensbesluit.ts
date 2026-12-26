@@ -1,8 +1,11 @@
 import { formatteerLang, type Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
+import { STUK_IN_DE_BRIEF } from './aanvulbrief.js';
+import type { NietBehandelen } from './aanvulling.js';
 import type { Beoordelingsuitkomst } from './beoordeling.js';
 import { type Berekeningsstap, legBerekeningUit } from './berekeningsuitleg.js';
 import type { Bijstandsberekening } from './bijstandsberekening.js';
 import { type Centen, formatteerBedrag } from './centen.js';
+import type { Inkomensdocumentsoort } from './document.js';
 
 // R-068 Het besluit over bijzondere bijstand (docs/context/inkomen/regels.md; ADR-0047).
 // - B-073 art. 35 lid 1 [F]: wie de kosten niet zelf kan dragen, heeft recht op bijstand. Een toekenning is om niet (art. 48 lid 1 [F]).
@@ -10,6 +13,8 @@ import { type Centen, formatteerBedrag } from './centen.js';
 // - B-007 art. 4:84 [F]: van het eigen beleid wijkt de gemeente af als dat voor deze inwoner onevenredig uitpakt. Hier: een hoger bedrag, met de reden.
 // - B-007 art. 3:45, 3:46, 3:47 en 10:10 [F]: de rechtsmiddelen, de motivering, het wettelijk voorschrift en namens wie. Art. 6:7 [F]: zes weken bezwaar.
 // - B-007 art. 4:87 [F]: betalen binnen zes weken na de bekendmaking.
+// - B-007 art. 4:5 [F]: bleven gevraagde stukken uit, dan kan de gemeente besluiten de aanvraag niet te behandelen (`nietBehandelenOp`). De consulent kiest
+//   dat; het systeem stelt het nooit voor [P].
 // - Niemand besluit hier: het concept is een voorstel van de consulent, en een ander stelt het vast [P].
 // `terugvordering` en `afzien van terugvordering` komen met het tweede besluit (stap I8).
 
@@ -27,12 +32,16 @@ export const AFWIJZINGSGRONDEN = [
 ] as const;
 export type Afwijzingsgrond = (typeof AFWIJZINGSGRONDEN)[number];
 
-export const INKOMENSBESLUITSOORTEN = ['toekenning', 'afwijzing'] as const;
+/** Wat er uit een beoordeling kan komen. */
+type Inhoudelijk =
+  | { readonly soort: 'toekenning'; readonly bedrag: Centen }
+  | { readonly soort: 'afwijzing'; readonly grond: Afwijzingsgrond };
 
 /** Wat er wordt besloten. */
 export type Besluitkern =
-  | { readonly soort: 'toekenning'; readonly bedrag: Centen }
-  | { readonly soort: 'afwijzing'; readonly grond: Afwijzingsgrond };
+  | Inhoudelijk
+  /** De stukken die de inwoner niet stuurde. */
+  | { readonly soort: 'niet behandelen'; readonly stukken: readonly Inkomensdocumentsoort[] };
 
 /** Waarom er nog geen besluit is voor te bereiden. */
 export type Voorstelreden = 'beoordeling niet klaar' | 'berekening nodig' | 'berekening verouderd';
@@ -40,7 +49,7 @@ export type Voorstelreden = 'beoordeling niet klaar' | 'berekening nodig' | 'ber
 /** Wat er uit de beoordeling en de berekening volgt. */
 export type Besluitvoorstel =
   | { readonly soort: 'geen'; readonly reden: Voorstelreden }
-  | (Besluitkern & {
+  | (Inhoudelijk & {
       /** De kosten komen niet boven het drempelbedrag uit: de consulent kiest of de gemeente daarom weigert. */
       readonly drempelkeuze: boolean;
       /** Het hoogste bedrag waarmee de consulent van het beleid kan afwijken; null als dat hier niet kan. */
@@ -69,12 +78,19 @@ export function voorstelUit(
 /** Wat de consulent zelf bepaalt. De teksten zijn vrije tekst over een inwoner: nooit in een log, nooit in de audit (R-072). */
 export interface Besluitkeuzes {
   readonly motivering: string;
+  /** De gemeente beslist niet op de aanvraag zelf, omdat gevraagde stukken uitbleven (B-007 art. 4:5). */
+  readonly nietBehandelen: boolean;
   /** Null als er niets te kiezen is, of de consulent nog niet koos. */
   readonly weigertOmDrempel: boolean | null;
   readonly afwijking: { readonly bedrag: Centen; readonly reden: string } | null;
 }
 
-export const GEEN_KEUZES: Besluitkeuzes = { motivering: '', weigertOmDrempel: null, afwijking: null };
+export const GEEN_KEUZES: Besluitkeuzes = {
+  motivering: '',
+  nietBehandelen: false,
+  weigertOmDrempel: null,
+  afwijking: null,
+};
 
 /** [P] Grenzen tegen misbruik, zoals bij Jeugd. */
 export const MAX_MOTIVERING = 10_000;
@@ -82,32 +98,45 @@ export const MAX_AFWIJKREDEN = 2_000;
 
 export type Besluitfout =
   | 'motivering te lang'
+  | 'niet behandelen past niet'
   | 'geen keuze over het drempelbedrag nodig'
   | 'afwijken past niet'
   | 'afwijkend bedrag past niet'
   | 'afwijken zonder reden'
   | 'reden voor afwijken te lang';
 
-/** Waarom deze keuzes niet bij het voorstel passen, of null. Een concept mag nog onvolledig zijn. */
+/** Waar het besluit uit volgt: het voorstel, en of niet behandelen kan. */
+export interface Besluitruimte {
+  readonly voorstel: Besluitvoorstel;
+  readonly kanNietBehandelen: NietBehandelen | null;
+}
+
+/** Waarom deze keuzes hier niet passen, of null. Een concept mag nog onvolledig zijn. */
 export function besluitfout(
-  voorstel: Exclude<Besluitvoorstel, { readonly soort: 'geen' }>,
-  { motivering, weigertOmDrempel, afwijking }: Besluitkeuzes,
+  { voorstel, kanNietBehandelen }: Besluitruimte,
+  { motivering, nietBehandelen, weigertOmDrempel, afwijking }: Besluitkeuzes,
 ): Besluitfout | null {
   if (motivering.length > MAX_MOTIVERING) return 'motivering te lang';
-  if (weigertOmDrempel !== null && !voorstel.drempelkeuze) return 'geen keuze over het drempelbedrag nodig';
+  if (nietBehandelen && kanNietBehandelen === null) return 'niet behandelen past niet';
+  const drempelkeuze = !nietBehandelen && voorstel.soort !== 'geen' && voorstel.drempelkeuze;
+  if (weigertOmDrempel !== null && !drempelkeuze) return 'geen keuze over het drempelbedrag nodig';
   if (afwijking === null) return null;
-  if (voorstel.afwijkenTot === null || weigertOmDrempel === true) return 'afwijken past niet';
+  if (nietBehandelen || voorstel.soort === 'geen' || voorstel.afwijkenTot === null || weigertOmDrempel === true) {
+    return 'afwijken past niet';
+  }
   const berekend = voorstel.soort === 'toekenning' ? voorstel.bedrag : 0;
   if (afwijking.bedrag <= berekend || afwijking.bedrag > voorstel.afwijkenTot) return 'afwijkend bedrag past niet';
   if (afwijking.reden.trim() === '') return 'afwijken zonder reden';
   return afwijking.reden.length > MAX_AFWIJKREDEN ? 'reden voor afwijken te lang' : null;
 }
 
-/** Wat het besluit wordt met deze keuzes, die bij het voorstel passen (`besluitfout`). */
-export function kernVan(
-  voorstel: Exclude<Besluitvoorstel, { readonly soort: 'geen' }>,
-  { weigertOmDrempel, afwijking }: Besluitkeuzes,
-): Besluitkern {
+/** Wat het besluit wordt met deze keuzes; null als er geen besluit uit komt. */
+export function kernVan(ruimte: Besluitruimte, keuzes: Besluitkeuzes): Besluitkern | null {
+  const { voorstel, kanNietBehandelen } = ruimte;
+  const { nietBehandelen, weigertOmDrempel, afwijking } = keuzes;
+  if (besluitfout(ruimte, keuzes) !== null) return null;
+  if (nietBehandelen) return kanNietBehandelen && { soort: 'niet behandelen', stukken: kanNietBehandelen.stukken };
+  if (voorstel.soort === 'geen') return null;
   if (weigertOmDrempel === true) return { soort: 'afwijzing', grond: 'drempelbedrag' };
   if (afwijking !== null) return { soort: 'toekenning', bedrag: afwijking.bedrag };
   return voorstel.soort === 'toekenning'
@@ -115,16 +144,22 @@ export function kernVan(
     : { soort: 'afwijzing', grond: voorstel.grond };
 }
 
-export const isZelfdeKern = (a: Besluitkern, b: Besluitkern): boolean =>
-  a.soort === 'toekenning'
-    ? b.soort === 'toekenning' && a.bedrag === b.bedrag
-    : b.soort === 'afwijzing' && a.grond === b.grond;
+export function isZelfdeKern(a: Besluitkern, b: Besluitkern): boolean {
+  switch (a.soort) {
+    case 'toekenning':
+      return b.soort === a.soort && a.bedrag === b.bedrag;
+    case 'afwijzing':
+      return b.soort === a.soort && a.grond === b.grond;
+    case 'niet behandelen':
+      return b.soort === a.soort && a.stukken.join() === b.stukken.join();
+  }
+}
 
 export type Besluitdeel = 'motivering' | 'keuze over het drempelbedrag';
 
 /** Wat er nog moet voordat aanbieden kan, in de volgorde van het scherm. */
 export const ontbreektInBesluit = (voorstel: Besluitvoorstel, keuzes: Besluitkeuzes): readonly Besluitdeel[] => [
-  ...(voorstel.soort !== 'geen' && voorstel.drempelkeuze && keuzes.weigertOmDrempel === null
+  ...(!keuzes.nietBehandelen && voorstel.soort !== 'geen' && voorstel.drempelkeuze && keuzes.weigertOmDrempel === null
     ? (['keuze over het drempelbedrag'] as const)
     : []),
   ...(keuzes.motivering.trim() === '' ? (['motivering'] as const) : []),
@@ -193,7 +228,7 @@ const REDEN: Readonly<Record<Afwijzingsgrond, string>> = {
   drempelbedrag: 'omdat uw bijzondere kosten in twaalf maanden samen niet hoger zijn dan het drempelbedrag',
 };
 
-const VOORSCHRIFT: Readonly<Record<Afwijzingsgrond | 'toekenning', string>> = {
+const VOORSCHRIFT: Readonly<Record<Afwijzingsgrond | 'toekenning' | 'niet behandelen', string>> = {
   toekenning: 'Participatiewet, art. 35 lid 1 en 48 lid 1',
   kosten: 'Participatiewet, art. 35 lid 1',
   noodzaak: 'Participatiewet, art. 35 lid 1',
@@ -201,6 +236,7 @@ const VOORSCHRIFT: Readonly<Record<Afwijzingsgrond | 'toekenning', string>> = {
   'te laat': 'Participatiewet, art. 35 lid 1 en 44',
   draagkracht: 'Participatiewet, art. 35 lid 1',
   drempelbedrag: 'Participatiewet, art. 35 lid 2',
+  'niet behandelen': 'Algemene wet bestuursrecht, art. 4:5',
 };
 
 /** De tekst van het besluit. Vastgesteld is ze een momentopname die nooit verandert. Zonder naam of ID van een medewerker. */
@@ -239,6 +275,44 @@ export const BESLUITTEKST_VELDEN = [
   'mandaatbesluit',
 ] as const satisfies readonly (keyof Besluittekst)[];
 
+/** De beslissing in één zin. */
+function beslissing(kern: Besluitkern, aanvraagdatum: Kalenderdatum): string {
+  const dag = formatteerLang(aanvraagdatum);
+  switch (kern.soort) {
+    case 'toekenning':
+      return `Op uw aanvraag van ${dag} kennen wij u ${formatteerBedrag(kern.bedrag)} bijzondere bijstand toe, voor de eigen bijdrage voor uw advocaat.`;
+    case 'afwijzing':
+      return `Op uw aanvraag van ${dag} geven wij u geen bijzondere bijstand voor de eigen bijdrage voor uw advocaat, ${REDEN[kern.grond]}.`;
+    case 'niet behandelen':
+      return `Wij behandelen uw aanvraag van ${dag} om bijzondere bijstand niet, omdat wij niet alle stukken hebben die daarvoor nodig zijn.`;
+  }
+}
+
+/** Alinea's onder de beslissing. */
+function uitlegBij(kern: Besluitkern, kanNietBehandelen: NietBehandelen | null): string[] {
+  switch (kern.soort) {
+    case 'toekenning':
+      return [
+        'De bijstand is geen lening. Wij maken het bedrag binnen zes weken na de bekendmaking van dit besluit over naar de rekening die u ' +
+          'heeft opgegeven (Algemene wet bestuursrecht, art. 4:87).',
+        'Verandert de Raad voor Rechtsbijstand later iets aan uw eigen bijdrage, of krijgt u er iets van terug? Laat het ons dan weten. Wij kunnen dan ' +
+          'een deel van de bijstand terugvragen (Participatiewet, art. 58).',
+      ];
+    case 'afwijzing':
+      return [];
+    case 'niet behandelen': {
+      if (kanNietBehandelen === null) throw new Error('Niet behandelen zonder een vraag om stukken');
+      const { gevraagdOp, uiterlijk } = kanNietBehandelen;
+      const stukken = kern.stukken.flatMap((s) => (s === 'besluit van de Raad' ? [] : STUK_IN_DE_BRIEF[s]));
+      return [
+        `Op ${formatteerLang(gevraagdOp)} vroegen wij u om uw aanvraag aan te vullen, uiterlijk op ${formatteerLang(uiterlijk)}. Wij hebben ` +
+          `${stukken.join(' en ')} niet gekregen.`,
+        'U kunt opnieuw bijzondere bijstand aanvragen. Dan telt de dag van uw nieuwe aanvraag.',
+      ];
+    }
+  }
+}
+
 export function schrijfBesluit(besluit: {
   /** De naam zoals ze in het besluit staat. */
   readonly gemeente: string;
@@ -247,36 +321,26 @@ export function schrijfBesluit(besluit: {
   readonly keuzes: Besluitkeuzes;
   /** Null als er bij deze afwijzing niets is berekend. */
   readonly berekening: Bijstandsberekening | null;
+  /** Om welke stukken de gemeente vroeg; alleen nodig bij `niet behandelen`. */
+  readonly kanNietBehandelen: NietBehandelen | null;
   readonly ondertekening: Ondertekening;
 }): Besluittekst {
-  const { aanvraagdatum, kern, keuzes, berekening, ondertekening } = besluit;
+  const { aanvraagdatum, kern, keuzes, berekening, kanNietBehandelen, ondertekening } = besluit;
   const college = `het college van burgemeester en wethouders van ${besluit.gemeente}`;
-  const inleiding = `Op uw aanvraag van ${formatteerLang(aanvraagdatum)}`;
   const { functie, mandaatbesluit } = ondertekening;
   return {
     sjabloonversie: SJABLOONVERSIE,
     aanvraagdatum,
     kern,
-    besluit:
-      kern.soort === 'toekenning'
-        ? `${inleiding} kennen wij u ${formatteerBedrag(kern.bedrag)} bijzondere bijstand toe, voor de eigen bijdrage voor uw advocaat.`
-        : `${inleiding} geven wij u geen bijzondere bijstand voor de eigen bijdrage voor uw advocaat, ${REDEN[kern.grond]}.`,
+    besluit: beslissing(kern, aanvraagdatum),
     motivering: keuzes.motivering.trim(),
     afwijking: keuzes.afwijking?.reden.trim() ?? null,
     berekening:
       berekening === null
         ? []
         : legBerekeningUit(berekening, kern.soort === 'afwijzing' && kern.grond === 'drempelbedrag'),
-    uitleg:
-      kern.soort === 'toekenning'
-        ? [
-            'De bijstand is geen lening. Wij maken het bedrag binnen zes weken na de bekendmaking van dit besluit over naar de rekening die u ' +
-              'heeft opgegeven (Algemene wet bestuursrecht, art. 4:87).',
-            'Verandert de Raad voor Rechtsbijstand later iets aan uw eigen bijdrage, of krijgt u er iets van terug? Laat het ons dan weten. Wij kunnen dan ' +
-              'een deel van de bijstand terugvragen (Participatiewet, art. 58).',
-          ]
-        : [],
-    wettelijkVoorschrift: VOORSCHRIFT[kern.soort === 'toekenning' ? kern.soort : kern.grond],
+    uitleg: uitlegBij(kern, kanNietBehandelen),
+    wettelijkVoorschrift: VOORSCHRIFT[kern.soort === 'afwijzing' ? kern.grond : kern.soort],
     rechtsmiddelen: `U kunt binnen zes weken na de dag waarop dit besluit is bekendgemaakt bezwaar maken bij ${college} (Algemene wet bestuursrecht, art. 6:7 en 3:45).`,
     namens: functie === null ? null : `namens ${college}, ${functie}`,
     mandaatbesluit,

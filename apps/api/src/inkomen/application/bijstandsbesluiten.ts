@@ -74,6 +74,8 @@ export interface BijstandsbesluitTerVaststelling extends BijstandsbesluitInDeLij
   readonly documenten: readonly DocumentBijDeAanvraag[];
   /** De inwoner krijgt misschien eerst gelegenheid te reageren (R-063); de besluitvormer beoordeelt dat ook. */
   readonly eerstLatenReageren: boolean;
+  /** Bij niet behandelen: de laatste dag om het besluit bekend te maken (B-007 art. 4:5 lid 4). Anders null. */
+  readonly bekendTotEnMet: Kalenderdatum | null;
   /** Hoe het besluit de inwoner bereikt; per post maakt vaststellen het nog niet bekend. */
   readonly kanaal: Bekendmakingskanaal;
   /** Waarom deze medewerker dit besluit niet vaststelt of terugstuurt, of null. */
@@ -89,6 +91,7 @@ export const BIJSTANDSBESLUIT_TER_VASTSTELLING_VELDEN = [
   'berekening',
   'documenten',
   'eerstLatenReageren',
+  'bekendTotEnMet',
   'kanaal',
   'houdtTegen',
 ] as const satisfies readonly (keyof BijstandsbesluitTerVaststelling)[];
@@ -147,6 +150,7 @@ export class Bijstandsbesluiten {
         berekening: overzicht.berekening,
         documenten: (await opslag.documenten(id)).map(toonDocument),
         eerstLatenReageren: await eerstLatenReageren(opslag, aanvraag, overzicht, this.#vandaag()),
+        bekendTotEnMet: concept.keuzes.nietBehandelen ? (overzicht.kanNietBehandelen?.bekendTotEnMet ?? null) : null,
         kanaal: kanaalBij(aanvraag),
         houdtTegen: redenNietBesluiten(besluitvormer.id, overzicht.voorbereiders),
       };

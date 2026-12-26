@@ -133,28 +133,40 @@ function Onderbouwing({ besluit: b }: { besluit: BijstandsbesluitTerVaststelling
           <dt>Ontvangen op</dt>
           <dd>{datum(b.datumVanOntvangst)}</dd>
           <dt>Besluit uiterlijk</dt>
-          <dd>{besluitUiterlijk(b.beslissing)}</dd>
+          <dd>{b.bekendTotEnMet === null ? besluitUiterlijk(b.beslissing) : datum(b.bekendTotEnMet)}</dd>
         </dl>
-        <p className="uitvoeringsplatform-uitleg">{b.beslissing.uitleg}</p>
+        <p className="uitvoeringsplatform-uitleg">
+          {b.bekendTotEnMet === null
+            ? b.beslissing.uitleg
+            : 'Een besluit om een aanvraag niet te behandelen moet binnen vier weken na de laatste dag voor de stukken bekend zijn (Algemene wet bestuursrecht, art. 4:5). Klopt het voorstel niet, stuur het dan terug; de gemeente beslist dan op de aanvraag zelf.'}
+        </p>
       </Kaart>
       <Kaart variant="overzicht" titel="Beoordeling">
-        <dl className="uitvoeringsplatform-gegevens">
-          {beantwoord.map((onderdeel) => {
-            const { antwoord, toelichting } = b.beoordeling[onderdeel];
-            return (
-              <Fragment key={onderdeel}>
-                <dt>{hoofdletter(VRAAG[onderdeel].kort)}</dt>
-                <dd className="uitvoeringsplatform-vrije-tekst">
-                  {toelichting === '' ? antwoord : `${antwoord}: ${toelichting}`}
-                </dd>
-              </Fragment>
-            );
-          })}
-        </dl>
+        {beantwoord.length === 0 ? (
+          <Paragraph>Er is nog geen vraag beantwoord.</Paragraph>
+        ) : (
+          <dl className="uitvoeringsplatform-gegevens">
+            {beantwoord.map((onderdeel) => {
+              const { antwoord, toelichting } = b.beoordeling[onderdeel];
+              return (
+                <Fragment key={onderdeel}>
+                  <dt>{hoofdletter(VRAAG[onderdeel].kort)}</dt>
+                  <dd className="uitvoeringsplatform-vrije-tekst">
+                    {toelichting === '' ? antwoord : `${antwoord}: ${toelichting}`}
+                  </dd>
+                </Fragment>
+              );
+            })}
+          </dl>
+        )}
       </Kaart>
       <Kaart variant="overzicht" titel="Berekening">
         {b.berekening === null ? (
-          <Paragraph>Er is niets berekend: de beoordeling stopte bij een nee.</Paragraph>
+          <Paragraph>
+            {b.tekst.kern.soort === 'niet behandelen'
+              ? 'Er is niets berekend: de gemeente beslist niet op de aanvraag zelf.'
+              : 'Er is niets berekend: de beoordeling stopte bij een nee.'}
+          </Paragraph>
         ) : (
           <Berekeningsstappen berekening={b.berekening} />
         )}

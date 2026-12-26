@@ -5,7 +5,9 @@ import {
   besluitInConcept,
   besluitMetAfwijking,
   besluitMetDrempelkeuze,
+  besluitNietBehandelen,
   besluitNogTeVersturen,
+  besluitStukkenUitgebleven,
   besluitTeruggestuurd,
   besluitVerouderd,
   nogGeenBesluit,
@@ -88,6 +90,21 @@ export const scherm: Scherm = {
       adres: ADRES,
       bff: { [LEZEN]: ok(besluitNogTeVersturen) },
       klaar: (pagina) => pagina.getByLabel('Dag waarop de brief is verstuurd'),
+    },
+    {
+      naam: 'stukken-uitgebleven',
+      beschrijving:
+        'Een gevraagd stuk kwam niet: zonder beoordeling is niet behandelen het enige dat kan, en niemand vulde het in',
+      adres: ADRES,
+      bff: { [LEZEN]: ok(besluitStukkenUitgebleven) },
+      klaar: (pagina) => pagina.getByText('Gevraagde stukken kwamen niet'),
+    },
+    {
+      naam: 'niet-behandelen',
+      beschrijving: 'Voorgesteld om de aanvraag niet te behandelen, met de brief',
+      adres: ADRES,
+      bff: { [LEZEN]: ok(besluitNietBehandelen) },
+      klaar: (pagina) => pagina.getByText('Niet behandelen: bewijs van inkomen ontbreekt'),
     },
     {
       naam: 'bekendgemaakt',

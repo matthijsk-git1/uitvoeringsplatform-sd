@@ -2,6 +2,7 @@ import type { AuditRegel } from '../../audit/audittrail.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
 import { dagInNederland } from '../../kalender/domain/dag-in-nederland.js';
 import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
+import type { NietBehandelen } from '../domain/aanvulling.js';
 import type { Bekendmaking } from '../domain/bekendmaking.js';
 import type { Centen } from '../domain/centen.js';
 import {
@@ -56,6 +57,8 @@ export interface BesluitVoorDeConsulent extends Besluitkeuzes {
   /** ISO-tijdstip, of null. */
   readonly opgeslagenOp: string | null;
   readonly voorstel: Besluitvoorstel;
+  /** Gevraagde stukken bleven uit: de consulent kan voorstellen de aanvraag niet te behandelen. Null als dat niet kan. */
+  readonly kanNietBehandelen: NietBehandelen | null;
   /** Waar het voorstel op rust; het scherm stuurt dit terug bij het opslaan. */
   readonly rustOp: Onderbouwing;
   /** Na het opslaan veranderde er iets waar het concept op rust: sla het opnieuw op. */
@@ -86,9 +89,11 @@ export const BESLUIT_VOORBEREIDEN_VELDEN = [
   'versie',
   'opgeslagenOp',
   'motivering',
+  'nietBehandelen',
   'weigertOmDrempel',
   'afwijking',
   'voorstel',
+  'kanNietBehandelen',
   'rustOp',
   'veranderd',
   'draagkrachtNu',
@@ -139,9 +144,10 @@ export class BijstandsbesluitVoorbereiden {
       async (opslag, aanvraag) => {
         const nu = await leesBesluit(opslag, aanvraag, this.#vandaag());
         const { voorstel, rustOp, ondertekening } = nu;
+        const kern = kernVan(nu, nieuw.keuzes);
         const weigering = waaromNiet(nu, nieuw);
         if (weigering !== null) return { weigering };
-        if (voorstel.soort === 'geen') return { weigering: new InkomensstandPastNiet(voorstel.reden) };
+        if (kern === null) throw new Error(`Geen besluit bij het voorstel ${voorstel.soort}`);
         const versie = nieuw.gezien + 1;
         const vastgelegd = {
           aanvraag: id,
@@ -152,7 +158,7 @@ export class BijstandsbesluitVoorbereiden {
         };
         await opslag.voegBesluitconceptToe({
           ...vastgelegd,
-          kern: kernVan(voorstel, nieuw.keuzes),
+          kern,
           keuzes: nieuw.keuzes,
           rustOp,
         });
@@ -187,6 +193,7 @@ export async function toonBesluit(
     opgeslagenOp: concept?.tijdstip ?? null,
     ...keuzes,
     voorstel,
+    kanNietBehandelen: overzicht.kanNietBehandelen,
     rustOp: overzicht.rustOp,
     veranderd: overzicht.veranderd,
     draagkrachtNu: overzicht.draagkrachtNu,
@@ -204,9 +211,9 @@ export async function toonBesluit(
 function waaromNiet(nu: Besluitoverzicht, nieuw: OpTeSlaan): Error | null {
   if (nu.buitenDeRoute) return new InkomensstandPastNiet('buiten de route');
   if ((nu.concept?.versie ?? 0) !== nieuw.gezien) return new InkomensstandPastNiet('besluit veranderd');
-  if (nu.voorstel.soort === 'geen') return new InkomensstandPastNiet(nu.voorstel.reden);
+  if (nu.voorstel.soort === 'geen' && !nieuw.keuzes.nietBehandelen) return new InkomensstandPastNiet(nu.voorstel.reden);
   if (!isZelfdeOnderbouwing(nu.rustOp, nieuw.rustOp)) return new InkomensstandPastNiet('onderbouwing veranderd');
-  const fout = besluitfout(nu.voorstel, nieuw.keuzes);
+  const fout = besluitfout(nu, nieuw.keuzes);
   if (fout !== null) return new InkomensinvoerGeweigerd(fout);
   if (!nieuw.aanbieden) return null;
   const ontbreekt = ontbreektInBesluit(nu.voorstel, nieuw.keuzes);

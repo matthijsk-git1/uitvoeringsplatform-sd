@@ -164,17 +164,26 @@ export async function zetBijstandsaanvragenKlaarAlsTestgegeven(
   return { buitenDeRoute, inDeRoute };
 }
 
-/** De gemeente vroeg vandaag om twee stukken, voor de toegankelijkheidscheck van het portaal: zonder consulent, bericht of auditregel. */
-export async function vraagOmStukkenAlsTestgegeven(gemeente: string, aanvraag: string): Promise<void> {
+/**
+ * De gemeente vroeg om stukken: zonder consulent, bericht of auditregel. Standaard vandaag en met nog twee weken te gaan, voor de
+ * toegankelijkheidscheck van het portaal. Met `voorbij` drie weken geleden, en gisteren was de laatste dag: via de API kan dat niet (R-063).
+ */
+export async function vraagOmStukkenAlsTestgegeven(
+  gemeente: string,
+  aanvraag: string,
+  stukken = ['besluit van de Raad', 'bewijs van inkomen'],
+  voorbij = false,
+): Promise<void> {
+  const gevraagd = dagInNederland(voorbij ? -21 : 0);
   await alsBeheerder(gemeentecode(gemeente))
     .insertInto('inkomensaanvulling')
     .values({
       aanvraag,
-      stukken: ['besluit van de Raad', 'bewijs van inkomen'],
-      gevraagd_op: dagInNederland(),
-      uiterlijk: dagInNederland(14),
+      stukken,
+      gevraagd_op: gevraagd,
+      uiterlijk: dagInNederland(voorbij ? -1 : 14),
       actor: 'u-testgegeven',
-      tijdstip: new Date().toISOString(),
+      tijdstip: voorbij ? `${gevraagd}T09:00:00.000Z` : new Date().toISOString(),
     })
     .execute();
 }
@@ -208,6 +217,10 @@ export class BeheerInkomenstestgegevensViaDeDatabase extends BeheerInkomenstestg
         .where('rol', '=', rol)
         .execute();
     }
+  }
+
+  laatTermijnVoorbijgaan(gemeente: string, aanvraag: string): Promise<void> {
+    return vraagOmStukkenAlsTestgegeven(gemeente, aanvraag, ['bewijs van inkomen'], true);
   }
 
   auditOver(gemeente: string, aanvraag: string, wie: string) {

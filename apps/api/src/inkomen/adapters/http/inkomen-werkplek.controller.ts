@@ -105,6 +105,7 @@ const besluitSchema = z.strictObject({
   }),
   // Ruimer dan de grenzen van het domein, zoals `tekst`.
   motivering: z.string().trim().max(20_000).default(''),
+  nietBehandelen: z.boolean().default(false),
   weigertOmDrempel: z.boolean().nullable().default(null),
   afwijking: z.strictObject({ bedrag, reden: tekst }).nullable().default(null),
   aanbieden: z.boolean(),

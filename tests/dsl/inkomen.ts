@@ -159,6 +159,18 @@ export const BiedAfwijzingAan = () =>
     BehandelBijstand.as(actor).biedAfwijzingAan(deAanvraag().aanvraag, TOELICHTING, MOTIVERING),
   );
 
+const ZONDER_BEWIJS = 'Synthetische motivering: zonder dit bewijs kunnen wij niet bepalen wat u zelf kunt betalen.';
+
+export const LaatDeTermijnVoorHetBewijsVoorbijgaan = (gemeente: string) =>
+  Interaction.where(`#actor laat de termijn voor het bewijs van inkomen voorbijgaan`, (actor) =>
+    BeheerInkomenstestgegevens.as(actor).laatTermijnVoorbijgaan(gemeente, deAanvraag().aanvraag),
+  );
+
+export const BiedNietBehandelenAan = () =>
+  Interaction.where(`#actor stelt voor de aanvraag niet te behandelen`, (actor) =>
+    BehandelBijstand.as(actor).biedNietBehandelenAan(deAanvraag().aanvraag, ZONDER_BEWIJS),
+  );
+
 export const StelBijstandsbesluitVast = () =>
   Interaction.where(`#actor stelt het besluit over bijzondere bijstand vast`, (actor) =>
     BehandelBijstand.as(actor).stelBesluitVast(deAanvraag().aanvraag),
@@ -197,6 +209,14 @@ export const DeAfwijzingMetDeReden = () =>
   Question.about('of het besluit de afwijzing en de motivering noemt', async (actor) => {
     const tekst = (await VraagBijstandInHetPortaal.as(actor).besluitBij(deAanvraag().aanvraag))?.tekst ?? '';
     return tekst.includes('geven wij u geen bijzondere bijstand') && tekst.includes(MOTIVERING);
+  });
+
+export const NietBehandeldOmHetBewijs = () =>
+  Question.about('of het besluit zegt dat de aanvraag niet wordt behandeld, en welk stuk ontbreekt', async (actor) => {
+    const tekst = (await VraagBijstandInHetPortaal.as(actor).besluitBij(deAanvraag().aanvraag))?.tekst ?? '';
+    return ['Wij behandelen uw aanvraag', 'uw bewijs van inkomen niet gekregen', ZONDER_BEWIJS].every((deel) =>
+      tekst.includes(deel),
+    );
   });
 
 /** Zes weken, of de eerste werkdag daarna. */

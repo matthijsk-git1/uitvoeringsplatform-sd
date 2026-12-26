@@ -270,6 +270,7 @@ export const UITGEVOERD: readonly string[] = [
   'Een besluit over bijzondere bijstand vaststellen en bekendmaken',
   'Een besluit over bijzondere bijstand per post',
   'Een voorstel voor bijzondere bijstand terugsturen naar de consulent',
+  'Een aanvraag voor bijzondere bijstand niet behandelen omdat een stuk uitbleef',
   'De consulent stelt het eigen voorstel voor bijzondere bijstand niet vast',
 ];
 
@@ -430,6 +431,8 @@ export const ALLEEN_VIA_DE_API: Readonly<Record<string, string>> = {
     'de verzending vastleggen toetsen de componenttest, axe en het schermenboek (R-068 van inkomen, ADR-0021)',
   'Een voorstel voor bijzondere bijstand terugsturen naar de consulent':
     'terugsturen en de reden lezen toetsen de componenttesten en het schermenboek (R-068 van inkomen, ADR-0021)',
+  'Een aanvraag voor bijzondere bijstand niet behandelen omdat een stuk uitbleef':
+    'de keuze en de brief toetsen de componenttesten, axe en het schermenboek (R-063 en R-068 van inkomen, ADR-0021)',
   'De consulent stelt het eigen voorstel voor bijzondere bijstand niet vast':
     'de werkplek biedt een consulent dat scherm niet aan; de weigering van de API toetst alleen de API-run (R-068 van inkomen)',
   // bewaren-en-vernietigen.feature. Via de browser lopen "Een melding die nog loopt, heeft geen categorie" (werkplek),

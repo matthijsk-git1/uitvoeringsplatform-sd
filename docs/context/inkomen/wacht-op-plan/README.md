@@ -36,3 +36,4 @@ personen zijn verzonnen: Nora (inwoner), Ivo (inkomensconsulent), Ines (inkomens
 | V-I25 | Aanvragen voordat de toevoeging er is | R-060, R-061, R-063, R-064 |
 | V-I26 | De eigen bijdrage is nooit betaald | R-070 |
 | V-I27 | Een betaling wordt geweigerd om het rekeningnummer | R-069 |
+| V-I28 | Een gevraagd stuk blijft uit | R-063, R-068 |

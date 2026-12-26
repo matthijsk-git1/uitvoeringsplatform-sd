@@ -1,5 +1,6 @@
 import type { Page } from 'playwright';
 import { dagInNederland } from '../../drivers/context.ts';
+import { vraagOmStukkenAlsTestgegeven } from '../../drivers/database/inkomenstestgegevens.ts';
 import { zaaknummerVan } from '../../drivers/database/zaaknummers.ts';
 import { MOTIVERING, TOELICHTING, zetAanvraagInBehandeling } from '../bijstandsbesluit.ts';
 import { type Scherm, TESTGEBRUIKERS, url } from './scherm.ts';
@@ -10,6 +11,8 @@ import { type Scherm, TESTGEBRUIKERS, url } from './scherm.ts';
 // en `Bijstandbesluiten.test.tsx`): rekenen kan pas vanaf 2027. De doelbalk moet het doel van Inkomen noemen.
 
 let aanvraag = { id: '', nummer: '' };
+/** Een tweede, waarbij een gevraagd stuk uitbleef (R-063). */
+let zonderStuk = '';
 
 const wie = 'inkomensconsulent';
 const REDEN = 'Synthetische reden: schrijf ook wanneer u het bij de Raad navroeg.';
@@ -21,6 +24,8 @@ export const scherm: Scherm = {
   wie: 'inkomensbesluitvormer',
   async testgegevens() {
     const id = await zetAanvraagInBehandeling(false);
+    zonderStuk = await zetAanvraagInBehandeling(false);
+    await vraagOmStukkenAlsTestgegeven('Vlietdorp', zonderStuk, ['bewijs van inkomen'], true);
     aanvraag = { id, nummer: await zaaknummerVan(TESTGEBRUIKERS.inkomensconsulent.gemeente, id) };
   },
   toestanden: [
@@ -147,6 +152,32 @@ export const scherm: Scherm = {
       async zet(pagina) {
         await pagina.getByRole('button', { name: 'Ja, het besluit is verstuurd' }).click();
         await melding(pagina, /^Vastgelegd: het besluit is verstuurd op /);
+      },
+    },
+    {
+      naam: 'besluit over bijstand: een gevraagd stuk bleef uit, nog niets gekozen',
+      wie,
+      async zet(pagina) {
+        await pagina.goto(url(`/bijstand/aanvragen/${zonderStuk}/besluit`));
+        await pagina.getByRole('group', { name: 'Gevraagde stukken kwamen niet' }).waitFor();
+      },
+    },
+    {
+      naam: 'besluit over bijstand: niet behandelen aangeboden',
+      wie,
+      async zet(pagina) {
+        await pagina.getByRole('checkbox', { name: 'De gemeente behandelt deze aanvraag niet' }).check();
+        await pagina.getByLabel('Motivering').fill(MOTIVERING);
+        await aanbieden(pagina).click();
+        await melding(pagina, /^Het besluit is aangeboden/);
+        await pagina.getByRole('article').waitFor();
+      },
+    },
+    {
+      naam: 'besluit over bijstand vaststellen: niet behandelen',
+      async zet(pagina) {
+        await pagina.goto(url(`/bijstand/besluiten/${zonderStuk}`));
+        await pagina.getByText('Niet behandelen: bewijs van inkomen ontbreekt').waitFor();
       },
     },
   ],

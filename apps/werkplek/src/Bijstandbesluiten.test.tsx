@@ -7,6 +7,7 @@ import {
   terVaststellingAfwijzen,
   terVaststellingEerstReageren,
   terVaststellingEigenZaak,
+  terVaststellingNietBehandelen,
 } from './voorbeelden/bijstandsbesluit-ter-vaststelling';
 import { bijstandsbesluiten, geenBijstandsbesluiten } from './voorbeelden/bijstandsbesluiten';
 import { inkomensbesluitvormer } from './voorbeelden/ik';
@@ -90,6 +91,14 @@ describe('een besluit lezen (R-068)', () => {
     expect(screen.getByText(/^Er is niets berekend/)).toBeTruthy();
     expect(screen.getByText(/Na het vaststellen verstuurt de consulent de brief per post/)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Vaststellen' })).toBeTruthy();
+  });
+
+  it('V-I28: niet behandelen, met de laatste dag om het bekend te maken en zonder beoordeling', async () => {
+    await openMet(terVaststellingNietBehandelen);
+    expect(bij('Voorstel')).toBe('Niet behandelen: bewijs van inkomen ontbreekt');
+    expect(bij('Besluit uiterlijk')).toBe('24 maart 2027');
+    expect(screen.getByText('Er is nog geen vraag beantwoord.')).toBeTruthy();
+    expect(screen.getByText(/de gemeente beslist niet op de aanvraag zelf\.$/)).toBeTruthy();
   });
 
   it('R-063: de besluitvormer ziet ook dat de inwoner misschien eerst mag reageren', async () => {

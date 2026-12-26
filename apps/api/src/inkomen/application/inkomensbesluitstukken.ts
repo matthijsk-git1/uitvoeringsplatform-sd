@@ -1,13 +1,11 @@
 import type { GemeenteId } from '../../gemeente/gemeente.js';
 import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
+import { type NietBehandelen, nietBehandelenOp } from '../domain/aanvulling.js';
 import type { Bekendmaking } from '../domain/bekendmaking.js';
 import type { Beoordeling } from '../domain/beoordeling.js';
 import type { Bijstandsberekening } from '../domain/bijstandsberekening.js';
 import type { Centen } from '../domain/centen.js';
 import {
-  besluitfout,
-  type Besluitkern,
-  type Besluitkeuzes,
   type Besluitstand,
   type Besluittekst,
   type Besluitvoorstel,
@@ -40,9 +38,11 @@ export interface Besluitoverzicht {
   readonly buitenDeRoute: boolean;
   readonly beoordeling: Beoordeling;
   readonly voorstel: Besluitvoorstel;
+  /** Of niet behandelen nu kan, en is er al een besluit, of het toen kon (B-007 art. 4:5). */
+  readonly kanNietBehandelen: NietBehandelen | null;
   /** Waar een concept van nu op zou rusten. */
   readonly rustOp: Onderbouwing;
-  /** De berekening waar het voorstel uit volgt; null als er niets te rekenen was. */
+  /** De berekening waar het voorstel uit volgt; null als er niets te rekenen was, of de gemeente de aanvraag niet behandelt. */
   readonly berekening: Bijstandsberekening | null;
   /** Een ander besluit verbruikte intussen draagkracht: dit is er nu nog over. Null als dat niet speelt. */
   readonly draagkrachtNu: Centen | null;
@@ -63,11 +63,6 @@ export interface Besluitoverzicht {
 export const isZelfdeOnderbouwing = (a: Onderbouwing, b: Onderbouwing): boolean =>
   a.beoordeling === b.beoordeling && a.berekening === b.berekening && a.feit === b.feit;
 
-/** Wat het voorstel van nu met deze keuzes wordt; null als ze er niet bij passen. */
-export function kernMet(voorstel: Besluitvoorstel, keuzes: Besluitkeuzes): Besluitkern | null {
-  return voorstel.soort === 'geen' || besluitfout(voorstel, keuzes) !== null ? null : kernVan(voorstel, keuzes);
-}
-
 export async function leesBesluit(
   opslag: Inkomenswerkopslag,
   aanvraag: Inkomensaanvraag,
@@ -80,6 +75,8 @@ export async function leesBesluit(
   const { concept, aanbieding, terugsturing, besluit, bekendmaking, ooitAangeboden, voorbereiders } = stukken;
 
   const voorstel = voorstelUit(beoordeling.uitkomst, laatste ?? null);
+  const aanvulling = (await opslag.aanvullingen([aanvraag.id])).get(aanvraag.id);
+  const kanNietBehandelen = nietBehandelenOp(aanvulling, besluit?.dagtekening ?? vandaag);
   // Alleen als de beoordeling om een bedrag vraagt, rust het besluit op een berekening.
   const rekent = beoordeling.uitkomst?.uitkomst === 'rekenen';
   const rustOp: Onderbouwing = {
@@ -87,7 +84,9 @@ export async function leesBesluit(
     berekening: rekent ? (laatste?.volgnummer ?? null) : null,
     feit: Math.max(0, ...beoordeling.feiten.map((f) => f.volgnummer)),
   };
-  const kern = concept ? kernMet(voorstel, concept.keuzes) : null;
+  const kern = concept ? kernVan({ voorstel, kanNietBehandelen }, concept.keuzes) : null;
+  // Een besluit om niet te behandelen rekent niets en verbruikt geen draagkracht.
+  const metBedrag = rekent && concept?.keuzes.nietBehandelen !== true;
   const veranderd =
     besluit === undefined &&
     concept !== undefined &&
@@ -100,9 +99,10 @@ export async function leesBesluit(
     buitenDeRoute: beoordeling.buitenDeRoute.length > 0,
     beoordeling: beoordeling.antwoorden,
     voorstel,
+    kanNietBehandelen,
     rustOp,
-    berekening: rekent && laatste !== undefined && !laatste.verouderd ? laatste.berekening : null,
-    draagkrachtNu: rekent ? (laatste?.draagkrachtNu ?? null) : null,
+    berekening: metBedrag && laatste !== undefined && !laatste.verouderd ? laatste.berekening : null,
+    draagkrachtNu: metBedrag ? (laatste?.draagkrachtNu ?? null) : null,
     ondertekening,
     concept,
     veranderd,
@@ -126,7 +126,7 @@ const naamVanGemeente = (gemeente: GemeenteId): string => gemeente.charAt(0).toU
 
 /** De brief zoals ze is vastgesteld, of zoals ze met dit concept wordt; null zonder concept, of als het niet meer past bij wat er nu ligt. */
 export function tekstVan(
-  { concept, veranderd, berekening, ondertekening, besluit }: Besluitoverzicht,
+  { concept, veranderd, berekening, kanNietBehandelen, ondertekening, besluit }: Besluitoverzicht,
   aanvraag: Pick<Inkomensaanvraag, 'datumVanOntvangst'>,
   gemeente: GemeenteId,
 ): Besluittekst | VastgesteldBesluit | null {
@@ -138,6 +138,7 @@ export function tekstVan(
     kern: concept.kern,
     keuzes: concept.keuzes,
     berekening,
+    kanNietBehandelen,
     ondertekening,
   });
 }
@@ -149,10 +150,10 @@ export function tekstVan(
 export async function eerstLatenReageren(
   opslag: Inkomenswerkopslag,
   aanvraag: Pick<Inkomensaanvraag, 'id' | 'datumVanOntvangst'>,
-  { voorstel, besluit }: Pick<Besluitoverzicht, 'voorstel' | 'besluit'>,
+  { voorstel, concept, besluit }: Pick<Besluitoverzicht, 'voorstel' | 'concept' | 'besluit'>,
   vandaag: Kalenderdatum,
 ): Promise<boolean> {
-  if (besluit !== undefined || voorstel.soort !== 'afwijzing') return false;
+  if (besluit !== undefined || voorstel.soort !== 'afwijzing' || concept?.keuzes.nietBehandelen === true) return false;
   const feiten = await opslag.feiten(aanvraag.id);
   const { inkomen, vermogen } = feitenVoorDeBeoordeling(feiten, aanvraag.datumVanOntvangst, vandaag);
   return feiten.some(

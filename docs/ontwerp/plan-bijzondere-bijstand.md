@@ -197,7 +197,7 @@ en het beleid op het beheerscherm Inrichting komen met I10; tot dan staan ze bij
 - I6 bestaat uit meer delen, elk een pull request [P]: 6a het besluit voorbereiden en aanbieden, in de API; 6b vaststellen en terugsturen; 6c de draagkrachtperiode en het verbruik; 6d bekendmaken, met
   later alsnog instemmen met het portaal, eerst in de API en daarna in het portaal; 6e de schermen van de medewerker, eerst die van de consulent en daarna die van de besluitvormer, met het scenario van aanvraag tot besluit. Dat scenario eindigt in een
   afwijzing om de kosten, want daarvoor hoeft niemand te rekenen. De functie en het mandaatbesluit voor Inkomen komen met 6a in het inrichtingsbestand, en staan op het
-  beheerscherm Inrichting.
+  beheerscherm Inrichting. 6f: een aanvraag niet behandelen als gevraagde stukken uitbleven (ADR-0047, aanvulling 2026-12-26); 6g: het commando dat elke bewaarde berekening narekent.
 - I7 bestaat ook uit delen [P]: 7a de betaalopdracht klaarzetten en vrijgeven, in de API; 7b het proces `betaler` met het nagebootste financiële systeem; 7c één vervangende opdracht na `teruggeboekt` of
   `geweigerd`, met een ander rekeningnummer; 7d de betaalstop na een herstel; 7e de schermen.
 - De bouw rust op de voorstellen in [`open-vragen.md`](../context/inkomen/open-vragen.md). Ze gelden als keuze voor het ontwerp. Een jurist en een uitkeringsadministrateur
@@ -251,3 +251,4 @@ De vragen kunnen nu naar de deskundigen: ze staan per persoon in
 | 2026-12-26 | Alle voorstellen bij de open vragen gekozen als uitgangspunt, tot een deskundige ze bevestigt. Ook na een weigering om het rekeningnummer één vervangende betaling (ADR-0049). Geen besluit om te bouwen | Matthijs |
 | 2026-12-26 | Bouwen: "Begin ook maar met bouwen!" Volgorde volgens "Bouwstappen" | Matthijs |
 | 2026-12-26 | Akkoord op vier rollen voor stap I3: inkomensconsulent en inkomensteamleider in een team, inkomensbesluitvormer en uitkeringsadministrateur voor de hele gemeente en buiten de teams | Matthijs |
+| 2026-12-26 | Akkoord op een besluit om een aanvraag niet te behandelen (ADR-0047) en op een eigen doel voor het systeem om berekeningen na te rekenen (ADR-0048) | Matthijs |

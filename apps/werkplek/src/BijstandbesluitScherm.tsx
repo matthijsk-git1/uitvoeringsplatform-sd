@@ -83,7 +83,11 @@ export function BijstandbesluitScherm({ id }: { id: string }) {
             {besluit.stand === 'bekendgemaakt' ? (
               <Bekendgemaakt besluit={besluit} />
             ) : besluit.stand === 'vastgesteld, nog te versturen' ? (
-              <BijstandBesluitVersturen aanvraag={besluit.aanvraag} onVastgelegd={vastgelegd} />
+              <BijstandBesluitVersturen
+                aanvraag={besluit.aanvraag}
+                uiterlijk={besluit.nietBehandelen ? (besluit.kanNietBehandelen?.bekendTotEnMet ?? null) : null}
+                onVastgelegd={vastgelegd}
+              />
             ) : (
               <BijstandBesluitVoorbereiden besluit={besluit} onVastgelegd={vastgelegd} />
             )}

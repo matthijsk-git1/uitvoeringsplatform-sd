@@ -3,6 +3,7 @@ import {
   terVaststellingAfwijzen,
   terVaststellingEerstReageren,
   terVaststellingEigenZaak,
+  terVaststellingNietBehandelen,
 } from '../../../apps/werkplek/src/voorbeelden/bijstandsbesluit-ter-vaststelling.ts';
 import { inkomensbesluitvormer } from '../../../apps/werkplek/src/voorbeelden/ik.ts';
 import { ok, type Scherm } from '../scherm.ts';
@@ -38,6 +39,13 @@ export const scherm: Scherm = {
       adres: ADRES,
       bff: { [LEZEN]: ok(terVaststellingAfwijzen) },
       klaar: (pagina) => pagina.getByText(/^Er is niets berekend/),
+    },
+    {
+      naam: 'niet-behandelen',
+      beschrijving: 'Een voorstel om de aanvraag niet te behandelen, met de laatste dag om dat bekend te maken',
+      adres: ADRES,
+      bff: { [LEZEN]: ok(terVaststellingNietBehandelen) },
+      klaar: (pagina) => pagina.getByText('Er is nog geen vraag beantwoord.'),
     },
     {
       naam: 'terugsturen',

@@ -10,6 +10,7 @@ import {
   BeslisdatumVanBijstandHoortBijDeOntvangst,
   BezwaarKanZesWeken,
   BiedAfwijzingAan,
+  BiedNietBehandelenAan,
   DeAfwijzingMetDeReden,
   DeRedenVanTerugsturenKlopt,
   ErIsEenBijstandsbesluit,
@@ -24,6 +25,8 @@ import {
   HetAntwoordOpDeBijstandsaanvraag,
   HetAntwoordOpEenOnbekendeBijstandsaanvraag,
   LaatAanvragenVoorBijstandToe,
+  LaatDeTermijnVoorHetBewijsVoorbijgaan,
+  NietBehandeldOmHetBewijs,
   OntvangenStukken,
   OntvangstVanBijstandIsVandaag,
   PakBijstandsaanvraagOp,
@@ -174,6 +177,20 @@ Then(
 const biedtAfwijzingAan = (consulent: string) => actorCalled(consulent).attemptsTo(BiedAfwijzingAan());
 When('{string} een afwijzing aanbiedt omdat er geen eigen bijdrage is', biedtAfwijzingAan);
 Given('{string} heeft een afwijzing aangeboden omdat er geen eigen bijdrage is', biedtAfwijzingAan);
+
+Given(
+  'gemeente {string} vroeg bij die aanvraag bijzondere bijstand om een bewijs van inkomen, en de termijn is voorbij',
+  (gemeente: string) => testbeheer().attemptsTo(LaatDeTermijnVoorHetBewijsVoorbijgaan(gemeente)),
+);
+
+When('{string} voorstelt die aanvraag bijzondere bijstand niet te behandelen', (consulent: string) =>
+  actorCalled(consulent).attemptsTo(BiedNietBehandelenAan()),
+);
+
+Then(
+  'leest {string} dat de gemeente de aanvraag bijzondere bijstand niet behandelt, en dat het bewijs van inkomen ontbreekt',
+  (inwoner: string) => actorCalled(inwoner).attemptsTo(Ensure.that(NietBehandeldOmHetBewijs(), isTrue())),
+);
 
 const steltVast = (besluitvormer: string) => actorCalled(besluitvormer).attemptsTo(StelBijstandsbesluitVast());
 When('{string} dat besluit over bijzondere bijstand vaststelt', steltVast);

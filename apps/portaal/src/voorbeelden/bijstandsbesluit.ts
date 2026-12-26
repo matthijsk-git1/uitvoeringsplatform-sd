@@ -63,6 +63,7 @@ function besluit(kern: Besluitkern, gerekend: Bijstandsberekening | null, motive
     kern,
     keuzes: { ...GEEN_KEUZES, motivering },
     berekening: gerekend,
+    kanNietBehandelen: null,
     ondertekening,
   });
   const { afwijking, uitleg, wettelijkVoorschrift, rechtsmiddelen, namens } = tekst;

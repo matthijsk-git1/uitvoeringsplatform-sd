@@ -1,3 +1,4 @@
+import type { NietBehandelen } from '../../../api/src/inkomen/domain/aanvulling';
 import type { Bijstandsberekening } from '../../../api/src/inkomen/domain/bijstandsberekening';
 import { type Besluitkern, GEEN_KEUZES, schrijfBesluit } from '../../../api/src/inkomen/domain/inkomensbesluit';
 import { kalenderdatum } from '../../../api/src/kalender/domain/kalenderdatum';
@@ -17,6 +18,7 @@ function brief(
   motivering: string,
   afwijking: string | null = null,
   gerekend = true,
+  kanNietBehandelen: NietBehandelen | null = null,
 ): Bijstandsbesluittekst {
   const { berekening, uitleg, ...rest } = schrijfBesluit({
     gemeente: 'Vlietdorp',
@@ -29,9 +31,15 @@ function brief(
     },
     // Hetzelfde antwoord, zonder de merktypes van de API.
     berekening: gerekend ? (deelZelfDragen as unknown as Bijstandsberekening) : null,
+    kanNietBehandelen,
     ondertekening: { functie: 'teammanager Inkomen', mandaatbesluit: 'Mandaatbesluit Inkomen 2027 (synthetisch)' },
   });
-  return { ...rest, berekening: [...berekening], uitleg: [...uitleg] };
+  return {
+    ...rest,
+    kern: kern.soort === 'niet behandelen' ? { ...kern, stukken: [...kern.stukken] } : kern,
+    berekening: [...berekening],
+    uitleg: [...uitleg],
+  };
 }
 
 const TOEKENNING = { soort: 'toekenning', bedrag: deelZelfDragen.bijstand } as Extract<
@@ -48,9 +56,11 @@ export const nogGeenBesluit: Bijstandsbesluit = {
   versie: 0,
   opgeslagenOp: null,
   motivering: '',
+  nietBehandelen: false,
   weigertOmDrempel: null,
   afwijking: null,
   voorstel: { ...TOEKENNING, drempelkeuze: false, afwijkenTot: 42_400 },
+  kanNietBehandelen: null,
   rustOp: { beoordeling: 1, berekening: 1, feit: 4 },
   veranderd: false,
   draagkrachtNu: null,
@@ -125,6 +135,44 @@ export const afwijzingZonderBerekening: Bijstandsbesluit = {
     null,
     false,
   ),
+};
+
+const UITGEBLEVEN: NietBehandelen = {
+  stukken: ['bewijs van inkomen'],
+  gevraagdOp: kalenderdatum('2027-02-10'),
+  uiterlijk: kalenderdatum('2027-02-24'),
+  bekendTotEnMet: kalenderdatum('2027-03-24'),
+};
+
+/** V-I28: het bewijs van inkomen kwam niet. De beoordeling is niet klaar; niet behandelen kan, en de consulent kiest. */
+export const besluitStukkenUitgebleven: Bijstandsbesluit = {
+  ...nogGeenBesluit,
+  voorstel: { soort: 'geen', reden: 'beoordeling niet klaar' },
+  kanNietBehandelen: { ...UITGEBLEVEN, stukken: [...UITGEBLEVEN.stukken] },
+  rustOp: { beoordeling: 0, berekening: null, feit: 3 },
+};
+
+const ZONDER_BEWIJS = 'Synthetische motivering: zonder dit bewijs kunnen wij niet bepalen wat u zelf kunt betalen.';
+export const besluitNietBehandelen: Bijstandsbesluit = {
+  ...besluitStukkenUitgebleven,
+  stand: 'wacht op vaststellen',
+  versie: 1,
+  opgeslagenOp: '2027-02-26T09:40:00.000Z',
+  motivering: ZONDER_BEWIJS,
+  nietBehandelen: true,
+  ontbreekt: [],
+  tekst: brief({ soort: 'niet behandelen', stukken: UITGEBLEVEN.stukken }, ZONDER_BEWIJS, null, false, UITGEBLEVEN),
+};
+
+/** Vastgesteld om niet te behandelen; de brief moet nog op de post, en binnen vier weken na de termijn. */
+export const nietBehandelenNogTeVersturen: Bijstandsbesluit = {
+  ...besluitNietBehandelen,
+  stand: 'vastgesteld, nog te versturen',
+  tekst: besluitNietBehandelen.tekst && {
+    ...besluitNietBehandelen.tekst,
+    kenmerk: 'B-2027-000013',
+    dagtekening: '2027-03-01',
+  },
 };
 
 /** De gemeente stelde de ondertekening voor Inkomen nog niet in. */

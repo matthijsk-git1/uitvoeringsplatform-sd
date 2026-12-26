@@ -502,6 +502,38 @@ describe('bijzondere bijstand verdelen en behandelen op een echte database', () 
       await expect(legInkomenVast(5, 5)).rejects.toEqual(new InkomensstandPastNiet('besluit vastgesteld'));
     });
 
+    it('V-I28: niet behandelen, zonder beoordeling of berekening; er komt niets om te betalen', async () => {
+      await geefAan(IVO);
+      await zaken.pakOp(IVO, aanvraag);
+      await zetInkomensteam(beheer);
+      nu = '2027-02-10T10:00:00.000Z';
+      const uiterlijk = kalenderdatum('2027-02-20');
+      await aanvullen.vraag(IVO, aanvraag, { stukken: ['bewijs van inkomen'], uiterlijk });
+      nu = NU;
+      const { rustOp } = await voorbereiden.inzien(IVO, aanvraag);
+      const keuzes = { ...GEEN_KEUZES, motivering: 'Synthetische motivering', nietBehandelen: true };
+      const na = await voorbereiden.slaOp(IVO, aanvraag, { gezien: 0, rustOp, keuzes, aanbieden: true });
+      expect(na).toMatchObject({ stand: 'wacht op vaststellen', nietBehandelen: true, rustOp });
+      expect(await voorbereiden.inzien(IVO, aanvraag)).toEqual(na);
+      await besluiten.stelVast(INES, aanvraag, 1);
+      expect(
+        await new BijstandsbesluitVersturen(new InkomenswerkOpslag(databases), () => nu, randomUUID).legVerzendingVast(
+          IVO,
+          aanvraag,
+          '2027-02-22',
+        ),
+      ).toMatchObject({
+        stand: 'bekendgemaakt',
+        tekst: { kern: { soort: 'niet behandelen', stukken: ['bewijs van inkomen'] } },
+      });
+      const betalingen = await beheer
+        .selectFrom('betaalopdracht')
+        .select('kenmerk')
+        .where('aanvraag', '=', aanvraag)
+        .execute();
+      expect(betalingen).toEqual([]);
+    });
+
     it('twee besluitvormers tegelijk: één besluit, en de ander hoort dat het er al is', async () => {
       await biedAan();
       const uitkomsten = await Promise.allSettled([1, 2, 3].map(() => besluiten.stelVast(INES, aanvraag, 1)));

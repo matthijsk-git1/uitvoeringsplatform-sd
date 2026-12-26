@@ -358,8 +358,9 @@ Verdelen, oppakken en openen (R-072 van inkomen, ADR-0050; migratie 0092). Dezel
   wat er ontbreekt, zoals `parameters ontbreken` met de `namen`)
 - `POST /inkomen/aanvragen/:id/berekening` (hetzelfde, met `gezien` en de `bijstand` van de proefberekening op het scherm; geeft terug wat `GET` geeft, migratie 0094)
 - `GET /inkomen/aanvragen/:id/besluit` (de naam van de inwoner in `aan`, voor de brief; het `voorstel` dat uit de beoordeling en de berekening volgt, het laatst opgeslagen concept met zijn `versie`, waar het op `rustOp`, de `stand`, wat er
-  `ontbreekt`, de `tekst` van de brief en de `bekendmaking` of null; `veranderd` of `inrichtingVeranderd` als het daardoor opnieuw moet; R-068, migratie 0096)
-- `PUT /inkomen/aanvragen/:id/besluit` (`versie` en `rustOp` van het scherm, `motivering`, `weigertOmDrempel`, `afwijking` met `bedrag` en `reden` of null, en `aanbieden`: meteen ter vaststelling. Geeft
+  `ontbreekt`, de `tekst` van de brief en de `bekendmaking` of null; `veranderd` of `inrichtingVeranderd` als het daardoor opnieuw moet; in `kanNietBehandelen` welke
+  gevraagde stukken uitbleven en tot en met wanneer dat besluit bekend moet zijn, of null; R-063 en R-068, migraties 0096 en 0101)
+- `PUT /inkomen/aanvragen/:id/besluit` (`versie` en `rustOp` van het scherm, `motivering`, `weigertOmDrempel`, `afwijking` met `bedrag` en `reden` of null, `nietBehandelen` (standaard false) en `aanbieden`: meteen ter vaststelling. Geeft
   terug wat `GET` geeft, ook met `draagkrachtNu`. 409 met `besluit veranderd`, `onderbouwing veranderd`, `berekening nodig` of `berekening verouderd`; 422 met `onvolledig` en wat er `ontbreekt`, of `gemeente niet ingesteld`)
 - `POST /inkomen/aanvragen/:id/besluit/verzending` (de consulent van nu, voor een inwoner die niet voor het portaal koos: `dag`, waarop de brief op de post ging. Dat maakt het besluit bekend; geeft terug wat
   `GET` geeft. 409 met `nog niet vastgesteld` of `al bekendgemaakt`; 422 met `verzenddag is geen datum`, `verzenddag in de toekomst` of `verzenddag voor het vaststellen`; R-068, migratie 0099)

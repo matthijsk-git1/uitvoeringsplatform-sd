@@ -70,6 +70,8 @@ export abstract class BehandelBijstand extends Ability {
   abstract antwoordOpAanvraag(aanvraag: string): Promise<string>;
   /** Nee op de eerste vraag van de beoordeling (R-063), en het voorstel om af te wijzen aanbieden. */
   abstract biedAfwijzingAan(aanvraag: string, toelichting: string, motivering: string): Promise<void>;
+  /** Voorstellen de aanvraag niet te behandelen omdat gevraagde stukken uitbleven (R-063), en dat aanbieden. */
+  abstract biedNietBehandelenAan(aanvraag: string, motivering: string): Promise<void>;
   /** Als besluitvormer: het aangeboden besluit vaststellen. */
   abstract stelBesluitVast(aanvraag: string): Promise<void>;
   /** Alles wat er op vaststellen terugkomt, als tekst. */
@@ -88,6 +90,8 @@ export abstract class BeheerInkomenstestgegevens extends Ability {
   abstract laatAanvragenToe(gemeente: string): Promise<void>;
   /** Leden van het team waar aanvragen terechtkomen. */
   abstract maakLid(gemeente: string, leden: Readonly<Record<string, Inkomensrol>>): Promise<void>;
+  /** De gemeente vroeg om een bewijs van inkomen, en gisteren was de laatste dag om het te sturen. */
+  abstract laatTermijnVoorbijgaan(gemeente: string, aanvraag: string): Promise<void>;
   /** De handelingen in de audittrail van deze gebruiker op deze aanvraag, met het doel. */
   abstract auditOver(
     gemeente: string,

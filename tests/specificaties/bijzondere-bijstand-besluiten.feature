@@ -1,10 +1,10 @@
 # language: nl
 # Geschreven door Claude Code op 2026-12-26 (stap I6 van docs/ontwerp/plan-bijzondere-bijstand.md); de merge door Matthijs is de goedkeuring.
 # Bron: docs/context/inkomen/regels.md (R-063 en R-068), met per regel de openbare bron; ADR-0047 en ADR-0050.
-#   Concept-case: V-I1 in docs/context/inkomen/wacht-op-plan/. Een jurist heeft haar nog niet bevestigd.
+#   Concept-cases: V-I1 en V-I28 in docs/context/inkomen/wacht-op-plan/. Een jurist heeft ze nog niet bevestigd.
 # De mensen: Kees is een gefingeerd persoon uit de testset van RvIG (B-030). Imke, Ivo en Ines zijn testgebruikers.
 # Het team, de ondertekening en de vermogensgrens voor vandaag zijn een testgegeven, zoals in bijzondere-bijstand-aanvragen.feature.
-# Elk besluit hier is een afwijzing om de kosten: die vraagt geen berekening. De rekenregels gelden vanaf 1 januari 2027 en de API leest de echte
+# Elk inhoudelijk besluit hier is een afwijzing om de kosten: die vraagt geen berekening. De rekenregels gelden vanaf 1 januari 2027 en de API leest de echte
 #   klok (ADR-0015); een toekenning toetsen tot dan de unittests, de integratietests en de componenttests.
 # Via de browser (ADR-0006): het eerste scenario. De andere alleen via de API; de redenen staan in tests/scenarios.ts.
 
@@ -46,6 +46,17 @@ Functionaliteit: Besluiten over bijzondere bijstand
     Als "Ines" dat voorstel voor bijzondere bijstand terugstuurt
     Dan leest "Ivo" waarom het voorstel voor bijzondere bijstand terugkwam
     En ziet "Kees" bij de aanvraag bijzondere bijstand nog geen besluit
+
+  # R-063 en R-068; B-007 art. 4:5 lid 1 onder c en lid 4 [F]: er is een termijn gegeven om aan te vullen, en die is voorbij. V-I28.
+  # De vraag om het stuk is een testgegeven: de laatste dag om aan te vullen ligt altijd na de dag van de vraag.
+  Scenario: Een aanvraag voor bijzondere bijstand niet behandelen omdat een stuk uitbleef
+    Gegeven "Kees" heeft bijzondere bijstand aangevraagd met berichten via het portaal
+    En "Imke" geeft die aanvraag bijzondere bijstand aan "Ivo", die haar oppakt
+    En gemeente "Vlietdorp" vroeg bij die aanvraag bijzondere bijstand om een bewijs van inkomen, en de termijn is voorbij
+    Als "Ivo" voorstelt die aanvraag bijzondere bijstand niet te behandelen
+    En "Ines" dat besluit over bijzondere bijstand vaststelt
+    Dan leest "Kees" dat de gemeente de aanvraag bijzondere bijstand niet behandelt, en dat het bewijs van inkomen ontbreekt
+    En is de laatste dag voor bezwaar tegen dat besluit voor "Kees" zes weken na vandaag
 
   # R-068 en R-072 [P]: wie het besluit voorbereidt, stelt het niet vast.
   Scenario: De consulent stelt het eigen voorstel voor bijzondere bijstand niet vast

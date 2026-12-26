@@ -47,8 +47,20 @@ const AFWIJZING: Readonly<Record<Afwijzingsgrond, string>> = {
   drempelbedrag: 'de kosten komen niet boven het drempelbedrag uit',
 };
 
-export const besluitInWoorden = (kern: Bijstandsbesluittekst['kern']): string =>
-  kern.soort === 'toekenning' ? `Toekennen: ${toonBedrag(kern.bedrag)}` : `Afwijzen: ${AFWIJZING[kern.grond]}`;
+export function besluitInWoorden(kern: Bijstandsbesluittekst['kern']): string {
+  switch (kern.soort) {
+    case 'toekenning':
+      return `Toekennen: ${toonBedrag(kern.bedrag)}`;
+    case 'afwijzing':
+      return `Afwijzen: ${AFWIJZING[kern.grond]}`;
+    case 'niet behandelen':
+      return `Niet behandelen: ${ontbrekend(kern.stukken)}`;
+  }
+}
+
+/** Welke gevraagde stukken er niet zijn. */
+export const ontbrekend = (stukken: readonly Documentsoort[]): string =>
+  `${stukken.join(' en ')} ${stukken.length === 1 ? 'ontbreekt' : 'ontbreken'}`;
 
 /** De stand van de aanvraag, tot er een besluit in voorbereiding is: dan die van het besluit. */
 export const werkstand = ({ stand, besluit }: Pick<Bijstandswerkvoorraad[number], 'stand' | 'besluit'>): string =>

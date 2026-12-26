@@ -88,6 +88,10 @@ const VELDFOUTEN: Readonly<Record<string, Veldfout>> = {
     tekst: 'Op die dag was het besluit nog niet vastgesteld.',
   },
   'motivering te lang': { veld: 'motivering', tekst: 'Deze motivering is te lang.' },
+  'niet behandelen past niet': {
+    veld: 'nietBehandelen',
+    tekst: 'Niet behandelen kan nu niet meer. Vernieuw de pagina.',
+  },
   'geen keuze over het drempelbedrag nodig': {
     veld: 'drempel',
     tekst: 'Over het drempelbedrag valt hier niets te kiezen. Vernieuw de pagina.',

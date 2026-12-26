@@ -1,6 +1,7 @@
 import { Button } from '@nl-design-system-candidate/button-react';
 import '@nl-design-system-candidate/button-css/button.css';
 import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
+import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { type Bijstandsbesluit, legBijstandsverzendingVast } from './bff/bijstandsbesluit';
 import { useBijstandshandeling } from './Bijstandhandeling';
 import { datum } from './opmaak';
@@ -12,9 +13,12 @@ import { Verzendingformulier } from './Verzendingformulier';
 
 export function BijstandBesluitVersturen({
   aanvraag,
+  uiterlijk,
   onVastgelegd,
 }: {
   aanvraag: string;
+  /** Bij niet behandelen: de laatste dag om het besluit bekend te maken (Awb 4:5 lid 4). */
+  uiterlijk: string | null;
   onVastgelegd: (besluit: Bijstandsbesluit, bericht: string) => void;
 }) {
   const { bezig, doe, foutBij, melding, formulier } = useBijstandshandeling(['dag']);
@@ -37,6 +41,13 @@ export function BijstandBesluitVersturen({
           De inwoner krijgt geen berichten via het portaal. Druk de brief af en stuur hem per post. Er staat geen adres
           in: zoek dat op in de BRP.
         </p>
+        {uiterlijk !== null && (
+          <Mededeling>
+            <strong>Verstuur deze brief uiterlijk op {datum(uiterlijk)}.</strong> Een besluit om een aanvraag niet te
+            behandelen moet binnen vier weken na de laatste dag voor de stukken bekend zijn (Algemene wet bestuursrecht,
+            art. 4:5).
+          </Mededeling>
+        )}
         <Button purpose="secondary" onClick={() => window.print()}>
           Brief afdrukken
         </Button>

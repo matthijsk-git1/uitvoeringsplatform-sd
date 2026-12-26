@@ -17,12 +17,14 @@ import {
 } from './bff/bijstandsbesluit';
 import { useBijstandshandeling } from './Bijstandhandeling';
 import { Bedragveld, GEEN_BEDRAG } from './Invoervelden';
-import { tijdstip } from './opmaak';
-import { besluitInWoorden } from './opmaak-bijstand';
+import { datum, tijdstip } from './opmaak';
+import { hoofdletter } from './Jeugdhandeling';
+import { besluitInWoorden, ontbrekend } from './opmaak-bijstand';
 import { useWaarschuwBijVertrek } from './useWaarschuwBijVertrek';
 
 // Het besluit voorbereiden (R-066 en R-068 van inkomen). Soort en bedrag volgen uit de beoordeling en de berekening. De consulent motiveert, kiest of de
-// gemeente om het drempelbedrag weigert, en kan met een reden van het beleid afwijken (Awb 4:84). Het scherm vult geen keuze in. Elke keer opslaan is een
+// gemeente om het drempelbedrag weigert, en kan met een reden van het beleid afwijken (Awb 4:84). Kwamen gevraagde stukken niet, dan kan hij voorstellen de
+// aanvraag niet te behandelen (Awb 4:5). Het scherm vult geen keuze in. Elke keer opslaan is een
 // nieuwe versie; aanbieden geldt voor precies wat er dan op het scherm staat. Vrije tekst over een inwoner: niets in browseropslag of in een log.
 
 export function BijstandBesluitVoorbereiden({
@@ -32,18 +34,17 @@ export function BijstandBesluitVoorbereiden({
   besluit: Bijstandsbesluit;
   onVastgelegd: (besluit: Bijstandsbesluit, bericht: string) => void;
 }) {
-  const { voorstel } = besluit;
+  const { voorstel, kanNietBehandelen } = besluit;
   return (
     <Kaart variant="overzicht" titel="Voorbereiden">
       <Letop besluit={besluit} />
-      {voorstel.soort === 'geen' ? (
+      {voorstel.soort === 'geen' && kanNietBehandelen === null ? (
         <NogGeenVoorstel aanvraag={besluit.aanvraag} reden={voorstel.reden} />
       ) : (
         <Formulier
           // Na het opslaan begint het formulier opnieuw, met wat er nu vastligt.
           key={besluit.versie}
           besluit={besluit}
-          voorstel={voorstel}
           onVastgelegd={onVastgelegd}
         />
       )}
@@ -126,7 +127,7 @@ function NogGeenVoorstel({
   );
 }
 
-const VELDEN = ['drempel', 'afwijkbedrag', 'afwijkreden', 'motivering'] as const;
+const VELDEN = ['nietBehandelen', 'drempel', 'afwijkbedrag', 'afwijkreden', 'motivering'] as const;
 const DREMPELKEUZES = [
   { waarde: 'ja', label: 'Ja, weigeren' },
   { waarde: 'nee', label: 'Nee, toch toekennen' },
@@ -137,17 +138,19 @@ const alsInvoer = (centen: number) => (centen / 100).toFixed(2).replace('.', ','
 
 function Formulier({
   besluit,
-  voorstel,
   onVastgelegd,
 }: {
   besluit: Bijstandsbesluit;
-  voorstel: Exclude<Besluitvoorstel, { soort: 'geen' }>;
   onVastgelegd: (besluit: Bijstandsbesluit, bericht: string) => void;
 }) {
   const { bezig, doe, foutBij, melding, formulier } = useBijstandshandeling(VELDEN);
+  const { kanNietBehandelen: uitgebleven } = besluit;
+  const drempelkeuze = besluit.voorstel.soort !== 'geen' && besluit.voorstel.drempelkeuze;
+  const afwijkenTot = besluit.voorstel.soort === 'geen' ? null : besluit.voorstel.afwijkenTot;
   // Een eerdere keuze die nu niet meer past, neemt het scherm niet mee: de API weigert haar.
-  const [weigert, zetWeigert] = useState(voorstel.drempelkeuze ? besluit.weigertOmDrempel : null);
-  const eerder = voorstel.afwijkenTot === null ? null : besluit.afwijking;
+  const [niet, zetNiet] = useState(uitgebleven !== null && besluit.nietBehandelen);
+  const [weigert, zetWeigert] = useState(drempelkeuze ? besluit.weigertOmDrempel : null);
+  const eerder = afwijkenTot === null ? null : besluit.afwijking;
   const [afwijken, zetAfwijken] = useState(eerder !== null);
   const [bedrag, zetBedrag] = useState(eerder === null ? '' : alsInvoer(eerder.bedrag));
   const [reden, zetReden] = useState(eerder?.reden ?? '');
@@ -155,7 +158,8 @@ function Formulier({
   const [gewijzigd, zetGewijzigd] = useState(false);
   useWaarschuwBijVertrek(gewijzigd);
 
-  const kanAfwijken = voorstel.afwijkenTot !== null && weigert !== true;
+  const vraagtDrempel = drempelkeuze && !niet;
+  const kanAfwijken = afwijkenTot !== null && weigert !== true && !niet;
   const wijktAf = kanAfwijken && afwijken;
   function wijzig(doeHet: () => void) {
     if (bezig) return;
@@ -171,14 +175,15 @@ function Formulier({
           besluit,
           {
             motivering: motivering.trim(),
-            weigertOmDrempel: weigert,
+            nietBehandelen: niet,
+            weigertOmDrempel: niet ? null : weigert,
             afwijking: wijktAf ? { bedrag: centen ?? 0, reden: reden.trim() } : null,
           },
           aanbieden,
         ),
       aanbieden ? 'Het besluit is niet aangeboden' : 'Het concept is niet opgeslagen',
       {
-        ...(aanbieden && voorstel.drempelkeuze && weigert === null && { drempel: 'Kies of de gemeente weigert.' }),
+        ...(aanbieden && vraagtDrempel && weigert === null && { drempel: 'Kies of de gemeente weigert.' }),
         ...(wijktAf && centen === null && { afwijkbedrag: GEEN_BEDRAG }),
         ...(wijktAf && reden.trim() === '' && { afwijkreden: 'Schrijf waarom de gemeente hier meer toekent.' }),
         ...(aanbieden && motivering.trim() === '' && { motivering: 'Schrijf waarom de gemeente dit besluit neemt.' }),
@@ -193,14 +198,25 @@ function Formulier({
     );
   }
 
+  // Zonder voorstel is er alleen iets te schrijven als de consulent kiest voor niet behandelen.
+  const kern =
+    niet && uitgebleven !== null
+      ? ({ soort: 'niet behandelen', stukken: uitgebleven.stukken } as const)
+      : besluit.voorstel.soort === 'geen'
+        ? null
+        : besluit.voorstel;
   return (
     <>
-      <dl className="uitvoeringsplatform-gegevens">
-        <dt>Voorstel</dt>
-        <dd>{besluitInWoorden(voorstel)}</dd>
-      </dl>
+      {kern !== null && (
+        <dl className="uitvoeringsplatform-gegevens">
+          <dt>Voorstel</dt>
+          <dd>{besluitInWoorden(kern)}</dd>
+        </dl>
+      )}
       <p className="uitvoeringsplatform-uitleg">
-        Dit volgt uit de beoordeling{besluit.rustOp.berekening !== null && ' en de berekening'}.{' '}
+        {!niet &&
+          besluit.voorstel.soort !== 'geen' &&
+          `Dit volgt uit de beoordeling${besluit.rustOp.berekening === null ? '' : ' en de berekening'}. `}
         {besluit.opgeslagenOp === null
           ? 'Er is nog niets opgeslagen.'
           : `Versie ${besluit.versie}, opgeslagen op ${tijdstip(besluit.opgeslagenOp)}.`}
@@ -216,7 +232,25 @@ function Formulier({
         className="bijstand__rekenen"
       >
         {melding}
-        {voorstel.drempelkeuze && (
+        {uitgebleven !== null && (
+          <fieldset className="uitvoeringsplatform-keuzegroep" data-veld="nietBehandelen">
+            <legend>Gevraagde stukken kwamen niet</legend>
+            <p className="uitvoeringsplatform-keuzegroep__uitleg">
+              {hoofdletter(ontbrekend(uitgebleven.stukken))}. De inwoner kon dit sturen tot en met{' '}
+              {datum(uitgebleven.uiterlijk)}. De gemeente kan de aanvraag dan niet behandelen, maar het hoeft niet. Dat
+              besluit moet uiterlijk op {datum(uitgebleven.bekendTotEnMet)} bekend zijn (Algemene wet bestuursrecht,
+              art. 4:5).
+            </p>
+            <label>
+              <input type="checkbox" checked={niet} onChange={(e) => wijzig(() => zetNiet(e.target.checked))} />
+              De gemeente behandelt deze aanvraag niet
+            </label>
+          </fieldset>
+        )}
+        {kern === null && besluit.voorstel.soort === 'geen' && (
+          <NogGeenVoorstel aanvraag={besluit.aanvraag} reden={besluit.voorstel.reden} />
+        )}
+        {vraagtDrempel && (
           <div data-veld="drempel">
             <Keuzegroep
               id="drempelkeuze"
@@ -229,12 +263,12 @@ function Formulier({
             />
           </div>
         )}
-        {kanAfwijken && voorstel.afwijkenTot !== null && (
+        {kanAfwijken && (
           <fieldset className="uitvoeringsplatform-keuzegroep">
             <legend>Afwijken van het beleid</legend>
             <p className="uitvoeringsplatform-keuzegroep__uitleg">
               Alleen als het beleid voor deze inwoner onevenredig uitpakt (Algemene wet bestuursrecht, art. 4:84). De
-              inwoner krijgt dan meer dan berekend, hoogstens {toonBedrag(voorstel.afwijkenTot)}.
+              inwoner krijgt dan meer dan berekend, hoogstens {toonBedrag(afwijkenTot)}.
             </p>
             <label>
               <input type="checkbox" checked={afwijken} onChange={(e) => wijzig(() => zetAfwijken(e.target.checked))} />
@@ -273,34 +307,38 @@ function Formulier({
             )}
           </fieldset>
         )}
-        <div data-veld="motivering">
-          <Veld
-            id="motivering"
-            label="Motivering"
-            uitleg={`Waarom neemt de gemeente dit besluit? De inwoner leest dit in de brief. Schrijf in gewone taal, zonder namen van medewerkers. Hoogstens ${MAX_MOTIVERING} tekens.`}
-            fout={foutBij('motivering')}
-          >
-            {(koppeling) => (
-              <textarea
-                {...koppeling}
-                rows={6}
-                readOnly={bezig}
-                value={motivering}
-                onChange={(e) => wijzig(() => zetMotivering(e.target.value))}
-              />
-            )}
-          </Veld>
-        </div>
-        <div className="uitvoeringsplatform-verslag__knoppen">
-          <Button type="submit" purpose="secondary" disabled={bezig}>
-            Concept opslaan
-          </Button>
-          {besluit.ingesteld && (
-            <Button type="button" purpose="primary" disabled={bezig} onClick={() => void bewaar(true)}>
-              Ter vaststelling aanbieden
-            </Button>
-          )}
-        </div>
+        {kern !== null && (
+          <>
+            <div data-veld="motivering">
+              <Veld
+                id="motivering"
+                label="Motivering"
+                uitleg={`Waarom neemt de gemeente dit besluit? De inwoner leest dit in de brief. Schrijf in gewone taal, zonder namen van medewerkers. Hoogstens ${MAX_MOTIVERING} tekens.`}
+                fout={foutBij('motivering')}
+              >
+                {(koppeling) => (
+                  <textarea
+                    {...koppeling}
+                    rows={6}
+                    readOnly={bezig}
+                    value={motivering}
+                    onChange={(e) => wijzig(() => zetMotivering(e.target.value))}
+                  />
+                )}
+              </Veld>
+            </div>
+            <div className="uitvoeringsplatform-verslag__knoppen">
+              <Button type="submit" purpose="secondary" disabled={bezig}>
+                Concept opslaan
+              </Button>
+              {besluit.ingesteld && (
+                <Button type="button" purpose="primary" disabled={bezig} onClick={() => void bewaar(true)}>
+                  Ter vaststelling aanbieden
+                </Button>
+              )}
+            </div>
+          </>
+        )}
       </form>
     </>
   );

@@ -64,7 +64,7 @@ async function aangeboden(instemmingPortaalOp: string | null): Promise<void> {
   await voorbereiden.slaOp(IVO, 'IA-1', {
     gezien: 0,
     rustOp: { beoordeling: 1, berekening: 1, feit: 5 },
-    keuzes: { motivering: MOTIVERING, weigertOmDrempel: null, afwijking: null },
+    keuzes: { motivering: MOTIVERING, nietBehandelen: false, weigertOmDrempel: null, afwijking: null },
     aanbieden: true,
   });
   opslag.audit = [];

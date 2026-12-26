@@ -1544,6 +1544,14 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Besluit over bijzondere bijstand voorbereiden, Vastgesteld, en de inwoner koos niet voor het portaal: de brief afdrukken en de verzending vastleggen](werkplek/bijstand-besluit--versturen.png)
 
+#### Een gevraagd stuk kwam niet: zonder beoordeling is niet behandelen het enige dat kan, en niemand vulde het in
+
+![Besluit over bijzondere bijstand voorbereiden, Een gevraagd stuk kwam niet: zonder beoordeling is niet behandelen het enige dat kan, en niemand vulde het in](werkplek/bijstand-besluit--stukken-uitgebleven.png)
+
+#### Voorgesteld om de aanvraag niet te behandelen, met de brief
+
+![Besluit over bijzondere bijstand voorbereiden, Voorgesteld om de aanvraag niet te behandelen, met de brief](werkplek/bijstand-besluit--niet-behandelen.png)
+
 #### Bekendgemaakt in het portaal, met de laatste dag voor bezwaar
 
 ![Besluit over bijzondere bijstand voorbereiden, Bekendgemaakt in het portaal, met de laatste dag voor bezwaar](werkplek/bijstand-besluit--bekendgemaakt.png)
@@ -1571,6 +1579,10 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 #### Een afwijzing zonder berekening en zonder documenten; de consulent verstuurt haar per post
 
 ![Besluit over bijzondere bijstand vaststellen, Een afwijzing zonder berekening en zonder documenten; de consulent verstuurt haar per post](werkplek/bijstand-vaststellen--afwijzing-per-post.png)
+
+#### Een voorstel om de aanvraag niet te behandelen, met de laatste dag om dat bekend te maken
+
+![Besluit over bijzondere bijstand vaststellen, Een voorstel om de aanvraag niet te behandelen, met de laatste dag om dat bekend te maken](werkplek/bijstand-vaststellen--niet-behandelen.png)
 
 #### Terugsturen zonder te schrijven wat er mankeert, kan niet
 

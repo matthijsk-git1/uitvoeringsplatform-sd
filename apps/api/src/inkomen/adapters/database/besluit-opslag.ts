@@ -9,6 +9,7 @@ import type {
   Vastgelegd,
 } from '../../application/inkomenswerkopslag.js';
 import { type Centen, centen } from '../../domain/centen.js';
+import { INKOMENSDOCUMENTSOORTEN } from '../../domain/document.js';
 import {
   AFWIJZINGSGRONDEN,
   type Besluitkern,
@@ -18,7 +19,7 @@ import {
 import { leesBekendmaking } from './bekendmaking-opslag.js';
 import { uitLijst } from './uit-lijst.js';
 
-// Het voorbereiden van een besluit over bijzondere bijstand (migratie 0096), en het vaststellen of terugsturen (migratie 0097; R-068,
+// Het voorbereiden van een besluit over bijzondere bijstand (migraties 0096 en 0101), en het vaststellen of terugsturen (migratie 0097; R-068,
 // ADR-0047). Alleen lezen en toevoegen.
 
 export async function leesOndertekening(trx: Transaction<Schema>): Promise<Ondertekening> {
@@ -29,8 +30,11 @@ export async function leesOndertekening(trx: Transaction<Schema>): Promise<Onder
   return rij ?? { functie: null, mandaatbesluit: null };
 }
 
-function kernUit(rij: { bedrag: number | null; grond: string | null }): Besluitkern {
+function kernUit(rij: { bedrag: number | null; grond: string | null; stukken: string[] | null }): Besluitkern {
   if (rij.bedrag !== null) return { soort: 'toekenning', bedrag: centen(rij.bedrag) };
+  if (rij.stukken !== null) {
+    return { soort: 'niet behandelen', stukken: rij.stukken.map((s) => uitLijst(INKOMENSDOCUMENTSOORTEN, s)) };
+  }
   return { soort: 'afwijzing', grond: uitLijst(AFWIJZINGSGRONDEN, rij.grond ?? '') };
 }
 
@@ -90,13 +94,14 @@ export async function leesBesluitstukken(
         kern,
         keuzes: {
           motivering: rij.motivering,
+          nietBehandelen: kern.soort === 'niet behandelen',
           weigertOmDrempel: rij.weigert_om_drempel,
           afwijking:
             rij.afwijking_reden === null || kern.soort !== 'toekenning'
               ? null
               : { bedrag: kern.bedrag, reden: rij.afwijking_reden },
         },
-        rustOp: { beoordeling: rij.beoordeling, berekening: rij.berekening, feit: rij.feit },
+        rustOp: { beoordeling: rij.beoordeling ?? 0, berekening: rij.berekening, feit: rij.feit },
         tijdstip: rij.tijdstip.toISOString(),
       },
     aanbieding: aanbieding && {
@@ -134,7 +139,9 @@ export async function schrijfBesluitconcept(
       soort: kern.soort,
       bedrag: bedragVan(kern),
       grond: kern.soort === 'afwijzing' ? kern.grond : null,
-      beoordeling: rustOp.beoordeling,
+      stukken: kern.soort === 'niet behandelen' ? [...kern.stukken] : null,
+      // Niet behandelen kan ook als er nog niets is beoordeeld.
+      beoordeling: rustOp.beoordeling === 0 ? null : rustOp.beoordeling,
       berekening: rustOp.berekening,
       feit: rustOp.feit,
       weigert_om_drempel: keuzes.weigertOmDrempel,

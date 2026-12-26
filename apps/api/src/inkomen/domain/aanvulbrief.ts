@@ -36,7 +36,8 @@ function uitlegBij(soort: Inkomensdocumentsoort, maand: string): string {
 export const uitlegVanStuk = (soort: Inkomensdocumentsoort, aangevraagdOp: Kalenderdatum): string =>
   uitlegBij(soort, formatteerLang(inkomensmaand(aangevraagdOp)).replace(/^\d+ /, ''));
 
-const NAAM: Readonly<Record<Exclude<Inkomensdocumentsoort, 'besluit van de Raad'>, string>> = {
+/** Hoe een stuk heet in een brief; het besluit van de Raad heeft een eigen zin. */
+export const STUK_IN_DE_BRIEF: Readonly<Record<Exclude<Inkomensdocumentsoort, 'besluit van de Raad'>, string>> = {
   'bewijs van inkomen': 'uw bewijs van inkomen',
   'nota van de advocaat': 'de nota van uw advocaat',
 };
@@ -45,7 +46,7 @@ export function schrijfAanvulbrief(
   { stukken, gevraagdOp, uiterlijk }: Pick<Aanvulverzoek, 'stukken' | 'gevraagdOp' | 'uiterlijk'>,
   aangevraagdOp: Kalenderdatum,
 ): Aanvulbrief {
-  const anders = stukken.flatMap((soort) => (soort === 'besluit van de Raad' ? [] : NAAM[soort]));
+  const anders = stukken.flatMap((soort) => (soort === 'besluit van de Raad' ? [] : STUK_IN_DE_BRIEF[soort]));
   return {
     regel: 'R-063',
     gevraagdOp,

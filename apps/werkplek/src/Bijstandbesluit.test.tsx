@@ -9,12 +9,15 @@ import {
   besluitInConcept,
   besluitMetAfwijking,
   besluitMetDrempelkeuze,
+  besluitNietBehandelen,
   besluitNogTeVersturen,
+  besluitStukkenUitgebleven,
   besluitTeruggestuurd,
   besluitVerouderd,
   besluitVerstuurd,
   besluitZonderBerekening,
   besluitZonderOndertekening,
+  nietBehandelenNogTeVersturen,
   nogGeenBesluit,
 } from './voorbeelden/bijstandsbesluit';
 import { werkvoorraadMetBesluiten } from './voorbeelden/bijstandswerkvoorraad';
@@ -84,6 +87,7 @@ describe('voorbereiden (R-068)', () => {
         versie: 0,
         rustOp: nogGeenBesluit.rustOp,
         motivering: '',
+        nietBehandelen: false,
         weigertOmDrempel: null,
         afwijking: null,
         aanbieden: false,
@@ -196,6 +200,54 @@ describe('voorbereiden (R-068)', () => {
     bff.routes[BESLUIT] = () => ({ status: 404 });
     open();
     expect((await screen.findByRole('alert')).textContent).toMatch(/niet gevonden of niet aan jou toegewezen/);
+  });
+});
+
+describe('V-I28: niet behandelen als gevraagde stukken niet kwamen (R-063; Awb 4:5)', () => {
+  const KEUZE = 'De gemeente behandelt deze aanvraag niet';
+
+  it('zonder beoordeling is dit het enige besluit dat kan, en de consulent kiest het zelf', async () => {
+    bff.routes[OPSLAAN] = ok(besluitNietBehandelen);
+    await openMet(besluitStukkenUitgebleven);
+    expect(screen.getByText(/Bewijs van inkomen ontbreekt.*24 februari 2027.*uiterlijk op 24 maart 2027/)).toBeTruthy();
+    expect((screen.getByRole('checkbox', { name: KEUZE }) as HTMLInputElement).checked).toBe(false);
+    // Zolang de consulent het niet kiest, is er geen voorstel en niets op te slaan.
+    expect(screen.getByRole('link', { name: 'Naar de beoordeling' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /opslaan|aanbieden/ })).toBeNull();
+
+    fireEvent.click(screen.getByRole('checkbox', { name: KEUZE }));
+    expect(bij('Voorstel')).toBe('Niet behandelen: bewijs van inkomen ontbreekt');
+    vul('Motivering', 'Zonder dit bewijs is er niets te berekenen.');
+    klik('Ter vaststelling aanbieden');
+    expect(await screen.findByText('Het besluit is aangeboden. Een ander stelt het vast.')).toBeTruthy();
+    expect(lichamen(OPSLAAN)).toMatchObject([
+      { rustOp: besluitStukkenUitgebleven.rustOp, nietBehandelen: true, weigertOmDrempel: null, afwijking: null },
+    ]);
+    expect(
+      brief().getByText(/^Wij behandelen uw aanvraag van 8 februari 2027 om bijzondere bijstand niet/),
+    ).toBeTruthy();
+    expect(brief().getByText(/uw bewijs van inkomen niet gekregen/)).toBeTruthy();
+  });
+
+  it('is er wel een voorstel, dan vervallen de keuzes daarbij zolang niet behandelen aan staat', async () => {
+    bff.routes[OPSLAAN] = ok(besluitNietBehandelen);
+    const { kanNietBehandelen } = besluitStukkenUitgebleven;
+    await openMet({ ...besluitMetDrempelkeuze, kanNietBehandelen });
+    fireEvent.click(screen.getByRole('radio', { name: 'Ja, weigeren' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: KEUZE }));
+    expect(screen.queryByRole('radio')).toBeNull();
+    klik('Concept opslaan');
+    await waitFor(() => expect(lichamen(OPSLAAN)).toMatchObject([{ nietBehandelen: true, weigertOmDrempel: null }]));
+  });
+
+  it('per post staat erbij tot en met wanneer het besluit bekend moet zijn', async () => {
+    await openMet(nietBehandelenNogTeVersturen);
+    expect(screen.getByText('Verstuur deze brief uiterlijk op 24 maart 2027.')).toBeTruthy();
+  });
+
+  it('bij een gewoon besluit staat dat er niet', async () => {
+    await openMet(besluitNogTeVersturen);
+    expect(screen.queryByText(/Verstuur deze brief uiterlijk/)).toBeNull();
   });
 });
 

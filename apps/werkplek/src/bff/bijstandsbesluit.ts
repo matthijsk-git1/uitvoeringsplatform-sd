@@ -2,7 +2,13 @@ import { z } from 'zod';
 import { json } from './basis';
 import { antwoordenSchema, bijstandsberekeningSchema } from './bijstandsbeoordeling';
 import { type Handeling, stuurHandeling } from './handeling';
-import { BESLUITSTANDEN, bijstandsaanvraagPad, bijstandszaakSchema, centenSchema } from './inkomen';
+import {
+  BESLUITSTANDEN,
+  bijstandsaanvraagPad,
+  bijstandszaakSchema,
+  centenSchema,
+  documentsoortSchema,
+} from './inkomen';
 import { haal } from '../sessie';
 
 // Het besluit over bijzondere bijstand voorbereiden, vaststellen en versturen (R-068 van inkomen, ADR-0047). De schema's volgen precies de vaste velden van
@@ -28,6 +34,8 @@ export const MAX_TERUGSTUURREDEN = 2_000;
 
 const toekenning = { soort: z.literal('toekenning'), bedrag: centenSchema };
 const afwijzing = { soort: z.literal('afwijzing'), grond: z.enum(AFWIJZINGSGRONDEN) };
+/** Gevraagde stukken kwamen niet: de gemeente beslist niet op de aanvraag zelf (R-063; Awb 4:5). */
+const nietBehandelen = { soort: z.literal('niet behandelen'), stukken: z.array(documentsoortSchema) };
 const ruimte = {
   /** De consulent kiest of de gemeente om het drempelbedrag weigert (R-066). */
   drempelkeuze: z.boolean(),
@@ -43,7 +51,11 @@ const voorstelSchema = z.discriminatedUnion('soort', [
 const tekst = {
   sjabloonversie: z.string(),
   aanvraagdatum: z.string(),
-  kern: z.discriminatedUnion('soort', [z.object(toekenning).strict(), z.object(afwijzing).strict()]),
+  kern: z.discriminatedUnion('soort', [
+    z.object(toekenning).strict(),
+    z.object(afwijzing).strict(),
+    z.object(nietBehandelen).strict(),
+  ]),
   besluit: z.string(),
   motivering: z.string(),
   afwijking: z.string().nullable(),
@@ -71,10 +83,22 @@ export const bijstandsbesluitSchema = z
     versie: z.number().int().nonnegative(),
     opgeslagenOp: z.string().nullable(),
     motivering: z.string(),
+    nietBehandelen: z.boolean(),
     /** Null als er niets te kiezen is, of de consulent nog niet koos. */
     weigertOmDrempel: z.boolean().nullable(),
     afwijking: z.object({ bedrag: centenSchema, reden: z.string() }).strict().nullable(),
     voorstel: voorstelSchema,
+    /** Niet behandelen kan, want deze stukken kwamen niet; null als dat niet kan. */
+    kanNietBehandelen: z
+      .object({
+        stukken: z.array(documentsoortSchema),
+        gevraagdOp: z.string(),
+        uiterlijk: z.string(),
+        /** De laatste dag om zo'n besluit bekend te maken. */
+        bekendTotEnMet: z.string(),
+      })
+      .strict()
+      .nullable(),
     /** Waar het voorstel op rust; gaat bij het opslaan ongewijzigd terug. */
     rustOp: z
       .object({
@@ -119,7 +143,7 @@ export async function haalBijstandsbesluit(aanvraag: string): Promise<Bijstandsb
 /** Een nieuwe versie, en met `aanbieden` meteen ter vaststelling. `gezien` is het besluit dat op het scherm staat. */
 export const slaBijstandsbesluitOp = (
   gezien: Pick<Bijstandsbesluit, 'aanvraag' | 'versie' | 'rustOp'>,
-  keuzes: Pick<Bijstandsbesluit, 'motivering' | 'weigertOmDrempel' | 'afwijking'>,
+  keuzes: Pick<Bijstandsbesluit, 'motivering' | 'nietBehandelen' | 'weigertOmDrempel' | 'afwijking'>,
   aanbieden: boolean,
 ): Promise<Handeling<Bijstandsbesluit>> =>
   stuurHandeling(
@@ -154,6 +178,8 @@ export const terVaststellingSchema = inDeLijstSchema
     berekening: bijstandsberekeningSchema.nullable(),
     documenten: bijstandszaakSchema.shape.documenten,
     eerstLatenReageren: z.boolean(),
+    /** Bij niet behandelen: de laatste dag om het besluit bekend te maken. Anders null. */
+    bekendTotEnMet: z.string().nullable(),
     kanaal: z.enum(BEKENDMAKINGSKANALEN),
     /** Wie voorbereidde, besluit nooit zelf. */
     houdtTegen: z.literal('eigen zaak').nullable(),

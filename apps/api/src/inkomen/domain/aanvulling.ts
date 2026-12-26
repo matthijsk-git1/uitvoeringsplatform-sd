@@ -80,6 +80,37 @@ export function standVanDeAanvulling({ verzoek, ontvangen }: Aanvulling, vandaag
   };
 }
 
+/** Waarom de gemeente kan besluiten de aanvraag niet te behandelen, en tot en met wanneer. */
+export interface NietBehandelen {
+  /** De stukken waar ze om vroeg en die er niet zijn, zonder het besluit van de Raad. */
+  readonly stukken: readonly Inkomensdocumentsoort[];
+  readonly gevraagdOp: Kalenderdatum;
+  /** De laatste dag om aan te vullen. */
+  readonly uiterlijk: Kalenderdatum;
+  /** De laatste dag om zo'n besluit bekend te maken. */
+  readonly bekendTotEnMet: Kalenderdatum;
+}
+
+const WEKEN_OM_NIET_TE_BEHANDELEN = 4;
+
+/**
+ * Of de gemeente op deze dag kan besluiten de aanvraag niet te behandelen; null als dat niet kan.
+ * - B-007 art. 4:5 lid 1 onder c [F]: er zijn te weinig gegevens, en de inwoner kreeg een termijn om aan te vullen. Lid 4 [F]: het besluit is bekend binnen
+ *   vier weken na die termijn. Daarna beslist de gemeente op de aanvraag zelf [P].
+ * - Nooit omdat het besluit van de Raad er niet is: dan heeft de Raad misschien nog niet beslist [P] (V-I25).
+ * - Kwam een stuk te laat maar is het er wel, dan telt het mee [P].
+ */
+export function nietBehandelenOp(aanvulling: Aanvulling | undefined, dag: Kalenderdatum): NietBehandelen | null {
+  if (aanvulling === undefined) return null;
+  const { gevraagdOp, uiterlijk } = aanvulling.verzoek;
+  const bekendTotEnMet = plusDagen(uiterlijk, 7 * WEKEN_OM_NIET_TE_BEHANDELEN);
+  if (dag <= uiterlijk || dag > bekendTotEnMet) return null;
+  const stukken = standVanDeAanvulling(aanvulling, dag).stukken.flatMap(({ soort, ontvangenOp }) =>
+    ontvangenOp === null && soort !== 'besluit van de Raad' ? [soort] : [],
+  );
+  return stukken.length === 0 ? null : { stukken, gevraagdOp, uiterlijk, bekendTotEnMet };
+}
+
 export type Beslissing = Pick<Beslistermijn, 'einddatum' | 'uitleg' | 'staatStil'>;
 
 /** Tot wanneer de gemeente beslist, met de dagen waarop ze op stukken wachtte. */

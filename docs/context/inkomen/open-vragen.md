@@ -1,7 +1,9 @@
 # Open vragen: inkomen
 
-Alle vragen zijn [Q], tot een deskundige ze beantwoordt. De kolom "Voorstel" zegt wat de ontwerpstukken nu aannemen [P]. Ze komt uit de antwoordvoorstellen van Matthijs
-van 2026-12-26, nagelezen bij de bronnen. "Zekerheid" is hoog als een wet, rechter of officiële instantie het zegt, middel als het daaruit is afgeleid, en laag als er geen bron is
+**Matthijs koos op 2026-12-26 alle voorstellen hieronder als uitgangspunt voor het ontwerp** [P]. Dat is een productkeuze en geen antwoord van een deskundige: elke vraag blijft [Q] tot de
+deskundige haar bevestigt. Zegt die iets anders, dan passen we het ontwerp aan. Het is ook geen besluit om te bouwen.
+
+De kolom "Voorstel" zegt wat de ontwerpstukken aannemen, nagelezen bij de bronnen. "Zekerheid" is hoog als een wet, rechter of officiële instantie het zegt, middel als het daaruit is afgeleid, en laag als er geen bron is
 gevonden. "Houdt tegen" zegt wat er niet kan voordat er een antwoord is. De nummers staan ook in `regels.md`.
 
 **Eerst naar de jurist:** J1, J5, J7, J8, J12 en J15. Daar is de bron het dunst, of verandert een ander antwoord het meest.
@@ -41,7 +43,7 @@ eigen bijdrage van aanvraag 1 naar € 196,00, dan had die maar € 196,00 verbr
 | U1 | Klopt de volgorde van werken, en welke stukken vraagt een consulent hier echt? | Ja, R-063. Standaard twee stukken: het besluit van de Raad en een bewijs van inkomen. De nota alleen bij twijfel | Middel | schermen |
 | U2 | Van wie krijgt de inwoner het te veel betaalde in de praktijk terug, van de Raad of van de advocaat, en hoe komt de gemeente dat te weten? | Van de Raad (B-095); de advocaat kan ook. De inwoner meldt het, en de toekenningsbrief vraagt daarom | Middel | R-064, R-070 |
 | U3 | Welk inkomen telt voor draagkracht: netto, met vakantietoeslag, en over welke maand? | Netto met vakantietoeslag, over de maand vóór de aanvraag; bij wisselend inkomen het gemiddelde van drie maanden | Middel | R-065 |
-| U4 | Hoe telt draagkracht die in dezelfde periode al voor andere kosten is gebruikt? En telt een weigering wegens het drempelbedrag ook als verbruik? | Eén draagkracht per periode, min wat is verbruikt. Verbruik buiten het systeem vult de consulent in. Over de drempel is er nog geen voorstel | Middel | R-065, ADR-0048 |
+| U4 | Hoe telt draagkracht die in dezelfde periode al voor andere kosten is gebruikt? En telt een weigering wegens het drempelbedrag ook als verbruik? | Eén draagkracht per periode, min wat is verbruikt. Verbruik buiten het systeem vult de consulent in. Over de drempel is er nog geen voorstel, dus ook geen keuze | Middel | R-065, ADR-0048 |
 | U5 | Hoe wordt er in de praktijk afgerond, en waarop berust dat? | Eén keer, aan het eind, naar beneden op hele centen. Laat de gemeente het in haar beleid zetten | Laag | R-067 |
 | U6 | Komt een lagere eigen bijdrage achteraf vaak genoeg voor om er een route op te bouwen? | Vaak waarschijnlijk niet. Als bewijs voor het tweede besluit is het genoeg | Middel | IB1 |
 
@@ -66,7 +68,7 @@ eigen bijdrage van aanvraag 1 naar € 196,00, dan had die maar € 196,00 verbr
 | # | Vraag | Voorstel | Zekerheid | Houdt tegen |
 | --- | --- | --- | --- | --- |
 | F1 | Welke scheiding tussen voorbereiden, vaststellen en vrijgeven is nodig, en vanaf welk bedrag? In de gelezen wetten is geen vierogenplicht voor bijstand gevonden | Drie personen, bij elk bedrag. Vrijgeven kan voor een hele run tegelijk | Middel | R-068, R-069 |
-| F2 | Wat levert een financieel systeem terug: aangenomen, uitgevoerd, geweigerd, teruggeboekt, en op welk moment? | De standen van R-069, met `teruggeboekt`. Wat het pakket van een gemeente doorgeeft, is niet bekend | Middel | ADR-0049 |
+| F2 | Wat levert een financieel systeem terug: aangenomen, uitgevoerd, geweigerd, teruggeboekt, en op welk moment? | De standen van R-069, met `teruggeboekt`. Wat het pakket van een gemeente doorgeeft, en of het bij een weigering een reden noemt, is niet bekend | Middel | ADR-0049 |
 | F3 | Herkent het financiële systeem een dubbel kenmerk, en hoe lang? | Wij rekenen er niet op. Het kenmerk is hoogstens 35 tekens (B-099) | Middel | ADR-0049 |
 | F4 | Welke aansluiting wil een controller zien: per dag, per run of per maand? | Per dag en per run, aantal en totaal, met een maandtotaal voor het grootboek. Terugboekingen apart | Laag | ADR-0049 |
 | F5 | Is deze bijstand belast, en wie draagt dan af (B-073 art. 35 lid 8)? | Nee, eenmalige bijzondere bijstand is onbelast (B-100, uitgave 2024). De uitgave van 2027 nog nalezen | Hoog | echte betalingen |

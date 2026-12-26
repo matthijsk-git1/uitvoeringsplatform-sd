@@ -13,7 +13,7 @@ vanaf 2027-01-01, met synthetische gegevens.
 | --- | --- |
 | `regels.md` | De regels R-060 tot en met R-072. R-050 tot en met R-059 zijn vrijgelaten voor het lopende werk aan Wmo en Jeugd |
 | `woordenlijst.md` | De begrippen, met de namen die de code straks kan gebruiken |
-| `wacht-op-plan/` | De concept-cases V-I1 tot en met V-I26, met rekenvoorbeelden; geen golden cases |
+| `wacht-op-plan/` | De concept-cases V-I1 tot en met V-I27, met rekenvoorbeelden; geen golden cases |
 | `open-vragen.md` | De vragen per deskundige, met een voorstel, hoe zeker dat is en wat de vraag tegenhoudt |
 
 De bronnen staan in `docs/bronnen/bronregister.md` (B-073 tot en met B-087, B-090 tot en met B-100, en aanvullingen op B-007 en B-052).
@@ -26,7 +26,7 @@ invordering en beslag, een voorschot (B-073 art. 52 lid 3), Suwinet en andere br
 
 ## Hoe verder
 
-1. Matthijs kiest over de beslispunten IB1 tot en met IB8 in het plan.
+1. Matthijs koos over de beslispunten IB1 tot en met IB8 in het plan (2026-12-24), en koos de voorstellen in `open-vragen.md` als uitgangspunt (2026-12-26).
 2. Een jurist en een uitkeringsadministrateur lezen `regels.md`, de rekenvoorbeelden en de voorstellen in `open-vragen.md` na.
 3. De vier ontwerpvoorstellen zijn uitgewerkt en besloten: ADR-0047 tot en met ADR-0050 (2026-12-24), met aanvullingen op
    de eerste drie (2026-12-26).

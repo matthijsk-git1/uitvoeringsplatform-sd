@@ -12,8 +12,13 @@ import { leeftijdOp, verjaardag } from '../../kalender/domain/leeftijd.js';
 export const LEEFVORMEN = ['alleen', 'met partner', 'met kind', 'met anderen'] as const;
 export type Leefvorm = (typeof LEEFVORMEN)[number];
 
-export type RedenBuitenDeRoute =
-  'niet alleenstaand' | 'jonger dan 21' | 'pensioenleeftijd' | 'leeftijd niet te bepalen';
+export const REDENEN_BUITEN_DE_ROUTE = [
+  'niet alleenstaand',
+  'jonger dan 21',
+  'pensioenleeftijd',
+  'leeftijd niet te bepalen',
+] as const;
+export type RedenBuitenDeRoute = (typeof REDENEN_BUITEN_DE_ROUTE)[number];
 
 export interface Aanvrager {
   readonly leefvorm: Leefvorm;

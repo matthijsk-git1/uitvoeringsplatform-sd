@@ -1,0 +1,194 @@
+import { randomUUID } from 'node:crypto';
+import { type Kysely, sql } from 'kysely';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { Schema } from '../database/schema.js';
+import { DATABASEROLLEN, leesInkomenConfiguratie } from '../gemeente/configuratie.js';
+import { GemeenteDatabases } from '../gemeente/gemeente-databases.js';
+import { alsBrpPersoon } from '../personen/adapters/gesimuleerde-brp.js';
+import { TESTINWONERS } from '../personen/adapters/testinwoners.js';
+import type { Inwoner } from '../personen/application/inwoner.js';
+import { parseBsn } from '../personen/domain/koppelen.js';
+import { vrijeTestnummers } from '../testhulp/bsn.testhulp.js';
+import { TESTTEAM_INKOMEN, zetInkomensteam, zetVermogensgrens } from '../testhulp/inkomen.testhulp.js';
+import { beheerdatabase } from '../testhulp/jeugd.testhulp.js';
+import { InkomensOpslag } from './adapters/database/inkomens-opslag.js';
+import { InkomensaanvraagNietGevonden } from './application/aanvrager.js';
+import { type Aanvraaginvoer, BijstandAanvragen } from './application/bijstand-aanvragen.js';
+import { EigenBijstandsaanvragen } from './application/eigen-bijstandsaanvragen.js';
+import { centen } from './domain/centen.js';
+
+// Bijzondere bijstand aanvragen tegen een echte database, met de rol inkomen_<gemeente> (R-060 tot en met R-062; ADR-0046, ADR-0047, ADR-0050). De
+// klok staat vast op V-I1. Herhaalbaar: elke test neemt een testnummer dat de gemeente nog niet kent (LES-0011).
+const NU = '2027-02-08T09:15:00.000Z';
+let beheer: Kysely<Schema>;
+let databases: GemeenteDatabases;
+let aanvragen: BijstandAanvragen;
+let eigen: EigenBijstandsaanvragen;
+let vrij: string[];
+
+beforeAll(async () => {
+  for (const gemeente of ['vlietdorp', 'heuvelstad']) {
+    const db = beheerdatabase(gemeente);
+    await zetInkomensteam(db);
+    await zetVermogensgrens(db);
+    if (gemeente === 'vlietdorp') beheer = db;
+    else await db.destroy();
+  }
+  databases = new GemeenteDatabases(leesInkomenConfiguratie(process.env));
+  const opslag = new InkomensOpslag(databases);
+  aanvragen = new BijstandAanvragen(
+    opslag,
+    { bevraag: async () => alsBrpPersoon(TESTINWONERS.karolien) },
+    () => NU,
+    randomUUID,
+  );
+  eigen = new EigenBijstandsaanvragen(opslag);
+  const personen = await beheer.selectFrom('persoon').select('bsn').execute();
+  const gebruikt = new Set(personen.map((p) => p.bsn));
+  vrij = vrijeTestnummers().filter((n) => !gebruikt.has(n));
+});
+afterAll(async () => {
+  await databases?.onModuleDestroy();
+  await beheer?.destroy();
+});
+
+const nieuweInwoner = (gemeente = 'vlietdorp'): Inwoner => {
+  const nummer = vrij.pop();
+  if (nummer === undefined) throw new Error('Geen vrij testnummer meer');
+  const [naam] = databases.gemeenten.filter((g) => g === gemeente);
+  if (naam === undefined) throw new Error(`Geen verbinding voor ${gemeente}`);
+  return { id: `sub-${randomUUID()}`, gemeente: naam, rollen: ['inwoner'], bsn: parseBsn(nummer) };
+};
+const invoer = (over: Partial<Aanvraaginvoer> = {}): Aanvraaginvoer => ({
+  leefvorm: 'alleen',
+  maandinkomen: centen(144_805),
+  getoondeGrens: centen(826_500),
+  vermogen: null,
+  rekeningnummer: 'NL91ABNA0417164300',
+  instemmingPortaal: true,
+  ...over,
+});
+
+describe('bijzondere bijstand aanvragen, met de rol inkomen_<gemeente>', () => {
+  it('V-I1: het formulier, de aanvraag en het terugzien', async () => {
+    const nora = nieuweInwoner();
+    expect(await aanvragen.formulier(nora)).toEqual({ inkomensmaand: '2027-01-01', vermogensgrens: 826_500 });
+    const { id, zaaknummer, ontvangstbevestiging } = await aanvragen.vraagAan(nora, invoer());
+    expect(zaaknummer).toMatch(/^\d{4}-\d{6,}$/);
+    expect(ontvangstbevestiging.beslissing.einddatum).toBe('2027-04-05');
+    expect(await eigen.inzien(nora, id)).toMatchObject({
+      zaaknummer,
+      leefvorm: 'alleen',
+      maandinkomen: 144_805,
+      vermogen: null,
+      rekeningnummer: 'NL91ABNA0417164300',
+    });
+    expect((await eigen.bekijk(nora)).map((a) => a.id)).toEqual([id]);
+    expect(
+      await beheer
+        .selectFrom('inkomensaanvraag')
+        .select(['team', 'kostensoort', 'buiten_de_route', 'datum_van_ontvangst'])
+        .where('id', '=', id)
+        .execute(),
+    ).toEqual([
+      {
+        team: TESTTEAM_INKOMEN,
+        kostensoort: 'eigen bijdrage rechtsbijstand',
+        buiten_de_route: [],
+        datum_van_ontvangst: '2027-02-08',
+      },
+    ]);
+    const regels = await beheer
+      .selectFrom('audit')
+      .select('handeling')
+      .where('object_id', '=', id)
+      .orderBy('id')
+      .execute();
+    expect(regels.map((r) => r.handeling)).toEqual(['aanvragen', 'raadplegen', 'raadplegen']);
+  });
+
+  it('V-I16: wie samenwoont, krijgt de reden bij de aanvraag; het vermogen boven de grens blijft bewaard', async () => {
+    const { id } = await aanvragen.vraagAan(
+      nieuweInwoner(),
+      invoer({ leefvorm: 'met partner', vermogen: centen(900_000) }),
+    );
+    const { buiten_de_route } = await beheer
+      .selectFrom('inkomensaanvraag')
+      .select('buiten_de_route')
+      .where('id', '=', id)
+      .executeTakeFirstOrThrow();
+    expect(buiten_de_route).toEqual(['niet alleenstaand']);
+    const feiten = await beheer
+      .selectFrom('inkomensfeit')
+      .select(['soort', 'bedrag', 'getoonde_grens', 'leefvorm', 'geldt_vanaf', 'bekend_op', 'herkomst'])
+      .where('aanvraag', '=', id)
+      .orderBy('volgnummer')
+      .execute();
+    const bekend = { bekend_op: '2027-02-08', herkomst: 'inwoner' };
+    expect(feiten).toEqual([
+      { soort: 'inkomen', bedrag: 144_805, getoonde_grens: null, leefvorm: null, geldt_vanaf: '2027-01-01', ...bekend },
+      {
+        soort: 'vermogen',
+        bedrag: 900_000,
+        getoonde_grens: 826_500,
+        leefvorm: null,
+        geldt_vanaf: '2027-02-08',
+        ...bekend,
+      },
+      {
+        soort: 'leefvorm',
+        bedrag: null,
+        getoonde_grens: null,
+        leefvorm: 'met partner',
+        geldt_vanaf: '2027-02-08',
+        ...bekend,
+      },
+    ]);
+  });
+
+  it('dezelfde inzending vijf keer tegelijk is één aanvraag, met de herhalingen in de audit (ADR-0046)', async () => {
+    const nora = nieuweInwoner();
+    const inzending = randomUUID();
+    const antwoorden = await Promise.all(
+      Array.from({ length: 5 }, () => aanvragen.vraagAan(nora, invoer({ inzending }))),
+    );
+    for (const antwoord of antwoorden) expect(antwoord).toEqual(antwoorden[0]);
+    const id = antwoorden[0]?.id ?? '';
+    expect((await eigen.bekijk(nora)).map((a) => a.id)).toEqual([id]);
+    const regels = await beheer.selectFrom('audit').select('handeling').where('object_id', '=', id).execute();
+    expect(regels.map((r) => r.handeling).sort()).toEqual([
+      'aanvragen',
+      ...Array<string>(4).fill('aanvragen herhaald'),
+      'raadplegen',
+    ]);
+  });
+
+  it('een ander in dezelfde gemeente en dezelfde persoon in een andere gemeente zien haar niet (V-I14, punt 2)', async () => {
+    const nora = nieuweInwoner();
+    const { id } = await aanvragen.vraagAan(nora, invoer());
+    const elders = { ...nora, gemeente: nieuweInwoner('heuvelstad').gemeente };
+    for (const wie of [nieuweInwoner(), elders]) {
+      await expect(eigen.inzien(wie, id)).rejects.toEqual(new InkomensaanvraagNietGevonden());
+      expect(await eigen.bekijk(wie)).toEqual([]);
+    }
+  });
+
+  it('elke andere databaserol ziet geen aanvraag en geen auditregel ervan (V-I14, punt 1 en 3)', async () => {
+    const { id } = await aanvragen.vraagAan(nieuweInwoner(), invoer());
+    for (const rol of DATABASEROLLEN) {
+      const regels = await beheer.transaction().execute(async (trx) => {
+        await sql`set local role ${sql.id(`${rol}_vlietdorp`)}`.execute(trx); // nosemgrep: scripts.ci.semgrep.regels.kysely-sql-zonder-parameters -- vaste rolnaam uit deze test
+        // De andere rollen lezen de audit niet of maar deels: `migratie-0086.integratie.test.ts`.
+        if (!['app', 'inkomen'].includes(rol)) return [];
+        return trx.selectFrom('audit').select('handeling').where('object_id', '=', id).execute();
+      });
+      expect(regels, rol).toHaveLength(rol === 'inkomen' ? 1 : 0);
+      const lezen = beheer.transaction().execute(async (trx) => {
+        await sql`set local role ${sql.id(`${rol}_vlietdorp`)}`.execute(trx); // nosemgrep: scripts.ci.semgrep.regels.kysely-sql-zonder-parameters -- vaste rolnaam uit deze test
+        return trx.selectFrom('inkomensaanvraag').select('id').where('id', '=', id).execute();
+      });
+      if (rol === 'inkomen') expect(await lezen).toEqual([{ id }]);
+      else await expect(lezen, rol).rejects.toThrow('permission denied');
+    }
+  });
+});

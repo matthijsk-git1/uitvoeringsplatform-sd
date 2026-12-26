@@ -117,6 +117,8 @@ Een bron zonder datum van verificatie geldt als niet geverifieerd.
 | B-100 | Belastingdienst, Rekenregels en handleiding loonbelasting/premie volksverzekeringen en Zvw over bijstand 2024 | [download.belastingdienst.nl](https://download.belastingdienst.nl/belastingdienst/docs/rekenregels_bijstandsuitkeringen_2024_lh411z41fd.pdf) | Uitgave voor 2024 | 2026-12-26 | Gelezen: par. 2.2 en 2.3. Voor echte betalingen in 2027 is de uitgave van dat jaar nodig |
 | B-101 | Mededeling van de pensioengerechtigde leeftijd in 2027 (AOW art. 7a), Stcrt. 2021, 46409 | [stcrt-2021-46409](https://zoek.officielebekendmakingen.nl/stcrt-2021-46409.html) | Mededeling van 2021-11-05, voor 2027 | 2026-12-26 | Gelezen in de pdf: de bekendmaking en het begin van de toelichting |
 | B-102 | Mededeling van de pensioengerechtigde leeftijd in 2028 (AOW art. 7a), Stcrt. 2022, 30748 | [stcrt-2022-30748](https://zoek.officielebekendmakingen.nl/stcrt-2022-30748.html) | Mededeling van 2022-11-09, voor 2028 | 2026-12-26 | Gelezen: de bekendmaking en de toelichting |
+| B-103 | Verordening (EU) nr. 260/2012 (technische en bedrijfsmatige vereisten voor overmakingen in euro), PbEU L 94 van 30 maart 2012, blz. 22 | [CELEX 32012R0260](https://publications.europa.eu/resource/celex/32012R0260) | De tekst van 2012, zoals gepubliceerd; latere wijzigingen niet gelezen | 2026-12-26 | Gelezen: art. 2 onder 15, art. 9 en punt 1 onder a van de bijlage |
+| B-104 | SWIFT, IBAN Registry, release 36 (SWIFT houdt voor ISO 13616 het register bij) | [kopie van de Banco de Guatemala](https://www.banguat.gob.gt/sites/default/files/banguat/publica/spagos/IBAN_Registry_June_2012_GT1.pdf); swift.com liet zich niet lezen | Release van juni 2012, niet de nieuwste | 2026-12-26 | Gelezen: de algemene opbouw en het deel over Nederland |
 
 ## Interne bronnen
 
@@ -328,3 +330,5 @@ Niet gevonden (Copilot, 2026-10-20). In de geraadpleegde documentatie stond niet
 | B-100 | Par. 2.2 en 2.3 | Eenmalige bijzondere bijstand is onbelast. Periodieke is dat ook, als ze bedoeld is voor bepaalde noodzakelijke kosten | `docs/context/inkomen/regels.md` (R-069) |
 | B-101 | De bekendmaking | De pensioenleeftijd in 2027 is 67 jaar | `docs/context/inkomen/regels.md` (R-062) |
 | B-102 | De bekendmaking | De pensioenleeftijd in 2028 is 67 jaar en drie maanden | `docs/context/inkomen/regels.md` (R-062) |
+| B-103 | Art. 2 onder 15, art. 9 en bijlage, punt 1 onder a | Een rekening in euro's heeft een IBAN. Wie betaalt, bepaalt niet in welke lidstaat de rekening is | `docs/context/inkomen/regels.md` (R-060) |
+| B-104 | De algemene opbouw en het deel over Nederland | Het controlegetal volgt modulo 97; een Nederlands nummer is 18 tekens: NL, twee cijfers, vier letters en tien cijfers | `docs/context/inkomen/regels.md` (R-060) |

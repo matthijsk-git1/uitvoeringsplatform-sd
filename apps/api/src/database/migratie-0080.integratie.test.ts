@@ -1,8 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { type Kysely, sql, type Transaction } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { maakInkomenLeeg } from '../testhulp/inkomen.testhulp.js';
 import { beheerdatabase } from '../testhulp/jeugd.testhulp.js';
 import * as m0080 from './migraties/0080-zaaknummer.js';
+import * as m0089 from './migraties/0089-inkomensaanvraag.js';
 import type { Schema } from './schema.js';
 
 // Migratie 0080 (R-051; ADR-0024, aanvulling 2026-12-25; AUD-019): elke zaak krijgt een kort nummer uit één reeks voor Wmo en Jeugd. Als
@@ -24,6 +26,12 @@ class TerugDraaien extends Error {}
 async function inTerugdraaiendeTransactie(stappen: (trx: Transaction<Schema>) => Promise<void>): Promise<void> {
   await expect(
     db.transaction().execute(async (trx) => {
+      // Deze test kan als eerste lopen (LES-0011): dan is er nog geen Jeugdteam.
+      await trx
+        .insertInto('team')
+        .values({ id: 'jeugd', naam: 'Synthetisch Jeugdteam', domein: 'jeugd' })
+        .onConflict((c) => c.doNothing())
+        .execute();
       await stappen(trx);
       throw new TerugDraaien();
     }),
@@ -119,6 +127,9 @@ describe('migratie 0080: het zaaknummer', () => {
 
   it('een zaak van vóór de migratie krijgt een nummer op volgorde van ontvangst, met het jaar van ontvangst', async () => {
     await inTerugdraaiendeTransactie(async (trx) => {
+      // Een aanvraag van Inkomen neemt haar nummer uit dezelfde reeks (migratie 0089).
+      await maakInkomenLeeg(trx);
+      await m0089.down(trx);
       await m0080.down(trx);
       await m0080.down(trx);
       await voegToe(trx, 'melding', `${M}-laat`, '1999-03-02');

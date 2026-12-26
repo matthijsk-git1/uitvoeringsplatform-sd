@@ -1,0 +1,241 @@
+import type { Transaction } from 'kysely';
+import { auditrij } from '../../../audit/audittrail.js';
+import { vertaalLockTimeout } from '../../../bezet/lock-timeout.js';
+import type { Schema } from '../../../database/schema.js';
+import type { GemeenteId } from '../../../gemeente/gemeente.js';
+import type { GemeenteDatabases } from '../../../gemeente/gemeente-databases.js';
+import { isDubbeleInzending } from '../../../inzending/dubbele-inzending.js';
+import { InzendingBestaatAl } from '../../../inzending/inzending.js';
+import { kalenderdatum } from '../../../kalender/domain/kalenderdatum.js';
+import { isDubbelBsn, personenopslagIn } from '../../../personen/adapters/database/personen-opslag.js';
+import { BsnBestaatAl } from '../../../personen/application/personenopslag.js';
+import type { Inkomensaanvraag, Inkomensopslag, Inkomenstransacties } from '../../application/inkomensopslag.js';
+import { type Centen, centen } from '../../domain/centen.js';
+import type { Feitwaarde, Inkomensfeit } from '../../domain/inkomensfeit.js';
+import { leesRekeningnummer } from '../../domain/rekeningnummer.js';
+import { LEEFVORMEN, REDENEN_BUITEN_DE_ROUTE } from '../../domain/route.js';
+import { leesParameters } from './parameters.js';
+
+// De tabellen van Inkomen (migratie 0089; ADR-0047, ADR-0050) in één transactie per gemeente, met de rol inkomen_<gemeente>. Alleen lezen en
+// toevoegen. De personen gaan via hun eigen poort.
+
+/** De waarde uit de vaste lijst; de database bewaakt dezelfde lijst met een check. */
+function uitLijst<T extends string>(lijst: readonly T[], waarde: string | null): T {
+  const gevonden = lijst.find((w) => w === waarde);
+  if (gevonden === undefined) throw new Error('Onbekende waarde in een tabel van Inkomen');
+  return gevonden;
+}
+
+const bedragUit = (waarde: number | null): Centen => {
+  if (waarde === null) throw new Error('Bij een feit van Inkomen ontbreekt een bedrag');
+  return centen(waarde);
+};
+
+const aanvragen = (trx: Transaction<Schema>) =>
+  trx
+    .selectFrom('inkomensaanvraag')
+    .select([
+      'id',
+      'zaaknummer',
+      'team',
+      'ontvangen_op',
+      'datum_van_ontvangst',
+      'persoon',
+      'buiten_de_route',
+      'instemming_portaal_op',
+    ]);
+
+type Aanvraagrij = Awaited<ReturnType<ReturnType<typeof aanvragen>['execute']>>[number];
+
+const aanvraagUit = (rij: Aanvraagrij): Inkomensaanvraag => ({
+  id: rij.id,
+  zaaknummer: rij.zaaknummer,
+  team: rij.team,
+  ontvangenOp: rij.ontvangen_op.toISOString(),
+  datumVanOntvangst: kalenderdatum(rij.datum_van_ontvangst),
+  persoon: rij.persoon,
+  buitenDeRoute: rij.buiten_de_route.map((reden) => uitLijst(REDENEN_BUITEN_DE_ROUTE, reden)),
+  instemmingPortaalOp: rij.instemming_portaal_op?.toISOString() ?? null,
+});
+
+/** De kolommen die per soort feit verschillen. */
+const kolommenVan = (waarde: Feitwaarde) => ({
+  soort: waarde.soort,
+  bedrag: waarde.soort === 'leefvorm' ? null : waarde.bedrag,
+  getoonde_grens: waarde.soort === 'vermogen' ? waarde.getoondeGrens : null,
+  leefvorm: waarde.soort === 'leefvorm' ? waarde.leefvorm : null,
+});
+
+function waardeUit(rij: {
+  soort: string;
+  bedrag: number | null;
+  getoonde_grens: number | null;
+  leefvorm: string | null;
+}): Feitwaarde {
+  switch (rij.soort) {
+    case 'eigen bijdrage':
+    case 'inkomen':
+      return { soort: rij.soort, bedrag: bedragUit(rij.bedrag) };
+    case 'vermogen':
+      return {
+        soort: rij.soort,
+        getoondeGrens: bedragUit(rij.getoonde_grens),
+        bedrag: rij.bedrag === null ? null : centen(rij.bedrag),
+      };
+    case 'leefvorm':
+      return { soort: rij.soort, leefvorm: uitLijst(LEEFVORMEN, rij.leefvorm) };
+    default:
+      throw new Error('Onbekende soort feit in een tabel van Inkomen');
+  }
+}
+
+async function leesFeiten(trx: Transaction<Schema>, aanvraag: string): Promise<readonly Inkomensfeit[]> {
+  const rijen = await trx
+    .selectFrom('inkomensfeit')
+    .select(['volgnummer', 'soort', 'bedrag', 'getoonde_grens', 'leefvorm', 'geldt_vanaf', 'bekend_op', 'vervangt'])
+    .where('aanvraag', '=', aanvraag)
+    .orderBy('volgnummer')
+    .execute();
+  return rijen.map((rij) => ({
+    ...waardeUit(rij),
+    volgnummer: rij.volgnummer,
+    geldtVanaf: kalenderdatum(rij.geldt_vanaf),
+    bekendOp: kalenderdatum(rij.bekend_op),
+    vervangt: rij.vervangt,
+  }));
+}
+
+function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Inkomensopslag {
+  return {
+    personen: personenopslagIn(trx),
+    // Alleen een team van Inkomen telt (R-072); de database bewaakt dat ook (migratie 0087).
+    inkomensteam: async () =>
+      (
+        await trx
+          .selectFrom('gemeente_instelling as i')
+          .innerJoin('team as t', 't.id', 'i.inkomensteam')
+          .select('t.id')
+          .where('t.domein', '=', 'inkomen')
+          .executeTakeFirst()
+      )?.id,
+    parameters: () => leesParameters(trx),
+    voegAanvraagToe: async (a) => {
+      const { zaaknummer } = await trx
+        .insertInto('inkomensaanvraag')
+        .values({
+          id: a.id,
+          team: a.team,
+          weg: 'portaal',
+          kostensoort: 'eigen bijdrage rechtsbijstand',
+          ontvangen_op: a.ontvangenOp,
+          datum_van_ontvangst: a.datumVanOntvangst,
+          persoon: a.persoon,
+          koppelgrond: a.grond,
+          koppelherkomst: a.koppelherkomst,
+          buiten_de_route: [...a.buitenDeRoute],
+          instemming_portaal_op: a.instemmingPortaalOp,
+          inzending: a.inzending ?? null,
+        })
+        .returning('zaaknummer')
+        .executeTakeFirstOrThrow();
+      return zaaknummer;
+    },
+    voegFeitenToe: async (v, feiten) => {
+      await trx
+        .insertInto('inkomensfeit')
+        .values(
+          feiten.map((feit) => ({
+            aanvraag: v.aanvraag,
+            volgnummer: feit.volgnummer,
+            ...kolommenVan(feit),
+            geldt_vanaf: feit.geldtVanaf,
+            bekend_op: feit.bekendOp,
+            vervangt: feit.vervangt,
+            herkomst: v.herkomst,
+            vastgelegd_door: v.door,
+            vastgelegd_op: v.op,
+          })),
+        )
+        .execute();
+    },
+    voegRekeningnummerToe: async (v, volgnummer, rekeningnummer) => {
+      await trx
+        .insertInto('inkomensrekening')
+        .values({
+          aanvraag: v.aanvraag,
+          volgnummer,
+          rekeningnummer,
+          herkomst: v.herkomst,
+          vastgelegd_door: v.door,
+          vastgelegd_op: v.op,
+        })
+        .execute();
+    },
+    aanvraagBijInzending: async (inzending) => {
+      const rij = await aanvragen(trx).where('inzending', '=', inzending).executeTakeFirst();
+      return rij && aanvraagUit(rij);
+    },
+    aanvraag: async (id) => {
+      const rij = await aanvragen(trx).where('id', '=', id).executeTakeFirst();
+      return rij && aanvraagUit(rij);
+    },
+    aanvragenVan: async (persoon) =>
+      (await aanvragen(trx).where('persoon', '=', persoon).orderBy('ontvangen_op', 'desc').orderBy('id').execute()).map(
+        aanvraagUit,
+      ),
+    feiten: (aanvraag) => leesFeiten(trx, aanvraag),
+    rekeningnummers: async (aanvraag) =>
+      (
+        await trx
+          .selectFrom('inkomensrekening')
+          .select('rekeningnummer')
+          .where('aanvraag', '=', aanvraag)
+          .orderBy('volgnummer')
+          .execute()
+      ).map((rij) => {
+        const nummer = leesRekeningnummer(rij.rekeningnummer);
+        if (nummer === null) throw new Error('Een rekeningnummer in de database klopt niet');
+        return nummer;
+      }),
+    schrijfAudit: async (regel) => {
+      await trx.insertInto('audit').values(auditrij(gemeente, regel)).execute();
+    },
+  };
+}
+
+/**
+ * Geen databasefout doorgeven: het detail kan de rij noemen, met een BSN, een bedrag of een rekeningnummer (R-072). Daarom ook geen `cause`.
+ * Een lock die te lang wacht wordt `MeldingBezet`, een dubbel BSN `BsnBestaatAl`, een dubbele sleutel `InzendingBestaatAl`.
+ */
+async function zonderDatabasefout<T>(werk: () => Promise<T>): Promise<T> {
+  try {
+    return await vertaalLockTimeout(werk);
+  } catch (fout) {
+    if (isDubbelBsn(fout)) throw new BsnBestaatAl();
+    if (isDubbeleInzending(fout, 'inkomensaanvraag')) throw new InzendingBestaatAl();
+    if (typeof fout === 'object' && fout !== null && 'code' in fout && 'severity' in fout) {
+      const { code, constraint } = fout as { code?: unknown; constraint?: unknown };
+      // eslint-disable-next-line preserve-caught-error -- zie hierboven
+      throw new Error(`Databasefout in de opslag van Inkomen: ${String(code)} ${String(constraint ?? '')}`.trim());
+    }
+    throw fout;
+  }
+}
+
+/** Geef de verbindingen van de rol inkomen_<gemeente> mee; de app-rol heeft geen recht op deze tabellen. */
+export class InkomensOpslag implements Inkomenstransacties {
+  readonly #databases: Pick<GemeenteDatabases, 'voor'>;
+
+  constructor(databases: Pick<GemeenteDatabases, 'voor'>) {
+    this.#databases = databases;
+  }
+
+  async binnen<T>(gemeente: GemeenteId, werk: (opslag: Inkomensopslag) => Promise<T>): Promise<T> {
+    return zonderDatabasefout(() =>
+      this.#databases
+        .voor(gemeente)
+        .transaction()
+        .execute((trx) => werk(opslagIn(trx, gemeente))),
+    );
+  }
+}

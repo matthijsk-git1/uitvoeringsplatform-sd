@@ -97,6 +97,8 @@ export const DOEL_TEKST: Readonly<Record<Doel, string>> = {
   'jeugdhulp laten leveren': 'de aanbieder laten weten welke jeugdhulp is toegekend',
   // De doelen van de medewerkers van Inkomen (R-072 van inkomen). [P] Idem. De Wmo ziet deze regels niet: de database houdt ze apart
   // (ADR-0050, migratie 0086).
+  'bijstand aanvragen': 'bijzondere bijstand aanvragen',
+  'bijstand zaak volgen': 'uw eigen aanvragen bijzondere bijstand volgen',
   'bijstand beoordelen': 'een aanvraag voor bijzondere bijstand beoordelen',
   'inkomen werk verdelen': 'een aanvraag voor bijzondere bijstand aan een consulent toewijzen, zonder de inhoud',
   'inkomensbesluit nemen': 'een besluit over bijzondere bijstand nemen',

@@ -297,6 +297,20 @@ lijst`, `al akkoord`), zonder de rol 403.
 Een oordeel is een rij in `vernietigingsoordeel` (migratie 0038) en geen vastlegging bij de zaak; een akkoord vervalt
 als de zaak daarna verandert. De API vernietigt niets (R-036).
 
+## Inkomen: portaal
+
+Bijzondere bijstand, voor de eigen bijdrage bij een toevoeging (R-060 tot en met R-062 en R-072 van inkomen, ADR-0047 en ADR-0050; module `inkomen`, rol
+`inwoner`). De module werkt als `inkomen_<gemeente>` (`INKOMEN_<NAAM>_PASSWORD`); zonder die wachtwoorden start de API niet. Alle bedragen zijn hele centen.
+
+- `GET /portaal/inkomen/formulier` (`formulier` met `inkomensmaand` en `vermogensgrens`, of null als aanvragen in deze gemeente nu niet kan: geen team van Inkomen
+  of geen vermogensgrens voor vandaag; geen persoonsgegevens, dus geen auditregel)
+- `POST /portaal/inkomen/aanvragen` (`leefvorm`, `maandinkomen`, `getoondeGrens`, `vermogen` of null, `rekeningnummer`, `instemmingPortaal`, optioneel `inzending`; 201
+  met het zaaknummer en de ontvangstbevestiging, ook voor wie buiten de route valt; 422 met `reden`: `gemeente niet ingesteld`, `geen geldig rekeningnummer`,
+  `grens gewijzigd` of `vermogen niet boven de grens`; 409 `al ontvangen` zoals bij een melding; 400 bij een extra veld)
+- `GET /portaal/inkomen/aanvragen` en `GET /portaal/inkomen/aanvragen/:id` (alleen wie aanvroeg; anders 404 zonder reden, met een auditregel)
+
+Een foutmelding noemt nooit een bedrag of rekeningnummer.
+
 ## Jeugd: portaal
 
 Jeugd (R-037 tot en met R-039 van jeugd, ADR-0042 en ADR-0043; module `jeugd`, rol `inwoner`, met de bevoegdheid bij

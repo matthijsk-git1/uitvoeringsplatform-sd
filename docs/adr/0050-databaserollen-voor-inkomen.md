@@ -119,6 +119,17 @@ Migratie 0086 maakt de scheiding in de audit (optie 2A) en geeft `inkomen_<gemee
 - `betaler_<gemeente>` komt met het betaalproces (stap I7), en de bucket met het eerste document (stap I4). Een inlog of sleutel die niets gebruikt, is alleen een risico.
 - `migratie-0086.integratie.test.ts` toetst wat elke rol ziet en toevoegt. `scripts/ci/test-volume.sh` blijft met twee miljoen rijen binnen de grenzen.
 
+### De eerste tabellen: gebouwd op 2026-12-26
+
+Migratie 0089 maakt de tabellen van een aanvraag, en de module `inkomen` van de API werkt met de eigen rol. [F]
+
+- `inkomen_<gemeente>` leest en voegt toe op haar eigen tabellen, en wijzigt of verwijdert niets. Uit het gedeelde deel leest ze de persoon, van een team alleen het ID en het domein, en van de instelling alleen
+  het team van Inkomen. Ze voegt een persoon en een herkomst toe, en neemt een nummer uit de reeks met zaaknummers.
+- De vernietiger leest van een aanvraag alleen de kolom met de persoon. Zo blijft een persoon met een inkomenszaak staan als een zaak van de Wmo of Jeugd wordt vernietigd.
+- `aanvraagroute.test.ts` toetst dat het objecttype van elke auditregel met `inkomen` begint. De uitzondering is het koppelen van de persoon: dat staat op `persoon` met het doel `persoon koppelen`, zoals bij elk domein.
+- De pool van deze rol is drie verbindingen per gemeente, waar de andere er vijf hebben. Met vijf past de som bij twee gemeenten niet meer binnen postgres zodra bij een uitrol twee pods naast elkaar draaien
+  (`verbindingen.test.ts`). [Q] Met het betaalproces (stap I7) of een derde gemeente past het opnieuw niet. Dan moet `max_connections` omhoog, of er komt een gedeelde pool voor postgres.
+
 ### Wat we niet doen
 
 - Wmo en Jeugd blijven samen onder de app-rol. Of dat moet veranderen, is AUD-087.

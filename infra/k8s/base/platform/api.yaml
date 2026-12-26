@@ -47,6 +47,9 @@ spec:
             # De rol teambeheer_<gemeente>, alleen voor de beheerroutes (ADR-0035, migratie 0027).
             - secretRef:
                 name: database-teambeheer
+            # De rol inkomen_<gemeente>, alleen voor de module Inkomen (ADR-0050, migraties 0086 tot en met 0089).
+            - secretRef:
+                name: database-inkomen
             # Per gemeente de sleutel app_<gemeente>; niet de sleutel beheer (ADR-0030).
             - secretRef:
                 name: objectopslag-gemeenten

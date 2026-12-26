@@ -1,5 +1,5 @@
 #!/bin/bash
-# Toetst dat een herstel een hele zaak terugbrengt, van de Wmo en van Jeugd (AUD-040; LES-0010; ADR-0021). Een wegwerpgemeente
+# Toetst dat een herstel een hele zaak terugbrengt, van de Wmo, van Jeugd en van Inkomen (AUD-040; LES-0010; ADR-0021). Een wegwerpgemeente
 # krijgt van elk domein één synthetische zaak met een rij in elke tabel. Daarna: back-up, alles van de zaken weg, herstel met
 # herstel-cli, en per tabel dezelfde rijen als ervoor.
 # De toets bewaakt zichzelf: elke tabel van het schema heeft een rij in de proef, of staat hieronder met een reden. Komt er met
@@ -39,34 +39,41 @@ proef_maak_gemeente
 proef_migreer_tot "$(proef_migraties | tail -1)"
 m="proef-$(proef_willekeurig)"
 # Eén transactie: geen halve zaak. inrichting_sql zet de aanbieder neer die ook de Jeugdzaak gebruikt.
-sql_proef "$(inrichting_sql "$m")$(wmozaak_sql "$m")$(jeugdzaak_sql "$m" "$m-ab")" >/dev/null
+sql_proef "$(inrichting_sql "$m")$(wmozaak_sql "$m")$(jeugdzaak_sql "$m" "$m-ab")$(inkomenszaak_sql "$m")" >/dev/null
 
 echo "== Welke tabellen raakt de proef?"
 voor=$(sql_proef "$(rijen_per_tabel_sql "$m")")
 onder_jeugd=$(sql_proef "$(rijen_per_tabel_sql "$m" jeugdaanvraag)" | cut -d' ' -f1)
+onder_inkomen=$(sql_proef "$(rijen_per_tabel_sql "$m" inkomensaanvraag)" | cut -d' ' -f1)
 onder_wmo=$(sql_proef "$(rijen_per_tabel_sql "$m" melding)" | cut -d' ' -f1)
 echo "   Jeugd, onder jeugdaanvraag ($(wc -l <<<"$onder_jeugd" | tr -d ' ')): $(tr '\n' ' ' <<<"$onder_jeugd")"
+echo "   Inkomen, onder inkomensaanvraag ($(wc -l <<<"$onder_inkomen" | tr -d ' ')): $(tr '\n' ' ' <<<"$onder_inkomen")"
 echo "   Wmo, onder melding ($(wc -l <<<"$onder_wmo" | tr -d ' ')): $(tr '\n' ' ' <<<"$onder_wmo")"
-echo "   overig: $(cut -d' ' -f1,2 <<<"$voor" | grep -v ' 0$' | cut -d' ' -f1 | grep -vxF -f <(printf '%s\n' "$onder_jeugd" "$onder_wmo") | tr '\n' ' ')"
+echo "   overig: $(cut -d' ' -f1,2 <<<"$voor" | grep -v ' 0$' | cut -d' ' -f1 | grep -vxF -f <(printf '%s\n' "$onder_jeugd" "$onder_inkomen" "$onder_wmo") | tr '\n' ' ')"
 echo "   uitgezonderd, met reden:"
 sed 's/^\([^|]*\)|/     \1: /' <<<"$UITGEZONDERD"
 ongedekt=$(ongedekte_tabellen "$voor" "$UITGEZONDERD")
 geval "elke tabel heeft een rij in de proef of is met een reden uitgezonderd (LES-0010)" "$ongedekt" ""
-[ -z "$ongedekt" ] || echo "   Zet een rij in die tabel neer: voor Jeugd in jeugdzaak_sql (scripts/cluster/herstelzaken.sh), voor de Wmo in wmozaak_sql (scripts/ci/proefzaken.sh)."
+[ -z "$ongedekt" ] || echo "   Zet een rij in die tabel neer: voor Jeugd en Inkomen in jeugdzaak_sql en inkomenszaak_sql (scripts/cluster/herstelzaken.sh), voor de Wmo in wmozaak_sql (scripts/ci/proefzaken.sh)."
 
 echo "== Back-up, de zaken weg, herstel"
 bestand="$proef_map/zaken.dump"
 proef_back_up "$bestand"
-sql_proef "set client_min_messages = warning; truncate melding, jeugdaanvraag, persoon cascade" >/dev/null
+sql_proef "set client_min_messages = warning; truncate melding, jeugdaanvraag, inkomensaanvraag, persoon cascade" >/dev/null
 geval "de zaken en de personen zijn weg vóór het herstel" \
   "$(sql_proef "select (select count(*) from melding) + (select count(*) from jeugdaanvraag) + (select count(*) from persoon)
-    + (select count(*) from jeugdblokkade) + (select count(*) from beschikking)")" 0
+    + (select count(*) from jeugdblokkade) + (select count(*) from inkomensrekening) + (select count(*) from beschikking)")" 0
 uitvoer=$(proef_herstel "$bestand") || { echo "$uitvoer"; geval "het herstel lukt" mislukt gelukt; }
 na=$(sql_proef "$(rijen_per_tabel_sql "$m")")
 geval "elke tabel heeft na het herstel dezelfde rijen, met dezelfde inhoud" "$(diff <(echo "$voor") <(echo "$na") || true)" ""
 geval "de app-rol leest de Jeugdzaak na het herstel" \
   "$(pg psql -X -q -t -A -U "app_$proef_gemeente" -d "gemeente_$proef_gemeente" \
     -c "select count(*) from jeugdaanvraag a join jeugdblokkade b on b.aanvraag = a.id" 2>&1)" 2
+
+geval "de rol van Inkomen leest haar zaak na het herstel, en de app-rol niet (ADR-0050)" \
+  "$(for rol in inkomen app; do pg psql -X -q -t -A -U "${rol}_$proef_gemeente" -d "gemeente_$proef_gemeente" \
+    -c "select count(*) from inkomensaanvraag join inkomensrekening on aanvraag = id" 2>&1 | grep -oE '^[0-9]+$|permission denied' || true; done | tr '\n' ' ')" \
+  "1 permission denied "
 
 echo "== De controle weigert wat ze moet weigeren (LES-0007)"
 sql_proef "create table zelftoets_ongedekt (bericht text primary key references jeugduitgaandbericht (id))"
@@ -90,5 +97,9 @@ sql_proef "$(jeugdzaak_weg_sql "$m")" >/dev/null
 geval "jeugdzaak_weg_sql haalt de Jeugdzaak weg en laat de Wmo-zaak staan" \
   "$(sql_proef "$(rijen_per_tabel_sql "$m" jeugdaanvraag)" | grep -vc ' 0 ' || true) $(sql_proef "select count(*) from melding")" "0 1"
 
+sql_proef "$(inkomenszaak_weg_sql "$m")" >/dev/null
+geval "inkomenszaak_weg_sql haalt de zaak van Inkomen weg en laat de Wmo-zaak staan" \
+  "$(sql_proef "$(rijen_per_tabel_sql "$m" inkomensaanvraag)" | grep -vc ' 0 ' || true) $(sql_proef "select count(*) from melding")" "0 1"
+
 [ "$fouten" = 0 ] || { echo "$fouten fout(en)"; exit 1; }
-echo "Een herstel brengt een hele zaak van de Wmo en van Jeugd terug, en de proef mist geen tabel."
+echo "Een herstel brengt een hele zaak van de Wmo, van Jeugd en van Inkomen terug, en de proef mist geen tabel."

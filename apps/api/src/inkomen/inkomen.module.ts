@@ -1,0 +1,46 @@
+import { randomUUID } from 'node:crypto';
+import { Module } from '@nestjs/common';
+import { leesInkomenConfiguratie } from '../gemeente/configuratie.js';
+import {
+  databasesVanDeApi,
+  type GemeenteDatabases,
+  VERBINDINGEN_VOOR_INKOMEN,
+} from '../gemeente/gemeente-databases.js';
+import { nuAlsTijdstip } from '../klok.js';
+import { GesimuleerdeBrp, SYNTHETISCHE_BRP } from '../personen/adapters/gesimuleerde-brp.js';
+import { InkomensOpslag } from './adapters/database/inkomens-opslag.js';
+import { InkomenPortaalController } from './adapters/http/inkomen-portaal.controller.js';
+import { BijstandAanvragen } from './application/bijstand-aanvragen.js';
+import { EigenBijstandsaanvragen } from './application/eigen-bijstandsaanvragen.js';
+
+/** De verbindingen als inkomen_<gemeente> (migratie 0086); alleen voor de code van Inkomen (ADR-0050, optie 1B). */
+export const INKOMEN_DATABASES = Symbol('INKOMEN_DATABASES');
+
+// De context inkomen (ADR-0042, ADR-0050): koppelt de applicatielaag aan de adapters, met expliciete tokens. Zonder de wachtwoorden van de rol
+// inkomen_<gemeente> start de API niet.
+@Module({
+  controllers: [InkomenPortaalController],
+  providers: [
+    {
+      provide: INKOMEN_DATABASES,
+      useFactory: () => databasesVanDeApi(leesInkomenConfiguratie(process.env), process.env, VERBINDINGEN_VOOR_INKOMEN),
+    },
+    {
+      provide: InkomensOpslag,
+      useFactory: (databases: GemeenteDatabases) => new InkomensOpslag(databases),
+      inject: [INKOMEN_DATABASES],
+    },
+    {
+      provide: BijstandAanvragen,
+      useFactory: (opslag: InkomensOpslag) =>
+        new BijstandAanvragen(opslag, new GesimuleerdeBrp(SYNTHETISCHE_BRP), () => nuAlsTijdstip(), randomUUID),
+      inject: [InkomensOpslag],
+    },
+    {
+      provide: EigenBijstandsaanvragen,
+      useFactory: (opslag: InkomensOpslag) => new EigenBijstandsaanvragen(opslag),
+      inject: [InkomensOpslag],
+    },
+  ],
+})
+export class InkomenModule {}

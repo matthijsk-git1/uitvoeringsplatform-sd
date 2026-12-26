@@ -20,7 +20,7 @@ export type MaakDatabase = (verbinding: Verbinding, gemeente: GemeenteId) => Kys
 pg.types.setTypeParser(pg.types.builtins.DATE, (waarde) => waarde);
 
 /**
- * Hoe lang een verzoek op een verbinding wacht, ook als alle vijf in gebruik zijn (AUD-007). Langer dan `lock_timeout` (5 seconden),
+ * Hoe lang een verzoek op een verbinding wacht, ook als alle verbindingen in gebruik zijn (AUD-007). Langer dan `lock_timeout` (5 seconden),
  * want dan komt een verbinding vanzelf vrij. Samen met de controle van het schema (`Beschikbaarheid`, 2 seconden) korter dan de
  * 10 seconden die de BFF op de API wacht.
  */
@@ -28,6 +28,12 @@ const WACHT_OP_VERBINDING_MS = 7000;
 
 /** Hoeveel verbindingen een pool hoogstens opent. `verbindingen.test.ts` toetst dat de som binnen postgres past (AUD-049). */
 export const VERBINDINGEN_PER_POOL = 5;
+
+/**
+ * Een kleinere pool voor de rol van Inkomen (ADR-0050): met drie keer vijf voor de API past de som niet meer binnen postgres als bij een uitrol de
+ * oude en de nieuwe pod naast elkaar draaien.
+ */
+export const VERBINDINGEN_VOOR_INKOMEN = 3;
 
 /** Er is geen verbinding met de database van de gemeente te krijgen. De API antwoordt dan 503 (ADR-0014, aanvulling 2026-12-23). */
 export class DatabaseOnbereikbaar extends Error {
@@ -56,6 +62,7 @@ export function maakPool(
   logboek: Log = log,
   lockTimeoutMs: number = leesLockTimeout(process.env),
   statementTimeoutMs?: number,
+  verbindingen: number = VERBINDINGEN_PER_POOL,
 ): pg.Pool {
   const opties = [startoptie('lock_timeout', lockTimeoutMs)];
   if (statementTimeoutMs !== undefined) opties.push(startoptie('statement_timeout', statementTimeoutMs));
@@ -66,7 +73,7 @@ export function maakPool(
     database: verbinding.database,
     user: verbinding.gebruiker,
     password: verbinding.wachtwoord,
-    max: VERBINDINGEN_PER_POOL,
+    max: verbindingen,
     connectionTimeoutMillis: WACHT_OP_VERBINDING_MS,
   });
   // Een verbinding leeft langer dan het verzoek dat haar opende; dat nummer hoort niet bij deze regels (AUD-009).
@@ -161,9 +168,10 @@ export class GemeenteDatabases {
 export function databasesVanDeApi(
   configuratie: Configuratie,
   omgeving: Readonly<Record<string, string | undefined>> = process.env,
+  verbindingen: number = VERBINDINGEN_PER_POOL,
 ): GemeenteDatabases {
   const statementTimeoutMs = leesStatementTimeout(omgeving);
   return new GemeenteDatabases(configuratie, (verbinding, gemeente) =>
-    databaseVan(maakPool(verbinding, gemeente, log, undefined, statementTimeoutMs)),
+    databaseVan(maakPool(verbinding, gemeente, log, undefined, statementTimeoutMs, verbindingen)),
   );
 }

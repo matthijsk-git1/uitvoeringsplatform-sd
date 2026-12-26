@@ -1,5 +1,6 @@
 import { type Kysely, sql, type Transaction } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { maakInkomenLeeg } from '../testhulp/inkomen.testhulp.js';
 import { beheerdatabase } from '../testhulp/jeugd.testhulp.js';
 import * as m0087 from './migraties/0087-inkomen-rollen-in-een-team.js';
 import type { Schema } from './schema.js';
@@ -87,9 +88,7 @@ describe('migratie 0087: teams van Inkomen', () => {
 
   it('kan nog een keer, en terug; terug niet zolang er een team van Inkomen is', async () => {
     await inTransactie(async (trx) => {
-      await kies(trx, null);
-      await sql`delete from teamlid where team in (select id from team where domein = 'inkomen')`.execute(trx);
-      await sql`delete from team where domein = 'inkomen'`.execute(trx);
+      await maakInkomenLeeg(trx);
       await m0087.up(trx);
       await maakTeam(trx, 'inkomen-0087', 'inkomen');
       expect(await fout(trx, () => m0087.down(trx))).toContain('team_domein_geldig');

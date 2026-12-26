@@ -3,7 +3,7 @@
 Elke regel heeft een ID, een bron, een geldigheidsperiode en minstens één concept-case. De nummers R-050 tot en met R-059 zijn
 vrijgelaten voor het lopende werk aan Wmo en Jeugd.
 
-Stand 2026-12-24: **concept, niet nagelezen door een jurist of uitkeringsadministrateur.** R-065 tot en met R-067 staan als rekenregels in de code (stap I1 van het plan); de rest is nog niet gebouwd. De keuzes met [P]
+Stand 2026-12-24: **concept, niet nagelezen door een jurist of uitkeringsadministrateur.** R-065 tot en met R-067 staan als rekenregels in de code (stap I1 van het plan). Aanvragen en terugzien via de API werkt (R-060 tot en met R-062, stap I4); het besluit van de Raad toevoegen, het bericht en het scherm volgen in dezelfde stap. De rest is nog niet gebouwd. De keuzes met [P]
 zijn op hoofdlijnen akkoord (IB1 tot en met IB8 in `docs/ontwerp/plan-bijzondere-bijstand.md`, 2026-12-24); de uitwerking staat in ADR's met een eigen akkoord. De vragen staan met een nummer in
 `open-vragen.md`; hieronder staat waar ze horen.
 
@@ -27,6 +27,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - B-090 r.o. 4.4.2 [F]: aanvragen vóór de toevoeging mag. Dat de eigen bijdrage dan nog niet bekend is, is geen beletsel.
   - B-020 art. 5 lid 1 onder c [F]: niet meer gegevens dan nodig.
   - Eén kostensoort, alleen via het portaal: eigen productregel [P] (IB1, IB2).
+  - B-103 art. 2 onder 15, art. 9 en de bijlage, en B-104 [F]: een rekening in euro's heeft een IBAN met een controlegetal, en wie betaalt, bepaalt niet in welk land van de EU de rekening is.
 - Regel:
   - De inwoner vraagt zelf aan, ingelogd, voor één kostensoort: de eigen bijdrage bij één toevoeging. Hij voegt het besluit van de Raad
     voor Rechtsbijstand toe en vult inkomen, vermogen, leefvorm en rekeningnummer in.
@@ -35,6 +36,11 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - `gemeld op` staat naast `aangevraagd op`. In het portaal zijn die dagen gelijk; een medewerker kan een eerdere melding vastleggen, met de reden [P] (J1). Voor de vraag of
     iemand op tijd is (R-064), telt de vroegste dag. De beslistermijn (R-061) begint altijd bij de aanvraag.
   - Het formulier vraagt niets wat voor deze ene kostensoort niet nodig is. Bij vermogen vraagt het eerst alleen of het boven de grens ligt, en pas bij ja het bedrag [P] (P1).
+  - Het inkomen is een bedrag over de kalendermaand vóór de aanvraag (R-065). Bij het vermogen bewaart het systeem ook welke grens op het scherm stond. Is die grens intussen veranderd, dan
+    vraagt het formulier opnieuw [P].
+  - Het rekeningnummer is een geldig IBAN: het controlegetal klopt, en een Nederlands nummer heeft de Nederlandse opbouw. Een nummer uit een ander land mag. Dat de rekening bestaat en van de
+    inwoner is, toetst het systeem hier niet (R-069).
+  - Heeft de gemeente geen team van Inkomen, of is er voor die dag geen vermogensgrens bekend, dan kan aanvragen in het portaal niet [P].
   - De consulent neemt vijf gegevens uit het besluit van de Raad over: de datum, het kenmerk, de soort toevoeging, de eigen bijdrage en of de verlaging is toegepast. Bij het
     uploaden staat dat de inwoner de omschrijving van de zaak mag weglakken [P] (P1).
   - De datum van ontvangst is de dag in Nederlandse tijd. De inwoner krijgt een ontvangstbevestiging met de uiterste beslisdatum (R-061).

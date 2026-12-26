@@ -1,8 +1,8 @@
-# Een Jeugdzaak voor een herstelproef, en de controle dat een proef geen tabel mist (AUD-040, LES-0010). Gedeeld door
+# Een Jeugdzaak en een zaak van Inkomen voor een herstelproef, en de controle dat een proef geen tabel mist (AUD-040, LES-0010). Gedeeld door
 # scripts/ci/test-herstel-zaken.sh en scripts/cluster/oefen-herstel.sh. Elke functie geeft alleen SQL; wie haar aanroept,
 # voert die uit als beheerrol. Alleen synthetische gegevens, personen zonder BSN.
 #
-# Komt er een tabel onder `jeugdaanvraag` bij, dan faalt de controle. Zet dan hier een rij in die tabel neer.
+# Komt er een tabel onder `jeugdaanvraag` of `inkomensaanvraag` bij, dan faalt de controle. Zet dan hier een rij in die tabel neer.
 # shellcheck shell=bash
 
 # Eén afgesloten Jeugdzaak met een rij in elke tabel die aan jeugdaanvraag hangt. In elke rij staat het merkteken. Het bericht
@@ -105,6 +105,37 @@ jeugdzaak_weg_sql() { # merkteken
   echo "delete from jeugdaanvraag where id = '$m-JA'; delete from kennisgevingvoorkeur where id = '$m-JVK';
     delete from persoon where id in ('$m-KIND', '$m-OUDER'); delete from herkomst where id = '$m-JH';
     delete from team where id in ('$m-JT', '$m-JT0')"
+}
+
+# Eén aanvraag bijzondere bijstand met een rij in elke tabel die aan inkomensaanvraag hangt. In elke rij staat het merkteken.
+inkomenszaak_sql() { # merkteken
+  local m="$1"
+  cat <<SQL
+insert into team (id, naam, domein) values ('$m-IT', 'Proefteam Inkomen', 'inkomen');
+insert into herkomst (id, soort) values ('$m-IH', 'brp');
+insert into persoon (id, voornamen, achternaam, geboortedatum, gegevens_herkomst) values
+  ('$m-NORA', 'Nora', 'Synthetisch', '1985-03-01', '$m-IH');
+insert into inkomensaanvraag (id, team, weg, kostensoort, ontvangen_op, datum_van_ontvangst, persoon, koppelgrond, koppelherkomst,
+    buiten_de_route, instemming_portaal_op, inzending)
+  values ('$m-IA', '$m-IT', 'portaal', 'eigen bijdrage rechtsbijstand', '2027-02-08T09:15:00Z', '2027-02-08', '$m-NORA', 'gelijk BSN',
+    '$m-IH', '{"niet alleenstaand"}', '2027-02-08T09:15:00Z', gen_random_uuid());
+insert into inkomensfeit (aanvraag, volgnummer, soort, bedrag, getoonde_grens, leefvorm, geldt_vanaf, bekend_op, vervangt, herkomst,
+    vastgelegd_door, vastgelegd_op) values
+  ('$m-IA', 1, 'inkomen', 144805, null, null, '2027-01-01', '2027-02-08', null, 'inwoner', '$m-NORA', '2027-02-08T09:15:00Z'),
+  ('$m-IA', 2, 'vermogen', null, 826500, null, '2027-02-08', '2027-02-08', null, 'inwoner', '$m-NORA', '2027-02-08T09:15:00Z'),
+  ('$m-IA', 3, 'leefvorm', null, null, 'met partner', '2027-02-08', '2027-02-08', null, 'inwoner', '$m-NORA', '2027-02-08T09:15:00Z'),
+  ('$m-IA', 4, 'inkomen', 150000, null, null, '2027-01-01', '2027-02-10', 1, 'medewerker', '$m-U4', '2027-02-10T09:15:00Z');
+insert into inkomensrekening (aanvraag, volgnummer, rekeningnummer, herkomst, vastgelegd_door, vastgelegd_op) values
+  ('$m-IA', 1, 'NL91ABNA0417164300', 'inwoner', '$m-NORA', '2027-02-08T09:15:00Z');
+SQL
+}
+
+# Haalt de zaak van Inkomen van dit merkteken weer weg, en verder niets.
+inkomenszaak_weg_sql() { # merkteken
+  local m="$1"
+  echo "delete from inkomensrekening where aanvraag = '$m-IA'; delete from inkomensfeit where aanvraag = '$m-IA';
+    delete from inkomensaanvraag where id = '$m-IA'; delete from persoon where id = '$m-NORA';
+    delete from herkomst where id = '$m-IH'; delete from team where id = '$m-IT'"
 }
 
 # Per tabel een regel `<tabel> <aantal> <vingerafdruk>` over de rijen waar het merkteken in staat. Zonder tweede argument elke

@@ -43,8 +43,8 @@ Uitsluitend naar de context `kind-uitvoeringsplatform`. De CI-job `cluster` staa
   objectopslag, en weigert het als dat ontbreekt of onvolledig is (`--zonder-volledig-register`; AUD-038, ADR-0041 aanvulling
   2026-12-24, `test-herstel-register.sh`). Wat te doen na verlies: `docs/draaiboeken/herstel-na-verlies.md`. Een kapotte back-up of een back-up van een andere gemeente (ook zonder grants) verandert niets. De map voor de back-up moet van jou zijn en hoogstens 700; een ruimere map wordt
   geweigerd (dreigingsmodel `verslag.md` I7, VS3). `pnpm cluster:oefen-herstel [gemeente]` oefent dat met een merkteken en
-  controleert ook de audit en dat de andere gemeenten ongemoeid blijven, dat een Jeugdzaak met een rij in elke tabel onder
-  `jeugdaanvraag` terug is (een tabel die ze mist, laat de oefening falen; `herstelzaken.sh`), en dat een document met een echt
+  controleert ook de audit en dat de andere gemeenten ongemoeid blijven, dat een Jeugdzaak en een zaak van Inkomen met een rij in elke tabel onder
+  `jeugdaanvraag` en `inkomensaanvraag` terug zijn (een tabel die ze mist, laat de oefening falen; `herstelzaken.sh`), en dat een document met een echt
   object na het herstel terug en op te halen is (herstel zet alleen de database terug, ADR-0030). Met `OEFEN_AUDITREGELS=<aantal>`
   ook met zoveel extra auditregels, die daarna blijven staan; de job `cluster` doet dat met een half miljoen (AUD-006)
 - `pnpm cluster:oefen-uitval`: sluit de database van vlietdorp af, zet haar schema een migratie terug en sluit daarna elke database

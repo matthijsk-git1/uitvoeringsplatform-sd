@@ -10,6 +10,7 @@ import { Geheugentoewijzingen } from './geheugen-toewijzing.testhulp.js';
 import type { Jeugddocument } from './jeugddocument.js';
 import type { Jeugdbericht } from './jeugdbericht.js';
 import type { Bevoegdheidsvaststelling, Jeugdaanvraag } from './jeugdopslag.js';
+import { aantalRetouren } from './jeugddossier.js';
 import type {
   Aanbieding,
   JeugdaanvraagMetToewijzing,
@@ -20,6 +21,7 @@ import type {
   NieuweToewijzing,
   NieuweUitkomst,
   OuderEnKind,
+  Retouren,
   Teamoverdracht,
   LaatsteGezag,
 } from './jeugdwerkopslag.js';
@@ -162,6 +164,22 @@ export class GeheugenJeugdwerk implements Jeugdwerktransacties {
       aanvraag: async (id) => alles.find((a) => a.id === id),
       aanvragenBij: async (consulent) => alles.filter((a) => a.toewijzing?.consulent === consulent),
       aanvragenInTeams: async (ids) => alles.filter((a) => ids.includes(a.team)),
+      bekendgemaakt: async (ids) =>
+        new Set(
+          this.besluiten
+            .filter((b) => b.kanaal !== 'post' || this.verzendingen.some((v) => v.aanvraag === b.aanvraag))
+            .map((b) => b.aanvraag)
+            .filter((id) => ids.includes(id)),
+        ),
+      retouren: async (ids) => {
+        const uit = new Map<string, Retouren>();
+        for (const id of ids) {
+          const aantal = aantalRetouren(await this.aanbieder.opslag(() => undefined).aanbiedertoewijzing(id));
+          const keren = this.afsluitingen.filter((a) => a.aanvraag === id && a.taak === 'retourbericht na sluiten');
+          if (aantal > 0) uit.set(id, { aantal, gezien: Math.max(0, ...keren.map((a) => a.retourenGezien ?? 0)) });
+        }
+        return uit;
+      },
       openKennisgevingen: async (ids) =>
         this.berichten
           .filter((b) => !this.gemaild.has(b.id) && alles.some((a) => a.id === b.aanvraag && ids.includes(a.team)))

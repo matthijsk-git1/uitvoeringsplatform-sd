@@ -52,24 +52,38 @@ const beheerSchema = z.object({
 /** Hoe lang een statement hoogstens op een lock wacht, in ms (ADR-0033, aanvulling 2026-11-14). */
 export const STANDAARD_LOCK_TIMEOUT_MS = 5000;
 
-/** Een geheel getal groter dan 0, tot de grens van postgres (een int). */
-export const lockTimeoutMsSchema = z.number().int().min(1).max(2_147_483_647);
+/**
+ * Hoe lang een query van de API hoogstens duurt, in ms (ADR-0033, aanvulling 2026-12-25; AUD-049). [A] Een keuze, geen gemeten waarde.
+ * Langer dan `lock_timeout` en dan de 10 seconden die de BFF wacht: de grens is er om de verbinding vrij te maken, niet om te haasten.
+ */
+export const STANDAARD_STATEMENT_TIMEOUT_MS = 30_000;
 
-const lockTimeoutSchema = z.object({
-  // Alleen cijfers: geen spatie, geen eenheid, geen 1e3.
-  DB_LOCK_TIMEOUT_MS: z
-    .string()
-    .regex(/^[0-9]+$/)
-    .transform(Number)
-    .pipe(lockTimeoutMsSchema)
-    .optional(),
-});
+/** Een geheel getal groter dan 0, tot de grens van postgres (een int). 0 zou de grens uitzetten. */
+export const timeoutMsSchema = z.number().int().min(1).max(2_147_483_647);
+
+// Alleen cijfers: geen spatie, geen eenheid, geen 1e3.
+const timeoutVariabele = z
+  .string()
+  .regex(/^[0-9]+$/)
+  .transform(Number)
+  .pipe(timeoutMsSchema)
+  .optional();
+
+const lockTimeoutSchema = z.object({ DB_LOCK_TIMEOUT_MS: timeoutVariabele });
+const statementTimeoutSchema = z.object({ DB_STATEMENT_TIMEOUT_MS: timeoutVariabele });
 
 /** `DB_LOCK_TIMEOUT_MS`, of de standaard van 5000 ms. Een ongeldige waarde wordt geweigerd. */
 export function leesLockTimeout(omgeving: Omgeving): number {
   const uitkomst = lockTimeoutSchema.safeParse(omgeving);
   if (!uitkomst.success) throw fout(uitkomst.error);
   return uitkomst.data.DB_LOCK_TIMEOUT_MS ?? STANDAARD_LOCK_TIMEOUT_MS;
+}
+
+/** `DB_STATEMENT_TIMEOUT_MS`, of de standaard van 30.000 ms. Een ongeldige waarde wordt geweigerd. */
+export function leesStatementTimeout(omgeving: Omgeving): number {
+  const uitkomst = statementTimeoutSchema.safeParse(omgeving);
+  if (!uitkomst.success) throw fout(uitkomst.error);
+  return uitkomst.data.DB_STATEMENT_TIMEOUT_MS ?? STANDAARD_STATEMENT_TIMEOUT_MS;
 }
 
 function fout(fouten: z.ZodError): Error {

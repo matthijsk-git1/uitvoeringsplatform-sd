@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest';
+import { DOELEN } from './autorisatie/domain/doel.js';
 import { DOMEINEN, type Domein } from './autorisatie/domain/doelomschrijving.js';
+import { DOELEN_PER_ROL, ROLLEN } from './autorisatie/domain/rol-doel.js';
+import { TEAMROLLEN_PER_DOMEIN } from './autorisatie/domain/teamrollen.js';
 import { type Bestand, doelVan, lees, verwijzingen } from './testhulp/grenzen.testhulp.js';
 
 // De grens tussen de domeinen (ADR-0042, optie 1A; dreigingsmodel `jeugd.md` JG-I6): code van het ene domein importeert
 // niets van het andere en noemt geen tabel van het andere. Beide kanten. Een gedeelde module kent geen enkel domein: een domein
-// sluit zich bij haar aan. Alleen wat hieronder bij SAMENSTELLING staat, kent de domeinen wel. Een map of tabel die nergens is
-// ingedeeld, laat de test falen: anders valt een nieuw domein er stil buiten (AUD-052).
+// sluit zich bij haar aan. Alleen wat hieronder bij SAMENSTELLING staat, kent de domeinen wel. Een map, tabel of rol die nergens is
+// ingedeeld, laat de test falen: anders valt een nieuw domein er stil buiten (AUD-052) of telt het vanzelf als de Wmo (AUD-054).
 
 const MODULES: Readonly<Record<Domein, readonly string[]>> = {
   wmo: ['wmo-melding', 'wmo-aanvraag'],
@@ -156,6 +159,15 @@ const GEDEELDE_TABELLEN = [
   'nagebootste_gezagsbron_aanwijzing',
 ];
 
+/** De rollen per domein. Een nieuwe rol komt hier of bij de gedeelde. */
+const ROLLEN_PER_DOMEIN: Readonly<Record<Domein, readonly string[]>> = {
+  wmo: ['consulent', 'teamleider', 'toetser', 'besluitvormer'],
+  jeugd: ['jeugdconsulent', 'jeugdteamleider', 'jeugdbesluitvormer'],
+};
+
+/** Rollen die bij geen domein horen: zij komen in elk domein, of juist in geen enkel. */
+const GEDEELDE_ROLLEN = ['inwoner', 'beheerder', 'systeem', 'beheer'];
+
 const hier = import.meta.dirname;
 const bestanden = lees(hier);
 const isTest = (pad: string) => pad.endsWith('.test.ts');
@@ -254,9 +266,31 @@ describe('de grens tussen de domeinen (ADR-0042)', () => {
     expect([...verdeeld].sort()).toEqual([...tabellen].sort());
   });
 
+  it('elke rol hoort bij precies één domein of is gedeeld (AUD-054)', () => {
+    const verdeeld = [...DOMEINEN.flatMap((d) => ROLLEN_PER_DOMEIN[d]), ...GEDEELDE_ROLLEN];
+    expect([...verdeeld].sort()).toEqual([...ROLLEN].sort());
+  });
+
+  it.each(DOMEINEN)(
+    'een rol van %s heeft geen doel van een ander domein, en alleen eigen rollen zitten in een team',
+    (d) => {
+      const domeinVanDoel = new Map<string, Domein | null>(DOELEN.map((doel) => [doel.code, doel.domein]));
+      for (const rol of ROLLEN.filter((r) => ROLLEN_PER_DOMEIN[d].includes(r))) {
+        const domeinen = DOELEN_PER_ROL[rol].map((doel) => domeinVanDoel.get(doel));
+        expect(
+          domeinen.filter((van) => van !== d && van !== null),
+          rol,
+        ).toEqual([]);
+      }
+      const { behandelt, leidt } = TEAMROLLEN_PER_DOMEIN[d];
+      expect(ROLLEN_PER_DOMEIN[d]).toEqual(expect.arrayContaining([behandelt, leidt]));
+    },
+  );
+
   it('geen module van een domein en geen gedeelde module gaat over de grens', () => {
     expect(bestanden.flatMap(overtredingen)).toEqual([]);
-  });
+    // Ontleedt elk bestand van de API. Alleen duurt dat een seconde, naast de andere tests op een drukke machine soms meer dan vijf.
+  }, 30_000);
 
   it('alleen de module personen noemt de tabellen persoon en herkomst', () => {
     expect(bestanden.flatMap(personenOvertredingen)).toEqual([]);

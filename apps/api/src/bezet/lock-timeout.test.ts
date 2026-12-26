@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { MeldingBezet } from './melding-bezet.js';
-import { vertaalLockTimeout } from './lock-timeout.js';
+import { isQueryTeLang, vertaalLockTimeout } from './lock-timeout.js';
 
 // ADR-0033, aanvulling 2026-11-14: alleen `55P03` wordt `MeldingBezet`; de rest gaat ongewijzigd door.
 
@@ -22,5 +22,13 @@ describe('vertaalLockTimeout', () => {
 
   it('zonder fout: de uitkomst van het werk', async () => {
     await expect(vertaalLockTimeout(async () => 42)).resolves.toBe(42);
+  });
+});
+
+describe('isQueryTeLang (AUD-049)', () => {
+  it('alleen 57014, dat postgres geeft als het een query stopt', () => {
+    expect(
+      [pgFout('57014'), pgFout('55P03'), pgFout('23505'), new Error('57014'), '57014', null].map(isQueryTeLang),
+    ).toEqual([true, false, false, false, false, false]);
   });
 });

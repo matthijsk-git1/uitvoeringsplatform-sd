@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type GemeenteId, parseGemeente } from '../gemeente/gemeente.js';
-import { Log } from '../log/log.js';
+import { alsTekst, Log } from '../log/log.js';
 import { synthetischNummer } from '../testhulp/bsn.testhulp.js';
 import type { Rondeverslag } from './application/onverdeeld-verdelen.js';
 import { Verdeelronde } from './verdeelronde.js';
@@ -21,7 +21,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   regels = [];
   const schrijf = (regel: string) => void regels.push(regel);
-  logboek = new Log({ info: schrijf, waarschuwing: schrijf, fout: schrijf });
+  logboek = new Log({ info: schrijf, waarschuwing: schrijf, fout: schrijf }, alsTekst);
 });
 afterEach(() => {
   vi.useRealTimers();

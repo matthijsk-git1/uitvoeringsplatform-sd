@@ -16,16 +16,32 @@ import { weergavenaam } from './opmaak';
 
 type Domein = 'Wmo' | 'Jeugd' | 'Beheer';
 
+/**
+ * De paden van elk domein, op het eerste deel. Uitdrukkelijk, ook die van de Wmo: een nieuw scherm dat hier niet staat, laat een test falen en
+ * telt niet vanzelf als de Wmo (AUD-054).
+ */
+const PADEN: Readonly<Record<Domein, readonly string[]>> = {
+  Wmo: ['', 'taken', 'team', 'vernietigingslijst', 'contactmoment', 'besluiten', 'meldingen'],
+  Jeugd: ['jeugd'],
+  Beheer: ['beheer'],
+};
+
+/** Het domein van een pad in de werkplek, of undefined als het bij geen domein hoort. */
+export function domeinVanPad(pad: string): Domein | undefined {
+  const deel = pad.split('/')[1] ?? '';
+  return (Object.keys(PADEN) as Domein[]).find((d) => PADEN[d].includes(deel));
+}
+
 /** `rol`: de link is er voor wie die rol heeft; bij meer dan één rol voor wie er een van heeft. */
-const LINKS: readonly { tekst: string; pad: string; rol: string | readonly string[]; domein?: Domein }[] = [
-  { tekst: 'Mijn werkvoorraad', pad: '/', rol: 'consulent' },
-  { tekst: 'Mijn taken', pad: '/taken', rol: 'consulent' },
-  { tekst: 'Teamwerkvoorraad', pad: '/team', rol: 'teamleider' },
-  { tekst: 'Werk overdragen', pad: '/team/overdragen', rol: 'teamleider' },
-  { tekst: 'Afwezigheid', pad: '/team/afwezigheid', rol: 'teamleider' },
-  { tekst: 'Vernietigingslijst', pad: '/vernietigingslijst', rol: 'teamleider' },
-  { tekst: 'Contactmoment vastleggen', pad: '/contactmoment', rol: 'consulent' },
-  { tekst: 'Besluiten', pad: '/besluiten', rol: ['toetser', 'besluitvormer'] },
+export const LINKS: readonly { tekst: string; pad: string; rol: string | readonly string[]; domein: Domein }[] = [
+  { tekst: 'Mijn werkvoorraad', pad: '/', rol: 'consulent', domein: 'Wmo' },
+  { tekst: 'Mijn taken', pad: '/taken', rol: 'consulent', domein: 'Wmo' },
+  { tekst: 'Teamwerkvoorraad', pad: '/team', rol: 'teamleider', domein: 'Wmo' },
+  { tekst: 'Werk overdragen', pad: '/team/overdragen', rol: 'teamleider', domein: 'Wmo' },
+  { tekst: 'Afwezigheid', pad: '/team/afwezigheid', rol: 'teamleider', domein: 'Wmo' },
+  { tekst: 'Vernietigingslijst', pad: '/vernietigingslijst', rol: 'teamleider', domein: 'Wmo' },
+  { tekst: 'Contactmoment vastleggen', pad: '/contactmoment', rol: 'consulent', domein: 'Wmo' },
+  { tekst: 'Besluiten', pad: '/besluiten', rol: ['toetser', 'besluitvormer'], domein: 'Wmo' },
   { tekst: 'Teams en medewerkers', pad: '/beheer', rol: 'beheerder', domein: 'Beheer' },
   { tekst: 'Inrichting', pad: '/beheer/inrichting', rol: 'beheerder', domein: 'Beheer' },
   { tekst: 'Mijn werkvoorraad', pad: '/jeugd', rol: 'jeugdconsulent', domein: 'Jeugd' },
@@ -34,7 +50,8 @@ const LINKS: readonly { tekst: string; pad: string; rol: string | readonly strin
   { tekst: 'Besluiten', pad: '/jeugd/besluiten', rol: 'jeugdbesluitvormer', domein: 'Jeugd' },
 ];
 
-const domeinVan = (link: { domein?: Domein }): Domein => link.domein ?? 'Wmo';
+const naamVanDeWerkplek = (domein: Domein | undefined): string =>
+  domein === 'Beheer' ? domein : ['Werkplek', domein].filter(Boolean).join(' ');
 
 export function Kop({
   ik,
@@ -49,28 +66,22 @@ export function Kop({
   onUitloggen: () => void;
 }) {
   const eigen = LINKS.filter((link) => [link.rol].flat().some((rol) => ik.rollen.includes(rol)));
-  const domeinen = new Set(eigen.map(domeinVan));
-  // Het domein volgt uit het pad. Wie maar in één domein werkt, houdt ook op een ander adres de eigen links.
-  const [enige] = domeinen;
-  const huidig: Domein =
-    domeinen.size === 1 && enige
-      ? enige
-      : /^\/jeugd(\/|$)/.test(pad)
-        ? 'Jeugd'
-        : /^\/beheer(\/|$)/.test(pad)
-          ? 'Beheer'
-          : 'Wmo';
-  const ander = eigen.find((link) => domeinVan(link) !== huidig);
+  const domeinen = new Set(eigen.map((link) => link.domein));
+  // Het domein volgt uit het pad. Wie maar in één domein werkt, houdt ook op een ander adres de eigen links; op een adres dat niet bestaat,
+  // geldt het eerste eigen domein.
+  const [eerste] = domeinen;
+  const huidig = domeinen.size === 1 ? eerste : (domeinVanPad(pad) ?? eerste);
+  const ander = eigen.find((link) => link.domein !== huidig);
   const navigatie = [
     ...eigen
-      .filter((link) => domeinVan(link) === huidig)
+      .filter((link) => link.domein === huidig)
       .map((link) => ({ tekst: link.tekst, href: metPeildatum(link.pad, peildatum), huidig: link.pad === pad })),
-    ...(ander ? [{ tekst: `Naar ${domeinVan(ander)}`, href: metPeildatum(ander.pad, peildatum) }] : []),
+    ...(ander ? [{ tekst: `Naar ${ander.domein}`, href: metPeildatum(ander.pad, peildatum) }] : []),
   ];
 
   return (
     <Paginakop
-      titel={`${weergavenaam(ik.gemeente)} · ${huidig === 'Beheer' ? huidig : `Werkplek ${huidig}`}`}
+      titel={`${weergavenaam(ik.gemeente)} · ${naamVanDeWerkplek(huidig)}`}
       toelichting="Proof of concept: alleen verzonnen gegevens."
       navigatie={navigatie}
       navigatieLabel="Werkplek"

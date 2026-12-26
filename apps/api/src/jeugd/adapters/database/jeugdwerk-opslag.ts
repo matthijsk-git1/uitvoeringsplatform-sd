@@ -134,6 +134,39 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdwerkopsl
               .where('a.team', 'in', [...teams])
               .execute()
           ).map(uitRij),
+    bekendgemaakt: async (aanvragen) => {
+      const rijen = await trx
+        .selectFrom('jeugdbesluit as b')
+        .leftJoin('jeugdbesluit_verzending as v', 'v.aanvraag', 'b.aanvraag')
+        .select('b.aanvraag')
+        .where(sql<boolean>`b.aanvraag = any(${[...aanvragen]})`)
+        // Zoals `bekendgemaakt` hierboven: per post telt pas vanaf de verzending.
+        .where((eb) => eb.or([eb('b.kanaal', '<>', 'post'), eb('v.verzonden_op', 'is not', null)]))
+        .execute();
+      return new Set(rijen.map((r) => r.aanvraag));
+    },
+    retouren: async (aanvragen) => {
+      const deze = [...aanvragen];
+      const aantallen = await trx
+        .selectFrom('jeugdretourbericht as r')
+        .innerJoin('jeugduitgaandbericht as b', 'b.id', 'r.bericht')
+        .innerJoin('jeugdaanbiedertoewijzing as t', 't.id', 'b.toewijzing')
+        .select(['t.aanvraag', ({ fn }) => fn.countAll<string>().as('aantal')])
+        .where(sql<boolean>`t.aanvraag = any(${deze})`)
+        .groupBy('t.aanvraag')
+        .execute();
+      const gezien = await trx
+        .selectFrom('jeugdtaakafsluiting')
+        .select(['aanvraag', ({ fn }) => fn.max('retouren_gezien').as('gezien')])
+        .where('taak', '=', 'retourbericht na sluiten')
+        .where(sql<boolean>`aanvraag = any(${deze})`)
+        .groupBy('aanvraag')
+        .execute();
+      const gezienBij = new Map(gezien.map((g) => [g.aanvraag, g.gezien ?? 0]));
+      return new Map(
+        aantallen.map((a) => [a.aanvraag, { aantal: Number(a.aantal), gezien: gezienBij.get(a.aanvraag) ?? 0 }]),
+      );
+    },
     openKennisgevingen: async (teams) =>
       teams.length === 0
         ? []

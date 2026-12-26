@@ -218,3 +218,12 @@ browserdriver voor de acceptatietests (ADR-0006); die volgen op deze ADR.
 - **Niet:** lijsten en startschermen. Een lijst opent zonder zoeken opnieuw via de kop.
 - **Toetsen:** `doel-na-inloggen.test.ts` (ook dat de lijst in de BFF en die in de werkplek gelijk zijn), `auth.controller.test.ts`,
   `inloggen.integratie.test.ts`, `zaakdoel.test.ts` (elk scherm met een nummer in het pad staat in de lijst) en `App.test.tsx`.
+
+## Aanvulling (2026-12-25): het verzoeknummer (AUD-009)
+
+- **Aanleiding.** Een medewerker met een foutscherm kon niets doorgeven waarmee de regel in de log te vinden is, en de regels van de BFF en de API
+  waren niet aan elkaar te koppelen.
+- **Vorm.** `pasInstellingenToe` geeft elk verzoek als eerste een nummer, in de kop `X-Verzoeknummer` van het antwoord en van het verzoek aan
+  de API. Wat de browser in die kop stuurt, telt niet. De vorm van de log en de regels bij het nummer staan in ADR-0003, aanvulling 2026-12-25.
+- **Kopieën.** `plek.ts` en `verzoeknummer.ts` staan in de BFF en in de API, met dezelfde inhoud: ze delen geen code. Een test houdt ze gelijk.
+- **Logging.** De BFF logt nog steeds geen verzoeken. Nieuw is alleen een regel als de API geen antwoord gaf, of niet op tijd.

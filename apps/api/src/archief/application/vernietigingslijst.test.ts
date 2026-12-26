@@ -73,6 +73,8 @@ class Geheugen implements Vernietigingslijsttransacties {
   readonly audit: AuditRegel[] = [];
   categorieen: Bewaarcategorie[] = [VERSTREKT];
   zakenGelezen = 0;
+  /** Hoe vaak de lijst zaken ophaalde. */
+  keren = 0;
   bezet = false;
 
   async binnen<T>(_gemeente: GemeenteId, werk: (opslag: Vernietigingslijstopslag) => Promise<T>): Promise<T> {
@@ -93,21 +95,27 @@ class Geheugen implements Vernietigingslijsttransacties {
       },
       teamrollenVan: async (team, medewerker) =>
         this.leden.filter((l) => l.team === team && l.medewerker === medewerker).map((l) => l.rol),
-      zaak: async (melding) => {
-        this.zakenGelezen += 1;
-        return this.zaken.get(melding)?.zaak;
+      zaken: async (meldingen) => {
+        this.zakenGelezen += meldingen.length;
+        this.keren += 1;
+        return new Map(meldingen.flatMap((m) => (this.zaken.has(m) ? [[m, this.zaken.get(m)!.zaak]] : [])));
       },
-      oordelen: async (melding) =>
-        this.oordelen
-          .filter((o) => o.zaak === melding)
-          .map((o): Vernietigingsoordeel => ({
-            volgnummer: o.volgnummer,
-            oordeel: o.oordeel,
-            dag: kalenderdatum(datumInNederland(o.tijdstip)),
-            door: o.door,
-            laatsteWijziging: o.laatsteWijziging,
-            einddatum: o.einddatum,
-          })),
+      oordelen: async (meldingen) =>
+        new Map(
+          meldingen.map((m) => [
+            m,
+            this.oordelen
+              .filter((o) => o.zaak === m)
+              .map((o): Vernietigingsoordeel => ({
+                volgnummer: o.volgnummer,
+                oordeel: o.oordeel,
+                dag: kalenderdatum(datumInNederland(o.tijdstip)),
+                door: o.door,
+                laatsteWijziging: o.laatsteWijziging,
+                einddatum: o.einddatum,
+              })),
+          ]),
+        ),
       voegOordeelToe: async (oordeel) => {
         if (!vergrendeld.has(oordeel.zaak)) throw new Error('Een oordeel zonder lock op de melding');
         this.oordelen.push({ ...oordeel, volgnummer: this.oordelen.length + 1 });
@@ -279,6 +287,18 @@ describe('R-035 de vernietigingslijst bekijken', () => {
 
     expect(zaken.map((z) => z.zaak)).toEqual(['M-0', 'M-1']);
     expect(geheugen.zakenGelezen).toBe(2);
+  });
+
+  it('AUD-089: duizenden zaken kosten een handvol opdrachten aan de database, en geen opdracht per zaak', async () => {
+    const { geheugen, lijst } = opstelling();
+    geheugen.zaken.clear();
+    for (let n = 1; n <= 1200; n += 1) geheugen.zaken.set(`M-${n}`, m1());
+
+    const { zaken } = await lijst.voor(TARA);
+
+    expect(zaken).toHaveLength(1200);
+    expect(geheugen.audit.map((regel) => regel.objectId).sort()).toEqual([...geheugen.zaken.keys()].sort());
+    expect(geheugen.keren).toBe(3);
   });
 
   it('een gemeente zonder categorie heeft een lege lijst (ST4)', async () => {

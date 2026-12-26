@@ -34,7 +34,7 @@ paths:
 - `bash scripts/ci/test-herstel-zaken.sh`: zet in een wegwerpgemeente een hele zaak van de Wmo en van Jeugd neer, met een
   rij in elke tabel, en toetst dat back-up en herstel ze met dezelfde inhoud terugbrengen. Een tabel die de proef niet raakt
   en niet met een reden is uitgezonderd, laat hem falen: een migratie met een nieuwe tabel vult dus ook de proefzaak aan,
-  voor Jeugd in `scripts/cluster/herstelzaken.sh` (gedeeld met `cluster:oefen-herstel`), anders in het script zelf
+  voor Jeugd in `scripts/cluster/herstelzaken.sh` (gedeeld met `cluster:oefen-herstel`), anders in `scripts/ci/proefzaken.sh`
   (LES-0010; in `pnpm controle`, vereist de binaries van postgres)
 - `bash scripts/ci/test-herstel-toegang.sh`: toetst dat niemand na een herstel bij een zaak kan waar hij er vlak ervoor niet
   bij kon (AUD-005). Vraagt het aan de use cases van de API (`herstel-toegang-proef.mjs`), met een ouder die na de back-up is
@@ -48,6 +48,10 @@ paths:
   halverwege stopt niets veranderen (AUD-006). Op Linux een echte limiet (cgroup v1 als root, anders `systemd-run` via sudo), in CI
   verplicht; op macOS alleen gemeten. Met `5000000` duurt het ongeveer een kwartier (LES-0027; in `pnpm controle`, vereist de binaries
   van postgres)
+- `bash scripts/ci/test-volume.sh [aantal]`: vult een wegwerpgemeente met 16.000 afgeronde zaken per domein en veel open werk, en toetst
+  met de gebouwde API de lijsten, de vernietigingslijst, een back-up en herstel, en of de andere gemeente doorwerkt als deze uitvalt
+  (AUD-051; ADR-0006). Niet in `pnpm controle` en niet op een PR, maar elke maandag in de workflow `volume`. Duurt ruim een minuut; met
+  `160` enkele seconden. Draai hem zelf na een wijziging aan een lijst. Vereist `pnpm build`, de XSD's, curl, jq en de binaries van postgres
 - `bash scripts/ci/cluster.sh`: de CI-job `cluster`: `cluster:op`, `controleer-afscherming.sh`,
   `cluster:specificaties`, `controleer-inloglimiet.sh`, `cluster:oefen-herstel`, `cluster:oefen-uitval` en `cluster:af`; in CI met
   `scripts/ci/cluster-tools.sh` (kind, flux, cosign, kubectl als release-binary met vaste checksum).

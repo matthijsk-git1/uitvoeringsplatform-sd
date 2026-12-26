@@ -18,7 +18,7 @@ import { JEUGDVOORZIENINGEN } from '../domain/voorziening.js';
 import { type Beslissing, beslissingVoor } from './beslissing.js';
 import { leesBesluit } from './besluitstukken.js';
 import { BEOORDELEN, eigenAanvraag, JeugdstandPastNiet } from './eigen-aanvraag.js';
-import { type DossierVoorDeConsulent, dossierVan, isAfgedaan, takenVanGesloten } from './jeugddossier.js';
+import { type DossierVoorDeConsulent, dossierVan, takenVanGesloten, zonderAfgedane } from './jeugddossier.js';
 import {
   auditregelVanMedewerker,
   GeenJeugdrol,
@@ -253,8 +253,7 @@ export class JeugdzakenBehandelen {
     return this.transacties.binnen(consulent.gemeente, async (opslag) => {
       const vandaag = this.#vandaag();
       const regels: JeugdwerkRegel[] = [];
-      for (const aanvraag of await opslag.aanvragenBij(consulent.id)) {
-        if (await isAfgedaan(opslag, aanvraag)) continue;
+      for (const aanvraag of await zonderAfgedane(opslag, await opslag.aanvragenBij(consulent.id))) {
         regels.push(alsRegel(await zaakdeelVan(opslag, aanvraag, vandaag)));
       }
       regels.sort(opVolgorde);

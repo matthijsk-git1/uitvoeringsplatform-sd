@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { Module } from '@nestjs/common';
 import { leesTeambeheerConfiguratie } from '../gemeente/configuratie.js';
-import { GemeenteDatabases } from '../gemeente/gemeente-databases.js';
+import { databasesVanDeApi, type GemeenteDatabases } from '../gemeente/gemeente-databases.js';
 import { BeheerOpslag } from './adapters/database/beheer-opslag.js';
 import { BeheerController } from './adapters/http/beheer.controller.js';
 import { InrichtingBekijken } from './application/inrichting-bekijken.js';
@@ -17,7 +17,7 @@ export const TEAMBEHEER_DATABASES = Symbol('TEAMBEHEER_DATABASES');
   providers: [
     {
       provide: TEAMBEHEER_DATABASES,
-      useFactory: () => new GemeenteDatabases(leesTeambeheerConfiguratie(process.env)),
+      useFactory: () => databasesVanDeApi(leesTeambeheerConfiguratie(process.env)),
     },
     {
       provide: TeamsBeheren,

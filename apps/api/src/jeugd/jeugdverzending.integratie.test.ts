@@ -427,6 +427,12 @@ describe('van besluit tot antwoord van de aanbieder op een echte database', () =
         perPost: await o.besluitPerPost(aanvraag),
       }));
     expect(await ouder()).toEqual({ berichten: 0, perPost: undefined });
+    // Voor een hele lijst in één keer (AUD-089).
+    const bekend = () =>
+      new JeugdwerkOpslag(databases).binnen(VLIETDORP, async (o) => [
+        ...(await o.bekendgemaakt([aanvraag, 'onbekend'])),
+      ]);
+    expect(await bekend()).toEqual([]);
 
     expect(await perPost.openBrief(JASMIJN, aanvraag)).toMatchObject({
       aan: 'Olga Synthetisch',
@@ -443,6 +449,7 @@ describe('van besluit tot antwoord van de aanbieder op een echte database', () =
     expect(uitkomsten.find((u) => u.status === 'rejected')?.reason).toEqual(new JeugdstandPastNiet('al bekendgemaakt'));
 
     expect(await berichten()).toHaveLength(1);
+    expect(await bekend()).toEqual([aanvraag]);
     expect(await ouder()).toEqual({
       berichten: 0,
       perPost: { dagtekening: '2027-03-15', verzondenOp: '2027-03-17' },
@@ -789,8 +796,18 @@ describe('van besluit tot antwoord van de aanbieder op een echte database', () =
     expect(await zaken.werkvoorraad(JASMIJN)).toMatchObject([
       { id: aanvraag, stand: 'gesloten', taken: ['retourbericht na sluiten'] },
     ]);
+    const inEenKeer = () =>
+      new JeugdwerkOpslag(databases).binnen(VLIETDORP, async (o) => ({
+        retouren: [...(await o.retouren([aanvraag, 'onbekend']))],
+        bekendgemaakt: [...(await o.bekendgemaakt([aanvraag, 'onbekend']))],
+      }));
+    expect(await inEenKeer()).toEqual({
+      retouren: [[aanvraag, { aantal: 1, gezien: 0 }]],
+      bekendgemaakt: [aanvraag],
+    });
     await voorbereiden.sluitTaakAf(JASMIJN, aanvraag, 'retourbericht na sluiten');
     expect(await zaken.werkvoorraad(JASMIJN)).toEqual([]);
+    expect((await inEenKeer()).retouren).toEqual([[aanvraag, { aantal: 1, gezien: 1 }]]);
   });
 
   it('elke vastlegging over het dossier telt mee voor de bewaartermijn, ook die over de berichten aan de aanbieder', async () => {

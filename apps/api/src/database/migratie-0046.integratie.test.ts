@@ -103,7 +103,9 @@ describe('migratie 0046: behandelen bij Jeugd', () => {
   it('jeugdbesluitvormer is geen rol in een team', async () => {
     await inTerugdraaiendeTransactie(async (trx) => {
       const lid = { team: 'jeugd-0046', medewerker: 'proef-0046', rol: 'jeugdbesluitvormer' };
-      expect(await foutVan(trx, () => trx.insertInto('teamlid').values(lid).execute())).toContain('teamlid_rol_geldig');
+      expect(await foutVan(trx, () => trx.insertInto('teamlid').values(lid).execute())).toContain(
+        'hoort bij geen domein',
+      );
     });
   });
 

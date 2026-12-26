@@ -77,6 +77,7 @@ import * as m0075 from './0075-ander-team.js';
 import * as m0076 from './0076-afwezigheid-vastleggen.js';
 import * as m0077 from './0077-geschiedenis-van-een-team.js';
 import * as m0078 from './0078-inrichting-bekijken.js';
+import * as m0079 from './0079-rol-hoort-bij-een-domein.js';
 
 // Statisch geïmporteerd, zodat de migraties ook na tsc werken (geen bestanden lezen van schijf).
 const alle: Record<string, Migration> = {
@@ -158,6 +159,7 @@ const alle: Record<string, Migration> = {
   '0076-afwezigheid-vastleggen': m0076,
   '0077-geschiedenis-van-een-team': m0077,
   '0078-inrichting-bekijken': m0078,
+  '0079-rol-hoort-bij-een-domein': m0079,
 };
 
 export const migraties: MigrationProvider = {

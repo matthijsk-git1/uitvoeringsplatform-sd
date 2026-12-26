@@ -76,9 +76,9 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Werkvoorraad, Niets aan jou toegewezen](werkplek/werkvoorraad--leeg.png)
 
-#### De werkvoorraad kon niet worden opgehaald
+#### De werkvoorraad kon niet worden opgehaald, met het verzoeknummer om door te geven
 
-![Werkvoorraad, De werkvoorraad kon niet worden opgehaald](werkplek/werkvoorraad--fout.png)
+![Werkvoorraad, De werkvoorraad kon niet worden opgehaald, met het verzoeknummer om door te geven](werkplek/werkvoorraad--fout.png)
 
 #### Oppakken terwijl de melding even bezet is (503): niet gelukt, opnieuw proberen
 

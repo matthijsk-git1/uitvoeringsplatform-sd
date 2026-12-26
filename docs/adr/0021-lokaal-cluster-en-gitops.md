@@ -886,3 +886,15 @@ Keuze van Matthijs op het voorstel, 2026-12-21: eerst korter maken, niet de limi
 - [A] Dit scheelt 6 tot 7 minuten op een pull request met alleen zo'n script, en ongeveer 2 minuten op elke run. Te meten op de eerste runs.
   De limieten blijven 25 minuten met de selectie en 35 met alles.
 - Omkeerbaarheid: hoog.
+
+## Aanvulling (2026-12-25, een wekelijkse proef met veel gegevens)
+
+- Status: besloten. Akkoord van Matthijs op 2026-12-24 ("Akkoord op alle voorstellen"; AUD-051). Wat de proef toetst, staat in ADR-0006.
+- Besluit: een eigen workflow `volume`, elke maandag om 05:41 UTC en handmatig, met een harde grens van 20 minuten. Hij draait nooit op
+  een pull request of op een push naar `main`, en hoort dus niet bij de checks die `main` eist.
+- [P] Een eigen workflow en geen job in `ci.yml`: elke job daar draait ook op een pull request, tenzij een regel hem laat overslaan.
+- [F] Geen Docker en geen cluster: een wegwerp-postgres op de runner, de gebouwde API, en een nagebootste inlogdienst en objectopslag.
+- [F] De proef zelf duurt met de standaardaantallen ruim een minuut op een machine met vier kernen. [A] Met installeren en bouwen erbij
+  blijft de run onder tien minuten; de eerste run op GitHub moet dat laten zien.
+- Een rode run houdt geen merge tegen. [A] GitHub mailt degene die de cron het laatst wijzigde, en niemand anders.
+- Omkeerbaarheid: hoog.

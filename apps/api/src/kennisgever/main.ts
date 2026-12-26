@@ -8,7 +8,6 @@ import { KennisgevingOpslag } from '../wmo-melding/adapters/database/kennisgevin
 import { SmtpMailer } from '../kennisgeving/adapters/smtp/smtp-mailer.js';
 import { Kennisgever } from '../kennisgeving/application/kennisgever.js';
 import { GEEN_GEMEENTE, log } from '../log/log.js';
-import { stopregel } from './foutregel.js';
 import { leesHartslagInstellingen, schrijfHartslag } from './hartslag.js';
 import { leesKennisgeverInstellingen, weergavenaam } from './instellingen.js';
 
@@ -35,8 +34,7 @@ const kennisgever = new Kennisgever(
 // was: de soort en de plek, niet de melding zelf, want die kan een adres bevatten.
 for (const soort of ['uncaughtException', 'unhandledRejection'] as const) {
   process.on(soort, (fout: unknown) => {
-    // eslint-disable-next-line no-console -- de stopregel komt uit logregel (via stopregel), met de gemeente '-'; hier staat het proces op omvallen (ADR-0003)
-    console.error(stopregel(soort, fout));
+    log.fout(GEEN_GEMEENTE, `kennisgever: gestopt na ${soort}`, fout);
     process.exit(1);
   });
 }

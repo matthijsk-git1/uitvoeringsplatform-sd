@@ -42,7 +42,10 @@ export function behandelt(rol: RolInTeam): boolean {
   return Object.values(TEAMROLLEN_PER_DOMEIN).some((r) => r.behandelt === rol);
 }
 
+/** De rollen die een team leiden, een per domein. */
+export const LEIDENDE_ROLLEN: readonly string[] = Object.values(TEAMROLLEN_PER_DOMEIN).map((r) => r.leidt);
+
 /** Leidt wie deze rol heeft, het team? */
 export function leidt(rol: RolInTeam): boolean {
-  return Object.values(TEAMROLLEN_PER_DOMEIN).some((r) => r.leidt === rol);
+  return LEIDENDE_ROLLEN.includes(rol);
 }

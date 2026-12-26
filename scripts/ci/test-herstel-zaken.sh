@@ -9,6 +9,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 . scripts/ci/herstel-proef.sh
+. scripts/ci/proefzaken.sh
 . scripts/cluster/herstelzaken.sh
 
 UITGEZONDERD="bewaarcategorie|Inrichting uit een migratie, hoogstens één rij per domein; hangt niet aan een zaak
@@ -33,102 +34,6 @@ geval() { # omschrijving, uitkomst, verwacht
   if [ "$2" = "$3" ]; then echo "ok: $1"; else echo "FOUT: $1: $2, verwacht ${3:-niets}"; fouten=$((fouten + 1)); fi
 }
 
-# De inrichting waar de zaken naar verwijzen. Kleine letters: een voorziening en een aanbieder mogen niet anders.
-inrichting_sql() { # merkteken
-  local m="$1"
-  cat <<SQL
-insert into aanbieder (id, naam, agb_code) values ('$m-ab', 'Proefaanbieder', '00000009');
-insert into voorziening (id, naam) values ('$m-vz', 'Proefvoorziening');
-insert into voorziening_product (voorziening, aanbieder, categorie, code) values ('$m-vz', '$m-ab', '02', 'PROEF');
-insert into jeugdproduct (voorziening, aanbieder, categorie, code) values ('jeugdhulp-ambulant', '$m-ab', '45', 'PROEF');
-insert into team (id, naam) values ('$m-T', 'Proefteam Wmo'), ('$m-T0', 'Proefteam Wmo van eerst');
-insert into medewerker (id, weergavenaam) values ('$m-U1', 'Proefmedewerker Synthetisch');
-insert into teamlid (team, medewerker, rol) values ('$m-T', '$m-U1', 'consulent');
-insert into ooit_ingelogd (medewerker) values ('$m-U1');
-insert into afwezigheid (medewerker, van, tot_en_met) values ('$m-U1', '2027-01-04', '2027-01-08');
-insert into verdeelregel (id, versie, team, soort) values ('$m-R', 1, '$m-T', 'wijk');
-insert into verdeelregel_wijk (regel, versie, wijkcode, consulent) values ('$m-R', 1, 'WK051801', '$m-U1');
-insert into gemeente_instelling (toets, functie, wmo_team) values ('altijd', '$m-functie', '$m-T');
-insert into nagebootste_gezagsbron_aanwijzing (kind, antwoord, gezagsdragers) values ('Lg01_1', 'niet te bepalen', '{$m-X}');
-SQL
-}
-
-# Eén Wmo-zaak met een rij in elke tabel die aan melding hangt.
-wmozaak_sql() { # merkteken
-  local m="$1"
-  cat <<SQL
-insert into herkomst (id, soort) values ('$m-H', 'invoer');
-insert into persoon (id, achternaam, gegevens_herkomst) values ('$m-P', 'Proefpersoon', '$m-H'), ('$m-P2', 'Proefpersoon', '$m-H');
-insert into melding (id, meldingsdatum, toegewezen_aan, status, team, hulpvraag, inzending)
-  values ('$m-M', '2027-01-11', '$m-U1', 'afgerond', '$m-T', 'Synthetische hulpvraag', gen_random_uuid());
-insert into betrokkenheid (melding, persoon, rol, koppelgrond, koppelherkomst) values ('$m-M', '$m-P', 'cliënt', 'zonder BSN', '$m-H');
-insert into toewijzing (melding, consulent, tijdstip, soort, verdeelregel, verdeelregel_versie, actor)
-  values ('$m-M', '$m-U1', '2027-01-11T09:00:00Z', 'verdeelregel', '$m-R', 1, 'verdeling');
-insert into toewijzing (melding, tijdstip, soort, van_team, naar_team, reden, actor)
-  values ('$m-M', '2027-01-11T08:45:00Z', 'ander team', '$m-T0', '$m-T', 'hoort bij een ander team', '$m-U0');
-insert into signaal (melding, team, reden, tijdstip) values ('$m-M', '$m-T', 'niemand beschikbaar', '2027-01-11T09:00:00Z');
-insert into contactmoment (id, kanaal, onderwerp, tijdstip, persoon, vastgelegd_door)
-  values ('$m-C', 'telefoon', 'algemene voorziening', '2027-01-11T08:00:00Z', '$m-P', '$m-U1');
-insert into contactmomentmelding (contactmoment, melding, geregistreerd_door, tijdstip)
-  values ('$m-C', '$m-M', '$m-U1', '2027-01-11T08:30:00Z');
-insert into instemming_portaal (persoon, tijdstip, herkomst) values ('$m-P', '2027-01-11T09:00:00Z', 'melden in het portaal');
-insert into kennisgevingvoorkeur (id, persoon, adres, wil_kennisgeving, tijdstip)
-  values ('$m-VK', '$m-P', 'proef@example.org', true, '2027-01-11T09:00:00Z');
-insert into document (id, melding, soort, herkomst, onderwerp, mediatype, grootte, sha256, objectsleutel, objectversie,
-    toegevoegd_door, toegevoegd_op, inzending)
-  values ('$m-D', '$m-M', 'offerte', 'consulent', 'Synthetische offerte', 'application/pdf', 10, repeat('a', 64), '$m-sleutel',
-    'v1', '$m-U1', '2027-01-12T09:00:00Z', gen_random_uuid());
-insert into documentvrijgave (document, vrijgegeven_door, tijdstip) values ('$m-D', '$m-U1', '2027-01-12T10:00:00Z');
-insert into verslag (id, melding) values ('$m-V', '$m-M');
-insert into verslagconcept (verslag, bijgewerkt, bijgewerkt_door) values ('$m-V', '2027-01-20T09:00:00Z', '$m-U1');
-insert into conceptonderwerp (verslag, letter, inhoud) values ('$m-V', 'a', 'Synthetisch');
-insert into verslagversie (verslag, versie, verstrekt_op, verstrekt_aan, verstrekt_door) values
-  ('$m-V', 1, '2027-01-21T09:00:00Z', '$m-P', '$m-U1'), ('$m-V', 2, '2027-01-25T09:00:00Z', '$m-P', '$m-U1');
-insert into versieonderwerp (verslag, versie, letter, inhoud) values ('$m-V', 1, 'a', 'Synthetisch'), ('$m-V', 2, 'a', 'Anders');
-insert into reactie (verslag, versie, persoon, tijdstip, over_verslag, over_oplossing, over_aanvraag)
-  values ('$m-V', 2, '$m-P', '2027-01-26T09:00:00Z', 'klopt', 'eens', 'wil aanvragen');
-insert into correctieverzoek (id, verslag, versie, persoon, tekst, ingediend_op, inzending)
-  values ('$m-CV', '$m-V', 1, '$m-P', 'Synthetisch', '2027-01-22T09:00:00Z', gen_random_uuid());
-insert into correctieafhandeling (correctieverzoek, verslag, uitkomst, nieuwe_versie, afgehandeld_door, tijdstip)
-  values ('$m-CV', '$m-V', 'verwerkt', 2, '$m-U1', '2027-01-25T09:00:00Z');
-insert into taak (id, soort, melding, persoon, kandidaat) values ('$m-TK', 'mogelijke dubbele persoon', '$m-M', '$m-P', '$m-P2');
-insert into taakafhandeling (taak, afgehandeld_door, tijdstip) values ('$m-TK', '$m-U1', '2027-01-13T09:00:00Z');
-insert into aanvraag (id, melding, voorziening, aanvraagdatum, weg, ontvangen_op)
-  values ('$m-A', '$m-M', '$m-vz', '2027-02-08', 'portaal', '2027-02-08T09:15:00Z');
-insert into conceptbeschikking (aanvraag, volgnummer, motivering, ingangsdatum, einddatum, omvang_volume, omvang_eenheid,
-    omvang_frequentie, opgeslagen_door, opgeslagen_op)
-  values ('$m-A', 1, 'Synthetisch', '2027-03-01', '2028-02-29', 120, 'minuut', 'per week', '$m-U1', '2027-02-09T09:00:00Z');
-insert into aanbieding (aanvraag, volgnummer, verslagversie, aangeboden_door, aangeboden_op)
-  values ('$m-A', 1, 2, '$m-U1', '2027-02-09T10:00:00Z');
-insert into toets (aanvraag, volgnummer, uitkomst, getoetst_door, getoetst_op)
-  values ('$m-A', 1, 'goedgekeurd', '$m-U2', '2027-02-10T09:00:00Z');
-insert into beschikking (aanvraag, volgnummer, inhoud, sjabloonversie, toets, kanaal, dagtekening, vastgesteld_op, vastgesteld_door)
-  values ('$m-A', 1, '{"synthetisch": true}', 'proef', 'altijd', 'post', '2027-02-15', '2027-02-15T10:00:00Z', '$m-U3');
-insert into beschikking_verzending (aanvraag, verzonden_op, actor, tijdstip)
-  values ('$m-A', '2027-02-16', '$m-U1', '2027-02-17T10:00:00Z');
-insert into aanvraagintrekking (aanvraag, ingetrokken_op, weg, actor, tijdstip)
-  values ('$m-A', '2027-02-10', 'brief', '$m-U1', '2027-02-17T10:00:00Z');
-insert into bericht (id, persoon, melding, soort, inhoud, toegankelijk_op, bezwaar_tot) values
-  ('$m-B', '$m-P', '$m-M', 'beschikking', '{"synthetisch": true}', '2027-02-15T10:00:00Z', '2027-03-29'),
-  ('$m-B2', '$m-P', null, 'voorkeur opnieuw instellen', '{"synthetisch": true}', '2027-02-15T10:00:00Z', null);
-insert into kennisgevingverzending (bericht, tijdstip, uitkomst, voorkeur)
-  values ('$m-B', '2027-02-15T10:01:00Z', 'verstuurd', '$m-VK');
-insert into kennisgeving_opnieuw_instellen (persoon, voorkeur, bericht, tijdstip)
-  values ('$m-P', '$m-VK', '$m-B2', '2027-02-15T10:00:00Z');
-insert into nagebootste_keten_aanwijzing (aanvraag, gedrag) values ('$m-A', 'goedkeuren');
-insert into toewijzing_aanbieder (id, aanvraag, melding, toewijzingsnummer, aanbieder, categorie, code, toegewezen_op, ingangsdatum,
-    einddatum, omvang_volume, omvang_eenheid, omvang_frequentie)
-  values ('$m-TA', '$m-A', '$m-M', nextval('toewijzingsnummer_reeks'), '$m-ab', '02', 'PROEF', '2027-02-15T10:00:00Z',
-    '2027-03-01', '2028-02-29', 120, 'minuut', 'per week');
-insert into uitgaand_bericht (id, toewijzing, soort, identificatie, dagtekening, aanleiding, inhoud, gemaakt_op)
-  values ('$m-UB', '$m-TA', 'WMO301', nextval('berichtidentificatie_reeks')::text, '2027-02-15', 'bekendmaking', '<proef/>',
-    '2027-02-15T10:00:00Z');
-insert into verzendpoging (bericht, volgnummer, tijdstip, uitkomst) values ('$m-UB', 1, '2027-02-15T10:02:00Z', 'aangenomen');
-insert into retourbericht (bericht, uitkomst, identificatie_retour, dagtekening_retour, ontvangen_op)
-  values ('$m-UB', 'goedgekeurd', 'PROEF', '2027-02-15', '2027-02-15T10:03:00Z');
-SQL
-}
-
 proef_maak_gemeente
 proef_migreer_tot "$(proef_migraties | tail -1)"
 m="proef-$(proef_willekeurig)"
@@ -146,7 +51,7 @@ echo "   uitgezonderd, met reden:"
 sed 's/^\([^|]*\)|/     \1: /' <<<"$UITGEZONDERD"
 ongedekt=$(ongedekte_tabellen "$voor" "$UITGEZONDERD")
 geval "elke tabel heeft een rij in de proef of is met een reden uitgezonderd (LES-0010)" "$ongedekt" ""
-[ -z "$ongedekt" ] || echo "   Zet een rij in die tabel neer: voor Jeugd in jeugdzaak_sql (scripts/cluster/herstelzaken.sh), voor de Wmo in dit script."
+[ -z "$ongedekt" ] || echo "   Zet een rij in die tabel neer: voor Jeugd in jeugdzaak_sql (scripts/cluster/herstelzaken.sh), voor de Wmo in wmozaak_sql (scripts/ci/proefzaken.sh)."
 
 echo "== Back-up, de zaken weg, herstel"
 bestand="$proef_map/zaken.dump"

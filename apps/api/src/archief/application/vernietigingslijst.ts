@@ -29,6 +29,7 @@ import type { ZaakVoorBewaring } from './bewaring-afleiden.js';
 // vernietigt hier niets (R-036).
 
 const DOEL: Doel = 'bewaartermijn bewaken';
+const ZAKEN_TEGELIJK = 500;
 
 /** Een afgeronde zaak die op de lijst kan staan, voordat de audit is gelezen. */
 export interface Kandidaat {
@@ -61,9 +62,10 @@ export interface Vernietigingslijstopslag {
    */
   vergrendelMelding(id: string): Promise<{ readonly team: string } | undefined>;
   teamrollenVan(team: string, medewerker: string): Promise<Teamrol[]>;
-  /** De zaak met haar auditregels (R-034), of undefined als de melding er niet is. */
-  zaak(melding: string): Promise<ZaakVoorBewaring | undefined>;
-  oordelen(melding: string): Promise<Vernietigingsoordeel[]>;
+  /** De zaken met hun auditregels (R-034); een melding die er niet is, ontbreekt. */
+  zaken(meldingen: readonly string[]): Promise<ReadonlyMap<string, ZaakVoorBewaring>>;
+  /** De oordelen per zaak, op volgorde; een zaak zonder oordeel ontbreekt. */
+  oordelen(meldingen: readonly string[]): Promise<ReadonlyMap<string, readonly Vernietigingsoordeel[]>>;
   voegOordeelToe(oordeel: NieuwOordeel): Promise<void>;
   schrijfAudit(regel: AuditRegel): Promise<void>;
 }
@@ -156,20 +158,20 @@ export class VernietigingslijstBekijken {
       if (categorieen.length === 0) return [];
       const kortste = Math.min(...categorieen.map((c) => c.bewaartermijnJaren));
 
+      const kandidaten = (await opslag.kandidaten(teams))
+        .filter((k) => kanOpDeLijst(k, kortste, peildatum))
+        .map((k) => k.melding);
       const regels: Lijstregel[] = [];
-      for (const kandidaat of await opslag.kandidaten(teams)) {
-        if (!kanOpDeLijst(kandidaat, kortste, peildatum)) continue;
-        const zaak = await opslag.zaak(kandidaat.melding);
-        if (zaak === undefined) continue;
-        const bewaring = bewaringVanZaak(zaak.afhandeling, zaak.sporen, categorieen, peildatum);
-        const plaats = plaatsOpDeLijst(
-          bewaring,
-          zaak.toegekendTot,
-          await opslag.oordelen(kandidaat.melding),
-          peildatum,
-        );
-        if (bewaring === GEEN_CATEGORIE || !plaats.opDeLijst) continue;
-        regels.push(regelVoor(kandidaat.melding, bewaring, zaak.toegekendTot, plaats.stand));
+      // In delen: van elke zaak komen alle auditregels mee, en dat zijn er bij duizenden zaken te veel om tegelijk vast te houden.
+      for (let vanaf = 0; vanaf < kandidaten.length; vanaf += ZAKEN_TEGELIJK) {
+        const deel = kandidaten.slice(vanaf, vanaf + ZAKEN_TEGELIJK);
+        const oordelen = await opslag.oordelen(deel);
+        for (const [melding, zaak] of await opslag.zaken(deel)) {
+          const bewaring = bewaringVanZaak(zaak.afhandeling, zaak.sporen, categorieen, peildatum);
+          const plaats = plaatsOpDeLijst(bewaring, zaak.toegekendTot, oordelen.get(melding) ?? [], peildatum);
+          if (bewaring === GEEN_CATEGORIE || !plaats.opDeLijst) continue;
+          regels.push(regelVoor(melding, bewaring, zaak.toegekendTot, plaats.stand));
+        }
       }
       // Wat het langst aan de beurt is eerst; bij een gelijke dag op het nummer van de zaak.
       regels.sort(
@@ -274,10 +276,11 @@ export class VernietigingOordelen {
           if (!isTeamleiderVanTeam(await opslag.teamrollenVan(melding.team, teamleider.id))) {
             return weiger('niet gevonden');
           }
-          const zaak = await opslag.zaak(id);
+          const zaak = (await opslag.zaken([id])).get(id);
           if (zaak === undefined) return weiger('niet gevonden');
           const bewaring = bewaringVanZaak(zaak.afhandeling, zaak.sporen, await opslag.categorieen(), vandaag);
-          const plaats = plaatsOpDeLijst(bewaring, zaak.toegekendTot, await opslag.oordelen(id), vandaag);
+          const oordelen = (await opslag.oordelen([id])).get(id) ?? [];
+          const plaats = plaatsOpDeLijst(bewaring, zaak.toegekendTot, oordelen, vandaag);
           if (bewaring === GEEN_CATEGORIE || !plaats.opDeLijst) {
             return weiger(new OordeelNietMogelijk('niet op de lijst'));
           }

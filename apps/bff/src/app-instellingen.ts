@@ -5,6 +5,7 @@ import { SESSIES } from './auth/poorten.js';
 import type { Configuratie } from './configuratie.js';
 import { GROTE_JSON_LIMIET, groteJsonOp, type ToegangVoorDeBody, VERSLAG_JSON_LIMIET } from './grote-json.js';
 import { OnverwachteFoutFilter } from './log/onverwachte-fout.filter.js';
+import { metVerzoeknummer, nieuwVerzoeknummer, VERZOEKKOP } from './log/verzoeknummer.js';
 import type { SessieService } from './sessie/sessie.service.js';
 
 interface GroteRoute {
@@ -48,8 +49,15 @@ export function pasInstellingenToe(
   // Het adres van de afzender (de inloglimiet, D1): achter n vertrouwde proxy's het n-de adres van
   // achteren in X-Forwarded-For. Wat de afzender er zelf vóór zet, telt zo niet mee.
   if (vertrouwdeProxyHops > 0) express.set('trust proxy', vertrouwdeProxyHops);
+  // Als eerste een nummer voor dit verzoek (AUD-009; ADR-0003, aanvulling 2026-12-25): in elke logregel, naar de API en in het antwoord, zodat
+  // een foutscherm het kan tonen. Altijd een eigen nummer: een nummer van de browser telt niet.
+  app.use((_verzoek: unknown, antwoord: { setHeader(naam: string, waarde: string): unknown }, verder: () => void) => {
+    const nummer = nieuwVerzoeknummer();
+    antwoord.setHeader(VERZOEKKOP, nummer);
+    metVerzoeknummer(nummer, verder);
+  });
   // Geen antwoord in een cache (dreigingsmodel verslag I5, VS1): niet wie je bent (/auth/ik), niet een redirect
-  // met een cookie, en niet /api/*. Als eerste, dus ook op elke weigering van de BFF zelf (401, 403, 404, 413,
+  // met een cookie, en niet /api/*. Vóór alles wat kan weigeren, dus ook op elke weigering van de BFF zelf (401, 403, 404, 413,
   // 502, 504). Op /api/* geeft de proxy daarna de Cache-Control van de API door, als die er een zet.
   app.use((_verzoek: unknown, antwoord: { setHeader(naam: string, waarde: string): unknown }, verder: () => void) => {
     antwoord.setHeader('Cache-Control', 'no-store');

@@ -34,6 +34,7 @@ import { VerslagScherm } from './VerslagScherm';
 import { WerkvoorraadScherm } from './WerkvoorraadScherm';
 import { leesTermijnkeuze } from './werkvoorraadselectie';
 import { useSessieVerlopen } from './sessie';
+import { useStoringsnummer } from './storing';
 import { leesZaakdoel } from './zaakdoel';
 import { ZaakScherm } from './ZaakScherm';
 
@@ -101,7 +102,7 @@ const SCHERMEN: readonly Scherm[] = [
   scherm('/', 'teamleider', DOELEN.teamwerkvoorraad, teamwerkvoorraad, '/team'),
   scherm('/team', 'teamleider', DOELEN.teamwerkvoorraad, teamwerkvoorraad),
   scherm('/team/overdragen', 'teamleider', DOELEN.overdragen, ({ peildatum }) => (
-    <OverdragenScherm peildatum={peildatum} />
+    <OverdragenScherm domein="Wmo" peildatum={peildatum} />
   )),
   // Afwezigheid (R-009, AUD-069): alleen bij de Wmo, want alleen daar wijst het systeem zelf toe.
   scherm('/team/afwezigheid', 'teamleider', DOELEN.afwezigheid, ({ peildatum }) => (
@@ -199,22 +200,37 @@ const VASTGELOPEN = (
   </>
 );
 
-/** Boven elk scherm en blijft in beeld. Een live-gebied dat er al staat, zodat een schermlezer de tekst voorleest. */
-function Sessiemelding() {
+/**
+ * Boven elk scherm en blijft in beeld: een verlopen sessie, en het nummer van een storing. Live-gebieden die er al staan, zodat een
+ * schermlezer de tekst voorleest. Het nummer wacht tot de schermlezer klaar is met wat het scherm zelf over de fout zegt.
+ */
+function Meldingen() {
   const verlopen = useSessieVerlopen();
+  const verzoeknummer = useStoringsnummer();
   return (
-    <div className="uitvoeringsplatform-blijft-in-beeld" aria-live="assertive">
-      {verlopen && (
-        <Mededeling soort="fout">
-          <p>
-            Je sessie is verlopen. Laat deze pagina open,{' '}
-            <Link href="/" target="_blank" rel="noopener">
-              log opnieuw in in een nieuw tabblad
-            </Link>{' '}
-            en probeer het daarna hier opnieuw.
-          </p>
-        </Mededeling>
-      )}
+    <div className="uitvoeringsplatform-blijft-in-beeld">
+      <div aria-live="assertive">
+        {verlopen && (
+          <Mededeling soort="fout">
+            <p>
+              Je sessie is verlopen. Laat deze pagina open,{' '}
+              <Link href="/" target="_blank" rel="noopener">
+                log opnieuw in in een nieuw tabblad
+              </Link>{' '}
+              en probeer het daarna hier opnieuw.
+            </p>
+          </Mededeling>
+        )}
+      </div>
+      <div aria-live="polite">
+        {verzoeknummer !== undefined && (
+          <Mededeling>
+            <p>
+              Er ging iets mis. Gaat het steeds mis? Geef dan dit verzoeknummer door aan je beheerder: {verzoeknummer}
+            </p>
+          </Mededeling>
+        )}
+      </div>
     </div>
   );
 }
@@ -250,7 +266,7 @@ export function App({ navigeer = (url: string) => window.location.assign(url) }:
           onUitloggen={() => void uitloggen()}
         />
       )}
-      {stand.soort === 'ingelogd' && <Sessiemelding />}
+      <Meldingen />
       <main>
         {stand.soort === 'laden' && <Paragraph>Bezig met laden…</Paragraph>}
         {stand.soort === 'fout' && (

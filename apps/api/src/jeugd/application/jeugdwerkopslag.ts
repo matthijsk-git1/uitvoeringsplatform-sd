@@ -46,6 +46,13 @@ export interface JeugdaanvraagMetToewijzing extends Jeugdaanvraag {
   readonly retourenBijSluiten: number | null;
 }
 
+export interface Retouren {
+  /** Hoeveel antwoorden van de aanbieder er zijn. */
+  readonly aantal: number;
+  /** Hoeveel er waren toen de consulent er na het sluiten voor het laatst naar keek; 0 als dat nog niet gebeurde. */
+  readonly gezien: number;
+}
+
 export interface NieuweToewijzing {
   readonly aanvraag: string;
   readonly nummer: number;
@@ -245,6 +252,10 @@ export interface Jeugdwerkopslag extends Aanbiedertoewijzingsopslag, Jeugddossie
   /** De aanvragen die nu aan deze consulent zijn toegewezen. */
   aanvragenBij(consulent: string): Promise<readonly JeugdaanvraagMetToewijzing[]>;
   aanvragenInTeams(teams: readonly string[]): Promise<readonly JeugdaanvraagMetToewijzing[]>;
+  /** Van welke van deze aanvragen het besluit is bekendgemaakt; in één keer voor een hele lijst. */
+  bekendgemaakt(aanvragen: readonly string[]): Promise<ReadonlySet<string>>;
+  /** De antwoorden van de aanbieder bij deze aanvragen; in één keer voor een hele lijst. Zonder antwoorden staat een aanvraag er niet in. */
+  retouren(aanvragen: readonly string[]): Promise<ReadonlyMap<string, Retouren>>;
   /** De berichten bij aanvragen van deze teams waarvan de kennisgeving nog niet is afgerond. */
   openKennisgevingen(teams: readonly string[]): Promise<readonly OpenKennisgeving[]>;
   /** De Jeugdteams waarvan deze medewerker jeugdteamleider is. */

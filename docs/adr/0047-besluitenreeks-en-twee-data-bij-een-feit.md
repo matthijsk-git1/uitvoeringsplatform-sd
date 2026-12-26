@@ -140,3 +140,16 @@ is dat meer dan de toekenning. Twee mensen die tegelijk vaststellen, geven één
 - [Q] J10, jurist: eerst herzien, of meteen terugvorderen. Verandert de soorten, niet de tabel.
 - [Q] J14, jurist: is afzien van terugvordering een besluit waartegen bezwaar kan, en moet de inwoner het schriftelijk krijgen? Tot dan: ja, met een brief.
 - [Q] A1, archivaris: begint de termijn opnieuw als een gesloten zaak weer opengaat?
+
+## Aanvulling 2026-12-26: een ingetrokken toevoeging, en wat er bij een feit staat
+
+- Besloten door Matthijs op 2026-12-26 (vragen J12, U2 en P1). Geen besluit om te bouwen.
+- [P] **Er komt een zesde soort feit: `toevoeging ingetrokken`**, met `geldt_vanaf` en `bekend_op` zoals de andere. Het geeft een taak voor de consulent en
+  verder niets: geen berekening, geen besluit en geen terugvordering die vanzelf ontstaat.
+- [F] De reden om in te trekken verschilt, en het gevolg voor de inwoner ook: een geldelijk resultaat van de zaak, onjuiste gegevens, een niet betaalde eigen bijdrage, of
+  een ander inkomen in het peiljaar (B-077 art. 33, 34a en 34g). Soms kan hij de betaalde eigen bijdrage terugvragen (art. 34g lid 3). Daarom staat de reden bij het feit.
+- [Q] J12, jurist: wat zo'n intrekking voor de bijstand betekent.
+- [P] Bij `teruggave` staat wie betaalde, de Raad of de advocaat, en welk stuk dat laat zien. [F] De Raad betaalt terug of verrekent met een schuld (B-095).
+- [P] Bij `vermogen` staat eerst of het boven de vermogensgrens ligt: ja of nee, met de grens die is getoond. Alleen bij ja komt er een bedrag bij. Onder de grens verandert het
+  bedrag de uitkomst niet, en dan is het niet nodig (B-020 art. 5 lid 1 onder c [F]). Blijkt een getoonde grens later te hoog, dan vraagt de consulent het opnieuw.
+- [F] Op J10 is een uitspraak gevonden over de andere grond van art. 58 lid 2 onder f (B-093). Ze wijst in de richting van dit ADR, maar beslist onze grond niet. J10 blijft open.

@@ -74,8 +74,8 @@ Een toekenning moet één keer tot een betaling leiden (R-069). Twee dingen kunn
 
 ### De opdracht
 
-- Een bekendgemaakte toekenning maakt in dezelfde transactie één `betaalopdracht`. Een aanvraag heeft er nooit meer dan één; de database dwingt dat af. Een terugvordering geeft geen
-  opdracht.
+- Een bekendgemaakte toekenning maakt in dezelfde transactie één `betaalopdracht`. Een aanvraag heeft er nooit meer dan één; de database dwingt dat af (na een
+  teruggeboekte betaling: zie de aanvulling van 2026-12-26). Een terugvordering geeft geen opdracht.
 - Het **kenmerk** is willekeurig, niet het volgende nummer uit een reeks. Een reeks begint na verlies van de database weer lager en geeft dan een kenmerk uit dat het financiële systeem al
   kent. Een willekeurig kenmerk kan dat niet overkomen.
 - De opdracht draagt een kopie van bedrag, rekeningnummer en naam. Wijzigt het rekeningnummer, dan vervalt de vrijgave zolang er nog geen poging is. Daarna kan het niet meer.
@@ -139,3 +139,37 @@ De vier proeven tellen aan de kant van het nagebootste systeem, niet aan onze ka
 - [Q] F3: herkent het een dubbel kenmerk? Zo ja, dan is dat een tweede grens. We rekenen er niet op.
 - [Q] F4: welke aansluiting wil een controller zien?
 - [Q] A2, archivaris: hoe lang blijft het journaal, en gaat het rekeningnummer eerder weg dan de rest?
+
+## Aanvulling 2026-12-26: een betaling die terugkomt, en de lengte van het kenmerk
+
+Besloten door Matthijs op 2026-12-26 (vragen F2 en F3). Geen besluit om te bouwen.
+
+- [F] Een overboeking kan na de afschrijving terugkomen, bijvoorbeeld omdat de rekening is opgeheven of geblokkeerd (B-099). Betaald is er pas als de rekening van de inwoner is
+  bijgeschreven (B-007 art. 4:89).
+- [F] Dit ADR stond één opdracht per aanvraag toe, en het rekeningnummer ligt vast na de eerste poging. Na zo'n teruggave kon de gemeente dus nooit meer betalen.
+
+### Wat er verandert
+
+- [P] **Nieuwe stand `teruggeboekt`.** Ze volgt alleen op `uitgevoerd`, en is een nieuw `betaalantwoord`. Ook deze stand komt alleen van het financiële systeem. De consulent krijgt een taak.
+  Was de zaak al gesloten, dan is ze weer open.
+- [P] `uitgevoerd` betekent: het financiële systeem bevestigde de afschrijving. Een bericht dat de opdracht is ontvangen, is `aangenomen`.
+- [P] **Een vervangende opdracht.** De consulent legt het juiste rekeningnummer vast en laat een vervangende opdracht klaarzetten. Die heeft hetzelfde bedrag en hetzelfde besluit, een nieuw
+  kenmerk, en een verwijzing naar de opdracht die terugkwam. Vanzelf ontstaat ze nooit.
+- [P] Zo verandert de regel "nooit meer dan één opdracht per aanvraag" in: **nooit meer dan één opdracht die niet is teruggeboekt.** Een opdracht kan maar één keer worden vervangen. De database
+  dwingt beide af. Na `onbekend` kan er geen vervangende opdracht komen; daar geldt de beslissing over poging 2.
+- [P] Vrijgeven doet opnieuw een derde persoon: niet de voorbereider, niet de besluitvormer, en ook niet degene die het nieuwe rekeningnummer vastlegde.
+- [P] Zolang de teruggeboekte opdracht niet is vervangen en uitgevoerd, heeft de inwoner niets gekregen. Er kan dan geen besluit `terugvordering` worden vastgesteld.
+- [P] In de dagelijkse aansluiting staan teruggeboekte bedragen apart ([Q] F4). Na een herstel uit een back-up tellen de oude en de vervangende opdracht allebei mee in de vergelijking.
+- [P] **Het kenmerk is hoogstens 35 tekens** (B-099 [F]): een willekeurige UUID zonder streepjes, dus 32 tekens. Met streepjes zijn het er 36, en dat past niet.
+- [F] Een bank kan een dubbele betaling weigeren (B-099). Een plicht om op het kenmerk te controleren, is niet gevonden. We rekenen er nog steeds niet op.
+
+### Kleinste proef
+
+Concept-case V-I23: uitgevoerd, teruggeboekt, één vervangende opdracht. Het nagebootste systeem telt twee opdrachten en één bedrag dat bij de inwoner bleef. Een tweede vervanging wordt geweigerd.
+
+### Open punten
+
+- [Q] Hetzelfde gat bestaat na `geweigerd`: klopt het rekeningnummer niet, dan helpt een tweede poging met datzelfde nummer niet. [P] Een vervangende opdracht kan dat ook oplossen, want het geld
+  is dan nooit weggegaan. Dat is nog niet besloten.
+- [Q] F2: of het financiële pakket van een gemeente een teruggave doorgeeft, en hoe snel. Komt ze niet door, dan moet de uitkeringsadministrateur haar zelf kunnen vastleggen, met het afschrift als
+  bewijs. Dat is nog niet ontworpen.

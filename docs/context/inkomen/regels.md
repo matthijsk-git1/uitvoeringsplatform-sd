@@ -3,7 +3,7 @@
 Elke regel heeft een ID, een bron, een geldigheidsperiode en minstens één concept-case. De nummers R-050 tot en met R-059 zijn
 vrijgelaten voor het lopende werk aan Wmo en Jeugd.
 
-Stand 2026-12-24: **concept, niet nagelezen door een jurist of uitkeringsadministrateur, en er is niets gebouwd.** De keuzes met [P]
+Stand 2026-12-24: **concept, niet nagelezen door een jurist of uitkeringsadministrateur.** R-065 tot en met R-067 staan als rekenregels in de code (stap I1 van het plan); de rest is nog niet gebouwd. De keuzes met [P]
 zijn op hoofdlijnen akkoord (IB1 tot en met IB8 in `docs/ontwerp/plan-bijzondere-bijstand.md`, 2026-12-24); de uitwerking staat in ADR's met een eigen akkoord. De vragen staan met een nummer in
 `open-vragen.md`; hieronder staat waar ze horen.
 

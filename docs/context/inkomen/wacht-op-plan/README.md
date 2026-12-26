@@ -1,7 +1,7 @@
 # Concept-cases: inkomen
 
 Voorstellen van Claude Code (2026-12-24, aangevuld op 2026-12-26) bij de regels R-060 tot en met R-072. Dit zijn geen golden cases: de regels zijn niet nagelezen door
-een jurist of uitkeringsadministrateur, en er is niets gebouwd.
+een jurist of uitkeringsadministrateur. De bedragen van V-I1, V-I3 tot en met V-I7, V-I17, V-I19 en V-I22 staan in de unittests van de rekenregels.
 
 De landelijke bedragen komen uit B-076 en B-079. Het beleid van Vlietdorp en Heuvelstad is verzonnen; het staat in de tabel bij R-065. De
 personen zijn verzonnen: Nora (inwoner), Ivo (inkomensconsulent), Ines (inkomensbesluitvormer), Udo (uitkeringsadministrateur), Iris

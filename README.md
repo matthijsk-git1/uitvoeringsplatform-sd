@@ -32,8 +32,9 @@ Dit ene commando doet het volgende:
 - Het installeert de dependencies, start PostgreSQL (een database per gemeente), Keycloak,
   de objectopslag en Mailpit, en draait de migraties.
 - Het laadt synthetische demomeldingen en start de API, de werkplek en het portaal met elk een
-  eigen BFF, en de kennisgever (mail) en de ketenverzender (berichten aan aanbieders). De mail
-  komt in Mailpit en de keten is nagebootst: er gaat niets naar buiten.
+  eigen BFF, en de kennisgever (mail), de ketenverzender (berichten aan aanbieders) en het betaalproces
+  van bijzondere bijstand. De mail komt in Mailpit, en de keten en het financiële systeem zijn nagebootst:
+  er gaat niets naar buiten.
 
 Daarna open je <http://localhost:5173> (werkplek) of <http://localhost:5174> (portaal) en kies je
 een gemeente. De mail staat op <http://localhost:8025>. Een rondgang langs alle schermen staat in

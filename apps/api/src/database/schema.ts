@@ -90,6 +90,8 @@ export interface Schema {
   betaalpoging: BetaalpogingTabel;
   betaalantwoord: BetaalantwoordTabel;
   betaalbeslissing: BetaalbeslissingTabel;
+  betaling_voor_betaler: BetalingVoorBetalerView;
+  betaling_om_aan_te_bieden: BetalingOmAanTeBiedenView;
   draagkrachtperiode: DraagkrachtperiodeTabel;
   draagkrachtvaststelling: DraagkrachtvaststellingTabel;
   draagkrachtverbruik: DraagkrachtverbruikTabel;
@@ -457,6 +459,27 @@ export interface BetaalrekeningTabel {
   rekeningnummer: ColumnType<string, string, never>;
   actor: ColumnType<string, string, never>;
   tijdstip: ColumnType<Date, string, never>;
+}
+
+/** Hoe het staat met een opdracht, voor het betaalproces (migratie 0103); een view, zonder naam, rekeningnummer en bedrag. */
+export interface BetalingVoorBetalerView {
+  kenmerk: ColumnType<string, never, never>;
+  pogingen: ColumnType<number, never, never>;
+  antwoorden: ColumnType<number, never, never>;
+  standen: ColumnType<string[], never, never>;
+  niet_bekend: ColumnType<boolean, never, never>;
+  uitgevoerd_op: ColumnType<Date | null, never, never>;
+  vrijgegeven_op: ColumnType<Date | null, never, never>;
+}
+
+/** Een opdracht die het betaalproces nu mag aanbieden (migratie 0103); een view. Nooit loggen (R-072). */
+export interface BetalingOmAanTeBiedenView {
+  kenmerk: ColumnType<string, never, never>;
+  /** Het volgnummer van de rekening. */
+  rekening: ColumnType<number, never, never>;
+  rekeningnummer: ColumnType<string, never, never>;
+  naam: ColumnType<string, never, never>;
+  bedrag: ColumnType<number, never, never>;
 }
 
 /** Een derde persoon gaf de opdracht vrij, voor één rekening (migratie 0100). */

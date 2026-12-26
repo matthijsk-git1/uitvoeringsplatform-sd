@@ -39,7 +39,7 @@ export const INKOMEN_DOELEN = [
     domein: 'inkomen',
     grondslag: 'B-007, art. 4:87 en 4:89',
     omschrijving:
-      'De uitkeringsadministrateur geeft een betaalopdracht vrij, en ziet daarvan alleen de naam, het rekeningnummer, het bedrag en het kenmerk.',
+      'De uitkeringsadministrateur geeft een betaalopdracht vrij, en ziet daarvan alleen de naam, het rekeningnummer, het bedrag en het kenmerk. Het systeem biedt haar daarna aan het financiële systeem aan.',
   },
   {
     code: 'berekeningen narekenen',
@@ -59,5 +59,5 @@ export const INKOMEN_DOELEN_PER_ROL = {
   inkomensteamleider: ['inkomen werk verdelen'],
   inkomensbesluitvormer: ['inkomensbesluit nemen'],
   uitkeringsadministrateur: ['bijstand betalen'],
-  systeem: ['berekeningen narekenen'],
+  systeem: ['berekeningen narekenen', 'bijstand betalen'],
 } as const satisfies Readonly<Record<string, readonly InkomenDoel[]>>;

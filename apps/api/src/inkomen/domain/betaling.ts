@@ -16,6 +16,11 @@ export type Systeemstand = (typeof SYSTEEMSTANDEN)[number];
 export const WEIGERREDENEN = ['rekeningnummer', 'kenmerk bekend', 'anders'] as const;
 export type Weigerreden = (typeof WEIGERREDENEN)[number];
 
+/**
+ * [A] Zo lang na de uitvoering vraagt het betaalproces nog na of een betaling terugkwam. B-099 noemt dat het kan, geen termijn; een keuze voor de proef.
+ */
+export const NAVRAGEN_NA_UITVOERING_DAGEN = 30;
+
 /** `klaargezet` tot iemand haar vrijgeeft met het rekeningnummer van nu; `onbekend` na een poging waarvan niemand de uitkomst weet. */
 export type Betaalstand = 'klaargezet' | 'vrijgegeven' | 'onbekend' | Systeemstand;
 
@@ -96,6 +101,17 @@ export const betalenUiterlijk = ({ bekendgemaaktOp }: Pick<Betaalopdracht, 'beke
 export function isDringend(opdracht: Betaalopdracht, vandaag: Kalenderdatum): boolean {
   const uiterlijk = betalenUiterlijk(opdracht);
   return uiterlijk !== null && betaalstandVan(opdracht) !== 'uitgevoerd' && vandaag >= plusDagen(uiterlijk, -7);
+}
+
+/**
+ * Wat er nieuw is als het financiële systeem alle standen van een opdracht noemt. Null als het iets anders zegt dan eerder: dan legt het proces niets vast, en
+ * zoekt een mens het uit.
+ */
+export function vervolgOp<T extends { readonly stand: Systeemstand }>(
+  bekend: readonly Systeemstand[],
+  gezegd: readonly T[],
+): readonly T[] | null {
+  return bekend.every((stand, i) => gezegd[i]?.stand === stand) ? gezegd.slice(bekend.length) : null;
 }
 
 /** Drie verschillende mensen: voorbereiden, vaststellen en vrijgeven (V-I11). Getoetst op wie het deed, niet op de rol. */

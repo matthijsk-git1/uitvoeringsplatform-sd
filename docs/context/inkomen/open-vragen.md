@@ -69,7 +69,7 @@ eigen bijdrage van aanvraag 1 naar € 196,00, dan had die maar € 196,00 verbr
 | # | Vraag | Voorstel | Zekerheid | Houdt tegen |
 | --- | --- | --- | --- | --- |
 | F1 | Welke scheiding tussen voorbereiden, vaststellen en vrijgeven is nodig, en vanaf welk bedrag? In de gelezen wetten is geen vierogenplicht voor bijstand gevonden | Drie personen, bij elk bedrag. Vrijgeven kan voor een hele run tegelijk | Middel | R-068, R-069 |
-| F2 | Wat levert een financieel systeem terug: aangenomen, uitgevoerd, geweigerd, teruggeboekt, en op welk moment? | De standen van R-069, met `teruggeboekt`. Wat het pakket van een gemeente doorgeeft, en of het bij een weigering een reden noemt, is niet bekend | Middel | ADR-0049 |
+| F2 | Wat levert een financieel systeem terug: aangenomen, uitgevoerd, geweigerd, teruggeboekt, en op welk moment? | De standen van R-069, met `teruggeboekt`. Wat het pakket van een gemeente doorgeeft, en of het bij een weigering een reden noemt, is niet bekend. Tot die tijd vraagt het systeem na `uitgevoerd` nog dertig dagen na of een betaling is teruggekomen [A] | Middel | ADR-0049 |
 | F3 | Herkent het financiële systeem een dubbel kenmerk, en hoe lang? | Wij rekenen er niet op. Het kenmerk is hoogstens 35 tekens (B-099) | Middel | ADR-0049 |
 | F4 | Welke aansluiting wil een controller zien: per dag, per run of per maand? | Per dag en per run, aantal en totaal, met een maandtotaal voor het grootboek. Terugboekingen apart | Laag | ADR-0049 |
 | F5 | Is deze bijstand belast, en wie draagt dan af (B-073 art. 35 lid 8)? | Nee, eenmalige bijzondere bijstand is onbelast (B-100, uitgave 2024). De uitgave van 2027 nog nalezen | Hoog | echte betalingen |

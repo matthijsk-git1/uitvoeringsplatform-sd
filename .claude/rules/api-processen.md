@@ -3,6 +3,8 @@ paths:
   - "apps/api/src/kennisgever/**"
   - "apps/api/src/ketenverzender/**"
   - "apps/api/src/vernietiger/**"
+  - "apps/api/src/betaler/**"
+  - "apps/api/src/financieel-nagebootst/**"
   - "apps/api/src/objectopslag/**"
   - "apps/api/src/database/**"
   - "apps/api/**/*.integratie.test.ts"
@@ -49,6 +51,16 @@ minuten een ronde langs meldingen die na de ontvangst niet verdeeld werden (`wmo
   dus ze start niet zonder `GEZAGSBRON=nagebootst`; mag het niet, dan blijft het bericht liggen met een taak die de reden noemt. Stopt netjes bij SIGTERM; optioneel `KETENVERZENDER_HARTSLAG` met de probe
   `dist/ketenverzender/probe.js`. In het cluster een eigen Deployment met het image van de API, alleen naar postgres
   (ADR-0038, aanvulling C7)
+- `pnpm --filter @uitvoeringsplatform/api betaler`: het betaalproces van Inkomen na `pnpm build` (R-069 van inkomen, ADR-0049): elke `BETALER_INTERVAL_SECONDEN`
+  (standaard 60) per gemeente de vrijgegeven betaalopdrachten, als de rol `betaler_<gemeente>` (`BETALER_<NAAM>_PASSWORD`; migratie 0103). Start alleen met
+  `FINANCIEEL_SYSTEEM=nagebootst` en `FINANCIEEL_SYSTEEM_URL`. Vraagt eerst na, legt dan de poging vast en biedt dan pas aan; zonder antwoord blijft de opdracht `onbekend`
+  en gaat ze nooit vanzelf nog een keer. Vraagt een aangeboden opdracht elke `BETALER_NAVRAAG_NA_SECONDEN` (standaard 3600) na, tot dertig dagen na de uitvoering.
+  Zonder antwoord van het systeem stopt de ronde voor die gemeente. De log noemt gemeenten, aantallen en kenmerken, nooit een naam, rekeningnummer of bedrag. Stopt
+  netjes bij SIGTERM; optioneel `BETALER_HARTSLAG` met de probe `dist/betaler/probe.js`. Nog niet in het cluster
+- `pnpm --filter @uitvoeringsplatform/api financieel-nagebootst`: het nagebootste financiële systeem (ADR-0049, optie 5A), op `FINANCIEEL_NAGEBOOTST_HOST` en `_PORT`
+  (standaard 127.0.0.1:3004), met een eigen database en rol `financieel_nagebootst` (`FINANCIEEL_NAGEBOOTST_PASSWORD`). Eerst `... financieel-nagebootst:inrichten`,
+  als beheerrol: maakt die database, voor zover ze er nog niet is. Voert een opdracht uit na `FINANCIEEL_NAGEBOOTST_UITVOEREN_NA_SECONDEN` (standaard 5). Een rij in
+  de tabel `aanwijzing` van die database (alleen de beheerrol schrijft) laat het bij één kenmerk iets anders doen: `src/financieel-nagebootst/gedrag.ts`
 - `pnpm --filter @uitvoeringsplatform/api inrichten <gemeente> <bestand.json> [--voer-uit]`: richt een gemeente in uit een bestand, na
   `pnpm build` en de migraties (R-050; ADR-0051, aanvulling 2026-12-25; geen route), als beheerrol. Het bestand bevat de hele inrichting en de
   teams (`infra/inrichting/polderveen.json` is het voorbeeld, met een verzonnen gemeente); een pad geldt vanaf de map waar je het typt. Eerst de

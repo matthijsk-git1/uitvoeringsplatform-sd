@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { type Kysely, sql, type Transaction } from 'kysely';
 import type { Schema } from '../database/schema.js';
 import { PARAMETERS, type Parameternaam } from '../inkomen/domain/parameters.js';
@@ -252,4 +253,71 @@ export async function zetToekenningBekend(
       tijdstip: BESLOTEN_OP,
     })
     .execute();
+}
+
+/** Een bekendgemaakte toekenning met een betaalopdracht, vrijgegeven tenzij anders gevraagd. Geeft het kenmerk. Het rekeningnummer staat in de documentatie van IBAN. */
+export async function zetBetaalopdrachtKlaar(
+  trx: Transaction<Schema>,
+  aanvraag: string,
+  { vrijgegeven = true }: { readonly vrijgegeven?: boolean } = {},
+): Promise<string> {
+  const [kenmerk, rekeningnummer] = [randomUUID().replaceAll('-', ''), 'NL91ABNA0417164300'];
+  await trx
+    .insertInto('inkomensrekening')
+    .values({
+      aanvraag,
+      volgnummer: 1,
+      rekeningnummer,
+      herkomst: 'inwoner',
+      vastgelegd_door: 'p-nora',
+      vastgelegd_op: BESLOTEN_OP,
+    })
+    .execute();
+  await zetToekenningBekend(trx, aanvraag);
+  const opdracht = { kenmerk, aanvraag, besluit: 1, bedrag: 19_600, naam: 'Nora Synthetisch', actor: 'u-ines' };
+  await trx
+    .insertInto('betaalopdracht')
+    .values({ ...opdracht, klaargezet_op: BESLOTEN_OP })
+    .execute();
+  await trx
+    .insertInto('betaalrekening')
+    .values({ kenmerk, volgnummer: 1, rekeningnummer, actor: 'u-ines', tijdstip: BESLOTEN_OP })
+    .execute();
+  if (vrijgegeven) {
+    await trx
+      .insertInto('betaalvrijgave')
+      .values({ kenmerk, rekening: 1, actor: 'u-udo', rol: 'uitkeringsadministrateur', tijdstip: BESLOTEN_OP })
+      .execute();
+  }
+  return kenmerk;
+}
+
+/**
+ * Haalt weg wat `zetBetaalopdrachtKlaar` vastlegde, voor een test die niet in één transactie past: een andere test rekent elke bewaarde berekening na, en deze
+ * heeft geen parameters. De aanvraag zelf blijft staan.
+ */
+export async function haalBetaalopdrachtWeg(trx: Transaction<Schema>, kenmerk: string): Promise<void> {
+  const { aanvraag } = await trx
+    .selectFrom('betaalopdracht')
+    .select('aanvraag')
+    .where('kenmerk', '=', kenmerk)
+    .executeTakeFirstOrThrow();
+  for (const tabel of [
+    'betaalbeslissing',
+    'betaalantwoord',
+    'betaalpoging',
+    'betaalvrijgave',
+    'betaalrekening',
+    'betaalopdracht',
+  ] as const)
+    await trx.deleteFrom(tabel).where('kenmerk', '=', kenmerk).execute();
+  for (const tabel of [
+    'inkomensbekendmaking',
+    'inkomensbesluit',
+    'inkomensaanbieding',
+    'inkomensbesluitconcept',
+    'inkomensberekening',
+    'inkomensbeoordeling',
+  ] as const)
+    await trx.deleteFrom(tabel).where('aanvraag', '=', aanvraag).execute();
 }

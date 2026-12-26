@@ -137,10 +137,26 @@ export function leesInkomenConfiguratie(omgeving: Omgeving): Configuratie {
 }
 
 /**
+ * De rol betaler_<gemeente> (ADR-0049, ADR-0050; migratie 0103): alleen voor het betaalproces. Ze leest twee views en voegt pogingen, antwoorden en
+ * auditregels toe. Leest BETALER_<NAAM>_PASSWORD.
+ */
+export function leesBetalerConfiguratie(omgeving: Omgeving): Configuratie {
+  return leesVerbindingen(omgeving, 'betaler');
+}
+
+/**
  * De databaserollen van elke gemeente: `<rol>_<gemeente>` (ADR-0012, ADR-0050). Dezelfde lijst als
  * `infra/compose/init/rollen-per-gemeente.txt`; `databaserollen.test.ts` houdt ze gelijk.
  */
-export const DATABASEROLLEN = ['app', 'kennisgever', 'teambeheer', 'ketenverzender', 'vernietiger', 'inkomen'] as const;
+export const DATABASEROLLEN = [
+  'app',
+  'kennisgever',
+  'teambeheer',
+  'ketenverzender',
+  'vernietiger',
+  'inkomen',
+  'betaler',
+] as const;
 
 export type Databaserol = (typeof DATABASEROLLEN)[number];
 

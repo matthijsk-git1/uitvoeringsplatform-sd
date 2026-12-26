@@ -2,7 +2,7 @@ import type { GemeenteId } from '../gemeente/gemeente.js';
 import { plekVan } from './plek.js';
 import { huidigVerzoek } from './verzoeknummer.js';
 
-// De enige weg naar de log in de API, de kennisgever, de ketenverzender en de beheercommando's (ADR-0003: gedeelde voorzieningen dragen de
+// De enige weg naar de log in de API, de kennisgever, de ketenverzender, het betaalproces en de beheercommando's (ADR-0003: gedeelde voorzieningen dragen de
 // gemeente als verplicht kenmerk). Een proces schrijft per regel JSON, met tijd, niveau, gemeente en verzoeknummer (AUD-009; ADR-0003,
 // aanvulling 2026-12-25). Een commando dat een mens of een script leest, schrijft tekst: `vlietdorp: ronde mislukt: SmtpFout`.
 // Van een fout komen alleen de naam, de code en de plek in de code erin, nooit de melding: die kan een BSN, een adres of een

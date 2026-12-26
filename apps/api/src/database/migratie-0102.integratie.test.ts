@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { maakInkomenLeeg, zetBijstandsaanvraagKlaar, zetToekenningBekend } from '../testhulp/inkomen.testhulp.js';
 import { beheerdatabase } from '../testhulp/jeugd.testhulp.js';
 import * as m0102 from './migraties/0102-betaalpoging.js';
+import * as m0103 from './migraties/0103-betaler.js';
 import type { Schema } from './schema.js';
 
 // Migratie 0102 (R-069 van inkomen; ADR-0049): een betaalopdracht aanbieden, en wat het financiële systeem antwoordt. Als beheerrol in een transactie die
@@ -228,7 +229,7 @@ describe('migratie 0102: een betaalopdracht aanbieden', () => {
     });
   });
 
-  it('de rol van Inkomen leest alles en voegt alleen een beslissing toe; niemand wijzigt of verwijdert', async () => {
+  it('de rol van Inkomen leest alles en voegt alleen een beslissing toe, het betaalproces de rest; niemand wijzigt of verwijdert', async () => {
     const { rows } = await sql<{ wie: string }>`
       select r.rolname || ' ' || t || ' ' || p as wie
       from pg_roles r, unnest(array['betaalantwoord', 'betaalbeslissing', 'betaalpoging']) t,
@@ -238,6 +239,9 @@ describe('migratie 0102: een betaalopdracht aanbieden', () => {
         and has_table_privilege(r.oid, t::regclass, p)
       order by 1`.execute(db);
     expect(rows.map((r) => r.wie)).toEqual([
+      // Het betaalproces, vanaf migratie 0103.
+      'betaler_vlietdorp betaalantwoord INSERT',
+      'betaler_vlietdorp betaalpoging INSERT',
       'inkomen_vlietdorp betaalantwoord SELECT',
       'inkomen_vlietdorp betaalbeslissing INSERT',
       'inkomen_vlietdorp betaalbeslissing SELECT',
@@ -251,8 +255,14 @@ describe('migratie 0102: een betaalopdracht aanbieden', () => {
         await sql`savepoint leeg`.execute(trx);
         await poging(trx, kenmerk, 1);
         await m0102.up(trx);
-        expect(await fout(trx, () => m0102.down(trx))).toContain('het betaaljournaal gaat niet weg');
+        expect(
+          await fout(trx, async () => {
+            await m0103.down(trx);
+            await m0102.down(trx);
+          }),
+        ).toContain('het betaaljournaal gaat niet weg');
         await sql`rollback to savepoint leeg`.execute(trx);
+        await m0103.down(trx);
         await m0102.down(trx);
         await m0102.down(trx);
         await m0102.up(trx);

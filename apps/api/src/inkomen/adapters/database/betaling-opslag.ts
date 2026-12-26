@@ -13,7 +13,7 @@ import { uitLijst } from './uit-lijst.js';
 
 // Het betaaljournaal van Inkomen (migraties 0100 en 0102; R-069, ADR-0049). Alleen lezen en toevoegen. Een rekeningnummer komt nooit in een foutmelding.
 
-function rekeningnummerUit(waarde: string): Rekeningnummer {
+export function rekeningnummerUit(waarde: string): Rekeningnummer {
   const nummer = leesRekeningnummer(waarde);
   if (nummer === null) throw new Error('Een rekeningnummer in de database klopt niet');
   return nummer;

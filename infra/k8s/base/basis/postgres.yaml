@@ -68,7 +68,7 @@ spec:
               value: beheer
           # Voor het init-script: APP_<GEMEENTE>_PASSWORD, KENNISGEVER_<GEMEENTE>_PASSWORD,
           # TEAMBEHEER_<GEMEENTE>_PASSWORD (ADR-0035), KETENVERZENDER_<GEMEENTE>_PASSWORD (ADR-0038),
-          # VERNIETIGER_<GEMEENTE>_PASSWORD (ADR-0041) en INKOMEN_<GEMEENTE>_PASSWORD (ADR-0050).
+          # VERNIETIGER_<GEMEENTE>_PASSWORD (ADR-0041), INKOMEN_<GEMEENTE>_PASSWORD (ADR-0050) en BETALER_<GEMEENTE>_PASSWORD (ADR-0049).
           envFrom:
             - secretRef:
                 name: database-gemeenten
@@ -82,6 +82,8 @@ spec:
                 name: database-vernietiger
             - secretRef:
                 name: database-inkomen
+            - secretRef:
+                name: database-betaler
           ports:
             - name: postgres
               containerPort: 5432

@@ -141,6 +141,17 @@ Per gemeente is er een bucket `gemeente-<gemeente>-inkomen` met een eigen sleute
 - Een inkomensdocument valt niet onder een klasse van een ander domein: de module gebruikt een eigen type opslag (`InkomensInhoudsopslag`).
 - `-volume.max` van SeaweedFS gaat van 40 naar 60. [A] Zeven volumes per bucket; drie buckets per gemeente vragen er bij twee gemeenten 42.
 
+### De rol van het betaalproces: gebouwd op 2026-12-26
+
+Migratie 0103 geeft `betaler_<gemeente>` haar rechten. [F]
+
+- Ze leest geen enkele tabel, alleen twee views. `betaling_voor_betaler` geeft per kenmerk hoe het met het betalen staat, zonder naam, rekeningnummer of bedrag. `betaling_om_aan_te_bieden` geeft
+  die drie wel, en alleen zolang de opdracht mag worden aangeboden. Na de poging verdwijnt de rij.
+- Ze voegt alleen pogingen, antwoorden en auditregels toe. Een beslissing om nog een keer aan te bieden, kan ze niet vastleggen.
+- Ze maakt geen taak. Wat aandacht vraagt, volgt uit de stand in de lijst van de uitkeringsadministrateur (stap I7a). Een taak ernaast zou hetzelfde nog een keer zeggen.
+- Het nagebootste financiële systeem heeft een eigen database en een eigen rol op dezelfde postgres. Geen rol van een gemeente komt erin, en die rol komt in geen gemeente.
+- `migratie-0103.integratie.test.ts` toetst de rechten en de twee views. `test-omgeving.sh` toetst dat de rollen niet bij elkaars database komen.
+
 ### Wat we niet doen
 
 - Wmo en Jeugd blijven samen onder de app-rol. Of dat moet veranderen, is AUD-087.

@@ -75,6 +75,8 @@ Lokaal draaien (`.claude/rules/lokaal.md`, `.claude/rules/api-processen.md`):
   een nieuwe of gewijzigde route komt daar, niet hier
 - `pnpm --filter @uitvoeringsplatform/api kennisgever` en `... ketenverzender`: mail en berichten aan aanbieders; de
   keten is nagebootst, er gaat niets naar buiten
+- `pnpm --filter @uitvoeringsplatform/api betaler`: betalingen van Inkomen aanbieden aan een nagebootst financieel systeem (`... financieel-nagebootst`);
+  er gaat geen geld ergens heen
 - `pnpm --filter @uitvoeringsplatform/api inrichten <gemeente> <bestand.json> [--voer-uit]`: richt een gemeente in uit een bestand
   (voorbeeld: `infra/inrichting/polderveen.json`). Zonder `--voer-uit` een proef; haalt nooit iets weg
 - `pnpm --filter @uitvoeringsplatform/api normen <bestand.json> [--voer-uit]`: zet de landelijke bedragen van Inkomen

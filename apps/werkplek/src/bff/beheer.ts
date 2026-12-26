@@ -12,13 +12,14 @@ import { haal } from '../sessie';
 export const TEAMROLLEN = {
   wmo: ['consulent', 'teamleider'],
   jeugd: ['jeugdconsulent', 'jeugdteamleider'],
+  inkomen: ['inkomensconsulent', 'inkomensteamleider'],
 } as const;
 
 export const beheerLidSchema = z
   .object({
     medewerker: z.string(),
     naam: z.string().nullable(),
-    rol: z.enum([...TEAMROLLEN.wmo, ...TEAMROLLEN.jeugd]),
+    rol: z.enum([...TEAMROLLEN.wmo, ...TEAMROLLEN.jeugd, ...TEAMROLLEN.inkomen]),
     /** Of er ooit met dit account is ingelogd (AUD-018). */
     ingelogd: z.boolean(),
   })
@@ -27,8 +28,8 @@ export const beheerTeamSchema = z
   .object({
     id: z.string(),
     naam: z.string(),
-    domein: z.enum(['wmo', 'jeugd']),
-    /** Of nieuwe meldingen (Wmo) of aanvragen (Jeugd) bij dit team binnenkomen: hoogstens één team per domein (AUD-017). */
+    domein: z.enum(['wmo', 'jeugd', 'inkomen']),
+    /** Of nieuwe meldingen (Wmo) of aanvragen (Jeugd en Inkomen) bij dit team binnenkomen: hoogstens één team per domein (AUD-017). */
     ontvangtNieuweZaken: z.boolean(),
     leden: z.array(beheerLidSchema),
   })

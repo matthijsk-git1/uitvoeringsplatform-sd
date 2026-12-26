@@ -58,7 +58,7 @@ async function foutVan(trx: Transaction<Schema>, opdracht: () => Promise<unknown
 const ID = 'proef-0044';
 
 describe('migratie 0044: een team hoort bij één domein', () => {
-  it('zonder opgave van de Wmo; Jeugd kan; een ander domein niet', async () => {
+  it('zonder opgave van de Wmo; Jeugd kan; een onbekend domein niet', async () => {
     await inTerugdraaiendeTransactie(async (trx) => {
       await trx.insertInto('team').values({ id: ID, naam: 'Proef' }).execute();
       await trx
@@ -73,7 +73,7 @@ describe('migratie 0044: een team hoort bij één domein', () => {
       const fout = await foutVan(trx, () =>
         trx
           .insertInto('team')
-          .values({ id: `${ID}-x`, naam: 'Proef', domein: 'inkomen' })
+          .values({ id: `${ID}-x`, naam: 'Proef', domein: 'schuldhulp' })
           .execute(),
       );
       expect(fout).toContain('team_domein_geldig');

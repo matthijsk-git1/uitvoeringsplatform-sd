@@ -174,16 +174,19 @@ describe('de teams', () => {
     );
   });
 
-  it('een team van Jeugd aanmaken: het domein gaat mee (ADR-0042)', async () => {
+  it.each([
+    ['Jeugd', 'jeugd'],
+    ['Inkomen', 'inkomen'],
+  ])('een team van %s aanmaken: het domein gaat mee (ADR-0042)', async (woord, domein) => {
     bff.routes['POST /api/beheer/teams'] = () => ({ status: 201, lichaam: {} });
     render(<App />);
     const f = await formulier('Team aanmaken');
-    typ(within(f).getByRole('textbox', { name: 'Naam van het nieuwe team' }), 'Jeugd Oost');
-    fireEvent.click(within(f).getByRole('radio', { name: 'Jeugd' }));
+    typ(within(f).getByRole('textbox', { name: 'Naam van het nieuwe team' }), 'Team Oost');
+    fireEvent.click(within(f).getByRole('radio', { name: woord }));
     fireEvent.click(within(f).getByRole('button', { name: 'Team aanmaken' }));
 
-    expect(await screen.findByText('Jeugd Oost is aangemaakt, nog zonder leden.')).toBeTruthy();
-    expect(lichaamVan('POST', '/api/beheer/teams')).toEqual({ naam: 'Jeugd Oost', domein: 'jeugd' });
+    expect(await screen.findByText('Team Oost is aangemaakt, nog zonder leden.')).toBeTruthy();
+    expect(lichaamVan('POST', '/api/beheer/teams')).toEqual({ naam: 'Team Oost', domein });
   });
 
   it('een lege naam: het scherm stuurt het toch, en zegt wat de API weigert (422)', async () => {

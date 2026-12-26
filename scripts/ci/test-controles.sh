@@ -143,6 +143,12 @@ realm '"users": [{"username": "proef", "realmRoles": ["beheerder", "jeugdteamlei
 geval "beheerder en jeugdteamleider" fout "proef is beheerder en heeft een andere rol" node scripts/ci/controleer-realms.mjs
 realm '"users": [{"username": "proef", "realmRoles": ["consulent", "jeugdconsulent"]}],' ""
 geval "consulent en jeugdconsulent" ok "" node scripts/ci/controleer-realms.mjs
+for rol in inkomensconsulent inkomensteamleider inkomensbesluitvormer uitkeringsadministrateur; do
+  inwoner "[\"inwoner\", \"$rol\"]" '["111111111"]'
+  geval "inwoner en $rol" fout "is inwoner en medewerker" node scripts/ci/controleer-realms.mjs
+  realm "\"users\": [{\"username\": \"proef\", \"realmRoles\": [\"beheerder\", \"$rol\"]}]," ""
+  geval "beheerder en $rol" fout "proef is beheerder en heeft een andere rol" node scripts/ci/controleer-realms.mjs
+done
 inwoner '["inwoner", "beheerder"]' '["111111111"]'
 geval "beheerder en inwoner" fout "proef is beheerder en heeft een andere rol" node scripts/ci/controleer-realms.mjs
 inwoner '["consulent"]' '["111111111"]'

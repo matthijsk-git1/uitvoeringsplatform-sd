@@ -1,0 +1,56 @@
+# Dreigingsmodel: inkomen
+
+Stand 2026-12-26, bij ADR-0042 (aanvulling 2026-12-26), ADR-0047 tot en met ADR-0050 en de regels R-060 tot en met R-072 (`docs/context/inkomen/regels.md`). Een maatregel met "gebouwd" bij de stap staat in
+de code met een test; elke andere is een voorstel [P], met de stap erbij uit `docs/ontwerp/plan-bijzondere-bijstand.md`.
+
+Methode: STRIDE per vertrouwensgrens. Wat al in `portaal.md`, `documenten.md`, `kennisgeving.md`, `besluit.md`, `beheer.md` en `vernietigen.md` staat, geldt hier ook en wordt niet herhaald. Alleen
+synthetische data. Labels: [F] feit, [P] voorstel, [A] aanname, [Q] open vraag.
+
+## Wat er beschermd wordt
+
+- Dat iemand bijstand aanvraagt, ook tegenover collega's van de Wmo en Jeugd.
+- Het inkomen, het vermogen en het rekeningnummer van de inwoner.
+- Het besluit van de Raad voor Rechtsbijstand: daar kan uit blijken dat er een rechtszaak is, en waarover.
+- Het geld van de gemeente: één toekenning is één betaling, naar de rekening van de inwoner.
+- De uitleg achteraf: hoe het bedrag is berekend, en wie welke stap deed.
+
+## Route en vertrouwensgrenzen
+
+| Grens | Wat erover gaat | Wie aan de andere kant staat |
+| --- | --- | --- |
+| G1 inwoner → portaal | Aanvraag, bewijsstukken, rekeningnummer, berichten | Elke inwoner die kan inloggen |
+| G2 medewerker → API | Beoordeling, berekening, besluit, vrijgave | Elke medewerker van de gemeente, ook van de Wmo en Jeugd |
+| G3 API → database | Alles, met de rol `inkomen_<gemeente>` | Code van een ander domein in hetzelfde proces |
+| G4 betaalproces → financieel systeem | Naam, rekeningnummer, bedrag, kenmerk | Nagebootst; in het echt het financiële pakket van de gemeente |
+| G5 beheerder → normen en rollen | Landelijke bedragen, beleid van de gemeente, wie welke rol heeft | Een beheerder die zich vergist, of een rol te veel geeft |
+| G6 gedeelde modules → Inkomen | "Is er nog werk?", "wijst er nog iets naar deze persoon?" | Beheer en vernietigen, die ook voor de andere domeinen werken |
+
+## Dreigingen en maatregelen
+
+| # | Grens | Dreiging | Maatregel [P] | Stap | Test |
+| --- | --- | --- | --- | --- | --- |
+| IN-I1 | G2 | Een medewerker van de Wmo of Jeugd ziet dat iemand een inkomenszaak heeft | Eigen rollen met alleen eigen doelen; geen rol van een ander domein krijgt een doel van Inkomen | I3, gebouwd; de routes met I4 en I5 | `rol-doel.test.ts`; V-I14 |
+| IN-I2 | G3 | Een vergeten filter in code van de Wmo toont in de audit dat er een inkomenszaak is | De database laat elke andere rol die auditregels niet zien (ADR-0050) | I2, gebouwd | `migratie-0086.integratie.test.ts` |
+| IN-I3 | G3 | Code van de Wmo of Jeugd leest een tabel van Inkomen | `app_<gemeente>` krijgt op geen tabel van Inkomen een recht | I4 | V-I14 punt 3 |
+| IN-I4 | G2 | De uitkeringsadministrateur ziet meer dan nodig is om te betalen | Een eigen rol met één doel; alleen naam, rekeningnummer, bedrag en kenmerk, en niet waarvoor het is | rol in I3, gebouwd; de lijst in I7 | lijst van velden per antwoord |
+| IN-I5 | G2 | De teamleider leest de inhoud van een aanvraag | Vaste velden zonder inkomen, rekeningnummer of reden | I5 | lijst van velden per antwoord |
+| IN-I6 | G2, G4 | Een bedrag, rekeningnummer of het juridische probleem komt in de audit of een log | Nooit in een auditregel of foutmelding; vaste foutteksten | elke stap | een merkwoord in elk vrij veld, daarna zoeken in log en audit |
+| IN-I7 | G6 | Beheer of vernietigen verraadt een inkomenszaak | Antwoord alleen ja of nee, zonder domein | I3: de plek staat klaar, en telt nu niets; I4 vult hem | `domeingrenzen.test.ts`; V-I14 |
+| IN-E1 | G2 | Een persoon beoordeelt, besluit en betaalt zelf | Drie verschillende mensen per besluit, getoetst op wie het deed en niet op de rol; de database weigert het ook | I6, I7 | V-I11 |
+| IN-E2 | G5 | Een rol van Inkomen komt in een team van de Wmo of Jeugd, of andersom | De code en een trigger op `teamlid`; de besluitvormer en de uitkeringsadministrateur kunnen in geen enkel team | I3, gebouwd | `migratie-0079.integratie.test.ts`, `migratie-0087.integratie.test.ts` |
+| IN-E3 | G2 | Een inwoner of beheerder heeft ook een rol van Inkomen | Zo'n token is ongeldig, en de controle op de realms weigert zo'n account | I3, gebouwd | `token-controle.test.ts`, `controleer-realms.mjs` |
+| IN-E4 | G2 | Wie in twee domeinen werkt, combineert gegevens | Elk scherm en elke query blijft binnen één domein; per domein een eigen toewijzing. De controle is achteraf, met de audit (P3) | I5 | V-I14 |
+| IN-S1 | G1 | Iemand laat het geld naar een andere rekening gaan | De rekening staat op naam van de inwoner; een nieuw nummer na de toekenning laat een vrijgave vervallen | I7 | V-I12 |
+| IN-T1 | G4 | Een time-out of herstel geeft een tweede betaling | Vast kenmerk per opdracht, `onbekend` nooit vanzelf opnieuw, na een herstel staat betalen stil (ADR-0049) | I7 | V-I9, V-I10, V-I20, V-I21 |
+| IN-T2 | G5 | Een gewijzigde norm verandert een oude berekening | Een norm heeft een begindatum en wijzigt niet meer na gebruik; de berekening bewaart invoer, normen en regelversie | rekenkern in I1, gebouwd; opslag in I3 en I5 | V-I7 |
+| IN-T3 | G5 | Een ontbrekende norm geeft stil een verkeerd bedrag | Zonder norm geen berekening | I1, gebouwd | V-I19 |
+| IN-R1 | G2 | Achteraf is niet te zien wie een zaak bekeek of een betaling vrijgaf | Elke raadpleging en wijziging een auditregel met een eigen doel | elke stap | V-I14, V-I11 |
+| IN-D1 | G4 | Het financiële systeem ligt stil | De opdracht wacht; de rest van de zaak gaat door, en andere domeinen merken niets | I7 | V-I9 |
+
+## Wat blijft over
+
+- [F] De API is één proces met de wachtwoorden van beide databaserollen. Wie dat proces overneemt, komt bij alles (ADR-0050, optie 1B).
+- [F] `persoon` is gedeeld: code van de Wmo kan zien dát de gemeente iemand kent, niet waarvan.
+- [A] Een objecttype van Inkomen begint met `inkomen`. Heet er een anders, dan ziet de Wmo die auditregel wel. Stap I4 toetst de namen (ADR-0050).
+- [Q] Mag een consulent in twee domeinen werken als dezelfde inwoner in beide bekend is (P3)? Tot de privacy officer antwoordt: ja, met controle achteraf.
+- [Q] Een DPIA is nodig voor echt gebruik (B-020 art. 35 lid 3). Voor de PoC met verzonnen gegevens niet.

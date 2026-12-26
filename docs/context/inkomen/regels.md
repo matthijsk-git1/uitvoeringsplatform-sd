@@ -264,6 +264,8 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
 - Bron: B-073 art. 65 [F]: geheimhouding met een korte lijst uitzonderingen; Wmo en Jeugd staan daar niet bij. B-020 art. 5 [F]. ADR-0042 als voorbeeld; eigen rollen en
   een eigen databaserol: eigen productregel [P] (IB3, O4).
 - Regel:
+  - Vier rollen, elk met één doel: `inkomensconsulent` (`bijstand beoordelen`) en `inkomensteamleider` (`inkomen werk verdelen`) in een team; `inkomensbesluitvormer` (`inkomensbesluit nemen`) en
+    `uitkeringsadministrateur` (`bijstand betalen`) voor de hele gemeente, buiten de teams (akkoord van Matthijs op 2026-12-26; ADR-0042, aanvulling 2026-12-26).
   - Een medewerker ziet een zaak alleen met een rol van dit domein en een toewijzing. Een Wmo- of Jeugdrol geeft geen toegang, ook geen teken dát er een zaak is.
   - Wie in twee domeinen werkt, ziet ze nooit op één scherm, en heeft per domein een eigen toewijzing nodig. Is dezelfde inwoner in beide bekend, dan waarschuwt het systeem niet, want dat verraadt
     dat er een zaak is. De controle is achteraf, met de audit [P] (P3).

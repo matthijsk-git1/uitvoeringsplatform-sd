@@ -34,6 +34,8 @@ export interface Inrichtingsbestand {
     readonly wmo: Domeininstelling;
     /** null: deze gemeente gebruikt het platform niet voor Jeugd. */
     readonly jeugd: Domeininstelling | null;
+    /** null: deze gemeente gebruikt het platform niet voor Inkomen. De ondertekening komt met het besluit (stap I6). */
+    readonly inkomen: { readonly team: string } | null;
   };
   readonly aanbieders: readonly {
     readonly id: string;
@@ -89,6 +91,7 @@ export const KOLOMMEN: Readonly<Record<Tabel, readonly string[]>> = {
     'jeugdteam',
     'jeugd_functie',
     'jeugd_mandaatbesluit',
+    'inkomensteam',
   ],
   bewaarcategorie: ['nummer', 'domein', 'omschrijving', 'bewaartermijn_jaren', 'grondslag', 'resultaat'],
 };
@@ -161,6 +164,7 @@ export function rijenUit(bestand: Inrichtingsbestand): Readonly<Record<Tabel, re
         jeugdteam: instelling.jeugd?.team ?? null,
         jeugd_functie: instelling.jeugd?.functie ?? null,
         jeugd_mandaatbesluit: instelling.jeugd?.mandaatbesluit ?? null,
+        inkomensteam: instelling.inkomen?.team ?? null,
       },
     ],
     bewaarcategorie: bestand.bewaarcategorieen.map((c) => ({
@@ -228,6 +232,7 @@ export function fouten(bestand: Inrichtingsbestand): string[] {
   };
   teamVan('instelling.wmo', instelling.wmo.team, 'wmo');
   if (instelling.jeugd !== null) teamVan('instelling.jeugd', instelling.jeugd.team, 'jeugd');
+  if (instelling.inkomen !== null) teamVan('instelling.inkomen', instelling.inkomen.team, 'inkomen');
   // Alleen de Wmo verdeelt met een regel (R-009); bij Jeugd verdeelt de jeugdteamleider (R-041 van jeugd).
   for (const r of verdeelregels) teamVan('verdeelregels', r.team, 'wmo');
 

@@ -71,3 +71,10 @@ export const teamJeugd: BeheerTeamMetWijzigingen = {
   wijzigingen: [],
   meer: false,
 };
+
+/** Een nieuw team van Inkomen, nog zonder leden (R-072 van inkomen). */
+export const teamInkomen: BeheerTeamMetWijzigingen = {
+  team: { id: 'inkomen', naam: 'Team Inkomen', domein: 'inkomen', ontvangtNieuweZaken: false, leden: [] },
+  wijzigingen: [],
+  meer: false,
+};

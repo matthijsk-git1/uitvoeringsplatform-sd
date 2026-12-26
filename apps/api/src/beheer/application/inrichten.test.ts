@@ -53,7 +53,7 @@ describe('een gemeente inrichten (R-050, AUD-050)', () => {
 
   it('kan één onderdeel niet, dan gebeurt er niets', async () => {
     const stand = zonderAanbieder();
-    const team = stand.rijen.team.map((rij) => ({ ...rij, domein: 'jeugd' }));
+    const team = stand.rijen.team.map((rij) => (rij['id'] === 'standaard' ? { ...rij, domein: 'jeugd' } : rij));
     const opslag = new Geheugen({ ...stand, rijen: { ...stand.rijen, team } });
     const verslag = await new Inrichten(opslag).ronde(polderveen, BESTAND, true);
     expect(verslag).toMatchObject({

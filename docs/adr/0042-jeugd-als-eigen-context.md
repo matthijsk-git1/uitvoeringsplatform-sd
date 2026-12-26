@@ -218,3 +218,21 @@ Twee vragen in J2: "wijst er bij jou nog iets naar deze persoon?" (voor het vern
 
 - Akkoord van Matthijs op 2026-12-25. De opties, het besluit en de gevolgen staan in ADR-0037, aanvulling van dezelfde dag. De regel staat in R-043.
 - `jeugdbesluit` krijgt dezelfde twee velden als `beschikking`. De rol is hier altijd `jeugdbesluitvormer`; de database weigert een rol van de Wmo.
+
+## Aanvulling 2026-12-26 • Inkomen als derde domein: vier rollen, twee daarvan in een team (AUD-104, migratie 0087)
+
+- Aanleiding: een domein had één rol die behandelt en één die leidt. Inkomen heeft ook iemand die betalingen vrijgeeft: de uitkeringsadministrateur (R-069 van inkomen).
+- Akkoord van Matthijs op 2026-12-26 op deze vier rollen. Ze geven geen toegang tot de Wmo of Jeugd, en andersom ook niet.
+
+| Rol | In een team | Doel | Ziet en doet |
+| --- | --- | --- | --- |
+| `inkomensconsulent` | ja, behandelt | `bijstand beoordelen` | alleen de eigen, toegewezen aanvragen |
+| `inkomensteamleider` | ja, leidt | `inkomen werk verdelen` | de aanvragen van het eigen team, zonder de inhoud |
+| `inkomensbesluitvormer` | nee | `inkomensbesluit nemen` | alleen aangeboden besluiten |
+| `uitkeringsadministrateur` | nee | `bijstand betalen` | alleen betaalopdrachten, en niet waarvoor ze zijn |
+
+- **Een team houdt één behandelrol en één leidrol.** De twee andere rollen gelden voor de hele gemeente, zoals de besluitvormers van de Wmo en Jeugd. Zo verandert er niets aan de regels van het beheer.
+- Afgewezen: de uitkeringsadministrateur in een team. Iemand geeft dan alleen betalingen van het eigen team vrij, maar elk team moet meer behandelrollen aankunnen, ook in het beheer.
+- Een team van Inkomen kan nieuwe aanvragen krijgen (`gemeente_instelling.inkomensteam`). Leeg betekent: de gemeente gebruikt het domein niet.
+- Daarmee is de [Q] over AUD-104 in de aanvulling van 2026-12-25 beantwoord.
+- [Q] Ziet de besluitvormer of de uitkeringsadministrateur straks te veel, omdat die rol voor de hele gemeente geldt? De audit laat zien wie wat opende. Bij een grote gemeente kan een verdeling nodig zijn.

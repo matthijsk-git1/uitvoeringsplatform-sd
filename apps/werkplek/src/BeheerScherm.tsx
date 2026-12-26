@@ -19,6 +19,7 @@ import {
   haalBeheerMedewerkers,
   haalBeheerTeams,
   maakTeam,
+  TEAMROLLEN,
   voegMedewerkerToe,
   wijzigNaam,
 } from './bff/beheer';
@@ -108,7 +109,7 @@ const past = (team: BeheerTeam, zoek: string): boolean =>
 
 const teamleiders = (team: BeheerTeam): string =>
   team.leden
-    .filter((l) => l.rol === 'teamleider' || l.rol === 'jeugdteamleider')
+    .filter((l) => l.rol === TEAMROLLEN[team.domein][1])
     .map((l) => naamVan(l.naam))
     .join(', ') || 'Geen';
 
@@ -194,7 +195,7 @@ function TeamAanmaken({ bezig, fout, voerUit }: Handelprops) {
           id={`${id}-domein`}
           legenda="Domein van het nieuwe team"
           uitleg="Het domein bepaalt welke rollen er in het team zijn, en kan later niet veranderen."
-          opties={(['wmo', 'jeugd'] as const).map((d) => ({ waarde: d, label: DOMEINWOORD[d] }))}
+          opties={(Object.keys(DOMEINWOORD) as Domein[]).map((d) => ({ waarde: d, label: DOMEINWOORD[d] }))}
           gekozen={domein}
           onKies={zetDomein}
         />

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { json } from './basis';
-import { jeugdaanvraagPad } from './jeugd';
+import { jeugdaanvraagPad, jeugdzaakkopSchema } from './jeugd';
 import { stuurHandeling } from './handeling';
 import type { Jeugdhandeling } from './jeugdhandeling';
 import { haal } from '../sessie';
@@ -49,15 +49,19 @@ export const jeugdbeoordelingSchema = z
   })
   .strict();
 
+/** Alleen bij het ophalen: ook de kop van de zaak (R-041). */
+export const beoordelingMetKopSchema = jeugdbeoordelingSchema.extend({ zaakkop: jeugdzaakkopSchema }).strict();
+export type BeoordelingMetKop = z.infer<typeof beoordelingMetKopSchema>;
+
 export type Jeugdbeoordeling = z.infer<typeof jeugdbeoordelingSchema>;
 
 const pad = (aanvraag: string) => `${jeugdaanvraagPad(aanvraag)}/beoordeling`;
 
 /** De laatste versie; undefined als de aanvraag niet bestaat of niet aan jou is toegewezen (404). */
-export async function haalBeoordeling(aanvraag: string): Promise<Jeugdbeoordeling | undefined> {
+export async function haalBeoordeling(aanvraag: string): Promise<BeoordelingMetKop | undefined> {
   const antwoord = await haal(pad(aanvraag));
   if (antwoord.status === 404) return undefined;
-  return json(antwoord, jeugdbeoordelingSchema);
+  return json(antwoord, beoordelingMetKopSchema);
 }
 
 /** Slaat een nieuwe versie op; `versie` is de versie die het scherm toonde. Onvolledig mag. */

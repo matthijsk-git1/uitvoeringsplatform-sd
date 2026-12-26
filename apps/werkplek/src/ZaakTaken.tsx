@@ -5,7 +5,15 @@ import { Tabel } from '@uitvoeringsplatform/design-system/tabel';
 import { metPeildatum } from './adres';
 import { correctieverzoekAnker, taakAnker } from './anker';
 import type { Melding, Taak } from './bff/melding';
-import { aanleiding, aanleidingOverdracht, aanleidingRetourtaak, isBesluittaak, taaksoort } from './opmaak';
+import { EerstNodig, type Soort } from './EerstNodig';
+import {
+  aanleiding,
+  aanleidingOverdracht,
+  aanleidingRetourtaak,
+  heeftAfkeur,
+  isBesluittaak,
+  taaksoort,
+} from './opmaak';
 
 /** Het ID uit /api/ik, of onbekend als dat verzoek mislukte. Het ID zelf blijft buiten beeld. */
 export type Ik = { id: string } | 'onbekend' | undefined;
@@ -17,61 +25,85 @@ const KOLOMMEN = [
   { kop: 'Actie', smal: 'acties' },
 ] as const;
 
-export function ZaakTaken({ melding, ik, peildatum }: { melding: Melding; ik: Ik; peildatum: string | undefined }) {
-  const open = melding.taken.filter((t) => t.status === 'open');
-  const afgehandeld = melding.taken.filter((t) => t.status === 'afgehandeld');
+/** Wat een open taak tegenhoudt [P]; staat ze er niet, dan is ze om op te letten. */
+function gewichtVan(t: Taak): Soort {
+  if (t.soort === 'besluit teruggestuurd' || t.soort === 'besluit opnieuw aanbieden')
+    return { soort: 'houdt tegen', houdt: 'het besluit' };
+  if (t.soort === 'besluit versturen') return { soort: 'houdt tegen', houdt: 'de bekendmaking' };
+  // Een antwoord dat uitblijft, houdt niets tegen: de aanbieder kan de toewijzing gewoon hebben (R-032 van wmo-aanvraag).
+  if (t.soort === 'retourbericht' && (t.retourbericht?.aanleiding !== 'uitgebleven' || heeftAfkeur(t.retourbericht)))
+    return { soort: 'houdt tegen', houdt: 'de toewijzing' };
+  return { soort: 'aandacht' };
+}
 
-  function tabel(taken: Taak[], bijschrift: string, medewerker: Exclude<Ik, undefined>) {
-    return (
-      <Tabel
-        variant="overzicht"
-        bijschrift={`${bijschrift} bij melding ${melding.zaaknummer}`}
-        bijschriftVerborgen
-        kolommen={KOLOMMEN}
-        rijen={taken.map((t) => {
-          const vanMij = medewerker !== 'onbekend' && t.eigenaar === medewerker.id;
-          return {
+/** De open taken in het blok "Eerst nodig" (AUD-060). Zolang niet bekend is van wie ze zijn, staat er dat het laadt. */
+export function OpenTaken({ melding, ik, peildatum }: { melding: Melding; ik: Ik; peildatum: string | undefined }) {
+  const open = melding.taken.filter((t) => t.status === 'open');
+  if (open.length === 0) return null;
+  if (ik === undefined) return <Paragraph>Bezig met laden…</Paragraph>;
+  return (
+    <EerstNodig
+      punten={open.map((t) => {
+        const vanMij = ik !== 'onbekend' && t.eigenaar === ik.id;
+        return {
+          sleutel: t.id,
+          ...gewichtVan(t),
+          naam: taaksoort[t.soort].toLowerCase(),
+          tekst: (
+            <>
+              {waarom(t, melding, vanMij)}
+              {ik === 'onbekend' && ' Van wie deze taak is, is nu niet bekend.'}
+              {ik !== 'onbekend' && !vanMij && ` Deze taak is ${vanWie(t.eigenaar, ik)}.`}
+            </>
+          ),
+          actie: actieBij(t, melding, peildatum, vanMij),
+        };
+      })}
+    />
+  );
+}
+
+const waarom = (t: Taak, melding: Melding, vanMij: boolean): string => {
+  if (t.soort === 'overdracht')
+    return vanMij ? aanleidingOverdracht(melding.vorigeConsulent) : 'De teamleider heeft deze melding toegewezen.';
+  if (t.soort === 'retourbericht' && t.retourbericht) return aanleidingRetourtaak(t.retourbericht);
+  return aanleiding[t.soort];
+};
+
+/** Wat er al is gedaan, dichtgeklapt. */
+export function AfgehandeldeTaken({
+  melding,
+  ik,
+  peildatum,
+}: {
+  melding: Melding;
+  ik: Ik;
+  peildatum: string | undefined;
+}) {
+  const taken = melding.taken.filter((t) => t.status === 'afgehandeld');
+  if (taken.length === 0 || ik === undefined) return null;
+  return (
+    <Kaart variant="overzicht" titel="Taken">
+      <details className="zaak__taken">
+        <summary>Afgehandelde taken ({taken.length})</summary>
+        <Tabel
+          variant="overzicht"
+          bijschrift={`Afgehandelde taken bij melding ${melding.zaaknummer}`}
+          bijschriftVerborgen
+          kolommen={KOLOMMEN}
+          rijen={taken.map((t) => ({
             sleutel: t.id,
             cellen: [
               <strong key="taak">{taaksoort[t.soort]}</strong>,
               t.status,
-              vanWie(t.eigenaar, medewerker),
+              vanWie(t.eigenaar, ik),
               <div key="actie" className="zaak__actie">
-                {t.status === 'open' && t.soort === 'correctieverzoek' && (
-                  <span className="zaak__toelichting">{aanleiding.correctieverzoek}</span>
-                )}
-                {t.status === 'open' && t.soort === 'overdracht' && vanMij && (
-                  <span className="zaak__toelichting">{aanleidingOverdracht(melding.vorigeConsulent)}</span>
-                )}
-                {t.status === 'open' && t.soort === 'retourbericht' && t.retourbericht && (
-                  <span className="zaak__toelichting">{aanleidingRetourtaak(t.retourbericht)}</span>
-                )}
-                {actieBij(t, melding, peildatum, vanMij)}
+                {actieBij(t, melding, peildatum, false)}
               </div>,
             ],
-          };
-        })}
-      />
-    );
-  }
-
-  return (
-    <Kaart variant="overzicht" titel="Taken">
-      {melding.taken.length === 0 ? (
-        <Paragraph>Er zijn geen taken bij deze melding.</Paragraph>
-      ) : ik === undefined ? (
-        <Paragraph>Bezig met laden…</Paragraph>
-      ) : (
-        <div className="zaak__taken">
-          {open.length ? tabel(open, 'Taken', ik) : <Paragraph>Er zijn geen open taken bij deze melding.</Paragraph>}
-          {afgehandeld.length > 0 && (
-            <details>
-              <summary>Afgehandelde taken ({afgehandeld.length})</summary>
-              {tabel(afgehandeld, 'Afgehandelde taken', ik)}
-            </details>
-          )}
-        </div>
-      )}
+          }))}
+        />
+      </details>
     </Kaart>
   );
 }

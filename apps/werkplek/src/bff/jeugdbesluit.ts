@@ -7,6 +7,7 @@ import {
   besluitstandSchema,
   gezagSchema,
   jeugdaanvraagPad,
+  jeugdzaakkopSchema,
   kindSchema,
   woonplaatsSchema,
 } from './jeugd';
@@ -111,6 +112,9 @@ export const jeugdbesluitVoorbereidenSchema = z
     verzondenOp: z.string().nullable(),
   })
   .strict();
+/** Alleen bij het ophalen: ook de kop van de zaak (R-041 van jeugd). */
+export const besluitMetKopSchema = jeugdbesluitVoorbereidenSchema.extend({ zaakkop: jeugdzaakkopSchema }).strict();
+export type BesluitMetKop = z.infer<typeof besluitMetKopSchema>;
 
 const regelSchema = z
   .object({
@@ -180,10 +184,10 @@ const pad = (aanvraag: string) => `${jeugdaanvraagPad(aanvraag)}/besluit`;
 const terVaststelling = (aanvraag: string) => `/api/jeugd/besluiten/${encodeURIComponent(aanvraag)}`;
 
 /** De laatste versie; undefined als de aanvraag niet bestaat of niet aan jou is toegewezen (404). */
-export async function haalBesluitVoorbereiden(aanvraag: string): Promise<JeugdbesluitVoorbereiden | undefined> {
+export async function haalBesluitVoorbereiden(aanvraag: string): Promise<BesluitMetKop | undefined> {
   const antwoord = await haal(pad(aanvraag));
   if (antwoord.status === 404) return undefined;
-  return json(antwoord, jeugdbesluitVoorbereidenSchema);
+  return json(antwoord, besluitMetKopSchema);
 }
 
 /** Slaat een nieuwe versie op; `versie` is de versie die het scherm toonde. */

@@ -148,9 +148,10 @@ export class WerkMetJeugdViaDeBrowser extends WerkMetJeugdViaDeApi {
     return pagina;
   }
 
-  async #kaartDossier(aanvraag: string) {
+  /** Het overzicht van de aanvraag; de kaart Aanvraag staat er altijd. */
+  async #overzicht(aanvraag: string) {
     const pagina = await this.#open(pad('/jeugd/aanvragen', aanvraag));
-    const kaart = pagina.getByRole('region', { name: 'Dossier en bewaren' });
+    const kaart = pagina.getByRole('region', { name: 'Aanvraag', exact: true });
     await kaart.waitFor();
     return { pagina, kaart };
   }
@@ -170,20 +171,24 @@ export class WerkMetJeugdViaDeBrowser extends WerkMetJeugdViaDeApi {
   }
 
   override async dossier(aanvraag: string): Promise<JeugddossierVoorDeConsulent> {
-    const { kaart } = await this.#kaartDossier(aanvraag);
-    const gesloten = await kaart.getByText(/^Het dossier is gesloten op /).isVisible();
-    const heeft = async (term: string) =>
+    const { pagina, kaart: overDeAanvraag } = await this.#overzicht(aanvraag);
+    // Deze kaart is er pas als het dossier dicht is.
+    const dossier = pagina.getByRole('region', { name: 'Dossier en bewaren' });
+    const gesloten = await dossier.getByText(/^Het dossier is gesloten op /).isVisible();
+    const heeft = async (kaart: typeof dossier, term: string) =>
       (await kaart
         .getByRole('term')
         .filter({ hasText: new RegExp(`^${term}$`) })
         .count()) > 0;
+    // Na het sluiten staat de laatste dag voor bezwaar bij het dossier, ervoor bij de aanvraag.
+    const metBezwaar = gesloten ? dossier : overDeAanvraag;
     return {
       gesloten,
-      bewaartermijnJaren: (await heeft('Bewaartermijn'))
-        ? Number.parseInt(await waardeBij(kaart, 'Bewaartermijn'))
+      bewaartermijnJaren: (await heeft(dossier, 'Bewaartermijn'))
+        ? Number.parseInt(await waardeBij(dossier, 'Bewaartermijn'))
         : null,
-      bezwaarTot: (await heeft('Bezwaar kan tot en met'))
-        ? kalenderdatum(await waardeBij(kaart, 'Bezwaar kan tot en met'))
+      bezwaarTot: (await heeft(metBezwaar, 'Bezwaar kan tot en met'))
+        ? kalenderdatum(await waardeBij(metBezwaar, 'Bezwaar kan tot en met'))
         : null,
     };
   }
@@ -192,7 +197,9 @@ export class WerkMetJeugdViaDeBrowser extends WerkMetJeugdViaDeApi {
   override async sluitDossier(
     aanvraag: string,
   ): Promise<'gesloten' | (Geweigerd & { readonly openstaand: readonly string[] })> {
-    const { pagina, kaart } = await this.#kaartDossier(aanvraag);
+    const { pagina } = await this.#overzicht(aanvraag);
+    const kaart = pagina.getByRole('region', { name: 'Minder vaak nodig' });
+    await kaart.locator('summary').filter({ hasText: 'Dossier sluiten' }).click();
     await kaart.getByRole('button', { name: 'Dossier sluiten', exact: true }).click();
     await kaart.getByRole('button', { name: 'Ja, dossier sluiten', exact: true }).click();
     await pagina.getByText(/^Het dossier is gesloten\. /).waitFor();

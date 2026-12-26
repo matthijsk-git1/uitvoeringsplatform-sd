@@ -4,6 +4,7 @@ import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { type ReactNode, useRef, useState } from 'react';
 import type { Jeugdzaak } from './bff/jeugd';
 import type { Jeugdhandeling } from './bff/jeugdhandeling';
+import { useFocusNa } from './focus-na';
 import { type Veldfout, veldfoutBij, type Veldnaam, watOntbreekt, weigering } from './jeugdeisen';
 
 // Wat elke handeling op een aanvraag voor jeugdhulp in de werkplek deelt: één tegelijk, de fout van de API bij het veld, en
@@ -71,6 +72,60 @@ export function useHandeling(aanvraag: string, onAfloop: Handelprops['onAfloop']
     </Mededeling>
   );
   return { bezig, doe, foutBij, melding, formulier };
+}
+
+/**
+ * Een knop die ter plekke een formulier of een bevestiging opent. De knop verdwijnt dan, dus de focus gaat mee, en bij annuleren weer
+ * terug (WCAG 2.4.3). Een bevestiging pakt de focus zelf; dan is er geen `formulier`.
+ */
+export function Openklapper({
+  id,
+  knop,
+  naam,
+  formulier,
+  mag = true,
+  onAfloop,
+  children,
+}: {
+  id: string;
+  knop: string;
+  /** Een langere naam voor de knop, als de tekst alleen niet genoeg zegt. */
+  naam?: string;
+  /** Het ID van het formulier. */
+  formulier?: string;
+  /** Of de handeling nu kan; anders staat er geen knop. */
+  mag?: boolean;
+  onAfloop: Handelprops['onAfloop'];
+  children: (sluiten: { onAfloop: Handelprops['onAfloop']; onAnnuleren: () => void }) => ReactNode;
+}) {
+  const [open, zetOpen] = useState(false);
+  const focusNa = useFocusNa();
+  if (open) {
+    return children({
+      onAfloop: (bericht) => {
+        zetOpen(false);
+        onAfloop(bericht);
+      },
+      onAnnuleren: () => {
+        zetOpen(false);
+        focusNa(id);
+      },
+    });
+  }
+  if (!mag) return null;
+  return (
+    <Button
+      id={id}
+      purpose="secondary"
+      aria-label={naam}
+      onClick={() => {
+        zetOpen(true);
+        if (formulier !== undefined) focusNa(formulier);
+      }}
+    >
+      {knop}
+    </Button>
+  );
 }
 
 export const Knoppen = ({ bezig, ja, onAnnuleren }: { bezig: boolean; ja: string; onAnnuleren: () => void }) => (

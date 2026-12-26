@@ -56,6 +56,7 @@ const INGETROKKEN = 'Ja, de aanvraag is ingetrokken';
 const TWEE_OUDERS = 'andere ouder heeft ook het gezag';
 
 async function vulIntrekkenIn(pagina: Page): Promise<void> {
+  await pagina.getByText('Aanvraag intrekken', { exact: true }).click();
   await pagina.getByLabel('Dag waarop de ouder dit liet weten').fill('2027-03-12');
   await pagina.getByRole('radio', { name: 'Per telefoon' }).check();
   await pagina.getByRole('button', { name: 'Intrekken vastleggen' }).click();
@@ -85,7 +86,7 @@ export const scherm: Scherm = {
         'De bron zegt dat het gezag in onderzoek is: de ouder kan in het portaal niets, en de consulent ziet waarom',
       adres: ADRES,
       bff: { [ZAAK]: ok(jeugdzaakInOnderzoek) },
-      klaar: (pagina) => pagina.getByText(/^Dit gezag is volgens de bron in onderzoek\./),
+      klaar: (pagina) => pagina.getByText(/^Houdt het besluit tegen: gezag in onderzoek\./),
     },
     {
       naam: 'andere-ouder-nodig',
@@ -135,7 +136,7 @@ export const scherm: Scherm = {
       beschrijving: 'De andere ouder heeft bezwaar: een taak, en elke eerdere uitkomst blijft staan',
       adres: ADRES,
       bff: { [ZAAK]: ok(jeugdzaakMetBezwaar) },
-      klaar: (pagina) => pagina.getByText(/^De andere ouder heeft bezwaar\./),
+      klaar: (pagina) => pagina.getByText('De andere ouder heeft bezwaar.'),
     },
     {
       naam: 'blokkeren',
@@ -188,7 +189,7 @@ export const scherm: Scherm = {
       beschrijving: 'Het kind heeft zijn woonplaats in een andere gemeente: deze gemeente kan niet besluiten',
       adres: ADRES,
       bff: { [ZAAK]: ok(jeugdzaakInAndereGemeente) },
-      klaar: (pagina) => pagina.getByText(/^Het kind heeft zijn woonplaats in een andere gemeente\./),
+      klaar: (pagina) => pagina.getByText(/Het kind heeft zijn woonplaats in een andere gemeente\./),
     },
     {
       naam: 'besluit-teruggestuurd',
@@ -278,7 +279,7 @@ export const scherm: Scherm = {
       beschrijving: 'Vlak voor het versturen klopte het gezag niet meer: het bericht blijft liggen, met een taak',
       adres: ADRES,
       bff: { [ZAAK]: ok(jeugdzaakToewijzingWacht) },
-      klaar: (pagina) => pagina.getByText('Toewijzing wacht op het gezag.'),
+      klaar: (pagina) => pagina.getByText('Houdt de toewijzing tegen: toewijzing wacht op het gezag.'),
     },
     {
       naam: 'toewijzing-zelf-afronden',
@@ -343,7 +344,10 @@ export const scherm: Scherm = {
       beschrijving: 'Niets meer open: de vraag voor het sluiten, dat niet terug kan (R-046)',
       adres: ADRES,
       bff: { [ZAAK]: ok(jeugdzaakTeSluiten) },
-      handeling: (pagina) => pagina.getByRole('button', { name: DOSSIER_SLUITEN }).click(),
+      async handeling(pagina) {
+        await pagina.locator('summary', { hasText: DOSSIER_SLUITEN }).click();
+        await pagina.getByRole('button', { name: DOSSIER_SLUITEN }).click();
+      },
       klaar: (pagina) => pagina.getByRole('button', { name: 'Ja, dossier sluiten' }),
     },
     {

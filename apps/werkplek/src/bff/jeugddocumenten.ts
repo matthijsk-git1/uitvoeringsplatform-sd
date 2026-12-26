@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { json } from './basis';
 import { alsBase64, geefVrij, MEDIATYPES, type Toevoeging, voegToe, type Vrijgave } from './documentinhoud';
-import { jeugdaanvraagPad } from './jeugd';
+import { jeugdaanvraagPad, jeugdzaakkopSchema } from './jeugd';
 import { haal } from '../sessie';
 
 // De documenten bij een aanvraag voor jeugdhulp (R-042 van jeugd, ADR-0030): de lijst, toevoegen, ophalen als bijlage en
@@ -30,7 +30,7 @@ export const jeugddocumentSchema = z
   })
   .strict();
 export const jeugddocumentenSchema = z
-  .object({ zaaknummer: z.string(), documenten: z.array(jeugddocumentSchema) })
+  .object({ zaaknummer: z.string(), zaakkop: jeugdzaakkopSchema, documenten: z.array(jeugddocumentSchema) })
   .strict();
 
 export type Jeugddocument = z.infer<typeof jeugddocumentSchema>;

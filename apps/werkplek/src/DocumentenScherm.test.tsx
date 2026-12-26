@@ -83,7 +83,7 @@ describe('de lijst', () => {
   it('per document de omschrijving, soort, herkomst, dag, het bestand en of de inwoner het ziet', async () => {
     await open();
 
-    expect(screen.getByRole('heading', { level: 1, name: 'Documenten bij melding 2026-000001' })).toBeDefined();
+    expect(screen.getByRole('heading', { level: 1, name: 'Melding 2026-000001, documenten' })).toBeDefined();
     expect(screen.getByText('Cliënt: Kees de Hoop, geboren op 19 april 1967')).toBeDefined();
     expect(
       within(tabel())
@@ -124,15 +124,15 @@ describe('de lijst', () => {
     expect(within(derde as HTMLElement).getByRole('button', { name: 'Vrijgeven: persoonlijk plan' })).toBeDefined();
   });
 
-  it('één verzoek naar de API, de doelbalk en de link terug naar de zaak met de peildatum', async () => {
+  it('één verzoek naar de API, de doelbalk en de link naar het overzicht, met de peildatum', async () => {
     await open('M-1', '?peildatum=2026-11-16');
 
     expect(bff.verzoeken.filter((v) => v.pad.startsWith('/api/')).map((v) => v.pad)).toEqual([
-      '/api/meldingen/M-1/documenten',
+      '/api/meldingen/M-1/documenten?peildatum=2026-11-16',
     ]);
     expect(screen.getByText('Doel: onderzoek.')).toBeDefined();
     expect(screen.getByText(/Elk document in de lijst telt als een raadpleging/)).toBeDefined();
-    expect(screen.getByRole('link', { name: 'Terug naar de zaak' }).getAttribute('href')).toBe(
+    expect(screen.getByRole('link', { name: 'Overzicht' }).getAttribute('href')).toBe(
       '/meldingen/M-1?peildatum=2026-11-16',
     );
   });
@@ -692,7 +692,7 @@ describe('vanuit de zaak', () => {
     window.history.replaceState({}, '', '/meldingen/M-1?peildatum=2026-11-16');
     render(<App />);
 
-    const blok = await screen.findByRole('region', { name: 'Zaakonderdelen' });
+    const blok = await screen.findByRole('navigation', { name: 'Onderdelen van de zaak' });
     expect(within(blok).getByRole('link', { name: 'Documenten' }).getAttribute('href')).toBe(
       '/meldingen/M-1/documenten?peildatum=2026-11-16',
     );

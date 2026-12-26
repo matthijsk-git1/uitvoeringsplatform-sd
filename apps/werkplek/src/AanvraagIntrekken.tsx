@@ -1,5 +1,8 @@
 import { Heading } from '@nl-design-system-candidate/heading-react/css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
+import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
+import { useEffect, useRef } from 'react';
+import { INTREKKEN } from './anker';
 import { openIntrekkingsbrief, trekAanvraagIn, type Uitkomst } from './bff/besluit';
 import { Briefkaart } from './Briefkaart';
 import { Intrekformulier, Intrekkingstekst } from './Intrekformulier';
@@ -31,35 +34,47 @@ export function AanvraagIntrekken({
   /** Er is ingetrokken, nu of eerder, of er ligt intussen een besluit: het scherm haalt de stand opnieuw op. */
   onVeranderd: (tekst: string) => Promise<void>;
 }) {
+  // Kwam de consulent hier met de link op de zaak, dan staat het formulier al open, met de focus erbij.
+  const details = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    if (window.location.hash !== `#${INTREKKEN}` || !details.current) return;
+    details.current.open = true;
+    details.current.querySelector('summary')?.focus();
+  }, []);
   return (
-    <Intrekformulier
-      wie="inwoner"
-      uitleg={
-        <Paragraph>
-          Laat de inwoner weten dat hij niet verder wil met de aanvraag? Leg dat hier vast. Er komt dan geen besluit, en
-          er gaat niets naar een aanbieder. De inwoner krijgt een bevestiging.
-        </Paragraph>
-      }
-      gevolg="De melding wordt daarmee afgerond. Dit kan niet worden teruggedraaid: wil de inwoner toch ondersteuning, dan is een nieuwe melding nodig, en begint de termijn opnieuw."
-      vastleggen={async (invoer) => {
-        const uitkomst = await trekAanvraagIn(melding, invoer);
-        if ('gelukt' in uitkomst) {
-          const { ingetrokkenOp, kanaal } = uitkomst.gelukt;
-          const bevestiging =
-            kanaal === 'portaal'
-              ? 'De inwoner krijgt de bevestiging als bericht in Mijn Wmo.'
-              : 'Druk de bevestiging hieronder af en verstuur haar per post.';
-          await onVeranderd(`Vastgelegd: de aanvraag is ingetrokken op ${datum(ingetrokkenOp)}. ${bevestiging}`);
-          return undefined;
-        }
-        const intussen = uitkomst.status === 409 ? INTUSSEN[uitkomst.reden] : undefined;
-        if (intussen !== undefined) {
-          await onVeranderd(intussen);
-          return undefined;
-        }
-        return { reden: uitkomst.reden, tekst: `Het intrekken is niet vastgelegd. ${waarom(uitkomst)}` };
-      }}
-    />
+    <Kaart titel="Minder vaak nodig">
+      <details id={INTREKKEN} ref={details}>
+        <summary>Aanvraag intrekken</summary>
+        <Intrekformulier
+          wie="inwoner"
+          uitleg={
+            <Paragraph>
+              Laat de inwoner weten dat hij niet verder wil met de aanvraag? Leg dat hier vast. Er komt dan geen
+              besluit, en er gaat niets naar een aanbieder. De inwoner krijgt een bevestiging.
+            </Paragraph>
+          }
+          gevolg="De melding wordt daarmee afgerond. Dit kan niet worden teruggedraaid: wil de inwoner toch ondersteuning, dan is een nieuwe melding nodig, en begint de termijn opnieuw."
+          vastleggen={async (invoer) => {
+            const uitkomst = await trekAanvraagIn(melding, invoer);
+            if ('gelukt' in uitkomst) {
+              const { ingetrokkenOp, kanaal } = uitkomst.gelukt;
+              const bevestiging =
+                kanaal === 'portaal'
+                  ? 'De inwoner krijgt de bevestiging als bericht in Mijn Wmo.'
+                  : 'Druk de bevestiging hieronder af en verstuur haar per post.';
+              await onVeranderd(`Vastgelegd: de aanvraag is ingetrokken op ${datum(ingetrokkenOp)}. ${bevestiging}`);
+              return undefined;
+            }
+            const intussen = uitkomst.status === 409 ? INTUSSEN[uitkomst.reden] : undefined;
+            if (intussen !== undefined) {
+              await onVeranderd(intussen);
+              return undefined;
+            }
+            return { reden: uitkomst.reden, tekst: `Het intrekken is niet vastgelegd. ${waarom(uitkomst)}` };
+          }}
+        />
+      </details>
+    </Kaart>
   );
 }
 

@@ -273,6 +273,12 @@ export const jeugdzaakSchema = jeugdwerkregelSchema
   })
   .strict();
 
+/** De kop bij de beoordeling, de documenten en het besluit (`JEUGDZAAKKOP_VELDEN` in de API; R-041 van jeugd). */
+export const jeugdzaakkopSchema = z
+  .object({ kind: kindSchema.strict(), aanvrager: aanvragerSchema, stand: standSchema, termijn: lopendeTermijnSchema })
+  .strict();
+export type Jeugdzaakkop = z.infer<typeof jeugdzaakkopSchema>;
+
 const jeugdteamregelSchema = z
   .object({
     id: z.string(),
@@ -325,6 +331,9 @@ export type Besluitstand = Jeugdzaak['besluit'];
 /** Vastgesteld is vast, ook als het besluit nog op de post moet. */
 export const isVastgesteld = (besluit: Besluitstand): boolean =>
   besluit === 'vastgesteld, nog te versturen' || besluit === 'bekendgemaakt';
+
+/** Het adres van het scherm met het overzicht; een onderdeel komt erachter. */
+export const jeugdaanvraagscherm = (id: string): string => `/jeugd/aanvragen/${encodeURIComponent(id)}`;
 
 export const jeugdaanvraagPad = (id: string): string => `/api/jeugd/aanvragen/${encodeURIComponent(id)}`;
 

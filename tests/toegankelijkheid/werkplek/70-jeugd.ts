@@ -138,7 +138,10 @@ export const scherm: Scherm = {
         await pagina.getByRole('radio', { name: 'Telefoon', exact: true }).check();
         await pagina.getByRole('button', { name: 'Vastleggen', exact: true }).click();
         await pagina.getByText('Niet bereikt (telefoon)', { exact: true }).waitFor();
-        await pagina.getByRole('region', { name: 'Taken' }).waitFor();
+        await pagina
+          .getByRole('region', { name: 'Eerst nodig' })
+          .getByText(/^Houdt het besluit tegen: andere ouder/)
+          .waitFor();
       },
     },
     {
@@ -172,7 +175,7 @@ export const scherm: Scherm = {
       naam: 'jeugd: de documenten, toevoegen zonder bestand en soort',
       wie: 'jeugdconsulent',
       async zet(pagina) {
-        await pagina.getByRole('link', { name: 'Terug naar de aanvraag', exact: true }).click();
+        await pagina.getByRole('link', { name: 'Overzicht', exact: true }).click();
         await pagina.getByRole('link', { name: 'Documenten', exact: true }).click();
         await pagina.getByRole('button', { name: 'Document toevoegen', exact: true }).click();
         await pagina.getByText('Kies de soort.', { exact: true }).waitFor();
@@ -342,6 +345,7 @@ export const scherm: Scherm = {
         await pagina.getByRole('radio', { name: 'Hulp op een andere manier toegewezen', exact: true }).check();
         await pagina.getByLabel('Toelichting', { exact: true }).fill('Synthetisch: telefonisch geregeld.');
         await pagina.getByRole('button', { name: 'Taak afhandelen', exact: true }).click();
+        await pagina.locator('summary', { hasText: 'Dossier sluiten' }).click();
         await pagina.getByRole('button', { name: 'Dossier sluiten', exact: true }).click();
         await pagina.getByRole('button', { name: 'Ja, dossier sluiten', exact: true }).waitFor();
       },

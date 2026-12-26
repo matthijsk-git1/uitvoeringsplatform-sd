@@ -1,12 +1,10 @@
-import { Cliëntregel } from './Clientregel';
-import { Schermkop } from './Schermkop';
+import { type WmozaakInDeKop, WmoZaakkop } from './Zaakkop';
 import { Datumcontrole } from './Datumcontrole';
 import { useFocusNa } from './focus-na';
 import { ConceptVergelijken, sessieVerlopen, toegangVerloren } from './ConceptVergelijken';
 import { Button } from '@nl-design-system-candidate/button-react';
 import '@nl-design-system-candidate/button-css/button.css';
 import { Heading } from '@nl-design-system-candidate/heading-react/css';
-import { Link } from '@nl-design-system-candidate/link-react/css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
 import { Keuzegroep } from '@uitvoeringsplatform/design-system/keuzegroep';
@@ -16,7 +14,6 @@ import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { Veld } from '@uitvoeringsplatform/design-system/veld';
 import { type FormEvent, useCallback, useEffect, useState } from 'react';
 import { useWaarschuwBijVertrek } from './useWaarschuwBijVertrek';
-import { metPeildatum } from './adres';
 import { BffFout } from './bff/basis';
 import {
   type Beschikking,
@@ -154,6 +151,8 @@ function conceptfout(
 
 export function BesluitVoorbereidenScherm({ id, peildatum }: { id: string; peildatum: string | undefined }) {
   const [stand, zetStand] = useState<Stand>({ soort: 'laden' });
+  /** De kop van de zaak zoals ze bij het laatste ophalen was; opslaan en aanbieden veranderen hem niet. */
+  const [zaak, zetZaak] = useState<WmozaakInDeKop>();
   const [bericht, zetBericht] = useState('');
   const focusNa = useFocusNa();
 
@@ -164,12 +163,13 @@ export function BesluitVoorbereidenScherm({ id, peildatum }: { id: string; peild
 
   const laad = useCallback(async () => {
     try {
-      const gevonden = await haalBeschikking(id);
+      const gevonden = await haalBeschikking(id, peildatum);
+      zetZaak(gevonden);
       zetStand(gevonden ? { soort: 'gevonden', beschikking: gevonden } : { soort: 'niet gevonden' });
     } catch (fout) {
       zetStand(fout instanceof BffFout && fout.status === 404 ? { soort: 'niet gevonden' } : { soort: 'fout' });
     }
-  }, [id]);
+  }, [id, peildatum]);
 
   useEffect(() => {
     void laad();
@@ -177,15 +177,13 @@ export function BesluitVoorbereidenScherm({ id, peildatum }: { id: string; peild
 
   return (
     <>
-      <Paragraph>
-        <Link href={metPeildatum(`/meldingen/${encodeURIComponent(id)}`, peildatum)}>Terug naar de melding</Link>
-      </Paragraph>
-      <Schermkop
-        titel="Besluit"
-        bij="bij melding"
-        zaaknummer={stand.soort === 'gevonden' ? stand.beschikking.zaaknummer : undefined}
+      <WmoZaakkop
+        id={id}
+        peildatum={peildatum}
+        deel="Besluit"
+        geenToegang={stand.soort === 'niet gevonden' || stand.soort === 'gesloten'}
+        zaak={stand.soort === 'gevonden' ? zaak : undefined}
       />
-      {stand.soort === 'gevonden' && <Cliëntregel cliënt={stand.beschikking.cliënt} />}
       <Uitkomstplek id={UITKOMST} bericht={bericht}>
         {stand.soort === 'gesloten' && (
           <Mededeling soort="fout" rol="alert">

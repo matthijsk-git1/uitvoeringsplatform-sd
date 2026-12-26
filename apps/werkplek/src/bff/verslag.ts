@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import { CSRF, json, opnieuwNa } from './basis';
+import { metPeildatum } from '../adres';
 import { cliëntSchema } from './client';
+import { zaakkopSchema } from './werkvoorraad';
 import { haal } from '../sessie';
 
 // Het verslag van het onderzoek (W4; R-012, R-014, ADR-0028): het concept lezen en opslaan, en delen met de inwoner
@@ -67,7 +69,11 @@ export const verslagSchema = z.object({
   versies: z.array(versieSchema),
 });
 
+/** Alleen bij het ophalen: ook de stand en de termijn van de zaak, voor de kop (R-052). */
+export const verslagMetKopSchema = verslagSchema.extend({ zaakkop: zaakkopSchema });
+
 export type Verslag = z.infer<typeof verslagSchema>;
+export type VerslagMetKop = z.infer<typeof verslagMetKopSchema>;
 export type Onderwerp = Verslag['onderwerpen'][number];
 export type Letter = Onderwerp['letter'];
 
@@ -80,10 +86,10 @@ export interface OnderwerpInvoer {
 }
 
 /** Het verslag; undefined als de melding niet bestaat of niet aan jou is toegewezen (404, ADR-0020). */
-export async function haalVerslag(id: string): Promise<Verslag | undefined> {
-  const antwoord = await haal(`/api/meldingen/${encodeURIComponent(id)}/verslag`);
+export async function haalVerslag(id: string, peildatum?: string): Promise<VerslagMetKop | undefined> {
+  const antwoord = await haal(metPeildatum(`/api/meldingen/${encodeURIComponent(id)}/verslag`, peildatum));
   if (antwoord.status === 404) return undefined;
-  return json(antwoord, verslagSchema);
+  return json(antwoord, verslagMetKopSchema);
 }
 
 // Wat er veranderde tussen een versie en de versie ervoor (R-017; #273, B10). De API vergelijkt; het scherm toont.

@@ -7,6 +7,7 @@ import { toonBedrag } from '@uitvoeringsplatform/design-system/bedrag';
 import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
 import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { useCallback, useEffect, useState } from 'react';
+import { BijstandStukken } from './BijstandStukken';
 import { Schermkop } from './Schermkop';
 import { bijstandsdocumentAdres, type Bijstandszaak, haalBijstandszaak, pakBijstandsaanvraagOp } from './bff/inkomen';
 import { bestandInWoorden, dagVan } from './documentweergave';
@@ -14,6 +15,7 @@ import { useFocusNa } from './focus-na';
 import { datum, maand } from './opmaak';
 import { besluitUiterlijk, BUITEN_DE_ROUTE, DOCUMENTTEKST, LEEFVORMTEKST } from './opmaak-bijstand';
 import './zaak.css';
+import './bijstand.css';
 
 // Eén aanvraag voor bijzondere bijstand, voor de inkomensconsulent bij wie ze ligt (R-062 en R-072 van inkomen). `GET /api/inkomen/aanvragen/:id`:
 // één verzoek, dus één auditregel per keer openen. Openen is geen oppakken. Wie geen toegang heeft, ziet hetzelfde als bij een nummer dat niet
@@ -56,7 +58,7 @@ export function BijstandszaakScherm({ id }: { id: string }) {
 
   const zaak = stand.soort === 'gevonden' ? stand.zaak : undefined;
   return (
-    <div className="zaak">
+    <div className="zaak bijstand">
       <Link href="/bijstand">Terug naar de werkvoorraad</Link>
       <div className="zaak__kop">
         <Schermkop titel="Aanvraag" zaaknummer={zaak?.zaaknummer} />
@@ -113,6 +115,15 @@ export function BijstandszaakScherm({ id }: { id: string }) {
                 </dl>
                 <p className="uitvoeringsplatform-uitleg">{zaak.beslissing.uitleg}</p>
               </Kaart>
+              {zaak.stand === 'in behandeling' && <Behandelen zaak={zaak} />}
+              <BijstandStukken
+                zaak={zaak}
+                onVastgelegd={(tekst) => {
+                  zetBericht(tekst);
+                  focusNa(STATUS_ID);
+                  void laad();
+                }}
+              />
             </div>
           </div>
         </>
@@ -122,7 +133,7 @@ export function BijstandszaakScherm({ id }: { id: string }) {
 }
 
 /** Buiten de route wijst het systeem niets af (R-062): een mens behandelt de aanvraag, en de termijn loopt door. */
-function BuitenDeRoute({ zaak: { buitenDeRoute } }: { zaak: Bijstandszaak }) {
+export function BuitenDeRoute({ zaak: { buitenDeRoute } }: { zaak: Pick<Bijstandszaak, 'buitenDeRoute'> }) {
   if (buitenDeRoute.length === 0) return null;
   return (
     <Mededeling>
@@ -136,6 +147,30 @@ function BuitenDeRoute({ zaak: { buitenDeRoute } }: { zaak: Bijstandszaak }) {
         ))}
       </ul>
     </Mededeling>
+  );
+}
+
+function Behandelen({ zaak: { id, buitenDeRoute } }: { zaak: Bijstandszaak }) {
+  const adres = `/bijstand/aanvragen/${encodeURIComponent(id)}`;
+  return (
+    <Kaart variant="overzicht" titel="Behandelen">
+      <ul className="zaak__links">
+        <li>
+          <Link href={`${adres}/beoordeling`}>Beoordeling</Link>
+          <span>
+            {buitenDeRoute.length > 0
+              ? 'De gegevens, als er een verbeterd moet worden.'
+              : 'Het besluit van de Raad, de gegevens en de vragen.'}
+          </span>
+        </li>
+        {buitenDeRoute.length === 0 && (
+          <li>
+            <Link href={`${adres}/berekening`}>Berekening</Link>
+            <span>Als alle vragen met ja zijn beantwoord.</span>
+          </li>
+        )}
+      </ul>
+    </Kaart>
   );
 }
 

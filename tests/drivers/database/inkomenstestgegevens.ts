@@ -1,10 +1,13 @@
 import { randomUUID } from 'node:crypto';
-import { BeheerInkomenstestgegevens } from '../../dsl/poorten-inkomen.ts';
-import { dagInNederland, gemeentecode, idVanTeam, legTeamVast, teamnaam, uniekId } from '../context.ts';
+import { BeheerInkomenstestgegevens, type Inkomensrol } from '../../dsl/poorten-inkomen.ts';
+import { dagInNederland, gemeentecode, idVanTeam, legTeamVast, legVast, teamnaam, uniekId } from '../context.ts';
 import { auditregelsVan } from './jeugdtestgegevens.ts';
 import { alsBeheerder, geefMedewerkerEenNaamAlsTestgegeven, medewerkerId } from './testgegevens-via-de-database.ts';
 
 // Testgegevens van Inkomen (ADR-0016; bijzondere-bijstand-aanvragen.feature), als beheerrol, zoals de testgegevens van de Wmo en Jeugd.
+
+/** Het team waar aanvragen uit het portaal terechtkomen. */
+const INKOMENSTEAM = 'inkomen';
 
 /** Het halve jaar waar deze dag in valt: de landelijke bedragen gelden per half jaar. */
 const halfjaarVan = (dag: string) =>
@@ -21,10 +24,10 @@ export async function laatAanvragenVoorBijstandToeAlsTestgegeven(gemeente: strin
   const db = alsBeheerder(gemeentecode(gemeente));
   await db
     .insertInto('team')
-    .values({ id: 'inkomen', naam: 'Team Inkomen', domein: 'inkomen' })
+    .values({ id: INKOMENSTEAM, naam: 'Team Inkomen', domein: 'inkomen' })
     .onConflict((c) => c.column('id').doNothing())
     .execute();
-  await db.updateTable('gemeente_instelling').set({ inkomensteam: 'inkomen' }).execute();
+  await db.updateTable('gemeente_instelling').set({ inkomensteam: INKOMENSTEAM }).execute();
   // De stand op de eerste dag van de maand telt (R-065).
   const peildag = `${dagInNederland().slice(0, 7)}-01`;
   const grens = { naam: 'vermogensgrens alleenstaande', niveau: 'landelijk', eenheid: 'centen' } as const;
@@ -48,19 +51,20 @@ export async function laatAanvragenVoorBijstandToeAlsTestgegeven(gemeente: strin
 }
 
 /**
- * Een team van Inkomen van deze run met een teamleider en consulenten, en één aanvraag voor bijzondere bijstand die nog aan niemand is
- * toegewezen (R-060 en R-072), voor de toegankelijkheidscheck van de werkplek. De inwoner is een verzonnen persoon zonder BSN. Als beheerrol in
- * één transactie, met vaste datums en zonder auditregel, zoals `zetJeugdaanvraagKlaarAlsTestgegeven`; het document heeft geen inhoud in de
- * objectopslag. Geeft het ID van de aanvraag.
+ * Een team van Inkomen van deze run met een teamleider en consulenten, en twee aanvragen voor bijzondere bijstand die nog aan niemand zijn
+ * toegewezen (R-060 en R-072), voor de toegankelijkheidscheck van de werkplek: één buiten de route met een document en berichten via het portaal, en
+ * één in de route zonder document, per post. De inwoner is een verzonnen persoon zonder BSN. Als beheerrol in één transactie, met vaste datums en
+ * zonder auditregel, zoals `zetJeugdaanvraagKlaarAlsTestgegeven`; het document heeft geen inhoud in de objectopslag. Geeft de ID's.
  */
-export async function zetBijstandsaanvraagKlaarAlsTestgegeven(
+export async function zetBijstandsaanvragenKlaarAlsTestgegeven(
   team: string,
   gemeente: string,
-  leden: Readonly<Record<string, 'inkomensteamleider' | 'inkomensconsulent'>>,
-): Promise<string> {
+  leden: Readonly<Record<string, Inkomensrol>>,
+): Promise<{ readonly buitenDeRoute: string; readonly inDeRoute: string }> {
   legTeamVast(team, gemeente);
   const id = idVanTeam(team);
-  const aanvraag = uniekId('IA-axe');
+  const buitenDeRoute = uniekId('IA-axe-buiten');
+  const inDeRoute = uniekId('IA-axe-in');
   const [herkomst, persoon, document] = [randomUUID(), randomUUID(), randomUUID()];
   const teamleden = await Promise.all(
     Object.entries(leden).map(async ([naam, rol]) => ({ team: id, medewerker: await medewerkerId(naam), rol })),
@@ -89,44 +93,48 @@ export async function zetBijstandsaanvraagKlaarAlsTestgegeven(
         .execute();
       await trx
         .insertInto('inkomensaanvraag')
-        .values({
-          id: aanvraag,
-          team: id,
-          weg: 'portaal',
-          kostensoort: 'eigen bijdrage rechtsbijstand',
-          ontvangen_op: op,
-          datum_van_ontvangst: dag,
-          persoon,
-          koppelgrond: 'gelijk BSN',
-          koppelherkomst: herkomst,
-          buiten_de_route: ['niet alleenstaand'],
-          instemming_portaal_op: op,
-        })
+        .values(
+          [buitenDeRoute, inDeRoute].map((aanvraag) => ({
+            id: aanvraag,
+            team: id,
+            weg: 'portaal',
+            kostensoort: 'eigen bijdrage rechtsbijstand',
+            ontvangen_op: op,
+            datum_van_ontvangst: dag,
+            persoon,
+            koppelgrond: 'gelijk BSN',
+            koppelherkomst: herkomst,
+            buiten_de_route: aanvraag === buitenDeRoute ? ['niet alleenstaand'] : [],
+            instemming_portaal_op: aanvraag === buitenDeRoute ? op : null,
+          })),
+        )
         .execute();
       await trx
         .insertInto('inkomensfeit')
         .values(
-          [
-            { ...feit, soort: 'leefvorm', leefvorm: 'met partner' },
-            { ...feit, soort: 'inkomen', bedrag: 144_805, geldt_vanaf: '2026-10-01' },
-            { ...feit, soort: 'vermogen', getoonde_grens: 826_500 },
-          ].map((f, i) => ({
-            ...f,
-            aanvraag,
-            volgnummer: i + 1,
-            bekend_op: dag,
-            vervangt: null,
-            herkomst: 'inwoner',
-            vastgelegd_door: persoon,
-            vastgelegd_op: op,
-          })),
+          [buitenDeRoute, inDeRoute].flatMap((aanvraag) =>
+            [
+              { ...feit, soort: 'leefvorm', leefvorm: aanvraag === buitenDeRoute ? 'met partner' : 'alleen' },
+              { ...feit, soort: 'inkomen', bedrag: 144_805, geldt_vanaf: '2026-10-01' },
+              { ...feit, soort: 'vermogen', getoonde_grens: 826_500 },
+            ].map((f, i) => ({
+              ...f,
+              aanvraag,
+              volgnummer: i + 1,
+              bekend_op: dag,
+              vervangt: null,
+              herkomst: 'inwoner',
+              vastgelegd_door: persoon,
+              vastgelegd_op: op,
+            })),
+          ),
         )
         .execute();
       await trx
         .insertInto('inkomensdocument')
         .values({
           id: document,
-          aanvraag,
+          aanvraag: buitenDeRoute,
           soort: 'besluit van de Raad',
           mediatype: 'application/pdf',
           grootte: 9,
@@ -140,12 +148,24 @@ export async function zetBijstandsaanvraagKlaarAlsTestgegeven(
         .execute();
     });
   for (const naam of Object.keys(leden)) await geefMedewerkerEenNaamAlsTestgegeven(naam, `${naam} Synthetisch`);
-  return aanvraag;
+  return { buitenDeRoute, inDeRoute };
 }
 
 export class BeheerInkomenstestgegevensViaDeDatabase extends BeheerInkomenstestgegevens {
   laatAanvragenToe(gemeente: string): Promise<void> {
     return laatAanvragenVoorBijstandToeAlsTestgegeven(gemeente);
+  }
+
+  /** Eerst `laatAanvragenToe`, dat het team maakt. Het lidmaatschap blijft staan: geen scenario rekent op een leeg team. */
+  async maakLid(gemeente: string, leden: Readonly<Record<string, Inkomensrol>>): Promise<void> {
+    for (const [naam, rol] of Object.entries(leden)) {
+      legVast(naam, gemeente);
+      await alsBeheerder(gemeentecode(gemeente))
+        .insertInto('teamlid')
+        .values({ team: INKOMENSTEAM, medewerker: await medewerkerId(naam), rol })
+        .onConflict((c) => c.doNothing())
+        .execute();
+    }
   }
 
   auditOver(gemeente: string, aanvraag: string, wie: string) {

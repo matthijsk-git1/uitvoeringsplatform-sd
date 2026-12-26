@@ -262,6 +262,10 @@ export const UITGEVOERD: readonly string[] = [
   'Het besluit van de Raad voor Rechtsbijstand komt later',
   'Wie samenwoont, krijgt geen afwijzing maar een medewerker',
   'Een andere inwoner kan de aanvraag bijzondere bijstand niet openen',
+  // bijzondere-bijstand-behandelen.feature (R-061, R-063 en R-072 van inkomen; ADR-0050)
+  'De gemeente vraagt om stukken die ontbreken',
+  'Een gevraagd stuk dat de inwoner stuurt, is er meteen voor de consulent',
+  'Een consulent van de Wmo ziet niets van de aanvraag bijzondere bijstand',
 ];
 
 export const UITGESTELD: Readonly<Record<string, string>> = {};
@@ -411,6 +415,11 @@ export const ALLEEN_VIA_DE_API: Readonly<Record<string, string>> = {
     'het scherm is hetzelfde op een zin na; de componenttest en het schermenboek toetsen die (R-062 van inkomen, ADR-0021)',
   'Een andere inwoner kan de aanvraag bijzondere bijstand niet openen':
     'het scherm biedt een aanvraag van een ander niet aan; de weigering van de API en de auditregel toetst alleen de API-run (R-072 van inkomen)',
+  // bijzondere-bijstand-behandelen.feature. Via de browser loopt "De gemeente vraagt om stukken die ontbreken" (werkplek en portaal).
+  'Een gevraagd stuk dat de inwoner stuurt, is er meteen voor de consulent':
+    'een stuk toevoegen loopt al via de browser; hoe het bij de consulent staat, toetsen de componenttest en het schermenboek (R-063 van inkomen)',
+  'Een consulent van de Wmo ziet niets van de aanvraag bijzondere bijstand':
+    'de werkplek biedt hem het scherm niet aan; dat toetst de componenttest, en de weigering van de API alleen de API-run (R-072 van inkomen)',
   // bewaren-en-vernietigen.feature. Via de browser lopen "Een melding die nog loopt, heeft geen categorie" (werkplek),
   // "De inwoner ziet hoe lang de gemeente bewaart" (portaal) en "De teamleider geeft akkoord" (werkplek).
   'De consulent ziet bij de zaak hoe lang ze bewaard wordt': KAART_BEWAREN_IN_GEEN_CATEGORIE,
@@ -540,6 +549,8 @@ export const IN_HET_CLUSTER: readonly string[] = [
   'Een toekenning van jeugdhulp vaststellen en bekendmaken',
   // bijzondere-bijstand-aanvragen.feature: aanvragen als de databaserol van Inkomen, en het besluit van de Raad in de eigen opslag.
   'Het besluit van de Raad voor Rechtsbijstand komt later',
+  // bijzondere-bijstand-behandelen.feature: verdelen, oppakken en om stukken vragen als de databaserol van Inkomen, met het bericht in het portaal.
+  'De gemeente vraagt om stukken die ontbreken',
   // afwezigheid.feature: de app-rol schrijft in een tabel waar ze tot migratie 0076 alleen in las.
   'Een consulent die de teamleider afwezig meldt, krijgt geen nieuwe melding',
   // ander-team.feature: de toewijzing gaat eraf en het team verandert, als de app-rol.

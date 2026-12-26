@@ -1356,6 +1356,18 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Aanvraag bijzondere bijstand, Opgepakt, met het besluit van de Raad als document om op te halen](werkplek/bijstand-aanvraag--in-behandeling.png)
 
+#### Om stukken vragen: welke, en tot wanneer; zonder dag verstuurd
+
+![Aanvraag bijzondere bijstand, Om stukken vragen: welke, en tot wanneer; zonder dag verstuurd](werkplek/bijstand-aanvraag--om-stukken-vragen.png)
+
+#### Om stukken gevraagd via het portaal: de termijn staat stil
+
+![Aanvraag bijzondere bijstand, Om stukken gevraagd via het portaal: de termijn staat stil](werkplek/bijstand-aanvraag--wacht-op-stukken.png)
+
+#### Dezelfde vraag voor wie geen berichten via het portaal wil: de brief om af te drukken
+
+![Aanvraag bijzondere bijstand, Dezelfde vraag voor wie geen berichten via het portaal wil: de brief om af te drukken](werkplek/bijstand-aanvraag--stukken-per-post.png)
+
 #### Past niet in de route: waarom, en dat het geen reden is om af te wijzen
 
 ![Aanvraag bijzondere bijstand, Past niet in de route: waarom, en dat het geen reden is om af te wijzen](werkplek/bijstand-aanvraag--buiten-de-route.png)
@@ -1389,6 +1401,98 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 #### Van geen team van Inkomen teamleider
 
 ![Teamwerkvoorraad bijzondere bijstand, Van geen team van Inkomen teamleider](werkplek/bijstand-team--geen-team.png)
+
+### Bijzondere bijstand beoordelen
+
+#### Nog niets beoordeeld: eerst het besluit van de Raad, en één vraag zonder antwoord
+
+![Bijzondere bijstand beoordelen, Nog niets beoordeeld: eerst het besluit van de Raad, en één vraag zonder antwoord](werkplek/bijstand-beoordeling--leeg.png)
+
+#### Het formulier voor het besluit van de Raad, zonder invoer verstuurd: bij elk veld wat er mist
+
+![Bijzondere bijstand beoordelen, Het formulier voor het besluit van de Raad, zonder invoer verstuurd: bij elk veld wat er mist](werkplek/bijstand-beoordeling--besluit-overnemen.png)
+
+#### Het besluit van de Raad is overgenomen, en er was op tijd aangevraagd
+
+![Bijzondere bijstand beoordelen, Het besluit van de Raad is overgenomen, en er was op tijd aangevraagd](werkplek/bijstand-beoordeling--met-raadsbesluit.png)
+
+#### Elke vraag is ja: door naar de berekening
+
+![Bijzondere bijstand beoordelen, Elke vraag is ja: door naar de berekening](werkplek/bijstand-beoordeling--klaar.png)
+
+#### Een nee bij de tweede vraag: een voorstel om af te wijzen, en de vraag erna staat er niet
+
+![Bijzondere bijstand beoordelen, Een nee bij de tweede vraag: een voorstel om af te wijzen, en de vraag erna staat er niet](werkplek/bijstand-beoordeling--afwijzen.png)
+
+#### Een nee zonder toelichting: de fout staat bij die vraag, en er is niets opgeslagen
+
+![Bijzondere bijstand beoordelen, Een nee zonder toelichting: de fout staat bij die vraag, en er is niets opgeslagen](werkplek/bijstand-beoordeling--nee-zonder-toelichting.png)
+
+#### Een ander scherm sloeg intussen iets op: niets overschreven, en de invoer blijft staan
+
+![Bijzondere bijstand beoordelen, Een ander scherm sloeg intussen iets op: niets overschreven, en de invoer blijft staan](werkplek/bijstand-beoordeling--ander-scherm.png)
+
+#### Te laat aangevraagd: een vraag erbij over een uitzondering, en twee signalen bij het besluit
+
+![Bijzondere bijstand beoordelen, Te laat aangevraagd: een vraag erbij over een uitzondering, en twee signalen bij het besluit](werkplek/bijstand-beoordeling--te-laat.png)
+
+#### De inwoner meldde zich vóór de aanvraag, en was daarmee op tijd
+
+![Bijzondere bijstand beoordelen, De inwoner meldde zich vóór de aanvraag, en was daarmee op tijd](werkplek/bijstand-beoordeling--eerder-gemeld.png)
+
+#### Het inkomen verbeteren: één maand of het gemiddelde van drie
+
+![Bijzondere bijstand beoordelen, Het inkomen verbeteren: één maand of het gemiddelde van drie](werkplek/bijstand-beoordeling--inkomen-verbeteren.png)
+
+#### Het gemiddelde telt, en wat er eerder stond is nog te lezen
+
+![Bijzondere bijstand beoordelen, Het gemiddelde telt, en wat er eerder stond is nog te lezen](werkplek/bijstand-beoordeling--inkomen-verbeterd.png)
+
+#### De inwoner bleek niet alleen te wonen: geen vragen meer, wel de gegevens
+
+![Bijzondere bijstand beoordelen, De inwoner bleek niet alleen te wonen: geen vragen meer, wel de gegevens](werkplek/bijstand-beoordeling--buiten-de-route.png)
+
+#### Niet aan jou toegewezen, of het nummer bestaat niet: dezelfde zin
+
+![Bijzondere bijstand beoordelen, Niet aan jou toegewezen, of het nummer bestaat niet: dezelfde zin](werkplek/bijstand-beoordeling--niet-gevonden.png)
+
+### Bijzondere bijstand berekenen
+
+#### Er is nog niets vastgelegd
+
+![Bijzondere bijstand berekenen, Er is nog niets vastgelegd](werkplek/bijstand-berekening--leeg.png)
+
+#### Op proef gerekend: elke stap, het voorstel, en de knop om precies dit vast te leggen
+
+![Bijzondere bijstand berekenen, Op proef gerekend: elke stap, het voorstel, en de knop om precies dit vast te leggen](werkplek/bijstand-berekening--proef.png)
+
+#### De inwoner kan de kosten zelf dragen: een voorstel om af te wijzen
+
+![Bijzondere bijstand berekenen, De inwoner kan de kosten zelf dragen: een voorstel om af te wijzen](werkplek/bijstand-berekening--geen-bijstand.png)
+
+#### De gemeente past de drempel toe en de kosten komen er niet boven: eerst de eerdere kosten
+
+![Bijzondere bijstand berekenen, De gemeente past de drempel toe en de kosten komen er niet boven: eerst de eerdere kosten](werkplek/bijstand-berekening--eerdere-kosten-nodig.png)
+
+#### Ook met de eerdere kosten onder de drempel: de gemeente kan weigeren, en hoeft dat niet
+
+![Bijzondere bijstand berekenen, Ook met de eerdere kosten onder de drempel: de gemeente kan weigeren, en hoeft dat niet](werkplek/bijstand-berekening--onder-de-drempel.png)
+
+#### Andere kosten toegevoegd zonder bedrag: de fout bij het veld, en er is niet gerekend
+
+![Bijzondere bijstand berekenen, Andere kosten toegevoegd zonder bedrag: de fout bij het veld, en er is niet gerekend](werkplek/bijstand-berekening--andere-kosten-fout.png)
+
+#### Het beleid van de gemeente ontbreekt: geen bedrag, wel wat er mist
+
+![Bijzondere bijstand berekenen, Het beleid van de gemeente ontbreekt: geen bedrag, wel wat er mist](werkplek/bijstand-berekening--niet-gerekend.png)
+
+#### De berekening is vastgelegd, met de gebruikte regels en bedragen open
+
+![Bijzondere bijstand berekenen, De berekening is vastgelegd, met de gebruikte regels en bedragen open](werkplek/bijstand-berekening--vastgelegd.png)
+
+#### Na het vastleggen veranderde er iets: dat staat erbij, en de berekening blijft staan
+
+![Bijzondere bijstand berekenen, Na het vastleggen veranderde er iets: dat staat erbij, en de berekening blijft staan](werkplek/bijstand-berekening--verouderd.png)
 
 ### Contactmoment
 

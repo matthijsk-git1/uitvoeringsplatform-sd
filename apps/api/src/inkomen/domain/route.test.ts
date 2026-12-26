@@ -27,6 +27,8 @@ describe('wie past in de route (R-062)', () => {
     ['op de 21e verjaardag', '2006-02-08', '2027-02-08', []],
     ['de dag vóór 67 jaar, in 2027', '1960-02-09', '2027-02-08', []],
     ['67 jaar, in 2027', '1960-02-08', '2027-02-08', ['pensioenleeftijd']],
+    ['de dag vóór 67 jaar, in 2026', '1959-12-29', '2026-12-28', []],
+    ['67 jaar, in 2026', '1959-12-28', '2026-12-28', ['pensioenleeftijd']],
     ['67 jaar en twee maanden, in 2028', '1961-01-01', '2028-03-31', []],
     ['67 jaar en drie maanden, in 2028', '1961-01-01', '2028-04-01', ['pensioenleeftijd']],
     ['geen geboortedatum in de BRP', null, '2027-02-08', ['leeftijd niet te bepalen']],

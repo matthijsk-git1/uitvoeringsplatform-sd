@@ -1,6 +1,6 @@
 import { Ability } from '@serenity-js/core';
 
-// Wat de inwoners en het testbeheer in de specificaties van Inkomen kunnen (bijzondere-bijstand-aanvragen.feature; ADR-0047 en ADR-0050). Eigen
+// Wat de inwoners, de medewerkers en het testbeheer in de specificaties van Inkomen kunnen (bijzondere-bijstand-*.feature; ADR-0047 en ADR-0050). Eigen
 // poorten naast die van de Wmo en Jeugd, zoals Inkomen ook in de API een eigen context is. De drivers voeren ze uit.
 
 /** De bevestiging na het aanvragen (R-060). Datums JJJJ-MM-DD. */
@@ -30,12 +30,42 @@ export abstract class VraagBijstandInHetPortaal extends Ability {
   abstract ontvangstbevestigingBij(
     aanvraag: string,
   ): Promise<Pick<BijstandBevestigd, 'ontvangenOp' | 'beslissingUiterlijk'> | null>;
+  /** Waar de gemeente bij deze aanvraag om vroeg; null als ze niets vroeg. */
+  abstract gevraagdeStukken(aanvraag: string): Promise<GevraagdeStukken | null>;
+  /** De laatste dag in de vraag om stukken bij de berichten, of null zonder bericht. */
+  abstract vraagOmStukkenBij(aanvraag: string): Promise<string | null>;
 }
+
+/** De stukken die de specificatie noemt. */
+export type Bijstandsstuk = 'besluit van de Raad' | 'bewijs van inkomen';
+
+export interface GevraagdeStukken {
+  /** JJJJ-MM-DD. */
+  readonly uiterlijk: string;
+  /** Hoeveel van de gevraagde stukken er nog niet zijn. */
+  readonly ontbreken: number;
+}
+
+/** Wat een teamleider en een consulent van Inkomen in de werkplek doen. */
+export abstract class BehandelBijstand extends Ability {
+  /** De aanvraag ligt nog bij niemand. */
+  abstract geefAan(aanvraag: string, consulent: string): Promise<void>;
+  abstract pakOp(aanvraag: string): Promise<void>;
+  abstract vraagOmStukken(aanvraag: string, stukken: readonly Bijstandsstuk[], uiterlijk: string): Promise<void>;
+  /** De gevraagde stukken die er zijn. */
+  abstract ontvangenStukken(aanvraag: string): Promise<readonly string[]>;
+  /** Alles wat er op dit nummer terugkomt, als tekst; zie `antwoordOpAanvraag` van de inwoner. */
+  abstract antwoordOpAanvraag(aanvraag: string): Promise<string>;
+}
+
+export type Inkomensrol = 'inkomensteamleider' | 'inkomensconsulent';
 
 /** Testgegevens klaarzetten en vastleggingen lezen waar geen scherm voor is; het testbeheer, geen gebruiker. */
 export abstract class BeheerInkomenstestgegevens extends Ability {
   /** Het team waar aanvragen terechtkomen, en een vermogensgrens voor vandaag. */
   abstract laatAanvragenToe(gemeente: string): Promise<void>;
+  /** Leden van het team waar aanvragen terechtkomen. */
+  abstract maakLid(gemeente: string, leden: Readonly<Record<string, Inkomensrol>>): Promise<void>;
   /** De handelingen in de audittrail van deze gebruiker op deze aanvraag, met het doel. */
   abstract auditOver(
     gemeente: string,

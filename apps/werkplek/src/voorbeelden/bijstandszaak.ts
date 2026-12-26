@@ -1,4 +1,5 @@
 import { type Bijstandszaak, bijstandszaakSchema } from '../bff/inkomen';
+import { aanvullingPerPost, aanvullingWacht } from './bijstandsaanvulling';
 
 // Voorbeelden van één aanvraag voor bijzondere bijstand (`GET /api/inkomen/aanvragen/:id`, R-072 van inkomen; Nora uit V-I1). Alleen synthetisch,
 // met vaste datums. Elke andere export dan `schema` is een voorbeeld.
@@ -53,4 +54,26 @@ export const bijstandszaakBuitenDeRoute: Bijstandszaak = {
   inwoner: { naam: 'Nora Synthetisch', leeftijd: null },
   antwoorden: { ...bijstandszaak.antwoorden, leefvorm: 'met partner', vermogen: 900_000 },
   instemmingPortaal: false,
+};
+
+const stilstaand = {
+  einddatum: '2027-04-05',
+  uitleg:
+    'De gemeente wacht op stukken. Daarom staat de termijn om te beslissen stil vanaf 16 februari 2027. De dagen waarop de gemeente wacht, komen erbij (Algemene wet bestuursrecht, art. 4:15).',
+  staatStil: true,
+};
+
+/** Om stukken gevraagd via het portaal; de termijn staat stil. */
+export const bijstandszaakWachtOpStukken: Bijstandszaak = {
+  ...bijstandszaak,
+  stand: 'in behandeling',
+  beslissing: stilstaand,
+  aanvulling: aanvullingWacht,
+};
+
+/** Om stukken gevraagd per post: de brief is af te drukken. */
+export const bijstandszaakStukkenPerPost: Bijstandszaak = {
+  ...bijstandszaakWachtOpStukken,
+  instemmingPortaal: false,
+  aanvulling: aanvullingPerPost,
 };

@@ -14,6 +14,8 @@ import { BeheerScherm } from './BeheerScherm';
 import { BeheerTeamScherm } from './BeheerTeamScherm';
 import { BesluitenScherm, BesluitScherm } from './BesluitenScherm';
 import { BesluitVoorbereidenScherm } from './BesluitVoorbereidenScherm';
+import { BijstandbeoordelingScherm } from './BijstandbeoordelingScherm';
+import { BijstandberekeningScherm } from './BijstandberekeningScherm';
 import { BijstandswerkvoorraadScherm } from './BijstandswerkvoorraadScherm';
 import { BijstandszaakScherm } from './BijstandszaakScherm';
 import { BijstandteamScherm } from './BijstandteamScherm';
@@ -188,6 +190,12 @@ const SCHERMEN: readonly Scherm[] = [
   scherm('/bijstand/team', 'inkomensteamleider', DOELEN.bijstandteam, () => <BijstandteamScherm />),
   scherm('/bijstand/aanvragen/:id', null, DOELEN.bijstandszaak, ({ parameters }) => (
     <BijstandszaakScherm id={parameters.id} />
+  )),
+  scherm('/bijstand/aanvragen/:id/beoordeling', null, DOELEN.bijstandsbeoordeling, ({ parameters }) => (
+    <BijstandbeoordelingScherm id={parameters.id} />
+  )),
+  scherm('/bijstand/aanvragen/:id/berekening', null, DOELEN.bijstandsberekening, ({ parameters }) => (
+    <BijstandberekeningScherm id={parameters.id} />
   )),
   // Met de rol beheerder (en nooit een andere, BH2) is Beheer het startscherm (R-023, ADR-0035).
   scherm('/', 'beheerder', DOELEN.beheer, () => <BeheerScherm />, '/beheer'),

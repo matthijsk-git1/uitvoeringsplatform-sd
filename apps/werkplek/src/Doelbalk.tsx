@@ -232,7 +232,20 @@ export const DOELEN = {
   bijstandszaak: {
     code: 'bijstand beoordelen',
     uitleg: 'Je ziet wat je nodig hebt om deze aanvraag te beoordelen (Participatiewet, art. 35 lid 1).',
-    audit: 'Deze raadpleging komt met dit doel in de audittrail; een document ophalen en oppakken ook.',
+    audit:
+      'Deze raadpleging komt met dit doel in de audittrail; een document ophalen, oppakken en om stukken vragen ook.',
+  },
+  // `GET .../beoordeling` en alles wat dat scherm vastlegt (bijstand-beoordelen.ts), en `GET .../berekening`, op proef en vastleggen
+  // (bijstand-berekenen.ts). Nagekeken op 2026-12-26.
+  bijstandsbeoordeling: {
+    code: 'bijstand beoordelen',
+    uitleg: 'Je beoordeelt of de inwoner recht heeft op bijzondere bijstand (Participatiewet, art. 35 lid 1).',
+    audit: 'Openen en vastleggen komen met dit doel in de audittrail, zonder bedragen of toelichting.',
+  },
+  bijstandsberekening: {
+    code: 'bijstand beoordelen',
+    uitleg: 'Je rekent uit welk deel van de kosten de inwoner zelf draagt (Participatiewet, art. 35 lid 1).',
+    audit: 'Openen, rekenen en vastleggen komen met dit doel in de audittrail, zonder bedragen.',
   },
   bijstandteam: {
     code: 'inkomen werk verdelen',

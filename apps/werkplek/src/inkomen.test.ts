@@ -1,6 +1,15 @@
 // @vitest-environment node
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import {
+  ANTWOORDEN,
+  MAX_HERKOMST,
+  MAX_TOELICHTING,
+  RAADSBESLUITSIGNALEN,
+  REKENPARAMETERS,
+  TOEVOEGINGSOORTEN,
+  VRAGEN,
+} from './bff/bijstandsbeoordeling';
 import { AANVULSTANDEN, BIJSTANDSSTANDEN, DOCUMENTSOORTEN, LEEFVORMEN, REDENEN_BUITEN_DE_ROUTE } from './bff/inkomen';
 
 // De vaste waarden van de werkplek zijn die van de API (ADR-0028). Als tekst gelezen, niet geïmporteerd: de werkplek hangt niet aan de code van de API.
@@ -22,7 +31,24 @@ describe('de vaste waarden van bijzondere bijstand', () => {
     ['route', 'LEEFVORMEN', LEEFVORMEN],
     ['document', 'INKOMENSDOCUMENTSOORTEN', DOCUMENTSOORTEN],
     ['aanvulling', 'Aanvulstand', AANVULSTANDEN],
+    ['beoordeling', 'VRAGEN', VRAGEN],
+    ['beoordeling', 'ANTWOORDEN', ANTWOORDEN],
+    ['raadsbesluit', 'TOEVOEGINGSOORTEN', TOEVOEGINGSOORTEN],
+    ['raadsbesluit', 'Raadsbesluitsignaal', RAADSBESLUITSIGNALEN],
   ])('%s: %s', (bestand, naam, keuzes) => {
     expect([...keuzes]).toEqual(waarden(bestand, naam));
+  });
+
+  it('de parameters van de berekening: alle, behalve de aanvraagtermijn', () => {
+    const tabel = /export const PARAMETERS = \{([\s\S]*?)\n\} as const/.exec(domein('parameters'))?.[1] ?? '';
+    const namen = [...tabel.matchAll(/^ {2}(?:'([^']+)'|(\w+)): \{/gm)].map((m) => m[1] ?? m[2]);
+    expect([...REKENPARAMETERS, 'aanvraagtermijn']).toEqual(namen);
+  });
+
+  it.each([
+    ['beoordeling', 'MAX_TOELICHTING', MAX_TOELICHTING],
+    ['bijstandsberekening', 'MAX_HERKOMST', MAX_HERKOMST],
+  ])('%s: %s', (bestand, naam, grens) => {
+    expect(domein(bestand)).toContain(`export const ${naam} = ${grens};`);
   });
 });

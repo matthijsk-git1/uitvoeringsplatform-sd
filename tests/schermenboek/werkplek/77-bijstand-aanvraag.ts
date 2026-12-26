@@ -2,6 +2,8 @@ import {
   bijstandszaak,
   bijstandszaakBuitenDeRoute,
   bijstandszaakInBehandeling,
+  bijstandszaakStukkenPerPost,
+  bijstandszaakWachtOpStukken,
 } from '../../../apps/werkplek/src/voorbeelden/bijstandszaak.ts';
 import { inkomensconsulent } from '../../../apps/werkplek/src/voorbeelden/ik.ts';
 import { ok, type Scherm } from '../scherm.ts';
@@ -29,6 +31,31 @@ export const scherm: Scherm = {
       adres: ADRES,
       bff: { [ZAAK]: ok(bijstandszaakInBehandeling) },
       klaar: (pagina) => pagina.getByRole('link', { name: 'Besluit van de Raad voor Rechtsbijstand' }),
+    },
+    {
+      naam: 'om-stukken-vragen',
+      beschrijving: 'Om stukken vragen: welke, en tot wanneer; zonder dag verstuurd',
+      adres: ADRES,
+      bff: { [ZAAK]: ok(bijstandszaakInBehandeling) },
+      async handeling(pagina) {
+        await pagina.getByRole('button', { name: 'Om stukken vragen' }).click();
+        await pagina.getByRole('button', { name: 'Vraag versturen' }).click();
+      },
+      klaar: (pagina) => pagina.getByText('Vul een bestaande dag in.'),
+    },
+    {
+      naam: 'wacht-op-stukken',
+      beschrijving: 'Om stukken gevraagd via het portaal: de termijn staat stil',
+      adres: ADRES,
+      bff: { [ZAAK]: ok(bijstandszaakWachtOpStukken) },
+      klaar: (pagina) => pagina.getByText('Nog niet ontvangen.').first(),
+    },
+    {
+      naam: 'stukken-per-post',
+      beschrijving: 'Dezelfde vraag voor wie geen berichten via het portaal wil: de brief om af te drukken',
+      adres: ADRES,
+      bff: { [ZAAK]: ok(bijstandszaakStukkenPerPost) },
+      klaar: (pagina) => pagina.getByRole('button', { name: 'Brief afdrukken' }),
     },
     {
       naam: 'buiten-de-route',

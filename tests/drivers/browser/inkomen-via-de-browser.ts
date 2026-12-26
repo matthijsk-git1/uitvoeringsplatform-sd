@@ -1,11 +1,17 @@
 import type { Page } from 'playwright';
-import type { BijstandBevestigd, Bijstandskeuzes } from '../../dsl/poorten-inkomen.ts';
-import { BESLUIT_VAN_DE_RAAD, INGEVULD, VraagBijstandInHetPortaalViaDeApi } from '../api/inkomen-via-de-api.ts';
+import type { BijstandBevestigd, Bijstandskeuzes, Bijstandsstuk, GevraagdeStukken } from '../../dsl/poorten-inkomen.ts';
+import {
+  BehandelBijstandViaDeApi,
+  BESLUIT_VAN_DE_RAAD,
+  INGEVULD,
+  VraagBijstandInHetPortaalViaDeApi,
+} from '../api/inkomen-via-de-api.ts';
 import { kalenderdatum } from './datum.ts';
 import { pad, sessieVan, waardeBij } from './sessie.ts';
-import { logInInHetPortaal } from './werk-via-de-browser.ts';
+import { logIn, logInInHetPortaal } from './werk-via-de-browser.ts';
 
-// Browserdriver van Inkomen (ADR-0006): aanvragen, het besluit van de Raad toevoegen, en de eigen aanvraag en het bericht lezen in het portaal.
+// Browserdriver van Inkomen (ADR-0006): aanvragen, het besluit van de Raad toevoegen, en de eigen aanvraag en de berichten lezen in het portaal; om stukken
+// vragen in de werkplek. Wat een scenario alleen klaarzet (toewijzen, oppakken), gaat door de BFF heen met de sessie van de browser, zoals bij Jeugd.
 
 const EIGEN_AANVRAAG = '/bijstand/aanvragen';
 const datums = async (pagina: Page) => ({
@@ -84,18 +90,78 @@ export class VraagBijstandInHetPortaalViaDeBrowser extends VraagBijstandInHetPor
       .count();
   }
 
-  override async ontvangstbevestigingBij(aanvraag: string) {
+  /** Opent het nieuwste bericht met deze link; geeft null als het bij een andere aanvraag hoort. */
+  async #bericht(link: RegExp, kop: string, terug: string, aanvraag: string): Promise<Page | null> {
     const pagina = await this.#open('/berichten');
-    const links = pagina.getByRole('link', {
-      name: /^Ontvangstbevestiging van uw aanvraag voor bijzondere bijstand van /,
-    });
+    const links = pagina.getByRole('link', { name: link });
     await links.first().waitFor();
     // De nieuwste staat bovenaan; Kees kan er uit eerdere runs meer hebben (LES-0011).
     await links.first().click();
+    await pagina.getByRole('heading', { level: 1, name: kop }).waitFor();
+    const naar = await pagina.getByRole('link', { name: terug }).getAttribute('href');
+    return naar === pad(EIGEN_AANVRAAG, aanvraag) ? pagina : null;
+  }
+
+  override async ontvangstbevestigingBij(aanvraag: string) {
+    const pagina = await this.#bericht(
+      /^Ontvangstbevestiging van uw aanvraag voor bijzondere bijstand van /,
+      'Uw aanvraag voor bijzondere bijstand is ontvangen',
+      'Bekijk uw aanvraag',
+      aanvraag,
+    );
+    return pagina && datums(pagina);
+  }
+
+  override async gevraagdeStukken(aanvraag: string): Promise<GevraagdeStukken | null> {
+    const pagina = await this.#aanvraag(aanvraag);
+    const kaart = pagina.getByRole('region', { name: 'De gemeente vraagt om stukken' });
+    if ((await kaart.count()) === 0) return null;
+    const zin = await kaart.getByText(/^De gemeente heeft deze stukken nodig om te beslissen\./).innerText();
+    return {
+      uiterlijk: kalenderdatum(/tot en met (.+)\.$/.exec(zin.trim())?.[1] ?? ''),
+      ontbreken: await kaart.getByText('nog niet ontvangen', { exact: true }).count(),
+    };
+  }
+
+  override async vraagOmStukkenBij(aanvraag: string): Promise<string | null> {
+    const pagina = await this.#bericht(
+      /^Vraag om stukken bij uw aanvraag voor bijzondere bijstand van /,
+      'De gemeente vraagt om stukken voor uw aanvraag',
+      'Stuur de stukken bij uw aanvraag',
+      aanvraag,
+    );
+    return pagina && kalenderdatum(await waardeBij(pagina, 'Sturen tot en met'));
+  }
+}
+
+/** Hoe het scherm een stuk noemt. */
+const STUK: Readonly<Record<Bijstandsstuk, string>> = {
+  'besluit van de Raad': 'Besluit van de Raad voor Rechtsbijstand',
+  'bewijs van inkomen': 'Bewijs van inkomen',
+};
+
+export class BehandelBijstandViaDeBrowser extends BehandelBijstandViaDeApi {
+  readonly #sessie: ReturnType<typeof sessieVan>;
+
+  constructor(medewerker: string) {
+    const sessie = sessieVan('WERKPLEK_URL', (context) => logIn(context, medewerker));
+    super(medewerker, sessie.verzoek);
+    this.#sessie = sessie;
+  }
+
+  override async vraagOmStukken(aanvraag: string, stukken: readonly Bijstandsstuk[], uiterlijk: string): Promise<void> {
+    const pagina = await this.#sessie.pagina();
+    await pagina.goto(this.#sessie.url(pad('/bijstand/aanvragen', aanvraag)));
+    await pagina.getByRole('button', { name: 'Om stukken vragen' }).click();
+    const formulier = pagina.getByRole('form', { name: 'Om stukken vragen' });
+    for (const [stuk, naam] of Object.entries(STUK)) {
+      await formulier.getByRole('checkbox', { name: naam }).setChecked((stukken as readonly string[]).includes(stuk));
+    }
+    await formulier.getByLabel('Laatste dag om ze te sturen').fill(uiterlijk);
+    await formulier.getByRole('button', { name: 'Vraag versturen' }).click();
     await pagina
-      .getByRole('heading', { level: 1, name: 'Uw aanvraag voor bijzondere bijstand is ontvangen' })
+      .getByRole('status')
+      .getByText(/^De vraag om stukken staat in het portaal van de inwoner\./)
       .waitFor();
-    const link = await pagina.getByRole('link', { name: 'Bekijk uw aanvraag' }).getAttribute('href');
-    return link === pad(EIGEN_AANVRAAG, aanvraag) ? datums(pagina) : null;
   }
 }

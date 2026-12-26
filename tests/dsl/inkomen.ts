@@ -1,14 +1,16 @@
 import { Interaction, Question } from '@serenity-js/core';
 import {
+  BehandelBijstand,
   BeheerInkomenstestgegevens,
   type Bijstandskeuzes,
   type BijstandBevestigd,
+  type Bijstandsstuk,
   VraagBijstandInHetPortaal,
 } from './poorten-inkomen.ts';
 import { hoortBij } from './portaal.ts';
 import { vandaag } from './raadplegingen.ts';
 
-// Taken en vragen voor bijzondere-bijstand-aanvragen.feature (R-060 tot en met R-062 en R-072 van inkomen), in domeintaal (screenplay). Een scenario
+// Taken en vragen voor bijzondere-bijstand-*.feature (R-060 tot en met R-063 en R-072 van inkomen), in domeintaal (screenplay). Een scenario
 // gaat over één aanvraag; die onthoudt dit bestand. Geen HTTP-, browser- of databasedetails (.claude/rules/testen.md).
 
 interface Aangevraagd extends BijstandBevestigd {
@@ -95,4 +97,59 @@ export const HetAntwoordOpEenOnbekendeBijstandsaanvraag = () =>
 export const AuditOverDeBijstandsaanvraag = (gemeente: string, wie: string) =>
   Question.about(`de audittrail van ${wie} over de aanvraag bijzondere bijstand`, (actor) =>
     BeheerInkomenstestgegevens.as(actor).auditOver(gemeente, deAanvraag().aanvraag, wie),
+  );
+
+/** Het team waar aanvragen terechtkomen; wie al lid is, blijft het. */
+export const ZetInHetTeamVanInkomen = (gemeente: string, teamleider: string, consulent: string) =>
+  Interaction.where(`#actor zet ${teamleider} en ${consulent} in het team van Inkomen van ${gemeente}`, (actor) =>
+    BeheerInkomenstestgegevens.as(actor).maakLid(gemeente, {
+      [teamleider]: 'inkomensteamleider',
+      [consulent]: 'inkomensconsulent',
+    }),
+  );
+
+export const GeefBijstandsaanvraagAan = (consulent: string) =>
+  Interaction.where(`#actor geeft de aanvraag bijzondere bijstand aan ${consulent}`, (actor) =>
+    BehandelBijstand.as(actor).geefAan(deAanvraag().aanvraag, consulent),
+  );
+
+export const PakBijstandsaanvraagOp = () =>
+  Interaction.where(`#actor pakt de aanvraag bijzondere bijstand op`, (actor) =>
+    BehandelBijstand.as(actor).pakOp(deAanvraag().aanvraag),
+  );
+
+/** Twee weken; hoogstens acht mag (R-063). */
+const laatsteDag = (): string => {
+  const dag = new Date(`${vandaag()}T00:00:00Z`);
+  dag.setUTCDate(dag.getUTCDate() + 14);
+  return dag.toISOString().slice(0, 10);
+};
+
+export const VraagOmStukken = (stukken: readonly Bijstandsstuk[]) =>
+  Interaction.where(`#actor vraagt de inwoner om ${stukken.join(' en ')}`, (actor) =>
+    BehandelBijstand.as(actor).vraagOmStukken(deAanvraag().aanvraag, stukken, laatsteDag()),
+  );
+
+export const AantalOntbrekendeStukken = () =>
+  Question.about('op hoeveel stukken de gemeente wacht', async (actor) => {
+    const gevraagd = await VraagBijstandInHetPortaal.as(actor).gevraagdeStukken(deAanvraag().aanvraag);
+    return gevraagd?.ontbreken ?? 0;
+  });
+
+export const BerichtNoemtDezelfdeLaatsteDag = () =>
+  Question.about('of de vraag om stukken met dezelfde laatste dag bij de berichten staat', async (actor) => {
+    const { aanvraag: nummer } = deAanvraag();
+    const portaal = VraagBijstandInHetPortaal.as(actor);
+    const dag = await portaal.vraagOmStukkenBij(nummer);
+    return dag !== null && dag === (await portaal.gevraagdeStukken(nummer))?.uiterlijk;
+  });
+
+export const OntvangenStukken = () =>
+  Question.about('welke gevraagde stukken er zijn', (actor) =>
+    BehandelBijstand.as(actor).ontvangenStukken(deAanvraag().aanvraag),
+  );
+
+export const HetAntwoordAanEenMedewerker = (nummer: 'die aanvraag' | 'een onbekende') =>
+  Question.about(`het antwoord aan een medewerker op ${nummer}`, (actor) =>
+    BehandelBijstand.as(actor).antwoordOpAanvraag(nummer === 'die aanvraag' ? deAanvraag().aanvraag : ONBEKEND_NUMMER),
   );

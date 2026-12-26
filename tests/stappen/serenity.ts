@@ -16,8 +16,11 @@ import {
   VraagJeugdhulpInHetPortaalViaDeBrowser,
   WerkMetJeugdViaDeBrowser,
 } from '../drivers/browser/jeugd-via-de-browser.ts';
-import { VraagBijstandInHetPortaalViaDeApi } from '../drivers/api/inkomen-via-de-api.ts';
-import { VraagBijstandInHetPortaalViaDeBrowser } from '../drivers/browser/inkomen-via-de-browser.ts';
+import { BehandelBijstandViaDeApi, VraagBijstandInHetPortaalViaDeApi } from '../drivers/api/inkomen-via-de-api.ts';
+import {
+  BehandelBijstandViaDeBrowser,
+  VraagBijstandInHetPortaalViaDeBrowser,
+} from '../drivers/browser/inkomen-via-de-browser.ts';
 import { BeheerInkomenstestgegevensViaDeDatabase } from '../drivers/database/inkomenstestgegevens.ts';
 import { BeheerJeugdtestgegevensViaDeDatabase } from '../drivers/database/jeugdtestgegevens.ts';
 import { GebruikHetPortaalViaDeApi } from '../drivers/api/portaal-via-de-api.ts';
@@ -64,6 +67,7 @@ configure({
             new WerkMetJeugdViaDeBrowser(actor.name),
             new VraagJeugdhulpInHetPortaalViaDeBrowser(actor.name),
             new VraagBijstandInHetPortaalViaDeBrowser(actor.name),
+            new BehandelBijstandViaDeBrowser(actor.name),
           )
         : actor.whoCan(
             new WerkMetHetPlatformViaDeApi(actor.name),
@@ -71,6 +75,7 @@ configure({
             new WerkMetJeugdViaDeApi(actor.name),
             new VraagJeugdhulpInHetPortaalViaDeApi(actor.name),
             new VraagBijstandInHetPortaalViaDeApi(actor.name),
+            new BehandelBijstandViaDeApi(actor.name),
           ),
   ),
   crew: [ConsoleReporter.fromJSON({ theme: 'auto' })],

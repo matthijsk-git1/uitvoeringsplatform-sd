@@ -79,6 +79,7 @@ Lokaal draaien (`.claude/rules/lokaal.md`, `.claude/rules/api-processen.md`):
   (voorbeeld: `infra/inrichting/polderveen.json`). Zonder `--voer-uit` een proef; haalt nooit iets weg
 - `pnpm --filter @uitvoeringsplatform/api normen <bestand.json> [--voer-uit]`: zet de landelijke bedragen van Inkomen
   (`infra/normen/inkomen.json`) in elke gemeente. Zonder `--voer-uit` een proef; voegt alleen toe
+- `pnpm --filter @uitvoeringsplatform/api narekenen`: rekent elke bewaarde berekening van bijzondere bijstand na en meldt verschillen; wijzigt niets
 - `pnpm --filter @uitvoeringsplatform/api vernietig <gemeente> [--voer-uit]`: vernietigt zaken. Zonder `--voer-uit` een
   proef, met `--voer-uit` niet terug te draaien. Nooit tegen iets buiten de lokale omgeving
 - `pnpm --filter @uitvoeringsplatform/bff start` (`.claude/rules/bff.md`), `... werkplek dev` op `localhost:5173`

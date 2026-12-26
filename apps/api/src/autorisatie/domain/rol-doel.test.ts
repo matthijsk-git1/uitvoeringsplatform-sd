@@ -57,6 +57,8 @@ describe('R-005 welk doel bij welke rol past (ADR-0024 P6, besluit Q1 en K1)', (
     ['systeem', 'levering door aanbieder'],
     // ADR-0044, optie 2A: hetzelfde voor Jeugd, met een eigen doel (R-044 van jeugd).
     ['systeem', 'jeugdhulp laten leveren'],
+    // ADR-0048: bewaarde berekeningen narekenen, en verder niets van Inkomen (R-067 van inkomen).
+    ['systeem', 'berekeningen narekenen'],
     ['beheerder', 'toegang inrichten'],
     // Kiezen welk team nieuwe zaken krijgt (R-023, AUD-017), en de inrichting bekijken (R-050, AUD-014).
     ['beheerder', 'inrichting beheren'],
@@ -81,6 +83,10 @@ describe('R-005 welk doel bij welke rol past (ADR-0024 P6, besluit Q1 en K1)', (
     ['inwoner', 'persoon koppelen'],
     ['systeem', 'onderzoek'],
     ['systeem', 'melden'],
+    ['systeem', 'bijstand beoordelen'],
+    ['systeem', 'bijstand betalen'],
+    ['inkomensconsulent', 'berekeningen narekenen'],
+    ['beheer', 'berekeningen narekenen'],
     ['systeem', 'termijnen bewaken'],
     ['inwoner', 'kennisgeving sturen'],
     ['consulent', 'kennisgeving sturen'],

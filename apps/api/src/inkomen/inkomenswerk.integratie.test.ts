@@ -35,7 +35,11 @@ import { Bijstandsbesluiten } from './application/bijstandsbesluiten.js';
 import { BijstandsbesluitVoorbereiden } from './application/bijstandsbesluit-voorbereiden.js';
 import type { Inkomensmedewerker } from './application/inkomensmedewerker.js';
 import { LEGE_BEOORDELING } from './domain/beoordeling.js';
+import { NarekenOpslag } from './adapters/database/nareken-opslag.js';
+import { BerekeningenNarekenen } from './application/berekeningen-narekenen.js';
 import { rekenNa } from './domain/bijstandsberekening.js';
+import type { Rekenregels } from './domain/rekenregels.js';
+import { REKENREGELS_2027_UITGAVE_1 } from './domain/rekenregels-2027-uitgave-1.js';
 import { centen } from './domain/centen.js';
 import { GEEN_KEUZES } from './domain/inkomensbesluit.js';
 import { kalenderdatum } from '../kalender/domain/kalenderdatum.js';
@@ -394,6 +398,39 @@ describe('bijzondere bijstand verdelen en behandelen op een echte database', () 
 
       await legInkomenVast(5, 5);
       expect(await rekenen.inzien(IVO, aanvraag)).toEqual({ ...na, verouderd: true });
+    });
+
+    it('V-I7: narekenen vergelijkt elke bewaarde berekening, en noemt welke iets anders geeft', async () => {
+      await klaarOmTeRekenen();
+      await rekenen.legVast(IVO, aanvraag, { ...NIETS, gezien: 0, bijstand: centen(4_996) });
+      const andereKosten = [{ bedrag: centen(10_500), herkomst: 'Synthetische nota' }];
+      await rekenen.legVast(IVO, aanvraag, { ...NIETS, andereKosten, gezien: 1, bijstand: centen(15_496) });
+      const ronde = async (versies?: readonly Rekenregels[]) => {
+        const { gelijk, anders } = await new BerekeningenNarekenen(new NarekenOpslag(databases), versies).ronde(
+          VLIETDORP,
+        );
+        return { gelijk, anders: anders.filter((a) => a.aanvraag === aanvraag).map((a) => a.volgnummer) };
+      };
+      const eerst = await ronde();
+      expect(eerst.anders).toEqual([]);
+      expect(eerst.gelijk).toBeGreaterThanOrEqual(2);
+
+      // Iemand verandert met opzet een oude versie van de regels.
+      const veranderd: Rekenregels = {
+        ...REKENREGELS_2027_UITGAVE_1,
+        drempel: () => ({ uitkomst: 'weigeren kan', drempelbedrag: centen(1) }),
+      };
+      expect((await ronde([veranderd])).anders).toEqual([1, 2]);
+      const regels = await beheer
+        .selectFrom('audit')
+        .select(['object_id', 'actor', 'doel'])
+        .where('object_id', 'like', `${aanvraag}/%`)
+        .where('handeling', '=', 'narekenen geeft iets anders')
+        .orderBy('object_id')
+        .execute();
+      expect(regels).toEqual(
+        [1, 2].map((n) => ({ object_id: `${aanvraag}/${n}`, actor: 'narekenaar', doel: 'berekeningen narekenen' })),
+      );
     });
 
     it('drie schermen tegelijk: één berekening, en geen bedrag in de audit', async () => {

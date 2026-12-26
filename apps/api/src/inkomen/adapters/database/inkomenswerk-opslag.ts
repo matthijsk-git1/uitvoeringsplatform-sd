@@ -29,7 +29,7 @@ import {
   schrijfBetaalopdracht,
   schrijfBetaalvrijgave,
 } from './betaling-opslag.js';
-import { leesLaatsteBerekening, schrijfBerekening } from './berekening-opslag.js';
+import { leesBerekening, schrijfBerekening } from './berekening-opslag.js';
 import { leesDraagkrachtperioden, schrijfDraagkrachtverbruik } from './draagkracht-opslag.js';
 import {
   leesBesluitstukken,
@@ -238,7 +238,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Inkomenswerko
         })
         .execute();
     },
-    laatsteBerekening: (aanvraag) => leesLaatsteBerekening(trx, aanvraag),
+    laatsteBerekening: (aanvraag) => leesBerekening(trx, aanvraag),
     voegBerekeningToe: (vastgelegd, berekening) => schrijfBerekening(trx, vastgelegd, berekening),
     draagkrachtperioden: (persoon) => leesDraagkrachtperioden(trx, persoon),
     voegDraagkrachtverbruikToe: (verbruik) => schrijfDraagkrachtverbruik(trx, verbruik),

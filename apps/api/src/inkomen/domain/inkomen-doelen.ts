@@ -1,7 +1,6 @@
 import type { Doelomschrijving } from '../../autorisatie/domain/doelomschrijving.js';
 
-// R-005 en R-072 De doelen van Inkomen, en welke rol ze mag gebruiken (docs/context/inkomen/regels.md; ADR-0042, optie 3A). De doelen van de
-// systeemactor komen met de stap die ze nodig heeft.
+// R-005 en R-072 De doelen van Inkomen, en welke rol ze mag gebruiken (docs/context/inkomen/regels.md; ADR-0042, optie 3A).
 
 export const INKOMEN_DOELEN = [
   {
@@ -42,6 +41,13 @@ export const INKOMEN_DOELEN = [
     omschrijving:
       'De uitkeringsadministrateur geeft een betaalopdracht vrij, en ziet daarvan alleen de naam, het rekeningnummer, het bedrag en het kenmerk.',
   },
+  {
+    code: 'berekeningen narekenen',
+    domein: 'inkomen',
+    grondslag: 'Eigen productregel (R-067 van inkomen; ADR-0048, derde aanvulling 2026-12-26)',
+    omschrijving:
+      'Het systeem rekent elke bewaarde berekening opnieuw uit en meldt welke nu iets anders geeft, zonder bedrag.',
+  },
 ] as const satisfies readonly Doelomschrijving[];
 
 type InkomenDoel = (typeof INKOMEN_DOELEN)[number]['code'];
@@ -53,4 +59,5 @@ export const INKOMEN_DOELEN_PER_ROL = {
   inkomensteamleider: ['inkomen werk verdelen'],
   inkomensbesluitvormer: ['inkomensbesluit nemen'],
   uitkeringsadministrateur: ['bijstand betalen'],
+  systeem: ['berekeningen narekenen'],
 } as const satisfies Readonly<Record<string, readonly InkomenDoel[]>>;

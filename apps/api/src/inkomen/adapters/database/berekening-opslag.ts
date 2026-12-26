@@ -67,10 +67,11 @@ export async function schrijfBerekening(
   }
 }
 
-/** De laatste berekening, precies zoals ze is vastgelegd: niets wordt opnieuw uitgerekend. */
-export async function leesLaatsteBerekening(
+/** Een berekening, precies zoals ze is vastgelegd: niets wordt opnieuw uitgerekend. Zonder volgnummer de laatste. */
+export async function leesBerekening(
   trx: Transaction<Schema>,
   aanvraag: string,
+  volgnummer?: number,
 ): Promise<BewaardeBerekening | undefined> {
   const rij = await trx
     .selectFrom('inkomensberekening as b')
@@ -78,6 +79,7 @@ export async function leesLaatsteBerekening(
     .selectAll('b')
     .select('a.datum_van_ontvangst')
     .where('b.aanvraag', '=', aanvraag)
+    .$if(volgnummer !== undefined, (qb) => qb.where('b.volgnummer', '=', volgnummer ?? 0))
     .orderBy('b.volgnummer', 'desc')
     .limit(1)
     .executeTakeFirst();

@@ -213,6 +213,8 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     beneden**, in het voordeel van de inwoner. De gemeente zet dat in haar beleid [P]. [Q] U5: er is geen bron gevonden die een afronding voorschrijft.
   - Een berekening legt vast: de invoer met herkomst, elke gebruikte parameter met ingangsdatum en bron, de regelversie, de stappen en de uitkomst.
     Ze verandert nooit meer. Opnieuw uitvoeren geeft hetzelfde bedrag, ook als er intussen nieuwe parameters zijn.
+  - Het commando `narekenen` controleert dat voor elke bewaarde berekening van een gemeente, met doel `berekeningen narekenen`. Het toont aantallen, en bij een verschil welke berekening het is, zonder
+    bedrag. Er verandert niets vanzelf: een mens zoekt het uit [P].
   - De consulent rekent pas als elke vraag van R-063 met ja is beantwoord. Hij rekent zo vaak op proef als hij wil; dat legt niets vast. Vastleggen kan alleen met het bedrag dat hij op het scherm zag [P].
   - Verandert daarna een feit, een antwoord of een parameter, dan blijft de vastgelegde berekening staan en toont het systeem dat ze verouderd is. Ook als het bedrag gelijk zou blijven [P].
   - Een andere toelichting bij hetzelfde antwoord maakt de berekening niet verouderd: er is mee gerekend dat elk antwoord ja is, niet met de tekst. Gaat een antwoord naar nee en daarna terug naar ja, dan
@@ -340,6 +342,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
 - Regel:
   - Vier rollen, elk met één doel: `inkomensconsulent` (`bijstand beoordelen`) en `inkomensteamleider` (`inkomen werk verdelen`) in een team; `inkomensbesluitvormer` (`inkomensbesluit nemen`) en
     `uitkeringsadministrateur` (`bijstand betalen`) voor de hele gemeente, buiten de teams (akkoord van Matthijs op 2026-12-26; ADR-0042, aanvulling 2026-12-26).
+  - Het systeem zelf heeft één doel, `berekeningen narekenen` (R-067), en geen toegang tot andere handelingen (akkoord van Matthijs op 2026-12-26).
   - Een medewerker ziet een zaak alleen met een rol van dit domein en een toewijzing. Een Wmo- of Jeugdrol geeft geen toegang, ook geen teken dát er een zaak is.
   - Wie in twee domeinen werkt, ziet ze nooit op één scherm, en heeft per domein een eigen toewijzing nodig. Is dezelfde inwoner in beide bekend, dan waarschuwt het systeem niet, want dat verraadt
     dat er een zaak is. De controle is achteraf, met de audit [P] (P3).

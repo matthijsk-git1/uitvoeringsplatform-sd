@@ -7,6 +7,7 @@ import { ConceptBijwerken, ConceptInzien } from '../../application/verslag-opste
 import { VerslagVerstrekken } from '../../application/verslag-verstrekken.js';
 import { LETTERS, type Onderwerp } from '../../domain/verslag.js';
 import { VerslagController } from './verslag.controller.js';
+import { kalenderdatum } from '../../../kalender/domain/kalenderdatum.js';
 
 // De vorm van een weigering bij verstrekken en verwerken (R-014, R-017; ADR-0028, aanvulling 2026-11-14;
 // besluit 1 van Matthijs). Een 422 heeft naast `message` het veld `reden`, en bij een leeg onderwerp `leeg`;
@@ -50,7 +51,7 @@ function opzet(letters: readonly string[] = LETTERS) {
   );
   const nu = () => '2026-10-26T09:00:00.000Z';
   const controller = new VerslagController(
-    new ConceptInzien(opslag),
+    new ConceptInzien(opslag, () => kalenderdatum('2027-01-20')),
     new ConceptBijwerken(opslag, nu, () => 'V-NIEUW'),
     new VerslagVerstrekken(opslag, nu),
     new CorrectieVerwerken(opslag, nu),

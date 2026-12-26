@@ -13,6 +13,9 @@ import {
 import { type Jeugddocument, JEUGDDOCUMENT } from './jeugddocument.js';
 import { auditregelVanMedewerker, JeugdaanvraagNietGevonden, type Jeugdmedewerker } from './jeugdmedewerker.js';
 import type { Jeugdwerkopslag, Jeugdwerktransacties } from './jeugdwerkopslag.js';
+import { dagInNederland } from '../../kalender/domain/dag-in-nederland.js';
+import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
+import { jeugdzaakkopVan, type MetJeugdzaakkop } from './zaakkop.js';
 
 // R-042 Documenten bij een aanvraag jeugdhulp, voor de jeugdconsulent (docs/context/jeugd/regels.md; ADR-0030). Dezelfde
 // stappen als bij de Wmo (R-018): de inhoud gaat buiten de transactie naar de objectopslag, en de database verwijst nooit naar
@@ -31,7 +34,7 @@ export interface JeugddocumentVoorDeConsulent {
 }
 
 /** De documenten bij een aanvraag, met het nummer waaronder de zaak bekend is (R-051 van wmo-melding). */
-export interface JeugddocumentenVoorDeConsulent {
+export interface JeugddocumentenVoorDeConsulent extends MetJeugdzaakkop {
   readonly zaaknummer: string;
   readonly documenten: readonly JeugddocumentVoorDeConsulent[];
 }
@@ -106,10 +109,14 @@ export class JeugddocumentenBehandelen {
 
   /** De documenten bij de aanvraag, met een auditregel per document. */
   lijst(consulent: Jeugdmedewerker, aanvraag: string): Promise<JeugddocumentenVoorDeConsulent> {
-    return this.#lees(consulent, aanvraag, async (opslag, { zaaknummer }) => {
+    return this.#lees(consulent, aanvraag, async (opslag, eigen) => {
       const documenten = await opslag.documenten(aanvraag);
       for (const { id } of documenten) await this.#geraadpleegd(opslag, consulent, id);
-      return { zaaknummer, documenten: documenten.map(voorDeConsulent) };
+      return {
+        zaaknummer: eigen.zaaknummer,
+        zaakkop: await jeugdzaakkopVan(opslag, eigen, kalenderdatum(dagInNederland(this.nu()))),
+        documenten: documenten.map(voorDeConsulent),
+      };
     });
   }
 

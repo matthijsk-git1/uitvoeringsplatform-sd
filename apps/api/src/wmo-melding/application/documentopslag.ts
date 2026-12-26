@@ -5,6 +5,7 @@ import type { PersoonInHetKort } from '../../personen/application/personenopslag
 import type { Documentsoort, Herkomst } from '../domain/document.js';
 import type { MeldingGegevens } from './poorten.js';
 import type { Betrokkenheidsrol } from './zaakopslag.js';
+import type { Termijnfeiten } from './zaakkop.js';
 
 // Poorten voor documenten (R-018; ADR-0030). De gegevens in de gemeentedatabase, in één transactie met de
 // audit; de inhoud in de objectopslag (`documentinhoud/application/inhoudsopslag.ts`).
@@ -42,6 +43,8 @@ export interface Documentopslag {
   haalMelding(id: string): Promise<MeldingGegevens | undefined>;
   /** Van wie de zaak is, voor haar consulent (R-052). Pas na de toets van de toegang. */
   wieIsCliënt(melding: string): Promise<PersoonInHetKort | null>;
+  /** Wat de termijn in de kop van de zaak nodig heeft (R-052). Pas na de toets van de toegang. */
+  termijnfeiten(melding: string): Promise<Termijnfeiten>;
   /** De rollen van de persoon bij de melding, gelezen in deze transactie (na de lock: vers). */
   rollenBij(melding: string, persoon: string): Promise<Betrokkenheidsrol[]>;
   /** De documenten bij de melding, in volgorde van toevoegen. */

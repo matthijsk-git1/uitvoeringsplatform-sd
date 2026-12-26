@@ -9,6 +9,7 @@ import { JeugdinvoerGeweigerd, JeugdstandPastNiet } from './eigen-aanvraag.js';
 import { GeheugenJeugdwerk, jeugdaanvraag } from './geheugen-jeugdwerk.testhulp.js';
 import { JEUGDDOCUMENT_VELDEN, JeugddocumentenBehandelen } from './jeugddocumenten-consulent.js';
 import { JeugdaanvraagNietGevonden, type Jeugdmedewerker } from './jeugdmedewerker.js';
+import { JEUGDZAAKKOP_VELDEN } from './zaakkop.js';
 
 // R-042 Beoordelen, met documenten (docs/context/jeugd/regels.md), met de concept-cases V-J11 en V-J12 voor zover J5 ze raakt;
 // aanbieden komt in J6. Synthetische ID's en inhoud.
@@ -83,7 +84,9 @@ describe('de beoordeling (R-042)', () => {
       betrokkenheidKind: 'Kai is te jong',
       ontbreekt: [],
     });
-    expect(await beoordelen.inzien(JASMIJN, 'JA-1')).toEqual(tweede);
+    const { zaakkop, ...gelezen } = await beoordelen.inzien(JASMIJN, 'JA-1');
+    expect(gelezen).toEqual(tweede);
+    expect(Object.keys(zaakkop)).toEqual(JEUGDZAAKKOP_VELDEN.zaakkop);
     expect(Object.keys(tweede).sort()).toEqual([...BEOORDELING_VELDEN].sort());
     expect(opslag.beoordelingen.map((b) => [b.versie, b.beoordeling.betrokkenheidKind])).toEqual([
       [1, ''],
@@ -148,7 +151,9 @@ describe('documenten bij de aanvraag (R-042)', () => {
       vrijgegevenOp: null,
     });
     expect(Object.keys(toegevoegd)).toEqual(JEUGDDOCUMENT_VELDEN);
-    expect(await documenten.lijst(JASMIJN, 'JA-1')).toEqual({ zaaknummer: '2027-000001', documenten: [toegevoegd] });
+    const lijst = await documenten.lijst(JASMIJN, 'JA-1');
+    expect(lijst).toEqual({ zaaknummer: '2027-000001', zaakkop: lijst.zaakkop, documenten: [toegevoegd] });
+    expect(Object.keys(lijst.zaakkop)).toEqual(JEUGDZAAKKOP_VELDEN.zaakkop);
     expect(await documenten.haal(JASMIJN, 'JA-1', 'JD-1')).toEqual({
       id: 'JD-1',
       mediatype: 'application/pdf',
@@ -208,7 +213,7 @@ describe('documenten bij de aanvraag (R-042)', () => {
     await documenten.voegToe(JASMIJN, 'JA-1', stuk());
     await expect(documenten.haal(JASMIJN, 'JA-2', 'JD-1')).rejects.toThrow(JeugdaanvraagNietGevonden);
     await expect(documenten.geefVrij(JASMIJN, 'JA-2', 'JD-1')).rejects.toThrow(JeugdaanvraagNietGevonden);
-    expect(await documenten.lijst(JASMIJN, 'JA-2')).toEqual({ zaaknummer: '2027-000002', documenten: [] });
+    expect(await documenten.lijst(JASMIJN, 'JA-2')).toMatchObject({ zaaknummer: '2027-000002', documenten: [] });
   });
 
   it('V-J11: herverdeeld terwijl de inhoud wordt opgeslagen: het document komt er niet bij', async () => {

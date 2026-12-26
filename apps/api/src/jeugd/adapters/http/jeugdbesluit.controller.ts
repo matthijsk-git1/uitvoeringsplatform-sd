@@ -13,6 +13,7 @@ import {
 import type { Toewijzingsstand } from '../../domain/aanbiedertoewijzing.js';
 import { ToewijzingOpnieuwVersturen, ToewijzingZelfAfronden } from '../../application/toewijzing-volgen.js';
 import { lees, leesId, metHttpFout } from './werkplek-verzoek.js';
+import type { MetJeugdzaakkop } from '../../application/zaakkop.js';
 
 const versie = z.number().int().min(0);
 const keuze = z.string().trim().max(100).default('');
@@ -60,7 +61,10 @@ export class JeugdbesluitController {
   /** Het concept met wat er nog ontbreekt; versie 0 als er nog geen is. */
   @Get('aanvragen/:id/besluit')
   @ToegangInUseCase()
-  concept(@HuidigeGebruiker() gebruiker: Gebruiker, @Param('id') id: unknown): Promise<BesluitVoorDeConsulent> {
+  concept(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('id') id: unknown,
+  ): Promise<BesluitVoorDeConsulent & MetJeugdzaakkop> {
     const aanvraag = leesId(id);
     return metHttpFout(() => this.voorbereiden.inzien(gebruiker, aanvraag));
   }

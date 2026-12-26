@@ -511,7 +511,7 @@ describe('berichten en de kennisgeving (concept-cases; R-008, R-019, R-021; ADR-
     // 1. Versie 2 verstrekt aan P-1; versie 1 vervangen en ongewijzigd; CV-1 verwerkt.
     expect(verwerkt).toMatchObject({ verslag: 'V-1', versie: 2, verstrektAan: 'P-1', status: 'verwerkt' });
     expect(meldingsdatumUit(verwerkt.verstrektOp)).toBe('2027-01-19');
-    const concept = await new ConceptInzien(opslag).inzien(C15, 'M-1');
+    const concept = await new ConceptInzien(opslag, () => kalenderdatum('2027-01-20')).inzien(C15, 'M-1');
     expect(concept.versies.map((v) => [v.versie, v.status])).toEqual([
       [1, 'vervangen'],
       [2, 'verstrekt'],

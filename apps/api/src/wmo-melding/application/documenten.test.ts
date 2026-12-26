@@ -4,6 +4,7 @@ import { statusVoorWeigering } from '../adapters/http/werkvoorraad.controller.js
 import { AlVrijgegeven, DocumentenBekijken, DocumentToevoegen, DocumentVrijgeven } from './documenten-consulent.js';
 import { GeheugenDocumentopslag } from './geheugen-documentopslag.testhulp.js';
 import { InvoerMetReden } from './melding-herverdelen.js';
+import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 
 // Golden case GC-067 en randgevallen bij documenten voor de consulent (R-018; besluiten-briefing-d.md punt
 // 7 en 11; ADR-0030). Gemeente Vlietdorp; ID's synthetisch [A]. M-1 is van P-1, toegewezen aan C-15,
@@ -40,7 +41,7 @@ function opzet(ids: string[] = ['DOC-1', 'DOC-2', 'DOC-3']) {
   return {
     opslag,
     toevoegen: new DocumentToevoegen(opslag, opslag, nu, () => volgende.shift() ?? 'DOC-X'),
-    bekijken: new DocumentenBekijken(opslag, opslag),
+    bekijken: new DocumentenBekijken(opslag, opslag, () => kalenderdatum('2027-01-20')),
     vrijgeven: new DocumentVrijgeven(opslag, nu),
   };
 }

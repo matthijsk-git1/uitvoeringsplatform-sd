@@ -17,6 +17,7 @@ import { parseStatus } from '../../domain/status.js';
 import { type Letter, LETTERS } from '../../domain/verslag.js';
 import { vertaalLockTimeout } from '../../../bezet/lock-timeout.js';
 import { cliëntVan, wieIsCliënt } from './client-lezen.js';
+import { termijnfeitenVan } from './termijnfeiten-lezen.js';
 
 // Het verslag in één transactie per gemeente (ADR-0028). Het concept wordt vervangen met een upsert per
 // onderwerp: de app-rol mag het concept bijwerken, maar niets verwijderen.
@@ -150,6 +151,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Verslagopslag
   return {
     haalMelding: (id) => meldingUit(trx.selectFrom('melding').select(MELDING).where('id', '=', id)),
     wieIsCliënt: (melding) => wieIsCliënt(trx, melding),
+    termijnfeiten: (melding) => termijnfeitenVan(trx, melding),
     // ADR-0033: `for no key update`, niet `for update`; dat zou een insert met een foreign key naar de
     // melding (een taak, een verslag) laten wachten. De app-rol heeft UPDATE op `melding` (migratie 0007).
     vergrendelMelding: (id) =>

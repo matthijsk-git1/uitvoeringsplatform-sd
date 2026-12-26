@@ -14,7 +14,9 @@ import { InzendingAlOntvangen } from '../../inzending/inzending.js';
 import type { Documentopslag, Documenttransacties, OpgeslagenDocument } from './documentopslag.js';
 import { InvoerMetReden } from './melding-herverdelen.js';
 import { auditInNieuweTransactie, metAuditBijBezet } from '../../bezet/melding-bezet.js';
+import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { type CliëntVanDeZaak, cliëntOmTeTonen } from './client-van-de-zaak.js';
+import { type MetZaakkop, zaakkopVan } from './zaakkop.js';
 import { MeldingNietGevonden } from './melding-inzien.js';
 import { magBehandelen, type Medewerker } from './poorten.js';
 
@@ -67,7 +69,7 @@ interface Getoetst {
 }
 
 /** De documenten bij een melding, met het nummer waaronder de zaak bekend is (R-051). */
-export interface DocumentenVoorDeConsulent {
+export interface DocumentenVoorDeConsulent extends MetZaakkop {
   readonly zaaknummer: string;
   /** Van wie de zaak is (R-052). */
   readonly cliënt: CliëntVanDeZaak;
@@ -237,9 +239,14 @@ export class DocumentenBekijken {
   constructor(
     private readonly transacties: Documenttransacties,
     private readonly inhoudsopslag: Inhoudsopslag,
+    private readonly vandaag: () => Kalenderdatum,
   ) {}
 
-  async lijst(medewerker: Medewerker, melding: string): Promise<DocumentenVoorDeConsulent> {
+  async lijst(
+    medewerker: Medewerker,
+    melding: string,
+    peildatum: Kalenderdatum = this.vandaag(),
+  ): Promise<DocumentenVoorDeConsulent> {
     const regel = regelVoor(medewerker);
     return uit(
       await this.transacties.binnen(
@@ -257,6 +264,7 @@ export class DocumentenBekijken {
             gelukt: {
               zaaknummer: gegevens.zaaknummer,
               cliënt: cliëntOmTeTonen(await opslag.wieIsCliënt(melding)),
+              zaakkop: zaakkopVan(gegevens, await opslag.termijnfeiten(melding), peildatum),
               documenten: documenten.map(voorDeConsulent),
             },
           };

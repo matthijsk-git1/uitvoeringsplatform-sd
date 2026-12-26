@@ -15,6 +15,7 @@ import { buitenDeRouteNu, type RedenBuitenDeRoute } from '../domain/route.js';
 import { type Inkomensstand, opBeslisdatum, standVan } from '../domain/toewijzen.js';
 import { InkomensaanvraagNietGevonden } from './aanvrager.js';
 import { type AanvullingVoorDeConsulent, leesAanvulling, toonAanvulling } from './bijstand-aanvullen.js';
+import { leesVervolg } from './bijstand-vervolgen.js';
 import { BEOORDELEN, CONSULENT, eigenAanvraag, leesBijEigenAanvraag, werkOnderLock } from './eigen-aanvraag.js';
 import { leesBesluit } from './inkomensbesluitstukken.js';
 import { auditregelVanMedewerker, GeenInkomensrol, heeftDoel, type Inkomensmedewerker } from './inkomensmedewerker.js';
@@ -38,6 +39,8 @@ export interface BijstandswerkRegel {
   readonly besluit: Besluitstand;
   /** De betaling kwam terug, of het financiële systeem weigerde het rekeningnummer: de inwoner moet een ander doorgeven (R-069). */
   readonly rekeningnummerNodig: boolean;
+  /** Na de toekenning veranderde de eigen bijdrage of de toevoeging, en de consulent moet er nog iets mee (R-070). */
+  readonly vervolgNodig: boolean;
 }
 
 export interface DocumentBijDeAanvraag {
@@ -74,6 +77,7 @@ export const BIJSTANDSWERK_VELDEN = [
   'buitenDeRoute',
   'besluit',
   'rekeningnummerNodig',
+  'vervolgNodig',
 ] as const satisfies readonly (keyof BijstandswerkRegel)[];
 export const BIJSTANDSZAAK_VELDEN = [
   ...BIJSTANDSWERK_VELDEN,
@@ -130,11 +134,13 @@ export async function inwonerVan(
   };
 }
 
+type Voortgang = Pick<BijstandswerkRegel, 'besluit' | 'rekeningnummerNodig' | 'vervolgNodig'>;
+
 function regelVan(
   aanvraag: AanvraagMetToewijzing,
   feiten: readonly Inkomensfeit[],
   aanvulling: Aanvulling | undefined,
-  { besluit, rekeningnummerNodig }: Pick<BijstandswerkRegel, 'besluit' | 'rekeningnummerNodig'>,
+  voortgang: Voortgang,
   vandaag: Kalenderdatum,
 ): BijstandswerkRegel {
   const { leefvorm } = feitenVoorDeBeoordeling(feiten, aanvraag.datumVanOntvangst, vandaag);
@@ -145,8 +151,7 @@ function regelVan(
     beslissing: beslissingOver(aanvraag.datumVanOntvangst, aanvulling, vandaag),
     stand: standVan(aanvraag.toewijzing),
     buitenDeRoute: buitenDeRouteNu(aanvraag.buitenDeRoute, leefvorm?.leefvorm ?? null),
-    besluit,
-    rekeningnummerNodig,
+    ...voortgang,
   };
 }
 
@@ -155,18 +160,19 @@ async function voortgangVan(
   opslag: Inkomenswerkopslag,
   aanvraag: AanvraagMetToewijzing,
   vandaag: Kalenderdatum,
-): Promise<Pick<BijstandswerkRegel, 'besluit' | 'rekeningnummerNodig'>> {
+): Promise<Voortgang> {
   const besluit =
     standVan(aanvraag.toewijzing) === 'in behandeling'
       ? (await leesBesluit(opslag, aanvraag, vandaag)).stand
       : 'geen concept';
   const opdracht = besluit === 'bekendgemaakt' ? await opslag.laatsteBetaalopdracht(aanvraag.id) : undefined;
-  return { besluit, rekeningnummerNodig: rekeningVervolg(opdracht) === 'vervangen' };
+  const { taken } = await leesVervolg(opslag, aanvraag.id, vandaag);
+  return { besluit, rekeningnummerNodig: rekeningVervolg(opdracht) === 'vervangen', vervolgNodig: taken.length > 0 };
 }
 
-/** Een bekendgemaakt besluit heeft geen beslistermijn meer: dat staat onderaan, tenzij de inwoner het geld niet kreeg. */
-const isKlaar = ({ besluit, rekeningnummerNodig }: BijstandswerkRegel): number =>
-  Number(besluit === 'bekendgemaakt' && !rekeningnummerNodig);
+/** Een bekendgemaakt besluit heeft geen beslistermijn meer: dat staat onderaan, tenzij de inwoner het geld niet kreeg of er na het besluit iets veranderde. */
+const isKlaar = ({ besluit, rekeningnummerNodig, vervolgNodig }: BijstandswerkRegel): number =>
+  Number(besluit === 'bekendgemaakt' && !rekeningnummerNodig && !vervolgNodig);
 
 export class BijstandBehandelen {
   constructor(

@@ -46,6 +46,15 @@ const VELDFOUTEN: Readonly<Record<string, Veldfout>> = {
   'kenmerk te lang': { veld: 'kenmerk', tekst: 'Een kenmerk heeft hoogstens 40 tekens.' },
   // De eerdere melding (R-060).
   'melding niet vóór de aanvraag': { veld: 'gemeldOp', tekst: 'Deze dag ligt niet vóór de aanvraag.' },
+  // Na de toekenning (R-070).
+  'feit hoort bij het besluit': {
+    veld: 'vervangt',
+    tekst: 'Dit gegeven hoort bij het eerste besluit en verandert niet meer.',
+  },
+  'geen bedrag': { veld: 'bedrag', tekst: 'Vul het bedrag in dat de inwoner terugkreeg.' },
+  'geen stuk': { veld: 'stuk', tekst: 'Schrijf uit welk stuk de teruggave blijkt.' },
+  'stuk te lang': { veld: 'stuk', tekst: 'Deze tekst is te lang.' },
+  'geen toelichting': { veld: 'toelichting', tekst: 'Schrijf wat je hebt gedaan.' },
   'geen reden': { veld: 'reden', tekst: 'Schrijf waar dat uit blijkt.' },
   'reden te lang': { veld: 'reden', tekst: 'Deze tekst is te lang.' },
   // Rekenen (R-065 tot en met R-067).
@@ -138,6 +147,10 @@ const STAND_PAST_NIET: Readonly<Record<string, string>> = {
   'al bekendgemaakt': 'Het besluit is al bekendgemaakt.',
   'besluit ontbreekt':
     'Het besluit bij deze betaling is er niet meer. Vraag de beheerder of er een back-up is teruggezet.',
+  'geen toekenning': 'Bij deze aanvraag is geen bijstand toegekend. Dan is er na het besluit niets vast te leggen.',
+  'niets af te handelen': 'Dit is al afgehandeld. Vernieuw de pagina.',
+  'eerst een besluit':
+    'De inwoner kreeg geld terug. Bereid eerst een besluit voor: terugvorderen of daarvan afzien. Daarna kun je dit afhandelen.',
   'rekeningnummer veranderd': 'Er is intussen een ander rekeningnummer. Bekijk de betaling opnieuw.',
   'al vrijgegeven': 'De betaling is al vrijgegeven.',
   'betaling loopt al': 'De betaling is al aangeboden. Het rekeningnummer kan nu niet meer veranderen.',

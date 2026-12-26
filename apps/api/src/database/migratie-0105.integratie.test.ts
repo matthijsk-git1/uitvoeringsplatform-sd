@@ -5,6 +5,7 @@ import { maakInkomenLeeg, zetBetaalopdrachtKlaar, zetBijstandsaanvraagKlaar } fr
 import { beheerdatabase } from '../testhulp/jeugd.testhulp.js';
 import * as m0105 from './migraties/0105-betaalstop.js';
 import * as m0106 from './migraties/0106-gevonden-betaling.js';
+import * as m0107 from './migraties/0107-inkomen-na-het-besluit.js';
 import type { Schema } from './schema.js';
 
 // Migratie 0105 (R-069 van inkomen; ADR-0049, "Na een herstel"; V-I10): het betalen staat stil tot een mens het weer aanzet. Als beheerrol in een transactie die
@@ -268,6 +269,7 @@ describe('migratie 0105: het betalen staat stil na een herstel', () => {
       await m0105.up(trx);
       expect(await fout(trx, () => m0105.down(trx))).toContain('dat gaat niet weg');
       await sql`rollback to savepoint zonder`.execute(trx);
+      await m0107.down(trx);
       await m0106.down(trx);
       await m0105.down(trx);
       await m0105.down(trx);

@@ -1,11 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { type Kysely, sql, type Transaction } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { zetBetaalopdrachtKlaar, zetBijstandsaanvraagKlaar } from '../testhulp/inkomen.testhulp.js';
+import { maakInkomenLeeg, zetBetaalopdrachtKlaar, zetBijstandsaanvraagKlaar } from '../testhulp/inkomen.testhulp.js';
 import { beheerdatabase } from '../testhulp/jeugd.testhulp.js';
 import * as m0103 from './migraties/0103-betaler.js';
 import * as m0105 from './migraties/0105-betaalstop.js';
 import * as m0106 from './migraties/0106-gevonden-betaling.js';
+import * as m0107 from './migraties/0107-inkomen-na-het-besluit.js';
 import type { Schema } from './schema.js';
 
 // Migratie 0103 (R-069 van inkomen; ADR-0049, ADR-0050): wat het betaalproces ziet en mag. Als beheerrol in een transactie die altijd teruggaat (LES-0011).
@@ -172,6 +173,8 @@ describe('migratie 0103: de rol van het betaalproces', () => {
 
   it('up mag twee keer, down ook, en up weigert zonder de rol', async () => {
     await inTransactie(async (trx) => {
+      await maakInkomenLeeg(trx);
+      await m0107.down(trx);
       await m0106.down(trx);
       await m0105.down(trx);
       await m0103.up(trx);

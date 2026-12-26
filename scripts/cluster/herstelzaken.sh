@@ -130,6 +130,9 @@ insert into inkomensfeit (aanvraag, volgnummer, soort, bedrag, getoonde_grens, l
   ('$m-IA', 5, 'eigen bijdrage', 19600, null, null, '2027-02-01', '2027-02-10', null, 'medewerker', '$m-U4', '2027-02-10T09:20:00Z');
 insert into inkomensraadsbesluit (aanvraag, volgnummer, datum, kenmerk, toevoeging, verlaging) values
   ('$m-IA', 5, '2027-02-01', '$m-RB', 'gewone toevoeging', true);
+insert into inkomensfeit (aanvraag, volgnummer, soort, bedrag, betaald_door, stuk, geldt_vanaf, bekend_op, herkomst, vastgelegd_door, vastgelegd_op) values
+  ('$m-IA', 6, 'teruggave', 100, 'Raad', 'Synthetisch', '2027-05-03', '2027-05-10', 'medewerker', '$m-U4', '2027-05-10T09:00:00Z');
+insert into inkomensafhandeling (aanvraag, feit, toelichting, actor, tijdstip) values ('$m-IA', 6, 'Synthetisch', '$m-U4', '2027-05-10T09:05:00Z');
 insert into inkomensmelding (aanvraag, volgnummer, gemeld_op, reden, actor, tijdstip) values
   ('$m-IA', 1, '2027-02-01', 'Synthetisch', '$m-U4', '2027-02-10T09:25:00Z');
 insert into inkomensaanvulling (aanvraag, stukken, gevraagd_op, uiterlijk, actor, tijdstip) values
@@ -221,6 +224,7 @@ inkomenszaak_weg_sql() { # merkteken
     delete from inkomensberekening_feit where aanvraag = '$m-IA'; delete from inkomensberekening where aanvraag = '$m-IA';
     delete from inkomensontvangst where aanvraag = '$m-IA'; delete from inkomensaanvulling where aanvraag = '$m-IA';
     delete from inkomensbeoordeling where aanvraag = '$m-IA'; delete from inkomensmelding where aanvraag = '$m-IA';
+    delete from inkomensafhandeling where aanvraag = '$m-IA';
     delete from inkomensraadsbesluit where aanvraag = '$m-IA'; delete from inkomensfeit where aanvraag = '$m-IA';
     delete from inkomensdocument where aanvraag = '$m-IA'; delete from inkomensoppakking where aanvraag = '$m-IA';
     delete from inkomenstoewijzing where aanvraag = '$m-IA';

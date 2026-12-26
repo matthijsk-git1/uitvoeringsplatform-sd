@@ -27,11 +27,13 @@ import {
   type BijstandsbesluitVastgesteld,
   Bijstandsbesluiten,
 } from '../../application/bijstandsbesluiten.js';
+import { BijstandVervolgen, type VervolgVoorDeConsulent } from '../../application/bijstand-vervolgen.js';
 import { type BetalingVoorDeConsulent, RekeningnummerWijzigen } from '../../application/rekeningnummer-wijzigen.js';
 import { type InkomensteamMetWerk, InkomenswerkVerdelen } from '../../application/inkomenswerk-verdelen.js';
 import { ANTWOORDEN } from '../../domain/beoordeling.js';
 import { centen, HOOGSTE_BEDRAG } from '../../domain/centen.js';
 import { INKOMENSDOCUMENTSOORTEN } from '../../domain/document.js';
+import { INTREKKINGSREDENEN, TERUGBETALERS } from '../../domain/inkomensfeit.js';
 import { TOEVOEGINGSOORTEN } from '../../domain/raadsbesluit.js';
 import { LEEFVORMEN } from '../../domain/route.js';
 import type { Inkomensstand } from '../../domain/toewijzen.js';
@@ -87,6 +89,30 @@ const raadsbesluitSchema = z.strictObject({
   }),
 });
 
+const vervolgfeitSchema = z.strictObject({
+  ...vastlegverzoek,
+  nieuw: z.discriminatedUnion('soort', [
+    z.strictObject({
+      soort: z.literal('besluit van de Raad'),
+      eigenBijdrage: bedrag,
+      besluit: z.strictObject({ datum, kenmerk: tekst, soort: z.enum(TOEVOEGINGSOORTEN), verlaging: z.boolean() }),
+    }),
+    z.strictObject({
+      soort: z.literal('teruggave'),
+      bedrag,
+      betaaldDoor: z.enum(TERUGBETALERS),
+      stuk: tekst,
+      geldtVanaf: datum,
+    }),
+    z.strictObject({
+      soort: z.literal('toevoeging ingetrokken'),
+      reden: z.enum(INTREKKINGSREDENEN),
+      geldtVanaf: datum,
+    }),
+  ]),
+});
+const afhandelSchema = z.strictObject({ feit: z.int().min(1), toelichting: tekst });
+
 const opgegeven = z.strictObject({ bedrag, herkomst: tekst });
 const opgave = {
   // [P] Een grens tegen misbruik.
@@ -141,6 +167,7 @@ export class InkomenWerkplekController {
     @Inject(BijstandsbesluitVoorbereiden) private readonly voorbereiden: BijstandsbesluitVoorbereiden,
     @Inject(BijstandsbesluitVersturen) private readonly versturen: BijstandsbesluitVersturen,
     @Inject(Bijstandsbesluiten) private readonly besluiten: Bijstandsbesluiten,
+    @Inject(BijstandVervolgen) private readonly vervolgen: BijstandVervolgen,
     @Inject(RekeningnummerWijzigen) private readonly rekening: RekeningnummerWijzigen,
   ) {}
 
@@ -361,6 +388,42 @@ export class InkomenWerkplekController {
     const aanvraag = leesId(id);
     const { dag } = lees(verzendSchema, body);
     return metHttpFout(() => this.versturen.legVerzendingVast(gebruiker, aanvraag, dag));
+  }
+
+  /** Wat er na de toekenning veranderde, het verschil en wat er nog te doen is (R-070). `vervolg` is null zonder toekenning. */
+  @Get('aanvragen/:id/vervolg')
+  @ToegangInUseCase()
+  vervolg(@HuidigeGebruiker() gebruiker: Gebruiker, @Param('id') id: unknown): Promise<VervolgVoorDeConsulent> {
+    const aanvraag = leesId(id);
+    return metHttpFout(() => this.vervolgen.inzien(gebruiker, aanvraag));
+  }
+
+  /** Een nieuw besluit van de Raad, een teruggave of een ingetrokken toevoeging; 409 zonder toekenning. */
+  @Post('aanvragen/:id/vervolg/feiten')
+  @HttpCode(200)
+  @ToegangInUseCase()
+  legVervolgVast(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('id') id: unknown,
+    @Body() body: unknown,
+  ): Promise<VervolgVoorDeConsulent> {
+    const aanvraag = leesId(id);
+    const feit = lees(vervolgfeitSchema, body);
+    return metHttpFout(() => this.vervolgen.legVast(gebruiker, aanvraag, feit));
+  }
+
+  /** De taak bij een feit is klaar, met wat de consulent deed; 409 als er bij dat feit niets af te handelen is. */
+  @Post('aanvragen/:id/vervolg/afhandeling')
+  @HttpCode(200)
+  @ToegangInUseCase()
+  handelVervolgAf(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('id') id: unknown,
+    @Body() body: unknown,
+  ): Promise<VervolgVoorDeConsulent> {
+    const aanvraag = leesId(id);
+    const { feit, toelichting } = lees(afhandelSchema, body);
+    return metHttpFout(() => this.vervolgen.handelAf(gebruiker, aanvraag, feit, toelichting));
   }
 
   /** Hoe het met de betaling staat, en of een ander rekeningnummer nu kan (R-069). Nooit het rekeningnummer zelf. */

@@ -304,6 +304,14 @@ describe('de stand van het besluit in de werkvoorraad en bij de aanvraag', () =>
     ]);
   });
 
+  it('R-070: veranderde de Raad daarna iets, dan zegt de lijst dat', async () => {
+    bff.routes['GET /api/inkomen/werkvoorraad'] = ok(
+      werkvoorraadMetBesluiten.slice(-1).map((a) => ({ ...a, vervolgNodig: true })),
+    );
+    open('/bijstand');
+    expect(within(await screen.findByRole('table')).getByText('wijziging na het besluit')).toBeTruthy();
+  });
+
   it('R-069: kwam de betaling terug, dan zegt de lijst dat er een ander rekeningnummer nodig is', async () => {
     bff.routes['GET /api/inkomen/werkvoorraad'] = ok(
       werkvoorraadMetBesluiten.slice(-1).map((a) => ({ ...a, rekeningnummerNodig: true })),

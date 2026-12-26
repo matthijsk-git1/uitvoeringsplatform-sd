@@ -102,10 +102,16 @@ describe('feitenVoorDeBeoordeling', () => {
 describe('feitfout', () => {
   const feiten = [bijdrage(1, 100, '2027-02-01', '2027-02-08'), bijdrage(2, 200, '2027-02-01', '2027-02-09', 1)];
   const vandaag = kalenderdatum('2027-02-10');
-  const nieuw = (bekendOp: string, vervangt: number | null, soort: Inkomensfeit['soort'] = 'eigen bijdrage') =>
+  const nieuw = (bekendOp: string, vervangt: number | null, soort: 'inkomen' | 'eigen bijdrage' = 'eigen bijdrage') =>
     feitfout(
       feiten,
-      { soort, geldtVanaf: kalenderdatum('2027-02-01'), bekendOp: kalenderdatum(bekendOp), vervangt },
+      {
+        soort,
+        bedrag: centen(100),
+        geldtVanaf: kalenderdatum('2027-02-01'),
+        bekendOp: kalenderdatum(bekendOp),
+        vervangt,
+      },
       vandaag,
     );
 
@@ -119,7 +125,13 @@ describe('feitfout', () => {
       'een inkomen vanaf halverwege een maand',
       feitfout(
         feiten,
-        { soort: 'inkomen', geldtVanaf: kalenderdatum('2027-01-15'), bekendOp: vandaag, vervangt: null },
+        {
+          soort: 'inkomen',
+          bedrag: centen(100),
+          geldtVanaf: kalenderdatum('2027-01-15'),
+          bekendOp: vandaag,
+          vervangt: null,
+        },
         vandaag,
       ),
       'inkomen niet vanaf de eerste dag van een maand',
@@ -127,5 +139,42 @@ describe('feitfout', () => {
     ['twee correcties van hetzelfde feit', nieuw('2027-02-10', 1), 'feit is al vervangen'],
   ])('%s', (_, uitkomst, verwacht) => {
     expect(uitkomst).toBe(verwacht);
+  });
+});
+
+describe('feitfout na een toekenning (R-070)', () => {
+  const vandaag = kalenderdatum('2027-05-10');
+  const teruggave = (over: object = {}) => ({
+    soort: 'teruggave' as const,
+    bedrag: centen(22_800),
+    betaaldDoor: 'Raad' as const,
+    stuk: 'brief van de Raad',
+    geldtVanaf: kalenderdatum('2027-05-03'),
+    bekendOp: vandaag,
+    vervangt: null as number | null,
+    ...over,
+  });
+  const eerder = { ...teruggave(), volgnummer: 6 };
+
+  it.each([
+    ['V-I8: een teruggave', teruggave(), null],
+    ['een teruggave van morgen', teruggave({ geldtVanaf: kalenderdatum('2027-05-11') }), 'datum in de toekomst'],
+    ['een teruggave van niets', teruggave({ bedrag: centen(0) }), 'geen bedrag'],
+    ['een correctie: ze was er niet', teruggave({ bedrag: centen(0), vervangt: 6 }), null],
+    ['zonder stuk', teruggave({ stuk: ' ' }), 'geen stuk'],
+    ['een te lang stuk', teruggave({ stuk: 'x'.repeat(501) }), 'stuk te lang'],
+    [
+      'een intrekking van morgen',
+      {
+        soort: 'toevoeging ingetrokken' as const,
+        reden: 'onjuiste gegevens' as const,
+        geldtVanaf: kalenderdatum('2027-05-11'),
+        bekendOp: vandaag,
+        vervangt: null,
+      },
+      'datum in de toekomst',
+    ],
+  ])('%s', (_, nieuw, verwacht) => {
+    expect(feitfout([eerder], nieuw, vandaag)).toBe(verwacht);
   });
 });

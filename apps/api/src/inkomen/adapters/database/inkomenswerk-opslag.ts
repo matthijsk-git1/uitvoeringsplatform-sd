@@ -22,7 +22,7 @@ import {
 } from './inkomens-opslag.js';
 import { uitLijst } from './uit-lijst.js';
 import { leesAanvullingen, schrijfAanvulverzoek } from './aanvulling-opslag.js';
-import { heeftBesluit, schrijfBekendmaking } from './bekendmaking-opslag.js';
+import { schrijfBekendmaking } from './bekendmaking-opslag.js';
 import {
   leesAanvraagMetZaaknummer,
   leesAanvragenMetRekeningnummer,
@@ -281,7 +281,37 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Inkomenswerko
           )
           .execute()
       ).map(uitRij),
-    heeftBesluit: (aanvraag) => heeftBesluit(trx, aanvraag),
+    feitBijBesluit: async (aanvraag) =>
+      (
+        await trx
+          .selectFrom('inkomensbesluit as b')
+          .innerJoin('inkomensbesluitconcept as c', (join) =>
+            join
+              .onRef('c.aanvraag', '=', 'b.aanvraag')
+              .onRef('c.volgnummer', '=', 'b.volgnummer')
+              .onRef('c.versie', '=', 'b.versie'),
+          )
+          .select('c.feit')
+          .where('b.aanvraag', '=', aanvraag)
+          .where('b.volgnummer', '=', 1)
+          .executeTakeFirst()
+      )?.feit,
+    afhandelingen: async (aanvraag) => {
+      const rijen = await trx
+        .selectFrom('inkomensafhandeling')
+        .select(['feit', 'toelichting', 'tijdstip'])
+        .where('aanvraag', '=', aanvraag)
+        .execute();
+      return new Map(
+        rijen.map(({ feit, toelichting, tijdstip }) => [feit, { toelichting, tijdstip: tijdstip.toISOString() }]),
+      );
+    },
+    voegAfhandelingToe: async (vastgelegd, feit, toelichting) => {
+      await trx
+        .insertInto('inkomensafhandeling')
+        .values({ ...vastgelegd, feit, toelichting })
+        .execute();
+    },
     volgendKenmerknummer: async () => {
       const { rows } = await sql<{ nummer: string }>`select nextval('inkomensbesluitkenmerk_reeks') as nummer`.execute(
         trx,

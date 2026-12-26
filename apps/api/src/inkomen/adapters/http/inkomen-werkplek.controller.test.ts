@@ -30,6 +30,7 @@ import {
   REKENING_VAN_NORA,
 } from '../../application/geheugen-inkomenswerk.testhulp.js';
 import type { Inkomenswerktransacties } from '../../application/inkomenswerkopslag.js';
+import { BijstandVervolgen } from '../../application/bijstand-vervolgen.js';
 import { RekeningnummerWijzigen } from '../../application/rekeningnummer-wijzigen.js';
 import { InkomenswerkVerdelen } from '../../application/inkomenswerk-verdelen.js';
 import { kalenderdatum } from '../../../kalender/domain/kalenderdatum.js';
@@ -57,6 +58,7 @@ const inhoud = new GeheugenInhoudsopslag();
     { provide: BijstandBetalen, useValue: new BijstandBetalen(transacties, () => NU) },
     { provide: BijstandBerekenen, useValue: new BijstandBerekenen(transacties, () => NU) },
     { provide: BijstandsbesluitVoorbereiden, useValue: new BijstandsbesluitVoorbereiden(transacties, () => NU) },
+    { provide: BijstandVervolgen, useValue: new BijstandVervolgen(transacties, () => NU) },
     { provide: RekeningnummerWijzigen, useValue: new RekeningnummerWijzigen(transacties, () => NU, randomUUID) },
     {
       provide: Bijstandsbesluiten,
@@ -358,6 +360,28 @@ describe('bijzondere bijstand in de werkplek, over HTTP', () => {
       status: 409,
       body: { reden: 'al bekendgemaakt' },
     });
+
+    // R-070: daarna trekt de Raad de toevoeging in. Dat is een taak voor de consulent, en die handelt hij af.
+    const nieuw = { soort: 'toevoeging ingetrokken', reden: 'onjuiste gegevens', geldtVanaf: '2027-02-22' };
+    const vast = { gezien: 4, bekendOp: '2027-02-22', vervangt: null };
+    const vervolg = `${pad}/vervolg`;
+    expect(await vraag(`${vervolg}/feiten`, await ivo(), { ...vast, nieuw })).toMatchObject({
+      status: 200,
+      body: { gezien: 5, taken: [{ soort: 'toevoeging ingetrokken', feit: 5 }] },
+    });
+    const teruggave = { soort: 'teruggave', bedrag: 100, betaaldDoor: 'Raad', stuk: ' ', geldtVanaf: '2027-02-22' };
+    const zonderStuk = { ...vast, gezien: 5, nieuw: teruggave };
+    expect(await vraag(`${vervolg}/feiten`, await ivo(), zonderStuk)).toMatchObject({
+      status: 422,
+      body: { reden: 'geen stuk' },
+    });
+    const gedaan = { feit: 5, toelichting: 'Synthetisch' };
+    expect((await vraag(`${vervolg}/afhandeling`, await ivo(), gedaan)).status).toBe(200);
+    expect(await vraag(`${vervolg}/afhandeling`, await ivo(), gedaan)).toMatchObject({
+      status: 409,
+      body: { reden: 'niets af te handelen' },
+    });
+    expect(await vraag(vervolg, await ivo())).toMatchObject({ status: 200, body: { gezien: 5, taken: [] } });
   });
 
   it.each([
@@ -372,6 +396,9 @@ describe('bijzondere bijstand in de werkplek, over HTTP', () => {
     ['/beoordeling', 'PUT', { versie: 0 }],
     ['/besluit/verzending', 'POST', { dag: 'Belde' }],
     ['/besluit', 'PUT', { versie: 0, motivering: 'Belde', aanbieden: true }],
+    ['/vervolg/feiten', 'POST', { nieuw: { soort: 'teruggave', bedrag: 1448.05, stuk: 'Belde' } }],
+    ['/vervolg/feiten', 'POST', { nieuw: { soort: 'inkomen', bedrag: 19_600 } }],
+    ['/vervolg/afhandeling', 'POST', { feit: 0, toelichting: 'Belde' }],
   ])('een verzoek op %s dat niet klopt geeft 400, zonder de waarde', async (pad, methode, body) => {
     const verzoek = { gezien: 3, bekendOp: '2027-02-22', vervangt: null, geldtVanaf: '2027-01-01', ...body };
     const antwoord = await vraag(`/aanvragen/IA-1${pad}`, await ivo(), verzoek, methode);
@@ -396,6 +423,12 @@ describe('bijzondere bijstand in de werkplek, over HTTP', () => {
       const verzending = await vraag('/aanvragen/IA-1/besluit/verzending', bearer, { dag: '2027-02-22' });
       expect(verzending.status).toBe(404);
       expect((await vraag('/aanvragen/IA-1/betaling', bearer)).status).toBe(404);
+      const vast = { gezien: 3, bekendOp: '2027-02-22', vervangt: null };
+      const nieuw = { soort: 'toevoeging ingetrokken', reden: 'onjuiste gegevens', geldtVanaf: '2027-02-22' };
+      const klaar = { feit: 1, toelichting: 'Belde' };
+      expect((await vraag('/aanvragen/IA-1/vervolg', bearer)).status).toBe(404);
+      expect((await vraag('/aanvragen/IA-1/vervolg/feiten', bearer, { ...vast, nieuw })).status).toBe(404);
+      expect((await vraag('/aanvragen/IA-1/vervolg/afhandeling', bearer, klaar)).status).toBe(404);
       for (const pad of ['rekeningnummer', 'vervangende-betaling']) {
         const nummer = { gezien: 1, rekeningnummer: 'NL20INGB0001234567' };
         expect((await vraag(`/aanvragen/IA-1/${pad}`, bearer, nummer)).status).toBe(404);

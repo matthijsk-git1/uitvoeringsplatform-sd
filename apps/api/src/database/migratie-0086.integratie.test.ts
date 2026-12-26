@@ -126,6 +126,8 @@ describe('migratie 0086: de audit per domein', () => {
       'inkomensaanvraag SELECT',
       'inkomensaanvulling INSERT',
       'inkomensaanvulling SELECT',
+      'inkomensafhandeling INSERT',
+      'inkomensafhandeling SELECT',
       'inkomensbekendmaking INSERT',
       'inkomensbekendmaking SELECT',
       'inkomensbeoordeling INSERT',

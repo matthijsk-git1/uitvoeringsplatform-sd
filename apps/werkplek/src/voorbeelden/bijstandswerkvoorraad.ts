@@ -22,6 +22,7 @@ export const bijstandswerkvoorraad: Bijstandswerkvoorraad = [
     buitenDeRoute: [],
     besluit: 'geen concept',
     rekeningnummerNodig: false,
+    vervolgNodig: false,
   },
   {
     id: 'IA-1',
@@ -37,6 +38,7 @@ export const bijstandswerkvoorraad: Bijstandswerkvoorraad = [
     buitenDeRoute: ['niet alleenstaand'],
     besluit: 'geen concept',
     rekeningnummerNodig: false,
+    vervolgNodig: false,
   },
   {
     id: 'IA-3',
@@ -52,6 +54,7 @@ export const bijstandswerkvoorraad: Bijstandswerkvoorraad = [
     buitenDeRoute: [],
     besluit: 'geen concept',
     rekeningnummerNodig: false,
+    vervolgNodig: false,
   },
 ];
 

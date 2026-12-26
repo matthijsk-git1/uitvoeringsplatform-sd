@@ -26,7 +26,13 @@ import type {
 } from '../../application/inkomensopslag.js';
 import { type Centen, centen } from '../../domain/centen.js';
 import { INKOMENSDOCUMENTSOORTEN } from '../../domain/document.js';
-import type { Feitwaarde, Inkomensfeit, VastgelegdFeit } from '../../domain/inkomensfeit.js';
+import {
+  type Feitwaarde,
+  type Inkomensfeit,
+  INTREKKINGSREDENEN,
+  TERUGBETALERS,
+  type VastgelegdFeit,
+} from '../../domain/inkomensfeit.js';
 import { leesRekeningnummer } from '../../domain/rekeningnummer.js';
 import { LEEFVORMEN, REDENEN_BUITEN_DE_ROUTE } from '../../domain/route.js';
 import { leesAanvullingen } from './aanvulling-opslag.js';
@@ -149,10 +155,13 @@ export async function schrijfBericht(trx: Transaction<Schema>, b: NieuwInkomensb
 /** De kolommen die per soort feit verschillen. */
 const kolommenVan = (waarde: Feitwaarde) => ({
   soort: waarde.soort,
-  bedrag: waarde.soort === 'leefvorm' ? null : waarde.bedrag,
+  bedrag: 'bedrag' in waarde ? waarde.bedrag : null,
   getoonde_grens: waarde.soort === 'vermogen' ? waarde.getoondeGrens : null,
   leefvorm: waarde.soort === 'leefvorm' ? waarde.leefvorm : null,
   over_drie_maanden: waarde.soort === 'inkomen' && waarde.overDrieMaanden === true,
+  betaald_door: waarde.soort === 'teruggave' ? waarde.betaaldDoor : null,
+  stuk: waarde.soort === 'teruggave' ? waarde.stuk : null,
+  intrekkingsreden: waarde.soort === 'toevoeging ingetrokken' ? waarde.reden : null,
 });
 
 function waardeUit(rij: {
@@ -161,6 +170,9 @@ function waardeUit(rij: {
   getoonde_grens: number | null;
   leefvorm: string | null;
   over_drie_maanden: boolean;
+  betaald_door: string | null;
+  stuk: string | null;
+  intrekkingsreden: string | null;
 }): Feitwaarde {
   switch (rij.soort) {
     case 'eigen bijdrage':
@@ -179,6 +191,15 @@ function waardeUit(rij: {
       };
     case 'leefvorm':
       return { soort: rij.soort, leefvorm: uitLijst(LEEFVORMEN, rij.leefvorm) };
+    case 'teruggave':
+      return {
+        soort: rij.soort,
+        bedrag: bedragUit(rij.bedrag),
+        betaaldDoor: uitLijst(TERUGBETALERS, rij.betaald_door),
+        stuk: rij.stuk ?? '',
+      };
+    case 'toevoeging ingetrokken':
+      return { soort: rij.soort, reden: uitLijst(INTREKKINGSREDENEN, rij.intrekkingsreden) };
     default:
       throw new Error('Onbekende soort feit in een tabel van Inkomen');
   }

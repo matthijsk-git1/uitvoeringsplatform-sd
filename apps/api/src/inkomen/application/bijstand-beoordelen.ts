@@ -46,13 +46,13 @@ import {
 import { auditregelVanMedewerker, type Inkomensmedewerker } from './inkomensmedewerker.js';
 import type { NietTeBerekenen } from './rekeninvoer.js';
 import type { Inkomensaanvraag } from './inkomensopslag.js';
-import type { EerdereMelding, Inkomenswerkopslag, Inkomenswerktransacties } from './inkomenswerkopslag.js';
+import type { EerdereMelding, Inkomenswerkopslag, Inkomenswerktransacties, Vastgelegd } from './inkomenswerkopslag.js';
 
 // R-060, R-063 en R-064 Beoordelen (docs/context/inkomen/regels.md): de consulent van de aanvraag beantwoordt de vragen in hun volgorde, neemt over wat in
 // het besluit van de Raad staat, en legt feiten vast met de dag waarop ze gelden en de dag waarop de gemeente ze hoorde (ADR-0047). Alles komt erbij:
 // een eerdere versie of een eerder feit blijft staan. Bedragen, het kenmerk en de toelichting staan nooit in de audit (R-072).
 
-const FEIT = 'inkomensfeit';
+export const FEIT = 'inkomensfeit';
 const MELDING = 'inkomensmelding';
 export const BEOORDELING = 'inkomensbeoordeling';
 
@@ -68,6 +68,8 @@ export type Invoerreden =
   | 'geen vermogensgrens bekend'
   | 'vermogen niet boven de grens'
   | 'melding niet vóór de aanvraag'
+  | 'feit hoort bij het besluit'
+  | 'geen toelichting'
   | 'geen reden'
   | 'reden te lang'
   | Aanvulfout
@@ -110,6 +112,9 @@ export type Standreden =
   | 'nog niet vastgesteld'
   | 'al bekendgemaakt'
   | 'besluit ontbreekt'
+  | 'geen toekenning'
+  | 'niets af te handelen'
+  | 'eerst een besluit'
   | 'rekeningnummer veranderd'
   | 'al vrijgegeven'
   | 'betaling loopt al'
@@ -192,7 +197,7 @@ export const BEOORDELING_VELDEN = [
   'vermogensgrens',
 ] as const satisfies readonly (keyof BeoordelingVoorDeConsulent)[];
 
-interface Vastlegverzoek {
+export interface Vastlegverzoek {
   /** Het hoogste volgnummer dat het scherm toonde: staat er intussen meer, dan is er niets opgeslagen. */
   readonly gezien: number;
   /** De dag waarop de gemeente het hoorde; het scherm stelt vandaag voor (ADR-0047). */
@@ -203,7 +208,7 @@ interface Vastlegverzoek {
 
 export interface NieuwFeit extends Vastlegverzoek {
   /** De eigen bijdrage loopt via `legRaadsbesluitVast`: die komt altijd uit een besluit. */
-  readonly waarde: Exclude<Feitwaarde, { readonly soort: 'eigen bijdrage' }>;
+  readonly waarde: Extract<Feitwaarde, { readonly soort: 'inkomen' | 'vermogen' | 'leefvorm' }>;
   readonly geldtVanaf: Kalenderdatum;
 }
 
@@ -212,7 +217,7 @@ export interface NieuwRaadsbesluit extends Vastlegverzoek {
   readonly eigenBijdrage: Centen;
 }
 
-const hoogste = (feiten: readonly Inkomensfeit[]): number => Math.max(0, ...feiten.map((f) => f.volgnummer));
+export const hoogste = (feiten: readonly Inkomensfeit[]): number => Math.max(0, ...feiten.map((f) => f.volgnummer));
 
 /** Neemt de lock, en geeft de aanvraag als ze van deze consulent is en hij haar oppakte. */
 export async function vergrendelOpgepakte(
@@ -224,9 +229,42 @@ export async function vergrendelOpgepakte(
   const aanvraag = await eigenAanvraag(opslag, consulent, id);
   if (aanvraag === undefined) return { weigering: new InkomensaanvraagNietGevonden() };
   if (!aanvraag.toewijzing.opgepakt) return { weigering: new InkomensstandPastNiet('nog niet opgepakt') };
-  // Wat er na het besluit nog bij kan, komt met het tweede besluit (stap I8).
-  if (await opslag.heeftBesluit(id)) return { weigering: new InkomensstandPastNiet('besluit vastgesteld') };
+  // Wat er na een toekenning nog bij kan: `bijstand-vervolgen.ts` (R-070).
+  if ((await opslag.feitBijBesluit(id)) !== undefined)
+    return { weigering: new InkomensstandPastNiet('besluit vastgesteld') };
   return { klaar: aanvraag };
+}
+
+/** Legt een feit vast onder de lock van de aanvraag. Geeft het object voor de auditregel, of waarom het niet kan. */
+export async function voegFeitToe(
+  opslag: Inkomenswerkopslag,
+  { aanvraag, actor, tijdstip }: Vastgelegd,
+  { gezien, bekendOp, vervangt }: Vastlegverzoek,
+  waarde: Feitwaarde & { readonly geldtVanaf: Kalenderdatum },
+): Promise<string | InkomensinvoerGeweigerd | InkomensstandPastNiet> {
+  const feiten = await opslag.feiten(aanvraag);
+  if (hoogste(feiten) !== gezien) return new InkomensstandPastNiet('feiten veranderd');
+  const feit = { ...waarde, volgnummer: gezien + 1, bekendOp, vervangt };
+  const fout = feitfout(feiten, feit, dagInNederland(tijdstip));
+  if (fout !== null) return new InkomensinvoerGeweigerd(fout);
+  await opslag.voegFeitToe({ aanvraag, herkomst: 'medewerker', door: actor, op: tijdstip }, feit);
+  return `${aanvraag}/${feit.volgnummer}`;
+}
+
+/** De eigen bijdrage met wat er verder in het besluit van de Raad staat. */
+export async function voegRaadsbesluitToe(
+  opslag: Inkomenswerkopslag,
+  vastgelegd: Vastgelegd,
+  nieuw: NieuwRaadsbesluit,
+  geldtVanaf: Kalenderdatum,
+): Promise<string | InkomensinvoerGeweigerd | InkomensstandPastNiet> {
+  const fout = raadsbesluitfout(nieuw.besluit, dagInNederland(vastgelegd.tijdstip));
+  if (fout !== null) return new InkomensinvoerGeweigerd(fout);
+  const waarde = { soort: 'eigen bijdrage', bedrag: nieuw.eigenBijdrage, geldtVanaf } as const;
+  const gedaan = await voegFeitToe(opslag, vastgelegd, nieuw, waarde);
+  if (gedaan instanceof Error) return gedaan;
+  await opslag.voegRaadsbesluitToe(vastgelegd.aanvraag, nieuw.gezien + 1, nieuw.besluit);
+  return gedaan;
 }
 
 export class BijstandBeoordelen {
@@ -268,7 +306,10 @@ export class BijstandBeoordelen {
         const fout = vermogensfout(feit.waarde, await vermogensgrens(opslag, aanvraag));
         if (fout !== null) return new InkomensinvoerGeweigerd(fout);
       }
-      return this.#voegFeitToe(opslag, consulent, id, feit, { ...feit.waarde, geldtVanaf: feit.geldtVanaf });
+      return voegFeitToe(opslag, this.#vastgelegd(consulent, id), feit, {
+        ...feit.waarde,
+        geldtVanaf: feit.geldtVanaf,
+      });
     });
   }
 
@@ -279,16 +320,8 @@ export class BijstandBeoordelen {
     nieuw: NieuwRaadsbesluit,
   ): Promise<BeoordelingVoorDeConsulent> {
     return this.#werk(consulent, id, 'vastleggen', FEIT, async (opslag) => {
-      const fout = raadsbesluitfout(nieuw.besluit, this.#vandaag());
-      if (fout !== null) return new InkomensinvoerGeweigerd(fout);
-      const gedaan = await this.#voegFeitToe(opslag, consulent, id, nieuw, {
-        soort: 'eigen bijdrage',
-        bedrag: nieuw.eigenBijdrage,
-        geldtVanaf: kostenOntstaanOp(nieuw.besluit),
-      });
-      if (gedaan instanceof Error) return gedaan;
-      await opslag.voegRaadsbesluitToe(id, nieuw.gezien + 1, nieuw.besluit);
-      return gedaan;
+      const vanaf = kostenOntstaanOp(nieuw.besluit);
+      return voegRaadsbesluitToe(opslag, this.#vastgelegd(consulent, id), nieuw, vanaf);
     });
   }
 
@@ -310,22 +343,6 @@ export class BijstandBeoordelen {
       await opslag.voegMeldingToe(this.#vastgelegd(consulent, id), (nu?.volgnummer ?? 0) + 1, { ...melding, reden });
       return id;
     });
-  }
-
-  async #voegFeitToe(
-    opslag: Inkomenswerkopslag,
-    consulent: Inkomensmedewerker,
-    id: string,
-    { gezien, bekendOp, vervangt }: Vastlegverzoek,
-    waarde: Feitwaarde & { readonly geldtVanaf: Kalenderdatum },
-  ): Promise<string | Error> {
-    const feiten = await opslag.feiten(id);
-    if (hoogste(feiten) !== gezien) return new InkomensstandPastNiet('feiten veranderd');
-    const feit = { ...waarde, volgnummer: gezien + 1, bekendOp, vervangt };
-    const fout = feitfout(feiten, feit, this.#vandaag());
-    if (fout !== null) return new InkomensinvoerGeweigerd(fout);
-    await opslag.voegFeitToe({ aanvraag: id, herkomst: 'medewerker', door: consulent.id, op: this.nu() }, feit);
-    return `${id}/${feit.volgnummer}`;
   }
 
   /**
@@ -393,7 +410,9 @@ export async function leesBeoordeling(
   vandaag: Kalenderdatum,
 ): Promise<BeoordelingVoorDeConsulent> {
   const { id, datumVanOntvangst } = aanvraag;
-  const feiten = await opslag.feiten(id);
+  // Wat de gemeente na het besluit hoorde, verandert de beoordeling niet meer waar het op rust (R-070).
+  const totEnMet = (await opslag.feitBijBesluit(id)) ?? Infinity;
+  const feiten = (await opslag.feiten(id)).filter((f) => f.volgnummer <= totEnMet);
   const besluiten = await opslag.raadsbesluiten(id);
   const melding = await opslag.melding(id);
   const versie = await opslag.laatsteBeoordeling(id);

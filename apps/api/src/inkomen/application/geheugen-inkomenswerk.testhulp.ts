@@ -90,6 +90,7 @@ export class GeheugenInkomenswerk implements Inkomenswerktransacties {
   /** Per aanvraag; zonder rij gelden de feiten van Nora. */
   feiten: Record<string, readonly VastgelegdFeit[]> = {};
   raadsbesluiten: { aanvraag: string; volgnummer: number; besluit: Raadsbesluit }[] = [];
+  afhandelingen: (Vastgelegd & { feit: number; toelichting: string })[] = [];
   meldingen: (EerdereMelding & { aanvraag: string; volgnummer: number })[] = [];
   beoordelingen: { aanvraag: string; versie: number; beoordeling: Beoordeling; tijdstip: string; actor: string }[] = [];
   berekeningen: (BewaardeBerekening & { aanvraag: string; actor: string })[] = [];
@@ -148,6 +149,7 @@ export class GeheugenInkomenswerk implements Inkomenswerktransacties {
       feiten: { ...this.feiten },
       raadsbesluiten: [...this.raadsbesluiten],
       meldingen: [...this.meldingen],
+      afhandelingen: [...this.afhandelingen],
       beoordelingen: [...this.beoordelingen],
       berekeningen: [...this.berekeningen],
       concepten: [...this.concepten],
@@ -415,7 +417,24 @@ export class GeheugenInkomenswerk implements Inkomenswerktransacties {
             this.aanbiedingen.some((b) => b.aanvraag === a.id && b.volgnummer === volgnummer) &&
             !this.besluiten.some((b) => b.aanvraag === a.id && b.volgnummer === volgnummer),
         ),
-      heeftBesluit: async (aanvraag) => this.besluiten.some((b) => b.aanvraag === aanvraag),
+      feitBijBesluit: async (aanvraag) => {
+        const eerste = this.besluiten.find((b) => b.aanvraag === aanvraag && b.volgnummer === 1);
+        return (
+          eerste &&
+          this.concepten.find((c) => c.aanvraag === aanvraag && c.volgnummer === 1 && c.versie === eerste.versie)
+            ?.rustOp.feit
+        );
+      },
+      afhandelingen: async (aanvraag) =>
+        new Map(
+          this.afhandelingen
+            .filter((a) => a.aanvraag === aanvraag)
+            .map(({ feit, toelichting, tijdstip }) => [feit, { toelichting, tijdstip }]),
+        ),
+      voegAfhandelingToe: async (vastgelegd, feit, toelichting) => {
+        eis(vastgelegd.aanvraag);
+        this.afhandelingen.push({ ...vastgelegd, feit, toelichting });
+      },
       volgendKenmerknummer: async () => ++this.kenmerknummer,
       voegInkomensbesluitToe: async (besluit) => {
         eis(besluit.aanvraag);

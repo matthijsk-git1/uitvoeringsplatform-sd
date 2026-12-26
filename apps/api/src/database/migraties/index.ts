@@ -105,6 +105,7 @@ import * as m0103 from './0103-betaler.js';
 import * as m0104 from './0104-vervangende-betaalopdracht.js';
 import * as m0105 from './0105-betaalstop.js';
 import * as m0106 from './0106-gevonden-betaling.js';
+import * as m0107 from './0107-inkomen-na-het-besluit.js';
 
 // Statisch geïmporteerd, zodat de migraties ook na tsc werken (geen bestanden lezen van schijf).
 const alle: Record<string, Migration> = {
@@ -214,6 +215,7 @@ const alle: Record<string, Migration> = {
   '0104-vervangende-betaalopdracht': m0104,
   '0105-betaalstop': m0105,
   '0106-gevonden-betaling': m0106,
+  '0107-inkomen-na-het-besluit': m0107,
 };
 
 export const migraties: MigrationProvider = {

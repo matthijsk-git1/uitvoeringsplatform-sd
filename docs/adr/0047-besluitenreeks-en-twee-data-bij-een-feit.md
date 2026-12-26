@@ -166,3 +166,15 @@ is dat meer dan de toekenning. Twee mensen die tegelijk vaststellen, geven één
 - [P] De vier weken zijn 28 dagen zonder verlenging. [Q] J16, jurist: of de termijn doorschuift bij een weekend of feestdag. Zo ja, dan is het systeem nu te streng, en nooit te ruim.
 - Alternatief: zo'n aanvraag afwijzen. Niet gekozen: een afwijzing gaat over de aanvraag zelf, en vraagt dus een beoordeling die er niet is.
 - Concept-case V-I28.
+
+## Aanvulling 2026-12-26: wat er na de toekenning te doen is
+
+- Besloten door Matthijs op 2026-12-26: de consulent mag een taak zelf afhandelen, met een vaste toelichting, maar alleen als er niets terug te vorderen is.
+- [P] **Een taak na het besluit staat nergens opgeslagen.** Ze volgt uit de feiten, zoals bij de Wmo (ADR-0029). `terugvordering beoordelen` gaat alleen weg met een besluit uit de reeks.
+- [P] **Een andere taak handelt de consulent af, met een toelichting die niemand later wijzigt.** Dat staat in een eigen tabel, `inkomensafhandeling`: hoogstens één rij per feit, die niemand wijzigt of verwijdert (migratie
+  0107). Zonder die rij blijft een zaak met een ingetrokken toevoeging altijd open, want sluiten kan pas als er geen taak openstaat (R-071).
+- [P] **Is er iets terug te vorderen, dan loopt het via een besluit**, ook als de gemeente ervan afziet. Afhandelen doet één persoon, en over geld van de gemeente beslissen er twee. Zolang het meeste dat
+  terug te vorderen is boven nul ligt, weigert het systeem daarom elke afhandeling bij die aanvraag.
+- [P] Alternatief: een taak verdwijnt zodra iemand haar bekijkt. Niet gekozen: dan is niet te zien wat ermee is gedaan.
+- [P] Een teruggave mag alleen naar nul als correctie van een eerdere: ze was er dan niet.
+- [Q] J17, jurist: wat de bijstand had moeten zijn als de gemeente bij de toekenning van haar beleid afweek.

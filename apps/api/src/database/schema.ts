@@ -71,6 +71,7 @@ export interface Schema {
   inkomen_open_werk: InkomenOpenWerkView;
   inkomensraadsbesluit: InkomensraadsbesluitTabel;
   inkomensmelding: InkomensmeldingTabel;
+  inkomensafhandeling: InkomensafhandelingTabel;
   inkomensaanvulling: InkomensaanvullingTabel;
   inkomensontvangst: InkomensontvangstTabel;
   inkomensbeoordeling: InkomensbeoordelingTabel;
@@ -430,7 +431,7 @@ export interface InkomensaanvraagTabel {
 export interface InkomensfeitTabel {
   aanvraag: ColumnType<string, string, never>;
   volgnummer: ColumnType<number, number, never>;
-  /** eigen bijdrage | inkomen | vermogen | leefvorm */
+  /** eigen bijdrage | inkomen | vermogen | leefvorm; na een toekenning ook teruggave | toevoeging ingetrokken (migratie 0107) */
   soort: ColumnType<string, string, never>;
   /** In centen. Nooit loggen (R-072). */
   bedrag: ColumnType<number | null, number | null, never>;
@@ -439,6 +440,12 @@ export interface InkomensfeitTabel {
   leefvorm: ColumnType<string | null, string | null, never>;
   /** Alleen bij een inkomen: het gemiddelde van drie maanden vanaf `geldt_vanaf` (migratie 0093). */
   over_drie_maanden: ColumnType<boolean, boolean | undefined, never>;
+  /** Alleen bij een teruggave: Raad | advocaat (migratie 0107). */
+  betaald_door: ColumnType<string | null, string | null | undefined, never>;
+  /** Alleen bij een teruggave: het stuk dat haar laat zien, in vrije tekst over een inwoner. Nooit loggen (R-072). */
+  stuk: ColumnType<string | null, string | null | undefined, never>;
+  /** Alleen bij een ingetrokken toevoeging (B-077 art. 33, 34a en 34g). */
+  intrekkingsreden: ColumnType<string | null, string | null | undefined, never>;
   geldt_vanaf: ColumnType<string, string, never>;
   bekend_op: ColumnType<string, string, never>;
   vervangt: ColumnType<number | null, number | null, never>;
@@ -747,6 +754,18 @@ export interface InkomensmeldingTabel {
   volgnummer: ColumnType<number, number, never>;
   gemeld_op: ColumnType<string, string, never>;
   reden: ColumnType<string, string, never>;
+  /** Intern ID van de inkomensconsulent. */
+  actor: ColumnType<string, string, never>;
+  tijdstip: ColumnType<Date, string, never>;
+}
+
+/** Wat de consulent met een feit van na de toekenning deed (migratie 0107, R-070); hoogstens één per feit. */
+export interface InkomensafhandelingTabel {
+  aanvraag: ColumnType<string, string, never>;
+  /** Het volgnummer van het feit. */
+  feit: ColumnType<number, number, never>;
+  /** Vrije tekst over een inwoner. Nooit loggen (R-072). */
+  toelichting: ColumnType<string, string, never>;
   /** Intern ID van de inkomensconsulent. */
   actor: ColumnType<string, string, never>;
   tijdstip: ColumnType<Date, string, never>;

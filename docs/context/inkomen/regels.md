@@ -323,14 +323,20 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - Bij een teruggave staat ook wie betaalde, de Raad of de advocaat, en welk stuk dat laat zien. De toekenningsbrief vraagt de inwoner elke wijziging door de Raad te melden [P] (U2).
   - Het systeem rekent opnieuw met de nieuwe eigen bijdrage en verder **dezelfde** invoer, parameters en regelversie als toen. Het verschil is het meeste dat
     terug te vorderen is, en nooit meer dan de inwoner werkelijk terugkreeg [P]. Alle terugvorderingen samen zijn nooit hoger dan de toekenning.
+  - Week de gemeente bij de toekenning af van haar beleid, dan blijft bij het opnieuw rekenen het deel dat de inwoner zelf betaalt in euro's gelijk [P] (J17).
+  - Dit kan alleen na een vastgestelde toekenning, en alleen de consulent van de aanvraag legt het vast. Een correctie wijst een feit van na het besluit aan: waar het besluit op rust, verandert niet
+    meer [P].
   - Pas als vaststaat dat de inwoner het geld terugkreeg, kan er een besluit `terugvordering` komen. De consulent weegt de gevolgen en motiveert die weging.
+  - Het systeem noemt wat er te doen is, en volgt daarbij altijd de feiten [P]: `terugvordering beoordelen` (de inwoner kreeg geld terug), `teruggave nagaan` (de eigen bijdrage is lager, en van
+    teruggekregen geld is nog niet alles bekend), `eigen bijdrage hoger` en `toevoeging ingetrokken`. De eerste gaat alleen weg met een besluit. De andere handelt de consulent af, met een toelichting die
+    niemand later wijzigt. Dat kan alleen als er niets terug te vorderen is; anders komt er eerst een besluit, ook als de gemeente ervan afziet (akkoord van Matthijs op 2026-12-26). Komt er daarna een nieuw feit bij, dan kan er opnieuw iets te doen zijn.
   - Het eerste besluit, zijn berekening en de betaling blijven ongewijzigd staan. Het verschil is een eigen regel.
   - Heeft de inwoner de eigen bijdrage nooit betaald, dan is er geen teruggave en past deze grond niet. Het systeem biedt dan geen terugvordering aan; er komt een taak voor een mens [P].
   - Wordt de toevoeging ingetrokken, dan is dat een feit met twee data en een reden, en een taak voor een mens. Er volgt nooit vanzelf een terugvordering [P] (J12; ADR-0047, aanvulling
     2026-12-26).
   - Innen, verrekenen en een betalingsregeling zitten niet in deze route. Verrekenen vraagt altijd een wettelijke grondslag (B-007 art. 4:93 [F]).
   - Wordt de eigen bijdrage hoger, dan is dat een nieuwe aanvraag [P]. Het bewijs is dan het besluit van de Raad na hercontrole (J11).
-- Open vragen: J10 (terugvordering zonder herziening), J11 (hogere eigen bijdrage), J12 (intrekken van de toevoeging), J14, J15, U2, U6.
+- Open vragen: J10 (terugvordering zonder herziening), J11 (hogere eigen bijdrage), J12 (intrekken van de toevoeging), J14, J15, J17, U2, U6.
 - Concept-cases: V-I8, V-I18, V-I26.
 
 ## R-071 Sluiten en bewaren

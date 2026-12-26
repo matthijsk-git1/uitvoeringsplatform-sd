@@ -21,6 +21,7 @@ export const bijstandszaak: Bijstandszaak = {
   buitenDeRoute: [],
   besluit: 'geen concept',
   rekeningnummerNodig: false,
+  vervolgNodig: false,
   inwoner: { naam: 'Nora Synthetisch', leeftijd: 34 },
   antwoorden: {
     leefvorm: 'alleen',

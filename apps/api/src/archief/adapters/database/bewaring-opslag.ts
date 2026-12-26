@@ -54,6 +54,7 @@ export const GEEN_ZAAK = [
   'inkomensbericht',
   'inkomensteam',
   'inkomensfeit',
+  'inkomensafhandeling',
   'inkomensmelding',
   'inkomensaanvulling',
   'inkomensbeoordeling',

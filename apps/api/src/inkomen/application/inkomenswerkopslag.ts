@@ -142,6 +142,13 @@ export interface EerdereMelding {
   readonly reden: string;
 }
 
+/** De consulent handelde een feit van na de toekenning af. De toelichting is vrije tekst over een inwoner: nooit loggen. */
+export interface Afhandeling {
+  readonly toelichting: string;
+  /** ISO-tijdstip. */
+  readonly tijdstip: string;
+}
+
 /** Wie iets over een aanvraag vastlegt, en wanneer (ISO). */
 export interface Vastgelegd {
   readonly aanvraag: string;
@@ -213,7 +220,12 @@ export interface Inkomenswerkopslag extends Aanvullingenlezer, Betalingopslag {
   voegInkomensaanbiedingToe(aanbieding: Vastgelegd & Inkomensaanbieding): Promise<void>;
   /** De aanvragen waarvan dit besluit ooit is aangeboden en nog niet is vastgesteld. */
   aanvragenMetAanbieding(volgnummer: number): Promise<readonly AanvraagMetToewijzing[]>;
-  heeftBesluit(aanvraag: string): Promise<boolean>;
+  /** Het laatste feit waar het eerste besluit op rust, of undefined als er nog geen besluit is. Alles daarna is van na het besluit (R-070). */
+  feitBijBesluit(aanvraag: string): Promise<number | undefined>;
+  /** Per feit wat de consulent ermee deed (R-070). */
+  afhandelingen(aanvraag: string): Promise<ReadonlyMap<number, Afhandeling>>;
+  /** Hoogstens één keer per feit. */
+  voegAfhandelingToe(vastgelegd: Vastgelegd, feit: number, toelichting: string): Promise<void>;
   /** Een nummer dat deze gemeente nog nooit in een kenmerk gebruikte, ook niet na een herstel (ADR-0047). */
   volgendKenmerknummer(): Promise<number>;
   voegInkomensbesluitToe(besluit: Vastgelegd & NieuwInkomensbesluit): Promise<void>;

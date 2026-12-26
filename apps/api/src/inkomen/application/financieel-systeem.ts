@@ -18,9 +18,21 @@ export interface Systeemantwoord {
   readonly reden: Weigerreden | null;
 }
 
+/** Een opdracht zoals het financiële systeem haar ontving, met alle standen tot nu toe. */
+export interface OntvangenBetaling extends AanTeBiedenBetaling {
+  /** ISO-tijdstip. */
+  readonly ontvangenOp: string;
+  readonly standen: readonly Systeemantwoord[];
+}
+
 export interface FinancieelSysteem {
   /** Alle standen van deze opdracht tot nu toe, op volgorde. Leeg als het systeem haar niet kent. */
   vraagNa(gemeente: GemeenteId, kenmerk: string): Promise<readonly Systeemantwoord[]>;
+  /**
+   * Elke opdracht van deze gemeente die het systeem sinds dit moment ontving, of ooit als `sinds` null is; elk kenmerk één keer. [Q] F2: of het pakket van een
+   * gemeente zo'n lijst kan geven, is niet bekend.
+   */
+  ontvangenSinds(gemeente: GemeenteId, sinds: string | null): Promise<readonly OntvangenBetaling[]>;
   /** Biedt de opdracht aan. Het antwoord is hetzelfde als van `vraagNa`, direct erna. */
   biedAan(gemeente: GemeenteId, betaling: AanTeBiedenBetaling): Promise<readonly Systeemantwoord[]>;
 }

@@ -11,6 +11,7 @@ import {
   type Betaalopdracht,
   type Betaalpoging,
   type Betaalstop,
+  type GevondenBetaling,
   isAangeboden,
   type Vergelijkuitkomst,
 } from '../domain/betaling.js';
@@ -118,6 +119,8 @@ export class GeheugenInkomenswerk implements Inkomenswerktransacties {
   betaalstops: Betaalstop[] = [];
   /** Per kenmerk wat het betaalproces na de laatste stop vond. */
   vergelijkingen: Record<string, Vergelijkuitkomst> = {};
+  /** Wat het betaalproces in het financiële systeem vond, op volgorde van ontvangst. */
+  gevonden: GevondenBetaling[] = [];
   nagegaan: (Naherstelhandeling & { readonly kenmerk: string })[] = [];
   hervattingen: Naherstelhandeling[] = [];
   /** Het laatste nummer uit de reeks; een mislukte transactie geeft het niet terug. */
@@ -163,6 +166,8 @@ export class GeheugenInkomenswerk implements Inkomenswerktransacties {
       betaalbeslissingen: [...this.betaalbeslissingen],
       betaalstops: [...this.betaalstops],
       nagegaan: [...this.nagegaan],
+      gevonden: [...this.gevonden],
+      betaalverloop: { ...this.betaalverloop },
       hervattingen: [...this.hervattingen],
       audit: [...this.audit],
     };
@@ -500,7 +505,7 @@ export class GeheugenInkomenswerk implements Inkomenswerktransacties {
       vergrendelBetaalstop: () => vergrendel('betaalstop'),
       betaalstop: async () => {
         const laatste = this.betaalstops.at(-1);
-        return laatste && { ...laatste, journaalBekend: this.betaalstops.every((s) => s.journaalBekend) };
+        return laatste && { ...laatste, betalingenBekend: this.betaalstops.every((s) => s.betalingenBekend) };
       },
       betalingenNaHerstel: async () =>
         this.betaalopdrachten
@@ -517,6 +522,34 @@ export class GeheugenInkomenswerk implements Inkomenswerktransacties {
               opdracht.systeemstand === null ||
               opdracht.systeemstand === 'aangenomen',
           ),
+      gevondenBetalingen: async () => this.gevonden,
+      aanvragenMetRekeningnummer: async (nummers) =>
+        this.aanvragen
+          .filter(({ aanvraag }) => vanHier(aanvraag.id))
+          .map(({ aanvraag: { id, zaaknummer, datumVanOntvangst } }) => ({
+            aanvraag: id,
+            zaaknummer,
+            datumVanOntvangst,
+            rekeningnummer: this.rekeningen[id] ?? REKENING_VAN_NORA,
+          }))
+          .filter((a) => nummers.includes(a.rekeningnummer)),
+      aanvraagMetZaaknummer: async (zaaknummer) =>
+        this.aanvragen.find(({ aanvraag }) => vanHier(aanvraag.id) && aanvraag.zaaknummer === zaaknummer)?.aanvraag.id,
+      // Zoals de trigger `gevonden_betaling_verwerk` van migratie 0106.
+      voegUitkomstToe: async ({ kenmerk, aanvraag, actor, tijdstip }) => {
+        eis('betaalstop');
+        const betaling = this.gevonden.find((g) => g.kenmerk === kenmerk);
+        if (betaling === undefined) throw new Error('geen gevonden betaling');
+        this.gevonden = this.gevonden.map((g) => (g === betaling ? { ...g, uitkomst: { aanvraag } } : g));
+        if (aanvraag === null) return;
+        eis(aanvraag);
+        const oud = this.betaalopdrachten.find((o) => o.aanvraag === aanvraag && !this.#isVervangen(o));
+        const { naam, bedrag, rekeningnummer, ontvangenOp, stand } = betaling;
+        const bij = { kenmerk, aanvraag, besluit: oud?.besluit ?? 1, vervangt: oud?.kenmerk ?? null };
+        this.betaalopdrachten.push({ ...bij, naam, bedrag, rekeningnummer, actor: 'betaler', tijdstip: ontvangenOp });
+        this.betaalverloop[kenmerk] = { pogingen: [], systeemstand: stand, weigerreden: null };
+        this.nagegaan.push({ stop: this.betaalstops.at(-1)?.id ?? '', kenmerk, actor, tijdstip });
+      },
       voegNagegaanToe: async (nagegaan) => {
         eis('betaalstop');
         this.nagegaan.push(nagegaan);

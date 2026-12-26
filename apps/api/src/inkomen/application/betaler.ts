@@ -15,6 +15,7 @@ import {
   type AanTeBiedenBetaling,
   type FinancieelSysteem,
   GeenAntwoordVanFinancieelSysteem,
+  type OntvangenBetaling,
   type Systeemantwoord,
 } from './financieel-systeem.js';
 
@@ -28,6 +29,9 @@ import {
 // Na een herstel uit een back-up staat het betalen stil tot een mens het weer aanzet (migratie 0105). Stap 1 gaat door: elke opdracht zonder eindstand wordt één keer
 // nagevraagd, ook een die nooit is aangeboden, en het proces legt vast wat daaruit kwam. Zo ziet een mens wat het financiële systeem weet voordat hij het
 // betalen weer aanzet.
+//
+// Kende de database de back-up niet, dan staat hier niets over de betalingen van daarna. Het proces leest ze dan eerst uit het financiële systeem (migratie 0106).
+// Een mens zegt bij welke aanvraag elke gevonden betaling hoort.
 //
 // Geeft het systeem geen antwoord, dan stopt de ronde voor deze gemeente: anders krijgt bij een storing elke opdracht een poging zonder uitkomst. Een andere fout
 // bij één opdracht houdt de rest niet op.
@@ -68,6 +72,13 @@ export interface NieuwBetaalantwoord {
   readonly tijdstip: string;
 }
 
+/** Een stop waarbij niemand weet wat er na de back-up is betaald. */
+export interface TeLezenLijst {
+  readonly stop: string;
+  /** Het laatste moment dat de back-up kent; ISO-tijdstip, of null. */
+  readonly sinds: string | null;
+}
+
 /** Eén transactie op de database van de gemeente, met de rol betaler_<gemeente>. */
 export interface Betaaltransactie {
   betaling(kenmerk: string): Promise<OpenBetaling | undefined>;
@@ -76,13 +87,22 @@ export interface Betaaltransactie {
   voegPogingToe(poging: { kenmerk: string; nummer: number; rekening: number; tijdstip: string }): Promise<void>;
   voegAntwoordToe(antwoord: NieuwBetaalantwoord): Promise<void>;
   voegVergelijkingToe(vergelijking: NieuweVergelijking): Promise<void>;
+  lijstTeLezen(): Promise<TeLezenLijst | undefined>;
+  /** Elk kenmerk dat deze database kent. */
+  bekendeKenmerken(): Promise<ReadonlySet<string>>;
+  /** De opdrachten die deze database niet kende. Daarna is de lijst bij deze stop gelezen. */
+  voegLijstToe(lijst: {
+    readonly stop: string;
+    readonly tijdstip: string;
+    readonly gevonden: readonly OntvangenBetaling[];
+  }): Promise<void>;
   schrijfAudit(regel: AuditRegel): Promise<void>;
 }
 
 export interface Betaleropslag {
   /** Wat is vrijgegeven, al eens aangeboden of na een herstel nog te vergelijken, zonder wat is geweigerd, teruggeboekt of vóór `uitgevoerdSinds` uitgevoerd. Het langst geleden vrijgegeven eerst. */
   open(gemeente: GemeenteId, uitgevoerdSinds: string): Promise<readonly OpenBetaling[]>;
-  /** Doet `werk` als niemand anders met deze opdracht bezig is. Het werk opent zelf zijn transacties. */
+  /** Doet `werk` als niemand anders met deze opdracht, of met de lijst, bezig is. Het werk opent zelf zijn transacties. */
   metSlot(gemeente: GemeenteId, kenmerk: string, werk: () => Promise<void>): Promise<void>;
   binnen<T>(gemeente: GemeenteId, werk: (transactie: Betaaltransactie) => Promise<T>): Promise<T>;
 }
@@ -92,6 +112,8 @@ export interface Betaalverslag {
   readonly aangeboden: number;
   /** Aangeboden zonder antwoord. */
   readonly onbekend: number;
+  /** Betalingen van na de back-up die deze database niet kende (V-I21). */
+  readonly gevonden: number;
   /** Nieuwe standen die bij navragen bleken. */
   readonly bijgewerkt: number;
   /** Eerder aangeboden, en het financiële systeem kent haar niet: een mens moet beslissen. */
@@ -111,6 +133,9 @@ export class AntwoordKloptNiet extends Error {
 }
 
 const DAG_MS = 86_400_000;
+/** [A] De klok van het financiële systeem kan anders lopen dan die van de database. Een dag eerder kost niets: wat al bekend is, slaat het proces over. */
+const SPELING_MS = DAG_MS;
+const LIJST = 'lijst';
 
 export interface Betalerinstellingen {
   /** Zo lang wacht het proces met opnieuw navragen naar een opdracht die al is aangeboden. */
@@ -141,7 +166,15 @@ export class Betaler {
     naElk: () => Promise<void> = () => Promise.resolve(),
     stoppen: () => boolean = () => false,
   ): Promise<Betaalverslag> {
-    const telling = { aangeboden: 0, onbekend: 0, bijgewerkt: 0, nietBekend: 0 };
+    const telling = { aangeboden: 0, onbekend: 0, bijgewerkt: 0, nietBekend: 0, gevonden: 0 };
+    try {
+      await this.#opslag.metSlot(gemeente, LIJST, async () => {
+        telling.gevonden = await this.#leesLijst(gemeente, nu);
+      });
+    } catch (fout) {
+      if (!(fout instanceof GeenAntwoordVanFinancieelSysteem)) throw fout;
+      return { ...telling, geenAntwoord: true, onverwacht: [] };
+    }
     const onverwacht: { kenmerk: string; fout: unknown }[] = [];
     const uitgevoerdSinds = new Date(Date.parse(nu()) - NAVRAGEN_NA_UITVOERING_DAGEN * DAG_MS).toISOString();
     for (const betaling of await this.#opslag.open(gemeente, uitgevoerdSinds)) {
@@ -164,6 +197,25 @@ export class Betaler {
       if (geenAntwoord) return { ...telling, geenAntwoord, onverwacht };
     }
     return { ...telling, geenAntwoord: false, onverwacht };
+  }
+
+  /** Alleen na een herstel van een database die de back-up niet kende. Geeft het aantal betalingen dat hier niet bekend was. */
+  async #leesLijst(gemeente: GemeenteId, nu: () => string): Promise<number> {
+    let gevonden = 0;
+    for (;;) {
+      const lijst = await this.#opslag.binnen(gemeente, (t) => t.lijstTeLezen());
+      if (lijst === undefined) return gevonden;
+      const { stop, sinds } = lijst;
+      const vanaf = sinds === null ? null : new Date(Date.parse(sinds) - SPELING_MS).toISOString();
+      const ontvangen = await this.#systeem.ontvangenSinds(gemeente, vanaf);
+      gevonden += await this.#opslag.binnen(gemeente, async (t) => {
+        const bekend = await t.bekendeKenmerken();
+        const nieuw = ontvangen.filter(({ kenmerk }) => !bekend.has(kenmerk));
+        await t.voegLijstToe({ stop, tijdstip: nu(), gevonden: nieuw });
+        for (const { kenmerk } of nieuw) await t.schrijfAudit(auditregel('gevonden na een herstel', kenmerk));
+        return nieuw.length;
+      });
+    }
   }
 
   /** Een nieuwe opdracht altijd, en ook wat na een herstel nog moet worden vergeleken; verder pas na de wachttijd. */

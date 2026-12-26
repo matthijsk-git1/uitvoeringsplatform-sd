@@ -82,11 +82,25 @@ export interface BetalingNaHerstel {
   readonly nagegaan: boolean;
 }
 
+/** Een opdracht die het financiële systeem na de back-up ontving, en die deze database niet kende (V-I21). */
+export interface GevondenBetaling {
+  readonly kenmerk: string;
+  readonly naam: string;
+  readonly rekeningnummer: Rekeningnummer;
+  readonly bedrag: Centen;
+  /** Wanneer het financiële systeem haar ontving; ISO-tijdstip. */
+  readonly ontvangenOp: string;
+  /** Hoe het ermee stond toen het betaalproces de lijst las. */
+  readonly stand: Systeemstand;
+  /** Null zolang niemand zei bij welke aanvraag ze hoort. `aanvraag` is null als die er niet meer is. */
+  readonly uitkomst: { readonly aanvraag: string | null } | null;
+}
+
 /** Het betalen van een gemeente staat stil sinds een herstel (ADR-0049). */
 export interface Betaalstop {
   readonly id: string;
-  /** Onwaar als de database de back-up niet kende: dan weet hier niemand wat er na de back-up is betaald. */
-  readonly journaalBekend: boolean;
+  /** Onwaar als de database de back-up niet kende, en het betaalproces de betalingen van daarna nog niet uit het financiële systeem las. */
+  readonly betalingenBekend: boolean;
   /** Het laatste moment dat de back-up kent; null als dat er niet is. */
   readonly sinds: string | null;
   readonly begonnenOp: string;
@@ -97,14 +111,33 @@ export const nogTeVergelijken = ({ opdracht, vergelijking }: BetalingNaHerstel):
   vergelijking === null && !EINDSTANDEN.includes(opdracht.systeemstand);
 export const nogNaTeGaan = ({ opdracht, nagegaan }: BetalingNaHerstel): boolean => opdracht.zonderBesluit && !nagegaan;
 
-/** Waarom het betalen na een herstel nog niet aan kan, of null. De database toetst dit ook (migratie 0105). */
+/** Waarom het betalen na een herstel nog niet aan kan, of null. De database toetst dit ook (migraties 0105 en 0106). */
 export function redenNietHervatten(
-  { journaalBekend }: Betaalstop,
+  { betalingenBekend }: Betaalstop,
   betalingen: readonly BetalingNaHerstel[],
-): 'betalingen niet bekend' | 'nog niet vergeleken' | 'betalingen nog nagaan' | null {
-  if (!journaalBekend) return 'betalingen niet bekend';
+  gevonden: readonly GevondenBetaling[],
+): 'betalingen niet bekend' | 'betalingen nog koppelen' | 'nog niet vergeleken' | 'betalingen nog nagaan' | null {
+  if (!betalingenBekend) return 'betalingen niet bekend';
+  if (gevonden.some(({ uitkomst }) => uitkomst === null)) return 'betalingen nog koppelen';
   if (betalingen.some(nogTeVergelijken)) return 'nog niet vergeleken';
   return betalingen.some(nogNaTeGaan) ? 'betalingen nog nagaan' : null;
+}
+
+/**
+ * Waarom een gevonden betaling nu niet bij een aanvraag kan, of null. `eerder` is de laatste opdracht van die aanvraag. De gevonden betaling komt daarvoor in de plaats:
+ * alleen als er met die zeker niets is betaald. Is ze nooit aangeboden, dan hoort ze bij een besluit dat na het herstel opnieuw is genomen. De database toetst dit ook
+ * (migratie 0106).
+ */
+export function redenNietKoppelen(
+  eerder: Pick<Betaalopdracht, 'pogingen' | 'systeemstand' | 'weigerreden'> | undefined,
+  vergelijking: Vergelijkuitkomst | null,
+): 'nog niet vergeleken' | 'heeft al een betaling' | null {
+  if (eerder === undefined) return null;
+  const { systeemstand, weigerreden } = eerder;
+  if (systeemstand === 'teruggeboekt' || (systeemstand === 'geweigerd' && weigerreden === 'rekeningnummer'))
+    return null;
+  if (isAangeboden(eerder)) return 'heeft al een betaling';
+  return vergelijking === null ? 'nog niet vergeleken' : null;
 }
 
 /**

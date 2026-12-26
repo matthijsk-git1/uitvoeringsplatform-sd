@@ -199,7 +199,7 @@ en het beleid op het beheerscherm Inrichting komen met I10; tot dan staan ze bij
   beheerscherm Inrichting. 6f: een aanvraag niet behandelen als gevraagde stukken uitbleven (ADR-0047, aanvulling 2026-12-26); 6g: het commando dat elke bewaarde berekening narekent.
 - I7 bestaat ook uit delen [P]: 7a de betaalopdracht klaarzetten en vrijgeven, in de API; 7b het proces `betaler` met het nagebootste financiële systeem; 7c één vervangende opdracht na `teruggeboekt` of
   `geweigerd`, met een ander rekeningnummer; 7d de betaalstop na een herstel, in twee pull requests: eerst stilleggen, nagaan en weer
-  aanzetten, dan de lijst van het financiële systeem als de hele database weg was; 7e de schermen. 7b komt in drie pull requests: eerst het journaal van poging, antwoord en beslissing, dan het
+  aanzetten, dan de lijst van het financiële systeem als de hele database weg was (gebouwd); 7e de schermen. 7b komt in drie pull requests: eerst het journaal van poging, antwoord en beslissing, dan het
   proces met zijn databaserol en het nagebootste systeem, en daarna hetzelfde in het cluster.
 - De bouw rust op de voorstellen in [`open-vragen.md`](../context/inkomen/open-vragen.md). Ze gelden als keuze voor het ontwerp. Een jurist en een uitkeringsadministrateur
   hebben ze nog niet bevestigd; dat moet vóór gebruik met echte gegevens.

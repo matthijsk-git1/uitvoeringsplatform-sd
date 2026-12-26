@@ -95,6 +95,12 @@ export interface Schema {
   betaling_nagegaan: BetalingNagegaanTabel;
   betaalhervatting: BetaalhervattingTabel;
   betaling_bij_besluit: BetalingBijBesluitView;
+  betaallijst: BetaallijstTabel;
+  gevonden_betaling: GevondenBetalingTabel;
+  gevonden_betaling_uitkomst: GevondenBetalingUitkomstTabel;
+  betaling_zonder_aanvraag: BetalingZonderAanvraagView;
+  betaallijst_te_lezen: BetaallijstTeLezenView;
+  bekend_betaalkenmerk: BekendBetaalkenmerkView;
   betaling_voor_betaler: BetalingVoorBetalerView;
   betaling_om_aan_te_bieden: BetalingOmAanTeBiedenView;
   draagkrachtperiode: DraagkrachtperiodeTabel;
@@ -575,6 +581,53 @@ export interface BetaalhervattingTabel {
   actor: ColumnType<string, string, never>;
   rol: ColumnType<string, string, never>;
   tijdstip: ColumnType<Date, string, never>;
+}
+
+/** Het betaalproces las bij deze stop welke opdrachten het financiële systeem sinds de back-up ontving (migratie 0106, ADR-0049). */
+export interface BetaallijstTabel {
+  stop: ColumnType<string, string, never>;
+  tijdstip: ColumnType<Date, string, never>;
+}
+
+/** Een opdracht in die lijst die deze database niet kende (migratie 0106). Nooit loggen (R-072). */
+export interface GevondenBetalingTabel {
+  kenmerk: ColumnType<string, string, never>;
+  stop: ColumnType<string, string, never>;
+  naam: ColumnType<string, string, never>;
+  rekeningnummer: ColumnType<string, string, never>;
+  /** In centen. */
+  bedrag: ColumnType<number, number, never>;
+  /** Wanneer het financiële systeem haar ontving. */
+  ontvangen_op: ColumnType<Date, string, never>;
+  /** Alle standen tot het lezen, op volgorde. */
+  standen: ColumnType<string[], string[], never>;
+  reden: ColumnType<string | null, string | null, never>;
+}
+
+/** Van welke aanvraag een gevonden betaling is, of null als die er niet meer is (migratie 0106). */
+export interface GevondenBetalingUitkomstTabel {
+  kenmerk: ColumnType<string, string, never>;
+  aanvraag: ColumnType<string | null, string | null, never>;
+  actor: ColumnType<string, string, never>;
+  rol: ColumnType<string, string, never>;
+  tijdstip: ColumnType<Date, string, never>;
+}
+
+/** Een gevonden betaling die niet bij een aanvraag staat, terwijl het geld bij de inwoner kan zijn (migratie 0106); een view. */
+export interface BetalingZonderAanvraagView {
+  kenmerk: ColumnType<string, never, never>;
+  rekeningnummer: ColumnType<string, never, never>;
+}
+
+/** De stops waarbij het betaalproces de lijst nog moet lezen (migratie 0106); een view. */
+export interface BetaallijstTeLezenView {
+  stop: ColumnType<string, never, never>;
+  sinds: ColumnType<Date | null, never, never>;
+}
+
+/** Elk kenmerk dat deze database kent (migratie 0106); een view voor het betaalproces. */
+export interface BekendBetaalkenmerkView {
+  kenmerk: ColumnType<string, never, never>;
 }
 
 /** Het rekeningnummer bij een aanvraag; het hoogste volgnummer geldt (migratie 0089). Nooit loggen (R-072). */

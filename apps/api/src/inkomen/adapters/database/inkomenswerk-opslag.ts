@@ -24,9 +24,12 @@ import { uitLijst } from './uit-lijst.js';
 import { leesAanvullingen, schrijfAanvulverzoek } from './aanvulling-opslag.js';
 import { heeftBesluit, schrijfBekendmaking } from './bekendmaking-opslag.js';
 import {
+  leesAanvraagMetZaaknummer,
+  leesAanvragenMetRekeningnummer,
   leesBetaalopdrachten,
   leesBetaalstop,
   leesBetalingenNaHerstel,
+  leesGevondenBetalingen,
   schrijfHervattingen,
   schrijfNagegaan,
   leesGeweigerdeRekeningnummers,
@@ -35,6 +38,7 @@ import {
   schrijfBetaalopdracht,
   schrijfBetaalrekening,
   schrijfBetaalvrijgave,
+  schrijfUitkomst,
   schrijfInkomensrekening,
 } from './betaling-opslag.js';
 import { leesBerekening, schrijfBerekening } from './berekening-opslag.js';
@@ -311,6 +315,10 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Inkomenswerko
     vergrendelBetaalstop: () => vergrendel('betaalstop'),
     betaalstop: () => leesBetaalstop(trx),
     betalingenNaHerstel: (stop) => leesBetalingenNaHerstel(trx, stop),
+    gevondenBetalingen: () => leesGevondenBetalingen(trx),
+    aanvragenMetRekeningnummer: (nummers) => leesAanvragenMetRekeningnummer(trx, nummers),
+    aanvraagMetZaaknummer: (zaaknummer) => leesAanvraagMetZaaknummer(trx, zaaknummer),
+    voegUitkomstToe: (uitkomst) => schrijfUitkomst(trx, uitkomst),
     voegNagegaanToe: (nagegaan) => schrijfNagegaan(trx, nagegaan),
     hervatBetalen: (door) => schrijfHervattingen(trx, door),
     parameters: () => leesParameters(trx),

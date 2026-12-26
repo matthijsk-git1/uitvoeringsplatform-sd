@@ -385,9 +385,12 @@ Verdelen, oppakken en openen (R-072 van inkomen, ADR-0050; migratie 0092). Dezel
   later (`opnieuwVanaf`); anders 409 met `niet opnieuw aan te bieden` of `nog te vroeg om opnieuw aan te bieden`. 422 en 404 zoals bij het vrijgeven; een auditregel. Migratie 0102)
 - `GET /inkomen/betaalstop` (rol `uitkeringsadministrateur`: `stil` is null als het betalen loopt. Na een herstel uit een back-up: de `stop`, `begonnenOp`, `sinds` (het laatste moment in de back-up), `wachtOp` (waarom het
   betalen nog niet aan kan, of null) en per betaling het `kenmerk`, de `naam`, het `rekeningnummer`, het `bedrag`, de `stand`, de `vergelijking` met het financiële systeem, `zonderBesluit` en `nagegaan`; een
-  auditregel per betaling. Migratie 0105, ADR-0049)
+  auditregel per betaling. Was de hele database weg, dan ook `gevonden`: per betaling die alleen het financiële systeem nog kende het `kenmerk`, de `naam`, het `rekeningnummer`, het `bedrag`, `ontvangenOp`, de
+  `stand`, de `uitkomst` (`aanvraag`, `geen aanvraag` of null) en `mogelijk`: het zaaknummer en de datum van ontvangst van aanvragen met dit rekeningnummer, elk met een auditregel. Migraties 0105 en 0106, ADR-0049)
+- `POST /inkomen/betaalstop/:stop/gevonden/:kenmerk` met `{ zaaknummer }` (bij welke aanvraag een gevonden betaling hoort, of null als die er niet meer is. 409 met `zaaknummer onbekend`, `andere inwoner`,
+  `eerst de oudere betaling`, `nog niet vergeleken`, `heeft al een betaling`, `niets na te gaan` of `betalen staat niet stil`; een auditregel bij de betaling, en een bij de aanvraag)
 - `POST /inkomen/betaalstop/:stop/betalingen/:kenmerk/nagegaan` (een betaling zonder besluit is uitgezocht. 409 met `niets na te gaan` of `betalen staat niet stil`; een auditregel)
-- `POST /inkomen/betaalstop/:stop/hervatten` (zet het betalen weer aan. 409 met `nog niet vergeleken`, `betalingen nog nagaan`, `betalingen niet bekend` of `betalen staat niet stil`; een auditregel)
+- `POST /inkomen/betaalstop/:stop/hervatten` (zet het betalen weer aan. 409 met `betalingen nog koppelen`, `nog niet vergeleken`, `betalingen nog nagaan`, `betalingen niet bekend` of `betalen staat niet stil`; een auditregel)
 
 Een feit en een raadsbesluit dragen ook `gezien` (het hoogste volgnummer op het scherm), `bekendOp` en `vervangt` (bij een correctie het volgnummer dat niet klopte, anders null). Schrijven
 bij de beoordeling geeft de hele beoordeling terug, zoals `GET` (migratie 0093). 409 met `nog niet opgepakt`, `buiten de route`, `beoordeling veranderd`, `feiten veranderd`, `aanvulling al gevraagd` of `besluit vastgesteld`, en bij rekenen met `beoordeling niet klaar`, `berekening veranderd`, `uitkomst veranderd` of wat er ontbreekt; 422 met de `reden`

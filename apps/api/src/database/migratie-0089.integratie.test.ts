@@ -20,6 +20,7 @@ import * as m0101 from './migraties/0101-inkomensbesluit-niet-behandelen.js';
 import * as m0102 from './migraties/0102-betaalpoging.js';
 import * as m0103 from './migraties/0103-betaler.js';
 import * as m0105 from './migraties/0105-betaalstop.js';
+import * as m0106 from './migraties/0106-gevonden-betaling.js';
 import type { InkomensaanvraagTabel, InkomensfeitTabel, InkomensrekeningTabel, Schema } from './schema.js';
 
 // Migratie 0089 (R-060 en R-062 van inkomen; ADR-0047, ADR-0050): de aanvraag, de feiten en het rekeningnummer. Als beheerrol in een transactie
@@ -240,6 +241,7 @@ describe('migratie 0089: de aanvraag bijzondere bijstand', () => {
       await m0089.up(trx);
       expect(await fout(trx, () => m0089.down(trx))).toContain('de tabellen gaan niet weg');
       await sql`truncate inkomensaanvraag, draagkrachtperiode, betaalopdracht cascade`.execute(trx);
+      await m0106.down(trx);
       await m0105.down(trx);
       await m0103.down(trx);
       await m0102.down(trx);

@@ -57,7 +57,7 @@ async function klop(): Promise<void> {
 }
 
 const aantallen = (v: Betaalverslag) =>
-  `aangeboden ${v.aangeboden}, onbekend ${v.onbekend}, bijgewerkt ${v.bijgewerkt}, niet bekend ${v.nietBekend}`;
+  `aangeboden ${v.aangeboden}, onbekend ${v.onbekend}, bijgewerkt ${v.bijgewerkt}, niet bekend ${v.nietBekend}, gevonden ${v.gevonden}`;
 
 await klop();
 log.info(
@@ -69,7 +69,8 @@ while (!stoppen) {
   for (const { gemeente } of configuratie.gemeenten) {
     try {
       const verslag = await betaler.ronde(gemeente, nuAlsTijdstip, klop, () => stoppen);
-      const iets = verslag.aangeboden + verslag.onbekend + verslag.bijgewerkt + verslag.nietBekend > 0;
+      const iets =
+        verslag.aangeboden + verslag.onbekend + verslag.bijgewerkt + verslag.nietBekend + verslag.gevonden > 0;
       if (eerste || iets) log.info(gemeente, `${eerste ? 'eerste ' : ''}ronde klaar (${aantallen(verslag)})`);
       if (verslag.geenAntwoord) {
         log.waarschuwing(gemeente, 'ronde gestopt: geen antwoord van het financiële systeem');

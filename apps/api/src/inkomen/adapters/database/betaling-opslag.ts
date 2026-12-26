@@ -2,10 +2,12 @@ import { sql, type Transaction } from 'kysely';
 import type { Schema } from '../../../database/schema.js';
 import { kalenderdatum } from '../../../kalender/domain/kalenderdatum.js';
 import type {
+  AanvraagMetRekeningnummer,
   NieuweBetaalbeslissing,
   NieuweBetaalopdracht,
   NieuweBetaalrekening,
   NieuweBetaalvrijgave,
+  NieuweGevondenUitkomst,
   Naherstelhandeling,
   NieuweInkomensrekening,
 } from '../../application/betalingopslag.js';
@@ -14,6 +16,7 @@ import {
   type Betaalrekening,
   type Betaalstop,
   type BetalingNaHerstel,
+  type GevondenBetaling,
   SYSTEEMSTANDEN,
   VERGELIJKUITKOMSTEN,
   WEIGERREDENEN,
@@ -22,7 +25,7 @@ import { centen } from '../../domain/centen.js';
 import { leesRekeningnummer, type Rekeningnummer } from '../../domain/rekeningnummer.js';
 import { uitLijst } from './uit-lijst.js';
 
-// Het betaaljournaal van Inkomen (migraties 0100, 0102, 0104 en 0105; R-069, ADR-0049). Alleen lezen en toevoegen. Een rekeningnummer komt nooit in een foutmelding.
+// Het betaaljournaal van Inkomen (migraties 0100, 0102 en 0104 tot en met 0106; R-069, ADR-0049). Alleen lezen en toevoegen. Een rekeningnummer komt nooit in een foutmelding.
 
 export function rekeningnummerUit(waarde: string): Rekeningnummer {
   const nummer = leesRekeningnummer(waarde);
@@ -110,10 +113,11 @@ const POGINGEN = sql<{ nummer: number; tijdstip: string; nietBekend: boolean; op
     'opnieuwBesloten', exists (select 1 from betaalbeslissing b where b.kenmerk = p.kenmerk and b.poging = p.nummer)) order by p.nummer)
   from betaalpoging p where p.kenmerk = o.kenmerk), '[]')`;
 
-/** Een andere betaling, zonder besluit, naar hetzelfde rekeningnummer. */
-const EERDER_BETAALD = sql<boolean>`exists (
+/** Een andere betaling, zonder besluit of zonder aanvraag, naar hetzelfde rekeningnummer. */
+const EERDER_BETAALD = sql<boolean>`(exists (
   select 1 from betaling_bij_besluit e join betaalrekening r on r.kenmerk = e.kenmerk
-  where e.zonder_besluit and e.kenmerk <> o.kenmerk and r.rekeningnummer = nu.rekeningnummer)`;
+  where e.zonder_besluit and e.kenmerk <> o.kenmerk and r.rekeningnummer = nu.rekeningnummer)
+  or exists (select 1 from betaling_zonder_aanvraag g where g.rekeningnummer = nu.rekeningnummer))`;
 
 /** Eén opdracht, de laatste van een aanvraag, alles wat nog niet is uitgevoerd of vervangen, of wat na een herstel op de lijst staat. Het langst geleden bekendgemaakt bovenaan; een opdracht zonder besluit helemaal bovenaan. */
 export async function leesBetaalopdrachten(
@@ -221,7 +225,8 @@ export async function leesBetaalstop(trx: Transaction<Schema>): Promise<Betaalst
   const open = await trx
     .selectFrom('betaalstop as s')
     .leftJoin('betaalhervatting as h', 'h.stop', 's.id')
-    .select(['s.id', 's.journaal_bekend', 's.sinds', 's.begonnen_op'])
+    .leftJoin('betaallijst as l', 'l.stop', 's.id')
+    .select(['s.id', 's.journaal_bekend', 's.sinds', 's.begonnen_op', 'l.stop as gelezen'])
     .where('h.stop', 'is', null)
     .orderBy('s.begonnen_op', 'desc')
     .orderBy('s.id', 'desc')
@@ -230,7 +235,7 @@ export async function leesBetaalstop(trx: Transaction<Schema>): Promise<Betaalst
   return (
     laatste && {
       id: laatste.id,
-      journaalBekend: open.every((s) => s.journaal_bekend),
+      betalingenBekend: open.every((s) => s.journaal_bekend || s.gelezen !== null),
       sinds: laatste.sinds?.toISOString() ?? null,
       begonnenOp: laatste.begonnen_op.toISOString(),
     }
@@ -253,6 +258,69 @@ export async function leesBetalingenNaHerstel(trx: Transaction<Schema>, stop: st
     vergelijking: uitkomsten.get(opdracht.kenmerk) ?? null,
     nagegaan: gedaan.has(opdracht.kenmerk),
   }));
+}
+
+export async function leesGevondenBetalingen(trx: Transaction<Schema>): Promise<GevondenBetaling[]> {
+  const rijen = await trx
+    .selectFrom('gevonden_betaling as g')
+    .leftJoin('betaalhervatting as h', 'h.stop', 'g.stop')
+    .leftJoin('gevonden_betaling_uitkomst as u', 'u.kenmerk', 'g.kenmerk')
+    .select(['g.kenmerk', 'g.naam', 'g.rekeningnummer', 'g.bedrag', 'g.ontvangen_op', 'g.standen'])
+    .select(['u.kenmerk as klaar', 'u.aanvraag'])
+    .where('h.stop', 'is', null)
+    .orderBy('g.ontvangen_op')
+    .orderBy('g.kenmerk')
+    .execute();
+  return rijen.map((rij) => ({
+    kenmerk: rij.kenmerk,
+    naam: rij.naam,
+    rekeningnummer: rekeningnummerUit(rij.rekeningnummer),
+    bedrag: centen(rij.bedrag),
+    ontvangenOp: rij.ontvangen_op.toISOString(),
+    stand: uitLijst(SYSTEEMSTANDEN, rij.standen.at(-1) ?? ''),
+    uitkomst: rij.klaar === null ? null : { aanvraag: rij.aanvraag },
+  }));
+}
+
+export async function leesAanvragenMetRekeningnummer(
+  trx: Transaction<Schema>,
+  nummers: readonly Rekeningnummer[],
+): Promise<AanvraagMetRekeningnummer[]> {
+  if (nummers.length === 0) return [];
+  const rijen = await trx
+    .selectFrom('inkomensrekening as r')
+    .innerJoin('inkomensaanvraag as a', 'a.id', 'r.aanvraag')
+    .select(['a.id', 'a.zaaknummer', 'a.datum_van_ontvangst', 'r.rekeningnummer'])
+    .distinct()
+    .where('r.rekeningnummer', 'in', [...nummers])
+    .orderBy('a.datum_van_ontvangst')
+    .orderBy('a.id')
+    .execute();
+  return rijen.map((rij) => ({
+    aanvraag: rij.id,
+    zaaknummer: rij.zaaknummer,
+    datumVanOntvangst: kalenderdatum(rij.datum_van_ontvangst),
+    rekeningnummer: rekeningnummerUit(rij.rekeningnummer),
+  }));
+}
+
+export async function leesAanvraagMetZaaknummer(
+  trx: Transaction<Schema>,
+  zaaknummer: string,
+): Promise<string | undefined> {
+  const rij = await trx
+    .selectFrom('inkomensaanvraag')
+    .select('id')
+    .where('zaaknummer', '=', zaaknummer)
+    .executeTakeFirst();
+  return rij?.id;
+}
+
+export async function schrijfUitkomst(trx: Transaction<Schema>, uitkomst: NieuweGevondenUitkomst): Promise<void> {
+  await trx
+    .insertInto('gevonden_betaling_uitkomst')
+    .values({ ...uitkomst, rol: 'uitkeringsadministrateur' })
+    .execute();
 }
 
 export async function schrijfNagegaan(

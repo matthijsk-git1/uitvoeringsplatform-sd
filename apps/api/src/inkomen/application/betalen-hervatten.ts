@@ -5,15 +5,21 @@ import {
   type Betaalstop,
   betaalstandVan,
   type BetalingNaHerstel,
+  type GevondenBetaling,
   nogNaTeGaan,
   redenNietHervatten,
+  redenNietKoppelen,
+  type Systeemstand,
   type Vergelijkuitkomst,
 } from '../domain/betaling.js';
+import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import type { Centen } from '../domain/centen.js';
 import type { Rekeningnummer } from '../domain/rekeningnummer.js';
-import { InkomensaanvraagNietGevonden } from './aanvrager.js';
+import { AANVRAAG, InkomensaanvraagNietGevonden } from './aanvrager.js';
+import type { AanvraagMetRekeningnummer } from './betalingopslag.js';
 import { BETALING } from './bijstand-betalen.js';
-import { InkomensstandPastNiet } from './bijstand-beoordelen.js';
+import { inwonerVan } from './bijstand-behandelen.js';
+import { InkomensstandPastNiet, type Standreden } from './bijstand-beoordelen.js';
 import { type Werkuitkomst, werkOnderLock } from './eigen-aanvraag.js';
 import { auditregelVanMedewerker, GeenInkomensrol, heeftDoel, type Inkomensmedewerker } from './inkomensmedewerker.js';
 import type { Inkomenswerkopslag, Inkomenswerktransacties } from './inkomenswerkopslag.js';
@@ -21,6 +27,9 @@ import type { Inkomenswerkopslag, Inkomenswerktransacties } from './inkomenswerk
 // R-069 Na een herstel uit een back-up staat het betalen stil (docs/context/inkomen/regels.md; ADR-0049, "Na een herstel"). De uitkeringsadministrateur ziet elke
 // opdracht zonder eindstand naast wat het financiële systeem zegt, en apart de betalingen waarvan het besluit er niet meer is. Die gaat hij elk na. Daarna zet hij
 // het betalen weer aan. De database toetst dezelfde voorwaarden (migratie 0105).
+//
+// Was de hele database weg, dan leest het betaalproces eerst uit het financiële systeem wat er na de back-up is betaald (migratie 0106, V-I21). Hij zegt van elke
+// gevonden betaling bij welke aanvraag ze hoort, of dat die er niet meer is. Pas daarna kan het betalen weer aan.
 
 const DOEL: Doel = 'bijstand betalen';
 const ROL = 'uitkeringsadministrateur';
@@ -52,6 +61,32 @@ export const BETALING_OM_NA_TE_GAAN_VELDEN = [
   'nagegaan',
 ] as const satisfies readonly (keyof BetalingOmNaTeGaan)[];
 
+/** Een betaling van na de back-up die alleen het financiële systeem nog kent. Elk veld erbij is een beslissing over privacy. */
+export interface BetalingOmTeKoppelen {
+  readonly kenmerk: string;
+  readonly naam: string;
+  readonly rekeningnummer: Rekeningnummer;
+  readonly bedrag: Centen;
+  /** Wanneer het financiële systeem haar ontving; ISO-tijdstip. */
+  readonly ontvangenOp: string;
+  /** Hoe het ermee stond toen de lijst werd gelezen. */
+  readonly stand: Systeemstand;
+  readonly uitkomst: 'aanvraag' | 'geen aanvraag' | null;
+  /** Zolang er geen uitkomst is: de aanvragen met dit rekeningnummer. Niet waarvoor ze zijn (IN-I4). */
+  readonly mogelijk: readonly { readonly zaaknummer: string; readonly datumVanOntvangst: Kalenderdatum }[];
+}
+
+export const BETALING_OM_TE_KOPPELEN_VELDEN = [
+  'kenmerk',
+  'naam',
+  'rekeningnummer',
+  'bedrag',
+  'ontvangenOp',
+  'stand',
+  'uitkomst',
+  'mogelijk',
+] as const satisfies readonly (keyof BetalingOmTeKoppelen)[];
+
 export interface BetalenStil {
   readonly stop: string;
   /** Wanneer het herstel was; ISO-tijdstip. */
@@ -61,6 +96,8 @@ export interface BetalenStil {
   /** Waarom het betalen nog niet aan kan, of null als het kan. */
   readonly wachtOp: ReturnType<typeof redenNietHervatten>;
   readonly betalingen: readonly BetalingOmNaTeGaan[];
+  /** Alleen als de database de back-up niet kende. */
+  readonly gevonden: readonly BetalingOmTeKoppelen[];
 }
 
 export class BetalenHervatten {
@@ -70,7 +107,7 @@ export class BetalenHervatten {
     private readonly nu: () => string,
   ) {}
 
-  /** Null als het betalen gewoon loopt. Een auditregel per betaling. */
+  /** Null als het betalen gewoon loopt. Een auditregel per betaling, en per aanvraag die bij een gevonden betaling kan horen. */
   async inzien(medewerker: Inkomensmedewerker): Promise<BetalenStil | null> {
     if (!heeftDoel(medewerker, ROL, DOEL)) throw new GeenInkomensrol();
     return this.transacties.binnen(medewerker.gemeente, async (opslag) => {
@@ -80,12 +117,22 @@ export class BetalenHervatten {
       for (const { opdracht } of betalingen) {
         await opslag.schrijfAudit(auditregelVanMedewerker(medewerker, 'raadplegen', opdracht.kenmerk, DOEL, BETALING));
       }
+      const gevonden = await opslag.gevondenBetalingen();
+      const open = gevonden.filter(({ uitkomst }) => uitkomst === null);
+      const aanvragen = await opslag.aanvragenMetRekeningnummer(open.map(({ rekeningnummer }) => rekeningnummer));
+      for (const { kenmerk } of gevonden) {
+        await opslag.schrijfAudit(auditregelVanMedewerker(medewerker, 'raadplegen', kenmerk, DOEL, BETALING));
+      }
+      for (const aanvraag of new Set(aanvragen.map((a) => a.aanvraag))) {
+        await opslag.schrijfAudit(auditregelVanMedewerker(medewerker, 'raadplegen', aanvraag, DOEL, AANVRAAG));
+      }
       return {
         stop: stil.id,
         begonnenOp: stil.begonnenOp,
         sinds: stil.sinds,
-        wachtOp: redenNietHervatten(stil, betalingen),
+        wachtOp: redenNietHervatten(stil, betalingen, gevonden),
         betalingen: betalingen.map(toon),
+        gevonden: gevonden.map((g) => toonGevonden(g, aanvragen)),
       };
     });
   }
@@ -102,11 +149,36 @@ export class BetalenHervatten {
     });
   }
 
+  /**
+   * Hij zegt bij welke aanvraag een gevonden betaling hoort; `zaaknummer` is null als die er niet meer is. Ze komt dan in het betaaljournaal van die aanvraag, en er
+   * komt geen tweede (V-I21).
+   */
+  koppel(medewerker: Inkomensmedewerker, stop: string, kenmerk: string, zaaknummer: string | null): Promise<void> {
+    const regel = (handeling: string) => auditregelVanMedewerker(medewerker, handeling, kenmerk, DOEL, BETALING);
+    const handeling = zaaknummer === null ? 'geen aanvraag na een herstel' : 'koppelen na een herstel';
+    return this.#werk(medewerker, stop, handeling, regel, async (opslag, _stil, betalingen) => {
+      const gevonden = await opslag.gevondenBetalingen();
+      const betaling = gevonden.find((g) => g.kenmerk === kenmerk);
+      if (betaling === undefined) return new InkomensaanvraagNietGevonden();
+      if (betaling.uitkomst !== null) return new InkomensstandPastNiet('niets na te gaan');
+      let id: string | null = null;
+      if (zaaknummer !== null) {
+        id = (await opslag.aanvraagMetZaaknummer(zaaknummer)) ?? null;
+        if (id === null) return new InkomensstandPastNiet('zaaknummer onbekend');
+        const reden = await redenBijAanvraag(opslag, id, betaling, gevonden, betalingen);
+        if (reden !== null) return new InkomensstandPastNiet(reden);
+        await opslag.schrijfAudit(auditregelVanMedewerker(medewerker, 'betaling koppelen', id, DOEL, AANVRAAG));
+      }
+      await opslag.voegUitkomstToe({ kenmerk, aanvraag: id, actor: medewerker.id, tijdstip: this.nu() });
+      return null;
+    });
+  }
+
   /** Daarna biedt het betaalproces weer aan wat is vrijgegeven. */
   hervat(medewerker: Inkomensmedewerker, stop: string): Promise<void> {
     const regel = (handeling: string) => auditregelVanMedewerker(medewerker, handeling, stop, DOEL, BETAALSTOP);
     return this.#werk(medewerker, stop, 'betalen hervatten', regel, async (opslag, stil, betalingen) => {
-      const reden = redenNietHervatten(stil, betalingen);
+      const reden = redenNietHervatten(stil, betalingen, await opslag.gevondenBetalingen());
       if (reden !== null) return new InkomensstandPastNiet(reden);
       await opslag.hervatBetalen({ actor: medewerker.id, tijdstip: this.nu() });
       return null;
@@ -147,6 +219,45 @@ export class BetalenHervatten {
     );
   }
 }
+
+/** Neemt de lock op de aanvraag: tot de koppeling er staat, wordt er geen nieuwe betaling voor klaargezet. */
+async function redenBijAanvraag(
+  opslag: Inkomenswerkopslag,
+  id: string,
+  { naam, kenmerk }: GevondenBetaling,
+  gevonden: readonly GevondenBetaling[],
+  betalingen: readonly BetalingNaHerstel[],
+): Promise<Standreden | null> {
+  await opslag.vergrendelAanvraag(id);
+  const aanvraag = await opslag.aanvraag(id);
+  if (aanvraag === undefined) return 'zaaknummer onbekend';
+  if ((await inwonerVan(opslag, aanvraag)).naam !== naam) return 'andere inwoner';
+  // De oudste eerst: een latere betaling kan een vervangende zijn voor een die terugkwam, en komt dan ervoor in de plaats.
+  const oudste = gevonden.find((g) => g.uitkomst === null && g.naam === naam);
+  if (oudste?.kenmerk !== kenmerk) return 'eerst de oudere betaling';
+  const eerder = await opslag.laatsteBetaalopdracht(id);
+  const vergeleken = betalingen.find(({ opdracht }) => opdracht.kenmerk === eerder?.kenmerk)?.vergelijking ?? null;
+  return redenNietKoppelen(eerder, vergeleken);
+}
+
+const toonGevonden = (
+  { uitkomst, ...betaling }: GevondenBetaling,
+  aanvragen: readonly AanvraagMetRekeningnummer[],
+): BetalingOmTeKoppelen => ({
+  kenmerk: betaling.kenmerk,
+  naam: betaling.naam,
+  rekeningnummer: betaling.rekeningnummer,
+  bedrag: betaling.bedrag,
+  ontvangenOp: betaling.ontvangenOp,
+  stand: betaling.stand,
+  uitkomst: uitkomst && (uitkomst.aanvraag === null ? 'geen aanvraag' : 'aanvraag'),
+  mogelijk:
+    uitkomst === null
+      ? aanvragen
+          .filter((a) => a.rekeningnummer === betaling.rekeningnummer)
+          .map(({ zaaknummer, datumVanOntvangst }) => ({ zaaknummer, datumVanOntvangst }))
+      : [],
+});
 
 const toon = ({ opdracht, vergelijking, nagegaan }: BetalingNaHerstel): BetalingOmNaTeGaan => ({
   kenmerk: opdracht.kenmerk,

@@ -1,4 +1,11 @@
-import type { Betaalopdracht, Betaalrekening, Betaalstop, BetalingNaHerstel } from '../domain/betaling.js';
+import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
+import type {
+  Betaalopdracht,
+  Betaalrekening,
+  Betaalstop,
+  BetalingNaHerstel,
+  GevondenBetaling,
+} from '../domain/betaling.js';
 import type { Centen } from '../domain/centen.js';
 import type { Rekeningnummer } from '../domain/rekeningnummer.js';
 
@@ -55,6 +62,19 @@ export interface Naherstelhandeling {
   readonly tijdstip: string;
 }
 
+export interface AanvraagMetRekeningnummer {
+  readonly aanvraag: string;
+  readonly zaaknummer: string;
+  readonly datumVanOntvangst: Kalenderdatum;
+  readonly rekeningnummer: Rekeningnummer;
+}
+
+/** Bij welke aanvraag een gevonden betaling hoort; null als die er niet meer is. */
+export interface NieuweGevondenUitkomst extends Omit<Naherstelhandeling, 'stop'> {
+  readonly kenmerk: string;
+  readonly aanvraag: string | null;
+}
+
 export interface Betalingopslag {
   /** Het rekeningnummer dat nu bij de aanvraag geldt, met zijn volgnummer daar. */
   inkomensrekening(aanvraag: string): Promise<Betaalrekening | undefined>;
@@ -72,12 +92,20 @@ export interface Betalingopslag {
   voegBetaalrekeningToe(rekening: NieuweBetaalrekening): Promise<void>;
   voegBetaalvrijgaveToe(vrijgave: NieuweBetaalvrijgave): Promise<void>;
   voegBetaalbeslissingToe(beslissing: NieuweBetaalbeslissing): Promise<void>;
-  /** Eén tegelijk werkt aan het weer aanzetten. Zonder andere locks erna. */
+  /** Eén tegelijk werkt aan het weer aanzetten. Altijd vóór de lock op een aanvraag. */
   vergrendelBetaalstop(): Promise<void>;
-  /** De laatste stop die nog openstaat. `journaalBekend` geldt voor alle stops die openstaan. */
+  /** De laatste stop die nog openstaat. `betalingenBekend` geldt voor alle stops die openstaan. */
   betaalstop(): Promise<Betaalstop | undefined>;
   /** Wat zonder eindstand is, na deze stop is vergeleken, of zonder besluit is; zonder wat is vervangen. */
   betalingenNaHerstel(stop: string): Promise<readonly BetalingNaHerstel[]>;
+  /** Wat het betaalproces in het financiële systeem vond bij een stop die nog openstaat; de oudste bovenaan. */
+  gevondenBetalingen(): Promise<readonly GevondenBetaling[]>;
+  /** De aanvragen waar een van deze rekeningnummers bij staat, nu of eerder. */
+  aanvragenMetRekeningnummer(nummers: readonly Rekeningnummer[]): Promise<readonly AanvraagMetRekeningnummer[]>;
+  /** Het ID van de aanvraag met dit zaaknummer. */
+  aanvraagMetZaaknummer(zaaknummer: string): Promise<string | undefined>;
+  /** Bij een aanvraag komt de betaling meteen in haar betaaljournaal. Altijd na de lock op de aanvraag. */
+  voegUitkomstToe(uitkomst: NieuweGevondenUitkomst): Promise<void>;
   voegNagegaanToe(nagegaan: Naherstelhandeling & { readonly kenmerk: string }): Promise<void>;
   /** Sluit elke stop die nog openstaat. */
   hervatBetalen(door: Omit<Naherstelhandeling, 'stop'>): Promise<void>;

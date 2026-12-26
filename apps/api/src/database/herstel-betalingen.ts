@@ -8,7 +8,8 @@ import { type BewaardeTabel, zetTerug } from './herstel-gedeeld.js';
 //    hele aanvraag, er niet meer is.
 // 2. In dezelfde transactie komt er een `betaalstop`. Zolang die er staat, biedt het betaalproces voor deze gemeente niets aan. Een mens zet het betalen weer aan.
 //
-// Kende de database de back-up niet (AUD-005), dan weet niemand wat er na de back-up is betaald. Dat staat bij de stop, en dan kan het betalen niet aan.
+// Kende de database de back-up niet (AUD-005), dan weet niemand wat er na de back-up is betaald. Dat staat bij de stop. Het betalen kan dan pas aan als het
+// betaalproces de betalingen uit het financiële systeem heeft gelezen, en een mens van elke gevonden betaling zei bij welke aanvraag ze hoort (migratie 0106).
 
 /** De tabellen op volgorde: een verwijzing volgt op waar ze naar wijst. */
 const JOURNAAL = [
@@ -21,6 +22,9 @@ const JOURNAAL = [
   { tabel: 'betaalstop', bewaard: 'betaalstop_bewaard', sleutel: ['id'] },
   { tabel: 'betaalvergelijking', bewaard: 'betaalvergelijking_bewaard', sleutel: ['stop', 'kenmerk'] },
   { tabel: 'betaling_nagegaan', bewaard: 'betaling_nagegaan_bewaard', sleutel: ['stop', 'kenmerk'] },
+  { tabel: 'betaallijst', bewaard: 'betaallijst_bewaard', sleutel: ['stop'] },
+  { tabel: 'gevonden_betaling', bewaard: 'gevonden_betaling_bewaard', sleutel: ['kenmerk'] },
+  { tabel: 'gevonden_betaling_uitkomst', bewaard: 'gevonden_betaling_uitkomst_bewaard', sleutel: ['kenmerk'] },
   { tabel: 'betaalhervatting', bewaard: 'betaalhervatting_bewaard', sleutel: ['stop'] },
 ] as const satisfies readonly BewaardeTabel[];
 

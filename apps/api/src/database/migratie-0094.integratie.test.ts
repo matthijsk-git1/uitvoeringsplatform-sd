@@ -14,6 +14,7 @@ import * as m0101 from './migraties/0101-inkomensbesluit-niet-behandelen.js';
 import * as m0102 from './migraties/0102-betaalpoging.js';
 import * as m0103 from './migraties/0103-betaler.js';
 import * as m0105 from './migraties/0105-betaalstop.js';
+import * as m0106 from './migraties/0106-gevonden-betaling.js';
 import type { Schema } from './schema.js';
 
 // Migratie 0094 (R-065 tot en met R-067 van inkomen; ADR-0048): rekenen. Als beheerrol in een transactie die altijd teruggaat (LES-0011).
@@ -145,6 +146,7 @@ describe('migratie 0094: rekenen bij bijzondere bijstand', () => {
       expect(await fout(trx, () => m0094.down(trx))).toContain('de tabellen gaan niet weg');
       await sql`truncate inkomensberekening cascade`.execute(trx);
       // Migratie 0096 wijst ernaar, en 0097 naar haar.
+      await m0106.down(trx);
       await m0105.down(trx);
       await m0103.down(trx);
       await m0102.down(trx);

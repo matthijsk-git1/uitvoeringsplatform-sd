@@ -81,6 +81,7 @@ describe('dekking van de routes', () => {
       // R-041 van jeugd: één aanvraag jeugdhulp, alleen voor de rollen van Jeugd (ADR-0042).
       'InkomenBetaalstopController.gaNa',
       'InkomenBetaalstopController.hervat',
+      'InkomenBetaalstopController.koppel',
       'InkomenBetalingenController.biedOpnieuwAan',
       'InkomenBetalingenController.geefVrij',
       'InkomenWerkplekController.aanvraag',

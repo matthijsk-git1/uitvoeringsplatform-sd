@@ -16,6 +16,7 @@ import { type GemeenteId, parseGemeente } from '../gemeente/gemeente.js';
 import {
   haalBetaalopdrachtWeg,
   zetBetaalopdrachtKlaar,
+  zetToekenningBekend,
   zetBijstandsaanvraagKlaar,
 } from '../testhulp/inkomen.testhulp.js';
 import { beheerdatabase } from '../testhulp/jeugd.testhulp.js';
@@ -332,13 +333,16 @@ describe('na een herstel uit een back-up (ADR-0049, V-I10; het herstel zelf in s
     hervatten = new BetalenHervatten(new InkomenswerkOpslag(inkomen), () => nu);
     betalen = new BijstandBetalen(new InkomenswerkOpslag(inkomen), () => nu);
   });
-  const legStil = () =>
+  const legStil = (anders: { journaal_bekend?: boolean; sinds?: string } = {}) =>
     beheer
       .insertInto('betaalstop')
-      .values({ id: STOP, journaal_bekend: true, sinds: null, begonnen_op: nu, actor: 'beheer' })
+      .values({ id: STOP, journaal_bekend: true, sinds: null, begonnen_op: nu, actor: 'beheer', ...anders })
       .execute();
   afterEach(async () => {
-    for (const tabel of ['betaalhervatting', 'betaling_nagegaan', 'betaalvergelijking'] as const) {
+    const gevonden = beheer.selectFrom('gevonden_betaling').select('kenmerk').where('stop', '=', STOP);
+    await beheer.deleteFrom('gevonden_betaling_uitkomst').where('kenmerk', 'in', gevonden).execute();
+    await beheer.deleteFrom('gevonden_betaling').where('stop', '=', STOP).execute();
+    for (const tabel of ['betaalhervatting', 'betaling_nagegaan', 'betaalvergelijking', 'betaallijst'] as const) {
       await beheer.deleteFrom(tabel).where('stop', '=', STOP).execute();
     }
     await beheer.deleteFrom('betaalstop').where('id', '=', STOP).execute();
@@ -396,5 +400,46 @@ describe('na een herstel uit een back-up (ADR-0049, V-I10; het herstel zelf in s
     await beheer.transaction().execute((trx) => haalBetaalopdrachtWeg(trx, tweede));
     await gaAllesNa();
     await hervatten.hervat(UDO, STOP);
+  });
+
+  it('V-I21 de database was weg: de betaling komt uit het financiële systeem, hoort weer bij de aanvraag, en er komt geen tweede', async () => {
+    const klaargezet = kenmerk;
+    await ronde();
+    later(5);
+    // De back-up is van vóór het besluit: de aanvraag staat er, het besluit en het hele betaaljournaal niet.
+    await beheer.transaction().execute((trx) => haalBetaalopdrachtWeg(trx, klaargezet));
+    await legStil({ journaal_bekend: false, sinds: '2027-02-26T23:00:00.000Z' });
+    await expect(hervatten.hervat(UDO, STOP)).rejects.toEqual(new InkomensstandPastNiet('betalingen niet bekend'));
+    expect((await ronde()).gevonden).toBeGreaterThan(0);
+    const { zaaknummer } = await beheer
+      .selectFrom('inkomensaanvraag')
+      .select('zaaknummer')
+      .where('id', '=', aanvraag)
+      .executeTakeFirstOrThrow();
+    const stil = await hervatten.inzien(UDO);
+    expect(stil?.wachtOp).toBe('betalingen nog koppelen');
+    const deze = stil?.gevonden.find((g) => g.kenmerk === klaargezet);
+    expect(deze).toMatchObject({ naam: 'Nora Synthetisch', bedrag: 19_600, stand: 'uitgevoerd', uitkomst: null });
+    expect(deze?.mogelijk).toContainEqual({ zaaknummer, datumVanOntvangst: '2027-02-08' });
+    // Wat andere tests in dezelfde administratie achterlieten.
+    for (const g of stil?.gevonden ?? []) {
+      if (g.kenmerk !== klaargezet) await hervatten.koppel(UDO, STOP, g.kenmerk, null);
+    }
+    const klikken = await Promise.allSettled(
+      Array.from({ length: 5 }, () => hervatten.koppel(UDO, STOP, klaargezet, zaaknummer)),
+    );
+    expect(klikken.filter((k) => k.status === 'fulfilled')).toHaveLength(1);
+    // Ines stelt het besluit opnieuw vast. Er is al een opdracht, en de database weigert een tweede.
+    await beheer.transaction().execute((trx) => zetToekenningBekend(trx, aanvraag));
+    const opslag = new InkomenswerkOpslag(inkomen);
+    expect(await opslag.binnen(vlietdorp, (o) => o.laatsteBetaalopdracht(aanvraag))).toMatchObject({
+      kenmerk: klaargezet,
+      systeemstand: 'uitgevoerd',
+    });
+    await ronde();
+    await gaAllesNa();
+    await hervatten.hervat(UDO, STOP);
+    await ronde();
+    expect(await ontvangen()).toHaveLength(1);
   });
 });

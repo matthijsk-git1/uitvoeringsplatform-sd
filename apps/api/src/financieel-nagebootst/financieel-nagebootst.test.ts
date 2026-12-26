@@ -25,6 +25,7 @@ const BETALING: AanTeBiedenBetaling = {
   naam: 'Nóra Synthetisch',
   bedrag: centen(19_600),
 };
+const SINDS = '2027-02-26T23:00:00.000Z';
 const AANGENOMEN = [{ stand: 'aangenomen', reden: null }] as const;
 
 let server: Server;
@@ -35,12 +36,16 @@ let antwoord: () => Antwoord;
 
 beforeEach(async () => {
   [ontvangen, gemeld, antwoord] = [[], [], () => AANGENOMEN];
-  const administratie: Pick<Administratie, 'ontvang' | 'standen'> = {
+  const administratie: Pick<Administratie, 'ontvang' | 'standen' | 'ontvangenSinds'> = {
     ontvang: (gemeente, betaling) => {
       ontvangen.push([gemeente, betaling]);
       return Promise.resolve(antwoord());
     },
     standen: () => Promise.resolve(antwoord() ?? []),
+    ontvangenSinds: (gemeente, sinds) => {
+      ontvangen.push([gemeente, sinds]);
+      return Promise.resolve([{ ...BETALING, ontvangenOp: SINDS, standen: antwoord() ?? [] }]);
+    },
   };
   server = maakServer(administratie as Administratie, (fout) => gemeld.push(fout));
   await new Promise<void>((klaar) => server.listen(0, '127.0.0.1', klaar));
@@ -60,6 +65,20 @@ describe('aanbieden en navragen', () => {
     expect(await systeem.vraagNa(VLIETDORP, KENMERK)).toEqual([]);
     antwoord = () => [{ stand: 'geweigerd', reden: 'rekeningnummer' }];
     expect(await systeem.vraagNa(VLIETDORP, KENMERK)).toEqual([{ stand: 'geweigerd', reden: 'rekeningnummer' }]);
+  });
+
+  it('geeft de lijst van alles wat sinds een moment is ontvangen, of van alles', async () => {
+    const systeem = new NagebootstFinancieelSysteem(url);
+    const verwacht = [{ ...BETALING, ontvangenOp: SINDS, standen: AANGENOMEN }];
+    expect(await systeem.ontvangenSinds(VLIETDORP, SINDS)).toEqual(verwacht);
+    expect(await systeem.ontvangenSinds(VLIETDORP, null)).toEqual(verwacht);
+    expect(ontvangen).toEqual([
+      ['vlietdorp', SINDS],
+      ['vlietdorp', null],
+    ]);
+    // Een opdracht zonder stand kan niet: dan klopt de lijst niet.
+    antwoord = () => [];
+    await expect(systeem.ontvangenSinds(VLIETDORP, null)).rejects.toBeInstanceOf(GeenAntwoordVanFinancieelSysteem);
   });
 
   it('geen antwoord, een fout, een onbekende vorm of geen verbinding is hetzelfde, en de fout noemt geen gegevens', async () => {
@@ -94,6 +113,8 @@ describe('aanbieden en navragen', () => {
     ['GET', '/health', undefined, 200],
     ['GET', '/', undefined, 404],
     ['GET', `/gemeenten/vlietdorp/opdrachten/${'a'.repeat(36)}`, undefined, 404],
+    ['GET', '/gemeenten/vlietdorp/opdrachten?sinds=gisteren', undefined, 400],
+    ['PUT', '/gemeenten/vlietdorp/opdrachten', undefined, 404],
     ['DELETE', `/gemeenten/vlietdorp/opdrachten/${KENMERK}`, undefined, 405],
     ['PUT', `/gemeenten/vlietdorp/opdrachten/${KENMERK}`, 'geen json', 400],
     ['PUT', `/gemeenten/vlietdorp/opdrachten/${KENMERK}`, 'x'.repeat(20_000), 400],

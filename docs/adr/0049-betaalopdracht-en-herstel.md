@@ -154,10 +154,23 @@ Migratie 0105, `apps/api/src/database/herstel-betalingen.ts` en `apps/api/src/in
   mensen kunnen anders zijn. Is ze wel aangeboden, dan komt er geen tweede.
 - Een tweede aanvraag voor hetzelfde ziet de database niet (punt 5). Daarom waarschuwt de lijst om vrij te geven als er al een betaling zonder besluit naar hetzelfde rekeningnummer ging [P].
 - Een ander rekeningnummer dat de consulent na de back-up vastlegde, blijft ook als de aanvraag er nog is [P]. Anders ging een volgende betaling naar het oude nummer.
-- Kende de database de back-up niet, dan staat dat bij de stop, en kan het betalen niet aan. De lijst uit het financiële systeem halen en koppelen volgt nog.
 - [Q] F7: na het herstel kent de gemeente een ander bedrag toe dan er al is betaald. Het systeem doet dan niets vanzelf.
-- V-I10 is beproefd in `scripts/ci/test-herstel-schema.sh` (geval 8), met het echte herstel en het echte betaalproces. Hetzelfde geval doet het begin van V-I21: na een herstel in een lege
-  database gaat er niets twee keer weg.
+- V-I10 is beproefd in `scripts/ci/test-herstel-schema.sh` (geval 8), met het echte herstel en het echte betaalproces. Hetzelfde geval doet V-I21 in een lege database.
+
+Was de hele database weg (migratie 0106) [F]:
+
+- Het betaalproces leest één keer per stop welke opdrachten het financiële systeem sinds de back-up ontving, en bewaart wat de database niet kent (`gevonden_betaling`). Het telt een dag speling mee [A],
+  want de klokken kunnen verschillen. Klopt één regel niet, dan is de hele lijst niet gelezen en blijft het betalen dicht.
+- De uitkeringsadministrateur geeft per gevonden betaling een zaaknummer, of zegt dat de aanvraag er niet meer is. Het systeem noemt de aanvragen met hetzelfde rekeningnummer. Het toont niet
+  waarvoor ze zijn (IN-I4).
+- Na het koppelen staat de betaling met haar eigen kenmerk in het betaaljournaal van die aanvraag. Daarna geldt alles wat voor een aangeboden opdracht geldt: een nieuw besluit geeft geen tweede. Koppelen
+  telt als nagaan.
+- Was er al opnieuw besloten, dan staat er een nieuwe opdracht klaar die nooit is aangeboden. De gevonden betaling komt ervoor in de plaats, ook als de nieuwe al is vrijgegeven.
+- De naam bij de betaling moet die van de aanvrager zijn [P]: een verkeerde koppeling houdt het geld van een ander tegen. Kreeg de inwoner intussen een andere naam, dan kan koppelen dus niet. Hij kiest dan dat er geen
+  aanvraag is, en de waarschuwing bij het vrijgeven blijft over.
+- Zijn er meer betalingen aan dezelfde naam, dan gaat de oudste eerst [P]. De latere kan een vervangende zijn, en komt dan in de plaats van de eerste.
+- Van een betaling zonder aanvraag vraagt het proces niet meer na of ze terugkomt.
+- V-I21 is beproefd met het nagebootste systeem in `apps/api/src/inkomen/betaler.integratie.test.ts`, en met een echt herstel in `scripts/ci/test-herstel-schema.sh`.
 
 ## Kleinste proef
 

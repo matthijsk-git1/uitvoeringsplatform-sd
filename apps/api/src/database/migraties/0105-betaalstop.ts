@@ -19,14 +19,14 @@ import * as m0104 from './0104-vervangende-betaalopdracht.js';
 //
 // Herhaalbaar en zonder eigen transactie (LES-0014).
 
-const STIL = `exists (select 1 from betaalstop s where not exists (select 1 from betaalhervatting h where h.stop = s.id))`;
+export const STIL = `exists (select 1 from betaalstop s where not exists (select 1 from betaalhervatting h where h.stop = s.id))`;
 /** De laatste stop die nog open is. */
-const LAATSTE_STOP = `(select s.id from betaalstop s where not exists (select 1 from betaalhervatting h where h.stop = s.id)
+export const LAATSTE_STOP = `(select s.id from betaalstop s where not exists (select 1 from betaalhervatting h where h.stop = s.id)
     order by s.begonnen_op desc, s.id desc limit 1)`;
-const ZONDER_EINDSTAND = `not exists (select 1 from betaalantwoord a where a.kenmerk = o.kenmerk
+export const ZONDER_EINDSTAND = `not exists (select 1 from betaalantwoord a where a.kenmerk = o.kenmerk
       and a.soort in ('uitgevoerd', 'geweigerd', 'teruggeboekt'))`;
 /** Ook een vrijgegeven opdracht waar een andere voor in de plaats kwam, gaat nooit meer uit. */
-const NIET_VERVANGEN = `not exists (select 1 from betaalopdracht n where n.vervangt = o.kenmerk)`;
+export const NIET_VERVANGEN = `not exists (select 1 from betaalopdracht n where n.vervangt = o.kenmerk)`;
 /** Er is een bekendgemaakte toekenning van hetzelfde bedrag bij opdracht `o`, en die voldoet aan `wanneer`. */
 const besluit = (wanneer: string) => `exists (select 1 from inkomensbesluit b
       join inkomensbekendmaking k on k.aanvraag = b.aanvraag and k.volgnummer = b.volgnummer
@@ -45,6 +45,31 @@ const laatste = (
   kenmerk: string,
 ) => `(select a.${kolom} from betaalantwoord a where a.kenmerk = ${kenmerk} and a.soort <> 'niet bekend'
     order by a.volgnummer desc limit 1)`;
+
+/**
+ * Weigert het hervatten zolang niet alles bekend, vergeleken en nagegaan is. Een oudere stop kan nog open zijn: vergeleken en nagegaan wordt er bij de laatste, en die
+ * toetsing geldt voor alle. `nietBekend` zegt wanneer de betalingen van na de back-up nog niet bekend zijn.
+ */
+export const hervattingBewaak = (
+  nietBekend: string,
+) => `create or replace function betaalhervatting_bewaak() returns trigger language plpgsql set search_path = public, pg_temp as $$
+ declare
+   bij text := (select s.id from betaalstop s order by s.begonnen_op desc, s.id desc limit 1);
+ begin
+   if ${nietBekend} then
+     raise exception 'de betalingen van na de back-up zijn niet bekend; het betalen blijft stil (ADR-0049)' using errcode = 'check_violation';
+   end if;
+   if exists (select 1 from betaalopdracht o where ${ZONDER_EINDSTAND} and ${NIET_VERVANGEN}
+       and not exists (select 1 from betaalvergelijking v where v.stop = bij and v.kenmerk = o.kenmerk)) then
+     raise exception 'nog niet elke opdracht is met het financiële systeem vergeleken (ADR-0049)' using errcode = 'check_violation';
+   end if;
+   if exists (select 1 from betaling_bij_besluit o where o.zonder_besluit
+       and not exists (select 1 from betaling_nagegaan n where n.kenmerk = o.kenmerk)) then
+     raise exception 'nog niet elke betaling zonder besluit is nagegaan (ADR-0049)' using errcode = 'check_violation';
+   end if;
+   return new;
+ end
+ $$`;
 
 const STAPPEN_UP = [
   `create table if not exists betaalstop (
@@ -82,25 +107,7 @@ const STAPPEN_UP = [
   `create or replace view betaling_bij_besluit as
     select o.kenmerk, ${BIJ_BESLUIT} as bij_besluit, not ${BIJ_BESLUIT} and ${MISSCHIEN_BETAALD} as zonder_besluit
     from betaalopdracht o`,
-  // Een oudere stop kan nog open zijn: vergeleken en nagegaan wordt er bij de laatste, en die toetsing geldt voor alle.
-  `create or replace function betaalhervatting_bewaak() returns trigger language plpgsql set search_path = public, pg_temp as $$
-   declare
-     bij text := (select s.id from betaalstop s order by s.begonnen_op desc, s.id desc limit 1);
-   begin
-     if not (select s.journaal_bekend from betaalstop s where s.id = new.stop) then
-       raise exception 'de betalingen van na de back-up zijn niet bekend; het betalen blijft stil (ADR-0049)' using errcode = 'check_violation';
-     end if;
-     if exists (select 1 from betaalopdracht o where ${ZONDER_EINDSTAND} and ${NIET_VERVANGEN}
-         and not exists (select 1 from betaalvergelijking v where v.stop = bij and v.kenmerk = o.kenmerk)) then
-       raise exception 'nog niet elke opdracht is met het financiële systeem vergeleken (ADR-0049)' using errcode = 'check_violation';
-     end if;
-     if exists (select 1 from betaling_bij_besluit o where o.zonder_besluit
-         and not exists (select 1 from betaling_nagegaan n where n.kenmerk = o.kenmerk)) then
-       raise exception 'nog niet elke betaling zonder besluit is nagegaan (ADR-0049)' using errcode = 'check_violation';
-     end if;
-     return new;
-   end
-   $$`,
+  hervattingBewaak(`not (select s.journaal_bekend from betaalstop s where s.id = new.stop)`),
   `create or replace trigger betaalhervatting_bewaak before insert on betaalhervatting
      for each row execute function betaalhervatting_bewaak()`,
   // Zoals in 0102, met de stop en het bedrag erbij, en een opnieuw genomen besluit.

@@ -118,9 +118,14 @@ export type Standreden =
   | 'nog te vroeg om opnieuw aan te bieden'
   | 'betalen staat niet stil'
   | 'betalingen niet bekend'
+  | 'betalingen nog koppelen'
   | 'nog niet vergeleken'
   | 'betalingen nog nagaan'
   | 'niets na te gaan'
+  | 'zaaknummer onbekend'
+  | 'andere inwoner'
+  | 'eerst de oudere betaling'
+  | 'heeft al een betaling'
   | NietTeBerekenen['soort'];
 
 /** De aanvraag is niet, of niet meer, zoals het verzoek aanneemt; er is niets opgeslagen. */

@@ -11,11 +11,13 @@ import {
   type NieuwBetaalantwoord,
   type NieuweVergelijking,
   type OpenBetaling,
+  type TeLezenLijst,
 } from './betaler.js';
 import {
   type AanTeBiedenBetaling,
   type FinancieelSysteem,
   GeenAntwoordVanFinancieelSysteem,
+  type OntvangenBetaling,
   type Systeemantwoord,
 } from './financieel-systeem.js';
 import { REKENING_VAN_NORA } from './geheugen-inkomenswerk.testhulp.js';
@@ -25,7 +27,15 @@ import { REKENING_VAN_NORA } from './geheugen-inkomenswerk.testhulp.js';
 const VLIETDORP = parseGemeente('vlietdorp', ['vlietdorp', 'heuvelstad']);
 const HEUVELSTAD = parseGemeente('heuvelstad', ['vlietdorp', 'heuvelstad']);
 const [A, B] = ['a'.repeat(32), 'b'.repeat(32)];
-const LEEG = { aangeboden: 0, onbekend: 0, bijgewerkt: 0, nietBekend: 0, geenAntwoord: false, onverwacht: [] };
+const LEEG = {
+  aangeboden: 0,
+  onbekend: 0,
+  bijgewerkt: 0,
+  nietBekend: 0,
+  gevonden: 0,
+  geenAntwoord: false,
+  onverwacht: [],
+};
 const stand = (naam: Systeemantwoord['stand'], reden: Systeemantwoord['reden'] = null) => ({ stand: naam, reden });
 
 /** Het journaal van één gemeente, met dezelfde voorwaarden als de views en triggers van migratie 0102 en 0103. */
@@ -37,6 +47,9 @@ class GeheugenJournaal implements Betaleropslag {
   vergelijkingen: NieuweVergelijking[] = [];
   /** Het betalen staat stil na een herstel. */
   stop: string | null = null;
+  /** De stops waarbij deze database de back-up niet kende. */
+  teLezen: TeLezenLijst[] = [];
+  lijsten: { stop: string; tijdstip: string; gevonden: readonly OntvangenBetaling[] }[] = [];
   audit: AuditRegel[] = [];
   bezet = new Set<string>();
   sinds: string[] = [];
@@ -72,6 +85,8 @@ class GeheugenJournaal implements Betaleropslag {
       antwoorden: [...this.antwoorden],
       audit: [...this.audit],
       vergelijkingen: [...this.vergelijkingen],
+      teLezen: [...this.teLezen],
+      lijsten: [...this.lijsten],
     };
     try {
       return await werk({
@@ -90,6 +105,16 @@ class GeheugenJournaal implements Betaleropslag {
           return Promise.resolve(void this.antwoorden.push(antwoord));
         },
         voegVergelijkingToe: (vergelijking) => Promise.resolve(void this.vergelijkingen.push(vergelijking)),
+        lijstTeLezen: () => Promise.resolve(this.teLezen[0]),
+        bekendeKenmerken: () =>
+          Promise.resolve(
+            new Set([...this.opdrachten, ...this.lijsten.flatMap((l) => l.gevonden)].map((o) => o.kenmerk)),
+          ),
+        voegLijstToe: (lijst) => {
+          this.teLezen = this.teLezen.filter((l) => l.stop !== lijst.stop);
+          this.lijsten.push(lijst);
+          return this.opslaanMislukt ? Promise.reject(new Error('synthetische fout')) : Promise.resolve();
+        },
         schrijfAudit: (regel) => Promise.resolve(void this.audit.push(regel)),
       });
     } catch (fout) {
@@ -113,6 +138,15 @@ class GeheugenSysteem implements FinancieelSysteem {
     this.gevraagd.push(kenmerk);
     if (this.storing) return Promise.reject(new GeenAntwoordVanFinancieelSysteem('storing'));
     return Promise.resolve(this.standen[kenmerk] ?? []);
+  }
+
+  lijst: OntvangenBetaling[] = [];
+  lijstSinds: (string | null)[] = [];
+
+  ontvangenSinds(_gemeente: GemeenteId, sinds: string | null) {
+    this.lijstSinds.push(sinds);
+    if (this.storing) return Promise.reject(new GeenAntwoordVanFinancieelSysteem('storing'));
+    return Promise.resolve(this.lijst);
   }
 
   biedAan(_gemeente: GemeenteId, betaling: AanTeBiedenBetaling) {
@@ -342,6 +376,57 @@ describe('na een herstel staat het betalen stil (ADR-0049, V-I10)', () => {
     systeem.storing = true;
     expect(await ronde()).toEqual({ ...LEEG, geenAntwoord: true });
     expect(vergeleken()).toEqual([]);
+  });
+});
+
+describe('de hele database was weg (ADR-0049, V-I21)', () => {
+  const ontvangen = (kenmerk: string): OntvangenBetaling => ({
+    ...opdracht(kenmerk),
+    ontvangenOp: '2027-03-02T09:00:00.000Z',
+    standen: [stand('aangenomen'), stand('uitgevoerd')],
+  });
+  beforeEach(() => {
+    journaal.stop = 'BS-1';
+    journaal.teLezen = [{ stop: 'BS-1', sinds: '2027-02-26T23:00:00.000Z' }];
+    systeem.lijst = [ontvangen(A), ontvangen(B)];
+  });
+
+  it('leest één keer wat er sinds de back-up is ontvangen, met een dag speling, en bewaart wat hier niet bekend is', async () => {
+    expect(await ronde()).toEqual({ ...LEEG, gevonden: 1 });
+    expect(await ronde()).toEqual(LEEG);
+    expect(systeem.lijstSinds).toEqual(['2027-02-25T23:00:00.000Z']);
+    expect(journaal.lijsten).toEqual([{ stop: 'BS-1', tijdstip: nu, gevonden: [ontvangen(B)] }]);
+    expect(journaal.audit.map((r) => [r.handeling, r.objecttype, r.objectId])).toEqual([
+      ['gevonden na een herstel', 'inkomensbetaling', B],
+      ['vergelijken na een herstel', 'inkomensbetaling', A],
+    ]);
+  });
+
+  it('leest bij elke stop een eigen lijst, en een betaling die al is gevonden niet nog een keer', async () => {
+    journaal.teLezen.push({ stop: 'BS-2', sinds: null });
+    expect(await ronde()).toEqual({ ...LEEG, gevonden: 1 });
+    expect(systeem.lijstSinds).toEqual(['2027-02-25T23:00:00.000Z', null]);
+    expect(journaal.lijsten.map((l) => [l.stop, l.gevonden.length])).toEqual([
+      ['BS-1', 1],
+      ['BS-2', 0],
+    ]);
+  });
+
+  it('zonder antwoord, of als opslaan mislukt, is de lijst niet gelezen en gebeurt er niets', async () => {
+    systeem.storing = true;
+    expect(await ronde()).toEqual({ ...LEEG, geenAntwoord: true });
+    systeem.storing = false;
+    journaal.opslaanMislukt = true;
+    await expect(ronde()).rejects.toThrow('synthetische fout');
+    expect([journaal.lijsten, journaal.audit, systeem.gevraagd]).toEqual([[], [], []]);
+    journaal.opslaanMislukt = false;
+    expect(await ronde()).toEqual({ ...LEEG, gevonden: 1 });
+  });
+
+  it('een ander proces is ermee bezig: dit leest de lijst niet', async () => {
+    journaal.bezet.add('lijst');
+    expect(await ronde()).toEqual(LEEG);
+    expect(systeem.lijstSinds).toEqual([]);
   });
 });
 

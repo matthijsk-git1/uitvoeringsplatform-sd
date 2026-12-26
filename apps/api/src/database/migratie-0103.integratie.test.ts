@@ -5,6 +5,7 @@ import { zetBetaalopdrachtKlaar, zetBijstandsaanvraagKlaar } from '../testhulp/i
 import { beheerdatabase } from '../testhulp/jeugd.testhulp.js';
 import * as m0103 from './migraties/0103-betaler.js';
 import * as m0105 from './migraties/0105-betaalstop.js';
+import * as m0106 from './migraties/0106-gevonden-betaling.js';
 import type { Schema } from './schema.js';
 
 // Migratie 0103 (R-069 van inkomen; ADR-0049, ADR-0050): wat het betaalproces ziet en mag. Als beheerrol in een transactie die altijd teruggaat (LES-0011).
@@ -148,22 +149,30 @@ describe('migratie 0103: de rol van het betaalproces', () => {
       order by 1`.execute(db);
     expect(rows.map((r) => r.recht)).toEqual([
       'audit INSERT',
+      // Het lezen van de lijst na een herstel, vanaf migratie 0106.
+      'bekend_betaalkenmerk SELECT',
       'betaalantwoord INSERT',
+      'betaallijst INSERT',
+      'betaallijst_te_lezen SELECT',
       'betaalpoging INSERT',
       // Het vergelijken na een herstel, vanaf migratie 0105.
       'betaalvergelijking INSERT',
       'betaling_om_aan_te_bieden SELECT',
       'betaling_voor_betaler SELECT',
+      'gevonden_betaling INSERT',
     ]);
     const kolommen = await sql<{ aantal: number }>`
       select count(*)::int as aantal from information_schema.column_privileges
       where grantee = 'betaler_vlietdorp' and privilege_type = 'SELECT'
-        and table_name not in ('betaling_om_aan_te_bieden', 'betaling_voor_betaler')`.execute(db);
+        and table_name not in ('betaling_om_aan_te_bieden', 'betaling_voor_betaler', 'bekend_betaalkenmerk', 'betaallijst_te_lezen')`.execute(
+      db,
+    );
     expect(kolommen.rows[0]?.aantal).toBe(0);
   });
 
   it('up mag twee keer, down ook, en up weigert zonder de rol', async () => {
     await inTransactie(async (trx) => {
+      await m0106.down(trx);
       await m0105.down(trx);
       await m0103.up(trx);
       await m0103.down(trx);

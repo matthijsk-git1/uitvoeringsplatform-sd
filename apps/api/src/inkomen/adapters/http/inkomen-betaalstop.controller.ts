@@ -1,8 +1,12 @@
-import { Controller, Get, HttpCode, Inject, Param, Post } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Inject, Param, Post } from '@nestjs/common';
+import { z } from 'zod';
 import { HuidigeGebruiker, Rollen, ToegangInUseCase } from '../../../authenticatie/decorators.js';
 import type { Gebruiker } from '../../../authenticatie/token-controle.js';
 import { BetalenHervatten, type BetalenStil } from '../../application/betalen-hervatten.js';
-import { leesId, metHttpFout } from './inkomen-verzoek.js';
+import { lees, leesId, metHttpFout } from './inkomen-verzoek.js';
+
+/** Null als de aanvraag er niet meer is. */
+const koppelSchema = z.strictObject({ zaaknummer: z.string().trim().min(1).max(64).nullable() });
 
 /**
  * Na een herstel uit een back-up staat het betalen van bijzondere bijstand stil (R-069 van inkomen; ADR-0049). De uitkeringsadministrateur gaat de betalingen na
@@ -32,7 +36,21 @@ export class InkomenBetaalstopController {
     return metHttpFout(() => this.hervatten.gaNa(gebruiker, bijStop, opdracht));
   }
 
-  /** 409 met de reden zolang niet alles is vergeleken en nagegaan. */
+  /** De aanvraag van een betaling die alleen het financiële systeem nog kende. 409 met de reden als het niet past. */
+  @Post(':stop/gevonden/:kenmerk')
+  @HttpCode(204)
+  @ToegangInUseCase()
+  koppel(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('stop') stop: unknown,
+    @Param('kenmerk') kenmerk: unknown,
+    @Body() body: unknown,
+  ): Promise<void> {
+    const [bijStop, betaling, { zaaknummer }] = [leesId(stop), leesId(kenmerk), lees(koppelSchema, body)];
+    return metHttpFout(() => this.hervatten.koppel(gebruiker, bijStop, betaling, zaaknummer));
+  }
+
+  /** 409 met de reden zolang niet alles is gekoppeld, vergeleken en nagegaan. */
   @Post(':stop/hervatten')
   @HttpCode(204)
   @ToegangInUseCase()

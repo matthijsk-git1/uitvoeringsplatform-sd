@@ -486,6 +486,8 @@ betaalronde() { # [kenmerk van een betaling die al is uitgevoerd]: het echte bet
     const standen = (kenmerk) => ontvangen.filter((o) => o[0] === kenmerk).slice(0, 1).map(([, stand]) => ({ stand, reden: null }));
     const systeem = {
       vraagNa: async (gemeente, kenmerk) => standen(kenmerk),
+      ontvangenSinds: async () => ontvangen.map(([kenmerk]) => ({ kenmerk, naam: 'Nora Synthetisch', rekeningnummer: 'NL91ABNA0417164300',
+        bedrag: 19600, ontvangenOp: new Date().toISOString(), standen: standen(kenmerk) })),
       biedAan: async (gemeente, { kenmerk }) => { ontvangen.push([kenmerk, 'aangenomen']); return standen(kenmerk); },
     };
     const configuratie = leesBetalerConfiguratie(process.env);
@@ -509,7 +511,7 @@ hervat() { # als rol van Inkomen; geeft 'gelukt' of de melding van de database
   if melding=$(pg psql -X -q -t -A -v ON_ERROR_STOP=1 -U "inkomen_$proef_gemeente" -d "gemeente_$proef_gemeente" -c "insert into betaalhervatting
       (stop, actor, rol, tijdstip) select s.id, 'proef-udo', 'uitkeringsadministrateur', now() from betaalstop s
       where s.id not in (select stop from betaalhervatting)" 2>&1); then echo gelukt; return; fi
-  grep -oE 'zonder besluit|zijn niet bekend|met het financiële systeem vergeleken' <<<"$melding" || echo "$melding"
+  grep -oE 'zonder besluit|zijn niet bekend|gevonden betaling|met het financiële systeem vergeleken' <<<"$melding" || echo "$melding"
 }
 zaak="PROEF-$(proef_willekeurig)"
 sql_proef "$(inkomenszaak_sql "$zaak-A")" >/dev/null
@@ -554,9 +556,20 @@ proef_maak_gemeente "$betaalgemeente"
 proef_migreer_tot "$laatste"
 uitvoer=$(proef_herstel "$bestand" --toegang-uit-back-up --zonder-volledig-register) || { echo "$uitvoer"; geval "herstel in een lege database lukt" mislukt gelukt; }
 geval "V-I21: het herstel meldt dat het journaal niet bekend is" "$(echo "$uitvoer" | grep -c ': betaaljournaal niet bekend$')" 1
+geval "V-I21: zonder de lijst uit het financiële systeem kan het betalen niet aan" "$(hervat)" "zijn niet bekend"
 geval "V-I21: ook dan telt het financiële systeem nog steeds één opdracht van A en één van B" "$(betaalronde)" 2
 geval "V-I21: het proces zag dat de opdracht van A al is aangenomen" "$(sql_proef "select string_agg(uitkomst, ',') from betaalvergelijking")" "nieuwe stand"
-geval "V-I21: het betalen kan niet aan: de betaling van zaak B kent niemand hier" "$(hervat)" "zijn niet bekend"
+geval "V-I21: het las de betaling van zaak B, die hier niemand meer kent, uit het financiële systeem" \
+  "$(sql_proef "select string_agg((kenmerk = md5('$zaak-B'))::text || ' ' || array_to_string(standen, ' '), ',') from gevonden_betaling")" "true uitgevoerd"
+geval "V-I21: het betalen kan niet aan zolang niemand zei bij welke aanvraag die hoort" "$(hervat)" "gevonden betaling"
+sql_proef "insert into gevonden_betaling_uitkomst (kenmerk, aanvraag, actor, rol, tijdstip)
+  values (md5('$zaak-B'), null, 'proef-udo', 'uitkeringsadministrateur', now())"
+geval "V-I21: daarna kan het betalen weer aan" "$(hervat)" gelukt
+geval "V-I21: en gaat er nog steeds niets twee keer weg" "$(betaalronde)" 2
+# De back-up is nog steeds die van vóór het lezen.
+uitvoer=$(proef_herstel "$bestand") || { echo "$uitvoer"; geval "een volgend herstel lukt" mislukt gelukt; }
+geval "een volgend herstel houdt de gelezen lijst en wat een mens erbij zei" "$(sql_proef "select (select count(*) from betaallijst) || ' '
+  || (select count(*) from gevonden_betaling) || ' ' || (select count(*) from gevonden_betaling_uitkomst)")" "1 1 1"
 proef_ruim_gemeente_op
 
 echo "== Geval 3: een migratie die binnen het herstel faalt"

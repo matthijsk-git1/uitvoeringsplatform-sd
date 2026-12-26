@@ -51,6 +51,16 @@ export async function richtIn(db: Kysely<AdministratieSchema>, wachtwoord: strin
   await sql`grant select on aanwijzing to ${sql.id(ROL)}`.execute(db);
 }
 
+/** Een regel uit de lijst van ontvangen opdrachten. */
+export interface GemeldeOntvangst {
+  readonly kenmerk: string;
+  readonly rekeningnummer: string;
+  readonly naam: string;
+  readonly bedrag: number;
+  readonly ontvangenOp: string;
+  readonly standen: readonly Systeemantwoord[];
+}
+
 /** Undefined: er komt geen antwoord. */
 export type Antwoord = readonly Systeemantwoord[] | undefined;
 
@@ -85,6 +95,25 @@ export class Administratie {
     if (ontvangst === undefined) return [];
     const verstreken = (Date.parse(this.nu()) - ontvangst.ontvangen_op.getTime()) / 1000;
     return standenNa(await this.#gedrag(gemeente, kenmerk), verstreken, this.uitvoerenNaSeconden);
+  }
+
+  /** Elk kenmerk één keer, zoals het voor het eerst binnenkwam. */
+  async ontvangenSinds(gemeente: string, sinds: string | null): Promise<readonly GemeldeOntvangst[]> {
+    const eerste = await this.db
+      .selectFrom('ontvangst')
+      .select(['kenmerk', 'rekeningnummer', 'naam', 'bedrag', 'ontvangen_op'])
+      .distinctOn('kenmerk')
+      .where('gemeente', '=', gemeente)
+      .orderBy('kenmerk')
+      .orderBy('id')
+      .execute();
+    const lijst: GemeldeOntvangst[] = [];
+    for (const { ontvangen_op, ...opdracht } of eerste) {
+      if (sinds !== null && ontvangen_op.getTime() < Date.parse(sinds)) continue;
+      const standen = await this.standen(gemeente, opdracht.kenmerk);
+      lijst.push({ ...opdracht, ontvangenOp: ontvangen_op.toISOString(), standen });
+    }
+    return lijst;
   }
 
   async #gedrag(gemeente: string, kenmerk: string): Promise<Gedrag> {

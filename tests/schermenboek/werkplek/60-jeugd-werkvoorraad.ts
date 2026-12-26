@@ -68,7 +68,7 @@ export const scherm: Scherm = {
       wie: consulentInTweeDomeinen,
       adres: '/jeugd',
       bff: { [LIJST]: ok(jeugdwerkvoorraad) },
-      klaar: (pagina) => pagina.getByRole('link', { name: 'Naar Wmo' }),
+      klaar: (pagina) => pagina.getByRole('link', { name: 'Wmo', exact: true }),
     },
   ],
 };

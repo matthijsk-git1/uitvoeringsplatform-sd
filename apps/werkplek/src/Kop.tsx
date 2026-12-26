@@ -9,8 +9,9 @@ import { weergavenaam } from './opmaak';
 // de schermen die er zijn voor jouw rollen, en uitloggen. Alleen links naar schermen die bestaan; een nieuw scherm in de
 // kop is één regel hieronder.
 //
-// Een scherm hoort bij één domein (ADR-0042). Wie in beide werkt, ziet alleen de links van het domein waar hij nu is, met
-// één link naar het andere: zo lopen de Wmo en Jeugd nergens door elkaar.
+// Een scherm hoort bij één domein (ADR-0042). Wie in meer domeinen werkt, ziet alleen de links van het domein waar hij nu
+// is, en kiest bovenaan een ander: zo lopen de domeinen nergens door elkaar. Een domein erbij is een regel in `PADEN` en
+// de links in `LINKS` (AUD-055).
 
 // Beheer gaat over de teams van elk domein en staat er daarom naast: dan heet de werkplek "Beheer" (AUD-075).
 
@@ -71,18 +72,20 @@ export function Kop({
   // geldt het eerste eigen domein.
   const [eerste] = domeinen;
   const huidig = domeinen.size === 1 ? eerste : (domeinVanPad(pad) ?? eerste);
-  const ander = eigen.find((link) => link.domein !== huidig);
-  const navigatie = [
-    ...eigen
-      .filter((link) => link.domein === huidig)
-      .map((link) => ({ tekst: link.tekst, href: metPeildatum(link.pad, peildatum), huidig: link.pad === pad })),
-    ...(ander ? [{ tekst: `Naar ${ander.domein}`, href: metPeildatum(ander.pad, peildatum) }] : []),
-  ];
+  const navigatie = eigen
+    .filter((link) => link.domein === huidig)
+    .map((link) => ({ tekst: link.tekst, href: metPeildatum(link.pad, peildatum), huidig: link.pad === pad }));
+  // Een domein begint bij zijn eerste scherm voor jouw rollen.
+  const keuze = [...domeinen].flatMap((domein) => {
+    const begin = eigen.find((link) => link.domein === domein);
+    return begin ? [{ tekst: domein, href: metPeildatum(begin.pad, peildatum), huidig: domein === huidig }] : [];
+  });
 
   return (
     <Paginakop
       titel={`${weergavenaam(ik.gemeente)} · ${naamVanDeWerkplek(huidig)}`}
       toelichting="Proof of concept: alleen verzonnen gegevens."
+      domeinen={keuze}
       navigatie={navigatie}
       navigatieLabel="Werkplek"
     >

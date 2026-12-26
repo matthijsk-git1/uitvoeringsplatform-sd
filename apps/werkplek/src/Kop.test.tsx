@@ -199,7 +199,7 @@ describe('zonder sessie', () => {
   it('geen kop', async () => {
     render(<App />);
 
-    await screen.findByRole('heading', { level: 1, name: 'Werkplek Wmo' });
+    await screen.findByRole('heading', { level: 1, name: 'Werkplek' });
     expect(screen.queryByRole('banner')).toBeNull();
   });
 });

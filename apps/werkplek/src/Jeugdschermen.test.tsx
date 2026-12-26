@@ -41,8 +41,8 @@ const cellen = (rij: HTMLElement) =>
   within(rij)
     .getAllByRole('cell')
     .map((c) => c.textContent);
-const links = () =>
-  within(screen.getByRole('navigation', { name: 'Werkplek' }))
+const links = (navigatie = 'Werkplek') =>
+  within(screen.getByRole('navigation', { name: navigatie }))
     .getAllByRole('link')
     .map((l) => [l.textContent, l.getAttribute('href')]);
 const lichaamVan = (route: string) => bff.verzoeken.find((v) => `${v.methode} ${v.pad}` === route)?.body;
@@ -378,7 +378,10 @@ describe('Wmo en Jeugd naast elkaar in de werkplek (V-J21)', () => {
       ['Mijn werkvoorraad', '/'],
       ['Mijn taken', '/taken'],
       ['Contactmoment vastleggen', '/contactmoment'],
-      ['Naar Jeugd', '/jeugd'],
+    ]);
+    expect(links('Domeinen')).toEqual([
+      ['Wmo', '/'],
+      ['Jeugd', '/jeugd'],
     ]);
     expect(bff.verzoeken.some((v) => v.pad.startsWith('/api/jeugd'))).toBe(false);
     unmount();
@@ -386,10 +389,9 @@ describe('Wmo en Jeugd naast elkaar in de werkplek (V-J21)', () => {
 
     open('/jeugd/aanvragen/JA-1');
     expect(await screen.findByText('Vlietdorp · Werkplek Jeugd')).toBeTruthy();
-    expect(links()).toEqual([
-      ['Mijn werkvoorraad', '/jeugd'],
-      ['Naar Wmo', '/'],
-    ]);
+    expect(links()).toEqual([['Mijn werkvoorraad', '/jeugd']]);
+    expect(screen.getByRole('link', { name: 'Jeugd' }).getAttribute('aria-current')).toBe('true');
+    expect(screen.getByRole('link', { name: 'Wmo' }).hasAttribute('aria-current')).toBe(false);
     await screen.findByText(jeugdzaak.hulpvraag);
     expect(bff.verzoeken.filter((v) => v.pad.startsWith('/api/')).every((v) => v.pad.startsWith('/api/jeugd'))).toBe(
       true,

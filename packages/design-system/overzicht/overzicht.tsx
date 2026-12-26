@@ -37,6 +37,10 @@ function Overzicht() {
       <Kop
         titel="Vlietdorp · Werkplek Wmo"
         toelichting="Ingelogd als consulent"
+        domeinen={[
+          { tekst: 'Wmo', href: '#wmo', huidig: true },
+          { tekst: 'Jeugd', href: '#jeugd' },
+        ]}
         navigatie={[
           { tekst: 'Mijn werkvoorraad', href: '#kop', huidig: true },
           { tekst: 'Mijn taken', href: '#taken' },
@@ -51,7 +55,10 @@ function Overzicht() {
           Hierboven de kop.
         </p>
 
-        <Bouwsteen naam="Kop" waarvoor="Boven elk scherm: titel, navigatie en de handelingen die overal gelden.">
+        <Bouwsteen
+          naam="Kop"
+          waarvoor="Boven elk scherm: titel, de domeinen waarin je werkt, de handelingen die overal gelden en de navigatie."
+        >
           <p>Zie de bovenkant van deze pagina.</p>
         </Bouwsteen>
 

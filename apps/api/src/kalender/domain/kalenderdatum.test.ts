@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dagenTussen, formatteerLang, jaar, kalenderdatum, plusDagen, weekdag } from './kalenderdatum.js';
+import { dagenTussen, formatteerLang, jaar, kalenderdatum, plusDagen, plusMaanden, weekdag } from './kalenderdatum.js';
 
 describe('kalenderdatum', () => {
   it('accepteert een geldige datum', () => {
@@ -34,5 +34,17 @@ describe('kalenderdatum', () => {
     expect(jaar(kalenderdatum('2027-03-29'))).toBe(2027);
     expect(formatteerLang(kalenderdatum('2026-12-14'))).toBe('14 december 2026');
     expect(formatteerLang(kalenderdatum('2027-03-01'))).toBe('1 maart 2027');
+  });
+});
+
+describe('plusMaanden', () => {
+  it.each([
+    ['2027-02-01', 12, '2028-02-01'],
+    ['1961-01-01', 3, '1961-04-01'],
+    ['2027-11-15', 3, '2028-02-15'],
+    ['2027-11-30', 3, '2028-03-01'],
+    ['2027-01-31', 0, '2027-01-31'],
+  ])('%s plus %d maanden is %s', (datum, maanden, verwacht) => {
+    expect(plusMaanden(kalenderdatum(datum), maanden)).toBe(verwacht);
   });
 });

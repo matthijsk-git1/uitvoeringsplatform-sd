@@ -2,7 +2,7 @@ import type { Doel } from '../../autorisatie/domain/doel.js';
 import { dagInNederland } from '../../kalender/domain/dag-in-nederland.js';
 import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import type { Inwoner } from '../../personen/application/inwoner.js';
-import { leeftijdOp } from '../domain/leeftijd.js';
+import { leeftijdOp } from '../../kalender/domain/leeftijd.js';
 import type { Jeugdtransacties } from './jeugdopslag.js';
 import { auditregelVanOuder, eisOuder, type KinderenToetsen, persoonMetBsn } from './kinderen-toetsen.js';
 import type { Kindsleutels } from './kindsleutels.js';

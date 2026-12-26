@@ -244,6 +244,7 @@ const waarStaat = (patroon: RegExp): string[] =>
 describe('een regel die niet van één domein is, staat één keer in de code (AUD-090)', () => {
   it.each([
     ['de zes weken van een termijn', /= 42;/, 'kalender/domain/zes-weken.ts'],
+    ['de acht weken om te beslissen', /= 56;/, 'kalender/domain/acht-weken.ts'],
     ['de redenen om te herverdelen', /\[[^\]]*'te hoge belasting'/, 'herverdeling/domain/reden.ts'],
     [
       'de eenheden van de iStandaarden',

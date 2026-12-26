@@ -16,7 +16,7 @@ paths:
   `kennisgever_<gemeente>` (`KENNISGEVER_<NAAM>_PASSWORD` in `.env`) en `teambeheer_<gemeente>` voor de beheerroutes
   (`TEAMBEHEER_<NAAM>_PASSWORD`, ADR-0035) en `ketenverzender_<gemeente>` voor de uitgaande wachtrij
   (`KETENVERZENDER_<NAAM>_PASSWORD`, ADR-0038) en `vernietiger_<gemeente>` voor het beheercommando dat vernietigt
-  (`VERNIETIGER_<NAAM>_PASSWORD`, ADR-0041; niet voor de API) en `inkomen_<gemeente>` (`INKOMEN_<NAAM>_PASSWORD`, ADR-0050); een volume van daarvoor krijgt ze
+  (`VERNIETIGER_<NAAM>_PASSWORD`, ADR-0041; niet voor de API) en `inkomen_<gemeente>` (`INKOMEN_<NAAM>_PASSWORD`, ADR-0050; ook voor de API); een volume van daarvoor krijgt ze
   met `pnpm --filter @uitvoeringsplatform/api rollen --voer-uit` (`pnpm lokaal` doet dat zelf), anders weigert migratie 0017, 0027, 0032, 0033, 0034, 0036, 0038, 0039 of 0086. Hetzelfde voor een volume met personen van vóór de
   elfproef (een BSN dat haar niet haalt): anders weigert migratie 0022
 - `pnpm lokaal`: alles lokaal met één commando (`scripts/lokaal.sh`). Maakt zo nodig `.env`

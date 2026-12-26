@@ -1,0 +1,218 @@
+import type { Doel } from '../../autorisatie/domain/doel.js';
+import { metAuditBijBezet } from '../../bezet/melding-bezet.js';
+import type { GemeenteId } from '../../gemeente/gemeente.js';
+import { InzendingAlOntvangen } from '../../inzending/inzending.js';
+import { dagInNederland } from '../../kalender/domain/dag-in-nederland.js';
+import { type Kalenderdatum, kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
+import type { Brp } from '../../personen/application/brp.js';
+import type { Inwoner } from '../../personen/application/inwoner.js';
+import { koppelOpBsn } from '../../personen/application/koppel-op-bsn.js';
+import {
+  type Antwoorden,
+  antwoordenUit,
+  type Antwoordfout,
+  antwoordfout,
+  feitenUitHetFormulier,
+  inkomensmaand,
+  zijnDezelfdeAntwoorden,
+} from '../domain/aanvraagformulier.js';
+import { type Centen, centen } from '../domain/centen.js';
+import { bevestigOntvangst, type Ontvangstbevestiging } from '../domain/ontvangstbevestiging.js';
+import { parameterVoor } from '../domain/parameters.js';
+import { leesRekeningnummer, type Rekeningnummer } from '../domain/rekeningnummer.js';
+import { buitenDeRoute } from '../domain/route.js';
+import { auditregelVanAanvrager, eisAanvrager, persoonVan } from './aanvrager.js';
+import {
+  type Inkomensaanvraag,
+  type Inkomensopslag,
+  type Inkomenstransacties,
+  metNieuwePogingBijBotsing,
+} from './inkomensopslag.js';
+
+// R-060 Bijzondere bijstand aanvragen (docs/context/inkomen/regels.md; ADR-0047, ADR-0050). De inwoner vraagt voor zichzelf aan, met het BSN van
+// de inlog. In één transactie ontstaan de aanvraag bij het team van Inkomen, de feiten met hun twee data en het rekeningnummer.
+// - Wie niet in de route past, wordt niet geweigerd: de aanvraag komt binnen, met de reden voor de medewerker (R-062).
+// - Een aanvraag zonder het besluit van de Raad komt ook binnen (V-I25).
+// - Kwam er al een aanvraag binnen met dezelfde sleutel (RG13, ADR-0046), dan komt er geen tweede.
+// - Een bedrag of rekeningnummer staat nooit in een foutmelding of in de audit (R-072).
+
+const DOEL: Doel = 'bijstand aanvragen';
+const HANDELING = 'aanvragen';
+
+export interface Aanvraaginvoer extends Antwoorden {
+  /** Zoals de inwoner het intypte. */
+  readonly rekeningnummer: string;
+  readonly instemmingPortaal: boolean;
+  /** De sleutel waarmee het portaal hetzelfde verzoek nog een keer kan sturen (ADR-0046). */
+  readonly inzending?: string | undefined;
+}
+
+export interface BijstandAangevraagd {
+  readonly id: string;
+  /** Het zaaknummer (R-051 van wmo-melding). */
+  readonly zaaknummer: string;
+  readonly ontvangstbevestiging: Ontvangstbevestiging;
+}
+
+/** Wat het scherm nodig heeft om het formulier te tonen. */
+export interface Formuliergegevens {
+  /** De eerste dag van de maand waarover het inkomen gevraagd wordt. */
+  readonly inkomensmaand: Kalenderdatum;
+  readonly vermogensgrens: Centen;
+}
+
+export type RedenNietAangevraagd = 'gemeente niet ingesteld' | 'geen geldig rekeningnummer' | Antwoordfout;
+
+const UITLEG: Readonly<Record<RedenNietAangevraagd, string>> = {
+  'gemeente niet ingesteld': 'In deze gemeente kunt u hier nu geen bijzondere bijstand aanvragen',
+  'geen geldig rekeningnummer': 'Het rekeningnummer klopt niet',
+  'grens gewijzigd': 'Het bedrag bij de vraag over uw vermogen is veranderd',
+  'vermogen niet boven de grens': 'Uw vermogen ligt niet boven het bedrag in de vraag',
+};
+
+/** De aanvraag kan zo niet. De tekst noemt nooit wat de inwoner invulde. */
+export class BijstandsaanvraagGeweigerd extends Error {
+  constructor(readonly reden: RedenNietAangevraagd) {
+    super(UITLEG[reden]);
+    this.name = 'BijstandsaanvraagGeweigerd';
+  }
+}
+
+type Uitkomst =
+  | { readonly aangevraagd: BijstandAangevraagd }
+  /** Met `aanvraag` als de inwoner die zelf deed; dan is zij het object van de auditregel. */
+  | { readonly weigering: Error; readonly aanvraag?: string };
+
+/** Het team en de vermogensgrens van deze dag; undefined als de gemeente het domein niet gebruikt of er geen grens bekend is. */
+async function instelling(opslag: Inkomensopslag, dag: Kalenderdatum) {
+  const team = await opslag.inkomensteam();
+  const grens = parameterVoor(await opslag.parameters(), 'vermogensgrens alleenstaande', dag);
+  return team === undefined || grens === null ? undefined : { team, grens: centen(grens.waarde) };
+}
+
+export class BijstandAanvragen {
+  constructor(
+    private readonly transacties: Inkomenstransacties,
+    private readonly brp: Brp,
+    /** Het tijdstip van nu, ISO met tijdzone. */
+    private readonly nu: () => string,
+    private readonly nieuwId: () => string,
+  ) {}
+
+  /** Gegevens van de gemeente en niet van een persoon, dus zonder auditregel. Null als aanvragen hier niet kan. */
+  async formulier(inwoner: Inwoner): Promise<Formuliergegevens | null> {
+    eisAanvrager(inwoner, DOEL);
+    const dag = dagInNederland(this.nu());
+    const gevonden = await this.transacties.binnen(inwoner.gemeente, (opslag) => instelling(opslag, dag));
+    return gevonden === undefined ? null : { inkomensmaand: inkomensmaand(dag), vermogensgrens: gevonden.grens };
+  }
+
+  async vraagAan(inwoner: Inwoner, invoer: Aanvraaginvoer): Promise<BijstandAangevraagd> {
+    eisAanvrager(inwoner, DOEL);
+    const tijdstip = this.nu();
+    const rekeningnummer = leesRekeningnummer(invoer.rekeningnummer);
+    if (rekeningnummer === null) {
+      return this.#weiger(inwoner, new BijstandsaanvraagGeweigerd('geen geldig rekeningnummer'));
+    }
+    const uitkomst = await metAuditBijBezet(
+      () =>
+        metNieuwePogingBijBotsing(this.transacties, inwoner.gemeente, (opslag) =>
+          this.#vraagAan(opslag, inwoner, { ...invoer, rekeningnummer }, tijdstip),
+        ),
+      () => this.#legNietGeluktVast(inwoner, `${HANDELING} bezet`),
+    );
+    if ('weigering' in uitkomst) return this.#weiger(inwoner, uitkomst.weigering, uitkomst.aanvraag);
+    return uitkomst.aangevraagd;
+  }
+
+  async #vraagAan(
+    opslag: Inkomensopslag,
+    inwoner: Inwoner,
+    invoer: Aanvraaginvoer & { readonly rekeningnummer: Rekeningnummer },
+    tijdstip: string,
+  ): Promise<Uitkomst> {
+    const eerder = invoer.inzending === undefined ? undefined : await opslag.aanvraagBijInzending(invoer.inzending);
+    if (eerder !== undefined) return this.#herhaald(opslag, inwoner, invoer, eerder);
+
+    const datumVanOntvangst = dagInNederland(tijdstip);
+    const gemeente = await instelling(opslag, datumVanOntvangst);
+    if (gemeente === undefined) return { weigering: new BijstandsaanvraagGeweigerd('gemeente niet ingesteld') };
+    const fout = antwoordfout(invoer, gemeente.grens);
+    if (fout !== null) return { weigering: new BijstandsaanvraagGeweigerd(fout) };
+
+    const aanvrager = await this.#koppel(opslag, inwoner.gemeente, inwoner);
+    const geboortedatum = (await opslag.personen.wieIs(aanvrager.persoon))?.geboortedatum ?? null;
+    const buiten = buitenDeRoute(
+      { leefvorm: invoer.leefvorm, geboortedatum: geboortedatum === null ? null : kalenderdatum(geboortedatum) },
+      datumVanOntvangst,
+    );
+    const id = `IA-${this.nieuwId()}`;
+    const zaaknummer = await opslag.voegAanvraagToe({
+      id,
+      team: gemeente.team,
+      ontvangenOp: tijdstip,
+      datumVanOntvangst,
+      persoon: aanvrager.persoon,
+      grond: aanvrager.grond,
+      koppelherkomst: aanvrager.koppelherkomst,
+      buitenDeRoute: buiten,
+      instemmingPortaalOp: invoer.instemmingPortaal ? tijdstip : null,
+      inzending: invoer.inzending,
+    });
+    const vastlegging = { aanvraag: id, herkomst: 'inwoner', door: aanvrager.persoon, op: tijdstip } as const;
+    await opslag.voegFeitenToe(vastlegging, feitenUitHetFormulier(invoer, datumVanOntvangst));
+    await opslag.voegRekeningnummerToe(vastlegging, 1, invoer.rekeningnummer);
+    await opslag.schrijfAudit(
+      auditregelVanAanvrager(inwoner, aanvrager.persoon, { handeling: HANDELING, doel: DOEL, aanvraag: id }),
+    );
+    const ontvangstbevestiging = bevestigOntvangst({ datumVanOntvangst, buitenDeRoute: buiten });
+    return { aangevraagd: { id, zaaknummer, ontvangstbevestiging } };
+  }
+
+  #koppel(opslag: Inkomensopslag, gemeente: GemeenteId, inwoner: Inwoner) {
+    return koppelOpBsn({ brp: this.brp, nieuwId: this.nieuwId }, gemeente, opslag, {
+      bsn: inwoner.bsn,
+      herkomst: 'digid',
+    });
+  }
+
+  /** Dezelfde inwoner met dezelfde antwoorden krijgt het antwoord van de eerste keer. Elk ander verzoek met die sleutel wordt geweigerd. */
+  async #herhaald(
+    opslag: Inkomensopslag,
+    inwoner: Inwoner,
+    invoer: Aanvraaginvoer & { readonly rekeningnummer: Rekeningnummer },
+    eerder: Inkomensaanvraag,
+  ): Promise<Uitkomst> {
+    const weigering = new InzendingAlOntvangen();
+    const persoon = await persoonVan(opslag, inwoner);
+    // De audit koppelt de aanvraag van een ander niet aan deze inwoner.
+    if (persoon !== eerder.persoon) return { weigering };
+    const zelfde =
+      zijnDezelfdeAntwoorden(antwoordenUit(await opslag.feiten(eerder.id)), invoer) &&
+      (await opslag.rekeningnummers(eerder.id))[0] === invoer.rekeningnummer &&
+      (eerder.instemmingPortaalOp !== null) === invoer.instemmingPortaal;
+    if (!zelfde) return { weigering, aanvraag: eerder.id };
+    await opslag.schrijfAudit(
+      auditregelVanAanvrager(inwoner, persoon, {
+        handeling: `${HANDELING} herhaald`,
+        doel: DOEL,
+        aanvraag: eerder.id,
+      }),
+    );
+    const { id, zaaknummer } = eerder;
+    return { aangevraagd: { id, zaaknummer, ontvangstbevestiging: bevestigOntvangst(eerder) } };
+  }
+
+  async #weiger(inwoner: Inwoner, weigering: Error, aanvraag?: string): Promise<never> {
+    await this.#legNietGeluktVast(inwoner, `${HANDELING} geweigerd`, aanvraag);
+    throw weigering;
+  }
+
+  /** In een eigen transactie: één auditregel. */
+  async #legNietGeluktVast(inwoner: Inwoner, handeling: string, aanvraag?: string): Promise<void> {
+    await this.transacties.binnen(inwoner.gemeente, async (opslag) => {
+      const persoon = await persoonVan(opslag, inwoner);
+      await opslag.schrijfAudit(auditregelVanAanvrager(inwoner, persoon, { handeling, doel: DOEL, aanvraag }));
+    });
+  }
+}

@@ -1,0 +1,88 @@
+import type { AuditRegel } from '../../audit/audittrail.js';
+import type { GemeenteId } from '../../gemeente/gemeente.js';
+import { InzendingBestaatAl } from '../../inzending/inzending.js';
+import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
+import { BsnBestaatAl, type Personenopslag } from '../../personen/application/personenopslag.js';
+import type { Koppelgrond } from '../../personen/domain/koppelen.js';
+import type { Inkomensfeit } from '../domain/inkomensfeit.js';
+import type { Parameterrij } from '../domain/parameters.js';
+import type { Rekeningnummer } from '../domain/rekeningnummer.js';
+import type { RedenBuitenDeRoute } from '../domain/route.js';
+
+// Poort naar de tabellen van Inkomen in de database van één gemeente (R-060; ADR-0047, ADR-0050). Alleen lezen en toevoegen, met de eigen rol
+// inkomen_<gemeente>. De personen komen via hun eigen poort, in dezelfde transactie.
+
+export interface NieuweInkomensaanvraag {
+  readonly id: string;
+  readonly team: string;
+  /** ISO-tijdstip. */
+  readonly ontvangenOp: string;
+  readonly datumVanOntvangst: Kalenderdatum;
+  /** Het interne ID van de inwoner die aanvraagt, en waarop die koppeling rust. */
+  readonly persoon: string;
+  readonly grond: Koppelgrond;
+  readonly koppelherkomst: string;
+  /** Leeg als de inwoner in de route past (R-062). */
+  readonly buitenDeRoute: readonly RedenBuitenDeRoute[];
+  /** Wanneer de inwoner bij het aanvragen instemde met berichten via het portaal; anders null (B-007 art. 2:8). */
+  readonly instemmingPortaalOp: string | null;
+  /** De sleutel van de inzending uit het portaal (ADR-0046); zonder sleutel leeg. */
+  readonly inzending?: string | undefined;
+}
+
+export interface Inkomensaanvraag extends Omit<NieuweInkomensaanvraag, 'inzending' | 'grond' | 'koppelherkomst'> {
+  /** Van de database, uit dezelfde reeks als de andere domeinen (R-051 van wmo-melding). */
+  readonly zaaknummer: string;
+}
+
+/** Wie een feit of rekeningnummer vastlegde: het interne ID, en of dat de inwoner zelf was. */
+export interface Vastlegging {
+  readonly aanvraag: string;
+  readonly herkomst: 'inwoner';
+  readonly door: string;
+  /** ISO-tijdstip. */
+  readonly op: string;
+}
+
+export interface Inkomensopslag {
+  readonly personen: Personenopslag;
+  /** Het team waar een aanvraag terechtkomt, of undefined als de gemeente het domein niet gebruikt. */
+  inkomensteam(): Promise<string | undefined>;
+  parameters(): Promise<readonly Parameterrij[]>;
+  /** Geeft het zaaknummer dat de database de aanvraag gaf. */
+  voegAanvraagToe(aanvraag: NieuweInkomensaanvraag): Promise<string>;
+  voegFeitenToe(vastlegging: Vastlegging, feiten: readonly Inkomensfeit[]): Promise<void>;
+  voegRekeningnummerToe(vastlegging: Vastlegging, volgnummer: number, nummer: Rekeningnummer): Promise<void>;
+  /** De aanvraag die met deze sleutel binnenkwam, van wie dan ook, of undefined (ADR-0046). */
+  aanvraagBijInzending(inzending: string): Promise<Inkomensaanvraag | undefined>;
+  aanvraag(id: string): Promise<Inkomensaanvraag | undefined>;
+  /** De aanvragen van deze persoon, nieuwste eerst. */
+  aanvragenVan(persoon: string): Promise<readonly Inkomensaanvraag[]>;
+  /** Op volgorde van vastleggen. */
+  feiten(aanvraag: string): Promise<readonly Inkomensfeit[]>;
+  /** Op volgorde van vastleggen; het laatste geldt. */
+  rekeningnummers(aanvraag: string): Promise<readonly Rekeningnummer[]>;
+  schrijfAudit(regel: AuditRegel): Promise<void>;
+}
+
+export interface Inkomenstransacties {
+  /**
+   * Alles of niets. Faalt met `BsnBestaatAl` als een gelijktijdige transactie dezelfde persoon aanmaakte, en met `InzendingBestaatAl` als die
+   * dezelfde sleutel vastlegde.
+   */
+  binnen<T>(gemeente: GemeenteId, werk: (opslag: Inkomensopslag) => Promise<T>): Promise<T>;
+}
+
+/** Voert het werk uit, en nog één keer als een ander tegelijk dezelfde persoon of dezelfde sleutel vastlegde (RG2 van R-006; ADR-0046). */
+export async function metNieuwePogingBijBotsing<T>(
+  transacties: Inkomenstransacties,
+  gemeente: GemeenteId,
+  werk: (opslag: Inkomensopslag) => Promise<T>,
+): Promise<T> {
+  try {
+    return await transacties.binnen(gemeente, werk);
+  } catch (fout) {
+    if (!(fout instanceof BsnBestaatAl || fout instanceof InzendingBestaatAl)) throw fout;
+    return transacties.binnen(gemeente, werk);
+  }
+}

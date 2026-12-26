@@ -1,0 +1,125 @@
+import type { AuditRegel } from '../../audit/audittrail.js';
+import { MeldingBezet } from '../../bezet/melding-bezet.js';
+import type { GemeenteId } from '../../gemeente/gemeente.js';
+import { InzendingBestaatAl } from '../../inzending/inzending.js';
+import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
+import { BsnBestaatAl, type Herkomstsoort, type NieuwePersoon } from '../../personen/application/personenopslag.js';
+import { zaaknummerBij } from '../../testhulp/zaaknummer.testhulp.js';
+import type { Inkomensfeit } from '../domain/inkomensfeit.js';
+import type { Parameterrij } from '../domain/parameters.js';
+import type { Rekeningnummer } from '../domain/rekeningnummer.js';
+import type {
+  Inkomensaanvraag,
+  Inkomensopslag,
+  Inkomenstransacties,
+  NieuweInkomensaanvraag,
+  Vastlegging,
+} from './inkomensopslag.js';
+
+/** De vermogensgrens van B-076 voor de eerste helft van 2027. */
+export const VERMOGENSGRENS_2027: Parameterrij = {
+  id: '1',
+  naam: 'vermogensgrens alleenstaande',
+  waarde: 826_500,
+  geldtVan: kalenderdatum('2027-01-01'),
+  geldtTotEnMet: kalenderdatum('2027-06-30'),
+  bron: 'B-076',
+  geregistreerdOp: new Date('2026-12-26T12:00:00Z'),
+};
+
+/** De opslag van één gemeente in het geheugen, voor unittests: alles of niets, zoals een transactie. */
+export class GeheugenInkomensopslag implements Inkomenstransacties {
+  personen: NieuwePersoon[] = [];
+  herkomsten = new Map<string, Herkomstsoort>();
+  aanvragen: NieuweInkomensaanvraag[] = [];
+  feiten: { vastlegging: Vastlegging; feit: Inkomensfeit }[] = [];
+  rekeningen: { vastlegging: Vastlegging; volgnummer: number; nummer: Rekeningnummer }[] = [];
+  audit: { gemeente: GemeenteId; regel: AuditRegel }[] = [];
+  team: string | undefined = 'team-inkomen';
+  normen: readonly Parameterrij[] = [VERMOGENSGRENS_2027];
+  /** Een ander verzoek houdt een lock te lang vast. */
+  bezet = false;
+  /** De andere transactie met dezelfde sleutel is nog niet gecommit: eerst niet te vinden, wel een botsing (ADR-0046). */
+  zietInzendingenPasNaBotsing = false;
+
+  async binnen<T>(gemeente: GemeenteId, werk: (opslag: Inkomensopslag) => Promise<T>): Promise<T> {
+    const kopie = {
+      personen: [...this.personen],
+      herkomsten: new Map(this.herkomsten),
+      aanvragen: [...this.aanvragen],
+      feiten: [...this.feiten],
+      rekeningen: [...this.rekeningen],
+      audit: [...this.audit],
+    };
+    try {
+      return await werk(this.#opslag(gemeente));
+    } catch (fout) {
+      Object.assign(this, kopie);
+      throw fout;
+    }
+  }
+
+  #opslag(gemeente: GemeenteId): Inkomensopslag {
+    const heel = ({
+      id,
+      team,
+      ontvangenOp,
+      datumVanOntvangst,
+      persoon,
+      buitenDeRoute,
+      instemmingPortaalOp,
+    }: NieuweInkomensaanvraag): Inkomensaanvraag => ({
+      id,
+      team,
+      ontvangenOp,
+      datumVanOntvangst,
+      persoon,
+      buitenDeRoute,
+      instemmingPortaalOp,
+      zaaknummer: zaaknummerBij(id),
+    });
+    return {
+      personen: {
+        metBsn: async (bsn) => this.personen.filter((p) => p.bsn === bsn),
+        metAchternaamEnGeboortedatum: async () => [],
+        voegHerkomstToe: async (id, soort) => void this.herkomsten.set(id, soort),
+        voegToe: async (persoon) => {
+          if (this.personen.some((p) => p.bsn === persoon.bsn)) throw new BsnBestaatAl();
+          this.personen.push(persoon);
+        },
+        bsnVan: async (persoon) => this.personen.find((p) => p.id === persoon)?.bsn ?? null,
+        voornamenVan: async (persoon) => this.personen.find((p) => p.id === persoon)?.voornamen ?? null,
+        wieIs: async (persoon) => this.personen.find((p) => p.id === persoon) ?? null,
+      },
+      inkomensteam: async () => this.team,
+      parameters: async () => this.normen,
+      voegAanvraagToe: async (aanvraag) => {
+        if (this.bezet) throw new MeldingBezet();
+        if (aanvraag.inzending !== undefined && this.aanvragen.some((a) => a.inzending === aanvraag.inzending)) {
+          this.zietInzendingenPasNaBotsing = false;
+          throw new InzendingBestaatAl();
+        }
+        this.aanvragen.push(aanvraag);
+        return zaaknummerBij(aanvraag.id);
+      },
+      voegFeitenToe: async (vastlegging, feiten) =>
+        void this.feiten.push(...feiten.map((feit) => ({ vastlegging, feit }))),
+      voegRekeningnummerToe: async (vastlegging, volgnummer, nummer) =>
+        void this.rekeningen.push({ vastlegging, volgnummer, nummer }),
+      aanvraagBijInzending: async (inzending) =>
+        this.zietInzendingenPasNaBotsing
+          ? undefined
+          : this.aanvragen.filter((a) => a.inzending === inzending).map(heel)[0],
+      aanvraag: async (id) => this.aanvragen.filter((a) => a.id === id).map(heel)[0],
+      aanvragenVan: async (persoon) =>
+        this.aanvragen
+          .filter((a) => a.persoon === persoon)
+          .map(heel)
+          .reverse(),
+      feiten: async (aanvraag) => this.feiten.filter((f) => f.vastlegging.aanvraag === aanvraag).map((f) => f.feit),
+      rekeningnummers: async (aanvraag) =>
+        this.rekeningen.filter((r) => r.vastlegging.aanvraag === aanvraag).map((r) => r.nummer),
+      schrijfAudit: async (regel) => void this.audit.push({ gemeente, regel }),
+    };
+  }
+}

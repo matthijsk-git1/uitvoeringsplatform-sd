@@ -31,10 +31,10 @@ paths:
   (`scripts/cluster/herstel-sonde.mjs`) tegen poorten op 127.0.0.1: ze herhaalt de ronde tot het netwerkbeleid van de
   verse pod actief is (na tien seconden geen nieuwe ronde meer; klaar na hoogstens ongeveer veertien), en meldt een
   doel dat open blijft, zodat de controle dan faalt (ADR-0021, aanvulling 2026-12-02; in `pnpm controle`, vereist node)
-- `bash scripts/ci/test-herstel-zaken.sh`: zet in een wegwerpgemeente een hele zaak van de Wmo en van Jeugd neer, met een
+- `bash scripts/ci/test-herstel-zaken.sh`: zet in een wegwerpgemeente een hele zaak van de Wmo, van Jeugd en van Inkomen neer, met een
   rij in elke tabel, en toetst dat back-up en herstel ze met dezelfde inhoud terugbrengen. Een tabel die de proef niet raakt
   en niet met een reden is uitgezonderd, laat hem falen: een migratie met een nieuwe tabel vult dus ook de proefzaak aan,
-  voor Jeugd in `scripts/cluster/herstelzaken.sh` (gedeeld met `cluster:oefen-herstel`), anders in `scripts/ci/proefzaken.sh`
+  voor Jeugd en Inkomen in `scripts/cluster/herstelzaken.sh` (gedeeld met `cluster:oefen-herstel`), anders in `scripts/ci/proefzaken.sh`
   (LES-0010; in `pnpm controle`, vereist de binaries van postgres)
 - `bash scripts/ci/test-herstel-toegang.sh`: toetst dat niemand na een herstel bij een zaak kan waar hij er vlak ervoor niet
   bij kon (AUD-005). Vraagt het aan de use cases van de API (`herstel-toegang-proef.mjs`), met een ouder die na de back-up is

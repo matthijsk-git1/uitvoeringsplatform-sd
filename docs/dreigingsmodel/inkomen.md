@@ -31,11 +31,11 @@ synthetische data. Labels: [F] feit, [P] voorstel, [A] aanname, [Q] open vraag.
 | --- | --- | --- | --- | --- | --- |
 | IN-I1 | G2 | Een medewerker van de Wmo of Jeugd ziet dat iemand een inkomenszaak heeft | Eigen rollen met alleen eigen doelen; geen rol van een ander domein krijgt een doel van Inkomen | I3, gebouwd; de routes met I4 en I5 | `rol-doel.test.ts`; V-I14 |
 | IN-I2 | G3 | Een vergeten filter in code van de Wmo toont in de audit dat er een inkomenszaak is | De database laat elke andere rol die auditregels niet zien (ADR-0050) | I2, gebouwd | `migratie-0086.integratie.test.ts` |
-| IN-I3 | G3 | Code van de Wmo of Jeugd leest een tabel van Inkomen | `app_<gemeente>` krijgt op geen tabel van Inkomen een recht | bij elke tabel; `parameter` in I3, gebouwd | `migratie-0088.integratie.test.ts`; V-I14 punt 3 |
+| IN-I3 | G3 | Code van de Wmo of Jeugd leest een tabel van Inkomen | `app_<gemeente>` krijgt op geen tabel van Inkomen een recht | bij elke tabel; `parameter` in I3 en de aanvraag in I4, gebouwd | `migratie-0088.integratie.test.ts`, `migratie-0089.integratie.test.ts`, `inkomen-portaal.integratie.test.ts`; V-I14 punt 3 |
 | IN-I4 | G2 | De uitkeringsadministrateur ziet meer dan nodig is om te betalen | Een eigen rol met één doel; alleen naam, rekeningnummer, bedrag en kenmerk, en niet waarvoor het is | rol in I3, gebouwd; de lijst in I7 | lijst van velden per antwoord |
 | IN-I5 | G2 | De teamleider leest de inhoud van een aanvraag | Vaste velden zonder inkomen, rekeningnummer of reden | I5 | lijst van velden per antwoord |
 | IN-I6 | G2, G4 | Een bedrag, rekeningnummer of het juridische probleem komt in de audit of een log | Nooit in een auditregel of foutmelding; vaste foutteksten | elke stap | een merkwoord in elk vrij veld, daarna zoeken in log en audit |
-| IN-I7 | G6 | Beheer of vernietigen verraadt een inkomenszaak | Antwoord alleen ja of nee, zonder domein | I3: de plek staat klaar, en telt nu niets; I4 vult hem | `domeingrenzen.test.ts`; V-I14 |
+| IN-I7 | G6 | Beheer of vernietigen verraadt een inkomenszaak | Antwoord alleen ja of nee, zonder domein | de persoon in I4, gebouwd; open werk in I5 | `domeingrenzen.test.ts`, `migratie-0089.integratie.test.ts`; V-I14 |
 | IN-E1 | G2 | Een persoon beoordeelt, besluit en betaalt zelf | Drie verschillende mensen per besluit, getoetst op wie het deed en niet op de rol; de database weigert het ook | I6, I7 | V-I11 |
 | IN-E2 | G5 | Een rol van Inkomen komt in een team van de Wmo of Jeugd, of andersom | De code en een trigger op `teamlid`; de besluitvormer en de uitkeringsadministrateur kunnen in geen enkel team | I3, gebouwd | `migratie-0079.integratie.test.ts`, `migratie-0087.integratie.test.ts` |
 | IN-E3 | G2 | Een inwoner of beheerder heeft ook een rol van Inkomen | Zo'n token is ongeldig, en de controle op de realms weigert zo'n account | I3, gebouwd | `token-controle.test.ts`, `controleer-realms.mjs` |
@@ -52,6 +52,7 @@ synthetische data. Labels: [F] feit, [P] voorstel, [A] aanname, [Q] open vraag.
 
 - [F] De API is één proces met de wachtwoorden van beide databaserollen. Wie dat proces overneemt, komt bij alles (ADR-0050, optie 1B).
 - [F] `persoon` is gedeeld: code van de Wmo kan zien dát de gemeente iemand kent, niet waarvan.
-- [A] Een objecttype van een zaak van Inkomen begint met `inkomen`; dat van een bedrag heet `parameter` en zegt niets over een inwoner. Heet er een anders, dan ziet de Wmo die auditregel wel. Stap I4 toetst de namen (ADR-0050).
+- [F] Een objecttype van een zaak van Inkomen begint met `inkomen`; dat van een bedrag heet `parameter` en zegt niets over een inwoner. Heet er een anders, dan ziet de Wmo die auditregel wel. `aanvraagroute.test.ts` toetst de namen (ADR-0050).
+- [F] Twee sporen blijven zichtbaar voor code van de Wmo: de auditregel dat het systeem een persoon koppelde (doel `persoon koppelen`), en een gat in de gedeelde reeks met zaaknummers. Zo is te zien dát de gemeente iemand op dat moment koppelde, niet voor welk domein. Een nummer valt ook uit als een transactie teruggaat.
 - [Q] Mag een consulent in twee domeinen werken als dezelfde inwoner in beide bekend is (P3)? Tot de privacy officer antwoordt: ja, met controle achteraf.
 - [Q] Een DPIA is nodig voor echt gebruik (B-020 art. 35 lid 3). Voor de PoC met verzonnen gegevens niet.

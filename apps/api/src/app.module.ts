@@ -5,6 +5,7 @@ import { BerichtenModule } from './berichten/berichten.module.js';
 import { GemeenteModule } from './gemeente/gemeente.module.js';
 import { GezondheidModule } from './gezondheid/gezondheid.module.js';
 import { IkModule } from './ik/ik.module.js';
+import { InkomenModule } from './inkomen/inkomen.module.js';
 import { JeugdModule } from './jeugd/jeugd.module.js';
 import { LogModule } from './log/log.module.js';
 import { ObjectopslagModule } from './objectopslag/objectopslag.module.js';
@@ -19,6 +20,7 @@ import { WmoMeldingModule } from './wmo-melding/wmo-melding.module.js';
     GemeenteModule,
     GezondheidModule,
     IkModule,
+    InkomenModule,
     JeugdModule,
     LogModule,
     ObjectopslagModule,

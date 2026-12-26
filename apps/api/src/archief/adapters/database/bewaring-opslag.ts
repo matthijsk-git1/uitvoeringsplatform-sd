@@ -47,6 +47,9 @@ export const GEEN_ZAAK = [
   'jeugdbericht',
   'jeugdtoewijzing',
   'jeugduitgaandbericht',
+  // Idem een aanvraag bijzondere bijstand (R-071 van inkomen). De rol van de Wmo ziet deze regels niet (ADR-0050).
+  'inkomensaanvraag',
+  'inkomensaanvrager',
   'persoon',
   'kennisgeving',
   'contactmoment',

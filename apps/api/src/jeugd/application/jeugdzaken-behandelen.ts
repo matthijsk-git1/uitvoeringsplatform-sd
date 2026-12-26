@@ -11,7 +11,7 @@ import {
 import type { Besluitstand } from '../domain/besluit.js';
 import type { Blokkade } from '../domain/blokkade.js';
 import { LEEFTIJDSGRENS } from '../domain/bevoegdheid.js';
-import { leeftijdOp, verjaardag } from '../domain/leeftijd.js';
+import { leeftijdOp, verjaardag } from '../../kalender/domain/leeftijd.js';
 import { type Jeugdtaak, openTaken } from '../domain/taken.js';
 import { type Jeugdstand, opBeslisdatum, standVan } from '../domain/toewijzen.js';
 import { type RedenWoonplaats, type Woonplaats, woonplaatsHoudtTegen } from '../domain/woonplaats.js';

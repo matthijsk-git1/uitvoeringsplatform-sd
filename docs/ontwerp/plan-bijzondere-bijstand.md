@@ -183,6 +183,7 @@ AUD-103 (partner en huishouden) hoeft niet voor deze route: die is er alleen voo
   De rol `betaler_<gemeente>` schuift naar I7 en de bucket naar I4, waar ze voor het eerst nodig zijn (ADR-0050).
 - I3 ook: eerst de rollen, de teams en het dreigingsmodel; daarna de normen in de database, met het commando `normen`. Het beleid van een gemeente staat in haar inrichtingsbestand (ADR-0048, tweede aanvulling
   2026-12-26).
+- I4 bestaat uit drie: eerst de tabellen en de API; daarna het besluit van de Raad als document en de bevestiging in het postvak; daarna het scherm in het portaal, in de nieuwe stijl.
 - De bouw rust op de voorstellen in [`open-vragen.md`](../context/inkomen/open-vragen.md). Ze gelden als keuze voor het ontwerp. Een jurist en een uitkeringsadministrateur
   hebben ze nog niet bevestigd; dat moet vóór gebruik met echte gegevens.
 - AUD-103 (huishouden) en AUD-106 (goedkeuren van de inrichting) zitten niet in deze stappen. De route kent alleen alleenstaanden, en de normen komen uit bestanden met een

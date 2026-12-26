@@ -50,7 +50,12 @@ export const DOELEN_PER_ROL = {
   inkomensteamleider: INKOMEN_DOELEN_PER_ROL.inkomensteamleider,
   inkomensbesluitvormer: INKOMEN_DOELEN_PER_ROL.inkomensbesluitvormer,
   uitkeringsadministrateur: INKOMEN_DOELEN_PER_ROL.uitkeringsadministrateur,
-  inwoner: ['eigen zaak volgen', ...WMO_DOELEN_PER_ROL.inwoner, ...JEUGD_DOELEN_PER_ROL.inwoner],
+  inwoner: [
+    'eigen zaak volgen',
+    ...WMO_DOELEN_PER_ROL.inwoner,
+    ...JEUGD_DOELEN_PER_ROL.inwoner,
+    ...INKOMEN_DOELEN_PER_ROL.inwoner,
+  ],
   // Het automatische koppelen (K1), en de kennisgeving per e-mail (ADR-0031).
   systeem: ['persoon koppelen', 'kennisgeving sturen', ...WMO_DOELEN_PER_ROL.systeem, ...JEUGD_DOELEN_PER_ROL.systeem],
   // Teams, medewerkers en lidmaatschappen inrichten, en kiezen welk team nieuwe zaken krijgt (R-023, ADR-0035).

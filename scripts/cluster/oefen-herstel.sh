@@ -8,7 +8,8 @@
 #   - de audittrail alleen gegroeid is: de regels van na de back-up blijven, ook een met actortype
 #     `inlog` (ADR-0025, aanvulling 2026-11-12), met een regel voor de back-up en een voor het herstel
 #     (security.md: append-only), en een auditregel die sinds de back-up is veranderd, gemeld wordt;
-#   - een hele Jeugdzaak terug is, met dezelfde rijen in elke tabel die aan jeugdaanvraag hangt. Komt er zo'n tabel bij en
+#   - een hele Jeugdzaak en een hele zaak van Inkomen terug zijn, met dezelfde rijen in elke tabel die aan jeugdaanvraag of
+#     inkomensaanvraag hangt. Komt er zo'n tabel bij en
 #     raakt de oefening haar niet, dan faalt de oefening nog vóór de back-up (AUD-040, LES-0010; herstelzaken.sh);
 #   - een voorkeur voor de kennisgeving per e-mail die na de back-up veranderde, gemeld wordt met het
 #     persoons-ID en zonder adres; het herstel zet de voorkeur uit de back-up terug, maar de persoon krijgt een
@@ -144,6 +145,14 @@ ongedekt=$(ongedekte_tabellen "$jeugd_voor")
 $ongedekt"
 jeugdtabellen=$(wc -l <<<"$jeugd_voor" | tr -d ' ')
 echo "   ok: de Jeugdzaak van het merkteken staat in alle $jeugdtabellen tabellen onder jeugdaanvraag"
+# Idem een zaak van Inkomen, met een rij in elke tabel onder inkomensaanvraag.
+sql "gemeente_$gemeente" "$(inkomenszaak_sql "$merkteken")" >/dev/null
+inkomen_voor=$(sql "gemeente_$gemeente" "$(rijen_per_tabel_sql "$merkteken" inkomensaanvraag)")
+ongedekt=$(ongedekte_tabellen "$inkomen_voor")
+[ -z "$ongedekt" ] || fout "de oefening mist een tabel van Inkomen; vul inkomenszaak_sql in scripts/cluster/herstelzaken.sh aan:
+$ongedekt"
+inkomenstabellen=$(wc -l <<<"$inkomen_voor" | tr -d ' ')
+echo "   ok: de zaak van Inkomen van het merkteken staat in alle $inkomenstabellen tabellen onder inkomensaanvraag"
 # De kennisgeving per e-mail aan, met een synthetisch adres (example.org). Er is geen bericht voor deze
 # persoon, dus de kennisgever stuurt niets.
 voorkeur aan oefen-herstel@example.org
@@ -151,6 +160,7 @@ voorkeur aan oefen-herstel@example.org
 meldingen_voor=$(telling melding)
 betrokkenheden_voor=$(telling betrokkenheid)
 jeugdaanvragen_voor=$(telling jeugdaanvraag)
+inkomensaanvragen_voor=$(telling inkomensaanvraag)
 anderen_voor=$(tellingen | grep -v "^$gemeente " || true)
 
 echo "== Een zaak om te vernietigen: $merkteken-V, bekendgemaakt in 2011, met een akkoord"
@@ -290,15 +300,17 @@ if in_api "$opslag_js
 fi
 echo "   ok: de zaak, haar persoon en de inhoud van haar document zijn weg; de verklaring is compleet en de audit staat er"
 
-echo "== Gegevensverlies nabootsen: alle meldingen en aanvragen jeugdhulp van $gemeente weg, met alles wat ernaar verwijst"
-# cascade volgt elke foreign key naar melding en jeugdaanvraag, ook van tabellen die er later bij komen (LES-0010).
-sql "gemeente_$gemeente" "truncate melding, jeugdaanvraag cascade" >/dev/null
+echo "== Gegevensverlies nabootsen: alle meldingen, aanvragen jeugdhulp en aanvragen bijstand van $gemeente weg, met alles wat ernaar verwijst"
+# cascade volgt elke foreign key naar melding, jeugdaanvraag en inkomensaanvraag, ook van tabellen die er later bij komen (LES-0010).
+sql "gemeente_$gemeente" "truncate melding, jeugdaanvraag, inkomensaanvraag cascade" >/dev/null
 # De medewerker van het merkteken ook: die tabel hangt niet aan melding (ADR-0034).
 sql "gemeente_$gemeente" "delete from medewerker where id = '$merkteken-M'" >/dev/null
 [ "$(telling melding)" = 0 ] || fout "meldingen niet weg"
 [ "$(telling betrokkenheid)" = 0 ] || fout "betrokkenheden niet weg"
 [ "$(sql "gemeente_$gemeente" "$(rijen_per_tabel_sql "$merkteken" jeugdaanvraag)" | grep -c ' 0 ')" = "$jeugdtabellen" ] ||
   fout "de Jeugdzaak van het merkteken is niet overal weg"
+[ "$(sql "gemeente_$gemeente" "$(rijen_per_tabel_sql "$merkteken" inkomensaanvraag)" | grep -c ' 0 ')" = "$inkomenstabellen" ] ||
+  fout "de zaak van Inkomen van het merkteken is niet overal weg"
 voor_herstel=$(stand)
 [ "$(telling document)" = 0 ] || fout "documenten niet weg"
 versies_voor=$(versies)
@@ -336,6 +348,12 @@ $(diff <(echo "$jeugd_voor") <(echo "$jeugd_na") || true)"
 [ "$(telling jeugdaanvraag)" = "$jeugdaanvragen_voor" ] ||
   fout "aanvragen jeugdhulp na herstel: $(telling jeugdaanvraag), verwacht $jeugdaanvragen_voor"
 echo "   ok: alle $jeugdaanvragen_voor aanvragen jeugdhulp terug, en de Jeugdzaak van het merkteken met dezelfde rijen in alle $jeugdtabellen tabellen"
+inkomen_na=$(sql "gemeente_$gemeente" "$(rijen_per_tabel_sql "$merkteken" inkomensaanvraag)")
+[ "$inkomen_na" = "$inkomen_voor" ] || fout "de zaak van Inkomen van het merkteken is niet terug zoals ze was (tabel, aantal, vingerafdruk):
+$(diff <(echo "$inkomen_voor") <(echo "$inkomen_na") || true)"
+[ "$(telling inkomensaanvraag)" = "$inkomensaanvragen_voor" ] ||
+  fout "aanvragen bijstand na herstel: $(telling inkomensaanvraag), verwacht $inkomensaanvragen_voor"
+echo "   ok: alle $inkomensaanvragen_voor aanvragen bijstand terug, en de zaak van Inkomen van het merkteken met dezelfde rijen in alle $inkomenstabellen tabellen"
 [ "$(sql "gemeente_$gemeente" "select count(*) from audit where object_id = '$merkteken' and doel = 'oefening na de back-up'")" = 1 ] ||
   fout "de auditregel van na de back-up is weg"
 [ "$(sql "gemeente_$gemeente" "select count(*) from audit where object_id = '$merkteken' and actortype = 'inlog'
@@ -480,5 +498,6 @@ sql "gemeente_$gemeente" "delete from document where melding = '$merkteken';
   delete from persoon where id = '$merkteken-P';
   delete from herkomst where id = '$merkteken-H'" >/dev/null
 sql "gemeente_$gemeente" "$(jeugdzaak_weg_sql "$merkteken")" >/dev/null
+sql "gemeente_$gemeente" "$(inkomenszaak_weg_sql "$merkteken")" >/dev/null
 echo
 echo "Herstel van gemeente_$gemeente geoefend; herstel duurde ${duur}s. Back-up: $bestand"

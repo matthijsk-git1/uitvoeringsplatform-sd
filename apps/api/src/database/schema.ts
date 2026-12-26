@@ -59,6 +59,9 @@ export interface Schema {
   nagebootste_keten_aanwijzing: NagebootsteKetenAanwijzingTabel;
   bewaarcategorie: BewaarcategorieTabel;
   parameter: ParameterTabel;
+  inkomensaanvraag: InkomensaanvraagTabel;
+  inkomensfeit: InkomensfeitTabel;
+  inkomensrekening: InkomensrekeningTabel;
   vernietigingsoordeel: VernietigingsoordeelTabel;
   vernietigingsverklaring: VernietigingsverklaringTabel;
   te_vernietigen_object: TeVernietigenObjectTabel;
@@ -349,6 +352,65 @@ export interface ParameterTabel {
   geldt_tot_en_met: ColumnType<string, string, never>;
   bron: ColumnType<string, string, never>;
   geregistreerd_op: ColumnType<Date, never, never>;
+}
+
+/**
+ * Een aanvraag bijzondere bijstand (R-060 van inkomen; migratie 0089). Alleen `inkomen_<gemeente>` leest en voegt toe (ADR-0050); de vernietiger
+ * leest alleen de persoon.
+ */
+export interface InkomensaanvraagTabel {
+  id: ColumnType<string, string, never>;
+  /** Het nummer voor mensen (R-051 van wmo-melding). De database geeft het; het geeft nooit toegang. */
+  zaaknummer: ColumnType<string, string | undefined, never>;
+  team: string;
+  /** portaal */
+  weg: ColumnType<string, string, never>;
+  /** eigen bijdrage rechtsbijstand */
+  kostensoort: ColumnType<string, string, never>;
+  ontvangen_op: ColumnType<Date, string, never>;
+  /** Kalenderdatum JJJJ-MM-DD in Nederlandse tijd; dag 0 van de beslistermijn (R-061). */
+  datum_van_ontvangst: ColumnType<string, string, never>;
+  persoon: ColumnType<string, string, never>;
+  koppelgrond: ColumnType<string, string, never>;
+  koppelherkomst: ColumnType<string, string, never>;
+  /** Waarom de aanvraag buiten de route valt (R-062); leeg als ze past. */
+  buiten_de_route: ColumnType<string[], string[], never>;
+  /** Wanneer de inwoner instemde met berichten via het portaal (B-007 art. 2:8); null als niet. */
+  instemming_portaal_op: ColumnType<Date | null, string | null, never>;
+  /** De sleutel van de inzending uit het portaal (ADR-0046); uniek, of null. */
+  inzending: ColumnType<string | null, string | null | undefined, never>;
+}
+
+/** Een feit bij een aanvraag, met twee data (ADR-0047, optie 3A; migratie 0089). Groeit alleen; een correctie wijst aan wat ze vervangt. */
+export interface InkomensfeitTabel {
+  aanvraag: ColumnType<string, string, never>;
+  volgnummer: ColumnType<number, number, never>;
+  /** eigen bijdrage | inkomen | vermogen | leefvorm */
+  soort: ColumnType<string, string, never>;
+  /** In centen. Nooit loggen (R-072). */
+  bedrag: ColumnType<number | null, number | null, never>;
+  /** Alleen bij vermogen: de grens die de inwoner zag. */
+  getoonde_grens: ColumnType<number | null, number | null, never>;
+  leefvorm: ColumnType<string | null, string | null, never>;
+  geldt_vanaf: ColumnType<string, string, never>;
+  bekend_op: ColumnType<string, string, never>;
+  vervangt: ColumnType<number | null, number | null, never>;
+  /** inwoner | medewerker */
+  herkomst: ColumnType<string, string, never>;
+  /** Intern ID van een persoon of medewerker. */
+  vastgelegd_door: ColumnType<string, string, never>;
+  vastgelegd_op: ColumnType<Date, string, never>;
+}
+
+/** Het rekeningnummer bij een aanvraag; het hoogste volgnummer geldt (migratie 0089). Nooit loggen (R-072). */
+export interface InkomensrekeningTabel {
+  aanvraag: ColumnType<string, string, never>;
+  volgnummer: ColumnType<number, number, never>;
+  rekeningnummer: ColumnType<string, string, never>;
+  /** inwoner | medewerker */
+  herkomst: ColumnType<string, string, never>;
+  vastgelegd_door: ColumnType<string, string, never>;
+  vastgelegd_op: ColumnType<Date, string, never>;
 }
 
 /** Append-only; de app-rol heeft alleen SELECT en INSERT (ADR-0012). */

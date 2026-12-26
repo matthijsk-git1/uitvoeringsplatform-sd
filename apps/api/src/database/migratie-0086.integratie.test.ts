@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { type Kysely, sql, type Transaction } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DATABASEROLLEN } from '../gemeente/configuratie.js';
+import { maakInkomenLeeg } from '../testhulp/inkomen.testhulp.js';
 import { beheerdatabase } from '../testhulp/jeugd.testhulp.js';
 import * as m0086 from './migraties/0086-audit-per-domein.js';
 import type { Schema } from './schema.js';
@@ -85,7 +86,24 @@ describe('migratie 0086: de audit per domein', () => {
         and (has_table_privilege('inkomen_vlietdorp', c.oid, p)
           or (p in ('SELECT', 'INSERT', 'UPDATE') and has_any_column_privilege('inkomen_vlietdorp', c.oid, p)))
       order by 1`.execute(db);
-    expect(rows.map((r) => r.recht)).toEqual(['audit INSERT', 'audit SELECT', 'parameter SELECT']);
+    expect(rows.map((r) => r.recht)).toEqual([
+      'audit INSERT',
+      'audit SELECT',
+      // Alleen de kolom met het team van Inkomen (migratie 0089).
+      'gemeente_instelling SELECT',
+      'herkomst INSERT',
+      'inkomensaanvraag INSERT',
+      'inkomensaanvraag SELECT',
+      'inkomensfeit INSERT',
+      'inkomensfeit SELECT',
+      'inkomensrekening INSERT',
+      'inkomensrekening SELECT',
+      'parameter SELECT',
+      'persoon INSERT',
+      'persoon SELECT',
+      // Alleen het ID en het domein.
+      'team SELECT',
+    ]);
   });
 
   it('ze verbindt alleen met de eigen gemeente', async () => {
@@ -101,6 +119,7 @@ describe('migratie 0086: de audit per domein', () => {
   it('up en down mogen twee keer', async () => {
     await inTransactie(async (trx) => {
       const id = randomUUID();
+      await maakInkomenLeeg(trx);
       await m0086.down(trx);
       await m0086.down(trx);
       await m0086.up(trx);

@@ -1,6 +1,6 @@
-import { type Kalenderdatum, kalenderdatum, plusDagen } from '../../kalender/domain/kalenderdatum.js';
+import { type Kalenderdatum, kalenderdatum, plusDagen } from './kalenderdatum.js';
 
-// De leeftijd op een dag, voor R-037 en R-039 (docs/context/jeugd/regels.md). Nooit opgeslagen: elke toets rekent haar
+// De leeftijd op een dag: R-037 en R-039 (docs/context/jeugd/regels.md), R-062 (docs/context/inkomen/regels.md). Nooit opgeslagen: elke toets rekent haar
 // opnieuw uit de geboortedatum. [A] Wie op 29 februari geboren is, wordt in een gewoon jaar op 1 maart een jaar ouder.
 
 /** Hele jaren op `dag`; negatief voor wie nog niet geboren is. */

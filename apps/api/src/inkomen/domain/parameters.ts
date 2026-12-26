@@ -98,6 +98,15 @@ export function kiesParameters(rijen: readonly Parameterrij[], aangevraagdOp: Ka
   return { soort: 'compleet', dag, parameters };
 }
 
+/** Eén parameter voor een aanvraag van deze dag, ook als er andere ontbreken; null als ze er niet is. */
+export function parameterVoor(
+  rijen: readonly Parameterrij[],
+  naam: Parameternaam,
+  aangevraagdOp: Kalenderdatum,
+): Parameterrij | null {
+  return laatsteRij(rijen, naam, eersteDagVanDeMaand(aangevraagdOp));
+}
+
 function laatsteRij(rijen: readonly Parameterrij[], naam: Parameternaam, dag: Kalenderdatum): Parameterrij | null {
   const geldig = rijen
     .filter((r) => r.naam === naam && r.geldtVan <= dag && dag <= r.geldtTotEnMet)

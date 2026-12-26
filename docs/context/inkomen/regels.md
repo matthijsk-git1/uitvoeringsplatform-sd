@@ -3,7 +3,7 @@
 Elke regel heeft een ID, een bron, een geldigheidsperiode en minstens één concept-case. De nummers R-050 tot en met R-059 zijn
 vrijgelaten voor het lopende werk aan Wmo en Jeugd.
 
-Stand 2026-12-24: **concept, niet nagelezen door een jurist of uitkeringsadministrateur.** R-065 tot en met R-067 staan als rekenregels in de code (stap I1 van het plan). Aanvragen, het besluit van de Raad toevoegen en terugzien via de API werkt (R-060 tot en met R-062, stap I4); het bericht en het scherm volgen in dezelfde stap. De rest is nog niet gebouwd. De keuzes met [P]
+Stand 2026-12-24: **concept, niet nagelezen door een jurist of uitkeringsadministrateur.** R-065 tot en met R-067 staan als rekenregels in de code (stap I1 van het plan). Aanvragen, het besluit van de Raad toevoegen, terugzien en de bevestiging in het postvak werken via de API (R-060 tot en met R-062, stap I4); het scherm volgt in dezelfde stap. De rest is nog niet gebouwd. De keuzes met [P]
 zijn op hoofdlijnen akkoord (IB1 tot en met IB8 in `docs/ontwerp/plan-bijzondere-bijstand.md`, 2026-12-24); de uitwerking staat in ADR's met een eigen akkoord. De vragen staan met een nummer in
 `open-vragen.md`; hieronder staat waar ze horen.
 
@@ -46,6 +46,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - De consulent neemt vijf gegevens uit het besluit van de Raad over: de datum, het kenmerk, de soort toevoeging, de eigen bijdrage en of de verlaging is toegepast. Bij het
     uploaden staat dat de inwoner de omschrijving van de zaak mag weglakken [P] (P1).
   - De datum van ontvangst is de dag in Nederlandse tijd. De inwoner krijgt een ontvangstbevestiging met de uiterste beslisdatum (R-061).
+    Stemde hij in met berichten via het portaal (B-007 art. 2:8 [F]), dan staat ze daar ook als bericht, en krijgt hij een e-mail als hij een adres opgaf (R-021 van wmo-melding).
   - Vraagt een advocaat aan, dan valt dat buiten het portaal: een medewerker neemt de aanvraag aan. Ontbreken van een machtiging is geen
     reden om haar niet te behandelen.
 - Open vragen: J1 (vroeger melden dan aanvragen), P1 (welke gegevens mag het formulier vragen).

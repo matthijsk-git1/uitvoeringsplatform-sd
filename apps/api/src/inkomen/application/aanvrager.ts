@@ -25,14 +25,17 @@ export const persoonVan = async (opslag: Inkomensopslag, inwoner: Inwoner): Prom
 
 export const AANVRAAG = 'inkomensaanvraag';
 const DOCUMENT = 'inkomensdocument';
+const BERICHT = 'inkomensbericht';
 
-const objectVan = ({
-  document,
-  aanvraag,
-}: {
-  readonly document?: string | undefined;
+/** Waar een auditregel over gaat; een document of bericht gaat vóór de aanvraag. */
+interface Auditobject {
   readonly aanvraag?: string | undefined;
-}) => {
+  readonly document?: string | undefined;
+  readonly bericht?: string | undefined;
+}
+
+const objectVan = ({ document, bericht, aanvraag }: Auditobject) => {
+  if (bericht !== undefined) return { objecttype: BERICHT, objectId: bericht };
   if (document !== undefined) return { objecttype: DOCUMENT, objectId: document };
   return aanvraag === undefined ? undefined : { objecttype: AANVRAAG, objectId: aanvraag };
 };
@@ -44,11 +47,7 @@ const objectVan = ({
 export function auditregelVanAanvrager(
   inwoner: Inwoner,
   persoon: string | undefined,
-  regel: Pick<AuditRegel, 'handeling' | 'doel'> & {
-    readonly aanvraag?: string | undefined;
-    /** Gaat de regel over een document, dan is dat het object. */
-    readonly document?: string | undefined;
-  },
+  regel: Pick<AuditRegel, 'handeling' | 'doel'> & Auditobject,
 ): AuditRegel {
   return {
     ...actorVanInwoner(inwoner, persoon),

@@ -82,7 +82,7 @@ De app-rol ziet geen regels met een objecttype van Inkomen, en de rol van Inkome
 
 Voor gedeeld werk krijgen drie bestaande rollen iets kleins erbij, met een test per kolom:
 
-- `kennisgever_`: wie en wanneer bij een bericht van Inkomen, zonder inhoud. De mail zegt niet waar het over gaat.
+- `kennisgever_`: wie en wanneer bij een bericht van Inkomen, zonder inhoud. De mail zegt niet waar het over gaat. Gebouwd op 2026-12-26 met de view `inkomensbericht_voor_kennisgeving` (migratie 0091). [F]
 - `teambeheer_`: of een medewerker nog werk heeft in een inkomensteam. Het antwoord is ja of nee (ADR-0042, optie 4A).
 - `vernietiger_`: of Inkomen een persoon nog kent. Een inkomenszaak vernietigen is een later besluit.
 

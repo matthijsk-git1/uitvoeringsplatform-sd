@@ -89,6 +89,7 @@ import * as m0087 from './0087-inkomen-rollen-in-een-team.js';
 import * as m0088 from './0088-parameter.js';
 import * as m0089 from './0089-inkomensaanvraag.js';
 import * as m0090 from './0090-inkomensdocument.js';
+import * as m0091 from './0091-inkomensbericht.js';
 
 // Statisch geïmporteerd, zodat de migraties ook na tsc werken (geen bestanden lezen van schijf).
 const alle: Record<string, Migration> = {
@@ -182,6 +183,7 @@ const alle: Record<string, Migration> = {
   '0088-parameter': m0088,
   '0089-inkomensaanvraag': m0089,
   '0090-inkomensdocument': m0090,
+  '0091-inkomensbericht': m0091,
 };
 
 export const migraties: MigrationProvider = {

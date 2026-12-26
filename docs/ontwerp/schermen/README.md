@@ -1324,6 +1324,72 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Besluit vaststellen (jeugd), Niet aangeboden, of het nummer bestaat niet: dezelfde zin](werkplek/jeugd-vaststellen--niet-gevonden.png)
 
+### Werkvoorraad bijzondere bijstand
+
+#### Drie aanvragen: in behandeling, nog op te pakken en buiten de route, en één waarvan de termijn stilstaat
+
+![Werkvoorraad bijzondere bijstand, Drie aanvragen: in behandeling, nog op te pakken en buiten de route, en één waarvan de termijn stilstaat](werkplek/bijstand-werkvoorraad--vol.png)
+
+#### 2027-000007 opgepakt: het bericht erboven, en de aanvraag is in behandeling, zonder knop
+
+![Werkvoorraad bijzondere bijstand, 2027-000007 opgepakt: het bericht erboven, en de aanvraag is in behandeling, zonder knop](werkplek/bijstand-werkvoorraad--opgepakt.png)
+
+#### Er is geen aanvraag aan jou toegewezen
+
+![Werkvoorraad bijzondere bijstand, Er is geen aanvraag aan jou toegewezen](werkplek/bijstand-werkvoorraad--leeg.png)
+
+#### De lijst is niet op te halen: een fout, geen lege lijst
+
+![Werkvoorraad bijzondere bijstand, De lijst is niet op te halen: een fout, geen lege lijst](werkplek/bijstand-werkvoorraad--niet-opgehaald.png)
+
+#### Een consulent die ook voor de Wmo en Jeugd werkt: in de kop één link naar elk ander domein
+
+![Werkvoorraad bijzondere bijstand, Een consulent die ook voor de Wmo en Jeugd werkt: in de kop één link naar elk ander domein](werkplek/bijstand-werkvoorraad--drie-domeinen.png)
+
+### Aanvraag bijzondere bijstand
+
+#### Toegewezen en nog niet opgepakt: openen pakt niet op, daarvoor is de knop
+
+![Aanvraag bijzondere bijstand, Toegewezen en nog niet opgepakt: openen pakt niet op, daarvoor is de knop](werkplek/bijstand-aanvraag--toegewezen.png)
+
+#### Opgepakt, met het besluit van de Raad als document om op te halen
+
+![Aanvraag bijzondere bijstand, Opgepakt, met het besluit van de Raad als document om op te halen](werkplek/bijstand-aanvraag--in-behandeling.png)
+
+#### Past niet in de route: waarom, en dat het geen reden is om af te wijzen
+
+![Aanvraag bijzondere bijstand, Past niet in de route: waarom, en dat het geen reden is om af te wijzen](werkplek/bijstand-aanvraag--buiten-de-route.png)
+
+#### Niet aan jou toegewezen, of het nummer bestaat niet: dezelfde zin
+
+![Aanvraag bijzondere bijstand, Niet aan jou toegewezen, of het nummer bestaat niet: dezelfde zin](werkplek/bijstand-aanvraag--niet-gevonden.png)
+
+#### De aanvraag is niet op te halen
+
+![Aanvraag bijzondere bijstand, De aanvraag is niet op te halen](werkplek/bijstand-aanvraag--niet-opgehaald.png)
+
+### Teamwerkvoorraad bijzondere bijstand
+
+#### Eén team: 2027-000012 in behandeling bij Ivo, 2027-000007 nog niet toegewezen
+
+![Teamwerkvoorraad bijzondere bijstand, Eén team: 2027-000012 in behandeling bij Ivo, 2027-000007 nog niet toegewezen](werkplek/bijstand-team--vol.png)
+
+#### 2027-000007 toegewezen aan Ilona: de bevestiging, en de lijst opnieuw opgehaald
+
+![Teamwerkvoorraad bijzondere bijstand, 2027-000007 toegewezen aan Ilona: de bevestiging, en de lijst opnieuw opgehaald](werkplek/bijstand-team--toegewezen.png)
+
+#### Het formulier onder 2027-000012: met een reden, zonder de keuze voor een ander team
+
+![Teamwerkvoorraad bijzondere bijstand, Het formulier onder 2027-000012: met een reden, zonder de keuze voor een ander team](werkplek/bijstand-team--herverdelen.png)
+
+#### Er liggen geen aanvragen bij het team
+
+![Teamwerkvoorraad bijzondere bijstand, Er liggen geen aanvragen bij het team](werkplek/bijstand-team--zonder-werk.png)
+
+#### Van geen team van Inkomen teamleider
+
+![Teamwerkvoorraad bijzondere bijstand, Van geen team van Inkomen teamleider](werkplek/bijstand-team--geen-team.png)
+
 ### Contactmoment
 
 #### Het lege formulier, met de uitleg en de doelbalk

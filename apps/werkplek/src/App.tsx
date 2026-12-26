@@ -14,6 +14,9 @@ import { BeheerScherm } from './BeheerScherm';
 import { BeheerTeamScherm } from './BeheerTeamScherm';
 import { BesluitenScherm, BesluitScherm } from './BesluitenScherm';
 import { BesluitVoorbereidenScherm } from './BesluitVoorbereidenScherm';
+import { BijstandswerkvoorraadScherm } from './BijstandswerkvoorraadScherm';
+import { BijstandszaakScherm } from './BijstandszaakScherm';
+import { BijstandteamScherm } from './BijstandteamScherm';
 import { ContactmomentScherm } from './ContactmomentScherm';
 import { type Doel, Doelbalk, DOELEN } from './Doelbalk';
 import { DocumentenScherm } from './DocumentenScherm';
@@ -178,6 +181,14 @@ const SCHERMEN: readonly Scherm[] = [
     ({ parameters }) => <JeugdVaststellenScherm id={parameters.id} />,
     '/jeugd/besluiten',
   ),
+  // Bijzondere bijstand (R-072 van inkomen, ADR-0050): zoals bij Jeugd een eigen pad per scherm, en nooit een lijst met een ander domein.
+  scherm('/', 'inkomensconsulent', DOELEN.bijstandswerkvoorraad, () => <BijstandswerkvoorraadScherm />, '/bijstand'),
+  scherm('/bijstand', 'inkomensconsulent', DOELEN.bijstandswerkvoorraad, () => <BijstandswerkvoorraadScherm />),
+  scherm('/', 'inkomensteamleider', DOELEN.bijstandteam, () => <BijstandteamScherm />, '/bijstand/team'),
+  scherm('/bijstand/team', 'inkomensteamleider', DOELEN.bijstandteam, () => <BijstandteamScherm />),
+  scherm('/bijstand/aanvragen/:id', null, DOELEN.bijstandszaak, ({ parameters }) => (
+    <BijstandszaakScherm id={parameters.id} />
+  )),
   // Met de rol beheerder (en nooit een andere, BH2) is Beheer het startscherm (R-023, ADR-0035).
   scherm('/', 'beheerder', DOELEN.beheer, () => <BeheerScherm />, '/beheer'),
   scherm('/beheer', 'beheerder', DOELEN.beheer, () => <BeheerScherm />),

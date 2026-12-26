@@ -16,6 +16,7 @@ export const ZAAKSCHERMEN = {
   jeugddocumenten: '/jeugd/aanvragen/:nummer/documenten',
   jeugdbesluit: '/jeugd/aanvragen/:nummer/besluit',
   'jeugdbesluit-nemen': '/jeugd/besluiten/:nummer',
+  bijstandsaanvraag: '/bijstand/aanvragen/:nummer',
 } as const;
 
 export interface Zaakdoel {

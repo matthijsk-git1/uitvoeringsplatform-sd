@@ -82,7 +82,8 @@ export function HerverdeelFormulier({
   /** Hoe de zaak in dit domein heet. */
   woord: Zaakwoord;
   verstuur: (zaak: string, invoer: Herverdeelinvoer) => Promise<Herverdeling>;
-  verstuurNaarTeam: (zaak: string, invoer: Herverdeelinvoer) => Promise<Teamoverdracht>;
+  /** Ontbreekt als een zaak in dit domein niet naar een ander team kan. */
+  verstuurNaarTeam?: (zaak: string, invoer: Herverdeelinvoer) => Promise<Teamoverdracht>;
   /** Of er bij een consulent een reden nodig is: alleen als de zaak er al een heeft (R-010 van de Wmo, R-041 van Jeugd). */
   metReden: boolean;
   /** Wat er gebeurt als een consulent de zaak krijgt, in woorden. */
@@ -125,7 +126,7 @@ export function HerverdeelFormulier({
   }, [focusOp, id]);
 
   const team = namen.team(zaak.team) ?? zaak.team;
-  const andereTeams = namen.andereTeams(zaak.team);
+  const andereTeams = verstuurNaarTeam === undefined ? [] : namen.andereTeams(zaak.team);
   const keuzes = naarTeam ? andereTeams : namen.keuzes(zaak.team, zaak.toegewezenAan);
   const vraagtReden = metReden || naarTeam;
 
@@ -148,7 +149,7 @@ export function HerverdeelFormulier({
     let uitkomst: Herverdeling | Teamoverdracht | undefined;
     try {
       // `van`: bij wie de zaak lag in de lijst waarop dit formulier openging (besluit 11).
-      uitkomst = await (naarTeam ? verstuurNaarTeam : verstuur)(zaak.id, {
+      uitkomst = await ((naarTeam && verstuurNaarTeam) || verstuur)(zaak.id, {
         van: zaak.toegewezenAan,
         naar,
         reden,

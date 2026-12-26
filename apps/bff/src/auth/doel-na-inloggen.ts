@@ -21,6 +21,7 @@ export const ZAAKSCHERMEN: ReadonlyMap<string, string> = new Map([
   ['jeugddocumenten', '/jeugd/aanvragen/:nummer/documenten'],
   ['jeugdbesluit', '/jeugd/aanvragen/:nummer/besluit'],
   ['jeugdbesluit-nemen', '/jeugd/besluiten/:nummer'],
+  ['bijstandsaanvraag', '/bijstand/aanvragen/:nummer'],
 ]);
 
 /** De parameters van `/auth/inloggen/:gemeente`, ongetoetst. */

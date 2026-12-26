@@ -103,10 +103,10 @@ schone start: `pnpm infra:down` en dan opnieuw `pnpm lokaal`.
 
 1. Log in als `fatima`. **Mijn werkvoorraad**: de zes meldingen `DEMO-VD-001` tot en met `006` en de melding van Kees. In de kop ook
    **Mijn taken** en **Contactmoment vastleggen**.
-2. Open de melding van Kees: de **zaak**, met de hulpvraag, de termijnen, "Onderzoek uitgevoerd: Nog niet: er is nog
-   geen verslag verstrekt." en de taak **Overdracht**, open, "van jou" (R-013, ADR-0029). Kies **Oppakken**: de status
+2. Open de melding van Kees: de **zaak**, met tabbladen, de hulpvraag, de termijnen, "Onderzoek uitgevoerd: Nog niet: er is nog
+   geen verslag verstrekt." en onder **Eerst nodig** de taak **Overdracht** (R-013, ADR-0029). Kies **Oppakken**: de status
    wordt "in behandeling".
-3. **Verslag van het onderzoek.** Zeven onderwerpen, "Onderwerp a" tot en met "g", met de wettekst als uitleg. Vul
+3. Het tabblad **Verslag**. Zeven onderwerpen, "Onderwerp a" tot en met "g", met de wettekst als uitleg. Vul
    er zes in (inhoud en herkomst, of "niet van toepassing" met een reden) en kies **Opslaan**. Elke keer opslaan is
    één auditregel (R-012).
 4. **Delen met de inwoner** en **Ja, delen**: geweigerd met "Het verslag is niet gedeeld: onderwerp g is leeg.", en
@@ -161,7 +161,7 @@ Daarmee is het verhaal rond: melding, toewijzen, oppakken, verslag, delen, corre
 
 ### Documenten (werkplek en portaal)
 
-1. Fatima, op de zaak van Kees: **Naar de documenten bij melding …**. De doelbalk zegt dat elk document in de lijst
+1. Fatima, op de zaak van Kees: het tabblad **Documenten**. De doelbalk zegt dat elk document in de lijst
    als raadpleging telt.
 2. Kies een eigen bestand (PDF, JPEG of PNG, hoogstens 5 MB, zonder echte gegevens), de soort, de herkomst en de
    **Omschrijving van het document**, en **Document toevoegen**. In de lijst staat in de kolom "Ziet de inwoner
@@ -185,7 +185,7 @@ toe, in natura.
 2. Fatima, **Mijn werkvoorraad**: bij de melding van Kees staat in de kolom **Termijn** nu "beslistermijn: …", en
    **Einde termijn** is de uiterste beslisdatum (R-027). Tara ziet in de teamwerkvoorraad dezelfde termijn, zonder
    de voorziening.
-3. Fatima, op de zaak van Kees: de kaart **Aanvraag en besluit**, en daar de link naar **Besluit voorbereiden**. De
+3. Fatima, op de zaak van Kees: het tabblad **Besluit**. De
    doelbalk noemt het doel `besluit voorbereiden`. Je ziet de aanvraag, de **Vaste delen van de beschikking** uit
    het sjabloon, en **Wat je invult**: de motivering, de ingangsdatum, de einddatum en de omvang (volume, en de eenheid en de
    frequentie uit een keuzelijst). Vul alleen de motivering in, **Concept opslaan**, en dan **Aanbieden voor de toets**: "Aanbieden kan
@@ -270,7 +270,8 @@ Daarna de toewijzing aan de aanbieder (R-044 en R-045). Edwina en Esmee staan op
 18. Open bij Jasmijn de aanvraag. De kaart **Toewijzing aan de aanbieder** zegt eerst dat het bericht klaarstaat. Ververs na een halve minuut: de
     nagebootste aanbieder heeft het geaccepteerd. Of de hulp is begonnen, weet het systeem niet.
 
-Tot slot het dossier (R-046). De kaart **Dossier en bewaren** zegt wat er nog openstaat; staat er niets meer, dan verschijnt de knop.
+Tot slot het dossier (R-046). Onder **Minder vaak nodig** zegt **Dossier sluiten** wat er nog openstaat; staat er niets meer, dan verschijnt de
+knop.
 
 19. Kies bij Jasmijn **Dossier sluiten** en lees de vraag. Na **Ja, dossier sluiten** staan er de categorie 8.1.2, twintig jaar en de vroegste dag
     van vernietigen: twintig jaar na het einde van de toekenning, of na de laatste wijziging als die later is. De aanvraag verdwijnt uit de

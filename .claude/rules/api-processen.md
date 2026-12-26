@@ -56,7 +56,8 @@ minuten een ronde langs meldingen die na de ontvangst niet verdeeld werden (`wmo
   `FINANCIEEL_SYSTEEM=nagebootst` en `FINANCIEEL_SYSTEEM_URL`. Vraagt eerst na, legt dan de poging vast en biedt dan pas aan; zonder antwoord blijft de opdracht `onbekend`
   en gaat ze nooit vanzelf nog een keer. Vraagt een aangeboden opdracht elke `BETALER_NAVRAAG_NA_SECONDEN` (standaard 3600) na, tot dertig dagen na de uitvoering.
   Zonder antwoord van het systeem stopt de ronde voor die gemeente. De log noemt gemeenten, aantallen en kenmerken, nooit een naam, rekeningnummer of bedrag. Stopt
-  netjes bij SIGTERM; optioneel `BETALER_HARTSLAG` met de probe `dist/betaler/probe.js`. Nog niet in het cluster
+  netjes bij SIGTERM; optioneel `BETALER_HARTSLAG` met de probe `dist/betaler/probe.js`. In het cluster een eigen Deployment, alleen naar
+  postgres en het nagebootste financiële systeem
 - `pnpm --filter @uitvoeringsplatform/api financieel-nagebootst`: het nagebootste financiële systeem (ADR-0049, optie 5A), op `FINANCIEEL_NAGEBOOTST_HOST` en `_PORT`
   (standaard 127.0.0.1:3004), met een eigen database en rol `financieel_nagebootst` (`FINANCIEEL_NAGEBOOTST_PASSWORD`). Eerst `... financieel-nagebootst:inrichten`,
   als beheerrol: maakt die database, voor zover ze er nog niet is. Voert een opdracht uit na `FINANCIEEL_NAGEBOOTST_UITVOEREN_NA_SECONDEN` (standaard 5). Een rij in

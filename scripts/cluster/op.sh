@@ -218,6 +218,8 @@ while read -r rol <&3; do
   if [ "$rol" = app ]; then naam=database-gemeenten; else naam="database-$rol"; fi
   secret "$naam" "${wachtwoorden[@]}"
 done 3<infra/compose/init/rollen-per-gemeente.txt
+# Het nagebootste financiële systeem heeft een eigen database met één eigen rol (ADR-0049, optie 5A).
+secret financieel-nagebootst --from-literal=FINANCIEEL_NAGEBOOTST_PASSWORD="$(geheim)"
 # Het geheim waarmee de API de sleutel van een kind uitrekent (Jeugd, ADR-0043, optie 2A); alleen voor de API.
 secret kindsleutel --from-literal=KINDSLEUTEL_GEHEIM="$(geheim)"
 # De objectopslag (ADR-0030): de sleutel beheer voor de migratie en vernietig.sh, de sleutel register voor herstel.sh (alleen
@@ -393,7 +395,7 @@ for app in api bff werkplek portaal; do
   echo "ok: $app ondertekend door $BOUW_IDENTITEIT en gecontroleerd"
 done
 
-stap "Flux rolt de apps uit: migratie, API, BFF's, werkplek, portaal, kennisgever en ketenverzender"
+stap "Flux rolt de apps uit: migratie, API, BFF's, werkplek, portaal, kennisgever, ketenverzender en betaalproces"
 DIGEST_API="$digest_api" DIGEST_BFF="$digest_bff" DIGEST_WERKPLEK="$digest_werkplek" DIGEST_PORTAAL="$digest_portaal" \
   flux envsubst --strict <infra/flux/lokaal-platform.yaml | k apply -f - >/dev/null
 
@@ -470,31 +472,39 @@ echo "ok: kennisgeving in Mailpit, via de kennisgever (eigen rol, TLS naar postg
 # De verzender start tegelijk met de migratie: een ronde van vóór migratie 0032 mislukt en de volgende probeert het
 # opnieuw, dat is geen fout. De toets kijkt daarom naar de laatste twaalf seconden (minstens twee rondes per gemeente,
 # een ronde per vijf seconden in deze overlay) en wacht hoogstens een minuut tot daar geen mislukte ronde meer in staat.
-k -n "$NS" rollout status deploy/ketenverzender --timeout=120s >/dev/null || fout "de ketenverzender komt niet op"
-verzender_ok=nee
-for _ in $(seq 1 30); do
-  if k -n "$NS" exec deploy/ketenverzender -c ketenverzender -- /nodejs/bin/node /app/dist/ketenverzender/probe.js >/dev/null 2>&1; then
-    verzender_ok=ja
-    break
+proces_controleren() { # naam van het proces: uitgerold, de probe ziet een verse hartslag, en de laatste rondes slaagden
+  local proces=$1 levend=nee rondes=nee recent
+  k -n "$NS" rollout status "deploy/$proces" --timeout=120s >/dev/null || fout "$proces komt niet op"
+  for _ in $(seq 1 30); do
+    if k -n "$NS" exec "deploy/$proces" -c "$proces" -- /nodejs/bin/node "/app/dist/$proces/probe.js" >/dev/null 2>&1; then
+      levend=ja
+      break
+    fi
+    sleep 2
+  done
+  [ "$levend" = ja ] || fout "$proces heeft binnen een minuut geen hartslag"
+  for _ in $(seq 1 12); do
+    if recent=$(k -n "$NS" logs "deploy/$proces" -c "$proces" --since=12s 2>/dev/null) &&
+      ! grep -Eq 'ronde mislukt|verwerken mislukt' <<<"$recent"; then
+      rondes=ja
+      break
+    fi
+    sleep 5
+  done
+  if [ "$rondes" != ja ]; then
+    # De log noemt alleen gemeenten, aantallen, kenmerken en de soort fout (KB-I3; R-072 van inkomen).
+    k -n "$NS" logs "deploy/$proces" -c "$proces" --tail=20 >&2 || true
+    fout "de rondes van $proces blijven mislukken (zie kubectl logs deploy/$proces)"
   fi
-  sleep 2
-done
-[ "$verzender_ok" = ja ] || fout "de ketenverzender heeft binnen een minuut geen hartslag"
-rondes_ok=nee
-for _ in $(seq 1 12); do
-  if recent=$(k -n "$NS" logs deploy/ketenverzender -c ketenverzender --since=12s 2>/dev/null) &&
-    ! grep -Eq 'ronde mislukt|verwerken mislukt' <<<"$recent"; then
-    rondes_ok=ja
-    break
-  fi
-  sleep 5
-done
-if [ "$rondes_ok" != ja ]; then
-  # De log van de verzender noemt alleen gemeenten, aantallen en de soort fout (KB-I3).
-  k -n "$NS" logs deploy/ketenverzender -c ketenverzender --tail=20 >&2 || true
-  fout "de rondes van de ketenverzender blijven mislukken (zie kubectl logs deploy/ketenverzender)"
-fi
+}
+proces_controleren ketenverzender
 echo "ok: ketenverzender uitgerold, hartslag vers, de laatste rondes geslaagd (eigen rol, TLS naar postgres)"
+# Het betaalproces en het nagebootste financiële systeem (ADR-0049), op dezelfde manier. Er is nog geen betaalopdracht; de weg van het proces naar het
+# systeem toetst controleer-afscherming.sh.
+k -n "$NS" wait job/financieel-inrichten --for=condition=Complete --timeout=120s >/dev/null || fout "de database van het nagebootste financiële systeem is niet gemaakt"
+k -n "$NS" rollout status deploy/financieel-nagebootst --timeout=120s >/dev/null || fout "het nagebootste financiële systeem komt niet op"
+proces_controleren betaler
+echo "ok: betaalproces en nagebootst financieel systeem uitgerold, hartslag vers, de laatste rondes geslaagd (eigen rol, TLS naar postgres)"
 
 duur=$(($(date +%s) - begin))
 if [ "$duur" -le "$DOELTIJD" ]; then oordeel="binnen de doeltijd van $((DOELTIJD / 60)) minuten"; else oordeel="BOVEN de doeltijd van $((DOELTIJD / 60)) minuten"; fi

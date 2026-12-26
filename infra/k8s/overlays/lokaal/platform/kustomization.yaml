@@ -32,6 +32,12 @@ configMapGenerator:
       # De gezagsbron van Jeugd is nagebootst (ADR-0043). Bewust hier en niet in de basis: een omgeving die dit niet zegt,
       # krijgt een API die niet start (dreigingsmodel `jeugd.md` JG-E2).
       - GEZAGSBRON=nagebootst
+      # Het financiële systeem van Inkomen is nagebootst (ADR-0049, optie 5A): er gaat geen geld ergens heen. Ook dit bewust hier: een
+      # omgeving die dit niet zegt, krijgt een betaalproces dat niet start.
+      - FINANCIEEL_SYSTEEM=nagebootst
+      # [P] Het betaalproces elke 5 seconden, en even vaak navragen, zodat de rooktest en een oefening niet lang op een antwoord wachten.
+      - BETALER_INTERVAL_SECONDEN=5
+      - BETALER_NAVRAAG_NA_SECONDEN=5
 
 patches:
   - target:

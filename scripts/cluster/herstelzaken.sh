@@ -108,7 +108,8 @@ jeugdzaak_weg_sql() { # merkteken
 }
 
 # Eén aanvraag bijzondere bijstand met een rij in elke tabel die aan inkomensaanvraag hangt. In elke rij staat het merkteken. Het bericht heeft een
-# kennisgeving en de betaling is uitgevoerd, dus hebben de kennisgever en het betaalproces er niets mee te doen.
+# kennisgeving, dus heeft de kennisgever er niets mee te doen. De betaling is uitgevoerd: het betaalproces vraagt haar na, het nagebootste systeem kent haar niet,
+# en dan legt het proces niets vast en staat er een fout in zijn log.
 inkomenszaak_sql() { # merkteken
   local m="$1"
   cat <<SQL

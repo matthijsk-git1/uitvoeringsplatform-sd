@@ -129,6 +129,7 @@ Migratie 0089 maakt de tabellen van een aanvraag, en de module `inkomen` van de 
 - `aanvraagroute.test.ts` toetst dat het objecttype van elke auditregel met `inkomen` begint. De uitzondering is het koppelen van de persoon: dat staat op `persoon` met het doel `persoon koppelen`, zoals bij elk domein.
 - De pool van deze rol is drie verbindingen per gemeente, waar de andere er vijf hebben. Met vijf past de som bij twee gemeenten niet meer binnen postgres zodra bij een uitrol twee pods naast elkaar draaien
   (`verbindingen.test.ts`). [Q] Met het betaalproces (stap I7) of een derde gemeente past het opnieuw niet. Dan moet `max_connections` omhoog, of er komt een gedeelde pool voor postgres.
+  Beantwoord voor deze PoC in de aanvulling van 2026-12-26, onderaan.
 
 ### De eigen bucket: gebouwd op 2026-12-26
 
@@ -182,3 +183,14 @@ De proef gebruikte een klein model van de tabellen, want het echte schema is er 
 
 - [Q] P2 en P3, privacyfunctionaris: is een nieuwe DPIA nodig, en mag iemand in twee domeinen dezelfde inwoner behandelen?
 - [Q] F1, controller: is een derde persoon nodig bij elk bedrag? Zo nee, dan versoepelt de trigger en niet de rol.
+
+## Aanvulling 2026-12-26: meer verbindingen met postgres
+
+Akkoord van Matthijs op 2026-12-26.
+
+- [F] Elke rol heeft per gemeente een eigen pool. Zonder het betaalproces vroegen de processen bij een uitrol 97 verbindingen, precies wat postgres er met de standaard van honderd vrij heeft. Met het
+  betaalproces en het nagebootste financiële systeem zijn het er 127 (`verbindingen.test.ts`).
+- **`max_connections` gaat van 100 naar 200**, in het cluster en lokaal. Dat is ruimte voor een derde gemeente, niet voor een vierde.
+- [A] Postgres krijgt in het cluster hoogstens 768 MB geheugen in plaats van 512, want elke open verbinding is een eigen proces.
+- Wat we niet doen: een gedeelde pool voor postgres, zoals PgBouncer. Dat is een extra onderdeel om te beheren, en bij twee gemeenten is het niet nodig. [Q] Bij meer gemeenten wel; zie de open vraag in ADR-0012.
+- Terugdraaien is één regel per bestand, zodra het betaalproces niet meer draait.

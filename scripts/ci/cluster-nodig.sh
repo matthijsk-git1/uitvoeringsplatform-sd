@@ -32,6 +32,9 @@ relevant() { # pad
     apps/api/src/kennisgever/*) return 0 ;;
     # De ketenverzender ook (ADR-0038).
     apps/api/src/ketenverzender/*) return 0 ;;
+    # Het betaalproces en het nagebootste financiële systeem ook (ADR-0049).
+    apps/api/src/betaler/*) return 0 ;;
+    apps/api/src/financieel-nagebootst/*) return 0 ;;
     # Het startpunt van de API: luisteradres, poort en wat er bij de start gebeurt.
     apps/api/src/main.ts) return 0 ;;
     # Een npm-bump verandert wat BFF en API draaien (express, openid-client, nodemailer).

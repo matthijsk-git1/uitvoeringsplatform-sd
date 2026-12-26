@@ -56,6 +56,7 @@ ARG PROGRAMMAVERSIE=onbekend
 ENV PROGRAMMAVERSIE=$PROGRAMMAVERSIE
 # De migraties en de kennisgever (ADR-0031) draaien met hetzelfde image: CMD ["dist/database/migreer-cli.js"]
 # en CMD ["dist/kennisgever/main.js"]; de ketenverzender (ADR-0038) met CMD ["dist/ketenverzender/main.js"].
+# Het betaalproces en het nagebootste financiële systeem (ADR-0049) met CMD ["dist/betaler/main.js"] en CMD ["dist/financieel-nagebootst/main.js"].
 CMD ["dist/main.js"]
 
 FROM gcr.io/distroless/nodejs24-debian13:nonroot@sha256:5fdb66b60fd1637afb585b529db7d4a3c58df77d6deecae93e6fb918844497fe AS bff

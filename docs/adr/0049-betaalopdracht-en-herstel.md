@@ -104,8 +104,9 @@ De beslissing kan op zijn vroegst een werkdag na de poging [P]: "niet bekend" ka
 
 ### Het proces: gebouwd op 2026-12-26
 
-`apps/api/src/betaler/` draait de ronde uit "Een ronde", en `apps/api/src/financieel-nagebootst/` is het nagebootste systeem (optie 5A). In het cluster staan ze nog niet. [F]
+`apps/api/src/betaler/` draait de ronde uit "Een ronde", en `apps/api/src/financieel-nagebootst/` is het nagebootste systeem (optie 5A). [F]
 
+- In het cluster is het een eigen Deployment met een eigen Service. Alleen het betaalproces komt erbij, en het betaalproces komt verder alleen bij postgres (`netwerkbeleid.yaml`, `controleer-afscherming.sh`).
 - Het proces start alleen met `FINANCIEEL_SYSTEEM=nagebootst`. Een koppeling met een echt systeem is er niet.
 - Geeft het systeem geen antwoord, dan stopt de ronde voor deze gemeente, ook als dat na een poging gebeurt. Zo krijgt bij een storing hoogstens één opdracht een poging zonder uitkomst.
 - Zegt het systeem iets dat niet kan volgen op wat het eerder zei, dan legt het proces niets vast en meldt het een fout met het kenmerk. Een mens zoekt het uit.

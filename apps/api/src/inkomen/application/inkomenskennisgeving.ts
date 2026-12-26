@@ -1,0 +1,18 @@
+import { formatteerLang, type Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
+import type { Kennisgevingstekst } from '../../kennisgeving/domain/kennisgeving.js';
+import type { Inkomensberichtsoort } from './inkomensbericht.js';
+
+/**
+ * Wat de mail vanaf 2027-01-01 over een bericht van Inkomen zegt (R-060; B-007 art. 2:10 lid 2). Niet dat het om bijstand gaat (ADR-0050): wie meeleest,
+ * leert er niets uit [P]. Wanneer en hoe de mail gaat, is voor elk domein gelijk (`kennisgeving/`).
+ */
+export function tekstBij(soort: Inkomensberichtsoort, datum: Kalenderdatum): Kennisgevingstekst {
+  switch (soort) {
+    case 'ontvangstbevestiging':
+      return {
+        watHetIs: 'Bevestiging dat wij een aanvraag van u hebben ontvangen.',
+        watHetBetekent: `De gemeente beslist uiterlijk op ${formatteerLang(datum)}.`,
+        termijn: null,
+      };
+  }
+}

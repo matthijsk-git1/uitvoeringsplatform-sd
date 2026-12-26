@@ -8,6 +8,7 @@ import { zaaknummerBij } from '../../testhulp/zaaknummer.testhulp.js';
 import type { Inkomensfeit } from '../domain/inkomensfeit.js';
 import type { Parameterrij } from '../domain/parameters.js';
 import type { Rekeningnummer } from '../domain/rekeningnummer.js';
+import type { Inkomensbericht, NieuwInkomensbericht } from './inkomensbericht.js';
 import type {
   Inkomensaanvraag,
   Inkomensdocument,
@@ -36,6 +37,7 @@ export class GeheugenInkomensopslag implements Inkomenstransacties {
   feiten: { vastlegging: Vastlegging; feit: Inkomensfeit }[] = [];
   rekeningen: { vastlegging: Vastlegging; volgnummer: number; nummer: Rekeningnummer }[] = [];
   documenten: (Inkomensdocument & { readonly inzending?: string | undefined })[] = [];
+  berichten: NieuwInkomensbericht[] = [];
   audit: { gemeente: GemeenteId; regel: AuditRegel }[] = [];
   team: string | undefined = 'team-inkomen';
   normen: readonly Parameterrij[] = [VERMOGENSGRENS_2027];
@@ -52,6 +54,7 @@ export class GeheugenInkomensopslag implements Inkomenstransacties {
       feiten: [...this.feiten],
       rekeningen: [...this.rekeningen],
       documenten: [...this.documenten],
+      berichten: [...this.berichten],
       audit: [...this.audit],
     };
     try {
@@ -80,6 +83,10 @@ export class GeheugenInkomensopslag implements Inkomenstransacties {
       buitenDeRoute,
       instemmingPortaalOp,
       zaaknummer: zaaknummerBij(id),
+    });
+    const metPersoon = (bericht: NieuwInkomensbericht): Inkomensbericht => ({
+      ...bericht,
+      persoon: this.aanvragen.find((a) => a.id === bericht.aanvraag)?.persoon ?? '',
     });
     return {
       personen: {
@@ -133,6 +140,13 @@ export class GeheugenInkomensopslag implements Inkomenstransacties {
       documenten: async (aanvraag) => this.documenten.filter((d) => d.aanvraag === aanvraag),
       documentBijInzending: async (inzending) =>
         this.zietInzendingenPasNaBotsing ? undefined : this.documenten.find((d) => d.inzending === inzending),
+      voegBerichtToe: async (bericht) => void this.berichten.push(bericht),
+      bericht: async (id) => this.berichten.filter((b) => b.id === id).map(metPersoon)[0],
+      berichtenVan: async (persoon) =>
+        this.berichten
+          .map(metPersoon)
+          .filter((b) => b.persoon === persoon)
+          .reverse(),
       schrijfAudit: async (regel) => void this.audit.push({ gemeente, regel }),
     };
   }

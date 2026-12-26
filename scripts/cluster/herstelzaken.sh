@@ -107,7 +107,8 @@ jeugdzaak_weg_sql() { # merkteken
     delete from team where id in ('$m-JT', '$m-JT0')"
 }
 
-# Eén aanvraag bijzondere bijstand met een rij in elke tabel die aan inkomensaanvraag hangt. In elke rij staat het merkteken.
+# Eén aanvraag bijzondere bijstand met een rij in elke tabel die aan inkomensaanvraag hangt. In elke rij staat het merkteken. Het bericht heeft een
+# kennisgeving, dus heeft de kennisgever er niets mee te doen.
 inkomenszaak_sql() { # merkteken
   local m="$1"
   cat <<SQL
@@ -131,13 +132,20 @@ insert into inkomensdocument (id, aanvraag, soort, mediatype, grootte, sha256, o
     toegevoegd_op, inzending) values
   ('$m-ID', '$m-IA', 'besluit van de Raad', 'application/pdf', 9, repeat('0', 64), '$m-ID', 'v1', 'inwoner', '$m-NORA',
     '2027-02-08T09:16:00Z', gen_random_uuid());
+insert into inkomensbericht (id, aanvraag, soort, inhoud, datum, toegankelijk_op) values
+  ('$m-IB', '$m-IA', 'ontvangstbevestiging', '{"synthetisch": true}', '2027-04-05', '2027-02-08T09:15:00Z');
+insert into kennisgevingvoorkeur (id, persoon, adres, wil_kennisgeving, tijdstip)
+  values ('$m-IVK', '$m-NORA', 'proef-inkomen@example.org', true, '2027-02-08T09:15:00Z');
+insert into inkomenskennisgeving (bericht, tijdstip, uitkomst, voorkeur)
+  values ('$m-IB', '2027-02-08T09:16:00Z', 'verstuurd', '$m-IVK');
 SQL
 }
 
 # Haalt de zaak van Inkomen van dit merkteken weer weg, en verder niets.
 inkomenszaak_weg_sql() { # merkteken
   local m="$1"
-  echo "delete from inkomensrekening where aanvraag = '$m-IA'; delete from inkomensfeit where aanvraag = '$m-IA';
+  echo "delete from inkomenskennisgeving where bericht = '$m-IB'; delete from inkomensbericht where aanvraag = '$m-IA';
+    delete from kennisgevingvoorkeur where id = '$m-IVK'; delete from inkomensrekening where aanvraag = '$m-IA'; delete from inkomensfeit where aanvraag = '$m-IA';
     delete from inkomensdocument where aanvraag = '$m-IA';
     delete from inkomensaanvraag where id = '$m-IA'; delete from persoon where id = '$m-NORA';
     delete from herkomst where id = '$m-IH'; delete from team where id = '$m-IT'"

@@ -15,6 +15,7 @@ import { InkomenPortaalController } from './adapters/http/inkomen-portaal.contro
 import { BesluitRaadToevoegen } from './application/besluit-raad-toevoegen.js';
 import { BijstandAanvragen } from './application/bijstand-aanvragen.js';
 import { EigenBijstandsaanvragen } from './application/eigen-bijstandsaanvragen.js';
+import { Inkomensberichten } from './application/inkomensberichten.js';
 
 /** De verbindingen als inkomen_<gemeente> (migratie 0086); alleen voor de code van Inkomen (ADR-0050, optie 1B). */
 export const INKOMEN_DATABASES = Symbol('INKOMEN_DATABASES');
@@ -60,6 +61,12 @@ export const INKOMEN_DATABASES = Symbol('INKOMEN_DATABASES');
       useFactory: (opslag: InkomensOpslag) => new EigenBijstandsaanvragen(opslag),
       inject: [InkomensOpslag],
     },
+    {
+      provide: Inkomensberichten,
+      useFactory: (opslag: InkomensOpslag) => new Inkomensberichten(opslag),
+      inject: [InkomensOpslag],
+    },
   ],
+  exports: [Inkomensberichten],
 })
 export class InkomenModule {}

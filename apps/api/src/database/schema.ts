@@ -63,6 +63,9 @@ export interface Schema {
   inkomensfeit: InkomensfeitTabel;
   inkomensrekening: InkomensrekeningTabel;
   inkomensdocument: InkomensdocumentTabel;
+  inkomensbericht: InkomensberichtTabel;
+  inkomenskennisgeving: KennisgevingverzendingTabel;
+  inkomensbericht_voor_kennisgeving: InkomensberichtVoorKennisgevingView;
   vernietigingsoordeel: VernietigingsoordeelTabel;
   vernietigingsverklaring: VernietigingsverklaringTabel;
   te_vernietigen_object: TeVernietigenObjectTabel;
@@ -432,6 +435,28 @@ export interface InkomensdocumentTabel {
   toegevoegd_op: ColumnType<Date, string, never>;
   /** De sleutel van de inzending uit het portaal (ADR-0046); uniek, of null. */
   inzending: ColumnType<string | null, string | null | undefined, never>;
+}
+
+/** Een bericht van Inkomen in het portaal, voor wie de aanvraag deed (migratie 0091); alleen toevoegen. */
+export interface InkomensberichtTabel {
+  id: ColumnType<string, string, never>;
+  aanvraag: ColumnType<string, string, never>;
+  /** ontvangstbevestiging */
+  soort: ColumnType<string, string, never>;
+  /** De momentopname, als JSON; nooit loggen. */
+  inhoud: ColumnType<unknown, string, never>;
+  /** De datum die de mail noemt. */
+  datum: ColumnType<string, string, never>;
+  toegankelijk_op: ColumnType<Date, string, never>;
+}
+
+/** Wat de kennisgever leest van een bericht van Inkomen dat nog niet is afgehandeld (migratie 0091); een view. */
+export interface InkomensberichtVoorKennisgevingView {
+  id: ColumnType<string, never, never>;
+  persoon: ColumnType<string, never, never>;
+  soort: ColumnType<string, never, never>;
+  datum: ColumnType<string, never, never>;
+  toegankelijk_op: ColumnType<Date, never, never>;
 }
 
 /** Append-only; de app-rol heeft alleen SELECT en INSERT (ADR-0012). */

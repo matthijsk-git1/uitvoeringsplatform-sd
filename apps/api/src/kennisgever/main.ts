@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { leesKennisgeverConfiguratie } from '../gemeente/configuratie.js';
 import { GemeenteDatabases } from '../gemeente/gemeente-databases.js';
 import { nuAlsTijdstip } from '../klok.js';
+import { InkomenskennisgevingOpslag } from '../inkomen/adapters/database/inkomenskennisgeving-opslag.js';
 import { JeugdkennisgevingOpslag } from '../jeugd/adapters/database/jeugdkennisgeving-opslag.js';
 import { kiesGezagsbron } from '../personen/adapters/gezagsbron-keuze.js';
 import { KennisgevingOpslag } from '../wmo-melding/adapters/database/kennisgeving-opslag.js';
@@ -24,7 +25,11 @@ const databases = new GemeenteDatabases(configuratie);
 const gezagsbron = kiesGezagsbron(process.env, databases);
 const mailer = new SmtpMailer(instellingen.smtp);
 const kennisgever = new Kennisgever(
-  [new KennisgevingOpslag(databases), new JeugdkennisgevingOpslag(databases, gezagsbron, randomUUID)],
+  [
+    new KennisgevingOpslag(databases),
+    new JeugdkennisgevingOpslag(databases, gezagsbron, randomUUID),
+    new InkomenskennisgevingOpslag(databases),
+  ],
   mailer,
   weergavenaam,
   instellingen.portaalUrl,

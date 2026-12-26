@@ -34,6 +34,7 @@ import {
 // - Wie niet in de route past, wordt niet geweigerd: de aanvraag komt binnen, met de reden voor de medewerker (R-062).
 // - Een aanvraag zonder het besluit van de Raad komt ook binnen (V-I25).
 // - Kwam er al een aanvraag binnen met dezelfde sleutel (RG13, ADR-0046), dan komt er geen tweede.
+// - Stemde de inwoner in met het portaal, dan staat de ontvangstbevestiging daar ook als bericht klaar (ADR-0031).
 // - Een bedrag of rekeningnummer staat nooit in een foutmelding of in de audit (R-072).
 
 const DOEL: Doel = 'bijstand aanvragen';
@@ -159,13 +160,23 @@ export class BijstandAanvragen {
       instemmingPortaalOp: invoer.instemmingPortaal ? tijdstip : null,
       inzending: invoer.inzending,
     });
+    const ontvangstbevestiging = bevestigOntvangst({ datumVanOntvangst, buitenDeRoute: buiten });
+    // B-007 art. 2:8: alleen wie instemde, krijgt berichten in het portaal.
+    if (invoer.instemmingPortaal) {
+      await opslag.voegBerichtToe({
+        id: this.nieuwId(),
+        aanvraag: id,
+        soort: 'ontvangstbevestiging',
+        inhoud: ontvangstbevestiging,
+        toegankelijkOp: tijdstip,
+      });
+    }
     const vastlegging = { aanvraag: id, herkomst: 'inwoner', door: aanvrager.persoon, op: tijdstip } as const;
     await opslag.voegFeitenToe(vastlegging, feitenUitHetFormulier(invoer, datumVanOntvangst));
     await opslag.voegRekeningnummerToe(vastlegging, 1, invoer.rekeningnummer);
     await opslag.schrijfAudit(
       auditregelVanAanvrager(inwoner, aanvrager.persoon, { handeling: HANDELING, doel: DOEL, aanvraag: id }),
     );
-    const ontvangstbevestiging = bevestigOntvangst({ datumVanOntvangst, buitenDeRoute: buiten });
     return { aangevraagd: { id, zaaknummer, ontvangstbevestiging } };
   }
 

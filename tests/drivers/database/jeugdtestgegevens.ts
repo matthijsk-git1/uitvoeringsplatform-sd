@@ -46,6 +46,26 @@ async function lidVanHetJeugdteam(gemeente: string, naam: string, rol: 'jeugdtea
   if (nieuw) toegevoegdeLeden.push({ gemeente, medewerker, rol });
 }
 
+/** Wat deze medewerker of inwoner volgens de audittrail met deze aanvraag deed; ook voor Inkomen. */
+export async function auditregelsVan(gemeente: string, aanvraag: string, wie: string) {
+  // Een inwoner die de gemeente kent, staat in de audittrail met zijn persoon; anders met zijn login. Een ander scenario kan
+  // hem intussen bekend hebben gemaakt (LES-0011).
+  const db = alsBeheerder(gemeentecode(gemeente));
+  const bsn = PERSONEN[gebruikersnaam(wie)]?.bsn;
+  const personen =
+    bsn === undefined ? [] : await db.selectFrom('persoon').select('id').where('bsn', '=', bsn).execute();
+  return db
+    .selectFrom('audit')
+    .select(['handeling', 'doel'])
+    .where('object_id', '=', aanvraag)
+    .where('actor', 'in', [
+      await gebruikerId(gemeenteVan(wie), gebruikersnaam(wie)),
+      ...personen.map((persoon) => persoon.id),
+    ])
+    .orderBy('id')
+    .execute();
+}
+
 export class BeheerJeugdtestgegevensViaDeDatabase extends BeheerJeugdtestgegevens {
   async zetJeugdteam(gemeente: string, teamleider: string, consulenten: readonly string[]): Promise<void> {
     await stelJeugdteamInAlsTestgegeven(gemeente);
@@ -142,23 +162,8 @@ export class BeheerJeugdtestgegevensViaDeDatabase extends BeheerJeugdtestgegeven
       on conflict (bericht) where uitkomst <> 'mislukt' do nothing`.execute(alsBeheerder(gemeentecode(gemeente)));
   }
 
-  async auditOver(gemeente: string, aanvraag: string, wie: string) {
-    // Een inwoner die de gemeente kent, staat in de audittrail met zijn persoon; anders met zijn login. Een ander scenario kan
-    // hem intussen bekend hebben gemaakt (LES-0011).
-    const db = alsBeheerder(gemeentecode(gemeente));
-    const bsn = PERSONEN[gebruikersnaam(wie)]?.bsn;
-    const personen =
-      bsn === undefined ? [] : await db.selectFrom('persoon').select('id').where('bsn', '=', bsn).execute();
-    return db
-      .selectFrom('audit')
-      .select(['handeling', 'doel'])
-      .where('object_id', '=', aanvraag)
-      .where('actor', 'in', [
-        await gebruikerId(gemeenteVan(wie), gebruikersnaam(wie)),
-        ...personen.map((persoon) => persoon.id),
-      ])
-      .orderBy('id')
-      .execute();
+  auditOver(gemeente: string, aanvraag: string, wie: string) {
+    return auditregelsVan(gemeente, aanvraag, wie);
   }
 
   persoon(naam: string): PersoonInHetBericht {

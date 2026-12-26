@@ -1,0 +1,98 @@
+import { Interaction, Question } from '@serenity-js/core';
+import {
+  BeheerInkomenstestgegevens,
+  type Bijstandskeuzes,
+  type BijstandBevestigd,
+  VraagBijstandInHetPortaal,
+} from './poorten-inkomen.ts';
+import { hoortBij } from './portaal.ts';
+import { vandaag } from './raadplegingen.ts';
+
+// Taken en vragen voor bijzondere-bijstand-aanvragen.feature (R-060 tot en met R-062 en R-072 van inkomen), in domeintaal (screenplay). Een scenario
+// gaat over één aanvraag; die onthoudt dit bestand. Geen HTTP-, browser- of databasedetails (.claude/rules/testen.md).
+
+interface Aangevraagd extends BijstandBevestigd {
+  /** De dag in Nederland vlak voor en vlak na het aanvragen: de dag van ontvangst is een van de twee. */
+  readonly dagen: readonly string[];
+}
+
+/** Een nummer dat niet bestaat, om een weigering mee te vergelijken. */
+const ONBEKEND_NUMMER = 'IA-00000000-0000-4000-8000-000000000000';
+
+// Per scenario.
+let aanvraag: Aangevraagd | undefined;
+export function nieuwScenario(): void {
+  aanvraag = undefined;
+}
+function deAanvraag(): Aangevraagd {
+  if (aanvraag === undefined) throw new Error('Geen aanvraag bijzondere bijstand uit een eerdere stap');
+  return aanvraag;
+}
+
+export const LaatAanvragenVoorBijstandToe = (gemeente: string) =>
+  Interaction.where(`#actor laat gemeente ${gemeente} aanvragen voor bijzondere bijstand aannemen`, (actor) =>
+    BeheerInkomenstestgegevens.as(actor).laatAanvragenToe(gemeente),
+  );
+
+export const VraagBijstandAan = (keuzes: Partial<Bijstandskeuzes> = {}) =>
+  Interaction.where(`#actor vraagt bijzondere bijstand aan`, async (actor) => {
+    const voor = vandaag();
+    const bevestigd = await VraagBijstandInHetPortaal.as(actor).vraagAan({
+      metPartner: false,
+      berichtenViaHetPortaal: false,
+      ...keuzes,
+    });
+    aanvraag = { ...bevestigd, dagen: [voor, vandaag()] };
+  });
+
+export const VoegBesluitVanDeRaadToe = () =>
+  Interaction.where(`#actor voegt het besluit van de Raad toe`, (actor) =>
+    VraagBijstandInHetPortaal.as(actor).voegBesluitVanDeRaadToe(deAanvraag().aanvraag),
+  );
+
+export const OntvangstVanBijstandIsVandaag = () =>
+  Question.about('of de bevestiging vandaag als dag van ontvangst noemt', () =>
+    deAanvraag().dagen.includes(deAanvraag().ontvangenOp),
+  );
+
+/** Acht weken na de ontvangst, of de eerste werkdag daarna (R-061); welke dag precies, staat in V-I1. */
+export const BeslisdatumVanBijstandHoortBijDeOntvangst = () =>
+  Question.about('of de uiterste beslisdatum bij de dag van ontvangst hoort', () =>
+    hoortBij(deAanvraag().ontvangenOp, deAanvraag().beslissingUiterlijk, 56),
+  );
+
+export const VervolgInDeBevestiging = () =>
+  Question.about('wat er volgens de bevestiging nu gebeurt', () => deAanvraag().vervolg);
+
+export const BijstandStaatBijDeEigenZaken = () =>
+  Question.about('of de aanvraag bijzondere bijstand bij de eigen zaken staat', (actor) =>
+    VraagBijstandInHetPortaal.as(actor).staatBijDeZaken(deAanvraag().aanvraag),
+  );
+
+/** Noemt het bericht dezelfde datums als de bevestiging op het scherm? */
+export const BerichtNoemtDezelfdeDatums = () =>
+  Question.about('of de ontvangstbevestiging met dezelfde datums bij de berichten staat', async (actor) => {
+    const { aanvraag: nummer, ontvangenOp, beslissingUiterlijk } = deAanvraag();
+    const bericht = await VraagBijstandInHetPortaal.as(actor).ontvangstbevestigingBij(nummer);
+    return bericht?.ontvangenOp === ontvangenOp && bericht.beslissingUiterlijk === beslissingUiterlijk;
+  });
+
+export const AantalBesluitenVanDeRaad = () =>
+  Question.about('hoeveel besluiten van de Raad er bij de aanvraag staan', (actor) =>
+    VraagBijstandInHetPortaal.as(actor).aantalBesluitenVanDeRaad(deAanvraag().aanvraag),
+  );
+
+export const HetAntwoordOpDeBijstandsaanvraag = () =>
+  Question.about('het antwoord op de aanvraag bijzondere bijstand', (actor) =>
+    VraagBijstandInHetPortaal.as(actor).antwoordOpAanvraag(deAanvraag().aanvraag),
+  );
+
+export const HetAntwoordOpEenOnbekendeBijstandsaanvraag = () =>
+  Question.about('het antwoord op een aanvraag die niet bestaat', (actor) =>
+    VraagBijstandInHetPortaal.as(actor).antwoordOpAanvraag(ONBEKEND_NUMMER),
+  );
+
+export const AuditOverDeBijstandsaanvraag = (gemeente: string, wie: string) =>
+  Question.about(`de audittrail van ${wie} over de aanvraag bijzondere bijstand`, (actor) =>
+    BeheerInkomenstestgegevens.as(actor).auditOver(gemeente, deAanvraag().aanvraag, wie),
+  );

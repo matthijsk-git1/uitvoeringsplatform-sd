@@ -10,7 +10,7 @@ paths:
   `127.0.0.1:3001` (`BFF_PORT`). Lokaal draaien: `pnpm infra:up`, migreren, API en BFF starten
   (secrets van de client `werkplek` in `.env`), dan de devserver.
   Schermen (een tabel in `App.tsx`, zonder router; de plannen in `docs/ontwerp/plan-van-aanpak-werkplek-acht-schermen.md`):
-  start met de keuze van de gemeente; de eigen werkvoorraad (`/`, rol `consulent`); mijn taken met een overdracht afhandelen, een toewijzing opnieuw versturen en een taak retourbericht afhandelen zonder opnieuw te versturen (`/taken`, rol `consulent`, W7, R-033); de zaak met de taken en van wie
+  start met de keuze van de gemeente; de eigen werkvoorraad (`/`, rol `consulent`), met de afgeronde zaken van de laatste zes weken op een eigen tabblad (`/afgerond`, R-004); mijn taken met een overdracht afhandelen, een toewijzing opnieuw versturen en een taak retourbericht afhandelen zonder opnieuw te versturen (`/taken`, rol `consulent`, W7, R-033); de zaak met de taken en van wie
   ze zijn (`/meldingen/:id`), het verslag met delen, versies en correcties (`/meldingen/:id/verslag`) en de documenten
   (`/meldingen/:id/documenten`), waar de API beslist wie ze ziet (404 is "niet gevonden"); de teamwerkvoorraad met
   toewijzen en herverdelen (`/team`, rol `teamleider`; met alleen die rol ook op `/`), werk overdragen
@@ -27,7 +27,8 @@ paths:
   de uitleg één klik verder. De nieuwe stijl staat op `body` (`index.html`): een scherm zet zelf geen thema aan (ADR-0007). Elke werkvoorraad heeft hetzelfde
   lijstpatroon: zoeken, filters met aantallen, de uitleg bij de termijnen achter één knop en vijftien regels per pagina
   (`Lijstdelen.tsx` en `lijst.ts`; voor een teamleider ook `teamlijst.ts` en `Teamfilters.tsx`). Zoeken en filteren gaan
-  over de lijst die er al is, dus zonder nieuwe raadpleging. Elk scherm van een zaak begint met de zaakkop
+  over de lijst die er al is, dus zonder nieuwe raadpleging. Elke werkvoorraad zegt ook op wie een zaak wacht (`WachtOp` in
+  `Lijstdelen.tsx`); de API leidt dat af (R-004, en R-041 van jeugd). Tabbladen zijn links (`Tabbladen.tsx`). Elk scherm van een zaak begint met de zaakkop
   (`Zaakkop.tsx`: nummer, van wie, stand, termijn en de onderdelen als tabbladen; het antwoord van elke `GET` onder een zaak
   geeft daarvoor `zaakkop`). Wat een volgende stap tegenhoudt of aandacht vraagt, staat op het overzicht in het blok
   "Eerst nodig" (`EerstNodig.tsx`), met de knop erbij; wat zelden nodig is en niet terug kan, staat dicht onder "Minder

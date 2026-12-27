@@ -103,6 +103,16 @@ const VELDFOUTEN: Readonly<Record<string, Veldfout>> = {
   },
   'afwijken zonder reden': { veld: 'afwijkreden', tekst: 'Schrijf waarom de gemeente hier meer toekent.' },
   'reden voor afwijken te lang': { veld: 'afwijkreden', tekst: 'Deze tekst is te lang.' },
+  // Een ander rekeningnummer (R-069).
+  'rekeningnummer klopt niet': {
+    veld: 'rekeningnummer',
+    tekst: 'Dit rekeningnummer klopt niet. Vraag de inwoner het nummer na, bijvoorbeeld op een bankpas.',
+  },
+  'rekeningnummer niet veranderd': { veld: 'rekeningnummer', tekst: 'Dit rekeningnummer staat er al.' },
+  'rekeningnummer al geweigerd': {
+    veld: 'rekeningnummer',
+    tekst: 'Een betaling naar dit rekeningnummer is geweigerd. Vraag de inwoner om een ander nummer.',
+  },
 };
 
 const STAND_PAST_NIET: Readonly<Record<string, string>> = {
@@ -130,6 +140,20 @@ const STAND_PAST_NIET: Readonly<Record<string, string>> = {
     'Het besluit bij deze betaling is er niet meer. Vraag de beheerder of er een back-up is teruggezet.',
   'rekeningnummer veranderd': 'Er is intussen een ander rekeningnummer. Bekijk de betaling opnieuw.',
   'al vrijgegeven': 'De betaling is al vrijgegeven.',
+  'betaling loopt al': 'De betaling is al aangeboden. Het rekeningnummer kan nu niet meer veranderen.',
+  'betalen staat niet stil': 'Het betalen staat niet meer stil. Vernieuw de pagina.',
+  'betalingen niet bekend':
+    'Welke betalingen er na de back-up waren, is hier niet bekend. Het betalen kan nog niet aan.',
+  'betalingen nog koppelen': 'Zeg eerst van elke gevonden betaling bij welke aanvraag ze hoort.',
+  'nog niet vergeleken': 'Nog niet elke betaling is met het financiële systeem vergeleken. Probeer het later opnieuw.',
+  'betalingen nog nagaan': 'Ga eerst elke betaling zonder besluit na.',
+  'niets na te gaan': 'Deze betaling hoeft u niet na te gaan. Vernieuw de pagina.',
+  'zaaknummer onbekend': 'Er is geen aanvraag met dit zaaknummer.',
+  'andere inwoner': 'Deze aanvraag is van iemand met een andere naam dan bij de betaling staat.',
+  'eerst de oudere betaling': 'Er is een oudere betaling aan deze inwoner. Koppel die eerst.',
+  'heeft al een betaling':
+    'Bij deze aanvraag hoort al een andere betaling. Zoek met de consulent uit wat er is betaald.',
+  'niets te vervangen': 'Er is nu geen betaling om te vervangen. Vernieuw de pagina.',
   'niet opnieuw aan te bieden': 'Deze betaling kan nu niet opnieuw worden aangeboden. Bekijk haar opnieuw.',
   'nog te vroeg om opnieuw aan te bieden':
     'Wacht minstens een werkdag na de vorige poging. Het financiële systeem heeft haar misschien nog niet verwerkt.',

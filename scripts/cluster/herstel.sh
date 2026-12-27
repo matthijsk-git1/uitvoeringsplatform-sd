@@ -152,6 +152,12 @@ if [ "${opnieuw_vernietigd:-0}" != 0 ]; then
   echo "vernietigd; de verklaringen van vernietiging en de oordelen staan er zoals vóór het herstel (R-036, ADR-0041)."
   echo "De back-up zelf bevat die zaken nog."
 fi
+opdrachten=$(regel 'betaalopdrachten bewaard ')
+echo "LET OP: het betalen van bijzondere bijstand staat voor $gemeente stil (ADR-0049). Het betaaljournaal is gebleven, met ${opdrachten:-?} opdracht(en) van"
+echo "na de back-up. De uitkeringsadministrateur gaat de betalingen na en zet het betalen weer aan."
+if [ "$(regel 'betaaljournaal ')" != bekend ]; then
+  echo "LET OP: de database kende de back-up niet. Het betaalproces leest de betalingen van na de back-up uit het financiële systeem. De uitkeringsadministrateur zegt van elk bij welke aanvraag ze hoort; pas dan kan het betalen weer aan."
+fi
 blokkades=$(regel 'blokkades teruggezet ')
 toewijzingen=$(regel 'toewijzingen teruggezet ')
 beeindigd=$(regel 'lidmaatschappen beëindigd ')

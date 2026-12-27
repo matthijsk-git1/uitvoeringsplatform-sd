@@ -37,6 +37,7 @@ const OP_HET_SCHERM = {
   opnieuwVanaf: null,
   uiterlijk: '2027-04-12',
   dringend: false,
+  eerderBetaald: false,
   houdtTegen: null,
 };
 
@@ -80,11 +81,46 @@ describe('klaarzetten', () => {
         bedrag: 19_600,
         naam: 'Nora Synthetisch',
         rekeningnummer: REKENING_VAN_NORA,
+        vervangt: null,
         actor: 'u-ines',
         tijdstip: NU,
       },
     ]);
     await expect(zetKlaar(TOEKENNING)).rejects.toThrow('een tweede betaalopdracht');
+  });
+
+  describe('na een herstel is het besluit opnieuw genomen (ADR-0049)', () => {
+    const LATER = '2027-03-05T10:00:00.000Z';
+    const NIEUW = { volgnummer: 1, actor: 'u-ines', tijdstip: LATER, uuid: '1a1b2c3d-0000-4000-8000-00000000000f' };
+    const opnieuw = () =>
+      opslag.binnen(VLIETDORP, async (o) => {
+        await o.vergrendelAanvraag('IA-1');
+        return zetBetalingKlaar(
+          o,
+          bijstandsaanvraag('IA-1'),
+          { kern: { ...TOEKENNING, bedrag: centen(12_000) } as never },
+          NIEUW,
+        );
+      });
+
+    beforeEach(async () => {
+      await zetKlaar(TOEKENNING);
+      opslag.vrijgaven = [{ kenmerk: KENMERK, rekening: 1, actor: 'u-udo', tijdstip: NU }];
+      opslag.bekendmakingen = opslag.bekendmakingen.map((b) => ({ ...b, tijdstip: LATER }));
+    });
+
+    it('een opdracht die nooit is aangeboden, geldt niet meer; de nieuwe vraagt een nieuwe vrijgave', async () => {
+      await expect(betalen.geefVrij(UDO, KENMERK, 1)).rejects.toEqual(new InkomensstandPastNiet('besluit ontbreekt'));
+      expect(await opnieuw()).toBe('1a1b2c3d00004000800000000000000f');
+      expect(await betalen.lijst(UDO)).toMatchObject([{ bedrag: 12_000, stand: 'klaargezet', eerderBetaald: false }]);
+    });
+
+    it('V-I21: is ze al aangeboden, dan komt er geen tweede', async () => {
+      const pogingen = [{ nummer: 1, tijdstip: NU, nietBekend: false }];
+      opslag.betaalverloop[KENMERK] = { pogingen, systeemstand: null, weigerreden: null };
+      expect(await opnieuw()).toBeNull();
+      expect(opslag.betaalopdrachten).toHaveLength(1);
+    });
   });
 
   it('geeft een afwijzing geen opdracht', async () => {

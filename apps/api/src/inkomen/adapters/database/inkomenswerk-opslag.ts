@@ -24,11 +24,22 @@ import { uitLijst } from './uit-lijst.js';
 import { leesAanvullingen, schrijfAanvulverzoek } from './aanvulling-opslag.js';
 import { heeftBesluit, schrijfBekendmaking } from './bekendmaking-opslag.js';
 import {
+  leesAanvraagMetZaaknummer,
+  leesAanvragenMetRekeningnummer,
   leesBetaalopdrachten,
-  leesRekeningnummerVan,
+  leesBetaalstop,
+  leesBetalingenNaHerstel,
+  leesGevondenBetalingen,
+  schrijfHervattingen,
+  schrijfNagegaan,
+  leesGeweigerdeRekeningnummers,
+  leesInkomensrekening,
   schrijfBetaalbeslissing,
   schrijfBetaalopdracht,
+  schrijfBetaalrekening,
   schrijfBetaalvrijgave,
+  schrijfUitkomst,
+  schrijfInkomensrekening,
 } from './betaling-opslag.js';
 import { leesBerekening, schrijfBerekening } from './berekening-opslag.js';
 import { leesDraagkrachtperioden, schrijfDraagkrachtverbruik } from './draagkracht-opslag.js';
@@ -289,12 +300,27 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Inkomenswerko
         .execute();
     },
     voegBerichtToe: (bericht) => schrijfBericht(trx, bericht),
-    rekeningnummer: (aanvraag) => leesRekeningnummerVan(trx, aanvraag),
+    inkomensrekening: (aanvraag) => leesInkomensrekening(trx, aanvraag),
+    voegInkomensrekeningToe: (rekening) => schrijfInkomensrekening(trx, rekening),
+    // Dezelfde sleutel als de triggers van migraties 0102 en 0104.
+    vergrendelBetaling: (kenmerk) => vergrendel(`betaling:${kenmerk}`),
     voegBetaalopdrachtToe: (opdracht) => schrijfBetaalopdracht(trx, opdracht),
-    betaalopdracht: async (kenmerk) => (await leesBetaalopdrachten(trx, kenmerk))[0],
-    openBetaalopdrachten: () => leesBetaalopdrachten(trx),
+    betaalopdracht: async (kenmerk) => (await leesBetaalopdrachten(trx, { kenmerk }))[0],
+    laatsteBetaalopdracht: async (aanvraag) => (await leesBetaalopdrachten(trx, { aanvraag }))[0],
+    geweigerdeRekeningnummers: (aanvraag) => leesGeweigerdeRekeningnummers(trx, aanvraag),
+    openBetaalopdrachten: () => leesBetaalopdrachten(trx, 'open'),
+    voegBetaalrekeningToe: (rekening) => schrijfBetaalrekening(trx, rekening),
     voegBetaalvrijgaveToe: (vrijgave) => schrijfBetaalvrijgave(trx, vrijgave),
     voegBetaalbeslissingToe: (beslissing) => schrijfBetaalbeslissing(trx, beslissing),
+    vergrendelBetaalstop: () => vergrendel('betaalstop'),
+    betaalstop: () => leesBetaalstop(trx),
+    betalingenNaHerstel: (stop) => leesBetalingenNaHerstel(trx, stop),
+    gevondenBetalingen: () => leesGevondenBetalingen(trx),
+    aanvragenMetRekeningnummer: (nummers) => leesAanvragenMetRekeningnummer(trx, nummers),
+    aanvraagMetZaaknummer: (zaaknummer) => leesAanvraagMetZaaknummer(trx, zaaknummer),
+    voegUitkomstToe: (uitkomst) => schrijfUitkomst(trx, uitkomst),
+    voegNagegaanToe: (nagegaan) => schrijfNagegaan(trx, nagegaan),
+    hervatBetalen: (door) => schrijfHervattingen(trx, door),
     parameters: () => leesParameters(trx),
     documenten: (aanvraag) => leesDocumenten(trx, aanvraag),
     schrijfAudit: async (regel) => {

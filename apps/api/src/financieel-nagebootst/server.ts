@@ -7,10 +7,13 @@ import type { Administratie, Antwoord } from './administratie.js';
 // Het nagebootste financiële systeem over HTTP (ADR-0049, optie 5A):
 //   PUT /gemeenten/<gemeente>/opdrachten/<kenmerk>   een opdracht aanbieden
 //   GET /gemeenten/<gemeente>/opdrachten/<kenmerk>   navragen
+//   GET /gemeenten/<gemeente>/opdrachten?sinds=<tijdstip>   alles wat sindsdien is ontvangen; zonder `sinds` alles
 //   GET /health
-// Beide opdrachten geven `{ "standen": [{ "stand", "reden" }] }`, met alle standen tot nu toe. De vorm is die van deze PoC, niet van een bestaand pakket ([Q] F2).
+// De eerste twee geven `{ "standen": [{ "stand", "reden" }] }`, met alle standen tot nu toe. De vorm is die van deze PoC, niet van een bestaand pakket ([Q] F2).
 
 const PAD = /^\/gemeenten\/([a-z][a-z0-9_]*)\/opdrachten\/([A-Za-z0-9-]{1,35})$/;
+const LIJST = /^\/gemeenten\/([a-z][a-z0-9_]*)\/opdrachten$/;
+const tijdstipSchema = z.iso.datetime({ offset: true }).nullable();
 const HOOGSTENS_BYTES = 10_000;
 
 const opdrachtSchema = z.strictObject({
@@ -37,6 +40,13 @@ export function maakServer(administratie: Administratie, meld: (fout: unknown) =
 
 async function handelAf(administratie: Administratie, verzoek: IncomingMessage, antwoord: ServerResponse) {
   if (verzoek.method === 'GET' && verzoek.url === '/health') return stuur(antwoord, 200, {});
+  const [pad = '', zoek] = (verzoek.url ?? '').split('?', 2);
+  const [, vanGemeente] = LIJST.exec(pad) ?? [];
+  if (vanGemeente !== undefined && verzoek.method === 'GET') {
+    const sinds = tijdstipSchema.safeParse(new URLSearchParams(zoek).get('sinds'));
+    if (!sinds.success) return stuur(antwoord, 400, {});
+    return stuur(antwoord, 200, { opdrachten: await administratie.ontvangenSinds(vanGemeente, sinds.data) });
+  }
   const [, gemeente, kenmerk] = PAD.exec(verzoek.url ?? '') ?? [];
   if (gemeente === undefined || kenmerk === undefined) return stuur(antwoord, 404, {});
   if (verzoek.method === 'GET') return geef(antwoord, await administratie.standen(gemeente, kenmerk));

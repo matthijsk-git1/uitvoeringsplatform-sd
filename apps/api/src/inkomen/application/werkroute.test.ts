@@ -72,6 +72,7 @@ describe('toewijzen, zien en oppakken', () => {
       stand: 'toegewezen',
       buitenDeRoute: [],
       besluit: 'geen concept',
+      rekeningnummerNodig: false,
     };
     expect(await zaken.werkvoorraad(IVO)).toEqual([regel]);
     expect(await zaken.inzien(IVO, 'IA-1')).toEqual({

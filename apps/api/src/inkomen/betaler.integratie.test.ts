@@ -10,18 +10,25 @@ import { maakDatabase } from '../financieel-nagebootst/inrichten.js';
 import { leesFinancieelInstellingen } from '../financieel-nagebootst/instellingen.js';
 import { maakServer } from '../financieel-nagebootst/server.js';
 import { verbind } from '../financieel-nagebootst/verbinding.js';
-import { leesBeheerConfiguratie, leesBetalerConfiguratie } from '../gemeente/configuratie.js';
+import { leesBeheerConfiguratie, leesBetalerConfiguratie, leesInkomenConfiguratie } from '../gemeente/configuratie.js';
 import { GemeenteDatabases } from '../gemeente/gemeente-databases.js';
 import { type GemeenteId, parseGemeente } from '../gemeente/gemeente.js';
 import {
   haalBetaalopdrachtWeg,
   zetBetaalopdrachtKlaar,
+  zetToekenningBekend,
   zetBijstandsaanvraagKlaar,
 } from '../testhulp/inkomen.testhulp.js';
 import { beheerdatabase } from '../testhulp/jeugd.testhulp.js';
 import { BetalerOpslag } from './adapters/database/betaler-opslag.js';
+import { InkomenswerkOpslag } from './adapters/database/inkomenswerk-opslag.js';
 import { NagebootstFinancieelSysteem } from './adapters/financieel/nagebootst-financieel-systeem.js';
 import { Betaler } from './application/betaler.js';
+import { BetalenHervatten } from './application/betalen-hervatten.js';
+import { InkomensinvoerGeweigerd, InkomensstandPastNiet } from './application/bijstand-beoordelen.js';
+import { BijstandBetalen } from './application/bijstand-betalen.js';
+import type { Inkomensmedewerker } from './application/inkomensmedewerker.js';
+import { RekeningnummerWijzigen } from './application/rekeningnummer-wijzigen.js';
 
 // R-069 Het betaalproces met de eigen databaserol tegen het nagebootste financiële systeem, over HTTP en met zijn eigen database (ADR-0049; V-I9, V-I20). Er
 // wordt geteld aan de kant van dat systeem. Een andere test kan ook opdrachten hebben achtergelaten: alles filtert op het eigen kenmerk. Synthetische gegevens.
@@ -35,12 +42,14 @@ const instellingen = leesFinancieelInstellingen(process.env);
 const beheerrol = leesBeheerConfiguratie(process.env);
 
 let databases: GemeenteDatabases;
+let inkomen: GemeenteDatabases;
 let beheer: Kysely<Schema>;
 let financieel: Kysely<AdministratieSchema>;
 let financieelBeheer: Kysely<AdministratieSchema>;
 let server: Server;
 let systeem: NagebootstFinancieelSysteem;
 let kenmerk: string;
+let aanvraag: string;
 let nu: string;
 
 beforeAll(async () => {
@@ -54,6 +63,7 @@ beforeAll(async () => {
   await new Promise<void>((klaar) => server.listen(0, '127.0.0.1', klaar));
   systeem = new NagebootstFinancieelSysteem(`http://127.0.0.1:${(server.address() as AddressInfo).port}`);
   databases = new GemeenteDatabases(configuratie);
+  inkomen = new GemeenteDatabases(leesInkomenConfiguratie(process.env));
   beheer = beheerdatabase('vlietdorp');
 });
 afterAll(async () => {
@@ -61,6 +71,7 @@ afterAll(async () => {
   server?.close();
   await Promise.all([
     databases?.onModuleDestroy(),
+    inkomen?.onModuleDestroy(),
     beheer?.destroy(),
     financieel?.destroy(),
     financieelBeheer?.destroy(),
@@ -70,7 +81,7 @@ afterAll(async () => {
 beforeEach(async () => {
   nu = '2027-03-03T10:00:00.000Z';
   kenmerk = await beheer.transaction().execute(async (trx) => {
-    const { aanvraag } = await zetBijstandsaanvraagKlaar(trx, randomUUID());
+    ({ aanvraag } = await zetBijstandsaanvraagKlaar(trx, randomUUID()));
     return zetBetaalopdrachtKlaar(trx, aanvraag);
   });
 });
@@ -214,5 +225,221 @@ describe('het betaalproces', () => {
     await expect(financieel.deleteFrom('ontvangst').where('kenmerk', '=', kenmerk).execute()).rejects.toMatchObject({
       code: '42501',
     });
+  });
+});
+
+describe('een vervangende opdracht (ADR-0049, aanvulling 2026-12-26)', () => {
+  const ANDER_NUMMER = 'NL20INGB0001234567';
+  const IVO: Inkomensmedewerker = { id: 'u-ivo', gemeente: vlietdorp, rollen: ['inkomensconsulent'] };
+  const UDO: Inkomensmedewerker = { id: 'u-udo', gemeente: vlietdorp, rollen: ['uitkeringsadministrateur'] };
+  let rekening: RekeningnummerWijzigen;
+  let betalen: BijstandBetalen;
+
+  beforeEach(async () => {
+    rekening = new RekeningnummerWijzigen(new InkomenswerkOpslag(inkomen), () => nu, randomUUID);
+    betalen = new BijstandBetalen(new InkomenswerkOpslag(inkomen), () => nu);
+    const bij = { aanvraag, nummer: 1, tijdstip: nu };
+    await beheer
+      .insertInto('inkomenstoewijzing')
+      .values({ ...bij, consulent: IVO.id, reden: null, toelichting: null, actor: 'u-tessa' })
+      .execute();
+    await beheer.insertInto('inkomensoppakking').values(bij).execute();
+  });
+
+  /** De standen die het nagebootste systeem zelf bijhoudt; leeg als het de opdracht niet kent. */
+  const standenVan = async (welk: string) => (await systeem.vraagNa(vlietdorp, welk)).map((a) => a.stand);
+  /** Elke opdracht van deze aanvraag, met haar laatste stand daar. */
+  const bijHetSysteem = async () => {
+    const opdrachten = await beheer
+      .selectFrom('betaalopdracht')
+      .select(['kenmerk', 'vervangt'])
+      .where('aanvraag', '=', aanvraag)
+      .orderBy('klaargezet_op')
+      .execute();
+    return Promise.all(opdrachten.map(async (o) => [o.vervangt, (await standenVan(o.kenmerk)).at(-1)]));
+  };
+  const rondes = async (aantal: number) => {
+    const betaler = nieuwProces();
+    for (let i = 0; i < aantal; i += 1) {
+      await ronde(betaler);
+      later(5);
+    }
+  };
+
+  it('V-I23 de betaling komt terug: vijf keer tegelijk vervangen is één keer, en Nora houdt één bedrag over', async () => {
+    await metGedrag('terugboeken');
+    await rondes(3);
+    expect(await rekening.inzien(IVO, aanvraag)).toMatchObject({ stand: 'teruggeboekt', mogelijk: 'vervangen' });
+    const invoer = { gezien: 1, rekeningnummer: ANDER_NUMMER };
+    const pogingen = await Promise.allSettled(Array.from({ length: 5 }, () => rekening.vervang(IVO, aanvraag, invoer)));
+    expect(pogingen.filter((p) => p.status === 'fulfilled')).toHaveLength(1);
+    expect(pogingen.find((p) => p.status === 'rejected')?.reason).toEqual(
+      new InkomensstandPastNiet('niets te vervangen'),
+    );
+    const nieuw = (await betalen.lijst(UDO)).find((b) => b.rekeningnummer === ANDER_NUMMER && b.kenmerk !== kenmerk);
+    if (nieuw === undefined) throw new Error('De vervangende opdracht staat niet in de lijst');
+    // Zonder vrijgave gaat er niets; Ivo en Ines geven haar niet vrij.
+    await rondes(1);
+    expect(await standenVan(nieuw.kenmerk)).toEqual([]);
+    for (const id of ['u-ivo', 'u-ines']) {
+      await expect(betalen.geefVrij({ ...UDO, id }, nieuw.kenmerk, 1)).rejects.toEqual(
+        new InkomensinvoerGeweigerd('eigen zaak'),
+      );
+    }
+    await betalen.geefVrij(UDO, nieuw.kenmerk, 1);
+    await rondes(3);
+    expect(await bijHetSysteem()).toEqual([
+      [null, 'teruggeboekt'],
+      [kenmerk, 'uitgevoerd'],
+    ]);
+    expect(await rekening.inzien(IVO, aanvraag)).toMatchObject({ stand: 'uitgevoerd', mogelijk: null });
+  });
+
+  it('V-I27 het rekeningnummer is geweigerd: alleen naar een ander nummer', async () => {
+    await metGedrag('weigeren om het rekeningnummer');
+    await rondes(1);
+    await expect(rekening.vervang(IVO, aanvraag, { gezien: 1, rekeningnummer: 'NL91ABNA0417164300' })).rejects.toEqual(
+      new InkomensinvoerGeweigerd('rekeningnummer al geweigerd'),
+    );
+    await rekening.vervang(IVO, aanvraag, { gezien: 1, rekeningnummer: ANDER_NUMMER });
+    expect(await bijHetSysteem()).toEqual([
+      [null, 'geweigerd'],
+      [kenmerk, undefined],
+    ]);
+  });
+
+  it('een ander nummer tijdens een ronde: het geld gaat naar het oude, of er is niets aangeboden', async () => {
+    const [wijziging] = await Promise.allSettled([
+      rekening.wijzig(IVO, aanvraag, { gezien: 1, rekeningnummer: ANDER_NUMMER }),
+      ronde(),
+    ]);
+    const nummers = (await ontvangen()).map((o) => o.rekeningnummer);
+    if (wijziging.status === 'fulfilled') expect(nummers).toEqual([]);
+    else
+      expect([wijziging.reason, nummers]).toEqual([
+        new InkomensstandPastNiet('betaling loopt al'),
+        ['NL91ABNA0417164300'],
+      ]);
+  });
+});
+
+describe('na een herstel uit een back-up (ADR-0049, V-I10; het herstel zelf in scripts/ci/test-herstel-schema.sh, geval 8)', () => {
+  const STOP = `BS-${randomUUID()}`;
+  const UDO: Inkomensmedewerker = { id: 'u-udo', gemeente: vlietdorp, rollen: ['uitkeringsadministrateur'] };
+  let hervatten: BetalenHervatten;
+  let betalen: BijstandBetalen;
+
+  beforeEach(async () => {
+    hervatten = new BetalenHervatten(new InkomenswerkOpslag(inkomen), () => nu);
+    betalen = new BijstandBetalen(new InkomenswerkOpslag(inkomen), () => nu);
+  });
+  const legStil = (anders: { journaal_bekend?: boolean; sinds?: string } = {}) =>
+    beheer
+      .insertInto('betaalstop')
+      .values({ id: STOP, journaal_bekend: true, sinds: null, begonnen_op: nu, actor: 'beheer', ...anders })
+      .execute();
+  afterEach(async () => {
+    const gevonden = beheer.selectFrom('gevonden_betaling').select('kenmerk').where('stop', '=', STOP);
+    await beheer.deleteFrom('gevonden_betaling_uitkomst').where('kenmerk', 'in', gevonden).execute();
+    await beheer.deleteFrom('gevonden_betaling').where('stop', '=', STOP).execute();
+    for (const tabel of ['betaalhervatting', 'betaling_nagegaan', 'betaalvergelijking', 'betaallijst'] as const) {
+      await beheer.deleteFrom(tabel).where('stop', '=', STOP).execute();
+    }
+    await beheer.deleteFrom('betaalstop').where('id', '=', STOP).execute();
+  });
+  const dezeBetaling = async () => (await hervatten.inzien(UDO))?.betalingen.find((b) => b.kenmerk === kenmerk);
+  /** Een andere test kan opdrachten hebben achtergelaten: ook die gaat hij na. */
+  const gaAllesNa = async () => {
+    for (const b of (await hervatten.inzien(UDO))?.betalingen ?? []) {
+      if (b.zonderBesluit && !b.nagegaan) await hervatten.gaNa(UDO, STOP, b.kenmerk);
+    }
+  };
+
+  it('ligt het betalen stil tot de uitkeringsadministrateur het aanzet, ook als hij vijf keer tegelijk klikt', async () => {
+    await legStil();
+    await ronde();
+    expect(await ontvangen()).toEqual([]);
+    expect(await dezeBetaling()).toMatchObject({
+      stand: 'vrijgegeven',
+      vergelijking: 'niet bekend',
+      zonderBesluit: false,
+    });
+    await gaAllesNa();
+    const klikken = await Promise.allSettled(Array.from({ length: 5 }, () => hervatten.hervat(UDO, STOP)));
+    expect(klikken.filter((k) => k.status === 'fulfilled')).toHaveLength(1);
+    expect(klikken.find((k) => k.status === 'rejected')?.reason).toEqual(
+      new InkomensstandPastNiet('betalen staat niet stil'),
+    );
+    expect(await hervatten.inzien(UDO)).toBeNull();
+    await ronde();
+    expect(await ontvangen()).toHaveLength(1);
+  });
+
+  it('toont een betaling waarvan het besluit weg is, met wat het financiële systeem zegt, en waarschuwt bij het vrijgeven', async () => {
+    await ronde();
+    await beheer.deleteFrom('inkomensbekendmaking').where('aanvraag', '=', aanvraag).execute();
+    await legStil();
+    later(5);
+    await ronde();
+    expect(await dezeBetaling()).toEqual({
+      kenmerk,
+      naam: 'Nora Synthetisch',
+      rekeningnummer: 'NL91ABNA0417164300',
+      bedrag: 19_600,
+      stand: 'uitgevoerd',
+      vergelijking: 'nieuwe stand',
+      zonderBesluit: true,
+      nagegaan: false,
+    });
+    await expect(hervatten.hervat(UDO, STOP)).rejects.toEqual(new InkomensstandPastNiet('betalingen nog nagaan'));
+    const tweede = await beheer.transaction().execute(async (trx) => {
+      const { aanvraag: opnieuw } = await zetBijstandsaanvraagKlaar(trx, randomUUID());
+      return zetBetaalopdrachtKlaar(trx, opnieuw, { vrijgegeven: false });
+    });
+    expect((await betalen.lijst(UDO)).find((b) => b.kenmerk === tweede)).toMatchObject({ eerderBetaald: true });
+    await beheer.transaction().execute((trx) => haalBetaalopdrachtWeg(trx, tweede));
+    await gaAllesNa();
+    await hervatten.hervat(UDO, STOP);
+  });
+
+  it('V-I21 de database was weg: de betaling komt uit het financiële systeem, hoort weer bij de aanvraag, en er komt geen tweede', async () => {
+    const klaargezet = kenmerk;
+    await ronde();
+    later(5);
+    // De back-up is van vóór het besluit: de aanvraag staat er, het besluit en het hele betaaljournaal niet.
+    await beheer.transaction().execute((trx) => haalBetaalopdrachtWeg(trx, klaargezet));
+    await legStil({ journaal_bekend: false, sinds: '2027-02-26T23:00:00.000Z' });
+    await expect(hervatten.hervat(UDO, STOP)).rejects.toEqual(new InkomensstandPastNiet('betalingen niet bekend'));
+    expect((await ronde()).gevonden).toBeGreaterThan(0);
+    const { zaaknummer } = await beheer
+      .selectFrom('inkomensaanvraag')
+      .select('zaaknummer')
+      .where('id', '=', aanvraag)
+      .executeTakeFirstOrThrow();
+    const stil = await hervatten.inzien(UDO);
+    expect(stil?.wachtOp).toBe('betalingen nog koppelen');
+    const deze = stil?.gevonden.find((g) => g.kenmerk === klaargezet);
+    expect(deze).toMatchObject({ naam: 'Nora Synthetisch', bedrag: 19_600, stand: 'uitgevoerd', uitkomst: null });
+    expect(deze?.mogelijk).toContainEqual({ zaaknummer, datumVanOntvangst: '2027-02-08' });
+    // Wat andere tests in dezelfde administratie achterlieten.
+    for (const g of stil?.gevonden ?? []) {
+      if (g.kenmerk !== klaargezet) await hervatten.koppel(UDO, STOP, g.kenmerk, null);
+    }
+    const klikken = await Promise.allSettled(
+      Array.from({ length: 5 }, () => hervatten.koppel(UDO, STOP, klaargezet, zaaknummer)),
+    );
+    expect(klikken.filter((k) => k.status === 'fulfilled')).toHaveLength(1);
+    // Ines stelt het besluit opnieuw vast. Er is al een opdracht, en de database weigert een tweede.
+    await beheer.transaction().execute((trx) => zetToekenningBekend(trx, aanvraag));
+    const opslag = new InkomenswerkOpslag(inkomen);
+    expect(await opslag.binnen(vlietdorp, (o) => o.laatsteBetaalopdracht(aanvraag))).toMatchObject({
+      kenmerk: klaargezet,
+      systeemstand: 'uitgevoerd',
+    });
+    await ronde();
+    await gaAllesNa();
+    await hervatten.hervat(UDO, STOP);
+    await ronde();
+    expect(await ontvangen()).toHaveLength(1);
   });
 });

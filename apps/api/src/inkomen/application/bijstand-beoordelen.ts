@@ -78,7 +78,10 @@ export type Invoerreden =
   | 'eigen zaak'
   | 'stuk niet gevraagd'
   | 'stuk is er al'
-  | 'ontvangen vóór de vraag';
+  | 'ontvangen vóór de vraag'
+  | 'rekeningnummer klopt niet'
+  | 'rekeningnummer niet veranderd'
+  | 'rekeningnummer al geweigerd';
 
 /** Een invoerfout van de consulent; er is niets opgeslagen. */
 export class InkomensinvoerGeweigerd extends Error {
@@ -109,8 +112,20 @@ export type Standreden =
   | 'besluit ontbreekt'
   | 'rekeningnummer veranderd'
   | 'al vrijgegeven'
+  | 'betaling loopt al'
+  | 'niets te vervangen'
   | 'niet opnieuw aan te bieden'
   | 'nog te vroeg om opnieuw aan te bieden'
+  | 'betalen staat niet stil'
+  | 'betalingen niet bekend'
+  | 'betalingen nog koppelen'
+  | 'nog niet vergeleken'
+  | 'betalingen nog nagaan'
+  | 'niets na te gaan'
+  | 'zaaknummer onbekend'
+  | 'andere inwoner'
+  | 'eerst de oudere betaling'
+  | 'heeft al een betaling'
   | NietTeBerekenen['soort'];
 
 /** De aanvraag is niet, of niet meer, zoals het verzoek aanneemt; er is niets opgeslagen. */

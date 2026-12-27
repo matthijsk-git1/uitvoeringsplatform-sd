@@ -10,6 +10,7 @@ import {
   isDringend,
   opnieuwVanaf,
   redenNietVrijgeven,
+  rekeningVervolg,
   SYSTEEMSTANDEN,
 } from './betaling.js';
 
@@ -79,6 +80,47 @@ describe('R-069 een betaalopdracht', () => {
     expect(isDringend(opdracht({ systeemstand: 'uitgevoerd' }), kalenderdatum('2027-04-05'))).toBe(false);
     expect(betalenUiterlijk(opdracht({ bekendgemaaktOp: null }))).toBeNull();
     expect(isDringend(opdracht({ bekendgemaaktOp: null }), kalenderdatum('2027-04-05'))).toBe(false);
+  });
+
+  describe('een ander rekeningnummer', () => {
+    const opdracht = (anders: Partial<Betaalopdracht> = {}) => ({
+      vrijgegeven: true,
+      pogingen: [],
+      systeemstand: null,
+      weigerreden: null,
+      bekendgemaaktOp: kalenderdatum('2027-03-01'),
+      ...anders,
+    });
+    const een = poging(1, '2027-03-03T10:00:00.000Z', { nietBekend: false });
+
+    it('komt bij de opdracht zolang ze niet is aangeboden, en ook als er nog geen opdracht is', () => {
+      expect(rekeningVervolg(undefined)).toBe('wijzigen');
+      expect(rekeningVervolg(opdracht({ vrijgegeven: false }))).toBe('wijzigen');
+      expect(rekeningVervolg(opdracht())).toBe('wijzigen');
+    });
+
+    it('V-I23 en V-I27: vraagt een vervangende opdracht na een teruggave of een weigering om het rekeningnummer', () => {
+      expect(rekeningVervolg(opdracht({ pogingen: [een], systeemstand: 'teruggeboekt' }))).toBe('vervangen');
+      const geweigerd = { systeemstand: 'geweigerd', weigerreden: 'rekeningnummer' } as const;
+      expect(rekeningVervolg(opdracht({ pogingen: [een], ...geweigerd }))).toBe('vervangen');
+      expect(rekeningVervolg(opdracht({ ...geweigerd }))).toBe('vervangen');
+      const eerste = poging(1, '2027-03-02T10:00:00.000Z', { opnieuwBesloten: true });
+      const tweede = poging(2, '2027-03-03T10:00:00.000Z', { nietBekend: false });
+      expect(rekeningVervolg(opdracht({ pogingen: [eerste, tweede], ...geweigerd }))).toBe('vervangen');
+      expect(rekeningVervolg(opdracht({ pogingen: [een, tweede], ...geweigerd }))).toBeNull();
+    });
+
+    it('kan niet als er misschien of zeker is betaald, of als het besluit weg is', () => {
+      expect(rekeningVervolg(opdracht({ pogingen: [een] }))).toBeNull();
+      for (const systeemstand of ['aangenomen', 'uitgevoerd'] as const) {
+        expect(rekeningVervolg(opdracht({ pogingen: [een], systeemstand }))).toBeNull();
+      }
+      for (const weigerreden of ['kenmerk bekend', 'anders', null] as const) {
+        expect(rekeningVervolg(opdracht({ pogingen: [een], systeemstand: 'geweigerd', weigerreden }))).toBeNull();
+      }
+      expect(rekeningVervolg(opdracht({ systeemstand: 'teruggeboekt', bekendgemaaktOp: null }))).toBeNull();
+      expect(rekeningVervolg(opdracht({ bekendgemaaktOp: null }))).toBeNull();
+    });
   });
 
   it('geeft wie eraan meewerkte niet vrij', () => {

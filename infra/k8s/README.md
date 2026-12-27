@@ -148,6 +148,9 @@ pnpm cluster:oefen-herstel vlietdorp      # merkteken, back-up, verlies, kapotte
   leden, en `herstel.sh` noemt het. Weet de database het team niet meer, dan staat de zaak bij "Na herstel: team nagaan": wijs daar in het beheer een
   teamleider voor aan, die haar overdraagt aan het goede team (ADR-0035, aanvulling 2026-12-25). Welk team nieuwe zaken krijgt, is weer de keuze uit de
   back-up; kijk dat na in het beheer.
+- Na elk herstel staat het betalen van bijzondere bijstand voor die gemeente stil. Het betaaljournaal blijft. De uitkeringsadministrateur gaat de betalingen na en zet het betalen weer aan
+  (`docs/api/routes.md`, `/inkomen/betaalstop`; ADR-0049). Kende de database de back-up niet, dan leest het betaalproces eerst uit het
+  financiële systeem wat er na de back-up is betaald, en zegt de uitkeringsadministrateur van elke gevonden betaling bij welke aanvraag ze hoort.
 - Back-up en herstel gaan als beheerrol buiten de API om. Beide schrijven een auditregel in de
   gemeente, met de databaserol als actor (ADR-0012, aanvulling).
 

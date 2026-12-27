@@ -70,12 +70,17 @@ export const ontbrekend = (stukken: readonly Documentsoort[]): string =>
   `${stukken.join(' en ')} ${stukken.length === 1 ? 'ontbreekt' : 'ontbreken'}`;
 
 /** De stand van de aanvraag, tot er een besluit in voorbereiding is: dan die van het besluit. */
-export const werkstand = ({ stand, besluit }: Pick<Bijstandswerkvoorraad[number], 'stand' | 'besluit'>): string =>
+export const werkstand = ({
+  stand,
+  besluit,
+  rekeningnummerNodig,
+}: Pick<Bijstandswerkvoorraad[number], 'stand' | 'besluit' | 'rekeningnummerNodig'>): string =>
   ({
     'geen concept': stand,
     concept: 'besluit in concept',
     'wacht op vaststellen': 'besluit wacht op vaststellen',
     teruggestuurd: 'besluit teruggestuurd',
     'vastgesteld, nog te versturen': 'besluit nog te versturen',
-    bekendgemaakt: 'besluit bekendgemaakt',
+    // De inwoner heeft het geld niet gekregen (R-069).
+    bekendgemaakt: rekeningnummerNodig ? 'ander rekeningnummer nodig' : 'besluit bekendgemaakt',
   })[besluit];

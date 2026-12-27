@@ -304,6 +304,14 @@ describe('de stand van het besluit in de werkvoorraad en bij de aanvraag', () =>
     ]);
   });
 
+  it('R-069: kwam de betaling terug, dan zegt de lijst dat er een ander rekeningnummer nodig is', async () => {
+    bff.routes['GET /api/inkomen/werkvoorraad'] = ok(
+      werkvoorraadMetBesluiten.slice(-1).map((a) => ({ ...a, rekeningnummerNodig: true })),
+    );
+    open('/bijstand');
+    expect(within(await screen.findByRole('table')).getByText('ander rekeningnummer nodig')).toBeTruthy();
+  });
+
   it.each([
     [bijstandszaakInBehandeling, 'in behandeling', 'Het voorstel, je motivering en de brief.'],
     [bijstandszaakNogTeVersturen, 'besluit nog te versturen', 'Vastgesteld. Stuur de brief per post.'],

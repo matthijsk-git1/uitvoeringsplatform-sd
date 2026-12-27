@@ -114,6 +114,19 @@ De beslissing kan op zijn vroegst een werkdag na de poging [P]: "niet bekend" ka
 - Er komt geen aparte taak bij `onbekend` of `niet bekend`. De lijst van de uitkeringsadministrateur toont die standen als aandachtspunt.
 - V-I9 en V-I20 zijn beproefd in `betaler.integratie.test.ts`: het proces praat over HTTP met het nagebootste systeem, en de test telt in de database van dat systeem.
 
+### Een vervangende opdracht: gebouwd op 2026-12-26
+
+Uit de aanvulling van 2026-12-26, migratie 0104. [F]
+
+- `betaalopdracht.vervangt` verwijst naar de oude opdracht. De database staat één eerste opdracht per aanvraag toe, en één vervangende per opdracht. Ze toetst zelf of de oude terugkwam, of om het
+  rekeningnummer is geweigerd terwijl van geen eerdere poging de uitkomst nog open is.
+- De consulent van de aanvraag doet het (`rekeningnummer-wijzigen.ts`). Hij typt het nummer dat de inwoner doorgaf. Het nummer dat er al staat, krijgt hij niet te zien (R-072).
+- Dezelfde weg wijzigt een nummer zolang de opdracht niet is aangeboden. Dan komt er geen nieuwe opdracht, en vervalt de vrijgave.
+- Het wijzigen en vervangen wachten op dezelfde lock als het aanbieden. Een nummer verandert dus nooit tussen de vrijgave en de poging.
+- Een geweigerd nummer komt bij die aanvraag niet nog een keer. Na een teruggave mag het hetzelfde nummer zijn [P]: B-099 noemt ook een rekening die is geblokkeerd, en dat kan voorbijgaan.
+- De zaak waarvan het geld terugkwam, staat bovenaan in de werkvoorraad van de consulent. Een aparte taak is er niet. Het heropenen van een gesloten zaak komt met stap I9.
+- V-I23 en V-I27 zijn beproefd in `migratie-0104.integratie.test.ts` en `betaler.integratie.test.ts`.
+
 ### Na een herstel
 
 1. Het herstel bewaart het journaal zoals de verklaringen van vernietiging: wat de back-up niet heeft, komt erbij.
@@ -126,6 +139,38 @@ De beslissing kan op zijn vroegst een werkdag na de poging [P]: "niet bekend" ka
 
 Kende de database de back-up niet, omdat ze leeg of nieuw was, dan is er ook geen journaal van daarna. Dan geldt hetzelfde, en moet de uitkeringsadministrateur alle opdrachten sinds de back-up uit het
 financiële systeem halen. Hij koppelt elke opdracht aan de aanvraag waar ze bij hoort, of legt vast dat die er niet meer is. Zonder die lijst blijft het betalen dicht. [Q] F2: of een financieel systeem zo'n lijst kan geven, moet blijken.
+
+### Na een herstel: gebouwd op 2026-12-26
+
+Migratie 0105, `apps/api/src/database/herstel-betalingen.ts` en `apps/api/src/inkomen/application/betalen-hervatten.ts`. [F]
+
+- Elk herstel legt het betalen van die gemeente stil, ook als er geen betaling is. Na een volgend herstel begint het nagaan opnieuw.
+- Het betaalproces vraagt tijdens een stop elke opdracht zonder eindstand één keer na, ook een die nooit is aangeboden, en legt vast wat daaruit kwam (`betaalvergelijking`). Zegt het systeem iets
+  dat niet past op wat het eerder zei, dan staat er `tegenspraak`. Dat houdt het hervatten niet tegen: een mens ziet het, en die opdracht gaat nooit vanzelf opnieuw weg.
+- De database weigert een poging zolang er een stop is. Ze weigert het hervatten zolang er een opdracht zonder vergelijking is, of een betaling zonder besluit die niemand naging.
+- Een betaling is **zonder besluit** als ze is aangeboden en het besluit er niet meer is, of na het herstel opnieuw is genomen. Is ze `teruggeboekt` of geweigerd om het
+  rekeningnummer, dan is het geld zeker niet bij de inwoner, en telt ze niet mee.
+- Neemt de gemeente het besluit na het herstel opnieuw, dan geldt een opdracht die nooit is aangeboden niet meer. De nieuwe opdracht komt ervoor in de plaats, met een eigen vrijgave: het bedrag of de
+  mensen kunnen anders zijn. Is ze wel aangeboden, dan komt er geen tweede.
+- Een tweede aanvraag voor hetzelfde ziet de database niet (punt 5). Daarom waarschuwt de lijst om vrij te geven als er al een betaling zonder besluit naar hetzelfde rekeningnummer ging [P].
+- Een ander rekeningnummer dat de consulent na de back-up vastlegde, blijft ook als de aanvraag er nog is [P]. Anders ging een volgende betaling naar het oude nummer.
+- [Q] F7: na het herstel kent de gemeente een ander bedrag toe dan er al is betaald. Het systeem doet dan niets vanzelf.
+- V-I10 is beproefd in `scripts/ci/test-herstel-schema.sh` (geval 8), met het echte herstel en het echte betaalproces. Hetzelfde geval doet V-I21 in een lege database.
+
+Was de hele database weg (migratie 0106) [F]:
+
+- Het betaalproces leest één keer per stop welke opdrachten het financiële systeem sinds de back-up ontving, en bewaart wat de database niet kent (`gevonden_betaling`). Het telt een dag speling mee [A],
+  want de klokken kunnen verschillen. Klopt één regel niet, dan is de hele lijst niet gelezen en blijft het betalen dicht.
+- De uitkeringsadministrateur geeft per gevonden betaling een zaaknummer, of zegt dat de aanvraag er niet meer is. Het systeem noemt de aanvragen met hetzelfde rekeningnummer. Het toont niet
+  waarvoor ze zijn (IN-I4).
+- Na het koppelen staat de betaling met haar eigen kenmerk in het betaaljournaal van die aanvraag. Daarna geldt alles wat voor een aangeboden opdracht geldt: een nieuw besluit geeft geen tweede. Koppelen
+  telt als nagaan.
+- Was er al opnieuw besloten, dan staat er een nieuwe opdracht klaar die nooit is aangeboden. De gevonden betaling komt ervoor in de plaats, ook als de nieuwe al is vrijgegeven.
+- De naam bij de betaling moet die van de aanvrager zijn [P]: een verkeerde koppeling houdt het geld van een ander tegen. Kreeg de inwoner intussen een andere naam, dan kan koppelen dus niet. Hij kiest dan dat er geen
+  aanvraag is, en de waarschuwing bij het vrijgeven blijft over.
+- Zijn er meer betalingen aan dezelfde naam, dan gaat de oudste eerst [P]. De latere kan een vervangende zijn, en komt dan in de plaats van de eerste.
+- Van een betaling zonder aanvraag vraagt het proces niet meer na of ze terugkomt.
+- V-I21 is beproefd met het nagebootste systeem in `apps/api/src/inkomen/betaler.integratie.test.ts`, en met een echt herstel in `scripts/ci/test-herstel-schema.sh`.
 
 ## Kleinste proef
 

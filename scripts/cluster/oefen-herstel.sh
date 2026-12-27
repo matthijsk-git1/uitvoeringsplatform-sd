@@ -89,6 +89,23 @@ voorkeur() { # aan|uit, [adres]: de persoon van het merkteken stelt de kennisgev
   # oefening de voorkeur van de gedeelde testinwoners ongemoeid (LES-0011).
   in_api "$voorkeur_js" "$merkteken-P" "$1" "${2:-}" >/dev/null || fout "voorkeur ($1) niet in te stellen via de API"
 }
+hervat_js="const { leesInkomenConfiguratie } = await import('/app/dist/gemeente/configuratie.js');
+  const { GemeenteDatabases } = await import('/app/dist/gemeente/gemeente-databases.js');
+  const { InkomenswerkOpslag } = await import('/app/dist/inkomen/adapters/database/inkomenswerk-opslag.js');
+  const { BetalenHervatten } = await import('/app/dist/inkomen/application/betalen-hervatten.js');
+  const [gemeente] = process.argv.slice(1);
+  const databases = new GemeenteDatabases(leesInkomenConfiguratie(process.env));
+  const hervatten = new BetalenHervatten(new InkomenswerkOpslag(databases), () => new Date().toISOString());
+  const wie = { id: 'oefen-herstel', gemeente, rollen: ['uitkeringsadministrateur'] };
+  try {
+    const stil = await hervatten.inzien(wie);
+    if (stil === null) console.log('het betalen loopt');
+    else {
+      for (const b of stil.betalingen) if (b.zonderBesluit && !b.nagegaan) await hervatten.gaNa(wie, stil.stop, b.kenmerk);
+      if (stil.wachtOp === 'nog niet vergeleken') console.log(stil.wachtOp);
+      else { await hervatten.hervat(wie, stil.stop); console.log('hervat'); }
+    }
+  } finally { await databases.onModuleDestroy(); }"
 laatste_voorkeur() { # aan of uit voor de persoon van het merkteken; nooit het adres
   sql "gemeente_$gemeente" "select case when wil_kennisgeving then 'aan' else 'uit' end from kennisgevingvoorkeur
     where persoon = '$merkteken-P' order by tijdstip desc, id desc limit 1"
@@ -425,6 +442,18 @@ echo "   ok: een bericht in het portaal en een auditregel; de kennisgever mailt 
 voorkeur uit
 [ "$(moet_opnieuw)" = f ] || fout "na het opnieuw instellen is de persoon nog steeds gemarkeerd"
 echo "   ok: na het opnieuw instellen geldt de markering niet meer"
+# Het betalen van bijzondere bijstand staat stil tot de uitkeringsadministrateur het weer aanzet (ADR-0049), hier via de use case achter
+# POST /inkomen/betaalstop/:stop/hervatten. Het betaalproces vergelijkt eerst wat nog openstaat; wacht hoogstens 90 seconden op zijn ronde.
+stil="select count(*) from betaalstop s where not exists (select 1 from betaalhervatting h where h.stop = s.id)"
+[ "$(sql "gemeente_$gemeente" "$stil")" -ge 1 ] || fout "het betalen van bijzondere bijstand staat na het herstel niet stil"
+echo "$uitvoer" | grep -q "het betalen van bijzondere bijstand staat voor $gemeente stil" || fout "herstel meldt niet dat het betalen stilstaat"
+for _ in $(seq 1 45); do
+  hervat=$(in_api "$hervat_js" || true)
+  [ "$hervat" = "nog niet vergeleken" ] || break
+  sleep 2
+done
+if [ "$hervat" != hervat ] || [ "$(sql "gemeente_$gemeente" "$stil")" != 0 ]; then fout "het betalen is na het nagaan niet weer aan: ${hervat:-geen antwoord}"; fi
+echo "   ok: het betalen van bijzondere bijstand stond stil, en is na het nagaan weer aangezet"
 als_app "select count(*) from melding" >/dev/null || fout "app_$gemeente kan na herstel niet bij melding"
 als_app "insert into audit (gemeente, actor, handeling, objecttype, object_id, doel)
   values ('$gemeente', 'oefen-herstel', 'raadplegen', 'melding', '$merkteken', 'oefening na het herstel')" >/dev/null ||

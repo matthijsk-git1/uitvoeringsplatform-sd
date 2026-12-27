@@ -9,12 +9,15 @@ import {
   type Betaleropslag,
   type Betaaltransactie,
   type NieuwBetaalantwoord,
+  type NieuweVergelijking,
   type OpenBetaling,
+  type TeLezenLijst,
 } from './betaler.js';
 import {
   type AanTeBiedenBetaling,
   type FinancieelSysteem,
   GeenAntwoordVanFinancieelSysteem,
+  type OntvangenBetaling,
   type Systeemantwoord,
 } from './financieel-systeem.js';
 import { REKENING_VAN_NORA } from './geheugen-inkomenswerk.testhulp.js';
@@ -24,7 +27,15 @@ import { REKENING_VAN_NORA } from './geheugen-inkomenswerk.testhulp.js';
 const VLIETDORP = parseGemeente('vlietdorp', ['vlietdorp', 'heuvelstad']);
 const HEUVELSTAD = parseGemeente('heuvelstad', ['vlietdorp', 'heuvelstad']);
 const [A, B] = ['a'.repeat(32), 'b'.repeat(32)];
-const LEEG = { aangeboden: 0, onbekend: 0, bijgewerkt: 0, nietBekend: 0, geenAntwoord: false, onverwacht: [] };
+const LEEG = {
+  aangeboden: 0,
+  onbekend: 0,
+  bijgewerkt: 0,
+  nietBekend: 0,
+  gevonden: 0,
+  geenAntwoord: false,
+  onverwacht: [],
+};
 const stand = (naam: Systeemantwoord['stand'], reden: Systeemantwoord['reden'] = null) => ({ stand: naam, reden });
 
 /** Het journaal van één gemeente, met dezelfde voorwaarden als de views en triggers van migratie 0102 en 0103. */
@@ -33,6 +44,12 @@ class GeheugenJournaal implements Betaleropslag {
   pogingen: { kenmerk: string; nummer: number; rekening: number; tijdstip: string }[] = [];
   antwoorden: NieuwBetaalantwoord[] = [];
   beslissingen: { kenmerk: string; poging: number }[] = [];
+  vergelijkingen: NieuweVergelijking[] = [];
+  /** Het betalen staat stil na een herstel. */
+  stop: string | null = null;
+  /** De stops waarbij deze database de back-up niet kende. */
+  teLezen: TeLezenLijst[] = [];
+  lijsten: { stop: string; tijdstip: string; gevonden: readonly OntvangenBetaling[] }[] = [];
   audit: AuditRegel[] = [];
   bezet = new Set<string>();
   sinds: string[] = [];
@@ -41,7 +58,10 @@ class GeheugenJournaal implements Betaleropslag {
   #lees(kenmerk: string): OpenBetaling {
     const pogingen = this.pogingen.filter((p) => p.kenmerk === kenmerk).length;
     const antwoorden = this.antwoorden.filter((a) => a.kenmerk === kenmerk);
+    const klaar = antwoorden.some((a) => ['uitgevoerd', 'geweigerd', 'teruggeboekt'].includes(a.soort));
+    const vergeleken = this.vergelijkingen.some((v) => v.kenmerk === kenmerk && v.stop === this.stop);
     return {
+      teVergelijken: klaar || vergeleken ? null : this.stop,
       kenmerk,
       pogingen,
       antwoorden: antwoorden.length,
@@ -60,7 +80,14 @@ class GeheugenJournaal implements Betaleropslag {
   }
 
   async binnen<T>(_gemeente: GemeenteId, werk: (t: Betaaltransactie) => Promise<T>): Promise<T> {
-    const voor = { pogingen: [...this.pogingen], antwoorden: [...this.antwoorden], audit: [...this.audit] };
+    const voor = {
+      pogingen: [...this.pogingen],
+      antwoorden: [...this.antwoorden],
+      audit: [...this.audit],
+      vergelijkingen: [...this.vergelijkingen],
+      teLezen: [...this.teLezen],
+      lijsten: [...this.lijsten],
+    };
     try {
       return await werk({
         betaling: (kenmerk) => Promise.resolve(this.#lees(kenmerk)),
@@ -68,13 +95,25 @@ class GeheugenJournaal implements Betaleropslag {
           const opdracht = this.opdrachten.find((o) => o.kenmerk === kenmerk);
           const { pogingen, standen } = this.#lees(kenmerk);
           const besloten = this.beslissingen.some((b) => b.kenmerk === kenmerk && b.poging === pogingen);
-          const mag = opdracht !== undefined && standen.length === 0 && (pogingen === 0 || besloten);
+          const mag =
+            this.stop === null && opdracht !== undefined && standen.length === 0 && (pogingen === 0 || besloten);
           return Promise.resolve(mag ? { ...opdracht, rekening: 1 } : undefined);
         },
         voegPogingToe: (poging) => Promise.resolve(void this.pogingen.push(poging)),
         voegAntwoordToe: (antwoord) => {
           if (this.opslaanMislukt) return Promise.reject(new Error('synthetische fout'));
           return Promise.resolve(void this.antwoorden.push(antwoord));
+        },
+        voegVergelijkingToe: (vergelijking) => Promise.resolve(void this.vergelijkingen.push(vergelijking)),
+        lijstTeLezen: () => Promise.resolve(this.teLezen[0]),
+        bekendeKenmerken: () =>
+          Promise.resolve(
+            new Set([...this.opdrachten, ...this.lijsten.flatMap((l) => l.gevonden)].map((o) => o.kenmerk)),
+          ),
+        voegLijstToe: (lijst) => {
+          this.teLezen = this.teLezen.filter((l) => l.stop !== lijst.stop);
+          this.lijsten.push(lijst);
+          return this.opslaanMislukt ? Promise.reject(new Error('synthetische fout')) : Promise.resolve();
         },
         schrijfAudit: (regel) => Promise.resolve(void this.audit.push(regel)),
       });
@@ -99,6 +138,15 @@ class GeheugenSysteem implements FinancieelSysteem {
     this.gevraagd.push(kenmerk);
     if (this.storing) return Promise.reject(new GeenAntwoordVanFinancieelSysteem('storing'));
     return Promise.resolve(this.standen[kenmerk] ?? []);
+  }
+
+  lijst: OntvangenBetaling[] = [];
+  lijstSinds: (string | null)[] = [];
+
+  ontvangenSinds(_gemeente: GemeenteId, sinds: string | null) {
+    this.lijstSinds.push(sinds);
+    if (this.storing) return Promise.reject(new GeenAntwoordVanFinancieelSysteem('storing'));
+    return Promise.resolve(this.lijst);
   }
 
   biedAan(_gemeente: GemeenteId, betaling: AanTeBiedenBetaling) {
@@ -276,6 +324,109 @@ describe('navragen', () => {
       [B, 'uitgevoerd'],
     ]);
     expect(systeem.ontvangen).toHaveLength(2);
+  });
+});
+
+describe('na een herstel staat het betalen stil (ADR-0049, V-I10)', () => {
+  const vergeleken = () => journaal.vergelijkingen.map((v) => [v.kenmerk, v.uitkomst]);
+
+  it('biedt niets aan, vraagt elke opdracht één keer meteen na en legt vast wat daaruit kwam', async () => {
+    journaal.opdrachten = [opdracht(A), opdracht(B)];
+    systeem.gedrag = 'antwoordt niet';
+    await ronde();
+    journaal.stop = 'BS-1';
+    expect(await ronde()).toEqual({ ...LEEG, bijgewerkt: 1 });
+    expect(await ronde()).toEqual(LEEG);
+    expect(vergeleken()).toEqual([
+      [A, 'nieuwe stand'],
+      [B, 'niet bekend'],
+    ]);
+    expect(journaal.audit.map((r) => [r.handeling, r.objectId])).toEqual([
+      ['aanbieden aan het financiële systeem', A],
+      ['vergelijken na een herstel', A],
+      ['stand aangenomen', A],
+      ['vergelijken na een herstel', B],
+    ]);
+    expect(systeem.ontvangen.map((o) => o.kenmerk)).toEqual([A]);
+    // Na een volgend herstel opnieuw: nu is er niets nieuws.
+    journaal.stop = 'BS-2';
+    await ronde();
+    expect(vergeleken().slice(2)).toEqual([
+      [A, 'gelijk'],
+      [B, 'niet bekend'],
+    ]);
+    // Een mens zet het betalen weer aan: alleen wat nog nooit is aangeboden, gaat uit.
+    journaal.stop = null;
+    systeem.gedrag = 'antwoordt';
+    expect(await ronde()).toEqual({ ...LEEG, aangeboden: 1 });
+    expect(systeem.ontvangen.map((o) => o.kenmerk)).toEqual([A, B]);
+  });
+
+  it.each([[[]], [[stand('geweigerd')]]])('legt een tegenspraak vast: het systeem zegt nu %j', async (gezegd) => {
+    await ronde();
+    journaal.stop = 'BS-1';
+    systeem.standen[A] = gezegd;
+    expect(await ronde()).toEqual(LEEG);
+    expect(vergeleken()).toEqual([[A, 'tegenspraak']]);
+    expect(antwoorden().map((a) => a[3])).toEqual(['aangenomen']);
+  });
+
+  it('zonder antwoord van het systeem is er niets vergeleken', async () => {
+    journaal.stop = 'BS-1';
+    systeem.storing = true;
+    expect(await ronde()).toEqual({ ...LEEG, geenAntwoord: true });
+    expect(vergeleken()).toEqual([]);
+  });
+});
+
+describe('de hele database was weg (ADR-0049, V-I21)', () => {
+  const ontvangen = (kenmerk: string): OntvangenBetaling => ({
+    ...opdracht(kenmerk),
+    ontvangenOp: '2027-03-02T09:00:00.000Z',
+    standen: [stand('aangenomen'), stand('uitgevoerd')],
+  });
+  beforeEach(() => {
+    journaal.stop = 'BS-1';
+    journaal.teLezen = [{ stop: 'BS-1', sinds: '2027-02-26T23:00:00.000Z' }];
+    systeem.lijst = [ontvangen(A), ontvangen(B)];
+  });
+
+  it('leest één keer wat er sinds de back-up is ontvangen, met een dag speling, en bewaart wat hier niet bekend is', async () => {
+    expect(await ronde()).toEqual({ ...LEEG, gevonden: 1 });
+    expect(await ronde()).toEqual(LEEG);
+    expect(systeem.lijstSinds).toEqual(['2027-02-25T23:00:00.000Z']);
+    expect(journaal.lijsten).toEqual([{ stop: 'BS-1', tijdstip: nu, gevonden: [ontvangen(B)] }]);
+    expect(journaal.audit.map((r) => [r.handeling, r.objecttype, r.objectId])).toEqual([
+      ['gevonden na een herstel', 'inkomensbetaling', B],
+      ['vergelijken na een herstel', 'inkomensbetaling', A],
+    ]);
+  });
+
+  it('leest bij elke stop een eigen lijst, en een betaling die al is gevonden niet nog een keer', async () => {
+    journaal.teLezen.push({ stop: 'BS-2', sinds: null });
+    expect(await ronde()).toEqual({ ...LEEG, gevonden: 1 });
+    expect(systeem.lijstSinds).toEqual(['2027-02-25T23:00:00.000Z', null]);
+    expect(journaal.lijsten.map((l) => [l.stop, l.gevonden.length])).toEqual([
+      ['BS-1', 1],
+      ['BS-2', 0],
+    ]);
+  });
+
+  it('zonder antwoord, of als opslaan mislukt, is de lijst niet gelezen en gebeurt er niets', async () => {
+    systeem.storing = true;
+    expect(await ronde()).toEqual({ ...LEEG, geenAntwoord: true });
+    systeem.storing = false;
+    journaal.opslaanMislukt = true;
+    await expect(ronde()).rejects.toThrow('synthetische fout');
+    expect([journaal.lijsten, journaal.audit, systeem.gevraagd]).toEqual([[], [], []]);
+    journaal.opslaanMislukt = false;
+    expect(await ronde()).toEqual({ ...LEEG, gevonden: 1 });
+  });
+
+  it('een ander proces is ermee bezig: dit leest de lijst niet', async () => {
+    journaal.bezet.add('lijst');
+    expect(await ronde()).toEqual(LEEG);
+    expect(systeem.lijstSinds).toEqual([]);
   });
 });
 

@@ -1,4 +1,11 @@
-import type { Betaalopdracht } from '../domain/betaling.js';
+import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
+import type {
+  Betaalopdracht,
+  Betaalrekening,
+  Betaalstop,
+  BetalingNaHerstel,
+  GevondenBetaling,
+} from '../domain/betaling.js';
 import type { Centen } from '../domain/centen.js';
 import type { Rekeningnummer } from '../domain/rekeningnummer.js';
 
@@ -12,6 +19,22 @@ export interface NieuweBetaalopdracht {
   readonly bedrag: Centen;
   readonly naam: string;
   readonly rekeningnummer: Rekeningnummer;
+  /** Het kenmerk van de opdracht die terugkwam of om het rekeningnummer is geweigerd; null bij de eerste. */
+  readonly vervangt: string | null;
+  readonly actor: string;
+  readonly tijdstip: string;
+}
+
+/** Een ander rekeningnummer bij een opdracht die nog niet is aangeboden. */
+export interface NieuweBetaalrekening extends Betaalrekening {
+  readonly kenmerk: string;
+  readonly actor: string;
+  readonly tijdstip: string;
+}
+
+/** Een rekeningnummer dat een medewerker bij de aanvraag vastlegt. */
+export interface NieuweInkomensrekening extends Betaalrekening {
+  readonly aanvraag: string;
   readonly actor: string;
   readonly tijdstip: string;
 }
@@ -32,13 +55,58 @@ export interface NieuweBetaalbeslissing {
   readonly tijdstip: string;
 }
 
+/** Wat een mens na een herstel met het betalen deed. */
+export interface Naherstelhandeling {
+  readonly stop: string;
+  readonly actor: string;
+  readonly tijdstip: string;
+}
+
+export interface AanvraagMetRekeningnummer {
+  readonly aanvraag: string;
+  readonly zaaknummer: string;
+  readonly datumVanOntvangst: Kalenderdatum;
+  readonly rekeningnummer: Rekeningnummer;
+}
+
+/** Bij welke aanvraag een gevonden betaling hoort; null als die er niet meer is. */
+export interface NieuweGevondenUitkomst extends Omit<Naherstelhandeling, 'stop'> {
+  readonly kenmerk: string;
+  readonly aanvraag: string | null;
+}
+
 export interface Betalingopslag {
-  /** Het rekeningnummer dat nu bij de aanvraag geldt. */
-  rekeningnummer(aanvraag: string): Promise<Rekeningnummer | undefined>;
+  /** Het rekeningnummer dat nu bij de aanvraag geldt, met zijn volgnummer daar. */
+  inkomensrekening(aanvraag: string): Promise<Betaalrekening | undefined>;
+  voegInkomensrekeningToe(rekening: NieuweInkomensrekening): Promise<void>;
+  /** De lock van het betaalproces op deze opdracht: zolang die er is, biedt het haar niet aan. Altijd na de lock op de aanvraag. */
+  vergrendelBetaling(kenmerk: string): Promise<void>;
   voegBetaalopdrachtToe(opdracht: NieuweBetaalopdracht): Promise<void>;
   betaalopdracht(kenmerk: string): Promise<Betaalopdracht | undefined>;
-  /** Wat nog niet is uitgevoerd, wat het langst geleden is bekendgemaakt bovenaan. */
+  /** De opdracht van deze aanvraag die niet door een andere is vervangen. */
+  laatsteBetaalopdracht(aanvraag: string): Promise<Betaalopdracht | undefined>;
+  /** De rekeningnummers waarom het financiële systeem een opdracht van deze aanvraag weigerde. */
+  geweigerdeRekeningnummers(aanvraag: string): Promise<readonly Rekeningnummer[]>;
+  /** Wat nog niet is uitgevoerd of vervangen, wat het langst geleden is bekendgemaakt bovenaan. */
   openBetaalopdrachten(): Promise<readonly Betaalopdracht[]>;
+  voegBetaalrekeningToe(rekening: NieuweBetaalrekening): Promise<void>;
   voegBetaalvrijgaveToe(vrijgave: NieuweBetaalvrijgave): Promise<void>;
   voegBetaalbeslissingToe(beslissing: NieuweBetaalbeslissing): Promise<void>;
+  /** Eén tegelijk werkt aan het weer aanzetten. Altijd vóór de lock op een aanvraag. */
+  vergrendelBetaalstop(): Promise<void>;
+  /** De laatste stop die nog openstaat. `betalingenBekend` geldt voor alle stops die openstaan. */
+  betaalstop(): Promise<Betaalstop | undefined>;
+  /** Wat zonder eindstand is, na deze stop is vergeleken, of zonder besluit is; zonder wat is vervangen. */
+  betalingenNaHerstel(stop: string): Promise<readonly BetalingNaHerstel[]>;
+  /** Wat het betaalproces in het financiële systeem vond bij een stop die nog openstaat; de oudste bovenaan. */
+  gevondenBetalingen(): Promise<readonly GevondenBetaling[]>;
+  /** De aanvragen waar een van deze rekeningnummers bij staat, nu of eerder. */
+  aanvragenMetRekeningnummer(nummers: readonly Rekeningnummer[]): Promise<readonly AanvraagMetRekeningnummer[]>;
+  /** Het ID van de aanvraag met dit zaaknummer. */
+  aanvraagMetZaaknummer(zaaknummer: string): Promise<string | undefined>;
+  /** Bij een aanvraag komt de betaling meteen in haar betaaljournaal. Altijd na de lock op de aanvraag. */
+  voegUitkomstToe(uitkomst: NieuweGevondenUitkomst): Promise<void>;
+  voegNagegaanToe(nagegaan: Naherstelhandeling & { readonly kenmerk: string }): Promise<void>;
+  /** Sluit elke stop die nog openstaat. */
+  hervatBetalen(door: Omit<Naherstelhandeling, 'stop'>): Promise<void>;
 }

@@ -27,6 +27,7 @@ import {
   type BijstandsbesluitVastgesteld,
   Bijstandsbesluiten,
 } from '../../application/bijstandsbesluiten.js';
+import { type BetalingVoorDeConsulent, RekeningnummerWijzigen } from '../../application/rekeningnummer-wijzigen.js';
 import { type InkomensteamMetWerk, InkomenswerkVerdelen } from '../../application/inkomenswerk-verdelen.js';
 import { ANTWOORDEN } from '../../domain/beoordeling.js';
 import { centen, HOOGSTE_BEDRAG } from '../../domain/centen.js';
@@ -120,6 +121,9 @@ const soort = z.enum(INKOMENSDOCUMENTSOORTEN);
 const aanvulSchema = z.strictObject({ stukken: z.array(soort).max(INKOMENSDOCUMENTSOORTEN.length), uiterlijk: datum });
 const ontvangstSchema = z.strictObject({ soort, ontvangenOp: datum });
 
+/** De use case toetst het nummer (422 met een auditregel); het komt nooit in een foutmelding. */
+const rekeningSchema = z.strictObject({ gezien: z.int().min(1), rekeningnummer: z.string().trim().min(1).max(64) });
+
 const meldingSchema = z.strictObject({ gemeldOp: datum, reden: tekst });
 
 /**
@@ -137,6 +141,7 @@ export class InkomenWerkplekController {
     @Inject(BijstandsbesluitVoorbereiden) private readonly voorbereiden: BijstandsbesluitVoorbereiden,
     @Inject(BijstandsbesluitVersturen) private readonly versturen: BijstandsbesluitVersturen,
     @Inject(Bijstandsbesluiten) private readonly besluiten: Bijstandsbesluiten,
+    @Inject(RekeningnummerWijzigen) private readonly rekening: RekeningnummerWijzigen,
   ) {}
 
   @Get('werkvoorraad')
@@ -356,6 +361,42 @@ export class InkomenWerkplekController {
     const aanvraag = leesId(id);
     const { dag } = lees(verzendSchema, body);
     return metHttpFout(() => this.versturen.legVerzendingVast(gebruiker, aanvraag, dag));
+  }
+
+  /** Hoe het met de betaling staat, en of een ander rekeningnummer nu kan (R-069). Nooit het rekeningnummer zelf. */
+  @Get('aanvragen/:id/betaling')
+  @ToegangInUseCase()
+  betaling(@HuidigeGebruiker() gebruiker: Gebruiker, @Param('id') id: unknown): Promise<BetalingVoorDeConsulent> {
+    const aanvraag = leesId(id);
+    return metHttpFout(() => this.rekening.inzien(gebruiker, aanvraag));
+  }
+
+  /** Een ander rekeningnummer zolang de betaling niet is aangeboden; een vrijgave vervalt. 409 als dat niet meer kan. */
+  @Post('aanvragen/:id/rekeningnummer')
+  @HttpCode(200)
+  @ToegangInUseCase()
+  wijzigRekeningnummer(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('id') id: unknown,
+    @Body() body: unknown,
+  ): Promise<BetalingVoorDeConsulent> {
+    const aanvraag = leesId(id);
+    const invoer = lees(rekeningSchema, body);
+    return metHttpFout(() => this.rekening.wijzig(gebruiker, aanvraag, invoer));
+  }
+
+  /** Eén nieuwe betaalopdracht voor een betaling die terugkwam of om het rekeningnummer is geweigerd (ADR-0049); anders 409. */
+  @Post('aanvragen/:id/vervangende-betaling')
+  @HttpCode(200)
+  @ToegangInUseCase()
+  vervangBetaling(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('id') id: unknown,
+    @Body() body: unknown,
+  ): Promise<BetalingVoorDeConsulent> {
+    const aanvraag = leesId(id);
+    const invoer = lees(rekeningSchema, body);
+    return metHttpFout(() => this.rekening.vervang(gebruiker, aanvraag, invoer));
   }
 
   /** Wat op vaststellen wacht (R-068). */

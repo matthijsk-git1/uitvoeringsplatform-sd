@@ -13,6 +13,7 @@ import { GesimuleerdeBrp, SYNTHETISCHE_BRP } from '../personen/adapters/gesimule
 import { InkomensInhoudsopslag } from './adapters/inkomens-inhoudsopslag.js';
 import { InkomensOpslag } from './adapters/database/inkomens-opslag.js';
 import { InkomenswerkOpslag } from './adapters/database/inkomenswerk-opslag.js';
+import { InkomenBetaalstopController } from './adapters/http/inkomen-betaalstop.controller.js';
 import { InkomenBetalingenController } from './adapters/http/inkomen-betalingen.controller.js';
 import { InkomenPortaalController } from './adapters/http/inkomen-portaal.controller.js';
 import { InkomenWerkplekController } from './adapters/http/inkomen-werkplek.controller.js';
@@ -22,7 +23,9 @@ import { BijstandAanvragen } from './application/bijstand-aanvragen.js';
 import { BijstandBehandelen } from './application/bijstand-behandelen.js';
 import { BijstandBeoordelen } from './application/bijstand-beoordelen.js';
 import { BijstandBerekenen } from './application/bijstand-berekenen.js';
+import { BetalenHervatten } from './application/betalen-hervatten.js';
 import { BijstandBetalen } from './application/bijstand-betalen.js';
+import { RekeningnummerWijzigen } from './application/rekeningnummer-wijzigen.js';
 import { BijstandInstemmen } from './application/bijstand-instemmen.js';
 import { BijstandsbesluitVersturen } from './application/bijstandsbesluit-versturen.js';
 import { Bijstandsbesluiten } from './application/bijstandsbesluiten.js';
@@ -37,7 +40,12 @@ export const INKOMEN_DATABASES = Symbol('INKOMEN_DATABASES');
 // De context inkomen (ADR-0042, ADR-0050): koppelt de applicatielaag aan de adapters, met expliciete tokens. Zonder de wachtwoorden van de rol
 // inkomen_<gemeente>, in de database en in de objectopslag, start de API niet.
 @Module({
-  controllers: [InkomenPortaalController, InkomenWerkplekController, InkomenBetalingenController],
+  controllers: [
+    InkomenPortaalController,
+    InkomenWerkplekController,
+    InkomenBetalingenController,
+    InkomenBetaalstopController,
+  ],
   providers: [
     {
       provide: INKOMEN_DATABASES,
@@ -111,8 +119,18 @@ export const INKOMEN_DATABASES = Symbol('INKOMEN_DATABASES');
       inject: [InkomenswerkOpslag],
     },
     {
+      provide: BetalenHervatten,
+      useFactory: (opslag: InkomenswerkOpslag) => new BetalenHervatten(opslag, () => nuAlsTijdstip()),
+      inject: [InkomenswerkOpslag],
+    },
+    {
       provide: BijstandBetalen,
       useFactory: (opslag: InkomenswerkOpslag) => new BijstandBetalen(opslag, () => nuAlsTijdstip()),
+      inject: [InkomenswerkOpslag],
+    },
+    {
+      provide: RekeningnummerWijzigen,
+      useFactory: (opslag: InkomenswerkOpslag) => new RekeningnummerWijzigen(opslag, () => nuAlsTijdstip(), randomUUID),
       inject: [InkomenswerkOpslag],
     },
     {

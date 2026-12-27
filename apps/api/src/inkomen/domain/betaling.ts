@@ -12,6 +12,10 @@ import type { Rekeningnummer } from './rekeningnummer.js';
 export const SYSTEEMSTANDEN = ['aangenomen', 'uitgevoerd', 'geweigerd', 'teruggeboekt'] as const;
 export type Systeemstand = (typeof SYSTEEMSTANDEN)[number];
 
+/** Wat het navragen van een opdracht na een herstel opleverde. Bij `tegenspraak` zegt het systeem iets dat niet kan volgen op wat het eerder zei. */
+export const VERGELIJKUITKOMSTEN = ['gelijk', 'nieuwe stand', 'niet bekend', 'tegenspraak'] as const;
+export type Vergelijkuitkomst = (typeof VERGELIJKUITKOMSTEN)[number];
+
 /** `kenmerk bekend` betekent dat er misschien wel is betaald (ADR-0049, aanvulling 2026-12-26). */
 export const WEIGERREDENEN = ['rekeningnummer', 'kenmerk bekend', 'anders'] as const;
 export type Weigerreden = (typeof WEIGERREDENEN)[number];
@@ -57,10 +61,83 @@ export interface Betaalopdracht {
   readonly systeemstand: Systeemstand | null;
   /** Alleen bij `geweigerd`, en alleen als het financiële systeem een reden gaf. */
   readonly weigerreden: Weigerreden | null;
+  /** Ze hoort bij het besluit van nu. Onwaar als dat er na een herstel niet meer is, of daarna opnieuw is genomen. */
+  readonly bijBesluit: boolean;
+  /** Ze hoort daar niet bij, en het geld kan wel bij de inwoner zijn. */
+  readonly zonderBesluit: boolean;
+  /** Er is een andere betaling zonder besluit naar hetzelfde rekeningnummer: misschien is dit al betaald. */
+  readonly eerderBetaald: boolean;
   /** Wanneer het besluit is bekendgemaakt, of null als het besluit er na een herstel niet meer is. */
   readonly bekendgemaaktOp: Kalenderdatum | null;
-  /** Wie dit besluit voorbereidde of vaststelde, of een ander rekeningnummer vastlegde. */
+  /** Wie dit besluit voorbereidde of vaststelde, een rekeningnummer vastlegde of een vervangende opdracht klaarzette. */
   readonly betrokkenen: readonly string[];
+}
+
+/** Een opdracht zoals ze na een herstel op de lijst staat: zonder eindstand, vergeleken, of zonder besluit. */
+export interface BetalingNaHerstel {
+  readonly opdracht: Betaalopdracht;
+  /** Wat het navragen na deze stop opleverde; null als dat nog niet is gebeurd. */
+  readonly vergelijking: Vergelijkuitkomst | null;
+  /** Een mens keek naar deze betaling zonder besluit. */
+  readonly nagegaan: boolean;
+}
+
+/** Een opdracht die het financiële systeem na de back-up ontving, en die deze database niet kende (V-I21). */
+export interface GevondenBetaling {
+  readonly kenmerk: string;
+  readonly naam: string;
+  readonly rekeningnummer: Rekeningnummer;
+  readonly bedrag: Centen;
+  /** Wanneer het financiële systeem haar ontving; ISO-tijdstip. */
+  readonly ontvangenOp: string;
+  /** Hoe het ermee stond toen het betaalproces de lijst las. */
+  readonly stand: Systeemstand;
+  /** Null zolang niemand zei bij welke aanvraag ze hoort. `aanvraag` is null als die er niet meer is. */
+  readonly uitkomst: { readonly aanvraag: string | null } | null;
+}
+
+/** Het betalen van een gemeente staat stil sinds een herstel (ADR-0049). */
+export interface Betaalstop {
+  readonly id: string;
+  /** Onwaar als de database de back-up niet kende, en het betaalproces de betalingen van daarna nog niet uit het financiële systeem las. */
+  readonly betalingenBekend: boolean;
+  /** Het laatste moment dat de back-up kent; null als dat er niet is. */
+  readonly sinds: string | null;
+  readonly begonnenOp: string;
+}
+
+const EINDSTANDEN: readonly (Systeemstand | null)[] = ['uitgevoerd', 'geweigerd', 'teruggeboekt'];
+export const nogTeVergelijken = ({ opdracht, vergelijking }: BetalingNaHerstel): boolean =>
+  vergelijking === null && !EINDSTANDEN.includes(opdracht.systeemstand);
+export const nogNaTeGaan = ({ opdracht, nagegaan }: BetalingNaHerstel): boolean => opdracht.zonderBesluit && !nagegaan;
+
+/** Waarom het betalen na een herstel nog niet aan kan, of null. De database toetst dit ook (migraties 0105 en 0106). */
+export function redenNietHervatten(
+  { betalingenBekend }: Betaalstop,
+  betalingen: readonly BetalingNaHerstel[],
+  gevonden: readonly GevondenBetaling[],
+): 'betalingen niet bekend' | 'betalingen nog koppelen' | 'nog niet vergeleken' | 'betalingen nog nagaan' | null {
+  if (!betalingenBekend) return 'betalingen niet bekend';
+  if (gevonden.some(({ uitkomst }) => uitkomst === null)) return 'betalingen nog koppelen';
+  if (betalingen.some(nogTeVergelijken)) return 'nog niet vergeleken';
+  return betalingen.some(nogNaTeGaan) ? 'betalingen nog nagaan' : null;
+}
+
+/**
+ * Waarom een gevonden betaling nu niet bij een aanvraag kan, of null. `eerder` is de laatste opdracht van die aanvraag. De gevonden betaling komt daarvoor in de plaats:
+ * alleen als er met die zeker niets is betaald. Is ze nooit aangeboden, dan hoort ze bij een besluit dat na het herstel opnieuw is genomen. De database toetst dit ook
+ * (migratie 0106).
+ */
+export function redenNietKoppelen(
+  eerder: Pick<Betaalopdracht, 'pogingen' | 'systeemstand' | 'weigerreden'> | undefined,
+  vergelijking: Vergelijkuitkomst | null,
+): 'nog niet vergeleken' | 'heeft al een betaling' | null {
+  if (eerder === undefined) return null;
+  const { systeemstand, weigerreden } = eerder;
+  if (systeemstand === 'teruggeboekt' || (systeemstand === 'geweigerd' && weigerreden === 'rekeningnummer'))
+    return null;
+  if (isAangeboden(eerder)) return 'heeft al een betaling';
+  return vergelijking === null ? 'nog niet vergeleken' : null;
 }
 
 /**
@@ -78,6 +155,10 @@ export function betaalstandVan({
   if (pogingen.length > 0) return 'onbekend';
   return vrijgegeven ? 'vrijgegeven' : 'klaargezet';
 }
+
+/** Ze ging naar het financiële systeem, of dat systeem kent haar. */
+export const isAangeboden = ({ pogingen, systeemstand }: Pick<Betaalopdracht, 'pogingen' | 'systeemstand'>): boolean =>
+  pogingen.length > 0 || systeemstand !== null;
 
 /**
  * Vanaf welke dag een mens mag besluiten de opdracht nog een keer aan te bieden, of null als dat niet aan de orde is. [P] Op zijn vroegst een werkdag na de
@@ -112,6 +193,28 @@ export function vervolgOp<T extends { readonly stand: Systeemstand }>(
   gezegd: readonly T[],
 ): readonly T[] | null {
   return bekend.every((stand, i) => gezegd[i]?.stand === stand) ? gezegd.slice(bekend.length) : null;
+}
+
+/** Wat een ander rekeningnummer met de betaling doet: het bij de opdracht zetten die er is, of een vervangende opdracht klaarzetten. */
+export type Rekeningvervolg = 'wijzigen' | 'vervangen';
+
+/**
+ * Wat de consulent met het rekeningnummer kan doen, bij de laatste opdracht van een aanvraag; null als er niets kan. Vanaf de eerste poging ligt het nummer vast.
+ * Een vervangende opdracht kan alleen als het financiële systeem de oude zelf afsloot en er zeker niets is betaald: na een teruggave, of na een weigering om het
+ * rekeningnummer terwijl van geen eerdere poging de uitkomst nog open is (ADR-0049, aanvulling 2026-12-26; V-I23, V-I27).
+ */
+export function rekeningVervolg(
+  laatste:
+    Pick<Betaalopdracht, 'vrijgegeven' | 'pogingen' | 'systeemstand' | 'weigerreden' | 'bekendgemaaktOp'> | undefined,
+): Rekeningvervolg | null {
+  if (laatste === undefined) return 'wijzigen';
+  // Na een herstel kan het besluit weg zijn; dan is er niets om op te betalen.
+  if (laatste.bekendgemaaktOp === null) return null;
+  const stand = betaalstandVan(laatste);
+  if (stand === 'klaargezet' || stand === 'vrijgegeven') return 'wijzigen';
+  if (stand === 'teruggeboekt') return 'vervangen';
+  const eerdereZijnBekend = laatste.pogingen.slice(0, -1).every((p) => p.nietBekend);
+  return stand === 'geweigerd' && laatste.weigerreden === 'rekeningnummer' && eerdereZijnBekend ? 'vervangen' : null;
 }
 
 /** Drie verschillende mensen: voorbereiden, vaststellen en vrijgeven (V-I11). Getoetst op wie het deed, niet op de rol. */

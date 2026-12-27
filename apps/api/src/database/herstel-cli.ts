@@ -112,6 +112,9 @@ try {
   for (const team of toegang.teamsZonderTeamleider) {
     log.info(gemeente, `team zonder teamleider ${alsGetoond(team)}`);
   }
+  // Het betalen van Inkomen staat stil (ADR-0049): alleen aantallen.
+  log.info(gemeente, `betaalopdrachten bewaard ${uitkomst.betalingen.opdrachten}`);
+  log.info(gemeente, `betaaljournaal ${uitkomst.betalingen.journaalBekend ? 'bekend' : 'niet bekend'}`);
   log.info(gemeente, 'herstel klaar');
 } catch (fout) {
   // De tekst van HerstelGeweigerd en MigratieMislukt noemt geen gegevens; die mag in de log. Van andere fouten

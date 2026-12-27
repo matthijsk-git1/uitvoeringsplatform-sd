@@ -17,6 +17,7 @@ import {
   slaBeoordelingOp,
 } from './bff/jeugdbeoordeling';
 import { useFocusNa } from './focus-na';
+import { Opslagbalk, Schrijfindeling } from './Schrijfscherm';
 import { weigering } from './jeugdeisen';
 import { tijdstip } from './opmaak';
 
@@ -171,46 +172,62 @@ function Formulier({
 
   return (
     <>
-      <div role="status" id={BERICHT} tabIndex={-1}>
-        {bericht && <Mededeling soort={bericht.soort}>{bericht.tekst}</Mededeling>}
-      </div>
-      <Kaart titel="Beoordeling">
-        <Paragraph>
-          {opgeslagenOp === null
-            ? 'Er is nog niets opgeslagen.'
-            : `Versie ${versie}, opgeslagen op ${tijdstip(opgeslagenOp)}.`}{' '}
-          Je kunt opslaan als nog niet alles is ingevuld. De ouder ziet de beoordeling niet in het portaal.
-        </Paragraph>
-        {ontbreekt.length > 0 && <Paragraph>Nog niet ingevuld: {ontbreekt.join(', ')}.</Paragraph>}
-        <form noValidate onSubmit={(e) => void opslaan(e)} aria-label="Beoordeling">
-          {BEOORDELINGSDELEN.map((deel) => (
-            <Veld
-              key={deel}
-              id={`beoordeling-${deel}`}
-              label={BEOORDELINGSVELDEN[deel].label}
-              uitleg={BEOORDELINGSVELDEN[deel].uitleg}
-              fout={fouten[deel]}
+      <Schrijfindeling
+        ernaast={
+          <Kaart titel="Stand">
+            <Paragraph>
+              {opgeslagenOp === null
+                ? 'Er is nog niets opgeslagen.'
+                : `Versie ${versie}, opgeslagen op ${tijdstip(opgeslagenOp)}.`}
+            </Paragraph>
+            {ontbreekt.length > 0 && <Paragraph>Nog niet ingevuld: {ontbreekt.join(', ')}.</Paragraph>}
+            <Paragraph>
+              Je kunt opslaan als nog niet alles is ingevuld. De ouder ziet de beoordeling niet in het portaal.
+            </Paragraph>
+          </Kaart>
+        }
+      >
+        <Kaart titel="Beoordeling">
+          <form noValidate onSubmit={(e) => void opslaan(e)} aria-label="Beoordeling">
+            {BEOORDELINGSDELEN.map((deel) => (
+              <Veld
+                key={deel}
+                id={`beoordeling-${deel}`}
+                label={BEOORDELINGSVELDEN[deel].label}
+                uitleg={BEOORDELINGSVELDEN[deel].uitleg}
+                fout={fouten[deel]}
+              >
+                {(koppeling) => {
+                  const invoer = {
+                    ...koppeling,
+                    value: delen[deel],
+                    readOnly: bezig,
+                    onChange: (e: { target: { value: string } }) => zetDelen({ ...delen, [deel]: e.target.value }),
+                  };
+                  return deel === 'verantwoordelijke' ? (
+                    <input type="text" autoComplete="off" {...invoer} />
+                  ) : (
+                    <textarea rows={5} {...invoer} />
+                  );
+                }}
+              </Veld>
+            ))}
+            <Opslagbalk
+              opgeslagenOp={opgeslagenOp}
+              gewijzigd={gewijzigd}
+              uitkomst={
+                <div role="status" id={BERICHT} tabIndex={-1}>
+                  {bericht && <Mededeling soort={bericht.soort}>{bericht.tekst}</Mededeling>}
+                </div>
+              }
             >
-              {(koppeling) => {
-                const invoer = {
-                  ...koppeling,
-                  value: delen[deel],
-                  readOnly: bezig,
-                  onChange: (e: { target: { value: string } }) => zetDelen({ ...delen, [deel]: e.target.value }),
-                };
-                return deel === 'verantwoordelijke' ? (
-                  <input type="text" autoComplete="off" {...invoer} />
-                ) : (
-                  <textarea rows={5} {...invoer} />
-                );
-              }}
-            </Veld>
-          ))}
-          <Button type="submit" purpose="primary" disabled={bezig}>
-            {bezig ? 'Bezig met opslaan…' : 'Beoordeling opslaan'}
-          </Button>
-        </form>
-      </Kaart>
+              <Button type="submit" purpose="primary" disabled={bezig}>
+                {bezig ? 'Bezig met opslaan…' : 'Beoordeling opslaan'}
+              </Button>
+            </Opslagbalk>
+          </form>
+        </Kaart>
+      </Schrijfindeling>
     </>
   );
 }

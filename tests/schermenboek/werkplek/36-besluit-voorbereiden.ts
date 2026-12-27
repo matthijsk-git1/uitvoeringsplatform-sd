@@ -265,7 +265,7 @@ export const scherm: Scherm = {
       beschrijving: 'De functie en het mandaatbesluit zijn voor de gemeente niet ingesteld',
       adres,
       bff: { [BESCHIKKING]: ok(beschikkingMetKop(zonderMandaat)) },
-      klaar: (pagina) => pagina.getByText(/Vaststellen kan dan niet\.$/),
+      klaar: (pagina) => pagina.getByText('Houdt het besluit tegen: ondertekening niet ingesteld.'),
     },
     {
       naam: 'zonder-einddatum',

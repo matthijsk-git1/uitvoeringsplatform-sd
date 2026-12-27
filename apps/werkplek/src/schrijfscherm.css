@@ -1,0 +1,97 @@
+/* Een scherm waar de medewerker iets invult (Schrijfscherm.tsx): het werk links, wat er vastligt ernaast. */
+.schrijfindeling {
+  display: grid;
+  gap: 0 1rem;
+}
+
+.schrijfindeling > * {
+  min-inline-size: 0;
+}
+
+@media (min-width: 64rem) {
+  .schrijfindeling {
+    grid-template-columns: minmax(0, 8fr) minmax(0, 5fr);
+    align-items: start;
+  }
+}
+
+/* De kolom bepaalt hoe breed een veld is. */
+.schrijfindeling .uitvoeringsplatform-veld {
+  max-inline-size: none;
+}
+
+.schrijfindeling__ernaast .uitvoeringsplatform-gegevens {
+  overflow-wrap: anywhere;
+}
+
+.schrijfindeling__ernaast details {
+  margin-block-start: 0.75rem;
+}
+
+.schrijfindeling__ernaast summary {
+  color: var(--uitvoeringsplatform-color-primair);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* Velden naast elkaar: de invoer op één lijn, ook als er bij één veld uitleg of een fout staat. */
+.veldenrij {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0 1.25rem;
+}
+
+.veldenrij .uitvoeringsplatform-veld {
+  flex: 0 1 12rem;
+}
+
+.veldenrij .uitvoeringsplatform-veld__kort {
+  inline-size: 100%;
+}
+
+/* Groepen keuzes naast elkaar beginnen op dezelfde hoogte. */
+.veldenrij--keuzes {
+  align-items: start;
+  column-gap: 3rem;
+}
+
+/* Onder een formulier in een kaart loopt de balk van rand tot rand. */
+.opslagbalk {
+  margin-block: 1rem;
+  padding: 0.75rem 1.25rem;
+  border: 1px solid var(--uitvoeringsplatform-color-rand);
+  border-radius: var(--uitvoeringsplatform-kaart-radius);
+  background-color: var(--uitvoeringsplatform-color-info-vlak);
+}
+
+.uitvoeringsplatform-kaart > form > .opslagbalk {
+  margin: 0 -1.25rem -1rem;
+  border-width: 1px 0 0;
+  border-radius: 0 0 var(--uitvoeringsplatform-kaart-radius) var(--uitvoeringsplatform-kaart-radius);
+}
+
+.opslagbalk__regel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+}
+
+.opslagbalk__stand {
+  color: var(--uitvoeringsplatform-color-ondersteunend);
+}
+
+/* Alleen als er genoeg hoogte over is, dus niet op een telefoon of sterk ingezoomd (WCAG 1.4.10). */
+@media (min-width: 40rem) and (min-height: 40rem) {
+  .opslagbalk {
+    position: sticky;
+    inset-block-end: 0;
+    z-index: 1;
+  }
+
+  /* Een veld dat de focus krijgt, schuift boven de balk en niet erachter (WCAG 2.4.11). */
+  html:has(.opslagbalk) {
+    scroll-padding-block-end: 9rem;
+  }
+}

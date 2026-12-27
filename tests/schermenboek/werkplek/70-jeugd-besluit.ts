@@ -102,7 +102,7 @@ export const scherm: Scherm = {
       beschrijving: 'De jeugdbesluitvormer stuurde het terug: de reden, en aanpassen of opnieuw aanbieden (R-043)',
       adres: ADRES,
       bff: { [BESLUIT]: ok(jeugdbesluitMetKop(teruggestuurdJeugdbesluit)) },
-      klaar: (pagina) => pagina.getByText(/^Reden van het terugsturen/),
+      klaar: (pagina) => pagina.getByText(/teruggestuurd op/),
     },
     {
       naam: 'niet-aangeboden',
@@ -120,7 +120,7 @@ export const scherm: Scherm = {
       beschrijving: 'De gemeente stelde voor Jeugd geen functie en mandaatbesluit in: aanbieden kan niet (R-043)',
       adres: ADRES,
       bff: { [BESLUIT]: ok(jeugdbesluitMetKop(jeugdbesluitZonderOndertekening)) },
-      klaar: (pagina) => pagina.getByText(/^Voor Jeugd is in deze gemeente nog niet ingesteld/),
+      klaar: (pagina) => pagina.getByText('Houdt het besluit tegen: ondertekening niet ingesteld.'),
     },
     {
       naam: 'datum-valt-op',

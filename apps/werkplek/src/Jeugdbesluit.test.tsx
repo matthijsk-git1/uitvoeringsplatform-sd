@@ -71,6 +71,7 @@ const geweigerd =
   () => ({ status, lichaam: { message: 'Geweigerd', statusCode: status, reden, ...extra } });
 const verstuurd = (route: string) => bff.verzoeken.filter((v) => `${v.methode} ${v.pad}` === route);
 const klik = async (naam: string) => fireEvent.click(await screen.findByRole('button', { name: naam }));
+const eerstNodig = async () => screen.findByRole('region', { name: 'Eerst nodig' });
 const kies = (groep: string, keuze: string) =>
   fireEvent.click(within(screen.getByRole('group', { name: groep })).getByRole('radio', { name: keuze }));
 const vul = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
@@ -421,7 +422,15 @@ describe('het besluit voorbereiden (R-043)', () => {
         'Nog niet ingevuld: betrokkenheid van het kind, verantwoordelijke, aanbieder, ingangsdatum, einddatum, omvang, motivering.',
       ),
     ).toBeTruthy();
-    expect(screen.getByText(/^Er is nog niet vastgelegd in welke gemeente/)).toBeTruthy();
+    const eerst = await eerstNodig();
+    expect(within(eerst).getByText('Houdt het besluit tegen: beoordeling niet volledig.')).toBeTruthy();
+    expect(within(eerst).getByRole('link', { name: 'Naar de beoordeling' }).getAttribute('href')).toBe(
+      '/jeugd/aanvragen/JA-1/beoordeling',
+    );
+    expect(eerst.textContent).toContain('Er is nog niet vastgelegd in welke gemeente');
+    expect(within(eerst).getByRole('link', { name: 'Naar het overzicht' }).getAttribute('href')).toBe(
+      '/jeugd/aanvragen/JA-1',
+    );
     expect(screen.queryByRole('button', { name: 'Aanbieden om vast te stellen' })).toBeNull();
     expect(screen.getByText(/Doel: jeugdhulp beoordelen/)).toBeTruthy();
   });
@@ -527,7 +536,10 @@ describe('het besluit voorbereiden (R-043)', () => {
   it('na een gewijzigde ondertekening: waarom het weer hier ligt, en opnieuw aanbieden kan (GC-214)', async () => {
     bff.routes[BESLUIT] = ok(opnieuwAanTeBiedenJeugdbesluit);
     besluit();
-    expect(await screen.findByText(/de gemeente wijzigde na het aanbieden wie het besluit ondertekent/)).toBeTruthy();
+    expect(within(await eerstNodig()).getByText('Houdt het besluit tegen: aanbieding vervallen.')).toBeTruthy();
+    expect((await eerstNodig()).textContent).toContain(
+      'De gemeente wijzigde na het aanbieden wie het besluit ondertekent.',
+    );
     expect(screen.getByRole('button', { name: 'Aanbieden om vast te stellen' })).toBeTruthy();
   });
 
@@ -535,8 +547,10 @@ describe('het besluit voorbereiden (R-043)', () => {
     bff.routes[BESLUIT] = ok(gestopteAanbiederJeugdbesluit);
     bff.routes[AANBIEDEN] = geweigerd(422, 'product beëindigd');
     besluit();
-    const stand = await screen.findByRole('region', { name: 'Stand' });
-    expect(within(stand).getByText(/de aanbieder of het product stopt vóór de ingangsdatum/)).toBeTruthy();
+    const eerst = await eerstNodig();
+    expect(eerst.textContent).toContain('De aanbieder of het product stopt vóór de ingangsdatum.');
+    fireEvent.click(within(eerst).getByRole('button', { name: 'Naar de aanbieder' }));
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('Aanbieder')));
     const keuzes = within(screen.getByLabelText('Aanbieder')).getAllByRole('option');
     expect(keuzes.map((k) => k.textContent)).toEqual(
       expect.arrayContaining([
@@ -558,7 +572,7 @@ describe('het besluit voorbereiden (R-043)', () => {
     bff.routes[AANBIEDEN] = ok({ ...aangebodenJeugdbesluit, versie: 3 });
     besluit();
     expect(await screen.findByText(/^De jeugdbesluitvormer stuurde het besluit terug\./)).toBeTruthy();
-    expect(screen.getByText(/^Reden van het terugsturen, op 19 februari 2027/)).toBeTruthy();
+    expect(screen.getByText(/^Houdt het besluit tegen: teruggestuurd op 19 februari 2027/)).toBeTruthy();
     expect(screen.getByText(/^Leg uit waarom twee uur per week genoeg is\./)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Aanbieden om vast te stellen' })).toBeTruthy();
 
@@ -568,17 +582,17 @@ describe('het besluit voorbereiden (R-043)', () => {
     expect(screen.getByText(/^Leg uit waarom twee uur per week genoeg is\./)).toBeTruthy();
 
     await klik('Aanbieden om vast te stellen');
-    await waitFor(() => expect(screen.queryByText(/^Reden van het terugsturen/)).toBeNull());
+    await waitFor(() => expect(screen.queryByText(/teruggestuurd op/)).toBeNull());
   });
 
   it('geen functie of mandaatbesluit voor Jeugd: dat staat er al vóór het aanbieden, en waarom het niet kan (GC-225)', async () => {
     bff.routes[BESLUIT] = ok(jeugdbesluitZonderOndertekening);
     bff.routes[AANBIEDEN] = geweigerd(422, 'gemeente niet ingesteld');
     besluit();
-    const stand = await screen.findByRole('region', { name: 'Stand' });
+    const eerst = await eerstNodig();
     const waarom =
       'Voor Jeugd is in deze gemeente nog niet ingesteld wie namens het college besluit, of met welk mandaatbesluit.';
-    expect(within(stand).getByText(`${waarom} Zo kan het besluit niet worden aangeboden.`)).toBeTruthy();
+    expect(eerst.textContent).toContain(`${waarom} Zo kan het besluit niet worden aangeboden.`);
     expect(screen.getAllByText(/[Nn]og niet ingesteld\. Aanbieden en vaststellen kunnen dan niet\.$/)).toHaveLength(2);
 
     await klik('Aanbieden om vast te stellen');

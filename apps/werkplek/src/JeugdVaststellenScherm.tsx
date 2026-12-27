@@ -18,6 +18,7 @@ import {
 } from './bff/jeugdbesluit';
 import type { Jeugdhandeling } from './bff/jeugdhandeling';
 import { useFocusNa } from './focus-na';
+import { Schrijfindeling } from './Schrijfscherm';
 import { BEOORDELINGSVELDEN } from './JeugdbeoordelingScherm';
 import { omvangInWoorden, VasteDelen } from './Jeugdbesluitdelen';
 import { waaromNietVaststellen, weigering } from './jeugdeisen';
@@ -250,63 +251,71 @@ function TerVaststelling({
   const dag = (waarde: string | null) => (waarde === null ? 'niet ingevuld' : datum(waarde));
   return (
     <>
-      <Kaart titel="Aanvraag">
-        <dl className="uitvoeringsplatform-gegevens">
-          <dt>Kind</dt>
-          <dd>
-            {b.kind.naam}, {b.kind.leeftijd === null ? 'leeftijd onbekend' : `${b.kind.leeftijd} jaar`}
-          </dd>
-          <dt>Aangevraagd door</dt>
-          <dd>{b.aanvrager.naam}</dd>
-          <dt>Voorziening</dt>
-          <dd>{b.voorziening}</dd>
-          <dt>Ontvangen op</dt>
-          <dd>{datum(b.datumVanOntvangst)}</dd>
-          <dt>Besluit uiterlijk</dt>
-          <dd>{datumOfOnbekend(b.beslissing.einddatum)}</dd>
-        </dl>
-        <p className="uitvoeringsplatform-uitleg">{b.beslissing.uitleg}</p>
-      </Kaart>
-      <Kaart titel="Wat de consulent voorstelt">
-        <Paragraph>Toekennen, in natura. Versie {b.versie} van het concept.</Paragraph>
-        <dl className="uitvoeringsplatform-gegevens">
-          <dt>Aanbieder</dt>
-          <dd>{concept.aanbieder}</dd>
-          <dt>Ingangsdatum</dt>
-          <dd>{dag(concept.ingangsdatum)}</dd>
-          <dt>Einddatum</dt>
-          <dd>{dag(concept.einddatum)}</dd>
-          <dt>Omvang</dt>
-          <dd>{omvangInWoorden(concept.omvang)}</dd>
-          <dt>Motivering</dt>
-          <dd className="uitvoeringsplatform-vrije-tekst">{concept.motivering ?? 'niet ingevuld'}</dd>
-          <dt>Toewijzing aan de aanbieder</dt>
-          {metBericht ? (
-            <dd>Na het {perPost ? 'versturen van het besluit' : 'vaststellen'} als bericht naar de aanbieder.</dd>
-          ) : (
-            <dd className="uitvoeringsplatform-vrije-tekst">
-              Zonder bericht. Reden van de consulent: {concept.redenNietViaBerichtenverkeer}
-            </dd>
-          )}
-        </dl>
-      </Kaart>
-      <Kaart titel="Beoordeling">
-        <dl className="uitvoeringsplatform-gegevens">
-          {BEOORDELINGSDELEN.flatMap((deel) => [
-            <dt key={`${deel}-naam`}>{BEOORDELINGSVELDEN[deel].label}</dt>,
-            <dd key={deel} className="uitvoeringsplatform-vrije-tekst">
-              {b.beoordeling[deel]}
-            </dd>,
-          ])}
-        </dl>
-      </Kaart>
-      <Kaart titel="Gezag">
-        <Gezagsgegevens zaak={b} />
-      </Kaart>
-      <Kaart titel="Woonplaats van het kind">
-        <Woonplaatsgegevens woonplaats={b.woonplaats} />
-      </Kaart>
-      <VasteDelen vast={b.vast} />
+      {/* Links wat je beoordeelt, rechts wat vastligt; pas daaronder beslis je. */}
+      <Schrijfindeling
+        ernaast={
+          <>
+            <Kaart titel="Aanvraag">
+              <dl className="uitvoeringsplatform-gegevens">
+                <dt>Kind</dt>
+                <dd>
+                  {b.kind.naam}, {b.kind.leeftijd === null ? 'leeftijd onbekend' : `${b.kind.leeftijd} jaar`}
+                </dd>
+                <dt>Aangevraagd door</dt>
+                <dd>{b.aanvrager.naam}</dd>
+                <dt>Voorziening</dt>
+                <dd>{b.voorziening}</dd>
+                <dt>Ontvangen op</dt>
+                <dd>{datum(b.datumVanOntvangst)}</dd>
+                <dt>Besluit uiterlijk</dt>
+                <dd>{datumOfOnbekend(b.beslissing.einddatum)}</dd>
+              </dl>
+              <p className="uitvoeringsplatform-uitleg">{b.beslissing.uitleg}</p>
+            </Kaart>
+            <VasteDelen vast={b.vast} />
+          </>
+        }
+      >
+        <Kaart titel="Wat de consulent voorstelt">
+          <Paragraph>Toekennen, in natura. Versie {b.versie} van het concept.</Paragraph>
+          <dl className="uitvoeringsplatform-gegevens">
+            <dt>Aanbieder</dt>
+            <dd>{concept.aanbieder}</dd>
+            <dt>Ingangsdatum</dt>
+            <dd>{dag(concept.ingangsdatum)}</dd>
+            <dt>Einddatum</dt>
+            <dd>{dag(concept.einddatum)}</dd>
+            <dt>Omvang</dt>
+            <dd>{omvangInWoorden(concept.omvang)}</dd>
+            <dt>Motivering</dt>
+            <dd className="uitvoeringsplatform-vrije-tekst">{concept.motivering ?? 'niet ingevuld'}</dd>
+            <dt>Toewijzing aan de aanbieder</dt>
+            {metBericht ? (
+              <dd>Na het {perPost ? 'versturen van het besluit' : 'vaststellen'} als bericht naar de aanbieder.</dd>
+            ) : (
+              <dd className="uitvoeringsplatform-vrije-tekst">
+                Zonder bericht. Reden van de consulent: {concept.redenNietViaBerichtenverkeer}
+              </dd>
+            )}
+          </dl>
+        </Kaart>
+        <Kaart titel="Beoordeling">
+          <dl className="uitvoeringsplatform-gegevens">
+            {BEOORDELINGSDELEN.flatMap((deel) => [
+              <dt key={`${deel}-naam`}>{BEOORDELINGSVELDEN[deel].label}</dt>,
+              <dd key={deel} className="uitvoeringsplatform-vrije-tekst">
+                {b.beoordeling[deel]}
+              </dd>,
+            ])}
+          </dl>
+        </Kaart>
+        <Kaart titel="Gezag">
+          <Gezagsgegevens zaak={b} />
+        </Kaart>
+        <Kaart titel="Woonplaats van het kind">
+          <Woonplaatsgegevens woonplaats={b.woonplaats} />
+        </Kaart>
+      </Schrijfindeling>
       <Kaart titel={stap === 'terugsturen' ? 'Terugsturen' : perPost ? 'Vaststellen' : 'Vaststellen en bekendmaken'}>
         {stap === 'terugsturen' ? (
           <form noValidate onSubmit={(e) => void stuurTerug(e)}>

@@ -67,6 +67,7 @@ const TABELLEN: Readonly<Record<Domein, readonly string[]>> = {
     'inkomensfeit',
     'inkomensafhandeling',
     'inkomenssluiting',
+    'inkomensvernietigingsoordeel',
     'gesloten_inkomensdossier',
     'inkomensrekening',
     'inkomensdocument',

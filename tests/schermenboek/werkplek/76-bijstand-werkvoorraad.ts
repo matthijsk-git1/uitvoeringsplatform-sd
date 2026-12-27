@@ -3,6 +3,7 @@ import {
   legeBijstandswerkvoorraad,
   werkvoorraadMetBesluiten,
 } from '../../../apps/werkplek/src/voorbeelden/bijstandswerkvoorraad.ts';
+import { geslotenBijIvo } from '../../../apps/werkplek/src/voorbeelden/gesloten-dossier.ts';
 import { consulentInDrieDomeinen, inkomensconsulent } from '../../../apps/werkplek/src/voorbeelden/ik.ts';
 import { ok, type Scherm } from '../scherm.ts';
 
@@ -48,6 +49,17 @@ export const scherm: Scherm = {
       adres: '/',
       bff: { [LIJST]: ok(werkvoorraadMetBesluiten) },
       klaar: (pagina) => pagina.getByRole('table').getByText('besluit teruggestuurd'),
+    },
+    {
+      naam: 'gesloten-dossier',
+      beschrijving: 'Een gesloten dossier gevonden op zaaknummer, onder de lijst',
+      adres: '/',
+      bff: { [LIJST]: ok(bijstandswerkvoorraad), 'GET /api/inkomen/gesloten-dossiers/2027-000007': ok(geslotenBijIvo) },
+      async handeling(pagina) {
+        await pagina.getByLabel('Zaaknummer van het gesloten dossier').fill('2027-000007');
+        await pagina.getByRole('button', { name: 'Zoeken' }).click();
+      },
+      klaar: (pagina) => pagina.getByRole('link', { name: 'Dossier 2027-000007 openen' }),
     },
     {
       naam: 'leeg',

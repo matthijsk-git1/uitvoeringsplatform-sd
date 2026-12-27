@@ -95,6 +95,7 @@ export function BijstandEerstNodig({ zaak }: { zaak: Bijstandszaak }) {
       soort: 'informatie',
       naam: 'dossier te sluiten',
       tekst: 'Er staat al een maand niets meer open.',
+      actie: <Link href={`${bijstandsaanvraagscherm(zaak.id)}/dossier`}>Naar het dossier</Link>,
     });
   }
   return <EerstNodig punten={punten} />;

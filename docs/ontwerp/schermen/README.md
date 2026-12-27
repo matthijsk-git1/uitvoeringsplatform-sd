@@ -1338,6 +1338,10 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Werkvoorraad bijzondere bijstand, De stand van het besluit: teruggestuurd, wacht op vaststellen, en bekendgemaakt onderaan, met op wie elke aanvraag wacht](werkplek/bijstand-werkvoorraad--besluiten.png)
 
+#### Een gesloten dossier gevonden op zaaknummer, onder de lijst
+
+![Werkvoorraad bijzondere bijstand, Een gesloten dossier gevonden op zaaknummer, onder de lijst](werkplek/bijstand-werkvoorraad--gesloten-dossier.png)
+
 #### Er is geen aanvraag aan jou toegewezen
 
 ![Werkvoorraad bijzondere bijstand, Er is geen aanvraag aan jou toegewezen](werkplek/bijstand-werkvoorraad--leeg.png)
@@ -1419,6 +1423,10 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 #### Het formulier onder 2027-000012: met een reden, zonder de keuze voor een ander team
 
 ![Teamwerkvoorraad bijzondere bijstand, Het formulier onder 2027-000012: met een reden, zonder de keuze voor een ander team](werkplek/bijstand-team--herverdelen.png)
+
+#### Een gesloten dossier gevonden op zaaknummer, en aan een andere consulent geven
+
+![Teamwerkvoorraad bijzondere bijstand, Een gesloten dossier gevonden op zaaknummer, en aan een andere consulent geven](werkplek/bijstand-team--gesloten-dossier.png)
 
 #### Er liggen geen aanvragen bij het team
 
@@ -1653,6 +1661,28 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 #### Er staat niets open
 
 ![Betalingen bijzondere bijstand, Er staat niets open](werkplek/bijstand-betalingen--leeg.png)
+
+### Dossier bijzondere bijstand
+
+#### Alles wat het sluiten kan tegenhouden, met de weg ernaartoe
+
+![Dossier bijzondere bijstand, Alles wat het sluiten kan tegenhouden, met de weg ernaartoe](werkplek/bijstand-dossier--nog-open.png)
+
+#### Er staat niets meer open: de vraag voor het sluiten
+
+![Dossier bijzondere bijstand, Er staat niets meer open: de vraag voor het sluiten](werkplek/bijstand-dossier--sluiten.png)
+
+#### Net gesloten: de bevestiging, en hoe lang de gemeente het dossier bewaart
+
+![Dossier bijzondere bijstand, Net gesloten: de bevestiging, en hoe lang de gemeente het dossier bewaart](werkplek/bijstand-dossier--gesloten.png)
+
+#### Er is teruggevorderd: het dossier blijft staan, ook na de bewaartermijn
+
+![Dossier bijzondere bijstand, Er is teruggevorderd: het dossier blijft staan, ook na de bewaartermijn](werkplek/bijstand-dossier--vordering.png)
+
+#### De gemeente heeft voor dit besluit geen bewaartermijn ingericht
+
+![Dossier bijzondere bijstand, De gemeente heeft voor dit besluit geen bewaartermijn ingericht](werkplek/bijstand-dossier--geen-categorie.png)
 
 ### Bijzondere bijstand terugvorderen
 

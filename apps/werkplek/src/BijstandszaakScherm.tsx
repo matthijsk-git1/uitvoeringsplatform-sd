@@ -11,7 +11,7 @@ import { BijstandStukken } from './BijstandStukken';
 import { bijstandsdocumentAdres, type Bijstandszaak, haalBijstandszaak, pakBijstandsaanvraagOp } from './bff/inkomen';
 import { Documentenlijst } from './BijstandDocumentenlijst';
 import { useFocusNa } from './focus-na';
-import { datum, maand } from './opmaak';
+import { datum, maand, tijdstip } from './opmaak';
 import { besluitUiterlijk, LEEFVORMTEKST } from './opmaak-bijstand';
 import { BijstandZaakkop } from './Zaakkop';
 import './zaak.css';
@@ -114,6 +114,12 @@ export function BijstandszaakScherm({ id }: { id: string }) {
                     </>
                   )}
                 </dl>
+                {zaak.geslotenOp !== null && (
+                  <Paragraph>
+                    Het dossier is gesloten op {tijdstip(zaak.geslotenOp)}. Wordt er daarna iets vastgelegd, dan gaat
+                    het vanzelf weer open.
+                  </Paragraph>
+                )}
                 <p className="uitvoeringsplatform-uitleg">
                   {besloten ? 'Het besluit is bekendgemaakt.' : zaak.beslissing.uitleg}
                 </p>

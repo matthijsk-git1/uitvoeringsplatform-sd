@@ -1,0 +1,13 @@
+/* Een gesloten dossier zoeken, onder een lijst (BijstandDossierZoeken.tsx). Het vlak van een formulier in de teamwerkvoorraad is voor wat je daarna doet. */
+.dossierzoeken > * + * {
+  margin-block-start: 1rem;
+}
+
+.dossierzoeken > [role='status']:empty {
+  margin-block-start: 0;
+}
+
+.teamwerkvoorraad .dossierzoeken > form[role='search'] {
+  padding: 0;
+  background-color: transparent;
+}

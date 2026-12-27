@@ -20,6 +20,7 @@ import {
   VOORSTELREDENEN,
 } from './bff/bijstandsbesluit';
 import { MAX_AFHANDELTOELICHTING, SYSTEEMSTANDEN, VERGELIJKUITKOMSTEN, WEIGERREDENEN } from './bff/bijstandsbetaling';
+import { DOSSIERPUNTEN } from './bff/bijstandsdossier';
 import { REKENINGVERVOLGEN } from './bff/bijstandsrekening';
 import { VERVOLGBELETTEN } from './bff/bijstandsvervolgbesluit';
 import { INTREKKINGSREDENEN, MAX_STUK, TERUGBETALERS, VERVOLGTAAKSOORTEN } from './bff/bijstandsvervolg';
@@ -66,6 +67,7 @@ describe('de vaste waarden van bijzondere bijstand', () => {
     ['inkomensfeit', 'INTREKKINGSREDENEN', INTREKKINGSREDENEN],
     ['vervolg', 'VERVOLGTAAKSOORTEN', VERVOLGTAAKSOORTEN],
     ['vervolgbesluit', 'Vervolgbelet', VERVOLGBELETTEN],
+    ['dossier', 'DOSSIERPUNTEN', DOSSIERPUNTEN],
     ['betaling', 'Rekeningvervolg', REKENINGVERVOLGEN],
     ['betaling', 'SYSTEEMSTANDEN', SYSTEEMSTANDEN],
     ['betaling', 'VERGELIJKUITKOMSTEN', VERGELIJKUITKOMSTEN],

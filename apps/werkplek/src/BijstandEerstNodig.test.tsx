@@ -63,7 +63,7 @@ describe('eerst nodig bij bijzondere bijstand', () => {
       'een dossier dat dicht kan (R-071)',
       { ...bijstandszaakBesloten, sluitenNodig: true },
       'Informatie: dossier te sluiten.',
-      null,
+      '/bijstand/aanvragen/IA-1/dossier',
     ],
   ])('%s', (_, zaak, kop, naar) => {
     expect(punten(zaak)).toEqual([{ kop, naar }]);

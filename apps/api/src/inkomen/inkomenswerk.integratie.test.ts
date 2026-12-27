@@ -959,6 +959,7 @@ describe('bijzondere bijstand verdelen en behandelen op een echte database', () 
           id: aanvraag,
           zaaknummer,
           geslotenOp: nu,
+          team,
           consulent: IVO.id,
         });
         await beheer

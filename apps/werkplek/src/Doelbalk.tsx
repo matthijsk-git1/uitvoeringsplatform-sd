@@ -276,6 +276,13 @@ export const DOELEN = {
       'Je bereidt een besluit over het terugvorderen van bijzondere bijstand voor (Participatiewet, art. 58). Een ander stelt het vast.',
     audit: 'Openen, opslaan, aanbieden en versturen komen met dit doel in de audittrail, zonder bedrag of motivering.',
   },
+  // `GET .../dossier` en sluiten (dossier-sluiten.ts). Nagekeken op 2026-12-27.
+  bijstandsdossier: {
+    code: 'bijstand beoordelen',
+    uitleg:
+      'Je ziet of het dossier dicht kan, en hoe lang de gemeente het bewaart (Participatiewet, art. 35 lid 1; Archiefwet).',
+    audit: 'Openen en sluiten komen met dit doel in de audittrail.',
+  },
   // `GET /inkomen/besluiten` en alles onder `/inkomen/besluiten/:id` (bijstandsbesluiten.ts). Nagekeken op 2026-12-26.
   bijstandsbesluitNemen: {
     code: 'inkomensbesluit nemen',

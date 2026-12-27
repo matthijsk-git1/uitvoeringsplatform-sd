@@ -4,7 +4,7 @@ import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { Tabel } from '@uitvoeringsplatform/design-system/tabel';
 import type { Lijstkeuze } from '@uitvoeringsplatform/design-system/keuzelijst';
-import { useCallback, useEffect, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useState } from 'react';
 import { Schermkop } from './Schermkop';
 import type { Herverdeelinvoer, Herverdeling, Teamoverdracht } from './bff/herverdelen';
 import type { MijnTeam } from './bff/mijn-teams';
@@ -18,7 +18,7 @@ import './herverdelen.css';
 import { Bladeren, Lijstkaart, NummerMetTeam, telling, WachtOp } from './Lijstdelen';
 import { Teamfilters, TERMIJNKEUZES } from './Teamfilters';
 import { useTeamlijst } from './teamlijst';
-import { teamnamen } from './teamnamen';
+import { type Teamnamen, teamnamen } from './teamnamen';
 import './werkvoorraad.css';
 import './teamwerkvoorraad.css';
 
@@ -54,6 +54,8 @@ export interface Teamdomein<A extends Teamaanvraag> {
   /** Is het besluit bekendgemaakt? Dan staat de aanvraag onderaan. */
   besloten: (aanvraag: A) => boolean;
   stand: (aanvraag: A) => string;
+  /** Wat er in dit domein onder de lijst staat, met de namen van de eigen teams. */
+  onder?: (namen: Teamnamen) => ReactNode;
 }
 
 const KOLOMMEN = [
@@ -278,6 +280,7 @@ export function AanvraagteamScherm<A extends Teamaanvraag>({ domein }: { domein:
           )}
         </Lijstkaart>
       )}
+      {teams && teams.length > 0 && domein.onder?.(namen)}
     </div>
   );
 }

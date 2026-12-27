@@ -27,7 +27,8 @@ export type Zaakdeel =
   | 'Besluit'
   | 'Betaling'
   | 'Na het besluit'
-  | 'Terugvorderen';
+  | 'Terugvorderen'
+  | 'Dossier';
 
 const PAD: Record<Zaakdeel, string> = {
   Overzicht: '',
@@ -39,6 +40,7 @@ const PAD: Record<Zaakdeel, string> = {
   Betaling: '/betaling',
   'Na het besluit': '/vervolg',
   Terugvorderen: '/vervolgbesluit',
+  Dossier: '/dossier',
 };
 const WMO: readonly Zaakdeel[] = ['Overzicht', 'Verslag', 'Documenten', 'Besluit'];
 const JEUGD: readonly Zaakdeel[] = ['Overzicht', 'Beoordeling', 'Documenten', 'Besluit'];
@@ -56,6 +58,7 @@ function bijstandsdelen(kop: Bijstandszaakkop | undefined, deel: Zaakdeel): read
     ...BIJSTAND,
     ...(besloten || terugvorderen || deel === 'Na het besluit' ? (['Na het besluit'] as const) : []),
     ...(terugvorderen ? (['Terugvorderen'] as const) : []),
+    ...(besloten || deel === 'Dossier' ? (['Dossier'] as const) : []),
   ];
 }
 

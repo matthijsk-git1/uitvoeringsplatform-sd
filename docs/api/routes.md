@@ -386,7 +386,7 @@ Verdelen, oppakken en openen (R-072 van inkomen, ADR-0050; migratie 0092). Dezel
   termijn ingericht, dan is `bewaring` `geen categorie`; R-071, migraties 0109 en 0110)
 - `POST /inkomen/aanvragen/:id/sluiting` (sluit het dossier; geeft terug wat `GET` geeft. 409 met `er staat nog iets open` en wat er `openstaand` is, of met `dossier al gesloten`. Heropenen heeft geen
   route: na een nieuw feit of een teruggeboekte betaling is het dossier vanzelf weer open)
-- `GET /inkomen/gesloten-dossiers/:zaaknummer` (de consulent bij wie het ligt, of de teamleider van het team: `id`, `zaaknummer`, `geslotenOp` en `consulent`, zonder inwoner of bedrag. Voor ieder ander,
+- `GET /inkomen/gesloten-dossiers/:zaaknummer` (de consulent bij wie het ligt, of de teamleider van het team: `id`, `zaaknummer`, `geslotenOp`, `team` en `consulent`, zonder inwoner of bedrag. Voor ieder ander,
   en bij een open dossier, 404 met een auditregel)
 - `GET /inkomen/aanvragen/:id/betaling` (de consulent van de aanvraag: welke `rekening` er geldt, als volgnummer en nooit het nummer zelf, de `aanvraag` en het `zaaknummer`, de `stand` en `weigerreden` van de laatste betaalopdracht, `afhandeling` (`betaaldOp` en `toelichting` als de gemeente buiten het systeem betaalde, anders null), `uiterlijk`, `dringend` en
   wat een ander rekeningnummer nu doet: `mogelijk` is `wijzigen`, `vervangen` of null. Migraties 0104 en 0112)
@@ -417,7 +417,7 @@ Verdelen, oppakken en openen (R-072 van inkomen, ADR-0050; migratie 0092). Dezel
 - `POST /inkomen/betaalstop/:stop/betalingen/:kenmerk/nagegaan` (een betaling zonder besluit is uitgezocht. 409 met `niets na te gaan` of `betalen staat niet stil`; een auditregel)
 - `POST /inkomen/betaalstop/:stop/hervatten` (zet het betalen weer aan. 409 met `betalingen nog koppelen`, `nog niet vergeleken`, `betalingen nog nagaan`, `betalingen niet bekend` of `betalen staat niet stil`; een auditregel)
 
-Elk antwoord van de beoordeling, de berekening, het besluit, de betaling en wat er na het besluit volgt, bij lezen en bij schrijven, geeft ook `zaakkop`: de inwoner (naam), de stand en de termijn, zoals op het overzicht (R-072, AUD-060). De proefberekening
+Elk antwoord van de beoordeling, de berekening, het besluit, de betaling, wat er na het besluit volgt en het dossier, bij lezen en bij schrijven, geeft ook `zaakkop`: de inwoner (naam), de stand en de termijn, zoals op het overzicht (R-072, AUD-060). De proefberekening
 legt niets vast en geeft haar niet.
 
 Een feit en een raadsbesluit dragen ook `gezien` (het hoogste volgnummer op het scherm), `bekendOp` en `vervangt` (bij een correctie het volgnummer dat niet klopte, anders null). Schrijven

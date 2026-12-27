@@ -9,6 +9,7 @@ import { BijstandBeoordelen } from './bijstand-beoordelen.js';
 import { BijstandBerekenen } from './bijstand-berekenen.js';
 import { BijstandVervolgen } from './bijstand-vervolgen.js';
 import { BijstandsbesluitVoorbereiden } from './bijstandsbesluit-voorbereiden.js';
+import { InkomensdossierSluiten } from './dossier-sluiten.js';
 import { bijstandsaanvraag, GeheugenInkomenswerk } from './geheugen-inkomenswerk.testhulp.js';
 import type { Inkomensmedewerker } from './inkomensmedewerker.js';
 import { RekeningnummerWijzigen } from './rekeningnummer-wijzigen.js';
@@ -49,6 +50,7 @@ const onderdelen = {
   besluit: (consulent = IVO) => new BijstandsbesluitVoorbereiden(opslag, nu).inzien(consulent, 'IA-1'),
   betaling: (consulent = IVO) => new RekeningnummerWijzigen(opslag, nu, () => 'x').inzien(consulent, 'IA-1'),
   'wijziging na het besluit': (consulent = IVO) => new BijstandVervolgen(opslag, nu).inzien(consulent, 'IA-1'),
+  dossier: (consulent = IVO) => new InkomensdossierSluiten(opslag, nu).inzien(consulent, 'IA-1'),
   terugvordering: (consulent = IVO) => new VervolgbesluitVoorbereiden(opslag, nu).inzien(consulent, 'IA-1'),
 };
 

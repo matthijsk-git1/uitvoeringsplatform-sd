@@ -194,6 +194,30 @@ describe('bijzondere bijstand aanvragen, met de rol inkomen_<gemeente>', () => {
     ]);
   });
 
+  it('V-I28: een stuk toevoegen wacht op wie met de aanvraag bezig is, zodat niet behandelen nooit langs een ontvangen stuk gaat', async () => {
+    const nora = nieuweInwoner();
+    const { id } = await aanvragen.vraagAan(nora, invoer());
+    const toevoegen = new InkomensdocumentToevoegen(
+      new InkomensOpslag(databases),
+      new GeheugenInhoudsopslag(randomUUID),
+      () => NU,
+      randomUUID,
+    );
+    const pdf = new TextEncoder().encode('%PDF-1.7 synthetisch besluit');
+    const documenten = () => beheer.selectFrom('inkomensdocument').select('id').where('aanvraag', '=', id).execute();
+    let klaar = false;
+    const { bezig, tijdens } = await new InkomenswerkOpslag(databases).binnen(nora.gemeente, async (opslag) => {
+      await opslag.vergrendelAanvraag(id);
+      const lopend = toevoegen.voegToe(nora, id, 'besluit van de Raad', pdf).finally(() => (klaar = true));
+      // Lang genoeg voor een toevoeging die niet wacht, ruim binnen de tijd die een verzoek op een lock wacht.
+      await new Promise((verder) => setTimeout(verder, 500));
+      return { bezig: { lopend }, tijdens: { klaar, documenten: await documenten() } };
+    });
+    expect(tijdens).toEqual({ klaar: false, documenten: [] });
+    const { id: document } = await bezig.lopend;
+    expect(await documenten()).toEqual([{ id: document }]);
+  });
+
   it('V-I1: de bevestiging staat in het postvak, en de kennisgever mailt één keer, met de eigen rol (ADR-0031)', async () => {
     const nora = nieuweInwoner();
     const { id: aanvraag, ontvangstbevestiging } = await aanvragen.vraagAan(nora, invoer());

@@ -76,6 +76,8 @@ export class InkomensdocumentToevoegen {
     const bewaard = await this.inhoudsopslag.bewaar(inwoner.gemeente, inhoud, getoetst.mediatype);
     // 3. Vastleggen. Een gelijktijdig verzoek met dezelfde sleutel kan net eerder zijn geweest.
     return this.#in(inwoner, aanvraag, async (opslag, persoon): Promise<Uitkomst<DocumentOntvangen>> => {
+      // Met dezelfde lock als vaststellen: de gemeente besluit nooit "niet behandelen" langs een stuk dat net binnenkomt (R-063).
+      await opslag.vergrendelAanvraag(aanvraag);
       const eerder = await this.#eerder(opslag, inwoner, persoon, aanvraag, soort, inhoud, inzending);
       if (eerder !== undefined) return eerder;
       const document: Inkomensdocument = {

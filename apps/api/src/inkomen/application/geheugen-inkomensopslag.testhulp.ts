@@ -154,6 +154,7 @@ export class GeheugenInkomensopslag implements Inkomenstransacties {
         this.rekeningen.filter((r) => r.vastlegging.aanvraag === aanvraag).map((r) => r.nummer),
       voegDocumentToe: async (document) => {
         if (this.bezet) throw new MeldingBezet();
+        if (!sloten.has(document.aanvraag)) throw new Error(`schrijven zonder lock op ${document.aanvraag}`);
         if (document.inzending !== undefined && this.documenten.some((d) => d.inzending === document.inzending)) {
           this.zietInzendingenPasNaBotsing = false;
           throw new InzendingBestaatAl();

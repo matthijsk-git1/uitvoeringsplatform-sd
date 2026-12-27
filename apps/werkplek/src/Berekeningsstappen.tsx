@@ -12,7 +12,7 @@ const toonPrecies = (tienduizendsten: number) => precies.format(tienduizendsten 
 const procent = (honderdsten: number) => `${(honderdsten / 100).toLocaleString('nl-NL')}%`;
 
 export function Berekeningsstappen({ berekening: b }: { berekening: Bijstandsberekening }) {
-  const { invoer, parameters: p, stappen } = b;
+  const { invoer, parameters: p, stappen, lopend } = b;
   const vrijgesteld = `${procent(p['vrijgesteld percentage'].waarde)} van de norm van ${toonBedrag(p['norm alleenstaande'].waarde)}`;
   const deel = `${procent(p.draagkrachtpercentage.waarde)} daarvan over ${p.draagkrachtperiode.waarde} maanden`;
   return (
@@ -34,10 +34,29 @@ export function Berekeningsstappen({ berekening: b }: { berekening: Bijstandsber
         </dd>
         <dt>Draagkracht uit vermogen: wat boven {toonBedrag(p['vermogensgrens alleenstaande'].waarde)} ligt</dt>
         <dd>{toonBedrag(stappen.uitVermogen)}</dd>
+        {lopend && (
+          <>
+            <dt>Draagkracht met de gegevens van nu</dt>
+            <dd>{toonBedrag(b.draagkracht)}</dd>
+          </>
+        )}
         <dt>
           Draagkracht van {datum(b.periode.begin)} tot en met {datum(b.periode.einde)}
+          {lopend && ', vastgesteld bij een eerder besluit'}
         </dt>
-        <dd>{toonBedrag(b.draagkracht)}</dd>
+        <dd>{toonBedrag(lopend?.bedrag ?? b.draagkracht)}</dd>
+        {lopend && invoer.verlaging !== null && (
+          <>
+            <dt>Op verzoek verlaagd: {invoer.verlaging}</dt>
+            <dd>{toonBedrag(b.geldendeDraagkracht)}</dd>
+          </>
+        )}
+        {lopend && (
+          <>
+            <dt>Al verbruikt door eerdere besluiten</dt>
+            <dd>{toonBedrag(lopend.verbruikt)}</dd>
+          </>
+        )}
         {invoer.andereKosten.map((kosten, i) => [
           <dt key={`kosten-${i}`}>Al betaald aan andere kosten: {kosten.herkomst}</dt>,
           <dd key={i}>{toonBedrag(kosten.bedrag)}</dd>,

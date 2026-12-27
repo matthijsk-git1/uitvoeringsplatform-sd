@@ -1,21 +1,25 @@
+import { Heading } from '@nl-design-system-candidate/heading-react/css';
 import { Link } from '@nl-design-system-candidate/link-react/css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
 import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { Fragment, useEffect, useState } from 'react';
 import { toonBedrag } from '@uitvoeringsplatform/design-system/bedrag';
+import { AlsnogInstemmen, Ingestemd } from './AlsnogInstemmen';
 import { BestandVersturen } from './BestandVersturen';
 import {
   type Bijstandsaanvraag,
   type Bijstandsdocument,
   haalBijstandsaanvraag,
   type Leefvorm,
+  stemInVoorBijstand,
   voegBijstandsdocumentToe,
 } from './bff';
+import { Bijstandsbesluit } from './Bijstandsbesluit';
 import { dagVan, datum, maand } from './opmaak';
 import { Schermkop } from './Schermkop';
 
-// Eén eigen aanvraag voor bijzondere bijstand (R-060 tot en met R-062 van inkomen). Bestaat ze niet of is ze van een ander, dan staat er hetzelfde.
+// Eén eigen aanvraag voor bijzondere bijstand (R-060 tot en met R-062 en R-068 van inkomen). Bestaat ze niet of is ze van een ander, dan staat er hetzelfde.
 
 /** De enige kostensoort (R-060). */
 export const KOSTENSOORT = 'bijzondere bijstand voor de eigen bijdrage bij een toevoeging';
@@ -81,7 +85,9 @@ export const beslissingUiterlijk = ({ einddatum, staatStil }: Bijstandsaanvraag[
   staatStil ? 'nog niet bekend, de gemeente wacht op uw stukken' : datum(einddatum);
 
 function Aanvraag({ aanvraag, ververs }: { aanvraag: Bijstandsaanvraag; ververs: () => Promise<void> }) {
-  const { aanvulling } = aanvraag;
+  const [ingestemd, zetIngestemd] = useState(false);
+  const { aanvulling, besluiten, beslotenOp } = aanvraag;
+  const loopt = beslotenOp === null;
   const extra = (aanvulling?.stukken ?? []).flatMap(({ soort, uitleg }) =>
     soort === 'besluit van de Raad' ? [] : { soort, uitleg },
   );
@@ -95,29 +101,60 @@ function Aanvraag({ aanvraag, ververs }: { aanvraag: Bijstandsaanvraag; ververs:
         <dd>{KOSTENSOORT}</dd>
         <dt>Ontvangen op</dt>
         <dd>{datum(aanvraag.datumVanOntvangst)}</dd>
-        <dt>Beslissing uiterlijk op</dt>
-        <dd>{beslissingUiterlijk(aanvraag.beslissing)}</dd>
+        <dt>{loopt ? 'Beslissing uiterlijk op' : 'Besluit bekendgemaakt op'}</dt>
+        <dd>{loopt ? beslissingUiterlijk(aanvraag.beslissing) : datum(beslotenOp)}</dd>
         <dt>Berichten via dit portaal</dt>
-        <dd>{aanvraag.instemmingPortaal ? 'ja' : 'nee'}</dd>
+        <dd>{aanvraag.instemmingPortaal || ingestemd ? 'ja' : 'nee'}</dd>
       </dl>
-      {!aanvraag.instemmingPortaal && <Paragraph>U krijgt het besluit per post, niet via dit portaal.</Paragraph>}
-      {aanvulling !== null && <GevraagdeStukken {...aanvulling} />}
-      <BesluitVanDeRaad
-        aanvraag={aanvraag.id}
-        documenten={aanvraag.documenten}
-        naToevoegen={aanvulling === null ? undefined : ververs}
-      />
-      {extra.map(({ soort, uitleg }) => (
-        <GevraagdStuk
-          key={soort}
-          aanvraag={aanvraag.id}
-          soort={soort}
-          uitleg={uitleg}
-          documenten={aanvraag.documenten}
-          naToevoegen={ververs}
+      {ingestemd && <Ingestemd />}
+      {aanvraag.kanNogInstemmen && !ingestemd && (
+        <AlsnogInstemmen
+          gevolg="Dit geldt alleen voor deze aanvraag."
+          stemIn={() => stemInVoorBijstand(aanvraag.id)}
+          naAfloop={() => zetIngestemd(true)}
         />
+      )}
+      {loopt && !aanvraag.instemmingPortaal && !aanvraag.kanNogInstemmen && (
+        <Paragraph>U krijgt het besluit per post, niet via dit portaal.</Paragraph>
+      )}
+      {[...besluiten].reverse().map((besluit) => (
+        <section key={besluit.volgnummer} aria-labelledby={`besluit-${besluit.volgnummer}`}>
+          <Heading level={2} id={`besluit-${besluit.volgnummer}`}>
+            Het besluit van de gemeente
+          </Heading>
+          {besluit.kanaal === 'post' && (
+            <Paragraph>De gemeente stuurde u dit besluit per post op {datum(besluit.bekendgemaaktOp)}.</Paragraph>
+          )}
+          <Bijstandsbesluit besluit={besluit} />
+        </section>
       ))}
-      <Vervolg {...aanvraag} />
+      {loopt ? (
+        <>
+          {aanvulling !== null && <GevraagdeStukken {...aanvulling} />}
+          <BesluitVanDeRaad
+            aanvraag={aanvraag.id}
+            documenten={aanvraag.documenten}
+            naToevoegen={aanvulling === null ? undefined : ververs}
+          />
+          {extra.map(({ soort, uitleg }) => (
+            <GevraagdStuk
+              key={soort}
+              aanvraag={aanvraag.id}
+              soort={soort}
+              uitleg={uitleg}
+              documenten={aanvraag.documenten}
+              naToevoegen={ververs}
+            />
+          ))}
+          <Vervolg {...aanvraag} />
+        </>
+      ) : (
+        aanvraag.documenten.length > 0 && (
+          <Kaart titel="Wat u heeft gestuurd">
+            <OntvangenStukken stukken={aanvraag.documenten} voluit />
+          </Kaart>
+        )
+      )}
       <Kaart titel="Wat u heeft ingevuld">
         <dl className="uitvoeringsplatform-gegevens">
           <dt>Met wie u woont</dt>
@@ -235,6 +272,20 @@ function GevraagdStuk({ uitleg, ...stuk }: Stukken & { soort: Documentsoort; uit
   return <Stuk {...stuk} nogNiets={uitleg} />;
 }
 
+/** `voluit` naast het besluit van de gemeente: "uw besluit" zou dan ook dat kunnen zijn. */
+function OntvangenStukken({ stukken, voluit = false }: { stukken: readonly Bijstandsdocument[]; voluit?: boolean }) {
+  return (
+    <ul className="uitvoeringsplatform-linklijst">
+      {stukken.map(({ id, soort, toegevoegdOp }) => (
+        <li key={id}>
+          {voluit ? `${STUK[soort].naam}, ontvangen op` : `${STUK[soort].kort} is ontvangen op`} {dagVan(toegevoegdOp)}
+          {voluit ? '' : '.'}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function Stuk({
   aanvraag,
   documenten,
@@ -247,17 +298,7 @@ function Stuk({
   const { naam, kort, kies, knop, veld } = STUK[soort];
   return (
     <Kaart titel={naam}>
-      {toegevoegd.length === 0 ? (
-        <Paragraph>{nogNiets}</Paragraph>
-      ) : (
-        <ul className="uitvoeringsplatform-linklijst">
-          {toegevoegd.map(({ id, toegevoegdOp }) => (
-            <li key={id}>
-              {kort} is ontvangen op {dagVan(toegevoegdOp)}.
-            </li>
-          ))}
-        </ul>
-      )}
+      {toegevoegd.length === 0 ? <Paragraph>{nogNiets}</Paragraph> : <OntvangenStukken stukken={toegevoegd} />}
       <BestandVersturen
         id={veld}
         label={

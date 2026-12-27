@@ -78,6 +78,16 @@ export interface Schema {
   inkomensberekening_feit: InkomensberekeningFeitTabel;
   inkomensberekening_parameter: InkomensberekeningParameterTabel;
   inkomensberekening_andere_kosten: InkomensberekeningAndereKostenTabel;
+  inkomensbesluitconcept: InkomensbesluitconceptTabel;
+  inkomensaanbieding: InkomensaanbiedingTabel;
+  inkomensbesluit: InkomensbesluitTabel;
+  inkomensterugsturing: InkomensterugsturingTabel;
+  inkomensbekendmaking: InkomensbekendmakingTabel;
+  inkomensinstemming: InkomensinstemmingTabel;
+  draagkrachtperiode: DraagkrachtperiodeTabel;
+  draagkrachtvaststelling: DraagkrachtvaststellingTabel;
+  draagkrachtverbruik: DraagkrachtverbruikTabel;
+  inkomensberekening_draagkracht: InkomensberekeningDraagkrachtTabel;
   vernietigingsoordeel: VernietigingsoordeelTabel;
   vernietigingsverklaring: VernietigingsverklaringTabel;
   te_vernietigen_object: TeVernietigenObjectTabel;
@@ -455,13 +465,35 @@ export interface InkomensdocumentTabel {
 export interface InkomensberichtTabel {
   id: ColumnType<string, string, never>;
   aanvraag: ColumnType<string, string, never>;
-  /** ontvangstbevestiging | aanvulling gevraagd */
+  /** ontvangstbevestiging | aanvulling gevraagd | besluit */
   soort: ColumnType<string, string, never>;
+  /** Welk besluit in de reeks; alleen bij de soort besluit (migratie 0099). */
+  besluit: ColumnType<number | null, number | null | undefined, never>;
   /** De momentopname, als JSON; nooit loggen. */
   inhoud: ColumnType<unknown, string, never>;
   /** De datum die de mail noemt. */
   datum: ColumnType<string, string, never>;
   toegankelijk_op: ColumnType<Date, string, never>;
+}
+
+/** Hoe en wanneer een besluit is bekendgemaakt (R-068 van inkomen; migratie 0099). Alleen toevoegen. */
+export interface InkomensbekendmakingTabel {
+  aanvraag: ColumnType<string, string, never>;
+  /** Het volgnummer van het besluit. */
+  volgnummer: ColumnType<number, number, never>;
+  /** portaal | post */
+  kanaal: ColumnType<string, string, never>;
+  /** Per post de dag van verzending. */
+  bekendgemaakt_op: ColumnType<string, string, never>;
+  bezwaar_tot: ColumnType<string, string, never>;
+  actor: ColumnType<string, string, never>;
+  tijdstip: ColumnType<Date, string, never>;
+}
+
+/** De inwoner stemde later alsnog in met berichten via het portaal (R-060 van inkomen; migratie 0099). Alleen toevoegen. */
+export interface InkomensinstemmingTabel {
+  aanvraag: ColumnType<string, string, never>;
+  tijdstip: ColumnType<Date, string, never>;
 }
 
 /** Wat de kennisgever leest van een bericht van Inkomen dat nog niet is afgehandeld (migratie 0091); een view. */
@@ -538,6 +570,136 @@ export interface InkomensontvangstTabel {
   aanvraag: ColumnType<string, string, never>;
   soort: ColumnType<string, string, never>;
   ontvangen_op: ColumnType<string, string, never>;
+  /** Intern ID van de inkomensconsulent. */
+  actor: ColumnType<string, string, never>;
+  tijdstip: ColumnType<Date, string, never>;
+}
+
+/** Een opgeslagen versie van een besluit in voorbereiding (R-068; migratie 0096). De hoogste geldt. Vrije tekst over een inwoner: nooit loggen. */
+export interface InkomensbesluitconceptTabel {
+  aanvraag: ColumnType<string, string, never>;
+  /** Welk besluit in de reeks bij de aanvraag (ADR-0047). */
+  volgnummer: ColumnType<number, number, never>;
+  versie: ColumnType<number, number, never>;
+  /** toekenning | afwijzing */
+  soort: ColumnType<string, string, never>;
+  /** In centen; alleen bij een toekenning. */
+  bedrag: ColumnType<number | null, number | null, never>;
+  /** Alleen bij een afwijzing: kosten | noodzaak | omstandigheden | te laat | draagkracht | drempelbedrag */
+  grond: ColumnType<string | null, string | null, never>;
+  /** De versie van de beoordeling. */
+  beoordeling: ColumnType<number, number, never>;
+  /** Het volgnummer van de berekening; null als er niets te rekenen was. */
+  berekening: ColumnType<number | null, number | null, never>;
+  /** Het laatste feit dat er toen was. */
+  feit: ColumnType<number, number, never>;
+  weigert_om_drempel: ColumnType<boolean | null, boolean | null, never>;
+  /** Waarom de gemeente van haar beleid afwijkt; dan is `bedrag` hoger dan berekend. */
+  afwijking_reden: ColumnType<string | null, string | null, never>;
+  motivering: ColumnType<string, string, never>;
+  /** Intern ID van de inkomensconsulent. */
+  actor: ColumnType<string, string, never>;
+  tijdstip: ColumnType<Date, string, never>;
+}
+
+/** Een vastgesteld besluit over bijzondere bijstand (R-068; migratie 0097). Het verandert nooit. */
+export interface InkomensbesluitTabel {
+  aanvraag: ColumnType<string, string, never>;
+  volgnummer: ColumnType<number, number, never>;
+  /** Het nummer van het vorige besluit; null bij het eerste. */
+  vorig: ColumnType<number | null, number | null, never>;
+  /** De aangeboden versie van het concept. */
+  versie: ColumnType<number, number, never>;
+  /** toekenning | afwijzing */
+  soort: ColumnType<string, string, never>;
+  /** In centen; alleen bij een toekenning. */
+  bedrag: ColumnType<number | null, number | null, never>;
+  /** Staat in de brief; uit `inkomensbesluitkenmerk_reeks`. */
+  kenmerk: ColumnType<string, string, never>;
+  /** De dag van vaststellen in Nederlandse tijd. */
+  dagtekening: ColumnType<string, string, never>;
+  /** De momentopname, als JSON; nooit loggen. */
+  tekst: ColumnType<unknown, string, never>;
+  /** Intern ID van de inkomensbesluitvormer. */
+  vastgesteld_door: ColumnType<string, string, never>;
+  vastgesteld_op: ColumnType<Date, string, never>;
+  /** De commit van het image, of `onbekend`. */
+  programmaversie: ColumnType<string, string, never>;
+  rol: ColumnType<string, string, never>;
+}
+
+/** Een aangeboden versie die de besluitvormer terugstuurde (migratie 0097). De reden is vrije tekst over een inwoner: nooit loggen. */
+export interface InkomensterugsturingTabel {
+  aanvraag: ColumnType<string, string, never>;
+  volgnummer: ColumnType<number, number, never>;
+  versie: ColumnType<number, number, never>;
+  reden: ColumnType<string, string, never>;
+  /** Intern ID van de inkomensbesluitvormer. */
+  actor: ColumnType<string, string, never>;
+  tijdstip: ColumnType<Date, string, never>;
+}
+
+/** Een periode waarvoor de draagkracht van een inwoner vaststaat (R-065; migratie 0098). */
+export interface DraagkrachtperiodeTabel {
+  persoon: ColumnType<string, string, never>;
+  vanaf: ColumnType<string, string, never>;
+  /** De laatste dag. */
+  tot_en_met: ColumnType<string, string, never>;
+}
+
+/** Hoeveel draagkracht; een volgende vaststelling is altijd lager (migratie 0098). Bedrag en reden nooit loggen. */
+export interface DraagkrachtvaststellingTabel {
+  persoon: ColumnType<string, string, never>;
+  vanaf: ColumnType<string, string, never>;
+  volgnummer: ColumnType<number, number, never>;
+  /** In centen. */
+  bedrag: ColumnType<number, number, never>;
+  /** Waarom ze omlaag ging; null bij de eerste. */
+  reden: ColumnType<string | null, string | null, never>;
+  /** De berekening waar ze uit komt. */
+  aanvraag: ColumnType<string, string, never>;
+  berekening: ColumnType<number, number, never>;
+  /** Intern ID van de inkomensbesluitvormer. */
+  actor: ColumnType<string, string, never>;
+  tijdstip: ColumnType<Date, string, never>;
+}
+
+/** Wat een vastgesteld besluit van de draagkracht verbruikte (migratie 0098). Bedrag en herkomst nooit loggen. */
+export interface DraagkrachtverbruikTabel {
+  aanvraag: ColumnType<string, string, never>;
+  /** Het volgnummer van het besluit. */
+  besluit: ColumnType<number, number, never>;
+  /** 0 voor de kosten van de aanvraag zelf; vanaf 1 andere bijzondere kosten. */
+  nummer: ColumnType<number, number, never>;
+  persoon: ColumnType<string, string, never>;
+  vanaf: ColumnType<string, string, never>;
+  /** In centen. */
+  bedrag: ColumnType<number, number, never>;
+  /** Waar andere kosten uit blijken; null bij nummer 0. */
+  herkomst: ColumnType<string | null, string | null, never>;
+}
+
+/** Waarmee een berekening binnen een lopende periode rekende (migratie 0098). */
+export interface InkomensberekeningDraagkrachtTabel {
+  aanvraag: ColumnType<string, string, never>;
+  berekening: ColumnType<number, number, never>;
+  persoon: ColumnType<string, string, never>;
+  vanaf: ColumnType<string, string, never>;
+  /** Het volgnummer van de vaststelling die toen gold. */
+  vaststelling: ColumnType<number, number, never>;
+  /** Het eerdere verbruik, in centen. */
+  verbruikt: ColumnType<number, number, never>;
+  /** Waarom de inwoner om een lagere draagkracht vroeg, of null. */
+  verlaging: ColumnType<string | null, string | null, never>;
+}
+
+/** Een versie die ter vaststelling is aangeboden, met wie er toen namens de gemeente ondertekende (migratie 0096). */
+export interface InkomensaanbiedingTabel {
+  aanvraag: ColumnType<string, string, never>;
+  volgnummer: ColumnType<number, number, never>;
+  versie: ColumnType<number, number, never>;
+  functie: ColumnType<string, string, never>;
+  mandaatbesluit: ColumnType<string, string, never>;
   /** Intern ID van de inkomensconsulent. */
   actor: ColumnType<string, string, never>;
   tijdstip: ColumnType<Date, string, never>;
@@ -897,6 +1059,9 @@ export interface GemeenteInstellingTabel {
   /** De functie en het mandaatbesluit voor de ondertekening bij Jeugd (R-043 van jeugd; migratie 0068); null als de gemeente ze niet instelde. */
   jeugd_functie: ColumnType<string | null, string | null | undefined, string | null>;
   jeugd_mandaatbesluit: ColumnType<string | null, string | null | undefined, string | null>;
+  /** Idem bij bijzondere bijstand (R-068 van inkomen; migratie 0096). */
+  inkomen_functie: ColumnType<string | null, string | null | undefined, string | null>;
+  inkomen_mandaatbesluit: ColumnType<string | null, string | null | undefined, string | null>;
 }
 
 /** De lijst met voorzieningen van de gemeente (R-025, R-028; PL3). Alleen de beheerrol schrijft. */

@@ -56,7 +56,8 @@ export const toonAanvulling = (
     uiterlijk: aanvulling.verzoek.uiterlijk,
     stand,
     stukken,
-    viaPortaal: aanvraag.instemmingPortaalOp !== null,
+    // Wie later instemde, kreeg deze brief nog per post.
+    viaPortaal: aanvraag.instemmingPortaalOp !== null && aanvraag.instemmingPortaalOp <= aanvulling.verzoek.tijdstip,
     brief: schrijfAanvulbrief(aanvulling.verzoek, aanvraag.datumVanOntvangst),
   };
 };

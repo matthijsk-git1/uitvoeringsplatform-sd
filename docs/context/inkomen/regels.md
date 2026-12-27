@@ -3,7 +3,7 @@
 Elke regel heeft een ID, een bron, een geldigheidsperiode en minstens één concept-case. De nummers R-050 tot en met R-059 zijn
 vrijgelaten voor het lopende werk aan Wmo en Jeugd.
 
-Stand 2026-12-24: **concept, niet nagelezen door een jurist of uitkeringsadministrateur.** R-065 tot en met R-067 staan als rekenregels in de code (stap I1 van het plan). Aanvragen, het besluit van de Raad toevoegen, terugzien en de bevestiging in het postvak werken in het portaal (R-060 tot en met R-062, stap I4); verdelen, oppakken, beoordelen, feiten vastleggen, om aanvulling vragen en rekenen kan via de API, nog zonder scherm voor de medewerker (R-063 tot en met R-067 en R-072, stap I5). De inwoner ziet de vraag om stukken wel in het portaal, en stuurt ze daar. Eén draagkracht voor meer aanvragen in een periode, en die draagkracht op verzoek verlagen, komt met het besluit (stap I6). Buiten behandeling stellen (R-063) komt ook met het besluit. De rest is nog niet gebouwd. De keuzes met [P]
+Stand 2026-12-24: **concept, niet nagelezen door een jurist of uitkeringsadministrateur.** R-065 tot en met R-067 staan als rekenregels in de code (stap I1 van het plan). Aanvragen, het besluit van de Raad toevoegen, terugzien en de bevestiging in het postvak werken in het portaal (R-060 tot en met R-062, stap I4); verdelen, oppakken, beoordelen, feiten vastleggen, om aanvulling vragen en rekenen kan via de API, nog zonder scherm voor de medewerker (R-063 tot en met R-067 en R-072, stap I5). De inwoner ziet de vraag om stukken wel in het portaal, en stuurt ze daar. Eén draagkracht voor meer aanvragen in een periode, en die draagkracht op verzoek verlagen, werkt sinds stap I6, net als besluiten en bekendmaken (R-068), nog zonder scherm voor de medewerker. Buiten behandeling stellen (R-063) komt ook met het besluit. De rest is nog niet gebouwd. De keuzes met [P]
 zijn op hoofdlijnen akkoord (IB1 tot en met IB8 in `docs/ontwerp/plan-bijzondere-bijstand.md`, 2026-12-24); de uitwerking staat in ADR's met een eigen akkoord. De vragen staan met een nummer in
 `open-vragen.md`; hieronder staat waar ze horen.
 
@@ -48,6 +48,8 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     uploaden staat dat de inwoner de omschrijving van de zaak mag weglakken [P] (P1).
   - De datum van ontvangst is de dag in Nederlandse tijd. De inwoner krijgt een ontvangstbevestiging met de uiterste beslisdatum (R-061).
     Stemde hij in met berichten via het portaal (B-007 art. 2:8 [F]), dan staat ze daar ook als bericht, en krijgt hij een e-mail als hij een adres opgaf (R-021 van wmo-melding).
+  - Koos hij niet voor het portaal, dan kan hij later alsnog instemmen, voor deze ene aanvraag en tot het besluit is vastgesteld [P], zoals bij de Wmo en Jeugd (ADR-0031). Wat de gemeente
+    daarvoor per post stuurde, komt niet alsnog als bericht. Een instemming intrekken kan nog niet, ook bij de andere domeinen.
   - Vraagt een advocaat aan, dan valt dat buiten het portaal: een medewerker neemt de aanvraag aan. Ontbreken van een machtiging is geen
     reden om haar niet te behandelen.
 - Open vragen: J1 (vroeger melden dan aanvragen), P1 (welke gegevens mag het formulier vragen).
@@ -160,9 +162,13 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - De periode is twaalf maanden vanaf de eerste dag van de maand van aanvraag. De norm van die maand geldt voor de hele periode [P].
   - **De draagkracht staat één keer per periode vast, en elke aanvraag in die periode verbruikt er een deel van** [P] (U4; ADR-0048, aanvulling 2026-12-26):
     - Een aanvraag binnen de periode opent geen nieuwe periode. Alleen wat over is, gaat van de kosten af.
-    - Het verbruik is het deel van de noodzakelijke kosten dat de inwoner zelf draagt. Een afwijzing wegens draagkracht verbruikt dus ook.
+    - Een periode begint pas te bestaan als een besluit is vastgesteld; een concept verbruikt niets. Is eerder over een latere aanvraag besloten, dan telt die periode ook voor een aanvraag van vóór haar
+      begin, als de twee perioden elkaar zouden overlappen. Dezelfde maanden tellen zo nooit twee keer [P].
+    - Het verbruik is het deel van de noodzakelijke kosten dat de inwoner zelf draagt. Een afwijzing wegens draagkracht verbruikt dus ook. Zo ook, als eigen keuze van
+      de bouw, een weigering wegens het drempelbedrag: de inwoner betaalt die kosten zelf [P] ([Q] U4). Het verbruik is nooit meer dan er over is.
     - Verbruik voor andere bijzondere kosten kent het systeem niet. De consulent legt dat vast, met de herkomst.
-  - Daalt het inkomen, dan kan de draagkracht op verzoek omlaag voor aanvragen daarna. Ze gaat binnen een periode nooit omhoog [P] (J6).
+  - Daalt het inkomen, dan kan de draagkracht op verzoek omlaag voor aanvragen daarna. Ze gaat binnen een periode nooit omhoog [P] (J6). De consulent legt bij de volgende berekening vast waarom de
+    inwoner het vraagt. De lagere draagkracht geldt vanaf het besluit dat daarop rust; wat al is verbruikt, blijft verbruikt.
   - De parameters staan per gemeente en per periode vast, met de bron erbij (ADR-0048). Ontbreekt er een voor de maand van aanvraag, dan wordt er niet gerekend.
   - Een bedrag of percentage verandert nooit. Een correctie is een nieuwe rij, en de laatst vastgelegde telt voor nieuwe berekeningen. De landelijke bedragen zijn in elke gemeente gelijk; een
     gemeente kan ze niet wijzigen. De landelijke bedragen van 2027 staan erin tot en met 30 juni: daarna moet iemand nakijken of ze veranderd zijn [P].
@@ -206,13 +212,15 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - Verandert daarna een feit, een antwoord of een parameter, dan blijft de vastgelegde berekening staan en toont het systeem dat ze verouderd is. Ook als het bedrag gelijk zou blijven [P].
   - Een andere toelichting bij hetzelfde antwoord maakt de berekening niet verouderd: er is mee gerekend dat elk antwoord ja is, niet met de tekst. Gaat een antwoord naar nee en daarna terug naar ja, dan
     klopt de berekening weer [P]. Elke versie van de beoordeling blijft bewaard.
+  - Verbruikt een ander besluit van dezelfde inwoner intussen draagkracht, dan is de berekening ook verouderd, en is vaststellen niet mogelijk. Het systeem zegt hoeveel er nog over is. De consulent ziet
+    waar het bleef alleen bij aanvragen die hij zelf mag zien; de besluitvormer ziet alleen het bedrag (R-072) [P].
   - Bij elk bedrag dat de consulent zelf opgeeft (ander verbruik, R-065; eerdere kosten, R-066) staat waar het uit blijkt [P].
   - De inwoner ziet de stappen in gewone taal bij het besluit.
 - Concept-cases: V-I1 tot en met V-I7, V-I17, V-I22.
 
 ## R-068 Besluiten en bekendmaken
 
-- Bron: B-073 art. 7 lid 4 en 48 lid 1 [F]; B-007 art. 3:41, 3:45, 3:46, 4:86 en 10:3 [F]; twee mensen: eigen productregel [P].
+- Bron: B-073 art. 7 lid 4 en 48 lid 1 [F]; B-007 art. 2:8, 3:40, 3:41, 3:45, 3:46, 4:84, 4:86, 6:7, 6:8, 10:3 en 10:10 [F]; twee mensen: eigen productregel [P].
 - Regel:
   - De soorten in deze route zijn `toekenning`, `afwijzing`, `terugvordering` en `afzien van terugvordering` (ADR-0047). Een toekenning is om niet.
   - Een terugvordering komt naast de toekenning en vervangt haar niet. Per saldo geldt de toekenning min wat is teruggevorderd.
@@ -222,6 +230,29 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - Er is geen besluit zonder mens. Een voorstel van het systeem is geen besluit. Het systeem mag termijnen, volledigheid, de berekening en een concepttekst voorbereiden; elk oordeel is van een
     mens [P] (J9).
   - Van afzien krijgt de inwoner een brief, met hoe en tot wanneer bezwaar kan. Deels afzien is een `terugvordering` met een lager bedrag [P] (J14).
+- Voorbereiden en aanbieden:
+  - Soort en bedrag volgen uit de beoordeling en de laatst vastgelegde berekening. De consulent typt geen bedrag over. Is een van de twee niet klaar of verouderd, dan is er nog geen besluit voor te
+    bereiden [P].
+  - De consulent schrijft altijd een motivering (B-007 art. 3:46 [F]). Ligt het totaal niet boven het drempelbedrag, dan kiest hij of de gemeente daarom weigert (R-066); het systeem kiest niet.
+  - Afwijken van het eigen beleid kan, met de reden in de brief (B-007 art. 4:84 [F]). Hier is dat alleen een hoger bedrag dan berekend, tot en met de noodzakelijke kosten [P].
+  - Elke keer opslaan is een nieuwe versie. Aanbieden geldt voor precies die versie. Komt er daarna een feit, een beoordeling, een berekening of een gecorrigeerd bedrag bij, dan vervalt de aanbieding en biedt
+    de consulent opnieuw aan [P]. Hetzelfde geldt als de gemeente wijzigt wie er ondertekent.
+  - De functie en het mandaatbesluit staan in de inrichting van de gemeente, zoals bij Jeugd (B-007 art. 10:3 en 10:10 [F]). Zonder die twee kan niemand een besluit aanbieden.
+  - Vaststellen of terugsturen kan alleen de versie die de besluitvormer las. Is er intussen iets veranderd, dan hoort hij dat en gebeurt er niets.
+  - Wie beoordeelde, rekende, een feit vastlegde, een versie opsloeg of haar aanbood, stelt niet vast en stuurt ook niet terug [P] (F1). De database weigert het ook.
+  - Terugsturen vraagt een reden. De consulent leest haar en biedt daarna een nieuwe versie aan. De beslistermijn loopt door [P].
+  - Een vastgesteld besluit krijgt een dagtekening en een kenmerk zoals `B-2027-000012`, uit een reeks die ook na een herstel niet teruggaat (ADR-0047). De tekst is daarna een momentopname. De
+    beoordeling, de feiten, de berekening en een vraag om stukken staan dan vast, tot er een tweede besluit komt (R-070) [P].
+  - De besluitvormer ziet de naam en de leeftijd van de inwoner, de brief, de beoordeling, de berekening en de stukken, zolang het besluit bij hem ligt. Geen BSN en geen rekeningnummer [P].
+  - Rust een afwijzing op een inkomen of vermogen dat de gemeente zelf vastlegde, dan toont het systeem dat de inwoner misschien eerst mag reageren (R-063). De consulent beoordeelt dat [P].
+- Bekendmaken:
+  - Een besluit werkt pas als het is bekendgemaakt (B-007 art. 3:40 en 3:41 lid 1 [F]). De inwoner ziet het daarom pas dan, ook in het portaal.
+  - Stemde de inwoner in met het portaal, dan maakt vaststellen het besluit meteen bekend, met een bericht en een e-mail (B-007 art. 2:8 [F]; ADR-0031).
+  - Stemde hij niet in, dan verstuurt de consulent de brief en legt hij de dag vast waarop die op de post ging. Die dag is de bekendmaking [P]. Hij ligt niet vóór de dagtekening en niet in de
+    toekomst. Eén keer: een verkeerde dag verbeteren kan nog niet.
+  - Het bezwaar loopt zes weken vanaf de dag na de bekendmaking (B-007 art. 6:7 en 6:8 lid 1 [F]). Het systeem noemt de laatste dag; valt die op een weekend of een feestdag, dan schuift hij door [A].
+  - Ook een besluit dat per post kwam, staat daarna met de berekening bij de aanvraag in het portaal [P]. Het
+    scherm vraagt dan geen stukken meer; wat de Raad later verandert, hoort bij het tweede besluit (R-070).
 - Open vragen: J9, J14 (is afzien een besluit met bezwaar), F1 (is een tweede persoon bij elk bedrag nodig).
 - Concept-cases: V-I1, V-I4, V-I11, V-I18.
 

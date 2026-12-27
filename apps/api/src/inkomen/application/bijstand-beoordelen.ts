@@ -1,6 +1,7 @@
 import type { AuditRegel } from '../../audit/audittrail.js';
 import { dagInNederland } from '../../kalender/domain/dag-in-nederland.js';
 import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
+import type { Verzenddagfout } from '../../kalender/domain/verzenddag.js';
 import {
   type Beoordeling,
   beoordelingsfout,
@@ -11,6 +12,7 @@ import {
 } from '../domain/beoordeling.js';
 import type { Aanvulfout } from '../domain/aanvulling.js';
 import type { Berekeningsfout } from '../domain/bijstandsberekening.js';
+import type { Besluitfout, Voorstelreden } from '../domain/inkomensbesluit.js';
 import { type Centen, centen } from '../domain/centen.js';
 import {
   type Feitfout,
@@ -43,6 +45,7 @@ import {
 } from './eigen-aanvraag.js';
 import { auditregelVanMedewerker, type Inkomensmedewerker } from './inkomensmedewerker.js';
 import type { NietTeBerekenen } from './rekeninvoer.js';
+import type { Inkomensaanvraag } from './inkomensopslag.js';
 import type { EerdereMelding, Inkomenswerkopslag, Inkomenswerktransacties } from './inkomenswerkopslag.js';
 
 // R-060, R-063 en R-064 Beoordelen (docs/context/inkomen/regels.md): de consulent van de aanvraag beantwoordt de vragen in hun volgorde, neemt over wat in
@@ -68,6 +71,11 @@ export type Invoerreden =
   | 'geen reden'
   | 'reden te lang'
   | Aanvulfout
+  | Besluitfout
+  | Verzenddagfout
+  | 'onvolledig'
+  | 'gemeente niet ingesteld'
+  | 'eigen zaak'
   | 'stuk niet gevraagd'
   | 'stuk is er al'
   | 'ontvangen vóór de vraag';
@@ -89,6 +97,15 @@ export type Standreden =
   | 'berekening veranderd'
   | 'uitkomst veranderd'
   | 'aanvulling al gevraagd'
+  | 'besluit veranderd'
+  | 'onderbouwing veranderd'
+  | Voorstelreden
+  | 'inrichting veranderd'
+  | 'draagkracht veranderd'
+  | 'teruggestuurd'
+  | 'besluit vastgesteld'
+  | 'nog niet vastgesteld'
+  | 'al bekendgemaakt'
   | NietTeBerekenen['soort'];
 
 /** De aanvraag is niet, of niet meer, zoals het verzoek aanneemt; er is niets opgeslagen. */
@@ -96,6 +113,14 @@ export class InkomensstandPastNiet extends Error {
   constructor(readonly reden: Standreden) {
     super(`Past niet bij de stand van de aanvraag: ${reden}`);
     this.name = 'InkomensstandPastNiet';
+  }
+}
+
+/** Een ander besluit verbruikte intussen draagkracht van deze inwoner. Alleen hoeveel er over is, nooit door welke aanvraag (R-072, V-I22). */
+export class DraagkrachtVeranderd extends InkomensstandPastNiet {
+  constructor(readonly draagkrachtNogOver: Centen) {
+    super('draagkracht veranderd');
+    this.name = 'DraagkrachtVeranderd';
   }
 }
 
@@ -178,9 +203,10 @@ export async function vergrendelOpgepakte(
   await opslag.vergrendelAanvraag(id);
   const aanvraag = await eigenAanvraag(opslag, consulent, id);
   if (aanvraag === undefined) return { weigering: new InkomensaanvraagNietGevonden() };
-  return aanvraag.toewijzing.opgepakt
-    ? { klaar: aanvraag }
-    : { weigering: new InkomensstandPastNiet('nog niet opgepakt') };
+  if (!aanvraag.toewijzing.opgepakt) return { weigering: new InkomensstandPastNiet('nog niet opgepakt') };
+  // Wat er na het besluit nog bij kan, komt met het tweede besluit (stap I8).
+  if (await opslag.heeftBesluit(id)) return { weigering: new InkomensstandPastNiet('besluit vastgesteld') };
+  return { klaar: aanvraag };
 }
 
 export class BijstandBeoordelen {
@@ -343,7 +369,7 @@ function vermogensfout(
 /** De beoordeling zoals ze nu is; ook de berekening rust hierop (R-067). */
 export async function leesBeoordeling(
   opslag: Inkomenswerkopslag,
-  aanvraag: EigenAanvraag,
+  aanvraag: Inkomensaanvraag,
   vandaag: Kalenderdatum,
 ): Promise<BeoordelingVoorDeConsulent> {
   const { id, datumVanOntvangst } = aanvraag;

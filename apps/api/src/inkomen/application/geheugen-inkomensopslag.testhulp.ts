@@ -12,6 +12,7 @@ import type { Parameterrij } from '../domain/parameters.js';
 import type { Rekeningnummer } from '../domain/rekeningnummer.js';
 import type { Inkomensbericht, NieuwInkomensbericht } from './inkomensbericht.js';
 import type {
+  BekendgemaaktBesluit,
   Inkomensaanvraag,
   Inkomensdocument,
   Inkomensopslag,
@@ -42,6 +43,12 @@ export class GeheugenInkomensopslag implements Inkomenstransacties {
   berichten: NieuwInkomensbericht[] = [];
   /** Waar de consulent om vroeg; wat hij zelf vastlegde staat niet in dit geheugen. */
   aanvulverzoeken = new Map<string, Aanvulverzoek>();
+  /** Later alsnog ingestemd: de aanvraag en het tijdstip. */
+  instemmingen = new Map<string, string>();
+  /** De bekendgemaakte besluiten per aanvraag. */
+  besluiten = new Map<string, readonly BekendgemaaktBesluit[]>();
+  /** Vastgesteld, en nog niet bekendgemaakt. */
+  vastgesteld = new Set<string>();
   audit: { gemeente: GemeenteId; regel: AuditRegel }[] = [];
   team: string | undefined = 'team-inkomen';
   normen: readonly Parameterrij[] = [VERMOGENSGRENS_2027];
@@ -59,6 +66,7 @@ export class GeheugenInkomensopslag implements Inkomenstransacties {
       rekeningen: [...this.rekeningen],
       documenten: [...this.documenten],
       berichten: [...this.berichten],
+      instemmingen: new Map(this.instemmingen),
       audit: [...this.audit],
     };
     try {
@@ -70,6 +78,7 @@ export class GeheugenInkomensopslag implements Inkomenstransacties {
   }
 
   #opslag(gemeente: GemeenteId): Inkomensopslag {
+    const sloten = new Set<string>();
     const heel = ({
       id,
       team,
@@ -85,7 +94,7 @@ export class GeheugenInkomensopslag implements Inkomenstransacties {
       datumVanOntvangst,
       persoon,
       buitenDeRoute,
-      instemmingPortaalOp,
+      instemmingPortaalOp: instemmingPortaalOp ?? this.instemmingen.get(id) ?? null,
       zaaknummer: zaaknummerBij(id),
     });
     const metPersoon = (bericht: NieuwInkomensbericht): Inkomensbericht => ({
@@ -130,6 +139,16 @@ export class GeheugenInkomensopslag implements Inkomenstransacties {
           .filter((a) => a.persoon === persoon)
           .map(heel)
           .reverse(),
+      vergrendelAanvraag: async (aanvraag) => {
+        if (this.bezet) throw new MeldingBezet();
+        sloten.add(aanvraag);
+      },
+      voegInstemmingToe: async (aanvraag, tijdstip) => {
+        if (!sloten.has(aanvraag)) throw new Error(`schrijven zonder lock op ${aanvraag}`);
+        this.instemmingen.set(aanvraag, tijdstip);
+      },
+      heeftBesluit: async (aanvraag) => this.vastgesteld.has(aanvraag) || this.besluiten.has(aanvraag),
+      bekendgemaakteBesluiten: async (ids) => new Map([...this.besluiten].filter(([id]) => ids.includes(id))),
       feiten: async (aanvraag) => this.feiten.filter((f) => f.vastlegging.aanvraag === aanvraag).map((f) => f.feit),
       rekeningnummers: async (aanvraag) =>
         this.rekeningen.filter((r) => r.vastlegging.aanvraag === aanvraag).map((r) => r.nummer),

@@ -118,8 +118,8 @@ function Onderdelen({
           </dl>
         )}
         <Paragraph>
-          Bij Jeugd is er geen toets, en stelt altijd een ander het besluit vast dan wie het voorbereidde. Dat is voor
-          elke gemeente gelijk.
+          Bij Jeugd en Inkomen is er geen toets, en stelt altijd een ander het besluit vast dan wie het voorbereidde.
+          Dat is voor elke gemeente gelijk.
         </Paragraph>
       </Onderdeel>
       <Onderdeel titel="Ondertekening" gewijzigd={gewijzigd.ondertekening}>

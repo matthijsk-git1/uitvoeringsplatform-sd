@@ -47,7 +47,7 @@ export const scherm: Scherm = {
     },
     {
       naam: 'drie-domeinen',
-      beschrijving: 'Ook berichten over bijzondere bijstand (R-060 en R-063 van inkomen)',
+      beschrijving: 'Ook berichten over bijzondere bijstand (R-060, R-063 en R-068 van inkomen)',
       adres: '/berichten',
       bff: { [BERICHTEN]: ok(berichtenVanDrieDomeinen), [VOORKEUR]: ok(kennisgeving) },
       klaar: (pagina) =>

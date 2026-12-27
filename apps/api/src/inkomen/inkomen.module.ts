@@ -7,6 +7,7 @@ import {
   VERBINDINGEN_VOOR_INKOMEN,
 } from '../gemeente/gemeente-databases.js';
 import { nuAlsTijdstip } from '../klok.js';
+import { leesProgrammaversie } from '../programmaversie.js';
 import { leesInkomensopslagConfiguratie } from '../objectopslag/configuratie.js';
 import { GesimuleerdeBrp, SYNTHETISCHE_BRP } from '../personen/adapters/gesimuleerde-brp.js';
 import { InkomensInhoudsopslag } from './adapters/inkomens-inhoudsopslag.js';
@@ -20,6 +21,10 @@ import { BijstandAanvragen } from './application/bijstand-aanvragen.js';
 import { BijstandBehandelen } from './application/bijstand-behandelen.js';
 import { BijstandBeoordelen } from './application/bijstand-beoordelen.js';
 import { BijstandBerekenen } from './application/bijstand-berekenen.js';
+import { BijstandInstemmen } from './application/bijstand-instemmen.js';
+import { BijstandsbesluitVersturen } from './application/bijstandsbesluit-versturen.js';
+import { Bijstandsbesluiten } from './application/bijstandsbesluiten.js';
+import { BijstandsbesluitVoorbereiden } from './application/bijstandsbesluit-voorbereiden.js';
 import { EigenBijstandsaanvragen } from './application/eigen-bijstandsaanvragen.js';
 import { Inkomensberichten } from './application/inkomensberichten.js';
 import { InkomenswerkVerdelen } from './application/inkomenswerk-verdelen.js';
@@ -69,6 +74,11 @@ export const INKOMEN_DATABASES = Symbol('INKOMEN_DATABASES');
       inject: [InkomensOpslag],
     },
     {
+      provide: BijstandInstemmen,
+      useFactory: (opslag: InkomensOpslag) => new BijstandInstemmen(opslag, () => nuAlsTijdstip()),
+      inject: [InkomensOpslag],
+    },
+    {
       provide: Inkomensberichten,
       useFactory: (opslag: InkomensOpslag) => new Inkomensberichten(opslag),
       inject: [InkomensOpslag],
@@ -97,6 +107,22 @@ export const INKOMEN_DATABASES = Symbol('INKOMEN_DATABASES');
       provide: BijstandBerekenen,
       useFactory: (opslag: InkomenswerkOpslag) => new BijstandBerekenen(opslag, () => nuAlsTijdstip()),
       inject: [InkomenswerkOpslag],
+    },
+    {
+      provide: BijstandsbesluitVoorbereiden,
+      useFactory: (opslag: InkomenswerkOpslag) => new BijstandsbesluitVoorbereiden(opslag, () => nuAlsTijdstip()),
+      inject: [InkomenswerkOpslag],
+    },
+    {
+      provide: BijstandsbesluitVersturen,
+      useFactory: (opslag: InkomenswerkOpslag) => new BijstandsbesluitVersturen(opslag, () => nuAlsTijdstip()),
+      inject: [InkomenswerkOpslag],
+    },
+    {
+      provide: Bijstandsbesluiten,
+      useFactory: (opslag: InkomenswerkOpslag, inhoud: InkomensInhoudsopslag) =>
+        new Bijstandsbesluiten(opslag, inhoud, () => nuAlsTijdstip(), leesProgrammaversie(process.env), randomUUID),
+      inject: [InkomenswerkOpslag, InkomensInhoudsopslag],
     },
     {
       provide: BijstandBehandelen,

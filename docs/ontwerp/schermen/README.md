@@ -1478,6 +1478,10 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Bijzondere bijstand berekenen, Ook met de eerdere kosten onder de drempel: de gemeente kan weigeren, en hoeft dat niet](werkplek/bijstand-berekening--onder-de-drempel.png)
 
+#### Er loopt al een draagkrachtperiode: wat ervan over is telt, en op verzoek kan de draagkracht omlaag
+
+![Bijzondere bijstand berekenen, Er loopt al een draagkrachtperiode: wat ervan over is telt, en op verzoek kan de draagkracht omlaag](werkplek/bijstand-berekening--lopende-periode.png)
+
 #### Andere kosten toegevoegd zonder bedrag: de fout bij het veld, en er is niet gerekend
 
 ![Bijzondere bijstand berekenen, Andere kosten toegevoegd zonder bedrag: de fout bij het veld, en er is niet gerekend](werkplek/bijstand-berekening--andere-kosten-fout.png)
@@ -1493,6 +1497,10 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 #### Na het vastleggen veranderde er iets: dat staat erbij, en de berekening blijft staan
 
 ![Bijzondere bijstand berekenen, Na het vastleggen veranderde er iets: dat staat erbij, en de berekening blijft staan](werkplek/bijstand-berekening--verouderd.png)
+
+#### Een ander besluit verbruikte daarna draagkracht: hoeveel er nog over is, en waar het bleef
+
+![Bijzondere bijstand berekenen, Een ander besluit verbruikte daarna draagkracht: hoeveel er nog over is, en waar het bleef](werkplek/bijstand-berekening--draagkracht-veranderd.png)
 
 ### Contactmoment
 
@@ -2454,15 +2462,15 @@ Laptop:
 
 ![Berichten, Berichten van de Wmo en van Jeugd in één lijst, zonder naam van het kind (laptop)](portaal/berichten--twee-domeinen--laptop.png)
 
-#### Ook berichten over bijzondere bijstand (R-060 en R-063 van inkomen)
+#### Ook berichten over bijzondere bijstand (R-060, R-063 en R-068 van inkomen)
 
 Telefoon:
 
-![Berichten, Ook berichten over bijzondere bijstand (R-060 en R-063 van inkomen) (telefoon)](portaal/berichten--drie-domeinen--telefoon.png)
+![Berichten, Ook berichten over bijzondere bijstand (R-060, R-063 en R-068 van inkomen) (telefoon)](portaal/berichten--drie-domeinen--telefoon.png)
 
 Laptop:
 
-![Berichten, Ook berichten over bijzondere bijstand (R-060 en R-063 van inkomen) (laptop)](portaal/berichten--drie-domeinen--laptop.png)
+![Berichten, Ook berichten over bijzondere bijstand (R-060, R-063 en R-068 van inkomen) (laptop)](portaal/berichten--drie-domeinen--laptop.png)
 
 #### Nog geen berichten
 
@@ -2675,6 +2683,16 @@ Telefoon:
 Laptop:
 
 ![Bericht, De gemeente vraagt om stukken voor een aanvraag voor bijzondere bijstand (R-063 van inkomen) (laptop)](portaal/bericht--bijstand-aanvulling-gevraagd--laptop.png)
+
+#### Het besluit over bijzondere bijstand, met de berekening (R-068 van inkomen)
+
+Telefoon:
+
+![Bericht, Het besluit over bijzondere bijstand, met de berekening (R-068 van inkomen) (telefoon)](portaal/bericht--bijstand-besluit--telefoon.png)
+
+Laptop:
+
+![Bericht, Het besluit over bijzondere bijstand, met de berekening (R-068 van inkomen) (laptop)](portaal/bericht--bijstand-besluit--laptop.png)
 
 #### Niet gevonden, of niet van u (404)
 
@@ -2899,6 +2917,36 @@ Telefoon:
 Laptop:
 
 ![Aanvraag voor bijzondere bijstand, Het bestand kon niet worden verstuurd (laptop)](portaal/bijstandsaanvraag--besluit-niet-verstuurd--laptop.png)
+
+#### De inwoner koos niet voor het portaal, en kan dat nog doen tot het besluit is vastgesteld (R-060)
+
+Telefoon:
+
+![Aanvraag voor bijzondere bijstand, De inwoner koos niet voor het portaal, en kan dat nog doen tot het besluit is vastgesteld (R-060) (telefoon)](portaal/bijstandsaanvraag--zonder-portaal--telefoon.png)
+
+Laptop:
+
+![Aanvraag voor bijzondere bijstand, De inwoner koos niet voor het portaal, en kan dat nog doen tot het besluit is vastgesteld (R-060) (laptop)](portaal/bijstandsaanvraag--zonder-portaal--laptop.png)
+
+#### Het besluit is bekendgemaakt: het bedrag, de berekening en hoe bezwaar kan (R-068)
+
+Telefoon:
+
+![Aanvraag voor bijzondere bijstand, Het besluit is bekendgemaakt: het bedrag, de berekening en hoe bezwaar kan (R-068) (telefoon)](portaal/bijstandsaanvraag--toegekend--telefoon.png)
+
+Laptop:
+
+![Aanvraag voor bijzondere bijstand, Het besluit is bekendgemaakt: het bedrag, de berekening en hoe bezwaar kan (R-068) (laptop)](portaal/bijstandsaanvraag--toegekend--laptop.png)
+
+#### Een afwijzing die per post kwam, ook hier te lezen (R-068)
+
+Telefoon:
+
+![Aanvraag voor bijzondere bijstand, Een afwijzing die per post kwam, ook hier te lezen (R-068) (telefoon)](portaal/bijstandsaanvraag--afgewezen-per-post--telefoon.png)
+
+Laptop:
+
+![Aanvraag voor bijzondere bijstand, Een afwijzing die per post kwam, ook hier te lezen (R-068) (laptop)](portaal/bijstandsaanvraag--afgewezen-per-post--laptop.png)
 
 #### Geen eigen aanvraag, of een die niet bestaat: geen onderscheid (R-072)
 

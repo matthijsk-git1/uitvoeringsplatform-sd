@@ -26,6 +26,15 @@ export const proefOnderDeDrempel: Proefberekening = {
   soort: 'berekend',
   berekening: berekeningen.onderDeDrempel,
 };
+/** V-I22: er loopt al een draagkrachtperiode, en de gegevens van nu geven minder. */
+export const proefLopendePeriode: Proefberekening = {
+  soort: 'berekend',
+  berekening: berekeningen.lopendePeriode,
+};
+export const proefOpVerzoekVerlaagd: Proefberekening = {
+  soort: 'berekend',
+  berekening: berekeningen.opVerzoekVerlaagd,
+};
 /** V-I19: het beleid van de gemeente ontbreekt; er is niet gerekend. */
 export const proefZonderParameters: Proefberekening = {
   soort: 'parameters ontbreken',

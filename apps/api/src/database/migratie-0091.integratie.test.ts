@@ -102,13 +102,15 @@ const teVersturen = async (trx: Transaction<Schema>, run: string) =>
 describe('migratie 0091: berichten van Inkomen', () => {
   it('kent dezelfde soorten als de code, en van elke soort één per aanvraag', async () => {
     await inTransactie(async (trx, run) => {
-      for (const soort of INKOMENSBERICHTSOORTEN) await voegBerichtToe(trx, run, { id: soort + run, soort });
+      // Een besluit hoort bij een bekendmaking: zie de test van migratie 0099.
+      for (const soort of INKOMENSBERICHTSOORTEN.filter((s) => s !== 'besluit'))
+        await voegBerichtToe(trx, run, { id: soort + run, soort });
       expect(await fout(trx, () => voegBerichtToe(trx, run))).toContain('inkomensbericht_een_per_soort');
     });
   });
 
   it.each([
-    ['een andere soort', { soort: 'besluit' }, 'soort_geldig'],
+    ['een andere soort', { soort: 'herinnering' }, 'soort_geldig'],
     ['een inhoud die geen object is', { inhoud: '"tekst"' }, 'inhoud_is_object'],
   ])('weigert %s', async (_, over, verwacht) => {
     await inTransactie(async (trx, run) => {

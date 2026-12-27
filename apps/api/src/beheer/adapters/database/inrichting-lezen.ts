@@ -17,7 +17,13 @@ async function instelling(trx: Transaction<Schema>): Promise<Instelling | null> 
   const rij = await trx
     .selectFrom('gemeente_instelling')
     .select(['toets', 'voorbereider_mag_vaststellen', 'functie', 'mandaatbesluit', 'jeugd_functie'])
-    .select(['jeugd_mandaatbesluit', 'melden_namens_ander', 'gemeentecode'])
+    .select([
+      'jeugd_mandaatbesluit',
+      'inkomen_functie',
+      'inkomen_mandaatbesluit',
+      'melden_namens_ander',
+      'gemeentecode',
+    ])
     .executeTakeFirst();
   if (rij === undefined) return null;
   if (rij.toets !== 'altijd' && rij.toets !== 'nooit') throw new Error(`Onbekende toets: ${JSON.stringify(rij.toets)}`);
@@ -27,6 +33,7 @@ async function instelling(trx: Transaction<Schema>): Promise<Instelling | null> 
     ondertekening: [
       { domein: 'wmo', functie: rij.functie, mandaatbesluit: rij.mandaatbesluit },
       { domein: 'jeugd', functie: rij.jeugd_functie, mandaatbesluit: rij.jeugd_mandaatbesluit },
+      { domein: 'inkomen', functie: rij.inkomen_functie, mandaatbesluit: rij.inkomen_mandaatbesluit },
     ],
     meldenNamensAnder: rij.melden_namens_ander,
     gemeentecode: rij.gemeentecode,

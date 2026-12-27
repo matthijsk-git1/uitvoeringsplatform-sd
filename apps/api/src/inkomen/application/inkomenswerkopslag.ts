@@ -4,8 +4,12 @@ import type { Herverdeelreden } from '../../herverdeling/domain/reden.js';
 import type { OpenKennisgeving } from '../../kennisgeving/domain/kennisgeving.js';
 import type { PersoonInHetKort } from '../../personen/application/personenopslag.js';
 import type { Aanvulverzoek, OntvangenStuk } from '../domain/aanvulling.js';
+import type { Bekendmaking } from '../domain/bekendmaking.js';
 import type { Beoordeling } from '../domain/beoordeling.js';
-import type { Bijstandsberekening } from '../domain/bijstandsberekening.js';
+import type { Bijstandsberekening, OpgegevenBedrag } from '../domain/bijstandsberekening.js';
+import type { Centen } from '../domain/centen.js';
+import type { Draagkrachtperiode, VastgesteldePeriode } from '../domain/draagkrachtperiode.js';
+import type { Besluitkern, Besluitkeuzes, Ondertekening, VastgesteldBesluit } from '../domain/inkomensbesluit.js';
 import type { Inkomensfeit, VastgelegdFeit } from '../domain/inkomensfeit.js';
 import type { Parameterrij } from '../domain/parameters.js';
 import type { Raadsbesluit } from '../domain/raadsbesluit.js';
@@ -55,6 +59,82 @@ export interface BewaardeBerekening extends NieuweBerekening {
   readonly tijdstip: string;
 }
 
+/** Waar een besluit op rust: de versie van de beoordeling, de berekening als er is gerekend, en het laatste feit dat er toen was. */
+export interface Onderbouwing {
+  readonly beoordeling: number;
+  readonly berekening: number | null;
+  readonly feit: number;
+}
+
+/** Bij welk besluit in de reeks (ADR-0047), en welke versie van het concept. */
+export interface Besluitversie {
+  readonly volgnummer: number;
+  readonly versie: number;
+}
+
+export interface Besluitconcept extends Besluitversie {
+  readonly kern: Besluitkern;
+  readonly keuzes: Besluitkeuzes;
+  readonly rustOp: Onderbouwing;
+  /** ISO-tijdstip. */
+  readonly tijdstip: string;
+}
+
+/** Een aanbieding geldt voor één versie en voor wie er toen namens de gemeente ondertekende. */
+export interface Inkomensaanbieding extends Besluitversie {
+  readonly ondertekening: Ondertekening;
+}
+
+/** De besluitvormer stuurde een aangeboden versie terug. De reden is vrije tekst over een inwoner: nooit loggen. */
+export interface Inkomensterugsturing extends Besluitversie {
+  readonly reden: string;
+}
+
+/** Een besluit zoals het wordt opgeslagen; het verandert nooit meer. */
+export interface NieuwInkomensbesluit extends Besluitversie {
+  readonly besluit: VastgesteldBesluit;
+  /** Welke versie van het programma draaide, en in welke rol de medewerker besloot (AUD-073). */
+  readonly programmaversie: string;
+  readonly rol: string;
+}
+
+/** Hoort bij een besluit dat er al staat. */
+export interface NieuweBekendmaking extends Bekendmaking {
+  /** Het volgnummer van het besluit. */
+  readonly volgnummer: number;
+}
+
+/** Wat een vastgesteld besluit met de draagkracht van de inwoner doet (R-065): alles samen, in de transactie van het besluit. */
+export interface NieuwDraagkrachtverbruik {
+  readonly persoon: string;
+  readonly periode: Draagkrachtperiode;
+  /** Het volgnummer van het besluit, en de berekening waar het op rust. */
+  readonly besluit: number;
+  readonly berekening: number;
+  /** Null als de vaststelling die er al stond, blijft gelden. */
+  readonly vaststelling: { readonly volgnummer: number; readonly bedrag: Centen; readonly reden: string | null } | null;
+  /** Wat de inwoner van de kosten van deze aanvraag zelf draagt. */
+  readonly eigenKosten: Centen;
+  /** Andere bijzondere kosten die de consulent opgaf. */
+  readonly andereKosten: readonly OpgegevenBedrag[];
+}
+
+export interface Besluitstukken {
+  /** De laatste versie. */
+  readonly concept: Besluitconcept | undefined;
+  /** Alleen als de laatste versie is aangeboden. */
+  readonly aanbieding: Inkomensaanbieding | undefined;
+  /** Is er ooit een versie aangeboden? Zo niet, dan bestaat dit besluit voor de besluitvormer niet. */
+  readonly ooitAangeboden: boolean;
+  /** Alleen als de laatste versie is teruggestuurd. */
+  readonly terugsturing: (Inkomensterugsturing & { readonly tijdstip: string }) | undefined;
+  readonly besluit: VastgesteldBesluit | undefined;
+  /** Hoe en wanneer het besluit is bekendgemaakt; undefined zolang het nog verstuurd moet worden. */
+  readonly bekendmaking: Bekendmaking | undefined;
+  /** Wie beoordeelde, rekende, een feit vastlegde, een versie opsloeg of aanbood. */
+  readonly voorbereiders: readonly string[];
+}
+
 /** De inwoner meldde zich al vóór de aanvraag (R-060). */
 export interface EerdereMelding {
   readonly gemeldOp: Kalenderdatum;
@@ -86,6 +166,11 @@ export interface Inkomenswerkopslag extends Aanvullingenlezer {
    * vóór de lock op een aanvraag.
    */
   vergrendelTeam(team: string): Promise<void>;
+  /**
+   * De lock op de draagkracht van één inwoner (R-065; ADR-0048): twee aanvragen van dezelfde inwoner wachten daarop op elkaar. Altijd vóór de lock op een
+   * aanvraag.
+   */
+  vergrendelInwoner(persoon: string): Promise<void>;
   /** De lock op één aanvraag, vóór elke handeling die iets toevoegt (LES-0015). */
   vergrendelAanvraag(aanvraag: string): Promise<void>;
   aanvraag(id: string): Promise<AanvraagMetToewijzing | undefined>;
@@ -115,6 +200,25 @@ export interface Inkomenswerkopslag extends Aanvullingenlezer {
   voegBeoordelingToe(vastgelegd: Vastgelegd, versie: number, beoordeling: Beoordeling): Promise<void>;
   laatsteBerekening(aanvraag: string): Promise<BewaardeBerekening | undefined>;
   voegBerekeningToe(vastgelegd: Vastgelegd, berekening: NieuweBerekening): Promise<void>;
+  /** Elke periode waarvoor de draagkracht van deze inwoner is vastgesteld, met wat besluiten ervan verbruikten. */
+  draagkrachtperioden(persoon: string): Promise<readonly VastgesteldePeriode[]>;
+  /** Hoort bij een besluit dat er al staat. */
+  voegDraagkrachtverbruikToe(verbruik: Vastgelegd & NieuwDraagkrachtverbruik): Promise<void>;
+  /** Namens wie de gemeente over bijstand besluit. */
+  ondertekening(): Promise<Ondertekening>;
+  besluitstukken(aanvraag: string, volgnummer: number): Promise<Besluitstukken>;
+  voegBesluitconceptToe(concept: Vastgelegd & Besluitconcept): Promise<void>;
+  /** Hoort bij een versie die er al staat. */
+  voegInkomensaanbiedingToe(aanbieding: Vastgelegd & Inkomensaanbieding): Promise<void>;
+  /** De aanvragen waarvan dit besluit ooit is aangeboden en nog niet is vastgesteld. */
+  aanvragenMetAanbieding(volgnummer: number): Promise<readonly AanvraagMetToewijzing[]>;
+  heeftBesluit(aanvraag: string): Promise<boolean>;
+  /** Een nummer dat deze gemeente nog nooit in een kenmerk gebruikte, ook niet na een herstel (ADR-0047). */
+  volgendKenmerknummer(): Promise<number>;
+  voegInkomensbesluitToe(besluit: Vastgelegd & NieuwInkomensbesluit): Promise<void>;
+  /** Hoogstens één keer per besluit. */
+  voegBekendmakingToe(bekendmaking: Vastgelegd & NieuweBekendmaking): Promise<void>;
+  voegInkomensterugsturingToe(terugsturing: Vastgelegd & Inkomensterugsturing): Promise<void>;
   /** Hoogstens één keer per aanvraag. */
   voegAanvulverzoekToe(aanvraag: string, actor: string, verzoek: Aanvulverzoek): Promise<void>;
   /** Een gevraagd stuk dat niet via het portaal kwam. */

@@ -5,6 +5,7 @@ import {
   type Bijstandsberekening,
   type OpgegevenBedrag,
 } from '../domain/bijstandsberekening.js';
+import type { VastgesteldePeriode } from '../domain/draagkrachtperiode.js';
 import { feitenVoorDeBeoordeling, type Feitsoort, type Inkomensfeit } from '../domain/inkomensfeit.js';
 import type { Parameterrij } from '../domain/parameters.js';
 import type { Vermogen } from '../domain/rekenregels.js';
@@ -16,6 +17,8 @@ import type { Vermogen } from '../domain/rekenregels.js';
 export interface Opgave {
   readonly andereKosten: readonly OpgegevenBedrag[];
   readonly eerdereKosten: OpgegevenBedrag | null;
+  /** Waarom de inwoner om een lagere draagkracht vraagt dan voor de lopende periode is vastgesteld (R-065). */
+  readonly verlaging: string | null;
 }
 
 /** De feiten waar een berekening op rust: het bedrag, wat meetelt, en de leefvorm die bij de norm hoort (R-062). */
@@ -38,6 +41,8 @@ export function rekenMetFeiten(
   aanvraag: { readonly datumVanOntvangst: Kalenderdatum },
   feiten: readonly Inkomensfeit[],
   parameters: readonly Parameterrij[],
+  /** Wat er voor deze inwoner al is vastgesteld en verbruikt. */
+  perioden: readonly VastgesteldePeriode[],
   opgave: Opgave,
   vandaag: Kalenderdatum,
 ): Rekenpoging {
@@ -55,6 +60,7 @@ export function rekenMetFeiten(
     },
     aanvraag.datumVanOntvangst,
     parameters,
+    perioden,
   );
   return poging.soort === 'berekend'
     ? { ...poging, feiten: [bijdrage, inkomen, vermogen, leefvorm].map((f) => f.volgnummer).sort((a, b) => a - b) }

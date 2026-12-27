@@ -148,6 +148,26 @@ insert into parameter (naam, niveau, eenheid, waarde, geldt_van, geldt_tot_en_me
   select 'norm alleenstaande', 'landelijk', 'centen', 0, '1999-01-01', '1999-01-01', 'Proef (synthetisch)' where not exists (select 1 from parameter);
 insert into inkomensberekening_parameter (aanvraag, berekening, parameter) select '$m-IA', 1, min(id) from parameter;
 insert into inkomensberekening_andere_kosten (aanvraag, berekening, nummer, bedrag, herkomst) values ('$m-IA', 1, 1, 0, 'Synthetisch');
+insert into inkomensbesluitconcept (aanvraag, volgnummer, versie, soort, bedrag, beoordeling, berekening, feit, motivering, actor, tijdstip) values
+  ('$m-IA', 1, 1, 'toekenning', 19600, 1, 1, 5, 'Synthetisch', '$m-U4', '2027-02-11T09:00:00Z'),
+  ('$m-IA', 1, 2, 'toekenning', 19600, 1, 1, 5, 'Synthetisch', '$m-U4', '2027-02-12T09:00:00Z');
+insert into inkomensaanbieding (aanvraag, volgnummer, versie, functie, mandaatbesluit, actor, tijdstip) values
+  ('$m-IA', 1, 1, 'Synthetisch', 'Synthetisch', '$m-U4', '2027-02-11T09:00:00Z'),
+  ('$m-IA', 1, 2, 'Synthetisch', 'Synthetisch', '$m-U4', '2027-02-12T09:00:00Z');
+insert into inkomensterugsturing (aanvraag, volgnummer, versie, reden, actor, tijdstip) values
+  ('$m-IA', 1, 1, 'Synthetisch', '$m-U5', '2027-02-11T10:00:00Z');
+insert into inkomensbesluit (aanvraag, volgnummer, versie, soort, bedrag, kenmerk, dagtekening, tekst, vastgesteld_door, vastgesteld_op,
+    programmaversie, rol) select '$m-IA', 1, 2, 'toekenning', 19600,
+  'B-2027-' || lpad(nextval('inkomensbesluitkenmerk_reeks')::text, 6, '0'), '2027-02-12', '{"synthetisch": true}', '$m-U5', '2027-02-12T10:00:00Z',
+  'proef', 'inkomensbesluitvormer';
+insert into draagkrachtperiode (persoon, vanaf, tot_en_met) values ('$m-NORA', '2027-02-01', '2028-01-31');
+insert into draagkrachtvaststelling (persoon, vanaf, volgnummer, bedrag, reden, aanvraag, berekening, actor, tijdstip) values
+  ('$m-NORA', '2027-02-01', 1, 100, null, '$m-IA', 1, '$m-U5', '2027-02-12T10:00:00Z'),
+  ('$m-NORA', '2027-02-01', 2, 0, 'Synthetisch', '$m-IA', 1, '$m-U5', '2027-02-12T10:00:00Z');
+insert into draagkrachtverbruik (aanvraag, besluit, nummer, persoon, vanaf, bedrag, herkomst) values
+  ('$m-IA', 1, 1, '$m-NORA', '2027-02-01', 0, 'Synthetisch'), ('$m-IA', 1, 0, '$m-NORA', '2027-02-01', 0, null);
+insert into inkomensberekening_draagkracht (aanvraag, berekening, persoon, vanaf, vaststelling, verbruikt, verlaging)
+  values ('$m-IA', 1, '$m-NORA', '2027-02-01', 1, 0, 'Synthetisch');
 insert into inkomensrekening (aanvraag, volgnummer, rekeningnummer, herkomst, vastgelegd_door, vastgelegd_op) values
   ('$m-IA', 1, 'NL91ABNA0417164300', 'inwoner', '$m-NORA', '2027-02-08T09:15:00Z');
 insert into inkomensdocument (id, aanvraag, soort, mediatype, grootte, sha256, objectsleutel, objectversie, herkomst, toegevoegd_door,
@@ -159,6 +179,11 @@ insert into inkomenstoewijzing (aanvraag, nummer, consulent, reden, actor, tijds
 insert into inkomensoppakking (aanvraag, nummer, tijdstip) values ('$m-IA', 2, '2027-02-10T09:15:00Z');
 insert into inkomensbericht (id, aanvraag, soort, inhoud, datum, toegankelijk_op) values
   ('$m-IB', '$m-IA', 'ontvangstbevestiging', '{"synthetisch": true}', '2027-04-05', '2027-02-08T09:15:00Z');
+insert into inkomensinstemming (aanvraag, tijdstip) values ('$m-IA', '2027-02-09T09:15:00Z');
+insert into inkomensbekendmaking (aanvraag, volgnummer, kanaal, bekendgemaakt_op, bezwaar_tot, actor, tijdstip) values
+  ('$m-IA', 1, 'portaal', '2027-02-12', '2027-03-26', '$m-U5', '2027-02-12T10:00:00Z');
+insert into inkomensbericht (id, aanvraag, soort, besluit, inhoud, datum, toegankelijk_op) values
+  ('$m-IB2', '$m-IA', 'besluit', 1, '{"synthetisch": true}', '2027-02-12', '2027-02-12T10:00:00Z');
 insert into kennisgevingvoorkeur (id, persoon, adres, wil_kennisgeving, tijdstip)
   values ('$m-IVK', '$m-NORA', 'proef-inkomen@example.org', true, '2027-02-08T09:15:00Z');
 insert into inkomenskennisgeving (bericht, tijdstip, uitkomst, voorkeur)
@@ -170,7 +195,12 @@ SQL
 inkomenszaak_weg_sql() { # merkteken
   local m="$1"
   echo "delete from inkomenskennisgeving where bericht = '$m-IB'; delete from inkomensbericht where aanvraag = '$m-IA';
+    delete from inkomensbekendmaking where aanvraag = '$m-IA'; delete from inkomensinstemming where aanvraag = '$m-IA';
     delete from kennisgevingvoorkeur where id = '$m-IVK'; delete from inkomensrekening where aanvraag = '$m-IA';
+    delete from inkomensberekening_draagkracht where aanvraag = '$m-IA'; delete from draagkrachtverbruik where aanvraag = '$m-IA';
+    delete from draagkrachtvaststelling where aanvraag = '$m-IA'; delete from draagkrachtperiode where persoon = '$m-NORA';
+    delete from inkomensbesluit where aanvraag = '$m-IA'; delete from inkomensterugsturing where aanvraag = '$m-IA';
+    delete from inkomensaanbieding where aanvraag = '$m-IA'; delete from inkomensbesluitconcept where aanvraag = '$m-IA';
     delete from inkomensberekening_andere_kosten where aanvraag = '$m-IA'; delete from inkomensberekening_parameter where aanvraag = '$m-IA';
     delete from inkomensberekening_feit where aanvraag = '$m-IA'; delete from inkomensberekening where aanvraag = '$m-IA';
     delete from inkomensontvangst where aanvraag = '$m-IA'; delete from inkomensaanvulling where aanvraag = '$m-IA';

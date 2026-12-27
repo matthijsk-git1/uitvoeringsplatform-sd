@@ -166,6 +166,8 @@ export const bijstandsberekeningSchema = z
         noodzakelijkeKosten: centenSchema,
         andereKosten: z.array(opgegevenSchema),
         eerdereKosten: opgegevenSchema.nullable(),
+        /** Waarom de inwoner om een lagere draagkracht vraagt dan voor de lopende periode is vastgesteld. */
+        verlaging: z.string().nullable(),
       })
       .strict(),
     parameters: z
@@ -181,6 +183,17 @@ export const bijstandsberekeningSchema = z
       })
       .strict(),
     periode: z.object({ begin: z.string(), einde: z.string() }).strict(),
+    /** Wat eerdere besluiten voor deze periode vaststelden en verbruikten; null als de aanvraag een nieuwe opent. */
+    lopend: z
+      .object({
+        begin: z.string(),
+        einde: z.string(),
+        vaststelling: z.number().int().positive(),
+        bedrag: centenSchema,
+        verbruikt: centenSchema,
+      })
+      .strict()
+      .nullable(),
     stappen: z
       .object({
         uitVermogen: centenSchema,
@@ -191,7 +204,9 @@ export const bijstandsberekeningSchema = z
         uitInkomen: centenSchema,
       })
       .strict(),
+    /** Wat de gegevens van nu geven; `geldendeDraagkracht` telt. */
     draagkracht: centenSchema,
+    geldendeDraagkracht: centenSchema,
     draagkrachtNogOver: centenSchema,
     zelfTeDragen: centenSchema,
     bijstand: centenSchema,
@@ -217,6 +232,20 @@ export const berekeningBijAanvraagSchema = z
     berekening: bijstandsberekeningSchema.nullable(),
     /** Er is daarna iets veranderd; de vastgelegde berekening blijft zoals ze is. */
     verouderd: z.boolean(),
+    /** Een ander besluit verbruikte daarna draagkracht: dit is er nu nog over. */
+    draagkrachtNu: centenSchema.nullable(),
+    /** Alleen uit aanvragen die deze consulent zelf mag zien; de berekening noemt het totaal. */
+    eerderVerbruik: z.array(
+      z
+        .object({
+          aanvraag: z.string(),
+          zaaknummer: z.string(),
+          bedrag: centenSchema,
+          /** Null voor de kosten van die aanvraag zelf. */
+          herkomst: z.string().nullable(),
+        })
+        .strict(),
+    ),
   })
   .strict();
 
@@ -242,7 +271,7 @@ export type BerekeningBijAanvraag = z.infer<typeof berekeningBijAanvraagSchema>;
 export type Proefberekening = z.infer<typeof proefberekeningSchema>;
 
 /** Wat de consulent zelf opgeeft; al het andere komt uit de vastgelegde gegevens. */
-export type Rekenopgave = Pick<Bijstandsberekening['invoer'], 'andereKosten' | 'eerdereKosten'>;
+export type Rekenopgave = Pick<Bijstandsberekening['invoer'], 'andereKosten' | 'eerdereKosten' | 'verlaging'>;
 
 /** Bij elke vastlegging: het hoogste volgnummer dat het scherm toonde, en wanneer de gemeente het wist. */
 export interface Vastlegging {

@@ -20,6 +20,11 @@ export const ingericht: Inrichting = {
         functie: 'teammanager Jeugd',
         mandaatbesluit: 'Mandaatbesluit Jeugd Vlietdorp 2026 (synthetisch)',
       },
+      {
+        domein: 'inkomen',
+        functie: 'teammanager Inkomen',
+        mandaatbesluit: 'Mandaatbesluit Inkomen Vlietdorp 2027 (synthetisch)',
+      },
     ],
     meldenNamensAnder: true,
     gemeentecode: '0518',
@@ -108,6 +113,7 @@ export const deelsIngericht: Inrichting = {
     ondertekening: [
       { domein: 'wmo', functie: 'teammanager Wmo', mandaatbesluit: 'Mandaatbesluit Heuvelstad 2026 (synthetisch)' },
       { domein: 'jeugd', functie: null, mandaatbesluit: null },
+      { domein: 'inkomen', functie: null, mandaatbesluit: null },
     ],
     meldenNamensAnder: false,
     gemeentecode: null,

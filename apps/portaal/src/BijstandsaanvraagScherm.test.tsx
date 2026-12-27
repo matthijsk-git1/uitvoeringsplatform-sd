@@ -6,9 +6,12 @@ import { gebruikNepBff } from './test/nep-bff';
 import {
   bijstandsaanvraag,
   bijstandsaanvraagAangevuld,
+  bijstandsaanvraagAfgewezenPerPost,
   bijstandsaanvraagBijMedewerker,
   bijstandsaanvraagDieWacht,
+  bijstandsaanvraagMetBesluit,
   bijstandsaanvraagMetBesluitVanDeRaad,
+  bijstandsaanvraagZonderPortaal,
 } from './voorbeelden/bijstandsaanvraag';
 import { besluitVanDeRaad, bewijsVanInkomen } from './voorbeelden/bijstandsdocument';
 
@@ -73,6 +76,58 @@ describe('mijn aanvraag voor bijzondere bijstand (R-060)', () => {
     opAanvraag(500);
 
     expect((await screen.findByRole('alert')).textContent).toMatch(/kon niet worden opgehaald/);
+  });
+});
+
+describe('later alsnog instemmen met het portaal (R-060)', () => {
+  beforeEach(() => bff.ingelogd());
+  const INSTEMMEN = `POST ${AANVRAAG}/instemming`;
+  const knop = () => screen.findByRole('button', { name: 'Ik wil berichten in dit portaal krijgen' });
+
+  it('instemmen: met de CSRF-header, en daarna staat er dat het besluit in het portaal komt', async () => {
+    bff.routes[INSTEMMEN] = () => ({ status: 204 });
+    opAanvraag(200, bijstandsaanvraagZonderPortaal);
+    fireEvent.click(await knop());
+
+    expect((await screen.findByRole('status')).textContent).toMatch(/U krijgt het besluit als bericht in dit portaal/);
+    expect(bij('Berichten via dit portaal')).toBe('ja');
+    expect(bff.verzoeken.find((v) => v.methode === 'POST')?.headers.get('X-Werkplek')).toBe('1');
+  });
+
+  it('is het besluit intussen vastgesteld, dan staat er dat het per post komt', async () => {
+    bff.routes[INSTEMMEN] = () => ({ status: 409, lichaam: { reden: 'al vastgesteld' } });
+    opAanvraag(200, bijstandsaanvraagZonderPortaal);
+    fireEvent.click(await knop());
+
+    expect((await screen.findByRole('alert')).textContent).toMatch(/U krijgt het besluit op uw aanvraag per post/);
+    expect(bij('Berichten via dit portaal')).toBe('nee');
+  });
+});
+
+describe('het besluit van de gemeente (R-068)', () => {
+  beforeEach(() => bff.ingelogd());
+
+  it('V-I3: het bedrag, de berekening en tot wanneer bezwaar kan; en geen uiterste dag en geen stuk meer om te sturen', async () => {
+    opAanvraag(200, bijstandsaanvraagMetBesluit);
+
+    expect(await screen.findByRole('heading', { level: 2, name: 'Het besluit van de gemeente' })).toBeTruthy();
+    expect(bij('Besluit bekendgemaakt op')).toBe('22 februari 2027');
+    expect(bij('Dit blijft over')).toBe('€ 49,96');
+    expect(screen.getByText('Besluit van de Raad voor Rechtsbijstand, ontvangen op 10 februari 2027')).toBeTruthy();
+    expect(screen.getByText('Bezwaar maken kan tot en met 5 april 2027.')).toBeTruthy();
+    for (const weg of ['Beslissing uiterlijk op', /per post/, /De gemeente beslist uiterlijk/])
+      expect(screen.queryByText(weg)).toBeNull();
+    expect(screen.queryByLabelText(/^Kies /)).toBeNull();
+  });
+
+  it('per post verstuurd: ook hier te lezen, zonder berekening als er niets is berekend', async () => {
+    opAanvraag(200, bijstandsaanvraagAfgewezenPerPost);
+
+    expect(await screen.findByText('De gemeente stuurde u dit besluit per post op 24 februari 2027.')).toBeTruthy();
+    expect(screen.getByText(/geven wij u geen bijzondere bijstand/)).toBeTruthy();
+    expect(screen.queryByText('Zo heeft de gemeente gerekend')).toBeNull();
+    expect(screen.queryByText('Wat u heeft gestuurd')).toBeNull();
+    expect(screen.getByText('Bezwaar maken kan tot en met 7 april 2027.')).toBeTruthy();
   });
 });
 

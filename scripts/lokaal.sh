@@ -184,7 +184,8 @@ inkomensteam() { # per lid: ID van de medewerker (gecontroleerd hierboven) en ro
     shift 2
   done
   echo "insert into team (id, naam, domein) values ('inkomen', 'Team Inkomen', 'inkomen') on conflict (id) do nothing;
-    update gemeente_instelling set inkomensteam = 'inkomen';
+    update gemeente_instelling set inkomensteam = 'inkomen', inkomen_functie = coalesce(inkomen_functie, 'teammanager Inkomen'),
+      inkomen_mandaatbesluit = coalesce(inkomen_mandaatbesluit, 'Mandaatbesluit Inkomen 2027 (synthetisch)');
     delete from teamlid where team = 'inkomen' and medewerker in ($ids);
     insert into teamlid (team, medewerker, rol) values $leden;"
 }

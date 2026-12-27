@@ -28,6 +28,17 @@ import {
   type BijstandswerkRegel,
   type BijstandszaakVoorDeConsulent,
 } from '../../application/bijstand-behandelen.js';
+import {
+  type BesluitVoorDeConsulent,
+  BijstandsbesluitVoorbereiden,
+} from '../../application/bijstandsbesluit-voorbereiden.js';
+import { BijstandsbesluitVersturen } from '../../application/bijstandsbesluit-versturen.js';
+import {
+  type BijstandsbesluitInDeLijst,
+  type BijstandsbesluitTerVaststelling,
+  type BijstandsbesluitVastgesteld,
+  Bijstandsbesluiten,
+} from '../../application/bijstandsbesluiten.js';
 import { type InkomensteamMetWerk, InkomenswerkVerdelen } from '../../application/inkomenswerk-verdelen.js';
 import { ANTWOORDEN } from '../../domain/beoordeling.js';
 import { centen, HOOGSTE_BEDRAG } from '../../domain/centen.js';
@@ -92,9 +103,29 @@ const opgave = {
   // [P] Een grens tegen misbruik.
   andereKosten: z.array(opgegeven).max(50).default([]),
   eerdereKosten: opgegeven.nullable().default(null),
+  verlaging: tekst.nullable().default(null),
 };
 const proefSchema = z.strictObject(opgave);
 const berekeningSchema = z.strictObject({ ...opgave, gezien: z.int().min(0), bijstand: bedrag });
+
+const besluitSchema = z.strictObject({
+  versie: z.int().min(0),
+  rustOp: z.strictObject({
+    beoordeling: z.int().min(0),
+    berekening: z.int().min(1).nullable(),
+    feit: z.int().min(0),
+  }),
+  // Ruimer dan de grenzen van het domein, zoals `tekst`.
+  motivering: z.string().trim().max(20_000).default(''),
+  weigertOmDrempel: z.boolean().nullable().default(null),
+  afwijking: z.strictObject({ bedrag, reden: tekst }).nullable().default(null),
+  aanbieden: z.boolean(),
+});
+
+// De use case toetst of het een dag is (422 met een auditregel).
+const verzendSchema = z.strictObject({ dag: z.string().max(40) });
+const vaststelSchema = z.strictObject({ versie: z.int().min(1) });
+const terugstuurSchema = z.strictObject({ versie: z.int().min(1), reden: tekst });
 
 const soort = z.enum(INKOMENSDOCUMENTSOORTEN);
 const aanvulSchema = z.strictObject({ stukken: z.array(soort).max(INKOMENSDOCUMENTSOORTEN.length), uiterlijk: datum });
@@ -121,6 +152,9 @@ export class InkomenWerkplekController {
     @Inject(BijstandBeoordelen) private readonly beoordelen: BijstandBeoordelen,
     @Inject(BijstandAanvullen) private readonly aanvullen: BijstandAanvullen,
     @Inject(BijstandBerekenen) private readonly berekenen: BijstandBerekenen,
+    @Inject(BijstandsbesluitVoorbereiden) private readonly voorbereiden: BijstandsbesluitVoorbereiden,
+    @Inject(BijstandsbesluitVersturen) private readonly versturen: BijstandsbesluitVersturen,
+    @Inject(Bijstandsbesluiten) private readonly besluiten: Bijstandsbesluiten,
   ) {}
 
   @Get('werkvoorraad')
@@ -142,7 +176,7 @@ export class InkomenWerkplekController {
     return metHttpFout(() => this.zaken.inzien(gebruiker, aanvraag));
   }
 
-  /** Het besluit van de Raad kan iets zeggen over een rechtszaak: alleen de consulent van de aanvraag opent het (R-072). */
+  /** Het besluit van de Raad kan iets zeggen over een rechtszaak: alleen de consulent van de aanvraag opent het hier (R-072). */
   @Get('aanvragen/:id/documenten/:document')
   @ToegangInUseCase()
   async document(
@@ -305,5 +339,96 @@ export class InkomenWerkplekController {
     const aanvraag = leesId(id);
     const invoer = lees(berekeningSchema, body);
     return metHttpFout(() => this.berekenen.legVast(gebruiker, aanvraag, invoer));
+  }
+
+  /** Wat er uit de beoordeling en de berekening volgt, het opgeslagen concept en de brief zoals ze wordt (R-068). */
+  @Get('aanvragen/:id/besluit')
+  @ToegangInUseCase()
+  besluit(@HuidigeGebruiker() gebruiker: Gebruiker, @Param('id') id: unknown): Promise<BesluitVoorDeConsulent> {
+    const aanvraag = leesId(id);
+    return metHttpFout(() => this.voorbereiden.inzien(gebruiker, aanvraag));
+  }
+
+  /** Een nieuwe versie, en met `aanbieden` meteen ter vaststelling; 409 als er iets veranderde nadat het scherm laadde. */
+  @Put('aanvragen/:id/besluit')
+  @ToegangInUseCase()
+  slaBesluitOp(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('id') id: unknown,
+    @Body() body: unknown,
+  ): Promise<BesluitVoorDeConsulent> {
+    const aanvraag = leesId(id);
+    const { versie: gezien, rustOp, aanbieden, ...keuzes } = lees(besluitSchema, body);
+    return metHttpFout(() => this.voorbereiden.slaOp(gebruiker, aanvraag, { gezien, rustOp, aanbieden, keuzes }));
+  }
+
+  /** De dag waarop de brief op de post ging: daarmee is het besluit bekendgemaakt (R-068). 409 als dat al is gebeurd of het nog niet is vastgesteld. */
+  @Post('aanvragen/:id/besluit/verzending')
+  @HttpCode(200)
+  @ToegangInUseCase()
+  legVerzendingVast(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('id') id: unknown,
+    @Body() body: unknown,
+  ): Promise<BesluitVoorDeConsulent> {
+    const aanvraag = leesId(id);
+    const { dag } = lees(verzendSchema, body);
+    return metHttpFout(() => this.versturen.legVerzendingVast(gebruiker, aanvraag, dag));
+  }
+
+  /** Wat op vaststellen wacht (R-068). */
+  @Get('besluiten')
+  @Rollen('inkomensbesluitvormer')
+  terVaststelling(@HuidigeGebruiker() gebruiker: Gebruiker): Promise<BijstandsbesluitInDeLijst[]> {
+    return metHttpFout(() => this.besluiten.lijst(gebruiker));
+  }
+
+  @Get('besluiten/:id')
+  @ToegangInUseCase()
+  terVaststellingInzien(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('id') id: unknown,
+  ): Promise<BijstandsbesluitTerVaststelling> {
+    const aanvraag = leesId(id);
+    return metHttpFout(() => this.besluiten.inzien(gebruiker, aanvraag));
+  }
+
+  @Get('besluiten/:id/documenten/:document')
+  @ToegangInUseCase()
+  async documentBijBesluit(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('id') id: unknown,
+    @Param('document') document: unknown,
+    @Res({ passthrough: true }) antwoord: DownloadAntwoord,
+  ): Promise<StreamableFile> {
+    const [aanvraag, stuk] = [leesId(id), leesId(document)];
+    return alsBijlage(antwoord, await metHttpFout(() => this.besluiten.haalDocument(gebruiker, aanvraag, stuk)));
+  }
+
+  /** Met de `versie` die de besluitvormer las; 409 als er intussen iets veranderde, 422 in een eigen zaak. */
+  @Post('besluiten/:id/vaststellen')
+  @HttpCode(200)
+  @ToegangInUseCase()
+  stelVast(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('id') id: unknown,
+    @Body() body: unknown,
+  ): Promise<BijstandsbesluitVastgesteld> {
+    const aanvraag = leesId(id);
+    const { versie } = lees(vaststelSchema, body);
+    return metHttpFout(() => this.besluiten.stelVast(gebruiker, aanvraag, versie));
+  }
+
+  @Post('besluiten/:id/terugsturen')
+  @HttpCode(200)
+  @ToegangInUseCase()
+  stuurTerug(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('id') id: unknown,
+    @Body() body: unknown,
+  ): Promise<{ readonly id: string }> {
+    const aanvraag = leesId(id);
+    const { versie, reden } = lees(terugstuurSchema, body);
+    return metHttpFout(() => this.besluiten.stuurTerug(gebruiker, aanvraag, versie, reden));
   }
 }

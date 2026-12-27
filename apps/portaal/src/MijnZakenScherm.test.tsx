@@ -6,6 +6,7 @@ import { bijstandsformulier, geenBijstandsformulier } from './voorbeelden/bijsta
 import {
   eigenBijstandsaanvragen,
   eigenBijstandsaanvragenDieWachten,
+  eigenBijstandsaanvragenMetBesluit,
   geenBijstandsaanvragen,
 } from './voorbeelden/eigen-bijstandsaanvragen';
 import { eigenMeldingen, geenMeldingen, metOudeMelding } from './voorbeelden/eigen-meldingen';
@@ -147,6 +148,17 @@ describe('bijzondere bijstand, op Mijn zaken (R-060 van inkomen)', () => {
 
     expect(await screen.findByText('nog niet bekend, de gemeente wacht op uw stukken')).toBeTruthy();
     expect(screen.queryByText('5 april 2027')).toBeNull();
+  });
+
+  it('na het besluit staat de dag van bekendmaken er, en geen uiterste dag meer (R-068)', async () => {
+    bff.routes[AANVRAGEN] = () => ({ status: 200, lichaam: eigenBijstandsaanvragenMetBesluit });
+    window.history.replaceState({}, '', '/');
+    render(<App />);
+
+    expect((await screen.findByText('Besluit bekendgemaakt op')).nextElementSibling?.textContent).toBe(
+      '24 februari 2027',
+    );
+    expect(screen.queryByText('Beslissing uiterlijk op')).toBeNull();
   });
 
   it('kan aanvragen in deze gemeente niet (meer), dan staan de eerdere aanvragen er nog wel', async () => {

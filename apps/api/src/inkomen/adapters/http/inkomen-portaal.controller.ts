@@ -11,6 +11,7 @@ import {
   type BijstandAangevraagd,
   type Formuliergegevens,
 } from '../../application/bijstand-aanvragen.js';
+import { BijstandInstemmen } from '../../application/bijstand-instemmen.js';
 import {
   type EigenBijstandsaanvraag,
   type EigenBijstandsaanvraagDetail,
@@ -56,6 +57,7 @@ export class InkomenPortaalController {
     @Inject(BijstandAanvragen) private readonly aanvragen: BijstandAanvragen,
     @Inject(InkomensdocumentToevoegen) private readonly documenten: InkomensdocumentToevoegen,
     @Inject(EigenBijstandsaanvragen) private readonly eigen: EigenBijstandsaanvragen,
+    @Inject(BijstandInstemmen) private readonly instemmen: BijstandInstemmen,
   ) {}
 
   /** De maand en de vermogensgrens voor het formulier; `formulier` is null als aanvragen in deze gemeente nu niet kan. */
@@ -111,5 +113,14 @@ export class InkomenPortaalController {
     if (!invoer.success) throw new BadRequestException('Ongeldig document');
     const { soort, inhoud, inzending } = invoer.data;
     return metHttpFout(() => this.documenten.voegToe(alsInwoner(gebruiker), id, soort, uitBase64(inhoud), inzending));
+  }
+
+  /** Later alsnog instemmen met berichten via het portaal (B-007 art. 2:8); 409 als dat al is gebeurd of het besluit er al is. */
+  @Post('aanvragen/:id/instemming')
+  @HttpCode(204)
+  @Rollen('inwoner')
+  stemIn(@HuidigeGebruiker() gebruiker: Gebruiker, @Param('id') waarde: unknown): Promise<void> {
+    const id = leesId(waarde);
+    return metHttpFout(() => this.instemmen.stemIn(alsInwoner(gebruiker), id));
   }
 }

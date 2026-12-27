@@ -6,7 +6,9 @@ import { BsnBestaatAl, type Personenopslag } from '../../personen/application/pe
 import type { Koppelgrond } from '../../personen/domain/koppelen.js';
 import type { Mediatype } from '../../documentinhoud/domain/inhoud.js';
 import type { Aanvulling } from '../domain/aanvulling.js';
+import type { Bekendmaking } from '../domain/bekendmaking.js';
 import type { Inkomensdocumentsoort } from '../domain/document.js';
+import type { VastgesteldBesluit } from '../domain/inkomensbesluit.js';
 import type { Inkomensfeit } from '../domain/inkomensfeit.js';
 import type { Parameterrij } from '../domain/parameters.js';
 import type { Rekeningnummer } from '../domain/rekeningnummer.js';
@@ -28,7 +30,7 @@ export interface NieuweInkomensaanvraag {
   readonly koppelherkomst: string;
   /** Leeg als de inwoner in de route past (R-062). */
   readonly buitenDeRoute: readonly RedenBuitenDeRoute[];
-  /** Wanneer de inwoner bij het aanvragen instemde met berichten via het portaal; anders null (B-007 art. 2:8). */
+  /** Wanneer de inwoner instemde met berichten via het portaal: bij het aanvragen, of later; anders null (B-007 art. 2:8). */
   readonly instemmingPortaalOp: string | null;
   /** De sleutel van de inzending uit het portaal (ADR-0046); zonder sleutel leeg. */
   readonly inzending?: string | undefined;
@@ -71,6 +73,12 @@ export interface Aanvullingenlezer {
   aanvullingen(aanvragen: readonly string[]): Promise<ReadonlyMap<string, Aanvulling>>;
 }
 
+/** Een besluit zoals de inwoner het kreeg (R-068). */
+export interface BekendgemaaktBesluit extends VastgesteldBesluit, Bekendmaking {
+  /** Het volgnummer in de reeks bij de aanvraag (ADR-0047). */
+  readonly volgnummer: number;
+}
+
 export interface Inkomensopslag extends Aanvullingenlezer {
   readonly personen: Personenopslag;
   /** Het team waar een aanvraag terechtkomt, of undefined als de gemeente het domein niet gebruikt. */
@@ -85,6 +93,14 @@ export interface Inkomensopslag extends Aanvullingenlezer {
   aanvraag(id: string): Promise<Inkomensaanvraag | undefined>;
   /** De aanvragen van deze persoon, nieuwste eerst. */
   aanvragenVan(persoon: string): Promise<readonly Inkomensaanvraag[]>;
+  /** De lock op één aanvraag, dezelfde als die van de medewerkers (LES-0015). */
+  vergrendelAanvraag(aanvraag: string): Promise<void>;
+  /** De inwoner stemt later alsnog in met berichten via het portaal; hoogstens één keer. */
+  voegInstemmingToe(aanvraag: string, tijdstip: string): Promise<void>;
+  /** Is er al een besluit vastgesteld, ook als het nog niet is bekendgemaakt? */
+  heeftBesluit(aanvraag: string): Promise<boolean>;
+  /** Per aanvraag de besluiten die zijn bekendgemaakt, op volgorde. */
+  bekendgemaakteBesluiten(aanvragen: readonly string[]): Promise<ReadonlyMap<string, readonly BekendgemaaktBesluit[]>>;
   /** Op volgorde van vastleggen. */
   feiten(aanvraag: string): Promise<readonly Inkomensfeit[]>;
   /** Op volgorde van vastleggen; het laatste geldt. */

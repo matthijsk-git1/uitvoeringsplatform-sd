@@ -10,6 +10,7 @@ import type { Aanvulverzoek, OntvangenStuk } from '../domain/aanvulling.js';
 import { centen } from '../domain/centen.js';
 import type { Beoordeling } from '../domain/beoordeling.js';
 import type { Inkomensdocumentsoort } from '../domain/document.js';
+import type { Ondertekening } from '../domain/inkomensbesluit.js';
 import type { VastgelegdFeit } from '../domain/inkomensfeit.js';
 import { rij, VLIETDORP } from '../domain/parameters.testhulp.js';
 import type { Parameterrij } from '../domain/parameters.js';
@@ -18,11 +19,18 @@ import type { NieuwInkomensbericht } from './inkomensbericht.js';
 import type { Inkomensaanvraag, Inkomensdocument } from './inkomensopslag.js';
 import type {
   AanvraagMetToewijzing,
+  Besluitconcept,
   BewaardeBerekening,
   EerdereMelding,
+  Inkomensaanbieding,
+  Inkomensterugsturing,
+  NieuwDraagkrachtverbruik,
+  NieuwInkomensbesluit,
+  NieuweBekendmaking,
   Inkomenswerkopslag,
   Inkomenswerktransacties,
   NieuweToewijzing,
+  Vastgelegd,
 } from './inkomenswerkopslag.js';
 
 const RAAD: Inkomensdocumentsoort = 'besluit van de Raad';
@@ -63,6 +71,16 @@ export class GeheugenInkomenswerk implements Inkomenswerktransacties {
   meldingen: (EerdereMelding & { aanvraag: string; volgnummer: number })[] = [];
   beoordelingen: { aanvraag: string; versie: number; beoordeling: Beoordeling; tijdstip: string; actor: string }[] = [];
   berekeningen: (BewaardeBerekening & { aanvraag: string; actor: string })[] = [];
+  concepten: (Vastgelegd & Besluitconcept)[] = [];
+  aanbiedingen: (Vastgelegd & Inkomensaanbieding)[] = [];
+  terugsturingen: (Vastgelegd & Inkomensterugsturing)[] = [];
+  besluiten: (Vastgelegd & NieuwInkomensbesluit)[] = [];
+  bekendmakingen: (Vastgelegd & NieuweBekendmaking)[] = [];
+  draagkracht: (Vastgelegd & NieuwDraagkrachtverbruik)[] = [];
+  /** Het laatste nummer uit de reeks; een mislukte transactie geeft het niet terug. */
+  kenmerknummer = 0;
+  /** Namens wie de gemeente over bijstand besluit; synthetisch. */
+  ondertekening: Ondertekening = { functie: 'teammanager Inkomen', mandaatbesluit: 'Mandaatbesluit Inkomen 2027' };
   aanvulverzoeken: { aanvraag: string; actor: string; verzoek: Aanvulverzoek }[] = [];
   ontvangsten: (OntvangenStuk & { aanvraag: string; actor: string })[] = [];
   berichten: NieuwInkomensbericht[] = [];
@@ -86,6 +104,12 @@ export class GeheugenInkomenswerk implements Inkomenswerktransacties {
       meldingen: [...this.meldingen],
       beoordelingen: [...this.beoordelingen],
       berekeningen: [...this.berekeningen],
+      concepten: [...this.concepten],
+      aanbiedingen: [...this.aanbiedingen],
+      terugsturingen: [...this.terugsturingen],
+      besluiten: [...this.besluiten],
+      bekendmakingen: [...this.bekendmakingen],
+      draagkracht: [...this.draagkracht],
       aanvulverzoeken: [...this.aanvulverzoeken],
       ontvangsten: [...this.ontvangsten],
       berichten: [...this.berichten],
@@ -149,6 +173,12 @@ export class GeheugenInkomenswerk implements Inkomenswerktransacties {
         });
     return {
       vergrendelTeam: (team) => vergrendel(`team ${team}`),
+      vergrendelInwoner: async (persoon) => {
+        // Andersom kan een deadlock geven (ADR-0048).
+        if (alles().some((a) => sloten.has(a.id)))
+          throw new Error('de lock op de inwoner komt vóór die op een aanvraag');
+        await vergrendel(`inwoner ${persoon}`);
+      },
       vergrendelAanvraag: vergrendel,
       aanvraag: async (id) => alles().find((a) => a.id === id),
       aanvragenBij: async (consulent) => alles().filter((a) => a.toewijzing?.consulent === consulent),
@@ -203,6 +233,85 @@ export class GeheugenInkomenswerk implements Inkomenswerktransacties {
       voegBerekeningToe: async (vastgelegd, berekening) => {
         eis(vastgelegd.aanvraag);
         this.berekeningen.push({ ...vastgelegd, ...berekening });
+      },
+      draagkrachtperioden: async (persoon) => {
+        const vanHaar = this.draagkracht.filter((d) => d.persoon === persoon);
+        return [...new Set(vanHaar.map((d) => d.periode.begin))].map((begin) => {
+          const bij = vanHaar.filter((d) => d.periode.begin === begin);
+          const laatste = bij.flatMap((d) => d.vaststelling ?? []).at(-1);
+          const einde = bij[0]?.periode.einde;
+          if (laatste === undefined || einde === undefined) throw new Error('een periode zonder vaststelling');
+          return {
+            begin,
+            einde,
+            vaststelling: laatste.volgnummer,
+            bedrag: laatste.bedrag,
+            verbruik: bij.flatMap(({ aanvraag, eigenKosten, andereKosten }) => [
+              { aanvraag, bedrag: eigenKosten, herkomst: null },
+              ...andereKosten.map((k) => ({ aanvraag, ...k })),
+            ]),
+          };
+        });
+      },
+      voegDraagkrachtverbruikToe: async (verbruik) => {
+        eis(`inwoner ${verbruik.persoon}`);
+        eis(verbruik.aanvraag);
+        this.draagkracht.push(verbruik);
+      },
+      ondertekening: async () => this.ondertekening,
+      besluitstukken: async (aanvraag, volgnummer) => {
+        const bij = (b: { aanvraag: string; volgnummer: number }) =>
+          b.aanvraag === aanvraag && b.volgnummer === volgnummer;
+        const concepten = this.concepten.filter(bij);
+        const aanbiedingen = this.aanbiedingen.filter(bij);
+        const concept = concepten.at(-1);
+        return {
+          concept,
+          aanbieding: aanbiedingen.find((a) => a.versie === concept?.versie),
+          ooitAangeboden: aanbiedingen.length > 0,
+          terugsturing: this.terugsturingen.filter(bij).find((t) => t.versie === concept?.versie),
+          besluit: this.besluiten.find(bij)?.besluit,
+          bekendmaking: this.bekendmakingen
+            .filter(bij)
+            .map(({ kanaal, bekendgemaaktOp, bezwaarTot }) => ({ kanaal, bekendgemaaktOp, bezwaarTot }))[0],
+          voorbereiders: [
+            ...new Set(
+              [
+                ...[...this.beoordelingen, ...this.berekeningen].filter((v) => v.aanvraag === aanvraag),
+                ...concepten,
+                ...aanbiedingen,
+              ].map((v) => v.actor),
+            ),
+          ],
+        };
+      },
+      voegBesluitconceptToe: async (concept) => {
+        eis(concept.aanvraag);
+        this.concepten.push(concept);
+      },
+      voegInkomensaanbiedingToe: async (aanbieding) => {
+        eis(aanbieding.aanvraag);
+        this.aanbiedingen.push(aanbieding);
+      },
+      aanvragenMetAanbieding: async (volgnummer) =>
+        alles().filter(
+          (a) =>
+            this.aanbiedingen.some((b) => b.aanvraag === a.id && b.volgnummer === volgnummer) &&
+            !this.besluiten.some((b) => b.aanvraag === a.id && b.volgnummer === volgnummer),
+        ),
+      heeftBesluit: async (aanvraag) => this.besluiten.some((b) => b.aanvraag === aanvraag),
+      volgendKenmerknummer: async () => ++this.kenmerknummer,
+      voegInkomensbesluitToe: async (besluit) => {
+        eis(besluit.aanvraag);
+        this.besluiten.push(besluit);
+      },
+      voegBekendmakingToe: async (bekendmaking) => {
+        eis(bekendmaking.aanvraag);
+        this.bekendmakingen.push(bekendmaking);
+      },
+      voegInkomensterugsturingToe: async (terugsturing) => {
+        eis(terugsturing.aanvraag);
+        this.terugsturingen.push(terugsturing);
       },
       aanvullingen: async (ids) =>
         new Map(

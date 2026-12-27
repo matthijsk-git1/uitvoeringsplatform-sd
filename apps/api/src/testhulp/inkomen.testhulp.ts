@@ -13,7 +13,14 @@ export async function zetInkomensteam(beheer: Kysely<Schema>): Promise<void> {
     .values({ id: TESTTEAM_INKOMEN, naam: 'Team Inkomen', domein: 'inkomen' })
     .onConflict((c) => c.column('id').doNothing())
     .execute();
-  await beheer.updateTable('gemeente_instelling').set({ inkomensteam: TESTTEAM_INKOMEN }).execute();
+  await beheer
+    .updateTable('gemeente_instelling')
+    .set({
+      inkomensteam: TESTTEAM_INKOMEN,
+      inkomen_functie: 'teammanager Inkomen',
+      inkomen_mandaatbesluit: 'Mandaatbesluit Inkomen 2027 (synthetisch)',
+    })
+    .execute();
 }
 
 /** De vermogensgrens van B-076 voor de eerste helft van 2027, als het commando `normen` nog niet draaide. */
@@ -58,18 +65,27 @@ async function zetParameter(beheer: Kysely<Schema>, naam: Parameternaam, waarde:
 export async function zetBijstandsaanvraagKlaar(
   trx: Transaction<Schema>,
   run: string,
+  /** Een volgende aanvraag van dezelfde inwoner, in hetzelfde team. */
+  volgende?: { readonly team: string; readonly persoon: string; readonly dag: string },
 ): Promise<{ readonly team: string; readonly aanvraag: string; readonly persoon: string }> {
-  const [team, aanvraag, persoon, herkomst] = [`inkomen-${run}`, `IA-${run}`, `nora-${run}`, `h-${run}`];
-  await trx
-    .insertInto('team')
-    .values({ id: team, naam: `Proef Inkomen ${run}`, domein: 'inkomen' })
-    .execute();
+  const [aanvraag, herkomst] = [`IA-${run}`, `h-${run}`];
+  const team = volgende?.team ?? `inkomen-${run}`;
+  const persoon = volgende?.persoon ?? `nora-${run}`;
+  const dag = volgende?.dag ?? '2027-02-08';
+  if (volgende === undefined) {
+    await trx
+      .insertInto('team')
+      .values({ id: team, naam: `Proef Inkomen ${run}`, domein: 'inkomen' })
+      .execute();
+  }
   /* eslint-disable no-restricted-syntax -- testgegevens als beheerrol; de poort Personenopslag is voor de API zelf */
   await sql`insert into herkomst (id, soort) values (${herkomst}, 'brp')`.execute(trx);
-  await sql`insert into persoon (id, voornamen, achternaam, geboortedatum, gegevens_herkomst)
-    values (${persoon}, 'Nora', 'Synthetisch', '1992-06-15', ${herkomst})`.execute(trx);
+  if (volgende === undefined) {
+    await sql`insert into persoon (id, voornamen, achternaam, geboortedatum, gegevens_herkomst)
+      values (${persoon}, 'Nora', 'Synthetisch', '1992-06-15', ${herkomst})`.execute(trx);
+  }
   /* eslint-enable no-restricted-syntax */
-  const ontvangen_op = '2027-02-08T09:15:00Z';
+  const ontvangen_op = `${dag}T09:15:00Z`;
   await trx
     .insertInto('inkomensaanvraag')
     .values({
@@ -78,7 +94,7 @@ export async function zetBijstandsaanvraagKlaar(
       weg: 'portaal',
       kostensoort: 'eigen bijdrage rechtsbijstand',
       ontvangen_op,
-      datum_van_ontvangst: '2027-02-08',
+      datum_van_ontvangst: dag,
       persoon,
       koppelgrond: 'gelijk BSN',
       koppelherkomst: herkomst,
@@ -88,7 +104,7 @@ export async function zetBijstandsaanvraagKlaar(
     .execute();
   const vastgelegd = {
     aanvraag,
-    bekend_op: '2027-02-08',
+    bekend_op: dag,
     vervangt: null,
     herkomst: 'inwoner',
     vastgelegd_door: persoon,
@@ -99,8 +115,8 @@ export async function zetBijstandsaanvraagKlaar(
     .insertInto('inkomensfeit')
     .values([
       { ...vastgelegd, ...leeg, volgnummer: 1, soort: 'inkomen', bedrag: 144_805, geldt_vanaf: '2027-01-01' },
-      { ...vastgelegd, ...leeg, volgnummer: 2, soort: 'vermogen', getoonde_grens: 826_500, geldt_vanaf: '2027-02-08' },
-      { ...vastgelegd, ...leeg, volgnummer: 3, soort: 'leefvorm', leefvorm: 'alleen', geldt_vanaf: '2027-02-08' },
+      { ...vastgelegd, ...leeg, volgnummer: 2, soort: 'vermogen', getoonde_grens: 826_500, geldt_vanaf: dag },
+      { ...vastgelegd, ...leeg, volgnummer: 3, soort: 'leefvorm', leefvorm: 'alleen', geldt_vanaf: dag },
     ])
     .execute();
   await trx
@@ -122,12 +138,91 @@ export async function zetBijstandsaanvraagKlaar(
   return { team, aanvraag, persoon };
 }
 
+/** Wanneer het besluit van `zetInkomensbesluit` is vastgesteld: 22 februari 2027. */
+export const BESLOTEN_OP = '2027-02-22T10:00:00Z';
+
+/** Een aanvraag met een berekening en een vastgestelde afwijzing. */
+export async function zetInkomensbesluit(trx: Transaction<Schema>, aanvraag: string): Promise<void> {
+  const vast = { aanvraag, actor: 'u-ivo', tijdstip: BESLOTEN_OP };
+  await trx
+    .insertInto('inkomensbeoordeling')
+    .values({
+      ...vast,
+      versie: 1,
+      kosten_toelichting: '',
+      noodzaak_toelichting: '',
+      omstandigheden_toelichting: '',
+      uitzondering_toelichting: '',
+    })
+    .execute();
+  await trx
+    .insertInto('inkomensberekening')
+    .values({
+      ...vast,
+      volgnummer: 1,
+      regels: '2027-01-01, uitgave 1',
+      eerdere_kosten: null,
+      eerdere_kosten_herkomst: null,
+      uit_vermogen: 0,
+      vrijgesteld_inkomen_tienduizendsten: 0,
+      inkomen_daarboven_tienduizendsten: 0,
+      uit_inkomen_voor_afronden: '37404',
+      uit_inkomen: 37_404,
+      draagkracht: 37_404,
+      draagkracht_nog_over: 37_404,
+      zelf_te_dragen: 10_500,
+      bijstand: 0,
+      drempel: 'niet toegepast',
+      drempelbedrag: null,
+    })
+    .execute();
+  const versie = { ...vast, volgnummer: 1, versie: 1 };
+  await trx
+    .insertInto('inkomensbesluitconcept')
+    .values({
+      ...versie,
+      soort: 'afwijzing',
+      bedrag: null,
+      grond: 'draagkracht',
+      beoordeling: 1,
+      berekening: 1,
+      feit: 3,
+      weigert_om_drempel: null,
+      afwijking_reden: null,
+      motivering: 'Synthetisch',
+    })
+    .execute();
+  await trx
+    .insertInto('inkomensaanbieding')
+    .values({ ...versie, functie: 'Synthetisch', mandaatbesluit: 'Synthetisch' })
+    .execute();
+  await trx
+    .insertInto('inkomensbesluit')
+    .values({
+      aanvraag,
+      volgnummer: 1,
+      vorig: null,
+      versie: 1,
+      soort: 'afwijzing',
+      bedrag: null,
+      // Een nummer dat de reeks niet geeft.
+      kenmerk: `B-1999-${String(Math.trunc(Math.random() * 1e12)).padStart(12, '0')}`,
+      dagtekening: '2027-02-22',
+      tekst: '{}',
+      vastgesteld_door: 'u-ines',
+      vastgesteld_op: BESLOTEN_OP,
+      programmaversie: 'proef',
+      rol: 'inkomensbesluitvormer',
+    })
+    .execute();
+}
+
 /**
  * Alleen in een transactie die teruggaat: een migratie onder die van Inkomen kan pas terug als er niets van Inkomen meer is, ook geen team en geen
  * auditregel.
  */
 export async function maakInkomenLeeg(trx: Transaction<Schema>): Promise<void> {
-  await sql`truncate inkomensaanvraag cascade`.execute(trx);
+  await sql`truncate inkomensaanvraag, draagkrachtperiode cascade`.execute(trx);
   await trx.updateTable('gemeente_instelling').set({ inkomensteam: null }).execute();
   await sql`delete from teamlid where team in (select id from team where domein = 'inkomen')`.execute(trx);
   await sql`delete from team where domein = 'inkomen'`.execute(trx);

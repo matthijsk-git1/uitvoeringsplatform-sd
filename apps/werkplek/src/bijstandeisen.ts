@@ -56,6 +56,12 @@ const VELDFOUTEN: Readonly<Record<string, Veldfout>> = {
     tekst: 'Vul de eerdere noodzakelijke kosten in. Vul 0 in als die er niet zijn.',
   },
   'eerdere kosten niet nodig': { veld: 'eerdere', tekst: 'De eerdere kosten zijn hier niet nodig. Reken opnieuw.' },
+  'draagkracht wordt niet lager': {
+    veld: 'verlaging',
+    tekst: 'Met deze gegevens wordt de draagkracht niet lager. Maak dit veld leeg.',
+  },
+  'verlaging zonder reden': { veld: 'verlaging', tekst: 'Schrijf waarom de draagkracht omlaag gaat.' },
+  'reden voor verlaging te lang': { veld: 'verlaging', tekst: 'Deze tekst is te lang.' },
   // Om stukken vragen (R-063).
   'geen stuk gekozen': { veld: 'stukken', tekst: 'Kies minstens één stuk.' },
   'stuk dubbel': { veld: 'stukken', tekst: 'Kies elk stuk één keer.' },
@@ -64,6 +70,35 @@ const VELDFOUTEN: Readonly<Record<string, Veldfout>> = {
   'uiterste dag te ver weg': { veld: 'uiterlijk', tekst: 'Kies een dag binnen acht weken.' },
   'stuk niet gevraagd': { veld: 'datum', tekst: 'Om dit stuk is niet gevraagd. Vernieuw de pagina.' },
   'ontvangen vóór de vraag': { veld: 'datum', tekst: 'Deze dag ligt vóór de vraag om stukken.' },
+  // Het besluit voorbereiden (R-068).
+  onvolledig: { veld: 'aanbieden', tekst: 'Er ontbreekt nog iets aan het besluit.' },
+  'gemeente niet ingesteld': {
+    veld: 'aanbieden',
+    tekst: 'De functie of het mandaatbesluit voor de ondertekening ontbreekt. Neem contact op met beheer.',
+  },
+  'eigen zaak': { veld: 'aanbieden', tekst: 'Je werkte zelf aan deze aanvraag. Een ander stelt het besluit vast.' },
+  // Het besluit versturen (R-068).
+  'verzenddag is geen datum': { veld: 'verzenddag', tekst: 'Vul de dag in waarop de brief op de post ging.' },
+  'verzenddag in de toekomst': {
+    veld: 'verzenddag',
+    tekst: 'De dag ligt in de toekomst. Leg de verzending pas vast als de brief op de post is.',
+  },
+  'verzenddag voor het vaststellen': {
+    veld: 'verzenddag',
+    tekst: 'Op die dag was het besluit nog niet vastgesteld.',
+  },
+  'motivering te lang': { veld: 'motivering', tekst: 'Deze motivering is te lang.' },
+  'geen keuze over het drempelbedrag nodig': {
+    veld: 'drempel',
+    tekst: 'Over het drempelbedrag valt hier niets te kiezen. Vernieuw de pagina.',
+  },
+  'afwijken past niet': { veld: 'afwijkbedrag', tekst: 'Bij dit besluit kun je geen ander bedrag toekennen.' },
+  'afwijkend bedrag past niet': {
+    veld: 'afwijkbedrag',
+    tekst: 'Kies een bedrag dat hoger is dan berekend, en niet hoger dan de noodzakelijke kosten.',
+  },
+  'afwijken zonder reden': { veld: 'afwijkreden', tekst: 'Schrijf waarom de gemeente hier meer toekent.' },
+  'reden voor afwijken te lang': { veld: 'afwijkreden', tekst: 'Deze tekst is te lang.' },
 };
 
 const STAND_PAST_NIET: Readonly<Record<string, string>> = {
@@ -76,7 +111,19 @@ const STAND_PAST_NIET: Readonly<Record<string, string>> = {
     'Beantwoord eerst alle vragen van de beoordeling met ja en neem het besluit van de Raad over.',
   'berekening veranderd': 'Er is intussen een andere berekening vastgelegd. Vernieuw de pagina.',
   'uitkomst veranderd': 'Er komt nu een ander bedrag uit. Reken opnieuw en kijk wat er staat.',
+  'draagkracht veranderd': 'Een ander besluit verbruikte intussen draagkracht van deze inwoner. Reken opnieuw.',
   'aanvulling al gevraagd': 'Er is al om stukken gevraagd. Dat kan één keer.',
+  'besluit veranderd': 'Het besluit is intussen in een ander scherm opgeslagen. Vernieuw de pagina.',
+  'onderbouwing veranderd':
+    'De beoordeling, de berekening of een gegeven is intussen veranderd. Vernieuw de pagina en kijk het besluit na.',
+  'inrichting veranderd':
+    'De gemeente veranderde de ondertekening van besluiten. De consulent biedt het besluit opnieuw aan.',
+  teruggestuurd: 'Het besluit is al teruggestuurd naar de consulent.',
+  'besluit vastgesteld': 'Het besluit is al vastgesteld.',
+  'nog niet vastgesteld': 'Het besluit is nog niet vastgesteld. Daarna kan de brief op de post.',
+  'al bekendgemaakt': 'Het besluit is al bekendgemaakt.',
+  'berekening nodig': 'Leg eerst een berekening vast.',
+  'berekening verouderd': 'De berekening is verouderd. Reken opnieuw en leg de nieuwe vast.',
   'feiten ontbreken': 'Er ontbreken gegevens. Reken opnieuw om te zien welke.',
   'parameters ontbreken': 'Er ontbreken bedragen of regels van de gemeente. Reken opnieuw om te zien welke.',
   'eigen drempelbedrag te hoog': 'Het drempelbedrag van de gemeente klopt niet. Neem contact op met beheer.',

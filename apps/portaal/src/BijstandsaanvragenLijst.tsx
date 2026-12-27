@@ -54,8 +54,8 @@ export function BijstandsaanvragenLijst() {
               <dl className="uitvoeringsplatform-gegevens">
                 <dt>Zaaknummer</dt>
                 <dd>{a.zaaknummer}</dd>
-                <dt>Beslissing uiterlijk op</dt>
-                <dd>{beslissingUiterlijk(a.beslissing)}</dd>
+                <dt>{a.beslotenOp === null ? 'Beslissing uiterlijk op' : 'Besluit bekendgemaakt op'}</dt>
+                <dd>{a.beslotenOp === null ? beslissingUiterlijk(a.beslissing) : datum(a.beslotenOp)}</dd>
               </dl>
             </li>
           ))}

@@ -413,6 +413,8 @@ const eigenBijstandsaanvraagSchema = bijstandsbevestigingSchema.extend({
   zaaknummer: zaaknummerSchema,
   /** `staatStil`: de gemeente wacht op stukken, en de einddatum is dan nog niet bekend (R-061). */
   beslissing: termijnSchema.extend({ staatStil: z.boolean() }),
+  /** De dag waarop het laatste besluit is bekendgemaakt (R-068); null zolang dat er niet is. */
+  beslotenOp: z.string().nullable(),
 });
 export const eigenBijstandsaanvragenSchema = z.array(eigenBijstandsaanvraagSchema);
 const bijstandsdocumentsoortSchema = z.enum(['besluit van de Raad', 'bewijs van inkomen', 'nota van de advocaat']);
@@ -421,6 +423,23 @@ export const bijstandsdocumentSchema = z.object({
   id: z.string(),
   soort: bijstandsdocumentsoortSchema,
   toegevoegdOp: z.string(),
+});
+/** Een bekendgemaakt besluit (R-068): de tekst uit de API, met de berekening in stappen. */
+export const bijstandsbesluittekstSchema = z.object({
+  volgnummer: z.number().int().positive(),
+  kenmerk: z.string(),
+  dagtekening: z.string(),
+  besluit: z.string(),
+  motivering: z.string(),
+  /** Waarom de gemeente van haar eigen regels afwijkt, of null. */
+  afwijking: z.string().nullable(),
+  berekening: z.array(z.object({ stap: z.string(), uitkomst: z.string() })),
+  uitleg: z.array(z.string()),
+  wettelijkVoorschrift: z.string(),
+  rechtsmiddelen: z.string(),
+  bezwaarTot: z.string(),
+  namens: z.string(),
+  mandaatbesluit: z.string(),
 });
 export const bijstandsaanvraagSchema = eigenBijstandsaanvraagSchema.extend({
   leefvorm: z.enum(LEEFVORMEN),
@@ -431,6 +450,8 @@ export const bijstandsaanvraagSchema = eigenBijstandsaanvraagSchema.extend({
   vermogen: centenSchema.nullable(),
   rekeningnummer: z.string(),
   instemmingPortaal: z.boolean(),
+  /** Kan de inwoner nog alsnog instemmen? Tot het besluit is vastgesteld. */
+  kanNogInstemmen: z.boolean(),
   documenten: z.array(bijstandsdocumentSchema),
   /** Waar de gemeente om vroeg (R-063); null als ze nergens om vroeg. */
   aanvulling: z
@@ -441,6 +462,10 @@ export const bijstandsaanvraagSchema = eigenBijstandsaanvraagSchema.extend({
       ),
     })
     .nullable(),
+  /** De bekendgemaakte besluiten, op volgorde; ook als het per post kwam. */
+  besluiten: z.array(
+    bijstandsbesluittekstSchema.extend({ kanaal: z.enum(['portaal', 'post']), bekendgemaaktOp: z.string() }),
+  ),
 });
 const bijstandsberichtBasis = {
   domein: z.literal('inkomen'),
@@ -450,7 +475,7 @@ const bijstandsberichtBasis = {
 };
 const bijstandsberichtInDeLijstSchema = z.object({
   ...bijstandsberichtBasis,
-  soort: z.enum(['ontvangstbevestiging', 'aanvulling gevraagd']),
+  soort: z.enum(['ontvangstbevestiging', 'aanvulling gevraagd', 'besluit']),
 });
 const bijstandsberichtSchema = z.discriminatedUnion('soort', [
   z.object({
@@ -468,6 +493,7 @@ const bijstandsberichtSchema = z.discriminatedUnion('soort', [
       uitleg: z.array(z.string()),
     }),
   }),
+  z.object({ ...bijstandsberichtBasis, soort: z.literal('besluit'), inhoud: bijstandsbesluittekstSchema }),
 ]);
 const berichtInDeLijstSchema = z.union([
   wmoBerichtInDeLijstSchema,
@@ -512,6 +538,7 @@ export type Bijstandsformulier = NonNullable<z.infer<typeof bijstandsformulierSc
 export type BijstandAangevraagd = z.infer<typeof bijstandAangevraagdSchema>;
 export type EigenBijstandsaanvraag = z.infer<typeof eigenBijstandsaanvraagSchema>;
 export type Bijstandsaanvraag = z.infer<typeof bijstandsaanvraagSchema>;
+export type Bijstandsbesluittekst = z.infer<typeof bijstandsbesluittekstSchema>;
 export type Bijstandsdocument = z.infer<typeof bijstandsdocumentSchema>;
 export type Bijstandsbericht = z.infer<typeof bijstandsberichtSchema>;
 
@@ -643,6 +670,10 @@ export const stemInVoorWmo = (melding: string): Promise<void> =>
 /** Voor de berichten over deze ene aanvraag jeugdhulp (R-037). */
 export const stemInVoorJeugd = (aanvraag: string): Promise<void> =>
   stemIn(`/api/portaal/jeugd/aanvragen/${encodeURIComponent(aanvraag)}`);
+
+/** Hetzelfde bij een aanvraag voor bijzondere bijstand (R-060 van inkomen). */
+export const stemInVoorBijstand = (aanvraag: string): Promise<void> =>
+  stemIn(`/api/portaal/inkomen/aanvragen/${encodeURIComponent(aanvraag)}`);
 
 /** Het verslag van een eigen melding; undefined als er nog geen verstrekt verslag is of het niet van jou is (404). */
 export async function haalEigenVerslag(id: string): Promise<EigenVerslag | undefined> {

@@ -3,7 +3,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
 import { gebruikNepBff, ok, type Route } from './test/nep-bff';
 import { berekeningBijAanvraagSchema } from './bff/bijstandsbeoordeling';
-import { nogGeenBerekening, vastgelegdeBerekening, verouderdeBerekening } from './voorbeelden/berekening-bij-aanvraag';
+import {
+  draagkrachtVeranderd,
+  nogGeenBerekening,
+  vastgelegdeBerekening,
+  verouderdeBerekening,
+} from './voorbeelden/berekening-bij-aanvraag';
 import { aanvullingCompleet, aanvullingPerPost, aanvullingWacht } from './voorbeelden/bijstandsaanvulling';
 import {
   beoordelingAfwijzen,
@@ -27,8 +32,10 @@ import {
   proefAllesZelfDragen,
   proefDeelZelfDragen,
   proefEerdereKostenNodig,
+  proefLopendePeriode,
   proefMetAndereKosten,
   proefOnderDeDrempel,
+  proefOpVerzoekVerlaagd,
   proefZonderParameters,
 } from './voorbeelden/proefberekening';
 
@@ -343,7 +350,9 @@ describe('de berekening (R-065 tot en met R-067)', () => {
 
     klik('Deze berekening vastleggen');
     expect(await screen.findByText('De berekening is vastgelegd als nummer 1.')).toBeTruthy();
-    expect(lichamen(VASTLEGGEN)).toEqual([{ andereKosten: [], eerdereKosten: null, gezien: 0, bijstand: 4_996 }]);
+    expect(lichamen(VASTLEGGEN)).toEqual([
+      { andereKosten: [], eerdereKosten: null, verlaging: null, gezien: 0, bijstand: 4_996 },
+    ]);
     expect(screen.queryByRole('region', { name: 'Proefberekening' })).toBeNull();
   });
 
@@ -367,6 +376,7 @@ describe('de berekening (R-065 tot en met R-067)', () => {
     expect(lichamen(PROEF)[1]).toEqual({
       andereKosten: [{ bedrag: 7_404, herkomst: 'nota van een bril' }],
       eerdereKosten: null,
+      verlaging: null,
     });
   });
 
@@ -400,7 +410,9 @@ describe('de berekening (R-065 tot en met R-067)', () => {
     wachtend[1]?.();
     expect(await screen.findByText('De berekening is vastgelegd als nummer 1.')).toBeTruthy();
     const kosten = [{ bedrag: 1_000, herkomst: 'Nota' }];
-    expect(lichamen(VASTLEGGEN)).toEqual([{ andereKosten: kosten, eerdereKosten: null, gezien: 0, bijstand: 4_996 }]);
+    expect(lichamen(VASTLEGGEN)).toEqual([
+      { andereKosten: kosten, eerdereKosten: null, verlaging: null, gezien: 0, bijstand: 4_996 },
+    ]);
   });
 
   it('V-I5: onder de drempel vraagt het scherm eerst de eerdere kosten; weigeren kan, en hoeft niet', async () => {
@@ -418,7 +430,41 @@ describe('de berekening (R-065 tot en met R-067)', () => {
     expect(lichamen(PROEF)[1]).toEqual({
       andereKosten: [],
       eerdereKosten: { bedrag: 5_000, herkomst: 'nota van een verhuizing' },
+      verlaging: null,
     });
+  });
+
+  it('V-I22: loopt er een draagkrachtperiode, dan telt wat daarvan over is; op verzoek de lagere draagkracht van nu', async () => {
+    bff.routes[PROEF] = ok(proefLopendePeriode);
+    await rekenen();
+    const proef = within(await screen.findByRole('region', { name: 'Proefberekening' }));
+    const rij = (naam: string | RegExp) =>
+      proef.getByText(naam, { selector: 'dt' }).nextElementSibling?.textContent?.replace(/\s/g, ' ');
+    expect(rij('Draagkracht met de gegevens van nu')).toBe('€ 374,04');
+    expect(rij(/^Draagkracht van 1 januari 2027 tot en met 31 december 2027, vastgesteld bij een eerder/)).toBe(
+      '€ 600,00',
+    );
+    expect(rij('Al verbruikt door eerdere besluiten')).toBe('€ 424,00');
+    expect(rij('Draagkracht die nog over is')).toBe('€ 176,00');
+
+    bff.routes[PROEF] = ok(proefOpVerzoekVerlaagd);
+    vul(formulier('Rekenen'), 'Waarom vraagt de inwoner om een lagere draagkracht?', 'Verdient minder sinds januari ');
+    expect(screen.queryByRole('region', { name: 'Proefberekening' })).toBeNull();
+    klik('Rekenen');
+    expect(await screen.findByText('Op verzoek verlaagd: Verdient minder sinds januari')).toBeTruthy();
+    expect(lichamen(PROEF)).toEqual([
+      { andereKosten: [], eerdereKosten: null, verlaging: null },
+      { andereKosten: [], eerdereKosten: null, verlaging: 'Verdient minder sinds januari' },
+    ]);
+  });
+
+  it('V-I22: een ander besluit verbruikte daarna draagkracht: het scherm zegt hoeveel er nog over is, en waar het bleef', async () => {
+    bff.routes[BEREKENING] = ok(draagkrachtVeranderd);
+    open('/berekening');
+    expect(await screen.findByText(/verbruikte een ander besluit draagkracht.*nog €\s50,00 over/)).toBeTruthy();
+    const [eigen, ander] = screen.getAllByRole('link', { name: 'aanvraag 2027-000003' });
+    expect(eigen?.getAttribute('href')).toBe('/bijstand/aanvragen/IA-3');
+    expect(ander?.closest('li')?.textContent).toMatch(/74,00 bij aanvraag 2027-000003: nota van een bril/);
   });
 
   it('een draagkracht boven de kosten: een voorstel om af te wijzen vanwege de draagkracht', async () => {

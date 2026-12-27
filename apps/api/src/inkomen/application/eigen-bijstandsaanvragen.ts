@@ -8,7 +8,7 @@ import { type Aanvulling, type Beslissing, beslissingOver, standVanDeAanvulling 
 import type { Inkomensdocumentsoort } from '../domain/document.js';
 import { MEDEWERKER_BEHANDELT } from '../domain/ontvangstbevestiging.js';
 import { auditregelVanAanvrager, eisAanvrager, InkomensaanvraagNietGevonden, persoonVan } from './aanvrager.js';
-import type { Inkomensaanvraag, Inkomenstransacties } from './inkomensopslag.js';
+import type { BekendgemaaktBesluit, Inkomensaanvraag, Inkomenstransacties } from './inkomensopslag.js';
 
 // R-060 tot en met R-062 en R-072 De eigen aanvragen bijzondere bijstand van een inwoner (docs/context/inkomen/regels.md). Alleen wie aanvroeg,
 // ziet de aanvraag. Een nummer dat niet bestaat en een nummer van een ander geven hetzelfde antwoord, met een auditregel.
@@ -24,6 +24,8 @@ export interface EigenBijstandsaanvraag {
   readonly beslissing: Beslissing;
   /** Alleen als de aanvraag buiten de route valt (V-I16); zonder de reden. */
   readonly behandeling: { readonly uitleg: string } | null;
+  /** De dag waarop het laatste besluit is bekendgemaakt; null zolang dat er niet is. */
+  readonly beslotenOp: Kalenderdatum | null;
 }
 
 export interface EigenDocument {
@@ -49,10 +51,14 @@ export interface GevraagdeAanvulling {
 export interface EigenBijstandsaanvraagDetail extends EigenBijstandsaanvraag, Antwoorden {
   readonly rekeningnummer: string;
   readonly instemmingPortaal: boolean;
+  /** Tot het besluit is vastgesteld (R-060). */
+  readonly kanNogInstemmen: boolean;
   /** Wat de inwoner toevoegde, zonder de inhoud. */
   readonly documenten: readonly EigenDocument[];
   /** Null als de gemeente nergens om vroeg. */
   readonly aanvulling: GevraagdeAanvulling | null;
+  /** De bekendgemaakte besluiten met de berekening, op volgorde (R-068). Ook als het besluit per post kwam. */
+  readonly besluiten: readonly BekendgemaaktBesluit[];
 }
 
 export const EIGEN_BIJSTANDSAANVRAAG_VELDEN = [
@@ -61,6 +67,7 @@ export const EIGEN_BIJSTANDSAANVRAAG_VELDEN = [
   'datumVanOntvangst',
   'beslissing',
   'behandeling',
+  'beslotenOp',
   'leefvorm',
   'maandinkomen',
   'inkomensmaand',
@@ -68,13 +75,16 @@ export const EIGEN_BIJSTANDSAANVRAAG_VELDEN = [
   'vermogen',
   'rekeningnummer',
   'instemmingPortaal',
+  'kanNogInstemmen',
   'documenten',
   'aanvulling',
+  'besluiten',
 ] as const satisfies readonly (keyof EigenBijstandsaanvraagDetail)[];
 
 function kort(
   { id, zaaknummer, datumVanOntvangst, buitenDeRoute }: Inkomensaanvraag,
   aanvulling: Aanvulling | undefined,
+  besluiten: readonly BekendgemaaktBesluit[] | undefined,
   vandaag: Kalenderdatum,
 ): EigenBijstandsaanvraag {
   return {
@@ -83,6 +93,7 @@ function kort(
     datumVanOntvangst,
     beslissing: beslissingOver(datumVanOntvangst, aanvulling, vandaag),
     behandeling: buitenDeRoute.length === 0 ? null : { uitleg: MEDEWERKER_BEHANDELT },
+    beslotenOp: besluiten?.at(-1)?.bekendgemaaktOp ?? null,
   };
 }
 
@@ -117,9 +128,11 @@ export class EigenBijstandsaanvragen {
           auditregelVanAanvrager(inwoner, persoon, { handeling: 'raadplegen', doel: DOEL, aanvraag: id }),
         );
       }
-      const aanvullingen = await opslag.aanvullingen(aanvragen.map((a) => a.id));
+      const nummers = aanvragen.map((a) => a.id);
+      const aanvullingen = await opslag.aanvullingen(nummers);
+      const besluiten = await opslag.bekendgemaakteBesluiten(nummers);
       const vandaag = dagInNederland(this.nu());
-      return aanvragen.map((a) => kort(a, aanvullingen.get(a.id), vandaag));
+      return aanvragen.map((a) => kort(a, aanvullingen.get(a.id), besluiten.get(a.id), vandaag));
     });
   }
 
@@ -140,18 +153,21 @@ export class EigenBijstandsaanvragen {
       const [rekeningnummer] = (await opslag.rekeningnummers(id)).slice(-1);
       if (rekeningnummer === undefined) throw new Error('Bij de aanvraag ontbreekt een rekeningnummer');
       const aanvulling = (await opslag.aanvullingen([id])).get(id);
+      const besluiten = (await opslag.bekendgemaakteBesluiten([id])).get(id) ?? [];
       const vandaag = dagInNederland(this.nu());
       return {
-        ...kort(aanvraag, aanvulling, vandaag),
+        ...kort(aanvraag, aanvulling, besluiten, vandaag),
         ...antwoordenUit(await opslag.feiten(id)),
         rekeningnummer,
         instemmingPortaal: aanvraag.instemmingPortaalOp !== null,
+        kanNogInstemmen: aanvraag.instemmingPortaalOp === null && !(await opslag.heeftBesluit(id)),
         documenten: (await opslag.documenten(id)).map((d) => ({
           id: d.id,
           soort: d.soort,
           toegevoegdOp: d.toegevoegdOp,
         })),
         aanvulling: aanvulling ? gevraagd(aanvraag, aanvulling, vandaag) : null,
+        besluiten,
       };
     });
     if (gevonden === undefined) throw new InkomensaanvraagNietGevonden();

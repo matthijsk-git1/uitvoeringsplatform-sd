@@ -55,6 +55,7 @@ describe('de inrichting van de gemeente', () => {
     expect(await rijen('Ondertekening')).toEqual([
       ['Wmo', 'teammanager Wmo', 'Mandaatbesluit Vlietdorp 2026 (synthetisch)'],
       ['Jeugd', 'teammanager Jeugd', 'Mandaatbesluit Jeugd Vlietdorp 2026 (synthetisch)'],
+      ['Inkomen', 'teammanager Inkomen', 'Mandaatbesluit Inkomen Vlietdorp 2027 (synthetisch)'],
     ]);
     expect(await gegeven('Melden en berichten', 'Een inwoner mag melden voor iemand anders')).toBe('Ja');
     expect(await gegeven('Melden en berichten', 'Gemeentecode in berichten aan aanbieders')).toBe('0518');

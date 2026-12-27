@@ -11,6 +11,10 @@ import * as m0092 from './migraties/0092-inkomen-behandelen.js';
 import * as m0093 from './migraties/0093-inkomen-beoordelen.js';
 import * as m0094 from './migraties/0094-inkomen-berekenen.js';
 import * as m0095 from './migraties/0095-inkomen-aanvullen.js';
+import * as m0096 from './migraties/0096-inkomensbesluit-voorbereiden.js';
+import * as m0097 from './migraties/0097-inkomensbesluit-vaststellen.js';
+import * as m0098 from './migraties/0098-inkomen-draagkracht.js';
+import * as m0099 from './migraties/0099-inkomensbesluit-bekendmaken.js';
 import type { InkomensaanvraagTabel, InkomensfeitTabel, InkomensrekeningTabel, Schema } from './schema.js';
 
 // Migratie 0089 (R-060 en R-062 van inkomen; ADR-0047, ADR-0050): de aanvraag, de feiten en het rekeningnummer. Als beheerrol in een transactie
@@ -216,6 +220,8 @@ describe('migratie 0089: de aanvraag bijzondere bijstand', () => {
         and has_column_privilege(r, c.oid, a.attnum, 'SELECT')
       order by 1`.execute(db);
     expect(kolommen.rows.map((r) => r.kolom)).toEqual([
+      'gemeente_instelling.inkomen_functie inkomen_vlietdorp',
+      'gemeente_instelling.inkomen_mandaatbesluit inkomen_vlietdorp',
       'gemeente_instelling.inkomensteam inkomen_vlietdorp',
       'inkomensaanvraag.persoon vernietiger_vlietdorp',
       'team.domein inkomen_vlietdorp',
@@ -228,7 +234,11 @@ describe('migratie 0089: de aanvraag bijzondere bijstand', () => {
     await inTransactie(async (trx) => {
       await m0089.up(trx);
       expect(await fout(trx, () => m0089.down(trx))).toContain('de tabellen gaan niet weg');
-      await sql`truncate inkomensaanvraag cascade`.execute(trx);
+      await sql`truncate inkomensaanvraag, draagkrachtperiode cascade`.execute(trx);
+      await m0099.down(trx);
+      await m0098.down(trx);
+      await m0097.down(trx);
+      await m0096.down(trx);
       await m0095.down(trx);
       await m0094.down(trx);
       await m0093.down(trx);

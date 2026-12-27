@@ -15,6 +15,7 @@ export const eigenBijstandsaanvragen: EigenBijstandsaanvraag[] = [
     zaaknummer: bijstandAangevraagd.zaaknummer,
     ...bijstandAangevraagd.ontvangstbevestiging,
     beslissing: { ...bijstandAangevraagd.ontvangstbevestiging.beslissing, staatStil: false },
+    beslotenOp: null,
   },
 ];
 
@@ -25,7 +26,14 @@ export const eigenBijstandsaanvragenDieWachten: EigenBijstandsaanvraag[] = [
     zaaknummer: bijstandAangevraagd.zaaknummer,
     ...bijstandAangevraagd.ontvangstbevestiging,
     beslissing: bijstandsaanvraagDieWacht.beslissing,
+    beslotenOp: null,
   },
 ];
+
+/** Het besluit is bekendgemaakt (R-068). */
+export const eigenBijstandsaanvragenMetBesluit: EigenBijstandsaanvraag[] = eigenBijstandsaanvragen.map((a) => ({
+  ...a,
+  beslotenOp: '2027-02-24',
+}));
 
 export const geenBijstandsaanvragen: EigenBijstandsaanvraag[] = [];

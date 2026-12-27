@@ -1,4 +1,4 @@
-import type { Transaction } from 'kysely';
+import { sql, type Transaction } from 'kysely';
 import { auditrij } from '../../../audit/audittrail.js';
 import { databasefoutZonderInhoud, vertaalLockTimeout } from '../../../bezet/lock-timeout.js';
 import type { Schema } from '../../../database/schema.js';
@@ -30,10 +30,11 @@ import type { Feitwaarde, Inkomensfeit, VastgelegdFeit } from '../../domain/inko
 import { leesRekeningnummer } from '../../domain/rekeningnummer.js';
 import { LEEFVORMEN, REDENEN_BUITEN_DE_ROUTE } from '../../domain/route.js';
 import { leesAanvullingen } from './aanvulling-opslag.js';
+import { heeftBesluit, leesBekendgemaakteBesluiten } from './bekendmaking-opslag.js';
 import { leesParameters } from './parameters.js';
 import { uitLijst } from './uit-lijst.js';
 
-// De tabellen van Inkomen (migraties 0089 tot en met 0091 en 0095; ADR-0047, ADR-0050) in één transactie per gemeente, met de rol inkomen_<gemeente>. Alleen lezen en
+// De tabellen van Inkomen (migraties 0089 tot en met 0091, 0095 en 0099; ADR-0047, ADR-0050) in één transactie per gemeente, met de rol inkomen_<gemeente>. Alleen lezen en
 // toevoegen. De personen gaan via hun eigen poort.
 
 const bedragUit = (waarde: number | null): Centen => {
@@ -41,9 +42,17 @@ const bedragUit = (waarde: number | null): Centen => {
   return centen(waarde);
 };
 
+export async function neemLock(trx: Transaction<Schema>, sleutel: string): Promise<void> {
+  await sql`select pg_advisory_xact_lock(hashtextextended(${sleutel}, 0))`.execute(trx);
+}
+
+export const vergrendelAanvraag = (trx: Transaction<Schema>, aanvraag: string): Promise<void> =>
+  neemLock(trx, `inkomensaanvraag:${aanvraag}`);
+
 export const aanvragenVanInkomen = (trx: Transaction<Schema>) =>
   trx
     .selectFrom('inkomensaanvraag as a')
+    .leftJoin('inkomensinstemming as later', 'later.aanvraag', 'a.id')
     .select([
       'a.id',
       'a.zaaknummer',
@@ -53,6 +62,7 @@ export const aanvragenVanInkomen = (trx: Transaction<Schema>) =>
       'a.persoon',
       'a.buiten_de_route',
       'a.instemming_portaal_op',
+      'later.tijdstip as later_ingestemd_op',
     ]);
 
 type Aanvraagrij = Awaited<ReturnType<ReturnType<typeof aanvragenVanInkomen>['execute']>>[number];
@@ -65,7 +75,7 @@ export const aanvraagUit = (rij: Aanvraagrij): Inkomensaanvraag => ({
   datumVanOntvangst: kalenderdatum(rij.datum_van_ontvangst),
   persoon: rij.persoon,
   buitenDeRoute: rij.buiten_de_route.map((reden) => uitLijst(REDENEN_BUITEN_DE_ROUTE, reden)),
-  instemmingPortaalOp: rij.instemming_portaal_op?.toISOString() ?? null,
+  instemmingPortaalOp: (rij.instemming_portaal_op ?? rij.later_ingestemd_op)?.toISOString() ?? null,
 });
 
 const documenten = (trx: Transaction<Schema>) =>
@@ -128,6 +138,7 @@ export async function schrijfBericht(trx: Transaction<Schema>, b: NieuwInkomensb
       id: b.id,
       aanvraag: b.aanvraag,
       soort: b.soort,
+      besluit: b.soort === 'besluit' ? b.inhoud.volgnummer : null,
       inhoud: JSON.stringify(b.inhoud),
       datum: datumVoorDeMail(b),
       toegankelijk_op: b.toegankelijkOp,
@@ -280,6 +291,12 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Inkomensopsla
           .orderBy('a.id')
           .execute()
       ).map(aanvraagUit),
+    vergrendelAanvraag: (aanvraag) => vergrendelAanvraag(trx, aanvraag),
+    voegInstemmingToe: async (aanvraag, tijdstip) => {
+      await trx.insertInto('inkomensinstemming').values({ aanvraag, tijdstip }).execute();
+    },
+    heeftBesluit: (aanvraag) => heeftBesluit(trx, aanvraag),
+    bekendgemaakteBesluiten: (aanvragen) => leesBekendgemaakteBesluiten(trx, aanvragen),
     feiten: (aanvraag) => leesFeiten(trx, aanvraag),
     rekeningnummers: async (aanvraag) =>
       (

@@ -202,7 +202,8 @@ export class BijstandAanvragen {
     const zelfde =
       zijnDezelfdeAntwoorden(antwoordenUit(await opslag.feiten(eerder.id)), invoer) &&
       (await opslag.rekeningnummers(eerder.id))[0] === invoer.rekeningnummer &&
-      (eerder.instemmingPortaalOp !== null) === invoer.instemmingPortaal;
+      // Later alsnog instemmen heeft een eigen tijdstip en telt hier niet.
+      (eerder.instemmingPortaalOp === eerder.ontvangenOp) === invoer.instemmingPortaal;
     if (!zelfde) return { weigering, aanvraag: eerder.id };
     await opslag.schrijfAudit(
       auditregelVanAanvrager(inwoner, persoon, {

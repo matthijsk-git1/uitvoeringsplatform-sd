@@ -1,8 +1,9 @@
 import { schrijfAanvulbrief } from '../../../api/src/inkomen/domain/aanvulbrief';
 import { kalenderdatum } from '../../../api/src/kalender/domain/kalenderdatum';
 import { VOORKEUR_OPNIEUW_INSTELLEN } from '../../../api/src/wmo-melding/domain/bericht';
-import { berichtSchema, type Bijstandsbericht, type Jeugdbericht } from '../bff';
+import { berichtSchema, bijstandsbesluittekstSchema, type Bijstandsbericht, type Jeugdbericht } from '../bff';
 import { bijstandAangevraagd } from './bijstand-aangevraagd';
+import { bijstandToegekend } from './bijstandsbesluit';
 import { ingediend } from './ingediend';
 import { jeugdhulpAangevraagd } from './jeugdhulp-aangevraagd';
 import { zaak } from './zaak';
@@ -214,4 +215,15 @@ export const bijstandsaanvullingGevraagd: Bijstandsbericht = {
   soort: 'aanvulling gevraagd',
   toegankelijkOp: '2027-02-15T09:00:00.000Z',
   inhoud: { gevraagdOp, uiterlijk, stukken: [...stukken], uitleg: [...uitleg] },
+};
+
+/** Het besluit over bijzondere bijstand, met de berekening (R-068 van inkomen). */
+export const bijstandsbesluit: Bijstandsbericht = {
+  domein: 'inkomen',
+  id: 'IB-3',
+  aanvraag: bijstandAangevraagd.id,
+  soort: 'besluit',
+  toegankelijkOp: '2027-02-22T10:00:00.000Z',
+  // Zonder het kanaal en de dag: die staan alleen bij de aanvraag.
+  inhoud: bijstandsbesluittekstSchema.parse(bijstandToegekend),
 };

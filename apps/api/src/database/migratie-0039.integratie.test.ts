@@ -162,7 +162,7 @@ async function tabelrechten(trx: Transaction<Schema>, rol: string): Promise<Reco
 
 /**
  * Per tabel de kolommen met dit recht voor de rol, waar ze het recht niet op de hele tabel heeft. Zonder de tabellen van
- * Jeugd en Inkomen: die rechten zijn van migratie 0045 en 0089, en hun tests toetsen ze.
+ * Jeugd en Inkomen: die rechten zijn van migratie 0045, 0089 en 0098, en hun tests toetsen ze.
  */
 async function kolomrechten(trx: Transaction<Schema>, rol: string, recht: string): Promise<Record<string, string>> {
   const { rows } = await sql<{ tabel: string; kolommen: string }>`
@@ -171,6 +171,7 @@ async function kolomrechten(trx: Transaction<Schema>, rol: string, recht: string
     join pg_attribute a on a.attrelid = c.oid and a.attnum > 0 and not a.attisdropped
     where c.relnamespace = 'public'::regnamespace and c.relkind = 'r'
       and c.relname not like 'jeugd%' and c.relname not like 'inkomen%'
+      and c.relname not like 'draagkracht%'
       and not has_table_privilege(${rol}, c.oid, ${recht})
       and has_column_privilege(${rol}, c.oid, a.attnum, ${recht})
     group by c.relname`.execute(trx);

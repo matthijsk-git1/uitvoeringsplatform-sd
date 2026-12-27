@@ -7,7 +7,10 @@ import {
   type Bijstandsinvoer,
   isGelijk,
   rekenNa,
+  nieuweVaststelling,
+  verbruikBij,
 } from './bijstandsberekening.js';
+import type { VastgesteldePeriode } from './draagkrachtperiode.js';
 import { centen } from './centen.js';
 import type { Parameterrij } from './parameters.js';
 import { HEUVELSTAD, rij, VLIETDORP } from './parameters.testhulp.js';
@@ -24,6 +27,7 @@ const invoer = (anders: Partial<Bijstandsinvoer> = {}): Bijstandsinvoer => ({
   vermogen: { bovenDeGrens: false, getoondeGrens: centen(826_500) },
   andereKosten: [],
   eerdereKosten: null,
+  verlaging: null,
   ...anders,
 });
 
@@ -85,6 +89,79 @@ describe('de berekening bij een aanvraag (R-065 tot en met R-067)', () => {
       dag: '2027-02-01',
       namen: ['norm alleenstaande'],
     });
+  });
+});
+
+describe('V-I22: twee aanvragen in één draagkrachtperiode (R-065)', () => {
+  const JUNI = kalenderdatum('2027-06-14');
+  const berekend = (poging: ReturnType<typeof berekenAanvraag>): Bijstandsberekening => {
+    if (poging.soort !== 'berekend') throw new Error(poging.soort);
+    return poging.berekening;
+  };
+  const eerste = bereken({ noodzakelijkeKosten: centen(10_500) });
+  /** De periode zoals het besluit op aanvraag 1 haar achterlaat. */
+  const periode: VastgesteldePeriode = {
+    ...eerste.periode,
+    vaststelling: 1,
+    bedrag: eerste.geldendeDraagkracht,
+    verbruik: [{ aanvraag: 'IA-1', bedrag: verbruikBij(eerste, null), herkomst: null }],
+  };
+  const tweede = (anders: Partial<Bijstandsinvoer> = {}, perioden = [periode]) =>
+    berekend(berekenAanvraag(invoer(anders), JUNI, VLIETDORP, perioden));
+
+  it('aanvraag 1 wordt afgewezen en verbruikt € 105,00', () => {
+    expect(eerste).toMatchObject({ bijstand: 0, zelfTeDragen: 10_500, geldendeDraagkracht: 37_404 });
+    expect(verbruikBij(eerste, null)).toBe(10_500);
+    expect(nieuweVaststelling(eerste)).toEqual({ volgnummer: 1, bedrag: 37_404, reden: null });
+  });
+
+  it('aanvraag 2 opent geen nieuwe periode en krijgt € 154,96; daarna is er niets meer over', () => {
+    const berekening = tweede();
+    expect(berekening).toMatchObject({
+      periode: { begin: '2027-02-01', einde: '2028-01-31' },
+      lopend: { vaststelling: 1, bedrag: 37_404, verbruikt: 10_500 },
+      draagkrachtNogOver: 26_904,
+      bijstand: 15_496,
+    });
+    expect(verbruikBij(berekening, berekening.bijstand)).toBe(26_904);
+    expect(nieuweVaststelling(berekening)).toBeNull();
+    // Zonder het eerdere verbruik gaf Nora € 105,00 twee keer uit.
+    expect(tweede({}, []).bijstand).toBe(4_996);
+  });
+
+  it('wat Nora in april al aan andere kosten besteedde, telt ook', () => {
+    const andereKosten = [{ bedrag: centen(5_000), herkomst: 'Synthetische nota' }];
+    expect(tweede({ andereKosten })).toMatchObject({ draagkrachtNogOver: 21_904, bijstand: 20_496 });
+  });
+
+  it('een hoger inkomen verandert niets; een lager alleen op verzoek, met een reden', () => {
+    const hoger = tweede({ maandinkomen: centen(200_000) });
+    expect(hoger).toMatchObject({ draagkracht: 157_404, geldendeDraagkracht: 37_404, bijstand: 15_496 });
+    expect(berekeningsfout({ ...hoger, invoer: { ...hoger.invoer, verlaging: 'Verzoek' } }, JUNI)).toBe(
+      'draagkracht wordt niet lager',
+    );
+
+    const lager = { maandinkomen: centen(175_766) };
+    expect(tweede(lager)).toMatchObject({ draagkracht: 12_000, geldendeDraagkracht: 37_404, bijstand: 15_496 });
+    const opVerzoek = tweede({ ...lager, verlaging: 'Verzoek van 14 juni' });
+    expect(opVerzoek).toMatchObject({ geldendeDraagkracht: 12_000, draagkrachtNogOver: 1_500, bijstand: 40_900 });
+    expect(berekeningsfout(opVerzoek, JUNI)).toBeNull();
+    expect(nieuweVaststelling(opVerzoek)).toEqual({ volgnummer: 2, bedrag: 12_000, reden: 'Verzoek van 14 juni' });
+    expect(berekeningsfout(tweede({ ...lager, verlaging: ' ' }), JUNI)).toBe('verlaging zonder reden');
+    expect(berekeningsfout(tweede({ ...lager, verlaging: 'x'.repeat(501) }), JUNI)).toBe(
+      'reden voor verlaging te lang',
+    );
+    expect(berekeningsfout(bereken({ verlaging: 'Verzoek' }), FEBRUARI)).toBe('draagkracht wordt niet lager');
+  });
+
+  it('narekenen geeft hetzelfde, ook als er daarna meer is verbruikt', () => {
+    const berekening = tweede();
+    expect(rekenNa(berekening, JUNI)).toEqual(berekening);
+  });
+
+  it('het verbruik is wat de inwoner zelf draagt, ook als de gemeente van haar beleid afwijkt', () => {
+    expect(verbruikBij(tweede(), centen(40_000))).toBe(2_400);
+    expect(verbruikBij(tweede(), centen(42_400))).toBe(0);
   });
 });
 

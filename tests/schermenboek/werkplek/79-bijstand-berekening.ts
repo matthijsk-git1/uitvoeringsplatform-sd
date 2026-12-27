@@ -1,4 +1,5 @@
 import {
+  draagkrachtVeranderd,
   nogGeenBerekening,
   vastgelegdeBerekening,
   verouderdeBerekening,
@@ -8,6 +9,7 @@ import {
   proefAllesZelfDragen,
   proefDeelZelfDragen,
   proefEerdereKostenNodig,
+  proefLopendePeriode,
   proefOnderDeDrempel,
   proefZonderParameters,
 } from '../../../apps/werkplek/src/voorbeelden/proefberekening.ts';
@@ -77,6 +79,15 @@ export const scherm: Scherm = {
       klaar: (pagina) => pagina.getByText(/kan daarom weigeren; dat hoeft niet/),
     },
     {
+      naam: 'lopende-periode',
+      beschrijving:
+        'Er loopt al een draagkrachtperiode: wat ervan over is telt, en op verzoek kan de draagkracht omlaag',
+      adres: ADRES,
+      bff: { [LEZEN]: ok(nogGeenBerekening), [PROEF]: ok(proefLopendePeriode) },
+      handeling: reken,
+      klaar: (pagina) => pagina.getByLabel('Waarom vraagt de inwoner om een lagere draagkracht?'),
+    },
+    {
       naam: 'andere-kosten-fout',
       beschrijving: 'Andere kosten toegevoegd zonder bedrag: de fout bij het veld, en er is niet gerekend',
       adres: ADRES,
@@ -118,6 +129,13 @@ export const scherm: Scherm = {
       adres: ADRES,
       bff: { [LEZEN]: ok(verouderdeBerekening) },
       klaar: (pagina) => pagina.getByText('Deze berekening is verouderd.'),
+    },
+    {
+      naam: 'draagkracht-veranderd',
+      beschrijving: 'Een ander besluit verbruikte daarna draagkracht: hoeveel er nog over is, en waar het bleef',
+      adres: ADRES,
+      bff: { [LEZEN]: ok(draagkrachtVeranderd) },
+      klaar: (pagina) => pagina.getByText(/verbruikte een ander besluit draagkracht/),
     },
   ],
 };

@@ -994,8 +994,12 @@ describe('een aanvraag intrekken (R-048)', () => {
     cleanup();
 
     open('#aanvraag-intrekken');
-    expect((await formulier())?.open).toBe(true);
-    expect(document.activeElement?.textContent).toBe('Aanvraag intrekken');
+    // Het scherm opent het blok en zet de focus pas nadat het blok in beeld staat.
+    const blok = await formulier();
+    await waitFor(() => {
+      expect(blok?.open).toBe(true);
+      expect(document.activeElement?.textContent).toBe('Aanvraag intrekken');
+    });
   });
 
   it('de dag en de manier, dan bevestigen met het gevolg; daarna de stand ingetrokken (GC-203)', async () => {

@@ -266,6 +266,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - [P] Het herstel schrijft per zaak die het opnieuw vernietigt een auditregel `opnieuw vernietigen na herstel`
     (actortype `beheer`, doel `bewaartermijn bewaken`), naast de regel van het herstel zelf. De verklaring van de
     eerste vernietiging blijft de verklaring; er komt geen tweede.
+  - [P] Een dossier bijzondere bijstand gaat op dezelfde manier opnieuw weg, met zijn betaling. Die auditregel heeft het doel `bewaartermijn inkomen bewaken` (R-073 van inkomen).
   - [P] De uitvoer van het herstel noemt het aantal zaken, niet hun nummers; die staan in de audit.
   - [P] De lijst van objecten die nog weg moeten, is na het herstel die van vóór het herstel: het herstel zet de
     objectopslag niet terug, dus wat daar al weg was, blijft weg.

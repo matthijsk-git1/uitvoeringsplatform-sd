@@ -1,7 +1,9 @@
 import { type Kysely, sql, type Transaction } from 'kysely';
 import { Migrator, type MigrationProvider } from 'kysely/migration';
 import { verwijderZaakMetPersonen } from '../archief/adapters/database/vernietig-opslag.js';
+import type { VernietigendDomein } from '../archief/domain/vernietigen.js';
 import type { GemeenteId } from '../gemeente/gemeente.js';
+import { verwijderDossierMetPersoon } from '../inkomen/adapters/database/vernietig-opslag.js';
 import { VOORKEUR_OPNIEUW_INSTELLEN } from '../wmo-melding/domain/bericht.js';
 import type { Doel } from '../autorisatie/domain/doel.js';
 import { opdrachtenUit } from './back-up-sql.js';
@@ -39,7 +41,8 @@ export { HerstelGeweigerd, magGetoond };
 // personen (ADR-0025, aanvulling 2026-12-04; besluit B7).
 // Vernietigd blijft vernietigd (R-036, ST7; ADR-0041, optie 5A): de oordelen, de verklaringen van vernietiging en de
 // lijst van objecten die nog weg moeten, blijven zoals ze vóór het herstel waren, en elke zaak met een verklaring die
-// de back-up terugbracht, gaat in dezelfde transactie opnieuw weg, met een auditregel per zaak. Kent de database de back-up
+// de back-up terugbracht, gaat in dezelfde transactie opnieuw weg, met een auditregel per zaak. Dat geldt ook voor een dossier
+// bijzondere bijstand (R-073 van inkomen), met zijn betaling. Kent de database de back-up
 // niet, omdat ze leeg of opnieuw begonnen is, dan komen de verklaringen uit het vernietigingsregister (AUD-038): zie
 // herstel-register.ts.
 // Niemand krijgt meer toegang dan vlak ervoor (AUD-005): zie herstel-toegang.ts.
@@ -116,8 +119,31 @@ const HANDELING_REGISTER: Readonly<Record<Registergebruik, string>> = {
   volledig: ', met het vernietigingsregister',
   'niet volledig': ', zonder volledig vernietigingsregister',
 };
-/** Het doel van die regel (R-005: de beheerrol; ADR-0041, optie 2A). */
-const DOEL_VERNIETIGEN: Doel = 'bewaartermijn bewaken';
+/** Per domein: wat er opnieuw weggaat, en het objecttype en het doel van die regel (R-005: de beheerrol; ADR-0041, optie 2A en aanvulling 2026-12-27). */
+const OPNIEUW_VERNIETIGEN = [
+  {
+    domein: 'wmo',
+    objecttype: 'melding',
+    doel: 'bewaartermijn bewaken',
+    terug: sql<{ zaak: string }>`select v.zaak from public.vernietigingsverklaring v
+      where v.domein = 'wmo' and exists (select 1 from public.melding m where m.id = v.zaak) order by v.zaak`,
+    verwijder: verwijderZaakMetPersonen,
+  },
+  {
+    domein: 'inkomen',
+    objecttype: 'inkomensaanvraag',
+    doel: 'bewaartermijn inkomen bewaken',
+    terug: sql<{ zaak: string }>`select v.zaak from public.vernietigingsverklaring v
+      where v.domein = 'inkomen' and exists (select 1 from public.inkomensaanvraag a where a.id = v.zaak) order by v.zaak`,
+    verwijder: verwijderDossierMetPersoon,
+  },
+] as const satisfies readonly {
+  readonly domein: VernietigendDomein;
+  readonly objecttype: string;
+  readonly doel: Doel;
+  readonly terug: unknown;
+  readonly verwijder: unknown;
+}[];
 
 /**
  * Reeksen waarvan een waarde het platform verlaat (R-031, R-033: het toewijzingsnummer en de identificatie van een
@@ -367,6 +393,7 @@ const kolommenVanAudit = (trx: Transaction<unknown>): Promise<string[]> => kolom
 /** De tabellen die de vernietiging overleven, met de kolom waarop een rij herkend wordt (migratie 0038). */
 const VERNIETIGING_BEWAREN = [
   { tabel: 'vernietigingsoordeel', bewaard: 'oordeel_bewaard', sleutel: ['volgnummer'] },
+  { tabel: 'inkomensvernietigingsoordeel', bewaard: 'inkomensoordeel_bewaard', sleutel: ['volgnummer'] },
   { tabel: 'vernietigingsverklaring', bewaard: 'verklaring_bewaard', sleutel: ['zaak'] },
 ] as const satisfies readonly BewaardeTabel[];
 
@@ -440,6 +467,8 @@ async function herstelIn(
   // De vernietiging overleeft het herstel (ADR-0041, optie 5A). Wie een oordeel of een verklaring schrijft, schrijft
   // in dezelfde transactie een auditregel en wacht dus op de lock van stap 1: er gaat hier niets verloren.
   await sql`create temp table oordeel_bewaard on commit drop as select * from public.vernietigingsoordeel`.execute(trx);
+  await sql`create temp table inkomensoordeel_bewaard on commit drop
+    as select * from public.inkomensvernietigingsoordeel`.execute(trx);
   await sql`create temp table verklaring_bewaard on commit drop
     as select * from public.vernietigingsverklaring`.execute(trx);
   await sql`create temp table object_bewaard on commit drop as select * from public.te_vernietigen_object`.execute(trx);
@@ -555,11 +584,14 @@ async function herstelIn(
   // die de back-up ook heeft, krijgt het tijdstip "objecten verwijderd" van vóór het herstel: de objecten zijn weg,
   // ook al wist de back-up dat nog niet. De lijst van objecten die nog weg moeten, wordt die van vóór het herstel:
   // het herstel zet de objectopslag niet terug (ADR-0030).
-  const [oordelen, verklaringen] = VERNIETIGING_BEWAREN;
-  const oordelenBewaard = await zetTerug(trx, oordelen);
+  const [oordelen, inkomensoordelen, verklaringen] = VERNIETIGING_BEWAREN;
+  const oordelenBewaard = (await zetTerug(trx, oordelen)) + (await zetTerug(trx, inkomensoordelen));
   await sql`select setval(pg_get_serial_sequence('public.vernietigingsoordeel', 'volgnummer'),
     (select coalesce(max(volgnummer), 1) from public.vernietigingsoordeel),
     (select count(*) > 0 from public.vernietigingsoordeel))`.execute(trx);
+  await sql`select setval(pg_get_serial_sequence('public.inkomensvernietigingsoordeel', 'volgnummer'),
+    (select coalesce(max(volgnummer), 1) from public.inkomensvernietigingsoordeel),
+    (select count(*) > 0 from public.inkomensvernietigingsoordeel))`.execute(trx);
   const verklaringenBewaard = await zetTerug(trx, verklaringen);
   await sql`update public.vernietigingsverklaring v set objecten_verwijderd_op = b.objecten_verwijderd_op
     from pg_temp.verklaring_bewaard b
@@ -574,16 +606,18 @@ async function herstelIn(
   // 9d. Vernietigd blijft vernietigd: elke zaak met een verklaring die de back-up terugbracht, gaat opnieuw weg,
   // met de persoon waar daarna niets meer naar wijst, en met een auditregel per zaak. De auditregels van de zaak
   // zelf blijven (ST6).
-  const { rows: terug } = await sql<{ zaak: string }>`
-    select v.zaak from public.vernietigingsverklaring v
-    where exists (select 1 from public.melding m where m.id = v.zaak) order by v.zaak`.execute(trx);
+  // Een dossier van Inkomen neemt ook de betaling mee die stap 7d terugzette. Eerst de Wmo: een persoon die alleen nog door
+  // zo'n dossier bekend is, gaat met dat dossier weg.
   const opnieuwVernietigd: string[] = [];
-  for (const { zaak } of terug) {
-    await verwijderZaakMetPersonen(trx, zaak);
-    await sql`insert into public.audit (gemeente, actor, actortype, handeling, objecttype, object_id, doel)
-      values (${opties.gemeente}, current_user, 'beheer', ${HANDELING_OPNIEUW_VERNIETIGEN}, 'melding', ${zaak},
-        ${DOEL_VERNIETIGEN})`.execute(trx);
-    opnieuwVernietigd.push(zaak);
+  for (const { objecttype, doel, terug, verwijder } of OPNIEUW_VERNIETIGEN) {
+    const { rows } = await terug.execute(trx);
+    for (const { zaak } of rows) {
+      await verwijder(trx, zaak);
+      await sql`insert into public.audit (gemeente, actor, actortype, handeling, objecttype, object_id, doel)
+        values (${opties.gemeente}, current_user, 'beheer', ${HANDELING_OPNIEUW_VERNIETIGEN}, ${objecttype}, ${zaak},
+          ${doel})`.execute(trx);
+      opnieuwVernietigd.push(zaak);
+    }
   }
 
   // 9e. Niemand meer toegang dan vlak ervoor (AUD-005).

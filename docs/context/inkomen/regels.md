@@ -434,6 +434,8 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - Weg gaat alles van het dossier: de aanvraag, de feiten, de beoordeling, de berekeningen, de besluiten, de brieven, de documenten met alle versies, het rekeningnummer en de betalingen, ook een betaling die na
     een herstel is gevonden en aan het dossier is gekoppeld. De inwoner gaat mee als geen dossier en geen ander domein hem nog kent.
   - Er blijft: de verklaring van vernietiging, de oordelen met hun reden, en de auditregels.
+  - Een herstel uit een oudere back-up brengt het dossier niet terug, en zijn betaling evenmin. Het herstel vernietigt het in dezelfde transactie opnieuw, met een auditregel. Is de hele database weg, dan
+    komen de verklaringen uit het vernietigingsregister (R-036 van archief; ADR-0041, optie 5A en de aanvulling van 2026-12-24).
   - Gebruikt een ander dossier van de inwoner dezelfde draagkracht (R-065), dan blijven alleen de periode en de bedragen, zonder aanvraag, reden of medewerker [P] (P4). Wat het vernietigde dossier verbruikte, telt
     als één bedrag mee, zodat een volgende berekening blijft kloppen. Is het laatste dossier van die periode weg, dan gaat ook dit weg.
   - Een gevonden betaling die bij geen aanvraag hoort (ADR-0049), hoort bij geen dossier en gaat dus niet mee. [Q] Hoe lang die mag blijven, is vraag A7.
@@ -441,4 +443,4 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
 - Concept-cases: V-I31, V-I32.
 - Code: `apps/api/src/inkomen/domain/vernietigingslijst.ts`, `application/vernietigingslijst.ts` en `adapters/http/inkomen-vernietiging.controller.ts`; de tabel `inkomensvernietigingsoordeel` (migratie 0113). Het commando:
   `domain/vernietigen.ts`, `application/vernietigen.ts` en `adapters/database/vernietig-opslag.ts`, de ronde die elk domein gelijk doet in `apps/api/src/archief/application/vernietigronde.ts`, het commando zelf in
-  `apps/api/src/vernietiger/`, en migratie 0114.
+  `apps/api/src/vernietiger/`, en migratie 0114. Het herstel: `apps/api/src/database/herstel.ts`.

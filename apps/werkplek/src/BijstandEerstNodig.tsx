@@ -71,8 +71,7 @@ export function BijstandEerstNodig({ zaak }: { zaak: Bijstandszaak }) {
       soort: 'houdt tegen',
       houdt: 'de betaling',
       naam: 'ander rekeningnummer nodig',
-      tekst:
-        'De inwoner heeft het geld niet gekregen. Vraag om een ander rekeningnummer; in het portaal kan de inwoner het zelf doorgeven.',
+      tekst: 'De inwoner heeft het geld niet gekregen. Vraag de inwoner om een ander rekeningnummer.',
     });
   }
   if (zaak.vervolgNodig) {

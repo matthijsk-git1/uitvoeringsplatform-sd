@@ -74,6 +74,7 @@ export interface Schema {
   inkomensafhandeling: InkomensafhandelingTabel;
   inkomenssluiting: InkomenssluitingTabel;
   gesloten_inkomensdossier: GeslotenInkomensdossierView;
+  inkomensvernietigingsoordeel: InkomensvernietigingsoordeelTabel;
   inkomensaanvulling: InkomensaanvullingTabel;
   inkomensontvangst: InkomensontvangstTabel;
   inkomensbeoordeling: InkomensbeoordelingTabel;
@@ -803,6 +804,26 @@ export interface InkomenssluitingTabel {
 export interface GeslotenInkomensdossierView {
   aanvraag: ColumnType<string, never, never>;
   gesloten_op: ColumnType<Date, never, never>;
+}
+
+/** Wat de inkomensteamleider over een gesloten dossier op de vernietigingslijst besloot (migratie 0113, R-073). Het laatste telt. */
+export interface InkomensvernietigingsoordeelTabel {
+  volgnummer: ColumnType<string, never, never>;
+  /** Zonder verwijzende sleutel: het oordeel blijft staan als het dossier weg is. */
+  aanvraag: ColumnType<string, string, never>;
+  /** akkoord | uitzondering */
+  oordeel: ColumnType<string, string, never>;
+  /** Welke sluiting de teamleider beoordeelde: haar tijdstip. */
+  gesloten_op: ColumnType<Date, string, never>;
+  /** De teamleider ging na dat er geen bezwaar of beroep loopt; bij elk akkoord. */
+  geen_bezwaar: ColumnType<boolean, boolean, never>;
+  /** Alleen bij een uitzondering; vrije tekst, hoogstens 500 tekens. */
+  reden: ColumnType<string | null, string | null, never>;
+  /** Alleen bij een uitzondering: tot en met deze dag staat het dossier niet op de lijst. */
+  einddatum: ColumnType<string | null, string | null, never>;
+  /** Intern ID van de inkomensteamleider. */
+  actor: ColumnType<string, string, never>;
+  tijdstip: ColumnType<Date, string, never>;
 }
 
 /** Waar de consulent om vroeg (migratie 0095, R-063); hoogstens één per aanvraag. */

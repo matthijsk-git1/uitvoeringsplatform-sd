@@ -388,6 +388,11 @@ Verdelen, oppakken en openen (R-072 van inkomen, ADR-0050; migratie 0092). Dezel
   route: na een nieuw feit of een teruggeboekte betaling is het dossier vanzelf weer open)
 - `GET /inkomen/gesloten-dossiers/:zaaknummer` (de consulent bij wie het ligt, of de teamleider van het team: `id`, `zaaknummer`, `geslotenOp`, `team` en `consulent`, zonder inwoner of bedrag. Voor ieder ander,
   en bij een open dossier, 404 met een auditregel)
+- `GET /inkomen/vernietigingslijst` (rol `inkomensteamleider`, doel `bewaartermijn inkomen bewaken`; R-073, ADR-0041 en migratie 0113: de gesloten dossiers van de eigen teams waarvan de bewaartermijn voorbij
+  is, met `id`, `zaaknummer`, `categorie`, `grondslag`, `geslotenOp`, `vroegsteDagVanVernietigen` en de `stand` `wacht op controle` of `akkoord`; geen inwoner of bedrag. Een auditregel per dossier)
+- `POST /inkomen/vernietigingslijst/:id/akkoord` (`geenBezwaar` moet `true` zijn: de teamleider ging na dat er geen bezwaar of beroep loopt; anders 422 met `bezwaar niet nagegaan`. Geeft het dossier zoals het
+  dan op de lijst staat) en `POST /inkomen/vernietigingslijst/:id/uitzonderen` (`reden` van hoogstens 500 tekens en `einddatum` na vandaag; anders 422 met de reden). Beide 409 met `niet op de lijst`, en een
+  tweede akkoord met `al akkoord`; 404 met een auditregel voor wie het team niet leidt. De API vernietigt niets
 - `GET /inkomen/aanvragen/:id/betaling` (de consulent van de aanvraag: welke `rekening` er geldt, als volgnummer en nooit het nummer zelf, de `aanvraag` en het `zaaknummer`, de `stand` en `weigerreden` van de laatste betaalopdracht, `afhandeling` (`betaaldOp` en `toelichting` als de gemeente buiten het systeem betaalde, anders null), `uiterlijk`, `dringend` en
   wat een ander rekeningnummer nu doet: `mogelijk` is `wijzigen`, `vervangen` of null. Migraties 0104 en 0112)
 - `POST /inkomen/aanvragen/:id/rekeningnummer` (`gezien`: het volgnummer op het scherm, en `rekeningnummer`. Alleen zolang de betaling niet is aangeboden; een vrijgave vervalt. 409 met `betaling loopt al` of

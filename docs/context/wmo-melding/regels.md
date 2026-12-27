@@ -185,7 +185,7 @@ Code verwijst naar het regel-ID.
     - jeugdteamleider: `jeugd werk verdelen` (R-041 van jeugd)
     - jeugdbesluitvormer: `jeugdbesluit nemen` (R-043 van jeugd)
     - inkomensconsulent: `bijstand beoordelen` (R-072 van inkomen; AUD-104)
-    - inkomensteamleider: `inkomen werk verdelen` (R-072 van inkomen)
+    - inkomensteamleider: `inkomen werk verdelen` (R-072 van inkomen) en `bewaartermijn inkomen bewaken` (R-073 van inkomen; ADR-0041, aanvulling 2026-12-27)
     - inkomensbesluitvormer: `inkomensbesluit nemen` (R-072 van inkomen)
     - uitkeringsadministrateur: `bijstand betalen` (R-072 van inkomen)
     - inwoner: `eigen zaak volgen`, `melden`, `eigen melding volgen`, `reageren op eigen zaak`

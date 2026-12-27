@@ -15,6 +15,7 @@ import { InkomensOpslag } from './adapters/database/inkomens-opslag.js';
 import { InkomenswerkOpslag } from './adapters/database/inkomenswerk-opslag.js';
 import { InkomenBetaalstopController } from './adapters/http/inkomen-betaalstop.controller.js';
 import { InkomenBetalingenController } from './adapters/http/inkomen-betalingen.controller.js';
+import { InkomenVernietigingController } from './adapters/http/inkomen-vernietiging.controller.js';
 import { InkomenPortaalController } from './adapters/http/inkomen-portaal.controller.js';
 import { InkomenWerkplekController } from './adapters/http/inkomen-werkplek.controller.js';
 import { InkomensdocumentToevoegen } from './application/inkomensdocument-toevoegen.js';
@@ -27,6 +28,7 @@ import { BetalenHervatten } from './application/betalen-hervatten.js';
 import { BijstandBetalen } from './application/bijstand-betalen.js';
 import { BijstandVervolgen } from './application/bijstand-vervolgen.js';
 import { InkomensdossierSluiten } from './application/dossier-sluiten.js';
+import { InkomensVernietigingslijst } from './application/vernietigingslijst.js';
 import { VervolgbesluitVoorbereiden } from './application/vervolgbesluit-voorbereiden.js';
 import { RekeningnummerWijzigen } from './application/rekeningnummer-wijzigen.js';
 import { BijstandInstemmen } from './application/bijstand-instemmen.js';
@@ -48,6 +50,7 @@ export const INKOMEN_DATABASES = Symbol('INKOMEN_DATABASES');
     InkomenWerkplekController,
     InkomenBetalingenController,
     InkomenBetaalstopController,
+    InkomenVernietigingController,
   ],
   providers: [
     {
@@ -134,6 +137,11 @@ export const INKOMEN_DATABASES = Symbol('INKOMEN_DATABASES');
     {
       provide: InkomensdossierSluiten,
       useFactory: (opslag: InkomenswerkOpslag) => new InkomensdossierSluiten(opslag, () => nuAlsTijdstip()),
+      inject: [InkomenswerkOpslag],
+    },
+    {
+      provide: InkomensVernietigingslijst,
+      useFactory: (opslag: InkomenswerkOpslag) => new InkomensVernietigingslijst(opslag, () => nuAlsTijdstip()),
       inject: [InkomenswerkOpslag],
     },
     {

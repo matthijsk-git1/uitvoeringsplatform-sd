@@ -62,6 +62,7 @@ eigen bijdrage van aanvraag 1 naar € 196,00, dan had die maar € 196,00 verbr
 | P1 | Welke gegevens over inkomen en vermogen zijn voor deze ene kostensoort nodig, en mag het besluit van de Raad in zijn geheel worden bewaard? | Vermogen eerst als ja of nee, vijf gegevens uit het besluit van de Raad, en het stuk zelf afgeschermd bewaren | Middel | R-060 |
 | P2 | Is een nieuwe DPIA nodig voor dit domein naast Wmo en Jeugd? | Ja, een eigen DPIA. Voor de PoC met verzonnen gegevens niet | Middel | gebruik met echte gegevens |
 | P3 | Mag iemand die voor twee domeinen werkt, dezelfde inwoner in beide behandelen? | Ja, met gescheiden schermen en een eigen toewijzing per domein. Geen waarschuwing, want die verraadt dat er een zaak is. Controle achteraf | Middel | R-072 |
+| P4 | Een ander dossier van dezelfde inwoner gebruikt draagkracht die in het vernietigde dossier is vastgesteld. Mogen het bedrag en de periode blijven tot ook dat dossier weg mag? | Ja, en niet meer dan dat. Zonder die bedragen klopt de berekening van het andere dossier niet meer. Nadeel: tijdelijk blijft er een klein spoor over bij de inwoner | Middel | R-065, R-073 |
 
 ## Archivaris
 
@@ -70,8 +71,9 @@ eigen bijdrage van aanvraag 1 naar € 196,00, dan had die maar € 196,00 verbr
 | A1 | Wanneer begint de termijn van tien jaar bij een eenmalige betaling: bij de betaling, het sluiten of het laatste besluit? | Bij het sluiten, en na heropenen bij de laatste sluiting | Middel | R-071 |
 | A2 | Valt een terugvordering onder de zaak (8.1), het onderzoek (12.1.1) of het innen (18.3)? Mag het rekeningnummer eerder weg dan de rest? | Onder de zaak; de langste termijn wint. Innen gebeurt in het financiële systeem | Middel | R-071, ADR-0049 |
 | A3 | Wat zegt het nieuwe selectiebesluit over 8.1, 12.1.1 en 18.3? | De lijst van 2020, tot het Selectiebesluit 2027 er is (verwacht in het voorjaar van 2027, met terugwerkende kracht; B-097) | Hoog | R-071 |
-| A4 | Een afgebroken aanvraag blijft zes weken. Mag het dossier weg terwijl er nog bezwaar loopt, of kan komen? | Nee: nooit vóór het einde van de termijn voor bezwaar. Nadeel: het systeem weet niet of er echt bezwaar is gemaakt, want bezwaar zit niet in deze route. Vóór het vernietigen moet een mens dat nagaan | Middel | vernietigen |
+| A4 | Een afgebroken aanvraag blijft zes weken. Mag het dossier weg terwijl er nog bezwaar loopt, of kan komen? | Nee: nooit vóór het einde van de termijn voor bezwaar. Nadeel: het systeem weet niet of er echt bezwaar is gemaakt, want bezwaar zit niet in deze route. Daarom geeft de teamleider pas akkoord op vernietigen na de verklaring dat er geen bezwaar of beroep loopt (R-073). Is dat vinkje genoeg? | Middel | R-073 |
 | A5 | Valt een aanvraag die de gemeente niet behandelt omdat er stukken ontbreken onder afgebroken (8.4.1, zes weken) of onder geweigerd (8.2, vijf jaar)? | Afgebroken, want er is niet over de aanvraag zelf beslist. Nadeel als dat niet klopt: het dossier zou bijna vijf jaar te vroeg weg mogen | Middel | R-071 |
+| A6 | Mag een betaling met het dossier mee uit het betaaljournaal? | Ja: naam, rekeningnummer en bedrag gaan weg. Het financiële systeem van de gemeente houdt haar eigen administratie, met een eigen bewaartermijn. Nadeel: hier is daarna niet meer te zien dát er is betaald | Middel | R-073, ADR-0049 |
 
 ## Controller of accountant
 

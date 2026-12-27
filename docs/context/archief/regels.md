@@ -133,6 +133,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     nieuwe rij. Het laatste oordeel telt.
   - Wie geen teamleider van het team is, krijgt `404` met een auditregel; zonder de rol `teamleider` `403`.
   - Het systeem vernietigt nooit uit zichzelf, ook niet met akkoord (R-036).
+  - Bijzondere bijstand heeft een eigen lijst met dezelfde opzet, voor de inkomensteamleider (R-073 van inkomen). Een teamleider van de Wmo ziet daar niets van.
 - Open vragen:
   - [Q] Begint de termijn van de Wmo pas na de einddatum van de toekenning, zoals bij Jeugd (R-046 van jeugd), of vanaf de laatste
     wijziging (R-034)? Nu het laatste. Archiefcollega.

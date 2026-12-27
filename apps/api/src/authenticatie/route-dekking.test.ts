@@ -85,6 +85,8 @@ describe('dekking van de routes', () => {
       'InkomenBetalingenController.biedOpnieuwAan',
       'InkomenBetalingenController.geefVrij',
       'InkomenBetalingenController.legBuitenHetSysteemBetaaldVast',
+      'InkomenVernietigingController.geefAkkoord',
+      'InkomenVernietigingController.zonderUit',
       'InkomenWerkplekController.aanvraag',
       'InkomenWerkplekController.beoordeling',
       'InkomenWerkplekController.berekening',

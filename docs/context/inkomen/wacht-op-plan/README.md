@@ -1,6 +1,6 @@
 # Concept-cases: inkomen
 
-Voorstellen van Claude Code (2026-12-24, aangevuld op 2026-12-26 en 2026-12-27) bij de regels R-060 tot en met R-072. Dit zijn geen golden cases: de regels zijn niet nagelezen door
+Voorstellen van Claude Code (2026-12-24, aangevuld op 2026-12-26 en 2026-12-27) bij de regels R-060 tot en met R-073. Dit zijn geen golden cases: de regels zijn niet nagelezen door
 een jurist of uitkeringsadministrateur. De bedragen van V-I1, V-I3 tot en met V-I7, V-I17, V-I19 en V-I22 staan in de unittests van de rekenregels.
 
 De landelijke bedragen komen uit B-076 en B-079. Het beleid van Vlietdorp en Heuvelstad is verzonnen; het staat in de tabel bij R-065. De
@@ -39,3 +39,4 @@ personen zijn verzonnen: Nora (inwoner), Ivo (inkomensconsulent), Ines (inkomens
 | V-I28 | Een gevraagd stuk blijft uit | R-063, R-068 |
 | V-I29 | Een geweigerde betaling gaat buiten het systeem om | R-069, R-071 |
 | V-I30 | Wie aan zet is, van aanvraag tot sluiten | R-061, R-072 |
+| V-I31 | De teamleider controleert een dossier waarvan de termijn voorbij is | R-071, R-073 |

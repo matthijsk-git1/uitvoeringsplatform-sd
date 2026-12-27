@@ -179,6 +179,9 @@ AUD-103 (partner en huishouden) hoeft niet voor deze route: die is er alleen voo
 | I9 | Het dossier sluit en krijgt een bewaartermijn | R-071 |
 | I10 | De hele route is te zien en te toetsen | specificatie, toegankelijkheid, demo en bewijs |
 
+I5 is te groot voor één pull request en gaat in vijf delen: 5a verdelen, oppakken en openen; 5b beoordelen en feiten vastleggen; 5c de berekening met de draagkrachtperiode; 5d om aanvulling vragen;
+5e de schermen in de werkplek. 5a tot en met 5d hebben nog geen scherm. [P]
+
 - I2 bestaat uit twee pull requests: eerst de lijst met rollen en het commando, zonder nieuwe rol; daarna de rol `inkomen_<gemeente>` en de audit per domein.
   De rol `betaler_<gemeente>` schuift naar I7 en de bucket naar I4, waar ze voor het eerst nodig zijn (ADR-0050).
 - I3 ook: eerst de rollen, de teams en het dreigingsmodel; daarna de normen in de database, met het commando `normen`. Het beleid van een gemeente staat in haar inrichtingsbestand (ADR-0048, tweede aanvulling

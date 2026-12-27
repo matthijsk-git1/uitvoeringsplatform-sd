@@ -38,6 +38,74 @@ export async function zetVermogensgrens(beheer: Kysely<Schema>): Promise<void> {
     .execute();
 }
 
+/** Een aanvraag van een verzonnen inwoner zonder BSN, met een besluit van de Raad, in een eigen team van Inkomen. */
+export async function zetBijstandsaanvraagKlaar(
+  trx: Transaction<Schema>,
+  run: string,
+): Promise<{ readonly team: string; readonly aanvraag: string; readonly persoon: string }> {
+  const [team, aanvraag, persoon, herkomst] = [`inkomen-${run}`, `IA-${run}`, `nora-${run}`, `h-${run}`];
+  await trx
+    .insertInto('team')
+    .values({ id: team, naam: `Proef Inkomen ${run}`, domein: 'inkomen' })
+    .execute();
+  /* eslint-disable no-restricted-syntax -- testgegevens als beheerrol; de poort Personenopslag is voor de API zelf */
+  await sql`insert into herkomst (id, soort) values (${herkomst}, 'brp')`.execute(trx);
+  await sql`insert into persoon (id, voornamen, achternaam, geboortedatum, gegevens_herkomst)
+    values (${persoon}, 'Nora', 'Synthetisch', '1992-06-15', ${herkomst})`.execute(trx);
+  /* eslint-enable no-restricted-syntax */
+  const ontvangen_op = '2027-02-08T09:15:00Z';
+  await trx
+    .insertInto('inkomensaanvraag')
+    .values({
+      id: aanvraag,
+      team,
+      weg: 'portaal',
+      kostensoort: 'eigen bijdrage rechtsbijstand',
+      ontvangen_op,
+      datum_van_ontvangst: '2027-02-08',
+      persoon,
+      koppelgrond: 'gelijk BSN',
+      koppelherkomst: herkomst,
+      buiten_de_route: [],
+      instemming_portaal_op: null,
+    })
+    .execute();
+  const vastgelegd = {
+    aanvraag,
+    bekend_op: '2027-02-08',
+    vervangt: null,
+    herkomst: 'inwoner',
+    vastgelegd_door: persoon,
+    vastgelegd_op: ontvangen_op,
+  };
+  const leeg = { bedrag: null, getoonde_grens: null, leefvorm: null };
+  await trx
+    .insertInto('inkomensfeit')
+    .values([
+      { ...vastgelegd, ...leeg, volgnummer: 1, soort: 'inkomen', bedrag: 144_805, geldt_vanaf: '2027-01-01' },
+      { ...vastgelegd, ...leeg, volgnummer: 2, soort: 'vermogen', getoonde_grens: 826_500, geldt_vanaf: '2027-02-08' },
+      { ...vastgelegd, ...leeg, volgnummer: 3, soort: 'leefvorm', leefvorm: 'alleen', geldt_vanaf: '2027-02-08' },
+    ])
+    .execute();
+  await trx
+    .insertInto('inkomensdocument')
+    .values({
+      id: `ID-${run}`,
+      aanvraag,
+      soort: 'besluit van de Raad',
+      mediatype: 'application/pdf',
+      grootte: 10,
+      sha256: '0'.repeat(64),
+      objectsleutel: `ID-${run}`,
+      objectversie: 'v1',
+      herkomst: 'inwoner',
+      toegevoegd_door: persoon,
+      toegevoegd_op: ontvangen_op,
+    })
+    .execute();
+  return { team, aanvraag, persoon };
+}
+
 /**
  * Alleen in een transactie die teruggaat: een migratie onder die van Inkomen kan pas terug als er niets van Inkomen meer is, ook geen team en geen
  * auditregel.

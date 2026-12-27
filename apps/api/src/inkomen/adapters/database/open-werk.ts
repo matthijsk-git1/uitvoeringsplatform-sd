@@ -1,5 +1,17 @@
+import type { Transaction } from 'kysely';
+import type { Schema } from '../../../database/schema.js';
+
 /**
- * Het open werk van een inkomensconsulent in een team van Inkomen (R-023, BH8; ADR-0042, optie 4A), voor het beheer. Een aanvraag kan
- * nog niet aan een consulent worden toegewezen, dus er is nog geen werk. De toewijzing (stap I5) vult dit in.
+ * Ligt er bij Inkomen nog werk van deze consulent in dit team (R-023, BH8; ADR-0042, optie 4A)? 1 of 0, nooit het aantal. Voor het beheer, als
+ * teambeheer_<gemeente>: die rol leest alleen de view, en geen tabel van Inkomen (ADR-0050; migratie 0092). Een aanvraag blijft open; sluiten komt met
+ * stap I9 (R-071).
  */
-export const inkomenOpenWerk = async (): Promise<number> => 0;
+export async function inkomenOpenWerk(trx: Transaction<Schema>, team: string, medewerker: string): Promise<number> {
+  const rij = await trx
+    .selectFrom('inkomen_open_werk')
+    .select('team')
+    .where('team', '=', team)
+    .where('consulent', '=', medewerker)
+    .executeTakeFirst();
+  return rij === undefined ? 0 : 1;
+}

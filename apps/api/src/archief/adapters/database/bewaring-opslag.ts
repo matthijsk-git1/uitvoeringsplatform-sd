@@ -52,6 +52,7 @@ export const GEEN_ZAAK = [
   'inkomensaanvrager',
   'inkomensdocument',
   'inkomensbericht',
+  'inkomensteam',
   'persoon',
   'kennisgeving',
   'contactmoment',

@@ -176,6 +176,8 @@ describe('migratie 0086: de audit per domein', () => {
       'inkomensterugsturing SELECT',
       'inkomenstoewijzing INSERT',
       'inkomenstoewijzing SELECT',
+      'inkomensvernietigingsoordeel INSERT',
+      'inkomensvernietigingsoordeel SELECT',
       // Alleen het ID en de naam.
       'medewerker SELECT',
       'parameter SELECT',

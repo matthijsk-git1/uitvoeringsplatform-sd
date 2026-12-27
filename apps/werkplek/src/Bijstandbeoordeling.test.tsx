@@ -68,6 +68,18 @@ const kies = (f: Vak, groep: string | RegExp, keuze: string | RegExp) =>
   fireEvent.click(within(f.getByRole('group', { name: groep })).getByRole('radio', { name: keuze }));
 const klik = (naam: string | RegExp) => fireEvent.click(screen.getByRole('button', { name: naam }));
 
+/** Houdt elk antwoord op deze methode tegen tot de test het loslaat. */
+function houdVast(methode: string): (() => void)[] {
+  const wachtend: (() => void)[] = [];
+  const echt = globalThis.fetch;
+  vi.stubGlobal('fetch', async (...args: Parameters<typeof fetch>) => {
+    const antwoord = await echt(...args);
+    if (args[1]?.method === methode) await new Promise<void>((r) => wachtend.push(r));
+    return antwoord;
+  });
+  return wachtend;
+}
+
 beforeEach(() => {
   bff.ingelogd(inkomensconsulent);
   bff.routes[ZAAK] = ok(bijstandszaakInBehandeling);
@@ -107,6 +119,21 @@ describe('de vragen (R-063)', () => {
         uitzondering: OPEN,
       },
     ]);
+  });
+
+  it('wat de consulent tijdens het opslaan typt, blijft staan en is nog niet opgeslagen', async () => {
+    bff.routes[OPSLAAN] = ok({ ...legeBeoordeling, versie: 1, opgeslagenOp: '2027-02-16T14:05:00.000Z' });
+    open('/beoordeling');
+    await screen.findByRole('form', { name: VRAGEN });
+    const wachtend = houdVast('PUT');
+    klik('Beoordeling opslaan');
+    await waitFor(() => expect(wachtend).toHaveLength(1));
+    vul(formulier(VRAGEN), 'Toelichting bij de kosten', 'Synthetisch: later getypt.');
+    wachtend[0]?.();
+    expect(await screen.findByText('De beoordeling is opgeslagen als versie 1.')).toBeTruthy();
+    expect((formulier(VRAGEN).getByLabelText('Toelichting bij de kosten') as HTMLTextAreaElement).value).toBe(
+      'Synthetisch: later getypt.',
+    );
   });
 
   it('een nee zonder toelichting: de fout staat bij die vraag, en er gaat niets weg', async () => {
@@ -331,6 +358,23 @@ describe('de berekening (R-065 tot en met R-067)', () => {
       andereKosten: [{ bedrag: 7_404, herkomst: 'nota van een bril' }],
       eerdereKosten: null,
     });
+  });
+
+  it('andere invoer terwijl er gerekend wordt: de uitkomst van de oude invoer verschijnt niet', async () => {
+    bff.routes[PROEF] = ok(proefDeelZelfDragen);
+    open('/berekening');
+    await screen.findByRole('button', { name: 'Rekenen' });
+    const wachtend = houdVast('POST');
+    klik('Rekenen');
+    await waitFor(() => expect(wachtend).toHaveLength(1));
+    klik('Andere kosten toevoegen');
+    wachtend[0]?.();
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Rekenen' }).getAttribute('aria-disabled')).not.toBe('true'),
+    );
+    expect(screen.queryByRole('region', { name: 'Proefberekening' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Deze berekening vastleggen' })).toBeNull();
+    expect(screen.getByText(/^Je veranderde iets terwijl er werd gerekend/)).toBeTruthy();
   });
 
   it('V-I5: onder de drempel vraagt het scherm eerst de eerdere kosten; weigeren kan, en hoeft niet', async () => {

@@ -330,9 +330,10 @@ Een foutmelding noemt nooit een bedrag of rekeningnummer.
 Verdelen, oppakken en openen (R-072 van inkomen, ADR-0050; migratie 0092). Dezelfde module en databaserol als het portaal hierboven.
 
 - `GET /inkomen/werkvoorraad` (rol `inkomensconsulent`: alleen wat nu aan jou is toegewezen, op uiterste beslisdatum; met de stand van het `besluit`, en wat bekendgemaakt is onderaan, tenzij `vervolgNodig` of
-  `rekeningnummerNodig`. `sluitenNodig` als het dossier al een maand dicht kan. Een gesloten dossier staat er niet in)
+  `rekeningnummerNodig`. `sluitenNodig` als het dossier al een maand dicht kan. Een gesloten dossier staat er niet in. `termijn` zegt hoe dringend het besluit is, of null als er niets loopt
+  (R-061), en `wachtOp` wie nu aan zet is (R-072))
 - `GET /inkomen/teams` (rol `inkomensteamleider`: de eigen teams van Inkomen met consulenten en aanvragen, zonder inwoner, bedragen, rekeningnummer of waarom een aanvraag buiten de
-  route valt; in `emailNietVerstuurd` de aanvragen waarbij de e-mail na 48 uur nog niet weg is)
+  route valt; met dezelfde `termijn` en `wachtOp` als de consulent; in `emailNietVerstuurd` de aanvragen waarbij de e-mail na 48 uur nog niet weg is)
 - `GET /inkomen/aanvragen/:id` (de consulent van nu: de inwoner, de antwoorden, de documenten zonder inhoud, de `aanvulling` of null en waarom de aanvraag buiten de route
   valt; geen BSN en geen rekeningnummer)
 - `GET /inkomen/aanvragen/:id/documenten/:document` (de consulent van nu: de inhoud als bijlage, met een auditregel op het document)

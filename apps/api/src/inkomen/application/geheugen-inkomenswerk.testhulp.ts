@@ -460,6 +460,8 @@ export class GeheugenInkomenswerk implements Inkomenswerktransacties {
             besluit,
             bekendmaking: bekendmakingVan(aanvraag, volgnummer),
           })),
+      ooitAangeboden: async (aanvragen) =>
+        new Set(this.aanbiedingen.filter((b) => aanvragen.includes(b.aanvraag)).map((b) => b.aanvraag)),
       aanvragenMetAanbieding: async () =>
         alles().filter((a) =>
           this.aanbiedingen.some(

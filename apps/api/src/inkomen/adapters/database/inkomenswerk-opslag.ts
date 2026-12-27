@@ -283,6 +283,16 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Inkomenswerko
     voegBesluitconceptToe: (concept) => schrijfBesluitconcept(trx, concept),
     voegInkomensaanbiedingToe: (aanbieding) => schrijfInkomensaanbieding(trx, aanbieding),
     vastgesteldeBesluiten: (aanvraag) => leesVastgesteldeBesluiten(trx, aanvraag),
+    ooitAangeboden: async (aanvragen) => {
+      if (aanvragen.length === 0) return new Set();
+      const rijen = await trx
+        .selectFrom('inkomensaanbieding')
+        .select('aanvraag')
+        .distinct()
+        .where('aanvraag', 'in', aanvragen)
+        .execute();
+      return new Set(rijen.map((r) => r.aanvraag));
+    },
     aanvragenMetAanbieding: async () =>
       (
         await metToewijzing(trx)

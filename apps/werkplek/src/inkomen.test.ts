@@ -23,6 +23,7 @@ import { INTREKKINGSREDENEN, TERUGBETALERS } from './bff/bijstandsvervolg';
 import {
   AANVULSTANDEN,
   BESLUITSTANDEN,
+  BIJSTAND_WACHT_OP,
   BIJSTANDSSTANDEN,
   DOCUMENTSOORTEN,
   LEEFVORMEN,
@@ -44,6 +45,7 @@ const waarden = (bestand: string, naam: string): string[] =>
 describe('de vaste waarden van bijzondere bijstand', () => {
   it.each([
     ['toewijzen', 'Inkomensstand', BIJSTANDSSTANDEN],
+    ['wacht-op', 'WACHT_OP', BIJSTAND_WACHT_OP],
     ['route', 'REDENEN_BUITEN_DE_ROUTE', REDENEN_BUITEN_DE_ROUTE],
     ['route', 'LEEFVORMEN', LEEFVORMEN],
     ['document', 'INKOMENSDOCUMENTSOORTEN', DOCUMENTSOORTEN],

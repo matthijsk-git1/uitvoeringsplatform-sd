@@ -43,10 +43,11 @@ export const scherm: Scherm = {
     },
     {
       naam: 'besluiten',
-      beschrijving: 'De stand van het besluit: teruggestuurd, wacht op vaststellen, en bekendgemaakt onderaan',
+      beschrijving:
+        'De stand van het besluit: teruggestuurd, wacht op vaststellen, en bekendgemaakt onderaan, met op wie elke aanvraag wacht',
       adres: '/',
       bff: { [LIJST]: ok(werkvoorraadMetBesluiten) },
-      klaar: (pagina) => pagina.getByText('besluit teruggestuurd'),
+      klaar: (pagina) => pagina.getByRole('table').getByText('besluit teruggestuurd'),
     },
     {
       naam: 'leeg',
@@ -64,7 +65,7 @@ export const scherm: Scherm = {
     },
     {
       naam: 'drie-domeinen',
-      beschrijving: 'Een consulent die ook voor de Wmo en Jeugd werkt: in de kop één link naar elk ander domein',
+      beschrijving: 'Een consulent die ook voor de Wmo en Jeugd werkt: in de kop één link per domein',
       wie: consulentInDrieDomeinen,
       adres: '/bijstand',
       bff: { [LIJST]: ok(bijstandswerkvoorraad) },

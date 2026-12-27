@@ -34,6 +34,15 @@ export const BESLUITSTANDEN = [
   'bekendgemaakt',
 ] as const;
 
+/** Op wie een aanvraag wacht (R-072); de API leidt het af. */
+export const BIJSTAND_WACHT_OP = [
+  'consulent',
+  'inwoner',
+  'besluitvormer',
+  'uitkeringsadministrateur',
+  'teamleider',
+] as const;
+
 const standSchema = z.enum(BIJSTANDSSTANDEN);
 export const documentsoortSchema = z.enum(DOCUMENTSOORTEN);
 export const centenSchema = z.number().int();
@@ -45,6 +54,11 @@ const werkregelSchema = z
     zaaknummer: z.string(),
     datumVanOntvangst: z.string(),
     beslissing: beslissingSchema,
+    /** Hoe dringend het besluit is (R-061); null na het bekendmaken, en zolang de gemeente op stukken wacht. */
+    termijn: z
+      .object({ status: z.enum(['ruim', 'let op', 'vandaag', 'verstreken']), resterendeDagen: z.number().int() })
+      .strict()
+      .nullable(),
     stand: standSchema,
     /** Waarom een medewerker de aanvraag buiten het systeem behandelt (R-062); leeg als ze in de route past. */
     buitenDeRoute: z.array(z.enum(REDENEN_BUITEN_DE_ROUTE)),
@@ -56,6 +70,7 @@ const werkregelSchema = z
     vervolgNodig: z.boolean(),
     /** Er staat al een maand niets meer open: het dossier kan dicht (R-071). */
     sluitenNodig: z.boolean(),
+    wachtOp: z.enum(BIJSTAND_WACHT_OP),
   })
   .strict();
 export const bijstandswerkvoorraadSchema = z.array(werkregelSchema);
@@ -150,6 +165,9 @@ export type Aanvulling = z.infer<typeof aanvullingSchema>;
 export type Inkomensteams = z.infer<typeof inkomensteamsSchema>;
 export type Inkomensteam = Inkomensteams[number];
 export type InkomenToegewezen = z.infer<typeof inkomenToegewezenSchema>;
+
+/** Het adres van de aanvraag in de werkplek. */
+export const bijstandsaanvraagscherm = (id: string): string => `/bijstand/aanvragen/${encodeURIComponent(id)}`;
 
 export const bijstandsaanvraagPad = (id: string): string => `/api/inkomen/aanvragen/${encodeURIComponent(id)}`;
 

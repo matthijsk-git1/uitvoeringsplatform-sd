@@ -17,12 +17,14 @@ export const bijstandszaak: Bijstandszaak = {
       'De gemeente beslist uiterlijk op 5 april 2027: acht weken na de aanvraag van 8 februari 2027 (Algemene wet bestuursrecht, art. 4:13).',
     staatStil: false,
   },
+  termijn: { status: 'let op', resterendeDagen: 14 },
   stand: 'toegewezen',
   buitenDeRoute: [],
   besluit: 'geen concept',
   rekeningnummerNodig: false,
   vervolgNodig: false,
   sluitenNodig: false,
+  wachtOp: 'consulent',
   inwoner: { naam: 'Nora Synthetisch', leeftijd: 34 },
   antwoorden: {
     leefvorm: 'alleen',
@@ -73,6 +75,8 @@ export const bijstandszaakWachtOpStukken: Bijstandszaak = {
   ...bijstandszaak,
   stand: 'in behandeling',
   beslissing: stilstaand,
+  termijn: null,
+  wachtOp: 'inwoner',
   aanvulling: aanvullingWacht,
 };
 
@@ -91,4 +95,9 @@ export const bijstandszaakNogTeVersturen: Bijstandszaak = {
 };
 
 /** Het besluit is bekendgemaakt: er loopt geen beslistermijn meer. */
-export const bijstandszaakBesloten: Bijstandszaak = { ...bijstandszaakInBehandeling, besluit: 'bekendgemaakt' };
+export const bijstandszaakBesloten: Bijstandszaak = {
+  ...bijstandszaakInBehandeling,
+  besluit: 'bekendgemaakt',
+  termijn: null,
+  wachtOp: 'uitkeringsadministrateur',
+};

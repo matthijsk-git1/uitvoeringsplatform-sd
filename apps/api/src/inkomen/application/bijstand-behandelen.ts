@@ -7,12 +7,14 @@ import { leeftijdOp } from '../../kalender/domain/leeftijd.js';
 import { naamVan } from '../../personen/domain/naam.js';
 import { type Antwoorden, antwoordenUit } from '../domain/aanvraagformulier.js';
 import { type Aanvulling, type Beslissing, beslissingOver } from '../domain/aanvulling.js';
-import { rekeningVervolg } from '../domain/betaling.js';
+import { betaalstandVan, rekeningVervolg } from '../domain/betaling.js';
 import type { Inkomensdocumentsoort } from '../domain/document.js';
 import type { Besluitstand } from '../domain/inkomensbesluit.js';
 import { feitenVoorDeBeoordeling, type Inkomensfeit } from '../domain/inkomensfeit.js';
 import { buitenDeRouteNu, type RedenBuitenDeRoute } from '../domain/route.js';
+import { type LopendeTermijn, termijnNu } from '../domain/termijnstatus.js';
 import { type Inkomensstand, opBeslisdatum, standVan } from '../domain/toewijzen.js';
+import { type WachtOp, wachtOp } from '../domain/wacht-op.js';
 import { InkomensaanvraagNietGevonden } from './aanvrager.js';
 import { type AanvullingVoorDeConsulent, leesAanvulling, toonAanvulling } from './bijstand-aanvullen.js';
 import { leesVervolg } from './bijstand-vervolgen.js';
@@ -22,6 +24,7 @@ import { EERSTE_BESLUIT, leesBesluit } from './inkomensbesluitstukken.js';
 import { auditregelVanMedewerker, GeenInkomensrol, heeftDoel, type Inkomensmedewerker } from './inkomensmedewerker.js';
 import type { Inkomensdocument } from './inkomensopslag.js';
 import type { AanvraagMetToewijzing, Inkomenswerkopslag, Inkomenswerktransacties } from './inkomenswerkopslag.js';
+import { leesVervolgbesluit } from './vervolgbesluitstukken.js';
 
 // R-062, R-063 en R-072 Behandelen (docs/context/inkomen/regels.md): de inkomensconsulent ziet en behandelt alleen de aanvragen die nu aan hem zijn
 // toegewezen. Rol, doel en toewijzing samen, bij elk verzoek opnieuw en in dezelfde transactie als het werk. Elke weigering op een nummer is "bestaat
@@ -33,6 +36,8 @@ export interface BijstandswerkRegel {
   readonly zaaknummer: string;
   readonly datumVanOntvangst: Kalenderdatum;
   readonly beslissing: Beslissing;
+  /** Hoe dringend het besluit is (R-061); null als er nu geen termijn loopt. */
+  readonly termijn: LopendeTermijn | null;
   readonly stand: Inkomensstand;
   /** Waarom de consulent deze aanvraag buiten het systeem behandelt (R-062); leeg als ze in de route past. */
   readonly buitenDeRoute: readonly RedenBuitenDeRoute[];
@@ -44,6 +49,7 @@ export interface BijstandswerkRegel {
   readonly vervolgNodig: boolean;
   /** Er staat al een maand niets meer open: de consulent kan het dossier sluiten (R-071). */
   readonly sluitenNodig: boolean;
+  readonly wachtOp: WachtOp;
 }
 
 export interface DocumentBijDeAanvraag {
@@ -78,11 +84,13 @@ export const BIJSTANDSWERK_VELDEN = [
   'zaaknummer',
   'datumVanOntvangst',
   'beslissing',
+  'termijn',
   'stand',
   'buitenDeRoute',
   'besluit',
   'rekeningnummerNodig',
   'vervolgNodig',
+  'wachtOp',
   'sluitenNodig',
 ] as const satisfies readonly (keyof BijstandswerkRegel)[];
 export const BIJSTANDSZAAK_VELDEN = [
@@ -141,7 +149,10 @@ export async function inwonerVan(
   };
 }
 
-type Voortgang = Pick<BijstandswerkRegel, 'besluit' | 'rekeningnummerNodig' | 'vervolgNodig' | 'sluitenNodig'>;
+type Voortgang = Pick<
+  BijstandswerkRegel,
+  'besluit' | 'rekeningnummerNodig' | 'vervolgNodig' | 'sluitenNodig' | 'wachtOp'
+>;
 
 function regelVan(
   aanvraag: AanvraagMetToewijzing,
@@ -151,11 +162,13 @@ function regelVan(
   vandaag: Kalenderdatum,
 ): BijstandswerkRegel {
   const { leefvorm } = feitenVoorDeBeoordeling(feiten, aanvraag.datumVanOntvangst, vandaag);
+  const beslissing = beslissingOver(aanvraag.datumVanOntvangst, aanvulling, vandaag);
+  const loopt = voortgang.besluit !== 'bekendgemaakt' && aanvraag.geslotenOp === null;
   return {
     id: aanvraag.id,
     zaaknummer: aanvraag.zaaknummer,
     datumVanOntvangst: aanvraag.datumVanOntvangst,
-    beslissing: beslissingOver(aanvraag.datumVanOntvangst, aanvulling, vandaag),
+    ...termijnNu(beslissing, loopt, vandaag),
     stand: standVan(aanvraag.toewijzing),
     buitenDeRoute: buitenDeRouteNu(aanvraag.buitenDeRoute, leefvorm?.leefvorm ?? null),
     ...voortgang,
@@ -163,22 +176,33 @@ function regelVan(
 }
 
 /** Hoe het met het besluit en de betaling staat. Wie nog niets oppakte, bereidde ook niets voor; en pas na de bekendmaking is er een betaling. */
-async function voortgangVan(
+export async function voortgangVan(
   opslag: Inkomenswerkopslag,
   aanvraag: AanvraagMetToewijzing,
+  aanvulling: Aanvulling | undefined,
+  gemeente: GemeenteId,
   vandaag: Kalenderdatum,
 ): Promise<Voortgang> {
-  const besluit =
-    standVan(aanvraag.toewijzing) === 'in behandeling'
-      ? (await leesBesluit(opslag, aanvraag, vandaag)).stand
-      : 'geen concept';
+  const stand = standVan(aanvraag.toewijzing);
+  const besluit = stand === 'in behandeling' ? (await leesBesluit(opslag, aanvraag, vandaag)).stand : 'geen concept';
   const opdracht = besluit === 'bekendgemaakt' ? await opslag.laatsteBetaalopdracht(aanvraag.id) : undefined;
   const { taken, reeks } = await leesVervolg(opslag, aanvraag.id, vandaag);
   const nogTeVersturen = reeks.some((b) => b.volgnummer > EERSTE_BESLUIT && b.bekendmaking === undefined);
+  const rekeningnummerNodig = rekeningVervolg(opdracht) === 'vervangen';
+  const terugvorderen = taken.some((t) => t.soort === 'terugvordering beoordelen');
+  const laterBesluit = terugvorderen ? (await leesVervolgbesluit(opslag, aanvraag, gemeente, vandaag)).stand : null;
   const voortgang = {
     besluit,
-    rekeningnummerNodig: rekeningVervolg(opdracht) === 'vervangen',
+    rekeningnummerNodig,
     vervolgNodig: taken.length > 0 || nogTeVersturen,
+    wachtOp: wachtOp({
+      stand,
+      wachtOpStukken: beslissingOver(aanvraag.datumVanOntvangst, aanvulling, vandaag).staatStil,
+      besluit,
+      taakOpen: rekeningnummerNodig || nogTeVersturen || taken.some((t) => t.soort !== 'terugvordering beoordelen'),
+      laterBesluit,
+      betaling: opdracht === undefined ? null : betaalstandVan(opdracht),
+    }),
   };
   if (aanvraag.geslotenOp !== null || !isKlaar(voortgang)) return { ...voortgang, sluitenNodig: false };
   const { sluitenVanaf } = await leesDossierstand(opslag, aanvraag.id, vandaag);
@@ -210,10 +234,9 @@ export class BijstandBehandelen {
       const aanvullingen = await opslag.aanvullingen(aanvragen.map((a) => a.id));
       const regels: BijstandswerkRegel[] = [];
       for (const aanvraag of aanvragen) {
-        const voortgang = await voortgangVan(opslag, aanvraag, vandaag);
-        regels.push(
-          regelVan(aanvraag, await opslag.feiten(aanvraag.id), aanvullingen.get(aanvraag.id), voortgang, vandaag),
-        );
+        const aanvulling = aanvullingen.get(aanvraag.id);
+        const voortgang = await voortgangVan(opslag, aanvraag, aanvulling, consulent.gemeente, vandaag);
+        regels.push(regelVan(aanvraag, await opslag.feiten(aanvraag.id), aanvulling, voortgang, vandaag));
       }
       regels.sort((a, b) => Number(isKlaar(a)) - Number(isKlaar(b)) || opBeslisdatum(a, b));
       for (const { id } of regels) {
@@ -230,8 +253,9 @@ export class BijstandBehandelen {
       const feiten = await opslag.feiten(id);
       const aanvulling = await leesAanvulling(opslag, id);
       const vandaag = dagInNederland(this.nu());
+      const voortgang = await voortgangVan(opslag, aanvraag, aanvulling, consulent.gemeente, vandaag);
       const zaak: BijstandszaakVoorDeConsulent = {
-        ...regelVan(aanvraag, feiten, aanvulling, await voortgangVan(opslag, aanvraag, vandaag), vandaag),
+        ...regelVan(aanvraag, feiten, aanvulling, voortgang, vandaag),
         geslotenOp: aanvraag.geslotenOp,
         inwoner: await inwonerVan(opslag, aanvraag),
         antwoorden: antwoordenUit(feiten),

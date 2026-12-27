@@ -576,7 +576,11 @@ describe('bijzondere bijstand verdelen en behandelen op een echte database', () 
     });
 
     it('twee besluitvormers tegelijk: één besluit, en de ander hoort dat het er al is', async () => {
+      const aangeboden = () =>
+        new InkomenswerkOpslag(databases).binnen(VLIETDORP, (o) => o.ooitAangeboden([aanvraag, 'onbekend']));
+      expect([...(await aangeboden())]).toEqual([]);
       await biedAan();
+      expect([...(await aangeboden())]).toEqual([aanvraag]);
       const uitkomsten = await Promise.allSettled(
         [1, 2, 3].map(() => besluiten.stelVast(INES, aanvraag, { volgnummer: 1, versie: 1 })),
       );

@@ -1,8 +1,8 @@
 import type { Page } from 'playwright';
-import { dagInNederland, teamnaam } from '../../drivers/context.ts';
+import { dagInNederland } from '../../drivers/context.ts';
 import { zetBijstandsaanvragenKlaarAlsTestgegeven } from '../../drivers/database/inkomenstestgegevens.ts';
 import { zaaknummerVan } from '../../drivers/database/zaaknummers.ts';
-import { type Scherm, TESTGEBRUIKERS, url } from './scherm.ts';
+import { type Scherm, TESTGEBRUIKERS, url, zoekZaak } from './scherm.ts';
 
 // Bijzondere bijstand in de werkplek (R-062 tot en met R-067 en R-072 van inkomen): Imke wijst een aanvraag van deze run toe aan Ivo, die haar opent en
 // oppakt. Een tweede aanvraag past in de route: die beoordeelt hij, hij rekent, en hij vraagt om stukken. Rekenen geeft hier altijd "niet gerekend": de
@@ -44,9 +44,10 @@ export const scherm: Scherm = {
       naam: 'bijstand: de teamwerkvoorraad, nog niet toegewezen',
       async zet(pagina) {
         await pagina.goto(url('/bijstand/team'));
+        await zoekZaak(pagina, nummer);
         await pagina
-          .getByRole('table', { name: new RegExp(`^Aanvragen van ${teamnaam(TEAM)} `) })
-          .getByRole('cell', { name: nummer, exact: true })
+          .getByRole('table', { name: /^Teamwerkvoorraad bijzondere bijstand/ })
+          .getByText(nummer, { exact: true })
           .waitFor();
         await pagina.getByText('Doel: inkomen werk verdelen.', { exact: true }).waitFor();
       },
@@ -77,6 +78,7 @@ export const scherm: Scherm = {
       wie: 'inkomensconsulent',
       async zet(pagina) {
         await pagina.goto(url('/bijstand'));
+        await zoekZaak(pagina, nummer);
         await oppakken(pagina).waitFor();
         await pagina.getByText('Doel: bijstand beoordelen.', { exact: true }).waitFor();
       },
@@ -105,6 +107,7 @@ export const scherm: Scherm = {
       naam: 'bijstand: de tweede aanvraag toegewezen',
       async zet(pagina) {
         await pagina.goto(url('/bijstand/team'));
+        await zoekZaak(pagina, tweede.nummer);
         await pagina.getByRole('button', { name: `Toewijzen aanvraag ${tweede.nummer}`, exact: true }).click();
         const formulier = pagina.getByRole('form', { name: `Aanvraag ${tweede.nummer} toewijzen` });
         await formulier

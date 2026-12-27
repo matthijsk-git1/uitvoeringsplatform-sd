@@ -291,7 +291,7 @@ describe('per post versturen (R-068; Awb 3:41)', () => {
 });
 
 describe('de stand van het besluit in de werkvoorraad en bij de aanvraag', () => {
-  it('teruggestuurd en bekendgemaakt staan in de lijst; besloten heeft geen uiterste datum meer', async () => {
+  it('teruggestuurd en bekendgemaakt staan in de lijst; na de bekendmaking loopt er geen termijn meer', async () => {
     bff.routes['GET /api/inkomen/werkvoorraad'] = ok(werkvoorraadMetBesluiten);
     open('/bijstand');
     const rijen = within(await screen.findByRole('table'))
@@ -300,7 +300,7 @@ describe('de stand van het besluit in de werkvoorraad en bij de aanvraag', () =>
     expect(rijen.map((r) => r.textContent)).toEqual([
       expect.stringContaining('besluit teruggestuurd'),
       expect.stringContaining('besluit wacht op vaststellen'),
-      expect.stringMatching(/besloten.*besluit bekendgemaakt/),
+      expect.stringMatching(/geen lopende termijn.*uitkeringsadministrateur.*besluit bekendgemaakt/),
     ]);
   });
 

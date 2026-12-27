@@ -38,3 +38,4 @@ personen zijn verzonnen: Nora (inwoner), Ivo (inkomensconsulent), Ines (inkomens
 | V-I27 | Een betaling wordt geweigerd om het rekeningnummer | R-069 |
 | V-I28 | Een gevraagd stuk blijft uit | R-063, R-068 |
 | V-I29 | Een geweigerde betaling gaat buiten het systeem om | R-069, R-071 |
+| V-I30 | Wie aan zet is, van aanvraag tot sluiten | R-061, R-072 |

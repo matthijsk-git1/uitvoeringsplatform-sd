@@ -5,8 +5,11 @@ import { zakenZonderEmail } from '../../kennisgeving/domain/kennisgeving.js';
 import { opNaamDanId } from '../../volgorde.js';
 import type { Zaakverwijzing } from '../../zaakverwijzing.js';
 import { type Aanvulling, type Beslissing, beslissingOver } from '../domain/aanvulling.js';
+import { type LopendeTermijn, termijnNu } from '../domain/termijnstatus.js';
 import { type Inkomensstand, opBeslisdatum, standVan, toetsToewijzing, type Toewijsfout } from '../domain/toewijzen.js';
+import { type WachtOp, wachtOp } from '../domain/wacht-op.js';
 import { InkomensaanvraagNietGevonden } from './aanvrager.js';
+import { type BijstandswerkRegel, voortgangVan } from './bijstand-behandelen.js';
 import { werkOnderLock } from './eigen-aanvraag.js';
 import { auditregelVanMedewerker, GeenInkomensrol, heeftDoel, type Inkomensmedewerker } from './inkomensmedewerker.js';
 import type { AanvraagMetToewijzing, Inkomenswerktransacties } from './inkomenswerkopslag.js';
@@ -44,9 +47,13 @@ export interface InkomensteamRegel {
   readonly zaaknummer: string;
   readonly datumVanOntvangst: Kalenderdatum;
   readonly beslissing: Beslissing;
+  /** Hoe dringend het besluit is (R-061); null als er nu geen termijn loopt. */
+  readonly termijn: LopendeTermijn | null;
   readonly stand: Inkomensstand;
   /** Intern ID van de inkomensconsulent, of null. */
   readonly consulent: string | null;
+  /** Wie nu aan zet is, en niets over de inhoud. */
+  readonly wachtOp: WachtOp;
 }
 
 export interface InkomensteamMetWerk {
@@ -61,7 +68,7 @@ export interface InkomensteamMetWerk {
 /** Vaste velden zonder de inhoud (R-072, IN-I5): geen inwoner, inkomen, vermogen of reden. Een test bewaakt ze. */
 export const INKOMENSTEAM_VELDEN = {
   team: ['id', 'naam', 'consulenten', 'aanvragen', 'emailNietVerstuurd'],
-  aanvraag: ['id', 'zaaknummer', 'datumVanOntvangst', 'beslissing', 'stand', 'consulent'],
+  aanvraag: ['id', 'zaaknummer', 'datumVanOntvangst', 'beslissing', 'termijn', 'stand', 'consulent', 'wachtOp'],
 } as const satisfies {
   readonly team: readonly (keyof InkomensteamMetWerk)[];
   readonly aanvraag: readonly (keyof InkomensteamRegel)[];
@@ -75,18 +82,34 @@ export interface Toewijsverzoek {
   readonly toelichting?: string | undefined;
 }
 
+/** Wat er met een besluit is gebeurd, voor een aanvraag waarbij er een is aangeboden; anders ligt ze bij de teamleider, de consulent of de inwoner. */
+type Bijzonder = Pick<BijstandswerkRegel, 'besluit' | 'wachtOp'>;
+
 function regelVan(
   { id, zaaknummer, datumVanOntvangst, toewijzing }: AanvraagMetToewijzing,
   aanvulling: Aanvulling | undefined,
+  gelezen: Bijzonder | undefined,
   vandaag: Kalenderdatum,
 ): InkomensteamRegel {
+  const beslissing = beslissingOver(datumVanOntvangst, aanvulling, vandaag);
+  const stand = standVan(toewijzing);
+  const loopt = gelezen?.besluit !== 'bekendgemaakt';
+  const zonderBesluit = {
+    stand,
+    wachtOpStukken: beslissing.staatStil,
+    besluit: 'geen concept',
+    taakOpen: false,
+    laterBesluit: null,
+    betaling: null,
+  } as const;
   return {
     id,
     zaaknummer,
     datumVanOntvangst,
-    beslissing: beslissingOver(datumVanOntvangst, aanvulling, vandaag),
-    stand: standVan(toewijzing),
+    ...termijnNu(beslissing, loopt, vandaag),
+    stand,
     consulent: toewijzing?.consulent ?? null,
+    wachtOp: gelezen?.wachtOp ?? wachtOp(zonderBesluit),
   };
 }
 
@@ -109,14 +132,22 @@ export class InkomenswerkVerdelen {
       const vandaag = dagInNederland(this.nu());
       const teamVan = new Map(aanvragen.map((a) => [a.id, a.team]));
       const zonderEmail = zakenZonderEmail(await opslag.openKennisgevingen(ids), this.nu());
+      // Alleen wat ooit is aangeboden, kan bij een ander liggen of besloten zijn; de rest volgt uit de toewijzing en de vraag om stukken.
+      const aangeboden = await opslag.ooitAangeboden(aanvragen.filter((a) => a.toewijzing?.opgepakt).map((a) => a.id));
+      const gelezen = new Map<string, Bijzonder>();
+      for (const a of aanvragen) {
+        if (!aangeboden.has(a.id)) continue;
+        gelezen.set(a.id, await voortgangVan(opslag, a, aanvullingen.get(a.id), teamleider.gemeente, vandaag));
+      }
+      const besloten = (id: string) => gelezen.get(id)?.besluit === 'bekendgemaakt';
       const uit = teams.map(({ id, naam }): InkomensteamMetWerk => ({
         id,
         naam,
         consulenten: consulenten.filter((c) => c.team === id).map((c) => ({ id: c.id, naam: c.naam })),
         aanvragen: aanvragen
           .filter((a) => a.team === id)
-          .map((a) => regelVan(a, aanvullingen.get(a.id), vandaag))
-          .sort(opBeslisdatum),
+          .map((a) => regelVan(a, aanvullingen.get(a.id), gelezen.get(a.id), vandaag))
+          .sort((a, b) => Number(besloten(a.id)) - Number(besloten(b.id)) || opBeslisdatum(a, b)),
         emailNietVerstuurd: zonderEmail.filter((zaak) => teamVan.get(zaak.id) === id),
       }));
       for (const team of uit) {

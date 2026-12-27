@@ -68,8 +68,10 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - De dag van binnenkomst telt, ook als de consulent het stuk later bekijkt of vastlegt [P]. Komt er later nog een stuk bij, dan verandert dat niets meer.
   - Vraagt de consulent pas op of na de laatste dag, dan komt er niets bij [P].
   - Zolang de termijn stilstaat, is de laatste dag niet bekend. De inwoner leest dat, en geen datum [P]. De werkvoorraad sorteert op het einde als alles vandaag binnenkwam [P].
+  - Een lijst toont hoe dringend het besluit is [P], met de grenzen van R-038 van jeugd: `ruim` bij meer dan 14 dagen, `let op` vanaf 14 dagen, `vandaag` en `verstreken`. Staat de termijn stil, of is het
+    besluit bekendgemaakt, dan is er geen aantal dagen.
 - J2 is beantwoord met B-091. Het voorschot dat die uitspraak noemt (B-073 art. 52 lid 3 [F]), zit niet in de route.
-- Concept-cases: V-I1, V-I24, V-I25.
+- Concept-cases: V-I1, V-I24, V-I25, V-I30.
 
 ## R-062 Wie in deze route past
 
@@ -389,8 +391,12 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - Elke raadpleging en wijziging schrijft een auditregel met het doel. Bedragen, het rekeningnummer en het juridische probleem komen nooit in de audit of in een log.
   - Verdelen gaat zoals bij de Wmo (R-010 van wmo-melding) en Jeugd [P]: de teamleider van het team wijst toe, en geeft bij herverdelen een reden. De vorige consulent kan er meteen niet meer bij. De
     nieuwe pakt de aanvraag zelf op; dat is de stand `in behandeling`.
-  - De teamleider ziet per aanvraag het nummer, de data, de stand en de consulent. Niet de inwoner, het inkomen, het vermogen, het rekeningnummer of waarom de aanvraag buiten de route valt [P].
+  - De teamleider ziet per aanvraag het nummer, de data met de termijnstatus (R-061), de stand, de consulent en op wie de aanvraag wacht. Niet de inwoner, het inkomen, het vermogen, het rekeningnummer of waarom de aanvraag buiten de route valt [P].
+  - **Wacht op** [P]. Het systeem leidt af wie nu aan zet is, zoals bij R-041 van jeugd. De eerste regel die past, geldt: zonder consulent de `teamleider`; nog niet opgepakt de `consulent`; als het
+    besluit wacht op vaststellen (R-068) de `besluitvormer`; zolang de gemeente op stukken wacht (R-063) de `inwoner`; tot de bekendmaking de `consulent`. Daarna: met een ander rekeningnummer dat nodig is
+    (R-069) of een taak na het besluit (R-070) de `consulent`; als een besluit over terugvorderen wacht op vaststellen de `besluitvormer`; zolang de betaling niet klaar is (R-069) de
+    `uitkeringsadministrateur`; en anders de `consulent`. Het zegt niets over de inhoud van de zaak.
   - De consulent ziet het rekeningnummer niet: dat is pas nodig bij het betalen [P]. Geeft de inwoner een ander nummer door, dan legt de consulent dat vast zonder het oude te zien.
   - Het besluit van de Raad kan iets zeggen over de rechtszaak. Alleen de consulent en de besluitvormer van die zaak kunnen het openen.
 - Open vragen: P2, P3.
-- Concept-cases: V-I14, V-I22.
+- Concept-cases: V-I14, V-I22, V-I30.

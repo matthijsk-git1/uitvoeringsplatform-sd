@@ -10,7 +10,7 @@
 **De regels en de API zijn bewezen, de hele route op het scherm nog niet.** [F] Een aanvraag loopt in de API van het portaal tot een gesloten dossier, met een berekening, een betaling aan een nagebootst financieel
 systeem en een tweede besluit. Op het scherm loopt ze tot en met het eerste besluit.
 
-- [F] Van de 29 concept-cases hebben er 28 een geautomatiseerde test. V-I12 heeft er geen: zie "Wat niet bewezen is".
+- [F] Van de 30 concept-cases hebben er 29 een geautomatiseerde test. V-I12 heeft er geen: zie "Wat niet bewezen is".
 - [F] De Wmo en Jeugd veranderden bijna niet. Er is voor dit domein geen specificatie en geen golden case van een ander domein aangepast.
 - **Niet nagelezen:** geen jurist en geen uitkeringsadministrateur heeft de regels bevestigd. Dat moet vóór gebruik met echte gegevens.
 

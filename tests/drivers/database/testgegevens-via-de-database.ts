@@ -34,7 +34,7 @@ import {
   type ZaakUitHetVerleden,
 } from '../../dsl/poorten.ts';
 import { gebruikerId, herstelRollen, voegRolToe } from '../api/aanmelden.ts';
-import { bsnVan, ONBEKEND_BSN } from '../bsn.ts';
+import { brpGegevensBij, bsnVan, ONBEKEND_BSN } from '../bsn.ts';
 import {
   eigenAdres,
   apiId,
@@ -847,7 +847,7 @@ export async function kenInwonerAlsTestgegeven(gemeente: string, bsn: string): P
       await trx.insertInto('herkomst').values({ id: herkomst, soort: 'brp' }).execute();
       await trx
         .insertInto('persoon')
-        .values({ id: randomUUID(), bsn, bsn_herkomst: herkomst, gegevens_herkomst: herkomst })
+        .values({ id: randomUUID(), bsn, bsn_herkomst: herkomst, ...brpGegevensBij(bsn), gegevens_herkomst: herkomst })
         .execute();
     });
 }
@@ -1204,7 +1204,7 @@ export class BeheerTestgegevensViaDeDatabase extends BeheerTestgegevens {
           persoon = randomUUID();
           await trx
             .insertInto('persoon')
-            .values({ id: persoon, bsn, bsn_herkomst: herkomst, gegevens_herkomst: herkomst })
+            .values({ id: persoon, bsn, bsn_herkomst: herkomst, ...brpGegevensBij(bsn), gegevens_herkomst: herkomst })
             .execute();
         }
         await trx

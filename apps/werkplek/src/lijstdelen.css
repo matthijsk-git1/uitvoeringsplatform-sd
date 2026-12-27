@@ -178,6 +178,11 @@
   .lijst :is(.uitvoeringsplatform-termijn, .lijst__wacht-op) {
     white-space: nowrap;
   }
+
+  /* Zo breed breekt ook een open taak als "Besluit teruggestuurd" tussen de woorden af. */
+  .lijst .uitvoeringsplatform-tabel--overzicht > tbody > tr > td {
+    overflow-wrap: break-word;
+  }
 }
 
 /* Wat niet op jou wacht, is rustiger. */

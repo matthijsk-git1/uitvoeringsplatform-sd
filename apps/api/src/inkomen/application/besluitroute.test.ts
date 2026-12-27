@@ -292,7 +292,7 @@ describe('vaststellen en terugsturen (R-068)', () => {
     const aangeboden = await biedAan();
     opslag.audit = [];
     const lijst = await besluiten.lijst(INES);
-    expect(lijst).toMatchObject([{ id: 'IA-1' }]);
+    expect(lijst).toMatchObject([{ id: 'IA-1', bekendTotEnMet: null }]);
     expect(Object.keys(lijst[0] ?? {}).sort()).toEqual([...BIJSTANDSBESLUIT_IN_DE_LIJST_VELDEN].sort());
 
     const gelezen = await besluiten.inzien(INES, 'IA-1');
@@ -525,6 +525,13 @@ describe('V-I28: niet behandelen als gevraagde stukken uitbleven (R-063; B-007 a
     expect([opslag.draagkracht, opslag.betaalopdrachten]).toEqual([[], []]);
     expect(opslag.besluiten[0]?.besluit.kern).toEqual({ soort: 'niet behandelen', stukken: ['bewijs van inkomen'] });
     expect(JSON.stringify(opslag.audit)).not.toMatch(/bewijs van inkomen|aangetoond/);
+  });
+
+  it('de lijst noemt de laatste dag om het bekend te maken, en zet het op die dag tussen de andere besluiten', async () => {
+    await voorbereiden.slaOp(IVO, 'IA-1', nietBehandelen());
+    expect(await besluiten.lijst(INES)).toMatchObject([
+      { id: 'IA-1', beslissing: { einddatum: '2027-04-15' }, bekendTotEnMet: '2027-03-20' },
+    ]);
   });
 
   it('komt het stuk alsnog, dan vervalt de aanbieding', async () => {

@@ -56,6 +56,15 @@ describe('de besluiten die op vaststellen wachten', () => {
     expect(links.map((l) => l.textContent)).toEqual(['Besluiten']);
   });
 
+  it.each([
+    ['eerder dan de beslistermijn', '2027-03-24', '24 maart 2027'],
+    ['later dan de beslistermijn', '2027-05-03', '5 april 2027'],
+  ])('V-I28: moet niet behandelen %s bekend zijn, dan staat de vroegste dag in de lijst', async (_, dag, tekst) => {
+    bff.routes[LIJST] = ok([{ ...bijstandsbesluiten[0], beslissing: terVaststelling.beslissing, bekendTotEnMet: dag }]);
+    open('/bijstand/besluiten');
+    expect(within(await screen.findByRole('table')).getByText(tekst)).toBeTruthy();
+  });
+
   it('niets te besluiten, of niet op te halen: elk een eigen tekst', async () => {
     bff.routes[LIJST] = ok(geenBijstandsbesluiten);
     open('/bijstand/besluiten');
@@ -99,6 +108,14 @@ describe('een besluit lezen (R-068)', () => {
     expect(bij('Besluit uiterlijk')).toBe('24 maart 2027');
     expect(screen.getByText('Er is nog geen vraag beantwoord.')).toBeTruthy();
     expect(screen.getByText(/de gemeente beslist niet op de aanvraag zelf\.$/)).toBeTruthy();
+  });
+
+  it('V-I28: is de beslistermijn eerder om dan de vier weken, dan staat die dag er, met uitleg', async () => {
+    await openMet({ ...terVaststellingNietBehandelen, bekendTotEnMet: '2027-05-03' });
+    expect(bij('Besluit uiterlijk')).toBe('5 april 2027');
+    expect(screen.getByText(/binnen vier weken na de laatste dag voor de stukken/).textContent).toContain(
+      terVaststellingNietBehandelen.beslissing.uitleg,
+    );
   });
 
   it('R-063: de besluitvormer ziet ook dat de inwoner misschien eerst mag reageren', async () => {

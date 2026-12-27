@@ -242,6 +242,8 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     bereiden [P].
   - `niet behandelen` (R-063) vraagt geen beoordeling en geen berekening. De consulent kiest het zelf. De brief noemt welke stukken ontbreken, wanneer de gemeente erom vroeg en dat de inwoner opnieuw kan
     aanvragen. Het verbruikt geen draagkracht en er volgt geen betaling [P]. Komt een stuk alsnog binnen of zijn de vier weken voorbij, dan vervalt de aanbieding.
+    Een stuk toevoegen en vaststellen wachten op elkaar, zodat het besluit nooit langs een ontvangen stuk gaat. De lijst van de besluitvormer noemt de vroegste dag: het einde van de
+    beslistermijn of van de vier weken [P].
   - De consulent schrijft altijd een motivering (B-007 art. 3:46 [F]). Ligt het totaal niet boven het drempelbedrag, dan kiest hij of de gemeente daarom weigert (R-066); het systeem kiest niet.
   - Afwijken van het eigen beleid kan, met de reden in de brief (B-007 art. 4:84 [F]). Hier is dat alleen een hoger bedrag dan berekend, tot en met de noodzakelijke kosten [P].
   - Elke keer opslaan is een nieuwe versie. Aanbieden geldt voor precies die versie. Komt er daarna een feit, een beoordeling, een berekening of een gecorrigeerd bedrag bij, dan vervalt de aanbieding en biedt

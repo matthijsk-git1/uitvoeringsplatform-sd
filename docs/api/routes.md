@@ -364,7 +364,7 @@ Verdelen, oppakken en openen (R-072 van inkomen, ADR-0050; migratie 0092). Dezel
   terug wat `GET` geeft, ook met `draagkrachtNu`. 409 met `besluit veranderd`, `onderbouwing veranderd`, `berekening nodig` of `berekening verouderd`; 422 met `onvolledig` en wat er `ontbreekt`, of `gemeente niet ingesteld`)
 - `POST /inkomen/aanvragen/:id/besluit/verzending` (de consulent van nu, voor een inwoner die niet voor het portaal koos: `dag`, waarop de brief op de post ging. Dat maakt het besluit bekend; geeft terug wat
   `GET` geeft. 409 met `nog niet vastgesteld` of `al bekendgemaakt`; 422 met `verzenddag is geen datum`, `verzenddag in de toekomst` of `verzenddag voor het vaststellen`; R-068, migratie 0099)
-- `GET /inkomen/besluiten` (rol `inkomensbesluitvormer`: wat in de hele gemeente op vaststellen wacht, zonder inwoner en zonder bedrag)
+- `GET /inkomen/besluiten` (rol `inkomensbesluitvormer`: wat in de hele gemeente op vaststellen wacht, zonder inwoner en zonder bedrag; `bekendTotEnMet` is bij `niet behandelen` de laatste dag om het besluit bekend te maken. De vroegste van die dag en de beslistermijn staat bovenaan)
 - `GET /inkomen/besluiten/:id` (de besluitvormer: de `versie`, de inwoner, de `tekst` van de brief, de beoordeling, de berekening en de documenten zonder inhoud; `kanaal` is `portaal` of `post`; `houdtTegen` is `eigen zaak` als hij
   eraan meewerkte. 404 als het niet, of niet meer, ter vaststelling ligt)
 - `GET /inkomen/besluiten/:id/documenten/:document` (de inhoud als bijlage, met een auditregel op het document)

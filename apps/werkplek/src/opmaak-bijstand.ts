@@ -9,6 +9,13 @@ import { datum } from './opmaak';
 export const besluitUiterlijk = ({ einddatum, staatStil }: Beslissing): string =>
   staatStil ? 'staat stil, wacht op stukken' : datum(einddatum);
 
+/** Voor niet behandelen telt de vroegste dag: het einde van de beslistermijn, of vier weken na de laatste dag voor de stukken (R-063 en R-068). */
+export const isEerderBekend = (beslissing: Beslissing, bekendTotEnMet: string | null): bekendTotEnMet is string =>
+  bekendTotEnMet !== null && bekendTotEnMet < beslissing.einddatum;
+
+export const voorstelUiterlijk = (beslissing: Beslissing, bekendTotEnMet: string | null): string =>
+  isEerderBekend(beslissing, bekendTotEnMet) ? datum(bekendTotEnMet) : besluitUiterlijk(beslissing);
+
 export const LEEFVORMTEKST: Readonly<Record<Bijstandszaak['antwoorden']['leefvorm'], string>> = {
   alleen: 'woont alleen',
   'met partner': 'met een partner',

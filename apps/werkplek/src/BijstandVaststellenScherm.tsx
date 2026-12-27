@@ -26,7 +26,7 @@ import { VRAAG } from './BijstandVragen';
 import { useFocusNa } from './focus-na';
 import { hoofdletter } from './Jeugdhandeling';
 import { datum } from './opmaak';
-import { besluitInWoorden, besluitUiterlijk } from './opmaak-bijstand';
+import { besluitInWoorden, isEerderBekend, voorstelUiterlijk } from './opmaak-bijstand';
 import { Schermkop } from './Schermkop';
 import { useWaarschuwBijVertrek } from './useWaarschuwBijVertrek';
 import './zaak.css';
@@ -133,12 +133,12 @@ function Onderbouwing({ besluit: b }: { besluit: BijstandsbesluitTerVaststelling
           <dt>Ontvangen op</dt>
           <dd>{datum(b.datumVanOntvangst)}</dd>
           <dt>Besluit uiterlijk</dt>
-          <dd>{b.bekendTotEnMet === null ? besluitUiterlijk(b.beslissing) : datum(b.bekendTotEnMet)}</dd>
+          <dd>{voorstelUiterlijk(b.beslissing, b.bekendTotEnMet)}</dd>
         </dl>
         <p className="uitvoeringsplatform-uitleg">
-          {b.bekendTotEnMet === null
-            ? b.beslissing.uitleg
-            : 'Een besluit om een aanvraag niet te behandelen moet binnen vier weken na de laatste dag voor de stukken bekend zijn (Algemene wet bestuursrecht, art. 4:5). Klopt het voorstel niet, stuur het dan terug; de gemeente beslist dan op de aanvraag zelf.'}
+          {!isEerderBekend(b.beslissing, b.bekendTotEnMet) && b.beslissing.uitleg}
+          {b.bekendTotEnMet !== null &&
+            ' Een besluit om een aanvraag niet te behandelen moet binnen vier weken na de laatste dag voor de stukken bekend zijn (Algemene wet bestuursrecht, art. 4:5). Klopt het voorstel niet, stuur het dan terug; de gemeente beslist dan op de aanvraag zelf.'}
         </p>
       </Kaart>
       <Kaart variant="overzicht" titel="Beoordeling">

@@ -6,7 +6,7 @@ import { Tabel } from '@uitvoeringsplatform/design-system/tabel';
 import { useEffect, useState } from 'react';
 import { type Bijstandsbesluiten, haalBijstandsbesluiten } from './bff/bijstandsbesluit';
 import { datum } from './opmaak';
-import { besluitUiterlijk } from './opmaak-bijstand';
+import { voorstelUiterlijk } from './opmaak-bijstand';
 import { Schermkop } from './Schermkop';
 import './werkvoorraad.css';
 
@@ -65,7 +65,7 @@ export function BijstandbesluitenScherm() {
                     <time key="ontvangen" dateTime={b.datumVanOntvangst}>
                       {datum(b.datumVanOntvangst)}
                     </time>,
-                    besluitUiterlijk(b.beslissing),
+                    voorstelUiterlijk(b.beslissing, b.bekendTotEnMet),
                   ],
                 }))}
               />

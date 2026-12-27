@@ -158,12 +158,12 @@ export const legBijstandsverzendingVast = (aanvraag: string, dag: string): Promi
   stuurHandeling('POST', `${pad(aanvraag)}/verzending`, { dag }, bijstandsbesluitSchema);
 
 /** Een besluit dat op vaststellen wacht: zonder inwoner en zonder bedrag. */
-const inDeLijstSchema = bijstandszaakSchema.pick({
-  id: true,
-  zaaknummer: true,
-  datumVanOntvangst: true,
-  beslissing: true,
-});
+const inDeLijstSchema = bijstandszaakSchema
+  .pick({ id: true, zaaknummer: true, datumVanOntvangst: true, beslissing: true })
+  .extend({
+    /** Bij niet behandelen: de laatste dag om het besluit bekend te maken. Anders null. */
+    bekendTotEnMet: z.string().nullable(),
+  });
 export const bijstandsbesluitenSchema = z.array(inDeLijstSchema);
 
 /** Wat de besluitvormer nodig heeft. Nooit een BSN of rekeningnummer. */
@@ -178,8 +178,6 @@ export const terVaststellingSchema = inDeLijstSchema
     berekening: bijstandsberekeningSchema.nullable(),
     documenten: bijstandszaakSchema.shape.documenten,
     eerstLatenReageren: z.boolean(),
-    /** Bij niet behandelen: de laatste dag om het besluit bekend te maken. Anders null. */
-    bekendTotEnMet: z.string().nullable(),
     kanaal: z.enum(BEKENDMAKINGSKANALEN),
     /** Wie voorbereidde, besluit nooit zelf. */
     houdtTegen: z.literal('eigen zaak').nullable(),

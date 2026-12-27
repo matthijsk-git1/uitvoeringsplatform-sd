@@ -8,6 +8,12 @@ export const schema = bijstandsbesluitenSchema;
 
 export const bijstandsbesluiten: Bijstandsbesluiten = bijstandswerkvoorraad
   .slice(0, 2)
-  .map(({ id, zaaknummer, datumVanOntvangst, beslissing }) => ({ id, zaaknummer, datumVanOntvangst, beslissing }));
+  .map(({ id, zaaknummer, datumVanOntvangst, beslissing }) => ({
+    id,
+    zaaknummer,
+    datumVanOntvangst,
+    beslissing,
+    bekendTotEnMet: null,
+  }));
 
 export const geenBijstandsbesluiten: Bijstandsbesluiten = [];

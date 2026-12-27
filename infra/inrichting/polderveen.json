@@ -50,6 +50,13 @@
           "geldtVan": "2027-01-01",
           "geldtTotEnMet": "2027-12-31",
           "bron": "Beleidsregels bijzondere bijstand Polderveen 2027 (synthetisch)"
+        },
+        {
+          "naam": "aanvraagtermijn",
+          "waarde": 3,
+          "geldtVan": "2027-01-01",
+          "geldtTotEnMet": "2027-12-31",
+          "bron": "Beleidsregels bijzondere bijstand Polderveen 2027 (synthetisch)"
         }
       ]
     }

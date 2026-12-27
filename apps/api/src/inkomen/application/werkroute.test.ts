@@ -5,7 +5,7 @@ import { parseGemeente } from '../../gemeente/gemeente.js';
 import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { InkomensaanvraagNietGevonden } from './aanvrager.js';
 import { BIJSTANDSWERK_VELDEN, BIJSTANDSZAAK_VELDEN, BijstandBehandelen } from './bijstand-behandelen.js';
-import { bijstandsaanvraag, GeheugenInkomenswerk } from './geheugen-inkomenswerk.testhulp.js';
+import { bijstandsaanvraag, FEITEN_VAN_NORA, GeheugenInkomenswerk } from './geheugen-inkomenswerk.testhulp.js';
 import { GeenInkomensrol, type Inkomensmedewerker } from './inkomensmedewerker.js';
 import {
   INKOMENSTEAM_VELDEN,
@@ -68,7 +68,7 @@ describe('toewijzen, zien en oppakken', () => {
       id: 'IA-1',
       zaaknummer: '2027-000001',
       datumVanOntvangst: '2027-02-08',
-      beslissing: { einddatum: '2027-04-05', uitleg: expect.stringContaining('acht weken') },
+      beslissing: { einddatum: '2027-04-05', uitleg: expect.stringContaining('acht weken'), staatStil: false },
       stand: 'toegewezen',
       buitenDeRoute: [],
     };
@@ -86,6 +86,7 @@ describe('toewijzen, zien en oppakken', () => {
       },
       instemmingPortaal: false,
       documenten: [],
+      aanvulling: null,
     });
     // Openen is geen oppakken.
     expect(opslag.oppakkingen).toEqual([]);
@@ -113,6 +114,9 @@ describe('toewijzen, zien en oppakken', () => {
     opslag.aanvragen = [
       { gemeente: 'vlietdorp', aanvraag: bijstandsaanvraag('IA-1', { buitenDeRoute: ['niet alleenstaand'] }) },
     ];
+    opslag.feiten['IA-1'] = FEITEN_VAN_NORA.map((feit) =>
+      feit.soort === 'leefvorm' ? { ...feit, leefvorm: 'met partner' } : feit,
+    );
     await geefAan('u-ivo');
     expect((await zaken.inzien(IVO, 'IA-1')).buitenDeRoute).toEqual(['niet alleenstaand']);
     expect((await zaken.pakOp(IVO, 'IA-1')).stand).toBe('in behandeling');

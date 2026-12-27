@@ -27,6 +27,8 @@ export const PARAMETERS = {
   draagkrachtperiode: { niveau: 'gemeente', eenheid: 'maanden', magOntbreken: false },
   'drempelbedrag toepassen': { niveau: 'gemeente', eenheid: 'ja of nee', magOntbreken: false },
   'eigen drempelbedrag': { niveau: 'gemeente', eenheid: 'centen', magOntbreken: true },
+  // Tot hoeveel maanden na het ontstaan van de kosten een aanvraag op tijd is (R-064). De berekening gebruikt haar niet.
+  aanvraagtermijn: { niveau: 'gemeente', eenheid: 'maanden', magOntbreken: true },
 } as const satisfies Readonly<Record<string, Parametersoort>>;
 
 export type Parameternaam = keyof typeof PARAMETERS;
@@ -47,9 +49,14 @@ export interface Parameterrij {
   readonly geregistreerdOp: Date;
 }
 
+/** De namen waar de berekening mee rekent; alleen die staan bij een bewaarde berekening. */
+export type Rekenparameter = Exclude<Parameternaam, 'aanvraagtermijn'>;
+
+const REKENPARAMETERS = PARAMETERNAMEN.filter((naam): naam is Rekenparameter => naam !== 'aanvraagtermijn');
+
 /** De rijen die op één dag gelden, een per naam. */
 export type Parameterset = Readonly<
-  Record<Exclude<Parameternaam, 'eigen drempelbedrag'>, Parameterrij> & { 'eigen drempelbedrag': Parameterrij | null }
+  Record<Exclude<Rekenparameter, 'eigen drempelbedrag'>, Parameterrij> & { 'eigen drempelbedrag': Parameterrij | null }
 >;
 
 export type Parameterkeuze =
@@ -86,8 +93,8 @@ export function eersteDagVanDeMaand(datum: Kalenderdatum): Kalenderdatum {
  */
 export function kiesParameters(rijen: readonly Parameterrij[], aangevraagdOp: Kalenderdatum): Parameterkeuze {
   const dag = eersteDagVanDeMaand(aangevraagdOp);
-  const gekozen = new Map(PARAMETERNAMEN.map((naam) => [naam, laatsteRij(rijen, naam, dag)]));
-  const namen = PARAMETERNAMEN.filter((naam) => gekozen.get(naam) === null && !PARAMETERS[naam].magOntbreken);
+  const gekozen = new Map(REKENPARAMETERS.map((naam) => [naam, laatsteRij(rijen, naam, dag)]));
+  const namen = REKENPARAMETERS.filter((naam) => gekozen.get(naam) === null && !PARAMETERS[naam].magOntbreken);
   if (namen.length > 0) return { soort: 'ontbreekt', dag, namen };
 
   const parameters = Object.fromEntries(gekozen) as unknown as Parameterset;

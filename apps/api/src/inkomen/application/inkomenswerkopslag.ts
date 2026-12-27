@@ -3,9 +3,16 @@ import type { GemeenteId } from '../../gemeente/gemeente.js';
 import type { Herverdeelreden } from '../../herverdeling/domain/reden.js';
 import type { OpenKennisgeving } from '../../kennisgeving/domain/kennisgeving.js';
 import type { PersoonInHetKort } from '../../personen/application/personenopslag.js';
-import type { Inkomensfeit } from '../domain/inkomensfeit.js';
+import type { Aanvulverzoek, OntvangenStuk } from '../domain/aanvulling.js';
+import type { Beoordeling } from '../domain/beoordeling.js';
+import type { Bijstandsberekening } from '../domain/bijstandsberekening.js';
+import type { Inkomensfeit, VastgelegdFeit } from '../domain/inkomensfeit.js';
+import type { Parameterrij } from '../domain/parameters.js';
+import type { Raadsbesluit } from '../domain/raadsbesluit.js';
 import type { HuidigeToewijzing } from '../domain/toewijzen.js';
-import type { Inkomensaanvraag, Inkomensdocument } from './inkomensopslag.js';
+import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
+import type { NieuwInkomensbericht } from './inkomensbericht.js';
+import type { Aanvullingenlezer, Inkomensaanvraag, Inkomensdocument, Vastlegging } from './inkomensopslag.js';
 
 // Poort naar de tabellen van Inkomen voor de medewerkers (R-072; ADR-0050). Los van die van de inwoner: wat de portaalroutes gebruiken, kan geen
 // werkvoorraad lezen. Alleen lezen en toevoegen.
@@ -27,6 +34,40 @@ export interface NieuweToewijzing {
   readonly tijdstip: string;
 }
 
+/** Eén opgeslagen versie van de beoordeling. */
+export interface Beoordelingsversie {
+  readonly versie: number;
+  readonly beoordeling: Beoordeling;
+  /** ISO-tijdstip. */
+  readonly tijdstip: string;
+}
+
+/** Een vastgelegde berekening (R-067): ze verandert nooit meer. */
+export interface NieuweBerekening {
+  readonly volgnummer: number;
+  /** De volgnummers van de gebruikte feiten, oplopend. */
+  readonly feiten: readonly number[];
+  readonly berekening: Bijstandsberekening;
+}
+
+export interface BewaardeBerekening extends NieuweBerekening {
+  /** ISO-tijdstip. */
+  readonly tijdstip: string;
+}
+
+/** De inwoner meldde zich al vóór de aanvraag (R-060). */
+export interface EerdereMelding {
+  readonly gemeldOp: Kalenderdatum;
+  readonly reden: string;
+}
+
+/** Wie iets over een aanvraag vastlegt, en wanneer (ISO). */
+export interface Vastgelegd {
+  readonly aanvraag: string;
+  readonly actor: string;
+  readonly tijdstip: string;
+}
+
 export interface TeamVanInkomen {
   readonly id: string;
   readonly naam: string;
@@ -39,7 +80,7 @@ export interface ConsulentVanEenTeam {
   readonly naam: string | null;
 }
 
-export interface Inkomenswerkopslag {
+export interface Inkomenswerkopslag extends Aanvullingenlezer {
   /**
    * De lock op het team, dezelfde als die van het beheer: een lidmaatschap eindigt niet terwijl iemand toewijst (ADR-0033; R-023, BH8). Altijd
    * vóór de lock op een aanvraag.
@@ -61,7 +102,25 @@ export interface Inkomenswerkopslag {
   voegOppakkingToe(aanvraag: string, nummer: number, tijdstip: string): Promise<void>;
   wieIs(persoon: string): Promise<PersoonInHetKort | null>;
   /** Op volgorde van vastleggen. */
-  feiten(aanvraag: string): Promise<readonly Inkomensfeit[]>;
+  feiten(aanvraag: string): Promise<readonly VastgelegdFeit[]>;
+  voegFeitToe(vastlegging: Vastlegging, feit: Inkomensfeit): Promise<void>;
+  /** Per volgnummer van het feit met de eigen bijdrage wat er in het besluit van de Raad stond. */
+  raadsbesluiten(aanvraag: string): Promise<ReadonlyMap<number, Raadsbesluit>>;
+  /** Hoort bij het feit met dit volgnummer, dat er al staat. */
+  voegRaadsbesluitToe(aanvraag: string, volgnummer: number, besluit: Raadsbesluit): Promise<void>;
+  /** De melding die nu geldt, met haar volgnummer. */
+  melding(aanvraag: string): Promise<(EerdereMelding & { readonly volgnummer: number }) | undefined>;
+  voegMeldingToe(vastgelegd: Vastgelegd, volgnummer: number, melding: EerdereMelding): Promise<void>;
+  laatsteBeoordeling(aanvraag: string): Promise<Beoordelingsversie | undefined>;
+  voegBeoordelingToe(vastgelegd: Vastgelegd, versie: number, beoordeling: Beoordeling): Promise<void>;
+  laatsteBerekening(aanvraag: string): Promise<BewaardeBerekening | undefined>;
+  voegBerekeningToe(vastgelegd: Vastgelegd, berekening: NieuweBerekening): Promise<void>;
+  /** Hoogstens één keer per aanvraag. */
+  voegAanvulverzoekToe(aanvraag: string, actor: string, verzoek: Aanvulverzoek): Promise<void>;
+  /** Een gevraagd stuk dat niet via het portaal kwam. */
+  voegOntvangstToe(vastgelegd: Vastgelegd, stuk: Pick<OntvangenStuk, 'soort' | 'ontvangenOp'>): Promise<void>;
+  voegBerichtToe(bericht: NieuwInkomensbericht): Promise<void>;
+  parameters(): Promise<readonly Parameterrij[]>;
   /** Op volgorde van toevoegen. */
   documenten(aanvraag: string): Promise<readonly Inkomensdocument[]>;
   schrijfAudit(regel: AuditRegel): Promise<void>;

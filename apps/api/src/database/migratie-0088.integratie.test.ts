@@ -4,6 +4,7 @@ import { DATABASEROLLEN } from '../gemeente/configuratie.js';
 import { parameterfout, PARAMETERNAMEN, PARAMETERS, type Parameternaam } from '../inkomen/domain/parameters.js';
 import { beheerdatabase } from '../testhulp/jeugd.testhulp.js';
 import * as m0088 from './migraties/0088-parameter.js';
+import * as m0094 from './migraties/0094-inkomen-berekenen.js';
 import type { Schema } from './schema.js';
 
 // Migratie 0088 (R-065 en R-066 van inkomen; ADR-0048): bedragen en percentages die nooit veranderen. Als beheerrol in een transactie die
@@ -106,7 +107,9 @@ describe('migratie 0088: de bedragen van Inkomen', () => {
       ]) {
         expect(await fout(trx, () => opdracht.execute(trx))).toContain('een correctie is een nieuwe rij');
       }
-      expect(await fout(trx, () => sql`truncate parameter`.execute(trx))).toContain('laat geen geschiedenis na');
+      expect(await fout(trx, () => sql`truncate parameter cascade`.execute(trx))).toContain(
+        'laat geen geschiedenis na',
+      );
       await sql`select pg_sleep(0.005)`.execute(trx);
       expect(await fout(trx, () => voegToe(trx, { waarde: 145_005 }))).toBe('');
     });
@@ -169,6 +172,9 @@ describe('migratie 0088: de bedragen van Inkomen', () => {
       expect(await trx.selectFrom('parameter').select('waarde').where('id', '=', id).execute()).toEqual([
         { waarde: 144_805 },
       ]);
+      // Een berekening wijst naar haar parameters (migratie 0094).
+      await sql`truncate inkomensaanvraag cascade`.execute(trx);
+      await m0094.down(trx);
       await m0088.down(trx);
       await m0088.up(trx);
       expect(await trx.selectFrom('parameter').select('id').execute()).toEqual([]);

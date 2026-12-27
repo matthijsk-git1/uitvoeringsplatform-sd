@@ -115,7 +115,7 @@ geval "na de proef is niets veranderd" "$(alles)" "$eerst"
 echo "Uitvoeren:"
 regels_eerst=$(sql_proef "select count(*) from audit")
 richt_in 0 polderveen "$voorbeeld" --voer-uit
-bevat "alles is toegevoegd; het standaardteam bestond al" "klaar: toegevoegd 17, gewijzigd 1, ongewijzigd 0, niet in het bestand 0"
+bevat "alles is toegevoegd; het standaardteam bestond al" "klaar: toegevoegd 18, gewijzigd 1, ongewijzigd 0, niet in het bestand 0"
 ontbreekt=""
 for tabel in $(tabellen); do
   for kolom in $(sql_proef "select attname from pg_attribute where attrelid = '$tabel'::regclass and attnum > 0 and not attisdropped"); do
@@ -125,13 +125,13 @@ done
 geval "elke tabel en elke kolom van de inrichting is gevuld" "$ontbreekt" ""
 geval "elke wijziging geeft één auditregel, op naam van de beheerrol" \
   "$(sql_proef "select count(*) || ' ' || string_agg(distinct actortype || ' ' || doel, ', ' order by actortype || ' ' || doel) from audit where id > $regels_eerst")" \
-  "18 beheer inrichting beheren, beheer toegang inrichten"
+  "19 beheer inrichting beheren, beheer toegang inrichten"
 geval "elke wijziging staat in de geschiedenis" \
-  "$(sql_proef "select (select count(*) from inrichting_geschiedenis where soort <> 'beginstand') || ' ' || (select count(*) from team_geschiedenis where soort <> 'beginstand')")" "15 3"
+  "$(sql_proef "select (select count(*) from inrichting_geschiedenis where soort <> 'beginstand') || ' ' || (select count(*) from team_geschiedenis where soort <> 'beginstand')")" "16 3"
 
 daarna=$(alles)
 richt_in 0 polderveen "$voorbeeld" --voer-uit
-bevat "nog een keer: niets te doen" "klaar: toegevoegd 0, gewijzigd 0, ongewijzigd 17, niet in het bestand 0"
+bevat "nog een keer: niets te doen" "klaar: toegevoegd 0, gewijzigd 0, ongewijzigd 18, niet in het bestand 0"
 geval "nog een keer: niets veranderd" "$(alles)" "$daarna"
 
 echo "Een gewijzigd bestand:"
@@ -175,7 +175,7 @@ normen 0 "$map/correctie.json" --voer-uit
 bevat "een correctie noemt wat er tot nu toe gold" "€ 1.449,05, bron B-076; vervangt 2027-01-01 tot en met 2027-06-30: € 1.448,05"
 geval "het oude bedrag staat er nog, en elke rij heeft een auditregel" \
   "$(sql_proef "select string_agg(waarde::text, ' ' order by id) || ' ' || (select count(*) from audit where objecttype = 'parameter') from parameter where naam = 'norm alleenstaande'")" \
-  "144805 144905 8"
+  "144805 144905 9"
 richt_in 2 polderveen "$(bestand_met drempel "b.instelling.inkomen.beleid.push({ ...b.instelling.inkomen.beleid[0], naam: 'drempelbedrag' })")" --voer-uit
 bevat "een gemeente vult geen landelijk bedrag in" "drempelbedrag is van niveau landelijk, niet gemeente"
 

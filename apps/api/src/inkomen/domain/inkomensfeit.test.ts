@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { centen } from './centen.js';
-import { feitfout, geldendFeit, type Inkomensfeit } from './inkomensfeit.js';
+import { feitenVoorDeBeoordeling, feitfout, geldendFeit, type Inkomensfeit } from './inkomensfeit.js';
 
 // ADR-0047, de feiten: wat gold er op een dag, en wat wisten we toen.
 
@@ -74,11 +74,40 @@ describe('geldendFeit (ADR-0047)', () => {
   });
 });
 
+describe('feitenVoorDeBeoordeling', () => {
+  const inkomen = (volgnummer: number, bedrag: number, geldtVanaf: string, vervangt: number | null): Inkomensfeit => ({
+    soort: 'inkomen',
+    volgnummer,
+    bedrag: centen(bedrag),
+    geldtVanaf: kalenderdatum(geldtVanaf),
+    bekendOp: kalenderdatum('2027-01-25'),
+    vervangt,
+  });
+  const feiten = [
+    inkomen(1, 144_805, '2026-12-01', null),
+    // V-I25: het besluit van de Raad komt na de aanvraag.
+    bijdrage(2, 19_600, '2027-02-04', '2027-02-04'),
+    // Een ander inkomen vanaf maart zegt niets over de aanvraag van januari.
+    inkomen(3, 180_000, '2027-03-01', null),
+  ];
+  const op25januari = () => feitenVoorDeBeoordeling(feiten, kalenderdatum('2027-01-25'), kalenderdatum('2027-03-15'));
+
+  it('het inkomen van de dag van aanvraag, en de eigen bijdrage die er nu is', () => {
+    expect(op25januari().inkomen?.volgnummer).toBe(1);
+    expect(op25januari()['eigen bijdrage']?.bedrag).toBe(19_600);
+    expect(op25januari().leefvorm).toBeNull();
+  });
+});
+
 describe('feitfout', () => {
   const feiten = [bijdrage(1, 100, '2027-02-01', '2027-02-08'), bijdrage(2, 200, '2027-02-01', '2027-02-09', 1)];
   const vandaag = kalenderdatum('2027-02-10');
   const nieuw = (bekendOp: string, vervangt: number | null, soort: Inkomensfeit['soort'] = 'eigen bijdrage') =>
-    feitfout(feiten, { soort, bekendOp: kalenderdatum(bekendOp), vervangt }, vandaag);
+    feitfout(
+      feiten,
+      { soort, geldtVanaf: kalenderdatum('2027-02-01'), bekendOp: kalenderdatum(bekendOp), vervangt },
+      vandaag,
+    );
 
   it.each([
     ['een nieuw feit van vandaag', nieuw('2027-02-10', null), null],
@@ -86,6 +115,15 @@ describe('feitfout', () => {
     ['morgen bekend', nieuw('2027-02-11', null), 'bekend op in de toekomst'],
     ['een correctie van iets dat er niet is', nieuw('2027-02-10', 7), 'correctie van een onbekend feit'],
     ['een correctie van een andere soort', nieuw('2027-02-10', 2, 'inkomen'), 'correctie van een onbekend feit'],
+    [
+      'een inkomen vanaf halverwege een maand',
+      feitfout(
+        feiten,
+        { soort: 'inkomen', geldtVanaf: kalenderdatum('2027-01-15'), bekendOp: vandaag, vervangt: null },
+        vandaag,
+      ),
+      'inkomen niet vanaf de eerste dag van een maand',
+    ],
     ['twee correcties van hetzelfde feit', nieuw('2027-02-10', 1), 'feit is al vervangen'],
   ])('%s', (_, uitkomst, verwacht) => {
     expect(uitkomst).toBe(verwacht);

@@ -12,3 +12,10 @@ export const besluitVanDeRaad: Bijstandsdocument = {
   soort: 'besluit van de Raad',
   toegevoegdOp: '2027-02-10T09:30:00.000Z',
 };
+
+/** Een stuk waar de gemeente om vroeg (R-063). */
+export const bewijsVanInkomen: Bijstandsdocument = {
+  id: 'ID-2',
+  soort: 'bewijs van inkomen',
+  toegevoegdOp: '2027-02-22T10:00:00.000Z',
+};

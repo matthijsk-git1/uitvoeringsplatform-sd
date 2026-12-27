@@ -1,5 +1,6 @@
 import { type Kysely, sql, type Transaction } from 'kysely';
 import type { Schema } from '../database/schema.js';
+import { PARAMETERS, type Parameternaam } from '../inkomen/domain/parameters.js';
 
 // Wat een integratietest van Inkomen als beheerrol klaarzet (R-060 van inkomen). Herhaalbaar: het team kan van een vorige run al bestaan.
 
@@ -17,7 +18,22 @@ export async function zetInkomensteam(beheer: Kysely<Schema>): Promise<void> {
 
 /** De vermogensgrens van B-076 voor de eerste helft van 2027, als het commando `normen` nog niet draaide. */
 export async function zetVermogensgrens(beheer: Kysely<Schema>): Promise<void> {
-  const RIJ = { naam: 'vermogensgrens alleenstaande', geldt_van: '2027-01-01' };
+  await zetParameter(beheer, 'vermogensgrens alleenstaande', 826_500);
+}
+
+/** De bedragen van B-076 en het verzonnen beleid van Vlietdorp (R-065), voor zover ze er nog niet staan. */
+export async function zetBedragenEnBeleid(beheer: Kysely<Schema>): Promise<void> {
+  await zetParameter(beheer, 'norm alleenstaande', 144_805);
+  await zetVermogensgrens(beheer);
+  await zetParameter(beheer, 'drempelbedrag', 18_100);
+  await zetParameter(beheer, 'vrijgesteld percentage', 12_000);
+  await zetParameter(beheer, 'draagkrachtpercentage', 5_000);
+  await zetParameter(beheer, 'draagkrachtperiode', 12);
+  await zetParameter(beheer, 'drempelbedrag toepassen', 0);
+}
+
+async function zetParameter(beheer: Kysely<Schema>, naam: Parameternaam, waarde: number): Promise<void> {
+  const RIJ = { naam, geldt_van: '2027-01-01' };
   const staat = await beheer
     .selectFrom('parameter')
     .select('id')
@@ -29,11 +45,11 @@ export async function zetVermogensgrens(beheer: Kysely<Schema>): Promise<void> {
     .insertInto('parameter')
     .values({
       ...RIJ,
-      niveau: 'landelijk',
-      eenheid: 'centen',
-      waarde: 826_500,
+      niveau: PARAMETERS[naam].niveau,
+      eenheid: PARAMETERS[naam].eenheid,
+      waarde,
       geldt_tot_en_met: '2027-06-30',
-      bron: 'B-076',
+      bron: PARAMETERS[naam].niveau === 'landelijk' ? 'B-076' : 'Beleid (synthetisch)',
     })
     .execute();
 }

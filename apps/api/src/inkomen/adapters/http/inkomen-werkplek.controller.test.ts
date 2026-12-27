@@ -1,4 +1,5 @@
 import 'reflect-metadata';
+import { randomUUID } from 'node:crypto';
 import { type INestApplication, Module } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -15,7 +16,10 @@ import {
 import { TokenControle } from '../../../authenticatie/token-controle.js';
 import { GeheugenInhoudsopslag } from '../../../documentinhoud/application/geheugen-inhoudsopslag.testhulp.js';
 import { parseGemeente } from '../../../gemeente/gemeente.js';
+import { BijstandAanvullen } from '../../application/bijstand-aanvullen.js';
 import { BijstandBehandelen } from '../../application/bijstand-behandelen.js';
+import { BijstandBeoordelen } from '../../application/bijstand-beoordelen.js';
+import { BijstandBerekenen } from '../../application/bijstand-berekenen.js';
 import { bijstandsaanvraag, GeheugenInkomenswerk } from '../../application/geheugen-inkomenswerk.testhulp.js';
 import type { Inkomenswerktransacties } from '../../application/inkomenswerkopslag.js';
 import { InkomenswerkVerdelen } from '../../application/inkomenswerk-verdelen.js';
@@ -36,6 +40,9 @@ const inhoud = new GeheugenInhoudsopslag();
   providers: [
     { provide: BijstandBehandelen, useValue: new BijstandBehandelen(transacties, inhoud, () => NU) },
     { provide: InkomenswerkVerdelen, useValue: new InkomenswerkVerdelen(transacties, () => NU) },
+    { provide: BijstandBeoordelen, useValue: new BijstandBeoordelen(transacties, () => NU) },
+    { provide: BijstandAanvullen, useValue: new BijstandAanvullen(transacties, () => NU, randomUUID) },
+    { provide: BijstandBerekenen, useValue: new BijstandBerekenen(transacties, () => NU) },
   ],
 })
 class TestModule {}
@@ -74,9 +81,9 @@ const token = (sub: string, rollen: string[], realm = 'vlietdorp') => maakToken(
 const ivo = () => token('u-ivo', ['inkomensconsulent']);
 const tessa = () => token('u-tessa', ['inkomensteamleider']);
 
-async function vraag(pad: string, bearer: string | undefined, body?: unknown) {
+async function vraag(pad: string, bearer: string | undefined, body?: unknown, methode = 'POST') {
   const antwoord = await fetch(`${basis}/inkomen${pad}`, {
-    method: body === undefined ? 'GET' : 'POST',
+    method: body === undefined ? 'GET' : methode,
     headers: {
       ...(bearer !== undefined && { authorization: `Bearer ${bearer}` }),
       ...(body !== undefined && { 'content-type': 'application/json' }),
@@ -170,5 +177,144 @@ describe('bijzondere bijstand in de werkplek, over HTTP', () => {
     });
     expect((await wijsToe({ van: 'u-ivo', naar: 'u-ivo', team: 'x' })).status).toBe(400);
     expect((await vraag('/aanvragen/IA%201', await ivo())).status).toBe(400);
+  });
+
+  it('beoordelen: de vragen, een feit, het besluit van de Raad en een eerdere melding', async () => {
+    await vraag('/aanvragen/IA-1/toewijzen', await tessa(), { van: null, naar: 'u-ivo' });
+    await vraag('/aanvragen/IA-1/oppakken', await ivo(), {});
+    const pad = '/aanvragen/IA-1';
+    const open = { antwoord: null };
+    const ja = { antwoord: 'ja', toelichting: ' Synthetisch ' };
+    const invoer = { versie: 0, kosten: ja, noodzaak: open, omstandigheden: open, uitzondering: open };
+    expect(await vraag(`${pad}/beoordeling`, await ivo(), invoer, 'PUT')).toMatchObject({
+      status: 200,
+      body: { versie: 1, antwoorden: { kosten: { antwoord: 'ja', toelichting: 'Synthetisch' } } },
+    });
+    expect(await vraag(`${pad}/beoordeling`, await ivo(), invoer, 'PUT')).toMatchObject({
+      status: 409,
+      body: { reden: 'beoordeling veranderd' },
+    });
+
+    const verzoek = { gezien: 3, bekendOp: '2027-02-22', vervangt: null };
+    const besluit = { datum: '2027-02-01', kenmerk: '4AB1234', soort: 'gewone toevoeging', verlaging: true };
+    const raadsbesluit = { ...verzoek, eigenBijdrage: 19_600, besluit: { ...besluit, ontvangenDoorAdvocaat: null } };
+    expect(await vraag(`${pad}/raadsbesluit`, await ivo(), raadsbesluit)).toMatchObject({
+      status: 200,
+      body: { raadsbesluit: { eigenBijdrage: 19_600 }, opTijd: { uitkomst: 'op tijd' } },
+    });
+    const feit = { ...verzoek, gezien: 4, geldtVanaf: '2027-01-15', waarde: { soort: 'inkomen', bedrag: 150_000 } };
+    expect(await vraag(`${pad}/feiten`, await ivo(), feit)).toMatchObject({
+      status: 422,
+      body: { reden: 'inkomen niet vanaf de eerste dag van een maand' },
+    });
+    expect((await vraag(`${pad}/feiten`, await ivo(), { ...feit, geldtVanaf: '2027-01-01' })).status).toBe(200);
+    expect(await vraag(`${pad}/melding`, await ivo(), { gemeldOp: '2027-02-01', reden: 'Belde' })).toMatchObject({
+      status: 200,
+      body: { melding: { gemeldOp: '2027-02-01', reden: 'Belde' } },
+    });
+    expect(await vraag(`${pad}/beoordeling`, await ivo())).toMatchObject({ status: 200, body: { versie: 1 } });
+  });
+
+  it('om stukken vragen kan één keer, en wat per post komt, legt de consulent vast', async () => {
+    await vraag('/aanvragen/IA-1/toewijzen', await tessa(), { van: null, naar: 'u-ivo' });
+    await vraag('/aanvragen/IA-1/oppakken', await ivo(), {});
+    const pad = '/aanvragen/IA-1';
+    const gevraagd = { stukken: ['besluit van de Raad', 'bewijs van inkomen'], uiterlijk: '2027-03-08' };
+    expect(await vraag(`${pad}/aanvulling`, await ivo(), { ...gevraagd, stukken: [] })).toMatchObject({
+      status: 422,
+      body: { reden: 'geen stuk gekozen' },
+    });
+    expect(await vraag(`${pad}/aanvulling`, await ivo(), gevraagd)).toMatchObject({
+      status: 200,
+      body: { stand: 'wacht', viaPortaal: false },
+    });
+    expect(await vraag(`${pad}/aanvulling`, await ivo(), gevraagd)).toMatchObject({
+      status: 409,
+      body: { reden: 'aanvulling al gevraagd' },
+    });
+    const ontvangst = { soort: 'besluit van de Raad', ontvangenOp: '2027-02-22' };
+    expect(await vraag(`${pad}/ontvangst`, await ivo(), ontvangst)).toMatchObject({
+      status: 200,
+      body: { stand: 'wacht', stukken: [{ ontvangenOp: '2027-02-22' }, { ontvangenOp: null }] },
+    });
+    expect(await vraag(pad, await ivo())).toMatchObject({
+      status: 200,
+      body: { beslissing: { staatStil: true }, aanvulling: { stand: 'wacht' } },
+    });
+  });
+
+  it('rekenen: eerst de vragen, dan op proef, dan vastleggen', async () => {
+    await vraag('/aanvragen/IA-1/toewijzen', await tessa(), { van: null, naar: 'u-ivo' });
+    await vraag('/aanvragen/IA-1/oppakken', await ivo(), {});
+    const pad = '/aanvragen/IA-1';
+    expect(await vraag(`${pad}/proefberekening`, await ivo(), {})).toMatchObject({
+      status: 409,
+      body: { reden: 'beoordeling niet klaar' },
+    });
+    const ja = { antwoord: 'ja' };
+    const vragen = { versie: 0, kosten: ja, noodzaak: ja, omstandigheden: ja, uitzondering: { antwoord: null } };
+    await vraag(`${pad}/beoordeling`, await ivo(), vragen, 'PUT');
+    const besluit = { datum: '2027-02-01', kenmerk: '4AB1234', soort: 'gewone toevoeging', verlaging: true };
+    await vraag(`${pad}/raadsbesluit`, await ivo(), {
+      gezien: 3,
+      bekendOp: '2027-02-22',
+      vervangt: null,
+      eigenBijdrage: 19_600,
+      besluit: { ...besluit, ontvangenDoorAdvocaat: null },
+    });
+
+    // V-I1: op bijstandsniveau de hele eigen bijdrage.
+    expect(await vraag(`${pad}/proefberekening`, await ivo(), {})).toMatchObject({
+      status: 200,
+      body: { soort: 'berekend', berekening: { bijstand: 19_600, stappen: { uitInkomen: 0 } } },
+    });
+    expect(await vraag(`${pad}/berekening`, await ivo(), { gezien: 0, bijstand: 1 })).toMatchObject({
+      status: 409,
+      body: { reden: 'uitkomst veranderd' },
+    });
+    const zonderHerkomst = { gezien: 0, bijstand: 19_600, andereKosten: [{ bedrag: 100, herkomst: ' ' }] };
+    expect(await vraag(`${pad}/berekening`, await ivo(), zonderHerkomst)).toMatchObject({
+      status: 422,
+      body: { reden: 'bedrag zonder herkomst' },
+    });
+    expect(await vraag(`${pad}/berekening`, await ivo(), { gezien: 0, bijstand: 19_600 })).toMatchObject({
+      status: 200,
+      body: { volgnummer: 1, verouderd: false },
+    });
+    expect(await vraag(`${pad}/berekening`, await ivo())).toMatchObject({ status: 200, body: { volgnummer: 1 } });
+  });
+
+  it.each([
+    ['/proefberekening', 'POST', { andereKosten: [{ bedrag: 1448.05, herkomst: 'nota' }] }],
+    ['/berekening', 'POST', { bijstand: 19_600 }],
+    ['/feiten', 'POST', { waarde: { soort: 'eigen bijdrage', bedrag: 19_600 } }],
+    ['/feiten', 'POST', { waarde: { soort: 'inkomen', bedrag: 1448.05 } }],
+    ['/raadsbesluit', 'POST', { eigenBijdrage: 19_600 }],
+    ['/aanvulling', 'POST', { stukken: ['Belde'], uiterlijk: '2027-03-08' }],
+    ['/ontvangst', 'POST', { soort: 'besluit van de Raad' }],
+    ['/melding', 'POST', { gemeldOp: '01-02-2027', reden: 'Belde' }],
+    ['/beoordeling', 'PUT', { versie: 0 }],
+  ])('een verzoek op %s dat niet klopt geeft 400, zonder de waarde', async (pad, methode, body) => {
+    const verzoek = { gezien: 3, bekendOp: '2027-02-22', vervangt: null, geldtVanaf: '2027-01-01', ...body };
+    const antwoord = await vraag(`/aanvragen/IA-1${pad}`, await ivo(), verzoek, methode);
+    expect(antwoord.status).toBe(400);
+    expect(JSON.stringify(antwoord.body)).not.toMatch(/1448|19600|Belde/);
+  });
+
+  it('V-I14: ook beoordelen en vastleggen geven 404 voor wie de aanvraag niet heeft', async () => {
+    const [ander, wmo] = [await ivo(), await token('u-wim', ['consulent'])];
+    const melding = { gemeldOp: '2027-02-01', reden: 'Belde' };
+    for (const bearer of [ander, wmo]) {
+      expect((await vraag('/aanvragen/IA-1/beoordeling', bearer)).status).toBe(404);
+      expect((await vraag('/aanvragen/IA-1/melding', bearer, melding)).status).toBe(404);
+      const gevraagd = { stukken: ['besluit van de Raad'], uiterlijk: '2027-03-08' };
+      expect((await vraag('/aanvragen/IA-1/aanvulling', bearer, gevraagd)).status).toBe(404);
+      const ontvangst = { soort: 'besluit van de Raad', ontvangenOp: '2027-02-22' };
+      expect((await vraag('/aanvragen/IA-1/ontvangst', bearer, ontvangst)).status).toBe(404);
+      expect((await vraag('/aanvragen/IA-1/berekening', bearer)).status).toBe(404);
+      expect((await vraag('/aanvragen/IA-1/proefberekening', bearer, {})).status).toBe(404);
+      expect((await vraag('/aanvragen/IA-1/berekening', bearer, { gezien: 0, bijstand: 0 })).status).toBe(404);
+    }
+    expect([opslag.meldingen, opslag.aanvulverzoeken]).toEqual([[], []]);
   });
 });

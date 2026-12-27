@@ -7,6 +7,7 @@ import {
   Inject,
   Param,
   Post,
+  Put,
   Res,
   type StreamableFile,
 } from '@nestjs/common';
@@ -14,12 +15,25 @@ import { z } from 'zod';
 import { HuidigeGebruiker, Rollen, ToegangInUseCase } from '../../../authenticatie/decorators.js';
 import type { Gebruiker } from '../../../authenticatie/token-controle.js';
 import { alsBijlage, type DownloadAntwoord } from '../../../documentinhoud/adapters/http/bijlage.js';
+import { kalenderdatum } from '../../../kalender/domain/kalenderdatum.js';
+import { BijstandAanvullen, type AanvullingVoorDeConsulent } from '../../application/bijstand-aanvullen.js';
+import { BijstandBeoordelen, type BeoordelingVoorDeConsulent } from '../../application/bijstand-beoordelen.js';
+import {
+  BijstandBerekenen,
+  type BerekeningVoorDeConsulent,
+  type Proefberekening,
+} from '../../application/bijstand-berekenen.js';
 import {
   BijstandBehandelen,
   type BijstandswerkRegel,
   type BijstandszaakVoorDeConsulent,
 } from '../../application/bijstand-behandelen.js';
 import { type InkomensteamMetWerk, InkomenswerkVerdelen } from '../../application/inkomenswerk-verdelen.js';
+import { ANTWOORDEN } from '../../domain/beoordeling.js';
+import { centen, HOOGSTE_BEDRAG } from '../../domain/centen.js';
+import { INKOMENSDOCUMENTSOORTEN } from '../../domain/document.js';
+import { TOEVOEGINGSOORTEN } from '../../domain/raadsbesluit.js';
+import { LEEFVORMEN } from '../../domain/route.js';
 import type { Inkomensstand } from '../../domain/toewijzen.js';
 import { leesId, metHttpFout } from './inkomen-verzoek.js';
 
@@ -31,6 +45,70 @@ const toewijsSchema = z.strictObject({
   toelichting: z.string().max(2000).optional(),
 });
 
+const datum = z.iso.date().transform(kalenderdatum);
+const bedrag = z.int().min(0).max(HOOGSTE_BEDRAG).transform(centen);
+// Ruimer dan de grenzen van het domein: te lang geeft daar 422 met de reden.
+const tekst = z.string().trim().max(8000);
+const antwoord = z.strictObject({ antwoord: z.enum(ANTWOORDEN).nullable(), toelichting: tekst.default('') });
+
+const beoordelingSchema = z.strictObject({
+  versie: z.int().min(0),
+  kosten: antwoord,
+  noodzaak: antwoord,
+  omstandigheden: antwoord,
+  uitzondering: antwoord,
+});
+
+const vastlegverzoek = {
+  gezien: z.int().min(0),
+  bekendOp: datum,
+  vervangt: z.int().min(1).nullable(),
+};
+
+const feitSchema = z.strictObject({
+  ...vastlegverzoek,
+  geldtVanaf: datum,
+  waarde: z.discriminatedUnion('soort', [
+    z.strictObject({ soort: z.literal('inkomen'), bedrag, overDrieMaanden: z.literal(true).optional() }),
+    z.strictObject({ soort: z.literal('vermogen'), getoondeGrens: bedrag, bedrag: bedrag.nullable() }),
+    z.strictObject({ soort: z.literal('leefvorm'), leefvorm: z.enum(LEEFVORMEN) }),
+  ]),
+});
+
+const raadsbesluitSchema = z.strictObject({
+  ...vastlegverzoek,
+  eigenBijdrage: bedrag,
+  besluit: z.strictObject({
+    datum,
+    kenmerk: tekst,
+    soort: z.enum(TOEVOEGINGSOORTEN),
+    verlaging: z.boolean(),
+    ontvangenDoorAdvocaat: datum.nullable(),
+  }),
+});
+
+const opgegeven = z.strictObject({ bedrag, herkomst: tekst });
+const opgave = {
+  // [P] Een grens tegen misbruik.
+  andereKosten: z.array(opgegeven).max(50).default([]),
+  eerdereKosten: opgegeven.nullable().default(null),
+};
+const proefSchema = z.strictObject(opgave);
+const berekeningSchema = z.strictObject({ ...opgave, gezien: z.int().min(0), bijstand: bedrag });
+
+const soort = z.enum(INKOMENSDOCUMENTSOORTEN);
+const aanvulSchema = z.strictObject({ stukken: z.array(soort).max(INKOMENSDOCUMENTSOORTEN.length), uiterlijk: datum });
+const ontvangstSchema = z.strictObject({ soort, ontvangenOp: datum });
+
+const meldingSchema = z.strictObject({ gemeldOp: datum, reden: tekst });
+
+/** Zonder de waarde: die kan een bedrag of een kenmerk zijn (R-072). */
+function lees<T>(schema: z.ZodType<T>, body: unknown): T {
+  const invoer = schema.safeParse(body);
+  if (!invoer.success) throw new BadRequestException('Ongeldig verzoek');
+  return invoer.data;
+}
+
 /**
  * Bijzondere bijstand in de werkplek (R-063 en R-072 van inkomen; ADR-0050). De lijsten eisen de rol (403). Op één aanvraag beslist de use case, zodat
  * elke weigering een 404 met een auditregel is, ook voor wie alleen een rol van de Wmo of Jeugd heeft (V-I14).
@@ -40,6 +118,9 @@ export class InkomenWerkplekController {
   constructor(
     @Inject(BijstandBehandelen) private readonly zaken: BijstandBehandelen,
     @Inject(InkomenswerkVerdelen) private readonly werk: InkomenswerkVerdelen,
+    @Inject(BijstandBeoordelen) private readonly beoordelen: BijstandBeoordelen,
+    @Inject(BijstandAanvullen) private readonly aanvullen: BijstandAanvullen,
+    @Inject(BijstandBerekenen) private readonly berekenen: BijstandBerekenen,
   ) {}
 
   @Get('werkvoorraad')
@@ -95,8 +176,134 @@ export class InkomenWerkplekController {
     @Body() body: unknown,
   ): Promise<{ readonly id: string; readonly consulent: string }> {
     const aanvraag = leesId(id);
-    const invoer = toewijsSchema.safeParse(body);
-    if (!invoer.success) throw new BadRequestException('Ongeldig verzoek');
-    return metHttpFout(() => this.werk.wijsToe(gebruiker, aanvraag, invoer.data));
+    const invoer = lees(toewijsSchema, body);
+    return metHttpFout(() => this.werk.wijsToe(gebruiker, aanvraag, invoer));
+  }
+
+  /** De antwoorden, de feiten en wat eruit volgt (R-063); versie 0 als er nog niets is opgeslagen. */
+  @Get('aanvragen/:id/beoordeling')
+  @ToegangInUseCase()
+  beoordeling(@HuidigeGebruiker() gebruiker: Gebruiker, @Param('id') id: unknown): Promise<BeoordelingVoorDeConsulent> {
+    const aanvraag = leesId(id);
+    return metHttpFout(() => this.beoordelen.inzien(gebruiker, aanvraag));
+  }
+
+  /** Een nieuwe versie; 409 als een ander scherm intussen opsloeg. */
+  @Put('aanvragen/:id/beoordeling')
+  @ToegangInUseCase()
+  slaBeoordelingOp(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('id') id: unknown,
+    @Body() body: unknown,
+  ): Promise<BeoordelingVoorDeConsulent> {
+    const aanvraag = leesId(id);
+    const { versie, ...antwoorden } = lees(beoordelingSchema, body);
+    return metHttpFout(() => this.beoordelen.slaOp(gebruiker, aanvraag, versie, antwoorden));
+  }
+
+  /** Een inkomen, vermogen of leefvorm; de eigen bijdrage komt uit het besluit van de Raad. */
+  @Post('aanvragen/:id/feiten')
+  @HttpCode(200)
+  @ToegangInUseCase()
+  legFeitVast(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('id') id: unknown,
+    @Body() body: unknown,
+  ): Promise<BeoordelingVoorDeConsulent> {
+    const aanvraag = leesId(id);
+    const feit = lees(feitSchema, body);
+    return metHttpFout(() => this.beoordelen.legFeitVast(gebruiker, aanvraag, feit));
+  }
+
+  /** Wat in het besluit van de Raad staat, met de eigen bijdrage (R-060). */
+  @Post('aanvragen/:id/raadsbesluit')
+  @HttpCode(200)
+  @ToegangInUseCase()
+  legRaadsbesluitVast(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('id') id: unknown,
+    @Body() body: unknown,
+  ): Promise<BeoordelingVoorDeConsulent> {
+    const aanvraag = leesId(id);
+    const nieuw = lees(raadsbesluitSchema, body);
+    return metHttpFout(() => this.beoordelen.legRaadsbesluitVast(gebruiker, aanvraag, nieuw));
+  }
+
+  /** De inwoner meldde zich al vóór de aanvraag (R-060). */
+  @Post('aanvragen/:id/melding')
+  @HttpCode(200)
+  @ToegangInUseCase()
+  legMeldingVast(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('id') id: unknown,
+    @Body() body: unknown,
+  ): Promise<BeoordelingVoorDeConsulent> {
+    const aanvraag = leesId(id);
+    const melding = lees(meldingSchema, body);
+    return metHttpFout(() => this.beoordelen.legMeldingVast(gebruiker, aanvraag, melding));
+  }
+
+  /** Eén keer per aanvraag om stukken vragen; de beslistermijn staat stil vanaf morgen (R-061 en R-063). 409 als het al is gebeurd. */
+  @Post('aanvragen/:id/aanvulling')
+  @HttpCode(200)
+  @ToegangInUseCase()
+  vraagAanvulling(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('id') id: unknown,
+    @Body() body: unknown,
+  ): Promise<AanvullingVoorDeConsulent> {
+    const aanvraag = leesId(id);
+    const gevraagd = lees(aanvulSchema, body);
+    return metHttpFout(() => this.aanvullen.vraag(gebruiker, aanvraag, gevraagd));
+  }
+
+  /** Een gevraagd stuk dat per post of aan de balie binnenkwam, met de dag van ontvangst. */
+  @Post('aanvragen/:id/ontvangst')
+  @HttpCode(200)
+  @ToegangInUseCase()
+  legOntvangstVast(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('id') id: unknown,
+    @Body() body: unknown,
+  ): Promise<AanvullingVoorDeConsulent> {
+    const aanvraag = leesId(id);
+    const stuk = lees(ontvangstSchema, body);
+    return metHttpFout(() => this.aanvullen.legOntvangstVast(gebruiker, aanvraag, stuk));
+  }
+
+  /** De laatst vastgelegde berekening met alle stappen, en of ze nog klopt met wat er nu bekend is (R-067). */
+  @Get('aanvragen/:id/berekening')
+  @ToegangInUseCase()
+  berekening(@HuidigeGebruiker() gebruiker: Gebruiker, @Param('id') id: unknown): Promise<BerekeningVoorDeConsulent> {
+    const aanvraag = leesId(id);
+    return metHttpFout(() => this.berekenen.inzien(gebruiker, aanvraag));
+  }
+
+  /** Rekent en legt niets vast; ontbreekt er iets, dan zegt `soort` wat. */
+  @Post('aanvragen/:id/proefberekening')
+  @HttpCode(200)
+  @ToegangInUseCase()
+  proefberekening(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('id') id: unknown,
+    @Body() body: unknown,
+  ): Promise<Proefberekening> {
+    const aanvraag = leesId(id);
+    const invoer = lees(proefSchema, body);
+    return metHttpFout(() => this.berekenen.proef(gebruiker, aanvraag, invoer));
+  }
+
+  /** Legt vast wat de proefberekening op het scherm toonde; 409 als er iets anders uit zou komen. */
+  @Post('aanvragen/:id/berekening')
+  @HttpCode(200)
+  @ToegangInUseCase()
+  legBerekeningVast(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('id') id: unknown,
+    @Body() body: unknown,
+  ): Promise<BerekeningVoorDeConsulent> {
+    const aanvraag = leesId(id);
+    const invoer = lees(berekeningSchema, body);
+    return metHttpFout(() => this.berekenen.legVast(gebruiker, aanvraag, invoer));
   }
 }

@@ -17,7 +17,7 @@ import { parseGemeente } from '../../../gemeente/gemeente.js';
 import { GesimuleerdeBrp, SYNTHETISCHE_BRP } from '../../../personen/adapters/gesimuleerde-brp.js';
 import { TESTINWONERS } from '../../../personen/adapters/testinwoners.js';
 import { GeheugenInhoudsopslag } from '../../../documentinhoud/application/geheugen-inhoudsopslag.testhulp.js';
-import { BesluitRaadToevoegen } from '../../application/besluit-raad-toevoegen.js';
+import { InkomensdocumentToevoegen } from '../../application/inkomensdocument-toevoegen.js';
 import { BijstandAanvragen } from '../../application/bijstand-aanvragen.js';
 import { EIGEN_BIJSTANDSAANVRAAG_VELDEN, EigenBijstandsaanvragen } from '../../application/eigen-bijstandsaanvragen.js';
 import { GeheugenInkomensopslag } from '../../application/geheugen-inkomensopslag.testhulp.js';
@@ -51,15 +51,15 @@ const inhoud = new GeheugenInhoudsopslag();
       ),
     },
     {
-      provide: BesluitRaadToevoegen,
-      useValue: new BesluitRaadToevoegen(
+      provide: InkomensdocumentToevoegen,
+      useValue: new InkomensdocumentToevoegen(
         transacties,
         inhoud,
         () => NU,
         () => String((teller += 1)),
       ),
     },
-    { provide: EigenBijstandsaanvragen, useValue: new EigenBijstandsaanvragen(transacties) },
+    { provide: EigenBijstandsaanvragen, useValue: new EigenBijstandsaanvragen(transacties, () => NU) },
   ],
 })
 class TestModule {}
@@ -201,6 +201,13 @@ describe('/portaal/inkomen', () => {
   it.each([
     ['geen PDF, JPEG of PNG', { inhoud: Buffer.from('tekst').toString('base64') }, 422, 'alleen PDF, JPEG of PNG'],
     ['een leeg bestand', { inhoud: '' }, 422, 'het document is leeg'],
+    [
+      'een stuk waar niet om is gevraagd',
+      { soort: 'bewijs van inkomen', inhoud: 'JVBERi0=' },
+      422,
+      'stuk niet gevraagd',
+    ],
+    ['een andere soort', { soort: 'paspoort', inhoud: 'JVBERi0=' }, 400, undefined],
     ['een bestandsnaam erbij', { inhoud: 'JVBERi0=', naam: 'echtscheiding.pdf' }, 400, undefined],
     ['geen base64', { inhoud: 'geen base64!' }, 400, undefined],
   ])('weigert als document %s', async (_, body, status, reden) => {

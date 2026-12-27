@@ -47,10 +47,11 @@ export const scherm: Scherm = {
     },
     {
       naam: 'drie-domeinen',
-      beschrijving: 'Ook een bericht over bijzondere bijstand (R-060 van inkomen)',
+      beschrijving: 'Ook berichten over bijzondere bijstand (R-060 en R-063 van inkomen)',
       adres: '/berichten',
       bff: { [BERICHTEN]: ok(berichtenVanDrieDomeinen), [VOORKEUR]: ok(kennisgeving) },
-      klaar: (pagina) => pagina.getByRole('link', { name: /uw aanvraag voor bijzondere bijstand van / }),
+      klaar: (pagina) =>
+        pagina.getByRole('link', { name: /^Ontvangstbevestiging van uw aanvraag voor bijzondere bijstand van / }),
     },
     {
       naam: 'geen-berichten',

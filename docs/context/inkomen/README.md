@@ -18,7 +18,7 @@ vanaf 2027-01-01, met synthetische gegevens.
 | `wacht-op-plan/` | De concept-cases V-I1 tot en met V-I27, met rekenvoorbeelden; geen golden cases |
 | `open-vragen.md` | De vragen per deskundige, met een voorstel, hoe zeker dat is en wat de vraag tegenhoudt |
 
-De bronnen staan in `docs/bronnen/bronregister.md` (B-073 tot en met B-087, B-090 tot en met B-100, en aanvullingen op B-007 en B-052).
+De bronnen staan in `docs/bronnen/bronregister.md` (B-073 tot en met B-087, B-090 tot en met B-105, en aanvullingen op B-007 en B-052).
 
 ## Wat er niet in zit
 

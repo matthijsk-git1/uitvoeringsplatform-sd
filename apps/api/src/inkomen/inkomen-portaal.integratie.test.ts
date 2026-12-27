@@ -14,11 +14,13 @@ import { vrijeTestnummers } from '../testhulp/bsn.testhulp.js';
 import { TESTTEAM_INKOMEN, zetInkomensteam, zetVermogensgrens } from '../testhulp/inkomen.testhulp.js';
 import { beheerdatabase } from '../testhulp/jeugd.testhulp.js';
 import { GeheugenInhoudsopslag } from '../documentinhoud/application/geheugen-inhoudsopslag.testhulp.js';
+import { InkomenswerkOpslag } from './adapters/database/inkomenswerk-opslag.js';
 import { InkomensOpslag } from './adapters/database/inkomens-opslag.js';
 import { InkomenskennisgevingOpslag } from './adapters/database/inkomenskennisgeving-opslag.js';
 import { InkomensaanvraagNietGevonden } from './application/aanvrager.js';
 import { type Aanvraaginvoer, BijstandAanvragen } from './application/bijstand-aanvragen.js';
-import { BesluitRaadToevoegen } from './application/besluit-raad-toevoegen.js';
+import { BijstandAanvullen } from './application/bijstand-aanvullen.js';
+import { InkomensdocumentToevoegen } from './application/inkomensdocument-toevoegen.js';
 import { EigenBijstandsaanvragen } from './application/eigen-bijstandsaanvragen.js';
 import { Inkomensberichten } from './application/inkomensberichten.js';
 import { centen } from './domain/centen.js';
@@ -48,7 +50,7 @@ beforeAll(async () => {
     () => NU,
     randomUUID,
   );
-  eigen = new EigenBijstandsaanvragen(opslag);
+  eigen = new EigenBijstandsaanvragen(opslag, () => NU);
   const personen = await beheer.selectFrom('persoon').select('bsn').execute();
   const gebruikt = new Set(personen.map((p) => p.bsn));
   vrij = vrijeTestnummers().filter((n) => !gebruikt.has(n));
@@ -173,7 +175,7 @@ describe('bijzondere bijstand aanvragen, met de rol inkomen_<gemeente>', () => {
   it('V-I25: het besluit van de Raad komt later, ook vijf keer tegelijk met dezelfde sleutel (ADR-0046)', async () => {
     const nora = nieuweInwoner();
     const { id } = await aanvragen.vraagAan(nora, invoer());
-    const besluiten = new BesluitRaadToevoegen(
+    const besluiten = new InkomensdocumentToevoegen(
       new InkomensOpslag(databases),
       new GeheugenInhoudsopslag(randomUUID),
       () => NU,
@@ -181,7 +183,9 @@ describe('bijzondere bijstand aanvragen, met de rol inkomen_<gemeente>', () => {
     );
     const pdf = new TextEncoder().encode('%PDF-1.7 synthetisch besluit');
     const inzending = randomUUID();
-    const ontvangen = await Promise.all(Array.from({ length: 5 }, () => besluiten.voegToe(nora, id, pdf, inzending)));
+    const ontvangen = await Promise.all(
+      Array.from({ length: 5 }, () => besluiten.voegToe(nora, id, 'besluit van de Raad', pdf, inzending)),
+    );
     for (const document of ontvangen) expect(document).toEqual(ontvangen[0]);
     expect((await eigen.inzien(nora, id)).documenten).toEqual([ontvangen[0]]);
     const rijen = await beheer.selectFrom('inkomensdocument').selectAll().where('aanvraag', '=', id).execute();
@@ -234,6 +238,34 @@ describe('bijzondere bijstand aanvragen, met de rol inkomen_<gemeente>', () => {
       .where('actor', '=', 'kennisgever')
       .execute();
     expect(regels).toEqual([{ actor: 'kennisgever', handeling: 'kennisgeving sturen' }]);
+  });
+
+  it('de vraag om stukken staat als bericht in het postvak, en in het portaal bij de aanvraag (R-063)', async () => {
+    const nora = nieuweInwoner();
+    const { id: aanvraag } = await aanvragen.vraagAan(nora, invoer());
+    const ivo = { id: `u-ivo-${aanvraag}`, gemeente: nora.gemeente, rollen: ['inkomensconsulent'] };
+    const vast = { aanvraag, nummer: 1, tijdstip: NU };
+    const toewijzing = { ...vast, consulent: ivo.id, reden: null, toelichting: null, actor: 'u-tessa' };
+    await beheer.insertInto('inkomenstoewijzing').values(toewijzing).execute();
+    await beheer.insertInto('inkomensoppakking').values(vast).execute();
+    const uiterlijk = kalenderdatum('2027-02-22');
+    const berichten = new Inkomensberichten(new InkomensOpslag(databases));
+    const { brief } = await new BijstandAanvullen(new InkomenswerkOpslag(databases), () => NU, randomUUID).vraag(
+      ivo,
+      aanvraag,
+      { stukken: ['bewijs van inkomen'], uiterlijk },
+    );
+    const bericht = (await berichten.lijst(nora)).find((b) => b.soort === 'aanvulling gevraagd');
+    expect(await berichten.inzien(nora, bericht?.id ?? '')).toEqual({ ...bericht, inhoud: brief });
+    const rij = beheer
+      .selectFrom('inkomensbericht')
+      .select('datum')
+      .where('id', '=', bericht?.id ?? '');
+    expect(await rij.execute()).toEqual([{ datum: uiterlijk }]);
+    expect(await eigen.inzien(nora, aanvraag)).toMatchObject({
+      beslissing: { staatStil: true },
+      aanvulling: { uiterlijk, stukken: [{ soort: 'bewijs van inkomen', ontvangenOp: null }] },
+    });
   });
 
   it('een ander in dezelfde gemeente en dezelfde persoon in een andere gemeente zien haar niet (V-I14, punt 2)', async () => {

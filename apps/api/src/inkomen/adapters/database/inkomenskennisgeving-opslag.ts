@@ -13,7 +13,7 @@ import type {
 import { opnieuwAlsMisluktVoor } from '../../../kennisgeving/domain/kennisgeving.js';
 import { INKOMENSBERICHTSOORTEN } from '../../application/inkomensbericht.js';
 import { tekstBij } from '../../application/inkomenskennisgeving.js';
-import { uitLijst } from './inkomens-opslag.js';
+import { uitLijst } from './uit-lijst.js';
 
 // De berichten van Inkomen voor de kennisgever (R-060; ADR-0031; ADR-0050; migratie 0091). Draait als de rol kennisgever_<gemeente>. Ze leest de
 // berichten alleen via de view `inkomensbericht_voor_kennisgeving`: zonder inhoud, en alleen zolang het bericht nog niet is afgehandeld.

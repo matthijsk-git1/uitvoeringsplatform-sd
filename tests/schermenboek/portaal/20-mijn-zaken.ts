@@ -4,6 +4,7 @@ import {
 } from '../../../apps/portaal/src/voorbeelden/bijstandsformulier.ts';
 import {
   eigenBijstandsaanvragen,
+  eigenBijstandsaanvragenDieWachten,
   geenBijstandsaanvragen,
 } from '../../../apps/portaal/src/voorbeelden/eigen-bijstandsaanvragen.ts';
 import { eigenJeugdaanvragen, geenJeugdaanvragen } from '../../../apps/portaal/src/voorbeelden/eigen-jeugdaanvragen.ts';
@@ -67,6 +68,18 @@ export const scherm: Scherm = {
         [FORMULIER]: ok(bijstandsformulier),
       },
       klaar: (pagina) => pagina.getByRole('list', { name: 'Uw aanvragen voor bijzondere bijstand' }),
+    },
+    {
+      naam: 'bijzondere-bijstand-wacht-op-stukken',
+      beschrijving: 'De gemeente wacht op stukken: de laatste dag om te beslissen is nog niet bekend (R-061)',
+      adres: '/',
+      bff: {
+        [LIJST]: ok(geenMeldingen),
+        [JEUGD]: ok(geenJeugdaanvragen),
+        [BIJSTAND]: ok(eigenBijstandsaanvragenDieWachten),
+        [FORMULIER]: ok(bijstandsformulier),
+      },
+      klaar: (pagina) => pagina.getByText('nog niet bekend, de gemeente wacht op uw stukken'),
     },
     {
       naam: 'bijzondere-bijstand-niet-bereikbaar',

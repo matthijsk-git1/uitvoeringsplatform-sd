@@ -1,14 +1,17 @@
 import type { Page } from 'playwright';
 import {
   bijstandsaanvraag,
+  bijstandsaanvraagAangevuld,
   bijstandsaanvraagBijMedewerker,
+  bijstandsaanvraagDieWacht,
   bijstandsaanvraagMetBesluitVanDeRaad,
 } from '../../../apps/portaal/src/voorbeelden/bijstandsaanvraag.ts';
 import { besluitVanDeRaad } from '../../../apps/portaal/src/voorbeelden/bijstandsdocument.ts';
 import { inwoner } from '../../../apps/portaal/src/voorbeelden/ik.ts';
 import { type Antwoord, nietGevonden, ok, type Scherm } from '../scherm.ts';
 
-// Eén eigen aanvraag voor bijzondere bijstand, met het besluit van de Raad voor Rechtsbijstand (R-060 van inkomen).
+// Eén eigen aanvraag voor bijzondere bijstand, met het besluit van de Raad voor Rechtsbijstand (R-060 van inkomen) en de stukken waar de gemeente
+// om vroeg (R-063).
 const adres = `/bijstand/aanvragen/${bijstandsaanvraag.id}`;
 const AANVRAAG = `GET /api/portaal/inkomen/aanvragen/${bijstandsaanvraag.id}`;
 const met = (antwoord: Antwoord) => ({
@@ -50,6 +53,22 @@ export const scherm: Scherm = {
       adres,
       bff: { [AANVRAAG]: ok(bijstandsaanvraagBijMedewerker) },
       klaar: (pagina) => pagina.getByText(/^Een medewerker van de gemeente behandelt uw aanvraag/),
+    },
+    {
+      naam: 'stukken-gevraagd',
+      beschrijving:
+        'De gemeente vroeg om twee stukken en wacht: de laatste dag om te beslissen is nog niet bekend (R-063)',
+      adres,
+      bff: { [AANVRAAG]: ok(bijstandsaanvraagDieWacht) },
+      klaar: (pagina) => pagina.getByRole('heading', { name: 'De gemeente vraagt om stukken' }),
+    },
+    {
+      naam: 'stukken-ontvangen',
+      beschrijving:
+        'Alles waar de gemeente om vroeg is binnen, en de dagen van het wachten zitten in de termijn (R-061)',
+      adres,
+      bff: { [AANVRAAG]: ok(bijstandsaanvraagAangevuld) },
+      klaar: (pagina) => pagina.getByText('De gemeente heeft alles ontvangen waar zij om vroeg.'),
     },
     {
       naam: 'besluit-verstuurd',

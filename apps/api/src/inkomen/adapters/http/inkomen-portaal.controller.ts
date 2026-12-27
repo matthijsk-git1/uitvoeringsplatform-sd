@@ -5,7 +5,7 @@ import { HuidigeGebruiker, Rollen } from '../../../authenticatie/decorators.js';
 import type { Gebruiker } from '../../../authenticatie/token-controle.js';
 import { inhoudInBase64, uitBase64 } from '../../../documentinhoud/adapters/http/bijlage.js';
 import { kalenderdatum } from '../../../kalender/domain/kalenderdatum.js';
-import { BesluitRaadToevoegen, type DocumentOntvangen } from '../../application/besluit-raad-toevoegen.js';
+import { InkomensdocumentToevoegen, type DocumentOntvangen } from '../../application/inkomensdocument-toevoegen.js';
 import {
   BijstandAanvragen,
   type BijstandAangevraagd,
@@ -17,6 +17,7 @@ import {
   EigenBijstandsaanvragen,
 } from '../../application/eigen-bijstandsaanvragen.js';
 import { centen, HOOGSTE_BEDRAG } from '../../domain/centen.js';
+import { INKOMENSDOCUMENTSOORTEN } from '../../domain/document.js';
 import { LEEFVORMEN } from '../../domain/route.js';
 import { leesId, metHttpFout } from './inkomen-verzoek.js';
 
@@ -41,14 +42,19 @@ const aanvraagSchema = z.strictObject({
   inzending: z.uuid().optional(),
 });
 // De inhoud komt als base64 in JSON; alleen deze route mag een grote body hebben (`app-instellingen.ts`).
-const documentSchema = z.strictObject({ inhoud: inhoudInBase64, inzending: z.uuid().optional() });
+const documentSchema = z.strictObject({
+  /** Een ander stuk dan het besluit van de Raad kan alleen als de gemeente erom vroeg (422 `stuk niet gevraagd`). */
+  soort: z.enum(INKOMENSDOCUMENTSOORTEN).default('besluit van de Raad'),
+  inhoud: inhoudInBase64,
+  inzending: z.uuid().optional(),
+});
 
 /** Bijzondere bijstand in het portaal (R-060 tot en met R-062 en R-072 van inkomen; ADR-0047, ADR-0050). Alleen voor de inwoner zelf. */
 @Controller('portaal/inkomen')
 export class InkomenPortaalController {
   constructor(
     @Inject(BijstandAanvragen) private readonly aanvragen: BijstandAanvragen,
-    @Inject(BesluitRaadToevoegen) private readonly besluiten: BesluitRaadToevoegen,
+    @Inject(InkomensdocumentToevoegen) private readonly documenten: InkomensdocumentToevoegen,
     @Inject(EigenBijstandsaanvragen) private readonly eigen: EigenBijstandsaanvragen,
   ) {}
 
@@ -89,7 +95,7 @@ export class InkomenPortaalController {
   }
 
   /**
-   * Het besluit van de Raad voor Rechtsbijstand bij de eigen aanvraag (R-060). 201, ook als dezelfde inzending nog een keer komt; 404 als de
+   * Het besluit van de Raad voor Rechtsbijstand bij de eigen aanvraag, of een ander stuk waar de gemeente om vroeg (R-060, R-063). 201, ook als dezelfde inzending nog een keer komt; 404 als de
    * aanvraag niet van jou is; 422 met de reden als het bestand niet past; 409 `al ontvangen`.
    */
   @Post('aanvragen/:id/documenten')
@@ -103,7 +109,7 @@ export class InkomenPortaalController {
     const id = leesId(waarde);
     const invoer = documentSchema.safeParse(body);
     if (!invoer.success) throw new BadRequestException('Ongeldig document');
-    const { inhoud, inzending } = invoer.data;
-    return metHttpFout(() => this.besluiten.voegToe(alsInwoner(gebruiker), id, uitBase64(inhoud), inzending));
+    const { soort, inhoud, inzending } = invoer.data;
+    return metHttpFout(() => this.documenten.voegToe(alsInwoner(gebruiker), id, soort, uitBase64(inhoud), inzending));
   }
 }

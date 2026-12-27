@@ -1,0 +1,68 @@
+import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
+import {
+  berekenAanvraag,
+  type Berekeningspoging,
+  type Bijstandsberekening,
+  type OpgegevenBedrag,
+} from '../domain/bijstandsberekening.js';
+import { feitenVoorDeBeoordeling, type Feitsoort, type Inkomensfeit } from '../domain/inkomensfeit.js';
+import type { Parameterrij } from '../domain/parameters.js';
+import type { Vermogen } from '../domain/rekenregels.js';
+
+// R-067 Van de feiten bij een aanvraag naar een berekening (docs/context/inkomen/regels.md; ADR-0048). Een proefberekening, een vastgelegde berekening en
+// de vraag of die nog klopt gaan alle drie hierlangs, zodat ze nooit iets anders laten zien (les 7 uit de praktijk).
+
+/** Wat de consulent zelf opgeeft; al het andere komt uit de feiten en de parameters. */
+export interface Opgave {
+  readonly andereKosten: readonly OpgegevenBedrag[];
+  readonly eerdereKosten: OpgegevenBedrag | null;
+}
+
+/** De feiten waar een berekening op rust: het bedrag, wat meetelt, en de leefvorm die bij de norm hoort (R-062). */
+const NODIG = ['eigen bijdrage', 'inkomen', 'vermogen', 'leefvorm'] as const satisfies readonly Feitsoort[];
+
+export type NietTeBerekenen =
+  | Exclude<Berekeningspoging, { readonly soort: 'berekend' }>
+  | { readonly soort: 'feiten ontbreken'; readonly feiten: readonly Feitsoort[] };
+
+export type Rekenpoging =
+  | {
+      readonly soort: 'berekend';
+      readonly berekening: Bijstandsberekening;
+      /** De volgnummers van de gebruikte feiten. */
+      readonly feiten: readonly number[];
+    }
+  | NietTeBerekenen;
+
+export function rekenMetFeiten(
+  aanvraag: { readonly datumVanOntvangst: Kalenderdatum },
+  feiten: readonly Inkomensfeit[],
+  parameters: readonly Parameterrij[],
+  opgave: Opgave,
+  vandaag: Kalenderdatum,
+): Rekenpoging {
+  const tellend = feitenVoorDeBeoordeling(feiten, aanvraag.datumVanOntvangst, vandaag);
+  const { 'eigen bijdrage': bijdrage, inkomen, vermogen, leefvorm } = tellend;
+  if (bijdrage === null || inkomen === null || vermogen === null || leefvorm === null) {
+    return { soort: 'feiten ontbreken', feiten: NODIG.filter((soort) => tellend[soort] === null) };
+  }
+  const poging = berekenAanvraag(
+    {
+      noodzakelijkeKosten: bijdrage.bedrag,
+      maandinkomen: inkomen.bedrag,
+      vermogen: vermogenUit(vermogen),
+      ...opgave,
+    },
+    aanvraag.datumVanOntvangst,
+    parameters,
+  );
+  return poging.soort === 'berekend'
+    ? { ...poging, feiten: [bijdrage, inkomen, vermogen, leefvorm].map((f) => f.volgnummer).sort((a, b) => a - b) }
+    : poging;
+}
+
+/** Zonder bedrag ligt het vermogen niet boven de grens die op het scherm stond (R-060). */
+export const vermogenUit = (feit: Extract<Inkomensfeit, { readonly soort: 'vermogen' }>): Vermogen =>
+  feit.bedrag === null
+    ? { bovenDeGrens: false, getoondeGrens: feit.getoondeGrens }
+    : { bovenDeGrens: true, bedrag: feit.bedrag };

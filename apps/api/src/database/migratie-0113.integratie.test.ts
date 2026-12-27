@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { type Kysely, sql, type Transaction } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { beheerdatabase } from '../testhulp/jeugd.testhulp.js';
-import * as m0113 from './migraties/0113-vernietigingsoordeel-inkomen.js';
+import * as m0113 from './migraties/0113-vernietigingslijst-inkomen.js';
 import type { Schema } from './schema.js';
 
 // Migratie 0113 (R-073 van inkomen; ADR-0041 en ADR-0050, aanvulling 2026-12-27; V-I31): het oordeel over een dossier op de vernietigingslijst. Als beheerrol in een

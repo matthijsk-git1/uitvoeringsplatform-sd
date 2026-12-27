@@ -3,7 +3,7 @@ import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
 import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { Fragment, useEffect, useState } from 'react';
-import { toonBedrag } from './bedrag';
+import { toonBedrag } from '@uitvoeringsplatform/design-system/bedrag';
 import { BestandVersturen } from './BestandVersturen';
 import {
   type Bijstandsaanvraag,

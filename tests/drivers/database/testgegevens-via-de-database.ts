@@ -3,6 +3,12 @@ import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { type ColumnType, type Generated, Kysely, PostgresDialect, sql } from 'kysely';
 import pg from 'pg';
+import type {
+  InkomensaanvraagTabel,
+  InkomensaanvullingTabel,
+  InkomensdocumentTabel,
+  InkomensfeitTabel,
+} from '../../../apps/api/src/database/schema.ts';
 import {
   type GeldendeRegel,
   geldendeRegel,
@@ -94,6 +100,10 @@ interface Schema {
     geldt_tot_en_met: string;
     bron: string;
   };
+  inkomensaanvraag: InkomensaanvraagTabel;
+  inkomensfeit: InkomensfeitTabel;
+  inkomensaanvulling: InkomensaanvullingTabel;
+  inkomensdocument: InkomensdocumentTabel;
   teamlid: { team: string; medewerker: string; rol: string };
   medewerker: { id: string; weergavenaam: string };
   /** Wie ooit inlogde (AUD-018, migratie 0070). */
@@ -1759,8 +1769,9 @@ export class BeheerTestgegevensViaDeDatabase extends BeheerTestgegevens {
     return personen.length > 0;
   }
 
+  // Als beheerrol: de app-rol ziet de auditregels van Inkomen niet (row level security, ADR-0050, migratie 0086).
   async merkAudittrail(gemeente: string): Promise<string> {
-    const rij = await database(gemeentecode(gemeente))
+    const rij = await alsBeheerder(gemeentecode(gemeente))
       .selectFrom('audit')
       .select((eb) => eb.fn.max('id').as('hoogste'))
       .executeTakeFirst();
@@ -1772,7 +1783,7 @@ export class BeheerTestgegevensViaDeDatabase extends BeheerTestgegevens {
     merkteken: string,
     medewerker: string,
   ): Promise<readonly NieuweAuditregel[]> {
-    const rijen = await database(gemeentecode(gemeente))
+    const rijen = await alsBeheerder(gemeentecode(gemeente))
       .selectFrom('audit')
       .select(['actor', 'actortype', 'handeling', 'objecttype', 'object_id', 'doel', 'tijdstip'])
       .where('actor', '=', await medewerkerId(medewerker))

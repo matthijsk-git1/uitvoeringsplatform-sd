@@ -2,7 +2,7 @@ import { gemeentecode } from '../context.ts';
 import { alsBeheerder } from './testgegevens-via-de-database.ts';
 
 // Het scherm noemt een zaak bij haar zaaknummer (R-051 van wmo-melding), en de specificaties en de drivers noemen haar bij haar ID. Dit
-// vertaalt tussen de twee. Een nummer is uniek binnen één gemeente, voor de Wmo en Jeugd samen; een andere gemeente kan hetzelfde nummer
+// vertaalt tussen de twee. Een nummer is uniek binnen één gemeente, voor alle domeinen samen; een andere gemeente kan hetzelfde nummer
 // hebben. Lezen als beheerrol, buiten de API om: er komt geen auditregel bij.
 
 const zaken = (gemeente: string) => {
@@ -11,10 +11,11 @@ const zaken = (gemeente: string) => {
     .selectFrom('melding')
     .select(['id', 'zaaknummer'])
     .unionAll(db.selectFrom('jeugdaanvraag').select(['id', 'zaaknummer']))
+    .unionAll(db.selectFrom('inkomensaanvraag').select(['id', 'zaaknummer']))
     .as('zaak');
 };
 
-/** Het zaaknummer van een melding of een aanvraag voor jeugdhulp. */
+/** Het zaaknummer van een melding of een aanvraag, in welk domein ook. */
 export async function zaaknummerVan(gemeente: string, id: string): Promise<string> {
   const rij = await alsBeheerder(gemeentecode(gemeente))
     .selectFrom(zaken(gemeente))

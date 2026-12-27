@@ -1,0 +1,108 @@
+import { MAX_HERKOMST, MAX_TOELICHTING } from './bff/bijstandsbeoordeling';
+import type { Handeling } from './bff/handeling';
+
+// Wat het scherm zegt als de API iets bij een aanvraag voor bijzondere bijstand weigert: bij het veld (422), of boven het formulier (409, 503, geen
+// duidelijk antwoord). De API geeft een vaste `reden` (ADR-0028, aanvulling 2026-12-04; `Invoerreden` en `Standreden` in bijstand-beoordelen.ts).
+// `bijstandeisen.test.ts` bewaakt dat elke reden van de API hier een tekst heeft.
+
+export interface Veldfout {
+  veld: string;
+  tekst: string;
+}
+
+const VELDFOUTEN: Readonly<Record<string, Veldfout>> = {
+  // De vragen (R-063). De API zegt niet welke vraag; het scherm toetst dat zelf vooraf.
+  'nee zonder toelichting': { veld: 'vragen', tekst: 'Schrijf bij een nee altijd waarom.' },
+  'uitzondering zonder toelichting': { veld: 'uitzondering', tekst: 'Schrijf waarom wel of geen uitzondering past.' },
+  'andere volgorde': {
+    veld: 'vragen',
+    tekst: 'Beantwoord de vragen in de vaste volgorde. Na een nee stopt de beoordeling.',
+  },
+  'toelichting te lang': { veld: 'vragen', tekst: `Een toelichting heeft hoogstens ${MAX_TOELICHTING} tekens.` },
+  // Een gegeven vastleggen (R-060 en R-065).
+  'bekend op in de toekomst': { veld: 'bekendOp', tekst: 'Deze dag ligt in de toekomst.' },
+  'correctie van een onbekend feit': {
+    veld: 'vervangt',
+    tekst: 'Het gegeven dat je verbetert, is er niet. Vernieuw de pagina.',
+  },
+  'feit is al vervangen': { veld: 'vervangt', tekst: 'Dit gegeven is al verbeterd. Vernieuw de pagina.' },
+  'inkomen niet vanaf de eerste dag van een maand': { veld: 'bedrag', tekst: 'Een inkomen gaat over hele maanden.' },
+  'grens gewijzigd': { veld: 'bedrag', tekst: 'De vermogensgrens is intussen veranderd. Vernieuw de pagina.' },
+  'geen vermogensgrens bekend': {
+    veld: 'bedrag',
+    tekst: 'Voor de maand van aanvraag is geen vermogensgrens vastgelegd. Neem contact op met beheer.',
+  },
+  'vermogen niet boven de grens': {
+    veld: 'bedrag',
+    tekst: 'Dit bedrag ligt niet boven de grens. Kies dan dat het vermogen er niet boven ligt.',
+  },
+  // Het besluit van de Raad (R-060 en R-064).
+  'datum in de toekomst': { veld: 'datum', tekst: 'Een dag bij dit stuk ligt in de toekomst.' },
+  'ontvangen vóór het besluit': {
+    veld: 'ontvangen',
+    tekst: 'De advocaat kan het besluit niet ontvangen hebben voordat het er was.',
+  },
+  'geen kenmerk': { veld: 'kenmerk', tekst: 'Vul het kenmerk in.' },
+  'kenmerk te lang': { veld: 'kenmerk', tekst: 'Een kenmerk heeft hoogstens 40 tekens.' },
+  // De eerdere melding (R-060).
+  'melding niet vóór de aanvraag': { veld: 'gemeldOp', tekst: 'Deze dag ligt niet vóór de aanvraag.' },
+  'geen reden': { veld: 'reden', tekst: 'Schrijf waar dat uit blijkt.' },
+  'reden te lang': { veld: 'reden', tekst: 'Deze tekst is te lang.' },
+  // Rekenen (R-065 tot en met R-067).
+  'bedrag zonder herkomst': { veld: 'opgave', tekst: 'Schrijf bij elk bedrag waar het uit blijkt.' },
+  'herkomst te lang': { veld: 'opgave', tekst: `Waar een bedrag uit blijkt, heeft hoogstens ${MAX_HERKOMST} tekens.` },
+  'eerdere kosten nodig': {
+    veld: 'eerdere',
+    tekst: 'Vul de eerdere noodzakelijke kosten in. Vul 0 in als die er niet zijn.',
+  },
+  'eerdere kosten niet nodig': { veld: 'eerdere', tekst: 'De eerdere kosten zijn hier niet nodig. Reken opnieuw.' },
+  // Om stukken vragen (R-063).
+  'geen stuk gekozen': { veld: 'stukken', tekst: 'Kies minstens één stuk.' },
+  'stuk dubbel': { veld: 'stukken', tekst: 'Kies elk stuk één keer.' },
+  'stuk is er al': { veld: 'stukken', tekst: 'Het besluit van de Raad is al overgenomen. Vraag daar niet meer om.' },
+  'uiterste dag niet na vandaag': { veld: 'uiterlijk', tekst: 'Kies een dag na vandaag.' },
+  'uiterste dag te ver weg': { veld: 'uiterlijk', tekst: 'Kies een dag binnen acht weken.' },
+  'stuk niet gevraagd': { veld: 'datum', tekst: 'Om dit stuk is niet gevraagd. Vernieuw de pagina.' },
+  'ontvangen vóór de vraag': { veld: 'datum', tekst: 'Deze dag ligt vóór de vraag om stukken.' },
+};
+
+const STAND_PAST_NIET: Readonly<Record<string, string>> = {
+  'nog niet opgepakt': 'Pak de aanvraag eerst op.',
+  'buiten de route': 'De aanvraag past niet in de route. Behandel haar buiten dit systeem.',
+  'beoordeling veranderd':
+    'De beoordeling is intussen in een ander scherm opgeslagen. Kopieer wat je hier schreef en vernieuw de pagina.',
+  'feiten veranderd': 'Er is intussen een gegeven bij gekomen. Vernieuw de pagina en kijk wat er staat.',
+  'beoordeling niet klaar':
+    'Beantwoord eerst alle vragen van de beoordeling met ja en neem het besluit van de Raad over.',
+  'berekening veranderd': 'Er is intussen een andere berekening vastgelegd. Vernieuw de pagina.',
+  'uitkomst veranderd': 'Er komt nu een ander bedrag uit. Reken opnieuw en kijk wat er staat.',
+  'aanvulling al gevraagd': 'Er is al om stukken gevraagd. Dat kan één keer.',
+  'feiten ontbreken': 'Er ontbreken gegevens. Reken opnieuw om te zien welke.',
+  'parameters ontbreken': 'Er ontbreken bedragen of regels van de gemeente. Reken opnieuw om te zien welke.',
+  'eigen drempelbedrag te hoog': 'Het drempelbedrag van de gemeente klopt niet. Neem contact op met beheer.',
+  'geen rekenregels': 'Voor deze maand zijn er geen rekenregels.',
+  'vermogen opnieuw vragen': 'De inwoner zag een andere vermogensgrens. Leg het vermogen opnieuw vast.',
+};
+
+const uit = <W>(tabel: Readonly<Record<string, W>>, reden: string): W | undefined =>
+  Object.hasOwn(tabel, reden) ? tabel[reden] : undefined;
+
+export const bijstandsfout = (reden: string): Veldfout | undefined => uit(VELDFOUTEN, reden);
+export const bijstandsstand = (reden: string): string | undefined => uit(STAND_PAST_NIET, reden);
+
+/** Wat er bij een weigering niet gedaan is, zoals "De beoordeling is niet opgeslagen". */
+export function bijstandsweigering(
+  uitkomst: Exclude<Handeling<unknown>, { soort: 'gedaan' } | { soort: 'ongeldig' }>,
+  nietGedaan: string,
+): string {
+  switch (uitkomst.soort) {
+    case 'niet gevonden':
+      return `Deze aanvraag is niet (meer) aan jou toegewezen. ${nietGedaan}.`;
+    case 'past niet':
+      return `${nietGedaan}. ${bijstandsstand(uitkomst.reden) ?? 'De aanvraag is intussen veranderd. Vernieuw de pagina.'}`;
+    case 'bezet':
+      return `${nietGedaan}: de aanvraag is even bezet. Probeer het zo opnieuw.`;
+    case 'onzeker':
+      return 'Het is niet zeker of het is gelukt: er kwam geen duidelijk antwoord. Vernieuw de pagina en kijk wat er staat voordat je het opnieuw probeert.';
+  }
+}

@@ -1,0 +1,19 @@
+/* De schermen van bijzondere bijstand: de ruimte tussen een uitleg, een blok en een knop. De rest komt uit zaak.css. */
+.bijstand .uitvoeringsplatform-uitleg + :not(.nl-button) {
+  margin-block-start: 0.75rem;
+}
+
+.bijstand .zaak__links .nl-button {
+  margin-block-start: 0.5rem;
+}
+
+.bijstand__rekenen > * + *,
+.bijstand__rekenen > [data-veld] > * + * {
+  margin-block-start: 1rem;
+}
+
+.bijstand__proef {
+  margin-block-start: 1.5rem;
+  padding-block-start: 1rem;
+  border-block-start: 1px solid var(--uitvoeringsplatform-color-rand);
+}

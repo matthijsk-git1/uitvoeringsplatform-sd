@@ -1,7 +1,8 @@
 import type { Page } from 'playwright';
 import { BESLUIT_VAN_DE_RAAD, INGEVULD } from '../../drivers/api/inkomen-via-de-api.ts';
+import { vraagOmStukkenAlsTestgegeven } from '../../drivers/database/inkomenstestgegevens.ts';
 
-// Bijzondere bijstand (R-060 tot en met R-062 van inkomen) in de toegankelijkheidscheck van het portaal (`../portaal.ts`), in een eigen bestand.
+// Bijzondere bijstand (R-060 tot en met R-063 van inkomen) in de toegankelijkheidscheck van het portaal (`../portaal.ts`), in een eigen bestand.
 // Elke run voegt een aanvraag van Kees toe en rekent niet op een lege lijst (LES-0011). De andere fouten staan in het schermenboek.
 
 type Controleer = (pagina: Page, naam: string) => Promise<void>;
@@ -43,6 +44,14 @@ export async function controleerBijstand(
   await kees.getByRole('link', { name: 'Bekijk uw aanvraag' }).click();
   await kees.getByRole('heading', { level: 1, name: 'Bijzondere bijstand' }).waitFor();
   await controleer(kees, 'een aanvraag voor bijzondere bijstand');
+
+  const aanvraag = decodeURIComponent(new URL(kees.url()).pathname.split('/').at(-1) ?? '');
+  await vraagOmStukkenAlsTestgegeven('Vlietdorp', aanvraag);
+  await kees.reload();
+  await kees.getByRole('region', { name: 'De gemeente vraagt om stukken' }).waitFor();
+  await kees.getByRole('button', { name: 'Bewijs van inkomen versturen' }).click();
+  await kees.getByText('Kies eerst een bestand.').waitFor();
+  await controleer(kees, 'de gemeente vraagt om stukken, zonder bestand');
   await kees.getByRole('link', { name: 'Terug naar mijn zaken' }).click();
   await kees.getByRole('list', { name: 'Uw aanvragen voor bijzondere bijstand' }).waitFor();
   await controleer(kees, 'mijn zaken met een aanvraag voor bijzondere bijstand');

@@ -220,6 +220,40 @@ export const DOELEN = {
       'concept (Wmo 2015, art. 5.1.1 lid 1, voor art. 2.3.5; R-030).',
     audit: 'Elke zaak die je ziet komt met dit doel in de audittrail, vaststellen en bekendmaken ook.',
   },
+  // Bijzondere bijstand (R-072 van inkomen): `GET /inkomen/werkvoorraad`, `GET /inkomen/aanvragen/:id`, een document ophalen en oppakken schrijven
+  // `bijstand beoordelen` (bijstand-behandelen.ts); `GET /inkomen/teams` en toewijzen `inkomen werk verdelen` (inkomenswerk-verdelen.ts).
+  // Nagekeken op 2026-12-26. De grondslag volgt inkomen-doelen.ts: B-073 art. 35 lid 1. Die van het verdelen is een open vraag, zoals bij de Wmo.
+  bijstandswerkvoorraad: {
+    code: 'bijstand beoordelen',
+    uitleg:
+      'Je ziet de aanvragen voor bijzondere bijstand die aan jou zijn toegewezen (Participatiewet, art. 35 lid 1). ' +
+      'Elke aanvraag in de lijst telt als een raadpleging.',
+  },
+  bijstandszaak: {
+    code: 'bijstand beoordelen',
+    uitleg: 'Je ziet wat je nodig hebt om deze aanvraag te beoordelen (Participatiewet, art. 35 lid 1).',
+    audit:
+      'Deze raadpleging komt met dit doel in de audittrail; een document ophalen, oppakken en om stukken vragen ook.',
+  },
+  // `GET .../beoordeling` en alles wat dat scherm vastlegt (bijstand-beoordelen.ts), en `GET .../berekening`, op proef en vastleggen
+  // (bijstand-berekenen.ts). Nagekeken op 2026-12-26.
+  bijstandsbeoordeling: {
+    code: 'bijstand beoordelen',
+    uitleg: 'Je beoordeelt of de inwoner recht heeft op bijzondere bijstand (Participatiewet, art. 35 lid 1).',
+    audit: 'Openen en vastleggen komen met dit doel in de audittrail, zonder bedragen of toelichting.',
+  },
+  bijstandsberekening: {
+    code: 'bijstand beoordelen',
+    uitleg: 'Je rekent uit welk deel van de kosten de inwoner zelf draagt (Participatiewet, art. 35 lid 1).',
+    audit: 'Openen, rekenen en vastleggen komen met dit doel in de audittrail, zonder bedragen.',
+  },
+  bijstandteam: {
+    code: 'inkomen werk verdelen',
+    uitleg:
+      'Je ziet van de aanvragen van jouw teams de termijn, de stand en aan wie ze zijn toegewezen, niet van wie ze zijn ' +
+      'of wat erin staat (R-072 van inkomen).',
+    audit: 'Elk team en elke aanvraag in de lijst komt met dit doel in de audittrail; elke toewijzing ook.',
+  },
   // Jeugd (R-041 van jeugd): `GET /jeugd/werkvoorraad`, `GET /jeugd/aanvragen/:id` en oppakken schrijven `jeugdhulp
   // beoordelen` (jeugdzaken-behandelen.ts); `GET /jeugd/teams` en toewijzen `jeugd werk verdelen` (jeugdwerk-verdelen.ts).
   // Nagekeken op 2026-12-22. De grondslag volgt jeugd-doelen.ts: B-024 art. 7.4.0 lid 1, voor art. 2.3. Die van `jeugd

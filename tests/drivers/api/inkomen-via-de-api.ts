@@ -1,4 +1,12 @@
-import { type BijstandBevestigd, type Bijstandskeuzes, VraagBijstandInHetPortaal } from '../../dsl/poorten-inkomen.ts';
+import {
+  BehandelBijstand,
+  type BijstandBevestigd,
+  type Bijstandskeuzes,
+  type Bijstandsstuk,
+  type GevraagdeStukken,
+  VraagBijstandInHetPortaal,
+} from '../../dsl/poorten-inkomen.ts';
+import { medewerkerId } from '../database/testgegevens-via-de-database.ts';
 import { alsTekst, gelukt, metToken, type Verzoek } from './verzoek.ts';
 
 // API-driver van Inkomen (ADR-0016): alle paden, statuscodes en velden staan hier. Met een eigen token, of door de BFF heen met de sessie van een
@@ -16,6 +24,12 @@ interface Bevestiging {
   datumVanOntvangst: string;
   beslissing: { einddatum: string; uitleg: string };
   behandeling: { uitleg: string } | null;
+}
+
+/** Een vraag om stukken, voor zover de drivers haar lezen; de inwoner en de consulent krijgen dezelfde velden. */
+interface Gevraagd {
+  uiterlijk: string;
+  stukken: { soort: string; ontvangenOp: string | null }[];
 }
 
 export class VraagBijstandInHetPortaalViaDeApi extends VraagBijstandInHetPortaal {
@@ -78,17 +92,68 @@ export class VraagBijstandInHetPortaalViaDeApi extends VraagBijstandInHetPortaal
     return documenten.filter(({ soort }) => soort === 'besluit van de Raad').length;
   }
 
-  async ontvangstbevestigingBij(aanvraag: string) {
+  /** De inhoud van het bericht van deze soort bij deze aanvraag, of null zonder bericht. */
+  async #bericht<T>(aanvraag: string, soort: string): Promise<T | null> {
     type InDeLijst = { id: string; domein: string; soort: string; aanvraag?: string };
     const bericht = (await gelukt<InDeLijst[]>(this.#verzoek, 'GET', '/portaal/berichten')).find(
-      (b) => b.domein === 'inkomen' && b.aanvraag === aanvraag && b.soort === 'ontvangstbevestiging',
+      (b) => b.domein === 'inkomen' && b.aanvraag === aanvraag && b.soort === soort,
     );
     if (bericht === undefined) return null;
-    const { inhoud } = await gelukt<{ inhoud: Bevestiging }>(
-      this.#verzoek,
-      'GET',
-      `/portaal/berichten/${encodeURIComponent(bericht.id)}`,
+    const pad = `/portaal/berichten/${encodeURIComponent(bericht.id)}`;
+    return (await gelukt<{ inhoud: T }>(this.#verzoek, 'GET', pad)).inhoud;
+  }
+
+  async ontvangstbevestigingBij(aanvraag: string) {
+    const inhoud = await this.#bericht<Bevestiging>(aanvraag, 'ontvangstbevestiging');
+    return inhoud && { ontvangenOp: inhoud.datumVanOntvangst, beslissingUiterlijk: inhoud.beslissing.einddatum };
+  }
+
+  async gevraagdeStukken(aanvraag: string): Promise<GevraagdeStukken | null> {
+    const { aanvulling } = await gelukt<{ aanvulling: Gevraagd | null }>(this.#verzoek, 'GET', aanvraagpad(aanvraag));
+    return (
+      aanvulling && {
+        uiterlijk: aanvulling.uiterlijk,
+        ontbreken: aanvulling.stukken.filter(({ ontvangenOp }) => ontvangenOp === null).length,
+      }
     );
-    return { ontvangenOp: inhoud.datumVanOntvangst, beslissingUiterlijk: inhoud.beslissing.einddatum };
+  }
+
+  async vraagOmStukkenBij(aanvraag: string): Promise<string | null> {
+    return (await this.#bericht<{ uiterlijk: string }>(aanvraag, 'aanvulling gevraagd'))?.uiterlijk ?? null;
+  }
+}
+
+const werkpad = (aanvraag: string, deel = ''): string => `/inkomen/aanvragen/${encodeURIComponent(aanvraag)}${deel}`;
+
+export class BehandelBijstandViaDeApi extends BehandelBijstand {
+  readonly #verzoek: Verzoek;
+
+  constructor(medewerker: string, verzoek: Verzoek = metToken(medewerker)) {
+    super();
+    this.#verzoek = verzoek;
+  }
+
+  async geefAan(aanvraag: string, consulent: string): Promise<void> {
+    await gelukt(this.#verzoek, 'POST', werkpad(aanvraag, '/toewijzen'), {
+      van: null,
+      naar: await medewerkerId(consulent),
+    });
+  }
+
+  async pakOp(aanvraag: string): Promise<void> {
+    await gelukt(this.#verzoek, 'POST', werkpad(aanvraag, '/oppakken'), {});
+  }
+
+  async vraagOmStukken(aanvraag: string, stukken: readonly Bijstandsstuk[], uiterlijk: string): Promise<void> {
+    await gelukt(this.#verzoek, 'POST', werkpad(aanvraag, '/aanvulling'), { stukken, uiterlijk });
+  }
+
+  async ontvangenStukken(aanvraag: string): Promise<readonly string[]> {
+    const { aanvulling } = await gelukt<{ aanvulling: Gevraagd | null }>(this.#verzoek, 'GET', werkpad(aanvraag));
+    return (aanvulling?.stukken ?? []).filter(({ ontvangenOp }) => ontvangenOp !== null).map(({ soort }) => soort);
+  }
+
+  async antwoordOpAanvraag(aanvraag: string): Promise<string> {
+    return alsTekst(await this.#verzoek('GET', werkpad(aanvraag)));
   }
 }

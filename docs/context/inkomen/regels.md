@@ -443,4 +443,5 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
 - Concept-cases: V-I31, V-I32.
 - Code: `apps/api/src/inkomen/domain/vernietigingslijst.ts`, `application/vernietigingslijst.ts` en `adapters/http/inkomen-vernietiging.controller.ts`; de tabel `inkomensvernietigingsoordeel` (migratie 0113). Het commando:
   `domain/vernietigen.ts`, `application/vernietigen.ts` en `adapters/database/vernietig-opslag.ts`, de ronde die elk domein gelijk doet in `apps/api/src/archief/application/vernietigronde.ts`, het commando zelf in
-  `apps/api/src/vernietiger/`, en migratie 0114. Het herstel: `apps/api/src/database/herstel.ts`.
+  `apps/api/src/vernietiger/`, en migratie 0114. Het herstel: `apps/api/src/database/herstel.ts`. Het scherm: `apps/werkplek/src/BijstandvernietigingslijstScherm.tsx`.
+- Specificatie: `tests/specificaties/bijzondere-bijstand-vernietigen.feature`.

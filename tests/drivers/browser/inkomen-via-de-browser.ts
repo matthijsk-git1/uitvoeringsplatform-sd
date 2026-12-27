@@ -12,12 +12,14 @@ import {
   INGEVULD,
   VraagBijstandInHetPortaalViaDeApi,
 } from '../api/inkomen-via-de-api.ts';
+import { gemeenteVan } from '../context.ts';
+import { zaaknummerVan } from '../database/zaaknummers.ts';
 import { kalenderdatum } from './datum.ts';
 import { pad, sessieVan, waardeBij } from './sessie.ts';
 import { logIn, logInInHetPortaal } from './werk-via-de-browser.ts';
 
 // Browserdriver van Inkomen (ADR-0006): aanvragen, het besluit van de Raad toevoegen, en de eigen aanvraag en de berichten lezen in het portaal; om stukken
-// vragen, een afwijzing aanbieden en een besluit vaststellen in de werkplek. Wat een scenario alleen klaarzet (toewijzen, oppakken), gaat door de BFF heen met de sessie van de browser, zoals bij Jeugd.
+// vragen, een afwijzing aanbieden, een besluit vaststellen en akkoord geven op vernietigen in de werkplek. Wat een scenario alleen klaarzet (toewijzen, oppakken), gaat door de BFF heen met de sessie van de browser, zoals bij Jeugd.
 
 const EIGEN_AANVRAAG = '/bijstand/aanvragen';
 const datums = async (pagina: Page) => ({
@@ -173,11 +175,13 @@ const STUK: Readonly<Record<Bijstandsstuk, string>> = {
 
 export class BehandelBijstandViaDeBrowser extends BehandelBijstandViaDeApi {
   readonly #sessie: ReturnType<typeof sessieVan>;
+  readonly #medewerker: string;
 
   constructor(medewerker: string) {
     const sessie = sessieVan('WERKPLEK_URL', (context) => logIn(context, medewerker));
     super(medewerker, sessie.verzoek);
     this.#sessie = sessie;
+    this.#medewerker = medewerker;
   }
 
   override async vraagOmStukken(aanvraag: string, stukken: readonly Bijstandsstuk[], uiterlijk: string): Promise<void> {
@@ -219,5 +223,43 @@ export class BehandelBijstandViaDeBrowser extends BehandelBijstandViaDeApi {
       .getByRole('status')
       .getByText(/^Het besluit is vastgesteld en bekendgemaakt op /)
       .waitFor();
+  }
+
+  /** De regel van dit dossier op de vernietigingslijst, of null zonder regel. */
+  async #dossierregel(
+    aanvraag: string,
+  ): Promise<{ readonly pagina: Page; readonly nummer: string; readonly tekst: string | null }> {
+    const nummer = await zaaknummerVan(gemeenteVan(this.#medewerker), aanvraag);
+    const pagina = await this.#sessie.pagina();
+    await pagina.goto(this.#sessie.url('/bijstand/vernietigingslijst'));
+    const leeg = pagina.getByText('Er staan geen dossiers van jouw team op de vernietigingslijst.');
+    const zoekveld = pagina.getByRole('searchbox', { name: 'Zoek op zaaknummer' });
+    await zoekveld.or(leeg).waitFor();
+    if (await leeg.isVisible()) return { pagina, nummer, tekst: null };
+    await zoekveld.fill(nummer);
+    const rij = pagina.getByRole('row').filter({ hasText: nummer });
+    await rij.or(pagina.getByText('Geen dossiers met deze filters.', { exact: false })).waitFor();
+    return { pagina, nummer, tekst: (await rij.count()) > 0 ? await rij.innerText() : null };
+  }
+
+  override async opDeVernietigingslijst(aanvraag: string): Promise<'wacht op controle' | 'akkoord' | null> {
+    const { tekst } = await this.#dossierregel(aanvraag);
+    if (tekst === null) return null;
+    return tekst.includes('Wacht op controle') ? 'wacht op controle' : 'akkoord';
+  }
+
+  override async geefAkkoordOpVernietigen(aanvraag: string, nagegaan: boolean): Promise<'vastgelegd' | 'geweigerd'> {
+    const { pagina, nummer } = await this.#dossierregel(aanvraag);
+    await pagina.getByRole('button', { name: `Akkoord geven op het vernietigen van dossier ${nummer}` }).click();
+    await pagina
+      .getByRole('checkbox', { name: 'Ik heb nagegaan dat er geen bezwaar of beroep loopt' })
+      .setChecked(nagegaan);
+    await pagina.getByRole('button', { name: 'Akkoord vastleggen' }).click();
+    const vastgelegd = pagina
+      .getByRole('status')
+      .getByText(new RegExp(`^Akkoord op het vernietigen van dossier ${nummer} is vastgelegd`));
+    const geweigerd = pagina.getByText('Ga dit eerst na, en vink het dan aan.', { exact: true });
+    await vastgelegd.or(geweigerd).waitFor();
+    return (await vastgelegd.isVisible()) ? 'vastgelegd' : 'geweigerd';
   }
 }

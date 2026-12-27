@@ -29,6 +29,7 @@ import { BijstandberekeningScherm } from './BijstandberekeningScherm';
 import { BijstandswerkvoorraadScherm } from './BijstandswerkvoorraadScherm';
 import { BijstandszaakScherm } from './BijstandszaakScherm';
 import { BijstandteamScherm } from './BijstandteamScherm';
+import { BijstandvernietigingslijstScherm } from './BijstandvernietigingslijstScherm';
 import { ContactmomentScherm } from './ContactmomentScherm';
 import { type Doel, Doelbalk, DOELEN } from './Doelbalk';
 import { DocumentenScherm } from './DocumentenScherm';
@@ -198,6 +199,9 @@ const SCHERMEN: readonly Scherm[] = [
   scherm('/bijstand', 'inkomensconsulent', DOELEN.bijstandswerkvoorraad, () => <BijstandswerkvoorraadScherm />),
   scherm('/', 'inkomensteamleider', DOELEN.bijstandteam, () => <BijstandteamScherm />, '/bijstand/team'),
   scherm('/bijstand/team', 'inkomensteamleider', DOELEN.bijstandteam, () => <BijstandteamScherm />),
+  scherm('/bijstand/vernietigingslijst', 'inkomensteamleider', DOELEN.bijstandsvernietigingslijst, () => (
+    <BijstandvernietigingslijstScherm />
+  )),
   scherm('/bijstand/aanvragen/:id', null, DOELEN.bijstandszaak, ({ parameters }) => (
     <BijstandszaakScherm id={parameters.id} />
   )),

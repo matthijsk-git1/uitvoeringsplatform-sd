@@ -1,111 +1,40 @@
-import { randomUUID } from 'node:crypto';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { GeheugenInhoudsopslag } from '../../documentinhoud/application/geheugen-inhoudsopslag.testhulp.js';
-import { parseGemeente } from '../../gemeente/gemeente.js';
 import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
-import { LEGE_BEOORDELING } from '../domain/beoordeling.js';
 import { centen } from '../domain/centen.js';
-import { GEEN_KEUZES } from '../domain/inkomensbesluit.js';
-import type { VastgelegdFeit } from '../domain/inkomensfeit.js';
 import { InkomensaanvraagNietGevonden } from './aanvrager.js';
 import { BijstandBehandelen } from './bijstand-behandelen.js';
 import { BijstandBeoordelen, InkomensinvoerGeweigerd, InkomensstandPastNiet } from './bijstand-beoordelen.js';
 import { BijstandBerekenen } from './bijstand-berekenen.js';
-import { BijstandVervolgen, type NieuwVervolg, VERVOLG_VELDEN } from './bijstand-vervolgen.js';
-import { BijstandsbesluitVoorbereiden } from './bijstandsbesluit-voorbereiden.js';
-import { Bijstandsbesluiten } from './bijstandsbesluiten.js';
-import { bijstandsaanvraag, FEITEN_VAN_NORA, GeheugenInkomenswerk } from './geheugen-inkomenswerk.testhulp.js';
+import { type BijstandVervolgen, type NieuwVervolg, VERVOLG_VELDEN } from './bijstand-vervolgen.js';
+import type { GeheugenInkomenswerk } from './geheugen-inkomenswerk.testhulp.js';
 import type { Inkomensmedewerker } from './inkomensmedewerker.js';
+import { INES, IVO, TERUG, VERLAAGD, Vervolgopstelling } from './vervolgopstelling.testhulp.js';
 
 // R-070 De Raad verlaagt de eigen bijdrage na de toekenning (docs/context/inkomen/regels.md; V-I8, V-I18, V-I26). Synthetische ID's.
 
-const VLIETDORP = parseGemeente('vlietdorp', ['vlietdorp', 'heuvelstad']);
-const IVO: Inkomensmedewerker = { id: 'u-ivo', gemeente: VLIETDORP, rollen: ['inkomensconsulent'] };
-const INES: Inkomensmedewerker = { id: 'u-ines', gemeente: VLIETDORP, rollen: ['inkomensbesluitvormer'] };
 const BEOORDELEN = 'bijstand beoordelen';
-const RUST_OP = { beoordeling: 1, berekening: 1, feit: 4 };
 
-let nu: string;
+let proef: Vervolgopstelling;
 let opslag: GeheugenInkomenswerk;
 let vervolgen: BijstandVervolgen;
-let voorbereiden: BijstandsbesluitVoorbereiden;
-const audit = () => opslag.audit.map(({ regel: r }) => [r.actor, r.handeling, r.objecttype, r.objectId, r.doel]);
+const nu = '2027-05-10T10:00:00.000Z';
+const audit = () => proef.audit();
 const past = (reden: InkomensstandPastNiet['reden']) => new InkomensstandPastNiet(reden);
 const fout = (reden: InkomensinvoerGeweigerd['reden']) => new InkomensinvoerGeweigerd(reden);
 
-const VERLAAGD: NieuwVervolg = {
-  soort: 'besluit van de Raad',
-  eigenBijdrage: centen(19_600),
-  besluit: { datum: kalenderdatum('2027-04-19'), kenmerk: '2 AB 1234', soort: 'gewone toevoeging', verlaging: true },
-};
-const TERUG: NieuwVervolg = {
-  soort: 'teruggave',
-  bedrag: centen(22_800),
-  betaaldDoor: 'Raad',
-  stuk: 'Brief van de Raad van 28 april',
-  geldtVanaf: kalenderdatum('2027-05-03'),
-};
 const INGETROKKEN: NieuwVervolg = {
   soort: 'toevoeging ingetrokken',
   reden: 'eigen bijdrage niet betaald',
   geldtVanaf: kalenderdatum('2027-04-19'),
 };
-const leg = (nieuw: NieuwVervolg, gezien: number, vervangt: number | null = null) =>
-  vervolgen.legVast(IVO, 'IA-1', { nieuw, gezien, vervangt, bekendOp: kalenderdatum(nu.slice(0, 10)) });
-
-/** V-I8: € 424,00 is op 1 maart toegekend en via het portaal bekendgemaakt. Met `kosten` op nee is het een afwijzing. */
-async function besloten(kosten: 'ja' | 'nee' = 'ja'): Promise<void> {
-  const ja = { antwoord: 'ja', toelichting: '' } as const;
-  const beoordeling =
-    kosten === 'ja'
-      ? { ...LEGE_BEOORDELING, kosten: ja, noodzaak: ja, omstandigheden: ja }
-      : { ...LEGE_BEOORDELING, kosten: { antwoord: 'nee', toelichting: 'Geen nota' } as const };
-  opslag.beoordelingen = [{ aanvraag: 'IA-1', versie: 1, beoordeling, tijdstip: nu, actor: 'u-ivo' }];
-  opslag.feiten['IA-1'] = [
-    ...FEITEN_VAN_NORA,
-    {
-      soort: 'eigen bijdrage',
-      bedrag: centen(42_400),
-      volgnummer: 4,
-      geldtVanaf: kalenderdatum('2027-02-01'),
-      bekendOp: kalenderdatum('2027-02-22'),
-      vervangt: null,
-      herkomst: 'medewerker',
-      vastgelegdOp: nu,
-    } satisfies VastgelegdFeit,
-  ];
-  const opgave = { andereKosten: [], eerdereKosten: null, verlaging: null, gezien: 0, bijstand: centen(42_400) };
-  if (kosten === 'ja') await new BijstandBerekenen(opslag, () => nu).legVast(IVO, 'IA-1', opgave);
-  await voorbereiden.slaOp(IVO, 'IA-1', {
-    gezien: 0,
-    rustOp: kosten === 'ja' ? RUST_OP : { ...RUST_OP, berekening: null },
-    keuzes: { ...GEEN_KEUZES, motivering: 'Synthetisch' },
-    aanbieden: true,
-  });
-  const besluiten = new Bijstandsbesluiten(
-    opslag,
-    new GeheugenInhoudsopslag(),
-    () => nu,
-    'proefversie',
-    () => randomUUID(),
-  );
-  await besluiten.stelVast(INES, 'IA-1', 1);
-}
+const leg = (nieuw: NieuwVervolg, gezien: number, vervangt: number | null = null) => proef.leg(nieuw, gezien, vervangt);
 
 beforeEach(async () => {
-  nu = '2027-03-01T10:00:00.000Z';
-  opslag = new GeheugenInkomenswerk();
-  vervolgen = new BijstandVervolgen(opslag, () => nu);
-  voorbereiden = new BijstandsbesluitVoorbereiden(opslag, () => nu);
-  const aanvraag = bijstandsaanvraag('IA-1', { instemmingPortaalOp: '2027-02-08T09:15:00.000Z' });
-  opslag.aanvragen = [{ gemeente: 'vlietdorp', aanvraag }];
-  opslag.personen = { 'p-nora': { voornamen: 'Nora', achternaam: 'Synthetisch', geboortedatum: '1992-02-09' } };
-  opslag.toewijzingen = [
-    { aanvraag: 'IA-1', nummer: 1, consulent: 'u-ivo', reden: null, toelichting: null, actor: 'u-iman', tijdstip: nu },
-  ];
-  opslag.oppakkingen = [{ aanvraag: 'IA-1', nummer: 1 }];
-  await besloten();
-  nu = '2027-05-10T10:00:00.000Z';
+  proef = new Vervolgopstelling();
+  ({ opslag, vervolgen } = proef);
+  await proef.besluit();
+  proef.nu = nu;
   opslag.audit = [];
 });
 
@@ -140,7 +69,7 @@ describe('vastleggen wat er na de toekenning gebeurt (R-070)', () => {
     const alles = async () => [
       await beoordelen.inzien(IVO, 'IA-1'),
       await berekenen.inzien(IVO, 'IA-1'),
-      await voorbereiden.inzien(IVO, 'IA-1'),
+      await proef.voorbereiden.inzien(IVO, 'IA-1'),
     ];
     const voor = await alles();
     await leg(VERLAAGD, 4);
@@ -218,7 +147,7 @@ describe('niet vast te leggen', () => {
     expect(await vervolgen.inzien(IVO, 'IA-1')).toMatchObject({ vervolg: null, feiten: [], taken: [] });
     await expect(leg(VERLAAGD, 4)).rejects.toEqual(past('geen toekenning'));
     Object.assign(opslag, { concepten: [], aanbiedingen: [], bekendmakingen: [], berekeningen: [], draagkracht: [] });
-    await besloten('nee');
+    await proef.besluit('nee');
     await expect(leg(VERLAAGD, 4)).rejects.toEqual(past('geen toekenning'));
     expect(audit().at(-1)).toEqual(['u-ivo', 'vastleggen geweigerd', 'inkomensfeit', 'IA-1', BEOORDELEN]);
   });

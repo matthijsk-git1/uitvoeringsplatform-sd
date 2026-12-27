@@ -119,6 +119,8 @@ describe('vervolgOp (R-070)', () => {
 });
 
 describe('vervolgtaken (R-070)', () => {
+  const som = (bedragen: readonly number[]) => centen(bedragen.reduce((totaal, b) => totaal + b, 0));
+  /** Elk eerder besluit vorderde alles terug wat kon. */
   const taken = (feiten: readonly Inkomensfeit[], afgehandeld: number[] = [], eerder: number[] = [], besluit = NORA) =>
     vervolgtaken(
       feiten,
@@ -131,6 +133,7 @@ describe('vervolgtaken (R-070)', () => {
       ),
       new Set(afgehandeld),
       VANDAAG,
+      som(eerder),
     );
 
   it('zonder nieuwe feiten is er niets te doen', () => expect(taken([])).toEqual([]));
@@ -164,8 +167,17 @@ describe('vervolgtaken (R-070)', () => {
     expect(taken([bijdrage(5, 49_600, '2027-04-19')])).toEqual([{ soort: 'eigen bijdrage hoger', feit: 5 }]);
     // Ook na een eerdere verlaging: dan kan er te veel zijn teruggevorderd.
     const heenEnWeer = [VERLAAGD, TERUG, bijdrage(7, 25_000, '2027-06-07')];
-    expect(taken(heenEnWeer, [], [22_800])).toEqual([{ soort: 'eigen bijdrage hoger', feit: 7 }]);
+    expect(taken(heenEnWeer, [], [22_800])).toEqual([
+      { soort: 'eigen bijdrage hoger', feit: 7 },
+      { soort: 'terugvordering te hoog', feit: 7 },
+    ]);
     expect(taken(heenEnWeer, [7], [22_800])).toEqual([]);
+  });
+
+  it('blijkt na een terugvordering dat er minder terugkwam, dan zoekt een mens het uit', () => {
+    const minder = { ...teruggave(7, 10_000, '2027-05-03'), vervangt: 6 };
+    expect(taken([VERLAAGD, TERUG, minder], [5], [22_800])).toEqual([{ soort: 'terugvordering te hoog', feit: 7 }]);
+    expect(taken([VERLAAGD, TERUG, minder], [5, 7], [22_800])).toEqual([]);
   });
 });
 

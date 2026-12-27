@@ -59,7 +59,7 @@ const bij = (naam: string | RegExp) =>
 const vul = (label: string | RegExp, waarde: string) =>
   fireEvent.change(screen.getByLabelText(label), { target: { value: waarde } });
 const klik = (naam: string | RegExp) => fireEvent.click(screen.getByRole('button', { name: naam }));
-const brief = () => within(screen.getByRole('article', { name: /^Besluit op uw aanvraag/ }));
+const brief = () => within(screen.getByRole('article', { name: /^Besluit over uw bijzondere bijstand/ }));
 
 beforeEach(() => {
   bff.ingelogd(inkomensconsulent);

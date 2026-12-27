@@ -147,8 +147,8 @@ export class VraagBijstandInHetPortaalViaDeBrowser extends VraagBijstandInHetPor
 
   override async besluitberichtBij(aanvraag: string): Promise<GelezenBesluit | null> {
     const pagina = await this.#bericht(
-      /^Besluit op uw aanvraag voor bijzondere bijstand van /,
-      'Besluit op uw aanvraag voor bijzondere bijstand',
+      /^Besluit over uw bijzondere bijstand van /,
+      'Besluit over uw bijzondere bijstand',
       'Bekijk uw aanvraag',
       aanvraag,
     );

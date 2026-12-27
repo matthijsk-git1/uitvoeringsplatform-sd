@@ -3,6 +3,9 @@
 **Matthijs koos op 2026-12-26 alle voorstellen hieronder als uitgangspunt voor het ontwerp** [P]. Dat is een productkeuze en geen antwoord van een deskundige: elke vraag blijft [Q] tot de
 deskundige haar bevestigt. Zegt die iets anders, dan passen we het ontwerp aan. Het is ook geen besluit om te bouwen.
 
+**Open vragen houden de bouw niet op, wel de productie** (Matthijs, 2026-12-26). Voordat dit domein in productie gaat, heeft elke vraag hieronder een antwoord, een plan of een geaccepteerd risico.
+Een voorstel vanaf J18 noemt ook zijn belangrijkste nadeel.
+
 De kolom "Voorstel" zegt wat de ontwerpstukken aannemen, nagelezen bij de bronnen. "Zekerheid" is hoog als een wet, rechter of officiële instantie het zegt, middel als het daaruit is afgeleid, en laag als er geen bron is
 gevonden. "Houdt tegen" zegt wat er niet kan voordat er een antwoord is. De nummers staan ook in `regels.md`.
 
@@ -28,6 +31,8 @@ gevonden. "Houdt tegen" zegt wat er niet kan voordat er een antwoord is. De numm
 | J15 | Verlaagt de Raad de eigen bijdrage bij een eerdere aanvraag, dan komt er achteraf draagkracht vrij. Mag of moet een latere toekenning daardoor omlaag? | Nee: het verbruik en de latere toekenning blijven staan, en de consulent krijgt een melding | Laag | R-065, R-070, ADR-0048 |
 | J16 | De gemeente maakt een besluit om niet te behandelen bekend binnen vier weken (B-007 art. 4:5 lid 4). Schuift die termijn door als de laatste dag een weekend of feestdag is, en wat als een stuk te laat maar vóór het besluit komt? | De termijn schuift niet door. Een stuk dat er is telt mee, en ontbreekt er niets meer, dan beslist de gemeente op de aanvraag | Middel | R-063, R-068, ADR-0047 |
 | J17 | Week de gemeente bij de toekenning af van haar eigen beleid en verlaagt de Raad daarna de eigen bijdrage, wat had de bijstand dan moeten zijn? | Het deel dat de inwoner zelf betaalt, blijft in euro's gelijk. Zo houdt hij het voordeel dat de gemeente gaf | Laag | R-068, R-070, ADR-0047 |
+| J18 | Moet de inwoner eerst mogen reageren voordat de gemeente terugvordert? Dat moet als hij niet om het besluit vroeg, er waarschijnlijk bezwaar tegen heeft, en het rust op gegevens die hij niet zelf gaf (B-007 art. 4:8). Bij een besluit over geld mag het achterwege blijven als bezwaar kan en de gevolgen daarna helemaal terug te draaien zijn (art. 4:12) | De consulent beoordeelt het en schrijft in de motivering wat de inwoner zei. Het systeem dwingt het niet af. Nadeel: niemand ziet het als hij het vergeet | Middel | R-063, R-070 |
+| J19 | De gemeente vorderde te veel terug, bijvoorbeeld omdat een teruggave later lager bleek. Moet er dan een besluit komen dat de terugvordering verlaagt? | Er komt een taak die de consulent afhandelt, met een toelichting. Nadeel: één medewerker kan haar sluiten terwijl de inwoner nog geld tegoed heeft. Waarschijnlijk is een herstelbesluit met een brief en bezwaar nodig; dat bouwen we na het antwoord, en in elk geval vóór productie | Laag | R-070, ADR-0047 |
 
 Voorbeeld bij J15 [A], met de cijfers van V-I3: aanvraag 1 is € 424,00 en verbruikt alle draagkracht van € 374,04. Aanvraag 2 van € 424,00 wordt daarna geheel toegekend. Verlaagt de Raad de
 eigen bijdrage van aanvraag 1 naar € 196,00, dan had die maar € 196,00 verbruikt. Voor aanvraag 2 was dan nog € 178,04 over, en was de bijstand € 245,96 geweest.
@@ -48,6 +53,7 @@ eigen bijdrage van aanvraag 1 naar € 196,00, dan had die maar € 196,00 verbr
 | U4 | Hoe telt draagkracht die in dezelfde periode al voor andere kosten is gebruikt? En telt een weigering wegens het drempelbedrag ook als verbruik? | Eén draagkracht per periode, min wat is verbruikt. Verbruik buiten het systeem vult de consulent in. Een weigering wegens de drempel verbruikt ook: zo is het gebouwd (stap I6), en dat is nog niet voorgelegd | Middel | R-065, ADR-0048 |
 | U5 | Hoe wordt er in de praktijk afgerond, en waarop berust dat? | Eén keer, aan het eind, naar beneden op hele centen. Laat de gemeente het in haar beleid zetten | Laag | R-067 |
 | U6 | Komt een lagere eigen bijdrage achteraf vaak genoeg voor om er een route op te bouwen? | Vaak waarschijnlijk niet. Als bewijs voor het tweede besluit is het genoeg | Middel | IB1 |
+| U7 | Hoe betaalt een inwoner een terugvordering, en wie stuurt daarvoor een rekening? | De brief zegt dat hij dit apart hoort. Innen gebeurt in het financiële systeem. Nadeel: tot die rekening er is, loopt de termijn van zes weken al | Laag | R-070 |
 
 ## Privacyfunctionaris
 

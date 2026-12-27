@@ -178,3 +178,16 @@ is dat meer dan de toekenning. Twee mensen die tegelijk vaststellen, geven één
 - [P] Alternatief: een taak verdwijnt zodra iemand haar bekijkt. Niet gekozen: dan is niet te zien wat ermee is gedaan.
 - [P] Een teruggave mag alleen naar nul als correctie van een eerdere: ze was er dan niet.
 - [Q] J17, jurist: wat de bijstand had moeten zijn als de gemeente bij de toekenning van haar beleid afweek.
+
+## Aanvulling 2026-12-26: het tweede besluit gebouwd
+
+Binnen optie 1A en 4A; de soorten en de reeks waren al besloten.
+
+- [P] **`inkomensbesluitconcept` krijgt een kolom `hoogstens`**: het meeste dat bij het voorbereiden terug te vorderen was (migratie 0108). Een terugvordering is nooit hoger. Een volgend besluit trekt het hele
+  bedrag af, ook het deel waar de gemeente van afzag: daarover is al besloten.
+- [P] De database bewaakt dat `terugvordering` en `afzien van terugvordering` nooit het eerste besluit zijn, dat het eerste een toekenning is, en dat het vorige besluit is bekendgemaakt.
+- [P] Een besluitvormer noemt bij vaststellen en terugsturen het volgnummer dat hij las. Zonder dat nummer kan een oud scherm met versie 1 van het eerste besluit versie 1 van het tweede raken.
+- [P] Wijst een correctie later uit dat er te veel is teruggevorderd, dan komt er een taak `terugvordering te hoog`, die de consulent met een toelichting afhandelt. Alternatieven: de taak openhouden tot een
+  jurist antwoordt (dan blijft ze ook staan als de gemeente al terugbetaalde), of een herstelbesluit (waarschijnlijk nodig, maar de vorm hangt van het antwoord af). Het nadeel van de keuze: één medewerker kan
+  de taak sluiten terwijl de inwoner nog geld tegoed heeft. [Q] J19, jurist; vóór productie beantwoord.
+- [Q] J18, jurist: of de inwoner eerst moet kunnen reageren.

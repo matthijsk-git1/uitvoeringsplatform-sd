@@ -270,6 +270,10 @@ export class GeheugenInkomenswerk implements Inkomenswerktransacties {
       if (!sloten.has(slot)) throw new Error(`schrijven zonder lock op ${slot}`);
     };
     const teams = this.teams.filter((t) => t.gemeente === gemeente);
+    const bekendmakingVan = (aanvraag: string, volgnummer: number) =>
+      this.bekendmakingen
+        .filter((b) => b.aanvraag === aanvraag && b.volgnummer === volgnummer)
+        .map(({ kanaal, bekendgemaaktOp, bezwaarTot }) => ({ kanaal, bekendgemaaktOp, bezwaarTot }))[0];
     const alles = () =>
       this.aanvragen
         .filter((a) => a.gemeente === gemeente)
@@ -389,9 +393,7 @@ export class GeheugenInkomenswerk implements Inkomenswerktransacties {
           ooitAangeboden: aanbiedingen.length > 0,
           terugsturing: this.terugsturingen.filter(bij).find((t) => t.versie === concept?.versie),
           besluit: this.besluiten.find(bij)?.besluit,
-          bekendmaking: this.bekendmakingen
-            .filter(bij)
-            .map(({ kanaal, bekendgemaaktOp, bezwaarTot }) => ({ kanaal, bekendgemaaktOp, bezwaarTot }))[0],
+          bekendmaking: bekendmakingVan(aanvraag, volgnummer),
           voorbereiders: [
             ...new Set(
               [
@@ -411,11 +413,20 @@ export class GeheugenInkomenswerk implements Inkomenswerktransacties {
         eis(aanbieding.aanvraag);
         this.aanbiedingen.push(aanbieding);
       },
-      aanvragenMetAanbieding: async (volgnummer) =>
-        alles().filter(
-          (a) =>
-            this.aanbiedingen.some((b) => b.aanvraag === a.id && b.volgnummer === volgnummer) &&
-            !this.besluiten.some((b) => b.aanvraag === a.id && b.volgnummer === volgnummer),
+      vastgesteldeBesluiten: async (aanvraag) =>
+        this.besluiten
+          .filter((b) => b.aanvraag === aanvraag)
+          .map(({ volgnummer, besluit }) => ({
+            volgnummer,
+            besluit,
+            bekendmaking: bekendmakingVan(aanvraag, volgnummer),
+          })),
+      aanvragenMetAanbieding: async () =>
+        alles().filter((a) =>
+          this.aanbiedingen.some(
+            (b) =>
+              b.aanvraag === a.id && !this.besluiten.some((v) => v.aanvraag === a.id && v.volgnummer === b.volgnummer),
+          ),
         ),
       feitBijBesluit: async (aanvraag) => {
         const eerste = this.besluiten.find((b) => b.aanvraag === aanvraag && b.volgnummer === 1);

@@ -97,6 +97,10 @@ const VELDFOUTEN: Readonly<Record<string, Veldfout>> = {
     tekst: 'Op die dag was het besluit nog niet vastgesteld.',
   },
   'motivering te lang': { veld: 'motivering', tekst: 'Deze motivering is te lang.' },
+  'bedrag past niet': {
+    veld: 'bedrag',
+    tekst: 'Kies een bedrag boven nul, en niet hoger dan wat er hoogstens terug te vorderen is.',
+  },
   'niet behandelen past niet': {
     veld: 'nietBehandelen',
     tekst: 'Niet behandelen kan nu niet meer. Vernieuw de pagina.',
@@ -148,6 +152,11 @@ const STAND_PAST_NIET: Readonly<Record<string, string>> = {
   'besluit ontbreekt':
     'Het besluit bij deze betaling is er niet meer. Vraag de beheerder of er een back-up is teruggezet.',
   'geen toekenning': 'Bij deze aanvraag is geen bijstand toegekend. Dan is er na het besluit niets vast te leggen.',
+  'vorig besluit nog niet bekendgemaakt':
+    'Het vorige besluit bij deze aanvraag is nog niet bekendgemaakt. Leg eerst vast wanneer de brief op de post ging.',
+  'betaling niet uitgevoerd':
+    'De inwoner heeft het geld van de toekenning nog niet. Er is dan niets terug te vorderen.',
+  'niets terug te vorderen': 'Er is niets (meer) terug te vorderen. Vernieuw de pagina.',
   'niets af te handelen': 'Dit is al afgehandeld. Vernieuw de pagina.',
   'eerst een besluit':
     'De inwoner kreeg geld terug. Bereid eerst een besluit voor: terugvorderen of daarvan afzien. Daarna kun je dit afhandelen.',

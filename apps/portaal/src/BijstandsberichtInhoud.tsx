@@ -18,8 +18,8 @@ export const BIJSTANDSBERICHT: Readonly<Record<Bijstandsbericht['soort'], { inDe
     kop: 'De gemeente vraagt om stukken voor uw aanvraag',
   },
   besluit: {
-    inDeLijst: 'Besluit op uw aanvraag voor bijzondere bijstand',
-    kop: 'Besluit op uw aanvraag voor bijzondere bijstand',
+    inDeLijst: 'Besluit over uw bijzondere bijstand',
+    kop: 'Besluit over uw bijzondere bijstand',
   },
 };
 

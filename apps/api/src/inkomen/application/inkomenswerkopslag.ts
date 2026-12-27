@@ -120,6 +120,14 @@ export interface NieuwDraagkrachtverbruik {
   readonly andereKosten: readonly OpgegevenBedrag[];
 }
 
+/** Een vastgesteld besluit in de reeks bij een aanvraag (ADR-0047). */
+export interface BesluitInDeReeks {
+  readonly volgnummer: number;
+  readonly besluit: VastgesteldBesluit;
+  /** Undefined zolang het nog verstuurd moet worden. */
+  readonly bekendmaking: Bekendmaking | undefined;
+}
+
 export interface Besluitstukken {
   /** De laatste versie. */
   readonly concept: Besluitconcept | undefined;
@@ -218,8 +226,10 @@ export interface Inkomenswerkopslag extends Aanvullingenlezer, Betalingopslag {
   voegBesluitconceptToe(concept: Vastgelegd & Besluitconcept): Promise<void>;
   /** Hoort bij een versie die er al staat. */
   voegInkomensaanbiedingToe(aanbieding: Vastgelegd & Inkomensaanbieding): Promise<void>;
-  /** De aanvragen waarvan dit besluit ooit is aangeboden en nog niet is vastgesteld. */
-  aanvragenMetAanbieding(volgnummer: number): Promise<readonly AanvraagMetToewijzing[]>;
+  /** Elk vastgesteld besluit bij deze aanvraag, op volgorde. */
+  vastgesteldeBesluiten(aanvraag: string): Promise<readonly BesluitInDeReeks[]>;
+  /** De aanvragen met een besluit dat ooit is aangeboden en nog niet is vastgesteld. */
+  aanvragenMetAanbieding(): Promise<readonly AanvraagMetToewijzing[]>;
   /** Het laatste feit waar het eerste besluit op rust, of undefined als er nog geen besluit is. Alles daarna is van na het besluit (R-070). */
   feitBijBesluit(aanvraag: string): Promise<number | undefined>;
   /** Per feit wat de consulent ermee deed (R-070). */

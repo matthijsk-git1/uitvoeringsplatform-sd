@@ -31,6 +31,7 @@ import {
 } from '../../application/geheugen-inkomenswerk.testhulp.js';
 import type { Inkomenswerktransacties } from '../../application/inkomenswerkopslag.js';
 import { BijstandVervolgen } from '../../application/bijstand-vervolgen.js';
+import { VervolgbesluitVoorbereiden } from '../../application/vervolgbesluit-voorbereiden.js';
 import { RekeningnummerWijzigen } from '../../application/rekeningnummer-wijzigen.js';
 import { InkomenswerkVerdelen } from '../../application/inkomenswerk-verdelen.js';
 import { kalenderdatum } from '../../../kalender/domain/kalenderdatum.js';
@@ -43,6 +44,7 @@ import { InkomenWerkplekController } from './inkomen-werkplek.controller.js';
 const namen = ['vlietdorp', 'heuvelstad'];
 const gemeenten = namen.map((g) => parseGemeente(g, namen));
 const NU = '2027-02-22T10:00:00.000Z';
+const LATER = { volgnummer: 2, versie: 0, feit: 5, bedrag: null, motivering: 'Synthetisch', aanbieden: true };
 
 let opslag = new GeheugenInkomenswerk();
 const transacties: Inkomenswerktransacties = { binnen: (gemeente, werk) => opslag.binnen(gemeente, werk) };
@@ -59,6 +61,7 @@ const inhoud = new GeheugenInhoudsopslag();
     { provide: BijstandBerekenen, useValue: new BijstandBerekenen(transacties, () => NU) },
     { provide: BijstandsbesluitVoorbereiden, useValue: new BijstandsbesluitVoorbereiden(transacties, () => NU) },
     { provide: BijstandVervolgen, useValue: new BijstandVervolgen(transacties, () => NU) },
+    { provide: VervolgbesluitVoorbereiden, useValue: new VervolgbesluitVoorbereiden(transacties, () => NU) },
     { provide: RekeningnummerWijzigen, useValue: new RekeningnummerWijzigen(transacties, () => NU, randomUUID) },
     {
       provide: Bijstandsbesluiten,
@@ -333,16 +336,20 @@ describe('bijzondere bijstand in de werkplek, over HTTP', () => {
       status: 200,
       body: { versie: 1, tekst: { kern: { soort: 'toekenning', bedrag: 19_600 } }, houdtTegen: null },
     });
-    expect(await vraag('/besluiten/IA-1/terugsturen', await ines(), { versie: 1, reden: ' ' })).toMatchObject({
+    expect(
+      await vraag('/besluiten/IA-1/terugsturen', await ines(), { volgnummer: 1, versie: 1, reden: ' ' }),
+    ).toMatchObject({
       status: 422,
       body: { reden: 'geen reden' },
     });
     expect((await vraag('/besluiten/IA-1/vaststellen', await ines(), {})).status).toBe(400);
-    expect(await vraag('/besluiten/IA-1/vaststellen', await ines(), { versie: 1 })).toMatchObject({
+    expect(await vraag('/besluiten/IA-1/vaststellen', await ines(), { volgnummer: 1, versie: 1 })).toMatchObject({
       status: 200,
       body: { id: 'IA-1', kenmerk: 'B-2027-000001', dagtekening: '2027-02-22' },
     });
-    expect(await vraag('/besluiten/IA-1/terugsturen', await ines(), { versie: 1, reden: 'Toch' })).toMatchObject({
+    expect(
+      await vraag('/besluiten/IA-1/terugsturen', await ines(), { volgnummer: 1, versie: 1, reden: 'Toch' }),
+    ).toMatchObject({
       status: 409,
       body: { reden: 'besluit vastgesteld' },
     });
@@ -382,6 +389,21 @@ describe('bijzondere bijstand in de werkplek, over HTTP', () => {
       body: { reden: 'niets af te handelen' },
     });
     expect(await vraag(vervolg, await ivo())).toMatchObject({ status: 200, body: { gezien: 5, taken: [] } });
+
+    // Het tweede besluit: nu is er niets terug te vorderen (R-070).
+    const later = `${pad}/vervolgbesluit`;
+    expect(await vraag(later, await ivo())).toMatchObject({
+      status: 200,
+      body: { volgnummer: 2, versie: 0, belet: 'niets terug te vorderen', kern: null },
+    });
+    expect(await vraag(later, await ivo(), LATER, 'PUT')).toMatchObject({
+      status: 409,
+      body: { reden: 'niets terug te vorderen' },
+    });
+    expect(await vraag(`${later}/verzending`, await ivo(), { volgnummer: 2, dag: '2027-02-22' })).toMatchObject({
+      status: 409,
+      body: { reden: 'nog niet vastgesteld' },
+    });
   });
 
   it.each([
@@ -399,6 +421,10 @@ describe('bijzondere bijstand in de werkplek, over HTTP', () => {
     ['/vervolg/feiten', 'POST', { nieuw: { soort: 'teruggave', bedrag: 1448.05, stuk: 'Belde' } }],
     ['/vervolg/feiten', 'POST', { nieuw: { soort: 'inkomen', bedrag: 19_600 } }],
     ['/vervolg/afhandeling', 'POST', { feit: 0, toelichting: 'Belde' }],
+    ['/vervolgbesluit', 'PUT', { ...LATER, volgnummer: 1 }],
+    ['/vervolgbesluit', 'PUT', { ...LATER, bedrag: 1448.05 }],
+    ['/vervolgbesluit', 'PUT', { ...LATER, hoogstens: 22_800 }],
+    ['/vervolgbesluit/verzending', 'POST', { dag: '2027-02-22', motivering: 'Belde' }],
   ])('een verzoek op %s dat niet klopt geeft 400, zonder de waarde', async (pad, methode, body) => {
     const verzoek = { gezien: 3, bekendOp: '2027-02-22', vervangt: null, geldtVanaf: '2027-01-01', ...body };
     const antwoord = await vraag(`/aanvragen/IA-1${pad}`, await ivo(), verzoek, methode);
@@ -429,6 +455,10 @@ describe('bijzondere bijstand in de werkplek, over HTTP', () => {
       expect((await vraag('/aanvragen/IA-1/vervolg', bearer)).status).toBe(404);
       expect((await vraag('/aanvragen/IA-1/vervolg/feiten', bearer, { ...vast, nieuw })).status).toBe(404);
       expect((await vraag('/aanvragen/IA-1/vervolg/afhandeling', bearer, klaar)).status).toBe(404);
+      expect((await vraag('/aanvragen/IA-1/vervolgbesluit', bearer)).status).toBe(404);
+      expect((await vraag('/aanvragen/IA-1/vervolgbesluit', bearer, LATER, 'PUT')).status).toBe(404);
+      const opDePost = { volgnummer: 2, dag: '2027-02-22' };
+      expect((await vraag('/aanvragen/IA-1/vervolgbesluit/verzending', bearer, opDePost)).status).toBe(404);
       for (const pad of ['rekeningnummer', 'vervangende-betaling']) {
         const nummer = { gezien: 1, rekeningnummer: 'NL20INGB0001234567' };
         expect((await vraag(`/aanvragen/IA-1/${pad}`, bearer, nummer)).status).toBe(404);
@@ -440,8 +470,10 @@ describe('bijzondere bijstand in de werkplek, over HTTP', () => {
       expect((await vraag('/besluiten', bearer)).status).toBe(403);
       expect((await vraag('/besluiten/IA-1', bearer)).status).toBe(404);
       expect((await vraag('/besluiten/IA-1/documenten/ID-1', bearer)).status).toBe(404);
-      expect((await vraag('/besluiten/IA-1/vaststellen', bearer, { versie: 1 })).status).toBe(404);
-      expect((await vraag('/besluiten/IA-1/terugsturen', bearer, { versie: 1, reden: 'Reden' })).status).toBe(404);
+      expect((await vraag('/besluiten/IA-1/vaststellen', bearer, { volgnummer: 1, versie: 1 })).status).toBe(404);
+      expect(
+        (await vraag('/besluiten/IA-1/terugsturen', bearer, { volgnummer: 1, versie: 1, reden: 'Reden' })).status,
+      ).toBe(404);
       expect((await vraag('/aanvragen/IA-1/proefberekening', bearer, {})).status).toBe(404);
       expect((await vraag('/aanvragen/IA-1/berekening', bearer, { gezien: 0, bijstand: 0 })).status).toBe(404);
     }

@@ -17,7 +17,7 @@ import { InkomensaanvraagNietGevonden } from './aanvrager.js';
 import { type AanvullingVoorDeConsulent, leesAanvulling, toonAanvulling } from './bijstand-aanvullen.js';
 import { leesVervolg } from './bijstand-vervolgen.js';
 import { BEOORDELEN, CONSULENT, eigenAanvraag, leesBijEigenAanvraag, werkOnderLock } from './eigen-aanvraag.js';
-import { leesBesluit } from './inkomensbesluitstukken.js';
+import { EERSTE_BESLUIT, leesBesluit } from './inkomensbesluitstukken.js';
 import { auditregelVanMedewerker, GeenInkomensrol, heeftDoel, type Inkomensmedewerker } from './inkomensmedewerker.js';
 import type { Inkomensdocument } from './inkomensopslag.js';
 import type { AanvraagMetToewijzing, Inkomenswerkopslag, Inkomenswerktransacties } from './inkomenswerkopslag.js';
@@ -39,7 +39,7 @@ export interface BijstandswerkRegel {
   readonly besluit: Besluitstand;
   /** De betaling kwam terug, of het financiële systeem weigerde het rekeningnummer: de inwoner moet een ander doorgeven (R-069). */
   readonly rekeningnummerNodig: boolean;
-  /** Na de toekenning veranderde de eigen bijdrage of de toevoeging, en de consulent moet er nog iets mee (R-070). */
+  /** Na de toekenning veranderde de eigen bijdrage of de toevoeging, en de consulent moet er nog iets mee, of een later besluit moet nog op de post (R-070). */
   readonly vervolgNodig: boolean;
 }
 
@@ -166,8 +166,13 @@ async function voortgangVan(
       ? (await leesBesluit(opslag, aanvraag, vandaag)).stand
       : 'geen concept';
   const opdracht = besluit === 'bekendgemaakt' ? await opslag.laatsteBetaalopdracht(aanvraag.id) : undefined;
-  const { taken } = await leesVervolg(opslag, aanvraag.id, vandaag);
-  return { besluit, rekeningnummerNodig: rekeningVervolg(opdracht) === 'vervangen', vervolgNodig: taken.length > 0 };
+  const { taken, reeks } = await leesVervolg(opslag, aanvraag.id, vandaag);
+  const nogTeVersturen = reeks.some((b) => b.volgnummer > EERSTE_BESLUIT && b.bekendmaking === undefined);
+  return {
+    besluit,
+    rekeningnummerNodig: rekeningVervolg(opdracht) === 'vervangen',
+    vervolgNodig: taken.length > 0 || nogTeVersturen,
+  };
 }
 
 /** Een bekendgemaakt besluit heeft geen beslistermijn meer: dat staat onderaan, tenzij de inwoner het geld niet kreeg of er na het besluit iets veranderde. */

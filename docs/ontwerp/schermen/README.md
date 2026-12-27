@@ -1562,6 +1562,10 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Besluiten bijzondere bijstand, Wat op vaststellen wacht, met de uiterste datum van het besluit; geen naam en geen bedrag](werkplek/bijstand-besluiten--gevuld.png)
 
+#### Ook een besluit over terugvorderen, zonder beslistermijn; dat staat onderaan
+
+![Besluiten bijzondere bijstand, Ook een besluit over terugvorderen, zonder beslistermijn; dat staat onderaan](werkplek/bijstand-besluiten--terugvorderen.png)
+
 #### Er wacht niets
 
 ![Besluiten bijzondere bijstand, Er wacht niets](werkplek/bijstand-besluiten--leeg.png)
@@ -1583,6 +1587,10 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 #### Een voorstel om de aanvraag niet te behandelen, met de laatste dag om dat bekend te maken
 
 ![Besluit over bijzondere bijstand vaststellen, Een voorstel om de aanvraag niet te behandelen, met de laatste dag om dat bekend te maken](werkplek/bijstand-vaststellen--niet-behandelen.png)
+
+#### Een besluit na de toekenning: wat er bekend werd, wat er hoogstens terug te vorderen is, en de brief
+
+![Besluit over bijzondere bijstand vaststellen, Een besluit na de toekenning: wat er bekend werd, wat er hoogstens terug te vorderen is, en de brief](werkplek/bijstand-vaststellen--terugvorderen.png)
 
 #### Terugsturen zonder te schrijven wat er mankeert, kan niet
 

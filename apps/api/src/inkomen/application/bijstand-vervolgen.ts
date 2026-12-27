@@ -2,7 +2,8 @@ import type { AuditRegel } from '../../audit/audittrail.js';
 import { dagInNederland } from '../../kalender/domain/dag-in-nederland.js';
 import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import type { Feitwaarde, VastgelegdFeit } from '../domain/inkomensfeit.js';
-import type { Centen } from '../domain/centen.js';
+import { type Centen, centen, som } from '../domain/centen.js';
+import { isVervolgkern } from '../domain/inkomensbesluit.js';
 import type { Raadsbesluit } from '../domain/raadsbesluit.js';
 import { toelichtingsfout, type Vervolg, vervolgOp, type Vervolgtaak, vervolgtaken } from '../domain/vervolg.js';
 import { InkomensaanvraagNietGevonden } from './aanvrager.js';
@@ -27,6 +28,7 @@ import { EERSTE_BESLUIT } from './inkomensbesluitstukken.js';
 import { auditregelVanMedewerker, type Inkomensmedewerker } from './inkomensmedewerker.js';
 import type {
   Afhandeling,
+  BesluitInDeReeks,
   Besluitstukken,
   Inkomenswerkopslag,
   Inkomenswerktransacties,
@@ -167,7 +169,7 @@ export class BijstandVervolgen {
 }
 
 /** Neemt de lock, en geeft de aanvraag als ze van deze consulent is en er bijstand is toegekend. */
-async function vergrendelToegekende(
+export async function vergrendelToegekende(
   opslag: Inkomenswerkopslag,
   consulent: Inkomensmedewerker,
   id: string,
@@ -192,6 +194,8 @@ export interface Vervolgstand {
   readonly taken: readonly Vervolgtaak[];
   /** Het laatste feit waar het eerste besluit op rust; null zonder toekenning. */
   readonly bijBesluit: number | null;
+  /** Elk vastgesteld besluit, op volgorde. */
+  readonly reeks: readonly BesluitInDeReeks[];
 }
 
 /** Wat er na een toekenning veranderde, en wat er dus te doen is. */
@@ -200,16 +204,25 @@ export async function leesVervolg(
   aanvraag: string,
   vandaag: Kalenderdatum,
 ): Promise<Vervolgstand> {
+  const reeks = await opslag.vastgesteldeBesluiten(aanvraag);
   const toegekend = toekenningUit(await opslag.besluitstukken(aanvraag, EERSTE_BESLUIT));
-  if (toegekend === null) return { vervolg: null, taken: [], bijBesluit: null };
+  if (toegekend === null) return { vervolg: null, taken: [], bijBesluit: null, reeks };
   const { feit } = toegekend;
   // Na het besluit komt er geen berekening meer bij: dit is die van het besluit.
   const berekening = (await opslag.laatsteBerekening(aanvraag))?.berekening;
   if (berekening === undefined) throw new Error('Een toekenning zonder berekening');
   const feiten = await opslag.feiten(aanvraag);
-  const vervolg = vervolgOp({ ...toegekend, berekening }, feiten, [], vandaag);
+  const eerder = reeks.map((b) => b.besluit.kern).filter(isVervolgkern);
+  const vervolg = vervolgOp(
+    { ...toegekend, berekening },
+    feiten,
+    eerder.map((kern) => kern.hoogstens),
+    vandaag,
+  );
+  const gevorderd = eerder.map((kern) => (kern.soort === 'terugvordering' ? kern.bedrag : centen(0)));
   const afgehandeld = new Set((await opslag.afhandelingen(aanvraag)).keys());
-  return { vervolg, taken: vervolgtaken(feiten, feit, vervolg, afgehandeld, vandaag), bijBesluit: feit };
+  const taken = vervolgtaken(feiten, feit, vervolg, afgehandeld, vandaag, som(gevorderd));
+  return { vervolg, taken, bijBesluit: feit, reeks };
 }
 
 async function toonVervolg(
@@ -218,26 +231,27 @@ async function toonVervolg(
   vandaag: Kalenderdatum,
 ): Promise<VervolgVoorDeConsulent> {
   const { vervolg, taken, bijBesluit } = await leesVervolg(opslag, id, vandaag);
+  const gezien = hoogste(await opslag.feiten(id));
+  return { aanvraag: id, zaaknummer, gezien, vervolg, feiten: await vervolgfeiten(opslag, id, bijBesluit), taken };
+}
+
+/** De feiten van na het eerste besluit, op volgorde van vastleggen. */
+export async function vervolgfeiten(
+  opslag: Inkomenswerkopslag,
+  id: string,
+  bijBesluit: number | null,
+): Promise<readonly Vervolgfeit[]> {
+  if (bijBesluit === null) return [];
   const feiten = await opslag.feiten(id);
   const besluiten = await opslag.raadsbesluiten(id);
   const afhandelingen = await opslag.afhandelingen(id);
   const gecorrigeerd = new Set(feiten.map((f) => f.vervangt));
-  return {
-    aanvraag: id,
-    zaaknummer,
-    gezien: hoogste(feiten),
-    vervolg,
-    feiten:
-      bijBesluit === null
-        ? []
-        : feiten
-            .filter((f) => f.volgnummer > bijBesluit)
-            .map((f) => ({
-              ...f,
-              raadsbesluit: besluiten.get(f.volgnummer) ?? null,
-              gecorrigeerd: gecorrigeerd.has(f.volgnummer),
-              afgehandeld: afhandelingen.get(f.volgnummer) ?? null,
-            })),
-    taken,
-  };
+  return feiten
+    .filter((f) => f.volgnummer > bijBesluit)
+    .map((f) => ({
+      ...f,
+      raadsbesluit: besluiten.get(f.volgnummer) ?? null,
+      gecorrigeerd: gecorrigeerd.has(f.volgnummer),
+      afgehandeld: afhandelingen.get(f.volgnummer) ?? null,
+    }));
 }

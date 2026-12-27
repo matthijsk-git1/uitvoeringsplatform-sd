@@ -5,7 +5,7 @@ import type { Beoordelingsuitkomst } from './beoordeling.js';
 import { type Bijstandsberekening, type Bijstandsinvoer, berekenAanvraag } from './bijstandsberekening.js';
 import { type Centen, centen } from './centen.js';
 import {
-  type Besluitkern,
+  type Eerstekern,
   type Besluitkeuzes,
   type Besluitruimte,
   type Besluitvoorstel,
@@ -208,7 +208,7 @@ describe('V-I28: niet behandelen als gevraagde stukken uitbleven (B-007 art. 4:5
   });
 
   it('komt er een stuk bij, dan is het een ander besluit', () => {
-    const nb = (...stukken: Extract<Besluitkern, { soort: 'niet behandelen' }>['stukken']) =>
+    const nb = (...stukken: Extract<Eerstekern, { soort: 'niet behandelen' }>['stukken']) =>
       ({ soort: 'niet behandelen', stukken }) as const;
     expect(isZelfdeKern(nb('bewijs van inkomen'), nb('bewijs van inkomen'))).toBe(true);
     expect(isZelfdeKern(nb('bewijs van inkomen', 'nota van de advocaat'), nb('bewijs van inkomen'))).toBe(false);
@@ -294,7 +294,7 @@ describe('de tekst van het besluit', () => {
     schrijfBesluit({
       gemeente: 'Vlietdorp',
       aanvraagdatum: AANGEVRAAGD,
-      kern: kernVan(ruimte(berekening), keuzes(anders)) as Besluitkern,
+      kern: kernVan(ruimte(berekening), keuzes(anders)) as Eerstekern,
       keuzes: keuzes(anders),
       berekening,
       kanNietBehandelen: null,

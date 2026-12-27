@@ -34,6 +34,7 @@ import {
   signalenBij,
 } from '../domain/raadsbesluit.js';
 import { buitenDeRouteNu, type RedenBuitenDeRoute } from '../domain/route.js';
+import type { Vervolgbelet, Vervolgbesluitfout } from '../domain/vervolgbesluit.js';
 import { InkomensaanvraagNietGevonden } from './aanvrager.js';
 import {
   BEOORDELEN,
@@ -74,6 +75,7 @@ export type Invoerreden =
   | 'reden te lang'
   | Aanvulfout
   | Besluitfout
+  | Vervolgbesluitfout
   | Verzenddagfout
   | 'onvolledig'
   | 'gemeente niet ingesteld'
@@ -112,9 +114,9 @@ export type Standreden =
   | 'nog niet vastgesteld'
   | 'al bekendgemaakt'
   | 'besluit ontbreekt'
-  | 'geen toekenning'
   | 'niets af te handelen'
   | 'eerst een besluit'
+  | Vervolgbelet
   | 'rekeningnummer veranderd'
   | 'al vrijgegeven'
   | 'betaling loopt al'

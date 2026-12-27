@@ -1,6 +1,7 @@
 import {
   bijstandsbesluiten,
   geenBijstandsbesluiten,
+  metLaterBesluit,
 } from '../../../apps/werkplek/src/voorbeelden/bijstandsbesluiten.ts';
 import { inkomensbesluitvormer } from '../../../apps/werkplek/src/voorbeelden/ik.ts';
 import { ok, type Scherm } from '../scherm.ts';
@@ -21,6 +22,13 @@ export const scherm: Scherm = {
       adres: ADRES,
       bff: { [LIJST]: ok(bijstandsbesluiten) },
       klaar: (pagina) => pagina.getByRole('table'),
+    },
+    {
+      naam: 'terugvorderen',
+      beschrijving: 'Ook een besluit over terugvorderen, zonder beslistermijn; dat staat onderaan',
+      adres: ADRES,
+      bff: { [LIJST]: ok(metLaterBesluit) },
+      klaar: (pagina) => pagina.getByText('geen termijn, gaat over terugvorderen'),
     },
     {
       naam: 'leeg',

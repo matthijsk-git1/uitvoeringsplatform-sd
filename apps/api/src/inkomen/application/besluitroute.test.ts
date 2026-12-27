@@ -308,7 +308,7 @@ describe('vaststellen en terugsturen (R-068)', () => {
     });
     expect(JSON.stringify(gelezen)).not.toMatch(/bsn|rekeningnummer/i);
 
-    const vast = await besluiten.stelVast(INES, 'IA-1', 1);
+    const vast = await besluiten.stelVast(INES, 'IA-1', { volgnummer: 1, versie: 1 });
     expect(vast).toEqual({ id: 'IA-1', kenmerk: 'B-2027-000001', dagtekening: '2027-02-22', bezwaarTot: null });
     expect(opslag.besluiten).toMatchObject([
       { volgnummer: 1, versie: 1, actor: 'u-ines', programmaversie: 'proefversie', rol: 'inkomensbesluitvormer' },
@@ -338,7 +338,7 @@ describe('vaststellen en terugsturen (R-068)', () => {
 
   it('na het besluit weigert elke wijziging van waar het op rust', async () => {
     await biedAan();
-    await besluiten.stelVast(INES, 'IA-1', 1);
+    await besluiten.stelVast(INES, 'IA-1', { volgnummer: 1, versie: 1 });
     const vast = geweigerd('besluit vastgesteld');
     await expect(voorbereiden.slaOp(IVO, 'IA-1', op({ gezien: 1 }))).rejects.toEqual(vast);
     await expect(new BijstandBeoordelen(opslag, () => NU).slaOp(IVO, 'IA-1', 1, ALLES_JA)).rejects.toEqual(vast);
@@ -352,27 +352,37 @@ describe('vaststellen en terugsturen (R-068)', () => {
     );
     const vraag = { stukken: ['bewijs van inkomen'], uiterlijk: kalenderdatum('2027-03-08') } as const;
     await expect(aanvullen.vraag(IVO, 'IA-1', vraag)).rejects.toEqual(vast);
-    await expect(besluiten.stelVast(INES, 'IA-1', 1)).rejects.toEqual(vast);
-    await expect(besluiten.stuurTerug(INES, 'IA-1', 1, 'Toch niet')).rejects.toEqual(vast);
+    await expect(besluiten.stelVast(INES, 'IA-1', { volgnummer: 1, versie: 1 })).rejects.toEqual(vast);
+    await expect(besluiten.stuurTerug(INES, 'IA-1', { volgnummer: 1, versie: 1 }, 'Toch niet')).rejects.toEqual(vast);
     expect(opslag.besluiten).toHaveLength(1);
   });
 
   it('terugsturen: de consulent ziet waarom, past aan en biedt opnieuw aan', async () => {
     await biedAan();
-    await expect(besluiten.stuurTerug(INES, 'IA-1', 1, ' ')).rejects.toEqual(new InkomensinvoerGeweigerd('geen reden'));
-    expect(await besluiten.stuurTerug(INES, 'IA-1', 1, ' De nota ontbreekt ')).toEqual({ id: 'IA-1' });
+    await expect(besluiten.stuurTerug(INES, 'IA-1', { volgnummer: 1, versie: 1 }, ' ')).rejects.toEqual(
+      new InkomensinvoerGeweigerd('geen reden'),
+    );
+    expect(await besluiten.stuurTerug(INES, 'IA-1', { volgnummer: 1, versie: 1 }, ' De nota ontbreekt ')).toEqual({
+      id: 'IA-1',
+    });
     expect(await besluiten.lijst(INES)).toEqual([]);
     expect(await voorbereiden.inzien(IVO, 'IA-1')).toMatchObject({
       stand: 'teruggestuurd',
       teruggestuurd: { reden: 'De nota ontbreekt', op: NU },
     });
-    await expect(besluiten.stelVast(INES, 'IA-1', 1)).rejects.toEqual(geweigerd('teruggestuurd'));
+    await expect(besluiten.stelVast(INES, 'IA-1', { volgnummer: 1, versie: 1 })).rejects.toEqual(
+      geweigerd('teruggestuurd'),
+    );
     expect(JSON.stringify(opslag.audit)).not.toMatch(/nota/);
 
     expect(await biedAan(1)).toMatchObject({ stand: 'wacht op vaststellen', versie: 2, teruggestuurd: null });
     // Wie nog naar de vorige versie kijkt, stelt de nieuwe niet vast.
-    await expect(besluiten.stelVast(INES, 'IA-1', 1)).rejects.toEqual(geweigerd('besluit veranderd'));
-    expect(await besluiten.stelVast(INES, 'IA-1', 2)).toMatchObject({ kenmerk: 'B-2027-000001' });
+    await expect(besluiten.stelVast(INES, 'IA-1', { volgnummer: 1, versie: 1 })).rejects.toEqual(
+      geweigerd('besluit veranderd'),
+    );
+    expect(await besluiten.stelVast(INES, 'IA-1', { volgnummer: 1, versie: 2 })).toMatchObject({
+      kenmerk: 'B-2027-000001',
+    });
   });
 
   it('de werkvoorraad en de aanvraag noemen de stand van het besluit; wat bekendgemaakt is, staat onderaan', async () => {
@@ -389,11 +399,11 @@ describe('vaststellen en terugsturen (R-068)', () => {
       ['IA-2', 'geen concept'],
     ]);
     await biedAan();
-    await besluiten.stuurTerug(INES, 'IA-1', 1, 'De nota ontbreekt');
+    await besluiten.stuurTerug(INES, 'IA-1', { volgnummer: 1, versie: 1 }, 'De nota ontbreekt');
     expect((await standen())[0]).toEqual(['IA-1', 'teruggestuurd']);
     expect((await zaken.inzien(IVO, 'IA-1')).besluit).toBe('teruggestuurd');
     await biedAan(1);
-    await besluiten.stelVast(INES, 'IA-1', 2);
+    await besluiten.stelVast(INES, 'IA-1', { volgnummer: 1, versie: 2 });
     expect((await standen())[0]).toEqual(['IA-1', 'vastgesteld, nog te versturen']);
     await new BijstandsbesluitVersturen(opslag, () => NU, randomUUID).legVerzendingVast(IVO, 'IA-1', '2027-02-22');
     expect(await standen()).toEqual([
@@ -415,7 +425,7 @@ describe('vaststellen en terugsturen (R-068)', () => {
     } else {
       await voorbereiden.slaOp(IVO, 'IA-1', op({ gezien: 1 }));
     }
-    await expect(besluiten.stelVast(INES, 'IA-1', 1), wat).rejects.toEqual(geweigerd(reden));
+    await expect(besluiten.stelVast(INES, 'IA-1', { volgnummer: 1, versie: 1 }), wat).rejects.toEqual(geweigerd(reden));
     await expect(besluiten.inzien(INES, 'IA-1')).rejects.toBeInstanceOf(InkomensaanvraagNietGevonden);
     expect(await besluiten.lijst(INES)).toEqual([]);
     expect(opslag.besluiten).toEqual([]);
@@ -426,12 +436,14 @@ describe('vaststellen en terugsturen (R-068)', () => {
     const ivoMetBeide = { ...IVO, rollen: ['inkomensconsulent', 'inkomensbesluitvormer'] };
     const eigen = new InkomensinvoerGeweigerd('eigen zaak');
     expect(await besluiten.inzien(ivoMetBeide, 'IA-1')).toMatchObject({ houdtTegen: 'eigen zaak' });
-    await expect(besluiten.stelVast(ivoMetBeide, 'IA-1', 1)).rejects.toEqual(eigen);
-    await expect(besluiten.stuurTerug(ivoMetBeide, 'IA-1', 1, 'Reden')).rejects.toEqual(eigen);
+    await expect(besluiten.stelVast(ivoMetBeide, 'IA-1', { volgnummer: 1, versie: 1 })).rejects.toEqual(eigen);
+    await expect(besluiten.stuurTerug(ivoMetBeide, 'IA-1', { volgnummer: 1, versie: 1 }, 'Reden')).rejects.toEqual(
+      eigen,
+    );
     expect(audit().at(-1)).toEqual(['u-ivo', 'terugsturen geweigerd', 'inkomensbesluit', 'IA-1', BESLISSEN]);
     // Ook wie alleen een feit vastlegde of beoordeelde, bereidde voor.
     opslag.beoordelingen = opslag.beoordelingen.map((b) => ({ ...b, actor: 'u-ines' }));
-    await expect(besluiten.stelVast(INES, 'IA-1', 1)).rejects.toEqual(eigen);
+    await expect(besluiten.stelVast(INES, 'IA-1', { volgnummer: 1, versie: 1 })).rejects.toEqual(eigen);
   });
 
   it('de besluitvormer opent een stuk zolang het besluit bij hem ligt, met een auditregel op het document (R-072)', async () => {
@@ -459,19 +471,23 @@ describe('vaststellen en terugsturen (R-068)', () => {
     expect(await besluiten.haalDocument(INES, 'IA-1', 'ID-1')).toMatchObject({ id: 'ID-1', inhoud: PDF });
     expect(audit().at(-1)).toEqual(['u-ines', 'raadplegen', 'inkomensdocument', 'ID-1', BESLISSEN]);
     await expect(besluiten.haalDocument(INES, 'IA-1', 'ID-9')).rejects.toBeInstanceOf(InkomensaanvraagNietGevonden);
-    await besluiten.stelVast(INES, 'IA-1', 1);
+    await besluiten.stelVast(INES, 'IA-1', { volgnummer: 1, versie: 1 });
     await nietGevonden();
   });
 
   it('V-I14: zonder de rol, of voordat er iets is aangeboden, bestaat het niet', async () => {
     await voorbereiden.slaOp(IVO, 'IA-1', op());
-    await expect(besluiten.stelVast(INES, 'IA-1', 1)).rejects.toBeInstanceOf(InkomensaanvraagNietGevonden);
+    await expect(besluiten.stelVast(INES, 'IA-1', { volgnummer: 1, versie: 1 })).rejects.toBeInstanceOf(
+      InkomensaanvraagNietGevonden,
+    );
     await biedAan(1);
     for (const ander of [IVO, { ...INES, rollen: ['jeugdbesluitvormer'] }]) {
       await expect(besluiten.lijst(ander)).rejects.toBeInstanceOf(GeenInkomensrol);
       await expect(besluiten.inzien(ander, 'IA-1')).rejects.toBeInstanceOf(InkomensaanvraagNietGevonden);
-      await expect(besluiten.stelVast(ander, 'IA-1', 2)).rejects.toBeInstanceOf(InkomensaanvraagNietGevonden);
-      await expect(besluiten.stuurTerug(ander, 'IA-1', 2, 'Reden')).rejects.toBeInstanceOf(
+      await expect(besluiten.stelVast(ander, 'IA-1', { volgnummer: 1, versie: 2 })).rejects.toBeInstanceOf(
+        InkomensaanvraagNietGevonden,
+      );
+      await expect(besluiten.stuurTerug(ander, 'IA-1', { volgnummer: 1, versie: 2 }, 'Reden')).rejects.toBeInstanceOf(
         InkomensaanvraagNietGevonden,
       );
     }
@@ -520,7 +536,9 @@ describe('V-I28: niet behandelen als gevraagde stukken uitbleven (R-063; B-007 a
       tekst: { kern: { soort: 'niet behandelen', stukken: ['bewijs van inkomen'] }, berekening: [] },
     });
     expect(await besluiten.inzien(INES, 'IA-1')).toMatchObject({ berekening: null, bekendTotEnMet: '2027-03-20' });
-    expect(await besluiten.stelVast(INES, 'IA-1', 1)).toMatchObject({ kenmerk: 'B-2027-000001' });
+    expect(await besluiten.stelVast(INES, 'IA-1', { volgnummer: 1, versie: 1 })).toMatchObject({
+      kenmerk: 'B-2027-000001',
+    });
     // Er is niets toegekend: geen draagkracht verbruikt en niets om te betalen.
     expect([opslag.draagkracht, opslag.betaalopdrachten]).toEqual([[], []]);
     expect(opslag.besluiten[0]?.besluit.kern).toEqual({ soort: 'niet behandelen', stukken: ['bewijs van inkomen'] });
@@ -543,7 +561,9 @@ describe('V-I28: niet behandelen als gevraagde stukken uitbleven (R-063; B-007 a
       ontvangenOp: kalenderdatum('2027-02-22'),
       vastgelegdOp: NU,
     });
-    await expect(besluiten.stelVast(INES, 'IA-1', 1)).rejects.toEqual(geweigerd('onderbouwing veranderd'));
+    await expect(besluiten.stelVast(INES, 'IA-1', { volgnummer: 1, versie: 1 })).rejects.toEqual(
+      geweigerd('onderbouwing veranderd'),
+    );
     expect(await voorbereiden.inzien(IVO, 'IA-1')).toMatchObject({ veranderd: true, kanNietBehandelen: null });
     await expect(voorbereiden.slaOp(IVO, 'IA-1', nietBehandelen({ gezien: 1 }))).rejects.toEqual(
       new InkomensinvoerGeweigerd('niet behandelen past niet'),
@@ -559,7 +579,9 @@ describe('V-I28: niet behandelen als gevraagde stukken uitbleven (R-063; B-007 a
       'proefversie',
       () => 'IB-1',
     );
-    await expect(later.stelVast(INES, 'IA-1', 1)).rejects.toEqual(geweigerd('onderbouwing veranderd'));
+    await expect(later.stelVast(INES, 'IA-1', { volgnummer: 1, versie: 1 })).rejects.toEqual(
+      geweigerd('onderbouwing veranderd'),
+    );
     expect(opslag.besluiten).toEqual([]);
   });
 

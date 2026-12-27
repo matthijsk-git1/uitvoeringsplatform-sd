@@ -13,14 +13,16 @@ import { INKOMENSDOCUMENTSOORTEN } from '../../domain/document.js';
 import {
   AFWIJZINGSGRONDEN,
   type Besluitkern,
+  isVervolgkern,
   type Ondertekening,
   type VastgesteldBesluit,
 } from '../../domain/inkomensbesluit.js';
+import { vervolgkern } from '../../domain/vervolgbesluit.js';
 import { leesBekendmaking } from './bekendmaking-opslag.js';
 import { uitLijst } from './uit-lijst.js';
 
 // Het voorbereiden van een besluit over bijzondere bijstand (migraties 0096 en 0101), en het vaststellen of terugsturen (migratie 0097; R-068,
-// ADR-0047). Alleen lezen en toevoegen.
+// ADR-0047), ook van een later besluit (migratie 0108; R-070). Alleen lezen en toevoegen.
 
 export async function leesOndertekening(trx: Transaction<Schema>): Promise<Ondertekening> {
   const rij = await trx
@@ -30,7 +32,15 @@ export async function leesOndertekening(trx: Transaction<Schema>): Promise<Onder
   return rij ?? { functie: null, mandaatbesluit: null };
 }
 
-function kernUit(rij: { bedrag: number | null; grond: string | null; stukken: string[] | null }): Besluitkern {
+function kernUit(rij: {
+  bedrag: number | null;
+  grond: string | null;
+  stukken: string[] | null;
+  hoogstens: number | null;
+}): Besluitkern {
+  if (rij.hoogstens !== null) {
+    return vervolgkern(rij.bedrag === null ? null : centen(rij.bedrag), centen(rij.hoogstens));
+  }
   if (rij.bedrag !== null) return { soort: 'toekenning', bedrag: centen(rij.bedrag) };
   if (rij.stukken !== null) {
     return { soort: 'niet behandelen', stukken: rij.stukken.map((s) => uitLijst(INKOMENSDOCUMENTSOORTEN, s)) };
@@ -124,7 +134,7 @@ export async function leesBesluitstukken(
   };
 }
 
-const bedragVan = (kern: Besluitkern): Centen | null => (kern.soort === 'toekenning' ? kern.bedrag : null);
+const bedragVan = (kern: Besluitkern): Centen | null => ('bedrag' in kern ? kern.bedrag : null);
 
 export async function schrijfBesluitconcept(
   trx: Transaction<Schema>,
@@ -140,7 +150,8 @@ export async function schrijfBesluitconcept(
       bedrag: bedragVan(kern),
       grond: kern.soort === 'afwijzing' ? kern.grond : null,
       stukken: kern.soort === 'niet behandelen' ? [...kern.stukken] : null,
-      // Niet behandelen kan ook als er nog niets is beoordeeld.
+      hoogstens: isVervolgkern(kern) ? kern.hoogstens : null,
+      // Niet behandelen kan ook als er nog niets is beoordeeld, en een later besluit rust alleen op de berekening en de feiten.
       beoordeling: rustOp.beoordeling === 0 ? null : rustOp.beoordeling,
       berekening: rustOp.berekening,
       feit: rustOp.feit,

@@ -480,7 +480,7 @@ describe('berichten van Inkomen in dezelfde lijst (R-060 van inkomen)', () => {
     });
     expect(link.getAttribute('href')).toBe('/berichten/IB-1');
     // Of het een toekenning of een afwijzing is, staat pas in het bericht.
-    const besluit = screen.getByRole('link', { name: /^Besluit op uw aanvraag voor bijzondere bijstand/ });
+    const besluit = screen.getByRole('link', { name: /^Besluit over uw bijzondere bijstand/ });
     expect(besluit.textContent).not.toMatch(/€|toe|afgewezen/);
   });
 
@@ -489,9 +489,7 @@ describe('berichten van Inkomen in dezelfde lijst (R-060 van inkomen)', () => {
     bff.routes['GET /api/portaal/berichten/IB-3'] = () => ({ status: 200, lichaam: bijstandsbesluit });
     render(<App />);
 
-    expect(
-      await screen.findByRole('heading', { level: 1, name: 'Besluit op uw aanvraag voor bijzondere bijstand' }),
-    ).toBeTruthy();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Besluit over uw bijzondere bijstand' })).toBeTruthy();
     expect(screen.getByText(/kennen wij u €\s49,96 bijzondere bijstand toe/)).toBeTruthy();
     expect(screen.getByText(/^Synthetische motivering: u heeft een advocaat/)).toBeTruthy();
     expect(screen.getByText('Dit deel betaalt u zelf').nextElementSibling?.textContent).toMatch(/^€\s374,04$/);

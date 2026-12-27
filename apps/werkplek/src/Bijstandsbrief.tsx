@@ -24,7 +24,7 @@ export function Bijstandsbrief({
   return (
     <article className={vastgesteld ? 'besluitbrief' : 'bijstand__concept'} aria-labelledby={KOP}>
       <Heading level={3} id={KOP}>
-        Besluit op uw aanvraag voor bijzondere bijstand
+        Besluit over uw bijzondere bijstand
       </Heading>
       <Paragraph>
         Aan: {aan}

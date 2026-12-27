@@ -1,6 +1,6 @@
 import type { NietBehandelen } from '../../../api/src/inkomen/domain/aanvulling';
 import type { Bijstandsberekening } from '../../../api/src/inkomen/domain/bijstandsberekening';
-import { type Besluitkern, GEEN_KEUZES, schrijfBesluit } from '../../../api/src/inkomen/domain/inkomensbesluit';
+import { type Eerstekern, GEEN_KEUZES, schrijfBesluit } from '../../../api/src/inkomen/domain/inkomensbesluit';
 import { kalenderdatum } from '../../../api/src/kalender/domain/kalenderdatum';
 import { type Bijstandsbesluit, bijstandsbesluitSchema, type Bijstandsbesluittekst } from '../bff/bijstandsbesluit';
 import { deelZelfDragen } from './bijstandsberekening';
@@ -14,7 +14,7 @@ const MOTIVERING =
   'Synthetische motivering: u heeft een advocaat met een toevoeging, en de Raad voor Rechtsbijstand stelde uw eigen bijdrage vast op € 424,00.';
 
 function brief(
-  kern: Besluitkern,
+  kern: Eerstekern,
   motivering: string,
   afwijking: string | null = null,
   gerekend = true,
@@ -43,7 +43,7 @@ function brief(
 }
 
 const TOEKENNING = { soort: 'toekenning', bedrag: deelZelfDragen.bijstand } as Extract<
-  Besluitkern,
+  Eerstekern,
   { soort: 'toekenning' }
 >;
 

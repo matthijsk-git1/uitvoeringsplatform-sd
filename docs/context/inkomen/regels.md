@@ -236,6 +236,9 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - Het besluit noemt het bedrag, de berekening, waarvoor de bijstand bedoeld is, de termijn van betalen, en hoe en tot wanneer bezwaar kan.
   - Er is geen besluit zonder mens. Een voorstel van het systeem is geen besluit. Het systeem mag termijnen, volledigheid, de berekening en een concepttekst voorbereiden; elk oordeel is van een
     mens [P] (J9).
+  - Een later besluit gaat dezelfde weg: voorbereiden, aanbieden, vaststellen door een ander, en bekendmaken via het portaal of per post. Het heeft een eigen kenmerk, brief en termijn voor bezwaar. Er loopt geen
+    beslistermijn voor, want niemand vroeg erom [P].
+  - Een besluitvormer stelt het besluit vast dat hij las. Met een oud scherm van het eerste besluit kan hij nooit over een later besluit beslissen [P].
   - Van afzien krijgt de inwoner een brief, met hoe en tot wanneer bezwaar kan. Deels afzien is een `terugvordering` met een lager bedrag [P] (J14).
 - Voorbereiden en aanbieden:
   - Soort en bedrag volgen uit de beoordeling en de laatst vastgelegde berekening. De consulent typt geen bedrag over. Is een van de twee niet klaar of verouderd, dan is er nog geen besluit voor te
@@ -323,12 +326,16 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - Bij een teruggave staat ook wie betaalde, de Raad of de advocaat, en welk stuk dat laat zien. De toekenningsbrief vraagt de inwoner elke wijziging door de Raad te melden [P] (U2).
   - Het systeem rekent opnieuw met de nieuwe eigen bijdrage en verder **dezelfde** invoer, parameters en regelversie als toen. Het verschil is het meeste dat
     terug te vorderen is, en nooit meer dan de inwoner werkelijk terugkreeg [P]. Alle terugvorderingen samen zijn nooit hoger dan de toekenning.
+  - Een besluit over terugvorderen kan pas als het vorige besluit is bekendgemaakt en de betaling van de toekenning is uitgevoerd. Kwam de betaling terug, dan heeft de inwoner het geld niet [P] (V-I23, punt 6).
+  - De consulent kiest een bedrag tot en met het hoogste dat kan, of ziet er helemaal van af. Beide zijn een besluit met een motivering. Over alles wat toen hoogstens terug te vorderen was, is daarmee besloten:
+    een volgend besluit gaat alleen over wat er later bij komt [P]. Komt er na het aanbieden een feit bij, of verandert dat bedrag, dan vervalt de aanbieding.
+  - Een terugvordering betaalt niets uit en verandert het verbruik van de draagkracht niet [P] (J15).
   - Week de gemeente bij de toekenning af van haar beleid, dan blijft bij het opnieuw rekenen het deel dat de inwoner zelf betaalt in euro's gelijk [P] (J17).
   - Dit kan alleen na een vastgestelde toekenning, en alleen de consulent van de aanvraag legt het vast. Een correctie wijst een feit van na het besluit aan: waar het besluit op rust, verandert niet
     meer [P].
   - Pas als vaststaat dat de inwoner het geld terugkreeg, kan er een besluit `terugvordering` komen. De consulent weegt de gevolgen en motiveert die weging.
   - Het systeem noemt wat er te doen is, en volgt daarbij altijd de feiten [P]: `terugvordering beoordelen` (de inwoner kreeg geld terug), `teruggave nagaan` (de eigen bijdrage is lager, en van
-    teruggekregen geld is nog niet alles bekend), `eigen bijdrage hoger` en `toevoeging ingetrokken`. De eerste gaat alleen weg met een besluit. De andere handelt de consulent af, met een toelichting die
+    teruggekregen geld is nog niet alles bekend), `eigen bijdrage hoger`, `toevoeging ingetrokken` en `terugvordering te hoog` (de gemeente vorderde meer terug dan er nu terug te vorderen was; J19). De eerste gaat alleen weg met een besluit. De andere handelt de consulent af, met een toelichting die
     niemand later wijzigt. Dat kan alleen als er niets terug te vorderen is; anders komt er eerst een besluit, ook als de gemeente ervan afziet (akkoord van Matthijs op 2026-12-26). Komt er daarna een nieuw feit bij, dan kan er opnieuw iets te doen zijn.
   - Het eerste besluit, zijn berekening en de betaling blijven ongewijzigd staan. Het verschil is een eigen regel.
   - Heeft de inwoner de eigen bijdrage nooit betaald, dan is er geen teruggave en past deze grond niet. Het systeem biedt dan geen terugvordering aan; er komt een taak voor een mens [P].
@@ -336,7 +343,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     2026-12-26).
   - Innen, verrekenen en een betalingsregeling zitten niet in deze route. Verrekenen vraagt altijd een wettelijke grondslag (B-007 art. 4:93 [F]).
   - Wordt de eigen bijdrage hoger, dan is dat een nieuwe aanvraag [P]. Het bewijs is dan het besluit van de Raad na hercontrole (J11).
-- Open vragen: J10 (terugvordering zonder herziening), J11 (hogere eigen bijdrage), J12 (intrekken van de toevoeging), J14, J15, J17, U2, U6.
+- Open vragen: J10 (terugvordering zonder herziening), J11 (hogere eigen bijdrage), J12 (intrekken van de toevoeging), J14, J15, J17, J18 (eerst reageren), J19 (te veel teruggevorderd), U2, U6, U7.
 - Concept-cases: V-I8, V-I18, V-I26.
 
 ## R-071 Sluiten en bewaren

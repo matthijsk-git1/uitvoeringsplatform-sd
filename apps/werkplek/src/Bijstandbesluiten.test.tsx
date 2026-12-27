@@ -8,8 +8,9 @@ import {
   terVaststellingEerstReageren,
   terVaststellingEigenZaak,
   terVaststellingNietBehandelen,
+  terVaststellingTerugvorderen,
 } from './voorbeelden/bijstandsbesluit-ter-vaststelling';
-import { bijstandsbesluiten, geenBijstandsbesluiten } from './voorbeelden/bijstandsbesluiten';
+import { bijstandsbesluiten, geenBijstandsbesluiten, metLaterBesluit } from './voorbeelden/bijstandsbesluiten';
 import { inkomensbesluitvormer } from './voorbeelden/ik';
 
 // Een besluit over bijzondere bijstand vaststellen of terugsturen (R-068 van inkomen). De regels toetst de API; hier wat de besluitvormer ziet en verstuurt.
@@ -65,6 +66,13 @@ describe('de besluiten die op vaststellen wachten', () => {
     expect(within(await screen.findByRole('table')).getByText(tekst)).toBeTruthy();
   });
 
+  it('R-070: een besluit over terugvorderen heeft geen beslistermijn', async () => {
+    bff.routes[LIJST] = ok(metLaterBesluit);
+    open('/bijstand/besluiten');
+    const tabel = await screen.findByRole('table', { name: /^Besluiten over bijzondere bijstand/ });
+    expect(within(tabel).getAllByText('geen termijn, gaat over terugvorderen')).toHaveLength(1);
+  });
+
   it('niets te besluiten, of niet op te halen: elk een eigen tekst', async () => {
     bff.routes[LIJST] = ok(geenBijstandsbesluiten);
     open('/bijstand/besluiten');
@@ -114,8 +122,28 @@ describe('een besluit lezen (R-068)', () => {
     await openMet({ ...terVaststellingNietBehandelen, bekendTotEnMet: '2027-05-03' });
     expect(bij('Besluit uiterlijk')).toBe('5 april 2027');
     expect(screen.getByText(/binnen vier weken na de laatste dag voor de stukken/).textContent).toContain(
-      terVaststellingNietBehandelen.beslissing.uitleg,
+      terVaststellingNietBehandelen.beslissing?.uitleg ?? 'geen uitleg',
     );
+  });
+
+  it('V-I8: terugvorderen, met wat er na de toekenning bekend werd en wat er hoogstens terug kan', async () => {
+    bff.routes[TERUGSTUREN] = ok({ id: 'IA-1' });
+    await openMet(terVaststellingTerugvorderen);
+    expect(bij('Voorstel')).toBe('Terugvorderen: € 150,00 van hoogstens € 228,00');
+    expect(bij('Besluit uiterlijk')).toBe('geen termijn, gaat over terugvorderen');
+    expect(bij('Verschil')).toBe('€ 228,00');
+    expect(bij('Hoogstens terug te vorderen')).toBe('€ 228,00');
+    expect(screen.getByText(/^De Raad betaalde op 3 mei 2027/)).toBeTruthy();
+    // Het eerste besluit is niet aan de orde, en er loopt geen beslistermijn.
+    expect(screen.queryByRole('heading', { name: 'Beoordeling' })).toBeNull();
+    expect(document.body.textContent).not.toMatch(/beslistermijn/);
+    klik('Terugsturen');
+    fireEvent.change(screen.getByLabelText('Wat moet de consulent aanpassen?'), {
+      target: { value: 'Weeg de schuld' },
+    });
+    klik('Terugsturen naar de consulent');
+    expect(await screen.findByText(/biedt het daarna opnieuw aan\.$/)).toBeTruthy();
+    expect(lichamen(TERUGSTUREN)).toEqual([{ volgnummer: 2, versie: 1, reden: 'Weeg de schuld' }]);
   });
 
   it('R-063: de besluitvormer ziet ook dat de inwoner misschien eerst mag reageren', async () => {
@@ -150,7 +178,7 @@ describe('vaststellen', () => {
     expect(screen.getByText(/als bericht in het portaal, met de dag van vandaag/)).toBeTruthy();
     klik('Ja, vaststellen en bekendmaken');
     expect(await screen.findByText(/kenmerk B-2027-000012.*Bezwaar kan tot en met 5 april 2027\./)).toBeTruthy();
-    expect(lichamen(VASTSTELLEN)).toEqual([{ versie: 2 }]);
+    expect(lichamen(VASTSTELLEN)).toEqual([{ volgnummer: 1, versie: 2 }]);
     expect(lichamen(TERUGSTUREN)).toEqual([]);
     await waitFor(() => expect(document.activeElement?.id).toBe('vaststellen-bericht'));
     expect(screen.queryByRole('article')).toBeNull();
@@ -197,7 +225,7 @@ describe('terugsturen', () => {
     });
     klik('Terugsturen naar de consulent');
     expect(await screen.findByText(/^Het besluit is teruggestuurd naar de consulent/)).toBeTruthy();
-    expect(lichamen(TERUGSTUREN)).toEqual([{ versie: 2, reden: 'Schrijf ook waarom het op tijd was.' }]);
+    expect(lichamen(TERUGSTUREN)).toEqual([{ volgnummer: 1, versie: 2, reden: 'Schrijf ook waarom het op tijd was.' }]);
   });
 
   it('annuleren wist de reden en zet de focus terug op de knop', async () => {

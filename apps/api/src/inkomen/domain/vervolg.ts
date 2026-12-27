@@ -1,6 +1,6 @@
 import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { type Bijstandsberekening, rekenNa } from './bijstandsberekening.js';
-import { type Centen, centen, minderMaarNietOnderNul } from './centen.js';
+import { type Centen, centen, minderMaarNietOnderNul, som } from './centen.js';
 import { type Feitsoort, geldendFeit, type Inkomensfeit } from './inkomensfeit.js';
 
 // R-070 De Raad verandert de eigen bijdrage nadat de gemeente bijstand toekende (docs/context/inkomen/regels.md; ADR-0047; V-I8, V-I18, V-I26).
@@ -37,8 +37,6 @@ export interface Vervolg {
   /** Zoveel draagkracht kwam er achteraf vrij; het systeem doet er niets mee. */
   readonly draagkrachtVrij: Centen;
 }
-
-const som = (bedragen: readonly Centen[]): Centen => centen(bedragen.reduce((totaal, bedrag) => totaal + bedrag, 0));
 
 /** De feiten van na het besluit die niet zijn gecorrigeerd. */
 function nieuweFeiten<S extends Feitsoort>(
@@ -90,6 +88,7 @@ export const VERVOLGTAAKSOORTEN = [
   'teruggave nagaan',
   'eigen bijdrage hoger',
   'toevoeging ingetrokken',
+  'terugvordering te hoog',
 ] as const;
 export type Vervolgtaaksoort = (typeof VERVOLGTAAKSOORTEN)[number];
 
@@ -106,6 +105,8 @@ export function vervolgtaken(
   { verschil, teruggekregen, eerderBesloten, eigenBijdrageToen, hoogstens }: Vervolg,
   afgehandeld: ReadonlySet<number>,
   vandaag: Kalenderdatum,
+  /** Wat de gemeente met eerdere vervolgbesluiten samen terugvorderde. */
+  gevorderd: Centen,
 ): readonly Vervolgtaak[] {
   const bijdragen = nieuweFeiten(feiten, 'eigen bijdrage', eersteFeit);
   const nu = geldendFeit(bijdragen, 'eigen bijdrage', vandaag, vandaag);
@@ -129,6 +130,11 @@ export function vervolgtaken(
   }
   for (const { volgnummer } of nieuweFeiten(feiten, 'toevoeging ingetrokken', eersteFeit)) {
     if (!afgehandeld.has(volgnummer)) taken.push({ soort: 'toevoeging ingetrokken', feit: volgnummer });
+  }
+  // Een feit van daarna, bijvoorbeeld een correctie, laat zien dat er te veel is teruggevorderd. Herstellen zit niet in de route (J19).
+  const laatste = Math.max(...feiten.map((f) => f.volgnummer));
+  if (gevorderd > Math.min(verschil, teruggekregen) && !afgehandeld.has(laatste)) {
+    taken.push({ soort: 'terugvordering te hoog', feit: laatste });
   }
   return taken;
 }

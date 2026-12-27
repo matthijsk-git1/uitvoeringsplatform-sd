@@ -220,24 +220,28 @@ export class BehandelBijstandViaDeApi extends BehandelBijstand {
     });
   }
 
-  /** De versie die de besluitvormer ziet. */
-  async #versie(aanvraag: string): Promise<number> {
-    return (await gelukt<{ versie: number }>(this.#verzoek, 'GET', besluitpad(aanvraag))).versie;
+  /** Het besluit en de versie die de besluitvormer ziet. */
+  async #gezien(aanvraag: string): Promise<{ volgnummer: number; versie: number }> {
+    const { volgnummer, versie } = await gelukt<{ volgnummer: number; versie: number }>(
+      this.#verzoek,
+      'GET',
+      besluitpad(aanvraag),
+    );
+    return { volgnummer, versie };
   }
 
   async stelBesluitVast(aanvraag: string): Promise<void> {
-    const versie = await this.#versie(aanvraag);
-    await gelukt(this.#verzoek, 'POST', besluitpad(aanvraag, '/vaststellen'), { versie });
+    await gelukt(this.#verzoek, 'POST', besluitpad(aanvraag, '/vaststellen'), await this.#gezien(aanvraag));
   }
 
   /** Zonder eerst te lezen: wie het niet mag, ziet ook de versie niet. */
   async antwoordOpVaststellen(aanvraag: string): Promise<string> {
-    return alsTekst(await this.#verzoek('POST', besluitpad(aanvraag, '/vaststellen'), { versie: 1 }));
+    return alsTekst(await this.#verzoek('POST', besluitpad(aanvraag, '/vaststellen'), { volgnummer: 1, versie: 1 }));
   }
 
   async stuurBesluitTerug(aanvraag: string, reden: string): Promise<void> {
-    const versie = await this.#versie(aanvraag);
-    await gelukt(this.#verzoek, 'POST', besluitpad(aanvraag, '/terugsturen'), { versie, reden });
+    const gezien = await this.#gezien(aanvraag);
+    await gelukt(this.#verzoek, 'POST', besluitpad(aanvraag, '/terugsturen'), { ...gezien, reden });
   }
 
   async redenVanTerugsturen(aanvraag: string): Promise<string | null> {

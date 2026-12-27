@@ -186,6 +186,17 @@ insert into inkomensbericht (id, aanvraag, soort, inhoud, datum, toegankelijk_op
 insert into inkomensinstemming (aanvraag, tijdstip) values ('$m-IA', '2027-02-09T09:15:00Z');
 insert into inkomensbekendmaking (aanvraag, volgnummer, kanaal, bekendgemaakt_op, bezwaar_tot, actor, tijdstip) values
   ('$m-IA', 1, 'portaal', '2027-02-12', '2027-03-26', '$m-U5', '2027-02-12T10:00:00Z');
+-- Het tweede besluit in de reeks: het rust op het eerste, dat al is bekendgemaakt.
+insert into inkomensbesluitconcept (aanvraag, volgnummer, versie, soort, bedrag, hoogstens, berekening, feit, motivering, actor, tijdstip) values
+  ('$m-IA', 2, 1, 'terugvordering', 100, 100, 1, 6, 'Synthetisch', '$m-U4', '2027-05-10T09:10:00Z');
+insert into inkomensaanbieding (aanvraag, volgnummer, versie, functie, mandaatbesluit, actor, tijdstip) values
+  ('$m-IA', 2, 1, 'Synthetisch', 'Synthetisch', '$m-U4', '2027-05-10T09:10:00Z');
+insert into inkomensbesluit (aanvraag, volgnummer, vorig, versie, soort, bedrag, kenmerk, dagtekening, tekst, vastgesteld_door, vastgesteld_op,
+    programmaversie, rol) select '$m-IA', 2, 1, 1, 'terugvordering', 100,
+  'B-2027-' || lpad(nextval('inkomensbesluitkenmerk_reeks')::text, 6, '0'), '2027-05-10', '{"synthetisch": true}', '$m-U5', '2027-05-10T10:00:00Z',
+  'proef', 'inkomensbesluitvormer';
+insert into inkomensbekendmaking (aanvraag, volgnummer, kanaal, bekendgemaakt_op, bezwaar_tot, actor, tijdstip) values
+  ('$m-IA', 2, 'portaal', '2027-05-10', '2027-06-21', '$m-U5', '2027-05-10T10:00:00Z');
 insert into betaalopdracht (kenmerk, aanvraag, besluit, bedrag, naam, actor, klaargezet_op) values
   (md5('$m'), '$m-IA', 1, 19600, '$m Synthetisch', '$m-U5', '2027-02-12T10:00:00Z');
 insert into betaalrekening (kenmerk, volgnummer, rekeningnummer, actor, tijdstip) values

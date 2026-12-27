@@ -19,6 +19,7 @@ import {
   MAX_TERUGSTUURREDEN,
   VOORSTELREDENEN,
 } from './bff/bijstandsbesluit';
+import { INTREKKINGSREDENEN, TERUGBETALERS } from './bff/bijstandsvervolg';
 import {
   AANVULSTANDEN,
   BESLUITSTANDEN,
@@ -56,6 +57,8 @@ describe('de vaste waarden van bijzondere bijstand', () => {
     ['inkomensbesluit', 'Besluitdeel', BESLUITDELEN],
     ['inkomensbesluit', 'Voorstelreden', VOORSTELREDENEN],
     ['bekendmaking', 'BEKENDMAKINGSKANALEN', BEKENDMAKINGSKANALEN],
+    ['inkomensfeit', 'TERUGBETALERS', TERUGBETALERS],
+    ['inkomensfeit', 'INTREKKINGSREDENEN', INTREKKINGSREDENEN],
   ])('%s: %s', (bestand, naam, keuzes) => {
     expect([...keuzes]).toEqual(waarden(bestand, naam));
   });

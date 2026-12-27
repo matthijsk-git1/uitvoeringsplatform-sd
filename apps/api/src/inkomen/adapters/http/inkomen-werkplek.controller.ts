@@ -28,6 +28,10 @@ import {
   Bijstandsbesluiten,
 } from '../../application/bijstandsbesluiten.js';
 import { BijstandVervolgen, type VervolgVoorDeConsulent } from '../../application/bijstand-vervolgen.js';
+import {
+  VervolgbesluitVoorbereiden,
+  type VervolgbesluitVoorDeConsulent,
+} from '../../application/vervolgbesluit-voorbereiden.js';
 import { type BetalingVoorDeConsulent, RekeningnummerWijzigen } from '../../application/rekeningnummer-wijzigen.js';
 import { type InkomensteamMetWerk, InkomenswerkVerdelen } from '../../application/inkomenswerk-verdelen.js';
 import { ANTWOORDEN } from '../../domain/beoordeling.js';
@@ -140,8 +144,21 @@ const besluitSchema = z.strictObject({
 
 // De use case toetst of het een dag is (422 met een auditregel).
 const verzendSchema = z.strictObject({ dag: z.string().max(40) });
-const vaststelSchema = z.strictObject({ versie: z.int().min(1) });
-const terugstuurSchema = z.strictObject({ versie: z.int().min(1), reden: tekst });
+/** Welk besluit in de reeks de besluitvormer las, en in welke versie. */
+const gelezen = { volgnummer: z.int().min(1), versie: z.int().min(1) };
+const vaststelSchema = z.strictObject(gelezen);
+const terugstuurSchema = z.strictObject({ ...gelezen, reden: tekst });
+
+/** Een later besluit; `bedrag` is null als de gemeente niets terugvordert. */
+const vervolgbesluitSchema = z.strictObject({
+  volgnummer: z.int().min(2),
+  versie: z.int().min(0),
+  feit: z.int().min(1),
+  bedrag: bedrag.nullable(),
+  motivering: z.string().trim().max(20_000).default(''),
+  aanbieden: z.boolean(),
+});
+const vervolgverzendSchema = z.strictObject({ volgnummer: z.int().min(2), dag: z.string().max(40) });
 
 const soort = z.enum(INKOMENSDOCUMENTSOORTEN);
 const aanvulSchema = z.strictObject({ stukken: z.array(soort).max(INKOMENSDOCUMENTSOORTEN.length), uiterlijk: datum });
@@ -168,6 +185,7 @@ export class InkomenWerkplekController {
     @Inject(BijstandsbesluitVersturen) private readonly versturen: BijstandsbesluitVersturen,
     @Inject(Bijstandsbesluiten) private readonly besluiten: Bijstandsbesluiten,
     @Inject(BijstandVervolgen) private readonly vervolgen: BijstandVervolgen,
+    @Inject(VervolgbesluitVoorbereiden) private readonly vervolgbesluiten: VervolgbesluitVoorbereiden,
     @Inject(RekeningnummerWijzigen) private readonly rekening: RekeningnummerWijzigen,
   ) {}
 
@@ -426,6 +444,44 @@ export class InkomenWerkplekController {
     return metHttpFout(() => this.vervolgen.handelAf(gebruiker, aanvraag, feit, toelichting));
   }
 
+  /** Het besluit na de toekenning: terugvorderen, of daarvan afzien (R-070). `belet` zegt waarom het nu niet kan. */
+  @Get('aanvragen/:id/vervolgbesluit')
+  @ToegangInUseCase()
+  vervolgbesluit(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('id') id: unknown,
+  ): Promise<VervolgbesluitVoorDeConsulent> {
+    const aanvraag = leesId(id);
+    return metHttpFout(() => this.vervolgbesluiten.inzien(gebruiker, aanvraag));
+  }
+
+  /** Een nieuwe versie, zo nodig meteen aangeboden. 409 als er iets veranderde of niets terug te vorderen is, 422 met wat er niet klopt of ontbreekt. */
+  @Put('aanvragen/:id/vervolgbesluit')
+  @ToegangInUseCase()
+  slaVervolgbesluitOp(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('id') id: unknown,
+    @Body() body: unknown,
+  ): Promise<VervolgbesluitVoorDeConsulent> {
+    const aanvraag = leesId(id);
+    const { versie: gezien, ...nieuw } = lees(vervolgbesluitSchema, body);
+    return metHttpFout(() => this.vervolgbesluiten.slaOp(gebruiker, aanvraag, { ...nieuw, gezien }));
+  }
+
+  /** De dag waarop de brief van dit besluit op de post ging. */
+  @Post('aanvragen/:id/vervolgbesluit/verzending')
+  @HttpCode(200)
+  @ToegangInUseCase()
+  legVervolgverzendingVast(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('id') id: unknown,
+    @Body() body: unknown,
+  ): Promise<VervolgbesluitVoorDeConsulent> {
+    const aanvraag = leesId(id);
+    const { volgnummer, dag } = lees(vervolgverzendSchema, body);
+    return metHttpFout(() => this.versturen.legVervolgverzendingVast(gebruiker, aanvraag, volgnummer, dag));
+  }
+
   /** Hoe het met de betaling staat, en of een ander rekeningnummer nu kan (R-069). Nooit het rekeningnummer zelf. */
   @Get('aanvragen/:id/betaling')
   @ToegangInUseCase()
@@ -491,7 +547,7 @@ export class InkomenWerkplekController {
     return alsBijlage(antwoord, await metHttpFout(() => this.besluiten.haalDocument(gebruiker, aanvraag, stuk)));
   }
 
-  /** Met de `versie` die de besluitvormer las; 409 als er intussen iets veranderde, 422 in een eigen zaak. */
+  /** Met het `volgnummer` en de `versie` die de besluitvormer las; 409 als er intussen iets veranderde, 422 in een eigen zaak. */
   @Post('besluiten/:id/vaststellen')
   @HttpCode(200)
   @ToegangInUseCase()
@@ -501,8 +557,8 @@ export class InkomenWerkplekController {
     @Body() body: unknown,
   ): Promise<BijstandsbesluitVastgesteld> {
     const aanvraag = leesId(id);
-    const { versie } = lees(vaststelSchema, body);
-    return metHttpFout(() => this.besluiten.stelVast(gebruiker, aanvraag, versie));
+    const besluit = lees(vaststelSchema, body);
+    return metHttpFout(() => this.besluiten.stelVast(gebruiker, aanvraag, besluit));
   }
 
   @Post('besluiten/:id/terugsturen')
@@ -514,7 +570,7 @@ export class InkomenWerkplekController {
     @Body() body: unknown,
   ): Promise<{ readonly id: string }> {
     const aanvraag = leesId(id);
-    const { versie, reden } = lees(terugstuurSchema, body);
-    return metHttpFout(() => this.besluiten.stuurTerug(gebruiker, aanvraag, versie, reden));
+    const { reden, ...besluit } = lees(terugstuurSchema, body);
+    return metHttpFout(() => this.besluiten.stuurTerug(gebruiker, aanvraag, besluit, reden));
   }
 }

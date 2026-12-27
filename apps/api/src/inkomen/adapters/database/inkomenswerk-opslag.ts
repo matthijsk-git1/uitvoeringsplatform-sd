@@ -22,7 +22,7 @@ import {
 } from './inkomens-opslag.js';
 import { uitLijst } from './uit-lijst.js';
 import { leesAanvullingen, schrijfAanvulverzoek } from './aanvulling-opslag.js';
-import { schrijfBekendmaking } from './bekendmaking-opslag.js';
+import { leesVastgesteldeBesluiten, schrijfBekendmaking } from './bekendmaking-opslag.js';
 import {
   leesAanvraagMetZaaknummer,
   leesAanvragenMetRekeningnummer,
@@ -258,26 +258,27 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Inkomenswerko
     besluitstukken: (aanvraag, volgnummer) => leesBesluitstukken(trx, aanvraag, volgnummer),
     voegBesluitconceptToe: (concept) => schrijfBesluitconcept(trx, concept),
     voegInkomensaanbiedingToe: (aanbieding) => schrijfInkomensaanbieding(trx, aanbieding),
-    aanvragenMetAanbieding: async (volgnummer) =>
+    vastgesteldeBesluiten: (aanvraag) => leesVastgesteldeBesluiten(trx, aanvraag),
+    aanvragenMetAanbieding: async () =>
       (
         await metToewijzing(trx)
-          .where(({ and, exists, not, selectFrom }) =>
-            and([
-              exists(
-                selectFrom('inkomensaanbieding as b')
-                  .select('b.aanvraag')
-                  .whereRef('b.aanvraag', '=', 'a.id')
-                  .where('b.volgnummer', '=', volgnummer),
-              ),
-              not(
-                exists(
-                  selectFrom('inkomensbesluit as b')
-                    .select('b.aanvraag')
-                    .whereRef('b.aanvraag', '=', 'a.id')
-                    .where('b.volgnummer', '=', volgnummer),
+          .where(({ exists, selectFrom }) =>
+            exists(
+              selectFrom('inkomensaanbieding as b')
+                .select('b.aanvraag')
+                .whereRef('b.aanvraag', '=', 'a.id')
+                .where((eb) =>
+                  eb.not(
+                    eb.exists(
+                      eb
+                        .selectFrom('inkomensbesluit as v')
+                        .select('v.aanvraag')
+                        .whereRef('v.aanvraag', '=', 'b.aanvraag')
+                        .whereRef('v.volgnummer', '=', 'b.volgnummer'),
+                    ),
+                  ),
                 ),
-              ),
-            ]),
+            ),
           )
           .execute()
       ).map(uitRij),

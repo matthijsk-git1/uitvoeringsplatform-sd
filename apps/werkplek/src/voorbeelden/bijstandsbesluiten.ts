@@ -11,9 +11,15 @@ export const bijstandsbesluiten: Bijstandsbesluiten = bijstandswerkvoorraad
   .map(({ id, zaaknummer, datumVanOntvangst, beslissing }) => ({
     id,
     zaaknummer,
+    volgnummer: 1,
     datumVanOntvangst,
     beslissing,
     bekendTotEnMet: null,
   }));
+
+/** Ook een besluit over terugvorderen (R-070): daar loopt geen beslistermijn voor, en het staat onderaan. */
+export const metLaterBesluit: Bijstandsbesluiten = bijstandsbesluiten.map((b, i) =>
+  i === 1 ? { ...b, volgnummer: 2, beslissing: null } : b,
+);
 
 export const geenBijstandsbesluiten: Bijstandsbesluiten = [];

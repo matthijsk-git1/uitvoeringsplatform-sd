@@ -124,8 +124,7 @@ export const scherm: Scherm = {
       beschrijving: 'Het besluit over bijzondere bijstand, met de berekening (R-068 van inkomen)',
       adres: `/berichten/${bijstandsbesluit.id}`,
       bff: { [api(bijstandsbesluit.id)]: ok(bijstandsbesluit) },
-      klaar: (pagina) =>
-        pagina.getByRole('heading', { level: 1, name: 'Besluit op uw aanvraag voor bijzondere bijstand' }),
+      klaar: (pagina) => pagina.getByRole('heading', { level: 1, name: 'Besluit over uw bijzondere bijstand' }),
     },
     {
       naam: 'niet-gevonden',

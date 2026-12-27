@@ -1,7 +1,7 @@
 import { maakBekend } from '../../../api/src/inkomen/domain/bekendmaking';
 import { type Bijstandsberekening, berekenAanvraag } from '../../../api/src/inkomen/domain/bijstandsberekening';
 import { centen } from '../../../api/src/inkomen/domain/centen';
-import { type Besluitkern, GEEN_KEUZES, schrijfBesluit } from '../../../api/src/inkomen/domain/inkomensbesluit';
+import { type Eerstekern, GEEN_KEUZES, schrijfBesluit } from '../../../api/src/inkomen/domain/inkomensbesluit';
 import type { Parameternaam } from '../../../api/src/inkomen/domain/parameters';
 import { kalenderdatum } from '../../../api/src/kalender/domain/kalenderdatum';
 import { type Bijstandsaanvraag, bijstandsaanvraagSchema } from '../bff';
@@ -55,7 +55,7 @@ function berekening(): Bijstandsberekening {
   return poging.berekening;
 }
 
-function besluit(kern: Besluitkern, gerekend: Bijstandsberekening | null, motivering: string): Besluit {
+function besluit(kern: Eerstekern, gerekend: Bijstandsberekening | null, motivering: string): Besluit {
   const ondertekening = { functie: 'teammanager Inkomen', mandaatbesluit: 'Mandaatbesluit Inkomen 2027 (synthetisch)' };
   const tekst = schrijfBesluit({
     gemeente: 'Vlietdorp',

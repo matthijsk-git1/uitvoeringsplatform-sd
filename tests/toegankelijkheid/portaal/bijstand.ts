@@ -71,7 +71,7 @@ export async function controleerBijstand(
   await controleer(kees, 'het besluit over bijzondere bijstand');
   await kees.goto(url('/berichten'));
   await kees
-    .getByRole('link', { name: /^Besluit op uw aanvraag voor bijzondere bijstand van / })
+    .getByRole('link', { name: /^Besluit over uw bijzondere bijstand van / })
     .first()
     .click();
   await kees.getByText(/^Bezwaar maken kan tot en met /).waitFor();

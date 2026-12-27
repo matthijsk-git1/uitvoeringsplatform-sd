@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { json } from './basis';
 import { antwoordenSchema, bijstandsberekeningSchema } from './bijstandsbeoordeling';
+import { vervolgfeitSchema, vervolgSchema } from './bijstandsvervolg';
 import { type Handeling, stuurHandeling } from './handeling';
 import {
   BESLUITSTANDEN,
@@ -36,6 +37,9 @@ const toekenning = { soort: z.literal('toekenning'), bedrag: centenSchema };
 const afwijzing = { soort: z.literal('afwijzing'), grond: z.enum(AFWIJZINGSGRONDEN) };
 /** Gevraagde stukken kwamen niet: de gemeente beslist niet op de aanvraag zelf (R-063; Awb 4:5). */
 const nietBehandelen = { soort: z.literal('niet behandelen'), stukken: z.array(documentsoortSchema) };
+/** Na de toekenning: terugvorderen, of daarvan afzien (R-070). `hoogstens` is het meeste dat terug te vorderen was. */
+const terugvordering = { soort: z.literal('terugvordering'), bedrag: centenSchema, hoogstens: centenSchema };
+const afzien = { soort: z.literal('afzien van terugvordering'), hoogstens: centenSchema };
 const ruimte = {
   /** De consulent kiest of de gemeente om het drempelbedrag weigert (R-066). */
   drempelkeuze: z.boolean(),
@@ -55,6 +59,8 @@ const tekst = {
     z.object(toekenning).strict(),
     z.object(afwijzing).strict(),
     z.object(nietBehandelen).strict(),
+    z.object(terugvordering).strict(),
+    z.object(afzien).strict(),
   ]),
   besluit: z.string(),
   motivering: z.string(),
@@ -158,12 +164,14 @@ export const legBijstandsverzendingVast = (aanvraag: string, dag: string): Promi
   stuurHandeling('POST', `${pad(aanvraag)}/verzending`, { dag }, bijstandsbesluitSchema);
 
 /** Een besluit dat op vaststellen wacht: zonder inwoner en zonder bedrag. */
-const inDeLijstSchema = bijstandszaakSchema
-  .pick({ id: true, zaaknummer: true, datumVanOntvangst: true, beslissing: true })
-  .extend({
-    /** Bij niet behandelen: de laatste dag om het besluit bekend te maken. Anders null. */
-    bekendTotEnMet: z.string().nullable(),
-  });
+const inDeLijstSchema = bijstandszaakSchema.pick({ id: true, zaaknummer: true, datumVanOntvangst: true }).extend({
+  /** Welk besluit in de reeks bij de aanvraag; vanaf 2 gaat het over terugvorderen (R-070). */
+  volgnummer: z.number().int().positive(),
+  /** Null bij een later besluit: daar loopt geen beslistermijn voor. */
+  beslissing: bijstandszaakSchema.shape.beslissing.nullable(),
+  /** Bij niet behandelen: de laatste dag om het besluit bekend te maken. Anders null. */
+  bekendTotEnMet: z.string().nullable(),
+});
 export const bijstandsbesluitenSchema = z.array(inDeLijstSchema);
 
 /** Wat de besluitvormer nodig heeft. Nooit een BSN of rekeningnummer. */
@@ -173,9 +181,15 @@ export const terVaststellingSchema = inDeLijstSchema
     versie: z.number().int().positive(),
     inwoner: bijstandszaakSchema.shape.inwoner,
     tekst: besluittekstSchema,
-    beoordeling: antwoordenSchema,
-    /** Null als er niets te rekenen was. */
+    /** Null bij een later besluit. */
+    beoordeling: antwoordenSchema.nullable(),
+    /** Null als er niets te rekenen was, en bij een later besluit. */
     berekening: bijstandsberekeningSchema.nullable(),
+    /** Alleen bij een later besluit: het verschil, en wat er na de toekenning bekend werd (R-070). */
+    vervolg: vervolgSchema
+      .extend({ feiten: z.array(vervolgfeitSchema) })
+      .strict()
+      .nullable(),
     documenten: bijstandszaakSchema.shape.documenten,
     eerstLatenReageren: z.boolean(),
     kanaal: z.enum(BEKENDMAKINGSKANALEN),
@@ -218,13 +232,19 @@ export async function haalBijstandsbesluitTerVaststelling(
 export const besluitdocumentAdres = (id: string, document: string): string =>
   `${besluitpad(id)}/documenten/${encodeURIComponent(document)}`;
 
-export const stelBijstandsbesluitVast = (id: string, versie: number): Promise<Handeling<VastgesteldBijstandsbesluit>> =>
-  stuurHandeling('POST', `${besluitpad(id)}/vaststellen`, { versie }, vastgesteldBesluitSchema);
+type Gezien = Pick<BijstandsbesluitTerVaststelling, 'id' | 'volgnummer' | 'versie'>;
+
+/** `gezien` is het besluit dat op het scherm staat: een oud scherm beslist nooit over een later besluit. */
+export const stelBijstandsbesluitVast = ({
+  id,
+  volgnummer,
+  versie,
+}: Gezien): Promise<Handeling<VastgesteldBijstandsbesluit>> =>
+  stuurHandeling('POST', `${besluitpad(id)}/vaststellen`, { volgnummer, versie }, vastgesteldBesluitSchema);
 
 /** De consulent leest de reden bij het besluit. */
 export const stuurBijstandsbesluitTerug = (
-  id: string,
-  versie: number,
+  { id, volgnummer, versie }: Gezien,
   reden: string,
 ): Promise<Handeling<{ id: string }>> =>
-  stuurHandeling('POST', `${besluitpad(id)}/terugsturen`, { versie, reden }, teruggestuurdSchema);
+  stuurHandeling('POST', `${besluitpad(id)}/terugsturen`, { volgnummer, versie, reden }, teruggestuurdSchema);

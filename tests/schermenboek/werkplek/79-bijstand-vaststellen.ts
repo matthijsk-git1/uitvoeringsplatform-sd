@@ -4,6 +4,7 @@ import {
   terVaststellingEerstReageren,
   terVaststellingEigenZaak,
   terVaststellingNietBehandelen,
+  terVaststellingTerugvorderen,
 } from '../../../apps/werkplek/src/voorbeelden/bijstandsbesluit-ter-vaststelling.ts';
 import { inkomensbesluitvormer } from '../../../apps/werkplek/src/voorbeelden/ik.ts';
 import { ok, type Scherm } from '../scherm.ts';
@@ -46,6 +47,14 @@ export const scherm: Scherm = {
       adres: ADRES,
       bff: { [LEZEN]: ok(terVaststellingNietBehandelen) },
       klaar: (pagina) => pagina.getByText('Er is nog geen vraag beantwoord.'),
+    },
+    {
+      naam: 'terugvorderen',
+      beschrijving:
+        'Een besluit na de toekenning: wat er bekend werd, wat er hoogstens terug te vorderen is, en de brief',
+      adres: ADRES,
+      bff: { [LEZEN]: ok(terVaststellingTerugvorderen) },
+      klaar: (pagina) => pagina.getByText('Hoogstens terug te vorderen'),
     },
     {
       naam: 'terugsturen',

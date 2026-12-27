@@ -615,7 +615,7 @@ describe('andere antwoorden', () => {
 
 it('een collega was eerder, ook buiten de selectie is de actuele toewijzing terug te vinden', async () => {
   render(<App />);
-  kies(await screen.findByRole('combobox', { name: 'Toewijzing' }), 'nee');
+  kies(await screen.findByRole('combobox', { name: 'Consulent' }), 'niemand');
   fireEvent.click(await knop('Toewijzen melding 2026-000003'));
   const f = within(await formulier('Melding 2026-000003 toewijzen'));
   kies(f.getByRole('combobox', { name: 'Consulent' }), 'C-20');

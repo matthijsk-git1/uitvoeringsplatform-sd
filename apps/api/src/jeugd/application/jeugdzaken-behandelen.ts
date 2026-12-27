@@ -13,6 +13,7 @@ import type { Blokkade } from '../domain/blokkade.js';
 import { LEEFTIJDSGRENS } from '../domain/bevoegdheid.js';
 import { leeftijdOp, verjaardag } from '../../kalender/domain/leeftijd.js';
 import { type Jeugdtaak, openTaken } from '../domain/taken.js';
+import { type LopendeTermijn, lopendeTermijn } from '../domain/termijnstatus.js';
 import { type Jeugdstand, opBeslisdatum, standVan } from '../domain/toewijzen.js';
 import { type RedenWoonplaats, type Woonplaats, woonplaatsHoudtTegen } from '../domain/woonplaats.js';
 import { JEUGDVOORZIENINGEN } from '../domain/voorziening.js';
@@ -49,6 +50,8 @@ export interface JeugdwerkRegel {
   readonly datumVanOntvangst: Kalenderdatum;
   readonly voorziening: string;
   readonly beslissing: Beslissing;
+  /** Hoe dringend het besluit is (R-038); null als er geen beslistermijn loopt. */
+  readonly termijn: LopendeTermijn | null;
   readonly stand: Jeugdstand;
   /** Hoe ver het besluit is (R-043). */
   readonly besluit: Besluitstand;
@@ -108,6 +111,7 @@ export const JEUGDWERK_VELDEN = [
   'datumVanOntvangst',
   'voorziening',
   'beslissing',
+  'termijn',
   'stand',
   'besluit',
   'taken',
@@ -177,12 +181,17 @@ export async function zaakdeelVan(
     magOpnieuwVersturen: geslotenOp === null && naarAanbieder.toewijzing.magOpnieuwVersturen,
     magZelfAfronden: geslotenOp === null && naarAanbieder.toewijzing.magZelfAfronden,
   };
+  const beslissing = beslissingVoor(aanvraag.datumVanOntvangst);
   return {
     id: aanvraag.id,
     zaaknummer: aanvraag.zaaknummer,
     datumVanOntvangst: aanvraag.datumVanOntvangst,
     voorziening: JEUGDVOORZIENINGEN.find((v) => v.id === aanvraag.voorziening)?.naam ?? aanvraag.voorziening,
-    beslissing: beslissingVoor(aanvraag.datumVanOntvangst),
+    beslissing,
+    termijn: lopendeTermijn(
+      { einddatum: beslissing.einddatum, loopt: besluit !== 'bekendgemaakt' && geslotenOp === null },
+      vandaag,
+    ),
     stand: standVan(aanvraag.toewijzing, geslotenOp),
     besluit,
     taken,
@@ -237,6 +246,7 @@ const alsRegel = (zaak: Zaakdeel): JeugdwerkRegel => ({
   datumVanOntvangst: zaak.datumVanOntvangst,
   voorziening: zaak.voorziening,
   beslissing: zaak.beslissing,
+  termijn: zaak.termijn,
   stand: zaak.stand,
   besluit: zaak.besluit,
   taken: zaak.taken,

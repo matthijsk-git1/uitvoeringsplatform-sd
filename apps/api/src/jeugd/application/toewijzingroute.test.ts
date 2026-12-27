@@ -790,9 +790,16 @@ describe('het dossier sluiten (R-046, V-J20)', () => {
     async (codes) => {
       await laatAntwoord(codes);
       const [regel] = await zaken.werkvoorraad(JASMIJN);
-      expect(regel).toMatchObject({ id: 'JA-1', stand: 'gesloten', taken: ['retourbericht na sluiten'] });
+      expect(regel).toMatchObject({
+        id: 'JA-1',
+        stand: 'gesloten',
+        termijn: null,
+        taken: ['retourbericht na sluiten'],
+      });
       expect(await zaak()).toMatchObject({ mag: false, taken: ['retourbericht na sluiten'] });
-      expect((await verdelen.teams(JOOST))[0]?.aanvragen).toMatchObject([{ id: 'JA-1', stand: 'gesloten' }]);
+      expect((await verdelen.teams(JOOST))[0]?.aanvragen).toMatchObject([
+        { id: 'JA-1', stand: 'gesloten', termijn: null },
+      ]);
       // Is de consulent er niet meer, dan geeft de teamleider haar aan een ander.
       await verdelen.wijsToe(JOOST, 'JA-1', { van: JASMIJN.id, naar: 'u-jelle', reden: 'uit dienst' });
       const JELLE = wie('u-jelle', 'jeugdconsulent');

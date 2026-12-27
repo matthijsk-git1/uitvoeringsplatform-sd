@@ -24,5 +24,8 @@ paths:
   Besluiten; Teams en medewerkers en Inrichting); de
   API beslist per route. Onder de
   kop de doelbalk: het doel dat de route in de audit schrijft, als vaste tekst per scherm (`Doelbalk.tsx`), in één regel met
-  de uitleg één klik verder. De nieuwe stijl staat op `body` (`index.html`): een scherm zet zelf geen thema aan (ADR-0007). Elk
+  de uitleg één klik verder. De nieuwe stijl staat op `body` (`index.html`): een scherm zet zelf geen thema aan (ADR-0007). Elke werkvoorraad heeft hetzelfde
+  lijstpatroon: zoeken, filters met aantallen, de uitleg bij de termijnen achter één knop en vijftien regels per pagina
+  (`Lijstdelen.tsx` en `lijst.ts`; voor een teamleider ook `teamlijst.ts` en `Teamfilters.tsx`). Zoeken en filteren gaan
+  over de lijst die er al is, dus zonder nieuwe raadpleging. Elk
   scherm in elke toestand: `docs/ontwerp/schermen/` (`pnpm schermenboek`)

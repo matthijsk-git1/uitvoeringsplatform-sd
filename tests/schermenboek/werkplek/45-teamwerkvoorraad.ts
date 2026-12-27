@@ -92,7 +92,15 @@ export const scherm: Scherm = {
         'Een nummer en een teamnaam van echte lengte, en bladeren: Vorige kan nog niet en oogt lichter dan Volgende',
       adres: `/team?peildatum=${PEILDATUM}`,
       bff: { [LIJST]: ok(tweePaginasEchteLengte), [TEAMS]: ok(teamsEchteLengte) },
-      klaar: (pagina) => pagina.getByText('Pagina 1 van 2'),
+      klaar: (pagina) => pagina.getByText(/^1 tot en met 15 van/),
+    },
+    {
+      naam: 'met-uitleg',
+      beschrijving: 'De datum van de melding en de uitleg bij alle termijnen, met één knop aangezet',
+      adres: `/team?peildatum=${PEILDATUM}`,
+      bff: { [LIJST]: ok(teamwerkvoorraad), [TEAMS]: ok(mijnTeams) },
+      handeling: (pagina) => pagina.getByRole('button', { name: 'Toon uitleg bij de termijnen' }).click(),
+      klaar: (pagina) => pagina.getByRole('button', { name: 'Verberg uitleg bij de termijnen' }),
     },
     {
       naam: 'email-niet-verstuurd',
@@ -118,7 +126,7 @@ export const scherm: Scherm = {
       handeling: async (pagina) => {
         await pagina.getByRole('combobox', { name: 'Team' }).selectOption('zuid');
         await pagina.getByRole('combobox', { name: 'Termijn' }).selectOption('vandaag');
-        await pagina.getByRole('combobox', { name: 'Toewijzing' }).selectOption('nee');
+        await pagina.getByRole('combobox', { name: 'Consulent' }).selectOption('niemand');
       },
       klaar: (pagina) => pagina.getByRole('button', { name: 'Toewijzen melding 2026-000004' }),
     },
@@ -236,7 +244,7 @@ export const scherm: Scherm = {
         },
       },
       handeling: async (pagina) => {
-        await pagina.getByRole('combobox', { name: 'Toewijzing' }).selectOption('nee');
+        await pagina.getByRole('combobox', { name: 'Consulent' }).selectOption('niemand');
         await pagina.getByRole('button', { name: 'Toewijzen melding 2026-000003' }).click();
         const form = pagina.getByRole('form', { name: 'Melding 2026-000003 toewijzen' });
         await form.getByRole('combobox', { name: 'Consulent' }).selectOption('C-20');

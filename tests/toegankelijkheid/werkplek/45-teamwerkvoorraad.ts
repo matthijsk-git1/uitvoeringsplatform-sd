@@ -33,6 +33,14 @@ const toewijzen = (pagina: Page) => pagina.getByRole('form', { name: /^Melding [
 /** Het formulier onder de regel van de melding die al bij een consulent ligt. */
 const herverdelen = (pagina: Page) => pagina.getByRole('form', { name: /^Melding [0-9-]+ herverdelen$/ });
 
+/** Filtert op een team; achter de naam staat het aantal meldingen. */
+async function kiesTeam(pagina: Page, team: string): Promise<void> {
+  const keuzelijst = pagina.getByRole('combobox', { name: 'Team', exact: true });
+  const optie = keuzelijst.getByRole('option').filter({ hasText: teamnaam(team) });
+  await optie.waitFor({ state: 'attached' });
+  await keuzelijst.selectOption((await optie.getAttribute('value')) ?? '');
+}
+
 /** Kiest een consulent op naam (de testgegevens geven elk teamlid zijn synthetische naam). */
 async function kiesConsulent(formulier: Locator, naam: string): Promise<void> {
   const keuzelijst = formulier.getByRole('combobox', { name: 'Consulent' });
@@ -61,7 +69,7 @@ export const scherm: Scherm = {
       naam: 'teamwerkvoorraad, toegewezen en niet toegewezen',
       async zet(pagina) {
         await pagina.goto(url(`/team?peildatum=${PEILDATUM}`));
-        await pagina.getByRole('combobox', { name: 'Team', exact: true }).selectOption({ label: teamnaam(TEAM_NOORD) });
+        await kiesTeam(pagina, TEAM_NOORD);
         const tabel = pagina.getByRole('table', { name: /^Teamwerkvoorraad/ });
         await tabel.getByRole('cell', { name: await nummer(TOEGEWEZEN), exact: true }).waitFor();
         await tabel.getByRole('cell', { name: await nummer(NIET_TOEGEWEZEN), exact: true }).waitFor();
@@ -119,7 +127,7 @@ export const scherm: Scherm = {
       wie: 'consulent en teamleider',
       async zet(pagina) {
         await pagina.goto(url(`/team?peildatum=${PEILDATUM}`));
-        await pagina.getByRole('combobox', { name: 'Team', exact: true }).selectOption({ label: teamnaam(TEAM_WEST) });
+        await kiesTeam(pagina, TEAM_WEST);
         await pagina
           .getByRole('table', { name: /^Teamwerkvoorraad/ })
           .getByRole('cell', { name: await nummer(BIJ_WEST, beide.gemeente), exact: true })

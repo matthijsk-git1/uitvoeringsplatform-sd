@@ -3,13 +3,14 @@ import { jeugdteamleider } from '../../../apps/werkplek/src/voorbeelden/ik.ts';
 import { naarJelle } from '../../../apps/werkplek/src/voorbeelden/jeugd-toegewezen.ts';
 import {
   geenJeugdteams,
+  groteJeugdteams,
   jeugdteams,
   jeugdteamsMetEmailsignaal,
   jeugdteamZonderWerk,
 } from '../../../apps/werkplek/src/voorbeelden/jeugdteams.ts';
 import { type Antwoord, ok, type Scherm } from '../scherm.ts';
 
-// De teamwerkvoorraad van de jeugdteamleider (R-041 van jeugd): per Jeugdteam de aanvragen met hun stand en consulent,
+// De teamwerkvoorraad van de jeugdteamleider (R-041 van jeugd): de aanvragen van alle eigen Jeugdteams met hun termijn, stand en consulent,
 // zonder kind, ouder, voorziening of hulpvraag en zonder link. Toewijzen en herverdelen gaan met het formulier van de Wmo;
 // de eerste keer toewijzen vraagt geen reden.
 
@@ -52,7 +53,26 @@ export const scherm: Scherm = {
       beschrijving: 'Eén team: 2026-000042 in behandeling bij Jasmijn, 2026-000041 nog niet toegewezen',
       adres: '/',
       bff: { [TEAMS]: ok(jeugdteams) },
-      klaar: (pagina) => pagina.getByRole('table', { name: /^Aanvragen van Team Jeugd/ }),
+      klaar: (pagina) => pagina.getByRole('table', { name: /^Teamwerkvoorraad Jeugd/ }),
+    },
+    {
+      naam: 'lange-lijst',
+      beschrijving: 'Twee teams in één lijst, met zoeken, filters en vijftien regels per pagina',
+      adres: '/',
+      bff: { [TEAMS]: ok(groteJeugdteams) },
+      klaar: (pagina) => pagina.getByText('1 tot en met 15 van 20'),
+    },
+    {
+      naam: 'niet-toegewezen-buiten-selectie',
+      beschrijving:
+        'Toegewezen vanuit het filter Niet toegewezen: de aanvraag valt buiten de selectie, met de weg erheen',
+      adres: '/',
+      bff: { [TEAMS]: lijst, [TOEWIJZEN]: ok(naarJelle) },
+      async handeling(pagina) {
+        await pagina.getByRole('combobox', { name: 'Consulent' }).selectOption('niemand');
+        await wijsToe(pagina);
+      },
+      klaar: (pagina) => pagina.getByRole('button', { name: 'Toon 2026-000041 in de lijst' }),
     },
     {
       naam: 'email-niet-verstuurd',
@@ -134,7 +154,7 @@ export const scherm: Scherm = {
       beschrijving: 'Er liggen geen aanvragen bij het team',
       adres: '/',
       bff: { [TEAMS]: ok(jeugdteamZonderWerk) },
-      klaar: (pagina) => pagina.getByText('Er liggen geen aanvragen bij dit team.'),
+      klaar: (pagina) => pagina.getByText('Er liggen geen aanvragen bij jouw teams.'),
     },
     {
       naam: 'geen-team',

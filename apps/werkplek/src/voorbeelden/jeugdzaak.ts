@@ -16,6 +16,7 @@ export const jeugdzaak: Jeugdzaak = {
     uitleg:
       'De gemeente beslist uiterlijk op 5 april 2027: acht weken na de aanvraag van 8 februari 2027 (Algemene wet bestuursrecht, art. 4:13).',
   },
+  termijn: { status: 'ruim', resterendeDagen: 20 },
   stand: 'toegewezen',
   besluit: 'geen concept',
   taken: [],
@@ -125,6 +126,7 @@ const openDossier = (...openstaand: Jeugddossier['openstaand']): Jeugddossier =>
 /** Na het besluit, bij gezamenlijk gezag: twee taken die de consulent zelf afsluit. */
 export const jeugdzaakNaHetBesluit: Jeugdzaak = {
   ...jeugdzaakZonderBezwaar,
+  termijn: null,
   besluit: 'bekendgemaakt',
   taken: ['bevoegdheid veranderd', 'bekendmaking aan de andere ouder'],
   woonplaats: jeugdzaakMetWoonplaats.woonplaats,
@@ -155,6 +157,7 @@ const metToewijzing = (
   dossier: Jeugddossier = openDossier('open taak'),
 ): Jeugdzaak => ({
   ...jeugdzaakMetWoonplaats,
+  termijn: null,
   besluit: 'bekendgemaakt',
   taken,
   toewijzing: {
@@ -313,6 +316,7 @@ const geslotenDossier: Jeugddossier = {
 };
 const gesloten = (zaak: Jeugdzaak, dossier: Jeugddossier = geslotenDossier): Jeugdzaak => ({
   ...zaak,
+  termijn: null,
   stand: 'gesloten',
   dossier,
 });

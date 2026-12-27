@@ -92,11 +92,16 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     (ADR-0015, aanvulling 2026-12-22).
   - Wachten op de andere ouder (R-040) of op een document schort de termijn niet vanzelf op. De termijn blijft
     zichtbaar.
+  - De werkvoorraad, de teamlijst en de aanvraag tonen een **termijnstatus**, uit de resterende kalenderdagen tot de uiterste beslisdatum: `ruim`
+    (meer dan 14), `let op` (1 tot en met 14), `vandaag` (0) of `verstreken` (minder dan 0). Dat zijn de grenzen van R-002 van wmo-melding. [P]
+    (AUD-068, akkoord 2026-12-26) Ze zijn een voorstel en worden later per gemeente instelbaar.
+  - Zonder lopende termijn is er geen termijnstatus: na het bekendmaken (R-043), na het intrekken (R-049), bij een gesloten dossier (R-046), en
+    als de uiterste beslisdatum onbekend is. [P]
 - Open vragen:
   - [Q] Een verordening kan een kortere termijn stellen. De fictieve gemeenten hebben geen verordening jeugdhulp.
   - [Q] Uitstel melden (B-007 art. 4:14 lid 3) en opschorten (4:15) zijn niet gebouwd.
-- Concept-cases: V-J1, V-J2.
-- Code: `apps/api/src/jeugd/domain/beslistermijn.ts`, op de gedeelde kalender in `apps/api/src/kalender/` (J3).
+- Golden cases: GC-253. Concept-cases: V-J1, V-J2.
+- Code: `apps/api/src/jeugd/domain/beslistermijn.ts` en `termijnstatus.ts`, op de gedeelde kalender in `apps/api/src/kalender/` (J3).
 
 ## R-039 De bevoegdheid om voor een kind te handelen
 
@@ -235,7 +240,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     toegang tot Jeugd, en een Jeugdrol niet tot de Wmo. Een medewerker mag rollen van beide hebben.
   - Een team hoort bij één domein. Een aanvraag jeugdhulp komt alleen bij een Jeugdteam.
   - De jeugdteamleider ziet van de aanvragen van het eigen team vaste velden zonder inhoud: nummer, datum van ontvangst, uiterste
-    beslisdatum, stand en consulent. Hij wijst toe, en herverdeelt met een reden. [P] De eerste keer toewijzen vraagt geen reden:
+    beslisdatum met de termijnstatus (R-038), stand en consulent. Hij wijst toe, en herverdeelt met een reden. [P] De eerste keer toewijzen vraagt geen reden:
     er is dan niemand om de aanvraag van over te nemen. De redenen zijn die van R-010.
   - Hij draagt een aanvraag ook over aan een ander Jeugdteam met een teamleider, altijd met een reden [P] (AUD-017, akkoord 2026-12-24;
     ADR-0027, aanvulling 2026-12-25). De regels zijn die van R-010 van wmo-melding: daarna is ze `nog niet toegewezen`, en het oude team kan er

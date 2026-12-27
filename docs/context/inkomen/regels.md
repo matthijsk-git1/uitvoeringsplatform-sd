@@ -101,6 +101,8 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - De inwoner krijgt een brief met wat er nodig is, tot en met wanneer, dat de termijn stilstaat en wat er kan gebeuren als een stuk niet komt. Stemde hij in met berichten via het portaal
     (B-007 art. 2:8 [F]), dan staat ze daar en krijgt hij een e-mail als hij een adres opgaf. Anders stuurt de consulent haar per post [P].
   - De inwoner stuurt een stuk via het portaal, of de consulent legt vast dat het per post of aan de balie kwam, met de dag. Een stuk van vóór de vraag telt niet als antwoord [P].
+    - Eén uitzondering: had de gemeente het besluit van de Raad al toen ze erom vroeg, en legt de consulent dat daarna vast, dan telt het wel, en heeft de termijn daarvoor niet stilgestaan. De
+      inwoner hoeft niet nog eens te sturen wat de gemeente al heeft [P].
   - Is een ander stuk dan het besluit van de Raad niet op tijd, dan kan de gemeente besluiten de aanvraag niet te behandelen (B-007 art. 4:5 [F]). Dat is een besluit van een mens (stap I6).
   - Een nee vraagt altijd een toelichting. Elke keer opslaan is een nieuwe versie; onvolledig mag [P].
   - Is er te laat aangevraagd (R-064), dan komt er na vraag 3 een vraag bij: vragen de omstandigheden toch een uitzondering? Ook daar hoort altijd een toelichting bij [P].

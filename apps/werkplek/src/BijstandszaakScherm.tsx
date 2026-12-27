@@ -10,10 +10,10 @@ import { useCallback, useEffect, useState } from 'react';
 import { BijstandStukken } from './BijstandStukken';
 import { Schermkop } from './Schermkop';
 import { bijstandsdocumentAdres, type Bijstandszaak, haalBijstandszaak, pakBijstandsaanvraagOp } from './bff/inkomen';
-import { bestandInWoorden, dagVan } from './documentweergave';
+import { Documentenlijst } from './BijstandDocumentenlijst';
 import { useFocusNa } from './focus-na';
 import { datum, maand } from './opmaak';
-import { besluitUiterlijk, BUITEN_DE_ROUTE, DOCUMENTTEKST, LEEFVORMTEKST } from './opmaak-bijstand';
+import { besluitUiterlijk, BUITEN_DE_ROUTE, LEEFVORMTEKST, werkstand } from './opmaak-bijstand';
 import './zaak.css';
 import './bijstand.css';
 
@@ -57,6 +57,7 @@ export function BijstandszaakScherm({ id }: { id: string }) {
   }
 
   const zaak = stand.soort === 'gevonden' ? stand.zaak : undefined;
+  const besloten = zaak?.besluit === 'bekendgemaakt';
   return (
     <div className="zaak bijstand">
       <Link href="/bijstand">Terug naar de werkvoorraad</Link>
@@ -66,7 +67,7 @@ export function BijstandszaakScherm({ id }: { id: string }) {
           <dl>
             <dt className="uitvoeringsplatform-verborgen">Stand</dt>
             <dd>
-              <DataBadge>{zaak.stand}</DataBadge>
+              <DataBadge>{werkstand(zaak)}</DataBadge>
             </dd>
           </dl>
         )}
@@ -110,10 +111,16 @@ export function BijstandszaakScherm({ id }: { id: string }) {
                   <dd>eigen bijdrage bij een toevoeging</dd>
                   <dt>Ontvangen op</dt>
                   <dd>{datum(zaak.datumVanOntvangst)}</dd>
-                  <dt>Besluit uiterlijk</dt>
-                  <dd>{besluitUiterlijk(zaak.beslissing)}</dd>
+                  {!besloten && (
+                    <>
+                      <dt>Besluit uiterlijk</dt>
+                      <dd>{besluitUiterlijk(zaak.beslissing)}</dd>
+                    </>
+                  )}
                 </dl>
-                <p className="uitvoeringsplatform-uitleg">{zaak.beslissing.uitleg}</p>
+                <p className="uitvoeringsplatform-uitleg">
+                  {besloten ? 'Het besluit is bekendgemaakt.' : zaak.beslissing.uitleg}
+                </p>
               </Kaart>
               {zaak.stand === 'in behandeling' && <Behandelen zaak={zaak} />}
               <BijstandStukken
@@ -150,7 +157,17 @@ export function BuitenDeRoute({ zaak: { buitenDeRoute } }: { zaak: Pick<Bijstand
   );
 }
 
-function Behandelen({ zaak: { id, buitenDeRoute } }: { zaak: Bijstandszaak }) {
+/** Wat de consulent nu met het besluit doet (R-068). */
+const BESLUITTEKST: Readonly<Record<Bijstandszaak['besluit'], string>> = {
+  'geen concept': 'Het voorstel, je motivering en de brief.',
+  concept: 'Er is een concept. Bied het aan als het af is.',
+  'wacht op vaststellen': 'Aangeboden. Een ander stelt het vast.',
+  teruggestuurd: 'Teruggestuurd. Lees waarom en bied het opnieuw aan.',
+  'vastgesteld, nog te versturen': 'Vastgesteld. Stuur de brief per post.',
+  bekendgemaakt: 'Bekendgemaakt. Lees de brief.',
+};
+
+function Behandelen({ zaak: { id, buitenDeRoute, besluit } }: { zaak: Bijstandszaak }) {
   const adres = `/bijstand/aanvragen/${encodeURIComponent(id)}`;
   return (
     <Kaart variant="overzicht" titel="Behandelen">
@@ -164,10 +181,16 @@ function Behandelen({ zaak: { id, buitenDeRoute } }: { zaak: Bijstandszaak }) {
           </span>
         </li>
         {buitenDeRoute.length === 0 && (
-          <li>
-            <Link href={`${adres}/berekening`}>Berekening</Link>
-            <span>Als alle vragen met ja zijn beantwoord.</span>
-          </li>
+          <>
+            <li>
+              <Link href={`${adres}/berekening`}>Berekening</Link>
+              <span>Als alle vragen met ja zijn beantwoord.</span>
+            </li>
+            <li>
+              <Link href={`${adres}/besluit`}>Besluit</Link>
+              <span>{BESLUITTEKST[besluit]}</span>
+            </li>
+          </>
         )}
       </ul>
     </Kaart>
@@ -202,23 +225,7 @@ function Documenten({ zaak: { id, documenten } }: { zaak: Bijstandszaak }) {
       {documenten.length === 0 ? (
         <Paragraph>De inwoner heeft nog geen documenten toegevoegd.</Paragraph>
       ) : (
-        <>
-          <p className="uitvoeringsplatform-uitleg">
-            Een document opent niet in de werkplek: de browser slaat het op. Elke keer ophalen komt in de audittrail.
-          </p>
-          <ul className="zaak__links">
-            {documenten.map((d) => (
-              <li key={d.id}>
-                <Link href={bijstandsdocumentAdres(id, d.id)} download>
-                  {DOCUMENTTEKST[d.soort]}
-                </Link>
-                <span>
-                  Ontvangen op {dagVan(d.toegevoegdOp)}. {bestandInWoorden(d)}.
-                </span>
-              </li>
-            ))}
-          </ul>
-        </>
+        <Documentenlijst documenten={documenten} adres={(document) => bijstandsdocumentAdres(id, document)} />
       )}
     </Kaart>
   );

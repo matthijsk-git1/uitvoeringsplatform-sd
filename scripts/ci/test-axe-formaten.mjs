@@ -4,7 +4,7 @@
 // controleerde niets de smalle breedte meer (WCAG 1.4.10, AUD-058) en bleef alles groen (LES-0003).
 import { deepStrictEqual, ok, strictEqual } from 'node:assert';
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { formatenVoor } from '../../tests/toegankelijkheid/formaten.ts';
 
@@ -48,3 +48,11 @@ ok(
   'de omgevingstest controleert de werkplek niet meer met axe',
 );
 console.log('ok: alleen het cluster slaat de smalle breedte over; de omgevingstest controleert beide');
+
+// Axe draait ook tegen het cluster. Daar is de API van buiten niet bereikbaar en is er geen testclient (dreigingsmodel M2): testgegevens gaan via de
+// database of de browser.
+const viaDeApi = readdirSync(`${root}/tests/toegankelijkheid`, { recursive: true, encoding: 'utf8' }).filter(
+  (naam) => naam.endsWith('.ts') && /ViaDeApi\b/.test(readFileSync(`${root}/tests/toegankelijkheid/${naam}`, 'utf8')),
+);
+deepStrictEqual(viaDeApi, [], 'de toegankelijkheidscheck gebruikt de API rechtstreeks; dat kan in het cluster niet');
+console.log('ok: axe zet testgegevens klaar zonder de API rechtstreeks, dus ook in het cluster');

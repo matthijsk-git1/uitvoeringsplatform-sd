@@ -20,6 +20,7 @@ export const bijstandswerkvoorraad: Bijstandswerkvoorraad = [
     },
     stand: 'in behandeling',
     buitenDeRoute: [],
+    besluit: 'geen concept',
   },
   {
     id: 'IA-1',
@@ -33,6 +34,7 @@ export const bijstandswerkvoorraad: Bijstandswerkvoorraad = [
     },
     stand: 'toegewezen',
     buitenDeRoute: ['niet alleenstaand'],
+    besluit: 'geen concept',
   },
   {
     id: 'IA-3',
@@ -46,7 +48,27 @@ export const bijstandswerkvoorraad: Bijstandswerkvoorraad = [
     },
     stand: 'in behandeling',
     buitenDeRoute: [],
+    besluit: 'geen concept',
   },
+];
+
+/** Hoe het met het besluit staat (R-068): teruggestuurd, nog te versturen en bekendgemaakt. */
+export const werkvoorraadMetBesluiten: Bijstandswerkvoorraad = [
+  ...bijstandswerkvoorraad.slice(0, 1).map((a) => ({ ...a, besluit: 'teruggestuurd' as const })),
+  ...bijstandswerkvoorraad.slice(1, 2).map((a) => ({
+    ...a,
+    stand: 'in behandeling' as const,
+    buitenDeRoute: [],
+    besluit: 'wacht op vaststellen' as const,
+  })),
+  ...bijstandswerkvoorraad.slice(1, 2).map((a) => ({
+    ...a,
+    id: 'IA-4',
+    zaaknummer: '2027-000003',
+    stand: 'in behandeling' as const,
+    buitenDeRoute: [],
+    besluit: 'bekendgemaakt' as const,
+  })),
 ];
 
 export const legeBijstandswerkvoorraad: Bijstandswerkvoorraad = [];

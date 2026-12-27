@@ -32,6 +32,13 @@ export function leesId(waarde: unknown): string {
   return id.data;
 }
 
+/** Zonder de waarde: die kan een bedrag of een kenmerk zijn (R-072). */
+export function lees<T>(schema: z.ZodType<T>, body: unknown): T {
+  const invoer = schema.safeParse(body);
+  if (!invoer.success) throw new BadRequestException('Ongeldig verzoek');
+  return invoer.data;
+}
+
 const metReden = (Soort: new (antwoord: object | string) => HttpException, fout: Error & { readonly reden: string }) =>
   new Soort({ ...(new Soort(fout.message).getResponse() as object), reden: fout.reden });
 

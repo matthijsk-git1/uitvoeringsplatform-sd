@@ -153,3 +153,16 @@ is dat meer dan de toekenning. Twee mensen die tegelijk vaststellen, geven één
 - [P] Bij `vermogen` staat eerst of het boven de vermogensgrens ligt: ja of nee, met de grens die is getoond. Alleen bij ja komt er een bedrag bij. Onder de grens verandert het
   bedrag de uitkomst niet, en dan is het niet nodig (B-020 art. 5 lid 1 onder c [F]). Blijkt een getoonde grens later te hoog, dan vraagt de consulent het opnieuw.
 - [F] Op J10 is een uitspraak gevonden over de andere grond van art. 58 lid 2 onder f (B-093). Ze wijst in de richting van dit ADR, maar beslist onze grond niet. J10 blijft open.
+
+## Aanvulling 2026-12-26: een aanvraag niet behandelen
+
+- Besloten door Matthijs op 2026-12-26 (kaart: "Ja, allebei"), met het akkoord op de wijziging van het datamodel die erbij hoort.
+- [F] Heeft de inwoner een termijn gekregen om de aanvraag aan te vullen en gebruikt hij die niet, dan kan de gemeente besluiten de aanvraag niet te behandelen (B-007 art. 4:5 lid 1 onder c). Ze maakt dat
+  bekend binnen vier weken nadat de termijn ongebruikt voorbij is (lid 4).
+- [P] **Er komt een vijfde soort besluit: `niet behandelen`**, in dezelfde reeks, met een eigen kenmerk en langs dezelfde twee mensen. Het noemt welke gevraagde stukken ontbreken. Het heeft geen
+  bedrag en geen berekening, en een beoordeling is niet nodig. De database eist dat elke soort precies haar eigen velden heeft (migratie 0101).
+- [P] De consulent kiest het. Het systeem stelt het niet voor: het is een bevoegdheid en geen plicht, en gewoon beslissen blijft kunnen.
+- [P] Dat de Raad nog niet besliste, is nooit een reden (V-I25, punt 4). Daar kan de inwoner niets aan doen.
+- [P] De vier weken zijn 28 dagen zonder verlenging. [Q] J16, jurist: of de termijn doorschuift bij een weekend of feestdag. Zo ja, dan is het systeem nu te streng, en nooit te ruim.
+- Alternatief: zo'n aanvraag afwijzen. Niet gekozen: een afwijzing gaat over de aanvraag zelf, en vraagt dus een beoordeling die er niet is.
+- Concept-case V-I28.

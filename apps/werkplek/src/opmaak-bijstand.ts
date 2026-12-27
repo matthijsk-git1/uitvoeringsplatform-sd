@@ -1,4 +1,6 @@
-import type { Aanvulling, Beslissing, Bijstandszaak, Documentsoort } from './bff/inkomen';
+import { toonBedrag } from '@uitvoeringsplatform/design-system/bedrag';
+import type { Afwijzingsgrond, Bijstandsbesluittekst } from './bff/bijstandsbesluit';
+import type { Aanvulling, Beslissing, Bijstandswerkvoorraad, Bijstandszaak, Documentsoort } from './bff/inkomen';
 import { datum } from './opmaak';
 
 // Bijzondere bijstand in woorden (R-061 tot en met R-063 van inkomen). De regels en de datums komen uit de API; hier alleen hoe de consulent ze leest.
@@ -6,6 +8,13 @@ import { datum } from './opmaak';
 /** Zolang de gemeente op stukken wacht, staat de termijn stil en is de laatste dag nog niet bekend (R-061). */
 export const besluitUiterlijk = ({ einddatum, staatStil }: Beslissing): string =>
   staatStil ? 'staat stil, wacht op stukken' : datum(einddatum);
+
+/** Voor niet behandelen telt de vroegste dag: het einde van de beslistermijn, of vier weken na de laatste dag voor de stukken (R-063 en R-068). */
+export const isEerderBekend = (beslissing: Beslissing, bekendTotEnMet: string | null): bekendTotEnMet is string =>
+  bekendTotEnMet !== null && bekendTotEnMet < beslissing.einddatum;
+
+export const voorstelUiterlijk = (beslissing: Beslissing, bekendTotEnMet: string | null): string =>
+  isEerderBekend(beslissing, bekendTotEnMet) ? datum(bekendTotEnMet) : besluitUiterlijk(beslissing);
 
 export const LEEFVORMTEKST: Readonly<Record<Bijstandszaak['antwoorden']['leefvorm'], string>> = {
   alleen: 'woont alleen',
@@ -34,3 +43,39 @@ export function aanvulstand({ stand, uiterlijk }: Pick<Aanvulling, 'stand' | 'ui
   if (stand === 'wacht') return `De inwoner kan de stukken sturen tot en met ${datum(uiterlijk)}.`;
   return `De inwoner kon de stukken sturen tot en met ${datum(uiterlijk)}. Nog niet alles is binnen.`;
 }
+
+/** Waarom de gemeente afwijst (R-068), voor de medewerker; wat de inwoner leest, komt uit de API. */
+const AFWIJZING: Readonly<Record<Afwijzingsgrond, string>> = {
+  kosten: 'de inwoner heeft deze kosten niet',
+  noodzaak: 'de kosten zijn niet noodzakelijk',
+  omstandigheden: 'de kosten komen niet voort uit bijzondere omstandigheden',
+  'te laat': 'de aanvraag was te laat, en de omstandigheden vragen geen uitzondering',
+  draagkracht: 'de inwoner kan de kosten volgens de berekening zelf betalen',
+  drempelbedrag: 'de kosten komen niet boven het drempelbedrag uit',
+};
+
+export function besluitInWoorden(kern: Bijstandsbesluittekst['kern']): string {
+  switch (kern.soort) {
+    case 'toekenning':
+      return `Toekennen: ${toonBedrag(kern.bedrag)}`;
+    case 'afwijzing':
+      return `Afwijzen: ${AFWIJZING[kern.grond]}`;
+    case 'niet behandelen':
+      return `Niet behandelen: ${ontbrekend(kern.stukken)}`;
+  }
+}
+
+/** Welke gevraagde stukken er niet zijn. */
+export const ontbrekend = (stukken: readonly Documentsoort[]): string =>
+  `${stukken.join(' en ')} ${stukken.length === 1 ? 'ontbreekt' : 'ontbreken'}`;
+
+/** De stand van de aanvraag, tot er een besluit in voorbereiding is: dan die van het besluit. */
+export const werkstand = ({ stand, besluit }: Pick<Bijstandswerkvoorraad[number], 'stand' | 'besluit'>): string =>
+  ({
+    'geen concept': stand,
+    concept: 'besluit in concept',
+    'wacht op vaststellen': 'besluit wacht op vaststellen',
+    teruggestuurd: 'besluit teruggestuurd',
+    'vastgesteld, nog te versturen': 'besluit nog te versturen',
+    bekendgemaakt: 'besluit bekendgemaakt',
+  })[besluit];

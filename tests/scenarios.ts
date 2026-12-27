@@ -266,6 +266,12 @@ export const UITGEVOERD: readonly string[] = [
   'De gemeente vraagt om stukken die ontbreken',
   'Een gevraagd stuk dat de inwoner stuurt, is er meteen voor de consulent',
   'Een consulent van de Wmo ziet niets van de aanvraag bijzondere bijstand',
+  // bijzondere-bijstand-besluiten.feature (R-068 van inkomen; ADR-0047)
+  'Een besluit over bijzondere bijstand vaststellen en bekendmaken',
+  'Een besluit over bijzondere bijstand per post',
+  'Een voorstel voor bijzondere bijstand terugsturen naar de consulent',
+  'Een aanvraag voor bijzondere bijstand niet behandelen omdat een stuk uitbleef',
+  'De consulent stelt het eigen voorstel voor bijzondere bijstand niet vast',
 ];
 
 export const UITGESTELD: Readonly<Record<string, string>> = {};
@@ -420,6 +426,15 @@ export const ALLEEN_VIA_DE_API: Readonly<Record<string, string>> = {
     'een stuk toevoegen loopt al via de browser; hoe het bij de consulent staat, toetsen de componenttest en het schermenboek (R-063 van inkomen)',
   'Een consulent van de Wmo ziet niets van de aanvraag bijzondere bijstand':
     'de werkplek biedt hem het scherm niet aan; dat toetst de componenttest, en de weigering van de API alleen de API-run (R-072 van inkomen)',
+  // bijzondere-bijstand-besluiten.feature. Via de browser loopt "Een besluit over bijzondere bijstand vaststellen en bekendmaken" (werkplek en portaal).
+  'Een besluit over bijzondere bijstand per post':
+    'de verzending vastleggen toetsen de componenttest, axe en het schermenboek (R-068 van inkomen, ADR-0021)',
+  'Een voorstel voor bijzondere bijstand terugsturen naar de consulent':
+    'terugsturen en de reden lezen toetsen de componenttesten en het schermenboek (R-068 van inkomen, ADR-0021)',
+  'Een aanvraag voor bijzondere bijstand niet behandelen omdat een stuk uitbleef':
+    'de keuze en de brief toetsen de componenttesten, axe en het schermenboek (R-063 en R-068 van inkomen, ADR-0021)',
+  'De consulent stelt het eigen voorstel voor bijzondere bijstand niet vast':
+    'de werkplek biedt een consulent dat scherm niet aan; de weigering van de API toetst alleen de API-run (R-068 van inkomen)',
   // bewaren-en-vernietigen.feature. Via de browser lopen "Een melding die nog loopt, heeft geen categorie" (werkplek),
   // "De inwoner ziet hoe lang de gemeente bewaart" (portaal) en "De teamleider geeft akkoord" (werkplek).
   'De consulent ziet bij de zaak hoe lang ze bewaard wordt': KAART_BEWAREN_IN_GEEN_CATEGORIE,
@@ -551,6 +566,8 @@ export const IN_HET_CLUSTER: readonly string[] = [
   'Het besluit van de Raad voor Rechtsbijstand komt later',
   // bijzondere-bijstand-behandelen.feature: verdelen, oppakken en om stukken vragen als de databaserol van Inkomen, met het bericht in het portaal.
   'De gemeente vraagt om stukken die ontbreken',
+  // bijzondere-bijstand-besluiten.feature: vaststellen en bekendmaken als de databaserol van Inkomen, met het besluit in het portaal.
+  'Een besluit over bijzondere bijstand vaststellen en bekendmaken',
   // afwezigheid.feature: de app-rol schrijft in een tabel waar ze tot migratie 0076 alleen in las.
   'Een consulent die de teamleider afwezig meldt, krijgt geen nieuwe melding',
   // ander-team.feature: de toewijzing gaat eraf en het team verandert, als de app-rol.

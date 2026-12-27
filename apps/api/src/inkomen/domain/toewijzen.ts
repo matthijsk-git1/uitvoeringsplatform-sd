@@ -49,11 +49,16 @@ export function toetsToewijzing(huidig: string | null, invoer: Toewijsinvoer): T
 interface MetBeslisdatum {
   readonly id: string;
   readonly beslissing: { readonly einddatum: string };
+  /** Bij niet behandelen: de laatste dag om het besluit bekend te maken (R-063). */
+  readonly bekendTotEnMet?: string | null | undefined;
 }
+
+const uiterlijkBesloten = ({ beslissing: { einddatum }, bekendTotEnMet }: MetBeslisdatum): string =>
+  bekendTotEnMet != null && bekendTotEnMet < einddatum ? bekendTotEnMet : einddatum;
 
 /** De volgorde van een werkvoorraad: wat het eerst besloten moet zijn bovenaan. */
 export function opBeslisdatum(a: MetBeslisdatum, b: MetBeslisdatum): number {
-  const [x, y] = [a.beslissing.einddatum, b.beslissing.einddatum];
+  const [x, y] = [uiterlijkBesloten(a), uiterlijkBesloten(b)];
   if (x !== y) return x < y ? -1 : 1;
   return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
 }

@@ -189,3 +189,14 @@ Concept-case V-I22, tegen een echte database: twee aanvragen in één periode, e
 - Elke rij geeft een regel in de geschiedenis van de inrichting en in de audit (ADR-0051), met de naam en de begindatum en zonder het bedrag.
 - [P] De drie landelijke bedragen gelden in het bestand tot en met 2027-06-30. B-076 noemt geen einddatum. Ook wat dan niet verandert, krijgt een nieuwe rij (optie 3A).
 - Nog niet gebouwd: de bedragen en het beleid op het scherm Inrichting van de beheerder. Dat komt bij de stap die ermee rekent (I5).
+
+## Aanvulling 2026-12-26 (derde): wie de berekeningen narekent (stap I6)
+
+- Besloten door Matthijs op 2026-12-26 (kaart: "Ja, allebei").
+- Het controlecommando uit "De berekening" heet `narekenen`. Het draait als systeemactor `narekenaar`, met een eigen doel `berekeningen narekenen`. Geen medewerker en geen beheerder heeft dat doel, en de
+  systeemactor heeft geen ander doel van Inkomen.
+- [P] Het gebruikt de databaserol `inkomen_<gemeente>` en niet de beheerrol: die rol kan een berekening lezen en een auditregel toevoegen, en een berekening niet wijzigen (ADR-0050).
+- [P] Elke ronde schrijft één auditregel met de naam van de gemeente, omdat het commando alles leest. Elke berekening die op het scherm komt, krijgt er een eigen regel bij. Er staat nergens een bedrag.
+- [P] Een berekening waarvan de regelversie niet meer in de code staat, telt als verschil.
+- [P] Het commando meldt alleen. Wat er met een verschil moet gebeuren, beslist een mens.
+- In de pipeline toetsen `nareken-opdracht.test.ts` en `inkomenswerk.integratie.test.ts` het op testgegevens, ook met een oude versie die met opzet is veranderd.

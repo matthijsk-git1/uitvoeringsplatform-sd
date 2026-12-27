@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
-import { type Aanvulling, aanvulfout, beslissingOver, type OntvangenStuk, standVanDeAanvulling } from './aanvulling.js';
+import {
+  type Aanvulling,
+  aanvulfout,
+  beslissingOver,
+  nietBehandelenOp,
+  type OntvangenStuk,
+  standVanDeAanvulling,
+} from './aanvulling.js';
 import type { Inkomensdocumentsoort } from './document.js';
 
 // R-061 en R-063 (docs/context/inkomen/regels.md). De datums van V-I25: aangevraagd op 25 januari, gevraagd op 27 januari.
@@ -136,5 +143,38 @@ describe('om aanvulling vragen (R-063)', () => {
     [[RAAD], '2027-03-25', 'uiterste dag te ver weg'],
   ] as const)('%j uiterlijk op %s: %s', (stukken, uiterlijk, fout) => {
     expect(aanvulfout({ stukken, uiterlijk: dag(uiterlijk) }, vandaag)).toBe(fout);
+  });
+});
+
+describe('V-I28: wanneer de gemeente kan besluiten niet te behandelen (B-007 art. 4:5)', () => {
+  const NOTA = 'nota van de advocaat';
+  const kan = (aanvulling: Aanvulling | undefined, op: string) => nietBehandelenOp(aanvulling, dag(op));
+
+  it('na de laatste dag om aan te vullen, en vier weken lang', () => {
+    const wacht = gevraagd([RAAD, INKOMEN]);
+    expect(kan(wacht, '2027-02-11')).toEqual({
+      stukken: [INKOMEN],
+      gevraagdOp: '2027-01-27',
+      uiterlijk: '2027-02-10',
+      bekendTotEnMet: '2027-03-10',
+    });
+    expect(kan(wacht, '2027-03-10')).not.toBeNull();
+    expect([kan(wacht, '2027-02-10'), kan(wacht, '2027-03-11'), kan(undefined, '2027-02-11')]).toEqual([
+      null,
+      null,
+      null,
+    ]);
+  });
+
+  it('V-I25: nooit omdat het besluit van de Raad er niet is', () => {
+    expect(kan(gevraagd([RAAD]), '2027-02-11')).toBeNull();
+    expect(kan(gevraagd([RAAD, INKOMEN], [stuk(INKOMEN, '2027-02-04')]), '2027-02-11')).toBeNull();
+  });
+
+  it('een stuk dat er is telt mee, ook als het te laat kwam', () => {
+    const deels = gevraagd([INKOMEN, NOTA], [stuk(INKOMEN, '2027-02-20')]);
+    expect(kan(deels, '2027-02-19')?.stukken).toEqual([INKOMEN, NOTA]);
+    expect(kan(deels, '2027-02-20')?.stukken).toEqual([NOTA]);
+    expect(kan(gevraagd([INKOMEN], [stuk(INKOMEN, '2027-02-20')]), '2027-02-22')).toBeNull();
   });
 });

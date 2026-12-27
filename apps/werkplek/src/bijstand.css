@@ -17,3 +17,14 @@
   padding-block-start: 1rem;
   border-block-start: 1px solid var(--uitvoeringsplatform-color-rand);
 }
+
+/* De brief zoals ze wordt: op het scherm hetzelfde vlak als de vastgestelde brief, maar niet af te drukken als brief. */
+.bijstand__concept {
+  padding: 1.5rem;
+  border: 1px dashed var(--uitvoeringsplatform-color-rand);
+}
+
+.bijstand__concept > * + *,
+.bijstand .besluitbrief > * + * {
+  margin-block-start: 0.75rem;
+}

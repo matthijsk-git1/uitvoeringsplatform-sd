@@ -43,7 +43,7 @@ const ONDERDELEN = [...VRAGEN, 'uitzondering'] as const;
 export type Onderdeel = (typeof ONDERDELEN)[number];
 
 const antwoordSchema = z.object({ antwoord: z.enum(ANTWOORDEN).nullable(), toelichting: z.string() }).strict();
-const antwoordenSchema = z
+export const antwoordenSchema = z
   .object({
     kosten: antwoordSchema,
     noodzaak: antwoordSchema,

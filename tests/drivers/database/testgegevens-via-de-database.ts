@@ -34,7 +34,7 @@ import {
   type ZaakUitHetVerleden,
 } from '../../dsl/poorten.ts';
 import { gebruikerId, herstelRollen, voegRolToe } from '../api/aanmelden.ts';
-import { bsnVan, ONBEKEND_BSN } from '../bsn.ts';
+import { brpGegevensBij, bsnVan, ONBEKEND_BSN } from '../bsn.ts';
 import {
   eigenAdres,
   apiId,
@@ -88,7 +88,13 @@ interface Schema {
   verdeelregel_wijk: { regel: string; versie: number; wijkcode: string; consulent: string };
   /** Zonder domein is een team van de Wmo (migratie 0044, ADR-0042). */
   team: { id: string; naam: string; domein?: string };
-  gemeente_instelling: { jeugdteam: string | null; inkomensteam: string | null };
+  gemeente_instelling: {
+    jeugdteam: string | null;
+    inkomensteam: string | null;
+    /** Wie besluiten van Inkomen ondertekent (R-068 van inkomen, migratie 0096). */
+    inkomen_functie: string | null;
+    inkomen_mandaatbesluit: string | null;
+  };
   /** De bedragen van Inkomen (ADR-0048, migratie 0088). */
   parameter: {
     id: Generated<number>;
@@ -841,7 +847,7 @@ export async function kenInwonerAlsTestgegeven(gemeente: string, bsn: string): P
       await trx.insertInto('herkomst').values({ id: herkomst, soort: 'brp' }).execute();
       await trx
         .insertInto('persoon')
-        .values({ id: randomUUID(), bsn, bsn_herkomst: herkomst, gegevens_herkomst: herkomst })
+        .values({ id: randomUUID(), bsn, bsn_herkomst: herkomst, ...brpGegevensBij(bsn), gegevens_herkomst: herkomst })
         .execute();
     });
 }
@@ -1198,7 +1204,7 @@ export class BeheerTestgegevensViaDeDatabase extends BeheerTestgegevens {
           persoon = randomUUID();
           await trx
             .insertInto('persoon')
-            .values({ id: persoon, bsn, bsn_herkomst: herkomst, gegevens_herkomst: herkomst })
+            .values({ id: persoon, bsn, bsn_herkomst: herkomst, ...brpGegevensBij(bsn), gegevens_herkomst: herkomst })
             .execute();
         }
         await trx

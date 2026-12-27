@@ -60,6 +60,7 @@ export const GEEN_ZAAK = [
   'inkomensberekening',
   'inkomensbesluit',
   'inkomensdraagkracht',
+  'inkomensbetaling',
   'persoon',
   'kennisgeving',
   'contactmoment',

@@ -18,6 +18,7 @@ import {
 } from './bijstand-behandelen.js';
 import { DraagkrachtVeranderd, InkomensinvoerGeweigerd, InkomensstandPastNiet } from './bijstand-beoordelen.js';
 import { DRAAGKRACHT } from './bijstand-berekenen.js';
+import { BETALING, zetBetalingKlaar } from './bijstand-betalen.js';
 import { type Werkuitkomst, werkOnderLock } from './eigen-aanvraag.js';
 import {
   BESLUIT,
@@ -51,6 +52,8 @@ export interface BijstandsbesluitInDeLijst {
   readonly zaaknummer: string;
   readonly datumVanOntvangst: Kalenderdatum;
   readonly beslissing: Beslissing;
+  /** Bij niet behandelen: de laatste dag om het besluit bekend te maken (B-007 art. 4:5 lid 4). Anders null. */
+  readonly bekendTotEnMet: Kalenderdatum | null;
 }
 
 export const BIJSTANDSBESLUIT_IN_DE_LIJST_VELDEN = [
@@ -58,6 +61,7 @@ export const BIJSTANDSBESLUIT_IN_DE_LIJST_VELDEN = [
   'zaaknummer',
   'datumVanOntvangst',
   'beslissing',
+  'bekendTotEnMet',
 ] as const satisfies readonly (keyof BijstandsbesluitInDeLijst)[];
 
 /** Wat de besluitvormer nodig heeft om het besluit te beoordelen. Nooit een BSN of een rekeningnummer. */
@@ -114,7 +118,7 @@ export class Bijstandsbesluiten {
     private readonly nu: () => string,
     /** Welke versie van het programma draait; komt bij het besluit te staan (AUD-073). */
     private readonly programmaversie: string,
-    /** Willekeurig: het ID van het bericht staat in de link van de mail. */
+    /** Een willekeurige UUID: het ID van het bericht staat in de link van de mail, en het kenmerk van een betaling is niet te raden. */
     private readonly nieuwId: () => string,
   ) {}
 
@@ -124,8 +128,8 @@ export class Bijstandsbesluiten {
     return this.transacties.binnen(besluitvormer.gemeente, async (opslag) => {
       const regels: BijstandsbesluitInDeLijst[] = [];
       for (const aanvraag of await opslag.aanvragenMetAanbieding(EERSTE_BESLUIT)) {
-        const { stand } = await leesBesluit(opslag, aanvraag, this.#vandaag());
-        if (stand === 'wacht op vaststellen') regels.push(await this.#regelVan(opslag, aanvraag));
+        const overzicht = await leesBesluit(opslag, aanvraag, this.#vandaag());
+        if (overzicht.stand === 'wacht op vaststellen') regels.push(await this.#regelVan(opslag, aanvraag, overzicht));
       }
       regels.sort(opBeslisdatum);
       for (const { id } of regels) await opslag.schrijfAudit(this.#regel(besluitvormer, 'raadplegen', id));
@@ -138,7 +142,7 @@ export class Bijstandsbesluiten {
       const tekst = tekstVan(overzicht, aanvraag, besluitvormer.gemeente);
       if (tekst === null) throw new Error('Een aangeboden besluit zonder tekst');
       const gelezen: BijstandsbesluitTerVaststelling = {
-        ...(await this.#regelVan(opslag, aanvraag)),
+        ...(await this.#regelVan(opslag, aanvraag, overzicht)),
         versie: concept.versie,
         inwoner: await inwonerVan(opslag, aanvraag),
         tekst,
@@ -207,6 +211,10 @@ export class Bijstandsbesluiten {
           toegankelijkOp: tijdstip,
         });
         await opslag.schrijfAudit(this.#regel(besluitvormer, 'bekendmaken', `${id}/${EERSTE_BESLUIT}`));
+        const betaling = await zetBetalingKlaar(opslag, aanvraag, besluit, { ...vastgelegd, uuid: this.nieuwId() });
+        if (betaling !== null) {
+          await opslag.schrijfAudit(auditregelVanMedewerker(besluitvormer, 'klaarzetten', betaling, DOEL, BETALING));
+        }
         return { klaar: { id, kenmerk, dagtekening, bezwaarTot } };
       },
     );
@@ -333,11 +341,16 @@ export class Bijstandsbesluiten {
     );
   }
 
-  async #regelVan(opslag: Inkomenswerkopslag, aanvraag: AanvraagMetToewijzing): Promise<BijstandsbesluitInDeLijst> {
+  async #regelVan(
+    opslag: Inkomenswerkopslag,
+    aanvraag: AanvraagMetToewijzing,
+    { concept, kanNietBehandelen }: Besluitoverzicht,
+  ): Promise<BijstandsbesluitInDeLijst> {
     const { id, zaaknummer, datumVanOntvangst } = aanvraag;
     const aanvulling = (await opslag.aanvullingen([id])).get(id);
     const beslissing = beslissingOver(datumVanOntvangst, aanvulling, this.#vandaag());
-    return { id, zaaknummer, datumVanOntvangst, beslissing };
+    const bekendTotEnMet = concept?.keuzes.nietBehandelen ? (kanNietBehandelen?.bekendTotEnMet ?? null) : null;
+    return { id, zaaknummer, datumVanOntvangst, beslissing, bekendTotEnMet };
   }
 
   #regel(besluitvormer: Inkomensmedewerker, handeling: string, id: string) {

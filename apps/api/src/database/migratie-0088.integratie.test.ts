@@ -9,6 +9,8 @@ import * as m0096 from './migraties/0096-inkomensbesluit-voorbereiden.js';
 import * as m0097 from './migraties/0097-inkomensbesluit-vaststellen.js';
 import * as m0098 from './migraties/0098-inkomen-draagkracht.js';
 import * as m0099 from './migraties/0099-inkomensbesluit-bekendmaken.js';
+import * as m0100 from './migraties/0100-betaalopdracht.js';
+import * as m0101 from './migraties/0101-inkomensbesluit-niet-behandelen.js';
 import type { Schema } from './schema.js';
 
 // Migratie 0088 (R-065 en R-066 van inkomen; ADR-0048): bedragen en percentages die nooit veranderen. Als beheerrol in een transactie die
@@ -177,7 +179,9 @@ describe('migratie 0088: de bedragen van Inkomen', () => {
         { waarde: 144_805 },
       ]);
       // Een berekening wijst naar haar parameters (migratie 0094).
-      await sql`truncate inkomensaanvraag, draagkrachtperiode cascade`.execute(trx);
+      await sql`truncate inkomensaanvraag, draagkrachtperiode, betaalopdracht cascade`.execute(trx);
+      await m0101.down(trx);
+      await m0100.down(trx);
       await m0099.down(trx);
       await m0098.down(trx);
       await m0097.down(trx);

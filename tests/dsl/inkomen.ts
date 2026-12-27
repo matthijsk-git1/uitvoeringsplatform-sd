@@ -10,7 +10,7 @@ import {
 import { hoortBij } from './portaal.ts';
 import { vandaag } from './raadplegingen.ts';
 
-// Taken en vragen voor bijzondere-bijstand-*.feature (R-060 tot en met R-063 en R-072 van inkomen), in domeintaal (screenplay). Een scenario
+// Taken en vragen voor bijzondere-bijstand-*.feature (R-060 tot en met R-063, R-068 en R-072 van inkomen), in domeintaal (screenplay). Een scenario
 // gaat over één aanvraag; die onthoudt dit bestand. Geen HTTP-, browser- of databasedetails (.claude/rules/testen.md).
 
 interface Aangevraagd extends BijstandBevestigd {
@@ -148,6 +148,95 @@ export const OntvangenStukken = () =>
   Question.about('welke gevraagde stukken er zijn', (actor) =>
     BehandelBijstand.as(actor).ontvangenStukken(deAanvraag().aanvraag),
   );
+
+// Besluiten (R-068). Een afwijzing om de kosten vraagt geen berekening.
+const TOELICHTING = 'Synthetisch: er is geen besluit van de Raad met een eigen bijdrage.';
+const MOTIVERING = 'Synthetische motivering: de Raad voor Rechtsbijstand legde u geen eigen bijdrage op.';
+const REDEN_TERUG = 'Synthetische reden: schrijf ook wanneer u het bij de Raad navroeg.';
+
+export const BiedAfwijzingAan = () =>
+  Interaction.where(`#actor biedt een afwijzing aan`, (actor) =>
+    BehandelBijstand.as(actor).biedAfwijzingAan(deAanvraag().aanvraag, TOELICHTING, MOTIVERING),
+  );
+
+const ZONDER_BEWIJS = 'Synthetische motivering: zonder dit bewijs kunnen wij niet bepalen wat u zelf kunt betalen.';
+
+export const LaatDeTermijnVoorHetBewijsVoorbijgaan = (gemeente: string) =>
+  Interaction.where(`#actor laat de termijn voor het bewijs van inkomen voorbijgaan`, (actor) =>
+    BeheerInkomenstestgegevens.as(actor).laatTermijnVoorbijgaan(gemeente, deAanvraag().aanvraag),
+  );
+
+export const BiedNietBehandelenAan = () =>
+  Interaction.where(`#actor stelt voor de aanvraag niet te behandelen`, (actor) =>
+    BehandelBijstand.as(actor).biedNietBehandelenAan(deAanvraag().aanvraag, ZONDER_BEWIJS),
+  );
+
+export const StelBijstandsbesluitVast = () =>
+  Interaction.where(`#actor stelt het besluit over bijzondere bijstand vast`, (actor) =>
+    BehandelBijstand.as(actor).stelBesluitVast(deAanvraag().aanvraag),
+  );
+
+export const StuurBijstandsbesluitTerug = () =>
+  Interaction.where(`#actor stuurt het voorstel terug`, (actor) =>
+    BehandelBijstand.as(actor).stuurBesluitTerug(deAanvraag().aanvraag, REDEN_TERUG),
+  );
+
+export const LegVerzendingVanVandaagVast = () =>
+  Interaction.where(`#actor legt vast dat de brief vandaag op de post ging`, (actor) =>
+    BehandelBijstand.as(actor).legVerzendingVast(deAanvraag().aanvraag, vandaag()),
+  );
+
+export const DeRedenVanTerugsturenKlopt = () =>
+  Question.about(
+    'of de reden van het terugsturen bij het besluit staat',
+    async (actor) => (await BehandelBijstand.as(actor).redenVanTerugsturen(deAanvraag().aanvraag)) === REDEN_TERUG,
+  );
+
+export const HetAntwoordOpVaststellen = (nummer: 'dat besluit' | 'een onbekend') =>
+  Question.about(`het antwoord op het vaststellen van ${nummer}`, (actor) =>
+    BehandelBijstand.as(actor).antwoordOpVaststellen(
+      nummer === 'dat besluit' ? deAanvraag().aanvraag : ONBEKEND_NUMMER,
+    ),
+  );
+
+export const ErIsEenBijstandsbesluit = () =>
+  Question.about(
+    'of er een besluit bij de aanvraag bijzondere bijstand staat',
+    async (actor) => (await VraagBijstandInHetPortaal.as(actor).besluitBij(deAanvraag().aanvraag)) !== null,
+  );
+
+export const DeAfwijzingMetDeReden = () =>
+  Question.about('of het besluit de afwijzing en de motivering noemt', async (actor) => {
+    const tekst = (await VraagBijstandInHetPortaal.as(actor).besluitBij(deAanvraag().aanvraag))?.tekst ?? '';
+    return tekst.includes('geven wij u geen bijzondere bijstand') && tekst.includes(MOTIVERING);
+  });
+
+export const NietBehandeldOmHetBewijs = () =>
+  Question.about('of het besluit zegt dat de aanvraag niet wordt behandeld, en welk stuk ontbreekt', async (actor) => {
+    const tekst = (await VraagBijstandInHetPortaal.as(actor).besluitBij(deAanvraag().aanvraag))?.tekst ?? '';
+    return ['Wij behandelen uw aanvraag', 'uw bewijs van inkomen niet gekregen', ZONDER_BEWIJS].every((deel) =>
+      tekst.includes(deel),
+    );
+  });
+
+/** Zes weken, of de eerste werkdag daarna. */
+export const BezwaarKanZesWeken = () =>
+  Question.about('of bezwaar kan tot zes weken na vandaag', async (actor) => {
+    const besluit = await VraagBijstandInHetPortaal.as(actor).besluitBij(deAanvraag().aanvraag);
+    return besluit !== null && hoortBij(vandaag(), besluit.bezwaarTot, 42);
+  });
+
+export const HetBesluitStaatOokBijDeBerichten = () =>
+  Question.about('of hetzelfde besluit bij de berichten staat', async (actor) => {
+    const { aanvraag: nummer } = deAanvraag();
+    const portaal = VraagBijstandInHetPortaal.as(actor);
+    const bericht = await portaal.besluitberichtBij(nummer);
+    return (
+      bericht !== null &&
+      bericht.tekst.includes(MOTIVERING) &&
+      bericht.bezwaarTot === (await portaal.besluitBij(nummer))?.bezwaarTot
+    );
+  });
 
 export const HetAntwoordAanEenMedewerker = (nummer: 'die aanvraag' | 'een onbekende') =>
   Question.about(`het antwoord aan een medewerker op ${nummer}`, (actor) =>

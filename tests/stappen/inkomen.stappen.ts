@@ -1,5 +1,5 @@
 import { Given, Then, When } from '@cucumber/cucumber';
-import { contain, Ensure, equals, includes, isTrue } from '@serenity-js/assertions';
+import { contain, Ensure, equals, includes, isFalse, isTrue } from '@serenity-js/assertions';
 import { actorCalled } from '@serenity-js/core';
 import {
   AantalBesluitenVanDeRaad,
@@ -8,12 +8,25 @@ import {
   BerichtNoemtDezelfdeDatums,
   BerichtNoemtDezelfdeLaatsteDag,
   BeslisdatumVanBijstandHoortBijDeOntvangst,
+  BezwaarKanZesWeken,
+  BiedAfwijzingAan,
+  BiedNietBehandelenAan,
+  DeAfwijzingMetDeReden,
+  DeRedenVanTerugsturenKlopt,
+  ErIsEenBijstandsbesluit,
+  HetAntwoordOpVaststellen,
+  HetBesluitStaatOokBijDeBerichten,
+  LegVerzendingVanVandaagVast,
+  StelBijstandsbesluitVast,
+  StuurBijstandsbesluitTerug,
   BijstandStaatBijDeEigenZaken,
   GeefBijstandsaanvraagAan,
   HetAntwoordAanEenMedewerker,
   HetAntwoordOpDeBijstandsaanvraag,
   HetAntwoordOpEenOnbekendeBijstandsaanvraag,
   LaatAanvragenVoorBijstandToe,
+  LaatDeTermijnVoorHetBewijsVoorbijgaan,
+  NietBehandeldOmHetBewijs,
   OntvangenStukken,
   OntvangstVanBijstandIsVandaag,
   PakBijstandsaanvraagOp,
@@ -25,7 +38,7 @@ import {
 } from '../dsl/inkomen.ts';
 import { TESTBEHEER, TIMEOUT_PER_INLOG_MS } from './serenity.ts';
 
-// Stappen voor bijzondere-bijstand-*.feature (R-060 tot en met R-063 en R-072 van inkomen). De inwoners uit de achtergrond staan in
+// Stappen voor bijzondere-bijstand-*.feature (R-060 tot en met R-063, R-068 en R-072 van inkomen). De inwoners uit de achtergrond staan in
 // melden.stappen.ts. Alleen de DSL; geen HTTP, browser of database. Een scenario gaat over één aanvraag.
 
 const testbeheer = () => actorCalled(TESTBEHEER);
@@ -157,4 +170,72 @@ Then(
         equals(await actorCalled(consulent).answer(HetAntwoordAanEenMedewerker('een onbekende'))),
       ),
     ),
+);
+
+// bijzondere-bijstand-besluiten.feature
+
+const biedtAfwijzingAan = (consulent: string) => actorCalled(consulent).attemptsTo(BiedAfwijzingAan());
+When('{string} een afwijzing aanbiedt omdat er geen eigen bijdrage is', biedtAfwijzingAan);
+Given('{string} heeft een afwijzing aangeboden omdat er geen eigen bijdrage is', biedtAfwijzingAan);
+
+Given(
+  'gemeente {string} vroeg bij die aanvraag bijzondere bijstand om een bewijs van inkomen, en de termijn is voorbij',
+  (gemeente: string) => testbeheer().attemptsTo(LaatDeTermijnVoorHetBewijsVoorbijgaan(gemeente)),
+);
+
+When('{string} voorstelt die aanvraag bijzondere bijstand niet te behandelen', (consulent: string) =>
+  actorCalled(consulent).attemptsTo(BiedNietBehandelenAan()),
+);
+
+Then(
+  'leest {string} dat de gemeente de aanvraag bijzondere bijstand niet behandelt, en dat het bewijs van inkomen ontbreekt',
+  (inwoner: string) => actorCalled(inwoner).attemptsTo(Ensure.that(NietBehandeldOmHetBewijs(), isTrue())),
+);
+
+const steltVast = (besluitvormer: string) => actorCalled(besluitvormer).attemptsTo(StelBijstandsbesluitVast());
+When('{string} dat besluit over bijzondere bijstand vaststelt', steltVast);
+Given('{string} heeft dat besluit over bijzondere bijstand vastgesteld', steltVast);
+
+When('{string} dat voorstel voor bijzondere bijstand terugstuurt', (besluitvormer: string) =>
+  actorCalled(besluitvormer).attemptsTo(StuurBijstandsbesluitTerug()),
+);
+
+When('{string} vastlegt dat de brief met dat besluit vandaag op de post ging', (consulent: string) =>
+  actorCalled(consulent).attemptsTo(LegVerzendingVanVandaagVast()),
+);
+
+// De poging zelf; de stap erna vergelijkt het antwoord.
+When('{string} dat besluit over bijzondere bijstand probeert vast te stellen', async (medewerker: string) => {
+  await actorCalled(medewerker).answer(HetAntwoordOpVaststellen('dat besluit'));
+});
+
+Then(
+  'krijgt {string} hetzelfde antwoord als bij een besluit over bijzondere bijstand dat niet bestaat',
+  async (medewerker: string) =>
+    actorCalled(medewerker).attemptsTo(
+      Ensure.that(
+        HetAntwoordOpVaststellen('dat besluit'),
+        equals(await actorCalled(medewerker).answer(HetAntwoordOpVaststellen('een onbekend'))),
+      ),
+    ),
+);
+
+Then('leest {string} bij de aanvraag bijzondere bijstand de afwijzing en de reden', (inwoner: string) =>
+  actorCalled(inwoner).attemptsTo(Ensure.that(DeAfwijzingMetDeReden(), isTrue())),
+);
+
+Then('is de laatste dag voor bezwaar tegen dat besluit voor {string} zes weken na vandaag', (inwoner: string) =>
+  actorCalled(inwoner).attemptsTo(Ensure.that(BezwaarKanZesWeken(), isTrue())),
+);
+
+Then('vindt {string} dat besluit met dezelfde laatste dag bij de berichten', (inwoner: string) =>
+  actorCalled(inwoner).attemptsTo(Ensure.that(HetBesluitStaatOokBijDeBerichten(), isTrue())),
+);
+
+Then('ziet {string} bij de aanvraag bijzondere bijstand nog geen besluit', (inwoner: string) =>
+  actorCalled(inwoner).attemptsTo(Ensure.that(ErIsEenBijstandsbesluit(), isFalse())),
+);
+
+Then('leest {string} waarom het voorstel voor bijzondere bijstand terugkwam', (consulent: string) =>
+  actorCalled(consulent).attemptsTo(Ensure.that(DeRedenVanTerugsturenKlopt(), isTrue())),
 );

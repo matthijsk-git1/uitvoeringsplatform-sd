@@ -25,6 +25,14 @@ export const REDENEN_BUITEN_DE_ROUTE = [
 export const LEEFVORMEN = ['alleen', 'met partner', 'met kind', 'met anderen'] as const;
 export const DOCUMENTSOORTEN = ['besluit van de Raad', 'bewijs van inkomen', 'nota van de advocaat'] as const;
 export const AANVULSTANDEN = ['wacht', 'compleet', 'termijn verstreken'] as const;
+export const BESLUITSTANDEN = [
+  'geen concept',
+  'concept',
+  'wacht op vaststellen',
+  'teruggestuurd',
+  'vastgesteld, nog te versturen',
+  'bekendgemaakt',
+] as const;
 
 const standSchema = z.enum(BIJSTANDSSTANDEN);
 export const documentsoortSchema = z.enum(DOCUMENTSOORTEN);
@@ -40,6 +48,8 @@ const werkregelSchema = z
     stand: standSchema,
     /** Waarom een medewerker de aanvraag buiten het systeem behandelt (R-062); leeg als ze in de route past. */
     buitenDeRoute: z.array(z.enum(REDENEN_BUITEN_DE_ROUTE)),
+    /** Hoe het met het besluit staat (R-068). */
+    besluit: z.enum(BESLUITSTANDEN),
   })
   .strict();
 export const bijstandswerkvoorraadSchema = z.array(werkregelSchema);
@@ -105,7 +115,10 @@ export const inkomensteamsSchema = z.array(
       naam: z.string(),
       consulenten: z.array(collegaSchema),
       aanvragen: z.array(
-        werkregelSchema.omit({ buitenDeRoute: true }).extend({ consulent: z.string().nullable() }).strict(),
+        werkregelSchema
+          .omit({ buitenDeRoute: true, besluit: true })
+          .extend({ consulent: z.string().nullable() })
+          .strict(),
       ),
       emailNietVerstuurd: z.array(zaakverwijzingSchema),
     })

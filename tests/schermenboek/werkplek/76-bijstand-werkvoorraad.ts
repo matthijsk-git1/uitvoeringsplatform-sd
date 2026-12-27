@@ -1,6 +1,7 @@
 import {
   bijstandswerkvoorraad,
   legeBijstandswerkvoorraad,
+  werkvoorraadMetBesluiten,
 } from '../../../apps/werkplek/src/voorbeelden/bijstandswerkvoorraad.ts';
 import { consulentInDrieDomeinen, inkomensconsulent } from '../../../apps/werkplek/src/voorbeelden/ik.ts';
 import { ok, type Scherm } from '../scherm.ts';
@@ -39,6 +40,13 @@ export const scherm: Scherm = {
       },
       handeling: (pagina) => pagina.getByRole('button', { name: 'Oppakken aanvraag 2027-000007' }).click(),
       klaar: (pagina) => pagina.getByRole('status').getByText(/2027-000007/),
+    },
+    {
+      naam: 'besluiten',
+      beschrijving: 'De stand van het besluit: teruggestuurd, wacht op vaststellen, en bekendgemaakt onderaan',
+      adres: '/',
+      bff: { [LIJST]: ok(werkvoorraadMetBesluiten) },
+      klaar: (pagina) => pagina.getByText('besluit teruggestuurd'),
     },
     {
       naam: 'leeg',

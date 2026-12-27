@@ -89,6 +89,12 @@ describe('migratie 0086: de audit per domein', () => {
     expect(rows.map((r) => r.recht)).toEqual([
       'audit INSERT',
       'audit SELECT',
+      'betaalopdracht INSERT',
+      'betaalopdracht SELECT',
+      'betaalrekening INSERT',
+      'betaalrekening SELECT',
+      'betaalvrijgave INSERT',
+      'betaalvrijgave SELECT',
       'draagkrachtperiode INSERT',
       'draagkrachtperiode SELECT',
       'draagkrachtvaststelling INSERT',

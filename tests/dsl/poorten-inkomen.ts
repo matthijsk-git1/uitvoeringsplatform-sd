@@ -34,6 +34,18 @@ export abstract class VraagBijstandInHetPortaal extends Ability {
   abstract gevraagdeStukken(aanvraag: string): Promise<GevraagdeStukken | null>;
   /** De laatste dag in de vraag om stukken bij de berichten, of null zonder bericht. */
   abstract vraagOmStukkenBij(aanvraag: string): Promise<string | null>;
+  /** Het bekendgemaakte besluit bij de eigen aanvraag, of null zolang het er niet is. */
+  abstract besluitBij(aanvraag: string): Promise<GelezenBesluit | null>;
+  /** Hetzelfde besluit bij de berichten, of null zonder bericht. */
+  abstract besluitberichtBij(aanvraag: string): Promise<GelezenBesluit | null>;
+}
+
+/** Een besluit zoals de inwoner het leest. */
+export interface GelezenBesluit {
+  /** Wat de gemeente besluit en waarom, als tekst. */
+  readonly tekst: string;
+  /** JJJJ-MM-DD. */
+  readonly bezwaarTot: string;
 }
 
 /** De stukken die de specificatie noemt. */
@@ -46,7 +58,7 @@ export interface GevraagdeStukken {
   readonly ontbreken: number;
 }
 
-/** Wat een teamleider en een consulent van Inkomen in de werkplek doen. */
+/** Wat een teamleider, een consulent en een besluitvormer van Inkomen in de werkplek doen. */
 export abstract class BehandelBijstand extends Ability {
   /** De aanvraag ligt nog bij niemand. */
   abstract geefAan(aanvraag: string, consulent: string): Promise<void>;
@@ -56,16 +68,30 @@ export abstract class BehandelBijstand extends Ability {
   abstract ontvangenStukken(aanvraag: string): Promise<readonly string[]>;
   /** Alles wat er op dit nummer terugkomt, als tekst; zie `antwoordOpAanvraag` van de inwoner. */
   abstract antwoordOpAanvraag(aanvraag: string): Promise<string>;
+  /** Nee op de eerste vraag van de beoordeling (R-063), en het voorstel om af te wijzen aanbieden. */
+  abstract biedAfwijzingAan(aanvraag: string, toelichting: string, motivering: string): Promise<void>;
+  /** Voorstellen de aanvraag niet te behandelen omdat gevraagde stukken uitbleven (R-063), en dat aanbieden. */
+  abstract biedNietBehandelenAan(aanvraag: string, motivering: string): Promise<void>;
+  /** Als besluitvormer: het aangeboden besluit vaststellen. */
+  abstract stelBesluitVast(aanvraag: string): Promise<void>;
+  /** Alles wat er op vaststellen terugkomt, als tekst. */
+  abstract antwoordOpVaststellen(aanvraag: string): Promise<string>;
+  abstract stuurBesluitTerug(aanvraag: string, reden: string): Promise<void>;
+  /** Waarom de laatste versie terugkwam, of null. */
+  abstract redenVanTerugsturen(aanvraag: string): Promise<string | null>;
+  abstract legVerzendingVast(aanvraag: string, dag: string): Promise<void>;
 }
 
 export type Inkomensrol = 'inkomensteamleider' | 'inkomensconsulent';
 
 /** Testgegevens klaarzetten en vastleggingen lezen waar geen scherm voor is; het testbeheer, geen gebruiker. */
 export abstract class BeheerInkomenstestgegevens extends Ability {
-  /** Het team waar aanvragen terechtkomen, en een vermogensgrens voor vandaag. */
+  /** Het team waar aanvragen terechtkomen, wie besluiten ondertekent, en een vermogensgrens voor vandaag. */
   abstract laatAanvragenToe(gemeente: string): Promise<void>;
   /** Leden van het team waar aanvragen terechtkomen. */
   abstract maakLid(gemeente: string, leden: Readonly<Record<string, Inkomensrol>>): Promise<void>;
+  /** De gemeente vroeg om een bewijs van inkomen, en gisteren was de laatste dag om het te sturen. */
+  abstract laatTermijnVoorbijgaan(gemeente: string, aanvraag: string): Promise<void>;
   /** De handelingen in de audittrail van deze gebruiker op deze aanvraag, met het doel. */
   abstract auditOver(
     gemeente: string,

@@ -47,7 +47,8 @@ gegevens van echte mensen.
 | `jamila` | jeugdbesluitvormer | Stelt een besluit over jeugdhulp vast dat Jasmijn of Jelle aanbood. Ziet geen beschikking van de Wmo |
 | `imke` | inkomensteamleider | Teamleider van Team Inkomen, waar aanvragen voor bijzondere bijstand uit het portaal komen. Ziet geen inwoner en geen bedrag |
 | `ivo`, `ilona` | inkomensconsulent | Consulent in Team Inkomen; zien een aanvraag pas als Imke haar toewijst |
-| `ines`, `udo` | inkomensbesluitvormer, uitkeringsadministrateur | Werken voor de hele gemeente, zonder team (ADR-0050); nog zonder scherm |
+| `ines` | inkomensbesluitvormer | Stelt een besluit over bijzondere bijstand vast dat Ivo of Ilona aanbood, of stuurt het terug. Werkt voor de hele gemeente, zonder team (ADR-0050) |
+| `udo` | uitkeringsadministrateur | Werkt voor de hele gemeente, zonder team (ADR-0050); nog zonder scherm |
 | `kees` | inwoner | Kees de Hoop, een gefingeerde persoon uit de testset van RvIG (B-030). Test-BSN `999990329`, in de gesimuleerde BRP en de realm |
 | `marieke` | inwoner | Marieke Zaal, uit dezelfde testset. Test-BSN `999995236` |
 

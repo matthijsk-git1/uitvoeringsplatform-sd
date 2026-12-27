@@ -29,7 +29,18 @@ export async function laatAanvragenVoorBijstandToeAlsTestgegeven(gemeente: strin
     .values({ id: INKOMENSTEAM, naam: 'Team Inkomen', domein: 'inkomen' })
     .onConflict((c) => c.column('id').doNothing())
     .execute();
-  await db.updateTable('gemeente_instelling').set({ inkomensteam: INKOMENSTEAM }).execute();
+  // Zonder functie en mandaatbesluit biedt niemand een besluit aan (R-068); wat er al staat, blijft.
+  await db
+    .updateTable('gemeente_instelling')
+    .set((eb) => ({
+      inkomensteam: INKOMENSTEAM,
+      inkomen_functie: eb.fn.coalesce('inkomen_functie', eb.val('teammanager Inkomen')),
+      inkomen_mandaatbesluit: eb.fn.coalesce(
+        'inkomen_mandaatbesluit',
+        eb.val('Mandaatbesluit Inkomen 2027 (synthetisch)'),
+      ),
+    }))
+    .execute();
   // De stand op de eerste dag van de maand telt (R-065).
   const peildag = `${dagInNederland().slice(0, 7)}-01`;
   const grens = { naam: 'vermogensgrens alleenstaande', niveau: 'landelijk', eenheid: 'centen' } as const;
@@ -153,17 +164,26 @@ export async function zetBijstandsaanvragenKlaarAlsTestgegeven(
   return { buitenDeRoute, inDeRoute };
 }
 
-/** De gemeente vroeg vandaag om twee stukken, voor de toegankelijkheidscheck van het portaal: zonder consulent, bericht of auditregel. */
-export async function vraagOmStukkenAlsTestgegeven(gemeente: string, aanvraag: string): Promise<void> {
+/**
+ * De gemeente vroeg om stukken: zonder consulent, bericht of auditregel. Standaard vandaag en met nog twee weken te gaan, voor de
+ * toegankelijkheidscheck van het portaal. Met `voorbij` drie weken geleden, en gisteren was de laatste dag: via de API kan dat niet (R-063).
+ */
+export async function vraagOmStukkenAlsTestgegeven(
+  gemeente: string,
+  aanvraag: string,
+  stukken = ['besluit van de Raad', 'bewijs van inkomen'],
+  voorbij = false,
+): Promise<void> {
+  const gevraagd = dagInNederland(voorbij ? -21 : 0);
   await alsBeheerder(gemeentecode(gemeente))
     .insertInto('inkomensaanvulling')
     .values({
       aanvraag,
-      stukken: ['besluit van de Raad', 'bewijs van inkomen'],
-      gevraagd_op: dagInNederland(),
-      uiterlijk: dagInNederland(14),
+      stukken,
+      gevraagd_op: gevraagd,
+      uiterlijk: dagInNederland(voorbij ? -1 : 14),
       actor: 'u-testgegeven',
-      tijdstip: new Date().toISOString(),
+      tijdstip: voorbij ? `${gevraagd}T09:00:00.000Z` : new Date().toISOString(),
     })
     .execute();
 }
@@ -197,6 +217,10 @@ export class BeheerInkomenstestgegevensViaDeDatabase extends BeheerInkomenstestg
         .where('rol', '=', rol)
         .execute();
     }
+  }
+
+  laatTermijnVoorbijgaan(gemeente: string, aanvraag: string): Promise<void> {
+    return vraagOmStukkenAlsTestgegeven(gemeente, aanvraag, ['bewijs van inkomen'], true);
   }
 
   auditOver(gemeente: string, aanvraag: string, wie: string) {

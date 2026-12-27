@@ -3,7 +3,7 @@
 Elke regel heeft een ID, een bron, een geldigheidsperiode en minstens één concept-case. De nummers R-050 tot en met R-059 zijn
 vrijgelaten voor het lopende werk aan Wmo en Jeugd.
 
-Stand 2026-12-24: **concept, niet nagelezen door een jurist of uitkeringsadministrateur.** R-065 tot en met R-067 staan als rekenregels in de code (stap I1 van het plan). Aanvragen, het besluit van de Raad toevoegen, terugzien en de bevestiging in het postvak werken in het portaal (R-060 tot en met R-062, stap I4); verdelen, oppakken, beoordelen, feiten vastleggen, om aanvulling vragen en rekenen kan via de API, nog zonder scherm voor de medewerker (R-063 tot en met R-067 en R-072, stap I5). De inwoner ziet de vraag om stukken wel in het portaal, en stuurt ze daar. Eén draagkracht voor meer aanvragen in een periode, en die draagkracht op verzoek verlagen, werkt sinds stap I6, net als besluiten en bekendmaken (R-068), nog zonder scherm voor de medewerker. Buiten behandeling stellen (R-063) komt ook met het besluit. De rest is nog niet gebouwd. De keuzes met [P]
+Stand 2026-12-24: **concept, niet nagelezen door een jurist of uitkeringsadministrateur.** R-065 tot en met R-067 staan als rekenregels in de code (stap I1 van het plan). Aanvragen, het besluit van de Raad toevoegen, terugzien en de bevestiging in het postvak werken in het portaal (R-060 tot en met R-062, stap I4); verdelen, oppakken, beoordelen, feiten vastleggen, om aanvulling vragen en rekenen kan in de werkplek (R-063 tot en met R-067 en R-072, stap I5). De inwoner ziet de vraag om stukken wel in het portaal, en stuurt ze daar. Eén draagkracht voor meer aanvragen in een periode, en die draagkracht op verzoek verlagen, werkt sinds stap I6, net als besluiten en bekendmaken (R-068), in de werkplek en het portaal. Een aanvraag niet behandelen omdat gevraagde stukken uitbleven (R-063) kan ook sinds stap I6. Een bekendgemaakte toekenning staat sinds stap I7 klaar om te betalen, en een derde persoon geeft haar vrij via de API (R-069); er gaat nog niets naar een financieel systeem. De rest is nog niet gebouwd. De keuzes met [P]
 zijn op hoofdlijnen akkoord (IB1 tot en met IB8 in `docs/ontwerp/plan-bijzondere-bijstand.md`, 2026-12-24); de uitwerking staat in ADR's met een eigen akkoord. De vragen staan met een nummer in
 `open-vragen.md`; hieronder staat waar ze horen.
 
@@ -105,14 +105,19 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - De inwoner stuurt een stuk via het portaal, of de consulent legt vast dat het per post of aan de balie kwam, met de dag. Een stuk van vóór de vraag telt niet als antwoord [P].
     - Eén uitzondering: had de gemeente het besluit van de Raad al toen ze erom vroeg, en legt de consulent dat daarna vast, dan telt het wel, en heeft de termijn daarvoor niet stilgestaan. De
       inwoner hoeft niet nog eens te sturen wat de gemeente al heeft [P].
-  - Is een ander stuk dan het besluit van de Raad niet op tijd, dan kan de gemeente besluiten de aanvraag niet te behandelen (B-007 art. 4:5 [F]). Dat is een besluit van een mens (stap I6).
+  - Is een ander stuk dan het besluit van de Raad niet op tijd, dan kan de gemeente besluiten de aanvraag niet te behandelen (B-007 art. 4:5 lid 1 onder c [F]). Het hoeft niet: een mens kiest het, en het systeem stelt het
+    niet voor [P].
+    - Dat kan vanaf de dag na de laatste dag om de stukken te sturen, en niet meer als het laatste stuk alsnog binnen is, ook te laat [P].
+    - Het besluit moet bekend zijn binnen vier weken nadat die termijn voorbij is (B-007 art. 4:5 lid 4 [F]). Het systeem telt 28 dagen, zonder verlenging voor een weekend of feestdag: dat is de
+      strengste lezing [P] (J16). Daarna beslist de gemeente op de aanvraag zelf.
+    - Dat de Raad nog niet besliste, is nooit een reden (V-I25).
   - Een nee vraagt altijd een toelichting. Elke keer opslaan is een nieuwe versie; onvolledig mag [P].
   - Is er te laat aangevraagd (R-064), dan komt er na vraag 3 een vraag bij: vragen de omstandigheden toch een uitzondering? Ook daar hoort altijd een toelichting bij [P].
   - Woont de inwoner toch niet alleen, dan legt de consulent dat vast, en valt de aanvraag alsnog buiten de route (R-062). Andersom kan ook [P].
   - Het systeem vult geen antwoord in. Het toont per vraag de bron en welk stuk erbij hoort [P]. Bij vraag 3 staat als toelichting "ja, tenzij iets daartegen pleit" [P] (J3).
   - De consulent vraagt standaard twee stukken: het besluit van de Raad en een bewijs van inkomen. De nota van de advocaat vraagt hij alleen bij twijfel [P] (U1).
-- Open vragen: J3 (vraag 3 bij deze kostensoort), U1.
-- Concept-cases: V-I1, V-I4, V-I25.
+- Open vragen: J3 (vraag 3 bij deze kostensoort), J16 (vier weken), U1.
+- Concept-cases: V-I1, V-I4, V-I25, V-I28.
 
 ## R-064 De noodzakelijke kosten bij een toevoeging
 
@@ -208,6 +213,8 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     beneden**, in het voordeel van de inwoner. De gemeente zet dat in haar beleid [P]. [Q] U5: er is geen bron gevonden die een afronding voorschrijft.
   - Een berekening legt vast: de invoer met herkomst, elke gebruikte parameter met ingangsdatum en bron, de regelversie, de stappen en de uitkomst.
     Ze verandert nooit meer. Opnieuw uitvoeren geeft hetzelfde bedrag, ook als er intussen nieuwe parameters zijn.
+  - Het commando `narekenen` controleert dat voor elke bewaarde berekening van een gemeente, met doel `berekeningen narekenen`. Het toont aantallen, en bij een verschil welke berekening het is, zonder
+    bedrag. Er verandert niets vanzelf: een mens zoekt het uit [P].
   - De consulent rekent pas als elke vraag van R-063 met ja is beantwoord. Hij rekent zo vaak op proef als hij wil; dat legt niets vast. Vastleggen kan alleen met het bedrag dat hij op het scherm zag [P].
   - Verandert daarna een feit, een antwoord of een parameter, dan blijft de vastgelegde berekening staan en toont het systeem dat ze verouderd is. Ook als het bedrag gelijk zou blijven [P].
   - Een andere toelichting bij hetzelfde antwoord maakt de berekening niet verouderd: er is mee gerekend dat elk antwoord ja is, niet met de tekst. Gaat een antwoord naar nee en daarna terug naar ja, dan
@@ -222,7 +229,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
 
 - Bron: B-073 art. 7 lid 4 en 48 lid 1 [F]; B-007 art. 2:8, 3:40, 3:41, 3:45, 3:46, 4:84, 4:86, 6:7, 6:8, 10:3 en 10:10 [F]; twee mensen: eigen productregel [P].
 - Regel:
-  - De soorten in deze route zijn `toekenning`, `afwijzing`, `terugvordering` en `afzien van terugvordering` (ADR-0047). Een toekenning is om niet.
+  - De soorten in deze route zijn `toekenning`, `afwijzing`, `terugvordering`, `afzien van terugvordering` en `niet behandelen` (ADR-0047). Een toekenning is om niet.
   - Een terugvordering komt naast de toekenning en vervangt haar niet. Per saldo geldt de toekenning min wat is teruggevorderd.
   - Elk besluit is een nieuwe rij in de reeks bij de aanvraag. Een later besluit verwijst naar het eerdere; het eerdere blijft leesbaar zoals het was.
   - De inkomensconsulent bereidt voor, de inkomensbesluitvormer stelt vast. Dat zijn nooit dezelfde persoon.
@@ -233,6 +240,10 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
 - Voorbereiden en aanbieden:
   - Soort en bedrag volgen uit de beoordeling en de laatst vastgelegde berekening. De consulent typt geen bedrag over. Is een van de twee niet klaar of verouderd, dan is er nog geen besluit voor te
     bereiden [P].
+  - `niet behandelen` (R-063) vraagt geen beoordeling en geen berekening. De consulent kiest het zelf. De brief noemt welke stukken ontbreken, wanneer de gemeente erom vroeg en dat de inwoner opnieuw kan
+    aanvragen. Het verbruikt geen draagkracht en er volgt geen betaling [P]. Komt een stuk alsnog binnen of zijn de vier weken voorbij, dan vervalt de aanbieding.
+    Een stuk toevoegen en vaststellen wachten op elkaar, zodat het besluit nooit langs een ontvangen stuk gaat. De lijst van de besluitvormer noemt de vroegste dag: het einde van de
+    beslistermijn of van de vier weken [P].
   - De consulent schrijft altijd een motivering (B-007 art. 3:46 [F]). Ligt het totaal niet boven het drempelbedrag, dan kiest hij of de gemeente daarom weigert (R-066); het systeem kiest niet.
   - Afwijken van het eigen beleid kan, met de reden in de brief (B-007 art. 4:84 [F]). Hier is dat alleen een hoger bedrag dan berekend, tot en met de noodzakelijke kosten [P].
   - Elke keer opslaan is een nieuwe versie. Aanbieden geldt voor precies die versie. Komt er daarna een feit, een beoordeling, een berekening of een gecorrigeerd bedrag bij, dan vervalt de aanbieding en biedt
@@ -249,12 +260,13 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - Een besluit werkt pas als het is bekendgemaakt (B-007 art. 3:40 en 3:41 lid 1 [F]). De inwoner ziet het daarom pas dan, ook in het portaal.
   - Stemde de inwoner in met het portaal, dan maakt vaststellen het besluit meteen bekend, met een bericht en een e-mail (B-007 art. 2:8 [F]; ADR-0031).
   - Stemde hij niet in, dan verstuurt de consulent de brief en legt hij de dag vast waarop die op de post ging. Die dag is de bekendmaking [P]. Hij ligt niet vóór de dagtekening en niet in de
-    toekomst. Eén keer: een verkeerde dag verbeteren kan nog niet.
+    toekomst. Eén keer: een verkeerde dag verbeteren kan nog niet. Ligt hij bij `niet behandelen` na de vier weken, dan legt het systeem hem toch vast: het is een feit. Het scherm noemt de
+    laatste dag vooraf [P].
   - Het bezwaar loopt zes weken vanaf de dag na de bekendmaking (B-007 art. 6:7 en 6:8 lid 1 [F]). Het systeem noemt de laatste dag; valt die op een weekend of een feestdag, dan schuift hij door [A].
   - Ook een besluit dat per post kwam, staat daarna met de berekening bij de aanvraag in het portaal [P]. Het
     scherm vraagt dan geen stukken meer; wat de Raad later verandert, hoort bij het tweede besluit (R-070).
 - Open vragen: J9, J14 (is afzien een besluit met bezwaar), F1 (is een tweede persoon bij elk bedrag nodig).
-- Concept-cases: V-I1, V-I4, V-I11, V-I18.
+- Concept-cases: V-I1, V-I4, V-I11, V-I18, V-I28.
 
 ## R-069 Betalen
 
@@ -332,6 +344,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
 - Regel:
   - Vier rollen, elk met één doel: `inkomensconsulent` (`bijstand beoordelen`) en `inkomensteamleider` (`inkomen werk verdelen`) in een team; `inkomensbesluitvormer` (`inkomensbesluit nemen`) en
     `uitkeringsadministrateur` (`bijstand betalen`) voor de hele gemeente, buiten de teams (akkoord van Matthijs op 2026-12-26; ADR-0042, aanvulling 2026-12-26).
+  - Het systeem zelf heeft één doel, `berekeningen narekenen` (R-067), en geen toegang tot andere handelingen (akkoord van Matthijs op 2026-12-26).
   - Een medewerker ziet een zaak alleen met een rol van dit domein en een toewijzing. Een Wmo- of Jeugdrol geeft geen toegang, ook geen teken dát er een zaak is.
   - Wie in twee domeinen werkt, ziet ze nooit op één scherm, en heeft per domein een eigen toewijzing nodig. Is dezelfde inwoner in beide bekend, dan waarschuwt het systeem niet, want dat verraadt
     dat er een zaak is. De controle is achteraf, met de audit [P] (P3).

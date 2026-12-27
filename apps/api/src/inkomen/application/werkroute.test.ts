@@ -71,6 +71,7 @@ describe('toewijzen, zien en oppakken', () => {
       beslissing: { einddatum: '2027-04-05', uitleg: expect.stringContaining('acht weken'), staatStil: false },
       stand: 'toegewezen',
       buitenDeRoute: [],
+      besluit: 'geen concept',
     };
     expect(await zaken.werkvoorraad(IVO)).toEqual([regel]);
     expect(await zaken.inzien(IVO, 'IA-1')).toEqual({

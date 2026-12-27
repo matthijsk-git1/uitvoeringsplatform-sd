@@ -78,16 +78,20 @@ const VELDFOUTEN: Readonly<Record<string, Veldfout>> = {
   },
   'eigen zaak': { veld: 'aanbieden', tekst: 'Je werkte zelf aan deze aanvraag. Een ander stelt het besluit vast.' },
   // Het besluit versturen (R-068).
-  'verzenddag is geen datum': { veld: 'verzenddag', tekst: 'Vul de dag in waarop de brief op de post ging.' },
+  'verzenddag is geen datum': { veld: 'dag', tekst: 'Vul de dag in waarop de brief op de post ging.' },
   'verzenddag in de toekomst': {
-    veld: 'verzenddag',
+    veld: 'dag',
     tekst: 'De dag ligt in de toekomst. Leg de verzending pas vast als de brief op de post is.',
   },
   'verzenddag voor het vaststellen': {
-    veld: 'verzenddag',
+    veld: 'dag',
     tekst: 'Op die dag was het besluit nog niet vastgesteld.',
   },
   'motivering te lang': { veld: 'motivering', tekst: 'Deze motivering is te lang.' },
+  'niet behandelen past niet': {
+    veld: 'nietBehandelen',
+    tekst: 'Niet behandelen kan nu niet meer. Vernieuw de pagina.',
+  },
   'geen keuze over het drempelbedrag nodig': {
     veld: 'drempel',
     tekst: 'Over het drempelbedrag valt hier niets te kiezen. Vernieuw de pagina.',
@@ -122,6 +126,10 @@ const STAND_PAST_NIET: Readonly<Record<string, string>> = {
   'besluit vastgesteld': 'Het besluit is al vastgesteld.',
   'nog niet vastgesteld': 'Het besluit is nog niet vastgesteld. Daarna kan de brief op de post.',
   'al bekendgemaakt': 'Het besluit is al bekendgemaakt.',
+  'besluit ontbreekt':
+    'Het besluit bij deze betaling is er niet meer. Vraag de beheerder of er een back-up is teruggezet.',
+  'rekeningnummer veranderd': 'Er is intussen een ander rekeningnummer. Bekijk de betaling opnieuw.',
+  'al vrijgegeven': 'De betaling is al vrijgegeven.',
   'berekening nodig': 'Leg eerst een berekening vast.',
   'berekening verouderd': 'De berekening is verouderd. Reken opnieuw en leg de nieuwe vast.',
   'feiten ontbreken': 'Er ontbreken gegevens. Reken opnieuw om te zien welke.',
@@ -141,10 +149,11 @@ export const bijstandsstand = (reden: string): string | undefined => uit(STAND_P
 export function bijstandsweigering(
   uitkomst: Exclude<Handeling<unknown>, { soort: 'gedaan' } | { soort: 'ongeldig' }>,
   nietGedaan: string,
+  nietGevonden = 'Deze aanvraag is niet (meer) aan jou toegewezen',
 ): string {
   switch (uitkomst.soort) {
     case 'niet gevonden':
-      return `Deze aanvraag is niet (meer) aan jou toegewezen. ${nietGedaan}.`;
+      return `${nietGevonden}. ${nietGedaan}.`;
     case 'past niet':
       return `${nietGedaan}. ${bijstandsstand(uitkomst.reden) ?? 'De aanvraag is intussen veranderd. Vernieuw de pagina.'}`;
     case 'bezet':

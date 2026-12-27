@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
+import type { NietBehandelen } from './aanvulling.js';
 import type { Beoordelingsuitkomst } from './beoordeling.js';
 import { type Bijstandsberekening, type Bijstandsinvoer, berekenAanvraag } from './bijstandsberekening.js';
 import { type Centen, centen } from './centen.js';
 import {
+  type Besluitkern,
   type Besluitkeuzes,
+  type Besluitruimte,
   type Besluitvoorstel,
   BESLUITTEKST_VELDEN,
   besluitfout,
@@ -55,6 +58,13 @@ function reken(
   return poging.berekening;
 }
 
+const KAN: NietBehandelen = {
+  stukken: ['bewijs van inkomen'],
+  gevraagdOp: kalenderdatum('2027-02-10'),
+  uiterlijk: kalenderdatum('2027-02-24'),
+  bekendTotEnMet: kalenderdatum('2027-03-24'),
+};
+
 const V_I1 = reken({ noodzakelijkeKosten: centen(19_600) });
 const V_I3 = reken({ maandinkomen: centen(180_000) });
 const V_I4 = reken({ maandinkomen: centen(190_000) });
@@ -65,6 +75,10 @@ const V_I5 = reken(
 
 type Voorstel = Exclude<Besluitvoorstel, { readonly soort: 'geen' }>;
 const uit = (berekening: Bijstandsberekening) => voorstelUit(REKENEN, { berekening, verouderd: false }) as Voorstel;
+const ruimte = (berekening: Bijstandsberekening): Besluitruimte => ({
+  voorstel: uit(berekening),
+  kanNietBehandelen: null,
+});
 const keuzes = (anders: Partial<Besluitkeuzes> = {}): Besluitkeuzes => ({
   ...GEEN_KEUZES,
   motivering: 'De kosten zijn aangetoond.',
@@ -121,18 +135,21 @@ describe('wat de consulent kiest', () => {
   it('weigeren om het drempelbedrag is een keuze, en alleen als het voorstel daarom vraagt', () => {
     expect(ontbreektInBesluit(uit(V_I5), keuzes())).toEqual(['keuze over het drempelbedrag']);
     expect(ontbreektInBesluit(uit(V_I5), keuzes({ weigertOmDrempel: false }))).toEqual([]);
-    expect(kernVan(uit(V_I5), keuzes({ weigertOmDrempel: false }))).toEqual({ soort: 'toekenning', bedrag: 10_500 });
-    expect(kernVan(uit(V_I5), keuzes({ weigertOmDrempel: true }))).toEqual({
+    expect(kernVan(ruimte(V_I5), keuzes({ weigertOmDrempel: false }))).toEqual({ soort: 'toekenning', bedrag: 10_500 });
+    expect(kernVan(ruimte(V_I5), keuzes({ weigertOmDrempel: true }))).toEqual({
       soort: 'afwijzing',
       grond: 'drempelbedrag',
     });
-    expect(besluitfout(uit(V_I1), keuzes({ weigertOmDrempel: false }))).toBe('geen keuze over het drempelbedrag nodig');
+    expect(besluitfout(ruimte(V_I1), keuzes({ weigertOmDrempel: false }))).toBe(
+      'geen keuze over het drempelbedrag nodig',
+    );
   });
 
   it('afwijken van het beleid kan alleen naar een hoger bedrag, tot de kosten, en met een reden', () => {
-    const fout = (voorstel: Voorstel, anders: Partial<Besluitkeuzes>) => besluitfout(voorstel, keuzes(anders));
+    const fout = (voorstel: Voorstel, anders: Partial<Besluitkeuzes>) =>
+      besluitfout({ voorstel, kanNietBehandelen: null }, keuzes(anders));
     expect(fout(uit(V_I4), { afwijking: afwijking(1) })).toBeNull();
-    expect(kernVan(uit(V_I4), keuzes({ afwijking: afwijking(20_000) }))).toEqual({
+    expect(kernVan(ruimte(V_I4), keuzes({ afwijking: afwijking(20_000) }))).toEqual({
       soort: 'toekenning',
       bedrag: 20_000,
     });
@@ -152,8 +169,75 @@ describe('wat de consulent kiest', () => {
   it('een motivering hoort er altijd bij, maar een concept mag nog zonder', () => {
     expect(ontbreektInBesluit(uit(V_I1), GEEN_KEUZES)).toEqual(['motivering']);
     expect(ontbreektInBesluit({ soort: 'geen', reden: 'berekening nodig' }, keuzes())).toEqual([]);
-    expect(besluitfout(uit(V_I1), GEEN_KEUZES)).toBeNull();
-    expect(besluitfout(uit(V_I1), keuzes({ motivering: 'x'.repeat(MAX_MOTIVERING + 1) }))).toBe('motivering te lang');
+    expect(besluitfout(ruimte(V_I1), GEEN_KEUZES)).toBeNull();
+    expect(besluitfout(ruimte(V_I1), keuzes({ motivering: 'x'.repeat(MAX_MOTIVERING + 1) }))).toBe(
+      'motivering te lang',
+    );
+  });
+});
+
+describe('V-I28: niet behandelen als gevraagde stukken uitbleven (B-007 art. 4:5)', () => {
+  const NB = {
+    ...GEEN_KEUZES,
+    motivering: 'Zonder dit bewijs is de draagkracht niet te bepalen.',
+    nietBehandelen: true,
+  };
+  const geen = { soort: 'geen', reden: 'beoordeling niet klaar' } as const;
+  const kan: Besluitruimte = { voorstel: geen, kanNietBehandelen: KAN };
+
+  it('de consulent kiest het, ook als de beoordeling niet klaar is of het voorstel iets anders zegt', () => {
+    const kern = { soort: 'niet behandelen', stukken: ['bewijs van inkomen'] };
+    expect(kernVan(kan, NB)).toEqual(kern);
+    expect(kernVan({ ...kan, voorstel: uit(V_I5) }, NB)).toEqual(kern);
+    // Zonder die keuze verandert er niets aan het voorstel.
+    expect(kernVan(kan, keuzes())).toBeNull();
+    expect(kernVan({ ...kan, voorstel: uit(V_I1) }, keuzes())).toEqual({ soort: 'toekenning', bedrag: 19_600 });
+    expect(ontbreektInBesluit(uit(V_I5), NB)).toEqual([]);
+    expect(ontbreektInBesluit(geen, { ...NB, motivering: ' ' })).toEqual(['motivering']);
+  });
+
+  it('het kan alleen als er stukken uitbleven, en zonder de keuzes van een inhoudelijk besluit', () => {
+    expect(besluitfout({ ...kan, kanNietBehandelen: null }, NB)).toBe('niet behandelen past niet');
+    expect(kernVan({ ...kan, kanNietBehandelen: null }, NB)).toBeNull();
+    expect(besluitfout({ ...kan, voorstel: uit(V_I5) }, { ...NB, weigertOmDrempel: true })).toBe(
+      'geen keuze over het drempelbedrag nodig',
+    );
+    expect(besluitfout({ ...kan, voorstel: uit(V_I4) }, { ...NB, afwijking: afwijking(100) })).toBe(
+      'afwijken past niet',
+    );
+  });
+
+  it('komt er een stuk bij, dan is het een ander besluit', () => {
+    const nb = (...stukken: Extract<Besluitkern, { soort: 'niet behandelen' }>['stukken']) =>
+      ({ soort: 'niet behandelen', stukken }) as const;
+    expect(isZelfdeKern(nb('bewijs van inkomen'), nb('bewijs van inkomen'))).toBe(true);
+    expect(isZelfdeKern(nb('bewijs van inkomen', 'nota van de advocaat'), nb('bewijs van inkomen'))).toBe(false);
+    expect(isZelfdeKern(nb('bewijs van inkomen'), { soort: 'afwijzing', grond: 'kosten' })).toBe(false);
+  });
+
+  it('de brief zegt wat er ontbreekt, dat opnieuw aanvragen kan, en waar bezwaar kan', () => {
+    const tekst = schrijfBesluit({
+      gemeente: 'Vlietdorp',
+      aanvraagdatum: AANGEVRAAGD,
+      kern: { soort: 'niet behandelen', stukken: ['bewijs van inkomen', 'nota van de advocaat'] },
+      keuzes: NB,
+      berekening: null,
+      kanNietBehandelen: KAN,
+      ondertekening: { functie: null, mandaatbesluit: null },
+    });
+    expect(tekst).toMatchObject({
+      besluit:
+        'Wij behandelen uw aanvraag van 8 februari 2027 om bijzondere bijstand niet, omdat wij niet alle stukken hebben die daarvoor nodig zijn.',
+      motivering: NB.motivering,
+      uitleg: [
+        'Op 10 februari 2027 vroegen wij u om uw aanvraag aan te vullen, uiterlijk op 24 februari 2027. Wij hebben uw bewijs van inkomen en ' +
+          'de nota van uw advocaat niet gekregen.',
+        'U kunt opnieuw bijzondere bijstand aanvragen. Dan telt de dag van uw nieuwe aanvraag.',
+      ],
+      berekening: [],
+      wettelijkVoorschrift: 'Algemene wet bestuursrecht, art. 4:5',
+    });
+    expect(tekst.rechtsmiddelen).toMatch(/binnen zes weken .* bezwaar/);
   });
 });
 
@@ -210,9 +294,10 @@ describe('de tekst van het besluit', () => {
     schrijfBesluit({
       gemeente: 'Vlietdorp',
       aanvraagdatum: AANGEVRAAGD,
-      kern: kernVan(uit(berekening), keuzes(anders)),
+      kern: kernVan(ruimte(berekening), keuzes(anders)) as Besluitkern,
       keuzes: keuzes(anders),
       berekening,
+      kanNietBehandelen: null,
       ondertekening,
     });
 
@@ -325,6 +410,7 @@ describe('de tekst van het besluit', () => {
       kern: { soort: 'afwijzing', grond: 'kosten' },
       keuzes: keuzes(),
       berekening: null,
+      kanNietBehandelen: null,
       ondertekening: { functie: null, mandaatbesluit: null },
     });
     expect(zonder).toMatchObject({ berekening: [], namens: null, mandaatbesluit: null });

@@ -1,8 +1,9 @@
 import type { Page } from 'playwright';
 import { BESLUIT_VAN_DE_RAAD, INGEVULD } from '../../drivers/api/inkomen-via-de-api.ts';
 import { vraagOmStukkenAlsTestgegeven } from '../../drivers/database/inkomenstestgegevens.ts';
+import { zetAfwijzingBekendgemaakt } from '../bijstandsbesluit.ts';
 
-// Bijzondere bijstand (R-060 tot en met R-063 van inkomen) in de toegankelijkheidscheck van het portaal (`../portaal.ts`), in een eigen bestand.
+// Bijzondere bijstand (R-060 tot en met R-063 en R-068 van inkomen) in de toegankelijkheidscheck van het portaal (`../portaal.ts`), in een eigen bestand.
 // Elke run voegt een aanvraag van Kees toe en rekent niet op een lege lijst (LES-0011). De andere fouten staan in het schermenboek.
 
 type Controleer = (pagina: Page, naam: string) => Promise<void>;
@@ -63,6 +64,18 @@ export async function controleerBijstand(
     .click();
   await kees.getByRole('heading', { level: 1, name: 'Uw aanvraag voor bijzondere bijstand is ontvangen' }).waitFor();
   await controleer(kees, 'een bericht over bijzondere bijstand');
+
+  const besloten = await zetAfwijzingBekendgemaakt();
+  await kees.goto(url(`/bijstand/aanvragen/${encodeURIComponent(besloten)}`));
+  await kees.getByRole('heading', { level: 2, name: 'Het besluit van de gemeente' }).waitFor();
+  await controleer(kees, 'het besluit over bijzondere bijstand');
+  await kees.goto(url('/berichten'));
+  await kees
+    .getByRole('link', { name: /^Besluit op uw aanvraag voor bijzondere bijstand van / })
+    .first()
+    .click();
+  await kees.getByText(/^Bezwaar maken kan tot en met /).waitFor();
+  await controleer(kees, 'het bericht met het besluit over bijzondere bijstand');
 
   await kees.goto(url('/bijstand/aanvragen/bestaat-niet'));
   await kees.getByRole('alert').waitFor();

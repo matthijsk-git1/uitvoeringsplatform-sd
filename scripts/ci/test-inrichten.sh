@@ -10,7 +10,8 @@
 #   6. een gewijzigd bestand: wijzigt en voegt toe, en wat er niet meer in staat blijft staan;
 #   7. iets wat nooit verandert, of een fout van de database halverwege: uitgang 1, en niets veranderd;
 #   8. een schema dat achterloopt, een onbekende gemeente en een bestand dat er niet is: uitgang 1 of 2, en niets veranderd;
-#   9. de landelijke bedragen van Inkomen met het commando `normen` (ADR-0048): een proef, uitvoeren, nog een keer, en een correctie.
+#   9. de landelijke bedragen van Inkomen met het commando `normen` (ADR-0048): een proef, uitvoeren, nog een keer, en een correctie;
+#  10. het commando `narekenen` (ADR-0048) met de rol van Inkomen: het leest en schrijft wat het nodig heeft; een argument weigert het.
 # Altijd een eigen wegwerp-postgres. Vereist de gebouwde API (pnpm build) en de programma's van postgres
 # (scripts/ci/herstel-proef.sh).
 set -euo pipefail
@@ -178,6 +179,17 @@ geval "het oude bedrag staat er nog, en elke rij heeft een auditregel" \
   "144805 144905 9"
 richt_in 2 polderveen "$(bestand_met drempel "b.instelling.inkomen.beleid.push({ ...b.instelling.inkomen.beleid[0], naam: 'drempelbedrag' })")" --voer-uit
 bevat "een gemeente vult geen landelijk bedrag in" "drempelbedrag is van niveau landelijk, niet gemeente"
+
+echo "De bewaarde berekeningen narekenen:"
+uitgang=0
+uitvoer=$(node apps/api/dist/inkomen/narekenen-cli.js 2>&1) || uitgang=$?
+geval "narekenen: uitgang" "$uitgang" 0
+bevat "er is nog niets berekend" "polderveen: klaar: gelijk 0, anders 0"
+geval "de ronde heeft een auditregel" "$(sql_proef "select actor || ' ' || doel from audit where objecttype = 'inkomensberekening'")" \
+  "narekenaar berekeningen narekenen"
+uitgang=0
+node apps/api/dist/inkomen/narekenen-cli.js polderveen >"$map/narekenen.txt" 2>&1 || uitgang=$?
+geval "narekenen met een argument: uitgang" "$uitgang" 2
 
 if [ "$fouten" -gt 0 ]; then
   echo "FOUT: $fouten van de gevallen klopt niet" >&2

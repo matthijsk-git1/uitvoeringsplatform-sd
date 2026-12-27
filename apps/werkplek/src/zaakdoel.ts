@@ -19,6 +19,8 @@ export const ZAAKSCHERMEN = {
   bijstandsaanvraag: '/bijstand/aanvragen/:nummer',
   bijstandsbeoordeling: '/bijstand/aanvragen/:nummer/beoordeling',
   bijstandsberekening: '/bijstand/aanvragen/:nummer/berekening',
+  bijstandsbesluit: '/bijstand/aanvragen/:nummer/besluit',
+  'bijstandsbesluit-nemen': '/bijstand/besluiten/:nummer',
 } as const;
 
 export interface Zaakdoel {

@@ -56,6 +56,30 @@ const WAT: Readonly<Record<string, RaadplegingVoorDeInwoner['wat']>> = {
   Verstrekt: 'verstrekt',
 };
 
+/** Eén regel: de rol, "Bekeken, 2 keer", "Waarvoor: …" en zo nodig "Bij uw melding van …". */
+function leesRaadpleging(datum: string, tekst: string): RaadplegingVoorDeInwoner {
+  const [rolTekst = '', watRegel = '', waarvoor = '', bij] = tekst
+    .split('\n')
+    .map((r) => r.trim())
+    .filter((r) => r !== '');
+  // Bij een verstrekking "Verstrekt aan <aanbieder>, 1 keer" (R-031).
+  const watTekst = /^(\p{L}+)(?: aan (.+))?, (\d+) keer$/u.exec(watRegel);
+  const rol = ROL[rolTekst];
+  const wat = WAT[watTekst?.[1] ?? ''];
+  const doel = /^Waarvoor: (.+)$/.exec(waarvoor)?.[1];
+  if (!rol || !wat || !watTekst || doel === undefined)
+    throw new Error(`Een onbekende regel in Wie zag mijn gegevens: ${rolTekst}`);
+  return {
+    datum,
+    rol,
+    wat,
+    doel,
+    aantal: Number(watTekst[3]),
+    meldingsdatum: bij === undefined ? null : kalenderdatum(bij.replace(/^Bij uw melding van /, '')),
+    ...(watTekst[2] === undefined ? {} : { aanbieder: watTekst[2] }),
+  };
+}
+
 const STATUSSEN: readonly Correctie['status'][] = ['niet overgenomen', 'verwerkt', 'open'];
 
 /** De letters van de zeven onderwerpen (R-012), in de volgorde van de wet. */
@@ -207,7 +231,7 @@ export class GebruikHetPortaalViaDeBrowser extends GebruikHetPortaal {
     );
   }
 
-  /** Wie zag mijn gegevens (`/raadplegingen`): per kaart de dag, Wie, Wat, Waarvoor en zo nodig Bij (R-024). */
+  /** Wie zag mijn gegevens (`/raadplegingen`): per dag een kaart met wie, wat, waarvoor en zo nodig de melding (R-024). */
   async raadplegingen(): Promise<Raadplegingen> {
     const pagina = await this.#inwonerPagina();
     await pagina.goto(this.#url('/raadplegingen'));
@@ -217,37 +241,15 @@ export class GebruikHetPortaalViaDeBrowser extends GebruikHetPortaal {
     await lijst.or(leeg).or(fout).first().waitFor();
     if (await fout.isVisible()) throw new Error(`Wie zag mijn gegevens: ${await fout.innerText()}`);
     if (await leeg.isVisible()) return { regels: [], tekst: '' };
-    // Alle regels in één keer als tekst, en daarna hier ontleed: per regel een ronde naar de browser per veld liep bij
-    // een inwoner met veel raadplegingen op tot minuten (de job omgeving, 2026-12-09). Per regel: de datum als kop, dan
-    // de begrippen Wie, Wat, Waarvoor en zo nodig Bij, elk gevolgd door de waarde (RaadplegingenScherm.tsx).
-    const regels = (await lijst.getByRole('listitem').allInnerTexts()).map((tekst): RaadplegingVoorDeInwoner => {
-      const [kop, ...rest] = tekst
-        .split('\n')
-        .map((r) => r.trim())
-        .filter((r) => r !== '');
-      const waarde = (begrip: string): string | undefined => {
-        const plek = rest.indexOf(begrip);
-        return plek === -1 ? undefined : rest[plek + 1];
-      };
-      const rolTekst = waarde('Wie') ?? '';
-      // "Bekeken, 2 keer", of bij een verstrekking "Verstrekt aan <aanbieder>, 1 keer" (R-031).
-      const watTekst = /^(\p{L}+)(?: aan (.+))?, (\d+) keer$/u.exec(waarde('Wat') ?? '');
-      const rol = ROL[rolTekst];
-      const wat = WAT[watTekst?.[1] ?? ''];
-      const doel = waarde('Waarvoor');
-      if (!kop || !rol || !wat || !watTekst || doel === undefined)
-        throw new Error(`Een onbekende regel in Wie zag mijn gegevens: ${rolTekst}`);
-      const bij = waarde('Bij');
-      return {
-        datum: kalenderdatum(kop),
-        rol,
-        wat,
-        doel,
-        aantal: Number(watTekst[3]),
-        meldingsdatum: bij === undefined ? null : kalenderdatum(bij.replace(/^Uw melding van /, '')),
-        ...(watTekst[2] === undefined ? {} : { aanbieder: watTekst[2] }),
-      };
-    });
+    // Per dag alle regels in één keer als tekst, en daarna hier ontleed: per regel een ronde naar de browser per veld liep
+    // bij een inwoner met veel raadplegingen op tot minuten (de job omgeving, 2026-12-09). Per dag een kaart met de datum als
+    // kop, en daarin per raadpleging een regel (RaadplegingenScherm.tsx).
+    const dagen = lijst.getByRole('listitem').filter({ has: pagina.getByRole('heading', { level: 2 }) });
+    const regels: RaadplegingVoorDeInwoner[] = [];
+    for (const dag of await dagen.all()) {
+      const datum = kalenderdatum(await dag.getByRole('heading', { level: 2 }).innerText());
+      for (const tekst of await dag.getByRole('listitem').allInnerTexts()) regels.push(leesRaadpleging(datum, tekst));
+    }
     return { regels, tekst: await lijst.innerText() };
   }
 

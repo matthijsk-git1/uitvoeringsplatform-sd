@@ -79,15 +79,15 @@ body:has(.werkvoorraadvoorbeeld) {
   padding: var(--nl-data-badge-padding-block) var(--nl-data-badge-padding-inline);
 }
 
-.werkvoorraadvoorbeeld.uitvoeringsplatform-werkplek {
+.werkvoorraadvoorbeeld.uitvoeringsplatform-variant-a {
   background-color: var(--uitvoeringsplatform-color-vlak);
 }
 
-.werkvoorraadvoorbeeld.uitvoeringsplatform-werkplek .uitvoeringsplatform-kop {
+.werkvoorraadvoorbeeld.uitvoeringsplatform-variant-a .uitvoeringsplatform-kop {
   background-color: var(--uitvoeringsplatform-color-oppervlak);
 }
 
-.werkvoorraadvoorbeeld.uitvoeringsplatform-werkplek .uitvoeringsplatform-mededeling {
+.werkvoorraadvoorbeeld.uitvoeringsplatform-variant-a .uitvoeringsplatform-mededeling {
   font-size: 0.875rem;
   border-start-end-radius: var(--nl-button-border-radius);
   border-end-end-radius: var(--nl-button-border-radius);

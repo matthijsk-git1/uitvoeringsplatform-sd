@@ -1,11 +1,14 @@
 import { Heading } from '@nl-design-system-candidate/heading-react/css';
 import { Link } from '@nl-design-system-candidate/link-react/css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
+import { Keuzelijst } from '@uitvoeringsplatform/design-system/keuzelijst';
 import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
+import { Veld } from '@uitvoeringsplatform/design-system/veld';
 import { useEffect, useState } from 'react';
 import { haalRaadplegingen, type Raadpleging } from './bff';
 import { datum } from './opmaak';
 import { Schermkop } from './Schermkop';
+import './raadplegingen.css';
 
 // P5 Wie zag mijn gegevens (R-024, ADR-0036; docs/ontwerp/plan-wie-zag-mijn-gegevens.md, WZ1 tot en met WZ12). Per dag:
 // datum, de rol (geen naam, geen team), bekeken of vastgelegd, het aantal keer en het doel in gewone taal (WZ9), en de
@@ -34,6 +37,17 @@ const WAT: Record<Raadpleging['wat'], string> = {
 /** "Verstrekt aan <aanbieder>" bij een verstrekking, anders alleen het woord. */
 const wat = (r: Raadpleging): string =>
   r.wat === 'verstrekt' && r.aanbieder !== undefined ? `${WAT.verstrekt} aan ${r.aanbieder}` : WAT[r.wat];
+
+/** De regels per dag. De API geeft de nieuwste dag eerst, dus de regels van één dag staan bij elkaar. */
+function perDag(regels: readonly Raadpleging[]): { dag: string; regels: Raadpleging[] }[] {
+  const dagen: { dag: string; regels: Raadpleging[] }[] = [];
+  for (const regel of regels) {
+    const laatste = dagen.at(-1);
+    if (laatste?.dag === regel.datum) laatste.regels.push(regel);
+    else dagen.push({ dag: regel.datum, regels: [regel] });
+  }
+  return dagen;
+}
 
 type Stand = { soort: 'laden' } | { soort: 'geladen'; regels: Raadpleging[] } | { soort: 'fout' };
 
@@ -64,39 +78,60 @@ export function RaadplegingenScherm() {
         </Mededeling>
       )}
       {stand.soort === 'geladen' && stand.regels.length === 0 && <Paragraph>Er staat nog niets in de lijst.</Paragraph>}
-      {stand.soort === 'geladen' && stand.regels.length > 0 && (
-        <ul className="uitvoeringsplatform-kaarten" aria-label="Wie uw gegevens zag">
-          {stand.regels.map((r, plek) => (
-            // Geen ID (R-024). Twee meldingen van dezelfde dag geven dezelfde velden; de volgorde komt van de API en
-            // de lijst verandert niet terwijl hij openstaat, dus de plek maakt de sleutel uniek.
-            <li key={`${plek}|${r.datum}|${r.rol}|${r.wat}|${r.doel}`}>
-              <Heading level={2}>{datum(r.datum)}</Heading>
-              <dl className="uitvoeringsplatform-gegevens">
-                <dt>Wie</dt>
-                <dd>{ROL[r.rol]}</dd>
-                <dt>Wat</dt>
-                <dd>
-                  {wat(r)}, {r.aantal} keer
-                </dd>
-                <dt>Waarvoor</dt>
-                <dd>{r.doel}</dd>
-                {r.meldingsdatum !== null && (
-                  <>
-                    <dt>Bij</dt>
-                    <dd>Uw melding van {datum(r.meldingsdatum)}</dd>
-                  </>
-                )}
-              </dl>
-            </li>
-          ))}
-        </ul>
-      )}
+      {stand.soort === 'geladen' && stand.regels.length > 0 && <Lijst regels={stand.regels} />}
       <Mededeling soort="info">
         <p>Namen van medewerkers staan hier niet. Wat u zelf in het portaal deed, staat hier ook niet.</p>
         <p>Wie een aanvraag voor jeugdhulp bekeek of behandelde, staat niet in deze lijst.</p>
         <p>De gemeente maakt reservekopieën van alle gegevens; die staan ook niet in deze lijst.</p>
         <p>Klopt er iets niet? Neem contact op met de gemeente.</p>
       </Mededeling>
+    </>
+  );
+}
+
+/** Eén kaart per dag. Bij meer dan één melding kan de inwoner er een kiezen; dat gaat over wat al is opgehaald. */
+function Lijst({ regels }: { regels: readonly Raadpleging[] }) {
+  const [gekozen, zetGekozen] = useState('');
+  const meldingen = [...new Set(regels.flatMap((r) => (r.meldingsdatum === null ? [] : [r.meldingsdatum])))];
+  const getoond = gekozen === '' ? regels : regels.filter((r) => r.meldingsdatum === gekozen);
+  return (
+    <>
+      {meldingen.length > 1 && (
+        <Veld id="raadplegingen-melding" label="Toon">
+          {(koppeling) => (
+            <Keuzelijst
+              koppeling={koppeling}
+              leeg="Alles"
+              opties={meldingen.map((dag) => ({ waarde: dag, label: `Alleen uw melding van ${datum(dag)}` }))}
+              gekozen={gekozen}
+              onKies={zetGekozen}
+            />
+          )}
+        </Veld>
+      )}
+      <ul className="uitvoeringsplatform-kaarten" aria-label="Wie uw gegevens zag">
+        {perDag(getoond).map(({ dag, regels: vanDieDag }) => (
+          <li key={dag}>
+            <Heading level={2}>{datum(dag)}</Heading>
+            <ul className="raadplegingen">
+              {vanDieDag.map((r, plek) => (
+                // Geen ID (R-024). Twee meldingen van dezelfde dag geven dezelfde velden; de volgorde komt van de API en
+                // de lijst verandert niet terwijl hij openstaat, dus de plek maakt de sleutel uniek.
+                <li key={`${plek}|${r.rol}|${r.wat}|${r.doel}`}>
+                  <p className="raadplegingen__wie">{ROL[r.rol]}</p>
+                  <p>
+                    {wat(r)}, {r.aantal} keer
+                  </p>
+                  <p className="raadplegingen__waarvoor">Waarvoor: {r.doel}</p>
+                  {r.meldingsdatum !== null && (
+                    <p className="raadplegingen__waarvoor">Bij uw melding van {datum(r.meldingsdatum)}</p>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </li>
+        ))}
+      </ul>
     </>
   );
 }

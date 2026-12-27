@@ -110,4 +110,17 @@ export const raadplegingenBijEenMeldingNamens: Raadpleging[] = [
   },
 ];
 
+/** Twee meldingen, met raadplegingen op dezelfde dag. */
+export const raadplegingenBijTweeMeldingen: Raadpleging[] = [
+  {
+    datum: '2026-11-18',
+    rol: 'consulent',
+    wat: 'bekeken',
+    doel: 'het onderzoek naar uw situatie',
+    aantal: 1,
+    meldingsdatum: '2026-11-07',
+  },
+  ...raadplegingen,
+];
+
 export const geenRaadplegingen: Raadpleging[] = [];

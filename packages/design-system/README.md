@@ -22,9 +22,9 @@ De zoektekst blijft in het geheugen van deze pagina. **Oppakken** en **Herstel**
 tot je de pagina herlaadt. De vijf fictieve meldingen gebruiken de [voorbeelden van de werkplek](../../apps/werkplek/src/voorbeelden/werkvoorraadregel.ts).
 Er zijn geen API-verzoeken, termijnberekeningen, tellers of opgeslagen wijzigingen.
 
-- Variant A is voorlopig de standaard van de werkplek (ADR-0007, aanvulling 2026-12-26). De app zet `uitvoeringsplatform-werkplek`
+- Variant A is voorlopig de standaard van de werkplek en het portaal (ADR-0007, aanvulling 2026-12-26). De app zet `uitvoeringsplatform-variant-a`
   één keer, op `body` naast `uitvoeringsplatform-thema`; een scherm zet zelf geen thema aan. Op hetzelfde element, omdat de
-  afhankelijke NL Design System-tokens dan meteen de juiste waarden gebruiken. Het portaal volgt later.
+  afhankelijke NL Design System-tokens dan meteen de juiste waarden gebruiken.
 - Houd de vier keuzes zichtbaar, de datums volledig en de knoppen minimaal 2,75 rem hoog. De beschikbare ruimte
   van de tabel bepaalt wanneer de cellen per melding onder elkaar komen.
 - Houd gemeente, peildatum, doel en dat de raadpleging in de audittrail komt zichtbaar; de uitleg erbij mag één klik verder staan. Uitloggen blijft bij de sessie in
@@ -52,7 +52,7 @@ en de gewone tabel gelijk.
 
 | Wat | Waar | Waarvoor |
 | --- | --- | --- |
-| Het thema | `src/thema.css`, als `@uitvoeringsplatform/design-system/thema.css` | De tokens (`--uitvoeringsplatform-*`, en de `--nl-*` van de kandidaten), plus een paar patronen zonder eigen bouwsteen. De app zet de klasse `uitvoeringsplatform-thema` op `body`, de werkplek ook `uitvoeringsplatform-werkplek` voor de nieuwe stijl |
+| Het thema | `src/thema.css`, als `@uitvoeringsplatform/design-system/thema.css` | De tokens (`--uitvoeringsplatform-*`, en de `--nl-*` van de kandidaten), plus een paar patronen zonder eigen bouwsteen. De app zet de klasse `uitvoeringsplatform-thema` op `body`, de werkplek ook `uitvoeringsplatform-variant-a` voor de nieuwe stijl |
 | De bouwstenen | `src/<Naam>.tsx` met `src/<naam>.css` ernaast, als `@uitvoeringsplatform/design-system/<naam>` | React-componenten op semantische HTML en de tokens; elk met een test in `src/<Naam>.test.tsx` |
 | Het overzicht | `overzicht/` | Een pagina met elke bouwsteen, alleen voor het schermenboek; geen deel van een app |
 

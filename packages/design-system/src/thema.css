@@ -190,9 +190,21 @@
   padding: 0;
 }
 
+/* Elk onderdeel is een kaart, met dezelfde maten als de bouwsteen Kaart. */
 .uitvoeringsplatform-kaarten > li {
-  border-block-start: 1px solid var(--uitvoeringsplatform-color-rand);
-  padding-block-start: 0.5rem;
+  --nl-heading-level-2-font-size: var(--uitvoeringsplatform-kaart-kop-font-size);
+  --nl-heading-level-2-margin-block-start: 0;
+  --nl-heading-level-3-font-size: var(--uitvoeringsplatform-kaart-kop-font-size);
+  --nl-heading-level-3-margin-block-start: 0;
+  border: 1px solid var(--uitvoeringsplatform-color-rand);
+  border-radius: var(--uitvoeringsplatform-kaart-radius, 4px);
+  background-color: var(--uitvoeringsplatform-color-oppervlak, transparent);
+  padding: 1rem 1.25rem;
+  margin-block-end: 1rem;
+}
+
+.uitvoeringsplatform-kaarten > li > :last-child {
+  margin-block-end: 0;
 }
 
 /* Op een smal scherm de gegevens onder elkaar in plaats van in twee kolommen. */
@@ -247,10 +259,10 @@ h3 {
   --uitvoeringsplatform-kaart-kop-font-size: 1.25rem;
 }
 
-/* De nieuwe stijl (variant A), voorlopig de standaard van de werkplek (ADR-0007, aanvulling 2026-12-26); het portaal volgt.
+/* De nieuwe stijl (variant A), voorlopig de standaard van de werkplek en het portaal (ADR-0007, aanvulling 2026-12-26).
    Beide klassen op hetzelfde element, zodat ook de --nl-* tokens hierboven de kleuren van de variant gebruiken. De app
    zet ze één keer, op `body`: een scherm zet zelf geen thema aan. */
-.uitvoeringsplatform-thema.uitvoeringsplatform-werkplek {
+.uitvoeringsplatform-thema.uitvoeringsplatform-variant-a {
   --uitvoeringsplatform-color-text: #142c46;
   --uitvoeringsplatform-color-ondersteunend: #516680;
   --uitvoeringsplatform-color-primair: #1256a2;
@@ -266,13 +278,13 @@ h3 {
 }
 
 /* De pagina: het lichte vlak loopt van rand tot rand, met witte kaarten erop. */
-body.uitvoeringsplatform-werkplek {
+body.uitvoeringsplatform-variant-a {
   margin: 0;
   background-color: var(--uitvoeringsplatform-color-vlak);
   line-height: 1.5;
 }
 
-.uitvoeringsplatform-werkplek main {
+.uitvoeringsplatform-variant-a main {
   padding-block-start: 0.75rem;
 }
 
@@ -284,7 +296,7 @@ body.uitvoeringsplatform-werkplek {
 }
 
 /* Zo'n mededeling loopt van rand tot rand; haar tekst begint op de lijn van kop en scherm. */
-.uitvoeringsplatform-werkplek .uitvoeringsplatform-blijft-in-beeld .uitvoeringsplatform-mededeling {
+.uitvoeringsplatform-variant-a .uitvoeringsplatform-blijft-in-beeld .uitvoeringsplatform-mededeling {
   margin-block-end: 0;
   padding-inline: max(1.25rem, calc((100% - 72rem) / 2 - 4px));
 }

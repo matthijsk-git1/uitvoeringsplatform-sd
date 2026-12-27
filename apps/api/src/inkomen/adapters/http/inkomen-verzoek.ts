@@ -18,6 +18,7 @@ import {
   InkomensstandPastNiet,
 } from '../../application/bijstand-beoordelen.js';
 import { InstemmenPastNiet } from '../../application/bijstand-instemmen.js';
+import { InkomensdossierNietTeSluiten } from '../../application/dossier-sluiten.js';
 import { InkomensbesluitOnvolledig } from '../../application/bijstandsbesluit-voorbereiden.js';
 import { GeenInkomensrol } from '../../application/inkomensmedewerker.js';
 import { ToewijzenGeweigerd, ToewijzingVeranderd } from '../../application/inkomenswerk-verdelen.js';
@@ -49,6 +50,10 @@ function alsHttpFout(fout: unknown): unknown {
   if (fout instanceof DraagkrachtVeranderd) {
     const { draagkrachtNogOver, reden } = fout;
     return new ConflictException({ statusCode: 409, message: fout.message, reden, draagkrachtNogOver });
+  }
+  if (fout instanceof InkomensdossierNietTeSluiten) {
+    const { openstaand, reden } = fout;
+    return new ConflictException({ statusCode: 409, message: fout.message, reden, openstaand });
   }
   if (
     fout instanceof InzendingAlOntvangen ||

@@ -133,6 +133,8 @@ export type Standreden =
   | 'andere inwoner'
   | 'eerst de oudere betaling'
   | 'heeft al een betaling'
+  | 'er staat nog iets open'
+  | 'dossier al gesloten'
   | NietTeBerekenen['soort'];
 
 /** De aanvraag is niet, of niet meer, zoals het verzoek aanneemt; er is niets opgeslagen. */

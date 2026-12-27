@@ -25,6 +25,8 @@ import type { Aanvullingenlezer, Inkomensaanvraag, Inkomensdocument, Vastlegging
 /** Een aanvraag met wie haar nu heeft; null als ze nog niet is toegewezen. */
 export interface AanvraagMetToewijzing extends Inkomensaanvraag {
   readonly toewijzing: HuidigeToewijzing | null;
+  /** Wanneer de consulent het dossier sloot, ISO; null als het nog open is, of vanzelf weer open ging (R-071). */
+  readonly geslotenOp: string | null;
 }
 
 export interface NieuweToewijzing {
@@ -157,6 +159,13 @@ export interface Afhandeling {
   readonly tijdstip: string;
 }
 
+/** Het dossier gaat dicht, met wat er dan ligt: het laatste feit en de laatste betaalopdracht. Zijn die er later niet meer de laatste, dan is het weer open. */
+export interface NieuweSluiting extends Vastgelegd {
+  readonly feit: number;
+  /** Het kenmerk van de betaalopdracht; null als er niets te betalen was. */
+  readonly betaling: string | null;
+}
+
 /** Wie iets over een aanvraag vastlegt, en wanneer (ISO). */
 export interface Vastgelegd {
   readonly aanvraag: string;
@@ -190,8 +199,9 @@ export interface Inkomenswerkopslag extends Aanvullingenlezer, Betalingopslag {
   /** De lock op één aanvraag, vóór elke handeling die iets toevoegt (LES-0015). */
   vergrendelAanvraag(aanvraag: string): Promise<void>;
   aanvraag(id: string): Promise<AanvraagMetToewijzing | undefined>;
-  /** De aanvragen die nu aan deze consulent zijn toegewezen. */
+  /** De aanvragen die nu aan deze consulent zijn toegewezen, zonder de gesloten dossiers. */
   aanvragenBij(consulent: string): Promise<readonly AanvraagMetToewijzing[]>;
+  /** Ook zonder de gesloten dossiers: die groeien elk jaar, en er is niets te verdelen. */
   aanvragenInTeams(teams: readonly string[]): Promise<readonly AanvraagMetToewijzing[]>;
   /** De teams van Inkomen waarvan deze medewerker inkomensteamleider is. */
   teamsGeleidDoor(medewerker: string): Promise<readonly TeamVanInkomen[]>;
@@ -199,6 +209,10 @@ export interface Inkomenswerkopslag extends Aanvullingenlezer, Betalingopslag {
   consulentenVan(teams: readonly string[]): Promise<readonly ConsulentVanEenTeam[]>;
   /** De berichten bij aanvragen van deze teams waarvan de kennisgeving nog niet is afgerond. */
   openKennisgevingen(teams: readonly string[]): Promise<readonly OpenKennisgeving[]>;
+  /** Is er een bericht aan de inwoner van deze aanvraag waarvan de kennisgeving nog niet is afgerond? */
+  heeftOpenMail(aanvraag: string): Promise<boolean>;
+  /** Een dossier kan na een nieuw feit nog een keer sluiten, met een eigen rij. */
+  voegSluitingToe(sluiting: NieuweSluiting): Promise<void>;
   voegToewijzingToe(toewijzing: NieuweToewijzing): Promise<void>;
   voegOppakkingToe(aanvraag: string, nummer: number, tijdstip: string): Promise<void>;
   wieIs(persoon: string): Promise<PersoonInHetKort | null>;

@@ -312,6 +312,14 @@ describe('de stand van het besluit in de werkvoorraad en bij de aanvraag', () =>
     expect(within(await screen.findByRole('table')).getByText('wijziging na het besluit')).toBeTruthy();
   });
 
+  it('R-071: staat er al een maand niets meer open, dan zegt de lijst dat het dossier dicht kan', async () => {
+    bff.routes['GET /api/inkomen/werkvoorraad'] = ok(
+      werkvoorraadMetBesluiten.slice(-1).map((a) => ({ ...a, sluitenNodig: true })),
+    );
+    open('/bijstand');
+    expect(within(await screen.findByRole('table')).getByText('dossier te sluiten')).toBeTruthy();
+  });
+
   it('R-069: kwam de betaling terug, dan zegt de lijst dat er een ander rekeningnummer nodig is', async () => {
     bff.routes['GET /api/inkomen/werkvoorraad'] = ok(
       werkvoorraadMetBesluiten.slice(-1).map((a) => ({ ...a, rekeningnummerNodig: true })),

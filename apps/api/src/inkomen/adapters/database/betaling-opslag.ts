@@ -62,6 +62,18 @@ export async function schrijfInkomensrekening(trx: Transaction<Schema>, r: Nieuw
     .execute();
 }
 
+export async function leesUitgevoerdOp(trx: Transaction<Schema>, kenmerk: string): Promise<string | undefined> {
+  const rij = await trx
+    .selectFrom('betaalantwoord')
+    .select('ontvangen_op')
+    .where('kenmerk', '=', kenmerk)
+    .where('soort', '=', 'uitgevoerd')
+    .orderBy('volgnummer', 'desc')
+    .limit(1)
+    .executeTakeFirst();
+  return rij?.ontvangen_op.toISOString();
+}
+
 export async function leesGeweigerdeRekeningnummers(
   trx: Transaction<Schema>,
   aanvraag: string,

@@ -46,6 +46,7 @@ import type {
   NieuweBekendmaking,
   Inkomenswerkopslag,
   Inkomenswerktransacties,
+  NieuweSluiting,
   NieuweToewijzing,
   Vastgelegd,
 } from './inkomenswerkopslag.js';
@@ -91,6 +92,7 @@ export class GeheugenInkomenswerk implements Inkomenswerktransacties {
   feiten: Record<string, readonly VastgelegdFeit[]> = {};
   raadsbesluiten: { aanvraag: string; volgnummer: number; besluit: Raadsbesluit }[] = [];
   afhandelingen: (Vastgelegd & { feit: number; toelichting: string })[] = [];
+  sluitingen: NieuweSluiting[] = [];
   meldingen: (EerdereMelding & { aanvraag: string; volgnummer: number })[] = [];
   beoordelingen: { aanvraag: string; versie: number; beoordeling: Beoordeling; tijdstip: string; actor: string }[] = [];
   berekeningen: (BewaardeBerekening & { aanvraag: string; actor: string })[] = [];
@@ -113,6 +115,7 @@ export class GeheugenInkomenswerk implements Inkomenswerktransacties {
     string,
     Pick<Betaalopdracht, 'systeemstand' | 'weigerreden'> & {
       pogingen: Omit<Betaalpoging, 'opnieuwBesloten'>[];
+      uitgevoerdOp?: string | undefined;
     }
   > = {};
   betaalbeslissingen: NieuweBetaalbeslissing[] = [];
@@ -150,6 +153,7 @@ export class GeheugenInkomenswerk implements Inkomenswerktransacties {
       raadsbesluiten: [...this.raadsbesluiten],
       meldingen: [...this.meldingen],
       afhandelingen: [...this.afhandelingen],
+      sluitingen: [...this.sluitingen],
       beoordelingen: [...this.beoordelingen],
       berekeningen: [...this.berekeningen],
       concepten: [...this.concepten],
@@ -260,6 +264,19 @@ export class GeheugenInkomenswerk implements Inkomenswerktransacties {
     };
   }
 
+  /** Zoals de view `gesloten_inkomensdossier` van migratie 0109. */
+  #geslotenOp(aanvraag: string): string | null {
+    const laatste = this.sluitingen.filter((s) => s.aanvraag === aanvraag).at(-1);
+    if (laatste === undefined) return null;
+    const { feit, betaling, tijdstip } = laatste;
+    const opdracht = this.betaalopdrachten.find((o) => o.aanvraag === aanvraag && !this.#isVervangen(o));
+    const past =
+      feit === Math.max(...this.#feitenVan(aanvraag).map((f) => f.volgnummer)) &&
+      betaling === (opdracht?.kenmerk ?? null) &&
+      (betaling === null || this.betaalverloop[betaling]?.systeemstand === 'uitgevoerd');
+    return past ? tijdstip : null;
+  }
+
   #opslag(gemeente: GemeenteId): Inkomenswerkopslag {
     const sloten = new Set<string>();
     const vergrendel = async (slot: string) => {
@@ -290,8 +307,10 @@ export class GeheugenInkomenswerk implements Inkomenswerktransacties {
                   opgepakt: this.oppakkingen.some((o) => o.aanvraag === aanvraag.id && o.nummer === laatste.nummer),
                 }
               : null,
+            geslotenOp: this.#geslotenOp(aanvraag.id),
           };
         });
+    const open = () => alles().filter((a) => a.geslotenOp === null);
     const vanHier = (id: string) => alles().some((a) => a.id === id);
     return {
       vergrendelTeam: (team) => vergrendel(`team ${team}`),
@@ -303,8 +322,8 @@ export class GeheugenInkomenswerk implements Inkomenswerktransacties {
       },
       vergrendelAanvraag: vergrendel,
       aanvraag: async (id) => alles().find((a) => a.id === id),
-      aanvragenBij: async (consulent) => alles().filter((a) => a.toewijzing?.consulent === consulent),
-      aanvragenInTeams: async (ids) => alles().filter((a) => ids.includes(a.team)),
+      aanvragenBij: async (consulent) => open().filter((a) => a.toewijzing?.consulent === consulent),
+      aanvragenInTeams: async (ids) => open().filter((a) => ids.includes(a.team)),
       teamsGeleidDoor: async (medewerker) =>
         teams.filter((t) => t.leiders.includes(medewerker)).map(({ id, naam }) => ({ id, naam })),
       consulentenVan: async (ids) =>
@@ -317,6 +336,11 @@ export class GeheugenInkomenswerk implements Inkomenswerktransacties {
             .filter((a) => a.id === aanvraag && ids.includes(a.team))
             .map((a) => ({ zaak: a.id, zaaknummer: a.zaaknummer, toegankelijkOp })),
         ),
+      heeftOpenMail: async (aanvraag) => this.openBerichten.some((b) => b.aanvraag === aanvraag),
+      voegSluitingToe: async (sluiting) => {
+        eis(sluiting.aanvraag);
+        this.sluitingen.push(sluiting);
+      },
       voegToewijzingToe: async (toewijzing) => {
         eis(toewijzing.aanvraag);
         eis(`team ${alles().find((a) => a.id === toewijzing.aanvraag)?.team ?? ''}`);
@@ -514,6 +538,7 @@ export class GeheugenInkomenswerk implements Inkomenswerktransacties {
         const laatste = this.betaalopdrachten.find((o) => o.aanvraag === aanvraag && !this.#isVervangen(o));
         return laatste && this.#betaalopdracht(laatste);
       },
+      uitgevoerdOp: async (kenmerk) => this.betaalverloop[kenmerk]?.uitgevoerdOp,
       geweigerdeRekeningnummers: async (aanvraag) =>
         this.betaalopdrachten
           .filter((o) => o.aanvraag === aanvraag)

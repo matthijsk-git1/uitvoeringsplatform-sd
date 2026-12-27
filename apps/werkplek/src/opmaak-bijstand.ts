@@ -99,17 +99,23 @@ export const werkstand = ({
   besluit,
   rekeningnummerNodig,
   vervolgNodig,
-}: Pick<Bijstandswerkvoorraad[number], 'stand' | 'besluit' | 'rekeningnummerNodig' | 'vervolgNodig'>): string =>
+  sluitenNodig,
+}: Pick<
+  Bijstandswerkvoorraad[number],
+  'stand' | 'besluit' | 'rekeningnummerNodig' | 'vervolgNodig' | 'sluitenNodig'
+>): string =>
   ({
     'geen concept': stand,
     concept: 'besluit in concept',
     'wacht op vaststellen': 'besluit wacht op vaststellen',
     teruggestuurd: 'besluit teruggestuurd',
     'vastgesteld, nog te versturen': 'besluit nog te versturen',
-    // De inwoner heeft het geld niet gekregen (R-069), of er veranderde iets na de toekenning (R-070).
+    // De inwoner heeft het geld niet gekregen (R-069), er veranderde iets na de toekenning (R-070), of er is al een maand niets meer te doen (R-071).
     bekendgemaakt: rekeningnummerNodig
       ? 'ander rekeningnummer nodig'
       : vervolgNodig
         ? 'wijziging na het besluit'
-        : 'besluit bekendgemaakt',
+        : sluitenNodig
+          ? 'dossier te sluiten'
+          : 'besluit bekendgemaakt',
   })[besluit];

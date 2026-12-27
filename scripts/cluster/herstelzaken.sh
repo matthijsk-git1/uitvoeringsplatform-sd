@@ -212,6 +212,8 @@ insert into betaalantwoord (kenmerk, volgnummer, poging, soort, reden, ontvangen
   (md5('$m'), 2, null, 'uitgevoerd', null, '2027-02-16T10:05:00Z');
 insert into inkomensbericht (id, aanvraag, soort, besluit, inhoud, datum, toegankelijk_op) values
   ('$m-IB2', '$m-IA', 'besluit', 1, '{"synthetisch": true}', '2027-02-12', '2027-02-12T10:00:00Z');
+insert into inkomenssluiting (aanvraag, volgnummer, feit, betaling, actor, tijdstip) values
+  ('$m-IA', 1, 6, md5('$m'), '$m-U4', '2027-06-10T09:00:00Z');
 insert into kennisgevingvoorkeur (id, persoon, adres, wil_kennisgeving, tijdstip)
   values ('$m-IVK', '$m-NORA', 'proef-inkomen@example.org', true, '2027-02-08T09:15:00Z');
 insert into inkomenskennisgeving (bericht, tijdstip, uitkomst, voorkeur)
@@ -235,7 +237,7 @@ inkomenszaak_weg_sql() { # merkteken
     delete from inkomensberekening_feit where aanvraag = '$m-IA'; delete from inkomensberekening where aanvraag = '$m-IA';
     delete from inkomensontvangst where aanvraag = '$m-IA'; delete from inkomensaanvulling where aanvraag = '$m-IA';
     delete from inkomensbeoordeling where aanvraag = '$m-IA'; delete from inkomensmelding where aanvraag = '$m-IA';
-    delete from inkomensafhandeling where aanvraag = '$m-IA';
+    delete from inkomenssluiting where aanvraag = '$m-IA'; delete from inkomensafhandeling where aanvraag = '$m-IA';
     delete from inkomensraadsbesluit where aanvraag = '$m-IA'; delete from inkomensfeit where aanvraag = '$m-IA';
     delete from inkomensdocument where aanvraag = '$m-IA'; delete from inkomensoppakking where aanvraag = '$m-IA';
     delete from inkomenstoewijzing where aanvraag = '$m-IA';

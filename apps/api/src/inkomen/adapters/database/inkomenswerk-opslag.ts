@@ -40,6 +40,7 @@ import {
   schrijfBetaalvrijgave,
   schrijfUitkomst,
   schrijfInkomensrekening,
+  leesUitgevoerdOp,
 } from './betaling-opslag.js';
 import { leesBerekening, schrijfBerekening } from './berekening-opslag.js';
 import { leesDraagkrachtperioden, schrijfDraagkrachtverbruik } from './draagkracht-opslag.js';
@@ -72,7 +73,8 @@ const metToewijzing = (trx: Transaction<Schema>) =>
     .leftJoin('inkomensoppakking as p', (join) =>
       join.onRef('p.aanvraag', '=', 'a.id').onRef('p.nummer', '=', 'nu.nummer'),
     )
-    .select(['nu.nummer as toewijzing', 'nu.consulent as consulent', 'p.nummer as opgepakt'])
+    .leftJoin('gesloten_inkomensdossier as dicht', 'dicht.aanvraag', 'a.id')
+    .select(['nu.nummer as toewijzing', 'nu.consulent as consulent', 'p.nummer as opgepakt', 'dicht.gesloten_op'])
     .orderBy('a.id');
 
 type Rij = Awaited<ReturnType<ReturnType<typeof metToewijzing>['execute']>>[number];
@@ -83,12 +85,17 @@ const uitRij = (rij: Rij) => ({
     rij.toewijzing === null || rij.consulent === null
       ? null
       : { nummer: rij.toewijzing, consulent: rij.consulent, opgepakt: rij.opgepakt !== null },
+  geslotenOp: rij.gesloten_op?.toISOString() ?? null,
 });
 
 const antwoordUit = (antwoord: string | null, toelichting: string): Antwoord => ({
   antwoord: antwoord === null ? null : uitLijst(ANTWOORDEN, antwoord),
   toelichting,
 });
+
+/** De kennisgever is nog niet klaar met bericht `b`. */
+const nogNietGemaild = sql<boolean>`not exists (
+  select 1 from inkomenskennisgeving k where k.bericht = b.id and k.uitkomst <> 'mislukt')`;
 
 function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Inkomenswerkopslag {
   const vergrendel = (sleutel: string) => neemLock(trx, sleutel);
@@ -103,13 +110,16 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Inkomenswerko
       return rij && uitRij(rij);
     },
     aanvragenBij: async (consulent) =>
-      (await metToewijzing(trx).where('nu.consulent', '=', consulent).execute()).map(uitRij),
+      (
+        await metToewijzing(trx).where('nu.consulent', '=', consulent).where('dicht.aanvraag', 'is', null).execute()
+      ).map(uitRij),
     aanvragenInTeams: async (teams) =>
       teams.length === 0
         ? []
         : (
             await metToewijzing(trx)
               .where('a.team', 'in', [...teams])
+              .where('dicht.aanvraag', 'is', null)
               .execute()
           ).map(uitRij),
     teamsGeleidDoor: async (medewerker) =>
@@ -142,22 +152,33 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Inkomenswerko
               .innerJoin('inkomensaanvraag as a', 'a.id', 'b.aanvraag')
               .select(['b.aanvraag', 'a.zaaknummer', 'b.toegankelijk_op'])
               .where('a.team', 'in', [...teams])
-              .where(({ exists, not, selectFrom }) =>
-                not(
-                  exists(
-                    selectFrom('inkomenskennisgeving as k')
-                      .select('k.bericht')
-                      .whereRef('k.bericht', '=', 'b.id')
-                      .where('k.uitkomst', '<>', 'mislukt'),
-                  ),
-                ),
-              )
+              .where(nogNietGemaild)
               .execute()
           ).map((b) => ({
             zaak: b.aanvraag,
             zaaknummer: b.zaaknummer,
             toegankelijkOp: b.toegankelijk_op.toISOString(),
           })),
+    heeftOpenMail: async (aanvraag) =>
+      (await trx
+        .selectFrom('inkomensbericht as b')
+        .select('b.id')
+        .where('b.aanvraag', '=', aanvraag)
+        .where(nogNietGemaild)
+        .limit(1)
+        .executeTakeFirst()) !== undefined,
+    voegSluitingToe: async (sluiting) => {
+      const { aanvraag } = sluiting;
+      const eerder = await trx
+        .selectFrom('inkomenssluiting')
+        .select('volgnummer')
+        .where('aanvraag', '=', aanvraag)
+        .execute();
+      await trx
+        .insertInto('inkomenssluiting')
+        .values({ ...sluiting, volgnummer: eerder.length + 1 })
+        .execute();
+    },
     voegToewijzingToe: async (toewijzing) => {
       await trx.insertInto('inkomenstoewijzing').values(toewijzing).execute();
     },
@@ -338,6 +359,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Inkomenswerko
     voegBetaalopdrachtToe: (opdracht) => schrijfBetaalopdracht(trx, opdracht),
     betaalopdracht: async (kenmerk) => (await leesBetaalopdrachten(trx, { kenmerk }))[0],
     laatsteBetaalopdracht: async (aanvraag) => (await leesBetaalopdrachten(trx, { aanvraag }))[0],
+    uitgevoerdOp: (kenmerk) => leesUitgevoerdOp(trx, kenmerk),
     geweigerdeRekeningnummers: (aanvraag) => leesGeweigerdeRekeningnummers(trx, aanvraag),
     openBetaalopdrachten: () => leesBetaalopdrachten(trx, 'open'),
     voegBetaalrekeningToe: (rekening) => schrijfBetaalrekening(trx, rekening),

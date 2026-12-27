@@ -74,6 +74,7 @@ describe('toewijzen, zien en oppakken', () => {
       besluit: 'geen concept',
       rekeningnummerNodig: false,
       vervolgNodig: false,
+      sluitenNodig: false,
     };
     expect(await zaken.werkvoorraad(IVO)).toEqual([regel]);
     expect(await zaken.inzien(IVO, 'IA-1')).toEqual({
@@ -90,6 +91,7 @@ describe('toewijzen, zien en oppakken', () => {
       instemmingPortaal: false,
       documenten: [],
       aanvulling: null,
+      geslotenOp: null,
     });
     // Openen is geen oppakken.
     expect(opslag.oppakkingen).toEqual([]);

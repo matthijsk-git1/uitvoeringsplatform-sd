@@ -85,6 +85,8 @@ export interface Betalingopslag {
   betaalopdracht(kenmerk: string): Promise<Betaalopdracht | undefined>;
   /** De opdracht van deze aanvraag die niet door een andere is vervangen. */
   laatsteBetaalopdracht(aanvraag: string): Promise<Betaalopdracht | undefined>;
+  /** Wanneer het betaalproces hoorde dat deze opdracht is uitgevoerd; ISO-tijdstip. */
+  uitgevoerdOp(kenmerk: string): Promise<string | undefined>;
   /** De rekeningnummers waarom het financiële systeem een opdracht van deze aanvraag weigerde. */
   geweigerdeRekeningnummers(aanvraag: string): Promise<readonly Rekeningnummer[]>;
   /** Wat nog niet is uitgevoerd of vervangen, wat het langst geleden is bekendgemaakt bovenaan. */

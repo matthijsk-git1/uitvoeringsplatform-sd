@@ -318,6 +318,7 @@ export async function haalBetaalopdrachtWeg(trx: Transaction<Schema>, kenmerk: s
     await trx.deleteFrom(tabel).where('kenmerk', 'in', alle).execute();
   await trx.deleteFrom('betaalopdracht').where('aanvraag', '=', aanvraag).execute();
   for (const tabel of [
+    'inkomenssluiting',
     'inkomensafhandeling',
     'inkomensbekendmaking',
     'inkomensbesluit',

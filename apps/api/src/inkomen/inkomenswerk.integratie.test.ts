@@ -30,6 +30,7 @@ import { BijstandBetalen } from './application/bijstand-betalen.js';
 import { BijstandVervolgen } from './application/bijstand-vervolgen.js';
 import { BijstandInstemmen, InstemmenPastNiet } from './application/bijstand-instemmen.js';
 import { BijstandsbesluitVersturen } from './application/bijstandsbesluit-versturen.js';
+import { InkomensdossierNietTeSluiten, InkomensdossierSluiten } from './application/dossier-sluiten.js';
 import { EigenBijstandsaanvragen } from './application/eigen-bijstandsaanvragen.js';
 import { Inkomensberichten } from './application/inkomensberichten.js';
 import { Bijstandsbesluiten } from './application/bijstandsbesluiten.js';
@@ -917,6 +918,48 @@ describe('bijzondere bijstand verdelen en behandelen op een echte database', () 
           { kern: { soort: 'toekenning' } },
           { kern: { soort: 'terugvordering', bedrag: 2_400 } },
         ]);
+
+        // R-071: sluiten wacht op de mail over de besluiten. Twee keer tegelijk is één keer; komt de betaling terug, dan is het dossier weer open.
+        const dossiers = new InkomensdossierSluiten(opslag, () => nu);
+        await expect(dossiers.sluit(IVO, aanvraag)).rejects.toEqual(
+          new InkomensdossierNietTeSluiten(['mail niet verstuurd']),
+        );
+        for (const { id } of await beheer
+          .selectFrom('inkomensbericht')
+          .select('id')
+          .where('aanvraag', '=', aanvraag)
+          .execute()) {
+          const klaar = { bericht: id, tijdstip: nu, uitkomst: 'niet verstuurd', reden: 'geen adres', voorkeur: null };
+          await beheer.insertInto('inkomenskennisgeving').values(klaar).execute();
+        }
+        const zichtbaar = async () => [
+          (await zaken.werkvoorraad(IVO)).some((r) => r.id === aanvraag),
+          (await opslag.binnen(VLIETDORP, (o) => o.aanvragenInTeams([team]))).some((a) => a.id === aanvraag),
+          (await beheer.transaction().execute((trx) => inkomenOpenWerk(trx, team, IVO.id))) === 1,
+        ];
+        expect(await zichtbaar()).toEqual([true, true, true]);
+        const sluitingen = await Promise.allSettled([1, 2, 3].map(() => dossiers.sluit(IVO, aanvraag)));
+        expect(sluitingen.filter((u) => u.status === 'fulfilled')).toHaveLength(1);
+        expect(sluitingen.find((u) => u.status === 'rejected')?.reason).toEqual(
+          new InkomensstandPastNiet('dossier al gesloten'),
+        );
+        expect(await zichtbaar()).toEqual([false, false, false]);
+        const { zaaknummer } = await zaken.inzien(IVO, aanvraag);
+        expect(await dossiers.zoek(IVO, zaaknummer)).toEqual({
+          id: aanvraag,
+          zaaknummer,
+          geslotenOp: nu,
+          consulent: IVO.id,
+        });
+        await beheer
+          .insertInto('betaalantwoord')
+          .values({ kenmerk, volgnummer: 2, poging: null, soort: 'teruggeboekt', reden: null, ontvangen_op: nu })
+          .execute();
+        expect(await dossiers.inzien(IVO, aanvraag)).toMatchObject({
+          geslotenOp: null,
+          openstaand: ['betaling niet uitgevoerd'],
+        });
+        expect(await zichtbaar()).toEqual([true, true, true]);
       });
 
       it('instemmen en vaststellen tegelijk: het portaal met een bericht, of de post zonder instemming', async () => {

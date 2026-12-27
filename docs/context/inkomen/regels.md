@@ -352,13 +352,20 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   selectiebesluit wordt in het voorjaar van 2027 verwacht en werkt dan terug tot 2027-01-01.
 - Regel:
   - Sluiten kan pas als er geen taak openstaat, en elke betaalopdracht `uitgevoerd` is, is vervangen of door een mens is afgehandeld.
+  - Sluiten doet de consulent van de aanvraag. Het kan pas als elk besluit is bekendgemaakt en de mail erover is afgehandeld. Zo niet, dan zegt het antwoord wat er nog openstaat [P] (V-I15).
+  - Een lopende termijn voor bezwaar houdt het sluiten niet tegen, zoals bij Jeugd. Het systeem noemt de laatste dag [P].
+  - Heropenen is geen handeling (ADR-0047). Komt er na het sluiten een feit of een betaalopdracht bij, of komt de betaling terug, dan is het dossier vanzelf weer open. Het sluit opnieuw met een eigen rij.
+  - Een gesloten dossier staat in geen enkele lijst met werk. De consulent bij wie het ligt en de teamleider van het team vinden het terug op zaaknummer [P]. De Raad kan de eigen bijdrage immers
+    ook na het sluiten verlagen (R-070).
+  - Weigert het financiële systeem een betaling om een andere reden dan het rekeningnummer, dan is ze niet te vervangen (R-069). Dat een mens haar afhandelt, is nog niet gebouwd. Tot dan blijft het dossier open [P] (F8).
   - Verstrekt: tien jaar. Afgewezen: vijf jaar. Afgebroken: zes weken. Een vordering heeft een eigen termijn van zeven jaar.
   - Loopt er een vordering, dan is het dossier niet te vernietigen. Bij twijfel geldt de langste termijn [P].
   - Termijn, beginmoment en bron staan vast als gegevens met een ingangsdatum. Vóór het vernietigen wordt de termijn opnieuw afgeleid [P] (A3).
   - De termijn begint bij het sluiten, en na heropenen bij de laatste sluiting. Een terugvordering hoort bij de zaak [P] (A1, A2).
-  - Staat er een maand na de betaling niets meer open, dan krijgt de consulent een taak om te sluiten [P] (A1).
+  - Staat er een maand na de laatste stap niets meer open, dan krijgt de consulent een taak om te sluiten [P] (A1). De laatste stap is de bekendmaking, de uitvoering van de betaling of het afhandelen
+    van een taak, wat het laatst kwam.
   - De teksten van Wmo en Jeugd over bewaren gelden hier niet. Zonder categorie voor dit domein staat er `geen categorie`.
-- Open vragen: A1 (wanneer begint de termijn bij een eenmalige betaling), A2, A3.
+- Open vragen: A1 (wanneer begint de termijn bij een eenmalige betaling), A2, A3, F8 (een geweigerde betaling die niet te vervangen is).
 - Concept-cases: V-I15.
 
 ## R-072 Wie een zaak ziet

@@ -29,6 +29,11 @@ import {
 } from '../../application/bijstandsbesluiten.js';
 import { BijstandVervolgen, type VervolgVoorDeConsulent } from '../../application/bijstand-vervolgen.js';
 import {
+  type DossierVoorDeConsulent,
+  type GeslotenDossier,
+  InkomensdossierSluiten,
+} from '../../application/dossier-sluiten.js';
+import {
   VervolgbesluitVoorbereiden,
   type VervolgbesluitVoorDeConsulent,
 } from '../../application/vervolgbesluit-voorbereiden.js';
@@ -187,6 +192,7 @@ export class InkomenWerkplekController {
     @Inject(BijstandVervolgen) private readonly vervolgen: BijstandVervolgen,
     @Inject(VervolgbesluitVoorbereiden) private readonly vervolgbesluiten: VervolgbesluitVoorbereiden,
     @Inject(RekeningnummerWijzigen) private readonly rekening: RekeningnummerWijzigen,
+    @Inject(InkomensdossierSluiten) private readonly dossiers: InkomensdossierSluiten,
   ) {}
 
   @Get('werkvoorraad')
@@ -199,6 +205,17 @@ export class InkomenWerkplekController {
   @Rollen('inkomensteamleider')
   teams(@HuidigeGebruiker() gebruiker: Gebruiker): Promise<InkomensteamMetWerk[]> {
     return metHttpFout(() => this.werk.teams(gebruiker));
+  }
+
+  /** Een gesloten dossier op zaaknummer, voor de consulent bij wie het ligt en voor de teamleider van het team (R-071). */
+  @Get('gesloten-dossiers/:zaaknummer')
+  @ToegangInUseCase()
+  geslotenDossier(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('zaaknummer') zaaknummer: unknown,
+  ): Promise<GeslotenDossier> {
+    const nummer = leesId(zaaknummer);
+    return metHttpFout(() => this.dossiers.zoek(gebruiker, nummer));
   }
 
   @Get('aanvragen/:id')
@@ -480,6 +497,23 @@ export class InkomenWerkplekController {
     const aanvraag = leesId(id);
     const { volgnummer, dag } = lees(vervolgverzendSchema, body);
     return metHttpFout(() => this.versturen.legVervolgverzendingVast(gebruiker, aanvraag, volgnummer, dag));
+  }
+
+  /** Of het dossier dicht is, en zo niet wat het sluiten tegenhoudt (R-071). */
+  @Get('aanvragen/:id/dossier')
+  @ToegangInUseCase()
+  dossier(@HuidigeGebruiker() gebruiker: Gebruiker, @Param('id') id: unknown): Promise<DossierVoorDeConsulent> {
+    const aanvraag = leesId(id);
+    return metHttpFout(() => this.dossiers.inzien(gebruiker, aanvraag));
+  }
+
+  /** 409 met `openstaand` zolang er iets openstaat. Een nieuw feit of een betaling die terugkomt, opent het dossier vanzelf weer. */
+  @Post('aanvragen/:id/sluiting')
+  @HttpCode(200)
+  @ToegangInUseCase()
+  sluit(@HuidigeGebruiker() gebruiker: Gebruiker, @Param('id') id: unknown): Promise<DossierVoorDeConsulent> {
+    const aanvraag = leesId(id);
+    return metHttpFout(() => this.dossiers.sluit(gebruiker, aanvraag));
   }
 
   /** Hoe het met de betaling staat, en of een ander rekeningnummer nu kan (R-069). Nooit het rekeningnummer zelf. */

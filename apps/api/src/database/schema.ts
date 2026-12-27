@@ -72,6 +72,8 @@ export interface Schema {
   inkomensraadsbesluit: InkomensraadsbesluitTabel;
   inkomensmelding: InkomensmeldingTabel;
   inkomensafhandeling: InkomensafhandelingTabel;
+  inkomenssluiting: InkomenssluitingTabel;
+  gesloten_inkomensdossier: GeslotenInkomensdossierView;
   inkomensaanvulling: InkomensaanvullingTabel;
   inkomensontvangst: InkomensontvangstTabel;
   inkomensbeoordeling: InkomensbeoordelingTabel;
@@ -769,6 +771,25 @@ export interface InkomensafhandelingTabel {
   /** Intern ID van de inkomensconsulent. */
   actor: ColumnType<string, string, never>;
   tijdstip: ColumnType<Date, string, never>;
+}
+
+/** De consulent sloot het dossier (migratie 0109, R-071). Een dossier dat weer open ging, sluit met een eigen rij. */
+export interface InkomenssluitingTabel {
+  aanvraag: ColumnType<string, string, never>;
+  volgnummer: ColumnType<number, number, never>;
+  /** Het laatste feit bij het sluiten. */
+  feit: ColumnType<number, number, never>;
+  /** Het kenmerk van de laatste betaalopdracht bij het sluiten; null als er niets te betalen was. */
+  betaling: ColumnType<string | null, string | null, never>;
+  /** Intern ID van de inkomensconsulent. */
+  actor: ColumnType<string, string, never>;
+  tijdstip: ColumnType<Date, string, never>;
+}
+
+/** De dossiers die nu dicht zijn (migratie 0109): er kwam na de laatste sluiting niets bij. Een view. */
+export interface GeslotenInkomensdossierView {
+  aanvraag: ColumnType<string, never, never>;
+  gesloten_op: ColumnType<Date, never, never>;
 }
 
 /** Waar de consulent om vroeg (migratie 0095, R-063); hoogstens één per aanvraag. */

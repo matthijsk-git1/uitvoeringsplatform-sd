@@ -173,6 +173,9 @@ const STAND_PAST_NIET: Readonly<Record<string, string>> = {
   'zaaknummer onbekend': 'Er is geen aanvraag met dit zaaknummer.',
   'andere inwoner': 'Deze aanvraag is van iemand met een andere naam dan bij de betaling staat.',
   'eerst de oudere betaling': 'Er is een oudere betaling aan deze inwoner. Koppel die eerst.',
+  'er staat nog iets open':
+    'Het dossier kan nog niet dicht: er staat nog iets open. Vernieuw de pagina om te zien wat.',
+  'dossier al gesloten': 'Dit dossier is al gesloten. Vernieuw de pagina.',
   'heeft al een betaling':
     'Bij deze aanvraag hoort al een andere betaling. Zoek met de consulent uit wat er is betaald.',
   'niets te vervangen': 'Er is nu geen betaling om te vervangen. Vernieuw de pagina.',

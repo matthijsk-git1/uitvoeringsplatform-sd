@@ -31,6 +31,7 @@ import {
 } from '../../application/geheugen-inkomenswerk.testhulp.js';
 import type { Inkomenswerktransacties } from '../../application/inkomenswerkopslag.js';
 import { BijstandVervolgen } from '../../application/bijstand-vervolgen.js';
+import { InkomensdossierSluiten } from '../../application/dossier-sluiten.js';
 import { VervolgbesluitVoorbereiden } from '../../application/vervolgbesluit-voorbereiden.js';
 import { RekeningnummerWijzigen } from '../../application/rekeningnummer-wijzigen.js';
 import { InkomenswerkVerdelen } from '../../application/inkomenswerk-verdelen.js';
@@ -61,6 +62,7 @@ const inhoud = new GeheugenInhoudsopslag();
     { provide: BijstandBerekenen, useValue: new BijstandBerekenen(transacties, () => NU) },
     { provide: BijstandsbesluitVoorbereiden, useValue: new BijstandsbesluitVoorbereiden(transacties, () => NU) },
     { provide: BijstandVervolgen, useValue: new BijstandVervolgen(transacties, () => NU) },
+    { provide: InkomensdossierSluiten, useValue: new InkomensdossierSluiten(transacties, () => NU) },
     { provide: VervolgbesluitVoorbereiden, useValue: new VervolgbesluitVoorbereiden(transacties, () => NU) },
     { provide: RekeningnummerWijzigen, useValue: new RekeningnummerWijzigen(transacties, () => NU, randomUUID) },
     {
@@ -404,6 +406,31 @@ describe('bijzondere bijstand in de werkplek, over HTTP', () => {
       status: 409,
       body: { reden: 'nog niet vastgesteld' },
     });
+
+    // R-071: is er niets meer te doen, dan sluit de consulent het dossier.
+    expect(await vraag(`${pad}/dossier`, await ivo())).toMatchObject({
+      status: 200,
+      body: { geslotenOp: null, openstaand: ['betaling niet uitgevoerd'], bezwaarTot: '2027-04-05' },
+    });
+    expect(await vraag(`${pad}/sluiting`, await ivo(), {})).toMatchObject({
+      status: 409,
+      body: { reden: 'er staat nog iets open', openstaand: ['betaling niet uitgevoerd'] },
+    });
+    const kenmerk = opslag.betaalopdrachten[0]?.kenmerk ?? '';
+    opslag.betaalverloop[kenmerk] = { pogingen: [], systeemstand: 'uitgevoerd', weigerreden: null };
+    expect(await vraag(`${pad}/sluiting`, await ivo(), {})).toMatchObject({ status: 200, body: { geslotenOp: NU } });
+    expect(await vraag(`${pad}/sluiting`, await ivo(), {})).toMatchObject({
+      status: 409,
+      body: { reden: 'dossier al gesloten' },
+    });
+    const zaaknummer = opslag.aanvragen[0]?.aanvraag.zaaknummer ?? '';
+    for (const bearer of [await ivo(), await tessa()]) {
+      expect(await vraag(`/gesloten-dossiers/${zaaknummer}`, bearer)).toMatchObject({
+        status: 200,
+        body: { id: 'IA-1', zaaknummer, geslotenOp: NU, consulent: 'u-ivo' },
+      });
+    }
+    expect((await vraag(`/gesloten-dossiers/${zaaknummer}`, await token('u-wim', ['consulent']))).status).toBe(404);
   });
 
   it.each([
@@ -456,6 +483,8 @@ describe('bijzondere bijstand in de werkplek, over HTTP', () => {
       expect((await vraag('/aanvragen/IA-1/vervolg/feiten', bearer, { ...vast, nieuw })).status).toBe(404);
       expect((await vraag('/aanvragen/IA-1/vervolg/afhandeling', bearer, klaar)).status).toBe(404);
       expect((await vraag('/aanvragen/IA-1/vervolgbesluit', bearer)).status).toBe(404);
+      expect((await vraag('/aanvragen/IA-1/dossier', bearer)).status).toBe(404);
+      expect((await vraag('/aanvragen/IA-1/sluiting', bearer, {})).status).toBe(404);
       expect((await vraag('/aanvragen/IA-1/vervolgbesluit', bearer, LATER, 'PUT')).status).toBe(404);
       const opDePost = { volgnummer: 2, dag: '2027-02-22' };
       expect((await vraag('/aanvragen/IA-1/vervolgbesluit/verzending', bearer, opDePost)).status).toBe(404);

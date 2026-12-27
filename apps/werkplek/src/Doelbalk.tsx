@@ -255,6 +255,13 @@ export const DOELEN = {
       'Je bereidt het besluit over bijzondere bijstand voor (Participatiewet, art. 35 lid 1). Een ander stelt het vast.',
     audit: 'Openen, opslaan, aanbieden en versturen komen met dit doel in de audittrail, zonder bedrag of motivering.',
   },
+  // `GET /inkomen/aanvragen/:id/betaling`, het rekeningnummer en de vervangende betaling (rekeningnummer-wijzigen.ts). Nagekeken op 2026-12-27.
+  bijstandsrekening: {
+    code: 'bijstand beoordelen',
+    uitleg:
+      'Je ziet hoe het met de betaling van bijzondere bijstand staat, en legt een ander rekeningnummer vast (Algemene wet bestuursrecht, art. 4:87 en 4:89).',
+    audit: 'Openen en vastleggen komen met dit doel in de audittrail, zonder rekeningnummer.',
+  },
   // `GET /inkomen/besluiten` en alles onder `/inkomen/besluiten/:id` (bijstandsbesluiten.ts). Nagekeken op 2026-12-26.
   bijstandsbesluitNemen: {
     code: 'inkomensbesluit nemen',

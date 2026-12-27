@@ -15,7 +15,7 @@ export const WEIGERREDENEN = ['rekeningnummer', 'kenmerk bekend', 'anders'] as c
 /** De grens van de API, hier alleen voor de uitleg; de API toetst. */
 export const MAX_AFHANDELTOELICHTING = 2_000;
 
-const betaalstandSchema = z.enum([
+export const betaalstandSchema = z.enum([
   'klaargezet',
   'vrijgegeven',
   'onbekend',

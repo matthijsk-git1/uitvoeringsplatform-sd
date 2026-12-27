@@ -79,6 +79,9 @@ describe('wat de consulent ziet', () => {
   it('alleen de stand en wat er kan: nooit het rekeningnummer of het bedrag (R-072)', async () => {
     const gezien = await rekening.inzien(IVO, 'IA-1');
     expect(gezien).toEqual({
+      zaakkop: expect.objectContaining({ inwoner: { naam: 'Nora Synthetisch' }, rekeningnummerNodig: false }),
+      aanvraag: 'IA-1',
+      zaaknummer: '2027-000001',
       rekening: 1,
       stand: 'klaargezet',
       weigerreden: null,
@@ -192,6 +195,9 @@ describe('een vervangende opdracht', () => {
     expect(await rekening.inzien(IVO, 'IA-1')).toMatchObject({ stand: 'teruggeboekt', mogelijk: 'vervangen' });
     opslag.audit = [];
     expect(await rekening.vervang(IVO, 'IA-1', invoer(ANDER_NUMMER))).toEqual({
+      zaakkop: expect.objectContaining({ rekeningnummerNodig: false }),
+      aanvraag: 'IA-1',
+      zaaknummer: '2027-000001',
       rekening: 2,
       stand: 'klaargezet',
       weigerreden: null,

@@ -20,6 +20,7 @@ import {
   zetBetaalopdrachtKlaar,
   zetToekenningBekend,
   zetBijstandsaanvraagKlaar,
+  zetEigenBijdrage,
 } from '../testhulp/inkomen.testhulp.js';
 import { beheerdatabase } from '../testhulp/jeugd.testhulp.js';
 import { BetalerOpslag } from './adapters/database/betaler-opslag.js';
@@ -84,6 +85,7 @@ beforeEach(async () => {
   nu = '2027-03-03T10:00:00.000Z';
   kenmerk = await beheer.transaction().execute(async (trx) => {
     ({ aanvraag } = await zetBijstandsaanvraagKlaar(trx, randomUUID()));
+    await zetEigenBijdrage(trx, aanvraag);
     return zetBetaalopdrachtKlaar(trx, aanvraag);
   });
 });

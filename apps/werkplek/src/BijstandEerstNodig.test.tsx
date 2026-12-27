@@ -51,7 +51,7 @@ describe('eerst nodig bij bijzondere bijstand', () => {
       'een betaling die terugkwam (R-069)',
       { ...bijstandszaakBesloten, rekeningnummerNodig: true },
       'Houdt de betaling tegen: ander rekeningnummer nodig.',
-      null,
+      '/bijstand/aanvragen/IA-1/betaling',
     ],
     [
       'een wijziging na het besluit (R-070)',

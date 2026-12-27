@@ -1384,6 +1384,24 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Aanvraag bijzondere bijstand, De aanvraag is niet op te halen](werkplek/bijstand-aanvraag--niet-opgehaald.png)
 
+### Betaling bij een aanvraag
+
+#### De betaling is vrijgegeven; een ander rekeningnummer laat dat vervallen
+
+![Betaling bij een aanvraag, De betaling is vrijgegeven; een ander rekeningnummer laat dat vervallen](werkplek/bijstand-betaling--vrijgegeven.png)
+
+#### Het geld kwam terug, en het ingevulde rekeningnummer klopt niet
+
+![Betaling bij een aanvraag, Het geld kwam terug, en het ingevulde rekeningnummer klopt niet](werkplek/bijstand-betaling--teruggeboekt.png)
+
+#### Er staat een nieuwe betaling klaar
+
+![Betaling bij een aanvraag, Er staat een nieuwe betaling klaar](werkplek/bijstand-betaling--vervangen.png)
+
+#### De gemeente betaalde op een andere manier: wanneer en hoe
+
+![Betaling bij een aanvraag, De gemeente betaalde op een andere manier: wanneer en hoe](werkplek/bijstand-betaling--buiten-het-systeem.png)
+
 ### Teamwerkvoorraad bijzondere bijstand
 
 #### Eén team: 2027-000012 in behandeling bij Ivo, 2027-000007 nog niet toegewezen

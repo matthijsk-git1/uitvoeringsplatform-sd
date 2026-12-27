@@ -18,7 +18,7 @@ import './zaakkop.css';
 // onderdelen als tabbladen. Een onderdeel is een eigen scherm met een eigen adres en een eigen raadpleging: een tabblad is een gewone
 // link, en opent dus pas gegevens als je hem kiest. De API geeft de stand en de termijn; de kop rekent niets uit.
 
-export type Zaakdeel = 'Overzicht' | 'Verslag' | 'Beoordeling' | 'Berekening' | 'Documenten' | 'Besluit';
+export type Zaakdeel = 'Overzicht' | 'Verslag' | 'Beoordeling' | 'Berekening' | 'Documenten' | 'Besluit' | 'Betaling';
 
 const PAD: Record<Zaakdeel, string> = {
   Overzicht: '',
@@ -27,11 +27,14 @@ const PAD: Record<Zaakdeel, string> = {
   Berekening: '/berekening',
   Documenten: '/documenten',
   Besluit: '/besluit',
+  Betaling: '/betaling',
 };
 const WMO: readonly Zaakdeel[] = ['Overzicht', 'Verslag', 'Documenten', 'Besluit'];
 const JEUGD: readonly Zaakdeel[] = ['Overzicht', 'Beoordeling', 'Documenten', 'Besluit'];
 /** De documenten staan bij bijzondere bijstand op het overzicht. */
-const BIJSTAND: readonly Zaakdeel[] = ['Overzicht', 'Beoordeling', 'Berekening', 'Besluit'];
+const BIJSTAND: readonly Zaakdeel[] = ['Overzicht', 'Beoordeling', 'Berekening', 'Besluit', 'Betaling'];
+/** Buiten de route is er in dit systeem niets te berekenen, te besluiten of te betalen. */
+const BIJSTAND_BUITEN_DE_ROUTE: readonly Zaakdeel[] = ['Overzicht', 'Beoordeling'];
 
 interface Kopprops {
   deel: Zaakdeel;
@@ -213,7 +216,7 @@ export function BijstandZaakkop({
     <Zaakkop
       {...rest}
       soort="Aanvraag"
-      delen={buitenDeRoute ? BIJSTAND.filter((d) => d !== 'Berekening' && d !== 'Besluit') : BIJSTAND}
+      delen={buitenDeRoute ? BIJSTAND_BUITEN_DE_ROUTE : BIJSTAND}
       adres={(pad) => bijstandsaanvraagscherm(id) + pad}
       zaaknummer={zaak?.zaaknummer}
       badges={

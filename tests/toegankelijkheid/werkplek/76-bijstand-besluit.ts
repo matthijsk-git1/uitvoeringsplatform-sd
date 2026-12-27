@@ -62,6 +62,16 @@ export const scherm: Scherm = {
       },
     },
     {
+      naam: 'betaling bij een aanvraag: een rekeningnummer dat niet klopt',
+      wie,
+      async zet(pagina) {
+        await pagina.getByRole('link', { name: 'Betaling', exact: true }).click();
+        await pagina.getByLabel('Rekeningnummer (IBAN)').fill('NL21 INGB 0001 2345 67');
+        await pagina.getByRole('button', { name: 'Vastleggen', exact: true }).click();
+        await pagina.locator('input[aria-invalid="true"]').waitFor();
+      },
+    },
+    {
       naam: 'besluiten over bijstand: wat op vaststellen wacht',
       async zet(pagina) {
         await pagina.goto(url('/'));

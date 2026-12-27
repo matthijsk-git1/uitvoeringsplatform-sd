@@ -21,6 +21,16 @@ export function puntBuitenDeRoute(redenen: Bijstandszaak['buitenDeRoute']): Punt
   ];
 }
 
+/** De betaling kwam terug, of het financiële systeem weigerde het rekeningnummer (R-069). */
+export const puntRekeningnummer = (actie?: Punt['actie']): Punt => ({
+  sleutel: 'rekeningnummer',
+  soort: 'houdt tegen',
+  houdt: 'de betaling',
+  naam: 'ander rekeningnummer nodig',
+  tekst: 'De inwoner heeft het geld niet gekregen. Vraag de inwoner om een ander rekeningnummer.',
+  actie,
+});
+
 function puntBijDeStukken({ aanvulling, besluit }: Bijstandszaak, naarBesluit: Punt['actie']): Punt[] {
   if (aanvulling?.stand === 'wacht') {
     return [{ sleutel: 'stukken', soort: 'informatie', naam: 'wacht op stukken', tekst: aanvulstand(aanvulling) }];
@@ -66,13 +76,9 @@ export function BijstandEerstNodig({ zaak }: { zaak: Bijstandszaak }) {
     });
   }
   if (zaak.rekeningnummerNodig) {
-    punten.push({
-      sleutel: 'rekeningnummer',
-      soort: 'houdt tegen',
-      houdt: 'de betaling',
-      naam: 'ander rekeningnummer nodig',
-      tekst: 'De inwoner heeft het geld niet gekregen. Vraag de inwoner om een ander rekeningnummer.',
-    });
+    punten.push(
+      puntRekeningnummer(<Link href={`${bijstandsaanvraagscherm(zaak.id)}/betaling`}>Naar de betaling</Link>),
+    );
   }
   if (zaak.vervolgNodig) {
     punten.push({

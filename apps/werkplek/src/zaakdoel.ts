@@ -20,6 +20,7 @@ export const ZAAKSCHERMEN = {
   bijstandsbeoordeling: '/bijstand/aanvragen/:nummer/beoordeling',
   bijstandsberekening: '/bijstand/aanvragen/:nummer/berekening',
   bijstandsbesluit: '/bijstand/aanvragen/:nummer/besluit',
+  bijstandsbetaling: '/bijstand/aanvragen/:nummer/betaling',
   'bijstandsbesluit-nemen': '/bijstand/besluiten/:nummer',
 } as const;
 

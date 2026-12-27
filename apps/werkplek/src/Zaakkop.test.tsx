@@ -119,6 +119,7 @@ describe('de kop van een aanvraag voor bijzondere bijstand', () => {
       ['Beoordeling', '/bijstand/aanvragen/IA-1/beoordeling', 'page'],
       ['Berekening', '/bijstand/aanvragen/IA-1/berekening', null],
       ['Besluit', '/bijstand/aanvragen/IA-1/besluit', null],
+      ['Betaling', '/bijstand/aanvragen/IA-1/betaling', null],
     ]);
   });
 
@@ -142,6 +143,6 @@ describe('de kop van een aanvraag voor bijzondere bijstand', () => {
     expect(namen()).toEqual(['Overzicht', 'Beoordeling']);
     cleanup();
     bijstand({ ...kopBuitenDeRoute, besluit: 'concept' });
-    expect(namen()).toHaveLength(4);
+    expect(namen()).toHaveLength(5);
   });
 });

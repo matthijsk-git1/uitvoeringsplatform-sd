@@ -21,6 +21,7 @@ import { type Bericht, useBijstandshandeling } from './Bijstandhandeling';
 import { useFocusNa } from './focus-na';
 import { Bedragveld, GEEN_BEDRAG } from './Invoervelden';
 import { datum, tijdstip } from './opmaak';
+import { alsInvoer } from './opmaak-bijstand';
 import { Schrijfindeling } from './Schrijfscherm';
 import { useWaarschuwBijVertrek } from './useWaarschuwBijVertrek';
 import { BijstandZaakkop } from './Zaakkop';
@@ -141,7 +142,6 @@ interface Regel {
   herkomst: string;
 }
 
-const alsInvoer = (centen: number) => (centen / 100).toFixed(2).replace('.', ',');
 const VELDEN = ['opgave', 'eerdere', 'verlaging'] as const;
 
 function Rekenen({

@@ -39,8 +39,8 @@ const afwijzing = { soort: z.literal('afwijzing'), grond: z.enum(AFWIJZINGSGROND
 /** Gevraagde stukken kwamen niet: de gemeente beslist niet op de aanvraag zelf (R-063; Awb 4:5). */
 const nietBehandelen = { soort: z.literal('niet behandelen'), stukken: z.array(documentsoortSchema) };
 /** Na de toekenning: terugvorderen, of daarvan afzien (R-070). `hoogstens` is het meeste dat terug te vorderen was. */
-const terugvordering = { soort: z.literal('terugvordering'), bedrag: centenSchema, hoogstens: centenSchema };
-const afzien = { soort: z.literal('afzien van terugvordering'), hoogstens: centenSchema };
+export const terugvordering = { soort: z.literal('terugvordering'), bedrag: centenSchema, hoogstens: centenSchema };
+export const afzien = { soort: z.literal('afzien van terugvordering'), hoogstens: centenSchema };
 const ruimte = {
   /** De consulent kiest of de gemeente om het drempelbedrag weigert (R-066). */
   drempelkeuze: z.boolean(),
@@ -77,7 +77,11 @@ const tekst = {
 /** De brief zoals ze wordt. */
 export const besluittekstSchema = z.object(tekst).strict();
 /** De brief zoals ze is vastgesteld; ze verandert nooit meer. */
-const vastgesteldSchema = z.object({ ...tekst, kenmerk: z.string(), dagtekening: z.string() }).strict();
+export const vastgesteldSchema = z.object({ ...tekst, kenmerk: z.string(), dagtekening: z.string() }).strict();
+
+export const bekendmakingSchema = z
+  .object({ kanaal: z.enum(BEKENDMAKINGSKANALEN), bekendgemaaktOp: z.string(), bezwaarTot: z.string() })
+  .strict();
 
 export const bijstandsbesluitSchema = z
   .object({
@@ -127,10 +131,7 @@ export const bijstandsbesluitSchema = z
     eerstLatenReageren: z.boolean(),
     teruggestuurd: z.object({ reden: z.string(), op: z.string() }).strict().nullable(),
     tekst: z.union([vastgesteldSchema, besluittekstSchema]).nullable(),
-    bekendmaking: z
-      .object({ kanaal: z.enum(BEKENDMAKINGSKANALEN), bekendgemaaktOp: z.string(), bezwaarTot: z.string() })
-      .strict()
-      .nullable(),
+    bekendmaking: bekendmakingSchema.nullable(),
     zaakkop: bijstandszaakkopSchema,
   })
   .strict();

@@ -93,6 +93,9 @@ export function vervolgfeitInWoorden(feit: Vervolgfeit): string {
 export const ontbrekend = (stukken: readonly Documentsoort[]): string =>
   `${stukken.join(' en ')} ${stukken.length === 1 ? 'ontbreekt' : 'ontbreken'}`;
 
+/** Een bedrag in centen zoals het in een invoerveld staat. */
+export const alsInvoer = (centen: number): string => (centen / 100).toFixed(2).replace('.', ',');
+
 /** Een percentage dat in honderdste procenten vastligt (ADR-0048). */
 export const procent = (honderdsten: number): string => `${(honderdsten / 100).toLocaleString('nl-NL')}%`;
 

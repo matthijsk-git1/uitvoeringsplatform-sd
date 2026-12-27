@@ -1,8 +1,8 @@
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
 import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
-import { useEffect, useState } from 'react';
-import { type Bijstandsbesluit, haalBijstandsbesluit } from './bff/bijstandsbesluit';
+import { type ReactNode, useEffect, useState } from 'react';
+import { type Bijstandsbesluit, haalBijstandsbesluit, legBijstandsverzendingVast } from './bff/bijstandsbesluit';
 import { BijstandBesluitVoorbereiden } from './BijstandBesluitVoorbereiden';
 import { BijstandBesluitVersturen } from './BijstandBesluitVersturen';
 import { Bijstandsbrief } from './Bijstandsbrief';
@@ -85,7 +85,7 @@ export function BijstandbesluitScherm({ id }: { id: string }) {
             <Bekendgemaakt besluit={besluit} />
           ) : (
             <BijstandBesluitVersturen
-              aanvraag={besluit.aanvraag}
+              verstuur={(dag) => legBijstandsverzendingVast(besluit.aanvraag, dag)}
               uiterlijk={besluit.nietBehandelen ? (besluit.kanNietBehandelen?.bekendTotEnMet ?? null) : null}
               onVastgelegd={vastgelegd}
             />
@@ -96,7 +96,14 @@ export function BijstandbesluitScherm({ id }: { id: string }) {
   );
 }
 
-function Bekendgemaakt({ besluit: { tekst, bekendmaking } }: { besluit: Bijstandsbesluit }) {
+/** Een bekendgemaakt besluit, ook een later besluit bij dezelfde aanvraag. */
+export function Bekendgemaakt({
+  besluit: { tekst, bekendmaking },
+  children,
+}: {
+  besluit: Pick<Bijstandsbesluit, 'tekst' | 'bekendmaking'>;
+  children?: ReactNode;
+}) {
   if (tekst === null || bekendmaking === null) return null;
   return (
     <Kaart variant="overzicht" titel="Bekendgemaakt">
@@ -110,6 +117,7 @@ function Bekendgemaakt({ besluit: { tekst, bekendmaking } }: { besluit: Bijstand
         <dt>Bezwaar kan tot en met</dt>
         <dd>{datum(bekendmaking.bezwaarTot)}</dd>
       </dl>
+      {children}
     </Kaart>
   );
 }

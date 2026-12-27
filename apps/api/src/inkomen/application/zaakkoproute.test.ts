@@ -7,10 +7,12 @@ import { InkomensaanvraagNietGevonden } from './aanvrager.js';
 import { BijstandBehandelen } from './bijstand-behandelen.js';
 import { BijstandBeoordelen } from './bijstand-beoordelen.js';
 import { BijstandBerekenen } from './bijstand-berekenen.js';
+import { BijstandVervolgen } from './bijstand-vervolgen.js';
 import { BijstandsbesluitVoorbereiden } from './bijstandsbesluit-voorbereiden.js';
 import { bijstandsaanvraag, GeheugenInkomenswerk } from './geheugen-inkomenswerk.testhulp.js';
 import type { Inkomensmedewerker } from './inkomensmedewerker.js';
 import { RekeningnummerWijzigen } from './rekeningnummer-wijzigen.js';
+import { VervolgbesluitVoorbereiden } from './vervolgbesluit-voorbereiden.js';
 import { BIJSTANDSZAAKKOP_VELDEN } from './zaakkop.js';
 
 // De kop van de zaak bij bijzondere bijstand (R-072 van inkomen; AUD-060 en AUD-068): op elk onderdeel hetzelfde als op het overzicht. Synthetische ID's.
@@ -46,6 +48,8 @@ const onderdelen = {
   berekening: (consulent = IVO) => new BijstandBerekenen(opslag, nu).inzien(consulent, 'IA-1'),
   besluit: (consulent = IVO) => new BijstandsbesluitVoorbereiden(opslag, nu).inzien(consulent, 'IA-1'),
   betaling: (consulent = IVO) => new RekeningnummerWijzigen(opslag, nu, () => 'x').inzien(consulent, 'IA-1'),
+  'wijziging na het besluit': (consulent = IVO) => new BijstandVervolgen(opslag, nu).inzien(consulent, 'IA-1'),
+  terugvordering: (consulent = IVO) => new VervolgbesluitVoorbereiden(opslag, nu).inzien(consulent, 'IA-1'),
 };
 
 describe.each(Object.entries(onderdelen))('de kop bij de %s', (_, open) => {

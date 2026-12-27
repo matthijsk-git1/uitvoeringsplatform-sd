@@ -18,7 +18,16 @@ import './zaakkop.css';
 // onderdelen als tabbladen. Een onderdeel is een eigen scherm met een eigen adres en een eigen raadpleging: een tabblad is een gewone
 // link, en opent dus pas gegevens als je hem kiest. De API geeft de stand en de termijn; de kop rekent niets uit.
 
-export type Zaakdeel = 'Overzicht' | 'Verslag' | 'Beoordeling' | 'Berekening' | 'Documenten' | 'Besluit' | 'Betaling';
+export type Zaakdeel =
+  | 'Overzicht'
+  | 'Verslag'
+  | 'Beoordeling'
+  | 'Berekening'
+  | 'Documenten'
+  | 'Besluit'
+  | 'Betaling'
+  | 'Na het besluit'
+  | 'Terugvorderen';
 
 const PAD: Record<Zaakdeel, string> = {
   Overzicht: '',
@@ -28,6 +37,8 @@ const PAD: Record<Zaakdeel, string> = {
   Documenten: '/documenten',
   Besluit: '/besluit',
   Betaling: '/betaling',
+  'Na het besluit': '/vervolg',
+  Terugvorderen: '/vervolgbesluit',
 };
 const WMO: readonly Zaakdeel[] = ['Overzicht', 'Verslag', 'Documenten', 'Besluit'];
 const JEUGD: readonly Zaakdeel[] = ['Overzicht', 'Beoordeling', 'Documenten', 'Besluit'];
@@ -35,6 +46,18 @@ const JEUGD: readonly Zaakdeel[] = ['Overzicht', 'Beoordeling', 'Documenten', 'B
 const BIJSTAND: readonly Zaakdeel[] = ['Overzicht', 'Beoordeling', 'Berekening', 'Besluit', 'Betaling'];
 /** Buiten de route is er in dit systeem niets te berekenen, te besluiten of te betalen. */
 const BIJSTAND_BUITEN_DE_ROUTE: readonly Zaakdeel[] = ['Overzicht', 'Beoordeling'];
+
+/** Wat er na het besluit bij komt (R-070) pas als dat er is. Terugvorderen staat er alleen als je daar bent: vanaf "Na het besluit" kom je er. */
+function bijstandsdelen(kop: Bijstandszaakkop | undefined, deel: Zaakdeel): readonly Zaakdeel[] {
+  if (kop && kop.buitenDeRoute.length > 0 && kop.besluit === 'geen concept') return BIJSTAND_BUITEN_DE_ROUTE;
+  const besloten = kop?.besluit === 'bekendgemaakt' || kop?.besluit === 'vastgesteld, nog te versturen';
+  const terugvorderen = deel === 'Terugvorderen';
+  return [
+    ...BIJSTAND,
+    ...(besloten || terugvorderen || deel === 'Na het besluit' ? (['Na het besluit'] as const) : []),
+    ...(terugvorderen ? (['Terugvorderen'] as const) : []),
+  ];
+}
 
 interface Kopprops {
   deel: Zaakdeel;
@@ -211,12 +234,11 @@ export function BijstandZaakkop({
   ...rest
 }: Kopprops & { id: string; zaak: BijstandszaakInDeKop | undefined }) {
   const kop = zaak?.zaakkop;
-  const buitenDeRoute = kop !== undefined && kop.buitenDeRoute.length > 0 && kop.besluit === 'geen concept';
   return (
     <Zaakkop
       {...rest}
       soort="Aanvraag"
-      delen={buitenDeRoute ? BIJSTAND_BUITEN_DE_ROUTE : BIJSTAND}
+      delen={bijstandsdelen(kop, rest.deel)}
       adres={(pad) => bijstandsaanvraagscherm(id) + pad}
       zaaknummer={zaak?.zaaknummer}
       badges={

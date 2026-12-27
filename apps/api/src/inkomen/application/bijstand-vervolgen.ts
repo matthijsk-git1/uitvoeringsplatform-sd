@@ -21,6 +21,7 @@ import { InkomensinvoerGeweigerd, InkomensstandPastNiet } from './inkomensfouten
 import { auditregelVanMedewerker, type Inkomensmedewerker } from './inkomensmedewerker.js';
 import type { Inkomenswerkopslag, Inkomenswerktransacties, Vastgelegd } from './inkomenswerkopslag.js';
 import { leesVervolg, toekenningUit, type Vervolgfeit, vervolgfeiten } from './vervolg-lezen.js';
+import { bijstandszaakkopVan, type MetBijstandszaakkop } from './zaakkop.js';
 
 // R-070 Wat de gemeente na een toekenning hoort (docs/context/inkomen/regels.md; ADR-0047; V-I8, V-I18, V-I26): een nieuw besluit van de Raad, geld dat de
 // inwoner terugkreeg, of een ingetrokken toevoeging. De consulent van de aanvraag legt het vast. Het eerste besluit, zijn berekening en de betaling blijven zoals
@@ -28,7 +29,7 @@ import { leesVervolg, toekenningUit, type Vervolgfeit, vervolgfeiten } from './v
 
 const AFHANDELING = 'inkomensafhandeling';
 
-export interface VervolgVoorDeConsulent {
+export interface VervolgVoorDeConsulent extends MetBijstandszaakkop {
   readonly aanvraag: string;
   /** Het zaaknummer (R-051 van wmo-melding). */
   readonly zaaknummer: string;
@@ -43,6 +44,7 @@ export interface VervolgVoorDeConsulent {
 
 /** Vaste velden: een test bewaakt dat er geen veld bij komt. */
 export const VERVOLG_VELDEN = [
+  'zaakkop',
   'aanvraag',
   'zaaknummer',
   'gezien',
@@ -76,7 +78,7 @@ export class BijstandVervolgen {
 
   inzien(consulent: Inkomensmedewerker, id: string): Promise<VervolgVoorDeConsulent> {
     return leesBijEigenAanvraag(this.transacties, consulent, id, async (opslag, aanvraag) => {
-      const gelezen = await toonVervolg(opslag, aanvraag, dagInNederland(this.nu()));
+      const gelezen = await toonVervolg(opslag, consulent, aanvraag, dagInNederland(this.nu()));
       await opslag.schrijfAudit(auditregelVanMedewerker(consulent, 'raadplegen', id, BEOORDELEN, FEIT));
       return gelezen;
     });
@@ -140,7 +142,7 @@ export class BijstandVervolgen {
         const object = await werk(opslag, bijBesluit, { aanvraag: id, actor: consulent.id, tijdstip });
         if (object instanceof Error) return { weigering: object };
         await opslag.schrijfAudit(regel(handeling, object));
-        return { klaar: await toonVervolg(opslag, aanvraag, dagInNederland(tijdstip)) };
+        return { klaar: await toonVervolg(opslag, consulent, aanvraag, dagInNederland(tijdstip)) };
       },
     );
   }
@@ -163,10 +165,14 @@ export async function vergrendelToegekende(
 
 async function toonVervolg(
   opslag: Inkomenswerkopslag,
-  { id, zaaknummer }: EigenAanvraag,
+  { gemeente }: Inkomensmedewerker,
+  aanvraag: EigenAanvraag,
   vandaag: Kalenderdatum,
 ): Promise<VervolgVoorDeConsulent> {
+  const { id, zaaknummer } = aanvraag;
   const { vervolg, taken, bijBesluit } = await leesVervolg(opslag, id, vandaag);
   const gezien = hoogste(await opslag.feiten(id));
-  return { aanvraag: id, zaaknummer, gezien, vervolg, feiten: await vervolgfeiten(opslag, id, bijBesluit), taken };
+  const feiten = await vervolgfeiten(opslag, id, bijBesluit);
+  const zaakkop = await bijstandszaakkopVan(opslag, gemeente, aanvraag, vandaag);
+  return { zaakkop, aanvraag: id, zaaknummer, gezien, vervolg, feiten, taken };
 }

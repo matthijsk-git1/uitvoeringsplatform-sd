@@ -23,7 +23,7 @@ import { useFocusNa } from './focus-na';
 import { Bedragveld, GEEN_BEDRAG } from './Invoervelden';
 import { datum, tijdstip } from './opmaak';
 import { hoofdletter } from './Jeugdhandeling';
-import { besluitInWoorden, ontbrekend } from './opmaak-bijstand';
+import { alsInvoer, besluitInWoorden, ontbrekend } from './opmaak-bijstand';
 import { Opslagbalk, Schrijfindeling } from './Schrijfscherm';
 import { useWaarschuwBijVertrek } from './useWaarschuwBijVertrek';
 
@@ -181,7 +181,6 @@ const DREMPELKEUZES = [
 ] as const;
 
 const jaOfNee = (keuze: boolean | null) => (keuze === null ? undefined : keuze ? ('ja' as const) : ('nee' as const));
-const alsInvoer = (centen: number) => (centen / 100).toFixed(2).replace('.', ',');
 
 function Formulier({
   besluit,

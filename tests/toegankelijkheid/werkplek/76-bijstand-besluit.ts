@@ -72,6 +72,22 @@ export const scherm: Scherm = {
       },
     },
     {
+      naam: 'bijstand na het besluit: zonder toekenning is er niets vast te leggen',
+      wie,
+      async zet(pagina) {
+        await pagina.goto(url(`/bijstand/aanvragen/${aanvraag.id}/vervolg`));
+        await pagina.getByRole('heading', { name: 'Niets vast te leggen' }).waitFor();
+      },
+    },
+    {
+      naam: 'bijstand terugvorderen: zonder toekenning is er geen besluit',
+      wie,
+      async zet(pagina) {
+        await pagina.goto(url(`/bijstand/aanvragen/${aanvraag.id}/vervolgbesluit`));
+        await pagina.getByRole('heading', { name: 'Nu geen besluit' }).waitFor();
+      },
+    },
+    {
       naam: 'besluiten over bijstand: wat op vaststellen wacht',
       async zet(pagina) {
         await pagina.goto(url('/'));

@@ -23,12 +23,13 @@ import { BESLUIT, EERSTE_BESLUIT } from './inkomensbesluitstukken.js';
 import { auditregelVanMedewerker, type Inkomensmedewerker } from './inkomensmedewerker.js';
 import type { Inkomenswerkopslag, Inkomenswerktransacties } from './inkomenswerkopslag.js';
 import { leesVervolgbesluit, type Vervolgbesluitoverzicht } from './vervolgbesluitstukken.js';
+import { bijstandszaakkopVan, type MetBijstandszaakkop } from './zaakkop.js';
 
 // R-068 en R-070 Een besluit na de toekenning voorbereiden en aanbieden, door de consulent van de aanvraag (docs/context/inkomen/regels.md; ADR-0047; V-I8,
 // V-I18). Hoeveel er hoogstens terug kan, volgt uit de feiten. De consulent kiest het bedrag of ziet ervan af, en motiveert zijn weging. Een ander stelt het
 // vast, in `bijstandsbesluiten.ts`. Bedrag en motivering staan nooit in de audit (R-072).
 
-export interface VervolgbesluitVoorDeConsulent {
+export interface VervolgbesluitVoorDeConsulent extends MetBijstandszaakkop {
   readonly aanvraag: string;
   /** Het zaaknummer (R-051 van wmo-melding). */
   readonly zaaknummer: string;
@@ -65,6 +66,7 @@ export interface VervolgbesluitVoorDeConsulent {
 
 /** Vaste velden: een test bewaakt dat er geen veld bij komt. */
 export const VERVOLGBESLUIT_VELDEN = [
+  'zaakkop',
   'aanvraag',
   'zaaknummer',
   'aan',
@@ -173,6 +175,7 @@ export async function toonVervolgbesluit(
   const nu = await leesVervolgbesluit(opslag, aanvraag, gemeente, vandaag);
   const { concept, terugsturing } = nu;
   return {
+    zaakkop: await bijstandszaakkopVan(opslag, gemeente, aanvraag, vandaag),
     aanvraag: aanvraag.id,
     zaaknummer: aanvraag.zaaknummer,
     aan: (await inwonerVan(opslag, aanvraag)).naam,

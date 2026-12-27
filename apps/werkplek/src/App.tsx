@@ -18,6 +18,8 @@ import { BijstandbeoordelingScherm } from './BijstandbeoordelingScherm';
 import { BijstandaansluitingScherm } from './BijstandaansluitingScherm';
 import { BijstandbetaalstopScherm } from './BijstandbetaalstopScherm';
 import { BijstandbetalingScherm } from './BijstandbetalingScherm';
+import { BijstandvervolgScherm } from './BijstandvervolgScherm';
+import { BijstandvervolgbesluitScherm } from './BijstandvervolgbesluitScherm';
 import { BijstandbetalingenScherm } from './BijstandbetalingenScherm';
 import { BijstandbesluitScherm } from './BijstandbesluitScherm';
 import { BijstandbesluitenScherm } from './BijstandbesluitenScherm';
@@ -209,6 +211,12 @@ const SCHERMEN: readonly Scherm[] = [
   )),
   scherm('/bijstand/aanvragen/:id/betaling', null, DOELEN.bijstandsrekening, ({ parameters }) => (
     <BijstandbetalingScherm id={parameters.id} />
+  )),
+  scherm('/bijstand/aanvragen/:id/vervolg', null, DOELEN.bijstandsvervolg, ({ parameters }) => (
+    <BijstandvervolgScherm id={parameters.id} />
+  )),
+  scherm('/bijstand/aanvragen/:id/vervolgbesluit', null, DOELEN.bijstandsvervolgbesluit, ({ parameters }) => (
+    <BijstandvervolgbesluitScherm id={parameters.id} />
   )),
   scherm(
     '/',

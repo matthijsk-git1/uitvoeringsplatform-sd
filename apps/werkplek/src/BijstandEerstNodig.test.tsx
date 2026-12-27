@@ -57,7 +57,7 @@ describe('eerst nodig bij bijzondere bijstand', () => {
       'een wijziging na het besluit (R-070)',
       { ...bijstandszaakBesloten, vervolgNodig: true },
       'Aandacht: wijziging na het besluit.',
-      null,
+      '/bijstand/aanvragen/IA-1/vervolg',
     ],
     [
       'een dossier dat dicht kan (R-071)',

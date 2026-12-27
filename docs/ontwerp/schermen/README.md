@@ -1654,6 +1654,32 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Betalingen bijzondere bijstand, Er staat niets open](werkplek/bijstand-betalingen--leeg.png)
 
+### Bijzondere bijstand terugvorderen
+
+#### Terugvorderen gekozen, en aangeboden zonder bedrag en motivering
+
+![Bijzondere bijstand terugvorderen, Terugvorderen gekozen, en aangeboden zonder bedrag en motivering](werkplek/bijstand-terugvorderen--leeg.png)
+
+#### Het besluit wacht op vaststellen, met de brief zoals ze wordt
+
+![Bijzondere bijstand terugvorderen, Het besluit wacht op vaststellen, met de brief zoals ze wordt](werkplek/bijstand-terugvorderen--aangeboden.png)
+
+#### De besluitvormer stuurde het terug, met de reden
+
+![Bijzondere bijstand terugvorderen, De besluitvormer stuurde het terug, met de reden](werkplek/bijstand-terugvorderen--teruggestuurd.png)
+
+#### Vastgesteld: de brief afdrukken en de verzenddag vastleggen
+
+![Bijzondere bijstand terugvorderen, Vastgesteld: de brief afdrukken en de verzenddag vastleggen](werkplek/bijstand-terugvorderen--versturen.png)
+
+#### Het besluit is bekend, en er is niets meer terug te vorderen; de brief is open te klappen
+
+![Bijzondere bijstand terugvorderen, Het besluit is bekend, en er is niets meer terug te vorderen; de brief is open te klappen](werkplek/bijstand-terugvorderen--bekendgemaakt.png)
+
+#### De inwoner heeft het geld van de toekenning nog niet
+
+![Bijzondere bijstand terugvorderen, De inwoner heeft het geld van de toekenning nog niet](werkplek/bijstand-terugvorderen--niet-betaald.png)
+
 ### Besluit over bijzondere bijstand vaststellen
 
 #### Een toekenning voor een inwoner die voor het portaal koos: vaststellen maakt haar meteen bekend
@@ -1687,6 +1713,32 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 #### De besluitvormer werkte zelf aan de aanvraag: een ander stelt vast
 
 ![Besluit over bijzondere bijstand vaststellen, De besluitvormer werkte zelf aan de aanvraag: een ander stelt vast](werkplek/bijstand-vaststellen--eigen-zaak.png)
+
+### Bijzondere bijstand na het besluit
+
+#### Er is na de toekenning niets bekend geworden
+
+![Bijzondere bijstand na het besluit, Er is na de toekenning niets bekend geworden](werkplek/bijstand-vervolg--niets-veranderd.png)
+
+#### Een nieuw besluit van de Raad vastleggen: wat er ontbreekt staat bij de velden
+
+![Bijzondere bijstand na het besluit, Een nieuw besluit van de Raad vastleggen: wat er ontbreekt staat bij de velden](werkplek/bijstand-vervolg--raadsbesluit.png)
+
+#### De eigen bijdrage is lager, en de consulent schrijft op wat hij naging
+
+![Bijzondere bijstand na het besluit, De eigen bijdrage is lager, en de consulent schrijft op wat hij naging](werkplek/bijstand-vervolg--afhandelen.png)
+
+#### De inwoner kreeg geld terug en de toevoeging is ingetrokken: eerst een besluit
+
+![Bijzondere bijstand na het besluit, De inwoner kreeg geld terug en de toevoeging is ingetrokken: eerst een besluit](werkplek/bijstand-vervolg--terugvorderen.png)
+
+#### Een teruggave die niet klopte verbeteren
+
+![Bijzondere bijstand na het besluit, Een teruggave die niet klopte verbeteren](werkplek/bijstand-vervolg--teruggave-verbeteren.png)
+
+#### Het besluit over terugvorderen moet nog op de post
+
+![Bijzondere bijstand na het besluit, Het besluit over terugvorderen moet nog op de post](werkplek/bijstand-vervolg--nog-te-versturen.png)
 
 ### Contactmoment
 

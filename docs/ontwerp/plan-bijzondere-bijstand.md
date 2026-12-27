@@ -207,7 +207,7 @@ en het beleid op het beheerscherm Inrichting komen met I10 (deel 10a, gebouwd); 
   vernietigen zelf zit er niet bij (ADR-0050). De schermen kwamen met 7e.
 - 7e bestaat uit vijf delen [P]: eerst de werkvoorraad en het team in de nieuwe stijl, met hoe dringend het besluit is en op wie een aanvraag wacht (gebouwd); daarna de kop met tabbladen op elk scherm
   van een aanvraag, met wat eerst nodig is (gebouwd); de schermen van de uitkeringsadministrateur: de betalingen en het nagaan na een herstel (gebouwd), en de aansluiting per dag (gebouwd); het rekeningnummer (gebouwd), en wat er na het besluit verandert met het besluit over terugvorderen (gebouwd); en het dossier sluiten en terugvinden (gebouwd).
-- I10 bestaat uit twee delen [P]: 10a de bedragen en het beleid op het beheerscherm Inrichting (gebouwd); 10b de demo en het bewijs van de hele route.
+- I10 bestaat uit twee delen [P]: 10a de bedragen en het beleid op het beheerscherm Inrichting (gebouwd); 10b de demo en het bewijs van de hele route (gebouwd, op het vernietigen na).
 - De bouw rust op de voorstellen in [`open-vragen.md`](../context/inkomen/open-vragen.md). Ze gelden als keuze voor het ontwerp. Een jurist en een uitkeringsadministrateur
   hebben ze nog niet bevestigd; dat moet vóór gebruik met echte gegevens.
 - AUD-103 (huishouden) en AUD-106 (goedkeuren van de inrichting) zitten niet in deze stappen. De route kent alleen alleenstaanden, en de normen komen uit bestanden met een
@@ -215,7 +215,7 @@ en het beleid op het beheerscherm Inrichting komen met I10 (deel 10a, gebouwd); 
 
 ## Wanneer de route bewezen is
 
-De stand per punt staat in het [bewijsrapport](../reviews/2026-12-27-bewijsrapport-bijzondere-bijstand.md), voorlopig tot de schermen van 7e er zijn.
+De stand per punt staat in het [bewijsrapport](../reviews/2026-12-27-bewijsrapport-bijzondere-bijstand.md).
 
 1. Elke regel heeft een bron, en een jurist en een uitkeringsadministrateur hebben ze nagelezen.
 2. De inwoner kan het bedrag zelf narekenen met wat op het scherm staat.

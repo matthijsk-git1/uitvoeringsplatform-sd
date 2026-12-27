@@ -19,6 +19,7 @@ import * as m0107 from './migraties/0107-inkomen-na-het-besluit.js';
 import * as m0108 from './migraties/0108-tweede-besluit-inkomen.js';
 import * as m0109 from './migraties/0109-inkomensdossier-sluiten.js';
 import * as m0110 from './migraties/0110-bewaartermijn-inkomen.js';
+import * as m0111 from './migraties/0111-inkomensbedragen-bekijken.js';
 import type { Schema } from './schema.js';
 
 // Migratie 0088 (R-065 en R-066 van inkomen; ADR-0048): bedragen en percentages die nooit veranderen. Als beheerrol in een transactie die
@@ -165,7 +166,8 @@ describe('migratie 0088: de bedragen van Inkomen', () => {
     });
   });
 
-  it('alleen de rol van Inkomen leest de bedragen, en geen enkele rol schrijft ze (V-I14)', async () => {
+  // Het beheer leest ze sinds migratie 0111, voor het scherm Inrichting (R-050).
+  it('alleen Inkomen en het beheer lezen de bedragen, en geen enkele rol schrijft ze (V-I14)', async () => {
     const rechten = await db
       .selectNoFrom(
         DATABASEROLLEN.flatMap((rol) =>
@@ -175,7 +177,10 @@ describe('migratie 0088: de bedragen van Inkomen', () => {
         ),
       )
       .executeTakeFirstOrThrow();
-    expect(Object.keys(rechten).filter((r) => (rechten as Record<string, boolean>)[r])).toEqual(['inkomen select']);
+    expect(Object.keys(rechten).filter((r) => (rechten as Record<string, boolean>)[r])).toEqual([
+      'teambeheer select',
+      'inkomen select',
+    ]);
   });
 
   it('nog een keer uitvoeren verandert niets; terug laat de geschiedenis staan, en daarna kan het opnieuw', async () => {
@@ -188,6 +193,7 @@ describe('migratie 0088: de bedragen van Inkomen', () => {
       ]);
       // Een berekening wijst naar haar parameters (migratie 0094).
       await sql`truncate inkomensaanvraag, draagkrachtperiode, betaalopdracht cascade`.execute(trx);
+      await m0111.down(trx);
       await m0110.down(trx);
       await m0109.down(trx);
       await m0108.down(trx);

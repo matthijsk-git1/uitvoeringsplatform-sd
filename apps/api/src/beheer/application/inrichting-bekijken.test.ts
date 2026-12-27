@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { parseGemeente } from '../../gemeente/gemeente.js';
+import { rij } from '../../inkomen/domain/parameters.testhulp.js';
 import { GeheugenBeheeropslag, legeInrichting } from './geheugen-beheeropslag.testhulp.js';
 import { INRICHTING_VELDEN, InrichtingBekijken } from './inrichting-bekijken.js';
 import type { Beheerder } from './poorten.js';
@@ -27,7 +28,7 @@ const regel = (handeling: string, objecttype: string, objectId: string, doel: st
 
 beforeEach(() => {
   opslag = new GeheugenBeheeropslag();
-  bekijken = new InrichtingBekijken(opslag);
+  bekijken = new InrichtingBekijken(opslag, () => '2027-02-15T10:00:00.000Z');
 });
 
 describe('de inrichting bekijken (R-050)', () => {
@@ -69,6 +70,7 @@ describe('de inrichting bekijken (R-050)', () => {
           grondslag: 'Wmo 2015 art. 5.3.4',
         },
       ],
+      parameters: [rij('drempelbedrag', 18_100), rij('vrijgesteld percentage', 11_000)],
       verdeelregels: [
         {
           id: 'VR-2',
@@ -107,6 +109,11 @@ describe('de inrichting bekijken (R-050)', () => {
       ['begeleiding', 'Aanbieder Vlietdorp', 'VB01'],
     ]);
     expect(inrichting.bewaartermijnen.map((b) => [b.nummer, b.jaren])).toEqual([['8.1.1', 15]]);
+    // De bedragen voor bijzondere bijstand: wat nu geldt, met wie het vaststelt.
+    expect(inrichting.inkomensbedragen.map((b) => [b.naam, b.niveau, b.eenheid, b.waarde])).toEqual([
+      ['drempelbedrag', 'landelijk', 'centen', 18_100],
+      ['vrijgesteld percentage', 'gemeente', 'honderdste procent', 11_000],
+    ]);
     expect(inrichting.verdeelregels).toEqual([
       { team: { id: 'anker', naam: 'Anker' }, soort: 'caseload', versie: 1, wijken: [] },
       {
@@ -153,6 +160,7 @@ describe('de inrichting bekijken (R-050)', () => {
   it('het antwoord heeft alleen de vaste velden (BE-I1)', async () => {
     opslag.stand(vlietdorp).inrichting = {
       ...legeInrichting(),
+      parameters: [rij('drempelbedrag', 18_100)],
       verdeelregels: [
         {
           id: 'VR-1',
@@ -165,6 +173,9 @@ describe('de inrichting bekijken (R-050)', () => {
     };
     const inrichting = await bekijken.inrichting(BRAM);
     expect(Object.keys(inrichting).sort()).toEqual([...INRICHTING_VELDEN.inrichting].sort());
+    expect(Object.keys(inrichting.inkomensbedragen[0] ?? {}).sort()).toEqual(
+      [...INRICHTING_VELDEN.inkomensbedrag].sort(),
+    );
     expect(Object.keys(inrichting.verdeelregels[0] ?? {}).sort()).toEqual([...INRICHTING_VELDEN.verdeelregel].sort());
     expect(Object.keys(inrichting.verdeelregels[0]?.wijken[0] ?? {}).sort()).toEqual(
       [...INRICHTING_VELDEN.wijk].sort(),

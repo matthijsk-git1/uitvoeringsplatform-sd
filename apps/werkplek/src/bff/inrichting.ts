@@ -53,6 +53,20 @@ export const inrichtingSchema = z
         })
         .strict(),
     ),
+    /** De bedragen en percentages voor bijzondere bijstand die nu gelden of nog komen, elk een heel getal in zijn eenheid. */
+    inkomensbedragen: z.array(
+      z
+        .object({
+          naam: z.string(),
+          niveau: z.enum(['landelijk', 'gemeente']),
+          eenheid: z.enum(['centen', 'honderdste procent', 'maanden', 'ja of nee']),
+          waarde: z.number(),
+          geldtVan: z.string(),
+          geldtTotEnMet: z.string(),
+          bron: z.string(),
+        })
+        .strict(),
+    ),
     verdeelregels: z.array(
       z
         .object({
@@ -80,6 +94,7 @@ export const inrichtingSchema = z
         producten: tijdstip,
         aanbieders: tijdstip,
         bewaartermijnen: tijdstip,
+        inkomensbedragen: tijdstip,
         verdeelregels: tijdstip,
       })
       .strict(),

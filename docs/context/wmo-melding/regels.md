@@ -1123,7 +1123,7 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
 - Geldig: vanaf 2026-12-24; productregel, geen wettelijke ingangsdatum.
 - Regel:
   - De inrichting is: de instelling van de gemeente (toets, functie en mandaatbesluit van wie ondertekent, gemeentecode, Jeugdteam), de
-    voorzieningen, de aanbieders, de producten van de Wmo en van Jeugd, de bewaarcategorieën en de verdeelregels met hun wijken. Teams en
+    voorzieningen, de aanbieders, de producten van de Wmo en van Jeugd, de bewaarcategorieën, de bedragen en percentages voor bijzondere bijstand en de verdeelregels met hun wijken. Teams en
     medewerkers vallen onder R-023.
   - Elke toevoeging, wijziging of verwijdering geeft één regel in de geschiedenis: wie, wanneer, welke tabel, en de waarden ervoor en erna. En
     één auditregel, met alleen de tabel en de sleutel. Dat geldt langs elk pad, ook buiten de toepassing om. Een wijziging zonder verschil telt
@@ -1134,6 +1134,8 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
     ADR-0035 en ADR-0051, aanvulling 2026-12-25; GC-244).
     - Er staat: de toets en of de voorbereider mag vaststellen, wie ondertekent, melden voor een ander, de gemeentecode, de voorzieningen, de
       producten, de aanbieders, de bewaartermijnen en de verdeelregels die nu gelden.
+    - Ook de bedragen en percentages voor bijzondere bijstand (R-065 en R-066 van inkomen; ADR-0048): wat nu geldt en wat nog komt, van wanneer tot wanneer, wie het vaststelt en de bron. Wat voorbij is of door
+      een latere registratie is vervangen, staat er niet.
     - Bij elk onderdeel staat wanneer het voor het laatst veranderde. Niet wie dat deed, en niet wat er eerst stond.
     - Niet op deze pagina: welk team nieuwe zaken krijgt (dat staat bij de teams, R-023), en dat Jeugd aan of uit staat.
     - Elke keer dat iemand kijkt, geeft een auditregel `raadplegen` op de inrichting. Een team met een verdeelregel op wijk krijgt er ook een, want
@@ -1155,7 +1157,7 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
 - Open vragen:
   - [Q] Hoelang de geschiedenis bewaard blijft (archivaris) en de grondslag van het doel (privacy officer).
 - Golden cases: GC-211, GC-244 (de inrichting bekijken) en GC-251 (inrichten uit een bestand). De specificatie: `tests/specificaties/inrichting.feature`.
-- Code: migraties `0065-geschiedenis-inrichting.ts`, `0078-inrichting-bekijken.ts` en `0083-laatste-dag-product.ts`; het bekijken in `apps/api/src/beheer/` (`domain/inrichting.ts`,
+- Code: migraties `0065-geschiedenis-inrichting.ts`, `0078-inrichting-bekijken.ts`, `0083-laatste-dag-product.ts` en `0111-inkomensbedragen-bekijken.ts`; het bekijken in `apps/api/src/beheer/` (`domain/inrichting.ts`,
   `application/inrichting-bekijken.ts`) en `apps/werkplek/src/BeheerInrichtingScherm.tsx` (`/beheer/inrichting`); inrichten uit een bestand in `domain/inrichtingsbestand.ts`, `application/inrichten.ts` en `inrichten-cli.ts` van dezelfde map, met `infra/inrichting/polderveen.json` als voorbeeld; het doel in `apps/api/src/autorisatie/domain/gedeelde-doelen.ts` en `rol-doel.ts`.
 
 ## R-051 Elke zaak heeft een zaaknummer (voorlopig)

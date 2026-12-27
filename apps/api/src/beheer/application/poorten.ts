@@ -1,3 +1,4 @@
+import type { Parameterrij } from '../../inkomen/domain/parameters.js';
 import type { AuditRegel } from '../../audit/audittrail.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
 import type { Domein } from '../../autorisatie/domain/doelomschrijving.js';
@@ -118,6 +119,8 @@ export interface Inrichtingsrijen {
     readonly weken: number | null;
     readonly grondslag: string;
   }[];
+  /** Alle bedragen en percentages van Inkomen, ook wat voorbij of gecorrigeerd is (ADR-0048). */
+  readonly parameters: readonly Parameterrij[];
   readonly verdeelregels: readonly VerdeelregelRij[];
   /** De laatste wijziging per tabel, en bij de instelling per veld (migratie 0078). */
   readonly wijzigingen: readonly Inrichtingswijziging[];

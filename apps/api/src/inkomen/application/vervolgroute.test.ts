@@ -75,7 +75,8 @@ describe('vastleggen wat er na de toekenning gebeurt (R-070)', () => {
     const voor = await alles();
     await leg(VERLAAGD, 4);
     await leg(TERUG, 5);
-    expect(await alles()).toEqual(voor);
+    // Alleen de kop van de zaak zegt dat er nu iets te doen is.
+    expect(await alles()).toEqual(voor.map((v) => ({ ...v, zaakkop: { ...v.zaakkop, vervolgNodig: true } })));
   });
 
   it('V-I26: is er niets terugbetaald, dan handelt een mens het af, met wat hij deed', async () => {

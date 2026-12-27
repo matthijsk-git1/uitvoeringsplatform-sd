@@ -1,4 +1,5 @@
 import { type Bijstandsbeoordeling, bijstandsbeoordelingSchema } from '../bff/bijstandsbeoordeling';
+import { kopBuitenDeRoute, kopInBehandeling } from './bijstandszaakkop';
 
 // Voorbeelden van de beoordeling van een aanvraag voor bijzondere bijstand (`GET /api/inkomen/aanvragen/:id/beoordeling`, R-063 tot en met R-065 van inkomen;
 // Nora uit V-I1 en V-I3). Alleen synthetisch, met vaste datums. Elke andere export dan `schema` is een voorbeeld.
@@ -39,6 +40,7 @@ export const legeBeoordeling: Bijstandsbeoordeling = {
   opTijd: null,
   melding: null,
   vermogensgrens: 826_500,
+  zaakkop: kopInBehandeling,
 };
 
 /** Het besluit van de Raad is overgenomen, op tijd en zonder signalen (V-I3). */
@@ -145,6 +147,7 @@ export const beoordelingBuitenDeRoute: Bijstandsbeoordeling = {
   ...beoordelingMetRaadsbesluit,
   buitenDeRoute: ['niet alleenstaand'],
   uitkomst: null,
+  zaakkop: kopBuitenDeRoute,
   feiten: [
     ...beoordelingMetRaadsbesluit.feiten.map((f) => (f.soort === 'leefvorm' ? { ...f, telt: false } : f)),
     {

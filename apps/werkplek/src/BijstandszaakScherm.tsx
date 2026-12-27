@@ -1,19 +1,19 @@
 import { Button } from '@nl-design-system-candidate/button-react';
 import '@nl-design-system-candidate/button-css/button.css';
-import { DataBadge } from '@nl-design-system-candidate/data-badge-react/css';
 import { Link } from '@nl-design-system-candidate/link-react/css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 import { toonBedrag } from '@uitvoeringsplatform/design-system/bedrag';
 import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
 import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { useCallback, useEffect, useState } from 'react';
+import { BijstandEerstNodig } from './BijstandEerstNodig';
 import { BijstandStukken } from './BijstandStukken';
-import { Schermkop } from './Schermkop';
 import { bijstandsdocumentAdres, type Bijstandszaak, haalBijstandszaak, pakBijstandsaanvraagOp } from './bff/inkomen';
 import { Documentenlijst } from './BijstandDocumentenlijst';
 import { useFocusNa } from './focus-na';
 import { datum, maand } from './opmaak';
-import { besluitUiterlijk, BUITEN_DE_ROUTE, LEEFVORMTEKST, werkstand } from './opmaak-bijstand';
+import { besluitUiterlijk, LEEFVORMTEKST } from './opmaak-bijstand';
+import { BijstandZaakkop } from './Zaakkop';
 import './zaak.css';
 import './bijstand.css';
 
@@ -61,16 +61,12 @@ export function BijstandszaakScherm({ id }: { id: string }) {
   return (
     <div className="zaak bijstand">
       <Link href="/bijstand">Terug naar de werkvoorraad</Link>
-      <div className="zaak__kop">
-        <Schermkop titel="Aanvraag" zaaknummer={zaak?.zaaknummer} />
-        {zaak && (
-          <dl>
-            <dt className="uitvoeringsplatform-verborgen">Stand</dt>
-            <dd>
-              <DataBadge>{werkstand(zaak)}</DataBadge>
-            </dd>
-          </dl>
-        )}
+      <BijstandZaakkop
+        id={id}
+        deel="Overzicht"
+        geenToegang={stand.soort === 'niet gevonden'}
+        zaak={zaak && { zaaknummer: zaak.zaaknummer, zaakkop: zaak }}
+      >
         {zaak?.stand === 'toegewezen' && (
           <Button
             purpose="primary"
@@ -81,7 +77,7 @@ export function BijstandszaakScherm({ id }: { id: string }) {
             Oppakken
           </Button>
         )}
-      </div>
+      </BijstandZaakkop>
       <div role="status" id={STATUS_ID} tabIndex={-1}>
         {bericht && <Mededeling soort="info">{bericht}</Mededeling>}
       </div>
@@ -98,14 +94,14 @@ export function BijstandszaakScherm({ id }: { id: string }) {
       )}
       {zaak && (
         <>
-          <BuitenDeRoute zaak={zaak} />
+          <BijstandEerstNodig zaak={zaak} />
           <div className="zaak__overzicht">
             <div className="zaak__kolom">
               <Opgegeven zaak={zaak} />
               <Documenten zaak={zaak} />
             </div>
             <div className="zaak__kolom">
-              <Kaart variant="overzicht" titel="Aanvraag en termijn">
+              <Kaart variant="overzicht" titel="Aanvraag">
                 <dl className="uitvoeringsplatform-gegevens">
                   <dt>Aangevraagd</dt>
                   <dd>eigen bijdrage bij een toevoeging</dd>
@@ -122,7 +118,6 @@ export function BijstandszaakScherm({ id }: { id: string }) {
                   {besloten ? 'Het besluit is bekendgemaakt.' : zaak.beslissing.uitleg}
                 </p>
               </Kaart>
-              {zaak.stand === 'in behandeling' && <Behandelen zaak={zaak} />}
               <BijstandStukken
                 zaak={zaak}
                 onVastgelegd={(tekst) => {
@@ -136,64 +131,6 @@ export function BijstandszaakScherm({ id }: { id: string }) {
         </>
       )}
     </div>
-  );
-}
-
-/** Buiten de route wijst het systeem niets af (R-062): een mens behandelt de aanvraag, en de termijn loopt door. */
-export function BuitenDeRoute({ zaak: { buitenDeRoute } }: { zaak: Pick<Bijstandszaak, 'buitenDeRoute'> }) {
-  if (buitenDeRoute.length === 0) return null;
-  return (
-    <Mededeling>
-      <p>
-        <strong>Deze aanvraag past niet in de route.</strong> Behandel haar buiten dit systeem; de termijn loopt door.
-        Dit is geen reden om haar af te wijzen.
-      </p>
-      <ul>
-        {buitenDeRoute.map((reden) => (
-          <li key={reden}>{BUITEN_DE_ROUTE[reden]}</li>
-        ))}
-      </ul>
-    </Mededeling>
-  );
-}
-
-/** Wat de consulent nu met het besluit doet (R-068). */
-const BESLUITTEKST: Readonly<Record<Bijstandszaak['besluit'], string>> = {
-  'geen concept': 'Het voorstel, je motivering en de brief.',
-  concept: 'Er is een concept. Bied het aan als het af is.',
-  'wacht op vaststellen': 'Aangeboden. Een ander stelt het vast.',
-  teruggestuurd: 'Teruggestuurd. Lees waarom en bied het opnieuw aan.',
-  'vastgesteld, nog te versturen': 'Vastgesteld. Stuur de brief per post.',
-  bekendgemaakt: 'Bekendgemaakt. Lees de brief.',
-};
-
-function Behandelen({ zaak: { id, buitenDeRoute, besluit } }: { zaak: Bijstandszaak }) {
-  const adres = `/bijstand/aanvragen/${encodeURIComponent(id)}`;
-  return (
-    <Kaart variant="overzicht" titel="Behandelen">
-      <ul className="zaak__links">
-        <li>
-          <Link href={`${adres}/beoordeling`}>Beoordeling</Link>
-          <span>
-            {buitenDeRoute.length > 0
-              ? 'De gegevens, als er een verbeterd moet worden.'
-              : 'Het besluit van de Raad, de gegevens en de vragen.'}
-          </span>
-        </li>
-        {buitenDeRoute.length === 0 && (
-          <>
-            <li>
-              <Link href={`${adres}/berekening`}>Berekening</Link>
-              <span>Als alle vragen met ja zijn beantwoord.</span>
-            </li>
-            <li>
-              <Link href={`${adres}/besluit`}>Besluit</Link>
-              <span>{BESLUITTEKST[besluit]}</span>
-            </li>
-          </>
-        )}
-      </ul>
-    </Kaart>
   );
 }
 

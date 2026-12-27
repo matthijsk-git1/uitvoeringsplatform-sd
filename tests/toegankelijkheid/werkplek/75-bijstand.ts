@@ -89,7 +89,7 @@ export const scherm: Scherm = {
       async zet(pagina) {
         await pagina.getByRole('link', { name: nummer, exact: true }).click();
         await pagina.getByRole('heading', { level: 1, name: `Aanvraag ${nummer}` }).waitFor();
-        await pagina.getByText('Deze aanvraag past niet in de route.', { exact: true }).waitFor();
+        await pagina.getByText('Aandacht: deze aanvraag past niet in de route.').waitFor();
         await pagina.getByRole('link', { name: 'Besluit van de Raad voor Rechtsbijstand', exact: true }).waitFor();
         await oppakken(pagina).waitFor();
       },

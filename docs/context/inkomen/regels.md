@@ -397,6 +397,8 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     (R-069) of een taak na het besluit (R-070) de `consulent`; als een besluit over terugvorderen wacht op vaststellen de `besluitvormer`; zolang de betaling niet klaar is (R-069) de
     `uitkeringsadministrateur`; en anders de `consulent`. Het zegt niets over de inhoud van de zaak.
   - De consulent ziet het rekeningnummer niet: dat is pas nodig bij het betalen [P]. Geeft de inwoner een ander nummer door, dan legt de consulent dat vast zonder het oude te zien.
+  - Elk scherm van een aanvraag begint voor de consulent met dezelfde kop: het nummer, de naam van de inwoner, de stand en de termijn (AUD-060). De kop zegt nooit iets over geld of over de rechtszaak [P].
+  - Buiten de route (R-062) biedt het scherm geen berekening of besluit aan, tenzij er al een concept ligt: dan kan de consulent dat nog lezen [P].
   - Het besluit van de Raad kan iets zeggen over de rechtszaak. Alleen de consulent en de besluitvormer van die zaak kunnen het openen.
 - Open vragen: P2, P3.
 - Concept-cases: V-I14, V-I22, V-I30.

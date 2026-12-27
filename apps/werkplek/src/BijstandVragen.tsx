@@ -16,10 +16,12 @@ import {
   slaBijstandsbeoordelingOp,
   VRAGEN,
 } from './bff/bijstandsbeoordeling';
+import { bijstandsaanvraagscherm } from './bff/inkomen';
 import type { Blokprops } from './BijstandbeoordelingScherm';
 import { useBijstandshandeling } from './Bijstandhandeling';
 import { hoofdletter } from './Jeugdhandeling';
-import { tijdstip } from './opmaak';
+import { useFocusNa } from './focus-na';
+import { Opslagbalk } from './Schrijfscherm';
 import { useWaarschuwBijVertrek } from './useWaarschuwBijVertrek';
 
 // De vragen van de beoordeling in hun vaste volgorde (R-063 van inkomen). Bij elke vraag staat de bron en welk stuk erbij hoort. Het systeem vult nooit een
@@ -72,6 +74,7 @@ function opTeSlaan(antwoorden: Bijstandsantwoorden, zichtbaar: readonly Onderdee
   };
 }
 
+const BERICHT = 'vragen-bericht';
 const ALLE: readonly Onderdeel[] = [...VRAGEN, 'uitzondering'];
 const isGelijk = (a: Bijstandsantwoorden, b: Bijstandsantwoorden) =>
   ALLE.every((v) => a[v].antwoord === b[v].antwoord && a[v].toelichting === b[v].toelichting);
@@ -86,6 +89,8 @@ export function BijstandVragen({
   // Waar de invoer op begon. Slaat een ander scherm intussen iets op, dan blijft dit de versie die deze consulent zag.
   const [basis, zetBasis] = useState({ versie, antwoorden: beoordeling.antwoorden });
   const [antwoorden, zetAntwoorden] = useState(basis.antwoorden);
+  const [opgeslagen, zetOpgeslagen] = useState<number>();
+  const focusNa = useFocusNa();
   const gewijzigd = !isGelijk(antwoorden, basis.antwoorden);
   useWaarschuwBijVertrek(gewijzigd);
   if (versie !== basis.versie && !gewijzigd) {
@@ -113,6 +118,7 @@ export function BijstandVragen({
 
   async function opslaan(gebeurtenis: FormEvent) {
     gebeurtenis.preventDefault();
+    zetOpgeslagen(undefined);
     const klaar = await doe(
       () => slaBijstandsbeoordelingOp(aanvraag, basis.versie, opTeSlaan(antwoorden, zichtbaar)),
       'De beoordeling is niet opgeslagen',
@@ -121,20 +127,19 @@ export function BijstandVragen({
     if (!klaar) return;
     zetBasis({ versie: klaar.versie, antwoorden: klaar.antwoorden });
     zetAntwoorden(klaar.antwoorden);
-    onVastgelegd(klaar, `De beoordeling is opgeslagen als versie ${klaar.versie}.`);
+    onVastgelegd(klaar);
+    zetOpgeslagen(klaar.versie);
+    focusNa(BERICHT);
   }
 
   return (
     <Kaart variant="overzicht" titel="De vragen">
       <p className="uitvoeringsplatform-uitleg">
-        {opgeslagenOp === null
-          ? 'Er is nog niets opgeslagen.'
-          : `Versie ${versie}, opgeslagen op ${tijdstip(opgeslagenOp)}.`}{' '}
+        {versie > 0 && `Dit is versie ${versie}. `}
         Je kunt opslaan als nog niet alles is ingevuld.
       </p>
       <Uitkomst uitkomst={uitkomst} aanvraag={aanvraag} />
       <form ref={formulier} noValidate onSubmit={(e) => void opslaan(e)} aria-label="De vragen van de beoordeling">
-        {melding}
         {zichtbaar.map((vraag) => (
           <div key={vraag} data-veld={vraag}>
             <Keuzegroep
@@ -160,9 +165,24 @@ export function BijstandVragen({
           </div>
         ))}
         {foutBij('vragen') && <Paragraph>{foutBij('vragen')}</Paragraph>}
-        <Button type="submit" purpose="primary" disabled={bezig}>
-          {bezig ? 'Bezig met opslaan…' : 'Beoordeling opslaan'}
-        </Button>
+        <Opslagbalk
+          opgeslagenOp={opgeslagenOp}
+          gewijzigd={gewijzigd}
+          uitkomst={
+            <>
+              {melding}
+              <div role="status" id={BERICHT} tabIndex={-1}>
+                {opgeslagen !== undefined && (
+                  <Mededeling soort="info">De beoordeling is opgeslagen als versie {opgeslagen}.</Mededeling>
+                )}
+              </div>
+            </>
+          }
+        >
+          <Button type="submit" purpose="primary" disabled={bezig}>
+            {bezig ? 'Bezig met opslaan…' : 'Beoordeling opslaan'}
+          </Button>
+        </Opslagbalk>
       </form>
     </Kaart>
   );
@@ -192,7 +212,7 @@ function Uitkomst({ uitkomst, aanvraag }: { uitkomst: Beoordelingsuitkomst; aanv
       return (
         <Mededeling>
           Alle vragen zijn met ja beantwoord.{' '}
-          <Link href={`/bijstand/aanvragen/${encodeURIComponent(aanvraag)}/berekening`}>Naar de berekening</Link>
+          <Link href={`${bijstandsaanvraagscherm(aanvraag)}/berekening`}>Naar de berekening</Link>
         </Mededeling>
       );
   }

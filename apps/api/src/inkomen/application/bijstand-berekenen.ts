@@ -16,6 +16,7 @@ import { InkomensinvoerGeweigerd, InkomensstandPastNiet } from './inkomensfouten
 import { auditregelVanMedewerker, type Inkomensmedewerker } from './inkomensmedewerker.js';
 import type { Inkomenswerkopslag, Inkomenswerktransacties } from './inkomenswerkopslag.js';
 import type { NietTeBerekenen, Opgave } from './rekeninvoer.js';
+import { bijstandszaakkopVan, type MetBijstandszaakkop } from './zaakkop.js';
 
 // R-065 tot en met R-067 Rekenen (docs/context/inkomen/regels.md; ADR-0048). De consulent van de aanvraag rekent op proef zo vaak hij wil, en legt vast wat
 // hij wil aanbieden. Een vastgelegde berekening verandert nooit; opnieuw vastleggen is een volgende. Het is een voorstel: er verbruikt pas iets als een
@@ -25,7 +26,7 @@ export const BEREKENING = 'inkomensberekening';
 /** De draagkracht van een inwoner in een periode; het nummer in de audit is dat van de aanvraag die haar vaststelde of verbruikte. */
 export const DRAAGKRACHT = 'inkomensdraagkracht';
 
-export interface BerekeningVoorDeConsulent {
+export interface BerekeningVoorDeConsulent extends MetBijstandszaakkop {
   readonly aanvraag: string;
   /** Het zaaknummer (R-051 van wmo-melding). */
   readonly zaaknummer: string;
@@ -60,6 +61,7 @@ export const BEREKENING_VELDEN = [
   'verouderd',
   'draagkrachtNu',
   'eerderVerbruik',
+  'zaakkop',
 ] as const satisfies readonly (keyof BerekeningVoorDeConsulent)[];
 
 export type Proefberekening =
@@ -150,6 +152,7 @@ export class BijstandBerekenen {
       verouderd: laatste?.verouderd ?? false,
       draagkrachtNu: laatste?.draagkrachtNu ?? null,
       eerderVerbruik: lopend === null ? [] : await this.#eerderVerbruik(opslag, consulent, aanvraag, lopend.begin),
+      zaakkop: await bijstandszaakkopVan(opslag, consulent.gemeente, aanvraag, this.#vandaag()),
     };
   }
 

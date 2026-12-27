@@ -1,5 +1,3 @@
-import { DataBadge } from '@nl-design-system-candidate/data-badge-react/css';
-import { Link } from '@nl-design-system-candidate/link-react/css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
 import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
@@ -11,7 +9,8 @@ import { Bijstandsbrief } from './Bijstandsbrief';
 import { useFocusNa } from './focus-na';
 import { datum } from './opmaak';
 import { besluitInWoorden } from './opmaak-bijstand';
-import { Schermkop } from './Schermkop';
+import { Schrijfindeling } from './Schrijfscherm';
+import { BijstandZaakkop } from './Zaakkop';
 import './zaak.css';
 import './bijstand.css';
 
@@ -49,23 +48,18 @@ export function BijstandbesluitScherm({ id }: { id: string }) {
     zetBericht(tekst);
     focusNa(STATUS_ID);
   };
+  // Zolang er een formulier staat, hoort de uitkomst bij de knoppen eronder (Schrijfscherm.tsx).
+  const inVoorbereiding =
+    besluit !== undefined && besluit.stand !== 'bekendgemaakt' && besluit.stand !== 'vastgesteld, nog te versturen';
+  const uitkomst = (
+    <div role="status" id={STATUS_ID} tabIndex={-1}>
+      {bericht && <Mededeling soort="info">{bericht}</Mededeling>}
+    </div>
+  );
   return (
     <div className="zaak bijstand">
-      <Link href={`/bijstand/aanvragen/${encodeURIComponent(id)}`}>Terug naar de aanvraag</Link>
-      <div className="zaak__kop">
-        <Schermkop titel="Besluit" bij="bij aanvraag" zaaknummer={besluit?.zaaknummer} />
-        {besluit && (
-          <dl>
-            <dt className="uitvoeringsplatform-verborgen">Stand van het besluit</dt>
-            <dd>
-              <DataBadge>{besluit.stand}</DataBadge>
-            </dd>
-          </dl>
-        )}
-      </div>
-      <div role="status" id={STATUS_ID} tabIndex={-1}>
-        {bericht && <Mededeling soort="info">{bericht}</Mededeling>}
-      </div>
+      <BijstandZaakkop id={id} deel="Besluit" geenToegang={stand.soort === 'niet gevonden'} zaak={besluit} />
+      {!inVoorbereiding && uitkomst}
       {stand.soort === 'laden' && <Paragraph>Bezig met laden…</Paragraph>}
       {stand.soort === 'niet gevonden' && (
         <Mededeling soort="fout" rol="alert">
@@ -77,25 +71,26 @@ export function BijstandbesluitScherm({ id }: { id: string }) {
           Het besluit kon niet worden opgehaald. Vernieuw de pagina om het opnieuw te proberen.
         </Mededeling>
       )}
-      {besluit && (
-        <div className="zaak__overzicht">
-          <div className="zaak__kolom">
-            {besluit.stand === 'bekendgemaakt' ? (
-              <Bekendgemaakt besluit={besluit} />
-            ) : besluit.stand === 'vastgesteld, nog te versturen' ? (
-              <BijstandBesluitVersturen
-                aanvraag={besluit.aanvraag}
-                uiterlijk={besluit.nietBehandelen ? (besluit.kanNietBehandelen?.bekendTotEnMet ?? null) : null}
-                onVastgelegd={vastgelegd}
-              />
-            ) : (
-              <BijstandBesluitVoorbereiden besluit={besluit} onVastgelegd={vastgelegd} />
-            )}
-          </div>
-          <div className="zaak__kolom">
-            <Brief besluit={besluit} />
-          </div>
-        </div>
+      {besluit && inVoorbereiding && (
+        <BijstandBesluitVoorbereiden
+          besluit={besluit}
+          ernaast={<Brief besluit={besluit} />}
+          uitkomst={uitkomst}
+          onVastgelegd={vastgelegd}
+        />
+      )}
+      {besluit && !inVoorbereiding && (
+        <Schrijfindeling ernaast={<Brief besluit={besluit} />}>
+          {besluit.stand === 'bekendgemaakt' ? (
+            <Bekendgemaakt besluit={besluit} />
+          ) : (
+            <BijstandBesluitVersturen
+              aanvraag={besluit.aanvraag}
+              uiterlijk={besluit.nietBehandelen ? (besluit.kanNietBehandelen?.bekendTotEnMet ?? null) : null}
+              onVastgelegd={vastgelegd}
+            />
+          )}
+        </Schrijfindeling>
       )}
     </div>
   );

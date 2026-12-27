@@ -1,5 +1,6 @@
 import { type BerekeningBijAanvraag, berekeningBijAanvraagSchema } from '../bff/bijstandsbeoordeling';
 import { deelZelfDragen, lopendePeriode } from './bijstandsberekening';
+import { kopInBehandeling } from './bijstandszaakkop';
 
 // Voorbeelden van de laatst vastgelegde berekening bij een aanvraag (`GET /api/inkomen/aanvragen/:id/berekening`, R-067 van inkomen). Elke andere export
 // dan `schema` is een voorbeeld.
@@ -15,6 +16,7 @@ export const nogGeenBerekening: BerekeningBijAanvraag = {
   verouderd: false,
   draagkrachtNu: null,
   eerderVerbruik: [],
+  zaakkop: kopInBehandeling,
 };
 
 export const vastgelegdeBerekening: BerekeningBijAanvraag = {

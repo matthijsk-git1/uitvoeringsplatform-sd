@@ -14,6 +14,7 @@ import { useFocusNa } from './focus-na';
 import { Bedragveld, Datumveld, GEEN_BEDRAG, GEEN_DAG } from './Invoervelden';
 import { hoofdletter, Knoppen } from './Jeugdhandeling';
 import { datum } from './opmaak';
+import { Veldenrij } from './Schrijfscherm';
 import { useWaarschuwBijVertrek } from './useWaarschuwBijVertrek';
 
 // Het besluit van de Raad voor Rechtsbijstand overnemen (R-060 en R-064 van inkomen): de eigen bijdrage en wat de regels verder nodig hebben. Niets over
@@ -188,26 +189,28 @@ function Formulier({ beoordeling, onVastgelegd, onAnnuleren }: Blokprops & { onA
           onWijzig={tenzijBezig(zetBedrag)}
         />
       </div>
-      <div data-veld="soort">
-        <Keuzegroep
-          id="raad-soort"
-          legenda="Soort toevoeging"
-          opties={TOEVOEGINGSOORTEN.map((s) => ({ waarde: s, label: hoofdletter(s) }))}
-          gekozen={soort}
-          fout={foutBij('soort')}
-          onKies={tenzijBezig(zetSoort)}
-        />
-      </div>
-      <div data-veld="verlaging">
-        <Keuzegroep
-          id="raad-verlaging"
-          legenda="Staat in het besluit dat de verlaging is toegepast?"
-          opties={JA_NEE}
-          gekozen={verlaging}
-          fout={foutBij('verlaging')}
-          onKies={tenzijBezig(zetVerlaging)}
-        />
-      </div>
+      <Veldenrij keuzes>
+        <div data-veld="soort">
+          <Keuzegroep
+            id="raad-soort"
+            legenda="Soort toevoeging"
+            opties={TOEVOEGINGSOORTEN.map((s) => ({ waarde: s, label: hoofdletter(s) }))}
+            gekozen={soort}
+            fout={foutBij('soort')}
+            onKies={tenzijBezig(zetSoort)}
+          />
+        </div>
+        <div data-veld="verlaging">
+          <Keuzegroep
+            id="raad-verlaging"
+            legenda="Staat in het besluit dat de verlaging is toegepast?"
+            opties={JA_NEE}
+            gekozen={verlaging}
+            fout={foutBij('verlaging')}
+            onKies={tenzijBezig(zetVerlaging)}
+          />
+        </div>
+      </Veldenrij>
       <div data-veld="datum">
         <Datumveld
           id="raad-datum"

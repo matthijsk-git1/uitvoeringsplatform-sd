@@ -130,6 +130,21 @@ export const bijstandszaakSchema = werkregelSchema
   })
   .strict();
 
+/** De kop van de zaak bij elk onderdeel (R-072): dezelfde stand en termijn als op het overzicht. */
+export const bijstandszaakkopSchema = werkregelSchema
+  .pick({
+    beslissing: true,
+    termijn: true,
+    stand: true,
+    buitenDeRoute: true,
+    besluit: true,
+    rekeningnummerNodig: true,
+    vervolgNodig: true,
+    sluitenNodig: true,
+  })
+  .extend({ inwoner: z.object({ naam: z.string() }).strict() })
+  .strict();
+
 /** De eigen teams van Inkomen met hun consulenten en aanvragen, zonder inwoner, bedragen of reden. */
 export const inkomensteamsSchema = z.array(
   z
@@ -158,6 +173,7 @@ export const inkomenToegewezenSchema = z.object({ id: z.string(), consulent: z.s
 
 export type Bijstandswerkvoorraad = z.infer<typeof bijstandswerkvoorraadSchema>;
 export type Bijstandszaak = z.infer<typeof bijstandszaakSchema>;
+export type Bijstandszaakkop = z.infer<typeof bijstandszaakkopSchema>;
 export type Bijstandsdocument = Bijstandszaak['documenten'][number];
 export type Documentsoort = Bijstandsdocument['soort'];
 export type Beslissing = Bijstandszaak['beslissing'];

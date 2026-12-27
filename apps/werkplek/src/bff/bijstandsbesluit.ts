@@ -6,6 +6,7 @@ import { type Handeling, stuurHandeling } from './handeling';
 import {
   BESLUITSTANDEN,
   bijstandsaanvraagPad,
+  bijstandszaakkopSchema,
   bijstandszaakSchema,
   centenSchema,
   documentsoortSchema,
@@ -130,6 +131,7 @@ export const bijstandsbesluitSchema = z
       .object({ kanaal: z.enum(BEKENDMAKINGSKANALEN), bekendgemaaktOp: z.string(), bezwaarTot: z.string() })
       .strict()
       .nullable(),
+    zaakkop: bijstandszaakkopSchema,
   })
   .strict();
 

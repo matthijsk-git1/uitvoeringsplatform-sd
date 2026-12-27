@@ -18,6 +18,7 @@ import {
 import { InkomensinvoerGeweigerd, InkomensstandPastNiet, type Invoerreden } from './inkomensfouten.js';
 import { auditregelVanMedewerker, type Inkomensmedewerker } from './inkomensmedewerker.js';
 import type { EerdereMelding, Inkomenswerkopslag, Inkomenswerktransacties, Vastgelegd } from './inkomenswerkopslag.js';
+import { bijstandszaakkopVan, type MetBijstandszaakkop } from './zaakkop.js';
 
 // R-060, R-063 en R-064 Beoordelen (docs/context/inkomen/regels.md): de consulent van de aanvraag beantwoordt de vragen in hun volgorde, neemt over wat in
 // het besluit van de Raad staat, en legt feiten vast met de dag waarop ze gelden en de dag waarop de gemeente ze hoorde (ADR-0047). Alles komt erbij:
@@ -98,6 +99,9 @@ export async function voegRaadsbesluitToe(
   return gedaan;
 }
 
+/** De beoordeling met de kop van de zaak: een nieuwe leefvorm verandert ook of de aanvraag in de route past. */
+export type BeoordelingMetKop = BeoordelingVoorDeConsulent & MetBijstandszaakkop;
+
 export class BijstandBeoordelen {
   constructor(
     private readonly transacties: Inkomenswerktransacties,
@@ -105,9 +109,9 @@ export class BijstandBeoordelen {
     private readonly nu: () => string,
   ) {}
 
-  inzien(consulent: Inkomensmedewerker, id: string): Promise<BeoordelingVoorDeConsulent> {
+  inzien(consulent: Inkomensmedewerker, id: string): Promise<BeoordelingMetKop> {
     return leesBijEigenAanvraag(this.transacties, consulent, id, async (opslag, aanvraag) => {
-      const gelezen = await leesBeoordeling(opslag, aanvraag, this.#vandaag());
+      const gelezen = await this.#toon(opslag, consulent, aanvraag);
       await opslag.schrijfAudit(auditregelVanMedewerker(consulent, 'raadplegen', id, BEOORDELEN, BEOORDELING));
       return gelezen;
     });
@@ -119,7 +123,7 @@ export class BijstandBeoordelen {
     id: string,
     gezien: number,
     antwoorden: Beoordeling,
-  ): Promise<BeoordelingVoorDeConsulent> {
+  ): Promise<BeoordelingMetKop> {
     return this.#werk(consulent, id, 'opslaan', BEOORDELING, async (opslag, aanvraag) => {
       const nu = await leesBeoordeling(opslag, aanvraag, this.#vandaag());
       if (nu.buitenDeRoute.length > 0) return new InkomensstandPastNiet('buiten de route');
@@ -131,7 +135,7 @@ export class BijstandBeoordelen {
     });
   }
 
-  legFeitVast(consulent: Inkomensmedewerker, id: string, feit: NieuwFeit): Promise<BeoordelingVoorDeConsulent> {
+  legFeitVast(consulent: Inkomensmedewerker, id: string, feit: NieuwFeit): Promise<BeoordelingMetKop> {
     return this.#werk(consulent, id, 'vastleggen', FEIT, async (opslag, aanvraag) => {
       if (feit.waarde.soort === 'vermogen') {
         const fout = vermogensfout(feit.waarde, await vermogensgrens(opslag, aanvraag));
@@ -145,11 +149,7 @@ export class BijstandBeoordelen {
   }
 
   /** De eigen bijdrage met wat er verder in het besluit van de Raad staat (R-060). Ze geldt vanaf de dag waarop de kosten ontstonden. */
-  legRaadsbesluitVast(
-    consulent: Inkomensmedewerker,
-    id: string,
-    nieuw: NieuwRaadsbesluit,
-  ): Promise<BeoordelingVoorDeConsulent> {
+  legRaadsbesluitVast(consulent: Inkomensmedewerker, id: string, nieuw: NieuwRaadsbesluit): Promise<BeoordelingMetKop> {
     return this.#werk(consulent, id, 'vastleggen', FEIT, async (opslag) => {
       const vanaf = kostenOntstaanOp(nieuw.besluit);
       return voegRaadsbesluitToe(opslag, this.#vastgelegd(consulent, id), nieuw, vanaf);
@@ -157,11 +157,7 @@ export class BijstandBeoordelen {
   }
 
   /** De inwoner meldde zich al vóór de aanvraag (R-060, V-I24). Een andere dag of reden is een nieuwe rij; dezelfde verandert niets. */
-  legMeldingVast(
-    consulent: Inkomensmedewerker,
-    id: string,
-    melding: EerdereMelding,
-  ): Promise<BeoordelingVoorDeConsulent> {
+  legMeldingVast(consulent: Inkomensmedewerker, id: string, melding: EerdereMelding): Promise<BeoordelingMetKop> {
     return this.#werk(consulent, id, 'vastleggen', MELDING, async (opslag, aanvraag) => {
       if (melding.gemeldOp >= aanvraag.datumVanOntvangst) {
         return new InkomensinvoerGeweigerd('melding niet vóór de aanvraag');
@@ -186,7 +182,7 @@ export class BijstandBeoordelen {
     handeling: string,
     objecttype: `inkomen${string}`,
     werk: (opslag: Inkomenswerkopslag, aanvraag: EigenAanvraag) => Promise<string | null | Error>,
-  ): Promise<BeoordelingVoorDeConsulent> {
+  ): Promise<BeoordelingMetKop> {
     const regel = (wat: string, object = id): AuditRegel =>
       auditregelVanMedewerker(consulent, wat, object, BEOORDELEN, objecttype);
     return werkOnderLock(
@@ -199,9 +195,21 @@ export class BijstandBeoordelen {
         const object = await werk(opslag, aanvraag);
         if (object instanceof Error) return { weigering: object };
         if (object !== null) await opslag.schrijfAudit(regel(handeling, object));
-        return { klaar: await leesBeoordeling(opslag, aanvraag, this.#vandaag()) };
+        return { klaar: await this.#toon(opslag, consulent, aanvraag) };
       },
     );
+  }
+
+  async #toon(
+    opslag: Inkomenswerkopslag,
+    { gemeente }: Inkomensmedewerker,
+    aanvraag: EigenAanvraag,
+  ): Promise<BeoordelingMetKop> {
+    const vandaag = this.#vandaag();
+    return {
+      ...(await leesBeoordeling(opslag, aanvraag, vandaag)),
+      zaakkop: await bijstandszaakkopVan(opslag, gemeente, aanvraag, vandaag),
+    };
   }
 
   #vandaag(): Kalenderdatum {

@@ -62,7 +62,7 @@ export const scherm: Scherm = {
       beschrijving: 'Past niet in de route: waarom, en dat het geen reden is om af te wijzen',
       adres: ADRES,
       bff: { [ZAAK]: ok(bijstandszaakBuitenDeRoute) },
-      klaar: (pagina) => pagina.getByText('Deze aanvraag past niet in de route.'),
+      klaar: (pagina) => pagina.getByText('Aandacht: deze aanvraag past niet in de route.'),
     },
     {
       naam: 'niet-gevonden',

@@ -183,9 +183,9 @@ describe('de aanvraag (R-062 en R-072)', () => {
     bff.routes[ZAAK] = ok(bijstandszaakBuitenDeRoute);
     open('/bijstand/aanvragen/IA-1');
 
-    expect(await screen.findByText('Deze aanvraag past niet in de route.')).toBeTruthy();
-    expect(screen.getByText('De inwoner woont niet alleen.')).toBeTruthy();
-    expect(screen.getByText('De leeftijd op de dag van aanvraag is niet te bepalen.')).toBeTruthy();
+    expect(await screen.findByText('Aandacht: deze aanvraag past niet in de route.')).toBeTruthy();
+    expect(screen.getByText(/De inwoner woont niet alleen\./)).toBeTruthy();
+    expect(screen.getByText(/De leeftijd op de dag van aanvraag is niet te bepalen\./)).toBeTruthy();
     expect(screen.getByText(/geen reden om haar af te wijzen/)).toBeTruthy();
     expect(bij('Vermogen')).toBe('€ 9.000,00');
     expect(bij('Berichten via het portaal')).toBe('nee, per post');

@@ -28,3 +28,8 @@
 .bijstand .besluitbrief > * + * {
   margin-block-start: 0.75rem;
 }
+
+/* Een vakje naast zijn tekst, zoals een keuzerondje. */
+.bijstand .uitvoeringsplatform-keuzegroep input[type='checkbox'] {
+  margin-inline-end: 0.5rem;
+}

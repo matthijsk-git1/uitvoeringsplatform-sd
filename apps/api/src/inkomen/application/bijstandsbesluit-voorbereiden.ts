@@ -18,7 +18,6 @@ import {
   ontbreektInBesluit,
   type VastgesteldBesluit,
 } from '../domain/inkomensbesluit.js';
-import { inwonerVan } from './voortgang.js';
 import { InkomensinvoerGeweigerd, InkomensstandPastNiet } from './inkomensfouten.js';
 import { vergrendelOpgepakte } from './bijstand-beoordelen.js';
 import { BEOORDELEN, type EigenAanvraag, leesBijEigenAanvraag, werkOnderLock } from './eigen-aanvraag.js';
@@ -33,6 +32,7 @@ import {
 } from './inkomensbesluitstukken.js';
 import { auditregelVanMedewerker, type Inkomensmedewerker } from './inkomensmedewerker.js';
 import type { Inkomenswerkopslag, Inkomenswerktransacties, Onderbouwing } from './inkomenswerkopslag.js';
+import { bijstandszaakkopVan, type MetBijstandszaakkop } from './zaakkop.js';
 
 // R-068 Het besluit voorbereiden en aanbieden, door de consulent van de aanvraag (docs/context/inkomen/regels.md; ADR-0047). Soort en bedrag volgen uit de
 // beoordeling en de berekening. De consulent motiveert, kiest of de gemeente om het drempelbedrag weigert, en kan met een reden van het beleid afwijken.
@@ -46,7 +46,7 @@ export class InkomensbesluitOnvolledig extends InkomensinvoerGeweigerd {
   }
 }
 
-export interface BesluitVoorDeConsulent extends Besluitkeuzes {
+export interface BesluitVoorDeConsulent extends Besluitkeuzes, MetBijstandszaakkop {
   readonly aanvraag: string;
   /** Het zaaknummer (R-051 van wmo-melding). */
   readonly zaaknummer: string;
@@ -105,6 +105,7 @@ export const BESLUIT_VOORBEREIDEN_VELDEN = [
   'teruggestuurd',
   'tekst',
   'bekendmaking',
+  'zaakkop',
 ] as const satisfies readonly (keyof BesluitVoorDeConsulent)[];
 
 export interface OpTeSlaan {
@@ -183,12 +184,13 @@ export async function toonBesluit(
   vandaag: Kalenderdatum,
 ): Promise<BesluitVoorDeConsulent> {
   const overzicht = await leesBesluit(opslag, aanvraag, vandaag);
+  const zaakkop = await bijstandszaakkopVan(opslag, gemeente, aanvraag, vandaag);
   const { concept, voorstel, terugsturing } = overzicht;
   const keuzes = concept?.keuzes ?? GEEN_KEUZES;
   return {
     aanvraag: aanvraag.id,
     zaaknummer: aanvraag.zaaknummer,
-    aan: (await inwonerVan(opslag, aanvraag)).naam,
+    aan: zaakkop.inwoner.naam,
     stand: overzicht.stand,
     versie: concept?.versie ?? 0,
     opgeslagenOp: concept?.tijdstip ?? null,
@@ -205,6 +207,7 @@ export async function toonBesluit(
     teruggestuurd: terugsturing ? { reden: terugsturing.reden, op: terugsturing.tijdstip } : null,
     tekst: tekstVan(overzicht, aanvraag, gemeente),
     bekendmaking: overzicht.bekendmaking ?? null,
+    zaakkop,
   };
 }
 

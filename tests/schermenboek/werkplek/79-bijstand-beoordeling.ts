@@ -29,7 +29,7 @@ export const scherm: Scherm = {
       beschrijving: 'Nog niets beoordeeld: eerst het besluit van de Raad, en één vraag zonder antwoord',
       adres: ADRES,
       bff: { [LEZEN]: ok(legeBeoordeling) },
-      klaar: (pagina) => pagina.getByText('Er is nog niets opgeslagen.', { exact: false }),
+      klaar: (pagina) => pagina.getByText('Nog niet opgeslagen.'),
     },
     {
       naam: 'besluit-overnemen',
@@ -128,7 +128,7 @@ export const scherm: Scherm = {
       beschrijving: 'De inwoner bleek niet alleen te wonen: geen vragen meer, wel de gegevens',
       adres: ADRES,
       bff: { [LEZEN]: ok(beoordelingBuitenDeRoute) },
-      klaar: (pagina) => pagina.getByText('Deze aanvraag past niet in de route.'),
+      klaar: (pagina) => pagina.getByText('Aandacht: deze aanvraag past niet in de route.'),
     },
     {
       naam: 'niet-gevonden',

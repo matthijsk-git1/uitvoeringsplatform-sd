@@ -4,6 +4,14 @@ import { type Eerstekern, GEEN_KEUZES, schrijfBesluit } from '../../../api/src/i
 import { kalenderdatum } from '../../../api/src/kalender/domain/kalenderdatum';
 import { type Bijstandsbesluit, bijstandsbesluitSchema, type Bijstandsbesluittekst } from '../bff/bijstandsbesluit';
 import { deelZelfDragen } from './bijstandsberekening';
+import {
+  kopAangeboden,
+  kopBekendgemaakt,
+  kopInBehandeling,
+  kopMetConcept,
+  kopNogTeVersturen,
+  kopTeruggestuurd,
+} from './bijstandszaakkop';
 
 // Voorbeelden van het besluit op een aanvraag voor bijzondere bijstand (`GET /api/inkomen/aanvragen/:id/besluit`, R-068 van inkomen; Nora uit V-I3), met de
 // brief uit het sjabloon van de API. Alleen synthetisch, met vaste datums. Elke andere export dan `schema` is een voorbeeld.
@@ -53,6 +61,7 @@ export const nogGeenBesluit: Bijstandsbesluit = {
   zaaknummer: '2027-000007',
   aan: 'Nora Synthetisch',
   stand: 'geen concept',
+  zaakkop: kopInBehandeling,
   versie: 0,
   opgeslagenOp: null,
   motivering: '',
@@ -82,6 +91,7 @@ export const besluitZonderBerekening: Bijstandsbesluit = {
 export const besluitInConcept: Bijstandsbesluit = {
   ...nogGeenBesluit,
   stand: 'concept',
+  zaakkop: kopMetConcept,
   versie: 1,
   opgeslagenOp: '2027-02-18T09:40:00.000Z',
   motivering: MOTIVERING,
@@ -89,11 +99,17 @@ export const besluitInConcept: Bijstandsbesluit = {
   tekst: brief(TOEKENNING, MOTIVERING),
 };
 
-export const besluitAangeboden: Bijstandsbesluit = { ...besluitInConcept, stand: 'wacht op vaststellen', versie: 2 };
+export const besluitAangeboden: Bijstandsbesluit = {
+  ...besluitInConcept,
+  stand: 'wacht op vaststellen',
+  zaakkop: kopAangeboden,
+  versie: 2,
+};
 
 export const besluitTeruggestuurd: Bijstandsbesluit = {
   ...besluitAangeboden,
   stand: 'teruggestuurd',
+  zaakkop: kopTeruggestuurd,
   teruggestuurd: {
     reden: 'Synthetische reden: schrijf ook waarom de aanvraag op tijd was.',
     op: '2027-02-19T08:15:00.000Z',
@@ -156,6 +172,7 @@ const ZONDER_BEWIJS = 'Synthetische motivering: zonder dit bewijs kunnen wij nie
 export const besluitNietBehandelen: Bijstandsbesluit = {
   ...besluitStukkenUitgebleven,
   stand: 'wacht op vaststellen',
+  zaakkop: kopAangeboden,
   versie: 1,
   opgeslagenOp: '2027-02-26T09:40:00.000Z',
   motivering: ZONDER_BEWIJS,
@@ -168,6 +185,7 @@ export const besluitNietBehandelen: Bijstandsbesluit = {
 export const nietBehandelenNogTeVersturen: Bijstandsbesluit = {
   ...besluitNietBehandelen,
   stand: 'vastgesteld, nog te versturen',
+  zaakkop: kopNogTeVersturen,
   tekst: besluitNietBehandelen.tekst && {
     ...besluitNietBehandelen.tekst,
     kenmerk: 'B-2027-000013',
@@ -197,12 +215,14 @@ export const besluitMetAfwijking: Bijstandsbesluit = {
 export const besluitNogTeVersturen: Bijstandsbesluit = {
   ...besluitAangeboden,
   stand: 'vastgesteld, nog te versturen',
+  zaakkop: kopNogTeVersturen,
   tekst: { ...brief(TOEKENNING, MOTIVERING), kenmerk: 'B-2027-000012', dagtekening: '2027-02-22' },
 };
 
 export const besluitBekendgemaakt: Bijstandsbesluit = {
   ...besluitNogTeVersturen,
   stand: 'bekendgemaakt',
+  zaakkop: kopBekendgemaakt,
   bekendmaking: { kanaal: 'portaal', bekendgemaaktOp: '2027-02-22', bezwaarTot: '2027-04-05' },
 };
 

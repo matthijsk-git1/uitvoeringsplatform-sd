@@ -129,6 +129,7 @@ Migratie 0089 maakt de tabellen van een aanvraag, en de module `inkomen` van de 
 - `aanvraagroute.test.ts` toetst dat het objecttype van elke auditregel met `inkomen` begint. De uitzondering is het koppelen van de persoon: dat staat op `persoon` met het doel `persoon koppelen`, zoals bij elk domein.
 - De pool van deze rol is drie verbindingen per gemeente, waar de andere er vijf hebben. Met vijf past de som bij twee gemeenten niet meer binnen postgres zodra bij een uitrol twee pods naast elkaar draaien
   (`verbindingen.test.ts`). [Q] Met het betaalproces (stap I7) of een derde gemeente past het opnieuw niet. Dan moet `max_connections` omhoog, of er komt een gedeelde pool voor postgres.
+  Beantwoord voor deze PoC in de aanvulling van 2026-12-26, onderaan.
 
 ### De eigen bucket: gebouwd op 2026-12-26
 
@@ -140,6 +141,17 @@ Per gemeente is er een bucket `gemeente-<gemeente>-inkomen` met een eigen sleute
 - Een gemeente waarvan de gewone bucket zo zou heten als de inkomensbucket van een andere, houdt de API tegen bij de start.
 - Een inkomensdocument valt niet onder een klasse van een ander domein: de module gebruikt een eigen type opslag (`InkomensInhoudsopslag`).
 - `-volume.max` van SeaweedFS gaat van 40 naar 60. [A] Zeven volumes per bucket; drie buckets per gemeente vragen er bij twee gemeenten 42.
+
+### De rol van het betaalproces: gebouwd op 2026-12-26
+
+Migratie 0103 geeft `betaler_<gemeente>` haar rechten. [F]
+
+- Ze leest geen enkele tabel, alleen twee views. `betaling_voor_betaler` geeft per kenmerk hoe het met het betalen staat, zonder naam, rekeningnummer of bedrag. `betaling_om_aan_te_bieden` geeft
+  die drie wel, en alleen zolang de opdracht mag worden aangeboden. Na de poging verdwijnt de rij.
+- Ze voegt alleen pogingen, antwoorden en auditregels toe. Een beslissing om nog een keer aan te bieden, kan ze niet vastleggen.
+- Ze maakt geen taak. Wat aandacht vraagt, volgt uit de stand in de lijst van de uitkeringsadministrateur (stap I7a). Een taak ernaast zou hetzelfde nog een keer zeggen.
+- Het nagebootste financiële systeem heeft een eigen database en een eigen rol op dezelfde postgres. Geen rol van een gemeente komt erin, en die rol komt in geen gemeente.
+- `migratie-0103.integratie.test.ts` toetst de rechten en de twee views. `test-omgeving.sh` toetst dat de rollen niet bij elkaars database komen.
 
 ### Wat we niet doen
 
@@ -171,3 +183,14 @@ De proef gebruikte een klein model van de tabellen, want het echte schema is er 
 
 - [Q] P2 en P3, privacyfunctionaris: is een nieuwe DPIA nodig, en mag iemand in twee domeinen dezelfde inwoner behandelen?
 - [Q] F1, controller: is een derde persoon nodig bij elk bedrag? Zo nee, dan versoepelt de trigger en niet de rol.
+
+## Aanvulling 2026-12-26: meer verbindingen met postgres
+
+Akkoord van Matthijs op 2026-12-26.
+
+- [F] Elke rol heeft per gemeente een eigen pool. Zonder het betaalproces vroegen de processen bij een uitrol 97 verbindingen, precies wat postgres er met de standaard van honderd vrij heeft. Met het
+  betaalproces en het nagebootste financiële systeem zijn het er 127 (`verbindingen.test.ts`).
+- **`max_connections` gaat van 100 naar 200**, in het cluster en lokaal. Dat is ruimte voor een derde gemeente, niet voor een vierde.
+- [A] Postgres krijgt in het cluster hoogstens 768 MB geheugen in plaats van 512, want elke open verbinding is een eigen proces.
+- Wat we niet doen: een gedeelde pool voor postgres, zoals PgBouncer. Dat is een extra onderdeel om te beheren, en bij twee gemeenten is het niet nodig. [Q] Bij meer gemeenten wel; zie de open vraag in ADR-0012.
+- Terugdraaien is één regel per bestand, zodra het betaalproces niet meer draait.

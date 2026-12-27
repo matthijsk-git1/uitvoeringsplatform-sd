@@ -47,7 +47,7 @@ doel=
 vorige=
 for a in "${cmd[@]}"; do
   for w in ${a//\// }; do
-    if [[ " bff bff-portaal api postgres keycloak 1.1.1.1 objectopslag mailpit " == *" $vorige "* && "$w" =~ ^[0-9]+$ ]]; then
+    if [[ " bff bff-portaal api postgres keycloak 1.1.1.1 objectopslag mailpit financieel-nagebootst " == *" $vorige "* && "$w" =~ ^[0-9]+$ ]]; then
       doel="$vorige:$w"
     fi
     vorige=$w

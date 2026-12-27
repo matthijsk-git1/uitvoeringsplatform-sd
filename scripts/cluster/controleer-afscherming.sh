@@ -8,6 +8,7 @@
 #     en alleen het portaal bij de BFF van het portaal, waarop VERTROUWDE_PROXY_HOPS rust, ADR-0026;
 #     alleen de kennisgever bij Mailpit, en de kennisgever alleen naar postgres en Mailpit, ADR-0031;
 #     de ketenverzender alleen naar postgres, ADR-0038;
+#     het betaalproces alleen naar postgres en het nagebootste financiële systeem, en niemand anders bij dat systeem, ADR-0049;
 #     de herstelpod van herstel.sh alleen naar postgres, ADR-0021, aanvulling 2026-11-14);
 #   - de pod van vernietig.sh komt alleen bij postgres en de objectopslag en krijgt alleen het wachtwoord van de rol
 #     vernietiger_<gemeente> van de ene gemeente en, bij een echte run, de sleutel beheer van de objectopslag

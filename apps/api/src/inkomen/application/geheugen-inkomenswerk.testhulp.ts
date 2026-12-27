@@ -7,7 +7,7 @@ import type { PersoonInHetKort } from '../../personen/application/personenopslag
 import { zaaknummerBij } from '../../testhulp/zaaknummer.testhulp.js';
 import { feitenUitHetFormulier } from '../domain/aanvraagformulier.js';
 import type { Aanvulverzoek, OntvangenStuk } from '../domain/aanvulling.js';
-import type { Betaalopdracht } from '../domain/betaling.js';
+import type { Betaalopdracht, Betaalpoging } from '../domain/betaling.js';
 import { centen } from '../domain/centen.js';
 import { leesRekeningnummer, type Rekeningnummer } from '../domain/rekeningnummer.js';
 import type { Beoordeling } from '../domain/beoordeling.js';
@@ -17,7 +17,7 @@ import type { VastgelegdFeit } from '../domain/inkomensfeit.js';
 import { rij, VLIETDORP } from '../domain/parameters.testhulp.js';
 import type { Parameterrij } from '../domain/parameters.js';
 import type { Raadsbesluit } from '../domain/raadsbesluit.js';
-import type { NieuweBetaalopdracht, NieuweBetaalvrijgave } from './betalingopslag.js';
+import type { NieuweBetaalbeslissing, NieuweBetaalopdracht, NieuweBetaalvrijgave } from './betalingopslag.js';
 import type { NieuwInkomensbericht } from './inkomensbericht.js';
 import type { Inkomensaanvraag, Inkomensdocument } from './inkomensopslag.js';
 import type {
@@ -91,6 +91,14 @@ export class GeheugenInkomenswerk implements Inkomenswerktransacties {
   /** Een nieuw rekeningnummer na het klaarzetten. */
   betaalrekeningen: { kenmerk: string; volgnummer: number; rekeningnummer: Rekeningnummer; actor: string }[] = [];
   vrijgaven: NieuweBetaalvrijgave[] = [];
+  /** Wat het betaalproces en het financiële systeem erbij zetten, per kenmerk. */
+  betaalverloop: Record<
+    string,
+    Pick<Betaalopdracht, 'systeemstand' | 'weigerreden'> & {
+      pogingen: Omit<Betaalpoging, 'opnieuwBesloten'>[];
+    }
+  > = {};
+  betaalbeslissingen: NieuweBetaalbeslissing[] = [];
   /** Het laatste nummer uit de reeks; een mislukte transactie geeft het niet terug. */
   kenmerknummer = 0;
   /** Namens wie de gemeente over bijstand besluit; synthetisch. */
@@ -129,6 +137,7 @@ export class GeheugenInkomenswerk implements Inkomenswerktransacties {
       berichten: [...this.berichten],
       betaalopdrachten: [...this.betaalopdrachten],
       vrijgaven: [...this.vrijgaven],
+      betaalbeslissingen: [...this.betaalbeslissingen],
       audit: [...this.audit],
     };
     try {
@@ -177,6 +186,12 @@ export class GeheugenInkomenswerk implements Inkomenswerktransacties {
       naam: o.naam,
       rekening: { volgnummer: rekening.volgnummer, rekeningnummer: rekening.rekeningnummer },
       vrijgegeven: this.vrijgaven.some((v) => v.kenmerk === o.kenmerk && v.rekening === rekening.volgnummer),
+      pogingen: (this.betaalverloop[o.kenmerk]?.pogingen ?? []).map((p) => ({
+        ...p,
+        opnieuwBesloten: this.betaalbeslissingen.some((b) => b.kenmerk === o.kenmerk && b.poging === p.nummer),
+      })),
+      systeemstand: this.betaalverloop[o.kenmerk]?.systeemstand ?? null,
+      weigerreden: this.betaalverloop[o.kenmerk]?.weigerreden ?? null,
       bekendgemaaktOp: this.bekendmakingen.find(bij)?.bekendgemaaktOp ?? null,
       betrokkenen: [...new Set(wie.map((v) => v.actor))],
     };
@@ -381,10 +396,17 @@ export class GeheugenInkomenswerk implements Inkomenswerktransacties {
         return gevonden && this.#betaalopdracht(gevonden);
       },
       openBetaalopdrachten: async () =>
-        this.betaalopdrachten.filter((o) => vanHier(o.aanvraag)).map((o) => this.#betaalopdracht(o)),
+        this.betaalopdrachten
+          .filter((o) => vanHier(o.aanvraag))
+          .map((o) => this.#betaalopdracht(o))
+          .filter((o) => o.systeemstand !== 'uitgevoerd'),
       voegBetaalvrijgaveToe: async (vrijgave) => {
         eis(this.betaalopdrachten.find((o) => o.kenmerk === vrijgave.kenmerk)?.aanvraag ?? '');
         this.vrijgaven.push(vrijgave);
+      },
+      voegBetaalbeslissingToe: async (beslissing) => {
+        eis(this.betaalopdrachten.find((o) => o.kenmerk === beslissing.kenmerk)?.aanvraag ?? '');
+        this.betaalbeslissingen.push(beslissing);
       },
       parameters: async () => this.parameters,
       documenten: async (aanvraag) => this.documenten.filter((d) => d.aanvraag === aanvraag),

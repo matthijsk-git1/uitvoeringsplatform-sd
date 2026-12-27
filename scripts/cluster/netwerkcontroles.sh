@@ -41,7 +41,7 @@ herstelpod_uitkomst() { # wat, verwacht, uitvoer van kubectl run
   fi
 }
 
-# Van werkplek en portaal (alpine, met nc) en van API, BFF's, kennisgever en ketenverzender (distroless: alleen node).
+# Van werkplek en portaal (alpine, met nc) en van API, BFF's, kennisgever, ketenverzender, betaalproces en het nagebootste financiële systeem (distroless: alleen node).
 # Elke sonde schrijft open of dicht; verder niets.
 vanuit_nginx() { # deployment, host, poort
   k -n "$NS" exec "deploy/$1" -c "$1" -- sh -c \
@@ -168,6 +168,21 @@ controle "ketenverzender -> keycloak:8443" dicht ketenverzender keycloak 8443
 controle "ketenverzender -> objectopslag:8443" dicht ketenverzender objectopslag 8443
 controle "ketenverzender -> mailpit:1025" dicht ketenverzender mailpit 1025
 controle "ketenverzender -> internet (1.1.1.1:443)" dicht ketenverzender 1.1.1.1 443
+# Het betaalproces en het nagebootste financiële systeem (ADR-0049): het betaalproces gaat alleen naar postgres en dat systeem, en niemand anders komt
+# bij dat systeem.
+controle "betaler -> postgres:5432" open betaler postgres 5432
+controle "betaler -> financieel-nagebootst:3004" open betaler financieel-nagebootst 3004
+controle "betaler -> api:3000" dicht betaler api 3000
+controle "betaler -> keycloak:8443" dicht betaler keycloak 8443
+controle "betaler -> objectopslag:8443" dicht betaler objectopslag 8443
+controle "betaler -> mailpit:1025" dicht betaler mailpit 1025
+controle "betaler -> internet (1.1.1.1:443)" dicht betaler 1.1.1.1 443
+controle "financieel-nagebootst -> postgres:5432" open financieel-nagebootst postgres 5432
+controle "financieel-nagebootst -> api:3000" dicht financieel-nagebootst api 3000
+controle "financieel-nagebootst -> internet (1.1.1.1:443)" dicht financieel-nagebootst 1.1.1.1 443
+controle "api -> financieel-nagebootst:3004" dicht api financieel-nagebootst 3004
+controle "bff -> financieel-nagebootst:3004" dicht bff financieel-nagebootst 3004
+controle "ketenverzender -> financieel-nagebootst:3004" dicht ketenverzender financieel-nagebootst 3004
 controle "api -> mailpit:1025" dicht api mailpit 1025
 controle "bff -> mailpit:1025" dicht bff mailpit 1025
 controle "bff-portaal -> mailpit:1025" dicht bff-portaal mailpit 1025

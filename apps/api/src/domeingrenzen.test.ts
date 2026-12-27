@@ -13,7 +13,8 @@ import { type Bestand, doelVan, lees, verwijzingen } from './testhulp/grenzen.te
 const MODULES: Readonly<Record<Domein, readonly string[]>> = {
   wmo: ['wmo-melding', 'wmo-aanvraag'],
   jeugd: ['jeugd'],
-  inkomen: ['inkomen'],
+  // Het betaalproces, en het nagebootste systeem waar het tegen praat (ADR-0049).
+  inkomen: ['inkomen', 'betaler', 'financieel-nagebootst'],
 };
 
 /** Wat onder `src` geen enkel domein kent. */
@@ -91,9 +92,14 @@ const TABELLEN: Readonly<Record<Domein, readonly string[]>> = {
     'inkomensberekening_draagkracht',
     'inkomensbekendmaking',
     'inkomensinstemming',
+    'betaalantwoord',
+    'betaalbeslissing',
     'betaalopdracht',
+    'betaalpoging',
     'betaalrekening',
     'betaalvrijgave',
+    'betaling_om_aan_te_bieden',
+    'betaling_voor_betaler',
   ],
   wmo: [
     'melding',

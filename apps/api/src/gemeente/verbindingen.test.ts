@@ -9,13 +9,16 @@ import { VERBINDINGEN_PER_POOL, VERBINDINGEN_VOOR_INKOMEN } from './gemeente-dat
 const wortel = new URL('../../../../', import.meta.url).pathname;
 const lees = (pad: string) => readFileSync(join(wortel, pad), 'utf8');
 
-/** De standaard van postgres; `infra/` stelt niets anders in. */
-const MAX_CONNECTIONS = 100;
+/** Besloten op 2026-12-26 (ADR-0050, aanvulling). De standaard van postgres is 100. */
+const MAX_CONNECTIONS = 200;
 /** Houdt postgres zelf vrij voor de beheerrol (`superuser_reserved_connections`). */
 const VOOR_BEHEER = 3;
 
 /** Een beheercommando of de migratie: één gemeente tegelijk, en hoogstens één naast een uitrol. */
 const LOS = 1;
+
+/** Het nagebootste financiële systeem heeft één pool, op een eigen database (ADR-0049). Bij een uitrol draaien er twee pods. */
+const FINANCIEEL_NAGEBOOTST = 2;
 
 const platform = 'infra/k8s/base/platform';
 const gemeenten = /GEMEENTEN=([a-z0-9_,]+)/.exec(lees(`${platform}/kustomization.yaml`))![1]!.split(',').length;
@@ -44,6 +47,7 @@ describe('de verbindingen met postgres', () => {
     expect(processen).toEqual([
       // De app-rol, de rol teambeheer (ADR-0035) en de rol van Inkomen (ADR-0050).
       { bestand: 'api.yaml', pools: { gemeenten: 5, teambeheer: 5, inkomen: 3 } },
+      { bestand: 'betaler.yaml', pools: { betaler: 5 } },
       { bestand: 'kennisgever.yaml', pools: { kennisgever: 5 } },
       { bestand: 'ketenverzender.yaml', pools: { ketenverzender: 5 } },
     ]);
@@ -56,9 +60,9 @@ describe('de verbindingen met postgres', () => {
     expect(kleiner).toEqual(['inkomen/inkomen.module.ts']);
   });
 
-  it('gaat uit van de standaard van postgres', () => {
-    expect(lees('infra/k8s/base/basis/postgres.yaml')).not.toContain('max_connections');
-    expect(lees('infra/compose/docker-compose.yml')).not.toContain('max_connections');
+  it('is lokaal en in het cluster hetzelfde ingesteld', () => {
+    for (const pad of ['infra/k8s/base/basis/postgres.yaml', 'infra/compose/docker-compose.yml'])
+      expect(lees(pad).match(/max_connections=\d+/g), pad).toEqual([`max_connections=${MAX_CONNECTIONS}`]);
   });
 
   it('past binnen max_connections, ook tijdens een uitrol', () => {
@@ -68,7 +72,7 @@ describe('de verbindingen met postgres', () => {
       const verbindingen = Object.values(pools).reduce((een, ander) => een + ander, 0);
       return som + verbindingen * (replicas + 1);
     }, 0);
-    const nodig = gemeenten * perGemeente + LOS * VERBINDINGEN_PER_POOL;
+    const nodig = gemeenten * perGemeente + (LOS + FINANCIEEL_NAGEBOOTST) * VERBINDINGEN_PER_POOL;
     expect(nodig).toBeLessThanOrEqual(MAX_CONNECTIONS - VOOR_BEHEER);
   });
 });

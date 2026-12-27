@@ -7,6 +7,8 @@ services:
     # Tag plus digest; Dependabot houdt beide bij.
     image: postgres:19.0@sha256:ffa9a6909478743bc0d0ad74a0540bba05b2986730665aa4ad8b092ec0422553
     restart: unless-stopped
+    # Zoals in het cluster (ADR-0050, aanvulling 2026-12-26; verbindingen.test.ts).
+    command: [postgres, -c, max_connections=200]
     environment:
       POSTGRES_USER: ${POSTGRES_ADMIN_USER:?zet POSTGRES_ADMIN_USER in .env}
       POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?zet POSTGRES_ADMIN_PASSWORD in .env}
@@ -29,6 +31,9 @@ services:
       # De eigen rol van Inkomen per gemeente (ADR-0050).
       INKOMEN_VLIETDORP_PASSWORD: ${INKOMEN_VLIETDORP_PASSWORD:?zet INKOMEN_VLIETDORP_PASSWORD in .env}
       INKOMEN_HEUVELSTAD_PASSWORD: ${INKOMEN_HEUVELSTAD_PASSWORD:?zet INKOMEN_HEUVELSTAD_PASSWORD in .env}
+      # De eigen rol van het betaalproces per gemeente (ADR-0049).
+      BETALER_VLIETDORP_PASSWORD: ${BETALER_VLIETDORP_PASSWORD:?zet BETALER_VLIETDORP_PASSWORD in .env}
+      BETALER_HEUVELSTAD_PASSWORD: ${BETALER_HEUVELSTAD_PASSWORD:?zet BETALER_HEUVELSTAD_PASSWORD in .env}
     ports:
       - '127.0.0.1:5432:5432'
     volumes:

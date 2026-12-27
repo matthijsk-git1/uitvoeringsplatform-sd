@@ -87,6 +87,11 @@ export interface Schema {
   betaalopdracht: BetaalopdrachtTabel;
   betaalrekening: BetaalrekeningTabel;
   betaalvrijgave: BetaalvrijgaveTabel;
+  betaalpoging: BetaalpogingTabel;
+  betaalantwoord: BetaalantwoordTabel;
+  betaalbeslissing: BetaalbeslissingTabel;
+  betaling_voor_betaler: BetalingVoorBetalerView;
+  betaling_om_aan_te_bieden: BetalingOmAanTeBiedenView;
   draagkrachtperiode: DraagkrachtperiodeTabel;
   draagkrachtvaststelling: DraagkrachtvaststellingTabel;
   draagkrachtverbruik: DraagkrachtverbruikTabel;
@@ -456,11 +461,63 @@ export interface BetaalrekeningTabel {
   tijdstip: ColumnType<Date, string, never>;
 }
 
+/** Hoe het staat met een opdracht, voor het betaalproces (migratie 0103); een view, zonder naam, rekeningnummer en bedrag. */
+export interface BetalingVoorBetalerView {
+  kenmerk: ColumnType<string, never, never>;
+  pogingen: ColumnType<number, never, never>;
+  antwoorden: ColumnType<number, never, never>;
+  standen: ColumnType<string[], never, never>;
+  niet_bekend: ColumnType<boolean, never, never>;
+  uitgevoerd_op: ColumnType<Date | null, never, never>;
+  vrijgegeven_op: ColumnType<Date | null, never, never>;
+}
+
+/** Een opdracht die het betaalproces nu mag aanbieden (migratie 0103); een view. Nooit loggen (R-072). */
+export interface BetalingOmAanTeBiedenView {
+  kenmerk: ColumnType<string, never, never>;
+  /** Het volgnummer van de rekening. */
+  rekening: ColumnType<number, never, never>;
+  rekeningnummer: ColumnType<string, never, never>;
+  naam: ColumnType<string, never, never>;
+  bedrag: ColumnType<number, never, never>;
+}
+
 /** Een derde persoon gaf de opdracht vrij, voor één rekening (migratie 0100). */
 export interface BetaalvrijgaveTabel {
   kenmerk: ColumnType<string, string, never>;
   /** Het volgnummer van de rekening. */
   rekening: ColumnType<number, number, never>;
+  actor: ColumnType<string, string, never>;
+  rol: ColumnType<string, string, never>;
+  tijdstip: ColumnType<Date, string, never>;
+}
+
+/** Het aanbieden van een opdracht aan het financiële systeem, vastgelegd vóór het gebeurt (migratie 0102, ADR-0049). */
+export interface BetaalpogingTabel {
+  kenmerk: ColumnType<string, string, never>;
+  nummer: ColumnType<number, number, never>;
+  /** Het volgnummer van de rekening. */
+  rekening: ColumnType<number, number, never>;
+  tijdstip: ColumnType<Date, string, never>;
+}
+
+/** Wat het financiële systeem antwoordde (migratie 0102). */
+export interface BetaalantwoordTabel {
+  kenmerk: ColumnType<string, string, never>;
+  volgnummer: ColumnType<number, number, never>;
+  /** De poging waar het bij hoort; null bij navragen. */
+  poging: ColumnType<number | null, number | null, never>;
+  /** aangenomen | uitgevoerd | geweigerd | teruggeboekt | niet bekend */
+  soort: ColumnType<string, string, never>;
+  /** Alleen bij geweigerd: rekeningnummer | kenmerk bekend | anders */
+  reden: ColumnType<string | null, string | null, never>;
+  ontvangen_op: ColumnType<Date, string, never>;
+}
+
+/** Iemand besloot de opdracht na deze poging nog een keer aan te bieden (migratie 0102). */
+export interface BetaalbeslissingTabel {
+  kenmerk: ColumnType<string, string, never>;
+  poging: ColumnType<number, number, never>;
   actor: ColumnType<string, string, never>;
   rol: ColumnType<string, string, never>;
   tijdstip: ColumnType<Date, string, never>;

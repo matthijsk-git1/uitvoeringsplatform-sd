@@ -1,0 +1,140 @@
+# Het nagebootste financiële systeem (ADR-0049, optie 5A), met het image van de API. Het heeft een eigen database en een eigen rol op
+# dezelfde postgres, los van de databases van de gemeenten: een herstel van een gemeente zet haar niet terug. Alleen het betaalproces
+# verbindt ermee (netwerkbeleid.yaml). Het verkeer is http, zoals tussen de BFF en de API; een echte koppeling vraagt TLS en een eigen besluit.
+#
+# De Job maakt de database, de rol en de tabellen, voor zover ze er nog niet zijn, als beheerrol. De Deployment krijgt de beheerrol niet.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: financieel-inrichten
+  annotations:
+    # Een Job is onveranderlijk; bij een nieuw image vervangt Flux hem en draait hij opnieuw.
+    kustomize.toolkit.fluxcd.io/force: enabled
+spec:
+  backoffLimit: 10
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: financieel-inrichten
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      # Geen *_PORT en *_SERVICE_HOST per Service in de omgeving: BFF_PORT zou dan tcp://... zijn.
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        # nonroot uit het distroless-image.
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: financieel-inrichten
+          image: uitvoeringsplatform/api:lokaal
+          args: ['dist/financieel-nagebootst/inrichten-cli.js']
+          envFrom:
+            - configMapRef:
+                name: platform
+            - secretRef:
+                name: postgres-beheer
+            - secretRef:
+                name: financieel-nagebootst
+          resources:
+            requests:
+              cpu: 20m
+              memory: 64Mi
+            limits:
+              memory: 128Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: ca
+              mountPath: /etc/platform-ca
+              readOnly: true
+      volumes:
+        - name: ca
+          configMap:
+            name: platform-ca
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: financieel-nagebootst
+spec:
+  selector:
+    app.kubernetes.io/name: financieel-nagebootst
+  ports:
+    - port: 3004
+      targetPort: 3004
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: financieel-nagebootst
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: financieel-nagebootst
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: financieel-nagebootst
+    spec:
+      automountServiceAccountToken: false
+      # Zie hierboven.
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        # nonroot uit het distroless-image.
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: financieel-nagebootst
+          image: uitvoeringsplatform/api:lokaal
+          args: ['dist/financieel-nagebootst/main.js']
+          ports:
+            - containerPort: 3004
+          envFrom:
+            - configMapRef:
+                name: platform
+            - secretRef:
+                name: financieel-nagebootst
+          env:
+            - name: FINANCIEEL_NAGEBOOTST_HOST
+              value: 0.0.0.0
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 3004
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 3004
+            initialDelaySeconds: 10
+            periodSeconds: 30
+          resources:
+            requests:
+              cpu: 20m
+              memory: 64Mi
+            limits:
+              memory: 128Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: ca
+              mountPath: /etc/platform-ca
+              readOnly: true
+      volumes:
+        - name: ca
+          configMap:
+            name: platform-ca

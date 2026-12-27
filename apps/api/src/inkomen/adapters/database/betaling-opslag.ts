@@ -1,14 +1,19 @@
 import { sql, type Transaction } from 'kysely';
 import type { Schema } from '../../../database/schema.js';
 import { kalenderdatum } from '../../../kalender/domain/kalenderdatum.js';
-import type { NieuweBetaalopdracht, NieuweBetaalvrijgave } from '../../application/betalingopslag.js';
-import type { Betaalopdracht } from '../../domain/betaling.js';
+import type {
+  NieuweBetaalbeslissing,
+  NieuweBetaalopdracht,
+  NieuweBetaalvrijgave,
+} from '../../application/betalingopslag.js';
+import { type Betaalopdracht, SYSTEEMSTANDEN, WEIGERREDENEN } from '../../domain/betaling.js';
 import { centen } from '../../domain/centen.js';
 import { leesRekeningnummer, type Rekeningnummer } from '../../domain/rekeningnummer.js';
+import { uitLijst } from './uit-lijst.js';
 
-// Het betaaljournaal van Inkomen (migratie 0100; R-069, ADR-0049). Alleen lezen en toevoegen. Een rekeningnummer komt nooit in een foutmelding.
+// Het betaaljournaal van Inkomen (migraties 0100 en 0102; R-069, ADR-0049). Alleen lezen en toevoegen. Een rekeningnummer komt nooit in een foutmelding.
 
-function rekeningnummerUit(waarde: string): Rekeningnummer {
+export function rekeningnummerUit(waarde: string): Rekeningnummer {
   const nummer = leesRekeningnummer(waarde);
   if (nummer === null) throw new Error('Een rekeningnummer in de database klopt niet');
   return nummer;
@@ -47,7 +52,14 @@ const BETROKKENEN = sql<string[]>`array(
   union select vastgelegd_door from inkomensfeit where aanvraag = o.aanvraag and herkomst = 'medewerker'
   union select actor from betaalrekening where kenmerk = o.kenmerk and volgnummer > 1)`;
 
-/** Wat het langst geleden is bekendgemaakt bovenaan; een opdracht zonder besluit helemaal bovenaan. */
+/** De pogingen, elk met of het financiële systeem haar niet kende en of iemand besloot het nog eens te doen. */
+const POGINGEN = sql<{ nummer: number; tijdstip: string; nietBekend: boolean; opnieuwBesloten: boolean }[]>`coalesce((
+  select json_agg(json_build_object('nummer', p.nummer, 'tijdstip', p.tijdstip,
+    'nietBekend', exists (select 1 from betaalantwoord a where a.kenmerk = p.kenmerk and a.poging = p.nummer and a.soort = 'niet bekend'),
+    'opnieuwBesloten', exists (select 1 from betaalbeslissing b where b.kenmerk = p.kenmerk and b.poging = p.nummer)) order by p.nummer)
+  from betaalpoging p where p.kenmerk = o.kenmerk), '[]')`;
+
+/** Met een kenmerk die ene; anders alles wat nog niet is uitgevoerd. Het langst geleden bekendgemaakt bovenaan; een opdracht zonder besluit helemaal bovenaan. */
 export async function leesBetaalopdrachten(trx: Transaction<Schema>, kenmerk?: string): Promise<Betaalopdracht[]> {
   const rijen = await trx
     .selectFrom('betaalopdracht as o')
@@ -68,9 +80,23 @@ export async function leesBetaalopdrachten(trx: Transaction<Schema>, kenmerk?: s
     .leftJoin('inkomensbekendmaking as k', (join) =>
       join.onRef('k.aanvraag', '=', 'o.aanvraag').onRef('k.volgnummer', '=', 'o.besluit'),
     )
+    .leftJoinLateral(
+      (eb) =>
+        eb
+          .selectFrom('betaalantwoord as a')
+          .select(['a.soort', 'a.reden'])
+          .whereRef('a.kenmerk', '=', 'o.kenmerk')
+          .where('a.soort', '<>', 'niet bekend')
+          .orderBy('a.volgnummer', 'desc')
+          .limit(1)
+          .as('s'),
+      (join) => join.onTrue(),
+    )
     .select(['o.kenmerk', 'o.aanvraag', 'o.besluit', 'o.bedrag', 'o.naam', 'nu.volgnummer', 'nu.rekeningnummer'])
     .select(['v.kenmerk as vrijgave', 'k.bekendgemaakt_op', BETROKKENEN.as('betrokkenen')])
+    .select(['s.soort', 's.reden', POGINGEN.as('pogingen')])
     .$if(kenmerk !== undefined, (q) => q.where('o.kenmerk', '=', kenmerk ?? ''))
+    .$if(kenmerk === undefined, (q) => q.where('s.soort', 'is distinct from', 'uitgevoerd'))
     .orderBy('k.bekendgemaakt_op', (o) => o.asc().nullsFirst())
     .orderBy('o.kenmerk')
     .execute();
@@ -82,6 +108,9 @@ export async function leesBetaalopdrachten(trx: Transaction<Schema>, kenmerk?: s
     naam: rij.naam,
     rekening: { volgnummer: rij.volgnummer, rekeningnummer: rekeningnummerUit(rij.rekeningnummer) },
     vrijgegeven: rij.vrijgave !== null,
+    pogingen: rij.pogingen.map((p) => ({ ...p, tijdstip: new Date(p.tijdstip).toISOString() })),
+    systeemstand: rij.soort === null ? null : uitLijst(SYSTEEMSTANDEN, rij.soort),
+    weigerreden: rij.reden === null ? null : uitLijst(WEIGERREDENEN, rij.reden),
     bekendgemaaktOp: rij.bekendgemaakt_op === null ? null : kalenderdatum(rij.bekendgemaakt_op),
     betrokkenen: rij.betrokkenen,
   }));
@@ -91,5 +120,12 @@ export async function schrijfBetaalvrijgave(trx: Transaction<Schema>, v: NieuweB
   await trx
     .insertInto('betaalvrijgave')
     .values({ ...v, rol: 'uitkeringsadministrateur' })
+    .execute();
+}
+
+export async function schrijfBetaalbeslissing(trx: Transaction<Schema>, b: NieuweBetaalbeslissing): Promise<void> {
+  await trx
+    .insertInto('betaalbeslissing')
+    .values({ ...b, rol: 'uitkeringsadministrateur' })
     .execute();
 }

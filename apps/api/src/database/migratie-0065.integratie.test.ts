@@ -14,6 +14,8 @@ import * as m0098 from './migraties/0098-inkomen-draagkracht.js';
 import * as m0099 from './migraties/0099-inkomensbesluit-bekendmaken.js';
 import * as m0100 from './migraties/0100-betaalopdracht.js';
 import * as m0101 from './migraties/0101-inkomensbesluit-niet-behandelen.js';
+import * as m0102 from './migraties/0102-betaalpoging.js';
+import * as m0103 from './migraties/0103-betaler.js';
 import type { Schema } from './schema.js';
 
 // Migratie 0065 (R-050; ADR-0051, AUD-015): elke wijziging in de inrichting geeft een rij in de geschiedenis, met de waarden ervoor en erna,
@@ -303,6 +305,8 @@ describe('migratie 0065: de geschiedenis van de inrichting', () => {
       // De view van migratie 0077 leest deze geschiedenis; terug gaat altijd in omgekeerde volgorde.
       // Terug van achteren naar voren: een berekening wijst naar haar parameters (migratie 0094).
       await sql`truncate inkomensaanvraag, draagkrachtperiode, betaalopdracht cascade`.execute(trx);
+      await m0103.down(trx);
+      await m0102.down(trx);
       await m0101.down(trx);
       await m0100.down(trx);
       await m0099.down(trx);

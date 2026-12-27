@@ -764,7 +764,51 @@ describe('bijzondere bijstand verdelen en behandelen op een echte database', () 
         expect(uitkomsten.find((u) => u.status === 'rejected')?.reason).toEqual(
           new InkomensstandPastNiet('al vrijgegeven'),
         );
-        expect(await staat()).toMatchObject({ stand: 'vrijgegeven' });
+        expect(await staat()).toMatchObject({ stand: 'vrijgegeven', pogingen: 0, opnieuwVanaf: null });
+
+        // Terwijl iemand de opdracht aanbiedt, wacht een ander rekeningnummer; daarna ligt het vast.
+        const opEenAnder = beheer.transaction().execute(async (aanbieden) => {
+          await aanbieden
+            .insertInto('betaalpoging')
+            .values({ kenmerk, nummer: 1, rekening: 1, tijdstip: nu })
+            .execute();
+          await beheer.transaction().execute(async (wijzigen) => {
+            await sql`set local lock_timeout = 200`.execute(wijzigen);
+            const nieuw = { volgnummer: 2, rekeningnummer: 'NL20INGB0001234567' };
+            const vastgelegd = { herkomst: 'inwoner', vastgelegd_door: 'p-synthetisch', vastgelegd_op: nu };
+            await wijzigen
+              .insertInto('inkomensrekening')
+              .values({ aanvraag, ...nieuw, ...vastgelegd })
+              .execute();
+            await wijzigen
+              .insertInto('betaalrekening')
+              .values({ kenmerk, ...nieuw, actor: 'u-iris', tijdstip: nu })
+              .execute();
+          });
+        });
+        await expect(opEenAnder).rejects.toMatchObject({ code: '55P03' });
+
+        // Wat het betaalproces vastlegt: een poging waar het financiële systeem niets van weet (V-I9).
+        await beheer.insertInto('betaalpoging').values({ kenmerk, nummer: 1, rekening: 1, tijdstip: nu }).execute();
+        expect(await staat()).toMatchObject({ stand: 'onbekend', pogingen: 1, opnieuwVanaf: null });
+        await beheer
+          .insertInto('betaalantwoord')
+          .values({ kenmerk, volgnummer: 1, poging: 1, soort: 'niet bekend', reden: null, ontvangen_op: nu })
+          .execute();
+        const { opnieuwVanaf } = (await staat()) ?? {};
+        const later = new BijstandBetalen(new InkomenswerkOpslag(databases), () => `${opnieuwVanaf}T09:00:00.000Z`);
+        const beslissingen = await Promise.allSettled([1, 2, 3].map(() => later.biedOpnieuwAan(UDO, kenmerk, 1)));
+        expect(beslissingen.filter((b) => b.status === 'fulfilled')).toHaveLength(1);
+        expect(await staat()).toMatchObject({ stand: 'onbekend', opnieuwVanaf: null });
+        const antwoord = (volgnummer: number, soort: string) =>
+          beheer
+            .insertInto('betaalantwoord')
+            .values({ kenmerk, volgnummer, poging: null, soort, reden: null, ontvangen_op: nu })
+            .execute();
+        await antwoord(2, 'uitgevoerd');
+        expect(await staat()).toBeUndefined();
+        await antwoord(3, 'teruggeboekt');
+        expect(await staat()).toMatchObject({ stand: 'teruggeboekt', weigerreden: null });
       });
 
       it('instemmen en vaststellen tegelijk: het portaal met een bericht, of de post zonder instemming', async () => {

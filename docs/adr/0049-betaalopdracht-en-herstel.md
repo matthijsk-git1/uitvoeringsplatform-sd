@@ -102,6 +102,18 @@ De beslissing kan op zijn vroegst een werkdag na de poging [P]: "niet bekend" ka
 - Elke dag een aansluiting: aantal en totaal van vrijgegeven, aangenomen en uitgevoerd ([Q] F4). Een verschil is een taak. Bedragen staan in het scherm en nooit in de audit of de log.
 - Een week voor het einde van de zes weken (B-007 art. 4:87) komt er een taak als de opdracht nog niet `uitgevoerd` is [P].
 
+### Het proces: gebouwd op 2026-12-26
+
+`apps/api/src/betaler/` draait de ronde uit "Een ronde", en `apps/api/src/financieel-nagebootst/` is het nagebootste systeem (optie 5A). [F]
+
+- In het cluster is het een eigen Deployment met een eigen Service. Alleen het betaalproces komt erbij, en het betaalproces komt verder alleen bij postgres (`netwerkbeleid.yaml`, `controleer-afscherming.sh`).
+- Het proces start alleen met `FINANCIEEL_SYSTEEM=nagebootst`. Een koppeling met een echt systeem is er niet.
+- Geeft het systeem geen antwoord, dan stopt de ronde voor deze gemeente, ook als dat na een poging gebeurt. Zo krijgt bij een storing hoogstens één opdracht een poging zonder uitkomst.
+- Zegt het systeem iets dat niet kan volgen op wat het eerder zei, dan legt het proces niets vast en meldt het een fout met het kenmerk. Een mens zoekt het uit.
+- Een opdracht die is aangeboden, vraagt het proces elk uur na [A]. Is ze uitgevoerd, dan nog dertig dagen [A], want een betaling kan terugkomen. [Q] F2: hoe lang dat in de praktijk nog kan.
+- Er komt geen aparte taak bij `onbekend` of `niet bekend`. De lijst van de uitkeringsadministrateur toont die standen als aandachtspunt.
+- V-I9 en V-I20 zijn beproefd in `betaler.integratie.test.ts`: het proces praat over HTTP met het nagebootste systeem, en de test telt in de database van dat systeem.
+
 ### Na een herstel
 
 1. Het herstel bewaart het journaal zoals de verklaringen van vernietiging: wat de back-up niet heeft, komt erbij.

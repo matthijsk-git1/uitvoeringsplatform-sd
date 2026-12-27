@@ -9,6 +9,7 @@ import {
 } from '../testhulp/inkomen.testhulp.js';
 import { beheerdatabase } from '../testhulp/jeugd.testhulp.js';
 import * as m0099 from './migraties/0099-inkomensbesluit-bekendmaken.js';
+import * as m0103 from './migraties/0103-betaler.js';
 import type { Schema } from './schema.js';
 
 // Migratie 0099 (R-060 en R-068 van inkomen; ADR-0031): een besluit bekendmaken en later alsnog instemmen. Als beheerrol in een transactie die altijd
@@ -155,6 +156,7 @@ describe('migratie 0099: een besluit over bijzondere bijstand bekendmaken', () =
       await maakBekend(trx, aanvraag);
       expect(await fout(trx, () => m0099.down(trx))).toContain('de tabellen gaan niet weg');
       await sql`rollback to savepoint leeg`.execute(trx);
+      await m0103.down(trx);
       await m0099.down(trx);
       await m0099.down(trx);
       expect(await fout(trx, () => bericht(trx, aanvraag, { besluit: undefined }))).toContain('soort_geldig');

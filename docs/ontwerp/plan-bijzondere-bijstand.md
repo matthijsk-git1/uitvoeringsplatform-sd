@@ -198,7 +198,8 @@ en het beleid op het beheerscherm Inrichting komen met I10; tot dan staan ze bij
   afwijzing om de kosten, want daarvoor hoeft niemand te rekenen. De functie en het mandaatbesluit voor Inkomen komen met 6a in het inrichtingsbestand, en staan op het
   beheerscherm Inrichting. 6f: een aanvraag niet behandelen als gevraagde stukken uitbleven (ADR-0047, aanvulling 2026-12-26); 6g: het commando dat elke bewaarde berekening narekent.
 - I7 bestaat ook uit delen [P]: 7a de betaalopdracht klaarzetten en vrijgeven, in de API; 7b het proces `betaler` met het nagebootste financiële systeem; 7c één vervangende opdracht na `teruggeboekt` of
-  `geweigerd`, met een ander rekeningnummer; 7d de betaalstop na een herstel; 7e de schermen.
+  `geweigerd`, met een ander rekeningnummer; 7d de betaalstop na een herstel; 7e de schermen. 7b komt in drie pull requests: eerst het journaal van poging, antwoord en beslissing, dan het
+  proces met zijn databaserol en het nagebootste systeem, en daarna hetzelfde in het cluster.
 - De bouw rust op de voorstellen in [`open-vragen.md`](../context/inkomen/open-vragen.md). Ze gelden als keuze voor het ontwerp. Een jurist en een uitkeringsadministrateur
   hebben ze nog niet bevestigd; dat moet vóór gebruik met echte gegevens.
 - AUD-103 (huishouden) en AUD-106 (goedkeuren van de inrichting) zitten niet in deze stappen. De route kent alleen alleenstaanden, en de normen komen uit bestanden met een

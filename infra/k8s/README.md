@@ -8,6 +8,7 @@ Het platform in Kubernetes, met Kustomize (ADR-0021). Alleen synthetische data.
 - `base/platform/`: de migratie, API, BFF en werkplek, en de BFF (`bff-portaal`, `BFF_APP=portaal`)
   en het portaal van de inwoner (ADR-0026), de kennisgever (ADR-0031, met het image van de API) en de
   ketenverzender (ADR-0038, ook met het image van de API; alleen naar postgres, de keten is nagebootst).
+  Ook het betaalproces van Inkomen en het nagebootste financiële systeem, met hetzelfde image (ADR-0049).
 - `base/beleid/`: de Sigstore policy-controller in `cosign-system` (ADR-0023). Gemaakt door
   `scripts/cluster/maak-policy-controller.sh`; aanpassingen als patch in de kustomization.
 - `overlays/lokaal/beleid-regels/`: wat de controller in `uitvoeringsplatform` toelaat
@@ -53,6 +54,8 @@ Staan nooit in git. Het script maakt ze per cluster aan, met wegwerpwaarden:
 | `kindsleutel` | Secret | `KINDSLEUTEL_GEHEIM` | API (ADR-0043) |
 | `database-vernietiger` | Secret | `VERNIETIGER_<GEMEENTE>_PASSWORD` | postgres (init); de pod van `vernietig.sh`, alleen de sleutel van de ene gemeente (ADR-0041) |
 | `database-inkomen` | Secret | `INKOMEN_<GEMEENTE>_PASSWORD` | postgres (init), API (alleen de module Inkomen, ADR-0050) |
+| `database-betaler` | Secret | `BETALER_<GEMEENTE>_PASSWORD` | postgres (init), betaalproces (ADR-0050) |
+| `financieel-nagebootst` | Secret | `FINANCIEEL_NAGEBOOTST_PASSWORD` | het nagebootste financiële systeem en de Job `financieel-inrichten`, die zijn database maakt (ADR-0049) |
 | `keycloak-beheer`                                             | Secret       | `KEYCLOAK_ADMIN_USER`, `KEYCLOAK_ADMIN_PASSWORD` | Keycloak                              |
 | `werkplek-client`                                             | Secret       | `WERKPLEK_CLIENT_SECRET_<GEMEENTE>`              | BFF                                   |
 | `portaal-client`                                              | Secret       | `PORTAAL_CLIENT_SECRET_<GEMEENTE>`               | BFF van het portaal                   |

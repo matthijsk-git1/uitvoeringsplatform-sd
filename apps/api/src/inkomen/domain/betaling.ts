@@ -1,13 +1,39 @@
-import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
+import { dagInNederland } from '../../kalender/domain/dag-in-nederland.js';
+import { eersteWerkdagVanaf } from '../../kalender/domain/feestdagen.js';
+import { type Kalenderdatum, plusDagen } from '../../kalender/domain/kalenderdatum.js';
 import type { Centen } from './centen.js';
 import type { Rekeningnummer } from './rekeningnummer.js';
 
 // R-069 Een toekenning betalen (docs/context/inkomen/regels.md; ADR-0049). Een bekendgemaakte toekenning geeft precies één betaalopdracht. Zij draagt een
 // kopie van het bedrag, de naam en het rekeningnummer, zodat het journaal ook klopt als een herstel het besluit weghaalt. Een derde persoon geeft haar
-// vrij, bij elk bedrag [P] (F1). Aanbieden aan het financiële systeem komt met het betaalproces (plan, 7b).
+// vrij, bij elk bedrag [P] (F1). Daarna biedt het betaalproces haar aan het financiële systeem aan. Hoe het verder staat, zegt alleen dat systeem.
 
-/** `klaargezet` tot iemand haar vrijgeeft met het rekeningnummer van nu. De andere standen van R-069 komen met het betaalproces. */
-export type Betaalstand = 'klaargezet' | 'vrijgegeven';
+/** Wat het financiële systeem kan zeggen over een opdracht die het kent. `uitgevoerd` is er pas na een bevestigde afschrijving (F2). */
+export const SYSTEEMSTANDEN = ['aangenomen', 'uitgevoerd', 'geweigerd', 'teruggeboekt'] as const;
+export type Systeemstand = (typeof SYSTEEMSTANDEN)[number];
+
+/** `kenmerk bekend` betekent dat er misschien wel is betaald (ADR-0049, aanvulling 2026-12-26). */
+export const WEIGERREDENEN = ['rekeningnummer', 'kenmerk bekend', 'anders'] as const;
+export type Weigerreden = (typeof WEIGERREDENEN)[number];
+
+/**
+ * [A] Zo lang na de uitvoering vraagt het betaalproces nog na of een betaling terugkwam. B-099 noemt dat het kan, geen termijn; een keuze voor de proef.
+ */
+export const NAVRAGEN_NA_UITVOERING_DAGEN = 30;
+
+/** `klaargezet` tot iemand haar vrijgeeft met het rekeningnummer van nu; `onbekend` na een poging waarvan niemand de uitkomst weet. */
+export type Betaalstand = 'klaargezet' | 'vrijgegeven' | 'onbekend' | Systeemstand;
+
+/** Het aanbieden van de opdracht, vastgelegd vóór het gebeurt. */
+export interface Betaalpoging {
+  readonly nummer: number;
+  /** ISO-tijdstip. */
+  readonly tijdstip: string;
+  /** Het financiële systeem zei bij navragen dat het de opdracht na deze poging niet kent. */
+  readonly nietBekend: boolean;
+  /** Een mens besloot haar na deze poging nog een keer aan te bieden. */
+  readonly opnieuwBesloten: boolean;
+}
 
 /** Een rekeningnummer bij een opdracht. Het hoogste volgnummer telt; een nieuw nummer laat een vrijgave vervallen. */
 export interface Betaalrekening {
@@ -25,6 +51,12 @@ export interface Betaalopdracht {
   readonly rekening: Betaalrekening;
   /** Is er een vrijgave voor deze rekening? */
   readonly vrijgegeven: boolean;
+  /** Op volgorde. */
+  readonly pogingen: readonly Betaalpoging[];
+  /** Het laatste antwoord waaruit blijkt hoe het ermee staat, of null. */
+  readonly systeemstand: Systeemstand | null;
+  /** Alleen bij `geweigerd`, en alleen als het financiële systeem een reden gaf. */
+  readonly weigerreden: Weigerreden | null;
   /** Wanneer het besluit is bekendgemaakt, of null als het besluit er na een herstel niet meer is. */
   readonly bekendgemaaktOp: Kalenderdatum | null;
   /** Wie dit besluit voorbereidde of vaststelde, of een ander rekeningnummer vastlegde. */
@@ -37,8 +69,50 @@ export interface Betaalopdracht {
  */
 export const betaalkenmerk = (uuid: string): string => uuid.replaceAll('-', '').toLowerCase();
 
-export const betaalstandVan = ({ vrijgegeven }: Pick<Betaalopdracht, 'vrijgegeven'>): Betaalstand =>
-  vrijgegeven ? 'vrijgegeven' : 'klaargezet';
+export function betaalstandVan({
+  vrijgegeven,
+  pogingen,
+  systeemstand,
+}: Pick<Betaalopdracht, 'vrijgegeven' | 'pogingen' | 'systeemstand'>): Betaalstand {
+  if (systeemstand !== null) return systeemstand;
+  if (pogingen.length > 0) return 'onbekend';
+  return vrijgegeven ? 'vrijgegeven' : 'klaargezet';
+}
+
+/**
+ * Vanaf welke dag een mens mag besluiten de opdracht nog een keer aan te bieden, of null als dat niet aan de orde is. [P] Op zijn vroegst een werkdag na de
+ * poging: "niet bekend" kan ook "nog niet verwerkt" zijn (ADR-0049).
+ */
+export function opnieuwVanaf(opdracht: Pick<Betaalopdracht, 'pogingen' | 'systeemstand'>): Kalenderdatum | null {
+  const laatste = opdracht.pogingen.at(-1);
+  if (opdracht.systeemstand !== null || laatste === undefined) return null;
+  if (!laatste.nietBekend || laatste.opnieuwBesloten) return null;
+  return eersteWerkdagVanaf(plusDagen(dagInNederland(laatste.tijdstip), 1));
+}
+
+/**
+ * B-007 art. 4:87 [F]: betalen binnen zes weken na de bekendmaking. [P] Zonder verlenging voor een weekend of feestdag: dan is het geld nooit te laat. Null als
+ * het besluit er na een herstel niet meer is.
+ */
+export const betalenUiterlijk = ({ bekendgemaaktOp }: Pick<Betaalopdracht, 'bekendgemaaktOp'>): Kalenderdatum | null =>
+  bekendgemaaktOp === null ? null : plusDagen(bekendgemaaktOp, 42);
+
+/** [P] Een week voor het einde van die termijn vraagt een opdracht die nog niet is uitgevoerd aandacht (ADR-0049). */
+export function isDringend(opdracht: Betaalopdracht, vandaag: Kalenderdatum): boolean {
+  const uiterlijk = betalenUiterlijk(opdracht);
+  return uiterlijk !== null && betaalstandVan(opdracht) !== 'uitgevoerd' && vandaag >= plusDagen(uiterlijk, -7);
+}
+
+/**
+ * Wat er nieuw is als het financiële systeem alle standen van een opdracht noemt. Null als het iets anders zegt dan eerder: dan legt het proces niets vast, en
+ * zoekt een mens het uit.
+ */
+export function vervolgOp<T extends { readonly stand: Systeemstand }>(
+  bekend: readonly Systeemstand[],
+  gezegd: readonly T[],
+): readonly T[] | null {
+  return bekend.every((stand, i) => gezegd[i]?.stand === stand) ? gezegd.slice(bekend.length) : null;
+}
 
 /** Drie verschillende mensen: voorbereiden, vaststellen en vrijgeven (V-I11). Getoetst op wie het deed, niet op de rol. */
 export const redenNietVrijgeven = (

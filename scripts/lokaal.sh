@@ -1,8 +1,8 @@
 #!/bin/bash
 # Start het hele platform lokaal met één commando: postgres, Keycloak, de objectopslag (ADR-0030) en
 # Mailpit (ADR-0031) in infra/compose, de migraties, synthetische demomeldingen, de API, de BFF en de
-# werkplek in de devserver, de BFF en het portaal van de inwoner (ADR-0026), de kennisgever en de ketenverzender.
-# Ctrl-C stopt API, BFF's, werkplek, portaal, kennisgever en ketenverzender; de infra blijft draaien tot `pnpm infra:down`.
+# werkplek in de devserver, de BFF en het portaal van de inwoner (ADR-0026), de kennisgever, de ketenverzender en het betaalproces.
+# Ctrl-C stopt API, BFF's, werkplek, portaal, kennisgever, ketenverzender en betaalproces; de infra blijft draaien tot `pnpm infra:down`.
 #
 # Maakt `.env` aan met willekeurige wachtwoorden als die nog niet bestaat. Per start krijgen
 # de clients werkplek (ADR-0018) en portaal (ADR-0026) en de testgebruikers een vers secret en
@@ -19,9 +19,9 @@ docker info >/dev/null 2>&1 || fout "Docker draait niet."
 for programma in jq openssl curl node pnpm; do
   command -v "$programma" >/dev/null || fout "$programma ontbreekt."
 done
-for poort in 3000 3001 3002 5173 5174; do
+for poort in 3000 3001 3002 3004 5173 5174; do
   if curl -s -o /dev/null "http://localhost:$poort/"; then
-    fout "poort $poort is bezet (draait er nog een API, BFF of devserver?)"
+    fout "poort $poort is bezet (draait er nog een API, BFF, devserver of betaalproces?)"
   fi
 done
 
@@ -57,6 +57,9 @@ set +a
 : "${KEYCLOAK_URL:=http://127.0.0.1:8080}" "${API_AUDIENCE:=uitvoeringsplatform-api}"
 : "${OBJECTOPSLAG_URL:=http://127.0.0.1:8333}"
 # Mailpit (ADR-0031): lokaal SMTP zonder TLS op 127.0.0.1, zoals postgres.
+# Het financiële systeem is nagebootst (ADR-0049, optie 5A): een eigen proces op 127.0.0.1.
+: "${FINANCIEEL_SYSTEEM:=nagebootst}" "${FINANCIEEL_SYSTEEM_URL:=http://127.0.0.1:3004}"
+export FINANCIEEL_SYSTEEM FINANCIEEL_SYSTEEM_URL
 : "${SMTP_HOST:=127.0.0.1}" "${SMTP_PORT:=1025}" "${SMTP_TLS:=nee}"
 export DB_HOST DB_PORT GEMEENTEN KEYCLOAK_URL API_AUDIENCE OBJECTOPSLAG_URL SMTP_HOST SMTP_PORT SMTP_TLS
 gemeenten=$(echo "$GEMEENTEN" | tr ',' ' ')
@@ -75,6 +78,10 @@ pnpm --silent --filter @uitvoeringsplatform/api rollen --voer-uit
 
 stap "Migraties per gemeente"
 pnpm --silent --filter @uitvoeringsplatform/api migreer
+
+# Een eigen database op dezelfde postgres: een herstel van een gemeente zet haar niet terug. Er gaat niets weg.
+stap "Database van het nagebootste financiële systeem (ADR-0049)"
+node apps/api/dist/financieel-nagebootst/inrichten-cli.js
 
 stap "Landelijke bedragen van Inkomen (ADR-0048)"
 pnpm --silent --filter @uitvoeringsplatform/api normen "$PWD/infra/normen/inkomen.json" --voer-uit
@@ -350,7 +357,7 @@ logs=$(mktemp -d)
 pids=""
 stoppen() {
   trap - EXIT INT TERM
-  echo; echo "API, BFF's, werkplek, portaal, kennisgever en ketenverzender stoppen. De infra draait door; weggooien met: pnpm infra:down"
+  echo; echo "API, BFF's, werkplek, portaal, kennisgever, ketenverzender en betaalproces stoppen. De infra draait door; weggooien met: pnpm infra:down"
   # shellcheck disable=SC2086
   [ -n "$pids" ] && kill $pids >/dev/null 2>&1
   wait 2>/dev/null
@@ -363,7 +370,7 @@ wacht_op() { # naam, url, logbestand
   echo "ok: $1 op $2"
 }
 
-stap "API, BFF's, werkplek, portaal, kennisgever en ketenverzender starten (logs in $logs)"
+stap "API, BFF's, werkplek, portaal, kennisgever, ketenverzender en betaalproces starten (logs in $logs)"
 HOST=127.0.0.1 PORT=3000 node apps/api/dist/main.js >"$logs/api.log" 2>&1 &
 pids="$pids $!"
 wacht_op API http://127.0.0.1:3000/health "$logs/api.log"
@@ -400,6 +407,19 @@ for _ in $(seq 1 30); do
 done
 grep -q "eerste ronde klaar" "$logs/ketenverzender.log" || { tail -20 "$logs/ketenverzender.log"; fout "ketenverzender start niet"; }
 echo "ok: ketenverzender, de keten is nagebootst (er gaat niets naar buiten)"
+# Het nagebootste financiële systeem en het betaalproces (ADR-0049), elke 10 seconden een ronde. Navragen ook, zodat `uitgevoerd` snel te zien is.
+FINANCIEEL_NAGEBOOTST_HOST=127.0.0.1 FINANCIEEL_NAGEBOOTST_PORT=3004 \
+  node apps/api/dist/financieel-nagebootst/main.js >"$logs/financieel-nagebootst.log" 2>&1 &
+pids="$pids $!"
+wacht_op "nagebootst financieel systeem" http://127.0.0.1:3004/health "$logs/financieel-nagebootst.log"
+BETALER_INTERVAL_SECONDEN=10 BETALER_NAVRAAG_NA_SECONDEN=10 node apps/api/dist/betaler/main.js >"$logs/betaler.log" 2>&1 &
+pids="$pids $!"
+for _ in $(seq 1 30); do
+  grep -q "eerste ronde klaar" "$logs/betaler.log" && break
+  sleep 1
+done
+grep -q "eerste ronde klaar" "$logs/betaler.log" || { tail -20 "$logs/betaler.log"; fout "het betaalproces start niet"; }
+echo "ok: betaalproces, het financiële systeem is nagebootst (er gaat geen geld ergens heen)"
 
 cat <<EOT
 
@@ -413,6 +433,6 @@ $verwachting${groei:+
 Let op, deze omgeving is gegroeid; de teamwerkvoorraad toont dan meer dan hierboven staat:
 $groei  Schoon beginnen: Ctrl-C, pnpm infra:down en opnieuw pnpm lokaal (dat gooit ook de audit weg).
 }
-Ctrl-C stopt API, BFF's, werkplek, portaal, kennisgever en ketenverzender.
+Ctrl-C stopt API, BFF's, werkplek, portaal, kennisgever, ketenverzender en betaalproces.
 EOT
 wait

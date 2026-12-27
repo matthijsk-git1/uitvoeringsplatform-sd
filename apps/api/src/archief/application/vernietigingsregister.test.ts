@@ -18,9 +18,11 @@ const NU = '2042-02-18T10:00:00+01:00';
 
 const verklaring = (zaak: string): Registerverklaring => ({
   zaak,
+  domein: 'wmo',
   categorie: '8.1.1',
   omschrijving: 'Wmo-voorziening verstrekt',
   bewaartermijn_jaren: 15,
+  bewaartermijn_weken: null,
   grondslag: 'Wmo 2015, art. 5.3.4',
   laatste_wijziging: '2027-02-15',
   vroegste_dag: '2042-02-15',

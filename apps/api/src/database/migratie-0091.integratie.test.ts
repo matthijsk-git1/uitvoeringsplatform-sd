@@ -153,7 +153,7 @@ describe('migratie 0091: berichten van Inkomen', () => {
     });
   });
 
-  it('Inkomen heeft de berichten, de kennisgever de pogingen en de view; niemand wijzigt of verwijdert', async () => {
+  it('Inkomen heeft de berichten, de kennisgever de pogingen en de view; niemand wijzigt, alleen de vernietiger verwijdert', async () => {
     const { rows } = await sql<{ recht: string }>`
       select r || ' ' || t || ' ' || p as recht
       from unnest(${sql.val([...DATABASEROLLEN])}::text[]) r,
@@ -169,6 +169,10 @@ describe('migratie 0091: berichten van Inkomen', () => {
       'kennisgever inkomensbericht_voor_kennisgeving SELECT',
       'kennisgever inkomenskennisgeving INSERT',
       'kennisgever inkomenskennisgeving SELECT',
+      'vernietiger inkomensbericht DELETE',
+      'vernietiger inkomensbericht SELECT',
+      'vernietiger inkomenskennisgeving DELETE',
+      'vernietiger inkomenskennisgeving SELECT',
     ]);
   });
 

@@ -47,7 +47,7 @@ export const INKOMEN_DOELEN = [
     // [A] Een eigen lezing, zoals bij `bewaartermijn bewaken` van de Wmo (ADR-0041, optie 2A).
     grondslag: 'B-022, art. 5.3; B-052, 8.1, 8.2 en 8.4.1',
     omschrijving:
-      'De inkomensteamleider controleert welke gesloten dossiers van het eigen team weg mogen, zonder de inhoud.',
+      'Controleren welke gesloten dossiers bijzondere bijstand voorbij hun bewaartermijn zijn, en ze vernietigen; zonder de inhoud.',
   },
   {
     code: 'berekeningen narekenen',
@@ -67,5 +67,7 @@ export const INKOMEN_DOELEN_PER_ROL = {
   inkomensteamleider: ['inkomen werk verdelen', 'bewaartermijn inkomen bewaken'],
   inkomensbesluitvormer: ['inkomensbesluit nemen'],
   uitkeringsadministrateur: ['bijstand betalen'],
+  /** De beheerrol: het commando dat vernietigt (ADR-0041, aanvulling 2026-12-27). */
+  beheer: ['bewaartermijn inkomen bewaken'],
   systeem: ['berekeningen narekenen', 'bijstand betalen'],
 } as const satisfies Readonly<Record<string, readonly InkomenDoel[]>>;

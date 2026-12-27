@@ -23,7 +23,8 @@ export function nieuwePeriode(aangevraagdOp: Kalenderdatum, maanden: number): Dr
 
 /** Wat een eerder besluit van de draagkracht verbruikte. De herkomst is vrije tekst over een inwoner: nooit loggen. */
 export interface Draagkrachtverbruik {
-  readonly aanvraag: string;
+  /** Null voor wat vernietigde dossiers samen verbruikten: daarvan is alleen het bedrag over (R-073). */
+  readonly aanvraag: string | null;
   readonly bedrag: Centen;
   /** Null voor de kosten van de aanvraag zelf; anders waar uit blijkt dat het aan andere bijzondere kosten opging. */
   readonly herkomst: string | null;

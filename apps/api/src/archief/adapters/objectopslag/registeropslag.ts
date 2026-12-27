@@ -29,9 +29,12 @@ const registerSchema = z
     verklaringen: z.array(
       z.strictObject({
         zaak: tekst,
+        // Een register van vóór migratie 0114 kent alleen de Wmo.
+        domein: z.enum(['wmo', 'inkomen']).default('wmo'),
         categorie: tekst,
         omschrijving: tekst,
-        bewaartermijn_jaren: z.int().positive(),
+        bewaartermijn_jaren: z.int().positive().nullable(),
+        bewaartermijn_weken: z.int().positive().nullable().default(null),
         grondslag: tekst,
         laatste_wijziging: dag,
         vroegste_dag: dag,

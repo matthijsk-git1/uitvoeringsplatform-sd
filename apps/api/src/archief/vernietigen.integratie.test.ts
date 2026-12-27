@@ -762,7 +762,7 @@ describe('de objecten van een vernietigde zaak (R-036; ADR-0041, optie 4A)', () 
       return 2;
     }
   }
-  const opruimen = () => new ObjectenOpruimen(new ObjectWachtrij(vernietigerDatabases), () => nuAlsTijdstip());
+  const opruimen = () => new ObjectenOpruimen(new ObjectWachtrij(vernietigerDatabases, 'wmo'), () => nuAlsTijdstip());
   const verklaring = (zaak: string) =>
     vd
       .selectFrom('vernietigingsverklaring')

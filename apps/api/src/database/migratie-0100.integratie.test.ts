@@ -170,7 +170,7 @@ describe('migratie 0100: een betaalopdracht', () => {
     });
   });
 
-  it('alleen de rol van Inkomen leest en voegt toe; niemand wijzigt of verwijdert', async () => {
+  it('alleen de rol van Inkomen leest en voegt toe; niemand wijzigt, alleen de vernietiger verwijdert', async () => {
     const { rows } = await sql<{ wie: string }>`
       select r.rolname || ' ' || t || ' ' || p as wie
       from pg_roles r, unnest(array['betaalopdracht', 'betaalrekening', 'betaalvrijgave']) t,
@@ -179,12 +179,11 @@ describe('migratie 0100: een betaalopdracht', () => {
         and not pg_has_role(r.oid, (select relowner from pg_class where oid = 'betaalopdracht'::regclass), 'member')
         and has_table_privilege(r.oid, t::regclass, p)
       order by 1`.execute(db);
-    expect(rows.map((r) => r.wie)).toEqual(
-      ['betaalopdracht', 'betaalrekening', 'betaalvrijgave'].flatMap((t) => [
-        `inkomen_vlietdorp ${t} INSERT`,
-        `inkomen_vlietdorp ${t} SELECT`,
-      ]),
-    );
+    const tabellen = ['betaalopdracht', 'betaalrekening', 'betaalvrijgave'];
+    expect(rows.map((r) => r.wie)).toEqual([
+      ...tabellen.flatMap((t) => [`inkomen_vlietdorp ${t} INSERT`, `inkomen_vlietdorp ${t} SELECT`]),
+      ...tabellen.map((t) => `vernietiger_vlietdorp ${t} DELETE`),
+    ]);
   });
 
   it('up mag twee keer; down weigert zolang er een opdracht is', async () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Rondeverslag } from '../archief/application/vernietigen.js';
+import type { Rondeverslag } from '../archief/application/vernietigronde.js';
 import type { GemeenteId } from '../gemeente/gemeente.js';
 import { leesOpdracht, objectenregel, registerregel, verslagregels } from './opdracht.js';
 

@@ -923,6 +923,8 @@ export interface DraagkrachtperiodeTabel {
   vanaf: ColumnType<string, string, never>;
   /** De laatste dag. */
   tot_en_met: ColumnType<string, string, never>;
+  /** In centen: wat vernietigde dossiers verbruikten (R-073; migratie 0114). Nooit loggen. */
+  verbruikt_door_vernietigde: ColumnType<number, number | undefined, never>;
 }
 
 /** Hoeveel draagkracht; een volgende vaststelling is altijd lager (migratie 0098). Bedrag en reden nooit loggen. */
@@ -934,12 +936,12 @@ export interface DraagkrachtvaststellingTabel {
   bedrag: ColumnType<number, number, never>;
   /** Waarom ze omlaag ging; null bij de eerste. */
   reden: ColumnType<string | null, string | null, never>;
-  /** De berekening waar ze uit komt. */
-  aanvraag: ColumnType<string, string, never>;
-  berekening: ColumnType<number, number, never>;
+  /** De berekening waar ze uit komt. Deze twee, de actor en het tijdstip zijn null als dat dossier is vernietigd (migratie 0114). */
+  aanvraag: ColumnType<string | null, string, never>;
+  berekening: ColumnType<number | null, number, never>;
   /** Intern ID van de inkomensbesluitvormer. */
-  actor: ColumnType<string, string, never>;
-  tijdstip: ColumnType<Date, string, never>;
+  actor: ColumnType<string | null, string, never>;
+  tijdstip: ColumnType<Date | null, string, never>;
 }
 
 /** Wat een vastgesteld besluit van de draagkracht verbruikte (migratie 0098). Bedrag en herkomst nooit loggen. */
@@ -1605,10 +1607,14 @@ export interface VernietigingsoordeelTabel {
  */
 export interface VernietigingsverklaringTabel {
   zaak: string;
+  /** wmo, inkomen (migratie 0114) */
+  domein: ColumnType<string, string, never>;
   /** Het nummer van de categorie, de omschrijving, de termijn en de grondslag zoals ze golden. */
   categorie: string;
   omschrijving: string;
-  bewaartermijn_jaren: number;
+  /** In jaren of in weken, nooit allebei (migratie 0114). */
+  bewaartermijn_jaren: number | null;
+  bewaartermijn_weken: ColumnType<number | null, number | null | undefined, never>;
   grondslag: string;
   laatste_wijziging: string;
   vroegste_dag: string;

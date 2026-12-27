@@ -132,6 +132,7 @@ describe('R-036 vernietigen: alleen met een akkoord dat nog geldt', () => {
 describe('R-036 de verklaring van vernietiging', () => {
   const verklaring = verklaringVoor({
     zaak: 'M-1',
+    domein: 'wmo',
     bewaring: M1,
     akkoordDoor: 'TL-1',
     akkoordOp: '2042-02-17T09:00:00.000Z',
@@ -144,9 +145,11 @@ describe('R-036 de verklaring van vernietiging', () => {
   it('noemt de categorie, de grondslag, de laatste wijziging, de vroegste dag, het akkoord en het aantal (GC-186)', () => {
     expect(verklaring).toEqual({
       zaak: 'M-1',
+      domein: 'wmo',
       categorie: '8.1.1',
       omschrijving: 'Wmo-voorziening verstrekt',
       bewaartermijnJaren: 15,
+      bewaartermijnWeken: null,
       grondslag: 'Wmo 2015 art. 5.3.4',
       laatsteWijziging: '2027-02-15',
       vroegsteDag: '2042-02-15',
@@ -163,6 +166,6 @@ describe('R-036 de verklaring van vernietiging', () => {
 
   it('heeft alleen de vaste velden: geen naam, geen BSN, geen adres en geen tekst uit de zaak (GC-186)', () => {
     expect(Object.keys(verklaring).sort()).toEqual([...VERKLARING_VELDEN].sort());
-    expect(VERKLARING_VELDEN).toHaveLength(15);
+    expect(VERKLARING_VELDEN).toHaveLength(17);
   });
 });

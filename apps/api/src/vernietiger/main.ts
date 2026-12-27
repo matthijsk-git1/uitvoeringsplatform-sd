@@ -2,18 +2,22 @@ import { ObjectWachtrij } from '../archief/adapters/database/object-wachtrij.js'
 import { VernietigOpslag } from '../archief/adapters/database/vernietig-opslag.js';
 import { DatabaseRegisterbron } from '../archief/adapters/database/registerbron.js';
 import { ObjectRegisteropslag } from '../archief/adapters/objectopslag/registeropslag.js';
-import { ObjectenOpruimen } from '../archief/application/objecten-opruimen.js';
+import { ObjectenOpruimen, voegObjectenSamen } from '../archief/application/objecten-opruimen.js';
 import { Vernietigen } from '../archief/application/vernietigen.js';
+import { voegSamen } from '../archief/application/vernietigronde.js';
 import {
   RegisterKentMeer,
   RegisterVanAndereGemeente,
   Registreren,
 } from '../archief/application/vernietigingsregister.js';
+import type { VernietigendDomein } from '../archief/domain/vernietigen.js';
 import { leesVernietigerConfiguratie } from '../gemeente/configuratie.js';
 import { maakPostgresDatabase } from '../gemeente/gemeente-databases.js';
+import { InkomensVernietigOpslag } from '../inkomen/adapters/database/vernietig-opslag.js';
+import { InkomensdossiersVernietigen } from '../inkomen/application/vernietigen.js';
 import { nuAlsTijdstip } from '../klok.js';
 import { GEEN_GEMEENTE, log } from '../log/log.js';
-import { leesObjectopslagBeheer } from '../objectopslag/configuratie.js';
+import { inkomensbucketVan, leesObjectopslagBeheer } from '../objectopslag/configuratie.js';
 import { Objectvernietiger } from '../objectopslag/objectvernietiger.js';
 import { GEBRUIK, leesOpdracht, objectenregel, registerregel, verslagregels } from './opdracht.js';
 
@@ -24,6 +28,7 @@ import { GEBRUIK, leesOpdracht, objectenregel, registerregel, verslagregels } fr
 // zaken, met dezelfde toetsen. Er is geen peildatum: het commando
 // toetst altijd op de klok van nu. Alleen de database van de ene gemeente; het wachtwoord van een andere gemeente
 // hoeft er niet te zijn (`VERNIETIGER_<NAAM>_PASSWORD`). De API gebruikt deze rol nooit.
+// Dezelfde run doet ook de dossiers bijzondere bijstand (R-073 van inkomen; ADR-0041, aanvulling 2026-12-27), na de zaken van de Wmo.
 //
 // Eerst de database, dan de objectopslag (optie 4A): na de ronde in de database verwijdert het commando van elke
 // vernietigde zaak de inhoud van de documenten, met alle versies, met de sleutel beheer (`OBJECTOPSLAG_URL`,
@@ -70,12 +75,15 @@ function leesConfiguratieNamen(): string[] {
 }
 
 // Met `--voer-uit` eerst de sleutel van de objectopslag: ontbreekt hij, dan gebeurt er niets, ook niet in de database.
-let objectvernietiger: Objectvernietiger | undefined;
+let objectvernietigers: Readonly<Record<VernietigendDomein, Objectvernietiger>> | undefined;
 let registeropslag: ObjectRegisteropslag | undefined;
 if (opdracht.voerUit) {
   try {
     const beheer = leesObjectopslagBeheer(process.env);
-    objectvernietiger = new Objectvernietiger(beheer, gemeente);
+    objectvernietigers = {
+      wmo: new Objectvernietiger(beheer, gemeente),
+      inkomen: new Objectvernietiger(beheer, gemeente, inkomensbucketVan),
+    };
     registeropslag = new ObjectRegisteropslag(beheer, gemeente);
   } catch (fout) {
     log.fout(gemeente, 'de objectopslag is niet ingesteld; er is niets vernietigd', fout);
@@ -121,30 +129,47 @@ async function registerBegint(): Promise<boolean> {
   }
 }
 
+/** Elk domein in een eigen ronde. Breekt er een af, dan gaat de andere door: elke zaak heeft een eigen transactie, met een verklaring en een auditregel. */
+async function perDomein<V>(bericht: string, rondes: readonly (() => Promise<V>)[]): Promise<V[]> {
+  const verslagen: V[] = [];
+  for (const ronde of rondes) {
+    try {
+      verslagen.push(await ronde());
+    } catch (fout) {
+      log.fout(gemeente, bericht, fout);
+      process.exitCode = 1;
+    }
+  }
+  return verslagen;
+}
+
 async function vernietig(voerUit: boolean, zaken: readonly string[] | undefined): Promise<void> {
-  try {
-    const verslag = await new Vernietigen(new VernietigOpslag(databases), () => nuAlsTijdstip(), SYSTEEM).ronde(
-      gemeente,
-      { voerUit, zaken },
-    );
-    for (const regel of verslagregels(verslag)) log.info(gemeente, regel);
-  } catch (fout) {
-    // Elke zaak heeft een eigen transactie: wat al vernietigd is, heeft een verklaring en een auditregel.
-    log.fout(gemeente, 'vernietigen afgebroken', fout);
-    process.exitCode = 1;
+  const nu = () => nuAlsTijdstip();
+  const [eerste, ...rest] = await perDomein('vernietigen afgebroken', [
+    () => new Vernietigen(new VernietigOpslag(databases), nu, SYSTEEM).ronde(gemeente, { voerUit, zaken }),
+    () =>
+      new InkomensdossiersVernietigen(new InkomensVernietigOpslag(databases), nu, SYSTEEM).ronde(gemeente, {
+        voerUit,
+        zaken,
+      }),
+  ]);
+  if (eerste !== undefined) {
+    for (const regel of verslagregels(voegSamen([eerste, ...rest]))) log.info(gemeente, regel);
   }
   // Ook na een afgebroken ronde: wat een verklaring heeft, is in de database weg en hoort ook hier weg te gaan.
-  try {
-    const objecten = await new ObjectenOpruimen(new ObjectWachtrij(databases), () => nuAlsTijdstip()).ronde(
-      gemeente,
-      objectvernietiger,
-      { zaken },
-    );
-    log.info(gemeente, objectenregel(objecten));
-    if (objecten.mislukt.length > 0) process.exitCode = 1;
-  } catch (fout) {
-    log.fout(gemeente, 'objecten vernietigen afgebroken', fout);
-    process.exitCode = 1;
+  const objecten = await perDomein(
+    'objecten vernietigen afgebroken',
+    (['wmo', 'inkomen'] as const).map(
+      (domein) => () =>
+        new ObjectenOpruimen(new ObjectWachtrij(databases, domein), nu).ronde(gemeente, objectvernietigers?.[domein], {
+          zaken,
+        }),
+    ),
+  );
+  if (objecten.length > 0) {
+    const verslag = voegObjectenSamen(objecten);
+    log.info(gemeente, objectenregel(verslag));
+    if (verslag.mislukt.length > 0) process.exitCode = 1;
   }
   // Als laatste, ook na een fout hierboven: het register krijgt elke verklaring die er nu is.
   if (registreren === undefined) return;
@@ -158,7 +183,7 @@ async function vernietig(voerUit: boolean, zaken: readonly string[] | undefined)
 try {
   if (await registerBegint()) await vernietig(opdracht.voerUit, opdracht.zaken);
 } finally {
-  objectvernietiger?.sluit();
+  for (const opslag of Object.values(objectvernietigers ?? {})) opslag.sluit();
   registeropslag?.sluit();
   await db.destroy();
 }

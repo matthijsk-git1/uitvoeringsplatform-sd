@@ -18,7 +18,7 @@ export async function leesDraagkrachtperioden(
       join.onRef('v.persoon', '=', 'p.persoon').onRef('v.vanaf', '=', 'p.vanaf'),
     )
     .distinctOn('p.vanaf')
-    .select(['p.vanaf', 'p.tot_en_met', 'v.volgnummer', 'v.bedrag'])
+    .select(['p.vanaf', 'p.tot_en_met', 'v.volgnummer', 'v.bedrag', 'p.verbruikt_door_vernietigde'])
     .where('p.persoon', '=', persoon)
     .orderBy('p.vanaf')
     .orderBy('v.volgnummer', 'desc')
@@ -36,9 +36,14 @@ export async function leesDraagkrachtperioden(
     einde: kalenderdatum(p.tot_en_met),
     vaststelling: p.volgnummer,
     bedrag: centen(p.bedrag),
-    verbruik: verbruik
-      .filter((v) => v.vanaf === p.vanaf)
-      .map(({ aanvraag, bedrag, herkomst }) => ({ aanvraag, bedrag: centen(bedrag), herkomst })),
+    verbruik: [
+      ...(p.verbruikt_door_vernietigde === 0
+        ? []
+        : [{ aanvraag: null, bedrag: centen(p.verbruikt_door_vernietigde), herkomst: null }]),
+      ...verbruik
+        .filter((v) => v.vanaf === p.vanaf)
+        .map(({ aanvraag, bedrag, herkomst }) => ({ aanvraag, bedrag: centen(bedrag), herkomst })),
+    ],
   }));
 }
 

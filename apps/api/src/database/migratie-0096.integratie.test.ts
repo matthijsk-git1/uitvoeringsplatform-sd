@@ -181,7 +181,7 @@ describe('migratie 0096: een besluit over bijzondere bijstand voorbereiden', () 
     });
   });
 
-  it('alleen de rol van Inkomen leest en voegt toe; niemand wijzigt of verwijdert (ADR-0050)', async () => {
+  it('alleen de rol van Inkomen leest en voegt toe; niemand wijzigt, alleen de vernietiger verwijdert (ADR-0050)', async () => {
     const { rows } = await sql<{ recht: string }>`
       select r || ' ' || t || ' ' || p as recht from unnest(${sql.val([...DATABASEROLLEN])}::text[]) r,
         unnest(array['inkomensbesluitconcept', 'inkomensaanbieding']) t,
@@ -192,6 +192,8 @@ describe('migratie 0096: een besluit over bijzondere bijstand voorbereiden', () 
       'inkomen inkomensaanbieding SELECT',
       'inkomen inkomensbesluitconcept INSERT',
       'inkomen inkomensbesluitconcept SELECT',
+      'vernietiger inkomensaanbieding DELETE',
+      'vernietiger inkomensbesluitconcept DELETE',
     ]);
   });
 

@@ -155,7 +155,7 @@ describe('migratie 0093: een aanvraag bijzondere bijstand beoordelen', () => {
     });
   });
 
-  it('alleen Inkomen leest en voegt toe; niemand wijzigt of verwijdert', async () => {
+  it('alleen Inkomen leest en voegt toe; niemand wijzigt, alleen de vernietiger verwijdert', async () => {
     const { rows } = await sql<{ recht: string }>`
       select r || ' ' || t || ' ' || p as recht
       from unnest(${sql.val([...DATABASEROLLEN])}::text[]) r,
@@ -171,6 +171,12 @@ describe('migratie 0093: een aanvraag bijzondere bijstand beoordelen', () => {
       'inkomen inkomensmelding SELECT',
       'inkomen inkomensraadsbesluit INSERT',
       'inkomen inkomensraadsbesluit SELECT',
+      'vernietiger inkomensbeoordeling DELETE',
+      'vernietiger inkomensbeoordeling SELECT',
+      'vernietiger inkomensmelding DELETE',
+      'vernietiger inkomensmelding SELECT',
+      'vernietiger inkomensraadsbesluit DELETE',
+      'vernietiger inkomensraadsbesluit SELECT',
     ]);
   });
 

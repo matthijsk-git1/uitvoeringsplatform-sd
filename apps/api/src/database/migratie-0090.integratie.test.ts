@@ -119,7 +119,7 @@ describe('migratie 0090: een document bij een aanvraag bijzondere bijstand', () 
     });
   });
 
-  it('alleen de rol van Inkomen leest en voegt toe; niemand wijzigt of verwijdert', async () => {
+  it('alleen de rol van Inkomen leest en voegt toe; niemand wijzigt, alleen de vernietiger verwijdert', async () => {
     const { rows } = await sql<{ recht: string }>`
       select r || ' ' || p as recht
       from unnest(${sql.val([...DATABASEROLLEN])}::text[]) r,
@@ -127,7 +127,12 @@ describe('migratie 0090: een document bij een aanvraag bijzondere bijstand', () 
       where has_table_privilege(r || '_vlietdorp', 'inkomensdocument', p)
         or (p in ('SELECT', 'INSERT', 'UPDATE') and has_any_column_privilege(r || '_vlietdorp', 'inkomensdocument', p))
       order by 1`.execute(db);
-    expect(rows.map((r) => r.recht)).toEqual(['inkomen INSERT', 'inkomen SELECT']);
+    expect(rows.map((r) => r.recht)).toEqual([
+      'inkomen INSERT',
+      'inkomen SELECT',
+      'vernietiger DELETE',
+      'vernietiger SELECT',
+    ]);
   });
 
   it('up mag twee keer; down weigert zolang er een document is', async () => {

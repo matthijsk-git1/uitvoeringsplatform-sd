@@ -216,6 +216,8 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - [Q] Mogen oude versies van het concept van het verslag en van de conceptbeschikking, en werkaantekeningen,
     eerder weg dan de zaak (B-052 par. 1.4 en 1.5: concepten hoeven niet bewaard, opschonen mag)? Nu niet: ze gaan
     met de zaak mee (R-017, `besluit.md` BS-I6, GC-069). Privacy officer en archiefcollega.
+- Bijzondere bijstand: hetzelfde commando vernietigt ook dossiers van Inkomen, na de zaken van de Wmo (R-073 van inkomen; ADR-0041, aanvulling 2026-12-27). De verklaring noemt het domein, en een termijn in jaren of in
+  weken. Een fout in het ene domein houdt het andere niet tegen.
 - Golden cases: GC-184, GC-186 tot en met GC-191, GC-215, GC-216, GC-227 en GC-252.
 - Code: `apps/api/src/archief/domain/vernietigen.ts` (het besluit per zaak en de verklaring),
   `application/vernietigen.ts` (de ronde: per zaak een transactie, eerst de lock, dan opnieuw toetsen),

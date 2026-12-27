@@ -121,19 +121,18 @@ describe('de vragen (R-063)', () => {
     ]);
   });
 
-  it('wat de consulent tijdens het opslaan typt, blijft staan en is nog niet opgeslagen', async () => {
+  it('een antwoord dat de consulent tijdens het opslaan verandert, blijft staan', async () => {
     bff.routes[OPSLAAN] = ok({ ...legeBeoordeling, versie: 1, opgeslagenOp: '2027-02-16T14:05:00.000Z' });
     open('/beoordeling');
     await screen.findByRole('form', { name: VRAGEN });
     const wachtend = houdVast('PUT');
     klik('Beoordeling opslaan');
     await waitFor(() => expect(wachtend).toHaveLength(1));
-    vul(formulier(VRAGEN), 'Toelichting bij de kosten', 'Synthetisch: later getypt.');
+    kies(formulier(VRAGEN), /Doen de kosten zich voor/, 'Nee');
     wachtend[0]?.();
     expect(await screen.findByText('De beoordeling is opgeslagen als versie 1.')).toBeTruthy();
-    expect((formulier(VRAGEN).getByLabelText('Toelichting bij de kosten') as HTMLTextAreaElement).value).toBe(
-      'Synthetisch: later getypt.',
-    );
+    const vraag = within(formulier(VRAGEN).getByRole('group', { name: /Doen de kosten zich voor/ }));
+    expect((vraag.getByRole('radio', { name: 'Nee' }) as HTMLInputElement).checked).toBe(true);
   });
 
   it('een nee zonder toelichting: de fout staat bij die vraag, en er gaat niets weg', async () => {

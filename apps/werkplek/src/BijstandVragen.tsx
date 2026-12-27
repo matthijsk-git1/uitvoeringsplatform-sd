@@ -120,7 +120,7 @@ export function BijstandVragen({
     );
     if (!klaar) return;
     zetBasis({ versie: klaar.versie, antwoorden: klaar.antwoorden });
-    // Wat de consulent tijdens het opslaan typte, blijft staan en telt als nog niet opgeslagen.
+    // Een antwoord dat de consulent tijdens het opslaan veranderde, blijft staan en telt als nog niet opgeslagen.
     zetAntwoorden((nu) => (nu === antwoorden ? klaar.antwoorden : nu));
     onVastgelegd(klaar, `De beoordeling is opgeslagen als versie ${klaar.versie}.`);
   }

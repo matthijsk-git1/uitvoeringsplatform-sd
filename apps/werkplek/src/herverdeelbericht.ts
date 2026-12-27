@@ -16,6 +16,8 @@ interface Zaak {
   readonly gedaan: string;
   /** Hoe de lijst op dit scherm heet. */
   readonly lijst: string;
+  /** Wat er na afloop opnieuw is opgehaald, als dat geen lijst is. */
+  readonly bron?: string;
 }
 
 const HANDELING: Readonly<Record<string, string>> = {
@@ -31,7 +33,7 @@ const fout = (tekst: string): Bericht => ({ soort: 'fout', tekst });
  * dat (review PR #249, punt 1). `ligtBij` is bij wie de zaak nu ligt, of undefined als ze niet meer in de lijst staat.
  */
 export function berichtNaAfloop(
-  { woord, zaaknummer, gedaan, lijst }: Zaak,
+  { woord, zaaknummer, gedaan, lijst, bron = 'De lijst' }: Zaak,
   uitkomst: Exclude<Afloop, { soort: 'geannuleerd' }>,
   opgehaald: { readonly ligtBij: string | undefined } | undefined,
   namen: Pick<Teamnamen, 'consulent' | 'team'> | undefined,
@@ -56,25 +58,25 @@ export function berichtNaAfloop(
             ? 'het gekozen team bestaat niet meer. '
             : 'de gekozen consulent is geen consulent in dat team. ') +
           (opgehaald
-            ? 'De lijst is opnieuw opgehaald.'
-            : 'De lijst kon niet opnieuw worden opgehaald; wat er staat, kan verouderd zijn.'),
+            ? `${bron} is opnieuw opgehaald.`
+            : `${bron} kon niet opnieuw worden opgehaald; wat er staat, kan verouderd zijn.`),
       );
     case 'veranderd':
       // Besluit 11: de lijst was verouderd. Er is niets gewijzigd; de nieuwe lijst laat zien bij wie ze nu ligt.
       return fout(
         `${handeling} is niet gedaan: de ${woord} ligt intussen bij een andere consulent. ` +
           (opgehaald === undefined
-            ? 'De lijst kon niet opnieuw worden opgehaald; vernieuw de pagina voordat je het opnieuw probeert.'
+            ? `${bron} kon niet opnieuw worden opgehaald; vernieuw de pagina voordat je het opnieuw probeert.`
             : opgehaald.ligtBij === undefined
               ? `De ${woord} staat niet meer in ${lijst}.`
-              : `De lijst is opnieuw opgehaald. Huidige toewijzing: ${opgehaald.ligtBij}.`),
+              : `${bron} is opnieuw opgehaald. Huidige toewijzing: ${opgehaald.ligtBij}.`),
       );
     case 'onzeker':
       return fout(
         `Het is niet zeker of ${woord} ${zaaknummer} is ${gedaan}: er kwam geen duidelijk antwoord. ` +
           (opgehaald
-            ? 'De lijst is opnieuw opgehaald; kijk daar eerst voordat je het opnieuw probeert.'
-            : 'De lijst kon ook niet opnieuw worden opgehaald; vernieuw de pagina voordat je het opnieuw probeert.'),
+            ? `${bron} is opnieuw opgehaald; kijk daar eerst voordat je het opnieuw probeert.`
+            : `${bron} kon ook niet opnieuw worden opgehaald; vernieuw de pagina voordat je het opnieuw probeert.`),
       );
   }
 }

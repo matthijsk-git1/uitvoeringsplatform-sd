@@ -1,4 +1,5 @@
 import type { Page } from 'playwright';
+import { geslotenBijIvo } from '../../../apps/werkplek/src/voorbeelden/gesloten-dossier.ts';
 import { inkomensteamleider } from '../../../apps/werkplek/src/voorbeelden/ik.ts';
 import { naarIlona } from '../../../apps/werkplek/src/voorbeelden/inkomen-toegewezen.ts';
 import {
@@ -70,6 +71,18 @@ export const scherm: Scherm = {
       bff: { [TEAMS]: ok(inkomensteams) },
       handeling: (pagina) => pagina.getByRole('button', { name: 'Herverdelen aanvraag 2027-000012' }).click(),
       klaar: (pagina) => pagina.getByRole('form', { name: 'Aanvraag 2027-000012 herverdelen' }),
+    },
+    {
+      naam: 'gesloten-dossier',
+      beschrijving: 'Een gesloten dossier gevonden op zaaknummer, en aan een andere consulent geven',
+      adres: '/',
+      bff: { [TEAMS]: ok(inkomensteams), 'GET /api/inkomen/gesloten-dossiers/2027-000007': ok(geslotenBijIvo) },
+      async handeling(pagina) {
+        await pagina.getByLabel('Zaaknummer van het gesloten dossier').fill('2027-000007');
+        await pagina.getByRole('button', { name: 'Zoeken' }).click();
+        await pagina.getByRole('button', { name: 'Aan een ander geven' }).click();
+      },
+      klaar: (pagina) => pagina.getByRole('form', { name: 'Aanvraag 2027-000007 herverdelen' }),
     },
     {
       naam: 'zonder-werk',

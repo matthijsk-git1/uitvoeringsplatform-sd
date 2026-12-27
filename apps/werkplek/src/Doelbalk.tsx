@@ -255,6 +255,34 @@ export const DOELEN = {
       'Je bereidt het besluit over bijzondere bijstand voor (Participatiewet, art. 35 lid 1). Een ander stelt het vast.',
     audit: 'Openen, opslaan, aanbieden en versturen komen met dit doel in de audittrail, zonder bedrag of motivering.',
   },
+  // `GET /inkomen/aanvragen/:id/betaling`, het rekeningnummer en de vervangende betaling (rekeningnummer-wijzigen.ts). Nagekeken op 2026-12-27.
+  bijstandsrekening: {
+    code: 'bijstand beoordelen',
+    uitleg:
+      'Je ziet hoe het met de betaling van bijzondere bijstand staat, en legt een ander rekeningnummer vast (Algemene wet bestuursrecht, art. 4:87 en 4:89).',
+    audit: 'Openen en vastleggen komen met dit doel in de audittrail, zonder rekeningnummer.',
+  },
+  // `GET .../vervolg`, een gegeven vastleggen en een taak afhandelen (bijstand-vervolgen.ts), en `GET .../vervolgbesluit`, opslaan en aanbieden
+  // (vervolgbesluit-voorbereiden.ts) en de verzending (bijstandsbesluit-versturen.ts). Nagekeken op 2026-12-27.
+  bijstandsvervolg: {
+    code: 'bijstand beoordelen',
+    uitleg:
+      'Je ziet wat er na de toekenning van bijzondere bijstand bekend werd, en of er iets terug te vorderen is (Participatiewet, art. 35 lid 1 en art. 58).',
+    audit: 'Openen, vastleggen en afhandelen komen met dit doel in de audittrail, zonder bedragen of toelichting.',
+  },
+  bijstandsvervolgbesluit: {
+    code: 'bijstand beoordelen',
+    uitleg:
+      'Je bereidt een besluit over het terugvorderen van bijzondere bijstand voor (Participatiewet, art. 58). Een ander stelt het vast.',
+    audit: 'Openen, opslaan, aanbieden en versturen komen met dit doel in de audittrail, zonder bedrag of motivering.',
+  },
+  // `GET .../dossier` en sluiten (dossier-sluiten.ts). Nagekeken op 2026-12-27.
+  bijstandsdossier: {
+    code: 'bijstand beoordelen',
+    uitleg:
+      'Je ziet of het dossier dicht kan, en hoe lang de gemeente het bewaart (Participatiewet, art. 35 lid 1; Archiefwet).',
+    audit: 'Openen en sluiten komen met dit doel in de audittrail.',
+  },
   // `GET /inkomen/besluiten` en alles onder `/inkomen/besluiten/:id` (bijstandsbesluiten.ts). Nagekeken op 2026-12-26.
   bijstandsbesluitNemen: {
     code: 'inkomensbesluit nemen',
@@ -262,6 +290,15 @@ export const DOELEN = {
       'Je stelt besluiten over bijzondere bijstand vast die een consulent voorbereidde (Participatiewet, art. 35 lid 1).',
     audit:
       'Elk besluit dat je ziet komt met dit doel in de audittrail; een document ophalen, vaststellen en terugsturen ook.',
+  },
+  // `GET /inkomen/betalingen`, de aansluiting, vrijgeven, opnieuw laten aanbieden en buiten het systeem betaald (bijstand-betalen.ts), en alles onder
+  // `/inkomen/betaalstop` (betalen-hervatten.ts). Nagekeken op 2026-12-27. De grondslag volgt inkomen-doelen.ts: B-007 art. 4:87 en 4:89.
+  bijstandBetalen: {
+    code: 'bijstand betalen',
+    uitleg:
+      'Je geeft betalingen van bijzondere bijstand vrij (Algemene wet bestuursrecht, art. 4:87 en 4:89). Je ziet aan wie, niet waarvoor.',
+    audit:
+      'Elke betaling die je ziet komt met dit doel in de audittrail, zonder bedrag of rekeningnummer; alles wat je ermee doet ook. Van de aansluiting staat er alleen welke maand je bekeek.',
   },
   bijstandteam: {
     code: 'inkomen werk verdelen',

@@ -27,6 +27,7 @@ import {
 } from './eigen-aanvraag.js';
 import { auditregelVanMedewerker, type Inkomensmedewerker } from './inkomensmedewerker.js';
 import type { Inkomenswerkopslag, Inkomenswerktransacties } from './inkomenswerkopslag.js';
+import { bijstandszaakkopVan, type MetBijstandszaakkop } from './zaakkop.js';
 
 // R-069 Een ander rekeningnummer (docs/context/inkomen/regels.md; ADR-0049, aanvulling 2026-12-26; V-I23, V-I27). De consulent van de aanvraag legt vast wat de
 // inwoner doorgaf. Is de opdracht nog niet aangeboden, dan vervalt een vrijgave. Kwam de betaling terug, of weigerde het financiële systeem het nummer, dan
@@ -37,7 +38,10 @@ export const REKENING = 'inkomensrekening';
 const VASTLEGGEN = 'vastleggen';
 
 /** Wat de consulent over het betalen ziet. Elk veld erbij is een beslissing over privacy; het bedrag staat al bij het besluit. */
-export interface BetalingVoorDeConsulent {
+export interface BetalingVoorDeConsulent extends MetBijstandszaakkop {
+  readonly aanvraag: string;
+  /** Het zaaknummer (R-051 van wmo-melding). */
+  readonly zaaknummer: string;
   /** Welk rekeningnummer er nu geldt, niet het nummer zelf; voor `gezien` bij het vastleggen. */
   readonly rekening: number;
   /** Null zolang er geen betaalopdracht is. */
@@ -54,6 +58,9 @@ export interface BetalingVoorDeConsulent {
 }
 
 export const CONSULENTBETALING_VELDEN = [
+  'zaakkop',
+  'aanvraag',
+  'zaaknummer',
   'rekening',
   'stand',
   'weigerreden',
@@ -86,11 +93,10 @@ export class RekeningnummerWijzigen {
   ) {}
 
   inzien(consulent: Inkomensmedewerker, id: string): Promise<BetalingVoorDeConsulent> {
-    return leesBijEigenAanvraag(this.transacties, consulent, id, async (opslag) => {
-      const rekening = await geldende(opslag, id);
-      const opdracht = await opslag.laatsteBetaalopdracht(id);
-      await opslag.schrijfAudit(regel(consulent, 'raadplegen', `${id}/${rekening.volgnummer}`));
-      return this.#toon(rekening, opdracht);
+    return leesBijEigenAanvraag(this.transacties, consulent, id, async (opslag, aanvraag) => {
+      const gelezen = await this.#toon(opslag, consulent, aanvraag);
+      await opslag.schrijfAudit(regel(consulent, 'raadplegen', `${id}/${gelezen.rekening}`));
+      return gelezen;
     });
   }
 
@@ -163,7 +169,7 @@ export class RekeningnummerWijzigen {
           return { weigering: new InkomensinvoerGeweigerd('rekeningnummer niet veranderd') };
         }
         await werk(opslag, zaak, nummer);
-        return { klaar: this.#toon(await geldende(opslag, id), await opslag.laatsteBetaalopdracht(id)) };
+        return { klaar: await this.#toon(opslag, consulent, zaak.aanvraag) };
       },
     );
   }
@@ -185,15 +191,25 @@ export class RekeningnummerWijzigen {
     await opslag.schrijfAudit(regel(consulent, VASTLEGGEN, `${aanvraag.id}/${volgnummer}`));
   }
 
-  #toon(rekening: Betaalrekening, opdracht: Betaalopdracht | undefined): BetalingVoorDeConsulent {
+  async #toon(
+    opslag: Inkomenswerkopslag,
+    { gemeente }: Inkomensmedewerker,
+    aanvraag: EigenAanvraag,
+  ): Promise<BetalingVoorDeConsulent> {
+    const rekening = await geldende(opslag, aanvraag.id);
+    const opdracht = await opslag.laatsteBetaalopdracht(aanvraag.id);
     const { betaaldOp, toelichting } = opdracht?.afhandeling ?? {};
+    const vandaag = dagInNederland(this.nu());
     return {
+      zaakkop: await bijstandszaakkopVan(opslag, gemeente, aanvraag, vandaag),
+      aanvraag: aanvraag.id,
+      zaaknummer: aanvraag.zaaknummer,
       rekening: rekening.volgnummer,
       stand: opdracht ? betaalstandVan(opdracht) : null,
       weigerreden: opdracht?.weigerreden ?? null,
       afhandeling: betaaldOp === undefined || toelichting === undefined ? null : { betaaldOp, toelichting },
       uiterlijk: opdracht ? betalenUiterlijk(opdracht) : null,
-      dringend: opdracht !== undefined && isDringend(opdracht, dagInNederland(this.nu())),
+      dringend: opdracht !== undefined && isDringend(opdracht, vandaag),
       mogelijk: rekeningVervolg(opdracht),
     };
   }

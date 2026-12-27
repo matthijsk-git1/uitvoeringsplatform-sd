@@ -2,7 +2,6 @@ import { Button } from '@nl-design-system-candidate/button-react';
 import '@nl-design-system-candidate/button-css/button.css';
 import { Link } from '@nl-design-system-candidate/link-react/css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
-import { toonBedrag } from '@uitvoeringsplatform/design-system/bedrag';
 import { Bevestiging } from '@uitvoeringsplatform/design-system/bevestiging';
 import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
 import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
@@ -23,6 +22,7 @@ import { EerstLatenReageren } from './BijstandBesluitVoorbereiden';
 import { Documentenlijst } from './BijstandDocumentenlijst';
 import { useBijstandshandeling } from './Bijstandhandeling';
 import { Bijstandsbrief } from './Bijstandsbrief';
+import { Vervolgverschil } from './BijstandVervolgverschil';
 import { VRAAG } from './BijstandVragen';
 import { useFocusNa } from './focus-na';
 import { hoofdletter } from './Jeugdhandeling';
@@ -211,34 +211,7 @@ function NaDeToekenning({ vervolg: v }: { vervolg: NonNullable<BijstandsbesluitT
           ))}
         </ul>
       </Kaart>
-      <Kaart variant="overzicht" titel="Wat er terug te vorderen is">
-        <dl className="uitvoeringsplatform-gegevens">
-          <dt>Eigen bijdrage bij de toekenning</dt>
-          <dd>{toonBedrag(v.eigenBijdrageToen)}</dd>
-          <dt>Eigen bijdrage nu</dt>
-          <dd>{toonBedrag(v.eigenBijdrageNu)}</dd>
-          <dt>Toegekende bijstand</dt>
-          <dd>{toonBedrag(v.toegekend)}</dd>
-          <dt>Bijstand bij de eigen bijdrage van nu</dt>
-          <dd>{toonBedrag(v.bijstandNu)}</dd>
-          <dt>Verschil</dt>
-          <dd>{toonBedrag(v.verschil)}</dd>
-          <dt>Teruggekregen door de inwoner</dt>
-          <dd>{toonBedrag(v.teruggekregen)}</dd>
-          {v.eerderBesloten > 0 && (
-            <>
-              <dt>Daarover is al eerder besloten</dt>
-              <dd>{toonBedrag(v.eerderBesloten)}</dd>
-            </>
-          )}
-          <dt>Hoogstens terug te vorderen</dt>
-          <dd>{toonBedrag(v.hoogstens)}</dd>
-        </dl>
-        <p className="uitvoeringsplatform-uitleg">
-          Terugvorderen kan tot het verschil, en nooit meer dan de inwoner terugkreeg. De gemeente kan er om dringende
-          redenen ook geheel of deels van afzien (Participatiewet, art. 58).
-        </p>
-      </Kaart>
+      <Vervolgverschil vervolg={v} />
     </>
   );
 }

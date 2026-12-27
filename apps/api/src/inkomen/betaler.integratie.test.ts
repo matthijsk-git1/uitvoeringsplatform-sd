@@ -14,11 +14,13 @@ import { leesBeheerConfiguratie, leesBetalerConfiguratie, leesInkomenConfigurati
 import { GemeenteDatabases } from '../gemeente/gemeente-databases.js';
 import { type GemeenteId, parseGemeente } from '../gemeente/gemeente.js';
 import { dagInNederland } from '../kalender/domain/dag-in-nederland.js';
+import { kalenderdatum } from '../kalender/domain/kalenderdatum.js';
 import {
   haalBetaalopdrachtWeg,
   zetBetaalopdrachtKlaar,
   zetToekenningBekend,
   zetBijstandsaanvraagKlaar,
+  zetEigenBijdrage,
 } from '../testhulp/inkomen.testhulp.js';
 import { beheerdatabase } from '../testhulp/jeugd.testhulp.js';
 import { BetalerOpslag } from './adapters/database/betaler-opslag.js';
@@ -83,6 +85,7 @@ beforeEach(async () => {
   nu = '2027-03-03T10:00:00.000Z';
   kenmerk = await beheer.transaction().execute(async (trx) => {
     ({ aanvraag } = await zetBijstandsaanvraagKlaar(trx, randomUUID()));
+    await zetEigenBijdrage(trx, aanvraag);
     return zetBetaalopdrachtKlaar(trx, aanvraag);
   });
 });
@@ -277,7 +280,9 @@ describe('een vervangende opdracht (ADR-0049, aanvulling 2026-12-26)', () => {
     expect(pogingen.find((p) => p.status === 'rejected')?.reason).toEqual(
       new InkomensstandPastNiet('niets te vervangen'),
     );
-    const nieuw = (await betalen.lijst(UDO)).find((b) => b.rekeningnummer === ANDER_NUMMER && b.kenmerk !== kenmerk);
+    const nieuw = (await betalen.lijst(UDO)).betalingen.find(
+      (b) => b.rekeningnummer === ANDER_NUMMER && b.kenmerk !== kenmerk,
+    );
     if (nieuw === undefined) throw new Error('De vervangende opdracht staat niet in de lijst');
     // Zonder vrijgave gaat er niets; Ivo en Ines geven haar niet vrij.
     await rondes(1);
@@ -312,7 +317,9 @@ describe('een vervangende opdracht (ADR-0049, aanvulling 2026-12-26)', () => {
   it('V-I29 geweigerd zonder reden: vijf keer tegelijk afhandelen is één keer, en daarna gaat er niets meer weg', async () => {
     await metGedrag('weigeren zonder reden');
     await rondes(1);
-    expect(await betalen.lijst(UDO)).toContainEqual(expect.objectContaining({ kenmerk, afTeHandelen: true }));
+    expect((await betalen.lijst(UDO)).betalingen).toContainEqual(
+      expect.objectContaining({ kenmerk, afTeHandelen: true }),
+    );
     const invoer = { betaaldOp: dagInNederland(nu), toelichting: 'Spoedbetaling via de kas.' };
     const legVast = () => betalen.legBuitenHetSysteemBetaaldVast(UDO, kenmerk, invoer);
     const pogingen = await Promise.allSettled(Array.from({ length: 5 }, legVast));
@@ -320,7 +327,7 @@ describe('een vervangende opdracht (ADR-0049, aanvulling 2026-12-26)', () => {
     expect(pogingen.find((p) => p.status === 'rejected')?.reason).toEqual(
       new InkomensstandPastNiet('betaling niet af te handelen'),
     );
-    expect((await betalen.lijst(UDO)).map((b) => b.kenmerk)).not.toContain(kenmerk);
+    expect((await betalen.lijst(UDO)).betalingen.map((b) => b.kenmerk)).not.toContain(kenmerk);
     expect(await rekening.inzien(IVO, aanvraag)).toMatchObject({
       stand: 'buiten het systeem betaald',
       afhandeling: invoer,
@@ -328,6 +335,39 @@ describe('een vervangende opdracht (ADR-0049, aanvulling 2026-12-26)', () => {
     });
     await rondes(1);
     expect(await bijHetSysteem()).toEqual([[null, 'geweigerd']]);
+  });
+
+  it('de aansluiting telt per dag wat het financiële systeem zei, en een vervallen vrijgave niet (F4)', async () => {
+    // Een maand waarin geen andere test iets doet.
+    nu = '2031-05-06T10:00:00.000Z';
+    const EEN = { aantal: 1, totaal: 19_600 };
+    const NIETS = { aantal: 0, totaal: 0 };
+    const mei = () => betalen.aansluiting(UDO, kalenderdatum('2031-05-01'));
+    await metGedrag('terugboeken');
+    await rondes(1);
+    later(86_400);
+    await rondes(2);
+    expect(await mei()).toEqual({
+      maand: '2031-05-01',
+      nogBezig: true,
+      dagen: [
+        { dag: '2031-05-06', vrijgegeven: NIETS, aangenomen: EEN, uitgevoerd: NIETS, teruggeboekt: NIETS },
+        { dag: '2031-05-07', vrijgegeven: NIETS, aangenomen: NIETS, uitgevoerd: EEN, teruggeboekt: EEN },
+      ],
+      totaal: { vrijgegeven: NIETS, aangenomen: EEN, uitgevoerd: EEN, teruggeboekt: EEN },
+      verschil: [],
+      buitenHetSysteem: NIETS,
+    });
+
+    await rekening.vervang(IVO, aanvraag, { gezien: 1, rekeningnummer: ANDER_NUMMER });
+    const nieuw = (await betalen.lijst(UDO)).betalingen.find((b) => b.rekeningnummer === ANDER_NUMMER);
+    await betalen.geefVrij(UDO, nieuw?.kenmerk ?? '', 1);
+    expect(await mei()).toMatchObject({
+      totaal: { vrijgegeven: EEN, aangenomen: EEN },
+      verschil: [{ stand: 'vrijgegeven', ...EEN }],
+    });
+    await rekening.wijzig(IVO, aanvraag, { gezien: 2, rekeningnummer: 'NL91ABNA0417164300' });
+    expect(await mei()).toMatchObject({ totaal: { vrijgegeven: NIETS, aangenomen: EEN }, verschil: [] });
   });
 
   it('een ander nummer tijdens een ronde: het geld gaat naar het oude, of er is niets aangeboden', async () => {
@@ -418,7 +458,9 @@ describe('na een herstel uit een back-up (ADR-0049, V-I10; het herstel zelf in s
       const { aanvraag: opnieuw } = await zetBijstandsaanvraagKlaar(trx, randomUUID());
       return zetBetaalopdrachtKlaar(trx, opnieuw, { vrijgegeven: false });
     });
-    expect((await betalen.lijst(UDO)).find((b) => b.kenmerk === tweede)).toMatchObject({ eerderBetaald: true });
+    expect((await betalen.lijst(UDO)).betalingen.find((b) => b.kenmerk === tweede)).toMatchObject({
+      eerderBetaald: true,
+    });
     await beheer.transaction().execute((trx) => haalBetaalopdrachtWeg(trx, tweede));
     await gaAllesNa();
     await hervatten.hervat(UDO, STOP);
@@ -463,5 +505,51 @@ describe('na een herstel uit een back-up (ADR-0049, V-I10; het herstel zelf in s
     await hervatten.hervat(UDO, STOP);
     await ronde();
     expect(await ontvangen()).toHaveLength(1);
+  });
+
+  it('de aansluiting telt een gevonden betaling één keer mee, ook als haar aanvraag er niet meer is (F4)', async () => {
+    // Een maand waarin geen andere test iets doet.
+    nu = '2031-07-03T10:00:00.000Z';
+    const zonderAanvraag = randomUUID().replaceAll('-', '');
+    await legStil({ journaal_bekend: false });
+    await beheer.transaction().execute((trx) => haalBetaalopdrachtWeg(trx, kenmerk));
+    await beheer.insertInto('betaallijst').values({ stop: STOP, tijdstip: nu }).execute();
+    const gevonden = { stop: STOP, naam: 'Nora Synthetisch', rekeningnummer: 'NL91ABNA0417164300', reden: null };
+    await beheer
+      .insertInto('gevonden_betaling')
+      .values([
+        { ...gevonden, kenmerk, bedrag: 19_600, ontvangen_op: nu, standen: ['aangenomen', 'uitgevoerd'] },
+        {
+          ...gevonden,
+          kenmerk: zonderAanvraag,
+          bedrag: 5_000,
+          ontvangen_op: nu,
+          standen: ['uitgevoerd', 'teruggeboekt'],
+        },
+      ])
+      .execute();
+    const NIETS = { aantal: 0, totaal: 0 };
+    const juli = {
+      vrijgegeven: NIETS,
+      aangenomen: { aantal: 1, totaal: 19_600 },
+      uitgevoerd: { aantal: 2, totaal: 24_600 },
+      teruggeboekt: { aantal: 1, totaal: 5_000 },
+    };
+    const klopt = async () =>
+      expect(await betalen.aansluiting(UDO, kalenderdatum('2031-07-01'))).toMatchObject({
+        dagen: [{ dag: '2031-07-03', ...juli }],
+        totaal: juli,
+        verschil: [],
+      });
+    await klopt();
+    const { zaaknummer } = await beheer
+      .selectFrom('inkomensaanvraag')
+      .select('zaaknummer')
+      .where('id', '=', aanvraag)
+      .executeTakeFirstOrThrow();
+    await hervatten.koppel(UDO, STOP, zonderAanvraag, null);
+    await hervatten.koppel(UDO, STOP, kenmerk, zaaknummer);
+    await klopt();
+    expect(await betalen.aansluiting(UDO, kalenderdatum('2031-08-01'))).toMatchObject({ dagen: [] });
   });
 });

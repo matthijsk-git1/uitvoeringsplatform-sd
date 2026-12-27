@@ -8,6 +8,8 @@
   iets even bezet is en `GET /gereed`.
 - Bijgewerkt: 2026-12-10, met stap 8 (fase B): de aanvraag en het besluit, onder "De andere schermen". Dat deel is
   niet doorlopen met `pnpm lokaal`; de teksten komen uit de schermen en het schermenboek. Zie "Wat niet nagelopen is".
+- Bijgewerkt: 2026-12-27, met bijzondere bijstand, onder "De andere schermen". Doorlopen in een proefomgeving met de klok op
+  2027; zie "Wat niet nagelopen is".
 - Doorlopen op 2026-12-06 met `pnpm lokaal` in de cloudomgeving, met Playwright (Chromium) als browser: alles onder
   "Het verhaal in Vlietdorp" en "De andere schermen", tenzij er "niet doorlopen" bij staat. Zie "Wat niet nagelopen
   is".
@@ -48,7 +50,7 @@ gegevens van echte mensen.
 | `imke` | inkomensteamleider | Teamleider van Team Inkomen, waar aanvragen voor bijzondere bijstand uit het portaal komen. Ziet geen inwoner en geen bedrag |
 | `ivo`, `ilona` | inkomensconsulent | Consulent in Team Inkomen; zien een aanvraag pas als Imke haar toewijst |
 | `ines` | inkomensbesluitvormer | Stelt een besluit over bijzondere bijstand vast dat Ivo of Ilona aanbood, of stuurt het terug. Werkt voor de hele gemeente, zonder team (ADR-0050) |
-| `udo` | uitkeringsadministrateur | Werkt voor de hele gemeente, zonder team (ADR-0050); nog zonder scherm |
+| `udo` | uitkeringsadministrateur | Betaalt een toegekend bedrag uit en houdt een betaling tegen. Werkt voor de hele gemeente, zonder team (ADR-0050). Ziet het bedrag en het rekeningnummer, geen beoordeling |
 | `kees` | inwoner | Kees de Hoop, een gefingeerde persoon uit de testset van RvIG (B-030). Test-BSN `999990329`, in de gesimuleerde BRP en de realm |
 | `marieke` | inwoner | Marieke Zaal, uit dezelfde testset. Test-BSN `999995236` |
 
@@ -289,6 +291,48 @@ gemeente het kind kent.
 `jeugdhulp-aanvragen.feature`. `pnpm controle:omgeving` draait haar, zodra Matthijs haar heeft goedgekeurd. Wat ze bewijst, staat in het
 [bewijsrapport](../reviews/2026-12-22-bewijsrapport-jeugd.md).
 
+### Bijzondere bijstand voor de eigen bijdrage bij rechtsbijstand (portaal en werkplek)
+
+Van aanvraag tot betaling, een terugvordering en een gesloten dossier (R-060 tot en met R-072 in `docs/context/inkomen/regels.md`; ADR-0047 tot en
+met ADR-0050). **Kan pas vanaf 1 januari 2027:** de landelijke bedragen en het beleid van Vlietdorp gelden vanaf die dag. Eerder zegt het portaal dat
+aanvragen niet kan. De bedragen hieronder gelden voor een aanvraag in de eerste helft van 2027. Er gaat geen geld ergens heen: het financiële systeem
+is nagebootst.
+
+1. Log in het portaal in als `kees` en kies bij Mijn zaken **Bijzondere bijstand aanvragen**. Vul in: woont alleen, inkomen `1.448,05`, vermogen niet
+   boven de grens, rekeningnummer `NL91 ABNA 0417 1643 00` (een openbaar voorbeeldnummer), en zet het vakje voor berichten via het portaal aan. De
+   bevestiging noemt de uiterste beslisdatum: acht weken later, of de eerstvolgende werkdag.
+2. **Bekijk uw aanvraag** en stuur bij **Kies het besluit** een eigen, verzonnen PDF mee: het besluit van de Raad voor Rechtsbijstand.
+3. Log in de werkplek in als `imke`. De aanvraag staat in de teamwerkvoorraad, zonder inwoner en zonder bedrag. Wijs haar toe aan Ivo.
+4. Log in als `ivo` en kies **Oppakken**. Bij **Beoordeling** neemt hij het besluit van de Raad over: eigen bijdrage `196`, gewone toevoeging, verlaging
+   toegepast. Daarna beantwoordt hij de vragen in hun vaste volgorde, drie keer ja met een toelichting, en slaat op.
+5. **Berekening**, **Rekenen**: het inkomen ligt niet boven de vrijgestelde 120% van de norm, dus Kees draagt niets zelf. Voorstel: € 196,00 toekennen. Leg de
+   berekening vast.
+6. **Besluit**: schrijf de motivering en kies **Ter vaststelling aanbieden**. Ivo kan het zelf niet vaststellen.
+7. Log in als `ines`. Onder **Besluiten** opent ze de aanvraag en kiest **Vaststellen en bekendmaken**. Kees ziet de brief meteen in het portaal, met
+   de laatste dag voor bezwaar. Bij Ivo zijn de beoordeling en de berekening daarna alleen nog te lezen.
+8. Log in als `udo`. Onder **Betalingen** staat € 196,00 klaar, met de dag waarop er uiterlijk betaald moet zijn. Kies **Vrijgeven**. Een halve minuut later staat
+   de betaling op betaald. **Aansluiting** vergelijkt wat het platform vrijgaf met wat het financiële systeem betaalde.
+
+Na het besluit verandert er iets:
+
+9. `ivo`, op dezelfde aanvraag: **Na het besluit**, **Iets vastleggen**. Eerst **De Raad nam een nieuw besluit**, met een eigen bijdrage van `148`. Daarna
+   **De inwoner kreeg geld terug**: `48`, van de Raad. Het scherm rekent uit dat er hoogstens € 48,00 terug te vorderen is.
+10. **Besluit voorbereiden**, **De gemeente vordert terug**, `48`, een motivering, en aanbieden. `ines` stelt het vast. Kees ziet beide besluiten naast elkaar.
+11. `ivo`, tabblad **Dossier**: er staat niets meer open. Na **Dossier sluiten** staan er categorie 8.1, tien jaar en de vroegste dag van vernietigen. Er
+    is teruggevorderd, en het systeem weet niet of Kees betaalde: het dossier blijft daarom ook na die dag staan.
+12. Het dossier staat niet meer in de werkvoorraad. **Gesloten dossier zoeken** vindt het op zaaknummer. `imke` vindt het onder haar teamwerkvoorraad ook,
+    ziet alleen bij wie het ligt, en geeft het aan Ilona.
+13. `ilona` zoekt het op, pakt het op en legt bij **Na het besluit** vast dat de toevoeging is ingetrokken. Het dossier is daarmee vanzelf weer open: het
+    tabblad **Dossier** zegt dat sluiten nog niet kan, en waarom.
+
+Log in als `fatima` (Wmo) en open het adres van de aanvraag: "niet gevonden". Elke poging staat in de audit.
+
+**Wat dit niet laat zien.** Of een inwoner een teruggevorderd bedrag betaalt. Een dossier bijzondere bijstand vernietigen kan nog niet. En de inhoud is
+nog niet bevestigd door een jurist en een uitkeringsadministrateur: dat moet vóór gebruik met echte gegevens. De punten staan in
+`docs/context/inkomen/open-vragen.md`.
+
+**Zonder klikken.** Een deel van de route staat in de specificaties `tests/specificaties/bijzondere-bijstand*.feature`.
+
 ### Bewaren en vernietigen (werkplek, portaal en de opdrachtregel)
 
 Na de bekendmaking hierboven is de zaak van Kees afgerond met een toekenning. Daarmee heeft ze een categorie uit het
@@ -461,6 +505,9 @@ Op een database waarin Kees al eerder meldde (een volume van een vorige `pnpm lo
   postgres en objectopslag.
 - **Jeugdhulp aanvragen voor een kind** (toegevoegd op 2026-12-22) is niet met de hand doorlopen. De route loopt als specificatie via de API, en vijf
   scenario's ook via de browser, tegen een nagebootste Keycloak en mailserver.
+- **Bijzondere bijstand** (toegevoegd op 2026-12-27) is van stap 1 tot en met 13 doorlopen in Chromium met Playwright, tegen de echte API, de BFF's en postgres.
+  Niet met `pnpm lokaal`, want de regels gelden pas vanaf 2027: de klok stond vooruit, tussen februari en mei 2027, en Keycloak en de objectopslag waren
+  nagebootst. Alleen de database liep op de echte datum. Vanaf 1 januari 2027 kan het met `pnpm lokaal`. Dat is nog niet gedaan.
 - **Doorlopen op 2026-12-06**, tegen `main` op `12f6bd4`: `pnpm lokaal` in de cloudomgeving (met een zelf gestarte
   `dockerd`; de images kwamen zonder "429 Too Many Requests"), en de stappen in een Chromium die Playwright bestuurde,
   met een script per hoofdstuk (niet in de repository). Gedaan: het hele verhaal in Vlietdorp, de 422 bij toewijzen

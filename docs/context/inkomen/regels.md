@@ -284,7 +284,8 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
 - Regel:
   - Een bekendgemaakte toekenning geeft precies één betaalopdracht, met een uniek kenmerk van hoogstens 35 tekens. Een afwijzing geeft er geen.
   - Een derde persoon geeft de opdracht vrij: niet de voorbereider en niet de besluitvormer van dat besluit. Dat geldt bij elk bedrag. Vrijgeven kan voor
-    een hele run tegelijk [P] (F1).
+    een hele run tegelijk [P] (F1). De werkplek neemt daarin geen betaling mee van wie zelf aan het besluit werkte, en geen betaling naar een rekeningnummer waar na een herstel al een betaling zonder
+    besluit naartoe ging: die geeft de administrateur los vrij, na het uitzoeken [P].
   - Standen: `klaargezet`, `vrijgegeven`, `aangenomen`, `uitgevoerd`, `geweigerd`, `onbekend` en `teruggeboekt`. `uitgevoerd` is er pas na een bevestigde
     afschrijving, niet na een ontvangstmelding [P] (F2). Een opdracht die is aangeboden en nog geen antwoord heeft, is `onbekend`: het systeem legt de poging vast vóór het aanbieden, en kan
     niet zien of het antwoord nog komt [P] (ADR-0049).
@@ -309,7 +310,13 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - De rekening staat op naam van de inwoner. Betalen aan de advocaat zit niet in deze route.
   - Wijzigt het rekeningnummer na de toekenning, dan vervalt een vrijgave die nog niet is aangeboden. De consulent van de aanvraag legt het nieuwe nummer vast. Na de eerste poging kan dat niet meer.
   - Een vervangende opdracht gaat nooit naar een nummer dat bij deze aanvraag al is geweigerd. Na een teruggave mag het hetzelfde nummer zijn [P] (ADR-0049).
-  - De aansluiting toont aantal en totaal per dag en per run, met een maandtotaal voor het grootboek. Terugboekingen staan apart [P] (F4).
+  - De aansluiting toont aantal en totaal per dag, met een maandtotaal voor het grootboek: vrijgegeven, aangenomen, uitgevoerd, en teruggeboekt apart [P] (F4). Een run is er niet: het systeem biedt elke betaling los
+    aan, dus de dag is de kleinste eenheid.
+    - Een dag is de dag waarop dit systeem iets vastlegde of van het financiële systeem hoorde, niet de boekdatum van de bank [P].
+    - Van wat in een maand is vrijgegeven en nu niet is uitgevoerd, staat per stand hoeveel het is. Dat is het verschil dat een mens moet kunnen uitleggen [P].
+    - Wat buiten het systeem is betaald, staat apart en telt niet mee: daar is geen bewijs van uit het financiële systeem [P] (F8).
+    - Was de hele database weg, dan telt een betaling die uit het financiële systeem terugkwam één keer mee, ook als haar aanvraag er niet meer is [P]. Haar dag is de dag waarop het betaalproces de
+      lijst las.
 - Open vragen: F2, F3, F4, F5 (de uitgave van 2027 nalezen), F6 en F7.
 - Concept-cases: V-I1, V-I8, V-I9, V-I10, V-I11, V-I12, V-I20, V-I21, V-I23, V-I27, V-I29.
 

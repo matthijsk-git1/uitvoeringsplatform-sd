@@ -1338,6 +1338,10 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Werkvoorraad bijzondere bijstand, De stand van het besluit: teruggestuurd, wacht op vaststellen, en bekendgemaakt onderaan, met op wie elke aanvraag wacht](werkplek/bijstand-werkvoorraad--besluiten.png)
 
+#### Een gesloten dossier gevonden op zaaknummer, onder de lijst
+
+![Werkvoorraad bijzondere bijstand, Een gesloten dossier gevonden op zaaknummer, onder de lijst](werkplek/bijstand-werkvoorraad--gesloten-dossier.png)
+
 #### Er is geen aanvraag aan jou toegewezen
 
 ![Werkvoorraad bijzondere bijstand, Er is geen aanvraag aan jou toegewezen](werkplek/bijstand-werkvoorraad--leeg.png)
@@ -1384,6 +1388,24 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Aanvraag bijzondere bijstand, De aanvraag is niet op te halen](werkplek/bijstand-aanvraag--niet-opgehaald.png)
 
+### Betaling bij een aanvraag
+
+#### De betaling is vrijgegeven; een ander rekeningnummer laat dat vervallen
+
+![Betaling bij een aanvraag, De betaling is vrijgegeven; een ander rekeningnummer laat dat vervallen](werkplek/bijstand-betaling--vrijgegeven.png)
+
+#### Het geld kwam terug, en het ingevulde rekeningnummer klopt niet
+
+![Betaling bij een aanvraag, Het geld kwam terug, en het ingevulde rekeningnummer klopt niet](werkplek/bijstand-betaling--teruggeboekt.png)
+
+#### Er staat een nieuwe betaling klaar
+
+![Betaling bij een aanvraag, Er staat een nieuwe betaling klaar](werkplek/bijstand-betaling--vervangen.png)
+
+#### De gemeente betaalde op een andere manier: wanneer en hoe
+
+![Betaling bij een aanvraag, De gemeente betaalde op een andere manier: wanneer en hoe](werkplek/bijstand-betaling--buiten-het-systeem.png)
+
 ### Teamwerkvoorraad bijzondere bijstand
 
 #### Eén team: 2027-000012 in behandeling bij Ivo, 2027-000007 nog niet toegewezen
@@ -1402,6 +1424,10 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Teamwerkvoorraad bijzondere bijstand, Het formulier onder 2027-000012: met een reden, zonder de keuze voor een ander team](werkplek/bijstand-team--herverdelen.png)
 
+#### Een gesloten dossier gevonden op zaaknummer, en aan een andere consulent geven
+
+![Teamwerkvoorraad bijzondere bijstand, Een gesloten dossier gevonden op zaaknummer, en aan een andere consulent geven](werkplek/bijstand-team--gesloten-dossier.png)
+
 #### Er liggen geen aanvragen bij het team
 
 ![Teamwerkvoorraad bijzondere bijstand, Er liggen geen aanvragen bij het team](werkplek/bijstand-team--zonder-werk.png)
@@ -1409,6 +1435,16 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 #### Van geen team van Inkomen teamleider
 
 ![Teamwerkvoorraad bijzondere bijstand, Van geen team van Inkomen teamleider](werkplek/bijstand-team--geen-team.png)
+
+### Aansluiting bijzondere bijstand
+
+#### Per dag en over de maand, waar het verschil zit, en wat er buiten het systeem is betaald
+
+![Aansluiting bijzondere bijstand, Per dag en over de maand, waar het verschil zit, en wat er buiten het systeem is betaald](werkplek/bijstand-aansluiting--gevuld.png)
+
+#### Een maand waarin niets is betaald
+
+![Aansluiting bijzondere bijstand, Een maand waarin niets is betaald](werkplek/bijstand-aansluiting--leeg.png)
 
 ### Bijzondere bijstand beoordelen
 
@@ -1427,6 +1463,10 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 #### Elke vraag is ja: door naar de berekening
 
 ![Bijzondere bijstand beoordelen, Elke vraag is ja: door naar de berekening](werkplek/bijstand-beoordeling--klaar.png)
+
+#### Het besluit is vastgesteld: de antwoorden zijn alleen nog te lezen
+
+![Bijzondere bijstand beoordelen, Het besluit is vastgesteld: de antwoorden zijn alleen nog te lezen](werkplek/bijstand-beoordeling--vastgesteld.png)
 
 #### Een nee bij de tweede vraag: een voorstel om af te wijzen, en de vraag erna staat er niet
 
@@ -1502,6 +1542,10 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Bijzondere bijstand berekenen, De berekening is vastgelegd, met de gebruikte regels en bedragen open](werkplek/bijstand-berekening--vastgelegd.png)
 
+#### Het besluit is vastgesteld: de berekening is er alleen nog om na te kijken
+
+![Bijzondere bijstand berekenen, Het besluit is vastgesteld: de berekening is er alleen nog om na te kijken](werkplek/bijstand-berekening--vastgesteld.png)
+
 #### Na het vastleggen veranderde er iets: dat staat erbij, en de berekening blijft staan
 
 ![Bijzondere bijstand berekenen, Na het vastleggen veranderde er iets: dat staat erbij, en de berekening blijft staan](werkplek/bijstand-berekening--verouderd.png)
@@ -1574,6 +1618,106 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Besluiten bijzondere bijstand, Er wacht niets](werkplek/bijstand-besluiten--leeg.png)
 
+### Betalen na een herstel
+
+#### Een betaling waarvan het besluit er niet meer is, met de vraag of ze is uitgezocht
+
+![Betalen na een herstel, Een betaling waarvan het besluit er niet meer is, met de vraag of ze is uitgezocht](werkplek/bijstand-betaalstop--nagaan.png)
+
+#### De hele database was weg: bij welke aanvraag hoort een gevonden betaling
+
+![Betalen na een herstel, De hele database was weg: bij welke aanvraag hoort een gevonden betaling](werkplek/bijstand-betaalstop--koppelen.png)
+
+#### Alles is nagegaan; het betalen kan weer aan
+
+![Betalen na een herstel, Alles is nagegaan; het betalen kan weer aan](werkplek/bijstand-betaalstop--hervatten.png)
+
+#### Het systeem heeft het financiële systeem nog niet uitgelezen
+
+![Betalen na een herstel, Het systeem heeft het financiële systeem nog niet uitgelezen](werkplek/bijstand-betaalstop--nog-niet-bekend.png)
+
+#### Het betalen loopt gewoon
+
+![Betalen na een herstel, Het betalen loopt gewoon](werkplek/bijstand-betaalstop--loopt.png)
+
+### Betalingen bijzondere bijstand
+
+#### Elke stand: vrij te geven, zonder antwoord, geweigerd, teruggeboekt, en een zaak waar deze administrateur zelf aan werkte
+
+![Betalingen bijzondere bijstand, Elke stand: vrij te geven, zonder antwoord, geweigerd, teruggeboekt, en een zaak waar deze administrateur zelf aan werkte](werkplek/bijstand-betalingen--gevuld.png)
+
+#### De bevestiging bij een betaling naar een rekeningnummer waar al iets zonder besluit naartoe ging
+
+![Betalingen bijzondere bijstand, De bevestiging bij een betaling naar een rekeningnummer waar al iets zonder besluit naartoe ging](werkplek/bijstand-betalingen--vrijgeven.png)
+
+#### Meer betalingen tegelijk, met het totaal en de namen
+
+![Betalingen bijzondere bijstand, Meer betalingen tegelijk, met het totaal en de namen](werkplek/bijstand-betalingen--samen-vrijgeven.png)
+
+#### Twee betalingen zijn vrijgegeven en wachten op het financiële systeem
+
+![Betalingen bijzondere bijstand, Twee betalingen zijn vrijgegeven en wachten op het financiële systeem](werkplek/bijstand-betalingen--vrijgegeven.png)
+
+#### Vastleggen dat een geweigerde betaling buiten het systeem is gedaan, zonder toelichting
+
+![Betalingen bijzondere bijstand, Vastleggen dat een geweigerde betaling buiten het systeem is gedaan, zonder toelichting](werkplek/bijstand-betalingen--buiten-het-systeem.png)
+
+#### Na een herstel uit een back-up: het betalen staat stil
+
+![Betalingen bijzondere bijstand, Na een herstel uit een back-up: het betalen staat stil](werkplek/bijstand-betalingen--staat-stil.png)
+
+#### Er staat niets open
+
+![Betalingen bijzondere bijstand, Er staat niets open](werkplek/bijstand-betalingen--leeg.png)
+
+### Dossier bijzondere bijstand
+
+#### Alles wat het sluiten kan tegenhouden, met de weg ernaartoe
+
+![Dossier bijzondere bijstand, Alles wat het sluiten kan tegenhouden, met de weg ernaartoe](werkplek/bijstand-dossier--nog-open.png)
+
+#### Er staat niets meer open: de vraag voor het sluiten
+
+![Dossier bijzondere bijstand, Er staat niets meer open: de vraag voor het sluiten](werkplek/bijstand-dossier--sluiten.png)
+
+#### Net gesloten: de bevestiging, en hoe lang de gemeente het dossier bewaart
+
+![Dossier bijzondere bijstand, Net gesloten: de bevestiging, en hoe lang de gemeente het dossier bewaart](werkplek/bijstand-dossier--gesloten.png)
+
+#### Er is teruggevorderd: het dossier blijft staan, ook na de bewaartermijn
+
+![Dossier bijzondere bijstand, Er is teruggevorderd: het dossier blijft staan, ook na de bewaartermijn](werkplek/bijstand-dossier--vordering.png)
+
+#### De gemeente heeft voor dit besluit geen bewaartermijn ingericht
+
+![Dossier bijzondere bijstand, De gemeente heeft voor dit besluit geen bewaartermijn ingericht](werkplek/bijstand-dossier--geen-categorie.png)
+
+### Bijzondere bijstand terugvorderen
+
+#### Terugvorderen gekozen, en aangeboden zonder bedrag en motivering
+
+![Bijzondere bijstand terugvorderen, Terugvorderen gekozen, en aangeboden zonder bedrag en motivering](werkplek/bijstand-terugvorderen--leeg.png)
+
+#### Het besluit wacht op vaststellen, met de brief zoals ze wordt
+
+![Bijzondere bijstand terugvorderen, Het besluit wacht op vaststellen, met de brief zoals ze wordt](werkplek/bijstand-terugvorderen--aangeboden.png)
+
+#### De besluitvormer stuurde het terug, met de reden
+
+![Bijzondere bijstand terugvorderen, De besluitvormer stuurde het terug, met de reden](werkplek/bijstand-terugvorderen--teruggestuurd.png)
+
+#### Vastgesteld: de brief afdrukken en de verzenddag vastleggen
+
+![Bijzondere bijstand terugvorderen, Vastgesteld: de brief afdrukken en de verzenddag vastleggen](werkplek/bijstand-terugvorderen--versturen.png)
+
+#### Het besluit is bekend, en er is niets meer terug te vorderen; de brief is open te klappen
+
+![Bijzondere bijstand terugvorderen, Het besluit is bekend, en er is niets meer terug te vorderen; de brief is open te klappen](werkplek/bijstand-terugvorderen--bekendgemaakt.png)
+
+#### De inwoner heeft het geld van de toekenning nog niet
+
+![Bijzondere bijstand terugvorderen, De inwoner heeft het geld van de toekenning nog niet](werkplek/bijstand-terugvorderen--niet-betaald.png)
+
 ### Besluit over bijzondere bijstand vaststellen
 
 #### Een toekenning voor een inwoner die voor het portaal koos: vaststellen maakt haar meteen bekend
@@ -1607,6 +1751,36 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 #### De besluitvormer werkte zelf aan de aanvraag: een ander stelt vast
 
 ![Besluit over bijzondere bijstand vaststellen, De besluitvormer werkte zelf aan de aanvraag: een ander stelt vast](werkplek/bijstand-vaststellen--eigen-zaak.png)
+
+### Bijzondere bijstand na het besluit
+
+#### Er is na de toekenning niets bekend geworden
+
+![Bijzondere bijstand na het besluit, Er is na de toekenning niets bekend geworden](werkplek/bijstand-vervolg--niets-veranderd.png)
+
+#### De teamleider gaf het dossier aan een ander, en die pakte het nog niet op
+
+![Bijzondere bijstand na het besluit, De teamleider gaf het dossier aan een ander, en die pakte het nog niet op](werkplek/bijstand-vervolg--eerst-oppakken.png)
+
+#### Een nieuw besluit van de Raad vastleggen: wat er ontbreekt staat bij de velden
+
+![Bijzondere bijstand na het besluit, Een nieuw besluit van de Raad vastleggen: wat er ontbreekt staat bij de velden](werkplek/bijstand-vervolg--raadsbesluit.png)
+
+#### De eigen bijdrage is lager, en de consulent schrijft op wat hij naging
+
+![Bijzondere bijstand na het besluit, De eigen bijdrage is lager, en de consulent schrijft op wat hij naging](werkplek/bijstand-vervolg--afhandelen.png)
+
+#### De inwoner kreeg geld terug en de toevoeging is ingetrokken: eerst een besluit
+
+![Bijzondere bijstand na het besluit, De inwoner kreeg geld terug en de toevoeging is ingetrokken: eerst een besluit](werkplek/bijstand-vervolg--terugvorderen.png)
+
+#### Een teruggave die niet klopte verbeteren
+
+![Bijzondere bijstand na het besluit, Een teruggave die niet klopte verbeteren](werkplek/bijstand-vervolg--teruggave-verbeteren.png)
+
+#### Het besluit over terugvorderen moet nog op de post
+
+![Bijzondere bijstand na het besluit, Het besluit over terugvorderen moet nog op de post](werkplek/bijstand-vervolg--nog-te-versturen.png)
 
 ### Contactmoment
 

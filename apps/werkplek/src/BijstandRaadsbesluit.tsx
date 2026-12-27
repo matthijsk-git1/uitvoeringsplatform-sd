@@ -11,6 +11,7 @@ import { legRaadsbesluitVast, type Raadsbesluit, TOEVOEGINGSOORTEN } from './bff
 import type { Blokprops } from './BijstandbeoordelingScherm';
 import { useBijstandshandeling } from './Bijstandhandeling';
 import { useFocusNa } from './focus-na';
+import { isVastgesteld } from './opmaak-bijstand';
 import { Bedragveld, Datumveld, GEEN_BEDRAG, GEEN_DAG } from './Invoervelden';
 import { hoofdletter, Knoppen } from './Jeugdhandeling';
 import { datum } from './opmaak';
@@ -35,11 +36,16 @@ const FORMULIER = 'raadsbesluit-formulier';
 export function BijstandRaadsbesluit(props: Blokprops) {
   const [open, zetOpen] = useState(false);
   const focusNa = useFocusNa();
-  const { raadsbesluit } = props.beoordeling;
+  const { raadsbesluit, zaakkop } = props.beoordeling;
+  const vastgesteld = isVastgesteld(zaakkop);
   return (
     <Kaart variant="overzicht" titel="Besluit van de Raad voor Rechtsbijstand">
       {raadsbesluit === null ? (
-        <Paragraph>Nog niet overgenomen. Zonder dit besluit is er geen bedrag om mee te rekenen.</Paragraph>
+        <Paragraph>
+          {vastgesteld
+            ? 'Niet overgenomen.'
+            : 'Nog niet overgenomen. Zonder dit besluit is er geen bedrag om mee te rekenen.'}
+        </Paragraph>
       ) : (
         <Gegevens besluit={raadsbesluit} />
       )}
@@ -55,7 +61,7 @@ export function BijstandRaadsbesluit(props: Blokprops) {
             focusNa(KNOP);
           }}
         />
-      ) : (
+      ) : vastgesteld ? null : (
         <Button
           id={KNOP}
           purpose={raadsbesluit === null ? 'primary' : 'secondary'}

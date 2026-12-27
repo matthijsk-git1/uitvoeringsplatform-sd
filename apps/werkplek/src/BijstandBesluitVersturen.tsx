@@ -2,7 +2,7 @@ import { Button } from '@nl-design-system-candidate/button-react';
 import '@nl-design-system-candidate/button-css/button.css';
 import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
 import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
-import { type Bijstandsbesluit, legBijstandsverzendingVast } from './bff/bijstandsbesluit';
+import type { Handeling } from './bff/handeling';
 import { useBijstandshandeling } from './Bijstandhandeling';
 import { datum } from './opmaak';
 import { GEEN_DAG } from './Invoervelden';
@@ -11,21 +11,22 @@ import { Verzendingformulier } from './Verzendingformulier';
 // Een vastgesteld besluit per post versturen, voor de inwoner die niet voor berichten via het portaal koos (R-068 van inkomen). De consulent drukt de brief
 // af en legt vast op welke dag ze op de post ging; pas dan is het besluit bekendgemaakt. Het systeem verstuurt zelf niets.
 
-export function BijstandBesluitVersturen({
-  aanvraag,
+export function BijstandBesluitVersturen<T>({
+  verstuur,
   uiterlijk,
   onVastgelegd,
 }: {
-  aanvraag: string;
+  /** Legt de dag vast; het eerste besluit en een later besluit hebben elk hun eigen route. */
+  verstuur: (dag: string) => Promise<Handeling<T>>;
   /** Bij niet behandelen: de laatste dag om het besluit bekend te maken (Awb 4:5 lid 4). */
   uiterlijk: string | null;
-  onVastgelegd: (besluit: Bijstandsbesluit, bericht: string) => void;
+  onVastgelegd: (besluit: T, bericht: string) => void;
 }) {
   const { bezig, doe, foutBij, melding, formulier } = useBijstandshandeling(['dag']);
 
   async function legVast(dag: string) {
     const besluit = await doe(
-      () => legBijstandsverzendingVast(aanvraag, dag),
+      () => verstuur(dag),
       'De verzending is niet vastgelegd',
       dag === '' ? { dag: GEEN_DAG } : {},
     );

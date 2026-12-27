@@ -84,6 +84,7 @@ describe('sluiten (R-071)', () => {
     const gesloten = await sluit();
     expect(Object.keys(gesloten).sort()).toEqual([...DOSSIER_VELDEN].sort());
     expect(gesloten).toEqual({
+      zaakkop: expect.objectContaining({ besluit: 'bekendgemaakt', sluitenNodig: false }) as unknown,
       aanvraag: 'IA-1',
       zaaknummer: expect.any(String) as string,
       geslotenOp: SLUITDAG,
@@ -240,7 +241,7 @@ describe('waar een gesloten dossier te zien is', () => {
   });
 
   it('de consulent en de teamleider zoeken het op met het zaaknummer', async () => {
-    const gevonden = { id: 'IA-1', zaaknummer: nummer(), geslotenOp: SLUITDAG, consulent: 'u-ivo' };
+    const gevonden = { id: 'IA-1', zaaknummer: nummer(), geslotenOp: SLUITDAG, team: 'inkomen', consulent: 'u-ivo' };
     expect(await sluiten.zoek(IVO, nummer())).toEqual(gevonden);
     expect(await sluiten.zoek(TESSA, nummer())).toEqual(gevonden);
     expect(proef.audit()).toEqual([

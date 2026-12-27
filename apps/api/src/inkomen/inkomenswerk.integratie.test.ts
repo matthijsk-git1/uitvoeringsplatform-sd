@@ -761,7 +761,7 @@ describe('bijzondere bijstand verdelen en behandelen op een echte database', () 
           .select('kenmerk')
           .where('aanvraag', '=', aanvraag)
           .executeTakeFirstOrThrow();
-        const staat = async () => (await betalen.lijst(UDO)).find((b) => b.kenmerk === kenmerk);
+        const staat = async () => (await betalen.lijst(UDO)).betalingen.find((b) => b.kenmerk === kenmerk);
         expect(await staat()).toMatchObject({ rekening: 1, stand: 'klaargezet', houdtTegen: null });
         for (const medewerker of [INES, IVO]) {
           await expect(betalen.geefVrij({ ...medewerker, rollen: [ROL] }, kenmerk, 1)).rejects.toEqual(
@@ -959,6 +959,7 @@ describe('bijzondere bijstand verdelen en behandelen op een echte database', () 
           id: aanvraag,
           zaaknummer,
           geslotenOp: nu,
+          team,
           consulent: IVO.id,
         });
         await beheer

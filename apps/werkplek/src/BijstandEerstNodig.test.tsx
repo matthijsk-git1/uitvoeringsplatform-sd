@@ -51,19 +51,19 @@ describe('eerst nodig bij bijzondere bijstand', () => {
       'een betaling die terugkwam (R-069)',
       { ...bijstandszaakBesloten, rekeningnummerNodig: true },
       'Houdt de betaling tegen: ander rekeningnummer nodig.',
-      null,
+      '/bijstand/aanvragen/IA-1/betaling',
     ],
     [
       'een wijziging na het besluit (R-070)',
       { ...bijstandszaakBesloten, vervolgNodig: true },
       'Aandacht: wijziging na het besluit.',
-      null,
+      '/bijstand/aanvragen/IA-1/vervolg',
     ],
     [
       'een dossier dat dicht kan (R-071)',
       { ...bijstandszaakBesloten, sluitenNodig: true },
       'Informatie: dossier te sluiten.',
-      null,
+      '/bijstand/aanvragen/IA-1/dossier',
     ],
   ])('%s', (_, zaak, kop, naar) => {
     expect(punten(zaak)).toEqual([{ kop, naar }]);

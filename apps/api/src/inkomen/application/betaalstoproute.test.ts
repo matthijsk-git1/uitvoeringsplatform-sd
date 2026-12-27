@@ -158,10 +158,18 @@ describe('nagaan en hervatten', () => {
 });
 
 it('de lijst om vrij te geven waarschuwt als er al een betaling zonder besluit naar hetzelfde rekeningnummer ging', async () => {
-  const lijst = () => new BijstandBetalen(opslag, () => NU).lijst(UDO);
+  const lijst = async () => (await new BijstandBetalen(opslag, () => NU).lijst(UDO)).betalingen;
   expect((await lijst()).map((b) => b.eerderBetaald)).toEqual([false, false]);
   verloop(B, 'uitgevoerd');
   expect(await lijst()).toMatchObject([{ kenmerk: A, eerderBetaald: true }]);
+});
+
+it('de lijst om vrij te geven zegt dat het betalen stilstaat, tot het weer aan is', async () => {
+  const staatStil = async () => (await new BijstandBetalen(opslag, () => NU).lijst(UDO)).staatStil;
+  expect(await staatStil()).toBe(true);
+  opslag.vergelijkingen = { [A]: 'gelijk', [B]: 'gelijk' };
+  await hervatten.hervat(UDO, 'BS-1');
+  expect(await staatStil()).toBe(false);
 });
 
 describe('de hele database was weg: gevonden betalingen koppelen (V-I21)', () => {

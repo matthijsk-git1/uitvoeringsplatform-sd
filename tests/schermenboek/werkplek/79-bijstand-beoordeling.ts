@@ -6,6 +6,7 @@ import {
   beoordelingMetMelding,
   beoordelingMetRaadsbesluit,
   beoordelingTeLaat,
+  beoordelingVastgesteld,
   legeBeoordeling,
 } from '../../../apps/werkplek/src/voorbeelden/bijstandsbeoordeling.ts';
 import { inkomensconsulent } from '../../../apps/werkplek/src/voorbeelden/ik.ts';
@@ -55,6 +56,13 @@ export const scherm: Scherm = {
       adres: ADRES,
       bff: { [LEZEN]: ok(beoordelingKlaar) },
       klaar: (pagina) => pagina.getByRole('link', { name: 'Naar de berekening' }),
+    },
+    {
+      naam: 'vastgesteld',
+      beschrijving: 'Het besluit is vastgesteld: de antwoorden zijn alleen nog te lezen',
+      adres: ADRES,
+      bff: { [LEZEN]: ok(beoordelingVastgesteld) },
+      klaar: (pagina) => pagina.getByText('Het besluit is vastgesteld.'),
     },
     {
       naam: 'afwijzen',

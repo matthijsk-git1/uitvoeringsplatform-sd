@@ -386,9 +386,9 @@ Verdelen, oppakken en openen (R-072 van inkomen, ADR-0050; migratie 0092). Dezel
   termijn ingericht, dan is `bewaring` `geen categorie`; R-071, migraties 0109 en 0110)
 - `POST /inkomen/aanvragen/:id/sluiting` (sluit het dossier; geeft terug wat `GET` geeft. 409 met `er staat nog iets open` en wat er `openstaand` is, of met `dossier al gesloten`. Heropenen heeft geen
   route: na een nieuw feit of een teruggeboekte betaling is het dossier vanzelf weer open)
-- `GET /inkomen/gesloten-dossiers/:zaaknummer` (de consulent bij wie het ligt, of de teamleider van het team: `id`, `zaaknummer`, `geslotenOp` en `consulent`, zonder inwoner of bedrag. Voor ieder ander,
+- `GET /inkomen/gesloten-dossiers/:zaaknummer` (de consulent bij wie het ligt, of de teamleider van het team: `id`, `zaaknummer`, `geslotenOp`, `team` en `consulent`, zonder inwoner of bedrag. Voor ieder ander,
   en bij een open dossier, 404 met een auditregel)
-- `GET /inkomen/aanvragen/:id/betaling` (de consulent van de aanvraag: welke `rekening` er geldt, als volgnummer en nooit het nummer zelf, de `stand` en `weigerreden` van de laatste betaalopdracht, `afhandeling` (`betaaldOp` en `toelichting` als de gemeente buiten het systeem betaalde, anders null), `uiterlijk`, `dringend` en
+- `GET /inkomen/aanvragen/:id/betaling` (de consulent van de aanvraag: welke `rekening` er geldt, als volgnummer en nooit het nummer zelf, de `aanvraag` en het `zaaknummer`, de `stand` en `weigerreden` van de laatste betaalopdracht, `afhandeling` (`betaaldOp` en `toelichting` als de gemeente buiten het systeem betaalde, anders null), `uiterlijk`, `dringend` en
   wat een ander rekeningnummer nu doet: `mogelijk` is `wijzigen`, `vervangen` of null. Migraties 0104 en 0112)
 - `POST /inkomen/aanvragen/:id/rekeningnummer` (`gezien`: het volgnummer op het scherm, en `rekeningnummer`. Alleen zolang de betaling niet is aangeboden; een vrijgave vervalt. 409 met `betaling loopt al` of
   `rekeningnummer veranderd`; 422 met `rekeningnummer klopt niet`, `rekeningnummer niet veranderd` of `rekeningnummer al geweigerd`)
@@ -397,9 +397,11 @@ Verdelen, oppakken en openen (R-072 van inkomen, ADR-0050; migratie 0092). Dezel
 - `POST /inkomen/besluiten/:id/vaststellen` (`versie`; geeft het `kenmerk`, de `dagtekening` en `bezwaarTot`. Migratie 0097. Verbruikt in dezelfde transactie draagkracht; veranderde die intussen door een
   ander besluit van dezelfde inwoner, dan 409 met `draagkracht veranderd` en `draagkrachtNogOver`. Stemde de inwoner in met het portaal, dan is het besluit meteen bekendgemaakt; anders is `bezwaarTot` null tot de verzending)
 - `POST /inkomen/besluiten/:id/terugsturen` (`versie` en `reden`)
-- `GET /inkomen/betalingen` (rol `uitkeringsadministrateur`: elke betaalopdracht van de gemeente die nog niet is uitgevoerd of buiten het systeem betaald, met alleen het `kenmerk`, de `naam`, het `rekeningnummer`, het `bedrag`, welke `rekening` dat is, de
+- `GET /inkomen/betalingen` (rol `uitkeringsadministrateur`: `staatStil` zegt of het betalen na een herstel stilstaat, en `betalingen` geeft elke betaalopdracht van de gemeente die nog niet is uitgevoerd of buiten het systeem betaald, met alleen het `kenmerk`, de `naam`, het `rekeningnummer`, het `bedrag`, welke `rekening` dat is, de
   `stand`, de `weigerreden`, het aantal `pogingen`, `opnieuwVanaf`, de laatste dag om te betalen (`uiterlijk`, en `dringend` vanaf een week ervoor), `eerderBetaald` (er ging na een herstel al een betaling zonder besluit naar dit rekeningnummer), `afTeHandelen` en `houdtTegen`; een
   auditregel per opdracht. Een opdracht ontstaat als een toekenning is bekendgemaakt. Migraties 0100 en 0102)
+- `GET /inkomen/betalingen/aansluiting` (rol `uitkeringsadministrateur`; `maand` als JJJJ-MM, anders deze maand. Aantallen en totalen, zonder naam, rekeningnummer of kenmerk: `dagen` en `totaal` met `vrijgegeven`, `aangenomen`,
+  `uitgevoerd` en `teruggeboekt`, `verschil` per stand van wat die maand is vrijgegeven en nu niet is uitgevoerd, en apart `buitenHetSysteem`. `nogBezig` als de maand nog loopt. Eén auditregel, met de maand)
 - `POST /inkomen/betalingen/:kenmerk/vrijgeven` (`rekening`: het volgnummer op het scherm. 409 met `al vrijgegeven`, `rekeningnummer veranderd` of `besluit ontbreekt`; 422 met `eigen zaak` voor wie de
   toekenning voorbereidde of vaststelde; anders 404, met een auditregel)
 - `POST /inkomen/betalingen/:kenmerk/opnieuw-aanbieden` (`poging`: het aantal pogingen op het scherm. Alleen als het financiële systeem de opdracht na die poging niet kent, en op zijn vroegst een werkdag
@@ -415,7 +417,7 @@ Verdelen, oppakken en openen (R-072 van inkomen, ADR-0050; migratie 0092). Dezel
 - `POST /inkomen/betaalstop/:stop/betalingen/:kenmerk/nagegaan` (een betaling zonder besluit is uitgezocht. 409 met `niets na te gaan` of `betalen staat niet stil`; een auditregel)
 - `POST /inkomen/betaalstop/:stop/hervatten` (zet het betalen weer aan. 409 met `betalingen nog koppelen`, `nog niet vergeleken`, `betalingen nog nagaan`, `betalingen niet bekend` of `betalen staat niet stil`; een auditregel)
 
-Elk antwoord van de beoordeling, de berekening en het besluit, bij lezen en bij schrijven, geeft ook `zaakkop`: de inwoner (naam), de stand en de termijn, zoals op het overzicht (R-072, AUD-060). De proefberekening
+Elk antwoord van de beoordeling, de berekening, het besluit, de betaling, wat er na het besluit volgt en het dossier, bij lezen en bij schrijven, geeft ook `zaakkop`: de inwoner (naam), de stand en de termijn, zoals op het overzicht (R-072, AUD-060). De proefberekening
 legt niets vast en geeft haar niet.
 
 Een feit en een raadsbesluit dragen ook `gezien` (het hoogste volgnummer op het scherm), `bekendOp` en `vervangt` (bij een correctie het volgnummer dat niet klopte, anders null). Schrijven

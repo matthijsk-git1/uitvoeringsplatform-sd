@@ -11,7 +11,7 @@ import { useFocusNa } from './focus-na';
 import { Datumveld, GEEN_DAG } from './Invoervelden';
 import { Knoppen } from './Jeugdhandeling';
 import { datum } from './opmaak';
-import { aanvulstand, DOCUMENTTEKST } from './opmaak-bijstand';
+import { aanvulstand, DOCUMENTTEKST, isVastgesteld } from './opmaak-bijstand';
 import './besluitbrief.css';
 
 // Om stukken vragen (R-061 en R-063 van inkomen): één keer per aanvraag, met een laatste dag. Vanaf de dag erna staat de beslistermijn stil. De inwoner krijgt
@@ -29,8 +29,9 @@ export function BijstandStukken({ zaak, onVastgelegd }: Stukkenprops) {
   const [open, zetOpen] = useState(false);
   const focusNa = useFocusNa();
   const { aanvulling } = zaak;
-  // Buiten de route of nog niet opgepakt kan er niet om gevraagd worden (409); dan staat hier ook niets te doen.
-  if (aanvulling === null && (zaak.stand !== 'in behandeling' || zaak.buitenDeRoute.length > 0)) return null;
+  // Buiten de route, nog niet opgepakt of al besloten kan er niet om gevraagd worden (409); dan staat hier ook niets te doen.
+  if (aanvulling === null && (zaak.stand !== 'in behandeling' || zaak.buitenDeRoute.length > 0 || isVastgesteld(zaak)))
+    return null;
   return (
     <>
       <Kaart variant="overzicht" titel="Ontbrekende stukken">
@@ -166,7 +167,7 @@ function Gevraagd({ zaak, aanvulling, onVastgelegd }: Stukkenprops & { aanvullin
           <li key={soort}>
             {DOCUMENTTEKST[soort]}
             <span>{ontvangenOp === null ? 'Nog niet ontvangen.' : `Ontvangen op ${datum(ontvangenOp)}.`}</span>
-            {ontvangenOp === null && zaak.stand === 'in behandeling' && open !== soort && (
+            {ontvangenOp === null && zaak.stand === 'in behandeling' && !isVastgesteld(zaak) && open !== soort && (
               <Button
                 id={ontvangenKnop(soort)}
                 purpose="secondary"

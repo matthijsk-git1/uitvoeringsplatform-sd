@@ -139,6 +139,42 @@ export async function zetBijstandsaanvraagKlaar(
   return { team, aanvraag, persoon };
 }
 
+/**
+ * Het besluit van de Raad als vierde feit: € 301,00. Doe dit vóór `zetInkomensbesluit` als de test ook de kop van de zaak leest: dan legt die de hele berekening
+ * vast, met de feiten en parameters waarop ze rust.
+ */
+export async function zetEigenBijdrage(trx: Transaction<Schema>, aanvraag: string): Promise<void> {
+  const eigenBijdrage = { aanvraag, volgnummer: 4 };
+  await zetBedragenEnBeleid(trx);
+  await trx
+    .insertInto('inkomensfeit')
+    .values({
+      ...eigenBijdrage,
+      soort: 'eigen bijdrage',
+      bedrag: 30_100,
+      getoonde_grens: null,
+      leefvorm: null,
+      geldt_vanaf: '2027-02-01',
+      bekend_op: '2027-02-08',
+      vervangt: null,
+      herkomst: 'medewerker',
+      vastgelegd_door: 'u-ivo',
+      vastgelegd_op: '2027-02-08T10:00:00Z',
+    })
+    .execute();
+  await trx
+    .insertInto('inkomensraadsbesluit')
+    .values({
+      ...eigenBijdrage,
+      kenmerk: 'SYN-1',
+      datum: '2027-02-01',
+      toevoeging: 'gewone toevoeging',
+      verlaging: false,
+      ontvangen_door_advocaat: '2027-02-01',
+    })
+    .execute();
+}
+
 /** Wanneer het besluit van `zetInkomensbesluit` is vastgesteld: 22 februari 2027. */
 export const BESLOTEN_OP = '2027-02-22T10:00:00Z';
 
@@ -150,6 +186,12 @@ export async function zetInkomensbesluit(
 ): Promise<void> {
   const kern = { soort: bedrag === null ? 'afwijzing' : 'toekenning', bedrag };
   const vast = { aanvraag, actor: 'u-ivo', tijdstip: BESLOTEN_OP };
+  const feiten = await trx
+    .selectFrom('inkomensfeit')
+    .select(['volgnummer', 'soort'])
+    .where('aanvraag', '=', aanvraag)
+    .orderBy('volgnummer')
+    .execute();
   await trx
     .insertInto('inkomensbeoordeling')
     .values({
@@ -177,11 +219,23 @@ export async function zetInkomensbesluit(
       draagkracht: 37_404,
       draagkracht_nog_over: 37_404,
       zelf_te_dragen: 10_500,
-      bijstand: 0,
+      bijstand: bedrag ?? 0,
       drempel: 'niet toegepast',
       drempelbedrag: null,
     })
     .execute();
+  if (feiten.some((f) => f.soort === 'eigen bijdrage')) {
+    const berekening = { aanvraag, berekening: 1 };
+    await trx
+      .insertInto('inkomensberekening_feit')
+      .values(feiten.filter((f) => f.soort !== 'leefvorm').map((f) => ({ ...berekening, feit: f.volgnummer })))
+      .execute();
+    const parameters = await trx.selectFrom('parameter').select('id').where('geldt_van', '=', '2027-01-01').execute();
+    await trx
+      .insertInto('inkomensberekening_parameter')
+      .values(parameters.map((p) => ({ ...berekening, parameter: p.id })))
+      .execute();
+  }
   const versie = { ...vast, volgnummer: 1, versie: 1 };
   await trx
     .insertInto('inkomensbesluitconcept')
@@ -191,7 +245,7 @@ export async function zetInkomensbesluit(
       grond: bedrag === null ? 'draagkracht' : null,
       beoordeling: 1,
       berekening: 1,
-      feit: 3,
+      feit: feiten.at(-1)?.volgnummer ?? 3,
       weigert_om_drempel: null,
       afwijking_reden: null,
       motivering: 'Synthetisch',
@@ -212,7 +266,7 @@ export async function zetInkomensbesluit(
       // Een nummer dat de reeks niet geeft.
       kenmerk: `B-1999-${String(Math.trunc(Math.random() * 1e12)).padStart(12, '0')}`,
       dagtekening: '2027-02-22',
-      tekst: '{}',
+      tekst: JSON.stringify({ kern }),
       vastgesteld_door: 'u-ines',
       vastgesteld_op: BESLOTEN_OP,
       programmaversie: 'proef',
@@ -325,6 +379,8 @@ export async function haalBetaalopdrachtWeg(trx: Transaction<Schema>, kenmerk: s
     'inkomensbesluit',
     'inkomensaanbieding',
     'inkomensbesluitconcept',
+    'inkomensberekening_feit',
+    'inkomensberekening_parameter',
     'inkomensberekening',
     'inkomensbeoordeling',
   ] as const)

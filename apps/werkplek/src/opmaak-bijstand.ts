@@ -1,7 +1,14 @@
 import { toonBedrag } from '@uitvoeringsplatform/design-system/bedrag';
 import type { Afwijzingsgrond, Bijstandsbesluittekst } from './bff/bijstandsbesluit';
 import type { Vervolgfeit } from './bff/bijstandsvervolg';
-import type { Aanvulling, Beslissing, Bijstandswerkvoorraad, Bijstandszaak, Documentsoort } from './bff/inkomen';
+import type {
+  Aanvulling,
+  Beslissing,
+  Bijstandswerkvoorraad,
+  Bijstandszaak,
+  Bijstandszaakkop,
+  Documentsoort,
+} from './bff/inkomen';
 import { datum } from './opmaak';
 
 // Bijzondere bijstand in woorden (R-061 tot en met R-063 van inkomen). De regels en de datums komen uit de API; hier alleen hoe de consulent ze leest.
@@ -93,6 +100,9 @@ export function vervolgfeitInWoorden(feit: Vervolgfeit): string {
 export const ontbrekend = (stukken: readonly Documentsoort[]): string =>
   `${stukken.join(' en ')} ${stukken.length === 1 ? 'ontbreekt' : 'ontbreken'}`;
 
+/** Een bedrag in centen zoals het in een invoerveld staat. */
+export const alsInvoer = (centen: number): string => (centen / 100).toFixed(2).replace('.', ',');
+
 /** Een percentage dat in honderdste procenten vastligt (ADR-0048). */
 export const procent = (honderdsten: number): string => `${(honderdsten / 100).toLocaleString('nl-NL')}%`;
 
@@ -145,3 +155,10 @@ export const werkstand = ({
           ? 'dossier te sluiten'
           : 'besluit bekendgemaakt',
   })[besluit];
+
+/**
+ * Is het eerste besluit vastgesteld, ook als de brief nog op de post moet? Dan verandert er niets meer aan de beoordeling en de berekening; wat de gemeente daarna
+ * hoort, hoort bij "Na het besluit" (R-068 en R-070 van inkomen). De API weigert het ook.
+ */
+export const isVastgesteld = ({ besluit }: Pick<Bijstandszaakkop, 'besluit'>): boolean =>
+  besluit === 'vastgesteld, nog te versturen' || besluit === 'bekendgemaakt';

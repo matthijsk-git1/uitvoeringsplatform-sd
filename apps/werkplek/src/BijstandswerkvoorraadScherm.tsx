@@ -1,3 +1,4 @@
+import { Link } from '@nl-design-system-candidate/link-react/css';
 import { AanvraagwerkvoorraadScherm, type Werkdomein } from './AanvraagwerkvoorraadScherm';
 import {
   BIJSTAND_WACHT_OP,
@@ -6,6 +7,7 @@ import {
   haalBijstandswerkvoorraad,
   pakBijstandsaanvraagOp,
 } from './bff/inkomen';
+import { BijstandDossierZoeken } from './BijstandDossierZoeken';
 import { termijnstandVanBijstand, WERKSTANDEN, werkstand } from './opmaak-bijstand';
 
 // De werkvoorraad van de inkomensconsulent (R-072 van inkomen), `GET /api/inkomen/werkvoorraad`.
@@ -23,4 +25,11 @@ const BIJSTAND: Werkdomein<Bijstandswerkvoorraad[number]> = {
   eigen: [{ kop: 'Let op', cel: (a) => (a.buitenDeRoute.length === 0 ? 'geen' : 'buiten de route') }],
 };
 
-export const BijstandswerkvoorraadScherm = () => <AanvraagwerkvoorraadScherm domein={BIJSTAND} />;
+export const BijstandswerkvoorraadScherm = () => (
+  <>
+    <AanvraagwerkvoorraadScherm domein={BIJSTAND} />
+    <BijstandDossierZoeken>
+      {({ id, zaaknummer }) => <Link href={`${bijstandsaanvraagscherm(id)}/dossier`}>Dossier {zaaknummer} openen</Link>}
+    </BijstandDossierZoeken>
+  </>
+);

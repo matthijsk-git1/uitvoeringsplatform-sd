@@ -21,6 +21,16 @@ export function puntBuitenDeRoute(redenen: Bijstandszaak['buitenDeRoute']): Punt
   ];
 }
 
+/** De betaling kwam terug, of het financiële systeem weigerde het rekeningnummer (R-069). */
+export const puntRekeningnummer = (actie?: Punt['actie']): Punt => ({
+  sleutel: 'rekeningnummer',
+  soort: 'houdt tegen',
+  houdt: 'de betaling',
+  naam: 'ander rekeningnummer nodig',
+  tekst: 'De inwoner heeft het geld niet gekregen. Vraag de inwoner om een ander rekeningnummer.',
+  actie,
+});
+
 function puntBijDeStukken({ aanvulling, besluit }: Bijstandszaak, naarBesluit: Punt['actie']): Punt[] {
   if (aanvulling?.stand === 'wacht') {
     return [{ sleutel: 'stukken', soort: 'informatie', naam: 'wacht op stukken', tekst: aanvulstand(aanvulling) }];
@@ -66,13 +76,9 @@ export function BijstandEerstNodig({ zaak }: { zaak: Bijstandszaak }) {
     });
   }
   if (zaak.rekeningnummerNodig) {
-    punten.push({
-      sleutel: 'rekeningnummer',
-      soort: 'houdt tegen',
-      houdt: 'de betaling',
-      naam: 'ander rekeningnummer nodig',
-      tekst: 'De inwoner heeft het geld niet gekregen. Vraag de inwoner om een ander rekeningnummer.',
-    });
+    punten.push(
+      puntRekeningnummer(<Link href={`${bijstandsaanvraagscherm(zaak.id)}/betaling`}>Naar de betaling</Link>),
+    );
   }
   if (zaak.vervolgNodig) {
     punten.push({
@@ -80,6 +86,7 @@ export function BijstandEerstNodig({ zaak }: { zaak: Bijstandszaak }) {
       soort: 'aandacht',
       naam: 'wijziging na het besluit',
       tekst: 'De eigen bijdrage of de toevoeging veranderde na het besluit, of een later besluit moet nog op de post.',
+      actie: <Link href={`${bijstandsaanvraagscherm(zaak.id)}/vervolg`}>Naar de wijziging</Link>,
     });
   }
   if (zaak.sluitenNodig) {
@@ -88,6 +95,7 @@ export function BijstandEerstNodig({ zaak }: { zaak: Bijstandszaak }) {
       soort: 'informatie',
       naam: 'dossier te sluiten',
       tekst: 'Er staat al een maand niets meer open.',
+      actie: <Link href={`${bijstandsaanvraagscherm(zaak.id)}/dossier`}>Naar het dossier</Link>,
     });
   }
   return <EerstNodig punten={punten} />;

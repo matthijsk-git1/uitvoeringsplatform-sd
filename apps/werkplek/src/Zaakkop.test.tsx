@@ -119,6 +119,7 @@ describe('de kop van een aanvraag voor bijzondere bijstand', () => {
       ['Beoordeling', '/bijstand/aanvragen/IA-1/beoordeling', 'page'],
       ['Berekening', '/bijstand/aanvragen/IA-1/berekening', null],
       ['Besluit', '/bijstand/aanvragen/IA-1/besluit', null],
+      ['Betaling', '/bijstand/aanvragen/IA-1/betaling', null],
     ]);
   });
 
@@ -137,11 +138,26 @@ describe('de kop van een aanvraag voor bijzondere bijstand', () => {
     expect(waarde('Termijn')).toBe(termijn);
   });
 
+  it('nog niet opgepakt, ook na een herverdeling: op elk tabblad behalve het overzicht waar je oppakt', () => {
+    const zin = 'Je hebt deze aanvraag nog niet opgepakt.';
+    bijstand({ ...kopBekendgemaakt, stand: 'toegewezen' }, 'Na het besluit');
+    const melding = screen.getByText(zin).parentElement!;
+    expect(within(melding).getByRole('link', { name: 'overzicht' }).getAttribute('href')).toBe(
+      '/bijstand/aanvragen/IA-1',
+    );
+    cleanup();
+    bijstand({ ...kopInBehandeling, stand: 'toegewezen' }, 'Overzicht');
+    expect(screen.queryByText(zin)).toBeNull();
+    cleanup();
+    bijstand();
+    expect(screen.queryByText(zin)).toBeNull();
+  });
+
   it('R-062: buiten de route is er niets te berekenen of te besluiten, tenzij er al een besluit in de maak was', () => {
     bijstand(kopBuitenDeRoute);
     expect(namen()).toEqual(['Overzicht', 'Beoordeling']);
     cleanup();
     bijstand({ ...kopBuitenDeRoute, besluit: 'concept' });
-    expect(namen()).toHaveLength(4);
+    expect(namen()).toHaveLength(5);
   });
 });

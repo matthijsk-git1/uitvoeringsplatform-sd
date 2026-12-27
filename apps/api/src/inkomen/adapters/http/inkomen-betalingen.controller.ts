@@ -1,11 +1,24 @@
-import { Body, Controller, Get, HttpCode, Inject, Param, Post } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Inject, Param, Post, Query } from '@nestjs/common';
 import { z } from 'zod';
 import { HuidigeGebruiker, Rollen, ToegangInUseCase } from '../../../authenticatie/decorators.js';
 import type { Gebruiker } from '../../../authenticatie/token-controle.js';
 import { kalenderdatum } from '../../../kalender/domain/kalenderdatum.js';
-import { BijstandBetalen, type BetalingInDeLijst } from '../../application/bijstand-betalen.js';
+import {
+  BijstandBetalen,
+  type Betalingenlijst,
+  type BetalingInDeLijst,
+  type Maandaansluiting,
+} from '../../application/bijstand-betalen.js';
 import { lees, leesId, metHttpFout } from './inkomen-verzoek.js';
 
+const maandSchema = z.strictObject({
+  maand: z
+    .string()
+    .regex(/^\d{4}-\d{2}$/)
+    .transform((maand) => `${maand}-01`)
+    .pipe(z.iso.date().transform(kalenderdatum))
+    .optional(),
+});
 const vrijgaveSchema = z.strictObject({ rekening: z.int().min(1) });
 const buitenomSchema = z.strictObject({
   betaaldOp: z.iso.date().transform(kalenderdatum),
@@ -24,8 +37,16 @@ export class InkomenBetalingenController {
 
   @Get()
   @Rollen('uitkeringsadministrateur')
-  betalingen(@HuidigeGebruiker() gebruiker: Gebruiker): Promise<BetalingInDeLijst[]> {
+  betalingen(@HuidigeGebruiker() gebruiker: Gebruiker): Promise<Betalingenlijst> {
     return metHttpFout(() => this.betalen.lijst(gebruiker));
+  }
+
+  /** Per dag en over de maand (`maand` als JJJJ-MM, anders deze maand): aantallen en totalen, zonder namen (F4). */
+  @Get('aansluiting')
+  @Rollen('uitkeringsadministrateur')
+  aansluiting(@HuidigeGebruiker() gebruiker: Gebruiker, @Query() query: unknown): Promise<Maandaansluiting> {
+    const { maand } = lees(maandSchema, query);
+    return metHttpFout(() => this.betalen.aansluiting(gebruiker, maand));
   }
 
   /** Met het volgnummer van de `rekening` op het scherm; 409 als er intussen iets veranderde, 422 in een eigen zaak. */

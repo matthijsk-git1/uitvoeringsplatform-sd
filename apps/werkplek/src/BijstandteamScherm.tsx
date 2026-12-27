@@ -1,5 +1,6 @@
 import { AanvraagteamScherm, type Teamdomein } from './AanvraagteamScherm';
 import { BIJSTAND_WACHT_OP, haalInkomensteams, type Inkomensteam, wijsBijstandsaanvraagToe } from './bff/inkomen';
+import { BijstandDossierHerverdelen } from './BijstandDossierHerverdelen';
 import { termijnstandVanBijstand } from './opmaak-bijstand';
 
 // Het werk van de eigen teams van Inkomen (R-072 van inkomen), `GET /api/inkomen/teams`: geen inwoner, bedrag, rekeningnummer of waarom een
@@ -18,6 +19,7 @@ const BIJSTAND: Teamdomein<Inkomensteam['aanvragen'][number]> = {
   termijnstand: termijnstandVanBijstand,
   besloten: (a) => termijnstandVanBijstand(a) === 'geen',
   stand: (a) => a.stand,
+  onder: (namen) => <BijstandDossierHerverdelen namen={namen} />,
 };
 
 export const BijstandteamScherm = () => <AanvraagteamScherm domein={BIJSTAND} />;

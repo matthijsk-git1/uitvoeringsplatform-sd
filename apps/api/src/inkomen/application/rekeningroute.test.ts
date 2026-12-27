@@ -79,6 +79,9 @@ describe('wat de consulent ziet', () => {
   it('alleen de stand en wat er kan: nooit het rekeningnummer of het bedrag (R-072)', async () => {
     const gezien = await rekening.inzien(IVO, 'IA-1');
     expect(gezien).toEqual({
+      zaakkop: expect.objectContaining({ inwoner: { naam: 'Nora Synthetisch' }, rekeningnummerNodig: false }),
+      aanvraag: 'IA-1',
+      zaaknummer: '2027-000001',
       rekening: 1,
       stand: 'klaargezet',
       weigerreden: null,
@@ -152,7 +155,9 @@ describe('een ander nummer vóór het aanbieden', () => {
     expect(opslag.betaalrekeningen).toEqual([{ kenmerk: EERSTE, ...vastgelegd }]);
     expect(audit()).toEqual([['u-ivo', 'vastleggen', 'inkomensrekening', 'IA-1/2', 'bijstand beoordelen']]);
     expect(JSON.stringify(opslag.audit)).not.toMatch(/INGB|ABNA|19.?600/);
-    expect(await betalen.lijst({ ...UDO, id: 'u-ivo' })).toMatchObject([{ houdtTegen: 'eigen zaak', rekening: 2 }]);
+    expect((await betalen.lijst({ ...UDO, id: 'u-ivo' })).betalingen).toMatchObject([
+      { houdtTegen: 'eigen zaak', rekening: 2 },
+    ]);
     expect(await betalen.geefVrij(UDO, EERSTE, 2)).toMatchObject({ rekeningnummer: ANDER_NUMMER });
   });
 
@@ -190,6 +195,9 @@ describe('een vervangende opdracht', () => {
     expect(await rekening.inzien(IVO, 'IA-1')).toMatchObject({ stand: 'teruggeboekt', mogelijk: 'vervangen' });
     opslag.audit = [];
     expect(await rekening.vervang(IVO, 'IA-1', invoer(ANDER_NUMMER))).toEqual({
+      zaakkop: expect.objectContaining({ rekeningnummerNodig: false }),
+      aanvraag: 'IA-1',
+      zaaknummer: '2027-000001',
       rekening: 2,
       stand: 'klaargezet',
       weigerreden: null,
@@ -217,7 +225,7 @@ describe('een vervangende opdracht', () => {
       new InkomensstandPastNiet('niets te vervangen'),
     );
     // Udo ziet alleen de nieuwe. Wie haar klaarzette of het besluit vaststelde, geeft haar niet vrij.
-    expect((await betalen.lijst(UDO)).map((b) => b.kenmerk)).toEqual([TWEEDE]);
+    expect((await betalen.lijst(UDO)).betalingen.map((b) => b.kenmerk)).toEqual([TWEEDE]);
     for (const id of ['u-ivo', 'u-ines']) {
       await expect(betalen.geefVrij({ ...UDO, id }, TWEEDE, 1)).rejects.toEqual(
         new InkomensinvoerGeweigerd('eigen zaak'),

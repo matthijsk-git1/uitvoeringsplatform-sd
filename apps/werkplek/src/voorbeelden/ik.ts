@@ -49,6 +49,9 @@ export const inkomensteamleider: Ik = { gemeente: 'vlietdorp', rollen: ['inkomen
 /** Wie over bijzondere bijstand besluit, zoals Ines in Vlietdorp (R-068 van inkomen). */
 export const inkomensbesluitvormer: Ik = { gemeente: 'vlietdorp', rollen: ['inkomensbesluitvormer'] };
 
+/** Wie bijzondere bijstand uitbetaalt, zoals Udo in Vlietdorp (R-069 van inkomen). */
+export const uitkeringsadministrateur: Ik = { gemeente: 'vlietdorp', rollen: ['uitkeringsadministrateur'] };
+
 /** Een consulent die in alle drie de domeinen werkt: de kop noemt elk ander domein. */
 export const consulentInDrieDomeinen: Ik = {
   gemeente: 'vlietdorp',

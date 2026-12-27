@@ -5,6 +5,7 @@ import { type BijstandsbesluitTerVaststelling, terVaststellingSchema } from '../
 import { beoordelingAfwijzen, beoordelingKlaar, legeBeoordeling } from './bijstandsbeoordeling';
 import { deelZelfDragen } from './bijstandsberekening';
 import { afwijzingZonderBerekening, besluitAangeboden, besluitNietBehandelen } from './bijstandsbesluit';
+import { terugvorderen } from './bijstandsvervolg';
 import { bijstandszaakInBehandeling } from './bijstandszaak';
 
 // Voorbeelden van een besluit dat op vaststellen wacht (`GET /api/inkomen/besluiten/:id`, R-068 van inkomen; Nora uit V-I3). Alleen synthetisch, met vaste
@@ -69,25 +70,20 @@ export const terVaststellingEerstReageren: BijstandsbesluitTerVaststelling = {
   eerstLatenReageren: true,
 };
 
+const { vervolg: verschil, feiten } = terugvorderen;
+if (verschil === null) throw new Error('Voorbeeld zonder toekenning');
+/** Dezelfde bedragen, zoals het domein van de API ze kent. */
 const VERVOLG = {
-  toegekend: centen(42_400),
-  eigenBijdrageToen: centen(42_400),
-  eigenBijdrageNu: centen(19_600),
-  bijstandNu: centen(19_600),
-  verschil: centen(22_800),
-  teruggekregen: centen(22_800),
-  eerderBesloten: centen(0),
-  hoogstens: centen(22_800),
-  draagkrachtVrij: centen(0),
+  toegekend: centen(verschil.toegekend),
+  eigenBijdrageToen: centen(verschil.eigenBijdrageToen),
+  eigenBijdrageNu: centen(verschil.eigenBijdrageNu),
+  bijstandNu: centen(verschil.bijstandNu),
+  verschil: centen(verschil.verschil),
+  teruggekregen: centen(verschil.teruggekregen),
+  eerderBesloten: centen(verschil.eerderBesloten),
+  hoogstens: centen(verschil.hoogstens),
+  draagkrachtVrij: centen(verschil.draagkrachtVrij),
 };
-const NA_DE_TOEKENNING = {
-  bekendOp: '2027-05-10',
-  vervangt: null,
-  herkomst: 'medewerker',
-  vastgelegdOp: '2027-05-10T10:00:00.000Z',
-  gecorrigeerd: false,
-  afgehandeld: null,
-} as const;
 const {
   berekening: stappen,
   uitleg,
@@ -112,34 +108,6 @@ export const terVaststellingTerugvorderen: BijstandsbesluitTerVaststelling = {
   beslissing: null,
   beoordeling: null,
   berekening: null,
-  vervolg: {
-    ...VERVOLG,
-    feiten: [
-      {
-        ...NA_DE_TOEKENNING,
-        soort: 'eigen bijdrage',
-        volgnummer: 5,
-        geldtVanaf: '2027-04-19',
-        bedrag: 19_600,
-        raadsbesluit: {
-          datum: '2027-04-19',
-          kenmerk: '2 AB 1234',
-          soort: 'gewone toevoeging',
-          verlaging: true,
-          ontvangenDoorAdvocaat: null,
-        },
-      },
-      {
-        ...NA_DE_TOEKENNING,
-        soort: 'teruggave',
-        volgnummer: 6,
-        geldtVanaf: '2027-05-03',
-        bedrag: 22_800,
-        betaaldDoor: 'Raad',
-        stuk: 'brief van de Raad van 28 april',
-        raadsbesluit: null,
-      },
-    ],
-  },
+  vervolg: { ...verschil, feiten },
   tekst: { ...brief, kern: brief.kern, berekening: [...stappen], uitleg: [...uitleg] },
 };

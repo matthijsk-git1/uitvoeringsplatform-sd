@@ -15,6 +15,7 @@ import {
 import { auditregelVanMedewerker, heeftDoel, type Inkomensmedewerker } from './inkomensmedewerker.js';
 import type { AanvraagMetToewijzing, Inkomenswerkopslag, Inkomenswerktransacties } from './inkomenswerkopslag.js';
 import type { Dossierpunt } from '../domain/dossier.js';
+import { bijstandszaakkopVan, type MetBijstandszaakkop } from './zaakkop.js';
 
 // R-071 Een dossier sluiten (docs/context/inkomen/regels.md; ADR-0047; V-I15). De consulent van de aanvraag sluit het, pas als er niets meer openstaat. Komt er
 // daarna iets bij, dan is het vanzelf weer open en sluit het later opnieuw, met een eigen rij. Een gesloten dossier staat in geen lijst met werk; met het
@@ -32,7 +33,7 @@ export class InkomensdossierNietTeSluiten extends InkomensstandPastNiet {
   }
 }
 
-export interface DossierVoorDeConsulent extends Dossierstand {
+export interface DossierVoorDeConsulent extends Dossierstand, MetBijstandszaakkop {
   readonly aanvraag: string;
   /** Het zaaknummer (R-051 van wmo-melding). */
   readonly zaaknummer: string;
@@ -44,6 +45,7 @@ export interface DossierVoorDeConsulent extends Dossierstand {
 
 /** Vaste velden: een test bewaakt dat er geen veld bij komt. */
 export const DOSSIER_VELDEN = [
+  'zaakkop',
   'aanvraag',
   'zaaknummer',
   'geslotenOp',
@@ -59,6 +61,8 @@ export interface GeslotenDossier {
   readonly zaaknummer: string;
   /** ISO-tijdstip. */
   readonly geslotenOp: string;
+  /** Het team, voor de teamleider die het aan een ander geeft. */
+  readonly team: string;
   /** Intern ID van de inkomensconsulent bij wie het ligt. */
   readonly consulent: string | null;
 }
@@ -72,7 +76,7 @@ export class InkomensdossierSluiten {
 
   inzien(consulent: Inkomensmedewerker, id: string): Promise<DossierVoorDeConsulent> {
     return leesBijEigenAanvraag(this.transacties, consulent, id, async (opslag, aanvraag) => {
-      const dossier = await toonDossier(opslag, aanvraag, dagInNederland(this.nu()));
+      const dossier = await toonDossier(opslag, consulent, aanvraag, dagInNederland(this.nu()));
       await opslag.schrijfAudit(auditregelVanMedewerker(consulent, 'raadplegen', id, BEOORDELEN));
       return dossier;
     });
@@ -101,7 +105,7 @@ export class InkomensdossierSluiten {
         const feit = hoogste(await opslag.feiten(id));
         await opslag.voegSluitingToe({ aanvraag: id, feit, betaling, actor: consulent.id, tijdstip });
         await opslag.schrijfAudit(regel(SLUITEN));
-        return { klaar: await toonDossier(opslag, { ...aanvraag, geslotenOp: tijdstip }, vandaag) };
+        return { klaar: await toonDossier(opslag, consulent, { ...aanvraag, geslotenOp: tijdstip }, vandaag) };
       },
     );
   }
@@ -134,21 +138,28 @@ export class InkomensdossierSluiten {
   }
 }
 
-const toonGesloten = ({ id, zaaknummer, toewijzing }: AanvraagMetToewijzing, geslotenOp: string): GeslotenDossier => ({
+const toonGesloten = (
+  { id, zaaknummer, team, toewijzing }: AanvraagMetToewijzing,
+  geslotenOp: string,
+): GeslotenDossier => ({
   id,
   zaaknummer,
   geslotenOp,
+  team,
   consulent: toewijzing?.consulent ?? null,
 });
 
 async function toonDossier(
   opslag: Inkomenswerkopslag,
-  { id, zaaknummer, geslotenOp }: EigenAanvraag,
+  { gemeente }: Inkomensmedewerker,
+  aanvraag: EigenAanvraag,
   vandaag: Kalenderdatum,
 ): Promise<DossierVoorDeConsulent> {
+  const { id, zaaknummer, geslotenOp } = aanvraag;
+  const zaakkop = await bijstandszaakkopVan(opslag, gemeente, aanvraag, vandaag);
   const stand = await leesDossierstand(opslag, id, vandaag);
-  if (geslotenOp === null) return { aanvraag: id, zaaknummer, geslotenOp, ...stand, bewaring: null };
+  if (geslotenOp === null) return { zaakkop, aanvraag: id, zaaknummer, geslotenOp, ...stand, bewaring: null };
   const bewaring = await leesBewaring(opslag, id, dagInNederland(geslotenOp), stand.bezwaarTot);
   // Een gesloten dossier vraagt nergens meer om.
-  return { aanvraag: id, zaaknummer, geslotenOp, ...stand, sluitenVanaf: null, bewaring };
+  return { zaakkop, aanvraag: id, zaaknummer, geslotenOp, ...stand, sluitenVanaf: null, bewaring };
 }

@@ -15,6 +15,13 @@ import { BeheerTeamScherm } from './BeheerTeamScherm';
 import { BesluitenScherm, BesluitScherm } from './BesluitenScherm';
 import { BesluitVoorbereidenScherm } from './BesluitVoorbereidenScherm';
 import { BijstandbeoordelingScherm } from './BijstandbeoordelingScherm';
+import { BijstandaansluitingScherm } from './BijstandaansluitingScherm';
+import { BijstandbetaalstopScherm } from './BijstandbetaalstopScherm';
+import { BijstandbetalingScherm } from './BijstandbetalingScherm';
+import { BijstanddossierScherm } from './BijstanddossierScherm';
+import { BijstandvervolgScherm } from './BijstandvervolgScherm';
+import { BijstandvervolgbesluitScherm } from './BijstandvervolgbesluitScherm';
+import { BijstandbetalingenScherm } from './BijstandbetalingenScherm';
 import { BijstandbesluitScherm } from './BijstandbesluitScherm';
 import { BijstandbesluitenScherm } from './BijstandbesluitenScherm';
 import { BijstandVaststellenScherm } from './BijstandVaststellenScherm';
@@ -203,6 +210,18 @@ const SCHERMEN: readonly Scherm[] = [
   scherm('/bijstand/aanvragen/:id/besluit', null, DOELEN.bijstandsbesluitVoorbereiden, ({ parameters }) => (
     <BijstandbesluitScherm id={parameters.id} />
   )),
+  scherm('/bijstand/aanvragen/:id/betaling', null, DOELEN.bijstandsrekening, ({ parameters }) => (
+    <BijstandbetalingScherm id={parameters.id} />
+  )),
+  scherm('/bijstand/aanvragen/:id/vervolg', null, DOELEN.bijstandsvervolg, ({ parameters }) => (
+    <BijstandvervolgScherm id={parameters.id} />
+  )),
+  scherm('/bijstand/aanvragen/:id/vervolgbesluit', null, DOELEN.bijstandsvervolgbesluit, ({ parameters }) => (
+    <BijstandvervolgbesluitScherm id={parameters.id} />
+  )),
+  scherm('/bijstand/aanvragen/:id/dossier', null, DOELEN.bijstandsdossier, ({ parameters }) => (
+    <BijstanddossierScherm id={parameters.id} />
+  )),
   scherm(
     '/',
     'inkomensbesluitvormer',
@@ -219,6 +238,26 @@ const SCHERMEN: readonly Scherm[] = [
     DOELEN.bijstandsbesluitNemen,
     ({ parameters }) => <BijstandVaststellenScherm id={parameters.id} />,
     '/bijstand/besluiten',
+  ),
+  scherm(
+    '/',
+    'uitkeringsadministrateur',
+    DOELEN.bijstandBetalen,
+    () => <BijstandbetalingenScherm />,
+    '/bijstand/betalingen',
+  ),
+  scherm('/bijstand/betalingen', 'uitkeringsadministrateur', DOELEN.bijstandBetalen, () => (
+    <BijstandbetalingenScherm />
+  )),
+  scherm('/bijstand/aansluiting', 'uitkeringsadministrateur', DOELEN.bijstandBetalen, () => (
+    <BijstandaansluitingScherm />
+  )),
+  scherm(
+    '/bijstand/betaalstop',
+    'uitkeringsadministrateur',
+    DOELEN.bijstandBetalen,
+    () => <BijstandbetaalstopScherm />,
+    '/bijstand/betalingen',
   ),
   // Met de rol beheerder (en nooit een andere, BH2) is Beheer het startscherm (R-023, ADR-0035).
   scherm('/', 'beheerder', DOELEN.beheer, () => <BeheerScherm />, '/beheer'),

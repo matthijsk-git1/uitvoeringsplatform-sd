@@ -25,11 +25,18 @@
 }
 
 .bijstand__concept > * + *,
-.bijstand .besluitbrief > * + * {
+.bijstand .besluitbrief > * + *,
+.bijstand .besluitbrief-ter-naslag > * + * {
   margin-block-start: 0.75rem;
 }
 
 /* Een vakje naast zijn tekst, zoals een keuzerondje. */
 .bijstand .uitvoeringsplatform-keuzegroep input[type='checkbox'] {
   margin-inline-end: 0.5rem;
+}
+
+/* Een toelichting zoals ze is ingetypt, met haar eigen regels. */
+.bijstand__toelichting {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }

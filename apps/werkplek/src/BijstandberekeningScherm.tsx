@@ -19,8 +19,10 @@ import { bijstandsaanvraagscherm } from './bff/inkomen';
 import { Berekeningsstappen } from './Berekeningsstappen';
 import { type Bericht, useBijstandshandeling } from './Bijstandhandeling';
 import { useFocusNa } from './focus-na';
+import { NietMeerTeVeranderen } from './NietMeerTeVeranderen';
 import { Bedragveld, GEEN_BEDRAG } from './Invoervelden';
 import { datum, tijdstip } from './opmaak';
+import { alsInvoer, isVastgesteld } from './opmaak-bijstand';
 import { Schrijfindeling } from './Schrijfscherm';
 import { useWaarschuwBijVertrek } from './useWaarschuwBijVertrek';
 import { BijstandZaakkop } from './Zaakkop';
@@ -74,7 +76,13 @@ export function BijstandberekeningScherm({ id }: { id: string }) {
           De berekening kon niet worden opgehaald. Vernieuw de pagina om het opnieuw te proberen.
         </Mededeling>
       )}
-      {bij && (
+      {bij && isVastgesteld(bij.zaakkop) && (
+        <>
+          <NietMeerTeVeranderen id={id} wat="berekening" />
+          <Vastgelegd bij={bij} />
+        </>
+      )}
+      {bij && !isVastgesteld(bij.zaakkop) && (
         <Schrijfindeling ernaast={<Vastgelegd bij={bij} />}>
           <Rekenen
             // Na het vastleggen begint het formulier opnieuw, met wat er nu vastligt.
@@ -93,7 +101,7 @@ export function BijstandberekeningScherm({ id }: { id: string }) {
 }
 
 function Vastgelegd({
-  bij: { berekening, volgnummer, vastgelegdOp, verouderd, draagkrachtNu, eerderVerbruik },
+  bij: { zaakkop, berekening, volgnummer, vastgelegdOp, verouderd, draagkrachtNu, eerderVerbruik },
 }: {
   bij: BerekeningBijAanvraag;
 }) {
@@ -106,7 +114,7 @@ function Vastgelegd({
           <p className="uitvoeringsplatform-uitleg">
             Nummer {volgnummer}, vastgelegd op {tijdstip(vastgelegdOp)}.
           </p>
-          {verouderd && (
+          {verouderd && !isVastgesteld(zaakkop) && (
             <Mededeling>
               <strong>Deze berekening is verouderd.</strong>{' '}
               {draagkrachtNu === null
@@ -141,7 +149,6 @@ interface Regel {
   herkomst: string;
 }
 
-const alsInvoer = (centen: number) => (centen / 100).toFixed(2).replace('.', ',');
 const VELDEN = ['opgave', 'eerdere', 'verlaging'] as const;
 
 function Rekenen({

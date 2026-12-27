@@ -532,7 +532,18 @@ describe('bijzondere bijstand in de werkplek, over HTTP', () => {
     opslag.bekendmakingen = [{ ...bij, kanaal: 'portaal', bekendgemaaktOp, bezwaarTot }];
     opslag.besluiten = [{ ...bij, versie: 1 } as never];
 
-    expect(await vraag('/betalingen', udo)).toMatchObject({ status: 200, body: [{ kenmerk, stand: 'klaargezet' }] });
+    expect(await vraag('/betalingen', udo)).toMatchObject({
+      status: 200,
+      body: { staatStil: false, betalingen: [{ kenmerk, stand: 'klaargezet' }] },
+    });
+    expect(await vraag('/betalingen/aansluiting?maand=2027-02', udo)).toMatchObject({
+      status: 200,
+      body: { maand: '2027-02-01', dagen: [], buitenHetSysteem: { aantal: 0, totaal: 0 } },
+    });
+    for (const query of ['maand=2027-13', 'maand=2027-02-01', 'maand=', 'maand=2027-02&naam=Nora']) {
+      expect((await vraag(`/betalingen/aansluiting?${query}`, udo)).status).toBe(400);
+    }
+    expect((await vraag('/betalingen/aansluiting', await token('u-ivo', ['inkomensconsulent']))).status).toBe(403);
     const geefVrij = async (bearer: string, body: unknown) => vraag(`/betalingen/${kenmerk}/vrijgeven`, bearer, body);
     for (const body of [{}, { rekening: 0 }, { rekening: 1, bedrag: 19_600 }]) {
       expect((await geefVrij(udo, body)).status).toBe(400);
@@ -565,7 +576,7 @@ describe('bijzondere bijstand in de werkplek, over HTTP', () => {
       body: { reden: 'betaald vóór het besluit' },
     });
     expect(await buitenom(gedaan)).toMatchObject({ status: 200, body: { stand: 'buiten het systeem betaald' } });
-    expect((await vraag('/betalingen', udo)).body).toEqual([]);
+    expect((await vraag('/betalingen', udo)).body).toEqual({ staatStil: false, betalingen: [] });
   });
 
   it('R-069: de consulent legt een ander rekeningnummer vast; geen antwoord en geen fout noemt een nummer', async () => {

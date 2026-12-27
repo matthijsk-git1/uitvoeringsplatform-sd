@@ -6,10 +6,12 @@ import { BijstandFeiten } from './BijstandFeiten';
 import type { Bericht } from './Bijstandhandeling';
 import { BijstandOpTijd } from './BijstandOpTijd';
 import { BijstandRaadsbesluit } from './BijstandRaadsbesluit';
-import { BijstandVragen } from './BijstandVragen';
+import { BijstandAntwoorden, BijstandVragen } from './BijstandVragen';
 import { type Bijstandsbeoordeling, haalBijstandsbeoordeling } from './bff/bijstandsbeoordeling';
 import { EerstNodig } from './EerstNodig';
 import { useFocusNa } from './focus-na';
+import { NietMeerTeVeranderen } from './NietMeerTeVeranderen';
+import { isVastgesteld } from './opmaak-bijstand';
 import { Schrijfindeling } from './Schrijfscherm';
 import { BijstandZaakkop } from './Zaakkop';
 import './zaak.css';
@@ -79,6 +81,7 @@ export function BijstandbeoordelingScherm({ id }: { id: string }) {
       {blok && (
         <>
           <EerstNodig punten={puntBuitenDeRoute(blok.beoordeling.buitenDeRoute)} />
+          {isVastgesteld(blok.beoordeling.zaakkop) && <NietMeerTeVeranderen id={id} wat="beoordeling" />}
           <Schrijfindeling
             ernaast={
               <>
@@ -88,7 +91,11 @@ export function BijstandbeoordelingScherm({ id }: { id: string }) {
             }
           >
             <BijstandRaadsbesluit {...blok} />
-            {blok.beoordeling.uitkomst !== null && <BijstandVragen {...blok} uitkomst={blok.beoordeling.uitkomst} />}
+            {isVastgesteld(blok.beoordeling.zaakkop) ? (
+              <BijstandAntwoorden beoordeling={blok.beoordeling} />
+            ) : (
+              blok.beoordeling.uitkomst !== null && <BijstandVragen {...blok} uitkomst={blok.beoordeling.uitkomst} />
+            )}
           </Schrijfindeling>
         </>
       )}

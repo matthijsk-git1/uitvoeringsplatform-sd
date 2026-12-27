@@ -62,6 +62,51 @@ export const scherm: Scherm = {
       },
     },
     {
+      naam: 'betaling bij een aanvraag: een rekeningnummer dat niet klopt',
+      wie,
+      async zet(pagina) {
+        await pagina.getByRole('link', { name: 'Betaling', exact: true }).click();
+        await pagina.getByLabel('Rekeningnummer (IBAN)').fill('NL21 INGB 0001 2345 67');
+        await pagina.getByRole('button', { name: 'Vastleggen', exact: true }).click();
+        await pagina.locator('input[aria-invalid="true"]').waitFor();
+      },
+    },
+    {
+      naam: 'bijstand na het besluit: zonder toekenning is er niets vast te leggen',
+      wie,
+      async zet(pagina) {
+        await pagina.goto(url(`/bijstand/aanvragen/${aanvraag.id}/vervolg`));
+        await pagina.getByRole('heading', { name: 'Niets vast te leggen' }).waitFor();
+      },
+    },
+    {
+      naam: 'bijstand terugvorderen: zonder toekenning is er geen besluit',
+      wie,
+      async zet(pagina) {
+        await pagina.goto(url(`/bijstand/aanvragen/${aanvraag.id}/vervolgbesluit`));
+        await pagina.getByRole('heading', { name: 'Nu geen besluit' }).waitFor();
+      },
+    },
+    {
+      naam: 'dossier bijzondere bijstand: wat het sluiten tegenhoudt',
+      wie,
+      async zet(pagina) {
+        await pagina.goto(url(`/bijstand/aanvragen/${aanvraag.id}/dossier`));
+        await pagina.getByText('Sluiten kan nog niet:').waitFor();
+      },
+    },
+    {
+      naam: 'gesloten dossier bijzondere bijstand zoeken: niets gevonden',
+      wie,
+      async zet(pagina) {
+        await pagina.goto(url('/bijstand'));
+        // Een open dossier: dat staat in de lijst, dus het zoeken vindt het niet.
+        await pagina.getByLabel('Zaaknummer van het gesloten dossier').fill(aanvraag.nummer);
+        await pagina.getByRole('button', { name: 'Zoeken' }).click();
+        await pagina.getByText(/^Er is voor jou geen gesloten dossier/).waitFor();
+      },
+    },
+    {
       naam: 'besluiten over bijstand: wat op vaststellen wacht',
       async zet(pagina) {
         await pagina.goto(url('/'));

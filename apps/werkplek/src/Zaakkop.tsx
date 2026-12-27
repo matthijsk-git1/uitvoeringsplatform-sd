@@ -1,5 +1,7 @@
 import { DataBadge } from '@nl-design-system-candidate/data-badge-react/css';
+import { Link } from '@nl-design-system-candidate/link-react/css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
+import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import type { ReactNode } from 'react';
 import { metPeildatum } from './adres';
 import type { Cliënt } from './bff/client';
@@ -18,7 +20,17 @@ import './zaakkop.css';
 // onderdelen als tabbladen. Een onderdeel is een eigen scherm met een eigen adres en een eigen raadpleging: een tabblad is een gewone
 // link, en opent dus pas gegevens als je hem kiest. De API geeft de stand en de termijn; de kop rekent niets uit.
 
-export type Zaakdeel = 'Overzicht' | 'Verslag' | 'Beoordeling' | 'Berekening' | 'Documenten' | 'Besluit';
+export type Zaakdeel =
+  | 'Overzicht'
+  | 'Verslag'
+  | 'Beoordeling'
+  | 'Berekening'
+  | 'Documenten'
+  | 'Besluit'
+  | 'Betaling'
+  | 'Na het besluit'
+  | 'Terugvorderen'
+  | 'Dossier';
 
 const PAD: Record<Zaakdeel, string> = {
   Overzicht: '',
@@ -27,11 +39,30 @@ const PAD: Record<Zaakdeel, string> = {
   Berekening: '/berekening',
   Documenten: '/documenten',
   Besluit: '/besluit',
+  Betaling: '/betaling',
+  'Na het besluit': '/vervolg',
+  Terugvorderen: '/vervolgbesluit',
+  Dossier: '/dossier',
 };
 const WMO: readonly Zaakdeel[] = ['Overzicht', 'Verslag', 'Documenten', 'Besluit'];
 const JEUGD: readonly Zaakdeel[] = ['Overzicht', 'Beoordeling', 'Documenten', 'Besluit'];
 /** De documenten staan bij bijzondere bijstand op het overzicht. */
-const BIJSTAND: readonly Zaakdeel[] = ['Overzicht', 'Beoordeling', 'Berekening', 'Besluit'];
+const BIJSTAND: readonly Zaakdeel[] = ['Overzicht', 'Beoordeling', 'Berekening', 'Besluit', 'Betaling'];
+/** Buiten de route is er in dit systeem niets te berekenen, te besluiten of te betalen. */
+const BIJSTAND_BUITEN_DE_ROUTE: readonly Zaakdeel[] = ['Overzicht', 'Beoordeling'];
+
+/** Wat er na het besluit bij komt (R-070) pas als dat er is. Terugvorderen staat er alleen als je daar bent: vanaf "Na het besluit" kom je er. */
+function bijstandsdelen(kop: Bijstandszaakkop | undefined, deel: Zaakdeel): readonly Zaakdeel[] {
+  if (kop && kop.buitenDeRoute.length > 0 && kop.besluit === 'geen concept') return BIJSTAND_BUITEN_DE_ROUTE;
+  const besloten = kop?.besluit === 'bekendgemaakt' || kop?.besluit === 'vastgesteld, nog te versturen';
+  const terugvorderen = deel === 'Terugvorderen';
+  return [
+    ...BIJSTAND,
+    ...(besloten || terugvorderen || deel === 'Na het besluit' ? (['Na het besluit'] as const) : []),
+    ...(terugvorderen ? (['Terugvorderen'] as const) : []),
+    ...(besloten || deel === 'Dossier' ? (['Dossier'] as const) : []),
+  ];
+}
 
 interface Kopprops {
   deel: Zaakdeel;
@@ -208,36 +239,47 @@ export function BijstandZaakkop({
   ...rest
 }: Kopprops & { id: string; zaak: BijstandszaakInDeKop | undefined }) {
   const kop = zaak?.zaakkop;
-  const buitenDeRoute = kop !== undefined && kop.buitenDeRoute.length > 0 && kop.besluit === 'geen concept';
+  // Zonder oppakken weigert de API elke vastlegging, ook na een herverdeling: zeg dat voordat iemand een formulier invult.
+  const eerstOppakken = kop?.stand === 'toegewezen' && rest.deel !== 'Overzicht';
   return (
-    <Zaakkop
-      {...rest}
-      soort="Aanvraag"
-      delen={buitenDeRoute ? BIJSTAND.filter((d) => d !== 'Berekening' && d !== 'Besluit') : BIJSTAND}
-      adres={(pad) => bijstandsaanvraagscherm(id) + pad}
-      zaaknummer={zaak?.zaaknummer}
-      badges={
-        kop && (
-          <>
-            <Badge wat="Stand">
-              <DataBadge>{werkstand(kop)}</DataBadge>
-            </Badge>
-            {kop.termijn && (
-              <Badge wat="Termijn">
-                <TermijnBadge
-                  melding={{ termijnstatus: kop.termijn.status, resterendeDagen: kop.termijn.resterendeDagen }}
-                />
+    <>
+      <Zaakkop
+        {...rest}
+        soort="Aanvraag"
+        delen={bijstandsdelen(kop, rest.deel)}
+        adres={(pad) => bijstandsaanvraagscherm(id) + pad}
+        zaaknummer={zaak?.zaaknummer}
+        badges={
+          kop && (
+            <>
+              <Badge wat="Stand">
+                <DataBadge>{werkstand(kop)}</DataBadge>
               </Badge>
-            )}
-            {termijnstandVanBijstand(kop) === 'staat stil' && (
-              <Badge wat="Termijn">
-                <DataBadge>staat stil, wacht op stukken</DataBadge>
-              </Badge>
-            )}
-          </>
-        )
-      }
-      wie={kop && <Paragraph>Inwoner: {kop.inwoner.naam}</Paragraph>}
-    />
+              {kop.termijn && (
+                <Badge wat="Termijn">
+                  <TermijnBadge
+                    melding={{ termijnstatus: kop.termijn.status, resterendeDagen: kop.termijn.resterendeDagen }}
+                  />
+                </Badge>
+              )}
+              {termijnstandVanBijstand(kop) === 'staat stil' && (
+                <Badge wat="Termijn">
+                  <DataBadge>staat stil, wacht op stukken</DataBadge>
+                </Badge>
+              )}
+            </>
+          )
+        }
+        wie={kop && <Paragraph>Inwoner: {kop.inwoner.naam}</Paragraph>}
+      />
+      {eerstOppakken && (
+        <Mededeling>
+          <p>
+            <strong>Je hebt deze aanvraag nog niet opgepakt.</strong> Pak haar op in het{' '}
+            <Link href={bijstandsaanvraagscherm(id)}>overzicht</Link>. Daarna kun je hier iets vastleggen.
+          </p>
+        </Mededeling>
+      )}
+    </>
   );
 }

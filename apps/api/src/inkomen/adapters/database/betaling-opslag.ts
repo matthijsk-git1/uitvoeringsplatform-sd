@@ -1,6 +1,6 @@
-import { sql, type Transaction } from 'kysely';
+import { type RawBuilder, sql, type Transaction } from 'kysely';
 import type { Schema } from '../../../database/schema.js';
-import { kalenderdatum } from '../../../kalender/domain/kalenderdatum.js';
+import { type Kalenderdatum, kalenderdatum } from '../../../kalender/domain/kalenderdatum.js';
 import type {
   AanvraagMetRekeningnummer,
   NieuweBetaalafhandeling,
@@ -22,6 +22,7 @@ import {
   VERGELIJKUITKOMSTEN,
   WEIGERREDENEN,
 } from '../../domain/betaling.js';
+import type { Betaalverloop } from '../../domain/aansluiting.js';
 import { centen } from '../../domain/centen.js';
 import { leesRekeningnummer, type Rekeningnummer } from '../../domain/rekeningnummer.js';
 import { uitLijst } from './uit-lijst.js';
@@ -229,6 +230,81 @@ export async function leesBetaalopdrachten(
     bekendgemaaktOp: rij.bekendgemaakt_op === null ? null : kalenderdatum(rij.bekendgemaakt_op),
     betrokkenen: rij.betrokkenen,
   }));
+}
+
+/** Wat het financiële systeem over opdracht `o` zei, op volgorde; `niet bekend` zegt niets over de stand. */
+const ANTWOORDEN = sql<{ soort: string; ontvangenOp: string }[]>`coalesce((
+  select json_agg(json_build_object('soort', a.soort, 'ontvangenOp', a.ontvangen_op) order by a.volgnummer)
+  from betaalantwoord a where a.kenmerk = o.kenmerk and a.soort <> 'niet bekend'), '[]')`;
+/** De vrijgave van het rekeningnummer van nu; een nieuw nummer laat haar vervallen. */
+const VRIJGEGEVEN_OP = sql<Date | null>`(select v.tijdstip from betaalvrijgave v where v.kenmerk = o.kenmerk
+  and v.rekening = (select max(r.volgnummer) from betaalrekening r where r.kenmerk = o.kenmerk))`;
+/** Een opdracht waar een andere voor in de plaats kwam voordat ze werd aangeboden, gaat nooit meer uit. */
+const VERVALLEN = sql<boolean>`(exists (select 1 from betaalopdracht n where n.vervangt = o.kenmerk)
+  and not exists (select 1 from betaalpoging p where p.kenmerk = o.kenmerk)
+  and not exists (select 1 from betaalantwoord a where a.kenmerk = o.kenmerk))`;
+
+/** Een dag is een Nederlandse dag. Ruim genoeg: het domein telt alleen wat in de maand valt. */
+export async function leesBetaalverlopen(
+  trx: Transaction<Schema>,
+  vanaf: Kalenderdatum,
+  totEnMet: Kalenderdatum,
+): Promise<Betaalverloop[]> {
+  const inDeze = (moment: RawBuilder<unknown>) =>
+    sql<boolean>`(${moment} at time zone 'Europe/Amsterdam')::date between ${vanaf}::date and ${totEnMet}::date`;
+  const rijen = await trx
+    .selectFrom('betaalopdracht as o')
+    .leftJoin('betaalafhandeling as f', 'f.kenmerk', 'o.kenmerk')
+    .select(['o.bedrag', 'f.betaald_op', VRIJGEGEVEN_OP.as('vrijgegeven_op'), ANTWOORDEN.as('antwoorden')])
+    .select(({ selectFrom }) =>
+      selectFrom('betaalpoging as p')
+        .select((eb) => eb.fn.countAll<string>().as('aantal'))
+        .whereRef('p.kenmerk', '=', 'o.kenmerk')
+        .as('pogingen'),
+    )
+    .where(({ and, or, not, between }) =>
+      and([
+        not(VERVALLEN),
+        or([
+          between('f.betaald_op', vanaf, totEnMet),
+          sql<boolean>`exists (select 1 from betaalvrijgave v where v.kenmerk = o.kenmerk and ${inDeze(sql`v.tijdstip`)})`,
+          sql<boolean>`exists (select 1 from betaalantwoord a where a.kenmerk = o.kenmerk and ${inDeze(sql`a.ontvangen_op`)})`,
+        ]),
+      ]),
+    )
+    .execute();
+  // Na het verlies van de hele database (migratie 0106): wat het financiële systeem noemde en niet in het betaaljournaal kwam. Hoort de betaling bij een
+  // aanvraag, dan staat ze hierboven, met dezelfde standen op dezelfde dag.
+  const gevonden = await trx
+    .selectFrom('gevonden_betaling as g')
+    .innerJoin('betaallijst as l', 'l.stop', 'g.stop')
+    .select(['g.bedrag', 'g.standen', 'l.tijdstip'])
+    .where(inDeze(sql`l.tijdstip`))
+    .where(({ not, exists, selectFrom }) =>
+      not(exists(selectFrom('betaalopdracht as o').select('o.kenmerk').whereRef('o.kenmerk', '=', 'g.kenmerk'))),
+    )
+    .execute();
+  const uitHetJournaal = rijen.map((rij) => ({
+    bedrag: centen(rij.bedrag),
+    vrijgegevenOp: rij.vrijgegeven_op?.toISOString() ?? null,
+    pogingen: Number(rij.pogingen),
+    antwoorden: rij.antwoorden.map((a) => ({
+      stand: uitLijst(SYSTEEMSTANDEN, a.soort),
+      ontvangenOp: new Date(a.ontvangenOp).toISOString(),
+    })),
+    betaaldOp: rij.betaald_op === null ? null : kalenderdatum(rij.betaald_op),
+  }));
+  const zonderAanvraag = gevonden.map((rij) => ({
+    bedrag: centen(rij.bedrag),
+    vrijgegevenOp: null,
+    pogingen: 0,
+    antwoorden: rij.standen.map((stand) => ({
+      stand: uitLijst(SYSTEEMSTANDEN, stand),
+      ontvangenOp: rij.tijdstip.toISOString(),
+    })),
+    betaaldOp: null,
+  }));
+  return [...uitHetJournaal, ...zonderAanvraag];
 }
 
 export async function schrijfBetaalvrijgave(trx: Transaction<Schema>, v: NieuweBetaalvrijgave): Promise<void> {

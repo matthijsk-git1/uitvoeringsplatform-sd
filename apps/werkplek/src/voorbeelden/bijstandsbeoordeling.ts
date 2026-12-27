@@ -1,5 +1,5 @@
 import { type Bijstandsbeoordeling, bijstandsbeoordelingSchema } from '../bff/bijstandsbeoordeling';
-import { kopBuitenDeRoute, kopInBehandeling } from './bijstandszaakkop';
+import { kopBekendgemaakt, kopBuitenDeRoute, kopInBehandeling } from './bijstandszaakkop';
 
 // Voorbeelden van de beoordeling van een aanvraag voor bijzondere bijstand (`GET /api/inkomen/aanvragen/:id/beoordeling`, R-063 tot en met R-065 van inkomen;
 // Nora uit V-I1 en V-I3). Alleen synthetisch, met vaste datums. Elke andere export dan `schema` is een voorbeeld.
@@ -163,3 +163,6 @@ export const beoordelingBuitenDeRoute: Bijstandsbeoordeling = {
     },
   ],
 };
+
+/** Het besluit is vastgesteld: er verandert niets meer. */
+export const beoordelingVastgesteld: Bijstandsbeoordeling = { ...beoordelingKlaar, zaakkop: kopBekendgemaakt };

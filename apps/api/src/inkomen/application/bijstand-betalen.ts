@@ -1,7 +1,8 @@
 import type { Doel } from '../../autorisatie/domain/doel.js';
 import type { VastgesteldBesluit } from '../domain/inkomensbesluit.js';
 import { dagInNederland } from '../../kalender/domain/dag-in-nederland.js';
-import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
+import { type Kalenderdatum, kalenderdatum, plusDagen, plusMaanden } from '../../kalender/domain/kalenderdatum.js';
+import { type Aansluiting, aansluitingVan } from '../domain/aansluiting.js';
 import {
   afTeHandelen,
   type Betaalafhandeling,
@@ -34,6 +35,7 @@ import type { AanvraagMetToewijzing, Inkomenswerkopslag, Inkomenswerktransacties
 const DOEL: Doel = 'bijstand betalen';
 const ROL = 'uitkeringsadministrateur';
 export const BETALING = 'inkomensbetaling';
+const AANSLUITING = 'inkomensaansluiting';
 
 /** Wat de uitkeringsadministrateur ziet. Elk veld erbij is een beslissing over privacy. */
 export interface BetalingInDeLijst {
@@ -60,6 +62,19 @@ export interface BetalingInDeLijst {
   readonly afTeHandelen: boolean;
   /** Waarom deze medewerker niets met haar kan doen, of null. */
   readonly houdtTegen: 'eigen zaak' | null;
+}
+
+export interface Betalingenlijst {
+  /** Na een herstel uit een back-up biedt het betaalproces niets aan (`betalen-hervatten.ts`). */
+  readonly staatStil: boolean;
+  readonly betalingen: readonly BetalingInDeLijst[];
+}
+
+export interface Maandaansluiting extends Aansluiting {
+  /** De eerste dag van de maand. */
+  readonly maand: Kalenderdatum;
+  /** Deze maand loopt nog, of moet nog komen. */
+  readonly nogBezig: boolean;
 }
 
 export const BETALING_VELDEN = [
@@ -122,12 +137,28 @@ export class BijstandBetalen {
   ) {}
 
   /** Wat nog niet is uitgevoerd, vervangen of buiten het systeem betaald; een auditregel per opdracht. */
-  async lijst(medewerker: Inkomensmedewerker): Promise<BetalingInDeLijst[]> {
+  async lijst(medewerker: Inkomensmedewerker): Promise<Betalingenlijst> {
     if (!heeftDoel(medewerker, ROL, DOEL)) throw new GeenInkomensrol();
     return this.transacties.binnen(medewerker.gemeente, async (opslag) => {
       const opdrachten = await opslag.openBetaalopdrachten();
       for (const { kenmerk } of opdrachten) await opslag.schrijfAudit(regel(medewerker, 'raadplegen', kenmerk));
-      return opdrachten.map((opdracht) => this.#toon(medewerker, opdracht));
+      const betalingen = opdrachten.map((opdracht) => this.#toon(medewerker, opdracht));
+      return { staatStil: (await opslag.betaalstop()) !== undefined, betalingen };
+    });
+  }
+
+  /** De aansluiting over de maand waar `dag` in valt, of over deze maand. Alleen aantallen en totalen; één auditregel met de maand. */
+  async aansluiting(medewerker: Inkomensmedewerker, dag?: Kalenderdatum): Promise<Maandaansluiting> {
+    if (!heeftDoel(medewerker, ROL, DOEL)) throw new GeenInkomensrol();
+    const vandaag = dagInNederland(this.nu());
+    const maand = kalenderdatum(`${(dag ?? vandaag).slice(0, 7)}-01`);
+    const daarna = plusMaanden(maand, 1);
+    return this.transacties.binnen(medewerker.gemeente, async (opslag) => {
+      await opslag.schrijfAudit(
+        auditregelVanMedewerker(medewerker, 'raadplegen', maand.slice(0, 7), DOEL, AANSLUITING),
+      );
+      const verlopen = await opslag.betaalverlopen(maand, plusDagen(daarna, -1));
+      return { maand, nogBezig: vandaag < daarna, ...aansluitingVan(maand, verlopen) };
     });
   }
 

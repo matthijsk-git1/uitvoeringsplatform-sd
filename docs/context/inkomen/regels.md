@@ -284,6 +284,10 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - Wie in twee domeinen werkt, ziet ze nooit op één scherm, en heeft per domein een eigen toewijzing nodig. Is dezelfde inwoner in beide bekend, dan waarschuwt het systeem niet, want dat verraadt
     dat er een zaak is. De controle is achteraf, met de audit [P] (P3).
   - Elke raadpleging en wijziging schrijft een auditregel met het doel. Bedragen, het rekeningnummer en het juridische probleem komen nooit in de audit of in een log.
+  - Verdelen gaat zoals bij de Wmo (R-010 van wmo-melding) en Jeugd [P]: de teamleider van het team wijst toe, en geeft bij herverdelen een reden. De vorige consulent kan er meteen niet meer bij. De
+    nieuwe pakt de aanvraag zelf op; dat is de stand `in behandeling`.
+  - De teamleider ziet per aanvraag het nummer, de data, de stand en de consulent. Niet de inwoner, het inkomen, het vermogen, het rekeningnummer of waarom de aanvraag buiten de route valt [P].
+  - De consulent ziet het rekeningnummer niet: dat is pas nodig bij het betalen [P].
   - Het besluit van de Raad kan iets zeggen over de rechtszaak. Alleen de consulent en de besluitvormer van die zaak kunnen het openen.
 - Open vragen: P2, P3.
 - Concept-cases: V-I14, V-I22.

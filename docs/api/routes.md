@@ -320,6 +320,23 @@ bijstand gaat (ADR-0031, ADR-0050).
 
 Een foutmelding noemt nooit een bedrag of rekeningnummer.
 
+## Inkomen: werkplek
+
+Verdelen, oppakken en openen (R-072 van inkomen, ADR-0050; migratie 0092). Dezelfde module en databaserol als het portaal hierboven.
+
+- `GET /inkomen/werkvoorraad` (rol `inkomensconsulent`: alleen wat nu aan jou is toegewezen, op uiterste beslisdatum)
+- `GET /inkomen/teams` (rol `inkomensteamleider`: de eigen teams van Inkomen met consulenten en aanvragen, zonder inwoner, bedragen, rekeningnummer of waarom een aanvraag buiten de
+  route valt; in `emailNietVerstuurd` de aanvragen waarbij de e-mail na 48 uur nog niet weg is)
+- `GET /inkomen/aanvragen/:id` (de consulent van nu: de inwoner, de antwoorden, de documenten zonder inhoud en waarom de aanvraag buiten de route valt; geen BSN en geen
+  rekeningnummer)
+- `GET /inkomen/aanvragen/:id/documenten/:document` (de consulent van nu: de inhoud als bijlage, met een auditregel op het document)
+- `POST /inkomen/aanvragen/:id/oppakken` (de consulent van nu; nog een keer verandert niets)
+- `POST /inkomen/aanvragen/:id/toewijzen` (de teamleider van het team: `van`, `naar` en bij herverdelen `reden`, en bij `anders` een `toelichting`; 409 `toewijzing veranderd`, 422 met
+  `reden`)
+
+De lijsten geven 403 zonder de rol. Op één aanvraag is elke weigering een 404 met een auditregel, ook voor wie alleen een rol van de Wmo of Jeugd heeft (V-I14); voor een inwoner 403.
+Een aanvraag naar een ander team en al het werk van een consulent tegelijk overdragen kan hier nog niet.
+
 ## Jeugd: portaal
 
 Jeugd (R-037 tot en met R-039 van jeugd, ADR-0042 en ADR-0043; module `jeugd`, rol `inwoner`, met de bevoegdheid bij

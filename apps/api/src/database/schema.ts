@@ -66,6 +66,9 @@ export interface Schema {
   inkomensbericht: InkomensberichtTabel;
   inkomenskennisgeving: KennisgevingverzendingTabel;
   inkomensbericht_voor_kennisgeving: InkomensberichtVoorKennisgevingView;
+  inkomenstoewijzing: InkomenstoewijzingTabel;
+  inkomensoppakking: InkomensoppakkingTabel;
+  inkomen_open_werk: InkomenOpenWerkView;
   vernietigingsoordeel: VernietigingsoordeelTabel;
   vernietigingsverklaring: VernietigingsverklaringTabel;
   te_vernietigen_object: TeVernietigenObjectTabel;
@@ -457,6 +460,33 @@ export interface InkomensberichtVoorKennisgevingView {
   soort: ColumnType<string, never, never>;
   datum: ColumnType<string, never, never>;
   toegankelijk_op: ColumnType<Date, never, never>;
+}
+
+/** Wie een aanvraag bijzondere bijstand kreeg (R-072 van inkomen; migratie 0092). Het hoogste nummer geldt nu. Alleen toevoegen. */
+export interface InkomenstoewijzingTabel {
+  aanvraag: ColumnType<string, string, never>;
+  nummer: ColumnType<number, number, never>;
+  /** Intern ID van de inkomensconsulent, geen naam. */
+  consulent: ColumnType<string, string, never>;
+  /** Null als er niemand was van wie de aanvraag wegging; anders verplicht, uit een vaste lijst. */
+  reden: ColumnType<string | null, string | null, never>;
+  toelichting: ColumnType<string | null, string | null, never>;
+  /** Intern ID van de inkomensteamleider. */
+  actor: ColumnType<string, string, never>;
+  tijdstip: ColumnType<Date, string, never>;
+}
+
+/** De consulent pakte precies deze toewijzing op (R-072 van inkomen; migratie 0092). Alleen toevoegen. */
+export interface InkomensoppakkingTabel {
+  aanvraag: ColumnType<string, string, never>;
+  nummer: ColumnType<number, number, never>;
+  tijdstip: ColumnType<Date, string, never>;
+}
+
+/** Bij welke consulent van welk team van Inkomen nog werk ligt (migratie 0092); een view, voor het teambeheer. */
+export interface InkomenOpenWerkView {
+  team: ColumnType<string, never, never>;
+  consulent: ColumnType<string, never, never>;
 }
 
 /** Append-only; de app-rol heeft alleen SELECT en INSERT (ADR-0012). */

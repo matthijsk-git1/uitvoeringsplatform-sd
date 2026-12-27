@@ -100,13 +100,21 @@ describe('migratie 0086: de audit per domein', () => {
       'inkomensdocument SELECT',
       'inkomensfeit INSERT',
       'inkomensfeit SELECT',
+      // Alleen of een kennisgeving klaar is (migratie 0092).
+      'inkomenskennisgeving SELECT',
+      'inkomensoppakking INSERT',
+      'inkomensoppakking SELECT',
       'inkomensrekening INSERT',
       'inkomensrekening SELECT',
+      'inkomenstoewijzing INSERT',
+      'inkomenstoewijzing SELECT',
+      // Alleen het ID en de naam.
+      'medewerker SELECT',
       'parameter SELECT',
       'persoon INSERT',
       'persoon SELECT',
-      // Alleen het ID en het domein.
       'team SELECT',
+      'teamlid SELECT',
     ]);
   });
 

@@ -1,0 +1,54 @@
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  type HttpException,
+  NotFoundException,
+  UnprocessableEntityException,
+} from '@nestjs/common';
+import { z } from 'zod';
+import { InzendingAlOntvangen } from '../../../inzending/inzending.js';
+import { GeenInwoner } from '../../../personen/application/inwoner.js';
+import { InkomensaanvraagNietGevonden } from '../../application/aanvrager.js';
+import { InkomensdocumentGeweigerd } from '../../application/besluit-raad-toevoegen.js';
+import { BijstandsaanvraagGeweigerd } from '../../application/bijstand-aanvragen.js';
+import { GeenInkomensrol } from '../../application/inkomensmedewerker.js';
+import { ToewijzenGeweigerd, ToewijzingVeranderd } from '../../application/inkomenswerk-verdelen.js';
+
+// Wat elke route van Inkomen met een nummer en met een weigering doet, voor de inwoner en voor de medewerker.
+
+const idSchema = z.string().regex(/^[A-Za-z0-9-]{1,64}$/);
+
+export function leesId(waarde: unknown): string {
+  const id = idSchema.safeParse(waarde);
+  if (!id.success) throw new BadRequestException('Ongeldig nummer');
+  return id.data;
+}
+
+const metReden = (Soort: new (antwoord: object | string) => HttpException, fout: Error & { readonly reden: string }) =>
+  new Soort({ ...(new Soort(fout.message).getResponse() as object), reden: fout.reden });
+
+/** Bestaat niet en mag niet geven dezelfde 404, zonder reden en zonder gegevens. */
+function alsHttpFout(fout: unknown): unknown {
+  if (fout instanceof GeenInwoner || fout instanceof GeenInkomensrol) return new ForbiddenException();
+  if (fout instanceof InkomensaanvraagNietGevonden) return new NotFoundException();
+  if (fout instanceof InzendingAlOntvangen || fout instanceof ToewijzingVeranderd) {
+    return metReden(ConflictException, fout);
+  }
+  if (
+    fout instanceof BijstandsaanvraagGeweigerd ||
+    fout instanceof InkomensdocumentGeweigerd ||
+    fout instanceof ToewijzenGeweigerd
+  ) {
+    return metReden(UnprocessableEntityException, fout);
+  }
+  return fout;
+}
+
+export async function metHttpFout<T>(werk: () => Promise<T>): Promise<T> {
+  try {
+    return await werk();
+  } catch (fout) {
+    throw alsHttpFout(fout);
+  }
+}

@@ -216,7 +216,8 @@ describe('bijzondere bijstand aanvragen (R-060)', () => {
     await vulInEnVerstuur();
 
     expect((await screen.findByRole('status')).textContent).toMatch(/Neem contact op met de gemeente/);
-    expect(document.activeElement?.textContent).toBe('Bijzondere bijstand aanvragen');
+    // De focus verschuift in een effect na het tekenen: het bericht staat er dan al.
+    await waitFor(() => expect(document.activeElement?.textContent).toBe('Bijzondere bijstand aanvragen'));
   });
 
   it('het formulier kon niet worden opgehaald: een fout, en niet "u kunt niet aanvragen"', async () => {

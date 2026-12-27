@@ -82,9 +82,12 @@ const JEUGDTABELLEN = [
   'jeugdaanvraag',
 ];
 
-/** Alleen in een transactie die teruggaat: een migratie met Jeugdtabellen kan pas terug als er niets in staat. */
+/**
+ * Alleen in een transactie die teruggaat: een migratie met Jeugdtabellen kan pas terug als er niets in staat. Ook de leden van Inkomen gaan weg, want
+ * migratie 0046 kent hun rollen nog niet (0087).
+ */
 export async function maakJeugdLeeg(trx: Transaction<Schema>): Promise<void> {
-  await sql`delete from teamlid where rol like 'jeugd%'`.execute(trx);
+  await sql`delete from teamlid where rol like 'jeugd%' or rol like 'inkomens%'`.execute(trx);
   await sql`truncate ${sql.join(JEUGDTABELLEN.map((tabel) => sql.table(tabel)))}`.execute(trx);
 }
 

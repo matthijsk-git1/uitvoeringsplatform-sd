@@ -39,23 +39,23 @@ const bedragUit = (waarde: number | null): Centen => {
   return centen(waarde);
 };
 
-const aanvragen = (trx: Transaction<Schema>) =>
+export const aanvragenVanInkomen = (trx: Transaction<Schema>) =>
   trx
-    .selectFrom('inkomensaanvraag')
+    .selectFrom('inkomensaanvraag as a')
     .select([
-      'id',
-      'zaaknummer',
-      'team',
-      'ontvangen_op',
-      'datum_van_ontvangst',
-      'persoon',
-      'buiten_de_route',
-      'instemming_portaal_op',
+      'a.id',
+      'a.zaaknummer',
+      'a.team',
+      'a.ontvangen_op',
+      'a.datum_van_ontvangst',
+      'a.persoon',
+      'a.buiten_de_route',
+      'a.instemming_portaal_op',
     ]);
 
-type Aanvraagrij = Awaited<ReturnType<ReturnType<typeof aanvragen>['execute']>>[number];
+type Aanvraagrij = Awaited<ReturnType<ReturnType<typeof aanvragenVanInkomen>['execute']>>[number];
 
-const aanvraagUit = (rij: Aanvraagrij): Inkomensaanvraag => ({
+export const aanvraagUit = (rij: Aanvraagrij): Inkomensaanvraag => ({
   id: rij.id,
   zaaknummer: rij.zaaknummer,
   team: rij.team,
@@ -98,6 +98,11 @@ const documentUit = (rij: Documentrij): Inkomensdocument => ({
   herkomst: uitLijst(['inwoner'], rij.herkomst),
   toegevoegdOp: rij.toegevoegd_op.toISOString(),
 });
+
+export async function leesDocumenten(trx: Transaction<Schema>, aanvraag: string): Promise<readonly Inkomensdocument[]> {
+  const rijen = documenten(trx).where('aanvraag', '=', aanvraag).orderBy('toegevoegd_op').orderBy('id');
+  return (await rijen.execute()).map(documentUit);
+}
 
 const berichten = (trx: Transaction<Schema>) =>
   trx
@@ -146,7 +151,7 @@ function waardeUit(rij: {
   }
 }
 
-async function leesFeiten(trx: Transaction<Schema>, aanvraag: string): Promise<readonly Inkomensfeit[]> {
+export async function leesFeiten(trx: Transaction<Schema>, aanvraag: string): Promise<readonly Inkomensfeit[]> {
   const rijen = await trx
     .selectFrom('inkomensfeit')
     .select(['volgnummer', 'soort', 'bedrag', 'getoonde_grens', 'leefvorm', 'geldt_vanaf', 'bekend_op', 'vervangt'])
@@ -229,17 +234,21 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Inkomensopsla
         .execute();
     },
     aanvraagBijInzending: async (inzending) => {
-      const rij = await aanvragen(trx).where('inzending', '=', inzending).executeTakeFirst();
+      const rij = await aanvragenVanInkomen(trx).where('a.inzending', '=', inzending).executeTakeFirst();
       return rij && aanvraagUit(rij);
     },
     aanvraag: async (id) => {
-      const rij = await aanvragen(trx).where('id', '=', id).executeTakeFirst();
+      const rij = await aanvragenVanInkomen(trx).where('a.id', '=', id).executeTakeFirst();
       return rij && aanvraagUit(rij);
     },
     aanvragenVan: async (persoon) =>
-      (await aanvragen(trx).where('persoon', '=', persoon).orderBy('ontvangen_op', 'desc').orderBy('id').execute()).map(
-        aanvraagUit,
-      ),
+      (
+        await aanvragenVanInkomen(trx)
+          .where('a.persoon', '=', persoon)
+          .orderBy('a.ontvangen_op', 'desc')
+          .orderBy('a.id')
+          .execute()
+      ).map(aanvraagUit),
     feiten: (aanvraag) => leesFeiten(trx, aanvraag),
     rekeningnummers: async (aanvraag) =>
       (
@@ -273,10 +282,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Inkomensopsla
         })
         .execute();
     },
-    documenten: async (aanvraag) =>
-      (await documenten(trx).where('aanvraag', '=', aanvraag).orderBy('toegevoegd_op').orderBy('id').execute()).map(
-        documentUit,
-      ),
+    documenten: (aanvraag) => leesDocumenten(trx, aanvraag),
     documentBijInzending: async (inzending) => {
       const rij = await documenten(trx).where('inzending', '=', inzending).executeTakeFirst();
       return rij && documentUit(rij);
@@ -316,7 +322,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Inkomensopsla
  * Geen databasefout doorgeven: het detail kan de rij noemen, met een BSN, een bedrag of een rekeningnummer (R-072). Daarom ook geen `cause`.
  * Een lock die te lang wacht wordt `MeldingBezet`, een dubbel BSN `BsnBestaatAl`, een dubbele sleutel `InzendingBestaatAl`.
  */
-async function zonderDatabasefout<T>(werk: () => Promise<T>): Promise<T> {
+export async function zonderDatabasefout<T>(werk: () => Promise<T>): Promise<T> {
   try {
     return await vertaalLockTimeout(werk);
   } catch (fout) {

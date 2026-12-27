@@ -175,9 +175,9 @@ describe('migratie 0046: behandelen bij Jeugd', () => {
 
   it('up mag twee keer; down weigert met een lid of een toewijzing van Jeugd, en mag daarna twee keer', async () => {
     await inTerugdraaiendeTransactie(async (trx) => {
-      await m0046.up(trx);
-      await m0046.up(trx);
       await maakJeugdLeeg(trx);
+      await m0046.up(trx);
+      await m0046.up(trx);
       const lid = { team: 'jeugd-0046', medewerker: 'proef-0046', rol: 'jeugdconsulent' };
       await trx.insertInto('teamlid').values(lid).execute();
       expect(await foutVan(trx, () => m0046.down(trx))).toContain('leden met een rol van Jeugd');

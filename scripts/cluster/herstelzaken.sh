@@ -132,6 +132,9 @@ insert into inkomensdocument (id, aanvraag, soort, mediatype, grootte, sha256, o
     toegevoegd_op, inzending) values
   ('$m-ID', '$m-IA', 'besluit van de Raad', 'application/pdf', 9, repeat('0', 64), '$m-ID', 'v1', 'inwoner', '$m-NORA',
     '2027-02-08T09:16:00Z', gen_random_uuid());
+insert into inkomenstoewijzing (aanvraag, nummer, consulent, reden, actor, tijdstip) values
+  ('$m-IA', 1, '$m-U4', null, '$m-U5', '2027-02-09T09:00:00Z'), ('$m-IA', 2, '$m-U5', 'afwezig', '$m-U5', '2027-02-10T09:00:00Z');
+insert into inkomensoppakking (aanvraag, nummer, tijdstip) values ('$m-IA', 2, '2027-02-10T09:15:00Z');
 insert into inkomensbericht (id, aanvraag, soort, inhoud, datum, toegankelijk_op) values
   ('$m-IB', '$m-IA', 'ontvangstbevestiging', '{"synthetisch": true}', '2027-04-05', '2027-02-08T09:15:00Z');
 insert into kennisgevingvoorkeur (id, persoon, adres, wil_kennisgeving, tijdstip)
@@ -146,7 +149,8 @@ inkomenszaak_weg_sql() { # merkteken
   local m="$1"
   echo "delete from inkomenskennisgeving where bericht = '$m-IB'; delete from inkomensbericht where aanvraag = '$m-IA';
     delete from kennisgevingvoorkeur where id = '$m-IVK'; delete from inkomensrekening where aanvraag = '$m-IA'; delete from inkomensfeit where aanvraag = '$m-IA';
-    delete from inkomensdocument where aanvraag = '$m-IA';
+    delete from inkomensdocument where aanvraag = '$m-IA'; delete from inkomensoppakking where aanvraag = '$m-IA';
+    delete from inkomenstoewijzing where aanvraag = '$m-IA';
     delete from inkomensaanvraag where id = '$m-IA'; delete from persoon where id = '$m-NORA';
     delete from herkomst where id = '$m-IH'; delete from team where id = '$m-IT'"
 }

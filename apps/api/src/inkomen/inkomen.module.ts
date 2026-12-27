@@ -11,11 +11,15 @@ import { leesInkomensopslagConfiguratie } from '../objectopslag/configuratie.js'
 import { GesimuleerdeBrp, SYNTHETISCHE_BRP } from '../personen/adapters/gesimuleerde-brp.js';
 import { InkomensInhoudsopslag } from './adapters/inkomens-inhoudsopslag.js';
 import { InkomensOpslag } from './adapters/database/inkomens-opslag.js';
+import { InkomenswerkOpslag } from './adapters/database/inkomenswerk-opslag.js';
 import { InkomenPortaalController } from './adapters/http/inkomen-portaal.controller.js';
+import { InkomenWerkplekController } from './adapters/http/inkomen-werkplek.controller.js';
 import { BesluitRaadToevoegen } from './application/besluit-raad-toevoegen.js';
 import { BijstandAanvragen } from './application/bijstand-aanvragen.js';
+import { BijstandBehandelen } from './application/bijstand-behandelen.js';
 import { EigenBijstandsaanvragen } from './application/eigen-bijstandsaanvragen.js';
 import { Inkomensberichten } from './application/inkomensberichten.js';
+import { InkomenswerkVerdelen } from './application/inkomenswerk-verdelen.js';
 
 /** De verbindingen als inkomen_<gemeente> (migratie 0086); alleen voor de code van Inkomen (ADR-0050, optie 1B). */
 export const INKOMEN_DATABASES = Symbol('INKOMEN_DATABASES');
@@ -23,7 +27,7 @@ export const INKOMEN_DATABASES = Symbol('INKOMEN_DATABASES');
 // De context inkomen (ADR-0042, ADR-0050): koppelt de applicatielaag aan de adapters, met expliciete tokens. Zonder de wachtwoorden van de rol
 // inkomen_<gemeente>, in de database en in de objectopslag, start de API niet.
 @Module({
-  controllers: [InkomenPortaalController],
+  controllers: [InkomenPortaalController, InkomenWerkplekController],
   providers: [
     {
       provide: INKOMEN_DATABASES,
@@ -65,6 +69,22 @@ export const INKOMEN_DATABASES = Symbol('INKOMEN_DATABASES');
       provide: Inkomensberichten,
       useFactory: (opslag: InkomensOpslag) => new Inkomensberichten(opslag),
       inject: [InkomensOpslag],
+    },
+    {
+      provide: InkomenswerkOpslag,
+      useFactory: (databases: GemeenteDatabases) => new InkomenswerkOpslag(databases),
+      inject: [INKOMEN_DATABASES],
+    },
+    {
+      provide: InkomenswerkVerdelen,
+      useFactory: (opslag: InkomenswerkOpslag) => new InkomenswerkVerdelen(opslag, () => nuAlsTijdstip()),
+      inject: [InkomenswerkOpslag],
+    },
+    {
+      provide: BijstandBehandelen,
+      useFactory: (opslag: InkomenswerkOpslag, inhoud: InkomensInhoudsopslag) =>
+        new BijstandBehandelen(opslag, inhoud, () => nuAlsTijdstip()),
+      inject: [InkomenswerkOpslag, InkomensInhoudsopslag],
     },
   ],
   exports: [Inkomensberichten],

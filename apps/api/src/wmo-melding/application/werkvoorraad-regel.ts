@@ -6,6 +6,7 @@ import { meldingsdatumUit } from '../domain/meldingsdatum.js';
 import { bepaalOnderzoekstermijn } from '../domain/onderzoekstermijn.js';
 import type { Status } from '../domain/status.js';
 import { ONDERZOEK_UITGEVOERD, type Termijnstatus, uitgevoerdOpPeildatum } from '../domain/termijnstatus.js';
+import { wachtOp, type WachtOp } from '../domain/wacht-op.js';
 import { sorteerWerkvoorraad } from '../domain/werkvoorraad-volgorde.js';
 import type { MeldingGegevens } from './poorten.js';
 
@@ -94,6 +95,16 @@ export function regelVoor(melding: MeldingGegevens, peildatum: Kalenderdatum): W
     };
   }
 }
+
+/** Wie nu aan zet is (R-004): de stand van nu, los van de peildatum. */
+export const wachtOpBij = (melding: MeldingGegevens): WachtOp =>
+  wachtOp({
+    toegewezen: melding.toegewezenAan !== null,
+    openTaak: melding.openTaak === true || (melding.openTaken ?? []).length > 0,
+    verslagVerstrekt: (melding.eersteVerstrekking ?? null) !== null,
+    aanvraag: (melding.aanvraagdatum ?? null) !== null,
+    besluitWachtOp: melding.besluitWachtOp ?? null,
+  });
 
 const opMeldingsdatumEnId = <T extends WerkvoorraadRegel>(a: T, b: T): number =>
   a.meldingsdatum < b.meldingsdatum

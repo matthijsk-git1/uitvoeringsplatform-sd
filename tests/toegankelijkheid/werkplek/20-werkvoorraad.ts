@@ -83,6 +83,14 @@ export const scherm: Scherm = {
       },
     },
     {
+      naam: 'de lijst Afgerond, naast het open werk',
+      async zet(pagina) {
+        await pagina.goto(url(`/?peildatum=${PEILDATUM}`));
+        await pagina.getByRole('link', { name: 'Afgerond', exact: true }).click();
+        await pagina.getByRole('heading', { name: 'Afgeronde meldingen' }).waitFor();
+      },
+    },
+    {
       naam: 'werkvoorraad zonder meldingen',
       wie: 'consulent en teamleider',
       async zet(pagina) {

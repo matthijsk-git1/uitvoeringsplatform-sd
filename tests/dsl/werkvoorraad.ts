@@ -176,6 +176,17 @@ export const EinddatumVan = (melding: string) =>
 export const TermijnVan = (melding: string) =>
   Question.about(`de termijn die loopt bij ${melding}`, (actor) => regel(actor, melding).termijn ?? '(geen)');
 
+/** Wie er volgens de laatst bekeken lijst aan zet is (R-004). */
+export const WieAanZetIsBij = (melding: string) =>
+  Question.about(`op wie ${melding} wacht`, (actor) => regel(actor, melding).wachtOp);
+
+/** Wanneer en hoe de melding is afgerond, volgens de lijst Afgerond (R-004); null als ze er niet in staat. */
+export const AfgerondVolgensDeLijst = (melding: string) =>
+  Question.about(`${melding} in de lijst Afgerond`, async (actor) => {
+    const gevonden = (await WerkMetHetPlatform.as(actor).afgerondeZaken()).find((z) => z.melding === melding);
+    return gevonden ? { afgerondOp: gevonden.afgerondOp, wijze: gevonden.wijze } : null;
+  });
+
 /** Alles wat de regel van de melding toont. */
 export const TekstVanDeRegel = (melding: string) =>
   Question.about(`wat de regel van ${melding} toont`, (actor) => regel(actor, melding).tekst);

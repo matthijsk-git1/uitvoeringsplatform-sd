@@ -31,7 +31,7 @@ const HERVERDELEN = 'POST /api/jeugd/aanvragen/JA-2/toewijzen';
 
 const open = (adres: string) => {
   window.history.replaceState({}, '', adres);
-  render(<App />);
+  return render(<App />);
 };
 const geweigerd =
   (status: number, reden: string): Route =>
@@ -64,6 +64,7 @@ describe('de werkvoorraad van de jeugdconsulent', () => {
         '2026-000042',
         'let op, nog 14 dagen',
         'Besluit uiterlijk 30 maart 2027',
+        'Wacht op jou',
         'Voorziening ambulante jeugdhulp',
         'Open taken Andere ouder',
         'Stand in behandeling',
@@ -73,6 +74,7 @@ describe('de werkvoorraad van de jeugdconsulent', () => {
         '2026-000041',
         'ruim, nog 20 dagen',
         'Besluit uiterlijk 5 april 2027',
+        'Wacht op jou',
         'Voorziening ambulante jeugdhulp',
         'Open taken geen',
         'Stand toegewezen',
@@ -82,6 +84,7 @@ describe('de werkvoorraad van de jeugdconsulent', () => {
         '2026-000049',
         'Ontvangen op 20 december 2028. De uiterste datum van het besluit is voor deze aanvraag niet te berekenen.',
         'Besluit uiterlijk onbekend',
+        'Wacht op jou',
         'Voorziening ambulante jeugdhulp',
         'Open taken geen',
         'Stand toegewezen',
@@ -136,7 +139,7 @@ describe('zoeken, filters en bladeren in de lijsten van Jeugd (AUD-063, AUD-068)
     within(screen.getByRole('table'))
       .getAllByRole('row')
       .slice(1)
-      .map((rij) => cellen(rij)[0]);
+      .map((rij) => cellen(rij)[0]?.slice(0, '2026-000000'.length));
   const kies = (name: string, value: string) =>
     fireEvent.change(screen.getByRole('combobox', { name }), { target: { value } });
   const zoek = (value: string) =>
@@ -175,6 +178,31 @@ describe('zoeken, filters en bladeren in de lijsten van Jeugd (AUD-063, AUD-068)
     expect(screen.queryByText(/acht weken na de aanvraag/)).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Toon uitleg bij de termijnen' }));
     expect(screen.getAllByText(/acht weken na de aanvraag/)).toHaveLength(2);
+  });
+
+  it('AUD-065: filtert op wie aan zet is, bij de consulent en bij de teamleider (R-041 van jeugd)', async () => {
+    bff.routes[WERKVOORRAAD] = ok(groteJeugdwerkvoorraad);
+    const lijst = open('/jeugd');
+    const eigen = await screen.findByRole('combobox', { name: 'Wacht op' });
+    expect(
+      within(eigen)
+        .getAllByRole('option')
+        .map((o) => o.textContent),
+    ).toEqual(['Iedereen', 'Jou (17)', 'Besluitvormer (3)', 'Aanbieder (0)']);
+    fireEvent.change(eigen, { target: { value: 'besluitvormer' } });
+    expect(screen.getByText(/^3 van 20 aanvragen/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Alles wissen' }));
+    expect(screen.getByText(/^20 aanvragen/)).toBeTruthy();
+    lijst.unmount();
+
+    bff.ingelogd(jeugdteamleider);
+    bff.routes[TEAMS] = ok(groteJeugdteams);
+    open('/jeugd/team');
+    await screen.findByRole('table');
+    kies('Wacht op', 'teamleider');
+    expect(screen.getByText(/^10 van 20 aanvragen/)).toBeTruthy();
+    kies('Consulent', 'J-1');
+    expect(screen.getByRole('option', { name: 'Teamleider (0)' })).toBeTruthy();
   });
 
   it('het team: twee teams in één lijst op beslisdatum, met zoeken en filters op team, termijn en consulent', async () => {
@@ -277,19 +305,19 @@ describe('het team van de jeugdteamleider', () => {
     const tabel = await screen.findByRole('table', { name: /^Teamwerkvoorraad Jeugd/ });
     expect(within(tabel).getAllByRole('row').slice(1).map(cellen)).toEqual([
       [
-        '2026-000042',
-        'Team Team Jeugd',
+        '2026-000042Team Jeugd',
         'let op, nog 14 dagen',
         'Besluit uiterlijk 30 maart 2027',
+        'Wacht op consulent',
         'Stand in behandeling',
         'Consulent Jasmijn Synthetisch',
         'Herverdelen',
       ],
       [
-        '2026-000041',
-        'Team Team Jeugd',
+        '2026-000041Team Jeugd',
         'ruim, nog 20 dagen',
         'Besluit uiterlijk 5 april 2027',
+        'Wacht op teamleider',
         'Stand nog niet toegewezen',
         'Consulent niet toegewezen',
         'Toewijzen',

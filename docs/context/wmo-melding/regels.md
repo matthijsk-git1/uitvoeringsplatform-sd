@@ -125,13 +125,27 @@ Code verwijst naar het regel-ID.
     andere overgang naar `afgerond` is er niet; [Q] afronden zonder aanvraag
     ("ziet af") blijft open (R-030).
   - De werkvoorraad bevat alleen meldingen die niet `afgerond` zijn.
+  - Een `afgerond`e melding ziet de toegewezen consulent nog zes weken in een aparte lijst, **Afgerond** [P] (AUD-065, akkoord 2026-12-26).
+    Zo lang duurt de bezwaartermijn (B-007, Awb art. 6:7 en 6:8 lid 1 [F]), geteld zoals in R-030, dus met de Algemene termijnenwet.
+    Die begint bij het bekendmaken (per post: de verzending), of op de dag waarop de consulent de intrekking vastlegde. De lijst noemt nummer,
+    meldingsdatum, wanneer en hoe er is afgerond, en niets over de cliënt of het besluit. Ze wordt pas opgehaald als de consulent haar
+    opent, met een auditregel `raadplegen` per getoonde melding en doel `onderzoek`.
+  - **Wacht op** [P] (AUD-065, akkoord 2026-12-26). Het systeem leidt af wie nu aan zet is, uit wat er al is vastgelegd; niemand houdt het bij en
+    het staat niet in de database. Het zegt niets over de inhoud van de zaak. De eerste regel die past, geldt:
+    1. zonder consulent: de `teamleider`;
+    2. met een open taak (R-011, ook een afgeleide): de `consulent`;
+    3. het aangeboden besluit ligt bij de toets of wacht op vaststellen (R-029): de `toetser` of de `besluitvormer`;
+    4. het verslag is verstrekt en er is geen aanvraag (R-025): de `inwoner`;
+    5. anders de `consulent`.
+    Oppakken telt niet mee: het is bij de Wmo nergens een voorwaarde voor.
   - De status verandert niets aan de onderzoekstermijn, de termijnstatus of de sortering
     (R-001 t/m R-003) (S6).
   - Een geslaagd oppakken en een geweigerde poging schrijven een auditregel (`oppakken`,
     `oppakken geweigerd`) met doel `onderzoek` (R-005; tot ADR-0024 `melding behandelen`); een
     statuswijziging en haar auditregel gaan samen in één transactie (S5).
-- Golden cases: GC-012, GC-013, GC-014 en GC-015
-- Code: `apps/api/src/wmo-melding/domain/status.ts`, use case
+- Golden cases: GC-012, GC-013, GC-014 en GC-015; GC-254 (wacht op); GC-255 (de lijst Afgerond)
+- Code: `apps/api/src/wmo-melding/domain/wacht-op.ts` en `afgerond.ts`, met `application/afgerond-bekijken.ts`;
+  `apps/api/src/wmo-melding/domain/status.ts`, use case
   `apps/api/src/wmo-melding/application/melding-oppakken.ts`; de overgang naar `afgerond` via
   `rondAf` in `apps/api/src/wmo-melding/application/meldingpoort.ts`, aangeroepen door
   `apps/api/src/wmo-aanvraag/application/vaststellen.ts` en `aanvraag-intrekken.ts`

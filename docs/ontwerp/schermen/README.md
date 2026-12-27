@@ -44,6 +44,14 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Werkvoorraad, Vijf meldingen, elk met een andere termijnstatus](werkplek/werkvoorraad--vol.png)
 
+#### Op wie elke melding wacht en welke taken er openstaan, met een teruggestuurd besluit (R-004)
+
+![Werkvoorraad, Op wie elke melding wacht en welke taken er openstaan, met een teruggestuurd besluit (R-004)](werkplek/werkvoorraad--wacht-op.png)
+
+#### Alleen de meldingen die op de toetser wachten
+
+![Werkvoorraad, Alleen de meldingen die op de toetser wachten](werkplek/werkvoorraad--wacht-op-toetser.png)
+
 #### De uitleg bij alle termijnen, met één knop aangezet
 
 ![Werkvoorraad, De uitleg bij alle termijnen, met één knop aangezet](werkplek/werkvoorraad--met-uitleg.png)
@@ -95,6 +103,24 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 #### Oppakken gelukt, opnieuw ophalen mislukt. De oude lijst is weg
 
 ![Werkvoorraad, Oppakken gelukt, opnieuw ophalen mislukt. De oude lijst is weg](werkplek/werkvoorraad--herladen-mislukt.png)
+
+### Werkvoorraad, afgerond
+
+#### Eén melding met een bekendgemaakt besluit en één met een ingetrokken aanvraag
+
+![Werkvoorraad, afgerond, Eén melding met een bekendgemaakt besluit en één met een ingetrokken aanvraag](werkplek/afgerond--vol.png)
+
+#### Achttien afgeronde meldingen, vijftien per pagina
+
+![Werkvoorraad, afgerond, Achttien afgeronde meldingen, vijftien per pagina](werkplek/afgerond--lange-lijst.png)
+
+#### De afgelopen zes weken is er niets afgerond
+
+![Werkvoorraad, afgerond, De afgelopen zes weken is er niets afgerond](werkplek/afgerond--leeg.png)
+
+#### De lijst kon niet worden opgehaald; de tabbladen blijven staan
+
+![Werkvoorraad, afgerond, De lijst kon niet worden opgehaald; de tabbladen blijven staan](werkplek/afgerond--fout.png)
 
 ### Mijn taken
 

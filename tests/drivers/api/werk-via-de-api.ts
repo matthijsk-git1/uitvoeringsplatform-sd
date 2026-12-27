@@ -3,6 +3,7 @@ import {
   type BewaringVanDeZaak,
   type UitkomstOordeel,
   type ZaakOpDeVernietigingslijst,
+  type AfgerondeZaak,
   type BesluitInDeLijst,
   type BesluitVoorDeToets,
   type Conceptstand,
@@ -72,6 +73,7 @@ interface ApiRegel {
   uitleg: string;
   einddatum: string | null;
   termijn: string | null;
+  wachtOp: string;
 }
 
 /** De bewaring zoals de API haar bij een zaak en op de vernietigingslijst geeft (R-034, R-035). */
@@ -156,8 +158,18 @@ export class WerkMetHetPlatformViaDeApi extends WerkMetHetPlatform {
         uitleg: m.uitleg,
         einddatum: m.einddatum,
         termijn: m.termijn ?? null,
+        wachtOp: m.wachtOp,
         tekst: JSON.stringify(m),
       }));
+  }
+
+  async afgerondeZaken(): Promise<readonly AfgerondeZaak[]> {
+    const antwoord = await this.#vraag('/werkvoorraad/afgerond');
+    if (antwoord.status !== 200) throw new Error(`GET /werkvoorraad/afgerond: ${antwoord.status}`);
+    const { zaken } = (await antwoord.json()) as { zaken: { id: string; afgerondOp: string; wijze: string }[] };
+    return zaken
+      .filter((z) => isVanDitScenario(z.id))
+      .map(({ id, afgerondOp, wijze }) => ({ melding: idUitSpecificatie(id), afgerondOp, wijze }));
   }
 
   async bekijkMelding(melding: string): Promise<UitkomstInzien> {

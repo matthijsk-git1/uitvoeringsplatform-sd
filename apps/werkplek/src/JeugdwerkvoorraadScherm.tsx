@@ -7,7 +7,7 @@ import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { Tabel } from '@uitvoeringsplatform/design-system/tabel';
 import { useEffect, useRef, useState } from 'react';
 import { Schermkop } from './Schermkop';
-import { haalJeugdwerkvoorraad, type Jeugdwerkvoorraad, pakJeugdaanvraagOp } from './bff/jeugd';
+import { haalJeugdwerkvoorraad, JEUGD_WACHT_OP, type Jeugdwerkvoorraad, pakJeugdaanvraagOp } from './bff/jeugd';
 import { useFocusNa } from './focus-na';
 import { JEUGDTAAK } from './JeugdTaken';
 import { BesluitUiterlijk, Jeugdtermijn } from './Jeugdtermijn';
@@ -21,6 +21,8 @@ import {
   telling,
   Termijnfilter,
   type Termijnwaarde,
+  WachtOp,
+  wachtOpKeuzes,
   Zoekveld,
 } from './Lijstdelen';
 import { standVanJeugdwerk } from './opmaak';
@@ -34,6 +36,7 @@ const KOLOMMEN = [
   { kop: 'Aanvraag', smal: 'vrij', heel: true },
   { kop: 'Termijn', smal: 'accent' },
   { kop: 'Besluit uiterlijk' },
+  { kop: 'Wacht op' },
   { kop: 'Voorziening' },
   { kop: 'Open taken' },
   { kop: 'Stand' },
@@ -50,11 +53,23 @@ const STANDEN = [
   { waarde: 'gesloten', label: 'Gesloten' },
 ];
 
-const alles: { zoek: string; termijn: Termijnwaarde; stand: string } = { zoek: '', termijn: 'alle', stand: '' };
+/** Een eigen aanvraag heeft een consulent, dus ze wacht nooit op de teamleider (R-041 van jeugd). */
+const WACHT_OP_KEUZES = wachtOpKeuzes(
+  JEUGD_WACHT_OP.filter((w) => w !== 'teamleider'),
+  true,
+);
+
+const alles: { zoek: string; termijn: Termijnwaarde; stand: string; wachtOp: string } = {
+  zoek: '',
+  termijn: 'alle',
+  stand: '',
+  wachtOp: '',
+};
 
 const past = (a: Aanvraag, keuze: typeof alles): boolean =>
   (keuze.termijn === 'alle' || a.termijn?.status === keuze.termijn) &&
   (!keuze.stand || standVan(a) === keuze.stand) &&
+  (!keuze.wachtOp || a.wachtOp === keuze.wachtOp) &&
   pastBijZoekterm(a.zaaknummer, zoeksleutel(keuze.zoek));
 
 const STATUS_ID = 'jeugdwerk-bericht';
@@ -120,6 +135,10 @@ export function JeugdwerkvoorraadScherm() {
     (aanvragen ?? []).filter((a) => past(a, { ...keuze, stand: '' })),
     standVan,
   );
+  const aantalWachtOp = telPer(
+    (aanvragen ?? []).filter((a) => past(a, { ...keuze, wachtOp: '' })),
+    (a) => a.wachtOp,
+  );
   return (
     <div className="werkvoorraad">
       <div className="werkvoorraad__titel">
@@ -150,6 +169,15 @@ export function JeugdwerkvoorraadScherm() {
               onKies={(termijn) => kies({ termijn })}
             />
             <Filterlijst
+              id="filter-wacht-op"
+              label="Wacht op"
+              leeg="Iedereen"
+              opties={WACHT_OP_KEUZES}
+              aantal={aantalWachtOp}
+              gekozen={keuze.wachtOp}
+              onKies={(wachtOp) => kies({ wachtOp })}
+            />
+            <Filterlijst
               id="filter-stand"
               label="Stand"
               leeg="Alle standen"
@@ -158,7 +186,7 @@ export function JeugdwerkvoorraadScherm() {
               gekozen={keuze.stand}
               onKies={(gekozen) => kies({ stand: gekozen })}
             />
-            {(keuze.zoek || keuze.termijn !== 'alle' || keuze.stand) && (
+            {(keuze.zoek || keuze.termijn !== 'alle' || keuze.stand || keuze.wachtOp) && (
               <Button
                 purpose="secondary"
                 onClick={() => {
@@ -202,6 +230,7 @@ export function JeugdwerkvoorraadScherm() {
                         metUitleg={metUitleg}
                       />,
                       <BesluitUiterlijk key="uiterlijk" beslissing={a.beslissing} />,
+                      <WachtOp key="wacht-op" wie={a.wachtOp} eigen />,
                       a.voorziening,
                       a.taken.length === 0 ? 'geen' : a.taken.map((taak) => JEUGDTAAK[taak].naam).join(', '),
                       <span key="stand" className="werkvoorraad__status">

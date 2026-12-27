@@ -18,10 +18,10 @@ export const teamwerkvoorraad: Teamwerkvoorraad = {
   peildatum,
   emailNietVerstuurd: [],
   meldingen: [
-    { ...regelVerstreken, team: 'noord', toegewezenAan: 'C-15' },
-    { ...regelVandaag, team: 'zuid', toegewezenAan: null },
-    { ...nieuweRegel, team: 'noord', toegewezenAan: null },
-    { ...regelInBehandeling, team: 'noord', toegewezenAan: 'C-22' },
+    { ...regelVerstreken, wachtOp: 'consulent', team: 'noord', toegewezenAan: 'C-15' },
+    { ...regelVandaag, wachtOp: 'teamleider', team: 'zuid', toegewezenAan: null },
+    { ...nieuweRegel, wachtOp: 'teamleider', team: 'noord', toegewezenAan: null },
+    { ...regelInBehandeling, wachtOp: 'consulent', team: 'noord', toegewezenAan: 'C-22' },
   ],
 };
 
@@ -29,7 +29,7 @@ export const teamwerkvoorraad: Teamwerkvoorraad = {
 export const teamwerkvoorraadMetEenMelding: Teamwerkvoorraad = {
   peildatum,
   emailNietVerstuurd: [],
-  meldingen: [{ ...nieuweRegel, team: 'noord', toegewezenAan: null }],
+  meldingen: [{ ...nieuweRegel, wachtOp: 'teamleider', team: 'noord', toegewezenAan: null }],
 };
 
 /** Geen meldingen bij jouw teams, of je bent van geen team teamleider (T6). */
@@ -45,6 +45,7 @@ export const metOpenTaak: Teamwerkvoorraad = {
       ...regelInBehandeling,
       id: 'M-10',
       zaaknummer: '2026-000010',
+      wachtOp: 'consulent',
       team: 'zuid',
       toegewezenAan: 'C-41',
       status: 'afgerond',
@@ -65,6 +66,7 @@ export const tweePaginasEchteLengte: Teamwerkvoorraad = {
     ...nieuweRegel,
     id: `4f1c2a7e-9b3d-4c58-8e16-7a2d5f0b9c${(i + 10).toString(16).padStart(2, '0')}`,
     zaaknummer: `2026-${String(i + 101).padStart(6, '0')}`,
+    wachtOp: 'teamleider',
     team: 'standaard',
     toegewezenAan: null,
   })),

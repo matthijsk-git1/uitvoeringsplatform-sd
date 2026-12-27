@@ -86,6 +86,25 @@ export function Filterlijst({
   );
 }
 
+/** De keuzes in het filter Wacht op; in een eigen lijst is de consulent jijzelf. */
+export const wachtOpKeuzes = (wie: readonly string[], eigen = false): readonly Lijstkeuze[] =>
+  wie.map((w) => ({ waarde: w, label: eigen && w === 'consulent' ? 'Jou' : w.charAt(0).toUpperCase() + w.slice(1) }));
+
+/** Wie nu aan zet is (AUD-065). In de eigen lijst valt op wat op jou wacht; de rest is van een ander. */
+export function WachtOp({ wie, eigen = false }: { wie: string; eigen?: boolean }) {
+  return eigen && wie === 'consulent' ? <strong>jou</strong> : <span className="lijst__wacht-op">{wie}</span>;
+}
+
+/** Het nummer met het team eronder, voor een teamleider: zo is er naast de termijn plaats voor wie aan zet is. */
+export function NummerMetTeam({ zaaknummer, team }: { zaaknummer: string; team: string }) {
+  return (
+    <>
+      <strong>{zaaknummer}</strong>
+      <span className="lijst__team">{team}</span>
+    </>
+  );
+}
+
 const TERMIJNEN = [
   { waarde: 'alle', label: 'Alle' },
   { waarde: 'verstreken', label: 'Verstreken' },
@@ -133,30 +152,41 @@ const aantalZaken = (aantal: number, woord: 'melding' | 'aanvraag'): string =>
 export const telling = (selectie: number, alles: number, woord: 'melding' | 'aanvraag'): string =>
   selectie === alles ? aantalZaken(alles, woord) : `${selectie} van ${aantalZaken(alles, woord)}`;
 
-/** De witte kaart met de lijst: de titel, hoeveel het er zijn, en één knop voor de uitleg bij alle termijnen. */
+/** De witte kaart met de lijst: de titel of de tabbladen, hoeveel het er zijn, en één knop voor de uitleg bij alle termijnen. */
 export function Lijstkaart({
   titel,
+  tabbladen,
   kop,
-  metUitleg,
+  metUitleg = false,
   onUitleg,
   children,
 }: {
   titel: string;
+  /** Bij een werkvoorraad met meer dan één lijst: de keuze tussen de lijsten, in plaats van een zichtbare titel. */
+  tabbladen?: ReactNode;
   /** Het aantal en de volgorde. Zonder regels in beeld blijft de kop weg. */
   kop: string | undefined;
-  metUitleg: boolean;
-  onUitleg: (metUitleg: boolean) => void;
+  metUitleg?: boolean;
+  /** Zonder termijnen in de lijst is er geen uitleg om te tonen. */
+  onUitleg?: (metUitleg: boolean) => void;
   children: ReactNode;
 }) {
   return (
-    <div id={LIJST_ID} className="lijst" tabIndex={-1}>
+    <div id={LIJST_ID} className={tabbladen ? 'lijst lijst--tabbladen' : 'lijst'} tabIndex={-1}>
       <Kaart variant="overzicht" titel={titel}>
+        {tabbladen}
         {kop && (
           <p className="lijst__kop">
-            {kop} ·{' '}
-            <button type="button" onClick={() => onUitleg(!metUitleg)}>
-              {metUitleg ? 'Verberg uitleg bij de termijnen' : 'Toon uitleg bij de termijnen'}
-            </button>
+            {kop}
+            {onUitleg && (
+              <>
+                {' '}
+                ·{' '}
+                <button type="button" onClick={() => onUitleg(!metUitleg)}>
+                  {metUitleg ? 'Verberg uitleg bij de termijnen' : 'Toon uitleg bij de termijnen'}
+                </button>
+              </>
+            )}
           </p>
         )}
         {children}

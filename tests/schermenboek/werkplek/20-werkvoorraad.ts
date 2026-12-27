@@ -5,6 +5,7 @@ import {
   werkvoorraad,
   werkvoorraadMetAlleTermijnstatussen,
   werkvoorraadMetBeslistermijn,
+  werkvoorraadWachtOp,
   werkvoorraadZonderEinddatum,
 } from '../../../apps/werkplek/src/voorbeelden/werkvoorraad.ts';
 import { ok, PEILDATUM, type Scherm } from '../scherm.ts';
@@ -24,6 +25,23 @@ export const scherm: Scherm = {
       adres: `/?peildatum=${PEILDATUM}`,
       bff: { [LIJST]: ok(werkvoorraadMetAlleTermijnstatussen) },
       klaar: (pagina) => pagina.getByRole('table', { name: /Werkvoorraad/ }),
+    },
+    {
+      naam: 'wacht-op',
+      beschrijving: 'Op wie elke melding wacht en welke taken er openstaan, met een teruggestuurd besluit (R-004)',
+      adres: '/?peildatum=2026-11-23',
+      bff: { [LIJST]: ok(werkvoorraadWachtOp) },
+      klaar: (pagina) => pagina.getByRole('link', { name: 'Bekijk besluit bij melding 2026-000012' }),
+    },
+    {
+      naam: 'wacht-op-toetser',
+      beschrijving: 'Alleen de meldingen die op de toetser wachten',
+      adres: '/?peildatum=2026-11-23',
+      bff: { [LIJST]: ok(werkvoorraadWachtOp) },
+      async handeling(pagina) {
+        await pagina.getByRole('combobox', { name: 'Wacht op' }).selectOption('toetser');
+      },
+      klaar: (pagina) => pagina.getByText(/^1 van 6 meldingen/),
     },
     {
       naam: 'met-uitleg',

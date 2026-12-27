@@ -114,8 +114,8 @@ schone start: `pnpm infra:down` en dan opnieuw `pnpm lokaal`.
 5. Vul het zevende onderwerp in, **Opslaan**, **Delen met de inwoner**, **Ja, delen**. Bovenaan staan nu de versie
    en "Gedeeld op"; het formulier staat op slot (R-014).
 6. Terug naar **Mijn werkvoorraad**: de melding van Kees staat nu onderaan, met de termijnstatus **onderzoek
-   uitgevoerd** in plaats van de dagen die over zijn (besluit 9, #382). Ze blijft in de lijst staan: "afgerond" bestaat
-   nog niet. Op de zaak staat nu "Uitgevoerd op …, binnen de termijn."
+   uitgevoerd** in plaats van de dagen die over zijn (besluit 9, #382), en ze **wacht op** de inwoner: Kees kan nu een
+   aanvraag doen (R-004). Op de zaak staat nu "Uitgevoerd op …, binnen de termijn."
 
 [F] Bij een gedeeld verslag krijgt Kees geen bericht bij **Berichten van de gemeente** en dus ook geen mail: dat is
 een open vraag bij R-014. Hij ziet het verslag op zijn melding.
@@ -183,21 +183,21 @@ toe, in natura.
    op**: twee weken na vandaag, of de eerste werkdag daarna (R-026). Bij **Berichten** staat de
    **Ontvangstbevestiging van uw aanvraag** (R-025).
 2. Fatima, **Mijn werkvoorraad**: bij de melding van Kees staat in de kolom **Termijn** nu "beslistermijn: …", en
-   **Einde termijn** is de uiterste beslisdatum (R-027). Tara ziet in de teamwerkvoorraad dezelfde termijn, zonder
+   **Einde termijn** is de uiterste beslisdatum (R-027). De melding wacht weer op Fatima. Tara ziet in de teamwerkvoorraad dezelfde termijn, zonder
    de voorziening.
 3. Fatima, op de zaak van Kees: het tabblad **Besluit**. De
    doelbalk noemt het doel `besluit voorbereiden`. Je ziet de aanvraag, de **Vaste delen van de beschikking** uit
    het sjabloon, en **Wat je invult**: de motivering, de ingangsdatum, de einddatum en de omvang (volume, en de eenheid en de
    frequentie uit een keuzelijst). Vul alleen de motivering in, **Concept opslaan**, en dan **Aanbieden voor de toets**: "Aanbieden kan
    nog niet. Nog niet ingevuld: …" (R-028). Vul de rest in, sla op en bied aan: de **Stand** zegt dat de
-   conceptbeschikking op de toets wacht.
+   conceptbeschikking op de toets wacht. In **Mijn werkvoorraad** en bij de teamleider wacht de melding nu op de toetser.
 4. Tara: **Besluiten** in de kop. De zaak van Kees staat erin met de uiterste beslisdatum en "wacht op de toets".
    Open haar: de aanvraag, het verslag zoals Kees het kreeg, de vaste delen en wat Fatima invulde; geen documenten
    (R-029). **Terugsturen** vraagt een reden; zonder reden zegt het scherm "Vul een reden in". Kies **Annuleren** en
    dan **Goedkeuren**: de conceptbeschikking wacht nu op vaststellen.
 5. Tara, op hetzelfde scherm: **Vaststellen en bekendmaken**, en **Ja, vaststellen en bekendmaken**. Dat kan niet
    terug. De kaart **Bekendgemaakt** noemt de dagtekening (R-030). De melding is daarmee afgerond en staat niet meer
-   in de werkvoorraad van Fatima.
+   bij het open werk van Fatima. Op het tabblad **Afgerond** van **Mijn werkvoorraad** staat ze nog zes weken (R-004).
 6. Kees, **Berichten**: **Besluit op uw aanvraag**, met de beslissing, **Waarom dit besluit**, **Bent u het niet eens
    met dit besluit?** (bezwaar binnen zes weken, bij het college) en namens wie het besluit is genomen: de functie,
    geen naam. Onder **Wie zag mijn gegevens** staan de medewerker die het besluit controleert en de medewerker die

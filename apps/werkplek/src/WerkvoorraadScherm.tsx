@@ -2,7 +2,6 @@ import { Button } from '@nl-design-system-candidate/button-react';
 import '@nl-design-system-candidate/button-css/button.css';
 import { Link } from '@nl-design-system-candidate/link-react/css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
-import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
 import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { Tabel } from '@uitvoeringsplatform/design-system/tabel';
 import { Fragment, useEffect, useRef, useState } from 'react';
@@ -13,24 +12,28 @@ import { paginaMet, paginaVan, pastBijZoekterm, telPer, zoeksleutel } from './li
 import {
   Bladeren,
   Filterlijst,
+  LIJST_ID,
   Lijstfilters,
   Lijstkaart,
-  LIJST_ID,
   telling,
   Termijnfilter,
+  WachtOp,
   Zoekveld,
 } from './Lijstdelen';
 import { useFocusNa } from './focus-na';
-import { datum } from './opmaak';
+import { datum, taaksoort } from './opmaak';
 import { pakOpMetMelding } from './oppakken';
 import { TermijnBadge } from './Termijn';
+import { Werkvoorraadtabs } from './Werkvoorraadtabs';
 import {
   combineer,
   SOORTEN,
   STATUSSEN,
   leesTermijnkeuze,
   onthoudTermijnkeuze,
+  type Filters,
   type Termijnkeuze,
+  WACHT_OP_KEUZES,
 } from './werkvoorraadselectie';
 import './werkvoorraad.css';
 
@@ -38,6 +41,8 @@ const KOLOMMEN = [
   { kop: 'Melding', smal: 'vrij', heel: true },
   { kop: 'Termijn', smal: 'accent' },
   { kop: 'Einde termijn', labelSmal: 'Uiterlijk' },
+  { kop: 'Wacht op' },
+  { kop: 'Open taken' },
   { kop: 'Status' },
   { kop: 'Actie', verborgen: true, smal: 'acties' },
 ] as const;
@@ -127,10 +132,11 @@ export function WerkvoorraadScherm({ peildatum }: { peildatum: string | undefine
   // Bij verbreden blijft de oorspronkelijke keuze het terugkeerpunt, ook op de zaak.
   const actief = verbreed ? ALLE : keuze;
   const zoekterm = zoeksleutel(zoektekst);
-  const past = (m: Werkvoorraadregel, k: Pick<Termijnkeuze, 'waarde' | 'status' | 'soort'> = actief) =>
+  const past = (m: Werkvoorraadregel, k: Filters = actief) =>
     (k.waarde === 'alle' || m.termijnstatus === k.waarde) &&
     (!k.status || m.status === k.status) &&
     (!k.soort || m.termijn === k.soort) &&
+    (!k.wachtOp || m.wachtOp === k.wachtOp) &&
     pastBijZoekterm(m.zaaknummer, zoekterm);
   const zichtbaar = meldingen.filter((m) => past(m));
   const pagina = paginaVan(zichtbaar, gevraagd);
@@ -145,12 +151,18 @@ export function WerkvoorraadScherm({ peildatum }: { peildatum: string | undefine
     meldingen.filter((m) => past(m, { ...actief, soort: '' })),
     (m) => m.termijn,
   );
+  const aantalWachtOp = telPer(
+    meldingen.filter((m) => past(m, { ...actief, wachtOp: '' })),
+    (m) => m.wachtOp,
+  );
   const meer = [actief.status, actief.soort].filter(Boolean).length;
   const geenResultaat = zoekterm
     ? 'Geen meldingen gevonden.'
-    : actief.status || actief.soort
+    : actief.status || actief.soort || actief.wachtOp
       ? 'Geen meldingen met deze filters.'
       : 'Geen meldingen met deze termijnstatus.';
+
+  const tabs = <Werkvoorraadtabs huidig="Open" peildatum={peildatum} />;
 
   return (
     <div className="werkvoorraad">
@@ -175,11 +187,11 @@ export function WerkvoorraadScherm({ peildatum }: { peildatum: string | undefine
         </Mededeling>
       )}
       {werkvoorraad && meldingen.length === 0 && (
-        <Kaart variant="overzicht" titel="Toegewezen meldingen">
+        <Lijstkaart titel="Toegewezen meldingen" tabbladen={tabs} kop={undefined}>
           <Paragraph>Er zijn geen open meldingen aan jou toegewezen.</Paragraph>
           <Paragraph>Ook bij een afgeronde melding kan nog een taak openstaan.</Paragraph>
           <Link href={metPeildatum('/taken', peildatum)}>Bekijk mijn taken</Link>
-        </Kaart>
+        </Lijstkaart>
       )}
       {meldingen.length > 0 && (
         <>
@@ -197,7 +209,16 @@ export function WerkvoorraadScherm({ peildatum }: { peildatum: string | undefine
               aantal={(waarde) => (waarde === 'alle' ? perTermijn.length : aantalMetTermijn(waarde))}
               gekozen={actief.waarde}
               geblokkeerd={bezig}
-              onKies={(waarde) => selecteer(combineer(waarde, actief.status, actief.soort))}
+              onKies={(waarde) => selecteer(combineer({ ...actief, waarde }))}
+            />
+            <Filterlijst
+              id="filter-wacht-op"
+              label="Wacht op"
+              leeg="Iedereen"
+              opties={WACHT_OP_KEUZES}
+              aantal={aantalWachtOp}
+              gekozen={actief.wachtOp}
+              onKies={(wachtOp) => selecteer(combineer({ ...actief, wachtOp }))}
             />
             <Button
               purpose="secondary"
@@ -225,7 +246,7 @@ export function WerkvoorraadScherm({ peildatum }: { peildatum: string | undefine
                 opties={STATUSSEN}
                 aantal={aantalMetStatus}
                 gekozen={actief.status}
-                onKies={(status) => selecteer(combineer(actief.waarde, status, actief.soort))}
+                onKies={(status) => selecteer(combineer({ ...actief, status }))}
               />
               <Filterlijst
                 id="filter-soort"
@@ -234,12 +255,13 @@ export function WerkvoorraadScherm({ peildatum }: { peildatum: string | undefine
                 opties={SOORTEN}
                 aantal={aantalMetSoort}
                 gekozen={actief.soort}
-                onKies={(soort) => selecteer(combineer(actief.waarde, actief.status, soort))}
+                onKies={(soort) => selecteer(combineer({ ...actief, soort }))}
               />
             </div>
           </Lijstfilters>
           <Lijstkaart
             titel="Toegewezen meldingen"
+            tabbladen={tabs}
             kop={
               zichtbaar.length > 0
                 ? `${telling(zichtbaar.length, meldingen.length, 'melding')}, eerst wat het eerst af moet`
@@ -345,16 +367,12 @@ function Werkvoorraadtabel({
           ) : (
             'onbekend'
           ),
+          <WachtOp key="wacht-op" wie={m.wachtOp} eigen />,
+          m.taken.length === 0 ? 'geen' : m.taken.map((soort) => taaksoort[soort]).join(', '),
           <span key="status" className="werkvoorraad__status">
             {m.status}
-            {m.besluitTeruggestuurd && (
-              <>
-                <br />
-                <strong>Besluit teruggestuurd</strong>
-              </>
-            )}
           </span>,
-          m.besluitTeruggestuurd ? (
+          m.taken.includes('besluit teruggestuurd') ? (
             <Link
               key="besluit"
               href={metPeildatum(`/meldingen/${encodeURIComponent(m.id)}/besluit`, peildatum)}

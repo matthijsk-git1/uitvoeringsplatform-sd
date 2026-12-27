@@ -1,4 +1,4 @@
-import { type Werkvoorraadregel, werkvoorraadregelSchema } from '../bff/werkvoorraad';
+import { type Meldingsregel, werkvoorraadregelSchema } from '../bff/werkvoorraad';
 
 // Voorbeelden van één regel van de werkvoorraad, zoals de BFF ze geeft (in `GET /api/werkvoorraad`). Alleen
 // synthetisch, met vaste datums. De componenttests en het schermenboek lezen dezelfde voorbeelden;
@@ -7,7 +7,7 @@ import { type Werkvoorraadregel, werkvoorraadregelSchema } from '../bff/werkvoor
 export const schema = werkvoorraadregelSchema;
 
 /** Nieuw, de termijn op "let op" op 16 november 2026: zes weken na de melding van 12 oktober 2026 (R-001, R-002). */
-export const nieuweRegel: Werkvoorraadregel = {
+export const nieuweRegel: Meldingsregel = {
   id: 'M-3',
   zaaknummer: '2026-000003',
   meldingsdatum: '2026-10-12',
@@ -21,7 +21,7 @@ export const nieuweRegel: Werkvoorraadregel = {
 };
 
 /** Opgepakt, met een ruime termijn op 16 november 2026. */
-export const regelInBehandeling: Werkvoorraadregel = {
+export const regelInBehandeling: Meldingsregel = {
   id: 'M-1',
   zaaknummer: '2026-000001',
   meldingsdatum: '2026-11-02',
@@ -38,7 +38,7 @@ export const regelInBehandeling: Werkvoorraadregel = {
  * De einddatum is niet te bepalen: zes weken na 6 december 2027 valt in 2028, en de feestdagentabel van de API
  * dekt alleen 2026 en 2027. Geen termijnstatus; de uitleg zoals de API hem dan geeft.
  */
-export const regelZonderEinddatum: Werkvoorraadregel = {
+export const regelZonderEinddatum: Meldingsregel = {
   id: 'M-9',
   zaaknummer: '2026-000009',
   meldingsdatum: '2027-12-06',
@@ -51,7 +51,7 @@ export const regelZonderEinddatum: Werkvoorraadregel = {
 };
 
 /** Nieuw, de termijn eindigt op 16 november 2026: zes weken na de melding van 5 oktober 2026 (R-001, R-002). */
-export const regelVandaag: Werkvoorraadregel = {
+export const regelVandaag: Meldingsregel = {
   id: 'M-4',
   zaaknummer: '2026-000004',
   meldingsdatum: '2026-10-05',
@@ -65,7 +65,7 @@ export const regelVandaag: Werkvoorraadregel = {
 };
 
 /** Opgepakt, de termijn op 16 november 2026 een week verstreken: zes weken na 28 september 2026 (R-001, R-002). */
-export const regelVerstreken: Werkvoorraadregel = {
+export const regelVerstreken: Meldingsregel = {
   id: 'M-2',
   zaaknummer: '2026-000002',
   meldingsdatum: '2026-09-28',
@@ -82,7 +82,7 @@ export const regelVerstreken: Werkvoorraadregel = {
  * Het verslag is op 9 november 2026 verstrekt, op de laatste dag van de termijn (zoals GC-063): de termijnstatus is
  * `onderzoek uitgevoerd`, zonder resterende dagen (R-002, R-013; besluit 9).
  */
-export const regelOnderzoekUitgevoerd: Werkvoorraadregel = {
+export const regelOnderzoekUitgevoerd: Meldingsregel = {
   id: 'M-8',
   zaaknummer: '2026-000008',
   meldingsdatum: '2026-09-28',
@@ -99,7 +99,7 @@ export const regelOnderzoekUitgevoerd: Werkvoorraadregel = {
  * Met een aanvraag van 17 november 2026 loopt de beslistermijn (R-027): twee weken na de aanvraag (R-026). Op
  * 23 november 2026 nog acht dagen.
  */
-export const regelMetBeslistermijn: Werkvoorraadregel = {
+export const regelMetBeslistermijn: Meldingsregel = {
   id: 'M-6',
   zaaknummer: '2026-000006',
   meldingsdatum: '2026-10-20',

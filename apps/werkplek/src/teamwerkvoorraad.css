@@ -15,7 +15,7 @@
   }
 }
 @container tabel (max-width:56rem) {
-  .teamwerkvoorraad :is(.teamnaam, .teamconsulent) {
+  .teamwerkvoorraad .teamconsulent {
     display: inline;
   }
   .teamwerkvoorraad .uitvoeringsplatform-tabel__acties {
@@ -32,12 +32,10 @@
 }
 
 @container tabel (min-width:64rem) {
-  /* "Standaardteam", de naam van het eerste team van een gemeente, breekt hier niet af. */
-  .teamwerkvoorraad .teamnaam {
-    min-inline-size: 7.5rem;
-  }
+  /* Een naam breekt tussen de woorden af, niet erin. */
   .teamwerkvoorraad .teamconsulent {
     max-inline-size: 12rem;
+    overflow-wrap: break-word;
   }
 }
 .emailsignaal {

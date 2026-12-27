@@ -1,4 +1,5 @@
 import { NotFoundException } from '@nestjs/common';
+import type { AfgerondBekijken } from '../../application/afgerond-bekijken.js';
 import { describe, expect, it } from 'vitest';
 import type { Gebruiker } from '../../../authenticatie/token-controle.js';
 import { parseGemeente } from '../../../gemeente/gemeente.js';
@@ -61,6 +62,7 @@ function werkvoorraad(inzien: MeldingInzien['inzien'], bewaring: Bewaringlezer):
     {} as MeldingAanAnderTeam,
     {} as WerkOverdragen,
     bewaring,
+    {} as AfgerondBekijken,
   );
 }
 

@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { describe, expect, it } from 'vitest';
 import { parseGemeente } from '../../../gemeente/gemeente.js';
+import { AfgerondBekijken } from '../../application/afgerond-bekijken.js';
 import { type Geheugenmelding, GeheugenVerdeelopslag } from '../../application/geheugen-verdeelopslag.testhulp.js';
 import { MeldingAanAnderTeam } from '../../application/melding-aan-ander-team.js';
 import { InvoerMetReden, MeldingHerverdelen, OngeldigeInvoer } from '../../application/melding-herverdelen.js';
@@ -33,7 +34,7 @@ const M1: Geheugenmelding = {
   status: 'in behandeling',
 };
 
-function opzet(werkvoorraad = {} as WerkvoorraadBekijken) {
+function opzet(werkvoorraad = {} as WerkvoorraadBekijken, afgerond = {} as AfgerondBekijken) {
   const opslag = new GeheugenVerdeelopslag();
   opslag.meldingen = [{ ...M1 }];
   opslag.teamleden = [
@@ -52,6 +53,7 @@ function opzet(werkvoorraad = {} as WerkvoorraadBekijken) {
     new MeldingAanAnderTeam(opslag, nu),
     new WerkOverdragen(opslag, nu),
     {} as Bewaringlezer,
+    afgerond,
   );
   return { opslag, controller };
 }
@@ -84,6 +86,29 @@ describe('werkvoorraad: zonder rol consulent 403 zonder auditregel (B1)', () => 
     const { controller } = opzet(werkvoorraad);
 
     expect(await fout(controller.bekijk(tl1, undefined))).toBeInstanceOf(ForbiddenException);
+    expect(gelezen).toEqual([]);
+    expect(audit).toEqual([]);
+  });
+
+  it('de afgeronde zaken: 403, niets gelezen, geen auditregel; een ongeldige peildatum geeft 400', async () => {
+    const gelezen: string[] = [];
+    const audit: unknown[] = [];
+    const afgerond = new AfgerondBekijken(
+      {
+        afgerondeVan: async (_gemeente, consulent) => {
+          gelezen.push(consulent);
+          return [];
+        },
+      },
+      { schrijf: async (_gemeente, regel) => void audit.push(regel) },
+      () => kalenderdatum('2026-11-16'),
+    );
+    const { controller } = opzet(undefined, afgerond);
+
+    expect(await fout(controller.bekijkAfgerond(tl1, undefined))).toBeInstanceOf(ForbiddenException);
+    expect(await fout(controller.bekijkAfgerond({ ...tl1, rollen: ['consulent'] }, 'morgen'))).toBeInstanceOf(
+      BadRequestException,
+    );
     expect(gelezen).toEqual([]);
     expect(audit).toEqual([]);
   });

@@ -85,6 +85,10 @@ const lopendeTermijnSchema = z
   .strict()
   .nullable();
 
+/** Op wie een aanvraag wacht (R-041 van jeugd, AUD-065); de API leidt het af. */
+export const JEUGD_WACHT_OP = ['consulent', 'besluitvormer', 'aanbieder', 'teamleider'] as const;
+const wachtOpSchema = z.enum(JEUGD_WACHT_OP);
+
 const jeugdwerkregelSchema = z
   .object({
     id: z.string(),
@@ -97,6 +101,7 @@ const jeugdwerkregelSchema = z
     stand: standSchema,
     besluit: besluitstandSchema,
     taken: z.array(taakSchema),
+    wachtOp: wachtOpSchema,
   })
   .strict();
 export const jeugdwerkvoorraadSchema = z.array(jeugdwerkregelSchema);
@@ -288,6 +293,7 @@ const jeugdteamregelSchema = z
     termijn: lopendeTermijnSchema,
     stand: standSchema,
     bekendgemaakt: z.boolean(),
+    wachtOp: wachtOpSchema,
     consulent: z.string().nullable(),
   })
   .strict();

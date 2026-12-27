@@ -1,6 +1,7 @@
 import type { BrowserContext, Page } from 'playwright';
 import {
   type Beheerweigering,
+  type AfgerondeZaak,
   type BesluitInDeLijst,
   type BesluitVoorDeToets,
   type Conceptstand,
@@ -42,6 +43,7 @@ import {
   type Werkvoorraadregel,
 } from '../../../dsl/poorten.ts';
 import { gemeenteVan } from '../../context.ts';
+import * as afgerondscherm from './afgerond.ts';
 import * as afwezigheidscherm from './afwezigheid.ts';
 import * as beheerscherm from './beheer.ts';
 import * as inrichtingscherm from './inrichting.ts';
@@ -89,6 +91,10 @@ export class WerkMetHetPlatformViaDeBrowser extends WerkMetHetPlatform {
 
   werkvoorraad(peildatum: string | undefined): Promise<readonly Werkvoorraadregel[]> {
     return werkvoorraadscherm.werkvoorraad(this.#ingelogd, peildatum);
+  }
+
+  afgerondeZaken(): Promise<readonly AfgerondeZaak[]> {
+    return afgerondscherm.afgerondeZaken(this.#ingelogd);
   }
 
   teamwerkvoorraad(peildatum: string | undefined): Promise<readonly Werkvoorraadregel[]> {

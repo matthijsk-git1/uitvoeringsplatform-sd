@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { CSRF, json, opnieuwNa } from './basis';
 import { vorigeConsulentSchema } from './melding';
+import { taaksoortSchema } from './werkvoorraad';
 import { haal } from '../sessie';
 
 // Mijn taken (W7): de open taken van de meldingen die aan jou zijn toegewezen (`GET /api/taken`, ADR-0029, aanvulling
@@ -8,15 +9,7 @@ import { haal } from '../sessie';
 
 const mijnTaakSchema = z.object({
   id: z.string(),
-  soort: z.enum([
-    'mogelijke dubbele persoon',
-    'overdracht',
-    'correctieverzoek',
-    'retourbericht',
-    'besluit teruggestuurd',
-    'besluit opnieuw aanbieden',
-    'besluit versturen',
-  ]),
+  soort: taaksoortSchema,
   melding: z.string(),
   zaaknummer: z.string(),
   correctieverzoek: z.string().nullable(),

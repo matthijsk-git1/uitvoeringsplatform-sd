@@ -17,6 +17,7 @@ import type { LopendeTermijn } from '../domain/termijnstatus.js';
 import { type Jeugdstand, opBeslisdatum, standVan } from '../domain/toewijzen.js';
 import { type RedenWoonplaats, type Woonplaats, woonplaatsHoudtTegen } from '../domain/woonplaats.js';
 import { JEUGDVOORZIENINGEN } from '../domain/voorziening.js';
+import { wachtOp, type WachtOp } from '../domain/wacht-op.js';
 import { type Beslissing, beslissingVoor } from './beslissing.js';
 import { leesBesluit } from './besluitstukken.js';
 import { BEOORDELEN, eigenAanvraag, JeugdstandPastNiet } from './eigen-aanvraag.js';
@@ -56,6 +57,8 @@ export interface JeugdwerkRegel {
   readonly stand: Jeugdstand;
   /** Hoe ver het besluit is (R-043). */
   readonly besluit: Besluitstand;
+  /** Wie nu aan zet is, afgeleid. */
+  readonly wachtOp: WachtOp;
   /** Wat er voor de consulent openstaat, afgeleid (R-039, R-040, R-043). */
   readonly taken: readonly Jeugdtaak[];
 }
@@ -115,6 +118,7 @@ export const JEUGDWERK_VELDEN = [
   'termijn',
   'stand',
   'besluit',
+  'wachtOp',
   'taken',
 ] as const satisfies readonly (keyof JeugdwerkRegel)[];
 export const JEUGDZAAK_VELDEN = [
@@ -134,6 +138,62 @@ export const JEUGDZAAK_VELDEN = [
 
 export type Zaakdeel = Omit<JeugdzaakVoorDeConsulent, 'hulpvraag'>;
 
+/** Waar een aanvraag staat: het besluit, de toewijzing aan de aanbieder en de open taken. */
+async function voortgangVan(opslag: Jeugdwerkopslag, aanvraag: JeugdaanvraagMetToewijzing, vandaag: Kalenderdatum) {
+  const paar = { ouder: aanvraag.aanvrager, jeugdige: aanvraag.jeugdige };
+  const kind = await opslag.wieIs(paar.jeugdige);
+  const geboren = kind?.geboortedatum ? kalenderdatum(kind.geboortedatum) : null;
+  const leeftijd = geboren && leeftijdOp(geboren, vandaag);
+  const gezag = (await opslag.laatsteAntwoordOverGezag(paar)) ?? null;
+  const andereOuder = gezag !== null && andereOuderNodig(gezag.antwoord);
+  const uitkomsten = [...(await opslag.uitkomstenAndereOuder(aanvraag.id))].sort((a, b) => b.nummer - a.nummer);
+  const laatsteUitkomst = uitkomsten[0]?.uitkomst;
+  const besluit = await leesBesluit(opslag, aanvraag.id);
+  const afgesloten = await opslag.taakafsluitingen(aanvraag.id);
+  const vastgelegd = await opslag.aanbiedertoewijzing(aanvraag.id);
+  const naarAanbieder = toewijzingVoorDeConsulent(vastgelegd, afgesloten);
+  const taken =
+    aanvraag.retourenBijSluiten !== null
+      ? takenVanGesloten(aanvraag.retourenBijSluiten, vastgelegd, afgesloten)
+      : openTaken({
+          andereOuderNodig: andereOuder,
+          laatsteUitkomst,
+          leeftijd,
+          teruggestuurd: besluit.teruggestuurd !== null,
+          opnieuwAanbieden: besluit.inrichtingVeranderd || besluit.productBeeindigd,
+          teVersturen: besluit.stand === 'vastgesteld, nog te versturen',
+          bekendgemaakt: besluit.stand === 'bekendgemaakt',
+          toetsen: await opslag.toetsenBijHandelingen(aanvraag.id),
+          toewijzing: naarAanbieder.reden,
+          afgesloten,
+        });
+  return {
+    kind,
+    geboren,
+    leeftijd,
+    gezag,
+    andereOuder,
+    uitkomsten,
+    laatsteUitkomst,
+    besluit,
+    naarAanbieder: naarAanbieder.toewijzing,
+    taken,
+    wachtOp: wachtOp({
+      stand: standVan(aanvraag.toewijzing, aanvraag.geslotenOp),
+      openTaak: taken.length > 0,
+      besluit: besluit.stand,
+      toewijzing: naarAanbieder.toewijzing?.stand ?? null,
+    }),
+  };
+}
+
+/** Wie nu aan zet is (R-041), voor de lijst van de teamleider: verder komt er niets uit de zaak mee. */
+export const wachtOpBij = async (
+  opslag: Jeugdwerkopslag,
+  aanvraag: JeugdaanvraagMetToewijzing,
+  vandaag: Kalenderdatum,
+): Promise<WachtOp> => (await voortgangVan(opslag, aanvraag, vandaag)).wachtOp;
+
 /** Wat er bij een aanvraag is vastgelegd, en wat daaruit volgt. */
 export async function zaakdeelVan(
   opslag: Jeugdwerkopslag,
@@ -141,46 +201,19 @@ export async function zaakdeelVan(
   vandaag: Kalenderdatum,
 ): Promise<Zaakdeel> {
   const paar = { ouder: aanvraag.aanvrager, jeugdige: aanvraag.jeugdige };
-  const [kind, ouder] = [await opslag.wieIs(paar.jeugdige), await opslag.wieIs(paar.ouder)];
-  const geboren = kind?.geboortedatum ? kalenderdatum(kind.geboortedatum) : null;
-  const leeftijd = geboren && leeftijdOp(geboren, vandaag);
+  const voortgang = await voortgangVan(opslag, aanvraag, vandaag);
+  const { kind, geboren, leeftijd, gezag, andereOuder: nodig, uitkomsten, laatsteUitkomst, naarAanbieder } = voortgang;
+  const { taken } = voortgang;
+  const { stand: besluit, stukken } = voortgang.besluit;
+  const { geslotenOp } = aanvraag;
+  const ouder = await opslag.wieIs(paar.ouder);
   const wordtTwaalfOp = geboren && leeftijd === LEEFTIJDSGRENS - 1 ? verjaardag(geboren, LEEFTIJDSGRENS) : null;
-  const gezag = (await opslag.laatsteAntwoordOverGezag(paar)) ?? null;
-  const nodig = gezag !== null && andereOuderNodig(gezag.antwoord);
-  const uitkomsten = [...(await opslag.uitkomstenAndereOuder(aanvraag.id))].sort((a, b) => b.nummer - a.nummer);
-  const laatsteUitkomst = uitkomsten[0]?.uitkomst;
   const woonplaats = await opslag.laatsteWoonplaats(aanvraag.id);
-  const {
-    stand: besluit,
-    stukken,
-    inrichtingVeranderd,
-    productBeeindigd,
-    teruggestuurd,
-  } = await leesBesluit(opslag, aanvraag.id);
-  const afgesloten = await opslag.taakafsluitingen(aanvraag.id);
-  const vastgelegd = await opslag.aanbiedertoewijzing(aanvraag.id);
-  const naarAanbieder = toewijzingVoorDeConsulent(vastgelegd, afgesloten);
-  const { geslotenOp, retourenBijSluiten } = aanvraag;
-  const taken =
-    retourenBijSluiten !== null
-      ? takenVanGesloten(retourenBijSluiten, vastgelegd, afgesloten)
-      : openTaken({
-          andereOuderNodig: nodig,
-          laatsteUitkomst,
-          leeftijd,
-          teruggestuurd: teruggestuurd !== null,
-          opnieuwAanbieden: inrichtingVeranderd || productBeeindigd,
-          teVersturen: besluit === 'vastgesteld, nog te versturen',
-          bekendgemaakt: besluit === 'bekendgemaakt',
-          toetsen: await opslag.toetsenBijHandelingen(aanvraag.id),
-          toewijzing: naarAanbieder.reden,
-          afgesloten,
-        });
-  const toewijzing = naarAanbieder.toewijzing && {
-    ...naarAanbieder.toewijzing,
+  const toewijzing = naarAanbieder && {
+    ...naarAanbieder,
     // Een gesloten dossier stuurt niets meer en trekt niets in.
-    magOpnieuwVersturen: geslotenOp === null && naarAanbieder.toewijzing.magOpnieuwVersturen,
-    magZelfAfronden: geslotenOp === null && naarAanbieder.toewijzing.magZelfAfronden,
+    magOpnieuwVersturen: geslotenOp === null && naarAanbieder.magOpnieuwVersturen,
+    magZelfAfronden: geslotenOp === null && naarAanbieder.magZelfAfronden,
   };
   return {
     id: aanvraag.id,
@@ -191,6 +224,7 @@ export async function zaakdeelVan(
     termijn: termijnVan(aanvraag, besluit, vandaag),
     stand: standVan(aanvraag.toewijzing, geslotenOp),
     besluit,
+    wachtOp: voortgang.wachtOp,
     taken,
     kind: { naam: naamVan(kind), leeftijd, wordtTwaalfOp },
     aanvrager: { naam: naamVan(ouder) },
@@ -246,6 +280,7 @@ const alsRegel = (zaak: Zaakdeel): JeugdwerkRegel => ({
   termijn: zaak.termijn,
   stand: zaak.stand,
   besluit: zaak.besluit,
+  wachtOp: zaak.wachtOp,
   taken: zaak.taken,
 });
 

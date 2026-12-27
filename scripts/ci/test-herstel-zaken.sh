@@ -12,7 +12,8 @@ cd "$(dirname "$0")/../.."
 . scripts/ci/proefzaken.sh
 . scripts/cluster/herstelzaken.sh
 
-UITGEZONDERD="betaalhervatting|Hoort bij een herstel, niet bij een zaak; test-herstel-schema.sh, geval 8
+UITGEZONDERD="betaalafhandeling|Alleen bij een geweigerde betaling, en die van de proef is uitgevoerd; test-herstel-schema.sh, geval 8
+betaalhervatting|Hoort bij een herstel, niet bij een zaak; test-herstel-schema.sh, geval 8
 betaallijst|Hoort bij een herstel, niet bij een zaak; test-herstel-schema.sh, geval 8
 betaalstop|Hoort bij een herstel, niet bij een zaak; test-herstel-schema.sh, geval 8
 betaalvergelijking|Hoort bij een herstel, niet bij een zaak; test-herstel-schema.sh, geval 8

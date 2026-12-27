@@ -1,6 +1,6 @@
 import type { GemeenteId } from '../../gemeente/gemeente.js';
 import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
-import { betaalstandVan } from '../domain/betaling.js';
+import { betaalstandVan, isBetaald } from '../domain/betaling.js';
 import { type Besluittekst, isVervolgkern, type VastgesteldBesluit } from '../domain/inkomensbesluit.js';
 import type { Vervolg } from '../domain/vervolg.js';
 import { schrijfVervolgbesluit, type Vervolgbelet } from '../domain/vervolgbesluit.js';
@@ -47,7 +47,7 @@ async function beletVan(
   if (reeks.at(-1)?.bekendmaking === undefined) return 'vorig besluit nog niet bekendgemaakt';
   if (vervolg.hoogstens === 0) return 'niets terug te vorderen';
   const opdracht = await opslag.laatsteBetaalopdracht(aanvraag);
-  return opdracht !== undefined && betaalstandVan(opdracht) === 'uitgevoerd' ? null : 'betaling niet uitgevoerd';
+  return opdracht !== undefined && isBetaald(betaalstandVan(opdracht)) ? null : 'betaling niet uitgevoerd';
 }
 
 /** Het besluit na het laatste dat is bekendgemaakt. Moet een later besluit nog op de post, dan is dat het. */

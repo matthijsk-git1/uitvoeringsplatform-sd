@@ -57,7 +57,7 @@ export async function leesDossierstand(
   });
   const bezwaarTot = bekend.at(-1)?.bezwaarTot ?? null;
   if (openstaand.length > 0) return { openstaand, sluitenVanaf: null, bezwaarTot };
-  const uitgevoerd = opdracht && (await opslag.uitgevoerdOp(opdracht.kenmerk));
+  const uitgevoerd = opdracht && (opdracht.afhandeling?.tijdstip ?? (await opslag.uitgevoerdOp(opdracht.kenmerk)));
   const afgehandeld = [...(await opslag.afhandelingen(aanvraag)).values()].map((a) => a.tijdstip);
   const stappen = [
     ...bekend.map((b) => b.bekendgemaaktOp),

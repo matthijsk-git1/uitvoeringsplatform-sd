@@ -13,6 +13,7 @@ import { verbind } from '../financieel-nagebootst/verbinding.js';
 import { leesBeheerConfiguratie, leesBetalerConfiguratie, leesInkomenConfiguratie } from '../gemeente/configuratie.js';
 import { GemeenteDatabases } from '../gemeente/gemeente-databases.js';
 import { type GemeenteId, parseGemeente } from '../gemeente/gemeente.js';
+import { dagInNederland } from '../kalender/domain/dag-in-nederland.js';
 import {
   haalBetaalopdrachtWeg,
   zetBetaalopdrachtKlaar,
@@ -306,6 +307,27 @@ describe('een vervangende opdracht (ADR-0049, aanvulling 2026-12-26)', () => {
       [null, 'geweigerd'],
       [kenmerk, undefined],
     ]);
+  });
+
+  it('V-I29 geweigerd zonder reden: vijf keer tegelijk afhandelen is één keer, en daarna gaat er niets meer weg', async () => {
+    await metGedrag('weigeren zonder reden');
+    await rondes(1);
+    expect(await betalen.lijst(UDO)).toContainEqual(expect.objectContaining({ kenmerk, afTeHandelen: true }));
+    const invoer = { betaaldOp: dagInNederland(nu), toelichting: 'Spoedbetaling via de kas.' };
+    const legVast = () => betalen.legBuitenHetSysteemBetaaldVast(UDO, kenmerk, invoer);
+    const pogingen = await Promise.allSettled(Array.from({ length: 5 }, legVast));
+    expect(pogingen.filter((p) => p.status === 'fulfilled')).toHaveLength(1);
+    expect(pogingen.find((p) => p.status === 'rejected')?.reason).toEqual(
+      new InkomensstandPastNiet('betaling niet af te handelen'),
+    );
+    expect((await betalen.lijst(UDO)).map((b) => b.kenmerk)).not.toContain(kenmerk);
+    expect(await rekening.inzien(IVO, aanvraag)).toMatchObject({
+      stand: 'buiten het systeem betaald',
+      afhandeling: invoer,
+      mogelijk: null,
+    });
+    await rondes(1);
+    expect(await bijHetSysteem()).toEqual([[null, 'geweigerd']]);
   });
 
   it('een ander nummer tijdens een ronde: het geld gaat naar het oude, of er is niets aangeboden', async () => {

@@ -203,7 +203,7 @@ en het beleid op het beheerscherm Inrichting komen met I10 (deel 10a, gebouwd); 
   proces met zijn databaserol en het nagebootste systeem, en daarna hetzelfde in het cluster.
 - I8 bestaat uit delen [P]: 8a wat de gemeente na de toekenning hoort, het verschil en wat er te doen is, in de API; 8b het tweede besluit, `terugvordering` of `afzien van terugvordering`, met
   het scherm waarop de besluitvormer het vaststelt (gebouwd). De schermen van de consulent komen met 7e.
-- I9 bestaat uit twee delen [P]: 9a het dossier sluiten, en vanzelf weer open bij iets nieuws, in de API (gebouwd); 9b de bewaartermijn van een gesloten dossier (gebouwd). Het
+- I9 bestaat uit drie delen [P]: 9a het dossier sluiten, en vanzelf weer open bij iets nieuws, in de API (gebouwd); 9b de bewaartermijn van een gesloten dossier (gebouwd); 9c vastleggen dat een geweigerde betaling buiten het systeem is gedaan (gebouwd; F8). Het
   vernietigen zelf zit er niet bij (ADR-0050). De schermen komen met 7e.
 - I10 bestaat uit twee delen [P]: 10a de bedragen en het beleid op het beheerscherm Inrichting (gebouwd); 10b de demo en het bewijs van de hele route.
 - De bouw rust op de voorstellen in [`open-vragen.md`](../context/inkomen/open-vragen.md). Ze gelden als keuze voor het ontwerp. Een jurist en een uitkeringsadministrateur

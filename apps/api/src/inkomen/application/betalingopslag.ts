@@ -1,5 +1,6 @@
 import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import type {
+  Betaalafhandeling,
   Betaalopdracht,
   Betaalrekening,
   Betaalstop,
@@ -55,6 +56,12 @@ export interface NieuweBetaalbeslissing {
   readonly tijdstip: string;
 }
 
+/** De gemeente betaalde een geweigerde opdracht buiten het systeem. */
+export interface NieuweBetaalafhandeling extends Betaalafhandeling {
+  readonly kenmerk: string;
+  readonly actor: string;
+}
+
 /** Wat een mens na een herstel met het betalen deed. */
 export interface Naherstelhandeling {
   readonly stop: string;
@@ -89,11 +96,12 @@ export interface Betalingopslag {
   uitgevoerdOp(kenmerk: string): Promise<string | undefined>;
   /** De rekeningnummers waarom het financiële systeem een opdracht van deze aanvraag weigerde. */
   geweigerdeRekeningnummers(aanvraag: string): Promise<readonly Rekeningnummer[]>;
-  /** Wat nog niet is uitgevoerd of vervangen, wat het langst geleden is bekendgemaakt bovenaan. */
+  /** Wat nog niet is uitgevoerd, vervangen of buiten het systeem betaald, wat het langst geleden is bekendgemaakt bovenaan. */
   openBetaalopdrachten(): Promise<readonly Betaalopdracht[]>;
   voegBetaalrekeningToe(rekening: NieuweBetaalrekening): Promise<void>;
   voegBetaalvrijgaveToe(vrijgave: NieuweBetaalvrijgave): Promise<void>;
   voegBetaalbeslissingToe(beslissing: NieuweBetaalbeslissing): Promise<void>;
+  voegBetaalafhandelingToe(afhandeling: NieuweBetaalafhandeling): Promise<void>;
   /** Eén tegelijk werkt aan het weer aanzetten. Altijd vóór de lock op een aanvraag. */
   vergrendelBetaalstop(): Promise<void>;
   /** De laatste stop die nog openstaat. `betalingenBekend` geldt voor alle stops die openstaan. */

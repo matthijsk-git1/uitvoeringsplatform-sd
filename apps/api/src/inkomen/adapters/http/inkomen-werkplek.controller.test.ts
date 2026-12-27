@@ -496,6 +496,8 @@ describe('bijzondere bijstand in de werkplek, over HTTP', () => {
       expect((await vraag(`/betalingen/${'f'.repeat(32)}/vrijgeven`, bearer, { rekening: 1 })).status).toBe(404);
       const opnieuw = `/betalingen/${'f'.repeat(32)}/opnieuw-aanbieden`;
       expect((await vraag(opnieuw, bearer, { poging: 1 })).status).toBe(404);
+      const buitenom = `/betalingen/${'f'.repeat(32)}/buiten-het-systeem-betaald`;
+      expect((await vraag(buitenom, bearer, { betaaldOp: '2027-02-22', toelichting: 'Belde' })).status).toBe(404);
       expect((await vraag('/besluiten', bearer)).status).toBe(403);
       expect((await vraag('/besluiten/IA-1', bearer)).status).toBe(404);
       expect((await vraag('/besluiten/IA-1/documenten/ID-1', bearer)).status).toBe(404);
@@ -550,6 +552,20 @@ describe('bijzondere bijstand in de werkplek, over HTTP', () => {
       status: 200,
       body: { stand: 'onbekend', opnieuwVanaf: null },
     });
+
+    const buitenom = (body: unknown) => vraag(`/betalingen/${kenmerk}/buiten-het-systeem-betaald`, udo, body);
+    const gedaan = { betaaldOp: '2027-02-22', toelichting: 'Synthetisch' };
+    for (const body of [{}, { ...gedaan, betaaldOp: '2027-02-30' }, { ...gedaan, bedrag: 19_600 }]) {
+      expect((await buitenom(body)).status).toBe(400);
+    }
+    expect(await buitenom(gedaan)).toMatchObject({ status: 409, body: { reden: 'betaling niet af te handelen' } });
+    opslag.betaalverloop = { [kenmerk]: { pogingen: [poging], systeemstand: 'geweigerd', weigerreden: 'anders' } };
+    expect(await buitenom({ ...gedaan, betaaldOp: '2027-02-21' })).toMatchObject({
+      status: 422,
+      body: { reden: 'betaald vóór het besluit' },
+    });
+    expect(await buitenom(gedaan)).toMatchObject({ status: 200, body: { stand: 'buiten het systeem betaald' } });
+    expect((await vraag('/betalingen', udo)).body).toEqual([]);
   });
 
   it('R-069: de consulent legt een ander rekeningnummer vast; geen antwoord en geen fout noemt een nummer', async () => {

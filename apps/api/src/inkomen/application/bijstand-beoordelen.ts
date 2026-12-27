@@ -83,6 +83,7 @@ export type Invoerreden =
   | 'stuk niet gevraagd'
   | 'stuk is er al'
   | 'ontvangen vóór de vraag'
+  | 'betaald vóór het besluit'
   | 'rekeningnummer klopt niet'
   | 'rekeningnummer niet veranderd'
   | 'rekeningnummer al geweigerd';
@@ -123,6 +124,7 @@ export type Standreden =
   | 'niets te vervangen'
   | 'niet opnieuw aan te bieden'
   | 'nog te vroeg om opnieuw aan te bieden'
+  | 'betaling niet af te handelen'
   | 'betalen staat niet stil'
   | 'betalingen niet bekend'
   | 'betalingen nog koppelen'

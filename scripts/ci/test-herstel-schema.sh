@@ -502,7 +502,7 @@ betaalronde() { # [kenmerk van een betaling die al is uitgevoerd]: het echte bet
 }
 journaal() {
   local tabel
-  for tabel in betaalopdracht betaalrekening betaalvrijgave betaalpoging betaalantwoord betaalbeslissing; do
+  for tabel in betaalopdracht betaalrekening betaalvrijgave betaalpoging betaalantwoord betaalbeslissing betaalafhandeling; do
     sql_proef "select '$tabel ' || row_to_json(t)::text from $tabel t order by 1"
   done
 }
@@ -524,6 +524,11 @@ geval "na de back-up neemt het financiële systeem de opdracht van A aan" "$(bet
 sql_proef "$(inkomenszaak_sql "$zaak-B" | grep -v "insert into parameter")" >/dev/null
 sql_proef "insert into inkomensrekening (aanvraag, volgnummer, rekeningnummer, herkomst, vastgelegd_door, vastgelegd_op)
   values ('$zaak-A-IA', 2, 'NL20INGB0001234567', 'medewerker', 'proef-ivo', now())"
+# Alleen om te zien dat de rij een herstel overleeft; bij een betaling die is uitgevoerd, weigert de trigger haar.
+sql_proef "alter table betaalafhandeling disable trigger user;
+  insert into betaalafhandeling (kenmerk, betaald_op, toelichting, actor, rol, tijdstip)
+    values (md5('$zaak-B'), current_date, 'Synthetisch', 'proef-udo', 'uitkeringsadministrateur', now());
+  alter table betaalafhandeling enable trigger user"
 journaal_voor=$(journaal)
 uitvoer=$(proef_herstel "$bestand") || { echo "$uitvoer"; geval "herstel lukt" mislukt gelukt; }
 geval "het herstel meldt de bewaarde opdracht, en dat het journaal bekend is" \

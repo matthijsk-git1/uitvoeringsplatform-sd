@@ -92,6 +92,7 @@ export interface Schema {
   betaalvrijgave: BetaalvrijgaveTabel;
   betaalpoging: BetaalpogingTabel;
   betaalantwoord: BetaalantwoordTabel;
+  betaalafhandeling: BetaalafhandelingTabel;
   betaalbeslissing: BetaalbeslissingTabel;
   betaalstop: BetaalstopTabel;
   betaalvergelijking: BetaalvergelijkingTabel;
@@ -542,6 +543,18 @@ export interface BetaalantwoordTabel {
 export interface BetaalbeslissingTabel {
   kenmerk: ColumnType<string, string, never>;
   poging: ColumnType<number, number, never>;
+  actor: ColumnType<string, string, never>;
+  rol: ColumnType<string, string, never>;
+  tijdstip: ColumnType<Date, string, never>;
+}
+
+/** De gemeente betaalde een geweigerde opdracht buiten het systeem (migratie 0112). */
+export interface BetaalafhandelingTabel {
+  kenmerk: ColumnType<string, string, never>;
+  /** 'JJJJ-MM-DD'. */
+  betaald_op: ColumnType<string, string, never>;
+  /** Vrije tekst over een inwoner. Nooit loggen, nooit in de audit. */
+  toelichting: ColumnType<string, string, never>;
   actor: ColumnType<string, string, never>;
   rol: ColumnType<string, string, never>;
   tijdstip: ColumnType<Date, string, never>;

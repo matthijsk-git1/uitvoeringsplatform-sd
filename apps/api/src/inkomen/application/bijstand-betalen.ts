@@ -3,6 +3,9 @@ import type { VastgesteldBesluit } from '../domain/inkomensbesluit.js';
 import { dagInNederland } from '../../kalender/domain/dag-in-nederland.js';
 import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import {
+  afTeHandelen,
+  type Betaalafhandeling,
+  betaaldagfout,
   betaalkenmerk,
   type Betaalopdracht,
   type Betaalstand,
@@ -16,6 +19,7 @@ import {
 } from '../domain/betaling.js';
 import type { Centen } from '../domain/centen.js';
 import type { Rekeningnummer } from '../domain/rekeningnummer.js';
+import { toelichtingsfout } from '../domain/vervolg.js';
 import { InkomensaanvraagNietGevonden } from './aanvrager.js';
 import { inwonerVan } from './bijstand-behandelen.js';
 import { InkomensinvoerGeweigerd, InkomensstandPastNiet } from './bijstand-beoordelen.js';
@@ -52,7 +56,9 @@ export interface BetalingInDeLijst {
   readonly dringend: boolean;
   /** Er ging al een betaling zonder besluit naar dit rekeningnummer: kijk of dit een tweede aanvraag voor hetzelfde is (ADR-0049, "Na een herstel"). */
   readonly eerderBetaald: boolean;
-  /** Waarom deze medewerker haar niet vrijgeeft of opnieuw laat aanbieden, of null. */
+  /** Kan hij vastleggen dat er buiten het systeem is betaald? */
+  readonly afTeHandelen: boolean;
+  /** Waarom deze medewerker niets met haar kan doen, of null. */
   readonly houdtTegen: 'eigen zaak' | null;
 }
 
@@ -69,6 +75,7 @@ export const BETALING_VELDEN = [
   'uiterlijk',
   'dringend',
   'eerderBetaald',
+  'afTeHandelen',
   'houdtTegen',
 ] as const satisfies readonly (keyof BetalingInDeLijst)[];
 
@@ -114,7 +121,7 @@ export class BijstandBetalen {
     private readonly nu: () => string,
   ) {}
 
-  /** Wat nog niet is uitgevoerd of vervangen; een auditregel per opdracht. */
+  /** Wat nog niet is uitgevoerd, vervangen of buiten het systeem betaald; een auditregel per opdracht. */
   async lijst(medewerker: Inkomensmedewerker): Promise<BetalingInDeLijst[]> {
     if (!heeftDoel(medewerker, ROL, DOEL)) throw new GeenInkomensrol();
     return this.transacties.binnen(medewerker.gemeente, async (opslag) => {
@@ -154,12 +161,35 @@ export class BijstandBetalen {
     });
   }
 
+  /**
+   * Het financiële systeem weigerde haar, er kan geen vervangende opdracht komen, en de gemeente betaalde op een andere manier (F8, V-I29). Hij verklaart dat; er is geen
+   * bewijs uit het financiële systeem. Daarna staat ze niet meer in de lijst en kan het dossier dicht (R-071).
+   */
+  async legBuitenHetSysteemBetaaldVast(
+    medewerker: Inkomensmedewerker,
+    kenmerk: string,
+    { betaaldOp, toelichting }: Omit<Betaalafhandeling, 'tijdstip'>,
+  ): Promise<BetalingInDeLijst> {
+    return this.#opOpdracht(medewerker, kenmerk, 'buiten het systeem betaald vastleggen', async (opslag, opdracht) => {
+      if (!afTeHandelen(opdracht)) return new InkomensstandPastNiet('betaling niet af te handelen');
+      const tijdstip = this.nu();
+      const fout = toelichtingsfout(toelichting) ?? betaaldagfout(opdracht, betaaldOp, dagInNederland(tijdstip));
+      if (fout !== null) return new InkomensinvoerGeweigerd(fout);
+      const afhandeling = { betaaldOp, toelichting, tijdstip };
+      await opslag.voegBetaalafhandelingToe({ ...afhandeling, kenmerk, actor: medewerker.id });
+      return { ...opdracht, afhandeling };
+    });
+  }
+
   /** Een handeling op één opdracht onder de lock van haar aanvraag, met een auditregel; ook als ze niet mag. */
   #opOpdracht(
     medewerker: Inkomensmedewerker,
     kenmerk: string,
     handeling: string,
-    werk: (opslag: Inkomenswerkopslag, opdracht: Betaalopdracht) => Promise<Betaalopdracht | InkomensstandPastNiet>,
+    werk: (
+      opslag: Inkomenswerkopslag,
+      opdracht: Betaalopdracht,
+    ) => Promise<Betaalopdracht | InkomensstandPastNiet | InkomensinvoerGeweigerd>,
   ): Promise<BetalingInDeLijst> {
     return werkOnderLock(
       this.transacties,
@@ -178,7 +208,7 @@ export class BijstandBetalen {
         const reden = redenNietVrijgeven(medewerker.id, opdracht);
         if (reden !== null) return { weigering: new InkomensinvoerGeweigerd(reden) };
         const uitkomst = await werk(opslag, opdracht);
-        if (uitkomst instanceof InkomensstandPastNiet) return { weigering: uitkomst };
+        if (uitkomst instanceof Error) return { weigering: uitkomst };
         await opslag.schrijfAudit(regel(medewerker, handeling, kenmerk));
         return { klaar: this.#toon(medewerker, uitkomst) };
       },
@@ -199,6 +229,7 @@ export class BijstandBetalen {
       uiterlijk: betalenUiterlijk(opdracht),
       dringend: isDringend(opdracht, dagInNederland(this.nu())),
       eerderBetaald: opdracht.eerderBetaald,
+      afTeHandelen: afTeHandelen(opdracht),
       houdtTegen: redenNietVrijgeven(medewerker.id, opdracht),
     };
   }

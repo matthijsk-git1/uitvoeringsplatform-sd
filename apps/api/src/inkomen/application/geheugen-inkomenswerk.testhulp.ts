@@ -8,6 +8,7 @@ import { zaaknummerBij } from '../../testhulp/zaaknummer.testhulp.js';
 import { feitenUitHetFormulier } from '../domain/aanvraagformulier.js';
 import type { Aanvulverzoek, OntvangenStuk } from '../domain/aanvulling.js';
 import {
+  type Betaalafhandeling,
   type Betaalopdracht,
   type Betaalpoging,
   type Betaalstop,
@@ -27,6 +28,7 @@ import type { Parameterrij } from '../domain/parameters.js';
 import type { Raadsbesluit } from '../domain/raadsbesluit.js';
 import type {
   Naherstelhandeling,
+  NieuweBetaalafhandeling,
   NieuweBetaalbeslissing,
   NieuweBetaalopdracht,
   NieuweBetaalrekening,
@@ -121,6 +123,7 @@ export class GeheugenInkomenswerk implements Inkomenswerktransacties {
     }
   > = {};
   betaalbeslissingen: NieuweBetaalbeslissing[] = [];
+  betaalafhandelingen: NieuweBetaalafhandeling[] = [];
   /** De stops van een herstel die nog openstaan; de laatste achteraan. */
   betaalstops: Betaalstop[] = [];
   /** Per kenmerk wat het betaalproces na de laatste stop vond. */
@@ -172,6 +175,7 @@ export class GeheugenInkomenswerk implements Inkomenswerktransacties {
       betaalrekeningen: [...this.betaalrekeningen],
       vrijgaven: [...this.vrijgaven],
       betaalbeslissingen: [...this.betaalbeslissingen],
+      betaalafhandelingen: [...this.betaalafhandelingen],
       betaalstops: [...this.betaalstops],
       nagegaan: [...this.nagegaan],
       gevonden: [...this.gevonden],
@@ -225,6 +229,11 @@ export class GeheugenInkomenswerk implements Inkomenswerktransacties {
     };
   }
 
+  #afhandeling(kenmerk: string): Betaalafhandeling | null {
+    const gedaan = this.betaalafhandelingen.find((b) => b.kenmerk === kenmerk);
+    return gedaan ? { betaaldOp: gedaan.betaaldOp, toelichting: gedaan.toelichting, tijdstip: gedaan.tijdstip } : null;
+  }
+
   #betaalopdracht(o: NieuweBetaalopdracht): Betaalopdracht {
     const nieuwer = this.betaalrekeningen.filter((r) => r.kenmerk === o.kenmerk);
     const rekening = nieuwer.at(-1) ?? { volgnummer: 1, rekeningnummer: o.rekeningnummer };
@@ -252,6 +261,7 @@ export class GeheugenInkomenswerk implements Inkomenswerktransacties {
       })),
       systeemstand: this.betaalverloop[o.kenmerk]?.systeemstand ?? null,
       weigerreden: this.betaalverloop[o.kenmerk]?.weigerreden ?? null,
+      afhandeling: this.#afhandeling(o.kenmerk),
       ...this.#bijBesluit(o),
       eerderBetaald: this.betaalopdrachten.some(
         (e) =>
@@ -266,7 +276,7 @@ export class GeheugenInkomenswerk implements Inkomenswerktransacties {
     };
   }
 
-  /** Zoals de view `gesloten_inkomensdossier` van migratie 0109. */
+  /** Zoals de view `gesloten_inkomensdossier` van migraties 0109 en 0112. */
   #geslotenOp(aanvraag: string): string | null {
     const laatste = this.sluitingen.filter((s) => s.aanvraag === aanvraag).at(-1);
     if (laatste === undefined) return null;
@@ -275,7 +285,9 @@ export class GeheugenInkomenswerk implements Inkomenswerktransacties {
     const past =
       feit === Math.max(...this.#feitenVan(aanvraag).map((f) => f.volgnummer)) &&
       betaling === (opdracht?.kenmerk ?? null) &&
-      (betaling === null || this.betaalverloop[betaling]?.systeemstand === 'uitgevoerd');
+      (betaling === null ||
+        this.betaalverloop[betaling]?.systeemstand === 'uitgevoerd' ||
+        this.#afhandeling(betaling) !== null);
     return past ? tijdstip : null;
   }
 
@@ -536,7 +548,7 @@ export class GeheugenInkomenswerk implements Inkomenswerktransacties {
         this.betaalopdrachten
           .filter((o) => vanHier(o.aanvraag) && !this.#isVervangen(o))
           .map((o) => this.#betaalopdracht(o))
-          .filter((o) => o.systeemstand !== 'uitgevoerd'),
+          .filter((o) => o.systeemstand !== 'uitgevoerd' && o.afhandeling === null),
       laatsteBetaalopdracht: async (aanvraag) => {
         const laatste = this.betaalopdrachten.find((o) => o.aanvraag === aanvraag && !this.#isVervangen(o));
         return laatste && this.#betaalopdracht(laatste);
@@ -559,6 +571,10 @@ export class GeheugenInkomenswerk implements Inkomenswerktransacties {
       voegBetaalbeslissingToe: async (beslissing) => {
         eis(this.betaalopdrachten.find((o) => o.kenmerk === beslissing.kenmerk)?.aanvraag ?? '');
         this.betaalbeslissingen.push(beslissing);
+      },
+      voegBetaalafhandelingToe: async (afhandeling) => {
+        eis(this.betaalopdrachten.find((o) => o.kenmerk === afhandeling.kenmerk)?.aanvraag ?? '');
+        this.betaalafhandelingen.push(afhandeling);
       },
       vergrendelBetaalstop: () => vergrendel('betaalstop'),
       betaalstop: async () => {

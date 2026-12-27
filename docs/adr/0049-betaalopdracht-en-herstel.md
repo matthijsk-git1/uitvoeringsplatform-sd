@@ -241,3 +241,30 @@ Besloten door Matthijs op 2026-12-26, na de rest van deze aanvulling.
 
 - [Q] F2: of het financiële pakket van een gemeente een teruggave doorgeeft, en hoe snel. Komt ze niet door, dan moet de uitkeringsadministrateur haar zelf kunnen vastleggen, met het afschrift als
   bewijs. Dat is nog niet ontworpen.
+
+## Aanvulling 2026-12-27: een geweigerde betaling die de gemeente op een andere manier deed
+
+Besloten door Matthijs op 2026-12-27 (vraag F8, "Eén uitkeringsadministrateur").
+
+- [F] Weigert het financiële systeem een opdracht om een andere reden dan het rekeningnummer, of zonder reden, dan kan er geen vervangende opdracht komen. De gemeente moet de inwoner dan toch
+  betalen (B-007 art. 4:87), en doet dat buiten het systeem. Zo'n dossier kon nooit dicht, en een besluit `terugvordering` kon nooit komen.
+
+### Wat er verandert
+
+- [P] **Een uitkeringsadministrateur legt vast dat er buiten het systeem is betaald**: op welke dag, en met een toelichting hoe. Hij was niet betrokken bij het voorbereiden of vaststellen, net als bij het
+  vrijgeven. Het kan één keer, en niemand wijzigt of verwijdert het.
+- [P] Het kan alleen als de laatste stand `geweigerd` is en er geen vervangende opdracht kan komen. Kan dat wel, dan gaat die voor: daarvan is er bewijs. De dag ligt niet vóór de bekendmaking en niet
+  na vandaag. De database dwingt dit alles ook af.
+- [P] De stand van de opdracht is dan `buiten het systeem betaald`. Dat telt als betaald: het dossier kan dicht (R-071), en een teruggave van de Raad kan tot een terugvordering leiden (R-070).
+- [P] De nieuwe tabel is `betaalafhandeling` (migratie 0112). Ze hoort bij het betaaljournaal en overleeft een herstel.
+- [P] De consulent ziet de dag en de toelichting, want hij sluit het dossier. De toelichting staat nooit in de audit.
+
+### Gevolgen
+
+- Negatief: één persoon verklaart dat er is betaald, zonder bewijs uit het financiële systeem. Twee mensen laten tekenen is overwogen; daarvan is afgezien, omdat het zelden voorkomt.
+- Negatief: deze betaling staat niet in de dagelijkse aansluiting met het financiële systeem ([Q] F4). De controller ziet haar alleen in het systeem.
+- Niet opgelost: een weigering om het rekeningnummer waarbij de inwoner geen ander nummer heeft. De consulent houdt dan de taak om er een te vragen.
+
+### Kleinste proef
+
+- Concept-case V-I29: geweigerd zonder reden, vijf keer tegelijk vastgelegd. Het lukt één keer, en het betaalproces biedt niets meer aan.

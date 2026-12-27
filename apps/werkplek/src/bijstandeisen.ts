@@ -54,6 +54,7 @@ const VELDFOUTEN: Readonly<Record<string, Veldfout>> = {
   'geen bedrag': { veld: 'bedrag', tekst: 'Vul het bedrag in dat de inwoner terugkreeg.' },
   'geen stuk': { veld: 'stuk', tekst: 'Schrijf uit welk stuk de teruggave blijkt.' },
   'stuk te lang': { veld: 'stuk', tekst: 'Deze tekst is te lang.' },
+  'betaald vóór het besluit': { veld: 'betaaldOp', tekst: 'Deze dag ligt vóór de bekendmaking van het besluit.' },
   'geen toelichting': { veld: 'toelichting', tekst: 'Schrijf wat je hebt gedaan.' },
   'geen reden': { veld: 'reden', tekst: 'Schrijf waar dat uit blijkt.' },
   'reden te lang': { veld: 'reden', tekst: 'Deze tekst is te lang.' },
@@ -178,6 +179,7 @@ const STAND_PAST_NIET: Readonly<Record<string, string>> = {
   'dossier al gesloten': 'Dit dossier is al gesloten. Vernieuw de pagina.',
   'heeft al een betaling':
     'Bij deze aanvraag hoort al een andere betaling. Zoek met de consulent uit wat er is betaald.',
+  'betaling niet af te handelen': 'Deze betaling is nu niet zelf af te handelen. Vernieuw de pagina.',
   'niets te vervangen': 'Er is nu geen betaling om te vervangen. Vernieuw de pagina.',
   'niet opnieuw aan te bieden': 'Deze betaling kan nu niet opnieuw worden aangeboden. Bekijk haar opnieuw.',
   'nog te vroeg om opnieuw aan te bieden':

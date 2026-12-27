@@ -1,9 +1,11 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { GeheugenInhoudsopslag } from '../../documentinhoud/application/geheugen-inhoudsopslag.testhulp.js';
+import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import type { Systeemstand } from '../domain/betaling.js';
 import { InkomensaanvraagNietGevonden } from './aanvrager.js';
 import { BijstandBehandelen } from './bijstand-behandelen.js';
 import { InkomensstandPastNiet } from './bijstand-beoordelen.js';
+import { BijstandBetalen } from './bijstand-betalen.js';
 import { DOSSIER_VELDEN, InkomensdossierNietTeSluiten, InkomensdossierSluiten } from './dossier-sluiten.js';
 import type { Inkomenscategorie } from '../domain/bewaring.js';
 import type { GeheugenInkomenswerk } from './geheugen-inkomenswerk.testhulp.js';
@@ -17,6 +19,7 @@ const BEOORDELEN = 'bijstand beoordelen';
 const VERDELEN = 'inkomen werk verdelen';
 const TESSA: Inkomensmedewerker = { id: 'u-tessa', gemeente: VLIETDORP, rollen: ['inkomensteamleider'] };
 const ISA: Inkomensmedewerker = { id: 'u-isa', gemeente: VLIETDORP, rollen: ['inkomensconsulent'] };
+const UDO: Inkomensmedewerker = { id: 'u-udo', gemeente: VLIETDORP, rollen: ['uitkeringsadministrateur'] };
 const SLUITDAG = '2027-03-22T10:00:00.000Z';
 
 let proef: Vervolgopstelling;
@@ -129,6 +132,25 @@ describe('sluiten (R-071)', () => {
     proef.nu = '2027-05-10T10:00:00.000Z';
     await proef.leg(VERLAAGD, 4);
     await expect(sluit()).rejects.toEqual(new InkomensdossierNietTeSluiten(['mail niet verstuurd', 'open taak']));
+  });
+});
+
+describe('V-I29: een geweigerde betaling die buiten het systeem is opgelost (F8)', () => {
+  const handelAf = (kenmerk: string) =>
+    new BijstandBetalen(opslag, () => proef.nu).legBuitenHetSysteemBetaaldVast(UDO, kenmerk, {
+      betaaldOp: kalenderdatum('2027-03-20'),
+      toelichting: 'Synthetisch',
+    });
+
+  it('tot dat is vastgelegd blijft het dossier open; daarna sluit de consulent het', async () => {
+    const betaling = betaald('geweigerd');
+    await expect(sluit()).rejects.toEqual(new InkomensdossierNietTeSluiten(['betaling niet uitgevoerd']));
+    await handelAf(betaling);
+    // Een maand na het vastleggen is sluiten een taak.
+    expect(await sluiten.inzien(IVO, 'IA-1')).toMatchObject({ openstaand: [], sluitenVanaf: '2027-04-22' });
+    expect(await sluit()).toMatchObject({ geslotenOp: SLUITDAG, bewaring: { termijn: { jaren: 10 } } });
+    expect(opslag.sluitingen).toMatchObject([{ betaling }]);
+    expect(await isGesloten()).toBe(true);
   });
 });
 

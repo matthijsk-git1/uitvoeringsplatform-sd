@@ -3,6 +3,7 @@ import type { Schema } from '../../../database/schema.js';
 import { kalenderdatum } from '../../../kalender/domain/kalenderdatum.js';
 import type {
   AanvraagMetRekeningnummer,
+  NieuweBetaalafhandeling,
   NieuweBetaalbeslissing,
   NieuweBetaalopdracht,
   NieuweBetaalrekening,
@@ -25,7 +26,7 @@ import { centen } from '../../domain/centen.js';
 import { leesRekeningnummer, type Rekeningnummer } from '../../domain/rekeningnummer.js';
 import { uitLijst } from './uit-lijst.js';
 
-// Het betaaljournaal van Inkomen (migraties 0100, 0102 en 0104 tot en met 0106; R-069, ADR-0049). Alleen lezen en toevoegen. Een rekeningnummer komt nooit in een foutmelding.
+// Het betaaljournaal van Inkomen (migraties 0100, 0102, 0104 tot en met 0106 en 0112; R-069, ADR-0049). Alleen lezen en toevoegen. Een rekeningnummer komt nooit in een foutmelding.
 
 export function rekeningnummerUit(waarde: string): Rekeningnummer {
   const nummer = leesRekeningnummer(waarde);
@@ -131,7 +132,7 @@ const EERDER_BETAALD = sql<boolean>`(exists (
   where e.zonder_besluit and e.kenmerk <> o.kenmerk and r.rekeningnummer = nu.rekeningnummer)
   or exists (select 1 from betaling_zonder_aanvraag g where g.rekeningnummer = nu.rekeningnummer))`;
 
-/** Eén opdracht, de laatste van een aanvraag, alles wat nog niet is uitgevoerd of vervangen, of wat na een herstel op de lijst staat. Het langst geleden bekendgemaakt bovenaan; een opdracht zonder besluit helemaal bovenaan. */
+/** Eén opdracht, de laatste van een aanvraag, alles wat nog niet is uitgevoerd, vervangen of buiten het systeem betaald, of wat na een herstel op de lijst staat. Het langst geleden bekendgemaakt bovenaan; een opdracht zonder besluit helemaal bovenaan. */
 export async function leesBetaalopdrachten(
   trx: Transaction<Schema>,
   welke: { readonly kenmerk: string } | { readonly aanvraag: string } | { readonly stop: string } | 'open',
@@ -168,6 +169,8 @@ export async function leesBetaalopdrachten(
           .as('s'),
       (join) => join.onTrue(),
     )
+    .leftJoin('betaalafhandeling as f', 'f.kenmerk', 'o.kenmerk')
+    .select(['f.betaald_op', 'f.toelichting', 'f.tijdstip as afgehandeld_op'])
     .select(['o.kenmerk', 'o.aanvraag', 'o.besluit', 'o.bedrag', 'o.naam', 'nu.volgnummer', 'nu.rekeningnummer'])
     .select(['v.kenmerk as vrijgave', 'k.bekendgemaakt_op', BETROKKENEN.as('betrokkenen')])
     .select(['s.soort', 's.reden', POGINGEN.as('pogingen')])
@@ -180,7 +183,8 @@ export async function leesBetaalopdrachten(
     vraag = vraag.where(({ not, exists, selectFrom }) =>
       not(exists(selectFrom('betaalopdracht as n').select('n.kenmerk').whereRef('n.vervangt', '=', 'o.kenmerk'))),
     );
-    if (welke === 'open') vraag = vraag.where('s.soort', 'is distinct from', 'uitgevoerd');
+    if (welke === 'open')
+      vraag = vraag.where('s.soort', 'is distinct from', 'uitgevoerd').where('f.kenmerk', 'is', null);
     else if ('aanvraag' in welke) vraag = vraag.where('o.aanvraag', '=', welke.aanvraag);
     else {
       const { stop } = welke;
@@ -211,6 +215,14 @@ export async function leesBetaalopdrachten(
     pogingen: rij.pogingen.map((p) => ({ ...p, tijdstip: new Date(p.tijdstip).toISOString() })),
     systeemstand: rij.soort === null ? null : uitLijst(SYSTEEMSTANDEN, rij.soort),
     weigerreden: rij.reden === null ? null : uitLijst(WEIGERREDENEN, rij.reden),
+    afhandeling:
+      rij.betaald_op === null || rij.toelichting === null || rij.afgehandeld_op === null
+        ? null
+        : {
+            betaaldOp: kalenderdatum(rij.betaald_op),
+            toelichting: rij.toelichting,
+            tijdstip: rij.afgehandeld_op.toISOString(),
+          },
     bijBesluit: rij.bij_besluit,
     zonderBesluit: rij.zonder_besluit,
     eerderBetaald: rij.eerder_betaald,
@@ -230,6 +242,14 @@ export async function schrijfBetaalbeslissing(trx: Transaction<Schema>, b: Nieuw
   await trx
     .insertInto('betaalbeslissing')
     .values({ ...b, rol: 'uitkeringsadministrateur' })
+    .execute();
+}
+
+export async function schrijfBetaalafhandeling(trx: Transaction<Schema>, a: NieuweBetaalafhandeling): Promise<void> {
+  const { kenmerk, betaaldOp, toelichting, actor, tijdstip } = a;
+  await trx
+    .insertInto('betaalafhandeling')
+    .values({ kenmerk, betaald_op: betaaldOp, toelichting, actor, rol: 'uitkeringsadministrateur', tijdstip })
     .execute();
 }
 

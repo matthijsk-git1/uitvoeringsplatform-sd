@@ -10,7 +10,7 @@
 **De regels en de API zijn bewezen, de hele route op het scherm nog niet.** [F] Een aanvraag loopt in de API van het portaal tot een gesloten dossier, met een berekening, een betaling aan een nagebootst financieel
 systeem en een tweede besluit. Op het scherm loopt ze tot en met het eerste besluit.
 
-- [F] Van de 28 concept-cases hebben er 27 een geautomatiseerde test. V-I12 heeft er geen: zie "Wat niet bewezen is".
+- [F] Van de 29 concept-cases hebben er 28 een geautomatiseerde test. V-I12 heeft er geen: zie "Wat niet bewezen is".
 - [F] De Wmo en Jeugd veranderden bijna niet. Er is voor dit domein geen specificatie en geen golden case van een ander domein aangepast.
 - **Niet nagelezen:** geen jurist en geen uitkeringsadministrateur heeft de regels bevestigd. Dat moet vóór gebruik met echte gegevens.
 
@@ -62,6 +62,6 @@ Niet onderzocht: een uitkering die doorloopt, controle achteraf met een steekpro
 - **Een aanvraag buiten het portaal om** (V-I12). Een brief van een advocaat kan nergens in het systeem worden ingevoerd. De route begint bij een alleenstaande die zelf via het portaal aanvraagt (IB2).
 - **Een echte betaling.** Het financiële systeem is nagebootst. Of een echt systeem een kenmerk onthoudt en een lijst met opdrachten geeft, is een aanname ([A], ADR-0049).
 - **De juridische keuzes.** Wat met [P] in de regels staat, is een voorstel. Het herstellen van een te hoge terugvordering (J19) zit niet in de route.
-- **Een geweigerde betaling die buiten het systeem is opgelost** (F8). Zo'n dossier blijft nu open.
+- **Bewijs van een betaling buiten het systeem** (F8, V-I29). Een uitkeringsadministrateur verklaart dat ze is gedaan; het financiële systeem bevestigt dat niet.
 - **Rekenen op een echte klok.** De rekenregels gelden vanaf 1 januari 2027. De specificaties via de API en de browser eindigen daarom in een besluit zonder berekening; het rekenen zit in de andere tests.
 - **Gebruik door mensen.** Geen consulent, uitkeringsadministrateur of inwoner heeft hiermee gewerkt.

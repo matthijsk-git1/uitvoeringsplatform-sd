@@ -5,6 +5,7 @@ import { maakInkomenLeeg, zetBetaalopdrachtKlaar, zetBijstandsaanvraagKlaar } fr
 import { beheerdatabase } from '../testhulp/jeugd.testhulp.js';
 import * as m0109 from './migraties/0109-inkomensdossier-sluiten.js';
 import * as m0110 from './migraties/0110-bewaartermijn-inkomen.js';
+import * as m0112 from './migraties/0112-betaling-buiten-het-systeem.js';
 import type { Schema } from './schema.js';
 
 // Migratie 0109 (R-071 van inkomen; ADR-0047; V-I15): een dossier sluiten, en wanneer het vanzelf weer open is. Als beheerrol in een transactie die altijd teruggaat
@@ -130,6 +131,7 @@ describe('migratie 0109: een dossier sluiten', () => {
     await metAanvraag(async (trx, aanvraag) => {
       await m0109.up(trx);
       await sluit(trx, aanvraag);
+      await m0112.down(trx);
       await m0110.down(trx);
       expect(await fout(trx, () => m0109.down(trx))).toContain('de tabel gaat niet weg');
       await trx.deleteFrom('inkomenssluiting').execute();

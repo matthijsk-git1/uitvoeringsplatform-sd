@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { GeheugenInhoudsopslag } from '../../documentinhoud/application/geheugen-inhoudsopslag.testhulp.js';
+import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
+import type { Systeemstand } from '../domain/betaling.js';
 import { centen } from '../domain/centen.js';
 import { InkomensaanvraagNietGevonden } from './aanvrager.js';
 import { BijstandBehandelen } from './bijstand-behandelen.js';
@@ -40,7 +42,7 @@ const slaOp = (anders: Partial<VervolgbesluitOpTeSlaan> = {}, wie: Inkomensmedew
     ...anders,
   });
 const stelVast = (volgnummer = 2, versie = 1) => proef.besluiten.stelVast(INES, 'IA-1', { volgnummer, versie });
-const betaald = (systeemstand: 'uitgevoerd' | 'teruggeboekt' = 'uitgevoerd') => {
+const betaald = (systeemstand: Systeemstand = 'uitgevoerd') => {
   const [opdracht] = opslag.betaalopdrachten;
   const poging = { nummer: 1, tijdstip: '2027-03-02T10:00:00.000Z', nietBekend: false };
   opslag.betaalverloop = { [opdracht?.kenmerk ?? '']: { pogingen: [poging], systeemstand, weigerreden: null } };
@@ -122,6 +124,17 @@ describe('waarom er nu geen besluit kan komen', () => {
     await expect(slaOp()).rejects.toEqual(past('betaling niet uitgevoerd'));
     opslag.betaalverloop = {};
     await expect(slaOp()).rejects.toEqual(past('betaling niet uitgevoerd'));
+  });
+
+  it('V-I29: een geweigerde betaling die buiten het systeem is gedaan, telt als betaald', async () => {
+    betaald('geweigerd');
+    expect((await voorbereiden.inzien(IVO, 'IA-1')).belet).toBe('betaling niet uitgevoerd');
+    const kenmerk = opslag.betaalopdrachten.at(-1)?.kenmerk ?? '';
+    const betaaldOp = kalenderdatum('2027-03-20');
+    opslag.betaalafhandelingen = [
+      { kenmerk, betaaldOp, toelichting: 'Synthetisch', actor: 'u-udo', tijdstip: '2027-03-22T10:00:00.000Z' },
+    ];
+    expect((await voorbereiden.inzien(IVO, 'IA-1')).belet).toBeNull();
   });
 
   it('komt de betaling terug nadat het is aangeboden, dan wordt het niet vastgesteld', async () => {

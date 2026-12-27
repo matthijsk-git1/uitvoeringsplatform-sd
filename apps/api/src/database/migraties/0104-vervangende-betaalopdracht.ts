@@ -13,14 +13,22 @@ import * as m0102 from './0102-betaalpoging.js';
 //
 // Herhaalbaar en zonder eigen transactie (LES-0014).
 
-const LAATSTE = (
+export const LAATSTE = (
   kolom: string,
   kenmerk: string,
 ) => `(select a.${kolom} from betaalantwoord a where a.kenmerk = ${kenmerk} and a.soort <> 'niet bekend'
     order by a.volgnummer desc limit 1)`;
 
+/** Geweigerd om het rekeningnummer, terwijl van geen eerdere poging de uitkomst nog open is: dan is er zeker niets betaald, en kan er een vervangende opdracht komen. */
+export const OM_REKENINGNUMMER_GEWEIGERD = (
+  kenmerk: string,
+) => `coalesce(${LAATSTE('soort', kenmerk)} = 'geweigerd' and ${LAATSTE('reden', kenmerk)} = 'rekeningnummer'
+             and not exists (select 1 from betaalpoging p where p.kenmerk = ${kenmerk}
+               and p.nummer < (select max(l.nummer) from betaalpoging l where l.kenmerk = ${kenmerk})
+               and not exists (select 1 from betaalantwoord a where a.kenmerk = p.kenmerk and a.poging = p.nummer)), false)`;
+
 /** Wie bij deze opdracht hoort en dus niet vrijgeeft of beslist (R-069). Dezelfde mensen als `BETROKKENEN` in `betaling-opslag.ts`. */
-const BETROKKENEN = `
+export const BETROKKENEN = `
          select vastgesteld_door from inkomensbesluit where aanvraag = opdracht.aanvraag and volgnummer = opdracht.besluit
          union all select actor from inkomensbesluitconcept where aanvraag = opdracht.aanvraag and volgnummer = opdracht.besluit
          union all select actor from inkomensaanbieding where aanvraag = opdracht.aanvraag and volgnummer = opdracht.besluit
@@ -53,11 +61,7 @@ const STAPPEN_UP = [
        if (oud.aanvraag, oud.besluit, oud.bedrag) is distinct from (new.aanvraag, new.besluit, new.bedrag) then
          raise exception 'een vervangende opdracht hoort bij hetzelfde besluit' using errcode = 'check_violation';
        end if;
-       if not coalesce(${LAATSTE('soort', 'new.vervangt')} = 'teruggeboekt'
-           or (${LAATSTE('soort', 'new.vervangt')} = 'geweigerd' and ${LAATSTE('reden', 'new.vervangt')} = 'rekeningnummer'
-             and not exists (select 1 from betaalpoging p where p.kenmerk = new.vervangt
-               and p.nummer < (select max(l.nummer) from betaalpoging l where l.kenmerk = new.vervangt)
-               and not exists (select 1 from betaalantwoord a where a.kenmerk = p.kenmerk and a.poging = p.nummer))), false) then
+       if not (coalesce(${LAATSTE('soort', 'new.vervangt')} = 'teruggeboekt', false) or ${OM_REKENINGNUMMER_GEWEIGERD('new.vervangt')}) then
          raise exception 'vervangen kan alleen na een teruggave of een weigering om het rekeningnummer (ADR-0049)' using errcode = 'check_violation';
        end if;
      end if;

@@ -399,7 +399,8 @@ werkplek_in_de_browser() {
     # Toegankelijkheid van de werkplek met axe (WCAG A en AA), op dezelfde draaiende werkplek. Met de ketenverzender
     # ernaast: de check wacht op de taak retourbericht die hij maakt (ADR-0038, aanvulling 2026-12-20).
     verzender_naast_starten axe
-    if WERKPLEK_URL=http://localhost:5173 pnpm --silent --filter @uitvoeringsplatform/acceptatietests toegankelijkheid; then
+    if WERKPLEK_URL=http://localhost:5173 PORTAAL_URL=http://localhost:5174 \
+      pnpm --silent --filter @uitvoeringsplatform/acceptatietests toegankelijkheid; then
       ok "toegankelijkheid werkplek (axe, WCAG A en AA)"
     else
       nok "toegankelijkheid werkplek (axe, WCAG A en AA)"

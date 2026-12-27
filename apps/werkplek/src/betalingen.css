@@ -1,4 +1,4 @@
-/* De schermen van de uitkeringsadministrateur (BijstandbetalingenScherm.tsx en BijstandbetaalstopScherm.tsx). */
+/* De schermen van de uitkeringsadministrateur (Bijstandbetalingen-, Bijstandaansluiting- en BijstandbetaalstopScherm.tsx). */
 .betalingen__uitleg {
   display: block;
   color: var(--uitvoeringsplatform-color-ondersteunend);
@@ -13,4 +13,11 @@
 .betalingen form > * + *,
 .betalingen .uitvoeringsplatform-tabel__onder .uitvoeringsplatform-mededeling + * {
   margin-block-start: 1rem;
+}
+
+.betalingen__maanden {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-block-end: 1rem;
 }

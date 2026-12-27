@@ -356,3 +356,40 @@ describe('V-I29: buiten het systeem betaald (F8)', () => {
     expect(opslag.betaalafhandelingen).toEqual([]);
   });
 });
+
+describe('de aansluiting (F4)', () => {
+  it('geeft aantallen en totalen van een maand, zonder naam of kenmerk, met één auditregel', async () => {
+    opslag.betaalverlopen = [
+      {
+        bedrag: centen(19_600),
+        vrijgegevenOp: '2027-02-15T10:00:00.000Z',
+        pogingen: 1,
+        antwoorden: [{ stand: 'uitgevoerd', ontvangenOp: '2027-02-16T10:00:00.000Z' }],
+        betaaldOp: null,
+      },
+    ];
+    const NIETS = { aantal: 0, totaal: 0 };
+    const EEN = { aantal: 1, totaal: 19_600 };
+    expect(await betalen.aansluiting(UDO, kalenderdatum('2027-02-20'))).toEqual({
+      maand: '2027-02-01',
+      nogBezig: false,
+      dagen: [
+        { dag: '2027-02-15', vrijgegeven: EEN, aangenomen: NIETS, uitgevoerd: NIETS, teruggeboekt: NIETS },
+        { dag: '2027-02-16', vrijgegeven: NIETS, aangenomen: NIETS, uitgevoerd: EEN, teruggeboekt: NIETS },
+      ],
+      totaal: { vrijgegeven: EEN, aangenomen: NIETS, uitgevoerd: EEN, teruggeboekt: NIETS },
+      verschil: [],
+      buitenHetSysteem: NIETS,
+    });
+    expect(audit()).toEqual([['u-udo', 'raadplegen', 'inkomensaansluiting', '2027-02', 'bijstand betalen']]);
+  });
+
+  it('gaat zonder maand over deze maand, die nog loopt', async () => {
+    expect(await betalen.aansluiting(UDO)).toMatchObject({ maand: '2027-03-01', nogBezig: true, dagen: [] });
+  });
+
+  it('vraagt de rol', async () => {
+    await expect(betalen.aansluiting(wie('u-ivo', 'inkomensconsulent'))).rejects.toBeInstanceOf(GeenInkomensrol);
+    expect(audit()).toEqual([]);
+  });
+});

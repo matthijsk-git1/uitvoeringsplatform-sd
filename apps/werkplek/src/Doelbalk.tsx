@@ -263,14 +263,14 @@ export const DOELEN = {
     audit:
       'Elk besluit dat je ziet komt met dit doel in de audittrail; een document ophalen, vaststellen en terugsturen ook.',
   },
-  // `GET /inkomen/betalingen`, vrijgeven, opnieuw laten aanbieden en buiten het systeem betaald (bijstand-betalen.ts), en alles onder
+  // `GET /inkomen/betalingen`, de aansluiting, vrijgeven, opnieuw laten aanbieden en buiten het systeem betaald (bijstand-betalen.ts), en alles onder
   // `/inkomen/betaalstop` (betalen-hervatten.ts). Nagekeken op 2026-12-27. De grondslag volgt inkomen-doelen.ts: B-007 art. 4:87 en 4:89.
   bijstandBetalen: {
     code: 'bijstand betalen',
     uitleg:
       'Je geeft betalingen van bijzondere bijstand vrij (Algemene wet bestuursrecht, art. 4:87 en 4:89). Je ziet aan wie, niet waarvoor.',
     audit:
-      'Elke betaling die je ziet komt met dit doel in de audittrail, zonder bedrag of rekeningnummer; alles wat je ermee doet ook.',
+      'Elke betaling die je ziet komt met dit doel in de audittrail, zonder bedrag of rekeningnummer; alles wat je ermee doet ook. Van de aansluiting staat er alleen welke maand je bekeek.',
   },
   bijstandteam: {
     code: 'inkomen werk verdelen',

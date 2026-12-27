@@ -45,7 +45,7 @@ describe('de lijst', () => {
     );
     expect(screen.getByText(/bijstand betalen/)).toBeTruthy();
     const links = within(screen.getByRole('navigation', { name: 'Werkplek' })).getAllByRole('link');
-    expect(links.map((l) => l.textContent)).toEqual(['Betalingen']);
+    expect(links.map((l) => l.textContent)).toEqual(['Betalingen', 'Aansluiting']);
   });
 
   it('een knop staat er alleen als deze administrateur aan zet is', async () => {

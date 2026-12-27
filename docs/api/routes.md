@@ -400,6 +400,8 @@ Verdelen, oppakken en openen (R-072 van inkomen, ADR-0050; migratie 0092). Dezel
 - `GET /inkomen/betalingen` (rol `uitkeringsadministrateur`: `staatStil` zegt of het betalen na een herstel stilstaat, en `betalingen` geeft elke betaalopdracht van de gemeente die nog niet is uitgevoerd of buiten het systeem betaald, met alleen het `kenmerk`, de `naam`, het `rekeningnummer`, het `bedrag`, welke `rekening` dat is, de
   `stand`, de `weigerreden`, het aantal `pogingen`, `opnieuwVanaf`, de laatste dag om te betalen (`uiterlijk`, en `dringend` vanaf een week ervoor), `eerderBetaald` (er ging na een herstel al een betaling zonder besluit naar dit rekeningnummer), `afTeHandelen` en `houdtTegen`; een
   auditregel per opdracht. Een opdracht ontstaat als een toekenning is bekendgemaakt. Migraties 0100 en 0102)
+- `GET /inkomen/betalingen/aansluiting` (rol `uitkeringsadministrateur`; `maand` als JJJJ-MM, anders deze maand. Aantallen en totalen, zonder naam, rekeningnummer of kenmerk: `dagen` en `totaal` met `vrijgegeven`, `aangenomen`,
+  `uitgevoerd` en `teruggeboekt`, `verschil` per stand van wat die maand is vrijgegeven en nu niet is uitgevoerd, en apart `buitenHetSysteem`. `nogBezig` als de maand nog loopt. Eén auditregel, met de maand)
 - `POST /inkomen/betalingen/:kenmerk/vrijgeven` (`rekening`: het volgnummer op het scherm. 409 met `al vrijgegeven`, `rekeningnummer veranderd` of `besluit ontbreekt`; 422 met `eigen zaak` voor wie de
   toekenning voorbereidde of vaststelde; anders 404, met een auditregel)
 - `POST /inkomen/betalingen/:kenmerk/opnieuw-aanbieden` (`poging`: het aantal pogingen op het scherm. Alleen als het financiële systeem de opdracht na die poging niet kent, en op zijn vroegst een werkdag

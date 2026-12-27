@@ -310,7 +310,11 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - De rekening staat op naam van de inwoner. Betalen aan de advocaat zit niet in deze route.
   - Wijzigt het rekeningnummer na de toekenning, dan vervalt een vrijgave die nog niet is aangeboden. De consulent van de aanvraag legt het nieuwe nummer vast. Na de eerste poging kan dat niet meer.
   - Een vervangende opdracht gaat nooit naar een nummer dat bij deze aanvraag al is geweigerd. Na een teruggave mag het hetzelfde nummer zijn [P] (ADR-0049).
-  - De aansluiting toont aantal en totaal per dag en per run, met een maandtotaal voor het grootboek. Terugboekingen staan apart [P] (F4).
+  - De aansluiting toont aantal en totaal per dag, met een maandtotaal voor het grootboek: vrijgegeven, aangenomen, uitgevoerd, en teruggeboekt apart [P] (F4). Een run is er niet: het systeem biedt elke betaling los
+    aan, dus de dag is de kleinste eenheid.
+    - Een dag is de dag waarop dit systeem iets vastlegde of van het financiële systeem hoorde, niet de boekdatum van de bank [P].
+    - Van wat in een maand is vrijgegeven en nu niet is uitgevoerd, staat per stand hoeveel het is. Dat is het verschil dat een mens moet kunnen uitleggen [P].
+    - Wat buiten het systeem is betaald, staat apart en telt niet mee: daar is geen bewijs van uit het financiële systeem [P] (F8).
 - Open vragen: F2, F3, F4, F5 (de uitgave van 2027 nalezen), F6 en F7.
 - Concept-cases: V-I1, V-I8, V-I9, V-I10, V-I11, V-I12, V-I20, V-I21, V-I23, V-I27, V-I29.
 

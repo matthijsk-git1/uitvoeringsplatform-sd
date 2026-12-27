@@ -1410,6 +1410,16 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Teamwerkvoorraad bijzondere bijstand, Van geen team van Inkomen teamleider](werkplek/bijstand-team--geen-team.png)
 
+### Aansluiting bijzondere bijstand
+
+#### Per dag en over de maand, waar het verschil zit, en wat er buiten het systeem is betaald
+
+![Aansluiting bijzondere bijstand, Per dag en over de maand, waar het verschil zit, en wat er buiten het systeem is betaald](werkplek/bijstand-aansluiting--gevuld.png)
+
+#### Een maand waarin niets is betaald
+
+![Aansluiting bijzondere bijstand, Een maand waarin niets is betaald](werkplek/bijstand-aansluiting--leeg.png)
+
 ### Bijzondere bijstand beoordelen
 
 #### Nog niets beoordeeld: eerst het besluit van de Raad, en één vraag zonder antwoord

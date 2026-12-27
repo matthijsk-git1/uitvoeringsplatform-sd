@@ -206,7 +206,7 @@ en het beleid op het beheerscherm Inrichting komen met I10 (deel 10a, gebouwd); 
 - I9 bestaat uit drie delen [P]: 9a het dossier sluiten, en vanzelf weer open bij iets nieuws, in de API (gebouwd); 9b de bewaartermijn van een gesloten dossier (gebouwd); 9c vastleggen dat een geweigerde betaling buiten het systeem is gedaan (gebouwd; F8). Het
   vernietigen zelf zit er niet bij (ADR-0050). De schermen komen met 7e.
 - 7e bestaat uit vijf delen [P]: eerst de werkvoorraad en het team in de nieuwe stijl, met hoe dringend het besluit is en op wie een aanvraag wacht (gebouwd); daarna de kop met tabbladen op elk scherm
-  van een aanvraag, met wat eerst nodig is (gebouwd); de schermen van de uitkeringsadministrateur: de betalingen en het nagaan na een herstel (gebouwd), en de aansluiting per dag; het rekeningnummer en het besluit na de toekenning; en het dossier sluiten en terugvinden.
+  van een aanvraag, met wat eerst nodig is (gebouwd); de schermen van de uitkeringsadministrateur: de betalingen en het nagaan na een herstel (gebouwd), en de aansluiting per dag (gebouwd); het rekeningnummer en het besluit na de toekenning; en het dossier sluiten en terugvinden.
 - I10 bestaat uit twee delen [P]: 10a de bedragen en het beleid op het beheerscherm Inrichting (gebouwd); 10b de demo en het bewijs van de hele route.
 - De bouw rust op de voorstellen in [`open-vragen.md`](../context/inkomen/open-vragen.md). Ze gelden als keuze voor het ontwerp. Een jurist en een uitkeringsadministrateur
   hebben ze nog niet bevestigd; dat moet vóór gebruik met echte gegevens.

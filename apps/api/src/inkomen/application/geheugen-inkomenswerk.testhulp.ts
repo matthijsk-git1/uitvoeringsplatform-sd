@@ -16,6 +16,7 @@ import {
   isAangeboden,
   type Vergelijkuitkomst,
 } from '../domain/betaling.js';
+import type { Betaalverloop } from '../domain/aansluiting.js';
 import { centen } from '../domain/centen.js';
 import { leesRekeningnummer, type Rekeningnummer } from '../domain/rekeningnummer.js';
 import type { Beoordeling } from '../domain/beoordeling.js';
@@ -122,6 +123,8 @@ export class GeheugenInkomenswerk implements Inkomenswerktransacties {
       uitgevoerdOp?: string | undefined;
     }
   > = {};
+  /** Voor de aansluiting; wat de database hiervoor kiest, toetst `betaler.integratie.test.ts`. */
+  betaalverlopen: Betaalverloop[] = [];
   betaalbeslissingen: NieuweBetaalbeslissing[] = [];
   betaalafhandelingen: NieuweBetaalafhandeling[] = [];
   /** De stops van een herstel die nog openstaan; de laatste achteraan. */
@@ -562,6 +565,7 @@ export class GeheugenInkomenswerk implements Inkomenswerktransacties {
           .map((o) => this.#betaalopdracht(o))
           .filter((o) => o.systeemstand === 'geweigerd' && o.weigerreden === 'rekeningnummer')
           .map((o) => o.rekening.rekeningnummer),
+      betaalverlopen: async () => this.betaalverlopen,
       voegBetaalrekeningToe: async (rekening) => {
         eis(`betaling ${rekening.kenmerk}`);
         this.betaalrekeningen.push(rekening);

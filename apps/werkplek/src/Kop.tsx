@@ -54,6 +54,12 @@ export const LINKS: readonly { tekst: string; pad: string; rol: string | readonl
   { tekst: 'Teamwerkvoorraad', pad: '/bijstand/team', rol: 'inkomensteamleider', domein: 'Bijzondere bijstand' },
   { tekst: 'Besluiten', pad: '/bijstand/besluiten', rol: 'inkomensbesluitvormer', domein: 'Bijzondere bijstand' },
   { tekst: 'Betalingen', pad: '/bijstand/betalingen', rol: 'uitkeringsadministrateur', domein: 'Bijzondere bijstand' },
+  {
+    tekst: 'Aansluiting',
+    pad: '/bijstand/aansluiting',
+    rol: 'uitkeringsadministrateur',
+    domein: 'Bijzondere bijstand',
+  },
 ];
 
 const naamVanDeWerkplek = (domein: Domein | undefined): string =>

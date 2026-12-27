@@ -14,6 +14,7 @@ import { leesBeheerConfiguratie, leesBetalerConfiguratie, leesInkomenConfigurati
 import { GemeenteDatabases } from '../gemeente/gemeente-databases.js';
 import { type GemeenteId, parseGemeente } from '../gemeente/gemeente.js';
 import { dagInNederland } from '../kalender/domain/dag-in-nederland.js';
+import { kalenderdatum } from '../kalender/domain/kalenderdatum.js';
 import {
   haalBetaalopdrachtWeg,
   zetBetaalopdrachtKlaar,
@@ -332,6 +333,39 @@ describe('een vervangende opdracht (ADR-0049, aanvulling 2026-12-26)', () => {
     });
     await rondes(1);
     expect(await bijHetSysteem()).toEqual([[null, 'geweigerd']]);
+  });
+
+  it('de aansluiting telt per dag wat het financiële systeem zei, en een vervallen vrijgave niet (F4)', async () => {
+    // Een maand waarin geen andere test iets doet.
+    nu = '2031-05-06T10:00:00.000Z';
+    const EEN = { aantal: 1, totaal: 19_600 };
+    const NIETS = { aantal: 0, totaal: 0 };
+    const mei = () => betalen.aansluiting(UDO, kalenderdatum('2031-05-01'));
+    await metGedrag('terugboeken');
+    await rondes(1);
+    later(86_400);
+    await rondes(2);
+    expect(await mei()).toEqual({
+      maand: '2031-05-01',
+      nogBezig: true,
+      dagen: [
+        { dag: '2031-05-06', vrijgegeven: NIETS, aangenomen: EEN, uitgevoerd: NIETS, teruggeboekt: NIETS },
+        { dag: '2031-05-07', vrijgegeven: NIETS, aangenomen: NIETS, uitgevoerd: EEN, teruggeboekt: EEN },
+      ],
+      totaal: { vrijgegeven: NIETS, aangenomen: EEN, uitgevoerd: EEN, teruggeboekt: EEN },
+      verschil: [],
+      buitenHetSysteem: NIETS,
+    });
+
+    await rekening.vervang(IVO, aanvraag, { gezien: 1, rekeningnummer: ANDER_NUMMER });
+    const nieuw = (await betalen.lijst(UDO)).betalingen.find((b) => b.rekeningnummer === ANDER_NUMMER);
+    await betalen.geefVrij(UDO, nieuw?.kenmerk ?? '', 1);
+    expect(await mei()).toMatchObject({
+      totaal: { vrijgegeven: EEN, aangenomen: EEN },
+      verschil: [{ stand: 'vrijgegeven', ...EEN }],
+    });
+    await rekening.wijzig(IVO, aanvraag, { gezien: 2, rekeningnummer: 'NL91ABNA0417164300' });
+    expect(await mei()).toMatchObject({ totaal: { vrijgegeven: NIETS, aangenomen: EEN }, verschil: [] });
   });
 
   it('een ander nummer tijdens een ronde: het geld gaat naar het oude, of er is niets aangeboden', async () => {

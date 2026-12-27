@@ -15,6 +15,7 @@ import { BeheerTeamScherm } from './BeheerTeamScherm';
 import { BesluitenScherm, BesluitScherm } from './BesluitenScherm';
 import { BesluitVoorbereidenScherm } from './BesluitVoorbereidenScherm';
 import { BijstandbeoordelingScherm } from './BijstandbeoordelingScherm';
+import { BijstandaansluitingScherm } from './BijstandaansluitingScherm';
 import { BijstandbetaalstopScherm } from './BijstandbetaalstopScherm';
 import { BijstandbetalingenScherm } from './BijstandbetalingenScherm';
 import { BijstandbesluitScherm } from './BijstandbesluitScherm';
@@ -231,6 +232,9 @@ const SCHERMEN: readonly Scherm[] = [
   ),
   scherm('/bijstand/betalingen', 'uitkeringsadministrateur', DOELEN.bijstandBetalen, () => (
     <BijstandbetalingenScherm />
+  )),
+  scherm('/bijstand/aansluiting', 'uitkeringsadministrateur', DOELEN.bijstandBetalen, () => (
+    <BijstandaansluitingScherm />
   )),
   scherm(
     '/bijstand/betaalstop',

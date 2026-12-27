@@ -536,6 +536,14 @@ describe('bijzondere bijstand in de werkplek, over HTTP', () => {
       status: 200,
       body: { staatStil: false, betalingen: [{ kenmerk, stand: 'klaargezet' }] },
     });
+    expect(await vraag('/betalingen/aansluiting?maand=2027-02', udo)).toMatchObject({
+      status: 200,
+      body: { maand: '2027-02-01', dagen: [], buitenHetSysteem: { aantal: 0, totaal: 0 } },
+    });
+    for (const query of ['maand=2027-13', 'maand=2027-02-01', 'maand=', 'maand=2027-02&naam=Nora']) {
+      expect((await vraag(`/betalingen/aansluiting?${query}`, udo)).status).toBe(400);
+    }
+    expect((await vraag('/betalingen/aansluiting', await token('u-ivo', ['inkomensconsulent']))).status).toBe(403);
     const geefVrij = async (bearer: string, body: unknown) => vraag(`/betalingen/${kenmerk}/vrijgeven`, bearer, body);
     for (const body of [{}, { rekening: 0 }, { rekening: 1, bedrag: 19_600 }]) {
       expect((await geefVrij(udo, body)).status).toBe(400);

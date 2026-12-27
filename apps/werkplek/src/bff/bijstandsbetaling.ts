@@ -84,6 +84,27 @@ export const betaalstopSchema = z
   })
   .strict();
 
+const aantalSchema = z.object({ aantal: z.number().int(), totaal: centenSchema }).strict();
+const aansluitregel = {
+  vrijgegeven: aantalSchema,
+  aangenomen: aantalSchema,
+  uitgevoerd: aantalSchema,
+  teruggeboekt: aantalSchema,
+};
+export const aansluitingSchema = z
+  .object({
+    /** De eerste dag van de maand. */
+    maand: z.string(),
+    nogBezig: z.boolean(),
+    dagen: z.array(z.object({ dag: z.string(), ...aansluitregel }).strict()),
+    totaal: z.object(aansluitregel).strict(),
+    verschil: z.array(aantalSchema.extend({ stand: betaalstandSchema }).strict()),
+    buitenHetSysteem: aantalSchema,
+  })
+  .strict();
+
+export type Aantal = z.infer<typeof aantalSchema>;
+export type Aansluiting = z.infer<typeof aansluitingSchema>;
 export type Betaling = z.infer<typeof betalingSchema>;
 export type Betalingen = z.infer<typeof betalingenSchema>;
 export type Betaalstop = z.infer<typeof betaalstopSchema>;
@@ -93,6 +114,13 @@ export type GevondenBetaling = BetalenStil['gevonden'][number];
 
 export const haalBetalingen = async (): Promise<Betalingen> =>
   json(await haal('/api/inkomen/betalingen'), betalingenSchema);
+
+/** `eersteDag` is de eerste dag van een maand; zonder is het deze maand. */
+export const haalAansluiting = async (eersteDag: string | undefined): Promise<Aansluiting> =>
+  json(
+    await haal(`/api/inkomen/betalingen/aansluiting${eersteDag ? `?maand=${eersteDag.slice(0, 7)}` : ''}`),
+    aansluitingSchema,
+  );
 
 const betaalpad = (kenmerk: string, handeling: string) =>
   `/api/inkomen/betalingen/${encodeURIComponent(kenmerk)}/${handeling}`;

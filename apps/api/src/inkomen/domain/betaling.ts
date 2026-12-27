@@ -170,7 +170,10 @@ export function betaalstandVan({
   pogingen,
   systeemstand,
   afhandeling,
-}: Pick<Betaalopdracht, 'vrijgegeven' | 'pogingen' | 'systeemstand' | 'afhandeling'>): Betaalstand {
+}: Pick<Betaalopdracht, 'vrijgegeven' | 'systeemstand'> & {
+  readonly pogingen: { readonly length: number };
+  readonly afhandeling: object | null;
+}): Betaalstand {
   if (afhandeling !== null) return 'buiten het systeem betaald';
   if (systeemstand !== null) return systeemstand;
   if (pogingen.length > 0) return 'onbekend';

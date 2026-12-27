@@ -7,6 +7,7 @@ import type {
   BetalingNaHerstel,
   GevondenBetaling,
 } from '../domain/betaling.js';
+import type { Betaalverloop } from '../domain/aansluiting.js';
 import type { Centen } from '../domain/centen.js';
 import type { Rekeningnummer } from '../domain/rekeningnummer.js';
 
@@ -98,6 +99,11 @@ export interface Betalingopslag {
   geweigerdeRekeningnummers(aanvraag: string): Promise<readonly Rekeningnummer[]>;
   /** Wat nog niet is uitgevoerd, vervangen of buiten het systeem betaald, wat het langst geleden is bekendgemaakt bovenaan. */
   openBetaalopdrachten(): Promise<readonly Betaalopdracht[]>;
+  /**
+   * Elke opdracht die tussen deze dagen, allebei inbegrepen, is vrijgegeven, een antwoord kreeg of buiten het systeem is betaald. Zonder een opdracht die nooit is
+   * aangeboden en waar na een herstel een andere voor in de plaats kwam.
+   */
+  betaalverlopen(vanaf: Kalenderdatum, totEnMet: Kalenderdatum): Promise<readonly Betaalverloop[]>;
   voegBetaalrekeningToe(rekening: NieuweBetaalrekening): Promise<void>;
   voegBetaalvrijgaveToe(vrijgave: NieuweBetaalvrijgave): Promise<void>;
   voegBetaalbeslissingToe(beslissing: NieuweBetaalbeslissing): Promise<void>;

@@ -15,10 +15,20 @@ import { datum, tijdstip } from './opmaak';
 
 const NIET_GEDAAN = 'Het intrekken is niet vastgelegd';
 
-/** Vastleggen tot het besluit vaststaat, of wat er is vastgelegd. */
-export function JeugdIntrekken({ zaak, onAfloop }: Handelprops) {
-  if (zaak.intrekking !== null) return <Ingetrokken aanvraag={zaak.id} intrekking={zaak.intrekking} />;
-  if (zaak.stand !== 'in behandeling' || isVastgesteld(zaak.besluit)) return null;
+/** Vastleggen kan tot het besluit vaststaat. */
+export const magIntrekken = (zaak: Jeugdzaak): boolean =>
+  zaak.intrekking === null && zaak.stand === 'in behandeling' && !isVastgesteld(zaak.besluit);
+
+export function AanvraagIntrekken({ zaak, onAfloop }: Handelprops) {
+  return (
+    <details>
+      <summary>Aanvraag intrekken</summary>
+      <Formulier zaak={zaak} onAfloop={onAfloop} />
+    </details>
+  );
+}
+
+function Formulier({ zaak, onAfloop }: Handelprops) {
   return (
     <Intrekformulier
       wie="ouder"
@@ -60,7 +70,14 @@ export function JeugdIntrekken({ zaak, onAfloop }: Handelprops) {
   );
 }
 
-function Ingetrokken({ aanvraag, intrekking }: { aanvraag: string; intrekking: NonNullable<Jeugdzaak['intrekking']> }) {
+/** Wat er is vastgelegd toen de ouder de aanvraag introk. */
+export function Ingetrokken({
+  aanvraag,
+  intrekking,
+}: {
+  aanvraag: string;
+  intrekking: NonNullable<Jeugdzaak['intrekking']>;
+}) {
   return (
     <>
       <Kaart variant="overzicht" titel="Aanvraag ingetrokken">

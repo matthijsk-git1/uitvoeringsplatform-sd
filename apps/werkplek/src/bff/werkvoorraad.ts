@@ -23,6 +23,15 @@ export const werkvoorraadregelSchema = z.object({
   uitleg: z.string(),
 });
 
+/** De stand en de termijn in de kop van elk onderdeel van de zaak (`ZAAKKOP_VELDEN` in de API; R-052). */
+export const zaakkopSchema = werkvoorraadregelSchema.pick({
+  status: true,
+  termijn: true,
+  termijnstatus: true,
+  resterendeDagen: true,
+});
+export type Zaakkop = z.infer<typeof zaakkopSchema>;
+
 export const werkvoorraadSchema = z.object({
   peildatum: z.string(),
   meldingen: z.array(werkvoorraadregelSchema.extend({ besluitTeruggestuurd: z.literal(true).optional() })),

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
 import { gebruikNepBff, ok } from './test/nep-bff';
@@ -56,20 +56,20 @@ beforeEach(() => {
 });
 
 describe('het scherm zelf', () => {
-  it('één verzoek bij het openen; de doelbalk noemt besluit voorbereiden; de link terug houdt de peildatum', async () => {
+  it('één verzoek bij het openen; de doelbalk noemt besluit voorbereiden; de link naar het overzicht houdt de peildatum', async () => {
     bff.routes[BESCHIKKING] = ok(zonderConcept);
     open('?peildatum=2026-11-18');
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'Besluit bij melding 2026-000006' })).toBeDefined();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Melding 2026-000006, besluit' })).toBeDefined();
     expect(screen.getByText('Cliënt: Kees de Hoop, geboren op 19 april 1967')).toBeDefined();
     expect(screen.getByText('Doel: besluit voorbereiden.')).toBeDefined();
-    expect(screen.getByRole('link', { name: 'Terug naar de melding' }).getAttribute('href')).toBe(
+    expect(screen.getByRole('link', { name: 'Overzicht' }).getAttribute('href')).toBe(
       '/meldingen/M-6?peildatum=2026-11-18',
     );
     // De kop staat er al voor het verzoek vertrekt: wacht op de inhoud, tel daarna.
     await kaart('Wat je invult');
     expect(bff.verzoeken.filter((v) => v.pad.startsWith('/api/')).map((v) => `${v.methode} ${v.pad}`)).toEqual([
-      BESCHIKKING,
+      `${BESCHIKKING}?peildatum=2026-11-18`,
     ]);
   });
 
@@ -975,6 +975,18 @@ describe('een aanvraag intrekken (R-048)', () => {
     fireEvent.click(screen.getByRole('radio', { name: 'Per telefoon' }));
     await klik(VASTLEGGEN);
   }
+
+  it('minder vaak nodig, dus dicht; met de link van de zaak staat het open, met de focus erbij (AUD-060)', async () => {
+    const formulier = async () =>
+      (await screen.findByRole('region', { name: 'Minder vaak nodig' })).querySelector('details');
+    open();
+    expect((await formulier())?.open).toBe(false);
+    cleanup();
+
+    open('#aanvraag-intrekken');
+    expect((await formulier())?.open).toBe(true);
+    expect(document.activeElement?.textContent).toBe('Aanvraag intrekken');
+  });
 
   it('de dag en de manier, dan bevestigen met het gevolg; daarna de stand ingetrokken (GC-203)', async () => {
     open();

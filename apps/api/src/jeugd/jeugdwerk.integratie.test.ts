@@ -446,6 +446,12 @@ describe('behandelen en verdelen op een echte database', () => {
     };
     const twee = await Promise.allSettled([0, 0].map((v) => beoordelen.slaOp(JASMIJN, aanvraag, v, VOL)));
     expect(twee.map((u) => u.status).sort()).toEqual(['fulfilled', 'rejected']);
+    const zaakkop = {
+      kind: { naam: 'Kai Synthetisch', leeftijd: 7 },
+      aanvrager: { naam: 'Olga Synthetisch' },
+      stand: 'in behandeling',
+      termijn: { status: 'ruim', resterendeDagen: 42 },
+    };
     expect(await beoordelen.inzien(JASMIJN, aanvraag)).toEqual({
       ...VOL,
       aanvraag,
@@ -453,6 +459,7 @@ describe('behandelen en verdelen op een echte database', () => {
       versie: 1,
       opgeslagenOp: NU,
       ontbreekt: [],
+      zaakkop,
     });
     // Zonder concept telt ook wie de beoordeling schreef als voorbereider (R-043, GC-224).
     const stukken = await opslag.binnen(VLIETDORP, (o) => o.besluitstukken(aanvraag));
@@ -471,6 +478,7 @@ describe('behandelen en verdelen op een echte database', () => {
     await documenten.geefVrij(JASMIJN, aanvraag, id);
     expect(await documenten.lijst(JASMIJN, aanvraag)).toEqual({
       zaaknummer: expect.stringMatching(/^\d{4}-\d{6}$/),
+      zaakkop,
       documenten: [{ ...toegevoegd, vrijgegevenOp: NU }],
     });
     const vanDeOuder = await new JeugdOpslag(databases).binnen(VLIETDORP, (o) => o.documenten(aanvraag));

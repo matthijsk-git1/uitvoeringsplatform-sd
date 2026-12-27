@@ -9,6 +9,7 @@ import {
 } from '../../wmo-melding/application/client-van-de-zaak.js';
 import { MeldingNietGevonden } from '../../wmo-melding/application/melding-inzien.js';
 import { magBehandelen, type Medewerker } from '../../wmo-melding/application/poorten.js';
+import { type MetZaakkop, zaakkopVan } from '../../wmo-melding/application/zaakkop.js';
 import type { Voorziening } from '../domain/aanvraag.js';
 import type { Bekendmakingskanaal } from '../domain/beschikking.js';
 import {
@@ -148,7 +149,7 @@ async function cliëntVanDeZaak(opslag: Beschikkingopslag, melding: string): Pro
   return cliëntOmTeTonen(persoon === undefined ? null : await opslag.wieIs(persoon));
 }
 
-type Uitkomst = { readonly gelukt: BeschikkingVoorDeConsulent } | { readonly weigering: Error };
+type Uitkomst = { readonly gelukt: BeschikkingVoorDeConsulent & MetZaakkop } | { readonly weigering: Error };
 
 export interface Besluitmoment {
   readonly dag: Kalenderdatum;
@@ -207,19 +208,23 @@ export class BeschikkingVoorbereiden {
     return antwoord;
   }
 
-  /** De aanvraag, de vaste blokken en het concept; elke raadpleging in de audit. */
-  async inzien(medewerker: Medewerker, melding: string): Promise<BeschikkingVoorDeConsulent> {
+  /** De aanvraag, de vaste blokken en het concept, met de kop van de zaak op de peildatum; elke raadpleging in de audit. */
+  async inzien(
+    medewerker: Medewerker,
+    melding: string,
+    peildatum: Kalenderdatum = dagInNederland(this.nu()),
+  ): Promise<BeschikkingVoorDeConsulent & MetZaakkop> {
     const regel = regelVanConsulent(medewerker);
     // De poort leest de melding met de lock (ADR-0033); houdt een ander haar vast, dan 503 met een auditregel.
     return this.#uit(
       await metAuditBijBezet(
-        () => this.#lees(medewerker, melding),
+        () => this.#lees(medewerker, melding, peildatum),
         auditInNieuweTransactie(this.transacties, medewerker.gemeente, regel('raadplegen bezet', 'melding', melding)),
       ),
     );
   }
 
-  #lees(medewerker: Medewerker, melding: string): Promise<Uitkomst> {
+  #lees(medewerker: Medewerker, melding: string, peildatum: Kalenderdatum): Promise<Uitkomst> {
     const regel = regelVanConsulent(medewerker);
     return this.transacties.binnen(medewerker.gemeente, async (opslag): Promise<Uitkomst> => {
       const gegevens = await opslag.vergrendelMelding(melding);
@@ -228,12 +233,18 @@ export class BeschikkingVoorbereiden {
         return { weigering: new MeldingNietGevonden() };
       }
       const aanvraag = await opslag.aanvraagBij(melding);
+      const zaakkop = zaakkopVan(
+        gegevens,
+        { eersteVerstrekking: gegevens.eersteVerstrekking ?? null, aanvraagdatum: aanvraag?.aanvraagdatum ?? null },
+        peildatum,
+      );
       if (aanvraag === undefined) {
         await opslag.schrijfAudit(regel('raadplegen', 'melding', melding));
         return {
           gelukt: {
             zaaknummer: gegevens.zaaknummer,
             cliënt: await cliëntVanDeZaak(opslag, melding),
+            zaakkop,
             aanvraag: null,
             voorzieningen: await opslag.voorzieningen(),
           },
@@ -245,7 +256,7 @@ export class BeschikkingVoorbereiden {
         return { weigering: new BeschikkingGeweigerd('gemeente niet ingesteld') };
       }
       await opslag.schrijfAudit(regel('raadplegen', 'beschikking', aanvraag.id));
-      return { gelukt: await this.#beeld(medewerker, opslag, dossier) };
+      return { gelukt: { ...(await this.#beeld(medewerker, opslag, dossier)), zaakkop } };
     });
   }
 
@@ -400,7 +411,7 @@ export class BeschikkingVoorbereiden {
     };
   }
 
-  #uit(uitkomst: Uitkomst): BeschikkingVoorDeConsulent {
+  #uit(uitkomst: Uitkomst): BeschikkingVoorDeConsulent & MetZaakkop {
     if ('gelukt' in uitkomst) return uitkomst.gelukt;
     throw uitkomst.weigering;
   }

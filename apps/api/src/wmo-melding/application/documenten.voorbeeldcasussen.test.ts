@@ -68,7 +68,7 @@ function opzet(ids: string[] = ['DOC-1']) {
     opslag,
     portaal,
     toevoegen: new DocumentToevoegen(opslag, opslag, () => nu, nieuwId),
-    bekijken: new DocumentenBekijken(opslag, opslag),
+    bekijken: new DocumentenBekijken(opslag, opslag, () => kalenderdatum('2027-01-20')),
     vrijgeven: new DocumentVrijgeven(opslag, () => nu),
     inwoner: new DocumentenVoorDeInwoner(portaal, opslag, opslag),
     plan: new PersoonlijkPlanIndienen(portaal, opslag, opslag, () => nu, nieuwId),

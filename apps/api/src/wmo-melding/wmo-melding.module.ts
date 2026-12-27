@@ -96,7 +96,7 @@ import { verdeelNaOntvangst } from './verdelen-na-ontvangst.js';
     {
       provide: DocumentenBekijken,
       useFactory: (databases: GemeenteDatabases, objectopslag: Objectopslag) =>
-        new DocumentenBekijken(new DocumentOpslag(databases), objectopslag),
+        new DocumentenBekijken(new DocumentOpslag(databases), objectopslag, () => vandaagInNederland()),
       inject: [GemeenteDatabases, Objectopslag],
     },
     {
@@ -240,7 +240,8 @@ import { verdeelNaOntvangst } from './verdelen-na-ontvangst.js';
     },
     {
       provide: ConceptInzien,
-      useFactory: (databases: GemeenteDatabases) => new ConceptInzien(new VerslagOpslag(databases)),
+      useFactory: (databases: GemeenteDatabases) =>
+        new ConceptInzien(new VerslagOpslag(databases), () => vandaagInNederland()),
       inject: [GemeenteDatabases],
     },
     {

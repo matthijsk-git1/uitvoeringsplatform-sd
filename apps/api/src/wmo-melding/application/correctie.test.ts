@@ -105,7 +105,7 @@ function opzet(nu: string) {
     inzien: new CorrectieInzien(portaal, opslag),
     verwerken: new CorrectieVerwerken(opslag, () => nu),
     nietOvernemen: new CorrectieNietOvernemen(opslag, () => nu),
-    concept: new ConceptInzien(opslag),
+    concept: new ConceptInzien(opslag, () => kalenderdatum('2027-01-20')),
     melding,
   };
 }

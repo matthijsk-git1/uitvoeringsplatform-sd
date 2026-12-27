@@ -86,7 +86,7 @@ function opzet() {
           onderwerpen: LETTERS.map(onderwerp),
         },
       ]),
-    concept: new ConceptInzien(opslag),
+    concept: new ConceptInzien(opslag, () => kalenderdatum('2027-01-20')),
     mijnZaak: new EigenZaakInzien(
       portaal,
       { schrijf: async (gemeente, regel) => void zaakAudit.push({ gemeente, regel }) },

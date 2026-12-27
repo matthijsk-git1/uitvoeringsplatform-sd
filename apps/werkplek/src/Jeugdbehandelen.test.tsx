@@ -107,8 +107,11 @@ describe('de andere ouder met gezag (R-040)', () => {
     bff.routes[ZAAK] = ok(jeugdzaakMetBezwaar);
     open();
 
-    expect(await screen.findByText(/^De andere ouder heeft bezwaar\. Het besluit kan pas/)).toBeTruthy();
-    expect(screen.getByRole('region', { name: 'Taken' }).textContent).toMatch(/Andere ouder/);
+    expect(await screen.findByText('Houdt het besluit tegen: andere ouder.')).toBeTruthy();
+    // De taak en wat er tegenhoudt zijn hetzelfde punt: het staat er één keer.
+    const blok = screen.getByRole('region', { name: 'Eerst nodig' }).textContent;
+    expect(blok).toMatch(/De andere ouder heeft bezwaar\. Het besluit kan pas/);
+    expect(blok?.match(/andere ouder\./g)).toHaveLength(1);
     const lijst = screen.getByRole('list', { name: /de nieuwste eerst/ });
     expect(
       within(lijst)
@@ -179,7 +182,10 @@ describe('de andere ouder met gezag (R-040)', () => {
 });
 
 describe('hoe het besluit de ouder straks bereikt (AUD-002, AUD-004)', () => {
-  const kaart = async () => (await screen.findByRole('region', { name: 'Kind en aanvrager' })).textContent;
+  const kaart = async () => {
+    const aanvraag = (await screen.findByRole('region', { name: 'Aanvraag' })).textContent;
+    return `${screen.queryByRole('region', { name: 'Eerst nodig' })?.textContent ?? ''} ${aanvraag ?? ''}`;
+  };
   const PER_POST = /Het besluit gaat daarom per post/;
   const TWAALF = /Vanaf die dag ziet de ouder de aanvraag niet meer in het portaal/;
 
@@ -188,7 +194,7 @@ describe('hoe het besluit de ouder straks bereikt (AUD-002, AUD-004)', () => {
     open();
 
     const tekst = await kaart();
-    expect(tekst).toMatch(/Wordt twaalf op15 maart 2027/);
+    expect(tekst).toMatch(/Informatie: kind wordt twaalf\. Het kind wordt twaalf op 15 maart 2027\./);
     expect(tekst).toMatch(/Berichten via het portaalnee/);
     expect(tekst).toMatch(PER_POST);
     expect(tekst).toMatch(TWAALF);
@@ -208,7 +214,7 @@ describe('hoe het besluit de ouder straks bereikt (AUD-002, AUD-004)', () => {
     open();
 
     const tekst = await kaart();
-    expect(tekst).not.toMatch(/Wordt twaalf op/);
+    expect(tekst).not.toMatch(/wordt twaalf/);
     expect(tekst).toMatch(/Berichten via het portaalja/);
     expect(tekst).not.toMatch(PER_POST);
     expect(tekst).not.toMatch(TWAALF);
@@ -227,6 +233,48 @@ describe('hoe het besluit de ouder straks bereikt (AUD-002, AUD-004)', () => {
   );
 });
 
+// Wat het besluit tegenhoudt, stond verspreid over drie kaarten (AUD-060).
+describe('het blok Eerst nodig', () => {
+  const punten = async () =>
+    [...(await screen.findByRole('region', { name: 'Eerst nodig' })).querySelectorAll('strong')].map(
+      (punt) => punt.textContent,
+    );
+
+  it('de woonplaats, de andere ouder en het gezag houden het besluit tegen, elk één keer en met de knop erbij', async () => {
+    bff.routes[ZAAK] = ok({
+      ...jeugdzaakMetAndereOuder,
+      gezag: { ...jeugdzaakMetAndereOuder.gezag, inOnderzoek: true },
+    });
+    open();
+    expect(await punten()).toEqual([
+      'Houdt het besluit tegen: woonplaats van het kind.',
+      'Houdt het besluit tegen: gezag in onderzoek.',
+      'Houdt het besluit tegen: andere ouder.',
+    ]);
+    expect(screen.getAllByRole('button', { name: 'Woonplaats vastleggen' })).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: 'Uitkomst over de andere ouder vastleggen' })).toHaveLength(1);
+  });
+
+  it('na het besluit houdt het gezag niets meer tegen, maar de ouder kan nog steeds niets', async () => {
+    bff.routes[ZAAK] = ok({
+      ...jeugdzaakInBehandeling,
+      besluit: 'bekendgemaakt',
+      gezag: { ...jeugdzaakInBehandeling.gezag, inOnderzoek: true },
+    });
+    open();
+    expect(await punten()).toEqual(['Aandacht: gezag in onderzoek.']);
+    expect(screen.queryByText(/kan het besluit niet worden vastgesteld/)).toBeNull();
+  });
+
+  it('niet voor jou, of het nummer bestaat niet: geen blok en geen tabbladen', async () => {
+    bff.routes[ZAAK] = () => ({ status: 404 });
+    open();
+    await screen.findByRole('alert');
+    expect(screen.queryByRole('region')).toBeNull();
+    expect(screen.queryByRole('navigation', { name: 'Onderdelen van de zaak' })).toBeNull();
+  });
+});
+
 describe('een blokkade voor de ouder (R-039)', () => {
   it('blokkeren met een reden uit de lijst; daarna staat erbij sinds wanneer', async () => {
     bff.routes[ZAAK] = ok(jeugdzaakInBehandeling);
@@ -240,12 +288,12 @@ describe('een blokkade voor de ouder (R-039)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Blokkeren' }));
 
     expect(await screen.findByText(/^De ouder is geblokkeerd\./)).toBeTruthy();
-    expect(await screen.findByText(/^12 februari 2027/)).toBeTruthy();
+    expect(await screen.findByText('Aandacht: ouder geblokkeerd.')).toBeTruthy();
     expect(verstuurd(BLOKKADE)[0]?.body).toEqual({ reden: 'uitspraak nog niet in de bron' });
     // Het kind is twaalf: de taak zegt wat dat voor de ouder betekent.
-    expect(screen.getByRole('region', { name: 'Taken' }).textContent).toMatch(
-      /Kind twaalf geworden.*Is er nog geen besluit, dan gaat het straks per post/,
-    );
+    const blok = screen.getByRole('region', { name: 'Eerst nodig' }).textContent;
+    expect(blok).toMatch(/geblokkeerd sinds 12 februari 2027.*Reden: uitspraak nog niet in de bron\./);
+    expect(blok).toMatch(/Aandacht: kind twaalf geworden.*Is er nog geen besluit, dan gaat het straks per post/);
   });
 
   it('zonder reden: de API weigert (422) en dat staat bij het veld', async () => {

@@ -8,6 +8,7 @@ import { GeheugenVerslagopslag } from './geheugen-verslagopslag.testhulp.js';
 import { MeldingNietGevonden } from './melding-inzien.js';
 import type { MeldingGegevens } from './poorten.js';
 import { ConceptInzien } from './verslag-opstellen.js';
+import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 
 // R-052: van wie de zaak is. Synthetische gegevens [A]; de BSN is een gereserveerd testnummer.
 const vlietdorp = parseGemeente('vlietdorp', ['vlietdorp']);
@@ -39,8 +40,8 @@ function opzet() {
   documenten.meldingen = [M1];
   documenten.betrokkenheden = [{ melding: 'M-1', persoon: 'P-1', rol: 'cliënt' }];
   documenten.personen.set('P-1', KEES);
-  const verslag = new ConceptInzien(verslagen);
-  const lijst = new DocumentenBekijken(documenten, documenten);
+  const verslag = new ConceptInzien(verslagen, () => kalenderdatum('2027-01-20'));
+  const lijst = new DocumentenBekijken(documenten, documenten, () => kalenderdatum('2027-01-20'));
   return {
     openAlles: (medewerker: typeof C15) => [
       () => verslag.inzien(medewerker, 'M-1'),

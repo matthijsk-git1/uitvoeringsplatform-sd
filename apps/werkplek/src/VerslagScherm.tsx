@@ -1,5 +1,5 @@
-import { Cliëntregel } from './Clientregel';
-import { Schermkop } from './Schermkop';
+import type { Zaakkop } from './bff/werkvoorraad';
+import { type WmozaakInDeKop, WmoZaakkop } from './Zaakkop';
 import { ConceptVergelijken, sessieVerlopen, toegangVerloren } from './ConceptVergelijken';
 import { Button } from '@nl-design-system-candidate/button-react';
 import '@nl-design-system-candidate/button-css/button.css';
@@ -12,7 +12,6 @@ import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { Veld } from '@uitvoeringsplatform/design-system/veld';
 import { type FormEvent, type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { useWaarschuwBijVertrek } from './useWaarschuwBijVertrek';
-import { metPeildatum } from './adres';
 import { correctieverzoekAnker } from './anker';
 import { BffFout } from './bff/basis';
 import {
@@ -30,7 +29,7 @@ import {
   type Verwerken,
   verwerkCorrectie,
 } from './bff/verslag';
-import { tijdstip } from './opmaak';
+import { dagInNederland, tijdstip } from './opmaak';
 import {
   type Afhandeling,
   Correcties,
@@ -150,6 +149,15 @@ function naDelen(verslag: Verslag, verstrekt: Verstrekt): Verslag {
 }
 
 /**
+ * Met het delen is het onderzoek uitgevoerd (R-013); loopt de beslistermijn al, dan blijft die staan. Op een peildatum
+ * van vóór die dag is het dat nog niet, net als in de API (R-002).
+ */
+const kopNaDelen = (kop: Zaakkop, verstrektOp: string, peildatum: string | undefined): Zaakkop =>
+  kop.termijn === 'onderzoekstermijn' && (peildatum === undefined || dagInNederland(verstrektOp) <= peildatum)
+    ? { ...kop, termijnstatus: 'onderzoek uitgevoerd' }
+    : kop;
+
+/**
  * Zet na de volgende render de focus op het eerste element dat er is, van de ID's in deze volgorde: een knop die dan
  * weer aan staat, of een veld met een fout. Is er geen van alle, dan op de kop van het scherm. Een knop die weggaat
  * terwijl hij de focus heeft, laat de focus anders op de pagina vallen (WCAG 2.4.3).
@@ -180,10 +188,18 @@ export function VerslagScherm({ id, peildatum }: { id: string; peildatum: string
   const [correctiebericht, zetCorrectiebericht] = useState<Correctiebericht>(null);
   const focusNa = useFocusNa();
 
+  /** De kop van de zaak zoals ze bij het laatste ophalen was; opslaan en verwerken veranderen hem niet. */
+  const [zaak, zetZaak] = useState<WmozaakInDeKop>();
+  const haal = useCallback(async () => {
+    const verslag = await haalVerslag(id, peildatum);
+    if (verslag) zetZaak(verslag);
+    return verslag;
+  }, [id, peildatum]);
+
   /** Haalt het verslag (opnieuw) op en zet het formulier; geeft wat de API gaf, of undefined als dat niet lukte. */
   const laad = useCallback(async (): Promise<Verslag | undefined> => {
     try {
-      const verslag = await haalVerslag(id);
+      const verslag = await haal();
       zetStand(
         verslag ? { soort: 'gevonden', verslag, invoer: invoerVan(verslag.onderwerpen) } : { soort: 'niet gevonden' },
       );
@@ -192,7 +208,7 @@ export function VerslagScherm({ id, peildatum }: { id: string; peildatum: string
       zetStand(fout instanceof BffFout && fout.status === 404 ? { soort: 'niet gevonden' } : { soort: 'fout' });
       return undefined;
     }
-  }, [id]);
+  }, [haal]);
 
   useEffect(() => {
     void laad();
@@ -256,7 +272,7 @@ export function VerslagScherm({ id, peildatum }: { id: string; peildatum: string
       zetOngeldig(null);
     } else if (uitkomst.uitkomst === 'concept veranderd') {
       try {
-        const actueel = await haalVerslag(id);
+        const actueel = await haal();
         if (actueel) zetNieuw(actueel);
         else sluitFormulier();
       } catch (fout) {
@@ -326,6 +342,7 @@ export function VerslagScherm({ id, peildatum }: { id: string; peildatum: string
       zetStand((huidig) =>
         huidig.soort === 'gevonden' ? { ...huidig, verslag: naDelen(huidig.verslag, uitkomst.verstrekt) } : huidig,
       );
+      zetZaak((huidig) => huidig && { ...huidig, zaakkop: kopNaDelen(huidig.zaakkop, verstrektOp, peildatum) });
       zetDeelbericht({
         soort: 'gelukt',
         tekst: `Het verslag is gedeeld met de inwoner: versie ${versie}, op ${tijdstip(verstrektOp)}.`,
@@ -396,7 +413,7 @@ export function VerslagScherm({ id, peildatum }: { id: string; peildatum: string
   async function herlaad(): Promise<{ verslag: Verslag; vergelijken: boolean } | undefined> {
     if (stand.soort !== 'gevonden') return undefined;
     const { verslag: vorige, invoer } = stand;
-    const opnieuw = await haalVerslag(id).catch(() => undefined);
+    const opnieuw = await haal().catch(() => undefined);
     if (opnieuw === undefined) return undefined;
     if (opnieuw.conceptversie !== vorige.conceptversie && nietOpgeslagen(opnieuw, invoer)) {
       // De versies en de verzoeken zoals ze nu zijn; het concept zelf pas na de keuze van de consulent (`gaVerder`).
@@ -548,17 +565,14 @@ export function VerslagScherm({ id, peildatum }: { id: string; peildatum: string
 
   return (
     <>
-      <Paragraph>
-        <Link href={metPeildatum(`/meldingen/${encodeURIComponent(id)}`, peildatum)}>Terug naar de zaak</Link>
-      </Paragraph>
-      <Schermkop
-        titel="Verslag"
-        bij="van melding"
-        zaaknummer={stand.soort === 'gevonden' ? stand.verslag.zaaknummer : undefined}
-        id={KOP}
-        tabIndex={-1}
+      <WmoZaakkop
+        id={id}
+        peildatum={peildatum}
+        deel="Verslag"
+        geenToegang={stand.soort === 'niet gevonden' || stand.soort === 'gesloten'}
+        kopId={KOP}
+        zaak={stand.soort === 'gevonden' ? zaak : undefined}
       />
-      {stand.soort === 'gevonden' && <Cliëntregel cliënt={stand.verslag.cliënt} />}
       {stand.soort === 'laden' && <Paragraph>Bezig met laden…</Paragraph>}
       {stand.soort === 'gesloten' && (
         <Mededeling soort="fout" rol="alert">
@@ -884,7 +898,7 @@ function Kopgegevens({ verslag, opSlot }: { verslag: Verslag; opSlot: boolean })
   return (
     <>
       <dl className="uitvoeringsplatform-gegevens">
-        <dt>Status</dt>
+        <dt>Status van het verslag</dt>
         <dd>{verslag.status === 'concept' ? 'concept, nog niet gedeeld met de inwoner' : 'gedeeld met de inwoner'}</dd>
         {laatste && (
           <>

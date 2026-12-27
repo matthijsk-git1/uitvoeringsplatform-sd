@@ -1,13 +1,9 @@
-import { Button } from '@nl-design-system-candidate/button-react';
-import '@nl-design-system-candidate/button-css/button.css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 import { Bevestiging } from '@uitvoeringsplatform/design-system/bevestiging';
 import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
-import { useState } from 'react';
 import type { Jeugddossier } from './bff/jeugd';
 import { sluitDossier } from './bff/jeugdhandeling';
-import { useFocusNa } from './focus-na';
-import { type Handelprops, useHandeling } from './Jeugdhandeling';
+import { type Handelprops, Openklapper, useHandeling } from './Jeugdhandeling';
 import { datum, tijdstip } from './opmaak';
 
 // Het dossier sluiten, en daarna hoe lang de gemeente het bewaart (R-046 van jeugd). Of het kan en wat er nog openstaat, zegt de
@@ -20,27 +16,13 @@ const OPENSTAAND: Record<Jeugddossier['openstaand'][number], string> = {
   'open taak': 'Er staat nog een taak open.',
 };
 
-const KNOP = 'dossier-sluiten';
-
-export function JeugdDossier({ zaak, onAfloop }: Handelprops) {
-  const { geslotenOp, openstaand, bezwaarTot, bewaring } = zaak.dossier;
+/** Het gesloten dossier, en hoe lang de gemeente het bewaart. */
+export function JeugdDossier({ zaak }: Pick<Handelprops, 'zaak'>) {
+  const { geslotenOp, bezwaarTot, bewaring } = zaak.dossier;
+  if (geslotenOp === null) return null;
   return (
     <Kaart variant="overzicht" titel="Dossier en bewaren">
-      {geslotenOp === null ? (
-        <OpenDossier zaak={zaak} onAfloop={onAfloop} />
-      ) : (
-        <Paragraph>Het dossier is gesloten op {tijdstip(geslotenOp)}. Er kan niets meer bij.</Paragraph>
-      )}
-      {openstaand.length > 0 && (
-        <>
-          <Paragraph>Sluiten kan nog niet:</Paragraph>
-          <ul>
-            {openstaand.map((punt) => (
-              <li key={punt}>{OPENSTAAND[punt]}</li>
-            ))}
-          </ul>
-        </>
-      )}
+      <Paragraph>Het dossier is gesloten op {tijdstip(geslotenOp)}. Er kan niets meer bij.</Paragraph>
       {(bezwaarTot !== null || (bewaring !== null && bewaring !== 'geen categorie')) && (
         <dl className="uitvoeringsplatform-gegevens">
           {bezwaarTot !== null && (
@@ -81,47 +63,63 @@ export function JeugdDossier({ zaak, onAfloop }: Handelprops) {
   );
 }
 
-function OpenDossier({ zaak, onAfloop }: Handelprops) {
-  const [open, zetOpen] = useState(false);
-  const { bezig, doe, melding } = useHandeling(zaak.id, (bericht) => {
-    zetOpen(false);
-    onAfloop(bericht);
-  });
-  const focusNa = useFocusNa();
+/** Een open dossier sluiten, of wat dat nog tegenhoudt. */
+export function DossierSluiten({ zaak, onAfloop }: Handelprops) {
+  const { openstaand } = zaak.dossier;
   // Wie de aanvraag nog moet oppakken, doet dat eerst; de API weigert het anders.
-  const magSluiten = zaak.stand === 'in behandeling' && zaak.dossier.openstaand.length === 0;
+  const opgepakt = zaak.stand === 'in behandeling';
+  return (
+    <details>
+      <summary>Dossier sluiten</summary>
+      {openstaand.length > 0 ? (
+        <>
+          <Paragraph>Sluiten kan nog niet:</Paragraph>
+          <ul>
+            {openstaand.map((punt) => (
+              <li key={punt}>{OPENSTAAND[punt]}</li>
+            ))}
+          </ul>
+        </>
+      ) : (
+        <Paragraph>
+          {opgepakt
+            ? 'Sluit het dossier als er niets meer hoeft te gebeuren; daarna loopt de bewaartermijn.'
+            : 'Sluiten kan pas als je de aanvraag hebt opgepakt.'}
+        </Paragraph>
+      )}
+      <Openklapper
+        id="dossier-sluiten"
+        knop="Dossier sluiten"
+        mag={opgepakt && openstaand.length === 0}
+        onAfloop={onAfloop}
+      >
+        {(sluiten) => <Vraag zaak={zaak} {...sluiten} />}
+      </Openklapper>
+    </details>
+  );
+}
+
+function Vraag({ zaak, onAfloop, onAnnuleren }: Handelprops & { onAnnuleren: () => void }) {
+  const { bezig, doe, melding } = useHandeling(zaak.id, onAfloop);
   return (
     <>
-      <Paragraph>
-        Het dossier is open. Sluit het als er niets meer hoeft te gebeuren; daarna loopt de bewaartermijn.
-      </Paragraph>
       {melding}
-      {magSluiten && !open && (
-        <Button id={KNOP} purpose="secondary" onClick={() => zetOpen(true)}>
-          Dossier sluiten
-        </Button>
-      )}
-      {magSluiten && open && (
-        <Bevestiging
-          kop="Dossier sluiten"
-          niveau={3}
-          ja="Ja, dossier sluiten"
-          bezig={bezig}
-          onJa={() =>
-            void doe(() => sluitDossier(zaak.id), {
-              gedaan: 'Het dossier is gesloten. De bewaartermijn staat bij Dossier en bewaren.',
-              nietGedaan: 'Het dossier is niet gesloten',
-            })
-          }
-          onAnnuleren={() => {
-            zetOpen(false);
-            focusNa(KNOP);
-          }}
-        >
-          Dit kan niet worden teruggedraaid. Daarna kan er niets meer bij het dossier, en het verdwijnt uit je
-          werkvoorraad. Of de hulp is begonnen, weet dit systeem niet.
-        </Bevestiging>
-      )}
+      <Bevestiging
+        kop="Dossier sluiten"
+        niveau={3}
+        ja="Ja, dossier sluiten"
+        bezig={bezig}
+        onJa={() =>
+          void doe(() => sluitDossier(zaak.id), {
+            gedaan: 'Het dossier is gesloten. De bewaartermijn staat bij Dossier en bewaren.',
+            nietGedaan: 'Het dossier is niet gesloten',
+          })
+        }
+        onAnnuleren={onAnnuleren}
+      >
+        Dit kan niet worden teruggedraaid. Daarna kan er niets meer bij het dossier, en het verdwijnt uit je
+        werkvoorraad. Of de hulp is begonnen, weet dit systeem niet.
+      </Bevestiging>
     </>
   );
 }

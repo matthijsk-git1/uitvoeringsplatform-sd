@@ -39,6 +39,7 @@ import type { AanbiederMetProduct, Jeugdwerkopslag, Jeugdwerktransacties, Terugs
 import { aantalRetouren } from './jeugddossier.js';
 import { takenVan } from './jeugdzaken-behandelen.js';
 import type { Toewijzingsberichten } from './toewijzingsberichten.js';
+import { jeugdzaakkopVan, type MetJeugdzaakkop } from './zaakkop.js';
 
 // R-043 Het besluit voorbereiden en aanbieden, door de jeugdconsulent met de zaak (docs/context/jeugd/regels.md). Elke keer
 // opslaan is een nieuwe versie. Aanbieden geldt voor precies die versie en voor de beoordeling van dat moment: verandert een
@@ -166,12 +167,18 @@ export class BesluitVoorbereiden {
     private readonly nu: () => string,
   ) {}
 
-  async inzien(consulent: Jeugdmedewerker, id: string): Promise<BesluitVoorDeConsulent> {
+  /** Met de kop van de zaak; opslaan en aanbieden geven die niet. */
+  async inzien(consulent: Jeugdmedewerker, id: string): Promise<BesluitVoorDeConsulent & MetJeugdzaakkop> {
     const gevonden = await this.transacties.binnen(consulent.gemeente, async (opslag) => {
       const aanvraag = await eigenAanvraag(opslag, consulent, id);
       const handeling = aanvraag === undefined ? 'raadplegen geweigerd' : 'raadplegen';
       await opslag.schrijfAudit(auditregelVanMedewerker(consulent, handeling, id, BEOORDELEN, JEUGDBESLUIT));
-      return aanvraag && voorDeConsulent(opslag, consulent.gemeente, aanvraag, this.#vandaag());
+      return (
+        aanvraag && {
+          ...(await voorDeConsulent(opslag, consulent.gemeente, aanvraag, this.#vandaag())),
+          zaakkop: await jeugdzaakkopVan(opslag, aanvraag, this.#vandaag()),
+        }
+      );
     });
     if (gevonden === undefined) throw new JeugdaanvraagNietGevonden();
     return gevonden;

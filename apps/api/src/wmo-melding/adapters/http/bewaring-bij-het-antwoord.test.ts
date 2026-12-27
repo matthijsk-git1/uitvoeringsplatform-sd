@@ -64,6 +64,13 @@ function werkvoorraad(inzien: MeldingInzien['inzien'], bewaring: Bewaringlezer):
   );
 }
 
+const zaakkop = {
+  status: 'in behandeling',
+  termijn: 'onderzoekstermijn',
+  termijnstatus: 'ruim',
+  resterendeDagen: 12,
+} as const;
+
 function documenten(lijst: DocumentenBekijken['lijst'], bewaring: Bewaringlezer): DocumentenController {
   return new DocumentenController(
     {} as DocumentToevoegen,
@@ -142,8 +149,8 @@ describe('de bewaring bij de documenten (GET /meldingen/:id/documenten)', () => 
     // V-1 en een bericht hebben geen eigen bewaring in een antwoord: ze gaan mee met de zaak (R-034).
     const d1 = { ...document, toegevoegdOp: '2027-01-20T10:00:00+01:00' };
 
-    const lijst = async () => ({ zaaknummer, cliënt, documenten: [d1, { ...document, id: 'D-2' }] });
-    const antwoord = await documenten(lijst, bewaring).lijst(FATIMA, 'M-1');
+    const lijst = async () => ({ zaaknummer, cliënt, zaakkop, documenten: [d1, { ...document, id: 'D-2' }] });
+    const antwoord = await documenten(lijst, bewaring).lijst(FATIMA, 'M-1', undefined);
 
     const verwacht = {
       categorie: { nummer: '8.1.1', omschrijving: 'Wmo-voorziening verstrekt' },
@@ -153,6 +160,7 @@ describe('de bewaring bij de documenten (GET /meldingen/:id/documenten)', () => 
     expect(antwoord).toEqual({
       zaaknummer,
       cliënt,
+      zaakkop,
       documenten: [
         { id: 'D-1', melding: 'M-1', toegevoegdOp: '2027-01-20T10:00:00+01:00', bewaring: verwacht },
         { id: 'D-2', melding: 'M-1', bewaring: verwacht },
@@ -164,9 +172,11 @@ describe('de bewaring bij de documenten (GET /meldingen/:id/documenten)', () => 
   it('zonder documenten wordt de bewaring niet opgevraagd; een weigering ook niet', async () => {
     const bewaring = lezer(M1);
 
-    const leeg = { zaaknummer, cliënt, documenten: [] };
-    expect(await documenten(async () => leeg, bewaring).lijst(FATIMA, 'M-1')).toEqual(leeg);
-    await expect(documenten(weigert, bewaring).lijst(FATIMA, 'M-1')).rejects.toBeInstanceOf(NotFoundException);
+    const leeg = { zaaknummer, cliënt, zaakkop, documenten: [] };
+    expect(await documenten(async () => leeg, bewaring).lijst(FATIMA, 'M-1', undefined)).toEqual(leeg);
+    await expect(documenten(weigert, bewaring).lijst(FATIMA, 'M-1', undefined)).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
     expect(bewaring.gevraagd).toEqual([]);
   });
 });

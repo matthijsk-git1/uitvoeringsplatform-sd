@@ -5,6 +5,7 @@ import type { Onderwerp } from '../domain/verslag.js';
 import { MeldingNietGevonden } from './melding-inzien.js';
 import { GeheugenVerslagopslag } from './geheugen-verslagopslag.testhulp.js';
 import { ConceptBijwerken, ConceptInzien } from './verslag-opstellen.js';
+import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 
 // R-012: het concept van het verslag (ADR-0028). Synthetische gegevens [A].
 const vlietdorp = parseGemeente('vlietdorp', ['vlietdorp']);
@@ -26,7 +27,7 @@ function opzet() {
   ];
   return {
     opslag,
-    inzien: new ConceptInzien(opslag),
+    inzien: new ConceptInzien(opslag, () => kalenderdatum('2027-01-20')),
     bijwerken: new ConceptBijwerken(
       opslag,
       () => NU,

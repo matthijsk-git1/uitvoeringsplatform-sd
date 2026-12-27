@@ -26,6 +26,7 @@ import {
 import { WoonplaatsVastleggen } from '../../application/woonplaats-vastleggen.js';
 import type { Jeugdstand } from '../../domain/toewijzen.js';
 import { lees, leesId, metHttpFout } from './werkplek-verzoek.js';
+import type { MetJeugdzaakkop } from '../../application/zaakkop.js';
 
 const toewijsSchema = z.strictObject({
   van: z.string().min(1).max(64).nullable(),
@@ -120,7 +121,10 @@ export class JeugdWerkplekController {
   /** De laatste versie van de beoordeling (R-042); versie 0 als er nog geen is. */
   @Get('aanvragen/:id/beoordeling')
   @ToegangInUseCase()
-  beoordeling(@HuidigeGebruiker() gebruiker: Gebruiker, @Param('id') id: unknown): Promise<BeoordelingVoorDeConsulent> {
+  beoordeling(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('id') id: unknown,
+  ): Promise<BeoordelingVoorDeConsulent & MetJeugdzaakkop> {
     const aanvraag = leesId(id);
     return metHttpFout(() => this.beoordelen.inzien(gebruiker, aanvraag));
   }

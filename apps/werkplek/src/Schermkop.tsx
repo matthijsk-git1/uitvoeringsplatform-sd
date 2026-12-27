@@ -1,5 +1,5 @@
 import { Heading } from '@nl-design-system-candidate/heading-react/css';
-import { useEffect } from 'react';
+import { type ReactNode, useEffect } from 'react';
 
 // De kop van een scherm, en meteen de naam van het tabblad (R-051 van wmo-melding; WCAG 2.4.2). Wie vijf zaken openzet, ziet zo welk
 // tabblad welke zaak is: het zaaknummer staat vooraan, want van een smal tabblad blijft alleen het begin over. Er komt nooit een naam in:
@@ -19,7 +19,7 @@ export function Schermkop({
   /** Het nummer van de zaak, of undefined zolang het er niet is. */
   zaaknummer?: string | undefined;
   /** Een andere tekst in de kop dan in het tabblad. */
-  children?: string;
+  children?: ReactNode;
   id?: string;
   tabIndex?: number;
 }) {

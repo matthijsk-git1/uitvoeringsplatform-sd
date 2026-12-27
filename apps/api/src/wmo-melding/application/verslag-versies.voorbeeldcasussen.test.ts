@@ -69,7 +69,7 @@ const sla = (opslag: GeheugenVerslagopslag, tijdstip: string, a: string) =>
 function routes(opslag: GeheugenVerslagopslag, nu: string) {
   const klok = () => nu;
   return new VerslagController(
-    new ConceptInzien(opslag),
+    new ConceptInzien(opslag, () => kalenderdatum('2027-01-20')),
     new ConceptBijwerken(opslag, klok, () => 'V-1'),
     new VerslagVerstrekken(opslag, klok),
     new CorrectieVerwerken(opslag, klok),
@@ -250,7 +250,7 @@ describe('de versies van het verslag en concept veranderd (golden cases GC-089 t
     expect(opslag.versies.get('V-1')?.[0]?.onderwerpen).toEqual(
       zeven('Synthetisch: woont alleen, zoon komt dagelijks.'),
     );
-    const concept = await new ConceptInzien(opslag).inzien(C15, 'M-1');
+    const concept = await new ConceptInzien(opslag, () => kalenderdatum('2027-01-20')).inzien(C15, 'M-1');
     expect(concept.versies.map((v) => [v.versie, v.status, v.verstrektAan])).toEqual([[1, 'verstrekt', 'P-1']]);
     const melding = await meldingInzien(opslag, '2026-10-26').inzien(C15, 'M-1');
     expect(melding.onderzoek.dag).toBe('2026-10-26');
@@ -305,7 +305,7 @@ describe('de versies van het verslag en concept veranderd (golden cases GC-089 t
     expect(String((weigering as ConflictException).getStatus())).toBe('409');
     expect((weigering as ConflictException).getResponse()).toMatchObject({ reden: 'concept veranderd' });
     expect(opslag.versies.get('V-1')).toEqual([{ ...versie1, onderwerpen: zeven('Synthetisch: woont alleen.') }]);
-    const concept = await new ConceptInzien(opslag).inzien(C15, 'M-1');
+    const concept = await new ConceptInzien(opslag, () => kalenderdatum('2027-01-20')).inzien(C15, 'M-1');
     expect(concept.versies.map((v) => [v.versie, v.status])).toEqual([[1, 'verstrekt']]);
     const cv1 = opslag.correctieverzoeken.find((v) => v.id === 'CV-1');
     expect(cv1?.afhandeling).toBeNull();

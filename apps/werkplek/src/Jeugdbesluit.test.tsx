@@ -157,7 +157,7 @@ describe('de taken na het besluit (R-039, R-043)', () => {
   it('teruggestuurd: een taak met een link naar het besluit, die niemand met de hand dichtdoet (GC-232)', async () => {
     bff.routes[ZAAK] = ok(jeugdzaakBesluitTeruggestuurd);
     open('/jeugd/aanvragen/JA-1');
-    expect(await screen.findByText('Besluit teruggestuurd.')).toBeTruthy();
+    expect(await screen.findByText('Houdt het besluit tegen: besluit teruggestuurd.')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Naar het besluit' }).getAttribute('href')).toBe(
       '/jeugd/aanvragen/JA-1/besluit',
     );
@@ -208,7 +208,7 @@ describe('de toewijzing aan de aanbieder (R-044, R-045)', () => {
       return { status: 200, lichaam: { id: 'JA-1', stand: 'klaargezet' } };
     };
     zaak();
-    expect(await screen.findByText('Toewijzing afgekeurd.')).toBeTruthy();
+    expect(await screen.findByText('Houdt de toewijzing tegen: toewijzing afgekeurd.')).toBeTruthy();
     expect(await berichten()).toEqual([
       'Toewijzingsbericht van 22 februari 2027 om 11:00: afgekeurd door de aanbieder (retourcode 0001).',
     ]);
@@ -258,7 +258,7 @@ describe('de toewijzing aan de aanbieder (R-044, R-045)', () => {
   it('het gezag klopt niet meer: het bericht wacht, en opnieuw versturen kan niet', async () => {
     bff.routes[ZAAK] = ok(jeugdzaakToewijzingWacht);
     zaak();
-    expect(await screen.findByText('Toewijzing wacht op het gezag.')).toBeTruthy();
+    expect(await screen.findByText('Houdt de toewijzing tegen: toewijzing wacht op het gezag.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: OPENEN })).toBeNull();
     // De taak is niet weg te zetten zolang het bericht wacht (AUD-027); de toewijzing zelf afronden kan wel.
     expect(screen.getByText(/verstuurt het systeem het bericht zelf en verdwijnt deze taak\./)).toBeTruthy();
@@ -760,7 +760,7 @@ describe('een besluit per post versturen (R-043)', () => {
     bff.routes[ZAAK] = ok(jeugdzaakBesluitTeVersturen);
     open('/jeugd/aanvragen/JA-1');
 
-    expect(await screen.findByText('Besluit versturen.')).toBeTruthy();
+    expect(await screen.findByText('Houdt de bekendmaking tegen: besluit versturen.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Taak afhandelen: Besluit versturen' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Woonplaats vastleggen' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Woonplaats wijzigen' })).toBeNull();

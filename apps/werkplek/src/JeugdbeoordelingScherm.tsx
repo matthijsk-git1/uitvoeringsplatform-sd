@@ -1,12 +1,11 @@
 import { Button } from '@nl-design-system-candidate/button-react';
 import '@nl-design-system-candidate/button-css/button.css';
-import { Link } from '@nl-design-system-candidate/link-react/css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
 import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { Veld } from '@uitvoeringsplatform/design-system/veld';
 import { type FormEvent, useEffect, useState } from 'react';
-import { Schermkop } from './Schermkop';
+import { type JeugdzaakInDeKop, JeugdZaakkop } from './Zaakkop';
 import {
   BEOORDELINGSDELEN,
   type Beoordelingsdeel,
@@ -28,7 +27,7 @@ import { tijdstip } from './opmaak';
 
 type Stand =
   | { soort: 'laden' }
-  | { soort: 'gevonden'; beoordeling: Jeugdbeoordeling }
+  | { soort: 'gevonden'; zaak: JeugdzaakInDeKop; beoordeling: Jeugdbeoordeling }
   | { soort: 'niet gevonden' }
   | { soort: 'fout' };
 
@@ -60,7 +59,7 @@ export function JeugdbeoordelingScherm({ id }: { id: string }) {
   useEffect(() => {
     let actief = true;
     haalBeoordeling(id).then(
-      (b) => actief && zetStand(b ? { soort: 'gevonden', beoordeling: b } : { soort: 'niet gevonden' }),
+      (b) => actief && zetStand(b ? { soort: 'gevonden', zaak: b, beoordeling: b } : { soort: 'niet gevonden' }),
       () => actief && zetStand({ soort: 'fout' }),
     );
     return () => {
@@ -70,13 +69,11 @@ export function JeugdbeoordelingScherm({ id }: { id: string }) {
 
   return (
     <>
-      <Paragraph>
-        <Link href={`/jeugd/aanvragen/${encodeURIComponent(id)}`}>Terug naar de aanvraag</Link>
-      </Paragraph>
-      <Schermkop
-        titel="Beoordeling"
-        bij="bij aanvraag"
-        zaaknummer={stand.soort === 'gevonden' ? stand.beoordeling.zaaknummer : undefined}
+      <JeugdZaakkop
+        id={id}
+        deel="Beoordeling"
+        geenToegang={stand.soort === 'niet gevonden'}
+        zaak={stand.soort === 'gevonden' ? stand.zaak : undefined}
       />
       {stand.soort === 'laden' && <Paragraph>Bezig met laden…</Paragraph>}
       {stand.soort === 'niet gevonden' && (
@@ -92,7 +89,7 @@ export function JeugdbeoordelingScherm({ id }: { id: string }) {
       {stand.soort === 'gevonden' && (
         <Formulier
           beoordeling={stand.beoordeling}
-          onOpgeslagen={(beoordeling) => zetStand({ soort: 'gevonden', beoordeling })}
+          onOpgeslagen={(beoordeling) => zetStand({ ...stand, beoordeling })}
         />
       )}
     </>

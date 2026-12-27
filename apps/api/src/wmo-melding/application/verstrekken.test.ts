@@ -45,7 +45,11 @@ function opzet(onderwerpen: readonly Onderwerp[] = LETTERS.map(vol), nu = '2026-
   opslag.cliënten.set('M-1', 'P-1');
   opslag.instemmingen.add('P-1');
   opslag.zetConcept('M-1', 'V-1', onderwerpen);
-  return { opslag, verstrekken: new VerslagVerstrekken(opslag, () => nu), concept: new ConceptInzien(opslag) };
+  return {
+    opslag,
+    verstrekken: new VerslagVerstrekken(opslag, () => nu),
+    concept: new ConceptInzien(opslag, () => kalenderdatum('2027-01-20')),
+  };
 }
 
 /** Melding inzien voor de consulent, met de eerste verstrekking uit dezelfde opslag (R-013). */

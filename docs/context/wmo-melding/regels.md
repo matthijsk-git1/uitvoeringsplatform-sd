@@ -1174,6 +1174,8 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
 - Regel:
   - De consulent aan wie een melding is toegewezen, ziet op de zaak, het verslag, de documenten en het besluit de naam en de geboortedatum
     van de cliënt. Geen BSN en geen adres. Kent de gemeente een van beide niet, dan staat er dat het onbekend is.
+  - Op het verslag, de documenten en het besluit staan ook de status en de termijn, gelijk aan die op de zaak en in de werkvoorraad (R-002,
+    R-004, R-027). Eigen productregel [P] (AUD-060; akkoord van Matthijs op 2026-12-26).
   - Niemand anders krijgt dit erbij: niet de teamleider, de toetser, de besluitvormer of een andere consulent. Na het herverdelen ziet de
     vorige consulent het niet meer.
   - Het staat niet in een lijst (de werkvoorraad, de taken), niet in het tabblad (R-051) en niet in een log.
@@ -1182,5 +1184,5 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
 - Open vragen:
   - [Q] De naam in de werkvoorraad en zoeken op naam: elke regel in de lijst is dan een raadpleging van een naam. Privacy officer.
 - Golden cases: GC-245.
-- Code: `apps/api/src/wmo-melding/application/client-van-de-zaak.ts`, het veld `cliënt` in `melding-inzien.ts`, `verslag-opstellen.ts`,
+- Code: `apps/api/src/wmo-melding/application/client-van-de-zaak.ts` en `zaakkop.ts` (status en termijn), het veld `cliënt` in `melding-inzien.ts`, `verslag-opstellen.ts`,
   `documenten-consulent.ts` en `wmo-aanvraag/application/beschikking-voorbereiden.ts`; `apps/werkplek/src/Clientregel.tsx`.

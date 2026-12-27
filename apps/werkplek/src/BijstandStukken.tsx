@@ -74,7 +74,7 @@ export function BijstandStukken({ zaak, onVastgelegd }: Stukkenprops) {
 const VRAAGVELDEN = ['stukken', 'uiterlijk'] as const;
 
 function Vraagformulier({ zaak, onVastgelegd, onAnnuleren }: Stukkenprops & { onAnnuleren: () => void }) {
-  const { bezig, doe, foutBij, melding, formulier } = useBijstandshandeling(VRAAGVELDEN);
+  const { bezig, doe, tenzijBezig, foutBij, melding, formulier } = useBijstandshandeling(VRAAGVELDEN);
   // Standaard het besluit van de Raad en een bewijs van inkomen; de nota alleen bij twijfel (R-063, U1). Wat er al is, staat uit.
   const [gekozen, zetGekozen] = useState<readonly Documentsoort[]>(() =>
     (['besluit van de Raad', 'bewijs van inkomen'] as const).filter((s) => !zaak.documenten.some((d) => d.soort === s)),
@@ -128,7 +128,7 @@ function Vraagformulier({ zaak, onVastgelegd, onAnnuleren }: Stukkenprops & { on
                 type="checkbox"
                 checked={gekozen.includes(soort)}
                 onChange={(e) =>
-                  zetGekozen(e.target.checked ? [...gekozen, soort] : gekozen.filter((s) => s !== soort))
+                  tenzijBezig(zetGekozen)(e.target.checked ? [...gekozen, soort] : gekozen.filter((s) => s !== soort))
                 }
               />
               {DOCUMENTTEKST[soort]}
@@ -143,7 +143,7 @@ function Vraagformulier({ zaak, onVastgelegd, onAnnuleren }: Stukkenprops & { on
           uitleg="Na vandaag, en hoogstens acht weken vanaf nu."
           fout={foutBij('uiterlijk')}
           waarde={uiterlijk}
-          onWijzig={zetUiterlijk}
+          onWijzig={tenzijBezig(zetUiterlijk)}
         />
       </div>
       <Knoppen bezig={bezig} ja="Vraag versturen" onAnnuleren={onAnnuleren} />
@@ -212,7 +212,7 @@ function Ontvangstformulier({
   onVastgelegd: (bericht: string) => void;
   onAnnuleren: () => void;
 }) {
-  const { bezig, doe, foutBij, melding, formulier } = useBijstandshandeling(['datum']);
+  const { bezig, doe, tenzijBezig, foutBij, melding, formulier } = useBijstandshandeling(['datum']);
   const [ontvangenOp, zetOntvangenOp] = useState('');
 
   async function verstuur(gebeurtenis: FormEvent) {
@@ -242,7 +242,7 @@ function Ontvangstformulier({
           uitleg="Een stuk dat de inwoner via het portaal stuurt, komt er vanzelf bij."
           fout={foutBij('datum')}
           waarde={ontvangenOp}
-          onWijzig={zetOntvangenOp}
+          onWijzig={tenzijBezig(zetOntvangenOp)}
         />
       </div>
       <Knoppen bezig={bezig} ja="Vastleggen" onAnnuleren={onAnnuleren} />

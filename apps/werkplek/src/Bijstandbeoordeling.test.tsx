@@ -121,18 +121,23 @@ describe('de vragen (R-063)', () => {
     ]);
   });
 
-  it('een antwoord dat de consulent tijdens het opslaan verandert, blijft staan', async () => {
+  it('tijdens het opslaan verandert een antwoord niet: het zou stil verdwijnen', async () => {
     bff.routes[OPSLAAN] = ok({ ...legeBeoordeling, versie: 1, opgeslagenOp: '2027-02-16T14:05:00.000Z' });
     open('/beoordeling');
     await screen.findByRole('form', { name: VRAGEN });
+    const nee = () =>
+      within(formulier(VRAGEN).getByRole('group', { name: /Doen de kosten zich voor/ })).getByRole('radio', {
+        name: 'Nee',
+      }) as HTMLInputElement;
     const wachtend = houdVast('PUT');
     klik('Beoordeling opslaan');
     await waitFor(() => expect(wachtend).toHaveLength(1));
-    kies(formulier(VRAGEN), /Doen de kosten zich voor/, 'Nee');
+    fireEvent.click(nee());
+    expect(nee().checked).toBe(false);
     wachtend[0]?.();
     expect(await screen.findByText('De beoordeling is opgeslagen als versie 1.')).toBeTruthy();
-    const vraag = within(formulier(VRAGEN).getByRole('group', { name: /Doen de kosten zich voor/ }));
-    expect((vraag.getByRole('radio', { name: 'Nee' }) as HTMLInputElement).checked).toBe(true);
+    fireEvent.click(nee());
+    expect(nee().checked).toBe(true);
   });
 
   it('een nee zonder toelichting: de fout staat bij die vraag, en er gaat niets weg', async () => {
@@ -302,7 +307,13 @@ describe('een eerdere melding (R-060, V-I24)', () => {
     const f = formulier('Eerdere melding vastleggen');
     vul(f, 'Dag van de melding', '2026-12-28');
     vul(f, 'Waar blijkt dat uit?', 'Telefoonnotitie');
+    const wachtend = houdVast('POST');
     fireEvent.click(f.getByRole('button', { name: 'Vastleggen' }));
+    await waitFor(() => expect(wachtend).toHaveLength(1));
+    // Wat je na de knop nog typt, gaat niet mee; het veld neemt het dan ook niet aan.
+    vul(f, 'Waar blijkt dat uit?', 'Te laat getypt');
+    expect((f.getByLabelText('Waar blijkt dat uit?') as HTMLTextAreaElement).value).toBe('Telefoonnotitie');
+    wachtend[0]?.();
     expect(await screen.findByText(/De inwoner was op tijd/)).toBeTruthy();
     expect(bij('Eerder gemeld op')).toBe('28 december 2026');
     expect(lichamen(MELDING)).toEqual([{ gemeldOp: '2026-12-28', reden: 'Telefoonnotitie' }]);
@@ -359,21 +370,37 @@ describe('de berekening (R-065 tot en met R-067)', () => {
     });
   });
 
-  it('andere invoer terwijl er gerekend wordt: de uitkomst van de oude invoer verschijnt niet', async () => {
+  it('tijdens het rekenen en het vastleggen verandert de invoer niet: de uitkomst hoort bij wat er staat', async () => {
     bff.routes[PROEF] = ok(proefDeelZelfDragen);
+    bff.routes[VASTLEGGEN] = ok(vastgelegdeBerekening);
     open('/berekening');
     await screen.findByRole('button', { name: 'Rekenen' });
+    klik('Andere kosten toevoegen');
+    const f = formulier('Rekenen');
+    vul(f, 'Bedrag', '10,00');
+    vul(f, 'Waar blijkt dat uit?', 'Nota');
     const wachtend = houdVast('POST');
+    const probeerTeWijzigen = () => {
+      klik('Andere kosten toevoegen');
+      klik('Andere kosten 1 weghalen');
+      vul(f, 'Bedrag', '99,00');
+      expect(f.getAllByRole('group')).toHaveLength(1);
+      expect((f.getByLabelText('Bedrag') as HTMLInputElement).value).toBe('10,00');
+    };
+
     klik('Rekenen');
     await waitFor(() => expect(wachtend).toHaveLength(1));
-    klik('Andere kosten toevoegen');
+    probeerTeWijzigen();
     wachtend[0]?.();
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Rekenen' }).getAttribute('aria-disabled')).not.toBe('true'),
-    );
-    expect(screen.queryByRole('region', { name: 'Proefberekening' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Deze berekening vastleggen' })).toBeNull();
-    expect(screen.getByText(/^Je veranderde iets terwijl er werd gerekend/)).toBeTruthy();
+    await screen.findByRole('region', { name: 'Proefberekening' });
+
+    klik('Deze berekening vastleggen');
+    await waitFor(() => expect(wachtend).toHaveLength(2));
+    probeerTeWijzigen();
+    wachtend[1]?.();
+    expect(await screen.findByText('De berekening is vastgelegd als nummer 1.')).toBeTruthy();
+    const kosten = [{ bedrag: 1_000, herkomst: 'Nota' }];
+    expect(lichamen(VASTLEGGEN)).toEqual([{ andereKosten: kosten, eerdereKosten: null, gezien: 0, bijstand: 4_996 }]);
   });
 
   it('V-I5: onder de drempel vraagt het scherm eerst de eerdere kosten; weigeren kan, en hoeft niet', async () => {

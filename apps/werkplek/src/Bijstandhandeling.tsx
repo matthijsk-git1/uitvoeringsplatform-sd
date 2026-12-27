@@ -62,6 +62,13 @@ export function useBijstandshandeling<V extends string>(velden: readonly V[]) {
     return undefined;
   }
 
+  /** Tijdens het versturen verandert er niets: een wijziging van dat moment hoort niet bij het antwoord en zou stil verdwijnen. */
+  const tenzijBezig =
+    <W,>(zet: (waarde: W) => void) =>
+    (waarde: W): void => {
+      if (!bezig) zet(waarde);
+    };
+
   const melding = (
     <div data-melding tabIndex={-1}>
       {mededeling && (
@@ -71,5 +78,5 @@ export function useBijstandshandeling<V extends string>(velden: readonly V[]) {
       )}
     </div>
   );
-  return { bezig, doe, foutBij: (veld: V): string | undefined => fouten[veld], melding, formulier };
+  return { bezig, doe, tenzijBezig, foutBij: (veld: V): string | undefined => fouten[veld], melding, formulier };
 }

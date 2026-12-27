@@ -78,7 +78,7 @@ export function BijstandOpTijd(props: Blokprops) {
 const VELDEN = ['gemeldOp', 'reden'] as const;
 
 function Formulier({ beoordeling, onVastgelegd, onAnnuleren }: Blokprops & { onAnnuleren: () => void }) {
-  const { bezig, doe, foutBij, melding, formulier } = useBijstandshandeling(VELDEN);
+  const { bezig, doe, tenzijBezig, foutBij, melding, formulier } = useBijstandshandeling(VELDEN);
   const [gemeldOp, zetGemeldOp] = useState('');
   const [reden, zetReden] = useState('');
   useWaarschuwBijVertrek(gemeldOp !== '' || reden !== '');
@@ -115,7 +115,7 @@ function Formulier({ beoordeling, onVastgelegd, onAnnuleren }: Blokprops & { onA
           label="Dag van de melding"
           fout={foutBij('gemeldOp')}
           waarde={gemeldOp}
-          onWijzig={zetGemeldOp}
+          onWijzig={tenzijBezig(zetGemeldOp)}
         />
       </div>
       <div data-veld="reden">
@@ -125,7 +125,9 @@ function Formulier({ beoordeling, onVastgelegd, onAnnuleren }: Blokprops & { onA
           uitleg="Bijvoorbeeld een telefoonnotitie. Schrijf niets over de rechtszaak."
           fout={foutBij('reden')}
         >
-          {(koppeling) => <textarea {...koppeling} rows={3} value={reden} onChange={(e) => zetReden(e.target.value)} />}
+          {(koppeling) => (
+            <textarea {...koppeling} rows={3} value={reden} onChange={(e) => tenzijBezig(zetReden)(e.target.value)} />
+          )}
         </Veld>
       </div>
       <Knoppen bezig={bezig} ja="Vastleggen" onAnnuleren={onAnnuleren} />

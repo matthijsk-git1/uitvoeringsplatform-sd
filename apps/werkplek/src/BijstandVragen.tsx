@@ -82,7 +82,7 @@ export function BijstandVragen({
   onVastgelegd,
 }: Blokprops & { uitkomst: Beoordelingsuitkomst }) {
   const { aanvraag, versie, opgeslagenOp, opTijd } = beoordeling;
-  const { bezig, doe, foutBij, melding, formulier } = useBijstandshandeling([...ALLE, 'vragen']);
+  const { bezig, doe, tenzijBezig, foutBij, melding, formulier } = useBijstandshandeling([...ALLE, 'vragen']);
   // Waar de invoer op begon. Slaat een ander scherm intussen iets op, dan blijft dit de versie die deze consulent zag.
   const [basis, zetBasis] = useState({ versie, antwoorden: beoordeling.antwoorden });
   const [antwoorden, zetAntwoorden] = useState(basis.antwoorden);
@@ -95,7 +95,7 @@ export function BijstandVragen({
 
   const zichtbaar = zichtbareVragen(antwoorden, opTijd?.uitkomst === 'te laat');
   const zet = (vraag: Onderdeel, deel: Partial<Bijstandsantwoorden[Onderdeel]>) =>
-    zetAntwoorden({ ...antwoorden, [vraag]: { ...antwoorden[vraag], ...deel } });
+    tenzijBezig(zetAntwoorden)({ ...antwoorden, [vraag]: { ...antwoorden[vraag], ...deel } });
 
   /** Wat het scherm zelf ziet, zodat de fout bij de goede vraag staat. */
   function eigenFouten(): Partial<Record<Onderdeel, string>> {
@@ -120,8 +120,7 @@ export function BijstandVragen({
     );
     if (!klaar) return;
     zetBasis({ versie: klaar.versie, antwoorden: klaar.antwoorden });
-    // Een antwoord dat de consulent tijdens het opslaan veranderde, blijft staan en telt als nog niet opgeslagen.
-    zetAntwoorden((nu) => (nu === antwoorden ? klaar.antwoorden : nu));
+    zetAntwoorden(klaar.antwoorden);
     onVastgelegd(klaar, `De beoordeling is opgeslagen als versie ${klaar.versie}.`);
   }
 

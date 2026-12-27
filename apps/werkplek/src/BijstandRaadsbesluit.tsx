@@ -113,7 +113,7 @@ const JA_NEE = [
 
 function Formulier({ beoordeling, onVastgelegd, onAnnuleren }: Blokprops & { onAnnuleren: () => void }) {
   const { aanvraag, raadsbesluit: oud, feiten } = beoordeling;
-  const { bezig, doe, foutBij, melding, formulier } = useBijstandshandeling(VELDEN);
+  const { bezig, doe, tenzijBezig, foutBij, melding, formulier } = useBijstandshandeling(VELDEN);
   const [waarom, zetWaarom] = useState<(typeof WAAROM)[number]['waarde']>();
   const [bedrag, zetBedrag] = useState('');
   const [soort, zetSoort] = useState<Raadsbesluit['soort']>();
@@ -175,7 +175,7 @@ function Formulier({ beoordeling, onVastgelegd, onAnnuleren }: Blokprops & { onA
             opties={WAAROM}
             gekozen={waarom}
             fout={foutBij('vervangt')}
-            onKies={zetWaarom}
+            onKies={tenzijBezig(zetWaarom)}
           />
         </div>
       )}
@@ -185,7 +185,7 @@ function Formulier({ beoordeling, onVastgelegd, onAnnuleren }: Blokprops & { onA
           label="Eigen bijdrage"
           fout={foutBij('bedrag')}
           waarde={bedrag}
-          onWijzig={zetBedrag}
+          onWijzig={tenzijBezig(zetBedrag)}
         />
       </div>
       <div data-veld="soort">
@@ -195,7 +195,7 @@ function Formulier({ beoordeling, onVastgelegd, onAnnuleren }: Blokprops & { onA
           opties={TOEVOEGINGSOORTEN.map((s) => ({ waarde: s, label: hoofdletter(s) }))}
           gekozen={soort}
           fout={foutBij('soort')}
-          onKies={zetSoort}
+          onKies={tenzijBezig(zetSoort)}
         />
       </div>
       <div data-veld="verlaging">
@@ -205,7 +205,7 @@ function Formulier({ beoordeling, onVastgelegd, onAnnuleren }: Blokprops & { onA
           opties={JA_NEE}
           gekozen={verlaging}
           fout={foutBij('verlaging')}
-          onKies={zetVerlaging}
+          onKies={tenzijBezig(zetVerlaging)}
         />
       </div>
       <div data-veld="datum">
@@ -214,7 +214,7 @@ function Formulier({ beoordeling, onVastgelegd, onAnnuleren }: Blokprops & { onA
           label="Datum van het besluit"
           fout={foutBij('datum')}
           waarde={genomenOp}
-          onWijzig={zetGenomenOp}
+          onWijzig={tenzijBezig(zetGenomenOp)}
         />
       </div>
       <div data-veld="ontvangen">
@@ -224,7 +224,7 @@ function Formulier({ beoordeling, onVastgelegd, onAnnuleren }: Blokprops & { onA
           uitleg="Die dag ontstaan de kosten. Weet je hem niet, dan telt de datum van het besluit."
           fout={foutBij('ontvangen')}
           waarde={ontvangen}
-          onWijzig={zetOntvangen}
+          onWijzig={tenzijBezig(zetOntvangen)}
         />
       </div>
       <div data-veld="kenmerk">
@@ -235,7 +235,7 @@ function Formulier({ beoordeling, onVastgelegd, onAnnuleren }: Blokprops & { onA
               type="text"
               autoComplete="off"
               value={kenmerk}
-              onChange={(e) => zetKenmerk(e.target.value)}
+              onChange={(e) => tenzijBezig(zetKenmerk)(e.target.value)}
             />
           )}
         </Veld>
@@ -246,7 +246,7 @@ function Formulier({ beoordeling, onVastgelegd, onAnnuleren }: Blokprops & { onA
           label="Dag waarop de gemeente het besluit ontving"
           fout={foutBij('bekendOp')}
           waarde={bekendOp}
-          onWijzig={zetBekendOp}
+          onWijzig={tenzijBezig(zetBekendOp)}
         />
       </div>
       <Knoppen bezig={bezig} ja="Overnemen" onAnnuleren={onAnnuleren} />

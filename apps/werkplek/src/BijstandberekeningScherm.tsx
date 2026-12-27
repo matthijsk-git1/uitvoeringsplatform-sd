@@ -6,7 +6,7 @@ import { leesBedrag, toonBedrag } from '@uitvoeringsplatform/design-system/bedra
 import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
 import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { Veld } from '@uitvoeringsplatform/design-system/veld';
-import { type FormEvent, useEffect, useRef, useState } from 'react';
+import { type FormEvent, useEffect, useState } from 'react';
 import {
   type BerekeningBijAanvraag,
   haalBerekening,
@@ -151,16 +151,13 @@ function Rekenen({
   );
   const [proef, zetProef] = useState<{ opgave: Rekenopgave; uitkomst: Proefberekening }>();
   const [gewijzigd, zetGewijzigd] = useState(false);
-  /** Telt elke wijziging, zodat een antwoord op oudere invoer te herkennen is. */
-  const wijziging = useRef(0);
-  const [ingehaald, zetIngehaald] = useState(false);
   const focusNa = useFocusNa();
   useWaarschuwBijVertrek(gewijzigd || proef?.uitkomst.soort === 'berekend');
 
-  /** Andere invoer: wat er op het scherm staat, hoort er niet meer bij. */
+  /** Andere invoer: wat er op het scherm staat, hoort er niet meer bij. Tijdens het rekenen en vastleggen verandert er niets. */
   function wijzig(doeHet: () => void) {
+    if (bezig) return;
     doeHet();
-    wijziging.current += 1;
     zetProef(undefined);
     zetGewijzigd(true);
   }
@@ -185,18 +182,11 @@ function Rekenen({
       andereKosten: regels.map((r) => ({ ...leesRegel(r), bedrag: leesBedrag(r.bedrag) ?? 0 })),
       eerdereKosten: eerdere ? { ...leesRegel(eerdere), bedrag: leesBedrag(eerdere.bedrag) ?? 0 } : null,
     };
-    const begonnenBij = wijziging.current;
-    zetIngehaald(false);
     const uitkomst = await doe(() => rekenOpProef(aanvraag, opgave), 'Er is niet gerekend', {
       ...(fout.opgave && { opgave: fout.opgave }),
       ...(fout.eerdere && { eerdere: fout.eerdere }),
     });
     if (!uitkomst) return;
-    // Tijdens het rekenen is de invoer veranderd: deze uitkomst hoort niet bij wat er nu staat.
-    if (wijziging.current !== begonnenBij) {
-      zetIngehaald(true);
-      return;
-    }
     zetProef({ opgave, uitkomst });
     if (uitkomst.soort === 'berekend' && uitkomst.berekening.drempel.uitkomst === 'eerdere kosten nodig') {
       zetEerdere((e) => e ?? { bedrag: '', herkomst: '' });
@@ -249,8 +239,10 @@ function Rekenen({
                 purpose="secondary"
                 aria-label={`Andere kosten ${i + 1} weghalen`}
                 onClick={() => {
-                  wijzig(() => zetRegels(regels.filter((r) => r.sleutel !== regel.sleutel)));
-                  focusNa('andere-toevoegen');
+                  wijzig(() => {
+                    zetRegels(regels.filter((r) => r.sleutel !== regel.sleutel));
+                    focusNa('andere-toevoegen');
+                  });
                 }}
               >
                 Weghalen
@@ -263,9 +255,11 @@ function Rekenen({
             type="button"
             purpose="secondary"
             onClick={() => {
-              wijzig(() => zetRegels([...regels, { sleutel: volgende, bedrag: '', herkomst: '' }]));
-              zetVolgende(volgende + 1);
-              focusNa(`andere-${volgende}-bedrag`);
+              wijzig(() => {
+                zetRegels([...regels, { sleutel: volgende, bedrag: '', herkomst: '' }]);
+                zetVolgende(volgende + 1);
+                focusNa(`andere-${volgende}-bedrag`);
+              });
             }}
           >
             Andere kosten toevoegen
@@ -290,8 +284,10 @@ function Rekenen({
                 type="button"
                 purpose="secondary"
                 onClick={() => {
-                  wijzig(() => zetEerdere(undefined));
-                  focusNa('andere-toevoegen');
+                  wijzig(() => {
+                    zetEerdere(undefined);
+                    focusNa('andere-toevoegen');
+                  });
                 }}
               >
                 Eerdere kosten weghalen
@@ -308,11 +304,6 @@ function Rekenen({
             Rekenen
           </Button>
         </div>
-        {ingehaald && (
-          <Mededeling soort="info" rol="status">
-            Je veranderde iets terwijl er werd gerekend. Reken opnieuw.
-          </Mededeling>
-        )}
       </form>
       {proef && (
         <section id={PROEF_ID} className="bijstand__proef" tabIndex={-1} aria-label="Proefberekening">

@@ -135,7 +135,7 @@ function Formulier({
   onAnnuleren,
 }: Blokprops & { oud: Inkomstenfeit; onAnnuleren: () => void }) {
   const { aanvraag, feiten, vermogensgrens } = beoordeling;
-  const { bezig, doe, foutBij, melding, formulier } = useBijstandshandeling(VELDEN);
+  const { bezig, doe, tenzijBezig, foutBij, melding, formulier } = useBijstandshandeling(VELDEN);
   const [bedrag, zetBedrag] = useState('');
   const [keuze, zetKeuze] = useState<string>();
   const [leefvorm, zetLeefvorm] = useState<(typeof LEEFVORMEN)[number]>();
@@ -216,7 +216,7 @@ function Formulier({
             opties={LEEFVORMEN.map((l) => ({ waarde: l, label: hoofdletter(LEEFVORMTEKST[l]) }))}
             gekozen={leefvorm}
             fout={foutBij('leefvorm')}
-            onKies={zetLeefvorm}
+            onKies={tenzijBezig(zetLeefvorm)}
           />
         </div>
       ) : (
@@ -232,7 +232,7 @@ function Formulier({
             opties={opties}
             gekozen={keuze}
             fout={foutBij('keuze')}
-            onKies={zetKeuze}
+            onKies={tenzijBezig(zetKeuze)}
           />
         </div>
       )}
@@ -243,7 +243,7 @@ function Formulier({
             label={oud.soort === 'inkomen' ? 'Netto inkomen per maand, met vakantietoeslag' : 'Vermogen'}
             fout={foutBij('bedrag')}
             waarde={bedrag}
-            onWijzig={zetBedrag}
+            onWijzig={tenzijBezig(zetBedrag)}
           />
         </div>
       )}
@@ -253,7 +253,7 @@ function Formulier({
           label="Dag waarop de gemeente dit te weten kwam"
           fout={foutBij('bekendOp')}
           waarde={bekendOp}
-          onWijzig={zetBekendOp}
+          onWijzig={tenzijBezig(zetBekendOp)}
         />
       </div>
       {foutBij('vervangt') && <Paragraph>{foutBij('vervangt')}</Paragraph>}

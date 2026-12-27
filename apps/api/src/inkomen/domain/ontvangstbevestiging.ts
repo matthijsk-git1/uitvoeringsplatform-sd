@@ -22,7 +22,7 @@ export function bevestigOntvangst(aanvraag: {
   readonly datumVanOntvangst: Kalenderdatum;
   readonly buitenDeRoute: readonly string[];
 }): Ontvangstbevestiging {
-  const termijn = bepaalBeslistermijn(aanvraag.datumVanOntvangst);
+  const termijn = bepaalBeslistermijn(aanvraag.datumVanOntvangst, null);
   return {
     regel: 'R-060',
     datumVanOntvangst: aanvraag.datumVanOntvangst,

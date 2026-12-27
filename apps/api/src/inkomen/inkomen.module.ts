@@ -14,9 +14,12 @@ import { InkomensOpslag } from './adapters/database/inkomens-opslag.js';
 import { InkomenswerkOpslag } from './adapters/database/inkomenswerk-opslag.js';
 import { InkomenPortaalController } from './adapters/http/inkomen-portaal.controller.js';
 import { InkomenWerkplekController } from './adapters/http/inkomen-werkplek.controller.js';
-import { BesluitRaadToevoegen } from './application/besluit-raad-toevoegen.js';
+import { InkomensdocumentToevoegen } from './application/inkomensdocument-toevoegen.js';
+import { BijstandAanvullen } from './application/bijstand-aanvullen.js';
 import { BijstandAanvragen } from './application/bijstand-aanvragen.js';
 import { BijstandBehandelen } from './application/bijstand-behandelen.js';
+import { BijstandBeoordelen } from './application/bijstand-beoordelen.js';
+import { BijstandBerekenen } from './application/bijstand-berekenen.js';
 import { EigenBijstandsaanvragen } from './application/eigen-bijstandsaanvragen.js';
 import { Inkomensberichten } from './application/inkomensberichten.js';
 import { InkomenswerkVerdelen } from './application/inkomenswerk-verdelen.js';
@@ -55,14 +58,14 @@ export const INKOMEN_DATABASES = Symbol('INKOMEN_DATABASES');
         ),
     },
     {
-      provide: BesluitRaadToevoegen,
+      provide: InkomensdocumentToevoegen,
       useFactory: (opslag: InkomensOpslag, inhoud: InkomensInhoudsopslag) =>
-        new BesluitRaadToevoegen(opslag, inhoud, () => nuAlsTijdstip(), randomUUID),
+        new InkomensdocumentToevoegen(opslag, inhoud, () => nuAlsTijdstip(), randomUUID),
       inject: [InkomensOpslag, InkomensInhoudsopslag],
     },
     {
       provide: EigenBijstandsaanvragen,
-      useFactory: (opslag: InkomensOpslag) => new EigenBijstandsaanvragen(opslag),
+      useFactory: (opslag: InkomensOpslag) => new EigenBijstandsaanvragen(opslag, () => nuAlsTijdstip()),
       inject: [InkomensOpslag],
     },
     {
@@ -78,6 +81,21 @@ export const INKOMEN_DATABASES = Symbol('INKOMEN_DATABASES');
     {
       provide: InkomenswerkVerdelen,
       useFactory: (opslag: InkomenswerkOpslag) => new InkomenswerkVerdelen(opslag, () => nuAlsTijdstip()),
+      inject: [InkomenswerkOpslag],
+    },
+    {
+      provide: BijstandAanvullen,
+      useFactory: (opslag: InkomenswerkOpslag) => new BijstandAanvullen(opslag, () => nuAlsTijdstip(), randomUUID),
+      inject: [InkomenswerkOpslag],
+    },
+    {
+      provide: BijstandBeoordelen,
+      useFactory: (opslag: InkomenswerkOpslag) => new BijstandBeoordelen(opslag, () => nuAlsTijdstip()),
+      inject: [InkomenswerkOpslag],
+    },
+    {
+      provide: BijstandBerekenen,
+      useFactory: (opslag: InkomenswerkOpslag) => new BijstandBerekenen(opslag, () => nuAlsTijdstip()),
       inject: [InkomenswerkOpslag],
     },
     {

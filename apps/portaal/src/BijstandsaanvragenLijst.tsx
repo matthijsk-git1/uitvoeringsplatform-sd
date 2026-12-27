@@ -4,6 +4,7 @@ import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { useEffect, useState } from 'react';
 import { type EigenBijstandsaanvraag, haalBijstandsformulier, haalEigenBijstandsaanvragen } from './bff';
+import { beslissingUiterlijk } from './BijstandsaanvraagScherm';
 import { datum } from './opmaak';
 
 // Het deel "Bijzondere bijstand" op Mijn zaken (R-060 van inkomen). Een eigen verzoek naast de andere domeinen: valt het ene uit, dan blijft het andere
@@ -54,7 +55,7 @@ export function BijstandsaanvragenLijst() {
                 <dt>Zaaknummer</dt>
                 <dd>{a.zaaknummer}</dd>
                 <dt>Beslissing uiterlijk op</dt>
-                <dd>{datum(a.beslissing.einddatum)}</dd>
+                <dd>{beslissingUiterlijk(a.beslissing)}</dd>
               </dl>
             </li>
           ))}

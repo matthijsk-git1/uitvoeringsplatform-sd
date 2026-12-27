@@ -5,6 +5,7 @@ import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { BsnBestaatAl, type Personenopslag } from '../../personen/application/personenopslag.js';
 import type { Koppelgrond } from '../../personen/domain/koppelen.js';
 import type { Mediatype } from '../../documentinhoud/domain/inhoud.js';
+import type { Aanvulling } from '../domain/aanvulling.js';
 import type { Inkomensdocumentsoort } from '../domain/document.js';
 import type { Inkomensfeit } from '../domain/inkomensfeit.js';
 import type { Parameterrij } from '../domain/parameters.js';
@@ -41,7 +42,7 @@ export interface Inkomensaanvraag extends Omit<NieuweInkomensaanvraag, 'inzendin
 /** Wie een feit of rekeningnummer vastlegde: het interne ID, en of dat de inwoner zelf was. */
 export interface Vastlegging {
   readonly aanvraag: string;
-  readonly herkomst: 'inwoner';
+  readonly herkomst: 'inwoner' | 'medewerker';
   readonly door: string;
   /** ISO-tijdstip. */
   readonly op: string;
@@ -64,7 +65,13 @@ export interface Inkomensdocument {
   readonly toegevoegdOp: string;
 }
 
-export interface Inkomensopslag {
+/** Voor de beslistermijn: waar de gemeente om vroeg, en wat er binnenkwam (R-061). */
+export interface Aanvullingenlezer {
+  /** Per aanvraag waarbij om aanvulling is gevraagd. */
+  aanvullingen(aanvragen: readonly string[]): Promise<ReadonlyMap<string, Aanvulling>>;
+}
+
+export interface Inkomensopslag extends Aanvullingenlezer {
   readonly personen: Personenopslag;
   /** Het team waar een aanvraag terechtkomt, of undefined als de gemeente het domein niet gebruikt. */
   inkomensteam(): Promise<string | undefined>;

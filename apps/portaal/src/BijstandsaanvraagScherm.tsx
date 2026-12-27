@@ -2,16 +2,15 @@ import { Link } from '@nl-design-system-candidate/link-react/css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
 import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { toonBedrag } from './bedrag';
 import { BestandVersturen } from './BestandVersturen';
 import {
   type Bijstandsaanvraag,
-  type Bijstandsbericht,
   type Bijstandsdocument,
   haalBijstandsaanvraag,
   type Leefvorm,
-  voegBesluitVanDeRaadToe,
+  voegBijstandsdocumentToe,
 } from './bff';
 import { dagVan, datum, maand } from './opmaak';
 import { Schermkop } from './Schermkop';
@@ -44,6 +43,15 @@ export function BijstandsaanvraagScherm({ id }: { id: string }) {
     );
   }, [id]);
 
+  /** Na een stuk waar de gemeente om vroeg: wat er nog ontbreekt en de termijn. Lukt het niet, dan blijft staan wat er stond. */
+  const ververs = () =>
+    haalBijstandsaanvraag(id).then(
+      (aanvraag) => {
+        if (aanvraag !== undefined) zetStand({ soort: 'geladen', aanvraag });
+      },
+      () => undefined,
+    );
+
   return (
     <>
       <Paragraph>
@@ -63,12 +71,20 @@ export function BijstandsaanvraagScherm({ id }: { id: string }) {
           De aanvraag kon niet worden opgehaald. Probeer het later opnieuw.
         </Mededeling>
       )}
-      {stand.soort === 'geladen' && <Aanvraag aanvraag={stand.aanvraag} />}
+      {stand.soort === 'geladen' && <Aanvraag aanvraag={stand.aanvraag} ververs={ververs} />}
     </>
   );
 }
 
-function Aanvraag({ aanvraag }: { aanvraag: Bijstandsaanvraag }) {
+/** Zolang de gemeente op stukken wacht, staat de termijn stil en is de laatste dag nog niet bekend (R-061). */
+export const beslissingUiterlijk = ({ einddatum, staatStil }: Bijstandsaanvraag['beslissing']): string =>
+  staatStil ? 'nog niet bekend, de gemeente wacht op uw stukken' : datum(einddatum);
+
+function Aanvraag({ aanvraag, ververs }: { aanvraag: Bijstandsaanvraag; ververs: () => Promise<void> }) {
+  const { aanvulling } = aanvraag;
+  const extra = (aanvulling?.stukken ?? []).flatMap(({ soort, uitleg }) =>
+    soort === 'besluit van de Raad' ? [] : { soort, uitleg },
+  );
   return (
     <>
       <Schermkop titel="Bijzondere bijstand" zaaknummer={aanvraag.zaaknummer} />
@@ -80,12 +96,27 @@ function Aanvraag({ aanvraag }: { aanvraag: Bijstandsaanvraag }) {
         <dt>Ontvangen op</dt>
         <dd>{datum(aanvraag.datumVanOntvangst)}</dd>
         <dt>Beslissing uiterlijk op</dt>
-        <dd>{datum(aanvraag.beslissing.einddatum)}</dd>
+        <dd>{beslissingUiterlijk(aanvraag.beslissing)}</dd>
         <dt>Berichten via dit portaal</dt>
         <dd>{aanvraag.instemmingPortaal ? 'ja' : 'nee'}</dd>
       </dl>
       {!aanvraag.instemmingPortaal && <Paragraph>U krijgt het besluit per post, niet via dit portaal.</Paragraph>}
-      <BesluitVanDeRaad aanvraag={aanvraag.id} documenten={aanvraag.documenten} />
+      {aanvulling !== null && <GevraagdeStukken {...aanvulling} />}
+      <BesluitVanDeRaad
+        aanvraag={aanvraag.id}
+        documenten={aanvraag.documenten}
+        naToevoegen={aanvulling === null ? undefined : ververs}
+      />
+      {extra.map(({ soort, uitleg }) => (
+        <GevraagdStuk
+          key={soort}
+          aanvraag={aanvraag.id}
+          soort={soort}
+          uitleg={uitleg}
+          documenten={aanvraag.documenten}
+          naToevoegen={ververs}
+        />
+      ))}
       <Vervolg {...aanvraag} />
       <Kaart titel="Wat u heeft ingevuld">
         <dl className="uitvoeringsplatform-gegevens">
@@ -108,7 +139,13 @@ function Aanvraag({ aanvraag }: { aanvraag: Bijstandsaanvraag }) {
 }
 
 /** Wat er nu gebeurt (R-061 en R-062). De teksten komen uit de API; het portaal verzint ze niet. */
-export function Vervolg({ beslissing, behandeling }: Pick<Bijstandsaanvraag, 'beslissing' | 'behandeling'>) {
+export function Vervolg({
+  beslissing,
+  behandeling,
+}: {
+  beslissing: { uitleg: string };
+  behandeling: { uitleg: string } | null;
+}) {
   return (
     <Kaart titel="Wat gebeurt er nu?">
       <Paragraph>{beslissing.uitleg}</Paragraph>
@@ -117,64 +154,126 @@ export function Vervolg({ beslissing, behandeling }: Pick<Bijstandsaanvraag, 'be
   );
 }
 
-/** Het besluit van de Raad voor Rechtsbijstand: meteen na het aanvragen of later, en meer dan een keer als het eerste niet leesbaar was (R-060). */
-export function BesluitVanDeRaad({
-  aanvraag,
-  documenten,
-}: {
-  aanvraag: string;
-  documenten: readonly Bijstandsdocument[];
-}) {
-  const [toegevoegd, zetToegevoegd] = useState(documenten);
+/** Waar de gemeente om vroeg, en wat er al is (R-063). Een stuk kan ook per post of aan de balie zijn gekomen. */
+function GevraagdeStukken({ uiterlijk, stukken }: NonNullable<Bijstandsaanvraag['aanvulling']>) {
+  const compleet = stukken.every(({ ontvangenOp }) => ontvangenOp !== null);
   return (
-    <Kaart titel="Besluit van de Raad voor Rechtsbijstand">
-      {toegevoegd.length === 0 ? (
-        <Paragraph>
-          De gemeente heeft het besluit nodig waarin staat hoe hoog uw eigen bijdrage is. Heeft u het nog niet? Dan kunt
-          u het later hier toevoegen. Uw aanvraag is al ontvangen.
-        </Paragraph>
-      ) : (
-        <ul className="uitvoeringsplatform-linklijst">
-          {toegevoegd.map(({ id, toegevoegdOp }) => (
-            <li key={id}>Uw besluit is ontvangen op {dagVan(toegevoegdOp)}.</li>
-          ))}
-        </ul>
-      )}
-      <BestandVersturen
-        id="besluit-van-de-raad"
-        label={
-          toegevoegd.length === 0
-            ? 'Kies het besluit'
-            : 'Kies een ander bestand, bijvoorbeeld als het eerste niet goed leesbaar was'
-        }
-        uitleg="Staat er een omschrijving van uw rechtszaak in? Die mag u onleesbaar maken."
-        knop="Besluit versturen"
-        wat="bestand"
-        waar="Uw aanvraag"
-        gelukt="Uw besluit is verstuurd."
-        verstuur={async (bestand, inzending) => {
-          const document = await voegBesluitVanDeRaadToe(aanvraag, bestand, inzending);
-          zetToegevoegd((eerder) => [...eerder.filter(({ id }) => id !== document.id), document]);
-        }}
-      />
+    <Kaart titel="De gemeente vraagt om stukken">
+      <Paragraph>
+        {compleet
+          ? 'De gemeente heeft alles ontvangen waar zij om vroeg.'
+          : `De gemeente heeft deze stukken nodig om te beslissen. U kunt ze hieronder sturen, tot en met ${datum(uiterlijk)}.`}
+      </Paragraph>
+      <dl className="uitvoeringsplatform-gegevens">
+        {stukken.map(({ soort, ontvangenOp }) => (
+          <Fragment key={soort}>
+            <dt>{STUK[soort].naam}</dt>
+            <dd>{ontvangenOp === null ? 'nog niet ontvangen' : `ontvangen op ${datum(ontvangenOp)}`}</dd>
+          </Fragment>
+        ))}
+      </dl>
     </Kaart>
   );
 }
 
-/** De ontvangstbevestiging als bericht (R-060): de datums blijven zoals ze toen golden. */
-export function BijstandsberichtInhoud({ bericht }: { bericht: Bijstandsbericht }) {
+type Documentsoort = Bijstandsdocument['soort'];
+interface Stuktekst {
+  /** Als kop. */
+  naam: string;
+  /** Hoe het in een zin heet: "Uw besluit is verstuurd." */
+  kort: string;
+  /** Bij het veld: "Kies het besluit". */
+  kies: string;
+  knop: string;
+  veld: string;
+}
+const STUK: Readonly<Record<Documentsoort, Stuktekst>> = {
+  'besluit van de Raad': {
+    naam: 'Besluit van de Raad voor Rechtsbijstand',
+    kort: 'Uw besluit',
+    kies: 'Kies het besluit',
+    knop: 'Besluit versturen',
+    veld: 'besluit-van-de-raad',
+  },
+  'bewijs van inkomen': {
+    naam: 'Bewijs van uw inkomen',
+    kort: 'Uw bewijs van inkomen',
+    kies: 'Kies het bewijs van uw inkomen',
+    knop: 'Bewijs van inkomen versturen',
+    veld: 'bewijs-van-inkomen',
+  },
+  'nota van de advocaat': {
+    naam: 'Nota van uw advocaat',
+    kort: 'De nota',
+    kies: 'Kies de nota van uw advocaat',
+    knop: 'Nota versturen',
+    veld: 'nota-van-de-advocaat',
+  },
+};
+
+interface Stukken {
+  aanvraag: string;
+  /** Alles bij de aanvraag; elk stuk toont alleen zijn eigen soort. */
+  documenten: readonly Bijstandsdocument[];
+  naToevoegen?: (() => Promise<void>) | undefined;
+}
+
+/** Het besluit van de Raad voor Rechtsbijstand: meteen na het aanvragen of later, en meer dan een keer als het eerste niet leesbaar was (R-060). */
+export function BesluitVanDeRaad(stukken: Stukken) {
   return (
-    <>
-      <dl className="uitvoeringsplatform-gegevens">
-        <dt>Ontvangen op</dt>
-        <dd>{datum(bericht.inhoud.datumVanOntvangst)}</dd>
-        <dt>Beslissing uiterlijk op</dt>
-        <dd>{datum(bericht.inhoud.beslissing.einddatum)}</dd>
-      </dl>
-      <Vervolg {...bericht.inhoud} />
-      <Paragraph>
-        <Link href={`/bijstand/aanvragen/${encodeURIComponent(bericht.aanvraag)}`}>Bekijk uw aanvraag</Link>
-      </Paragraph>
-    </>
+    <Stuk
+      {...stukken}
+      soort="besluit van de Raad"
+      nogNiets="De gemeente heeft het besluit nodig waarin staat hoe hoog uw eigen bijdrage is. Heeft u het nog niet? Dan kunt u het later hier toevoegen. Uw aanvraag is al ontvangen."
+      bijHetVeld="Staat er een omschrijving van uw rechtszaak in? Die mag u onleesbaar maken."
+    />
+  );
+}
+
+/** Een ander stuk, alleen als de gemeente erom vroeg (R-063). De uitleg komt uit de API. */
+function GevraagdStuk({ uitleg, ...stuk }: Stukken & { soort: Documentsoort; uitleg: string }) {
+  return <Stuk {...stuk} nogNiets={uitleg} />;
+}
+
+function Stuk({
+  aanvraag,
+  documenten,
+  naToevoegen,
+  soort,
+  nogNiets,
+  bijHetVeld,
+}: Stukken & { soort: Documentsoort; nogNiets: string; bijHetVeld?: string }) {
+  const [toegevoegd, zetToegevoegd] = useState(() => documenten.filter((d) => d.soort === soort));
+  const { naam, kort, kies, knop, veld } = STUK[soort];
+  return (
+    <Kaart titel={naam}>
+      {toegevoegd.length === 0 ? (
+        <Paragraph>{nogNiets}</Paragraph>
+      ) : (
+        <ul className="uitvoeringsplatform-linklijst">
+          {toegevoegd.map(({ id, toegevoegdOp }) => (
+            <li key={id}>
+              {kort} is ontvangen op {dagVan(toegevoegdOp)}.
+            </li>
+          ))}
+        </ul>
+      )}
+      <BestandVersturen
+        id={veld}
+        label={
+          toegevoegd.length === 0 ? kies : 'Kies een ander bestand, bijvoorbeeld als het eerste niet goed leesbaar was'
+        }
+        {...(bijHetVeld === undefined ? {} : { uitleg: bijHetVeld })}
+        knop={knop}
+        wat="bestand"
+        waar="Uw aanvraag"
+        gelukt={`${kort} is verstuurd.`}
+        verstuur={async (bestand, inzending) => {
+          const document = await voegBijstandsdocumentToe(aanvraag, soort, bestand, inzending);
+          zetToegevoegd((eerder) => [...eerder.filter(({ id }) => id !== document.id), document]);
+          await naToevoegen?.();
+        }}
+      />
+    </Kaart>
   );
 }

@@ -1,9 +1,10 @@
 import type { Doel } from '../../autorisatie/domain/doel.js';
+import { dagInNederland } from '../../kalender/domain/dag-in-nederland.js';
 import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { zakenZonderEmail } from '../../kennisgeving/domain/kennisgeving.js';
 import { opNaamDanId } from '../../volgorde.js';
 import type { Zaakverwijzing } from '../../zaakverwijzing.js';
-import { bepaalBeslistermijn } from '../domain/beslistermijn.js';
+import { type Aanvulling, type Beslissing, beslissingOver } from '../domain/aanvulling.js';
 import { type Inkomensstand, opBeslisdatum, standVan, toetsToewijzing, type Toewijsfout } from '../domain/toewijzen.js';
 import { InkomensaanvraagNietGevonden } from './aanvrager.js';
 import { werkOnderLock } from './eigen-aanvraag.js';
@@ -42,7 +43,7 @@ export interface InkomensteamRegel {
   /** Het zaaknummer (R-051 van wmo-melding). */
   readonly zaaknummer: string;
   readonly datumVanOntvangst: Kalenderdatum;
-  readonly beslissing: { readonly einddatum: Kalenderdatum; readonly uitleg: string };
+  readonly beslissing: Beslissing;
   readonly stand: Inkomensstand;
   /** Intern ID van de inkomensconsulent, of null. */
   readonly consulent: string | null;
@@ -74,13 +75,16 @@ export interface Toewijsverzoek {
   readonly toelichting?: string | undefined;
 }
 
-function regelVan({ id, zaaknummer, datumVanOntvangst, toewijzing }: AanvraagMetToewijzing): InkomensteamRegel {
-  const { einddatum, uitleg } = bepaalBeslistermijn(datumVanOntvangst);
+function regelVan(
+  { id, zaaknummer, datumVanOntvangst, toewijzing }: AanvraagMetToewijzing,
+  aanvulling: Aanvulling | undefined,
+  vandaag: Kalenderdatum,
+): InkomensteamRegel {
   return {
     id,
     zaaknummer,
     datumVanOntvangst,
-    beslissing: { einddatum, uitleg },
+    beslissing: beslissingOver(datumVanOntvangst, aanvulling, vandaag),
     stand: standVan(toewijzing),
     consulent: toewijzing?.consulent ?? null,
   };
@@ -101,6 +105,8 @@ export class InkomenswerkVerdelen {
       const ids = teams.map((t) => t.id);
       const consulenten = [...(await opslag.consulentenVan(ids))].sort(opNaamDanId);
       const aanvragen = await opslag.aanvragenInTeams(ids);
+      const aanvullingen = await opslag.aanvullingen(aanvragen.map((a) => a.id));
+      const vandaag = dagInNederland(this.nu());
       const teamVan = new Map(aanvragen.map((a) => [a.id, a.team]));
       const zonderEmail = zakenZonderEmail(await opslag.openKennisgevingen(ids), this.nu());
       const uit = teams.map(({ id, naam }): InkomensteamMetWerk => ({
@@ -109,7 +115,7 @@ export class InkomenswerkVerdelen {
         consulenten: consulenten.filter((c) => c.team === id).map((c) => ({ id: c.id, naam: c.naam })),
         aanvragen: aanvragen
           .filter((a) => a.team === id)
-          .map(regelVan)
+          .map((a) => regelVan(a, aanvullingen.get(a.id), vandaag))
           .sort(opBeslisdatum),
         emailNietVerstuurd: zonderEmail.filter((zaak) => teamVan.get(zaak.id) === id),
       }));

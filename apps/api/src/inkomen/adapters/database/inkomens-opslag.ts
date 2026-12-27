@@ -10,29 +10,31 @@ import { InzendingBestaatAl } from '../../../inzending/inzending.js';
 import { kalenderdatum } from '../../../kalender/domain/kalenderdatum.js';
 import { isDubbelBsn, personenopslagIn } from '../../../personen/adapters/database/personen-opslag.js';
 import { BsnBestaatAl } from '../../../personen/application/personenopslag.js';
-import { datumVoorDeMail, type Inkomensbericht, INKOMENSBERICHTSOORTEN } from '../../application/inkomensbericht.js';
+import {
+  type Berichtinhoud,
+  datumVoorDeMail,
+  type Inkomensbericht,
+  INKOMENSBERICHTSOORTEN,
+  type NieuwInkomensbericht,
+} from '../../application/inkomensbericht.js';
 import type {
   Inkomensaanvraag,
   Inkomensdocument,
   Inkomensopslag,
   Inkomenstransacties,
+  Vastlegging,
 } from '../../application/inkomensopslag.js';
 import { type Centen, centen } from '../../domain/centen.js';
 import { INKOMENSDOCUMENTSOORTEN } from '../../domain/document.js';
-import type { Feitwaarde, Inkomensfeit } from '../../domain/inkomensfeit.js';
+import type { Feitwaarde, Inkomensfeit, VastgelegdFeit } from '../../domain/inkomensfeit.js';
 import { leesRekeningnummer } from '../../domain/rekeningnummer.js';
 import { LEEFVORMEN, REDENEN_BUITEN_DE_ROUTE } from '../../domain/route.js';
+import { leesAanvullingen } from './aanvulling-opslag.js';
 import { leesParameters } from './parameters.js';
+import { uitLijst } from './uit-lijst.js';
 
-// De tabellen van Inkomen (migraties 0089 tot en met 0091; ADR-0047, ADR-0050) in één transactie per gemeente, met de rol inkomen_<gemeente>. Alleen lezen en
+// De tabellen van Inkomen (migraties 0089 tot en met 0091 en 0095; ADR-0047, ADR-0050) in één transactie per gemeente, met de rol inkomen_<gemeente>. Alleen lezen en
 // toevoegen. De personen gaan via hun eigen poort.
-
-/** De waarde uit de vaste lijst; de database bewaakt dezelfde lijst met een check. */
-export function uitLijst<T extends string>(lijst: readonly T[], waarde: string | null): T {
-  const gevonden = lijst.find((w) => w === waarde);
-  if (gevonden === undefined) throw new Error('Onbekende waarde in een tabel van Inkomen');
-  return gevonden;
-}
 
 const bedragUit = (waarde: number | null): Centen => {
   if (waarde === null) throw new Error('Bij een feit van Inkomen ontbreekt een bedrag');
@@ -114,11 +116,24 @@ const berichtUit = (rij: Awaited<ReturnType<ReturnType<typeof berichten>['execut
   id: rij.id,
   aanvraag: rij.aanvraag,
   persoon: rij.persoon,
-  soort: uitLijst(INKOMENSBERICHTSOORTEN, rij.soort),
-  // Precies wat `voegBerichtToe` schreef; de rol van Inkomen kan het niet wijzigen.
-  inhoud: rij.inhoud as Inkomensbericht['inhoud'],
+  // Soort en inhoud precies zoals `schrijfBericht` ze schreef; de rol van Inkomen kan ze niet wijzigen.
+  ...({ soort: uitLijst(INKOMENSBERICHTSOORTEN, rij.soort), inhoud: rij.inhoud } as Berichtinhoud),
   toegankelijkOp: rij.toegankelijk_op.toISOString(),
 });
+
+export async function schrijfBericht(trx: Transaction<Schema>, b: NieuwInkomensbericht): Promise<void> {
+  await trx
+    .insertInto('inkomensbericht')
+    .values({
+      id: b.id,
+      aanvraag: b.aanvraag,
+      soort: b.soort,
+      inhoud: JSON.stringify(b.inhoud),
+      datum: datumVoorDeMail(b),
+      toegankelijk_op: b.toegankelijkOp,
+    })
+    .execute();
+}
 
 /** De kolommen die per soort feit verschillen. */
 const kolommenVan = (waarde: Feitwaarde) => ({
@@ -126,6 +141,7 @@ const kolommenVan = (waarde: Feitwaarde) => ({
   bedrag: waarde.soort === 'leefvorm' ? null : waarde.bedrag,
   getoonde_grens: waarde.soort === 'vermogen' ? waarde.getoondeGrens : null,
   leefvorm: waarde.soort === 'leefvorm' ? waarde.leefvorm : null,
+  over_drie_maanden: waarde.soort === 'inkomen' && waarde.overDrieMaanden === true,
 });
 
 function waardeUit(rij: {
@@ -133,11 +149,17 @@ function waardeUit(rij: {
   bedrag: number | null;
   getoonde_grens: number | null;
   leefvorm: string | null;
+  over_drie_maanden: boolean;
 }): Feitwaarde {
   switch (rij.soort) {
     case 'eigen bijdrage':
-    case 'inkomen':
       return { soort: rij.soort, bedrag: bedragUit(rij.bedrag) };
+    case 'inkomen':
+      return {
+        soort: rij.soort,
+        bedrag: bedragUit(rij.bedrag),
+        ...(rij.over_drie_maanden && { overDrieMaanden: true }),
+      };
     case 'vermogen':
       return {
         soort: rij.soort,
@@ -151,10 +173,34 @@ function waardeUit(rij: {
   }
 }
 
-export async function leesFeiten(trx: Transaction<Schema>, aanvraag: string): Promise<readonly Inkomensfeit[]> {
+export async function schrijfFeiten(
+  trx: Transaction<Schema>,
+  v: Vastlegging,
+  feiten: readonly Inkomensfeit[],
+): Promise<void> {
+  await trx
+    .insertInto('inkomensfeit')
+    .values(
+      feiten.map((feit) => ({
+        aanvraag: v.aanvraag,
+        volgnummer: feit.volgnummer,
+        ...kolommenVan(feit),
+        geldt_vanaf: feit.geldtVanaf,
+        bekend_op: feit.bekendOp,
+        vervangt: feit.vervangt,
+        herkomst: v.herkomst,
+        vastgelegd_door: v.door,
+        vastgelegd_op: v.op,
+      })),
+    )
+    .execute();
+}
+
+/** Op volgorde van vastleggen, met van wie elk feit komt. */
+export async function leesFeiten(trx: Transaction<Schema>, aanvraag: string): Promise<readonly VastgelegdFeit[]> {
   const rijen = await trx
     .selectFrom('inkomensfeit')
-    .select(['volgnummer', 'soort', 'bedrag', 'getoonde_grens', 'leefvorm', 'geldt_vanaf', 'bekend_op', 'vervangt'])
+    .selectAll()
     .where('aanvraag', '=', aanvraag)
     .orderBy('volgnummer')
     .execute();
@@ -164,6 +210,8 @@ export async function leesFeiten(trx: Transaction<Schema>, aanvraag: string): Pr
     geldtVanaf: kalenderdatum(rij.geldt_vanaf),
     bekendOp: kalenderdatum(rij.bekend_op),
     vervangt: rij.vervangt,
+    herkomst: uitLijst(['inwoner', 'medewerker'], rij.herkomst),
+    vastgelegdOp: rij.vastgelegd_op.toISOString(),
   }));
 }
 
@@ -202,24 +250,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Inkomensopsla
         .executeTakeFirstOrThrow();
       return zaaknummer;
     },
-    voegFeitenToe: async (v, feiten) => {
-      await trx
-        .insertInto('inkomensfeit')
-        .values(
-          feiten.map((feit) => ({
-            aanvraag: v.aanvraag,
-            volgnummer: feit.volgnummer,
-            ...kolommenVan(feit),
-            geldt_vanaf: feit.geldtVanaf,
-            bekend_op: feit.bekendOp,
-            vervangt: feit.vervangt,
-            herkomst: v.herkomst,
-            vastgelegd_door: v.door,
-            vastgelegd_op: v.op,
-          })),
-        )
-        .execute();
-    },
+    voegFeitenToe: (v, feiten) => schrijfFeiten(trx, v, feiten),
     voegRekeningnummerToe: async (v, volgnummer, rekeningnummer) => {
       await trx
         .insertInto('inkomensrekening')
@@ -287,19 +318,8 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Inkomensopsla
       const rij = await documenten(trx).where('inzending', '=', inzending).executeTakeFirst();
       return rij && documentUit(rij);
     },
-    voegBerichtToe: async (b) => {
-      await trx
-        .insertInto('inkomensbericht')
-        .values({
-          id: b.id,
-          aanvraag: b.aanvraag,
-          soort: b.soort,
-          inhoud: JSON.stringify(b.inhoud),
-          datum: datumVoorDeMail(b),
-          toegankelijk_op: b.toegankelijkOp,
-        })
-        .execute();
-    },
+    aanvullingen: (aanvragen) => leesAanvullingen(trx, aanvragen),
+    voegBerichtToe: (bericht) => schrijfBericht(trx, bericht),
     bericht: async (id) => {
       const rij = await berichten(trx).where('b.id', '=', id).executeTakeFirst();
       return rij && berichtUit(rij);

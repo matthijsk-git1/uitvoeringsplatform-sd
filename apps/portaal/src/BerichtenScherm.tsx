@@ -17,7 +17,7 @@ import {
   type VoorkeurVanDeApi,
   type WmoBericht,
 } from './bff';
-import { BijstandsberichtInhoud } from './BijstandsaanvraagScherm';
+import { BIJSTANDSBERICHT, BijstandsberichtInhoud } from './BijstandsberichtInhoud';
 import { Intrekkingsbevestiging } from './Intrekkingsbevestiging';
 import { JEUGDBERICHT, JeugdberichtInhoud } from './JeugdberichtInhoud';
 import { dagVan, datum } from './opmaak';
@@ -42,13 +42,13 @@ const TITEL: Record<WmoBericht['soort'], string> = {
 };
 function titelInDeLijst(b: BerichtInDeLijst): string {
   if (b.domein === 'jeugd') return JEUGDBERICHT[b.soort].inDeLijst;
-  if (b.domein === 'inkomen') return 'Ontvangstbevestiging van uw aanvraag voor bijzondere bijstand';
+  if (b.domein === 'inkomen') return BIJSTANDSBERICHT[b.soort].inDeLijst;
   return TITEL[b.soort];
 }
 /** Als kop van het bericht: met spaties, zodat het op een smal scherm kan afbreken. */
 function kopVan(bericht: Bericht): string {
   if (bericht.domein === 'jeugd') return JEUGDBERICHT[bericht.soort].kop;
-  if (bericht.domein === 'inkomen') return 'Uw aanvraag voor bijzondere bijstand is ontvangen';
+  if (bericht.domein === 'inkomen') return BIJSTANDSBERICHT[bericht.soort].kop;
   switch (bericht.soort) {
     case 'ontvangstbevestiging':
       return 'Uw melding is ontvangen';

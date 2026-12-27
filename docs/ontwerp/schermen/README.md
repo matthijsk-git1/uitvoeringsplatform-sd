@@ -1580,6 +1580,16 @@ Laptop:
 
 ![Mijn zaken, Een aanvraag voor bijzondere bijstand, en een link om er een te doen (R-060) (laptop)](portaal/mijn-zaken--met-bijzondere-bijstand--laptop.png)
 
+#### De gemeente wacht op stukken: de laatste dag om te beslissen is nog niet bekend (R-061)
+
+Telefoon:
+
+![Mijn zaken, De gemeente wacht op stukken: de laatste dag om te beslissen is nog niet bekend (R-061) (telefoon)](portaal/mijn-zaken--bijzondere-bijstand-wacht-op-stukken--telefoon.png)
+
+Laptop:
+
+![Mijn zaken, De gemeente wacht op stukken: de laatste dag om te beslissen is nog niet bekend (R-061) (laptop)](portaal/mijn-zaken--bijzondere-bijstand-wacht-op-stukken--laptop.png)
+
 #### De aanvragen voor bijzondere bijstand konden niet worden opgehaald; de meldingen staan er wel
 
 Telefoon:
@@ -2274,15 +2284,15 @@ Laptop:
 
 ![Berichten, Berichten van de Wmo en van Jeugd in één lijst, zonder naam van het kind (laptop)](portaal/berichten--twee-domeinen--laptop.png)
 
-#### Ook een bericht over bijzondere bijstand (R-060 van inkomen)
+#### Ook berichten over bijzondere bijstand (R-060 en R-063 van inkomen)
 
 Telefoon:
 
-![Berichten, Ook een bericht over bijzondere bijstand (R-060 van inkomen) (telefoon)](portaal/berichten--drie-domeinen--telefoon.png)
+![Berichten, Ook berichten over bijzondere bijstand (R-060 en R-063 van inkomen) (telefoon)](portaal/berichten--drie-domeinen--telefoon.png)
 
 Laptop:
 
-![Berichten, Ook een bericht over bijzondere bijstand (R-060 van inkomen) (laptop)](portaal/berichten--drie-domeinen--laptop.png)
+![Berichten, Ook berichten over bijzondere bijstand (R-060 en R-063 van inkomen) (laptop)](portaal/berichten--drie-domeinen--laptop.png)
 
 #### Nog geen berichten
 
@@ -2486,6 +2496,16 @@ Laptop:
 
 ![Bericht, De ontvangstbevestiging van een aanvraag voor bijzondere bijstand (R-060 van inkomen) (laptop)](portaal/bericht--bijstand-ontvangstbevestiging--laptop.png)
 
+#### De gemeente vraagt om stukken voor een aanvraag voor bijzondere bijstand (R-063 van inkomen)
+
+Telefoon:
+
+![Bericht, De gemeente vraagt om stukken voor een aanvraag voor bijzondere bijstand (R-063 van inkomen) (telefoon)](portaal/bericht--bijstand-aanvulling-gevraagd--telefoon.png)
+
+Laptop:
+
+![Bericht, De gemeente vraagt om stukken voor een aanvraag voor bijzondere bijstand (R-063 van inkomen) (laptop)](portaal/bericht--bijstand-aanvulling-gevraagd--laptop.png)
+
 #### Niet gevonden, of niet van u (404)
 
 Telefoon:
@@ -2659,6 +2679,26 @@ Telefoon:
 Laptop:
 
 ![Aanvraag voor bijzondere bijstand, Buiten de route en zonder berichten via het portaal: een medewerker behandelt haar (R-062) (laptop)](portaal/bijstandsaanvraag--bij-medewerker--laptop.png)
+
+#### De gemeente vroeg om twee stukken en wacht: de laatste dag om te beslissen is nog niet bekend (R-063)
+
+Telefoon:
+
+![Aanvraag voor bijzondere bijstand, De gemeente vroeg om twee stukken en wacht: de laatste dag om te beslissen is nog niet bekend (R-063) (telefoon)](portaal/bijstandsaanvraag--stukken-gevraagd--telefoon.png)
+
+Laptop:
+
+![Aanvraag voor bijzondere bijstand, De gemeente vroeg om twee stukken en wacht: de laatste dag om te beslissen is nog niet bekend (R-063) (laptop)](portaal/bijstandsaanvraag--stukken-gevraagd--laptop.png)
+
+#### Alles waar de gemeente om vroeg is binnen, en de dagen van het wachten zitten in de termijn (R-061)
+
+Telefoon:
+
+![Aanvraag voor bijzondere bijstand, Alles waar de gemeente om vroeg is binnen, en de dagen van het wachten zitten in de termijn (R-061) (telefoon)](portaal/bijstandsaanvraag--stukken-ontvangen--telefoon.png)
+
+Laptop:
+
+![Aanvraag voor bijzondere bijstand, Alles waar de gemeente om vroeg is binnen, en de dagen van het wachten zitten in de termijn (R-061) (laptop)](portaal/bijstandsaanvraag--stukken-ontvangen--laptop.png)
 
 #### De inwoner heeft het besluit van de Raad net verstuurd
 

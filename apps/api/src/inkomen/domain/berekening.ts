@@ -105,7 +105,8 @@ export function berekenBijstand(
   return { draagkrachtNogOver, ...regels.bijstand({ noodzakelijkeKosten, draagkrachtNogOver }) };
 }
 
-function regelsMetNaam(naam: string, versies: readonly Rekenregels[]): Rekenregels {
+/** De regels die bij een bewaarde berekening staan; bestaan ze niet meer, dan is dat een fout. */
+export function regelsMetNaam(naam: string, versies: readonly Rekenregels[] = REKENREGELS): Rekenregels {
   const regels = versies.find((v) => naamVan(v) === naam);
   if (regels === undefined) throw new Error(`Onbekende rekenregels: ${JSON.stringify(naam)}`);
   return regels;

@@ -125,7 +125,29 @@ insert into inkomensfeit (aanvraag, volgnummer, soort, bedrag, getoonde_grens, l
   ('$m-IA', 1, 'inkomen', 144805, null, null, '2027-01-01', '2027-02-08', null, 'inwoner', '$m-NORA', '2027-02-08T09:15:00Z'),
   ('$m-IA', 2, 'vermogen', null, 826500, null, '2027-02-08', '2027-02-08', null, 'inwoner', '$m-NORA', '2027-02-08T09:15:00Z'),
   ('$m-IA', 3, 'leefvorm', null, null, 'met partner', '2027-02-08', '2027-02-08', null, 'inwoner', '$m-NORA', '2027-02-08T09:15:00Z'),
-  ('$m-IA', 4, 'inkomen', 150000, null, null, '2027-01-01', '2027-02-10', 1, 'medewerker', '$m-U4', '2027-02-10T09:15:00Z');
+  ('$m-IA', 4, 'inkomen', 150000, null, null, '2027-01-01', '2027-02-10', 1, 'medewerker', '$m-U4', '2027-02-10T09:15:00Z'),
+  ('$m-IA', 5, 'eigen bijdrage', 19600, null, null, '2027-02-01', '2027-02-10', null, 'medewerker', '$m-U4', '2027-02-10T09:20:00Z');
+insert into inkomensraadsbesluit (aanvraag, volgnummer, datum, kenmerk, toevoeging, verlaging) values
+  ('$m-IA', 5, '2027-02-01', '$m-RB', 'gewone toevoeging', true);
+insert into inkomensmelding (aanvraag, volgnummer, gemeld_op, reden, actor, tijdstip) values
+  ('$m-IA', 1, '2027-02-01', 'Synthetisch', '$m-U4', '2027-02-10T09:25:00Z');
+insert into inkomensaanvulling (aanvraag, stukken, gevraagd_op, uiterlijk, actor, tijdstip) values
+  ('$m-IA', '{"besluit van de Raad","bewijs van inkomen"}', '2027-02-10', '2027-02-24', '$m-U4', '2027-02-10T09:26:00Z');
+insert into inkomensontvangst (aanvraag, soort, ontvangen_op, actor, tijdstip) values
+  ('$m-IA', 'bewijs van inkomen', '2027-02-12', '$m-U4', '2027-02-12T09:00:00Z');
+insert into inkomensbeoordeling (aanvraag, versie, kosten, kosten_toelichting, noodzaak_toelichting, omstandigheden_toelichting,
+    uitzondering_toelichting, actor, tijdstip) values ('$m-IA', 1, 'ja', 'Synthetisch', '', '', '', '$m-U4', '2027-02-10T09:30:00Z');
+insert into inkomensberekening (aanvraag, volgnummer, regels, eerdere_kosten, eerdere_kosten_herkomst, uit_vermogen,
+    vrijgesteld_inkomen_tienduizendsten, inkomen_daarboven_tienduizendsten, uit_inkomen_voor_afronden, uit_inkomen, draagkracht,
+    draagkracht_nog_over, zelf_te_dragen, bijstand, drempel, drempelbedrag, actor, tijdstip) values
+  ('$m-IA', 1, '2027-01-01, uitgave 1', 0, 'Synthetisch', 0, 1737660000, 0, '0', 0, 0, 0, 0, 19600, 'erboven', 18100, '$m-U4',
+    '2027-02-10T09:35:00Z');
+insert into inkomensberekening_feit (aanvraag, berekening, feit) values ('$m-IA', 1, 2), ('$m-IA', 1, 4), ('$m-IA', 1, 5);
+-- Een berekening rust op een parameter. Is er nog geen, dan komt er een voor een dag waarop niemand aanvraagt: een parameter gaat nooit meer weg.
+insert into parameter (naam, niveau, eenheid, waarde, geldt_van, geldt_tot_en_met, bron)
+  select 'norm alleenstaande', 'landelijk', 'centen', 0, '1999-01-01', '1999-01-01', 'Proef (synthetisch)' where not exists (select 1 from parameter);
+insert into inkomensberekening_parameter (aanvraag, berekening, parameter) select '$m-IA', 1, min(id) from parameter;
+insert into inkomensberekening_andere_kosten (aanvraag, berekening, nummer, bedrag, herkomst) values ('$m-IA', 1, 1, 0, 'Synthetisch');
 insert into inkomensrekening (aanvraag, volgnummer, rekeningnummer, herkomst, vastgelegd_door, vastgelegd_op) values
   ('$m-IA', 1, 'NL91ABNA0417164300', 'inwoner', '$m-NORA', '2027-02-08T09:15:00Z');
 insert into inkomensdocument (id, aanvraag, soort, mediatype, grootte, sha256, objectsleutel, objectversie, herkomst, toegevoegd_door,
@@ -148,7 +170,12 @@ SQL
 inkomenszaak_weg_sql() { # merkteken
   local m="$1"
   echo "delete from inkomenskennisgeving where bericht = '$m-IB'; delete from inkomensbericht where aanvraag = '$m-IA';
-    delete from kennisgevingvoorkeur where id = '$m-IVK'; delete from inkomensrekening where aanvraag = '$m-IA'; delete from inkomensfeit where aanvraag = '$m-IA';
+    delete from kennisgevingvoorkeur where id = '$m-IVK'; delete from inkomensrekening where aanvraag = '$m-IA';
+    delete from inkomensberekening_andere_kosten where aanvraag = '$m-IA'; delete from inkomensberekening_parameter where aanvraag = '$m-IA';
+    delete from inkomensberekening_feit where aanvraag = '$m-IA'; delete from inkomensberekening where aanvraag = '$m-IA';
+    delete from inkomensontvangst where aanvraag = '$m-IA'; delete from inkomensaanvulling where aanvraag = '$m-IA';
+    delete from inkomensbeoordeling where aanvraag = '$m-IA'; delete from inkomensmelding where aanvraag = '$m-IA';
+    delete from inkomensraadsbesluit where aanvraag = '$m-IA'; delete from inkomensfeit where aanvraag = '$m-IA';
     delete from inkomensdocument where aanvraag = '$m-IA'; delete from inkomensoppakking where aanvraag = '$m-IA';
     delete from inkomenstoewijzing where aanvraag = '$m-IA';
     delete from inkomensaanvraag where id = '$m-IA'; delete from persoon where id = '$m-NORA';

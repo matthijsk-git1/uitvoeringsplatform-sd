@@ -54,7 +54,7 @@ beforeEach(() => {
     () => nu,
     () => String((teller += 1)),
   );
-  eigen = new EigenBijstandsaanvragen(opslag);
+  eigen = new EigenBijstandsaanvragen(opslag, () => nu);
 });
 
 /** De regels over een aanvraag of de aanvrager; het koppelen heeft eigen tests. */
@@ -213,7 +213,7 @@ describe('de eigen aanvragen (R-072)', () => {
       id: tweede.id,
       zaaknummer: tweede.zaaknummer,
       datumVanOntvangst: '2027-02-08',
-      beslissing: { einddatum: '2027-04-05', uitleg: expect.stringContaining('5 april 2027') },
+      beslissing: { einddatum: '2027-04-05', uitleg: expect.stringContaining('5 april 2027'), staatStil: false },
       behandeling: null,
       leefvorm: 'alleen',
       maandinkomen: 144_805,
@@ -223,6 +223,7 @@ describe('de eigen aanvragen (R-072)', () => {
       rekeningnummer: 'NL91ABNA0417164300',
       instemmingPortaal: true,
       documenten: [],
+      aanvulling: null,
     });
     expect(Object.keys(detail).sort()).toEqual([...EIGEN_BIJSTANDSAANVRAAG_VELDEN].sort());
     expect(audit().filter(([, handeling]) => handeling === 'raadplegen')).toHaveLength(3);

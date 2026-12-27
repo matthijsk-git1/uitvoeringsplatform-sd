@@ -10,7 +10,6 @@ import { centen } from '../domain/centen.js';
 import { InkomensaanvraagNietGevonden } from './aanvrager.js';
 import { BijstandAanvragen } from './bijstand-aanvragen.js';
 import { GeheugenInkomensopslag } from './geheugen-inkomensopslag.testhulp.js';
-import { INKOMENSBERICHTSOORTEN } from './inkomensbericht.js';
 import { Inkomensberichten } from './inkomensberichten.js';
 import { tekstBij } from './inkomenskennisgeving.js';
 
@@ -109,7 +108,10 @@ describe('de ontvangstbevestiging in het postvak (R-060)', () => {
 });
 
 describe('de mail bij een bericht van Inkomen (B-007 art. 2:10 lid 2; ADR-0050)', () => {
-  it.each(INKOMENSBERICHTSOORTEN)('%s: noemt de uiterste beslisdatum, en niet waar het over gaat', (soort) => {
+  it.each([
+    ['ontvangstbevestiging', 'De gemeente beslist uiterlijk op 5 april 2027.'],
+    ['aanvulling gevraagd', 'Termijn: U kunt de stukken sturen tot en met 5 april 2027.'],
+  ] as const)('%s: noemt de datum, en niet waar het over gaat', (soort, zin) => {
     const mail = kennisgevingsmail(
       'Vlietdorp',
       'https://portaal.example/berichten/1',
@@ -117,7 +119,7 @@ describe('de mail bij een bericht van Inkomen (B-007 art. 2:10 lid 2; ADR-0050)'
       kalenderdatum('2027-02-08'),
       'het portaal',
     );
-    expect(mail.tekst).toContain('De gemeente beslist uiterlijk op 5 april 2027.');
+    expect(mail.tekst).toContain(zin);
     expect(`${mail.onderwerp} ${mail.tekst}`).not.toMatch(/bijstand|inkomen|geld|rechts|raad|advoca|toevoeging/i);
   });
 });

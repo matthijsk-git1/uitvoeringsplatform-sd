@@ -5,8 +5,23 @@ import type { GemeenteId } from '../../../gemeente/gemeente.js';
 import type { GemeenteDatabases } from '../../../gemeente/gemeente-databases.js';
 import { personenopslagIn } from '../../../personen/adapters/database/personen-opslag.js';
 import type { Inkomenswerkopslag, Inkomenswerktransacties } from '../../application/inkomenswerkopslag.js';
+import { kalenderdatum } from '../../../kalender/domain/kalenderdatum.js';
+import { ANTWOORDEN, type Antwoord } from '../../domain/beoordeling.js';
+import { TOEVOEGINGSOORTEN } from '../../domain/raadsbesluit.js';
 import { INKOMEN_TEAMROLLEN } from '../../domain/inkomensteam.js';
-import { aanvraagUit, aanvragenVanInkomen, leesDocumenten, leesFeiten, zonderDatabasefout } from './inkomens-opslag.js';
+import {
+  aanvraagUit,
+  aanvragenVanInkomen,
+  leesDocumenten,
+  leesFeiten,
+  schrijfBericht,
+  schrijfFeiten,
+  zonderDatabasefout,
+} from './inkomens-opslag.js';
+import { uitLijst } from './uit-lijst.js';
+import { leesAanvullingen, schrijfAanvulverzoek } from './aanvulling-opslag.js';
+import { leesLaatsteBerekening, schrijfBerekening } from './berekening-opslag.js';
+import { leesParameters } from './parameters.js';
 
 // De tabellen van Inkomen voor de medewerkers (migratie 0092; R-072) in één transactie per gemeente, met de rol inkomen_<gemeente>. Alleen lezen en
 // toevoegen. Met een advisory lock per aanvraag wachten alle handelingen op elkaar.
@@ -38,6 +53,11 @@ const uitRij = (rij: Rij) => ({
     rij.toewijzing === null || rij.consulent === null
       ? null
       : { nummer: rij.toewijzing, consulent: rij.consulent, opgepakt: rij.opgepakt !== null },
+});
+
+const antwoordUit = (antwoord: string | null, toelichting: string): Antwoord => ({
+  antwoord: antwoord === null ? null : uitLijst(ANTWOORDEN, antwoord),
+  toelichting,
 });
 
 function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Inkomenswerkopslag {
@@ -116,6 +136,102 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Inkomenswerko
     },
     wieIs: (persoon) => personenopslagIn(trx).wieIs(persoon),
     feiten: (aanvraag) => leesFeiten(trx, aanvraag),
+    voegFeitToe: (vastlegging, feit) => schrijfFeiten(trx, vastlegging, [feit]),
+    raadsbesluiten: async (aanvraag) => {
+      const rijen = await trx.selectFrom('inkomensraadsbesluit').selectAll().where('aanvraag', '=', aanvraag).execute();
+      return new Map(
+        rijen.map((r) => [
+          r.volgnummer,
+          {
+            datum: kalenderdatum(r.datum),
+            kenmerk: r.kenmerk,
+            soort: uitLijst(TOEVOEGINGSOORTEN, r.toevoeging),
+            verlaging: r.verlaging,
+            ontvangenDoorAdvocaat: r.ontvangen_door_advocaat === null ? null : kalenderdatum(r.ontvangen_door_advocaat),
+          },
+        ]),
+      );
+    },
+    voegRaadsbesluitToe: async (aanvraag, volgnummer, besluit) => {
+      await trx
+        .insertInto('inkomensraadsbesluit')
+        .values({
+          aanvraag,
+          volgnummer,
+          datum: besluit.datum,
+          kenmerk: besluit.kenmerk,
+          toevoeging: besluit.soort,
+          verlaging: besluit.verlaging,
+          ontvangen_door_advocaat: besluit.ontvangenDoorAdvocaat,
+        })
+        .execute();
+    },
+    melding: async (aanvraag) => {
+      const rij = await trx
+        .selectFrom('inkomensmelding')
+        .select(['volgnummer', 'gemeld_op', 'reden'])
+        .where('aanvraag', '=', aanvraag)
+        .orderBy('volgnummer', 'desc')
+        .limit(1)
+        .executeTakeFirst();
+      return rij && { volgnummer: rij.volgnummer, gemeldOp: kalenderdatum(rij.gemeld_op), reden: rij.reden };
+    },
+    voegMeldingToe: async (vastgelegd, volgnummer, { gemeldOp, reden }) => {
+      await trx
+        .insertInto('inkomensmelding')
+        .values({ ...vastgelegd, volgnummer, gemeld_op: gemeldOp, reden })
+        .execute();
+    },
+    laatsteBeoordeling: async (aanvraag) => {
+      const rij = await trx
+        .selectFrom('inkomensbeoordeling')
+        .selectAll()
+        .where('aanvraag', '=', aanvraag)
+        .orderBy('versie', 'desc')
+        .limit(1)
+        .executeTakeFirst();
+      return (
+        rij && {
+          versie: rij.versie,
+          beoordeling: {
+            kosten: antwoordUit(rij.kosten, rij.kosten_toelichting),
+            noodzaak: antwoordUit(rij.noodzaak, rij.noodzaak_toelichting),
+            omstandigheden: antwoordUit(rij.omstandigheden, rij.omstandigheden_toelichting),
+            uitzondering: antwoordUit(rij.uitzondering, rij.uitzondering_toelichting),
+          },
+          tijdstip: rij.tijdstip.toISOString(),
+        }
+      );
+    },
+    voegBeoordelingToe: async (vastgelegd, versie, beoordeling) => {
+      await trx
+        .insertInto('inkomensbeoordeling')
+        .values({
+          ...vastgelegd,
+          versie,
+          kosten: beoordeling.kosten.antwoord,
+          kosten_toelichting: beoordeling.kosten.toelichting,
+          noodzaak: beoordeling.noodzaak.antwoord,
+          noodzaak_toelichting: beoordeling.noodzaak.toelichting,
+          omstandigheden: beoordeling.omstandigheden.antwoord,
+          omstandigheden_toelichting: beoordeling.omstandigheden.toelichting,
+          uitzondering: beoordeling.uitzondering.antwoord,
+          uitzondering_toelichting: beoordeling.uitzondering.toelichting,
+        })
+        .execute();
+    },
+    laatsteBerekening: (aanvraag) => leesLaatsteBerekening(trx, aanvraag),
+    voegBerekeningToe: (vastgelegd, berekening) => schrijfBerekening(trx, vastgelegd, berekening),
+    aanvullingen: (aanvragen) => leesAanvullingen(trx, aanvragen),
+    voegAanvulverzoekToe: (aanvraag, actor, verzoek) => schrijfAanvulverzoek(trx, aanvraag, actor, verzoek),
+    voegOntvangstToe: async (vastgelegd, { soort, ontvangenOp }) => {
+      await trx
+        .insertInto('inkomensontvangst')
+        .values({ ...vastgelegd, soort, ontvangen_op: ontvangenOp })
+        .execute();
+    },
+    voegBerichtToe: (bericht) => schrijfBericht(trx, bericht),
+    parameters: () => leesParameters(trx),
     documenten: (aanvraag) => leesDocumenten(trx, aanvraag),
     schrijfAudit: async (regel) => {
       await trx.insertInto('audit').values(auditrij(gemeente, regel)).execute();

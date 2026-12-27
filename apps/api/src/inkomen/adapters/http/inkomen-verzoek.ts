@@ -10,8 +10,9 @@ import { z } from 'zod';
 import { InzendingAlOntvangen } from '../../../inzending/inzending.js';
 import { GeenInwoner } from '../../../personen/application/inwoner.js';
 import { InkomensaanvraagNietGevonden } from '../../application/aanvrager.js';
-import { InkomensdocumentGeweigerd } from '../../application/besluit-raad-toevoegen.js';
+import { InkomensdocumentGeweigerd } from '../../application/inkomensdocument-toevoegen.js';
 import { BijstandsaanvraagGeweigerd } from '../../application/bijstand-aanvragen.js';
+import { InkomensinvoerGeweigerd, InkomensstandPastNiet } from '../../application/bijstand-beoordelen.js';
 import { GeenInkomensrol } from '../../application/inkomensmedewerker.js';
 import { ToewijzenGeweigerd, ToewijzingVeranderd } from '../../application/inkomenswerk-verdelen.js';
 
@@ -32,13 +33,18 @@ const metReden = (Soort: new (antwoord: object | string) => HttpException, fout:
 function alsHttpFout(fout: unknown): unknown {
   if (fout instanceof GeenInwoner || fout instanceof GeenInkomensrol) return new ForbiddenException();
   if (fout instanceof InkomensaanvraagNietGevonden) return new NotFoundException();
-  if (fout instanceof InzendingAlOntvangen || fout instanceof ToewijzingVeranderd) {
+  if (
+    fout instanceof InzendingAlOntvangen ||
+    fout instanceof ToewijzingVeranderd ||
+    fout instanceof InkomensstandPastNiet
+  ) {
     return metReden(ConflictException, fout);
   }
   if (
     fout instanceof BijstandsaanvraagGeweigerd ||
     fout instanceof InkomensdocumentGeweigerd ||
-    fout instanceof ToewijzenGeweigerd
+    fout instanceof ToewijzenGeweigerd ||
+    fout instanceof InkomensinvoerGeweigerd
   ) {
     return metReden(UnprocessableEntityException, fout);
   }

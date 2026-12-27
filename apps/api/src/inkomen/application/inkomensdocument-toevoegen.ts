@@ -14,8 +14,9 @@ import {
   metNieuwePogingBijBotsing,
 } from './inkomensopslag.js';
 
-// R-060 Het besluit van de Raad voor Rechtsbijstand bij de eigen aanvraag (docs/context/inkomen/regels.md; ADR-0030, ADR-0050). Het kan met de
-// aanvraag mee of later komen (V-I25), en meer dan een keer, bijvoorbeeld als de eerste foto niet leesbaar was.
+// R-060 en R-063 Een document bij de eigen aanvraag (docs/context/inkomen/regels.md; ADR-0030, ADR-0050). Het besluit van de Raad voor Rechtsbijstand
+// kan met de aanvraag mee of later komen (V-I25), en meer dan een keer, bijvoorbeeld als de eerste foto niet leesbaar was.
+// - Een ander stuk kan alleen als de consulent erom vroeg: de gemeente vraagt en bewaart niet meer dan nodig (B-020 art. 5 lid 1 onder c).
 // - Alleen wie aanvroeg. Een nummer dat niet bestaat en een nummer van een ander geven hetzelfde antwoord.
 // - De inhoud gaat buiten de transactie naar de bucket van Inkomen. Lukt het opslaan daarna niet, dan blijft een los object achter; dat accepteert
 //   ADR-0030. De database verwijst nooit naar iets wat er niet is.
@@ -34,7 +35,7 @@ export interface DocumentOntvangen {
 
 /** Het bestand past niet. De tekst zegt alleen waarom. */
 export class InkomensdocumentGeweigerd extends Error {
-  constructor(readonly reden: Inhoudfout) {
+  constructor(readonly reden: Inhoudfout | 'stuk niet gevraagd') {
     super('Dit bestand kunnen wij niet gebruiken');
     this.name = 'InkomensdocumentGeweigerd';
   }
@@ -47,7 +48,7 @@ type Uitkomst<T> =
 
 const antwoord = ({ id, soort, toegevoegdOp }: Inkomensdocument): DocumentOntvangen => ({ id, soort, toegevoegdOp });
 
-export class BesluitRaadToevoegen {
+export class InkomensdocumentToevoegen {
   constructor(
     private readonly transacties: Inkomenstransacties,
     private readonly inhoudsopslag: Inhoudsopslag,
@@ -59,6 +60,7 @@ export class BesluitRaadToevoegen {
   async voegToe(
     inwoner: Inwoner,
     aanvraag: string,
+    soort: Inkomensdocumentsoort,
     inhoud: Uint8Array,
     /** De sleutel van de inzending (ADR-0046); zonder sleutel is elk document nieuw. */
     inzending?: string,
@@ -67,19 +69,19 @@ export class BesluitRaadToevoegen {
     const toegevoegdOp = this.nu();
     // 1. De toegang en het bestand. Slaagt dat, dan is er nog niets toegevoegd en dus geen auditregel.
     const getoetst = await this.#in(inwoner, aanvraag, (opslag, persoon) =>
-      this.#toets(opslag, inwoner, persoon, aanvraag, inhoud, inzending),
+      this.#toets(opslag, inwoner, persoon, aanvraag, soort, inhoud, inzending),
     );
     if ('eerder' in getoetst) return getoetst.eerder;
     // 2. De inhoud naar de objectopslag, buiten de transactie.
     const bewaard = await this.inhoudsopslag.bewaar(inwoner.gemeente, inhoud, getoetst.mediatype);
     // 3. Vastleggen. Een gelijktijdig verzoek met dezelfde sleutel kan net eerder zijn geweest.
     return this.#in(inwoner, aanvraag, async (opslag, persoon): Promise<Uitkomst<DocumentOntvangen>> => {
-      const eerder = await this.#eerder(opslag, inwoner, persoon, aanvraag, inhoud, inzending);
+      const eerder = await this.#eerder(opslag, inwoner, persoon, aanvraag, soort, inhoud, inzending);
       if (eerder !== undefined) return eerder;
       const document: Inkomensdocument = {
         id: `ID-${this.nieuwId()}`,
         aanvraag,
-        soort: 'besluit van de Raad',
+        soort,
         mediatype: getoetst.mediatype,
         grootte: bewaard.grootte,
         sha256: bewaard.sha256,
@@ -102,12 +104,17 @@ export class BesluitRaadToevoegen {
     inwoner: Inwoner,
     persoon: string,
     aanvraag: string,
+    soort: Inkomensdocumentsoort,
     inhoud: Uint8Array,
     inzending: string | undefined,
   ): Promise<Uitkomst<{ readonly mediatype: Mediatype } | { readonly eerder: DocumentOntvangen }>> {
     const toets = toetsInhoud(inhoud);
     if (!toets.geldig) return { weigering: new InkomensdocumentGeweigerd(toets.fout) };
-    const eerder = await this.#eerder(opslag, inwoner, persoon, aanvraag, inhoud, inzending);
+    if (soort !== 'besluit van de Raad') {
+      const gevraagd = (await opslag.aanvullingen([aanvraag])).get(aanvraag)?.verzoek.stukken ?? [];
+      if (!gevraagd.includes(soort)) return { weigering: new InkomensdocumentGeweigerd('stuk niet gevraagd') };
+    }
+    const eerder = await this.#eerder(opslag, inwoner, persoon, aanvraag, soort, inhoud, inzending);
     if (eerder === undefined) return { gelukt: { mediatype: toets.mediatype } };
     return 'gelukt' in eerder ? { gelukt: { eerder: eerder.gelukt } } : eerder;
   }
@@ -118,6 +125,7 @@ export class BesluitRaadToevoegen {
     inwoner: Inwoner,
     persoon: string,
     aanvraag: string,
+    soort: Inkomensdocumentsoort,
     inhoud: Uint8Array,
     inzending: string | undefined,
   ): Promise<Uitkomst<DocumentOntvangen> | undefined> {
@@ -126,7 +134,7 @@ export class BesluitRaadToevoegen {
     const weigering = new InzendingAlOntvangen();
     // De audit koppelt het document van een ander, of bij een andere aanvraag, niet aan dit verzoek.
     if (document.aanvraag !== aanvraag) return { weigering };
-    if (document.sha256 !== createHash('sha256').update(inhoud).digest('hex')) {
+    if (document.soort !== soort || document.sha256 !== createHash('sha256').update(inhoud).digest('hex')) {
       return { weigering, document: document.id };
     }
     await opslag.schrijfAudit(

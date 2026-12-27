@@ -310,12 +310,14 @@ Bijzondere bijstand, voor de eigen bijdrage bij een toevoeging (R-060 tot en met
 - `POST /portaal/inkomen/aanvragen` (`leefvorm`, `inkomensmaand` en `getoondeGrens` zoals het scherm ze toonde, `maandinkomen`, `vermogen` of null, `rekeningnummer`, `instemmingPortaal`, optioneel `inzending`; 201
   met het zaaknummer en de ontvangstbevestiging, ook voor wie buiten de route valt; 422 met `reden`: `gemeente niet ingesteld`, `geen geldig rekeningnummer`,
   `andere maand`, `grens gewijzigd` of `vermogen niet boven de grens`; 409 `al ontvangen` zoals bij een melding; 400 bij een extra veld)
-- `GET /portaal/inkomen/aanvragen` en `GET /portaal/inkomen/aanvragen/:id` (alleen wie aanvroeg; anders 404 zonder reden, met een auditregel)
-- `POST /portaal/inkomen/aanvragen/:id/documenten` (het besluit van de Raad voor Rechtsbijstand bij de eigen aanvraag: `inhoud` als base64, optioneel `inzending`; PDF, JPEG of
+- `GET /portaal/inkomen/aanvragen` en `GET /portaal/inkomen/aanvragen/:id` (alleen wie aanvroeg; anders 404 zonder reden, met een auditregel). `beslissing` heeft `staatStil` zolang de gemeente op stukken
+  wacht; bij `:id` staat in `aanvulling` waar ze om vroeg, `uiterlijk` wanneer en wat er al is, of null
+- `POST /portaal/inkomen/aanvragen/:id/documenten` (een stuk bij de eigen aanvraag: `inhoud` als base64, optioneel `inzending` en `soort`: `besluit van de Raad` (ook zonder `soort`),
+  `bewijs van inkomen` of `nota van de advocaat`, die laatste twee alleen als de gemeente erom vroeg, anders 422 `stuk niet gevraagd`; PDF, JPEG of
   PNG tot 5 MB; 201 met `id`, `soort` en `toegevoegdOp`; 422 met `reden`, 409 `al ontvangen`, anders 404). Het staat daarna zonder inhoud in `documenten` bij de aanvraag. De inhoud
   gaat naar de bucket van Inkomen, met de sleutel `inkomen_<gemeente>` (`OBJECTOPSLAG_INKOMEN_<NAAM>_PASSWORD`); zonder die geheimen start de API niet
 
-Stemde de inwoner in, dan staat de ontvangstbevestiging ook in `GET /portaal/berichten`, met `domein` `inkomen` en `aanvraag`. De kennisgever mailt erover zonder te zeggen dat het om
+Stemde de inwoner in, dan staan de ontvangstbevestiging en de vraag om stukken (`aanvulling gevraagd`) ook in `GET /portaal/berichten`, met `domein` `inkomen` en `aanvraag`. De kennisgever mailt erover zonder te zeggen dat het om
 bijstand gaat (ADR-0031, ADR-0050).
 
 Een foutmelding noemt nooit een bedrag of rekeningnummer.
@@ -327,12 +329,32 @@ Verdelen, oppakken en openen (R-072 van inkomen, ADR-0050; migratie 0092). Dezel
 - `GET /inkomen/werkvoorraad` (rol `inkomensconsulent`: alleen wat nu aan jou is toegewezen, op uiterste beslisdatum)
 - `GET /inkomen/teams` (rol `inkomensteamleider`: de eigen teams van Inkomen met consulenten en aanvragen, zonder inwoner, bedragen, rekeningnummer of waarom een aanvraag buiten de
   route valt; in `emailNietVerstuurd` de aanvragen waarbij de e-mail na 48 uur nog niet weg is)
-- `GET /inkomen/aanvragen/:id` (de consulent van nu: de inwoner, de antwoorden, de documenten zonder inhoud en waarom de aanvraag buiten de route valt; geen BSN en geen
-  rekeningnummer)
+- `GET /inkomen/aanvragen/:id` (de consulent van nu: de inwoner, de antwoorden, de documenten zonder inhoud, de `aanvulling` of null en waarom de aanvraag buiten de route
+  valt; geen BSN en geen rekeningnummer)
 - `GET /inkomen/aanvragen/:id/documenten/:document` (de consulent van nu: de inhoud als bijlage, met een auditregel op het document)
 - `POST /inkomen/aanvragen/:id/oppakken` (de consulent van nu; nog een keer verandert niets)
+- `GET /inkomen/aanvragen/:id/beoordeling` (de consulent van nu: de vier `antwoorden` met `versie`, wat eruit volgt in `uitkomst` (`onvolledig` met `ontbreekt`, `afwijzen` met
+  `wegens`, of `rekenen`; null buiten de route), alle `feiten` met `telt`, het overgenomen `raadsbesluit` met `signalen`, `opTijd`, een eerdere `melding` en de `vermogensgrens`)
+- `PUT /inkomen/aanvragen/:id/beoordeling` (`versie` zoals het scherm haar toonde, en `kosten`, `noodzaak`, `omstandigheden` en `uitzondering`, elk met `antwoord` (`ja`, `nee` of null) en
+  `toelichting`; onvolledig mag)
+- `POST /inkomen/aanvragen/:id/raadsbesluit` (`eigenBijdrage` en in `besluit` de `datum`, het `kenmerk`, de `soort`, `verlaging` en `ontvangenDoorAdvocaat` of null)
+- `POST /inkomen/aanvragen/:id/feiten` (`waarde` met `soort` `inkomen`, `vermogen` of `leefvorm`, en `geldtVanaf`)
+- `POST /inkomen/aanvragen/:id/melding` (`gemeldOp` vóór de dag van de aanvraag, en `reden`)
+- `POST /inkomen/aanvragen/:id/aanvulling` (R-063, migratie 0095: `stukken` en `uiterlijk`; één keer per aanvraag. Geeft `stand` (`wacht`, `compleet` of `termijn verstreken`), per
+  stuk `ontvangenOp`, de `brief`, en `viaPortaal`: zo niet, dan stuurt de consulent haar per post)
+- `POST /inkomen/aanvragen/:id/ontvangst` (`soort` en `ontvangenOp`: een gevraagd stuk dat per post of aan de balie kwam)
 - `POST /inkomen/aanvragen/:id/toewijzen` (de teamleider van het team: `van`, `naar` en bij herverdelen `reden`, en bij `anders` een `toelichting`; 409 `toewijzing veranderd`, 422 met
   `reden`)
+
+- `GET /inkomen/aanvragen/:id/berekening` (de laatst vastgelegde `berekening` met haar `volgnummer`, 0 als er nog geen is: de invoer, de gebruikte parameters met hun bron, de periode, elke stap, de
+  drempel en de `bijstand`; `verouderd` als er nu iets anders uit zou komen)
+- `POST /inkomen/aanvragen/:id/proefberekening` (`andereKosten`, elk met `bedrag` en `herkomst`, en `eerdereKosten` of null; legt niets vast. Het antwoord is `soort` `berekend` met de `berekening`, of
+  wat er ontbreekt, zoals `parameters ontbreken` met de `namen`)
+- `POST /inkomen/aanvragen/:id/berekening` (hetzelfde, met `gezien` en de `bijstand` van de proefberekening op het scherm; geeft terug wat `GET` geeft, migratie 0094)
+
+Een feit en een raadsbesluit dragen ook `gezien` (het hoogste volgnummer op het scherm), `bekendOp` en `vervangt` (bij een correctie het volgnummer dat niet klopte, anders null). Schrijven
+bij de beoordeling geeft de hele beoordeling terug, zoals `GET` (migratie 0093). 409 met `nog niet opgepakt`, `buiten de route`, `beoordeling veranderd`, `feiten veranderd` of `aanvulling al gevraagd`, en bij rekenen met `beoordeling niet klaar`, `berekening veranderd`, `uitkomst veranderd` of wat er ontbreekt; 422 met de `reden`
+bij een invoerfout; 400 zonder de waarde bij een verzoek dat niet klopt.
 
 De lijsten geven 403 zonder de rol. Op één aanvraag is elke weigering een 404 met een auditregel, ook voor wie alleen een rol van de Wmo of Jeugd heeft (V-I14); voor een inwoner 403.
 Een aanvraag naar een ander team en al het werk van een consulent tegelijk overdragen kan hier nog niet.

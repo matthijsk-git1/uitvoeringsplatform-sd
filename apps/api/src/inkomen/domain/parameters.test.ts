@@ -55,11 +55,16 @@ describe('kiesParameters (R-065, ADR-0048)', () => {
     expect(kiesParameters([...rijen, nieuweNorm], kalenderdatum('2027-07-05')).soort).toBe('compleet');
   });
 
-  it('noemt alles wat ontbreekt, en niet het eigen drempelbedrag: dat mag ontbreken', () => {
+  it('noemt alles wat ontbreekt, en niet wat mag ontbreken', () => {
     expect(kiesParameters([], FEBRUARI)).toMatchObject({
       soort: 'ontbreekt',
-      namen: PARAMETERNAMEN.filter((naam) => naam !== 'eigen drempelbedrag'),
+      namen: PARAMETERNAMEN.filter((naam) => naam !== 'eigen drempelbedrag' && naam !== 'aanvraagtermijn'),
     });
+  });
+
+  it('de aanvraagtermijn hoort niet bij een berekening (R-064)', () => {
+    const keuze = kiesParameters([...VLIETDORP, rij('aanvraagtermijn', 3)], FEBRUARI);
+    expect(keuze.soort === 'compleet' && Object.keys(keuze.parameters)).not.toContain('aanvraagtermijn');
   });
 
   it('van een correctie telt de laatst geregistreerde rij, in welke volgorde de rijen ook komen', () => {

@@ -43,6 +43,21 @@ export function buitenDeRoute(aanvrager: Aanvrager, aangevraagdOp: Kalenderdatum
   ];
 }
 
+/**
+ * De redenen zoals ze nu zijn. Klopte de leefvorm van het formulier niet, dan telt wat de consulent vastlegde; over de leeftijd verandert er niets na de dag
+ * van aanvraag.
+ */
+export function buitenDeRouteNu(
+  bijDeAanvraag: readonly RedenBuitenDeRoute[],
+  leefvorm: Leefvorm | null,
+): readonly RedenBuitenDeRoute[] {
+  if (leefvorm === null) return bijDeAanvraag;
+  return [
+    ...(leefvorm === 'alleen' ? [] : (['niet alleenstaand'] as const)),
+    ...bijDeAanvraag.filter((reden) => reden !== 'niet alleenstaand'),
+  ];
+}
+
 function leeftijdsreden(geboortedatum: Kalenderdatum | null, dag: Kalenderdatum): RedenBuitenDeRoute | null {
   const pensioen = PENSIOENLEEFTIJD[jaar(dag)];
   if (geboortedatum === null || pensioen === undefined) return 'leeftijd niet te bepalen';

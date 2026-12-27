@@ -630,7 +630,9 @@ describe('de conceptbeschikking (R-028)', () => {
     bff.routes[AANBIEDEN] = ok(wachtOpToets);
     open();
 
-    const uitleg = within(await kaart('Stand')).getByText(/^Aanbieding vervallen \(versie 2/);
+    expect(within(await kaart('Stand')).getByText(/^Aanbieding vervallen \(versie 2/)).toBeDefined();
+    const uitleg = await kaart('Eerst nodig');
+    expect(uitleg.textContent).toContain('Houdt het besluit tegen: aanbieding vervallen.');
     expect(uitleg.textContent).toContain('een nieuwe versie van het verslag verstrekt');
     // Het scherm biedt niet uit zichzelf aan.
     expect(verzoekenNaar(AANBIEDEN)).toHaveLength(0);
@@ -645,7 +647,9 @@ describe('de conceptbeschikking (R-028)', () => {
     bff.routes[AANBIEDEN] = ok(wachtOpToets);
     open();
 
-    const uitleg = within(await kaart('Stand')).getByText(/^Aanbieding vervallen \(versie 2/);
+    expect(within(await kaart('Stand')).getByText(/^Aanbieding vervallen \(versie 2/)).toBeDefined();
+    const uitleg = await kaart('Eerst nodig');
+    expect(uitleg.textContent).toContain('Houdt het besluit tegen: aanbieding vervallen.');
     expect(uitleg.textContent).toContain('wijzigde de gemeente de toets of wie het besluit ondertekent');
     expect(uitleg.textContent).not.toContain('verslag');
     fireEvent.click(screen.getByRole('button', { name: 'Aanbieden voor de toets' }));
@@ -658,7 +662,9 @@ describe('de conceptbeschikking (R-028)', () => {
     bff.routes[AANBIEDEN] = () => ({ status: 422, lichaam: { message: 'een zin', reden: 'product beëindigd' } });
     open();
 
-    const uitleg = within(await kaart('Stand')).getByText(/^Aanbieding vervallen \(versie 2/);
+    expect(within(await kaart('Stand')).getByText(/^Aanbieding vervallen \(versie 2/)).toBeDefined();
+    const uitleg = await kaart('Eerst nodig');
+    expect(uitleg.textContent).toContain('Houdt het besluit tegen: aanbieding vervallen.');
     expect(uitleg.textContent).toContain('een laatste dag vast voor dit product: 30 november 2026');
     expect(veld('Ingangsdatum').getAttribute('aria-describedby')).not.toBeNull();
     expect(screen.getByText(/^Uiterlijk 30 november 2026\./)).toBeDefined();
@@ -683,7 +689,11 @@ describe('de conceptbeschikking (R-028)', () => {
 
     const stand = await kaart('Stand');
     expect(within(stand).getByText(/^Teruggestuurd na de toets/)).toBeDefined();
-    expect(within(stand).getByText(teruggestuurd.teruggestuurd?.reden ?? '')).toBeDefined();
+    const eerst = await kaart('Eerst nodig');
+    expect(within(eerst).getByText(teruggestuurd.teruggestuurd?.reden ?? '')).toBeDefined();
+    // Van de reden meteen naar het veld waar je het herstelt.
+    fireEvent.click(within(eerst).getByRole('button', { name: 'Naar de motivering' }));
+    await waitFor(() => expect(document.activeElement).toBe(veld('Motivering')));
     expect(screen.queryByRole('button', { name: 'Aanbieden voor de toets' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Concept opslaan' })).toBeDefined();
   });

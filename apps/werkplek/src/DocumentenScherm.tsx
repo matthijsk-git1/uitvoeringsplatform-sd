@@ -25,6 +25,7 @@ import {
 import { eisBijReden, type Fouten, type Veldnaam } from './documenteisen';
 import { bestandInWoorden, bezet, dagVan, foutInBestand, onzeker } from './documentweergave';
 import { useFocusNa } from './focus-na';
+import { Veldenrij } from './Schrijfscherm';
 import { documentlinkId, type Vrijgeefafloop, Vrijgeeflijst } from './Vrijgeeflijst';
 import { useInzending } from './useInzending';
 import { useWaarschuwBijVertrek } from './useWaarschuwBijVertrek';
@@ -385,27 +386,29 @@ function Toevoegen({ id, onToegevoegd, onOnzeker, onAlOntvangen, onNietGevonden,
             )}
           </Veld>
         </div>
-        <div data-veld="soort">
-          <Keuzegroep<string>
-            id="document-soort"
-            legenda="Soort"
-            opties={DOCUMENTSOORTEN.map((s) => ({ waarde: s, label: SOORT[s] }))}
-            gekozen={soort || undefined}
-            fout={fouten.soort}
-            onKies={zetSoort}
-          />
-        </div>
-        <div data-veld="herkomst">
-          <Keuzegroep<string>
-            id="document-herkomst"
-            legenda="Herkomst"
-            uitleg="Van wie het document komt."
-            opties={HERKOMSTEN.map((h) => ({ waarde: h, label: HERKOMST[h] }))}
-            gekozen={herkomst || undefined}
-            fout={fouten.herkomst}
-            onKies={zetHerkomst}
-          />
-        </div>
+        <Veldenrij keuzes>
+          <div data-veld="soort">
+            <Keuzegroep<string>
+              id="document-soort"
+              legenda="Soort"
+              opties={DOCUMENTSOORTEN.map((s) => ({ waarde: s, label: SOORT[s] }))}
+              gekozen={soort || undefined}
+              fout={fouten.soort}
+              onKies={zetSoort}
+            />
+          </div>
+          <div data-veld="herkomst">
+            <Keuzegroep<string>
+              id="document-herkomst"
+              legenda="Herkomst"
+              uitleg="Van wie het document komt."
+              opties={HERKOMSTEN.map((h) => ({ waarde: h, label: HERKOMST[h] }))}
+              gekozen={herkomst || undefined}
+              fout={fouten.herkomst}
+              onKies={zetHerkomst}
+            />
+          </div>
+        </Veldenrij>
         <div data-veld="omschrijving">
           <Veld
             id="document-omschrijving"

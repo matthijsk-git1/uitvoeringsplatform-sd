@@ -13,23 +13,41 @@ export const omvangInWoorden = (omvang: {
 }): string => [omvang.volume, omvang.eenheid, omvang.frequentie].filter((d) => d !== null).join(' ') || 'niet ingevuld';
 
 /** Wat het systeem in het besluit zet, uit de wet en de instelling van de gemeente. */
-export function VasteDelen({ vast }: { vast: VasteTekst }) {
+export function VasteDelen({
+  vast,
+  kort = false,
+}: {
+  vast: VasteTekst;
+  /** Naast het formulier: wat voor elke aanvraag gelijk is, staat dicht. Wie vaststelt, ziet alles. */
+  kort?: boolean;
+}) {
+  const ondertekening = (
+    <>
+      <dt>Rechtsmiddelen</dt>
+      <dd>{vast.rechtsmiddelen}</dd>
+      <dt>Ondertekening</dt>
+      <dd>
+        {vast.namens ??
+          'De functie van wie namens het college over jeugdhulp besluit, is voor deze gemeente nog niet ingesteld. Aanbieden en vaststellen kunnen dan niet.'}
+      </dd>
+      <dt>Mandaatbesluit</dt>
+      <dd>{vast.mandaatbesluit ?? 'Nog niet ingesteld. Aanbieden en vaststellen kunnen dan niet.'}</dd>
+    </>
+  );
   return (
     <Kaart titel="Vaste delen van het besluit">
       <Paragraph>Deze delen vult het systeem in. Je kunt ze hier niet veranderen.</Paragraph>
       <dl className="uitvoeringsplatform-gegevens">
         <dt>Wettelijk voorschrift</dt>
         <dd>{vast.wettelijkVoorschrift}</dd>
-        <dt>Rechtsmiddelen</dt>
-        <dd>{vast.rechtsmiddelen}</dd>
-        <dt>Ondertekening</dt>
-        <dd>
-          {vast.namens ??
-            'De functie van wie namens het college over jeugdhulp besluit, is voor deze gemeente nog niet ingesteld. Aanbieden en vaststellen kunnen dan niet.'}
-        </dd>
-        <dt>Mandaatbesluit</dt>
-        <dd>{vast.mandaatbesluit ?? 'Nog niet ingesteld. Aanbieden en vaststellen kunnen dan niet.'}</dd>
+        {!kort && ondertekening}
       </dl>
+      {kort && (
+        <details>
+          <summary>Rechtsmiddelen en ondertekening</summary>
+          <dl className="uitvoeringsplatform-gegevens">{ondertekening}</dl>
+        </details>
+      )}
     </Kaart>
   );
 }

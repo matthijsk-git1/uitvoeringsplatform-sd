@@ -117,6 +117,7 @@ Before(({ pickle }) => {
 // een product en de leden van het Jeugdteam), gaat er na elk scenario weer af, ook als het scenario faalt.
 After(() => new BeheerTestgegevensViaDeDatabase().ruimOp());
 After(() => new BeheerJeugdtestgegevensViaDeDatabase().ruimOp());
+After(() => new BeheerInkomenstestgegevensViaDeDatabase().ruimOp());
 
 // Werkt de werkplek alleen door de CSP te schenden, dan faalt het scenario (LES-0006). Bij een
 // fout, ook zo'n schending, de trace en schermafdrukken van de browser bewaren (BROWSER_SPOREN).

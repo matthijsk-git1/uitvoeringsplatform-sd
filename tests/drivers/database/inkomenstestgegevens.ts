@@ -8,6 +8,8 @@ import { alsBeheerder, geefMedewerkerEenNaamAlsTestgegeven, medewerkerId } from 
 
 /** Het team waar aanvragen uit het portaal terechtkomen. */
 const INKOMENSTEAM = 'inkomen';
+/** Wie een scenario lid maakte van dat team. `ruimOp` haalt dat weer weg (LES-0011), zoals bij Jeugd. */
+const toegevoegdeLeden: { gemeente: string; medewerker: string; rol: Inkomensrol }[] = [];
 
 /** Het halve jaar waar deze dag in valt: de landelijke bedragen gelden per half jaar. */
 const halfjaarVan = (dag: string) =>
@@ -171,14 +173,28 @@ export class BeheerInkomenstestgegevensViaDeDatabase extends BeheerInkomenstestg
     return laatAanvragenVoorBijstandToeAlsTestgegeven(gemeente);
   }
 
-  /** Eerst `laatAanvragenToe`, dat het team maakt. Het lidmaatschap blijft staan: geen scenario rekent op een leeg team. */
+  /** Eerst `laatAanvragenToe`, dat het team maakt. Wie al lid is (`pnpm lokaal`), blijft het ook na het scenario. */
   async maakLid(gemeente: string, leden: Readonly<Record<string, Inkomensrol>>): Promise<void> {
     for (const [naam, rol] of Object.entries(leden)) {
       legVast(naam, gemeente);
-      await alsBeheerder(gemeentecode(gemeente))
+      const medewerker = await medewerkerId(naam);
+      const nieuw = await alsBeheerder(gemeentecode(gemeente))
         .insertInto('teamlid')
-        .values({ team: INKOMENSTEAM, medewerker: await medewerkerId(naam), rol })
+        .values({ team: INKOMENSTEAM, medewerker, rol })
         .onConflict((c) => c.doNothing())
+        .returning('medewerker')
+        .executeTakeFirst();
+      if (nieuw) toegevoegdeLeden.push({ gemeente: gemeentecode(gemeente), medewerker, rol });
+    }
+  }
+
+  async ruimOp(): Promise<void> {
+    for (const { gemeente, medewerker, rol } of toegevoegdeLeden.splice(0)) {
+      await alsBeheerder(gemeente)
+        .deleteFrom('teamlid')
+        .where('team', '=', INKOMENSTEAM)
+        .where('medewerker', '=', medewerker)
+        .where('rol', '=', rol)
         .execute();
     }
   }

@@ -72,4 +72,6 @@ export abstract class BeheerInkomenstestgegevens extends Ability {
     aanvraag: string,
     wie: string,
   ): Promise<readonly { readonly handeling: string; readonly doel: string }[]>;
+  /** Na elk scenario: wat het aan het team veranderde, gaat weer terug. */
+  abstract ruimOp(): Promise<void>;
 }

@@ -3,6 +3,7 @@ import {
   berichten,
   berichtenMetVerslag,
   berichtenNaHerstel,
+  berichtenVanDrieDomeinen,
   berichtenVanTweeDomeinen,
   geenBerichten,
 } from '../../../apps/portaal/src/voorbeelden/berichten.ts';
@@ -43,6 +44,13 @@ export const scherm: Scherm = {
       adres: '/berichten',
       bff: { [BERICHTEN]: ok(berichtenVanTweeDomeinen), [VOORKEUR]: ok(kennisgeving) },
       klaar: (pagina) => pagina.getByRole('link', { name: /^Besluit op uw aanvraag voor jeugdhulp van / }),
+    },
+    {
+      naam: 'drie-domeinen',
+      beschrijving: 'Ook een bericht over bijzondere bijstand (R-060 van inkomen)',
+      adres: '/berichten',
+      bff: { [BERICHTEN]: ok(berichtenVanDrieDomeinen), [VOORKEUR]: ok(kennisgeving) },
+      klaar: (pagina) => pagina.getByRole('link', { name: /uw aanvraag voor bijzondere bijstand van / }),
     },
     {
       naam: 'geen-berichten',

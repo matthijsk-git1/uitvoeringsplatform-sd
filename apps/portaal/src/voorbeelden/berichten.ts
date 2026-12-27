@@ -2,6 +2,7 @@ import { type BerichtInDeLijst, berichtenSchema } from '../bff';
 import {
   aanvraagIngetrokken,
   beschikking,
+  bijstandsontvangstbevestiging,
   jeugdbesluit,
   jeugdontvangstbevestiging,
   ontvangstbevestiging,
@@ -75,6 +76,18 @@ export const berichtenVanTweeDomeinen: BerichtInDeLijst[] = [
     toegankelijkOp,
   })),
   inDeLijst(ontvangstbevestiging),
+];
+
+/** Ook een bericht van Inkomen (R-060 van inkomen). */
+export const berichtenVanDrieDomeinen: BerichtInDeLijst[] = [
+  {
+    domein: bijstandsontvangstbevestiging.domein,
+    id: bijstandsontvangstbevestiging.id,
+    aanvraag: bijstandsontvangstbevestiging.aanvraag,
+    soort: bijstandsontvangstbevestiging.soort,
+    toegankelijkOp: bijstandsontvangstbevestiging.toegankelijkOp,
+  },
+  ...berichtenVanTweeDomeinen,
 ];
 
 export const geenBerichten: BerichtInDeLijst[] = [];

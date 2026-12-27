@@ -1,5 +1,6 @@
 import { VOORKEUR_OPNIEUW_INSTELLEN } from '../../../api/src/wmo-melding/domain/bericht';
-import { berichtSchema, type Jeugdbericht } from '../bff';
+import { berichtSchema, type Bijstandsbericht, type Jeugdbericht } from '../bff';
+import { bijstandAangevraagd } from './bijstand-aangevraagd';
 import { ingediend } from './ingediend';
 import { jeugdhulpAangevraagd } from './jeugdhulp-aangevraagd';
 import { zaak } from './zaak';
@@ -182,4 +183,14 @@ export const jeugdaanvraagIngetrokken: Jeugdbericht = {
     daarna:
       'Klopt dit niet? Neem dan contact op met de gemeente. Wilt u later toch jeugdhulp, dan kunt u opnieuw een aanvraag doen.',
   },
+};
+
+/** De ontvangstbevestiging van een aanvraag voor bijzondere bijstand (R-060 van inkomen). */
+export const bijstandsontvangstbevestiging: Bijstandsbericht = {
+  domein: 'inkomen',
+  id: 'IB-1',
+  aanvraag: bijstandAangevraagd.id,
+  soort: 'ontvangstbevestiging',
+  toegankelijkOp: '2027-02-08T10:20:00.000Z',
+  inhoud: bijstandAangevraagd.ontvangstbevestiging,
 };

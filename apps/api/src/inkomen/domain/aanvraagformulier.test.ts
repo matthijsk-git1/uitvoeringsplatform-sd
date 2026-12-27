@@ -16,6 +16,7 @@ const DAG = kalenderdatum('2027-02-08');
 const GRENS = centen(826_500);
 const NORA: Antwoorden = {
   leefvorm: 'alleen',
+  inkomensmaand: kalenderdatum('2027-01-01'),
   maandinkomen: centen(144_805),
   getoondeGrens: GRENS,
   vermogen: null,
@@ -45,9 +46,14 @@ describe('het aanvraagformulier (R-060)', () => {
     ['niet boven de grens', {}, null],
     ['een cent boven de grens', { vermogen: centen(826_501) }, null],
     ['precies de grens', { vermogen: GRENS }, 'vermogen niet boven de grens'],
+    [
+      'een scherm dat openstond tot in een nieuwe maand',
+      { inkomensmaand: kalenderdatum('2026-12-01') },
+      'andere maand',
+    ],
     ['een andere grens op het scherm', { getoondeGrens: centen(800_000) }, 'grens gewijzigd'],
   ])('%s', (_, over, verwacht) => {
-    expect(antwoordfout({ ...NORA, ...over }, GRENS)).toBe(verwacht);
+    expect(antwoordfout({ ...NORA, ...over }, DAG, GRENS)).toBe(verwacht);
   });
 
   it('de antwoorden zijn terug te lezen, ook als er later een feit bij komt', () => {
@@ -62,6 +68,7 @@ describe('het aanvraagformulier (R-060)', () => {
   it.each<Partial<Antwoorden>>([
     { leefvorm: 'met kind' },
     { maandinkomen: centen(1) },
+    { inkomensmaand: kalenderdatum('2026-12-01') },
     { getoondeGrens: centen(1) },
     { vermogen: centen(900_000) },
   ])('een ander antwoord is een andere aanvraag: %j', (over) => {

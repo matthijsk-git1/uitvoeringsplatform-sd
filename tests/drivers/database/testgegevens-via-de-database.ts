@@ -1,7 +1,7 @@
 import { execFile } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { type ColumnType, Kysely, PostgresDialect, sql } from 'kysely';
+import { type ColumnType, type Generated, Kysely, PostgresDialect, sql } from 'kysely';
 import pg from 'pg';
 import {
   type GeldendeRegel,
@@ -82,7 +82,18 @@ interface Schema {
   verdeelregel_wijk: { regel: string; versie: number; wijkcode: string; consulent: string };
   /** Zonder domein is een team van de Wmo (migratie 0044, ADR-0042). */
   team: { id: string; naam: string; domein?: string };
-  gemeente_instelling: { jeugdteam: string | null };
+  gemeente_instelling: { jeugdteam: string | null; inkomensteam: string | null };
+  /** De bedragen van Inkomen (ADR-0048, migratie 0088). */
+  parameter: {
+    id: Generated<number>;
+    naam: string;
+    niveau: string;
+    eenheid: string;
+    waarde: number;
+    geldt_van: string;
+    geldt_tot_en_met: string;
+    bron: string;
+  };
   teamlid: { team: string; medewerker: string; rol: string };
   medewerker: { id: string; weergavenaam: string };
   /** Wie ooit inlogde (AUD-018, migratie 0070). */

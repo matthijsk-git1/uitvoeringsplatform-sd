@@ -174,6 +174,10 @@ jeugdteam() { # per lid: ID van de medewerker (gecontroleerd hierboven) en rol
     delete from teamlid where team = 'jeugd' and medewerker in ($ids);
     insert into teamlid (team, medewerker, rol) values $leden;"
 }
+# Het team waar een aanvraag voor bijzondere bijstand uit het portaal terechtkomt (R-060 en R-072 van inkomen). Nog zonder leden: de testmedewerkers
+# komen met de werkplek van Inkomen.
+INKOMENSTEAM="insert into team (id, naam, domein) values ('inkomen', 'Team Inkomen', 'inkomen') on conflict (id) do nothing;
+  update gemeente_instelling set inkomensteam = 'inkomen';"
 # De testmedewerkers met hun synthetische naam uit de realm in de tabel medewerker (ADR-0034), zodat een teamleider
 # een collega op naam ziet (GET /mijn-teams). Een naam die er al staat, krijgt de naam uit de realm. Alleen letters,
 # spaties en -, omdat de naam in SQL komt.
@@ -225,6 +229,7 @@ for gemeente in $gemeenten; do
          $(lidmaatschap demo-noord "$ID_DAAN" consulent);
          $(standaardteam wijk "$ID_TARA" teamleider "$ID_FATIMA" consulent "$ID_DAAN" consulent)
          $(jeugdteam "$ID_JOOST" jeugdteamleider "$ID_JASMIJN" jeugdconsulent "$ID_JELLE" jeugdconsulent)
+         $INKOMENSTEAM
          $namen" \
         "$(demomelding DEMO-VD-001 2 "${ID_FATIMA:-}" nieuw demo-noord)" \
         "$(demomelding DEMO-VD-002 12 "${ID_FATIMA:-}" 'in behandeling' demo-noord)" \
@@ -235,7 +240,7 @@ for gemeente in $gemeenten; do
         "$(demomelding DEMO-VD-007 10 "${ID_DAAN:-}" nieuw demo-noord)" \
         "$(demomelding DEMO-VD-008 38 "${ID_DAAN:-}" nieuw demo-noord)" \
         "$(demomelding DEMO-VD-009 5 '' nieuw demo-noord)"
-      echo "ok: vlietdorp (Team Noord: fatima 6, daan 2, niet toegewezen 1; tara teamleider, ook van het standaardteam, met een regel op wijk, en fatima en daan als consulent; namen van tara, fatima en daan; Team Jeugd: joost teamleider, jasmijn en jelle als consulent)"
+      echo "ok: vlietdorp (Team Noord: fatima 6, daan 2, niet toegewezen 1; tara teamleider, ook van het standaardteam, met een regel op wijk, en fatima en daan als consulent; namen van tara, fatima en daan; Team Jeugd: joost teamleider, jasmijn en jelle als consulent; Team Inkomen, nog zonder leden)"
       verwachting="$verwachting  vlietdorp    fatima     6 meldingen: DEMO-VD-001 tot en met 006
   vlietdorp    daan       2 meldingen: DEMO-VD-007 en 008
   vlietdorp    tara       teamleider van Team Noord en van het standaardteam: in de werkplek de teamwerkvoorraad,
@@ -254,6 +259,8 @@ for gemeente in $gemeenten; do
   vlietdorp    karel      inwoner: ook ouder van Kyona, zonder gezag; ziet in het portaal geen kind en geen aanvraag
   vlietdorp    edwina     inwoner: heeft samen met ewald het gezag over Esmee; elk van beiden kan voor haar aanvragen, en de
                           consulent legt vast wat de andere ouder ervan vindt
+  vlietdorp    kees       inwoner: in het portaal melden, en vanaf 1 januari 2027 bijzondere bijstand aanvragen (de landelijke bedragen
+                          beginnen dan); nog niemand behandelt die aanvraag
   vlietdorp    bram       beheerder (ADR-0035): in de werkplek Teams en medewerkers (/beheer), geen werkvoorraad
 " ;;
     heuvelstad)

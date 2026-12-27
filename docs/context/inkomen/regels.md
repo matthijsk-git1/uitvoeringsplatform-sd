@@ -3,7 +3,7 @@
 Elke regel heeft een ID, een bron, een geldigheidsperiode en minstens één concept-case. De nummers R-050 tot en met R-059 zijn
 vrijgelaten voor het lopende werk aan Wmo en Jeugd.
 
-Stand 2026-12-24: **concept, niet nagelezen door een jurist of uitkeringsadministrateur.** R-065 tot en met R-067 staan als rekenregels in de code (stap I1 van het plan). Aanvragen, het besluit van de Raad toevoegen, terugzien en de bevestiging in het postvak werken via de API (R-060 tot en met R-062, stap I4); het scherm volgt in dezelfde stap. De rest is nog niet gebouwd. De keuzes met [P]
+Stand 2026-12-24: **concept, niet nagelezen door een jurist of uitkeringsadministrateur.** R-065 tot en met R-067 staan als rekenregels in de code (stap I1 van het plan). Aanvragen, het besluit van de Raad toevoegen, terugzien en de bevestiging in het postvak werken in het portaal (R-060 tot en met R-062, stap I4); nog niemand behandelt een aanvraag in de werkplek. De rest is nog niet gebouwd. De keuzes met [P]
 zijn op hoofdlijnen akkoord (IB1 tot en met IB8 in `docs/ontwerp/plan-bijzondere-bijstand.md`, 2026-12-24); de uitwerking staat in ADR's met een eigen akkoord. De vragen staan met een nummer in
 `open-vragen.md`; hieronder staat waar ze horen.
 
@@ -36,8 +36,8 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - `gemeld op` staat naast `aangevraagd op`. In het portaal zijn die dagen gelijk; een medewerker kan een eerdere melding vastleggen, met de reden [P] (J1). Voor de vraag of
     iemand op tijd is (R-064), telt de vroegste dag. De beslistermijn (R-061) begint altijd bij de aanvraag.
   - Het formulier vraagt niets wat voor deze ene kostensoort niet nodig is. Bij vermogen vraagt het eerst alleen of het boven de grens ligt, en pas bij ja het bedrag [P] (P1).
-  - Het inkomen is een bedrag over de kalendermaand vóór de aanvraag (R-065). Bij het vermogen bewaart het systeem ook welke grens op het scherm stond. Is die grens intussen veranderd, dan
-    vraagt het formulier opnieuw [P].
+  - Het inkomen is een bedrag over de kalendermaand vóór de aanvraag (R-065). Bij het vermogen bewaart het systeem ook welke grens op het scherm stond. Is die grens intussen veranderd, of
+    is er een nieuwe maand begonnen, dan vraagt het formulier opnieuw [P].
   - Het rekeningnummer is een geldig IBAN: het controlegetal klopt, en een Nederlands nummer heeft de Nederlandse opbouw. Een nummer uit een ander land mag. Dat de rekening bestaat en van de
     inwoner is, toetst het systeem hier niet (R-069).
   - Heeft de gemeente geen team van Inkomen, of is er voor die dag geen vermogensgrens bekend, dan kan aanvragen in het portaal niet [P].

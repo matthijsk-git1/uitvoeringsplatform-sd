@@ -43,6 +43,7 @@ beforeEach(() => {
   vraagAan = (over = {}) =>
     aanvragen.vraagAan(KAROLIEN, {
       leefvorm: 'alleen',
+      inkomensmaand: kalenderdatum('2027-01-01'),
       maandinkomen: centen(144_805),
       getoondeGrens: centen(826_500),
       vermogen: null,

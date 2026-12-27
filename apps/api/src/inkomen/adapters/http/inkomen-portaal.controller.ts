@@ -18,6 +18,7 @@ import { HuidigeGebruiker, Rollen } from '../../../authenticatie/decorators.js';
 import type { Gebruiker } from '../../../authenticatie/token-controle.js';
 import { inhoudInBase64, uitBase64 } from '../../../documentinhoud/adapters/http/bijlage.js';
 import { InzendingAlOntvangen } from '../../../inzending/inzending.js';
+import { kalenderdatum } from '../../../kalender/domain/kalenderdatum.js';
 import { GeenInwoner } from '../../../personen/application/inwoner.js';
 import { InkomensaanvraagNietGevonden } from '../../application/aanvrager.js';
 import {
@@ -44,6 +45,8 @@ import { LEEFVORMEN } from '../../domain/route.js';
 const bedrag = z.number().int().min(0).max(HOOGSTE_BEDRAG).transform(centen);
 const aanvraagSchema = z.strictObject({
   leefvorm: z.enum(LEEFVORMEN),
+  /** De eerste dag van de maand waarover het scherm het inkomen vroeg. */
+  inkomensmaand: z.iso.date().transform(kalenderdatum),
   /** Netto, met vakantietoeslag, in centen, over de kalendermaand vóór de aanvraag. */
   maandinkomen: bedrag,
   /** De grens die op het scherm stond, in centen. */

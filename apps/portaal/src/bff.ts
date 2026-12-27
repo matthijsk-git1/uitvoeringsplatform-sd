@@ -390,8 +390,60 @@ const jeugdberichtSchema = z.discriminatedUnion('soort', [
     inhoud: intrekkingsbevestigingSchema.extend({ voorziening: z.string(), kind: z.string() }),
   }),
 ]);
-const berichtInDeLijstSchema = z.union([wmoBerichtInDeLijstSchema, jeugdberichtInDeLijstSchema]);
-export const berichtSchema = z.union([wmoBerichtSchema, jeugdberichtSchema]);
+// Bijzondere bijstand (R-060 tot en met R-062 van inkomen; ADR-0047, ADR-0050). Alle bedragen in centen. Past iemand niet in de route, dan
+// staat er alleen dat een medewerker de aanvraag behandelt; de reden krijgt het portaal niet.
+export const LEEFVORMEN = ['alleen', 'met partner', 'met kind', 'met anderen'] as const;
+const centenSchema = z.number().int().nonnegative();
+/** Wat het formulier toont; null als aanvragen in deze gemeente nu niet kan. */
+export const bijstandsformulierSchema = z.object({
+  formulier: z.object({ inkomensmaand: z.string(), vermogensgrens: centenSchema }).nullable(),
+});
+const bijstandsbevestigingSchema = z.object({
+  datumVanOntvangst: z.string(),
+  beslissing: termijnSchema,
+  behandeling: uitlegSchema.nullable(),
+});
+export const bijstandAangevraagdSchema = z.object({
+  id: z.string(),
+  zaaknummer: zaaknummerSchema,
+  ontvangstbevestiging: bijstandsbevestigingSchema,
+});
+const eigenBijstandsaanvraagSchema = bijstandsbevestigingSchema.extend({
+  id: z.string(),
+  zaaknummer: zaaknummerSchema,
+});
+export const eigenBijstandsaanvragenSchema = z.array(eigenBijstandsaanvraagSchema);
+/** Een document dat de inwoner toevoegde, zonder de inhoud. */
+export const bijstandsdocumentSchema = z.object({
+  id: z.string(),
+  soort: z.literal('besluit van de Raad'),
+  toegevoegdOp: z.string(),
+});
+export const bijstandsaanvraagSchema = eigenBijstandsaanvraagSchema.extend({
+  leefvorm: z.enum(LEEFVORMEN),
+  inkomensmaand: z.string(),
+  maandinkomen: centenSchema,
+  getoondeGrens: centenSchema,
+  /** Null als het niet boven de getoonde grens ligt. */
+  vermogen: centenSchema.nullable(),
+  rekeningnummer: z.string(),
+  instemmingPortaal: z.boolean(),
+  documenten: z.array(bijstandsdocumentSchema),
+});
+const bijstandsberichtInDeLijstSchema = z.object({
+  domein: z.literal('inkomen'),
+  id: z.string(),
+  aanvraag: z.string(),
+  toegankelijkOp: z.string(),
+  soort: z.literal('ontvangstbevestiging'),
+});
+const bijstandsberichtSchema = bijstandsberichtInDeLijstSchema.extend({ inhoud: bijstandsbevestigingSchema });
+const berichtInDeLijstSchema = z.union([
+  wmoBerichtInDeLijstSchema,
+  jeugdberichtInDeLijstSchema,
+  bijstandsberichtInDeLijstSchema,
+]);
+export const berichtSchema = z.union([wmoBerichtSchema, jeugdberichtSchema, bijstandsberichtSchema]);
 export const berichtenSchema = z.array(berichtInDeLijstSchema);
 export const planOntvangenSchema = z.object({ ontvangenOp: z.string() });
 
@@ -424,6 +476,13 @@ export type Kind = z.infer<typeof kinderenSchema>[number];
 export type EigenJeugdaanvraag = z.infer<typeof eigenJeugdaanvraagSchema>;
 export type Jeugdaanvraag = z.infer<typeof jeugdaanvraagSchema>;
 export type JeugdhulpAangevraagd = z.infer<typeof jeugdhulpAangevraagdSchema>;
+export type Leefvorm = (typeof LEEFVORMEN)[number];
+export type Bijstandsformulier = NonNullable<z.infer<typeof bijstandsformulierSchema>['formulier']>;
+export type BijstandAangevraagd = z.infer<typeof bijstandAangevraagdSchema>;
+export type EigenBijstandsaanvraag = z.infer<typeof eigenBijstandsaanvraagSchema>;
+export type Bijstandsaanvraag = z.infer<typeof bijstandsaanvraagSchema>;
+export type Bijstandsdocument = z.infer<typeof bijstandsdocumentSchema>;
+export type Bijstandsbericht = z.infer<typeof bijstandsberichtSchema>;
 
 export class BffFout extends Error {
   /**
@@ -721,6 +780,60 @@ export async function haalJeugddocumenten(aanvraag: string): Promise<EigenJeugdd
 /** Waar de browser zo'n document ophaalt; de API toetst elke keer opnieuw of deze ouder het mag. */
 export const jeugddocumentUrl = (aanvraag: string, document: string): string =>
   `/api/portaal/jeugd/aanvragen/${encodeURIComponent(aanvraag)}/documenten/${encodeURIComponent(document)}`;
+
+/** De maand en de vermogensgrens voor het formulier (R-060); null als aanvragen in deze gemeente nu niet kan. */
+export async function haalBijstandsformulier(): Promise<Bijstandsformulier | null> {
+  return (await json(await haal('/api/portaal/inkomen/formulier'), bijstandsformulierSchema)).formulier;
+}
+
+/**
+ * Bijzondere bijstand aanvragen (R-060). 422 met een reden als het zo niet kan; `inzending` is bij elke poging dezelfde (ADR-0046), en 409 als er
+ * met die sleutel al iets anders is ontvangen.
+ */
+export async function vraagBijstandAan(
+  aanvraag: Pick<
+    Bijstandsaanvraag,
+    | 'leefvorm'
+    | 'inkomensmaand'
+    | 'maandinkomen'
+    | 'getoondeGrens'
+    | 'vermogen'
+    | 'rekeningnummer'
+    | 'instemmingPortaal'
+  > & { inzending: string },
+): Promise<BijstandAangevraagd> {
+  const antwoord = await haal('/api/portaal/inkomen/aanvragen', {
+    method: 'POST',
+    headers: { ...CSRF, 'content-type': 'application/json' },
+    body: JSON.stringify(aanvraag),
+  });
+  return json(antwoord, bijstandAangevraagdSchema);
+}
+
+export async function haalEigenBijstandsaanvragen(): Promise<EigenBijstandsaanvraag[]> {
+  return json(await haal('/api/portaal/inkomen/aanvragen'), eigenBijstandsaanvragenSchema);
+}
+
+/** Eén eigen aanvraag; undefined als die niet bestaat of niet van jou is (404). */
+export async function haalBijstandsaanvraag(id: string): Promise<Bijstandsaanvraag | undefined> {
+  const antwoord = await haal(`/api/portaal/inkomen/aanvragen/${encodeURIComponent(id)}`);
+  if (antwoord.status === 404) return undefined;
+  return json(antwoord, bijstandsaanvraagSchema);
+}
+
+/** Het besluit van de Raad voor Rechtsbijstand toevoegen (R-060); 422 of 413 bij een verkeerd bestand, 409 zoals bij het plan. */
+export async function voegBesluitVanDeRaadToe(
+  aanvraag: string,
+  bestand: Blob,
+  inzending: string,
+): Promise<Bijstandsdocument> {
+  const antwoord = await haal(`/api/portaal/inkomen/aanvragen/${encodeURIComponent(aanvraag)}/documenten`, {
+    method: 'POST',
+    headers: { ...CSRF, 'content-type': 'application/json' },
+    body: JSON.stringify({ inhoud: alsBase64(new Uint8Array(await bestand.arrayBuffer())), inzending }),
+  });
+  return json(antwoord, bijstandsdocumentSchema);
+}
 
 export async function logUit(): Promise<string> {
   const antwoord = await fetch('/auth/uitloggen', { method: 'POST', headers: CSRF });

@@ -11,6 +11,11 @@ export function datum(kalenderdatum: string): string {
   return datumOpmaak.format(new Date(`${kalenderdatum}T00:00:00Z`));
 }
 
+const maandOpmaak = new Intl.DateTimeFormat('nl-NL', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+
+/** De maand van een kalenderdatum: "januari 2027". */
+export const maand = (kalenderdatum: string): string => maandOpmaak.format(new Date(`${kalenderdatum}T00:00:00Z`));
+
 /** Een datum die de API niet kon bepalen (null) is "onbekend" (ADR-0015, aanvulling 2026-12-22). */
 export const datumOfOnbekend = (kalenderdatum: string | null): string =>
   kalenderdatum === null ? 'onbekend' : datum(kalenderdatum);
@@ -50,6 +55,8 @@ export type Pagina =
   | { soort: 'raadplegingen' }
   | { soort: 'jeugdhulp aanvragen' }
   | { soort: 'jeugdaanvraag'; id: string }
+  | { soort: 'bijstand aanvragen' }
+  | { soort: 'bijstandsaanvraag'; id: string }
   | { soort: 'bericht'; id: string }
   | { soort: 'niet gevonden' };
 
@@ -71,6 +78,9 @@ function paginaBij(pad: string): Pagina {
   if (/^\/jeugd\/aanvragen\/?$/.test(pad)) return { soort: 'jeugdhulp aanvragen' };
   const jeugdaanvraag = /^\/jeugd\/aanvragen\/([^/]+)\/?$/.exec(pad)?.[1];
   if (jeugdaanvraag) return { soort: 'jeugdaanvraag', id: decodeURIComponent(jeugdaanvraag) };
+  if (/^\/bijstand\/aanvragen\/?$/.test(pad)) return { soort: 'bijstand aanvragen' };
+  const bijstandsaanvraag = /^\/bijstand\/aanvragen\/([^/]+)\/?$/.exec(pad)?.[1];
+  if (bijstandsaanvraag) return { soort: 'bijstandsaanvraag', id: decodeURIComponent(bijstandsaanvraag) };
   const bericht = /^\/berichten\/([^/]+)\/?$/.exec(pad)?.[1];
   if (bericht) return { soort: 'bericht', id: decodeURIComponent(bericht) };
   const correctie = /^\/meldingen\/([^/]+)\/correcties\/([^/]+)\/?$/.exec(pad);

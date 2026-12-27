@@ -86,7 +86,7 @@ const VELDFOUTEN: Readonly<Record<string, Veldfout>> = {
     veld: 'aanbieden',
     tekst: 'De functie of het mandaatbesluit voor de ondertekening ontbreekt. Neem contact op met beheer.',
   },
-  'eigen zaak': { veld: 'aanbieden', tekst: 'Je werkte zelf aan deze aanvraag. Een ander stelt het besluit vast.' },
+  'eigen zaak': { veld: 'aanbieden', tekst: 'Je werkte zelf aan deze aanvraag. Een ander moet dit doen.' },
   // Het besluit versturen (R-068).
   'verzenddag is geen datum': { veld: 'dag', tekst: 'Vul de dag in waarop de brief op de post ging.' },
   'verzenddag in de toekomst': {
@@ -170,7 +170,7 @@ const STAND_PAST_NIET: Readonly<Record<string, string>> = {
   'betalingen nog koppelen': 'Zeg eerst van elke gevonden betaling bij welke aanvraag ze hoort.',
   'nog niet vergeleken': 'Nog niet elke betaling is met het financiële systeem vergeleken. Probeer het later opnieuw.',
   'betalingen nog nagaan': 'Ga eerst elke betaling zonder besluit na.',
-  'niets na te gaan': 'Deze betaling hoeft u niet na te gaan. Vernieuw de pagina.',
+  'niets na te gaan': 'Deze betaling hoef je niet na te gaan. Vernieuw de pagina.',
   'zaaknummer onbekend': 'Er is geen aanvraag met dit zaaknummer.',
   'andere inwoner': 'Deze aanvraag is van iemand met een andere naam dan bij de betaling staat.',
   'eerst de oudere betaling': 'Er is een oudere betaling aan deze inwoner. Koppel die eerst.',

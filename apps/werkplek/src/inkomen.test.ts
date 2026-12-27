@@ -19,6 +19,7 @@ import {
   MAX_TERUGSTUURREDEN,
   VOORSTELREDENEN,
 } from './bff/bijstandsbesluit';
+import { MAX_AFHANDELTOELICHTING, SYSTEEMSTANDEN, VERGELIJKUITKOMSTEN, WEIGERREDENEN } from './bff/bijstandsbetaling';
 import { INTREKKINGSREDENEN, TERUGBETALERS } from './bff/bijstandsvervolg';
 import {
   AANVULSTANDEN,
@@ -61,6 +62,9 @@ describe('de vaste waarden van bijzondere bijstand', () => {
     ['bekendmaking', 'BEKENDMAKINGSKANALEN', BEKENDMAKINGSKANALEN],
     ['inkomensfeit', 'TERUGBETALERS', TERUGBETALERS],
     ['inkomensfeit', 'INTREKKINGSREDENEN', INTREKKINGSREDENEN],
+    ['betaling', 'SYSTEEMSTANDEN', SYSTEEMSTANDEN],
+    ['betaling', 'VERGELIJKUITKOMSTEN', VERGELIJKUITKOMSTEN],
+    ['betaling', 'WEIGERREDENEN', WEIGERREDENEN],
   ])('%s: %s', (bestand, naam, keuzes) => {
     expect([...keuzes]).toEqual(waarden(bestand, naam));
   });
@@ -77,6 +81,7 @@ describe('de vaste waarden van bijzondere bijstand', () => {
     ['inkomensbesluit', 'MAX_MOTIVERING', MAX_MOTIVERING],
     ['inkomensbesluit', 'MAX_AFWIJKREDEN', MAX_AFWIJKREDEN],
     ['inkomensbesluit', 'MAX_TERUGSTUURREDEN', MAX_TERUGSTUURREDEN],
+    ['vervolg', 'MAX_TOELICHTING', MAX_AFHANDELTOELICHTING],
   ])('%s: %s', (bestand, naam, grens) => {
     expect(domein(bestand).replace(/(?<=\d)_(?=\d)/g, '')).toContain(`export const ${naam} = ${grens};`);
   });

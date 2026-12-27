@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { HuidigeGebruiker, Rollen, ToegangInUseCase } from '../../../authenticatie/decorators.js';
 import type { Gebruiker } from '../../../authenticatie/token-controle.js';
 import { kalenderdatum } from '../../../kalender/domain/kalenderdatum.js';
-import { BijstandBetalen, type BetalingInDeLijst } from '../../application/bijstand-betalen.js';
+import { BijstandBetalen, type Betalingenlijst, type BetalingInDeLijst } from '../../application/bijstand-betalen.js';
 import { lees, leesId, metHttpFout } from './inkomen-verzoek.js';
 
 const vrijgaveSchema = z.strictObject({ rekening: z.int().min(1) });
@@ -24,7 +24,7 @@ export class InkomenBetalingenController {
 
   @Get()
   @Rollen('uitkeringsadministrateur')
-  betalingen(@HuidigeGebruiker() gebruiker: Gebruiker): Promise<BetalingInDeLijst[]> {
+  betalingen(@HuidigeGebruiker() gebruiker: Gebruiker): Promise<Betalingenlijst> {
     return metHttpFout(() => this.betalen.lijst(gebruiker));
   }
 

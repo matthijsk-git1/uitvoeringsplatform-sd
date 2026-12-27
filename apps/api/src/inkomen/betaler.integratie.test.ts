@@ -277,7 +277,9 @@ describe('een vervangende opdracht (ADR-0049, aanvulling 2026-12-26)', () => {
     expect(pogingen.find((p) => p.status === 'rejected')?.reason).toEqual(
       new InkomensstandPastNiet('niets te vervangen'),
     );
-    const nieuw = (await betalen.lijst(UDO)).find((b) => b.rekeningnummer === ANDER_NUMMER && b.kenmerk !== kenmerk);
+    const nieuw = (await betalen.lijst(UDO)).betalingen.find(
+      (b) => b.rekeningnummer === ANDER_NUMMER && b.kenmerk !== kenmerk,
+    );
     if (nieuw === undefined) throw new Error('De vervangende opdracht staat niet in de lijst');
     // Zonder vrijgave gaat er niets; Ivo en Ines geven haar niet vrij.
     await rondes(1);
@@ -312,7 +314,9 @@ describe('een vervangende opdracht (ADR-0049, aanvulling 2026-12-26)', () => {
   it('V-I29 geweigerd zonder reden: vijf keer tegelijk afhandelen is één keer, en daarna gaat er niets meer weg', async () => {
     await metGedrag('weigeren zonder reden');
     await rondes(1);
-    expect(await betalen.lijst(UDO)).toContainEqual(expect.objectContaining({ kenmerk, afTeHandelen: true }));
+    expect((await betalen.lijst(UDO)).betalingen).toContainEqual(
+      expect.objectContaining({ kenmerk, afTeHandelen: true }),
+    );
     const invoer = { betaaldOp: dagInNederland(nu), toelichting: 'Spoedbetaling via de kas.' };
     const legVast = () => betalen.legBuitenHetSysteemBetaaldVast(UDO, kenmerk, invoer);
     const pogingen = await Promise.allSettled(Array.from({ length: 5 }, legVast));
@@ -320,7 +324,7 @@ describe('een vervangende opdracht (ADR-0049, aanvulling 2026-12-26)', () => {
     expect(pogingen.find((p) => p.status === 'rejected')?.reason).toEqual(
       new InkomensstandPastNiet('betaling niet af te handelen'),
     );
-    expect((await betalen.lijst(UDO)).map((b) => b.kenmerk)).not.toContain(kenmerk);
+    expect((await betalen.lijst(UDO)).betalingen.map((b) => b.kenmerk)).not.toContain(kenmerk);
     expect(await rekening.inzien(IVO, aanvraag)).toMatchObject({
       stand: 'buiten het systeem betaald',
       afhandeling: invoer,
@@ -418,7 +422,9 @@ describe('na een herstel uit een back-up (ADR-0049, V-I10; het herstel zelf in s
       const { aanvraag: opnieuw } = await zetBijstandsaanvraagKlaar(trx, randomUUID());
       return zetBetaalopdrachtKlaar(trx, opnieuw, { vrijgegeven: false });
     });
-    expect((await betalen.lijst(UDO)).find((b) => b.kenmerk === tweede)).toMatchObject({ eerderBetaald: true });
+    expect((await betalen.lijst(UDO)).betalingen.find((b) => b.kenmerk === tweede)).toMatchObject({
+      eerderBetaald: true,
+    });
     await beheer.transaction().execute((trx) => haalBetaalopdrachtWeg(trx, tweede));
     await gaAllesNa();
     await hervatten.hervat(UDO, STOP);

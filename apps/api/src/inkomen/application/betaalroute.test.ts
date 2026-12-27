@@ -114,7 +114,9 @@ describe('klaarzetten', () => {
     it('een opdracht die nooit is aangeboden, geldt niet meer; de nieuwe vraagt een nieuwe vrijgave', async () => {
       await expect(betalen.geefVrij(UDO, KENMERK, 1)).rejects.toEqual(new InkomensstandPastNiet('besluit ontbreekt'));
       expect(await opnieuw()).toBe('1a1b2c3d00004000800000000000000f');
-      expect(await betalen.lijst(UDO)).toMatchObject([{ bedrag: 12_000, stand: 'klaargezet', eerderBetaald: false }]);
+      expect((await betalen.lijst(UDO)).betalingen).toMatchObject([
+        { bedrag: 12_000, stand: 'klaargezet', eerderBetaald: false },
+      ]);
     });
 
     it('V-I21: is ze al aangeboden, dan komt er geen tweede', async () => {
@@ -135,7 +137,7 @@ describe('vrijgeven', () => {
   beforeEach(() => zetKlaar(TOEKENNING));
 
   it('de uitkeringsadministrateur ziet alleen wat een betaling nodig heeft, met een auditregel per opdracht', async () => {
-    const lijst = await betalen.lijst(UDO);
+    const { betalingen: lijst } = await betalen.lijst(UDO);
     expect(lijst).toEqual([OP_HET_SCHERM]);
     expect(Object.keys(lijst[0] ?? {}).sort()).toEqual([...BETALING_VELDEN].sort());
     expect(audit()).toEqual([['u-udo', 'raadplegen', 'inkomensbetaling', KENMERK, 'bijstand betalen']]);
@@ -143,7 +145,7 @@ describe('vrijgeven', () => {
 
   it('zonder de rol is er geen lijst, en in een andere gemeente is ze leeg', async () => {
     await expect(betalen.lijst(wie('u-ivo', 'inkomensconsulent'))).rejects.toBeInstanceOf(GeenInkomensrol);
-    expect(await betalen.lijst({ ...UDO, gemeente: parseGemeente('heuvelstad', GEMEENTEN) })).toEqual([]);
+    expect((await betalen.lijst({ ...UDO, gemeente: parseGemeente('heuvelstad', GEMEENTEN) })).betalingen).toEqual([]);
   });
 
   it('een derde persoon geeft vrij, één keer, en de audit noemt geen bedrag of rekening', async () => {
@@ -156,7 +158,7 @@ describe('vrijgeven', () => {
 
   it('V-I11 wie voorbereidde of vaststelde geeft niet vrij, wat de rollen ook zijn', async () => {
     for (const medewerker of [INES, IVO]) {
-      expect(await betalen.lijst(medewerker)).toMatchObject([{ houdtTegen: 'eigen zaak' }]);
+      expect((await betalen.lijst(medewerker)).betalingen).toMatchObject([{ houdtTegen: 'eigen zaak' }]);
       await expect(betalen.geefVrij(medewerker, KENMERK, 1)).rejects.toEqual(new InkomensinvoerGeweigerd('eigen zaak'));
       expect(audit().at(-1)).toEqual([
         medewerker.id,
@@ -174,7 +176,7 @@ describe('vrijgeven', () => {
     const rekeningnummer = leesRekeningnummer('NL20INGB0001234567');
     if (rekeningnummer === null) throw new Error('Synthetisch nummer klopt niet');
     opslag.betaalrekeningen = [{ kenmerk: KENMERK, volgnummer: 2, rekeningnummer, actor: 'u-iris' }];
-    expect(await betalen.lijst(UDO)).toMatchObject([{ stand: 'klaargezet', rekening: 2, rekeningnummer }]);
+    expect((await betalen.lijst(UDO)).betalingen).toMatchObject([{ stand: 'klaargezet', rekening: 2, rekeningnummer }]);
     await expect(betalen.geefVrij(UDO, KENMERK, 1)).rejects.toEqual(
       new InkomensstandPastNiet('rekeningnummer veranderd'),
     );
@@ -216,7 +218,9 @@ describe('na het aanbieden (ADR-0049)', () => {
   });
 
   it('V-I9 een mens besluit de opdracht nog één keer aan te bieden, met een auditregel', async () => {
-    expect(await betalen.lijst(UDO)).toMatchObject([{ stand: 'onbekend', pogingen: 1, opnieuwVanaf: '2027-03-04' }]);
+    expect((await betalen.lijst(UDO)).betalingen).toMatchObject([
+      { stand: 'onbekend', pogingen: 1, opnieuwVanaf: '2027-03-04' },
+    ]);
     const na = await betalen.biedOpnieuwAan(UDO, KENMERK, 1);
     expect(na).toMatchObject({ stand: 'onbekend', pogingen: 1, opnieuwVanaf: null });
     expect(opslag.betaalbeslissingen).toEqual([{ kenmerk: KENMERK, poging: 1, actor: 'u-udo', tijdstip: nu }]);
@@ -272,13 +276,15 @@ describe('na het aanbieden (ADR-0049)', () => {
 
   it('wat is uitgevoerd staat niet meer in de lijst; wat is geweigerd wel, met de reden', async () => {
     opslag.betaalverloop = { [KENMERK]: { pogingen: [nietBekend], systeemstand: 'uitgevoerd', weigerreden: null } };
-    expect(await betalen.lijst(UDO)).toEqual([]);
+    expect((await betalen.lijst(UDO)).betalingen).toEqual([]);
     opslag.betaalverloop = {
       [KENMERK]: { pogingen: [nietBekend], systeemstand: 'geweigerd', weigerreden: 'rekeningnummer' },
     };
-    expect(await betalen.lijst(UDO)).toMatchObject([{ stand: 'geweigerd', weigerreden: 'rekeningnummer' }]);
+    expect((await betalen.lijst(UDO)).betalingen).toMatchObject([
+      { stand: 'geweigerd', weigerreden: 'rekeningnummer' },
+    ]);
     nu = '2027-04-05T09:00:00.000Z';
-    expect(await betalen.lijst(UDO)).toMatchObject([{ dringend: true, uiterlijk: '2027-04-12' }]);
+    expect((await betalen.lijst(UDO)).betalingen).toMatchObject([{ dringend: true, uiterlijk: '2027-04-12' }]);
   });
 });
 
@@ -301,12 +307,12 @@ describe('V-I29: buiten het systeem betaald (F8)', () => {
   });
 
   it('de uitkeringsadministrateur legt vast wanneer en hoe er is betaald; daarna staat ze niet meer in de lijst', async () => {
-    expect(await betalen.lijst(UDO)).toMatchObject([{ stand: 'geweigerd', afTeHandelen: true }]);
+    expect((await betalen.lijst(UDO)).betalingen).toMatchObject([{ stand: 'geweigerd', afTeHandelen: true }]);
     const na = await legVast();
     expect(na).toMatchObject({ stand: 'buiten het systeem betaald', afTeHandelen: false, dringend: false });
     expect(Object.keys(na).sort()).toEqual([...BETALING_VELDEN].sort());
     expect(opslag.betaalafhandelingen).toEqual([{ ...invoer, kenmerk: KENMERK, actor: 'u-udo', tijdstip: nu }]);
-    expect(await betalen.lijst(UDO)).toEqual([]);
+    expect((await betalen.lijst(UDO)).betalingen).toEqual([]);
     // De toelichting is vrije tekst over een inwoner: nooit in de audit.
     expect(audit()).toEqual([
       ['u-udo', 'raadplegen', 'inkomensbetaling', KENMERK, 'bijstand betalen'],

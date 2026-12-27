@@ -32,7 +32,8 @@ export type Gebruiker =
   | 'jeugdbesluitvormer'
   | 'inkomensconsulent'
   | 'inkomensteamleider'
-  | 'inkomensbesluitvormer';
+  | 'inkomensbesluitvormer'
+  | 'uitkeringsadministrateur';
 
 interface Testgebruiker {
   naam: string;
@@ -59,6 +60,7 @@ export const TESTGEBRUIKERS = {
   inkomensconsulent: { naam: 'Ivo', gemeente: 'Vlietdorp' },
   inkomensteamleider: { naam: 'Imke', gemeente: 'Vlietdorp' },
   inkomensbesluitvormer: { naam: 'Ines', gemeente: 'Vlietdorp' },
+  uitkeringsadministrateur: { naam: 'Udo', gemeente: 'Vlietdorp' },
 } as const satisfies Record<Exclude<Gebruiker, 'anoniem'>, Testgebruiker>;
 
 /**

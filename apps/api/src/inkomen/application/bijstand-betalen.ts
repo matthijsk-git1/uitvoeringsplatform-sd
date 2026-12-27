@@ -62,6 +62,12 @@ export interface BetalingInDeLijst {
   readonly houdtTegen: 'eigen zaak' | null;
 }
 
+export interface Betalingenlijst {
+  /** Na een herstel uit een back-up biedt het betaalproces niets aan (`betalen-hervatten.ts`). */
+  readonly staatStil: boolean;
+  readonly betalingen: readonly BetalingInDeLijst[];
+}
+
 export const BETALING_VELDEN = [
   'kenmerk',
   'naam',
@@ -122,12 +128,13 @@ export class BijstandBetalen {
   ) {}
 
   /** Wat nog niet is uitgevoerd, vervangen of buiten het systeem betaald; een auditregel per opdracht. */
-  async lijst(medewerker: Inkomensmedewerker): Promise<BetalingInDeLijst[]> {
+  async lijst(medewerker: Inkomensmedewerker): Promise<Betalingenlijst> {
     if (!heeftDoel(medewerker, ROL, DOEL)) throw new GeenInkomensrol();
     return this.transacties.binnen(medewerker.gemeente, async (opslag) => {
       const opdrachten = await opslag.openBetaalopdrachten();
       for (const { kenmerk } of opdrachten) await opslag.schrijfAudit(regel(medewerker, 'raadplegen', kenmerk));
-      return opdrachten.map((opdracht) => this.#toon(medewerker, opdracht));
+      const betalingen = opdrachten.map((opdracht) => this.#toon(medewerker, opdracht));
+      return { staatStil: (await opslag.betaalstop()) !== undefined, betalingen };
     });
   }
 

@@ -284,7 +284,8 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
 - Regel:
   - Een bekendgemaakte toekenning geeft precies één betaalopdracht, met een uniek kenmerk van hoogstens 35 tekens. Een afwijzing geeft er geen.
   - Een derde persoon geeft de opdracht vrij: niet de voorbereider en niet de besluitvormer van dat besluit. Dat geldt bij elk bedrag. Vrijgeven kan voor
-    een hele run tegelijk [P] (F1).
+    een hele run tegelijk [P] (F1). De werkplek neemt daarin geen betaling mee van wie zelf aan het besluit werkte, en geen betaling naar een rekeningnummer waar na een herstel al een betaling zonder
+    besluit naartoe ging: die geeft de administrateur los vrij, na het uitzoeken [P].
   - Standen: `klaargezet`, `vrijgegeven`, `aangenomen`, `uitgevoerd`, `geweigerd`, `onbekend` en `teruggeboekt`. `uitgevoerd` is er pas na een bevestigde
     afschrijving, niet na een ontvangstmelding [P] (F2). Een opdracht die is aangeboden en nog geen antwoord heeft, is `onbekend`: het systeem legt de poging vast vóór het aanbieden, en kan
     niet zien of het antwoord nog komt [P] (ADR-0049).

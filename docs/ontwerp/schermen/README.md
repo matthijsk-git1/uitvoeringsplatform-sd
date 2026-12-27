@@ -1574,6 +1574,58 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Besluiten bijzondere bijstand, Er wacht niets](werkplek/bijstand-besluiten--leeg.png)
 
+### Betalen na een herstel
+
+#### Een betaling waarvan het besluit er niet meer is, met de vraag of ze is uitgezocht
+
+![Betalen na een herstel, Een betaling waarvan het besluit er niet meer is, met de vraag of ze is uitgezocht](werkplek/bijstand-betaalstop--nagaan.png)
+
+#### De hele database was weg: bij welke aanvraag hoort een gevonden betaling
+
+![Betalen na een herstel, De hele database was weg: bij welke aanvraag hoort een gevonden betaling](werkplek/bijstand-betaalstop--koppelen.png)
+
+#### Alles is nagegaan; het betalen kan weer aan
+
+![Betalen na een herstel, Alles is nagegaan; het betalen kan weer aan](werkplek/bijstand-betaalstop--hervatten.png)
+
+#### Het systeem heeft het financiële systeem nog niet uitgelezen
+
+![Betalen na een herstel, Het systeem heeft het financiële systeem nog niet uitgelezen](werkplek/bijstand-betaalstop--nog-niet-bekend.png)
+
+#### Het betalen loopt gewoon
+
+![Betalen na een herstel, Het betalen loopt gewoon](werkplek/bijstand-betaalstop--loopt.png)
+
+### Betalingen bijzondere bijstand
+
+#### Elke stand: vrij te geven, zonder antwoord, geweigerd, teruggeboekt, en een zaak waar deze administrateur zelf aan werkte
+
+![Betalingen bijzondere bijstand, Elke stand: vrij te geven, zonder antwoord, geweigerd, teruggeboekt, en een zaak waar deze administrateur zelf aan werkte](werkplek/bijstand-betalingen--gevuld.png)
+
+#### De bevestiging bij een betaling naar een rekeningnummer waar al iets zonder besluit naartoe ging
+
+![Betalingen bijzondere bijstand, De bevestiging bij een betaling naar een rekeningnummer waar al iets zonder besluit naartoe ging](werkplek/bijstand-betalingen--vrijgeven.png)
+
+#### Meer betalingen tegelijk, met het totaal en de namen
+
+![Betalingen bijzondere bijstand, Meer betalingen tegelijk, met het totaal en de namen](werkplek/bijstand-betalingen--samen-vrijgeven.png)
+
+#### Twee betalingen zijn vrijgegeven en wachten op het financiële systeem
+
+![Betalingen bijzondere bijstand, Twee betalingen zijn vrijgegeven en wachten op het financiële systeem](werkplek/bijstand-betalingen--vrijgegeven.png)
+
+#### Vastleggen dat een geweigerde betaling buiten het systeem is gedaan, zonder toelichting
+
+![Betalingen bijzondere bijstand, Vastleggen dat een geweigerde betaling buiten het systeem is gedaan, zonder toelichting](werkplek/bijstand-betalingen--buiten-het-systeem.png)
+
+#### Na een herstel uit een back-up: het betalen staat stil
+
+![Betalingen bijzondere bijstand, Na een herstel uit een back-up: het betalen staat stil](werkplek/bijstand-betalingen--staat-stil.png)
+
+#### Er staat niets open
+
+![Betalingen bijzondere bijstand, Er staat niets open](werkplek/bijstand-betalingen--leeg.png)
+
 ### Besluit over bijzondere bijstand vaststellen
 
 #### Een toekenning voor een inwoner die voor het portaal koos: vaststellen maakt haar meteen bekend

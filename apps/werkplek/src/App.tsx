@@ -15,6 +15,8 @@ import { BeheerTeamScherm } from './BeheerTeamScherm';
 import { BesluitenScherm, BesluitScherm } from './BesluitenScherm';
 import { BesluitVoorbereidenScherm } from './BesluitVoorbereidenScherm';
 import { BijstandbeoordelingScherm } from './BijstandbeoordelingScherm';
+import { BijstandbetaalstopScherm } from './BijstandbetaalstopScherm';
+import { BijstandbetalingenScherm } from './BijstandbetalingenScherm';
 import { BijstandbesluitScherm } from './BijstandbesluitScherm';
 import { BijstandbesluitenScherm } from './BijstandbesluitenScherm';
 import { BijstandVaststellenScherm } from './BijstandVaststellenScherm';
@@ -219,6 +221,23 @@ const SCHERMEN: readonly Scherm[] = [
     DOELEN.bijstandsbesluitNemen,
     ({ parameters }) => <BijstandVaststellenScherm id={parameters.id} />,
     '/bijstand/besluiten',
+  ),
+  scherm(
+    '/',
+    'uitkeringsadministrateur',
+    DOELEN.bijstandBetalen,
+    () => <BijstandbetalingenScherm />,
+    '/bijstand/betalingen',
+  ),
+  scherm('/bijstand/betalingen', 'uitkeringsadministrateur', DOELEN.bijstandBetalen, () => (
+    <BijstandbetalingenScherm />
+  )),
+  scherm(
+    '/bijstand/betaalstop',
+    'uitkeringsadministrateur',
+    DOELEN.bijstandBetalen,
+    () => <BijstandbetaalstopScherm />,
+    '/bijstand/betalingen',
   ),
   // Met de rol beheerder (en nooit een andere, BH2) is Beheer het startscherm (R-023, ADR-0035).
   scherm('/', 'beheerder', DOELEN.beheer, () => <BeheerScherm />, '/beheer'),

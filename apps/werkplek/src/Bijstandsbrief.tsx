@@ -14,16 +14,20 @@ export function Bijstandsbrief({
   aan,
   zaaknummer,
   kopId = 'bijstandsbrief-kop',
+  terNaslag = false,
 }: {
   tekst: Bijstandsbesluittekst;
   aan: string;
   zaaknummer: string;
   /** Staan er meer brieven op het scherm, dan heeft elke haar eigen kop. */
   kopId?: string;
+  /** Er staat een andere brief klaar om af te drukken; deze komt dan niet op papier. */
+  terNaslag?: boolean;
 }) {
   const vastgesteld = 'kenmerk' in tekst;
+  const soort = terNaslag ? 'besluitbrief-ter-naslag' : 'besluitbrief';
   return (
-    <article className={vastgesteld ? 'besluitbrief' : 'bijstand__concept'} aria-labelledby={kopId}>
+    <article className={vastgesteld ? soort : 'bijstand__concept'} aria-labelledby={kopId}>
       <Heading level={3} id={kopId}>
         Besluit over uw bijzondere bijstand
       </Heading>

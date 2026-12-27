@@ -25,7 +25,8 @@
 }
 
 .bijstand__concept > * + *,
-.bijstand .besluitbrief > * + * {
+.bijstand .besluitbrief > * + *,
+.bijstand .besluitbrief-ter-naslag > * + * {
   margin-block-start: 0.75rem;
 }
 

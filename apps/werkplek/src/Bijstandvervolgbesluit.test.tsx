@@ -118,6 +118,22 @@ it('per post versturen, en daarna staat het besluit er met de brief', async () =
   expect(screen.getByText('De brief met kenmerk B-2027-000019')).toBeTruthy();
 });
 
+it('een eerdere brief gaat niet mee op papier zolang er een nieuwe brief klaarstaat', async () => {
+  const [eerder] = vervolgbesluitBekend.eerder;
+  if (!eerder) throw new Error('Voorbeeld zonder eerder besluit');
+  await open({
+    ...vervolgbesluitVersturen,
+    volgnummer: 3,
+    tekst: { ...eerder.tekst, kenmerk: 'B-2027-000023' },
+    eerder: [eerder],
+  });
+  fireEvent.click(screen.getByText('De brief met kenmerk B-2027-000019'));
+  // Alles buiten `.besluitbrief` valt bij het afdrukken weg (besluitbrief.css).
+  const opPapier = [...document.querySelectorAll('.besluitbrief')].map((brief) => brief.textContent);
+  expect(opPapier).toEqual([expect.stringContaining('B-2027-000023')]);
+  expect(document.querySelector('.besluitbrief-ter-naslag')?.textContent).toContain('B-2027-000019');
+});
+
 it('niet aan jou toegewezen', async () => {
   window.history.replaceState({}, '', '/bijstand/aanvragen/IA-1/vervolgbesluit');
   render(<App />);

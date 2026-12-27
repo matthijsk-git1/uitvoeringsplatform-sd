@@ -120,7 +120,7 @@ export function BijstandvervolgbesluitScherm({ id }: { id: string }) {
               </Kaart>
             )}
             {besluit.eerder.map((eerder) => (
-              <Eerder key={eerder.volgnummer} besluit={besluit} eerder={eerder} />
+              <Eerder key={eerder.volgnummer} besluit={besluit} eerder={eerder} terNaslag={versturen} />
             ))}
           </Schrijfindeling>
         </>
@@ -139,15 +139,23 @@ function geenBesluit({ belet, eerder }: Bijstandsvervolgbesluit): string {
 function Eerder({
   besluit: { aan, zaaknummer },
   eerder: { volgnummer, tekst, bekendmaking },
+  terNaslag,
 }: {
   besluit: Bijstandsvervolgbesluit;
   eerder: Bijstandsvervolgbesluit['eerder'][number];
+  terNaslag: boolean;
 }) {
   return (
     <Bekendgemaakt besluit={{ tekst, bekendmaking }}>
       <details>
         <summary>De brief met kenmerk {tekst.kenmerk}</summary>
-        <Bijstandsbrief kopId={`bijstandsbrief-${volgnummer}`} tekst={tekst} aan={aan} zaaknummer={zaaknummer} />
+        <Bijstandsbrief
+          kopId={`bijstandsbrief-${volgnummer}`}
+          tekst={tekst}
+          aan={aan}
+          zaaknummer={zaaknummer}
+          terNaslag={terNaslag}
+        />
       </details>
     </Bekendgemaakt>
   );

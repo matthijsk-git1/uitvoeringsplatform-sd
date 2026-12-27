@@ -213,6 +213,8 @@ en het beleid op het beheerscherm Inrichting komen met I10 (deel 10a, gebouwd); 
 
 ## Wanneer de route bewezen is
 
+De stand per punt staat in het [bewijsrapport](../reviews/2026-12-27-bewijsrapport-bijzondere-bijstand.md), voorlopig tot de schermen van 7e er zijn.
+
 1. Elke regel heeft een bron, en een jurist en een uitkeringsadministrateur hebben ze nagelezen.
 2. De inwoner kan het bedrag zelf narekenen met wat op het scherm staat.
 3. Een oude berekening geeft na een wijziging van normen hetzelfde bedrag (V-I7).

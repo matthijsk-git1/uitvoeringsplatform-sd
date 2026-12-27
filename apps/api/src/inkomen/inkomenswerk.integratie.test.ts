@@ -669,7 +669,8 @@ describe('bijzondere bijstand verdelen en behandelen op een echte database', () 
         expect(regels).toHaveLength(3);
         expect(regels).toContainEqual({ aanvraag, nummer: 0, bedrag: 0 });
         expect(regels).toContainEqual({ aanvraag, nummer: 1, bedrag: 5_000 });
-        expect(await rekenen.inzien(IVO, aanvraag)).toEqual(na);
+        // De kop zegt hoe de aanvraag er nu voor staat, en die ging verder.
+        expect(await rekenen.inzien(IVO, aanvraag)).toEqual({ ...na, zaakkop: expect.anything() });
       });
     });
 
@@ -1139,7 +1140,7 @@ describe('bijzondere bijstand verdelen en behandelen op een echte database', () 
       });
       expect((await zaken.werkvoorraad(IVO)).find((r) => r.id === aanvraag)).toMatchObject({ vervolgNodig: true });
       // Het besluit staat zoals het was, en is nog na te rekenen (V-I7, V-I8).
-      expect(await voorbereiden.inzien(IVO, aanvraag)).toEqual(besluit);
+      expect(await voorbereiden.inzien(IVO, aanvraag)).toEqual({ ...besluit, zaakkop: expect.anything() });
     });
 
     it('terugsturen: de reden komt terug bij de consulent en staat niet in de audit', async () => {

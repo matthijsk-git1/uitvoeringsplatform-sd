@@ -18,6 +18,18 @@ export function datum(kalenderdatum: string): string {
   return datumOpmaak.format(new Date(`${kalenderdatum}T00:00:00Z`));
 }
 
+const maandOpmaak = new Intl.DateTimeFormat('nl-NL', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+
+/** De maand van een kalenderdatum: "januari 2027". */
+export const maand = (kalenderdatum: string): string => maandOpmaak.format(new Date(`${kalenderdatum}T00:00:00Z`));
+
+/** De eerste dag van de maand die zoveel maanden later (of eerder) ligt, bij de eerste dag van een maand. */
+export function plusMaanden(eersteDag: string, maanden: number): string {
+  const dag = new Date(`${eersteDag}T00:00:00Z`);
+  dag.setUTCMonth(dag.getUTCMonth() + maanden);
+  return dag.toISOString().slice(0, 10);
+}
+
 /** Een datum die de API niet kon bepalen (null) is "onbekend" (ADR-0015, aanvulling 2026-12-22). */
 export const datumOfOnbekend = (kalenderdatum: string | null): string =>
   kalenderdatum === null ? 'onbekend' : datum(kalenderdatum);

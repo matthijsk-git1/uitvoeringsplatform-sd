@@ -246,7 +246,7 @@ describe('elk scherm hoort uitdrukkelijk bij een domein (AUD-054)', () => {
     for (const link of LINKS) expect(domeinVanPad(link.pad), link.pad).toBe(link.domein);
   });
 
-  it.each(['/inkomen', '/inkomen/aanvragen/X-1', '/jeugdig', '/teams', '/bestaat-niet'])(
+  it.each(['/inkomen', '/inkomen/aanvragen/X-1', '/bijstandig', '/jeugdig', '/teams', '/bestaat-niet'])(
     '%s hoort bij geen domein, ook niet vanzelf bij de Wmo',
     (pad) => {
       expect(domeinVanPad(pad)).toBeUndefined();

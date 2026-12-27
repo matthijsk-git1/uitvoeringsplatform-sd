@@ -5,7 +5,7 @@ import { metPeildatum } from './adres';
 import type { Ik } from './bff/ik';
 import { weergavenaam } from './opmaak';
 
-// De kop van de werkplek, op elk scherm na het inloggen: gemeente en "Werkplek Wmo" of "Werkplek Jeugd", de links naar
+// De kop van de werkplek, op elk scherm na het inloggen: gemeente en het domein ("Werkplek Wmo", "Bijzondere bijstand"), de links naar
 // de schermen die er zijn voor jouw rollen, en uitloggen. Alleen links naar schermen die bestaan; een nieuw scherm in de
 // kop is één regel hieronder.
 //
@@ -15,7 +15,7 @@ import { weergavenaam } from './opmaak';
 
 // Beheer gaat over de teams van elk domein en staat er daarom naast: dan heet de werkplek "Beheer" (AUD-075).
 
-type Domein = 'Wmo' | 'Jeugd' | 'Beheer';
+type Domein = 'Wmo' | 'Jeugd' | 'Bijzondere bijstand' | 'Beheer';
 
 /**
  * De paden van elk domein, op het eerste deel. Uitdrukkelijk, ook die van de Wmo: een nieuw scherm dat hier niet staat, laat een test falen en
@@ -24,6 +24,7 @@ type Domein = 'Wmo' | 'Jeugd' | 'Beheer';
 const PADEN: Readonly<Record<Domein, readonly string[]>> = {
   Wmo: ['', 'afgerond', 'taken', 'team', 'vernietigingslijst', 'contactmoment', 'besluiten', 'meldingen'],
   Jeugd: ['jeugd'],
+  'Bijzondere bijstand': ['bijstand'],
   Beheer: ['beheer'],
 };
 
@@ -49,10 +50,12 @@ export const LINKS: readonly { tekst: string; pad: string; rol: string | readonl
   { tekst: 'Teamwerkvoorraad', pad: '/jeugd/team', rol: 'jeugdteamleider', domein: 'Jeugd' },
   { tekst: 'Werk overdragen', pad: '/jeugd/team/overdragen', rol: 'jeugdteamleider', domein: 'Jeugd' },
   { tekst: 'Besluiten', pad: '/jeugd/besluiten', rol: 'jeugdbesluitvormer', domein: 'Jeugd' },
+  { tekst: 'Mijn werkvoorraad', pad: '/bijstand', rol: 'inkomensconsulent', domein: 'Bijzondere bijstand' },
+  { tekst: 'Teamwerkvoorraad', pad: '/bijstand/team', rol: 'inkomensteamleider', domein: 'Bijzondere bijstand' },
 ];
 
 const naamVanDeWerkplek = (domein: Domein | undefined): string =>
-  domein === 'Beheer' ? domein : ['Werkplek', domein].filter(Boolean).join(' ');
+  domein === 'Beheer' || domein === 'Bijzondere bijstand' ? domein : ['Werkplek', domein].filter(Boolean).join(' ');
 
 export function Kop({
   ik,

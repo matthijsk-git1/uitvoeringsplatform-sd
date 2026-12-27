@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     "./thema.css": "./src/thema.css",
+    "./bedrag": "./src/bedrag.ts",
     "./bevestiging": "./src/Bevestiging.tsx",
     "./foutgrens": "./src/Foutgrens.tsx",
     "./kaart": "./src/Kaart.tsx",

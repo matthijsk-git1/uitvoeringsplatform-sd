@@ -6,7 +6,7 @@ import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { Veld } from '@uitvoeringsplatform/design-system/veld';
 import { useEffect, useRef, useState } from 'react';
 import { AlOntvangen } from './AlOntvangen';
-import { leesBedrag, toonBedrag } from './bedrag';
+import { leesBedrag, toonBedrag } from '@uitvoeringsplatform/design-system/bedrag';
 import {
   BffFout,
   bezetTekst,

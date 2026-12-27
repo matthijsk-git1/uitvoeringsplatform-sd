@@ -5,7 +5,7 @@ import { leeftijdOp, verjaardag } from '../../kalender/domain/leeftijd.js';
 // - Alleen een alleenstaande vanaf 21 jaar tot de pensioenleeftijd, zonder iemand met wie hij de kosten deelt: eigen productregel [P] (IB2). Zo
 //   geldt er één norm.
 // - B-073 art. 3, 4, 11 lid 4 en 43 lid 2 [F]: echtgenoten en wie een gezamenlijke huishouding voert, hebben samen recht en vragen samen aan.
-// - B-101 en B-102 [F]: de pensioenleeftijd is 67 jaar in 2027, en 67 jaar en drie maanden in 2028.
+// - B-106, B-101 en B-102 [F]: de pensioenleeftijd is 67 jaar in 2026 en 2027, en 67 jaar en drie maanden in 2028.
 // - Past iemand niet, of is er twijfel, dan wijst het systeem niet af: een medewerker behandelt de aanvraag, en de termijn loopt door.
 
 /** Met wie iemand woont, zoals het formulier het vraagt. Over een ander vraagt het niets (V-I16). */
@@ -30,6 +30,7 @@ const JONGSTE = 21;
 
 /** Per kalenderjaar de pensioenleeftijd. Een jaar dat hier niet staat, is twijfel. */
 const PENSIOENLEEFTIJD: Readonly<Record<number, { readonly jaren: number; readonly maanden: number }>> = {
+  2026: { jaren: 67, maanden: 0 },
   2027: { jaren: 67, maanden: 0 },
   2028: { jaren: 67, maanden: 3 },
 };

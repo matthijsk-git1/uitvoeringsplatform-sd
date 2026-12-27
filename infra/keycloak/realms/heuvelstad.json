@@ -191,6 +191,16 @@
       "requiredActions": []
     },
     {
+      "username": "inge",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Inge",
+      "lastName": "Synthetisch",
+      "email": "inge@heuvelstad.example",
+      "realmRoles": ["inkomensconsulent"],
+      "requiredActions": []
+    },
+    {
       "username": "lotte",
       "enabled": true,
       "emailVerified": true,

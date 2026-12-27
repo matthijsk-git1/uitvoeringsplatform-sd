@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Schema } from '../database/schema.js';
 import { DATABASEROLLEN, leesInkomenConfiguratie, leesKennisgeverConfiguratie } from '../gemeente/configuratie.js';
 import { GemeenteDatabases } from '../gemeente/gemeente-databases.js';
+import { kalenderdatum } from '../kalender/domain/kalenderdatum.js';
 import { Kennisgever, type Mail } from '../kennisgeving/application/kennisgever.js';
 import { alsBrpPersoon } from '../personen/adapters/gesimuleerde-brp.js';
 import { TESTINWONERS } from '../personen/adapters/testinwoners.js';
@@ -66,6 +67,7 @@ const nieuweInwoner = (gemeente = 'vlietdorp'): Inwoner => {
 };
 const invoer = (over: Partial<Aanvraaginvoer> = {}): Aanvraaginvoer => ({
   leefvorm: 'alleen',
+  inkomensmaand: kalenderdatum('2027-01-01'),
   maandinkomen: centen(144_805),
   getoondeGrens: centen(826_500),
   vermogen: null,

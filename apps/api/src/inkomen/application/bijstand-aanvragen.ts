@@ -67,6 +67,7 @@ export type RedenNietAangevraagd = 'gemeente niet ingesteld' | 'geen geldig reke
 const UITLEG: Readonly<Record<RedenNietAangevraagd, string>> = {
   'gemeente niet ingesteld': 'In deze gemeente kunt u hier nu geen bijzondere bijstand aanvragen',
   'geen geldig rekeningnummer': 'Het rekeningnummer klopt niet',
+  'andere maand': 'De vraag over uw inkomen gaat nu over een andere maand',
   'grens gewijzigd': 'Het bedrag bij de vraag over uw vermogen is veranderd',
   'vermogen niet boven de grens': 'Uw vermogen ligt niet boven het bedrag in de vraag',
 };
@@ -138,7 +139,7 @@ export class BijstandAanvragen {
     const datumVanOntvangst = dagInNederland(tijdstip);
     const gemeente = await instelling(opslag, datumVanOntvangst);
     if (gemeente === undefined) return { weigering: new BijstandsaanvraagGeweigerd('gemeente niet ingesteld') };
-    const fout = antwoordfout(invoer, gemeente.grens);
+    const fout = antwoordfout(invoer, datumVanOntvangst, gemeente.grens);
     if (fout !== null) return { weigering: new BijstandsaanvraagGeweigerd(fout) };
 
     const aanvrager = await this.#koppel(opslag, inwoner.gemeente, inwoner);

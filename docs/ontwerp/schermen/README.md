@@ -1544,6 +1544,26 @@ Laptop:
 
 ![Mijn zaken, De aanvragen voor jeugdhulp konden niet worden opgehaald; de meldingen staan er wel (laptop)](portaal/mijn-zaken--jeugdhulp-niet-bereikbaar--laptop.png)
 
+#### Een aanvraag voor bijzondere bijstand, en een link om er een te doen (R-060)
+
+Telefoon:
+
+![Mijn zaken, Een aanvraag voor bijzondere bijstand, en een link om er een te doen (R-060) (telefoon)](portaal/mijn-zaken--met-bijzondere-bijstand--telefoon.png)
+
+Laptop:
+
+![Mijn zaken, Een aanvraag voor bijzondere bijstand, en een link om er een te doen (R-060) (laptop)](portaal/mijn-zaken--met-bijzondere-bijstand--laptop.png)
+
+#### De aanvragen voor bijzondere bijstand konden niet worden opgehaald; de meldingen staan er wel
+
+Telefoon:
+
+![Mijn zaken, De aanvragen voor bijzondere bijstand konden niet worden opgehaald; de meldingen staan er wel (telefoon)](portaal/mijn-zaken--bijzondere-bijstand-niet-bereikbaar--telefoon.png)
+
+Laptop:
+
+![Mijn zaken, De aanvragen voor bijzondere bijstand konden niet worden opgehaald; de meldingen staan er wel (laptop)](portaal/mijn-zaken--bijzondere-bijstand-niet-bereikbaar--laptop.png)
+
 #### Nog geen meldingen
 
 Telefoon:
@@ -2228,6 +2248,16 @@ Laptop:
 
 ![Berichten, Berichten van de Wmo en van Jeugd in één lijst, zonder naam van het kind (laptop)](portaal/berichten--twee-domeinen--laptop.png)
 
+#### Ook een bericht over bijzondere bijstand (R-060 van inkomen)
+
+Telefoon:
+
+![Berichten, Ook een bericht over bijzondere bijstand (R-060 van inkomen) (telefoon)](portaal/berichten--drie-domeinen--telefoon.png)
+
+Laptop:
+
+![Berichten, Ook een bericht over bijzondere bijstand (R-060 van inkomen) (laptop)](portaal/berichten--drie-domeinen--laptop.png)
+
 #### Nog geen berichten
 
 Telefoon:
@@ -2420,6 +2450,16 @@ Laptop:
 
 ![Bericht, Na een herstel uit een back-up: stel uw keuze voor e-mail opnieuw in (laptop)](portaal/bericht--voorkeur-opnieuw-instellen--laptop.png)
 
+#### De ontvangstbevestiging van een aanvraag voor bijzondere bijstand (R-060 van inkomen)
+
+Telefoon:
+
+![Bericht, De ontvangstbevestiging van een aanvraag voor bijzondere bijstand (R-060 van inkomen) (telefoon)](portaal/bericht--bijstand-ontvangstbevestiging--telefoon.png)
+
+Laptop:
+
+![Bericht, De ontvangstbevestiging van een aanvraag voor bijzondere bijstand (R-060 van inkomen) (laptop)](portaal/bericht--bijstand-ontvangstbevestiging--laptop.png)
+
 #### Niet gevonden, of niet van u (404)
 
 Telefoon:
@@ -2439,6 +2479,210 @@ Telefoon:
 Laptop:
 
 ![Bericht, Het bericht kon niet worden opgehaald (laptop)](portaal/bericht--fout--laptop.png)
+
+### Bijzondere bijstand aanvragen
+
+#### Met wie de inwoner woont, het inkomen van vorige maand, het vermogen en het rekeningnummer
+
+Telefoon:
+
+![Bijzondere bijstand aanvragen, Met wie de inwoner woont, het inkomen van vorige maand, het vermogen en het rekeningnummer (telefoon)](portaal/bijstand-aanvragen--formulier--telefoon.png)
+
+Laptop:
+
+![Bijzondere bijstand aanvragen, Met wie de inwoner woont, het inkomen van vorige maand, het vermogen en het rekeningnummer (laptop)](portaal/bijstand-aanvragen--formulier--laptop.png)
+
+#### Alleen als het vermogen boven de grens ligt, vraagt het formulier hoe hoog het is; en het e-mailadres
+
+Telefoon:
+
+![Bijzondere bijstand aanvragen, Alleen als het vermogen boven de grens ligt, vraagt het formulier hoe hoog het is; en het e-mailadres (telefoon)](portaal/bijstand-aanvragen--meer-vermogen--telefoon.png)
+
+Laptop:
+
+![Bijzondere bijstand aanvragen, Alleen als het vermogen boven de grens ligt, vraagt het formulier hoe hoog het is; en het e-mailadres (laptop)](portaal/bijstand-aanvragen--meer-vermogen--laptop.png)
+
+#### Versturen zonder antwoorden: een fout bij elk veld
+
+Telefoon:
+
+![Bijzondere bijstand aanvragen, Versturen zonder antwoorden: een fout bij elk veld (telefoon)](portaal/bijstand-aanvragen--niet-ingevuld--telefoon.png)
+
+Laptop:
+
+![Bijzondere bijstand aanvragen, Versturen zonder antwoorden: een fout bij elk veld (laptop)](portaal/bijstand-aanvragen--niet-ingevuld--laptop.png)
+
+#### De ontvangstbevestiging met de uiterste beslisdatum, en het besluit van de Raad toevoegen
+
+Telefoon:
+
+![Bijzondere bijstand aanvragen, De ontvangstbevestiging met de uiterste beslisdatum, en het besluit van de Raad toevoegen (telefoon)](portaal/bijstand-aanvragen--ontvangen--telefoon.png)
+
+Laptop:
+
+![Bijzondere bijstand aanvragen, De ontvangstbevestiging met de uiterste beslisdatum, en het besluit van de Raad toevoegen (laptop)](portaal/bijstand-aanvragen--ontvangen--laptop.png)
+
+#### Past de aanvraag niet in de route: een medewerker behandelt haar, zonder de reden (R-062)
+
+Telefoon:
+
+![Bijzondere bijstand aanvragen, Past de aanvraag niet in de route: een medewerker behandelt haar, zonder de reden (R-062) (telefoon)](portaal/bijstand-aanvragen--ontvangen-bij-medewerker--telefoon.png)
+
+Laptop:
+
+![Bijzondere bijstand aanvragen, Past de aanvraag niet in de route: een medewerker behandelt haar, zonder de reden (R-062) (laptop)](portaal/bijstand-aanvragen--ontvangen-bij-medewerker--laptop.png)
+
+#### De aanvraag is ontvangen, maar het e-mailadres kon niet worden opgeslagen
+
+Telefoon:
+
+![Bijzondere bijstand aanvragen, De aanvraag is ontvangen, maar het e-mailadres kon niet worden opgeslagen (telefoon)](portaal/bijstand-aanvragen--emailadres-niet-opgeslagen--telefoon.png)
+
+Laptop:
+
+![Bijzondere bijstand aanvragen, De aanvraag is ontvangen, maar het e-mailadres kon niet worden opgeslagen (laptop)](portaal/bijstand-aanvragen--emailadres-niet-opgeslagen--laptop.png)
+
+#### Er begon een nieuwe maand terwijl het scherm openstond: de vraag over het inkomen opnieuw
+
+Telefoon:
+
+![Bijzondere bijstand aanvragen, Er begon een nieuwe maand terwijl het scherm openstond: de vraag over het inkomen opnieuw (telefoon)](portaal/bijstand-aanvragen--vraag-veranderd--telefoon.png)
+
+Laptop:
+
+![Bijzondere bijstand aanvragen, Er begon een nieuwe maand terwijl het scherm openstond: de vraag over het inkomen opnieuw (laptop)](portaal/bijstand-aanvragen--vraag-veranderd--laptop.png)
+
+#### De API weigert het rekeningnummer (422): een fout bij het veld
+
+Telefoon:
+
+![Bijzondere bijstand aanvragen, De API weigert het rekeningnummer (422): een fout bij het veld (telefoon)](portaal/bijstand-aanvragen--rekeningnummer-geweigerd--telefoon.png)
+
+Laptop:
+
+![Bijzondere bijstand aanvragen, De API weigert het rekeningnummer (422): een fout bij het veld (laptop)](portaal/bijstand-aanvragen--rekeningnummer-geweigerd--laptop.png)
+
+#### De aanvraag kon niet worden verstuurd; wat is ingevuld blijft staan
+
+Telefoon:
+
+![Bijzondere bijstand aanvragen, De aanvraag kon niet worden verstuurd; wat is ingevuld blijft staan (telefoon)](portaal/bijstand-aanvragen--fout-bij-versturen--telefoon.png)
+
+Laptop:
+
+![Bijzondere bijstand aanvragen, De aanvraag kon niet worden verstuurd; wat is ingevuld blijft staan (laptop)](portaal/bijstand-aanvragen--fout-bij-versturen--laptop.png)
+
+#### De eerste poging kwam aan, en daarna veranderde de inwoner nog iets (409, ADR-0046)
+
+Telefoon:
+
+![Bijzondere bijstand aanvragen, De eerste poging kwam aan, en daarna veranderde de inwoner nog iets (409, ADR-0046) (telefoon)](portaal/bijstand-aanvragen--al-ontvangen--telefoon.png)
+
+Laptop:
+
+![Bijzondere bijstand aanvragen, De eerste poging kwam aan, en daarna veranderde de inwoner nog iets (409, ADR-0046) (laptop)](portaal/bijstand-aanvragen--al-ontvangen--laptop.png)
+
+#### De gemeente neemt nu geen aanvragen via het portaal aan: geen formulier
+
+Telefoon:
+
+![Bijzondere bijstand aanvragen, De gemeente neemt nu geen aanvragen via het portaal aan: geen formulier (telefoon)](portaal/bijstand-aanvragen--niet-mogelijk--telefoon.png)
+
+Laptop:
+
+![Bijzondere bijstand aanvragen, De gemeente neemt nu geen aanvragen via het portaal aan: geen formulier (laptop)](portaal/bijstand-aanvragen--niet-mogelijk--laptop.png)
+
+#### Het formulier kon niet worden opgehaald
+
+Telefoon:
+
+![Bijzondere bijstand aanvragen, Het formulier kon niet worden opgehaald (telefoon)](portaal/bijstand-aanvragen--fout--telefoon.png)
+
+Laptop:
+
+![Bijzondere bijstand aanvragen, Het formulier kon niet worden opgehaald (laptop)](portaal/bijstand-aanvragen--fout--laptop.png)
+
+### Aanvraag voor bijzondere bijstand
+
+#### De datums, wat er nu gebeurt en wat de inwoner invulde; het besluit van de Raad is er nog niet
+
+Telefoon:
+
+![Aanvraag voor bijzondere bijstand, De datums, wat er nu gebeurt en wat de inwoner invulde; het besluit van de Raad is er nog niet (telefoon)](portaal/bijstandsaanvraag--aanvraag--telefoon.png)
+
+Laptop:
+
+![Aanvraag voor bijzondere bijstand, De datums, wat er nu gebeurt en wat de inwoner invulde; het besluit van de Raad is er nog niet (laptop)](portaal/bijstandsaanvraag--aanvraag--laptop.png)
+
+#### Het besluit van de Raad is ontvangen; een ander bestand kan nog
+
+Telefoon:
+
+![Aanvraag voor bijzondere bijstand, Het besluit van de Raad is ontvangen; een ander bestand kan nog (telefoon)](portaal/bijstandsaanvraag--met-besluit-van-de-raad--telefoon.png)
+
+Laptop:
+
+![Aanvraag voor bijzondere bijstand, Het besluit van de Raad is ontvangen; een ander bestand kan nog (laptop)](portaal/bijstandsaanvraag--met-besluit-van-de-raad--laptop.png)
+
+#### Buiten de route en zonder berichten via het portaal: een medewerker behandelt haar (R-062)
+
+Telefoon:
+
+![Aanvraag voor bijzondere bijstand, Buiten de route en zonder berichten via het portaal: een medewerker behandelt haar (R-062) (telefoon)](portaal/bijstandsaanvraag--bij-medewerker--telefoon.png)
+
+Laptop:
+
+![Aanvraag voor bijzondere bijstand, Buiten de route en zonder berichten via het portaal: een medewerker behandelt haar (R-062) (laptop)](portaal/bijstandsaanvraag--bij-medewerker--laptop.png)
+
+#### De inwoner heeft het besluit van de Raad net verstuurd
+
+Telefoon:
+
+![Aanvraag voor bijzondere bijstand, De inwoner heeft het besluit van de Raad net verstuurd (telefoon)](portaal/bijstandsaanvraag--besluit-verstuurd--telefoon.png)
+
+Laptop:
+
+![Aanvraag voor bijzondere bijstand, De inwoner heeft het besluit van de Raad net verstuurd (laptop)](portaal/bijstandsaanvraag--besluit-verstuurd--laptop.png)
+
+#### Versturen zonder bestand: een fout bij het veld
+
+Telefoon:
+
+![Aanvraag voor bijzondere bijstand, Versturen zonder bestand: een fout bij het veld (telefoon)](portaal/bijstandsaanvraag--geen-bestand-gekozen--telefoon.png)
+
+Laptop:
+
+![Aanvraag voor bijzondere bijstand, Versturen zonder bestand: een fout bij het veld (laptop)](portaal/bijstandsaanvraag--geen-bestand-gekozen--laptop.png)
+
+#### Het bestand kon niet worden verstuurd
+
+Telefoon:
+
+![Aanvraag voor bijzondere bijstand, Het bestand kon niet worden verstuurd (telefoon)](portaal/bijstandsaanvraag--besluit-niet-verstuurd--telefoon.png)
+
+Laptop:
+
+![Aanvraag voor bijzondere bijstand, Het bestand kon niet worden verstuurd (laptop)](portaal/bijstandsaanvraag--besluit-niet-verstuurd--laptop.png)
+
+#### Geen eigen aanvraag, of een die niet bestaat: geen onderscheid (R-072)
+
+Telefoon:
+
+![Aanvraag voor bijzondere bijstand, Geen eigen aanvraag, of een die niet bestaat: geen onderscheid (R-072) (telefoon)](portaal/bijstandsaanvraag--niet-gevonden--telefoon.png)
+
+Laptop:
+
+![Aanvraag voor bijzondere bijstand, Geen eigen aanvraag, of een die niet bestaat: geen onderscheid (R-072) (laptop)](portaal/bijstandsaanvraag--niet-gevonden--laptop.png)
+
+#### De aanvraag kon niet worden opgehaald
+
+Telefoon:
+
+![Aanvraag voor bijzondere bijstand, De aanvraag kon niet worden opgehaald (telefoon)](portaal/bijstandsaanvraag--fout--telefoon.png)
+
+Laptop:
+
+![Aanvraag voor bijzondere bijstand, De aanvraag kon niet worden opgehaald (laptop)](portaal/bijstandsaanvraag--fout--laptop.png)
 
 ### Wie zag mijn gegevens
 

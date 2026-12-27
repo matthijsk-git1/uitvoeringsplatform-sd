@@ -1,4 +1,4 @@
-import type { BrowserContext, Page } from 'playwright';
+import type { Page } from 'playwright';
 import type {
   Geweigerd,
   JeugdaanvraagBevestigd,
@@ -6,10 +6,10 @@ import type {
   JeugddossierVoorDeConsulent,
 } from '../../dsl/poorten-jeugd.ts';
 import { TEKSTEN } from '../../dsl/poorten-jeugd.ts';
-import { type Verzoek, VraagJeugdhulpInHetPortaalViaDeApi, WerkMetJeugdViaDeApi } from '../api/jeugd-via-de-api.ts';
-import { omgeving } from '../context.ts';
+import { VraagJeugdhulpInHetPortaalViaDeApi, WerkMetJeugdViaDeApi } from '../api/jeugd-via-de-api.ts';
 import { kalenderdatum } from './datum.ts';
-import { logIn, logInInHetPortaal, nieuweContext } from './werk-via-de-browser.ts';
+import { pad, sessieVan, waardeBij } from './sessie.ts';
+import { logIn, logInInHetPortaal } from './werk-via-de-browser.ts';
 import { nummerOpHetScherm } from './werkplek/browser.ts';
 
 // Browserdriver van Jeugd (ADR-0006). Wat de vijf scenario's via de browser toetsen, gaat over het scherm: aanvragen, de
@@ -17,37 +17,6 @@ import { nummerOpHetScherm } from './werkplek/browser.ts';
 // het concept, aanbieden), gaat met dezelfde verzoeken als in de API-driver, maar door de BFF heen en met de sessie van
 // de ingelogde browser: zo werkt het ook tegen het cluster, waar de API niet van buiten te bereiken is. De schermen
 // daarvoor toetsen axe (`tests/toegankelijkheid/werkplek/70-jeugd.ts`), de componenttests en het schermenboek.
-
-/** Logt in bij het eerste gebruik, in een eigen context; daarna steeds dezelfde sessie. */
-function sessieVan(app: string, inloggen: (context: BrowserContext) => Promise<Page>) {
-  let sessie: Promise<Page> | undefined;
-  const pagina = (): Promise<Page> => (sessie ??= nieuweContext().then(inloggen));
-  const url = (pad: string): string => new URL(pad, omgeving(app)).href;
-  const verzoek: Verzoek = async (methode, pad, body) => {
-    const antwoord = await (
-      await pagina()
-    ).request.fetch(url(`/api${pad}`), {
-      method: methode,
-      // De header die de BFF bij elke wijziging eist (CSRF, ADR-0018).
-      headers: { 'X-Werkplek': '1' },
-      ...(body === undefined ? {} : { data: body as object }),
-    });
-    return { status: antwoord.status(), tekst: await antwoord.text() };
-  };
-  return { pagina, url, verzoek };
-}
-
-/** De waarde bij een term in een gegevenslijst. */
-const waardeBij = async (binnen: Page | ReturnType<Page['getByRole']>, term: string): Promise<string> =>
-  (
-    await binnen
-      .getByRole('term')
-      .filter({ hasText: new RegExp(`^${term}$`) })
-      .locator('xpath=following-sibling::dd[1]')
-      .innerText()
-  ).trim();
-
-const pad = (basis: string, id: string): string => `${basis}/${encodeURIComponent(id)}`;
 
 export class VraagJeugdhulpInHetPortaalViaDeBrowser extends VraagJeugdhulpInHetPortaalViaDeApi {
   readonly #sessie: ReturnType<typeof sessieVan>;

@@ -16,6 +16,9 @@ import {
   VraagJeugdhulpInHetPortaalViaDeBrowser,
   WerkMetJeugdViaDeBrowser,
 } from '../drivers/browser/jeugd-via-de-browser.ts';
+import { VraagBijstandInHetPortaalViaDeApi } from '../drivers/api/inkomen-via-de-api.ts';
+import { VraagBijstandInHetPortaalViaDeBrowser } from '../drivers/browser/inkomen-via-de-browser.ts';
+import { BeheerInkomenstestgegevensViaDeDatabase } from '../drivers/database/inkomenstestgegevens.ts';
 import { BeheerJeugdtestgegevensViaDeDatabase } from '../drivers/database/jeugdtestgegevens.ts';
 import { GebruikHetPortaalViaDeApi } from '../drivers/api/portaal-via-de-api.ts';
 import { GebruikHetPortaalViaDeBrowser } from '../drivers/browser/portaal-via-de-browser.ts';
@@ -26,6 +29,7 @@ import { nieuwScenario as nieuwBeheerScenario } from '../dsl/beheer.ts';
 import { nieuwScenario as nieuwBerichtenScenario } from '../dsl/berichten.ts';
 import { nieuwScenario as nieuwContactmomentScenario } from '../dsl/contactmoment.ts';
 import { nieuwScenario as nieuwDocumentenScenario } from '../dsl/documenten.ts';
+import { nieuwScenario as nieuwInkomenScenario } from '../dsl/inkomen.ts';
 import { nieuwScenario as nieuwInrichtingScenario } from '../dsl/inrichting.ts';
 import { nieuwScenario as nieuwJeugdScenario } from '../dsl/jeugd.ts';
 import { nieuwScenario as nieuwMijnTeamsScenario } from '../dsl/mijn-teams.ts';
@@ -48,19 +52,25 @@ const viaDeBrowser = process.env['DRIVER'] === 'browser';
 configure({
   actors: Cast.where((actor) =>
     actor.name === TESTBEHEER
-      ? actor.whoCan(new BeheerTestgegevensViaDeDatabase(), new BeheerJeugdtestgegevensViaDeDatabase())
+      ? actor.whoCan(
+          new BeheerTestgegevensViaDeDatabase(),
+          new BeheerJeugdtestgegevensViaDeDatabase(),
+          new BeheerInkomenstestgegevensViaDeDatabase(),
+        )
       : viaDeBrowser
         ? actor.whoCan(
             new WerkMetHetPlatformViaDeBrowser(actor.name),
             new GebruikHetPortaalViaDeBrowser(actor.name),
             new WerkMetJeugdViaDeBrowser(actor.name),
             new VraagJeugdhulpInHetPortaalViaDeBrowser(actor.name),
+            new VraagBijstandInHetPortaalViaDeBrowser(actor.name),
           )
         : actor.whoCan(
             new WerkMetHetPlatformViaDeApi(actor.name),
             new GebruikHetPortaalViaDeApi(actor.name),
             new WerkMetJeugdViaDeApi(actor.name),
             new VraagJeugdhulpInHetPortaalViaDeApi(actor.name),
+            new VraagBijstandInHetPortaalViaDeApi(actor.name),
           ),
   ),
   crew: [ConsoleReporter.fromJSON({ theme: 'auto' })],
@@ -93,6 +103,7 @@ Before(({ pickle }) => {
   nieuwToewijzingScenario();
   nieuwInrichtingScenario();
   nieuwJeugdScenario();
+  nieuwInkomenScenario();
   nieuwStappenScenario();
 });
 

@@ -1,7 +1,7 @@
 import type { Doel } from '../../autorisatie/domain/doel.js';
 import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import type { Inwoner } from '../../personen/application/inwoner.js';
-import { type Antwoorden, antwoordenUit, inkomensmaand } from '../domain/aanvraagformulier.js';
+import { type Antwoorden, antwoordenUit } from '../domain/aanvraagformulier.js';
 import { bepaalBeslistermijn } from '../domain/beslistermijn.js';
 import type { Inkomensdocumentsoort } from '../domain/document.js';
 import { MEDEWERKER_BEHANDELT } from '../domain/ontvangstbevestiging.js';
@@ -33,8 +33,6 @@ export interface EigenDocument {
 
 /** Een aanvraag met wat de inwoner zelf invulde. */
 export interface EigenBijstandsaanvraagDetail extends EigenBijstandsaanvraag, Antwoorden {
-  /** De eerste dag van de maand waarover het inkomen gaat. */
-  readonly inkomensmaand: Kalenderdatum;
   readonly rekeningnummer: string;
   readonly instemmingPortaal: boolean;
   /** Wat de inwoner toevoegde, zonder de inhoud. */
@@ -105,7 +103,6 @@ export class EigenBijstandsaanvragen {
       return {
         ...kort(aanvraag),
         ...antwoordenUit(await opslag.feiten(id)),
-        inkomensmaand: inkomensmaand(aanvraag.datumVanOntvangst),
         rekeningnummer,
         instemmingPortaal: aanvraag.instemmingPortaalOp !== null,
         documenten: (await opslag.documenten(id)).map((d) => ({

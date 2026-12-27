@@ -21,6 +21,8 @@ export const bijstandszaak: Bijstandszaak = {
   buitenDeRoute: [],
   besluit: 'geen concept',
   rekeningnummerNodig: false,
+  vervolgNodig: false,
+  sluitenNodig: false,
   inwoner: { naam: 'Nora Synthetisch', leeftijd: 34 },
   antwoorden: {
     leefvorm: 'alleen',
@@ -32,6 +34,7 @@ export const bijstandszaak: Bijstandszaak = {
   instemmingPortaal: true,
   documenten: [],
   aanvulling: null,
+  geslotenOp: null,
 };
 
 /** In behandeling, met het besluit van de Raad. */

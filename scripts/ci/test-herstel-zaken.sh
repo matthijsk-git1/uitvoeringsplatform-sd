@@ -17,7 +17,7 @@ betaallijst|Hoort bij een herstel, niet bij een zaak; test-herstel-schema.sh, ge
 betaalstop|Hoort bij een herstel, niet bij een zaak; test-herstel-schema.sh, geval 8
 betaalvergelijking|Hoort bij een herstel, niet bij een zaak; test-herstel-schema.sh, geval 8
 betaling_nagegaan|Hoort bij een herstel, niet bij een zaak; test-herstel-schema.sh, geval 8
-bewaarcategorie|Inrichting uit een migratie, hoogstens één rij per domein; hangt niet aan een zaak
+bewaarcategorie|Inrichting uit een migratie, hoogstens één rij per domein en resultaat; hangt niet aan een zaak
 gevonden_betaling|Hoort bij een herstel, niet bij een zaak; test-herstel-schema.sh, geval 8
 gevonden_betaling_uitkomst|Hoort bij een herstel, niet bij een zaak; test-herstel-schema.sh, geval 8
 kysely_migration|Van de migraties; test-herstel-schema.sh toetst de stand na het herstel

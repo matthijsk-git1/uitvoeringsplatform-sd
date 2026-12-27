@@ -18,6 +18,9 @@ export function centen(waarde: number): Centen {
 
 export const GEEN_GELD = centen(0);
 
+export const som = (bedragen: readonly Centen[]): Centen =>
+  centen(bedragen.reduce((totaal, bedrag) => totaal + bedrag, 0));
+
 /** Wat er van `a` overblijft na aftrek van `b`, en nooit minder dan nul. */
 export function minderMaarNietOnderNul(a: Centen, b: Centen): Centen {
   return centen(Math.max(0, a - b));

@@ -6,6 +6,7 @@ import {
   type Parameterinvoer,
   teHoogDrempelbedrag,
 } from '../../inkomen/domain/parameterinvoer.js';
+import { INKOMENSRESULTATEN, type Inkomensresultaat } from '../../inkomen/domain/bewaring.js';
 import { PARAMETERS, type Parameterrij } from '../../inkomen/domain/parameters.js';
 
 // R-050 Een gemeente inrichten uit een bestand (docs/context/wmo-melding/regels.md; ADR-0051, aanvulling 2026-12-25, AUD-050; akkoord van
@@ -61,8 +62,12 @@ export interface Inrichtingsbestand {
     readonly domein: Domein;
     readonly nummer: string;
     readonly omschrijving: string;
-    readonly jaren: number;
+    /** In jaren of in weken; het andere is null. Weken alleen bij Inkomen (migratie 0110). */
+    readonly jaren: number | null;
+    readonly weken: number | null;
     readonly grondslag: string;
+    /** Bij de Wmo en Jeugd altijd `verstrekt`. */
+    readonly resultaat: Inkomensresultaat;
   }[];
   readonly verdeelregels: readonly Verdeelregel[];
 }
@@ -106,7 +111,15 @@ export const KOLOMMEN: Readonly<Record<Tabel, readonly string[]>> = {
     'inkomen_functie',
     'inkomen_mandaatbesluit',
   ],
-  bewaarcategorie: ['nummer', 'domein', 'omschrijving', 'bewaartermijn_jaren', 'grondslag', 'resultaat'],
+  bewaarcategorie: [
+    'nummer',
+    'domein',
+    'omschrijving',
+    'bewaartermijn_jaren',
+    'bewaartermijn_weken',
+    'grondslag',
+    'resultaat',
+  ],
 };
 
 /** De verdeelregel die nu voor een team geldt: de hoogste versie. */
@@ -189,8 +202,9 @@ export function rijenUit(bestand: Inrichtingsbestand): Readonly<Record<Tabel, re
       domein: c.domein,
       omschrijving: c.omschrijving,
       bewaartermijn_jaren: c.jaren,
+      bewaartermijn_weken: c.weken,
       grondslag: c.grondslag,
-      resultaat: 'verstrekt',
+      resultaat: c.resultaat,
     })),
   };
 }
@@ -268,6 +282,12 @@ export function fouten(bestand: Inrichtingsbestand): string[] {
 
   // Zonder categorie blijft de vernietigingslijst van een domein leeg, zonder melding (R-034 van archief; AUD-050).
   const categorieen = (domein: Domein) => bewaarcategorieen.filter((c) => c.domein === domein).length;
+  for (const c of bewaarcategorieen) {
+    if ((c.jaren === null) === (c.weken === null))
+      uit.push(`bewaarcategorie ${c.nummer}: een termijn in jaren of in weken`);
+    else if (c.domein !== 'inkomen' && (c.jaren === null || c.resultaat !== 'verstrekt'))
+      uit.push(`bewaarcategorie ${c.nummer}: bij ${c.domein} alleen 'verstrekt', en in jaren`);
+  }
   if (categorieen('wmo') !== 1) uit.push('bewaarcategorieen: precies één voor wmo');
   if (instelling.jeugd === null) {
     if (jeugdproducten.length > 0) uit.push('jeugdproducten: deze gemeente heeft geen instelling voor jeugd');
@@ -276,6 +296,15 @@ export function fouten(bestand: Inrichtingsbestand): string[] {
     if (jeugdproducten.length === 0)
       uit.push('jeugdproducten: minstens één, want de gemeente heeft een instelling voor jeugd');
     if (categorieen('jeugd') !== 1) uit.push('bewaarcategorieen: precies één voor jeugd');
+  }
+  // Inkomen heeft een termijn per resultaat (R-071 van inkomen).
+  if (instelling.inkomen === null) {
+    if (categorieen('inkomen') > 0) uit.push('bewaarcategorieen: deze gemeente heeft geen instelling voor inkomen');
+  } else {
+    for (const resultaat of INKOMENSRESULTATEN) {
+      const aantal = bewaarcategorieen.filter((c) => c.domein === 'inkomen' && c.resultaat === resultaat).length;
+      if (aantal !== 1) uit.push(`bewaarcategorieen: precies één voor inkomen met resultaat ${resultaat}`);
+    }
   }
   return uit;
 }
@@ -335,7 +364,9 @@ function botsingen(stand: Stand, bestand: Inrichtingsbestand): string[] {
       uit.push(`aanbieder ${a.id}: AGB-code ${a.agbCode} hoort al bij aanbieder ${String(ander.id)}`);
   }
   for (const c of bestand.bewaarcategorieen) {
-    const ander = stand.rijen.bewaarcategorie.find((r) => r.domein === c.domein && r.nummer !== c.nummer);
+    const ander = stand.rijen.bewaarcategorie.find(
+      (r) => r.domein === c.domein && r.resultaat === c.resultaat && r.nummer !== c.nummer,
+    );
     if (ander !== undefined) {
       uit.push(
         `bewaarcategorie ${c.nummer}: ${c.domein} heeft al categorie ${String(ander.nummer)}, en die gaat niet weg`,

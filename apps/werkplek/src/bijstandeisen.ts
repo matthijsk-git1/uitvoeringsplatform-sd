@@ -46,6 +46,15 @@ const VELDFOUTEN: Readonly<Record<string, Veldfout>> = {
   'kenmerk te lang': { veld: 'kenmerk', tekst: 'Een kenmerk heeft hoogstens 40 tekens.' },
   // De eerdere melding (R-060).
   'melding niet vóór de aanvraag': { veld: 'gemeldOp', tekst: 'Deze dag ligt niet vóór de aanvraag.' },
+  // Na de toekenning (R-070).
+  'feit hoort bij het besluit': {
+    veld: 'vervangt',
+    tekst: 'Dit gegeven hoort bij het eerste besluit en verandert niet meer.',
+  },
+  'geen bedrag': { veld: 'bedrag', tekst: 'Vul het bedrag in dat de inwoner terugkreeg.' },
+  'geen stuk': { veld: 'stuk', tekst: 'Schrijf uit welk stuk de teruggave blijkt.' },
+  'stuk te lang': { veld: 'stuk', tekst: 'Deze tekst is te lang.' },
+  'geen toelichting': { veld: 'toelichting', tekst: 'Schrijf wat je hebt gedaan.' },
   'geen reden': { veld: 'reden', tekst: 'Schrijf waar dat uit blijkt.' },
   'reden te lang': { veld: 'reden', tekst: 'Deze tekst is te lang.' },
   // Rekenen (R-065 tot en met R-067).
@@ -88,6 +97,10 @@ const VELDFOUTEN: Readonly<Record<string, Veldfout>> = {
     tekst: 'Op die dag was het besluit nog niet vastgesteld.',
   },
   'motivering te lang': { veld: 'motivering', tekst: 'Deze motivering is te lang.' },
+  'bedrag past niet': {
+    veld: 'bedrag',
+    tekst: 'Kies een bedrag boven nul, en niet hoger dan wat er hoogstens terug te vorderen is.',
+  },
   'niet behandelen past niet': {
     veld: 'nietBehandelen',
     tekst: 'Niet behandelen kan nu niet meer. Vernieuw de pagina.',
@@ -138,6 +151,15 @@ const STAND_PAST_NIET: Readonly<Record<string, string>> = {
   'al bekendgemaakt': 'Het besluit is al bekendgemaakt.',
   'besluit ontbreekt':
     'Het besluit bij deze betaling is er niet meer. Vraag de beheerder of er een back-up is teruggezet.',
+  'geen toekenning': 'Bij deze aanvraag is geen bijstand toegekend. Dan is er na het besluit niets vast te leggen.',
+  'vorig besluit nog niet bekendgemaakt':
+    'Het vorige besluit bij deze aanvraag is nog niet bekendgemaakt. Leg eerst vast wanneer de brief op de post ging.',
+  'betaling niet uitgevoerd':
+    'De inwoner heeft het geld van de toekenning nog niet. Er is dan niets terug te vorderen.',
+  'niets terug te vorderen': 'Er is niets (meer) terug te vorderen. Vernieuw de pagina.',
+  'niets af te handelen': 'Dit is al afgehandeld. Vernieuw de pagina.',
+  'eerst een besluit':
+    'De inwoner kreeg geld terug. Bereid eerst een besluit voor: terugvorderen of daarvan afzien. Daarna kun je dit afhandelen.',
   'rekeningnummer veranderd': 'Er is intussen een ander rekeningnummer. Bekijk de betaling opnieuw.',
   'al vrijgegeven': 'De betaling is al vrijgegeven.',
   'betaling loopt al': 'De betaling is al aangeboden. Het rekeningnummer kan nu niet meer veranderen.',
@@ -151,6 +173,9 @@ const STAND_PAST_NIET: Readonly<Record<string, string>> = {
   'zaaknummer onbekend': 'Er is geen aanvraag met dit zaaknummer.',
   'andere inwoner': 'Deze aanvraag is van iemand met een andere naam dan bij de betaling staat.',
   'eerst de oudere betaling': 'Er is een oudere betaling aan deze inwoner. Koppel die eerst.',
+  'er staat nog iets open':
+    'Het dossier kan nog niet dicht: er staat nog iets open. Vernieuw de pagina om te zien wat.',
+  'dossier al gesloten': 'Dit dossier is al gesloten. Vernieuw de pagina.',
   'heeft al een betaling':
     'Bij deze aanvraag hoort al een andere betaling. Zoek met de consulent uit wat er is betaald.',
   'niets te vervangen': 'Er is nu geen betaling om te vervangen. Vernieuw de pagina.',

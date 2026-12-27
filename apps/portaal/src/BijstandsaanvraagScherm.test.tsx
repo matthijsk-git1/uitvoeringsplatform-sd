@@ -120,6 +120,17 @@ describe('het besluit van de gemeente (R-068)', () => {
     expect(screen.queryByLabelText(/^Kies /)).toBeNull();
   });
 
+  it('R-070: een later besluit komt bovenaan, en het eerste blijft staan', async () => {
+    const [eerste] = bijstandsaanvraagMetBesluit.besluiten;
+    if (eerste === undefined) throw new Error('Voorbeeld zonder besluit');
+    const later = { ...eerste, volgnummer: 2, kenmerk: 'B-2027-000031', dagtekening: '2027-05-10' };
+    opAanvraag(200, { ...bijstandsaanvraagMetBesluit, besluiten: [eerste, later] });
+
+    await screen.findByRole('heading', { level: 2, name: 'Later besluit van 10 mei 2027' });
+    const koppen = screen.getAllByRole('heading', { level: 2 }).map((k) => k.textContent);
+    expect(koppen.indexOf('Later besluit van 10 mei 2027')).toBeLessThan(koppen.indexOf('Het besluit van de gemeente'));
+  });
+
   it('per post verstuurd: ook hier te lezen, zonder berekening als er niets is berekend', async () => {
     opAanvraag(200, bijstandsaanvraagAfgewezenPerPost);
 

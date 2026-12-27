@@ -11,6 +11,7 @@ import { BijstandBerekenen, type VastTeLeggen } from './bijstand-berekenen.js';
 import { BijstandsbesluitVoorbereiden } from './bijstandsbesluit-voorbereiden.js';
 import { Bijstandsbesluiten } from './bijstandsbesluiten.js';
 import { bijstandsaanvraag, FEITEN_VAN_NORA, GeheugenInkomenswerk } from './geheugen-inkomenswerk.testhulp.js';
+import type { Besluitversie } from './inkomenswerkopslag.js';
 import type { Inkomensmedewerker } from './inkomensmedewerker.js';
 
 // V-I22 Twee aanvragen van dezelfde inwoner in één draagkrachtperiode (R-065, R-067 en R-072 in docs/context/inkomen/regels.md; ADR-0048, aanvulling
@@ -80,11 +81,12 @@ const legVast = (id: string, bijstand: number, anders: Partial<VastTeLeggen> = {
     bijstand: centen(bijstand),
     ...anders,
   });
-/** Biedt aan wat er nu uit de berekening volgt, en geeft de versie. */
-async function biedAan(id: string): Promise<number> {
+/** Biedt aan wat er nu uit de berekening volgt, en geeft wat de besluitvormer ziet. */
+async function biedAan(id: string): Promise<Besluitversie> {
   const { versie, rustOp } = await voorbereiden.inzien(IVO, id);
   const keuzes = { ...GEEN_KEUZES, motivering: 'Synthetische motivering' };
-  return (await voorbereiden.slaOp(IVO, id, { gezien: versie, rustOp, keuzes, aanbieden: true })).versie;
+  const na = await voorbereiden.slaOp(IVO, id, { gezien: versie, rustOp, keuzes, aanbieden: true });
+  return { volgnummer: 1, versie: na.versie };
 }
 async function besluit(id: string, bijstand: number, anders: Partial<VastTeLeggen> = {}) {
   await legVast(id, bijstand, anders);
@@ -121,10 +123,10 @@ describe('V-I22: twee aanvragen in één draagkrachtperiode', () => {
 
   it('is er intussen draagkracht verbruikt, dan is er geen tweede besluit en ziet Ivo wat er over is', async () => {
     await legVast(TWEE, 4_996);
-    const versie = await biedAan(TWEE);
+    const gezien = await biedAan(TWEE);
     await besluit(EEN, 0);
 
-    const weigering = besluiten.stelVast(INES, TWEE, versie);
+    const weigering = besluiten.stelVast(INES, TWEE, gezien);
     await expect(weigering).rejects.toEqual(new DraagkrachtVeranderd(centen(26_904)));
     await expect(weigering).rejects.not.toHaveProperty('message', expect.stringContaining(EEN) as string);
     expect(opslag.audit.at(-1)?.regel).toMatchObject({ handeling: 'vaststellen geweigerd', objectId: TWEE });

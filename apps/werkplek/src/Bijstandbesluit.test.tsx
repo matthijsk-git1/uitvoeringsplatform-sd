@@ -59,7 +59,7 @@ const bij = (naam: string | RegExp) =>
 const vul = (label: string | RegExp, waarde: string) =>
   fireEvent.change(screen.getByLabelText(label), { target: { value: waarde } });
 const klik = (naam: string | RegExp) => fireEvent.click(screen.getByRole('button', { name: naam }));
-const brief = () => within(screen.getByRole('article', { name: /^Besluit op uw aanvraag/ }));
+const brief = () => within(screen.getByRole('article', { name: /^Besluit over uw bijzondere bijstand/ }));
 
 beforeEach(() => {
   bff.ingelogd(inkomensconsulent);
@@ -302,6 +302,22 @@ describe('de stand van het besluit in de werkvoorraad en bij de aanvraag', () =>
       expect.stringContaining('besluit wacht op vaststellen'),
       expect.stringMatching(/besloten.*besluit bekendgemaakt/),
     ]);
+  });
+
+  it('R-070: veranderde de Raad daarna iets, dan zegt de lijst dat', async () => {
+    bff.routes['GET /api/inkomen/werkvoorraad'] = ok(
+      werkvoorraadMetBesluiten.slice(-1).map((a) => ({ ...a, vervolgNodig: true })),
+    );
+    open('/bijstand');
+    expect(within(await screen.findByRole('table')).getByText('wijziging na het besluit')).toBeTruthy();
+  });
+
+  it('R-071: staat er al een maand niets meer open, dan zegt de lijst dat het dossier dicht kan', async () => {
+    bff.routes['GET /api/inkomen/werkvoorraad'] = ok(
+      werkvoorraadMetBesluiten.slice(-1).map((a) => ({ ...a, sluitenNodig: true })),
+    );
+    open('/bijstand');
+    expect(within(await screen.findByRole('table')).getByText('dossier te sluiten')).toBeTruthy();
   });
 
   it('R-069: kwam de betaling terug, dan zegt de lijst dat er een ander rekeningnummer nodig is', async () => {

@@ -48,7 +48,15 @@ beforeEach(async () => {
   opslag.toewijzingen = [{ aanvraag: 'IA-1', nummer: 1, consulent: 'u-ivo' } as never];
   opslag.oppakkingen = [{ aanvraag: 'IA-1', nummer: 1 }];
   const bij = { aanvraag: 'IA-1', volgnummer: 1, tijdstip: nu, actor: 'u-ines' };
-  opslag.besluiten = [{ ...bij, versie: 1, programmaversie: 'proef', rol: 'inkomensbesluitvormer' } as never];
+  opslag.besluiten = [
+    {
+      ...bij,
+      versie: 1,
+      programmaversie: 'proef',
+      rol: 'inkomensbesluitvormer',
+      besluit: { kern: { soort: 'toekenning' } },
+    } as never,
+  ];
   const [bekendgemaaktOp, bezwaarTot] = [kalenderdatum('2027-03-01'), kalenderdatum('2027-04-12')];
   opslag.bekendmakingen = [{ ...bij, kanaal: 'post', bekendgemaaktOp, bezwaarTot }];
   rekening = new RekeningnummerWijzigen(

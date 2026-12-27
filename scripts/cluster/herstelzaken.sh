@@ -130,6 +130,9 @@ insert into inkomensfeit (aanvraag, volgnummer, soort, bedrag, getoonde_grens, l
   ('$m-IA', 5, 'eigen bijdrage', 19600, null, null, '2027-02-01', '2027-02-10', null, 'medewerker', '$m-U4', '2027-02-10T09:20:00Z');
 insert into inkomensraadsbesluit (aanvraag, volgnummer, datum, kenmerk, toevoeging, verlaging) values
   ('$m-IA', 5, '2027-02-01', '$m-RB', 'gewone toevoeging', true);
+insert into inkomensfeit (aanvraag, volgnummer, soort, bedrag, betaald_door, stuk, geldt_vanaf, bekend_op, herkomst, vastgelegd_door, vastgelegd_op) values
+  ('$m-IA', 6, 'teruggave', 100, 'Raad', 'Synthetisch', '2027-05-03', '2027-05-10', 'medewerker', '$m-U4', '2027-05-10T09:00:00Z');
+insert into inkomensafhandeling (aanvraag, feit, toelichting, actor, tijdstip) values ('$m-IA', 6, 'Synthetisch', '$m-U4', '2027-05-10T09:05:00Z');
 insert into inkomensmelding (aanvraag, volgnummer, gemeld_op, reden, actor, tijdstip) values
   ('$m-IA', 1, '2027-02-01', 'Synthetisch', '$m-U4', '2027-02-10T09:25:00Z');
 insert into inkomensaanvulling (aanvraag, stukken, gevraagd_op, uiterlijk, actor, tijdstip) values
@@ -183,6 +186,17 @@ insert into inkomensbericht (id, aanvraag, soort, inhoud, datum, toegankelijk_op
 insert into inkomensinstemming (aanvraag, tijdstip) values ('$m-IA', '2027-02-09T09:15:00Z');
 insert into inkomensbekendmaking (aanvraag, volgnummer, kanaal, bekendgemaakt_op, bezwaar_tot, actor, tijdstip) values
   ('$m-IA', 1, 'portaal', '2027-02-12', '2027-03-26', '$m-U5', '2027-02-12T10:00:00Z');
+-- Het tweede besluit in de reeks: het rust op het eerste, dat al is bekendgemaakt.
+insert into inkomensbesluitconcept (aanvraag, volgnummer, versie, soort, bedrag, hoogstens, berekening, feit, motivering, actor, tijdstip) values
+  ('$m-IA', 2, 1, 'terugvordering', 100, 100, 1, 6, 'Synthetisch', '$m-U4', '2027-05-10T09:10:00Z');
+insert into inkomensaanbieding (aanvraag, volgnummer, versie, functie, mandaatbesluit, actor, tijdstip) values
+  ('$m-IA', 2, 1, 'Synthetisch', 'Synthetisch', '$m-U4', '2027-05-10T09:10:00Z');
+insert into inkomensbesluit (aanvraag, volgnummer, vorig, versie, soort, bedrag, kenmerk, dagtekening, tekst, vastgesteld_door, vastgesteld_op,
+    programmaversie, rol) select '$m-IA', 2, 1, 1, 'terugvordering', 100,
+  'B-2027-' || lpad(nextval('inkomensbesluitkenmerk_reeks')::text, 6, '0'), '2027-05-10', '{"synthetisch": true}', '$m-U5', '2027-05-10T10:00:00Z',
+  'proef', 'inkomensbesluitvormer';
+insert into inkomensbekendmaking (aanvraag, volgnummer, kanaal, bekendgemaakt_op, bezwaar_tot, actor, tijdstip) values
+  ('$m-IA', 2, 'portaal', '2027-05-10', '2027-06-21', '$m-U5', '2027-05-10T10:00:00Z');
 insert into betaalopdracht (kenmerk, aanvraag, besluit, bedrag, naam, actor, klaargezet_op) values
   (md5('$m'), '$m-IA', 1, 19600, '$m Synthetisch', '$m-U5', '2027-02-12T10:00:00Z');
 insert into betaalrekening (kenmerk, volgnummer, rekeningnummer, actor, tijdstip) values
@@ -198,6 +212,8 @@ insert into betaalantwoord (kenmerk, volgnummer, poging, soort, reden, ontvangen
   (md5('$m'), 2, null, 'uitgevoerd', null, '2027-02-16T10:05:00Z');
 insert into inkomensbericht (id, aanvraag, soort, besluit, inhoud, datum, toegankelijk_op) values
   ('$m-IB2', '$m-IA', 'besluit', 1, '{"synthetisch": true}', '2027-02-12', '2027-02-12T10:00:00Z');
+insert into inkomenssluiting (aanvraag, volgnummer, feit, betaling, actor, tijdstip) values
+  ('$m-IA', 1, 6, md5('$m'), '$m-U4', '2027-06-10T09:00:00Z');
 insert into kennisgevingvoorkeur (id, persoon, adres, wil_kennisgeving, tijdstip)
   values ('$m-IVK', '$m-NORA', 'proef-inkomen@example.org', true, '2027-02-08T09:15:00Z');
 insert into inkomenskennisgeving (bericht, tijdstip, uitkomst, voorkeur)
@@ -221,6 +237,7 @@ inkomenszaak_weg_sql() { # merkteken
     delete from inkomensberekening_feit where aanvraag = '$m-IA'; delete from inkomensberekening where aanvraag = '$m-IA';
     delete from inkomensontvangst where aanvraag = '$m-IA'; delete from inkomensaanvulling where aanvraag = '$m-IA';
     delete from inkomensbeoordeling where aanvraag = '$m-IA'; delete from inkomensmelding where aanvraag = '$m-IA';
+    delete from inkomenssluiting where aanvraag = '$m-IA'; delete from inkomensafhandeling where aanvraag = '$m-IA';
     delete from inkomensraadsbesluit where aanvraag = '$m-IA'; delete from inkomensfeit where aanvraag = '$m-IA';
     delete from inkomensdocument where aanvraag = '$m-IA'; delete from inkomensoppakking where aanvraag = '$m-IA';
     delete from inkomenstoewijzing where aanvraag = '$m-IA';

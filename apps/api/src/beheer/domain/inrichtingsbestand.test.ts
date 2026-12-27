@@ -27,6 +27,17 @@ const BELEID = BELEIDSRIJEN.map(({ naam, waarde, geldtVan, geldtTotEnMet, bron }
 
 const INKOMEN = { team: 'inkomen', functie: 'teammanager Inkomen', mandaatbesluit: 'Mandaatbesluit Inkomen 2027' };
 
+type Categorie = Inrichtingsbestand['bewaarcategorieen'][number];
+const categorie = (domein: Categorie['domein'], nummer: string, anders: Partial<Categorie>): Categorie => ({
+  domein,
+  nummer,
+  omschrijving: 'Synthetisch',
+  jaren: null,
+  weken: null,
+  grondslag: 'Selectielijst 2020',
+  resultaat: 'verstrekt',
+  ...anders,
+});
 const BESTAND: Inrichtingsbestand = {
   gemeente: 'polderveen',
   teams: [
@@ -55,8 +66,11 @@ const BESTAND: Inrichtingsbestand = {
     { voorziening: 'jeugdhulp-ambulant', aanbieder: 'aanbieder-een', categorie: '45', code: 'PJ45', laatsteDag: null },
   ],
   bewaarcategorieen: [
-    { domein: 'wmo', nummer: '8.1.1', omschrijving: 'Wmo', jaren: 15, grondslag: 'Wmo 2015 art. 5.3.4' },
-    { domein: 'jeugd', nummer: '8.1.2', omschrijving: 'Jeugd', jaren: 20, grondslag: 'Selectielijst 2020, 8.1.2' },
+    categorie('wmo', '8.1.1', { jaren: 15 }),
+    categorie('jeugd', '8.1.2', { jaren: 20 }),
+    categorie('inkomen', '8.1', { jaren: 10 }),
+    categorie('inkomen', '8.2', { jaren: 5, resultaat: 'afgewezen' }),
+    categorie('inkomen', '8.4.1', { weken: 6, resultaat: 'afgebroken' }),
   ],
   verdeelregels: [{ team: 'standaard', soort: 'caseload' }],
 };
@@ -78,18 +92,21 @@ const eerste = <T>(rijen: readonly T[]): T => {
   if (rij === undefined) throw new Error('geen rij');
   return rij;
 };
+const zonder = (domein: Categorie['domein']) => BESTAND.bewaarcategorieen.filter((c) => c.domein !== domein);
 const kort = (w: { soort: string; tabel: string; object: string }) => `${w.soort} ${w.tabel} ${w.object}`;
 
 describe('het bestand vooraf controleren (R-050, AUD-050)', () => {
   it('een compleet bestand heeft geen fouten, ook zonder jeugd of inkomen', () => {
     expect(fouten(BESTAND)).toEqual([]);
-    expect(fouten(met({ instelling: { ...BESTAND.instelling, inkomen: null } }))).toEqual([]);
+    expect(
+      fouten(met({ instelling: { ...BESTAND.instelling, inkomen: null }, bewaarcategorieen: zonder('inkomen') })),
+    ).toEqual([]);
     expect(
       fouten(
         met({
           instelling: { ...BESTAND.instelling, jeugd: null },
           jeugdproducten: [],
-          bewaarcategorieen: BESTAND.bewaarcategorieen.filter((c) => c.domein === 'wmo'),
+          bewaarcategorieen: zonder('jeugd'),
         }),
       ),
     ).toEqual([]);
@@ -99,7 +116,6 @@ describe('het bestand vooraf controleren (R-050, AUD-050)', () => {
   const aanbieder = eerste(BESTAND.aanbieders);
   const voorziening = eerste(BESTAND.voorzieningen);
   const jeugdproduct = eerste(BESTAND.jeugdproducten);
-  const categorie = eerste(BESTAND.bewaarcategorieen);
   it.each<[string, Partial<Inrichtingsbestand>, string]>([
     ['een team twee keer', { teams: [...BESTAND.teams, team] }, 'team standaard staat er twee keer in'],
     [
@@ -185,12 +201,12 @@ describe('het bestand vooraf controleren (R-050, AUD-050)', () => {
     ],
     [
       'geen bewaarcategorie voor de Wmo',
-      { bewaarcategorieen: BESTAND.bewaarcategorieen.filter((c) => c.domein === 'jeugd') },
+      { bewaarcategorieen: zonder('wmo') },
       'bewaarcategorieen: precies één voor wmo',
     ],
     [
       'twee bewaarcategorieën voor de Wmo',
-      { bewaarcategorieen: [...BESTAND.bewaarcategorieen, { ...categorie, nummer: '8.1.3' }] },
+      { bewaarcategorieen: [...BESTAND.bewaarcategorieen, categorie('wmo', '8.1.3', { jaren: 15 })] },
       'bewaarcategorieen: precies één voor wmo',
     ],
     [
@@ -200,11 +216,37 @@ describe('het bestand vooraf controleren (R-050, AUD-050)', () => {
     ],
     [
       'geen bewaarcategorie voor Jeugd',
-      { bewaarcategorieen: [categorie] },
+      { bewaarcategorieen: zonder('jeugd') },
       'bewaarcategorieen: precies één voor jeugd',
+    ],
+    [
+      'geen termijn voor een afgebroken aanvraag bij Inkomen',
+      { bewaarcategorieen: BESTAND.bewaarcategorieen.filter((c) => c.resultaat !== 'afgebroken') },
+      'bewaarcategorieen: precies één voor inkomen met resultaat afgebroken',
+    ],
+    [
+      'een termijn in jaren en in weken',
+      { bewaarcategorieen: [...zonder('wmo'), categorie('wmo', '8.1.1', { jaren: 15, weken: 6 })] },
+      'bewaarcategorie 8.1.1: een termijn in jaren of in weken',
+    ],
+    [
+      'geen termijn',
+      { bewaarcategorieen: [...zonder('wmo'), categorie('wmo', '8.1.1', {})] },
+      'bewaarcategorie 8.1.1: een termijn in jaren of in weken',
+    ],
+    [
+      'een termijn in weken bij de Wmo',
+      { bewaarcategorieen: [...zonder('wmo'), categorie('wmo', '8.1.1', { weken: 6 })] },
+      "bewaarcategorie 8.1.1: bij wmo alleen 'verstrekt', en in jaren",
     ],
   ])('%s', (_naam, wijziging, fout) => {
     expect(fouten(met(wijziging))).toEqual([fout]);
+  });
+
+  it('bewaarcategorieën zonder instelling voor inkomen', () => {
+    expect(fouten(met({ instelling: { ...BESTAND.instelling, inkomen: null } }))).toEqual([
+      'bewaarcategorieen: deze gemeente heeft geen instelling voor inkomen',
+    ]);
   });
 
   it('jeugdproducten en een bewaarcategorie zonder instelling voor jeugd', () => {
@@ -229,6 +271,9 @@ describe('wat er zou veranderen (R-050, AUD-050)', () => {
       'toevoegen gemeente_instelling gemeente_instelling',
       'toevoegen bewaarcategorie 8.1.1',
       'toevoegen bewaarcategorie 8.1.2',
+      'toevoegen bewaarcategorie 8.1',
+      'toevoegen bewaarcategorie 8.2',
+      'toevoegen bewaarcategorie 8.4.1',
       'toevoegen verdeelregel verdeelregel-standaard/1',
       'toevoegen parameter vrijgesteld percentage/2027-01-01',
       'toevoegen parameter draagkrachtpercentage/2027-01-01',
@@ -244,7 +289,7 @@ describe('wat er zou veranderen (R-050, AUD-050)', () => {
   });
 
   it('hetzelfde bestand nog een keer verandert niets', () => {
-    expect(vergelijk(stand(), BESTAND)).toEqual({ wijzigingen: [], ongewijzigd: 15, blijft: [], fouten: [] });
+    expect(vergelijk(stand(), BESTAND)).toEqual({ wijzigingen: [], ongewijzigd: 18, blijft: [], fouten: [] });
   });
 
   // Peildatum 2026-12-28. De naam van aanbieder een wijzigt, aanbieder twee komt erbij, en aanbieder drie staat alleen in de database.

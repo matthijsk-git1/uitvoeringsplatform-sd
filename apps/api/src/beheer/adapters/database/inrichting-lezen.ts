@@ -85,7 +85,7 @@ export async function leesInrichting(trx: Transaction<Schema>): Promise<Inrichti
     .execute();
   const categorieen = await trx
     .selectFrom('bewaarcategorie')
-    .select(['domein', 'nummer', 'omschrijving', 'bewaartermijn_jaren', 'grondslag'])
+    .select(['domein', 'nummer', 'omschrijving', 'bewaartermijn_jaren', 'bewaartermijn_weken', 'grondslag'])
     .execute();
   return {
     instelling: await instelling(trx),
@@ -107,9 +107,10 @@ export async function leesInrichting(trx: Transaction<Schema>): Promise<Inrichti
       agbCode: a.agb_code,
       laatsteDag: a.laatste_dag,
     })),
-    bewaartermijnen: categorieen.map(({ domein, bewaartermijn_jaren: jaren, ...rest }) => ({
+    bewaartermijnen: categorieen.map(({ domein, bewaartermijn_jaren: jaren, bewaartermijn_weken: weken, ...rest }) => ({
       domein: domeinUit(domein),
       jaren,
+      weken,
       ...rest,
     })),
     verdeelregels: await verdeelregels(trx),

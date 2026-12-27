@@ -2,6 +2,7 @@ import { Button } from '@nl-design-system-candidate/button-react';
 import '@nl-design-system-candidate/button-css/button.css';
 import { Link } from '@nl-design-system-candidate/link-react/css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
+import { toonBedrag } from '@uitvoeringsplatform/design-system/bedrag';
 import { Bevestiging } from '@uitvoeringsplatform/design-system/bevestiging';
 import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
 import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
@@ -26,7 +27,7 @@ import { VRAAG } from './BijstandVragen';
 import { useFocusNa } from './focus-na';
 import { hoofdletter } from './Jeugdhandeling';
 import { datum } from './opmaak';
-import { besluitInWoorden, isEerderBekend, voorstelUiterlijk } from './opmaak-bijstand';
+import { besluitInWoorden, isEerderBekend, vervolgfeitInWoorden, voorstelUiterlijk } from './opmaak-bijstand';
 import { Schermkop } from './Schermkop';
 import { useWaarschuwBijVertrek } from './useWaarschuwBijVertrek';
 import './zaak.css';
@@ -117,7 +118,6 @@ export function BijstandVaststellenScherm({ id }: { id: string }) {
 
 /** Waar het besluit op rust. Een vraag zonder antwoord was niet aan de orde. */
 function Onderbouwing({ besluit: b }: { besluit: BijstandsbesluitTerVaststelling }) {
-  const beantwoord = (Object.keys(VRAAG) as Onderdeel[]).filter((o) => b.beoordeling[o].antwoord !== null);
   return (
     <>
       <Kaart variant="overzicht" titel="Aanvraag en voorstel">
@@ -136,18 +136,43 @@ function Onderbouwing({ besluit: b }: { besluit: BijstandsbesluitTerVaststelling
           <dd>{voorstelUiterlijk(b.beslissing, b.bekendTotEnMet)}</dd>
         </dl>
         <p className="uitvoeringsplatform-uitleg">
-          {!isEerderBekend(b.beslissing, b.bekendTotEnMet) && b.beslissing.uitleg}
+          {!isEerderBekend(b.beslissing, b.bekendTotEnMet) &&
+            (b.beslissing?.uitleg ??
+              'Dit besluit komt naast het eerste besluit bij deze aanvraag. Het eerste besluit verandert niet.')}
           {b.bekendTotEnMet !== null &&
             ' Een besluit om een aanvraag niet te behandelen moet binnen vier weken na de laatste dag voor de stukken bekend zijn (Algemene wet bestuursrecht, art. 4:5). Klopt het voorstel niet, stuur het dan terug; de gemeente beslist dan op de aanvraag zelf.'}
         </p>
       </Kaart>
+      {b.beoordeling !== null && <BeoordelingEnBerekening besluit={b} beoordeling={b.beoordeling} />}
+      {b.vervolg !== null && <NaDeToekenning vervolg={b.vervolg} />}
+      <Kaart variant="overzicht" titel="Documenten">
+        {b.documenten.length === 0 ? (
+          <Paragraph>Er zijn geen documenten bij deze aanvraag.</Paragraph>
+        ) : (
+          <Documentenlijst documenten={b.documenten} adres={(document) => besluitdocumentAdres(b.id, document)} />
+        )}
+      </Kaart>
+    </>
+  );
+}
+
+function BeoordelingEnBerekening({
+  besluit: b,
+  beoordeling,
+}: {
+  besluit: BijstandsbesluitTerVaststelling;
+  beoordeling: NonNullable<BijstandsbesluitTerVaststelling['beoordeling']>;
+}) {
+  const beantwoord = (Object.keys(VRAAG) as Onderdeel[]).filter((o) => beoordeling[o].antwoord !== null);
+  return (
+    <>
       <Kaart variant="overzicht" titel="Beoordeling">
         {beantwoord.length === 0 ? (
           <Paragraph>Er is nog geen vraag beantwoord.</Paragraph>
         ) : (
           <dl className="uitvoeringsplatform-gegevens">
             {beantwoord.map((onderdeel) => {
-              const { antwoord, toelichting } = b.beoordeling[onderdeel];
+              const { antwoord, toelichting } = beoordeling[onderdeel];
               return (
                 <Fragment key={onderdeel}>
                   <dt>{hoofdletter(VRAAG[onderdeel].kort)}</dt>
@@ -171,12 +196,48 @@ function Onderbouwing({ besluit: b }: { besluit: BijstandsbesluitTerVaststelling
           <Berekeningsstappen berekening={b.berekening} />
         )}
       </Kaart>
-      <Kaart variant="overzicht" titel="Documenten">
-        {b.documenten.length === 0 ? (
-          <Paragraph>Er zijn geen documenten bij deze aanvraag.</Paragraph>
-        ) : (
-          <Documentenlijst documenten={b.documenten} adres={(document) => besluitdocumentAdres(b.id, document)} />
-        )}
+    </>
+  );
+}
+
+/** Waar een later besluit op rust (R-070). */
+function NaDeToekenning({ vervolg: v }: { vervolg: NonNullable<BijstandsbesluitTerVaststelling['vervolg']> }) {
+  return (
+    <>
+      <Kaart variant="overzicht" titel="Wat er na de toekenning bekend werd">
+        <ul className="uitvoeringsplatform-linklijst">
+          {v.feiten.map((feit) => (
+            <li key={feit.volgnummer}>{vervolgfeitInWoorden(feit)}</li>
+          ))}
+        </ul>
+      </Kaart>
+      <Kaart variant="overzicht" titel="Wat er terug te vorderen is">
+        <dl className="uitvoeringsplatform-gegevens">
+          <dt>Eigen bijdrage bij de toekenning</dt>
+          <dd>{toonBedrag(v.eigenBijdrageToen)}</dd>
+          <dt>Eigen bijdrage nu</dt>
+          <dd>{toonBedrag(v.eigenBijdrageNu)}</dd>
+          <dt>Toegekende bijstand</dt>
+          <dd>{toonBedrag(v.toegekend)}</dd>
+          <dt>Bijstand bij de eigen bijdrage van nu</dt>
+          <dd>{toonBedrag(v.bijstandNu)}</dd>
+          <dt>Verschil</dt>
+          <dd>{toonBedrag(v.verschil)}</dd>
+          <dt>Teruggekregen door de inwoner</dt>
+          <dd>{toonBedrag(v.teruggekregen)}</dd>
+          {v.eerderBesloten > 0 && (
+            <>
+              <dt>Daarover is al eerder besloten</dt>
+              <dd>{toonBedrag(v.eerderBesloten)}</dd>
+            </>
+          )}
+          <dt>Hoogstens terug te vorderen</dt>
+          <dd>{toonBedrag(v.hoogstens)}</dd>
+        </dl>
+        <p className="uitvoeringsplatform-uitleg">
+          Terugvorderen kan tot het verschil, en nooit meer dan de inwoner terugkreeg. De gemeente kan er om dringende
+          redenen ook geheel of deels van afzien (Participatiewet, art. 58).
+        </p>
       </Kaart>
     </>
   );
@@ -204,10 +265,11 @@ function Beslissen({
   const focusNa = useFocusNa();
   useWaarschuwBijVertrek(reden !== '');
   const perPost = b.kanaal === 'post';
+  const termijn = b.beslissing === null ? '' : ' De beslistermijn loopt door.';
   const vaststellen = perPost ? 'Vaststellen' : 'Vaststellen en bekendmaken';
 
   async function stelVast() {
-    const klaar = await doe(() => stelBijstandsbesluitVast(b.id, b.versie), 'Het besluit is niet vastgesteld');
+    const klaar = await doe(() => stelBijstandsbesluitVast(b), 'Het besluit is niet vastgesteld');
     if (klaar) return onKlaar(watErNuIs(klaar));
     zetStap('geen');
   }
@@ -215,14 +277,14 @@ function Beslissen({
   async function stuurTerug(gebeurtenis: FormEvent) {
     gebeurtenis.preventDefault();
     const klaar = await doe(
-      () => stuurBijstandsbesluitTerug(b.id, b.versie, reden.trim()),
+      () => stuurBijstandsbesluitTerug(b, reden.trim()),
       'Het besluit is niet teruggestuurd',
       reden.trim() === '' ? { reden: 'Schrijf wat er aan het besluit mankeert.' } : {},
     );
     if (!klaar) return;
     zetReden('');
     onKlaar(
-      'Het besluit is teruggestuurd naar de consulent. Die leest de reden en biedt het daarna opnieuw aan. De beslistermijn loopt door.',
+      `Het besluit is teruggestuurd naar de consulent. Die leest de reden en biedt het daarna opnieuw aan.${termijn}`,
     );
   }
 
@@ -301,9 +363,7 @@ function Beslissen({
                 post; pas dan is het besluit bekendgemaakt.
               </Paragraph>
             )}
-            <Paragraph>
-              Klopt er iets niet, stuur het dan terug naar de consulent. De beslistermijn loopt dan door.
-            </Paragraph>
+            <Paragraph>Klopt er iets niet, stuur het dan terug naar de consulent.{termijn}</Paragraph>
             <div className="uitvoeringsplatform-verslag__knoppen">
               <Button id={VASTSTELLEN} type="button" purpose="primary" onClick={() => zetStap('vaststellen')}>
                 {vaststellen}

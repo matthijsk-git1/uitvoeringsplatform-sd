@@ -52,6 +52,10 @@ const werkregelSchema = z
     besluit: z.enum(BESLUITSTANDEN),
     /** De betaling kwam terug, of het financiële systeem weigerde het rekeningnummer (R-069). */
     rekeningnummerNodig: z.boolean(),
+    /** Na de toekenning veranderde er iets aan de eigen bijdrage of de toevoeging, en er is nog iets te doen (R-070). */
+    vervolgNodig: z.boolean(),
+    /** Er staat al een maand niets meer open: het dossier kan dicht (R-071). */
+    sluitenNodig: z.boolean(),
   })
   .strict();
 export const bijstandswerkvoorraadSchema = z.array(werkregelSchema);
@@ -106,6 +110,8 @@ export const bijstandszaakSchema = werkregelSchema
         .strict(),
     ),
     aanvulling: aanvullingSchema.nullable(),
+    /** Wanneer het dossier werd gesloten; null zolang het open is (R-071). */
+    geslotenOp: z.string().nullable(),
   })
   .strict();
 
@@ -118,7 +124,13 @@ export const inkomensteamsSchema = z.array(
       consulenten: z.array(collegaSchema),
       aanvragen: z.array(
         werkregelSchema
-          .omit({ buitenDeRoute: true, besluit: true, rekeningnummerNodig: true })
+          .omit({
+            buitenDeRoute: true,
+            besluit: true,
+            rekeningnummerNodig: true,
+            vervolgNodig: true,
+            sluitenNodig: true,
+          })
           .extend({ consulent: z.string().nullable() })
           .strict(),
       ),

@@ -7,14 +7,36 @@ import type { Leefvorm } from './route.js';
 // - `geldtVanaf` is de dag waarop iets waar werd, `bekendOp` de dag waarop de gemeente het wist. Zo is later te zeggen wat er bij een besluit bekend was.
 // - Een verandering is een nieuw feit met een nieuwe `geldtVanaf`. Een correctie wijst het feit aan dat ze vervangt.
 // - B-020 art. 5 lid 1 onder c [F]: bij vermogen staat er alleen een bedrag als het boven de getoonde grens ligt.
-// `teruggave` en `toevoeging ingetrokken` komen met het tweede besluit (stap I8).
+// - `teruggave` en `toevoeging ingetrokken` komen pas na een toekenning (R-070). Bij een teruggave staat wie betaalde en welk stuk dat laat zien. Waarom de
+//   toevoeging is ingetrokken staat er ook bij, want het gevolg verschilt (B-077 art. 33, 34a en 34g [F]).
+
+/** Wie de te veel betaalde eigen bijdrage teruggaf (B-095 [F]; de advocaat: U2). */
+export const TERUGBETALERS = ['Raad', 'advocaat'] as const;
+export type Terugbetaler = (typeof TERUGBETALERS)[number];
+
+/** Waarom de Raad de toevoeging introk, of waarom ze verviel (B-077 art. 33, 34a en 34g [F]). */
+export const INTREKKINGSREDENEN = [
+  'geldelijk resultaat van de zaak',
+  'onjuiste gegevens',
+  'eigen bijdrage niet betaald',
+  'ander inkomen in het peiljaar',
+] as const;
+export type Intrekkingsreden = (typeof INTREKKINGSREDENEN)[number];
 
 export type Feitwaarde =
   | { readonly soort: 'eigen bijdrage'; readonly bedrag: Centen }
   /** Netto per maand, met vakantietoeslag (U3). Wisselt het sterk, dan is het bedrag het gemiddelde van drie maanden, en is `geldtVanaf` de eerste. */
   | { readonly soort: 'inkomen'; readonly bedrag: Centen; readonly overDrieMaanden?: true | undefined }
   | { readonly soort: 'vermogen'; readonly getoondeGrens: Centen; readonly bedrag: Centen | null }
-  | { readonly soort: 'leefvorm'; readonly leefvorm: Leefvorm };
+  | { readonly soort: 'leefvorm'; readonly leefvorm: Leefvorm }
+  /** `geldtVanaf` is de dag waarop de inwoner het geld kreeg. `stuk` is vrije tekst over een inwoner: nooit loggen. */
+  | {
+      readonly soort: 'teruggave';
+      readonly bedrag: Centen;
+      readonly betaaldDoor: Terugbetaler;
+      readonly stuk: string;
+    }
+  | { readonly soort: 'toevoeging ingetrokken'; readonly reden: Intrekkingsreden };
 
 export type Feitsoort = Feitwaarde['soort'];
 
@@ -75,7 +97,14 @@ export function feitenVoorDeBeoordeling(
   };
 }
 
+/** [P] Een grens tegen misbruik. */
+export const MAX_STUK = 500;
+
 export type Feitfout =
+  | 'datum in de toekomst'
+  | 'geen bedrag'
+  | 'geen stuk'
+  | 'stuk te lang'
   | 'bekend op in de toekomst'
   | 'correctie van een onbekend feit'
   | 'feit is al vervangen'
@@ -84,13 +113,22 @@ export type Feitfout =
 /** Waarom een nieuw feit niet bij de aanvraag kan, of null. */
 export function feitfout(
   feiten: readonly Inkomensfeit[],
-  nieuw: Pick<Inkomensfeit, 'soort' | 'geldtVanaf' | 'bekendOp' | 'vervangt'>,
+  nieuw: Feitwaarde & Pick<Inkomensfeit, 'geldtVanaf' | 'bekendOp' | 'vervangt'>,
   vandaag: Kalenderdatum,
 ): Feitfout | null {
   if (nieuw.bekendOp > vandaag) return 'bekend op in de toekomst';
   // Een inkomen gaat over hele maanden (R-065).
   if (nieuw.soort === 'inkomen' && !nieuw.geldtVanaf.endsWith('-01')) {
     return 'inkomen niet vanaf de eerste dag van een maand';
+  }
+  if (nieuw.soort === 'teruggave' || nieuw.soort === 'toevoeging ingetrokken') {
+    if (nieuw.geldtVanaf > vandaag) return 'datum in de toekomst';
+  }
+  if (nieuw.soort === 'teruggave') {
+    // Een correctie naar nul zegt dat de teruggave er niet was.
+    if (nieuw.bedrag === 0 && nieuw.vervangt === null) return 'geen bedrag';
+    if (nieuw.stuk.trim() === '') return 'geen stuk';
+    if (nieuw.stuk.length > MAX_STUK) return 'stuk te lang';
   }
   if (nieuw.vervangt === null) return null;
   const oud = feiten.find((f) => f.volgnummer === nieuw.vervangt);

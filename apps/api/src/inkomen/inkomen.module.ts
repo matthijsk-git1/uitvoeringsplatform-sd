@@ -25,6 +25,9 @@ import { BijstandBeoordelen } from './application/bijstand-beoordelen.js';
 import { BijstandBerekenen } from './application/bijstand-berekenen.js';
 import { BetalenHervatten } from './application/betalen-hervatten.js';
 import { BijstandBetalen } from './application/bijstand-betalen.js';
+import { BijstandVervolgen } from './application/bijstand-vervolgen.js';
+import { InkomensdossierSluiten } from './application/dossier-sluiten.js';
+import { VervolgbesluitVoorbereiden } from './application/vervolgbesluit-voorbereiden.js';
 import { RekeningnummerWijzigen } from './application/rekeningnummer-wijzigen.js';
 import { BijstandInstemmen } from './application/bijstand-instemmen.js';
 import { BijstandsbesluitVersturen } from './application/bijstandsbesluit-versturen.js';
@@ -126,6 +129,21 @@ export const INKOMEN_DATABASES = Symbol('INKOMEN_DATABASES');
     {
       provide: BijstandBetalen,
       useFactory: (opslag: InkomenswerkOpslag) => new BijstandBetalen(opslag, () => nuAlsTijdstip()),
+      inject: [InkomenswerkOpslag],
+    },
+    {
+      provide: InkomensdossierSluiten,
+      useFactory: (opslag: InkomenswerkOpslag) => new InkomensdossierSluiten(opslag, () => nuAlsTijdstip()),
+      inject: [InkomenswerkOpslag],
+    },
+    {
+      provide: BijstandVervolgen,
+      useFactory: (opslag: InkomenswerkOpslag) => new BijstandVervolgen(opslag, () => nuAlsTijdstip()),
+      inject: [InkomenswerkOpslag],
+    },
+    {
+      provide: VervolgbesluitVoorbereiden,
+      useFactory: (opslag: InkomenswerkOpslag) => new VervolgbesluitVoorbereiden(opslag, () => nuAlsTijdstip()),
       inject: [InkomenswerkOpslag],
     },
     {

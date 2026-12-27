@@ -2,7 +2,7 @@ import type { Transaction } from 'kysely';
 import type { Schema } from '../../../database/schema.js';
 import { kalenderdatum } from '../../../kalender/domain/kalenderdatum.js';
 import type { BekendgemaaktBesluit } from '../../application/inkomensopslag.js';
-import type { NieuweBekendmaking, Vastgelegd } from '../../application/inkomenswerkopslag.js';
+import type { BesluitInDeReeks, NieuweBekendmaking, Vastgelegd } from '../../application/inkomenswerkopslag.js';
 import { type Bekendmaking, BEKENDMAKINGSKANALEN } from '../../domain/bekendmaking.js';
 import type { VastgesteldBesluit } from '../../domain/inkomensbesluit.js';
 import { uitLijst } from './uit-lijst.js';
@@ -66,6 +66,30 @@ export async function leesBekendgemaakteBesluiten(
     per.set(rij.aanvraag, [...(per.get(rij.aanvraag) ?? []), besluit]);
   }
   return per;
+}
+
+/** Elk vastgesteld besluit bij deze aanvraag, op volgorde; ook als het nog verstuurd moet worden. */
+export async function leesVastgesteldeBesluiten(
+  trx: Transaction<Schema>,
+  aanvraag: string,
+): Promise<readonly BesluitInDeReeks[]> {
+  const rijen = await trx
+    .selectFrom('inkomensbesluit as b')
+    .leftJoin('inkomensbekendmaking as k', (join) =>
+      join.onRef('k.aanvraag', '=', 'b.aanvraag').onRef('k.volgnummer', '=', 'b.volgnummer'),
+    )
+    .select(['b.volgnummer', 'b.tekst', 'k.kanaal', 'k.bekendgemaakt_op', 'k.bezwaar_tot'])
+    .where('b.aanvraag', '=', aanvraag)
+    .orderBy('b.volgnummer')
+    .execute();
+  return rijen.map(({ volgnummer, tekst, kanaal, bekendgemaakt_op, bezwaar_tot }) => ({
+    volgnummer,
+    besluit: tekst as VastgesteldBesluit,
+    bekendmaking:
+      kanaal === null || bekendgemaakt_op === null || bezwaar_tot === null
+        ? undefined
+        : bekendmakingUit({ kanaal, bekendgemaakt_op, bezwaar_tot }),
+  }));
 }
 
 export const heeftBesluit = async (trx: Transaction<Schema>, aanvraag: string): Promise<boolean> =>

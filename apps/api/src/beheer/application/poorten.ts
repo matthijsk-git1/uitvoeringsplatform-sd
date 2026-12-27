@@ -113,7 +113,9 @@ export interface Inrichtingsrijen {
     readonly domein: Domein;
     readonly nummer: string;
     readonly omschrijving: string;
-    readonly jaren: number;
+    /** In jaren of in weken; het andere is null. */
+    readonly jaren: number | null;
+    readonly weken: number | null;
     readonly grondslag: string;
   }[];
   readonly verdeelregels: readonly VerdeelregelRij[];

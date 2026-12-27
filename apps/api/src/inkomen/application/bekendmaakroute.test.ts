@@ -96,7 +96,7 @@ describe('een besluit bekendmaken (R-068)', () => {
     await aangeboden(INGESTEMD);
     expect(await besluiten.inzien(INES, 'IA-1')).toMatchObject({ kanaal: 'portaal' });
     const vast = { kenmerk: 'B-2027-000001', dagtekening: '2027-02-22', bezwaarTot: '2027-04-05' };
-    expect(await besluiten.stelVast(INES, 'IA-1', 1)).toEqual({ id: 'IA-1', ...vast });
+    expect(await besluiten.stelVast(INES, 'IA-1', { volgnummer: 1, versie: 1 })).toEqual({ id: 'IA-1', ...vast });
 
     expect(opslag.berichten).toMatchObject([
       {
@@ -125,7 +125,7 @@ describe('een besluit bekendmaken (R-068)', () => {
     await expect(versturen.legVerzendingVast(IVO, 'IA-1', '2027-02-22')).rejects.toEqual(
       pastNiet('nog niet vastgesteld'),
     );
-    expect(await besluiten.stelVast(INES, 'IA-1', 1)).toMatchObject({ bezwaarTot: null });
+    expect(await besluiten.stelVast(INES, 'IA-1', { volgnummer: 1, versie: 1 })).toMatchObject({ bezwaarTot: null });
     expect(opslag.berichten).toEqual([]);
     expect(opslag.bekendmakingen).toEqual([]);
 
@@ -155,7 +155,7 @@ describe('een besluit bekendmaken (R-068)', () => {
 
   it('versturen kan alleen de consulent van de aanvraag', async () => {
     await aangeboden(null);
-    await besluiten.stelVast(INES, 'IA-1', 1);
+    await besluiten.stelVast(INES, 'IA-1', { volgnummer: 1, versie: 1 });
     for (const ander of [INES, { ...IVO, id: 'u-iris' }, { ...IVO, rollen: ['wmo-consulent'] }]) {
       await expect(versturen.legVerzendingVast(ander, 'IA-1', '2027-02-22')).rejects.toBeInstanceOf(
         InkomensaanvraagNietGevonden,
@@ -224,7 +224,7 @@ describe('later alsnog instemmen met het portaal (R-060)', () => {
 
   it('de inwoner ziet het besluit met de berekening zodra het is bekendgemaakt, ook als het per post kwam', async () => {
     await aangeboden(null);
-    await besluiten.stelVast(INES, 'IA-1', 1);
+    await besluiten.stelVast(INES, 'IA-1', { volgnummer: 1, versie: 1 });
     portaal.vastgesteld.add('IA-1');
     portaal.rekeningen = [{ vastlegging: { aanvraag: 'IA-1' }, volgnummer: 1, nummer: 'NL91ABNA0417164300' } as never];
     portaal.feiten = FEITEN_VAN_NORA.map((feit) => ({ vastlegging: { aanvraag: 'IA-1' } as never, feit }));

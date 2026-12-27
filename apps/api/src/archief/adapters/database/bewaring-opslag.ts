@@ -54,6 +54,7 @@ export const GEEN_ZAAK = [
   'inkomensbericht',
   'inkomensteam',
   'inkomensfeit',
+  'inkomensafhandeling',
   'inkomensmelding',
   'inkomensaanvulling',
   'inkomensbeoordeling',
@@ -106,12 +107,14 @@ interface Spoorrij {
 interface Categorierij {
   nummer: string;
   omschrijving: string;
-  bewaartermijn_jaren: number;
+  bewaartermijn_jaren: number | null;
   grondslag: string;
   resultaat: string;
 }
 
 function categorieUit(r: Categorierij): Bewaarcategorie {
+  // De check op de tabel laat dat bij de Wmo en Jeugd niet toe (migratie 0110).
+  if (r.bewaartermijn_jaren === null) throw new Error(`Bewaarcategorie ${r.nummer} heeft geen termijn in jaren`);
   return {
     nummer: r.nummer,
     omschrijving: r.omschrijving,
@@ -132,10 +135,10 @@ function spoorUit(r: Spoorrij): Vastleggingsspoor {
   };
 }
 
-/** De categorieën van één domein: de termijn van het ene geldt nooit voor het andere (R-046 van jeugd). */
+/** De categorieën van één domein: de termijn van het ene geldt nooit voor het andere (R-046 van jeugd). Inkomen leest de zijne zelf (R-071 van inkomen). */
 export async function leesCategorieen(
   db: Kysely<Schema> | Transaction<Schema>,
-  domein: Domein,
+  domein: Exclude<Domein, 'inkomen'>,
 ): Promise<Bewaarcategorie[]> {
   const rijen = await db
     .selectFrom('bewaarcategorie')

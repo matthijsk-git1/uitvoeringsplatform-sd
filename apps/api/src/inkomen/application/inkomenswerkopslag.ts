@@ -7,6 +7,7 @@ import type { PersoonInHetKort } from '../../personen/application/personenopslag
 import type { Aanvulverzoek, OntvangenStuk } from '../domain/aanvulling.js';
 import type { Bekendmaking } from '../domain/bekendmaking.js';
 import type { Beoordeling } from '../domain/beoordeling.js';
+import type { Inkomenscategorie } from '../domain/bewaring.js';
 import type { Bijstandsberekening, OpgegevenBedrag } from '../domain/bijstandsberekening.js';
 import type { Centen } from '../domain/centen.js';
 import type { Draagkrachtperiode, VastgesteldePeriode } from '../domain/draagkrachtperiode.js';
@@ -25,6 +26,8 @@ import type { Aanvullingenlezer, Inkomensaanvraag, Inkomensdocument, Vastlegging
 /** Een aanvraag met wie haar nu heeft; null als ze nog niet is toegewezen. */
 export interface AanvraagMetToewijzing extends Inkomensaanvraag {
   readonly toewijzing: HuidigeToewijzing | null;
+  /** Wanneer de consulent het dossier sloot, ISO; null als het nog open is, of vanzelf weer open ging (R-071). */
+  readonly geslotenOp: string | null;
 }
 
 export interface NieuweToewijzing {
@@ -120,6 +123,14 @@ export interface NieuwDraagkrachtverbruik {
   readonly andereKosten: readonly OpgegevenBedrag[];
 }
 
+/** Een vastgesteld besluit in de reeks bij een aanvraag (ADR-0047). */
+export interface BesluitInDeReeks {
+  readonly volgnummer: number;
+  readonly besluit: VastgesteldBesluit;
+  /** Undefined zolang het nog verstuurd moet worden. */
+  readonly bekendmaking: Bekendmaking | undefined;
+}
+
 export interface Besluitstukken {
   /** De laatste versie. */
   readonly concept: Besluitconcept | undefined;
@@ -140,6 +151,20 @@ export interface Besluitstukken {
 export interface EerdereMelding {
   readonly gemeldOp: Kalenderdatum;
   readonly reden: string;
+}
+
+/** De consulent handelde een feit van na de toekenning af. De toelichting is vrije tekst over een inwoner: nooit loggen. */
+export interface Afhandeling {
+  readonly toelichting: string;
+  /** ISO-tijdstip. */
+  readonly tijdstip: string;
+}
+
+/** Het dossier gaat dicht, met wat er dan ligt: het laatste feit en de laatste betaalopdracht. Zijn die er later niet meer de laatste, dan is het weer open. */
+export interface NieuweSluiting extends Vastgelegd {
+  readonly feit: number;
+  /** Het kenmerk van de betaalopdracht; null als er niets te betalen was. */
+  readonly betaling: string | null;
 }
 
 /** Wie iets over een aanvraag vastlegt, en wanneer (ISO). */
@@ -175,8 +200,9 @@ export interface Inkomenswerkopslag extends Aanvullingenlezer, Betalingopslag {
   /** De lock op één aanvraag, vóór elke handeling die iets toevoegt (LES-0015). */
   vergrendelAanvraag(aanvraag: string): Promise<void>;
   aanvraag(id: string): Promise<AanvraagMetToewijzing | undefined>;
-  /** De aanvragen die nu aan deze consulent zijn toegewezen. */
+  /** De aanvragen die nu aan deze consulent zijn toegewezen, zonder de gesloten dossiers. */
   aanvragenBij(consulent: string): Promise<readonly AanvraagMetToewijzing[]>;
+  /** Ook zonder de gesloten dossiers: die groeien elk jaar, en er is niets te verdelen. */
   aanvragenInTeams(teams: readonly string[]): Promise<readonly AanvraagMetToewijzing[]>;
   /** De teams van Inkomen waarvan deze medewerker inkomensteamleider is. */
   teamsGeleidDoor(medewerker: string): Promise<readonly TeamVanInkomen[]>;
@@ -184,6 +210,12 @@ export interface Inkomenswerkopslag extends Aanvullingenlezer, Betalingopslag {
   consulentenVan(teams: readonly string[]): Promise<readonly ConsulentVanEenTeam[]>;
   /** De berichten bij aanvragen van deze teams waarvan de kennisgeving nog niet is afgerond. */
   openKennisgevingen(teams: readonly string[]): Promise<readonly OpenKennisgeving[]>;
+  /** Is er een bericht aan de inwoner van deze aanvraag waarvan de kennisgeving nog niet is afgerond? */
+  heeftOpenMail(aanvraag: string): Promise<boolean>;
+  /** Een dossier kan na een nieuw feit nog een keer sluiten, met een eigen rij. */
+  voegSluitingToe(sluiting: NieuweSluiting): Promise<void>;
+  /** De bewaartermijnen van Inkomen in deze gemeente; nooit die van een ander domein (R-071). */
+  bewaarcategorieen(): Promise<readonly Inkomenscategorie[]>;
   voegToewijzingToe(toewijzing: NieuweToewijzing): Promise<void>;
   voegOppakkingToe(aanvraag: string, nummer: number, tijdstip: string): Promise<void>;
   wieIs(persoon: string): Promise<PersoonInHetKort | null>;
@@ -211,9 +243,16 @@ export interface Inkomenswerkopslag extends Aanvullingenlezer, Betalingopslag {
   voegBesluitconceptToe(concept: Vastgelegd & Besluitconcept): Promise<void>;
   /** Hoort bij een versie die er al staat. */
   voegInkomensaanbiedingToe(aanbieding: Vastgelegd & Inkomensaanbieding): Promise<void>;
-  /** De aanvragen waarvan dit besluit ooit is aangeboden en nog niet is vastgesteld. */
-  aanvragenMetAanbieding(volgnummer: number): Promise<readonly AanvraagMetToewijzing[]>;
-  heeftBesluit(aanvraag: string): Promise<boolean>;
+  /** Elk vastgesteld besluit bij deze aanvraag, op volgorde. */
+  vastgesteldeBesluiten(aanvraag: string): Promise<readonly BesluitInDeReeks[]>;
+  /** De aanvragen met een besluit dat ooit is aangeboden en nog niet is vastgesteld. */
+  aanvragenMetAanbieding(): Promise<readonly AanvraagMetToewijzing[]>;
+  /** Het laatste feit waar het eerste besluit op rust, of undefined als er nog geen besluit is. Alles daarna is van na het besluit (R-070). */
+  feitBijBesluit(aanvraag: string): Promise<number | undefined>;
+  /** Per feit wat de consulent ermee deed (R-070). */
+  afhandelingen(aanvraag: string): Promise<ReadonlyMap<number, Afhandeling>>;
+  /** Hoogstens één keer per feit. */
+  voegAfhandelingToe(vastgelegd: Vastgelegd, feit: number, toelichting: string): Promise<void>;
   /** Een nummer dat deze gemeente nog nooit in een kenmerk gebruikte, ook niet na een herstel (ADR-0047). */
   volgendKenmerknummer(): Promise<number>;
   voegInkomensbesluitToe(besluit: Vastgelegd & NieuwInkomensbesluit): Promise<void>;

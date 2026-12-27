@@ -15,8 +15,10 @@ import { buitenDeRouteNu, type RedenBuitenDeRoute } from '../domain/route.js';
 import { type Inkomensstand, opBeslisdatum, standVan } from '../domain/toewijzen.js';
 import { InkomensaanvraagNietGevonden } from './aanvrager.js';
 import { type AanvullingVoorDeConsulent, leesAanvulling, toonAanvulling } from './bijstand-aanvullen.js';
+import { leesVervolg } from './bijstand-vervolgen.js';
+import { leesDossierstand } from './dossierstand.js';
 import { BEOORDELEN, CONSULENT, eigenAanvraag, leesBijEigenAanvraag, werkOnderLock } from './eigen-aanvraag.js';
-import { leesBesluit } from './inkomensbesluitstukken.js';
+import { EERSTE_BESLUIT, leesBesluit } from './inkomensbesluitstukken.js';
 import { auditregelVanMedewerker, GeenInkomensrol, heeftDoel, type Inkomensmedewerker } from './inkomensmedewerker.js';
 import type { Inkomensdocument } from './inkomensopslag.js';
 import type { AanvraagMetToewijzing, Inkomenswerkopslag, Inkomenswerktransacties } from './inkomenswerkopslag.js';
@@ -38,6 +40,10 @@ export interface BijstandswerkRegel {
   readonly besluit: Besluitstand;
   /** De betaling kwam terug, of het financiële systeem weigerde het rekeningnummer: de inwoner moet een ander doorgeven (R-069). */
   readonly rekeningnummerNodig: boolean;
+  /** Na de toekenning veranderde de eigen bijdrage of de toevoeging, en de consulent moet er nog iets mee, of een later besluit moet nog op de post (R-070). */
+  readonly vervolgNodig: boolean;
+  /** Er staat al een maand niets meer open: de consulent kan het dossier sluiten (R-071). */
+  readonly sluitenNodig: boolean;
 }
 
 export interface DocumentBijDeAanvraag {
@@ -50,6 +56,8 @@ export interface DocumentBijDeAanvraag {
 }
 
 export interface BijstandszaakVoorDeConsulent extends BijstandswerkRegel {
+  /** ISO-tijdstip, of null zolang het dossier open is (R-071). */
+  readonly geslotenOp: string | null;
   readonly inwoner: {
     readonly naam: string;
     /** Op de dag van aanvraag, want die dag telt (R-062); null als de geboortedatum er niet is. */
@@ -74,9 +82,12 @@ export const BIJSTANDSWERK_VELDEN = [
   'buitenDeRoute',
   'besluit',
   'rekeningnummerNodig',
+  'vervolgNodig',
+  'sluitenNodig',
 ] as const satisfies readonly (keyof BijstandswerkRegel)[];
 export const BIJSTANDSZAAK_VELDEN = [
   ...BIJSTANDSWERK_VELDEN,
+  'geslotenOp',
   'inwoner',
   'antwoorden',
   'instemmingPortaal',
@@ -130,11 +141,13 @@ export async function inwonerVan(
   };
 }
 
+type Voortgang = Pick<BijstandswerkRegel, 'besluit' | 'rekeningnummerNodig' | 'vervolgNodig' | 'sluitenNodig'>;
+
 function regelVan(
   aanvraag: AanvraagMetToewijzing,
   feiten: readonly Inkomensfeit[],
   aanvulling: Aanvulling | undefined,
-  { besluit, rekeningnummerNodig }: Pick<BijstandswerkRegel, 'besluit' | 'rekeningnummerNodig'>,
+  voortgang: Voortgang,
   vandaag: Kalenderdatum,
 ): BijstandswerkRegel {
   const { leefvorm } = feitenVoorDeBeoordeling(feiten, aanvraag.datumVanOntvangst, vandaag);
@@ -145,8 +158,7 @@ function regelVan(
     beslissing: beslissingOver(aanvraag.datumVanOntvangst, aanvulling, vandaag),
     stand: standVan(aanvraag.toewijzing),
     buitenDeRoute: buitenDeRouteNu(aanvraag.buitenDeRoute, leefvorm?.leefvorm ?? null),
-    besluit,
-    rekeningnummerNodig,
+    ...voortgang,
   };
 }
 
@@ -155,18 +167,31 @@ async function voortgangVan(
   opslag: Inkomenswerkopslag,
   aanvraag: AanvraagMetToewijzing,
   vandaag: Kalenderdatum,
-): Promise<Pick<BijstandswerkRegel, 'besluit' | 'rekeningnummerNodig'>> {
+): Promise<Voortgang> {
   const besluit =
     standVan(aanvraag.toewijzing) === 'in behandeling'
       ? (await leesBesluit(opslag, aanvraag, vandaag)).stand
       : 'geen concept';
   const opdracht = besluit === 'bekendgemaakt' ? await opslag.laatsteBetaalopdracht(aanvraag.id) : undefined;
-  return { besluit, rekeningnummerNodig: rekeningVervolg(opdracht) === 'vervangen' };
+  const { taken, reeks } = await leesVervolg(opslag, aanvraag.id, vandaag);
+  const nogTeVersturen = reeks.some((b) => b.volgnummer > EERSTE_BESLUIT && b.bekendmaking === undefined);
+  const voortgang = {
+    besluit,
+    rekeningnummerNodig: rekeningVervolg(opdracht) === 'vervangen',
+    vervolgNodig: taken.length > 0 || nogTeVersturen,
+  };
+  if (aanvraag.geslotenOp !== null || !isKlaar(voortgang)) return { ...voortgang, sluitenNodig: false };
+  const { sluitenVanaf } = await leesDossierstand(opslag, aanvraag.id, vandaag);
+  return { ...voortgang, sluitenNodig: sluitenVanaf !== null && sluitenVanaf <= vandaag };
 }
 
-/** Een bekendgemaakt besluit heeft geen beslistermijn meer: dat staat onderaan, tenzij de inwoner het geld niet kreeg. */
-const isKlaar = ({ besluit, rekeningnummerNodig }: BijstandswerkRegel): number =>
-  Number(besluit === 'bekendgemaakt' && !rekeningnummerNodig);
+/** Een bekendgemaakt besluit heeft geen beslistermijn meer: dat staat onderaan, tenzij de inwoner het geld niet kreeg of er na het besluit iets veranderde. */
+const isKlaar = ({
+  besluit,
+  rekeningnummerNodig,
+  vervolgNodig,
+}: Pick<BijstandswerkRegel, 'besluit' | 'rekeningnummerNodig' | 'vervolgNodig'>): boolean =>
+  besluit === 'bekendgemaakt' && !rekeningnummerNodig && !vervolgNodig;
 
 export class BijstandBehandelen {
   constructor(
@@ -176,7 +201,7 @@ export class BijstandBehandelen {
     private readonly nu: () => string,
   ) {}
 
-  /** De eigen aanvragen, wat het eerst besloten moet zijn bovenaan; een auditregel per aanvraag. */
+  /** De eigen aanvragen zonder de gesloten dossiers, wat het eerst besloten moet zijn bovenaan; een auditregel per aanvraag. */
   async werkvoorraad(consulent: Inkomensmedewerker): Promise<BijstandswerkRegel[]> {
     if (!heeftDoel(consulent, CONSULENT, BEOORDELEN)) throw new GeenInkomensrol();
     return this.transacties.binnen(consulent.gemeente, async (opslag) => {
@@ -190,7 +215,7 @@ export class BijstandBehandelen {
           regelVan(aanvraag, await opslag.feiten(aanvraag.id), aanvullingen.get(aanvraag.id), voortgang, vandaag),
         );
       }
-      regels.sort((a, b) => isKlaar(a) - isKlaar(b) || opBeslisdatum(a, b));
+      regels.sort((a, b) => Number(isKlaar(a)) - Number(isKlaar(b)) || opBeslisdatum(a, b));
       for (const { id } of regels) {
         await opslag.schrijfAudit(auditregelVanMedewerker(consulent, 'raadplegen', id, BEOORDELEN));
       }
@@ -207,6 +232,7 @@ export class BijstandBehandelen {
       const vandaag = dagInNederland(this.nu());
       const zaak: BijstandszaakVoorDeConsulent = {
         ...regelVan(aanvraag, feiten, aanvulling, await voortgangVan(opslag, aanvraag, vandaag), vandaag),
+        geslotenOp: aanvraag.geslotenOp,
         inwoner: await inwonerVan(opslag, aanvraag),
         antwoorden: antwoordenUit(feiten),
         instemmingPortaal: aanvraag.instemmingPortaalOp !== null,

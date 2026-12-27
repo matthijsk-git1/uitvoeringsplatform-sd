@@ -220,8 +220,9 @@ export async function leesBerekening(
 ): Promise<GelezenBerekening | undefined> {
   const laatste = await opslag.laatsteBerekening(aanvraag.id);
   if (laatste === undefined) return undefined;
-  // Een besluit staat vast, en verbruikte zelf draagkracht: opnieuw rekenen zegt dan niets meer. Een tweede besluit komt met stap I8.
-  if (await opslag.heeftBesluit(aanvraag.id)) return { ...laatste, verouderd: false, draagkrachtNu: null };
+  // Een besluit staat vast, en verbruikte zelf draagkracht: opnieuw rekenen zegt dan niets meer. Wat er na het besluit verandert: `bijstand-vervolgen.ts`.
+  if ((await opslag.feitBijBesluit(aanvraag.id)) !== undefined)
+    return { ...laatste, verouderd: false, draagkrachtNu: null };
   const nu = await rekenNu(opslag, aanvraag, laatste.berekening.invoer, vandaag);
   const kloptNog =
     !(nu instanceof Error) &&

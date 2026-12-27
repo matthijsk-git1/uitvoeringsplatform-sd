@@ -1,12 +1,14 @@
 import { z } from 'zod';
 import { DOMEINEN } from '../../../autorisatie/domain/doelomschrijving.js';
+import { INKOMENSRESULTATEN } from '../../../inkomen/domain/bewaring.js';
 import { parameterinvoerSchema } from '../../../inkomen/adapters/bestand/parameterinvoer-lezen.js';
 import { JEUGDVOORZIENINGEN } from '../../../jeugd/domain/voorziening.js';
 import { fouten, type Inrichtingsbestand } from '../../domain/inrichtingsbestand.js';
 
 // Het inrichtingsbestand van een gemeente lezen en controleren, vóór er iets naar de database gaat (R-050, AUD-050). De vorm van elk veld is die
 // van de controles in de database (migraties 0004, 0029, 0032, 0037, 0049 en 0065). Elk veld is verplicht en een onbekend veld is een fout: een
-// tikfout in een naam valt dan op, en er blijft nooit stil iets leeg. Alleen `laatsteDag` mag weg; dan is er geen einde.
+// tikfout in een naam valt dan op, en er blijft nooit stil iets leeg. Alleen `laatsteDag` mag weg; dan is er geen einde. Bij een bewaartermijn
+// staat er `jaren` of `weken`, en zonder `resultaat` is dat `verstrekt`.
 
 const gevuld = z.string().trim().min(1, 'mag niet leeg zijn');
 const vorm = (patroon: RegExp, uitleg: string) => z.string().regex(patroon, uitleg);
@@ -44,7 +46,10 @@ const bestandSchema = z.strictObject({
       domein: z.enum(DOMEINEN),
       nummer: vorm(/^[0-9]{1,3}([.][0-9]{1,3}){0,3}$/, 'een nummer uit de selectielijst, zoals 8.1.1'),
       omschrijving: gevuld,
-      jaren: z.int().min(1).max(200),
+      // Een termijn in jaren of in weken; `fouten` toetst dat er precies één is.
+      jaren: z.int().min(1).max(200).nullable().default(null),
+      weken: z.int().min(1).max(520).nullable().default(null),
+      resultaat: z.enum(INKOMENSRESULTATEN).default('verstrekt'),
       grondslag: gevuld,
     }),
   ),

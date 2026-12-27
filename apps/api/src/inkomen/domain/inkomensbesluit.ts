@@ -16,7 +16,7 @@ import type { Inkomensdocumentsoort } from './document.js';
 // - B-007 art. 4:5 [F]: bleven gevraagde stukken uit, dan kan de gemeente besluiten de aanvraag niet te behandelen (`nietBehandelenOp`). De consulent kiest
 //   dat; het systeem stelt het nooit voor [P].
 // - Niemand besluit hier: het concept is een voorstel van de consulent, en een ander stelt het vast [P].
-// `terugvordering` en `afzien van terugvordering` komen met het tweede besluit (stap I8).
+// Hier staat het eerste besluit bij een aanvraag. Een later besluit, over terugvorderen, staat in `vervolgbesluit.ts` (R-070).
 
 /** De versie van de vaste tekst; ze gaat mee in het besluit. */
 export const SJABLOONVERSIE = '2027-01';
@@ -37,11 +37,22 @@ type Inhoudelijk =
   | { readonly soort: 'toekenning'; readonly bedrag: Centen }
   | { readonly soort: 'afwijzing'; readonly grond: Afwijzingsgrond };
 
-/** Wat er wordt besloten. */
-export type Besluitkern =
+/** Wat er op de aanvraag wordt besloten: altijd het eerste besluit in de reeks (ADR-0047). */
+export type Eerstekern =
   | Inhoudelijk
   /** De stukken die de inwoner niet stuurde. */
   | { readonly soort: 'niet behandelen'; readonly stukken: readonly Inkomensdocumentsoort[] };
+
+/** Een later besluit, na een toekenning (R-070). `hoogstens` is het meeste dat toen terug te vorderen was. */
+export type Vervolgkern =
+  | { readonly soort: 'terugvordering'; readonly bedrag: Centen; readonly hoogstens: Centen }
+  | { readonly soort: 'afzien van terugvordering'; readonly hoogstens: Centen };
+
+/** Wat er wordt besloten. */
+export type Besluitkern = Eerstekern | Vervolgkern;
+
+export const isVervolgkern = (kern: Besluitkern): kern is Vervolgkern =>
+  kern.soort === 'terugvordering' || kern.soort === 'afzien van terugvordering';
 
 /** Waarom er nog geen besluit is voor te bereiden. */
 export type Voorstelreden = 'beoordeling niet klaar' | 'berekening nodig' | 'berekening verouderd';
@@ -131,7 +142,7 @@ export function besluitfout(
 }
 
 /** Wat het besluit wordt met deze keuzes; null als er geen besluit uit komt. */
-export function kernVan(ruimte: Besluitruimte, keuzes: Besluitkeuzes): Besluitkern | null {
+export function kernVan(ruimte: Besluitruimte, keuzes: Besluitkeuzes): Eerstekern | null {
   const { voorstel, kanNietBehandelen } = ruimte;
   const { nietBehandelen, weigertOmDrempel, afwijking } = keuzes;
   if (besluitfout(ruimte, keuzes) !== null) return null;
@@ -152,6 +163,10 @@ export function isZelfdeKern(a: Besluitkern, b: Besluitkern): boolean {
       return b.soort === a.soort && a.grond === b.grond;
     case 'niet behandelen':
       return b.soort === a.soort && a.stukken.join() === b.stukken.join();
+    case 'terugvordering':
+      return b.soort === a.soort && a.bedrag === b.bedrag && a.hoogstens === b.hoogstens;
+    case 'afzien van terugvordering':
+      return b.soort === a.soort && a.hoogstens === b.hoogstens;
   }
 }
 
@@ -276,7 +291,7 @@ export const BESLUITTEKST_VELDEN = [
 ] as const satisfies readonly (keyof Besluittekst)[];
 
 /** De beslissing in één zin. */
-function beslissing(kern: Besluitkern, aanvraagdatum: Kalenderdatum): string {
+function beslissing(kern: Eerstekern, aanvraagdatum: Kalenderdatum): string {
   const dag = formatteerLang(aanvraagdatum);
   switch (kern.soort) {
     case 'toekenning':
@@ -289,7 +304,7 @@ function beslissing(kern: Besluitkern, aanvraagdatum: Kalenderdatum): string {
 }
 
 /** Alinea's onder de beslissing. */
-function uitlegBij(kern: Besluitkern, kanNietBehandelen: NietBehandelen | null): string[] {
+function uitlegBij(kern: Eerstekern, kanNietBehandelen: NietBehandelen | null): string[] {
   switch (kern.soort) {
     case 'toekenning':
       return [
@@ -313,11 +328,25 @@ function uitlegBij(kern: Besluitkern, kanNietBehandelen: NietBehandelen | null):
   }
 }
 
+/** Hoe elk besluit eindigt: hoe en tot wanneer bezwaar kan, en namens wie. */
+export function slotVan(
+  /** De naam zoals ze in het besluit staat. */
+  gemeente: string,
+  { functie, mandaatbesluit }: Ondertekening,
+): Pick<Besluittekst, 'rechtsmiddelen' | 'namens' | 'mandaatbesluit'> {
+  const college = `het college van burgemeester en wethouders van ${gemeente}`;
+  return {
+    rechtsmiddelen: `U kunt binnen zes weken na de dag waarop dit besluit is bekendgemaakt bezwaar maken bij ${college} (Algemene wet bestuursrecht, art. 6:7 en 3:45).`,
+    namens: functie === null ? null : `namens ${college}, ${functie}`,
+    mandaatbesluit,
+  };
+}
+
 export function schrijfBesluit(besluit: {
   /** De naam zoals ze in het besluit staat. */
   readonly gemeente: string;
   readonly aanvraagdatum: Kalenderdatum;
-  readonly kern: Besluitkern;
+  readonly kern: Eerstekern;
   readonly keuzes: Besluitkeuzes;
   /** Null als er bij deze afwijzing niets is berekend. */
   readonly berekening: Bijstandsberekening | null;
@@ -326,8 +355,6 @@ export function schrijfBesluit(besluit: {
   readonly ondertekening: Ondertekening;
 }): Besluittekst {
   const { aanvraagdatum, kern, keuzes, berekening, kanNietBehandelen, ondertekening } = besluit;
-  const college = `het college van burgemeester en wethouders van ${besluit.gemeente}`;
-  const { functie, mandaatbesluit } = ondertekening;
   return {
     sjabloonversie: SJABLOONVERSIE,
     aanvraagdatum,
@@ -341,9 +368,7 @@ export function schrijfBesluit(besluit: {
         : legBerekeningUit(berekening, kern.soort === 'afwijzing' && kern.grond === 'drempelbedrag'),
     uitleg: uitlegBij(kern, kanNietBehandelen),
     wettelijkVoorschrift: VOORSCHRIFT[kern.soort === 'afwijzing' ? kern.grond : kern.soort],
-    rechtsmiddelen: `U kunt binnen zes weken na de dag waarop dit besluit is bekendgemaakt bezwaar maken bij ${college} (Algemene wet bestuursrecht, art. 6:7 en 3:45).`,
-    namens: functie === null ? null : `namens ${college}, ${functie}`,
-    mandaatbesluit,
+    ...slotVan(besluit.gemeente, ondertekening),
   };
 }
 

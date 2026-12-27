@@ -120,7 +120,10 @@ function Aanvraag({ aanvraag, ververs }: { aanvraag: Bijstandsaanvraag; ververs:
       {[...besluiten].reverse().map((besluit) => (
         <section key={besluit.volgnummer} aria-labelledby={`besluit-${besluit.volgnummer}`}>
           <Heading level={2} id={`besluit-${besluit.volgnummer}`}>
-            Het besluit van de gemeente
+            {/* Een later besluit komt naast het eerste, dat blijft staan (R-070). */}
+            {besluit.volgnummer === 1
+              ? 'Het besluit van de gemeente'
+              : `Later besluit van ${datum(besluit.dagtekening)}`}
           </Heading>
           {besluit.kanaal === 'post' && (
             <Paragraph>De gemeente stuurde u dit besluit per post op {datum(besluit.bekendgemaaktOp)}.</Paragraph>

@@ -80,6 +80,11 @@ describe('de inrichting van de gemeente', () => {
       '8.1.1',
       'Wmo 2015 art. 5.3.4',
     ]);
+    expect((await rijen('Bewaartermijnen')).slice(2).map((r) => r.slice(0, 3))).toEqual([
+      ['Uitkering of inkomensvoorziening verstrekt', 'Inkomen', '10 jaar'],
+      ['Uitkering of inkomensvoorziening geweigerd', 'Inkomen', '5 jaar'],
+      ['Voorziening in het sociaal domein afgebroken', 'Inkomen', '6 weken'],
+    ]);
   });
 
   it('per team de verdeelregel, bij een regel op wijk met de consulent; zonder naam het ID', async () => {

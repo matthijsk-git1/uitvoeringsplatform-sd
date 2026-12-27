@@ -1,19 +1,25 @@
 import { toonBedrag } from '@uitvoeringsplatform/design-system/bedrag';
 import type { Afwijzingsgrond, Bijstandsbesluittekst } from './bff/bijstandsbesluit';
+import type { Vervolgfeit } from './bff/bijstandsvervolg';
 import type { Aanvulling, Beslissing, Bijstandswerkvoorraad, Bijstandszaak, Documentsoort } from './bff/inkomen';
 import { datum } from './opmaak';
 
 // Bijzondere bijstand in woorden (R-061 tot en met R-063 van inkomen). De regels en de datums komen uit de API; hier alleen hoe de consulent ze leest.
 
 /** Zolang de gemeente op stukken wacht, staat de termijn stil en is de laatste dag nog niet bekend (R-061). */
-export const besluitUiterlijk = ({ einddatum, staatStil }: Beslissing): string =>
-  staatStil ? 'staat stil, wacht op stukken' : datum(einddatum);
+export const besluitUiterlijk = (beslissing: Beslissing | null): string => {
+  // Over terugvorderen vroeg niemand een besluit aan (R-070).
+  if (beslissing === null) return 'geen termijn, gaat over terugvorderen';
+  return beslissing.staatStil ? 'staat stil, wacht op stukken' : datum(beslissing.einddatum);
+};
 
 /** Voor niet behandelen telt de vroegste dag: het einde van de beslistermijn, of vier weken na de laatste dag voor de stukken (R-063 en R-068). */
-export const isEerderBekend = (beslissing: Beslissing, bekendTotEnMet: string | null): bekendTotEnMet is string =>
-  bekendTotEnMet !== null && bekendTotEnMet < beslissing.einddatum;
+export const isEerderBekend = (
+  beslissing: Beslissing | null,
+  bekendTotEnMet: string | null,
+): bekendTotEnMet is string => bekendTotEnMet !== null && beslissing !== null && bekendTotEnMet < beslissing.einddatum;
 
-export const voorstelUiterlijk = (beslissing: Beslissing, bekendTotEnMet: string | null): string =>
+export const voorstelUiterlijk = (beslissing: Beslissing | null, bekendTotEnMet: string | null): string =>
   isEerderBekend(beslissing, bekendTotEnMet) ? datum(bekendTotEnMet) : besluitUiterlijk(beslissing);
 
 export const LEEFVORMTEKST: Readonly<Record<Bijstandszaak['antwoorden']['leefvorm'], string>> = {
@@ -62,6 +68,24 @@ export function besluitInWoorden(kern: Bijstandsbesluittekst['kern']): string {
       return `Afwijzen: ${AFWIJZING[kern.grond]}`;
     case 'niet behandelen':
       return `Niet behandelen: ${ontbrekend(kern.stukken)}`;
+    case 'terugvordering':
+      return `Terugvorderen: ${toonBedrag(kern.bedrag)} van hoogstens ${toonBedrag(kern.hoogstens)}`;
+    case 'afzien van terugvordering':
+      return `Afzien van terugvordering van hoogstens ${toonBedrag(kern.hoogstens)}`;
+  }
+}
+
+/** Wat er na de toekenning bekend werd (R-070), in één zin. */
+export function vervolgfeitInWoorden(feit: Vervolgfeit): string {
+  const verbeterd = feit.gecorrigeerd ? ' (later verbeterd)' : '';
+  const opDag = datum(feit.geldtVanaf);
+  switch (feit.soort) {
+    case 'eigen bijdrage':
+      return `Nieuw besluit van de Raad van ${opDag}: eigen bijdrage ${toonBedrag(feit.bedrag)}${verbeterd}.`;
+    case 'teruggave':
+      return `De ${feit.betaaldDoor} betaalde op ${opDag} ${toonBedrag(feit.bedrag)} terug, volgens: ${feit.stuk}${verbeterd}.`;
+    case 'toevoeging ingetrokken':
+      return `Toevoeging ingetrokken vanaf ${opDag}: ${feit.reden}${verbeterd}.`;
   }
 }
 
@@ -74,13 +98,24 @@ export const werkstand = ({
   stand,
   besluit,
   rekeningnummerNodig,
-}: Pick<Bijstandswerkvoorraad[number], 'stand' | 'besluit' | 'rekeningnummerNodig'>): string =>
+  vervolgNodig,
+  sluitenNodig,
+}: Pick<
+  Bijstandswerkvoorraad[number],
+  'stand' | 'besluit' | 'rekeningnummerNodig' | 'vervolgNodig' | 'sluitenNodig'
+>): string =>
   ({
     'geen concept': stand,
     concept: 'besluit in concept',
     'wacht op vaststellen': 'besluit wacht op vaststellen',
     teruggestuurd: 'besluit teruggestuurd',
     'vastgesteld, nog te versturen': 'besluit nog te versturen',
-    // De inwoner heeft het geld niet gekregen (R-069).
-    bekendgemaakt: rekeningnummerNodig ? 'ander rekeningnummer nodig' : 'besluit bekendgemaakt',
+    // De inwoner heeft het geld niet gekregen (R-069), er veranderde iets na de toekenning (R-070), of er is al een maand niets meer te doen (R-071).
+    bekendgemaakt: rekeningnummerNodig
+      ? 'ander rekeningnummer nodig'
+      : vervolgNodig
+        ? 'wijziging na het besluit'
+        : sluitenNodig
+          ? 'dossier te sluiten'
+          : 'besluit bekendgemaakt',
   })[besluit];

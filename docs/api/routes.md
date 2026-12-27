@@ -329,7 +329,8 @@ Een foutmelding noemt nooit een bedrag of rekeningnummer.
 
 Verdelen, oppakken en openen (R-072 van inkomen, ADR-0050; migratie 0092). Dezelfde module en databaserol als het portaal hierboven.
 
-- `GET /inkomen/werkvoorraad` (rol `inkomensconsulent`: alleen wat nu aan jou is toegewezen, op uiterste beslisdatum; met de stand van het `besluit`, en wat bekendgemaakt is onderaan)
+- `GET /inkomen/werkvoorraad` (rol `inkomensconsulent`: alleen wat nu aan jou is toegewezen, op uiterste beslisdatum; met de stand van het `besluit`, en wat bekendgemaakt is onderaan, tenzij `vervolgNodig` of
+  `rekeningnummerNodig`. `sluitenNodig` als het dossier al een maand dicht kan. Een gesloten dossier staat er niet in)
 - `GET /inkomen/teams` (rol `inkomensteamleider`: de eigen teams van Inkomen met consulenten en aanvragen, zonder inwoner, bedragen, rekeningnummer of waarom een aanvraag buiten de
   route valt; in `emailNietVerstuurd` de aanvragen waarbij de e-mail na 48 uur nog niet weg is)
 - `GET /inkomen/aanvragen/:id` (de consulent van nu: de inwoner, de antwoorden, de documenten zonder inhoud, de `aanvulling` of null en waarom de aanvraag buiten de route
@@ -364,9 +365,28 @@ Verdelen, oppakken en openen (R-072 van inkomen, ADR-0050; migratie 0092). Dezel
   terug wat `GET` geeft, ook met `draagkrachtNu`. 409 met `besluit veranderd`, `onderbouwing veranderd`, `berekening nodig` of `berekening verouderd`; 422 met `onvolledig` en wat er `ontbreekt`, of `gemeente niet ingesteld`)
 - `POST /inkomen/aanvragen/:id/besluit/verzending` (de consulent van nu, voor een inwoner die niet voor het portaal koos: `dag`, waarop de brief op de post ging. Dat maakt het besluit bekend; geeft terug wat
   `GET` geeft. 409 met `nog niet vastgesteld` of `al bekendgemaakt`; 422 met `verzenddag is geen datum`, `verzenddag in de toekomst` of `verzenddag voor het vaststellen`; R-068, migratie 0099)
-- `GET /inkomen/besluiten` (rol `inkomensbesluitvormer`: wat in de hele gemeente op vaststellen wacht, zonder inwoner en zonder bedrag; `bekendTotEnMet` is bij `niet behandelen` de laatste dag om het besluit bekend te maken. De vroegste van die dag en de beslistermijn staat bovenaan)
+- `GET /inkomen/besluiten` (rol `inkomensbesluitvormer`: wat in de hele gemeente op vaststellen wacht, zonder inwoner en zonder bedrag. `volgnummer` is de plaats in de reeks; vanaf 2 gaat het over terugvorderen, en is `beslissing` null. `bekendTotEnMet` is bij `niet behandelen` de laatste dag om het besluit bekend te maken. De vroegste van die dag en de beslistermijn staat bovenaan)
 - `GET /inkomen/besluiten/:id` (de besluitvormer: de `versie`, de inwoner, de `tekst` van de brief, de beoordeling, de berekening en de documenten zonder inhoud; `kanaal` is `portaal` of `post`; `houdtTegen` is `eigen zaak` als hij
-  eraan meewerkte. 404 als het niet, of niet meer, ter vaststelling ligt)
+  eraan meewerkte. Bij een later besluit zijn `beoordeling` en `berekening` null, en staan in `vervolg` het verschil en de `feiten` van na de toekenning. 404 als het niet, of niet meer, ter vaststelling ligt)
+- `GET /inkomen/aanvragen/:id/vervolg` (de consulent van de aanvraag, na een toekenning: `vervolg` met het `verschil`, wat er is `teruggekregen` en `hoogstens` terug te vorderen, of null zonder toekenning; de `feiten`
+  van na het besluit met een eventueel `raadsbesluit` en hoe ze zijn `afgehandeld`; en de `taken`, elk met `soort` en `feit`; R-070, migratie 0107)
+- `POST /inkomen/aanvragen/:id/vervolg/feiten` (`gezien`, `bekendOp`, `vervangt` of null, en `nieuw` met `soort` `besluit van de Raad`, `teruggave` of `toevoeging ingetrokken`. Geeft terug wat `GET` geeft. 409
+  met `geen toekenning` of `feiten veranderd`; 422 met de reden, zoals `geen stuk` of `feit hoort bij het besluit`)
+- `POST /inkomen/aanvragen/:id/vervolg/afhandeling` (`feit` en `toelichting`: wat de consulent met de taak deed. 409 met `niets af te handelen`, of met `eerst een besluit` zolang er iets terug te vorderen is)
+- `GET /inkomen/aanvragen/:id/vervolgbesluit` (de consulent van de aanvraag: het besluit na het laatste dat is bekendgemaakt, met zijn `volgnummer`, `versie` en `stand`; `belet` zegt waarom het nu niet kan
+  (`geen toekenning`, `vorig besluit nog niet bekendgemaakt`, `betaling niet uitgevoerd` of `niets terug te vorderen`), of null; `vervolg` als hierboven, de `kern` met wat de consulent koos, de `tekst` van
+  de brief, en in `eerder` de besluiten na de toekenning die al bekend zijn; R-068 en R-070, migratie 0108)
+- `PUT /inkomen/aanvragen/:id/vervolgbesluit` (`volgnummer`, `versie` en `feit` van het scherm, `bedrag` of null om van terugvorderen af te zien, `motivering` en `aanbieden`. Geeft terug wat `GET` geeft. 409
+  met het `belet`, `besluit veranderd` of `onderbouwing veranderd`; 422 met `bedrag past niet`, `onvolledig` of `gemeente niet ingesteld`)
+- `POST /inkomen/aanvragen/:id/vervolgbesluit/verzending` (`volgnummer` en `dag`: wanneer de brief van dit besluit op de post ging; verder als bij het eerste besluit)
+- `GET /inkomen/aanvragen/:id/dossier` (de consulent van de aanvraag: `geslotenOp` of null, `openstaand` met wat het sluiten tegenhoudt (`besluit niet bekendgemaakt`, `betaling niet uitgevoerd`,
+  `mail niet verstuurd` of `open taak`), `sluitenVanaf`: de dag waarop sluiten een taak wordt, en `bezwaarTot`. Bij een gesloten dossier ook
+  `bewaring`: de `categorie`, de `grondslag`, de `termijn` in `jaren` of `weken`, `vroegsteDagVanVernietigen`, en `houdtTegen` is `vordering` na een terugvordering, anders null. Heeft de gemeente voor dit besluit geen
+  termijn ingericht, dan is `bewaring` `geen categorie`; R-071, migraties 0109 en 0110)
+- `POST /inkomen/aanvragen/:id/sluiting` (sluit het dossier; geeft terug wat `GET` geeft. 409 met `er staat nog iets open` en wat er `openstaand` is, of met `dossier al gesloten`. Heropenen heeft geen
+  route: na een nieuw feit of een teruggeboekte betaling is het dossier vanzelf weer open)
+- `GET /inkomen/gesloten-dossiers/:zaaknummer` (de consulent bij wie het ligt, of de teamleider van het team: `id`, `zaaknummer`, `geslotenOp` en `consulent`, zonder inwoner of bedrag. Voor ieder ander,
+  en bij een open dossier, 404 met een auditregel)
 - `GET /inkomen/aanvragen/:id/betaling` (de consulent van de aanvraag: welke `rekening` er geldt, als volgnummer en nooit het nummer zelf, de `stand` en `weigerreden` van de laatste betaalopdracht, `uiterlijk`, `dringend` en
   wat een ander rekeningnummer nu doet: `mogelijk` is `wijzigen`, `vervangen` of null. Migratie 0104)
 - `POST /inkomen/aanvragen/:id/rekeningnummer` (`gezien`: het volgnummer op het scherm, en `rekeningnummer`. Alleen zolang de betaling niet is aangeboden; een vrijgave vervalt. 409 met `betaling loopt al` of

@@ -236,6 +236,9 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - Het besluit noemt het bedrag, de berekening, waarvoor de bijstand bedoeld is, de termijn van betalen, en hoe en tot wanneer bezwaar kan.
   - Er is geen besluit zonder mens. Een voorstel van het systeem is geen besluit. Het systeem mag termijnen, volledigheid, de berekening en een concepttekst voorbereiden; elk oordeel is van een
     mens [P] (J9).
+  - Een later besluit gaat dezelfde weg: voorbereiden, aanbieden, vaststellen door een ander, en bekendmaken via het portaal of per post. Het heeft een eigen kenmerk, brief en termijn voor bezwaar. Er loopt geen
+    beslistermijn voor, want niemand vroeg erom [P].
+  - Een besluitvormer stelt het besluit vast dat hij las. Met een oud scherm van het eerste besluit kan hij nooit over een later besluit beslissen [P].
   - Van afzien krijgt de inwoner een brief, met hoe en tot wanneer bezwaar kan. Deels afzien is een `terugvordering` met een lager bedrag [P] (J14).
 - Voorbereiden en aanbieden:
   - Soort en bedrag volgen uit de beoordeling en de laatst vastgelegde berekening. De consulent typt geen bedrag over. Is een van de twee niet klaar of verouderd, dan is er nog geen besluit voor te
@@ -323,14 +326,24 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - Bij een teruggave staat ook wie betaalde, de Raad of de advocaat, en welk stuk dat laat zien. De toekenningsbrief vraagt de inwoner elke wijziging door de Raad te melden [P] (U2).
   - Het systeem rekent opnieuw met de nieuwe eigen bijdrage en verder **dezelfde** invoer, parameters en regelversie als toen. Het verschil is het meeste dat
     terug te vorderen is, en nooit meer dan de inwoner werkelijk terugkreeg [P]. Alle terugvorderingen samen zijn nooit hoger dan de toekenning.
+  - Een besluit over terugvorderen kan pas als het vorige besluit is bekendgemaakt en de betaling van de toekenning is uitgevoerd. Kwam de betaling terug, dan heeft de inwoner het geld niet [P] (V-I23, punt 6).
+  - De consulent kiest een bedrag tot en met het hoogste dat kan, of ziet er helemaal van af. Beide zijn een besluit met een motivering. Over alles wat toen hoogstens terug te vorderen was, is daarmee besloten:
+    een volgend besluit gaat alleen over wat er later bij komt [P]. Komt er na het aanbieden een feit bij, of verandert dat bedrag, dan vervalt de aanbieding.
+  - Een terugvordering betaalt niets uit en verandert het verbruik van de draagkracht niet [P] (J15).
+  - Week de gemeente bij de toekenning af van haar beleid, dan blijft bij het opnieuw rekenen het deel dat de inwoner zelf betaalt in euro's gelijk [P] (J17).
+  - Dit kan alleen na een vastgestelde toekenning, en alleen de consulent van de aanvraag legt het vast. Een correctie wijst een feit van na het besluit aan: waar het besluit op rust, verandert niet
+    meer [P].
   - Pas als vaststaat dat de inwoner het geld terugkreeg, kan er een besluit `terugvordering` komen. De consulent weegt de gevolgen en motiveert die weging.
+  - Het systeem noemt wat er te doen is, en volgt daarbij altijd de feiten [P]: `terugvordering beoordelen` (de inwoner kreeg geld terug), `teruggave nagaan` (de eigen bijdrage is lager, en van
+    teruggekregen geld is nog niet alles bekend), `eigen bijdrage hoger`, `toevoeging ingetrokken` en `terugvordering te hoog` (de gemeente vorderde meer terug dan er nu terug te vorderen was; J19). De eerste gaat alleen weg met een besluit. De andere handelt de consulent af, met een toelichting die
+    niemand later wijzigt. Dat kan alleen als er niets terug te vorderen is; anders komt er eerst een besluit, ook als de gemeente ervan afziet (akkoord van Matthijs op 2026-12-26). Komt er daarna een nieuw feit bij, dan kan er opnieuw iets te doen zijn.
   - Het eerste besluit, zijn berekening en de betaling blijven ongewijzigd staan. Het verschil is een eigen regel.
   - Heeft de inwoner de eigen bijdrage nooit betaald, dan is er geen teruggave en past deze grond niet. Het systeem biedt dan geen terugvordering aan; er komt een taak voor een mens [P].
   - Wordt de toevoeging ingetrokken, dan is dat een feit met twee data en een reden, en een taak voor een mens. Er volgt nooit vanzelf een terugvordering [P] (J12; ADR-0047, aanvulling
     2026-12-26).
   - Innen, verrekenen en een betalingsregeling zitten niet in deze route. Verrekenen vraagt altijd een wettelijke grondslag (B-007 art. 4:93 [F]).
   - Wordt de eigen bijdrage hoger, dan is dat een nieuwe aanvraag [P]. Het bewijs is dan het besluit van de Raad na hercontrole (J11).
-- Open vragen: J10 (terugvordering zonder herziening), J11 (hogere eigen bijdrage), J12 (intrekken van de toevoeging), J14, J15, U2, U6.
+- Open vragen: J10 (terugvordering zonder herziening), J11 (hogere eigen bijdrage), J12 (intrekken van de toevoeging), J14, J15, J17, J18 (eerst reageren), J19 (te veel teruggevorderd), U2, U6, U7.
 - Concept-cases: V-I8, V-I18, V-I26.
 
 ## R-071 Sluiten en bewaren
@@ -339,13 +352,25 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   selectiebesluit wordt in het voorjaar van 2027 verwacht en werkt dan terug tot 2027-01-01.
 - Regel:
   - Sluiten kan pas als er geen taak openstaat, en elke betaalopdracht `uitgevoerd` is, is vervangen of door een mens is afgehandeld.
+  - Sluiten doet de consulent van de aanvraag. Het kan pas als elk besluit is bekendgemaakt en de mail erover is afgehandeld. Zo niet, dan zegt het antwoord wat er nog openstaat [P] (V-I15).
+  - Een lopende termijn voor bezwaar houdt het sluiten niet tegen, zoals bij Jeugd. Het systeem noemt de laatste dag [P].
+  - Heropenen is geen handeling (ADR-0047). Komt er na het sluiten een feit of een betaalopdracht bij, of komt de betaling terug, dan is het dossier vanzelf weer open. Het sluit opnieuw met een eigen rij.
+  - Een gesloten dossier staat in geen enkele lijst met werk. De consulent bij wie het ligt en de teamleider van het team vinden het terug op zaaknummer [P]. De Raad kan de eigen bijdrage immers
+    ook na het sluiten verlagen (R-070).
+  - Weigert het financiële systeem een betaling om een andere reden dan het rekeningnummer, dan is ze niet te vervangen (R-069). Dat een mens haar afhandelt, is nog niet gebouwd. Tot dan blijft het dossier open [P] (F8).
   - Verstrekt: tien jaar. Afgewezen: vijf jaar. Afgebroken: zes weken. Een vordering heeft een eigen termijn van zeven jaar.
   - Loopt er een vordering, dan is het dossier niet te vernietigen. Bij twijfel geldt de langste termijn [P].
-  - Termijn, beginmoment en bron staan vast als gegevens met een ingangsdatum. Vóór het vernietigen wordt de termijn opnieuw afgeleid [P] (A3).
+  - Het eerste besluit bepaalt de categorie: `toekenning` 8.1, `afwijzing` 8.2, en `niet behandelen` 8.4.1 [P] (A5).
+  - De termijn en haar bron staan per gemeente in de inrichting. Er is er één die nu geldt; de geschiedenis van de inrichting bewaart wat er eerder gold (ADR-0051). De vroegste dag wordt nooit
+    opgeslagen, maar elke keer afgeleid, ook vóór het vernietigen [P] (A3).
+  - Het dossier blijft in elk geval tot de termijn voor bezwaar tegen het laatste besluit voorbij is. Dat telt vooral bij de zes weken van een afgebroken aanvraag [P] (A4).
+  - Na een `terugvordering` staat er dat een vordering het vernietigen tegenhoudt. Het systeem weet niet of de inwoner heeft betaald, want innen gebeurt in het financiële systeem [P] (A2).
+  - Het vernietigen zelf bestaat voor dit domein nog niet; dat is een later besluit (ADR-0050).
   - De termijn begint bij het sluiten, en na heropenen bij de laatste sluiting. Een terugvordering hoort bij de zaak [P] (A1, A2).
-  - Staat er een maand na de betaling niets meer open, dan krijgt de consulent een taak om te sluiten [P] (A1).
+  - Staat er een maand na de laatste stap niets meer open, dan krijgt de consulent een taak om te sluiten [P] (A1). De laatste stap is de bekendmaking, de uitvoering van de betaling of het afhandelen
+    van een taak, wat het laatst kwam.
   - De teksten van Wmo en Jeugd over bewaren gelden hier niet. Zonder categorie voor dit domein staat er `geen categorie`.
-- Open vragen: A1 (wanneer begint de termijn bij een eenmalige betaling), A2, A3.
+- Open vragen: A1 (wanneer begint de termijn bij een eenmalige betaling), A2, A3, A4, A5, F8 (een geweigerde betaling die niet te vervangen is).
 - Concept-cases: V-I15.
 
 ## R-072 Wie een zaak ziet

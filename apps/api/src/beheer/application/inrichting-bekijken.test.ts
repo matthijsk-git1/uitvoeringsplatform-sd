@@ -65,6 +65,7 @@ describe('de inrichting bekijken (R-050)', () => {
           nummer: '8.1.1',
           omschrijving: 'Wmo-voorziening verstrekt',
           jaren: 15,
+          weken: null,
           grondslag: 'Wmo 2015 art. 5.3.4',
         },
       ],

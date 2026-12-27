@@ -27,8 +27,10 @@ import {
   InkomensstandPastNiet,
 } from './application/bijstand-beoordelen.js';
 import { BijstandBetalen } from './application/bijstand-betalen.js';
+import { BijstandVervolgen } from './application/bijstand-vervolgen.js';
 import { BijstandInstemmen, InstemmenPastNiet } from './application/bijstand-instemmen.js';
 import { BijstandsbesluitVersturen } from './application/bijstandsbesluit-versturen.js';
+import { InkomensdossierNietTeSluiten, InkomensdossierSluiten } from './application/dossier-sluiten.js';
 import { EigenBijstandsaanvragen } from './application/eigen-bijstandsaanvragen.js';
 import { Inkomensberichten } from './application/inkomensberichten.js';
 import { Bijstandsbesluiten } from './application/bijstandsbesluiten.js';
@@ -43,6 +45,7 @@ import { REKENREGELS_2027_UITGAVE_1 } from './domain/rekenregels-2027-uitgave-1.
 import { centen } from './domain/centen.js';
 import { GEEN_KEUZES } from './domain/inkomensbesluit.js';
 import { kalenderdatum } from '../kalender/domain/kalenderdatum.js';
+import { VervolgbesluitVoorbereiden } from './application/vervolgbesluit-voorbereiden.js';
 import { InkomenswerkVerdelen, ToewijzingVeranderd } from './application/inkomenswerk-verdelen.js';
 
 // Behandelen en verdelen bij Inkomen op een echte database (R-072 van inkomen; migratie 0092), met de rechten van inkomen_<gemeente> en van het
@@ -527,7 +530,7 @@ describe('bijzondere bijstand verdelen en behandelen op een echte database', () 
         tekst,
         documenten: [{ soort: 'besluit van de Raad' }],
       });
-      const vast = await besluiten.stelVast(INES, aanvraag, 1);
+      const vast = await besluiten.stelVast(INES, aanvraag, { volgnummer: 1, versie: 1 });
       expect(vast).toMatchObject({ dagtekening: '2027-02-22' });
       expect(vast.kenmerk).toMatch(/^B-2027-[0-9]{6}$/);
       expect((await besluiten.lijst(INES)).map((b) => b.id)).not.toContain(aanvraag);
@@ -552,7 +555,7 @@ describe('bijzondere bijstand verdelen en behandelen op een echte database', () 
       const na = await voorbereiden.slaOp(IVO, aanvraag, { gezien: 0, rustOp, keuzes, aanbieden: true });
       expect(na).toMatchObject({ stand: 'wacht op vaststellen', nietBehandelen: true, rustOp });
       expect(await voorbereiden.inzien(IVO, aanvraag)).toEqual(na);
-      await besluiten.stelVast(INES, aanvraag, 1);
+      await besluiten.stelVast(INES, aanvraag, { volgnummer: 1, versie: 1 });
       expect(
         await new BijstandsbesluitVersturen(new InkomenswerkOpslag(databases), () => nu, randomUUID).legVerzendingVast(
           IVO,
@@ -573,7 +576,9 @@ describe('bijzondere bijstand verdelen en behandelen op een echte database', () 
 
     it('twee besluitvormers tegelijk: één besluit, en de ander hoort dat het er al is', async () => {
       await biedAan();
-      const uitkomsten = await Promise.allSettled([1, 2, 3].map(() => besluiten.stelVast(INES, aanvraag, 1)));
+      const uitkomsten = await Promise.allSettled(
+        [1, 2, 3].map(() => besluiten.stelVast(INES, aanvraag, { volgnummer: 1, versie: 1 })),
+      );
       expect(uitkomsten.filter((u) => u.status === 'fulfilled')).toHaveLength(1);
       expect(uitkomsten.flatMap((u) => (u.status === 'rejected' ? [u.reason as unknown] : []))).toEqual([
         new InkomensstandPastNiet('besluit vastgesteld'),
@@ -589,7 +594,7 @@ describe('bijzondere bijstand verdelen en behandelen op een echte database', () 
     it('vaststellen en een nieuw feit tegelijk: nooit een besluit op iets anders dan er is bekeken', async () => {
       await biedAan();
       const [besluit, nieuwFeit] = await Promise.allSettled([
-        besluiten.stelVast(INES, aanvraag, 1),
+        besluiten.stelVast(INES, aanvraag, { volgnummer: 1, versie: 1 }),
         legInkomenVast(5, 5),
       ]);
       const redenen = [besluit, nieuwFeit].map((u) =>
@@ -626,8 +631,8 @@ describe('bijzondere bijstand verdelen en behandelen op een echte database', () 
       it('tegelijk vastgesteld: er slaagt er één, en de ander hoort hoeveel er over is', async () => {
         await biedTweeAan();
         const uitkomsten = await Promise.allSettled([
-          besluiten.stelVast(INES, eerste, 1),
-          besluiten.stelVast(INES, aanvraag, 1),
+          besluiten.stelVast(INES, eerste, { volgnummer: 1, versie: 1 }),
+          besluiten.stelVast(INES, aanvraag, { volgnummer: 1, versie: 1 }),
         ]);
         const [gelukt] = uitkomsten.flatMap((u) => (u.status === 'fulfilled' ? [u.value.id] : []));
         expect(uitkomsten.flatMap((u) => (u.status === 'rejected' ? [u.reason as unknown] : []))).toEqual([
@@ -638,7 +643,7 @@ describe('bijzondere bijstand verdelen en behandelen op een echte database', () 
 
       it('opnieuw gerekend komt de lopende periode precies zo terug, en is de berekening na te rekenen', async () => {
         await biedTweeAan();
-        await besluiten.stelVast(INES, eerste, 1);
+        await besluiten.stelVast(INES, eerste, { volgnummer: 1, versie: 1 });
         expect(await voorbereiden.inzien(IVO, aanvraag)).toMatchObject({ stand: 'concept', draagkrachtNu: 0 });
         const andereKosten = [{ bedrag: centen(5_000), herkomst: 'Synthetische nota' }];
         const opgave = { ...NIETS, andereKosten, gezien: 1, bijstand: centen(42_400) };
@@ -658,7 +663,7 @@ describe('bijzondere bijstand verdelen en behandelen op een echte database', () 
         const rustOp = { beoordeling: 1, berekening: 2, feit: 5 };
         const keuzes = { ...GEEN_KEUZES, motivering: 'Synthetische motivering' };
         await voorbereiden.slaOp(IVO, aanvraag, { gezien: 1, rustOp, keuzes, aanbieden: true });
-        await besluiten.stelVast(INES, aanvraag, 2);
+        await besluiten.stelVast(INES, aanvraag, { volgnummer: 1, versie: 2 });
         const regels = await verbruik();
         expect(regels).toHaveLength(3);
         expect(regels).toContainEqual({ aanvraag, nummer: 0, bedrag: 0 });
@@ -708,7 +713,7 @@ describe('bijzondere bijstand verdelen en behandelen op een echte database', () 
 
       it('per post: de dag van verzending, vijf keer tegelijk is één keer, en de inwoner ziet het besluit in het portaal', async () => {
         await biedAan();
-        const { kenmerk } = await besluiten.stelVast(INES, aanvraag, 1);
+        const { kenmerk } = await besluiten.stelVast(INES, aanvraag, { volgnummer: 1, versie: 1 });
         expect([await bekendmakingen(), await berichten()]).toEqual([[], []]);
         const eigen = new EigenBijstandsaanvragen(new InkomensOpslag(databases), () => nu);
         expect(await eigen.inzien(nora, aanvraag)).toMatchObject({ beslotenOp: null, besluiten: [] });
@@ -733,7 +738,9 @@ describe('bijzondere bijstand verdelen en behandelen op een echte database', () 
         await biedAan();
         await instemmen.stemIn(nora, aanvraag);
         await expect(instemmen.stemIn(nora, aanvraag)).rejects.toEqual(new InstemmenPastNiet('al ingestemd'));
-        expect(await besluiten.stelVast(INES, aanvraag, 1)).toMatchObject({ bezwaarTot: '2027-04-05' });
+        expect(await besluiten.stelVast(INES, aanvraag, { volgnummer: 1, versie: 1 })).toMatchObject({
+          bezwaarTot: '2027-04-05',
+        });
         expect(await bekendmakingen()).toEqual([{ ...PER_POST, kanaal: 'portaal' }]);
         expect(await berichten()).toEqual([{ soort: 'besluit', besluit: 1, datum: '2027-04-05' }]);
         const postvak = new Inkomensberichten(new InkomensOpslag(databases));
@@ -743,7 +750,7 @@ describe('bijzondere bijstand verdelen en behandelen op een echte database', () 
       it('R-069: de toekenning staat meteen klaar; vijf keer tegelijk vrijgeven is één keer, en niet door wie eraan werkte', async () => {
         await biedAan();
         await instemmen.stemIn(nora, aanvraag);
-        await besluiten.stelVast(INES, aanvraag, 1);
+        await besluiten.stelVast(INES, aanvraag, { volgnummer: 1, versie: 1 });
         const betalen = new BijstandBetalen(new InkomenswerkOpslag(databases), () => nu);
         const ROL = 'uitkeringsadministrateur';
         const UDO: Inkomensmedewerker = { ...INES, id: `u-udo-${persoon}`, rollen: [ROL] };
@@ -811,11 +818,157 @@ describe('bijzondere bijstand verdelen en behandelen op een echte database', () 
         expect(await staat()).toMatchObject({ stand: 'teruggeboekt', weigerreden: null });
       });
 
+      it('V-I8, V-I18: het tweede besluit komt naast het eerste; twee keer tegelijk vaststellen is één keer', async () => {
+        await biedAan();
+        await instemmen.stemIn(nora, aanvraag);
+        await besluiten.stelVast(INES, aanvraag, { volgnummer: 1, versie: 1 });
+        const { kenmerk } = await beheer
+          .selectFrom('betaalopdracht')
+          .select('kenmerk')
+          .where('aanvraag', '=', aanvraag)
+          .executeTakeFirstOrThrow();
+        await beheer
+          .insertInto('betaalvrijgave')
+          .values({ kenmerk, rekening: 1, actor: 'u-udo', rol: 'uitkeringsadministrateur', tijdstip: nu })
+          .execute();
+        await beheer.insertInto('betaalpoging').values({ kenmerk, nummer: 1, rekening: 1, tijdstip: nu }).execute();
+        await beheer
+          .insertInto('betaalantwoord')
+          .values({ kenmerk, volgnummer: 1, poging: null, soort: 'uitgevoerd', reden: null, ontvangen_op: nu })
+          .execute();
+        const eerste = await voorbereiden.inzien(IVO, aanvraag);
+
+        nu = '2027-05-10T10:00:00.000Z';
+        const opslag = new InkomenswerkOpslag(databases);
+        const vervolgen = new BijstandVervolgen(opslag, () => nu);
+        const vandaag = { bekendOp: kalenderdatum('2027-05-10'), vervangt: null };
+        await vervolgen.legVast(IVO, aanvraag, {
+          ...vandaag,
+          gezien: 5,
+          nieuw: {
+            soort: 'besluit van de Raad',
+            eigenBijdrage: centen(40_000),
+            besluit: {
+              datum: kalenderdatum('2027-04-19'),
+              kenmerk: '2 AB 1234',
+              soort: 'gewone toevoeging',
+              verlaging: true,
+            },
+          },
+        });
+        await vervolgen.legVast(IVO, aanvraag, {
+          ...vandaag,
+          gezien: 6,
+          nieuw: {
+            soort: 'teruggave',
+            bedrag: centen(2_400),
+            betaaldDoor: 'Raad',
+            stuk: 'Synthetische brief',
+            geldtVanaf: kalenderdatum('2027-05-03'),
+          },
+        });
+        const tweede = new VervolgbesluitVoorbereiden(opslag, () => nu);
+        const keuze = { volgnummer: 2, feit: 7, bedrag: centen(2_400), motivering: 'Synthetische weging' };
+        const schermen = await Promise.allSettled(
+          [1, 2, 3].map(() => tweede.slaOp(IVO, aanvraag, { ...keuze, gezien: 0, aanbieden: true })),
+        );
+        expect(schermen.filter((u) => u.status === 'fulfilled')).toHaveLength(1);
+        expect(schermen.find((u) => u.status === 'rejected')?.reason).toEqual(
+          new InkomensstandPastNiet('besluit veranderd'),
+        );
+        expect(await tweede.inzien(IVO, aanvraag)).toMatchObject({
+          volgnummer: 2,
+          stand: 'wacht op vaststellen',
+          belet: null,
+          vervolg: { hoogstens: 2_400 },
+          kern: { soort: 'terugvordering', bedrag: 2_400, hoogstens: 2_400 },
+          motivering: 'Synthetische weging',
+          veranderd: false,
+        });
+        expect((await besluiten.lijst(INES)).filter((b) => b.id === aanvraag)).toMatchObject([
+          { volgnummer: 2, beslissing: null },
+        ]);
+        expect(await besluiten.inzien(INES, aanvraag)).toMatchObject({
+          vervolg: { hoogstens: 2_400, feiten: [{ volgnummer: 6 }, { volgnummer: 7 }] },
+          beoordeling: null,
+        });
+
+        const gezien = { volgnummer: 2, versie: 1 };
+        const samen = await Promise.allSettled([1, 2, 3].map(() => besluiten.stelVast(INES, aanvraag, gezien)));
+        expect(samen.filter((u) => u.status === 'fulfilled')).toHaveLength(1);
+        expect(samen.find((u) => u.status === 'rejected')?.reason).toEqual(
+          new InkomensstandPastNiet('besluit vastgesteld'),
+        );
+        expect(await berichten()).toMatchObject([{ besluit: 1 }, { besluit: 2, datum: '2027-06-21' }]);
+        expect(await tweede.inzien(IVO, aanvraag)).toMatchObject({
+          volgnummer: 3,
+          belet: 'niets terug te vorderen',
+          vervolg: { eerderBesloten: 2_400, hoogstens: 0 },
+          eerder: [{ volgnummer: 2, tekst: { kern: { bedrag: 2_400 } }, bekendmaking: { bezwaarTot: '2027-06-21' } }],
+        });
+        expect((await zaken.werkvoorraad(IVO)).find((r) => r.id === aanvraag)).toMatchObject({ vervolgNodig: false });
+        // Het eerste besluit staat zoals het was. Er is niets extra betaald, en het verbruik van de draagkracht is hetzelfde (V-I8, punt 4; J15).
+        expect(await voorbereiden.inzien(IVO, aanvraag)).toEqual(eerste);
+        const telBij = async (tabel: 'betaalopdracht' | 'draagkrachtverbruik') =>
+          (await beheer.selectFrom(tabel).select('aanvraag').where('aanvraag', '=', aanvraag).execute()).length;
+        expect([await telBij('betaalopdracht'), await telBij('draagkrachtverbruik')]).toEqual([1, 1]);
+        // De inwoner ziet beide besluiten.
+        const eigen = new EigenBijstandsaanvragen(new InkomensOpslag(databases), () => nu);
+        expect((await eigen.inzien(nora, aanvraag)).besluiten).toMatchObject([
+          { kern: { soort: 'toekenning' } },
+          { kern: { soort: 'terugvordering', bedrag: 2_400 } },
+        ]);
+
+        // R-071: sluiten wacht op de mail over de besluiten. Twee keer tegelijk is één keer; komt de betaling terug, dan is het dossier weer open.
+        const dossiers = new InkomensdossierSluiten(opslag, () => nu);
+        await expect(dossiers.sluit(IVO, aanvraag)).rejects.toEqual(
+          new InkomensdossierNietTeSluiten(['mail niet verstuurd']),
+        );
+        for (const { id } of await beheer
+          .selectFrom('inkomensbericht')
+          .select('id')
+          .where('aanvraag', '=', aanvraag)
+          .execute()) {
+          const klaar = { bericht: id, tijdstip: nu, uitkomst: 'niet verstuurd', reden: 'geen adres', voorkeur: null };
+          await beheer.insertInto('inkomenskennisgeving').values(klaar).execute();
+        }
+        const zichtbaar = async () => [
+          (await zaken.werkvoorraad(IVO)).some((r) => r.id === aanvraag),
+          (await opslag.binnen(VLIETDORP, (o) => o.aanvragenInTeams([team]))).some((a) => a.id === aanvraag),
+          (await beheer.transaction().execute((trx) => inkomenOpenWerk(trx, team, IVO.id))) === 1,
+        ];
+        expect(await zichtbaar()).toEqual([true, true, true]);
+        const sluitingen = await Promise.allSettled([1, 2, 3].map(() => dossiers.sluit(IVO, aanvraag)));
+        expect(sluitingen.filter((u) => u.status === 'fulfilled')).toHaveLength(1);
+        expect(sluitingen.find((u) => u.status === 'rejected')?.reason).toEqual(
+          new InkomensstandPastNiet('dossier al gesloten'),
+        );
+        // V-I15, punt 4: deze gemeente richtte voor Inkomen geen termijn in, en die van een ander domein geldt nooit.
+        expect((await dossiers.inzien(IVO, aanvraag)).bewaring).toBe('geen categorie');
+        expect(await zichtbaar()).toEqual([false, false, false]);
+        const { zaaknummer } = await zaken.inzien(IVO, aanvraag);
+        expect(await dossiers.zoek(IVO, zaaknummer)).toEqual({
+          id: aanvraag,
+          zaaknummer,
+          geslotenOp: nu,
+          consulent: IVO.id,
+        });
+        await beheer
+          .insertInto('betaalantwoord')
+          .values({ kenmerk, volgnummer: 2, poging: null, soort: 'teruggeboekt', reden: null, ontvangen_op: nu })
+          .execute();
+        expect(await dossiers.inzien(IVO, aanvraag)).toMatchObject({
+          geslotenOp: null,
+          openstaand: ['betaling niet uitgevoerd'],
+        });
+        expect(await zichtbaar()).toEqual([true, true, true]);
+      });
+
       it('instemmen en vaststellen tegelijk: het portaal met een bericht, of de post zonder instemming', async () => {
         await biedAan();
         const [instemming, besluit] = await Promise.allSettled([
           instemmen.stemIn(nora, aanvraag),
-          besluiten.stelVast(INES, aanvraag, 1),
+          besluiten.stelVast(INES, aanvraag, { volgnummer: 1, versie: 1 }),
         ]);
         expect(besluit.status).toBe('fulfilled');
         const kanalen = (await bekendmakingen()).map((b) => b.kanaal);
@@ -824,9 +977,90 @@ describe('bijzondere bijstand verdelen en behandelen op een echte database', () 
       });
     });
 
+    it('R-070: na de toekenning verandert het besluit niet; drie schermen leggen één feit vast, en een mens handelt het af', async () => {
+      await biedAan();
+      await besluiten.stelVast(INES, aanvraag, { volgnummer: 1, versie: 1 });
+      const besluit = await voorbereiden.inzien(IVO, aanvraag);
+      nu = '2027-05-10T10:00:00.000Z';
+      const vervolgen = new BijstandVervolgen(new InkomenswerkOpslag(databases), () => nu);
+      const vandaag = { bekendOp: kalenderdatum('2027-05-10'), vervangt: null };
+      const raadsbesluit = {
+        datum: kalenderdatum('2027-04-19'),
+        kenmerk: '2 AB 1234',
+        soort: 'gewone toevoeging',
+        verlaging: true,
+      } as const;
+      const nieuw = { soort: 'besluit van de Raad', eigenBijdrage: centen(40_000), besluit: raadsbesluit } as const;
+      const schermen = await Promise.allSettled(
+        [1, 2, 3].map(() => vervolgen.legVast(IVO, aanvraag, { ...vandaag, nieuw, gezien: 5 })),
+      );
+      expect(schermen.filter((u) => u.status === 'fulfilled')).toHaveLength(1);
+      expect(schermen.find((u) => u.status === 'rejected')?.reason).toEqual(
+        new InkomensstandPastNiet('feiten veranderd'),
+      );
+      const na = await vervolgen.legVast(IVO, aanvraag, {
+        ...vandaag,
+        gezien: 6,
+        nieuw: {
+          soort: 'teruggave',
+          bedrag: centen(1_000),
+          betaaldDoor: 'advocaat',
+          stuk: 'Synthetische brief',
+          geldtVanaf: kalenderdatum('2027-05-03'),
+        },
+      });
+      expect(na).toMatchObject({
+        vervolg: { toegekend: 4_996, verschil: 2_400, teruggekregen: 1_000, hoogstens: 1_000 },
+        feiten: [
+          { volgnummer: 6, bedrag: 40_000, raadsbesluit: { ...raadsbesluit, ontvangenDoorAdvocaat: null } },
+          { volgnummer: 7, bedrag: 1_000, betaaldDoor: 'advocaat', stuk: 'Synthetische brief', raadsbesluit: null },
+        ],
+        taken: [
+          { soort: 'terugvordering beoordelen', feit: 7 },
+          { soort: 'teruggave nagaan', feit: 6 },
+        ],
+      });
+      expect(await vervolgen.inzien(IVO, aanvraag)).toEqual(na);
+
+      // Zolang er iets terug te vorderen is, sluit niemand een taak af. Blijkt de teruggave er niet geweest, dan kan het wel, en één keer.
+      const handelAf = () => vervolgen.handelAf(IVO, aanvraag, 6, 'Synthetisch');
+      await expect(handelAf()).rejects.toEqual(new InkomensstandPastNiet('eerst een besluit'));
+      const geldtVanaf = kalenderdatum('2027-05-03');
+      const nietTerug = {
+        soort: 'teruggave',
+        bedrag: centen(0),
+        betaaldDoor: 'advocaat',
+        stuk: 'Synthetisch',
+      } as const;
+      await vervolgen.legVast(IVO, aanvraag, {
+        ...vandaag,
+        vervangt: 7,
+        gezien: 7,
+        nieuw: { ...nietTerug, geldtVanaf },
+      });
+      const twee = await Promise.allSettled([handelAf(), handelAf()]);
+      expect(twee.filter((u) => u.status === 'fulfilled')).toHaveLength(1);
+      expect(twee.find((u) => u.status === 'rejected')?.reason).toEqual(
+        new InkomensstandPastNiet('niets af te handelen'),
+      );
+      const weg = { soort: 'toevoeging ingetrokken', reden: 'onjuiste gegevens', geldtVanaf } as const;
+      expect(await vervolgen.legVast(IVO, aanvraag, { ...vandaag, nieuw: weg, gezien: 8 })).toMatchObject({
+        feiten: [
+          { volgnummer: 6, afgehandeld: { toelichting: 'Synthetisch', tijdstip: nu } },
+          { volgnummer: 7, gecorrigeerd: true, afgehandeld: null },
+          { volgnummer: 8, bedrag: 0 },
+          { volgnummer: 9, reden: 'onjuiste gegevens' },
+        ],
+        taken: [{ soort: 'toevoeging ingetrokken', feit: 9 }],
+      });
+      expect((await zaken.werkvoorraad(IVO)).find((r) => r.id === aanvraag)).toMatchObject({ vervolgNodig: true });
+      // Het besluit staat zoals het was, en is nog na te rekenen (V-I7, V-I8).
+      expect(await voorbereiden.inzien(IVO, aanvraag)).toEqual(besluit);
+    });
+
     it('terugsturen: de reden komt terug bij de consulent en staat niet in de audit', async () => {
       await biedAan();
-      await besluiten.stuurTerug(INES, aanvraag, 1, 'Synthetische reden');
+      await besluiten.stuurTerug(INES, aanvraag, { volgnummer: 1, versie: 1 }, 'Synthetische reden');
       expect(await voorbereiden.inzien(IVO, aanvraag)).toMatchObject({
         stand: 'teruggestuurd',
         teruggestuurd: { reden: 'Synthetische reden', op: NU },

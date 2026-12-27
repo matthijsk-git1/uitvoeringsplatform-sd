@@ -166,3 +166,40 @@ is dat meer dan de toekenning. Twee mensen die tegelijk vaststellen, geven één
 - [P] De vier weken zijn 28 dagen zonder verlenging. [Q] J16, jurist: of de termijn doorschuift bij een weekend of feestdag. Zo ja, dan is het systeem nu te streng, en nooit te ruim.
 - Alternatief: zo'n aanvraag afwijzen. Niet gekozen: een afwijzing gaat over de aanvraag zelf, en vraagt dus een beoordeling die er niet is.
 - Concept-case V-I28.
+
+## Aanvulling 2026-12-26: wat er na de toekenning te doen is
+
+- Besloten door Matthijs op 2026-12-26: de consulent mag een taak zelf afhandelen, met een vaste toelichting, maar alleen als er niets terug te vorderen is.
+- [P] **Een taak na het besluit staat nergens opgeslagen.** Ze volgt uit de feiten, zoals bij de Wmo (ADR-0029). `terugvordering beoordelen` gaat alleen weg met een besluit uit de reeks.
+- [P] **Een andere taak handelt de consulent af, met een toelichting die niemand later wijzigt.** Dat staat in een eigen tabel, `inkomensafhandeling`: hoogstens één rij per feit, die niemand wijzigt of verwijdert (migratie
+  0107). Zonder die rij blijft een zaak met een ingetrokken toevoeging altijd open, want sluiten kan pas als er geen taak openstaat (R-071).
+- [P] **Is er iets terug te vorderen, dan loopt het via een besluit**, ook als de gemeente ervan afziet. Afhandelen doet één persoon, en over geld van de gemeente beslissen er twee. Zolang het meeste dat
+  terug te vorderen is boven nul ligt, weigert het systeem daarom elke afhandeling bij die aanvraag.
+- [P] Alternatief: een taak verdwijnt zodra iemand haar bekijkt. Niet gekozen: dan is niet te zien wat ermee is gedaan.
+- [P] Een teruggave mag alleen naar nul als correctie van een eerdere: ze was er dan niet.
+- [Q] J17, jurist: wat de bijstand had moeten zijn als de gemeente bij de toekenning van haar beleid afweek.
+
+## Aanvulling 2026-12-26: het tweede besluit gebouwd
+
+Binnen optie 1A en 4A; de soorten en de reeks waren al besloten.
+
+- [P] **`inkomensbesluitconcept` krijgt een kolom `hoogstens`**: het meeste dat bij het voorbereiden terug te vorderen was (migratie 0108). Een terugvordering is nooit hoger. Een volgend besluit trekt het hele
+  bedrag af, ook het deel waar de gemeente van afzag: daarover is al besloten.
+- [P] De database bewaakt dat `terugvordering` en `afzien van terugvordering` nooit het eerste besluit zijn, dat het eerste een toekenning is, en dat het vorige besluit is bekendgemaakt.
+- [P] Een besluitvormer noemt bij vaststellen en terugsturen het volgnummer dat hij las. Zonder dat nummer kan een oud scherm met versie 1 van het eerste besluit versie 1 van het tweede raken.
+- [P] Wijst een correctie later uit dat er te veel is teruggevorderd, dan komt er een taak `terugvordering te hoog`, die de consulent met een toelichting afhandelt. Alternatieven: de taak openhouden tot een
+  jurist antwoordt (dan blijft ze ook staan als de gemeente al terugbetaalde), of een herstelbesluit (waarschijnlijk nodig, maar de vorm hangt van het antwoord af). Het nadeel van de keuze: één medewerker kan
+  de taak sluiten terwijl de inwoner nog geld tegoed heeft. [Q] J19, jurist; vóór productie beantwoord.
+- [Q] J18, jurist: of de inwoner eerst moet kunnen reageren.
+
+## Aanvulling 2026-12-27: het dossier sluiten gebouwd
+
+"Heropenen is geen handeling" was al besloten; dit is hoe het werkt.
+
+- [P] **Een sluiting legt vast wat er toen lag**: het laatste feit en de laatste betaalopdracht. Dat staat in een eigen tabel, `inkomenssluiting`, met een volgnummer per aanvraag, alleen toevoegen (migratie 0109).
+- [P] **Of een dossier nu gesloten is, staat nergens opgeslagen.** De view `gesloten_inkomensdossier` leidt het af: de laatste sluiting telt, zolang er geen later feit is, geen nieuwe betaalopdracht, en de
+  betaling die erbij hoorde nog op `uitgevoerd` staat. Elke lijst met werk gebruikt die view, ook die van het teambeheer.
+- [P] Alternatief: een vlag die elke handeling na het sluiten weer uitzet. Niet gekozen: een teruggeboekte betaling komt binnen via het proces `betaler`, en dat mag niet bij de zaak (ADR-0050). Vergeet een
+  handeling de vlag, dan blijft een dossier dicht terwijl de inwoner geen geld heeft.
+- [P] De sluiting verwijst zonder sleutel naar de betaalopdracht, zoals het journaal naar het besluit (ADR-0049). Na een herstel uit een back-up kan een van beide er niet zijn; dan is het dossier open.
+- Nadeel: niemand krijgt een bericht als een dossier weer opengaat. Het staat dan weer in de lijst van de consulent.

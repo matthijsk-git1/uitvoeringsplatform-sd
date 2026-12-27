@@ -6,6 +6,10 @@ import { beheerdatabase } from '../testhulp/jeugd.testhulp.js';
 import * as m0104 from './migraties/0104-vervangende-betaalopdracht.js';
 import * as m0105 from './migraties/0105-betaalstop.js';
 import * as m0106 from './migraties/0106-gevonden-betaling.js';
+import * as m0107 from './migraties/0107-inkomen-na-het-besluit.js';
+import * as m0108 from './migraties/0108-tweede-besluit-inkomen.js';
+import * as m0109 from './migraties/0109-inkomensdossier-sluiten.js';
+import * as m0110 from './migraties/0110-bewaartermijn-inkomen.js';
 import type { Schema } from './schema.js';
 
 // Migratie 0104 (R-069 van inkomen; ADR-0049, aanvulling 2026-12-26; V-I23, V-I27): een opdracht vervangen die terugkwam of om het rekeningnummer is
@@ -228,6 +232,10 @@ describe('migratie 0104: een vervangende betaalopdracht', () => {
       await m0104.up(trx);
       expect(await fout(trx, () => m0104.down(trx))).toContain('het betaaljournaal gaat niet weg');
       await sql`rollback to savepoint zonder`.execute(trx);
+      await m0110.down(trx);
+      await m0109.down(trx);
+      await m0108.down(trx);
+      await m0107.down(trx);
       await m0106.down(trx);
       await m0105.down(trx);
       await m0104.down(trx);

@@ -181,7 +181,7 @@ jeugdteam() { # per lid: ID van de medewerker (gecontroleerd hierboven) en rol
     delete from teamlid where team = 'jeugd' and medewerker in ($ids);
     insert into teamlid (team, medewerker, rol) values $leden;"
 }
-# Het team waar een aanvraag voor bijzondere bijstand uit het portaal terechtkomt (R-060 en R-072 van inkomen), op dezelfde manier als het Jeugdteam.
+# Het team waar een aanvraag voor bijzondere bijstand uit het portaal terechtkomt (R-060 en R-072 van inkomen), op dezelfde manier als het Jeugdteam, met de bewaartermijnen (R-071).
 # De inkomensbesluitvormer en de uitkeringsadministrateur werken voor de hele gemeente en zitten in geen team (ADR-0050).
 inkomensteam() { # per lid: ID van de medewerker (gecontroleerd hierboven) en rol
   local ids="" leden=""
@@ -193,6 +193,11 @@ inkomensteam() { # per lid: ID van de medewerker (gecontroleerd hierboven) en ro
   echo "insert into team (id, naam, domein) values ('inkomen', 'Team Inkomen', 'inkomen') on conflict (id) do nothing;
     update gemeente_instelling set inkomensteam = 'inkomen', inkomen_functie = coalesce(inkomen_functie, 'teammanager Inkomen'),
       inkomen_mandaatbesluit = coalesce(inkomen_mandaatbesluit, 'Mandaatbesluit Inkomen 2027 (synthetisch)');
+    insert into bewaarcategorie (nummer, omschrijving, bewaartermijn_jaren, bewaartermijn_weken, grondslag, resultaat, domein) values
+      ('8.1', 'Uitkering of inkomensvoorziening verstrekt', 10, null, 'Selectielijst gemeenten 2020, 8.1', 'verstrekt', 'inkomen'),
+      ('8.2', 'Uitkering of inkomensvoorziening geweigerd', 5, null, 'Selectielijst gemeenten 2020, 8.2', 'afgewezen', 'inkomen'),
+      ('8.4.1', 'Voorziening in het sociaal domein afgebroken', null, 6, 'Selectielijst gemeenten 2020, 8.4.1', 'afgebroken', 'inkomen')
+      on conflict do nothing;
     delete from teamlid where team = 'inkomen' and medewerker in ($ids);
     insert into teamlid (team, medewerker, rol) values $leden;"
 }

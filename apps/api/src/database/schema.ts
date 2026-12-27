@@ -71,6 +71,9 @@ export interface Schema {
   inkomen_open_werk: InkomenOpenWerkView;
   inkomensraadsbesluit: InkomensraadsbesluitTabel;
   inkomensmelding: InkomensmeldingTabel;
+  inkomensafhandeling: InkomensafhandelingTabel;
+  inkomenssluiting: InkomenssluitingTabel;
+  gesloten_inkomensdossier: GeslotenInkomensdossierView;
   inkomensaanvulling: InkomensaanvullingTabel;
   inkomensontvangst: InkomensontvangstTabel;
   inkomensbeoordeling: InkomensbeoordelingTabel;
@@ -430,7 +433,7 @@ export interface InkomensaanvraagTabel {
 export interface InkomensfeitTabel {
   aanvraag: ColumnType<string, string, never>;
   volgnummer: ColumnType<number, number, never>;
-  /** eigen bijdrage | inkomen | vermogen | leefvorm */
+  /** eigen bijdrage | inkomen | vermogen | leefvorm; na een toekenning ook teruggave | toevoeging ingetrokken (migratie 0107) */
   soort: ColumnType<string, string, never>;
   /** In centen. Nooit loggen (R-072). */
   bedrag: ColumnType<number | null, number | null, never>;
@@ -439,6 +442,12 @@ export interface InkomensfeitTabel {
   leefvorm: ColumnType<string | null, string | null, never>;
   /** Alleen bij een inkomen: het gemiddelde van drie maanden vanaf `geldt_vanaf` (migratie 0093). */
   over_drie_maanden: ColumnType<boolean, boolean | undefined, never>;
+  /** Alleen bij een teruggave: Raad | advocaat (migratie 0107). */
+  betaald_door: ColumnType<string | null, string | null | undefined, never>;
+  /** Alleen bij een teruggave: het stuk dat haar laat zien, in vrije tekst over een inwoner. Nooit loggen (R-072). */
+  stuk: ColumnType<string | null, string | null | undefined, never>;
+  /** Alleen bij een ingetrokken toevoeging (B-077 art. 33, 34a en 34g). */
+  intrekkingsreden: ColumnType<string | null, string | null | undefined, never>;
   geldt_vanaf: ColumnType<string, string, never>;
   bekend_op: ColumnType<string, string, never>;
   vervangt: ColumnType<number | null, number | null, never>;
@@ -752,6 +761,37 @@ export interface InkomensmeldingTabel {
   tijdstip: ColumnType<Date, string, never>;
 }
 
+/** Wat de consulent met een feit van na de toekenning deed (migratie 0107, R-070); hoogstens één per feit. */
+export interface InkomensafhandelingTabel {
+  aanvraag: ColumnType<string, string, never>;
+  /** Het volgnummer van het feit. */
+  feit: ColumnType<number, number, never>;
+  /** Vrije tekst over een inwoner. Nooit loggen (R-072). */
+  toelichting: ColumnType<string, string, never>;
+  /** Intern ID van de inkomensconsulent. */
+  actor: ColumnType<string, string, never>;
+  tijdstip: ColumnType<Date, string, never>;
+}
+
+/** De consulent sloot het dossier (migratie 0109, R-071). Een dossier dat weer open ging, sluit met een eigen rij. */
+export interface InkomenssluitingTabel {
+  aanvraag: ColumnType<string, string, never>;
+  volgnummer: ColumnType<number, number, never>;
+  /** Het laatste feit bij het sluiten. */
+  feit: ColumnType<number, number, never>;
+  /** Het kenmerk van de laatste betaalopdracht bij het sluiten; null als er niets te betalen was. */
+  betaling: ColumnType<string | null, string | null, never>;
+  /** Intern ID van de inkomensconsulent. */
+  actor: ColumnType<string, string, never>;
+  tijdstip: ColumnType<Date, string, never>;
+}
+
+/** De dossiers die nu dicht zijn (migratie 0109): er kwam na de laatste sluiting niets bij. Een view. */
+export interface GeslotenInkomensdossierView {
+  aanvraag: ColumnType<string, never, never>;
+  gesloten_op: ColumnType<Date, never, never>;
+}
+
 /** Waar de consulent om vroeg (migratie 0095, R-063); hoogstens één per aanvraag. */
 export interface InkomensaanvullingTabel {
   aanvraag: ColumnType<string, string, never>;
@@ -781,15 +821,17 @@ export interface InkomensbesluitconceptTabel {
   /** Welk besluit in de reeks bij de aanvraag (ADR-0047). */
   volgnummer: ColumnType<number, number, never>;
   versie: ColumnType<number, number, never>;
-  /** toekenning | afwijzing | niet behandelen */
+  /** toekenning | afwijzing | niet behandelen, en vanaf nummer 2: terugvordering | afzien van terugvordering */
   soort: ColumnType<string, string, never>;
-  /** In centen; alleen bij een toekenning. */
+  /** In centen; alleen bij een toekenning of een terugvordering. */
   bedrag: ColumnType<number | null, number | null, never>;
   /** Alleen bij een afwijzing: kosten | noodzaak | omstandigheden | te laat | draagkracht | drempelbedrag */
   grond: ColumnType<string | null, string | null, never>;
   /** Alleen bij niet behandelen: de gevraagde stukken die er niet zijn. */
   stukken: ColumnType<string[] | null, string[] | null | undefined, never>;
-  /** De versie van de beoordeling; null als er nog niets was beoordeeld, en dat kan alleen bij niet behandelen. */
+  /** Vanaf nummer 2: het meeste dat toen terug te vorderen was, in centen (R-070). */
+  hoogstens: ColumnType<number | null, number | null | undefined, never>;
+  /** De versie van de beoordeling; null bij niet behandelen als er nog niets was beoordeeld, en altijd vanaf nummer 2. */
   beoordeling: ColumnType<number | null, number | null, never>;
   /** Het volgnummer van de berekening; null als er niets te rekenen was. */
   berekening: ColumnType<number | null, number | null, never>;
@@ -1490,12 +1532,14 @@ export interface BewaarcategorieTabel {
   /** Het nummer uit het selectiebesluit, zoals 8.1.1 (B-052). */
   nummer: string;
   omschrijving: string;
-  bewaartermijn_jaren: number;
+  /** In jaren of in weken, nooit allebei (migratie 0110). */
+  bewaartermijn_jaren: number | null;
+  bewaartermijn_weken: Generated<number | null>;
   /** De bron waaruit de bewaartermijn volgt, zoals "Wmo 2015 art. 5.3.4". */
   grondslag: string;
-  /** verstrekt: het resultaat van de zaak waarbij de categorie hoort; hoogstens één categorie per domein en resultaat. */
+  /** Het resultaat van de zaak waarbij de categorie hoort: `verstrekt`, en bij Inkomen ook `afgewezen` en `afgebroken`. Hoogstens één categorie per domein en resultaat. */
   resultaat: string;
-  /** wmo of jeugd (migratie 0053). */
+  /** wmo, jeugd of inkomen (migraties 0053 en 0110). */
   domein: Generated<string>;
 }
 

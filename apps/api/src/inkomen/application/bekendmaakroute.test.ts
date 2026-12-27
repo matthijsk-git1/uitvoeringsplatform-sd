@@ -9,7 +9,7 @@ import { centen } from '../domain/centen.js';
 import type { VastgelegdFeit } from '../domain/inkomensfeit.js';
 import { InkomensaanvraagNietGevonden } from './aanvrager.js';
 import { BijstandAanvullen } from './bijstand-aanvullen.js';
-import { InkomensinvoerGeweigerd, InkomensstandPastNiet } from './bijstand-beoordelen.js';
+import { InkomensinvoerGeweigerd, InkomensstandPastNiet } from './inkomensfouten.js';
 import { BijstandBerekenen } from './bijstand-berekenen.js';
 import { BijstandInstemmen, InstemmenPastNiet } from './bijstand-instemmen.js';
 import { BijstandsbesluitVersturen } from './bijstandsbesluit-versturen.js';

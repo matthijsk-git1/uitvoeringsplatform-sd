@@ -4,18 +4,17 @@ import { HuidigeGebruiker, Rollen, ToegangInUseCase } from '../../../authenticat
 import type { Gebruiker } from '../../../authenticatie/token-controle.js';
 import { alsBijlage, type DownloadAntwoord } from '../../../documentinhoud/adapters/http/bijlage.js';
 import { kalenderdatum } from '../../../kalender/domain/kalenderdatum.js';
-import { BijstandAanvullen, type AanvullingVoorDeConsulent } from '../../application/bijstand-aanvullen.js';
-import { BijstandBeoordelen, type BeoordelingVoorDeConsulent } from '../../application/bijstand-beoordelen.js';
+import { BijstandAanvullen } from '../../application/bijstand-aanvullen.js';
+import type { AanvullingVoorDeConsulent } from '../../application/aanvulling-lezen.js';
+import { BijstandBeoordelen } from '../../application/bijstand-beoordelen.js';
+import type { BeoordelingVoorDeConsulent } from '../../application/beoordeling-lezen.js';
 import {
   BijstandBerekenen,
   type BerekeningVoorDeConsulent,
   type Proefberekening,
 } from '../../application/bijstand-berekenen.js';
-import {
-  BijstandBehandelen,
-  type BijstandswerkRegel,
-  type BijstandszaakVoorDeConsulent,
-} from '../../application/bijstand-behandelen.js';
+import { BijstandBehandelen, type BijstandszaakVoorDeConsulent } from '../../application/bijstand-behandelen.js';
+import type { BijstandswerkRegel } from '../../application/voortgang.js';
 import {
   type BesluitVoorDeConsulent,
   BijstandsbesluitVoorbereiden,

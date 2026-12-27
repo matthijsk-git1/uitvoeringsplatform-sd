@@ -16,7 +16,7 @@ import {
   DraagkrachtVeranderd,
   InkomensinvoerGeweigerd,
   InkomensstandPastNiet,
-} from '../../application/bijstand-beoordelen.js';
+} from '../../application/inkomensfouten.js';
 import { InstemmenPastNiet } from '../../application/bijstand-instemmen.js';
 import { InkomensdossierNietTeSluiten } from '../../application/dossier-sluiten.js';
 import { InkomensbesluitOnvolledig } from '../../application/bijstandsbesluit-voorbereiden.js';

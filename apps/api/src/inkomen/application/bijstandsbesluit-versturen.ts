@@ -6,7 +6,7 @@ import { toetsVerzenddag } from '../../kalender/domain/verzenddag.js';
 import { maakBekend } from '../domain/bekendmaking.js';
 import { InkomensaanvraagNietGevonden } from './aanvrager.js';
 import { BETALING, zetBetalingKlaar } from './bijstand-betalen.js';
-import { InkomensinvoerGeweigerd, InkomensstandPastNiet } from './bijstand-beoordelen.js';
+import { InkomensinvoerGeweigerd, InkomensstandPastNiet } from './inkomensfouten.js';
 import { type BesluitVoorDeConsulent, toonBesluit } from './bijstandsbesluit-voorbereiden.js';
 import { BEOORDELEN, type EigenAanvraag, eigenAanvraag, werkOnderLock } from './eigen-aanvraag.js';
 import { BESLUIT, EERSTE_BESLUIT } from './inkomensbesluitstukken.js';

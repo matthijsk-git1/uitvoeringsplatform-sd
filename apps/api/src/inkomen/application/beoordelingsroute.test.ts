@@ -5,14 +5,9 @@ import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { type Beoordeling, LEGE_BEOORDELING } from '../domain/beoordeling.js';
 import { centen } from '../domain/centen.js';
 import { InkomensaanvraagNietGevonden } from './aanvrager.js';
-import {
-  BEOORDELING_VELDEN,
-  BijstandBeoordelen,
-  InkomensinvoerGeweigerd,
-  InkomensstandPastNiet,
-  type NieuwFeit,
-  type NieuwRaadsbesluit,
-} from './bijstand-beoordelen.js';
+import { BEOORDELING_VELDEN } from './beoordeling-lezen.js';
+import { BijstandBeoordelen, type NieuwFeit, type NieuwRaadsbesluit } from './bijstand-beoordelen.js';
+import { InkomensinvoerGeweigerd, InkomensstandPastNiet } from './inkomensfouten.js';
 import { BijstandBehandelen } from './bijstand-behandelen.js';
 import { bijstandsaanvraag, GeheugenInkomenswerk } from './geheugen-inkomenswerk.testhulp.js';
 import type { Inkomensmedewerker } from './inkomensmedewerker.js';

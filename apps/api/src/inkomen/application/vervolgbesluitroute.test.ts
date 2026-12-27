@@ -6,7 +6,7 @@ import type { Systeemstand } from '../domain/betaling.js';
 import { centen } from '../domain/centen.js';
 import { InkomensaanvraagNietGevonden } from './aanvrager.js';
 import { BijstandBehandelen } from './bijstand-behandelen.js';
-import { InkomensinvoerGeweigerd, InkomensstandPastNiet } from './bijstand-beoordelen.js';
+import { InkomensinvoerGeweigerd, InkomensstandPastNiet } from './inkomensfouten.js';
 import { InkomensbesluitOnvolledig } from './bijstandsbesluit-voorbereiden.js';
 import { BijstandsbesluitVersturen } from './bijstandsbesluit-versturen.js';
 import type { GeheugenInkomenswerk } from './geheugen-inkomenswerk.testhulp.js';

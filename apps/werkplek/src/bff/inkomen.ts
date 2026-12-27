@@ -7,7 +7,7 @@ import { zaakverwijzingSchema } from './zaakverwijzing';
 import { haal } from '../sessie';
 
 // Bijzondere bijstand in de werkplek (R-063 en R-072 van inkomen, ADR-0050; de routes onder `/api/inkomen/`). De schema's volgen precies de vaste
-// velden van de API (`BIJSTANDSWERK_VELDEN` en `BIJSTANDSZAAK_VELDEN` in apps/api/src/inkomen/application/bijstand-behandelen.ts,
+// velden van de API (`BIJSTANDSWERK_VELDEN` en `BIJSTANDSZAAK_VELDEN` in apps/api/src/inkomen/application/voortgang.ts en bijstand-behandelen.ts,
 // `INKOMENSTEAM_VELDEN` in inkomenswerk-verdelen.ts). `strict`: komt er in de API een veld bij, dan faalt het scherm hardop. Alle bedragen zijn hele
 // centen. De werkplek rekent niets uit.
 

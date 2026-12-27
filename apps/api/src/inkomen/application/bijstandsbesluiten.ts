@@ -14,11 +14,11 @@ import {
   type BijstandszaakVoorDeConsulent,
   type DocumentBijDeAanvraag,
   haalInhoud,
-  inwonerVan,
   toonDocument,
 } from './bijstand-behandelen.js';
-import { DraagkrachtVeranderd, InkomensinvoerGeweigerd, InkomensstandPastNiet } from './bijstand-beoordelen.js';
-import { type Vervolgfeit, vervolgfeiten } from './bijstand-vervolgen.js';
+import { inwonerVan } from './voortgang.js';
+import { DraagkrachtVeranderd, InkomensinvoerGeweigerd, InkomensstandPastNiet } from './inkomensfouten.js';
+import { type Vervolgfeit, vervolgfeiten } from './vervolg-lezen.js';
 import { DRAAGKRACHT } from './bijstand-berekenen.js';
 import { BETALING, zetBetalingKlaar } from './bijstand-betalen.js';
 import { type Werkuitkomst, werkOnderLock } from './eigen-aanvraag.js';

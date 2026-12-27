@@ -20,12 +20,8 @@ import { InkomensaanvraagNietGevonden } from './application/aanvrager.js';
 import { BijstandAanvullen } from './application/bijstand-aanvullen.js';
 import { BijstandBehandelen } from './application/bijstand-behandelen.js';
 import { BijstandBerekenen } from './application/bijstand-berekenen.js';
-import {
-  BijstandBeoordelen,
-  DraagkrachtVeranderd,
-  InkomensinvoerGeweigerd,
-  InkomensstandPastNiet,
-} from './application/bijstand-beoordelen.js';
+import { BijstandBeoordelen } from './application/bijstand-beoordelen.js';
+import { DraagkrachtVeranderd, InkomensinvoerGeweigerd, InkomensstandPastNiet } from './application/inkomensfouten.js';
 import { BijstandBetalen } from './application/bijstand-betalen.js';
 import { BijstandVervolgen, type NieuwVervolg } from './application/bijstand-vervolgen.js';
 import { BijstandInstemmen, InstemmenPastNiet } from './application/bijstand-instemmen.js';

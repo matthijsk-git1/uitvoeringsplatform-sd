@@ -6,7 +6,7 @@ import { LEGE_BEOORDELING } from '../domain/beoordeling.js';
 import { centen } from '../domain/centen.js';
 import { GEEN_KEUZES } from '../domain/inkomensbesluit.js';
 import type { VastgelegdFeit } from '../domain/inkomensfeit.js';
-import { DraagkrachtVeranderd } from './bijstand-beoordelen.js';
+import { DraagkrachtVeranderd } from './inkomensfouten.js';
 import { BijstandBerekenen, type VastTeLeggen } from './bijstand-berekenen.js';
 import { BijstandsbesluitVoorbereiden } from './bijstandsbesluit-voorbereiden.js';
 import { Bijstandsbesluiten } from './bijstandsbesluiten.js';

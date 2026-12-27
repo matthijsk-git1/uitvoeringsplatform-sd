@@ -19,8 +19,8 @@ import {
   voorstelUit,
 } from '../domain/inkomensbesluit.js';
 import { feitenVoorDeBeoordeling } from '../domain/inkomensfeit.js';
-import { leesBeoordeling } from './bijstand-beoordelen.js';
-import { leesBerekening } from './bijstand-berekenen.js';
+import { leesBeoordeling } from './beoordeling-lezen.js';
+import { leesBerekening } from './berekening-lezen.js';
 import type { Inkomensaanvraag } from './inkomensopslag.js';
 import type { Besluitconcept, Besluitstukken, Inkomenswerkopslag, Onderbouwing } from './inkomenswerkopslag.js';
 

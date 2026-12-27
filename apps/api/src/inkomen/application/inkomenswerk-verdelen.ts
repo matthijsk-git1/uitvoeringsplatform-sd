@@ -9,7 +9,7 @@ import { type LopendeTermijn, termijnNu } from '../domain/termijnstatus.js';
 import { type Inkomensstand, opBeslisdatum, standVan, toetsToewijzing, type Toewijsfout } from '../domain/toewijzen.js';
 import { type WachtOp, wachtOp } from '../domain/wacht-op.js';
 import { InkomensaanvraagNietGevonden } from './aanvrager.js';
-import { type BijstandswerkRegel, voortgangVan } from './bijstand-behandelen.js';
+import { type BijstandswerkRegel, voortgangVan } from './voortgang.js';
 import { werkOnderLock } from './eigen-aanvraag.js';
 import { auditregelVanMedewerker, GeenInkomensrol, heeftDoel, type Inkomensmedewerker } from './inkomensmedewerker.js';
 import type { AanvraagMetToewijzing, Inkomenswerktransacties } from './inkomenswerkopslag.js';

@@ -18,8 +18,9 @@ import {
   ontbreektInBesluit,
   type VastgesteldBesluit,
 } from '../domain/inkomensbesluit.js';
-import { inwonerVan } from './bijstand-behandelen.js';
-import { InkomensinvoerGeweigerd, InkomensstandPastNiet, vergrendelOpgepakte } from './bijstand-beoordelen.js';
+import { inwonerVan } from './voortgang.js';
+import { InkomensinvoerGeweigerd, InkomensstandPastNiet } from './inkomensfouten.js';
+import { vergrendelOpgepakte } from './bijstand-beoordelen.js';
 import { BEOORDELEN, type EigenAanvraag, leesBijEigenAanvraag, werkOnderLock } from './eigen-aanvraag.js';
 import {
   BESLUIT,

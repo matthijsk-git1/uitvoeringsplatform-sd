@@ -7,7 +7,7 @@ import type { Besluitkern } from '../domain/inkomensbesluit.js';
 import { leesRekeningnummer } from '../domain/rekeningnummer.js';
 import { InkomensaanvraagNietGevonden } from './aanvrager.js';
 import { BETALING_VELDEN, BijstandBetalen, zetBetalingKlaar } from './bijstand-betalen.js';
-import { InkomensinvoerGeweigerd, InkomensstandPastNiet } from './bijstand-beoordelen.js';
+import { InkomensinvoerGeweigerd, InkomensstandPastNiet } from './inkomensfouten.js';
 import { bijstandsaanvraag, GeheugenInkomenswerk, REKENING_VAN_NORA } from './geheugen-inkomenswerk.testhulp.js';
 import { GeenInkomensrol, type Inkomensmedewerker } from './inkomensmedewerker.js';
 

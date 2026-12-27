@@ -14,8 +14,8 @@ import {
 } from '../domain/inkomensbesluit.js';
 import type { Vervolg } from '../domain/vervolg.js';
 import { type Vervolgbelet, vervolgbesluitfout, type Vervolgkeuze, vervolgkern } from '../domain/vervolgbesluit.js';
-import { inwonerVan } from './bijstand-behandelen.js';
-import { InkomensinvoerGeweigerd, InkomensstandPastNiet } from './bijstand-beoordelen.js';
+import { inwonerVan } from './voortgang.js';
+import { InkomensinvoerGeweigerd, InkomensstandPastNiet } from './inkomensfouten.js';
 import { vergrendelToegekende } from './bijstand-vervolgen.js';
 import { InkomensbesluitOnvolledig } from './bijstandsbesluit-voorbereiden.js';
 import { BEOORDELEN, type EigenAanvraag, leesBijEigenAanvraag, werkOnderLock } from './eigen-aanvraag.js';

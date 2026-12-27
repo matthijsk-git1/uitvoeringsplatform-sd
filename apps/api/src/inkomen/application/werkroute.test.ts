@@ -4,7 +4,8 @@ import { GeheugenInhoudsopslag } from '../../documentinhoud/application/geheugen
 import { parseGemeente } from '../../gemeente/gemeente.js';
 import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { InkomensaanvraagNietGevonden } from './aanvrager.js';
-import { BIJSTANDSWERK_VELDEN, BIJSTANDSZAAK_VELDEN, BijstandBehandelen } from './bijstand-behandelen.js';
+import { BIJSTANDSWERK_VELDEN } from './voortgang.js';
+import { BIJSTANDSZAAK_VELDEN, BijstandBehandelen } from './bijstand-behandelen.js';
 import { bijstandsaanvraag, FEITEN_VAN_NORA, GeheugenInkomenswerk } from './geheugen-inkomenswerk.testhulp.js';
 import { GeenInkomensrol, type Inkomensmedewerker } from './inkomensmedewerker.js';
 import {

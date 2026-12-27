@@ -1,15 +1,10 @@
 import type { AuditRegel } from '../../audit/audittrail.js';
 import { dagInNederland } from '../../kalender/domain/dag-in-nederland.js';
 import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
-import { berekeningsfout, type Bijstandsberekening, isGelijk } from '../domain/bijstandsberekening.js';
-import { isZelfdeLopende } from '../domain/draagkrachtperiode.js';
+import { berekeningsfout, type Bijstandsberekening } from '../domain/bijstandsberekening.js';
 import type { Centen } from '../domain/centen.js';
-import {
-  InkomensinvoerGeweigerd,
-  InkomensstandPastNiet,
-  leesBeoordeling,
-  vergrendelOpgepakte,
-} from './bijstand-beoordelen.js';
+import { leesBerekening, rekenNu } from './berekening-lezen.js';
+import { vergrendelOpgepakte } from './bijstand-beoordelen.js';
 import {
   BEOORDELEN,
   type EigenAanvraag,
@@ -17,10 +12,10 @@ import {
   leesBijEigenAanvraag,
   werkOnderLock,
 } from './eigen-aanvraag.js';
+import { InkomensinvoerGeweigerd, InkomensstandPastNiet } from './inkomensfouten.js';
 import { auditregelVanMedewerker, type Inkomensmedewerker } from './inkomensmedewerker.js';
-import type { BewaardeBerekening, Inkomenswerkopslag, Inkomenswerktransacties } from './inkomenswerkopslag.js';
-import type { Inkomensaanvraag } from './inkomensopslag.js';
-import { type NietTeBerekenen, type Opgave, rekenMetFeiten, type Rekenpoging } from './rekeninvoer.js';
+import type { Inkomenswerkopslag, Inkomenswerktransacties } from './inkomenswerkopslag.js';
+import type { NietTeBerekenen, Opgave } from './rekeninvoer.js';
 
 // R-065 tot en met R-067 Rekenen (docs/context/inkomen/regels.md; ADR-0048). De consulent van de aanvraag rekent op proef zo vaak hij wil, en legt vast wat
 // hij wil aanbieden. Een vastgelegde berekening verandert nooit; opnieuw vastleggen is een volgende. Het is een voorstel: er verbruikt pas iets als een
@@ -184,56 +179,4 @@ export class BijstandBerekenen {
   #regel(consulent: Inkomensmedewerker, handeling: string, object: string): AuditRegel {
     return auditregelVanMedewerker(consulent, handeling, object, BEOORDELEN, BEREKENING);
   }
-}
-
-/** Rekent met wat er nu ligt. Alleen als elke vraag van R-063 met ja is beantwoord: anders is er niets te berekenen. */
-async function rekenNu(
-  opslag: Inkomenswerkopslag,
-  aanvraag: Inkomensaanvraag,
-  { andereKosten, eerdereKosten, verlaging }: Opgave,
-  vandaag: Kalenderdatum,
-): Promise<Rekenpoging | InkomensstandPastNiet> {
-  const { buitenDeRoute, uitkomst } = await leesBeoordeling(opslag, aanvraag, vandaag);
-  if (buitenDeRoute.length > 0) return new InkomensstandPastNiet('buiten de route');
-  if (uitkomst?.uitkomst !== 'rekenen') return new InkomensstandPastNiet('beoordeling niet klaar');
-  return rekenMetFeiten(
-    aanvraag,
-    await opslag.feiten(aanvraag.id),
-    await opslag.parameters(),
-    await opslag.draagkrachtperioden(aanvraag.persoon),
-    { andereKosten, eerdereKosten, verlaging },
-    vandaag,
-  );
-}
-
-export interface GelezenBerekening extends BewaardeBerekening {
-  readonly verouderd: boolean;
-  /** Zie `BerekeningVoorDeConsulent`. */
-  readonly draagkrachtNu: Centen | null;
-}
-
-/** De laatste vastgelegde berekening, en of wie nu rekent iets anders krijgt. Ook het besluit rust hierop (R-068). */
-export async function leesBerekening(
-  opslag: Inkomenswerkopslag,
-  aanvraag: Inkomensaanvraag,
-  vandaag: Kalenderdatum,
-): Promise<GelezenBerekening | undefined> {
-  const laatste = await opslag.laatsteBerekening(aanvraag.id);
-  if (laatste === undefined) return undefined;
-  // Een besluit staat vast, en verbruikte zelf draagkracht: opnieuw rekenen zegt dan niets meer. Wat er na het besluit verandert: `bijstand-vervolgen.ts`.
-  if ((await opslag.feitBijBesluit(aanvraag.id)) !== undefined)
-    return { ...laatste, verouderd: false, draagkrachtNu: null };
-  const nu = await rekenNu(opslag, aanvraag, laatste.berekening.invoer, vandaag);
-  const kloptNog =
-    !(nu instanceof Error) &&
-    nu.soort === 'berekend' &&
-    nu.feiten.join() === laatste.feiten.join() &&
-    isGelijk(nu.berekening, laatste.berekening);
-  const draagkrachtNu =
-    !(nu instanceof Error) &&
-    nu.soort === 'berekend' &&
-    !isZelfdeLopende(nu.berekening.lopend, laatste.berekening.lopend)
-      ? nu.berekening.draagkrachtNogOver
-      : null;
-  return { ...laatste, verouderd: !kloptNog, draagkrachtNu };
 }

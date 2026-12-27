@@ -202,6 +202,8 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     Ze verandert nooit meer. Opnieuw uitvoeren geeft hetzelfde bedrag, ook als er intussen nieuwe parameters zijn.
   - De consulent rekent pas als elke vraag van R-063 met ja is beantwoord. Hij rekent zo vaak op proef als hij wil; dat legt niets vast. Vastleggen kan alleen met het bedrag dat hij op het scherm zag [P].
   - Verandert daarna een feit, een antwoord of een parameter, dan blijft de vastgelegde berekening staan en toont het systeem dat ze verouderd is. Ook als het bedrag gelijk zou blijven [P].
+  - Een andere toelichting bij hetzelfde antwoord maakt de berekening niet verouderd: er is mee gerekend dat elk antwoord ja is, niet met de tekst. Gaat een antwoord naar nee en daarna terug naar ja, dan
+    klopt de berekening weer [P]. Elke versie van de beoordeling blijft bewaard.
   - Bij elk bedrag dat de consulent zelf opgeeft (ander verbruik, R-065; eerdere kosten, R-066) staat waar het uit blijkt [P].
   - De inwoner ziet de stappen in gewone taal bij het besluit.
 - Concept-cases: V-I1 tot en met V-I7, V-I17, V-I22.

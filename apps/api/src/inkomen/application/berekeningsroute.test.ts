@@ -128,6 +128,21 @@ describe('rekenen (R-065 tot en met R-067)', () => {
     expect((await rekenen.inzien(IVO, 'IA-1')).verouderd).toBe(true);
   });
 
+  it('een andere toelichting bij dezelfde antwoorden maakt haar niet verouderd, ook niet na een nee ertussen', async () => {
+    await rekenen.legVast(IVO, 'IA-1', vast());
+    const versie = (versie: number, beoordeling: Beoordeling) => {
+      opslag.beoordelingen = [
+        ...opslag.beoordelingen,
+        { aanvraag: 'IA-1', versie, beoordeling, tijdstip: NU, actor: 'u-ivo' },
+      ];
+    };
+
+    versie(2, { ...ALLES_JA, noodzaak: { antwoord: 'nee', toelichting: 'Synthetisch: niet nodig.' } });
+    expect((await rekenen.inzien(IVO, 'IA-1')).verouderd).toBe(true);
+    versie(3, { ...ALLES_JA, noodzaak: { antwoord: 'ja', toelichting: 'Synthetisch: toch nodig.' } });
+    expect((await rekenen.inzien(IVO, 'IA-1')).verouderd).toBe(false);
+  });
+
   it('andere kosten gaan van de draagkracht af, en elk bedrag heeft een herkomst', async () => {
     const andereKosten = [{ bedrag: centen(10_500), herkomst: 'Synthetische nota' }];
     const na = await rekenen.legVast(IVO, 'IA-1', vast({ andereKosten, bijstand: centen(15_496) }));

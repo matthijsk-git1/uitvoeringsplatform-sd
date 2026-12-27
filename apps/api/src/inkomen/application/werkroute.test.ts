@@ -4,7 +4,8 @@ import { GeheugenInhoudsopslag } from '../../documentinhoud/application/geheugen
 import { parseGemeente } from '../../gemeente/gemeente.js';
 import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { InkomensaanvraagNietGevonden } from './aanvrager.js';
-import { BIJSTANDSWERK_VELDEN, BIJSTANDSZAAK_VELDEN, BijstandBehandelen } from './bijstand-behandelen.js';
+import { BIJSTANDSWERK_VELDEN } from './voortgang.js';
+import { BIJSTANDSZAAK_VELDEN, BijstandBehandelen } from './bijstand-behandelen.js';
 import { bijstandsaanvraag, FEITEN_VAN_NORA, GeheugenInkomenswerk } from './geheugen-inkomenswerk.testhulp.js';
 import { GeenInkomensrol, type Inkomensmedewerker } from './inkomensmedewerker.js';
 import {
@@ -69,12 +70,14 @@ describe('toewijzen, zien en oppakken', () => {
       zaaknummer: '2027-000001',
       datumVanOntvangst: '2027-02-08',
       beslissing: { einddatum: '2027-04-05', uitleg: expect.stringContaining('acht weken'), staatStil: false },
+      termijn: { status: 'ruim', resterendeDagen: 42 },
       stand: 'toegewezen',
       buitenDeRoute: [],
       besluit: 'geen concept',
       rekeningnummerNodig: false,
       vervolgNodig: false,
       sluitenNodig: false,
+      wachtOp: 'consulent',
     };
     expect(await zaken.werkvoorraad(IVO)).toEqual([regel]);
     expect(await zaken.inzien(IVO, 'IA-1')).toEqual({
@@ -212,12 +215,14 @@ describe('wat de teamleider ziet (IN-I5)', () => {
     await geefAan('u-ivo');
     const vanaf = opslag.audit.length;
     const teams = await werk.teams(TESSA);
-    expect(teams.map((t) => [t.id, t.aanvragen.map((a) => [a.id, a.stand, a.consulent])])).toEqual([
+    expect(
+      teams.map((t) => [t.id, t.aanvragen.map((a) => [a.id, a.stand, a.consulent, a.wachtOp, a.termijn?.status])]),
+    ).toEqual([
       [
         'inkomen',
         [
-          ['IA-2', 'nog niet toegewezen', null],
-          ['IA-1', 'toegewezen', 'u-ivo'],
+          ['IA-2', 'nog niet toegewezen', null, 'teamleider', 'ruim'],
+          ['IA-1', 'toegewezen', 'u-ivo', 'consulent', 'ruim'],
         ],
       ],
     ]);

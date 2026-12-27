@@ -15,13 +15,15 @@ import {
   type Rekenopgave,
   rekenOpProef,
 } from './bff/bijstandsbeoordeling';
+import { bijstandsaanvraagscherm } from './bff/inkomen';
 import { Berekeningsstappen } from './Berekeningsstappen';
 import { type Bericht, useBijstandshandeling } from './Bijstandhandeling';
 import { useFocusNa } from './focus-na';
 import { Bedragveld, GEEN_BEDRAG } from './Invoervelden';
 import { datum, tijdstip } from './opmaak';
-import { Schermkop } from './Schermkop';
+import { Schrijfindeling } from './Schrijfscherm';
 import { useWaarschuwBijVertrek } from './useWaarschuwBijVertrek';
+import { BijstandZaakkop } from './Zaakkop';
 import './zaak.css';
 import './bijstand.css';
 
@@ -57,10 +59,7 @@ export function BijstandberekeningScherm({ id }: { id: string }) {
   const bij = stand.soort === 'gevonden' ? stand.bij : undefined;
   return (
     <div className="zaak bijstand">
-      <Link href={`/bijstand/aanvragen/${encodeURIComponent(id)}`}>Terug naar de aanvraag</Link>
-      <div className="zaak__kop">
-        <Schermkop titel="Berekening" bij="bij aanvraag" zaaknummer={bij?.zaaknummer} />
-      </div>
+      <BijstandZaakkop id={id} deel="Berekening" geenToegang={stand.soort === 'niet gevonden'} zaak={bij} />
       <div role="status" id={STATUS_ID} tabIndex={-1}>
         {bericht && <Mededeling soort={bericht.soort}>{bericht.tekst}</Mededeling>}
       </div>
@@ -76,23 +75,18 @@ export function BijstandberekeningScherm({ id }: { id: string }) {
         </Mededeling>
       )}
       {bij && (
-        <div className="zaak__overzicht">
-          <div className="zaak__kolom">
-            <Rekenen
-              // Na het vastleggen begint het formulier opnieuw, met wat er nu vastligt.
-              key={bij.volgnummer}
-              bij={bij}
-              onVastgelegd={(nieuw) => {
-                zetStand({ soort: 'gevonden', bij: nieuw });
-                zetBericht({ soort: 'info', tekst: `De berekening is vastgelegd als nummer ${nieuw.volgnummer}.` });
-                focusNa(STATUS_ID);
-              }}
-            />
-          </div>
-          <div className="zaak__kolom">
-            <Vastgelegd bij={bij} />
-          </div>
-        </div>
+        <Schrijfindeling ernaast={<Vastgelegd bij={bij} />}>
+          <Rekenen
+            // Na het vastleggen begint het formulier opnieuw, met wat er nu vastligt.
+            key={bij.volgnummer}
+            bij={bij}
+            onVastgelegd={(nieuw) => {
+              zetStand({ soort: 'gevonden', bij: nieuw });
+              zetBericht({ soort: 'info', tekst: `De berekening is vastgelegd als nummer ${nieuw.volgnummer}.` });
+              focusNa(STATUS_ID);
+            }}
+          />
+        </Schrijfindeling>
       )}
     </div>
   );
@@ -128,8 +122,7 @@ function Vastgelegd({
               <ul>
                 {eerderVerbruik.map(({ aanvraag, zaaknummer, bedrag, herkomst }, i) => (
                   <li key={i}>
-                    {toonBedrag(bedrag)} bij{' '}
-                    <Link href={`/bijstand/aanvragen/${encodeURIComponent(aanvraag)}`}>aanvraag {zaaknummer}</Link>
+                    {toonBedrag(bedrag)} bij <Link href={bijstandsaanvraagscherm(aanvraag)}>aanvraag {zaaknummer}</Link>
                     {herkomst !== null && `: ${herkomst}`}
                   </li>
                 ))}

@@ -26,7 +26,7 @@ import { InkomenswerkOpslag } from './adapters/database/inkomenswerk-opslag.js';
 import { NagebootstFinancieelSysteem } from './adapters/financieel/nagebootst-financieel-systeem.js';
 import { Betaler } from './application/betaler.js';
 import { BetalenHervatten } from './application/betalen-hervatten.js';
-import { InkomensinvoerGeweigerd, InkomensstandPastNiet } from './application/bijstand-beoordelen.js';
+import { InkomensinvoerGeweigerd, InkomensstandPastNiet } from './application/inkomensfouten.js';
 import { BijstandBetalen } from './application/bijstand-betalen.js';
 import type { Inkomensmedewerker } from './application/inkomensmedewerker.js';
 import { RekeningnummerWijzigen } from './application/rekeningnummer-wijzigen.js';

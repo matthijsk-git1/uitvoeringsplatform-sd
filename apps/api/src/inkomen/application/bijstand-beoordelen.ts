@@ -1,53 +1,24 @@
 import type { AuditRegel } from '../../audit/audittrail.js';
 import { dagInNederland } from '../../kalender/domain/dag-in-nederland.js';
 import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
-import type { Verzenddagfout } from '../../kalender/domain/verzenddag.js';
-import {
-  type Beoordeling,
-  beoordelingsfout,
-  type Beoordelingsfout,
-  type Beoordelingsuitkomst,
-  LEGE_BEOORDELING,
-  uitkomstVan,
-} from '../domain/beoordeling.js';
-import type { Aanvulfout } from '../domain/aanvulling.js';
-import type { Berekeningsfout } from '../domain/bijstandsberekening.js';
-import type { Besluitfout, Voorstelreden } from '../domain/inkomensbesluit.js';
-import { type Centen, centen } from '../domain/centen.js';
-import {
-  type Feitfout,
-  feitfout,
-  feitenVoorDeBeoordeling,
-  type Feitwaarde,
-  type Inkomensfeit,
-  type VastgelegdFeit,
-} from '../domain/inkomensfeit.js';
-import { isOpTijd, type OpTijd } from '../domain/op-tijd.js';
-import { parameterVoor } from '../domain/parameters.js';
-import {
-  kostenOntstaanOp,
-  nieuwBesluitTotEnMet,
-  type Raadsbesluit,
-  raadsbesluitfout,
-  type Raadsbesluitfout,
-  type Raadsbesluitsignaal,
-  signalenBij,
-} from '../domain/raadsbesluit.js';
-import { buitenDeRouteNu, type RedenBuitenDeRoute } from '../domain/route.js';
-import type { Vervolgbelet, Vervolgbesluitfout } from '../domain/vervolgbesluit.js';
+import { type Beoordeling, beoordelingsfout } from '../domain/beoordeling.js';
+import type { Centen } from '../domain/centen.js';
+import { feitfout, type Feitwaarde } from '../domain/inkomensfeit.js';
+import { kostenOntstaanOp, type Raadsbesluit, raadsbesluitfout } from '../domain/raadsbesluit.js';
 import { InkomensaanvraagNietGevonden } from './aanvrager.js';
+import { type BeoordelingVoorDeConsulent, grensUit, hoogste, leesBeoordeling } from './beoordeling-lezen.js';
 import {
   BEOORDELEN,
   type EigenAanvraag,
   eigenAanvraag,
   leesBijEigenAanvraag,
-  type Werkuitkomst,
   werkOnderLock,
+  type Werkuitkomst,
 } from './eigen-aanvraag.js';
+import { InkomensinvoerGeweigerd, InkomensstandPastNiet, type Invoerreden } from './inkomensfouten.js';
 import { auditregelVanMedewerker, type Inkomensmedewerker } from './inkomensmedewerker.js';
-import type { NietTeBerekenen } from './rekeninvoer.js';
-import type { Inkomensaanvraag } from './inkomensopslag.js';
 import type { EerdereMelding, Inkomenswerkopslag, Inkomenswerktransacties, Vastgelegd } from './inkomenswerkopslag.js';
+import { bijstandszaakkopVan, type MetBijstandszaakkop } from './zaakkop.js';
 
 // R-060, R-063 en R-064 Beoordelen (docs/context/inkomen/regels.md): de consulent van de aanvraag beantwoordt de vragen in hun volgorde, neemt over wat in
 // het besluit van de Raad staat, en legt feiten vast met de dag waarop ze gelden en de dag waarop de gemeente ze hoorde (ADR-0047). Alles komt erbij:
@@ -59,149 +30,6 @@ export const BEOORDELING = 'inkomensbeoordeling';
 
 /** [P] Een grens tegen misbruik. */
 const MAX_REDEN = 500;
-
-export type Invoerreden =
-  | Feitfout
-  | Raadsbesluitfout
-  | Beoordelingsfout
-  | Berekeningsfout
-  | 'grens gewijzigd'
-  | 'geen vermogensgrens bekend'
-  | 'vermogen niet boven de grens'
-  | 'melding niet vóór de aanvraag'
-  | 'feit hoort bij het besluit'
-  | 'geen toelichting'
-  | 'geen reden'
-  | 'reden te lang'
-  | Aanvulfout
-  | Besluitfout
-  | Vervolgbesluitfout
-  | Verzenddagfout
-  | 'onvolledig'
-  | 'gemeente niet ingesteld'
-  | 'eigen zaak'
-  | 'stuk niet gevraagd'
-  | 'stuk is er al'
-  | 'ontvangen vóór de vraag'
-  | 'betaald vóór het besluit'
-  | 'rekeningnummer klopt niet'
-  | 'rekeningnummer niet veranderd'
-  | 'rekeningnummer al geweigerd';
-
-/** Een invoerfout van de consulent; er is niets opgeslagen. */
-export class InkomensinvoerGeweigerd extends Error {
-  constructor(readonly reden: Invoerreden) {
-    super(`Ongeldige invoer: ${reden}`);
-    this.name = 'InkomensinvoerGeweigerd';
-  }
-}
-
-export type Standreden =
-  | 'nog niet opgepakt'
-  | 'buiten de route'
-  | 'beoordeling veranderd'
-  | 'feiten veranderd'
-  | 'beoordeling niet klaar'
-  | 'berekening veranderd'
-  | 'uitkomst veranderd'
-  | 'aanvulling al gevraagd'
-  | 'besluit veranderd'
-  | 'onderbouwing veranderd'
-  | Voorstelreden
-  | 'inrichting veranderd'
-  | 'draagkracht veranderd'
-  | 'teruggestuurd'
-  | 'besluit vastgesteld'
-  | 'nog niet vastgesteld'
-  | 'al bekendgemaakt'
-  | 'besluit ontbreekt'
-  | 'niets af te handelen'
-  | 'eerst een besluit'
-  | Vervolgbelet
-  | 'rekeningnummer veranderd'
-  | 'al vrijgegeven'
-  | 'betaling loopt al'
-  | 'niets te vervangen'
-  | 'niet opnieuw aan te bieden'
-  | 'nog te vroeg om opnieuw aan te bieden'
-  | 'betaling niet af te handelen'
-  | 'betalen staat niet stil'
-  | 'betalingen niet bekend'
-  | 'betalingen nog koppelen'
-  | 'nog niet vergeleken'
-  | 'betalingen nog nagaan'
-  | 'niets na te gaan'
-  | 'zaaknummer onbekend'
-  | 'andere inwoner'
-  | 'eerst de oudere betaling'
-  | 'heeft al een betaling'
-  | 'er staat nog iets open'
-  | 'dossier al gesloten'
-  | NietTeBerekenen['soort'];
-
-/** De aanvraag is niet, of niet meer, zoals het verzoek aanneemt; er is niets opgeslagen. */
-export class InkomensstandPastNiet extends Error {
-  constructor(readonly reden: Standreden) {
-    super(`Past niet bij de stand van de aanvraag: ${reden}`);
-    this.name = 'InkomensstandPastNiet';
-  }
-}
-
-/** Een ander besluit verbruikte intussen draagkracht van deze inwoner. Alleen hoeveel er over is, nooit door welke aanvraag (R-072, V-I22). */
-export class DraagkrachtVeranderd extends InkomensstandPastNiet {
-  constructor(readonly draagkrachtNogOver: Centen) {
-    super('draagkracht veranderd');
-    this.name = 'DraagkrachtVeranderd';
-  }
-}
-
-export interface OvergenomenRaadsbesluit extends Raadsbesluit {
-  /** Het volgnummer van het feit met de eigen bijdrage. */
-  readonly volgnummer: number;
-  readonly eigenBijdrage: Centen;
-  readonly signalen: readonly Raadsbesluitsignaal[];
-  /** Daalde het inkomen of vermogen sterk, dan kan de inwoner tot en met deze dag de Raad om een nieuw besluit vragen (R-064). */
-  readonly nieuwBesluitTotEnMet: Kalenderdatum | null;
-}
-
-export interface BeoordelingVoorDeConsulent {
-  readonly aanvraag: string;
-  /** Het zaaknummer (R-051 van wmo-melding). */
-  readonly zaaknummer: string;
-  /** 0 als er nog niets is opgeslagen. */
-  readonly versie: number;
-  /** ISO-tijdstip, of null. */
-  readonly opgeslagenOp: string | null;
-  readonly antwoorden: Beoordeling;
-  /** Wat er uit de antwoorden volgt; null buiten de route, want daar beoordeelt het systeem niets. */
-  readonly uitkomst: Beoordelingsuitkomst | null;
-  readonly buitenDeRoute: readonly RedenBuitenDeRoute[];
-  /** Alle feiten op volgorde van vastleggen; `telt` als de beoordeling erop rust. */
-  readonly feiten: readonly (VastgelegdFeit & { readonly telt: boolean })[];
-  /** Null zolang de eigen bijdrage niet uit een besluit van de Raad is overgenomen. */
-  readonly raadsbesluit: OvergenomenRaadsbesluit | null;
-  /** Null zolang niet bekend is wanneer de kosten ontstonden. */
-  readonly opTijd: OpTijd | null;
-  readonly melding: EerdereMelding | null;
-  /** De grens die geldt voor deze aanvraag, voor een nieuw feit over het vermogen; null als ze er niet is. */
-  readonly vermogensgrens: Centen | null;
-}
-
-/** Vaste velden: een test bewaakt dat er geen veld bij komt. */
-export const BEOORDELING_VELDEN = [
-  'aanvraag',
-  'zaaknummer',
-  'versie',
-  'opgeslagenOp',
-  'antwoorden',
-  'uitkomst',
-  'buitenDeRoute',
-  'feiten',
-  'raadsbesluit',
-  'opTijd',
-  'melding',
-  'vermogensgrens',
-] as const satisfies readonly (keyof BeoordelingVoorDeConsulent)[];
 
 export interface Vastlegverzoek {
   /** Het hoogste volgnummer dat het scherm toonde: staat er intussen meer, dan is er niets opgeslagen. */
@@ -222,8 +50,6 @@ export interface NieuwRaadsbesluit extends Vastlegverzoek {
   readonly besluit: Raadsbesluit;
   readonly eigenBijdrage: Centen;
 }
-
-export const hoogste = (feiten: readonly Inkomensfeit[]): number => Math.max(0, ...feiten.map((f) => f.volgnummer));
 
 /** Neemt de lock, en geeft de aanvraag als ze van deze consulent is en hij haar oppakte. */
 export async function vergrendelOpgepakte(
@@ -273,6 +99,9 @@ export async function voegRaadsbesluitToe(
   return gedaan;
 }
 
+/** De beoordeling met de kop van de zaak: een nieuwe leefvorm verandert ook of de aanvraag in de route past. */
+export type BeoordelingMetKop = BeoordelingVoorDeConsulent & MetBijstandszaakkop;
+
 export class BijstandBeoordelen {
   constructor(
     private readonly transacties: Inkomenswerktransacties,
@@ -280,9 +109,9 @@ export class BijstandBeoordelen {
     private readonly nu: () => string,
   ) {}
 
-  inzien(consulent: Inkomensmedewerker, id: string): Promise<BeoordelingVoorDeConsulent> {
+  inzien(consulent: Inkomensmedewerker, id: string): Promise<BeoordelingMetKop> {
     return leesBijEigenAanvraag(this.transacties, consulent, id, async (opslag, aanvraag) => {
-      const gelezen = await leesBeoordeling(opslag, aanvraag, this.#vandaag());
+      const gelezen = await this.#toon(opslag, consulent, aanvraag);
       await opslag.schrijfAudit(auditregelVanMedewerker(consulent, 'raadplegen', id, BEOORDELEN, BEOORDELING));
       return gelezen;
     });
@@ -294,7 +123,7 @@ export class BijstandBeoordelen {
     id: string,
     gezien: number,
     antwoorden: Beoordeling,
-  ): Promise<BeoordelingVoorDeConsulent> {
+  ): Promise<BeoordelingMetKop> {
     return this.#werk(consulent, id, 'opslaan', BEOORDELING, async (opslag, aanvraag) => {
       const nu = await leesBeoordeling(opslag, aanvraag, this.#vandaag());
       if (nu.buitenDeRoute.length > 0) return new InkomensstandPastNiet('buiten de route');
@@ -306,7 +135,7 @@ export class BijstandBeoordelen {
     });
   }
 
-  legFeitVast(consulent: Inkomensmedewerker, id: string, feit: NieuwFeit): Promise<BeoordelingVoorDeConsulent> {
+  legFeitVast(consulent: Inkomensmedewerker, id: string, feit: NieuwFeit): Promise<BeoordelingMetKop> {
     return this.#werk(consulent, id, 'vastleggen', FEIT, async (opslag, aanvraag) => {
       if (feit.waarde.soort === 'vermogen') {
         const fout = vermogensfout(feit.waarde, await vermogensgrens(opslag, aanvraag));
@@ -320,11 +149,7 @@ export class BijstandBeoordelen {
   }
 
   /** De eigen bijdrage met wat er verder in het besluit van de Raad staat (R-060). Ze geldt vanaf de dag waarop de kosten ontstonden. */
-  legRaadsbesluitVast(
-    consulent: Inkomensmedewerker,
-    id: string,
-    nieuw: NieuwRaadsbesluit,
-  ): Promise<BeoordelingVoorDeConsulent> {
+  legRaadsbesluitVast(consulent: Inkomensmedewerker, id: string, nieuw: NieuwRaadsbesluit): Promise<BeoordelingMetKop> {
     return this.#werk(consulent, id, 'vastleggen', FEIT, async (opslag) => {
       const vanaf = kostenOntstaanOp(nieuw.besluit);
       return voegRaadsbesluitToe(opslag, this.#vastgelegd(consulent, id), nieuw, vanaf);
@@ -332,11 +157,7 @@ export class BijstandBeoordelen {
   }
 
   /** De inwoner meldde zich al vóór de aanvraag (R-060, V-I24). Een andere dag of reden is een nieuwe rij; dezelfde verandert niets. */
-  legMeldingVast(
-    consulent: Inkomensmedewerker,
-    id: string,
-    melding: EerdereMelding,
-  ): Promise<BeoordelingVoorDeConsulent> {
+  legMeldingVast(consulent: Inkomensmedewerker, id: string, melding: EerdereMelding): Promise<BeoordelingMetKop> {
     return this.#werk(consulent, id, 'vastleggen', MELDING, async (opslag, aanvraag) => {
       if (melding.gemeldOp >= aanvraag.datumVanOntvangst) {
         return new InkomensinvoerGeweigerd('melding niet vóór de aanvraag');
@@ -361,7 +182,7 @@ export class BijstandBeoordelen {
     handeling: string,
     objecttype: `inkomen${string}`,
     werk: (opslag: Inkomenswerkopslag, aanvraag: EigenAanvraag) => Promise<string | null | Error>,
-  ): Promise<BeoordelingVoorDeConsulent> {
+  ): Promise<BeoordelingMetKop> {
     const regel = (wat: string, object = id): AuditRegel =>
       auditregelVanMedewerker(consulent, wat, object, BEOORDELEN, objecttype);
     return werkOnderLock(
@@ -374,9 +195,21 @@ export class BijstandBeoordelen {
         const object = await werk(opslag, aanvraag);
         if (object instanceof Error) return { weigering: object };
         if (object !== null) await opslag.schrijfAudit(regel(handeling, object));
-        return { klaar: await leesBeoordeling(opslag, aanvraag, this.#vandaag()) };
+        return { klaar: await this.#toon(opslag, consulent, aanvraag) };
       },
     );
+  }
+
+  async #toon(
+    opslag: Inkomenswerkopslag,
+    { gemeente }: Inkomensmedewerker,
+    aanvraag: EigenAanvraag,
+  ): Promise<BeoordelingMetKop> {
+    const vandaag = this.#vandaag();
+    return {
+      ...(await leesBeoordeling(opslag, aanvraag, vandaag)),
+      zaakkop: await bijstandszaakkopVan(opslag, gemeente, aanvraag, vandaag),
+    };
   }
 
   #vandaag(): Kalenderdatum {
@@ -386,14 +219,6 @@ export class BijstandBeoordelen {
   #vastgelegd(consulent: Inkomensmedewerker, aanvraag: string) {
     return { aanvraag, actor: consulent.id, tijdstip: this.nu() };
   }
-}
-
-function grensUit(
-  parameters: Awaited<ReturnType<Inkomenswerkopslag['parameters']>>,
-  aanvraag: Pick<EigenAanvraag, 'datumVanOntvangst'>,
-): Centen | null {
-  const rij = parameterVoor(parameters, 'vermogensgrens alleenstaande', aanvraag.datumVanOntvangst);
-  return rij && centen(rij.waarde);
 }
 
 const vermogensgrens = async (opslag: Inkomenswerkopslag, aanvraag: EigenAanvraag): Promise<Centen | null> =>
@@ -407,63 +232,4 @@ function vermogensfout(
   if (grens === null) return 'geen vermogensgrens bekend';
   if (vermogen.getoondeGrens !== grens) return 'grens gewijzigd';
   return vermogen.bedrag !== null && vermogen.bedrag <= grens ? 'vermogen niet boven de grens' : null;
-}
-
-/** De beoordeling zoals ze nu is; ook de berekening rust hierop (R-067). */
-export async function leesBeoordeling(
-  opslag: Inkomenswerkopslag,
-  aanvraag: Inkomensaanvraag,
-  vandaag: Kalenderdatum,
-): Promise<BeoordelingVoorDeConsulent> {
-  const { id, datumVanOntvangst } = aanvraag;
-  // Wat de gemeente na het besluit hoorde, verandert de beoordeling niet meer waar het op rust (R-070).
-  const totEnMet = (await opslag.feitBijBesluit(id)) ?? Infinity;
-  const feiten = (await opslag.feiten(id)).filter((f) => f.volgnummer <= totEnMet);
-  const besluiten = await opslag.raadsbesluiten(id);
-  const melding = await opslag.melding(id);
-  const versie = await opslag.laatsteBeoordeling(id);
-  const parameters = await opslag.parameters();
-
-  const tellend = feitenVoorDeBeoordeling(feiten, datumVanOntvangst, vandaag);
-  const nummers = new Set(Object.values(tellend).map((f) => f?.volgnummer));
-  const bijdrage = tellend['eigen bijdrage'];
-  const besluit = bijdrage && besluiten.get(bijdrage.volgnummer);
-  const opTijd = besluit
-    ? isOpTijd({
-        kostenOntstaanOp: kostenOntstaanOp(besluit),
-        aangevraagdOp: datumVanOntvangst,
-        gemeldOp: melding?.gemeldOp ?? null,
-        termijnInMaanden: parameterVoor(parameters, 'aanvraagtermijn', datumVanOntvangst)?.waarde ?? null,
-      })
-    : null;
-  const buitenDeRoute = buitenDeRouteNu(aanvraag.buitenDeRoute, tellend.leefvorm?.leefvorm ?? null);
-  const antwoorden = versie?.beoordeling ?? LEGE_BEOORDELING;
-  return {
-    aanvraag: id,
-    zaaknummer: aanvraag.zaaknummer,
-    versie: versie?.versie ?? 0,
-    opgeslagenOp: versie?.tijdstip ?? null,
-    antwoorden,
-    uitkomst:
-      buitenDeRoute.length > 0
-        ? null
-        : uitkomstVan(antwoorden, {
-            eigenBijdrageBekend: bijdrage !== null,
-            teLaat: opTijd?.uitkomst === 'te laat',
-          }),
-    buitenDeRoute,
-    feiten: feiten.map((f) => ({ ...f, telt: nummers.has(f.volgnummer) })),
-    raadsbesluit: besluit
-      ? {
-          ...besluit,
-          volgnummer: bijdrage.volgnummer,
-          eigenBijdrage: bijdrage.bedrag,
-          signalen: signalenBij(besluit, bijdrage.bedrag),
-          nieuwBesluitTotEnMet: nieuwBesluitTotEnMet(besluit),
-        }
-      : null,
-    opTijd,
-    melding: melding ? { gemeldOp: melding.gemeldOp, reden: melding.reden } : null,
-    vermogensgrens: grensUit(parameters, aanvraag),
-  };
 }

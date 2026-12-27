@@ -8,7 +8,7 @@ import './eerst-nodig.css';
 
 export type Soort =
   /** Een volgende stap kan niet; `houdt` zegt welke. */
-  | { soort: 'houdt tegen'; houdt: 'het besluit' | 'de bekendmaking' | 'de toewijzing' }
+  | { soort: 'houdt tegen'; houdt: 'het besluit' | 'de bekendmaking' | 'de toewijzing' | 'de betaling' }
   /** Je kunt verder, maar moet dit weten. */
   | { soort: 'aandacht' }
   /** Goed om te weten; je hoeft niets te doen. */

@@ -4,8 +4,8 @@ import { betaalstandVan, isBetaald } from '../domain/betaling.js';
 import { type Besluittekst, isVervolgkern, type VastgesteldBesluit } from '../domain/inkomensbesluit.js';
 import type { Vervolg } from '../domain/vervolg.js';
 import { schrijfVervolgbesluit, type Vervolgbelet } from '../domain/vervolgbesluit.js';
-import { hoogste } from './bijstand-beoordelen.js';
-import { leesVervolg, type Vervolgstand } from './bijstand-vervolgen.js';
+import { hoogste } from './beoordeling-lezen.js';
+import { leesVervolg, type Vervolgstand } from './vervolg-lezen.js';
 import {
   type Besluitoverzicht,
   type Besluitverloop,

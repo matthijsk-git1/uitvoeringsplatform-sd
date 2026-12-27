@@ -8,7 +8,8 @@ import { type Besluitkeuzes, GEEN_KEUZES } from '../domain/inkomensbesluit.js';
 import type { VastgelegdFeit } from '../domain/inkomensfeit.js';
 import { rij } from '../domain/parameters.testhulp.js';
 import { InkomensaanvraagNietGevonden } from './aanvrager.js';
-import { BijstandBeoordelen, InkomensinvoerGeweigerd, InkomensstandPastNiet } from './bijstand-beoordelen.js';
+import { BijstandBeoordelen } from './bijstand-beoordelen.js';
+import { InkomensinvoerGeweigerd, InkomensstandPastNiet } from './inkomensfouten.js';
 import { BijstandBerekenen } from './bijstand-berekenen.js';
 import {
   BESLUIT_VOORBEREIDEN_VELDEN,

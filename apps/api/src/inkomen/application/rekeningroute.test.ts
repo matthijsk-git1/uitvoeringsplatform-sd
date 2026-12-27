@@ -8,7 +8,7 @@ import { centen } from '../domain/centen.js';
 import type { Besluitkern } from '../domain/inkomensbesluit.js';
 import { InkomensaanvraagNietGevonden } from './aanvrager.js';
 import { BijstandBehandelen } from './bijstand-behandelen.js';
-import { InkomensinvoerGeweigerd, InkomensstandPastNiet } from './bijstand-beoordelen.js';
+import { InkomensinvoerGeweigerd, InkomensstandPastNiet } from './inkomensfouten.js';
 import { BijstandBetalen, zetBetalingKlaar } from './bijstand-betalen.js';
 import { bijstandsaanvraag, GeheugenInkomenswerk, REKENING_VAN_NORA } from './geheugen-inkomenswerk.testhulp.js';
 import type { Inkomensmedewerker } from './inkomensmedewerker.js';

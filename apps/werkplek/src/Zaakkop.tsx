@@ -4,9 +4,11 @@ import type { ReactNode } from 'react';
 import { metPeildatum } from './adres';
 import type { Cliënt } from './bff/client';
 import { jeugdaanvraagscherm, type Jeugdzaakkop as Jeugdkop } from './bff/jeugd';
+import { bijstandsaanvraagscherm, type Bijstandszaakkop } from './bff/inkomen';
 import type { Zaakkop as Wmokop } from './bff/werkvoorraad';
 import { Cliëntregel } from './Clientregel';
 import { datum } from './opmaak';
+import { termijnstandVanBijstand, werkstand } from './opmaak-bijstand';
 import { Schermkop } from './Schermkop';
 import { Tabbladen } from './Tabbladen';
 import { TermijnBadge } from './Termijn';
@@ -16,17 +18,20 @@ import './zaakkop.css';
 // onderdelen als tabbladen. Een onderdeel is een eigen scherm met een eigen adres en een eigen raadpleging: een tabblad is een gewone
 // link, en opent dus pas gegevens als je hem kiest. De API geeft de stand en de termijn; de kop rekent niets uit.
 
-export type Zaakdeel = 'Overzicht' | 'Verslag' | 'Beoordeling' | 'Documenten' | 'Besluit';
+export type Zaakdeel = 'Overzicht' | 'Verslag' | 'Beoordeling' | 'Berekening' | 'Documenten' | 'Besluit';
 
 const PAD: Record<Zaakdeel, string> = {
   Overzicht: '',
   Verslag: '/verslag',
   Beoordeling: '/beoordeling',
+  Berekening: '/berekening',
   Documenten: '/documenten',
   Besluit: '/besluit',
 };
 const WMO: readonly Zaakdeel[] = ['Overzicht', 'Verslag', 'Documenten', 'Besluit'];
 const JEUGD: readonly Zaakdeel[] = ['Overzicht', 'Beoordeling', 'Documenten', 'Besluit'];
+/** De documenten staan bij bijzondere bijstand op het overzicht. */
+const BIJSTAND: readonly Zaakdeel[] = ['Overzicht', 'Beoordeling', 'Berekening', 'Besluit'];
 
 interface Kopprops {
   deel: Zaakdeel;
@@ -113,6 +118,10 @@ export interface JeugdzaakInDeKop {
   readonly zaaknummer: string;
   readonly zaakkop: Jeugdkop;
 }
+export interface BijstandszaakInDeKop {
+  readonly zaaknummer: string;
+  readonly zaakkop: Bijstandszaakkop;
+}
 
 /** De kop van een Wmo-zaak (R-052 van wmo-melding). */
 export function WmoZaakkop({
@@ -185,6 +194,50 @@ export function JeugdZaakkop({ id, zaak, ...rest }: Kopprops & { id: string; zaa
           </Paragraph>
         )
       }
+    />
+  );
+}
+
+/**
+ * De kop van een aanvraag voor bijzondere bijstand (R-061 en R-072 van inkomen): de inwoner, zonder leeftijd. Buiten de route is er in dit systeem niets te
+ * berekenen of te besluiten (R-062); is er al een concept, dan blijft dat te lezen.
+ */
+export function BijstandZaakkop({
+  id,
+  zaak,
+  ...rest
+}: Kopprops & { id: string; zaak: BijstandszaakInDeKop | undefined }) {
+  const kop = zaak?.zaakkop;
+  const buitenDeRoute = kop !== undefined && kop.buitenDeRoute.length > 0 && kop.besluit === 'geen concept';
+  return (
+    <Zaakkop
+      {...rest}
+      soort="Aanvraag"
+      delen={buitenDeRoute ? BIJSTAND.filter((d) => d !== 'Berekening' && d !== 'Besluit') : BIJSTAND}
+      adres={(pad) => bijstandsaanvraagscherm(id) + pad}
+      zaaknummer={zaak?.zaaknummer}
+      badges={
+        kop && (
+          <>
+            <Badge wat="Stand">
+              <DataBadge>{werkstand(kop)}</DataBadge>
+            </Badge>
+            {kop.termijn && (
+              <Badge wat="Termijn">
+                <TermijnBadge
+                  melding={{ termijnstatus: kop.termijn.status, resterendeDagen: kop.termijn.resterendeDagen }}
+                />
+              </Badge>
+            )}
+            {termijnstandVanBijstand(kop) === 'staat stil' && (
+              <Badge wat="Termijn">
+                <DataBadge>staat stil, wacht op stukken</DataBadge>
+              </Badge>
+            )}
+          </>
+        )
+      }
+      wie={kop && <Paragraph>Inwoner: {kop.inwoner.naam}</Paragraph>}
     />
   );
 }

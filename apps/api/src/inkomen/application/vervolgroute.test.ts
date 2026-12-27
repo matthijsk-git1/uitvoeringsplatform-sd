@@ -4,7 +4,8 @@ import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { centen } from '../domain/centen.js';
 import { InkomensaanvraagNietGevonden } from './aanvrager.js';
 import { BijstandBehandelen } from './bijstand-behandelen.js';
-import { BijstandBeoordelen, InkomensinvoerGeweigerd, InkomensstandPastNiet } from './bijstand-beoordelen.js';
+import { BijstandBeoordelen } from './bijstand-beoordelen.js';
+import { InkomensinvoerGeweigerd, InkomensstandPastNiet } from './inkomensfouten.js';
 import { BijstandBerekenen } from './bijstand-berekenen.js';
 import { type BijstandVervolgen, type NieuwVervolg, VERVOLG_VELDEN } from './bijstand-vervolgen.js';
 import type { GeheugenInkomenswerk } from './geheugen-inkomenswerk.testhulp.js';
@@ -74,7 +75,8 @@ describe('vastleggen wat er na de toekenning gebeurt (R-070)', () => {
     const voor = await alles();
     await leg(VERLAAGD, 4);
     await leg(TERUG, 5);
-    expect(await alles()).toEqual(voor);
+    // Alleen de kop van de zaak zegt dat er nu iets te doen is.
+    expect(await alles()).toEqual(voor.map((v) => ({ ...v, zaakkop: { ...v.zaakkop, vervolgNodig: true } })));
   });
 
   it('V-I26: is er niets terugbetaald, dan handelt een mens het af, met wat hij deed', async () => {

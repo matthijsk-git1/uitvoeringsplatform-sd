@@ -6,13 +6,16 @@ import { bijstandswerkvoorraad } from './bijstandswerkvoorraad';
 
 export const schema = inkomensteamsSchema;
 
-const [eerste, tweede] = bijstandswerkvoorraad.map(({ id, zaaknummer, datumVanOntvangst, beslissing }) => ({
-  id,
-  zaaknummer,
-  datumVanOntvangst,
-  beslissing,
-}));
-if (!eerste || !tweede) throw new Error('De voorbeelden van de werkvoorraad ontbreken');
+const [eerste, tweede, derde] = bijstandswerkvoorraad.map(
+  ({ id, zaaknummer, datumVanOntvangst, beslissing, termijn }) => ({
+    id,
+    zaaknummer,
+    datumVanOntvangst,
+    beslissing,
+    termijn,
+  }),
+);
+if (!eerste || !tweede || !derde) throw new Error('De voorbeelden van de werkvoorraad ontbreken');
 
 /** Eén team met twee consulenten: IA-2 bij Ivo, in behandeling, en IA-1 nog bij niemand. */
 export const inkomensteams: Inkomensteams = [
@@ -24,8 +27,8 @@ export const inkomensteams: Inkomensteams = [
       { id: 'I-2', naam: 'Ilona Synthetisch' },
     ],
     aanvragen: [
-      { ...eerste, stand: 'in behandeling', consulent: 'I-1' },
-      { ...tweede, stand: 'nog niet toegewezen', consulent: null },
+      { ...eerste, stand: 'in behandeling', wachtOp: 'consulent', consulent: 'I-1' },
+      { ...tweede, stand: 'nog niet toegewezen', wachtOp: 'teamleider', consulent: null },
     ],
     emailNietVerstuurd: [],
   },
@@ -36,3 +39,26 @@ export const inkomensteamZonderWerk: Inkomensteams = inkomensteams.map((t) => ({
 
 /** Van geen enkel team teamleider. */
 export const geenInkomensteams: Inkomensteams = [];
+
+/** Ook een aanvraag waarvan de termijn stilstaat, en onderaan een die wacht op de betaling. */
+export const inkomensteamMetElkeTermijn: Inkomensteams = inkomensteams.map((team) => ({
+  ...team,
+  aanvragen: [
+    ...team.aanvragen,
+    {
+      ...derde,
+      stand: 'in behandeling' as const,
+      wachtOp: 'inwoner' as const,
+      consulent: 'I-2',
+    },
+    {
+      ...tweede,
+      id: 'IA-4',
+      zaaknummer: '2027-000003',
+      termijn: null,
+      stand: 'in behandeling' as const,
+      wachtOp: 'uitkeringsadministrateur' as const,
+      consulent: 'I-1',
+    },
+  ],
+}));

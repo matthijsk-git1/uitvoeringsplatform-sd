@@ -2,7 +2,8 @@ import type { Doel } from '../../autorisatie/domain/doel.js';
 import { dagInNederland } from '../../kalender/domain/dag-in-nederland.js';
 import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { InkomensaanvraagNietGevonden } from './aanvrager.js';
-import { hoogste, InkomensstandPastNiet } from './bijstand-beoordelen.js';
+import { hoogste } from './beoordeling-lezen.js';
+import { InkomensstandPastNiet } from './inkomensfouten.js';
 import { type Dossierstand, leesBewaring, leesDossierstand } from './dossierstand.js';
 import {
   BEOORDELEN,

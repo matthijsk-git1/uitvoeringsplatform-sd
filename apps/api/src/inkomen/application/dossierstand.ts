@@ -8,7 +8,7 @@ import {
 } from '../domain/bewaring.js';
 import { type Dossierpunt, sluitenVanaf, watNogOpenstaat } from '../domain/dossier.js';
 import { isVervolgkern } from '../domain/inkomensbesluit.js';
-import { leesVervolg } from './bijstand-vervolgen.js';
+import { leesVervolg } from './vervolg-lezen.js';
 import type { Inkomenswerkopslag } from './inkomenswerkopslag.js';
 
 // R-071 Hoe het met een dossier staat (docs/context/inkomen/regels.md): wat het sluiten tegenhoudt, en vanaf wanneer het een taak is. Afgeleid, nooit opgeslagen

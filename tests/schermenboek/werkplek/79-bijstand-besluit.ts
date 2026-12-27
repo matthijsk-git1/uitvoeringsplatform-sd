@@ -60,14 +60,14 @@ export const scherm: Scherm = {
         'Een voorstel om af te wijzen op een gegeven van de gemeente: laat de inwoner misschien eerst reageren',
       adres: ADRES,
       bff: { [LEZEN]: ok(besluitAfwijzen) },
-      klaar: (pagina) => pagina.getByText('Laat de inwoner misschien eerst reageren.'),
+      klaar: (pagina) => pagina.getByText('Aandacht: laat de inwoner misschien eerst reageren.'),
     },
     {
       naam: 'aangeboden',
       beschrijving: 'Aangeboden: een ander stelt het vast',
       adres: ADRES,
       bff: { [LEZEN]: ok(besluitAangeboden) },
-      klaar: (pagina) => pagina.getByText(/^Dit besluit is aangeboden/),
+      klaar: (pagina) => pagina.getByText('Informatie: dit besluit is aangeboden.'),
     },
     {
       naam: 'teruggestuurd',

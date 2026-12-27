@@ -162,12 +162,17 @@ describe('voorbereiden (R-068)', () => {
   });
 
   it.each([
-    ['zonder berekening', besluitZonderBerekening, /nog geen berekening vastgelegd/, 'Naar de berekening'],
+    [
+      'zonder berekening',
+      besluitZonderBerekening,
+      /Houdt het besluit tegen: berekening nodig\. .*Reken eerst/,
+      'Naar de berekening',
+    ],
     ['V-I22 na een ander besluit', besluitVerouderd, /Er is nu nog € 50,00 over/, 'Naar de berekening'],
     [
       'beoordeling niet klaar',
       { ...nogGeenBesluit, voorstel: { soort: 'geen', reden: 'beoordeling niet klaar' } },
-      /de beoordeling is niet klaar/,
+      /Houdt het besluit tegen: beoordeling niet klaar\./,
       'Naar de beoordeling',
     ],
   ])('geen voorstel (%s): waarom, en geen formulier', async (_, besluit, tekst, link) => {
@@ -186,7 +191,7 @@ describe('voorbereiden (R-068)', () => {
   it('R-063: rust een afwijzing op een gegeven van de gemeente, dan staat er dat de inwoner misschien eerst reageert', async () => {
     await openMet(besluitAfwijzen);
     expect(bij('Voorstel')).toBe('Afwijzen: de inwoner kan de kosten volgens de berekening zelf betalen');
-    expect(screen.getByText('Laat de inwoner misschien eerst reageren.')).toBeTruthy();
+    expect(screen.getByText('Aandacht: laat de inwoner misschien eerst reageren.')).toBeTruthy();
   });
 
   it('zonder ondertekening van de gemeente kan opslaan wel en aanbieden niet', async () => {
@@ -291,7 +296,7 @@ describe('per post versturen (R-068; Awb 3:41)', () => {
 });
 
 describe('de stand van het besluit in de werkvoorraad en bij de aanvraag', () => {
-  it('teruggestuurd en bekendgemaakt staan in de lijst; besloten heeft geen uiterste datum meer', async () => {
+  it('teruggestuurd en bekendgemaakt staan in de lijst; na de bekendmaking loopt er geen termijn meer', async () => {
     bff.routes['GET /api/inkomen/werkvoorraad'] = ok(werkvoorraadMetBesluiten);
     open('/bijstand');
     const rijen = within(await screen.findByRole('table'))
@@ -300,7 +305,7 @@ describe('de stand van het besluit in de werkvoorraad en bij de aanvraag', () =>
     expect(rijen.map((r) => r.textContent)).toEqual([
       expect.stringContaining('besluit teruggestuurd'),
       expect.stringContaining('besluit wacht op vaststellen'),
-      expect.stringMatching(/besloten.*besluit bekendgemaakt/),
+      expect.stringMatching(/geen lopende termijn.*uitkeringsadministrateur.*besluit bekendgemaakt/),
     ]);
   });
 
@@ -329,23 +334,30 @@ describe('de stand van het besluit in de werkvoorraad en bij de aanvraag', () =>
   });
 
   it.each([
-    [bijstandszaakInBehandeling, 'in behandeling', 'Het voorstel, je motivering en de brief.'],
-    [bijstandszaakNogTeVersturen, 'besluit nog te versturen', 'Vastgesteld. Stuur de brief per post.'],
-    [bijstandszaakBesloten, 'besluit bekendgemaakt', 'Bekendgemaakt. Lees de brief.'],
-  ])('bij de aanvraag: een link naar het besluit, met wat er te doen is', async (zaak, stand, tekst) => {
+    [bijstandszaakInBehandeling, 'in behandeling', undefined],
+    [
+      { ...bijstandszaakInBehandeling, besluit: 'teruggestuurd' },
+      'besluit teruggestuurd',
+      'Houdt het besluit tegen: besluit teruggestuurd.',
+    ],
+    [bijstandszaakNogTeVersturen, 'besluit nog te versturen', 'Houdt de bekendmaking tegen: brief nog niet verstuurd.'],
+    [bijstandszaakBesloten, 'besluit bekendgemaakt', undefined],
+  ])('bij de aanvraag: een tabblad naar het besluit, met wat er te doen is', async (zaak, stand, tekst) => {
     bff.routes[ZAAK] = ok(zaak);
     open('/bijstand/aanvragen/IA-1');
-    const link = await screen.findByRole('link', { name: 'Besluit' });
+    expect(await screen.findByText(stand)).toBeTruthy();
+    const link = screen.getByRole('link', { name: 'Besluit' });
     expect(link.getAttribute('href')).toBe('/bijstand/aanvragen/IA-1/besluit');
-    expect(screen.getByText(tekst)).toBeTruthy();
-    expect(screen.getByText(stand)).toBeTruthy();
+    if (tekst === undefined) expect(screen.queryByText('Eerst nodig')).toBeNull();
+    else expect(screen.getByText(tekst)).toBeTruthy();
     expect(screen.queryByText('Besluit uiterlijk') === null).toBe(zaak === bijstandszaakBesloten);
   });
 
   it('buiten de route is er geen besluit in dit systeem (R-062)', async () => {
     bff.routes[ZAAK] = ok({ ...bijstandszaakBuitenDeRoute, stand: 'in behandeling' });
     open('/bijstand/aanvragen/IA-1');
-    await screen.findByRole('link', { name: 'Beoordeling' });
+    await screen.findByText('Aandacht: deze aanvraag past niet in de route.');
+    expect(screen.getByRole('link', { name: 'Beoordeling' })).toBeTruthy();
     expect(screen.queryByRole('link', { name: 'Besluit' })).toBeNull();
   });
 });

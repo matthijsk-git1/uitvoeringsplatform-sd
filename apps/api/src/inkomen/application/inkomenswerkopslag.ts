@@ -247,6 +247,8 @@ export interface Inkomenswerkopslag extends Aanvullingenlezer, Betalingopslag {
   vastgesteldeBesluiten(aanvraag: string): Promise<readonly BesluitInDeReeks[]>;
   /** De aanvragen met een besluit dat ooit is aangeboden en nog niet is vastgesteld. */
   aanvragenMetAanbieding(): Promise<readonly AanvraagMetToewijzing[]>;
+  /** Welke van deze aanvragen een besluit hebben dat ooit is aangeboden, vastgesteld of niet. */
+  ooitAangeboden(aanvragen: readonly string[]): Promise<ReadonlySet<string>>;
   /** Het laatste feit waar het eerste besluit op rust, of undefined als er nog geen besluit is. Alles daarna is van na het besluit (R-070). */
   feitBijBesluit(aanvraag: string): Promise<number | undefined>;
   /** Per feit wat de consulent ermee deed (R-070). */

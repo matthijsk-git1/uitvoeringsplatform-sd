@@ -7,7 +7,7 @@ import { zaakverwijzingSchema } from './zaakverwijzing';
 import { haal } from '../sessie';
 
 // Bijzondere bijstand in de werkplek (R-063 en R-072 van inkomen, ADR-0050; de routes onder `/api/inkomen/`). De schema's volgen precies de vaste
-// velden van de API (`BIJSTANDSWERK_VELDEN` en `BIJSTANDSZAAK_VELDEN` in apps/api/src/inkomen/application/bijstand-behandelen.ts,
+// velden van de API (`BIJSTANDSWERK_VELDEN` en `BIJSTANDSZAAK_VELDEN` in apps/api/src/inkomen/application/voortgang.ts en bijstand-behandelen.ts,
 // `INKOMENSTEAM_VELDEN` in inkomenswerk-verdelen.ts). `strict`: komt er in de API een veld bij, dan faalt het scherm hardop. Alle bedragen zijn hele
 // centen. De werkplek rekent niets uit.
 
@@ -34,6 +34,15 @@ export const BESLUITSTANDEN = [
   'bekendgemaakt',
 ] as const;
 
+/** Op wie een aanvraag wacht (R-072); de API leidt het af. */
+export const BIJSTAND_WACHT_OP = [
+  'consulent',
+  'inwoner',
+  'besluitvormer',
+  'uitkeringsadministrateur',
+  'teamleider',
+] as const;
+
 const standSchema = z.enum(BIJSTANDSSTANDEN);
 export const documentsoortSchema = z.enum(DOCUMENTSOORTEN);
 export const centenSchema = z.number().int();
@@ -45,6 +54,11 @@ const werkregelSchema = z
     zaaknummer: z.string(),
     datumVanOntvangst: z.string(),
     beslissing: beslissingSchema,
+    /** Hoe dringend het besluit is (R-061); null na het bekendmaken, en zolang de gemeente op stukken wacht. */
+    termijn: z
+      .object({ status: z.enum(['ruim', 'let op', 'vandaag', 'verstreken']), resterendeDagen: z.number().int() })
+      .strict()
+      .nullable(),
     stand: standSchema,
     /** Waarom een medewerker de aanvraag buiten het systeem behandelt (R-062); leeg als ze in de route past. */
     buitenDeRoute: z.array(z.enum(REDENEN_BUITEN_DE_ROUTE)),
@@ -56,6 +70,7 @@ const werkregelSchema = z
     vervolgNodig: z.boolean(),
     /** Er staat al een maand niets meer open: het dossier kan dicht (R-071). */
     sluitenNodig: z.boolean(),
+    wachtOp: z.enum(BIJSTAND_WACHT_OP),
   })
   .strict();
 export const bijstandswerkvoorraadSchema = z.array(werkregelSchema);
@@ -115,6 +130,21 @@ export const bijstandszaakSchema = werkregelSchema
   })
   .strict();
 
+/** De kop van de zaak bij elk onderdeel (R-072): dezelfde stand en termijn als op het overzicht. */
+export const bijstandszaakkopSchema = werkregelSchema
+  .pick({
+    beslissing: true,
+    termijn: true,
+    stand: true,
+    buitenDeRoute: true,
+    besluit: true,
+    rekeningnummerNodig: true,
+    vervolgNodig: true,
+    sluitenNodig: true,
+  })
+  .extend({ inwoner: z.object({ naam: z.string() }).strict() })
+  .strict();
+
 /** De eigen teams van Inkomen met hun consulenten en aanvragen, zonder inwoner, bedragen of reden. */
 export const inkomensteamsSchema = z.array(
   z
@@ -143,6 +173,7 @@ export const inkomenToegewezenSchema = z.object({ id: z.string(), consulent: z.s
 
 export type Bijstandswerkvoorraad = z.infer<typeof bijstandswerkvoorraadSchema>;
 export type Bijstandszaak = z.infer<typeof bijstandszaakSchema>;
+export type Bijstandszaakkop = z.infer<typeof bijstandszaakkopSchema>;
 export type Bijstandsdocument = Bijstandszaak['documenten'][number];
 export type Documentsoort = Bijstandsdocument['soort'];
 export type Beslissing = Bijstandszaak['beslissing'];
@@ -150,6 +181,9 @@ export type Aanvulling = z.infer<typeof aanvullingSchema>;
 export type Inkomensteams = z.infer<typeof inkomensteamsSchema>;
 export type Inkomensteam = Inkomensteams[number];
 export type InkomenToegewezen = z.infer<typeof inkomenToegewezenSchema>;
+
+/** Het adres van de aanvraag in de werkplek. */
+export const bijstandsaanvraagscherm = (id: string): string => `/bijstand/aanvragen/${encodeURIComponent(id)}`;
 
 export const bijstandsaanvraagPad = (id: string): string => `/api/inkomen/aanvragen/${encodeURIComponent(id)}`;
 

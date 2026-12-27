@@ -5,6 +5,7 @@ import {
   aanvullingSchema,
   type Aanvulling,
   bijstandsaanvraagPad,
+  bijstandszaakkopSchema,
   centenSchema,
   type Documentsoort,
   LEEFVORMEN,
@@ -130,6 +131,7 @@ export const bijstandsbeoordelingSchema = z
       .nullable(),
     melding: z.object({ gemeldOp: z.string(), reden: z.string() }).strict().nullable(),
     vermogensgrens: centenSchema.nullable(),
+    zaakkop: bijstandszaakkopSchema,
   })
   .strict();
 
@@ -246,6 +248,7 @@ export const berekeningBijAanvraagSchema = z
         })
         .strict(),
     ),
+    zaakkop: bijstandszaakkopSchema,
   })
   .strict();
 

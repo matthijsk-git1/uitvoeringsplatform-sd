@@ -4,18 +4,17 @@ import { HuidigeGebruiker, Rollen, ToegangInUseCase } from '../../../authenticat
 import type { Gebruiker } from '../../../authenticatie/token-controle.js';
 import { alsBijlage, type DownloadAntwoord } from '../../../documentinhoud/adapters/http/bijlage.js';
 import { kalenderdatum } from '../../../kalender/domain/kalenderdatum.js';
-import { BijstandAanvullen, type AanvullingVoorDeConsulent } from '../../application/bijstand-aanvullen.js';
-import { BijstandBeoordelen, type BeoordelingVoorDeConsulent } from '../../application/bijstand-beoordelen.js';
+import { BijstandAanvullen } from '../../application/bijstand-aanvullen.js';
+import type { AanvullingVoorDeConsulent } from '../../application/aanvulling-lezen.js';
+import { type BeoordelingMetKop, BijstandBeoordelen } from '../../application/bijstand-beoordelen.js';
+
 import {
   BijstandBerekenen,
   type BerekeningVoorDeConsulent,
   type Proefberekening,
 } from '../../application/bijstand-berekenen.js';
-import {
-  BijstandBehandelen,
-  type BijstandswerkRegel,
-  type BijstandszaakVoorDeConsulent,
-} from '../../application/bijstand-behandelen.js';
+import { BijstandBehandelen, type BijstandszaakVoorDeConsulent } from '../../application/bijstand-behandelen.js';
+import type { BijstandswerkRegel } from '../../application/voortgang.js';
 import {
   type BesluitVoorDeConsulent,
   BijstandsbesluitVoorbereiden,
@@ -266,7 +265,7 @@ export class InkomenWerkplekController {
   /** De antwoorden, de feiten en wat eruit volgt (R-063); versie 0 als er nog niets is opgeslagen. */
   @Get('aanvragen/:id/beoordeling')
   @ToegangInUseCase()
-  beoordeling(@HuidigeGebruiker() gebruiker: Gebruiker, @Param('id') id: unknown): Promise<BeoordelingVoorDeConsulent> {
+  beoordeling(@HuidigeGebruiker() gebruiker: Gebruiker, @Param('id') id: unknown): Promise<BeoordelingMetKop> {
     const aanvraag = leesId(id);
     return metHttpFout(() => this.beoordelen.inzien(gebruiker, aanvraag));
   }
@@ -278,7 +277,7 @@ export class InkomenWerkplekController {
     @HuidigeGebruiker() gebruiker: Gebruiker,
     @Param('id') id: unknown,
     @Body() body: unknown,
-  ): Promise<BeoordelingVoorDeConsulent> {
+  ): Promise<BeoordelingMetKop> {
     const aanvraag = leesId(id);
     const { versie, ...antwoorden } = lees(beoordelingSchema, body);
     return metHttpFout(() => this.beoordelen.slaOp(gebruiker, aanvraag, versie, antwoorden));
@@ -292,7 +291,7 @@ export class InkomenWerkplekController {
     @HuidigeGebruiker() gebruiker: Gebruiker,
     @Param('id') id: unknown,
     @Body() body: unknown,
-  ): Promise<BeoordelingVoorDeConsulent> {
+  ): Promise<BeoordelingMetKop> {
     const aanvraag = leesId(id);
     const feit = lees(feitSchema, body);
     return metHttpFout(() => this.beoordelen.legFeitVast(gebruiker, aanvraag, feit));
@@ -306,7 +305,7 @@ export class InkomenWerkplekController {
     @HuidigeGebruiker() gebruiker: Gebruiker,
     @Param('id') id: unknown,
     @Body() body: unknown,
-  ): Promise<BeoordelingVoorDeConsulent> {
+  ): Promise<BeoordelingMetKop> {
     const aanvraag = leesId(id);
     const nieuw = lees(raadsbesluitSchema, body);
     return metHttpFout(() => this.beoordelen.legRaadsbesluitVast(gebruiker, aanvraag, nieuw));
@@ -320,7 +319,7 @@ export class InkomenWerkplekController {
     @HuidigeGebruiker() gebruiker: Gebruiker,
     @Param('id') id: unknown,
     @Body() body: unknown,
-  ): Promise<BeoordelingVoorDeConsulent> {
+  ): Promise<BeoordelingMetKop> {
     const aanvraag = leesId(id);
     const melding = lees(meldingSchema, body);
     return metHttpFout(() => this.beoordelen.legMeldingVast(gebruiker, aanvraag, melding));

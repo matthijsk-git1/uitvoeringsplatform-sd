@@ -96,6 +96,29 @@ export const ontbrekend = (stukken: readonly Documentsoort[]): string =>
 /** Een percentage dat in honderdste procenten vastligt (ADR-0048). */
 export const procent = (honderdsten: number): string => `${(honderdsten / 100).toLocaleString('nl-NL')}%`;
 
+/** Wat er in de kolom Stand kan staan, op volgorde van het werk. */
+export const WERKSTANDEN = [
+  'toegewezen',
+  'in behandeling',
+  'besluit in concept',
+  'besluit wacht op vaststellen',
+  'besluit teruggestuurd',
+  'besluit nog te versturen',
+  'besluit bekendgemaakt',
+  'ander rekeningnummer nodig',
+  'wijziging na het besluit',
+  'dossier te sluiten',
+] as const;
+
+/** Heeft een aanvraag geen termijn terwijl die niet stilstaat, dan is het besluit bekendgemaakt of het dossier gesloten (R-061). */
+export const termijnstandVanBijstand = ({
+  beslissing,
+  termijn,
+}: Pick<Bijstandswerkvoorraad[number], 'beslissing' | 'termijn'>): 'loopt' | 'staat stil' | 'geen' => {
+  if (termijn !== null) return 'loopt';
+  return beslissing.staatStil ? 'staat stil' : 'geen';
+};
+
 /** De stand van de aanvraag, tot er een besluit in voorbereiding is: dan die van het besluit. */
 export const werkstand = ({
   stand,

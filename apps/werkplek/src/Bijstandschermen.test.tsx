@@ -2,11 +2,20 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { beforeEach, describe, expect, it } from 'vitest';
 import { App } from './App';
 import { gebruikNepBff, ok, type Route } from './test/nep-bff';
-import { bijstandswerkvoorraad, legeBijstandswerkvoorraad } from './voorbeelden/bijstandswerkvoorraad';
+import {
+  bijstandswerkvoorraad,
+  groteBijstandswerkvoorraad,
+  legeBijstandswerkvoorraad,
+} from './voorbeelden/bijstandswerkvoorraad';
 import { bijstandszaak, bijstandszaakBuitenDeRoute, bijstandszaakInBehandeling } from './voorbeelden/bijstandszaak';
 import { consulentInDrieDomeinen, inkomensconsulent, inkomensteamleider, jeugdconsulent } from './voorbeelden/ik';
 import { naarIlona } from './voorbeelden/inkomen-toegewezen';
-import { geenInkomensteams, inkomensteams, inkomensteamZonderWerk } from './voorbeelden/inkomensteams';
+import {
+  geenInkomensteams,
+  inkomensteamMetElkeTermijn,
+  inkomensteams,
+  inkomensteamZonderWerk,
+} from './voorbeelden/inkomensteams';
 
 // Bijzondere bijstand in de werkplek (R-062 en R-072 van inkomen, ADR-0050): de werkvoorraad en de zaak van de inkomensconsulent, het team van de
 // inkomensteamleider, en de grens met de andere domeinen in de kop. Wat mag, beslist de API; hier wat het scherm vraagt en toont.
@@ -54,26 +63,29 @@ describe('de werkvoorraad van de inkomensconsulent', () => {
     expect(within(tabel).getAllByRole('row').slice(1).map(cellen)).toEqual([
       [
         '2027-000012',
-        'Ontvangen op 1 februari 2027',
+        'let op, nog 7 dagen',
         'Besluit uiterlijk 29 maart 2027',
-        'Stand in behandeling',
+        'Wacht op jou',
         'Let op geen',
+        'Stand in behandeling',
         '',
       ],
       [
         '2027-000007',
-        'Ontvangen op 8 februari 2027',
+        'let op, nog 14 dagen',
         'Besluit uiterlijk 5 april 2027',
-        'Stand toegewezen',
+        'Wacht op jou',
         'Let op buiten de route',
+        'Stand toegewezen',
         'Oppakken',
       ],
       [
         '2027-000015',
-        'Ontvangen op 9 februari 2027',
-        'Besluit uiterlijk staat stil, wacht op stukken',
-        'Stand in behandeling',
+        'staat stil, wacht op stukken',
+        'Besluit uiterlijk nog niet bekend',
+        'Wacht op inwoner',
         'Let op geen',
+        'Stand in behandeling',
         '',
       ],
     ]);
@@ -102,6 +114,43 @@ describe('de werkvoorraad van de inkomensconsulent', () => {
     bff.routes[WERKVOORRAAD] = () => ({ status: 500 });
     open('/');
     expect((await screen.findByRole('alert')).textContent).toMatch(/kon niet worden opgehaald/);
+  });
+});
+
+describe('zoeken, filters en de uitleg in de lijsten van bijzondere bijstand', () => {
+  const keuzes = (name: string) =>
+    within(screen.getByRole('combobox', { name }))
+      .getAllByRole('option')
+      .map((o) => o.textContent);
+  const kies = (name: string, value: string) =>
+    fireEvent.change(screen.getByRole('combobox', { name }), { target: { value } });
+
+  it('V-I30: de consulent filtert op wie aan zet is, en leest waarom een termijn stilstaat', async () => {
+    bff.routes[WERKVOORRAAD] = ok(groteBijstandswerkvoorraad);
+    open('/bijstand');
+    expect(await screen.findByText(/^20 aanvragen/)).toBeTruthy();
+    expect(keuzes('Wacht op')).toEqual([
+      'Iedereen',
+      'Jou (16)',
+      'Inwoner (4)',
+      'Besluitvormer (0)',
+      'Uitkeringsadministrateur (0)',
+    ]);
+    kies('Wacht op', 'inwoner');
+    expect(screen.getByText(/^4 van 20 aanvragen/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Toon uitleg bij de termijnen' }));
+    expect(screen.getAllByText(/De gemeente wacht op stukken/)).toHaveLength(4);
+    expect(gevraagd()).toEqual([WERKVOORRAAD]);
+  });
+
+  it('de teamleider filtert op een termijn die stilstaat of niet meer loopt', async () => {
+    bff.ingelogd(inkomensteamleider);
+    bff.routes[TEAMS] = ok(inkomensteamMetElkeTermijn);
+    open('/bijstand/team');
+    await screen.findByRole('table');
+    expect(keuzes('Termijn').slice(-2)).toEqual(['Staat stil (1)', 'Geen lopende termijn (1)']);
+    kies('Termijn', 'geen');
+    expect(screen.getByRole('table').textContent).toMatch(/2027-000003.*geen lopende termijn/);
   });
 });
 
@@ -134,9 +183,9 @@ describe('de aanvraag (R-062 en R-072)', () => {
     bff.routes[ZAAK] = ok(bijstandszaakBuitenDeRoute);
     open('/bijstand/aanvragen/IA-1');
 
-    expect(await screen.findByText('Deze aanvraag past niet in de route.')).toBeTruthy();
-    expect(screen.getByText('De inwoner woont niet alleen.')).toBeTruthy();
-    expect(screen.getByText('De leeftijd op de dag van aanvraag is niet te bepalen.')).toBeTruthy();
+    expect(await screen.findByText('Aandacht: deze aanvraag past niet in de route.')).toBeTruthy();
+    expect(screen.getByText(/De inwoner woont niet alleen\./)).toBeTruthy();
+    expect(screen.getByText(/De leeftijd op de dag van aanvraag is niet te bepalen\./)).toBeTruthy();
     expect(screen.getByText(/geen reden om haar af te wijzen/)).toBeTruthy();
     expect(bij('Vermogen')).toBe('€ 9.000,00');
     expect(bij('Berichten via het portaal')).toBe('nee, per post');
@@ -171,20 +220,22 @@ describe('het team van de inkomensteamleider', () => {
   it('is het startscherm: per aanvraag de termijn en bij wie ze ligt, zonder link en zonder ander team', async () => {
     open('/');
 
-    const tabel = await screen.findByRole('table', { name: /^Aanvragen van Team Inkomen/ });
+    const tabel = await screen.findByRole('table', { name: /^Teamwerkvoorraad bijzondere bijstand/ });
     expect(within(tabel).getAllByRole('row').slice(1).map(cellen)).toEqual([
       [
-        '2027-000012',
-        'Ontvangen op 1 februari 2027',
+        '2027-000012Team Inkomen',
+        'let op, nog 7 dagen',
         'Besluit uiterlijk 29 maart 2027',
+        'Wacht op consulent',
         'Stand in behandeling',
         'Consulent Ivo Synthetisch',
         'Herverdelen',
       ],
       [
-        '2027-000007',
-        'Ontvangen op 8 februari 2027',
+        '2027-000007Team Inkomen',
+        'let op, nog 14 dagen',
         'Besluit uiterlijk 5 april 2027',
+        'Wacht op teamleider',
         'Stand nog niet toegewezen',
         'Consulent niet toegewezen',
         'Toewijzen',
@@ -225,7 +276,7 @@ describe('het team van de inkomensteamleider', () => {
 
   it.each([
     [geenInkomensteams, 'Je bent van geen enkel team van Inkomen teamleider.'],
-    [inkomensteamZonderWerk, 'Er liggen geen aanvragen bij dit team.'],
+    [inkomensteamZonderWerk, 'Er liggen geen aanvragen bij jouw teams.'],
   ])('zonder team of zonder werk (%#): dat staat er', async (teams, tekst) => {
     bff.routes[TEAMS] = ok(teams);
     open('/');

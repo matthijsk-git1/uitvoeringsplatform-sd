@@ -20,12 +20,8 @@ import { InkomensaanvraagNietGevonden } from './application/aanvrager.js';
 import { BijstandAanvullen } from './application/bijstand-aanvullen.js';
 import { BijstandBehandelen } from './application/bijstand-behandelen.js';
 import { BijstandBerekenen } from './application/bijstand-berekenen.js';
-import {
-  BijstandBeoordelen,
-  DraagkrachtVeranderd,
-  InkomensinvoerGeweigerd,
-  InkomensstandPastNiet,
-} from './application/bijstand-beoordelen.js';
+import { BijstandBeoordelen } from './application/bijstand-beoordelen.js';
+import { DraagkrachtVeranderd, InkomensinvoerGeweigerd, InkomensstandPastNiet } from './application/inkomensfouten.js';
 import { BijstandBetalen } from './application/bijstand-betalen.js';
 import { BijstandVervolgen, type NieuwVervolg } from './application/bijstand-vervolgen.js';
 import { BijstandInstemmen, InstemmenPastNiet } from './application/bijstand-instemmen.js';
@@ -576,7 +572,11 @@ describe('bijzondere bijstand verdelen en behandelen op een echte database', () 
     });
 
     it('twee besluitvormers tegelijk: één besluit, en de ander hoort dat het er al is', async () => {
+      const aangeboden = () =>
+        new InkomenswerkOpslag(databases).binnen(VLIETDORP, (o) => o.ooitAangeboden([aanvraag, 'onbekend']));
+      expect([...(await aangeboden())]).toEqual([]);
       await biedAan();
+      expect([...(await aangeboden())]).toEqual([aanvraag]);
       const uitkomsten = await Promise.allSettled(
         [1, 2, 3].map(() => besluiten.stelVast(INES, aanvraag, { volgnummer: 1, versie: 1 })),
       );
@@ -669,7 +669,8 @@ describe('bijzondere bijstand verdelen en behandelen op een echte database', () 
         expect(regels).toHaveLength(3);
         expect(regels).toContainEqual({ aanvraag, nummer: 0, bedrag: 0 });
         expect(regels).toContainEqual({ aanvraag, nummer: 1, bedrag: 5_000 });
-        expect(await rekenen.inzien(IVO, aanvraag)).toEqual(na);
+        // De kop zegt hoe de aanvraag er nu voor staat, en die ging verder.
+        expect(await rekenen.inzien(IVO, aanvraag)).toEqual({ ...na, zaakkop: expect.anything() });
       });
     });
 
@@ -1139,7 +1140,7 @@ describe('bijzondere bijstand verdelen en behandelen op een echte database', () 
       });
       expect((await zaken.werkvoorraad(IVO)).find((r) => r.id === aanvraag)).toMatchObject({ vervolgNodig: true });
       // Het besluit staat zoals het was, en is nog na te rekenen (V-I7, V-I8).
-      expect(await voorbereiden.inzien(IVO, aanvraag)).toEqual(besluit);
+      expect(await voorbereiden.inzien(IVO, aanvraag)).toEqual({ ...besluit, zaakkop: expect.anything() });
     });
 
     it('terugsturen: de reden komt terug bij de consulent en staat niet in de audit', async () => {

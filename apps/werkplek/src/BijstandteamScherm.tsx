@@ -1,17 +1,22 @@
-import { type Aanvraagdomein, AanvraagteamScherm } from './AanvraagteamScherm';
-import { haalInkomensteams, type Inkomensteam, wijsBijstandsaanvraagToe } from './bff/inkomen';
-import { besluitUiterlijk } from './opmaak-bijstand';
+import { AanvraagteamScherm, type Teamdomein } from './AanvraagteamScherm';
+import { BIJSTAND_WACHT_OP, haalInkomensteams, type Inkomensteam, wijsBijstandsaanvraagToe } from './bff/inkomen';
+import { termijnstandVanBijstand } from './opmaak-bijstand';
 
 // Het werk van de eigen teams van Inkomen (R-072 van inkomen), `GET /api/inkomen/teams`: geen inwoner, bedrag, rekeningnummer of waarom een
 // aanvraag buiten de route valt. Naar een ander team kan nog niet.
 
-const BIJSTAND: Aanvraagdomein<Inkomensteam['aanvragen'][number]> = {
+const BIJSTAND: Teamdomein<Inkomensteam['aanvragen'][number]> = {
   titel: 'Teamwerkvoorraad bijzondere bijstand',
   geenTeam: 'Je bent van geen enkel team van Inkomen teamleider.',
-  volgorde: 'Op volgorde van de uiterste datum van het besluit.',
+  wachtOp: BIJSTAND_WACHT_OP,
+  termijnkeuzes: [
+    { waarde: 'staat stil', label: 'Staat stil' },
+    { waarde: 'geen', label: 'Geen lopende termijn' },
+  ],
   haal: haalInkomensteams,
   wijsToe: wijsBijstandsaanvraagToe,
-  besluitUiterlijk: (a) => besluitUiterlijk(a.beslissing),
+  termijnstand: termijnstandVanBijstand,
+  besloten: (a) => termijnstandVanBijstand(a) === 'geen',
   stand: (a) => a.stand,
 };
 

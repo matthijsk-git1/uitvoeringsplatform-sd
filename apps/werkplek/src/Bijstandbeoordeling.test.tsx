@@ -115,7 +115,7 @@ describe('de vragen (R-063)', () => {
     kies(formulier(VRAGEN), /Doen de kosten zich voor/, 'Ja');
     klik('Beoordeling opslaan');
     expect(await screen.findByText('De beoordeling is opgeslagen als versie 1.')).toBeTruthy();
-    await waitFor(() => expect(document.activeElement?.id).toBe('beoordeling-bericht'));
+    await waitFor(() => expect(document.activeElement?.id).toBe('vragen-bericht'));
     const OPEN = { antwoord: null, toelichting: '' };
     expect(lichamen(OPSLAAN)).toEqual([
       {
@@ -205,7 +205,7 @@ describe('de vragen (R-063)', () => {
   it('V-I16: buiten de route zijn er geen vragen, wel de gegevens', async () => {
     bff.routes[BEOORDELING] = ok(beoordelingBuitenDeRoute);
     open('/beoordeling');
-    expect(await screen.findByText('Deze aanvraag past niet in de route.')).toBeTruthy();
+    expect(await screen.findByText('Aandacht: deze aanvraag past niet in de route.')).toBeTruthy();
     expect(screen.queryByRole('form', { name: VRAGEN })).toBeNull();
     expect(bij('Met wie de inwoner woont')).toMatch(/partner.*Vastgelegd door een medewerker/);
   });

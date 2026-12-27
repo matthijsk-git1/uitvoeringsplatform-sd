@@ -1334,9 +1334,9 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Werkvoorraad bijzondere bijstand, 2027-000007 opgepakt: het bericht erboven, en de aanvraag is in behandeling, zonder knop](werkplek/bijstand-werkvoorraad--opgepakt.png)
 
-#### De stand van het besluit: teruggestuurd, wacht op vaststellen, en bekendgemaakt onderaan
+#### De stand van het besluit: teruggestuurd, wacht op vaststellen, en bekendgemaakt onderaan, met op wie elke aanvraag wacht
 
-![Werkvoorraad bijzondere bijstand, De stand van het besluit: teruggestuurd, wacht op vaststellen, en bekendgemaakt onderaan](werkplek/bijstand-werkvoorraad--besluiten.png)
+![Werkvoorraad bijzondere bijstand, De stand van het besluit: teruggestuurd, wacht op vaststellen, en bekendgemaakt onderaan, met op wie elke aanvraag wacht](werkplek/bijstand-werkvoorraad--besluiten.png)
 
 #### Er is geen aanvraag aan jou toegewezen
 
@@ -1346,9 +1346,9 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Werkvoorraad bijzondere bijstand, De lijst is niet op te halen: een fout, geen lege lijst](werkplek/bijstand-werkvoorraad--niet-opgehaald.png)
 
-#### Een consulent die ook voor de Wmo en Jeugd werkt: in de kop één link naar elk ander domein
+#### Een consulent die ook voor de Wmo en Jeugd werkt: in de kop één link per domein
 
-![Werkvoorraad bijzondere bijstand, Een consulent die ook voor de Wmo en Jeugd werkt: in de kop één link naar elk ander domein](werkplek/bijstand-werkvoorraad--drie-domeinen.png)
+![Werkvoorraad bijzondere bijstand, Een consulent die ook voor de Wmo en Jeugd werkt: in de kop één link per domein](werkplek/bijstand-werkvoorraad--drie-domeinen.png)
 
 ### Aanvraag bijzondere bijstand
 
@@ -1389,6 +1389,10 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 #### Eén team: 2027-000012 in behandeling bij Ivo, 2027-000007 nog niet toegewezen
 
 ![Teamwerkvoorraad bijzondere bijstand, Eén team: 2027-000012 in behandeling bij Ivo, 2027-000007 nog niet toegewezen](werkplek/bijstand-team--vol.png)
+
+#### Elke termijn: twee die lopen, één die stilstaat omdat de inwoner aan zet is, en onderaan één die besloten is en wacht op de betaling
+
+![Teamwerkvoorraad bijzondere bijstand, Elke termijn: twee die lopen, één die stilstaat omdat de inwoner aan zet is, en onderaan één die besloten is en wacht op de betaling](werkplek/bijstand-team--termijnen.png)
 
 #### 2027-000007 toegewezen aan Ilona: de bevestiging, en de lijst opnieuw opgehaald
 

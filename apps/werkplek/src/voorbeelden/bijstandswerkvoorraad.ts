@@ -18,12 +18,14 @@ export const bijstandswerkvoorraad: Bijstandswerkvoorraad = [
         'De gemeente beslist uiterlijk op 29 maart 2027: acht weken na de aanvraag van 1 februari 2027 (Algemene wet bestuursrecht, art. 4:13).',
       staatStil: false,
     },
+    termijn: { status: 'let op', resterendeDagen: 7 },
     stand: 'in behandeling',
     buitenDeRoute: [],
     besluit: 'geen concept',
     rekeningnummerNodig: false,
     vervolgNodig: false,
     sluitenNodig: false,
+    wachtOp: 'consulent',
   },
   {
     id: 'IA-1',
@@ -35,12 +37,14 @@ export const bijstandswerkvoorraad: Bijstandswerkvoorraad = [
         'De gemeente beslist uiterlijk op 5 april 2027: acht weken na de aanvraag van 8 februari 2027 (Algemene wet bestuursrecht, art. 4:13).',
       staatStil: false,
     },
+    termijn: { status: 'let op', resterendeDagen: 14 },
     stand: 'toegewezen',
     buitenDeRoute: ['niet alleenstaand'],
     besluit: 'geen concept',
     rekeningnummerNodig: false,
     vervolgNodig: false,
     sluitenNodig: false,
+    wachtOp: 'consulent',
   },
   {
     id: 'IA-3',
@@ -52,12 +56,14 @@ export const bijstandswerkvoorraad: Bijstandswerkvoorraad = [
         'De gemeente wacht op stukken. Daarom staat de termijn om te beslissen stil vanaf 16 februari 2027. De dagen waarop de gemeente wacht, komen erbij (Algemene wet bestuursrecht, art. 4:15).',
       staatStil: true,
     },
+    termijn: null,
     stand: 'in behandeling',
     buitenDeRoute: [],
     besluit: 'geen concept',
     rekeningnummerNodig: false,
     vervolgNodig: false,
     sluitenNodig: false,
+    wachtOp: 'inwoner',
   },
 ];
 
@@ -69,6 +75,7 @@ export const werkvoorraadMetBesluiten: Bijstandswerkvoorraad = [
     stand: 'in behandeling' as const,
     buitenDeRoute: [],
     besluit: 'wacht op vaststellen' as const,
+    wachtOp: 'besluitvormer' as const,
   })),
   ...bijstandswerkvoorraad.slice(1, 2).map((a) => ({
     ...a,
@@ -77,7 +84,20 @@ export const werkvoorraadMetBesluiten: Bijstandswerkvoorraad = [
     stand: 'in behandeling' as const,
     buitenDeRoute: [],
     besluit: 'bekendgemaakt' as const,
+    termijn: null,
+    wachtOp: 'uitkeringsadministrateur' as const,
   })),
 ];
 
 export const legeBijstandswerkvoorraad: Bijstandswerkvoorraad = [];
+
+/** Twintig aanvragen: genoeg om te zoeken, te filteren en te bladeren. */
+export const groteBijstandswerkvoorraad: Bijstandswerkvoorraad = Array.from({ length: 20 }, (_, i) => {
+  const [eerste, tweede, stil] = bijstandswerkvoorraad;
+  if (!eerste || !tweede || !stil) throw new Error('De voorbeelden van de werkvoorraad ontbreken');
+  return {
+    ...(i < 4 ? eerste : i < 16 ? tweede : stil),
+    id: `IA-${100 + i}`,
+    zaaknummer: `2027-${String(i + 1).padStart(6, '0')}`,
+  };
+});

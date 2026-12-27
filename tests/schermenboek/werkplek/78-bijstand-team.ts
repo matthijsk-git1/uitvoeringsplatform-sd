@@ -3,6 +3,7 @@ import { inkomensteamleider } from '../../../apps/werkplek/src/voorbeelden/ik.ts
 import { naarIlona } from '../../../apps/werkplek/src/voorbeelden/inkomen-toegewezen.ts';
 import {
   geenInkomensteams,
+  inkomensteamMetElkeTermijn,
   inkomensteams,
   inkomensteamZonderWerk,
 } from '../../../apps/werkplek/src/voorbeelden/inkomensteams.ts';
@@ -21,7 +22,9 @@ const lijst = (eerder: readonly string[]): Antwoord =>
       ? inkomensteams.map((team) => ({
           ...team,
           aanvragen: team.aanvragen.map((a) =>
-            a.id === naarIlona.id ? { ...a, stand: 'toegewezen', consulent: naarIlona.consulent } : a,
+            a.id === naarIlona.id
+              ? { ...a, stand: 'toegewezen', consulent: naarIlona.consulent, wachtOp: 'consulent' }
+              : a,
           ),
         }))
       : inkomensteams,
@@ -38,7 +41,15 @@ export const scherm: Scherm = {
       beschrijving: 'Eén team: 2027-000012 in behandeling bij Ivo, 2027-000007 nog niet toegewezen',
       adres: '/',
       bff: { [TEAMS]: ok(inkomensteams) },
-      klaar: (pagina) => pagina.getByRole('table', { name: /^Aanvragen van Team Inkomen/ }),
+      klaar: (pagina) => pagina.getByRole('table', { name: /^Teamwerkvoorraad bijzondere bijstand/ }),
+    },
+    {
+      naam: 'termijnen',
+      beschrijving:
+        'Elke termijn: twee die lopen, één die stilstaat omdat de inwoner aan zet is, en onderaan één die besloten is en wacht op de betaling',
+      adres: '/',
+      bff: { [TEAMS]: ok(inkomensteamMetElkeTermijn) },
+      klaar: (pagina) => pagina.getByRole('table').getByText('geen lopende termijn'),
     },
     {
       naam: 'toegewezen',
@@ -65,7 +76,7 @@ export const scherm: Scherm = {
       beschrijving: 'Er liggen geen aanvragen bij het team',
       adres: '/',
       bff: { [TEAMS]: ok(inkomensteamZonderWerk) },
-      klaar: (pagina) => pagina.getByText('Er liggen geen aanvragen bij dit team.'),
+      klaar: (pagina) => pagina.getByText('Er liggen geen aanvragen bij jouw teams.'),
     },
     {
       naam: 'geen-team',

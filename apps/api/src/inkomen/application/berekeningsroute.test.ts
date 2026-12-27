@@ -6,7 +6,7 @@ import { centen } from '../domain/centen.js';
 import type { VastgelegdFeit } from '../domain/inkomensfeit.js';
 import { HEUVELSTAD, rij, VLIETDORP as BELEID_VLIETDORP } from '../domain/parameters.testhulp.js';
 import { InkomensaanvraagNietGevonden } from './aanvrager.js';
-import { InkomensinvoerGeweigerd, InkomensstandPastNiet } from './bijstand-beoordelen.js';
+import { InkomensinvoerGeweigerd, InkomensstandPastNiet } from './inkomensfouten.js';
 import { BEREKENING_VELDEN, BijstandBerekenen, type VastTeLeggen } from './bijstand-berekenen.js';
 import { bijstandsaanvraag, FEITEN_VAN_NORA, GeheugenInkomenswerk } from './geheugen-inkomenswerk.testhulp.js';
 import type { Inkomensmedewerker } from './inkomensmedewerker.js';

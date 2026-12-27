@@ -5,14 +5,9 @@ import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { type Beoordeling, LEGE_BEOORDELING } from '../domain/beoordeling.js';
 import { centen } from '../domain/centen.js';
 import { InkomensaanvraagNietGevonden } from './aanvrager.js';
-import {
-  BEOORDELING_VELDEN,
-  BijstandBeoordelen,
-  InkomensinvoerGeweigerd,
-  InkomensstandPastNiet,
-  type NieuwFeit,
-  type NieuwRaadsbesluit,
-} from './bijstand-beoordelen.js';
+import { BEOORDELING_VELDEN } from './beoordeling-lezen.js';
+import { BijstandBeoordelen, type NieuwFeit, type NieuwRaadsbesluit } from './bijstand-beoordelen.js';
+import { InkomensinvoerGeweigerd, InkomensstandPastNiet } from './inkomensfouten.js';
 import { BijstandBehandelen } from './bijstand-behandelen.js';
 import { bijstandsaanvraag, GeheugenInkomenswerk } from './geheugen-inkomenswerk.testhulp.js';
 import type { Inkomensmedewerker } from './inkomensmedewerker.js';
@@ -85,7 +80,7 @@ const audit = () => opslag.audit.map(({ regel: r }) => [r.actor, r.handeling, r.
 describe('de vragen beantwoorden (R-063)', () => {
   it('V-I1: elke keer opslaan is een versie, en met de eigen bijdrage erbij volgt de berekening', async () => {
     const leeg = await beoordelen.inzien(IVO, 'IA-1');
-    expect(Object.keys(leeg).sort()).toEqual([...BEOORDELING_VELDEN].sort());
+    expect(Object.keys(leeg).sort()).toEqual([...BEOORDELING_VELDEN, 'zaakkop'].sort());
     expect(leeg).toMatchObject({
       versie: 0,
       opgeslagenOp: null,

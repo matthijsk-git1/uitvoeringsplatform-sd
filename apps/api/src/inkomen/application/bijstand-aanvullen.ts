@@ -1,22 +1,14 @@
 import type { AuditRegel } from '../../audit/audittrail.js';
 import { dagInNederland } from '../../kalender/domain/dag-in-nederland.js';
 import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
-import { type Aanvulbrief, schrijfAanvulbrief } from '../domain/aanvulbrief.js';
-import {
-  aanvulfout,
-  type Aanvulling,
-  type Aanvulverzoek,
-  type StandVanDeAanvulling,
-  standVanDeAanvulling,
-} from '../domain/aanvulling.js';
+import { schrijfAanvulbrief } from '../domain/aanvulbrief.js';
+import { aanvulfout, type Aanvulverzoek, standVanDeAanvulling } from '../domain/aanvulling.js';
 import type { Inkomensdocumentsoort } from '../domain/document.js';
-import {
-  InkomensinvoerGeweigerd,
-  InkomensstandPastNiet,
-  leesBeoordeling,
-  vergrendelOpgepakte,
-} from './bijstand-beoordelen.js';
+import { type AanvullingVoorDeConsulent, leesAanvulling, toonAanvulling } from './aanvulling-lezen.js';
+import { leesBeoordeling } from './beoordeling-lezen.js';
+import { vergrendelOpgepakte } from './bijstand-beoordelen.js';
 import { BEOORDELEN, type EigenAanvraag, werkOnderLock } from './eigen-aanvraag.js';
+import { InkomensinvoerGeweigerd, InkomensstandPastNiet } from './inkomensfouten.js';
 import { auditregelVanMedewerker, type Inkomensmedewerker } from './inkomensmedewerker.js';
 import type { Inkomenswerkopslag, Inkomenswerktransacties } from './inkomenswerkopslag.js';
 
@@ -26,41 +18,6 @@ import type { Inkomenswerkopslag, Inkomenswerktransacties } from './inkomenswerk
 // - Wat niet via het portaal binnenkomt, legt de consulent vast met de dag waarop de gemeente het ontving.
 
 const AANVULLING = 'inkomensaanvulling';
-
-export interface AanvullingVoorDeConsulent extends Pick<StandVanDeAanvulling, 'stand' | 'stukken'> {
-  readonly gevraagdOp: Kalenderdatum;
-  readonly uiterlijk: Kalenderdatum;
-  /** Staat de brief in het portaal, of stuurt de consulent haar per post? */
-  readonly viaPortaal: boolean;
-  readonly brief: Aanvulbrief;
-}
-
-/** Vaste velden: een test bewaakt dat er geen veld bij komt. */
-export const AANVULLING_VELDEN = [
-  'gevraagdOp',
-  'uiterlijk',
-  'stand',
-  'stukken',
-  'viaPortaal',
-  'brief',
-] as const satisfies readonly (keyof AanvullingVoorDeConsulent)[];
-
-export const toonAanvulling = (
-  aanvraag: Pick<EigenAanvraag, 'datumVanOntvangst' | 'instemmingPortaalOp'>,
-  aanvulling: Aanvulling,
-  vandaag: Kalenderdatum,
-): AanvullingVoorDeConsulent => {
-  const { stand, stukken } = standVanDeAanvulling(aanvulling, vandaag);
-  return {
-    gevraagdOp: aanvulling.verzoek.gevraagdOp,
-    uiterlijk: aanvulling.verzoek.uiterlijk,
-    stand,
-    stukken,
-    // Wie later instemde, kreeg deze brief nog per post.
-    viaPortaal: aanvraag.instemmingPortaalOp !== null && aanvraag.instemmingPortaalOp <= aanvulling.verzoek.tijdstip,
-    brief: schrijfAanvulbrief(aanvulling.verzoek, aanvraag.datumVanOntvangst),
-  };
-};
 
 export interface OntvangenBuitenHetPortaal {
   readonly soort: Inkomensdocumentsoort;
@@ -157,8 +114,3 @@ export class BijstandAanvullen {
     );
   }
 }
-
-export const leesAanvulling = async (
-  opslag: Pick<Inkomenswerkopslag, 'aanvullingen'>,
-  aanvraag: string,
-): Promise<Aanvulling | undefined> => (await opslag.aanvullingen([aanvraag])).get(aanvraag);

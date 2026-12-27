@@ -9,7 +9,7 @@ import {
   BETALING_OM_TE_KOPPELEN_VELDEN,
   BetalenHervatten,
 } from './betalen-hervatten.js';
-import { InkomensstandPastNiet, type Standreden } from './bijstand-beoordelen.js';
+import { InkomensstandPastNiet, type Standreden } from './inkomensfouten.js';
 import { BijstandBetalen, zetBetalingKlaar } from './bijstand-betalen.js';
 import { bijstandsaanvraag, GeheugenInkomenswerk, REKENING_VAN_NORA } from './geheugen-inkomenswerk.testhulp.js';
 import { GeenInkomensrol, type Inkomensmedewerker } from './inkomensmedewerker.js';

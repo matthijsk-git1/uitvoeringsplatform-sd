@@ -330,9 +330,10 @@ Een foutmelding noemt nooit een bedrag of rekeningnummer.
 Verdelen, oppakken en openen (R-072 van inkomen, ADR-0050; migratie 0092). Dezelfde module en databaserol als het portaal hierboven.
 
 - `GET /inkomen/werkvoorraad` (rol `inkomensconsulent`: alleen wat nu aan jou is toegewezen, op uiterste beslisdatum; met de stand van het `besluit`, en wat bekendgemaakt is onderaan, tenzij `vervolgNodig` of
-  `rekeningnummerNodig`. `sluitenNodig` als het dossier al een maand dicht kan. Een gesloten dossier staat er niet in)
+  `rekeningnummerNodig`. `sluitenNodig` als het dossier al een maand dicht kan. Een gesloten dossier staat er niet in. `termijn` zegt hoe dringend het besluit is, of null als er niets loopt
+  (R-061), en `wachtOp` wie nu aan zet is (R-072))
 - `GET /inkomen/teams` (rol `inkomensteamleider`: de eigen teams van Inkomen met consulenten en aanvragen, zonder inwoner, bedragen, rekeningnummer of waarom een aanvraag buiten de
-  route valt; in `emailNietVerstuurd` de aanvragen waarbij de e-mail na 48 uur nog niet weg is)
+  route valt; met dezelfde `termijn` en `wachtOp` als de consulent; in `emailNietVerstuurd` de aanvragen waarbij de e-mail na 48 uur nog niet weg is)
 - `GET /inkomen/aanvragen/:id` (de consulent van nu: de inwoner, de antwoorden, de documenten zonder inhoud, de `aanvulling` of null en waarom de aanvraag buiten de route
   valt; geen BSN en geen rekeningnummer)
 - `GET /inkomen/aanvragen/:id/documenten/:document` (de consulent van nu: de inhoud als bijlage, met een auditregel op het document)
@@ -413,6 +414,9 @@ Verdelen, oppakken en openen (R-072 van inkomen, ADR-0050; migratie 0092). Dezel
   `eerst de oudere betaling`, `nog niet vergeleken`, `heeft al een betaling`, `niets na te gaan` of `betalen staat niet stil`; een auditregel bij de betaling, en een bij de aanvraag)
 - `POST /inkomen/betaalstop/:stop/betalingen/:kenmerk/nagegaan` (een betaling zonder besluit is uitgezocht. 409 met `niets na te gaan` of `betalen staat niet stil`; een auditregel)
 - `POST /inkomen/betaalstop/:stop/hervatten` (zet het betalen weer aan. 409 met `betalingen nog koppelen`, `nog niet vergeleken`, `betalingen nog nagaan`, `betalingen niet bekend` of `betalen staat niet stil`; een auditregel)
+
+Elk antwoord van de beoordeling, de berekening en het besluit, bij lezen en bij schrijven, geeft ook `zaakkop`: de inwoner (naam), de stand en de termijn, zoals op het overzicht (R-072, AUD-060). De proefberekening
+legt niets vast en geeft haar niet.
 
 Een feit en een raadsbesluit dragen ook `gezien` (het hoogste volgnummer op het scherm), `bekendOp` en `vervangt` (bij een correctie het volgnummer dat niet klopte, anders null). Schrijven
 bij de beoordeling geeft de hele beoordeling terug, zoals `GET` (migratie 0093). 409 met `nog niet opgepakt`, `buiten de route`, `beoordeling veranderd`, `feiten veranderd`, `aanvulling al gevraagd` of `besluit vastgesteld`, en bij rekenen met `beoordeling niet klaar`, `berekening veranderd`, `uitkomst veranderd` of wat er ontbreekt; 422 met de `reden`

@@ -1,9 +1,11 @@
 import { cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { kees } from './voorbeelden/client';
+import { kopBekendgemaakt, kopBuitenDeRoute, kopInBehandeling, kopTeruggestuurd } from './voorbeelden/bijstandszaakkop';
+import { bijstandszaakWachtOpStukken } from './voorbeelden/bijstandszaak';
 import { kai, kaiGesloten, kaiZonderTermijn } from './voorbeelden/jeugdzaakkop';
 import { beslistermijnLoopt, inOnderzoek, onderzoekUitgevoerd, zaakAfgerond } from './voorbeelden/zaakkop';
-import { JeugdZaakkop, WmoZaakkop, type Zaakdeel } from './Zaakkop';
+import { BijstandZaakkop, JeugdZaakkop, WmoZaakkop, type Zaakdeel } from './Zaakkop';
 
 // De kop van een zaak (AUD-060, AUD-068; R-052 van wmo-melding, R-041 van jeugd): op elk scherm van een zaak hetzelfde.
 
@@ -97,5 +99,49 @@ describe('de kop van een aanvraag voor jeugdhulp', () => {
   it('een leeftijd die de bron niet geeft, staat er als onbekend', () => {
     jeugd({ ...kai, kind: { ...kai.kind, leeftijd: null } });
     expect(screen.getByText(/^Kind: Kai Synthetisch, leeftijd onbekend · /)).toBeDefined();
+  });
+});
+
+describe('de kop van een aanvraag voor bijzondere bijstand', () => {
+  const bijstand = (zaakkop = kopInBehandeling, deel: Zaakdeel = 'Beoordeling') =>
+    render(<BijstandZaakkop id="IA-1" deel={deel} geenToegang={false} zaak={{ zaaknummer: '2027-000007', zaakkop }} />);
+  const namen = () => tabbladen().map(([naam]) => naam);
+
+  it('de inwoner zonder leeftijd, de stand, de termijn en de eigen tabbladen', () => {
+    bijstand();
+    expect(screen.getByRole('heading', { level: 1, name: 'Aanvraag 2027-000007, beoordeling' })).toBeDefined();
+    expect(document.title).toBe('2027-000007 · Beoordeling · Werkplek');
+    expect(screen.getByText('Inwoner: Nora Synthetisch')).toBeDefined();
+    expect(waarde('Stand')).toBe('in behandeling');
+    expect(waarde('Termijn')).toBe('let op, nog 14 dagen');
+    expect(tabbladen()).toEqual([
+      ['Overzicht', '/bijstand/aanvragen/IA-1', null],
+      ['Beoordeling', '/bijstand/aanvragen/IA-1/beoordeling', 'page'],
+      ['Berekening', '/bijstand/aanvragen/IA-1/berekening', null],
+      ['Besluit', '/bijstand/aanvragen/IA-1/besluit', null],
+    ]);
+  });
+
+  it.each([
+    ['het besluit is teruggestuurd', kopTeruggestuurd, 'besluit teruggestuurd', 'let op, nog 14 dagen'],
+    ['het besluit is bekendgemaakt', kopBekendgemaakt, 'besluit bekendgemaakt', undefined],
+    [
+      'de gemeente wacht op stukken',
+      { ...kopInBehandeling, beslissing: bijstandszaakWachtOpStukken.beslissing, termijn: null },
+      'in behandeling',
+      'staat stil, wacht op stukken',
+    ],
+  ])('R-061: %s', (_, zaakkop, stand, termijn) => {
+    bijstand(zaakkop);
+    expect(waarde('Stand')).toBe(stand);
+    expect(waarde('Termijn')).toBe(termijn);
+  });
+
+  it('R-062: buiten de route is er niets te berekenen of te besluiten, tenzij er al een besluit in de maak was', () => {
+    bijstand(kopBuitenDeRoute);
+    expect(namen()).toEqual(['Overzicht', 'Beoordeling']);
+    cleanup();
+    bijstand({ ...kopBuitenDeRoute, besluit: 'concept' });
+    expect(namen()).toHaveLength(4);
   });
 });

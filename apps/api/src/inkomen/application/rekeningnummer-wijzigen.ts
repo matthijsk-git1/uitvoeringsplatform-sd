@@ -16,7 +16,7 @@ import {
 import { leesRekeningnummer, type Rekeningnummer } from '../domain/rekeningnummer.js';
 import { InkomensaanvraagNietGevonden } from './aanvrager.js';
 import { BETALING } from './bijstand-betalen.js';
-import { InkomensinvoerGeweigerd, InkomensstandPastNiet } from './bijstand-beoordelen.js';
+import { InkomensinvoerGeweigerd, InkomensstandPastNiet } from './inkomensfouten.js';
 import {
   BEOORDELEN,
   eigenAanvraag,

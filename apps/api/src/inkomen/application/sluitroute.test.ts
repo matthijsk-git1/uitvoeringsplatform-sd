@@ -4,7 +4,7 @@ import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import type { Systeemstand } from '../domain/betaling.js';
 import { InkomensaanvraagNietGevonden } from './aanvrager.js';
 import { BijstandBehandelen } from './bijstand-behandelen.js';
-import { InkomensstandPastNiet } from './bijstand-beoordelen.js';
+import { InkomensstandPastNiet } from './inkomensfouten.js';
 import { BijstandBetalen } from './bijstand-betalen.js';
 import { DOSSIER_VELDEN, InkomensdossierNietTeSluiten, InkomensdossierSluiten } from './dossier-sluiten.js';
 import type { Inkomenscategorie } from '../domain/bewaring.js';

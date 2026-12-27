@@ -33,3 +33,9 @@
 .bijstand .uitvoeringsplatform-keuzegroep input[type='checkbox'] {
   margin-inline-end: 0.5rem;
 }
+
+/* Een toelichting zoals ze is ingetypt, met haar eigen regels. */
+.bijstand__toelichting {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

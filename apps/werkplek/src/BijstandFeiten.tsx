@@ -13,7 +13,7 @@ import { useFocusNa } from './focus-na';
 import { Bedragveld, Datumveld, GEEN_BEDRAG, GEEN_DAG } from './Invoervelden';
 import { hoofdletter, Knoppen } from './Jeugdhandeling';
 import { datum, maand, plusMaanden } from './opmaak';
-import { LEEFVORMTEKST } from './opmaak-bijstand';
+import { isVastgesteld, LEEFVORMTEKST } from './opmaak-bijstand';
 import { useWaarschuwBijVertrek } from './useWaarschuwBijVertrek';
 
 // Het inkomen, het vermogen en de leefvorm waar de beoordeling op rust (R-065 van inkomen). Ze tellen zoals ze waren op de dag van aanvraag. De consulent
@@ -86,7 +86,7 @@ export function BijstandFeiten(props: Blokprops) {
             focusNa(knopId(open.soort));
           }}
         />
-      ) : (
+      ) : isVastgesteld(props.beoordeling.zaakkop) ? null : (
         <div className="uitvoeringsplatform-verslag__knoppen">
           {feiten
             .filter((f) => f.telt && !(f.soort === 'vermogen' && props.beoordeling.vermogensgrens === null))

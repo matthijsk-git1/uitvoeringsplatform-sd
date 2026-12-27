@@ -26,6 +26,13 @@ export const scherm: Scherm = {
       klaar: (pagina) => pagina.getByText('Nog niets.'),
     },
     {
+      naam: 'eerst-oppakken',
+      beschrijving: 'De teamleider gaf het dossier aan een ander, en die pakte het nog niet op',
+      adres: ADRES,
+      bff: { [LEZEN]: ok({ ...nogNietsVeranderd, zaakkop: { ...nogNietsVeranderd.zaakkop, stand: 'toegewezen' } }) },
+      klaar: (pagina) => pagina.getByText('Je hebt deze aanvraag nog niet opgepakt.'),
+    },
+    {
       naam: 'raadsbesluit',
       beschrijving: 'Een nieuw besluit van de Raad vastleggen: wat er ontbreekt staat bij de velden',
       adres: ADRES,

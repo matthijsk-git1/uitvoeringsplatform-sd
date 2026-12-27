@@ -1,5 +1,7 @@
 import { DataBadge } from '@nl-design-system-candidate/data-badge-react/css';
+import { Link } from '@nl-design-system-candidate/link-react/css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
+import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import type { ReactNode } from 'react';
 import { metPeildatum } from './adres';
 import type { Cliënt } from './bff/client';
@@ -237,35 +239,47 @@ export function BijstandZaakkop({
   ...rest
 }: Kopprops & { id: string; zaak: BijstandszaakInDeKop | undefined }) {
   const kop = zaak?.zaakkop;
+  // Zonder oppakken weigert de API elke vastlegging, ook na een herverdeling: zeg dat voordat iemand een formulier invult.
+  const eerstOppakken = kop?.stand === 'toegewezen' && rest.deel !== 'Overzicht';
   return (
-    <Zaakkop
-      {...rest}
-      soort="Aanvraag"
-      delen={bijstandsdelen(kop, rest.deel)}
-      adres={(pad) => bijstandsaanvraagscherm(id) + pad}
-      zaaknummer={zaak?.zaaknummer}
-      badges={
-        kop && (
-          <>
-            <Badge wat="Stand">
-              <DataBadge>{werkstand(kop)}</DataBadge>
-            </Badge>
-            {kop.termijn && (
-              <Badge wat="Termijn">
-                <TermijnBadge
-                  melding={{ termijnstatus: kop.termijn.status, resterendeDagen: kop.termijn.resterendeDagen }}
-                />
+    <>
+      <Zaakkop
+        {...rest}
+        soort="Aanvraag"
+        delen={bijstandsdelen(kop, rest.deel)}
+        adres={(pad) => bijstandsaanvraagscherm(id) + pad}
+        zaaknummer={zaak?.zaaknummer}
+        badges={
+          kop && (
+            <>
+              <Badge wat="Stand">
+                <DataBadge>{werkstand(kop)}</DataBadge>
               </Badge>
-            )}
-            {termijnstandVanBijstand(kop) === 'staat stil' && (
-              <Badge wat="Termijn">
-                <DataBadge>staat stil, wacht op stukken</DataBadge>
-              </Badge>
-            )}
-          </>
-        )
-      }
-      wie={kop && <Paragraph>Inwoner: {kop.inwoner.naam}</Paragraph>}
-    />
+              {kop.termijn && (
+                <Badge wat="Termijn">
+                  <TermijnBadge
+                    melding={{ termijnstatus: kop.termijn.status, resterendeDagen: kop.termijn.resterendeDagen }}
+                  />
+                </Badge>
+              )}
+              {termijnstandVanBijstand(kop) === 'staat stil' && (
+                <Badge wat="Termijn">
+                  <DataBadge>staat stil, wacht op stukken</DataBadge>
+                </Badge>
+              )}
+            </>
+          )
+        }
+        wie={kop && <Paragraph>Inwoner: {kop.inwoner.naam}</Paragraph>}
+      />
+      {eerstOppakken && (
+        <Mededeling>
+          <p>
+            <strong>Je hebt deze aanvraag nog niet opgepakt.</strong> Pak haar op in het{' '}
+            <Link href={bijstandsaanvraagscherm(id)}>overzicht</Link>. Daarna kun je hier iets vastleggen.
+          </p>
+        </Mededeling>
+      )}
+    </>
   );
 }

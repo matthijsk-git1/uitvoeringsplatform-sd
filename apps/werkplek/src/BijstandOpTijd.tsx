@@ -11,6 +11,7 @@ import { useFocusNa } from './focus-na';
 import { Datumveld, GEEN_DAG } from './Invoervelden';
 import { Knoppen } from './Jeugdhandeling';
 import { datum } from './opmaak';
+import { isVastgesteld } from './opmaak-bijstand';
 import { useWaarschuwBijVertrek } from './useWaarschuwBijVertrek';
 
 // Of de aanvraag op tijd was (R-064 van inkomen), en een eerdere melding van de inwoner (R-060). Te laat is nooit vanzelf een afwijzing: dan komt er bij de
@@ -59,7 +60,7 @@ export function BijstandOpTijd(props: Blokprops) {
             focusNa(KNOP);
           }}
         />
-      ) : (
+      ) : isVastgesteld(props.beoordeling.zaakkop) ? null : (
         <Button
           id={KNOP}
           purpose="secondary"

@@ -1464,6 +1464,10 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Bijzondere bijstand beoordelen, Elke vraag is ja: door naar de berekening](werkplek/bijstand-beoordeling--klaar.png)
 
+#### Het besluit is vastgesteld: de antwoorden zijn alleen nog te lezen
+
+![Bijzondere bijstand beoordelen, Het besluit is vastgesteld: de antwoorden zijn alleen nog te lezen](werkplek/bijstand-beoordeling--vastgesteld.png)
+
 #### Een nee bij de tweede vraag: een voorstel om af te wijzen, en de vraag erna staat er niet
 
 ![Bijzondere bijstand beoordelen, Een nee bij de tweede vraag: een voorstel om af te wijzen, en de vraag erna staat er niet](werkplek/bijstand-beoordeling--afwijzen.png)
@@ -1537,6 +1541,10 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 #### De berekening is vastgelegd, met de gebruikte regels en bedragen open
 
 ![Bijzondere bijstand berekenen, De berekening is vastgelegd, met de gebruikte regels en bedragen open](werkplek/bijstand-berekening--vastgelegd.png)
+
+#### Het besluit is vastgesteld: de berekening is er alleen nog om na te kijken
+
+![Bijzondere bijstand berekenen, Het besluit is vastgesteld: de berekening is er alleen nog om na te kijken](werkplek/bijstand-berekening--vastgesteld.png)
 
 #### Na het vastleggen veranderde er iets: dat staat erbij, en de berekening blijft staan
 
@@ -1749,6 +1757,10 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 #### Er is na de toekenning niets bekend geworden
 
 ![Bijzondere bijstand na het besluit, Er is na de toekenning niets bekend geworden](werkplek/bijstand-vervolg--niets-veranderd.png)
+
+#### De teamleider gaf het dossier aan een ander, en die pakte het nog niet op
+
+![Bijzondere bijstand na het besluit, De teamleider gaf het dossier aan een ander, en die pakte het nog niet op](werkplek/bijstand-vervolg--eerst-oppakken.png)
 
 #### Een nieuw besluit van de Raad vastleggen: wat er ontbreekt staat bij de velden
 

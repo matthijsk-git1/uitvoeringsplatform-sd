@@ -21,6 +21,7 @@ import type { Blokprops } from './BijstandbeoordelingScherm';
 import { useBijstandshandeling } from './Bijstandhandeling';
 import { hoofdletter } from './Jeugdhandeling';
 import { useFocusNa } from './focus-na';
+import { tijdstip } from './opmaak';
 import { Opslagbalk } from './Schrijfscherm';
 import { useWaarschuwBijVertrek } from './useWaarschuwBijVertrek';
 
@@ -184,6 +185,38 @@ export function BijstandVragen({
           </Button>
         </Opslagbalk>
       </form>
+    </Kaart>
+  );
+}
+
+/** De antwoorden waar het besluit op rust. Alleen te lezen. */
+export function BijstandAntwoorden({
+  beoordeling: { versie, antwoorden, opgeslagenOp },
+}: Pick<Blokprops, 'beoordeling'>) {
+  const gegeven = ALLE.filter((v) => antwoorden[v].antwoord !== null);
+  return (
+    <Kaart variant="overzicht" titel="De vragen">
+      {opgeslagenOp === null ? (
+        <Paragraph>Er is niets ingevuld.</Paragraph>
+      ) : (
+        <p className="uitvoeringsplatform-uitleg">
+          Versie {versie}, opgeslagen op {tijdstip(opgeslagenOp)}.
+        </p>
+      )}
+      <dl className="uitvoeringsplatform-gegevens">
+        {gegeven.map((v) => [
+          <dt key={`${v}-vraag`}>{VRAAG[v].vraag}</dt>,
+          <dd key={v}>
+            {hoofdletter(antwoorden[v].antwoord ?? '')}
+            {antwoorden[v].toelichting !== '' && (
+              <>
+                <br />
+                <span className="bijstand__toelichting">{antwoorden[v].toelichting}</span>
+              </>
+            )}
+          </dd>,
+        ])}
+      </dl>
     </Kaart>
   );
 }

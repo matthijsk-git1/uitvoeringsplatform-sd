@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
 import { gebruikNepBff, ok, type Route } from './test/nep-bff';
@@ -18,15 +18,18 @@ import {
   beoordelingMetMelding,
   beoordelingMetRaadsbesluit,
   beoordelingTeLaat,
+  beoordelingVastgesteld,
   legeBeoordeling,
 } from './voorbeelden/bijstandsbeoordeling';
 import {
   bijstandszaak,
+  bijstandszaakBesloten,
   bijstandszaakBuitenDeRoute,
   bijstandszaakInBehandeling,
   bijstandszaakStukkenPerPost,
   bijstandszaakWachtOpStukken,
 } from './voorbeelden/bijstandszaak';
+import { kopBekendgemaakt } from './voorbeelden/bijstandszaakkop';
 import { inkomensconsulent } from './voorbeelden/ik';
 import {
   proefAllesZelfDragen,
@@ -568,5 +571,57 @@ describe('zonder toegang', () => {
     expect((await screen.findByRole('alert')).textContent).toBe(
       'Deze aanvraag is niet gevonden of niet aan jou toegewezen.',
     );
+  });
+});
+
+describe('het besluit is vastgesteld: alleen nog te lezen (R-068 en R-070)', () => {
+  const knoppen = () =>
+    within(screen.getByRole('main'))
+      .queryAllByRole('button')
+      .map((k) => k.textContent);
+
+  it('de beoordeling toont de antwoorden, zonder formulier of knop, en wijst naar wat er na het besluit komt', async () => {
+    bff.routes[BEOORDELING] = ok(beoordelingVastgesteld);
+    open('/beoordeling');
+    await screen.findByText('Het besluit is vastgesteld.');
+    expect(screen.queryByRole('form')).toBeNull();
+    expect(screen.queryByRole('radio')).toBeNull();
+    expect(knoppen()).toEqual(['Meer over dit doel']);
+    expect(screen.getByText('1. Doen de kosten zich voor?').nextElementSibling?.textContent).toMatch(/^Ja/);
+    const melding = screen.getByText('Het besluit is vastgesteld.').parentElement!;
+    expect(within(melding).getByRole('link', { name: 'Na het besluit' }).getAttribute('href')).toBe(
+      '/bijstand/aanvragen/IA-1/vervolg',
+    );
+  });
+
+  it('ook als de brief nog op de post moet', async () => {
+    bff.routes[BEOORDELING] = ok({
+      ...beoordelingVastgesteld,
+      zaakkop: { ...kopBekendgemaakt, besluit: 'vastgesteld, nog te versturen' },
+    });
+    open('/beoordeling');
+    await screen.findByText('Het besluit is vastgesteld.');
+    expect(screen.queryByRole('form')).toBeNull();
+  });
+
+  it('de berekening is er alleen om na te kijken, en heet niet meer verouderd', async () => {
+    bff.routes[BEREKENING] = ok({ ...verouderdeBerekening, zaakkop: kopBekendgemaakt });
+    open('/berekening');
+    await screen.findByText('Het besluit is vastgesteld.');
+    expect(screen.getByRole('heading', { name: 'Vastgelegde berekening' })).toBeTruthy();
+    expect(screen.queryByRole('form')).toBeNull();
+    expect(screen.queryByText('Deze berekening is verouderd.')).toBeNull();
+  });
+
+  it('op het overzicht is er niet meer om stukken te vragen, en geen ontvangst vast te leggen', async () => {
+    bff.routes[ZAAK] = ok(bijstandszaakBesloten);
+    open();
+    await screen.findByText('Het besluit is bekendgemaakt.');
+    expect(screen.queryByRole('button', { name: 'Om stukken vragen' })).toBeNull();
+    cleanup();
+    bff.routes[ZAAK] = ok({ ...bijstandszaakBesloten, aanvulling: aanvullingWacht });
+    open();
+    await screen.findByRole('heading', { name: 'Ontbrekende stukken' });
+    expect(screen.queryByRole('button', { name: /^Ontvangst vastleggen/ })).toBeNull();
   });
 });

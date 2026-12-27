@@ -4,6 +4,7 @@ import {
   vastgelegdeBerekening,
   verouderdeBerekening,
 } from '../../../apps/werkplek/src/voorbeelden/berekening-bij-aanvraag.ts';
+import { kopBekendgemaakt } from '../../../apps/werkplek/src/voorbeelden/bijstandszaakkop.ts';
 import { inkomensconsulent } from '../../../apps/werkplek/src/voorbeelden/ik.ts';
 import {
   proefAllesZelfDragen,
@@ -122,6 +123,13 @@ export const scherm: Scherm = {
         await pagina.getByText('Gebruikte regels en bedragen').click();
       },
       klaar: (pagina) => pagina.getByText(/^Rekenregels: /),
+    },
+    {
+      naam: 'vastgesteld',
+      beschrijving: 'Het besluit is vastgesteld: de berekening is er alleen nog om na te kijken',
+      adres: ADRES,
+      bff: { [LEZEN]: ok({ ...vastgelegdeBerekening, zaakkop: kopBekendgemaakt }) },
+      klaar: (pagina) => pagina.getByText('Het besluit is vastgesteld.'),
     },
     {
       naam: 'verouderd',

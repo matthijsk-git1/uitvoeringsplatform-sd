@@ -506,4 +506,50 @@ describe('na een herstel uit een back-up (ADR-0049, V-I10; het herstel zelf in s
     await ronde();
     expect(await ontvangen()).toHaveLength(1);
   });
+
+  it('de aansluiting telt een gevonden betaling één keer mee, ook als haar aanvraag er niet meer is (F4)', async () => {
+    // Een maand waarin geen andere test iets doet.
+    nu = '2031-07-03T10:00:00.000Z';
+    const zonderAanvraag = randomUUID().replaceAll('-', '');
+    await legStil({ journaal_bekend: false });
+    await beheer.transaction().execute((trx) => haalBetaalopdrachtWeg(trx, kenmerk));
+    await beheer.insertInto('betaallijst').values({ stop: STOP, tijdstip: nu }).execute();
+    const gevonden = { stop: STOP, naam: 'Nora Synthetisch', rekeningnummer: 'NL91ABNA0417164300', reden: null };
+    await beheer
+      .insertInto('gevonden_betaling')
+      .values([
+        { ...gevonden, kenmerk, bedrag: 19_600, ontvangen_op: nu, standen: ['aangenomen', 'uitgevoerd'] },
+        {
+          ...gevonden,
+          kenmerk: zonderAanvraag,
+          bedrag: 5_000,
+          ontvangen_op: nu,
+          standen: ['uitgevoerd', 'teruggeboekt'],
+        },
+      ])
+      .execute();
+    const NIETS = { aantal: 0, totaal: 0 };
+    const juli = {
+      vrijgegeven: NIETS,
+      aangenomen: { aantal: 1, totaal: 19_600 },
+      uitgevoerd: { aantal: 2, totaal: 24_600 },
+      teruggeboekt: { aantal: 1, totaal: 5_000 },
+    };
+    const klopt = async () =>
+      expect(await betalen.aansluiting(UDO, kalenderdatum('2031-07-01'))).toMatchObject({
+        dagen: [{ dag: '2031-07-03', ...juli }],
+        totaal: juli,
+        verschil: [],
+      });
+    await klopt();
+    const { zaaknummer } = await beheer
+      .selectFrom('inkomensaanvraag')
+      .select('zaaknummer')
+      .where('id', '=', aanvraag)
+      .executeTakeFirstOrThrow();
+    await hervatten.koppel(UDO, STOP, zonderAanvraag, null);
+    await hervatten.koppel(UDO, STOP, kenmerk, zaaknummer);
+    await klopt();
+    expect(await betalen.aansluiting(UDO, kalenderdatum('2031-08-01'))).toMatchObject({ dagen: [] });
+  });
 });

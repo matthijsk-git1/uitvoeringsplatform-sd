@@ -315,6 +315,8 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     - Een dag is de dag waarop dit systeem iets vastlegde of van het financiële systeem hoorde, niet de boekdatum van de bank [P].
     - Van wat in een maand is vrijgegeven en nu niet is uitgevoerd, staat per stand hoeveel het is. Dat is het verschil dat een mens moet kunnen uitleggen [P].
     - Wat buiten het systeem is betaald, staat apart en telt niet mee: daar is geen bewijs van uit het financiële systeem [P] (F8).
+    - Was de hele database weg, dan telt een betaling die uit het financiële systeem terugkwam één keer mee, ook als haar aanvraag er niet meer is [P]. Haar dag is de dag waarop het betaalproces de
+      lijst las.
 - Open vragen: F2, F3, F4, F5 (de uitgave van 2027 nalezen), F6 en F7.
 - Concept-cases: V-I1, V-I8, V-I9, V-I10, V-I11, V-I12, V-I20, V-I21, V-I23, V-I27, V-I29.
 

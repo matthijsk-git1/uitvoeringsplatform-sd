@@ -273,7 +273,18 @@ export async function leesBetaalverlopen(
       ]),
     )
     .execute();
-  return rijen.map((rij) => ({
+  // Na het verlies van de hele database (migratie 0106): wat het financiële systeem noemde en niet in het betaaljournaal kwam. Hoort de betaling bij een
+  // aanvraag, dan staat ze hierboven, met dezelfde standen op dezelfde dag.
+  const gevonden = await trx
+    .selectFrom('gevonden_betaling as g')
+    .innerJoin('betaallijst as l', 'l.stop', 'g.stop')
+    .select(['g.bedrag', 'g.standen', 'l.tijdstip'])
+    .where(inDeze(sql`l.tijdstip`))
+    .where(({ not, exists, selectFrom }) =>
+      not(exists(selectFrom('betaalopdracht as o').select('o.kenmerk').whereRef('o.kenmerk', '=', 'g.kenmerk'))),
+    )
+    .execute();
+  const uitHetJournaal = rijen.map((rij) => ({
     bedrag: centen(rij.bedrag),
     vrijgegevenOp: rij.vrijgegeven_op?.toISOString() ?? null,
     pogingen: Number(rij.pogingen),
@@ -283,6 +294,17 @@ export async function leesBetaalverlopen(
     })),
     betaaldOp: rij.betaald_op === null ? null : kalenderdatum(rij.betaald_op),
   }));
+  const zonderAanvraag = gevonden.map((rij) => ({
+    bedrag: centen(rij.bedrag),
+    vrijgegevenOp: null,
+    pogingen: 0,
+    antwoorden: rij.standen.map((stand) => ({
+      stand: uitLijst(SYSTEEMSTANDEN, stand),
+      ontvangenOp: rij.tijdstip.toISOString(),
+    })),
+    betaaldOp: null,
+  }));
+  return [...uitHetJournaal, ...zonderAanvraag];
 }
 
 export async function schrijfBetaalvrijgave(trx: Transaction<Schema>, v: NieuweBetaalvrijgave): Promise<void> {

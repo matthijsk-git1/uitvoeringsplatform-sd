@@ -10,7 +10,7 @@
 }
 
 /* Net zo wit als een tekstvak; de browser maakt een keuzelijst anders grijs, alsof hij uit staat. */
-.uitvoeringsplatform-werkplek .uitvoeringsplatform-keuzelijst:enabled {
+.uitvoeringsplatform-variant-a .uitvoeringsplatform-keuzelijst:enabled {
   background-color: var(--uitvoeringsplatform-color-oppervlak);
 }
 

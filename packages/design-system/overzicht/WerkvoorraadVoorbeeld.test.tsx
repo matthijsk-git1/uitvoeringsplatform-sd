@@ -49,7 +49,7 @@ describe('Werkvoorraad in het bouwstenenoverzicht', () => {
 
   it('wisselt het thema op dezelfde bouwstenen zonder de termijnkeuze te verliezen', () => {
     const { container } = render(<WerkvoorraadVoorbeeld />);
-    const variant = '.uitvoeringsplatform-thema.uitvoeringsplatform-werkplek';
+    const variant = '.uitvoeringsplatform-thema.uitvoeringsplatform-variant-a';
     const tabel = screen.getByRole('table');
     expect(container.querySelector(variant)?.contains(tabel)).toBe(true);
     fireEvent.click(screen.getByRole('radio', { name: 'Vandaag' }));

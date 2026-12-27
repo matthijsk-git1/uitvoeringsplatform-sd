@@ -16,7 +16,7 @@ Aanvulling (2026-10-17, Matthijs): pakketten uit `@nl-design-system-candidate` (
 
 Aanvulling (2026-12-26, Matthijs, akkoord op het voorstel voor AUD-078): één stijl voor alle schermen.
 
-- De nieuwe stijl (variant A: een lichtblauw vlak met witte kaarten) is voorlopig de standaard, voor de werkplek en daarna het portaal. Het blijft een themawissel op dezelfde tokens. [P]
+- De nieuwe stijl (variant A: een lichtblauw vlak met witte kaarten) is voorlopig de standaard, voor de werkplek en het portaal. Het blijft een themawissel op dezelfde tokens. [P]
 - De app zet het thema één keer, op `body`. Een scherm zet zelf geen thema aan; zo kan er binnen één taak geen tweede stijl ontstaan. [P]
 - De kop, de doelbalk en de inhoud beginnen op één lijn, en het vlak loopt van rand tot rand. De kop toont elk domein waarin iemand werkt (ADR-0042). [P]
 - De doelbalk is één regel: het doel en dat de raadpleging in de audittrail komt. De uitleg met de grondslag staat één klik verder. [P]

@@ -1072,7 +1072,9 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   - Een inwoner (rol `inwoner`) ziet de auditregels over de eigen persoon, de eigen meldingen als cliënt en wat
     daarbij hoort (verslag, document, correctieverzoek, taak, bericht, contactmoment), per dag samengevat met de
     datum in Nederlandse tijd, de rol, "bekeken" of "vastgelegd", het doel in gewone taal en het aantal keer (WZ1 B,
-    WZ2 C, WZ3 B). De nieuwste dag eerst; bij een regel met een melding de meldingsdatum.
+    WZ2 C, WZ3 B). De nieuwste dag eerst; bij een regel met een melding de meldingsdatum. Het scherm
+    zet elke dag één keer als kop boven de regels van die dag, en wie meer dan één melding heeft, kan er een kiezen; dat
+    gaat over wat al is opgehaald (AUD-063) [P].
   - De rol volgt uit het doel: `consulent`, `teamleider`, `toetser` of `besluitvormer` voor een medewerker (elk doel
     hoort bij precies één rol, R-005; de laatste twee sinds stap B8, bij `besluit toetsen` en `besluit vaststellen`,
     R-029 en R-030 in `docs/context/wmo-aanvraag/regels.md`; de tekst in het portaal is een voorstel [P]), "automatisch" voor de systeemactor (WZ6 A), "beheer" voor de beheerrol, en "de persoon die namens u

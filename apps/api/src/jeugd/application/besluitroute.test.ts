@@ -152,7 +152,7 @@ const weigering = (werk: Promise<unknown>) =>
 describe('het concept', () => {
   it('begint leeg, noemt wat ontbreekt en wordt per keer opslaan een versie', async () => {
     const leeg = await voorbereiden.inzien(JASMIJN, 'JA-1');
-    expect(Object.keys(leeg).sort()).toEqual([...BESLUIT_VOORBEREIDEN_VELDEN].sort());
+    expect(Object.keys(leeg).sort()).toEqual([...BESLUIT_VOORBEREIDEN_VELDEN, 'zaakkop'].sort());
     expect(leeg).toMatchObject({
       datumVanOntvangst: '2027-02-08',
       stand: 'geen concept',

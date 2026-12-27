@@ -25,6 +25,7 @@ export const scherm: Scherm = {
         await pagina.getByRole('radio', { name: 'Per post' }).check();
         await pagina.getByLabel('Dag van ontvangst').fill('2026-11-17');
         await pagina.getByRole('button', { name: 'Aanvraag registreren' }).click();
+        await pagina.locator('summary', { hasText: 'Aanvraag intrekken' }).click();
         await pagina.getByRole('button', { name: 'Intrekken vastleggen' }).click();
         await pagina.getByText('Kies hoe de inwoner dit liet weten.').waitFor();
       },

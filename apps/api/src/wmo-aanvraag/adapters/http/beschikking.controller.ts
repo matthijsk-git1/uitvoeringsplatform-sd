@@ -41,6 +41,7 @@ import {
 import { BeschikkingVaststellen, type Vastgesteld } from '../../application/vaststellen.js';
 import { MOTIVERING_MAX, REDEN_NIET_VIA_BERICHTENVERKEER_MAX } from '../../domain/conceptbeschikking.js';
 import { REDEN_NIET_OPNIEUW_VERSTUREN_MAX } from '../../domain/opnieuw-versturen.js';
+import type { MetZaakkop } from '../../../wmo-melding/application/zaakkop.js';
 
 // Invoer aan de grens altijd met Zod (security.md). Alleen de vorm en een bovengrens aan de lengte; of de inhoud
 // klopt, toetst de use case, zodat een fout in de inhoud 422 met een auditregel geeft en geen 400 zonder.
@@ -142,9 +143,11 @@ export class BeschikkingController {
   async inzien(
     @HuidigeGebruiker() gebruiker: Gebruiker,
     @Param('id') id: unknown,
-  ): Promise<BeschikkingVoorDeConsulent> {
+    @Query('peildatum') peildatum: unknown,
+  ): Promise<BeschikkingVoorDeConsulent & MetZaakkop> {
     const melding = leesMeldingId(id);
-    return uitvoeren(() => this.voorbereiden.inzien(gebruiker, melding));
+    const dag = leesPeildatum(peildatum);
+    return uitvoeren(() => this.voorbereiden.inzien(gebruiker, melding, dag));
   }
 
   /** Slaat een versie van het concept op; onvolledig mag. 422 bij een fout in de vorm of zonder aanvraag. */

@@ -1,5 +1,7 @@
 import { CLIËNT_VELDEN, type CliëntVanDeZaak, cliëntOmTeTonen } from './client-van-de-zaak.js';
 import { ConceptVeranderd } from './concept-veranderd.js';
+import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
+import { type MetZaakkop, zaakkopVan } from './zaakkop.js';
 import type { AuditRegel } from '../../audit/audittrail.js';
 import { type Correctiestatus, correctiestatus } from '../domain/correctie.js';
 import type { Doel } from '../../autorisatie/domain/doel.js';
@@ -182,9 +184,17 @@ async function versiesMetReactie(opslag: Verslagopslag, verslag: string): Promis
 }
 
 export class ConceptInzien {
-  constructor(private readonly transacties: Verslagtransacties) {}
+  constructor(
+    private readonly transacties: Verslagtransacties,
+    private readonly vandaag: () => Kalenderdatum,
+  ) {}
 
-  async inzien(medewerker: Medewerker, melding: string): Promise<ConceptVoorDeConsulent> {
+  /** Met de kop van de zaak op de peildatum; opslaan en verstrekken geven die niet. */
+  async inzien(
+    medewerker: Medewerker,
+    melding: string,
+    peildatum: Kalenderdatum = this.vandaag(),
+  ): Promise<ConceptVoorDeConsulent & MetZaakkop> {
     const uitkomst = await this.transacties.binnen(medewerker.gemeente, async (opslag) => {
       const gegevens = await opslag.haalMelding(melding);
       if (!magBehandelen(medewerker, gegevens, DOEL)) {
@@ -192,13 +202,17 @@ export class ConceptInzien {
         return undefined;
       }
       const cliënt = cliëntOmTeTonen(await opslag.wieIsCliënt(melding));
+      const zaakkop = zaakkopVan(gegevens, await opslag.termijnfeiten(melding), peildatum);
       const verslag = await opslag.verslagVan(melding);
       if (verslag === undefined) {
         await opslag.schrijfAudit(regel(medewerker, 'raadplegen', 'melding', melding));
-        return alleZeven(gegevens, cliënt, undefined);
+        return { ...alleZeven(gegevens, cliënt, undefined), zaakkop };
       }
       await opslag.schrijfAudit(regel(medewerker, 'raadplegen', 'verslag', verslag));
-      return alleZeven(gegevens, cliënt, await opslag.concept(verslag), await versiesMetReactie(opslag, verslag));
+      return {
+        ...alleZeven(gegevens, cliënt, await opslag.concept(verslag), await versiesMetReactie(opslag, verslag)),
+        zaakkop,
+      };
     });
     if (uitkomst === undefined) throw new MeldingNietGevonden();
     return uitkomst;

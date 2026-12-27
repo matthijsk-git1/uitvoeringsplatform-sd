@@ -80,6 +80,10 @@ export class GeheugenVerslagopslag implements Verslagtransacties, PortaalVerslag
     const opslag: Verslagopslag = {
       haalMelding: async (id) => this.meldingen.find((m) => m.id === id),
       wieIsCliënt: async (melding) => this.personen.get(this.cliënten.get(melding) ?? '') ?? null,
+      termijnfeiten: async (melding) => ({
+        eersteVerstrekking: this.versies.get(this.verslagen.get(melding) ?? '')?.[0]?.verstrektOp ?? null,
+        aanvraagdatum: this.meldingen.find((m) => m.id === melding)?.aanvraagdatum ?? null,
+      }),
       vergrendelMelding: async (id) => {
         // Zoals de echte opslag na lock_timeout (ADR-0033, aanvulling 2026-11-14).
         if (this.bezet.has(id)) throw new MeldingBezet();

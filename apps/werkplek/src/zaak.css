@@ -2,22 +2,6 @@
   overflow-wrap: anywhere;
 }
 
-.zaak__kop {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 0.5rem 1rem;
-  margin-block: 0.75rem 1.25rem;
-}
-
-.zaak__kop :is(h1, dl, dd) {
-  margin: 0;
-}
-
-.zaak__kop button {
-  margin-inline-start: auto;
-}
-
 .zaak__overzicht {
   display: grid;
   grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
@@ -103,15 +87,7 @@
   border-block-start: 1px solid var(--uitvoeringsplatform-color-rand);
 }
 
-.zaak__terug {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: 0.5rem;
-}
 .zaak__toelichting,
-.zaak__terug span,
 .zaak__links span,
 .zaak__verloop span,
 .zaak__verloop time {

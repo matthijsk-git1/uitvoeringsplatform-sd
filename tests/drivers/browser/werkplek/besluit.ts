@@ -345,6 +345,7 @@ export const verstuurBeschikkingPerPost: Handeling<'verstuurBeschikkingPerPost'>
 
 export const trekAanvraagIn: Handeling<'trekAanvraagIn'> = async (ingelogd, melding, dag) => {
   const pagina = await openVoorbereiden(ingelogd, melding);
+  await pagina.locator('summary', { hasText: 'Aanvraag intrekken' }).click();
   await pagina.getByLabel('Dag waarop de inwoner dit liet weten').fill(dag);
   await pagina.getByRole('radio', { name: 'Per telefoon' }).check();
   await pagina.getByRole('button', { name: 'Intrekken vastleggen' }).click();

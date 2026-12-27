@@ -13,7 +13,7 @@ import type { Blokkade } from '../domain/blokkade.js';
 import { LEEFTIJDSGRENS } from '../domain/bevoegdheid.js';
 import { leeftijdOp, verjaardag } from '../../kalender/domain/leeftijd.js';
 import { type Jeugdtaak, openTaken } from '../domain/taken.js';
-import { type LopendeTermijn, lopendeTermijn } from '../domain/termijnstatus.js';
+import type { LopendeTermijn } from '../domain/termijnstatus.js';
 import { type Jeugdstand, opBeslisdatum, standVan } from '../domain/toewijzen.js';
 import { type RedenWoonplaats, type Woonplaats, woonplaatsHoudtTegen } from '../domain/woonplaats.js';
 import { JEUGDVOORZIENINGEN } from '../domain/voorziening.js';
@@ -36,6 +36,7 @@ import type {
   VastgelegdeIntrekking,
 } from './jeugdwerkopslag.js';
 import { type ToewijzingVoorDeConsulent, toewijzingVoorDeConsulent } from './toewijzing-volgen.js';
+import { termijnVan } from './zaakkop.js';
 
 // R-041 Behandelen (docs/context/jeugd/regels.md): de jeugdconsulent ziet en behandelt alleen de aanvragen die nu aan hem
 // zijn toegewezen. Rol, doel en toewijzing samen, bij elk verzoek opnieuw en in dezelfde transactie als het werk. Elke
@@ -181,17 +182,13 @@ export async function zaakdeelVan(
     magOpnieuwVersturen: geslotenOp === null && naarAanbieder.toewijzing.magOpnieuwVersturen,
     magZelfAfronden: geslotenOp === null && naarAanbieder.toewijzing.magZelfAfronden,
   };
-  const beslissing = beslissingVoor(aanvraag.datumVanOntvangst);
   return {
     id: aanvraag.id,
     zaaknummer: aanvraag.zaaknummer,
     datumVanOntvangst: aanvraag.datumVanOntvangst,
     voorziening: JEUGDVOORZIENINGEN.find((v) => v.id === aanvraag.voorziening)?.naam ?? aanvraag.voorziening,
-    beslissing,
-    termijn: lopendeTermijn(
-      { einddatum: beslissing.einddatum, loopt: besluit !== 'bekendgemaakt' && geslotenOp === null },
-      vandaag,
-    ),
+    beslissing: beslissingVoor(aanvraag.datumVanOntvangst),
+    termijn: termijnVan(aanvraag, besluit, vandaag),
     stand: standVan(aanvraag.toewijzing, geslotenOp),
     besluit,
     taken,

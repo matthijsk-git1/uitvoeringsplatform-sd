@@ -27,5 +27,9 @@ paths:
   de uitleg één klik verder. De nieuwe stijl staat op `body` (`index.html`): een scherm zet zelf geen thema aan (ADR-0007). Elke werkvoorraad heeft hetzelfde
   lijstpatroon: zoeken, filters met aantallen, de uitleg bij de termijnen achter één knop en vijftien regels per pagina
   (`Lijstdelen.tsx` en `lijst.ts`; voor een teamleider ook `teamlijst.ts` en `Teamfilters.tsx`). Zoeken en filteren gaan
-  over de lijst die er al is, dus zonder nieuwe raadpleging. Elk
+  over de lijst die er al is, dus zonder nieuwe raadpleging. Elk scherm van een zaak begint met de zaakkop
+  (`Zaakkop.tsx`: nummer, van wie, stand, termijn en de onderdelen als tabbladen; het antwoord van elke `GET` onder een zaak
+  geeft daarvoor `zaakkop`). Wat een volgende stap tegenhoudt of aandacht vraagt, staat op het overzicht in het blok
+  "Eerst nodig" (`EerstNodig.tsx`), met de knop erbij; wat zelden nodig is en niet terug kan, staat dicht onder "Minder
+  vaak nodig". Elk
   scherm in elke toestand: `docs/ontwerp/schermen/` (`pnpm schermenboek`)

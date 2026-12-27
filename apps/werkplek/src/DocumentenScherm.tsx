@@ -1,6 +1,5 @@
 import { Button } from '@nl-design-system-candidate/button-react';
 import '@nl-design-system-candidate/button-css/button.css';
-import { Link } from '@nl-design-system-candidate/link-react/css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
 import { Keuzegroep } from '@uitvoeringsplatform/design-system/keuzegroep';
@@ -8,9 +7,7 @@ import { Keuzegroep } from '@uitvoeringsplatform/design-system/keuzegroep';
 import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { Veld } from '@uitvoeringsplatform/design-system/veld';
 import { type FormEvent, useCallback, useEffect, useRef, useState } from 'react';
-import { Cliëntregel } from './Clientregel';
-import { Schermkop } from './Schermkop';
-import { metPeildatum } from './adres';
+import { WmoZaakkop } from './Zaakkop';
 import { datum } from './opmaak';
 import {
   type Document,
@@ -67,12 +64,12 @@ export function DocumentenScherm({ id, peildatum }: { id: string; peildatum: str
 
   const laad = useCallback(async () => {
     try {
-      const gevonden = await haalDocumenten(id);
+      const gevonden = await haalDocumenten(id, peildatum);
       zetStand(gevonden ? { soort: 'gevonden', ...gevonden } : { soort: 'niet gevonden' });
     } catch {
       zetStand({ soort: 'fout' });
     }
-  }, [id]);
+  }, [id, peildatum]);
 
   useEffect(() => {
     void laad();
@@ -105,15 +102,13 @@ export function DocumentenScherm({ id, peildatum }: { id: string; peildatum: str
 
   return (
     <>
-      <Paragraph>
-        <Link href={metPeildatum(`/meldingen/${encodeURIComponent(id)}`, peildatum)}>Terug naar de zaak</Link>
-      </Paragraph>
-      <Schermkop
-        titel="Documenten"
-        bij="bij melding"
-        zaaknummer={stand.soort === 'gevonden' ? stand.zaaknummer : undefined}
+      <WmoZaakkop
+        id={id}
+        peildatum={peildatum}
+        deel="Documenten"
+        geenToegang={stand.soort === 'niet gevonden'}
+        zaak={stand.soort === 'gevonden' ? stand : undefined}
       />
-      {stand.soort === 'gevonden' && <Cliëntregel cliënt={stand.cliënt} />}
       <div role="status">{bevestiging && <Mededeling soort="info">{bevestiging}</Mededeling>}</div>
       {fout && (
         <Mededeling soort="fout" rol="alert">

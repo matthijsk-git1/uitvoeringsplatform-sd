@@ -98,11 +98,11 @@ bevinding bij; dit document verandert alleen als een besluit verandert.
 | AUD-053 | Het contract tussen API en schermen is overgetypt | Tot een derde domein. Vraagt een ADR |
 | AUD-055 | Navigatie, titels en gesloten lijsten gaan uit van twee domeinen | De kop en de titel van de werkplek zijn klaar voor meer domeinen (2026-12-26); de rest bij het derde domein |
 | AUD-059 | Het eerste beeld bestaat uit uitleg en filters, niet uit werk | Klaar (2026-12-26): de doelbalk is één regel, de filters staan op één regel en de uitleg bij de termijnen staat achter één knop. Op 1280 bij 720 staan er minstens vijf zaken in beeld |
-| AUD-060 | Uitzonderingen zien er hetzelfde uit als gewone gegevens | Volgt in stap 3 van de nieuwe stijl (akkoord 2026-12-26) |
+| AUD-060 | Uitzonderingen zien er hetzelfde uit als gewone gegevens | Klaar (2026-12-26): wat tegenhoudt, aandacht vraagt of goed is om te weten staat bij Wmo en Jeugd in één blok "Eerst nodig", met een eigen woord en pictogram en de knop erbij |
 | AUD-061 | Het Wmo-verslag is een lang wettelijk formulier, ook voor de inwoner | Tot de titels zijn vastgesteld en getoetst bij inwoners |
 | AUD-063 | Lange lijsten zijn niet te overzien | Klaar voor de vier werkvoorraden (2026-12-26): zoeken, filters met aantallen en vijftien regels per pagina. "Wie zag mijn gegevens" in het portaal volgt in stap 6 van de nieuwe stijl |
 | AUD-065 | De lijst zegt niet wie aan zet is, en afgerond werk is onvindbaar | Volgt in stap 4 van de nieuwe stijl (akkoord 2026-12-26) |
-| AUD-068 | Wmo en Jeugd gedragen zich verschillend zonder functionele reden | De lijsten werken gelijk en Jeugd heeft de termijnkleuren van de Wmo (2026-12-26); de zaakkop, het intrekken en open taken in de lijst van de Wmo volgen in stap 3 en 4 van de nieuwe stijl |
+| AUD-068 | Wmo en Jeugd gedragen zich verschillend zonder functionele reden | De lijsten werken gelijk en Jeugd heeft de termijnkleuren van de Wmo (2026-12-26); de zaakkop en het intrekken zijn gelijk (2026-12-26); open taken in de lijst van de Wmo volgen in stap 4 van de nieuwe stijl |
 | AUD-070 | De productinrichting is te smal voor een echte gemeente | Tot het besluit of tarieven en facturatie bij het platform horen |
 | AUD-072 | Gemeentenaam, teksten, signaalgrenzen en afzender zijn voor elke gemeente gelijk of afgeleid | Tot een gemeente aansluit, zoals eerder besloten bij issue #487 |
 | AUD-078 | Twee ontwerpstijlen in één taak, en een schil die niet uitlijnt | Variant A is voorlopig de standaard (ADR-0007, aanvulling 2026-12-26). De werkplek is om; het portaal volgt in stap 6 van de nieuwe stijl. De proef met gebruikers moet nog |

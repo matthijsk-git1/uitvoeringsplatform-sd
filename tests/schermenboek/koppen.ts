@@ -1,0 +1,35 @@
+import type { Beschikking, BeschikkingMetKop } from '../../apps/werkplek/src/bff/besluit.ts';
+import type { BeoordelingMetKop, Jeugdbeoordeling } from '../../apps/werkplek/src/bff/jeugdbeoordeling.ts';
+import type { BesluitMetKop, JeugdbesluitVoorbereiden } from '../../apps/werkplek/src/bff/jeugdbesluit.ts';
+import type { Verslag, VerslagMetKop } from '../../apps/werkplek/src/bff/verslag.ts';
+import { kai, kaiGesloten, kaiZonderTermijn } from '../../apps/werkplek/src/voorbeelden/jeugdzaakkop.ts';
+import {
+  beslistermijnLoopt,
+  inOnderzoek,
+  onderzoekUitgevoerd,
+  zaakAfgerond,
+} from '../../apps/werkplek/src/voorbeelden/zaakkop.ts';
+
+// Een `GET` onder een zaak geeft ook de kop (`zaakkop`; R-052 van wmo-melding, R-041 van jeugd), een `PUT` niet. Hier de kop die past bij
+// de stand van het voorbeeld, zodat de afbeelding klopt.
+
+export const verslagMetKop = (verslag: Verslag): VerslagMetKop => ({
+  ...verslag,
+  zaakkop: verslag.status === 'verstrekt' || verslag.versies.length > 0 ? onderzoekUitgevoerd : inOnderzoek,
+});
+
+export function beschikkingMetKop(beschikking: Beschikking): BeschikkingMetKop {
+  if (beschikking.aanvraag === null) return { ...beschikking, zaakkop: onderzoekUitgevoerd };
+  const klaar = beschikking.intrekking !== null || (beschikking.vastgesteld?.bekendgemaaktOp ?? null) !== null;
+  return { ...beschikking, zaakkop: klaar ? zaakAfgerond : beslistermijnLoopt };
+}
+
+export const beoordelingMetKop = (beoordeling: Jeugdbeoordeling): BeoordelingMetKop => ({
+  ...beoordeling,
+  zaakkop: kai,
+});
+
+export function jeugdbesluitMetKop(besluit: JeugdbesluitVoorbereiden): BesluitMetKop {
+  if (besluit.stand === 'ingetrokken') return { ...besluit, zaakkop: kaiGesloten };
+  return { ...besluit, zaakkop: besluit.stand === 'bekendgemaakt' ? kaiZonderTermijn : kai };
+}

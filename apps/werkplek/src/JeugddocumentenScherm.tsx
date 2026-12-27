@@ -1,13 +1,12 @@
 import { Button } from '@nl-design-system-candidate/button-react';
 import '@nl-design-system-candidate/button-css/button.css';
-import { Link } from '@nl-design-system-candidate/link-react/css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
 import { Keuzegroep } from '@uitvoeringsplatform/design-system/keuzegroep';
 import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { Veld } from '@uitvoeringsplatform/design-system/veld';
 import { type FormEvent, useCallback, useEffect, useRef, useState } from 'react';
-import { Schermkop } from './Schermkop';
+import { JeugdZaakkop } from './Zaakkop';
 import { BffFout } from './bff/basis';
 import {
   geefJeugddocumentVrij,
@@ -69,13 +68,11 @@ export function JeugddocumentenScherm({ id }: { id: string }) {
 
   return (
     <>
-      <Paragraph>
-        <Link href={`/jeugd/aanvragen/${encodeURIComponent(id)}`}>Terug naar de aanvraag</Link>
-      </Paragraph>
-      <Schermkop
-        titel="Documenten"
-        bij="bij aanvraag"
-        zaaknummer={stand.soort === 'gevonden' ? stand.zaaknummer : undefined}
+      <JeugdZaakkop
+        id={id}
+        deel="Documenten"
+        geenToegang={stand.soort === 'niet gevonden'}
+        zaak={stand.soort === 'gevonden' ? stand : undefined}
       />
       <div role="status">{bevestiging && <Mededeling soort="info">{bevestiging}</Mededeling>}</div>
       {fout && (

@@ -39,7 +39,7 @@ export const scherm: Scherm = {
         [`GET /api/meldingen/${meldingInBehandeling.id}`]: ok(meldingInBehandeling),
         'GET /api/ik': ok(consulentC15),
       },
-      klaar: (pagina) => pagina.getByRole('table', { name: `Taken bij melding ${meldingInBehandeling.zaaknummer}` }),
+      klaar: (pagina) => pagina.getByRole('region', { name: 'Eerst nodig' }),
     },
     {
       naam: 'afgehandelde-taken',

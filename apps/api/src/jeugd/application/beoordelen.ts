@@ -16,6 +16,9 @@ import {
 import { leesBesluit, redenNietMeerTeWijzigen } from './besluitstukken.js';
 import { auditregelVanMedewerker, JeugdaanvraagNietGevonden, type Jeugdmedewerker } from './jeugdmedewerker.js';
 import type { Beoordelingsrij, Jeugdwerktransacties } from './jeugdwerkopslag.js';
+import { dagInNederland } from '../../kalender/domain/dag-in-nederland.js';
+import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
+import { jeugdzaakkopVan, type MetJeugdzaakkop } from './zaakkop.js';
 
 // R-042 De beoordeling door de jeugdconsulent (docs/context/jeugd/regels.md). Elke keer opslaan is een nieuwe versie, en een
 // eerdere verdwijnt niet. Het verzoek noemt de versie die de consulent zag: heeft een ander scherm intussen opgeslagen, dan
@@ -68,12 +71,18 @@ export class Beoordelen {
     private readonly nu: () => string,
   ) {}
 
-  async inzien(consulent: Jeugdmedewerker, id: string): Promise<BeoordelingVoorDeConsulent> {
+  /** Met de kop van de zaak; opslaan geeft die niet. */
+  async inzien(consulent: Jeugdmedewerker, id: string): Promise<BeoordelingVoorDeConsulent & MetJeugdzaakkop> {
     const gevonden = await this.transacties.binnen(consulent.gemeente, async (opslag) => {
       const aanvraag = await eigenAanvraag(opslag, consulent, id);
       const handeling = aanvraag ? 'raadplegen' : 'raadplegen geweigerd';
       await opslag.schrijfAudit(auditregelVanMedewerker(consulent, handeling, id, BEOORDELEN, BEOORDELING));
-      return aanvraag && voorDeConsulent(aanvraag, await opslag.laatsteBeoordeling(id));
+      return (
+        aanvraag && {
+          ...voorDeConsulent(aanvraag, await opslag.laatsteBeoordeling(id)),
+          zaakkop: await jeugdzaakkopVan(opslag, aanvraag, kalenderdatum(dagInNederland(this.nu()))),
+        }
+      );
     });
     if (gevonden === undefined) throw new JeugdaanvraagNietGevonden();
     return gevonden;

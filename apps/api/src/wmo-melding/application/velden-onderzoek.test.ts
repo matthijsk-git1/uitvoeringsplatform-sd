@@ -14,6 +14,7 @@ import type { Verslagopslag } from './verslagopslag.js';
 import { VERSCHILLEN_VELDEN, VersieVerschillenInzien } from './versie-verschillen.js';
 import { VELDEN_BIJ_TERUGSTUREN, WerkvoorraadBekijken } from './werkvoorraad-bekijken.js';
 import { WERKVOORRAAD_VELDEN } from './werkvoorraad-regel.js';
+import { ZAAKKOP_VELDEN } from './zaakkop.js';
 
 // ADR-0024 P6 voor het doel `onderzoek` (issue #311 punt 1; aanvulling 2026-12-03): per antwoord liggen de velden vast,
 // ook genest, en de use case kiest ze zelf. Een opslag die per ongeluk meer meegeeft (naam, BSN, adres van de cliënt),
@@ -218,9 +219,10 @@ describe('ADR-0024 P6: de velden per antwoord van het doel onderzoek', () => {
       ...EXTRA,
     });
 
-    const concept = await new ConceptInzien(opslag).inzien(C15, 'M-1');
+    const concept = await new ConceptInzien(opslag, () => kalenderdatum('2027-01-20')).inzien(C15, 'M-1');
 
-    expect(sleutels(concept)).toEqual(gesorteerd(CONCEPT_VELDEN.concept));
+    expect(sleutels(concept)).toEqual(gesorteerd([...CONCEPT_VELDEN.concept, 'zaakkop']));
+    expect(sleutels(concept.zaakkop)).toEqual(gesorteerd(ZAAKKOP_VELDEN));
     expect(concept.cliënt).toEqual(cliënt);
     expect(concept.onderwerpen).toHaveLength(7);
     for (const o of concept.onderwerpen) expect(sleutels(o)).toEqual(gesorteerd(CONCEPT_VELDEN.onderwerp));
@@ -343,9 +345,13 @@ describe('ADR-0024 P6: de velden per antwoord van het doel onderzoek', () => {
       ...EXTRA,
     } as (typeof opslag.documenten)[number]);
 
-    const { documenten: lijst, ...kop } = await new DocumentenBekijken(opslag, opslag).lijst(C15, 'M-1');
+    const { documenten: lijst, ...kop } = await new DocumentenBekijken(opslag, opslag, () =>
+      kalenderdatum('2027-01-20'),
+    ).lijst(C15, 'M-1');
 
-    expect(kop).toEqual({ zaaknummer: '2027-000001', cliënt });
+    expect(sleutels(kop.zaakkop)).toEqual(gesorteerd(ZAAKKOP_VELDEN));
+    expect(ZAAKKOP_VELDEN).toEqual(['status', 'termijn', 'termijnstatus', 'resterendeDagen']);
+    expect(kop).toEqual({ zaaknummer: '2027-000001', cliënt, zaakkop: kop.zaakkop });
 
     expect(lijst).toHaveLength(1);
     for (const d of lijst) expect(sleutels(d)).toEqual(gesorteerd(DOCUMENT_VELDEN));

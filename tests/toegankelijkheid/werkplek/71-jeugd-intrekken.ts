@@ -33,6 +33,7 @@ export const scherm: Scherm = {
         await pagina
           .getByRole('button', { name: `Oppakken aanvraag ${await zaaknummerVan(gemeente, aanvraag)}`, exact: true })
           .click();
+        await pagina.locator('summary', { hasText: 'Aanvraag intrekken' }).click();
         await pagina.getByRole('button', { name: 'Intrekken vastleggen', exact: true }).click();
         await pagina.getByText('Kies hoe de ouder dit liet weten.', { exact: true }).waitFor();
       },

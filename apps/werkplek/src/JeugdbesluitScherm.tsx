@@ -7,7 +7,7 @@ import { Keuzelijst } from '@uitvoeringsplatform/design-system/keuzelijst';
 import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { Veld, type Veldkoppeling } from '@uitvoeringsplatform/design-system/veld';
 import { type FormEvent, type ReactNode, useCallback, useEffect, useState } from 'react';
-import { Schermkop } from './Schermkop';
+import { type JeugdzaakInDeKop, JeugdZaakkop } from './Zaakkop';
 import type { Besluitstand } from './bff/jeugd';
 import {
   biedBesluitAan,
@@ -35,7 +35,7 @@ import './verslag.css';
 
 type Stand =
   | { soort: 'laden' }
-  | { soort: 'gevonden'; besluit: JeugdbesluitVoorbereiden }
+  | { soort: 'gevonden'; zaak: JeugdzaakInDeKop; besluit: JeugdbesluitVoorbereiden }
   | { soort: 'niet gevonden' }
   | { soort: 'fout' };
 
@@ -116,7 +116,7 @@ export function JeugdbesluitScherm({ id }: { id: string }) {
   const laad = useCallback(
     (nogActief: () => boolean = () => true) =>
       haalBesluitVoorbereiden(id).then(
-        (b) => nogActief() && zetStand(b ? { soort: 'gevonden', besluit: b } : { soort: 'niet gevonden' }),
+        (b) => nogActief() && zetStand(b ? { soort: 'gevonden', zaak: b, besluit: b } : { soort: 'niet gevonden' }),
         () => nogActief() && zetStand({ soort: 'fout' }),
       ),
     [id],
@@ -138,13 +138,11 @@ export function JeugdbesluitScherm({ id }: { id: string }) {
 
   return (
     <>
-      <Paragraph>
-        <Link href={`/jeugd/aanvragen/${encodeURIComponent(id)}`}>Terug naar de aanvraag</Link>
-      </Paragraph>
-      <Schermkop
-        titel="Besluit"
-        bij="bij aanvraag"
-        zaaknummer={stand.soort === 'gevonden' ? stand.besluit.zaaknummer : undefined}
+      <JeugdZaakkop
+        id={id}
+        deel="Besluit"
+        geenToegang={stand.soort === 'niet gevonden'}
+        zaak={stand.soort === 'gevonden' ? stand.zaak : undefined}
       />
       {stand.soort === 'laden' && <Paragraph>Bezig met laden…</Paragraph>}
       {stand.soort === 'niet gevonden' && (
@@ -163,7 +161,7 @@ export function JeugdbesluitScherm({ id }: { id: string }) {
       {stand.soort === 'gevonden' && (
         <Besluit
           besluit={stand.besluit}
-          onVeranderd={(besluit) => zetStand({ soort: 'gevonden', besluit })}
+          onVeranderd={(besluit) => zetStand({ ...stand, besluit })}
           onVerstuurd={(bericht) => void naVersturen(bericht)}
         />
       )}

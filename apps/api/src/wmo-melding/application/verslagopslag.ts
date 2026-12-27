@@ -5,6 +5,7 @@ import type { Afhandeling } from '../domain/correctie.js';
 import type { Reactie } from '../domain/reactie.js';
 import type { Onderwerp } from '../domain/verslag.js';
 import type { MeldingGegevens } from './poorten.js';
+import type { Termijnfeiten } from './zaakkop.js';
 
 // Poort voor het verslag (R-011 t/m R-014; ADR-0028): alles in één transactie in de database van één
 // gemeente. Het concept mag de consulent bijwerken; verstrekte versies (bouwstap D1b), reacties en
@@ -99,6 +100,8 @@ export interface Verslagopslag {
   vergrendelMelding(id: string): Promise<MeldingGegevens | undefined>;
   /** Van wie de zaak is, voor haar consulent (R-052). Pas na de toets van de toegang. */
   wieIsCliënt(melding: string): Promise<PersoonInHetKort | null>;
+  /** Wat de termijn in de kop van de zaak nodig heeft (R-052). Pas na de toets van de toegang. */
+  termijnfeiten(melding: string): Promise<Termijnfeiten>;
   /** Het ID van het verslag bij deze melding, of undefined als er nog geen is. */
   verslagVan(melding: string): Promise<string | undefined>;
   /** Maakt de kop aan als die er nog niet is; geeft het ID van het verslag bij de melding. */

@@ -8,6 +8,7 @@ import { BESLUIT_IN_DE_LIJST_VELDEN, BESLUIT_VELDEN, Besluiten } from './besluit
 import { BeschikkingGeweigerd, GeenRol, StandVeranderd } from './dossier.js';
 import { GeheugenAanvraagopslag } from './geheugen-aanvraagopslag.testhulp.js';
 import { BERICHT_PAST } from './vaststellen.testhulp.js';
+import { ZAAKKOP_VELDEN } from '../../wmo-melding/application/zaakkop.js';
 
 // Concept-cases GC-144 tot en met GC-150 (docs/context/wmo-aanvraag/golden-cases/): de conceptbeschikking voorbereiden
 // en aanbieden (R-028), toetsen en terugsturen (R-029), en de lijst Besluiten (PL6). Vaststellen en bekendmaken
@@ -125,6 +126,12 @@ describe('R-028 de conceptbeschikking voorbereiden', () => {
         { id: 'begeleiding', naam: 'begeleiding' },
         { id: 'hulp-bij-het-huishouden', naam: 'hulp bij het huishouden' },
       ],
+      zaakkop: {
+        status: 'in behandeling',
+        termijn: 'onderzoekstermijn',
+        termijnstatus: 'ruim',
+        resterendeDagen: 20,
+      },
     });
     expect(o.audit()).toEqual(['C-15: raadplegen melding M-2 (besluit voorbereiden)']);
   });
@@ -153,6 +160,7 @@ describe('R-028 de conceptbeschikking voorbereiden', () => {
       },
       concept: null,
       teruggestuurd: null,
+      zaakkop: { status: 'in behandeling', termijn: 'beslistermijn' },
     });
     expect(o.audit()).toEqual(['C-15: raadplegen beschikking A-1 (besluit voorbereiden)']);
   });
@@ -170,7 +178,8 @@ describe('R-028 de conceptbeschikking voorbereiden', () => {
 
     if (beeld.aanvraag === null || beeld.concept === null || beeld.teruggestuurd === null) throw new Error('leeg');
     const sleutels = (o: object) => Object.keys(o).sort();
-    expect(sleutels(beeld)).toEqual([...BESCHIKKING_CONSULENT_VELDEN.beschikking].sort());
+    expect(sleutels(beeld)).toEqual([...BESCHIKKING_CONSULENT_VELDEN.beschikking, 'zaakkop'].sort());
+    expect(sleutels(beeld.zaakkop)).toEqual([...ZAAKKOP_VELDEN].sort());
     expect(sleutels(beeld.aanvraag)).toEqual([...BESCHIKKING_CONSULENT_VELDEN.aanvraag].sort());
     expect(sleutels(beeld.concept)).toEqual([...BESCHIKKING_CONSULENT_VELDEN.concept].sort());
     expect(sleutels(beeld.teruggestuurd)).toEqual([...BESCHIKKING_CONSULENT_VELDEN.teruggestuurd].sort());

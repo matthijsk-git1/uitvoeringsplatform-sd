@@ -76,7 +76,7 @@ function opzet({ verstrekt, peildatum }: { verstrekt: boolean; peildatum: string
     portaalAudit,
     zetNu: (tijdstip: string) => void (nu = tijdstip),
     reageren: new VerslagReageren(portaal, opslag, () => nu),
-    concept: new ConceptInzien(opslag),
+    concept: new ConceptInzien(opslag, () => kalenderdatum('2027-01-20')),
     eigenVerslag: new EigenVerslagInzien(portaal, opslag, schrijver),
     mijnZaak: new EigenZaakInzien(portaal, schrijver, () => kalenderdatum(peildatum)),
   };

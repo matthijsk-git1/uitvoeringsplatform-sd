@@ -229,7 +229,8 @@ describe('één aanvraag', () => {
 
     expect(await screen.findByText(jeugdzaak.hulpvraag)).toBeTruthy();
     expect(screen.getByRole('heading', { level: 1, name: 'Aanvraag 2026-000041' })).toBeTruthy();
-    for (const tekst of ['Kai Synthetisch', '7 jaar', 'Olga Synthetisch', '8 februari 2027', '5 april 2027']) {
+    expect(screen.getByText('Kind: Kai Synthetisch, 7 jaar · aangevraagd door Olga Synthetisch')).toBeTruthy();
+    for (const tekst of ['8 februari 2027', '5 april 2027']) {
       expect(screen.getByText(tekst)).toBeTruthy();
     }
     expect(screen.getByText(jeugdzaak.beslissing.uitleg)).toBeTruthy();

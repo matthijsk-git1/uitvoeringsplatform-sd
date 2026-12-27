@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { metPeildatum } from '../adres';
 import { CSRF, json, opnieuwNa } from './basis';
 import { cliëntSchema } from './client';
+import { zaakkopSchema } from './werkvoorraad';
 import { type Intrekweg, intrekwegSchema } from './intrekking';
 import { haal } from '../sessie';
 
@@ -101,6 +102,13 @@ const toewijzingSchema = z.object({
 export type Toewijzing = z.infer<typeof toewijzingSchema>;
 export type BerichtVoorAanbieder = z.infer<typeof berichtSchema>;
 
+const zonderAanvraagSchema = z.object({
+  zaaknummer: z.string(),
+  cliënt: cliëntSchema,
+  aanvraag: z.null(),
+  voorzieningen: z.array(voorzieningSchema),
+});
+
 const metAanvraagSchema = z.object({
   zaaknummer: z.string(),
   cliënt: cliëntSchema,
@@ -135,17 +143,15 @@ const metAanvraagSchema = z.object({
  * `GET /api/meldingen/:id/beschikking`: zonder aanvraag alleen de lijst met voorzieningen (om een aanvraag te
  * registreren, R-025); met een aanvraag de vaste blokken, het concept en de afgeleide stand.
  */
-export const beschikkingSchema = z.union([
-  z.object({
-    zaaknummer: z.string(),
-    cliënt: cliëntSchema,
-    aanvraag: z.null(),
-    voorzieningen: z.array(voorzieningSchema),
-  }),
-  metAanvraagSchema,
+export const beschikkingSchema = z.union([zonderAanvraagSchema, metAanvraagSchema]);
+/** Alleen bij het ophalen: ook de stand en de termijn van de zaak, voor de kop (R-052). */
+export const beschikkingMetKopSchema = z.union([
+  zonderAanvraagSchema.extend({ zaakkop: zaakkopSchema }),
+  metAanvraagSchema.extend({ zaakkop: zaakkopSchema }),
 ]);
 
 export type Beschikking = z.infer<typeof beschikkingSchema>;
+export type BeschikkingMetKop = z.infer<typeof beschikkingMetKopSchema>;
 export type BeschikkingMetAanvraag = z.infer<typeof metAanvraagSchema>;
 export type Aanvraag = z.infer<typeof aanvraagSchema>;
 export type Concept = z.infer<typeof conceptSchema>;
@@ -204,10 +210,10 @@ const vanMelding = (melding: string) => `/api/meldingen/${encodeURIComponent(mel
 const vanAanvraag = (aanvraag: string) => `/api/besluiten/${encodeURIComponent(aanvraag)}`;
 
 /** De beschikking bij een melding; undefined als de melding niet bestaat of niet aan jou is toegewezen (404). */
-export async function haalBeschikking(melding: string): Promise<Beschikking | undefined> {
-  const antwoord = await haal(`${vanMelding(melding)}/beschikking`);
+export async function haalBeschikking(melding: string, peildatum?: string): Promise<BeschikkingMetKop | undefined> {
+  const antwoord = await haal(metPeildatum(`${vanMelding(melding)}/beschikking`, peildatum));
   if (antwoord.status === 404) return undefined;
-  return json(antwoord, beschikkingSchema);
+  return json(antwoord, beschikkingMetKopSchema);
 }
 
 /**

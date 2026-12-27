@@ -1,15 +1,17 @@
 import { type Jeugddocumenten, jeugddocumentenSchema } from '../bff/jeugddocumenten';
+import { kai } from './jeugdzaakkop';
 
 // De documenten bij een aanvraag voor jeugdhulp (`GET /api/jeugd/aanvragen/:id/documenten`, R-042 van jeugd). Alleen
 // synthetisch. Elke andere export dan `schema` is een voorbeeld.
 
 export const schema = jeugddocumentenSchema;
 
-export const geenJeugddocumenten: Jeugddocumenten = { zaaknummer: '2026-000041', documenten: [] };
+export const geenJeugddocumenten: Jeugddocumenten = { zaaknummer: '2026-000041', zaakkop: kai, documenten: [] };
 
 /** Eén gedeeld met de ouder, één nog niet. */
 export const jeugddocumenten: Jeugddocumenten = {
   zaaknummer: '2026-000041',
+  zaakkop: kai,
   documenten: [
     {
       id: 'JD-1',

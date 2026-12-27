@@ -239,6 +239,9 @@ h3 {
   /* Donkerrood: ruim 4,5:1 tegen wit (WCAG 1.4.3). */
   --uitvoeringsplatform-color-fout: #a4161a;
   --uitvoeringsplatform-color-fout-vlak: #fbeaea;
+  /* Donkergeel voor een pictogram of streep: ruim 3:1 op het lichte vlak (WCAG 1.4.11). */
+  --uitvoeringsplatform-color-aandacht: #7a5200;
+  --uitvoeringsplatform-color-aandacht-vlak: #fff8dc;
   /* De rand van een invoerveld: ruim 3:1 tegen wit (WCAG 1.4.11). */
   --uitvoeringsplatform-color-rand-sterk: #6f6f6f;
   --uitvoeringsplatform-kaart-kop-font-size: 1.25rem;

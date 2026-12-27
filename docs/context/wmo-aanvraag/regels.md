@@ -698,5 +698,6 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
 - Golden cases: GC-203
 - Code: `apps/api/src/wmo-aanvraag/domain/intrekking.ts` (de dag, de manier en de bevestiging); `application/aanvraag-intrekken.ts`
   (`POST /meldingen/:id/aanvraag/intrekking` en `.../intrekking/brief`); migratie `0061-aanvraag-intrekken`; de tekst van de kennisgeving in
-  `apps/api/src/wmo-melding/domain/kennisgeving.ts`. In de werkplek `AanvraagIntrekken.tsx` op het scherm Besluit voorbereiden; in het
+  `apps/api/src/wmo-melding/domain/kennisgeving.ts`. In de werkplek `AanvraagIntrekken.tsx` op het scherm Besluit voorbereiden,
+  met een link vanaf de zaak ("Minder vaak nodig"); in het
   portaal bij "mijn zaak" (`ZaakScherm.tsx`) en bij de berichten (`BerichtenScherm.tsx`)

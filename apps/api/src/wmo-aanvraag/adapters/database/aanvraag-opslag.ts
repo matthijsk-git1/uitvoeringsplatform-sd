@@ -16,17 +16,17 @@ import type {
 } from '../../application/beschikkingopslag.js';
 import { WEGEN_BIJ_REGISTREREN, type Weg } from '../../domain/aanvraag.js';
 import type { Bekendmakingskanaal, Beschikkingtekst } from '../../domain/beschikking.js';
-import {
-  eenheidUitOpslag,
-  frequentieUitOpslag,
-  TOETSINSTELLINGEN,
-  type Besluitinrichting,
-  type Toetsinstelling,
-  type Toetsuitkomst,
-} from '../../domain/conceptbeschikking.js';
+import { eenheidUitOpslag, frequentieUitOpslag } from '../../domain/conceptbeschikking.js';
 import { INTREKWEGEN, type Intrekweg } from '../../../intrekking/domain/intrekking.js';
 import { vroegsteLaatsteDag } from '../../../berichtenverkeer/domain/aanbod.js';
 import { standVan } from '../../../berichtenverkeer/domain/verzending.js';
+import {
+  aangebodenAanvragen,
+  alsUitkomst,
+  datumOfNull,
+  gemeenteinstelling,
+  inrichtingUit,
+} from './aangeboden-lezen.js';
 
 // De aanvraag, de conceptbeschikking en de toets in één transactie per gemeente (R-025, R-028, R-029; ADR-0037). De
 // app-rol voegt alleen toe (migraties 0029, 0054, 0059 en 0061); de stand wordt afgeleid in de applicatielaag. De
@@ -41,29 +41,6 @@ function alsWeg(waarde: string): Weg {
 }
 
 const tijdstip = (waarde: Date | null): string | null => (waarde === null ? null : new Date(waarde).toISOString());
-
-/** Zonder toets is het een aanbieding van vóór migratie 0066. */
-function inrichtingUit(r: {
-  toets: string | null;
-  functie: string | null;
-  mandaatbesluit: string | null;
-}): Besluitinrichting | null {
-  if (r.toets === null) return null;
-  return { toets: alsToetsinstelling(r.toets), functie: r.functie, mandaatbesluit: r.mandaatbesluit };
-}
-
-function alsToetsinstelling(waarde: string): Toetsinstelling {
-  const toets = TOETSINSTELLINGEN.find((t) => t === waarde);
-  if (toets === undefined) throw new Error('Onbekende instelling van de toets in de database');
-  return toets;
-}
-
-function alsUitkomst(waarde: string): Toetsuitkomst {
-  if (waarde !== 'goedgekeurd' && waarde !== 'teruggestuurd') throw new Error('Onbekende uitkomst van een toets');
-  return waarde;
-}
-
-const datumOfNull = (waarde: string | null) => (waarde === null ? null : kalenderdatum(waarde));
 
 interface AanvraagRij {
   id: string;
@@ -161,21 +138,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Beschikkingop
       return rij && aanvraagUit(rij);
     },
     voorzieningen: () => trx.selectFrom('voorziening').select(['id', 'naam']).orderBy('naam').orderBy('id').execute(),
-    instelling: async () => {
-      const rij = await trx
-        .selectFrom('gemeente_instelling')
-        .select(['toets', 'functie', 'mandaatbesluit', 'gemeentecode', 'voorbereider_mag_vaststellen'])
-        .executeTakeFirst();
-      return (
-        rij && {
-          toets: alsToetsinstelling(rij.toets),
-          functie: rij.functie,
-          mandaatbesluit: rij.mandaatbesluit,
-          gemeentecode: rij.gemeentecode,
-          voorbereiderMagVaststellen: rij.voorbereider_mag_vaststellen,
-        }
-      );
-    },
+    instelling: () => gemeenteinstelling(trx),
     conceptversies: async (aanvraag) => {
       const rijen = await trx
         .selectFrom('conceptbeschikking')
@@ -290,54 +253,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Beschikkingop
       (await trx.selectFrom('beschikking').select('inhoud').where('aanvraag', '=', aanvraag).executeTakeFirst())
         ?.inhoud as Beschikkingtekst | undefined,
     wieIs: (persoon) => personenopslagIn(trx).wieIs(persoon),
-    // De lijst Besluiten (PL6): de aanvragen waarvan de laatste versie van het concept is aangeboden en die nog niet
-    // zijn vastgesteld of ingetrokken, met de uitkomst van de toets op die aanbieding. Eén query, zonder inhoud.
-    aangebodenAanvragen: async () => {
-      const rijen = await trx
-        .selectFrom('aanvraag as a')
-        .innerJoin('voorziening as v', 'v.id', 'a.voorziening')
-        .innerJoin('aanbieding as ab', 'ab.aanvraag', 'a.id')
-        .innerJoin('conceptbeschikking as cb', (join) =>
-          join.onRef('cb.aanvraag', '=', 'ab.aanvraag').onRef('cb.volgnummer', '=', 'ab.volgnummer'),
-        )
-        .leftJoin('toets as t', (join) =>
-          join.onRef('t.aanvraag', '=', 'ab.aanvraag').onRef('t.volgnummer', '=', 'ab.volgnummer'),
-        )
-        .leftJoin('voorziening_product as p', 'p.voorziening', 'a.voorziening')
-        .leftJoin('aanbieder as l', 'l.id', 'p.aanbieder')
-        .select(['a.id', 'a.melding', 'a.aanvraagdatum', 'v.naam', 't.uitkomst', 'ab.verslagversie'])
-        .select(['cb.ingangsdatum', 'p.laatste_dag as product_stopt', 'l.laatste_dag as aanbieder_stopt'])
-        .select(['ab.toets', 'ab.functie', 'ab.mandaatbesluit'])
-        .where('ab.volgnummer', '=', (eb) =>
-          eb
-            .selectFrom('conceptbeschikking as c')
-            .select((e) => e.fn.max('c.volgnummer').as('laatste'))
-            .whereRef('c.aanvraag', '=', 'a.id'),
-        )
-        .where((eb) =>
-          eb.not(eb.exists(eb.selectFrom('beschikking as b').select('b.aanvraag').whereRef('b.aanvraag', '=', 'a.id'))),
-        )
-        .where((eb) =>
-          eb.not(
-            eb.exists(
-              eb.selectFrom('aanvraagintrekking as i').select('i.aanvraag').whereRef('i.aanvraag', '=', 'a.id'),
-            ),
-          ),
-        )
-        .orderBy('a.id')
-        .execute();
-      return rijen.map((r) => ({
-        aanvraag: r.id,
-        melding: r.melding,
-        voorziening: r.naam,
-        aanvraagdatum: kalenderdatum(r.aanvraagdatum),
-        uitkomst: r.uitkomst === null ? null : alsUitkomst(r.uitkomst),
-        verslagversie: r.verslagversie,
-        inrichting: inrichtingUit(r),
-        ingangsdatum: datumOfNull(r.ingangsdatum),
-        laatsteDag: vroegsteLaatsteDag(datumOfNull(r.product_stopt), datumOfNull(r.aanbieder_stopt)),
-      }));
-    },
+    aangebodenAanvragen: () => aangebodenAanvragen(trx),
     voegConceptversieToe: async (_melding, aanvraag, v) => {
       await trx
         .insertInto('conceptbeschikking')

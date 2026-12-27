@@ -35,6 +35,14 @@ export const DOELEN = {
     uitleg:
       'Je ziet de meldingen die aan jou zijn toegewezen, voor het onderzoek na de melding (Wmo 2015, art. 5.1.1 lid 1).',
   },
+  // De lijst Afgerond (R-004, AUD-065), `GET /werkvoorraad/afgerond`: `raadplegen` met `onderzoek` per getoonde melding
+  // (afgerond-bekijken.ts; nagekeken op 2026-12-26).
+  afgerond: {
+    code: 'onderzoek',
+    uitleg:
+      'Je ziet van de meldingen die aan jou zijn toegewezen welke de afgelopen zes weken zijn afgerond, voor het onderzoek na de ' +
+      'melding (Wmo 2015, art. 5.1.1 lid 1). Elke melding in de lijst telt als een raadpleging.',
+  },
   // Mijn taken (W7), `GET /taken`: `raadplegen` met `onderzoek` per getoonde melding (taken-bekijken.ts; besluit 5 in
   // plan-vervolg-in-sporen.md, nagekeken op 2026-12-05). Een overdracht afhandelen,
   // `POST /meldingen/:id/taken/:taak/afhandelen`, schrijft `taak afhandelen` met hetzelfde doel, ook bij een weigering

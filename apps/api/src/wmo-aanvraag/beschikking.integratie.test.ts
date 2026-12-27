@@ -14,6 +14,7 @@ import type { Brp, BrpPersoon } from '../personen/application/brp.js';
 import { willekeurigTestnummer } from '../testhulp/bsn.testhulp.js';
 import { RaadplegingenOpslag } from '../wmo-melding/adapters/database/raadplegingen-opslag.js';
 import { MeldingInzien, MeldingNietGevonden } from '../wmo-melding/application/melding-inzien.js';
+import { wachtOpBij } from '../wmo-melding/application/werkvoorraad-regel.js';
 import { AanvraagOpslag } from './adapters/database/aanvraag-opslag.js';
 import { IwmoBerichten } from './adapters/iwmo/iwmo-berichten.js';
 import { IwmoXsd } from './adapters/iwmo/xsd.js';
@@ -485,7 +486,7 @@ describe('Vlietdorp: voorbereiden, aanbieden en toetsen (toets altijd)', () => {
       const werk = (await taken.voor(wie)).taken.filter((t) => t.melding === melding);
       const zaak = (await detail.inzien(wie, melding)).taken;
       expect(regel).toBeDefined();
-      expect(Boolean(regel?.besluitTeruggestuurd)).toBe(open);
+      expect(regel?.taken).toEqual(open ? ['besluit teruggestuurd'] : []);
       expect(werk).toHaveLength(open ? 1 : 0);
       expect(zaak).toHaveLength(werk.length);
       expect(JSON.stringify({ regel, werk, zaak })).not.toContain('Synthetische reden');
@@ -518,6 +519,78 @@ describe('Vlietdorp: voorbereiden, aanbieden en toetsen (toets altijd)', () => {
     await controle(false, ander);
     await besluiten().stuurTerug(TARA, aanvraag, { versie: 2, verslagversie: 1, reden: 'Synthetische reden' });
     expect(await controle(true, ander)).not.toBe(eerste);
+  });
+
+  it('AUD-065: op wie een zaak wacht, in de eigen lijst en in die van het team, en daarna de lijst met afgeronde zaken', async () => {
+    const { melding, aanvraag, persoon } = await maakZaak(vd, FATIMA.id, 'begeleiding');
+    await stemIn(vd, persoon);
+    const opslag = new MeldingOpslag(databases);
+    const wachtOp = async () => {
+      const eigen = (await opslag.toegewezenAan(vlietdorp, FATIMA.id)).find((m) => m.id === melding);
+      const team = (await opslag.bijTeams(vlietdorp, ['standaard'])).find((m) => m.id === melding);
+      if (eigen === undefined || team === undefined) throw new Error('De melding staat niet in beide lijsten');
+      expect(wachtOpBij(team)).toBe(wachtOpBij(eigen));
+      return wachtOpBij(eigen);
+    };
+    const afgerond = async (consulent: string, vanaf: string) =>
+      (await opslag.afgerondeVan(vlietdorp, consulent, kalenderdatum(vanaf))).filter((z) => z.id === melding);
+
+    expect(await wachtOp()).toBe('consulent');
+    await voorbereiden().opslaan(FATIMA, melding, CONCEPT, null);
+    expect(await wachtOp()).toBe('consulent');
+    await voorbereiden().aanbieden(FATIMA, melding, V1);
+    expect(await wachtOp()).toBe('toetser');
+    await besluiten().keurGoed(TARA, aanvraag, V1);
+    expect(await wachtOp()).toBe('besluitvormer');
+    // Een nieuw verslag laat de aanbieding vervallen (GC-192): dan is het weer aan de consulent.
+    await verstrekVersie(vd, melding, 2);
+    expect(await wachtOp()).toBe('consulent');
+    const V2 = { versie: 2, verslagversie: 2 };
+    await voorbereiden().aanbieden(FATIMA, melding, { versie: 1, verslagversie: 2 });
+    await besluiten().stuurTerug(TARA, aanvraag, { ...V2, reden: 'Synthetische reden' });
+    expect(await wachtOp()).toBe('consulent');
+    await voorbereiden().opslaan(FATIMA, melding, { ...CONCEPT, motivering: `${CONCEPT.motivering} Aangevuld.` }, 2);
+    await voorbereiden().aanbieden(FATIMA, melding, { versie: 3, verslagversie: 2 });
+    await besluiten().keurGoed(TARA, aanvraag, { versie: 3, verslagversie: 2 });
+    expect(await afgerond(FATIMA.id, '2027-01-01')).toEqual([]);
+    await vaststellen().stelVast(TARA, aanvraag, { versie: 3, verslagversie: 2 });
+
+    expect(await afgerond(FATIMA.id, '2027-02-15')).toEqual([
+      {
+        id: melding,
+        zaaknummer: expect.any(String),
+        meldingsdatum: '2027-01-11',
+        afgerondOp: '2027-02-15',
+        wijze: 'besluit bekendgemaakt',
+      },
+    ]);
+    expect(await afgerond(FATIMA.id, '2027-02-16')).toEqual([]);
+    expect(await afgerond(TARA.id, '2027-02-15')).toEqual([]);
+  });
+
+  it('AUD-065: per post telt de dag van verzending, en bij intrekken de dag van vastleggen', async () => {
+    const opslag = new MeldingOpslag(databases);
+    const postzaak = await maakZaak(vd, FATIMA.id, 'begeleiding');
+    const ingetrokken = await maakZaak(vd, FATIMA.id, 'begeleiding');
+    const afgerond = async () =>
+      (await opslag.afgerondeVan(vlietdorp, FATIMA.id, kalenderdatum('2027-02-01')))
+        .filter((z) => [postzaak.melding, ingetrokken.melding].includes(z.id))
+        .map((z) => [z.id, z.afgerondOp, z.wijze]);
+
+    await voorbereiden().opslaan(FATIMA, postzaak.melding, CONCEPT, null);
+    await voorbereiden().aanbieden(FATIMA, postzaak.melding, V1);
+    await besluiten().keurGoed(TARA, postzaak.aanvraag, V1);
+    await vaststellen().stelVast(TARA, postzaak.aanvraag, V1);
+    expect(await afgerond()).toEqual([]);
+    await perPost().legVerzendingVast(FATIMA, postzaak.melding, '2027-02-17');
+    await intrekken().trekIn(FATIMA, ingetrokken.melding, INTREKKING);
+
+    expect((await afgerond()).sort()).toEqual(
+      [
+        [postzaak.melding, '2027-02-17', 'besluit bekendgemaakt'],
+        [ingetrokken.melding, '2027-02-15', 'aanvraag ingetrokken'],
+      ].sort(),
+    );
   });
 
   it('terugsturen met een reden, een nieuwe versie, opnieuw aanbieden; elke versie blijft een rij (GC-148)', async () => {

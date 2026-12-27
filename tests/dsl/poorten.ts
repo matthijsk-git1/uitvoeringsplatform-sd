@@ -15,8 +15,18 @@ export interface Werkvoorraadregel {
   readonly einddatum: string | null;
   /** `beslistermijn` als die loopt (R-027); anders wat de driver weet, of null. */
   readonly termijn: string | null;
+  /** Wie nu aan zet is (R-004), zoals `toetser`. */
+  readonly wachtOp: string;
   /** Alles wat de regel toont (het antwoord of de rij), voor wat er níet in mag staan. */
   readonly tekst: string;
+}
+
+/** Een zaak in de lijst Afgerond van de consulent (R-004). */
+export interface AfgerondeZaak {
+  readonly melding: string;
+  /** JJJJ-MM-DD. */
+  readonly afgerondOp: string;
+  readonly wijze: string;
 }
 
 export type UitkomstInzien = 'getoond' | 'geweigerd';
@@ -418,6 +428,8 @@ export abstract class WerkMetHetPlatform extends Ability {
   /** Aanmelden, zoals de medewerker de werkplek opent (in de browser: inloggen; de werkvoorraad is het startscherm). */
   abstract meldAan(): Promise<void>;
   abstract werkvoorraad(peildatum: string | undefined): Promise<readonly Werkvoorraadregel[]>;
+  /** De eigen meldingen die de laatste zes weken zijn afgerond (R-004). */
+  abstract afgerondeZaken(): Promise<readonly AfgerondeZaak[]>;
   /** De teamwerkvoorraad van een teamleider (ADR-0020). */
   abstract teamwerkvoorraad(peildatum: string | undefined): Promise<readonly Werkvoorraadregel[]>;
   abstract bekijkMelding(melding: string): Promise<UitkomstInzien>;

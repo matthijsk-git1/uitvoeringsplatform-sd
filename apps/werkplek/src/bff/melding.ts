@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { metPeildatum } from '../adres';
 import { CSRF, json } from './basis';
 import { cliëntSchema } from './client';
-import { werkvoorraadregelSchema } from './werkvoorraad';
+import { taaksoortSchema, werkvoorraadregelSchema } from './werkvoorraad';
 import { haal } from '../sessie';
 
 // Eén melding, de zaak (W2): ophalen en oppakken.
@@ -21,15 +21,7 @@ export type VorigeConsulent = z.infer<typeof vorigeConsulentSchema>;
 /** Een taak bij de melding (ADR-0029): de eigenaar is afgeleid in de API, het scherm toont hem (nog) niet. */
 const taakSchema = z.object({
   id: z.string(),
-  soort: z.enum([
-    'mogelijke dubbele persoon',
-    'overdracht',
-    'correctieverzoek',
-    'retourbericht',
-    'besluit teruggestuurd',
-    'besluit opnieuw aanbieden',
-    'besluit versturen',
-  ]),
+  soort: taaksoortSchema,
   correctieverzoek: z.string().nullable(),
   /** Bij een taak `retourbericht` (R-032): waarom ze ontstond, en bij een afkeur de retourcodes van de keten. */
   retourbericht: z

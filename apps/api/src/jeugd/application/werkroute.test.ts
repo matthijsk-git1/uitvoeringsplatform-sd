@@ -79,6 +79,7 @@ describe('de route: toewijzen, zien, oppakken', () => {
       beslissing: { einddatum: '2027-04-05', uitleg: expect.stringContaining('Algemene wet bestuursrecht') },
       termijn: { status: 'ruim', resterendeDagen: 42 },
       besluit: 'geen concept',
+      wachtOp: 'consulent',
       taken: [],
     };
     expect(await zaken.werkvoorraad(JASMIJN)).toEqual([{ ...regel, stand: 'toegewezen' }]);
@@ -173,6 +174,7 @@ describe('wat de teamleider ziet', () => {
       ],
     ]);
     expect(teams[0]?.consulenten.map((c) => c.naam)).toEqual(['Jasmijn Synthetisch', 'Jelle Synthetisch']);
+    expect(teams[0]?.aanvragen.map((a) => a.wachtOp)).toEqual(['teamleider', 'consulent']);
     // De termijnstatus (R-038): JA-2 is een week eerder ontvangen, en schuift door Tweede Paasdag een dag op.
     expect(teams[0]?.aanvragen.map((a) => a.termijn)).toEqual([
       { status: 'ruim', resterendeDagen: 36 },

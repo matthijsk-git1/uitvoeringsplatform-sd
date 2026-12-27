@@ -31,6 +31,10 @@ const kolom = async (kop: string) => {
   expect(index).toBeGreaterThanOrEqual(0);
   return (await rijen()).map((r) => within(r).getAllByRole('cell')[index]?.lastChild?.textContent);
 };
+/** Het nummer en het team staan samen in de eerste cel. */
+const eersteCel = async () => (await rijen()).map((r) => within(r).getAllByRole('cell')[0]);
+const nummers = async () => (await eersteCel()).map((c) => c?.firstChild?.textContent);
+const teams = async () => (await eersteCel()).map((c) => c?.lastChild?.textContent);
 
 describe('teamwerkvoorraad (ingelogd als teamleider)', () => {
   beforeEach(() => {
@@ -40,7 +44,7 @@ describe('teamwerkvoorraad (ingelogd als teamleider)', () => {
     window.history.replaceState({}, '', '/team');
   });
 
-  it('een kop, de kolommen met de negen velden van de API, en een kolom voor de handeling', async () => {
+  it('een kop, de kolommen met de velden van de API, en een kolom voor de handeling', async () => {
     render(<App />);
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Teamwerkvoorraad' })).toBeDefined();
@@ -48,14 +52,34 @@ describe('teamwerkvoorraad (ingelogd als teamleider)', () => {
       within(await tabel())
         .getAllByRole('columnheader')
         .map((k) => k.textContent),
-    ).toEqual(['Melding', 'Team', 'Termijn', 'Einde termijn', 'Status', 'Toegewezen', 'Actie']);
+    ).toEqual(['Melding', 'Termijn', 'Einde termijn', 'Wacht op', 'Status', 'Toegewezen', 'Actie']);
+  });
+
+  it('AUD-065: op wie elke melding wacht, met een filter en het aantal per keuze (R-004)', async () => {
+    render(<App />);
+
+    expect(await kolom('Wacht op')).toEqual(['consulent', 'teamleider', 'teamleider', 'consulent']);
+    const filter = within(screen.getByRole('combobox', { name: 'Wacht op' }));
+    expect(filter.getAllByRole('option').map((o) => o.textContent)).toEqual([
+      'Iedereen',
+      'Consulent (2)',
+      'Inwoner (0)',
+      'Toetser (0)',
+      'Besluitvormer (0)',
+      'Teamleider (2)',
+    ]);
+    fireEvent.change(screen.getByRole('combobox', { name: 'Wacht op' }), { target: { value: 'teamleider' } });
+    expect(await nummers()).toEqual(['2026-000004', '2026-000003']);
+    expect(screen.getByRole('option', { name: 'Vandaag (1)' })).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: 'Filters wissen' }));
+    expect(await nummers()).toHaveLength(4);
   });
 
   it('de meldingen in de volgorde van de API, met termijn, uitleg, status en de naam van het team', async () => {
     render(<App />);
 
-    expect(await kolom('Melding')).toEqual(['2026-000002', '2026-000004', '2026-000003', '2026-000001']);
-    expect(await kolom('Team')).toEqual(['Team Noord', 'Team Zuid', 'Team Noord', 'Team Noord']);
+    expect(await nummers()).toEqual(['2026-000002', '2026-000004', '2026-000003', '2026-000001']);
+    expect(await teams()).toEqual(['Team Noord', 'Team Zuid', 'Team Noord', 'Team Noord']);
     expect(await kolom('Status')).toEqual(['in behandeling', 'nieuw', 'nieuw', 'in behandeling']);
 
     fireEvent.click(screen.getByRole('button', { name: 'Toon uitleg bij de termijnen' }));
@@ -122,7 +146,7 @@ describe('teamwerkvoorraad (ingelogd als teamleider)', () => {
         'herverdelen kan nu niet. Vernieuw de pagina om het opnieuw te proberen.',
     );
     expect(await kolom('Toegewezen')).toEqual(['toegewezen', 'niet toegewezen', 'niet toegewezen', 'toegewezen']);
-    expect(await kolom('Team')).toEqual(['noord', 'zuid', 'noord', 'noord']);
+    expect(await teams()).toEqual(['noord', 'zuid', 'noord', 'noord']);
     expect(within(await tabel()).queryAllByRole('button')).toHaveLength(0);
   });
 
@@ -130,7 +154,7 @@ describe('teamwerkvoorraad (ingelogd als teamleider)', () => {
     bff.routes['GET /api/teamwerkvoorraad'] = ok(metOpenTaak);
     render(<App />);
     fireEvent.change(await screen.findByRole('combobox', { name: 'Termijn' }), { target: { value: 'afgerond' } });
-    expect(await kolom('Melding')).toEqual(['2026-000010']);
+    expect(await nummers()).toEqual(['2026-000010']);
     expect(await kolom('Einde termijn')).toEqual(['Geen termijn']);
     fireEvent.click(await screen.findByRole('button', { name: 'Herverdelen melding 2026-000010' }));
     expect(screen.getByText(/De melding blijft afgerond/)).toBeDefined();
@@ -226,23 +250,23 @@ it('bladert door 312 meldingen en combineert zoeken en drie filters zonder extra
   render(<App />);
   expect(await rijen()).toHaveLength(15);
   fireEvent.click(screen.getByRole('button', { name: 'Volgende' }));
-  expect((await kolom('Melding'))[0]).toBe('2025-000015');
+  expect((await nummers())[0]).toBe('2025-000015');
   const kies = (name: string, value: string) =>
     fireEvent.change(screen.getByRole('combobox', { name }), { target: { value } });
   kies('Team', 'zuid');
   kies('Termijn', 'vandaag');
   kies('Consulent', 'niemand');
-  expect(await kolom('Melding')).toEqual(['2026-000004']);
+  expect(await nummers()).toEqual(['2026-000004']);
   expect(screen.getByRole('option', { name: 'Team Zuid (1)' })).toBeDefined();
   expect(screen.getByRole('option', { name: 'Vandaag (1)' })).toBeDefined();
   expect(screen.getByRole('option', { name: 'Fatima Synthetisch (0)' })).toBeDefined();
   kies('Consulent', 'C-15');
   expect(screen.getByText(/Geen meldingen met deze filters/)).toBeDefined();
   fireEvent.click(screen.getByRole('button', { name: 'Filters wissen' }));
-  expect((await kolom('Melding'))[0]).toBe('2025-000000');
+  expect((await nummers())[0]).toBe('2025-000000');
   expect(document.activeElement).toBe(screen.getByRole('searchbox', { name: 'Zoek op zaaknummer' }));
   fireEvent.change(screen.getByRole('searchbox'), { target: { value: '2025-307' } });
-  expect(await kolom('Melding')).toEqual(['2025-000307']);
+  expect(await nummers()).toEqual(['2025-000307']);
   expect(screen.getByText(/^1 van 312 meldingen/)).toBeDefined();
   expect(bff.verzoeken.filter((v) => v.pad.startsWith('/api/'))).toHaveLength(2);
 });

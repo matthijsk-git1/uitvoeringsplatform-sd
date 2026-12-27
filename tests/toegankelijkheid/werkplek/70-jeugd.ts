@@ -52,7 +52,7 @@ export const scherm: Scherm = {
         await zoekZaak(pagina, nummer);
         await pagina
           .getByRole('table', { name: /^Teamwerkvoorraad Jeugd/ })
-          .getByRole('cell', { name: nummer, exact: true })
+          .getByText(nummer, { exact: true })
           .waitFor();
         await pagina.getByText('Doel: jeugd werk verdelen.', { exact: true }).waitFor();
       },

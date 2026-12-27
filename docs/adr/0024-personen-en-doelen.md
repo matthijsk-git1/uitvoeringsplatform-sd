@@ -190,3 +190,26 @@ een eigen auditregel. Zie ADR-0037 voor de afleiding.
   lijst met documenten. Die schrijven er nu een op de melding.
 - Optie 3 is [Q] voor de privacy officer: een naam in een lijst is per regel een raadpleging.
 - Omkeerbaarheid: hoog. Er verandert niets in de database.
+
+## Aanvulling 2026-12-26 • Wie aan zet is, en de afgeronde zaken van de consulent (AUD-065, AUD-068)
+
+- Status: besloten. Akkoord van Matthijs op 2026-12-26 ("Ja, alle zes stappen"). Regels: R-004 in `docs/context/wmo-melding/regels.md` en R-041 in
+  `docs/context/jeugd/regels.md`.
+
+- [F] Geen lijst zei wie aan zet is. De teamleider zag een zaak met een naderende termijn, maar niet of die op de consulent, de toetser of de inwoner
+  wachtte. En zodra een besluit was bekendgemaakt, was de zaak voor de consulent nergens meer te vinden, ook niet als de cliënt daarna belde.
+- Opties voor de teamleider: (1) zo laten; (2) een vast veld dat alleen zegt wie aan zet is; (3) de stand van het besluit of de open taken laten zien.
+  Optie 3 zegt iets over de inhoud van de zaak, en dat is voor `termijnen bewaken` niet nodig (P5).
+- Besluit: optie 2 [P]. `wachtOp` komt bij de vaste velden van P6: het twaalfde veld in de teamwerkvoorraad (GC-016), en ook in de lijsten van Jeugd en
+  in de eigen werkvoorraad van de consulent. Het wordt bij het lezen afgeleid en niet opgeslagen (ADR-0029). `aanbieder` bestaat alleen bij Jeugd; bij
+  de Wmo is de melding dan al afgerond.
+- De eigen werkvoorraad van de Wmo-consulent krijgt ook `taken`: de soorten van de open taken, zoals Jeugd die al had. Dat vervangt het losse veld
+  `besluitTeruggestuurd` uit de aanvulling van 2026-12-23: een teruggestuurd besluit is een van die soorten. De lijst heet nu
+  `EIGEN_WERKVOORRAAD_VELDEN`. De teamleider ziet de taken niet, alleen dat de zaak op de consulent wacht.
+- Opties voor afgeronde zaken: (1) zo laten; (2) afgeronde zaken onder in de werkvoorraad, met een auditregel bij elk bezoek; (3) een eigen lijst
+  met een eigen vraag. Besluit: optie 3 [P]. `GET /werkvoorraad/afgerond` geeft de toegewezen consulent zes weken lang vijf velden
+  (`AFGERONDE_ZAAK_VELDEN`), zonder cliënt of besluit, met een auditregel per getoonde melding. Er ontstaat alleen een spoor als de consulent de lijst opent.
+- Geen nieuwe toegang: de consulent mocht een afgeronde melding die aan hem is toegewezen al openen; hij vond haar alleen niet. Na zes weken houdt de
+  lijst op en blijft die toegang zoals ze was. [Q] Hoort de toegang zelf ook te eindigen? Privacyfunctionaris.
+- Jeugd krijgt geen lijst Afgerond: daar blijft een zaak in de werkvoorraad tot het dossier dicht is.
+- Omkeerbaarheid: hoog. Er verandert niets in de database.

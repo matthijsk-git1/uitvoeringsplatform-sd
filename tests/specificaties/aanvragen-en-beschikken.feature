@@ -47,6 +47,9 @@
 # Toegevoegd op 2026-12-23 (AUD-004; ADR-0037, aanvulling "later alsnog instemmen"; GC-201): "Alsnog kiezen voor het
 #   portaal voordat het besluit er is". Marieke mag nooit instemmen; dit scenario gebruikt daarom Karel. Een instemming
 #   blijft staan, dus de eerste stap haalt weg wat een eerdere run bij Karel vastlegde.
+# Toegevoegd op 2026-12-26 (AUD-065; R-004, GC-254 en GC-255): een stap in "In Vlietdorp gaat het concept naar de toets" over op wie de
+#   zaak wacht, en een in "Vaststellen en bekendmaken: ..." over de lijst Afgerond. In een bestaand scenario, omdat dezelfde
+#   voorgeschiedenis via de browser anders nog eens een minuut kost. De andere stappen zijn niet veranderd.
 # [Q] Open bij dit concept, voor Matthijs:
 #   1. Het doel `aanvraag doen` voor de inwoner (R-025) is een voorstel.
 #   2. Of de kennisgeving de laatste dag van de bezwaartermijn noemt of alleen "zes weken" (R-030). Het scenario
@@ -141,6 +144,7 @@ Functionaliteit: Aanvragen en beschikken
     Als "Fatima" de conceptbeschikking aanbiedt
     Dan wacht de conceptbeschikking op de toets
     En ziet "Tara" de zaak van "Kees" in de lijst Besluiten met de uiterste datum van de beslissing
+    En wacht de melding van "Kees" op de "toetser", in de lijst van "Fatima" en in die van teamleider "Tara"
     En staat in de audittrail van gemeente "Vlietdorp" dat "Fatima" de beschikking heeft voorbereid, met doel "besluit voorbereiden"
 
   # R-028; B-007 art. 3:46 en 3:47 [F]. GC-146. Voorstel: API en browser.
@@ -198,6 +202,7 @@ Functionaliteit: Aanvragen en beschikken
     En noemt de beschikking dat bezwaar kan, binnen welke termijn en bij wie
     En is de beschikking ondertekend met de functie, zonder de naam van een medewerker
     En is de melding van "Kees" afgerond en staat ze niet meer in de werkvoorraad van "Fatima"
+    En staat de melding van "Kees" in de lijst Afgerond van "Fatima", met vandaag en "besluit bekendgemaakt"
     En staat in de audittrail van gemeente "Vlietdorp" dat "Tara" de beschikking heeft vastgesteld en bekendgemaakt, met doel "besluit nemen"
 
   # R-030, R-021; B-007 art. 2:10 [F]; dreigingsmodel `besluit.md` BS-I4. GC-151. Voorstel: alleen via de API, zoals de

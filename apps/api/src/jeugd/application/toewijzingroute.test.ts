@@ -198,6 +198,45 @@ const handelingen = () => opslag.audit.map(({ regel: r }) => `${r.actor}: ${r.ha
 const VERANDERD = 'toewijzing: gezagsdrager veranderd';
 const GEREGELD = { uitkomst: 'hulp op een andere manier toegewezen', toelichting: 'Telefonisch geregeld MERKWOORD' };
 
+describe('wacht op (R-041, AUD-065)', () => {
+  it('de consulent en de teamleider lezen hetzelfde, van het aanbieden tot het sluiten', async () => {
+    const team = {
+      gemeente: 'vlietdorp',
+      id: 'jeugd',
+      naam: 'Jeugd',
+      leiders: ['u-joost'],
+      consulenten: ['u-jasmijn'],
+    };
+    opslag.teams = [team];
+    const verdelen = new JeugdwerkVerdelen(opslag, () => nu);
+    const wachtOp = async () => {
+      const [eigen] = await zaken.werkvoorraad(JASMIJN);
+      const [bijHetTeam] = await verdelen.teams(wie('u-joost', 'jeugdteamleider'));
+      expect(bijHetTeam?.aanvragen.map((a) => a.wachtOp)).toEqual(eigen === undefined ? [] : [eigen.wachtOp]);
+      return eigen?.wachtOp;
+    };
+    expect(await wachtOp()).toBe('consulent');
+    await biedAan();
+    expect(await wachtOp()).toBe('besluitvormer');
+    await stelVast();
+    expect(await wachtOp()).toBe('aanbieder');
+    retour = { '41': ['0001'] };
+    await ronde('2027-03-17T10:00:00.000Z');
+    // Afgekeurd: een open taak.
+    expect(await wachtOp()).toBe('consulent');
+    await opnieuw.verstuurOpnieuw(JASMIJN, 'JA-1', '');
+    expect(await wachtOp()).toBe('aanbieder');
+    // De ouder verloor het gezag: het bericht staat nog klaar, en er is een taak.
+    gezagsdragers = [];
+    await ronde('2027-03-17T10:30:00.000Z');
+    expect(await wachtOp()).toBe('consulent');
+    gezagsdragers = [TESTBSN_A];
+    retour = { '42': [] };
+    await ronde('2027-03-17T11:00:00.000Z');
+    expect(await wachtOp()).toBe('consulent');
+  });
+});
+
 describe('bij het besluit', () => {
   it('V-J16: precies één toewijzing en één bericht, met het kind en de ouder, en zonder de inhoud van de zaak', async () => {
     await bekend();

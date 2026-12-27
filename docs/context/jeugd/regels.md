@@ -240,7 +240,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     toegang tot Jeugd, en een Jeugdrol niet tot de Wmo. Een medewerker mag rollen van beide hebben.
   - Een team hoort bij één domein. Een aanvraag jeugdhulp komt alleen bij een Jeugdteam.
   - De jeugdteamleider ziet van de aanvragen van het eigen team vaste velden zonder inhoud: nummer, datum van ontvangst, uiterste
-    beslisdatum met de termijnstatus (R-038), stand en consulent. Hij wijst toe, en herverdeelt met een reden. [P] De eerste keer toewijzen vraagt geen reden:
+    beslisdatum met de termijnstatus (R-038), stand, consulent en op wie de aanvraag wacht. Hij wijst toe, en herverdeelt met een reden. [P] De eerste keer toewijzen vraagt geen reden:
     er is dan niemand om de aanvraag van over te nemen. De redenen zijn die van R-010.
   - Hij draagt een aanvraag ook over aan een ander Jeugdteam met een teamleider, altijd met een reden [P] (AUD-017, akkoord 2026-12-24;
     ADR-0027, aanvulling 2026-12-25). De regels zijn die van R-010 van wmo-melding: daarna is ze `nog niet toegewezen`, en het oude team kan er
@@ -258,17 +258,21 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     van dat onderdeel dekt de kop; bij een aanvraag zonder documenten is dat er één op de aanvraag.
   - De stand volgt uit de toewijzingen [P]: `nog niet toegewezen`, `toegewezen`, of `in behandeling` als de consulent van nu haar
     heeft opgepakt. Oppakken hoort bij één toewijzing: na herverdelen pakt de nieuwe consulent haar zelf op.
+  - **Wacht op** [P] (AUD-065, akkoord 2026-12-26). Het systeem leidt af wie nu aan zet is, zoals bij R-004 van wmo-melding. De eerste regel die
+    past, geldt: zonder consulent de `teamleider`; met een open taak of nog niet opgepakt de `consulent`; als het besluit wacht op vaststellen
+    (R-043) de `besluitvormer`; als het besluit is bekendgemaakt en het antwoord op de toewijzing nog niet binnen is (R-044, R-045) de `aanbieder`;
+    en anders de `consulent`. De ouder staat er niet bij: na de aanvraag wacht een besluit bij Jeugd niet op de ouder.
   - Na herverdelen heeft de vorige consulent direct geen toegang meer; opslaan wat nog openstond, wordt geweigerd. Open
     taken horen bij de nieuwe consulent (afgeleid, ADR-0029).
   - Na een herstel uit een back-up blijft een herverdeelde zaak bij wie haar vlak ervoor had, en heeft een oud-lid geen toegang tot het
     team (ADR-0021 en ADR-0035, aanvullingen 2026-12-23). [P] (akkoord 2026-12-23) Ook het team blijft dat van vlak ervoor (GC-239).
   - De jeugdbesluitvormer ziet alleen wat ter vaststelling is aangeboden, van de hele gemeente en zonder toewijzing (ADR-0042, J6).
 - Open vragen: geen.
-- Golden cases: GC-238 (naar een ander Jeugdteam); GC-242 (in één keer overdragen).
+- Golden cases: GC-238 (naar een ander Jeugdteam); GC-242 (in één keer overdragen); GC-256 (wacht op).
 - Concept-cases: V-J11, V-J21, V-J23.
 - Code: het domein van een team in migratie `0044-domein-bij-team`; welke rol bij welk domein past, het Jeugdteam bij een aanvraag, de
   toewijzingen en het oppakken in `0046-jeugd-toewijzen`, naar een ander team in `0075-ander-team`; `apps/api/src/autorisatie/domain/teamrollen.ts`;
-  `apps/api/src/jeugd/domain/toewijzen.ts` (de redenen uit `herverdeling/domain/reden.ts`), `application/jeugdzaken-behandelen.ts`, `zaakkop.ts` en `jeugdwerk-verdelen.ts`; de schermen
+  `apps/api/src/jeugd/domain/toewijzen.ts` (de redenen uit `herverdeling/domain/reden.ts`), `domain/wacht-op.ts`, `application/jeugdzaken-behandelen.ts`, `zaakkop.ts` en `jeugdwerk-verdelen.ts`; de schermen
   `Jeugd*Scherm.tsx` in `apps/werkplek/src/`. De jeugdbesluitvormer: `application/jeugdbesluiten.ts` (J6).
 
 ## R-042 De beoordeling

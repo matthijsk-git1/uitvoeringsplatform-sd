@@ -4,19 +4,16 @@ import { MeldingNietGevonden } from '../../wmo-melding/application/melding-inzie
 import type { Medewerker } from '../../wmo-melding/application/poorten.js';
 import type { Doel } from '../../autorisatie/domain/doel.js';
 import { toetsDoel } from '../../autorisatie/domain/rol-doel.js';
-import { isGestopt } from '../../berichtenverkeer/domain/aanbod.js';
 import type { Onderwerp } from '../../wmo-melding/domain/verslag.js';
 import type { Bekendmakingskanaal } from '../domain/beschikking.js';
 import {
   isEigenZaak,
-  isOpHuidigeInrichting,
-  isOpLaatsteVerslag,
   type Stand,
-  standVan,
   type Toetsuitkomst,
   type VasteBlokken,
   zagLaatsteVerslag,
 } from '../domain/conceptbeschikking.js';
+import { standVanAangeboden } from './aangeboden.js';
 import type { OpgeslagenAanvraag } from './aanvraagopslag.js';
 import type { Beschikkingopslag, Beschikkingtransacties } from './beschikkingopslag.js';
 import {
@@ -132,18 +129,7 @@ export class Besluiten {
       const verslagversies = await opslag.laatsteVerslagversies(aangeboden.map((a) => a.melding));
       const zaaknummers = await opslag.zaaknummers(aangeboden.map((a) => a.melding));
       for (const a of aangeboden) {
-        const stand = standVan({
-          toets: instelling.toets,
-          // De lijst kent alleen wat nog niet is vastgesteld of ingetrokken.
-          ingetrokken: false,
-          vastgesteld: false,
-          bekendgemaakt: false,
-          aangeboden: true,
-          uitkomst: a.uitkomst,
-          opHuidigeInrichting: isOpHuidigeInrichting(a.inrichting, instelling),
-          opLaatsteVerslag: isOpLaatsteVerslag(a.verslagversie, verslagversies.get(a.melding)),
-          productBeeindigd: isGestopt(a.laatsteDag, a.ingangsdatum),
-        });
+        const stand = standVanAangeboden(a, instelling, verslagversies.get(a.melding));
         const doel = doelBij(medewerker, stand);
         if (doel === undefined || (stand !== 'wacht op toets' && stand !== 'wacht op vaststellen')) continue;
         regels.push({

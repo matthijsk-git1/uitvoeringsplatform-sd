@@ -174,6 +174,17 @@ export class GeheugenJeugdwerk implements Jeugdwerktransacties {
             .map((b) => b.aanvraag)
             .filter((id) => ids.includes(id)),
         ),
+      misschienBijEenAnder: async (ids) => {
+        const bij = this.aanbieder.opslag(() => undefined);
+        const uit = new Set<string>();
+        for (const id of ids) {
+          const aangeboden = this.aanbiedingen.some((a) => a.aanvraag === id);
+          const toewijzing = await bij.aanbiedertoewijzing(id);
+          if (aangeboden && !this.besluiten.some((b) => b.aanvraag === id)) uit.add(id);
+          if (toewijzing?.berichten.some((b) => b.retour === null)) uit.add(id);
+        }
+        return uit;
+      },
       retouren: async (ids) => {
         const uit = new Map<string, Retouren>();
         for (const id of ids) {

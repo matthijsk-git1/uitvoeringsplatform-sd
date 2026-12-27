@@ -270,6 +270,11 @@ export interface Jeugdwerkopslag extends Aanbiedertoewijzingsopslag, Jeugddossie
   aanvragenInTeams(teams: readonly string[]): Promise<readonly JeugdaanvraagMetToewijzing[]>;
   /** Van welke van deze aanvragen het besluit is bekendgemaakt; in één keer voor een hele lijst. */
   bekendgemaakt(aanvragen: readonly string[]): Promise<ReadonlySet<string>>;
+  /**
+   * Welke van deze aanvragen misschien op de besluitvormer of de aanbieder wachten: er is iets aangeboden en nog geen besluit, of er is een
+   * bericht voor de aanbieder zonder antwoord. In één keer voor een hele lijst; of het zo is, zegt de regel (R-041).
+   */
+  misschienBijEenAnder(aanvragen: readonly string[]): Promise<ReadonlySet<string>>;
   /** De antwoorden van de aanbieder bij deze aanvragen; in één keer voor een hele lijst. Zonder antwoorden staat een aanvraag er niet in. */
   retouren(aanvragen: readonly string[]): Promise<ReadonlyMap<string, Retouren>>;
   /** De berichten bij aanvragen van deze teams waarvan de kennisgeving nog niet is afgerond. */

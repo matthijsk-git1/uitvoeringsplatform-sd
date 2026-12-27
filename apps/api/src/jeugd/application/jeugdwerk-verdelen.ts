@@ -16,6 +16,7 @@ import {
   type Toewijsfout,
 } from '../domain/toewijzen.js';
 import { type LopendeTermijn, lopendeTermijn } from '../domain/termijnstatus.js';
+import type { WachtOp } from '../domain/wacht-op.js';
 import { type Beslissing, beslissingVoor } from './beslissing.js';
 import {
   auditregelVanMedewerker,
@@ -26,6 +27,7 @@ import {
 } from './jeugdmedewerker.js';
 import { JeugdstandPastNiet } from './eigen-aanvraag.js';
 import { isAfgedaan, zonderAfgedane } from './jeugddossier.js';
+import { wachtOpBij } from './jeugdzaken-behandelen.js';
 import type { JeugdaanvraagMetToewijzing, Jeugdwerkopslag, Jeugdwerktransacties } from './jeugdwerkopslag.js';
 
 // R-041 Verdelen (docs/context/jeugd/regels.md): de jeugdteamleider ziet van de aanvragen van het eigen team vaste velden
@@ -75,6 +77,8 @@ export interface JeugdteamRegel {
   readonly bekendgemaakt: boolean;
   /** Intern ID van de jeugdconsulent, of null. */
   readonly consulent: string | null;
+  /** Wie nu aan zet is (AUD-065); zegt niets over de inhoud van de zaak. */
+  readonly wachtOp: WachtOp;
 }
 
 export interface JeugdteamMetWerk {
@@ -97,7 +101,17 @@ export type EigenJeugdteam = Pick<JeugdteamMetWerk, 'id' | 'naam' | 'consulenten
 /** Vaste velden zonder de inhoud (R-041): geen kind, ouder, voorziening of hulpvraag. Een test bewaakt ze. */
 export const JEUGDTEAM_VELDEN = {
   team: ['id', 'naam', 'consulenten', 'aanvragen', 'emailNietVerstuurd', 'andereTeams'],
-  aanvraag: ['id', 'zaaknummer', 'datumVanOntvangst', 'beslissing', 'termijn', 'stand', 'bekendgemaakt', 'consulent'],
+  aanvraag: [
+    'id',
+    'zaaknummer',
+    'datumVanOntvangst',
+    'beslissing',
+    'termijn',
+    'stand',
+    'bekendgemaakt',
+    'consulent',
+    'wachtOp',
+  ],
 } as const satisfies {
   readonly team: readonly (keyof JeugdteamMetWerk)[];
   readonly aanvraag: readonly (keyof JeugdteamRegel)[];
@@ -174,6 +188,12 @@ export class JeugdwerkVerdelen {
       const zonderEmail = zakenZonderEmail(await opslag.openKennisgevingen(ids), this.nu());
       const aanvragen = await zonderAfgedane(opslag, alle);
       const bekendgemaakt = await opslag.bekendgemaakt(aanvragen.map((a) => a.id));
+      // Alleen wat bij een ander kan liggen, hoeft helemaal te worden gelezen; de rest wacht op de consulent of op de teamleider zelf.
+      const kandidaten = await opslag.misschienBijEenAnder(
+        aanvragen.filter((a) => a.toewijzing?.opgepakt && a.geslotenOp === null).map((a) => a.id),
+      );
+      const anderen = new Map<string, WachtOp>();
+      for (const a of aanvragen) if (kandidaten.has(a.id)) anderen.set(a.id, await wachtOpBij(opslag, a, vandaag));
       const uit = teams.map((team): JeugdteamMetWerk => ({
         id: team.id,
         naam: team.naam,
@@ -192,6 +212,7 @@ export class JeugdwerkVerdelen {
               stand: standVan(a.toewijzing, a.geslotenOp),
               bekendgemaakt: bekendgemaakt.has(a.id),
               consulent: a.toewijzing?.consulent ?? null,
+              wachtOp: anderen.get(a.id) ?? (a.toewijzing === null ? 'teamleider' : 'consulent'),
             };
           })
           .sort((a, b) => Number(a.bekendgemaakt) - Number(b.bekendgemaakt) || opBeslisdatum(a, b)),

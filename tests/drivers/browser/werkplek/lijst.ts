@@ -28,18 +28,22 @@ export async function leesLijst(pagina: Page, tabel: Locator): Promise<readonly 
     if (index < 0) throw new Error(`De lijst heeft geen kolom ${kop}`);
     return index;
   };
-  const [nummer, einde, termijn] = [kolom('Melding'), kolom('Einde termijn'), kolom('Termijn')];
+  const [nummer, einde, termijn, wachtOp] = ['Melding', 'Einde termijn', 'Termijn', 'Wacht op'].map(kolom) as [
+    number,
+    number,
+    number,
+    number,
+  ];
 
   const regels: Werkvoorraadregel[] = [];
   do {
     const cellen = (await tabel.getByRole('cell').allInnerTexts()).map((c) => c.trim());
-    const ids = await idsBijNummers(
-      pagina,
-      cellen.filter((_, i) => i % koppen.length === nummer),
-    );
+    // Bij een teamleider staat het team onder het nummer.
+    const nummerIn = (cel: string | undefined): string => cel?.split('\n')[0]?.trim() ?? '';
+    const ids = await idsBijNummers(pagina, cellen.filter((_, i) => i % koppen.length === nummer).map(nummerIn));
     for (let start = 0; start < cellen.length; start += koppen.length) {
       const rij = cellen.slice(start, start + koppen.length);
-      const melding = ids.get(rij[nummer] ?? '') ?? '';
+      const melding = ids.get(nummerIn(rij[nummer])) ?? '';
       if (!isVanDitScenario(melding)) continue;
       const uitleg = rij[termijn] ?? '';
       regels.push({
@@ -48,6 +52,8 @@ export async function leesLijst(pagina: Page, tabel: Locator): Promise<readonly 
         uitleg,
         einddatum: rij[einde] === 'onbekend' || rij[einde] === 'Geen termijn' ? null : kalenderdatum(rij[einde] ?? ''),
         termijn: TERMIJNSTATUS.exec(uitleg)?.[1] ? 'beslistermijn' : null,
+        // De eigen lijst zegt "jou" waar de API de consulent bedoelt.
+        wachtOp: rij[wachtOp] === 'jou' ? 'consulent' : (rij[wachtOp] ?? ''),
         tekst: rij.join('\n'),
       });
     }

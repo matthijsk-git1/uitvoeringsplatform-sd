@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { beforeEach, describe, expect, it } from 'vitest';
 import { App } from './App';
 import { gebruikNepBff, ok } from './test/nep-bff';
+import { afgerond, nietsAfgerond, veelAfgerond } from './voorbeelden/afgerond';
 import { consulent, consulentEnTeamleider } from './voorbeelden/ik';
 import { meldingZonderHulpvraag } from './voorbeelden/melding';
 import { takenNietVerzonden } from './voorbeelden/taken';
@@ -12,6 +13,7 @@ import {
   werkvoorraadMetAlleTermijnstatussen,
   werkvoorraadMetBeslistermijn,
   werkvoorraadMetEenMelding,
+  werkvoorraadWachtOp,
   werkvoorraadZonderEinddatum,
 } from './voorbeelden/werkvoorraad';
 
@@ -524,11 +526,11 @@ it('combineert status en termijnsoort, verbreedt tijdelijk en hervat zonder zoek
   expect(within(screen.getByRole('table')).getAllByRole('link')).toHaveLength(2);
 });
 
-it('AUD-020: toont alleen het signaal en de link op de eigen werkvoorraadregel', async () => {
+it('AUD-020: toont alleen de open taak en de link op de eigen werkvoorraadregel', async () => {
   bff.ingelogd();
   bff.routes['GET /api/werkvoorraad'] = ok({
     ...werkvoorraad,
-    meldingen: werkvoorraad.meldingen.map((m) => (m.id === 'M-1' ? { ...m, besluitTeruggestuurd: true } : m)),
+    meldingen: werkvoorraad.meldingen.map((m) => (m.id === 'M-1' ? { ...m, taken: ['besluit teruggestuurd'] } : m)),
   });
   render(<App />);
   expect(await screen.findByText('Besluit teruggestuurd')).toBeDefined();
@@ -536,4 +538,155 @@ it('AUD-020: toont alleen het signaal en de link op de eigen werkvoorraadregel',
     '/meldingen/M-1/besluit',
   );
   expect(bff.verzoeken.some((v) => v.pad.includes('beschikking'))).toBe(false);
+});
+
+describe('op wie een melding wacht en welke taken er openstaan (R-004, AUD-065)', () => {
+  beforeEach(() => {
+    bff.ingelogd();
+    bff.routes['GET /api/werkvoorraad'] = ok(werkvoorraadWachtOp);
+  });
+  const kolom = (kop: string) => {
+    const tabel = within(screen.getByRole('table'));
+    const i = tabel.getAllByRole('columnheader').findIndex((k) => k.textContent === kop);
+    return tabel
+      .getAllByRole('row')
+      .slice(1)
+      .map((rij) => within(rij).getAllByRole('cell')[i]?.lastChild?.textContent);
+  };
+
+  it('zegt per regel wie aan zet is en noemt de open taken', async () => {
+    render(<App />);
+    await screen.findByRole('table');
+    expect(kolom('Wacht op')).toEqual(['jou', 'toetser', 'besluitvormer', 'jou', 'jou', 'inwoner']);
+    expect(screen.getAllByText('jou').every((e) => e.tagName === 'STRONG')).toBe(true);
+    expect(kolom('Open taken')).toEqual(['Overdracht', 'geen', 'geen', 'Besluit teruggestuurd', 'geen', 'geen']);
+  });
+
+  it('filtert op wie aan zet is, onthoudt dat in het adres en brengt je er vanuit de zaak terug', async () => {
+    const lijst = render(<App />);
+    const filter = await screen.findByRole('combobox', { name: 'Wacht op' });
+    expect(
+      within(filter)
+        .getAllByRole('option')
+        .map((o) => o.textContent),
+    ).toEqual(['Iedereen', 'Jou (3)', 'Inwoner (1)', 'Toetser (1)', 'Besluitvormer (1)']);
+    const aantal = bff.verzoeken.length;
+    fireEvent.change(filter, { target: { value: 'toetser' } });
+    expect(kolom('Melding')).toEqual(['2026-000006']);
+    expect(window.location.hash).toBe('#werkvoorraad-wacht-op-toetser');
+    expect(bff.verzoeken).toHaveLength(aantal);
+    const adres = screen.getByRole('link', { name: '2026-000006' }).getAttribute('href');
+    lijst.unmount();
+    bff.routes['GET /api/meldingen/M-6'] = ok({ ...meldingZonderHulpvraag, id: 'M-6' });
+    window.history.replaceState({}, '', adres);
+    render(<App />);
+    expect((await screen.findByRole('link', { name: 'Terug naar Wacht op toetser' })).getAttribute('href')).toBe(
+      '/#werkvoorraad-wacht-op-toetser',
+    );
+  });
+
+  it('telt mee met de andere filters', async () => {
+    window.history.replaceState({}, '', '/#werkvoorraad-verstreken-wacht-op-consulent');
+    render(<App />);
+    await screen.findByRole('table');
+    expect(kolom('Melding')).toEqual(['2026-000002']);
+    fireEvent.change(screen.getByRole('combobox', { name: 'Wacht op' }), { target: { value: 'inwoner' } });
+    expect(screen.getByText('Geen meldingen met deze filters.')).toBeDefined();
+  });
+});
+
+describe('de lijst Afgerond (R-004, AUD-065)', () => {
+  beforeEach(() => {
+    bff.ingelogd();
+    bff.routes['GET /api/werkvoorraad'] = ok(werkvoorraad);
+    bff.routes['GET /api/werkvoorraad/afgerond'] = ok(afgerond);
+  });
+  const tabs = () =>
+    within(screen.getByRole('navigation', { name: 'Lijsten van de werkvoorraad' })).getAllByRole('link');
+  const apiPaden = () => bff.verzoeken.filter((v) => v.pad.startsWith('/api/')).map((v) => v.pad);
+
+  it('haalt de afgeronde meldingen pas op als je het tabblad opent', async () => {
+    window.history.replaceState({}, '', '/?peildatum=2026-11-16');
+    const open = render(<App />);
+    await screen.findByRole('table');
+    expect(apiPaden()).toEqual(['/api/werkvoorraad?peildatum=2026-11-16']);
+    expect(tabs().map((t) => [t.textContent, t.getAttribute('href'), t.getAttribute('aria-current')])).toEqual([
+      ['Open', '/?peildatum=2026-11-16', 'page'],
+      ['Afgerond', '/afgerond?peildatum=2026-11-16', null],
+    ]);
+    open.unmount();
+    window.history.replaceState({}, '', '/afgerond?peildatum=2026-11-16');
+    render(<App />);
+    const rijen = within(await screen.findByRole('table', { name: /^Afgeronde meldingen/ })).getAllByRole('row');
+    expect(
+      rijen.slice(1).map((r) =>
+        within(r)
+          .getAllByRole('cell')
+          .map((c) => c.lastChild?.textContent),
+      ),
+    ).toEqual([
+      ['2026-000022', '14 september 2026', '12 november 2026', 'besluit bekendgemaakt'],
+      ['2026-000021', '7 september 2026', '29 oktober 2026', 'aanvraag ingetrokken'],
+    ]);
+    expect(apiPaden().at(-1)).toBe('/api/werkvoorraad/afgerond?peildatum=2026-11-16');
+    expect(tabs()[1]?.getAttribute('aria-current')).toBe('page');
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Werkvoorraad, afgerond');
+    expect(screen.getByRole('link', { name: 'Mijn werkvoorraad' }).getAttribute('aria-current')).toBe('page');
+    expect(screen.getByText('Doel: onderzoek.')).toBeDefined();
+    expect(screen.queryByRole('button', { name: /uitleg bij de termijnen/ })).toBeNull();
+  });
+
+  it('de zaak leidt terug naar Afgerond', async () => {
+    window.history.replaceState({}, '', '/afgerond');
+    const lijst = render(<App />);
+    const adres = (await screen.findByRole('link', { name: '2026-000022' })).getAttribute('href');
+    expect(adres).toBe('/meldingen/M-22#afgerond');
+    lijst.unmount();
+    bff.routes['GET /api/meldingen/M-22'] = ok({ ...meldingZonderHulpvraag, id: 'M-22' });
+    window.history.replaceState({}, '', adres);
+    render(<App />);
+    expect((await screen.findByRole('link', { name: 'Terug naar Afgerond' })).getAttribute('href')).toBe('/afgerond');
+  });
+
+  it('zoekt op zaaknummer en bladert per vijftien, zonder nieuwe raadpleging', async () => {
+    bff.routes['GET /api/werkvoorraad/afgerond'] = ok(veelAfgerond);
+    window.history.replaceState({}, '', '/afgerond');
+    render(<App />);
+    expect(await screen.findByText('18 meldingen, het laatst afgerond bovenaan')).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: 'Volgende' }));
+    expect(screen.getByText('16 tot en met 18 van 18')).toBeDefined();
+    await waitFor(() => expect(document.activeElement?.id).toBe('lijst'));
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: '2026-205' } });
+    expect(within(screen.getByRole('table')).getByRole('link').textContent).toBe('2026-000205');
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: '999' } });
+    expect(screen.getByText(/^Geen meldingen gevonden/)).toBeDefined();
+    expect(apiPaden()).toHaveLength(1);
+  });
+
+  it('is er niets afgerond, dan zegt de lijst dat, met de weg terug naar Open', async () => {
+    bff.routes['GET /api/werkvoorraad/afgerond'] = ok(nietsAfgerond);
+    window.history.replaceState({}, '', '/afgerond');
+    render(<App />);
+    expect(await screen.findByText(/geen meldingen van jou die de afgelopen zes weken zijn afgerond/)).toBeDefined();
+    expect(screen.queryByRole('searchbox')).toBeNull();
+    expect(tabs()[0]?.getAttribute('href')).toBe('/');
+  });
+
+  it('ook zonder open meldingen is Afgerond te openen', async () => {
+    bff.routes['GET /api/werkvoorraad'] = ok(legeWerkvoorraad);
+    render(<App />);
+    await screen.findByText('Er zijn geen open meldingen aan jou toegewezen.');
+    expect(tabs()[1]?.getAttribute('href')).toBe('/afgerond');
+  });
+
+  it('lukt het ophalen niet: een foutmelding, met de weg terug naar Open', async () => {
+    bff.routes['GET /api/werkvoorraad/afgerond'] = () => ({ status: 500 });
+    window.history.replaceState({}, '', '/afgerond');
+    render(<App />);
+    expect((await screen.findByRole('alert')).textContent).toContain(
+      'De afgeronde meldingen konden niet worden opgehaald',
+    );
+    expect(tabs()[0]?.getAttribute('href')).toBe('/');
+    expect(screen.queryByText(/blijft hier nog zes weken/)).toBeNull();
+  });
 });

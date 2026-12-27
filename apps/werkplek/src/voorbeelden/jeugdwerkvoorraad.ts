@@ -22,6 +22,7 @@ export const jeugdwerkvoorraad: Jeugdwerkvoorraad = [
     stand: 'in behandeling',
     besluit: 'geen concept',
     taken: ['andere ouder'],
+    wachtOp: 'consulent',
   },
   {
     id: 'JA-1',
@@ -37,6 +38,7 @@ export const jeugdwerkvoorraad: Jeugdwerkvoorraad = [
     stand: 'toegewezen',
     besluit: 'geen concept',
     taken: [],
+    wachtOp: 'consulent',
   },
   {
     id: 'JA-9',
@@ -51,6 +53,7 @@ export const jeugdwerkvoorraad: Jeugdwerkvoorraad = [
     stand: 'toegewezen',
     besluit: 'geen concept',
     taken: [],
+    wachtOp: 'consulent',
   },
 ];
 
@@ -96,6 +99,8 @@ export const groteJeugdwerkvoorraad: Jeugdwerkvoorraad = [
     ...regelVoorDag(201 + i, `2027-04-${12 + i}`, `2027-02-${15 + i}`),
     termijn: { status: 'ruim' as const, resterendeDagen: 27 + i },
     stand: 'in behandeling' as const,
+    // Het besluit is aangeboden: de besluitvormer is aan zet (R-041 van jeugd).
+    ...(i % 5 === 1 ? { besluit: 'wacht op vaststellen' as const, wachtOp: 'besluitvormer' as const } : {}),
   })),
   onbekend,
   {

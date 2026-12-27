@@ -7,6 +7,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Schermkop } from './Schermkop';
 import {
   haalJeugdteams,
+  JEUGD_WACHT_OP,
   jeugdaanvraagNaarTeam,
   type Jeugdteam,
   type Jeugdteams,
@@ -18,7 +19,7 @@ import { type Bericht, berichtNaAfloop } from './herverdeelbericht';
 import { type Afloop, HerverdeelFormulier, handelingVoor } from './HerverdeelFormulier';
 import './herverdelen.css';
 import { BesluitUiterlijk, Jeugdtermijn } from './Jeugdtermijn';
-import { Bladeren, Lijstkaart, telling } from './Lijstdelen';
+import { Bladeren, Lijstkaart, NummerMetTeam, telling, WachtOp } from './Lijstdelen';
 import { standVanJeugdwerk } from './opmaak';
 import { Teamfilters, TERMIJNKEUZES } from './Teamfilters';
 import { useTeamlijst } from './teamlijst';
@@ -34,9 +35,9 @@ import './teamwerkvoorraad.css';
 
 const KOLOMMEN = [
   { kop: 'Aanvraag', smal: 'vrij', heel: true },
-  { kop: 'Team' },
   { kop: 'Termijn', smal: 'accent' },
   { kop: 'Besluit uiterlijk' },
+  { kop: 'Wacht op' },
   { kop: 'Stand' },
   { kop: 'Toegewezen', labelSmal: 'Consulent' },
   { kop: 'Actie', verborgen: true, smal: 'acties' },
@@ -155,6 +156,7 @@ export function JeugdteamScherm() {
           teams={(teams ?? []).map((t) => ({ waarde: t.id, label: t.naam }))}
           termijnen={TERMIJNEN}
           consulenten={namen.consulenten.map((c) => ({ waarde: c.id, label: c.label }))}
+          wachtOp={JEUGD_WACHT_OP}
           geblokkeerd={geblokkeerd}
           kies={lijst.kies}
         />
@@ -212,15 +214,11 @@ export function JeugdteamScherm() {
                   return {
                     sleutel: a.id,
                     cellen: [
-                      <strong key="nummer">{a.zaaknummer}</strong>,
-                      <div key="team" className="teamnaam">
-                        {namen.team(a.team)}
-                      </div>,
+                      <NummerMetTeam key="nummer" zaaknummer={a.zaaknummer} team={namen.team(a.team) ?? a.team} />,
                       <Jeugdtermijn key="termijn" aanvraag={a} loopt={loopt(a)} metUitleg={metUitleg} />,
                       <BesluitUiterlijk key="uiterlijk" beslissing={a.beslissing} />,
-                      <span key="stand" className="werkvoorraad__status">
-                        {standVanJeugdwerk(a.stand, a.bekendgemaakt)}
-                      </span>,
+                      <WachtOp key="wacht-op" wie={a.wachtOp} />,
+                      standVanJeugdwerk(a.stand, a.bekendgemaakt),
                       <div key="consulent" className="teamconsulent">
                         {namen.toegewezen(a.consulent)}
                       </div>,

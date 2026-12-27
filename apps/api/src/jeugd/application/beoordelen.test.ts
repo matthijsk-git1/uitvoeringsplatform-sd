@@ -209,6 +209,13 @@ describe('documenten bij de aanvraag (R-042)', () => {
     ]);
   });
 
+  // Ook zonder documenten staan in de kop de naam en de leeftijd van het kind (R-041).
+  it('zonder documenten: één auditregel op de aanvraag, want de kop toont wel persoonsgegevens', async () => {
+    const { zaakkop, documenten: geen } = await documenten.lijst(JASMIJN, 'JA-1');
+    expect([Object.keys(zaakkop), geen]).toEqual([JEUGDZAAKKOP_VELDEN.zaakkop, []]);
+    expect(handelingen()).toEqual([['u-jasmijn', 'raadplegen', 'jeugdaanvraag', 'JA-1']]);
+  });
+
   it('een document van een andere aanvraag is hier niet te vinden, ook niet voor wie beide heeft', async () => {
     await documenten.voegToe(JASMIJN, 'JA-1', stuk());
     await expect(documenten.haal(JASMIJN, 'JA-2', 'JD-1')).rejects.toThrow(JeugdaanvraagNietGevonden);

@@ -33,6 +33,11 @@ export function tijdstip(iso: string): string {
   return tijdstipOpmaak.format(new Date(iso));
 }
 
+const dagOpmaak = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Amsterdam' });
+
+/** De kalenderdatum (JJJJ-MM-DD) van een tijdstip in Nederland, om te vergelijken met een peildatum. */
+export const dagInNederland = (iso: string): string => dagOpmaak.format(new Date(iso));
+
 /** Bij een bericht aan de aanbieder: van een poging staat de uitkomst niet vast (AUD-044). Leeg als er niet zo'n poging was. */
 export const pogingZonderUitkomst = ({ uitkomstOnbekendOp: op }: { uitkomstOnbekendOp: string | null }): string =>
   op === null

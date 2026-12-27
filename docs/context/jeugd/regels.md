@@ -255,7 +255,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     openen is dat niet.
   - Op de beoordeling, de documenten en het besluit staat dezelfde kop als op het overzicht van de zaak [P] (AUD-060, akkoord 2026-12-26): de naam
     en de leeftijd van het kind, de naam van de aanvrager, de stand en de beslistermijn (R-038). Geen BSN en geen geboortedatum. De auditregel
-    van dat onderdeel dekt de kop.
+    van dat onderdeel dekt de kop; bij een aanvraag zonder documenten is dat er één op de aanvraag.
   - De stand volgt uit de toewijzingen [P]: `nog niet toegewezen`, `toegewezen`, of `in behandeling` als de consulent van nu haar
     heeft opgepakt. Oppakken hoort bij één toewijzing: na herverdelen pakt de nieuwe consulent haar zelf op.
   - Na herverdelen heeft de vorige consulent direct geen toegang meer; opslaan wat nog openstond, wordt geweigerd. Open

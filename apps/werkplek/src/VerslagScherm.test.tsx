@@ -525,6 +525,28 @@ describe('delen met de inwoner (R-014; plan stap 3)', () => {
     expect(screen.queryByText('P-1')).toBeNull();
   });
 
+  // De API rekent met de peildatum (R-002): uitgevoerd is het onderzoek pas vanaf de dag van verstrekken, in Nederlandse tijd.
+  it.each([
+    ['', '2026-11-16T13:05:00.000Z', true],
+    ['?peildatum=2026-11-16', '2026-11-16T13:05:00.000Z', true],
+    ['?peildatum=2026-11-15', '2026-11-16T13:05:00.000Z', false],
+    ['?peildatum=2026-11-16', '2026-11-16T23:30:00.000Z', false],
+  ])(
+    'na delen de termijn in de kop, met "%s" en gedeeld op %s: uitgevoerd is %s',
+    async (zoek, verstrektOp, uitgevoerd) => {
+      deelt(ok({ ...gedeeld, verstrektOp }));
+      await open(zoek);
+      const kop = screen.getByRole('heading', { level: 1 }).closest('.zaakkop');
+      expect(kop?.textContent).not.toContain('onderzoek uitgevoerd');
+
+      delen();
+      jaDelen();
+
+      await screen.findByText(/^Het verslag is gedeeld met de inwoner/);
+      expect(kop?.textContent?.includes('onderzoek uitgevoerd')).toBe(uitgevoerd);
+    },
+  );
+
   it('met wijzigingen die nog niet zijn opgeslagen: eerst opslaan, geen vraag en niets gestuurd', async () => {
     deelt(ok(gedeeld));
     bewaar(() => ({ status: 200, lichaam: volledig }));

@@ -107,10 +107,13 @@ export class JeugddocumentenBehandelen {
     });
   }
 
-  /** De documenten bij de aanvraag, met een auditregel per document. */
+  /** De documenten bij de aanvraag, met een auditregel per document; zonder documenten één op de aanvraag, want de kop toont wie het kind is. */
   lijst(consulent: Jeugdmedewerker, aanvraag: string): Promise<JeugddocumentenVoorDeConsulent> {
     return this.#lees(consulent, aanvraag, async (opslag, eigen) => {
       const documenten = await opslag.documenten(aanvraag);
+      if (documenten.length === 0) {
+        await opslag.schrijfAudit(auditregelVanMedewerker(consulent, 'raadplegen', aanvraag, BEOORDELEN));
+      }
       for (const { id } of documenten) await this.#geraadpleegd(opslag, consulent, id);
       return {
         zaaknummer: eigen.zaaknummer,

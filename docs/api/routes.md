@@ -362,7 +362,7 @@ Op dezelfde aanvraag, na het oppakken (anders 409 `nog niet opgepakt`):
 - `POST .../andere-ouder` (`uitkomst`, `dag`, `manier`; R-040)
 - `POST .../blokkade` (`reden`) en `.../blokkade/opheffen` (R-039; migratie 0047)
 - `GET` en `PUT .../beoordeling` (met `versie`; 409 `beoordeling veranderd`; R-042, migratie 0048)
-- `POST` en `GET .../documenten` (`{ zaaknummer, zaakkop, documenten }`), `GET .../documenten/:doc` en `POST .../documenten/:doc/vrijgeven` (`soort` uit de
+- `POST` en `GET .../documenten` (`{ zaaknummer, zaakkop, documenten }`; audit per document, of één op de aanvraag als de lijst leeg is), `GET .../documenten/:doc` en `POST .../documenten/:doc/vrijgeven` (`soort` uit de
   lijst van Jeugd; 409 `al vrijgegeven`)
 - de `GET` van de beoordeling, de documenten en het besluit geeft ook `zaakkop`: het kind (naam en leeftijd), de aanvrager (naam), de stand en
   de beslistermijn, zoals op het overzicht (R-041, AUD-060)

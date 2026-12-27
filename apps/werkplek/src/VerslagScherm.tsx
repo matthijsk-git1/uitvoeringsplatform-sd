@@ -29,7 +29,7 @@ import {
   type Verwerken,
   verwerkCorrectie,
 } from './bff/verslag';
-import { tijdstip } from './opmaak';
+import { dagInNederland, tijdstip } from './opmaak';
 import {
   type Afhandeling,
   Correcties,
@@ -148,9 +148,14 @@ function naDelen(verslag: Verslag, verstrekt: Verstrekt): Verslag {
   };
 }
 
-/** Met het delen is het onderzoek uitgevoerd (R-013); loopt de beslistermijn al, dan blijft die staan. */
-const kopNaDelen = (kop: Zaakkop): Zaakkop =>
-  kop.termijn === 'onderzoekstermijn' ? { ...kop, termijnstatus: 'onderzoek uitgevoerd' } : kop;
+/**
+ * Met het delen is het onderzoek uitgevoerd (R-013); loopt de beslistermijn al, dan blijft die staan. Op een peildatum
+ * van vóór die dag is het dat nog niet, net als in de API (R-002).
+ */
+const kopNaDelen = (kop: Zaakkop, verstrektOp: string, peildatum: string | undefined): Zaakkop =>
+  kop.termijn === 'onderzoekstermijn' && (peildatum === undefined || dagInNederland(verstrektOp) <= peildatum)
+    ? { ...kop, termijnstatus: 'onderzoek uitgevoerd' }
+    : kop;
 
 /**
  * Zet na de volgende render de focus op het eerste element dat er is, van de ID's in deze volgorde: een knop die dan
@@ -337,7 +342,7 @@ export function VerslagScherm({ id, peildatum }: { id: string; peildatum: string
       zetStand((huidig) =>
         huidig.soort === 'gevonden' ? { ...huidig, verslag: naDelen(huidig.verslag, uitkomst.verstrekt) } : huidig,
       );
-      zetZaak((huidig) => huidig && { ...huidig, zaakkop: kopNaDelen(huidig.zaakkop) });
+      zetZaak((huidig) => huidig && { ...huidig, zaakkop: kopNaDelen(huidig.zaakkop, verstrektOp, peildatum) });
       zetDeelbericht({
         soort: 'gelukt',
         tekst: `Het verslag is gedeeld met de inwoner: versie ${versie}, op ${tijdstip(verstrektOp)}.`,

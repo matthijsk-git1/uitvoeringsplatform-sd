@@ -203,7 +203,8 @@ en het beleid op het beheerscherm Inrichting komen met I10; tot dan staan ze bij
   proces met zijn databaserol en het nagebootste systeem, en daarna hetzelfde in het cluster.
 - I8 bestaat uit delen [P]: 8a wat de gemeente na de toekenning hoort, het verschil en wat er te doen is, in de API; 8b het tweede besluit, `terugvordering` of `afzien van terugvordering`, met
   het scherm waarop de besluitvormer het vaststelt (gebouwd). De schermen van de consulent komen met 7e.
-- I9 bestaat uit twee delen [P]: 9a het dossier sluiten, en vanzelf weer open bij iets nieuws, in de API (gebouwd); 9b de bewaartermijn. De schermen komen met 7e.
+- I9 bestaat uit twee delen [P]: 9a het dossier sluiten, en vanzelf weer open bij iets nieuws, in de API (gebouwd); 9b de bewaartermijn van een gesloten dossier (gebouwd). Het
+  vernietigen zelf zit er niet bij (ADR-0050). De schermen komen met 7e.
 - De bouw rust op de voorstellen in [`open-vragen.md`](../context/inkomen/open-vragen.md). Ze gelden als keuze voor het ontwerp. Een jurist en een uitkeringsadministrateur
   hebben ze nog niet bevestigd; dat moet vóór gebruik met echte gegevens.
 - AUD-103 (huishouden) en AUD-106 (goedkeuren van de inrichting) zitten niet in deze stappen. De route kent alleen alleenstaanden, en de normen komen uit bestanden met een

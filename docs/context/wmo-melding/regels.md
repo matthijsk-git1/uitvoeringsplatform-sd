@@ -1148,7 +1148,7 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
     - Het commando toont eerst wat er zou veranderen, en voert dat pas uit als het gevraagd wordt.
     - Het voegt toe en wijzigt, en haalt nooit iets weg. Wat niet in het bestand staat, blijft staan en wordt genoemd.
     - Wat nooit verandert, houdt alles tegen: het domein van een team, de AGB-code van een andere aanbieder, en een andere bewaarcategorie voor een
-      domein dat er al een heeft.
+      domein en resultaat waar er al een voor is.
     - Nog een keer hetzelfde bestand verandert niets.
     - Het beleid van Inkomen (R-065 van inkomen) staat ook in het bestand. Een ander percentage is een nieuwe rij naast de oude, nooit een wijziging.
   - Na een herstel staat de geschiedenis zoals in de back-up. De auditregels van na de back-up blijven.

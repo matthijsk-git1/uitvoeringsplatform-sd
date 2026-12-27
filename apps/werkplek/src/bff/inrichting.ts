@@ -46,7 +46,9 @@ export const inrichtingSchema = z
           domein,
           nummer: z.string(),
           omschrijving: z.string(),
-          jaren: z.number(),
+          /** In jaren of in weken; het andere is null. Weken alleen bij Inkomen. */
+          jaren: z.number().nullable(),
+          weken: z.number().nullable(),
           grondslag: z.string(),
         })
         .strict(),

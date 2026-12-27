@@ -380,7 +380,9 @@ Verdelen, oppakken en openen (R-072 van inkomen, ADR-0050; migratie 0092). Dezel
   met het `belet`, `besluit veranderd` of `onderbouwing veranderd`; 422 met `bedrag past niet`, `onvolledig` of `gemeente niet ingesteld`)
 - `POST /inkomen/aanvragen/:id/vervolgbesluit/verzending` (`volgnummer` en `dag`: wanneer de brief van dit besluit op de post ging; verder als bij het eerste besluit)
 - `GET /inkomen/aanvragen/:id/dossier` (de consulent van de aanvraag: `geslotenOp` of null, `openstaand` met wat het sluiten tegenhoudt (`besluit niet bekendgemaakt`, `betaling niet uitgevoerd`,
-  `mail niet verstuurd` of `open taak`), `sluitenVanaf`: de dag waarop sluiten een taak wordt, en `bezwaarTot`; R-071, migratie 0109)
+  `mail niet verstuurd` of `open taak`), `sluitenVanaf`: de dag waarop sluiten een taak wordt, en `bezwaarTot`. Bij een gesloten dossier ook
+  `bewaring`: de `categorie`, de `grondslag`, de `termijn` in `jaren` of `weken`, `vroegsteDagVanVernietigen`, en `houdtTegen` is `vordering` na een terugvordering, anders null. Heeft de gemeente voor dit besluit geen
+  termijn ingericht, dan is `bewaring` `geen categorie`; R-071, migraties 0109 en 0110)
 - `POST /inkomen/aanvragen/:id/sluiting` (sluit het dossier; geeft terug wat `GET` geeft. 409 met `er staat nog iets open` en wat er `openstaand` is, of met `dossier al gesloten`. Heropenen heeft geen
   route: na een nieuw feit of een teruggeboekte betaling is het dossier vanzelf weer open)
 - `GET /inkomen/gesloten-dossiers/:zaaknummer` (de consulent bij wie het ligt, of de teamleider van het team: `id`, `zaaknummer`, `geslotenOp` en `consulent`, zonder inwoner of bedrag. Voor ieder ander,

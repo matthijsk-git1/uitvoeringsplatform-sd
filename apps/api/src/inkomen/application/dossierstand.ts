@@ -1,7 +1,13 @@
 import { dagInNederland } from '../../kalender/domain/dag-in-nederland.js';
 import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { betaalstandVan } from '../domain/betaling.js';
+import {
+  bewaringVanInkomensdossier,
+  type BewaringVanInkomensdossier,
+  type GEEN_CATEGORIE,
+} from '../domain/bewaring.js';
 import { type Dossierpunt, sluitenVanaf, watNogOpenstaat } from '../domain/dossier.js';
+import { isVervolgkern } from '../domain/inkomensbesluit.js';
 import { leesVervolg } from './bijstand-vervolgen.js';
 import type { Inkomenswerkopslag } from './inkomenswerkopslag.js';
 
@@ -15,6 +21,23 @@ export interface Dossierstand {
   readonly sluitenVanaf: Kalenderdatum | null;
   /** De laatste dag waarop bezwaar kan tegen het laatste besluit; null zolang er geen is bekendgemaakt. Bezwaar houdt het sluiten niet tegen. */
   readonly bezwaarTot: Kalenderdatum | null;
+}
+
+/** Hoe lang het dossier blijft als het op deze dag is gesloten. Leeg zonder besluit, en dan is het niet te sluiten. */
+export async function leesBewaring(
+  opslag: Inkomenswerkopslag,
+  aanvraag: string,
+  geslotenOp: Kalenderdatum,
+  bezwaarTot: Kalenderdatum | null,
+): Promise<BewaringVanInkomensdossier | typeof GEEN_CATEGORIE | null> {
+  const kernen = (await opslag.vastgesteldeBesluiten(aanvraag)).map((b) => b.besluit.kern);
+  const [eerste] = kernen;
+  if (eerste === undefined || isVervolgkern(eerste)) return null;
+  const teruggevorderd = kernen.some((kern) => kern.soort === 'terugvordering');
+  return bewaringVanInkomensdossier(
+    { eersteBesluit: eerste.soort, teruggevorderd, geslotenOp, bezwaarTot },
+    await opslag.bewaarcategorieen(),
+  );
 }
 
 export async function leesDossierstand(

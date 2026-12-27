@@ -943,6 +943,8 @@ describe('bijzondere bijstand verdelen en behandelen op een echte database', () 
         expect(sluitingen.find((u) => u.status === 'rejected')?.reason).toEqual(
           new InkomensstandPastNiet('dossier al gesloten'),
         );
+        // V-I15, punt 4: deze gemeente richtte voor Inkomen geen termijn in, en die van een ander domein geldt nooit.
+        expect((await dossiers.inzien(IVO, aanvraag)).bewaring).toBe('geen categorie');
         expect(await zichtbaar()).toEqual([false, false, false]);
         const { zaaknummer } = await zaken.inzien(IVO, aanvraag);
         expect(await dossiers.zoek(IVO, zaaknummer)).toEqual({

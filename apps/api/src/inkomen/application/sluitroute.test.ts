@@ -5,6 +5,7 @@ import { InkomensaanvraagNietGevonden } from './aanvrager.js';
 import { BijstandBehandelen } from './bijstand-behandelen.js';
 import { InkomensstandPastNiet } from './bijstand-beoordelen.js';
 import { DOSSIER_VELDEN, InkomensdossierNietTeSluiten, InkomensdossierSluiten } from './dossier-sluiten.js';
+import type { Inkomenscategorie } from '../domain/bewaring.js';
 import type { GeheugenInkomenswerk } from './geheugen-inkomenswerk.testhulp.js';
 import type { Inkomensmedewerker } from './inkomensmedewerker.js';
 import { InkomenswerkVerdelen } from './inkomenswerk-verdelen.js';
@@ -29,6 +30,7 @@ const opstellen = () => {
   opslag.teams = [
     { gemeente: 'vlietdorp', id: 'inkomen', naam: 'Team Inkomen', leiders: ['u-tessa'], consulenten: ['u-ivo'] },
   ];
+  opslag.bewaarcategorieen = [TIEN_JAAR];
   sluiten = new InkomensdossierSluiten(opslag, () => proef.nu);
   zaken = new BijstandBehandelen(opslag, new GeheugenInhoudsopslag(), () => proef.nu);
   verdelen = new InkomenswerkVerdelen(opslag, () => proef.nu);
@@ -40,6 +42,14 @@ const betaald = (systeemstand: Systeemstand, uitgevoerdOp?: string) => {
   return kenmerk;
 };
 const sluit = () => sluiten.sluit(IVO, 'IA-1');
+/** Alleen voor een toekenning: bij een ander besluit heeft deze gemeente geen termijn. */
+const TIEN_JAAR: Inkomenscategorie = {
+  nummer: '8.1',
+  omschrijving: 'Synthetisch verstrekt',
+  grondslag: 'Synthetisch',
+  resultaat: 'verstrekt',
+  termijn: { jaren: 10 },
+};
 const openstaand = async () => (await sluiten.inzien(IVO, 'IA-1')).openstaand;
 const isGesloten = async () => (await sluiten.inzien(IVO, 'IA-1')).geslotenOp !== null;
 
@@ -77,6 +87,13 @@ describe('sluiten (R-071)', () => {
       openstaand: [],
       sluitenVanaf: null,
       bezwaarTot: '2027-04-12',
+      bewaring: {
+        categorie: { nummer: '8.1', omschrijving: 'Synthetisch verstrekt' },
+        grondslag: 'Synthetisch',
+        termijn: { jaren: 10 },
+        vroegsteDagVanVernietigen: '2037-03-22',
+        houdtTegen: null,
+      },
     });
     expect(opslag.sluitingen).toEqual([{ aanvraag: 'IA-1', feit: 4, betaling, actor: 'u-ivo', tijdstip: SLUITDAG }]);
     expect(proef.audit()).toEqual([['u-ivo', 'dossier sluiten', 'inkomensaanvraag', 'IA-1', BEOORDELEN]]);
@@ -101,7 +118,8 @@ describe('sluiten (R-071)', () => {
     proef = new Vervolgopstelling();
     opstellen();
     await proef.besluit('nee');
-    expect(await sluit()).toMatchObject({ geslotenOp: proef.nu });
+    // V-I15, punt 4: geen rij voor een afwijzing, dus geen termijn.
+    expect(await sluit()).toMatchObject({ geslotenOp: proef.nu, bewaring: 'geen categorie' });
     expect(opslag.sluitingen).toMatchObject([{ betaling: null }]);
   });
 
@@ -123,11 +141,19 @@ describe('vanzelf weer open (ADR-0047)', () => {
   it('bij een nieuw feit; het sluit opnieuw met een eigen rij', async () => {
     proef.nu = '2027-05-10T10:00:00.000Z';
     await proef.leg(VERLAAGD, 4);
-    expect(await sluiten.inzien(IVO, 'IA-1')).toMatchObject({ geslotenOp: null, openstaand: ['open taak'] });
+    expect(await sluiten.inzien(IVO, 'IA-1')).toMatchObject({
+      geslotenOp: null,
+      openstaand: ['open taak'],
+      bewaring: null,
+    });
     expect(await zaken.werkvoorraad(IVO)).toMatchObject([{ id: 'IA-1', vervolgNodig: true }]);
     await proef.vervolgen.handelAf(IVO, 'IA-1', 5, 'Synthetisch');
     expect(await isGesloten()).toBe(false);
-    expect(await sluit()).toMatchObject({ geslotenOp: proef.nu });
+    // De termijn telt vanaf de laatste sluiting.
+    expect(await sluit()).toMatchObject({
+      geslotenOp: proef.nu,
+      bewaring: { vroegsteDagVanVernietigen: '2037-05-10' },
+    });
     expect(opslag.sluitingen).toMatchObject([{ feit: 4 }, { feit: 5 }]);
   });
 

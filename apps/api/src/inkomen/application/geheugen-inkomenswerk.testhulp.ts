@@ -18,6 +18,7 @@ import {
 import { centen } from '../domain/centen.js';
 import { leesRekeningnummer, type Rekeningnummer } from '../domain/rekeningnummer.js';
 import type { Beoordeling } from '../domain/beoordeling.js';
+import type { Inkomenscategorie } from '../domain/bewaring.js';
 import type { Inkomensdocumentsoort } from '../domain/document.js';
 import type { Ondertekening } from '../domain/inkomensbesluit.js';
 import type { VastgelegdFeit } from '../domain/inkomensfeit.js';
@@ -93,6 +94,7 @@ export class GeheugenInkomenswerk implements Inkomenswerktransacties {
   raadsbesluiten: { aanvraag: string; volgnummer: number; besluit: Raadsbesluit }[] = [];
   afhandelingen: (Vastgelegd & { feit: number; toelichting: string })[] = [];
   sluitingen: NieuweSluiting[] = [];
+  bewaarcategorieen: Inkomenscategorie[] = [];
   meldingen: (EerdereMelding & { aanvraag: string; volgnummer: number })[] = [];
   beoordelingen: { aanvraag: string; versie: number; beoordeling: Beoordeling; tijdstip: string; actor: string }[] = [];
   berekeningen: (BewaardeBerekening & { aanvraag: string; actor: string })[] = [];
@@ -337,6 +339,7 @@ export class GeheugenInkomenswerk implements Inkomenswerktransacties {
             .map((a) => ({ zaak: a.id, zaaknummer: a.zaaknummer, toegankelijkOp })),
         ),
       heeftOpenMail: async (aanvraag) => this.openBerichten.some((b) => b.aanvraag === aanvraag),
+      bewaarcategorieen: async () => this.bewaarcategorieen,
       voegSluitingToe: async (sluiting) => {
         eis(sluiting.aanvraag);
         this.sluitingen.push(sluiting);

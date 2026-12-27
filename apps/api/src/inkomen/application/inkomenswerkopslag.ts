@@ -7,6 +7,7 @@ import type { PersoonInHetKort } from '../../personen/application/personenopslag
 import type { Aanvulverzoek, OntvangenStuk } from '../domain/aanvulling.js';
 import type { Bekendmaking } from '../domain/bekendmaking.js';
 import type { Beoordeling } from '../domain/beoordeling.js';
+import type { Inkomenscategorie } from '../domain/bewaring.js';
 import type { Bijstandsberekening, OpgegevenBedrag } from '../domain/bijstandsberekening.js';
 import type { Centen } from '../domain/centen.js';
 import type { Draagkrachtperiode, VastgesteldePeriode } from '../domain/draagkrachtperiode.js';
@@ -213,6 +214,8 @@ export interface Inkomenswerkopslag extends Aanvullingenlezer, Betalingopslag {
   heeftOpenMail(aanvraag: string): Promise<boolean>;
   /** Een dossier kan na een nieuw feit nog een keer sluiten, met een eigen rij. */
   voegSluitingToe(sluiting: NieuweSluiting): Promise<void>;
+  /** De bewaartermijnen van Inkomen in deze gemeente; nooit die van een ander domein (R-071). */
+  bewaarcategorieen(): Promise<readonly Inkomenscategorie[]>;
   voegToewijzingToe(toewijzing: NieuweToewijzing): Promise<void>;
   voegOppakkingToe(aanvraag: string, nummer: number, tijdstip: string): Promise<void>;
   wieIs(persoon: string): Promise<PersoonInHetKort | null>;

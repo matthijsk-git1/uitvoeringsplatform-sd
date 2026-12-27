@@ -329,3 +329,20 @@ export async function haalBetaalopdrachtWeg(trx: Transaction<Schema>, kenmerk: s
   ] as const)
     await trx.deleteFrom(tabel).where('aanvraag', '=', aanvraag).execute();
 }
+
+/** De drie bewaartermijnen van Inkomen, zoals in het voorbeeld van het inrichtingsbestand (R-071; B-052). Alleen in een transactie die teruggaat. */
+export async function zetBewaartermijnen(trx: Transaction<Schema>): Promise<void> {
+  const rij = (nummer: string, resultaat: string, jaren: number | null, weken: number | null) => ({
+    nummer,
+    omschrijving: 'Synthetisch',
+    bewaartermijn_jaren: jaren,
+    bewaartermijn_weken: weken,
+    grondslag: `Selectielijst gemeenten 2020, ${nummer}`,
+    resultaat,
+    domein: 'inkomen',
+  });
+  await trx
+    .insertInto('bewaarcategorie')
+    .values([rij('8.1', 'verstrekt', 10, null), rij('8.2', 'afgewezen', 5, null), rij('8.4.1', 'afgebroken', null, 6)])
+    .execute();
+}

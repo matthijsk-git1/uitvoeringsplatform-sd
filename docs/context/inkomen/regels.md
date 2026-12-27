@@ -360,12 +360,17 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - Weigert het financiële systeem een betaling om een andere reden dan het rekeningnummer, dan is ze niet te vervangen (R-069). Dat een mens haar afhandelt, is nog niet gebouwd. Tot dan blijft het dossier open [P] (F8).
   - Verstrekt: tien jaar. Afgewezen: vijf jaar. Afgebroken: zes weken. Een vordering heeft een eigen termijn van zeven jaar.
   - Loopt er een vordering, dan is het dossier niet te vernietigen. Bij twijfel geldt de langste termijn [P].
-  - Termijn, beginmoment en bron staan vast als gegevens met een ingangsdatum. Vóór het vernietigen wordt de termijn opnieuw afgeleid [P] (A3).
+  - Het eerste besluit bepaalt de categorie: `toekenning` 8.1, `afwijzing` 8.2, en `niet behandelen` 8.4.1 [P] (A5).
+  - De termijn en haar bron staan per gemeente in de inrichting. Er is er één die nu geldt; de geschiedenis van de inrichting bewaart wat er eerder gold (ADR-0051). De vroegste dag wordt nooit
+    opgeslagen, maar elke keer afgeleid, ook vóór het vernietigen [P] (A3).
+  - Het dossier blijft in elk geval tot de termijn voor bezwaar tegen het laatste besluit voorbij is. Dat telt vooral bij de zes weken van een afgebroken aanvraag [P] (A4).
+  - Na een `terugvordering` staat er dat een vordering het vernietigen tegenhoudt. Het systeem weet niet of de inwoner heeft betaald, want innen gebeurt in het financiële systeem [P] (A2).
+  - Het vernietigen zelf bestaat voor dit domein nog niet; dat is een later besluit (ADR-0050).
   - De termijn begint bij het sluiten, en na heropenen bij de laatste sluiting. Een terugvordering hoort bij de zaak [P] (A1, A2).
   - Staat er een maand na de laatste stap niets meer open, dan krijgt de consulent een taak om te sluiten [P] (A1). De laatste stap is de bekendmaking, de uitvoering van de betaling of het afhandelen
     van een taak, wat het laatst kwam.
   - De teksten van Wmo en Jeugd over bewaren gelden hier niet. Zonder categorie voor dit domein staat er `geen categorie`.
-- Open vragen: A1 (wanneer begint de termijn bij een eenmalige betaling), A2, A3, F8 (een geweigerde betaling die niet te vervangen is).
+- Open vragen: A1 (wanneer begint de termijn bij een eenmalige betaling), A2, A3, A4, A5, F8 (een geweigerde betaling die niet te vervangen is).
 - Concept-cases: V-I15.
 
 ## R-072 Wie een zaak ziet

@@ -1532,12 +1532,14 @@ export interface BewaarcategorieTabel {
   /** Het nummer uit het selectiebesluit, zoals 8.1.1 (B-052). */
   nummer: string;
   omschrijving: string;
-  bewaartermijn_jaren: number;
+  /** In jaren of in weken, nooit allebei (migratie 0110). */
+  bewaartermijn_jaren: number | null;
+  bewaartermijn_weken: Generated<number | null>;
   /** De bron waaruit de bewaartermijn volgt, zoals "Wmo 2015 art. 5.3.4". */
   grondslag: string;
-  /** verstrekt: het resultaat van de zaak waarbij de categorie hoort; hoogstens één categorie per domein en resultaat. */
+  /** Het resultaat van de zaak waarbij de categorie hoort: `verstrekt`, en bij Inkomen ook `afgewezen` en `afgebroken`. Hoogstens één categorie per domein en resultaat. */
   resultaat: string;
-  /** wmo of jeugd (migratie 0053). */
+  /** wmo, jeugd of inkomen (migraties 0053 en 0110). */
   domein: Generated<string>;
 }
 

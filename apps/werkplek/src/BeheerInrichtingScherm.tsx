@@ -54,6 +54,10 @@ const NIET_INGESTELD = 'Nog niet ingesteld';
 const jaNee = (ja: boolean): string => (ja ? 'Ja' : 'Nee');
 const laatsteDagInWoorden = (dag: string | null): string => (dag === null ? 'Geen' : datum(dag));
 
+/** De API geeft een termijn in jaren of in weken. */
+const termijnInWoorden = ({ jaren, weken }: { jaren: number | null; weken: number | null }): string =>
+  jaren === null ? `${String(weken)} weken` : `${jaren} jaar`;
+
 /** Eén onderdeel, met onder de titel wanneer het voor het laatst veranderde. */
 function Onderdeel({ titel, gewijzigd, children }: { titel: string; gewijzigd: string | null; children: ReactNode }) {
   return (
@@ -193,7 +197,7 @@ function Onderdelen({
           rijen={bewaartermijnen.map((b) => [
             b.omschrijving,
             DOMEINWOORD[b.domein],
-            `${b.jaren} jaar`,
+            termijnInWoorden(b),
             b.nummer,
             b.grondslag,
           ])}

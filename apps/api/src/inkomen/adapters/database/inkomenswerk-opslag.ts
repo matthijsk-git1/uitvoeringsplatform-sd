@@ -7,6 +7,7 @@ import { personenopslagIn } from '../../../personen/adapters/database/personen-o
 import type { Inkomenswerkopslag, Inkomenswerktransacties } from '../../application/inkomenswerkopslag.js';
 import { kalenderdatum } from '../../../kalender/domain/kalenderdatum.js';
 import { ANTWOORDEN, type Antwoord } from '../../domain/beoordeling.js';
+import { leesInkomenscategorieen } from './bewaring-opslag.js';
 import { TOEVOEGINGSOORTEN } from '../../domain/raadsbesluit.js';
 import { INKOMEN_TEAMROLLEN } from '../../domain/inkomensteam.js';
 import {
@@ -179,6 +180,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Inkomenswerko
         .values({ ...sluiting, volgnummer: eerder.length + 1 })
         .execute();
     },
+    bewaarcategorieen: () => leesInkomenscategorieen(trx),
     voegToewijzingToe: async (toewijzing) => {
       await trx.insertInto('inkomenstoewijzing').values(toewijzing).execute();
     },

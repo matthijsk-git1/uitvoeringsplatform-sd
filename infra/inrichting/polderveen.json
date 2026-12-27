@@ -106,6 +106,29 @@
       "omschrijving": "Individuele jeugdhulpvoorziening verstrekt",
       "jaren": 20,
       "grondslag": "Selectielijst gemeenten 2020, 8.1.2"
+    },
+    {
+      "domein": "inkomen",
+      "nummer": "8.1",
+      "omschrijving": "Uitkering of inkomensvoorziening verstrekt",
+      "jaren": 10,
+      "grondslag": "Selectielijst gemeenten 2020, 8.1"
+    },
+    {
+      "domein": "inkomen",
+      "nummer": "8.2",
+      "omschrijving": "Uitkering of inkomensvoorziening geweigerd",
+      "resultaat": "afgewezen",
+      "jaren": 5,
+      "grondslag": "Selectielijst gemeenten 2020, 8.2"
+    },
+    {
+      "domein": "inkomen",
+      "nummer": "8.4.1",
+      "omschrijving": "Voorziening in het sociaal domein afgebroken",
+      "resultaat": "afgebroken",
+      "weken": 6,
+      "grondslag": "Selectielijst gemeenten 2020, 8.4.1"
     }
   ],
   "verdeelregels": [

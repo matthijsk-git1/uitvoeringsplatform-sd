@@ -108,6 +108,7 @@ describe('migratie 0086: de audit per domein', () => {
       'betaling_nagegaan INSERT',
       'betaling_nagegaan SELECT',
       'betaling_zonder_aanvraag SELECT',
+      'bewaarcategorie SELECT',
       'draagkrachtperiode INSERT',
       'draagkrachtperiode SELECT',
       'draagkrachtvaststelling INSERT',

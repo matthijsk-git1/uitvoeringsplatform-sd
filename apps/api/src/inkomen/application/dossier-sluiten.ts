@@ -3,7 +3,7 @@ import { dagInNederland } from '../../kalender/domain/dag-in-nederland.js';
 import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { InkomensaanvraagNietGevonden } from './aanvrager.js';
 import { hoogste, InkomensstandPastNiet } from './bijstand-beoordelen.js';
-import { type Dossierstand, leesDossierstand } from './dossierstand.js';
+import { type Dossierstand, leesBewaring, leesDossierstand } from './dossierstand.js';
 import {
   BEOORDELEN,
   type EigenAanvraag,
@@ -37,6 +37,8 @@ export interface DossierVoorDeConsulent extends Dossierstand {
   readonly zaaknummer: string;
   /** ISO-tijdstip, of null zolang het dossier open is. */
   readonly geslotenOp: string | null;
+  /** Hoe lang het gesloten dossier blijft, of `geen categorie`; null zolang het open is. */
+  readonly bewaring: Awaited<ReturnType<typeof leesBewaring>>;
 }
 
 /** Vaste velden: een test bewaakt dat er geen veld bij komt. */
@@ -47,6 +49,7 @@ export const DOSSIER_VELDEN = [
   'openstaand',
   'sluitenVanaf',
   'bezwaarTot',
+  'bewaring',
 ] as const satisfies readonly (keyof DossierVoorDeConsulent)[];
 
 /** Wat er van een gesloten dossier te zien is voor wie het opzoekt; geen inwoner en geen bedrag. */
@@ -143,6 +146,8 @@ async function toonDossier(
   vandaag: Kalenderdatum,
 ): Promise<DossierVoorDeConsulent> {
   const stand = await leesDossierstand(opslag, id, vandaag);
+  if (geslotenOp === null) return { aanvraag: id, zaaknummer, geslotenOp, ...stand, bewaring: null };
+  const bewaring = await leesBewaring(opslag, id, dagInNederland(geslotenOp), stand.bezwaarTot);
   // Een gesloten dossier vraagt nergens meer om.
-  return { aanvraag: id, zaaknummer, geslotenOp, ...stand, ...(geslotenOp !== null && { sluitenVanaf: null }) };
+  return { aanvraag: id, zaaknummer, geslotenOp, ...stand, sluitenVanaf: null, bewaring };
 }

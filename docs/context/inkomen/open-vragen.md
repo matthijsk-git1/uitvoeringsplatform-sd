@@ -70,6 +70,8 @@ eigen bijdrage van aanvraag 1 naar € 196,00, dan had die maar € 196,00 verbr
 | A1 | Wanneer begint de termijn van tien jaar bij een eenmalige betaling: bij de betaling, het sluiten of het laatste besluit? | Bij het sluiten, en na heropenen bij de laatste sluiting | Middel | R-071 |
 | A2 | Valt een terugvordering onder de zaak (8.1), het onderzoek (12.1.1) of het innen (18.3)? Mag het rekeningnummer eerder weg dan de rest? | Onder de zaak; de langste termijn wint. Innen gebeurt in het financiële systeem | Middel | R-071, ADR-0049 |
 | A3 | Wat zegt het nieuwe selectiebesluit over 8.1, 12.1.1 en 18.3? | De lijst van 2020, tot het Selectiebesluit 2027 er is (verwacht in het voorjaar van 2027, met terugwerkende kracht; B-097) | Hoog | R-071 |
+| A4 | Een afgebroken aanvraag blijft zes weken. Mag het dossier weg terwijl er nog bezwaar loopt, of kan komen? | Nee: nooit vóór het einde van de termijn voor bezwaar. Nadeel: het systeem weet niet of er echt bezwaar is gemaakt, want bezwaar zit niet in deze route. Vóór het vernietigen moet een mens dat nagaan | Middel | vernietigen |
+| A5 | Valt een aanvraag die de gemeente niet behandelt omdat er stukken ontbreken onder afgebroken (8.4.1, zes weken) of onder geweigerd (8.2, vijf jaar)? | Afgebroken, want er is niet over de aanvraag zelf beslist. Nadeel als dat niet klopt: het dossier zou bijna vijf jaar te vroeg weg mogen | Middel | R-071 |
 
 ## Controller of accountant
 

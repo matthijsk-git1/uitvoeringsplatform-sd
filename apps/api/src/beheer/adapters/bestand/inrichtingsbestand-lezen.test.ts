@@ -52,6 +52,8 @@ describe('het inrichtingsbestand lezen (R-050, AUD-050)', () => {
     ['instelling.voorbereiderMagVaststellen', 'nee'],
     ['bewaarcategorieen.0.jaren', 0],
     ['bewaarcategorieen.0.jaren', 15.5],
+    ['bewaarcategorieen.4.weken', 0],
+    ['bewaarcategorieen.4.resultaat', 'ingetrokken'],
     ['jeugdproducten.0.voorziening', 'jeugdhulp-anders'],
     ['teams.0.domein', 'schuldhulp'],
     ['instelling.inkomen.beleid', undefined],

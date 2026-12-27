@@ -440,9 +440,9 @@ describe('de inrichting bekijken als teambeheer_<gemeente> (R-050, AUD-014)', ()
       laatsteDag: null,
     });
     expect(inrichting.voorzieningen).toContainEqual({ domein: 'wmo', naam: 'begeleiding' });
-    expect(inrichting.bewaartermijnen.map((b) => [b.domein, b.nummer, b.jaren])).toEqual([
-      ['wmo', '8.1.1', 15],
-      ['jeugd', '8.1.2', 20],
+    expect(inrichting.bewaartermijnen.map((b) => [b.domein, b.nummer, b.jaren, b.weken])).toEqual([
+      ['wmo', '8.1.1', 15, null],
+      ['jeugd', '8.1.2', 20, null],
     ]);
     expect(inrichting.verdeelregels.filter((r) => r.team.id === team)).toEqual([
       {

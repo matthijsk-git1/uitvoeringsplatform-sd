@@ -290,6 +290,8 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     klaarzetten, met een nieuw kenmerk. Wie dat deed, geeft haar niet vrij (ADR-0049, aanvulling 2026-12-26).
   - Weigert het financiële systeem een opdracht om het rekeningnummer, dan geldt hetzelfde: één vervangende opdracht, naar een ander rekeningnummer. Bij een andere reden of zonder reden komt er
     alleen een taak voor een mens, want dan kan er toch zijn betaald [P].
+  - Doet de gemeente zo'n geweigerde betaling buiten het systeem, dan legt een uitkeringsadministrateur dat vast, met de dag en een toelichting. De stand is dan `buiten het systeem betaald`, en dat telt als
+    betaald. Hij mag het besluit niet zelf hebben voorbereid of vastgesteld. Het kan één keer, en alleen als er geen vervangende opdracht kan komen [P] (F8, besloten door Matthijs op 2026-12-27; ADR-0049).
   - Komt er geen antwoord, dan is de stand `onbekend`. Het systeem biedt de opdracht dan niet opnieuw aan, maar vraagt de stand op bij het kenmerk. Geeft dat
     geen uitsluitsel, dan komt er een taak voor een mens.
   - Na `uitgevoerd` vraagt het systeem nog dertig dagen na of de betaling is teruggekomen [A] (F2).
@@ -307,7 +309,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - Een vervangende opdracht gaat nooit naar een nummer dat bij deze aanvraag al is geweigerd. Na een teruggave mag het hetzelfde nummer zijn [P] (ADR-0049).
   - De aansluiting toont aantal en totaal per dag en per run, met een maandtotaal voor het grootboek. Terugboekingen staan apart [P] (F4).
 - Open vragen: F2, F3, F4, F5 (de uitgave van 2027 nalezen), F6 en F7.
-- Concept-cases: V-I1, V-I8, V-I9, V-I10, V-I11, V-I12, V-I20, V-I21, V-I23, V-I27.
+- Concept-cases: V-I1, V-I8, V-I9, V-I10, V-I11, V-I12, V-I20, V-I21, V-I23, V-I27, V-I29.
 
 ## R-070 De eigen bijdrage wordt later lager
 
@@ -357,7 +359,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - Heropenen is geen handeling (ADR-0047). Komt er na het sluiten een feit of een betaalopdracht bij, of komt de betaling terug, dan is het dossier vanzelf weer open. Het sluit opnieuw met een eigen rij.
   - Een gesloten dossier staat in geen enkele lijst met werk. De consulent bij wie het ligt en de teamleider van het team vinden het terug op zaaknummer [P]. De Raad kan de eigen bijdrage immers
     ook na het sluiten verlagen (R-070).
-  - Weigert het financiële systeem een betaling om een andere reden dan het rekeningnummer, dan is ze niet te vervangen (R-069). Dat een mens haar afhandelt, is nog niet gebouwd. Tot dan blijft het dossier open [P] (F8).
+  - Weigert het financiële systeem een betaling om een andere reden dan het rekeningnummer, dan is ze niet te vervangen. Het dossier blijft open tot een uitkeringsadministrateur vastlegt dat er buiten het systeem is betaald (R-069) [P] (F8).
   - Verstrekt: tien jaar. Afgewezen: vijf jaar. Afgebroken: zes weken. Een vordering heeft een eigen termijn van zeven jaar.
   - Loopt er een vordering, dan is het dossier niet te vernietigen. Bij twijfel geldt de langste termijn [P].
   - Het eerste besluit bepaalt de categorie: `toekenning` 8.1, `afwijzing` 8.2, en `niet behandelen` 8.4.1 [P] (A5).
@@ -370,8 +372,8 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - Staat er een maand na de laatste stap niets meer open, dan krijgt de consulent een taak om te sluiten [P] (A1). De laatste stap is de bekendmaking, de uitvoering van de betaling of het afhandelen
     van een taak, wat het laatst kwam.
   - De teksten van Wmo en Jeugd over bewaren gelden hier niet. Zonder categorie voor dit domein staat er `geen categorie`.
-- Open vragen: A1 (wanneer begint de termijn bij een eenmalige betaling), A2, A3, A4, A5, F8 (een geweigerde betaling die niet te vervangen is).
-- Concept-cases: V-I15.
+- Open vragen: A1 (wanneer begint de termijn bij een eenmalige betaling), A2, A3, A4, A5, F8 (bewijs van een betaling buiten het systeem).
+- Concept-cases: V-I15, V-I29.
 
 ## R-072 Wie een zaak ziet
 

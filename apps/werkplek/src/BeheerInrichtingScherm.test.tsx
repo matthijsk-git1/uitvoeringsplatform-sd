@@ -87,6 +87,26 @@ describe('de inrichting van de gemeente', () => {
     ]);
   });
 
+  it('de bedragen voor bijzondere bijstand, met wie ze vaststelt', async () => {
+    open();
+    const bedragen = await rijen('Bedragen voor bijzondere bijstand');
+    expect(bedragen[0]?.map((c) => c.replace(/\s/g, ' '))).toEqual([
+      'norm alleenstaande',
+      '€ 1.448,05',
+      '1 januari 2027',
+      '30 juni 2027',
+      'Het Rijk',
+      'B-076',
+    ]);
+    expect(bedragen.slice(3).map((r) => [r[1], r[4]])).toEqual([
+      ['110%', 'De gemeente'],
+      ['35%', 'De gemeente'],
+      ['12 maanden', 'De gemeente'],
+      ['Nee', 'De gemeente'],
+      ['3 maanden', 'De gemeente'],
+    ]);
+  });
+
   it('per team de verdeelregel, bij een regel op wijk met de consulent; zonder naam het ID', async () => {
     open();
     expect(await rijen('Verdeelregels')).toEqual([

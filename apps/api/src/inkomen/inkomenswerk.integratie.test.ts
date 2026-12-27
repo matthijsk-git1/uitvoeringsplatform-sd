@@ -27,7 +27,7 @@ import {
   InkomensstandPastNiet,
 } from './application/bijstand-beoordelen.js';
 import { BijstandBetalen } from './application/bijstand-betalen.js';
-import { BijstandVervolgen } from './application/bijstand-vervolgen.js';
+import { BijstandVervolgen, type NieuwVervolg } from './application/bijstand-vervolgen.js';
 import { BijstandInstemmen, InstemmenPastNiet } from './application/bijstand-instemmen.js';
 import { BijstandsbesluitVersturen } from './application/bijstandsbesluit-versturen.js';
 import { InkomensdossierNietTeSluiten, InkomensdossierSluiten } from './application/dossier-sluiten.js';
@@ -44,6 +44,7 @@ import type { Rekenregels } from './domain/rekenregels.js';
 import { REKENREGELS_2027_UITGAVE_1 } from './domain/rekenregels-2027-uitgave-1.js';
 import { centen } from './domain/centen.js';
 import { GEEN_KEUZES } from './domain/inkomensbesluit.js';
+import { geldendFeit } from './domain/inkomensfeit.js';
 import { kalenderdatum } from '../kalender/domain/kalenderdatum.js';
 import { VervolgbesluitVoorbereiden } from './application/vervolgbesluit-voorbereiden.js';
 import { InkomenswerkVerdelen, ToewijzingVeranderd } from './application/inkomenswerk-verdelen.js';
@@ -348,7 +349,7 @@ describe('bijzondere bijstand verdelen en behandelen op een echte database', () 
     const verzoek = { bekendOp: kalenderdatum('2027-02-22'), vervangt: null };
 
     /** V-I3: een inkomen van € 1.800,00 en een eigen bijdrage van € 424,00, en elke vraag met ja beantwoord. */
-    async function klaarOmTeRekenen() {
+    async function klaarOmTeRekenen(inkomen = 180_000) {
       await zetBedragenEnBeleid(beheer);
       await geefAan(IVO);
       await zaken.pakOp(IVO, aanvraag);
@@ -365,16 +366,16 @@ describe('bijzondere bijstand verdelen en behandelen op een echte database', () 
           ontvangenDoorAdvocaat: null,
         },
       });
-      await legInkomenVast(4, 1);
+      await legInkomenVast(4, 1, inkomen);
       const ja = { antwoord: 'ja', toelichting: '' } as const;
       await beoordelen.slaOp(IVO, aanvraag, 0, { ...LEGE_BEOORDELING, kosten: ja, noodzaak: ja, omstandigheden: ja });
     }
-    const legInkomenVast = (gezien: number, vervangt: number) =>
+    const legInkomenVast = (gezien: number, vervangt: number, bedrag = 180_000) =>
       beoordelen.legFeitVast(IVO, aanvraag, {
         ...verzoek,
         gezien,
         vervangt,
-        waarde: { soort: 'inkomen', bedrag: centen(180_000) },
+        waarde: { soort: 'inkomen', bedrag: centen(bedrag) },
         geldtVanaf: kalenderdatum('2027-01-01'),
       });
 
@@ -503,10 +504,10 @@ describe('bijzondere bijstand verdelen en behandelen op een echte database', () 
     });
 
     /** Klaar om vast te stellen: versie 1, door Ivo. */
-    async function biedAan() {
-      await klaarOmTeRekenen();
+    async function biedAan(inkomen = 180_000, bijstand = 4_996) {
+      await klaarOmTeRekenen(inkomen);
       await zetInkomensteam(beheer);
-      await rekenen.legVast(IVO, aanvraag, { ...NIETS, gezien: 0, bijstand: centen(4_996) });
+      await rekenen.legVast(IVO, aanvraag, { ...NIETS, gezien: 0, bijstand: centen(bijstand) });
       const rustOp = { beoordeling: 1, berekening: 1, feit: 5 };
       const keuzes = { ...GEEN_KEUZES, motivering: 'Synthetische motivering' };
       return voorbereiden.slaOp(IVO, aanvraag, { gezien: 0, rustOp, keuzes, aanbieden: true });
@@ -818,8 +819,9 @@ describe('bijzondere bijstand verdelen en behandelen op een echte database', () 
         expect(await staat()).toMatchObject({ stand: 'teruggeboekt', weigerreden: null });
       });
 
-      it('V-I8, V-I18: het tweede besluit komt naast het eerste; twee keer tegelijk vaststellen is één keer', async () => {
-        await biedAan();
+      /** Toegekend, bekendgemaakt in het portaal en betaald; geeft het kenmerk van de opdracht. */
+      async function kenToeEnBetaal(inkomen?: number, bijstand?: number): Promise<string> {
+        await biedAan(inkomen, bijstand);
         await instemmen.stemIn(nora, aanvraag);
         await besluiten.stelVast(INES, aanvraag, { volgnummer: 1, versie: 1 });
         const { kenmerk } = await beheer
@@ -836,6 +838,11 @@ describe('bijzondere bijstand verdelen en behandelen op een echte database', () 
           .insertInto('betaalantwoord')
           .values({ kenmerk, volgnummer: 1, poging: null, soort: 'uitgevoerd', reden: null, ontvangen_op: nu })
           .execute();
+        return kenmerk;
+      }
+
+      it('V-I8, V-I18: het tweede besluit komt naast het eerste; twee keer tegelijk vaststellen is één keer', async () => {
+        const kenmerk = await kenToeEnBetaal();
         const eerste = await voorbereiden.inzien(IVO, aanvraag);
 
         nu = '2027-05-10T10:00:00.000Z';
@@ -962,6 +969,83 @@ describe('bijzondere bijstand verdelen en behandelen op een echte database', () 
           openstaand: ['betaling niet uitgevoerd'],
         });
         expect(await zichtbaar()).toEqual([true, true, true]);
+      });
+
+      // De kleinste proef van ADR-0047. Bedragen en dagen uit V-I18; de gemeente hoorde op 7 juni alleen van de Raad, en op 14 juni van Nora.
+      it('V-I18: drie besluiten op een aanvraag; per dag klopt wat er is toegekend en welke eigen bijdrage de gemeente kende', async () => {
+        await kenToeEnBetaal(144_805, 42_400);
+        const opslag = new InkomenswerkOpslag(databases);
+        const vervolgen = new BijstandVervolgen(opslag, () => nu);
+        const voorstel = new VervolgbesluitVoorbereiden(opslag, () => nu);
+        const legVast = (gezien: number, nieuw: NieuwVervolg) =>
+          vervolgen.legVast(IVO, aanvraag, {
+            gezien,
+            nieuw,
+            bekendOp: kalenderdatum(nu.slice(0, 10)),
+            vervangt: null,
+          });
+        const verlaging = (bedrag: number, datum: string): NieuwVervolg => ({
+          soort: 'besluit van de Raad',
+          eigenBijdrage: centen(bedrag),
+          besluit: { datum: kalenderdatum(datum), kenmerk: '2 AB 1234', soort: 'gewone toevoeging', verlaging: true },
+        });
+        const terug = (bedrag: number, dag: string): NieuwVervolg => ({
+          soort: 'teruggave',
+          bedrag: centen(bedrag),
+          betaaldDoor: 'Raad',
+          stuk: 'Synthetische brief',
+          geldtVanaf: kalenderdatum(dag),
+        });
+        const slaOp = (volgnummer: number, feit: number, bedrag: number) =>
+          voorstel.slaOp(IVO, aanvraag, {
+            volgnummer,
+            feit,
+            bedrag: centen(bedrag),
+            motivering: 'Synthetische weging',
+            gezien: 0,
+            aanbieden: true,
+          });
+
+        nu = '2027-05-10T10:00:00.000Z';
+        await legVast(5, verlaging(19_600, '2027-04-19'));
+        await legVast(6, terug(22_800, '2027-05-03'));
+        nu = '2027-05-24T10:00:00.000Z';
+        await slaOp(2, 7, 22_800);
+        await besluiten.stelVast(INES, aanvraag, { volgnummer: 2, versie: 1 });
+        nu = '2027-06-14T10:00:00.000Z';
+        await legVast(7, verlaging(14_600, '2027-06-07'));
+        await legVast(8, terug(5_000, '2027-06-07'));
+
+        // Punt 4: samen meer dan de toekenning kan niet; punt 1: hoogstens 50,00.
+        await expect(slaOp(3, 9, 15_000)).rejects.toMatchObject({ reden: 'bedrag past niet' });
+        await slaOp(3, 9, 5_000);
+        // Punt 5: twee besluitvormers tegelijk geven één besluit en één weigering.
+        const samen = await Promise.allSettled(
+          [1, 2].map(() => besluiten.stelVast(INES, aanvraag, { volgnummer: 3, versie: 1 })),
+        );
+        expect(samen.map((u) => u.status).sort()).toEqual(['fulfilled', 'rejected']);
+        expect(samen.find((u) => u.status === 'rejected')?.reason).toEqual(
+          new InkomensstandPastNiet('besluit vastgesteld'),
+        );
+
+        // Punt 2: wat er per saldo was toegekend.
+        const eigen = new EigenBijstandsaanvragen(new InkomensOpslag(databases), () => nu);
+        const reeks = (await eigen.inzien(nora, aanvraag)).besluiten;
+        const saldoOp = (dag: string) =>
+          reeks
+            .filter((b) => b.bekendgemaaktOp <= dag)
+            .reduce((saldo, { kern }) => {
+              if (kern.soort === 'toekenning') return saldo + kern.bedrag;
+              return kern.soort === 'terugvordering' ? saldo - kern.bedrag : saldo;
+            }, 0);
+        expect([saldoOp('2027-04-01'), saldoOp('2027-06-01'), saldoOp('2027-06-14')]).toEqual([42_400, 19_600, 14_600]);
+
+        // Punt 3: op 10 juni was de tweede verlaging er al, en wist de gemeente dat nog niet.
+        const feiten = (await vervolgen.inzien(IVO, aanvraag)).feiten;
+        const gekend = (geldtOp: string, bekendOp: string) =>
+          geldendFeit(feiten, 'eigen bijdrage', kalenderdatum(geldtOp), kalenderdatum(bekendOp))?.bedrag;
+        expect(gekend('2027-06-10', '2027-06-10')).toBe(19_600);
+        expect(gekend('2027-06-10', '2027-06-14')).toBe(14_600);
       });
 
       it('instemmen en vaststellen tegelijk: het portaal met een bericht, of de post zonder instemming', async () => {

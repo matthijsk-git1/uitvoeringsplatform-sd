@@ -2,10 +2,16 @@ import { Body, Controller, Get, HttpCode, Inject, Param, Post } from '@nestjs/co
 import { z } from 'zod';
 import { HuidigeGebruiker, Rollen, ToegangInUseCase } from '../../../authenticatie/decorators.js';
 import type { Gebruiker } from '../../../authenticatie/token-controle.js';
+import { kalenderdatum } from '../../../kalender/domain/kalenderdatum.js';
 import { BijstandBetalen, type BetalingInDeLijst } from '../../application/bijstand-betalen.js';
 import { lees, leesId, metHttpFout } from './inkomen-verzoek.js';
 
 const vrijgaveSchema = z.strictObject({ rekening: z.int().min(1) });
+const buitenomSchema = z.strictObject({
+  betaaldOp: z.iso.date().transform(kalenderdatum),
+  // Ruimer dan de grens van het domein: te lang geeft daar 422 met de reden.
+  toelichting: z.string().trim().max(8000),
+});
 const opnieuwSchema = z.strictObject({ poging: z.int().min(1) });
 
 /**
@@ -48,5 +54,19 @@ export class InkomenBetalingenController {
     const opdracht = leesId(kenmerk);
     const { poging } = lees(opnieuwSchema, body);
     return metHttpFout(() => this.betalen.biedOpnieuwAan(gebruiker, opdracht, poging));
+  }
+
+  /** Een geweigerde betaling die niet te vervangen is, deed de gemeente op een andere manier (F8); anders 409. 422 als de toelichting of de dag niet kan. */
+  @Post(':kenmerk/buiten-het-systeem-betaald')
+  @HttpCode(200)
+  @ToegangInUseCase()
+  legBuitenHetSysteemBetaaldVast(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('kenmerk') kenmerk: unknown,
+    @Body() body: unknown,
+  ): Promise<BetalingInDeLijst> {
+    const opdracht = leesId(kenmerk);
+    const invoer = lees(buitenomSchema, body);
+    return metHttpFout(() => this.betalen.legBuitenHetSysteemBetaaldVast(gebruiker, opdracht, invoer));
   }
 }

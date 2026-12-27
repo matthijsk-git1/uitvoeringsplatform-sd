@@ -183,7 +183,7 @@ I5 is te groot voor één pull request en gaat in vijf delen: 5a verdelen, oppak
 5e de schermen in de werkplek, in twee pull requests: eerst de werkvoorraad, het team en de aanvraag, daarna beoordelen, rekenen en om stukken vragen. De vraag om stukken
 van 5d staat al in het portaal. [P]
 Twee dingen schuiven door [P]. Het scenario waarin de consulent rekent, kan pas vanaf 1 januari 2027: dan gaan de rekenregels in, en de API leest de echte klok (ADR-0015). De bedragen
-en het beleid op het beheerscherm Inrichting komen met I10; tot dan staan ze bij elke berekening, met hun bron.
+en het beleid op het beheerscherm Inrichting komen met I10 (deel 10a, gebouwd); ze staan ook bij elke berekening, met hun bron.
 
 - I2 bestaat uit twee pull requests: eerst de lijst met rollen en het commando, zonder nieuwe rol; daarna de rol `inkomen_<gemeente>` en de audit per domein.
   De rol `betaler_<gemeente>` schuift naar I7 en de bucket naar I4, waar ze voor het eerst nodig zijn (ADR-0050).
@@ -203,14 +203,17 @@ en het beleid op het beheerscherm Inrichting komen met I10; tot dan staan ze bij
   proces met zijn databaserol en het nagebootste systeem, en daarna hetzelfde in het cluster.
 - I8 bestaat uit delen [P]: 8a wat de gemeente na de toekenning hoort, het verschil en wat er te doen is, in de API; 8b het tweede besluit, `terugvordering` of `afzien van terugvordering`, met
   het scherm waarop de besluitvormer het vaststelt (gebouwd). De schermen van de consulent komen met 7e.
-- I9 bestaat uit twee delen [P]: 9a het dossier sluiten, en vanzelf weer open bij iets nieuws, in de API (gebouwd); 9b de bewaartermijn van een gesloten dossier (gebouwd). Het
+- I9 bestaat uit drie delen [P]: 9a het dossier sluiten, en vanzelf weer open bij iets nieuws, in de API (gebouwd); 9b de bewaartermijn van een gesloten dossier (gebouwd); 9c vastleggen dat een geweigerde betaling buiten het systeem is gedaan (gebouwd; F8). Het
   vernietigen zelf zit er niet bij (ADR-0050). De schermen komen met 7e.
+- I10 bestaat uit twee delen [P]: 10a de bedragen en het beleid op het beheerscherm Inrichting (gebouwd); 10b de demo en het bewijs van de hele route.
 - De bouw rust op de voorstellen in [`open-vragen.md`](../context/inkomen/open-vragen.md). Ze gelden als keuze voor het ontwerp. Een jurist en een uitkeringsadministrateur
   hebben ze nog niet bevestigd; dat moet vóór gebruik met echte gegevens.
 - AUD-103 (huishouden) en AUD-106 (goedkeuren van de inrichting) zitten niet in deze stappen. De route kent alleen alleenstaanden, en de normen komen uit bestanden met een
   beheercommando (ADR-0048, tweede aanvulling 2026-12-26).
 
 ## Wanneer de route bewezen is
+
+De stand per punt staat in het [bewijsrapport](../reviews/2026-12-27-bewijsrapport-bijzondere-bijstand.md), voorlopig tot de schermen van 7e er zijn.
 
 1. Elke regel heeft een bron, en een jurist en een uitkeringsadministrateur hebben ze nagelezen.
 2. De inwoner kan het bedrag zelf narekenen met wat op het scherm staat.

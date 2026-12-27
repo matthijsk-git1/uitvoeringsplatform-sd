@@ -16,6 +16,7 @@ describe('wat het sluiten tegenhoudt', () => {
   it('bij een bekendgemaakt besluit en een uitgevoerde betaling niets', () => {
     expect(watNogOpenstaat(KLAAR)).toEqual([]);
     expect(watNogOpenstaat({ ...KLAAR, toegekend: false, betaling: null })).toEqual([]);
+    expect(watNogOpenstaat({ ...KLAAR, betaling: 'buiten het systeem betaald' })).toEqual([]);
   });
 
   it.each([

@@ -96,6 +96,7 @@ const TABELLEN: Readonly<Record<Domein, readonly string[]>> = {
     'inkomensbekendmaking',
     'inkomensinstemming',
     'bekend_betaalkenmerk',
+    'betaalafhandeling',
     'betaalantwoord',
     'betaalbeslissing',
     'betaalhervatting',

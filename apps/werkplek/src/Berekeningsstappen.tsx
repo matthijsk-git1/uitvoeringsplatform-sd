@@ -3,13 +3,13 @@ import { toonBedrag } from '@uitvoeringsplatform/design-system/bedrag';
 import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import type { Bijstandsberekening } from './bff/bijstandsbeoordeling';
 import { datum } from './opmaak';
+import { procent } from './opmaak-bijstand';
 
 // Een berekening in stappen, zodat de consulent haar kan narekenen (R-065 tot en met R-067 van inkomen). Elk bedrag komt uit de API.
 
 const precies = new Intl.NumberFormat('nl-NL', { style: 'currency', currency: 'EUR', maximumFractionDigits: 6 });
 /** Een tienduizendste van een cent in euro's; afgeronde bedragen houden twee cijfers, een tussenstap alles wat ze heeft. */
 const toonPrecies = (tienduizendsten: number) => precies.format(tienduizendsten / 1_000_000);
-const procent = (honderdsten: number) => `${(honderdsten / 100).toLocaleString('nl-NL')}%`;
 
 export function Berekeningsstappen({ berekening: b }: { berekening: Bijstandsberekening }) {
   const { invoer, parameters: p, stappen, lopend } = b;

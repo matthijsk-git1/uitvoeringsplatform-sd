@@ -40,7 +40,7 @@ const transacties: Beheertransacties = {
   controllers: [BeheerController],
   providers: [
     { provide: TeamsBeheren, useValue: new TeamsBeheren(transacties, () => 'nieuw-team') },
-    { provide: InrichtingBekijken, useValue: new InrichtingBekijken(transacties) },
+    { provide: InrichtingBekijken, useValue: new InrichtingBekijken(transacties, () => '2027-02-15T10:00:00.000Z') },
   ],
 })
 class TestModule {}

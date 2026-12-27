@@ -188,7 +188,8 @@ Concept-case V-I22, tegen een echte database: twee aanvragen in één periode, e
   bedrag ook wat er tot dan toe gold.
 - Elke rij geeft een regel in de geschiedenis van de inrichting en in de audit (ADR-0051), met de naam en de begindatum en zonder het bedrag.
 - [P] De drie landelijke bedragen gelden in het bestand tot en met 2027-06-30. B-076 noemt geen einddatum. Ook wat dan niet verandert, krijgt een nieuwe rij (optie 3A).
-- Nog niet gebouwd: de bedragen en het beleid op het scherm Inrichting van de beheerder. Dat komt bij de stap die ermee rekent (I5).
+- De bedragen en het beleid staan sinds stap I10 (deel 10a, migratie 0111) op het scherm Inrichting van de beheerder, alleen om te lezen. `teambeheer_<gemeente>` mag daarvoor `parameter` lezen, en geen andere tabel van
+  Inkomen. Er staat niets van een inwoner in.
 
 ## Aanvulling 2026-12-26 (derde): wie de berekeningen narekent (stap I6)
 

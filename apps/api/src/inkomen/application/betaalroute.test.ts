@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { parseGemeente } from '../../gemeente/gemeente.js';
 import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
+import type { Systeemstand, Weigerreden } from '../domain/betaling.js';
 import { centen } from '../domain/centen.js';
 import type { Besluitkern } from '../domain/inkomensbesluit.js';
 import { leesRekeningnummer } from '../domain/rekeningnummer.js';
@@ -38,6 +39,7 @@ const OP_HET_SCHERM = {
   uiterlijk: '2027-04-12',
   dringend: false,
   eerderBetaald: false,
+  afTeHandelen: false,
   houdtTegen: null,
 };
 
@@ -277,5 +279,74 @@ describe('na het aanbieden (ADR-0049)', () => {
     expect(await betalen.lijst(UDO)).toMatchObject([{ stand: 'geweigerd', weigerreden: 'rekeningnummer' }]);
     nu = '2027-04-05T09:00:00.000Z';
     expect(await betalen.lijst(UDO)).toMatchObject([{ dringend: true, uiterlijk: '2027-04-12' }]);
+  });
+});
+
+describe('V-I29: buiten het systeem betaald (F8)', () => {
+  const HANDELING = 'buiten het systeem betaald vastleggen';
+  const invoer = { betaaldOp: kalenderdatum('2027-03-05'), toelichting: 'Spoedbetaling via de kas, bon in de map.' };
+  const legVast = (medewerker = UDO, anders: Partial<typeof invoer> = {}) =>
+    betalen.legBuitenHetSysteemBetaaldVast(medewerker, KENMERK, { ...invoer, ...anders });
+  const nu = '2027-03-08T09:00:00.000Z';
+  const verloopt = (systeemstand: Systeemstand | null, weigerreden: Weigerreden | null = null) => {
+    const pogingen = [{ nummer: 1, tijdstip: '2027-03-03T10:00:00.000Z', nietBekend: false }];
+    opslag.betaalverloop = { [KENMERK]: { pogingen, systeemstand, weigerreden } };
+  };
+
+  beforeEach(async () => {
+    betalen = new BijstandBetalen(opslag, () => nu);
+    await zetKlaar(TOEKENNING);
+    verloopt('geweigerd', 'anders');
+    opslag.audit = [];
+  });
+
+  it('de uitkeringsadministrateur legt vast wanneer en hoe er is betaald; daarna staat ze niet meer in de lijst', async () => {
+    expect(await betalen.lijst(UDO)).toMatchObject([{ stand: 'geweigerd', afTeHandelen: true }]);
+    const na = await legVast();
+    expect(na).toMatchObject({ stand: 'buiten het systeem betaald', afTeHandelen: false, dringend: false });
+    expect(Object.keys(na).sort()).toEqual([...BETALING_VELDEN].sort());
+    expect(opslag.betaalafhandelingen).toEqual([{ ...invoer, kenmerk: KENMERK, actor: 'u-udo', tijdstip: nu }]);
+    expect(await betalen.lijst(UDO)).toEqual([]);
+    // De toelichting is vrije tekst over een inwoner: nooit in de audit.
+    expect(audit()).toEqual([
+      ['u-udo', 'raadplegen', 'inkomensbetaling', KENMERK, 'bijstand betalen'],
+      ['u-udo', HANDELING, 'inkomensbetaling', KENMERK, 'bijstand betalen'],
+    ]);
+    await expect(legVast()).rejects.toEqual(new InkomensstandPastNiet('betaling niet af te handelen'));
+    expect(opslag.betaalafhandelingen).toHaveLength(1);
+  });
+
+  it('niet door wie bij de toekenning betrokken was, en voor een andere rol bestaat ze niet', async () => {
+    for (const medewerker of [INES, IVO]) {
+      await expect(legVast(medewerker)).rejects.toEqual(new InkomensinvoerGeweigerd('eigen zaak'));
+    }
+    await expect(legVast(wie('u-daan', 'consulent'))).rejects.toEqual(new InkomensaanvraagNietGevonden());
+    expect(opslag.betaalafhandelingen).toEqual([]);
+    expect(audit().map((r) => r[1])).toEqual(Array(3).fill(`${HANDELING} geweigerd`));
+  });
+
+  it('alleen als het financiële systeem haar weigerde en er geen vervangende betaling kan komen', async () => {
+    for (const [stand, reden] of [
+      [null, null],
+      ['aangenomen', null],
+      ['uitgevoerd', null],
+      ['teruggeboekt', null],
+      ['geweigerd', 'rekeningnummer'],
+    ] as const) {
+      verloopt(stand, reden);
+      await expect(legVast()).rejects.toEqual(new InkomensstandPastNiet('betaling niet af te handelen'));
+    }
+  });
+
+  it('met een toelichting, en een dag tussen het besluit en vandaag', async () => {
+    for (const [anders, reden] of [
+      [{ toelichting: '  ' }, 'geen toelichting'],
+      [{ toelichting: 'x'.repeat(2_001) }, 'toelichting te lang'],
+      [{ betaaldOp: kalenderdatum('2027-03-09') }, 'datum in de toekomst'],
+      [{ betaaldOp: kalenderdatum('2027-02-28') }, 'betaald vóór het besluit'],
+    ] as const) {
+      await expect(legVast(UDO, anders)).rejects.toEqual(new InkomensinvoerGeweigerd(reden));
+    }
+    expect(opslag.betaalafhandelingen).toEqual([]);
   });
 });

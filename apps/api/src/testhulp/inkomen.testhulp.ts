@@ -309,6 +309,7 @@ export async function haalBetaalopdrachtWeg(trx: Transaction<Schema>, kenmerk: s
   for (const tabel of [
     'betaling_nagegaan',
     'betaalvergelijking',
+    'betaalafhandeling',
     'betaalbeslissing',
     'betaalantwoord',
     'betaalpoging',

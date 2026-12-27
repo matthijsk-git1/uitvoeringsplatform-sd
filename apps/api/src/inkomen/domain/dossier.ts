@@ -1,5 +1,5 @@
 import { type Kalenderdatum, plusMaanden } from '../../kalender/domain/kalenderdatum.js';
-import type { Betaalstand } from './betaling.js';
+import { type Betaalstand, isBetaald } from './betaling.js';
 
 // R-071 Een dossier sluiten (docs/context/inkomen/regels.md; ADR-0047; V-I15). Eigen productregels [P]:
 // - Sluiten is een eigen handeling van de consulent, en kan pas als er niets meer openstaat.
@@ -38,7 +38,7 @@ export function watNogOpenstaat({
   const punten: Dossierpunt[] = [];
   if (besluiten.length === 0 || besluiten.some((b) => !b.bekendgemaakt)) punten.push('besluit niet bekendgemaakt');
   // Na een herstel kan er ook zonder toekenning een betaling zijn (ADR-0049); ook die moet klaar zijn.
-  if (betaling === null ? toegekend : betaling !== 'uitgevoerd') punten.push('betaling niet uitgevoerd');
+  if (betaling === null ? toegekend : !isBetaald(betaling)) punten.push('betaling niet uitgevoerd');
   if (mailOpen) punten.push('mail niet verstuurd');
   if (taakOpen) punten.push('open taak');
   return punten;

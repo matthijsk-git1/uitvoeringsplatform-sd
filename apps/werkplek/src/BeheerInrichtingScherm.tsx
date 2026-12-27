@@ -1,5 +1,6 @@
 import { Link } from '@nl-design-system-candidate/link-react/css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
+import { toonBedrag } from '@uitvoeringsplatform/design-system/bedrag';
 import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
 import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { Tabel } from '@uitvoeringsplatform/design-system/tabel';
@@ -9,6 +10,7 @@ import { DOMEINWOORD } from './beheerhandeling';
 import { BffFout } from './bff/basis';
 import { haalInrichting, type Inrichting } from './bff/inrichting';
 import { datum, tijdstip } from './opmaak';
+import { procent } from './opmaak-bijstand';
 
 // Hoe de gemeente is ingericht (`/beheer/inrichting`; R-050, AUD-014). Alleen om te lezen: wie een wijziging goedkeurt, is nog geen besluit.
 // Per onderdeel staat wanneer het voor het laatst veranderde. Welk team nieuwe zaken krijgt, staat bij de teams (`BeheerScherm.tsx`).
@@ -58,6 +60,20 @@ const laatsteDagInWoorden = (dag: string | null): string => (dag === null ? 'Gee
 const termijnInWoorden = ({ jaren, weken }: { jaren: number | null; weken: number | null }): string =>
   jaren === null ? `${String(weken)} weken` : `${jaren} jaar`;
 
+/** De API geeft een heel getal in een eenheid (ADR-0048). */
+function waardeInWoorden({ eenheid, waarde }: Inrichting['inkomensbedragen'][number]): string {
+  switch (eenheid) {
+    case 'centen':
+      return toonBedrag(waarde);
+    case 'honderdste procent':
+      return procent(waarde);
+    case 'maanden':
+      return waarde === 1 ? '1 maand' : `${waarde} maanden`;
+    case 'ja of nee':
+      return jaNee(waarde === 1);
+  }
+}
+
 /** Eén onderdeel, met onder de titel wanneer het voor het laatst veranderde. */
 function Onderdeel({ titel, gewijzigd, children }: { titel: string; gewijzigd: string | null; children: ReactNode }) {
   return (
@@ -105,6 +121,7 @@ function Onderdelen({
   producten,
   aanbieders,
   bewaartermijnen,
+  inkomensbedragen,
   verdeelregels,
   laatstGewijzigd: gewijzigd,
 }: Inrichting) {
@@ -200,6 +217,25 @@ function Onderdelen({
             termijnInWoorden(b),
             b.nummer,
             b.grondslag,
+          ])}
+        />
+      </Onderdeel>
+      <Onderdeel titel="Bedragen voor bijzondere bijstand" gewijzigd={gewijzigd.inkomensbedragen}>
+        <Paragraph>
+          Hier staat wat nu geldt en wat nog komt. Voor een aanvraag telt wat geldt op de eerste dag van die maand.
+          Ontbreekt er een bedrag, dan kan de consulent niet rekenen.
+        </Paragraph>
+        <Lijst
+          naam="Bedragen voor bijzondere bijstand"
+          leeg="Er zijn nog geen bedragen."
+          kolommen={['Gegeven', 'Waarde', 'Van', 'Tot en met', 'Vastgesteld door', 'Bron']}
+          rijen={inkomensbedragen.map((b) => [
+            b.naam,
+            waardeInWoorden(b),
+            datum(b.geldtVan),
+            datum(b.geldtTotEnMet),
+            b.niveau === 'landelijk' ? 'Het Rijk' : 'De gemeente',
+            b.bron,
           ])}
         />
       </Onderdeel>

@@ -23,6 +23,7 @@ export const legeInrichting = (): Inrichtingstand => ({
   producten: [],
   aanbieders: [],
   bewaartermijnen: [],
+  parameters: [],
   verdeelregels: [],
   wijzigingen: [],
 });

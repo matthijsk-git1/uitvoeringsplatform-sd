@@ -27,7 +27,8 @@ export const TEAMBEHEER_DATABASES = Symbol('TEAMBEHEER_DATABASES');
     {
       provide: InrichtingBekijken,
       inject: [TEAMBEHEER_DATABASES],
-      useFactory: (databases: GemeenteDatabases) => new InrichtingBekijken(new BeheerOpslag(databases)),
+      useFactory: (databases: GemeenteDatabases) =>
+        new InrichtingBekijken(new BeheerOpslag(databases), () => new Date().toISOString()),
     },
   ],
 })

@@ -2,6 +2,7 @@ import { dagInNederland } from '../../kalender/domain/dag-in-nederland.js';
 import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import {
   betaalkenmerk,
+  type Betaalafhandeling,
   type Betaalopdracht,
   type Betaalrekening,
   type Betaalstand,
@@ -43,6 +44,8 @@ export interface BetalingVoorDeConsulent {
   readonly stand: Betaalstand | null;
   /** Alleen bij `geweigerd`, en alleen als het financiële systeem een reden gaf. */
   readonly weigerreden: Weigerreden | null;
+  /** Betaalde de gemeente buiten het systeem: wanneer, en hoe. Anders null. */
+  readonly afhandeling: Pick<Betaalafhandeling, 'betaaldOp' | 'toelichting'> | null;
   /** De laatste dag om te betalen; null zonder opdracht, of als het besluit er na een herstel niet meer is. */
   readonly uiterlijk: Kalenderdatum | null;
   readonly dringend: boolean;
@@ -54,6 +57,7 @@ export const CONSULENTBETALING_VELDEN = [
   'rekening',
   'stand',
   'weigerreden',
+  'afhandeling',
   'uiterlijk',
   'dringend',
   'mogelijk',
@@ -182,10 +186,12 @@ export class RekeningnummerWijzigen {
   }
 
   #toon(rekening: Betaalrekening, opdracht: Betaalopdracht | undefined): BetalingVoorDeConsulent {
+    const { betaaldOp, toelichting } = opdracht?.afhandeling ?? {};
     return {
       rekening: rekening.volgnummer,
       stand: opdracht ? betaalstandVan(opdracht) : null,
       weigerreden: opdracht?.weigerreden ?? null,
+      afhandeling: betaaldOp === undefined || toelichting === undefined ? null : { betaaldOp, toelichting },
       uiterlijk: opdracht ? betalenUiterlijk(opdracht) : null,
       dringend: opdracht !== undefined && isDringend(opdracht, dagInNederland(this.nu())),
       mogelijk: rekeningVervolg(opdracht),

@@ -118,7 +118,7 @@ Beheer (rol `beheerder`, R-023, ADR-0035; als `teambeheer_<gemeente>`, `TEAMBEHE
 - `POST /beheer/medewerkers` (`id` in de vorm van een UUID, `naam`)
 - `PUT /beheer/medewerkers/:medewerker/naam`
 - `GET /beheer/inrichting` (alleen lezen: `instelling`, leeg als ze ontbreekt, `voorzieningen`, `producten`, `aanbieders`, `bewaartermijnen`,
-  `verdeelregels`, en `laatstGewijzigd` per onderdeel; doel `inrichting beheren`; een auditregel `raadplegen` op de inrichting en op elk team met een
+  `inkomensbedragen` (elk een heel getal in zijn `eenheid`; wat nu geldt en wat nog komt), `verdeelregels`, en `laatstGewijzigd` per onderdeel; doel `inrichting beheren`; een auditregel `raadplegen` op de inrichting en op elk team met een
   verdeelregel op wijk; R-050, AUD-014). Een product en een aanbieder dragen `laatsteDag`, `null` zonder einde (AUD-071)
 
 Zonder de rol 403 zonder auditregel, een vormfout 400, onbekend 404 en een fout in de inhoud 422 met `reden`, beide
@@ -387,8 +387,8 @@ Verdelen, oppakken en openen (R-072 van inkomen, ADR-0050; migratie 0092). Dezel
   route: na een nieuw feit of een teruggeboekte betaling is het dossier vanzelf weer open)
 - `GET /inkomen/gesloten-dossiers/:zaaknummer` (de consulent bij wie het ligt, of de teamleider van het team: `id`, `zaaknummer`, `geslotenOp` en `consulent`, zonder inwoner of bedrag. Voor ieder ander,
   en bij een open dossier, 404 met een auditregel)
-- `GET /inkomen/aanvragen/:id/betaling` (de consulent van de aanvraag: welke `rekening` er geldt, als volgnummer en nooit het nummer zelf, de `stand` en `weigerreden` van de laatste betaalopdracht, `uiterlijk`, `dringend` en
-  wat een ander rekeningnummer nu doet: `mogelijk` is `wijzigen`, `vervangen` of null. Migratie 0104)
+- `GET /inkomen/aanvragen/:id/betaling` (de consulent van de aanvraag: welke `rekening` er geldt, als volgnummer en nooit het nummer zelf, de `stand` en `weigerreden` van de laatste betaalopdracht, `afhandeling` (`betaaldOp` en `toelichting` als de gemeente buiten het systeem betaalde, anders null), `uiterlijk`, `dringend` en
+  wat een ander rekeningnummer nu doet: `mogelijk` is `wijzigen`, `vervangen` of null. Migraties 0104 en 0112)
 - `POST /inkomen/aanvragen/:id/rekeningnummer` (`gezien`: het volgnummer op het scherm, en `rekeningnummer`. Alleen zolang de betaling niet is aangeboden; een vrijgave vervalt. 409 met `betaling loopt al` of
   `rekeningnummer veranderd`; 422 met `rekeningnummer klopt niet`, `rekeningnummer niet veranderd` of `rekeningnummer al geweigerd`)
 - `POST /inkomen/aanvragen/:id/vervangende-betaling` (dezelfde velden. Eén nieuwe betaalopdracht nadat de vorige is teruggeboekt, of om het rekeningnummer is geweigerd; anders 409 met `niets te vervangen`)
@@ -396,13 +396,15 @@ Verdelen, oppakken en openen (R-072 van inkomen, ADR-0050; migratie 0092). Dezel
 - `POST /inkomen/besluiten/:id/vaststellen` (`versie`; geeft het `kenmerk`, de `dagtekening` en `bezwaarTot`. Migratie 0097. Verbruikt in dezelfde transactie draagkracht; veranderde die intussen door een
   ander besluit van dezelfde inwoner, dan 409 met `draagkracht veranderd` en `draagkrachtNogOver`. Stemde de inwoner in met het portaal, dan is het besluit meteen bekendgemaakt; anders is `bezwaarTot` null tot de verzending)
 - `POST /inkomen/besluiten/:id/terugsturen` (`versie` en `reden`)
-- `GET /inkomen/betalingen` (rol `uitkeringsadministrateur`: elke betaalopdracht van de gemeente die nog niet is uitgevoerd, met alleen het `kenmerk`, de `naam`, het `rekeningnummer`, het `bedrag`, welke `rekening` dat is, de
-  `stand`, de `weigerreden`, het aantal `pogingen`, `opnieuwVanaf`, de laatste dag om te betalen (`uiterlijk`, en `dringend` vanaf een week ervoor), `eerderBetaald` (er ging na een herstel al een betaling zonder besluit naar dit rekeningnummer) en `houdtTegen`; een
+- `GET /inkomen/betalingen` (rol `uitkeringsadministrateur`: elke betaalopdracht van de gemeente die nog niet is uitgevoerd of buiten het systeem betaald, met alleen het `kenmerk`, de `naam`, het `rekeningnummer`, het `bedrag`, welke `rekening` dat is, de
+  `stand`, de `weigerreden`, het aantal `pogingen`, `opnieuwVanaf`, de laatste dag om te betalen (`uiterlijk`, en `dringend` vanaf een week ervoor), `eerderBetaald` (er ging na een herstel al een betaling zonder besluit naar dit rekeningnummer), `afTeHandelen` en `houdtTegen`; een
   auditregel per opdracht. Een opdracht ontstaat als een toekenning is bekendgemaakt. Migraties 0100 en 0102)
 - `POST /inkomen/betalingen/:kenmerk/vrijgeven` (`rekening`: het volgnummer op het scherm. 409 met `al vrijgegeven`, `rekeningnummer veranderd` of `besluit ontbreekt`; 422 met `eigen zaak` voor wie de
   toekenning voorbereidde of vaststelde; anders 404, met een auditregel)
 - `POST /inkomen/betalingen/:kenmerk/opnieuw-aanbieden` (`poging`: het aantal pogingen op het scherm. Alleen als het financiële systeem de opdracht na die poging niet kent, en op zijn vroegst een werkdag
   later (`opnieuwVanaf`); anders 409 met `niet opnieuw aan te bieden` of `nog te vroeg om opnieuw aan te bieden`. 422 en 404 zoals bij het vrijgeven; een auditregel. Migratie 0102)
+- `POST /inkomen/betalingen/:kenmerk/buiten-het-systeem-betaald` (`betaaldOp` en `toelichting`. Alleen bij `afTeHandelen`: het financiële systeem weigerde de opdracht en er kan geen vervangende komen; anders 409 met
+  `betaling niet af te handelen`. 422 met `geen toelichting`, `toelichting te lang`, `datum in de toekomst`, `betaald vóór het besluit` of `eigen zaak`; anders 404. Een auditregel, zonder de toelichting. Migratie 0112, ADR-0049)
 - `GET /inkomen/betaalstop` (rol `uitkeringsadministrateur`: `stil` is null als het betalen loopt. Na een herstel uit een back-up: de `stop`, `begonnenOp`, `sinds` (het laatste moment in de back-up), `wachtOp` (waarom het
   betalen nog niet aan kan, of null) en per betaling het `kenmerk`, de `naam`, het `rekeningnummer`, het `bedrag`, de `stand`, de `vergelijking` met het financiële systeem, `zonderBesluit` en `nagegaan`; een
   auditregel per betaling. Was de hele database weg, dan ook `gevonden`: per betaling die alleen het financiële systeem nog kende het `kenmerk`, de `naam`, het `rekeningnummer`, het `bedrag`, `ontvangenOp`, de

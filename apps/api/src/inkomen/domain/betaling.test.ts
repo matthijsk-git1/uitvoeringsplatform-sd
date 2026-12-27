@@ -2,13 +2,17 @@ import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import {
+  afTeHandelen,
+  betaaldagfout,
   betaalkenmerk,
   type Betaalopdracht,
   type Betaalpoging,
   betaalstandVan,
   betalenUiterlijk,
+  isBetaald,
   isDringend,
   opnieuwVanaf,
+  redenNietKoppelen,
   redenNietVrijgeven,
   rekeningVervolg,
   SYSTEEMSTANDEN,
@@ -29,17 +33,21 @@ describe('R-069 een betaalopdracht', () => {
   });
 
   it('is klaargezet tot iemand haar vrijgeeft', () => {
-    expect(betaalstandVan({ vrijgegeven: false, pogingen: [], systeemstand: null })).toBe('klaargezet');
-    expect(betaalstandVan({ vrijgegeven: true, pogingen: [], systeemstand: null })).toBe('vrijgegeven');
+    expect(betaalstandVan({ vrijgegeven: false, pogingen: [], systeemstand: null, afhandeling: null })).toBe(
+      'klaargezet',
+    );
+    expect(betaalstandVan({ vrijgegeven: true, pogingen: [], systeemstand: null, afhandeling: null })).toBe(
+      'vrijgegeven',
+    );
   });
 
   it('V-I9 en V-I20: een poging zonder antwoord is onbekend; daarna telt alleen wat het financiële systeem zegt', () => {
     const pogingen = [poging(1, '2027-03-03T10:00:00.000Z', { nietBekend: false })];
-    expect(betaalstandVan({ vrijgegeven: true, pogingen, systeemstand: null })).toBe('onbekend');
+    expect(betaalstandVan({ vrijgegeven: true, pogingen, systeemstand: null, afhandeling: null })).toBe('onbekend');
     for (const systeemstand of SYSTEEMSTANDEN) {
-      expect(betaalstandVan({ vrijgegeven: true, pogingen, systeemstand })).toBe(systeemstand);
+      expect(betaalstandVan({ vrijgegeven: true, pogingen, systeemstand, afhandeling: null })).toBe(systeemstand);
       // Na een herstel kan het systeem een opdracht kennen waarvan de poging hier weg is.
-      expect(betaalstandVan({ vrijgegeven: true, pogingen: [], systeemstand })).toBe(systeemstand);
+      expect(betaalstandVan({ vrijgegeven: true, pogingen: [], systeemstand, afhandeling: null })).toBe(systeemstand);
     }
   });
 
@@ -70,6 +78,7 @@ describe('R-069 een betaalopdracht', () => {
         vrijgegeven: true,
         pogingen: [],
         systeemstand: null,
+        afhandeling: null,
         bekendgemaaktOp: kalenderdatum('2027-03-01'),
         ...anders,
       }) as unknown as Betaalopdracht;
@@ -88,6 +97,7 @@ describe('R-069 een betaalopdracht', () => {
       pogingen: [],
       systeemstand: null,
       weigerreden: null,
+      afhandeling: null,
       bekendgemaaktOp: kalenderdatum('2027-03-01'),
       ...anders,
     });
@@ -120,6 +130,70 @@ describe('R-069 een betaalopdracht', () => {
       }
       expect(rekeningVervolg(opdracht({ systeemstand: 'teruggeboekt', bekendgemaaktOp: null }))).toBeNull();
       expect(rekeningVervolg(opdracht({ bekendgemaaktOp: null }))).toBeNull();
+    });
+  });
+
+  describe('V-I29: een geweigerde betaling die buiten het systeem is opgelost (F8)', () => {
+    const BEKEND = kalenderdatum('2027-03-01');
+    const afhandeling = {
+      betaaldOp: kalenderdatum('2027-03-05'),
+      toelichting: 'Synthetisch',
+      tijdstip: '2027-03-08T10:00:00.000Z',
+    };
+    const opdracht = (anders: Partial<Betaalopdracht> = {}) =>
+      ({
+        vrijgegeven: true,
+        pogingen: [poging(1, '2027-03-03T10:00:00.000Z', { nietBekend: false })],
+        systeemstand: 'geweigerd',
+        weigerreden: 'anders',
+        afhandeling: null,
+        bekendgemaaktOp: BEKEND,
+        ...anders,
+      }) as unknown as Betaalopdracht;
+
+    it('is af te handelen als er geen vervangende opdracht kan komen', () => {
+      for (const weigerreden of ['anders', 'kenmerk bekend', null] as const) {
+        expect(afTeHandelen(opdracht({ weigerreden }))).toBe(true);
+      }
+      expect(afTeHandelen(opdracht({ weigerreden: 'rekeningnummer' }))).toBe(false);
+      // Van een eerdere poging is de uitkomst nog open: vervangen kan niet, een mens zoekt het uit.
+      const pogingen = [1, 2].map((n) => poging(n, '2027-03-03T10:00:00.000Z', { nietBekend: false }));
+      expect(afTeHandelen(opdracht({ weigerreden: 'rekeningnummer', pogingen }))).toBe(true);
+    });
+
+    it('niet bij een andere stand, niet zonder besluit, en geen tweede keer', () => {
+      for (const systeemstand of [null, 'aangenomen', 'uitgevoerd', 'teruggeboekt'] as const) {
+        expect(afTeHandelen(opdracht({ systeemstand, weigerreden: null }))).toBe(false);
+      }
+      expect(afTeHandelen(opdracht({ bekendgemaaktOp: null }))).toBe(false);
+      expect(afTeHandelen(opdracht({ afhandeling }))).toBe(false);
+    });
+
+    it('is daarna betaald, vraagt geen aandacht meer, en is niet te vervangen', () => {
+      expect(betaalstandVan(opdracht({ afhandeling }))).toBe('buiten het systeem betaald');
+      expect(isDringend(opdracht(), kalenderdatum('2027-04-05'))).toBe(true);
+      expect(isDringend(opdracht({ afhandeling }), kalenderdatum('2027-04-05'))).toBe(false);
+      expect(rekeningVervolg(opdracht({ afhandeling }))).toBeNull();
+      expect(isBetaald('uitgevoerd')).toBe(true);
+      expect(isBetaald('buiten het systeem betaald')).toBe(true);
+      for (const stand of ['klaargezet', 'vrijgegeven', 'onbekend', 'aangenomen', 'geweigerd', 'teruggeboekt'] as const)
+        expect(isBetaald(stand)).toBe(false);
+    });
+
+    it('een gevonden betaling komt er niet voor in de plaats: er is al betaald', () => {
+      expect(redenNietKoppelen(opdracht({ weigerreden: 'rekeningnummer' }), 'gelijk')).toBeNull();
+      expect(redenNietKoppelen(opdracht({ weigerreden: 'rekeningnummer', afhandeling }), 'gelijk')).toBe(
+        'heeft al een betaling',
+      );
+    });
+
+    it('de dag van betalen ligt niet vóór de bekendmaking en niet na vandaag', () => {
+      const vandaag = kalenderdatum('2027-03-08');
+      const fout = (dag: string) => betaaldagfout(opdracht(), kalenderdatum(dag), vandaag);
+      expect(fout('2027-02-28')).toBe('betaald vóór het besluit');
+      expect(fout('2027-03-01')).toBeNull();
+      expect(fout('2027-03-08')).toBeNull();
+      expect(fout('2027-03-09')).toBe('datum in de toekomst');
     });
   });
 

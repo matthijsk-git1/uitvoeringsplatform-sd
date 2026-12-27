@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
-import { eersteDagVanDeMaand, kiesParameters, PARAMETERNAMEN, parameterfout } from './parameters.js';
+import {
+  eersteDagVanDeMaand,
+  geldendeEnKomendeParameters,
+  kiesParameters,
+  PARAMETERNAMEN,
+  parameterfout,
+  type Parameterrij,
+} from './parameters.js';
 import { rij, VLIETDORP } from './parameters.testhulp.js';
 
 const FEBRUARI = kalenderdatum('2027-02-08');
@@ -100,6 +107,36 @@ describe('kiesParameters (R-065, ADR-0048)', () => {
   it('een onmogelijke waarde uit de opslag is een fout', () => {
     const rijen = [...VLIETDORP.filter((r) => r.naam !== 'draagkrachtperiode'), rij('draagkrachtperiode', 0)];
     expect(() => kiesParameters(rijen, FEBRUARI)).toThrow('draagkrachtperiode ligt tussen 1 en 60');
+  });
+});
+
+describe('geldendeEnKomendeParameters (R-050 van wmo-melding)', () => {
+  const op = (van: string, tot: string, waarde: number, geregistreerd = '2026-12-01') =>
+    rij('norm alleenstaande', waarde, {
+      id: `${van}/${waarde}`,
+      geldtVan: kalenderdatum(van),
+      geldtTotEnMet: kalenderdatum(tot),
+      geregistreerdOp: new Date(geregistreerd),
+    });
+  const VOORBIJ = op('2026-07-01', '2026-12-31', 1);
+  const NU = op('2027-01-01', '2027-06-30', 2);
+  const STRAKS = op('2027-07-01', '2027-12-31', 3);
+  const waarden = (rijen: readonly Parameterrij[], dag: string) =>
+    geldendeEnKomendeParameters(rijen, kalenderdatum(dag)).map((r) => r.waarde);
+
+  it('wat nu geldt en wat nog komt, niet wat voorbij is; per naam op volgorde van begin', () => {
+    expect(waarden([STRAKS, VOORBIJ, NU], '2027-02-15')).toEqual([2, 3]);
+    expect(waarden([STRAKS, VOORBIJ, NU], '2027-07-01')).toEqual([3]);
+    expect(waarden([STRAKS], '2027-02-15')).toEqual([3]);
+    expect(waarden([], '2027-02-15')).toEqual([]);
+    const namen = geldendeEnKomendeParameters(VLIETDORP, FEBRUARI).map((r) => r.naam);
+    expect(namen).toEqual(PARAMETERNAMEN.filter((n) => VLIETDORP.some((r) => r.naam === n)));
+  });
+
+  it('een correctie vervangt de rij; geldt ze maar een deel, dan staan ze er allebei', () => {
+    expect(waarden([NU, op('2027-01-01', '2027-06-30', 4, '2027-01-10')], '2027-02-15')).toEqual([4]);
+    expect(waarden([NU, op('2027-04-01', '2027-06-30', 5, '2027-01-10')], '2027-02-15')).toEqual([2, 5]);
+    expect(waarden([NU, op('2027-01-01', '2027-03-31', 6, '2027-01-10')], '2027-02-15')).toEqual([6, 2]);
   });
 });
 

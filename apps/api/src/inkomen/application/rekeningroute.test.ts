@@ -84,10 +84,24 @@ describe('wat de consulent ziet', () => {
       weigerreden: null,
       uiterlijk: '2027-04-12',
       dringend: false,
+      afhandeling: null,
       mogelijk: 'wijzigen',
     });
     expect(Object.keys(gezien)).toEqual(CONSULENTBETALING_VELDEN);
     expect(audit()).toEqual([['u-ivo', 'raadplegen', 'inkomensrekening', 'IA-1/1', 'bijstand beoordelen']]);
+  });
+
+  it('V-I29: hoe een geweigerde betaling buiten het systeem is opgelost, want zij sluit het dossier', async () => {
+    verloopt({ systeemstand: 'geweigerd', weigerreden: 'anders' });
+    expect(await rekening.inzien(IVO, 'IA-1')).toMatchObject({ stand: 'geweigerd', mogelijk: null });
+    const gedaan = { betaaldOp: kalenderdatum('2027-03-01'), toelichting: 'Spoedbetaling via de kas.' };
+    await betalen.legBuitenHetSysteemBetaaldVast(UDO, EERSTE, gedaan);
+    expect(await rekening.inzien(IVO, 'IA-1')).toMatchObject({
+      stand: 'buiten het systeem betaald',
+      afhandeling: gedaan,
+      dringend: false,
+      mogelijk: null,
+    });
   });
 
   it('zonder betaalopdracht is er geen stand, en kan een ander nummer gewoon', async () => {
@@ -179,6 +193,7 @@ describe('een vervangende opdracht', () => {
       rekening: 2,
       stand: 'klaargezet',
       weigerreden: null,
+      afhandeling: null,
       uiterlijk: '2027-04-12',
       dringend: false,
       mogelijk: 'wijzigen',

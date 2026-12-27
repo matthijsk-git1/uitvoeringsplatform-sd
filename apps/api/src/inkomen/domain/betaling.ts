@@ -25,8 +25,24 @@ export type Weigerreden = (typeof WEIGERREDENEN)[number];
  */
 export const NAVRAGEN_NA_UITVOERING_DAGEN = 30;
 
-/** `klaargezet` tot iemand haar vrijgeeft met het rekeningnummer van nu; `onbekend` na een poging waarvan niemand de uitkomst weet. */
-export type Betaalstand = 'klaargezet' | 'vrijgegeven' | 'onbekend' | Systeemstand;
+/**
+ * `klaargezet` tot iemand haar vrijgeeft met het rekeningnummer van nu; `onbekend` na een poging waarvan niemand de uitkomst weet; `buiten het systeem betaald` als het
+ * financiële systeem haar weigerde, en een mens vastlegde dat de inwoner zijn geld toch kreeg.
+ */
+export type Betaalstand = 'klaargezet' | 'vrijgegeven' | 'onbekend' | 'buiten het systeem betaald' | Systeemstand;
+
+/** Heeft de inwoner zijn geld? */
+export const isBetaald = (stand: Betaalstand): boolean =>
+  stand === 'uitgevoerd' || stand === 'buiten het systeem betaald';
+
+/** De gemeente betaalde buiten het systeem (F8). Een verklaring van een mens, zonder bewijs uit het financiële systeem. */
+export interface Betaalafhandeling {
+  readonly betaaldOp: Kalenderdatum;
+  /** Hoe het is gegaan; vrije tekst over een inwoner. Nooit loggen, nooit in de audit. */
+  readonly toelichting: string;
+  /** Wanneer het is vastgelegd; ISO-tijdstip. */
+  readonly tijdstip: string;
+}
 
 /** Het aanbieden van de opdracht, vastgelegd vóór het gebeurt. */
 export interface Betaalpoging {
@@ -61,6 +77,8 @@ export interface Betaalopdracht {
   readonly systeemstand: Systeemstand | null;
   /** Alleen bij `geweigerd`, en alleen als het financiële systeem een reden gaf. */
   readonly weigerreden: Weigerreden | null;
+  /** Alleen bij `geweigerd`, en alleen als een mens vastlegde dat er buiten het systeem is betaald. */
+  readonly afhandeling: Betaalafhandeling | null;
   /** Ze hoort bij het besluit van nu. Onwaar als dat er na een herstel niet meer is, of daarna opnieuw is genomen. */
   readonly bijBesluit: boolean;
   /** Ze hoort daar niet bij, en het geld kan wel bij de inwoner zijn. */
@@ -129,11 +147,12 @@ export function redenNietHervatten(
  * (migratie 0106).
  */
 export function redenNietKoppelen(
-  eerder: Pick<Betaalopdracht, 'pogingen' | 'systeemstand' | 'weigerreden'> | undefined,
+  eerder: Pick<Betaalopdracht, 'pogingen' | 'systeemstand' | 'weigerreden' | 'afhandeling'> | undefined,
   vergelijking: Vergelijkuitkomst | null,
 ): 'nog niet vergeleken' | 'heeft al een betaling' | null {
   if (eerder === undefined) return null;
-  const { systeemstand, weigerreden } = eerder;
+  const { systeemstand, weigerreden, afhandeling } = eerder;
+  if (afhandeling !== null) return 'heeft al een betaling';
   if (systeemstand === 'teruggeboekt' || (systeemstand === 'geweigerd' && weigerreden === 'rekeningnummer'))
     return null;
   if (isAangeboden(eerder)) return 'heeft al een betaling';
@@ -150,7 +169,9 @@ export function betaalstandVan({
   vrijgegeven,
   pogingen,
   systeemstand,
-}: Pick<Betaalopdracht, 'vrijgegeven' | 'pogingen' | 'systeemstand'>): Betaalstand {
+  afhandeling,
+}: Pick<Betaalopdracht, 'vrijgegeven' | 'pogingen' | 'systeemstand' | 'afhandeling'>): Betaalstand {
+  if (afhandeling !== null) return 'buiten het systeem betaald';
   if (systeemstand !== null) return systeemstand;
   if (pogingen.length > 0) return 'onbekend';
   return vrijgegeven ? 'vrijgegeven' : 'klaargezet';
@@ -181,7 +202,7 @@ export const betalenUiterlijk = ({ bekendgemaaktOp }: Pick<Betaalopdracht, 'beke
 /** [P] Een week voor het einde van die termijn vraagt een opdracht die nog niet is uitgevoerd aandacht (ADR-0049). */
 export function isDringend(opdracht: Betaalopdracht, vandaag: Kalenderdatum): boolean {
   const uiterlijk = betalenUiterlijk(opdracht);
-  return uiterlijk !== null && betaalstandVan(opdracht) !== 'uitgevoerd' && vandaag >= plusDagen(uiterlijk, -7);
+  return uiterlijk !== null && !isBetaald(betaalstandVan(opdracht)) && vandaag >= plusDagen(uiterlijk, -7);
 }
 
 /**
@@ -205,7 +226,11 @@ export type Rekeningvervolg = 'wijzigen' | 'vervangen';
  */
 export function rekeningVervolg(
   laatste:
-    Pick<Betaalopdracht, 'vrijgegeven' | 'pogingen' | 'systeemstand' | 'weigerreden' | 'bekendgemaaktOp'> | undefined,
+    | Pick<
+        Betaalopdracht,
+        'vrijgegeven' | 'pogingen' | 'systeemstand' | 'weigerreden' | 'afhandeling' | 'bekendgemaaktOp'
+      >
+    | undefined,
 ): Rekeningvervolg | null {
   if (laatste === undefined) return 'wijzigen';
   // Na een herstel kan het besluit weg zijn; dan is er niets om op te betalen.
@@ -215,6 +240,25 @@ export function rekeningVervolg(
   if (stand === 'teruggeboekt') return 'vervangen';
   const eerdereZijnBekend = laatste.pogingen.slice(0, -1).every((p) => p.nietBekend);
   return stand === 'geweigerd' && laatste.weigerreden === 'rekeningnummer' && eerdereZijnBekend ? 'vervangen' : null;
+}
+
+/**
+ * Kan een mens vastleggen dat er buiten het systeem is betaald? Alleen als het financiële systeem haar weigerde en er geen vervangende opdracht kan komen, want die gaat
+ * voor (F8, ADR-0049, aanvulling 2026-12-27; V-I29).
+ */
+export const afTeHandelen = (opdracht: Betaalopdracht): boolean =>
+  opdracht.bekendgemaaktOp !== null &&
+  betaalstandVan(opdracht) === 'geweigerd' &&
+  rekeningVervolg(opdracht) !== 'vervangen';
+
+/** De dag waarop er buiten het systeem is betaald: niet vóór de bekendmaking van het besluit, en niet na vandaag. */
+export function betaaldagfout(
+  { bekendgemaaktOp }: Pick<Betaalopdracht, 'bekendgemaaktOp'>,
+  betaaldOp: Kalenderdatum,
+  vandaag: Kalenderdatum,
+): 'datum in de toekomst' | 'betaald vóór het besluit' | null {
+  if (betaaldOp > vandaag) return 'datum in de toekomst';
+  return bekendgemaaktOp !== null && betaaldOp < bekendgemaaktOp ? 'betaald vóór het besluit' : null;
 }
 
 /** Drie verschillende mensen: voorbereiden, vaststellen en vrijgeven (V-I11). Getoetst op wie het deed, niet op de rol. */

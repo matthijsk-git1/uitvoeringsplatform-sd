@@ -1,4 +1,4 @@
-import { type Kalenderdatum, kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
+import { type Kalenderdatum, kalenderdatum, plusDagen } from '../../kalender/domain/kalenderdatum.js';
 
 // R-065 en R-066 De bedragen en percentages waarmee de berekening rekent (docs/context/inkomen/regels.md; ADR-0048).
 // - B-076 [F]: de norm, de vermogensgrens en het drempelbedrag zijn landelijk, met een ingangsdatum.
@@ -112,6 +112,25 @@ export function parameterVoor(
   aangevraagdOp: Kalenderdatum,
 ): Parameterrij | null {
   return laatsteRij(rijen, naam, eersteDagVanDeMaand(aangevraagdOp));
+}
+
+/**
+ * De rijen die gelden voor een aanvraag van vandaag of later, voor de beheerder (R-050 van wmo-melding). Een rij die door een latere registratie helemaal is
+ * vervangen, of die voorbij is, valt weg. Op volgorde van naam en begin.
+ */
+export function geldendeEnKomendeParameters(
+  rijen: readonly Parameterrij[],
+  vandaag: Kalenderdatum,
+): readonly Parameterrij[] {
+  const begin = eersteDagVanDeMaand(vandaag);
+  // Alleen op deze dagen kan een andere rij gaan tellen.
+  const dagen = [begin, ...rijen.flatMap((r) => [r.geldtVan, plusDagen(r.geldtTotEnMet, 1)])].filter((d) => d >= begin);
+  return PARAMETERNAMEN.flatMap((naam) => {
+    const tellen = new Set(dagen.map((dag) => laatsteRij(rijen, naam, dag)));
+    return rijen
+      .filter((r) => tellen.has(r))
+      .sort((a, b) => a.geldtVan.localeCompare(b.geldtVan) || a.geldtTotEnMet.localeCompare(b.geldtTotEnMet));
+  });
 }
 
 function laatsteRij(rijen: readonly Parameterrij[], naam: Parameternaam, dag: Kalenderdatum): Parameterrij | null {

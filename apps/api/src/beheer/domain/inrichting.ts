@@ -9,6 +9,7 @@ export const ONDERDELEN = [
   'producten',
   'aanbieders',
   'bewaartermijnen',
+  'inkomensbedragen',
   'verdeelregels',
 ] as const;
 
@@ -37,6 +38,7 @@ const PLEK: Readonly<Record<Onderdeel, readonly string[]>> = {
   producten: ['voorziening_product', 'jeugdproduct'],
   aanbieders: ['aanbieder'],
   bewaartermijnen: ['bewaarcategorie'],
+  inkomensbedragen: ['parameter'],
   verdeelregels: ['verdeelregel', 'verdeelregel_wijk'],
 };
 

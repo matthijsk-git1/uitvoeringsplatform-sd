@@ -1,3 +1,4 @@
+import { leesParameters } from '../../../inkomen/adapters/database/parameters.js';
 import type { Transaction } from 'kysely';
 import type { Schema } from '../../../database/schema.js';
 import { DOMEINEN, type Domein } from '../../../autorisatie/domain/doelomschrijving.js';
@@ -113,6 +114,7 @@ export async function leesInrichting(trx: Transaction<Schema>): Promise<Inrichti
       weken,
       ...rest,
     })),
+    parameters: await leesParameters(trx),
     verdeelregels: await verdeelregels(trx),
     wijzigingen: await trx.selectFrom('inrichting_laatst_gewijzigd').select(['tabel', 'veld', 'tijdstip']).execute(),
   };

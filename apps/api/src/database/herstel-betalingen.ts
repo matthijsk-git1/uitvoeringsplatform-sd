@@ -19,6 +19,7 @@ const JOURNAAL = [
   { tabel: 'betaalpoging', bewaard: 'betaalpoging_bewaard', sleutel: ['kenmerk', 'nummer'] },
   { tabel: 'betaalantwoord', bewaard: 'betaalantwoord_bewaard', sleutel: ['kenmerk', 'volgnummer'] },
   { tabel: 'betaalbeslissing', bewaard: 'betaalbeslissing_bewaard', sleutel: ['kenmerk', 'poging'] },
+  { tabel: 'betaalafhandeling', bewaard: 'betaalafhandeling_bewaard', sleutel: ['kenmerk'] },
   { tabel: 'betaalstop', bewaard: 'betaalstop_bewaard', sleutel: ['id'] },
   { tabel: 'betaalvergelijking', bewaard: 'betaalvergelijking_bewaard', sleutel: ['stop', 'kenmerk'] },
   { tabel: 'betaling_nagegaan', bewaard: 'betaling_nagegaan_bewaard', sleutel: ['stop', 'kenmerk'] },

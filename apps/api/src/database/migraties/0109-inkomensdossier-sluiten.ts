@@ -18,6 +18,19 @@ const openWerk = (alleen: string) => `create or replace view inkomen_open_werk w
     join inkomenstoewijzing t on t.aanvraag = a.id
     where not exists (select 1 from inkomenstoewijzing l where l.aanvraag = t.aanvraag and l.nummer > t.nummer)${alleen}`;
 
+/** `ook` is een andere manier waarop de laatste betaalopdracht klaar is (migratie 0112). */
+export const geslotenDossier = (
+  ook: string,
+) => `create or replace view gesloten_inkomensdossier with (security_barrier = true) as
+    select s.aanvraag, s.tijdstip as gesloten_op
+    from inkomenssluiting s
+    where not exists (select 1 from inkomenssluiting l where l.aanvraag = s.aanvraag and l.volgnummer > s.volgnummer)
+      and not exists (select 1 from inkomensfeit f where f.aanvraag = s.aanvraag and f.volgnummer > s.feit)
+      and not exists (select 1 from betaalopdracht o
+        where o.aanvraag = s.aanvraag and o.kenmerk is distinct from s.betaling and ${NIET_VERVANGEN})
+      and (s.betaling is null or coalesce((select a.soort from betaalantwoord a
+        where a.kenmerk = s.betaling and a.soort <> 'niet bekend' order by a.volgnummer desc limit 1) = 'uitgevoerd', false)${ook})`;
+
 const STAPPEN_UP = [
   `create table if not exists inkomenssluiting (
     aanvraag text not null,
@@ -30,15 +43,7 @@ const STAPPEN_UP = [
     constraint inkomenssluiting_volgnummer_geldig check (volgnummer >= 1),
     constraint inkomenssluiting_na_feit foreign key (aanvraag, feit) references inkomensfeit (aanvraag, volgnummer)
   )`,
-  `create or replace view gesloten_inkomensdossier with (security_barrier = true) as
-    select s.aanvraag, s.tijdstip as gesloten_op
-    from inkomenssluiting s
-    where not exists (select 1 from inkomenssluiting l where l.aanvraag = s.aanvraag and l.volgnummer > s.volgnummer)
-      and not exists (select 1 from inkomensfeit f where f.aanvraag = s.aanvraag and f.volgnummer > s.feit)
-      and not exists (select 1 from betaalopdracht o
-        where o.aanvraag = s.aanvraag and o.kenmerk is distinct from s.betaling and ${NIET_VERVANGEN})
-      and (s.betaling is null or coalesce((select a.soort from betaalantwoord a
-        where a.kenmerk = s.betaling and a.soort <> 'niet bekend' order by a.volgnummer desc limit 1) = 'uitgevoerd', false))`,
+  geslotenDossier(''),
   openWerk(` and not exists (select 1 from gesloten_inkomensdossier d where d.aanvraag = a.id)`),
   `do $$
    declare

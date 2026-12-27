@@ -402,7 +402,7 @@ describe('tegelijk (ADR-0033, BE-T3, LES-0015)', () => {
 });
 
 describe('de inrichting bekijken als teambeheer_<gemeente> (R-050, AUD-014)', () => {
-  const bekijken = () => new InrichtingBekijken(new BeheerOpslag(databases));
+  const bekijken = () => new InrichtingBekijken(new BeheerOpslag(databases), () => '2027-02-15T10:00:00.000Z');
 
   it('de instelling, de producten met hun aanbieder, de bewaartermijnen en de verdeelregel die nu geldt', async () => {
     const team = await nieuwTeam('Team Wijk');

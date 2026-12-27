@@ -116,7 +116,7 @@ describe('migratie 0094: rekenen bij bijzondere bijstand', () => {
 
   it('alleen de rol van Inkomen leest en voegt toe; niemand wijzigt of verwijdert (ADR-0050)', async () => {
     const { rows } = await sql<{ recht: string }>`
-      select r || ' ' || t || ' ' || p as recht from unnest(${sql.val([...DATABASEROLLEN])}::text[]) r,
+      select r || ' ' || t || ' ' || p collate "C" as recht from unnest(${sql.val([...DATABASEROLLEN])}::text[]) r,
         unnest(array['inkomensberekening', 'inkomensberekening_feit', 'inkomensberekening_parameter', 'inkomensberekening_andere_kosten']) t,
         unnest(array['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE']) p
       where has_table_privilege(r || '_vlietdorp', t, p) order by 1`.execute(db);
